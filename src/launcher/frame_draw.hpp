@@ -216,11 +216,26 @@ void App::animated_top(SDL_Renderer* renderer, int y) {
                          !(o.boot_startup && !library_ready);
     if (!enabled) {
         top_previous_ready = false;
-        top(renderer, y);
+        if (!(cc.shade.visible() && cc_veil() >= 255)) top(renderer, y); // hidden under the Control Center's veil
         return;
     }
     if (!top_canvas)
         top_canvas = panel_canvas(renderer, true); // the upper panel: every frame goes through it, at panel size
+    // Under the Control Center the page holds still: the frame already on the panel is copied again instead of the
+    // page being drawn into the panel-sized canvas every frame of a pull, and once the veil hides it, not even that
+    // (the RG DS Plus, 2026-11-29).
+    if (top_canvas && top_previous_ready && cc.shade.visible() && !view_motion.running) {
+        if (cc_veil() < 255) {
+            SDL_Rect clip{0, y, 640, 480};
+            s.RenderSetClipRect(renderer, &clip);
+            s.SetTextureBlendMode(top_previous, SDL_BLENDMODE_NONE);
+            s.SetTextureColorMod(top_previous, 255, 255, 255);
+            s.SetTextureAlphaMod(top_previous, 255);
+            s.RenderCopy(renderer, top_previous, nullptr, &clip);
+            s.RenderSetClipRect(renderer, nullptr);
+        }
+        return;
+    }
     // A transition that interrupts another leaves from where the last one was heading, not from two pages ago.
     if (top_canvas && top_previous_ready && top_fading && view_motion.running && view_motion.started != top_fade_at)
         std::swap(top_canvas, top_previous);
@@ -317,9 +332,13 @@ void App::draw(bool screenshot) {
     };
     if (o.preview) {
         zoom_render(surfaces[0].renderer, 480, true);
+        systems_grid_render(surfaces[0].renderer, 480, true);
+        cc_prepare(surfaces[0].renderer);
         begin_panel(surfaces[0].renderer);
         animated_top(surfaces[0].renderer, 0);
-        animated_bottom(surfaces[0].renderer, 480);
+        cc_draw_top(surfaces[0].renderer, 0);
+        if (!cc_covers()) cc_page_under(surfaces[0].renderer, 480);
+        cc_draw_bottom(surfaces[0].renderer, 480);
         touch_feedback(surfaces[0].renderer, 480);
         draw_toasts(surfaces[0].renderer, 480);
         loading_overlay(surfaces[0].renderer, 0, false);
@@ -340,7 +359,7 @@ void App::draw(bool screenshot) {
         for (int i = 0; i < 2; i++) {
             auto* renderer = surfaces[i].renderer;
             if (i == 0 && chat_open && (chat.drawing || chat.view == pictochat::View::Lobby) && !view_motion.running &&
-                chat_top_signature() == chat_top_seen)
+                !cc.shade.visible() && chat_top_signature() == chat_top_seen)
                 continue;
             // The lower panel is presented every frame even when the music player's page is still: on the handheld a
             // panel presented only now and then showed an old frame when a view transition (B back to Home) started
@@ -358,11 +377,18 @@ void App::draw(bool screenshot) {
             ui_trace.mark(i == 0 ? UiTrace::TopDraw : UiTrace::BottomDraw, rendered_frames, uint32_t(settings.page));
             const double drawn_from = frame_log.file ? FrameLog::clock() : 0;
             if (i == 0) frame_log.top_frames++;
-            else if (!embedded_menu) zoom_render(renderer, 0, true); // the wall's new tiles, before the frame
+            else if (!embedded_menu) { // the walls' new tiles, before the frame
+                zoom_render(renderer, 0, true);
+                systems_grid_render(renderer, 0, true);
+                cc_prepare(renderer);
+            }
             begin_panel(renderer);
-            if (i == 0) animated_top(renderer, 0);
-            else {
-                animated_bottom(renderer, 0);
+            if (i == 0) {
+                animated_top(renderer, 0);
+                cc_draw_top(renderer, 0);
+            } else {
+                if (!cc_covers()) cc_page_under(renderer, 0); // under the whole shade the page need not be drawn
+                cc_draw_bottom(renderer, 0);
                 touch_feedback(renderer, 0);
                 draw_toasts(renderer, 0);
             }

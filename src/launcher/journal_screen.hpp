@@ -312,7 +312,7 @@ void App::journal_warm() {
 // runner keeps only when the launch really resumes). Nothing for a game never played or with no checkpoint.
 void App::prepare_left_off(const Game& game, const std::string& core) {
     left_off = {};
-    if (game.demo || !summary_ready || !(preferences.auto_load || resume_launch)) return;
+    if (game.demo || !summary_ready || !(resume_launch || start_choice == 1)) return;
     const fs::path folder = library_cache.player_folder(game);
     std::error_code ec;
     const fs::path checkpoint = folder / ("auto-" + core + ".dss");

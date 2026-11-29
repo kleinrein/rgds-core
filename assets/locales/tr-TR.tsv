@@ -308,6 +308,7 @@ DS screens	DS ekranları
 DSCore 3D resolution	DSCore 3D çözünürlüğü
 DSCore: recommended. Fastest, with lid, stylus and 3D fixes and optional 2x–5x 3D.	DSCore: önerilen. En hızlısı; kapak, kalem ve 3D düzeltmeleri ve isteğe bağlı 2x–5x 3D ile.
 Drawing pad	Çizim tableti
+Each game starts fresh	Her oyun baştan başlar
 Edit	Düzenle
 Edit search	Aramayı düzenle
 Effects volume	Efekt ses düzeyi
@@ -459,6 +460,7 @@ Left stick down	Sol çubuk aşağı
 Left stick left	Sol çubuk sol
 Left stick right	Sol çubuk sağ
 Left stick up	Sol çubuk yukarı
+No mid-game saves	Oyun ortasında kayıt yok
 Online play is off.	Çevrimiçi oyun kapalı.
 Online play is on with WiiLink WFC. Connect from the game's Nintendo WFC menu.	Çevrimiçi oyun WiiLink WFC ile açık. Oyunun Nintendo WFC menüsünden bağlan.
 Online play is on with Wiimmfi. Connect from the game's Nintendo WFC menu.	Çevrimiçi oyun Wiimmfi ile açık. Oyunun Nintendo WFC menüsünden bağlan.
@@ -471,10 +473,12 @@ Restarting the game to change online play…	Çevrimiçi oyunu değiştirmek iç
 Restarting the game to change the microphone…	Mikrofonu değiştirmek için oyun yeniden başlatılıyor…
 Restarting the game to turn off local wireless…	Yerel kablosuzu kapatmak için oyun yeniden başlatılıyor…
 Restarting the game to turn on local wireless…	Yerel kablosuzu açmak için oyun yeniden başlatılıyor…
+Return home pauses it for later	Ana ekrana dönmek oyunu duraklatır
 Right stick down	Sağ çubuk aşağı
 Right stick left	Sağ çubuk sol
 Right stick right	Sağ çubuk sağ
 Right stick up	Sağ çubuk yukarı
+Save from the game's own menu	Oyunun kendi menüsünden kaydedin
 Storyware	Hikâye kitabı
 The game reads its language when it starts	Oyun dilini başlarken okur
 The game reads your nickname when it starts	Oyun takma adını başlarken okur
@@ -2090,3 +2094,73 @@ Right hand	Sağ el
 Volume and brightness	Ses ve parlaklık
 Local wireless starts the game fresh on both handhelds	Yerel kablosuz, oyunu iki cihazda da baştan başlatır
 Applies when the game starts.	Oyun başladığında uygulanır.
+Manual	Kılavuz
+Close manual	Kılavuzu kapat
+Game paused while you read	Okurken oyun duraklatılır
+Game keeps running while you read	Okurken oyun devam eder
+Could not open the manual. Your game is unchanged.	Kılavuz açılamadı. Oyununuz değişmedi.
+Manuals open here when a DS game runs with DSCore.	Bir DS oyunu DSCore ile çalışırken kılavuzlar burada açılır.
+Airplane mode	Uçak modu
+File sharing	Dosya paylaşımı
+USB transfer	USB aktarımı
+Nothing playing	Çalan bir şey yok
+No devices found	Cihaz bulunamadı
+Press again to restart	Yeniden başlatmak için tekrar basın
+Press again to power off	Kapatmak için tekrar basın
+No password needed: connect as Guest.	Parola gerekmez: Misafir olarak bağlanın.
+Starting games	Oyunları başlatma
+When a game starts	Bir oyun başladığında
+Save when you leave	Çıkarken kaydet
+Ask each time	Her seferinde sor
+From the start	Baştan
+Start over	Baştan başla
+Every system without its own choice below	Aşağıda kendi seçimi olmayan tüm sistemler
+Continue where you left off, start over, or ask	Kaldığın yerden devam et, baştan başla veya sor
+Joystick	Joystick
+Port 1	Port 1
+Port 2	Port 2
+Continue where you left off, start over, or ask each time: for all games, or one system.	Kaldığın yerden devam et, baştan başla veya her seferinde sor: tüm oyunlar ya da tek sistem için.
+Every system without a choice of its own below. Ask each time lets you pick when a game with a checkpoint starts.	Aşağıda kendi seçimi olmayan tüm sistemler. Her seferinde sor, kayıt noktası olan bir oyun başlarken seçmeni sağlar.
+Keeps a checkpoint when you return home, so the game can continue later.	Ana ekrana dönünce bir kayıt noktası tutar, böylece oyun sonra devam edebilir.
+This system's own choice. Default follows When a game starts.	Bu sistemin kendi seçimi. Varsayılan, Bir oyun başladığında seçimini izler.
+Nearby	Yakında
+Visible to	Görebilenler
+Everyone	Herkes
+Befriend a handheld	Bir cihazla arkadaş ol
+Befriend {0}	{0} ile arkadaş ol
+Waiting for {0}	{0} bekleniyor
+More than one handheld	Birden fazla cihaz
+Looking for another RG DS	Başka bir RG DS aranıyor
+Not nearby	Yakında değil
+Wave	El salla
+Join in PictoChat	PictoChat'e katıl
+Forget this friend	Bu arkadaşı unut
+Keep	Kalsın
+Forget	Unut
+Forget {0}?	{0} unutulsun mu?
+Check that both screens show the same code	İki ekranın da aynı kodu gösterdiğini kontrol et
+Waiting for the other handheld to say yes	Diğer cihazın evet demesi bekleniyor
+More than one handheld is befriending at once. Cancel, then try again with just the two of you.	Birden fazla cihaz aynı anda arkadaş olmaya çalışıyor. İptal et ve yalnızca ikiniz yeniden deneyin.
+Press Befriend a handheld on the other RG DS too. Both need to be on the same Wi-Fi.	Diğer RG DS'de de Bir cihazla arkadaş ol'a bas. İkisi de aynı Wi-Fi'da olmalı.
+Nearby is off on this profile. The owner can allow wireless play for it.	Yakında bu profilde kapalı. Sahibi bu profil için kablosuz oyuna izin verebilir.
+Nearby is off. Turn it on to see your friends' RG DS when you are on the same Wi-Fi.	Yakında kapalı. Aynı Wi-Fi'dayken arkadaşlarının RG DS'sini görmek için aç.
+Befriend another RG DS: both press Befriend a handheld while on the same Wi-Fi, then check the code.	Başka bir RG DS ile arkadaş ol: aynı Wi-Fi'dayken ikiniz de Bir cihazla arkadaş ol'a basın ve kodu kontrol edin.
+Join a Wi-Fi network to see your friends nearby.	Yakındaki arkadaşlarını görmek için bir Wi-Fi ağına bağlan.
+None of your friends are nearby right now.	Şu anda arkadaşlarından hiçbiri yakında değil.
+Turn Nearby on first.	Önce Yakında'yı aç.
+Nearby is starting. Try again.	Yakında başlatılıyor. Yeniden dene.
+{0} waved	{0} el salladı
+You waved at {0}	{0} kişisine el salladın
+You and {0} are friends now	Sen ve {0} artık arkadaşsınız
+{0} waved while you played	Sen oynarken {0} el salladı
+Friends waved while you played	Sen oynarken arkadaşların el salladı
+playing {0}	{0} oynuyor
+playing a game	bir oyun oynuyor
+in PictoChat Room {0}	PictoChat {0} odasında
+away	uzakta
+on Home	Ana menüde
+1 other nearby	Yakında 1 kişi daha
+{0} others nearby	Yakında {0} kişi daha
+Someone is in PictoChat Room {0}	PictoChat {0} odasında biri var
+1 friend here	Burada 1 arkadaş
+{0} friends here	Burada {0} arkadaş

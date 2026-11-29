@@ -548,8 +548,9 @@ void App::open_music() {
         else music.start(now);
     }
     music_open = true;
-    // Straight to what is playing, when something is (and Music is where Media was left).
-    mu.view = music_available() && mu.section == 0 && music.loaded() ? MusicUi::View::Player : MusicUi::View::Browse;
+    // Straight to what is playing, when something is (and Music is where Media was left). Only a song that sounds:
+    // a paused one left from an earlier session (the engine keeps it loaded) opens on the library.
+    mu.view = music_available() && mu.section == 0 && music.playing() ? MusicUi::View::Player : MusicUi::View::Browse;
     if (media_sections()) {
         // New films and books are looked for each time, as music is.
         media_start_index(true);

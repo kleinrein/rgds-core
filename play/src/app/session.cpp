@@ -7,7 +7,9 @@
 
 #include <zlib.h>
 
+#include <algorithm>
 #include <filesystem>
+#include <fstream>
 #include <cctype>
 #include <cstdio>
 #include <cstring>
@@ -186,6 +188,19 @@ bool Session::open(const SessionOptions& o, std::string& error) {
         if (companion_->view() && read_file(view_path(), bytes) && unpack_view(bytes))
             companion_->view()->load(std::string(bytes.begin(), bytes.end()));
     }
+    // The joystick the owner chose for this game on the keyboard screen (a Spectrum's interface, a C64's port), by
+    // name in the library folder.
+    if (!o.art_dir.empty() && !core_->joysticks().empty()) {
+        joystick_file_ = o.art_dir + "/joystick.txt";
+        std::ifstream in(joystick_file_);
+        std::string name;
+        if (std::getline(in, name)) {
+            const auto names = core_->joysticks();
+            const auto it = std::find(names.begin(), names.end(), name);
+            if (it != names.end()) core_->set_joystick(int(it - names.begin()));
+        }
+        joystick_seen_ = core_->joystick();
+    }
     rewind_on_ = o.rewind;
     timeline_.configure(core_->frame_rate(), Timeline::Options{});
     return true;
@@ -254,6 +269,12 @@ void Session::frame(uint32_t buttons) {
     ++frames_;
     achievements_.frame();
     if (companion_) companion_->after_frame(*core_);
+    if (!joystick_file_.empty() && core_->joystick() != joystick_seen_) {
+        joystick_seen_ = core_->joystick();
+        const auto names = core_->joysticks();
+        if (joystick_seen_ >= 0 && joystick_seen_ < int(names.size()))
+            std::ofstream(joystick_file_) << names[size_t(joystick_seen_)] << '\n';
+    }
     if (rewind_on_) {
         try {
             timeline_.after_frame(*core_, core_->picture());

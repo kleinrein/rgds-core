@@ -145,6 +145,7 @@ void App::open_systems() {
         }
     selected_at = s.GetTicks();
     carousel.reset(systems_selected);
+    systems_grid_revealed = SIZE_MAX; // the grid opens with the selection in its middle
     status.clear();
     dirty = true;
 }
@@ -236,6 +237,8 @@ App::SystemView App::system_view(const std::string& system) const {
         const int shader = values["filter"].empty() ? -1 : std::stoi(values["filter"], &end);
         if (end == values["filter"].size() && shader >= 0 && shader < shader_count) view.filter = shader;
     } catch (...) {}
+    const std::string start = values["start"];
+    view.start = start == "continue" ? 0 : start == "ask" ? 1 : start == "over" ? 2 : -1;
     system_views[system] = view;
     return view;
 }
@@ -252,6 +255,7 @@ void App::save_system_view(const std::string& system, const SystemView& view) {
             << "\npalette=" << play::gb_palettes[view.palette].slug
             << "\ncolour=" << play::gb_corrections[view.correction].slug << '\n';
         if (view.filter >= 0) out << "filter=" << view.filter << '\n';
+        if (view.start >= 0) out << "start=" << (view.start == 0 ? "continue" : view.start == 1 ? "ask" : "over") << '\n';
     }
     fs::rename(pending, path, ec);
     system_views.erase(system);

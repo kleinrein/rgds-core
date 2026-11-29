@@ -15,12 +15,33 @@
 #include "ui/look.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <deque>
 #include <utility>
+#include <vector>
 
 namespace play {
 namespace {
+
+// The 1 Euro filter (Casiez, Roussel, Vogel 2012) on one axis of the touch pad's finger: heavy smoothing while it
+// rests or creeps (a touch screen's few pixels of jitter never move the pointer), almost none while it is quick (no
+// lag where it matters). Units are the screen's layout pixels and seconds.
+struct OneEuro {
+    double min_cutoff = 1.6, beta = 0.045, d_cutoff = 1.0;
+    double x = 0, dx = 0, raw = 0;
+    static double alpha(double cutoff, double dt) {
+        const double tau = 1.0 / (2 * M_PI * cutoff);
+        return 1.0 / (1.0 + tau / dt);
+    }
+    void reset(double v) { x = raw = v, dx = 0; }
+    double operator()(double v, double dt) {
+        dx += alpha(d_cutoff, dt) * ((v - raw) / dt - dx);
+        raw = v;
+        x += alpha(min_cutoff + beta * std::abs(dx), dt) * (v - x);
+        return x;
+    }
+};
 
 // Page: code 0 turns to the next page, n to page n - 1. Mouse: a mouse button (code 1 left, 2 right), held down
 // while the finger is.
@@ -593,6 +614,23 @@ const std::vector<Rows>& flash_pc() {
     return pages;
 }
 
+// ScummVM's: the PC's, its touch pad page holding what the adventures ask of a keyboard besides the mouse: Esc skips
+// a scene, the full stop a line of speech, F5 is the game's own menu (save, load), Space pauses. ScummVM opens on it.
+const std::vector<Rows>& scummvm_pc() {
+    static const std::vector<Rows> pages = [] {
+        std::vector<Rows> p = pc();
+        p[to_mouse - 1].back() = {{"Left", 1, 2, Mouse},
+                                  {"Right", 2, 2, Mouse},
+                                  {"ESC", RETROK_ESCAPE, 2},
+                                  {".", RETROK_PERIOD},
+                                  {"F5", RETROK_F5},
+                                  {"SPACE", RETROK_SPACE, 2},
+                                  {"ABC", to_page_1, 2, Page}};
+        return p;
+    }();
+    return pages;
+}
+
 class Keyboard final : public View {
 public:
     enum Machine { Spectrum, Commodore, Msx, Cpc, Amiga, Pc };
@@ -608,6 +646,11 @@ public:
         if (next_disk_ && disks_) live.set_disk((live.disk_index() + 1) % disks_);
         next_disk_ = false;
         disk_ = live.disk_index();
+        if (joysticks_.empty()) joysticks_ = live.joysticks();
+        if (next_joystick_ && !joysticks_.empty())
+            live.set_joystick((live.joystick() + 1) % int(joysticks_.size()));
+        next_joystick_ = false;
+        joystick_ = live.joystick();
         // The key being held, then a moment up so the same key tapped twice is seen twice.
         if (holding_) {
             if (++frames_ >= hold_frames && released_) {
@@ -640,7 +683,8 @@ public:
     uint64_t key(uint64_t) const override {
         uint64_t h = 1469598103934665603ull ^ uint64_t(page_) ^ (uint64_t(disks_) << 8) ^ (uint64_t(disk_) << 16) ^
                      (uint64_t(button_ + 1) << 24) ^ (uint64_t(dragging_) << 28) ^ (uint64_t(pad_used_) << 29) ^
-                     (uint64_t(finger_left_) << 30) ^ (uint64_t(finger_right_) << 31);
+                     (uint64_t(finger_left_) << 30) ^ (uint64_t(finger_right_) << 31) ^
+                     (uint64_t(joystick_ + 1) << 32);
         h = (h ^ uint64_t(finger_ + 1)) * 1099511628211ull;
         for (unsigned code : held_) h = (h ^ code) * 1099511628211ull;
         return h;
@@ -657,16 +701,20 @@ public:
         const bool was_left = finger_left_, was_right = finger_right_;
         finger_left_ = finger_right_ = false;
         if (!on_mouse_page()) {
+            if (sliding_) track_end(FromFingers);
             sliding_ = false;
+            others_.clear();
             return was_left || was_right;
         }
         const Box pad = pad_box();
         const std::pair<int, int>* slide = nullptr;
         int nearest = 0, on_pad = 0;
         bool on_left = false, on_right = false;
+        others_.clear();
         for (const auto& f : down) {
             if (pad.contains(f.first, f.second)) {
                 ++on_pad;
+                others_.push_back(f);
                 const int far = std::abs(f.first - slide_x_) + std::abs(f.second - slide_y_);
                 if (!slide || (sliding_ && far < nearest)) slide = &f, nearest = far;
                 continue;
@@ -684,9 +732,20 @@ public:
         // The pad's finger when touch() follows another (the one that went down first, on a button).
         if (slide && !pad_finger_) {
             // A jump is another finger, not a slide.
-            if (sliding_ && nearest < 120) slide_by(slide->first - slide_x_, slide->second - slide_y_);
+            if (sliding_ && nearest < 120) track_to(slide->first, slide->second);
+            else track_start(slide->first, slide->second, FromFingers);
             sliding_ = true, slide_x_ = slide->first, slide_y_ = slide->second;
-        } else sliding_ = false;
+        } else {
+            if (sliding_) track_end(FromFingers);
+            sliding_ = false;
+        }
+        // The pad's own finger (followed by touch() or here) is lit already; the rest are the button's.
+        if (track_)
+            others_.erase(std::remove_if(others_.begin(), others_.end(),
+                                         [&](const auto& f) {
+                                             return std::abs(f.first - raw_x_) + std::abs(f.second - raw_y_) < 60;
+                                         }),
+                          others_.end());
         return was_left != finger_left_ || was_right != finger_right_;
     }
 
@@ -715,6 +774,10 @@ public:
         if (t.kind != Touch::Down) return false;
         if (disks_ > 1 && !on_mouse_page() && disk_box().contains(t.x, t.y)) {
             next_disk_ = true;
+            return true;
+        }
+        if (joysticks_.size() > 1 && !on_mouse_page() && joystick_box().contains(t.x, t.y)) {
+            next_joystick_ = true;
             return true;
         }
         int index = 0;
@@ -746,6 +809,15 @@ public:
             key_face(out, look, b, look.focus, 0);
             const std::string label =
                 look.tr("Disk") + " " + std::to_string(disk_ + 1) + " / " + std::to_string(disks_);
+            draw_legend(out, font, font.fit(label, kit::small, b.w - 8), b, look.ink, kit::small);
+        }
+        // What the pad is to the machine (a Spectrum's interface, a C64's port): the next one, from here.
+        if (joysticks_.size() > 1) {
+            const Box b = joystick_box();
+            touch_target(b);
+            key_face(out, look, b, look.focus, 0);
+            const std::string label = look.tr("Joystick") + ": " +
+                                      look.tr(joysticks_[size_t(std::clamp(joystick_, 0, int(joysticks_.size()) - 1))]);
             draw_legend(out, font, font.fit(label, kit::small, b.w - 8), b, look.ink, kit::small);
         }
         // The tray to the screen's foot, notched where the last row stops short of the dock's corner button.
@@ -790,6 +862,11 @@ private:
     const Rows& rows() const { return pages_[size_t(page_)]; }
     // At the top, clear of the switch.
     Box disk_box() const { return {w_ - kit::margin - 56 - kit::gap - 120, kit::margin + 4, 120, 48}; }
+    // Beside it, or in its place for a game on one disk.
+    Box joystick_box() const {
+        const int right = disks_ > 1 ? disk_box().x - kit::gap : w_ - kit::margin - 56 - kit::gap;
+        return {right - 200, kit::margin + 4, 200, 48};
+    }
     static int encode(int row, int column) { return row * 16 + column; }
     bool is_held(unsigned code) const { return std::find(held_.begin(), held_.end(), code) != held_.end(); }
 
@@ -936,6 +1013,7 @@ private:
         if (t.kind == Touch::Down) {
             pad_finger_ = true, pad_moved_ = pad_slid_ = false;
             pad_x_ = pad_x0_ = t.x, pad_y_ = pad_y0_ = t.y, pad_travel_ = 0, pad_down_at_ = frame;
+            track_start(t.x, t.y, FromTouch);
             const bool first = !pad_used_;
             pad_used_ = true;                                   // the pad's mouse drawing has said what it is
             dragging_ = frame - tapped_at_ <= tap_again_frames; // the second touch of a tap and drag
@@ -949,46 +1027,163 @@ private:
         if (pad_travel_ > tap_travel) pad_moved_ = true;
         // Away from where it landed: a slide, which never takes the button (a finger resting on its aim must not).
         if (std::abs(t.x - pad_x0_) + std::abs(t.y - pad_y0_) > press_travel) pad_slid_ = true;
-        slide_by(dx, dy);
-        if (t.kind != Touch::Up) return false;
+        // Where a finger lifts is not followed: it rolls off the glass, and the pointer would twitch just as it
+        // clicks or stops.
+        if (t.kind != Touch::Up) {
+            track_to(t.x, t.y);
+            return false;
+        }
         pad_finger_ = false;
+        track_end(FromTouch);
         const bool was_dragging = dragging_;
         dragging_ = false;
         if (!pad_moved_ && !was_dragging && frame - pad_down_at_ <= tap_frames) {
             click_frames_ = hold_frames; // a tap: the left button, briefly
             tapped_at_ = frame;
+            // ...exactly where the pointer was when the finger landed: what the tap's wobble moved it is taken back.
+            pad_dx_ = -touch_sent_x_, pad_dy_ = -touch_sent_y_;
+            touch_sent_x_ = touch_sent_y_ = 0;
+            ripple(t.x, t.y, 1);
         }
         return was_dragging;
     }
 
-    // The finger's motion, gathered over the frame: how fast it went is judged a frame at a time (update_mouse), not a
-    // report at a time, so a touch screen that reports more often (the RG DS Plus's) doesn't lose the quick slides.
-    void slide_by(int dx, int dy) { pad_rx_ += dx, pad_ry_ += dy; }
+    // The pad's finger, from touch() or (when touch() follows a finger on a button) from fingers(): only where it is
+    // now is kept; update_mouse filters that once a frame, so the pointer moves as smoothly as the screen is drawn
+    // however unevenly the touch screen reports (the RG DS Plus's twice as often).
+    enum Source { FromTouch = 1, FromFingers = 2 };
+    void track_start(int x, int y, Source from) {
+        track_ = from;
+        raw_x_ = x, raw_y_ = y;
+        filter_x_.reset(x), filter_y_.reset(y);
+        aim_x_ = x, aim_y_ = y, speed_ = 0;
+        touch_sent_x_ = touch_sent_y_ = 0;
+        pad_dx_ = pad_dy_ = 0;
+        trail_.clear();
+        trail_.push_back({float(x), float(y), now()});
+        landed_at_ = now();
+    }
+    void track_to(int x, int y) {
+        if (track_) raw_x_ = x, raw_y_ = y;
+    }
+    void track_end(Source from) {
+        if (track_ != from) return;
+        // What the filter still owed when the finger lifted is the finger's own motion (to its last place before the
+        // lift, never the lift's): given now, so a slide that stops as it lifts goes as far as the finger did.
+        const double g = gain(speed_);
+        pad_dx_ += (raw_x_ - aim_x_) * g * scale_x_, pad_dy_ += (raw_y_ - aim_y_) * g * scale_y_;
+        aim_x_ = raw_x_, aim_y_ = raw_y_;
+        track_ = 0;
+        lifted_x_ = float(raw_x_), lifted_y_ = float(raw_y_), lifted_at_ = now();
+    }
+    void ripple(int x, int y, int kind) {
+        ripples_.push_back({float(x), float(y), now(), kind});
+        while (ripples_.size() > 4) ripples_.pop_front();
+    }
+    static double now() {
+        using namespace std::chrono;
+        return duration<double>(steady_clock::now().time_since_epoch()).count();
+    }
 
-    // Slow slides land on a pixel, quick ones cross the screen and more: the pad is smaller than the picture it aims
-    // at, so a flick has to carry the pointer across it in one stroke, as a laptop's pad does.
-    void accelerate() {
-        const double speed = std::hypot(pad_rx_, pad_ry_);
-        const double gain = speed <= 4 ? 1.0 : std::min(3.0, 1.0 + (speed - 4) * 0.1);
-        pad_dx_ += pad_rx_ * gain, pad_dy_ += pad_ry_ * gain;
-        pad_rx_ = pad_ry_ = 0;
+    // Slow slides go where the finger goes, slower still while it creeps (a pixel is easy to land on), quick ones
+    // further: the gain rises smoothly with the finger's speed (layout pixels a second), with no step in it to feel.
+    static double gain(double speed) {
+        if (speed <= 60) return 0.8;
+        return 0.8 + 2.2 * (1 - std::exp(-(speed - 60) / 900));
     }
 
     void update_mouse(Core& live) {
         ++clock_;
+        // The finger filtered a game frame at a time (a frame is a 60th of a second): the pointer moves once a frame
+        // whatever the touch screen reports in between, and the same way a frame however late it came.
+        const double t = now(), dt = 1.0 / 60;
         // No word of the fingers for a moment (another screen is shown, the menu is up): none holds a button.
-        if (clock_ - fingers_at_ > 3) finger_left_ = finger_right_ = sliding_ = false;
+        if (clock_ - fingers_at_ > 3) {
+            if (sliding_) track_end(FromFingers);
+            finger_left_ = finger_right_ = sliding_ = false;
+            others_.clear();
+        }
         // Pressed and kept in place: the button is this finger's until it lifts.
-        if (pad_finger_ && !pad_slid_ && !dragging_ && clock_ - pad_down_at_ >= press_frames)
+        if (pad_finger_ && !pad_slid_ && !dragging_ && clock_ - pad_down_at_ >= press_frames) {
             dragging_ = true, click_ = true;
-        accelerate();
+            ripple(raw_x_, raw_y_, 2);
+        }
+        if (track_) {
+            const double x = filter_x_(raw_x_, dt), y = filter_y_(raw_y_, dt);
+            const double mx = x - aim_x_, my = y - aim_y_;
+            aim_x_ = x, aim_y_ = y;
+            speed_ += (std::hypot(mx, my) / dt - speed_) * 0.5;
+            const double g = gain(speed_);
+            pad_dx_ += mx * g * scale_x_, pad_dy_ += my * g * scale_y_;
+            trail_.push_back({float(raw_x_), float(raw_y_), t});
+        }
+        while (!trail_.empty() && t - trail_.front().at > trail_seconds) trail_.pop_front();
+        while (!ripples_.empty() && t - ripples_.front().at > ripple_seconds) ripples_.pop_front();
         const int dx = int(pad_dx_), dy = int(pad_dy_); // the whole pixels; the rest waits for the next frame
         pad_dx_ -= dx, pad_dy_ -= dy;
+        touch_sent_x_ += dx, touch_sent_y_ += dy;
         if (button_ >= 0 && ++button_frames_ >= hold_frames && button_up_) button_ = -1, finger_ = -1;
         const bool left = dragging_ || click_frames_ > 0 || button_ == 1 || finger_left_,
                    right = button_ == 2 || finger_right_;
         if (click_frames_ > 0) --click_frames_;
         live.move_pad_mouse(dx, dy, left, right);
+    }
+
+    void set_pointer_scale(double x, double y) override {
+        if (x > 0 && y > 0) scale_x_ = x, scale_y_ = y;
+    }
+
+    // The finger on the pad, lit where it touches: a glow under it with a ring round it (brighter while it holds the
+    // button), a short fading trail behind a slide, a ripple out from a tap and in to a press that takes the button,
+    // and the second finger that holds the button. Drawn by the frontend over the canvas each frame.
+    void touch_marks(std::vector<TouchMark>& out) const override {
+        if (!on_mouse_page() || !w_) return;
+        const double t = now();
+        // The trail filled in between the frames' points, so a quick stroke reads as one line, not dots.
+        for (size_t i = 1; i < trail_.size(); ++i) {
+            const TrailPoint &a = trail_[i - 1], &b = trail_[i];
+            const int steps = std::max(1, int(std::hypot(b.x - a.x, b.y - a.y) / 5));
+            for (int s = 0; s < steps; ++s) {
+                const float f = float(s) / float(steps);
+                const float age = float((t - (a.at + (b.at - a.at) * f)) / trail_seconds); // 0 new, 1 gone
+                if (age >= 1 || age < 0) continue;
+                const float fade = (1 - age) * (1 - age);
+                out.push_back({TouchMark::Glow, a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f, 18 * (1 - age * 0.6f),
+                               0.38f * fade});
+            }
+        }
+        const bool held = dragging_ || finger_left_;
+        // A press building up: a ring closing in on the finger, brighter as it nears, so a hold is seen coming (lift
+        // or slide to let it go).
+        if (pad_finger_ && !pad_slid_ && !dragging_ && clock_ - pad_down_at_ > charge_from) {
+            const float f = std::min(1.f, float(clock_ - pad_down_at_ - charge_from) / float(press_frames - charge_from));
+            const float ease = f * f * (3 - 2 * f);
+            out.push_back({TouchMark::Ring, float(raw_x_), float(raw_y_), 58 - 31 * ease, 0.2f + 0.6f * ease});
+        }
+        if (track_) {
+            const float in = std::min(1.0f, float((t - landed_at_) / 0.09)); // it swells in as the finger lands
+            const float x = float(raw_x_), y = float(raw_y_);
+            out.push_back({TouchMark::Glow, x, y, (held ? 40.f : 34.f) * (0.75f + 0.25f * in), held ? 0.75f : 0.6f});
+            out.push_back({TouchMark::Ring, x, y, (held ? 27.f : 24.f) * (0.85f + 0.15f * in), held ? 1.f : 0.6f});
+        } else if (const float f = float((t - lifted_at_) / 0.2); f >= 0 && f < 1) {
+            out.push_back({TouchMark::Glow, lifted_x_, lifted_y_, 34 * (1 + 0.25f * f), 0.6f * (1 - f) * (1 - f)});
+            out.push_back({TouchMark::Ring, lifted_x_, lifted_y_, 24 * (1 + 0.3f * f), 0.6f * (1 - f) * (1 - f)});
+        }
+        for (const auto& f : others_) {
+            out.push_back({TouchMark::Glow, float(f.first), float(f.second), 34, finger_left_ ? 0.55f : 0.35f});
+            out.push_back({TouchMark::Ring, float(f.first), float(f.second), 24, 0.8f});
+        }
+        for (const Ripple& r : ripples_) {
+            const float f = float((t - r.at) / ripple_seconds);
+            if (f < 0 || f >= 1) continue;
+            const float ease = 1 - (1 - f) * (1 - f) * (1 - f);
+            if (r.kind == 1) { // a tap: out from the finger
+                out.push_back({TouchMark::Ring, r.x, r.y, 20 + 44 * ease, 0.9f * (1 - f) * (1 - f)});
+                out.push_back({TouchMark::Glow, r.x, r.y, 30 + 20 * ease, 0.35f * (1 - f)});
+            } else { // a press: in to the finger, the button taken
+                out.push_back({TouchMark::Ring, r.x, r.y, 64 - 37 * ease, 0.85f * (1 - f)});
+            }
+        }
     }
 
     void draw_pad(Canvas& out, const Look& look) const {
@@ -1137,15 +1332,40 @@ private:
 
     const std::vector<Rows>& pages_;
     const bool spectrum_, commodore_, amiga_, cpc_, pc_;
-    static constexpr int tap_frames = 15, tap_again_frames = 15, tap_travel = 8;
-    static constexpr int press_frames = 13, press_travel = 10; // a press: this long within this far of its landing
+    static constexpr int tap_frames = 18, tap_again_frames = 15, tap_travel = 8;
+    // A press: this long within this far of its landing (half a second: at 13 frames a slow tap turned into one,
+    // 2026-11-29). Its ring starts closing in once a tap is no longer likely (charge_from) and meets the finger as
+    // the button is taken.
+    static constexpr int press_frames = 30, press_travel = 12, charge_from = 8;
     int clock_ = 0;                       // frames, for the pad's taps
     int button_ = -1, button_frames_ = 0; // a mouse button key down (1 left, 2 right)
     bool button_up_ = false;
     bool pad_finger_ = false, pad_moved_ = false, dragging_ = false, pad_used_ = false;
     int pad_x_ = 0, pad_y_ = 0, pad_travel_ = 0, pad_down_at_ = 0, tapped_at_ = -1000, click_frames_ = 0;
-    double pad_dx_ = 0, pad_dy_ = 0;
-    int pad_rx_ = 0, pad_ry_ = 0; // this frame's finger motion, before acceleration
+    double pad_dx_ = 0, pad_dy_ = 0; // the motion owed the game, in its pixels (the fraction left for the next frame)
+    // The finger followed (track_: its Source, 0 none), where it is, filtered, and how fast; what this touch has moved
+    // the pointer (a tap takes it back); the game's pixels to a screen pixel.
+    int track_ = 0, raw_x_ = 0, raw_y_ = 0;
+    OneEuro filter_x_, filter_y_;
+    double aim_x_ = 0, aim_y_ = 0, speed_ = 0;
+    int touch_sent_x_ = 0, touch_sent_y_ = 0;
+    double scale_x_ = 1, scale_y_ = 1;
+    // What touch_marks draws: the finger's recent path, taps and presses, where it lifted, the other fingers.
+    struct TrailPoint {
+        float x, y;
+        double at;
+    };
+    struct Ripple {
+        float x, y;
+        double at;
+        int kind; // 1 a tap, 2 a press
+    };
+    static constexpr double trail_seconds = 0.28, ripple_seconds = 0.42;
+    std::deque<TrailPoint> trail_;
+    std::deque<Ripple> ripples_;
+    float lifted_x_ = 0, lifted_y_ = 0;
+    double lifted_at_ = -10, landed_at_ = 0;
+    std::vector<std::pair<int, int>> others_;
     // From fingers(): a second finger holding a button, and the pad's finger followed when touch() has another.
     bool finger_left_ = false, finger_right_ = false, sliding_ = false;
     bool pad_slid_ = false, click_ = false;
@@ -1153,6 +1373,9 @@ private:
     int slide_x_ = 0, slide_y_ = 0, fingers_at_ = -1000;
     int page_ = 0, disks_ = 0, disk_ = 0;
     bool next_disk_ = false;
+    std::vector<std::string> joysticks_; // Core::joysticks, once the core is up
+    int joystick_ = 0;
+    bool next_joystick_ = false;
     int finger_ = -1; // the key under the finger, for drawing
     bool finger_up_ = true;
     std::deque<unsigned> taps_;
@@ -1174,6 +1397,8 @@ std::unique_ptr<View> make_keyboard(const std::string& system) {
     // Flash: the touch pad first, a laptop's, with the arrows and Space beside its buttons (the game itself is touched
     // on the top screen); a PC's keys a tap away for name entry and keyboard games.
     if (system == "flash") return std::make_unique<Keyboard>(flash_pc(), Keyboard::Pc, int(to_mouse - 1));
+    // ScummVM the same way: the game on the top screen, touched there, the touch pad below.
+    if (system == "scummvm") return std::make_unique<Keyboard>(scummvm_pc(), Keyboard::Pc, int(to_mouse - 1));
     return nullptr;
 }
 

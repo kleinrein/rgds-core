@@ -321,6 +321,7 @@ void App::home_column_top(SDL_Renderer* r, int y) {
         update_banner(r, y + 402);
         return;
     }
+    if (library_ready) nearby_home_row(r, y, s.GetTicks()); // friends nearby (nearby_screen.hpp)
     if (!library_ready) {
         const std::string line = locale.text("Preparing your cartridges…");
         const int w = std::min(600, label_width(line, 16, false));

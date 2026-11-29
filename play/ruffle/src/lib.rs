@@ -28,6 +28,9 @@ mod gl {
     pub struct Host;
     pub struct Output;
     impl Output {
+        pub fn tile_msaa(&self) -> bool {
+            false
+        }
         pub fn present(
             &mut self,
             _t: &ruffle_render_wgpu::wgpu::Texture,
@@ -328,10 +331,11 @@ fn fit(stage_w: f64, stage_h: f64) -> (u32, u32) {
     (w, h)
 }
 
-/// RGDS_FLASH_FXAA=0 (measuring): the renderer as with FXAA (no MSAA), the picture blitted without the pass.
+/// FXAA is off unless RGDS_FLASH_FXAA=1 (2026-11-28): over small Flash text (Swords and Sandals' tooltips) it smeared
+/// the letters into each other; the same picture blitted as drawn reads cleanly and costs ~1 ms less.
 fn fxaa_on() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var("RGDS_FLASH_FXAA").as_deref() != Ok("0"))
+    *ON.get_or_init(|| std::env::var("RGDS_FLASH_FXAA").as_deref() == Ok("1"))
 }
 
 fn backends() -> wgpu::Backends {
@@ -444,14 +448,27 @@ impl Game {
         let option =
             |key: &str| content.details.get(key.trim_start_matches("ruffle_")).cloned().or_else(|| variable(key));
         let q = quality(&option("ruffle_quality").unwrap_or_default());
-        // On the player's context anti-aliasing is FXAA (`smooth`); drawn on a device of its own (a Mac) Ruffle's MSAA
-        // as it is. Low: neither. RGDS_FLASH_MSAA=1 keeps Ruffle's MSAA on the context too (measuring).
-        let smooth = out.is_some() && q != StageQuality::Low && std::env::var_os("RGDS_FLASH_MSAA").is_none();
+        // On the player's context the renderer never multisamples by default (`smooth`: FXAA only with
+        // RGDS_FLASH_FXAA=1). `quality=best` (per game) is Ruffle's own 4x anti-aliasing kept in the tile buffer
+        // (Panfrost): the cleanest edges, but Swords and Sandals' character screen cost 60 ms a picture against 31,
+        // so only for light games. Drawn on a device of its own (a Mac) Ruffle's MSAA as it is. Low: none.
+        // RGDS_FLASH_MSAA=1 keeps Ruffle's MSAA on the context too (measuring).
+        let tile_msaa = out.as_ref().is_some_and(|o| o.tile_msaa()) && q == StageQuality::Best;
+        let smooth = out.is_some()
+            && !tile_msaa
+            && q != StageQuality::Low
+            && std::env::var_os("RGDS_FLASH_MSAA").is_none();
         let res = std::env::var("RGDS_FLASH_RES").ok().and_then(|s| s.parse::<u32>().ok()).unwrap_or(100).clamp(25, 100);
         let drawn = if out.is_some() { ((width * res / 100).max(1), (height * res / 100).max(1)) } else { (width, height) };
         let target = FlashTarget::new(&descriptors.device, drawn, copy_back);
         let mut renderer = WgpuRenderBackend::new(descriptors, target).map_err(|e| e.to_string())?;
-        if smooth {
+        if tile_msaa {
+            // 4x, whatever quality the movie sets later (8x/16x would leave the tile buffer).
+            // 2x is not an option: Mali has no 2x, and the stencil passes went missing at Medium.
+            renderer.pin_quality(StageQuality::High);
+            tracing::info!("flash: 4x anti-aliasing in the tile buffer");
+        } else if smooth || std::env::var("RGDS_FLASH_PIN").as_deref() == Ok("low") {
+            // (RGDS_FLASH_PIN=low: the same on a device of its own, to see the handheld's picture on a Mac.)
             // The renderer never multisamples here, whatever quality the movie sets, now or later.
             renderer.pin_quality(StageQuality::Low);
         }

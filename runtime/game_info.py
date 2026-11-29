@@ -8,8 +8,10 @@ things up; ROM contents are never uploaded.
   info.ini (merged)       publisher, genre, release, rating, players, ...
   synopsis.<LANG>.txt     the description, one file per language
   snap.bmp, title.bmp     Libretro screenshot and title screen
+  manual.pdf              the scanned manual (ScreenScraper only, screenscraper.py)
   info-status.ini         what was tried, so a missing entry is not retried
 """
+import errno
 import os
 import re
 import tempfile
@@ -39,7 +41,7 @@ LISTS = {
     "maxusers": "users",
     "esrb": "esrb_rating"
 }
-KINDS = ("info", "snap", "title")
+KINDS = ("info", "snap", "title", "manual")
 PICTURES = {"snap": ("Named_Snaps", "snap.bmp"), "title": ("Named_Titles", "title.bmp")}
 # Region words in Libretro file names, by the last letter of a DS/GBA game code.
 REGIONS = {"E": "USA", "J": "Japan", "K": "Korea", "D": "Germany", "F": "France", "I": "Italy", "S": "Spain"}
@@ -218,7 +220,8 @@ class GameInfo:
         return system in ("nds", "flash") or system in art.CATALOGS
 
     # --- skipping -----------------------------------------------------------------------------------------------
-    def needs(self, item, kind, force):
+    def needs(self, item, kind, force, rom=None):
+        if kind == "manual": return kind in self.kinds and self.needs_manual(rom, item, force)
         if force: return True
         if kind == "info" and "info" in self.kinds:
             status = read_fields(item / "info-status.ini")
@@ -230,6 +233,10 @@ class GameInfo:
         if kind in PICTURES and kind in self.kinds:
             if (item / PICTURES[kind][1]).exists(): return False
             return read_fields(item / "info-status.ini").get(kind) != "missing"
+        return False
+
+    def needs_manual(self, rom, item, force):
+        """No public catalog has manuals: nothing is asked, and nothing is remembered as missing."""
         return False
 
     def prepare(self, roms, data_item, force=False):
@@ -443,7 +450,7 @@ class GameInfo:
         status = read_fields(item / "info-status.ini")
         system = code = name = None
         for kind in self.kinds:
-            if not self.needs(item, kind, force):
+            if not self.needs(item, kind, force, rom):
                 outcome[kind] = "cached"
                 continue
             try:
@@ -453,6 +460,8 @@ class GameInfo:
                 if kind == "info":
                     fields, synopses, provider = self.information(rom, system, code)
                     self.save_information(item, fields, synopses, provider)
+                elif kind == "manual":
+                    self.manual(item, rom)
                 else:
                     self.picture(item, kind, rom, system, name, code)
                 outcome[kind] = status[kind] = "ok"
@@ -461,7 +470,9 @@ class GameInfo:
             except ScraperError as error:
                 outcome[kind] = "error: " + str(error)
                 status.pop(kind, None)
-            except (OSError, ValueError, zipfile.BadZipFile, AttributeError, TypeError, KeyError):
+            except (OSError, ValueError, zipfile.BadZipFile, AttributeError, TypeError, KeyError) as error:
+                # A full or read-only card ends the run, as it does for covers.
+                if isinstance(error, OSError) and error.errno in (errno.ENOSPC, errno.EROFS): raise
                 outcome[kind] = "error: Could not read this game."
                 status.pop(kind, None)
         status["version"] = VERSION

@@ -791,6 +791,11 @@ bool Companion::fingers(const std::vector<std::pair<int, int>>& down) {
     return true;
 }
 
+void Companion::touch_marks(std::vector<TouchMark>& out) const {
+    if (!shown_ || info_ || dock_.open() || screens_mode() || !showing_alternative()) return;
+    if (const View* pad = alternative_view()) pad->touch_marks(out);
+}
+
 int Companion::screen_now() const { return showing_manual() ? 2 : showing_alternative() ? 1 : 0; }
 
 int Companion::screen_next() const {

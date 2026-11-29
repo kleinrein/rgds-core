@@ -308,6 +308,7 @@ DS screens	DSの画面
 DSCore 3D resolution	DSCoreの3D解像度
 DSCore: recommended. Fastest, with lid, stylus and 3D fixes and optional 2x–5x 3D.	DSCore：おすすめ。いちばん速く、ふた・タッチペン・3Dの修正入り。3Dは2x–5xにもできます。
 Drawing pad	おえかきパッド
+Each game starts fresh	毎回最初から始まります
 Edit	編集
 Edit search	検索を編集
 Effects volume	効果音の音量
@@ -459,6 +460,7 @@ Left stick down	左スティック 下
 Left stick left	左スティック 左
 Left stick right	左スティック 右
 Left stick up	左スティック 上
+No mid-game saves	ゲーム中はセーブできません
 Online play is off.	オンラインはオフです。
 Online play is on with WiiLink WFC. Connect from the game's Nintendo WFC menu.	WiiLink WFCでオンラインがオンです。ゲームのNintendo WFCメニューから接続してください。
 Online play is on with Wiimmfi. Connect from the game's Nintendo WFC menu.	Wiimmfiでオンラインがオンです。ゲームのNintendo WFCメニューから接続してください。
@@ -471,10 +473,12 @@ Restarting the game to change online play…	オンライン設定を変える�
 Restarting the game to change the microphone…	マイクを変えるため再起動中…
 Restarting the game to turn off local wireless…	ローカル通信をオフにするため再起動中…
 Restarting the game to turn on local wireless…	ローカル通信をオンにするため再起動中…
+Return home pauses it for later	ホームへ戻ると一時停止します
 Right stick down	右スティック 下
 Right stick left	右スティック 左
 Right stick right	右スティック 右
 Right stick up	右スティック 上
+Save from the game's own menu	ゲーム内のメニューでセーブします
 Storyware	ストーリーウェア
 The game reads its language when it starts	ゲームは起動時に言語を読み込みます
 The game reads your nickname when it starts	ゲームは起動時に名前を読み込みます
@@ -2090,3 +2094,73 @@ Right hand	右手
 Volume and brightness	音量と明るさ
 Local wireless starts the game fresh on both handhelds	ローカル通信では両方の本体でゲームを最初から起動します
 Applies when the game starts.	ゲームの起動時に反映されます。
+Manual	説明書
+Close manual	説明書を閉じる
+Game paused while you read	読んでいる間はゲームを一時停止します
+Game keeps running while you read	読んでいる間もゲームは進みます
+Could not open the manual. Your game is unchanged.	説明書を開けませんでした。ゲームはそのままです。
+Manuals open here when a DS game runs with DSCore.	DSのゲームをDSCoreで動かしているときは、ここで説明書を開けます。
+Airplane mode	機内モード
+File sharing	ファイル共有
+USB transfer	USB転送
+Nothing playing	再生していません
+No devices found	デバイスが見つかりません
+Press again to restart	もう一度押すと再起動
+Press again to power off	もう一度押すと電源オフ
+No password needed: connect as Guest.	パスワード不要：ゲストとして接続。
+Starting games	ゲームの開始
+When a game starts	ゲーム開始時
+Save when you leave	終了時にセーブ
+Ask each time	毎回確認
+From the start	最初から
+Start over	最初から始める
+Every system without its own choice below	下で個別に選んでいないすべての機種
+Continue where you left off, start over, or ask	続きから、最初から、または毎回確認
+Joystick	ジョイスティック
+Port 1	ポート1
+Port 2	ポート2
+Continue where you left off, start over, or ask each time: for all games, or one system.	続きから、最初から、または毎回確認：すべてのゲーム、または機種ごとに。
+Every system without a choice of its own below. Ask each time lets you pick when a game with a checkpoint starts.	下で個別に選んでいないすべての機種。毎回確認にすると、チェックポイントのあるゲームの開始時に選べます。
+Keeps a checkpoint when you return home, so the game can continue later.	ホームに戻るときにチェックポイントを残し、あとで続けられるようにします。
+This system's own choice. Default follows When a game starts.	この機種だけの設定。デフォルトは「ゲーム開始時」に従います。
+Nearby	近くの本体
+Visible to	表示する相手
+Everyone	全員
+Befriend a handheld	本体とフレンドになる
+Befriend {0}	{0}とフレンドになる
+Waiting for {0}	{0}を待っています
+More than one handheld	本体が2台以上
+Looking for another RG DS	ほかのRG DSを探しています
+Not nearby	近くにいません
+Wave	手をふる
+Join in PictoChat	PictoChatで参加
+Forget this friend	このフレンドを削除
+Keep	残す
+Forget	削除
+Forget {0}?	{0}を削除しますか？
+Check that both screens show the same code	両方の画面に同じ番号が出ているか確かめてください
+Waiting for the other handheld to say yes	相手の本体の返事を待っています
+More than one handheld is befriending at once. Cancel, then try again with just the two of you.	2台以上の本体が同時にフレンドになろうとしています。中止して、2人だけでもう一度試してください。
+Press Befriend a handheld on the other RG DS too. Both need to be on the same Wi-Fi.	もう一台のRG DSでも「本体とフレンドになる」を押してください。両方が同じWi-Fiにいる必要があります。
+Nearby is off on this profile. The owner can allow wireless play for it.	このプロフィールでは近くの本体がオフです。持ち主がワイヤレスで遊ぶことを許可できます。
+Nearby is off. Turn it on to see your friends' RG DS when you are on the same Wi-Fi.	近くの本体はオフです。オンにすると、同じWi-Fiにいるフレンドの本体が見えます。
+Befriend another RG DS: both press Befriend a handheld while on the same Wi-Fi, then check the code.	ほかのRG DSとフレンドになるには、同じWi-Fiで両方が「本体とフレンドになる」を押し、番号を確かめます。
+Join a Wi-Fi network to see your friends nearby.	近くのフレンドを見るにはWi-Fiにつないでください。
+None of your friends are nearby right now.	いま近くにいるフレンドはいません。
+Turn Nearby on first.	まず近くの本体をオンにしてください。
+Nearby is starting. Try again.	近くの本体を起動中です。もう一度試してください。
+{0} waved	{0}が手をふりました
+You waved at {0}	{0}に手をふりました
+You and {0} are friends now	{0}とフレンドになりました
+{0} waved while you played	遊んでいる間に{0}が手をふりました
+Friends waved while you played	遊んでいる間にフレンドが手をふりました
+playing {0}	{0}で遊んでいます
+playing a game	ゲームで遊んでいます
+in PictoChat Room {0}	PictoChatのルーム{0}
+away	不在
+on Home	ホーム
+1 other nearby	ほかに1人
+{0} others nearby	ほかに{0}人
+Someone is in PictoChat Room {0}	PictoChatのルーム{0}に人がいます
+1 friend here	ここに1人
+{0} friends here	ここに{0}人

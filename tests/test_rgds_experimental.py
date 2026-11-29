@@ -38,6 +38,10 @@ class ExperimentalLaunchTests(Fixture):
         self.assertIn('--no-autoload', plan['command'])
         self.assertEqual(plan['env']['RGDS_CORE'], 'dsperate')  # shared native protocol
         self.assertEqual(plan['env']['RGDS_OWN_FF_HUD'], '1')
+        # DS reading mode looks for the manual where the launcher's book badge does.
+        self.assertEqual(plan['env']['RGDS_MANUAL_ROM'], str(rom))
+        self.assertEqual(Path(plan['env']['RGDS_MANUAL_ART']), self.data / 'library' / game_key(rom))
+        self.assertTrue(plan['env']['RGDS_MANUAL_SETTINGS'].endswith('manual.ini'))
         self.assertNotIn('RGDS_STATE_ATOMIC_REPLACE', plan['env'])
         for key in ('HOME', 'XDG_CONFIG_HOME', 'RGDS_STATE_DIR', 'RGDS_STATE_SLOT', 'RGDS_AUTOSTATE_FILE'):
             self.assertIn(ENGINE, plan['env'][key])

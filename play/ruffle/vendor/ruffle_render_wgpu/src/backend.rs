@@ -879,6 +879,11 @@ impl<T: RenderTarget + 'static> RenderBackend for WgpuRenderBackend<T> {
     }
 
     fn is_filter_supported(&self, filter: &Filter) -> bool {
+        // RG DS: RGDS_FLASH_FILTERS=off draws every object without its filters (measuring).
+        static OFF: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+        if *OFF.get_or_init(|| std::env::var("RGDS_FLASH_FILTERS").as_deref() == Ok("off")) {
+            return false;
+        }
         matches!(
             filter,
             Filter::BlurFilter(_)

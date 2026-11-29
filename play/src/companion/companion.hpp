@@ -118,6 +118,13 @@ public:
     bool showing_manual() const;
     // Every finger on the second screen (a pinch on the manual); true when it must be drawn again.
     bool fingers(const std::vector<std::pair<int, int>>& down);
+    // The lights to draw over the second screen now (the touch pad's finger: View::touch_marks), none while the dock
+    // or another screen is up.
+    void touch_marks(std::vector<TouchMark>& out) const;
+    // The touch pad's mouse: the game's pixels to a pixel of the screen it is shown on (View::set_pointer_scale).
+    void set_pointer_scale(double x, double y) {
+        for (auto& v : views_) v->set_pointer_scale(x, y);
+    }
 
 private:
     void take(MapImage img);

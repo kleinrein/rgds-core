@@ -1,0 +1,315 @@
+diff --git a/core/src/font/glyph.rs b/core/src/font/glyph.rs
+index 26d9d143..b82dbd73 100644
+--- a/core/src/font/glyph.rs
++++ b/core/src/font/glyph.rs
+@@ -52,9 +52,16 @@ impl GlyphRenderData {
+     }
+ }
+ 
++/// RG DS: a SWF glyph keeps its shape and the anti-aliased bitmaps it was last drawn as (`raster`).
++#[derive(Debug, Clone)]
++struct SwfGlyph {
++    shape: RefCell<SwfGlyphOrShape>,
++    rasters: RefCell<Vec<raster::GlyphRaster>>,
++}
++
+ #[derive(Debug, Clone)]
+ enum GlyphShape {
+-    Swf(Box<RefCell<SwfGlyphOrShape>>),
++    Swf(Box<SwfGlyph>),
+     Drawing(Box<Drawing>),
+     AtlasGlyph(FontAtlasGlyph),
+     None,
+@@ -64,7 +71,7 @@ impl GlyphShape {
+     pub fn hit_test(&self, point: Point<Twips>, local_matrix: &Matrix) -> bool {
+         match self {
+             GlyphShape::Swf(glyph) => {
+-                let mut glyph = glyph.borrow_mut();
++                let mut glyph = glyph.shape.borrow_mut();
+                 let (shape, _) = glyph.shape();
+                 shape.shape_bounds.contains(point)
+                     && ruffle_render::shape_utils::shape_hit_test(shape, point, local_matrix)
+@@ -81,7 +88,7 @@ impl GlyphShape {
+     pub fn register(&self, renderer: &mut dyn RenderBackend) -> Option<GlyphRenderData> {
+         match self {
+             GlyphShape::Swf(glyph) => {
+-                let mut glyph = glyph.borrow_mut();
++                let mut glyph = glyph.shape.borrow_mut();
+                 let (shape, handle) = glyph.shape();
+                 handle.get_or_insert_with(|| {
+                     renderer.register_shape((&*shape).into(), &NullBitmapSource)
+@@ -138,7 +145,10 @@ impl Glyph {
+     pub fn from_swf(character: char, swf_glyph: swf::Glyph) -> Self {
+         Self {
+             advance: Twips::new(swf_glyph.advance.into()),
+-            shape: GlyphShape::Swf(Box::new(RefCell::new(SwfGlyphOrShape::Glyph(swf_glyph)))),
++            shape: GlyphShape::Swf(Box::new(SwfGlyph {
++                shape: RefCell::new(SwfGlyphOrShape::Glyph(swf_glyph)),
++                rasters: RefCell::new(Vec::new()),
++            })),
+             character,
+         }
+     }
+@@ -193,6 +203,12 @@ impl Glyph {
+ 
+         match render_data {
+             GlyphRenderData::Shape(shape_handle) => {
++                // RG DS: drawn as an anti-aliased bitmap where the renderer draws shapes without anti-aliasing.
++                if let GlyphShape::Swf(glyph) = &self.shape
++                    && raster::render(glyph, context)
++                {
++                    return;
++                }
+                 context
+                     .commands
+                     .render_shape(shape_handle, context.transform_stack.transform());
+@@ -237,3 +253,249 @@ impl<'a> std::ops::Deref for GlyphRef<'a> {
+         }
+     }
+ }
++
++/// RG DS: glyphs drawn as small anti-aliased bitmaps.
++///
++/// On the RG DS the renderer draws without anti-aliasing (4x MSAA nearly doubled Swords and Sandals' GPU time), and
++/// a glyph's shape drawn that way loses its thin strokes ("edit" read "odit") and has jagged edges. Instead each glyph
++/// is rasterized once on the CPU at the size and quarter-pixel position it is drawn at, its coverage computed with
++/// eight sub-scanlines and exact horizontal spans, and drawn as a bitmap placed on whole pixels: crisp text, one quad
++/// a glyph. Only a glyph drawn upright and unskewed, not as a mask, up to 256 px; anything else is drawn as its shape.
++/// `RGDS_FLASH_TEXT=shapes` turns it off.
++mod raster {
++    use super::{SwfGlyph, SwfGlyphOrShape};
++    use crate::context::RenderContext;
++    use ruffle_render::backend::RenderBackend;
++    use ruffle_render::bitmap::{Bitmap, BitmapFormat, BitmapHandle, PixelRegion, PixelSnapping};
++    use ruffle_render::commands::CommandHandler;
++    use ruffle_render::matrix::Matrix;
++    use ruffle_render::shape_utils::{DistilledShape, DrawCommand, DrawPath, FillRule};
++    use ruffle_render::transform::Transform;
++    use std::sync::atomic::{AtomicU64, Ordering};
++    use swf::Twips;
++
++    const SUB: usize = 8; // sub-scanlines a pixel
++    const MAX: i32 = 256; // largest glyph drawn this way, in pixels
++    const KEEP: usize = 4; // sizes kept a glyph
++    static CLOCK: AtomicU64 = AtomicU64::new(0);
++
++    #[derive(Debug, Clone)]
++    pub struct GlyphRaster {
++        key: (i64, i64, u8, u8),
++        bitmap: Option<BitmapHandle>, // None: the glyph is empty at this size
++        x: i32,
++        y: i32,
++        w: u32,
++        h: u32,
++        used: u64,
++    }
++
++    fn enabled() -> bool {
++        static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
++        *ON.get_or_init(|| std::env::var("RGDS_FLASH_TEXT").as_deref() != Ok("shapes"))
++    }
++
++    /// Draws the glyph as a bitmap; false when it must be drawn as its shape.
++    pub fn render(glyph: &SwfGlyph, context: &mut RenderContext<'_, '_>) -> bool {
++        if !enabled() || context.commands.drawing_mask() {
++            return false;
++        }
++        let transform = context.transform_stack.transform();
++        let m = transform.matrix;
++        if m.b.abs() > 1e-4 || m.c.abs() > 1e-4 || m.a <= 1e-6 || m.d <= 1e-6 || transform.perspective_projection.is_some()
++        {
++            return false;
++        }
++        // Where the glyph's origin lands, in the target's pixels: whole pixels, and a quarter-pixel step within one.
++        let (px, py) = (m.tx.to_pixels(), m.ty.to_pixels());
++        let (ix, iy) = (px.floor(), py.floor());
++        let qx = (((px - ix) * 4.0).round() as i32).clamp(0, 4);
++        let qy = (((py - iy) * 4.0).round() as i32).clamp(0, 4);
++        let (ix, iy, qx, qy) = (ix as i32 + qx / 4, iy as i32 + qy / 4, (qx % 4) as u8, (qy % 4) as u8);
++        let key = ((m.a as f64 * 65536.0).round() as i64, (m.d as f64 * 65536.0).round() as i64, qx, qy);
++        let now = CLOCK.fetch_add(1, Ordering::Relaxed);
++        let mut rasters = glyph.rasters.borrow_mut();
++        let index = match rasters.iter().position(|r| r.key == key) {
++            Some(i) => i,
++            None => {
++                let mut shape = glyph.shape.borrow_mut();
++                let Some(made) = make(&mut shape, m, key, context.renderer) else {
++                    return false;
++                };
++                if rasters.len() >= KEEP {
++                    let oldest = (0..rasters.len()).min_by_key(|&i| rasters[i].used).unwrap_or(0);
++                    rasters.swap_remove(oldest);
++                }
++                rasters.push(made);
++                rasters.len() - 1
++            }
++        };
++        let r = &mut rasters[index];
++        r.used = now;
++        let Some(bitmap) = r.bitmap.clone() else {
++            return true; // nothing to draw at this size
++        };
++        let placed = Transform {
++            matrix: Matrix {
++                a: 1.0,
++                b: 0.0,
++                c: 0.0,
++                d: 1.0,
++                tx: Twips::from_pixels_i32(ix + r.x),
++                ty: Twips::from_pixels_i32(iy + r.y),
++            },
++            tz: transform.tz,
++            color_transform: transform.color_transform,
++            perspective_projection: None,
++        };
++        let region = PixelRegion::for_whole_size(r.w, r.h);
++        context.commands.render_bitmap(bitmap, placed, false, PixelSnapping::Never, region);
++        true
++    }
++
++    /// The glyph rasterized at scale (a, d) and quarter-pixel offset (qx, qy); None when it can't be (too big).
++    fn make(
++        glyph: &mut SwfGlyphOrShape,
++        m: Matrix,
++        key: (i64, i64, u8, u8),
++        renderer: &mut dyn RenderBackend,
++    ) -> Option<GlyphRaster> {
++        let (shape, _) = glyph.shape();
++        let (sx, sy) = (m.a as f64 / 20.0, m.d as f64 / 20.0); // twips of the glyph to pixels
++        let (ox, oy) = (key.2 as f64 / 4.0, key.3 as f64 / 4.0);
++        let b = &shape.shape_bounds;
++        let x0 = (b.x_min.get() as f64 * sx + ox).floor() as i32 - 1;
++        let y0 = (b.y_min.get() as f64 * sy + oy).floor() as i32 - 1;
++        let x1 = (b.x_max.get() as f64 * sx + ox).ceil() as i32 + 1;
++        let y1 = (b.y_max.get() as f64 * sy + oy).ceil() as i32 + 1;
++        let (w, h) = (x1 - x0, y1 - y0);
++        if w <= 0 || h <= 0 || w > MAX || h > MAX {
++            return None;
++        }
++        // The outline as line segments in the bitmap's pixels, each with its winding direction.
++        let distilled = DistilledShape::from(&*shape);
++        let mut edges: Vec<[f64; 4]> = Vec::new();
++        let mut even_odd = false;
++        let at = |p: swf::Point<Twips>| (p.x.get() as f64 * sx + ox - x0 as f64, p.y.get() as f64 * sy + oy - y0 as f64);
++        for path in &distilled.paths {
++            let DrawPath::Fill { commands, winding_rule, .. } = path else {
++                continue;
++            };
++            even_odd |= matches!(winding_rule, FillRule::EvenOdd);
++            let (mut start, mut cur) = ((0.0, 0.0), (0.0, 0.0));
++            let line = |a: (f64, f64), b: (f64, f64), edges: &mut Vec<[f64; 4]>| {
++                if a.1 != b.1 {
++                    edges.push([a.0, a.1, b.0, b.1]);
++                }
++            };
++            for command in commands {
++                match *command {
++                    DrawCommand::MoveTo(p) => {
++                        line(cur, start, &mut edges);
++                        start = at(p);
++                        cur = start;
++                    }
++                    DrawCommand::LineTo(p) => {
++                        let p = at(p);
++                        line(cur, p, &mut edges);
++                        cur = p;
++                    }
++                    DrawCommand::QuadraticCurveTo { control, anchor } => {
++                        let (c, p) = (at(control), at(anchor));
++                        let n = steps(cur, c, c, p);
++                        let mut last = cur;
++                        for i in 1..=n {
++                            let t = i as f64 / n as f64;
++                            let u = 1.0 - t;
++                            let q = (u * u * cur.0 + 2.0 * u * t * c.0 + t * t * p.0, u * u * cur.1 + 2.0 * u * t * c.1 + t * t * p.1);
++                            line(last, q, &mut edges);
++                            last = q;
++                        }
++                        cur = p;
++                    }
++                    DrawCommand::CubicCurveTo { control_a, control_b, anchor } => {
++                        let (c1, c2, p) = (at(control_a), at(control_b), at(anchor));
++                        let n = steps(cur, c1, c2, p);
++                        let mut last = cur;
++                        for i in 1..=n {
++                            let t = i as f64 / n as f64;
++                            let u = 1.0 - t;
++                            let q = (
++                                u * u * u * cur.0 + 3.0 * u * u * t * c1.0 + 3.0 * u * t * t * c2.0 + t * t * t * p.0,
++                                u * u * u * cur.1 + 3.0 * u * u * t * c1.1 + 3.0 * u * t * t * c2.1 + t * t * t * p.1,
++                            );
++                            line(last, q, &mut edges);
++                            last = q;
++                        }
++                        cur = p;
++                    }
++                }
++            }
++            line(cur, start, &mut edges);
++        }
++        let (w, h) = (w as u32, h as u32);
++        let mut coverage = vec![0f32; (w * h) as usize];
++        let mut crossings: Vec<(f64, i32)> = Vec::new();
++        for row in 0..h as usize {
++            let line = &mut coverage[row * w as usize..(row + 1) * w as usize];
++            for sub in 0..SUB {
++                let y = row as f64 + (sub as f64 + 0.5) / SUB as f64;
++                crossings.clear();
++                for e in &edges {
++                    let (ya, yb) = (e[1], e[3]);
++                    if (ya <= y && y < yb) || (yb <= y && y < ya) {
++                        let x = e[0] + (y - ya) * (e[2] - e[0]) / (yb - ya);
++                        crossings.push((x, if yb > ya { 1 } else { -1 }));
++                    }
++                }
++                crossings.sort_by(|a, b| a.0.total_cmp(&b.0));
++                let mut winding = 0;
++                for i in 0..crossings.len() {
++                    winding += if even_odd { 1 } else { crossings[i].1 };
++                    let inside = if even_odd { winding % 2 != 0 } else { winding != 0 };
++                    if inside && i + 1 < crossings.len() {
++                        span(line, crossings[i].0, crossings[i + 1].0, 1.0 / SUB as f32);
++                    }
++                }
++            }
++        }
++        let used = CLOCK.load(Ordering::Relaxed);
++        if coverage.iter().all(|&c| c <= 0.002) {
++            return Some(GlyphRaster { key, bitmap: None, x: x0, y: y0, w, h, used });
++        }
++        // White, premultiplied; the text's colour is the colour transform's. A little weight on the faint edges
++        // keeps thin strokes readable at small sizes.
++        let mut rgba = Vec::with_capacity(coverage.len() * 4);
++        for c in coverage {
++            let a = (c.clamp(0.0, 1.0).powf(0.85) * 255.0).round() as u8;
++            rgba.extend_from_slice(&[a, a, a, a]);
++        }
++        let bitmap = renderer.register_bitmap(Bitmap::new(w, h, BitmapFormat::Rgba, rgba)).ok()?;
++        Some(GlyphRaster { key, bitmap: Some(bitmap), x: x0, y: y0, w, h, used })
++    }
++
++    /// Straight segments for a curve: about one every 1.5 pixels of its control polygon, 1 to 24.
++    fn steps(a: (f64, f64), b: (f64, f64), c: (f64, f64), d: (f64, f64)) -> usize {
++        let len = |p: (f64, f64), q: (f64, f64)| ((q.0 - p.0).powi(2) + (q.1 - p.1).powi(2)).sqrt();
++        ((len(a, b) + len(b, c) + len(c, d)) / 1.5).ceil().clamp(1.0, 24.0) as usize
++    }
++
++    /// Adds `weight` over [xa, xb) of a row, the pixels at either end by the part of them the span covers.
++    fn span(line: &mut [f32], xa: f64, xb: f64, weight: f32) {
++        let w = line.len() as f64;
++        let (xa, xb) = (xa.clamp(0.0, w), xb.clamp(0.0, w));
++        if xb <= xa {
++            return;
++        }
++        let (first, last) = (xa.floor() as usize, (xb.ceil() as usize).min(line.len()) - 1);
++        if first == last {
++            line[first] += weight * (xb - xa) as f32;
++            return;
++        }
++        line[first] += weight * ((first + 1) as f64 - xa) as f32;
++        for px in line.iter_mut().take(last).skip(first + 1) {
++            *px += weight;
++        }
++        line[last] += weight * (xb - last as f64) as f32;
++    }
++}

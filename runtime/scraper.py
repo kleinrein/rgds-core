@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Background artwork service: the public, account-free catalogs, or ScreenScraper with your own account."""
 import argparse
+import contextlib
 import ctypes
 import ctypes.util
 import errno
 from datetime import datetime, timezone
 import getpass
 import hashlib
+import http.client
 import json
 import os
 from pathlib import Path
@@ -27,6 +29,8 @@ from library import game_key, read_fields, write_fields, index_banner
 API = "https://api.screenscraper.fr/api2/"
 SYSTEM = 15  # Nintendo DS, ScreenScraper systemesListe.
 REGIONS = ("eu", "us", "wor", "jp")
+RESPONSE_LIMIT = 8 * 1024 * 1024  # replies held in memory: lookups and pictures
+NO_MEDIA = (b"NOMEDIA", b"CRCOK", b"MD5OK", b"SHA1OK")
 
 
 class ScraperError(Exception):
@@ -101,24 +105,19 @@ class Client:
         self.interval = 1.0  # until the login says what this account may ask for
         self.next_request = 0.0
 
-    def request(self, endpoint, params=None, media=False):
+    @contextlib.contextmanager
+    def exchange(self, endpoint, params, accept):
+        """One paced request: the open reply, with every network failure turned into a ScraperError."""
         delay = self.next_request - time.monotonic()
         if delay > 0: time.sleep(delay)
         url = API + endpoint + "?" + urllib.parse.urlencode(dict(self.auth, **(params or {})))
-        request = urllib.request.Request(
-            url, headers={
-                "User-Agent": "RGDS/0.0.1",
-                "Accept": "image/*" if media else "application/json"
-            }
-        )
+        request = urllib.request.Request(url, headers={"User-Agent": "RGDS/0.0.1", "Accept": accept})
         try:
             with self.opener(request, timeout=20) as response:
                 final = urllib.parse.urlsplit(response.geturl())
                 if final.scheme != "https" or final.hostname != "api.screenscraper.fr":
                     raise ScraperError("ScreenScraper returned an unexpected redirect.")
-                raw = response.read(8 * 1024 * 1024 + 1)
-            if len(raw) > 8 * 1024 * 1024:
-                raise ScraperError("ScreenScraper response exceeds the size limit.")
+                yield response
         except urllib.error.HTTPError as error:
             if error.code == 404: raise NotFound("No matching game found.") from None
             message = {
@@ -132,12 +131,17 @@ class Client:
             failure = ScraperError(message.get(error.code, "ScreenScraper request failed (HTTP %d)." % error.code))
             failure.status = error.code
             raise failure from None
-        except (urllib.error.URLError, TimeoutError, OSError):
+        except (urllib.error.URLError, http.client.HTTPException, TimeoutError, OSError):
             raise ScraperError("Could not reach ScreenScraper. Check Wi-Fi and try again.") from None
         finally:
             self.next_request = time.monotonic() + self.interval
+
+    def request(self, endpoint, params=None, media=False):
+        with self.exchange(endpoint, params, "image/*" if media else "application/json") as response:
+            raw = response.read(RESPONSE_LIMIT + 1)
+        if len(raw) > RESPONSE_LIMIT: raise ScraperError("ScreenScraper response exceeds the size limit.")
         if media:
-            if raw in (b"NOMEDIA", b"CRCOK", b"MD5OK", b"SHA1OK"):
+            if raw in NO_MEDIA:
                 raise NotFound("No box art available for this game.")
             return raw
         try:
@@ -147,6 +151,37 @@ class Client:
             return response
         except (ValueError, AttributeError):
             raise ScraperError("ScreenScraper returned an unreadable response.") from None
+
+    def download(self, endpoint, params, stream, limit, cancelled=None, size=0):
+        """A PDF written to `stream` as it arrives, never held whole in memory: manuals are far bigger than the
+        replies request() takes. `size` is what the caller was told to expect, if the reply does not say."""
+        received, write_error = 0, None
+        with self.exchange(endpoint, params, "application/pdf") as response:
+            headers = getattr(response, "headers", None)
+            announced = str((headers.get("Content-Length") if headers is not None else "") or "")
+            expected = int(announced) if announced.isdigit() else size
+            if expected > limit: raise NotFound("This game's manual is too large to download.")
+            chunk = response.read(64 * 1024)
+            while len(chunk) < 1024:  # enough of the start to tell a PDF from a "no media" answer
+                more = response.read(64 * 1024)
+                if not more: break
+                chunk += more
+            if chunk.strip() in NO_MEDIA: raise NotFound("No manual available for this game.")
+            if b"%PDF-" not in chunk[:1024]: raise ScraperError("The downloaded manual is not a PDF.")
+            while chunk:
+                if cancelled and cancelled(): raise KeyboardInterrupt()
+                received += len(chunk)
+                if received > limit: raise NotFound("This game's manual is too large to download.")
+                try:
+                    stream.write(chunk)
+                except OSError as error:  # the card, not the network: kept apart from the failures above
+                    write_error = error
+                    break
+                chunk = response.read(64 * 1024)
+        if write_error: raise write_error
+        # A connection that drops ends the reply without an exception.
+        if expected and received != expected: raise ScraperError("The manual download was cut short.")
+        return received
 
     def login(self):
         user = self.request("ssuserInfos.php").get("ssuser", {})
@@ -526,7 +561,11 @@ def main():
     parser.add_argument("--force", action="store_true")
     parser.add_argument("--rom", type=Path, help="Fetch one game without scanning the library")
     parser.add_argument("--provider", choices=("auto", "gametdb", "libretro", "screenscraper"), default="auto")
-    parser.add_argument("--extras", default="", help="Comma list of info, snap, title: game information and pictures")
+    parser.add_argument(
+        "--extras",
+        default="",
+        help="Comma list of info, snap, title: game information and pictures (ScreenScraper adds manuals by itself)"
+    )
     args = parser.parse_args()
     folder = args.private_dir or private_root(args.data)
     status = args.data / "scraper/status.ini"
@@ -570,17 +609,16 @@ def main():
                 cancelled=lambda: (args.data / "scraper/cancel").exists()
             )
             roms = [args.rom.resolve()] if args.rom else games(args.rom_dir) + system_games(args.system_dir)
-            extras = None
-            info = None
+            from game_info import GameInfo, parse_kinds
+            kinds = parse_kinds(args.extras)
+            info = GameInfo
             if args.provider == "screenscraper":
                 import screenscraper
                 publish_status(status, "Signing in to ScreenScraper")
                 client = screenscraper.open_client(credentials(folder), client)
                 info = screenscraper.ScreenScraperInfo
-            if args.extras:
-                from game_info import GameInfo, parse_kinds
-                kinds = parse_kinds(args.extras)
-                extras = (info or GameInfo)(client, kinds) if kinds else None
+                kinds = parse_kinds(",".join(kinds + ("manual",)))  # manuals come with ScreenScraper, no switch
+            extras = info(client, kinds) if kinds else None
             scrape(args.data, client, roms, args.force, extras)
         return 0
     except KeyboardInterrupt:

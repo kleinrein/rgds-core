@@ -1,0 +1,57 @@
+From: RG DS OS
+Subject: [PATCH] KMSDRM: park the panels on a hint
+
+SDL_KMSDRM_PARK=1 (SDL_SetHint) lets go of the panels the way a VT switch away does: the windows' surfaces are
+destroyed and DRM master dropped, while the GL contexts and everything they hold stay. Another program (the
+launcher) can then show on the panels while this one is held in the background; 0 takes them back, and the next
+swap sets the CRTCs again. RG DS Play uses it to keep a Flash game, which has no save states, alive behind Home
+(2026-11-28). Without the hint SDL is unchanged.
+
+Upstream-Status: Inappropriate [RG DS-specific]
+---
+--- a/src/video/kmsdrm/SDL_kmsdrmvideo.c	2026-11-28 23:12:43.192308084 +0100
++++ b/src/video/kmsdrm/SDL_kmsdrmvideo.c	2026-11-28 23:12:43.209449140 +0100
+@@ -1293,6 +1293,26 @@
+         }
+     }
+ }
++
++/* RG DS: SDL_KMSDRM_PARK=1 lets go of the panels as a VT switch away does (the windows' surfaces destroyed, DRM
++   master dropped; GL contexts and everything else kept), so another program can show on them while this one is held;
++   0 takes them back (master again, surfaces made anew, the CRTCs set on the next swap). Set with SDL_SetHint on the
++   video thread, with nothing presenting in between. */
++static SDL_bool KMSDRM_parked = SDL_FALSE;
++
++static void SDLCALL KMSDRM_ParkHint(void *userdata, const char *name, const char *oldValue, const char *hint)
++{
++    if (!hint) {
++        return;
++    }
++    if (*hint == '1' && !KMSDRM_parked) {
++        KMSDRM_ReleaseVT(userdata);
++        KMSDRM_parked = SDL_TRUE;
++    } else if (*hint == '0' && KMSDRM_parked) {
++        KMSDRM_AcquireVT(userdata);
++        KMSDRM_parked = SDL_FALSE;
++    }
++}
+ #endif /* defined SDL_INPUT_LINUXEV */
+ 
+ int KMSDRM_VideoInit(_THIS)
+@@ -1316,6 +1336,8 @@
+ #ifdef SDL_INPUT_LINUXEV
+     SDL_EVDEV_Init();
+     SDL_EVDEV_SetVTSwitchCallbacks(KMSDRM_ReleaseVT, _this, KMSDRM_AcquireVT, _this);
++    KMSDRM_parked = SDL_FALSE;
++    SDL_AddHintCallback("SDL_KMSDRM_PARK", KMSDRM_ParkHint, _this);
+ #elif defined(SDL_INPUT_WSCONS)
+     SDL_WSCONS_Init();
+ #endif
+@@ -1334,6 +1356,7 @@
+     KMSDRM_DeinitDisplays(_this);
+ 
+ #ifdef SDL_INPUT_LINUXEV
++    SDL_DelHintCallback("SDL_KMSDRM_PARK", KMSDRM_ParkHint, _this);
+     SDL_EVDEV_SetVTSwitchCallbacks(NULL, NULL, NULL, NULL);
+     SDL_EVDEV_Quit();
+ #elif defined(SDL_INPUT_WSCONS)

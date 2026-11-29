@@ -308,6 +308,7 @@ DS screens	Màn hình DS
 DSCore 3D resolution	Độ phân giải 3D của DSCore
 DSCore: recommended. Fastest, with lid, stylus and 3D fixes and optional 2x–5x 3D.	DSCore: khuyên dùng. Nhanh nhất, có sửa lỗi nắp, bút cảm ứng và 3D, cùng 3D 2x–5x tùy chọn.
 Drawing pad	Bảng vẽ
+Each game starts fresh	Mỗi lần chơi bắt đầu lại
 Edit	Sửa
 Edit search	Sửa tìm kiếm
 Effects volume	Âm lượng hiệu ứng
@@ -459,6 +460,7 @@ Left stick down	Cần trái xuống
 Left stick left	Cần trái trái
 Left stick right	Cần trái phải
 Left stick up	Cần trái lên
+No mid-game saves	Không lưu giữa chừng
 Online play is off.	Chơi trực tuyến đang tắt.
 Online play is on with WiiLink WFC. Connect from the game's Nintendo WFC menu.	Chơi trực tuyến đang bật với WiiLink WFC. Kết nối từ menu Nintendo WFC của trò chơi.
 Online play is on with Wiimmfi. Connect from the game's Nintendo WFC menu.	Chơi trực tuyến đang bật với Wiimmfi. Kết nối từ menu Nintendo WFC của trò chơi.
@@ -471,10 +473,12 @@ Restarting the game to change online play…	Đang khởi động lại trò ch�
 Restarting the game to change the microphone…	Đang khởi động lại trò chơi để đổi micrô…
 Restarting the game to turn off local wireless…	Đang khởi động lại trò chơi để tắt không dây cục bộ…
 Restarting the game to turn on local wireless…	Đang khởi động lại trò chơi để bật không dây cục bộ…
+Return home pauses it for later	Về màn hình chính sẽ tạm dừng
 Right stick down	Cần phải xuống
 Right stick left	Cần phải trái
 Right stick right	Cần phải phải
 Right stick up	Cần phải lên
+Save from the game's own menu	Lưu trong menu của trò chơi
 Storyware	Sách truyện
 The game reads its language when it starts	Trò chơi đọc ngôn ngữ khi khởi động
 The game reads your nickname when it starts	Trò chơi đọc biệt danh của bạn khi khởi động
@@ -2090,3 +2094,73 @@ Right hand	Tay phải
 Volume and brightness	Âm lượng và độ sáng
 Local wireless starts the game fresh on both handhelds	Không dây cục bộ khởi động lại trò chơi từ đầu trên cả hai máy
 Applies when the game starts.	Áp dụng khi trò chơi khởi động.
+Manual	Hướng dẫn
+Close manual	Đóng hướng dẫn
+Game paused while you read	Trò chơi tạm dừng khi bạn đọc
+Game keeps running while you read	Trò chơi vẫn chạy khi bạn đọc
+Could not open the manual. Your game is unchanged.	Không thể mở hướng dẫn. Trò chơi không thay đổi.
+Manuals open here when a DS game runs with DSCore.	Hướng dẫn mở tại đây khi trò chơi DS chạy bằng DSCore.
+Airplane mode	Chế độ máy bay
+File sharing	Chia sẻ tệp
+USB transfer	Truyền qua USB
+Nothing playing	Không có gì đang phát
+No devices found	Không tìm thấy thiết bị
+Press again to restart	Nhấn lần nữa để khởi động lại
+Press again to power off	Nhấn lần nữa để tắt nguồn
+No password needed: connect as Guest.	Không cần mật khẩu: kết nối với tư cách khách.
+Starting games	Khởi động trò chơi
+When a game starts	Khi trò chơi bắt đầu
+Save when you leave	Lưu khi thoát
+Ask each time	Hỏi mỗi lần
+From the start	Từ đầu
+Start over	Chơi lại từ đầu
+Every system without its own choice below	Mọi hệ máy chưa có lựa chọn riêng bên dưới
+Continue where you left off, start over, or ask	Chơi tiếp, chơi lại từ đầu, hoặc hỏi
+Joystick	Cần điều khiển
+Port 1	Cổng 1
+Port 2	Cổng 2
+Continue where you left off, start over, or ask each time: for all games, or one system.	Chơi tiếp, chơi lại từ đầu, hoặc hỏi mỗi lần: cho mọi trò chơi hoặc từng hệ máy.
+Every system without a choice of its own below. Ask each time lets you pick when a game with a checkpoint starts.	Mọi hệ máy chưa có lựa chọn riêng bên dưới. Hỏi mỗi lần cho bạn chọn khi một trò chơi có điểm lưu bắt đầu.
+Keeps a checkpoint when you return home, so the game can continue later.	Giữ một điểm lưu khi bạn về màn hình chính, để chơi tiếp sau.
+This system's own choice. Default follows When a game starts.	Lựa chọn riêng của hệ máy này. Mặc định theo Khi trò chơi bắt đầu.
+Nearby	Gần đây
+Visible to	Ai thấy bạn
+Everyone	Mọi người
+Befriend a handheld	Kết bạn với máy khác
+Befriend {0}	Kết bạn với {0}
+Waiting for {0}	Đang chờ {0}
+More than one handheld	Nhiều hơn một máy
+Looking for another RG DS	Đang tìm RG DS khác
+Not nearby	Không ở gần
+Wave	Vẫy tay
+Join in PictoChat	Tham gia PictoChat
+Forget this friend	Quên người bạn này
+Keep	Giữ lại
+Forget	Quên
+Forget {0}?	Quên {0}?
+Check that both screens show the same code	Kiểm tra cả hai màn hình hiện cùng một mã
+Waiting for the other handheld to say yes	Đang chờ máy kia đồng ý
+More than one handheld is befriending at once. Cancel, then try again with just the two of you.	Có nhiều hơn một máy đang kết bạn cùng lúc. Hãy hủy rồi thử lại chỉ với hai bạn.
+Press Befriend a handheld on the other RG DS too. Both need to be on the same Wi-Fi.	Hãy nhấn Kết bạn với máy khác trên RG DS kia nữa. Cả hai phải dùng cùng Wi-Fi.
+Nearby is off on this profile. The owner can allow wireless play for it.	Gần đây đang tắt trên hồ sơ này. Chủ máy có thể cho phép chơi không dây.
+Nearby is off. Turn it on to see your friends' RG DS when you are on the same Wi-Fi.	Gần đây đang tắt. Bật lên để thấy RG DS của bạn bè khi dùng cùng Wi-Fi.
+Befriend another RG DS: both press Befriend a handheld while on the same Wi-Fi, then check the code.	Kết bạn với RG DS khác: cả hai nhấn Kết bạn với máy khác khi dùng cùng Wi-Fi, rồi kiểm tra mã.
+Join a Wi-Fi network to see your friends nearby.	Kết nối Wi-Fi để thấy bạn bè ở gần.
+None of your friends are nearby right now.	Hiện không có người bạn nào ở gần.
+Turn Nearby on first.	Hãy bật Gần đây trước.
+Nearby is starting. Try again.	Gần đây đang khởi động. Hãy thử lại.
+{0} waved	{0} đã vẫy tay
+You waved at {0}	Bạn đã vẫy tay với {0}
+You and {0} are friends now	Bạn và {0} giờ là bạn bè
+{0} waved while you played	{0} đã vẫy tay khi bạn đang chơi
+Friends waved while you played	Bạn bè đã vẫy tay khi bạn đang chơi
+playing {0}	đang chơi {0}
+playing a game	đang chơi game
+in PictoChat Room {0}	trong phòng PictoChat {0}
+away	vắng mặt
+on Home	ở Màn hình chính
+1 other nearby	1 người khác ở gần
+{0} others nearby	{0} người khác ở gần
+Someone is in PictoChat Room {0}	Có người trong phòng PictoChat {0}
+1 friend here	1 bạn ở đây
+{0} friends here	{0} bạn ở đây

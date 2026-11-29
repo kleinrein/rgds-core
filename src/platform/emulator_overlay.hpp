@@ -274,6 +274,11 @@ class EmulatorOverlay {
     }
 
 public:
+    // Which panel a renderer's window is on: 0 the upper one, 1 the lower.
+    int panel_of(SDL_Renderer* renderer) {
+        static auto window = overlay_sdl<decltype(&SDL_RenderGetWindow)>("SDL_RenderGetWindow");
+        return window ? panel(window(renderer)) : 0;
+    }
     // The bridge's buzz for a screenshot's shutter; called with the overlay locked, from a present thread.
     void (*on_shutter)() = nullptr;
     // An engine's notice for the lower panel; at most a few wait their turn.

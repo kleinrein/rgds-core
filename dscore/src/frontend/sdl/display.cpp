@@ -501,7 +501,14 @@ void Display::layout() {
   int w = 0, h = 0;
   if (!out_size(w, h)) return;
   if (only_screen_ >= 0) {
+    // Reading a manual: both screens stacked and centred, as large as the panel takes them (no integer snap,
+    // which would leave the RG DS's 480 lines at 1x).
+    if (reading_ == Reading::Pair) {
+      place(Layout{}, w, h, views_, IntScale::Off);
+      return;
+    }
     views_[0] = frontend::place_single(only_screen_, w, h, int_scale_, upper_panel_);
+    if (reading_ == Reading::Blank) views_[0].shown = false;
     return;
   }
   place(layout_, w, h, views_, int_scale_);
@@ -867,7 +874,8 @@ bool Display::draw_scanout_async(Display* const ds[], int n, const u32* const fb
   for (int i = 0; i < n; ++i) {
     Display& d = *ds[i];
     if (!kms || !kms_scale || d.rot_ != 0 || d.only_screen_ < 0) continue;
-    const bool enh = !enhanced || enhanced[d.only_screen_];
+    // Reading a manual shows two screens or none: the panel's own canvas.
+    const bool enh = d.reading_ == Reading::Off && (!enhanced || enhanced[d.only_screen_]);
     const int want_w = enh ? static_cast<int>(width) : 0, want_h = enh ? static_cast<int>(height) : 0;
     const bool want = want_w > 0 && (want_w != d.out_->panel_width() || want_h != d.out_->panel_height());
     const int have_w = d.out_->scales() ? d.out_->width() : 0, have_h = d.out_->scales() ? d.out_->height() : 0;
@@ -964,7 +972,9 @@ void Display::draw_scanout(const u32* const fb[SCREENS], u32 width, u32 height, 
           static_cast<u64>(v.rect.w) * 1031 + static_cast<u64>(v.rect.h) * 8191 + static_cast<u64>(v.screen) +
           (v.shown ? 7u : 0u);
   }
-  if (canvas_.size() != static_cast<size_t>(lw) * lh || sig != canvas_sig_) {
+  // Reading a manual, every frame starts black: the bridge may draw outside the views (the HUD in the margins
+  // beside the stacked pair, the reader over the blank panel).
+  if (canvas_.size() != static_cast<size_t>(lw) * lh || sig != canvas_sig_ || reading_ != Reading::Off) {
     canvas_.assign(static_cast<size_t>(lw) * lh, 0xFF000000u);
     canvas_sig_ = sig;
   }
@@ -1005,6 +1015,38 @@ void Display::draw_scanout(const u32* const fb[SCREENS], u32 width, u32 height, 
       // The enhanced image is the view's size: straight in.
       for (int y = y_lo; y < y_hi; ++y)
         put(y, fb[s] + static_cast<size_t>(y) * sw + x_lo, static_cast<size_t>(x_hi - x_lo));
+    } else if (reading_ == Reading::Pair && sw > 1 && sh > 1) {
+      // The stacked pair is smaller than the enhanced picture (half on the RG DS, 4/5 on the Plus): bilinear,
+      // which at half is a 2x2 average, as nearest would drop whole lines of the art.
+      const size_t nx = static_cast<size_t>(x_hi - x_lo);
+      scratch_map_.resize(nx);
+      scratch_weight_.resize(nx);
+      // Source position of a destination pixel's centre, in 1/256ths, kept inside the last pair of pixels.
+      const auto at = [](int d, u32 src, int dst) {
+        const s64 u = static_cast<s64>(2 * d + 1) * src * 128 / dst - 128;
+        return static_cast<u32>(std::clamp<s64>(u, 0, static_cast<s64>(src - 1) * 256 - 1));
+      };
+      for (size_t x = 0; x < nx; ++x) {
+        const u32 u = at(x_lo + static_cast<int>(x), sw, v.rect.w);
+        scratch_map_[x] = static_cast<u16>(u >> 8);
+        scratch_weight_[x] = static_cast<u16>(u & 255);
+      }
+      const auto mix = [](u32 p, u32 q, u32 f) {
+        const u32 rb = (((p & 0xFF00FFu) * (256 - f) + (q & 0xFF00FFu) * f) >> 8) & 0xFF00FFu;
+        const u32 g = (((p & 0xFF00u) * (256 - f) + (q & 0xFF00u) * f) >> 8) & 0xFF00u;
+        return 0xFF000000u | rb | g;
+      };
+      scratch_row_.resize(nx + 64);
+      for (int y = y_lo; y < y_hi; ++y) {
+        const u32 t = at(y, sh, v.rect.h), fy = t & 255;
+        const u32* r0 = fb[s] + static_cast<size_t>(t >> 8) * sw;
+        const u32* r1 = r0 + sw;
+        for (size_t x = 0; x < nx; ++x) {
+          const u32 i = scratch_map_[x], fx = scratch_weight_[x];
+          scratch_row_[x] = mix(mix(r0[i], r0[i + 1], fx), mix(r1[i], r1[i + 1], fx), fy);
+        }
+        put(y, scratch_row_.data(), nx);
+      }
     } else {
       // Another size (an odd layout): nearest, with the column map built once.
       const size_t nx = static_cast<size_t>(x_hi - x_lo);

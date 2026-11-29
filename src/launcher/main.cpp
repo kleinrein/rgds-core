@@ -50,6 +50,9 @@
 #include "launcher/voice_toy_ui.hpp"
 #include "launcher/snake_ui.hpp"
 #include "launcher/toast.hpp"
+#include "launcher/control_center.hpp"
+#include "launcher/beam.hpp"
+#include "launcher/nearby.hpp"
 #include "launcher/music_ui.hpp"
 #include "platform/touch.hpp"
 #include "platform/uinput_pointer.hpp"
@@ -287,6 +290,7 @@ class App {
     struct SystemView {
         int fit = 0, second = 0, palette = 0, correction = 0, filter = -1;
         std::string frame = "off";
+        int start = -1; // how its games start (start_screen.hpp): -1 as every system, 0 continue, 1 ask, 2 over
     };
     SystemView play_default;             // the running game's system
     std::string defaults_system = "gba"; // Library > System defaults: the system being edited
@@ -366,6 +370,29 @@ class App {
     bool zoom_render(SDL_Renderer* r, int y, bool prepass = false);
     int zoom_sprite_builds = 0; // counted for RGDS_FRAME_LOG
     void zoom_prepare();
+    void zoom_sprites_warm(SDL_Renderer* r);
+    // The Systems step as a grid (systems_grid.hpp).
+    ScrollMotion systems_grid_motion;
+    int systems_grid_scroll = 0, systems_grid_down_x = 0, systems_grid_down_y = 0, systems_grid_down_scroll = 0;
+    size_t systems_grid_revealed = SIZE_MAX;
+    bool systems_grid_finger = false, systems_grid_dragged = false;
+    int systems_grid_from = 0, systems_grid_from_scroll = 0, systems_grid_pinch_base = 0;
+    Uint32 systems_grid_changed_at = 0;
+    bool systems_grid() const;
+    bool systems_grid_morphing() const;
+    static constexpr Uint32 systems_glide_ms = 280;
+    ZoomWall systems_wall() const;
+    ZoomWall systems_wall_at(int level) const;
+    void systems_grid_set(int level);
+    void systems_grid_pinch(Uint32 now);
+    bool systems_grid_pointer(int kind, int x, int y);
+    bool systems_grid_action(int code);
+    bool systems_grid_update(Uint32 now);
+    bool systems_grid_render(SDL_Renderer* r, int y, bool prepass = false);
+    std::unordered_map<std::string, SDL_Texture*> systems_sprites; // systems_grid.hpp: one texture a tile at rest
+    SDL_Texture* systems_sprite(SDL_Renderer* r, size_t index, int size, double icon_share, int& budget);
+    void systems_sprites_clear();
+    void systems_sprites_warm(SDL_Renderer* r);
     // Each wall tile drawn once to a texture of its own and copied from then on (library_zoom_screen.hpp).
     struct ZoomSprite {
         SDL_Texture* texture = nullptr;
@@ -686,11 +713,12 @@ class App {
         case Page::ProfileGameRules: return int(profiles.profiles().size());
         case Page::GameArtwork: return 3;
         case Page::Maintenance: return 8;
-        case Page::Network: return 9;
+        case Page::Network: return 10; // the last row opens Nearby
         case Page::SaveGallery: return gallery_has_auto() ? 10 : 9; // row 10 is the auto-save
         case Page::PortFiles: return 3;
         case Page::DSControls: return 6;
         case Page::PlayTogether: return play_together_rows();
+        case Page::Nearby: return nearby_rows();
         case Page::EmulatorOptions: return 9;
         case Page::ShaderPicker: return int(shader_choices.size());
         case Page::Controls: return 27;
@@ -706,6 +734,7 @@ class App {
         case Page::Timezone: return int(timezones.size());
         case Page::PlayGraphics: return (play_colour_kind() ? 6 : 5) + (play_system() == "3ds" ? 1 : 0);
         case Page::SystemDefaults: return defaults_colour_kind() ? 6 : 5;
+        case Page::StartingGames: return 2 + int(start_systems().size());
         default: return 0;
         }
     }
@@ -718,13 +747,14 @@ class App {
     int library_row(int shown) const {
         // RetroAchievements (13) comes last, in a group of its own. Album (14) and Files (15) were the two rows after
         // it until they became Home apps (2026-11-24); their ids stay unused.
-        static constexpr int rest[] = {5, 11, 4, 1, 2, 3, 8, 13};
+        // Starting games (2) holds Auto-save (3) since 2026-11-29: its id stays unused.
+        static constexpr int rest[] = {5, 11, 4, 1, 2, 8, 13};
         if (shown == 0) return 10;
         if (shown == 1) return 9;
-        if (preferences.show_systems) return shown == 2 ? 12 : rest[std::clamp(shown - 3, 0, 7)];
-        return rest[std::clamp(shown - 2, 0, 7)];
+        if (preferences.show_systems) return shown == 2 ? 12 : rest[std::clamp(shown - 3, 0, 6)];
+        return rest[std::clamp(shown - 2, 0, 6)];
     }
-    int library_row_count() const { return preferences.show_systems ? 11 : 10; }
+    int library_row_count() const { return preferences.show_systems ? 10 : 9; }
     // With Games opens all games: the one system the filter sheet narrowed the list to, or empty for every game.
     std::string browse_system;
     // The first collection's name: the system being browsed, or every game.
@@ -864,7 +894,7 @@ class App {
     size_t navigation_count() const {
         return home_menu ? home_tiles() : systems_menu ? listed_systems.size() : model.games.size();
     }
-    // The library's layout; the Systems step is always the carousel.
+    // The library's layout; the Systems step is the carousel, or its own grid (systems_grid.hpp) drawn over it.
     int browse_layout() const { return systems_menu ? 0 : preferences.layout; }
     void home_layout_changed() {
         home_selected = home_fit(home_selected);
@@ -1597,7 +1627,9 @@ class App {
             settings.focus = 0;
         } else if (settings.focus == 11) open_cheats();
         else if (settings.focus == 12) menu_request("screenshot");
-        else if (settings.focus == 13) {
+        else if (settings.focus == 14) {
+            if (manual_tile_shown()) menu_request(manual_reading_open() ? "manual:0" : "manual:1");
+        } else if (settings.focus == 13) {
             if (rewind_available()) open_rewind();
             else {
                 status = "Not available";
@@ -1875,6 +1907,16 @@ class App {
     Uint32 battery_read_at = 0;
     void open_battery_health();
     void battery_refresh();
+    // Library > Starting games (start_screen.hpp)
+    int start_choice = 0;  // the launch under way: 0 as the settings say, 1 continue its checkpoint, 2 start over
+    int pending_start = 0; // the answer the start question gave, for the launch it asked about
+    int global_start() const { return !preferences.auto_load ? 2 : preferences.ask_start ? 1 : 0; }
+    int start_mode(const std::string& system) const;
+    std::string start_name(int mode) const;
+    std::vector<std::string> start_systems() const;
+    void open_starting_games();
+    void starting_games_action(int code);
+    bool ask_how_to_start(bool from_home);
     std::string battery_status_line();
     void battery_top(SDL_Renderer* r, int y);
     void battery_bottom(SDL_Renderer* r, int y);
@@ -2138,6 +2180,26 @@ class App {
         if (!o.game_menu || model.games.empty()) return true;
         const std::string& system = model.games[0].system;
         return system != "flash" && system != "scummvm" && system != "gw";
+    }
+    // The game menu's Save and Load checkpoint tiles: gone for the same games (they would only say the game has
+    // none), a short note with an icon in their place (save_slots_note); a local-wireless session's tiles stay.
+    bool save_tiles_shown() const { return rewind_tile_shown() || net_session_live(); }
+    // What that note says under "No mid-game saves": what to do instead.
+    std::string save_slots_note() const {
+        const std::string system = model.games.empty() ? "" : model.games[0].system;
+        return system == "flash"     ? "Return home pauses it for later"
+               : system == "scummvm" ? "Save from the game's own menu"
+                                     : "Each game starts fresh";
+    }
+    // The game menu's Manual tile (docs/MANUALS_PLAN.md, DS reading mode): a DS game DSCore plays that has a manual,
+    // and always while its manual is open, so there is a way back. The bridge marks an open one beside the control file.
+    bool manual_reading_open() const {
+        std::error_code error;
+        return fs::exists(o.data / "session/emulator.control.manual", error);
+    }
+    bool manual_tile_shown() {
+        return o.game_menu && !model.games.empty() && active_engine() == dscore_core &&
+               (manual_reading_open() || game_manual(0));
     }
     void open_rewind();
     void rewind_poll();
@@ -3402,6 +3464,7 @@ class App {
         touchscreen.close_device();
         top_touch.close_device();
         zoom_sprites_clear();
+        systems_sprites_clear();
         volume_keys.close_devices();
         power_key.close_device();
         input_wake.close_all();
@@ -3412,7 +3475,7 @@ class App {
         carousel.dragging = false;
         volume_drag = false;
         clear_view_canvases();
-        view_canvas_failed = top_canvas_failed = gesture_canvas_failed = false;
+        view_canvas_failed = top_canvas_failed = gesture_canvas_failed = cc_page_failed = cc_layer_failed = false;
         page_drag.reset();
         view_seen = false;
         view_levels.clear();
@@ -3431,6 +3494,17 @@ class App {
         drop(arc_textures);
         drop(round_corners.discs);
         drop(music_glyph_textures);
+        drop(cc_symbols);
+        settings_icon_textures_drop(s); // the line symbols' rasters (settings_visual.hpp)
+        // Not view canvases: those are cleared on every frame while view transitions are off.
+        for (auto** texture : {&cc_page, &cc_layer})
+            if (*texture) {
+                s.DestroyTexture(*texture);
+                *texture = nullptr;
+            }
+        cc_page_ready = cc_layer_ready = false;
+        cc_page_mark.clear();
+        cc_layer_mark.clear();
         drop(music_display_textures);
         drop(vt.faces);
         drop(sn.textures);
@@ -3507,7 +3581,7 @@ class App {
     void animated_top(SDL_Renderer* renderer, int y);
     void draw(bool screenshot = false);
     void volume_feedback(SDL_Renderer* r, int y) {
-        if (!volume_toast || s.GetTicks() >= volume_toast) return;
+        if (!volume_toast || s.GetTicks() >= volume_toast || cc.shade.visible()) return; // the shade has its own slider
         round_rect(r, 130, y + 60, 380, 62, 10, "focus");
         label(r, hardware.volume_percent == 0 ? "Muted" : "Volume", 151, y + 68, 20, "ink", 175);
         label(r, std::to_string(hardware.volume_percent) + "%", 421, y + 70, 20, "accent", 80);
@@ -3589,6 +3663,184 @@ class App {
     bool toast_held = false; // a touch that began on a card: the rest of it goes nowhere else
     void worker_finished_toast(Uint32 now);
     void watch_notices();
+    // ---- The Control Center (control_center.hpp, control_center_screen.hpp): the shade pulled down from the top edge
+    // of either screen, or opened with Select. Quick toggles, sliders, the song and small sheets, all inside it.
+    cc::Ui cc;
+    // Beam: games to another RG DS nearby, no router (beam_screen.hpp, runtime/beam.py, docs/BEAM.md).
+    beam::Ui beam;
+    fs::path beam_run_folder() const;
+    fs::path beam_games_root() const;
+    bool beam_running();
+    void beam_start();
+    bool beam_say(const std::string& json);
+    void beam_command(const std::string& json);
+    void beam_visible(bool on);
+    void beam_poll(Uint32 now);
+    std::string beam_tile_state();
+    bool beam_lit();
+    void beam_tile_press();
+    void beam_sheet_opened();
+    uint64_t beam_game_size(const Game& game);
+    void beam_games_prepare();
+    uint64_t beam_picked_size();
+    void beam_choose_peer(const beam::Peer& peer);
+    void beam_send();
+    void beam_toggle_pick(int row);
+    int beam_list_count();
+    int beam_buttons() const;
+    void beam_choose(int row);
+    void beam_key(int code);
+    int beam_hit(int x, int y);
+    void beam_glyph(SDL_Renderer* r, int cx, int cy, int size, Color ink);
+    void beam_avatar(SDL_Renderer* r, int cx, int cy, int radius, const std::string& name, int colour, bool plus);
+    void beam_button(SDL_Renderer* r, SDL_Rect box, int index, const std::string& words, const std::string& badge,
+                     bool primary, bool live);
+    void beam_draw_sheet(SDL_Renderer* r, SDL_Rect box, bool live);
+    // Nearby: friends' RG DS on the same Wi-Fi, Wave, befriending (nearby_screen.hpp, runtime/nearby.py,
+    // docs/NEARBY_PLAN.md). One helper per profile, on unless the profile says Off.
+    nearby::Ui nearby;
+    pictochat::Helper nearby_helper;
+    fs::path nearby_helper_script() const;
+    bool nearby_allowed() const;
+    int nearby_visibility() const;
+    void nearby_set_visibility(int visibility);
+    std::string nearby_status_line() const;
+    std::string nearby_me_line() const;
+    void nearby_stop();
+    void nearby_sync(Uint32 now);
+    const nearby::Friend* nearby_friend(const std::string& key) const;
+    std::string nearby_name(const std::string& key) const;
+    void nearby_handle(const std::string& line, Uint32 now);
+    void nearby_back_home();
+    void nearby_wave(const std::string& key);
+    void nearby_forget(const std::string& key);
+    void nearby_join(const nearby::Person& p);
+    void nearby_befriend();
+    std::vector<std::string> nearby_friend_order() const;
+    int nearby_rows() const;
+    std::vector<std::string> nearby_visibility_names() const;
+    void nearby_row(SDL_Renderer* r, int y, int row);
+    void nearby_action();
+    void nearby_top(SDL_Renderer* r, int y);
+    void nearby_home_row(SDL_Renderer* r, int y, Uint32 now);
+    bool nearby_animating(Uint32 now) const;
+    struct CcTileLook {
+        SettingsIcon icon = SettingsIcon::Spark;
+        bool airplane = false; // drawn by cc_airplane_icon: there is no plane among the settings symbols
+        std::string title;
+        bool lit = false, enabled = true, busy = false;
+    };
+    bool cc_available() const;
+    int cc_top() const;
+    bool cc_wireless_locked() const;
+    void cc_open(bool animate = true);
+    void cc_close(bool animate = true);
+    bool cc_update(Uint32 now);
+    bool cc_covers() const;
+    void cc_queue(const std::string& op, const std::string& payload = "");
+    void cc_pump();
+    bool cc_busy(const std::string& prefix) const;
+    bool cc_wifi_on();
+    bool cc_bt_on();
+    void cc_toggle_wifi();
+    void cc_toggle_bt();
+    bool cc_airplane();
+    void cc_toggle_airplane();
+    void cc_set_brightness(int value);
+    void cc_set_volume(int value);
+    void cc_leave_apps();
+    void cc_tile_press(int tile);
+    CcTileLook cc_tile_look(int tile);
+    SDL_Rect cc_item_box(int item) const;
+    int cc_hit(int x, int y, int& part);
+    bool cc_music_loaded() const;
+    void cc_activate(int item, int part);
+    void cc_open_sheet(cc::Sheet sheet);
+    void cc_close_sheet();
+    bool cc_list_sheet(cc::Sheet sheet) const;
+    int cc_list_count();
+    std::vector<std::pair<std::string, bool>> cc_sheet_rows(cc::Sheet sheet);
+    SDL_Rect cc_sheet_box(cc::Sheet sheet);
+    SDL_Rect cc_sheet_anchor(cc::Sheet sheet);
+    void cc_sheet_choose(int row);
+    void cc_wifi_choose(int i);
+    bool cc_after_password();
+    void cc_bt_choose(int i);
+    void cc_sheet_follow();
+    void cc_sheet_key(int code);
+    bool cc_key(int code);
+    bool cc_input(const SDL_Event& e, bool menu_key);
+    bool cc_select();
+    bool cc_pointer(int kind, int x, int y);
+    void cc_scroll_to(int scroll);
+    void cc_open_prepare();
+    void cc_slide(int item, int x);
+    int cc_sheet_hit(int x, int y);
+    bool cc_top_touch(int kind, int x, int y, Uint32 now);
+    void cc_airplane_icon(SDL_Renderer* r, int cx, int cy, int size, Color ink);
+    void cc_symbol(SDL_Renderer* r, SettingsIcon icon, int cx, int cy, int size, Color ink);
+    template <class Paint> void cc_painted(SDL_Renderer* r, int id, int cx, int cy, int size, Color ink, Paint&& paint);
+    std::map<std::tuple<SDL_Renderer*, int, int>, SDL_Texture*> cc_symbols; // cc_painted's, at panel pixels
+    void cc_plane(SDL_Renderer* r, int cx, int cy, int size, Color ink);
+    void cc_body(SDL_Renderer* r, SDL_Rect b, int radius, Color body, bool pressed);
+    void cc_cover(SDL_Renderer* r, const std::string& key, SDL_Rect box, int source);
+    void cc_card(SDL_Renderer* r, SDL_Rect b, double lit, bool pressed, bool focused, bool enabled, int radius);
+    double cc_lit(int slot, bool lit);
+    void cc_wide_tile(SDL_Renderer* r, int item, int top, bool pressed, bool focused);
+    CcTileLook cc_item_look(int item); // a grid symbol's look: a toggle's, or Settings / Power
+    void cc_grid_tile(SDL_Renderer* r, int item, int top, bool pressed, bool focused);
+    // The About card (Sheet::About): a control's name, state, data (a level, friends' names) and what it is for.
+    struct CcAbout {
+        SettingsIcon icon = SettingsIcon::Info;
+        bool airplane = false;
+        std::string name, state, data, what;
+    };
+    CcAbout cc_about(int item);
+    int cc_about_height();
+    void cc_draw_about(SDL_Renderer* r, SDL_Rect box);
+    void cc_details(int item); // a long press or X: its list or sheet, or the About card
+    bool look_nearby_on() const;
+    bool cc_shot_pending = false; // the Screenshot toggle: taken once the shade has gone
+    void cc_slider(SDL_Renderer* r, int item, int top, bool focused);
+    void cc_music_card(SDL_Renderer* r, int top, bool pressed, int pressed_part, bool focused);
+    void cc_draw_sheet(SDL_Renderer* r, cc::Sheet sheet, int top, double t);
+    void cc_draw_bottom(SDL_Renderer* r, int y);
+    void cc_draw_top(SDL_Renderer* r, int y);
+    // The page under a moving shade, drawn once at the panel's pixels and then only copied (cc_page_under).
+    SDL_Texture* cc_page = nullptr;
+    bool cc_page_ready = false, cc_page_failed = false;
+    uint64_t cc_page_draws = 0; // pages drawn into it, for the cache report
+    void cc_page_under(SDL_Renderer* r, int y);
+    int cc_veil() const; // how opaque the upper screen's veil is, 0-255
+    // The shade's rows (all but the footer) drawn once into a layer when it sets off, then slid as strips while it
+    // moves (cc_draw_bottom).
+    SDL_Texture* cc_layer = nullptr;
+    bool cc_layer_ready = false, cc_layer_failed = false;
+    int cc_layer_width = 640; // its pixels across
+    uint64_t cc_layer_draws = 0;
+    static constexpr int CcAllButMusic = -2; // cc_rows' only: the layer's rows when the music card is drawn live
+    void cc_rows(SDL_Renderer* r, int top, const std::array<int, 7>& lags, bool pressing, bool focus_on, int clip_y,
+                 int only = -1);
+    bool cc_layer_render(SDL_Renderer* r);
+    bool cc_layered() const;          // this frame's rows come from the layer
+    bool cc_page_held() const;        // this frame's page under the shade comes from cc_page
+    void cc_prepare(SDL_Renderer* r); // both canvases, before the panel's frame begins
+    // What each canvas shows, as a fingerprint of the state it was drawn from ("" = nothing), and when the shade was
+    // last drawn ahead while it rested all the way down (cc_rest_due).
+    std::string cc_page_mark, cc_layer_mark;
+    Uint32 cc_rest_at = 0;
+    bool cc_rest_armed = false; // the run loop scheduled this frame for it, with nothing animating
+    std::string cc_page_signature();
+    std::string cc_layer_signature();
+    bool cc_resting(Uint32 now) const;
+    bool cc_rest_due(Uint32 now);
+    bool cc_page_render(SDL_Renderer* r);
+    bool cc_page_current();
+    void cc_page_watch(bool moving);
+    // The first input since the page was drawn ahead (0: none), the last input seen by cc_page_watch, and when the
+    // press or touch that brings the shade down began.
+    Uint32 cc_page_first_input = 0, cc_seen_activity = 0, cc_gesture_at = 0;
+    uint64_t cc_late_draws = 0; // canvases drawn as the shade set off after all, for the cache report
     // ---- Snake (snake_screen.hpp): the easter egg, five quick taps on the battery on Home's upper screen.
     SnakeUi sn;
     bool snake_available() const;
@@ -4078,6 +4330,9 @@ public:
 #include "launcher/voice_toy_screen.hpp"
 #include "launcher/snake_screen.hpp"
 #include "launcher/toast_screen.hpp"
+#include "launcher/control_center_screen.hpp"
+#include "launcher/beam_screen.hpp"
+#include "launcher/nearby_screen.hpp"
 #include "launcher/panels.hpp"
 #include "launcher/home_screen.hpp"
 #include "launcher/library_screen.hpp"
@@ -4092,8 +4347,10 @@ public:
 #include "launcher/playtime_screen.hpp"
 #include "launcher/journal_screen.hpp"
 #include "launcher/battery_screen.hpp"
+#include "launcher/start_screen.hpp"
 #include "launcher/filter_sheet.hpp"
 #include "launcher/library_zoom_screen.hpp"
+#include "launcher/systems_grid.hpp"
 
 static int self_test() {
     auto root = fs::temp_directory_path() / ("rgds-model-" + std::to_string(getpid()));

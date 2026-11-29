@@ -308,6 +308,7 @@ DS screens	DS screens
 DSCore 3D resolution	DSCore 3D resolution
 DSCore: recommended. Fastest, with lid, stylus and 3D fixes and optional 2x–5x 3D.	DSCore: recommended. Fastest, with lid, stylus and 3D fixes and optional 2x–5x 3D.
 Drawing pad	Drawing pad
+Each game starts fresh	Each game starts fresh
 Edit	Edit
 Edit search	Edit search
 Effects volume	Effects volume
@@ -459,6 +460,7 @@ Left stick down	Left stick down
 Left stick left	Left stick left
 Left stick right	Left stick right
 Left stick up	Left stick up
+No mid-game saves	No mid-game saves
 Online play is off.	Online play is off.
 Online play is on with WiiLink WFC. Connect from the game's Nintendo WFC menu.	Online play is on with WiiLink WFC. Connect from the game's Nintendo WFC menu.
 Online play is on with Wiimmfi. Connect from the game's Nintendo WFC menu.	Online play is on with Wiimmfi. Connect from the game's Nintendo WFC menu.
@@ -471,10 +473,12 @@ Restarting the game to change online play…	Restarting the game to change onlin
 Restarting the game to change the microphone…	Restarting the game to change the microphone…
 Restarting the game to turn off local wireless…	Restarting the game to turn off local wireless…
 Restarting the game to turn on local wireless…	Restarting the game to turn on local wireless…
+Return home pauses it for later	Return home pauses it for later
 Right stick down	Right stick down
 Right stick left	Right stick left
 Right stick right	Right stick right
 Right stick up	Right stick up
+Save from the game's own menu	Save from the game's own menu
 Storyware	Storyware
 The game reads its language when it starts	The game reads its language when it starts
 The game reads your nickname when it starts	The game reads your nickname when it starts
@@ -2090,3 +2094,73 @@ Right hand	Right hand
 Volume and brightness	Volume and brightness
 Local wireless starts the game fresh on both handhelds	Local wireless starts the game fresh on both handhelds
 Applies when the game starts.	Applies when the game starts.
+Manual	Manual
+Close manual	Close manual
+Game paused while you read	Game paused while you read
+Game keeps running while you read	Game keeps running while you read
+Could not open the manual. Your game is unchanged.	Could not open the manual. Your game is unchanged.
+Manuals open here when a DS game runs with DSCore.	Manuals open here when a DS game runs with DSCore.
+Airplane mode	Airplane mode
+File sharing	File sharing
+USB transfer	USB transfer
+Nothing playing	Nothing playing
+No devices found	No devices found
+Press again to restart	Press again to restart
+Press again to power off	Press again to power off
+No password needed: connect as Guest.	No password needed: connect as Guest.
+Starting games	Starting games
+When a game starts	When a game starts
+Save when you leave	Save when you leave
+Ask each time	Ask each time
+From the start	From the start
+Start over	Start over
+Every system without its own choice below	Every system without its own choice below
+Continue where you left off, start over, or ask	Continue where you left off, start over, or ask
+Joystick	Joystick
+Port 1	Port 1
+Port 2	Port 2
+Continue where you left off, start over, or ask each time: for all games, or one system.	Continue where you left off, start over, or ask each time: for all games, or one system.
+Every system without a choice of its own below. Ask each time lets you pick when a game with a checkpoint starts.	Every system without a choice of its own below. Ask each time lets you pick when a game with a checkpoint starts.
+Keeps a checkpoint when you return home, so the game can continue later.	Keeps a checkpoint when you return home, so the game can continue later.
+This system's own choice. Default follows When a game starts.	This system's own choice. Default follows When a game starts.
+Nearby	Nearby
+Visible to	Visible to
+Everyone	Everyone
+Befriend a handheld	Befriend a handheld
+Befriend {0}	Befriend {0}
+Waiting for {0}	Waiting for {0}
+More than one handheld	More than one handheld
+Looking for another RG DS	Looking for another RG DS
+Not nearby	Not nearby
+Wave	Wave
+Join in PictoChat	Join in PictoChat
+Forget this friend	Forget this friend
+Keep	Keep
+Forget	Forget
+Forget {0}?	Forget {0}?
+Check that both screens show the same code	Check that both screens show the same code
+Waiting for the other handheld to say yes	Waiting for the other handheld to say yes
+More than one handheld is befriending at once. Cancel, then try again with just the two of you.	More than one handheld is befriending at once. Cancel, then try again with just the two of you.
+Press Befriend a handheld on the other RG DS too. Both need to be on the same Wi-Fi.	Press Befriend a handheld on the other RG DS too. Both need to be on the same Wi-Fi.
+Nearby is off on this profile. The owner can allow wireless play for it.	Nearby is off on this profile. The owner can allow wireless play for it.
+Nearby is off. Turn it on to see your friends' RG DS when you are on the same Wi-Fi.	Nearby is off. Turn it on to see your friends' RG DS when you are on the same Wi-Fi.
+Befriend another RG DS: both press Befriend a handheld while on the same Wi-Fi, then check the code.	Befriend another RG DS: both press Befriend a handheld while on the same Wi-Fi, then check the code.
+Join a Wi-Fi network to see your friends nearby.	Join a Wi-Fi network to see your friends nearby.
+None of your friends are nearby right now.	None of your friends are nearby right now.
+Turn Nearby on first.	Turn Nearby on first.
+Nearby is starting. Try again.	Nearby is starting. Try again.
+{0} waved	{0} waved
+You waved at {0}	You waved at {0}
+You and {0} are friends now	You and {0} are friends now
+{0} waved while you played	{0} waved while you played
+Friends waved while you played	Friends waved while you played
+playing {0}	playing {0}
+playing a game	playing a game
+in PictoChat Room {0}	in PictoChat Room {0}
+away	away
+on Home	on Home
+1 other nearby	1 other nearby
+{0} others nearby	{0} others nearby
+Someone is in PictoChat Room {0}	Someone is in PictoChat Room {0}
+1 friend here	1 friend here
+{0} friends here	{0} friends here

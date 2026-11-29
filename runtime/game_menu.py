@@ -250,8 +250,11 @@ class MenuInput:
 
 
 class GameMenu:
-    def __init__(self, child, app, data, core, rom, environment, inputs=None):
+    def __init__(self, child, app, data, core, rom, environment, inputs=None, park=False):
         self.child, self.app, self.data, self.core, self.rom = child, Path(app), Path(data), core, Path(rom)
+        # A game with no checkpoints that RG DS Play can keep behind Home (held_game.py): Return home parks it.
+        self.can_park = park
+        self.parked = False
         self.player = player_root(self.data)
         self.environment = menu_environment(environment)
         self.live = environment.get('RGDS_MENU_LIVE') == '1'
@@ -318,8 +321,9 @@ class GameMenu:
         # The cheat list and the wireless session are the engine's: stale ones from the last game must not show.
         for path in (
             self.request, self.status, self.trigger, self.home_trigger, self.game_menu_trigger, self.block,
-            Path(str(self.control) + '.cheats'), Path(str(self.control) + '.net'), self.folder / 'game-menu.wake',
-            self.folder / 'game-menu.audio-sleep', self.folder / 'game-menu.audio-sleep.ready'
+            Path(str(self.control) + '.cheats'), Path(str(self.control) + '.net'), Path(str(self.control) + '.manual'),
+            self.folder / 'game-menu.wake', self.folder / 'game-menu.audio-sleep',
+            self.folder / 'game-menu.audio-sleep.ready'
         ):
             path.unlink(missing_ok=True)
         # Load the pause path's modules while the engine boots, not on the
@@ -414,6 +418,9 @@ class GameMenu:
         self.switch_target = target
         # Always require a successful checkpoint, even with auto-save disabled.
         self.send('save-quit')
+
+    def parks(self):
+        return self.can_park and not self.restart and not self.switch_target and not POWEROFF_REQUEST.exists()
 
     def keeps_no_checkpoints(self):
         from play_options import NO_CHECKPOINTS, system_of
@@ -901,6 +908,12 @@ class GameMenu:
             ):
                 self.publish('error', 'Invalid rewind request.')
                 return
+        if action.startswith('manual:'):
+            # manual:<0|1>: DS reading mode (docs/MANUALS_PLAN.md). Both DS screens go to the upper panel and the
+            # game's manual to the lower one, or back.
+            if self.core != 'rgds-experimental' or action not in ('manual:0', 'manual:1'):
+                self.publish('error', 'Manuals open here when a DS game runs with DSCore.')
+                return
         if action.startswith('shader:'):
             try:
                 choice = int(action.split(':', 1)[1])
@@ -916,7 +929,9 @@ class GameMenu:
                 self.publish("paused", "This game keeps no checkpoints. It has its own saves.")
                 return
             if action in ("quit", "save-quit"):
-                action = "quit-discard"
+                # Return home keeps the game where it is (parked) when it can; a restart, a switch to another game
+                # or a power off ends it.
+                action = 'park' if self.parks() else "quit-discard"
         if action == "fast-forward" and self.core not in CORES:
             self.publish("paused", "Fast-forward is unavailable for this emulator.")
             return
@@ -934,14 +949,15 @@ class GameMenu:
             "busy", "Saving before switching games…" if self.switch_target else
             'Changing 3D threading…' if action.startswith('threaded:') else 'Applying graphics…' if action.startswith(
                 ('graphics:', 'play-graphics:', 'play-color:', 'filter2d:', 'adaptive:')
-            ) else 'Applying shader…' if action.startswith('shader:') else '' if action.startswith('rewind-') else
-            'Applying cheat…' if action.startswith('cheat:') else 'Turning online play off…' if action ==
+            ) else 'Applying shader…' if action.startswith('shader:') else '' if action.startswith(
+                ('rewind-', 'manual:')
+            ) else 'Applying cheat…' if action.startswith('cheat:') else 'Turning online play off…' if action ==
             'online:0' else 'Going online…' if action.startswith('online:') else
             ("Saving checkpoint before restarting…" if self.restart else "Saving before returning home…"
              ) if action == "save-quit" else 'Changing speed…' if action ==
             'fast-forward' else "Saving before returning home…" if action ==
             "quit" and policy(self.player)[1] else "Returning home…" if action in
-            ("quit", "quit-discard") else "Saving checkpoint…" if action == "save" else "Loading checkpoint…"
+            ("quit", "quit-discard", "park") else "Saving checkpoint…" if action == "save" else "Loading checkpoint…"
         )
         self.resume_engine()
 
@@ -966,6 +982,7 @@ class GameMenu:
         self.publish("home")
 
     def poll(self):
+        if self.parked: return  # the game waits behind Home; emulators.py takes it from here
         self.poll_snapshot()
         self.poll_shot()
         self.poll_bench()
@@ -1106,7 +1123,9 @@ class GameMenu:
                     'shader:', 'graphics:', 'play-graphics:', 'play-color:', 'play-scale:', 'filter2d:', 'cheat:',
                     'rewind-'
                 )
-            ) or action in ('fps:0', 'fps:1', 'threaded:0', 'threaded:1', 'adaptive:0', 'adaptive:1'):
+            ) or action in (
+                'fps:0', 'fps:1', 'threaded:0', 'threaded:1', 'adaptive:0', 'adaptive:1', 'manual:0', 'manual:1'
+            ):
                 self.send(action)
             elif action == "force-quit":
                 self.switch_target = None
@@ -1115,6 +1134,13 @@ class GameMenu:
         if self.child.poll() is not None:
             self.publish("home")
             self.close_menu()
+            return
+        if self.pending and self.pending['action'] == 'park' and time.monotonic() - self.pending['began'] > 3:
+            # A player that never answers park (an older bridge or RG DS Play): the game ends as it used to.
+            print('RGDS menu: park unanswered; returning home without keeping the game', flush=True)
+            self.pending = None
+            self.can_park = False
+            self.send('quit-discard')
             return
         if self.pending:
             result = read_fields(Path(str(self.control) + ".result"))
@@ -1133,6 +1159,25 @@ class GameMenu:
                         'Could not rewind. Your game is unchanged.' if state == 'rewind-failed' else '',
                         rewind=state
                     )
+                    return
+                if state in ('parked', 'park-unavailable'):
+                    # Parked: the supervisor stops it and goes home (emulators.py). Unavailable: end it as before.
+                    self.pending = None
+                    if state == 'parked':
+                        self.parked = True
+                        self.close_menu()
+                        return
+                    self.can_park = False
+                    self.send('quit-discard')
+                    return
+                if state.startswith('manual-'):
+                    # The reader opened or closed: back to the game, where it is (or was) on the lower panel.
+                    self.pending = None
+                    if state in ('manual-opened', 'manual-closed'):
+                        self.close_menu()
+                        return
+                    if not self.live: self.pause()
+                    self.publish('error', 'Could not open the manual. Your game is unchanged.')
                     return
                 if state in ('online-applied', 'online-unavailable'):
                     mode = self.pending['action'].split(':', 1)[1]
@@ -1512,11 +1557,14 @@ class GameMenu:
             self.power_key.close()
             self.panels.restore()
             self.idle.close()
-            if self.overlay_path: self.overlay_path.unlink(missing_ok=True)
+            # A game parked behind Home keeps its menu files: it holds them open, and the next supervisor's menu is
+            # drawn through the same ones (unlinked, the next menu went to a new file the game never read, and every
+            # open timed out with the game held: 2026-11-29). held_game.end removes them.
+            if self.overlay_path and not self.parked: self.overlay_path.unlink(missing_ok=True)
             if self.stats_path and self.stats_path.is_file():
                 try:
                     stats = read_fields(self.stats_path)
                     stats.update(core=self.core, rom=str(self.rom))
                     write_fields(self.data / 'logs' / (self.core + '-performance.ini'), stats)
                 finally:
-                    self.stats_path.unlink(missing_ok=True)
+                    if not self.parked: self.stats_path.unlink(missing_ok=True)

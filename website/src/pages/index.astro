@@ -6,7 +6,7 @@ import icons from '../generated/system-icons.json'; // written by scripts/shots.
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const repo = 'https://github.com/kleinrein/rgds-core';
 const flasher = `${repo}/releases/latest/download/RG-DS-Flasher`;
-const title = 'RG DS OS: a fast, free operating system for the Anbernic RG DS and RG DS Plus';
+const title = 'CORE OS: a fast, free operating system for the Anbernic RG DS and RG DS Plus';
 const description = 'A fast, free Linux OS for the Anbernic RG DS and RG DS Plus. Boots into your library, plays on both screens and updates safely.';
 
 const secondScreen = [
@@ -22,30 +22,19 @@ const views = [
   { id: 'list', name: 'List', alt: 'Library as a scrolling list of game titles.' },
 ];
 
-const features = [
-  { name: 'RG DS and RG DS Plus', text: 'One card for both. On the Plus, menus are drawn at its full resolution and games on the second card show up in the library.' },
-  { name: 'DSCore', text: 'Crisp 3D at up to 5x. The most demanding games may slow down or show glitches.' },
-  { name: 'Time travel', text: 'Rewind a few seconds on every system, the DS included.' },
-  { name: 'RetroAchievements', text: 'Earn achievements on the DS and the classics, with pop-ups on the bottom screen.' },
-  { name: 'A unified in-game menu', text: 'Checkpoints, cheats and game switching, consistent across every system.' },
-  { name: 'Screenshots and Album', text: 'Capture both screens with Menu + R, frame a shot in photo mode, set it as a cover or send it to your phone.' },
-  { name: 'Manuals', text: 'Read a game’s manual on the second screen while you play.' },
-  { name: 'Profiles', text: 'Own saves, favourites and play time for everyone. Kid profiles show only games for their age, and Little kid turns Home into a simple wall of games.' },
-  { name: 'Play journal', text: 'Play time, a monthly recap and a card that takes you back to where you left off.' },
-  { name: 'Rich game info', text: 'Covers, screenshots and details from four sources, ScreenScraper included.' },
-  { name: 'Refined picture', text: 'More than 30 shaders and LCD filters to suit each game.' },
-  { name: 'Dependable updates', text: 'Signed, delivered over Wi-Fi and reversed automatically if anything goes wrong.' },
-  { name: 'True sleep', text: 'Close the lid and it rests on minimal power, ready to resume where you left off.' },
-  { name: 'Simple file transfer', text: 'Copy games over Wi-Fi or USB-C, or connect it as a USB drive.' },
-  { name: 'Bring your things over', text: 'The flasher carries saves and games across from the stock firmware, BananaOS or ROCKNIX.' },
-  { name: 'Wireless audio', text: 'Bluetooth headphones with LDAC, aptX and aptX HD.' },
-  { name: 'Controls on the second screen', text: 'Keyboards for the ZX Spectrum, C64, Amstrad CPC, MSX and Amiga. Keypads, Atari switches and the Sega Pico’s storybook.' },
-  { name: 'Arcade on two screens', text: 'Vertical games stand tall across both screens, and dual-monitor classics use both.' },
-  { name: 'PortMaster', text: 'PC games adapted for handhelds.' },
-  { name: 'Media', text: 'Your music, from MP3 and FLAC to tracker modules, videos with subtitles, and books, comics and manga.' },
-  { name: 'Play together', text: 'Local wireless between handhelds and DS online play through Wiimmfi or WiiLink.' },
-  { name: 'PictoChat', text: 'Our own take on the classic: Wi-Fi chat between handhelds.' },
-  { name: 'Tailored', text: 'Light and dark themes, accent colours and 23 languages.' },
+const highlights = [
+  { name: 'Rewind anything', text: 'Every system, DS included.' },
+  { name: 'DS 3D up to 5x', text: 'The heaviest games may slow or glitch.' },
+  { name: 'One game menu', text: 'Checkpoints and cheats, everywhere.' },
+  { name: 'Shut the lid', text: 'It sleeps. Open it and carry on.' },
+  { name: 'Safe updates', text: 'Over Wi-Fi, with automatic rollback.' },
+  { name: 'Keep your saves', text: 'From stock, BananaOS or ROCKNIX.' },
+];
+
+const extras = [
+  { name: 'Play', items: ['RetroAchievements', 'Two-screen arcade', 'PortMaster games', 'Keyboards and keypads on screen', 'Manuals beside the game'] },
+  { name: 'Collect', items: ['Cover art and game info', 'Screenshots and photo mode', 'Play journal and monthly recap', 'Profiles, with kid modes', '30+ shaders and LCD filters', 'Themes and 23 languages'] },
+  { name: 'And more', items: ['Music, video, books and manga', 'Bluetooth with LDAC and aptX', 'Wi-Fi and USB-C file transfer', 'PictoChat-style Wi-Fi chat', 'Sharp menus on the RG DS Plus'] },
 ];
 
 const systems = [
@@ -74,7 +63,7 @@ const systems = [
     <meta property="og:image" content={new URL(`${base}/og.png`, Astro.site)} />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Two RG DS handhelds running RG DS OS: the home screen, and a racing game with its map on the bottom screen." />
+    <meta property="og:image:alt" content="Two RG DS handhelds running CORE OS: the home screen, and a racing game with its map on the bottom screen." />
     <meta name="twitter:card" content="summary_large_image" />
   </head>
   <body>
@@ -82,7 +71,7 @@ const systems = [
 
     <header class="site-header">
       <div class="wrap">
-        <a class="logo" href={`${base}/`}><img src={`${base}/favicon.svg`} alt="" width="32" height="32" /><span>RG DS OS</span></a>
+        <a class="logo" href={`${base}/`}><img src={`${base}/favicon.svg`} alt="" width="32" height="32" /><span>CORE OS</span></a>
         <nav aria-label="Main">
           <ul>
             <li><a href="#features">Features</a></li>
@@ -103,7 +92,7 @@ const systems = [
               <a class="button primary" id="download" href="#install">Download</a>
               <a class="button" href={repo}>View on GitHub</a>
             </div>
-            <p class="note">Free and open source. Early release for the RG&nbsp;DS and RG&nbsp;DS&nbsp;Plus, both fully supported.</p>
+            <p class="note">Free and open source.</p>
           </div>
           <img class="hero-device" src={`${base}/shots/home.webp`} width="584" height="628" fetchpriority="high"
             alt="RG DS showing a clock and calendar on the top screen, and the home menu with the last played game on the bottom screen." />
@@ -161,25 +150,34 @@ const systems = [
               <div class="section-head">
                 <h2 id="features-title">Considered in every detail.</h2>
               </div>
-              <ul class="features" role="list">
-                {features.map((f) => (
+              <ul class="highlights" role="list">
+                {highlights.map((f) => (
                   <li><h3>{f.name}</h3><p>{f.text}</p></li>
                 ))}
               </ul>
             </div>
           </div>
+          <div class="extras">
+            {extras.map((group) => (
+              <div>
+                <h3>{group.name}</h3>
+                <ul role="list">
+                  {group.items.map((item) => <li>{item}</li>)}
+                </ul>
+              </div>
+            ))}
+          </div>
           <ul class="systems" role="list" aria-label="Supported systems">
             {systems.map(([id, name]) => (
               <li>
-                <span class={id === '3ds' ? 'sys-icon exp' : 'sys-icon'}>
+                <span class="sys-icon">
                   {icons[id] === 'webp'
                     ? <img src={`${base}/systems/${id}.webp`} width="64" height="64" loading="lazy" alt="" />
                     : <img class="pixel" src={`${base}/systems/${id}.svg`} width="64" height="64" loading="lazy" alt="" />}
-                  {id === '3ds' && <span class="exp-badge" title="Experimental" aria-label="Experimental">β</span>}
-                </span>{name}{id === '3ds' && <span class="visually-hidden"> (experimental)</span>}</li>
+                </span>{name}</li>
             ))}
           </ul>
-          <p class="note systems-note">Mega-CD games share the Mega Drive’s shelf, SG-1000 and Game Gear the Master System’s, CD-ROM games the PC Engine’s, and Color games share the WonderSwan’s and Neo Geo Pocket’s. The first start asks whether you want Nintendo DS alone or every system. Change it any time in Settings → Library → Systems. Nintendo 3DS is experimental.</p>
+          <p class="note systems-note">Heavy 3DS, PSP and Dreamcast games may not run optimally. Want only Nintendo DS? Pick that on first start, or change it later.</p>
         </div>
       </section>
 
@@ -206,7 +204,7 @@ const systems = [
 
     <footer class="site-footer">
       <div class="wrap">
-        <p>RG DS OS is an independent open source project under the GPL-3.0, not affiliated with Anbernic or Nintendo. Game names and images belong to their owners.</p>
+        <p>CORE OS is an independent open source project under the GPL-3.0, not affiliated with Anbernic or Nintendo. Game names and images belong to their owners.</p>
         <nav aria-label="Footer">
           <ul>
             <li><a href={repo}>GitHub</a></li>

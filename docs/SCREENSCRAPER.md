@@ -168,3 +168,26 @@ build yet." and nothing is stored.
 An old `artwork_provider=3` in `ui.ini` (the account source an earlier build
 removed) still becomes Automatic; ScreenScraper is saved as
 `artwork_provider=screenscraper`.
+
+### Manuals
+
+Every artwork run with ScreenScraper also fetches each game's scanned manual
+(`manuel`, a PDF), with no setting to switch: **Fetch missing artwork**, one
+game's **Fetch artwork** and **Auto-fetch new games**. It is saved as
+`library/<game key>/manual.pdf`, so the ROM folder is not touched, in the region
+the cover would come from.
+
+- A manual beside the ROM, or a `manual.pdf`, `manual.cbz` or `manual` folder of
+  your own in the library, is never replaced, and nothing is fetched over it.
+  `manual.ini` holds the size and CRC32 of a download; **Fetch artwork** on that
+  game renews the file only while both still match.
+- A game with no manual is remembered in `info-status.ini` and not asked again
+  until **Fetch artwork** on it. A reached quota or a cut download leaves nothing
+  behind and is tried again.
+- Manuals measured 3 MB at the median and 16.5 MB at most. They are streamed to
+  the card, up to 64 MB each, and none is fetched while less than 1 GB would stay
+  free. Each is one more request against the daily quota.
+- 3DS and Game & Watch games get none: nothing shows them.
+- DS games open theirs from the game menu's **Manual** tile: both DS screens go
+  to the upper panel while the lower one shows the manual
+  ([MANUALS_PLAN.md](MANUALS_PLAN.md#ds-reading-mode)).

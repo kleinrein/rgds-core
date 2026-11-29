@@ -254,6 +254,10 @@ void App::settings_top(SDL_Renderer* r, int y) {
         title = "Play together";
         symbol = SettingsIcon::Wifi;
         break;
+    case Page::Nearby:
+        title = "Nearby";
+        symbol = SettingsIcon::Wifi;
+        break;
     case Page::Statistics:
         title = "Statistics";
         symbol = SettingsIcon::Clock;
@@ -278,6 +282,10 @@ void App::settings_top(SDL_Renderer* r, int y) {
     case Page::SystemDefaults:
         title = "System defaults";
         symbol = SettingsIcon::Cartridge;
+        break;
+    case Page::StartingGames:
+        title = "Starting games";
+        symbol = SettingsIcon::Play;
         break;
     case Page::EmulatorOptions:
         title = std::string(core_names[active_engine()]) + " settings";
@@ -384,6 +392,10 @@ void App::settings_top(SDL_Renderer* r, int y) {
         play_together_top(r, y);
         return;
     }
+    if (page == Page::Nearby) {
+        nearby_top(r, y);
+        return;
+    }
     if (page == Page::DSControls) {
         round_rect(r, 24, y + top_card_y, 592, top_card_h, 12, "panel");
         ui_icon(r, SettingsIcon::Controller, 320, y + 148, 48, "accent");
@@ -477,6 +489,11 @@ void App::settings_top(SDL_Renderer* r, int y) {
                           ? "Off gives smooth motion. Skipping frames can help speed. Restart to apply."
                           : "This emulator does not expose a frameskip setting.";
         else message = "Save & restart keeps your checkpoint and applies pending settings.";
+    } else if (settings.page == Page::StartingGames) {
+        message = settings.focus == 0 ? "Every system without a choice of its own below. Ask each time lets you "
+                                        "pick when a game with a checkpoint starts."
+                  : settings.focus == 1 ? "Keeps a checkpoint when you return home, so the game can continue later."
+                                        : "This system's own choice. Default follows When a game starts.";
     } else if (settings.page == Page::Controls && settings.focus == 0 && model.games.empty())
         message = "Per-game controls appear once a game is in your library.";
     else if (settings.page == Page::LibraryOptions) {
@@ -495,6 +512,8 @@ void App::settings_top(SDL_Renderer* r, int y) {
                 message = "All games: every game in one list, sorted by name. Y narrows it to one system.";
             else if (row == 8) message = "Copies every save and checkpoint into one zip in userdata/exports.";
             else if (row == 1) message = "Where covers and titles come from.";
+            else if (row == 2)
+                message = "Continue where you left off, start over, or ask each time: for all games, or one system.";
             else if (row == 13) message = "Earn achievements from retroachievements.org while you play.";
         }
     } else if (page == Page::Achievements) {
@@ -713,6 +732,7 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
         settings.page == Page::Files) {
         std::string title = settings.page == Page::Graphics || settings.page == Page::PlayGraphics ? "Graphics"
                             : settings.page == Page::SystemDefaults                                ? "System defaults"
+                            : settings.page == Page::StartingGames                                 ? "Starting games"
                             : settings.page == Page::ProfileGames                                  ? "Games"
                             : settings.page == Page::ProfileGameRules                              ? "Visible to…"
                             : settings.page == Page::Cheats                                        ? cheats_title()
@@ -723,6 +743,7 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
                             : settings.page == Page::PortFiles                                     ? "Add game files"
                             : settings.page == Page::DSControls                                    ? "DS controls"
                             : settings.page == Page::PlayTogether                                  ? "Play together"
+                            : settings.page == Page::Nearby                                        ? "Nearby"
                             : settings.page == Page::Settings                                      ? "Settings"
                             : settings.page == Page::Appearance                                    ? "Theme"
                             : settings.page == Page::DisplayOptions                                ? "Display"
@@ -829,8 +850,8 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
                 // Rows 0 and 6 are retired; library_row never shows them.
                 const std::array<std::string, 16> names = {"",
                                                            "Artwork sources",
-                                                           "Auto-load state",
-                                                           "Auto-save on exit",
+                                                           "Starting games",
+                                                           "",
                                                            "Default shader",
                                                            "Browser layout",
                                                            "",
@@ -846,8 +867,8 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
                 const std::array<std::string, 16> values = {
                     "",
                     "",
-                    preferences.auto_load ? "On" : "Off",
-                    preferences.auto_save ? "On" : "Off",
+                    start_name(global_start()),
+                    "",
                     shader_name(preferences.filter),
                     preferences.layout == 0   ? "Cartridges"
                     : preferences.layout == 1 ? "Covers"
@@ -868,7 +889,7 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
                     ""};
                 // RetroAchievements, Album and Files open their pages: no switch.
                 const int id = library_row(i);
-                list_row(r, y, i, names[size_t(id)], values[size_t(id)], true, nullptr, id < 13);
+                list_row(r, y, i, names[size_t(id)], values[size_t(id)], true, nullptr, id < 13 && id != 2);
             } else if (settings.page == Page::PlayGraphics) {
                 const bool palette = play_colour_kind() == 1;
                 const int id = play_graphics_row(i);
@@ -898,6 +919,16 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
                 const uint32_t tone = play::gb_palettes[play_palette].shade[1];
                 const Color dot{uint8_t(tone >> 16), uint8_t(tone >> 8), uint8_t(tone)};
                 list_row(r, y, i, names[size_t(id)], values[size_t(id)], true, palette && id == 4 ? &dot : nullptr);
+            } else if (settings.page == Page::StartingGames) {
+                if (i == 0) list_row(r, y, i, "When a game starts", start_name(global_start()));
+                else if (i == 1) list_row(r, y, i, "Save when you leave", preferences.auto_save ? "On" : "Off");
+                else {
+                    const auto ids = start_systems();
+                    const std::string system = ids[size_t(std::min(i - 2, int(ids.size()) - 1))];
+                    const int own = system_view(system).start;
+                    list_row(r, y, i, system_info(system).name,
+                             own < 0 ? "Default" : start_name(own)); // the first row says what that is
+                }
             } else if (settings.page == Page::SystemDefaults) {
                 const auto view = system_view(defaults_system);
                 const bool palette = defaults_colour_kind() == 1;
@@ -1005,7 +1036,18 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
             else if (settings.page == Page::Cheats) cheat_row(r, y, i);
             else if (settings.page == Page::DSControls) ds_controls_row(r, y, i);
             else if (settings.page == Page::PlayTogether) play_together_row(r, y, i);
-            else if (settings.page == Page::Network) {
+            else if (settings.page == Page::Nearby) nearby_row(r, y, i);
+            else if (settings.page == Page::Network && i == 9) {
+                const int friends_here = int(std::count_if(
+                    nearby.status.here.begin(), nearby.status.here.end(),
+                    [this](const nearby::Person& p) { return nearby_friend(p.key) != nullptr; }));
+                list_row(r, y, i, "Nearby",
+                         nearby_visibility() == nearby::Off ? "Off"
+                         : friends_here == 1                ? "1 friend here"
+                         : friends_here > 1                 ? std::to_string(friends_here) + " friends here"
+                         : nearby_visibility() == nearby::Everyone ? "Everyone"
+                                                                   : "Friends");
+            } else if (settings.page == Page::Network) {
                 const std::array<std::string, 9> names = {"Wi-Fi",
                                                           "Available networks",
                                                           "Bluetooth",
@@ -1222,7 +1264,7 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
         bool busy = menu_status["state"] == "busy";
         // In a local-wireless session there are no checkpoints: those tiles are the session's (Play together).
         const bool session = net_session_live();
-        const std::array<std::string, 14> names = {"Resume",
+        const std::array<std::string, 15> names = {"Resume",
                                                    session ? "Play together" : "Save checkpoint",
                                                    session ? "Leave session" : "Load checkpoint",
                                                    experimental_game() || active_engine() == play_core ? "Graphics"
@@ -1230,15 +1272,16 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
                                                    "Emulator",
                                                    "Sound",
                                                    "Brightness",
-                                                   session ? "Restart game" : "Save & restart",
+                                                   session || !save_tiles_shown() ? "Restart game" : "Save & restart",
                                                    "Return home",
                                                    "Controls",
                                                    "Game switcher",
                                                    "Cheats",
                                                    "Screenshot",
-                                                   "Rewind"};
+                                                   "Rewind",
+                                                   manual_reading_open() ? "Close manual" : "Manual"};
         static const std::string port_restart = "Restart port"; // ports have no checkpoint to save first
-        const std::array<SettingsIcon, 14> symbols = {SettingsIcon::Play,
+        const std::array<SettingsIcon, 15> symbols = {SettingsIcon::Play,
                                                       session ? SettingsIcon::Wifi : SettingsIcon::Save,
                                                       session ? SettingsIcon::Back : SettingsIcon::Load,
                                                       SettingsIcon::Shader,
@@ -1251,26 +1294,43 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
                                                       SettingsIcon::Library,
                                                       SettingsIcon::Spark,
                                                       SettingsIcon::Art,
-                                                      SettingsIcon::Clock};
+                                                      SettingsIcon::Clock,
+                                                      SettingsIcon::Book};
         // One rule for the page: wide tiles on the top and bottom rows, a 3x3 grid between them,
         // 16 px between tiles. Cheats stays muted outside DSCore or without a database entry.
         // The top row is Resume, Rewind (tile 13) and Screenshot (tile 12), over the grid's three columns.
         const bool three_top = rewind_tile_shown(); // else Resume and Screenshot, as wide as the bottom row's
-        for (int i = 0; i < 14; i++) {
-            if (i == 13 && !three_top) continue;
+        // A DS game with a manual: Game switcher, Cheats and Manual (tile 14) share the bottom row the same way.
+        const bool three_bottom = manual_tile_shown();
+        // A game that keeps no checkpoints: no Save or Load tile, a quiet note in their place (the first row's two
+        // left columns), so the menu never offers what can't be done.
+        const bool saves = save_tiles_shown();
+        if (!saves) {
+            const int row = y + quick_grid_top, width = 384;
+            sunken_track(r, 28, row, width, quick_tile_height, 16);
+            ui_icon(r, SettingsIcon::Save, 28 + 34, row + quick_tile_height / 2, 26, "muted");
+            label(r, "No mid-game saves", 28 + 64, row + 9, 18, "ink", width - 80);
+            label(r, save_slots_note(), 28 + 64, row + 33, 15, "muted", width - 80);
+        }
+        for (int i = 0; i < 15; i++) {
+            if ((i == 13 && !three_top) || (i == 14 && !three_bottom) || ((i == 1 || i == 2) && !saves)) continue;
             const bool wide = i == 0 || i >= 10;
-            int x = i == 0    ? 28
-                    : i == 13 ? 228
-                    : i == 12 ? (three_top ? 428 : 328)
-                    : i >= 10 ? (i == 10 ? 28 : 328)
-                              : 28 + ((i - 1) % 3) * 200,
+            const bool narrow_bottom = three_bottom && (i == 10 || i == 11 || i == 14);
+            int x = i == 0          ? 28
+                    : narrow_bottom ? (i == 10   ? 28
+                                       : i == 11 ? 228
+                                                 : 428)
+                    : i == 13       ? 228
+                    : i == 12       ? (three_top ? 428 : 328)
+                    : i >= 10       ? (i == 10 ? 28 : 328)
+                                    : 28 + ((i - 1) % 3) * 200,
                 row = y + (i == 0 || i == 12 || i == 13 ? quick_top
                            : i >= 10                    ? quick_bottom_top
                                                         : quick_grid_top + ((i - 1) / 3) * quick_grid_pitch);
-            const int width = (i == 0 || i == 12) && !three_top ? 284
-                              : i == 0 || i == 12 || i == 13    ? 184
-                              : wide                            ? 284
-                                                                : 184,
+            const int width = (i == 0 || i == 12) && !three_top               ? 284
+                              : i == 0 || i == 12 || i == 13 || narrow_bottom ? 184
+                              : wide                                          ? 284
+                                                                              : 184,
                       height = wide ? quick_wide_height : quick_tile_height;
             bool enabled = !busy && (i != 11 || cheats_available()) && (i != 13 || rewind_available()) &&
                            (!port_game() || port_tile(i)),
@@ -1281,7 +1341,10 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
             const std::string hotkey = i == 0 ? "B" : i == 4 ? "X" : i == 8 && can_return_without_saving() ? "Y" : "";
             if (!hotkey.empty())
                 key_badge(r, x + width - 10 - key_badge_width(hotkey), wide ? row + 26 : row + 17, hotkey, enabled);
-            if (wide) {
+            if (narrow_bottom) { // no room for the icon's well or Cheats' count: the icon and the name
+                ui_icon(r, symbols[i], x + 24, row + 26, 24, enabled ? "accent" : "muted");
+                label(r, names[i], x + 44, row + 17, 16, enabled ? "ink" : "muted", width - 52);
+            } else if (wide) {
                 round_rect(r, x + 14, row + 8, 36, 36, 11, "panel");
                 ui_icon(r, symbols[i], x + 32, row + 26, 28, enabled ? "accent" : "muted");
                 const std::string note = i == 11 ? cheats_note() : std::string();

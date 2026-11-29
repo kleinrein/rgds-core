@@ -117,6 +117,7 @@ impl Surface {
         nearest_layer: LayerRef<'encoder>,
         texture_pool: &'encoder mut TexturePool,
     ) -> CommandTarget {
+        let opaque = render_target_mode.color().is_some_and(|c| c.a >= 1.0);
         let target = CommandTarget::new(
             descriptors,
             texture_pool,
@@ -143,9 +144,34 @@ impl Surface {
                 layer => layer,
             },
             texture_pool,
+            opaque,
         );
 
-        for chunk in chunks {
+        // RG DS: what a surface draws (RGDS_FLASH_LOG=...,ruffle_render_wgpu=debug): its size and its chunks.
+        if tracing::enabled!(tracing::Level::DEBUG) {
+            static SEEN: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+            let n = SEEN.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            if n % 600 == 0 {
+                let kinds: Vec<String> = chunks
+                    .iter()
+                    .map(|c| match c {
+                        Chunk::Draw { chunk, needs_stencil, .. } => {
+                            format!("draw{}x{}", if *needs_stencil { "S" } else { "" }, chunk.len())
+                        }
+                        Chunk::Blend { blend_mode: ChunkBlendMode::Complex(b), .. } => format!("blend {b:?}"),
+                        Chunk::Blend { .. } => "shader blend".to_string(),
+                    })
+                    .collect();
+                tracing::debug!("surface {n} {}x{} samples {}: {}", target.width(), target.height(), target.sample_count(), kinds.join(", "));
+            }
+        }
+        // RG DS: the stencil is written back to memory only while a later chunk of this target still reads it. On
+        // Panfrost with 4x anti-aliasing every stored stencil is four samples a pixel out and back in.
+        let last_stencil = chunks.iter().rposition(|c| match c {
+            Chunk::Draw { needs_stencil, .. } | Chunk::Blend { needs_stencil, .. } => *needs_stencil,
+        });
+        for (index, chunk) in chunks.into_iter().enumerate() {
+            let keep_stencil = last_stencil.is_some_and(|last| index < last) || !discard_stencil();
             match chunk {
                 Chunk::Draw {
                     chunk,
@@ -170,7 +196,7 @@ impl Surface {
                         wgpu::RenderPassDescriptor {
                             color_attachments: &[target.color_attachments()],
                             depth_stencil_attachment: if needs_stencil {
-                                target.stencil_attachment(descriptors, texture_pool)
+                                target.stencil_attachment(descriptors, texture_pool, keep_stencil)
                             } else {
                                 None
                             },
@@ -299,7 +325,7 @@ impl Surface {
                             .as_deref(),
                             color_attachments: &[target.color_attachments()],
                             depth_stencil_attachment: if needs_stencil {
-                                target.stencil_attachment(descriptors, texture_pool)
+                                target.stencil_attachment(descriptors, texture_pool, keep_stencil)
                             } else {
                                 None
                             },
@@ -354,4 +380,10 @@ impl Surface {
     pub fn size(&self) -> wgpu::Extent3d {
         self.size
     }
+}
+
+/// RG DS: RGDS_FLASH_STENCIL=keep stores the stencil after every pass, as Ruffle does (measuring).
+fn discard_stencil() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var("RGDS_FLASH_STENCIL").as_deref() != Ok("keep"))
 }

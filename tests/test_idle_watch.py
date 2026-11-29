@@ -1,5 +1,6 @@
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -45,7 +46,7 @@ class IdleWatchTest(unittest.TestCase):
                 (root / name).mkdir(parents=True)
                 (root / name / 'brightness').write_text(value)
             panels = PanelDim(Path(folder))
-            panels.dim(25)
+            panels.dim(25, fade=0)
             self.assertTrue(panels.dimmed)
             self.assertEqual((root / 'backlight0/brightness').read_text(), '50')
             self.assertEqual((root / 'backlight1/brightness').read_text(), '9')
@@ -55,6 +56,27 @@ class IdleWatchTest(unittest.TestCase):
             self.assertFalse(panels.dimmed)
             self.assertEqual((root / 'backlight0/brightness').read_text(), '200')
             self.assertEqual((root / 'backlight1/brightness').read_text(), '37')
+
+    def test_dim_fades_down_and_restore_cuts_the_fade(self):
+        with tempfile.TemporaryDirectory() as folder:
+            node = Path(folder) / 'class/backlight/backlight0/brightness'
+            node.parent.mkdir(parents=True)
+            node.write_text('1000')
+            panels = PanelDim(Path(folder))
+            panels.dim(25, fade=0.4)
+            self.assertTrue(panels.dimmed)
+            panels.fade.join()
+            self.assertEqual(node.read_text(), '250')
+            panels.restore()
+            self.assertEqual(node.read_text(), '1000')
+            panels.dim(25, fade=2.0)
+            time.sleep(0.3)
+            middle = int(node.read_text())
+            self.assertTrue(250 < middle < 1000, middle)
+            panels.restore()  # input mid-fade: lit at once, and the fade writes nothing after
+            time.sleep(0.1)
+            self.assertEqual(node.read_text(), '1000')
+            self.assertFalse(panels.dimmed)
 
 
 if __name__ == '__main__':

@@ -308,6 +308,7 @@ DS screens	DS 屏幕
 DSCore 3D resolution	DSCore 3D 分辨率
 DSCore: recommended. Fastest, with lid, stylus and 3D fixes and optional 2x–5x 3D.	DSCore：推荐。速度最快，修复了翻盖、触控笔和 3D 问题，3D 可选 2x–5x。
 Drawing pad	绘图板
+Each game starts fresh	每次都从头开始
 Edit	编辑
 Edit search	编辑搜索
 Effects volume	音效音量
@@ -459,6 +460,7 @@ Left stick down	左摇杆 下
 Left stick left	左摇杆 左
 Left stick right	左摇杆 右
 Left stick up	左摇杆 上
+No mid-game saves	游戏中不能存档
 Online play is off.	联机已关闭。
 Online play is on with WiiLink WFC. Connect from the game's Nintendo WFC menu.	已通过 WiiLink WFC 开启联机。请从游戏的 Nintendo WFC 菜单连接。
 Online play is on with Wiimmfi. Connect from the game's Nintendo WFC menu.	已通过 Wiimmfi 开启联机。请从游戏的 Nintendo WFC 菜单连接。
@@ -471,10 +473,12 @@ Restarting the game to change online play…	正在重启游戏以更改联机�
 Restarting the game to change the microphone…	正在重启游戏以更改麦克风…
 Restarting the game to turn off local wireless…	正在重启游戏以关闭本地无线…
 Restarting the game to turn on local wireless…	正在重启游戏以开启本地无线…
+Return home pauses it for later	回到主页会暂停游戏
 Right stick down	右摇杆 下
 Right stick left	右摇杆 左
 Right stick right	右摇杆 右
 Right stick up	右摇杆 上
+Save from the game's own menu	在游戏自己的菜单里存档
 Storyware	故事书
 The game reads its language when it starts	游戏会在启动时读取语言
 The game reads your nickname when it starts	游戏会在启动时读取你的名称
@@ -2090,3 +2094,73 @@ Right hand	右手
 Volume and brightness	音量和亮度
 Local wireless starts the game fresh on both handhelds	本地无线会在两台掌机上重新启动游戏
 Applies when the game starts.	游戏启动时生效。
+Manual	说明书
+Close manual	关闭说明书
+Game paused while you read	阅读时游戏暂停
+Game keeps running while you read	阅读时游戏继续运行
+Could not open the manual. Your game is unchanged.	无法打开说明书。游戏没有变化。
+Manuals open here when a DS game runs with DSCore.	用 DSCore 运行 DS 游戏时，可在这里打开说明书。
+Airplane mode	飞行模式
+File sharing	文件共享
+USB transfer	USB 传输
+Nothing playing	没有在播放
+No devices found	未找到设备
+Press again to restart	再按一次以重启
+Press again to power off	再按一次以关机
+No password needed: connect as Guest.	无需密码：以访客身份连接。
+Starting games	启动游戏
+When a game starts	游戏启动时
+Save when you leave	离开时保存
+Ask each time	每次询问
+From the start	从头开始
+Start over	重新开始
+Every system without its own choice below	下方未单独设置的所有机种
+Continue where you left off, start over, or ask	继续上次进度、重新开始或询问
+Joystick	摇杆
+Port 1	端口 1
+Port 2	端口 2
+Continue where you left off, start over, or ask each time: for all games, or one system.	继续上次进度、重新开始或每次询问：适用于所有游戏或单个机种。
+Every system without a choice of its own below. Ask each time lets you pick when a game with a checkpoint starts.	下方未单独设置的所有机种。选择每次询问后，启动有检查点的游戏时可以选择。
+Keeps a checkpoint when you return home, so the game can continue later.	回到主屏幕时保留检查点，之后可以继续游戏。
+This system's own choice. Default follows When a game starts.	此机种自己的设置。默认跟随“游戏启动时”。
+Nearby	附近
+Visible to	谁能看到
+Everyone	所有人
+Befriend a handheld	与掌机加为好友
+Befriend {0}	与{0}加为好友
+Waiting for {0}	正在等待{0}
+More than one handheld	不止一台掌机
+Looking for another RG DS	正在寻找另一台RG DS
+Not nearby	不在附近
+Wave	挥手
+Join in PictoChat	在PictoChat中加入
+Forget this friend	删除这位好友
+Keep	保留
+Forget	删除
+Forget {0}?	删除{0}？
+Check that both screens show the same code	请确认两块屏幕显示相同的号码
+Waiting for the other handheld to say yes	正在等待另一台掌机同意
+More than one handheld is befriending at once. Cancel, then try again with just the two of you.	不止一台掌机同时在加好友。请取消，然后只在你们两台之间重试。
+Press Befriend a handheld on the other RG DS too. Both need to be on the same Wi-Fi.	也请在另一台RG DS上按“与掌机加为好友”。两台都需要连接同一个Wi-Fi。
+Nearby is off on this profile. The owner can allow wireless play for it.	此档案的附近功能已关闭。主人可以为它允许无线游戏。
+Nearby is off. Turn it on to see your friends' RG DS when you are on the same Wi-Fi.	附近功能已关闭。打开后，连接同一个Wi-Fi时可以看到好友的RG DS。
+Befriend another RG DS: both press Befriend a handheld while on the same Wi-Fi, then check the code.	与另一台RG DS加为好友：连接同一个Wi-Fi时双方都按“与掌机加为好友”，然后确认号码。
+Join a Wi-Fi network to see your friends nearby.	连接Wi-Fi网络后可以看到附近的好友。
+None of your friends are nearby right now.	现在没有好友在附近。
+Turn Nearby on first.	请先打开附近功能。
+Nearby is starting. Try again.	附近功能正在启动。请再试一次。
+{0} waved	{0}向你挥手
+You waved at {0}	你向{0}挥了手
+You and {0} are friends now	你和{0}已成为好友
+{0} waved while you played	你玩游戏时{0}向你挥手
+Friends waved while you played	你玩游戏时有好友向你挥手
+playing {0}	正在玩{0}
+playing a game	正在玩游戏
+in PictoChat Room {0}	在PictoChat房间{0}
+away	不在
+on Home	在主页
+1 other nearby	附近还有1人
+{0} others nearby	附近还有{0}人
+Someone is in PictoChat Room {0}	有人在PictoChat房间{0}
+1 friend here	这里有1位好友
+{0} friends here	这里有{0}位好友

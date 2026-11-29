@@ -70,3 +70,7 @@ ruffle_video_software = { path = "../../.cache/ruffle-src/video/software" }
 swf = { path = "../../.cache/ruffle-src/swf" }
 naga-agal = { path = "../../.cache/ruffle-src/render/naga-agal" }
 naga-pixelbender = { path = "../../.cache/ruffle-src/render/naga-pixelbender" }
+
+# wgpu-hal with one change for Panfrost (vendor/wgpu-hal/RGDS.md): Flash's 4x anti-aliasing kept in the tile buffer.
+[patch.crates-io]
+wgpu-hal = { path = "vendor/wgpu-hal" }

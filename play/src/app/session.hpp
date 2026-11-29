@@ -126,6 +126,8 @@ private:
     Words words_;
     std::string title_;
     std::string data_root_;
+    std::string joystick_file_; // <library folder>/joystick.txt, for a machine with several (Core::joysticks)
+    int joystick_seen_ = 0;
     uint64_t frames_ = 0, saved_revision_ = 0;
     Expr cursor_x_, cursor_y_; // where a mouse game draws its cursor (the profile's cursor_x, cursor_y)
     // Rewind: the moments, the screen, the moment the core holds now (shown on the top screen), and the buttons

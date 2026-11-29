@@ -17,6 +17,12 @@ PAGE_PLAY_GRAPHICS, PAGE_SHADER_PICKER = 39, 20
 PLAY_CORE = 5
 
 
+# Twelve more systems for the grid tests, to make 25 with Homebrew.
+MORE_SYSTEMS = (('coleco', 'A.col'), ('intellivision', 'B.int'), ('msx', 'C.mx1'), ('atari', 'D.a26'),
+                ('atari7800', 'E.a78'), ('atari5200', 'F.a52'), ('ngp', 'G.ngp'), ('vb', 'H.vb'), ('amiga', 'I.adf'),
+                ('pico8', 'J.p8'), ('gw', 'K.mgw'), ('zx', 'L.tzx'))
+
+
 @unittest.skipUnless(BINARY.exists(), 'Build host launcher first')
 class SystemsUITests(unittest.TestCase):
     def setUp(self):
@@ -37,11 +43,11 @@ class SystemsUITests(unittest.TestCase):
         (self.nds / 'gba').mkdir()
         (self.nds / 'gba/Stray.zip').write_bytes(b'PK')
 
-    def run_ui(self, script='', extra=(), show_systems=None, home=None, seconds=1, all_games=False):
+    def run_ui(self, script='', extra=(), show_systems=None, home=None, seconds=1, all_games=False, keep_ui=False):
         ui = 'schema=1\nhome_layout=carousel\nbackground=plain\n'
         if show_systems is not None: ui += f'show_systems={int(show_systems)}\n'
         if all_games: ui += 'all_games=1\n'
-        (self.data / 'ui.ini').write_text(ui)
+        if not keep_ui: (self.data / 'ui.ini').write_text(ui)
         state = self.data / 'state'
         if home is not None: state.write_text(f'1 0 4 ""\nhome {home}\n')
         (self.data / 'input').write_text(script)
@@ -115,6 +121,60 @@ class SystemsUITests(unittest.TestCase):
         self.assertTrue(report['systems_menu'])
         self.assertEqual(report['view_transitions'], 3)  # Home -> Systems -> games -> Systems
         self.assertEqual(report['back_transitions'], 1)
+
+    def systems_grid_run(self, script, grid=0, screenshot=None, more=()):
+        # Twelve systems with games and Homebrew, so the grid has more than one row.
+        dirs = []
+        for system, name in tuple(more) + (('gb', 'Tetris.gb'), ('gbc', 'Wario.gbc'), ('nes', 'Zelda.nes'), ('snes', 'Mario.sfc'),
+                             ('md', 'Sonic.md'), ('n64', 'Kart.z64'), ('sms', 'Alex.sms'), ('pce', 'Bonk.pce'),
+                             ('lynx', 'Klax.lnx'), ('wonderswan', 'Gunpey.ws')):
+            folder = self.root / 'Roms' / system
+            folder.mkdir(parents=True, exist_ok=True)
+            (folder / name).write_bytes(bytes(0x8000))
+            dirs += ['--system-dir', f'{system}={folder}']
+        ui = 'schema=1\nhome_layout=carousel\nbackground=plain\nshow_systems=1\n'
+        if grid: ui += 'systems_layout=' + ('small' if grid == 2 else 'grid') + '\n'
+        (self.data / 'ui.ini').write_text(ui)
+        extra = tuple(dirs) + (('--screenshot', str(screenshot)) if screenshot else ())
+        return self.run_ui(script, extra=extra, home=1, keep_ui=True)
+
+    def test_the_systems_step_can_be_a_grid_from_the_header_button(self):
+        # As for the games: the carousel, a grid, a small grid, and round again.
+        report = self.systems_grid_run('100 key A\n300 click 590 46\n')
+        self.assertTrue(report['systems_menu'])
+        self.assertEqual(report['systems_grid'], 1)
+        self.assertIn('systems_layout=grid', (self.data / 'ui.ini').read_text())
+        report = self.systems_grid_run('100 key A\n300 click 590 46\n', grid=1)
+        self.assertEqual(report['systems_grid'], 2)
+        self.assertIn('systems_layout=small', (self.data / 'ui.ini').read_text())
+        # And back to the carousel: nothing kept.
+        report = self.systems_grid_run('100 key A\n300 click 590 46\n', grid=2)
+        self.assertEqual(report['systems_grid'], 0)
+        self.assertNotIn('systems_layout=', (self.data / 'ui.ini').read_text())
+
+    def test_the_small_systems_grid_shows_every_system_at_once(self):
+        # Thirteen fit six across at the grid's own size: two full rows and one more.
+        report = self.systems_grid_run('100 key A\n300 key Down\n', grid=2)
+        self.assertEqual(report['systems_grid'], 2)
+        self.assertEqual(report['systems_selected'], 6)
+        # Twenty-five (as many as the owner's handheld) shrink to seven across, four rows, no scrolling.
+        report = self.systems_grid_run('100 key A\n300 key Down\n', grid=2, more=MORE_SYSTEMS)
+        self.assertEqual(report['systems_selected'], 7)
+
+    def test_the_systems_grid_moves_in_rows_and_a_tap_opens(self):
+        report = self.systems_grid_run('100 key A\n300 key Down\n400 key Right\n', grid=1)
+        self.assertTrue(report['systems_grid'])
+        self.assertEqual(report['systems_selected'], 7)
+        # On the grid one tap on the second tile opens that system's games at once.
+        report = self.systems_grid_run('100 key A\n300 click 173 200\n', grid=1)
+        self.assertEqual(report['systems_selected'], 1)
+        self.assertFalse(report['systems_menu'])
+        self.assertEqual(report['shown_system'], 'gba')
+        # On the small grid too.
+        report = self.systems_grid_run('100 key A\n300 click 160 200\n', grid=2)
+        self.assertEqual(report['systems_selected'], 1)
+        self.assertFalse(report['systems_menu'])
+        self.assertEqual(report['shown_system'], 'gba')
 
     def test_y_does_nothing_in_the_systems_carousel_but_opens_the_view_sheet_in_a_library(self):
         report = self.run_ui('100 key A\n200 key Y\n', show_systems=True, home=1)

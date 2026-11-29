@@ -1,4 +1,5 @@
 """ScreenScraper as an artwork source: one lookup per game, details and pictures, public fallback, sign-in."""
+import errno
 import io
 import json
 import os
@@ -107,6 +108,9 @@ class FakeClient(scraper.Client):
 class FakePublic:
     def __init__(self, cache=None):
         self.cache, self.asked = cache, []
+
+    def cancelled(self):
+        return False
 
     def artwork(self, rom, name_override=""):
         self.asked.append(Path(rom).name)
@@ -401,6 +405,293 @@ class ScreenScraperTests(unittest.TestCase):
             self.assertEqual(scraper.main(), 1)
         self.assertFalse((private / "screenscraper-account.json").exists())
         self.assertIn("Check your ScreenScraper login.", (data / "scraper/status.ini").read_text())
+
+
+PDF = b"%PDF-1.4\n" + b"scan " * 40000 + b"%%EOF\n"
+MANUALS = [{"type": "manuel", "region": r, "format": "pdf"} for r in ("us", "eu", "jp")]
+MANUAL_JEU = dict(JEU, medias=JEU["medias"] + MANUALS)
+
+
+class ManualClient(FakeClient):
+    """Downloads answer with `body`; the requests are kept with the others."""
+    def __init__(self, games=None, body=PDF, failure=None):
+        super().__init__(games)
+        self.body, self.download_failure = body, failure
+
+    def download(self, endpoint, params, stream, limit, cancelled=None, size=0):
+        self.calls.append((endpoint, dict(params)))
+        if self.download_failure: raise self.download_failure
+        stream.write(self.body)
+        return len(self.body)
+
+    def asked(self):
+        return [c[1]["media"] for c in self.calls if str(c[1].get("media", "")).startswith("manuel")]
+
+
+class ManualTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.games = self.root / "games/md"
+        self.games.mkdir(parents=True)
+        self.data = self.root / "data"
+        for target in ("scraper.image_to_bmp", "screenscraper.image_to_bmp"):
+            patcher = patch(target, save_picture)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        # Whatever room this computer happens to have.
+        patcher = patch.object(screenscraper, "MANUAL_FREE_RESERVE", 0)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.rom = self.games / "Sonic the Hedgehog (Europe).md"
+        self.rom.write_bytes(b"MEGA DRIVE GAME")
+        self.item = self.data / "library" / library.game_key(self.rom)
+
+    def run_scrape(self, fake=None, force=False, kinds=("manual",), rom=None):
+        rom = rom or self.rom
+        fake = fake or ManualClient({rom.name: MANUAL_JEU})
+        client = screenscraper.ScreenScraperClient(fake, FakePublic())
+        extras = screenscraper.ScreenScraperInfo(client, kinds)
+        scraper.scrape(self.data, client, [rom], force=force, extras=extras)
+        return fake
+
+    def status(self):
+        return library.read_fields(self.item / "info-status.ini").get("manual")
+
+    def leftovers(self):
+        return sorted(p.name for p in self.item.glob(".pending-*"))
+
+    def test_the_manual_of_the_roms_region_is_saved_in_the_library_and_the_rom_folder_stays_clean(self):
+        fake = self.run_scrape()
+        self.assertEqual(fake.asked(), ["manuel(eu)"])
+        request = next(c[1] for c in fake.calls if c[1].get("media") == "manuel(eu)")
+        self.assertEqual(request, {"systemeid": 1, "jeuid": "3", "media": "manuel(eu)"})  # no picture size or format
+        self.assertEqual((self.item / "manual.pdf").read_bytes(), PDF)
+        self.assertEqual([p.name for p in self.games.iterdir()], [self.rom.name])
+        self.assertEqual((self.status(), self.leftovers()), ("ok", []))
+        self.assertEqual(
+            library.read_fields(self.item / "manual.ini"), {
+                "source": "ScreenScraper",
+                "region": "eu",
+                "size": str(len(PDF)),
+                "crc": "%08X" % zlib.crc32(PDF)
+            }
+        )
+        self.assertEqual(self.run_scrape().asked(), [])  # already there
+
+    def test_a_deleted_download_is_fetched_again(self):
+        self.run_scrape()
+        (self.item / "manual.pdf").unlink()
+        self.assertEqual(self.run_scrape().asked(), ["manuel(eu)"])
+
+    def test_a_players_manual_is_never_replaced(self):
+        self.item.mkdir(parents=True)
+        for name in ("manual.pdf", "Manual.PDF", "manual.cbz", "manual"):
+            with self.subTest(name):
+                own = self.item / name
+                own.mkdir() if name == "manual" else own.write_bytes(b"mine")
+                for force in (False, True):
+                    self.assertEqual(self.run_scrape(force=force).asked(), [])
+                if name != "manual":
+                    self.assertEqual(own.read_bytes(), b"mine")
+                    own.unlink()
+                else:
+                    own.rmdir()
+
+    def test_a_manual_beside_the_rom_stops_the_download(self):
+        for name in (self.rom.stem + ".pdf", self.rom.stem + ".cbz", self.rom.stem + ".manual"):
+            with self.subTest(name):
+                (self.games / name).write_bytes(b"mine")
+                self.assertEqual(self.run_scrape(force=True).asked(), [])
+                self.assertFalse((self.item / "manual.pdf").exists())
+                (self.games / name).unlink()
+
+    def test_fetching_one_game_again_renews_only_our_own_download(self):
+        self.run_scrape()
+        newer = PDF.replace(b"scan", b"page")
+        self.run_scrape(ManualClient({self.rom.name: MANUAL_JEU}, newer), force=True)
+        self.assertEqual((self.item / "manual.pdf").read_bytes(), newer)
+        own = newer.replace(b"page", b"mine")  # the same size, the player's file over ours
+        (self.item / "manual.pdf").write_bytes(own)
+        self.assertEqual(self.run_scrape(force=True).asked(), [])
+        self.assertEqual((self.item / "manual.pdf").read_bytes(), own)
+
+    def test_a_manual_put_there_during_the_download_wins(self):
+        item = self.item
+
+        class Racing(ManualClient):
+            def download(self, *args, **kwargs):
+                (item / "manual.cbz").write_bytes(b"mine")
+                return super().download(*args, **kwargs)
+
+        self.run_scrape(Racing({self.rom.name: MANUAL_JEU}))
+        self.assertEqual(sorted(p.name for p in item.glob("manual*")), ["manual.cbz"])
+        self.assertEqual(self.leftovers(), [])
+
+    def test_a_game_without_a_manual_is_not_asked_again_until_forced(self):
+        self.run_scrape(ManualClient({self.rom.name: JEU}))
+        self.assertEqual(self.status(), "missing")
+        self.assertEqual(self.run_scrape().calls, [])  # not even the game: the cover is there too
+        self.assertEqual(self.run_scrape(force=True).asked(), ["manuel(eu)"])
+
+    def test_a_failed_download_leaves_nothing_and_is_tried_again(self):
+        broken = ManualClient({self.rom.name: MANUAL_JEU}, failure=scraper.ScraperError("cut short"))
+        self.run_scrape(broken)
+        self.assertEqual((self.status(), self.leftovers()), (None, []))
+        self.assertFalse((self.item / "manual.pdf").exists())
+        self.assertEqual(self.run_scrape().asked(), ["manuel(eu)"])
+
+    def test_the_daily_quota_stops_the_run_and_saves_no_miss(self):
+        failure = scraper.ScraperError("Your daily ScreenScraper quota has been reached.")
+        failure.status = 430
+        other = self.games / "Streets of Rage (Europe).md"
+        other.write_bytes(b"OTHER")
+        fake = ManualClient({self.rom.name: MANUAL_JEU, other.name: MANUAL_JEU}, failure=failure)
+        client = screenscraper.ScreenScraperClient(fake, FakePublic())
+        scraper.scrape(
+            self.data, client, [self.rom, other], extras=screenscraper.ScreenScraperInfo(client, ("manual",))
+        )
+        self.assertEqual(len(fake.asked()), 1)
+        self.assertTrue(client.stopped)
+        for rom in (self.rom, other):
+            status = library.read_fields(self.data / "library" / library.game_key(rom) / "info-status.ini")
+            self.assertNotIn("manual", status)
+
+    def test_an_oversized_manual_is_not_requested(self):
+        big = dict(JEU, medias=[dict(MANUALS[0], size=str(screenscraper.MANUAL_LIMIT + 1))])
+        self.assertEqual(self.run_scrape(ManualClient({self.rom.name: big})).asked(), [])
+        self.assertEqual(self.status(), "missing")
+
+    def test_a_ds_game_gets_its_manual(self):
+        (self.root / "games/nds").mkdir()
+        rom = self.root / "games/nds/Game (Europe).nds"
+        rom.write_bytes(bytes(0x200))
+        fake = self.run_scrape(ManualClient({rom.name: MANUAL_JEU}), rom=rom)
+        self.assertEqual(fake.asked(), ["manuel(eu)"])
+        self.assertEqual(fake.calls[-1][1]["systemeid"], 15)
+        self.assertEqual((self.data / "library" / library.game_key(rom) / "manual.pdf").read_bytes(), PDF)
+
+    def test_a_nearly_full_card_gets_no_manual_and_no_miss(self):
+        with patch.object(screenscraper, "MANUAL_FREE_RESERVE", 1024**6):
+            self.assertEqual(self.run_scrape().asked(), [])
+        self.assertIsNone(self.status())
+        self.assertEqual(self.run_scrape().asked(), ["manuel(eu)"])
+
+    def test_screenscraper_runs_fetch_manuals_without_being_asked(self):
+        runs = []
+        arguments = [
+            "scraper.py", "scrape", "--data",
+            str(self.data), "--private-dir",
+            str(self.root / "private"), "--rom",
+            str(self.rom)
+        ]
+        environment = {"SCREENSCRAPER_DEVID": "app", "SCREENSCRAPER_DEVPASSWORD": "secret"}
+        self.data.joinpath("scraper").mkdir(parents=True)
+        (self.root / "private").mkdir()
+        (self.root / "private/screenscraper-account.json").write_text('{"ssid": "a", "sspassword": "b"}')
+        client = screenscraper.ScreenScraperClient(FakeClient(), FakePublic())
+        with patch.dict(os.environ, environment), patch.object(screenscraper, "open_client", return_value=client), \
+                patch.object(scraper, "scrape", lambda data, client, roms, force, extras: runs.append(extras)):
+            for provider, extra in (
+                ("screenscraper", []), ("screenscraper", ["--extras",
+                                                          "info,title"]), ("auto", []), ("auto", ["--extras", "info"])
+            ):
+                with patch.object(sys, "argv", arguments + ["--provider", provider] + extra):
+                    self.assertEqual(scraper.main(), 0)
+        self.assertEqual(
+            [extras and extras.kinds for extras in runs], [("manual",), ("info", "title", "manual"), None, ("info",)]
+        )
+
+    def test_systems_without_a_reader_get_no_manual_and_no_miss(self):
+        for folder, name in (("gw", "Fire.mgw"), ("3ds", "Game.3ds")):
+            with self.subTest(folder):
+                (self.root / "games" / folder).mkdir()
+                rom = self.root / "games" / folder / name
+                rom.write_bytes(bytes(0x200))
+                fake = self.run_scrape(ManualClient({name: MANUAL_JEU}), rom=rom)
+                self.assertEqual(fake.asked(), [])
+                item = self.data / "library" / library.game_key(rom)
+                self.assertNotIn("manual", library.read_fields(item / "info-status.ini"))
+
+    def test_the_public_catalogs_have_no_manuals(self):
+        import game_info
+        extras = game_info.GameInfo(FakePublic(), ("manual",))
+        self.assertEqual(extras.process(self.rom, self.item), {"manual": "cached"})
+        self.assertIsNone(self.status())
+
+    def test_manuals_are_only_fetched_when_asked_for(self):
+        self.assertEqual(self.run_scrape(kinds=()).asked(), [])
+        import game_info
+        self.assertEqual(game_info.parse_kinds("manual,info"), ("info", "manual"))
+
+
+class Reply(io.BytesIO):
+    def __init__(self, body, headers=None, url=scraper.API + "mediaJeu.php"):
+        super().__init__(body)
+        self.headers, self.url = headers or {}, url
+
+    def geturl(self):
+        return self.url
+
+
+class DownloadTests(unittest.TestCase):
+    def download(self, body, headers=None, limit=64 * 1024**2, cancelled=None, size=0):
+        client = scraper.Client({}, opener=lambda request, timeout: Reply(body, headers))
+        client.interval = 0
+        stream = io.BytesIO()
+        return client.download("mediaJeu.php", {}, stream, limit, cancelled, size), stream.getvalue()
+
+    def test_a_manual_larger_than_the_reply_limit_arrives_whole(self):
+        body = b"%PDF-1.4\n" + bytes(scraper.RESPONSE_LIMIT + 100)
+        self.assertEqual(self.download(body, {"Content-Length": str(len(body))}), (len(body), body))
+
+    def test_what_is_not_a_whole_small_enough_pdf_is_refused(self):
+        body = b"%PDF-1.4\n" + bytes(200000)
+        for reply, options, error in (
+            (b"NOMEDIA", {}, scraper.NotFound),
+            (b"<html>busy</html>", {}, scraper.ScraperError),
+            (body, {
+                "headers": {
+                    "Content-Length": str(len(body) + 1)
+                }
+            }, scraper.ScraperError),
+            (body, {
+                "size": len(body) + 1
+            }, scraper.ScraperError),
+            (body, {
+                "headers": {
+                    "Content-Length": str(len(body))
+                },
+                "limit": 1000
+            }, scraper.NotFound),
+            (body, {
+                "limit": 100000
+            }, scraper.NotFound),  # no length announced
+        ):
+            with self.subTest(reply[:10], **{k: str(v) for k, v in options.items()}):
+                with self.assertRaises(error) as raised:
+                    self.download(reply, **options)
+                self.assertIs(type(raised.exception), error)
+
+    def test_stopping_ends_a_download_between_pieces(self):
+        with self.assertRaises(KeyboardInterrupt):
+            self.download(b"%PDF-1.4\n" + bytes(300000), cancelled=lambda: True)
+
+    def test_a_full_card_is_not_reported_as_a_network_failure(self):
+        class Full(io.BytesIO):
+            def write(self, data):
+                raise OSError(errno.ENOSPC, "full")
+
+        client = scraper.Client({}, opener=lambda request, timeout: Reply(b"%PDF-1.4\n" + bytes(10)))
+        with self.assertRaises(OSError) as raised:
+            client.download("mediaJeu.php", {}, Full(), 1000)
+        self.assertEqual(raised.exception.errno, errno.ENOSPC)
+
+    def test_lookups_keep_the_small_reply_limit(self):
+        client = scraper.Client({}, opener=lambda request, timeout: Reply(bytes(scraper.RESPONSE_LIMIT + 1)))
+        with self.assertRaisesRegex(scraper.ScraperError, "size limit"):
+            client.request("jeuInfos.php")
 
 
 if __name__ == "__main__":

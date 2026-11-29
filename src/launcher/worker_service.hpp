@@ -252,6 +252,7 @@ void App::poll_service(Uint32 now) {
             artwork_result = fields(item_folder(model.selected) / "artwork-status.ini");
         library_cache.invalidate_metadata();
         if (media.refresh()) library_cache.invalidate_titles();
+        forget_manuals();
         // New ratings can show or hide games on this profile. The change waits until the player is back at a list.
         if (active_rules.needs_ratings()) visibility_changed = true;
     }

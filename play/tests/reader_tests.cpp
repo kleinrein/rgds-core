@@ -232,6 +232,91 @@ void test_sources(const fs::path& dir) {
     fs::remove(folder / "page 30.bmp");
 }
 
+// One page drawing one deflated picture: `image` is the rest of its dictionary, `more` further objects.
+std::string picture_pdf(const std::string& image, const std::string& samples, const std::string& more = "") {
+    const std::string data = zlib(samples);
+    return "%PDF-1.7\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n"
+           "2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n"
+           "3 0 obj\n<< /Type /Page /Parent 2 0 R /Resources << /XObject << /Im 4 0 R >> >> >>\nendobj\n"
+           "4 0 obj\n<< /Type /XObject /Subtype /Image /Filter /FlateDecode " +
+           image + " /Length " + std::to_string(data.size()) + " >>\nstream\n" + data + "\nendstream\nendobj\n" + more +
+           "trailer\n<< /Root 1 0 R >>\n%%EOF\n";
+}
+
+// Scans saved with a palette ([/Indexed base last table]), as many manuals from ScreenScraper are.
+void test_palettes(const fs::path& dir) {
+    std::vector<uint32_t> px;
+    int w = 0, h = 0;
+    std::string error;
+    auto read = [&](const std::string& bytes) {
+        write(dir / "palette.pdf", bytes);
+        const Pages doc = open_pages((dir / "palette.pdf").string());
+        px.clear();
+        w = h = 0;
+        return doc.ok() && read_page(doc, 0, px, w, h, error);
+    };
+    auto is = [&](std::initializer_list<uint32_t> want) { // 0xBBGGRR, the canvas's order
+        if (px.size() != want.size()) return false;
+        size_t i = 0;
+        for (uint32_t c : want)
+            if ((px[i++] & 0xFFFFFF) != c) return false;
+        return true;
+    };
+
+    // A byte a pixel, the table in hex (spaces and an odd last digit allowed); past the last entry is the last.
+    CHECK(read(picture_pdf("/Width 2 /Height 2 /BitsPerComponent 8 "
+                           "/ColorSpace [/Indexed /DeviceRGB 2 <ff0000 00ff00\n0000f>]",
+                           std::string("\x00\x01\x02\x09", 4))));
+    CHECK(w == 2 && h == 2 && is({0x0000FF, 0x00FF00, 0xF00000, 0xF00000}));
+
+    // Four bits and one bit a pixel: the first in the high bits, each row from a new byte.
+    CHECK(read(picture_pdf("/Width 3 /Height 2 /BitsPerComponent 4 "
+                           "/ColorSpace [/Indexed /DeviceRGB 2 <ff0000 00ff00 0000ff>]",
+                           std::string("\x01\x20\x21\x00", 4))));
+    CHECK(w == 3 && h == 2 && is({0x0000FF, 0x00FF00, 0xFF0000, 0xFF0000, 0x00FF00, 0x0000FF}));
+    CHECK(read(picture_pdf("/Width 10 /Height 1 /BitsPerComponent 1 /ColorSpace [/Indexed /DeviceGray 1 <00ff>]",
+                           std::string("\x80\x40", 2))));
+    CHECK(w == 10 && is({0xFFFFFF, 0, 0, 0, 0, 0, 0, 0, 0, 0xFFFFFF}));
+    CHECK(read(picture_pdf("/Width 4 /Height 1 /BitsPerComponent 2 "
+                           "/ColorSpace [/Indexed /DeviceGray 3 <00 55 aa ff>]",
+                           "\x1b")));
+    CHECK(is({0x000000, 0x555555, 0xAAAAAA, 0xFFFFFF}));
+
+    // As Acrobat packs it: the colour space and its ICC base are objects in an object stream, and the table is a
+    // string with escapes, a bracket pair and bare line ends.
+    const std::string space = "[/Indexed 11 0 R 3 (\\101\\(\\\\ (x)\\n\\\r\n\r\nA\\7\\0612)] ";
+    const std::string base = "[/ICCBased 12 0 R]";
+    const std::string head = "10 0 11 " + std::to_string(space.size()) + " ";
+    const std::string packed = zlib(head + space + base);
+    const std::string objects = "9 0 obj\n<< /Type /ObjStm /N 2 /First " + std::to_string(head.size()) +
+                                " /Filter /FlateDecode /Length " + std::to_string(packed.size()) + " >>\nstream\n" +
+                                packed +
+                                "\nendstream\nendobj\n12 0 obj\n<< /N 3 /Length 0 >>\nstream\n\nendstream\nendobj\n";
+    CHECK(read(picture_pdf("/Width 4 /Height 1 /BitsPerComponent 8 /ColorSpace 10 0 R",
+                           std::string("\x00\x01\x02\x03", 4), objects)));
+    // The twelve bytes: "A(\" " (x" ")\n\n" "A\a12".
+    CHECK(is({0x5C2841, 0x782820, 0x0A0A29, 0x310741}));
+
+    // The table as a stream of its own, over CMYK.
+    const std::string table = zlib(std::string("\x00\x00\x00\x00\x00\xff\xff\x00", 8));
+    CHECK(read(picture_pdf("/Width 2 /Height 1 /BitsPerComponent 8 /ColorSpace [/Indexed /DeviceCMYK 1 5 0 R]",
+                           std::string("\x00\x01", 2),
+                           "5 0 obj\n<< /Filter /FlateDecode /Length " + std::to_string(table.size()) +
+                               " >>\nstream\n" + table + "\nendstream\nendobj\n")));
+    CHECK(is({0xFFFFFF, 0x0000FF}));
+
+    // Not read: a base this build does not know, no table, and fewer samples than the picture has.
+    CHECK(!read(picture_pdf("/Width 1 /Height 1 /BitsPerComponent 8 /ColorSpace [/Indexed /Lab 0 <000000>]",
+                            std::string("\x00", 1))) &&
+          error == "not a scan");
+    CHECK(!read(picture_pdf("/Width 1 /Height 1 /BitsPerComponent 8 /ColorSpace [/Indexed /DeviceRGB 1 9 0 R]",
+                            std::string("\x00", 1))) &&
+          error == "not a scan");
+    CHECK(!read(picture_pdf("/Width 3 /Height 2 /BitsPerComponent 4 /ColorSpace [/Indexed /DeviceGray 0 <00>]",
+                            std::string("\x00\x00\x00", 3))) &&
+          error == "damaged");
+}
+
 void test_finding(const fs::path& dir) {
     const fs::path roms = dir / "roms", art = dir / "art";
     fs::create_directories(roms);
@@ -520,6 +605,7 @@ int main() {
     const fs::path dir = fs::temp_directory_path() / ("rgds-reader-tests-" + std::to_string(::getpid()));
     fs::create_directories(dir);
     test_sources(dir);
+    test_palettes(dir);
     test_finding(dir);
     test_reader(dir);
     test_pinch(dir);

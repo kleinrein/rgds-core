@@ -10,14 +10,19 @@ Only the ROM's CRC32, size and file name are sent; ROM contents are never upload
 from the ZIP directory and big discs (PSP, 3DS, PlayStation) are matched by name and size, so nothing is unpacked or
 read whole.
 """
+import os
 import re
+import shutil
+import tempfile
 import time
 import zipfile
+import zlib
 from pathlib import Path
 
 import public_artwork as art
 from game_info import GameInfo, clean_genre, release_text, rom_crc
 from age_rating import minimum_age
+from library import read_fields, write_fields
 from scraper import Client, ScraperError, NotFound, image_to_bmp
 
 # ScreenScraper's systemesListe ids for the launcher's systems.
@@ -95,6 +100,13 @@ BOARDS = ("PEGI", "ESRB", "USK", "CERO")
 STOPPING = (401, 403, 430, 431)
 FAILURE_LIMIT = 5
 PICTURE_MEDIA = {"snap": ("ss", "snap.bmp"), "title": ("sstitle", "title.bmp")}
+# The largest manual measured was 16.5 MB (docs/MANUALS_PLAN.md 9a); well beyond that is not worth the card.
+MANUAL_LIMIT = 64 * 1024**2
+# Manuals download by themselves, so they never take the last of the card, where the saves live too.
+MANUAL_FREE_RESERVE = 1024**3
+# No manual is fetched for these, whose games cannot show one, and nothing is remembered, so a build that reads them
+# fetches theirs. DS is fetched ahead of its reading mode (the owner's choice, docs/MANUALS_PLAN.md).
+NO_MANUALS = ("3ds", "gw")
 
 
 def game_entry(path, system):
@@ -132,6 +144,43 @@ def pick(entries, order, key="text"):
         for entry in entries:
             if entry.get("region") == region: return str(entry[key]).strip()
     return str(entries[0][key]).strip() if entries else ""
+
+
+def beside_names(rom):
+    """The manuals a player can put beside a ROM, as RG DS Play looks for them (play/src/reader/manual.cpp,
+    find_manuals; src/launcher/manual_mark.hpp). Keep the three in step."""
+    rom = Path(rom)
+    stems = [rom.stem] + ([rom.name] if rom.is_dir() else [])
+    return [
+        rom.parent / (stem + ext) for stem in stems for kind in (".pdf", ".cbz", ".manual")
+        for ext in (kind, kind.upper())
+    ]
+
+
+def library_manuals(item):
+    """Whatever the game's library folder already holds as its manual, in any spelling."""
+    try:
+        return [p for p in Path(item).iterdir() if p.name.lower() in ("manual.pdf", "manual.cbz", "manual")]
+    except FileNotFoundError:
+        return []
+
+
+def file_crc(path):
+    value = 0
+    with open(path, "rb") as stream:
+        while True:
+            chunk = stream.read(1024 * 1024)
+            if not chunk: return "%08X" % value
+            value = zlib.crc32(chunk, value)
+
+
+def downloaded_manual(item):
+    """Whether the library's only manual is the file we saved, unchanged: manual.ini remembers its size and CRC.
+    Anything else is the player's and is never replaced."""
+    path = Path(item) / "manual.pdf"
+    if library_manuals(item) != [path] or not path.is_file(): return False
+    saved = read_fields(Path(item) / "manual.ini")
+    return saved.get("size") == str(path.stat().st_size) and saved.get("crc") == file_crc(path)
 
 
 def text_of(value):
@@ -193,9 +242,12 @@ class ScreenScraperClient:
         return self.client.login()
 
     def request(self, endpoint, params=None, media=False):
+        return self.attempt(lambda: self.client.request(endpoint, params, media))
+
+    def attempt(self, ask):
         for attempt in range(2):
             try:
-                return self.client.request(endpoint, params, media)
+                return ask()
             except NotFound:
                 raise
             except ScraperError as error:
@@ -242,22 +294,72 @@ class ScreenScraperClient:
         jeu["_system"], jeu["_order"] = system, regions(name, code)
         return jeu
 
+    @staticmethod
+    def media_entry(jeu, kind, usable=lambda entry: True):
+        """The entry of `kind` in the best region, or None."""
+        entries = [m for m in jeu.get("medias") or [] if isinstance(m, dict) and m.get("type") == kind and usable(m)]
+        if not entries: return None
+        return next((m for r in jeu["_order"] for m in entries if m.get("region") == r), entries[0])
+
+    @staticmethod
+    def media_params(jeu, entry):
+        kind, region = entry["type"], entry.get("region")
+        return {
+            "systemeid": SYSTEMS[jeu["_system"]],
+            "jeuid": jeu["id"],
+            "media": "%s(%s)" % (kind, region) if region else kind
+        }
+
     def media(self, jeu, kind):
         """A picture of `kind` (box-2D, ss, sstitle) in the best region, at most 384 px."""
-        entries = [m for m in jeu.get("medias") or [] if isinstance(m, dict) and m.get("type") == kind]
-        if not entries: raise NotFound("ScreenScraper has no picture of this kind for this game.")
-        region = next((r for r in jeu["_order"] for m in entries if m.get("region") == r), entries[0].get("region"))
+        entry = self.media_entry(jeu, kind)
+        if not entry: raise NotFound("ScreenScraper has no picture of this kind for this game.")
         return self.request(
-            "mediaJeu.php", {
-                "systemeid": SYSTEMS[jeu["_system"]],
-                "jeuid": jeu["id"],
-                "media": "%s(%s)" % (kind, region) if region else kind,
-                "maxwidth": 384,
-                "maxheight": 384,
-                "outputformat": "png"
-            },
+            "mediaJeu.php",
+            dict(self.media_params(jeu, entry), maxwidth=384, maxheight=384, outputformat="png"),
             media=True
         )
+
+    def manual(self, jeu, item):
+        """The game's scanned manual, in the region its cover would come from, saved as the library's manual.pdf."""
+        entry = self.media_entry(jeu, "manuel", lambda m: str(m.get("format") or "pdf").lower() == "pdf")
+        if not entry: raise NotFound("ScreenScraper has no manual for this game.")
+        size = str(entry.get("size") or "")
+        size = int(size) if size.isdigit() else 0
+        if size > MANUAL_LIMIT: raise NotFound("This game's manual is too large to download.")
+        item = Path(item)
+        item.mkdir(parents=True, exist_ok=True)
+        if shutil.disk_usage(item).free < MANUAL_FREE_RESERVE + size:
+            raise ScraperError("Not enough free space for the manual.")
+        # A name the reader does not look for, until the whole file is on the card.
+        fd, pending = tempfile.mkstemp(prefix=".pending-", suffix=".part", dir=item)
+        try:
+            with os.fdopen(fd, "wb") as stream:
+
+                def ask():
+                    stream.seek(0)
+                    stream.truncate()
+                    return self.client.download(
+                        "mediaJeu.php", self.media_params(jeu, entry), stream, MANUAL_LIMIT, self.public.cancelled, size
+                    )
+
+                received = self.attempt(ask)
+                stream.flush()
+                os.fsync(stream.fileno())
+            crc = file_crc(pending)
+            # Asked again: a download takes long enough for the player to have put their own there.
+            if library_manuals(item) and not downloaded_manual(item): return
+            os.replace(pending, item / "manual.pdf")
+            write_fields(
+                item / "manual.ini", {
+                    "source": "ScreenScraper",
+                    "region": entry.get("region", ""),
+                    "size": received,
+                    "crc": crc
+                }
+            )
+        finally:
+            Path(pending).unlink(missing_ok=True)
 
     def artwork(self, rom, name_override=""):
         # Whether ScreenScraper itself answered "no such game": a cover the public catalogs then lack is only
@@ -305,6 +407,19 @@ class ScreenScraperInfo(GameInfo):
     def supports(self, system):
         return system in SYSTEMS or super().supports(system)
 
+    def needs_manual(self, rom, item, force):
+        """Fetched only where it would be the one the reader opens: not over a manual beside the ROM or one of the
+        player's own in the library. Fetch artwork on one game (force) renews our own download."""
+        from play_options import system_of
+        system = system_of(rom)
+        if system not in SYSTEMS or system in NO_MANUALS: return False
+        if any(path.exists() for path in beside_names(rom)): return False
+        if library_manuals(item): return force and downloaded_manual(item)
+        return force or read_fields(item / "info-status.ini").get("manual") != "missing"
+
+    def manual(self, item, rom):
+        self.ss.manual(self.jeu(rom, item), item)
+
     def process(self, rom, item, force=False):
         self.item = item  # its matching title picks the same game the cover used
         return super().process(rom, item, force)
@@ -313,7 +428,6 @@ class ScreenScraperInfo(GameInfo):
         # Stopped (quota, closed account) is not "ScreenScraper has nothing": an error, so the game is asked again
         # on the next run instead of being saved as missing.
         if self.ss.stopped: raise ScraperError(self.ss.stopped)
-        from library import read_fields
         return self.ss.game(rom, read_fields(item / "artwork.ini").get("match_title", ""))
 
     @staticmethod

@@ -99,6 +99,13 @@ and the LAN guest that keeps trying until its host answers (`af95809e`, `6a390c9
 engine B repeat-line and hand-off optimisations in `gpu.cpp`; the KMS flip's yield under a real-time thread
 (`f7d11b55`).
 
+## RG DS manual reading (2026-11-28)
+
+`rgds_set_reading` (`rgds_frontend_ui.hpp`): in dual-window mode the upper window shows both screens stacked
+(`Display::Reading::Pair`, bilinear on the direct present) and the lower window stays black for RG DS's bridge to draw
+the game's manual on; mode 2 also holds the game, as the live menu does, running two frames after a checkpoint load or
+a rewind so the held picture is that moment.
+
 ## Pulling upstream changes
 
 Upstream history is not carried here. To rebase onto a newer DSperate, diff

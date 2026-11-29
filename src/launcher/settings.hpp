@@ -73,10 +73,15 @@ enum class Page {
     KidMenu,          // a Little kid's game menu: Play and Home, nothing else (kid_home_screen.hpp)
     PlayTogether,     // a DS game's local wireless and online play, with the live session (game_settings.hpp)
     BatteryHealth,    // Power > Battery health: charge, the last 24 hours, capacity and use (battery_screen.hpp)
+    StartingGames,    // Library > Starting games: continue, ask or start over, for every system and each one (start_screen.hpp)
+    Nearby,           // Connectivity > Nearby: who may see you, befriending, your friends nearby (nearby_screen.hpp)
 };
 struct Preferences {
     bool dark = false, pixel = false, auto_load = true, auto_save = true, animations = true, view_animations = false,
          touch_indicator = true, rich_icons = true, menu_sounds = true, high_contrast = false;
+    // How a game with a checkpoint starts, for every system that has no choice of its own (start_screen.hpp):
+    // auto_load on and ask_start off continues it, ask_start asks each time, auto_load off starts from the beginning.
+    bool ask_start = false;
     int accent = -1;
     ViewStyle view_style = ViewStyle::Spring;
     int view_speed = 1;
@@ -87,6 +92,7 @@ struct Preferences {
     bool gestures = false;
     bool show_systems = false; // Library: a Systems step between Home and the games (ui.ini)
     int library_zoom = 0;      // Library: the zoom level it was left at, 0-2 (ui.ini; library_zoom.hpp)
+    int systems_grid = 0;      // Library: the Systems step as 0 carousel, 1 grid, 2 small grid (ui.ini; systems_grid.hpp)
     bool all_games = false;    // with other systems on, Games opens every game in one list instead of the Systems step
     bool menu_music = true;
     int music_volume = 40;
@@ -859,6 +865,8 @@ inline void load_ui_preferences(const fs::path& ui, Preferences& result) {
         else if (line == "background=plain" || line == "background=grid") result.background = line == "background=grid";
         else if (line == "gestures=0" || line == "gestures=1") result.gestures = line.back() == '1';
         else if (line == "show_systems=0" || line == "show_systems=1") result.show_systems = line.back() == '1';
+        else if (line == "systems_layout=grid" || line == "systems_layout=small" || line == "systems_layout=carousel")
+            result.systems_grid = line == "systems_layout=grid" ? 1 : line == "systems_layout=small" ? 2 : 0;
         else if (line == "library_zoom=0" || line == "library_zoom=1" || line == "library_zoom=2")
             result.library_zoom = line.back() - '0';
         else if (line == "music_player=0" || line == "music_player=1") result.music_player = line.back() == '1';
@@ -925,6 +933,7 @@ inline Preferences load_preferences(const fs::path& path) {
                 // in that case, without discarding unrelated appearance/UI choices.
             } else if (line == "auto_load=0" || line == "auto_load=1") result.auto_load = line.back() == '1';
             else if (line == "auto_save=0" || line == "auto_save=1") result.auto_save = line.back() == '1';
+            else if (line == "start=ask") result.ask_start = true;
             else if (line == "animations=0" || line == "animations=1") result.animations = line.back() == '1';
             else if (line == "view_animations=0" || line == "view_animations=1")
                 result.view_animations = line.back() == '1';
@@ -963,6 +972,7 @@ inline void save_preferences(const fs::path& path, Preferences p) {
     file << "schema=1\nmode=" << (p.dark ? "dark" : "light") << "\nfont=" << (p.pixel ? "pixel" : "rounded") << '\n';
     file << "core=" << p.core << '\n';
     file << "auto_load=" << p.auto_load << "\nauto_save=" << p.auto_save << '\n';
+    if (p.auto_load && p.ask_start) file << "start=ask\n"; // the runner reads auto_load only: asking is the launcher's
     file.close();
     if (!file) throw std::runtime_error("Cannot save appearance preferences");
     fs::rename(pending, path);
@@ -992,6 +1002,7 @@ inline void save_preferences(const fs::path& path, Preferences p) {
           << "\ngame_rumble=" << p.game_rumble << "\nrumble_strength=" << p.rumble_strength << '\n';
     extra << "show_systems=" << p.show_systems << '\n';
     if (p.library_zoom) extra << "library_zoom=" << p.library_zoom << '\n';
+    if (p.systems_grid) extra << "systems_layout=" << (p.systems_grid == 2 ? "small" : "grid") << '\n';
     if (p.music_player) extra << "music_player=1\n";
     if (!p.music_lid) extra << "music_lid=0\n";
     if (!p.sound_toy) extra << "sound_toy=0\n";

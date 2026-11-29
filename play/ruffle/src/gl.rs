@@ -205,6 +205,13 @@ impl Fxaa {
 }
 
 impl Output {
+    /// 4x anti-aliasing can be kept in the GPU's tile buffer (GL_EXT_multisampled_render_to_texture, used by the
+    /// vendored wgpu-hal), for `quality=best`. RGDS_FLASH_TILE_MSAA=0: never.
+    pub fn tile_msaa(&self) -> bool {
+        std::env::var("RGDS_FLASH_TILE_MSAA").as_deref() != Ok("0")
+            && self.gl.supported_extensions().contains("GL_EXT_multisampled_render_to_texture")
+    }
+
     pub fn new(host: Host) -> Output {
         let gl = unsafe { glow::Context::from_loader_function(|name| host.proc(name)) };
         Output { host, gl, read: None, fxaa: None, no_fxaa: false }

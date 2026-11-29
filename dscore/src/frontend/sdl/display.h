@@ -219,6 +219,16 @@ public:
     on_resize();
   }
   int only_screen() const { return only_screen_; }
+  // RG DS manual reading (dual-window): this window shows both DS screens stacked (Pair), or nothing, left black
+  // for the reader RG DS draws over it (Blank). Off puts the window's own screen back.
+  enum class Reading : u8 { Off, Pair, Blank };
+  void set_reading(Reading r) {
+    if (only_screen_ < 0 || r == reading_) return;
+    sync(); // the present thread reads these
+    reading_ = r;
+    nviews_ = r == Reading::Pair ? SCREENS : 1;
+    on_resize();
+  }
   void toggle_fullscreen();
   bool fullscreen() const { return fullscreen_; }
   // Resizes a windowed window to the new mode's natural size at the current
@@ -323,6 +333,7 @@ private:
   View views_[SCREENS] = {};
   int nviews_ = SCREENS;
   int only_screen_ = -1;
+  Reading reading_ = Reading::Off;
   bool upper_panel_ = false; // dual-window: this window is the upper panel
   IntScale int_scale_ = IntScale::Off;
   int display_index_ = 0;
@@ -370,7 +381,7 @@ private:
   u64 direct_frames_ = 0, direct_compose_ns_ = 0, direct_hook_ns_ = 0, direct_begin_ns_ = 0,
       direct_copy_ns_ = 0;                // DS_PRESENT_PROFILE
   std::vector<u32> canvas_, scratch_row_; // the logical frame the direct present composes, and a row of it
-  std::vector<u16> scratch_map_;
+  std::vector<u16> scratch_map_, scratch_weight_;
   u64 canvas_sig_ = 0;           // the views the canvas was last cleared for
   bool direct_lost_ = false;     // said once: the tier gave no buffer
   int display_shown_ = 0;        // SDL display of the window, for the bridge's hook (read on the present thread)

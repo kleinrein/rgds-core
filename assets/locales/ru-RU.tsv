@@ -308,6 +308,7 @@ DS screens	Экраны DS
 DSCore 3D resolution	Разрешение 3D в DSCore
 DSCore: recommended. Fastest, with lid, stylus and 3D fixes and optional 2x–5x 3D.	DSCore: рекомендуется. Самый быстрый, с исправлениями крышки, стилуса и 3D и 3D 2x–5x по желанию.
 Drawing pad	Планшет для рисования
+Each game starts fresh	Каждая игра с начала
 Edit	Изменить
 Edit search	Изменить поиск
 Effects volume	Громкость эффектов
@@ -459,6 +460,7 @@ Left stick down	Левый стик вниз
 Left stick left	Левый стик влево
 Left stick right	Левый стик вправо
 Left stick up	Левый стик вверх
+No mid-game saves	Нельзя сохраниться посреди игры
 Online play is off.	Онлайн-игра выключена.
 Online play is on with WiiLink WFC. Connect from the game's Nintendo WFC menu.	Онлайн-игра включена через WiiLink WFC. Подключитесь в меню Nintendo WFC в игре.
 Online play is on with Wiimmfi. Connect from the game's Nintendo WFC menu.	Онлайн-игра включена через Wiimmfi. Подключитесь в меню Nintendo WFC в игре.
@@ -471,10 +473,12 @@ Restarting the game to change online play…	Перезапуск игры, чт
 Restarting the game to change the microphone…	Перезапуск игры, чтобы изменить микрофон…
 Restarting the game to turn off local wireless…	Перезапуск игры, чтобы выключить локальную связь…
 Restarting the game to turn on local wireless…	Перезапуск игры, чтобы включить локальную связь…
+Return home pauses it for later	Выход домой ставит игру на паузу
 Right stick down	Правый стик вниз
 Right stick left	Правый стик влево
 Right stick right	Правый стик вправо
 Right stick up	Правый стик вверх
+Save from the game's own menu	Сохраняйтесь в меню самой игры
 Storyware	Книжка
 The game reads its language when it starts	Игра читает свой язык при запуске
 The game reads your nickname when it starts	Игра читает ваше имя при запуске
@@ -2090,3 +2094,73 @@ Right hand	Правая рука
 Volume and brightness	Громкость и яркость
 Local wireless starts the game fresh on both handhelds	Локальная беспроводная связь запускает игру заново на обеих консолях
 Applies when the game starts.	Применится при запуске игры.
+Manual	Руководство
+Close manual	Закрыть мануал
+Game paused while you read	Игра на паузе, пока вы читаете
+Game keeps running while you read	Игра идёт, пока вы читаете
+Could not open the manual. Your game is unchanged.	Не удалось открыть руководство. Игра не изменилась.
+Manuals open here when a DS game runs with DSCore.	Руководства открываются здесь, когда игра DS запущена в DSCore.
+Airplane mode	Режим полёта
+File sharing	Общий доступ к файлам
+USB transfer	Передача по USB
+Nothing playing	Ничего не играет
+No devices found	Устройства не найдены
+Press again to restart	Нажмите ещё раз для перезапуска
+Press again to power off	Нажмите ещё раз для выключения
+No password needed: connect as Guest.	Пароль не нужен: войдите как гость.
+Starting games	Запуск игр
+When a game starts	Когда игра запускается
+Save when you leave	Сохранять при выходе
+Ask each time	Спрашивать каждый раз
+From the start	С начала
+Start over	Начать заново
+Every system without its own choice below	Все системы без своего выбора ниже
+Continue where you left off, start over, or ask	Продолжить, начать заново или спросить
+Joystick	Джойстик
+Port 1	Порт 1
+Port 2	Порт 2
+Continue where you left off, start over, or ask each time: for all games, or one system.	Продолжить, начать заново или спрашивать каждый раз: для всех игр или одной системы.
+Every system without a choice of its own below. Ask each time lets you pick when a game with a checkpoint starts.	Все системы без своего выбора ниже. «Спрашивать каждый раз» даёт выбрать, когда запускается игра с контрольной точкой.
+Keeps a checkpoint when you return home, so the game can continue later.	Сохраняет контрольную точку при выходе на главный экран, чтобы продолжить игру позже.
+This system's own choice. Default follows When a game starts.	Собственный выбор этой системы. «По умолчанию» следует пункту «Когда игра запускается».
+Nearby	Рядом
+Visible to	Кто видит
+Everyone	Все
+Befriend a handheld	Подружиться с консолью
+Befriend {0}	Подружиться: {0}
+Waiting for {0}	Ждём: {0}
+More than one handheld	Больше одной консоли
+Looking for another RG DS	Ищем другую RG DS
+Not nearby	Не рядом
+Wave	Помахать
+Join in PictoChat	Войти в PictoChat
+Forget this friend	Забыть этого друга
+Keep	Оставить
+Forget	Забыть
+Forget {0}?	Забыть: {0}?
+Check that both screens show the same code	Проверьте, что на обоих экранах один и тот же код
+Waiting for the other handheld to say yes	Ждём, пока другая консоль согласится
+More than one handheld is befriending at once. Cancel, then try again with just the two of you.	Подружиться пытаются сразу несколько консолей. Отмените и попробуйте снова только вдвоём.
+Press Befriend a handheld on the other RG DS too. Both need to be on the same Wi-Fi.	Нажмите «Подружиться с консолью» и на другой RG DS. Обе должны быть в одной сети Wi-Fi.
+Nearby is off on this profile. The owner can allow wireless play for it.	«Рядом» выключено в этом профиле. Владелец может разрешить для него беспроводную игру.
+Nearby is off. Turn it on to see your friends' RG DS when you are on the same Wi-Fi.	«Рядом» выключено. Включите, чтобы видеть RG DS друзей в одной сети Wi-Fi.
+Befriend another RG DS: both press Befriend a handheld while on the same Wi-Fi, then check the code.	Подружитесь с другой RG DS: оба нажмите «Подружиться с консолью» в одной сети Wi-Fi и сверьте код.
+Join a Wi-Fi network to see your friends nearby.	Подключитесь к сети Wi-Fi, чтобы видеть друзей рядом.
+None of your friends are nearby right now.	Сейчас никого из друзей рядом нет.
+Turn Nearby on first.	Сначала включите «Рядом».
+Nearby is starting. Try again.	«Рядом» запускается. Попробуйте снова.
+{0} waved	{0} помахал(а) вам
+You waved at {0}	Вы помахали: {0}
+You and {0} are friends now	Вы и {0} теперь друзья
+{0} waved while you played	{0} помахал(а), пока вы играли
+Friends waved while you played	Друзья махали, пока вы играли
+playing {0}	играет в {0}
+playing a game	играет в игру
+in PictoChat Room {0}	в комнате PictoChat {0}
+away	не здесь
+on Home	в главном меню
+1 other nearby	Ещё 1 рядом
+{0} others nearby	Ещё рядом: {0}
+Someone is in PictoChat Room {0}	Кто-то в комнате PictoChat {0}
+1 friend here	Здесь 1 друг
+{0} friends here	Друзей здесь: {0}

@@ -3,7 +3,9 @@
 
 #include "third_party/stb_image.h"
 
+#ifndef PLAY_READER_STB_ZLIB
 #include <zlib.h>
+#endif
 
 #include <algorithm>
 #include <cctype>
@@ -47,6 +49,28 @@ bool read_all(const std::string& path, std::vector<uint8_t>& out, uint64_t limit
 }
 
 // zlib (raw = false) or raw deflate (zip), into at most `limit` bytes.
+#ifdef PLAY_READER_STB_ZLIB
+// RG DS's bridge reads manuals for DS games and has no zlib to link: stb_image's own inflater.
+bool inflate_bytes(const uint8_t* in, size_t n, bool raw, std::vector<uint8_t>& out, size_t limit,
+                   size_t expected = 0) {
+    if (n > size_t(INT32_MAX)) return false;
+    limit = std::min(limit, size_t(INT32_MAX));
+    size_t room = std::min(limit, expected ? expected : std::max<size_t>(n * 4, 65536));
+    for (;;) {
+        out.resize(room);
+        char* to = reinterpret_cast<char*>(out.data());
+        const char* from = reinterpret_cast<const char*>(in);
+        const int got = raw ? stbi_zlib_decode_noheader_buffer(to, int(room), from, int(n))
+                            : stbi_zlib_decode_buffer(to, int(room), from, int(n));
+        if (got >= 0) {
+            out.resize(size_t(got));
+            return true;
+        }
+        if (room >= limit) return false;
+        room = std::min(limit, room * 2);
+    }
+}
+#else
 bool inflate_bytes(const uint8_t* in, size_t n, bool raw, std::vector<uint8_t>& out, size_t limit,
                    size_t expected = 0) {
     z_stream z{};
@@ -72,6 +96,7 @@ bool inflate_bytes(const uint8_t* in, size_t n, bool raw, std::vector<uint8_t>& 
     inflateEnd(&z);
     return r == Z_STREAM_END || (r == Z_OK && !out.empty());
 }
+#endif
 
 // ---- PDF: just enough of the object syntax to find each page's picture ----
 
@@ -125,6 +150,19 @@ struct Lexer {
         p = q;
         return true;
     }
+    // The character after a backslash in a (string), p on it; left on the last one used.
+    void escape(std::string& s) {
+        const char c = *p;
+        if (c >= '0' && c <= '7') { // up to three octal digits
+            int code = c - '0';
+            for (int i = 0; i < 2 && p + 1 < end && p[1] >= '0' && p[1] <= '7'; ++i) code = code * 8 + (*++p - '0');
+            s.push_back(char(code));
+        } else if (c == '\r') { // a backslash at a line's end joins the lines
+            if (p + 1 < end && p[1] == '\n') ++p;
+        } else if (c != '\n') {
+            s.push_back(c == 'n' ? '\n' : c == 'r' ? '\r' : c == 't' ? '\t' : c == 'b' ? '\b' : c == 'f' ? '\f' : c);
+        }
+    }
     bool value(Val& v) {
         space();
         if (p >= end || ++depth > 64) return false;
@@ -160,6 +198,14 @@ struct Lexer {
             const char* q = static_cast<const char*>(std::memchr(p, '>', size_t(end - p)));
             if (!q) return false;
             v.type = Val::Str;
+            int high = -1;
+            for (++p; p < q; ++p) {
+                if (!std::isxdigit(static_cast<unsigned char>(*p))) continue;
+                const int d = *p <= '9' ? *p - '0' : (*p | 0x20) - 'a' + 10;
+                if (high < 0) high = d;
+                else v.s.push_back(char(high << 4 | d)), high = -1;
+            }
+            if (high >= 0) v.s.push_back(char(high << 4)); // an odd last digit has a 0 after it
             p = q + 1;
             return true;
         }
@@ -168,12 +214,15 @@ struct Lexer {
             v.type = Val::Str;
             for (++p; p < end; ++p) {
                 if (*p == '\\') {
-                    ++p;
+                    if (++p < end) escape(v.s);
                     continue;
                 }
                 if (*p == '(') ++nest;
                 else if (*p == ')' && nest-- == 0) break;
-                v.s.push_back(*p);
+                if (*p == '\r') { // a bare line end of any kind is one newline
+                    if (p + 1 < end && p[1] == '\n') ++p;
+                    v.s.push_back('\n');
+                } else v.s.push_back(*p);
             }
             if (p < end) ++p;
             return true;
@@ -389,7 +438,40 @@ int components_of(const Pdf& pdf, const Val* cs) {
         const Val* d = o ? &o->val : pdf.resolve(&cs->arr[1]);
         return d ? int(pdf.num(d->get("N"))) : 0;
     }
-    return 0; // Indexed, Lab, Separation: not read
+    return 0; // Lab, Separation: not read (Indexed: palette_of)
+}
+
+// One sample of 1 (grey), 3 (RGB) or 4 (CMYK) bytes as a pixel.
+uint32_t colour(const uint8_t* s, int components) {
+    uint32_t r, g, b;
+    if (components == 1) r = g = b = s[0];
+    else if (components == 3) r = s[0], g = s[1], b = s[2];
+    else {
+        const uint32_t k = 255u - s[3];
+        r = (255u - s[0]) * k / 255u, g = (255u - s[1]) * k / 255u, b = (255u - s[2]) * k / 255u;
+    }
+    return r | g << 8 | b << 16 | 0xFF000000u;
+}
+
+// [/Indexed base last table] as 256 colours (an index past the last is the last), empty for any other colour space
+// or a base this build cannot read. The table is a string or a stream.
+std::vector<uint32_t> palette_of(const Pdf& pdf, const Val* cs) {
+    cs = pdf.resolve(cs);
+    if (!cs || cs->type != Val::Arr || cs->arr.size() < 4 || pdf.name(&cs->arr[0]) != "Indexed") return {};
+    const int components = components_of(pdf, &cs->arr[1]);
+    if (components != 1 && components != 3 && components != 4) return {};
+    std::vector<uint8_t> table;
+    if (const Object* o = pdf.object(&cs->arr[3]); o && o->stream) {
+        if (!pdf.stream_bytes(*o, table, 1u << 16)) return {};
+    } else if (const Val* s = pdf.resolve(&cs->arr[3]); s && s->type == Val::Str) {
+        table.assign(s->s.begin(), s->s.end());
+    }
+    const int count = std::min({int(pdf.num(&cs->arr[2], -1)) + 1, 256, int(table.size()) / components});
+    if (count <= 0) return {};
+    std::vector<uint32_t> palette(256);
+    for (int i = 0; i < 256; ++i)
+        palette[size_t(i)] = colour(table.data() + size_t(std::min(i, count - 1)) * components, components);
+    return palette;
 }
 
 // The page's picture: the largest image it draws (one level into form XObjects, as some scanners wrap them).
@@ -423,8 +505,12 @@ void page_picture(const Pdf& pdf, const Val* resources, PageSource& page, int de
             const int bpc = int(pdf.num(o->val.get("BitsPerComponent"), 8));
             const Val* parms = pdf.resolve(o->val.get("DecodeParms"));
             const bool predicted = parms && parms->type == Val::Dict && pdf.num(parms->get("Predictor"), 1) > 1;
-            found.components = components_of(pdf, o->val.get("ColorSpace"));
-            if (bpc == 8 && found.components && !predicted) {
+            found.palette = palette_of(pdf, o->val.get("ColorSpace"));
+            const bool indexed = !found.palette.empty();
+            found.components = indexed ? 1 : components_of(pdf, o->val.get("ColorSpace"));
+            found.bits = bpc;
+            const bool depth_read = bpc == 8 || (indexed && (bpc == 1 || bpc == 2 || bpc == 4));
+            if (depth_read && found.components && !predicted) {
                 found.kind = PageSource::Pixels;
                 found.deflated = !filter.empty();
             }
@@ -641,6 +727,8 @@ bool read_page(const Pages& doc, size_t index, std::vector<uint32_t>& px, int& w
         return false;
     }
     std::vector<uint8_t> bytes;
+    // Pixels: a row of samples starts on a byte.
+    const size_t stride = (size_t(page.width) * size_t(page.components) * size_t(page.bits) + 7) / 8;
     bool got = page.file.empty() ? read_range(doc.path, page.offset, page.length, bytes)
                                  : read_all(page.file, bytes, 128ull << 20);
     if (!got) {
@@ -649,9 +737,7 @@ bool read_page(const Pages& doc, size_t index, std::vector<uint32_t>& px, int& w
     }
     if (page.deflated) {
         std::vector<uint8_t> out;
-        size_t expected = page.size                         ? size_t(page.size)
-                          : page.kind == PageSource::Pixels ? size_t(page.width) * page.height * page.components
-                                                            : 0;
+        size_t expected = page.size ? size_t(page.size) : page.kind == PageSource::Pixels ? stride * page.height : 0;
         if (!inflate_bytes(bytes.data(), bytes.size(), page.raw_deflate, out, 256u << 20, expected)) {
             error = "damaged";
             return false;
@@ -659,7 +745,7 @@ bool read_page(const Pages& doc, size_t index, std::vector<uint32_t>& px, int& w
         bytes.swap(out);
     }
     if (page.kind == PageSource::Pixels) {
-        const size_t need = size_t(page.width) * page.height * page.components;
+        const size_t need = stride * page.height;
         if (bytes.size() < need) {
             error = "damaged";
             return false;
@@ -667,16 +753,20 @@ bool read_page(const Pages& doc, size_t index, std::vector<uint32_t>& px, int& w
         w = page.width;
         h = page.height;
         px.resize(size_t(w) * h);
-        const uint8_t* s = bytes.data();
-        for (size_t i = 0; i < px.size(); ++i, s += page.components) {
-            uint32_t r, g, b;
-            if (page.components == 1) r = g = b = s[0];
-            else if (page.components == 3) r = s[0], g = s[1], b = s[2];
-            else {
-                const uint32_t k = 255u - s[3];
-                r = (255u - s[0]) * k / 255u, g = (255u - s[1]) * k / 255u, b = (255u - s[2]) * k / 255u;
+        for (int y = 0; y < h; ++y) {
+            const uint8_t* row = bytes.data() + size_t(y) * stride;
+            uint32_t* out = px.data() + size_t(y) * w;
+            if (page.palette.empty()) {
+                for (int x = 0; x < w; ++x) out[x] = colour(row + size_t(x) * page.components, page.components);
+            } else if (page.bits == 8) {
+                for (int x = 0; x < w; ++x) out[x] = page.palette[row[x]];
+            } else {
+                const int mask = (1 << page.bits) - 1;
+                for (int x = 0; x < w; ++x) {
+                    const int at = x * page.bits; // the first sample is in the high bits
+                    out[x] = page.palette[size_t(row[at / 8] >> (8 - page.bits - at % 8) & mask)];
+                }
             }
-            px[i] = r | g << 8 | b << 16 | 0xFF000000u;
         }
     } else {
         int comps = 0;

@@ -1,7 +1,13 @@
 #pragma once
 #include "launcher/model.hpp"
+#include "launcher/panel_scale.hpp"
 #include "platform/sdl_dynamic.hpp"
 #include <cmath>
+#include <cstdint>
+#include <algorithm>
+#include <vector>
+#include <tuple>
+#include <map>
 #include <initializer_list>
 #include <string>
 
@@ -47,7 +53,10 @@ enum class SettingsIcon {
     Chat,
     Vibrate,
     Music,
-    Folder
+    Folder,
+    Book,
+    Camera, // Screenshot
+    People  // Nearby: friends' handhelds around
 };
 
 inline SettingsIcon settings_icon_for(const std::string& title) {
@@ -195,8 +204,9 @@ inline std::string settings_row_hint(const std::string& title) {
     if (title == "Battery percentage") return "Show the charge in the status bar";
     if (title == "Restart") return "Turn the handheld off and on again";
     if (title == "Artwork & ScreenScraper") return "Box art, titles and game details";
-    if (title == "Auto-load state") return "Continue where you left off";
-    if (title == "Auto-save on exit") return "Keep a checkpoint when returning home";
+    if (title == "Starting games") return "Continue where you left off, start over, or ask";
+    if (title == "When a game starts") return "Every system without its own choice below";
+    if (title == "Save when you leave") return "Keep a checkpoint when returning home";
     if (title == "Default shader") return "Preview and choose your screen style";
     if (title == "Favourite") return "Keep this game in Favourites";
     if (title == "Shader") return "A screen style for this cartridge";
@@ -236,19 +246,9 @@ inline std::string settings_row_hint(const std::string& title) {
     return {};
 }
 
-inline void draw_settings_icon(Sdl& s, SDL_Renderer* renderer, SettingsIcon icon, int cx, int cy, int size, Color ink) {
-    const int weight = std::max(1, size / 13);
-    auto x = [&](float value) { return cx + int(std::round((value - 12) * size / 24)); };
-    auto y = [&](float value) { return cy + int(std::round((value - 12) * size / 24)); };
-    s.SetRenderDrawColor(renderer, ink.r, ink.g, ink.b, 255);
-    auto line = [&](float ax, float ay, float bx, float by) {
-        const bool horizontal = std::abs(bx - ax) >= std::abs(by - ay);
-        for (int i = 0; i < weight; i++) {
-            int offset = i - weight / 2;
-            s.RenderDrawLine(renderer, x(ax) + (horizontal ? 0 : offset), y(ay) + (horizontal ? offset : 0),
-                             x(bx) + (horizontal ? 0 : offset), y(by) + (horizontal ? offset : 0));
-        }
-    };
+// The symbols as strokes in their 24-unit square: every shape below is straight lines (a circle is 40 of them), handed
+// to `line` in those units. draw_settings_icon gives them their weight.
+template <class Line> inline void trace_settings_icon(SettingsIcon icon, Line&& line) {
     auto path = [&](std::initializer_list<std::pair<float, float>> points) {
         auto a = points.begin();
         for (auto b = a + 1; b != points.end(); ++b) {
@@ -451,6 +451,23 @@ inline void draw_settings_icon(Sdl& s, SDL_Renderer* renderer, SettingsIcon icon
         path({{3, 6}, {3, 4}, {9, 4}, {11, 6}, {21, 6}, {21, 20}, {3, 20}, {3, 6}});
         line(3, 9, 21, 9);
         break;
+    // A camera: its body with the bump on top, and the lens.
+    case SettingsIcon::Camera:
+        path({{2.5f, 8}, {7, 8}, {9, 5}, {15, 5}, {17, 8}, {21.5f, 8}, {21.5f, 20}, {2.5f, 20}, {2.5f, 8}});
+        circle(12, 14, 3.8f);
+        break;
+    // Two people, one a step behind the other.
+    case SettingsIcon::People:
+        circle(9, 8.5f, 3.5f);
+        circle(9, 21, 6.5f, 180, 360);
+        circle(16.5f, 7.5f, 3);
+        circle(16.5f, 18, 5.5f, 250, 360);
+        break;
+    // An open book: two pages on a spine.
+    case SettingsIcon::Book:
+        path({{12, 7}, {8, 4}, {3, 5}, {3, 19}, {8, 18}, {12, 21}, {16, 18}, {21, 19}, {21, 5}, {16, 4}, {12, 7}});
+        line(12, 7, 12, 21);
+        break;
     case SettingsIcon::Music:
         line(9, 5, 9, 17);
         line(19, 3, 19, 15);
@@ -491,5 +508,72 @@ inline void draw_settings_icon(Sdl& s, SDL_Renderer* renderer, SettingsIcon icon
         circle(8, 14, 1.5f);
         break;
     }
+}
+
+// The symbols' textures, white on clear at whole panel pixels, by renderer, symbol and size in pixels.
+inline std::map<std::tuple<SDL_Renderer*, int, int>, SDL_Texture*>& settings_icon_textures() {
+    static std::map<std::tuple<SDL_Renderer*, int, int>, SDL_Texture*> textures;
+    return textures;
+}
+
+// With the renderers they belong to: a new renderer can come back at the same address.
+inline void settings_icon_textures_drop(Sdl& s) {
+    for (auto& entry : settings_icon_textures())
+        if (entry.second) s.DestroyTexture(entry.second);
+    settings_icon_textures().clear();
+}
+
+// One symbol `px` panel pixels square: each pixel as much ink as a 2-unit stroke covers of it (its distance to the
+// nearest line), so edges are smooth and a stroke is as heavy as the status bar's pictures at any size. The old
+// drawing stacked 1-pixel lines: 1 pixel wide up to 25 px, jagged on the RG DS and uneven on the Plus (2026-11-29).
+inline SDL_Texture* settings_icon_texture(Sdl& s, SDL_Renderer* r, SettingsIcon icon, int px) {
+    auto& textures = settings_icon_textures();
+    const auto key = std::make_tuple(r, int(icon), px);
+    if (auto found = textures.find(key); found != textures.end()) return found->second;
+    struct Segment {
+        float ax, ay, dx, dy, length2;
+    };
+    std::vector<Segment> segments;
+    trace_settings_icon(icon, [&](float ax, float ay, float bx, float by) {
+        segments.push_back({ax, ay, bx - ax, by - ay, (bx - ax) * (bx - ax) + (by - ay) * (by - ay)});
+    });
+    const float unit = px / 24.f;                // panel pixels per icon unit
+    const float half = std::max(.8f, unit) / unit; // half the stroke, in units: 2 units, never under 1.6 pixels
+    SDL_Surface* surface = s.CreateRGBSurfaceWithFormat(0, px, px, 32, SDL_PIXELFORMAT_ARGB8888);
+    SDL_Texture* texture = nullptr;
+    if (surface) {
+        for (int j = 0; j < px; j++) {
+            auto* row = reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(surface->pixels) + j * surface->pitch);
+            for (int i = 0; i < px; i++) {
+                const float x = (i + .5f) / unit, y = (j + .5f) / unit;
+                float nearest = 1e9f;
+                for (const auto& g : segments) {
+                    const float t = g.length2 > 0 ? std::clamp(((x - g.ax) * g.dx + (y - g.ay) * g.dy) / g.length2, 0.f, 1.f) : 0;
+                    const float ex = x - g.ax - t * g.dx, ey = y - g.ay - t * g.dy;
+                    nearest = std::min(nearest, ex * ex + ey * ey);
+                }
+                const float cover = std::clamp((half - std::sqrt(nearest)) * unit + .5f, 0.f, 1.f);
+                row[i] = uint32_t(std::lround(cover * 255)) << 24 | 0xffffffu;
+            }
+        }
+        texture = s.CreateTextureFromSurface(r, surface);
+        s.FreeSurface(surface);
+        if (texture) s.SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
+    }
+    textures.emplace(key, texture);
+    return texture;
+}
+
+inline void draw_settings_icon(Sdl& s, SDL_Renderer* renderer, SettingsIcon icon, int cx, int cy, int size, Color ink) {
+    const float k = panel_scale(s, renderer);
+    const int px = std::clamp(int(std::lround(size * k)), 4, 512);
+    SDL_Texture* texture = settings_icon_texture(s, renderer, icon, px);
+    if (!texture) return;
+    s.SetTextureColorMod(texture, ink.r, ink.g, ink.b);
+    s.SetTextureAlphaMod(texture, 255);
+    // On whole panel pixels, the symbol's centre where the old drawing had it: a copy, never a resample.
+    const float left = std::round(cx * k - px / 2.f) / k, top = std::round(cy * k - px / 2.f) / k;
+    const SDL_FRect to{left, top, px / k, px / k};
+    s.RenderCopyF(renderer, texture, nullptr, &to);
 }
 }

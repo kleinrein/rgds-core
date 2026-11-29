@@ -120,8 +120,9 @@ class Bluetooth:
         every, paired, connected = names(), names('Paired'), names('Connected')
         devices = [
             dict(address=a, name=n, paired=a in paired, connected=a in connected) for a, n in every.items()
-            # a bare address is a device that has not told its name yet: not worth a row
-            if n != a
+            # a bare address is a device that has not told its name yet: not worth a row. bluez writes that one
+            # as the address with dashes (its default alias), "5E-09-12-34-F3-6C" (RG DS Plus, 2026-11-29).
+            if n.replace('-', ':').upper() != a
         ]
         playing = codecs() if connected else {}
         for entry in devices:

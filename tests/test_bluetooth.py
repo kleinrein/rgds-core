@@ -14,7 +14,7 @@ FAKE = r'''#!/bin/sh
 # a bluetoothctl that answers like bluez 5.79 for the calls bluetooth.py makes
 log="$FAKE_LOG"; echo "$*" >> "$log"
 case "$*" in
-  "devices") printf 'Device 8C:0A:11:22:33:44 Pro Controller\nDevice AC:C1:22:33:44:55 Living room speaker\nDevice 11:22:33:44:55:66 11:22:33:44:55:66\n';;
+  "devices") printf 'Device 8C:0A:11:22:33:44 Pro Controller\nDevice AC:C1:22:33:44:55 Living room speaker\nDevice 11:22:33:44:55:66 11:22:33:44:55:66\nDevice 5E:09:12:34:F3:6C 5E-09-12-34-F3-6C\n';;
   "devices Paired") printf 'Device 8C:0A:11:22:33:44 Pro Controller\n';;
   "devices Connected") [ -f "$FAKE_LOG.connected" ] && printf 'Device 8C:0A:11:22:33:44 Pro Controller\n';;
   "--timeout 30 pair AC:C1:22:33:44:55") echo "Pairing successful";;
@@ -68,7 +68,8 @@ class BluetoothTests(unittest.TestCase):
         f = read_fields(self.services.status_file)
         self.assertEqual((f["bt_supported"], f["bt"], f["bt_count"]), ("1", "1", "2"))
         self.assertEqual((f["bt_0_name"], f["bt_0_paired"], f["bt_0_connected"]), ("Pro Controller", "1", "0"))
-        self.assertEqual(f["bt_1_name"], "Living room speaker")  # the bare-address device is left out
+        # The devices with no name yet are left out, bluez's dashed stand-in for one too.
+        self.assertEqual(f["bt_1_name"], "Living room speaker")
 
     def test_a_connected_headset_shows_its_codec(self):
         root = Path(self.tmp.name)

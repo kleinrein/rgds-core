@@ -12,6 +12,7 @@ void App::action(int code) {
         if (code == 3) cancel_launch();
         return;
     }
+    if (cc_key(code)) return; // the Control Center, while it is down, over whatever is under it
     if (chat_open) {
         chat_action(code);
         return;
@@ -198,6 +199,10 @@ void App::action(int code) {
         port_files_action(code);
         return;
     }
+    if (settings.page == Page::StartingGames) {
+        starting_games_action(code);
+        return;
+    }
     if (settings.page == Page::SystemDefaults) {
         if (code == 3) back_to(Page::LibraryOptions);
         else if (code == 8 || code == 9)
@@ -230,6 +235,20 @@ void App::action(int code) {
     }
     if (settings.page == Page::Rewind) {
         rewind_action(code);
+        return;
+    }
+    if (settings.page == Page::Nearby) {
+        if (code == 3) {
+            if (nearby.status.bump != nearby::Bump::None) {
+                nearby_helper.write_line("CANCEL");
+                nearby.status.bump = nearby::Bump::None;
+            }
+            back_to(Page::Network);
+            settings.focus = 9;
+        } else if (code == 8 || code == 9)
+            settings.focus = std::clamp(settings.focus + (code == 8 ? -1 : 1), 0, std::max(0, list_count() - 1));
+        else if (code == 2 || code == 4) nearby_action();
+        dirty = true;
         return;
     }
     if (settings.page == Page::SaveGallery || settings.page == Page::DSControls ||
@@ -283,9 +302,16 @@ void App::action(int code) {
             else if (code == 12) return_without_saving();
             else if (code == 8 || code == 9) {
                 // The top row: Resume, Rewind (13), Screenshot (12) over the grid's columns.
-                std::array<int, 14> up = {0, 0, 13, 12, 1, 2, 3, 4, 5, 6, 7, 9, 12, 13},
-                                    down = {1, 4, 5, 6, 7, 8, 9, 10, 11, 11, 10, 11, 3, 2};
+                std::array<int, 15> up = {0, 0, 13, 12, 1, 2, 3, 4, 5, 6, 7, 9, 12, 13, 9},
+                                    down = {1, 4, 5, 6, 7, 8, 9, 10, 11, 11, 10, 11, 3, 2, 14};
                 if (!rewind_tile_shown()) up[2] = 12; // no Rewind: Resume over the left column, Screenshot the rest
+                if (!save_tiles_shown()) { // no Save or Load: the second row's left columns go up to the top row
+                    up[4] = 0, up[5] = 12, down[0] = 4, down[12] = 3, down[13] = 5;
+                }
+                if (manual_tile_shown()) {            // the bottom row of three: Switcher, Cheats, Manual
+                    up[11] = 8;
+                    down[9] = 14;
+                }
                 settings.focus = (code == 8 ? up : down).at(settings.focus);
             } else if (code == 0 || code == 1) {
                 if (settings.focus == 0 || settings.focus == 12 || settings.focus == 13) {
@@ -293,10 +319,16 @@ void App::action(int code) {
                         rewind_tile_shown() ? std::vector<int>{0, 13, 12} : std::vector<int>{0, 12};
                     const int at = int(std::find(row.begin(), row.end(), settings.focus) - row.begin());
                     settings.focus = row[size_t(std::clamp(at + (code == 0 ? -1 : 1), 0, int(row.size()) - 1))];
+                } else if (settings.focus >= 10 && manual_tile_shown()) {
+                    const std::array<int, 3> row = {10, 11, 14};
+                    const int at = int(std::find(row.begin(), row.end(), settings.focus) - row.begin());
+                    settings.focus = row[size_t(std::clamp(at + (code == 0 ? -1 : 1), 0, 2))];
                 } else if (settings.focus >= 10) settings.focus = code == 0 ? 10 : 11;
                 else if (settings.focus != 0) {
                     int column = (settings.focus - 1) % 3;
-                    if ((code == 0 && column > 0) || (code == 1 && column < 2)) settings.focus += code == 0 ? -1 : 1;
+                    const bool past_note = !save_tiles_shown() && settings.focus == 3 && code == 0; // Load is gone
+                    if (!past_note && ((code == 0 && column > 0) || (code == 1 && column < 2)))
+                        settings.focus += code == 0 ? -1 : 1;
                 }
             } else if (code == 2 || code == 4) quick_action();
             dirty = true;
@@ -515,11 +547,8 @@ void App::action(int code) {
                 if (code == 2 && library_ready) rescan_games(true);
             } else if (row == 1 && code == 2) open_scraper();
             else if (row == 13 && code == 2) open_achievements();
-            else if (row < 4 && row >= 2 && (code == 0 || code == 1 || code == 2)) {
-                bool& value = row == 2 ? preferences.auto_load : preferences.auto_save;
-                value = code == 2 ? !value : code == 1;
-                remember_appearance();
-            } else if (row == 4 && (code == 0 || code == 1 || code == 2)) open_shader_picker(false);
+            else if (row == 2 && code == 2) open_starting_games();
+            else if (row == 4 && (code == 0 || code == 1 || code == 2)) open_shader_picker(false);
             else if (row == 9 && (code == 0 || code == 1 || code == 2)) {
                 preferences.show_systems = code == 2 ? !preferences.show_systems : code == 1;
                 remember_appearance();
@@ -620,6 +649,10 @@ void App::action(int code) {
                         notify("USB data transfer is not available on this handheld.");
                     else start_worker(device_status["usb"] == "1" ? "device.usb-off" : "device.usb-on");
                 } else if (settings.focus == 8 && device_status["usb"] == "1") start_worker("device.usb-drive");
+                else if (settings.focus == 9) {
+                    settings.page = Page::Nearby;
+                    settings.focus = 0;
+                }
             }
         } else if (settings.page == Page::Wifi) {
             if (code == 2) wifi_choose();
@@ -694,6 +727,7 @@ void App::action(int code) {
         return;
     }
     if (zoom_action(code)) return;                          // a zoomed-out wall of games (library_zoom_screen.hpp)
+    if (systems_grid_action(code)) return;                  // the Systems step as a grid (systems_grid.hpp)
     if (systems_menu && (code == 15 || code == 16)) return; // the systems carousel has nothing to jump to or search
     if (!home_menu && (code == 15 || code == 16)) {
         if (code == 15) jump_to_letter();
@@ -946,11 +980,19 @@ void App::touch(int x, int y) {
                     settings.focus = x >= 428 ? 12 : x >= 228 ? 13 : 0;
                 }
             } else if (y >= quick_grid_top && y < quick_grid_top + 3 * quick_grid_pitch &&
-                       (y - quick_grid_top) % quick_grid_pitch < quick_tile_height && (x - 28) % 200 < 184)
-                settings.focus = 1 + ((y - quick_grid_top) / quick_grid_pitch) * 3 + (x - 28) / 200;
+                       (y - quick_grid_top) % quick_grid_pitch < quick_tile_height && (x - 28) % 200 < 184) {
+                const int tile = 1 + ((y - quick_grid_top) / quick_grid_pitch) * 3 + (x - 28) / 200;
+                if ((tile == 1 || tile == 2) && !save_tiles_shown()) return; // the note where Save and Load were
+                settings.focus = tile;
+            }
             else if (y >= quick_bottom_top && y < quick_bottom_top + quick_wide_height) {
-                if (x > 312 && x < 328) return;
-                settings.focus = x >= 328 ? 11 : 10;
+                if (manual_tile_shown()) {
+                    if ((x - 28) % 200 >= 184) return; // between the tiles
+                    settings.focus = x >= 428 ? 14 : x >= 228 ? 11 : 10;
+                } else {
+                    if (x > 312 && x < 328) return;
+                    settings.focus = x >= 328 ? 11 : 10;
+                }
             } else return;
             quick_action();
         }
@@ -1014,7 +1056,8 @@ void App::touch(int x, int y) {
             return x >= bounds.x && x < bounds.x + bounds.w && y >= bounds.y && y < bounds.y + bounds.h;
         };
         if (inside(header.back)) action(3);
-        else if (!systems_menu && inside(header.zoom))
+        else if (systems_menu && inside(header.zoom)) systems_grid_set((preferences.systems_grid + 1) % (LibraryZoom::deepest + 1));
+        else if (inside(header.zoom))
             zoom_go((zoom.target + 1) % (LibraryZoom::deepest + 1), s.GetTicks());
         else if (inside(header.view)) action(12);
         else if (inside(header.options)) action(11);
@@ -1063,7 +1106,15 @@ void App::pointer_begin(int x, int y) {
     }
     toast_held = toast_touch(x, y);
     if (toast_held) return;
-    if (zoom_pointer(0, x, y)) return;
+    if (cc_pointer(0, x, y)) {
+        contact_x = down_x = x;
+        contact_y = down_y = y;
+        pointer_down = true; // the mouse's moves come only while a press is down
+        pointer_at = s.GetTicks();
+        dirty = true;
+        return;
+    }
+    if (zoom_pointer(0, x, y) || systems_grid_pointer(0, x, y)) return;
     if (settings.page == Page::Photo && !picker_open) {
         contact_x = down_x = x;
         contact_y = down_y = y;
@@ -1341,6 +1392,11 @@ void App::pointer_begin(int x, int y) {
 
 void App::pointer_move(int x, int y) {
     if (toast_held) return;
+    if (cc_pointer(1, x, y)) {
+        contact_x = x;
+        contact_y = y;
+        return;
+    }
     if (settings.page == Page::KidHome || settings.page == Page::KidMenu) {
         if (pointer_down) {
             contact_x = x;
@@ -1350,7 +1406,7 @@ void App::pointer_move(int x, int y) {
         }
         return;
     }
-    if (zoom_pointer(1, x, y)) return;
+    if (zoom_pointer(1, x, y) || systems_grid_pointer(1, x, y)) return;
     if (settings.page == Page::Photo && !picker_open) {
         if (pointer_down) {
             contact_x = x;
@@ -1561,6 +1617,13 @@ void App::pointer_end(int x, int y) {
         return;
     }
     if (std::exchange(toast_held, false)) return;
+    if (cc_pointer(2, x, y)) {
+        pointer_down = false;
+        pointer_source = PointerSource::None;
+        release_at = s.GetTicks();
+        dirty = true;
+        return;
+    }
     // A Home swipe goes (or springs back) as the finger lifts. When it goes, the app it closed no longer owns the
     // release and the rest falls through to the plain page's release.
     home_gesture_release(y);
@@ -1572,7 +1635,7 @@ void App::pointer_end(int x, int y) {
         dirty = true;
         return;
     }
-    if (zoom_pointer(2, x, y)) return;
+    if (zoom_pointer(2, x, y) || systems_grid_pointer(2, x, y)) return;
     if (settings.page == Page::Rewind && !picker_open) {
         if (pointer_down) rewind_pointer(x, y, 2);
         pointer_down = false;
@@ -1805,6 +1868,7 @@ void App::raw_touch(const TouchPoint& point, Uint32 now) {
     else if (point.kind == 1) pointer_move(point.x, point.y);
     else if (point.kind == 2) pointer_end(point.x, point.y);
     else {
+        cc_pointer(3, point.x, point.y);
         cancel_navigation();
         brightness_drag = volume_drag = false;
         carousel.select(navigation_selected(), now);
@@ -1867,7 +1931,8 @@ void App::handle_input(const SDL_Event& e) {
     bool anbernic_key = e.type == SDL_KEYDOWN && (e.key.keysym.sym == SDLK_HOME || e.key.keysym.sym == SDLK_AC_HOME ||
                                                   e.key.keysym.sym == SDLK_AC_BACK || e.key.keysym.sym == SDLK_MENU);
     bool anbernic_button = e.type == SDL_JOYBUTTONDOWN && joystick_source(e.jbutton.button) == control_menu;
-    if (chat_open) {
+    if (!o.game_menu && session_initialized && cc_input(e, anbernic_key || anbernic_button)) return;
+    if (chat_open && !cc.shade.visible()) {
         if (anbernic_key || anbernic_button) {
             chat_action(3);
             return;
@@ -2188,7 +2253,9 @@ void App::handle_input(const SDL_Event& e) {
         else if (e.jbutton.button == (b ? std::atoi(b) : 1)) action(3);
         else if (e.jbutton.button == 4) action(0);
         else if (e.jbutton.button == 5) action(1);
-        else if (e.jbutton.button == (select ? std::atoi(select) : 6)) action(7);
+        else if (e.jbutton.button == (select ? std::atoi(select) : 6)) {
+            if (!cc_select()) action(7); // Select brings the Control Center down (the photo keeps its own Select)
+        }
         else if (e.jbutton.button == 7) action(4);
         else if (e.jbutton.button == 8) action(7);
         else if (e.jbutton.button == 3) action(11);

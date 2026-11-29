@@ -20,6 +20,19 @@ BRIDGE_EXPORTS = {
     "SDL_GameControllerGetButton", "SDL_GetKeyboardState", "SDL_PeepEvents", "read", "ioctl", "kill", "snd_pcm_open",
     "rgds_present_canvas", "rgds_hd_rules", "rgds_shader_live", "rgds_play_screen", "rgds_rumble", "rgds_toast"
 }
+# The bridge draws a DS game's manual with RG DS Play's reader (src/platform/manual_reading.hpp). There is no zlib
+# to link in this build: the reader inflates with stb_image (PLAY_READER_STB_ZLIB).
+READER_SOURCES = (
+    "play/src/reader/manual.cpp", "play/src/reader/pages.cpp", "play/src/third_party/stb_image.cpp",
+    "play/src/ui/canvas.cpp", "play/src/ui/kit.cpp", "play/src/ui/look.cpp", "play/src/ui/words.cpp"
+)
+READER_FLAGS = ("-DRGDS_MANUAL_READER", "-DPLAY_READER_STB_ZLIB", "-Iplay/src")
+# What those include from outside play/src/ui.
+READER_HEADERS = (
+    "play/src/reader/manual.hpp", "play/src/reader/pages.hpp", "play/src/third_party/stb_image.h",
+    "play/src/companion/profile.hpp", "play/src/companion/touch.hpp", "play/src/companion/view.hpp",
+    "play/src/core/core.hpp"
+)
 
 
 def llvm_objcopy():
@@ -49,6 +62,8 @@ def source_snapshot():
     paths += [path for path in (ROOT / "src").rglob("*") if path.suffix in (".cpp", ".hpp", ".h")]
     # The launcher draws with the player's canvas and frames (photo mode, the frame lists): play/src/ui is its source too.
     paths += [path for path in (ROOT / "play/src/ui").glob("*") if path.suffix in (".cpp", ".hpp", ".h")]
+    # And the bridge reads manuals with the player's reader.
+    paths += [ROOT / name for name in (*READER_SOURCES, *READER_HEADERS) if not name.startswith("play/src/ui/")]
     return {path.relative_to(ROOT).as_posix(): digest(path) for path in sorted(paths) if path.is_file()}
 
 
@@ -159,8 +174,10 @@ def build(target):
     if target == "device":
         jobs.append(
             (
-                output.parent / "librgdsbridge.so", "src/platform/emulator_bridge.cpp",
-                ["-shared", "-fPIC", "-Wl,--version-script=" + str(ROOT / "tools/bridge.exports")]
+                output.parent / "librgdsbridge.so", "src/platform/emulator_bridge.cpp", [
+                    "-shared", "-fPIC", "-Wl,--version-script=" + str(ROOT / "tools/bridge.exports"), *READER_FLAGS,
+                    *READER_SOURCES
+                ]
             )
         )
     expected = {

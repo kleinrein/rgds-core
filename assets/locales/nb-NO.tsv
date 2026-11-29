@@ -308,6 +308,7 @@ DS screens	DS-skjermer
 DSCore 3D resolution	DSCore 3D-oppløsning
 DSCore: recommended. Fastest, with lid, stylus and 3D fixes and optional 2x–5x 3D.	DSCore: anbefalt. Raskest, med rettelser for lokk, penn og 3D og valgfri 2x–5x 3D.
 Drawing pad	Tegnebrett
+Each game starts fresh	Hvert spill starter på nytt
 Edit	Endre
 Edit search	Endre søk
 Effects volume	Effektvolum
@@ -459,6 +460,7 @@ Left stick down	Venstre spak ned
 Left stick left	Venstre spak venstre
 Left stick right	Venstre spak høyre
 Left stick up	Venstre spak opp
+No mid-game saves	Kan ikke lagre midt i spillet
 Online play is off.	Nettspill er av.
 Online play is on with WiiLink WFC. Connect from the game's Nintendo WFC menu.	Nettspill er på med WiiLink WFC. Koble til fra spillets Nintendo WFC-meny.
 Online play is on with Wiimmfi. Connect from the game's Nintendo WFC menu.	Nettspill er på med Wiimmfi. Koble til fra spillets Nintendo WFC-meny.
@@ -471,10 +473,12 @@ Restarting the game to change online play…	Starter spillet på nytt for å end
 Restarting the game to change the microphone…	Starter spillet på nytt for å endre mikrofonen …
 Restarting the game to turn off local wireless…	Starter spillet på nytt for å slå av lokal trådløs …
 Restarting the game to turn on local wireless…	Starter spillet på nytt for å slå på lokal trådløs …
+Return home pauses it for later	Til hovedmenyen setter det på pause
 Right stick down	Høyre spak ned
 Right stick left	Høyre spak venstre
 Right stick right	Høyre spak høyre
 Right stick up	Høyre spak opp
+Save from the game's own menu	Lagre fra spillets egen meny
 Storyware	Historiebok
 The game reads its language when it starts	Spillet leser språket sitt når det starter
 The game reads your nickname when it starts	Spillet leser kallenavnet ditt når det starter
@@ -2090,3 +2094,73 @@ Right hand	Høyre hånd
 Volume and brightness	Volum og lysstyrke
 Local wireless starts the game fresh on both handhelds	Lokal trådløs starter spillet på nytt på begge håndholdte
 Applies when the game starts.	Gjelder når spillet starter.
+Manual	Håndbok
+Close manual	Lukk håndbok
+Game paused while you read	Spillet står på pause mens du leser
+Game keeps running while you read	Spillet går videre mens du leser
+Could not open the manual. Your game is unchanged.	Kunne ikke åpne håndboken. Spillet ditt er uendret.
+Manuals open here when a DS game runs with DSCore.	Håndbøker åpnes her når et DS-spill kjører med DSCore.
+Airplane mode	Flymodus
+File sharing	Fildeling
+USB transfer	USB-overføring
+Nothing playing	Ingenting spilles
+No devices found	Fant ingen enheter
+Press again to restart	Trykk igjen for å starte på nytt
+Press again to power off	Trykk igjen for å slå av
+No password needed: connect as Guest.	Ingen passord: koble til som gjest.
+Starting games	Start av spill
+When a game starts	Når et spill starter
+Save when you leave	Lagre når du går ut
+Ask each time	Spør hver gang
+From the start	Fra begynnelsen
+Start over	Start på nytt
+Every system without its own choice below	Alle systemer uten eget valg nedenfor
+Continue where you left off, start over, or ask	Fortsett der du slapp, start på nytt, eller spør
+Joystick	Styrespak
+Port 1	Port 1
+Port 2	Port 2
+Continue where you left off, start over, or ask each time: for all games, or one system.	Fortsett der du slapp, start på nytt, eller spør hver gang: for alle spill eller ett system.
+Every system without a choice of its own below. Ask each time lets you pick when a game with a checkpoint starts.	Alle systemer uten eget valg nedenfor. Spør hver gang lar deg velge når et spill med sjekkpunkt starter.
+Keeps a checkpoint when you return home, so the game can continue later.	Tar vare på et sjekkpunkt når du går til Hjem, så spillet kan fortsette senere.
+This system's own choice. Default follows When a game starts.	Dette systemets eget valg. Standard følger Når et spill starter.
+Nearby	I nærheten
+Visible to	Synlig for
+Everyone	Alle
+Befriend a handheld	Bli venner med en konsoll
+Befriend {0}	Bli venn med {0}
+Waiting for {0}	Venter på {0}
+More than one handheld	Mer enn én konsoll
+Looking for another RG DS	Ser etter en annen RG DS
+Not nearby	Ikke i nærheten
+Wave	Vink
+Join in PictoChat	Bli med i PictoChat
+Forget this friend	Glem denne vennen
+Keep	Behold
+Forget	Glem
+Forget {0}?	Glemme {0}?
+Check that both screens show the same code	Sjekk at begge skjermene viser samme kode
+Waiting for the other handheld to say yes	Venter på at den andre konsollen sier ja
+More than one handheld is befriending at once. Cancel, then try again with just the two of you.	Mer enn én konsoll prøver å bli venner samtidig. Avbryt, og prøv igjen med bare dere to.
+Press Befriend a handheld on the other RG DS too. Both need to be on the same Wi-Fi.	Trykk Bli venner med en konsoll på den andre RG DS-en også. Begge må være på samme Wi-Fi.
+Nearby is off on this profile. The owner can allow wireless play for it.	I nærheten er av på denne profilen. Eieren kan tillate trådløst spill for den.
+Nearby is off. Turn it on to see your friends' RG DS when you are on the same Wi-Fi.	I nærheten er av. Slå det på for å se vennenes RG DS når dere er på samme Wi-Fi.
+Befriend another RG DS: both press Befriend a handheld while on the same Wi-Fi, then check the code.	Bli venner med en annen RG DS: trykk Bli venner med en konsoll på begge mens dere er på samme Wi-Fi, og sjekk koden.
+Join a Wi-Fi network to see your friends nearby.	Koble til et Wi-Fi-nettverk for å se vennene dine i nærheten.
+None of your friends are nearby right now.	Ingen av vennene dine er i nærheten nå.
+Turn Nearby on first.	Slå på I nærheten først.
+Nearby is starting. Try again.	I nærheten starter. Prøv igjen.
+{0} waved	{0} vinket
+You waved at {0}	Du vinket til {0}
+You and {0} are friends now	Du og {0} er venner nå
+{0} waved while you played	{0} vinket mens du spilte
+Friends waved while you played	Venner vinket mens du spilte
+playing {0}	spiller {0}
+playing a game	spiller et spill
+in PictoChat Room {0}	i PictoChat rom {0}
+away	borte
+on Home	på Hjem
+1 other nearby	1 annen i nærheten
+{0} others nearby	{0} andre i nærheten
+Someone is in PictoChat Room {0}	Noen er i PictoChat rom {0}
+1 friend here	1 venn her
+{0} friends here	{0} venner her

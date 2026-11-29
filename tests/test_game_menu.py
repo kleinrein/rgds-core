@@ -783,6 +783,58 @@ class GameMenuTests(unittest.TestCase):
         self.menu.poll()
         self.assertTrue(self.menu.restart)
 
+    def flash(self):
+        """The menu as it supervises a Flash game RG DS Play can park."""
+        self.menu.rom = self.root / 'roms/flash/Swords And Sandals.swf'
+        self.menu.can_park = True
+
+    def test_return_home_parks_a_flash_game_instead_of_ending_it(self):
+        self.flash()
+        self.request('quit')
+        self.assertEqual(self.menu.pending['action'], 'park')
+        self.assertTrue(self.menu.control.read_text().endswith(' park\n'))
+        self.assertIn('Returning home', read_fields(self.menu.status)['message'])
+        self.result('parked')
+        self.assertTrue(self.menu.parked)
+        self.assertIsNone(self.menu.pending)
+        self.assertIsNone(self.child.result)  # still running: emulators.py stops and records it
+
+    def test_a_parked_game_keeps_its_menu_files_for_the_next_supervisor(self):
+        # The player holds them open: unlinked, every menu after Home went to a file the game never read.
+        self.flash()
+        overlay, stats = self.root / 'held.frame', self.root / 'held.frame.stats'
+        overlay.write_bytes(b'\0' * 32)
+        write_fields(stats, dict(fps='30'))
+        self.menu.overlay_path, self.menu.stats_path = overlay, stats
+        self.request('quit')
+        self.result('parked')
+        self.menu.close()
+        self.assertTrue(overlay.is_file() and stats.is_file())
+
+    def test_a_player_that_cannot_park_ends_the_flash_game_as_before(self):
+        self.flash()
+        self.request('quit')
+        self.result('park-unavailable')
+        self.assertFalse(self.menu.parked)
+        self.assertEqual(self.menu.pending['action'], 'quit-discard')
+
+    def test_an_unanswered_park_ends_the_game_as_before(self):
+        self.flash()
+        self.request('quit')
+        self.clock += 4
+        self.menu.poll()
+        self.assertEqual(self.menu.pending['action'], 'quit-discard')
+
+    def test_a_restart_or_a_power_off_never_parks(self):
+        self.flash()
+        self.request('restart')
+        self.assertEqual(self.menu.pending['action'], 'quit-discard')
+        self.menu.pending, self.menu.restart = None, False
+        with patch('game_menu.POWEROFF_REQUEST', self.root / 'poweroff-requested'):
+            (self.root / 'poweroff-requested').touch()
+            self.request('quit', token='2')
+            self.assertEqual(self.menu.pending['action'], 'quit-discard')
+
     def test_return_without_saving_sends_the_discarding_quit_even_with_automatic_saving_on(self):
         self.request('quit-discard')
         self.assertEqual(self.menu.pending['action'], 'quit-discard')

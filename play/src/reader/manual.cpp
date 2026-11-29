@@ -129,7 +129,7 @@ constexpr int grid_cols = 5, grid_side = kit::margin, grid_gap = 12, grid_top = 
 constexpr int cell_w = (640 - 2 * grid_side - (grid_cols - 1) * grid_gap) / grid_cols, thumb_h = 124;
 constexpr int row_h = thumb_h + 24 + grid_gap;
 
-class ManualView final : public View, public Pinch {
+class ManualView final : public Manual {
 public:
     ManualView(std::string path, std::string place_file) : path_(std::move(path)), place_file_(std::move(place_file)) {
         read_place();
@@ -144,7 +144,7 @@ public:
         thread_.join();
     }
 
-    void update(Core&, uint64_t frame) override {
+    void tick(uint64_t frame) override {
         frame_ = frame;
         std::lock_guard<std::mutex> hold(lock_);
         if (opened_ && count_ && image_ >= count_) {
@@ -713,7 +713,7 @@ std::vector<std::string> find_manuals(const std::string& rom, const std::string&
     return found;
 }
 
-std::unique_ptr<View> make_manual(const std::string& path, const std::string& place_file) {
+std::unique_ptr<Manual> make_manual(const std::string& path, const std::string& place_file) {
     return std::make_unique<ManualView>(path, place_file);
 }
 

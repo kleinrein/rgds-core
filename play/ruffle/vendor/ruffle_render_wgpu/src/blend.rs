@@ -72,6 +72,15 @@ pub enum TrivialBlend {
     Add,
     Subtract,
     Screen,
+    /// RG DS: Multiply onto an opaque target (the stage). Ruffle's multiply shader with dst.a = 1 is
+    /// dst * (1 - src.a) + src * dst, a fixed-function blend: no copy of the frame, no pass of its own.
+    Multiply,
+}
+
+/// RG DS: RGDS_FLASH_MULTIPLY=shader keeps Ruffle's shader for every Multiply (measuring).
+pub fn trivial_multiply() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var("RGDS_FLASH_MULTIPLY").as_deref() != Ok("shader"))
 }
 
 impl TrivialBlend {
@@ -91,6 +100,14 @@ impl TrivialBlend {
                 color: wgpu::BlendComponent {
                     src_factor: wgpu::BlendFactor::One,
                     dst_factor: wgpu::BlendFactor::OneMinusSrc,
+                    operation: wgpu::BlendOperation::Add,
+                },
+                alpha: wgpu::BlendComponent::OVER,
+            },
+            TrivialBlend::Multiply => wgpu::BlendState {
+                color: wgpu::BlendComponent {
+                    src_factor: wgpu::BlendFactor::Dst,
+                    dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
                     operation: wgpu::BlendOperation::Add,
                 },
                 alpha: wgpu::BlendComponent::OVER,

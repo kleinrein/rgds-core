@@ -15,8 +15,14 @@ There is no automatic shared-save or conversion feature yet.
   older engine must not be loaded into DSCore just because the suffix matches.
   Even engine upgrades can change snapshot compatibility.
 
-Auto-save/Auto-load in Library control checkpoint behavior; continue using the
-game's normal Save command as well. Menu save acknowledgement verifies that a
+Library > Starting games controls checkpoint behaviour: *When a game starts*
+(Continue, Ask each time, From the start) for every system, each system's own
+choice under it (`system-defaults/<system>.ini` `start=continue|ask|over`), and
+*Save when you leave* (auto-save). Ask each time puts "Continue where you left
+off / Start over" up as a game with a checkpoint starts; the launcher passes the
+answer to the runner (`RGDS_FORCE_AUTOLOAD=1` or `RGDS_START_FRESH=1`).
+`preferences.ini` keeps `auto_load=0|1` as before, plus `start=ask`. Continue
+using the game's normal Save command as well. Menu save acknowledgement verifies that a
 state file was produced and copied, not that every game's battery save works.
 Hardware restoration checks remain pending for the current candidate.
 

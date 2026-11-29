@@ -1,6 +1,6 @@
 use crate::backend::RenderTargetMode;
 use crate::blend::BlendType;
-use crate::blend::TrivialBlend;
+use crate::blend::{ComplexBlend, TrivialBlend};
 use crate::buffer_pool::TexturePool;
 use crate::mesh::{DrawType, Mesh, as_mesh};
 use crate::surface::Surface;
@@ -43,6 +43,7 @@ pub fn chunk_blends<'encoder, 'global: 'encoder>(
     height: u32,
     nearest_layer: LayerRef,
     texture_pool: &'encoder mut TexturePool,
+    opaque: bool,
 ) -> Vec<Chunk> {
     WgpuCommandHandler::new(
         descriptors,
@@ -55,6 +56,7 @@ pub fn chunk_blends<'encoder, 'global: 'encoder>(
         height,
         nearest_layer,
         texture_pool,
+        opaque,
     )
     .chunk_blends(commands)
 }
@@ -71,6 +73,8 @@ struct WgpuCommandHandler<'encoder, 'global: 'encoder> {
     draw_encoder: &'encoder mut Scope<'global, wgpu::CommandEncoder>,
     texture_pool: &'encoder mut TexturePool,
     emulate_lines: bool,
+    /// RG DS: the target is cleared to an opaque colour (the stage), so every pixel's alpha stays 1.
+    opaque: bool,
 
     result: Vec<Chunk>,
     current: Vec<DrawCommand>,
@@ -92,6 +96,7 @@ impl<'encoder, 'global: 'encoder> WgpuCommandHandler<'encoder, 'global> {
         height: u32,
         nearest_layer: LayerRef<'encoder>,
         texture_pool: &'encoder mut TexturePool,
+        opaque: bool,
     ) -> Self {
         let chunk_buffer_builder = ChunkBufferBuilder::new(chunk_buffers, &descriptors.limits);
 
@@ -111,6 +116,7 @@ impl<'encoder, 'global: 'encoder> WgpuCommandHandler<'encoder, 'global> {
             chunk_buffers,
             draw_encoder,
             texture_pool,
+            opaque,
             emulate_lines,
 
             result: vec![],
@@ -218,7 +224,12 @@ impl CommandHandler for WgpuCommandHandler<'_, '_> {
         } else {
             self.nearest_layer
         };
-        let blend_type = BlendType::from(blend_mode);
+        let blend_type = match BlendType::from(blend_mode) {
+            BlendType::Complex(ComplexBlend::Multiply) if self.opaque && crate::blend::trivial_multiply() => {
+                BlendType::Trivial(TrivialBlend::Multiply)
+            }
+            blend_type => blend_type,
+        };
         let clear_color = blend_type.default_color();
         let target = surface.draw_commands(
             RenderTargetMode::FreshWithColor(clear_color),

@@ -116,7 +116,7 @@ void App::restore_state() {
         settings.focus = std::min(settings.focus, list_count() - 1);
         start_worker("device.startup-info");
     }
-    if (settings.page == Page::Network) settings.focus = std::min(settings.focus, 8);
+    if (settings.page == Page::Network) settings.focus = std::min(settings.focus, 9);
     if (settings.page == Page::Maintenance) settings.focus = std::min(settings.focus, 7);
     if (settings.page == Page::Statistics) settings.section = 7;
     if (settings.page == Page::Settings &&

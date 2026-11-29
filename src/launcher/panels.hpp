@@ -302,6 +302,7 @@ void App::bottom(SDL_Renderer* r, int y) {
         auto back = header.back;
         back_button(r, back.x, y + back.y, library_control_active(LibraryPress::Back, back));
         centered(r, system_info(listed_systems[systems_selected]).name, y + 56, 3, "ink");
+        if (header.zoom.w) zoom_button(r, y, header.zoom); // grid or carousel (systems_grid.hpp)
     } else {
         // With Show all systems, All shows one system's games: name it.
         const std::array<std::string, 3> views = {all_view_name(), "Favourites", "Recents"};
@@ -369,6 +370,10 @@ void App::bottom(SDL_Renderer* r, int y) {
     }
     // Zoomed out by a pinch across both screens: the wall of games takes the stage (library_zoom_screen.hpp).
     if (zoom_render(r, y)) {
+        if (picker_open || picker_closing()) render_picker(r, y);
+        return;
+    }
+    if (systems_grid_render(r, y)) {
         if (picker_open || picker_closing()) render_picker(r, y);
         return;
     }

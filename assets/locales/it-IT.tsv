@@ -308,6 +308,7 @@ DS screens	Schermi DS
 DSCore 3D resolution	Risoluzione 3D di DSCore
 DSCore: recommended. Fastest, with lid, stylus and 3D fixes and optional 2x–5x 3D.	DSCore: consigliato. Il più veloce, con correzioni per coperchio, pennino e 3D e 3D opzionale 2x–5x.
 Drawing pad	Tavoletta da disegno
+Each game starts fresh	Ogni partita riparte da zero
 Edit	Modifica
 Edit search	Modifica ricerca
 Effects volume	Volume effetti
@@ -459,6 +460,7 @@ Left stick down	Stick sinistro giù
 Left stick left	Stick sinistro sinistra
 Left stick right	Stick sinistro destra
 Left stick up	Stick sinistro su
+No mid-game saves	Niente salvataggi a metà partita
 Online play is off.	Il gioco online è disattivato.
 Online play is on with WiiLink WFC. Connect from the game's Nintendo WFC menu.	Gioco online attivo con WiiLink WFC. Connettiti dal menu Nintendo WFC del gioco.
 Online play is on with Wiimmfi. Connect from the game's Nintendo WFC menu.	Gioco online attivo con Wiimmfi. Connettiti dal menu Nintendo WFC del gioco.
@@ -471,10 +473,12 @@ Restarting the game to change online play…	Riavvio del gioco per cambiare il g
 Restarting the game to change the microphone…	Riavvio del gioco per cambiare il microfono…
 Restarting the game to turn off local wireless…	Riavvio del gioco per disattivare il wireless locale…
 Restarting the game to turn on local wireless…	Riavvio del gioco per attivare il wireless locale…
+Return home pauses it for later	Torna alla home lo mette in pausa
 Right stick down	Stick destro giù
 Right stick left	Stick destro sinistra
 Right stick right	Stick destro destra
 Right stick up	Stick destro su
+Save from the game's own menu	Salva dal menu del gioco
 Storyware	Libro illustrato
 The game reads its language when it starts	Il gioco legge la sua lingua all'avvio
 The game reads your nickname when it starts	Il gioco legge il tuo nome all'avvio
@@ -2090,3 +2094,73 @@ Right hand	Mano destra
 Volume and brightness	Volume e luminosità
 Local wireless starts the game fresh on both handhelds	La connessione wireless locale riavvia il gioco da zero su entrambe le console
 Applies when the game starts.	Si applica all'avvio del gioco.
+Manual	Manuale
+Close manual	Chiudi manuale
+Game paused while you read	Gioco in pausa mentre leggi
+Game keeps running while you read	Il gioco continua mentre leggi
+Could not open the manual. Your game is unchanged.	Impossibile aprire il manuale. La partita è invariata.
+Manuals open here when a DS game runs with DSCore.	I manuali si aprono qui quando un gioco DS usa DSCore.
+Airplane mode	Modalità aereo
+File sharing	Condivisione file
+USB transfer	Trasferimento USB
+Nothing playing	Nessuna riproduzione
+No devices found	Nessun dispositivo trovato
+Press again to restart	Premi di nuovo per riavviare
+Press again to power off	Premi di nuovo per spegnere
+No password needed: connect as Guest.	Nessuna password: connettiti come ospite.
+Starting games	Avvio dei giochi
+When a game starts	All'avvio di un gioco
+Save when you leave	Salva quando esci
+Ask each time	Chiedi ogni volta
+From the start	Dall'inizio
+Start over	Ricomincia
+Every system without its own choice below	Tutti i sistemi senza una scelta propria qui sotto
+Continue where you left off, start over, or ask	Riprendi da dove eri, ricomincia o chiedi
+Joystick	Joystick
+Port 1	Porta 1
+Port 2	Porta 2
+Continue where you left off, start over, or ask each time: for all games, or one system.	Riprendi da dove eri, ricomincia o chiedi ogni volta: per tutti i giochi o un sistema.
+Every system without a choice of its own below. Ask each time lets you pick when a game with a checkpoint starts.	Tutti i sistemi senza una scelta propria qui sotto. Chiedi ogni volta ti fa scegliere quando parte un gioco con un checkpoint.
+Keeps a checkpoint when you return home, so the game can continue later.	Tiene un checkpoint quando torni alla Home, così il gioco può continuare dopo.
+This system's own choice. Default follows When a game starts.	La scelta propria di questo sistema. Predefinito segue All'avvio di un gioco.
+Nearby	Nelle vicinanze
+Visible to	Visibile a
+Everyone	Tutti
+Befriend a handheld	Diventa amico di una console
+Befriend {0}	Diventa amico di {0}
+Waiting for {0}	In attesa di {0}
+More than one handheld	Più di una console
+Looking for another RG DS	Ricerca di un'altra RG DS
+Not nearby	Non nelle vicinanze
+Wave	Saluta
+Join in PictoChat	Unisciti in PictoChat
+Forget this friend	Dimentica questo amico
+Keep	Tieni
+Forget	Dimentica
+Forget {0}?	Dimenticare {0}?
+Check that both screens show the same code	Controlla che entrambi gli schermi mostrino lo stesso codice
+Waiting for the other handheld to say yes	In attesa che l'altra console dica di sì
+More than one handheld is befriending at once. Cancel, then try again with just the two of you.	Più di una console sta provando a diventare amica allo stesso tempo. Annulla e riprova solo voi due.
+Press Befriend a handheld on the other RG DS too. Both need to be on the same Wi-Fi.	Premi Diventa amico di una console anche sull'altra RG DS. Entrambe devono essere sulla stessa rete Wi-Fi.
+Nearby is off on this profile. The owner can allow wireless play for it.	Nelle vicinanze è disattivato su questo profilo. Il proprietario può consentirgli il gioco wireless.
+Nearby is off. Turn it on to see your friends' RG DS when you are on the same Wi-Fi.	Nelle vicinanze è disattivato. Attivalo per vedere le RG DS dei tuoi amici sulla stessa rete Wi-Fi.
+Befriend another RG DS: both press Befriend a handheld while on the same Wi-Fi, then check the code.	Diventa amico di un'altra RG DS: premete entrambi Diventa amico di una console sulla stessa rete Wi-Fi, poi controllate il codice.
+Join a Wi-Fi network to see your friends nearby.	Connettiti a una rete Wi-Fi per vedere gli amici nelle vicinanze.
+None of your friends are nearby right now.	Nessuno dei tuoi amici è nelle vicinanze ora.
+Turn Nearby on first.	Attiva prima Nelle vicinanze.
+Nearby is starting. Try again.	Nelle vicinanze si sta avviando. Riprova.
+{0} waved	{0} ti ha salutato
+You waved at {0}	Hai salutato {0}
+You and {0} are friends now	Tu e {0} ora siete amici
+{0} waved while you played	{0} ti ha salutato mentre giocavi
+Friends waved while you played	Alcuni amici ti hanno salutato mentre giocavi
+playing {0}	gioca a {0}
+playing a game	gioca a un gioco
+in PictoChat Room {0}	nella stanza {0} di PictoChat
+away	assente
+on Home	nel menu Home
+1 other nearby	1 altro nelle vicinanze
+{0} others nearby	{0} altri nelle vicinanze
+Someone is in PictoChat Room {0}	Qualcuno è nella stanza {0} di PictoChat
+1 friend here	1 amico qui
+{0} friends here	{0} amici qui

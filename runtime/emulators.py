@@ -435,7 +435,8 @@ def base_environment():
             "LD_PRELOAD", "LD_LIBRARY_PATH", "SDL_VIDEO_DOUBLE_BUFFER", "RGDS_TOUCH_LIBRARY", "RGDS_CORE",
             "RGDS_CONTROL_FILE", "RGDS_STATE_DIR", "RGDS_STATE_SLOT", "RGDS_AUTOSTATE_FILE", "RGDS_AUTOLOAD",
             "RGDS_NATIVE_AUTOLOAD", "RGDS_THREADED_3D", "RGDS_AUTOSAVE", "RGDS_SHARED_MENU", "RGDS_MENU_LIVE",
-            "RGDS_MENU_EXTERNAL", "RGDS_OVERLAY_FILE"
+            "RGDS_MENU_EXTERNAL", "RGDS_OVERLAY_FILE", "RGDS_MANUAL_ROM", "RGDS_MANUAL_ART", "RGDS_MANUAL_FONTS",
+            "RGDS_MANUAL_PREFERENCES", "RGDS_MANUAL_SETTINGS"
         ):
             env.pop(key, None)
     env["PATH"] = "/usr/sbin:/usr/bin:/sbin:/bin"
@@ -931,6 +932,16 @@ def launch_plan(core, app, data, rom, prepare=True, identity=None, fresh_start=F
                 raise ValueError("DSperate game header has no valid game code")
             slot_name = code + ".0.dss"
         env["RGDS_STATE_SLOT"] = str(state_dir / slot_name)
+        if core == "rgds-experimental":
+            # DS reading mode (docs/MANUALS_PLAN.md): the bridge finds the game's manual where the launcher's book
+            # badge does, beside the game or in its library folder, and reads it on the lower panel.
+            env.update(
+                RGDS_MANUAL_ROM=str(identity or rom),
+                RGDS_MANUAL_ART=str(data / "library" / game_key(identity or rom)),
+                RGDS_MANUAL_FONTS=str(app / "assets/fonts"),
+                RGDS_MANUAL_PREFERENCES=str(player / "preferences.ini"),
+                RGDS_MANUAL_SETTINGS=str(player / "manual.ini")
+            )
         if prepare and core not in DSPERATE_CORES and auto_load and auto.is_file():
             destination = state_dir / slot_name
             destination.parent.mkdir(parents=True, exist_ok=True)
@@ -1072,11 +1083,50 @@ def refused_resume(result, plan, engine_log):
     return result == 1 and '--load-state' in plan['command'] and engine_log.state_refused > 0
 
 
+def attach_held(held, data, engine_log):
+    """The game held behind Home (held_game.py) back on the panels: continued, told to take them again with its log
+    into a FIFO read here. None when it doesn't answer (it is ended; the game starts afresh)."""
+    import held_game
+    process = held_game.Held(held)
+    held_game.forget(data)
+    try:
+        fifo, stream = held_game.log_fifo(data)
+    except OSError as error:
+        # No FIFO: the game still comes back, its log left off (never a failed launch over a log).
+        print(f'No log for the game held behind Home ({error})', file=sys.stderr, flush=True)
+        fifo, stream = None, None
+    control = data / 'session/emulator.control'
+    token = f'{os.getpid()}-unpark-{time.monotonic_ns()}'
+    pending = control.with_suffix('.pending')
+    pending.write_text(f'{token} unpark:{fifo}\n' if fifo else f'{token} unpark\n')
+    pending.replace(control)
+    process.send_signal(signal.SIGCONT)
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline and process.poll() is None:
+        result = read_fields(Path(str(control) + '.result'))
+        if result.get('token') == token:
+            if result.get('state') == 'unparked':
+                if stream: engine_log.start(stream)
+                print('Back to the game held behind Home', flush=True)
+                return process
+            break
+        time.sleep(.02)
+    print('The game held behind Home did not come back; starting it again', file=sys.stderr, flush=True)
+    if stream: stream.close()
+    process.terminate()
+    try:
+        process.wait(3)
+    except subprocess.TimeoutExpired:
+        process.kill()
+    return None
+
+
 def _run_once(core, app, data, rom, display_handoff=None, fresh_start=False, display=None):
     data.mkdir(parents=True, exist_ok=True)
     player = player_root(data)
     marker = data / "session/core.json"
     child = None
+    parked = False
     volume = VolumeWatch(data)
     menu = None
     inputs = None
@@ -1105,6 +1155,12 @@ def _run_once(core, app, data, rom, display_handoff=None, fresh_start=False, dis
             write_record(marker, record)
         from quick_resume import invalidate
         invalidate(player)
+        # A game held behind Home comes back if it is this one; anything else ends it first (its RAM and GPU).
+        import held_game
+        held = held_game.find(data)
+        if held and (fresh_start or held.get('core') != core or held.get('rom') != str(original_rom)):
+            held_game.end(data)
+            held = None
         rom = resolve_rom(rom, data, core)
         from save_guard import protect
         protect(player, core, rom, original_rom, build=app.name)
@@ -1152,27 +1208,34 @@ def _run_once(core, app, data, rom, display_handoff=None, fresh_start=False, dis
         from linux_platform import all_cpus
         # RG DS Play with its main loop pinned to the emulation core keeps its other threads off it, on the session's
         # CPUs. Every other game places its own threads and needs all of them.
-        with all_cpus('RGDS_PLAY_CPU' not in plan['env']):
-            child = subprocess.Popen(
-                plan["command"],
-                cwd=plan["cwd"],
-                env=plan["env"],
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                bufsize=0,
-                preexec_fn=preexec,
-                pass_fds=inherited
-            )
-        engine_log.start(child.stdout)
+        if held:
+            child = attach_held(held, data, engine_log)
+            # Its menu files (the overlay, the frame statistics) are the ones it was started with.
+            if child: plan['env'].update(held['env'])
+        if child is None:
+            with all_cpus('RGDS_PLAY_CPU' not in plan['env']):
+                child = subprocess.Popen(
+                    plan["command"],
+                    cwd=plan["cwd"],
+                    env=plan["env"],
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.STDOUT,
+                    bufsize=0,
+                    preexec_fn=preexec,
+                    pass_fds=inherited
+                )
+            engine_log.start(child.stdout)
         began = time.monotonic()
         if core == 'portmaster':
             menu.attach(child)
         else:
-            menu = GameMenu(child, app, data, core, original_rom, plan["env"], inputs=inputs)
+            menu = GameMenu(
+                child, app, data, core, original_rom, plan["env"], inputs=inputs, park=held_game.holdable(core, original_rom)
+            )
         inputs = None
         checkpoint_at = began
         gpu_reset = False
-        while child.poll() is None:
+        while child.poll() is None and not getattr(menu, 'parked', False):
             menu.poll()
             # The Mali driver can reset the GPU under an engine starting on KMS
             # ("Job has been on the GPU for too long"); PanVK's 3D then stays
@@ -1198,9 +1261,18 @@ def _run_once(core, app, data, rom, display_handoff=None, fresh_start=False, dis
                 )
                 checkpoint_at = time.monotonic()
             time.sleep(.02)
-        # Deliver the completed exit to the pause UI before closing its process.
-        menu.poll()
-        result = child.wait()
+        if getattr(menu, 'parked', False):
+            # Return home kept the game: stopped where it is (never inside the shared mixer) until launched again.
+            from shared_audio import stop_outside_mixer
+            stop_outside_mixer(child)
+            held_game.record(data, child, core, original_rom, plan['env'], started)
+            parked = True
+            print('Holding ' + str(original_rom) + ' behind Home', flush=True)
+            result = 0
+        else:
+            # Deliver the completed exit to the pause UI before closing its process.
+            menu.poll()
+            result = child.wait()
         if core == 'portmaster': result = menu.port_result(result)
         if gpu_reset: return 76  # the same engine again (run() keeps the display state)
         if refused_resume(result, plan, engine_log):
@@ -1243,8 +1315,8 @@ def _run_once(core, app, data, rom, display_handoff=None, fresh_start=False, dis
             except OSError as error:
                 print("Game-menu cleanup: " + str(error), file=sys.stderr)
         # A failed menu/IPC helper must not leave a live engine behind while the
-        # launcher reopens and the activity marker is cleared.
-        if child and child.poll() is None:
+        # launcher reopens and the activity marker is cleared (a game held behind Home stays).
+        if child and not parked and child.poll() is None:
             child.terminate()
             try:
                 child.wait(timeout=5)
@@ -1285,7 +1357,9 @@ def run(core, app, data, rom, display_handoff=None):
 
 def _run_games(core, app, data, rom, display_handoff, display):
     from play_options import engine_for
-    fresh_start = False
+    # The launcher's Starting games said From the start (or Start over when it asked): this launch only, so a
+    # restart or a switch inside the session goes by its own rules again.
+    fresh_start = os.environ.pop('RGDS_START_FRESH', None) == '1'
     switching = False
     while True:
         previous_autoload = os.environ.get('RGDS_FORCE_AUTOLOAD')

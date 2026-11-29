@@ -258,7 +258,8 @@ App::LibraryHeader App::library_header_layout() {
     SDL_Rect clear{right - 44, top, 44, height};
     SDL_Rect search{category_x, top, (discovery_active() ? clear.x : right) - category_x, height};
     SDL_Rect title{left, 84, right - left, 30}, zoom{0, 0, 0, 0};
-    if (zoom_button_shown()) { // the zoom button takes the title row's end
+    if (systems_menu && zoom_button_shown()) zoom = {right - 52, top, 52, height}; // across from the back button
+    else if (zoom_button_shown()) { // the zoom button takes the title row's end
         zoom = {right - 40, 76, 52, 46};
         title.w -= 52;
     }
@@ -275,6 +276,7 @@ bool App::library_control_active(LibraryPress control, SDL_Rect bounds) const {
 bool App::update_rail_feedback(Uint32 now) {
     const bool available = !probe && !picker_open && !launching && settings.page == Page::Library &&
                            (home_menu || browse_layout() != 2) && !(home_menu && preferences.home_layout == 1) &&
+                           !systems_grid() &&
                            navigation_count() > 1;
     const std::array<bool, 3> held = {available && pointer_down && library_press == LibraryPress::LeftArrow &&
                                           point_in(rail_left_bounds(), contact_x, contact_y),
@@ -427,7 +429,7 @@ void App::mark_library_press(int x, int y) {
     if (settings.page != Page::Library || picker_open || filter_sheet_open) return;
     auto header = library_header_layout();
     if (!home_menu && point_in(header.back, x, y)) library_press = LibraryPress::Back;
-    else if (!home_menu && !systems_menu && point_in(header.zoom, x, y)) library_press = LibraryPress::Zoom;
+    else if (!home_menu && point_in(header.zoom, x, y)) library_press = LibraryPress::Zoom;
     else if (!home_menu && !systems_menu && point_in(header.view, x, y)) library_press = LibraryPress::View;
     else if (point_in(header.options, x, y)) library_press = LibraryPress::Options;
     else if (!home_menu && !systems_menu && discovery_active() && point_in(header.clear, x, y))

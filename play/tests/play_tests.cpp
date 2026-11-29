@@ -1708,16 +1708,17 @@ void test_touch_pad() {
         pad->touch({Touch::Move, x, 200});
         step({{x, 200}});
     }
-    CHECK(mouse.x == 20 && mouse.y == 0 && !mouse.left && !mouse.right);
+    // (smoothed: a few pixels behind the finger while it moves, caught up once it rests)
+    CHECK(mouse.x >= 10 && mouse.x <= 20 && mouse.y == 0 && !mouse.left && !mouse.right);
     // Resting where the slide ended takes no button: only a press where the finger landed does.
     for (int i = 0; i < 40; ++i) step({{320, 200}});
-    CHECK(!mouse.left);
+    CHECK(!mouse.left && mouse.x >= 16 && mouse.x <= 24);
     // A second finger on the pad holds the left button while the first still moves the mouse.
     step({{320, 200}, {150, 300}});
     CHECK(mouse.left);
     pad->touch({Touch::Move, 324, 200});
     step({{324, 200}, {150, 300}});
-    CHECK(mouse.x == 24 && mouse.left);
+    CHECK(mouse.x >= 18 && mouse.left);
     step({{324, 200}});
     CHECK(!mouse.left); // let go with the second finger
     pad->touch({Touch::Up, 324, 200});
@@ -1726,30 +1727,33 @@ void test_touch_pad() {
     // A press: the finger kept where it landed takes the button (with a tick), keeps it through a slide, and lets
     // go as it lifts.
     pad->touch({Touch::Down, 400, 300});
-    for (int i = 0; i < 8; ++i) step({{400, 300}});
-    CHECK(!mouse.left && !pad->take_click());
+    for (int i = 0; i < 20; ++i) step({{400, 300}});
+    CHECK(!mouse.left && !pad->take_click()); // a third of a second is not yet a press
     pad->touch({Touch::Move, 402, 301}); // a finger is never quite still
-    for (int i = 0; i < 8; ++i) step({{402, 301}});
+    for (int i = 0; i < 12; ++i) step({{402, 301}});
     CHECK(mouse.left && pad->take_click() && !pad->take_click());
     const int pressed_at = mouse.x;
     for (int x = 406; x <= 430; x += 4) {
         pad->touch({Touch::Move, x, 301});
         step({{x, 301}});
     }
-    CHECK(mouse.left && mouse.x == pressed_at + 28);
+    CHECK(mouse.left && mouse.x >= pressed_at + 20 && mouse.x <= pressed_at + 34);
     pad->touch({Touch::Up, 430, 301});
     step({});
     CHECK(!mouse.left);
     for (int i = 0; i < 40; ++i) step({});
     CHECK(!mouse.left); // and no click after it
-    // A tap is still a click.
-    pad->touch({Touch::Down, 400, 300});
-    step({{400, 300}});
-    pad->touch({Touch::Up, 400, 300});
-    step({});
-    CHECK(mouse.left);
-    for (int i = 0; i < 40; ++i) step({});
-    CHECK(!mouse.left);
+    // A tap is still a click, and so is a slow one (a quarter of a second down): never a press.
+    for (int down : {1, 16}) {
+        pad->touch({Touch::Down, 400, 300});
+        for (int i = 0; i < down; ++i) step({{400, 300}});
+        CHECK(!mouse.left && !pad->take_click());
+        pad->touch({Touch::Up, 400, 300});
+        step({});
+        CHECK(mouse.left);
+        for (int i = 0; i < 40; ++i) step({});
+        CHECK(!mouse.left);
+    }
     // A finger kept on Left, then another sliding on the pad: touch() follows only the first, the pad's finger is
     // followed from the whole set.
     const int before = mouse.x;
@@ -1758,9 +1762,9 @@ void test_touch_pad() {
     CHECK(mouse.left);
     step({{40, 440}, {200, 100}});
     step({{40, 440}, {203, 102}});
-    CHECK(mouse.left && mouse.x == before + 3);
+    CHECK(mouse.left && mouse.x >= before && mouse.x <= before + 3);
     for (int i = 0; i < 30; ++i) step({{40, 440}, {203, 102}});
-    CHECK(mouse.left && mouse.x == before + 3); // held for as long as the finger stays
+    CHECK(mouse.left && mouse.x >= before + 2 && mouse.x <= before + 4); // held for as long as the finger stays
     pad->touch({Touch::Up, 40, 440});
     step({{203, 102}});
     for (int i = 0; i < 12; ++i) step({{203, 102}});
@@ -1812,7 +1816,7 @@ void test_touch_pad() {
     }
     plus->touch({Touch::Up, 920, 600});
     plus->update(mouse, ++frame);
-    CHECK(mouse.x == x0 + 20);
+    CHECK(mouse.x >= x0 + 18 && mouse.x <= x0 + 24); // a slide that stops as it lifts goes as far as the finger
     // Left, the row's first button, near the panel's foot (on a 640x480 layout it was at y 424-472).
     plus->touch({Touch::Down, 40, 768 - 8 - 24});
     plus->update(mouse, ++frame);
@@ -1820,6 +1824,102 @@ void test_touch_pad() {
     plus->touch({Touch::Up, 40, 768 - 8 - 24});
     for (int i = 0; i < 8; ++i) plus->update(mouse, ++frame);
     CHECK(!mouse.left);
+}
+
+// How the touch pad feels: a finger resting with a touch screen's jitter keeps the pointer still, a tap clicks where
+// the pointer was when it landed (its wobble taken back), the pointer moves as far on the game's screen as the finger
+// on the pad (set_pointer_scale), and the finger is lit while it is down and fades once it lifts.
+void test_touch_pad_feel() {
+    struct Mouse final : Core {
+        int x = 0, y = 0;
+        bool left = false;
+        int left_at_x = -1;
+        bool move_pad_mouse(int dx, int dy, bool l, bool) override {
+            x += dx, y += dy;
+            if (l && !left) left_at_x = x;
+            left = l;
+            return true;
+        }
+        const char* system() const override { return "flash"; }
+        std::string game_code() const override { return "X"; }
+        std::string header_title() const override { return "X"; }
+        double frame_rate() const override { return 60; }
+        void run_frame(uint32_t) override {}
+        Picture picture() const override { return {}; }
+        bool save_state(std::vector<uint8_t>&) override { return false; }
+        bool load_state(const std::vector<uint8_t>&) override { return false; }
+        uint32_t peek(uint32_t, int) override { return 0; }
+        size_t audio(int16_t*, size_t) override { return 0; }
+        unsigned audio_rate() const override { return 44100; }
+        std::vector<uint8_t> battery() const override { return {}; }
+        uint64_t battery_revision() const override { return 0; }
+        void set_layers(unsigned) override {}
+        std::unique_ptr<Core> shadow() const override { return nullptr; }
+    } mouse;
+    uint64_t frame = 0;
+    {
+        Canvas out(640, 480);
+        Font font;
+        auto pad = make_keyboard("flash");
+        pad->draw(out, Look{}, font, 0);
+        std::vector<TouchMark> marks;
+        pad->touch_marks(marks);
+        CHECK(marks.empty()); // nothing lit before a finger
+        // Resting, a pixel or two of jitter a frame: the pointer stays within a pixel.
+        pad->touch({Touch::Down, 300, 200});
+        pad->update(mouse, ++frame);
+        int lo = mouse.x, hi = mouse.x;
+        for (int i = 0; i < 60; ++i) {
+            pad->touch({Touch::Move, 300 + (i % 3) - 1, 200 + (i % 2)});
+            pad->update(mouse, ++frame);
+            lo = std::min(lo, mouse.x), hi = std::max(hi, mouse.x);
+        }
+        CHECK(hi - lo <= 1 && std::abs(mouse.y) <= 1);
+        // ...and the finger is lit where it touches.
+        marks.clear();
+        pad->touch_marks(marks);
+        CHECK(marks.size() >= 2);
+        bool under = false;
+        for (const TouchMark& m : marks) under |= std::abs(m.x - 300) <= 2 && std::abs(m.y - 200) <= 2 && m.alpha > 0;
+        CHECK(under);
+        pad->touch({Touch::Up, 300, 200});
+        pad->update(mouse, ++frame);
+    }
+    {
+        // A tap whose finger wobbled 6 pixels clicks where the pointer stood before it.
+        auto pad = make_keyboard("flash");
+        mouse.x = mouse.y = 0;
+        pad->touch({Touch::Down, 300, 200});
+        pad->update(mouse, ++frame);
+        pad->touch({Touch::Move, 303, 200});
+        pad->update(mouse, ++frame);
+        pad->touch({Touch::Move, 306, 200});
+        pad->update(mouse, ++frame);
+        pad->touch({Touch::Up, 306, 200});
+        pad->update(mouse, ++frame);
+        CHECK(mouse.left && mouse.left_at_x == 0 && mouse.x == 0);
+        for (int i = 0; i < 20; ++i) pad->update(mouse, ++frame);
+        CHECK(!mouse.left && mouse.x == 0);
+    }
+    {
+        // Twice the game's pixels to a screen pixel (a 1280-wide stage on the 640-wide screen): twice as far.
+        auto slide = [&](double scale) {
+            auto pad = make_keyboard("flash");
+            pad->set_pointer_scale(scale, scale);
+            mouse.x = mouse.y = 0;
+            pad->touch({Touch::Down, 200, 200});
+            pad->update(mouse, ++frame);
+            for (int x = 204; x <= 260; x += 4) {
+                pad->touch({Touch::Move, x, 200});
+                pad->update(mouse, ++frame);
+            }
+            pad->touch({Touch::Up, 260, 200});
+            pad->update(mouse, ++frame);
+            return mouse.x;
+        };
+        const int one = slide(1), two = slide(2);
+        CHECK(one >= 50 && one <= 80 && std::abs(two - 2 * one) <= 2);
+    }
 }
 
 // The sticks as buttons: the left stick is the D-pad by default, with a gap between press and release, diagonals,
@@ -1997,6 +2097,7 @@ int main() {
     test_canvas();
     test_keyboard();
     test_touch_pad();
+    test_touch_pad_feel();
     test_plus_canvas();
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;

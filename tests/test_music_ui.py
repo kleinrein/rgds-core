@@ -130,6 +130,15 @@ class MusicUITests(unittest.TestCase):
         (self.root / 'state').write_text('1 0 0 ""\nhome 5\n')
         report = self.run_ui(keys(300, 'A'), ('--home',), seconds=1)
         self.assertEqual((report['music_open'], report['music_view']), (1, 1))
+        # A paused song (one left from an earlier session) stays loaded, but Media opens on the library.
+        subprocess.run([str(ENGINE), 'send', '--run', str(self.root / 'data/music/run'), 'pause'], check=True)
+        time.sleep(.3)
+        self.assertEqual(self.engine_status()['status'], 'paused')
+        (self.root / 'state').write_text('1 0 0 ""\nhome 5\n')
+        report = self.run_ui(keys(300, 'A'), ('--home',), seconds=1)
+        self.assertEqual((report['music_open'], report['music_view']), (1, 0))
+        subprocess.run([str(ENGINE), 'send', '--run', str(self.root / 'data/music/run'), 'play'], check=True)
+        time.sleep(.3)
         # Shut, the player still shows in the status bar while the song plays.
         (self.root / 'state').write_text('1 0 0 ""\nhome 0\n')
         report = self.run_ui('', ('--home',), seconds=2)

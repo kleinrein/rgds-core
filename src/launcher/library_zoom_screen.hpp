@@ -71,6 +71,15 @@ void App::zoom_go(int level, Uint32 now) {
 
 // After either finger moved: start, follow or end the pinch.
 void App::zoom_pinch_step(bool changed, Uint32 now) {
+    if (settings.page == Page::Library && systems_menu && !picker_open) { // the Systems step: grid or carousel
+        if (changed && cross_pinch.both()) {
+            if (pointer_down) cancel_navigation();
+            systems_grid_finger = false;
+            systems_grid_pinch_base = preferences.systems_grid;
+            zoom_owned = true;
+        } else if (cross_pinch.both()) systems_grid_pinch(now);
+        return;
+    }
     if (changed && cross_pinch.both()) {
         if (!zoom_allowed()) return;
         if (pointer_down) cancel_navigation(); // the lower finger's tap or drag gives way to the pinch
@@ -98,13 +107,15 @@ void App::zoom_pinch_step(bool changed, Uint32 now) {
 
 void App::zoom_top_touch(int kind, int x, int y, Uint32 now) {
     last_activity = now;
+    // A pull down from the status bar brings the Control Center down; while it is down the upper screen is its.
+    if (cc_top_touch(kind, std::clamp(x, 0, 639), std::clamp(y, 0, 479), now)) return;
     // Snake steers from the upper screen too; on Home the battery hides the way into it.
     if (sn.open) {
         snake_top_touch(kind, std::clamp(x, 0, 639), std::clamp(y, 0, 479));
         return;
     }
     if (snake_secret_tap(kind, x, y, now)) return;
-    if (kind == 0 && !zoom_allowed()) return; // not followed: its moves and lift change nothing
+    if (kind == 0 && !zoom_allowed() && !systems_menu) return; // not followed: its moves and lift change nothing
     zoom_pinch_step(cross_pinch.touch(true, kind, std::clamp(x, 0, 639), std::clamp(y, 0, 479)), now);
 }
 
@@ -218,22 +229,24 @@ bool App::zoom_action(int code) {
 // A quiet button at the end of the title row: a tap steps to the next level and from the densest back to the
 // library. Its glyph is the wall it is on, four or nine, and follows a pinch as it goes.
 bool App::zoom_button_shown() {
-    return settings.page == Page::Library && !home_menu && !systems_menu && model.games.size() > 1 && !o.game_menu &&
-           !o.port_menu;
+    if (systems_menu) return settings.page == Page::Library && listed_systems.size() > 1;
+    return settings.page == Page::Library && !home_menu && model.games.size() > 1 && !o.game_menu && !o.port_menu;
 }
 
 void App::zoom_button(SDL_Renderer* r, int y, SDL_Rect bounds) {
     if (library_control_active(LibraryPress::Zoom, bounds))
         round_rect(r, bounds.x + 6, y + bounds.y + 6, bounds.w - 12, bounds.h - 12, 10, "focus");
     // The library at rest shows four, muted: the way to the walls. A wall shows its own grid in the accent.
-    const int n = std::max(2, 1 + int(std::lround(std::clamp(zoom.level, 0.0, double(LibraryZoom::deepest)))));
+    const bool on = systems_menu ? preferences.systems_grid > 0 : zoom.target > 0;
+    const int n = systems_menu ? std::max(2, 1 + preferences.systems_grid)
+                               : std::max(2, 1 + int(std::lround(std::clamp(zoom.level, 0.0, double(LibraryZoom::deepest)))));
     constexpr int side = 18, gap = 2;
     const int cell = (side - (n - 1) * gap) / n, span = n * cell + (n - 1) * gap;
     const int left = bounds.x + (bounds.w - span) / 2, top = y + bounds.y + (bounds.h - span) / 2;
     for (int row = 0; row < n; row++)
         for (int column = 0; column < n; column++)
             round_rect(r, left + column * (cell + gap), top + row * (cell + gap), cell, cell, n == 2 ? 2 : 1,
-                       zoom.target > 0 ? "accent" : "muted");
+                       on ? "accent" : "muted");
 }
 
 bool App::zoom_update(Uint32 now) {
@@ -506,14 +519,21 @@ void App::zoom_prepare() {
 // The wall, or the morph between two levels. False at level 0, where the library draws itself.
 bool App::zoom_render(SDL_Renderer* r, int y, bool prepass) {
     const size_t count = model.games.size();
+    if (prepass && !zoom.pinching && !zoom.animating && zoom_allowed()) zoom_sprites_warm(r);
     if (!zoom.shown() || home_menu || systems_menu || !count || zoom.level <= .0005) {
         if (zoom.shown() && !zoom.pinching && !zoom.animating && zoom.target == 0) zoom.reset();
         return false;
     }
     constexpr int deepest = LibraryZoom::deepest;
     const double clamped = std::clamp(zoom.level, 0.0, double(deepest));
-    const int lo = std::min(int(std::floor(clamped)), deepest - 1), hi = lo + 1;
-    const double f = clamped - lo;
+    int lo = std::min(int(std::floor(clamped)), deepest - 1), hi = lo + 1;
+    // A settle that skips a level (the header button from the densest wall back to the library) goes straight there,
+    // as the Systems step does, instead of passing through the wall between.
+    if (zoom.animating && std::abs(std::lround(zoom.from) - zoom.target) > 1) {
+        lo = int(std::min(std::lround(zoom.from), long(zoom.target)));
+        hi = int(std::max(std::lround(zoom.from), long(zoom.target)));
+    }
+    const double f = std::clamp((clamped - lo) / (hi - lo), 0.0, 1.0);
     // Past either end the whole wall gives a little, about the focus.
     const double past = zoom.level < 0         ? zoom.level
                         : zoom.level > deepest ? zoom.level - deepest
@@ -568,7 +588,7 @@ bool App::zoom_render(SDL_Renderer* r, int y, bool prepass) {
     for (size_t index : shown) {
         const double distance = std::hypot(double(int(index / size_t(grid.columns)) - focus_row),
                                            double(int(index % size_t(grid.columns)) - focus_column));
-        const double delay = std::min(1.0, distance / 7) * .35, t = std::clamp((f - delay) / (1 - .35), 0.0, 1.0),
+        const double delay = std::min(1.0, distance / 7) * .3, t = std::clamp((f - delay) / (1 - .3), 0.0, 1.0),
                      e = t * t * (3 - 2 * t);
         const SDL_Rect a = rect_at(lo, index), b = rect_at(hi, index);
         double x = a.x + (b.x - a.x) * e, top = a.y + (b.y - a.y) * e, size = a.w + (b.w - a.w) * e;
@@ -577,7 +597,7 @@ bool App::zoom_render(SDL_Renderer* r, int y, bool prepass) {
             top = fy + (top - fy) * scale;
             size *= scale;
         }
-        const double tile_level = lo + e;
+        const double tile_level = lo + e * (hi - lo);
         const bool cover = tile_level < 1 ? covers_at_rest : tile_level < 1.5;
         if (index == model.selected && preferences.animations) {
             // A newly picked tile pops: a quick swell and back, about its centre.
@@ -605,7 +625,7 @@ bool App::zoom_render(SDL_Renderer* r, int y, bool prepass) {
     SDL_Rect clip{0, y + ZoomWall::top - 8, 640, 480 - ZoomWall::top + 8};
     s.RenderSetClipRect(r, &clip);
     // The rail lingers as the zoom begins, then gives its room to the wall.
-    if (clamped < .35 && browse_layout() != 2) draw_rail(r, y, count, carousel.position, {0, 0, 0}, false);
+    if (lo == 0 && f < .35 && browse_layout() != 2) draw_rail(r, y, count, carousel.position, {0, 0, 0}, false);
     for (const auto& tile : placed) {
         if (!tile.sprite) {
             zoom_tile(r, tile.index, tile.box, tile.index == model.selected, tile.cover, tile.level);
@@ -640,7 +660,7 @@ bool App::zoom_render(SDL_Renderer* r, int y, bool prepass) {
     }
     s.RenderSetClipRect(r, nullptr);
     // A wall at rest that is taller than the screen has a scrollbar, as the list does.
-    if (clamped >= 1) {
+    if (clamped >= 1 && !zoom.animating) { // once a settle is over, as on the Systems step
         const int level = int(std::lround(clamped));
         const auto wall = ZoomWall::at(level);
         const int maximum = wall.maximum(count);
@@ -652,4 +672,34 @@ bool App::zoom_render(SDL_Renderer* r, int y, bool prepass) {
         }
     }
     return true;
+}
+
+// While the library or a wall rests, the tiles each other level would show around the game in focus, and the
+// library's own tiles at rest, are drawn to their textures ahead, a few a frame, as the Systems step does
+// (systems_sprites_warm). A zoom then copies textures from its first frame instead of drawing a few dozen tiles in
+// it and stalling as it starts.
+void App::zoom_sprites_warm(SDL_Renderer* r) {
+    const size_t count = model.games.size();
+    if (count < 2) return;
+    int budget = 4;
+    bool more = false;
+    auto warm = [&](size_t index, int size, bool cover, int level) {
+        if (!zoom_sprite(r, index, size, cover, level, budget)) more = true;
+    };
+    const int showing = zoom.target;
+    const size_t focus = zoom_focus();
+    for (int level = 0; level <= LibraryZoom::deepest; level++) {
+        if (level == showing) continue; // what is on screen is built as it is drawn
+        if (level == 0) {
+            if (browse_layout() == 2) continue; // the list's rows are drawn as rows, never from tile textures
+            const int first = int(std::floor(carousel.position)) - 4;
+            for (int i = std::max(0, first); i < std::min(int(count), first + 10); i++)
+                warm(size_t(i), zoom_rest_rect(size_t(i)).w, browse_layout() == 1, 0);
+            continue;
+        }
+        const auto wall = ZoomWall::at(level);
+        const int scroll = wall.centred(focus, count);
+        for (int i = wall.first(scroll); i < wall.last(scroll, count); i++) warm(size_t(i), wall.tile, level == 1, level);
+    }
+    if (more) dirty = true; // one more frame for the rest; nothing more is drawn once all are there
 }

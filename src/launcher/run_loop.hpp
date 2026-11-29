@@ -141,6 +141,7 @@ int App::run() {
             haptics.close(); // the game's own rumble needs the pad's effect slots
             ui_trace.mark(UiTrace::Playing, rendered_frames, uint32_t(settings.page));
             poll_launch(0);
+            nearby_sync(s.GetTicks()); // friends still see what we play; waves wait for the return
             if (launch_phase == LaunchPhase::Playing) wait_child_exit(launch_child, 1000);
             continue;
         }
@@ -379,7 +380,7 @@ int App::run() {
         bool list_animated = browser_list.update(now);
         // A wall gliding or settling is an animation: the loop keeps drawing instead of sleeping until the next
         // input, which held a flick to a few frames a second on the handheld.
-        const bool zoom_moving = zoom_update(now);
+        const bool grid_moving = systems_grid_update(now), zoom_moving = zoom_update(now) || grid_moving;
         if (zoom_moving) dirty = true;
         const bool shader_moving = settings.page == Page::ShaderPicker && shader_carousel.update(now);
         bool animated =
@@ -389,6 +390,8 @@ int App::run() {
             (settings.page == Page::ShaderPicker && shader_thumbs_pending);
         watch_notices();
         if (toasts_animating(now) || (!toasts.empty() && toasts.wait_ms(now) <= 1)) animated = true;
+        if (cc_update(now)) animated = true; // the Control Center's shade and sheets
+        cc_page_watch(animated || feedback_active);
         if (animated) dirty = true;
         if (hardware.charging && !drawn_status_stamp.empty() && int((now / 420) % 4) != drawn_charge_phase)
             dirty = true;
@@ -486,6 +489,9 @@ int App::run() {
         }
         album_poll();
         files_poll(now);
+        beam_poll(now);
+        nearby_sync(now);
+        if (nearby_animating(now)) dirty = true; // a friend's row fading in on Home
         album_share_poll(now);
         service_launcher_screenshot();
         if (shutter_active()) dirty = true; // the flash fades over the next frames
@@ -509,6 +515,9 @@ int App::run() {
                                     browser_motion.active() || (page_drag.active() && !page_drag.holding()) ||
                                     (preferences.animations && int32_t(micro_until - s.GetTicks()) > 0) ||
                                     sheet_leaving();
+        // Nothing moves: the shade's canvases may be drawn ahead in a frame no one watches (cc_rest_due).
+        if (!animated && !feedback_active && !motion_started && !dirty && cc_rest_due(s.GetTicks()))
+            cc_rest_armed = dirty = true;
         // An animation frame is due 16 ms after the last one began, not 16 ms after it was presented: a fixed 16
         // here woke the loop just past a vblank, so every frame of a view transition took two refreshes (~30 fps
         // on the RG DS Plus, RGDS_FRAME_LOG 2026-11-25: 6 ms of drawing, 50 ms of waiting a second per 18 frames).
@@ -596,7 +605,7 @@ int App::run() {
                << ",\"controls_preset\":" << std::quoted(edited_controls.preset) << ',';
         report << "\"system_configuration_loaded\":" << system_configuration_loaded
                << ",\"timezone\":" << std::quoted(system_preferences.timezone) << ',';
-        report << "\"systems_menu\":" << systems_menu << ",\"systems_selected\":" << systems_selected << ',';
+        report << "\"systems_menu\":" << systems_menu << ",\"systems_selected\":" << systems_selected << ",\"systems_grid\":" << (systems_grid() ? preferences.systems_grid : 0) << ',';
         report << "\"show_systems\":" << preferences.show_systems << ",\"shown_system\":" << std::quoted(shown_system)
                << ",\"listed_systems\":" << listed_systems.size() << ",\"launching_core\":" << launching_core
                << ",\"library_count\":" << model.games.size() << ",\"games_card\":" << games_card.has_value()
@@ -626,6 +635,27 @@ int App::run() {
                    << ",\"severity\":" << int(toasts.cards[i].severity)
                    << ",\"leaving\":" << (toasts.cards[i].left != 0) << '}';
         report << "],";
+        // The Control Center (control_center_screen.hpp): how far down, which sheet, the D-pad's item, the requests waiting.
+        report << "\"control_center\":{\"shown\":" << cc.shade.position() << ",\"down\":" << cc.shade.down()
+               << ",\"visible\":" << cc.shade.visible() << ",\"sheet\":" << int(cc.sheet)
+               << ",\"focus\":" << cc.focus.item << ",\"dark\":" << preferences.dark
+               << ",\"brightness\":" << system_preferences.brightness << ",\"volume\":" << hardware.volume_percent
+               << ",\"power\":" << system_preferences.power << ",\"haptics\":" << preferences.menu_haptics
+               << ",\"queued\":" << cc.ops.size() << ",\"page\":" << int(settings.page)
+               << ",\"page_draws\":" << cc_page_draws << ",\"layer_draws\":" << cc_layer_draws
+               << ",\"late_draws\":" << cc_late_draws << ",\"frames\":" << rendered_frames << "},";
+        // Beam (beam_screen.hpp): the sheet's view, its focus, who is nearby, what is picked and the helper's job.
+        report << "\"beam\":{\"view\":" << int(beam.shown) << ",\"focus\":" << cc.sheet_focus
+               << ",\"peers\":" << beam.status.peers.size() << ",\"visible\":" << beam.status.visible
+               << ",\"picked\":" << beam.picked.size() << ",\"games\":" << beam.order.size()
+               << ",\"job\":" << std::quoted(beam.status.job) << ",\"outcome\":" << std::quoted(beam.status.outcome)
+               << ",\"tile\":" << std::quoted(beam_tile_state()) << "},";
+        // Nearby (nearby_screen.hpp): the helper, who is here, friends kept and the befriend window.
+        report << "\"nearby\":{\"running\":" << nearby.status.running << ",\"visibility\":" << nearby_visibility()
+               << ",\"here\":" << nearby.status.here.size() << ",\"others\":" << nearby.status.others
+               << ",\"friends\":" << nearby.friends.size() << ",\"bump\":" << int(nearby.status.bump)
+               << ",\"code\":" << std::quoted(nearby.status.bump_code) << ",\"doing\":"
+               << std::quoted(nearby.status.here.empty() ? std::string() : nearby.status.here[0].doing) << "},";
         report << "\"visited_pages\":[";
         bool first_page = true;
         for (int page : visited_pages) {

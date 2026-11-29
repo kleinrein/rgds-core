@@ -9,7 +9,7 @@
 
 ![Home screen, the Nintendo 64 shelf and a kart game's pause board, captured on an RG DS](docs/images/screens.png)
 
-> **Early release.** RG DS OS 0.9.2 is the latest public image. The RG DS and the RG DS Plus are both fully supported, on the same card image. [What's new](https://github.com/kleinrein/rgds-core/releases/tag/v0.9.2)
+> **Early release.** RG DS CORE OS 0.9.2 is the latest public image. The RG DS and the RG DS Plus are both fully supported, on the same card image. [What's new](https://github.com/kleinrein/rgds-core/releases/tag/v0.9.2)
 
 ## Features
 
@@ -17,7 +17,6 @@
 
 - DSCore: 2x-5x 3D (heavy games can glitch or slow down), fast-forward and low input latency. [Engine](dscore/README.md)
 - Microphone (or simulated blowing), lid, DS language, name and birthday, Rumble Pak.
-- Local wireless between handhelds and with melonDS, and online play through Wiimmfi or WiiLink.
 - DSiWare (experimental).
 
 ### Two screens
@@ -25,7 +24,7 @@
 - Maps, HUDs, teams and battle panels on the bottom screen. [Games](docs/PLAY.md)
 - Touch keyboards and keypads for computers and consoles, a touch mouse for DOS.
 - Arcade vertical games across both panels, two-monitor cabinets, Game & Watch, Virtual Boy in 3D.
-- Game manuals (PDF or CBZ) beside the game, for systems other than DS.
+- Game manuals (PDF or CBZ) on the lower screen while you play, DS games too (not 3DS or Game & Watch). A ScreenScraper account downloads them.
 
 ### While you play
 
@@ -40,12 +39,14 @@
 
 | | |
 | --- | --- |
-| **Nintendo** | DS, DSiWare, 3DS (experimental), N64, SNES, NES and Famicom Disk System, GBA, Game Boy and Color, Virtual Boy, Game & Watch |
+| **Nintendo** | DS, DSiWare, 3DS, N64, SNES, NES and Famicom Disk System, GBA, Game Boy and Color, Virtual Boy, Game & Watch |
 | **Sega** | Dreamcast, Mega Drive, 32X, Mega-CD, Pico, Master System, Game Gear, SG-1000 |
 | **Sony** | PlayStation, PSP |
 | **Atari** | 2600, 5200, 7800, Lynx |
 | **Computers** | DOS, Amiga, Commodore 64, ZX Spectrum, Amstrad CPC, MSX |
 | **Handhelds and more** | PC Engine and CD, WonderSwan and Color, Neo Geo Pocket and Color, ColecoVision, Intellivision, arcade, PICO-8, ScummVM, Flash (with Flashpoint packs) |
+
+Heavy 3DS, PSP and Dreamcast games may not run optimally.
 
 ### Library
 
@@ -95,7 +96,7 @@
 
 ## Install
 
-1. Download **RG DS Flasher** for [Windows](https://github.com/kleinrein/rgds-core/releases/latest/download/RG-DS-Flasher-Windows.exe), [macOS](https://github.com/kleinrein/rgds-core/releases/latest/download/RG-DS-Flasher-macOS.zip) or [Linux](https://github.com/kleinrein/rgds-core/releases/latest/download/RG-DS-Flasher-Linux-x64) and open it. Put a spare microSD card (8 GB or more) in your computer, pick it and press Flash. It downloads the latest RG DS OS, writes it, checks it and ejects the card. It can also preset your language and Wi-Fi, keep saves from a BananaOS or stock card, and back up or restore a whole card. [More about the flasher](flasher/README.md)
+1. Download **RG DS Flasher** for [Windows](https://github.com/kleinrein/rgds-core/releases/latest/download/RG-DS-Flasher-Windows.exe), [macOS](https://github.com/kleinrein/rgds-core/releases/latest/download/RG-DS-Flasher-macOS.zip) or [Linux](https://github.com/kleinrein/rgds-core/releases/latest/download/RG-DS-Flasher-Linux-x64) and open it. Put a spare microSD card (8 GB or more) in your computer, pick it and press Flash. It downloads the latest CORE OS, writes it, checks it and ejects the card. It can also preset your language and Wi-Fi, keep saves from a BananaOS or stock card, and back up or restore a whole card. [More about the flasher](flasher/README.md)
 2. Put the card in (on the RG DS Plus, the first card slot) and power on. First boot sets up the rest of the card, then a short setup asks for your language, colour, name, Home and animations, DS or all systems, time and Wi-Fi, and shows how to add games. Every step can be skipped.
 3. Join Wi-Fi in Settings and turn on file sharing. Copy games into `roms/nds`, `roms/gba` and so on from a computer, over Wi-Fi, USB-C or as a USB drive.
 
@@ -147,7 +148,7 @@ RG DS Core stands on a lot of other people's work. Thank you all.
 DSperate itself builds on two emulators it learned from:
 
 - **DraStic** by Exophase, whose JIT and NEON rendering techniques DSperate reimplements from scratch. Exophase approved sharing the debug build those techniques were studied from.
-- **[melonDS](https://github.com/melonDS-emu/melonDS)**, the reference DSperate checks itself against, frame by frame and instruction by instruction. Its local wireless protocol lets an RG DS play with a melonDS user. Its DSi DSP programs and its copy of [teakra](https://github.com/wwylele/teakra) (with [FAAD2](https://github.com/knik0/faad2) for AAC) are how DSiWare's DSP sound runs here.
+- **[melonDS](https://github.com/melonDS-emu/melonDS)**, the reference DSperate checks itself against, frame by frame and instruction by instruction. Its DSi DSP programs and its copy of [teakra](https://github.com/wwylele/teakra) (with [FAAD2](https://github.com/knik0/faad2) for AAC) are how DSiWare's DSP sound runs here.
 
 **Other emulators**
 
@@ -158,7 +159,7 @@ DSperate itself builds on two emulators it learned from:
 
 **The system underneath**
 
-- [BananaLinux](https://github.com/JorreFog/BananaLinux) by JorreFog, whose RG DS board layer RG DS OS started from, and [ROCKNIX](https://github.com/ROCKNIX/distribution), whose kernel patches, panel and joypad drivers made the hardware work.
+- [BananaLinux](https://github.com/JorreFog/BananaLinux) by JorreFog, whose RG DS board layer CORE OS started from, and [ROCKNIX](https://github.com/ROCKNIX/distribution), whose kernel patches, panel and joypad drivers made the hardware work.
 - [Buildroot](https://buildroot.org/), the Linux kernel, [Mesa](https://mesa3d.org/)'s Panfrost and PanVK (with the [FristOneRR PanVK](https://github.com/FristOneRR-Admin/FristOneRR-Panvk-Source) tree), [SDL](https://www.libsdl.org/), [Samba](https://www.samba.org/), [libslirp](https://gitlab.freedesktop.org/slirp/libslirp), miniz, FFmpeg, libopenmpt, mpv and bluez-alsa with libopenaptx and libldac.
 - [PortMaster](https://portmaster.games/) and its port makers, for the hundreds of ports that run here.
 
@@ -184,7 +185,7 @@ Licences and exact versions are in [THIRD_PARTY.md](THIRD_PARTY.md).
 make preview        # launcher on your computer
 make test           # tests
 make package        # the release inside the image (needs the engine payloads)
-make image          # RG DS OS card image (Buildroot in a Lima VM)
+make image          # CORE OS card image (Buildroot in a Lima VM)
 make push           # the image into the handheld's other slot, over SSH
 make release        # card image, signed update and feed in dist/release-os/ (uploads nothing)
 ```

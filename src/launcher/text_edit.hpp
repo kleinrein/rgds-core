@@ -151,6 +151,7 @@ void App::finish_edit(bool commit) {
         edit_buffer.clear();
         s.StopTextInput();
         if (welcome_detour) welcome_detour_end();
+        else if (cc_after_password()) return; // the password was asked for from the Control Center's Wi-Fi list
         else settings.page = Page::Network;
         settings.focus = 1;
         dirty = true;

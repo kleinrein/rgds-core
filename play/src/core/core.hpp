@@ -127,6 +127,9 @@ public:
         return false;
     }
     virtual void set_pico_page(int page) { (void)page; }
+    // Writes the game's own saves now where the core keeps them itself (Flash's SharedObjects), before the player is
+    // parked behind Home. False: nothing of the kind.
+    virtual bool flush_saves() { return false; }
     // The screen of the memory unit (VMU) in the Dreamcast controller's first slot: 48 x 32 dots into dots (when not
     // null), 1 where a dot is dark. Returns when the game last drew it, 0 if it never has or the core has no hook.
     virtual uint64_t vmu_screen(uint8_t* dots) const {
@@ -147,6 +150,11 @@ public:
     virtual int disk_count() { return 0; }
     virtual int disk_index() { return 0; }
     virtual void set_disk(int index) { (void)index; }
+    // What the pad is to a machine that takes it several ways: a Spectrum's joystick interfaces (Kempston, Sinclair,
+    // Cursor), the Commodore 64's two ports. Their names, which is in use, another chosen (live). None: one way only.
+    virtual std::vector<std::string> joysticks() const { return {}; }
+    virtual int joystick() const { return 0; }
+    virtual void set_joystick(int index) { (void)index; }
     // How much of the last frame the cartridge's rumble motor was on, 0-1: Game
     // Boy rumble cartridges (MBC5), Game Boy Advance ones (Drill Dozer, WarioWare:
     // Twisted!). 0 for every other game, and always for a shadow.

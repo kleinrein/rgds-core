@@ -178,7 +178,8 @@ inline float music_glyph_distance(MusicGlyph glyph, float x, float y) {
         return d;
     }
     case MusicGlyph::Bluetooth:
-        return line(p, {{6.6f, 7.6f}, {17, 16.2f}, {12, 20.6f}, {12, 3.4f}, {17, 7.8f}, {6.6f, 16.4f}}, 1.8f);
+        // As heavy as the status bar's rune: at 1.8 it read thinner than every symbol beside it in the Control Center.
+        return line(p, {{6.6f, 7.6f}, {17, 16.2f}, {12, 20.6f}, {12, 3.4f}, {17, 7.8f}, {6.6f, 16.4f}}, 2.2f);
     case MusicGlyph::Headphones: {
         float d = std::max(std::fabs(circle(p, {12, 13}, 8)) - 1, p.y - 13);
         d = std::min(d, box(p, {4.6f, 16.4f}, {2.2f, 3.8f}, 1.5f));

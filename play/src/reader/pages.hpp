@@ -18,6 +18,8 @@ struct PageSource {
     bool raw_deflate = false;
     uint64_t size = 0;                         // a zip entry's size once inflated
     int width = 0, height = 0, components = 0; // Pixels
+    int bits = 8;                              // Pixels: bits a sample, below 8 only with a palette
+    std::vector<uint32_t> palette;             // Pixels: 256 colours the samples index, in read_page's order
     int rotate = 0;                            // degrees clockwise the page is turned (PDF /Rotate)
     std::string file;                          // a folder's picture: its own file
 };

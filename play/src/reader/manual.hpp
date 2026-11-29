@@ -27,7 +27,18 @@ public:
 // name), then manual.pdf / .cbz / manual/ in its library folder (`art_dir`, may be empty).
 std::vector<std::string> find_manuals(const std::string& rom, const std::string& art_dir);
 
+// The reader as both its hosts use it: RG DS Play's companion (a View) and, for DS games, RG DS's bridge, which
+// has no core to hand update() and steps it with tick().
+class Manual : public View, public Pinch {
+public:
+    // Once a frame: the glide in the page overview, the page chip's two seconds, a page the worker finished.
+    virtual void tick(uint64_t frame) = 0;
+    void update(Core&, uint64_t frame) final { tick(frame); }
+    // One name from both bases (View's and Pinch's).
+    bool fingers(const std::vector<std::pair<int, int>>& down) override = 0;
+};
+
 // The reader for `path`; the page each manual was left on is kept in `place_file` (may be empty).
-std::unique_ptr<View> make_manual(const std::string& path, const std::string& place_file);
+std::unique_ptr<Manual> make_manual(const std::string& path, const std::string& place_file);
 
 } // namespace play

@@ -308,6 +308,7 @@ DS screens	DS-Bildschirme
 DSCore 3D resolution	DSCore-3D-Auflösung
 DSCore: recommended. Fastest, with lid, stylus and 3D fixes and optional 2x–5x 3D.	DSCore: empfohlen. Am schnellsten, mit Korrekturen für Deckel, Stift und 3D sowie optionalem 2x–5x-3D.
 Drawing pad	Zeichenfeld
+Each game starts fresh	Jedes Spiel beginnt neu
 Edit	Ändern
 Edit search	Suche ändern
 Effects volume	Effektlautstärke
@@ -459,6 +460,7 @@ Left stick down	Linker Stick unten
 Left stick left	Linker Stick links
 Left stick right	Linker Stick rechts
 Left stick up	Linker Stick oben
+No mid-game saves	Kein Speichern mitten im Spiel
 Online play is off.	Online-Spiel ist aus.
 Online play is on with WiiLink WFC. Connect from the game's Nintendo WFC menu.	Online-Spiel ist an mit WiiLink WFC. Verbinde dich im Nintendo-WFC-Menü des Spiels.
 Online play is on with Wiimmfi. Connect from the game's Nintendo WFC menu.	Online-Spiel ist an mit Wiimmfi. Verbinde dich im Nintendo-WFC-Menü des Spiels.
@@ -471,10 +473,12 @@ Restarting the game to change online play…	Spiel startet neu, um das Online-Sp
 Restarting the game to change the microphone…	Spiel startet neu, um das Mikrofon zu ändern…
 Restarting the game to turn off local wireless…	Spiel startet neu, um lokalen Funk auszuschalten…
 Restarting the game to turn on local wireless…	Spiel startet neu, um lokalen Funk einzuschalten…
+Return home pauses it for later	Zum Startmenü pausiert es für später
 Right stick down	Rechter Stick unten
 Right stick left	Rechter Stick links
 Right stick right	Rechter Stick rechts
 Right stick up	Rechter Stick oben
+Save from the game's own menu	Im Menü des Spiels speichern
 Storyware	Bilderbuch
 The game reads its language when it starts	Das Spiel liest seine Sprache beim Start
 The game reads your nickname when it starts	Das Spiel liest deinen Spitznamen beim Start
@@ -2090,3 +2094,73 @@ Right hand	Rechte Hand
 Volume and brightness	Lautstärke und Helligkeit
 Local wireless starts the game fresh on both handhelds	Lokales WLAN startet das Spiel auf beiden Handhelds neu
 Applies when the game starts.	Gilt, wenn das Spiel startet.
+Manual	Anleitung
+Close manual	Anleitung zu
+Game paused while you read	Spiel pausiert, während du liest
+Game keeps running while you read	Spiel läuft weiter, während du liest
+Could not open the manual. Your game is unchanged.	Die Anleitung konnte nicht geöffnet werden. Dein Spiel ist unverändert.
+Manuals open here when a DS game runs with DSCore.	Anleitungen öffnen sich hier, wenn ein DS-Spiel mit DSCore läuft.
+Airplane mode	Flugmodus
+File sharing	Dateifreigabe
+USB transfer	USB-Übertragung
+Nothing playing	Es läuft nichts
+No devices found	Keine Geräte gefunden
+Press again to restart	Zum Neustarten erneut drücken
+Press again to power off	Zum Ausschalten erneut drücken
+No password needed: connect as Guest.	Kein Passwort nötig: als Gast verbinden.
+Starting games	Spielstart
+When a game starts	Wenn ein Spiel startet
+Save when you leave	Beim Verlassen speichern
+Ask each time	Jedes Mal fragen
+From the start	Von vorn
+Start over	Neu beginnen
+Every system without its own choice below	Alle Systeme ohne eigene Wahl unten
+Continue where you left off, start over, or ask	Weiterspielen, neu beginnen oder fragen
+Joystick	Joystick
+Port 1	Port 1
+Port 2	Port 2
+Continue where you left off, start over, or ask each time: for all games, or one system.	Weiterspielen, neu beginnen oder jedes Mal fragen: für alle Spiele oder ein System.
+Every system without a choice of its own below. Ask each time lets you pick when a game with a checkpoint starts.	Alle Systeme ohne eigene Wahl unten. Jedes Mal fragen lässt dich wählen, wenn ein Spiel mit Checkpoint startet.
+Keeps a checkpoint when you return home, so the game can continue later.	Behält einen Checkpoint, wenn du zum Startbildschirm gehst, damit das Spiel später weitergeht.
+This system's own choice. Default follows When a game starts.	Die eigene Wahl dieses Systems. Standard folgt Wenn ein Spiel startet.
+Nearby	In der Nähe
+Visible to	Sichtbar für
+Everyone	Alle
+Befriend a handheld	Mit einem Gerät befreunden
+Befriend {0}	Mit {0} befreunden
+Waiting for {0}	Warte auf {0}
+More than one handheld	Mehr als ein Gerät
+Looking for another RG DS	Suche ein anderes RG DS
+Not nearby	Nicht in der Nähe
+Wave	Winken
+Join in PictoChat	PictoChat beitreten
+Forget this friend	Diesen Freund vergessen
+Keep	Behalten
+Forget	Vergessen
+Forget {0}?	{0} vergessen?
+Check that both screens show the same code	Prüfe, ob beide Bildschirme denselben Code zeigen
+Waiting for the other handheld to say yes	Warte, bis das andere Gerät zustimmt
+More than one handheld is befriending at once. Cancel, then try again with just the two of you.	Mehr als ein Gerät will sich gleichzeitig befreunden. Brich ab und versuche es nur zu zweit erneut.
+Press Befriend a handheld on the other RG DS too. Both need to be on the same Wi-Fi.	Drücke auch auf dem anderen RG DS Mit einem Gerät befreunden. Beide müssen im selben WLAN sein.
+Nearby is off on this profile. The owner can allow wireless play for it.	In der Nähe ist für dieses Profil aus. Der Besitzer kann drahtloses Spielen dafür erlauben.
+Nearby is off. Turn it on to see your friends' RG DS when you are on the same Wi-Fi.	In der Nähe ist aus. Schalte es ein, um die RG DS deiner Freunde im selben WLAN zu sehen.
+Befriend another RG DS: both press Befriend a handheld while on the same Wi-Fi, then check the code.	Befreunde dich mit einem anderen RG DS: Beide drücken im selben WLAN Mit einem Gerät befreunden und prüfen den Code.
+Join a Wi-Fi network to see your friends nearby.	Verbinde dich mit einem WLAN, um deine Freunde in der Nähe zu sehen.
+None of your friends are nearby right now.	Gerade ist keiner deiner Freunde in der Nähe.
+Turn Nearby on first.	Schalte zuerst In der Nähe ein.
+Nearby is starting. Try again.	In der Nähe startet. Versuche es erneut.
+{0} waved	{0} hat gewinkt
+You waved at {0}	Du hast {0} zugewinkt
+You and {0} are friends now	Du und {0} seid jetzt befreundet
+{0} waved while you played	{0} hat gewinkt, während du gespielt hast
+Friends waved while you played	Freunde haben gewinkt, während du gespielt hast
+playing {0}	spielt {0}
+playing a game	spielt ein Spiel
+in PictoChat Room {0}	in PictoChat-Raum {0}
+away	weg
+on Home	im Home-Menü
+1 other nearby	1 weiteres Gerät in der Nähe
+{0} others nearby	{0} weitere in der Nähe
+Someone is in PictoChat Room {0}	Jemand ist in PictoChat-Raum {0}
+1 friend here	1 Freund hier
+{0} friends here	{0} Freunde hier

@@ -137,6 +137,9 @@ inline std::function<bool(int, RewindMoment&)> rewind_moment_handler;
 inline std::function<double()> rewind_rate_handler;
 inline std::function<bool(unsigned, int&, int&, int&, const uint32_t*&)> rewind_show_handler;
 inline std::function<bool(unsigned, bool)> rewind_jump_handler;
+// Manual reading (docs/MANUALS_PLAN.md in RG DS Core): 0 off; 1 both DS screens on the upper panel with the game
+// running, the lower panel left black for RG DS's reader; 2 the same with the game held.
+inline std::function<bool(int)> reading_handler;
 inline bool request_menu() {
   const char* control = std::getenv("RGDS_CONTROL_FILE");
   if (!control || !*control) {
@@ -312,4 +315,16 @@ extern "C" __attribute__((used, visibility("default"))) inline int rgds_rewind_j
                  rgds::rewind_safely([&] { return rgds::rewind_jump_handler(id, play != 0); }, false)
              ? 1
              : 0;
+}
+
+// Manual reading (the reading_handler notes above), called by RGDS on the SDL/emulation thread between emulated
+// frames. 0 when it cannot apply (a mode out of range, or not two windows).
+extern "C" __attribute__((used, visibility("default"))) inline int rgds_set_reading(int mode) {
+  if (mode < 0 || mode > 2 || !rgds::reading_handler) return 0;
+  try {
+    return rgds::reading_handler(mode) ? 1 : 0;
+  } catch (const std::exception& e) {
+    std::fprintf(stderr, "RG DS manual reading: %s\n", e.what());
+    return 0;
+  }
 }

@@ -517,6 +517,7 @@ static bool quiet_settings_top(Page page) {
     case Page::Controls:
     case Page::GameOptions:
     case Page::SystemDefaults:
+    case Page::StartingGames:
     case Page::Graphics:
     case Page::PlayGraphics:
     case Page::EmulatorOptions:
@@ -527,6 +528,7 @@ static bool quiet_settings_top(Page page) {
 }
 
 std::string App::top_signature(Uint32 now) {
+    if (cc.shade.visible()) return {}; // the Control Center's glance: the clock, the song and the shade's own motion
     const bool quiet_settings = quiet_settings_top(settings.page);
     if ((settings.page != Page::Library && !quiet_settings) || chat_open || music_open || vt.open || sn.open || o.game_menu || probe ||
         launching || embedded_menu || (o.boot_startup && !library_ready) || now - top_drawn_at >= 2000 ||

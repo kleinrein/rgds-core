@@ -50,7 +50,9 @@ Root, top to bottom (section ids in brackets):
 - **Groups inside pages:**
   - Library: *Games* (Scan for games, Systems, Games opens, Browser layout) ·
     *Per system* (System defaults, Default shader, Artwork sources) · *Saves*
-    (Auto-load state, Auto-save on exit, Back up all saves) · RetroAchievements
+    (Starting games, Back up all saves; Starting games replaced Auto-load state
+    and Auto-save on exit 2026-11-29: one choice for all games, one per system,
+    and Save when you leave) · RetroAchievements
     on its own after a plain gap (added 2026-11-19, last so no row moved; it
     opens a page with the switch and the account).
   - Power: *Battery* (Power mode, Battery percentage) · *Sleep* (Sleep on lid
@@ -99,6 +101,8 @@ macOS all lead with search).
 - **Quick settings.** Brightness, volume, Wi-Fi, Bluetooth and power mode one
   press from Home and the in-game menu (PS5 Control Center). With that in
   place, the tree can be for rare changes.
+  *Launcher side done 2026-11-28:* the Control Center (DEVELOPMENT.md); the in-game
+  menu still has none.
 - **Default shader.** Library › Default shader and System defaults › Shader
   overlap. Folding the first into System defaults as an "All systems" entry
   would leave one place, but it changes saved files, so it waits.

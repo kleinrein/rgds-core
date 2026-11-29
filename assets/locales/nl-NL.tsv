@@ -308,6 +308,7 @@ DS screens	DS-schermen
 DSCore 3D resolution	DSCore 3D-resolutie
 DSCore: recommended. Fastest, with lid, stylus and 3D fixes and optional 2x–5x 3D.	DSCore: aanbevolen. Het snelst, met fixes voor klep, stylus en 3D en optionele 2x–5x 3D.
 Drawing pad	Tekenblok
+Each game starts fresh	Elk spel begint opnieuw
 Edit	Wijzig
 Edit search	Zoekopdracht bewerken
 Effects volume	Effectvolume
@@ -459,6 +460,7 @@ Left stick down	Linkerstick omlaag
 Left stick left	Linkerstick links
 Left stick right	Linkerstick rechts
 Left stick up	Linkerstick omhoog
+No mid-game saves	Geen opslaan tijdens het spel
 Online play is off.	Online spelen staat uit.
 Online play is on with WiiLink WFC. Connect from the game's Nintendo WFC menu.	Online spelen staat aan met WiiLink WFC. Verbind via het Nintendo WFC-menu van de game.
 Online play is on with Wiimmfi. Connect from the game's Nintendo WFC menu.	Online spelen staat aan met Wiimmfi. Verbind via het Nintendo WFC-menu van de game.
@@ -471,10 +473,12 @@ Restarting the game to change online play…	De game herstart om online spelen t
 Restarting the game to change the microphone…	De game herstart om de microfoon te wijzigen…
 Restarting the game to turn off local wireless…	De game herstart om lokaal draadloos uit te zetten…
 Restarting the game to turn on local wireless…	De game herstart om lokaal draadloos aan te zetten…
+Return home pauses it for later	Naar het startscherm pauzeert het
 Right stick down	Rechterstick omlaag
 Right stick left	Rechterstick links
 Right stick right	Rechterstick rechts
 Right stick up	Rechterstick omhoog
+Save from the game's own menu	Opslaan via het menu van het spel
 Storyware	Verhalenboek
 The game reads its language when it starts	De game leest zijn taal bij het starten
 The game reads your nickname when it starts	De game leest je naam bij het starten
@@ -2090,3 +2094,73 @@ Right hand	Rechterhand
 Volume and brightness	Volume en helderheid
 Local wireless starts the game fresh on both handhelds	Lokaal draadloos start het spel opnieuw op beide handhelds
 Applies when the game starts.	Geldt wanneer het spel start.
+Manual	Handleiding
+Close manual	Boekje sluiten
+Game paused while you read	Spel gepauzeerd terwijl je leest
+Game keeps running while you read	Spel loopt door terwijl je leest
+Could not open the manual. Your game is unchanged.	Kan de handleiding niet openen. Je spel is niet veranderd.
+Manuals open here when a DS game runs with DSCore.	Handleidingen openen hier als een DS-spel met DSCore draait.
+Airplane mode	Vliegtuigmodus
+File sharing	Bestandsdeling
+USB transfer	USB-overdracht
+Nothing playing	Er speelt niets
+No devices found	Geen apparaten gevonden
+Press again to restart	Druk nogmaals om opnieuw te starten
+Press again to power off	Druk nogmaals om uit te schakelen
+No password needed: connect as Guest.	Geen wachtwoord nodig: verbind als gast.
+Starting games	Games starten
+When a game starts	Als een game start
+Save when you leave	Opslaan bij verlaten
+Ask each time	Elke keer vragen
+From the start	Vanaf het begin
+Start over	Opnieuw beginnen
+Every system without its own choice below	Alle systemen zonder eigen keuze hieronder
+Continue where you left off, start over, or ask	Verder waar je was, opnieuw beginnen of vragen
+Joystick	Joystick
+Port 1	Poort 1
+Port 2	Poort 2
+Continue where you left off, start over, or ask each time: for all games, or one system.	Verder waar je was, opnieuw beginnen of elke keer vragen: voor alle games of één systeem.
+Every system without a choice of its own below. Ask each time lets you pick when a game with a checkpoint starts.	Alle systemen zonder eigen keuze hieronder. Elke keer vragen laat je kiezen als een game met een checkpoint start.
+Keeps a checkpoint when you return home, so the game can continue later.	Bewaart een checkpoint als je naar het beginscherm gaat, zodat de game later verder kan.
+This system's own choice. Default follows When a game starts.	De eigen keuze van dit systeem. Standaard volgt Als een game start.
+Nearby	In de buurt
+Visible to	Zichtbaar voor
+Everyone	Iedereen
+Befriend a handheld	Bevriend raken met een console
+Befriend {0}	Bevriend raken met {0}
+Waiting for {0}	Wachten op {0}
+More than one handheld	Meer dan één console
+Looking for another RG DS	Zoeken naar een andere RG DS
+Not nearby	Niet in de buurt
+Wave	Zwaaien
+Join in PictoChat	Meedoen in PictoChat
+Forget this friend	Deze vriend vergeten
+Keep	Houden
+Forget	Vergeten
+Forget {0}?	{0} vergeten?
+Check that both screens show the same code	Controleer of beide schermen dezelfde code tonen
+Waiting for the other handheld to say yes	Wachten tot de andere console ja zegt
+More than one handheld is befriending at once. Cancel, then try again with just the two of you.	Meer dan één console probeert tegelijk bevriend te raken. Annuleer en probeer het opnieuw met alleen jullie twee.
+Press Befriend a handheld on the other RG DS too. Both need to be on the same Wi-Fi.	Druk ook op de andere RG DS op Bevriend raken met een console. Beide moeten op hetzelfde wifi zitten.
+Nearby is off on this profile. The owner can allow wireless play for it.	In de buurt staat uit op dit profiel. De eigenaar kan draadloos spelen ervoor toestaan.
+Nearby is off. Turn it on to see your friends' RG DS when you are on the same Wi-Fi.	In de buurt staat uit. Zet het aan om de RG DS van je vrienden te zien als jullie op hetzelfde wifi zitten.
+Befriend another RG DS: both press Befriend a handheld while on the same Wi-Fi, then check the code.	Raak bevriend met een andere RG DS: druk allebei op Bevriend raken met een console op hetzelfde wifi en controleer de code.
+Join a Wi-Fi network to see your friends nearby.	Maak verbinding met een wifinetwerk om je vrienden in de buurt te zien.
+None of your friends are nearby right now.	Geen van je vrienden is nu in de buurt.
+Turn Nearby on first.	Zet eerst In de buurt aan.
+Nearby is starting. Try again.	In de buurt start. Probeer het opnieuw.
+{0} waved	{0} zwaaide
+You waved at {0}	Je zwaaide naar {0}
+You and {0} are friends now	Jij en {0} zijn nu vrienden
+{0} waved while you played	{0} zwaaide terwijl je speelde
+Friends waved while you played	Vrienden zwaaiden terwijl je speelde
+playing {0}	speelt {0}
+playing a game	speelt een spel
+in PictoChat Room {0}	in PictoChat-kamer {0}
+away	weg
+on Home	op Home
+1 other nearby	1 ander in de buurt
+{0} others nearby	{0} anderen in de buurt
+Someone is in PictoChat Room {0}	Iemand is in PictoChat-kamer {0}
+1 friend here	1 vriend hier
+{0} friends here	{0} vrienden hier

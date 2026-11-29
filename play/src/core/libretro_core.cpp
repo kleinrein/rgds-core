@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <chrono>
 #include <array>
+#include <atomic>
 #include <cctype>
 #include <cstdarg>
 #include <cstdio>
@@ -345,6 +346,7 @@ public:
         cpc_cancel_autorun_ = reinterpret_cast<void (*)()>(dlsym(lib_, "retro_rgds_cancel_autorun"));
         // The Dreamcast VMU's screen (libretro-flycast 0001).
         vmu_ = reinterpret_cast<unsigned long long (*)(unsigned, unsigned char*)>(dlsym(lib_, "retro_rgds_vmu"));
+        flush_saves_ = reinterpret_cast<void (*)()>(dlsym(lib_, "retro_rgds_flush_saves"));
         // Optional: a core without cheats just lists none.
         retro_cheat_reset_ = reinterpret_cast<decltype(retro_cheat_reset_)>(dlsym(lib_, "retro_cheat_reset"));
         retro_cheat_set_ = reinterpret_cast<decltype(retro_cheat_set_)>(dlsym(lib_, "retro_cheat_set"));
@@ -382,6 +384,7 @@ public:
         zx_tape_game_ = system == "zx" && (lower_extension(rom_path) == ".tzx" || lower_extension(rom_path) == ".tap");
         zx_tape_seen_ = zx_past_loader_ = false;
         c64_resumed_ = false;
+        dos_game_ = false;
         zx_quiet_frames_ = 0;
         if (system == "n64") {
             // GLideN64 at the N64's own 320 x 240 (a quarter of the drawing and the read-back of 640 x 480; the panel
@@ -397,9 +400,13 @@ public:
                           {"mupen64plus-43screensize", "320x240"}};
         }
         if (system == "scummvm") {
-            // Software drawing (the player's picture path), a finger as the pointer: tap to click, hold for the right
-            // button. These adventures are played by touch.
-            variables_ = {{"scummvm_pointer_device", "pointer"},
+            // Software drawing (the player's picture path) and a mouse, as Flash and DOS have: the second screen's
+            // touch pad moves it as a laptop's does, and a finger on the picture puts the cursor there and holds the
+            // left button until it lifts (scumm_mouse). ScummVM's own pointer mode clicked only when the finger lifted,
+            // took a held finger for the right button and moved the cursor only under a finger, so nothing could be
+            // pointed at from the pad.
+            variables_ = {{"scummvm_pointer_device", "mouse"},
+                          {"scummvm_mouse_speed", "1.0"},
                           {"scummvm_video_hw_acceleration", "disabled"},
                           // A and B click like the finger's tap and hold, X the game's own menu, Y skips a scene, L a
                           // line of speech, R pauses. Start is ScummVM's menu (saving, loading, quitting).
@@ -527,7 +534,14 @@ public:
         // menus and text follow. A is the pad's B (the lower, left button, as on the Pocket), B its A, Option Start.
         if (system == "ngp") variables_ = {{"ngp_language", "english"}};
         if (system == "amiga") {
-            variables_ = {{"puae_analogmouse", "right"}, {"puae_mapper_select", "---"}};
+            // The borders cropped away as each game draws its screen (a PAL game's 320 x 256), in low resolution
+            // until a game draws in high (then twice as wide, its lines doubled by deepen): the game as large as
+            // the panel takes it instead of a 720-wide frame with its border, shown at half height.
+            variables_ = {{"puae_analogmouse", "right"},
+                          {"puae_mapper_select", "---"},
+                          {"puae_video_resolution", "auto-lores"},
+                          {"puae_crop", "auto"},
+                          {"puae_crop_mode", "both"}};
             const bool kickstart = has_kickstart(system_dir);
             if (!kickstart) variables_["puae_kickstart"] = "aros";
         }
@@ -691,6 +705,11 @@ public:
         return true;
     }
     uint64_t vmu_screen(uint8_t* dots) const override { return vmu_ ? vmu_(0, dots) : 0; }
+    bool flush_saves() override {
+        if (!flush_saves_ || !loaded_) return false;
+        flush_saves_();
+        return true;
+    }
     bool set_pico_pen(int x, int y, bool down, bool storyware) override {
         if (system_ != "pico" || !pico_pen_) return false;
         pico_pen_(x, y, down ? 1 : 0, storyware ? 1 : 0);
@@ -750,6 +769,7 @@ public:
         pad_dx_ = int16_t(std::clamp(pad_pending_x_, -32767, 32767)),
         pad_dy_ = int16_t(std::clamp(pad_pending_y_, -32767, 32767));
         pad_pending_x_ = pad_pending_y_ = 0;
+        if (system_ == "scummvm") scumm_mouse();
         trigger_now_ = trigger_frames_ > 0 || aim_down_;
         if (trigger_frames_ > 0) --trigger_frames_;
         rumble_ = 0;
@@ -781,9 +801,19 @@ public:
             g_gl->end();
         } else {
             retro_run_();
-            // VICE takes a state only once it has run: one given before its first frame is lost, and with it the
-            // autostart, leaving BASIC's READY.
-            if (!pending_state_.empty()) {
+            // DOSBox Pure's resume point, once DOSBox says a program of the game runs (its start menu's choice or the
+            // game's own auto start): the whole machine comes back, the game where it was left.
+            if (system_ == "dos" && !pending_state_.empty()) {
+                if (dos_game_) {
+                    if (retro_unserialize_(pending_state_.data(), pending_state_.size()))
+                        std::fprintf(stderr, "play: state loaded at frame %llu, the DOS game running\n",
+                                     (unsigned long long)frames_ + 1);
+                    else std::fputs("play: the saved state could not be loaded\n", stderr);
+                    pending_state_.clear();
+                }
+            } else if (!pending_state_.empty()) {
+                // VICE takes a state only once it has run: one given before its first frame is lost, and with it
+                // the autostart, leaving BASIC's READY.
                 if (retro_unserialize_(pending_state_.data(), pending_state_.size())) {
                     c64_resumed_ = true;
                     if (pending_disk_ >= 0 && pending_disk_ != disk_index()) set_disk(pending_disk_);
@@ -937,6 +967,13 @@ public:
             pending_state_ = in, pending_disk_ = disk;
             return true;
         }
+        // DOSBox Pure takes a state only while DOS runs a program of the game's (not its own start menu or prompt):
+        // one given at boot, the resume point, was refused every time. It waits for the game to start, as below.
+        if (loaded_ && system_ == "dos" && !dos_game_) {
+            pending_state_ = in;
+            std::fputs("play: the state waits for the DOS game to start\n", stderr);
+            return true;
+        }
         // A Spectrum tape game: the machine as it is, to come back to if the state turns out to hold BASIC waiting
         // for a command and no game (zx_at_prompt): the tape then loads from its start instead.
         std::vector<uint8_t> before;
@@ -963,6 +1000,8 @@ public:
         return ok;
     }
     bool still_loading() const override {
+        // DOSBox Pure keeps no state of its start menu or prompt: the last checkpoint stays until the game runs.
+        if (system_ == "dos") return !pending_state_.empty() || !dos_game_;
         if (system_ == "c64") return !pending_state_.empty() || (!c64_resumed_ && frames_ < c64_autostart_frames);
         // The CPC typing its autorun command, which Caprice32's states don't hold (a tape's place they do: 0001).
         if (system_ == "cpc") return cpc_loading_ && cpc_loading_();
@@ -1027,7 +1066,7 @@ public:
     void set_mouse_cursor(int x, int y) override { cursor_x_ = x, cursor_y_ = y; }
     // DOS's and Flash's mouse from the second screen's touch pad (core.hpp).
     bool move_pad_mouse(int dx, int dy, bool left, bool right) override {
-        if (!loaded_ || (system_ != "dos" && system_ != "flash")) return false;
+        if (!loaded_ || (system_ != "dos" && system_ != "flash" && system_ != "scummvm")) return false;
         pad_pending_x_ += dx, pad_pending_y_ += dy;
         pad_left_ = left, pad_right_ = right;
         return true;
@@ -1036,10 +1075,35 @@ public:
         switch (id) {
         case RETRO_DEVICE_ID_MOUSE_X: return pad_dx_;
         case RETRO_DEVICE_ID_MOUSE_Y: return pad_dy_;
-        case RETRO_DEVICE_ID_MOUSE_LEFT: return pad_left_ ? 1 : 0;
+        case RETRO_DEVICE_ID_MOUSE_LEFT: return (system_ == "scummvm" ? scumm_left_ : pad_left_) ? 1 : 0;
         case RETRO_DEVICE_ID_MOUSE_RIGHT: return pad_right_ ? 1 : 0;
         default: return 0;
         }
+    }
+    // ScummVM's mouse: the pad's motion, or a finger on the picture. ScummVM counts the mouse a pixel a count and
+    // stops it at the screen's edges, and a game may move the cursor itself, so where it is is known only after it
+    // has been pushed into the top left corner: a finger that lands sends it there first (one frame), then to the
+    // finger, and the left button is held from the next frame until the finger lifts. While it stays down the cursor
+    // follows it from that known place.
+    void scumm_mouse() {
+        const bool finger = aim_down_ && aim_x_ >= 0 && aim_y_ >= 0;
+        const int w = std::max(1, fw_), h = std::max(1, fh_);
+        int dx = pad_dx_, dy = pad_dy_;
+        if (finger && scumm_phase_ == 0) {
+            dx = dy = -0x4000; // into the corner
+            scumm_x_ = scumm_y_ = 0;
+            scumm_phase_ = 1;
+        } else if (finger) {
+            const int x = std::clamp(aim_x_, 0, w - 1), y = std::clamp(aim_y_, 0, h - 1);
+            dx = x - scumm_x_, dy = y - scumm_y_;
+            scumm_x_ = x, scumm_y_ = y;
+            scumm_phase_ = scumm_phase_ == 1 ? 2 : 3; // the button from the frame after the cursor got there
+        } else {
+            scumm_phase_ = 0;
+            scumm_x_ = std::clamp(scumm_x_ + dx, 0, w - 1), scumm_y_ = std::clamp(scumm_y_ + dy, 0, h - 1);
+        }
+        pad_dx_ = int16_t(std::clamp(dx, -32767, 32767)), pad_dy_ = int16_t(std::clamp(dy, -32767, 32767));
+        scumm_left_ = pad_left_ || scumm_phase_ == 3;
     }
     // This frame's motion and buttons: toward the finger (or where the D-pad nudged it), the left button held only
     // once the cursor is there, so touching down doesn't draw a line from where the cursor was.
@@ -1095,6 +1159,33 @@ public:
 
     int disk_count() override { return disk_.get_num_images ? int(disk_.get_num_images()) : 0; }
     int disk_index() override { return disk_.get_image_index ? int(disk_.get_image_index()) : 0; }
+    std::vector<std::string> joysticks() const override {
+        if (system_ == "c64") return {"Port 1", "Port 2"};
+        std::vector<std::string> names;
+        for (const auto& j : zx_joysticks_) names.push_back(j.first);
+        return names;
+    }
+    int joystick() const override {
+        if (system_ == "c64") {
+            const auto it = variables_.find("vice_joyport");
+            return it != variables_.end() && it->second == "1" ? 0 : 1; // VICE's own default: port 2
+        }
+        for (size_t i = 0; i < zx_joysticks_.size(); ++i)
+            if (zx_joysticks_[i].second == joypad_) return int(i);
+        return 0;
+    }
+    void set_joystick(int index) override {
+        if (system_ == "c64") {
+            // Read at VICE's next frame (GET_VARIABLE_UPDATE). A name forcing a port ("(j1)") keeps it.
+            variables_["vice_joyport"] = index == 0 ? "1" : "2";
+            variables_updated_ = true;
+            return;
+        }
+        if (index < 0 || index >= int(zx_joysticks_.size())) return;
+        joypad_ = zx_joysticks_[size_t(index)].second;
+        // Fuse takes the interface at its next frame, without a reset (the pad is a port device, not a peripheral).
+        if (loaded_ && !mouse_) retro_set_controller_port_device_(0, joypad_);
+    }
     void set_disk(int index) override {
         if (index < 0 || index >= disk_count() || !disk_.set_eject_state || !disk_.set_image_index) return;
         disk_.set_eject_state(true);
@@ -1171,6 +1262,7 @@ private:
         zx_cpu_ = nullptr;
         cpc_loading_ = nullptr;
         cpc_cancel_autorun_ = nullptr;
+        flush_saves_ = nullptr;
         if (!bus_path_.empty()) std::remove(bus_path_.c_str());
         bus_path_.clear();
         bus_.clear();
@@ -1458,7 +1550,8 @@ private:
             return g_active->lightgun(id);
         if (g_active && port == 0 && g_active->mouse_ && (device & 0xFF) == RETRO_DEVICE_MOUSE)
             return g_active->mouse(id);
-        if (g_active && port == 0 && (g_active->system_ == "dos" || g_active->system_ == "flash") &&
+        if (g_active && port == 0 &&
+            (g_active->system_ == "dos" || g_active->system_ == "flash" || g_active->system_ == "scummvm") &&
             (device & 0xFF) == RETRO_DEVICE_MOUSE)
             return g_active->pad_mouse(id);
         // Whichever port the core keeps its keyboard on (Fuse: the third).
@@ -1521,9 +1614,20 @@ private:
         if (level < RETRO_LOG_INFO) return;
         va_list args;
         va_start(args, fmt);
-        std::fputs("play: core: ", stderr);
-        std::vfprintf(stderr, fmt, args);
+        char line[4096];
+        std::vsnprintf(line, sizeof line, fmt, args);
         va_end(args);
+        // DOSBox Pure names the program DOS runs whenever it changes, from its emulation thread: DOSBOX is its
+        // prompt and PUREMENU its start menu, anything else the game (as its own dbp_game_running).
+        static constexpr char status[] = "[DOSBOX STATUS] Program: ";
+        if (g_active && g_active->system_ == "dos" && std::strncmp(line, status, sizeof status - 1) == 0) {
+            const char* name = line + sizeof status - 1;
+            const char* end = std::strstr(name, " - ");
+            const std::string program(name, end ? size_t(end - name) : std::strlen(name));
+            g_active->dos_game_ = program != "DOSBOX" && program != "PUREMENU";
+        }
+        std::fputs("play: core: ", stderr);
+        std::fputs(line, stderr);
     }
     static uintptr_t hw_framebuffer_cb() { return g_active ? g_active->fbo_ : 0; }
     static retro_proc_address_t hw_proc_cb(const char* name) {
@@ -1569,7 +1673,10 @@ private:
             v->value = it == variables_.end() ? nullptr : it->second.c_str();
             return it != variables_.end();
         }
-        case RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE: *static_cast<bool*>(data) = false; return true;
+        case RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE:
+            // Only an option the player changes while the game runs (the C64's joystick port).
+            *static_cast<bool*>(data) = g_active && std::exchange(g_active->variables_updated_, false);
+            return true;
         // The core's options stay at the defaults it declares, as RetroArch answers them through GET_VARIABLE (a
         // core can't rely on an unset option: mupen64plus's texture cache size is then 0 and GLideN64 corrupts its
         // heap). What the player set itself (open()) wins.
@@ -1607,11 +1714,19 @@ private:
             // The pad as the system's own joystick where the core offers several: a Spectrum's Kempston, the
             // interface most of its games read (Fuse's first port is otherwise the cursor keys).
             const auto* port = static_cast<const retro_controller_info*>(data);
+            // The Spectrum's others are offered on the keyboard screen (joysticks()): Sinclair and Cursor, which games
+            // without Kempston read as keys. Not the Fuller box, a peripheral Fuse resets the machine to plug in.
             const char* wanted = system_ == "zx" ? "Kempston Joystick" : nullptr;
-            if (wanted && port && port->types)
+            if (wanted && port && port->types) {
+                zx_joysticks_.clear();
+                for (const char* name : {"Kempston", "Sinclair 1", "Sinclair 2", "Cursor"})
+                    for (unsigned i = 0; i < port->num_types; ++i)
+                        if (port->types[i].desc && std::string(port->types[i].desc) == std::string(name) + " Joystick")
+                            zx_joysticks_.emplace_back(name, port->types[i].id);
                 for (unsigned i = 0; i < port->num_types; ++i)
                     if (port->types[i].desc && std::strcmp(port->types[i].desc, wanted) == 0)
                         joypad_ = port->types[i].id;
+            }
             return true;
         }
         case RETRO_ENVIRONMENT_SET_MEMORY_MAPS: {
@@ -1704,6 +1819,7 @@ private:
             return;
         }
         if (rotation_) return rotated(src, w, h, pitch);
+        if (widen(w, h) != 1 || deepen(w, h) != 1) return stretched(src, w, h, pitch);
         resize(static_cast<int>(w), static_cast<int>(h));
         for (unsigned y = 0; y < h; ++y) convert_row(src + y * pitch, frame_.data() + static_cast<size_t>(y) * fw_, w);
     }
@@ -1725,7 +1841,28 @@ private:
         }
     }
     // The picture's size for a frame of w x h, turned as the core asked.
-    void resize_turned(int w, int h) { rotation_ & 1 ? resize(h, w) : resize(w, h); }
+    void resize_turned(int w, int h) {
+        if (rotation_ & 1) return resize(h, w);
+        resize(w * widen(w, h), h * deepen(w, h));
+    }
+    // Machines whose pixels were never square, given the shape their screens had, since the player shows square ones:
+    // the Atari 2600's 160 clocks across a television (its 160 x 210 a narrow strip otherwise, a quarter of the panel),
+    // and an Amiga picture in high resolution on single lines (640 x 256, half as tall as it looked).
+    int widen(unsigned w, unsigned) const { return system_ == "atari" && w > 0 && w < 256 ? 2 : 1; }
+    int deepen(unsigned w, unsigned h) const { return system_ == "amiga" && h > 0 && w >= h * 2 ? 2 : 1; }
+    void stretched(const uint8_t* src, unsigned w, unsigned h, size_t pitch) {
+        const int kx = widen(w, h), ky = deepen(w, h);
+        resize(static_cast<int>(w) * kx, static_cast<int>(h) * ky);
+        row_.resize(w);
+        for (unsigned y = 0; y < h; ++y) {
+            convert_row(src + y * pitch, row_.data(), w);
+            uint32_t* dst = frame_.data() + static_cast<size_t>(y) * ky * fw_;
+            if (kx == 1) std::copy_n(row_.data(), w, dst);
+            else
+                for (unsigned x = 0; x < w; ++x) dst[2 * x] = dst[2 * x + 1] = row_[x];
+            if (ky == 2) std::copy_n(dst, fw_, dst + fw_);
+        }
+    }
     void convert_row(const uint8_t* row, uint32_t* dst, unsigned w) const {
         if (pixel_format_ == RETRO_PIXEL_FORMAT_XRGB8888) {
             const auto* p = reinterpret_cast<const uint32_t*>(row);
@@ -1838,6 +1975,8 @@ private:
     bool zx_tape_game_ = false, zx_tape_seen_ = false, zx_past_loader_ = false;
     int zx_quiet_frames_ = 0;
     unsigned joypad_ = RETRO_DEVICE_JOYPAD; // the first port's device (SET_CONTROLLER_INFO)
+    std::vector<std::pair<std::string, unsigned>> zx_joysticks_; // Fuse's joystick interfaces: name, device id
+    bool variables_updated_ = false;                             // an option changed live (GET_VARIABLE_UPDATE)
     std::array<bool, RETROK_LAST> keys_{};
     retro_disk_control_callback disk_{};
     retro_keyboard_event_t keyboard_event_ = nullptr; // VICE hears its keys, Fuse reads them
@@ -1852,6 +1991,7 @@ private:
     bool (*cpc_loading_)() = nullptr;
     void (*cpc_cancel_autorun_)() = nullptr;
     unsigned long long (*vmu_)(unsigned, unsigned char*) = nullptr;
+    void (*flush_saves_)() = nullptr;
     void (*pico_pen_)(int, int, int, int) = nullptr;
     int (*pico_page_)() = nullptr;
     void (*pico_set_page_)(int) = nullptr;
@@ -1863,6 +2003,9 @@ private:
     int pad_pending_x_ = 0, pad_pending_y_ = 0; // DOS's touch pad: motion not yet told, and this frame's
     int16_t pad_dx_ = 0, pad_dy_ = 0;
     bool pad_left_ = false, pad_right_ = false;
+    // ScummVM's cursor where it is known to be (scumm_mouse), how far a finger's landing has got, its left button.
+    int scumm_x_ = 0, scumm_y_ = 0, scumm_phase_ = 0;
+    bool scumm_left_ = false;
     int16_t sum_x_ = 0, sum_y_ = 0, sync_x_ = 0, sync_y_ = 0; // what the core has been told in all; a load's catch-up
     bool syncing_ = false;
     static constexpr uint8_t mouse_tag[4] = {'R', 'G', 'M', 'O'};
@@ -1899,6 +2042,7 @@ private:
     // VICE boots and types its LOAD and RUN in about this long: a state from before it only has BASIC's READY in it.
     static constexpr uint64_t c64_autostart_frames = 600;
     bool c64_resumed_ = false;
+    std::atomic<bool> dos_game_{false}; // DOSBox Pure runs a program of the game's (log_cb, from its thread)
     // RGDS_PLAY_PROFILE=1: every 300 frames, the core's frame (retro_run, the read-back included), the read-back alone
     // and the time from one frame's start to the next, average and worst in ms, for measuring a GPU core's speed on the
     // device.

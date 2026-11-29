@@ -152,6 +152,62 @@ across the whole width they cost the Plus's tile-based GPU about 20 ms a frame o
 pixels in four quads. Settings pages whose upper panel is the plain note skip unchanged upper frames like the library
 (`quiet_settings_top`, `top_signature`).
 
+### The Control Center (2026-11-28)
+
+A shade pulled down from the top edge of the lower screen (the top 14 px), from the upper screen's status bar (its own
+touch panel), or opened with Select. The Menu button, B, Select again, a tap on the upper screen or a push back up
+put it away. Everything acts inside it; only Settings, a new network's password and Music's Open leave it.
+
+- **Lower screen:** Wi-Fi and Bluetooth as wide tiles (the body switches the radio, the chevron or X opens their list
+  inline: networks or devices, a switch and a refresh, a tap joins or pairs), eight toggles (Mute, Light/Dark, Power
+  mode, Airplane mode; File sharing, USB transfer, Vibration, Sounds & music), Brightness and Volume as wide
+  sliders, the song with back/play/next (or Open when nothing plays), and Settings and Power at the foot. Power mode,
+  File sharing and Power open small sheets beside their tile; Restart and Power off want a second press within 4 s.
+- **Upper screen:** the page under a veil, and the time, the day, the battery, Wi-Fi (network and address),
+  Bluetooth (device and codec) and the song.
+- **Motion:** the shade follows the finger; on release it opens when pulled past 30 % or thrown down
+  (`cc::Shade::opens`, like the Home swipe), and lands on a spring (zeta .82). Rows trail it by a few pixels, sheets
+  grow out of the tile that opened them, tiles fade between lit and unlit in 160 ms.
+- **The helper:** radios, scans, joins, sharing and USB are `device.*` requests queued in `cc.ops` and sent one at a
+  time (airplane mode is two); the background `device.info` refresh and the artwork index give way, anything else the
+  player started finishes first.
+- **A top-edge tap still belongs to the page:** a press there waits; moving down 10 px makes it a pull, moving
+  sideways or lifting replays it to the page (`cc.passing`).
+- **The RG DS Plus:** cards are flat fills (a rim, the body, a lit top line) instead of row gradients, which band at
+  1.6x and cost a draw per row on the GPU; line symbols are painted once at panel pixels (`cc_painted`). Under the
+  whole shade the page is not drawn (`cc_covers`); the upper panel never skips a frame while it is down.
+- **Moving frames are copies (2026-11-29):** a frame of a pull used to draw the lower page (~800 draws), the shade
+  (~620) and the upper page into its panel-sized canvas, over budget on the Plus. Now, while the shade moves:
+  the lower page is drawn once into `cc_page` and only the strip below the shade is copied (`cc_page_under`); rows 0-5
+  are drawn once into `cc_layer` and slid as strips that keep the 4 px-per-row unfold (`cc_layered`; the footer stays
+  live, so the shade's rounded corners still show the page); the upper page is the frame already on the panel
+  (`top_previous`), and nothing once the veil is opaque (`cc_veil`). Both canvases are drawn in `cc_prepare`, before
+  the panel's frame begins (a target switch mid-frame makes the Mali write the frame out and back). A press, slider,
+  sheet or settled shade draws live.
+- **Drawn ahead (2026-11-29):** drawn as the shade set off, the two canvases cost the Plus's GPU the next ~40 ms (the
+  shade jumped three frames each way), and a live page under the moving shade held it to 30 fps. So both are drawn
+  while nothing moves: `cc_rest_due` arms a frame (run loop, nothing animating, 500 ms since the last input) with the
+  shade away or resting all the way down, and `cc_prepare` draws whichever is stale. Each canvas carries a
+  fingerprint of what it shows (`cc_layer_signature`: theme colours, tiles, connections, sliders; `cc_page_signature`
+  adds the page, clock, library size, song). The layer leaves out the music card and the D-pad's ring, drawn live over
+  it. A page drawn with the shade away is current only until the first input after it, unless that input is the
+  press or touch that opens the shade (`cc_page_watch`, `cc_gesture_at`), and until anything on the page animates.
+  Whatever is stale as the shade sets off is still drawn then (`late_draws` in the cache report, with `page_draws`
+  and `layer_draws`). A texture-target round trip drops the canvas's logical size: anything that makes one inside
+  a canvas (the zoom wall) sets it back. Symbols never switch targets: the line symbols are rastered on the CPU
+  (`settings_icon_texture`) and the airplane is painted by SDL's software renderer (`cc_painted`); a target switch
+  inside the upper panel's frame left the Plus's upper screen black around a corner while the shade was down.
+- **Symbols (2026-11-29):** `draw_settings_icon` traces each symbol's lines (`trace_settings_icon`, 24-unit square)
+  and rasters them once per renderer and pixel size with a 2-unit anti-aliased stroke, at the panel's own pixels,
+  then copies them tinted onto whole panel pixels. The old stacked 1-pixel lines were 1 px wide up to 25 px and
+  jagged on the RG DS. `settings_icon_textures_drop` goes with the renderers. Bench on the handheld: `os/device-bench/ccbench.py`
+  (Select/B eight times, RGDS_FRAME_LOG summary per binary; `label=binary,VAR=1` sets its environment).
+- Model: `src/launcher/control_center.hpp` (`tests/control_center_test.cpp`); drawing and input:
+  `control_center_screen.hpp`; the cache report's `control_center` block; UI tests in
+  `tests/test_control_center.py`. In the desktop preview N opens it (S stays Settings).
+- Not in the in-game menu or beside ports, nor on a Little kid's screens; a Kid profile without wireless sees the
+  radio tiles locked.
+
 ### Toasts (2026-11-23)
 
 Every notice, warning and error is a toast on the lower screen: a card that drops in from the top edge on a damped

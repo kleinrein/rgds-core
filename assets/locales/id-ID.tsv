@@ -308,6 +308,7 @@ DS screens	Layar DS
 DSCore 3D resolution	Resolusi 3D DSCore
 DSCore: recommended. Fastest, with lid, stylus and 3D fixes and optional 2x–5x 3D.	DSCore: disarankan. Tercepat, dengan perbaikan tutup, stylus, dan 3D serta 3D 2x–5x opsional.
 Drawing pad	Papan gambar
+Each game starts fresh	Tiap permainan mulai dari awal
 Edit	Ubah
 Edit search	Ubah pencarian
 Effects volume	Volume efek
@@ -459,6 +460,7 @@ Left stick down	Stik kiri bawah
 Left stick left	Stik kiri kiri
 Left stick right	Stik kiri kanan
 Left stick up	Stik kiri atas
+No mid-game saves	Tidak bisa simpan di tengah game
 Online play is off.	Main online mati.
 Online play is on with WiiLink WFC. Connect from the game's Nintendo WFC menu.	Main online aktif dengan WiiLink WFC. Sambungkan dari menu Nintendo WFC di game.
 Online play is on with Wiimmfi. Connect from the game's Nintendo WFC menu.	Main online aktif dengan Wiimmfi. Sambungkan dari menu Nintendo WFC di game.
@@ -471,10 +473,12 @@ Restarting the game to change online play…	Memulai ulang game untuk mengubah m
 Restarting the game to change the microphone…	Memulai ulang game untuk mengubah mikrofon…
 Restarting the game to turn off local wireless…	Memulai ulang game untuk mematikan nirkabel lokal…
 Restarting the game to turn on local wireless…	Memulai ulang game untuk menyalakan nirkabel lokal…
+Return home pauses it for later	Kembali ke beranda menjedanya
 Right stick down	Stik kanan bawah
 Right stick left	Stik kanan kiri
 Right stick right	Stik kanan kanan
 Right stick up	Stik kanan atas
+Save from the game's own menu	Simpan dari menu game itu sendiri
 Storyware	Buku cerita
 The game reads its language when it starts	Game membaca bahasanya saat dimulai
 The game reads your nickname when it starts	Game membaca nama Anda saat dimulai
@@ -2090,3 +2094,73 @@ Right hand	Tangan kanan
 Volume and brightness	Volume dan kecerahan
 Local wireless starts the game fresh on both handhelds	Nirkabel lokal memulai game dari awal di kedua perangkat
 Applies when the game starts.	Berlaku saat game dimulai.
+Manual	Panduan
+Close manual	Tutup panduan
+Game paused while you read	Game dijeda selagi kamu membaca
+Game keeps running while you read	Game tetap berjalan selagi kamu membaca
+Could not open the manual. Your game is unchanged.	Panduan tidak dapat dibuka. Game kamu tidak berubah.
+Manuals open here when a DS game runs with DSCore.	Panduan terbuka di sini saat game DS berjalan dengan DSCore.
+Airplane mode	Mode pesawat
+File sharing	Berbagi file
+USB transfer	Transfer USB
+Nothing playing	Tidak ada yang diputar
+No devices found	Tidak ada perangkat
+Press again to restart	Tekan lagi untuk memulai ulang
+Press again to power off	Tekan lagi untuk mematikan
+No password needed: connect as Guest.	Tanpa kata sandi: sambungkan sebagai Tamu.
+Starting games	Memulai game
+When a game starts	Saat game dimulai
+Save when you leave	Simpan saat keluar
+Ask each time	Tanya setiap kali
+From the start	Dari awal
+Start over	Mulai ulang
+Every system without its own choice below	Semua sistem tanpa pilihan sendiri di bawah
+Continue where you left off, start over, or ask	Lanjutkan, mulai ulang, atau tanya
+Joystick	Joystick
+Port 1	Port 1
+Port 2	Port 2
+Continue where you left off, start over, or ask each time: for all games, or one system.	Lanjutkan, mulai ulang, atau tanya setiap kali: untuk semua game atau satu sistem.
+Every system without a choice of its own below. Ask each time lets you pick when a game with a checkpoint starts.	Semua sistem tanpa pilihan sendiri di bawah. Tanya setiap kali membiarkanmu memilih saat game dengan checkpoint dimulai.
+Keeps a checkpoint when you return home, so the game can continue later.	Menyimpan checkpoint saat kamu kembali ke beranda, agar game bisa dilanjutkan nanti.
+This system's own choice. Default follows When a game starts.	Pilihan sistem ini sendiri. Default mengikuti Saat game dimulai.
+Nearby	Di dekat
+Visible to	Terlihat oleh
+Everyone	Semua orang
+Befriend a handheld	Berteman dengan konsol
+Befriend {0}	Berteman dengan {0}
+Waiting for {0}	Menunggu {0}
+More than one handheld	Lebih dari satu konsol
+Looking for another RG DS	Mencari RG DS lain
+Not nearby	Tidak di dekat
+Wave	Lambaikan tangan
+Join in PictoChat	Gabung di PictoChat
+Forget this friend	Lupakan teman ini
+Keep	Simpan
+Forget	Lupakan
+Forget {0}?	Lupakan {0}?
+Check that both screens show the same code	Pastikan kedua layar menampilkan kode yang sama
+Waiting for the other handheld to say yes	Menunggu konsol lain menyetujui
+More than one handheld is befriending at once. Cancel, then try again with just the two of you.	Lebih dari satu konsol mencoba berteman sekaligus. Batalkan, lalu coba lagi hanya berdua.
+Press Befriend a handheld on the other RG DS too. Both need to be on the same Wi-Fi.	Tekan Berteman dengan konsol di RG DS lainnya juga. Keduanya harus di Wi-Fi yang sama.
+Nearby is off on this profile. The owner can allow wireless play for it.	Di dekat mati di profil ini. Pemilik bisa mengizinkan permainan nirkabel untuknya.
+Nearby is off. Turn it on to see your friends' RG DS when you are on the same Wi-Fi.	Di dekat mati. Nyalakan untuk melihat RG DS temanmu saat kalian di Wi-Fi yang sama.
+Befriend another RG DS: both press Befriend a handheld while on the same Wi-Fi, then check the code.	Berteman dengan RG DS lain: kalian berdua menekan Berteman dengan konsol di Wi-Fi yang sama, lalu periksa kodenya.
+Join a Wi-Fi network to see your friends nearby.	Sambungkan ke jaringan Wi-Fi untuk melihat temanmu di dekat.
+None of your friends are nearby right now.	Tidak ada temanmu di dekat saat ini.
+Turn Nearby on first.	Nyalakan Di dekat dulu.
+Nearby is starting. Try again.	Di dekat sedang dimulai. Coba lagi.
+{0} waved	{0} melambai
+You waved at {0}	Kamu melambai ke {0}
+You and {0} are friends now	Kamu dan {0} sekarang berteman
+{0} waved while you played	{0} melambai saat kamu bermain
+Friends waved while you played	Teman melambai saat kamu bermain
+playing {0}	memainkan {0}
+playing a game	memainkan game
+in PictoChat Room {0}	di Ruang PictoChat {0}
+away	pergi
+on Home	di Beranda
+1 other nearby	1 lainnya di dekat
+{0} others nearby	{0} lainnya di dekat
+Someone is in PictoChat Room {0}	Ada orang di Ruang PictoChat {0}
+1 friend here	1 teman di sini
+{0} friends here	{0} teman di sini

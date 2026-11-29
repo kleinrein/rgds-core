@@ -308,6 +308,7 @@ DS screens	DS 화면
 DSCore 3D resolution	DSCore 3D 해상도
 DSCore: recommended. Fastest, with lid, stylus and 3D fixes and optional 2x–5x 3D.	DSCore: 추천. 가장 빠르며 덮개·스타일러스·3D 문제를 고쳤고, 3D를 2x–5x로 높일 수도 있습니다.
 Drawing pad	그림판
+Each game starts fresh	매번 처음부터 시작
 Edit	편집
 Edit search	검색어 편집
 Effects volume	효과음 음량
@@ -459,6 +460,7 @@ Left stick down	왼쪽 스틱 아래
 Left stick left	왼쪽 스틱 왼쪽
 Left stick right	왼쪽 스틱 오른쪽
 Left stick up	왼쪽 스틱 위
+No mid-game saves	중간 저장 불가
 Online play is off.	온라인 플레이가 꺼져 있습니다.
 Online play is on with WiiLink WFC. Connect from the game's Nintendo WFC menu.	WiiLink WFC로 온라인 플레이가 켜졌습니다. 게임의 Nintendo WFC 메뉴에서 연결하세요.
 Online play is on with Wiimmfi. Connect from the game's Nintendo WFC menu.	Wiimmfi로 온라인 플레이가 켜졌습니다. 게임의 Nintendo WFC 메뉴에서 연결하세요.
@@ -471,10 +473,12 @@ Restarting the game to change online play…	온라인 플레이를 바꾸려고
 Restarting the game to change the microphone…	마이크를 바꾸려고 게임을 다시 시작하는 중…
 Restarting the game to turn off local wireless…	로컬 무선을 끄려고 게임을 다시 시작하는 중…
 Restarting the game to turn on local wireless…	로컬 무선을 켜려고 게임을 다시 시작하는 중…
+Return home pauses it for later	홈으로 가면 일시 정지됨
 Right stick down	오른쪽 스틱 아래
 Right stick left	오른쪽 스틱 왼쪽
 Right stick right	오른쪽 스틱 오른쪽
 Right stick up	오른쪽 스틱 위
+Save from the game's own menu	게임 자체 메뉴에서 저장
 Storyware	스토리웨어
 The game reads its language when it starts	게임은 시작할 때 언어를 읽습니다
 The game reads your nickname when it starts	게임은 시작할 때 닉네임을 읽습니다
@@ -2090,3 +2094,73 @@ Right hand	오른손
 Volume and brightness	볼륨 및 밝기
 Local wireless starts the game fresh on both handhelds	로컬 무선은 두 기기 모두에서 게임을 처음부터 시작합니다
 Applies when the game starts.	게임이 시작될 때 적용됩니다.
+Manual	설명서
+Close manual	설명서 닫기
+Game paused while you read	읽는 동안 게임이 일시정지됩니다
+Game keeps running while you read	읽는 동안 게임이 계속됩니다
+Could not open the manual. Your game is unchanged.	설명서를 열 수 없습니다. 게임은 그대로입니다.
+Manuals open here when a DS game runs with DSCore.	DS 게임을 DSCore로 실행할 때 여기에서 설명서를 엽니다.
+Airplane mode	비행기 모드
+File sharing	파일 공유
+USB transfer	USB 전송
+Nothing playing	재생 중인 항목 없음
+No devices found	기기를 찾지 못했습니다
+Press again to restart	다시 누르면 재시작
+Press again to power off	다시 누르면 전원 끄기
+No password needed: connect as Guest.	암호 필요 없음: 게스트로 연결하세요.
+Starting games	게임 시작
+When a game starts	게임을 시작할 때
+Save when you leave	나갈 때 저장
+Ask each time	매번 묻기
+From the start	처음부터
+Start over	처음부터 시작
+Every system without its own choice below	아래에서 따로 고르지 않은 모든 기기
+Continue where you left off, start over, or ask	이어서, 처음부터, 또는 매번 묻기
+Joystick	조이스틱
+Port 1	포트 1
+Port 2	포트 2
+Continue where you left off, start over, or ask each time: for all games, or one system.	이어서, 처음부터, 또는 매번 묻기: 모든 게임 또는 기기별로.
+Every system without a choice of its own below. Ask each time lets you pick when a game with a checkpoint starts.	아래에서 따로 고르지 않은 모든 기기. 매번 묻기를 고르면 체크포인트가 있는 게임을 시작할 때 고를 수 있습니다.
+Keeps a checkpoint when you return home, so the game can continue later.	홈으로 돌아갈 때 체크포인트를 남겨 나중에 이어서 할 수 있게 합니다.
+This system's own choice. Default follows When a game starts.	이 기기만의 설정. 기본값은 '게임을 시작할 때'를 따릅니다.
+Nearby	주변
+Visible to	공개 대상
+Everyone	모두
+Befriend a handheld	기기와 친구 맺기
+Befriend {0}	{0} 님과 친구 맺기
+Waiting for {0}	{0} 님을 기다리는 중
+More than one handheld	기기가 두 대 이상
+Looking for another RG DS	다른 RG DS를 찾는 중
+Not nearby	주변에 없음
+Wave	손 흔들기
+Join in PictoChat	PictoChat에서 참가
+Forget this friend	이 친구 삭제
+Keep	유지
+Forget	삭제
+Forget {0}?	{0} 님을 삭제할까요?
+Check that both screens show the same code	두 화면에 같은 번호가 보이는지 확인하세요
+Waiting for the other handheld to say yes	다른 기기의 수락을 기다리는 중
+More than one handheld is befriending at once. Cancel, then try again with just the two of you.	두 대 이상의 기기가 동시에 친구를 맺으려고 합니다. 취소한 뒤 두 대만 다시 시도하세요.
+Press Befriend a handheld on the other RG DS too. Both need to be on the same Wi-Fi.	다른 RG DS에서도 기기와 친구 맺기를 누르세요. 두 기기 모두 같은 Wi-Fi에 있어야 합니다.
+Nearby is off on this profile. The owner can allow wireless play for it.	이 프로필에서는 주변 기능이 꺼져 있습니다. 소유자가 무선 플레이를 허용할 수 있습니다.
+Nearby is off. Turn it on to see your friends' RG DS when you are on the same Wi-Fi.	주변 기능이 꺼져 있습니다. 켜면 같은 Wi-Fi에 있는 친구의 RG DS가 보입니다.
+Befriend another RG DS: both press Befriend a handheld while on the same Wi-Fi, then check the code.	다른 RG DS와 친구 맺기: 같은 Wi-Fi에서 둘 다 기기와 친구 맺기를 누르고 번호를 확인하세요.
+Join a Wi-Fi network to see your friends nearby.	주변 친구를 보려면 Wi-Fi 네트워크에 연결하세요.
+None of your friends are nearby right now.	지금 주변에 있는 친구가 없습니다.
+Turn Nearby on first.	먼저 주변 기능을 켜세요.
+Nearby is starting. Try again.	주변 기능을 시작하는 중입니다. 다시 시도하세요.
+{0} waved	{0} 님이 손을 흔들었습니다
+You waved at {0}	{0} 님에게 손을 흔들었습니다
+You and {0} are friends now	{0} 님과 친구가 되었습니다
+{0} waved while you played	플레이하는 동안 {0} 님이 손을 흔들었습니다
+Friends waved while you played	플레이하는 동안 친구들이 손을 흔들었습니다
+playing {0}	{0} 플레이 중
+playing a game	게임 플레이 중
+in PictoChat Room {0}	PictoChat 방 {0}
+away	자리 비움
+on Home	홈 화면
+1 other nearby	주변에 1명 더
+{0} others nearby	주변에 {0}명 더
+Someone is in PictoChat Room {0}	PictoChat 방 {0}에 누군가 있습니다
+1 friend here	여기에 친구 1명
+{0} friends here	여기에 친구 {0}명

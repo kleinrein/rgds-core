@@ -60,6 +60,8 @@ void App::launch(bool from_home) {
     const std::string& system = model.games[model.selected].system;
     if (system == "ports") launching_core = unsigned(portmaster_core); // a PortMaster port
     else if (system != "nds") launching_core = unsigned(play_core);    // RG DS Play
+    // Starting games (start_screen.hpp): continue, start over, or ask first when the game's system says so.
+    if (ask_how_to_start(from_home)) return;
     if (launching_core == unsigned(portmaster_core)) left_off = {};
     else prepare_left_off(model.games[model.selected], core_ids[launching_core]);
     sound_intent(MenuCue::Launch);
@@ -116,6 +118,7 @@ void App::finish_launch(bool reopen) {
     left_off = {};
     if (!reopen) configure_sounds(); // a cancelled or preview launch: the music comes back
     if (reopen) {
+        nearby_back_home(); // the waves that came in while the game ran
         if (launching_core == unsigned(portmaster_core)) refresh_other_systems(); // ports added or removed
         library_cache.clear();
         library_summary.request(o.data, all_games);
@@ -234,7 +237,8 @@ void App::start_launch_runner(Uint32 now) {
                       resume_note = left_off_note();
     launch_child = fork();
     if (launch_child == 0) {
-        if (resume_launch) setenv("RGDS_FORCE_AUTOLOAD", "1", 1);
+        if (resume_launch || start_choice == 1) setenv("RGDS_FORCE_AUTOLOAD", "1", 1);
+        else if (start_choice == 2) setenv("RGDS_START_FRESH", "1", 1);
         setenv("RGDS_GAME_TITLE", game_title.c_str(), 1);
         if (resume_note.empty()) unsetenv("RGDS_RESUME_NOTE");
         else setenv("RGDS_RESUME_NOTE", resume_note.c_str(), 1);
@@ -247,6 +251,7 @@ void App::start_launch_runner(Uint32 now) {
         _exit(127);
     }
     resume_launch = false;
+    start_choice = 0;
     ::close(channel[1]);
     launch_channel = channel[0];
     launch_phase = LaunchPhase::Preparing;

@@ -2777,6 +2777,20 @@ sdl_ready:
   } held;
   bool holding = false;
   Uint32 held_present_at = 0, held_sequence = 0, held_presents = 0;
+  // RG DS manual reading (rgds_set_reading): 0 off, 1 the game runs, 2 it is held. reading_step: frames a held game
+  // still runs, so a checkpoint load or a rewind shows the moment it went to.
+  int reading = 0, reading_step = 0;
+  rgds::reading_handler = [&](int mode) {
+    if (!dual_window) return false;
+    if ((mode != 0) != (reading != 0)) {
+      display.set_reading(mode ? ds::sdl::Display::Reading::Pair : ds::sdl::Display::Reading::Off);
+      display2.set_reading(mode ? ds::sdl::Display::Reading::Blank : ds::sdl::Display::Reading::Off);
+      held_present_at = 0; // a held game shows the new layout at once
+    }
+    reading = mode;
+    std::fprintf(stderr, "RG DS manual reading: %s\n", !mode ? "off" : mode == 1 ? "on" : "on, game held");
+    return true;
+  };
   const auto remember_present = [&](const u32* const src[2], u32 w, u32 h, const bool* flags) {
     held.src[0] = src[0];
     held.src[1] = src[1];
@@ -2920,6 +2934,7 @@ sdl_ready:
       return false;
     }
     rewind_previewed = false;
+    reading_step = 2;
     audio.clear();
     pacer.reset();
     fs_debt_ms = 0;
@@ -3080,6 +3095,7 @@ sdl_ready:
                                      std::filesystem::copy_options::overwrite_existing, ignored);
         }
         if (load_state_file(nds, state_path(nds, session.states_dir, state_slot), loaded_layout, got_layout)) {
+          reading_step = 2;
           apply_loaded_layout();
           audio.clear();
           pacer.reset();
@@ -3100,7 +3116,8 @@ sdl_ready:
       default: break;
       }
     }
-    if (rgds::menu_hold()) {
+    const bool menu_held = rgds::menu_hold();
+    if (menu_held || (reading == 2 && reading_step <= 0)) {
       const Uint32 now = SDL_GetTicks();
       if (!holding) {
         holding = true;
@@ -3115,11 +3132,12 @@ sdl_ready:
         // The held picture is no frame of the game's: its flips teach the lock nothing.
         display.set_present_tag(0);
         if (dual_window) display2.set_present_tag(0);
-        std::fprintf(stderr, "RG DS menu: game held\n");
+        std::fprintf(stderr, "RG DS %s: game held\n", menu_held ? "menu" : "manual reading");
       }
-      // Again when the menu publishes a new frame, else ~30 Hz for the HUD.
+      // Again when the menu publishes a new frame, else ~30 Hz for the HUD (~60 Hz while a manual is read, for
+      // the page under a finger).
       const Uint32 sequence = rgds::overlay_sequence();
-      if (sequence != held_sequence || now - held_present_at >= 33) {
+      if (sequence != held_sequence || now - held_present_at >= (menu_held ? 33u : 16u)) {
         held_sequence = sequence;
         held_present_at = now;
         if (present_held()) ++held_presents;
@@ -3137,6 +3155,7 @@ sdl_ready:
       rewind.protect(0);
       rewind_now = 0;
     }
+    if (reading_step > 0) --reading_step;
     if (holding) {
       holding = false;
       audio.pause(false);
@@ -3144,7 +3163,7 @@ sdl_ready:
       lock.reset();
       pace_frame = 0;
       fs_debt_ms = 0;
-      std::fprintf(stderr, "RG DS menu: game resumed (%u presents while held)\n", held_presents);
+      std::fprintf(stderr, "RG DS: game resumed (%u presents while held)\n", held_presents);
     }
     input.update_stylus();
     ds::input::Frame in = input.frame();

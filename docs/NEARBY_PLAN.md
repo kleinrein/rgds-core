@@ -354,3 +354,21 @@ The baseline drifted about 40 mA between the two runs, so treat anything under a
 
 **Not run:** DS local wireless against melonDS on the Mac (melonDS is not installed, and it needs a person at both
 ends).
+
+## 12. Radio allocation shared with Beam (`runtime/beam.py`)
+
+Beam (AirDrop-style game sending, built in a separate session) uses the same radios. To keep them apart:
+
+| Resource | Beam | Nearby |
+|---|---|---|
+| BLE advert instance | 1 | 2 |
+| 16-bit service UUID | 0x12ED (bytes `ED 12` on air) | the same UUID; service data byte 0 says which (0x01 Beam knock, 0x02 Nearby presence), byte 1 = version << 4, ORed with state |
+| IBSS subnet | 10.79.0.0/16 | 10.78.0.0/16 (Rooms, phase 2) |
+| Ports | TCP 7071 | UDP 49330-49339 (PictoChat keeps 49320, lan_mp 7063/7064) |
+
+- **LE discovery is global to the adapter.** A second mgmt Start Service Discovery gets Busy, so only one process may
+  scan at a time. Beam scans only while its sheet is open or for 10 min after; Nearby does not scan during that time. Later, one owner should scan and hand results to the other.
+- **wlan0 has one owner.** Whatever takes wlan0 out of station mode writes `/run/rgds/wlan0.owner` (its pid and a
+  label, e.g. `<pid> beam`), restores with `usr/libexec/rgds/net wifi`, and then removes the file. Everything else checks that file first.
+- The phase 0 probe advertised `03 03 12 ED`, which is UUID 0xED12 in little-endian, not 0x12ED. Nothing shipped
+  with it.

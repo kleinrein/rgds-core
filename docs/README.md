@@ -10,6 +10,7 @@ Start with the [project README](../README.md).
 | [Cheats](CHEATS.md) | Action Replay codes in DSCore: the database, the menu and per-game memory |
 | [Artwork](SCREENSCRAPER.md) | Where covers come from and how matching works |
 | [PictoChat](PICTOCHAT.md) | The home-screen chat pad: rooms, drawing, Wi-Fi, security and tests |
+| [Beam](BEAM.md) | Games to another RG DS nearby from the Control Center: Bluetooth to find, an ad-hoc Wi-Fi link to move, no router |
 | [Menu sounds](MENU_SOUNDS.md) | The optional sound palette |
 | [Music](MUSIC.md) | The optional music player: formats, screens, visualisers, equaliser, Bluetooth and the lid |
 | [Sound toy](SOUND_TOY.md) | Record your voice, change it into a chipmunk, robot or monster, draw to bend it, and the startup sound |

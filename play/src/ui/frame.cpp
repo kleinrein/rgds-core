@@ -1301,7 +1301,8 @@ FrameLayout frame_layout(int panel_w, int panel_h, int game_w, int game_h, int s
         // 320-wide one 1.75x. No room is kept above and below: the rails carry the machine (the NES fills the height).
         const int rail = int((style > FrameOff && badge_of(frame_styles[style].slug) == Badge::C64 ? 32 : 40) * sx);
         const double fit = std::min(double(panel_w - 2 * rail) / game_w, double(panel_h) / game_h);
-        const double s = std::max(1.0, std::floor(fit * 4 + 1e-6) / 4);
+        // Never taller than the panel: an Amiga's high-resolution picture (640 x 512, its lines doubled) is shown whole.
+        const double s = std::min(std::max(1.0, std::floor(fit * 4 + 1e-6) / 4), double(panel_h) / game_h);
         return place(s, 0, 0, panel_w, panel_h);
     }
     if (kind == Kind::Wsc || kind == Kind::Ngpc || kind == Kind::Gg || kind == Kind::Lynx) {

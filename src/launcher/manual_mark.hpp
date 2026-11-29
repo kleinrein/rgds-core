@@ -19,16 +19,17 @@ inline bool any_spelling(const fs::path& dir, const std::string& stem) {
 }
 } // namespace manual_mark_detail
 
-// DS and 3DS games play in their own engines (no reader there yet), and Game &
-// Watch machines use the lower screen for the game: no mark for them. Answers
-// are kept per path; `refresh` forgets them (a manual added while browsing).
+// DS games read theirs on the lower panel through RG DS's bridge
+// (src/platform/manual_reading.hpp). 3DS games play in their own engine (no
+// reader there yet), and Game & Watch machines use the lower screen for the
+// game: no mark for them. Answers are kept per path; `refresh` forgets them (a
+// manual added while browsing).
 inline bool manual_game(const std::filesystem::path& rom, const std::string& system,
                         const std::filesystem::path& library_folder, bool refresh = false) {
     using namespace manual_mark_detail;
     static std::map<fs::path, bool> known;
     if (refresh) known.clear();
-    if (system == "nds" || system == "3ds" || system == "gw" || system == "ports" || system == "portmaster")
-        return false;
+    if (system == "3ds" || system == "gw" || system == "ports" || system == "portmaster") return false;
     auto found = known.find(rom);
     if (found != known.end()) return found->second;
     bool& result = known[rom] = false;
@@ -39,3 +40,6 @@ inline bool manual_game(const std::filesystem::path& rom, const std::string& sys
             if (fs::exists(library_folder / name, error)) return result = true;
     return result;
 }
+
+// After an artwork job, which may have saved manuals (runtime/screenscraper.py).
+inline void forget_manuals() { manual_game({}, "3ds", {}, true); }

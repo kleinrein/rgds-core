@@ -1,6 +1,7 @@
 #define SDL_MAIN_HANDLED
 #include <SDL.h>
 #include "touch.hpp"
+#include "manual_reading.hpp"
 #include "frame_rate.hpp"
 #include "dsperate_state.hpp"
 #include <dlfcn.h>
@@ -96,6 +97,10 @@ std::atomic<bool> shader_waiting{false};
 // it. A filter chosen now is saved and takes effect on the next launch,
 // which the launcher plans with the renderer sink.
 std::atomic<bool> direct_present{false};
+// DS reading mode (manual_reading.hpp): opened, closed and touched on the event thread; the present threads only
+// read manual_shown and paint the lower panel.
+rgds::ManualReading manual_reading;
+std::atomic<bool> manual_shown{false};
 unsigned long long shader_requested_at = 0;
 rgds::EmulatorOverlay overlay_renderer;
 rgds::FrameCounterRate game_rate;
@@ -123,6 +128,8 @@ void graphics_texture_changed(bool enhanced);
 void write_cheats(bool force = false);
 void write_net();
 void release_touch_after_resume();
+bool open_manual();
+void close_manual();
 void remember_control_event(const SDL_Event& event) {
     Uint32 kind = event.type;
     SDL_JoystickID device = 0;
@@ -554,6 +561,7 @@ void initialize() {
     control_shortcut.action = control_mapping.shortcut_action;
     volume_data = env("RGDS_VOLUME_DATA");
     block_path = control + ".blocked";
+    if (!control.empty()) unlink((control + ".manual").c_str()); // no manual is open yet
     command_file.path = control;
     resume_file.path = control + ".resume";
     volume_file.path = volume_data + "/volume.ini";
@@ -1101,6 +1109,9 @@ bool ds_control(bool blow) {
     return true;
 }
 std::string pending_graphics_token;
+// park / unpark (RG DS Play, a Flash game behind Home): answered once the player's loop has done it.
+std::string pending_park_token;
+int pending_park = -1;
 int pending_graphics_scale = 1, pending_graphics_smooth = 1, pending_graphics_skip = 0;
 std::string pending_filter2d_token;
 int pending_filter2d_mode = 0;
@@ -1315,7 +1326,11 @@ void tick(bool graphics_safe = false) {
                 last_token = token = id;
                 if (command == "ds:blow" || command == "ds:lid")
                     answer(ds_control(command == "ds:blow") ? "ds-applied" : "ds-unavailable");
-                else if (command.rfind("online:", 0) == 0) {
+                else if (command == "manual:1") answer(open_manual() ? "manual-opened" : "manual-unavailable");
+                else if (command == "manual:0") {
+                    close_manual();
+                    answer("manual-closed");
+                } else if (command.rfind("online:", 0) == 0) {
                     // online:<0|1|2> (off, Wiimmfi, WiiLink WFC): DSCore swaps the network behind its access
                     // point at once, between frames on this thread. Unavailable: the supervisor relaunches.
                     int mode = -1;
@@ -1324,6 +1339,16 @@ void tick(bool graphics_safe = false) {
                     bool valid =
                         std::sscanf(command.c_str(), "online:%d%c", &mode, &extra) == 1 && mode >= 0 && mode <= 2;
                     answer(valid && apply && apply(mode) ? "online-applied" : "online-unavailable");
+                } else if (command == "park" || command == "unpark" || command.rfind("unpark:", 0) == 0) {
+                    // park: the player lets go of the panels, its sound and its log, and idles to be stopped;
+                    // unpark[:LOG]: it takes them back (its log to LOG from then on).
+                    auto park = reinterpret_cast<int (*)(int, const char*)>(dlsym(RTLD_DEFAULT, "rgds_play_park"));
+                    const int on = command == "park";
+                    const std::string log = command.rfind("unpark:", 0) == 0 ? command.substr(7) : "";
+                    if (park && park(on, log.empty() ? nullptr : log.c_str())) {
+                        pending_park_token = id;
+                        pending_park = on;
+                    } else answer(on ? "park-unavailable" : "unpark-failed");
                 } else if (command == "save") start_save(false);
                 else if (command == "load") start_load();
                 else if (command == "save-quit") start_save(true);
@@ -1549,6 +1574,15 @@ void tick(bool graphics_safe = false) {
     // RenderPresent may be between the top and bottom screen. Only the
     // frontend's event loop can replace resources without invalidating a
     // framebuffer pointer that the current presentation still needs.
+    if (pending_park >= 0) {
+        static auto parked = reinterpret_cast<int (*)()>(dlsym(RTLD_DEFAULT, "rgds_play_parked"));
+        if (parked && parked() == pending_park) {
+            token = pending_park_token;
+            answer(pending_park ? "parked" : "unparked");
+            pending_park = -1;
+            pending_park_token.clear();
+        }
+    }
     if (graphics_safe && !pending_graphics_token.empty()) {
         auto apply = reinterpret_cast<int (*)(int, int, int)>(dlsym(RTLD_DEFAULT, "rgds_set_graphics"));
         token = pending_graphics_token;
@@ -1695,6 +1729,44 @@ extern "C" void SDL_DestroyWindow(SDL_Window* window) {
     panel_roles.erase(window);
     if (next) next(window);
 }
+// The reader on the lower window's renderer (DSCore's renderer path: a screen filter, or a desktop), over the black
+// frame the engine drew for it.
+struct ManualTexture {
+    SDL_Texture* texture = nullptr;
+    int w = 0, h = 0;
+    uint64_t serial = 0;
+    std::vector<uint32_t> px;
+};
+std::map<SDL_Renderer*, ManualTexture> manual_textures;
+std::mutex manual_textures_mutex;
+void paint_manual(SDL_Renderer* renderer) {
+    if (overlay_renderer.panel_of(renderer) != 1) return;
+    static auto size = rgds::overlay_sdl<decltype(&SDL_GetRendererOutputSize)>("SDL_GetRendererOutputSize");
+    static auto create = rgds::overlay_sdl<decltype(&SDL_CreateTexture)>("SDL_CreateTexture");
+    static auto update = rgds::overlay_sdl<decltype(&SDL_UpdateTexture)>("SDL_UpdateTexture");
+    static auto copy = rgds::overlay_sdl<decltype(&SDL_RenderCopy)>("SDL_RenderCopy");
+    static auto destroy = rgds::overlay_sdl<decltype(&SDL_DestroyTexture)>("SDL_DestroyTexture");
+    int w = 0, h = 0;
+    if (!size || !create || !update || !copy || !destroy || size(renderer, &w, &h) != 0 || w <= 0 || h <= 0) return;
+    std::lock_guard<std::mutex> guard(manual_textures_mutex);
+    auto& shown = manual_textures[renderer];
+    const bool resized = !shown.texture || shown.w != w || shown.h != h;
+    if (resized) {
+        if (shown.texture) destroy(shown.texture);
+        shown.texture = create(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, w, h);
+        shown.w = w;
+        shown.h = h;
+        if (!shown.texture) return;
+    }
+    const uint64_t serial = manual_reading.serial();
+    if (resized || serial != shown.serial) {
+        shown.serial = serial;
+        shown.px.resize(size_t(w) * h);
+        manual_reading.paint(shown.px.data(), w, h, w);
+        update(shown.texture, nullptr, shown.px.data(), w * 4);
+    }
+    copy(renderer, shown.texture, nullptr, nullptr);
+}
 extern "C" void SDL_RenderPresent(SDL_Renderer* renderer) {
     using Fn = void (*)(SDL_Renderer*);
     initialize();
@@ -1702,6 +1774,7 @@ extern "C" void SDL_RenderPresent(SDL_Renderer* renderer) {
                                    : reinterpret_cast<Fn>(dlsym(RTLD_NEXT, "SDL_RenderPresent"));
     tick();
     measure_present(renderer);
+    if (manual_shown) paint_manual(renderer);
     overlay_renderer.capture(renderer);
     overlay_renderer.renderer(renderer, input_blocked());
     overlay_renderer.capture(renderer, true);
@@ -1731,6 +1804,7 @@ extern "C" void rgds_present_canvas(int display, uint32_t* pixels, int w, int h,
     measure_present(reinterpret_cast<void*>(static_cast<uintptr_t>(display) + 1));
     // Which DS screen this display shows: DSCore's upper window is on display 1 (KMSDRM order).
     const int index = rgds::dscore_screens_swapped() ? (display == 1 ? 1 : 0) : (display == 0 ? 1 : 0);
+    if (index == 1 && manual_shown) manual_reading.paint(pixels, w, h, pitch);
     overlay_renderer.capture_canvas(pixels, w, h, pitch, index, false);
     overlay_renderer.canvas(pixels, w, h, pitch, index, input_blocked());
     overlay_renderer.capture_canvas(pixels, w, h, pitch, index, true);
@@ -1779,6 +1853,10 @@ extern "C" void SDL_DestroyRenderer(SDL_Renderer* renderer) {
     }
     overlay_renderer.destroy(renderer);
     forget_native_renderer(renderer);
+    {
+        std::lock_guard<std::mutex> guard(manual_textures_mutex);
+        manual_textures.erase(renderer); // its texture goes with the renderer
+    }
     SDL_GLContext context = nullptr;
     {
         std::lock_guard<std::mutex> guard(textures_mutex);
@@ -1922,6 +2000,9 @@ extern "C" int SDL_RenderCopyEx(SDL_Renderer* renderer, SDL_Texture* texture, co
 // Window 0 deliberately selects DSperate's lower panel, including screen swaps.
 rgds::TouchDevice ds_touch;
 bool ds_touch_started = false, ds_touch_down = false, ds_touch_suppressed = false;
+void manual_touch(int kind, int x, int y);
+bool set_engine_reading(int mode);
+void hand_over_touch();
 void route_ds_touch(const std::vector<rgds::TouchPoint>& points, bool blocked) {
     auto emit = [](const rgds::TouchPoint& point) {
         SDL_Event event{};
@@ -1957,7 +2038,77 @@ void poll_ds_touch() {
         ds_touch.open_device(path ? path : "");
     }
     bool blocked = input_blocked();
-    route_ds_touch(ds_touch.poll(), blocked);
+    auto points = ds_touch.poll();
+    if (!manual_shown) {
+        route_ds_touch(points, blocked);
+        return;
+    }
+    if (blocked) return; // the game menu's
+    for (const auto& point : points) {
+        manual_touch(point.kind, point.x, point.y);
+        if (!manual_shown) return; // closed: what is left of this touch is nobody's
+    }
+    std::vector<std::pair<int, int>> down;
+    for (const auto& finger : ds_touch.fingers()) down.emplace_back(finger.x, finger.y);
+    manual_reading.fingers(down);
+}
+// Without a panel of its own to read (a desktop), the mouse or a finger on the lower window is the reader's.
+bool manual_event(const SDL_Event& event) {
+    static auto find = rgds::overlay_sdl<decltype(&SDL_GetWindowFromID)>("SDL_GetWindowFromID");
+    static auto title = rgds::overlay_sdl<decltype(&SDL_GetWindowTitle)>("SDL_GetWindowTitle");
+    static auto size = rgds::overlay_sdl<decltype(&SDL_GetWindowSize)>("SDL_GetWindowSize");
+    Uint32 id = 0;
+    int kind = 0;
+    float x = 0, y = 0;
+    const bool finger = event.type >= SDL_FINGERDOWN && event.type <= SDL_FINGERMOTION;
+    if (event.type == SDL_MOUSEBUTTONDOWN || event.type == SDL_MOUSEBUTTONUP) {
+        id = event.button.windowID;
+        kind = event.type == SDL_MOUSEBUTTONDOWN ? 0 : 2;
+        x = float(event.button.x);
+        y = float(event.button.y);
+    } else if (event.type == SDL_MOUSEMOTION) {
+        id = event.motion.windowID;
+        kind = 1;
+        x = float(event.motion.x);
+        y = float(event.motion.y);
+    } else if (finger) {
+        id = event.tfinger.windowID;
+        kind = event.type == SDL_FINGERDOWN ? 0 : event.type == SDL_FINGERMOTION ? 1 : 2;
+    } else return false;
+    auto* window = find ? find(id) : nullptr;
+    const char* name = window && title ? title(window) : nullptr;
+    if (!name || !std::strstr(name, "Bottom") || !size) return false;
+    int w = 0, h = 0;
+    size(window, &w, &h);
+    if (w <= 0 || h <= 0) return true;
+    // A touch's mouse copy is swallowed: the finger events carry it.
+    if (!finger && (event.type == SDL_MOUSEMOTION ? event.motion.which : event.button.which) == SDL_TOUCH_MOUSEID)
+        return true;
+    if (event.type == SDL_MOUSEMOTION && !(event.motion.state & SDL_BUTTON_LMASK)) return true;
+    if (finger) x = event.tfinger.x * w, y = event.tfinger.y * h;
+    manual_touch(kind, std::clamp(int(x * 640 / w), 0, 639), std::clamp(int(y * 480 / h), 0, 479));
+    return true;
+}
+// The engine's layout for the reader: 0 as it was, 1 both screens on the upper panel, 2 the same with the game held.
+bool set_engine_reading(int mode) {
+    auto apply = reinterpret_cast<int (*)(int)>(dlsym(RTLD_DEFAULT, "rgds_set_reading"));
+    return apply && apply(mode);
+}
+// The lower panel changes hands: a finger down now was meant for what it showed before.
+void hand_over_touch() {
+    route_ds_touch({}, true);
+    ds_touch.discard_until_release();
+    ds_touch_suppressed = false;
+}
+void manual_touch(int kind, int x, int y) {
+    switch (manual_reading.touch(kind, x, y)) {
+    case rgds::ManualRequest::Close: close_manual(); break;
+    case rgds::ManualRequest::Pause:
+        manual_reading.toggle_pause();
+        set_engine_reading(manual_reading.pause() ? 2 : 1);
+        break;
+    case rgds::ManualRequest::None: break;
+    }
 }
 namespace {
 void release_touch_after_resume() {
@@ -1965,6 +2116,29 @@ void release_touch_after_resume() {
     route_ds_touch({}, true);
     ds_touch.discard_until_release();
     ds_touch_suppressed = false;
+}
+bool open_manual() {
+    if (core != "dsperate") return false;
+    if (manual_shown) return true;
+    const rgds::ManualFiles files{env("RGDS_MANUAL_ROM"), env("RGDS_MANUAL_ART"), env("RGDS_MANUAL_FONTS"),
+                                  env("RGDS_MANUAL_PREFERENCES"), env("RGDS_MANUAL_SETTINGS")};
+    if (files.rom.empty() || !manual_reading.open(files)) return false;
+    if (!set_engine_reading(manual_reading.pause() ? 2 : 1)) {
+        manual_reading.close();
+        return false;
+    }
+    hand_over_touch();
+    manual_shown = true;
+    if (!control.empty()) write_file_atomic_bytes(control + ".manual", "open\n"); // the game menu offers the way back
+    return true;
+}
+void close_manual() {
+    if (!manual_shown) return;
+    manual_shown = false;
+    set_engine_reading(0);
+    manual_reading.close();
+    hand_over_touch();
+    if (!control.empty()) unlink((control + ".manual").c_str());
 }
 }
 extern "C" int SDL_PollEvent(SDL_Event* event) {
@@ -1988,6 +2162,10 @@ extern "C" int SDL_PollEvent(SDL_Event* event) {
     int result = native();
     while (result && event && shared_menu) {
         if (!normalize_joystick_event(*event)) {
+            result = native();
+            continue;
+        }
+        if (manual_shown && !ds_touch.available() && !input_blocked() && manual_event(*event)) {
             result = native();
             continue;
         }

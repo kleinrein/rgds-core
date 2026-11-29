@@ -1,8 +1,8 @@
 # Manuals and maps beside the game: the plan
 
 Status: 2026-11-20. Phase 1 and the PDF part of phase 3 are built and uncommitted (section 12), Mac-verified
-only: nothing has run on the handheld yet. Pinch (phase 2), maps, Game info, upload, DS and ScreenScraper downloads
-are not built. Code facts were read from `develop` that day.
+only: nothing has run on the handheld yet. Maps, Game info and upload are not built. Code facts were read from
+`develop` that day. Pinch, the ScreenScraper download and DS reading mode were added later (section 12).
 
 The goal: a scanned manual or a map (PDF, CBZ or plain images next to the ROM) shows on the lower screen while you
 play. Swipe to turn pages, pinch to zoom, drag to pan. It works the same on every system (see the consistency rule),
@@ -102,15 +102,21 @@ Maps are the same view with a different source and two extras: the map picker, a
 
 ### DS: reading mode
 
-- New DSCore layout `reading`: both DS screens stacked on the upper panel (256x384 at 1.25 = 320x480, centred, or
-  side-by-side at 2.5x for the owner who prefers it), the lower panel given to the reader.
-- Touches on the lower panel go to the reader, not the game, while the mode is on. The game keeps running by default;
-  "Pause while reading" is a setting (section 10).
-- Entered from the game menu (Manual row, shown only when the game has one) and a hotkey (`manual_toggle`,
-  unbound by default), left the same way or with B on the reader's bar.
-- The reader itself is shared code (section 7), drawn by the bridge or a helper on the lower panel. Which of the two
-  owns the panel is the main open design point for DS: the bridge already owns the lower panel's touch reader
-  (`touchId -2`), so drawing there too is likely the smaller change.
+As built (2026-11-28):
+
+- The game menu's bottom row gets a third tile, **Manual**, for a DS game that has one (beside the game or in its
+  library folder). While the manual is open the same tile reads **Close manual**.
+- DSCore stacks both DS screens on the upper panel (320x240 each on the RG DS, 512x384 on the Plus) and leaves the
+  lower panel black. `rgds_set_reading(0|1|2)` is the hook: off, reading, reading with the game held.
+- The bridge (`src/platform/manual_reading.hpp`) draws the reader on the lower panel with RG DS Play's code, on a
+  thread of its own at normal priority, and gives it the panel's touches and second finger. The game gets no touch
+  from that panel until the manual closes; a finger down when it changes hands is dropped.
+- Two buttons at the top right: **pause** (the game holds still while you read; off until chosen, kept per player in
+  `manual.ini`; a checkpoint load or a rewind still shows its moment) and **close**.
+- The game keeps running and the buttons stay its own. The right stick still moves the stylus, on the bottom screen
+  shown on the upper panel.
+- Not built: the `manual_toggle` hotkey (the Controls editor has no place for it yet), and touching the bottom
+  screen on the upper panel.
 
 ### Game info
 
@@ -230,8 +236,12 @@ Polarium (DS, us, 2.5 MB, 14 pages), Advance Wars (GBA, eu, 7.4 MB, 79 pages), S
 
 ## 10. Decisions for the owner
 
-- **DS: game keeps running while reading, or pauses?** Proposal: keeps running, pause as a setting.
-- **DS layout in reading mode:** stacked small, or side-by-side? Proposal: stacked.
+- **Decided 2026-11-28:** ScreenScraper manuals download automatically (no opt-in), DS included, and DS manuals are to
+  work (phase 4).
+- **Decided 2026-11-28:** the DS game keeps running while reading; "Pause while reading" is a switch (the pause
+  button on the reader), off by default.
+- **DS layout in reading mode:** no preference (2026-11-28), so stacked. Side by side would show each screen at the
+  same size on both 4:3 panels, only arranged differently.
 - **Manual as a default second screen** for games with no profile and no other view? Proposal: no; the owner picks it
   once and the choice is remembered per game.
 - **"Prepare manuals" in the scan**, or convert on first open only? Proposal: on first open; the setting for those who
@@ -310,3 +320,32 @@ Polarium (DS, us, 2.5 MB, 14 pages), Advance Wars (GBA, eu, 7.4 MB, 79 pages), S
   Checked on the Mac in the GBA list (an -O1 build: Apple clang crashes at -O3 on this tree for everyone). The device
   launcher is built from a scratchpad snapshot because other sessions kept changing launcher sources mid-build; not yet
   on the handheld.
+- ScreenScraper download, 2026-11-28 (the download part of phase 5): `runtime/screenscraper.py` saves
+  `library/<key>/manual.pdf` on every ScreenScraper artwork run, in the cover's region order (not the interface
+  language 9a suggested). Rules in [SCREENSCRAPER.md](SCREENSCRAPER.md#manuals). The launcher forgets its book-badge
+  answers after an artwork job. DS manuals are fetched ahead of phase 4, so `manual_mark.hpp` still gives DS no badge:
+  take `nds` out there when the reading mode lands.
+- Signed-in fetch, 2026-11-28, on the RG DS Plus with the uncommitted scripts in `/tmp`: Wario Land (GB), `manuel(eu)`,
+  9,798,511 bytes, equal to the size ScreenScraper listed (the reply had no `Content-Length`); a second run asked for no
+  media. **The reader cannot show this one:** 118 pages, 121 of its 124 images palette-based (`/Indexed`, 8-bit Flate),
+  which `pages.cpp` does not read, so those pages say "This page is not a scan". 9b's three samples were all JPEG. A
+  palette PDF built on the Mac shows the same message in `play-shot`.
+- Palette pages, 2026-11-28: `pages.cpp` reads `[/Indexed base last table]` pictures over grey, RGB, CMYK or ICC, at
+  1, 2, 4 or 8 bits, the table a hex string, a literal string (escapes now decoded) or a stream. 15 more checks in
+  `play-reader-tests` (81), and the palette PDF shows in `play-shot`. The Wario Land file itself, fetched
+  again and copied to the Mac: all 118 pages decode (slowest 3.7 ms), page 19 shows in `play-shot`, and pages 3, 19,
+  82 and 110 match poppler's rendering by eye. 22 pages draw a second image the reader skips (strips and one 262x91
+  picture); none seen missing on those compared. Not yet on a handheld; PNG predictors are still "not a scan".
+- DS reading mode (phase 4), 2026-11-28, as section 5 describes. The reader's host-independent part is now
+  `play::Manual` (a `View` with `tick()`); the bridge builds `pages.cpp` with `PLAY_READER_STB_ZLIB` (stb_image's
+  inflater, no zlib to link; the 81 reader checks pass both ways). `tests/test_manual_reading.py`: the bridge's open,
+  close, pause and touch hand-over with a stand-in engine, the runtime's `manual:0|1`, and the menu tile (the last
+  needs a built host launcher). The bridge cross-compiles for aarch64 with the added sources.
+- Seen on the Mac, 2026-11-28: DSCore built there with throwaway stand-ins for its Linux headers, the bridge hooked in
+  with dyld interposing, the Impeccable benchmark ROM and a made-up three-page PDF, at 640x480 and 1024x768 windows.
+  Open, page turn, pause (84 held presents), resume, close, the next tap reaching DSCore's touch input, reopen and the
+  menu's close all worked. **That is the renderer path.** The handheld's direct KMS present (the stacked pair's
+  bilinear scaling, the hardware scaler handed back and forth, `rgds_present_canvas` painting the lower panel) has not
+  run anywhere, nor has the real panel's touch. To check on both models: frame times with the reader panning (Mario
+  Kart DS), a screen filter on and off, lid sleep and the game menu while reading.
+

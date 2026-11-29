@@ -28,9 +28,22 @@ struct HudPicture {
     std::function<uint32_t(uint32_t)> tint;
 };
 
+// A light the frontend draws over the second screen where a finger is or was (the touch pad's finger, its trail, a
+// tap's ripple), in the screen's 640x480 layout units: drawn on the panel each frame, so following a finger never
+// redraws the canvas. Glow is a soft disc in the accent colour, Ring a thin circle in the ink colour.
+struct TouchMark {
+    enum Kind { Glow, Ring } kind = Glow;
+    float x = 0, y = 0, radius = 0, alpha = 0;
+};
+
 class View {
 public:
     virtual ~View() = default;
+    // The lights to draw over the view now (TouchMark), added to `out`.
+    virtual void touch_marks(std::vector<TouchMark>& out) const { (void)out; }
+    // How many of the game's pixels the touch pad's mouse moves for a pixel of the screen the game is shown on, so a
+    // slow slide moves the pointer as far on the top screen as the finger went on the pad (Flash; 1 elsewhere).
+    virtual void set_pointer_scale(double x, double y) { (void)x, (void)y; }
     // After every live frame.
     virtual void update(Core& live, uint64_t frame) = 0;
     // Something to show (in play, with what the view needs read).

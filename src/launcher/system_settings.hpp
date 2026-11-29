@@ -576,7 +576,7 @@ void App::watch_system(Uint32 now) {
     const bool idle = dim_after > 0 && hardware.brightness && !pointer_down && since_input >= dim_after;
     if (mu.lid_dark) {
         // Music under a closed lid: the panels are dark on purpose (music_lid_hold below).
-    } else if (idle && !system.panels_dimmed() && !system.brightness_pending()) system.dim_panels(25);
+    } else if (idle && !system.panels_dimmed() && !system.brightness_pending()) system.dim_panels(25, 2000);
     else if (!idle && system.panels_dimmed()) system.undim_panels();
     const bool settled = shutdown_at == 0 && departure_action.empty();
     const PowerPress press =
@@ -600,10 +600,11 @@ void App::watch_system(Uint32 now) {
         }
     }
     // Not while something is under way that a sleep would cut off: music playing, a helper (an update download, a
-    // scrape, an import), a Files copy, a network folder task or the transfer queue, or a page waiting for a phone
-    // (a port's file upload, Send to phone). The minutes count from when it ended.
+    // scrape, an import), a Files copy, a network folder task or the transfer queue, a page waiting for a phone
+    // (a port's file upload, Send to phone), or Beam moving games. The minutes count from when it ended.
     if (worker > 0 || files_child > 0 || files_queue_child > 0 || files_net_child > 0 || port_files_child > 0 ||
-        album_share_child > 0 || (music_available() && music_ready && music.playing()))
+        album_share_child > 0 || (music_available() && music_ready && music.playing()) ||
+        !beam.status.job.empty()) // Beam: a request waiting for its answer, or games on their way
         idle_busy_at = now;
     const Uint32 quiet_for = idle_busy_at ? std::min(since(idle_busy_at), since_input) : since_input;
     if (!pointer_down && system_preferences.idle > 0 && hardware.sleep &&

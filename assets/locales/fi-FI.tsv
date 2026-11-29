@@ -308,6 +308,7 @@ DS screens	DS-näytöt
 DSCore 3D resolution	DSCoren 3D-resoluutio
 DSCore: recommended. Fastest, with lid, stylus and 3D fixes and optional 2x–5x 3D.	DSCore: suositeltu. Nopein, kansi-, kynä- ja 3D-korjauksilla sekä valinnaisella 2x–5x-3D:llä.
 Drawing pad	Piirtoalusta
+Each game starts fresh	Jokainen peli alkaa alusta
 Edit	Muokkaa
 Edit search	Muokkaa hakua
 Effects volume	Tehosteiden voimakkuus
@@ -459,6 +460,7 @@ Left stick down	Vasen sauva alas
 Left stick left	Vasen sauva vasen
 Left stick right	Vasen sauva oikea
 Left stick up	Vasen sauva ylös
+No mid-game saves	Ei tallennusta kesken pelin
 Online play is off.	Verkkopeli on pois.
 Online play is on with WiiLink WFC. Connect from the game's Nintendo WFC menu.	Verkkopeli on päällä: WiiLink WFC. Yhdistä pelin Nintendo WFC -valikosta.
 Online play is on with Wiimmfi. Connect from the game's Nintendo WFC menu.	Verkkopeli on päällä: Wiimmfi. Yhdistä pelin Nintendo WFC -valikosta.
@@ -471,10 +473,12 @@ Restarting the game to change online play…	Peli käynnistyy uudelleen verkkope
 Restarting the game to change the microphone…	Peli käynnistyy uudelleen mikrofonin muuttamiseksi…
 Restarting the game to turn off local wireless…	Peli käynnistyy uudelleen paikallisen langattoman sulkemiseksi…
 Restarting the game to turn on local wireless…	Peli käynnistyy uudelleen paikallisen langattoman käynnistämiseksi…
+Return home pauses it for later	Kotiin palaaminen jättää sen tauolle
 Right stick down	Oikea sauva alas
 Right stick left	Oikea sauva vasen
 Right stick right	Oikea sauva oikea
 Right stick up	Oikea sauva ylös
+Save from the game's own menu	Tallenna pelin omasta valikosta
 Storyware	Satukirja
 The game reads its language when it starts	Peli lukee kielensä käynnistyessään
 The game reads your nickname when it starts	Peli lukee nimesi käynnistyessään
@@ -2090,3 +2094,73 @@ Right hand	Oikea käsi
 Volume and brightness	Äänenvoimakkuus ja kirkkaus
 Local wireless starts the game fresh on both handhelds	Paikallinen langaton yhteys käynnistää pelin alusta kummallakin laitteella
 Applies when the game starts.	Tulee voimaan, kun peli käynnistyy.
+Manual	Ohjekirja
+Close manual	Sulje ohjekirja
+Game paused while you read	Peli on tauolla, kun luet
+Game keeps running while you read	Peli jatkuu, kun luet
+Could not open the manual. Your game is unchanged.	Ohjekirjaa ei voitu avata. Pelisi ei muuttunut.
+Manuals open here when a DS game runs with DSCore.	Ohjekirjat avautuvat tässä, kun DS-peli toimii DSCorella.
+Airplane mode	Lentokonetila
+File sharing	Tiedostojen jako
+USB transfer	USB-siirto
+Nothing playing	Mitään ei soi
+No devices found	Laitteita ei löytynyt
+Press again to restart	Paina uudelleen käynnistääksesi uudelleen
+Press again to power off	Paina uudelleen sammuttaaksesi
+No password needed: connect as Guest.	Ei salasanaa: yhdistä vieraana.
+Starting games	Pelien aloitus
+When a game starts	Kun peli alkaa
+Save when you leave	Tallenna poistuessa
+Ask each time	Kysy joka kerta
+From the start	Alusta
+Start over	Aloita alusta
+Every system without its own choice below	Kaikki järjestelmät, joilla ei ole omaa valintaa alla
+Continue where you left off, start over, or ask	Jatka siitä mihin jäit, aloita alusta tai kysy
+Joystick	Ohjain
+Port 1	Portti 1
+Port 2	Portti 2
+Continue where you left off, start over, or ask each time: for all games, or one system.	Jatka siitä mihin jäit, aloita alusta tai kysy joka kerta: kaikille peleille tai yhdelle järjestelmälle.
+Every system without a choice of its own below. Ask each time lets you pick when a game with a checkpoint starts.	Kaikki järjestelmät, joilla ei ole omaa valintaa alla. Kysy joka kerta antaa valita, kun tallennuspisteellinen peli alkaa.
+Keeps a checkpoint when you return home, so the game can continue later.	Säilyttää tallennuspisteen, kun palaat aloitusnäyttöön, jotta peli voi jatkua myöhemmin.
+This system's own choice. Default follows When a game starts.	Tämän järjestelmän oma valinta. Oletus seuraa Kun peli alkaa -valintaa.
+Nearby	Lähellä
+Visible to	Näkyvissä
+Everyone	Kaikille
+Befriend a handheld	Ystävysty laitteen kanssa
+Befriend {0}	Ystävysty: {0}
+Waiting for {0}	Odotetaan: {0}
+More than one handheld	Useampi kuin yksi laite
+Looking for another RG DS	Etsitään toista RG DS:ää
+Not nearby	Ei lähellä
+Wave	Vilkuta
+Join in PictoChat	Liity PictoChatiin
+Forget this friend	Unohda tämä ystävä
+Keep	Säilytä
+Forget	Unohda
+Forget {0}?	Unohdetaanko {0}?
+Check that both screens show the same code	Tarkista, että molemmat näytöt näyttävät saman koodin
+Waiting for the other handheld to say yes	Odotetaan, että toinen laite vastaa kyllä
+More than one handheld is befriending at once. Cancel, then try again with just the two of you.	Useampi kuin yksi laite yrittää ystävystyä yhtä aikaa. Peruuta ja yritä uudelleen vain teidän kahden kesken.
+Press Befriend a handheld on the other RG DS too. Both need to be on the same Wi-Fi.	Paina Ystävysty laitteen kanssa myös toisessa RG DS:ssä. Molempien täytyy olla samassa Wi-Fissä.
+Nearby is off on this profile. The owner can allow wireless play for it.	Lähellä on pois päältä tässä profiilissa. Omistaja voi sallia sille langattoman pelin.
+Nearby is off. Turn it on to see your friends' RG DS when you are on the same Wi-Fi.	Lähellä on pois päältä. Kytke se päälle nähdäksesi ystäviesi RG DS:t, kun olette samassa Wi-Fissä.
+Befriend another RG DS: both press Befriend a handheld while on the same Wi-Fi, then check the code.	Ystävysty toisen RG DS:n kanssa: painakaa molemmat Ystävysty laitteen kanssa samassa Wi-Fissä ja tarkistakaa koodi.
+Join a Wi-Fi network to see your friends nearby.	Yhdistä Wi-Fi-verkkoon nähdäksesi lähellä olevat ystäväsi.
+None of your friends are nearby right now.	Kukaan ystävistäsi ei ole nyt lähellä.
+Turn Nearby on first.	Kytke Lähellä ensin päälle.
+Nearby is starting. Try again.	Lähellä käynnistyy. Yritä uudelleen.
+{0} waved	{0} vilkutti
+You waved at {0}	Vilkutit: {0}
+You and {0} are friends now	Sinä ja {0} olette nyt ystäviä
+{0} waved while you played	{0} vilkutti, kun pelasit
+Friends waved while you played	Ystävät vilkuttivat, kun pelasit
+playing {0}	pelaa: {0}
+playing a game	pelaa peliä
+in PictoChat Room {0}	PictoChatin huoneessa {0}
+away	poissa
+on Home	Kotivalikossa
+1 other nearby	1 muu lähellä
+{0} others nearby	{0} muuta lähellä
+Someone is in PictoChat Room {0}	Joku on PictoChatin huoneessa {0}
+1 friend here	1 ystävä täällä
+{0} friends here	{0} ystävää täällä

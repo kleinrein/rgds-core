@@ -367,6 +367,8 @@ impl CommandTarget {
         &self,
         descriptors: &Descriptors,
         pool: &mut TexturePool,
+        // RG DS: false when no later pass reads this stencil, so it is not written back.
+        keep: bool,
     ) -> Option<wgpu::RenderPassDepthStencilAttachment<'_>> {
         let new_buffer = self.depth.get().is_none();
         let stencil = self
@@ -381,7 +383,7 @@ impl CommandTarget {
                 } else {
                     wgpu::LoadOp::Load
                 },
-                store: wgpu::StoreOp::Store,
+                store: if keep { wgpu::StoreOp::Store } else { wgpu::StoreOp::Discard },
             }),
         })
     }

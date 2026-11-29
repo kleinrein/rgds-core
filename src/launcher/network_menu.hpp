@@ -237,6 +237,7 @@ void App::menu_request(const std::string& action) {
                                  : action.rfind("shader:", 0) == 0 ? "Shader change requested (preview)"
                                                                    : "";
         if (action.rfind("shader:", 0) == 0) std::cout << "Shader request (preview): " << action << std::endl;
+        if (action.rfind("manual:", 0) == 0) std::cout << "Manual request (preview): " << action << std::endl;
         if (action == "resume" || action == "quit" || action == "quit-discard" || action == "force-quit" ||
             action == "restart")
             quit = true;

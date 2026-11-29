@@ -49,6 +49,7 @@
 #include "frontend/achievement_toast.hpp"
 #include "frontend/evdev_pad.hpp"
 #include "frontend/stick_buttons.hpp"
+#include "frontend/touch_marks.hpp"
 #include "ui/colour.hpp"
 #include "ui/frame.hpp"
 #include "ui/screens.hpp"
@@ -61,6 +62,7 @@
 #endif
 #include <SDL2/SDL_syswm.h>
 #include <dlfcn.h>
+#include <fcntl.h>
 #include <unistd.h>
 #ifdef __linux__
 #include <sched.h>
@@ -150,6 +152,9 @@ std::atomic<int> wanted_fit{-1}, wanted_second{-1};
 std::atomic<int> wanted_colours{-1}; // palette * 16 + correction, set together
 std::mutex wanted_frame_lock;
 std::string wanted_frame; // empty: no change asked for
+// Parked behind Home (rgds_play_park): 1 asked to park, 0 to come back; park_state is where the loop is.
+std::atomic<int> wanted_park{-1}, park_state{0};
+std::string wanted_park_log; // under wanted_frame_lock: where the log goes on coming back (a FIFO), empty: unchanged
 // The game, for the bridge's cheat calls (set once the session is open, cleared before it closes).
 std::atomic<Session*> cheat_session{nullptr};
 
@@ -167,7 +172,9 @@ struct Panel {
     SDL_Rect game_dest{};       // where the game was last drawn in it (a light gun aims through this)
     SDL_GLContext gl = nullptr; // the renderer's own GL context (none for a software renderer)
     bool owns_window = false;
+    TouchMarkTextures marks;     // the touch pad's lit finger (frontend/touch_marks.hpp)
 };
+
 
 uint32_t keyboard_buttons(const Uint8* k) {
     uint32_t b = 0;
@@ -545,6 +552,21 @@ extern "C" __attribute__((visibility("default"))) int rgds_play_set_graphics(int
     return 1;
 }
 
+// Called by the bridge for a game that can't be saved mid-play (Flash): on 1 the player writes the game's own saves,
+// pauses its sound and lets go of the panels (SDL_KMSDRM_PARK) and of its log, and idles until the supervisor stops
+// it; on 0 it takes them back and goes on where the game was. `log`: a path the log goes to from then on (a FIFO the
+// new supervisor reads), or null. rgds_play_parked says when the loop has done it.
+extern "C" __attribute__((visibility("default"))) int rgds_play_park(int on, const char* log) {
+    if (on != 0 && on != 1) return 0;
+    {
+        std::lock_guard<std::mutex> guard(wanted_frame_lock);
+        wanted_park_log = log && *log == '/' ? log : "";
+    }
+    wanted_park = on;
+    return 1;
+}
+extern "C" __attribute__((visibility("default"))) int rgds_play_parked() { return park_state.load(); }
+
 // Called by the bridge when the in-game menu changes the colours (ui/colour.hpp).
 extern "C" __attribute__((visibility("default"))) int rgds_play_set_color(int palette, int correction) {
     if (palette < 0 || palette >= play::palette_count() || correction < 0 || correction >= play::correction_count())
@@ -721,6 +743,8 @@ int main(int argc, char** argv) {
     std::signal(SIGTERM, request_stop);
     std::signal(SIGINT, request_stop);
     std::signal(SIGHUP, request_stop);
+    // The log is a pipe the supervisor reads; a game parked behind Home outlives that supervisor.
+    std::signal(SIGPIPE, SIG_IGN);
     Session session;
     struct CheatsClosed { // before the session goes, whichever way main returns
         ~CheatsClosed() { cheat_session = nullptr; }
@@ -843,7 +867,7 @@ int main(int argc, char** argv) {
     if (session.companion()) session.companion()->set_colour(colour);
     // A light-gun game is played by touching it: it starts on the touch screen.
     // A light gun or a mouse game is played on the touch screen: it starts there, a finger aims or draws.
-    // So is a ScummVM game; a Flash game is played by touch too, but on the top screen (below).
+    // ScummVM and Flash games are played by touch too, but on the top screen (below).
     const bool lightgun = session.profile() ? session.profile()->lightgun || session.profile()->mouse
                                             : o.system == "scummvm" || o.system == "flash";
     // The keyboard first (ZX, C64): the companion, opened on the keyboard until the game's own view is switched back
@@ -855,8 +879,9 @@ int main(int argc, char** argv) {
     bool stereo = second == SecondKeyboard && stereo_game;
     if (second == SecondKeyboard) second = SecondCompanion;
     if (session.companion() && keyboard_first) session.companion()->set_keyboard_first(true, false);
-    // A Flash game stays on the top screen, the big picture, touched there; the touch pad and keyboard below.
-    if (lightgun && second == SecondCompanion && o.system != "flash") second = SecondSwap;
+    // A Flash or ScummVM game stays on the top screen, the big picture, touched there; the touch pad and keyboard
+    // below, with the dock's menu button, as every other system has it.
+    if (lightgun && second == SecondCompanion && o.system != "flash" && o.system != "scummvm") second = SecondSwap;
     // A tall game is one screen over both panels, the upper half above: swapped, its halves would stand upside down.
     // Its upper half is drawn as the lower one is, filling the panel with no frame (a frame or whole pixels would
     // size the halves apart, and they must meet at the hinge).
@@ -952,6 +977,8 @@ int main(int argc, char** argv) {
     reload_stick_controls(true);
 
     Canvas companion(lw, lh, lk);
+    std::vector<TouchMark> touch_marks;
+    const bool pointer_in_pixels = o.system == "flash" || o.system == "scummvm";
     Look look = session.look();
     // A game's art on the second screen in the palette the top screen shows it in.
     auto shade_look = [&]() {
@@ -1055,6 +1082,68 @@ int main(int argc, char** argv) {
         running = false;
     };
     while (running && !stop_requested) {
+        if (wanted_park.exchange(-1) == 1) {
+            // Parked behind Home: everything the game has is kept as it is, nothing is shown or heard.
+            session.core().read_back_latest();
+            keep_last_frame(session.core().picture()); // the launcher's "Where you left off" card
+            session.flush();
+            const bool flushed = session.core().flush_saves();
+            if (audio) {
+                SDL_ClearQueuedAudio(audio);
+                SDL_PauseAudioDevice(audio, 1);
+            }
+            const bool had_pad = device_pad.active();
+            device_pad.close();
+            SDL_GL_MakeCurrent(upper.window, nullptr);
+            SDL_SetHint("SDL_KMSDRM_PARK", "1");
+            std::fprintf(stderr, "rgds-play: parked behind Home%s\n", flushed ? ", the game's saves written" : "");
+            std::fflush(nullptr);
+            if (int quiet = open("/dev/null", O_WRONLY | O_CLOEXEC); quiet >= 0) {
+                dup2(quiet, STDOUT_FILENO);
+                dup2(quiet, STDERR_FILENO);
+                close(quiet);
+            }
+            park_state = 1;
+            int want = -1;
+            // The bridge hears the supervisor through its event hook: events are read (and dropped) until it asks.
+            while (!stop_requested && want != 0) {
+                for (SDL_Event e; SDL_PollEvent(&e);) {}
+                want = wanted_park.exchange(-1);
+                if (want != 0) SDL_Delay(20);
+            }
+            if (stop_requested) {
+                // Ended while parked (another game launched, a power off): the launcher has the panels; its saves
+                // were written as it parked, so nothing of the display or the GPU is touched again.
+                session.flush();
+                std::fflush(nullptr);
+                _exit(0);
+            }
+            std::string log;
+            {
+                std::lock_guard<std::mutex> guard(wanted_frame_lock);
+                log.swap(wanted_park_log);
+            }
+            if (!log.empty())
+                if (int out = open(log.c_str(), O_WRONLY | O_NONBLOCK | O_CLOEXEC); out >= 0) {
+                    fcntl(out, F_SETFL, fcntl(out, F_GETFL) & ~O_NONBLOCK);
+                    dup2(out, STDOUT_FILENO);
+                    dup2(out, STDERR_FILENO);
+                    close(out);
+                }
+            SDL_SetHint("SDL_KMSDRM_PARK", "0");
+            if (had_pad && device_pad.open())
+                std::fprintf(stderr, "rgds-play: buttons from %s (grabbed)\n", device_pad.path().c_str());
+            // What was pressed while parked belonged to the launcher.
+            SDL_PumpEvents();
+            SDL_FlushEvents(SDL_FIRSTEVENT, SDL_LASTEVENT);
+            if (audio && !held) SDL_PauseAudioDevice(audio, 0);
+            owed = 0;
+            last = SDL_GetPerformanceCounter();
+            drawn_key = ~0ull;
+            park_state = 0;
+            std::fprintf(stderr, "rgds-play: back from Home\n");
+            continue;
+        }
         int f = wanted_fit.exchange(-1), s = wanted_second.exchange(-1);
         std::string r;
         {
@@ -1398,6 +1487,18 @@ int main(int argc, char** argv) {
             }
         }
         Panel& game_panel = second == SecondSwap ? lower : upper;
+        // The touch pad's finger, lit over the second screen; and its mouse moving the pointer as far on the game's
+        // screen as the finger goes on the pad, for the cores that count it in the picture's pixels (Flash, ScummVM).
+        touch_marks.clear();
+        if (session.companion() && !stereo && !session.rewinding()) {
+            session.companion()->touch_marks(touch_marks);
+            const Picture shown_game = session.core().picture();
+            const SDL_Rect& d = game_panel.game_dest;
+            if (pointer_in_pixels && d.w > 0 && d.h > 0 && shown_game.w > 0 && shown_game.h > 0)
+                session.companion()->set_pointer_scale(
+                    double(shown_game.w) * game_panel.area.w / (double(d.w) * lw),
+                    double(shown_game.h) * game_panel.area.h / (double(d.h) * lh));
+        }
         bool companion_new = false;
         if (second != SecondOff && !stereo &&
             ((session.companion() || session.rewinding()) ? session.visual_key() != drawn_key : drawn_key != 0)) {
@@ -1454,6 +1555,7 @@ int main(int argc, char** argv) {
                 } else if (second != SecondOff) {
                     if (companion_new) SDL_UpdateTexture(p->companion, nullptr, companion.data(), companion.pixel_w() * 4);
                     SDL_RenderCopy(p->renderer, p->companion, nullptr, &p->area);
+                    draw_touch_marks(p->renderer, p->marks, p->area, touch_marks, look, lw, lh);
                 }
                 if (p == &lower && toast.busy()) toast.draw(p->renderer, p->area, look, session.font(), SDL_GetTicks());
                 if (shooting) read_panel(*p, p == &upper ? shot_top : shot_bottom);

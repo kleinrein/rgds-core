@@ -53,7 +53,7 @@ struct CrossPinch {
 // Fractions are the morph between two levels; a little past either end is the rubber band.
 struct LibraryZoom {
     static constexpr int deepest = 2;
-    static constexpr double settle_ms = 220; // quick, with a small overshoot
+    static constexpr double settle_ms = 280; // the Systems step's glide (systems_grid.hpp): same length, same ease
     double level = 0, from = 0, base = 0;
     int target = 0;
     uint32_t began = 0;
@@ -95,12 +95,12 @@ struct LibraryZoom {
         target = 0;
         pinching = animating = false;
     }
-    // Eases to the target with a small overshoot; true while a repaint is due.
+    // Moves to the target at an even pace; each tile eases on its own as the wall draws it (library_zoom_screen.hpp),
+    // the near ones first, exactly as the Systems step's tiles glide. True while a repaint is due.
     bool update(uint32_t now) {
         if (!animating) return false;
-        const double t = std::min(1.0, (now - began) / settle_ms), c = 1.25, u = t - 1;
-        const double ease = 1 + (c + 1) * u * u * u + c * u * u;
-        level = from + (target - from) * ease;
+        const double t = std::min(1.0, (now - began) / settle_ms);
+        level = from + (target - from) * t;
         if (t >= 1) {
             level = target;
             animating = false;

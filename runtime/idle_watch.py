@@ -2,13 +2,15 @@
 
 IdleWatch reads every input device without grabbing it and keeps the time of the last real input: a button, the
 D-pad, a touch, a stick pushed past a quarter of its travel (stick noise does not count). PanelDim lowers every
-backlight to a share of its level straight through sysfs and puts back exactly what it found; nothing is saved.
+backlight to a share of its level straight through sysfs, sliding there over DIM_FADE seconds on a small thread, and
+puts back exactly what it found at once; nothing is saved.
 The choices come from system.ini (dim, game_sleep), written by the launcher's Power page."""
 import fcntl
 import os
 from pathlib import Path
 import select
 import struct
+import threading
 import time
 
 from audio import EVENT
@@ -19,6 +21,8 @@ DIM_SECONDS = (0, 30, 60, 120, 300)
 DIM_DEFAULT = 2
 GAME_SLEEP_MINUTES = (0, 10, 20, 30, 60)
 DIM_PERCENT = 25
+DIM_FADE = 2.0  # seconds; the launcher's dim_panels(25, 2000) matches
+DIM_STEP = 0.025
 EV_KEY, EV_ABS = 1, 3
 ABS_HAT0X, ABS_HAT3Y = 0x10, 0x17
 ABS_MT_SLOT = 0x2f
@@ -111,23 +115,53 @@ class PanelDim:
     def __init__(self, sysfs=Path('/sys')):
         self.root = Path(sysfs) / 'class/backlight'
         self.levels = {}
+        self.fade = None
+        self.stop = threading.Event()
 
     @property
     def dimmed(self):
         return bool(self.levels)
 
-    def dim(self, percent=DIM_PERCENT):
+    def dim(self, percent=DIM_PERCENT, fade=DIM_FADE):
         if self.levels: return
+        ramps = []
         for node in sorted(self.root.glob('*/brightness')):
             try:
                 value = int(node.read_text())
                 if value <= 1: continue
-                node.write_text(str(max(1, value * percent // 100)))
+                target = max(1, value * percent // 100)
+                if fade <= 0: node.write_text(str(target))
+                else: ramps.append((node, value, target))
                 self.levels[node] = value
             except (OSError, ValueError):
                 continue
+        if ramps:
+            self.stop.clear()
+            self.fade = threading.Thread(target=self.slide, args=(ramps, fade), daemon=True)
+            self.fade.start()
+
+    def slide(self, ramps, fade):
+        """Even steps to the eye: a geometric ramp from each level to its target, eased at both ends."""
+        steps = max(1, round(fade / DIM_STEP))
+        last = {}
+        for i in range(1, steps + 1):
+            if self.stop.wait(DIM_STEP if i > 1 else 0): return
+            t = i / steps
+            t = t * t * (3 - 2 * t)
+            for node, start, target in ramps:
+                level = target if i == steps else round(start * (target / start)**t)
+                if last.get(node) == level: continue
+                try:
+                    node.write_text(str(level))
+                except OSError:
+                    continue
+                last[node] = level
 
     def restore(self):
+        self.stop.set()
+        if self.fade is not None:
+            self.fade.join()
+            self.fade = None
         for node, value in self.levels.items():
             try:
                 node.write_text(str(value))

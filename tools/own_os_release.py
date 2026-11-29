@@ -177,6 +177,11 @@ def main():
     subprocess.run([sys.executable, str(ROOT / 'tools/resume_check.py'), '--add', args.version], check=True)
     # and every save must stay where it is, whatever the handheld does with profiles
     subprocess.run([sys.executable, '-B', str(ROOT / 'tests/test_profile_upgrade.py')], check=True)
+    notes_text = args.notes.read_text() if args.notes else f'RG DS OS {args.version}\n'
+    # runtime/ota.py refuses a feed whose notes are longer, and the menu shows that as "Update verification failed"
+    # (0.9.2 went out with 6500 characters on 2026-11-28; every handheld refused it until the feed was re-signed)
+    if len(notes_text) > 4000:
+        raise SystemExit(f'The release notes are {len(notes_text)} characters; handhelds accept at most 4000.')
     rootfs = fits_slot(BUILD / 'rootfs.squashfs')
     out = ROOT / 'dist/release-os' / args.version
     out.mkdir(parents=True, exist_ok=True)
@@ -211,7 +216,7 @@ def main():
         size=archive.stat().st_size,
         unpacked_size=unpacked,
         sha256=hashlib.sha256(archive.read_bytes()).hexdigest(),
-        notes=args.notes.read_text() if args.notes else f'RG DS OS {args.version}\n'
+        notes=notes_text
     )
     feed = out / f'{args.channel}-os.json'
     sign(metadata, key, key_id, feed)

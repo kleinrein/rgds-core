@@ -1,0 +1,76 @@
+// Nearby's launcher model (src/launcher/nearby.hpp): the helper's lines read strictly, the friends file, the words.
+#include "launcher/nearby.hpp"
+#include <cstdio>
+#include <cstdlib>
+
+static int failures = 0;
+#define CHECK(x)                                                                                                       \
+    do {                                                                                                               \
+        if (!(x)) {                                                                                                    \
+            std::printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #x);                                                    \
+            failures++;                                                                                                \
+        }                                                                                                              \
+    } while (0)
+
+int main(int argc, char** argv) {
+    const std::string a(64, 'a'), b(64, 'b');
+    nearby::Status s;
+    CHECK(nearby::apply(s, "READY\t" + a, 1).empty() && s.running && s.me == a);
+    nearby::apply(s, "ONLINE\t10.0.0.2", 1);
+    CHECK(s.online);
+    // A friend arrives, then changes what they do: only the arrival is an event.
+    CHECK(nearby::apply(s, "HERE\t" + b + "\t9\tgame\t0\tnds\tKari\tMario Kart DS", 5) == "arrived " + b);
+    CHECK(s.here.size() == 1 && s.here[0].name == "Kari" && s.here[0].arrived == 5);
+    CHECK(nearby::doing_text(s.here[0]) == "playing Mario Kart DS");
+    CHECK(nearby::apply(s, "HERE\t" + b + "\t9\tchat\t2\t\tKari\t", 9).empty());
+    CHECK(s.here.size() == 1 && nearby::doing_text(s.here[0]) == "in PictoChat Room C" && s.here[0].arrived == 5);
+    // Malformed lines change nothing.
+    for (const char* bad : {"HERE\tzz\t9\tgame\t0\tnds\tKari\tX", "HERE\t", "OTHERS\tx", "ROOMS\t1\t2",
+                            "BUMP\tzz\t1\tEve\t1234", "FRIEND\t", "WAVED\tnot-a-key", ""}) {
+        nearby::apply(s, bad, 20);
+        CHECK(s.here.size() == 1 && s.others == 0);
+    }
+    CHECK(nearby::apply(s, "HERE\t" + b + "\t99\tgame\t0\tnds\tKari\tX", 20).empty() && s.here[0].colour == 9);
+    CHECK(nearby::apply(s, "HERE\t" + b + "\t9\tdancing\t0\t\tKari\t", 20).empty() && s.here[0].doing == "chat");
+    nearby::apply(s, "OTHERS\t3\t5\tEve\t2\tBob", 21);
+    CHECK(s.others == 3 && s.named.size() == 2 && s.named[1].name == "Bob");
+    nearby::apply(s, "ROOMS\t0\t2\t0\t1", 21);
+    CHECK(s.rooms[1] == 2 && s.rooms[3] == 1);
+    CHECK(nearby::busy_room(s, 1) == 3 && nearby::busy_room(s, -1) == 1);
+    // The befriend window.
+    nearby::apply(s, "BUMP\t" + b + "\t4\tKari\t0421", 30);
+    CHECK(s.bump == nearby::Bump::Found && s.bump_code == "0421" && s.bump_name == "Kari");
+    nearby::apply(s, "BUMP_MANY", 31);
+    CHECK(s.bump == nearby::Bump::Many);
+    nearby::Friend made;
+    CHECK(nearby::apply(s, "FRIEND\t" + b + "\t" + a + "\t4\tKari", 32, &made) == "friend");
+    CHECK(made.key == b && made.presence == a && made.colour == 4 && made.name == "Kari");
+    CHECK(nearby::apply(s, "BUMP_END", 33) == "friends-done" && s.bump == nearby::Bump::None);
+    CHECK(nearby::apply(s, "WAVED\t" + b, 34) == "waved " + b);
+    CHECK(nearby::apply(s, "GONE\t" + b, 35).empty() && s.here.empty());
+    nearby::apply(s, "OFFLINE", 36);
+    CHECK(!s.online && s.others == 0);
+    nearby::apply(s, "EXIT", 37);
+    CHECK(!s.running && s.me.empty());
+
+    // The friends file round trip, with junk lines skipped.
+    const std::string dir = argc > 1 ? argv[1] : ".";
+    const auto file = nearby::fs::path(dir) / "friends.tsv";
+    {
+        std::ofstream out(file);
+        out << nearby::friends_text({{b, a, "2026-11-29", "Kari", 4}}) << "junk\n" << "zz\t" + a + "\t1\tx\ty\n";
+    }
+    const auto friends = nearby::read_friends(file);
+    CHECK(friends.size() == 1 && friends[0].name == "Kari" && friends[0].colour == 4 && friends[0].since == "2026-11-29");
+    {
+        std::ofstream out(nearby::fs::path(dir) / "settings.ini");
+        out << "visibility=0\n";
+    }
+    CHECK(nearby::read_visibility(nearby::fs::path(dir) / "settings.ini") == nearby::Off);
+    CHECK(nearby::read_visibility(nearby::fs::path(dir) / "missing.ini") == nearby::Friends);
+    CHECK(nearby::room_letter(9) == "D");
+
+    if (failures) return 1;
+    std::printf("nearby: ok\n");
+    return 0;
+}

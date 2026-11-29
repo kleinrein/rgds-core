@@ -1,9 +1,11 @@
 #pragma once
 #include "launcher/model.hpp"
 #include <algorithm>
+#include <atomic>
 #include <cctype>
 #include <cerrno>
 #include <chrono>
+#include <cmath>
 #include <cstdlib>
 #include <fcntl.h>
 #include <limits>
@@ -11,6 +13,7 @@
 #include <signal.h>
 #include <sstream>
 #include <sys/wait.h>
+#include <thread>
 #include <unistd.h>
 #ifdef __linux__
 #include <sys/prctl.h>
@@ -51,6 +54,8 @@ struct SystemStatusUpdate {
 class SystemControls {
     int lid_device = -1;
     std::vector<std::pair<fs::path, long>> dimmed_levels;
+    std::thread dim_fade;
+    std::atomic<bool> dim_fade_stop{false};
     std::optional<unsigned long long> lid_sequence;
     bool preview;
     fs::path app, data;
@@ -378,7 +383,10 @@ public:
         flush_controls();
         if (!preview && !std::getenv("RGDS_SYSTEM_MANAGED")) invoke("restore", std::nullopt);
     }
-    ~SystemControls() { finish(); }
+    ~SystemControls() {
+        stop_dim_fade();
+        finish();
+    }
     SystemStatus status() {
         if (preview) {
             cached_status = {true, true, true, true, false, false, 60, 82, true, 25, true};
@@ -496,6 +504,7 @@ public:
     // Queue size stays at one even when a touchscreen produces many motions.
     void request_brightness(int value) {
         cancel_status();
+        stop_dim_fade();
         dimmed_levels.clear(); // the new level replaces whatever an idle dim would have put back
         value = std::clamp(value, 5, 100);
         if (brightness_child > 0 && value == active_brightness) pending_brightness.reset();
@@ -571,7 +580,10 @@ public:
     }
     bool set(const std::string& command, int value) {
         flush_controls();
-        if (command == "brightness") dimmed_levels.clear();
+        if (command == "brightness") {
+            stop_dim_fade();
+            dimmed_levels.clear();
+        }
         bool success = invoke(command, value) == 0;
         if (success) {
             if (command == "brightness") {
@@ -591,22 +603,55 @@ public:
     std::optional<unsigned long long> lid_generation() const { return lid_sequence; }
     // Idle dimming: each panel to `percent` of its current level straight through sysfs (no helper, nothing saved);
     // undim_panels puts back exactly what was there. A dimmed level never reaches the saved brightness. 0 is dark:
-    // the music player's panels under a closed lid.
+    // the music player's panels under a closed lid. With fade_ms the level slides down on a small thread (even
+    // steps to the eye: a geometric ramp, eased at both ends) so the screen settles instead of snapping darker;
+    // undim_panels stops the slide and lights the panels at once.
     bool panels_dimmed() const { return !dimmed_levels.empty(); }
-    void dim_panels(int percent) {
+    void dim_panels(int percent, int fade_ms = 0) {
         if (preview || !dimmed_levels.empty()) return;
+        std::vector<std::pair<fs::path, std::pair<long, long>>> ramps; // node, (from, to)
         std::error_code ec;
         for (const auto& entry : fs::directory_iterator("/sys/class/backlight", ec)) {
             const fs::path node = entry.path() / "brightness";
             std::ifstream in(node);
             long value = 0;
             if (!(in >> value) || value <= 1) continue;
-            std::ofstream out(node);
-            if (out << (percent > 0 ? std::max(1L, value * percent / 100) : 0L))
+            const long target = percent > 0 ? std::max(1L, value * percent / 100) : 0L;
+            if (fade_ms <= 0 || target <= 0) {
+                std::ofstream out(node);
+                if (out << target) dimmed_levels.emplace_back(node, value);
+            } else {
                 dimmed_levels.emplace_back(node, value);
+                ramps.push_back({node, {value, target}});
+            }
         }
+        if (ramps.empty()) return;
+        dim_fade_stop = false;
+        dim_fade = std::thread([this, ramps = std::move(ramps), fade_ms] {
+            constexpr int step_ms = 25;
+            const int steps = std::max(1, fade_ms / step_ms);
+            std::vector<long> last(ramps.size(), -1);
+            for (int i = 1; i <= steps && !dim_fade_stop; ++i) {
+                double t = double(i) / steps;
+                t = t * t * (3.0 - 2.0 * t);
+                for (size_t n = 0; n < ramps.size(); ++n) {
+                    const auto [from, to] = ramps[n].second;
+                    const long level = i == steps ? to : std::lround(double(from) * std::pow(double(to) / from, t));
+                    if (level == last[n]) continue;
+                    std::ofstream out(ramps[n].first);
+                    out << level;
+                    last[n] = level;
+                }
+                std::this_thread::sleep_for(std::chrono::milliseconds(step_ms));
+            }
+        });
+    }
+    void stop_dim_fade() {
+        dim_fade_stop = true;
+        if (dim_fade.joinable()) dim_fade.join();
     }
     void undim_panels() {
+        stop_dim_fade();
         for (const auto& [node, value] : dimmed_levels) {
             std::ofstream out(node);
             out << value;
