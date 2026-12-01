@@ -23,7 +23,9 @@ inline bool music_extension(std::string extension) {
         ".mp3", ".mp2", ".flac", ".ogg", ".oga",  ".opus", ".m4a", ".m4b", ".aac", ".wav", ".aif", ".aiff", ".aifc",
         ".wma", ".ape", ".wv",   ".mpc", ".tta",  ".mka",  ".ac3", ".dsf", ".dff", ".caf", ".au",  ".amr",  ".spx",
         ".mod", ".xm",  ".s3m",  ".it",  ".mptm", ".stm",  ".669", ".mtm", ".med", ".okt", ".ult", ".umx",  ".far"};
-    for (char& c : extension) c = char(std::tolower(static_cast<unsigned char>(c)));
+    for (char& c : extension) {
+        c = char(std::tolower(static_cast<unsigned char>(c)));
+    }
     return known.count(extension) > 0;
 }
 
@@ -34,13 +36,19 @@ class Scanner {
 
     bool have(const std::string& key) const {
         std::error_code ec;
-        for (int size : {art_small, art_medium, art_large})
-            if (!fs::exists(folder / "art" / (key + "-" + std::to_string(size) + ".bmp"), ec)) return false;
+        for (int size : {art_small, art_medium, art_large}) {
+            if (!fs::exists(folder / "art" / (key + "-" + std::to_string(size) + ".bmp"), ec)) {
+                return false;
+            }
+        }
         return true;
     }
+
     std::string art_for_folder(const fs::path& directory) {
         const auto found = folder_art.find(directory.string());
-        if (found != folder_art.end()) return found->second;
+        if (found != folder_art.end()) {
+            return found->second;
+        }
         std::string key;
         static const char* names[] = {"cover", "folder", "front", "album", "albumart", "artwork"};
         static const char* types[] = {".jpg", ".jpeg", ".png", ".webp", ".bmp"};
@@ -48,15 +56,21 @@ class Scanner {
         std::map<std::string, fs::path> present; // lower-case name to the file as it is spelt
         for (const auto& entry : fs::directory_iterator(directory, ec)) {
             std::string name = entry.path().filename().string();
-            for (char& c : name) c = char(std::tolower(static_cast<unsigned char>(c)));
+            for (char& c : name) {
+                c = char(std::tolower(static_cast<unsigned char>(c)));
+            }
             present[name] = entry.path();
         }
         for (const char* name : names) {
             for (const char* type : types) {
                 const auto at = present.find(std::string(name) + type);
-                if (at == present.end()) continue;
+                if (at == present.end()) {
+                    continue;
+                }
                 struct stat st{};
-                if (stat(at->second.c_str(), &st) != 0) continue;
+                if (stat(at->second.c_str(), &st) != 0) {
+                    continue;
+                }
                 const std::string identity =
                     at->second.string() + "|" + std::to_string(st.st_mtime) + "|" + std::to_string(st.st_size);
                 const std::string candidate = hex64(fnv1a(identity.data(), identity.size()));
@@ -67,7 +81,9 @@ class Scanner {
                     break;
                 }
             }
-            if (!key.empty()) break;
+            if (!key.empty()) {
+                break;
+            }
         }
         return folder_art[directory.string()] = key;
     }
@@ -78,7 +94,9 @@ public:
     // Reads one file's tags and makes sure its cover exists. False when FFmpeg cannot open it as sound.
     bool read(Track& t) {
         Decoder file;
-        if (!file.open(t.path, 48000, false)) return false;
+        if (!file.open(t.path, 48000, false)) {
+            return false;
+        }
         t.info = file.info;
         t.art.clear();
         if (const AVPacket* picture = file.picture()) {
@@ -87,10 +105,13 @@ public:
             const std::string key =
                 hex64(fnv1a(picture->data, sample, 14695981039346656037ull ^ uint64_t(picture->size)));
             if (have(key) || write_pictures(file.picture_parameters(), picture, (folder / "art" / key).string(),
-                                            {art_small, art_medium, art_large}))
+                                            {art_small, art_medium, art_large})) {
                 t.art = key;
+            }
         }
-        if (t.art.empty()) t.art = art_for_folder(fs::path(t.path).parent_path());
+        if (t.art.empty()) {
+            t.art = art_for_folder(fs::path(t.path).parent_path());
+        }
         return true;
     }
 
@@ -102,7 +123,9 @@ public:
         std::error_code ec;
         fs::create_directories(folder / "art", ec);
         std::map<std::string, const Track*> cache;
-        for (const Track& t : known) cache[t.path] = &t;
+        for (const Track& t : known) {
+            cache[t.path] = &t;
+        }
         std::vector<std::string> files;
         for (const fs::path& root : roots) {
             fs::recursive_directory_iterator walk(root, fs::directory_options::skip_permission_denied, ec), end;
@@ -110,11 +133,14 @@ public:
                 const std::string name = walk->path().filename().string();
                 // Hidden folders, and the "._" twins macOS leaves on exFAT cards, are not music.
                 if (!name.empty() && name[0] == '.') {
-                    if (walk->is_directory(ec)) walk.disable_recursion_pending();
+                    if (walk->is_directory(ec)) {
+                        walk.disable_recursion_pending();
+                    }
                     continue;
                 }
-                if (walk->is_regular_file(ec) && music_extension(walk->path().extension().string()))
+                if (walk->is_regular_file(ec) && music_extension(walk->path().extension().string())) {
                     files.push_back(walk->path().string());
+                }
             }
         }
         std::sort(files.begin(), files.end());
@@ -123,9 +149,13 @@ public:
         tracks.reserve(files.size());
         size_t fresh = 0;
         for (size_t i = 0; i < files.size(); i++) {
-            if (!progress(i, files.size())) break;
+            if (!progress(i, files.size())) {
+                break;
+            }
             struct stat st{};
-            if (stat(files[i].c_str(), &st) != 0) continue;
+            if (stat(files[i].c_str(), &st) != 0) {
+                continue;
+            }
             const auto cached = cache.find(files[i]);
             if (cached != cache.end() && cached->second->mtime == int64_t(st.st_mtime) &&
                 cached->second->size == int64_t(st.st_size)) {
@@ -136,9 +166,13 @@ public:
             t.path = files[i];
             t.mtime = int64_t(st.st_mtime);
             t.size = int64_t(st.st_size);
-            if (!read(t)) continue;
+            if (!read(t)) {
+                continue;
+            }
             tracks.push_back(std::move(t));
-            if (++fresh % 200 == 0) partial(tracks);
+            if (++fresh % 200 == 0) {
+                partial(tracks);
+            }
         }
         return tracks;
     }

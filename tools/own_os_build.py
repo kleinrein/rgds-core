@@ -72,6 +72,36 @@ def stage_tanuki(stage_dir, skip):
     print(f'3DS engine from build/engines/tanuki3ds ({len(files)} files, {size >> 20} MB)', flush=True)
 
 
+POCKET_NATIVE = ROOT / 'build/engines/pocket-native'
+
+
+def stage_pocket_native(stage_dir):
+    """Pocket Native (docs/POCKET_NATIVE_PLAN.md) for /usr/share/rgds/engines/pocket-native, when
+    tools/pocket_native/stage_engine.py staged it: exactly its engine.json's files. Optional: without it 3DS games
+    play on Tanuki3DS only."""
+    record = POCKET_NATIVE / 'engine.json'
+    if not record.is_file():
+        print(
+            'note: no Pocket Native staged (tools/pocket_native/stage_engine.py), 3DS games use Tanuki3DS only',
+            flush=True
+        )
+        return
+    files = json.loads(record.read_text())['files']
+    for name, digest in files.items():
+        source = POCKET_NATIVE / name
+        if not source.is_file() or hashlib.sha256(source.read_bytes()).hexdigest() != digest:
+            raise SystemExit(f'build/engines/pocket-native/{name} does not match engine.json: stage it again.')
+        if name.endswith('shaders.txt'): raise SystemExit('A Pocket Native shader list is staged: stage it again.')
+    target = stage_dir / 'engines/pocket-native'
+    for name in (*files, 'engine.json'):
+        (target / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(POCKET_NATIVE / name, target / name)
+    for name in ('pocket-native', 'power.sh'):
+        (target / name).chmod(0o755)
+    size = sum((POCKET_NATIVE / name).stat().st_size for name in files)
+    print(f'Pocket Native from build/engines/pocket-native ({len(files)} files, {size >> 20} MB)', flush=True)
+
+
 SOURCES = ROOT / 'build/os-stage/sources'
 
 
@@ -173,6 +203,11 @@ def stage(release, no_3ds=False):
         raise SystemExit('No RG DS Play build: run tools/build_play.py device first.')
     sys.path.insert(0, str(ROOT / 'tools'))
     from build_play import validate_payload
+    # Apps that come with the system (app.ini included=1, docs/APPS.md): their device zips in apps-included/, which
+    # runtime/apps.py install_included puts in the apps folder at the start (again when a newer one ships).
+    from build_apps import stage_included
+    included = stage_included(app / 'apps-included')
+    if included: print('included apps: ' + ', '.join(included), flush=True)
     for name in (*validate_payload(payload)['files'], 'build.json'):
         target = app / 'emulators/rgds-play' / name
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -182,9 +217,20 @@ def stage(release, no_3ds=False):
     (app / 'os').mkdir(exist_ok=True)
     shutil.copy2(ROOT / 'packaging/update_guard.py', app / 'os/update_guard.py')
     shutil.copy2(ROOT / 'packaging/update-trust.json', app / 'os/update-trust.json')
+    # the app store's own keys (runtime/app_store.py, docs/STORE_PLAN.md 3.2), never the OTA ones
+    shutil.copy2(ROOT / 'packaging/store-trust.json', app / 'os/store-trust.json')
     shutil.copy2(launcher, app / 'bin/rgds-launcher')
     shutil.copy2(ROOT / 'build/device/librgdsbridge.so', app / 'emulators/hooks/librgdsbridge.so')
     (app / 'bin/rgds-launcher').chmod(0o755)
+    # rgds-run (docs/CPP_RUNTIME_PLAN.md) replaces runtime/emulators.py for the launches it knows; opt-in until it has
+    # been played on the handheld. Without it the release's own copy (if any) is dropped, so the image runs the script.
+    if os.environ.get('RGDS_SHIP_RGDS_RUN') == '1':
+        if __package__: from .build_runtime import build as build_runtime
+        else: from build_runtime import build as build_runtime
+        shutil.copy2(build_runtime('device'), app / 'bin/rgds-run')
+        (app / 'bin/rgds-run').chmod(0o755)
+    else:
+        (app / 'bin/rgds-run').unlink(missing_ok=True)
     # PanVK with the panfrost kernel backend (tools/build_panvk_rgds_os.py) for DSCore's 2x-5x renderer: the
     # release's own driver only knows the stock kernel's kbase. Installed as /usr/lib/rgds-panvk.
     driver = ROOT / 'build/panvk-rgds-os/libvulkan_panfrost.so'
@@ -209,6 +255,7 @@ def stage(release, no_3ds=False):
     (STAGE / 'build-id').write_text(build + '\n')
     (SOURCES / 'sources.json').write_text(json.dumps(dict(build=build, files=sources), indent=2, sort_keys=True) + '\n')
     stage_tanuki(STAGE, no_3ds)
+    if not no_3ds: stage_pocket_native(STAGE)
     print(f'staged {build} in {app} from {release.name} + this checkout', flush=True)
 
 

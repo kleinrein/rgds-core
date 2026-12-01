@@ -57,9 +57,15 @@ bool is_builtin_font_signature(const u8 sig[0x80]) {
 }
 
 int font_table_region(const std::vector<u8>& table) {
-  if (table.size() < 0xA0) return -1;
-  if (table[0x84] == 3 && table[0x86] == 0) return 0;
-  if (table[0x84] == 9 && (table[0x86] == 4 || table[0x86] == 5)) return table[0x86];
+  if (table.size() < 0xA0) {
+    return -1;
+  }
+  if (table[0x84] == 3 && table[0x86] == 0) {
+    return 0;
+  }
+  if (table[0x84] == 9 && (table[0x86] == 4 || table[0x86] == 5)) {
+    return table[0x86];
+  }
   return -1;
 }
 

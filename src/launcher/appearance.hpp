@@ -5,7 +5,9 @@
 std::map<fs::path, std::optional<std::string>> App::read_theme_source() {
     std::map<fs::path, std::optional<std::string>> result;
     for (auto path : {o.themes / "light.ini", o.themes / "dark.ini", o.theme}) {
-        if (path.empty()) continue;
+        if (path.empty()) {
+            continue;
+        }
         std::ifstream file(path, std::ios::binary);
         result[path] =
             file ? std::optional<std::string>(std::string(std::istreambuf_iterator<char>(file), {})) : std::nullopt;
@@ -16,8 +18,9 @@ std::map<fs::path, std::optional<std::string>> App::read_theme_source() {
 void App::select_theme() {
     theme = preferences.dark ? dark_theme : light_theme;
     // The favourite colour on every surface, then the hour, then the accent settled against what they left.
-    if (preferences.accent >= 0 && preferences.accent < int(ds_colours.size()) && !preferences.high_contrast)
+    if (preferences.accent >= 0 && preferences.accent < int(ds_colours.size()) && !preferences.high_contrast) {
         apply_colour_wash(theme, ds_colours[size_t(preferences.accent)].rgb, preferences.dark);
+    }
     day_light_applied = preferences.time_of_day && !preferences.high_contrast ? current_day_light() : DayLight{};
     apply_day_light(theme, day_light_applied, preferences.dark);
     if (preferences.accent < 0 && day_light_applied.day < 1) {
@@ -25,7 +28,9 @@ void App::select_theme() {
         settle_accent(theme, preferences.dark, 4.5);
     }
     apply_accent(theme, preferences.accent, preferences.dark);
-    if (preferences.high_contrast) apply_high_contrast(theme, preferences.dark);
+    if (preferences.high_contrast) {
+        apply_high_contrast(theme, preferences.dark);
+    }
 }
 
 void App::reload_themes() {
@@ -35,8 +40,11 @@ void App::reload_themes() {
     if (!o.theme.empty()) {
         bool is_dark = dark_theme_file(o.theme);
         auto custom = load_theme(o.theme, is_dark ? dark : light);
-        if (is_dark) dark = std::move(custom);
-        else light = std::move(custom);
+        if (is_dark) {
+            dark = std::move(custom);
+        } else {
+            light = std::move(custom);
+        }
     }
     light_theme = std::move(light);
     dark_theme = std::move(dark);
@@ -103,35 +111,52 @@ void App::segment_row(SDL_Renderer* r, int y, int index, const std::string& titl
 
 std::optional<App::ChoiceSpec> App::choice_spec(Page page, int row) {
     if (page == Page::System) {
-        if (row == 2) return ChoiceSpec{{dst_names.begin(), dst_names.end()}, system_preferences.dst};
-        if (row == 4)
+        if (row == 2) {
+            return ChoiceSpec{{dst_names.begin(), dst_names.end()}, system_preferences.dst};
+        }
+        if (row == 4) {
             return ChoiceSpec{{time_format_names.begin(), time_format_names.end()}, system_preferences.time_format};
+        }
         return std::nullopt;
     }
-    if (page != Page::Appearance && page != Page::DisplayOptions) return std::nullopt;
+    if (page != Page::Appearance && page != Page::DisplayOptions) {
+        return std::nullopt;
+    }
     switch (appearance_row_id(page, row)) {
-    case 4: return ChoiceSpec{{"Simple pixel", "Rich"}, preferences.rich_icons ? 1 : 0};
-    case 8: return ChoiceSpec{{"Carousel", "Column"}, preferences.home_layout};
-    case 9: return ChoiceSpec{{"Plain", "Grid"}, preferences.background};
-    default: return std::nullopt;
+    case 4:
+        return ChoiceSpec{{"Simple pixel", "Rich"}, preferences.rich_icons ? 1 : 0};
+    case 8:
+        return ChoiceSpec{{"Carousel", "Column"}, preferences.home_layout};
+    case 9:
+        return ChoiceSpec{{"Plain", "Grid"}, preferences.background};
+    default:
+        return std::nullopt;
     }
 }
 
 void App::choose_choice(Page page, int row, int option) {
     if (page == Page::System) {
-        if (row == 2) save_dst(option);
-        else if (row == 4) save_time_format(option);
+        if (row == 2) {
+            save_dst(option);
+        } else if (row == 4) {
+            save_time_format(option);
+        }
         dirty = true;
         return;
     }
     switch (appearance_row_id(page, row)) {
-    case 4: preferences.rich_icons = option == 1; break;
+    case 4:
+        preferences.rich_icons = option == 1;
+        break;
     case 8:
         preferences.home_layout = option;
         home_layout_changed();
         break;
-    case 9: preferences.background = option; break;
-    default: return;
+    case 9:
+        preferences.background = option;
+        break;
+    default:
+        return;
     }
     remember_appearance();
 }
@@ -139,16 +164,22 @@ void App::choose_choice(Page page, int row, int option) {
 // Left and Right step through the options and stop at the ends; A and tap-to-confirm move on and wrap round.
 bool App::step_choice(int code) {
     auto spec = choice_spec(settings.page, settings.focus);
-    if (!spec) return false;
+    if (!spec) {
+        return false;
+    }
     const int count = int(spec->names.size()), at = spec->value;
     const int next = code == 0 ? std::max(0, at - 1) : code == 1 ? std::min(count - 1, at + 1) : (at + 1) % count;
-    if (next != at) choose_choice(settings.page, settings.focus, next);
+    if (next != at) {
+        choose_choice(settings.page, settings.focus, next);
+    }
     return true;
 }
 
 SDL_Rect App::choice_bounds(int index, const std::vector<std::string>& names, int option) {
     int widest = 0;
-    for (auto& name : names) widest = std::max(widest, label_width(name, 18));
+    for (auto& name : names) {
+        widest = std::max(widest, label_width(name, 18));
+    }
     const int count = int(names.size()), width = std::clamp(widest + 30, 72, count == 2 ? 130 : 100),
               left = 574 - count * width - 8;
     return {left + 4 + option * width, list_top + row_top(index) - list_scroll + 17, width, 32};
@@ -183,16 +214,26 @@ void App::choice_row(SDL_Renderer* r, int y, int index, const std::string& title
 
 void App::appearance_row(SDL_Renderer* r, int y, int i) {
     switch (appearance_row_id(settings.page, i)) {
-    case 0: segment_row(r, y, i, "Colour mode", preferences.dark); break;
+    case 0:
+        segment_row(r, y, i, "Colour mode", preferences.dark);
+        break;
     case 1: {
         Color swatch = theme.at("accent");
         list_row(r, y, i, "Accent colour", accent_name(preferences.accent), true, &swatch);
         break;
     }
-    case 2: list_row(r, y, i, "High contrast", preferences.high_contrast ? "On" : "Off"); break;
-    case 3: segment_row(r, y, i, "Typeface", preferences.pixel); break;
-    case 4: choice_row(r, y, i, "Icon style", *choice_spec(settings.page, i)); break;
-    case 5: list_row(r, y, i, "Screen brightness", std::to_string(system_preferences.brightness) + "%"); break;
+    case 2:
+        list_row(r, y, i, "High contrast", preferences.high_contrast ? "On" : "Off");
+        break;
+    case 3:
+        segment_row(r, y, i, "Typeface", preferences.pixel);
+        break;
+    case 4:
+        choice_row(r, y, i, "Icon style", *choice_spec(settings.page, i));
+        break;
+    case 5:
+        list_row(r, y, i, "Screen brightness", std::to_string(system_preferences.brightness) + "%");
+        break;
     // Animations opens its own page, so even "Off" is a value, not a switch.
     case 6:
         list_row(r, y, i, "Animations",
@@ -203,11 +244,21 @@ void App::appearance_row(SDL_Renderer* r, int y, int i) {
                                                : "Subtle",
                  true, nullptr, false);
         break;
-    case 7: list_row(r, y, i, "Touch indicator", preferences.touch_indicator ? "On" : "Off"); break;
-    case 8: choice_row(r, y, i, "Home layout", *choice_spec(settings.page, i)); break;
-    case 9: choice_row(r, y, i, "Background", *choice_spec(settings.page, i)); break;
-    case 11: list_row(r, y, i, "Time of day", preferences.time_of_day ? "On" : "Off"); break;
-    default: list_row(r, y, i, "Touch gestures", preferences.gestures ? "On" : "Off"); break;
+    case 7:
+        list_row(r, y, i, "Touch indicator", preferences.touch_indicator ? "On" : "Off");
+        break;
+    case 8:
+        choice_row(r, y, i, "Home layout", *choice_spec(settings.page, i));
+        break;
+    case 9:
+        choice_row(r, y, i, "Background", *choice_spec(settings.page, i));
+        break;
+    case 11:
+        list_row(r, y, i, "Time of day", preferences.time_of_day ? "On" : "Off");
+        break;
+    default:
+        list_row(r, y, i, "Touch gestures", preferences.gestures ? "On" : "Off");
+        break;
     }
 }
 
@@ -223,7 +274,9 @@ void App::show_sharing_picker() {
     int current = device_status["sharing"] != "1" ? 0 : device_status["sharing_mode"] == "open" ? 1 : 2;
     show_picker("Network file sharing", {"Off", "Open on this Wi-Fi", "Password protected"}, current,
                 [this, current](int n) {
-                    if (n == current) return;
+                    if (n == current) {
+                        return;
+                    }
                     start_worker(n == 0 ? "device.sharing-off" : n == 1 ? "device.sharing-open" : "device.sharing-on");
                 });
 }
@@ -232,7 +285,9 @@ void App::choose_appearance(int choice) {
     const int row = appearance_row_id(settings.page, settings.focus);
     const bool step = choice != 2;
     switch (row) {
-    case 0: preferences.dark = step ? choice == 1 : !preferences.dark; break;
+    case 0:
+        preferences.dark = step ? choice == 1 : !preferences.dark;
+        break;
     case 1:
         if (!step) {
             open_colours();
@@ -246,7 +301,9 @@ void App::choose_appearance(int choice) {
         break;
     case 3: {
         bool pixel = step ? choice == 1 : !preferences.pixel;
-        if (!pixel) check_fonts();
+        if (!pixel) {
+            check_fonts();
+        }
         if (!pixel && !font_ready) {
             status = "ROUNDED FONT UNAVAILABLE";
             dirty = true;
@@ -278,7 +335,9 @@ void App::choose_appearance(int choice) {
         settings.focus = 0;
         dirty = true;
         return;
-    case 7: preferences.touch_indicator = step ? choice == 1 : !preferences.touch_indicator; break;
+    case 7:
+        preferences.touch_indicator = step ? choice == 1 : !preferences.touch_indicator;
+        break;
     case 8:
         if (!step) {
             show_picker("Home layout", {"Carousel", "Column"}, preferences.home_layout, [this](int n) {
@@ -303,13 +362,16 @@ void App::choose_appearance(int choice) {
         break;
     case 10:
         preferences.gestures = step ? choice == 1 : !preferences.gestures;
-        if (preferences.gestures) gesture_intro();
+        if (preferences.gestures) {
+            gesture_intro();
+        }
         break;
     case 11:
         preferences.time_of_day = step ? choice == 1 : !preferences.time_of_day;
         emit_sound(preferences.time_of_day ? MenuCue::Enable : MenuCue::Disable);
         break;
-    default: return;
+    default:
+        return;
     }
     remember_appearance();
 }

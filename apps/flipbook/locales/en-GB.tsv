@@ -1,0 +1,58 @@
+# UTF-8 source	translation. One entry per line.
+{day} {month} {year}	{day} {month} {year}
+Flipbook	Flipbook
+That flipbook could not be read	That flipbook could not be read
+This flipbook is full ({0} frames)	This flipbook is full ({0} frames)
+Frame deleted. B brings it back	Frame deleted. B brings it back
+Nothing to undo	Nothing to undo
+Export failed: is the card full?	Export failed: is the card full?
+New flipbook: {0}	New flipbook: {0}
+Flipbook deleted	Flipbook deleted
+New frame	New frame
+Play	Play
+Frames	Frames
+Choose	Choose
+Flipbooks	Flipbooks
+New	New
+Frame	Frame
+of {0}	of {0}
+fps	fps
+Playing	Playing
+No flipbooks yet	No flipbooks yet
+Name this flipbook	Name this flipbook
+Frame {0} of {1}	Frame {0} of {1}
+{0} frame	{0} frame
+{0} frames	{0} frames
+Rename flipbook	Rename flipbook
+Delete {0}?	Delete {0}?
+Its frames go for good.	Its frames go for good.
+Exported GIFs stay.	Exported GIFs stay.
+New blank frame	New blank frame
+Duplicate frame	Duplicate frame
+Insert before	Insert before
+Clear frame	Clear frame
+Delete frame	Delete frame
+Ghosts: off	Ghosts: off
+Ghosts: before	Ghosts: before
+Ghosts: both	Ghosts: both
+A copies frame	A copies frame
+A adds blank	A adds blank
+Export GIF	Export GIF
+Jan	Jan
+Feb	Feb
+Mar	Mar
+Apr	Apr
+May	May
+Jun	Jun
+Jul	Jul
+Aug	Aug
+Sep	Sep
+Oct	Oct
+Nov	Nov
+Dec	Dec
+Export stopped	Export stopped
+Loop {0}–{1}	Loop {0}–{1}
+Saved to the Album	Saved to the Album
+Saving to the Album	Saving to the Album
+The only frame stays: clear it instead	The only frame stays: clear it instead
+{month} {day}, {year}	{month} {day}, {year}

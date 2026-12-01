@@ -28,13 +28,19 @@ public:
         if (candidate != closed) {
             candidate = closed;
             samples = 1;
-        } else if (samples < 2) ++samples;
-        if (samples < 2) return false;
+        } else if (samples < 2) {
+            ++samples;
+        }
+        if (samples < 2) {
+            return false;
+        }
         if (!*closed) {
             handled = false;
             return false;
         }
-        if (!ready || handled) return false;
+        if (!ready || handled) {
+            return false;
+        }
         handled = true;
         return true;
     }

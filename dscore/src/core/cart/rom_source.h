@@ -32,7 +32,11 @@ public:
   // in available memory with room to spare -- there a demand fault is a
   // round trip mid-frame -- and leaves local storage demand-paged, where a
   // populate measured as a loss (a hitch at frame 0 for nothing gained).
-  enum class Preload : u8 { Auto, On, Off };
+  enum class Preload : u8 {
+    Auto,
+    On,
+    Off
+  };
   static void set_preload(Preload p);
   static Preload preload();
 
@@ -44,12 +48,15 @@ public:
   // Maps `size` bytes of `path` at `offset` (0, 0 = the whole file). Offset
   // need not be page-aligned. Null with a reason in `err` on failure.
   static std::unique_ptr<RomSource> map_file(const std::string& path, u64 offset, u64 size, std::string& err);
+
   static std::unique_ptr<RomSource> map_file(const std::string& path, std::string& err) {
     return map_file(path, 0, 0, err);
   }
 
   u32 size() const { return size_; } // bytes in the image
+
   u32 mask() const { return mask_; } // padded power-of-two size minus one
+
   bool mapped() const { return map_ != nullptr; }
 
   // The 4 KB page holding `addr` (masked). Never null: past the image it is
@@ -57,11 +64,15 @@ public:
   const u8* page(u32 addr) const {
     const u32 p = addr & mask_ & ~(PAGE - 1);
     if (!overlay_.empty()) {
-      for (const Patch& o : overlay_)
-        if (o.base == p) return o.bytes.data();
+      for (const Patch& o : overlay_) {
+        if (o.base == p) {
+          return o.bytes.data();
+        }
+      }
     }
     return page_unpatched(p);
   }
+
   // A writable copy of the page holding `addr`, served by page() from then
   // on. For the secure-area rewrite only.
   u8* patch(u32 addr);
@@ -75,6 +86,7 @@ public:
   // image (rest filled with 0xFF); rcheevos needs the short count to
   // distinguish a real short read from 0xFF padding.
   u32 read_unpatched(u32 addr, u8* dst, u32 n) const;
+
   u32 read32(u32 addr) const {
     u8 b[4];
     read(addr, b, 4);
@@ -85,10 +97,15 @@ private:
   RomSource() = default;
   void finish(); // mask_, tail_ from data_/size_
   static const u8* ff_page();
+
   // `p` already masked and page-aligned; overlay not consulted.
   const u8* page_unpatched(u32 p) const {
-    if (p + PAGE <= size_) return data_ + p;
-    if (p < size_) return tail_.data();
+    if (p + PAGE <= size_) {
+      return data_ + p;
+    }
+    if (p < size_) {
+      return tail_.data();
+    }
     return ff_page();
   }
 
@@ -96,6 +113,7 @@ private:
     u32 base;
     std::vector<u8> bytes;
   };
+
   const u8* data_ = nullptr;
   u32 size_ = 0, mask_ = 0;
   std::vector<u8> owned_;

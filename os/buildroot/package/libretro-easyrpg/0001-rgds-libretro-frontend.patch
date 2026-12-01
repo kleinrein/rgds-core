@@ -1,0 +1,197 @@
+From: RG DS <rgds@localhost>
+Subject: [PATCH] libretro: run under RG DS Play
+
+- A frontend that refuses the audio and frame-time callbacks (RG DS Play) still gets a running game: each
+  retro_run is one frame of game time and writes that frame's sound. Before, the clock never moved and the
+  picture stayed black.
+- The mouse: a finger on the picture (RETRO_DEVICE_POINTER) puts it there with the left button held, a touch
+  pad (RETRO_DEVICE_MOUSE) moves it by counts and has the buttons; for the games that read the mouse
+  (Maniac Patch, Ineluki, key patches). SUPPORT_MOUSE for libretro.
+- The keyboard (RETRO_DEVICE_KEYBOARD): the frontend's on-screen keys, mapped as EasyRPG's desktop builds map
+  them (arrows, Z/Space/Enter, X/Esc, Shift, the numbers and the keypad), and raw keys for Maniac Patch.
+- Start is Cancel (the game's menu, as RPG_RT); Select is no longer EasyRPG's reset, which threw a game back to
+  its title.
+- The game's own saves go to the frontend's save folder (RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY), as --save-path.
+
+diff --git a/src/platform/libretro/input_buttons.cpp b/src/platform/libretro/input_buttons.cpp
+index f7604ff..d5ea2b6 100644
+--- a/src/platform/libretro/input_buttons.cpp
++++ b/src/platform/libretro/input_buttons.cpp
+@@ -38,8 +38,39 @@ Input::ButtonMappingArray Input::GetDefaultButtonMappings() {
+ 		{N5, Keys::JOY_RSTICK},
+ 		{DEBUG_ABORT_EVENT, Keys::JOY_SHOULDER_LEFT},
+ 		{DEBUG_SAVE, Keys::JOY_SHOULDER_RIGHT},
+-		{SETTINGS_MENU, Keys::JOY_START},
+-		{RESET, Keys::JOY_BACK},
++		// RG DS: Start opens the game's own menu (Cancel on the map, as RPG_RT); Select is left free, since
++		// EasyRPG's reset there threw a game back to its title. The frontend's own menu has settings and restart.
++		{CANCEL, Keys::JOY_START},
++#endif
++
++		// RG DS: the frontend's keyboard (its on-screen keys), as EasyRPG's desktop builds map it
++		{UP, Keys::UP},
++		{DOWN, Keys::DOWN},
++		{LEFT, Keys::LEFT},
++		{RIGHT, Keys::RIGHT},
++		{DECISION, Keys::Z},
++		{DECISION, Keys::SPACE},
++		{DECISION, Keys::RETURN},
++		{CANCEL, Keys::X},
++		{CANCEL, Keys::ESCAPE},
++		{CANCEL, Keys::KP0},
++		{SHIFT, Keys::LSHIFT},
++		{SHIFT, Keys::RSHIFT},
++		{N0, Keys::N0}, {N1, Keys::N1}, {N2, Keys::N2}, {N3, Keys::N3}, {N4, Keys::N4},
++		{N5, Keys::N5}, {N6, Keys::N6}, {N7, Keys::N7}, {N8, Keys::N8}, {N9, Keys::N9},
++		{N0, Keys::KP0}, {N1, Keys::KP1}, {N2, Keys::KP2}, {N3, Keys::KP3}, {N4, Keys::KP4},
++		{N5, Keys::KP5}, {N6, Keys::KP6}, {N7, Keys::KP7}, {N8, Keys::KP8}, {N9, Keys::KP9},
++		{PLUS, Keys::KP_ADD},
++		{MINUS, Keys::KP_SUBTRACT},
++		{MULTIPLY, Keys::KP_MULTIPLY},
++		{DIVIDE, Keys::KP_DIVIDE},
++		{PERIOD, Keys::KP_PERIOD},
++		{PERIOD, Keys::PERIOD},
++
++#if defined(USE_MOUSE) && defined(SUPPORT_MOUSE)
++		{MOUSE_LEFT, Keys::MOUSE_LEFT},
++		{MOUSE_RIGHT, Keys::MOUSE_RIGHT},
++		{MOUSE_MIDDLE, Keys::MOUSE_MIDDLE},
+ #endif
+ 
+ #if defined(USE_JOYSTICK_AXIS) && defined(SUPPORT_JOYSTICK_AXIS)
+diff --git a/src/platform/libretro/ui.cpp b/src/platform/libretro/ui.cpp
+index e05087e..2c8978c 100644
+--- a/src/platform/libretro/ui.cpp
++++ b/src/platform/libretro/ui.cpp
+@@ -31,6 +31,7 @@
+ #include "scene.h"
+ #include "utils.h"
+ 
++#include <algorithm>
+ #include <cstring>
+ #include <cstdio>
+ #include <cstdint>
+@@ -171,6 +172,55 @@ bool LibretroUi::ProcessEvents() {
+ 	check_pressed(RETRO_DEVICE_ID_JOYPAD_START);
+ 	check_pressed(RETRO_DEVICE_ID_JOYPAD_SELECT);
+ 
++	// RG DS: the frontend's keyboard (RETRO_DEVICE_KEYBOARD): its on-screen keys, and the raw keys Maniac Patch and the
++	// key patches read.
++	{
++		using K = Input::Keys::InputKey;
++		auto key = [this](unsigned retro, K ours) {
++			keys[ours] = CheckInputState(0, RETRO_DEVICE_KEYBOARD, 0, retro) != 0;
++		};
++		for (unsigned i = 0; i < 26; ++i) key(RETROK_a + i, K(Input::Keys::A + i));
++		for (unsigned i = 0; i < 10; ++i) key(RETROK_0 + i, K(Input::Keys::N0 + i));
++		for (unsigned i = 0; i < 10; ++i) key(RETROK_KP0 + i, K(Input::Keys::KP0 + i));
++		for (unsigned i = 0; i < 12; ++i) key(RETROK_F1 + i, K(Input::Keys::F1 + i));
++		static const std::pair<unsigned, K> named[] = {
++			{RETROK_UP, Input::Keys::UP}, {RETROK_DOWN, Input::Keys::DOWN}, {RETROK_LEFT, Input::Keys::LEFT},
++			{RETROK_RIGHT, Input::Keys::RIGHT}, {RETROK_RETURN, Input::Keys::RETURN},
++			{RETROK_SPACE, Input::Keys::SPACE}, {RETROK_ESCAPE, Input::Keys::ESCAPE},
++			{RETROK_BACKSPACE, Input::Keys::BACKSPACE}, {RETROK_TAB, Input::Keys::TAB},
++			{RETROK_LSHIFT, Input::Keys::LSHIFT}, {RETROK_RSHIFT, Input::Keys::RSHIFT},
++			{RETROK_LCTRL, Input::Keys::LCTRL}, {RETROK_RCTRL, Input::Keys::RCTRL},
++			{RETROK_LALT, Input::Keys::LALT}, {RETROK_RALT, Input::Keys::RALT},
++			{RETROK_KP_PLUS, Input::Keys::KP_ADD}, {RETROK_KP_MINUS, Input::Keys::KP_SUBTRACT},
++			{RETROK_KP_MULTIPLY, Input::Keys::KP_MULTIPLY}, {RETROK_KP_DIVIDE, Input::Keys::KP_DIVIDE},
++			{RETROK_KP_PERIOD, Input::Keys::KP_PERIOD}, {RETROK_COMMA, Input::Keys::COMMA},
++			{RETROK_PERIOD, Input::Keys::PERIOD}, {RETROK_SLASH, Input::Keys::SLASH},
++		};
++		for (const auto& [retro, ours] : named) key(retro, ours);
++	}
++
++#	if defined(USE_MOUSE) && defined(SUPPORT_MOUSE)
++	// RG DS: a finger on the picture puts the mouse there and holds the left button (RETRO_DEVICE_POINTER, -0x7FFF
++	// to 0x7FFF over the picture); a touch pad moves it by counts and has the buttons (RETRO_DEVICE_MOUSE).
++	{
++		const int w = std::max(1, Player::screen_width), h = std::max(1, Player::screen_height);
++		const int px = CheckInputState(0, RETRO_DEVICE_POINTER, 0, RETRO_DEVICE_ID_POINTER_X);
++		const int py = CheckInputState(0, RETRO_DEVICE_POINTER, 0, RETRO_DEVICE_ID_POINTER_Y);
++		const bool finger = CheckInputState(0, RETRO_DEVICE_POINTER, 0, RETRO_DEVICE_ID_POINTER_PRESSED) != 0 &&
++			px != -0x8000 && py != -0x8000;
++		if (finger) {
++			mouse_pos.x = std::clamp((px + 0x7FFF) * w / 0x10000, 0, w - 1);
++			mouse_pos.y = std::clamp((py + 0x7FFF) * h / 0x10000, 0, h - 1);
++		} else {
++			mouse_pos.x = std::clamp(mouse_pos.x + CheckInputState(0, RETRO_DEVICE_MOUSE, 0, RETRO_DEVICE_ID_MOUSE_X), 0, w - 1);
++			mouse_pos.y = std::clamp(mouse_pos.y + CheckInputState(0, RETRO_DEVICE_MOUSE, 0, RETRO_DEVICE_ID_MOUSE_Y), 0, h - 1);
++		}
++		keys[Input::Keys::MOUSE_LEFT] = finger || CheckInputState(0, RETRO_DEVICE_MOUSE, 0, RETRO_DEVICE_ID_MOUSE_LEFT) != 0;
++		keys[Input::Keys::MOUSE_RIGHT] = CheckInputState(0, RETRO_DEVICE_MOUSE, 0, RETRO_DEVICE_ID_MOUSE_RIGHT) != 0;
++		keys[Input::Keys::MOUSE_MIDDLE] = CheckInputState(0, RETRO_DEVICE_MOUSE, 0, RETRO_DEVICE_ID_MOUSE_MIDDLE) != 0;
++	}
++#	endif
++
+ #	if defined(USE_JOYSTICK_AXIS) && defined(SUPPORT_JOYSTICK_AXIS)
+ 	auto normalize = [](int value) {
+ 		return static_cast<float>(value) / 32768.f;
+@@ -236,6 +286,11 @@ void LibretroUi::vGetConfig(Game_ConfigVideo& cfg) const {
+ /* libretro api implementation */
+ static const unsigned AUDIO_SAMPLERATE = 48000;
+ 
++// RG DS: a frontend without the audio and frame-time callbacks (RG DS Play) still gets a running game: each
++// retro_run is one frame of game time and writes that frame's sound.
++static bool rgds_audio_by_frontend = false;
++static bool rgds_time_by_frontend = false;
++
+ RETRO_CALLCONV void retro_time_update(retro_usec_t usec) {
+ 	LibretroClock::time_in_microseconds += usec;
+ }
+@@ -297,8 +352,8 @@ RETRO_API void retro_set_environment(retro_environment_t cb) {
+ 	LibretroUi::environ_cb = cb;
+ 
+ 	cb(RETRO_ENVIRONMENT_SET_SUPPORT_NO_GAME, &no_content);
+-	cb(RETRO_ENVIRONMENT_SET_AUDIO_CALLBACK, &audio_callback_definition);
+-	cb(RETRO_ENVIRONMENT_SET_FRAME_TIME_CALLBACK, &frame_time_definition);
++	rgds_audio_by_frontend = cb(RETRO_ENVIRONMENT_SET_AUDIO_CALLBACK, &audio_callback_definition);
++	rgds_time_by_frontend = cb(RETRO_ENVIRONMENT_SET_FRAME_TIME_CALLBACK, &frame_time_definition);
+ 
+ 	if (cb(RETRO_ENVIRONMENT_GET_LOG_INTERFACE, &logging)) {
+ 		log_cb = logging.log;
+@@ -418,7 +473,12 @@ RETRO_API void retro_reset(void) {
+  */
+ 
+ RETRO_API void retro_run() {
++	if (!rgds_time_by_frontend) LibretroClock::time_in_microseconds += 1000000 / Game_Clock::GetTargetGameFps();
+ 	Player::MainLoop();
++	if (!rgds_audio_by_frontend && DisplayUi) {
++		LibretroAudio::EnableAudio(true);
++		LibretroAudio::AudioThreadCallback();
++	}
+ 
+ 	if (!DisplayUi) {
+ 		// Player::Exit was called, send shutdown request to the frontend
+@@ -462,6 +522,18 @@ RETRO_API bool retro_load_game(const struct retro_game_info* game) {
+ 
+ 	init_easy_rpg();
+ 
++	// RG DS: the game's own saves (SaveNN.lsd) in the frontend's save folder rather than beside the game, as
++	// --save-path does on a desktop: the frontend backs them up and gives each game a folder of its own.
++	const char* save_dir = nullptr;
++	if (LibretroUi::environ_cb(RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY, &save_dir) && save_dir && *save_dir) {
++		auto save_fs = FileFinder::Root().Create(FileFinder::MakeCanonical(save_dir, 0));
++		if (save_fs) {
++			FileFinder::SetSaveFilesystem(save_fs);
++		} else {
++			Output::Warning("Save folder {} not usable, saving beside the game", save_dir);
++		}
++	}
++
+ 	Player::Run();
+ 
+ 	return true;
+diff --git a/src/system.h b/src/system.h
+index 3b8e1aa..f3cd23f 100644
+--- a/src/system.h
++++ b/src/system.h
+@@ -45,6 +45,8 @@
+ // libretro must be first to prevent conflicts with other defines
+ #  define SUPPORT_JOYSTICK
+ #  define SUPPORT_JOYSTICK_AXIS
++// RG DS: the frontend's mouse and pointer, for the games that read the mouse (Maniac Patch, Ineluki, key patches)
++#  define SUPPORT_MOUSE
+ #elif defined(OPENDINGUX)
+ #  include <sys/types.h>
+ #elif defined(__ANDROID__)

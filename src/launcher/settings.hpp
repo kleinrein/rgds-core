@@ -73,9 +73,11 @@ enum class Page {
     KidMenu,          // a Little kid's game menu: Play and Home, nothing else (kid_home_screen.hpp)
     PlayTogether,     // a DS game's local wireless and online play, with the live session (game_settings.hpp)
     BatteryHealth,    // Power > Battery health: charge, the last 24 hours, capacity and use (battery_screen.hpp)
-    StartingGames,    // Library > Starting games: continue, ask or start over, for every system and each one (start_screen.hpp)
-    Nearby,           // Connectivity > Nearby: who may see you, befriending, your friends nearby (nearby_screen.hpp)
+    StartingGames, // Library > Starting games: continue, ask or start over, for every system and each one (start_screen.hpp)
+    Nearby,        // Connectivity > Nearby: who may see you, befriending, your friends nearby (nearby_screen.hpp)
+    Store,         // Home > Store: apps from our signed feed, by section (store_screen.hpp, runtime/app_store.py)
 };
+
 struct Preferences {
     bool dark = false, pixel = false, auto_load = true, auto_save = true, animations = true, view_animations = false,
          touch_indicator = true, rich_icons = true, menu_sounds = true, high_contrast = false;
@@ -92,8 +94,8 @@ struct Preferences {
     bool gestures = false;
     bool show_systems = false; // Library: a Systems step between Home and the games (ui.ini)
     int library_zoom = 0;      // Library: the zoom level it was left at, 0-2 (ui.ini; library_zoom.hpp)
-    int systems_grid = 0;      // Library: the Systems step as 0 carousel, 1 grid, 2 small grid (ui.ini; systems_grid.hpp)
-    bool all_games = false;    // with other systems on, Games opens every game in one list instead of the Systems step
+    int systems_grid = 0;   // Library: the Systems step as 0 carousel, 1 grid, 2 small grid (ui.ini; systems_grid.hpp)
+    bool all_games = false; // with other systems on, Games opens every game in one list instead of the Systems step
     bool menu_music = true;
     int music_volume = 40;
     // Settings > Sound > Music player: off until asked for; on, Home has a Music tile (music_screen.hpp).
@@ -102,11 +104,13 @@ struct Preferences {
     bool music_lid = true;
     // Home's Sound toy tile (voice_toy_screen.hpp): on unless Settings > Sound switches it off.
     bool sound_toy = true;
+    // The one-time toast that the Sound toy moved to the Apps shelf (the Store has its Home tile) was shown.
+    bool toy_moved = false;
     // Settings > Appearance > Time of day: the palette and the menu music follow the clock (ds_profile.hpp).
     bool time_of_day = true;
     // The vibration motor: patterns in the menus, rumble in games that have it
     // (DS Rumble Pak, GB rumble carts, GBA rumble). Strengths are 10-100%.
-    bool menu_haptics = true, game_rumble = true;
+    bool menu_haptics = true, button_haptics = false, game_rumble = true;
     int haptic_strength = 60, rumble_strength = 80;
     // Artwork sources: what "Fetch missing artwork" also downloads. Game info is the text from the public
     // databases; extra_pictures is a bit set (1 screenshot, 2 title screen). Both only add to the library.
@@ -117,6 +121,7 @@ struct Preferences {
     // RetroAchievements in RG DS Play (ui.ini achievements=1): off until asked for; signing in switches it on.
     bool achievements = false;
 };
+
 struct SystemPreferences {
     // idle: the menu sleeps after idle_minutes[idle] without input; 10 min since 2026-11-26 (Never before, and a
     // handheld left awake at Home drained half its battery in four hours)
@@ -130,6 +135,7 @@ struct SystemPreferences {
     int date_format = 0;
     int time_format = 0; // 0: 24-hour, 1: 12-hour
 };
+
 inline const std::array<const char*, 3> dst_names = {"Automatic", "On", "Off"};
 inline const std::array<const char*, 2> time_format_names = {"24-hour", "12-hour"};
 inline const std::array<const char*, 5> date_format_names = {"DD/MM", "MM/DD", "DD.MM", "YYYY-MM-DD", "DD-MM-YYYY"};
@@ -555,71 +561,102 @@ inline const std::array<const char*, 419> timezones = {"UTC",
                                                        "Pacific/Tongatapu",
                                                        "Pacific/Wake",
                                                        "Pacific/Wallis"};
+
 // A fixed offset east of UTC as a POSIX TZ value ("<+0545>-5:45"; POSIX counts offsets west of UTC).
 inline std::string fixed_timezone(long seconds) {
     const long magnitude = seconds < 0 ? -seconds : seconds;
     char name[16], rule[24];
     std::snprintf(name, sizeof(name), "%c%02ld%02ld", seconds < 0 ? '-' : '+', magnitude / 3600, magnitude / 60 % 60);
-    if (magnitude / 60 % 60) std::snprintf(rule, sizeof(rule), "%ld:%02ld", magnitude / 3600, magnitude / 60 % 60);
-    else std::snprintf(rule, sizeof(rule), "%ld", magnitude / 3600);
+    if (magnitude / 60 % 60) {
+        std::snprintf(rule, sizeof(rule), "%ld:%02ld", magnitude / 3600, magnitude / 60 % 60);
+    } else {
+        std::snprintf(rule, sizeof(rule), "%ld", magnitude / 3600);
+    }
     return std::string("<") + name + ">" + (seconds < 0 ? "+" : "-") + rule;
 }
+
 // "America/Argentina/Buenos_Aires" -> region "America", place "Buenos Aires, Argentina".
 inline std::string timezone_region(const std::string& zone) {
     auto slash = zone.find('/');
     return slash == std::string::npos ? zone : zone.substr(0, slash);
 }
+
 inline std::string timezone_place(const std::string& zone) {
     auto slash = zone.find('/');
-    if (slash == std::string::npos) return zone;
+    if (slash == std::string::npos) {
+        return zone;
+    }
     auto rest = zone.substr(slash + 1);
     auto inner = rest.find('/');
     auto place = inner == std::string::npos ? rest : rest.substr(inner + 1) + ", " + rest.substr(0, inner);
     std::replace(place.begin(), place.end(), '_', ' ');
     return place;
 }
+
 inline std::string timezone_region_name(const std::string& region) {
     return region == "America"    ? "Americas"
            : region == "Atlantic" ? "Atlantic Ocean"
            : region == "Indian"   ? "Indian Ocean"
                                   : region;
 }
+
 // The first zone of the next (+1) or previous (-1) region, for Left/Right.
 inline int timezone_region_jump(int index, int direction) {
     const int count = int(timezones.size());
     index = std::clamp(index, 0, count - 1);
-    auto region = [&](int i) { return timezone_region(timezones[size_t(i)]); };
+    auto region = [&](int i) {
+        return timezone_region(timezones[size_t(i)]);
+    };
     if (direction > 0) {
         auto current = region(index);
-        while (index < count - 1 && region(index) == current) index++;
+        while (index < count - 1 && region(index) == current) {
+            index++;
+        }
         return index;
     }
     auto current = region(index);
-    while (index > 0 && region(index - 1) == current) index--;
-    if (index == 0) return 0;
+    while (index > 0 && region(index - 1) == current) {
+        index--;
+    }
+    if (index == 0) {
+        return 0;
+    }
     current = region(index - 1);
     index--;
-    while (index > 0 && region(index - 1) == current) index--;
+    while (index > 0 && region(index - 1) == current) {
+        index--;
+    }
     return index;
 }
+
 // The power modes, 1 to 3 (runtime/system_controls.py). A saved 0 was Stock, which is gone: it loads as Balanced.
 inline const std::array<const char*, 3> power_names = {"Battery saver", "Balanced", "Performance"};
-inline const char* power_name(int mode) { return power_names[size_t(std::clamp(mode, 1, 3) - 1)]; }
+
+inline const char* power_name(int mode) {
+    return power_names[size_t(std::clamp(mode, 1, 3) - 1)];
+}
+
 inline const std::array<int, 5> idle_minutes = {0, 1, 2, 5, 10};
+
 inline std::string idle_name(int index) {
     return index == 0 ? "Never" : std::to_string(idle_minutes.at(index)) + " min";
 }
+
 inline const std::array<int, 5> dim_seconds = {0, 30, 60, 120, 300};
+
 inline std::string dim_name(int index) {
     const int seconds = dim_seconds.at(index);
     return seconds == 0   ? "Never"
            : seconds < 60 ? std::to_string(seconds) + " s"
                           : std::to_string(seconds / 60) + " min";
 }
+
 inline const std::array<int, 5> game_sleep_minutes = {0, 10, 20, 30, 60};
+
 inline std::string game_sleep_name(int index) {
     return index == 0 ? "Never" : std::to_string(game_sleep_minutes.at(index)) + " min";
 }
+
 // The Power page's rows, top to bottom, as control ids (change_system and the original row numbers): the two
 // newer timers (7, 8) sit under Menu idle sleep.
 // Since the 2026-11-11 regroup: Battery (Power mode, Battery percentage), Sleep (lid, menu idle, dim, game sleep), then
@@ -630,6 +667,7 @@ inline constexpr std::array<int, 10> power_rows = {0, 3, 9, 2, 1, 7, 8, 4, 6, 5}
 // (Library, Controls); Device (Connectivity, Power, System, Files, Updates); then Power off on its own. Statistics (7)
 // is Home's Playtime and no longer listed here. Files (12) came up from Settings > Library's last row on 2026-11-24.
 inline constexpr std::array<int, 12> section_order = {11, 0, 10, 3, 2, 6, 4, 1, 5, 12, 9, 8};
+
 // Theme and Display share the appearance code: the row ids are the original combined list's.
 inline int appearance_row_id(Page page, int index) {
     // Theme is how the menus look and move; Display is the panel and touch (docs/SETTINGS_PLAN.md).
@@ -637,11 +675,16 @@ inline int appearance_row_id(Page page, int index) {
     static constexpr std::array<int, 3> display = {5, 7, 10};
     return page == Page::DisplayOptions ? display.at(size_t(index)) : theme.at(size_t(index));
 }
+
 inline int section_row(int section) {
-    for (size_t i = 0; i < section_order.size(); i++)
-        if (section_order[i] == section) return int(i);
+    for (size_t i = 0; i < section_order.size(); i++) {
+        if (section_order[i] == section) {
+            return int(i);
+        }
+    }
     return 0;
 }
+
 struct Settings {
     Page page = Page::Library;
     int section = 0, focus = 0;
@@ -653,17 +696,24 @@ struct Settings {
     // The row you left each page from. Back lands on it again instead of the
     // first row, so Library -> Artwork sources -> Back keeps Artwork sources lit.
     std::array<int, 64> remembered{};
+
     void remember(Page from, int row) {
-        if (size_t(from) < remembered.size()) remembered[size_t(from)] = std::max(0, row);
+        if (size_t(from) < remembered.size()) {
+            remembered[size_t(from)] = std::max(0, row);
+        }
     }
+
     int recall(Page target) const { return size_t(target) < remembered.size() ? remembered[size_t(target)] : 0; }
+
     void open() {
         page = Page::Settings;
         focus = 0;
         // A section the root no longer lists (Statistics, from an older state file or Home) starts at the top.
-        if (std::find(section_order.begin(), section_order.end(), section) == section_order.end())
+        if (std::find(section_order.begin(), section_order.end(), section) == section_order.end()) {
             section = section_order[0];
+        }
     }
+
     void back() {
         if (from_home && (page == Page::Display || page == Page::Statistics)) {
             from_home = false;
@@ -715,28 +765,42 @@ struct Settings {
             focus = library_rows - 1;
             page = Page::LibraryOptions;
         } else {
-            page = page == Page::Settings || page == Page::GameOptions || page == Page::Homebrew ? Page::Library
-                   : page == Page::Scraper                                                       ? Page::LibraryOptions
+            page = page == Page::Settings || page == Page::GameOptions || page == Page::Homebrew || page == Page::Store
+                       ? Page::Library
+                   : page == Page::Scraper ? Page::LibraryOptions
                    : page == Page::Timezone || page == Page::DeviceInfo || page == Page::Maintenance ? Page::System
                    : page == Page::Wifi || page == Page::Bluetooth                                   ? Page::Network
                                                                                                      : Page::Settings;
             focus = page == Page::Settings ? 0 : recall(page);
         }
     }
+
     void move(int delta) {
-        if (page == Page::Settings)
+        if (page == Page::Settings) {
             section = section_order[size_t(std::clamp(section_row(section) + delta, 0, int(section_order.size()) - 1))];
-        else if (page == Page::Appearance) focus = std::clamp(focus + delta, 0, 8);
-        else if (page == Page::DisplayOptions) focus = std::clamp(focus + delta, 0, 2);
-        else if (page == Page::LibraryOptions) focus = std::clamp(focus + delta, 0, library_rows - 1);
-        else if (page == Page::Power) focus = std::clamp(focus + delta, 0, int(power_rows.size()) - 1);
-        else if (page == Page::Scraper) focus = std::clamp(focus + delta, 0, 6);
-        else if (page == Page::Achievements) focus = std::clamp(focus + delta, 0, 1);
-        else if (page == Page::Sound) focus = std::clamp(focus + delta, 0, sound_rows - 1);
-        else if (page == Page::Timezone) focus = std::clamp(focus + delta, 0, int(timezones.size()) - 1);
-        else if (page == Page::DeviceInfo) focus = std::clamp(focus + delta, 0, device_rows - 1);
-        else if (page == Page::System || page == Page::Display) focus = 0;
+        } else if (page == Page::Appearance) {
+            focus = std::clamp(focus + delta, 0, 8);
+        } else if (page == Page::DisplayOptions) {
+            focus = std::clamp(focus + delta, 0, 2);
+        } else if (page == Page::LibraryOptions) {
+            focus = std::clamp(focus + delta, 0, library_rows - 1);
+        } else if (page == Page::Power) {
+            focus = std::clamp(focus + delta, 0, int(power_rows.size()) - 1);
+        } else if (page == Page::Scraper) {
+            focus = std::clamp(focus + delta, 0, 6);
+        } else if (page == Page::Achievements) {
+            focus = std::clamp(focus + delta, 0, 1);
+        } else if (page == Page::Sound) {
+            focus = std::clamp(focus + delta, 0, sound_rows - 1);
+        } else if (page == Page::Timezone) {
+            focus = std::clamp(focus + delta, 0, int(timezones.size()) - 1);
+        } else if (page == Page::DeviceInfo) {
+            focus = std::clamp(focus + delta, 0, device_rows - 1);
+        } else if (page == Page::System || page == Page::Display) {
+            focus = 0;
+        }
     }
+
     void enter() {
         if (page == Page::Settings) {
             page = section == 0    ? Page::Appearance
@@ -756,69 +820,115 @@ struct Settings {
         }
     }
 };
+
 inline SystemPreferences load_system_preferences(const fs::path& path) {
     SystemPreferences p;
     std::ifstream file(path);
-    if (!file) throw std::runtime_error("Cannot read system preferences");
+    if (!file) {
+        throw std::runtime_error("Cannot read system preferences");
+    }
     std::map<std::string, std::string> values;
     std::string line;
     while (std::getline(file, line)) {
-        if (!line.empty() && line.back() == '\r') line.pop_back();
-        if (line.empty() || line[0] == '#') continue;
+        if (!line.empty() && line.back() == '\r') {
+            line.pop_back();
+        }
+        if (line.empty() || line[0] == '#') {
+            continue;
+        }
         auto separator = line.find('=');
-        if (separator == std::string::npos) throw std::runtime_error("Invalid system preferences");
-        if (!values.emplace(line.substr(0, separator), line.substr(separator + 1)).second)
+        if (separator == std::string::npos) {
+            throw std::runtime_error("Invalid system preferences");
+        }
+        if (!values.emplace(line.substr(0, separator), line.substr(separator + 1)).second) {
             throw std::runtime_error("Duplicate system preference");
+        }
     }
     auto number = [&](const std::string& key, int low, int high) {
         auto value = values.at(key);
         size_t end = 0;
         int n = std::stoi(value, &end);
-        if (end != value.size() || n < low || n > high) throw std::runtime_error("Invalid system preference: " + key);
+        if (end != value.size() || n < low || n > high) {
+            throw std::runtime_error("Invalid system preference: " + key);
+        }
         return n;
     };
-    if (values.size() < 5 || values.size() > 12 || values.at("schema") != "1")
+    if (values.size() < 5 || values.size() > 12 || values.at("schema") != "1") {
         throw std::runtime_error("Invalid system preferences schema");
-    for (auto& pair : values)
+    }
+    for (auto& pair : values) {
         if (pair.first != "schema" && pair.first != "power" && pair.first != "brightness" && pair.first != "idle" &&
             pair.first != "lid" && pair.first != "battery_percent" && pair.first != "timezone" &&
             pair.first != "date_format" && pair.first != "time_format" && pair.first != "dst" && pair.first != "dim" &&
-            pair.first != "game_sleep")
+            pair.first != "game_sleep") {
             throw std::runtime_error("Unknown system preference");
+        }
+    }
     p.power = number("power", 0, 3);
-    if (!p.power) p.power = 2;
+    if (!p.power) {
+        p.power = 2;
+    }
     p.brightness = number("brightness", 5, 100);
     p.idle = number("idle", 0, 4);
     p.lid = number("lid", 0, 1);
-    if (values.count("battery_percent")) p.battery_percent = number("battery_percent", 0, 1);
-    if (values.count("date_format")) p.date_format = number("date_format", 0, int(date_format_names.size()) - 1);
-    if (values.count("time_format")) p.time_format = number("time_format", 0, 1);
-    if (values.count("dst")) p.dst = number("dst", 0, int(dst_names.size()) - 1);
-    if (values.count("dim")) p.dim = number("dim", 0, int(dim_seconds.size()) - 1);
-    if (values.count("game_sleep")) p.game_sleep = number("game_sleep", 0, int(game_sleep_minutes.size()) - 1);
+    if (values.count("battery_percent")) {
+        p.battery_percent = number("battery_percent", 0, 1);
+    }
+    if (values.count("date_format")) {
+        p.date_format = number("date_format", 0, int(date_format_names.size()) - 1);
+    }
+    if (values.count("time_format")) {
+        p.time_format = number("time_format", 0, 1);
+    }
+    if (values.count("dst")) {
+        p.dst = number("dst", 0, int(dst_names.size()) - 1);
+    }
+    if (values.count("dim")) {
+        p.dim = number("dim", 0, int(dim_seconds.size()) - 1);
+    }
+    if (values.count("game_sleep")) {
+        p.game_sleep = number("game_sleep", 0, int(game_sleep_minutes.size()) - 1);
+    }
     if (values.count("timezone")) {
         p.timezone = values.at("timezone");
-        if (std::find(timezones.begin(), timezones.end(), p.timezone) == timezones.end())
+        if (std::find(timezones.begin(), timezones.end(), p.timezone) == timezones.end()) {
             throw std::runtime_error("Invalid timezone");
+        }
     }
     return p;
 }
+
 inline void save_system_preferences(const fs::path& path, SystemPreferences p) {
-    if (!path.parent_path().empty()) fs::create_directories(path.parent_path());
+    if (!path.parent_path().empty()) {
+        fs::create_directories(path.parent_path());
+    }
     auto pending = path.string() + ".tmp";
     std::ofstream file(pending);
     file << "schema=1\npower=" << p.power << "\nbrightness=" << p.brightness << "\nidle=" << p.idle << "\nlid=" << p.lid
          << '\n';
     file << "battery_percent=" << p.battery_percent << "\ntimezone=" << p.timezone << '\n';
-    if (p.date_format) file << "date_format=" << p.date_format << '\n';
-    if (p.time_format) file << "time_format=" << p.time_format << '\n';
-    if (p.dst) file << "dst=" << p.dst << '\n';
-    if (p.dim != SystemPreferences{}.dim) file << "dim=" << p.dim << '\n';
-    if (p.game_sleep) file << "game_sleep=" << p.game_sleep << '\n';
+    if (p.date_format) {
+        file << "date_format=" << p.date_format << '\n';
+    }
+    if (p.time_format) {
+        file << "time_format=" << p.time_format << '\n';
+    }
+    if (p.dst) {
+        file << "dst=" << p.dst << '\n';
+    }
+    if (p.dim != SystemPreferences{}.dim) {
+        file << "dim=" << p.dim << '\n';
+    }
+    if (p.game_sleep) {
+        file << "game_sleep=" << p.game_sleep << '\n';
+    }
     file.close();
-    if (!file) throw std::runtime_error("Cannot save system preferences");
+    if (!file) {
+        throw std::runtime_error("Cannot save system preferences");
+    }
     fs::rename(pending, path);
 }
+
 // The additive UI choices (ui.ini) next to the base file. Kept apart so an
 // older release can still read the base file, and so a corrupt base file does
 // not discard them either.
@@ -826,85 +936,122 @@ inline void load_ui_preferences(const fs::path& ui, Preferences& result) {
     std::string line;
     std::ifstream extra(ui);
     while (std::getline(extra, line)) {
-        if (line == "animations=0" || line == "animations=1") result.animations = line.back() == '1';
-        else if (line == "view_animations=0" || line == "view_animations=1")
+        if (line == "animations=0" || line == "animations=1") {
+            result.animations = line.back() == '1';
+        } else if (line == "view_animations=0" || line == "view_animations=1") {
             result.view_animations = line.back() == '1';
-        else if (line == "view_transition_style=spring" || line == "view_transition_style=push" ||
-                 line == "view_transition_style=zoom")
+        } else if (line == "view_transition_style=spring" || line == "view_transition_style=push" ||
+                   line == "view_transition_style=zoom") {
             result.view_style = line == "view_transition_style=push"   ? ViewStyle::Push
                                 : line == "view_transition_style=zoom" ? ViewStyle::Zoom
                                                                        : ViewStyle::Spring;
-        else if (line == "view_transition_speed=snappy" || line == "view_transition_speed=normal" ||
-                 line == "view_transition_speed=relaxed")
+        } else if (line == "view_transition_speed=snappy" || line == "view_transition_speed=normal" ||
+                   line == "view_transition_speed=relaxed") {
             result.view_speed = line == "view_transition_speed=snappy"    ? 0
                                 : line == "view_transition_speed=relaxed" ? 2
                                                                           : 1;
-        else if (line == "menu_sounds=0" || line == "menu_sounds=1") result.menu_sounds = line.back() == '1';
-        else if (line.rfind("sound_volume=", 0) == 0) {
+        } else if (line == "menu_sounds=0" || line == "menu_sounds=1") {
+            result.menu_sounds = line.back() == '1';
+        } else if (line.rfind("sound_volume=", 0) == 0) {
             try {
                 size_t end = 0;
                 int value = std::stoi(line.substr(13), &end);
-                if (end == line.size() - 13 && value >= 0 && value <= 100) result.sound_volume = value;
+                if (end == line.size() - 13 && value >= 0 && value <= 100) {
+                    result.sound_volume = value;
+                }
             } catch (const std::exception&) {}
-        } else if (line == "touch_indicator=0" || line == "touch_indicator=1")
+        } else if (line == "touch_indicator=0" || line == "touch_indicator=1") {
             result.touch_indicator = line.back() == '1';
-        else if (filter_field(line, result.filter)) {
-        } else if (line == "view=0" || line == "view=1" || line == "view=2") result.view = line.back() - '0';
-        else if (line == "icon_style=pixel" || line == "icon_style=rich") result.rich_icons = line == "icon_style=rich";
-        else if (line == "high_contrast=0" || line == "high_contrast=1") result.high_contrast = line.back() == '1';
-        else if (line.rfind("accent=", 0) == 0) {
+        } else if (filter_field(line, result.filter)) {
+        } else if (line == "view=0" || line == "view=1" || line == "view=2") {
+            result.view = line.back() - '0';
+        } else if (line == "icon_style=pixel" || line == "icon_style=rich") {
+            result.rich_icons = line == "icon_style=rich";
+        } else if (line == "high_contrast=0" || line == "high_contrast=1") {
+            result.high_contrast = line.back() == '1';
+        } else if (line.rfind("accent=", 0) == 0) {
             try {
                 size_t end = 0;
                 int value = std::stoi(line.substr(7), &end);
-                if (end == line.size() - 7 && value >= -1 && value < 16) result.accent = value;
+                if (end == line.size() - 7 && value >= -1 && value < 16) {
+                    result.accent = value;
+                }
             } catch (const std::exception&) {}
-        } else if (line.rfind("language=", 0) == 0) result.language = line.substr(9);
-        else if (line == "layout=0" || line == "layout=1" || line == "layout=2") result.layout = line.back() - '0';
-        else if (line == "home_layout=carousel" || line == "home_layout=vertical")
+        } else if (line.rfind("language=", 0) == 0) {
+            result.language = line.substr(9);
+        } else if (line == "layout=0" || line == "layout=1" || line == "layout=2") {
+            result.layout = line.back() - '0';
+        } else if (line == "home_layout=carousel" || line == "home_layout=vertical") {
             result.home_layout = line == "home_layout=vertical";
-        else if (line == "background=plain" || line == "background=grid") result.background = line == "background=grid";
-        else if (line == "gestures=0" || line == "gestures=1") result.gestures = line.back() == '1';
-        else if (line == "show_systems=0" || line == "show_systems=1") result.show_systems = line.back() == '1';
-        else if (line == "systems_layout=grid" || line == "systems_layout=small" || line == "systems_layout=carousel")
+        } else if (line == "background=plain" || line == "background=grid") {
+            result.background = line == "background=grid";
+        } else if (line == "gestures=0" || line == "gestures=1") {
+            result.gestures = line.back() == '1';
+        } else if (line == "show_systems=0" || line == "show_systems=1") {
+            result.show_systems = line.back() == '1';
+        } else if (line == "systems_layout=grid" || line == "systems_layout=small" ||
+                   line == "systems_layout=carousel") {
             result.systems_grid = line == "systems_layout=grid" ? 1 : line == "systems_layout=small" ? 2 : 0;
-        else if (line == "library_zoom=0" || line == "library_zoom=1" || line == "library_zoom=2")
+        } else if (line == "library_zoom=0" || line == "library_zoom=1" || line == "library_zoom=2") {
             result.library_zoom = line.back() - '0';
-        else if (line == "music_player=0" || line == "music_player=1") result.music_player = line.back() == '1';
-        else if (line == "music_lid=0" || line == "music_lid=1") result.music_lid = line.back() == '1';
-        else if (line == "sound_toy=0" || line == "sound_toy=1") result.sound_toy = line.back() == '1';
-        else if (line == "time_of_day=0" || line == "time_of_day=1") result.time_of_day = line.back() == '1';
-        else if (line == "all_games=0" || line == "all_games=1") result.all_games = line.back() == '1';
-        else if (line == "menu_music=0" || line == "menu_music=1") result.menu_music = line.back() == '1';
-        else if (line.rfind("music_volume=", 0) == 0) {
+        } else if (line == "music_player=0" || line == "music_player=1") {
+            result.music_player = line.back() == '1';
+        } else if (line == "music_lid=0" || line == "music_lid=1") {
+            result.music_lid = line.back() == '1';
+        } else if (line == "sound_toy=0" || line == "sound_toy=1") {
+            result.sound_toy = line.back() == '1';
+        } else if (line == "toy_moved=0" || line == "toy_moved=1") {
+            result.toy_moved = line.back() == '1';
+        } else if (line == "time_of_day=0" || line == "time_of_day=1") {
+            result.time_of_day = line.back() == '1';
+        } else if (line == "all_games=0" || line == "all_games=1") {
+            result.all_games = line.back() == '1';
+        } else if (line == "menu_music=0" || line == "menu_music=1") {
+            result.menu_music = line.back() == '1';
+        } else if (line.rfind("music_volume=", 0) == 0) {
             try {
                 size_t end = 0;
                 int value = std::stoi(line.substr(13), &end);
-                if (end == line.size() - 13 && value >= 0 && value <= 100) result.music_volume = value;
+                if (end == line.size() - 13 && value >= 0 && value <= 100) {
+                    result.music_volume = value;
+                }
             } catch (const std::exception&) {}
-        } else if (line == "menu_haptics=0" || line == "menu_haptics=1") result.menu_haptics = line.back() == '1';
-        else if (line == "game_rumble=0" || line == "game_rumble=1") result.game_rumble = line.back() == '1';
-        else if (line.rfind("haptic_strength=", 0) == 0 || line.rfind("rumble_strength=", 0) == 0) {
+        } else if (line == "menu_haptics=0" || line == "menu_haptics=1") {
+            result.menu_haptics = line.back() == '1';
+        } else if (line == "button_haptics=0" || line == "button_haptics=1") {
+            result.button_haptics = line.back() == '1';
+        } else if (line == "game_rumble=0" || line == "game_rumble=1") {
+            result.game_rumble = line.back() == '1';
+        } else if (line.rfind("haptic_strength=", 0) == 0 || line.rfind("rumble_strength=", 0) == 0) {
             try {
                 const size_t start = line.find('=') + 1;
                 size_t end = 0;
                 int value = std::stoi(line.substr(start), &end);
-                if (end == line.size() - start && value >= 10 && value <= 100)
+                if (end == line.size() - start && value >= 10 && value <= 100) {
                     (line[0] == 'h' ? result.haptic_strength : result.rumble_strength) = value;
+                }
             } catch (const std::exception&) {}
-        } else if (line == "game_info=0" || line == "game_info=1") result.game_info = line.back() == '1';
-        else if (line == "auto_scrape=0" || line == "auto_scrape=1") result.auto_scrape = line.back() == '1';
-        else if (line == "achievements=0" || line == "achievements=1") result.achievements = line.back() == '1';
-        else if (line == "extra_pictures=0" || line == "extra_pictures=1" || line == "extra_pictures=2" ||
-                 line == "extra_pictures=3")
+        } else if (line == "game_info=0" || line == "game_info=1") {
+            result.game_info = line.back() == '1';
+        } else if (line == "auto_scrape=0" || line == "auto_scrape=1") {
+            result.auto_scrape = line.back() == '1';
+        } else if (line == "achievements=0" || line == "achievements=1") {
+            result.achievements = line.back() == '1';
+        } else if (line == "extra_pictures=0" || line == "extra_pictures=1" || line == "extra_pictures=2" ||
+                   line == "extra_pictures=3") {
             result.extra_pictures = line.back() - '0';
+        }
         // 3 is ScreenScraper, saved by name: an old numeric 3 was the account source this build once removed, and
         // without its account it is Automatic again.
-        else if (line == "artwork_provider=screenscraper") result.artwork_provider = 3;
-        else if (line == "artwork_provider=0" || line == "artwork_provider=1" || line == "artwork_provider=2" ||
-                 line == "artwork_provider=3")
+        else if (line == "artwork_provider=screenscraper") {
+            result.artwork_provider = 3;
+        } else if (line == "artwork_provider=0" || line == "artwork_provider=1" || line == "artwork_provider=2" ||
+                   line == "artwork_provider=3") {
             result.artwork_provider = line.back() == '3' ? 0 : line.back() - '0';
+        }
     }
 }
+
 inline Preferences load_preferences(const fs::path& path) {
     Preferences result;
     std::string line;
@@ -912,12 +1059,17 @@ inline Preferences load_preferences(const fs::path& path) {
     // card may carry only the UI choices (tests and development previews too).
     if (fs::exists(path)) {
         std::ifstream file(path);
-        if (!file) throw std::runtime_error("Cannot read preferences");
+        if (!file) {
+            throw std::runtime_error("Cannot read preferences");
+        }
         bool schema = false, mode = false, font = false;
         while (std::getline(file, line)) {
-            if (!line.empty() && line.back() == '\r') line.pop_back();
-            if (line == "schema=1") schema = true;
-            else if (line == "mode=light" || line == "mode=dark") {
+            if (!line.empty() && line.back() == '\r') {
+                line.pop_back();
+            }
+            if (line == "schema=1") {
+                schema = true;
+            } else if (line == "mode=light" || line == "mode=dark") {
                 mode = true;
                 result.dark = line == "mode=dark";
             } else if (line == "font=rounded" || line == "font=pixel") {
@@ -927,54 +1079,74 @@ inline Preferences load_preferences(const fs::path& path) {
                 unsigned value = 0;
                 auto parsed = std::from_chars(line.data() + 5, line.data() + line.size(), value);
                 if (parsed.ec == std::errc{} && parsed.ptr == line.data() + line.size() &&
-                    value < unsigned(ds_core_count))
+                    value < unsigned(ds_core_count)) {
                     result.core = unsigned(offered_core(int(value)));
+                }
                 // A newer release may know another engine. Keep the default engine
                 // in that case, without discarding unrelated appearance/UI choices.
-            } else if (line == "auto_load=0" || line == "auto_load=1") result.auto_load = line.back() == '1';
-            else if (line == "auto_save=0" || line == "auto_save=1") result.auto_save = line.back() == '1';
-            else if (line == "start=ask") result.ask_start = true;
-            else if (line == "animations=0" || line == "animations=1") result.animations = line.back() == '1';
-            else if (line == "view_animations=0" || line == "view_animations=1")
+            } else if (line == "auto_load=0" || line == "auto_load=1") {
+                result.auto_load = line.back() == '1';
+            } else if (line == "auto_save=0" || line == "auto_save=1") {
+                result.auto_save = line.back() == '1';
+            } else if (line == "start=ask") {
+                result.ask_start = true;
+            } else if (line == "animations=0" || line == "animations=1") {
+                result.animations = line.back() == '1';
+            } else if (line == "view_animations=0" || line == "view_animations=1") {
                 result.view_animations = line.back() == '1';
-            else if (line == "view_transition_style=spring" || line == "view_transition_style=push" ||
-                     line == "view_transition_style=zoom")
+            } else if (line == "view_transition_style=spring" || line == "view_transition_style=push" ||
+                       line == "view_transition_style=zoom") {
                 result.view_style = line == "view_transition_style=push"   ? ViewStyle::Push
                                     : line == "view_transition_style=zoom" ? ViewStyle::Zoom
                                                                            : ViewStyle::Spring;
-            else if (line == "view_transition_speed=snappy" || line == "view_transition_speed=normal" ||
-                     line == "view_transition_speed=relaxed")
+            } else if (line == "view_transition_speed=snappy" || line == "view_transition_speed=normal" ||
+                       line == "view_transition_speed=relaxed") {
                 result.view_speed = line == "view_transition_speed=snappy"    ? 0
                                     : line == "view_transition_speed=relaxed" ? 2
                                                                               : 1;
-            else if (line == "menu_sounds=0" || line == "menu_sounds=1") result.menu_sounds = line.back() == '1';
-            else if (line.rfind("sound_volume=", 0) == 0) {
+            } else if (line == "menu_sounds=0" || line == "menu_sounds=1") {
+                result.menu_sounds = line.back() == '1';
+            } else if (line.rfind("sound_volume=", 0) == 0) {
                 try {
                     size_t end = 0;
                     int value = std::stoi(line.substr(13), &end);
-                    if (end == line.size() - 13 && value >= 0 && value <= 100) result.sound_volume = value;
+                    if (end == line.size() - 13 && value >= 0 && value <= 100) {
+                        result.sound_volume = value;
+                    }
                 } catch (const std::exception&) {}
-            } else if (line == "touch_indicator=0" || line == "touch_indicator=1")
+            } else if (line == "touch_indicator=0" || line == "touch_indicator=1") {
                 result.touch_indicator = line.back() == '1';
-            else if (filter_field(line, result.filter)) {
-            } else if (line == "view=0" || line == "view=1" || line == "view=2") result.view = line.back() - '0';
-            else if (!line.empty() && line[0] != '#') throw std::runtime_error("Invalid appearance preferences");
+            } else if (filter_field(line, result.filter)) {
+            } else if (line == "view=0" || line == "view=1" || line == "view=2") {
+                result.view = line.back() - '0';
+            } else if (!line.empty() && line[0] != '#') {
+                throw std::runtime_error("Invalid appearance preferences");
+            }
         }
-        if (!schema || !mode || !font) throw std::runtime_error("Incomplete appearance preferences");
+        if (!schema || !mode || !font) {
+            throw std::runtime_error("Incomplete appearance preferences");
+        }
     }
     load_ui_preferences(path.parent_path() / "ui.ini", result);
     return result;
 }
+
 inline void save_preferences(const fs::path& path, Preferences p) {
-    if (!path.parent_path().empty()) fs::create_directories(path.parent_path());
+    if (!path.parent_path().empty()) {
+        fs::create_directories(path.parent_path());
+    }
     auto pending = path.string() + ".tmp";
     std::ofstream file(pending);
     file << "schema=1\nmode=" << (p.dark ? "dark" : "light") << "\nfont=" << (p.pixel ? "pixel" : "rounded") << '\n';
     file << "core=" << p.core << '\n';
     file << "auto_load=" << p.auto_load << "\nauto_save=" << p.auto_save << '\n';
-    if (p.auto_load && p.ask_start) file << "start=ask\n"; // the runner reads auto_load only: asking is the launcher's
+    if (p.auto_load && p.ask_start) {
+        file << "start=ask\n"; // the runner reads auto_load only: asking is the launcher's
+    }
     file.close();
-    if (!file) throw std::runtime_error("Cannot save appearance preferences");
+    if (!file) {
+        throw std::runtime_error("Cannot save appearance preferences");
+    }
     fs::rename(pending, path);
     auto ui = path.parent_path() / "ui.ini", draft = fs::path(ui.string() + ".pending");
     std::ofstream extra(draft);
@@ -998,27 +1170,52 @@ inline void save_preferences(const fs::path& path, Preferences p) {
     extra << "home_layout=" << (p.home_layout == 1 ? "vertical" : "carousel")
           << "\nbackground=" << (p.background == 1 ? "grid" : "plain") << "\ngestures=" << p.gestures << '\n';
     extra << "menu_music=" << p.menu_music << "\nmusic_volume=" << p.music_volume << '\n';
-    extra << "menu_haptics=" << p.menu_haptics << "\nhaptic_strength=" << p.haptic_strength
-          << "\ngame_rumble=" << p.game_rumble << "\nrumble_strength=" << p.rumble_strength << '\n';
+    extra << "menu_haptics=" << p.menu_haptics << "\nbutton_haptics=" << p.button_haptics
+          << "\nhaptic_strength=" << p.haptic_strength << "\ngame_rumble=" << p.game_rumble
+          << "\nrumble_strength=" << p.rumble_strength << '\n';
     extra << "show_systems=" << p.show_systems << '\n';
-    if (p.library_zoom) extra << "library_zoom=" << p.library_zoom << '\n';
-    if (p.systems_grid) extra << "systems_layout=" << (p.systems_grid == 2 ? "small" : "grid") << '\n';
-    if (p.music_player) extra << "music_player=1\n";
-    if (!p.music_lid) extra << "music_lid=0\n";
-    if (!p.sound_toy) extra << "sound_toy=0\n";
-    if (!p.time_of_day) extra << "time_of_day=0\n";
+    if (p.library_zoom) {
+        extra << "library_zoom=" << p.library_zoom << '\n';
+    }
+    if (p.systems_grid) {
+        extra << "systems_layout=" << (p.systems_grid == 2 ? "small" : "grid") << '\n';
+    }
+    if (p.music_player) {
+        extra << "music_player=1\n";
+    }
+    if (!p.music_lid) {
+        extra << "music_lid=0\n";
+    }
+    if (!p.sound_toy) {
+        extra << "sound_toy=0\n";
+    }
+    if (p.toy_moved) {
+        extra << "toy_moved=1\n";
+    }
+    if (!p.time_of_day) {
+        extra << "time_of_day=0\n";
+    }
     extra << "all_games=" << p.all_games << '\n';
     extra.close();
-    if (!extra) throw std::runtime_error("Cannot save UI preferences");
+    if (!extra) {
+        throw std::runtime_error("Cannot save UI preferences");
+    }
     fs::rename(draft, ui);
 }
+
 inline bool dark_theme_file(const fs::path& path) {
     std::ifstream file(path);
     std::string line;
     while (std::getline(file, line)) {
-        if (!line.empty() && line.back() == '\r') line.pop_back();
-        if (line == "mode=dark") return true;
-        if (line == "mode=light") return false;
+        if (!line.empty() && line.back() == '\r') {
+            line.pop_back();
+        }
+        if (line == "mode=dark") {
+            return true;
+        }
+        if (line == "mode=light") {
+            return false;
+        }
     }
     return path.stem() == "dark";
 }

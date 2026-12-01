@@ -25,7 +25,9 @@ s64 clock_ns(clockid_t id) {
 #ifdef __linux__
 bool switch_state(int fd, bool& closed) {
   unsigned long bits[(SW_MAX + 8 * sizeof(long)) / (8 * sizeof(long))] = {};
-  if (ioctl(fd, EVIOCGSW(sizeof bits), bits) < 0) return false;
+  if (ioctl(fd, EVIOCGSW(sizeof bits), bits) < 0) {
+    return false;
+  }
   closed = (bits[SW_LID / (8 * sizeof(long))] >> (SW_LID % (8 * sizeof(long)))) & 1;
   return true;
 }
@@ -36,15 +38,23 @@ Lid::Lid() : skew_ns_(clock_ns(CLOCK_BOOTTIME) - clock_ns(CLOCK_MONOTONIC)) {}
 
 void Lid::open() {
   skew_ns_ = clock_ns(CLOCK_BOOTTIME) - clock_ns(CLOCK_MONOTONIC);
-  if (const char* v = std::getenv("DS_LID_PULSE")) pulse_enabled_ = std::atoi(v) != 0;
+  if (const char* v = std::getenv("DS_LID_PULSE")) {
+    pulse_enabled_ = std::atoi(v) != 0;
+  }
 #ifdef __linux__
   DIR* d = opendir("/dev/input");
-  if (!d) return;
+  if (!d) {
+    return;
+  }
   while (dirent* e = readdir(d)) {
-    if (std::strncmp(e->d_name, "event", 5) != 0) continue;
+    if (std::strncmp(e->d_name, "event", 5) != 0) {
+      continue;
+    }
     const std::string path = std::string("/dev/input/") + e->d_name;
     const int fd = ::open(path.c_str(), O_RDONLY | O_NONBLOCK | O_CLOEXEC);
-    if (fd < 0) continue;
+    if (fd < 0) {
+      continue;
+    }
     unsigned long sw[(SW_MAX + 8 * sizeof(long)) / (8 * sizeof(long))] = {};
     if (ioctl(fd, EVIOCGBIT(EV_SW, sizeof sw), sw) >= 0 &&
         ((sw[SW_LID / (8 * sizeof(long))] >> (SW_LID % (8 * sizeof(long)))) & 1)) {
@@ -72,7 +82,9 @@ void Lid::close() {
 
 void Lid::resumed() {
   host_resumed_ = true;
-  if (fd_ >= 0) return; // the switch reports the real hinge
+  if (fd_ >= 0) {
+    return; // the switch reports the real hinge
+  }
   if (!pulse_enabled_) {
     std::fprintf(stderr, "lid: host resumed from suspend; the lid stays as it is\n");
     return;
@@ -94,13 +106,20 @@ bool Lid::poll(bool& closed, bool asleep) {
 #endif
   // No switch (or host froze before the event): clocks drifted >1s apart.
   const s64 skew = clock_ns(CLOCK_BOOTTIME) - clock_ns(CLOCK_MONOTONIC);
-  if (skew - skew_ns_ > 1000000000) resumed();
+  if (skew - skew_ns_ > 1000000000) {
+    resumed();
+  }
   skew_ns_ = skew;
   // Open once the firmware is asleep (the open edge's IRQ wakes it), or when
   // a game has ignored the hinge for the whole pulse.
-  if (pulse_ > 0 && (asleep || --pulse_ == 0)) pulse_ = 0;
-  if (closed_ && !last_) hold_ = kMinClosedFrames;
-  else if (hold_ > 0) --hold_;
+  if (pulse_ > 0 && (asleep || --pulse_ == 0)) {
+    pulse_ = 0;
+  }
+  if (closed_ && !last_) {
+    hold_ = kMinClosedFrames;
+  } else if (hold_ > 0) {
+    --hold_;
+  }
   closed = closed_ || pulse_ > 0 || hold_ > 0;
   const bool changed = closed != last_;
   last_ = closed;

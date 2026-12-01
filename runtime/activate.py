@@ -195,11 +195,13 @@ def verify_release(app, selected=None, receipt=False, cached=False):
 
 
 def startup_file(name):
-    return name == "bin/rgds-launcher" or name.startswith("runtime/") or name.startswith("themes/") or name.startswith(
-        "assets/icons/"
-    ) or name.startswith("assets/status/") or name.startswith("assets/brand/") or name.startswith(
-        "assets/locales/"
-    ) or name == "assets/shaders/catalog.tsv" or re.fullmatch(r"assets/fonts/rounded-\d+\.rgf", name) is not None
+    return name in ("bin/rgds-launcher", "bin/rgds-run") or name.startswith("runtime/") or name.startswith(
+        "themes/"
+    ) or name.startswith("assets/icons/") or name.startswith("assets/status/") or name.startswith(
+        "assets/brand/"
+    ) or name.startswith("assets/locales/") or name == "assets/shaders/catalog.tsv" or re.fullmatch(
+        r"assets/fonts/rounded-\d+\.rgf", name
+    ) is not None
 
 
 def verify_startup(app, receipt=False):
@@ -218,9 +220,25 @@ def verify_startup_receipt(app, receipt):
         raise ValueError("Release changed after startup verification.")
 
 
+IMAGE_RELEASES = Path("/usr/share/rgds/releases")
+
+
+def image_release(app):
+    """A release inside RG DS OS's read-only image: the signed OS update installed it whole, nothing can change it.
+
+    Rehashing it on every launch cost ~340 ms on the RG DS (its memo cannot be written next to it either)."""
+    app = Path(app)
+    try:
+        return app.parent == IMAGE_RELEASES and not app.is_symlink() and bool(os.statvfs(app).f_flag & os.ST_RDONLY)
+    except OSError:
+        return False
+
+
 def verify_engine(app, core):
     if core not in CORES:
         raise ValueError("Unknown engine")
+    if image_release(app):
+        return None
 
     def dependencies(name):
         # Corresponding engine source/build tools are distributed for rebuilds,
@@ -231,10 +249,11 @@ def verify_engine(app, core):
             "emulators/rgds-experimental/panvk-source.tar.gz", "emulators/rgds-play/source.tar.gz"
         ):
             return False
-        return name.startswith("runtime/") or name == "emulators/hooks/librgdsbridge.so" or name.startswith(
-            "emulators/" + core + "/"
-        ) or name in ("emulators/" + core + ".ini", "emulators/" + core +
-                      ".cfg") or name.startswith("emulators/shaders/") or name.startswith("assets/emulator-profiles/")
+        return name.startswith("runtime/") or name in (
+            "bin/rgds-run", "emulators/hooks/librgdsbridge.so"
+        ) or name.startswith("emulators/" + core + "/") or name in (
+            "emulators/" + core + ".ini", "emulators/" + core + ".cfg"
+        ) or name.startswith("emulators/shaders/") or name.startswith("assets/emulator-profiles/")
 
     return verify_release(app, dependencies, cached=True)
 

@@ -32,12 +32,15 @@ public:
   void check(Cpu cpu, u32 mode); // start channels waiting on `mode`
   void stop(Cpu cpu, u32 mode);  // clear the enable of channels in `mode`
   bool in_mode(Cpu cpu, u32 mode) const;
+
   bool any_running(Cpu cpu) const { return running_[cpu == Cpu::ARM9 ? 0 : 1] != 0; }
 
   // Run the CPU's channels for up to `budget` of that CPU's cycles; returns
   // the cycles consumed.
   u32 run(Cpu cpu, u32 budget);
+
   void set_clock9_shift(u32 s) { shift9_ = s; }
+
   u32 run_base_ = 0; // see Dma::run_base_
 
 private:
@@ -52,13 +55,17 @@ private:
     u32 running = 0; // 0 idle, 1 running, 2 running (burst start)
     bool in_progress = false;
   };
+
   NDS& nds_;
   u32 gcr_[2] = {0, 0}; // 0x04004100 per CPU
   u8 running_[2] = {0, 0};
   u32 shift9_ = 2;
   std::array<Channel, 8> ch_;
+
   Channel& channel(Cpu cpu, int n) { return ch_[static_cast<int>(cpu) * 4 + n]; }
+
   const Channel& channel(Cpu cpu, int n) const { return ch_[static_cast<int>(cpu) * 4 + n]; }
+
   void write_cnt(Channel& c, u32 v);
   void start(Channel& c);
   void set_running(Channel& c, u32 v);

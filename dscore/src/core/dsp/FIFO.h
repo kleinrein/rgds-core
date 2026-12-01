@@ -42,23 +42,31 @@ public:
   }
 
   void Write(T val) {
-    if (IsFull()) return;
+    if (IsFull()) {
+      return;
+    }
 
     Entries[WritePos] = val;
 
     WritePos++;
-    if (WritePos >= NumEntries) WritePos = 0;
+    if (WritePos >= NumEntries) {
+      WritePos = 0;
+    }
 
     NumOccupied++;
   }
 
   T Read() {
-    if (IsEmpty()) return Entries[((ReadPos == 0) ? NumEntries : ReadPos) - 1];
+    if (IsEmpty()) {
+      return Entries[((ReadPos == 0) ? NumEntries : ReadPos) - 1];
+    }
 
     T ret = Entries[ReadPos];
 
     ReadPos++;
-    if (ReadPos >= NumEntries) ReadPos = 0;
+    if (ReadPos >= NumEntries) {
+      ReadPos = 0;
+    }
 
     NumOccupied--;
     return ret;
@@ -68,13 +76,17 @@ public:
 
   T Peek(u32 offset) const {
     u32 pos = ReadPos + offset;
-    if (pos >= NumEntries) pos -= NumEntries;
+    if (pos >= NumEntries) {
+      pos -= NumEntries;
+    }
 
     return Entries[pos];
   }
 
   u32 Level() const { return NumOccupied; }
+
   bool IsEmpty() const { return NumOccupied == 0; }
+
   bool IsFull() const { return NumOccupied >= NumEntries; }
 
   bool CanFit(u32 num) const { return ((NumOccupied + num) <= NumEntries); }
@@ -111,22 +123,30 @@ public:
   }
 
   void Write(T val) {
-    if (IsFull()) return;
+    if (IsFull()) {
+      return;
+    }
 
     Entries[WritePos] = val;
 
     WritePos++;
-    if (WritePos >= NumEntries) WritePos = 0;
+    if (WritePos >= NumEntries) {
+      WritePos = 0;
+    }
 
     NumOccupied++;
   }
 
   T Read() {
     T ret = Entries[ReadPos];
-    if (IsEmpty()) return ret;
+    if (IsEmpty()) {
+      return ret;
+    }
 
     ReadPos++;
-    if (ReadPos >= NumEntries) ReadPos = 0;
+    if (ReadPos >= NumEntries) {
+      ReadPos = 0;
+    }
 
     NumOccupied--;
     return ret;
@@ -136,13 +156,17 @@ public:
 
   T Peek(u32 offset) const {
     u32 pos = ReadPos + offset;
-    if (pos >= NumEntries) pos -= NumEntries;
+    if (pos >= NumEntries) {
+      pos -= NumEntries;
+    }
 
     return Entries[pos];
   }
 
   u32 Level() const { return NumOccupied; }
+
   bool IsEmpty() const { return NumOccupied == 0; }
+
   bool IsFull() const { return NumOccupied >= NumEntries; }
 
   bool CanFit(u32 num) const { return ((NumOccupied + num) <= NumEntries); }
@@ -172,12 +196,16 @@ public:
   }
 
   bool Write(const void* data, u32 len) {
-    if (!CanFit(len)) return false;
+    if (!CanFit(len)) {
+      return false;
+    }
 
     if ((WritePos + len) >= Size) {
       u32 part1 = Size - WritePos;
       memcpy(&Buffer[WritePos], data, part1);
-      if (len > part1) memcpy(Buffer, &((const u8*)data)[part1], len - part1);
+      if (len > part1) {
+        memcpy(Buffer, &((const u8*)data)[part1], len - part1);
+      }
       WritePos = len - part1;
     } else {
       memcpy(&Buffer[WritePos], data, len);
@@ -190,13 +218,17 @@ public:
   }
 
   bool Read(void* data, u32 len) {
-    if (NumOccupied < len) return false;
+    if (NumOccupied < len) {
+      return false;
+    }
 
     u32 readpos = ReadPos;
     if ((readpos + len) >= Size) {
       u32 part1 = Size - readpos;
       memcpy(data, &Buffer[readpos], part1);
-      if (len > part1) memcpy(&((u8*)data)[part1], Buffer, len - part1);
+      if (len > part1) {
+        memcpy(&((u8*)data)[part1], Buffer, len - part1);
+      }
       ReadPos = len - part1;
     } else {
       memcpy(data, &Buffer[readpos], len);
@@ -208,15 +240,21 @@ public:
   }
 
   bool Peek(void* data, u32 offset, u32 len) {
-    if (NumOccupied < len) return false;
+    if (NumOccupied < len) {
+      return false;
+    }
 
     u32 readpos = ReadPos + offset;
-    if (readpos >= Size) readpos -= Size;
+    if (readpos >= Size) {
+      readpos -= Size;
+    }
 
     if ((readpos + len) >= Size) {
       u32 part1 = Size - readpos;
       memcpy(data, &Buffer[readpos], part1);
-      if (len > part1) memcpy(&((u8*)data)[part1], Buffer, len - part1);
+      if (len > part1) {
+        memcpy(&((u8*)data)[part1], Buffer, len - part1);
+      }
     } else {
       memcpy(data, &Buffer[readpos], len);
     }
@@ -225,17 +263,23 @@ public:
   }
 
   bool Skip(u32 len) {
-    if (NumOccupied < len) return false;
+    if (NumOccupied < len) {
+      return false;
+    }
 
     ReadPos += len;
-    if (ReadPos >= Size) ReadPos -= Size;
+    if (ReadPos >= Size) {
+      ReadPos -= Size;
+    }
 
     NumOccupied -= len;
     return true;
   }
 
   u32 Level() const { return NumOccupied; }
+
   bool IsEmpty() const { return NumOccupied == 0; }
+
   bool IsFull() const { return NumOccupied >= Size; }
 
   bool CanFit(u32 num) const { return ((NumOccupied + num) <= Size); }

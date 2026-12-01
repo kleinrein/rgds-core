@@ -38,6 +38,9 @@ constexpr u32 R_FN = 16; // function address for the call stubs
 inline constexpr u32 host_reg(u32 guest) {
   return guest < 8 ? 19 + guest : guest < 13 ? 9 + (guest - 8) : guest == 13 ? 27 : 28;
 }
-inline constexpr bool host_reg_callee_saved(u32 guest) { return guest < 8 || guest >= 13; }
+
+inline constexpr bool host_reg_callee_saved(u32 guest) {
+  return guest < 8 || guest >= 13;
+}
 
 } // namespace ds::jit

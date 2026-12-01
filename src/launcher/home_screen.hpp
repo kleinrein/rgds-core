@@ -4,7 +4,9 @@
 
 // A focused update mark that leaves (the update finished) hands its focus to brightness, ring and A included.
 void App::home_bar_settle() {
-    if (home_bar_focus != 1 || update_stage() != UpdateStage::None) return;
+    if (home_bar_focus != 1 || update_stage() != UpdateStage::None) {
+        return;
+    }
     home_bar_focus = 0;
     dirty = true;
 }
@@ -15,27 +17,38 @@ void App::home_bar_activate(int button) {
         open_profile_picker(false);
         return;
     }
-    if (button == 1 && update_stage() == UpdateStage::None) button = 0; // the mark left while it was focused
+    if (button == 1 && update_stage() == UpdateStage::None) {
+        button = 0; // the mark left while it was focused
+    }
     if (button == 0 || button == 2) {
         settings.section = button == 0 ? 10 : 7;
         settings.page = button == 0 ? Page::Display : Page::Statistics;
         settings.focus = 0;
         settings.from_home = true;
         dirty = true;
-    } else if (!update_now()) dirty = true;
+    } else if (!update_now()) {
+        dirty = true;
+    }
 }
 
 bool App::home_column_move(int code) {
     home_bar_settle();
     if (home_bar_focus >= 0) {
-        if (code == 8) home_bar_focus = -1;
-        else if (code == 0 || code == 1) {
+        if (code == 8) {
+            home_bar_focus = -1;
+        } else if (code == 0 || code == 1) {
             std::vector<int> buttons = {0};
-            if (profiles.enabled()) buttons.push_back(3);
-            if (update_stage() != UpdateStage::None) buttons.push_back(1);
+            if (profiles.enabled()) {
+                buttons.push_back(3);
+            }
+            if (update_stage() != UpdateStage::None) {
+                buttons.push_back(1);
+            }
             buttons.push_back(2);
             auto at = std::find(buttons.begin(), buttons.end(), home_bar_focus);
-            if (at == buttons.end()) at = buttons.begin();
+            if (at == buttons.end()) {
+                at = buttons.begin();
+            }
             const auto next =
                 std::clamp<long>((at - buttons.begin()) + (code == 0 ? -1 : 1), 0, long(buttons.size()) - 1);
             home_bar_focus = buttons[size_t(next)];
@@ -78,8 +91,11 @@ bool App::home_column_move(int code) {
                 const auto& b = line[size_t(k)];
                 return want < b.x ? b.x - want : want >= b.x + b.w ? want - (b.x + b.w) + 1 : 0;
             };
-            for (int i = 1; i < int(line.size()); i++)
-                if (distance(i) < distance(best)) best = i;
+            for (int i = 1; i < int(line.size()); i++) {
+                if (distance(i) < distance(best)) {
+                    best = i;
+                }
+            }
         } else {
             // No column to keep: the outer tile on this tile's side, so Recents leads down to the first app and
             // Settings to the last, and the full-width last game to Games.
@@ -88,7 +104,9 @@ bool App::home_column_move(int code) {
                 const auto& b = line[size_t(i)];
                 if (b.x < here.x + here.w && b.x + b.w > here.x) {
                     best = i;
-                    if (!right) break;
+                    if (!right) {
+                        break;
+                    }
                 }
             }
         }
@@ -99,22 +117,33 @@ bool App::home_column_move(int code) {
         // Only a place in the app dock is worth keeping; in the two-tile rows the side says it all.
         const auto& b = boxes[size_t(row)][size_t(column)];
         home_column_memory = row == 3 ? b.x + b.w / 2 : -1;
-    } else return false;
+    } else {
+        return false;
+    }
     select_navigation(rows[size_t(row)][size_t(column)], false);
     return true;
 }
 
 void App::home_column_touch(int x, int y) {
-    for (const auto& tile : home_column_tiles())
+    for (const auto& tile : home_column_tiles()) {
         if (point_in(tile.box, x, y)) {
             select_navigation(tile.index, false);
             open_category();
             return;
         }
-    if (profiles.enabled() && point_in(home_bar_chip, x, y)) return home_bar_activate(3);
-    if (point_in(home_bar_left, x, y)) return home_bar_activate(0);
-    if (point_in(home_bar_right, x, y)) return home_bar_activate(2);
-    if (point_in(home_bar_mark, x, y) && update_now()) return;
+    }
+    if (profiles.enabled() && point_in(home_bar_chip, x, y)) {
+        return home_bar_activate(3);
+    }
+    if (point_in(home_bar_left, x, y)) {
+        return home_bar_activate(0);
+    }
+    if (point_in(home_bar_right, x, y)) {
+        return home_bar_activate(2);
+    }
+    if (point_in(home_bar_mark, x, y) && update_now()) {
+        return;
+    }
 }
 
 void App::home_column_bottom(SDL_Renderer* r, int y) {
@@ -139,14 +168,14 @@ void App::home_column_bottom(SDL_Renderer* r, int y) {
                 ui_icon(r, SettingsIcon::Cartridge, bx + 48, by + 40 + sink, 32, "muted");
                 label(r, summary_ready ? "Nothing played yet" : "Preparing…", bx + 96, by + 18 + sink, 22, "muted",
                       480);
-                if (summary_ready)
+                if (summary_ready) {
                     label(r, "Your last game will appear here", bx + 96, by + 48 + sink, 14, "muted", 480);
+                }
             }
         } else if (b.w < 200) {
             // The app dock: the icon over its name, both centred, one size for every app.
             const std::string title = locale.text(category_title(tile.index));
-            // The Sound toy's face draws a fifth larger than its box (category_icon): a smaller box evens it out.
-            const int icon = toy_at(tile.index) ? 36 : 42;
+            const int icon = 42;
             category_icon(r, tile.index, bx + (b.w - icon) / 2, by + 29 - icon / 2 + sink, icon);
             const int size = label_width(title, 16, false) <= b.w - 12 ? 16 : 14;
             const int width = std::min(label_width(title, size, false), b.w - 12);
@@ -164,7 +193,9 @@ void App::home_column_bottom(SDL_Renderer* r, int y) {
             }
             raw_label(r, note, bx + 80, by + b.h / 2 + 8 + sink, 14, "muted", b.w - 96);
         }
-        if (selected) chat_brackets(r, bx, by + sink, b.w, b.h, theme.at("accent"), 4);
+        if (selected) {
+            chat_brackets(r, bx, by + sink, b.w, b.h, theme.at("accent"), 4);
+        }
     }
     // The DSi's bottom bar: brightness on the left, the mark in the middle, the clock (statistics) on the right.
     rail_bar(r, y);
@@ -175,7 +206,9 @@ void App::home_column_bottom(SDL_Renderer* r, int y) {
                     true, false);
         ui_icon(r, i ? SettingsIcon::Clock : SettingsIcon::Sun, b.x + b.w / 2, y + b.y + b.h / 2 + (pressed ? 2 : 0),
                 26, "accent");
-        if (home_bar_focus == (i ? 2 : 0)) chat_brackets(r, b.x, y + b.y, b.w, b.h, theme.at("accent"), 4);
+        if (home_bar_focus == (i ? 2 : 0)) {
+            chat_brackets(r, b.x, y + b.y, b.w, b.h, theme.at("accent"), 4);
+        }
     }
     if (profiles.enabled()) {
         // Who's playing: their picture and name, and the way to change it.
@@ -187,10 +220,13 @@ void App::home_column_bottom(SDL_Renderer* r, int y) {
         draw_profile_tile(r, who, b.x + 8, y + b.y + 8 + (pressed ? 2 : 0), 32);
         raw_label(r, who.name, b.x + 48, centred_label_y(who.name, 18, y + b.y + b.h / 2 + (pressed ? 2 : 0)), 18,
                   "ink", b.w - 56);
-        if (home_bar_focus == 3) chat_brackets(r, b.x, y + b.y, b.w, b.h, theme.at("accent"), 4);
+        if (home_bar_focus == 3) {
+            chat_brackets(r, b.x, y + b.y, b.w, b.h, theme.at("accent"), 4);
+        }
     }
-    if (home_bar_focus == 1 && update_stage() != UpdateStage::None)
+    if (home_bar_focus == 1 && update_stage() != UpdateStage::None) {
         chat_brackets(r, home_bar_mark.x, y + home_bar_mark.y, home_bar_mark.w, home_bar_mark.h, theme.at("accent"), 4);
+    }
     brand(r, 296, y + 420, 48);
     // An update waiting: a small accent glass badge on the mark, like a DSi notice.
     if (update_stage() != UpdateStage::None) {
@@ -220,14 +256,19 @@ void App::home_column_top(SDL_Renderer* r, int y) {
         if (i % 3 == 0) {
             const std::string n = i == 0 ? "12" : std::to_string(i);
             raw_label(r, n, mx - label_width(n, 34, false) / 2, centred_label_y(n, 34, my), 34, "muted", 48);
-        } else rect(r, mx - 3, my - 3, 6, 6, "line"); // the DSi's small square marks
+        } else {
+            rect(r, mx - 3, my - 3, 6, 6, "line"); // the DSi's small square marks
+        }
     }
     auto hand = [&](double angle, int length, int weight, Color c) {
         s.SetRenderDrawColor(r, c.r, c.g, c.b, 255);
         const int ex = cx + int(std::lround(std::sin(angle) * length)),
                   ey = cy - int(std::lround(std::cos(angle) * length));
-        for (int w = -weight / 2; w <= weight / 2; w++)
-            for (int v = -weight / 2; v <= weight / 2; v++) s.RenderDrawLine(r, cx + w, cy + v, ex + w, ey + v);
+        for (int w = -weight / 2; w <= weight / 2; w++) {
+            for (int v = -weight / 2; v <= weight / 2; v++) {
+                s.RenderDrawLine(r, cx + w, cy + v, ex + w, ey + v);
+            }
+        }
     };
     hand((t.tm_hour % 12 + t.tm_min / 60.0) * 3.14159265358979 / 6, int(radius * .5), 4, theme.at("ink"));
     hand((t.tm_min + t.tm_sec / 60.0) * 3.14159265358979 / 30, int(radius * .78), 3, theme.at("ink"));
@@ -237,7 +278,9 @@ void App::home_column_top(SDL_Renderer* r, int y) {
     // The calendar: month and year, weekday row, one cell per day, today lit.
     const int left = 336, top = y + card_top;
     // Seven columns share the card's inner width; the odd pixels go to the later ones.
-    auto col_x = [&](int i) { return left + 1 + i * (card - 2) / 7; };
+    auto col_x = [&](int i) {
+        return left + 1 + i * (card - 2) / 7;
+    };
     alpha_round(r, left, top + 3, card, card, corner, shadow_colour(), preferences.dark ? 60 : 18);
     round_rect(r, left, top, card, card, corner, "line");
     round_rect(r, left + 1, top + 1, card - 2, card - 2, corner - 1, "panel");
@@ -269,7 +312,9 @@ void App::home_column_top(SDL_Renderer* r, int y) {
     // The weeks share the card down to its bottom edge, as on the DSi: the
     // last row takes the odd pixels and the washes follow the corners.
     const int weeks_top = top + 70, weeks_bottom = top + card - 1, row_height = (weeks_bottom - weeks_top) / rows;
-    auto row_top = [&](int row) { return row == rows ? weeks_bottom : weeks_top + row * row_height; };
+    auto row_top = [&](int row) {
+        return row == rows ? weeks_bottom : weeks_top + row * row_height;
+    };
     auto wash = [&](int x, int width, Color c) {
         for (int py = weeks_top; py < weeks_bottom; py++) {
             const int dy = py - (weeks_bottom - (corner - 1));
@@ -278,7 +323,9 @@ void App::home_column_top(SDL_Renderer* r, int y) {
                        : (corner - 1) - int(std::sqrt(std::max(0, (corner - 1) * (corner - 1) - (dy + 1) * (dy + 1))));
             const int from = x == left + 1 ? x + inset : x,
                       to = x + width == left + card - 1 ? x + width - inset : x + width;
-            if (to > from) tint_rect(r, from, py, to - from, 1, c);
+            if (to > from) {
+                tint_rect(r, from, py, to - from, 1, c);
+            }
         }
     };
     // Like the DSi: the Sunday column washed pink, Saturday pale blue, a
@@ -286,8 +333,12 @@ void App::home_column_top(SDL_Renderer* r, int y) {
     const Color grid = blend(theme.at("panel"), theme.at("line"), preferences.dark ? 70 : 55);
     wash(col_x(0), col_x(1) - col_x(0), blend(theme.at("panel"), sunday, preferences.dark ? 14 : 12));
     wash(col_x(6), col_x(7) - col_x(6), blend(theme.at("panel"), saturday, preferences.dark ? 14 : 12));
-    for (int i = 1; i < 7; i++) tint_rect(r, col_x(i), top + 44, 1, weeks_bottom - top - 44, grid);
-    for (int row = 0; row < rows; row++) tint_rect(r, left + 1, row_top(row), card - 2, 1, grid);
+    for (int i = 1; i < 7; i++) {
+        tint_rect(r, col_x(i), top + 44, 1, weeks_bottom - top - 44, grid);
+    }
+    for (int row = 0; row < rows; row++) {
+        tint_rect(r, left + 1, row_top(row), card - 2, 1, grid);
+    }
     for (int day = 1; day <= days_in_month; day++) {
         const int slot = start + day - 1, col = slot % 7, row = slot / 7;
         const int x = col_x(col), cell = col_x(col + 1) - x, ry = row_top(row), rh = row_top(row + 1) - ry;
@@ -321,7 +372,9 @@ void App::home_column_top(SDL_Renderer* r, int y) {
         update_banner(r, y + 402);
         return;
     }
-    if (library_ready) nearby_home_row(r, y, s.GetTicks()); // friends nearby (nearby_screen.hpp)
+    if (library_ready) {
+        nearby_home_row(r, y, s.GetTicks()); // friends nearby (nearby_screen.hpp)
+    }
     if (!library_ready) {
         const std::string line = locale.text("Preparing your cartridges…");
         const int w = std::min(600, label_width(line, 16, false));

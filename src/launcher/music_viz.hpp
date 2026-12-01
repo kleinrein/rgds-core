@@ -46,6 +46,7 @@ struct VizInput {
     std::array<float, music::viz_bands> bands{};
     std::array<std::array<float, music::viz_wave>, 2> wave{};
     float peak[2] = {}, rms[2] = {}, bass = 0, beat = 0;
+
     void take(const music::Viz& from) {
         std::copy(std::begin(from.bands), std::end(from.bands), bands.begin());
         for (int c = 0; c < 2; c++) {
@@ -74,32 +75,40 @@ private:
     static constexpr int ridges = 30;
     std::array<std::array<float, music::viz_bands>, ridges> ridge{};
     float ridge_clock = 0;
+
     struct Ring {
         float z = 0, energy = 0, turn = 0;
         std::array<float, 16> shape{};
     };
+
     std::array<Ring, 24> rings{};
     float ring_clock = 0, ring_spin = 0;
     // An automatic gain for the pictures that draw the wave itself: a quiet recording still fills the screen.
     float wave_gain = 1;
+
     struct Star {
         float x = 0, y = 0, z = 0;
     };
+
     std::array<Star, 140> stars{};
     float needle[2] = {}, needle_speed[2] = {}, clip[2] = {};
     float clock = 0, flash = 0, drift = 0;
+
     // The colourful pictures' own state: fireworks, falling code, ripples, and which Lissajous figure is drawn.
     struct Spark {
         float x = 0, y = 0, vx = 0, vy = 0, life = 0, hue = 0;
         bool rocket = false;
     };
+
     std::array<Spark, 700> sparks{};
     float launch_wait = 0;
     std::array<float, 96> rain_y{}, rain_speed{};
     bool rain_ready = false;
+
     struct Drop {
         float x = 0, y = 0, r = 0, life = 0, hue = 0;
     };
+
     std::array<Drop, 12> drops{};
     float drop_wait = 0, hue_clock = 0, figure_turn = 0;
     int figure = 0;
@@ -109,42 +118,57 @@ private:
     // Follows the loudest recent sample: up at once, back down over a couple of seconds, never more than 8x.
     float follow_gain(const VizInput& in, float dt) {
         float loudest = 0;
-        for (int c = 0; c < 2; c++)
-            for (float v : in.wave[size_t(c)]) loudest = std::max(loudest, std::fabs(v));
+        for (int c = 0; c < 2; c++) {
+            for (float v : in.wave[size_t(c)]) {
+                loudest = std::max(loudest, std::fabs(v));
+            }
+        }
         const float goal = std::clamp(.8f / std::max(loudest, .1f), 1.f, 8.f);
         wave_gain = goal < wave_gain ? goal : wave_gain + (goal - wave_gain) * std::min(1.f, dt * .6f);
         return wave_gain;
     }
+
     // Phosphor: lights `glow` along a line, softer around it; a fast beam is dimmer where it passes.
     void burn(float x0, float y0, float x1, float y1, float amount) {
         const float dx = x1 - x0, dy = y1 - y0, length = std::max(1e-3f, std::hypot(dx, dy));
         const int steps = std::max(1, int(length * 1.5f));
         for (int s = 0; s <= steps; s++) {
             const float fx = x0 + dx * float(s) / float(steps), fy = y0 + dy * float(s) / float(steps);
-            for (int oy = -1; oy <= 1; oy++)
+            for (int oy = -1; oy <= 1; oy++) {
                 for (int ox = -1; ox <= 1; ox++) {
                     const int px = int(std::lround(fx)) + ox, py = int(std::lround(fy)) + oy;
-                    if (px < 0 || px >= width || py < 0 || py >= height) continue;
+                    if (px < 0 || px >= width || py < 0 || py >= height) {
+                        continue;
+                    }
                     float& g = glow[size_t(py) * width + size_t(px)];
                     g = std::min(1.6f, g + amount * (ox || oy ? .16f : .6f) / (1 + length * .12f));
                 }
+            }
         }
     }
+
     // The phosphor onto the screen, over a background `rule` may mark (grid lines and the like).
     template <typename Rule> void show_glow(Rule rule) {
-        for (int y = 0; y < height; y++)
+        for (int y = 0; y < height; y++) {
             for (int x = 0; x < width; x++) {
                 uint32_t colour = rule(x, y) ? grid : back;
                 const float g = glow[size_t(y) * width + size_t(x)];
-                if (g > .004f) colour = add(colour, ramp[size_t(std::min(255.f, 110 + g * 120))], std::min(1.f, g));
+                if (g > .004f) {
+                    colour = add(colour, ramp[size_t(std::min(255.f, 110 + g * 120))], std::min(1.f, g));
+                }
                 pixels[size_t(y) * width + size_t(x)] = colour;
             }
+        }
     }
+
     // Lets the last picture die away towards the background: trails.
     void fade(float dt, float rate) {
         const float t = std::min(1.f, dt * rate);
-        for (uint32_t& p : pixels) p = mix(p, back, t);
+        for (uint32_t& p : pixels) {
+            p = mix(p, back, t);
+        }
     }
+
     // A band's level read at any point between bands, 0 to 1 across the whole spectrum.
     float band_at(const VizInput& in, float place) const {
         place = std::clamp(place, 0.f, 1.f) * float(music::viz_bands - 1);
@@ -158,10 +182,14 @@ private:
         seed ^= seed << 5;
         return float(seed & 0xffff) / 65535.f;
     }
+
     static uint32_t rgb(float r, float g, float b) {
-        const auto channel = [](float v) { return uint32_t(std::clamp(v, 0.f, 255.f) + .5f); };
+        const auto channel = [](float v) {
+            return uint32_t(std::clamp(v, 0.f, 255.f) + .5f);
+        };
         return 0xff000000u | channel(r) << 16 | channel(g) << 8 | channel(b);
     }
+
     static uint32_t mix(uint32_t a, uint32_t b, float t) {
         t = std::clamp(t, 0.f, 1.f);
         const auto part = [&](int shift) {
@@ -169,44 +197,59 @@ private:
         };
         return rgb(part(16), part(8), part(0));
     }
+
     static uint32_t add(uint32_t a, uint32_t b, float amount) {
         const auto part = [&](int shift) {
             return std::min(255.f, float((a >> shift) & 255) + float((b >> shift) & 255) * amount);
         };
         return rgb(part(16), part(8), part(0));
     }
+
     void put(int x, int y, uint32_t colour) {
-        if (x >= 0 && x < width && y >= 0 && y < height) pixels[size_t(y) * width + size_t(x)] = colour;
+        if (x >= 0 && x < width && y >= 0 && y < height) {
+            pixels[size_t(y) * width + size_t(x)] = colour;
+        }
     }
+
     void light(int x, int y, uint32_t colour, float amount) {
         if (x >= 0 && x < width && y >= 0 && y < height) {
             uint32_t& p = pixels[size_t(y) * width + size_t(x)];
             p = add(p, colour, amount);
         }
     }
+
     void fill(int x, int y, int w, int h, uint32_t colour) {
-        for (int py = std::max(0, y); py < std::min(height, y + h); py++)
-            for (int px = std::max(0, x); px < std::min(width, x + w); px++)
+        for (int py = std::max(0, y); py < std::min(height, y + h); py++) {
+            for (int px = std::max(0, x); px < std::min(width, x + w); px++) {
                 pixels[size_t(py) * width + size_t(px)] = colour;
+            }
+        }
     }
+
     void clear() { std::fill(pixels.begin(), pixels.end(), back); }
+
     // A line with soft edges: coverage by distance, added as light.
     void beam(float x0, float y0, float x1, float y1, uint32_t colour, float amount, float thickness = 1) {
         const float dx = x1 - x0, dy = y1 - y0, length = std::max(1e-3f, std::hypot(dx, dy)), reach = thickness / 2 + 1;
         const int left = int(std::floor(std::min(x0, x1) - reach)), right = int(std::ceil(std::max(x0, x1) + reach)),
                   top = int(std::floor(std::min(y0, y1) - reach)), bottom = int(std::ceil(std::max(y0, y1) + reach));
-        for (int y = std::max(0, top); y <= std::min(height - 1, bottom); y++)
+        for (int y = std::max(0, top); y <= std::min(height - 1, bottom); y++) {
             for (int x = std::max(0, left); x <= std::min(width - 1, right); x++) {
                 const float t = std::clamp(((float(x) - x0) * dx + (float(y) - y0) * dy) / (length * length), 0.f, 1.f);
                 const float distance = std::hypot(float(x) - (x0 + t * dx), float(y) - (y0 + t * dy));
                 const float cover = std::clamp(thickness / 2 + .5f - distance, 0.f, 1.f);
-                if (cover > 0) light(x, y, colour, amount * cover);
+                if (cover > 0) {
+                    light(x, y, colour, amount * cover);
+                }
             }
+        }
     }
+
     void words(const std::string& text, int x, int y, uint32_t colour) {
         struct Dot {
             int x, y, w, h;
         };
+
         pixel_text_dots<Dot>(
             text, x, y - 3, 1, 40, [&](const Dot& dot) { fill(dot.x, dot.y, dot.w, dot.h, colour); },
             [](unsigned, int, int) {});
@@ -218,8 +261,11 @@ private:
                   cells = (base - 8) / 4;
         flash = std::max(in.beat, flash - dt * 5);
         const uint32_t rule = mix(grid, ramp[150], flash * .35f);
-        for (int y = 8; y < base; y += 16)
-            for (int x = left; x < left + columns * pitch - 2; x += 4) put(x, y, rule);
+        for (int y = 8; y < base; y += 16) {
+            for (int x = left; x < left + columns * pitch - 2; x += 4) {
+                put(x, y, rule);
+            }
+        }
         for (int i = 0; i < columns; i++) {
             const float level = std::max(in.bands[size_t(i) * 2], in.bands[size_t(i) * 2 + 1]);
             bar[size_t(i)] = level; // the engine already gives the fall
@@ -240,18 +286,23 @@ private:
                 fill(x, y, pitch - 2, 3, c < lit ? colour : mix(back, colour, .09f));
             }
             const int top = int(std::lround(cap[size_t(i)] * cells));
-            if (top > 0) fill(x, base - top * 4 - 2, pitch - 2, 2, bright);
+            if (top > 0) {
+                fill(x, base - top * 4 - 2, pitch - 2, 2, bright);
+            }
             // The floor reflects the ladder, fading out.
-            for (int c = 0; c < std::min(lit, 8); c++)
+            for (int c = 0; c < std::min(lit, 8); c++) {
                 fill(x, base + 2 + c * 4, pitch - 2, 3,
                      mix(back, ramp[size_t(96 + c * 159 / (cells - 1))], .28f * (1 - float(c) / 8)));
+            }
         }
     }
 
     void draw_scope(const VizInput& in, float dt) {
         // The phosphor keeps what the beam drew and lets it go over about a tenth of a second.
         const float keep = std::exp(-dt * 11);
-        for (float& g : glow) g *= keep;
+        for (float& g : glow) {
+            g *= keep;
+        }
         const float gain = follow_gain(in, dt);
         // Start where the wave climbs through zero, so a steady note stands still.
         int start = 0;
@@ -268,7 +319,9 @@ private:
         for (int x = 0; x < width; x++) {
             const size_t at = size_t(std::min(music::viz_wave - 1, start + x));
             const float y = middle - std::clamp((in.wave[0][at] + in.wave[1][at]) * .5f * gain, -1.f, 1.f) * reach;
-            if (x) burn(float(x - 1), before, float(x), y, 1 + in.beat * .4f);
+            if (x) {
+                burn(float(x - 1), before, float(x), y, 1 + in.beat * .4f);
+            }
             before = y;
         }
         show_glow([&](int x, int y) { return x % 37 == 0 || y % 35 == 0 || (y == height / 2 && x % 3 == 0); });
@@ -278,22 +331,30 @@ private:
         // The studio's goniometer: left against right, turned 45 degrees, so mono stands up as a line and wide
         // stereo spreads out sideways.
         const float keep = std::exp(-dt * 9);
-        for (float& g : glow) g *= keep;
+        for (float& g : glow) {
+            g *= keep;
+        }
         const float gain = follow_gain(in, dt), cx = width / 2.f, cy = height / 2.f, reach = height * .46f;
         float px = cx, py = cy;
         for (int i = 0; i < music::viz_wave; i++) {
             const float l = in.wave[0][size_t(i)] * gain, r = in.wave[1][size_t(i)] * gain;
             const float x = cx + std::clamp((l - r) * .7071f, -1.f, 1.f) * reach * 1.3f,
                         y = cy - std::clamp((l + r) * .7071f, -1.f, 1.f) * reach;
-            if (i) burn(px, py, x, y, .26f);
+            if (i) {
+                burn(px, py, x, y, .26f);
+            }
             px = x;
             py = y;
         }
         const int radius = int(reach);
         show_glow([&](int x, int y) {
             const int dx = x - int(cx), dy = y - int(cy);
-            if ((dx == 0 || dy == 0) && (x + y) % 3 == 0) return true;             // the axes, dotted
-            if (dx == dy || dx == -dy) return std::abs(dx) < radius && x % 2 == 0; // L and R
+            if ((dx == 0 || dy == 0) && (x + y) % 3 == 0) {
+                return true; // the axes, dotted
+            }
+            if (dx == dy || dx == -dy) {
+                return std::abs(dx) < radius && x % 2 == 0; // L and R
+            }
             const int ring = dx * dx * 10 / 17 + dy * dy; // an ellipse as wide as the trace may go
             return std::abs(ring - radius * radius) < radius && (x % 2 == 0);
         });
@@ -324,7 +385,9 @@ private:
             const float v = std::clamp((in.wave[0][at] + in.wave[1][at]) * .5f * gain, -1.f, 1.f);
             const float a = float(i) / 64 * 6.2831853f, r = inner * (.62f + v * .28f);
             const float x = cx + std::sin(a) * r * 1.5f, y = cy - std::cos(a) * r;
-            if (i) beam(bx, by, x, y, mix(ramp[200], bright, flash * .6f), .7f);
+            if (i) {
+                beam(bx, by, x, y, mix(ramp[200], bright, flash * .6f), .7f);
+            }
             bx = x;
             by = y;
         }
@@ -335,7 +398,9 @@ private:
         ridge_clock += dt;
         if (ridge_clock >= 1 / 24.f) {
             ridge_clock = std::fmod(ridge_clock, 1 / 24.f);
-            for (int k = ridges - 1; k > 0; k--) ridge[size_t(k)] = ridge[size_t(k) - 1];
+            for (int k = ridges - 1; k > 0; k--) {
+                ridge[size_t(k)] = ridge[size_t(k) - 1];
+            }
             std::copy(in.bands.begin(), in.bands.end(), ridge[0].begin());
         }
         clear();
@@ -360,8 +425,11 @@ private:
                     // Behind a nearer ridge: hidden. Otherwise the line, joined up with its neighbour.
                     const int from = before_x < 0 ? y : std::min(before_y, y),
                               to = before_x < 0 ? y : std::max(before_y, y);
-                    for (int py = std::max(0, from); py <= std::min(height - 1, to); py++)
-                        if (py < horizon[size_t(x)]) pixels[size_t(py) * width + size_t(x)] = colour;
+                    for (int py = std::max(0, from); py <= std::min(height - 1, to); py++) {
+                        if (py < horizon[size_t(x)]) {
+                            pixels[size_t(py) * width + size_t(x)] = colour;
+                        }
+                    }
                     horizon[size_t(x)] = std::min(horizon[size_t(x)], std::max(0, y));
                 }
                 before_x = x;
@@ -382,20 +450,25 @@ private:
         if (ring_clock <= 0 || kick) {
             ring_clock = .24f;
             Ring* slot = &rings[0];
-            for (Ring& r : rings)
+            for (Ring& r : rings) {
                 if (r.z <= 0) {
                     slot = &r;
                     break;
                 }
+            }
             slot->z = 1;
             slot->energy = std::min(1.f, .3f + (in.rms[0] + in.rms[1]) * 1.4f + (kick ? .6f : 0));
             slot->turn = ring_spin;
-            for (size_t i = 0; i < slot->shape.size(); i++) slot->shape[i] = band_at(in, float(i) / 15);
+            for (size_t i = 0; i < slot->shape.size(); i++) {
+                slot->shape[i] = band_at(in, float(i) / 15);
+            }
         }
         const float cx = width / 2.f + std::sin(ring_spin * .7f) * width * .06f,
                     cy = height / 2.f + std::cos(ring_spin * .5f) * height * .06f;
         for (Ring& r : rings) {
-            if (r.z <= 0) continue;
+            if (r.z <= 0) {
+                continue;
+            }
             r.z -= dt * speed * r.z * 1.4f + dt * .02f;
             if (r.z <= .04f) {
                 r.z = 0;
@@ -413,7 +486,9 @@ private:
                 const float spike = r.shape[size_t((i % 48) / 3)] * .35f;
                 const float x = cx + std::sin(a) * radius * (1 + spike) * 1.4f,
                             y = cy - std::cos(a) * radius * (1 + spike);
-                if (i) beam(bx, by, x, y, colour, (.25f + near * .6f) * (.5f + r.energy * .5f), near > .7f ? 1.6f : 1);
+                if (i) {
+                    beam(bx, by, x, y, colour, (.25f + near * .6f) * (.5f + r.energy * .5f), near > .7f ? 1.6f : 1);
+                }
                 bx = x;
                 by = y;
             }
@@ -457,11 +532,16 @@ private:
         drift += dt * .13f + in.beat * dt * .9f;
         const float loud = .35f + .65f * std::min(1.f, (in.rms[0] + in.rms[1]) * 2.4f);
         static std::array<float, 1024> sine{};
-        if (sine[256] == 0)
-            for (size_t i = 0; i < sine.size(); i++) sine[i] = std::sin(float(i) * 6.2831853f / float(sine.size()));
-        const auto wave = [&](float turns) { return sine[size_t(int(turns * 1024) & 1023)]; };
+        if (sine[256] == 0) {
+            for (size_t i = 0; i < sine.size(); i++) {
+                sine[i] = std::sin(float(i) * 6.2831853f / float(sine.size()));
+            }
+        }
+        const auto wave = [&](float turns) {
+            return sine[size_t(int(turns * 1024) & 1023)];
+        };
         const float cx = width / 2.f + wave(clock * .11f) * 70, cy = height / 2.f + wave(clock * .13f + .25f) * 40;
-        for (int y = 0; y < height; y += 2)
+        for (int y = 0; y < height; y += 2) {
             for (int x = 0; x < width; x += 2) {
                 const float distance = std::hypot(float(x) - cx, float(y) - cy);
                 const float value = wave(float(x) * .0058f + clock * .21f) + wave(float(y) * .0093f - clock * .17f) +
@@ -472,17 +552,24 @@ private:
                 // Blocks of four: plasma was never sharp.
                 const size_t at = size_t(y) * width + size_t(x);
                 pixels[at] = colour;
-                if (x + 1 < width) pixels[at + 1] = colour;
+                if (x + 1 < width) {
+                    pixels[at + 1] = colour;
+                }
                 if (y + 1 < height) {
                     pixels[at + width] = colour;
-                    if (x + 1 < width) pixels[at + width + 1] = colour;
+                    if (x + 1 < width) {
+                        pixels[at + width + 1] = colour;
+                    }
                 }
             }
+        }
     }
 
     void draw_stars(const VizInput& in, float dt) {
         // Out through the stars: the louder, the faster; a kick lights the whole sky for an instant.
-        for (uint32_t& p : pixels) p = mix(p, back, std::min(1.f, dt * 14));
+        for (uint32_t& p : pixels) {
+            p = mix(p, back, std::min(1.f, dt * 14));
+        }
         const float speed = .12f + (in.rms[0] + in.rms[1]) * 1.5f + in.bass * .5f;
         flash = std::max(in.beat * .9f, flash - dt * 4);
         for (Star& s : stars) {
@@ -526,14 +613,18 @@ private:
             fill(left, top, 1, h, dim);
             fill(left + w - 1, top, 1, h, dim);
             const float px = float(left) + w / 2.f, py = float(top) + 112, radius = 78;
-            const auto angle = [](float t) { return (-.74f + t * 1.48f); }; // radians either side of straight up
+            const auto angle = [](float t) {
+                return (-.74f + t * 1.48f);
+            }; // radians either side of straight up
             // The scale: a black arc to 0 VU, red beyond, ticks at the marked levels.
             for (float t = 0; t <= 1; t += .004f) {
                 const float a = angle(t);
                 const int x = int(std::lround(px + std::sin(a) * radius)),
                           y = int(std::lround(py - std::cos(a) * radius));
                 put(x, y, t > .74f ? hot : ink);
-                if (t > .74f) put(x, y + 1, hot), put(x, y + 2, hot);
+                if (t > .74f) {
+                    put(x, y + 1, hot), put(x, y + 2, hot);
+                }
             }
             static constexpr std::array<std::pair<float, const char*>, 6> marks = {
                 {{-20, "20"}, {-10, "10"}, {-5, "5"}, {-3, "3"}, {0, "0"}, {3, "+3"}}};
@@ -560,25 +651,40 @@ private:
 
     // ---- the colourful ones: real hues, not only the theme's accent
     static float fract(float v) { return v - std::floor(v); }
+
     static float smooth(float a, float b, float v) {
         const float t = std::clamp((v - a) / (b - a), 0.f, 1.f);
         return t * t * (3 - 2 * t);
     }
+
     // Hue 0 to 1 round the wheel, saturation and value 0 to 1.
     static uint32_t hue(float h, float s = 1, float v = 1) {
         h = fract(h);
         const float k = h * 6, f = k - std::floor(k), p = v * (1 - s), q = v * (1 - s * f), t = v * (1 - s * (1 - f));
         float r, g, b;
         switch (int(k) % 6) {
-        case 0: r = v, g = t, b = p; break;
-        case 1: r = q, g = v, b = p; break;
-        case 2: r = p, g = v, b = t; break;
-        case 3: r = p, g = q, b = v; break;
-        case 4: r = t, g = p, b = v; break;
-        default: r = v, g = p, b = q; break;
+        case 0:
+            r = v, g = t, b = p;
+            break;
+        case 1:
+            r = q, g = v, b = p;
+            break;
+        case 2:
+            r = p, g = v, b = t;
+            break;
+        case 3:
+            r = p, g = q, b = v;
+            break;
+        case 4:
+            r = t, g = p, b = v;
+            break;
+        default:
+            r = v, g = p, b = q;
+            break;
         }
         return rgb(r * 255, g * 255, b * 255);
     }
+
     float loudness(const VizInput& in) const { return std::min(1.f, (in.rms[0] + in.rms[1]) * 2.2f); }
 
     void draw_prism(const VizInput& in, float dt) {
@@ -626,7 +732,9 @@ private:
             const size_t at = size_t(std::min(music::viz_wave - 1, i * music::viz_wave / n));
             const float puff = 1 + std::clamp((in.wave[0][at] + in.wave[1][at]) * .5f * gain, -1.f, 1.f) * .22f;
             const float x = cx + std::sin(a * t + figure_turn) * rx * puff, y = cy + std::sin(b * t) * ry * puff;
-            if (i) beam(px, py, x, y, hue(hue_clock + float(i) / n * .9f), .5f + flash * .2f, 1.5f);
+            if (i) {
+                beam(px, py, x, y, hue(hue_clock + float(i) / n * .9f), .5f + flash * .2f, 1.5f);
+            }
             px = x;
             py = y;
         }
@@ -658,10 +766,15 @@ private:
                 uint32_t h = uint32_t(i * 7919 + row * 104729) ^ uint32_t(clock * 5) * 2654435761u;
                 h ^= h >> 13, h *= 0x5bd1e995u, h ^= h >> 15;
                 const uint32_t colour = hue(.36f + place * .42f + hue_clock, .85f, .75f + level * .25f);
-                for (int bit = 0; bit < 15; bit++)
-                    if (h >> bit & 1) fill(gx + 1 + (bit % 3) * 1, gy + 1 + (bit / 3), 1, 1, colour);
+                for (int bit = 0; bit < 15; bit++) {
+                    if (h >> bit & 1) {
+                        fill(gx + 1 + (bit % 3) * 1, gy + 1 + (bit / 3), 1, 1, colour);
+                    }
+                }
                 // The head is white and wide.
-                if (h & 1u << 15) fill(gx + 1, gy + 1, 3, 5, mix(colour, bright, .75f));
+                if (h & 1u << 15) {
+                    fill(gx + 1, gy + 1, 3, 5, mix(colour, bright, .75f));
+                }
             }
             if (y > float(height + cell_h * 2) && random() < dt * 3 + level * .1f) {
                 y = -float(cell_h) * random() * 6;
@@ -679,7 +792,7 @@ private:
         const float loud = .45f + .55f * loudness(in), cx = width / 2.f, cy = height / 2.f,
                     scale = 1.f / (height * .5f);
         const float segment = 6.2831853f / 6, spin = clock * .12f, zoom = 2.6f + in.bass * .9f + std::sin(clock * .2f);
-        for (int y = 0; y < height; y += 2)
+        for (int y = 0; y < height; y += 2) {
             for (int x = 0; x < width; x += 2) {
                 const float dx = (float(x) - cx) * scale, dy = (float(y) - cy) * scale;
                 const float r = std::hypot(dx, dy);
@@ -693,12 +806,17 @@ private:
                 const uint32_t colour = hue(h, .85f - flash * .15f, std::min(1.f, light_amount));
                 const size_t at = size_t(y) * width + size_t(x);
                 pixels[at] = colour;
-                if (x + 1 < width) pixels[at + 1] = colour;
+                if (x + 1 < width) {
+                    pixels[at + 1] = colour;
+                }
                 if (y + 1 < height) {
                     pixels[at + width] = colour;
-                    if (x + 1 < width) pixels[at + width + 1] = colour;
+                    if (x + 1 < width) {
+                        pixels[at + width + 1] = colour;
+                    }
                 }
             }
+        }
     }
 
     void draw_fireworks(const VizInput& in, float dt) {
@@ -708,8 +826,11 @@ private:
         flash = std::max(in.beat, flash - dt * 4);
         launch_wait -= dt;
         const auto spare = [&]() -> Spark* {
-            for (Spark& s : sparks)
-                if (s.life <= 0) return &s;
+            for (Spark& s : sparks) {
+                if (s.life <= 0) {
+                    return &s;
+                }
+            }
             return nullptr;
         };
         if ((in.beat > .9f && launch_wait < .1f) || (launch_wait < -1.6f && loudness(in) > .04f)) {
@@ -725,7 +846,9 @@ private:
             }
         }
         for (Spark& s : sparks) {
-            if (s.life <= 0) continue;
+            if (s.life <= 0) {
+                continue;
+            }
             const float x0 = s.x, y0 = s.y;
             if (s.rocket) {
                 s.vy += 260 * dt;
@@ -738,7 +861,9 @@ private:
                     const float power = 34 + random() * 22 + in.bass * 16, h0 = s.hue, bx = s.x, by = s.y;
                     for (int k = 0; k < count; k++) {
                         Spark* p = spare();
-                        if (!p) break;
+                        if (!p) {
+                            break;
+                        }
                         const float a = random() * 6.2831853f, sp = power * std::sqrt(random());
                         p->x = bx, p->y = by;
                         p->vx = std::cos(a) * sp * 1.3f, p->vy = std::sin(a) * sp;
@@ -746,10 +871,12 @@ private:
                         p->hue = h0 + (random() - .5f) * .12f + (k % 5 == 0 ? .5f : 0);
                         p->rocket = false;
                     }
-                    for (int oy = -5; oy <= 5; oy++)
-                        for (int ox = -8; ox <= 8; ox++)
+                    for (int oy = -5; oy <= 5; oy++) {
+                        for (int ox = -8; ox <= 8; ox++) {
                             light(int(bx) + ox, int(by) + oy, hue(h0, .3f),
                                   .5f * std::max(0.f, 1 - std::hypot(ox / 1.6f, float(oy)) / 5));
+                        }
+                    }
                 }
                 continue;
             }
@@ -770,8 +897,9 @@ private:
                                   2.5f * std::sin(float(x) * .07f + 3.f));
             for (int y = height - h; y < height; y++) {
                 uint32_t colour = wall;
-                if ((x / 3 + y / 4) % 2 == 0 && (x % 3) == 1 && (y % 4) < 2 && ((x * 31 + y * 17) % 11) < 5)
+                if ((x / 3 + y / 4) % 2 == 0 && (x % 3) == 1 && (y % 4) < 2 && ((x * 31 + y * 17) % 11) < 5) {
                     colour = mix(rgb(255, 200, 90), tintc, .25f);
+                }
                 put(x, y, colour);
             }
         }
@@ -793,7 +921,7 @@ private:
             br[i] = height * (.085f + level * .13f + in.bass * .03f + flash * .015f);
             br[i] *= br[i];
         }
-        for (int y = 0; y < height; y += 2)
+        for (int y = 0; y < height; y += 2) {
             for (int x = 0; x < width; x += 2) {
                 float field = 0;
                 for (int i = 0; i < blobs; i++) {
@@ -806,12 +934,17 @@ private:
                 colour = add(colour, bright, smooth(2.2f, 4.f, field) * .18f);
                 const size_t at = size_t(y) * width + size_t(x);
                 pixels[at] = colour;
-                if (x + 1 < width) pixels[at + 1] = colour;
+                if (x + 1 < width) {
+                    pixels[at + 1] = colour;
+                }
                 if (y + 1 < height) {
                     pixels[at + width] = colour;
-                    if (x + 1 < width) pixels[at + width + 1] = colour;
+                    if (x + 1 < width) {
+                        pixels[at + width + 1] = colour;
+                    }
                 }
             }
+        }
     }
 
     void draw_aurora(const VizInput& in, float dt) {
@@ -820,12 +953,14 @@ private:
         clear();
         clock += dt * (.4f + in.bass * .7f);
         hue_clock += dt * .01f;
-        for (int y = 0; y < height * 7 / 10; y++)
+        for (int y = 0; y < height * 7 / 10; y++) {
             for (int x = (y * 7) % 13; x < width; x += 13) {
                 const uint32_t h = uint32_t(x) * 73856093u ^ uint32_t(y) * 19349663u;
-                if (h % 11 == 0)
+                if (h % 11 == 0) {
                     put(x, y, mix(back, bright, .25f + .35f * (.5f + .5f * std::sin(clock * 2 + float(h % 97)))));
+                }
             }
+        }
         for (int k = 0; k < 3; k++) {
             for (int x = 0; x < width; x++) {
                 const float place = float(x) / float(width - 1), level = band_at(in, place * .85f + .05f);
@@ -863,8 +998,12 @@ private:
         }
         constexpr int count = 9;
         std::array<int, count> order{};
-        for (int i = 0; i < count; i++) order[size_t(i)] = i;
-        const auto phase = [&](int i) { return clock * 1.15f + float(i) * 1.12f; };
+        for (int i = 0; i < count; i++) {
+            order[size_t(i)] = i;
+        }
+        const auto phase = [&](int i) {
+            return clock * 1.15f + float(i) * 1.12f;
+        };
         std::sort(order.begin(), order.end(), [&](int a, int b) { return std::cos(phase(a)) < std::cos(phase(b)); });
         for (int i : order) {
             const float level = band_at(in, float(i) / (count - 1)),
@@ -895,19 +1034,23 @@ private:
                             std::fabs(std::sin(float(x) * .05f + 1)) * height * .05f;
             ridge_top[size_t(x)] = int(horizon - m);
         }
-        for (int y = 0; y < height; y++)
+        for (int y = 0; y < height; y++) {
             for (int x = 0; x < width; x++) {
                 uint32_t colour;
                 if (float(y) < horizon) {
                     const float t = float(y) / horizon;
                     colour = mix(rgb(10, 3, 38), rgb(255, 54, 152), t * t * (.85f + flash * .1f));
                     const uint32_t star = uint32_t(x) * 73856093u ^ uint32_t(y) * 19349663u;
-                    if (t < .55f && star % 233 == 0) colour = mix(colour, bright, .6f);
+                    if (t < .55f && star % 233 == 0) {
+                        colour = mix(colour, bright, .6f);
+                    }
                     const float d = std::hypot(float(x) - cx, float(y) - sun_y);
                     if (d < sun_r) {
                         const float sy = (float(y) - (sun_y - sun_r)) / (2 * sun_r);
                         const bool gap = sy > .42f && fract((float(y) + clock * 3) / 7.f) < (sy - .38f) * 1.25f;
-                        if (!gap) colour = mix(rgb(255, 232, 76), rgb(255, 40, 140), smooth(.1f, .9f, sy));
+                        if (!gap) {
+                            colour = mix(rgb(255, 232, 76), rgb(255, 40, 140), smooth(.1f, .9f, sy));
+                        }
                     } else {
                         colour = add(colour, rgb(255, 80, 160), std::exp(-(d - sun_r) / (sun_r * .45f)) * .32f);
                     }
@@ -923,13 +1066,17 @@ private:
                     const float thickness = .07f + t * .06f;
                     const float cover =
                         std::max(line_z < thickness ? 1.f : 0.f, line_u > .5f - thickness * 1.5f ? 1.f : 0.f);
-                    if (cover > 0)
+                    if (cover > 0) {
                         colour = mix(colour, mix(hue(.88f + hue_clock, .85f), hue(.5f + hue_clock, .8f), t),
                                      (.55f + t * .45f + flash * .25f));
-                    if (y == int(horizon)) colour = hue(.9f, .5f);
+                    }
+                    if (y == int(horizon)) {
+                        colour = hue(.9f, .5f);
+                    }
                 }
                 pixels[size_t(y) * width + size_t(x)] = colour;
             }
+        }
     }
 
     void draw_ripples(const VizInput& in, float dt) {
@@ -940,27 +1087,37 @@ private:
         if ((in.beat > .9f && drop_wait < .08f) || (drop_wait < -1.2f && loudness(in) > .03f)) {
             drop_wait = .22f;
             Drop* slot = &drops[0];
-            for (Drop& d : drops)
-                if (d.life < slot->life) slot = &d;
+            for (Drop& d : drops) {
+                if (d.life < slot->life) {
+                    slot = &d;
+                }
+            }
             slot->x = width * (.1f + random() * .8f);
             slot->y = height * (.15f + random() * .7f);
             slot->r = 0;
             slot->life = .6f + std::min(.4f, in.bass * .5f);
             slot->hue = hue_clock + random() * .3f;
         }
-        for (Drop& d : drops)
-            if (d.life > 0) d.r += dt * (34 + d.life * 50), d.life -= dt * .38f;
-        for (int y = 0; y < height; y += 2)
+        for (Drop& d : drops) {
+            if (d.life > 0) {
+                d.r += dt * (34 + d.life * 50), d.life -= dt * .38f;
+            }
+        }
+        for (int y = 0; y < height; y += 2) {
             for (int x = 0; x < width; x += 2) {
                 float r = 0, g = 0, b = 0;
                 for (const Drop& d : drops) {
-                    if (d.life <= 0) continue;
+                    if (d.life <= 0) {
+                        continue;
+                    }
                     const float distance = std::hypot((float(x) - d.x) * .85f, float(y) - d.y);
                     const float width_ring = 3.5f + d.r * .05f;
                     const float v = (std::exp(-std::pow((distance - d.r) / width_ring, 2.f)) +
                                      .45f * std::exp(-std::pow((distance - d.r * .72f) / (width_ring * 1.2f), 2.f))) *
                                     d.life;
-                    if (v < .01f) continue;
+                    if (v < .01f) {
+                        continue;
+                    }
                     const uint32_t c = hue(d.hue, .8f, 1);
                     r += float(c >> 16 & 255) * v, g += float(c >> 8 & 255) * v, b += float(c & 255) * v;
                 }
@@ -969,12 +1126,17 @@ private:
                 const uint32_t colour = add(base, rgb(r, g, b), 1.f);
                 const size_t at = size_t(y) * width + size_t(x);
                 pixels[at] = colour;
-                if (x + 1 < width) pixels[at + 1] = colour;
+                if (x + 1 < width) {
+                    pixels[at + 1] = colour;
+                }
                 if (y + 1 < height) {
                     pixels[at + width] = colour;
-                    if (x + 1 < width) pixels[at + width + 1] = colour;
+                    if (x + 1 < width) {
+                        pixels[at + width + 1] = colour;
+                    }
                 }
             }
+        }
         clock += dt;
     }
 
@@ -987,7 +1149,7 @@ private:
         const float angle = clock * .35f + std::sin(clock * .21f) * 1.2f, s = std::sin(angle), c = std::cos(angle);
         const float zoom = (.045f + .02f * std::sin(clock * .4f)) * (1 + in.bass * .35f + flash * .12f);
         const float cx = width / 2.f, cy = height / 2.f, loud = .55f + .45f * loudness(in);
-        for (int y = 0; y < height; y += 2)
+        for (int y = 0; y < height; y += 2) {
             for (int x = 0; x < width; x += 2) {
                 const float dx = float(x) - cx, dy = (float(y) - cy) * 1.15f;
                 const float u = (dx * c - dy * s) * zoom + clock * .6f, v = (dx * s + dy * c) * zoom + clock * .35f;
@@ -998,18 +1160,25 @@ private:
                     hue(h, check ? .8f : .6f, (check ? .95f : .5f) * loud * (1 - d * .5f) + flash * .1f);
                 const size_t at = size_t(y) * width + size_t(x);
                 pixels[at] = colour;
-                if (x + 1 < width) pixels[at + 1] = colour;
+                if (x + 1 < width) {
+                    pixels[at + 1] = colour;
+                }
                 if (y + 1 < height) {
                     pixels[at + width] = colour;
-                    if (x + 1 < width) pixels[at + width + 1] = colour;
+                    if (x + 1 < width) {
+                        pixels[at + width + 1] = colour;
+                    }
                 }
             }
+        }
     }
 
 public:
     // The colours follow the theme's accent: near black, the accent, its lighter self, white.
     void tint(Color colour) {
-        if (colour.r == accent.r && colour.g == accent.g && colour.b == accent.b && ramp[255]) return;
+        if (colour.r == accent.r && colour.g == accent.g && colour.b == accent.b && ramp[255]) {
+            return;
+        }
         accent = colour;
         const float r = colour.r, g = colour.g, b = colour.b;
         back = rgb(4 + r * .022f, 5 + g * .022f, 9 + b * .03f);
@@ -1018,29 +1187,39 @@ public:
         for (int i = 0; i < 256; i++) {
             const float t = float(i) / 255;
             // 0 to .55: out of the dark into the accent; to .85: lighter; to 1: white hot.
-            if (t < .55f) ramp[size_t(i)] = mix(back, rgb(r, g, b), std::pow(t / .55f, 1.25f));
-            else if (t < .85f)
+            if (t < .55f) {
+                ramp[size_t(i)] = mix(back, rgb(r, g, b), std::pow(t / .55f, 1.25f));
+            } else if (t < .85f) {
                 ramp[size_t(i)] = mix(rgb(r, g, b), rgb(r + (255 - r) * .6f, g + (255 - g) * .6f, b + (255 - b) * .6f),
                                       (t - .55f) / .3f);
-            else
+            } else {
                 ramp[size_t(i)] =
                     mix(rgb(r + (255 - r) * .6f, g + (255 - g) * .6f, b + (255 - b) * .6f), bright, (t - .85f) / .15f);
+            }
         }
     }
+
     void resize(int w, int h) {
-        if (w == width && h == height) return;
+        if (w == width && h == height) {
+            return;
+        }
         width = w;
         height = h;
         pixels.assign(size_t(w) * size_t(h), back);
         glow.assign(size_t(w) * size_t(h), 0);
         last = VizMode::Count;
     }
+
     // Where bar `index` of the spectrum stands, and how wide: the equaliser page draws its curve over them.
     int bar_left(int index) const { return (width - 32 * 9 + 2) / 2 + index * 9; }
+
     int bar_floor() const { return height - 36; }
+
     const std::vector<uint32_t>& draw(VizMode mode, const VizInput& in, float dt) {
         dt = std::clamp(dt, .001f, .1f);
-        if (!ramp[255]) tint(accent);
+        if (!ramp[255]) {
+            tint(accent);
+        }
         if (mode != last) {
             // Each picture starts from a dark screen, not from the last one's leftovers.
             std::fill(glow.begin(), glow.end(), 0.f);
@@ -1052,30 +1231,73 @@ public:
             last = mode;
         }
         switch (mode) {
-        case VizMode::Scope: draw_scope(in, dt); break;
-        case VizMode::Fire: draw_fire(in, dt); break;
-        case VizMode::Plasma: draw_plasma(in, dt); break;
-        case VizMode::Stars: draw_stars(in, dt); break;
-        case VizMode::Meters: draw_meters(in, dt); break;
-        case VizMode::Vector: draw_vector(in, dt); break;
-        case VizMode::Radial: draw_radial(in, dt); break;
-        case VizMode::Waterfall: draw_waterfall(in, dt); break;
-        case VizMode::Tunnel: draw_tunnel(in, dt); break;
-        case VizMode::Prism: draw_prism(in, dt); break;
-        case VizMode::Lissajous: draw_lissajous(in, dt); break;
-        case VizMode::Matrix: draw_matrix(in, dt); break;
-        case VizMode::Kaleido: draw_kaleido(in, dt); break;
-        case VizMode::Fireworks: draw_fireworks(in, dt); break;
-        case VizMode::Lava: draw_lava(in, dt); break;
-        case VizMode::Aurora: draw_aurora(in, dt); break;
-        case VizMode::Copper: draw_copper(in, dt); break;
-        case VizMode::Synthwave: draw_synthwave(in, dt); break;
-        case VizMode::Ripples: draw_ripples(in, dt); break;
-        case VizMode::Rotozoom: draw_rotozoom(in, dt); break;
-        default: draw_bars(in, dt); break;
+        case VizMode::Scope:
+            draw_scope(in, dt);
+            break;
+        case VizMode::Fire:
+            draw_fire(in, dt);
+            break;
+        case VizMode::Plasma:
+            draw_plasma(in, dt);
+            break;
+        case VizMode::Stars:
+            draw_stars(in, dt);
+            break;
+        case VizMode::Meters:
+            draw_meters(in, dt);
+            break;
+        case VizMode::Vector:
+            draw_vector(in, dt);
+            break;
+        case VizMode::Radial:
+            draw_radial(in, dt);
+            break;
+        case VizMode::Waterfall:
+            draw_waterfall(in, dt);
+            break;
+        case VizMode::Tunnel:
+            draw_tunnel(in, dt);
+            break;
+        case VizMode::Prism:
+            draw_prism(in, dt);
+            break;
+        case VizMode::Lissajous:
+            draw_lissajous(in, dt);
+            break;
+        case VizMode::Matrix:
+            draw_matrix(in, dt);
+            break;
+        case VizMode::Kaleido:
+            draw_kaleido(in, dt);
+            break;
+        case VizMode::Fireworks:
+            draw_fireworks(in, dt);
+            break;
+        case VizMode::Lava:
+            draw_lava(in, dt);
+            break;
+        case VizMode::Aurora:
+            draw_aurora(in, dt);
+            break;
+        case VizMode::Copper:
+            draw_copper(in, dt);
+            break;
+        case VizMode::Synthwave:
+            draw_synthwave(in, dt);
+            break;
+        case VizMode::Ripples:
+            draw_ripples(in, dt);
+            break;
+        case VizMode::Rotozoom:
+            draw_rotozoom(in, dt);
+            break;
+        default:
+            draw_bars(in, dt);
+            break;
         }
         return pixels;
     }
+
     uint32_t background() const { return back; }
 };
 } // namespace rgds

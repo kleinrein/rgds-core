@@ -1,0 +1,58 @@
+# UTF-8 source	translation. One entry per line.
+{day} {month} {year}	{year}年{month}{day}日
+Flipbook	手翻书
+That flipbook could not be read	无法读取这本手翻书
+This flipbook is full ({0} frames)	这本手翻书已满（{0} 帧）
+Frame deleted. B brings it back	已删除此帧。按 B 恢复
+Nothing to undo	没有可撤销的操作
+Export failed: is the card full?	导出失败：存储卡满了吗？
+New flipbook: {0}	新手翻书：{0}
+Flipbook deleted	已删除手翻书
+New frame	新建帧
+Play	播放
+Frames	帧
+Choose	选择
+Flipbooks	手翻书
+New	新建
+Frame	帧
+of {0}	/ {0}
+fps	帧/秒
+Playing	播放中
+No flipbooks yet	还没有手翻书
+Name this flipbook	给这本手翻书起个名字
+Frame {0} of {1}	第 {0} 帧，共 {1} 帧
+{0} frame	{0} 帧
+{0} frames	{0} 帧
+Rename flipbook	重命名手翻书
+Delete {0}?	删除“{0}”？
+Its frames go for good.	其中的帧将永久删除。
+Exported GIFs stay.	已导出的 GIF 会保留。
+New blank frame	新建空白帧
+Duplicate frame	复制此帧
+Insert before	在前面插入
+Clear frame	清空此帧
+Delete frame	删除此帧
+Ghosts: off	残影：关
+Ghosts: before	残影：前一帧
+Ghosts: both	残影：前后
+A copies frame	A 复制此帧
+A adds blank	A 添加空白帧
+Export GIF	导出 GIF
+Jan	1月
+Feb	2月
+Mar	3月
+Apr	4月
+May	5月
+Jun	6月
+Jul	7月
+Aug	8月
+Sep	9月
+Oct	10月
+Nov	11月
+Dec	12月
+Export stopped	已停止导出
+Loop {0}–{1}	循环 {0}–{1}
+Saved to the Album	已保存到相册
+Saving to the Album	正在保存到相册
+The only frame stays: clear it instead	唯一的帧会保留：请改为清空它
+{month} {day}, {year}	{year}年{month}{day}日

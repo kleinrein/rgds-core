@@ -26,6 +26,7 @@ public:
   void begin_frame(u64 frame);
   // Decoded texels (width*height words); nullptr for fmt 0.
   const u32* lookup(const VramMap& vm, u32 fmt, u32 base, u32 width, u32 height, u32 texpal, u32 alpha0);
+
   // Same, plus identity: `id` is stable for the entry's life, `version` counts
   // decodes, so a caller keeping its own copy can tell if it's stale.
   // transparent: any texel has alpha 0; opaque: any texel has alpha 31 (both
@@ -40,8 +41,10 @@ public:
     bool opaque = false;
     u32 min_alpha = 31;
   };
+
   Ref lookup_ref(const VramMap& vm, u32 fmt, u32 base, u32 width, u32 height, u32 texpal, u32 alpha0);
   void clear();
+
   u32 decodes_this_frame() const { return decodes_; }
 
 private:
@@ -49,6 +52,7 @@ private:
     u32 addr = 0, len = 0;
     bool palette = false;
   }; // a validated range
+
   struct Entry {
     u32 fmt, base, width, height, texpal, alpha0;
     Source src[3];
@@ -62,6 +66,7 @@ private:
     u32 gen = 0, banks = 0; // generation and banks last validated at
     u64 sig = 0;            // block_signature of the ranges then
   };
+
   static u64 key(u32 fmt, u32 base, u32 width, u32 height, u32 texpal, u32 alpha0);
   void decode(const VramMap& vm, Entry& e);
   void snapshot(const VramMap& vm, Entry& e);

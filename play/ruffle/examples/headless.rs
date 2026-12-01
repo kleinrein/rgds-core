@@ -12,8 +12,10 @@
 //! Scripted play, to time a game past its title: HEADLESS_TAPS="FRAME:X,Y;..." touches the picture at X, Y (0-1 of its
 //! width and height) for 4 frames from FRAME; HEADLESS_DRAGS="FROM-TO:X,Y>X2,Y2;..." keeps a finger down from frame
 //! FROM until TO, sliding from the first place to the second (a held mouse button); HEADLESS_HOLD="FRAME:ID;..." holds
-//! joypad button ID (libretro's, 4 = up) from FRAME on, "FROM-TO:ID" until TO; HEADLESS_SHOTS="FRAME,..." writes
-//! shot-FRAME.ppm (with HEADLESS_SHOT's folder, or the current one).
+//! joypad button ID (libretro's, 4 = up) from FRAME on, "FROM-TO:ID" until TO; HEADLESS_PAD="FROM-TO:DX,DY;..." moves
+//! the mouse DX, DY a frame from the second screen's touch pad (no button), as a slide on the pad does
+//! (HEADLESS_POINTER=player: the pointer drawn by the player, as RG DS Play does, retro_rgds_pointer);
+//! HEADLESS_SHOTS="FRAME,..." writes shot-FRAME.ppm (with HEADLESS_SHOT's folder, or the current one).
 
 use std::ffi::{CString, c_uint, c_void};
 use std::os::raw::c_char;
@@ -28,6 +30,8 @@ static FRAME: AtomicUsize = AtomicUsize::new(0);
 /// A finger on the picture: from a frame until another, sliding from one place to a second.
 static TAPS: std::sync::OnceLock<Vec<(usize, usize, (f64, f64), (f64, f64))>> = std::sync::OnceLock::new();
 static HOLDS: std::sync::OnceLock<Vec<(usize, usize, u32)>> = std::sync::OnceLock::new();
+/// The touch pad's motion: from a frame until another, so many pixels a frame.
+static PAD: std::sync::OnceLock<Vec<(usize, usize, i16, i16)>> = std::sync::OnceLock::new();
 static PICTURES: AtomicUsize = AtomicUsize::new(0);
 static SAVE: std::sync::OnceLock<CString> = std::sync::OnceLock::new();
 static RESET: Mutex<Option<lr::HwContextResetFn>> = Mutex::new(None);
@@ -255,6 +259,20 @@ unsafe extern "C" fn state(_port: c_uint, device: c_uint, _index: c_uint, id: c_
         lr::DEVICE_JOYPAD => {
             HOLDS.get().is_some_and(|h| h.iter().any(|&(from, to, b)| frame >= from && frame < to && b == id)) as i16
         }
+        lr::DEVICE_MOUSE => {
+            let Some(&(_, _, dx, dy)) =
+                PAD.get().and_then(|p| p.iter().find(|(from, to, _, _)| frame >= *from && frame < *to))
+            else {
+                return 0;
+            };
+            // Back and forth every 60 frames, so a long slide stays on the picture.
+            let sign = if (frame / 60) % 2 == 0 { 1 } else { -1 };
+            match id {
+                lr::MOUSE_X => dx * sign,
+                lr::MOUSE_Y => dy * sign,
+                _ => 0,
+            }
+        }
         _ => 0,
     }
 }
@@ -301,6 +319,12 @@ fn main() {
             Some((from, to, id.parse().ok()?))
         }))
         .unwrap();
+    PAD.set(script("HEADLESS_PAD", |f, d| {
+        let (from, to) = span(f)?;
+        let (dx, dy) = d.split_once(',')?;
+        Some((from, to, dx.trim().parse().ok()?, dy.trim().parse().ok()?))
+    }))
+    .unwrap();
     let shots: Vec<usize> = std::env::var("HEADLESS_SHOTS")
         .unwrap_or_default()
         .split(',')
@@ -336,11 +360,26 @@ fn main() {
     println!("headless: {}", if hw.is_some() { "on a GLES context of its own" } else { "pictures read back" });
     let (mut total, mut worst, mut over) = (0.0f64, 0.0f64, [0u32; 3]);
     let mut window = (0.0f64, 0.0f64);
+    let player_pointer = std::env::var("HEADLESS_POINTER").as_deref() == Ok("player");
+    // HEADLESS_TRACE=FROM-TO: each of those frames' time, and whether it sent a picture.
+    let trace = std::env::var("HEADLESS_TRACE").ok().and_then(|t| {
+        let (a, b) = t.split_once('-')?;
+        Some((a.parse::<usize>().ok()?, b.parse::<usize>().ok()?))
+    });
     for frame in 0..frames as usize {
         FRAME.store(frame, Ordering::Relaxed);
         let at = Instant::now();
+        if player_pointer {
+            retro_rgds_pointer(std::ptr::null_mut(), std::ptr::null_mut());
+        }
         retro_run();
         let ms = at.elapsed().as_secs_f64() * 1e3;
+        if let Some((from, to)) = trace
+            && frame >= from
+            && frame < to
+        {
+            println!("trace {frame} {ms:.2} {}", PICTURES.load(Ordering::Relaxed));
+        }
         total += ms;
         worst = worst.max(ms);
         for (i, limit) in [16.7, 33.3, 66.7].iter().enumerate() {

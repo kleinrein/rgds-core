@@ -1,0 +1,189 @@
+# UTF-8 source	translation. One entry per line.
+{0} of {1}	{0} из {1}
+Every button works	Все кнопки работают
+Only the handheld's own pad reports {0}	{0} сообщает только встроенный геймпад устройства
+Every square responds	Все клетки отвечают
+Record something first	Сначала что-нибудь запишите
+No sound output: {0}	Нет вывода звука: {0}
+SDL cannot record here: {0}	SDL не может здесь записывать: {0}
+no microphone	нет микрофона
+Recording	Запись
+Could not save the report	Не удалось сохранить отчёт
+Report saved	Отчёт сохранён
+Starting over	Начинаем заново
+All buttons work	Все кнопки работают
+No stick on	Нет стика на
+this computer	этом компьютере
+go round	покрутите
+keyboard	клавиатура
+Presses show here	Нажатия появятся здесь
+first	первое
+Press every button on the list below	Нажмите каждую кнопку из списка ниже
+Pages	Страницы
+Every button is listened to: tap a tab to leave	Отслеживаются все кнопки: нажмите вкладку, чтобы выйти
+Stick round	Стик по кругу
+L3 click	Нажатие L3
+handheld only	только на устройстве
+The system's keys (not waited for)	Системные кнопки (не обязательны)
+seen	есть
+Home closes this app, power sleeps, volume changes the level.	«Домой» закрывает, питание усыпляет, громкость меняет уровень.
+{0} of {1} squares	{0} из {1} клеток
+{0} covered	охвачено {0}
+{0} reports/s	{0} отчётов/с
+jitter {0} px	дрожание {0} px
+hold still for jitter	держите неподвижно для дрожания
+{0} / {1} fingers	Пальцев: {0} / {1}
+Draw on the lower screen	Рисуйте на нижнем экране
+Square test	Тест клеток
+Paint every square	Закрасьте каждую клетку
+Slide a finger over the whole screen	Проведите пальцем по всему экрану
+Draw here with one finger or more	Рисуйте здесь одним или несколькими пальцами
+Squares	Клетки
+Side by side: the two bars should stay in line	Рядом: обе полосы должны идти вровень
+Over the hinge: no jump or pause in the gap	Через шарнир: без скачков и пауз в зазоре
+X: other sweep   A, B or a tap: stop	X: другой проход   A, B или касание: стоп
+{0} on the lower screen	{0} на нижнем экране
+Look for pixels that stay dark or lit, and for bands in the ramps.	Ищите пиксели, которые остаются тёмными или светлыми, и полосы в градиентах.
+Screen	Экран
+Sync	Синхр.
+Sync test	Тест синхронности
+across the hinge	через шарнир
+Show on	Показать на
+Sweep	Свип
+Your recording	Ваша запись
+1 kHz tone	Тон 1 кГц
+Play a tone below	Включите тон внизу
+Each side alone, then a sweep	Каждая сторона отдельно, затем свип
+Microphone	Микрофон
+silence	тишина
+loudest {0} dB	максимум {0} дБ
+off	выкл.
+Speak or blow while it listens	Говорите или дуйте, пока он слушает
+Recording...	Запись…
+No recording yet	Записи пока нет
+Play	Воспроизвести
+Recording: speak now	Запись: говорите
+Listening: speak, clap or blow	Слушаю: говорите, хлопайте или дуйте
+Playing: listen to each side	Воспроизведение: слушайте каждую сторону
+Nothing is opened until you play or listen	Ничего не открывается, пока вы не включите звук или прослушивание
+Sound is free again	Звук снова свободен
+{0}% strength	Сила {0}%
+Tap a pattern below to feel it	Нажмите на узор ниже, чтобы почувствовать его
+Rumble {0}%	Вибрация {0}%
+Felt through the motor at this strength, apart from the Menu haptics setting	Ощущается через мотор с этой силой, независимо от настройки отклика меню
+No motor on this computer: the pattern is drawn, not felt	На этом компьютере нет мотора: узор рисуется, но не ощущается
+Held rumble, as games use it	Длительная вибрация, как в играх
+Not on this computer	Нет на этом компьютере
+No power supplies under {0}	Нет источников питания в {0}
+No battery among the power supplies	Среди источников питания нет батареи
+Not reported	Нет данных
+Chart above	График вверху
+Power supplies	Источники питания
+connected	подключено
+not connected	не подключено
+Lid	Крышка
+{0} problem	Проблем: {0}
+{0} problems	Проблем: {0}
+{0} of {1} work	Работает {0} из {1}
+Change	Изменить
+Save report	Сохранить отчёт
+saved	сохранено
+Buttons	Кнопки
+Screens	Экраны
+Sound	Звук
+Rumble	Вибрация
+Report	Отчёт
+Buttons & stick	Кнопки и стик
+Sound & microphone	Звук и микрофон
+Battery & lid	Батарея и крышка
+Black	Чёрный
+Grey 50%	Серый 50%
+Grey steps	Ступени серого
+Smooth ramp	Плавный градиент
+Colour ramps	Цветовые градиенты
+Checker 1 pixel	Шахматка 1 пиксель
+Checker 16	Шахматка 16
+Top	Верхний
+Bottom	Нижний
+Record 3 s	Запись 3 с
+Play back	Прослушать
+Listen	Слушать
+then play back	и прослушать
+louder	громче
+live meter	индикатор в реальном времени
+Not checked	Не проверено
+Works	Работает
+Problem	Проблема
+Up	Вверх
+Down	Вниз
+Stick	Стик
+Position	Положение
+Reach	Охват
+Roundness error	Ошибка округлости
+Rests off centre	Смещение в покое
+Buttons from	Кнопки с
+Power button	Питание
+Volume +	Громкость +
+Volume -	Громкость -
+Current	Ток
+Power	Мощность
+Temperature	Температура
+Charge	Заряд
+Handled by the system	Управляется системой
+Closing it puts the handheld to sleep	Если закрыть её, устройство уснёт
+Not readable	Не читается
+Closed	Закрыта
+Open	Открыта
+Unfavourite	Из избранного
+Mains	Сеть
+Wireless	Беспроводное
+Discharging	Разряжается
+Not charging	Не заряжается
+Full	Заряжена
+Unknown	Неизвестно
+{0} of {1} ticked	Отмечено {0} из {1}
+stick reach {0}	охват стика {0}
+{0} of {1} patterns shown	Показано узоров: {0} из {1}
+left	левый
+right	правый
+sweep	свип
+Nothing played yet	Пока ничего не воспроизводилось
+Played {0}	Воспроизведено: {0}
+Not listened to yet	Ещё не слушали
+Loudest {0} dB	Максимум {0} дБ
+heard sound	звук слышен
+nearly silent	почти тишина
+{0} played	Воспроизведено: {0}
+No microphone	Нет микрофона
+Battery found, no charge reading	Аккумулятор найден, заряд не читается
+Closing it puts the handheld to sleep; the system handles it	Если закрыть, консоль уснёт; этим занимается система
+Draw on either screen	Рисуйте на любом экране
+Every square on the top screen responds	Все клетки верхнего экрана отвечают
+Headphones plugged in: the sound goes to them	Наушники подключены: звук идёт в них
+Headphones: not plugged in	Наушники: не подключены
+Headphones: the jack cannot be read	Наушники: разъём не читается
+Hear nothing? Turn the volume up with Volume +.	Ничего не слышно? Прибавьте громкость кнопкой Громкость +.
+Listening stopped after 30 s	Прослушивание остановлено через 30 с
+Lower screen done	Нижний экран готов
+No jack switch found	Датчик разъёма не найден
+Not tested here	Здесь не проверяется
+Not tried yet	Ещё не проверено
+Now the lower screen	Теперь нижний экран
+Now the top screen	Теперь верхний экран
+Open the Battery page	Откройте страницу «Аккумулятор»
+Paint every square here too	Закрасьте и здесь каждую клетку
+Plug headphones in once	Подключите наушники один раз
+Plugged in and out	Подключены и отключены
+Press again	Нажмите ещё раз
+R3 click	Нажатие R3
+Right stick round	Правый стик по кругу
+Saved to {0}	Сохранено в {0}
+Seen plugged in, not out yet	Подключение замечено, отключения ещё нет
+This screen is a touchscreen as well	Этот экран тоже сенсорный
+Top screen done	Верхний экран готов
+Top screen: {0} covered	Верхний экран: охвачено {0}
+both	оба
+clears every result	стирает все результаты
+right stick reach {0}	охват правого стика {0}
+top {0} of {1}	верх {0} из {1}
+{0}% charged	заряд {0}%

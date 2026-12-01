@@ -5,7 +5,12 @@ namespace play {
 
 // A finger on the second screen, in its pixels.
 struct Touch {
-    enum Kind { Down, Move, Up } kind = Down;
+    enum Kind {
+        Down,
+        Move,
+        Up
+    } kind = Down;
+
     int x = 0, y = 0;
 };
 

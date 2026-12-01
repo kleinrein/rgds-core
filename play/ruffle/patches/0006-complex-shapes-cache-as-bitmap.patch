@@ -1,0 +1,90 @@
+diff --git a/core/src/display_object.rs b/core/src/display_object.rs
+--- a/core/src/display_object.rs
++++ b/core/src/display_object.rs
+@@ -864,7 +864,9 @@
+ 
+     fn recheck_cache_as_bitmap(&self) {
+         let mut write = self.cell.borrow_mut();
+-        let should_cache = self.is_bitmap_cached_preference() || !write.filters.is_empty();
++        let should_cache = self.is_bitmap_cached_preference()
++            || !write.filters.is_empty()
++            || self.contains_flag(DisplayObjectFlags::AUTO_CACHE);
+         if should_cache {
+             write.cache.get_or_insert_default();
+         } else {
+@@ -2265,7 +2267,14 @@
+     /// Whether this display object is using a bitmap cache, whether by preference or necessity.
+     #[no_dynamic]
+     fn is_bitmap_cached(self) -> bool {
+-        self.base().cell.borrow().cache.is_some()
++        let base = self.base();
++        let cell = base.cell.borrow();
++        // RG DS: a cache only the RG DS asked for (AUTO_CACHE) is left unused by a mask, which keeps its stencil.
++        cell.cache.is_some()
++            && !(base.contains_flag(DisplayObjectFlags::AUTO_CACHE)
++                && !base.is_bitmap_cached_preference()
++                && cell.filters.is_empty()
++                && (self.clip_depth() > 0 || self.maskee().is_some()))
+     }
+ 
+     /// Explicitly sets the preference of this display object to be cached into a bitmap rendering.
+@@ -3067,6 +3076,11 @@
+         /// events before removing it. Removing it again with these methods in
+         /// the meantime throws an error.
+         const BEING_REMOVED_BY_AVM2   = 1 << 17;
++
++        /// RG DS: drawn through a bitmap cache of its own, as cacheAsBitmap would, without the movie asking: a shape
++        /// so complex that filling it again every picture costs the GPU more than drawing one quad of it (see
++        /// `Graphic::post_instantiation`). Never for a mask, which keeps its stencil.
++        const AUTO_CACHE              = 1 << 18;
+     }
+ }
+ 
+diff --git a/core/src/display_object/graphic.rs b/core/src/display_object/graphic.rs
+--- a/core/src/display_object/graphic.rs
++++ b/core/src/display_object/graphic.rs
+@@ -4,7 +4,7 @@
+     StageObject as Avm2StageObject,
+ };
+ use crate::context::{RenderContext, UpdateContext};
+-use crate::display_object::{BoundsMode, DisplayObjectBase};
++use crate::display_object::{BoundsMode, DisplayObjectBase, DisplayObjectFlags};
+ use crate::drawing::Drawing;
+ use crate::library::MovieLibrarySource;
+ use crate::prelude::*;
+@@ -301,6 +301,25 @@
+         if self.movie().is_action_script_3() {
+             self.set_default_instance_name(context);
+         }
++        // RG DS: a shape of many edges is drawn once into a bitmap and that bitmap after, while its scale and rotation
++        // stay (cacheAsBitmap's rule): Swords and Sandals II's backdrop, some 14000 triangles a picture refilled at
++        // 640x420, kept the handheld's GPU busy 12 of its 18 ms a picture. RGDS_FLASH_AUTOCACHE=EDGES sets how many
++        // edges make a shape complex, 0 never.
++        let edges = self
++            .0
++            .shared
++            .get()
++            .shape
++            .shape
++            .iter()
++            .filter(|r| matches!(r, swf::ShapeRecord::StraightEdge { .. } | swf::ShapeRecord::CurvedEdge { .. }))
++            .count();
++        let limit = auto_cache_edges();
++        if limit > 0 && edges >= limit {
++            let base = self.base();
++            base.set_flag(DisplayObjectFlags::AUTO_CACHE, true);
++            base.recheck_cache_as_bitmap();
++        }
+     }
+ 
+     fn movie(self) -> SwfMovie<'gc> {
+@@ -344,3 +363,9 @@
+     #[collect(require_static)]
+     scaled_handle: RefCell<TessellationCache>,
+ }
++
++/// RG DS: how many edges make a shape worth a bitmap cache of its own (RGDS_FLASH_AUTOCACHE, 0 never).
++fn auto_cache_edges() -> usize {
++    static EDGES: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
++    *EDGES.get_or_init(|| std::env::var("RGDS_FLASH_AUTOCACHE").ok().and_then(|s| s.parse().ok()).unwrap_or(300))
++}

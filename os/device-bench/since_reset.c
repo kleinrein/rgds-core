@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdint.h>
 #include <time.h>
+
 int main(void) {
     uint64_t cnt, frq;
     struct timespec up;

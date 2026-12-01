@@ -9,6 +9,7 @@
 namespace ds {
 struct NDS;
 }
+
 namespace ds::sdl {
 
 // Audio output. Device opened at its own rate; the SPU stream (32728.5 Hz,
@@ -21,8 +22,11 @@ namespace ds::sdl {
 class Audio {
 public:
   bool open(bool native_rate = true);
+
   u32 rate() const { return rate_; }
+
   void close();
+
   bool active() const { return dev_ != 0; }
 
   // Drains the SPU ring into the queue. With `drop`, whole frames are
@@ -44,7 +48,9 @@ public:
   // [audio] buffer_size. Milliseconds, not frames, since the device's own
   // period (a sample count) only compares to it in time.
   void set_buffer_ms(double ms);
+
   double buffer_ms() const { return target_frames_ * FRAME_MS; }
+
   double target_frames() const { return target_frames_; }
 
   // [audio] buffer_size = auto: grows the target only while the machine keeps
@@ -52,14 +58,20 @@ public:
   // real time it leaves the target alone -- that's a frameskip
   // problem, and a deeper queue would just detune the output.
   void set_buffer_auto();
+
   bool buffer_auto() const { return auto_; }
+
   void auto_tick(bool on_time); // once a frame, with whether it met budget
+
   // Controller's current correction, ppm (positive: playing faster to shed a deep queue).
   double rate_trim_ppm() const { return trim_ * 1e6; }
+
   // The device's actual period (a daemon-backed device may not honor the ask);
   // the queue target must clear it or the controller can never hold it.
   u32 device_samples() const { return dev_samples_; }
-  double device_buffer_frames() const;           // that chunk, in frames of audio
+
+  double device_buffer_frames() const; // that chunk, in frames of audio
+
   double input_rate() const { return in_rate_; } // the SPU's, live (DSi: 47605.1)
 
   // Output statistics since the last reset, gathered where already measured.
@@ -74,16 +86,25 @@ public:
     double min_depth = 1e9; // shallowest measurement, in frames
     double max_depth = 0.0;
   };
+
   const Stats& stats() const { return stats_; }
+
   void reset_stats() { stats_ = Stats{}; }
 
   void set_volume(int percent); // 0..100
+
   int volume() const { return volume_; }
+
   void set_muted(bool m) { muted_ = m; }
+
   bool muted() const { return muted_; }
+
   void pause(bool p); // stop the device and drop what is queued
+
   void clear() {
-    if (dev_) SDL_ClearQueuedAudio(dev_);
+    if (dev_) {
+      SDL_ClearQueuedAudio(dev_);
+    }
     depth_ = -1.0;
     trim_ = 0.0;
   }
@@ -93,7 +114,9 @@ public:
   // since the last call; a backlog is dropped rather than queued.
   bool open_capture();
   const std::vector<s16>& capture();
+
   bool capturing() const { return cap_ != 0; }
+
   double queued_frames() const; // how much audio is buffered, in frames
 
 private:

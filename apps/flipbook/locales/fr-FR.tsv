@@ -1,0 +1,58 @@
+# UTF-8 source	translation. One entry per line.
+{day} {month} {year}	{day} {month} {year}
+Flipbook	Folioscope
+That flipbook could not be read	Impossible de lire ce folioscope
+This flipbook is full ({0} frames)	Ce folioscope est plein ({0} images)
+Frame deleted. B brings it back	Image supprimée. B la rétablit
+Nothing to undo	Rien à annuler
+Export failed: is the card full?	Échec de l’export : la carte est-elle pleine ?
+New flipbook: {0}	Nouveau folioscope : {0}
+Flipbook deleted	Folioscope supprimé
+New frame	Nouvelle image
+Play	Lire
+Frames	Images
+Choose	Choisir
+Flipbooks	Folioscopes
+New	Nouveau
+Frame	Image
+of {0}	sur {0}
+fps	img/s
+Playing	Lecture
+No flipbooks yet	Aucun folioscope pour l’instant
+Name this flipbook	Nommez ce folioscope
+Frame {0} of {1}	Image {0} sur {1}
+{0} frame	{0} image
+{0} frames	{0} images
+Rename flipbook	Renommer le folioscope
+Delete {0}?	Supprimer {0} ?
+Its frames go for good.	Ses images disparaîtront définitivement.
+Exported GIFs stay.	Les GIF exportés restent.
+New blank frame	Nouvelle image vierge
+Duplicate frame	Dupliquer l’image
+Insert before	Insérer avant
+Clear frame	Effacer l’image
+Delete frame	Supprimer l’image
+Ghosts: off	Fantômes : non
+Ghosts: before	Fantômes : avant
+Ghosts: both	Fantômes : les deux
+A copies frame	A copie l’image
+A adds blank	A ajoute une vierge
+Export GIF	Exporter en GIF
+Jan	janv.
+Feb	févr.
+Mar	mars
+Apr	avr.
+May	mai
+Jun	juin
+Jul	juil.
+Aug	août
+Sep	sept.
+Oct	oct.
+Nov	nov.
+Dec	déc.
+Export stopped	Export arrêté
+Loop {0}–{1}	Boucle {0}–{1}
+Saved to the Album	Enregistré dans l’album
+Saving to the Album	Enregistrement dans l’album
+The only frame stays: clear it instead	La seule image reste : effacez-la plutôt
+{month} {day}, {year}	{month} {day}, {year}

@@ -28,6 +28,7 @@ public:
     bool blends;
     bool grid = false;
   }; // grid: LCD grid applies to this view
+
   struct Params {
     int rot = 0;        // presented = logical rotated by this
     int lw = 0, lh = 0; // the logical (unrotated) frame the rects are laid out in
@@ -39,12 +40,19 @@ public:
   const std::string& name() const { return name_; } // for the log: what presents, on which device
   // Which hardware presents: the menu greys out what a presenter cannot do
   // (the RGA scales bilinear only, and draws no grid, seams or chunky cells).
-  enum class Kind : u8 { Vulkan, Rga };
+  enum class Kind : u8 {
+    Vulkan,
+    Rga
+  };
   virtual Kind kind() const = 0;
 
   // The output is `w`x`h` presented pixels now. Same: nothing to do.
   // Lost: the presenter cannot continue and Display falls back to software.
-  enum class Fit : u8 { Same, Changed, Lost };
+  enum class Fit : u8 {
+    Same,
+    Changed,
+    Lost
+  };
   virtual Fit fit(SDL_Window* win, int w, int h) = 0;
   // One frame. False if nothing was shown.
   virtual bool present(const u32* const fb[2], const View* views, int nviews, const Params& p) = 0;
@@ -53,6 +61,7 @@ public:
   virtual u32* overlay(int lw, int lh) = 0;
   // Everything presented is on its way to the panel (a present with no frame following).
   virtual void flush() = 0;
+
   // The frame just presented goes to the sink now, once the GPU is done with
   // it, rather than at the start of the next present(). Unlike flush(), it
   // does not wait for the sink to put it on the panel.

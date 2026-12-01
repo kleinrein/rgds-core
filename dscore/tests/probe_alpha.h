@@ -9,6 +9,7 @@
 #include <cstdlib>
 #include <vector>
 #include <algorithm>
+
 namespace probe {
 // The pass flags of a dump's translucent polygons (DS_PF_A31_NONE / _ALL, as render3d.cpp sets them: a dump made
 // before them has none).
@@ -21,7 +22,9 @@ inline void alpha_passes(std::vector<ds::gpu::vk::GpuPoly>& gp, const std::vecto
   u32 n[4] = {};
   for (GpuPoly& p : gp) {
     p.flags &= ~(DS_PF_A31_NONE | DS_PF_A31_ALL);
-    if ((p.flags & (DS_PF_TRANSLUCENT | DS_PF_SHADOW | DS_PF_SHADOW_MASK)) != DS_PF_TRANSLUCENT) continue;
+    if ((p.flags & (DS_PF_TRANSLUCENT | DS_PF_SHADOW | DS_PF_SHADOW_MASK)) != DS_PF_TRANSLUCENT) {
+      continue;
+    }
     int s0 = 0x7FFF, s1 = -0x8000, t0 = 0x7FFF, t1 = -0x8000;
     for (u32 k = 0; k < p.nverts; ++k) {
       const GpuVert& q = gv[p.first_vert + k];
@@ -47,7 +50,9 @@ inline void alpha_passes(std::vector<ds::gpu::vk::GpuPoly>& gp, const std::vecto
     }
     area[f >> 8] += static_cast<double>(a2 < 0 ? -a2 : a2) / 512.0;
     ++n[f >> 8];
-    if (on) p.flags |= f;
+    if (on) {
+      p.flags |= f;
+    }
   }
   std::printf(
       "alpha passes%s: translucent polygons (area /px) both %u (%.2f), no alpha-31 pass %u (%.2f), alpha-31 pass alone %u (%.2f), neither %u (%.2f)\n",

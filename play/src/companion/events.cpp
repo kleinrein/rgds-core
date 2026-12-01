@@ -40,8 +40,9 @@ class Events final : public View {
 public:
     bool parse(const ViewSpec& spec, std::string& error) {
         on_ = spec.on;
-        if (!view_expr(spec, "players", players_, true, error) || !view_expr(spec, "event", event_, true, error))
+        if (!view_expr(spec, "players", players_, true, error) || !view_expr(spec, "event", event_, true, error)) {
             return false;
+        }
         for (const auto& [key, value] : spec.values) {
             std::istringstream words(value);
             bool ok = true;
@@ -51,7 +52,9 @@ public:
                 for (std::string name; std::getline(list, name, ';');) {
                     name.erase(0, name.find_first_not_of(' '));
                     name.erase(name.find_last_not_of(' ') + 1);
-                    if (!name.empty()) names_.push_back(name);
+                    if (!name.empty()) {
+                        names_.push_back(name);
+                    }
                 }
                 ok = !names_.empty() && names_.size() <= 8;
             } else if (key == "records" || key == "best") {
@@ -84,40 +87,56 @@ public:
     }
 
     void update(Core& live, uint64_t frame) override {
-        if (frame % 6) return;
+        if (frame % 6) {
+            return;
+        }
         const int players = int(players_.eval(live));
         const int event = int(event_.eval(live));
         shown_ = (on_.empty() || on_.match(live)) && players >= 1 && players <= 8;
-        if (!shown_) return;
+        if (!shown_) {
+            return;
+        }
 
         std::vector<Player> now;
         for (int i = 0; i < players; ++i) {
             const uint32_t at = records_ + uint32_t(i) * record_step_;
             Player p;
             p.name = read(live, at, record_name_);
-            for (int m = 0; m < 3; ++m) p.medals[m] = int(peek_address(live, at + medals_at_ + uint32_t(m), 1));
+            for (int m = 0; m < 3; ++m) {
+                p.medals[m] = int(peek_address(live, at + medals_at_ + uint32_t(m), 1));
+            }
             now.push_back(p);
         }
         // The game sorts its table between events: the same players in any order are the same competition.
         std::vector<std::string> sorted;
-        for (const auto& p : now) sorted.push_back(p.name);
+        for (const auto& p : now) {
+            sorted.push_back(p.name);
+        }
         std::sort(sorted.begin(), sorted.end());
         std::string who;
-        for (const auto& name : sorted) who += name + '\n';
+        for (const auto& name : sorted) {
+            who += name + '\n';
+        }
         int medals = 0;
-        for (const auto& p : now) medals += p.medals[0] + p.medals[1] + p.medals[2];
+        for (const auto& p : now) {
+            medals += p.medals[0] + p.medals[1] + p.medals[2];
+        }
         // Other players, fewer medals or an earlier event: a new competition.
         if (who != who_ || medals < medal_sum_ || event < event_now_) {
-            for (auto& w : won_) w = {};
+            for (auto& w : won_) {
+                w = {};
+            }
             ++serial_;
         }
         who_ = who, medal_sum_ = medals;
 
         // The event's scores appear as it ends, and are blank again when the next begins.
-        if (event >= 1 && size_t(event) <= won_.size())
+        if (event >= 1 && size_t(event) <= won_.size()) {
             for (int i = 0; i < players; ++i) {
                 const std::string text = read(live, records_ + uint32_t(i) * record_step_, record_score_);
-                if (text.empty()) continue;
+                if (text.empty()) {
+                    continue;
+                }
                 const double value = std::strtod(text.c_str(), nullptr);
                 Won& w = won_[size_t(event - 1)];
                 if (w.score.empty() || value > std::strtod(w.score.c_str(), nullptr)) {
@@ -125,25 +144,31 @@ public:
                     ++serial_;
                 }
             }
+        }
 
         std::stable_sort(now.begin(), now.end(),
                          [](const Player& a, const Player& b) { return a.points() > b.points(); });
-        if (!(now == players_now_) || event != event_now_) ++drawn_;
+        if (!(now == players_now_) || event != event_now_) {
+            ++drawn_;
+        }
         players_now_ = std::move(now);
         event_now_ = event;
         records_now_.clear();
         for (size_t i = 0; i < names_.size(); ++i) {
             const uint32_t at = best_ + uint32_t(i) * best_step_;
             Won r{read(live, at, best_name_), plain_number(read(live, at, best_score_))};
-            if (i >= records_seen_.size() || records_seen_[i].name != r.name || records_seen_[i].score != r.score)
+            if (i >= records_seen_.size() || records_seen_[i].name != r.name || records_seen_[i].score != r.score) {
                 ++drawn_;
+            }
             records_now_.push_back(r);
         }
         records_seen_ = records_now_;
     }
 
     bool shown() const override { return shown_; }
+
     uint64_t key(uint64_t) const override { return (uint64_t(serial_) << 24) ^ drawn_; }
+
     bool dirty() const override { return serial_ != saved_; }
 
     bool save(std::string& bytes) const override {
@@ -161,18 +186,27 @@ public:
     }
 
     void load(const std::string& bytes) override {
-        if (bytes.size() < 5 || bytes.compare(0, 4, "RGEV") != 0 || bytes[4] != 1) return;
+        if (bytes.size() < 5 || bytes.compare(0, 4, "RGEV") != 0 || bytes[4] != 1) {
+            return;
+        }
         size_t at = 5;
         auto text = [&](std::string& out) {
-            if (at >= bytes.size()) return false;
+            if (at >= bytes.size()) {
+                return false;
+            }
             const size_t n = uint8_t(bytes[at++]);
-            if (at + n > bytes.size()) return false;
+            if (at + n > bytes.size()) {
+                return false;
+            }
             out = bytes.substr(at, n);
             at += n;
             return true;
         };
-        for (auto& w : won_)
-            if (!text(w.name) || !text(w.score)) break;
+        for (auto& w : won_) {
+            if (!text(w.name) || !text(w.score)) {
+                break;
+            }
+        }
         saved_ = ++serial_;
     }
 
@@ -201,11 +235,15 @@ public:
             const int score_w = w.score.empty() ? 0 : font.measure(w.score, kit::body);
             font.draw(out, b.x + pad, base, font.fit(names_[size_t(i)], kit::body, b.w - 2 * pad - score_w - kit::gap),
                       kit::body, look.ink);
-            if (score_w) font.draw(out, right - score_w, base, w.score, kit::body, look.ink);
+            if (score_w) {
+                font.draw(out, right - score_w, base, w.score, kit::body, look.ink);
+            }
             // Under it: the record to beat on the left, who won here on the right.
             const int line = b.y + b.h - 8;
             const int who_w = w.name.empty() ? 0 : std::min(font.measure(w.name, kit::small), 110);
-            if (who_w) font.draw(out, right - who_w, line, font.fit(w.name, kit::small, 110), kit::small, look.muted);
+            if (who_w) {
+                font.draw(out, right - who_w, line, font.fit(w.name, kit::small, 110), kit::small, look.muted);
+            }
             if (size_t(i) < records_now_.size() && !records_now_[size_t(i)].score.empty()) {
                 const Won& r = records_now_[size_t(i)];
                 font.draw(out, b.x + pad, line,
@@ -233,7 +271,9 @@ public:
             // A medal's disc and count for each won.
             int mx = b.x + b.w - 10 - points_w - 8;
             for (int m = 2; m >= 0; --m) {
-                if (!p.medals[m]) continue;
+                if (!p.medals[m]) {
+                    continue;
+                }
                 const std::string n = std::to_string(p.medals[m]);
                 mx -= font.measure(n, kit::small);
                 font.draw(out, mx, font.centred(kit::small, cy), n, kit::small, look.ink);
@@ -250,10 +290,13 @@ private:
     struct Won {
         std::string name, score;
     };
+
     struct Player {
         std::string name;
         int medals[3] = {0, 0, 0};
+
         int points() const { return medals[0] * 5 + medals[1] * 3 + medals[2]; }
+
         bool operator==(const Player& o) const { return name == o.name && std::equal(medals, medals + 3, o.medals); }
     };
 
@@ -261,15 +304,20 @@ private:
         std::string s;
         for (int i = 0; i < f.size; ++i) {
             const char c = char(peek_address(live, at + f.offset + uint32_t(i), 1));
-            if (c >= ' ' && c < 0x7F) s += c;
+            if (c >= ' ' && c < 0x7F) {
+                s += c;
+            }
         }
         s.erase(0, s.find_first_not_of(' '));
         s.erase(s.find_last_not_of(' ') + 1);
         return s;
     }
+
     // The game pads some events' scores with zeros: 000030 is 30, 0.0 stays.
     static std::string plain_number(std::string s) {
-        while (s.size() > 1 && s[0] == '0' && s[1] >= '0' && s[1] <= '9') s.erase(0, 1);
+        while (s.size() > 1 && s[0] == '0' && s[1] >= '0' && s[1] <= '9') {
+            s.erase(0, 1);
+        }
         return s;
     }
 
@@ -291,7 +339,9 @@ private:
 
 std::unique_ptr<View> make_events(const ViewSpec& spec, std::string& error) {
     auto view = std::make_unique<Events>();
-    if (!view->parse(spec, error)) return nullptr;
+    if (!view->parse(spec, error)) {
+        return nullptr;
+    }
     return view;
 }
 

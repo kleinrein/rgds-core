@@ -1,0 +1,42 @@
+# Lint for RG DS's own C/C++ (src/, play/src/, sdk/, apps/). Run `make lint`
+# (tools/lint.py); written for the clang-tidy pinned in requirements-format.txt.
+#
+# The set aims at bugs, not taste: a warning here should be worth a look. Left
+# out on purpose:
+#   signed-bitwise, narrowing, widening   pixel and register maths is all ints
+#   unchecked-string-to-number            atoi/strtol on our own ini files
+#   empty-catch                           best-effort cleanup paths
+#   assignment-in-if-condition            `if ((fd = open(...)) < 0)` is idiom
+#   suspicious-include                    the *_play_sources.hpp unity includes are deliberate
+#   easily-swappable-parameters, branch-clone, switch-missing-default-case
+#   unchecked-optional-access, exception-escape
+#                                         90% of the run time for little found
+# `tools/lint.py --deep` adds the clang static analyzer (minutes per unit).
+Checks: >
+  -*,
+  bugprone-*,
+  -bugprone-assignment-in-if-condition,
+  -bugprone-branch-clone,
+  -bugprone-easily-swappable-parameters,
+  -bugprone-empty-catch,
+  -bugprone-exception-escape,
+  -bugprone-implicit-widening-of-multiplication-result,
+  -bugprone-narrowing-conversions,
+  -bugprone-signed-bitwise,
+  -bugprone-suspicious-include,
+  -bugprone-switch-missing-default-case,
+  -bugprone-unchecked-optional-access,
+  -bugprone-unchecked-string-to-number-conversion,
+  performance-*,
+  -performance-avoid-endl,
+  -performance-enum-size,
+  misc-misplaced-const,
+  misc-redundant-expression,
+  modernize-use-nullptr,
+  modernize-use-override,
+  readability-misleading-indentation,
+  readability-redundant-*
+# Our headers, not vendored or generated ones (those are in .clang-format-ignore too).
+HeaderFilterRegex: '(^|/)(src|sdk|apps)/'
+ExcludeHeaderFilterRegex: '(third_party|libretro\.h|pixel_icons\.hpp|ui/icons\.hpp|/wl/)'
+FormatStyle: file

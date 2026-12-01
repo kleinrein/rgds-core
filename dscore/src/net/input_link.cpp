@@ -29,6 +29,7 @@ void put(u8* p, const input::Frame& f) {
   p[4] = static_cast<u8>((f.down ? 1 : 0) | (f.lid ? 2 : 0));
   std::memcpy(p + 5, f.mic, 8);
 }
+
 input::Frame get_rec(const u8* p) {
   input::Frame f;
   std::memcpy(&f.buttons, p, 2);
@@ -45,9 +46,13 @@ InputLink::~InputLink() {
   if (fd_ >= 0 && sender_ && have_peer_) { // so the other handheld's copy of this console ends now, not later
     u8 buf[12] = {};
     std::memcpy(buf, &kBye, 4);
-    for (int k = 0; k < 3; ++k) ::sendto(fd_, buf, sizeof buf, 0, reinterpret_cast<sockaddr*>(peer_), peer_len_);
+    for (int k = 0; k < 3; ++k) {
+      ::sendto(fd_, buf, sizeof buf, 0, reinterpret_cast<sockaddr*>(peer_), peer_len_);
+    }
   }
-  if (fd_ >= 0) ::close(fd_);
+  if (fd_ >= 0) {
+    ::close(fd_);
+  }
 }
 
 std::unique_ptr<InputLink> InputLink::sender(const std::string& peer) {
@@ -71,8 +76,11 @@ std::unique_ptr<InputLink> InputLink::sender(const std::string& peer) {
   l.peer_len_ = res->ai_addrlen;
   l.have_peer_ = true;
   freeaddrinfo(res);
-  if (l.fd_ < 0) l.err_ = "no socket";
-  else ::fcntl(l.fd_, F_SETFL, O_NONBLOCK);
+  if (l.fd_ < 0) {
+    l.err_ = "no socket";
+  } else {
+    ::fcntl(l.fd_, F_SETFL, O_NONBLOCK);
+  }
   return lp;
 }
 
@@ -86,7 +94,9 @@ std::unique_ptr<InputLink> InputLink::receiver(int port) {
   a.sin_addr.s_addr = htonl(INADDR_ANY);
   if (l.fd_ < 0 || ::bind(l.fd_, reinterpret_cast<sockaddr*>(&a), sizeof a) != 0) {
     l.err_ = "cannot listen on port " + std::to_string(port);
-    if (l.fd_ >= 0) ::close(l.fd_);
+    if (l.fd_ >= 0) {
+      ::close(l.fd_);
+    }
     l.fd_ = -1;
     return lp;
   }
@@ -95,16 +105,22 @@ std::unique_ptr<InputLink> InputLink::receiver(int port) {
 }
 
 void InputLink::send_from(u32 first) {
-  if (!have_peer_ || next_ == 0) return;
+  if (!have_peer_ || next_ == 0) {
+    return;
+  }
   u8 buf[16 + 64 * kRecord];
   u32 count = 0;
   for (u32 n = first; n < next_ && count < 64; ++n) {
     auto it = sent_.find(n);
-    if (it == sent_.end()) break;
+    if (it == sent_.end()) {
+      break;
+    }
     put(buf + 12 + count * kRecord, it->second);
     ++count;
   }
-  if (!count) return;
+  if (!count) {
+    return;
+  }
   std::memcpy(buf, &kFrames, 4);
   std::memcpy(buf + 4, &first, 4);
   std::memcpy(buf + 8, &count, 4);
@@ -117,7 +133,9 @@ void InputLink::drain() {
     sockaddr_storage from{};
     socklen_t fl = sizeof from;
     const ssize_t n = ::recvfrom(fd_, buf, sizeof buf, 0, reinterpret_cast<sockaddr*>(&from), &fl);
-    if (n < 12) return;
+    if (n < 12) {
+      return;
+    }
     u32 magic, first, count;
     std::memcpy(&magic, buf, 4);
     std::memcpy(&first, buf + 4, 4);
@@ -125,30 +143,41 @@ void InputLink::drain() {
     if (!sender_ && magic == kBye) {
       bye_ = true;
     } else if (sender_ && magic == kAsk) {
-      for (auto it = sent_.begin(); it != sent_.end() && it->first + 64 < first;) it = sent_.erase(it);
+      for (auto it = sent_.begin(); it != sent_.end() && it->first + 64 < first;) {
+        it = sent_.erase(it);
+      }
       send_from(first);
     } else if (!sender_ && magic == kFrames && count <= 64 && static_cast<size_t>(n) >= 12 + count * kRecord) {
       std::memcpy(peer_, &from, fl); // where asks go
       peer_len_ = fl;
       have_peer_ = true;
-      for (u32 k = 0; k < count; ++k)
-        if (first + k >= need_) got_.emplace(first + k, get_rec(buf + 12 + k * kRecord));
+      for (u32 k = 0; k < count; ++k) {
+        if (first + k >= need_) {
+          got_.emplace(first + k, get_rec(buf + 12 + k * kRecord));
+        }
+      }
     }
   }
 }
 
 void InputLink::push(u32 n, const input::Frame& f) {
-  if (fd_ < 0) return;
+  if (fd_ < 0) {
+    return;
+  }
   sent_[n] = f;
   next_ = n + 1;
   drain(); // asks
   send_from(next_ > kRepeat ? next_ - kRepeat : 0);
   // Keep enough to answer an ask from the last few seconds.
-  while (!sent_.empty() && sent_.begin()->first + 600 < next_) sent_.erase(sent_.begin());
+  while (!sent_.empty() && sent_.begin()->first + 600 < next_) {
+    sent_.erase(sent_.begin());
+  }
 }
 
 bool InputLink::get(u32 n, input::Frame& f, int give_up_ms) {
-  if (fd_ < 0) return false;
+  if (fd_ < 0) {
+    return false;
+  }
   drain();
   auto it = got_.find(n);
   if (it == got_.end()) {
@@ -160,10 +189,16 @@ bool InputLink::get(u32 n, input::Frame& f, int give_up_ms) {
       ::poll(&p, 1, 5);
       drain();
       it = got_.find(n);
-      if (it != got_.end()) break;
-      if (bye_) return false;
+      if (it != got_.end()) {
+        break;
+      }
+      if (bye_) {
+        return false;
+      }
       const auto now = std::chrono::steady_clock::now();
-      if (now - t0 > std::chrono::milliseconds(give_up_ms)) return false;
+      if (now - t0 > std::chrono::milliseconds(give_up_ms)) {
+        return false;
+      }
       if (have_peer_ && now - last_ask > std::chrono::milliseconds(kAskMs)) {
         u8 buf[12];
         const u32 zero = 0;
@@ -194,10 +229,14 @@ u64 ram_hash(const u8* ram, size_t bytes) {
 
 void log_ram_hash(u32 frame, const u8* ram, size_t bytes, std::FILE* to) {
   static const bool on = !std::getenv("DS_TWIN_HASH") || std::strcmp(std::getenv("DS_TWIN_HASH"), "0") != 0;
-  if (!on || frame % 60) return;
+  if (!on || frame % 60) {
+    return;
+  }
   const auto h = static_cast<unsigned long long>(ram_hash(ram, bytes));
   std::fprintf(stderr, "[twin-hash] frame %u %016llx\n", frame, h);
-  if (to) std::fprintf(to, "[twin-hash] frame %u %016llx\n", frame, h), std::fflush(to);
+  if (to) {
+    std::fprintf(to, "[twin-hash] frame %u %016llx\n", frame, h), std::fflush(to);
+  }
 }
 
 } // namespace ds::net

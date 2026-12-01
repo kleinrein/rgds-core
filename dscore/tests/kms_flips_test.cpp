@@ -44,7 +44,9 @@ struct Kernel {
   std::deque<std::pair<std::chrono::steady_clock::time_point, volatile int*>> q;
   bool quit = false;
   std::thread t;
+
   explicit Kernel(int fd_) : fd(fd_), t([this] { run(); }) {}
+
   ~Kernel() {
     {
       std::lock_guard<std::mutex> lk(m);
@@ -53,16 +55,20 @@ struct Kernel {
     cv.notify_all();
     t.join();
   }
+
   void flip(volatile int* flag, std::chrono::microseconds delay) {
     std::lock_guard<std::mutex> lk(m);
     q.emplace_back(std::chrono::steady_clock::now() + delay, flag);
     cv.notify_all();
   }
+
   void run() {
     std::unique_lock<std::mutex> lk(m);
     for (;;) {
       cv.wait(lk, [&] { return quit || !q.empty(); });
-      if (q.empty()) return;
+      if (q.empty()) {
+        return;
+      }
       const auto at = q.front().first;
       if (std::chrono::steady_clock::now() < at) {
         cv.wait_until(lk, at);
@@ -118,7 +124,9 @@ int main() {
       std::mt19937 rng(seed);
       for (int i = 0; i < 300; ++i) {
         f.before(slot);
-        if (flag != 0) ++errors;
+        if (flag != 0) {
+          ++errors;
+        }
         // 0 us: the event can be read (by the other lane) before "SDL" sets the flag.
         swap(k, flag, std::chrono::microseconds(rng() % 4 == 0 ? 0 : rng() % 3000));
         f.after(slot);

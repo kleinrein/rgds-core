@@ -19,12 +19,11 @@ def capture(width, height, bits, top_down=False, seed=1):
     body = bytes(rng.getrandbits(8) for _ in range(stride * height))
     signed = -height if top_down else height
     if bits == 32:
-        return struct.pack('<2sIHHI', b'BM', 66 + len(body), 0, 0, 66) + struct.pack(
-            '<IiiHHIIiiII', 40, width, signed, 1, 32, 3, len(body), 0, 0, 0, 0
-        ) + struct.pack('<III', 0xff0000, 0xff00, 0xff) + body
-    return struct.pack('<2sIHHI', b'BM', 54 + len(body), 0, 0, 54) + struct.pack(
-        '<IiiHHIIiiII', 40, width, signed, 1, 24, 0, len(body), 0, 0, 0, 0
-    ) + body
+        return struct.pack('<2sIHHI', b'BM', 66 + len(body), 0, 0,
+                           66) + struct.pack('<IiiHHIIiiII', 40, width, signed, 1, 32, 3, len(body), 0, 0, 0,
+                                             0) + struct.pack('<III', 0xff0000, 0xff00, 0xff) + body
+    return struct.pack('<2sIHHI', b'BM', 54 + len(body), 0, 0,
+                       54) + struct.pack('<IiiHHIIiiII', 40, width, signed, 1, 24, 0, len(body), 0, 0, 0, 0) + body
 
 
 def reference(data):
@@ -48,7 +47,6 @@ def reference(data):
 
 
 class TopPanel(unittest.TestCase):
-
     def check(self, width, height, bits, top_down=False):
         data = capture(width, height, bits, top_down, seed=width * 7 + height)
         with tempfile.TemporaryDirectory() as tmp:

@@ -1,0 +1,58 @@
+# UTF-8 source	translation. One entry per line.
+{day} {month} {year}	{day} {month} {year}
+Flipbook	Фліпбук
+That flipbook could not be read	Не вдалося прочитати цей фліпбук
+This flipbook is full ({0} frames)	Фліпбук заповнено ({0} кадрів)
+Frame deleted. B brings it back	Кадр видалено. B поверне його
+Nothing to undo	Нічого скасовувати
+Export failed: is the card full?	Не вдалося експортувати: картка заповнена?
+New flipbook: {0}	Новий фліпбук: {0}
+Flipbook deleted	Фліпбук видалено
+New frame	Новий кадр
+Play	Відтворити
+Frames	Кадри
+Choose	Вибрати
+Flipbooks	Фліпбуки
+New	Новий
+Frame	Кадр
+of {0}	з {0}
+fps	кадр/с
+Playing	Відтворення
+No flipbooks yet	Фліпбуків поки немає
+Name this flipbook	Назвіть цей фліпбук
+Frame {0} of {1}	Кадр {0} з {1}
+{0} frame	{0} кадр
+{0} frames	Кадрів: {0}
+Rename flipbook	Перейменувати фліпбук
+Delete {0}?	Видалити «{0}»?
+Its frames go for good.	Його кадри зникнуть назавжди.
+Exported GIFs stay.	Експортовані GIF залишаться.
+New blank frame	Новий порожній кадр
+Duplicate frame	Дублювати кадр
+Insert before	Вставити перед
+Clear frame	Очистити кадр
+Delete frame	Видалити кадр
+Ghosts: off	Привиди: вимк.
+Ghosts: before	Привиди: до
+Ghosts: both	Привиди: обидва
+A copies frame	A копіює кадр
+A adds blank	A додає порожній
+Export GIF	Експорт у GIF
+Jan	січ.
+Feb	лют.
+Mar	бер.
+Apr	квіт.
+May	трав.
+Jun	черв.
+Jul	лип.
+Aug	серп.
+Sep	вер.
+Oct	жовт.
+Nov	лист.
+Dec	груд.
+Export stopped	Експорт зупинено
+Loop {0}–{1}	Цикл {0}–{1}
+Saved to the Album	Збережено в альбом
+Saving to the Album	Збереження в альбом
+The only frame stays: clear it instead	Єдиний кадр лишається: краще очистьте його
+{month} {day}, {year}	{month} {day}, {year}

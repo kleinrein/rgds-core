@@ -19,9 +19,14 @@ std::string App::start_name(int mode) const {
 // whose games keep no checkpoint of this kind.
 std::vector<std::string> App::start_systems() const {
     std::vector<std::string> ids;
-    for (const auto& id : listed_systems)
-        if (id != "ports" && id != "homebrew") ids.push_back(id);
-    if (ids.empty()) ids.push_back("nds");
+    for (const auto& id : listed_systems) {
+        if (id != "ports" && id != "apps" && id != "homebrew") {
+            ids.push_back(id);
+        }
+    }
+    if (ids.empty()) {
+        ids.push_back("nds");
+    }
     return ids;
 }
 
@@ -44,7 +49,9 @@ void App::starting_games_action(int code) {
         return;
     }
     const bool step = code == 0 || code == 1, choose = code == 2 || code == 4;
-    if (!step && !choose) return;
+    if (!step && !choose) {
+        return;
+    }
     const int row = settings.focus;
     if (row == 0) {
         auto set = [this](int mode) {
@@ -53,9 +60,11 @@ void App::starting_games_action(int code) {
             remember_appearance();
             dirty = true;
         };
-        if (step) set((global_start() + (code == 0 ? 2 : 1)) % 3);
-        else
+        if (step) {
+            set((global_start() + (code == 0 ? 2 : 1)) % 3);
+        } else {
             show_picker("When a game starts", {"Continue", "Ask each time", "From the start"}, global_start(), set);
+        }
         return;
     }
     if (row == 1) {
@@ -65,7 +74,9 @@ void App::starting_games_action(int code) {
         return;
     }
     const auto ids = start_systems();
-    if (row - 2 >= int(ids.size())) return;
+    if (row - 2 >= int(ids.size())) {
+        return;
+    }
     const std::string system = ids[size_t(row - 2)];
     auto set = [this, system](int own) {
         auto view = system_view(system);
@@ -79,7 +90,9 @@ void App::starting_games_action(int code) {
         return;
     }
     std::vector<std::string> names = {inherited_label(locale.text(start_name(global_start())))};
-    for (int mode = 0; mode < 3; mode++) names.push_back(start_name(mode));
+    for (int mode = 0; mode < 3; mode++) {
+        names.push_back(start_name(mode));
+    }
     show_picker(system_info(system).name, names, own + 1, [set](int n) { set(std::clamp(n, 0, 3) - 1); });
 }
 
@@ -89,21 +102,29 @@ bool App::ask_how_to_start(bool from_home) {
     const int chosen = pending_start;
     pending_start = 0;
     start_choice = 0;
-    if (resume_launch || model.games.empty() || launching_core == unsigned(portmaster_core)) return false;
+    if (resume_launch || model.games.empty() || launching_core == unsigned(portmaster_core)) {
+        return false;
+    }
     const auto& game = model.games[model.selected];
-    if (game.demo) return false;
+    if (game.demo) {
+        return false;
+    }
     const int mode = chosen ? (chosen == 1 ? 0 : 2) : start_mode(game.system);
     start_choice = mode == 2 ? 2 : 1;
-    if (mode != 1) return false;
+    if (mode != 1) {
+        return false;
+    }
     std::error_code ec;
-    const auto checkpoint = library_cache.player_folder(game) / ("auto-" + std::string(core_ids[launching_core]) + ".dss");
+    const auto checkpoint =
+        library_cache.player_folder(game) / ("auto-" + std::string(core_ids[launching_core]) + ".dss");
     // Nothing to continue, or a Little kid's profile (no questions there): the game starts as it would.
-    if (!fs::is_regular_file(checkpoint, ec) || (profiles.enabled() && active_profile().simple)) return false;
+    if (!fs::is_regular_file(checkpoint, ec) || (profiles.enabled() && active_profile().simple)) {
+        return false;
+    }
     start_choice = 0;
-    show_picker(library_title(game.title), {"Continue where you left off", "Start over"}, 0,
-                [this, from_home](int n) {
-                    pending_start = n == 1 ? 2 : 1;
-                    launch(from_home);
-                });
+    show_picker(library_title(game.title), {"Continue where you left off", "Start over"}, 0, [this, from_home](int n) {
+        pending_start = n == 1 ? 2 : 1;
+        launch(from_home);
+    });
     return true;
 }

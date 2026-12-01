@@ -11,12 +11,14 @@
 
 namespace rgds {
 namespace fs = std::filesystem;
+
 struct Game {
     std::string title;
     fs::path path;
     bool demo = false;
     std::string system = "nds"; // "gba", "gbc", "gb": played by RG DS Play
 };
+
 inline constexpr const char* core_ids[] = {"drastic",           "dsperate",  "nnddss",    "melonds",
                                            "rgds-experimental", "rgds-play", "portmaster"};
 inline constexpr const char* core_names[] = {"DraStic", "DSperate",   "NNDDSS",    "melonDS",
@@ -27,12 +29,22 @@ inline constexpr int core_count = sizeof(core_ids) / sizeof(core_ids[0]);
 inline constexpr int ds_core_count = 5, play_core = 5, dscore_core = 4;
 // PortMaster (appended after RG DS Play) runs the Ports system's scripts.
 inline constexpr int portmaster_core = 6;
+
 // DSCore is the only DS engine. DraStic, DSperate, NNDDSS and melonDS are retired:
 // never offered, and a saved choice of any falls back to DSCore. Indices stay
 // stable because settings store them.
-inline constexpr bool core_retired(int core) { return core >= 0 && core < ds_core_count && core != dscore_core; }
-inline constexpr bool core_offered(int core) { return core >= 0 && core < ds_core_count && !core_retired(core); }
-inline constexpr int offered_core(int core) { return core_retired(core) ? dscore_core : core; }
+inline constexpr bool core_retired(int core) {
+    return core >= 0 && core < ds_core_count && core != dscore_core;
+}
+
+inline constexpr bool core_offered(int core) {
+    return core >= 0 && core < ds_core_count && !core_retired(core);
+}
+
+inline constexpr int offered_core(int core) {
+    return core_retired(core) ? dscore_core : core;
+}
+
 // The other systems RG DS Play opens, by file extension; the order of the Systems page. An extension another system
 // shares (a .bin, a .rom, a disc's .cue) is in folder_extensions: the system's only in a folder named for it, as
 // runtime/play_options.py's FOLDER_SYSTEMS and FOLDER_EXTENSIONS have it, so the two always agree.
@@ -43,8 +55,9 @@ struct SystemInfo {
     std::initializer_list<const char*> extensions;
     std::initializer_list<const char*> folder_extensions = {};
 };
-inline const std::array<SystemInfo, 37>& systems() {
-    static const std::array<SystemInfo, 37> list = {{
+
+inline const std::array<SystemInfo, 39>& systems() {
+    static const std::array<SystemInfo, 39> list = {{
         {"nds", "Nintendo DS", "DS", {".nds", ".dsi", ".srl", ".cia"}}, // .srl and .cia: DSiWare (runtime/dsiware.py)
         {"gba", "Game Boy Advance", "GBA", {".gba"}},
         {"gbc", "Game Boy Color", "GBC", {".gbc"}},
@@ -100,32 +113,50 @@ inline const std::array<SystemInfo, 37>& systems() {
         {"scummvm", "ScummVM", "SCUMM", {}}, // a game is a folder of files: scan_system
         // Ruffle: a movie anywhere, a Flashpoint game pack (a .zip) only in a Flash folder
         {"flash", "Flash", "FLASH", {".swf"}, {".zip", ".spl"}},
+        // EasyRPG: RPG Maker 2000/2003 games, each a folder holding RPG_RT.ldb (scan_system), or a zipped one
+        {"easyrpg", "EasyRPG", "RPG", {".ldb", ".easyrpg"}, {".zip"}},
         {"ports", "Ports", "PORT", {".sh"}}, // PortMaster ports: the scripts in its ports folder
+        // Apps (docs/APPS.md): a folder with an app.ini each, started like a port; the Sound toy is pinned first
+        {"apps", "Apps", "APP", {}},
         // not a system with games of its own: the shelves of free DS, GBA and NES homebrew (homebrew_screen.hpp)
         {"homebrew", "Homebrew", "FREE", {}},
     }};
     return list;
 }
+
 inline const SystemInfo& system_info(const std::string& id) {
-    for (const auto& s : systems())
-        if (id == s.id) return s;
+    for (const auto& s : systems()) {
+        if (id == s.id) {
+            return s;
+        }
+    }
     return systems()[0];
 }
+
 inline std::string lower(std::string s) {
-    for (char& c : s)
-        if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
+    for (char& c : s) {
+        if (c >= 'A' && c <= 'Z') {
+            c += 'a' - 'A';
+        }
+    }
     return s;
 }
+
 inline bool listed(std::initializer_list<const char*> list, const std::string& ext) {
-    for (const char* e : list)
-        if (ext == e) return true;
+    for (const char* e : list) {
+        if (ext == e) {
+            return true;
+        }
+    }
     return false;
 }
+
 // A game packed in a .zip or .7z: RG DS Play unpacks it for its cores, the runtime a DS one (emulators.resolve_rom).
 inline bool is_archive(const fs::path& path) {
     const auto ext = lower(path.extension().string());
     return ext == ".zip" || ext == ".7z";
 }
+
 // The systems a games folder's name stands for (lower case), as play_options.FOLDER_SYSTEMS has them: the shelf, and
 // the player's own system where it shares one ("" for the shelf's own).
 struct GamesFolder {
@@ -133,6 +164,7 @@ struct GamesFolder {
     const char* shelf;
     const char* system;
 };
+
 inline const GamesFolder* games_folder(const std::string& name) {
     static const GamesFolder folders[] = {
         {"gba", "gba", ""},
@@ -261,91 +293,147 @@ inline const GamesFolder* games_folder(const std::string& name) {
         {"wswanc", "wonderswan", ""},
         {"gameandwatch", "gw", ""},
         {"scummvm", "scummvm", ""},
+        {"easyrpg", "easyrpg", ""},
+        {"rpgmaker", "easyrpg", ""},
+        {"rpg maker", "easyrpg", ""},
+        {"rpg2000", "easyrpg", ""},
+        {"rpg2003", "easyrpg", ""},
+        {"rpgmaker2000", "easyrpg", ""},
+        {"rpgmaker2003", "easyrpg", ""},
     };
-    for (const auto& f : folders)
-        if (name == f.name) return &f;
+    for (const auto& f : folders) {
+        if (name == f.name) {
+            return &f;
+        }
+    }
     return nullptr;
 }
+
 // A folder's games folder: by its name, except the stock firmware's Roms/PICO, which holds PICO-8 carts (ours,
 // roms/pico, is the Sega Pico). FAT keeps the names' spelling, and the stock layout is told by it, as migrate.py does.
 inline const GamesFolder* games_folder_in(const fs::path& folder) {
     static const GamesFolder stock_pico{"pico", "pico8", ""};
     const auto name = lower(folder.filename().string());
-    if (name == "pico" && folder.parent_path().filename() == "Roms") return &stock_pico;
+    if (name == "pico" && folder.parent_path().filename() == "Roms") {
+        return &stock_pico;
+    }
     return games_folder(name);
 }
+
 // The nearest games folder above a game, or null.
 inline const GamesFolder* games_folder_of(const fs::path& path) {
-    for (auto folder = path.parent_path(); folder.has_relative_path(); folder = folder.parent_path())
-        if (const auto* f = games_folder_in(folder)) return f;
+    for (auto folder = path.parent_path(); folder.has_relative_path(); folder = folder.parent_path()) {
+        if (const auto* f = games_folder_in(folder)) {
+            return f;
+        }
+    }
     return nullptr;
 }
+
 // The system a game file is for: its games folder's when that folder claims the file (any archive, an extension the
 // system shares only there), else by its extension ("nds" for anything else).
 inline std::string system_for_path(const fs::path& path) {
     const std::string extension = lower(path.extension().string());
-    if (lower(path.filename().string()) == "app.ini") return "ports"; // an app (docs/APPS.md), shown among the ports
-    for (auto folder = path.parent_path(); folder.has_relative_path(); folder = folder.parent_path())
-        if (lower(folder.filename().string()) == "scummvm") return "scummvm"; // any file there is a game's
+    if (lower(path.filename().string()) == "app.ini") {
+        return "apps"; // an app (docs/APPS.md)
+    }
+    for (auto folder = path.parent_path(); folder.has_relative_path(); folder = folder.parent_path()) {
+        if (lower(folder.filename().string()) == "scummvm") {
+            return "scummvm"; // any file there is a game's
+        }
+    }
     if (const auto* folder = games_folder_of(path)) {
         const auto& info = system_info(folder->shelf);
-        if (is_archive(path) || listed(info.extensions, extension) || listed(info.folder_extensions, extension))
+        if (is_archive(path) || listed(info.extensions, extension) || listed(info.folder_extensions, extension)) {
             return folder->shelf;
+        }
     }
-    for (const auto& s : systems())
-        if (listed(s.extensions, extension)) return s.id;
+    for (const auto& s : systems()) {
+        if (listed(s.extensions, extension)) {
+            return s.id;
+        }
+    }
     return "nds";
 }
+
 // The player's own system for a game on a shared shelf, as runtime/play_options.py's system_of has it: the Game Gear,
 // the SG-1000 and SC-3000 on the Master System's; the Mega-CD (its folder, or a disc among the Mega Drive's) on the
 // Mega Drive's; the CD-ROM (a disc) on the PC Engine's.
 inline std::string play_subsystem(const fs::path& path, const std::string& system) {
     const std::string ext = lower(path.extension().string());
-    if (system == "sms" && ext == ".gg") return "gg";
-    if (system == "sms" && (ext == ".sg" || ext == ".sc")) return "sg";
+    if (system == "sms" && ext == ".gg") {
+        return "gg";
+    }
+    if (system == "sms" && (ext == ".sg" || ext == ".sc")) {
+        return "sg";
+    }
     const auto* folder = games_folder_of(path);
     const std::string own = folder && folder->shelf == system ? folder->system : "";
     if (system == "md") {
-        if (!own.empty()) return own;
-        if (ext != ".bin" && listed(system_info("md").folder_extensions, ext)) return "segacd";
+        if (!own.empty()) {
+            return own;
+        }
+        if (ext != ".bin" && listed(system_info("md").folder_extensions, ext)) {
+            return "segacd";
+        }
     }
-    if (system == "pce" && (listed(system_info("pce").folder_extensions, ext) || (own == "pcecd" && is_archive(path))))
+    if (system == "pce" &&
+        (listed(system_info("pce").folder_extensions, ext) || (own == "pcecd" && is_archive(path)))) {
         return "pcecd";
+    }
     return system;
 }
+
 // The shelf a player's system is on.
 inline std::string shelf_of(const std::string& system) {
-    if (system == "gg" || system == "sg") return "sms";
-    if (system == "segacd") return "md";
-    if (system == "pcecd") return "pce";
+    if (system == "gg" || system == "sg") {
+        return "sms";
+    }
+    if (system == "segacd") {
+        return "md";
+    }
+    if (system == "pcecd") {
+        return "pce";
+    }
     return system;
 }
+
 // Systems whose controller the player draws on the touch screen (play/src/companion/keypad.cpp).
 inline bool has_touch_controller(const std::string& system) {
     return system == "coleco" || system == "intellivision" || system == "pico" || system == "atari" ||
            system == "atari7800" || system == "atari5200";
 }
+
 inline std::string library_title(std::string name) {
     // Remove recognized dump tags, retaining meaningful parenthetical titles.
     for (size_t at = 0; (at = name.find('(', at)) != std::string::npos;) {
         auto end = name.find(')', at);
-        if (end == std::string::npos) break;
+        if (end == std::string::npos) {
+            break;
+        }
         auto tag = lower(name.substr(at + 1, end - at - 1));
         bool language = !tag.empty();
-        for (size_t i = 0; i < tag.size(); i++)
-            if (i % 3 == 2 ? tag[i] != ',' : tag[i] < 'a' || tag[i] > 'z') language = false;
+        for (size_t i = 0; i < tag.size(); i++) {
+            if (i % 3 == 2 ? tag[i] != ',' : tag[i] < 'a' || tag[i] > 'z') {
+                language = false;
+            }
+        }
         language = language && tag.size() % 3 == 2;
         const std::vector<std::string> regions = {
             "usa",     "europe", "japan",       "world",          "australia",   "canada", "france",
             "germany", "italy",  "spain",       "korea",          "china",       "taiwan", "norway",
             "denmark", "sweden", "netherlands", "united kingdom", "scandinavia", "russia", "ndsi enhanced"};
-        if (language || tag.rfind("rev ", 0) == 0 || std::find(regions.begin(), regions.end(), tag) != regions.end())
+        if (language || tag.rfind("rev ", 0) == 0 || std::find(regions.begin(), regions.end(), tag) != regions.end()) {
             name.erase(at, end - at + 1);
-        else at = end + 1;
+        } else {
+            at = end + 1;
+        }
     }
     if (name.size() > 5 && std::all_of(name.begin(), name.begin() + 4, [](char c) { return c >= '0' && c <= '9'; })) {
         auto start = name.find_first_not_of(' ', 4);
-        if (start != std::string::npos && (name[start] == '-' || name[start] == '.')) name.erase(0, start + 1);
+        if (start != std::string::npos && (name[start] == '-' || name[start] == '.')) {
+            name.erase(0, start + 1);
+        }
     }
     std::string clean;
     bool space = false;
@@ -354,14 +442,18 @@ inline std::string library_title(std::string name) {
             space = !clean.empty();
             continue;
         }
-        if (space) clean += ' ';
+        if (space) {
+            clean += ' ';
+        }
         clean += c;
         space = false;
     }
-    if (clean.size() > 5 && clean.compare(clean.size() - 5, 5, ", The") == 0)
+    if (clean.size() > 5 && clean.compare(clean.size() - 5, 5, ", The") == 0) {
         clean = "The " + clean.substr(0, clean.size() - 5);
+    }
     return clean.empty() ? name : clean;
 }
+
 // An app's name for the library (docs/APPS.md): app.ini's name=, else its folder's name.
 // Read as runtime/apps.py reads it: a BOM and spaces around the key and the value do not count.
 inline std::string app_title(const fs::path& manifest) {
@@ -371,19 +463,28 @@ inline std::string app_title(const fs::path& manifest) {
     };
     std::ifstream file(manifest);
     for (std::string line; std::getline(file, line);) {
-        if (line.rfind("\xEF\xBB\xBF", 0) == 0) line.erase(0, 3);
+        if (line.rfind("\xEF\xBB\xBF", 0) == 0) {
+            line.erase(0, 3);
+        }
         const auto equals = line.find('=');
-        if (equals == std::string::npos || trim(line.substr(0, equals)) != "name") continue;
+        if (equals == std::string::npos || trim(line.substr(0, equals)) != "name") {
+            continue;
+        }
         const auto name = trim(line.substr(equals + 1));
-        if (!name.empty()) return name;
+        if (!name.empty()) {
+            return name;
+        }
     }
     return manifest.parent_path().filename().string();
 }
+
 inline std::vector<Game> scan(const std::vector<fs::path>& roots) {
     std::map<std::string, Game> unique;
     for (const auto& root : roots) {
         std::error_code ec;
-        if (!fs::is_directory(root, ec)) continue;
+        if (!fs::is_directory(root, ec)) {
+            continue;
+        }
         fs::recursive_directory_iterator it(root, fs::directory_options::skip_permission_denied, ec), end;
         while (it != end) {
             auto entry = *it;
@@ -399,48 +500,63 @@ inline std::vector<Game> scan(const std::vector<fs::path>& roots) {
                 if ((ext == ".nds" || ext == ".dsi" || ext == ".srl" || ext == ".cia" || is_archive(entry.path())) &&
                     entry.path().filename().string().rfind("._", 0) != 0) {
                     auto canonical = fs::weakly_canonical(entry.path(), ec);
-                    if (!ec) unique[canonical.string()] = {entry.path().stem().string(), canonical, false};
+                    if (!ec) {
+                        unique[canonical.string()] = {entry.path().stem().string(), canonical, false};
+                    }
                 }
             }
             ec.clear();
             it.increment(ec);
-            if (ec) break;
+            if (ec) {
+                break;
+            }
         }
     }
     std::vector<Game> games;
-    for (const auto& pair : unique) games.push_back(pair.second);
+    for (const auto& pair : unique) {
+        games.push_back(pair.second);
+    }
     std::sort(games.begin(), games.end(), [](const Game& a, const Game& b) {
         auto at = lower(a.title), bt = lower(b.title);
         return at == bt ? a.path.string() < b.path.string() : at < bt;
     });
     return games;
 }
+
 // An arcade set a core here can start (assets/arcade/sets.tsv, written by tools/arcade_sets.py from FBNeo's list):
 // its title, a clone's parent and flags (b a board's BIOS, v vertical, x not working, m one of Nintendo's two-monitor
 // cabinets, played through mame2003-plus). A set not in it is not listed: no core here could start it.
 struct ArcadeSet {
     std::string title, parent, flags;
+
     bool bios() const { return flags.find('b') != std::string::npos; }
+
     bool vertical() const { return flags.find('v') != std::string::npos; }
 };
+
 // Where the list is: the release's assets (main sets it from --app before anything scans).
 inline fs::path& arcade_catalog_file() {
     static fs::path file = "assets/arcade/sets.tsv";
     return file;
 }
+
 inline const std::map<std::string, ArcadeSet>& arcade_catalog() {
     static const std::map<std::string, ArcadeSet> sets = [] {
         std::map<std::string, ArcadeSet> read;
         std::ifstream in(arcade_catalog_file());
         std::string line;
         while (std::getline(in, line)) {
-            if (line.empty() || line[0] == '#') continue;
+            if (line.empty() || line[0] == '#') {
+                continue;
+            }
             std::string field[4];
             size_t at = 0;
             for (int i = 0; i < 4; ++i) {
                 const size_t tab = i < 3 ? line.find('\t', at) : std::string::npos;
                 field[i] = line.substr(at, tab == std::string::npos ? std::string::npos : tab - at);
-                if (tab == std::string::npos) break;
+                if (tab == std::string::npos) {
+                    break;
+                }
                 at = tab + 1;
             }
             read[field[0]] = {field[1], field[2], field[3]};
@@ -449,20 +565,27 @@ inline const std::map<std::string, ArcadeSet>& arcade_catalog() {
     }();
     return sets;
 }
+
 // Games of one other system (RG DS Play): its extensions, and .zip and .7z archives
 // in its own folders. Not recursive into another system's folder.
 inline std::vector<Game> scan_system(const std::vector<fs::path>& roots, const std::string& system) {
     const auto& info = system_info(system);
     // A port's own folder holds more scripts and archives: only the top level's scripts are ports.
     const bool ports = std::string(info.id) == "ports";
+    // An apps folder holds app folders only (docs/APPS.md): no loose file there is an app.
+    const bool apps = std::string(info.id) == "apps";
     // A ScummVM game is a folder in the games folder, named as the game; the core finds the game from any file in it.
     if (std::string(info.id) == "scummvm") {
         std::vector<Game> games;
         for (const auto& root : roots) {
             std::error_code ec;
-            if (!fs::is_directory(root, ec)) continue;
+            if (!fs::is_directory(root, ec)) {
+                continue;
+            }
             for (const auto& folder : fs::directory_iterator(root, fs::directory_options::skip_permission_denied, ec)) {
-                if (!folder.is_directory(ec) || folder.path().filename().string().rfind(".", 0) == 0) continue;
+                if (!folder.is_directory(ec) || folder.path().filename().string().rfind(".", 0) == 0) {
+                    continue;
+                }
                 fs::path first;
                 int first_depth = 0;
                 std::error_code walk;
@@ -470,11 +593,15 @@ inline std::vector<Game> scan_system(const std::vector<fs::path>& roots, const s
                     end;
                 for (; !walk && it != end; it.increment(walk)) {
                     const auto name = it->path().filename().string();
-                    if (!it->is_regular_file(walk) || name.rfind(".", 0) == 0) continue;
+                    if (!it->is_regular_file(walk) || name.rfind(".", 0) == 0) {
+                        continue;
+                    }
                     // A file at the shallowest level with any (a set may unpack with a folder of its own inside),
                     // the core looks beside it. A hook wins.
                     const bool hook = lower(it->path().extension().string()) == ".scummvm";
-                    if (lower(first.extension().string()) == ".scummvm") continue;
+                    if (lower(first.extension().string()) == ".scummvm") {
+                        continue;
+                    }
                     if (first.empty() || hook || it.depth() < first_depth ||
                         (it.depth() == first_depth && it->path() < first)) {
                         first = it->path();
@@ -483,9 +610,80 @@ inline std::vector<Game> scan_system(const std::vector<fs::path>& roots, const s
                 }
                 if (!first.empty()) {
                     auto canonical = fs::weakly_canonical(first, ec);
-                    if (!ec) games.push_back({folder.path().filename().string(), canonical, false, info.id});
+                    if (!ec) {
+                        games.push_back({folder.path().filename().string(), canonical, false, info.id});
+                    }
                 }
             }
+        }
+        std::sort(games.begin(), games.end(),
+                  [](const Game& a, const Game& b) { return lower(a.title) < lower(b.title); });
+        return games;
+    }
+    // An EasyRPG game is a folder holding its database, RPG_RT.ldb, named as the game (every game's database has
+    // that name), or a zipped game (.zip, EasyRPG's own .easyrpg) named as the game. Nothing inside a game's folder is
+    // a game of its own.
+    if (std::string(info.id) == "easyrpg") {
+        std::map<std::string, Game> found;
+        for (const auto& root : roots) {
+            std::error_code ec;
+            if (!fs::is_directory(root, ec)) {
+                continue;
+            }
+            // A game unpacked straight into the games folder: the folder is the game.
+            bool root_game = false;
+            for (const auto& file : fs::directory_iterator(root, ec)) {
+                if (lower(file.path().filename().string()) == "rpg_rt.ldb" && file.is_regular_file(ec)) {
+                    auto canonical = fs::weakly_canonical(file.path(), ec);
+                    if (!ec) {
+                        found[canonical.string()] = {root.filename().string(), canonical, false, info.id};
+                    }
+                    root_game = true;
+                    break;
+                }
+            }
+            ec.clear();
+            if (root_game) {
+                continue;
+            }
+            fs::recursive_directory_iterator it(root, fs::directory_options::skip_permission_denied, ec), end;
+            for (; !ec && it != end; it.increment(ec)) {
+                const auto name = it->path().filename().string();
+                if (name.rfind(".", 0) == 0 || it->is_symlink(ec)) {
+                    if (it->is_directory(ec)) {
+                        it.disable_recursion_pending();
+                    }
+                    continue;
+                }
+                if (it->is_directory(ec)) {
+                    std::error_code walk;
+                    for (const auto& file : fs::directory_iterator(it->path(), walk)) {
+                        if (lower(file.path().filename().string()) != "rpg_rt.ldb" || !file.is_regular_file(walk)) {
+                            continue;
+                        }
+                        auto canonical = fs::weakly_canonical(file.path(), walk);
+                        if (!walk) {
+                            found[canonical.string()] = {name, canonical, false, info.id};
+                        }
+                        it.disable_recursion_pending();
+                        break;
+                    }
+                    continue;
+                }
+                const auto ext = lower(it->path().extension().string());
+                if (!it->is_regular_file(ec) || (ext != ".zip" && ext != ".easyrpg") || name.rfind("._", 0) == 0) {
+                    continue;
+                }
+                auto canonical = fs::weakly_canonical(it->path(), ec);
+                if (!ec) {
+                    found[canonical.string()] = {it->path().stem().string(), canonical, false, info.id};
+                }
+                ec.clear();
+            }
+        }
+        std::vector<Game> games;
+        for (auto& [path, game] : found) {
+            games.push_back(std::move(game));
         }
         std::sort(games.begin(), games.end(),
                   [](const Game& a, const Game& b) { return lower(a.title) < lower(b.title); });
@@ -494,155 +692,225 @@ inline std::vector<Game> scan_system(const std::vector<fs::path>& roots, const s
     std::map<std::string, Game> unique;
     for (const auto& root : roots) {
         std::error_code ec;
-        if (!fs::is_directory(root, ec)) continue;
-        // The apps folder (docs/APPS.md) holds app folders only: a loose script there is not a PortMaster port.
-        auto root_name = root.lexically_normal();
-        if (root_name.filename().empty()) root_name = root_name.parent_path();
-        const bool apps_root = ports && lower(root_name.filename().string()) == "apps";
+        if (!fs::is_directory(root, ec)) {
+            continue;
+        }
         fs::recursive_directory_iterator it(root, fs::directory_options::skip_permission_denied, ec), end;
         while (it != end) {
             auto entry = *it;
-            if (entry.is_symlink(ec) || (ports && entry.is_directory(ec))) {
+            // A Pocket Native build beside the 3DS games (runtime/pocket_native.py) carries the kit's copy of the
+            // game, game.3ds: the game on the shelf is the one listed, not its copy.
+            const bool native_build = std::string(info.id) == "3ds" && entry.is_directory(ec) &&
+                                      (lower(entry.path().filename().string()) == "pocket native" ||
+                                       lower(entry.path().filename().string()) == "pocket-native" ||
+                                       fs::is_regular_file(entry.path() / "title.so", ec));
+            if (native_build) {
+                it.disable_recursion_pending();
+            } else if (entry.is_symlink(ec) || ((ports || apps) && entry.is_directory(ec))) {
                 it.disable_recursion_pending();
                 // An app (docs/APPS.md): a folder of its own with an app.ini, started like a port.
                 const auto manifest = entry.path() / "app.ini";
-                if (ports && it.depth() == 0 && !entry.is_symlink(ec) && fs::is_regular_file(manifest, ec) &&
+                if (apps && it.depth() == 0 && !entry.is_symlink(ec) && fs::is_regular_file(manifest, ec) &&
                     entry.path().filename().string().rfind(".", 0) != 0) {
                     auto canonical = fs::weakly_canonical(manifest, ec);
-                    if (!ec) unique[canonical.string()] = {app_title(manifest), canonical, false, info.id};
+                    if (!ec) {
+                        unique[canonical.string()] = {app_title(manifest), canonical, false, info.id};
+                    }
                 }
-            } else if (!apps_root && entry.is_regular_file(ec)) {
+            } else if (!apps && entry.is_regular_file(ec)) {
                 const auto ext = lower(entry.path().extension().string());
                 bool wanted = is_archive(entry.path()) && !ports;
                 // An extension the system shares counts here when no other system's folder claims the file.
                 wanted = wanted || listed(info.extensions, ext) || listed(info.folder_extensions, ext);
-                if (wanted && !is_archive(entry.path()) && system_for_path(entry.path()) != info.id) wanted = false;
+                if (wanted && !is_archive(entry.path()) && system_for_path(entry.path()) != info.id) {
+                    wanted = false;
+                }
                 // A Mega-CD folder's games are its discs: a track no sheet lists is not a Mega Drive cartridge.
-                if (wanted && play_subsystem(entry.path(), info.id) == "segacd" && ext == ".bin") wanted = false;
+                if (wanted && play_subsystem(entry.path(), info.id) == "segacd" && ext == ".bin") {
+                    wanted = false;
+                }
                 // An arcade set is a known one, a .zip by its short name, and a game: a board's BIOS (neogeo.zip)
                 // stays beside the games that need it, unlisted.
                 const auto arcade_set = arcade_catalog().find(lower(entry.path().stem().string()));
                 if (wanted && std::string(info.id) == "arcade" &&
                     ((ext != ".zip" && ext != ".7z") || arcade_set == arcade_catalog().end() ||
-                     arcade_set->second.bios()))
+                     arcade_set->second.bios())) {
                     wanted = false;
+                }
                 // not the AppleDouble files macOS writes beside each game on a drive it mounts
                 if (wanted && entry.path().filename().string().rfind("._", 0) != 0) {
                     auto canonical = fs::weakly_canonical(entry.path(), ec);
                     // A PICO-8 picture cart is name.p8.png: its title is the name.
                     std::string title =
                         std::string(info.id) == "arcade" ? arcade_set->second.title : entry.path().stem().string();
-                    if (title.size() > 3 && lower(title.substr(title.size() - 3)) == ".p8")
+                    if (title.size() > 3 && lower(title.substr(title.size() - 3)) == ".p8") {
                         title.resize(title.size() - 3);
-                    if (!ec) unique[canonical.string()] = {title, canonical, false, info.id};
+                    }
+                    if (!ec) {
+                        unique[canonical.string()] = {title, canonical, false, info.id};
+                    }
                 }
             }
             ec.clear();
             it.increment(ec);
-            if (ec) break;
+            if (ec) {
+                break;
+            }
         }
     }
     // A game on several discs or disks is its .m3u: the files it lists are not games of their own.
     for (const auto& [path, game] : std::map<std::string, Game>(unique)) {
-        if (lower(game.path.extension().string()) != ".m3u") continue;
+        if (lower(game.path.extension().string()) != ".m3u") {
+            continue;
+        }
         std::ifstream list(game.path);
         for (std::string line; std::getline(list, line);) {
-            while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) line.pop_back();
-            if (line.empty() || line[0] == '#') continue;
+            while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) {
+                line.pop_back();
+            }
+            if (line.empty() || line[0] == '#') {
+                continue;
+            }
             std::error_code ec;
             const auto listed = fs::weakly_canonical(game.path.parent_path() / line.substr(0, line.find('|')), ec);
-            if (!ec && listed != game.path) unique.erase(listed.string());
+            if (!ec && listed != game.path) {
+                unique.erase(listed.string());
+            }
         }
     }
     // A disc is its .cue: its tracks (a Mega-CD's .bin, on the Mega Drive's shelf) are not games of their own.
     for (const auto& [path, game] : std::map<std::string, Game>(unique)) {
-        if (lower(game.path.extension().string()) != ".cue") continue;
+        if (lower(game.path.extension().string()) != ".cue") {
+            continue;
+        }
         std::ifstream sheet(game.path);
         for (std::string line; std::getline(sheet, line);) {
             // FILE "Track 01.bin" BINARY, or unquoted: FILE track01.bin BINARY
-            while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) line.pop_back();
+            while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) {
+                line.pop_back();
+            }
             const auto at = line.find("FILE ");
-            if (at == std::string::npos) continue;
+            if (at == std::string::npos) {
+                continue;
+            }
             std::string name = line.substr(at + 5);
-            while (!name.empty() && name.front() == ' ') name.erase(0, 1);
+            while (!name.empty() && name.front() == ' ') {
+                name.erase(0, 1);
+            }
             if (!name.empty() && name.front() == '"') {
                 const auto close = name.find('"', 1);
-                if (close == std::string::npos) continue;
+                if (close == std::string::npos) {
+                    continue;
+                }
                 name = name.substr(1, close - 1);
             } else if (const auto space = name.rfind(' '); space != std::string::npos) {
                 name = name.substr(0, space);
             }
-            if (name.empty()) continue;
+            if (name.empty()) {
+                continue;
+            }
             std::error_code ec;
             const auto track = fs::weakly_canonical(game.path.parent_path() / name, ec);
-            if (!ec && track != game.path) unique.erase(track.string());
+            if (!ec && track != game.path) {
+                unique.erase(track.string());
+            }
         }
     }
     std::vector<Game> games;
-    for (const auto& pair : unique) games.push_back(pair.second);
+    for (const auto& pair : unique) {
+        games.push_back(pair.second);
+    }
     std::sort(games.begin(), games.end(), [](const Game& a, const Game& b) {
         auto at = lower(a.title), bt = lower(b.title);
         return at == bt ? a.path.string() < b.path.string() : at < bt;
     });
     return games;
 }
+
 struct Model {
     std::vector<Game> games;
     size_t selected = 0;
     unsigned core = dscore_core;
+
     void move(int delta) {
-        if (games.empty()) return;
+        if (games.empty()) {
+            return;
+        }
         auto n = static_cast<long>(games.size());
         selected = static_cast<size_t>((static_cast<long>(selected) + delta % n + n) % n);
     }
+
     void next_core() {
-        do core = (core + 1) % core_count;
-        while (!core_offered(core));
+        do {
+            core = (core + 1) % core_count;
+        } while (!core_offered(core));
     }
 };
+
 struct Color {
     unsigned char r, g, b;
 };
+
 using Theme = std::map<std::string, Color>;
+
 inline Theme default_theme() {
     return {{"background", {242, 245, 247}}, {"panel", {255, 255, 255}},     {"ink", {45, 57, 68}},
             {"muted", {94, 108, 120}},       {"accent", {35, 110, 174}},     {"line", {191, 204, 215}},
             {"slot", {221, 230, 237}},       {"on_accent", {255, 255, 255}}, {"focus", {224, 240, 252}}};
 }
+
 inline Theme default_dark_theme() {
     return {{"background", {12, 17, 26}}, {"panel", {23, 32, 46}},    {"ink", {233, 244, 255}},
             {"muted", {145, 167, 190}},   {"accent", {78, 187, 255}}, {"line", {45, 67, 90}},
             {"slot", {17, 26, 39}},       {"on_accent", {7, 21, 36}}, {"focus", {26, 61, 89}}};
 }
+
 inline Theme load_theme(const fs::path& path, Theme t = default_theme()) {
-    if (path.empty()) return t;
+    if (path.empty()) {
+        return t;
+    }
     std::ifstream f(path);
-    if (!f) throw std::runtime_error("Cannot read theme: " + path.string());
+    if (!f) {
+        throw std::runtime_error("Cannot read theme: " + path.string());
+    }
     std::string line;
     bool schema = false;
     while (std::getline(f, line)) {
-        if (!line.empty() && line.back() == '\r') line.pop_back();
-        if (line.empty() || line[0] == '#') continue;
+        if (!line.empty() && line.back() == '\r') {
+            line.pop_back();
+        }
+        if (line.empty() || line[0] == '#') {
+            continue;
+        }
         const auto p = line.find('=');
-        if (p == std::string::npos) throw std::runtime_error("Theme line lacks =");
+        if (p == std::string::npos) {
+            throw std::runtime_error("Theme line lacks =");
+        }
         const auto key = line.substr(0, p), value = line.substr(p + 1);
         if (key == "schema") {
-            if (value != "1") throw std::runtime_error("Unsupported theme schema");
+            if (value != "1") {
+                throw std::runtime_error("Unsupported theme schema");
+            }
             schema = true;
             continue;
         }
         if (key == "mode") {
-            if (value != "light" && value != "dark") throw std::runtime_error("Invalid colour mode");
+            if (value != "light" && value != "dark") {
+                throw std::runtime_error("Invalid colour mode");
+            }
             continue;
         }
         if (!t.count(key) || value.size() != 6 ||
-            value.find_first_not_of("0123456789abcdefABCDEF") != std::string::npos)
+            value.find_first_not_of("0123456789abcdefABCDEF") != std::string::npos) {
             throw std::runtime_error("Invalid theme field: " + key);
+        }
         const auto rgb = std::stoul(value, nullptr, 16);
         t[key] = {static_cast<unsigned char>(rgb >> 16), static_cast<unsigned char>(rgb >> 8),
                   static_cast<unsigned char>(rgb)};
     }
-    if (!schema) throw std::runtime_error("Theme schema is missing");
+    if (!schema) {
+        throw std::runtime_error("Theme schema is missing");
+    }
     return t;
 }
 }

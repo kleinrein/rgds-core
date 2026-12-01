@@ -27,10 +27,14 @@ inline NetworkProbe probe_network(const std::string& proc = "/proc/net/wireless"
     std::string line;
     while (std::getline(wireless, line)) {
         auto colon = line.find(':');
-        if (colon == std::string::npos) continue;
+        if (colon == std::string::npos) {
+            continue;
+        }
         auto name = line.substr(0, colon);
         name.erase(0, name.find_first_not_of(' '));
-        if (name.empty() || name.rfind("p2p", 0) == 0) continue;
+        if (name.empty() || name.rfind("p2p", 0) == 0) {
+            continue;
+        }
         std::istringstream fields(line.substr(colon + 1));
         std::string status;
         double link = 0;
@@ -42,7 +46,9 @@ inline NetworkProbe probe_network(const std::string& proc = "/proc/net/wireless"
     ifaddrs* list = nullptr;
     if (getifaddrs(&list) == 0) {
         for (auto* item = list; item; item = item->ifa_next) {
-            if (!item->ifa_name || (item->ifa_flags & IFF_LOOPBACK)) continue;
+            if (!item->ifa_name || (item->ifa_flags & IFF_LOOPBACK)) {
+                continue;
+            }
             result.signature += std::string(item->ifa_name) + ((item->ifa_flags & IFF_RUNNING) ? "+" : "-");
             if (item->ifa_addr && item->ifa_addr->sa_family == AF_INET) {
                 char text[INET_ADDRSTRLEN]{};

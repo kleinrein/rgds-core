@@ -17,11 +17,15 @@ constexpr int filter_rail_x = 572;
 constexpr int slider_players = 0, slider_year = 1;
 } // namespace
 
-bool App::filter_sheet_active() const { return filter_sheet_open && settings.page == Page::Library; }
+bool App::filter_sheet_active() const {
+    return filter_sheet_open && settings.page == Page::Library;
+}
 
 void App::open_filter_sheet(bool to_filters) {
     // Counts are read again each time, so a fetch that just finished shows up.
-    if (library_ready) facet_index.request(o.data, view_source(0)); // the shown system, not every system
+    if (library_ready) {
+        facet_index.request(o.data, view_source(0)); // the shown system, not every system
+    }
     filter_sheet_open = true;
     filter_opened_at = s.GetTicks();
     filter_motion.stop();
@@ -65,7 +69,9 @@ void App::filter_tile(int tile) {
 }
 
 void App::reset_filters() {
-    if (!discovery_filter && !discovery_facets.any()) return;
+    if (!discovery_filter && !discovery_facets.any()) {
+        return;
+    }
     discovery_filter = 0;
     discovery_facets = {};
     library_view(preferences.view);
@@ -76,11 +82,15 @@ void App::reset_filters() {
 void App::facet_picker(int facet) {
     const auto& spec = facet_rows().at(size_t(facet));
     const auto values = facet_index.values(spec.name, spec.by_count);
-    if (values.empty()) return;
+    if (values.empty()) {
+        return;
+    }
     std::vector<std::string> names = {"Any"}, choices = {""};
     int selected = 0;
     for (const auto& [value, count] : values) {
-        if (value == discovery_facets.*spec.field) selected = int(names.size());
+        if (value == discovery_facets.*spec.field) {
+            selected = int(names.size());
+        }
         names.push_back(value + " (" + std::to_string(count) + ")");
         choices.push_back(value);
     }
@@ -93,7 +103,9 @@ void App::facet_picker(int facet) {
 // What a slider spans (the library's own extent, so every stop is reachable) and where its handles are now.
 bool App::filter_slider(int slider, FilterSlider& out) const {
     const auto& histogram = slider == slider_players ? facet_index.players() : facet_index.years();
-    if (histogram.size() < 2) return false; // one stop: nothing to slide
+    if (histogram.size() < 2) {
+        return false; // one stop: nothing to slide
+    }
     out.histogram = &histogram;
     out.low_bound = histogram.begin()->first;
     out.high_bound = histogram.rbegin()->first;
@@ -101,14 +113,18 @@ bool App::filter_slider(int slider, FilterSlider& out) const {
               high = slider == slider_players ? discovery_facets.players_high : discovery_facets.year_high;
     out.low = low > 0 ? std::clamp(low, out.low_bound, out.high_bound) : out.low_bound;
     out.high = high > 0 ? std::clamp(high, out.low_bound, out.high_bound) : out.high_bound;
-    if (out.low > out.high) out.low = out.high;
+    if (out.low > out.high) {
+        out.low = out.high;
+    }
     return true;
 }
 
 // Store a range; the full extent is stored as "not narrowed".
 void App::filter_slider_set(int slider, int low, int high) {
     FilterSlider span;
-    if (!filter_slider(slider, span)) return;
+    if (!filter_slider(slider, span)) {
+        return;
+    }
     low = std::clamp(low, span.low_bound, span.high_bound);
     high = std::clamp(high, low, span.high_bound);
     const bool full = low == span.low_bound && high == span.high_bound;
@@ -118,11 +134,18 @@ void App::filter_slider_set(int slider, int low, int high) {
 
 void App::filter_slider_move(int slider, int thumb, int delta) {
     FilterSlider span;
-    if (!filter_slider(slider, span)) return;
+    if (!filter_slider(slider, span)) {
+        return;
+    }
     const int before_low = span.low, before_high = span.high;
-    if (thumb == 0) span.low = std::clamp(span.low + delta, span.low_bound, span.high);
-    else span.high = std::clamp(span.high + delta, span.low, span.high_bound);
-    if (span.low == before_low && span.high == before_high) return;
+    if (thumb == 0) {
+        span.low = std::clamp(span.low + delta, span.low_bound, span.high);
+    } else {
+        span.high = std::clamp(span.high + delta, span.low, span.high_bound);
+    }
+    if (span.low == before_low && span.high == before_high) {
+        return;
+    }
     filter_slider_set(slider, span.low, span.high);
     library_view(preferences.view);
     dirty = true;
@@ -146,6 +169,7 @@ App::FilterLayout App::filter_layout() {
                                  // index
         size_t limit;            // chips before "More…" (0: all)
     };
+
     static const std::vector<Spec> specs = {{"Collection", {-4}, 0}, {"System", {-7}, 0},   {"Browser layout", {-5}, 0},
                                             {"Search", {-6}, 0},     {"Played", {-1}, 0},   {"Genre", {0}, 10},
                                             {"Players", {-2}, 0},    {"Released", {-3}, 0}, {"Rating", {3}, 0},
@@ -158,7 +182,9 @@ App::FilterLayout App::filter_layout() {
         for (int facet : spec.facets) {
             if (facet == -2 || facet == -3) {
                 FilterSlider span;
-                if (!filter_slider(facet == -2 ? slider_players : slider_year, span)) continue;
+                if (!filter_slider(facet == -2 ? slider_players : slider_year, span)) {
+                    continue;
+                }
                 FilterChip item;
                 item.slider = facet == -2 ? slider_players : slider_year;
                 chips.push_back(std::move(item));
@@ -167,12 +193,18 @@ App::FilterLayout App::filter_layout() {
             if (facet == -7) {
                 // Every game in one list: a chip per system narrows it, and the Systems page (Ports, Homebrew) is
                 // one more chip away.
-                if (!games_all_view()) continue;
+                if (!games_all_view()) {
+                    continue;
+                }
                 std::map<std::string, int> counts;
-                for (const auto& game : all_games) counts[game.system]++;
+                for (const auto& game : all_games) {
+                    counts[game.system]++;
+                }
                 for (const auto& info : systems()) {
                     const auto found = counts.find(info.id);
-                    if (found == counts.end()) continue;
+                    if (found == counts.end()) {
+                        continue;
+                    }
                     FilterChip chip;
                     chip.facet = -2;
                     chip.value = info.id;
@@ -226,7 +258,9 @@ App::FilterLayout App::filter_layout() {
             size_t shown = 0;
             bool chosen_shown = chosen.empty();
             for (const auto& [value, count] : values) {
-                if (spec.limit && shown >= spec.limit) break;
+                if (spec.limit && shown >= spec.limit) {
+                    break;
+                }
                 FilterChip chip;
                 chip.facet = facet;
                 chip.value = value;
@@ -254,8 +288,12 @@ App::FilterLayout App::filter_layout() {
                 chips.push_back(std::move(chip));
             }
         }
-        if (chips.empty()) continue;
-        if (y > 0) y += filter_section_gap;
+        if (chips.empty()) {
+            continue;
+        }
+        if (y > 0) {
+            y += filter_section_gap;
+        }
         layout.titles.push_back({locale.text(spec.title), y});
         const int title_y = y;
         y += filter_title_height;
@@ -298,8 +336,12 @@ void App::filter_scroll_to_focus(const FilterLayout& layout) {
         const auto& chip = layout.chips[size_t(std::clamp(filter_focus, 0, int(layout.chips.size()) - 1))];
         // The first row of a section brings its title along.
         const int top = chip.box.y <= chip.title_y + filter_title_height ? chip.title_y : chip.box.y;
-        if (top < filter_scroll) filter_scroll = top;
-        if (chip.box.y + chip.box.h > filter_scroll + view) filter_scroll = chip.box.y + chip.box.h - view + 6;
+        if (top < filter_scroll) {
+            filter_scroll = top;
+        }
+        if (chip.box.y + chip.box.h > filter_scroll + view) {
+            filter_scroll = chip.box.y + chip.box.h - view + 6;
+        }
     }
     filter_scroll = std::clamp(filter_scroll, 0, max);
 }
@@ -347,22 +389,29 @@ void App::filter_sheet_key(int code) {
     const int count = int(layout.chips.size());
     filter_focus = std::clamp(filter_focus, 0, std::max(0, count - 1));
     const FilterChip* focused = count ? &layout.chips[size_t(filter_focus)] : nullptr;
-    if (code == 3) filter_sheet_open = false;
-    else if (code == 4) {
+    if (code == 3) {
+        filter_sheet_open = false;
+    } else if (code == 4) {
         filter_sheet_open = false;
         apply_discovery();
-    } else if (code == 11) reset_filters();
-    else if (code == 15 || code == 16) {
+    } else if (code == 11) {
+        reset_filters();
+    } else if (code == 15 || code == 16) {
         filter_sheet_open = false;
-        if (code == 15) jump_to_letter();
-        else quick_search();
+        if (code == 15) {
+            jump_to_letter();
+        } else {
+            quick_search();
+        }
         return;
     } else if (count == 0) {
-    } else if (code == 2) filter_activate(*focused);
-    else if ((code == 0 || code == 1) && focused->slider >= 0)
+    } else if (code == 2) {
+        filter_activate(*focused);
+    } else if ((code == 0 || code == 1) && focused->slider >= 0) {
         filter_slider_move(focused->slider, filter_thumb, code == 0 ? -1 : 1);
-    else if (code == 0 || code == 1) filter_focus = std::clamp(filter_focus + (code == 0 ? -1 : 1), 0, count - 1);
-    else if (code == 8 || code == 9) {
+    } else if (code == 0 || code == 1) {
+        filter_focus = std::clamp(filter_focus + (code == 0 ? -1 : 1), 0, count - 1);
+    } else if (code == 8 || code == 9) {
         // The nearest chip, by its middle, on the next row up or down.
         const auto& from = *focused;
         const int middle = from.box.x + from.box.w / 2;
@@ -370,7 +419,9 @@ void App::filter_sheet_key(int code) {
         for (int i = 0; i < count; i++) {
             const auto& chip = layout.chips[size_t(i)];
             const bool beyond = code == 9 ? chip.box.y > from.box.y : chip.box.y < from.box.y;
-            if (!beyond) continue;
+            if (!beyond) {
+                continue;
+            }
             const int distance = std::abs(chip.box.x + chip.box.w / 2 - middle);
             const bool nearer_row = best < 0 || (code == 9 ? chip.box.y < best_row : chip.box.y > best_row);
             if (nearer_row || (chip.box.y == best_row && distance < best_distance)) {
@@ -379,36 +430,50 @@ void App::filter_sheet_key(int code) {
                 best_distance = distance;
             }
         }
-        if (best >= 0) filter_focus = best;
+        if (best >= 0) {
+            filter_focus = best;
+        }
     } else if (code == 13 || code == 14) {
         // L and R jump between sections.
         const int section = focused->section + (code == 13 ? -1 : 1);
-        for (int i = 0; i < count; i++)
+        for (int i = 0; i < count; i++) {
             if (layout.chips[size_t(i)].section == section) {
                 filter_focus = i;
                 break;
             }
+        }
     }
     filter_scroll_to_focus(layout);
     dirty = true;
 }
 
 // The slider's track, in screen x: handles sit on the stops of the span.
-static int filter_track_left() { return filter_inner_x + filter_track_inset; }
-static int filter_track_width() { return filter_inner_width - 2 * filter_track_inset; }
+static int filter_track_left() {
+    return filter_inner_x + filter_track_inset;
+}
+
+static int filter_track_width() {
+    return filter_inner_width - 2 * filter_track_inset;
+}
 
 // A touch that lands on a slider takes the nearest handle but waits to see what the finger does: a mostly vertical
 // swipe scrolls the sheet (it starts on a slider as often as not), a sideways one drags the handle, and a tap jumps the
 // handle to the stop under the finger.
 bool App::filter_slider_press(int x, int y) {
-    if (y < filter_top || y >= filter_bottom || x >= filter_rail_x) return false;
+    if (y < filter_top || y >= filter_bottom || x >= filter_rail_x) {
+        return false;
+    }
     auto layout = filter_layout();
     const int cy = y - filter_top + filter_scroll;
     for (int i = 0; i < int(layout.chips.size()); i++) {
         const auto& item = layout.chips[size_t(i)];
-        if (item.slider < 0 || cy < item.box.y - 6 || cy >= item.box.y + item.box.h + 6) continue;
+        if (item.slider < 0 || cy < item.box.y - 6 || cy >= item.box.y + item.box.h + 6) {
+            continue;
+        }
         FilterSlider span;
-        if (!filter_slider(item.slider, span)) return false;
+        if (!filter_slider(item.slider, span)) {
+            return false;
+        }
         const int stops = std::max(1, span.high_bound - span.low_bound);
         const int value = std::clamp(span.low_bound + int(std::lround(double(x - filter_track_left()) * stops /
                                                                       std::max(1, filter_track_width()))),
@@ -432,7 +497,9 @@ bool App::filter_slider_press(int x, int y) {
 
 void App::filter_slider_drag(int x) {
     FilterSlider span;
-    if (filter_drag < 0 || !filter_slider(filter_drag, span)) return;
+    if (filter_drag < 0 || !filter_slider(filter_drag, span)) {
+        return;
+    }
     const int stops = span.high_bound - span.low_bound;
     const int value = std::clamp(span.low_bound + int(std::lround(double(x + filter_slider_grab - filter_track_left()) *
                                                                   stops / std::max(1, filter_track_width()))),
@@ -440,7 +507,9 @@ void App::filter_slider_drag(int x) {
     const int before = filter_thumb == 0 ? span.low : span.high;
     filter_slider_move(filter_drag, filter_thumb, value - before);
     FilterSlider after;
-    if (filter_slider(filter_drag, after) && (filter_thumb == 0 ? after.low : after.high) != before) haptic_detent();
+    if (filter_slider(filter_drag, after) && (filter_thumb == 0 ? after.low : after.high) != before) {
+        haptic_detent();
+    }
 }
 
 // The scrollbar's thumb height and the scroll range, sized as in the other lists.
@@ -452,11 +521,15 @@ void App::filter_rail_metrics(const FilterLayout& layout, int& thumb, int& max) 
 
 // A finger on the scrollbar: it grabs the thumb where it lands (the middle when it lands beside it) and drags it.
 bool App::filter_rail_press(int x, int y) {
-    if (x < filter_rail_x || y < filter_top || y >= filter_bottom) return false;
+    if (x < filter_rail_x || y < filter_top || y >= filter_bottom) {
+        return false;
+    }
     const auto layout = filter_layout();
     int thumb = 0, max = 0;
     filter_rail_metrics(layout, thumb, max);
-    if (max <= 0) return false;
+    if (max <= 0) {
+        return false;
+    }
     // The thumb places the content directly: no finger drag to release later, or the rows kept the press's
     // offset while the thumb moved on.
     filter_motion.stop();
@@ -505,7 +578,9 @@ void App::filter_sheet_touch(int x, int y) {
     for (int i = 0; i < int(layout.chips.size()); i++) {
         const auto& item = layout.chips[size_t(i)];
         const auto& box = item.box;
-        if (item.slider >= 0) continue; // sliders answer to the press, not the tap
+        if (item.slider >= 0) {
+            continue; // sliders answer to the press, not the tap
+        }
         if (cx >= box.x - 4 && cx < box.x + box.w + 4 && cy >= box.y - 4 && cy < box.y + box.h + 4 && y >= filter_top &&
             y < filter_bottom) {
             filter_focus = i;
@@ -521,8 +596,9 @@ void App::filter_sheet_touch(int x, int y) {
 void App::filter_draw_tile(SDL_Renderer* r, const FilterChip& item, int x, int top, bool focused) {
     const auto& box = item.box;
     alpha_round(r, x, top + 3, box.w, box.h, 10, shadow_colour(), preferences.dark ? 70 : 22);
-    if (focused)
+    if (focused) {
         alpha_round(r, x - 3, top - 3, box.w + 6, box.h + 6, 13, theme.at("accent"), preferences.dark ? 120 : 70);
+    }
     round_rect(r, x, top, box.w, box.h, 10, item.selected || focused ? "accent" : "line");
     glossy_pill(r, x + 2, top + 2, box.w - 4, box.h - 4, 8, theme.at("panel"));
     const int chip = std::min(34, box.h - 14);
@@ -539,13 +615,17 @@ void App::filter_draw_tile(SDL_Renderer* r, const FilterChip& item, int x, int t
         check_mark(r, x + box.w - 18, top + box.h / 2, theme.at("on_accent"));
     }
     const std::string hotkey = item.tile == 6 ? "L2" : item.tile == 7 ? "R2" : "";
-    if (!hotkey.empty()) key_badge(r, x + box.w - 8 - key_badge_width(hotkey), top, hotkey);
+    if (!hotkey.empty()) {
+        key_badge(r, x + box.w - 8 - key_badge_width(hotkey), top, hotkey);
+    }
 }
 
 // One slider: the caption, a histogram of the library over its span, the track and the two handles.
 void App::filter_draw_slider(SDL_Renderer* r, const FilterChip& item, int top, bool focused) {
     FilterSlider span;
-    if (!filter_slider(item.slider, span)) return;
+    if (!filter_slider(item.slider, span)) {
+        return;
+    }
     const int left = filter_track_left(), width = filter_track_width();
     const Color accent = theme.at("accent"), panel = theme.at("panel");
     if (focused) {
@@ -561,7 +641,9 @@ void App::filter_draw_slider(SDL_Renderer* r, const FilterChip& item, int top, b
     // The histogram: one bar per stop, the chosen ones lit.
     const int stops = span.high_bound - span.low_bound, bars_top = top + 30, bars_height = 34;
     int peak = 1;
-    for (const auto& [value, games] : *span.histogram) peak = std::max(peak, games);
+    for (const auto& [value, games] : *span.histogram) {
+        peak = std::max(peak, games);
+    }
     const int pitch = stops > 0 ? width / stops : width;
     const int bar = std::clamp(pitch - (stops > 12 ? 2 : 10), 3, 30);
     for (int value = span.low_bound; value <= span.high_bound; value++) {
@@ -583,10 +665,14 @@ void App::filter_draw_slider(SDL_Renderer* r, const FilterChip& item, int top, b
     for (int thumb = 0; thumb < 2; thumb++) {
         const int cx = thumb == 0 ? low_x : high_x, cy = track_y;
         const bool active = focused && filter_thumb == thumb;
-        if (active) alpha_round(r, cx - 17, cy - 17, 34, 34, 17, accent, 70);
+        if (active) {
+            alpha_round(r, cx - 17, cy - 17, 34, 34, 17, accent, 70);
+        }
         fill_round(r, cx - 12, cy - 12, 24, 24, 12, accent);
         fill_round(r, cx - 9, cy - 9, 18, 18, 9, active ? accent : panel);
-        if (active) fill_round(r, cx - 4, cy - 4, 8, 8, 4, theme.at("on_accent"));
+        if (active) {
+            fill_round(r, cx - 4, cy - 4, 8, 8, 4, theme.at("on_accent"));
+        }
     }
     // Under the track: every stop when there are few (players), otherwise the two ends.
     auto stop_text = [&](int value) {
@@ -613,9 +699,8 @@ void App::filter_sheet_render(SDL_Renderer* r, int y) {
     settings_header(r, y, "Filter", 300);
     // The result so far, top right; with nothing narrowed, the games of the system being browsed.
     const size_t scope_count =
-        discovery_active()
-            ? 0
-            : view_source(0).size() - (preferences.show_systems && shown_system == "ports" && port_entry ? 1 : 0);
+        discovery_active() ? 0
+                           : view_source(0).size() - (preferences.show_systems && pinned_entry(shown_system) ? 1 : 0);
     std::string count_text = collection_loading ? locale.text("Finding games…")
                              : discovery_active()
                                  ? locale.text(std::to_string(model.games.size()) +
@@ -630,24 +715,30 @@ void App::filter_sheet_render(SDL_Renderer* r, int y) {
     const int count = int(layout.chips.size());
     filter_focus = std::clamp(filter_focus, 0, std::max(0, count - 1));
     if (filter_pin) {
-        for (const auto& chip : layout.chips)
+        for (const auto& chip : layout.chips) {
             if (chip.tile < 0) {
                 filter_scroll = chip.title_y;
                 break;
             }
-        if (!layout.loading) filter_pin = false;
+        }
+        if (!layout.loading) {
+            filter_pin = false;
+        }
     }
     filter_scroll = std::clamp(filter_scroll, 0, std::max(0, layout.height - view));
 
     SDL_Rect clip{26, y + filter_top - 4, filter_rail_x - 28, view + 8};
     s.RenderSetClipRect(r, &clip);
-    for (const auto& title : layout.titles)
+    for (const auto& title : layout.titles) {
         raw_label(r, title.text, filter_inner_x, y + filter_top + title.y - filter_scroll - filter_shift() + 2, 14,
                   "muted", 400);
+    }
     for (int i = 0; i < count; i++) {
         const auto& chip = layout.chips[size_t(i)];
         const int x = filter_inner_x + chip.box.x, top = y + filter_top + chip.box.y - filter_scroll - filter_shift();
-        if (top + chip.box.h < y + filter_top - 12 || top > y + filter_bottom + 12) continue;
+        if (top + chip.box.h < y + filter_top - 12 || top > y + filter_bottom + 12) {
+            continue;
+        }
         const bool focused = i == filter_focus;
         if (chip.slider >= 0) {
             filter_draw_slider(r, chip, top, focused);
@@ -661,8 +752,9 @@ void App::filter_sheet_render(SDL_Renderer* r, int y) {
             round_rect(r, x - 3, top - 3, chip.box.w + 6, chip.box.h + 6, chip.box.h / 2 + 3, "accent");
             round_rect(r, x - 1, top - 1, chip.box.w + 2, chip.box.h + 2, chip.box.h / 2 + 1, "panel");
         }
-        if (chip.selected) fill_round(r, x, top, chip.box.w, chip.box.h, chip.box.h / 2, theme.at("accent"));
-        else {
+        if (chip.selected) {
+            fill_round(r, x, top, chip.box.w, chip.box.h, chip.box.h / 2, theme.at("accent"));
+        } else {
             round_rect(r, x, top, chip.box.w, chip.box.h, chip.box.h / 2, "line");
             round_rect(r, x + 1, top + 1, chip.box.w - 2, chip.box.h - 2, chip.box.h / 2 - 1, "slot");
         }
@@ -684,9 +776,10 @@ void App::filter_sheet_render(SDL_Renderer* r, int y) {
     s.RenderSetClipRect(r, nullptr);
     int thumb = 0, max = 0;
     filter_rail_metrics(layout, thumb, max);
-    if (max > 0)
+    if (max > 0) {
         draw_scrollbar(r, filter_rail_x, y + filter_top, view, thumb, filter_scroll * (view - thumb) / max, filter_rail,
                        scroll_hover);
+    }
 
     // Footer: Back, what the keys do, Done.
     rect(r, 0, y + 424, 640, 56, "background");

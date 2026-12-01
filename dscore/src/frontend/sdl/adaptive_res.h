@@ -18,7 +18,12 @@ namespace ds::sdl {
 
 class AdaptiveRes {
 public:
-  enum class Event { None, Hold, Release, ReleaseNoGain };
+  enum class Event {
+    None,
+    Hold,
+    Release,
+    ReleaseNoGain
+  };
   static constexpr unsigned kWindow = 30, kOverLimit = 6, kProbeWindow = 10, kProbeOver = 3;
   static constexpr double kFirstHoldMs = 2000, kMaxHoldMs = 32000, kRelapseMs = 3000, kCleanMs = 60000,
                           kNoGainMs = 60000, kNoGainAgainMs = 300000, kGpuWaitMs = 2;
@@ -28,7 +33,9 @@ public:
   Event frame(double now_ms, double work_ms, double budget_ms, double gpu_wait_ms) {
     Event event = Event::None;
     ++window_;
-    if (work_ms > budget_ms * 0.97) ++over_;
+    if (work_ms > budget_ms * 0.97) {
+      ++over_;
+    }
     gpu_wait_ += gpu_wait_ms;
     window_work_ += work_ms;
     if (hold_) {
@@ -48,13 +55,17 @@ public:
         no_gain_ = true;
         probing_ = false;
         event = Event::ReleaseNoGain;
-      } else event = Event::Release;
+      } else {
+        event = Event::Release;
+      }
     }
     // Right after a return, a short window decides; otherwise a full one.
     const unsigned span = probing_ ? kProbeWindow : kWindow, limit = probing_ ? kProbeOver : kOverLimit;
     if (window_ >= span) {
       if (!hold_ && over_ >= limit && gpu_wait_ >= kGpuWaitMs * window_ && now_ms >= quiet_until_) {
-        if (now_ms - released_ < kRelapseMs) hold_ms_ = std::min(kMaxHoldMs, hold_ms_ * 2);
+        if (now_ms - released_ < kRelapseMs) {
+          hold_ms_ = std::min(kMaxHoldMs, hold_ms_ * 2);
+        }
         hires_avg_ = window_work_ / window_; // the frames that asked for help: what the hold must beat
         hold_ = true;
         until_ = now_ms + hold_ms_;
@@ -65,15 +76,21 @@ public:
       }
       probing_ = false;
       if (!hold_ && over_ == 0) {
-        if (clean_from_ < 0) clean_from_ = now_ms;
-        else if (now_ms - clean_from_ > kCleanMs) hold_ms_ = kFirstHoldMs;
-      } else clean_from_ = -1;
+        if (clean_from_ < 0) {
+          clean_from_ = now_ms;
+        } else if (now_ms - clean_from_ > kCleanMs) {
+          hold_ms_ = kFirstHoldMs;
+        }
+      } else {
+        clean_from_ = -1;
+      }
       window_ = over_ = 0;
       gpu_wait_ = 0;
       window_work_ = 0;
     }
     return event;
   }
+
   // High resolution is off or fast forward runs: no budget to keep. True if a hold was cut short.
   bool pause() {
     const bool was = hold_;
@@ -86,9 +103,13 @@ public:
   }
 
   bool holding() const { return hold_; }
+
   double hold_ms() const { return hold_ms_; }
+
   unsigned last_over() const { return last_over_; }
+
   double hires_avg() const { return hires_avg_; }
+
   double hold_avg() const { return hold_avg_; }
 
 private:

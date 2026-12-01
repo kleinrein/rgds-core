@@ -1,6 +1,7 @@
 """Nearby in the preview launcher, beside a second helper ("Kari") on loopback: the two are already friends, Kari
 plays a game, and the launcher's report shows her nearby, doing that; Kari's wave reaches the launcher, and the
-launcher's helper hears it."""
+launcher's helper hears it. Befriending both ways: picked by Kari (the request card), and picking her from the
+Control Center's Nearby sheet."""
 import json
 import os
 from pathlib import Path
@@ -38,9 +39,8 @@ class NearbyUITests(unittest.TestCase):
         (self.root / "roms").mkdir()
         mine, my_presence = identity(self.data / "nearby")
         kari, kari_presence = identity(self.root / "kari")
-        (self.data / "nearby/friends.tsv").write_text(
-            "%s\t%s\t9\t2026-11-29\tKari\n" % (kari.hex(), kari_presence.hex())
-        )
+        (self.data /
+         "nearby/friends.tsv").write_text("%s\t%s\t9\t2026-11-29\tKari\n" % (kari.hex(), kari_presence.hex()))
         (self.root / "kari/friends.tsv").write_text("%s\t%s\t3\t2026-11-29\tOla\n" % (mine.hex(), my_presence.hex()))
         self.mine, self.kari = mine, kari
 
@@ -84,6 +84,141 @@ class NearbyUITests(unittest.TestCase):
         self.assertEqual(report["running"], 1, report)
         self.assertEqual(report["visibility"], 1, report)  # on, for friends, by default
         self.assertEqual((report["here"], report["friends"], report["doing"]), (1, 1, "game"), report)
+
+    def launch(self, port, kari_port, script, seconds):
+        (self.root / "input.txt").write_text(script)
+        return subprocess.Popen(
+            [
+                str(BINARY), "--preview", "--home", "--data",
+                str(self.data), "--preferences",
+                str(self.root / "preferences.ini"), "--state",
+                str(self.state), "--input-script",
+                str(self.root / "input.txt"), "--cache-report",
+                str(self.root / "report.json"), "--rom-dir",
+                str(self.root / "roms"), "--seconds",
+                str(seconds)
+            ],
+            cwd=ROOT,
+            env=dict(
+                os.environ,
+                SDL_VIDEODRIVER="dummy",
+                SDL_AUDIODRIVER="dummy",
+                RGDS_NEARBY_ARGS="--port %d --pictochat-port 0 --bind 127.0.0.1 --targets 127.0.0.1:%d" %
+                (port, kari_port)
+            ),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True
+        )
+
+    def strangers(self):
+        (self.data / "nearby/friends.tsv").unlink()
+        (self.root / "kari/friends.tsv").unlink()
+        port, kari_port = free_port(), free_port()
+        kari = Helper(str(self.root / "kari"), kari_port, port)
+        self.addCleanup(kari.close)
+        kari.wait_for("READY")
+        kari.command("ME\t9\t1\tKari")
+        return kari, port, kari_port
+
+    def finish(self, launcher):
+        output, _ = launcher.communicate(timeout=80)
+        self.assertEqual(launcher.returncode, 0, output)
+        report = json.loads((self.root / "report.json").read_text())["nearby"]
+        saved = (self.data / "nearby/friends.tsv").read_text().split("\t")
+        self.assertEqual((saved[0], saved[4].strip()), (self.kari.hex(), "Kari"), report)
+        self.assertEqual(report["friends"], 1, report)
+        return report
+
+    def test_kari_picks_us_and_one_press_on_the_request_card_makes_friends(self):
+        """Kari looks and picks this handheld, which was only on Home: its Nearby sheet comes down by itself with
+        "Kari wants to be friends", Befriend in focus. One A."""
+        kari, port, kari_port = self.strangers()
+        launcher = self.launch(port, kari_port, "6500 key Return\n", 10)
+        kari.command("LOOK")
+        row = kari.wait_for("FOUND\t" + self.mine.hex(), 12).split("\t")
+        self.assertEqual(row[4], "-")
+        kari.command("YES\t" + self.mine.hex())
+        made = kari.wait_for("FRIEND\t" + self.mine.hex(), 12)
+        self.assertTrue(made)
+        report = self.finish(launcher)
+        self.assertEqual(report["sheet"], 1, report)  # the sheet stays: Kari is in it, now as a friend
+
+    def test_we_pick_kari_from_the_nearby_sheet(self):
+        """The Nearby tile opens the sheet, which looks; Kari (only on her Home) answers and is listed; Down, A asks
+        her; her yes makes us friends."""
+        kari, port, kari_port = self.strangers()
+        # n opens the shade; the Nearby tile is the third in the second row of toggles.
+        launcher = self.launch(port, kari_port, "300 key n\n800 click 270 200\n4000 key Down\n4300 key Return\n", 10)
+        asked = kari.wait_for("ASKED\t" + self.mine.hex(), 15).split("\t")
+        self.assertEqual(len(asked[3]), 4)
+        kari.command("YES\t" + self.mine.hex())
+        kari.wait_for("FRIEND\t" + self.mine.hex(), 12)
+        report = self.finish(launcher)
+        self.assertEqual((report["sheet"], report["looking"]), (1, 1), report)
+
+    def test_join_starts_the_same_game_with_local_wireless_on(self):
+        """Kari plays Mario Kart DS with local wireless on and waits for a partner. Our copy has another file name;
+        Join on her row in the Nearby sheet finds it by its header and starts it in a session, for this launch only."""
+        kari, port, kari_port = self.friend_with_mario_kart()
+        kari.command("STATUS\tgame\tnds\tMario Kart DS\tAMCE-1A2B\t1")
+        # n opens the shade, the Nearby tile opens the sheet; Kari is its first row, with Join.
+        launcher = self.launch(port, kari_port, "300 key n\n800 click 270 200\n4500 key Down\n4800 key Return\n", 9)
+        self.started_together(launcher)
+
+    def friend_with_mario_kart(self):
+        """Friends already (setUp), local wireless allowed, and Mario Kart DS in our library under another file name."""
+        (self.data / "dev").mkdir(parents=True, exist_ok=True)
+        (self.data / "dev/local-wireless").write_text("")
+        header = bytearray(0x200)
+        header[0:12] = b"MARIOKARTDS\0"
+        header[0x0C:0x10] = b"AMCE"
+        header[0x15E:0x160] = (0x1A2B).to_bytes(2, "little")
+        (self.root / "roms/Mario Kart DS (USA).nds").write_bytes(bytes(header))
+        port, kari_port = free_port(), free_port()
+        kari = Helper(str(self.root / "kari"), kari_port, port)
+        self.addCleanup(kari.close)
+        kari.wait_for("READY")
+        kari.command("ME\t9\t1\tKari")
+        return kari, port, kari_port
+
+    def started_together(self, launcher):
+        output, _ = launcher.communicate(timeout=80)
+        self.assertEqual(launcher.returncode, 0, output)
+        report = json.loads((self.root / "report.json").read_text())
+        self.assertEqual((report["status"], report["first_game"]), ("PREVIEW: DSCore SELECTED", "Mario Kart DS (USA)"))
+        ticket = (self.data / "session/play-together.ini").read_text()
+        self.assertIn("Mario Kart DS (USA).nds", ticket)  # this launch only: no lasting setting
+        self.assertFalse([p for p in self.data.rglob("ds-input.ini") if "wireless=1" in p.read_text()])
+
+    def test_kari_asks_us_to_play_and_one_press_starts_it(self):
+        kari, port, kari_port = self.friend_with_mario_kart()
+        launcher = self.launch(port, kari_port, "6000 key Return\n", 9)
+        kari.wait_for("HERE\t" + self.mine.hex(), 20)
+        kari.command("PLAY\t%s\tinvite\tAMCE-1A2B\tMario Kart DS" % self.mine.hex())
+        self.assertEqual(kari.wait_for("PLAY\t", 12), "PLAY\t%s\tyes\tAMCE-1A2B\tMario Kart DS" % self.mine.hex())
+        self.started_together(launcher)
+
+    def test_a_game_we_do_not_have_is_answered_missing(self):
+        kari, port, kari_port = self.friend_with_mario_kart()
+        launcher = self.launch(port, kari_port, "", 7)
+        kari.wait_for("HERE\t" + self.mine.hex(), 20)
+        kari.command("PLAY\t%s\tinvite\tASME-0001\tSuper Mario 64 DS" % self.mine.hex())
+        self.assertEqual(
+            kari.wait_for("PLAY\t", 12), "PLAY\t%s\tmissing\tASME-0001\tSuper Mario 64 DS" % self.mine.hex()
+        )
+        launcher.communicate(timeout=80)
+
+    def test_we_ask_kari_from_her_row_and_her_yes_starts_it(self):
+        kari, port, kari_port = self.friend_with_mario_kart()
+        # The Nearby tile; Down to Kari's row, A on Play, A on the one game in the list.
+        launcher = self.launch(
+            port, kari_port, "300 key n\n800 click 270 200\n4500 key Down\n4800 key Return\n5600 key Return\n", 10
+        )
+        invite = kari.wait_for("PLAY\t", 15)
+        self.assertEqual(invite, "PLAY\t%s\tinvite\tAMCE-1A2B\tMario Kart DS" % self.mine.hex())
+        kari.command("PLAY\t%s\tyes\tAMCE-1A2B\tMario Kart DS" % self.mine.hex())
+        self.started_together(launcher)
 
 
 if __name__ == "__main__":

@@ -34,13 +34,17 @@ enum Button : uint32_t {
 struct Picture {
     const uint32_t* px = nullptr;
     int w = 0, h = 0, stride = 0; // stride in pixels
+
     uint32_t at(int x, int y) const { return px[static_cast<size_t>(y) * stride + x]; }
 };
 
 inline uint32_t rgb_to_px(uint32_t rgb) {
     return ((rgb >> 16) & 0xFF) | (rgb & 0xFF00) | ((rgb & 0xFF) << 16) | 0xFF000000u;
 }
-inline uint32_t px_to_rgb(uint32_t px) { return ((px & 0xFF) << 16) | (px & 0xFF00) | ((px >> 16) & 0xFF); }
+
+inline uint32_t px_to_rgb(uint32_t px) {
+    return ((px & 0xFF) << 16) | (px & 0xFF00) | ((px >> 16) & 0xFF);
+}
 
 // One cheat: its code text as libretro's cheat files (.cht) write it (GameShark, Game Genie, Action Replay,
 // "+" or spaces between the parts), switched on or off.
@@ -58,37 +62,57 @@ public:
     virtual const char* system() const = 0; // "gba", "gb", "gbc"
     virtual std::string game_code() const = 0;
     virtual std::string header_title() const = 0;
+
     // More names a profile may know the game by: a game that is a folder of files (ScummVM) by those files' names.
     virtual std::vector<std::string> other_codes() const { return {}; }
+
     // The game has quit by itself (ScummVM's Quit): nothing more will happen.
     virtual bool finished() const { return false; }
+
     // The core's own menu is over the game (ScummVM's, drawn at the game's size).
     virtual bool menu_over_game() const { return false; }
+
     virtual double frame_rate() const = 0;
 
     virtual void run_frame(uint32_t buttons) = 0;
+
     // The sticks for the next run_frame, -32768..32767 each, right and down
     // positive (libretro's convention). Only systems with a stick read them.
     virtual void set_sticks(int16_t lx, int16_t ly, int16_t rx, int16_t ry) { (void)lx, (void)ly, (void)rx, (void)ry; }
+
     virtual Picture picture() const = 0;
+
     // A stereo system's second picture (the Virtual Boy's right eye; picture() is then the left one), the same size
     // as picture(); px null for every other system.
     virtual Picture other_eye() const { return {}; }
+
     // A GPU-drawing core's frames straight into this GL texture of the given size, in a context shared with the core's
     // (0: none): nothing is read back, and picture() then has only the right size. drew_gl_target answers for the
     // latest frame; a frame that does not fit is read back as usual.
     virtual void set_gl_target(unsigned texture, int w, int h) { (void)texture, (void)w, (void)h; }
+
     virtual bool drew_gl_target() const { return false; }
+
+    // The pointer the player draws over the picture (Flash): where its tip is in the picture's pixels, and whether
+    // it shows. Asking says the player draws it, so the core no longer draws it into its pictures.
+    virtual bool pointer(int& x, int& y) {
+        (void)x, (void)y;
+        return false;
+    }
+
     // A core whose frames went straight into a GL texture reads its latest frame back into picture() once (the game
     // being left: its last frame for the launcher). False when there was nothing to read; picture() is then as it was.
     virtual bool read_back_latest() { return false; }
+
     // A light gun aimed by touch (the NES Zapper): on, the second port is the gun; set_pointer aims it at a pixel
     // of picture() (-1: off the screen) with the trigger down or up. False when the system has none.
     virtual bool set_lightgun(bool on) {
         (void)on;
         return false;
     }
+
     virtual void set_pointer(int x, int y, bool pressed) { (void)x, (void)y, (void)pressed; }
+
     // A mouse moved by touch (the SNES Mouse, for Mario Paint): on, the first port is the mouse, and set_pointer
     // says where the finger is; the mouse moves the game's cursor there, then holds its left button while the
     // finger is down. set_mouse_cursor tells it where the game draws its cursor (-1: unknown, the mouse counts
@@ -97,7 +121,9 @@ public:
         (void)on;
         return false;
     }
+
     virtual void set_mouse_cursor(int x, int y) { (void)x, (void)y; }
+
     // A PC's mouse moved like a laptop's touch pad (DOS): dx, dy the finger's motion since the last call, in the
     // second screen's pixels, given to the core as the next frame's mouse motion; the buttons held from the next frame.
     // False when the system has no such mouse.
@@ -105,56 +131,74 @@ public:
         (void)dx, (void)dy, (void)left, (void)right;
         return false;
     }
+
     // A key of the system's own keyboard (libretro's RETROK_ codes) down or up, from the next frame on.
     virtual void set_key(unsigned key, bool down) { (void)key, (void)down; }
+
     // The controller's keypad (ColecoVision, Intellivision), held from the next frame on: bit i is the key at place i,
     // read across the pad (1 2 3, 4 5 6, 7 8 9, then * 0 # or Clear 0 Enter). False when the core has no such hook.
     virtual bool set_keypad(unsigned mask) {
         (void)mask;
         return false;
     }
+
     // The Sega Pico's pen, in the 320 x 224 of a storyware page (storyware) or of the drawing pad, on the surface
     // (down) or lifted; and the page the storyware book is open at, 0-6 (-1: no Pico). False without the hook.
     virtual bool set_pico_pen(int x, int y, bool down, bool storyware) {
         (void)x, (void)y, (void)down, (void)storyware;
         return false;
     }
+
     virtual int pico_page() const { return -1; }
+
     // Buttons a touch panel holds besides the pad's (the Atari 2600's console switches), as libretro's
     // RETRO_DEVICE_ID_JOYPAD_* bits (L3 and R3 included, which the pad has none of). False when not a libretro core.
     virtual bool set_panel_buttons(uint32_t retro_mask) {
         (void)retro_mask;
         return false;
     }
+
     virtual void set_pico_page(int page) { (void)page; }
+
     // Writes the game's own saves now where the core keeps them itself (Flash's SharedObjects), before the player is
     // parked behind Home. False: nothing of the kind.
     virtual bool flush_saves() { return false; }
+
     // The screen of the memory unit (VMU) in the Dreamcast controller's first slot: 48 x 32 dots into dots (when not
     // null), 1 where a dot is dark. Returns when the game last drew it, 0 if it never has or the core has no hook.
     virtual uint64_t vmu_screen(uint8_t* dots) const {
         (void)dots;
         return 0;
     }
+
     // The game file the owner chose (the archive when it was packed), for pictures kept beside it.
     virtual std::string game_file() const { return {}; }
+
     // The file the core itself opened (a packed game once unpacked), for RetroAchievements to identify the game by.
     virtual std::string content_path() const { return {}; }
+
     // RetroAchievements: up to `size` bytes from `address` of the system's memory as rcheevos lays it out for
     // `console` (rc_consoles.h, rc_console_memory_regions); how many were read, 0 where nothing is there.
     virtual uint32_t achievement_memory(uint32_t console, uint32_t address, uint8_t* buffer, uint32_t size) {
         (void)console, (void)address, (void)buffer, (void)size;
         return 0;
     }
+
     // The disks of a game on several (an .m3u): how many, which is in the drive, and another put in. 0: none to swap.
     virtual int disk_count() { return 0; }
+
     virtual int disk_index() { return 0; }
+
     virtual void set_disk(int index) { (void)index; }
+
     // What the pad is to a machine that takes it several ways: a Spectrum's joystick interfaces (Kempston, Sinclair,
     // Cursor), the Commodore 64's two ports. Their names, which is in use, another chosen (live). None: one way only.
     virtual std::vector<std::string> joysticks() const { return {}; }
+
     virtual int joystick() const { return 0; }
+
     virtual void set_joystick(int index) { (void)index; }
+
     // How much of the last frame the cartridge's rumble motor was on, 0-1: Game
     // Boy rumble cartridges (MBC5), Game Boy Advance ones (Drill Dozer, WarioWare:
     // Twisted!). 0 for every other game, and always for a shadow.
@@ -176,6 +220,7 @@ public:
 
     // Side-effect-free reads of the bus (RAM, I/O as last written).
     virtual uint32_t peek(uint32_t address, int size) = 0;
+
     // The same from one bank of banked memory, whatever the game has mapped
     // now: a Game Boy cartridge's ROM bank at 4000-7FFF, a Game Boy Color's
     // work RAM bank at D000-DFFF. -1: as mapped.
@@ -183,6 +228,7 @@ public:
         (void)bank;
         return peek(address, size);
     }
+
     // A byte written straight into memory (bank -1: as mapped), for test tools
     // that set a scene up (play-shot --drive's poke); the player never writes.
     virtual void poke8(uint32_t address, int bank, uint8_t value) {
@@ -198,6 +244,7 @@ public:
     // the game finishes writing its save (mGBA's settle-then-sync point).
     virtual std::vector<uint8_t> battery() const = 0;
     virtual uint64_t battery_revision() const = 0;
+
     // A shadow's battery memory set to the live game's (some games read it as
     // they draw: the European Oracles keep their language there). Memory only:
     // a shadow never writes a save file.
@@ -218,6 +265,7 @@ public:
     // Color's colours for it instead of four greys. Display only; shadows made
     // afterwards draw the same.
     virtual bool colour_hardware() const { return false; }
+
     virtual void set_gbc_colours(bool on) { (void)on; }
 
     // HUD split: the BG layers in bg_mask (bit 0 = BG0) and the sprites of
@@ -228,16 +276,21 @@ public:
         (void)on, (void)bg_mask, (void)sprite_priority;
         return false;
     }
+
     // Sprites that are HUD by their first tile (lo..hi) and priority (-1: any),
     // as well as sprite_priority's; set before hud_split(true).
     struct ObjRule {
         int lo = 0, hi = 1023, priority = -1;
     };
+
     virtual void hud_objects(const std::vector<ObjRule>& rules) { (void)rules; }
+
     // While split, no colour effect inside these windows (bit 0 WIN0, bit 1 WIN1).
     virtual void hud_window_effects_off(unsigned windows) { (void)windows; }
+
     // The HUD as last drawn; pixels equal to hud_key() (low 24 bits) are empty.
     virtual Picture hud() const { return {}; }
+
     virtual uint32_t hud_key() const { return 0; }
 
     // A silent copy for the companion: no audio, no battery file, its own
@@ -259,6 +312,7 @@ public:
         bool objsel = false;
         int obj_base = 0, obj_second = 0, obj_sizes = 0;
     };
+
     virtual bool mode7(Mode7& out) const {
         (void)out;
         return false;
@@ -273,6 +327,7 @@ public:
         const uint16_t* vsram = nullptr; // 0x40
         const uint8_t* reg = nullptr;    // 0x20
     };
+
     virtual bool md_video(MdVideo& out) const {
         (void)out;
         return false;
@@ -282,12 +337,16 @@ public:
 // A banked address ("1C:590D": ROM bank 1C; "1:DCD7": work RAM bank 1), as
 // profiles write them, in one number: bit 31 set, the bank in bits 16-23.
 constexpr uint32_t banked_flag = 0x80000000u;
+
 constexpr uint32_t banked(int bank, uint32_t address) {
     return banked_flag | (uint32_t(bank & 0xFF) << 16) | (address & 0xFFFF);
 }
+
 // Reads a plain or banked address.
 inline uint32_t peek_address(Core& core, uint32_t address, int size) {
-    if (!(address & banked_flag)) return core.peek(address, size);
+    if (!(address & banked_flag)) {
+        return core.peek(address, size);
+    }
     return core.peek_bank(address & 0xFFFF, int((address >> 16) & 0xFF), size);
 }
 
@@ -325,6 +384,7 @@ struct GlHost {
     void (*end)() = nullptr; // the core's context released (the panels bind theirs again before drawing)
     void* (*proc)(const char* name) = nullptr;
 };
+
 void set_gl_host(const GlHost* host);
 // Tears a GPU-drawing core down while its context still exists: before the player closes its windows.
 void close_gpu_core();

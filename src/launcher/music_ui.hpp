@@ -10,7 +10,11 @@ namespace rgds {
 // Videos and Books, the Media level's other two sections (media_shelf.hpp): one film, book or folder as
 // rgds-media --index lists it.
 struct MediaEntry {
-    enum class Kind { Video, Book, Folder };
+    enum class Kind {
+        Video,
+        Book,
+        Folder
+    };
     Kind kind = Kind::Video;
     bool books = false; // on the Books shelf
     std::string parent, path, name, key, picture, blur, ext;
@@ -23,8 +27,11 @@ struct MediaEntry {
 struct MediaPlace {
     double position = 0, length = 0;
     int64_t when = 0;
+
     double fraction() const { return length > 0 ? std::clamp(position / length, 0.0, 1.0) : 0; }
+
     bool started() const { return position > .5; }
+
     bool finished() const { return length > 0 && position >= length * .97; }
 };
 
@@ -32,12 +39,15 @@ struct MediaPlace {
 // The lit pill gliding to a new choice: 160 ms ease-out, as a segmented control's (segment_position in main.cpp).
 struct MediaGlide {
     double value = 0, target = 0, from = 0, aimed = 0, elapsed = 0;
+
     void snap(double v) { value = target = from = aimed = v, elapsed = 160; }
+
     bool step(double dt_ms);
 };
 
 struct MediaGrid {
     int cols, tile_w, tile_h, pic_w, pic_h, gap;
+
     int x0() const { return (640 - (cols * tile_w + (cols - 1) * gap)) / 2; }
 };
 
@@ -61,7 +71,14 @@ constexpr std::array<const char*, 3> section_names = {"Music", "Videos", "Books"
 } // namespace media_layout
 
 struct MusicRow {
-    enum class Kind { Track, Album, Artist, Folder, List, Shuffle };
+    enum class Kind {
+        Track,
+        Album,
+        Artist,
+        Folder,
+        List,
+        Shuffle
+    };
     Kind kind = Kind::Track;
     int id = -1;    // the track, album or artist in the library; for a list, which one
     int number = 0; // a track on an album page shows its number where the cover would be
@@ -70,7 +87,18 @@ struct MusicRow {
 
 // One page of the library: a tab, or what was opened from one.
 struct MusicLevel {
-    enum class Kind { Songs, Albums, Artists, Folders, Lists, Album, Artist, Folder, Favourites, Recent };
+    enum class Kind {
+        Songs,
+        Albums,
+        Artists,
+        Folders,
+        Lists,
+        Album,
+        Artist,
+        Folder,
+        Favourites,
+        Recent
+    };
     Kind kind = Kind::Songs;
     std::string name, owner; // an album: its name and artist; an artist: the name; a folder: `path`
     std::string path, title;
@@ -80,7 +108,12 @@ struct MusicLevel {
 };
 
 struct MusicUi {
-    enum class View { Browse, Player, Queue, Equaliser };
+    enum class View {
+        Browse,
+        Player,
+        Queue,
+        Equaliser
+    };
     View view = View::Browse;
     View came_from = View::Browse; // where Back from the queue or the equaliser returns to
     int tab = 0;
@@ -92,7 +125,15 @@ struct MusicUi {
     uint32_t queue_place_seen = ~0u;
 
     // What the finger went down on.
-    enum class Touch { None, List, Rail, Seek, Art, Band, Button };
+    enum class Touch {
+        None,
+        List,
+        Rail,
+        Seek,
+        Art,
+        Band,
+        Button
+    };
     Touch touch = Touch::None;
     int touch_row = -1, touch_button = -1, scroll_at_press = 0, rail_grab = 0;
     bool swiped = false, held = false;

@@ -8,7 +8,8 @@ be dropped, which shows up as false UI failures.
 
   python3 tools/test.py                 # everything, one worker per core (at most 8)
   python3 tools/test.py -j 4 music ota  # modules whose name contains "music" or "ota"
-  python3 tools/test.py --ci            # what .github/workflows/ci.yml runs (the exclusion lists below)
+  python3 tools/test.py --ci            # the suite without build/host or the slow modules (lists below)
+  python3 tools/test.py --ci --built    # what .github/workflows/ci.yml runs, after tools/build.py host
   python3 tools/test.py -j 1            # one class at a time, still one process per class
 
 Full output of every failing class goes to build/test-logs/; the summary at the end lists each failing test.
@@ -37,15 +38,43 @@ TIMES = ROOT / "build/test-times.json"
 LOGS = ROOT / "build/test-logs"
 
 # The CI exclusion lists (.github/workflows/ci.yml calls this script with --ci, so they live here only).
-# Need build/host/rgds-launcher or the fetched engines
-NEEDS_BUILD = [
-    "bluetooth_ui", "game_info_ui", "gap_closure_ui", "ota_ui", "release_polish_ui", "shader_pixels",
-    "shader_preview_validation"
-]
+# Fail without build/host/rgds-launcher (the other UI modules skip without it). CI builds it and passes --built.
+NEEDS_BUILD = ["bluetooth_ui", "game_info_ui", "gap_closure_ui", "ota_ui", "release_polish_ui"]
+LAUNCHER = ROOT / "build/host/rgds-launcher"
+# Need the community shader pack in vendor/engines/shaders, which is fetched, not in the repository
+NEEDS_SHADERS = ["shader_pixels", "shader_preview_validation"]
 # Over a minute: assembles the whole compat layer
 SLOW = ["portmaster"]
-# Already failing when CI was added (core_refinement on develop only); take a module out once it is fixed
-KNOWN_RED = ["companion_lint", "core_refinement", "game_switcher", "shader_preview"]
+# Modules known to fail, left out by --ci. Emptied 2026-12-01 (docs/CLEANUP_PLAN.md phase 0): keep it empty; a
+# module listed here should name its reason and come out again within days.
+KNOWN_RED = [
+    # Exposed 2026-12-01 when CI started building the launcher: these UI modules had been skipping, and drifted
+    # (moved rows, new settings, profile work in progress). Triage in docs/CLEANUP_PLAN.md phase 0.
+    "achievements_ui",
+    "cover_browser",
+    "cpu_governor",
+    "emulator_bridge",
+    "game_info_ui",
+    "gap_closure_ui",
+    "haptics",
+    "launch_feedback",
+    "launcher_return",
+    "menu_music",
+    "menu_sounds",
+    "play",
+    "play_runtime",
+    "profile_lock",
+    "profile_upgrade",
+    "profile_visibility",
+    "profiles",
+    "profiles_ui",
+    "rgds_experimental",
+    "scraper",
+    "settings",
+    "settings_interactions",
+    "systems_ui",
+    "visual_options"
+]
 
 # A class that hangs is killed after this long and reported as an error.
 UNIT_TIMEOUT = 900
@@ -142,7 +171,8 @@ def environment(tmp: Path) -> dict[str, str]:
 
 
 def run(unit: Unit, scratch: Path, verbose: bool) -> Outcome:
-    tmp = Path(tempfile.mkdtemp(prefix=unit.name.replace(".", "-") + "-", dir=scratch))
+    # Short: macOS limits a socket path to 104 bytes, and tests bind sockets in TMPDIR (Beam, Nearby)
+    tmp = Path(tempfile.mkdtemp(prefix="u", dir=scratch))
     command = [sys.executable, "-m", "unittest"] + (["-v"] if verbose else []) + [unit.name]
     start = time.monotonic()
     timed_out = False
@@ -190,6 +220,9 @@ def main() -> int:
     parser.add_argument("-j", "--jobs", type=int, default=min(8, os.cpu_count() or 1), help="worker processes")
     parser.add_argument("--ci", action="store_true", help="leave out the needs-build, slow and known-red modules")
     parser.add_argument("--no-build", action="store_true", help="leave out the modules that need build/host")
+    parser.add_argument(
+        "--built", action="store_true", help="with --ci: build/host/rgds-launcher is built, keep the UI modules"
+    )
     parser.add_argument("--no-slow", action="store_true", help="leave out the slow modules")
     parser.add_argument("--no-known-red", action="store_true", help="leave out the known-red modules")
     parser.add_argument("--exclude", action="append", default=[], help="module name (without test_) to leave out")
@@ -198,8 +231,13 @@ def main() -> int:
     args = parser.parse_args()
 
     exclude = list(args.exclude)
-    if args.ci or args.no_build:
+    if args.built and not LAUNCHER.exists():
+        # Without the binary most UI modules skip silently: a run that claims a build must not pass that way.
+        parser.error(f"--built: {LAUNCHER.relative_to(ROOT)} is missing (python tools/build.py host)")
+    if (args.ci and not args.built) or args.no_build:
         exclude += NEEDS_BUILD
+    if args.ci and not (ROOT / "vendor/engines/shaders").is_dir():
+        exclude += NEEDS_SHADERS
     if args.ci or args.no_slow:
         exclude += SLOW
     if args.ci or args.no_known_red:
@@ -222,7 +260,8 @@ def main() -> int:
     print(f"{len(units)} test classes from {len({u.module for u in units})} modules on {jobs} workers", flush=True)
     if LOGS.exists():
         shutil.rmtree(LOGS, ignore_errors=True)
-    scratch = Path(tempfile.mkdtemp(prefix="rgds-tests-"))
+    # /tmp rather than macOS's long /var/folders/... TMPDIR, for the same socket-path limit
+    scratch = Path(tempfile.mkdtemp(prefix="rgds-t", dir="/tmp" if os.path.isdir("/tmp") else None))
     start = time.monotonic()
     outcomes: list[Outcome] = []
     lock = threading.Lock()

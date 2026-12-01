@@ -23,11 +23,17 @@ namespace ds {
       const s64 ad = d < 0 ? -static_cast<s64>(d) : d;
       const s64 away = d < 0 ? -1 : 1;
       if (n >= 0) {
-        if (r < 0) q -= away;
-        else if (r >= ad) q += away;
+        if (r < 0) {
+          q -= away;
+        } else if (r >= ad) {
+          q += away;
+        }
       } else {
-        if (r > 0) q += away;
-        else if (-r >= ad) q -= away;
+        if (r > 0) {
+          q += away;
+        } else if (-r >= ad) {
+          q -= away;
+        }
       }
       return q;
     }
@@ -44,8 +50,11 @@ namespace ds {
     if (qd < 4294967000.0) {
       u64 q = static_cast<u32>(qd);
       const u64 qd64 = q * d;
-      if (qd64 > n) --q;
-      else if (n - qd64 >= d) ++q;
+      if (qd64 > n) {
+        --q;
+      } else if (n - qd64 >= d) {
+        ++q;
+      }
       return q;
     }
   }
@@ -53,13 +62,23 @@ namespace ds {
 }
 
 // ceil(2^32 / x) for x >= 2, via one 32-bit divide.
-[[gnu::always_inline]] inline u32 recip_ceil32(u32 x) { return 0xFFFFFFFFu / x + 1; }
+[[gnu::always_inline]] inline u32 recip_ceil32(u32 x) {
+  return 0xFFFFFFFFu / x + 1;
+}
 
 #else
 
-[[gnu::always_inline]] inline s64 div_s64(s64 n, s32 d) { return n / d; }
-[[gnu::always_inline]] inline u64 div_u64(u64 n, u32 d) { return n / d; }
-[[gnu::always_inline]] inline u32 recip_ceil32(u32 x) { return static_cast<u32>(((1ull << 32) + x - 1) / x); }
+[[gnu::always_inline]] inline s64 div_s64(s64 n, s32 d) {
+  return n / d;
+}
+
+[[gnu::always_inline]] inline u64 div_u64(u64 n, u32 d) {
+  return n / d;
+}
+
+[[gnu::always_inline]] inline u32 recip_ceil32(u32 x) {
+  return static_cast<u32>(((1ull << 32) + x - 1) / x);
+}
 
 #endif
 

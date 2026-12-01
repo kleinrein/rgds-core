@@ -11,12 +11,19 @@ namespace ds::interp {
 using arm::TOp;
 
 namespace {
-inline u32& R(CpuContext& cpu, u32 n) { return cpu.hot.regs[n]; }
-inline bool is_arm9(const CpuContext& cpu) { return cpu.which == Cpu::ARM9; }
+inline u32& R(CpuContext& cpu, u32 n) {
+  return cpu.hot.regs[n];
+}
+
+inline bool is_arm9(const CpuContext& cpu) {
+  return cpu.which == Cpu::ARM9;
+}
 }
 
 void exec_thumb(CpuContext& cpu, u16 instr) {
-  if (g_fast_timing) cpu.fast_d = static_cast<u8>(fast_data(cpu, instr, true));
+  if (g_fast_timing) {
+    cpu.fast_d = static_cast<u8>(fast_data(cpu, instr, true));
+  }
   const TOp op = arm::decode_thumb(instr);
   switch (op) {
   case TOp::ShiftImm: {
@@ -48,9 +55,15 @@ void exec_thumb(CpuContext& cpu, u16 instr) {
       R(cpu, rd) = imm;
       set_nz(cpu, imm);
       break;
-    case 1: sub_flags(cpu, R(cpu, rd), imm, 1); break;
-    case 2: R(cpu, rd) = add_flags(cpu, R(cpu, rd), imm, 0); break;
-    default: R(cpu, rd) = sub_flags(cpu, R(cpu, rd), imm, 1); break;
+    case 1:
+      sub_flags(cpu, R(cpu, rd), imm, 1);
+      break;
+    case 2:
+      R(cpu, rd) = add_flags(cpu, R(cpu, rd), imm, 0);
+      break;
+    default:
+      R(cpu, rd) = sub_flags(cpu, R(cpu, rd), imm, 1);
+      break;
     }
     charge_C(cpu);
     return;
@@ -87,9 +100,13 @@ void exec_thumb(CpuContext& cpu, u16 instr) {
       R(cpu, rd) = r;
       set_nzc(cpu, r, c);
       charge_CI(cpu, 1);
-      return;                                              // ASR
-    case 0x5: R(cpu, rd) = add_flags(cpu, a, b, c); break; // ADC
-    case 0x6: R(cpu, rd) = sub_flags(cpu, a, b, c); break; // SBC
+      return; // ASR
+    case 0x5:
+      R(cpu, rd) = add_flags(cpu, a, b, c);
+      break; // ADC
+    case 0x6:
+      R(cpu, rd) = sub_flags(cpu, a, b, c);
+      break; // SBC
     case 0x7:
       r = shift_reg(3, b, a, c);
       R(cpu, rd) = r;
@@ -99,10 +116,16 @@ void exec_thumb(CpuContext& cpu, u16 instr) {
     case 0x8:
       r = a & b;
       set_nz(cpu, r);
-      break;                                               // TST
-    case 0x9: R(cpu, rd) = sub_flags(cpu, 0, b, 1); break; // NEG
-    case 0xA: sub_flags(cpu, a, b, 1); break;              // CMP
-    case 0xB: add_flags(cpu, a, b, 0); break;              // CMN
+      break; // TST
+    case 0x9:
+      R(cpu, rd) = sub_flags(cpu, 0, b, 1);
+      break; // NEG
+    case 0xA:
+      sub_flags(cpu, a, b, 1);
+      break; // CMP
+    case 0xB:
+      add_flags(cpu, a, b, 0);
+      break; // CMN
     case 0xC:
       r = a | b;
       R(cpu, rd) = r;
@@ -118,10 +141,15 @@ void exec_thumb(CpuContext& cpu, u16 instr) {
       }
       cpu.hot.cpsr &= ~FLAG_C; // ARM7: carry destroyed
       u32 k;
-      if ((a & 0xFFFFFF00) == 0 || (a & 0xFFFFFF00) == 0xFFFFFF00) k = 1;
-      else if ((a & 0xFFFF0000) == 0 || (a & 0xFFFF0000) == 0xFFFF0000) k = 2;
-      else if ((a & 0xFF000000) == 0 || (a & 0xFF000000) == 0xFF000000) k = 3;
-      else k = 4;
+      if ((a & 0xFFFFFF00) == 0 || (a & 0xFFFFFF00) == 0xFFFFFF00) {
+        k = 1;
+      } else if ((a & 0xFFFF0000) == 0 || (a & 0xFFFF0000) == 0xFFFF0000) {
+        k = 2;
+      } else if ((a & 0xFF000000) == 0 || (a & 0xFF000000) == 0xFF000000) {
+        k = 3;
+      } else {
+        k = 4;
+      }
       charge_CI(cpu, k);
       return;
     }
@@ -151,7 +179,9 @@ void exec_thumb(CpuContext& cpu, u16 instr) {
       }
       R(cpu, rd) += b;
       return;
-    case 1: sub_flags(cpu, R(cpu, rd), b, 1); return;
+    case 1:
+      sub_flags(cpu, R(cpu, rd), b, 1);
+      return;
     case 2:
       if (rd == 15) {
         cpu.jump(b, false);
@@ -159,14 +189,17 @@ void exec_thumb(CpuContext& cpu, u16 instr) {
       }
       R(cpu, rd) = b;
       return;
-    default: return;
+    default:
+      return;
     }
   }
   case TOp::BxBlx: {
     const u32 rs = (instr >> 3) & 0xF;
     u32 target = R(cpu, rs);
     if (instr & (1 << 7)) { // BLX (v5)
-      if (!is_arm9(cpu)) break;
+      if (!is_arm9(cpu)) {
+        break;
+      }
       R(cpu, 14) = (R(cpu, 15) - 2) | 1;
     }
     cpu.jump(target, true);
@@ -204,7 +237,9 @@ void exec_thumb(CpuContext& cpu, u16 instr) {
       return; // LDR
     case 5: {
       u32 v = mem_read16(cpu, ea);
-      if (!is_arm9(cpu) && (ea & 1)) v = rotr32(v, 8);
+      if (!is_arm9(cpu) && (ea & 1)) {
+        v = rotr32(v, 8);
+      }
       R(cpu, rd) = v;
       charge_CDI(cpu);
       return;
@@ -214,9 +249,11 @@ void exec_thumb(CpuContext& cpu, u16 instr) {
       charge_CDI(cpu);
       return; // LDRB
     default:  // LDRSH
-      if (!is_arm9(cpu) && (ea & 1))
+      if (!is_arm9(cpu) && (ea & 1)) {
         R(cpu, rd) = static_cast<u32>(static_cast<s32>(static_cast<s8>(mem_read8(cpu, ea))));
-      else R(cpu, rd) = static_cast<u32>(static_cast<s32>(static_cast<s16>(mem_read16(cpu, ea))));
+      } else {
+        R(cpu, rd) = static_cast<u32>(static_cast<s32>(static_cast<s16>(mem_read16(cpu, ea))));
+      }
       charge_CDI(cpu);
       return;
     }
@@ -249,7 +286,9 @@ void exec_thumb(CpuContext& cpu, u16 instr) {
     const u32 rb = (instr >> 3) & 7, rd = instr & 7, ea = R(cpu, rb) + ((instr >> 6) & 0x1F) * 2;
     if (instr & (1 << 11)) {
       u32 v = mem_read16(cpu, ea);
-      if (!is_arm9(cpu) && (ea & 1)) v = rotr32(v, 8);
+      if (!is_arm9(cpu) && (ea & 1)) {
+        v = rotr32(v, 8);
+      }
       R(cpu, rd) = v;
       charge_CDI(cpu);
       return;
@@ -277,8 +316,11 @@ void exec_thumb(CpuContext& cpu, u16 instr) {
   }
   case TOp::AdjustSp: {
     const u32 imm = (instr & 0x7F) * 4;
-    if (instr & (1 << 7)) R(cpu, 13) -= imm;
-    else R(cpu, 13) += imm;
+    if (instr & (1 << 7)) {
+      R(cpu, 13) -= imm;
+    } else {
+      R(cpu, 13) += imm;
+    }
     charge_C(cpu);
     return;
   }
@@ -289,12 +331,13 @@ void exec_thumb(CpuContext& cpu, u16 instr) {
     if (pop) {
       u32 addr = R(cpu, 13);
       bool first = true;
-      for (u32 i = 0; i < 8; ++i)
+      for (u32 i = 0; i < 8; ++i) {
         if (list & (1u << i)) {
           R(cpu, i) = mem_read32(cpu, addr, !first);
           first = false;
           addr += 4;
         }
+      }
       if (r) {
         u32 pc = mem_read32(cpu, addr, !first);
         addr += 4;
@@ -310,13 +353,16 @@ void exec_thumb(CpuContext& cpu, u16 instr) {
     u32 addr = R(cpu, 13) - n * 4;
     R(cpu, 13) = addr;
     bool first = true;
-    for (u32 i = 0; i < 8; ++i)
+    for (u32 i = 0; i < 8; ++i) {
       if (list & (1u << i)) {
         mem_write32(cpu, addr, R(cpu, i), !first);
         first = false;
         addr += 4;
       }
-    if (r) mem_write32(cpu, addr, R(cpu, 14), !first);
+    }
+    if (r) {
+      mem_write32(cpu, addr, R(cpu, 14), !first);
+    }
     charge_CD(cpu);
     return;
   }
@@ -340,23 +386,27 @@ void exec_thumb(CpuContext& cpu, u16 instr) {
     u32 n = popcount16(list);
     if (load) {
       bool first = true;
-      for (u32 i = 0; i < 8; ++i)
+      for (u32 i = 0; i < 8; ++i) {
         if (list & (1u << i)) {
           R(cpu, i) = mem_read32(cpu, addr, !first);
           first = false;
           addr += 4;
         }
-      if (!(list & (1u << rb))) R(cpu, rb) = addr;
+      }
+      if (!(list & (1u << rb))) {
+        R(cpu, rb) = addr;
+      }
       charge_CDI(cpu);
     } else {
       const u32 wb = addr + n * 4;
       bool first = true;
-      for (u32 i = 0; i < 8; ++i)
+      for (u32 i = 0; i < 8; ++i) {
         if (list & (1u << i)) {
           mem_write32(cpu, addr, (i == rb && cpu::stm_stores_new_base(is_arm9(cpu), first)) ? wb : R(cpu, i), !first);
           addr += 4;
           first = false;
         }
+      }
       R(cpu, rb) = wb;
       charge_CD(cpu);
     }
@@ -373,11 +423,15 @@ void exec_thumb(CpuContext& cpu, u16 instr) {
     return;
   }
   case TOp::Swi:
-    if ((cpu.nds->dsi_font_hle || cpu.nds->dsi_loader_watch) && cpu.nds->dsi_hle_swi(cpu, instr & 0xFF)) return;
+    if ((cpu.nds->dsi_font_hle || cpu.nds->dsi_loader_watch) && cpu.nds->dsi_hle_swi(cpu, instr & 0xFF)) {
+      return;
+    }
     cpu.raise_exception(CpuContext::Exception::Swi);
     return;
   case TOp::Bkpt:
-    if (!is_arm9(cpu)) break;
+    if (!is_arm9(cpu)) {
+      break;
+    }
     cpu.raise_exception(CpuContext::Exception::PrefetchAbort);
     return;
   case TOp::B: {
@@ -393,18 +447,22 @@ void exec_thumb(CpuContext& cpu, u16 instr) {
   }
   case TOp::BlSuffix:
   case TOp::BlxSuffix: {
-    if (op == TOp::BlxSuffix && !is_arm9(cpu)) break;
+    if (op == TOp::BlxSuffix && !is_arm9(cpu)) {
+      break;
+    }
     const u32 ret = (R(cpu, 15) - 2) | 1;
     u32 target = R(cpu, 14) + ((instr & 0x7FF) << 1);
     R(cpu, 14) = ret;
     if (op == TOp::BlxSuffix) {
       cpu.jump(target & ~3u, true);
     } // bit0 clear => ARM
-    else
+    else {
       cpu.jump(target | 1, true);
+    }
     return;
   }
-  case TOp::Undefined: break;
+  case TOp::Undefined:
+    break;
   }
   cpu.raise_exception(CpuContext::Exception::Undefined); // the vector jump charges the refill
 }

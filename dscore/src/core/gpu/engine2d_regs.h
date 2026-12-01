@@ -22,10 +22,12 @@ class Engine2DRegs {
 public:
   // L_SPRITES draws the sprites of a line from inside the journal replay.
   using SpriteHook = void (*)(void* ctx, u32 line);
+
   Engine2DRegs(NDS& nds, int num, SpriteHook hook, void* ctx)
       : nds_(nds), num_(num), sprite_hook_(hook), sprite_ctx_(ctx) {
     reset();
   }
+
   void reset();
   template <class S> void sync_fields(S& s); // journal must be drained
   void after_load();
@@ -40,11 +42,19 @@ public:
 
   // Render side.
   void replay_to(u32 stamp); // inclusive
+
   void apply_pending() { replay_to(0xFFFF); }
+
   void frame_done(); // journal must be drained by now
 
   // Per-line hooks, in hardware order; journaled so they stay ordered with register writes.
-  enum Latch : u8 { L_WINDOWS, L_PREDRAW, L_POSTDRAW, L_SPRITES };
+  enum Latch : u8 {
+    L_WINDOWS,
+    L_PREDRAW,
+    L_POSTDRAW,
+    L_SPRITES
+  };
+
   void latch(Latch k, u32 line, bool reset);
   void update_windows(u32 line);             // scanline start
   void pre_draw(u32 line, bool frame_reset); // HBlank, before drawing `line`
@@ -57,18 +67,31 @@ public:
   LineRegs begin_line();
 
   bool enabled() const { return enabled_; }
+
   u16 master_bright() const { return master_bright_; }
+
   int screen() const { return screen_; }
+
   u32 dispcnt() const { return dispcnt_; }
+
   bool forced_blank() const { return forced_blank_; }
+
   u32 bldcnt() const { return bldcnt_; }
+
   u32 eva() const { return eva_; }
+
   u32 evb() const { return evb_; }
+
   u32 evy() const { return evy_; }
+
   const u16* palette() const { return pal_.data(); }
+
   const u16* oam() const { return oam_.data(); }
+
   u32 pal_gen() const { return pal_gen_; }
+
   u32 oam_geom_gen() const { return oam_geom_gen_; }
+
   void debug_dump() const;
 
 private:
@@ -84,7 +107,15 @@ private:
   u16 g_bldcnt_ = 0, g_bldalpha_ = 0;
   bool g_enabled_ = false;
 
-  enum JKind : u8 { J_REG, J_PAL, J_OAM, J_POWCNT, J_MBRIGHT, J_LATCH };
+  enum JKind : u8 {
+    J_REG,
+    J_PAL,
+    J_OAM,
+    J_POWCNT,
+    J_MBRIGHT,
+    J_LATCH
+  };
+
   struct JEntry {
     u16 stamp;
     u8 kind;
@@ -92,6 +123,7 @@ private:
     u16 addr;
     u32 value;
   };
+
   // Fixed array + atomic count: main appends while the worker replays.
   // On overflow the lines so far are drawn (Gpu::journal_full) and the rest kept; see queue().
   static constexpr size_t JOURNAL_CAP = 16384;

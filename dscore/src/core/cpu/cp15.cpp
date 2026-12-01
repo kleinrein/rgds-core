@@ -12,7 +12,11 @@ namespace ds {
 // Rebuild the per-4 KB cacheability map from the PU regions and refresh the
 // ARM9 timing table for pages that changed. Region 7 has highest priority.
 void cp15_update_pu_map(CpuContext& cpu);
-static void update_pu_map(CpuContext& cpu) { cp15_update_pu_map(cpu); }
+
+static void update_pu_map(CpuContext& cpu) {
+  cp15_update_pu_map(cpu);
+}
+
 namespace {
 // [start, start + size) in 4 KB pages, and the cacheability bits it paints.
 struct PuRegion {
@@ -20,17 +24,25 @@ struct PuRegion {
   u32 start, size;
   u8 m;
 };
+
 PuRegion decode_region(u32 ctl, u32 dc, u32 cc, u32 rgn, int n) {
   PuRegion r{};
-  if (!(rgn & 1)) return r;
+  if (!(rgn & 1)) {
+    return r;
+  }
   const int size_bits = static_cast<int>((rgn >> 1) & 0x1F) - 11; // in 4 KB pages
   r.size = size_bits <= 0 ? 1 : (size_bits >= 20 ? 0x100000 : (1u << size_bits));
   r.start = ((rgn >> 12) / r.size) * r.size;
-  if ((ctl & (1u << 2)) && ((dc >> n) & 1)) r.m |= 0x10;
-  if ((ctl & (1u << 12)) && ((cc >> n) & 1)) r.m |= 0x40;
+  if ((ctl & (1u << 2)) && ((dc >> n) & 1)) {
+    r.m |= 0x10;
+  }
+  if ((ctl & (1u << 12)) && ((cc >> n) & 1)) {
+    r.m |= 0x40;
+  }
   r.on = true;
   return r;
 }
+
 bool same_region(const PuRegion& a, const PuRegion& b) {
   return a.on == b.on && (!a.on || (a.start == b.start && a.size == b.size && a.m == b.m));
 }
@@ -52,12 +64,17 @@ void cp15_update_pu_map(CpuContext& cpu) {
       prev[n] = decode_region(memo.ctl, memo.dc, memo.cc, memo.region[n], n);
     }
     auto value = [&](u32 page) -> u8 { // highest-numbered enabled region wins
-      for (int n = 7; n >= 0; --n)
-        if (cur[n].on && page - cur[n].start < cur[n].size) return cur[n].m;
+      for (int n = 7; n >= 0; --n) {
+        if (cur[n].on && page - cur[n].start < cur[n].size) {
+          return cur[n].m;
+        }
+      }
       return 0;
     };
     auto rescan = [&](const PuRegion& r) {
-      if (!r.on) return;
+      if (!r.on) {
+        return;
+      }
       const u32 end = std::min<u32>(r.start + r.size, 0x100000);
       u32 run_start = 0;
       bool in_run = false;
@@ -77,7 +94,9 @@ void cp15_update_pu_map(CpuContext& cpu) {
       }
     };
     for (int n = 0; n < 8; ++n) {
-      if (same_region(cur[n], prev[n])) continue;
+      if (same_region(cur[n], prev[n])) {
+        continue;
+      }
       rescan(prev[n]);
       rescan(cur[n]);
     }
@@ -87,15 +106,22 @@ void cp15_update_pu_map(CpuContext& cpu) {
     u8* next = fresh.get();
     if (!(ctl & 1)) {
       u8 m = 0;
-      if (ctl & (1u << 2)) m |= 0x10;
-      if (ctl & (1u << 12)) m |= 0x40;
+      if (ctl & (1u << 2)) {
+        m |= 0x10;
+      }
+      if (ctl & (1u << 12)) {
+        m |= 0x40;
+      }
       std::memset(next, m, 0x100000);
     } else {
       std::memset(next, 0, 0x100000);
       for (int n = 0; n < 8; ++n) {
         const PuRegion r = decode_region(ctl, cpu.pu_data_cacheable, cpu.pu_code_cacheable, cpu.pu_region[n], n);
-        if (r.on)
-          for (u32 i = r.start; i < r.start + r.size && i < 0x100000; ++i) next[i] = r.m;
+        if (r.on) {
+          for (u32 i = r.start; i < r.start + r.size && i < 0x100000; ++i) {
+            next[i] = r.m;
+          }
+        }
       }
     }
     constexpr u32 CHUNK = 256;
@@ -120,21 +146,34 @@ void cp15_update_pu_map(CpuContext& cpu) {
   memo.ctl = ctl;
   memo.dc = cpu.pu_data_cacheable;
   memo.cc = cpu.pu_code_cacheable;
-  for (int n = 0; n < 8; ++n) memo.region[n] = cpu.pu_region[n];
-  if (changed) t.notify_cpu9(cpu);
+  for (int n = 0; n < 8; ++n) {
+    memo.region[n] = cpu.pu_region[n];
+  }
+  if (changed) {
+    t.notify_cpu9(cpu);
+  }
 }
 
 u32 cp15_read(CpuContext& cpu, u32 opc1, u32 crn, u32 crm, u32 opc2) {
   switch ((crn << 8) | (crm << 4) | opc2) {
-  case 0x000: return 0x41059461; // main ID: ARM946E-S rev 1
-  case 0x001: return 0x0F0D2112; // cache type: 8K I / 4K D, 4-way, 32-byte lines
-  case 0x002: return 0x00140180; // TCM size: 32K ITCM, 16K DTCM
-  case 0x100: return cpu.cp15_control;
-  case 0x200: return cpu.pu_data_cacheable;
-  case 0x201: return cpu.pu_code_cacheable;
-  case 0x300: return cpu.pu_data_bufferable;
-  case 0x502: return cpu.pu_data_perm;
-  case 0x503: return cpu.pu_code_perm;
+  case 0x000:
+    return 0x41059461; // main ID: ARM946E-S rev 1
+  case 0x001:
+    return 0x0F0D2112; // cache type: 8K I / 4K D, 4-way, 32-byte lines
+  case 0x002:
+    return 0x00140180; // TCM size: 32K ITCM, 16K DTCM
+  case 0x100:
+    return cpu.cp15_control;
+  case 0x200:
+    return cpu.pu_data_cacheable;
+  case 0x201:
+    return cpu.pu_code_cacheable;
+  case 0x300:
+    return cpu.pu_data_bufferable;
+  case 0x502:
+    return cpu.pu_data_perm;
+  case 0x503:
+    return cpu.pu_code_perm;
   case 0x600:
   case 0x610:
   case 0x620:
@@ -150,10 +189,14 @@ u32 cp15_read(CpuContext& cpu, u32 opc1, u32 crn, u32 crm, u32 opc2) {
   case 0x641:
   case 0x651:
   case 0x661:
-  case 0x671: return cpu.pu_region[crm];
-  case 0x910: return cpu.cp15_dtcm;
-  case 0x911: return cpu.cp15_itcm;
-  default: return 0;
+  case 0x671:
+    return cpu.pu_region[crm];
+  case 0x910:
+    return cpu.cp15_dtcm;
+  case 0x911:
+    return cpu.cp15_itcm;
+  default:
+    return 0;
   }
 }
 
@@ -164,8 +207,12 @@ void cp15_write(CpuContext& cpu, u32 opc1, u32 crn, u32 crm, u32 opc2, u32 value
     const u32 mask = 0x000FF085;
     const u32 old = cpu.cp15_control;
     cpu.cp15_control = (old & ~mask) | (value & mask) | 0x00000078; // bits 3-6 read as 1
-    if ((old ^ cpu.cp15_control) & 0x000D0000) cpu.nds->bus.update_tcm(cpu);
-    if ((old ^ cpu.cp15_control) & 0x00001005) update_pu_map(cpu); // PU / caches toggled
+    if ((old ^ cpu.cp15_control) & 0x000D0000) {
+      cpu.nds->bus.update_tcm(cpu);
+    }
+    if ((old ^ cpu.cp15_control) & 0x00001005) {
+      update_pu_map(cpu); // PU / caches toggled
+    }
     return;
   }
   case 0x200:
@@ -180,9 +227,15 @@ void cp15_write(CpuContext& cpu, u32 opc1, u32 crn, u32 crm, u32 opc2, u32 value
       update_pu_map(cpu);
     }
     return;
-  case 0x300: cpu.pu_data_bufferable = value; return;
-  case 0x502: cpu.pu_data_perm = value; return;
-  case 0x503: cpu.pu_code_perm = value; return;
+  case 0x300:
+    cpu.pu_data_bufferable = value;
+    return;
+  case 0x502:
+    cpu.pu_data_perm = value;
+    return;
+  case 0x503:
+    cpu.pu_code_perm = value;
+    return;
   case 0x600:
   case 0x610:
   case 0x620:
@@ -224,8 +277,9 @@ void cp15_write(CpuContext& cpu, u32 opc1, u32 crn, u32 crm, u32 opc2, u32 value
   case 0x704:
   case 0x782: // wait for interrupt
     cpu.halted = true;
-    return;        // the run loop ends the slice
-  default: return; // PU regions, cache maintenance: accepted, ignored
+    return; // the run loop ends the slice
+  default:
+    return; // PU regions, cache maintenance: accepted, ignored
   }
 }
 

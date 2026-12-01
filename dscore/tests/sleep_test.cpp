@@ -55,7 +55,9 @@ int main() {
       CHECK(a9.hot.regs[15] == pc9 && nds->gpu.line() == line);
       std::vector<ds::s16> audio(nds->spu.available() * 2);
       samples += nds->spu.take(audio.data(), audio.size() / 2);
-      for (auto sample : audio) CHECK(sample == 0);
+      for (auto sample : audio) {
+        CHECK(sample == 0);
+      }
     }
     CHECK(samples >= 32823 && samples <= 32824);
     CHECK(io.rtc.datetime[6] != sec);
@@ -82,6 +84,8 @@ int main() {
   io.cpu_io[1].if_ = 1u << ds::io::IRQ_LID;
   io.write(ds::Cpu::ARM7, 0x04000301, 8, 0xC0);
   CHECK(!io.sleeping); // A pending wake interrupt prevents entry into STOP.
-  if (!failures) puts("System sleep, lid wake, silent audio pacing, RTC and state compatibility passed");
+  if (!failures) {
+    puts("System sleep, lid wake, silent audio pacing, RTC and state compatibility passed");
+  }
   return failures ? 1 : 0;
 }

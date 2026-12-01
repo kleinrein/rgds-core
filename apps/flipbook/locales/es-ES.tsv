@@ -1,0 +1,58 @@
+# UTF-8 source	translation. One entry per line.
+{day} {month} {year}	{day} {month} {year}
+Flipbook	Flipbook
+That flipbook could not be read	No se pudo leer ese flipbook
+This flipbook is full ({0} frames)	Este flipbook está lleno ({0} fotogramas)
+Frame deleted. B brings it back	Fotograma eliminado. B lo recupera
+Nothing to undo	Nada que deshacer
+Export failed: is the card full?	Error al exportar: ¿está llena la tarjeta?
+New flipbook: {0}	Nuevo flipbook: {0}
+Flipbook deleted	Flipbook eliminado
+New frame	Nuevo fotograma
+Play	Reproducir
+Frames	Fotogramas
+Choose	Elegir
+Flipbooks	Flipbooks
+New	Nuevo
+Frame	Fotograma
+of {0}	de {0}
+fps	fps
+Playing	Reproduciendo
+No flipbooks yet	Aún no hay flipbooks
+Name this flipbook	Ponle nombre a este flipbook
+Frame {0} of {1}	Fotograma {0} de {1}
+{0} frame	{0} fotograma
+{0} frames	{0} fotogramas
+Rename flipbook	Renombrar flipbook
+Delete {0}?	¿Eliminar {0}?
+Its frames go for good.	Sus fotogramas se perderán para siempre.
+Exported GIFs stay.	Los GIF exportados se conservan.
+New blank frame	Nuevo fotograma vacío
+Duplicate frame	Duplicar fotograma
+Insert before	Insertar antes
+Clear frame	Vaciar fotograma
+Delete frame	Eliminar fotograma
+Ghosts: off	Fantasmas: no
+Ghosts: before	Fantasmas: anterior
+Ghosts: both	Fantasmas: ambos
+A copies frame	A copia el fotograma
+A adds blank	A añade vacío
+Export GIF	Exportar GIF
+Jan	ene
+Feb	feb
+Mar	mar
+Apr	abr
+May	may
+Jun	jun
+Jul	jul
+Aug	ago
+Sep	sept
+Oct	oct
+Nov	nov
+Dec	dic
+Export stopped	Exportación detenida
+Loop {0}–{1}	Bucle {0}–{1}
+Saved to the Album	Guardado en el álbum
+Saving to the Album	Guardando en el álbum
+The only frame stays: clear it instead	El único fotograma se queda: bórralo en su lugar
+{month} {day}, {year}	{month} {day}, {year}

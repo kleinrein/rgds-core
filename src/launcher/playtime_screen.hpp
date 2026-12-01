@@ -6,7 +6,7 @@
 namespace {
 // Fixed hues for the systems in the ring and the legend, readable on both themes.
 Color playtime_system_colour(const std::string& id) {
-    static const std::array<std::pair<const char*, Color>, 36> hues = {{
+    static const std::array<std::pair<const char*, Color>, 38> hues = {{
         {"nds", Color{64, 132, 246}},      {"gba", Color{132, 94, 236}},
         {"gbc", Color{22, 176, 160}},      {"gb", Color{128, 166, 52}},
         {"nes", Color{226, 80, 64}},       {"snes", Color{190, 98, 196}},
@@ -25,19 +25,29 @@ Color playtime_system_colour(const std::string& id) {
         {"scummvm", Color{76, 170, 120}},  {"flash", Color{214, 40, 40}},
         {"3ds", Color{214, 64, 64}},       {"psp", Color{70, 110, 210}},
         {"dc", Color{232, 120, 40}},       {"ports", Color{214, 120, 80}},
+        {"apps", Color{60, 150, 200}},     {"easyrpg", Color{130, 90, 200}},
     }};
     const std::string shelf =
         shelf_of(id); // the Mega-CD in the Mega Drive's colour, the Game Gear in the Master System's
-    for (const auto& [system, colour] : hues)
-        if (shelf == system) return colour;
+    for (const auto& [system, colour] : hues) {
+        if (shelf == system) {
+            return colour;
+        }
+    }
     return Color{150, 150, 160};
 }
 
 std::string playtime_span(uint64_t seconds) {
     const uint64_t hours = seconds / 3600, minutes = (seconds / 60) % 60;
-    if (hours >= 100) return std::to_string(hours) + "h";
-    if (hours) return std::to_string(hours) + "h" + (minutes ? " " + std::to_string(minutes) + "m" : "");
-    if (seconds && seconds < 60) return "<1m";
+    if (hours >= 100) {
+        return std::to_string(hours) + "h";
+    }
+    if (hours) {
+        return std::to_string(hours) + "h" + (minutes ? " " + std::to_string(minutes) + "m" : "");
+    }
+    if (seconds && seconds < 60) {
+        return "<1m";
+    }
     return std::to_string(minutes) + "m";
 }
 } // namespace
@@ -46,7 +56,9 @@ std::string playtime_span(uint64_t seconds) {
 // thin lines at neighbouring radii leave pinholes, a signed distance does not.
 void App::smooth_arc(SDL_Renderer* r, int cx, int cy, int radius, int thickness, double start, double amount, Color ink,
                      int alpha, bool round_caps) {
-    if (amount <= 0 || thickness <= 0) return;
+    if (amount <= 0 || thickness <= 0) {
+        return;
+    }
     amount = std::min(1.0, amount);
     const int turn = 1440; // quarter-degree steps keep the cache small
     // Baked from the top and turned as it is drawn: a spinner's moving start would bake a new texture every frame.
@@ -61,8 +73,11 @@ void App::smooth_arc(SDL_Renderer* r, int cx, int cy, int radius, int thickness,
     const int texels = int(std::lround(side * k));
     if (found == arc_textures.end()) {
         if (arc_textures.size() >= 48) {
-            for (auto& entry : arc_textures)
-                if (entry.second) s.DestroyTexture(entry.second);
+            for (auto& entry : arc_textures) {
+                if (entry.second) {
+                    s.DestroyTexture(entry.second);
+                }
+            }
             arc_textures.clear();
         }
         const double pi = 3.14159265358979, half = thickness / 2.0, mid = radius, a0 = double(from) / turn * 2 * pi,
@@ -72,20 +87,28 @@ void App::smooth_arc(SDL_Renderer* r, int cx, int cy, int radius, int thickness,
         const double c0x = std::sin(a0) * mid, c0y = -std::cos(a0) * mid, c1x = std::sin(a0 + length) * mid,
                      c1y = -std::cos(a0 + length) * mid;
         std::vector<uint32_t> pixels(size_t(texels) * size_t(texels), 0);
-        for (int py = 0; py < texels; py++)
+        for (int py = 0; py < texels; py++) {
             for (int px = 0; px < texels; px++) {
                 const double x = (px + .5) / k - side / 2.0, y = (py + .5) / k - side / 2.0, d = std::hypot(x, y);
                 const double band = half - std::abs(d - mid);
-                if (band < -1) continue;
+                if (band < -1) {
+                    continue;
+                }
                 double sd = band;
                 if (!full) {
                     // Clockwise from the top, as the rest of the launcher's arcs.
                     double angle = std::atan2(x, -y) - a0;
-                    while (angle < 0) angle += 2 * pi;
-                    while (angle >= 2 * pi) angle -= 2 * pi;
+                    while (angle < 0) {
+                        angle += 2 * pi;
+                    }
+                    while (angle >= 2 * pi) {
+                        angle -= 2 * pi;
+                    }
                     const bool inside = angle <= length;
                     if (round_caps) {
-                        if (!inside) sd = half - std::min(std::hypot(x - c0x, y - c0y), std::hypot(x - c1x, y - c1y));
+                        if (!inside) {
+                            sd = half - std::min(std::hypot(x - c0x, y - c0y), std::hypot(x - c1x, y - c1y));
+                        }
                     } else {
                         const double edge =
                             inside ? std::min(angle, length - angle) : -std::min(angle - length, 2 * pi - angle);
@@ -93,9 +116,11 @@ void App::smooth_arc(SDL_Renderer* r, int cx, int cy, int radius, int thickness,
                     }
                 }
                 const double coverage = std::clamp(sd * k + .5, 0.0, 1.0);
-                if (coverage > 0)
+                if (coverage > 0) {
                     pixels[size_t(py) * size_t(texels) + size_t(px)] = uint32_t(coverage * 255 + .5) << 24 | 0xffffff;
+                }
             }
+        }
         texture = s.CreateTexture(r, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, texels, texels);
         if (texture && s.UpdateTexture(texture, nullptr, pixels.data(), texels * 4) != 0) {
             s.DestroyTexture(texture);
@@ -106,16 +131,23 @@ void App::smooth_arc(SDL_Renderer* r, int cx, int cy, int radius, int thickness,
             // Linear sampling keeps the turned edge as smooth as the baked one (SDL 2.0.12 and later).
             using ScaleMode = int (*)(SDL_Texture*, int);
             static const auto scale_mode = reinterpret_cast<ScaleMode>(dlsym(s.handle, "SDL_SetTextureScaleMode"));
-            if (scale_mode) scale_mode(texture, 1);
+            if (scale_mode) {
+                scale_mode(texture, 1);
+            }
         }
         arc_textures[key] = texture;
     }
-    if (!texture) return;
+    if (!texture) {
+        return;
+    }
     s.SetTextureColorMod(texture, ink.r, ink.g, ink.b);
     s.SetTextureAlphaMod(texture, Uint8(std::clamp(alpha, 0, 255)));
     SDL_Rect to{cx - side / 2, cy - side / 2, side, side};
-    if (span >= turn || turned == 0) s.RenderCopy(r, texture, nullptr, &to);
-    else s.RenderCopyEx(r, texture, nullptr, &to, turned, nullptr, SDL_FLIP_NONE);
+    if (span >= turn || turned == 0) {
+        s.RenderCopy(r, texture, nullptr, &to);
+    } else {
+        s.RenderCopyEx(r, texture, nullptr, &to, turned, nullptr, SDL_FLIP_NONE);
+    }
 }
 
 std::string App::playtime_days(int days) {
@@ -166,7 +198,9 @@ void App::playtime_top(SDL_Renderer* r, int y) {
                              last ? Color{150, 150, 160} : playtime_system_colour(system)});
         }
         int width = 0;
-        for (const auto& chip : chips) width += 14 + label_width(chip.first, 14, false) + 12;
+        for (const auto& chip : chips) {
+            width += 14 + label_width(chip.first, 14, false) + 12;
+        }
         // Centred under the ring, but never past the card's padding.
         int x = std::max(40, rx - (width - 12) / 2);
         for (const auto& [text, colour] : chips) {
@@ -194,13 +228,17 @@ void App::playtime_top(SDL_Renderer* r, int y) {
         raw_label_colour(r, text, px + 20, centred_label_y(text, 14, y + 116), 14, tone, pw);
     }
     uint64_t peak = 0;
-    for (int i = 0; i < 7; i++) peak = std::max(peak, activity.seconds[size_t(LibrarySummary::Activity::days - 7 + i)]);
+    for (int i = 0; i < 7; i++) {
+        peak = std::max(peak, activity.seconds[size_t(LibrarySummary::Activity::days - 7 + i)]);
+    }
     // The scale rounds up to whole half hours, so the guide reads as a time.
     const uint64_t scale = std::max<uint64_t>(1800, (peak + 1799) / 1800 * 1800);
     const int height = chart_bottom - chart_top, column = (right - left) / 7, bar = 26;
     for (int g = 0; g <= 2; g++) {
         const int gy = chart_top + height * g / 2;
-        for (int x = left; x < right; x += 8) tint_rect(r, x, gy, 4, 1, theme.at("line"));
+        for (int x = left; x < right; x += 8) {
+            tint_rect(r, x, gy, 4, 1, theme.at("line"));
+        }
     }
     {
         const std::string top_mark = playtime_span(scale);
@@ -219,8 +257,11 @@ void App::playtime_top(SDL_Renderer* r, int y) {
         tint_rect(r, bx, chart_bottom - corner, bar, corner, fill);
         const std::string day = locale.text(weekdays[size_t((activity.weekday + 1 + i) % 7)]);
         const int dx = left + i * column + column / 2 - label_width(day, 14, false) / 2;
-        if (today) raw_label_colour(r, day, dx, chart_bottom + 8, 14, accent, column);
-        else raw_label(r, day, dx, chart_bottom + 8, 14, "muted", column);
+        if (today) {
+            raw_label_colour(r, day, dx, chart_bottom + 8, 14, accent, column);
+        } else {
+            raw_label(r, day, dx, chart_bottom + 8, 14, "muted", column);
+        }
     }
     if (summary_ready && !activity.logged) {
         const int w = right - left - 16, box_y = chart_top + height / 2 - 26;
@@ -230,7 +271,9 @@ void App::playtime_top(SDL_Renderer* r, int y) {
             const int nw = label_width(note, 14);
             label(r, note, left + 8 + (w - nw) / 2, centred_label_y(locale.text(note), 14, box_y + 24), 14, "muted",
                   nw + 2);
-        } else wrapped(r, note, left + 20, box_y + 4, 14, w - 24, 2);
+        } else {
+            wrapped(r, note, left + 20, box_y + 4, 14, w - 24, 2);
+        }
     }
 
     // Four numbers along the bottom of the card.
@@ -247,16 +290,20 @@ void App::playtime_top(SDL_Renderer* r, int y) {
         round_rect(r, tx + 1, ty + 1, 130, 94, 11, "background");
         // One badge style for the four: a soft accent disc, the glyph in accent.
         smooth_arc(r, bx, by, 8, 16, 0, 1, accent, preferences.dark ? 60 : 40);
-        if (i == 0) ui_icon(r, SettingsIcon::Spark, bx, by, 18, "accent");
-        else if (i == 1) ui_icon(r, SettingsIcon::Play, bx + 1, by, 16, "accent");
-        else if (i == 2) {
+        if (i == 0) {
+            ui_icon(r, SettingsIcon::Spark, bx, by, 18, "accent");
+        } else if (i == 1) {
+            ui_icon(r, SettingsIcon::Play, bx + 1, by, 16, "accent");
+        } else if (i == 2) {
             smooth_arc(r, bx, by, 7, 2, 0, 1, accent);
             s.SetRenderDrawColor(r, accent.r, accent.g, accent.b, 255);
             for (int w = 0; w < 2; w++) {
                 s.RenderDrawLine(r, bx + w, by - 5, bx + w, by);
                 s.RenderDrawLine(r, bx, by + w, bx + 4, by + w);
             }
-        } else check_mark(r, bx, by, accent);
+        } else {
+            check_mark(r, bx, by, accent);
+        }
         raw_label(r, values[size_t(i)], tx + 14, ty + 40, 24, "ink", 110);
         // Long captions step down a size before they would be cut.
         const int size = label_width(captions[size_t(i)], 14) <= 112 ? 14 : 12;
@@ -276,8 +323,12 @@ void App::playtime_bottom(SDL_Renderer* r, int y) {
         raw_label(r, longest, 612 - label_width(longest, 14, false), y + 94, 14, "muted", 300);
     }
     uint64_t peak = 0;
-    for (auto seconds : activity.seconds) peak = std::max(peak, seconds);
-    auto cell_x = [](int i) { return 28 + i * 587 / LibrarySummary::Activity::days; };
+    for (auto seconds : activity.seconds) {
+        peak = std::max(peak, seconds);
+    }
+    auto cell_x = [](int i) {
+        return 28 + i * 587 / LibrarySummary::Activity::days;
+    };
     for (int i = 0; i < LibrarySummary::Activity::days; i++) {
         const uint64_t seconds = activity.seconds[size_t(i)];
         const int x = cell_x(i), w = cell_x(i + 1) - x - 3;
@@ -288,7 +339,9 @@ void App::playtime_bottom(SDL_Renderer* r, int y) {
                            : level == 4 ? accent
                                         : blend(panel, accent, mix[size_t(level)]);
         fill_round(r, x, y + 118, w, 28, 5, fill);
-        if (i == LibrarySummary::Activity::days - 1) fill_round(r, x + w / 2 - 3, y + 152, 6, 6, 3, accent);
+        if (i == LibrarySummary::Activity::days - 1) {
+            fill_round(r, x + w / 2 - 3, y + 152, 6, 6, 3, accent);
+        }
     }
     // Week marks under the strip: each column of seven ends on today's weekday.
     {
@@ -321,7 +374,9 @@ void App::playtime_bottom(SDL_Renderer* r, int y) {
             alpha_round(r, 42, row + 13, 16, 7, 4, Color{255, 255, 255}, 90);
             raw_label_colour(r, n, 50 - label_width(n, 14, false) / 2, centred_label_y(n, 14, row + 23), 14,
                              Color{255, 255, 255}, 24);
-        } else raw_label(r, n, 50 - label_width(n, 16, false) / 2, centred_label_y(n, 16, row + 23), 16, "muted", 24);
+        } else {
+            raw_label(r, n, 50 - label_width(n, 16, false) / 2, centred_label_y(n, 16, row + 23), 16, "muted", 24);
+        }
         game_icon(r, entry.game, 70, row + 5, 36, i);
         raw_label(r, entry.title, 116, row + 1, 20, "ink", 300);
         // The bar is this game against the most played; the number its share of all time.

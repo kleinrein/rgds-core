@@ -1,0 +1,58 @@
+# UTF-8 source	translation. One entry per line.
+{day} {month} {year}	{day} {month} {year}
+Flipbook	Флипбук
+That flipbook could not be read	Не удалось прочитать этот флипбук
+This flipbook is full ({0} frames)	Флипбук заполнен ({0} кадров)
+Frame deleted. B brings it back	Кадр удалён. B вернёт его
+Nothing to undo	Нечего отменять
+Export failed: is the card full?	Не удалось экспортировать: карта заполнена?
+New flipbook: {0}	Новый флипбук: {0}
+Flipbook deleted	Флипбук удалён
+New frame	Новый кадр
+Play	Воспроизвести
+Frames	Кадры
+Choose	Выбрать
+Flipbooks	Флипбуки
+New	Новый
+Frame	Кадр
+of {0}	из {0}
+fps	кадр/с
+Playing	Воспроизведение
+No flipbooks yet	Флипбуков пока нет
+Name this flipbook	Назовите этот флипбук
+Frame {0} of {1}	Кадр {0} из {1}
+{0} frame	{0} кадр
+{0} frames	Кадров: {0}
+Rename flipbook	Переименовать флипбук
+Delete {0}?	Удалить «{0}»?
+Its frames go for good.	Его кадры исчезнут навсегда.
+Exported GIFs stay.	Экспортированные GIF останутся.
+New blank frame	Новый пустой кадр
+Duplicate frame	Дублировать кадр
+Insert before	Вставить перед
+Clear frame	Очистить кадр
+Delete frame	Удалить кадр
+Ghosts: off	Призраки: выкл.
+Ghosts: before	Призраки: до
+Ghosts: both	Призраки: оба
+A copies frame	A копирует кадр
+A adds blank	A добавляет пустой
+Export GIF	Экспорт в GIF
+Jan	янв.
+Feb	февр.
+Mar	мар.
+Apr	апр.
+May	мая
+Jun	июн.
+Jul	июл.
+Aug	авг.
+Sep	сент.
+Oct	окт.
+Nov	нояб.
+Dec	дек.
+Export stopped	Экспорт остановлен
+Loop {0}–{1}	Цикл {0}–{1}
+Saved to the Album	Сохранено в альбом
+Saving to the Album	Сохранение в альбом
+The only frame stays: clear it instead	Единственный кадр остаётся: лучше очистите его
+{month} {day}, {year}	{month} {day}, {year}

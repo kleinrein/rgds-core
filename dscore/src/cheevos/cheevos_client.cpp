@@ -35,7 +35,8 @@ bool verbose() {
 
 #define CLOG(...)                                                                                                      \
   do {                                                                                                                 \
-    if (verbose()) std::fprintf(stderr, "cheevos: " __VA_ARGS__);                                                      \
+    if (verbose())                                                                                                     \
+      std::fprintf(stderr, "cheevos: " __VA_ARGS__);                                                                   \
   } while (0)
 
 const char* token_name = "/cheevos.token";
@@ -43,9 +44,14 @@ const char* token_name = "/cheevos.token";
 // "Warning" achievement ids; rcheevos excludes them from summaries. Casual-only
 // build, so suppress the toast but keep it in the log.
 constexpr u32 WARNING_ACHIEVEMENT_ID = 101000001;
-bool is_warning(u32 id) { return id >= WARNING_ACHIEVEMENT_ID; }
 
-Client* session_of(const rc_client_t* c) { return static_cast<Client*>(rc_client_get_userdata(c)); }
+bool is_warning(u32 id) {
+  return id >= WARNING_ACHIEVEMENT_ID;
+}
+
+Client* session_of(const rc_client_t* c) {
+  return static_cast<Client*>(rc_client_get_userdata(c));
+}
 
 uint32_t rc_read_memory(uint32_t address, uint8_t* buffer, uint32_t num_bytes, rc_client_t* c) {
   Client* self = session_of(c);
@@ -59,7 +65,9 @@ uint32_t rc_read_memory(uint32_t address, uint8_t* buffer, uint32_t num_bytes, r
 void rc_server_call(const rc_api_request_t* request, rc_client_server_callback_t callback, void* callback_data,
                     rc_client_t* c) {
   Client* self = session_of(c);
-  if (!self || !request) return;
+  if (!self || !request) {
+    return;
+  }
   Request req;
   req.url = request->url ? request->url : "";
   req.body = request->post_data ? request->post_data : "";
@@ -69,7 +77,9 @@ void rc_server_call(const rc_api_request_t* request, rc_client_server_callback_t
 
 void rc_event_handler(const rc_client_event_t* event, rc_client_t* c) {
   Client* self = session_of(c);
-  if (self) self->handle_event(event);
+  if (self) {
+    self->handle_event(event);
+  }
 }
 
 void rc_log(const char* message, const rc_client_t* c) {
@@ -87,13 +97,17 @@ bool load_credentials(const std::string& dir, Credentials& out, std::string& err
   err.clear();
   const std::string path = dir + token_name;
   std::FILE* f = std::fopen(path.c_str(), "r");
-  if (!f) return true;
+  if (!f) {
+    return true;
+  }
 
   char line[512];
   std::string fields[2];
   for (int i = 0; i < 2 && std::fgets(line, sizeof line, f); ++i) {
     std::string s(line);
-    while (!s.empty() && (s.back() == '\n' || s.back() == '\r')) s.pop_back();
+    while (!s.empty() && (s.back() == '\n' || s.back() == '\r')) {
+      s.pop_back();
+    }
     fields[i] = s;
   }
   std::fclose(f);
@@ -161,7 +175,9 @@ bool read_token_file(const std::string& path, Credentials& out, std::string& err
     size_t at = 0;
     while (at < s.size() && words.size() < 3) {
       const size_t b = s.find_first_not_of(" \t\r\n", at);
-      if (b == std::string::npos) break;
+      if (b == std::string::npos) {
+        break;
+      }
       const size_t e = s.find_first_of(" \t\r\n", b);
       words.push_back(s.substr(b, e == std::string::npos ? e : e - b));
       at = e == std::string::npos ? s.size() : e;
@@ -185,13 +201,16 @@ bool read_token_file(const std::string& path, Credentials& out, std::string& err
 bool read_cfw_credentials(const std::string& path, Credentials& out) {
   out = Credentials{};
   std::FILE* f = std::fopen(path.c_str(), "r");
-  if (!f) return false;
+  if (!f) {
+    return false;
+  }
 
   // Only these keys are read; the cleartext password in these files is never touched.
   struct Want {
     const char* key;
     std::string* into;
   };
+
   const Want wants[] = {
       {"global.retroachievements.username", &out.username},
       {"global.retroachievements.token", &out.token},
@@ -202,9 +221,13 @@ bool read_cfw_credentials(const std::string& path, Credentials& out) {
   char line[1024];
   while (std::fgets(line, sizeof line, f)) {
     std::string s(line);
-    while (!s.empty() && (s.back() == '\n' || s.back() == '\r')) s.pop_back();
+    while (!s.empty() && (s.back() == '\n' || s.back() == '\r')) {
+      s.pop_back();
+    }
     const size_t eq = s.find('=');
-    if (eq == std::string::npos) continue;
+    if (eq == std::string::npos) {
+      continue;
+    }
     std::string key = s.substr(0, eq);
     std::string val = s.substr(eq + 1);
     auto trim = [](std::string& v) {
@@ -214,9 +237,15 @@ bool read_cfw_credentials(const std::string& path, Credentials& out) {
     };
     trim(key);
     trim(val);
-    if (key.empty() || key[0] == '#') continue;
-    if (val.size() >= 2 && val.front() == '"' && val.back() == '"') val = val.substr(1, val.size() - 2);
-    if (val.empty()) continue;
+    if (key.empty() || key[0] == '#') {
+      continue;
+    }
+    if (val.size() >= 2 && val.front() == '"' && val.back() == '"') {
+      val = val.substr(1, val.size() - 2);
+    }
+    if (val.empty()) {
+      continue;
+    }
     for (const Want& w : wants) {
       if (key == w.key) {
         *w.into = val;
@@ -233,12 +262,16 @@ bool import_cfw_credentials(Credentials& out, std::string& source) {
   source.clear();
   std::vector<std::string> paths;
   if (const char* e = std::getenv("DS_CHEEVOS_CFW_CONFIG")) {
-    if (*e) paths.push_back(e);
+    if (*e) {
+      paths.push_back(e);
+    }
   }
   paths.push_back("/storage/.config/system/configs/system.cfg");
   paths.push_back("/storage/.config/retroarch/retroarch.cfg");
   if (const char* home = std::getenv("HOME")) {
-    if (*home) paths.push_back(std::string(home) + "/.config/retroarch/retroarch.cfg");
+    if (*home) {
+      paths.push_back(std::string(home) + "/.config/retroarch/retroarch.cfg");
+    }
   }
 
   for (const std::string& p : paths) {
@@ -255,17 +288,26 @@ bool import_cfw_credentials(Credentials& out, std::string& source) {
 // Session
 
 Client::Client() = default;
-Client::~Client() { shutdown(); }
 
-const char* Client::transport_name() const { return http_ ? http_->name() : "none"; }
+Client::~Client() {
+  shutdown();
+}
+
+const char* Client::transport_name() const {
+  return http_ ? http_->name() : "none";
+}
 
 void Client::set_encore(bool on) {
   encore_ = on;
-  if (client_) rc_client_set_encore_mode_enabled(static_cast<rc_client_t*>(client_), on ? 1 : 0);
+  if (client_) {
+    rc_client_set_encore_mode_enabled(static_cast<rc_client_t*>(client_), on ? 1 : 0);
+  }
 }
 
 bool Client::encore() const {
-  if (!client_) return encore_;
+  if (!client_) {
+    return encore_;
+  }
   return rc_client_get_encore_mode_enabled(static_cast<rc_client_t*>(client_)) != 0;
 }
 
@@ -282,11 +324,15 @@ std::vector<Message> Client::take_messages() {
 }
 
 bool Client::start(std::string& err) {
-  if (client_) return true;
+  if (client_) {
+    return true;
+  }
   err.clear();
 
   if (!helper_.script.empty()) {
-    if (helper_.user_agent.empty()) helper_.user_agent = user_agent();
+    if (helper_.user_agent.empty()) {
+      helper_.user_agent = user_agent();
+    }
     http_ = make_helper_backend(helper_, err);
   } else {
     http_ = make_curl_backend(err);
@@ -316,14 +362,18 @@ bool Client::start(std::string& err) {
 
   rc_client_set_encore_mode_enabled(c, encore_ ? 1 : 0);
 
-  if (verbose()) rc_client_enable_logging(c, RC_CLIENT_LOG_LEVEL_VERBOSE, &rc_log);
+  if (verbose()) {
+    rc_client_enable_logging(c, RC_CLIENT_LOG_LEVEL_VERBOSE, &rc_log);
+  }
   rc_client_set_event_handler(c, &rc_event_handler);
 
   // DS_CHEEVOS_HOST: send requests to another server ("host:port" or a full
   // http(s):// URL; no scheme means http). spruce points it at its local
   // RAOfflineProxy. After enable_logging so the verbose log shows the host.
   if (const char* h = std::getenv("DS_CHEEVOS_HOST")) {
-    if (*h) rc_client_set_host(c, h);
+    if (*h) {
+      rc_client_set_host(c, h);
+    }
   }
 
   worker_ = std::thread([this] { worker_loop(); });
@@ -339,7 +389,9 @@ void Client::shutdown() {
       stop_ = true;
     }
     // A request in flight gets a moment to finish (an unlock on its way), not its full timeout.
-    if (http_) http_->interrupt();
+    if (http_) {
+      http_->interrupt();
+    }
     cv_.notify_all();
     worker_.join();
   }
@@ -368,9 +420,12 @@ void Client::worker_loop() {
 #if defined(__linux__)
   sched_param sp{};
   sp.sched_priority = 0;
-  if (pthread_setschedparam(pthread_self(), SCHED_OTHER, &sp) != 0 && verbose())
+  if (pthread_setschedparam(pthread_self(), SCHED_OTHER, &sp) != 0 && verbose()) {
     std::perror("cheevos: worker SCHED_OTHER");
-  if (nice(10) == -1 && errno != 0 && verbose()) std::perror("cheevos: worker nice");
+  }
+  if (nice(10) == -1 && errno != 0 && verbose()) {
+    std::perror("cheevos: worker nice");
+  }
 #endif
 
   for (;;) {
@@ -378,7 +433,9 @@ void Client::worker_loop() {
     {
       std::unique_lock<std::mutex> lk(mu_);
       cv_.wait(lk, [this] { return stop_ || !jobs_.empty() || !badge_jobs_.empty(); });
-      if (stop_) return;
+      if (stop_) {
+        return;
+      }
       std::deque<Job>& from = !jobs_.empty() ? jobs_ : badge_jobs_;
       job = std::move(from.front());
       from.pop_front();
@@ -427,12 +484,16 @@ void Client::drain_completions() {
     Completion done;
     {
       std::lock_guard<std::mutex> lk(mu_);
-      if (done_.empty()) return;
+      if (done_.empty()) {
+        return;
+      }
       done = std::move(done_.front());
       done_.pop_front();
     }
     if (done.badge) {
-      if (badges_pending_ && --badges_pending_ == 0) list_dirty_ = true; // the pictures are in: list their paths
+      if (badges_pending_ && --badges_pending_ == 0) {
+        list_dirty_ = true; // the pictures are in: list their paths
+      }
       continue;
     }
     rc_api_server_response_t res{};
@@ -441,7 +502,9 @@ void Client::drain_completions() {
     // Status 0 (never reached server) is treated by rcheevos as retryable.
     res.http_status_code = done.res.status;
     auto cb = reinterpret_cast<rc_client_server_callback_t>(done.callback);
-    if (cb) cb(&res, done.callback_data);
+    if (cb) {
+      cb(&res, done.callback_data);
+    }
   }
 }
 
@@ -449,20 +512,30 @@ void Client::drain_completions() {
 // Per-frame
 
 void Client::frame() {
-  if (!client_) return;
+  if (!client_) {
+    return;
+  }
   drain_completions();
   rc_client_do_frame(static_cast<rc_client_t*>(client_));
-  if (list_dirty_) write_list();
+  if (list_dirty_) {
+    write_list();
+  }
 }
 
 void Client::idle() {
-  if (!client_) return;
+  if (!client_) {
+    return;
+  }
   drain_completions();
   rc_client_idle(static_cast<rc_client_t*>(client_));
-  if (list_dirty_) write_list();
+  if (list_dirty_) {
+    write_list();
+  }
 }
 
-u32 Client::read(u32 address, u8* buffer, u32 num_bytes) { return mem_.read(address, buffer, num_bytes); }
+u32 Client::read(u32 address, u8* buffer, u32 num_bytes) {
+  return mem_.read(address, buffer, num_bytes);
+}
 
 // ---------------------------------------------------------------------------
 // Sign-in
@@ -472,7 +545,9 @@ namespace {
 void login_done(int result, const char* error_message, rc_client_t* c, void* userdata) {
   (void)userdata;
   Client* self = static_cast<Client*>(rc_client_get_userdata(c));
-  if (!self) return;
+  if (!self) {
+    return;
+  }
   if (result == RC_OK) {
     const rc_client_user_t* u = rc_client_get_user_info(c);
     self->on_signed_in(u && u->display_name ? u->display_name : "");
@@ -484,14 +559,19 @@ void login_done(int result, const char* error_message, rc_client_t* c, void* use
 void load_done(int result, const char* error_message, rc_client_t* c, void* userdata) {
   (void)userdata;
   Client* self = static_cast<Client*>(rc_client_get_userdata(c));
-  if (!self) return;
+  if (!self) {
+    return;
+  }
   if (result == RC_OK) {
     const rc_client_game_t* g = rc_client_get_game_info(c);
     const std::string title = g && g->title ? g->title : "";
     const u32 id = g ? g->id : 0;
     // Zero achievements on RC_OK means a known dump with no published set.
-    if (self->achievements().empty()) self->on_empty_set(title, id);
-    else self->on_game_loaded(title, id);
+    if (self->achievements().empty()) {
+      self->on_empty_set(title, id);
+    } else {
+      self->on_game_loaded(title, id);
+    }
   } else if (result == RC_NO_GAME_LOADED) {
     self->on_no_set();
   } else {
@@ -502,34 +582,44 @@ void load_done(int result, const char* error_message, rc_client_t* c, void* user
 } // namespace
 
 void Client::sign_in(const std::string& username, const std::string& password) {
-  if (!client_) return;
+  if (!client_) {
+    return;
+  }
   state_ = State::SigningIn;
   rc_client_begin_login_with_password(static_cast<rc_client_t*>(client_), username.c_str(), password.c_str(),
                                       &login_done, nullptr);
 }
 
 void Client::sign_in_with_token(const std::string& username, const std::string& token) {
-  if (!client_) return;
+  if (!client_) {
+    return;
+  }
   state_ = State::SigningIn;
   rc_client_begin_login_with_token(static_cast<rc_client_t*>(client_), username.c_str(), token.c_str(), &login_done,
                                    nullptr);
 }
 
 void Client::sign_out() {
-  if (!client_) return;
+  if (!client_) {
+    return;
+  }
   rc_client_logout(static_cast<rc_client_t*>(client_));
   state_ = State::SignedOut;
   post(Message::Kind::Info, "Signed out of RetroAchievements");
 }
 
 std::string Client::username() const {
-  if (!client_) return {};
+  if (!client_) {
+    return {};
+  }
   const rc_client_user_t* u = rc_client_get_user_info(static_cast<rc_client_t*>(client_));
   return u && u->username ? u->username : std::string{};
 }
 
 std::string Client::token() const {
-  if (!client_) return {};
+  if (!client_) {
+    return {};
+  }
   const rc_client_user_t* u = rc_client_get_user_info(static_cast<rc_client_t*>(client_));
   return u && u->token ? u->token : std::string{};
 }
@@ -538,7 +628,9 @@ std::string Client::token() const {
 // Game
 
 void Client::load_game(NDS& nds, const std::string& hash) {
-  if (!client_) return;
+  if (!client_) {
+    return;
+  }
   std::string err;
   if (!mem_.attach(nds, err)) {
     post(Message::Kind::Problem, "Achievements unavailable", err);
@@ -550,20 +642,27 @@ void Client::load_game(NDS& nds, const std::string& hash) {
 }
 
 void Client::unload_game() {
-  if (!client_) return;
+  if (!client_) {
+    return;
+  }
   rc_client_unload_game(static_cast<rc_client_t*>(client_));
-  if (state_ == State::Playing || state_ == State::LoadingGame || state_ == State::NoSet || state_ == State::EmptySet)
+  if (state_ == State::Playing || state_ == State::LoadingGame || state_ == State::NoSet || state_ == State::EmptySet) {
     state_ = State::SignedIn;
+  }
 }
 
 std::string Client::game_title() const {
-  if (!client_) return {};
+  if (!client_) {
+    return {};
+  }
   const rc_client_game_t* g = rc_client_get_game_info(static_cast<rc_client_t*>(client_));
   return g && g->title ? g->title : std::string{};
 }
 
 u32 Client::game_id() const {
-  if (!client_) return 0;
+  if (!client_) {
+    return 0;
+  }
   const rc_client_game_t* g = rc_client_get_game_info(static_cast<rc_client_t*>(client_));
   return g ? g->id : 0;
 }
@@ -615,25 +714,34 @@ void Client::on_game_failed(const std::string& why) {
 
 std::vector<Client::Achievement> Client::achievements() const {
   std::vector<Achievement> out;
-  if (!client_) return out;
+  if (!client_) {
+    return out;
+  }
   rc_client_t* c = static_cast<rc_client_t*>(client_);
   // Core category only; unofficial achievements are opt-in separately.
   rc_client_achievement_list_t* list = rc_client_create_achievement_list(
       c, RC_CLIENT_ACHIEVEMENT_CATEGORY_CORE, RC_CLIENT_ACHIEVEMENT_LIST_GROUPING_LOCK_STATE);
-  if (!list) return out;
+  if (!list) {
+    return out;
+  }
   // The buckets split the set by lock state; their entries point into the
   // set's own array, which is in RetroAchievements' display order, so sorting
   // by address puts the set back together in that order.
   std::vector<std::pair<const rc_client_achievement_t*, u8>> all;
   for (u32 b = 0; b < list->num_buckets; ++b) {
     const rc_client_achievement_bucket_t& bucket = list->buckets[b];
-    for (u32 i = 0; i < bucket.num_achievements; ++i)
-      if (bucket.achievements[i]) all.emplace_back(bucket.achievements[i], bucket.bucket_type);
+    for (u32 i = 0; i < bucket.num_achievements; ++i) {
+      if (bucket.achievements[i]) {
+        all.emplace_back(bucket.achievements[i], bucket.bucket_type);
+      }
+    }
   }
   std::sort(all.begin(), all.end(),
             [](const auto& x, const auto& y) { return std::less<const rc_client_achievement_t*>()(x.first, y.first); });
   for (const auto& [a, bucket_type] : all) {
-    if (is_warning(a->id)) continue;
+    if (is_warning(a->id)) {
+      continue;
+    }
     Achievement info;
     info.title = a->title ? a->title : "";
     info.description = a->description ? a->description : "";
@@ -664,8 +772,12 @@ Client::Summary Client::summary() const {
       ++s.unlocked;
       s.points_earned += a.points;
     }
-    if (a.active) ++s.active;
-    if (a.unsupported) ++s.unsupported;
+    if (a.active) {
+      ++s.active;
+    }
+    if (a.unsupported) {
+      ++s.unsupported;
+    }
   }
   return s;
 }
@@ -678,16 +790,23 @@ namespace {
 // Tabs and newlines would break the list's columns.
 std::string field(const std::string& in) {
   std::string out = in;
-  for (char& ch : out)
-    if (ch == '\t' || ch == '\n' || ch == '\r') ch = ' ';
+  for (char& ch : out) {
+    if (ch == '\t' || ch == '\n' || ch == '\r') {
+      ch = ' ';
+    }
+  }
   return out;
 }
 
 bool safe_badge_name(const std::string& name) {
-  if (name.empty() || name.size() > 32) return false;
-  for (char ch : name)
-    if (!((ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || ch == '_' || ch == '-'))
+  if (name.empty() || name.size() > 32) {
+    return false;
+  }
+  for (char ch : name) {
+    if (!((ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || ch == '_' || ch == '-')) {
       return false;
+    }
+  }
   return true;
 }
 
@@ -699,27 +818,40 @@ bool regular_file(const std::string& path) {
 } // namespace
 
 void Client::fetch_badges() {
-  if (!client_ || badges_.empty()) return;
+  if (!client_ || badges_.empty()) {
+    return;
+  }
   rc_client_t* c = static_cast<rc_client_t*>(client_);
   ::mkdir(badges_.c_str(), 0755);
   rc_client_achievement_list_t* list = rc_client_create_achievement_list(
       c, RC_CLIENT_ACHIEVEMENT_CATEGORY_CORE, RC_CLIENT_ACHIEVEMENT_LIST_GROUPING_LOCK_STATE);
-  if (!list) return;
+  if (!list) {
+    return;
+  }
   std::set<std::string> asked;
   std::vector<Job> jobs;
   for (u32 b = 0; b < list->num_buckets; ++b) {
     const rc_client_achievement_bucket_t& bucket = list->buckets[b];
     for (u32 i = 0; i < bucket.num_achievements; ++i) {
       const rc_client_achievement_t* a = bucket.achievements[i];
-      if (!a || is_warning(a->id)) continue;
-      const std::string name = a->badge_name;
-      if (!safe_badge_name(name) || !asked.insert(name).second) continue;
-      const std::string path = badges_ + "/" + name + ".png";
-      if (regular_file(path)) continue;
-      char url[512] = {};
-      if (a->badge_url && *a->badge_url) std::snprintf(url, sizeof url, "%s", a->badge_url);
-      else if (rc_client_achievement_get_image_url(a, RC_CLIENT_ACHIEVEMENT_STATE_UNLOCKED, url, sizeof url) != RC_OK)
+      if (!a || is_warning(a->id)) {
         continue;
+      }
+      const std::string name = a->badge_name;
+      if (!safe_badge_name(name) || !asked.insert(name).second) {
+        continue;
+      }
+      const std::string path = badges_ + "/" + name + ".png";
+      if (regular_file(path)) {
+        continue;
+      }
+      char url[512] = {};
+      if (a->badge_url && *a->badge_url) {
+        std::snprintf(url, sizeof url, "%s", a->badge_url);
+      } else if (rc_client_achievement_get_image_url(a, RC_CLIENT_ACHIEVEMENT_STATE_UNLOCKED, url, sizeof url) !=
+                 RC_OK) {
+        continue;
+      }
       Job job;
       job.req.url = url;
       job.req.save_path = path;
@@ -728,21 +860,31 @@ void Client::fetch_badges() {
     }
   }
   rc_client_destroy_achievement_list(list);
-  if (jobs.empty()) return;
+  if (jobs.empty()) {
+    return;
+  }
   CLOG("fetching %zu badge pictures\n", jobs.size());
   badges_pending_ += static_cast<u32>(jobs.size());
   {
     std::lock_guard<std::mutex> lk(mu_);
-    for (Job& j : jobs) badge_jobs_.push_back(std::move(j));
+    for (Job& j : jobs) {
+      badge_jobs_.push_back(std::move(j));
+    }
   }
   cv_.notify_one();
 }
 
 std::string Client::list_text() const {
-  if (!client_) return {};
-  if (state_ != State::Playing && state_ != State::EmptySet) return {};
+  if (!client_) {
+    return {};
+  }
+  if (state_ != State::Playing && state_ != State::EmptySet) {
+    return {};
+  }
   const u32 id = game_id();
-  if (id == 0) return {};
+  if (id == 0) {
+    return {};
+  }
   const std::vector<Achievement> all = achievements();
   u32 unlocked = 0, points = 0, points_earned = 0;
   for (const Achievement& a : all) {
@@ -755,7 +897,9 @@ std::string Client::list_text() const {
   std::string account = username();
   if (account.empty()) {
     const rc_client_user_t* u = rc_client_get_user_info(static_cast<rc_client_t*>(client_));
-    if (u && u->display_name) account = u->display_name;
+    if (u && u->display_name) {
+      account = u->display_name;
+    }
   }
   std::string out = "#rgds-achievements 1\n";
   out += "game\t" + std::to_string(id) + "\t" + field(game_title()) + "\t" + std::to_string(unlocked) + "\t" +
@@ -763,11 +907,15 @@ std::string Client::list_text() const {
          field(account) + "\t" + std::to_string(static_cast<long long>(std::time(nullptr))) + "\n";
   for (const Achievement& a : all) {
     char rarity[32] = "";
-    if (a.rarity >= 0 && a.rarity <= 100) std::snprintf(rarity, sizeof rarity, "%.2f", static_cast<double>(a.rarity));
+    if (a.rarity >= 0 && a.rarity <= 100) {
+      std::snprintf(rarity, sizeof rarity, "%.2f", static_cast<double>(a.rarity));
+    }
     std::string badge;
     if (!badges_.empty() && safe_badge_name(a.badge)) {
       const std::string path = badges_ + "/" + a.badge + ".png";
-      if (regular_file(path)) badge = path;
+      if (regular_file(path)) {
+        badge = path;
+      }
     }
     out += "ach\t" + std::to_string(a.id) + "\t" + (a.unlocked ? "1" : "0") + "\t" + std::to_string(a.points) + "\t" +
            std::to_string(a.unlocked ? a.unlock_time : 0) + "\t" + rarity + "\t" + field(a.title) + "\t" +
@@ -778,9 +926,13 @@ std::string Client::list_text() const {
 
 void Client::write_list() {
   list_dirty_ = false;
-  if (list_path_.empty()) return;
+  if (list_path_.empty()) {
+    return;
+  }
   const std::string text = list_text();
-  if (text.empty()) return;
+  if (text.empty()) {
+    return;
+  }
   const std::string tmp = list_path_ + ".tmp";
   std::FILE* f = std::fopen(tmp.c_str(), "wb");
   if (!f) {
@@ -799,11 +951,17 @@ void Client::write_list() {
 
 bool Client::serialize_progress(std::vector<u8>& out) const {
   out.clear();
-  if (!client_) return false;
+  if (!client_) {
+    return false;
+  }
   rc_client_t* c = static_cast<rc_client_t*>(client_);
-  if (!rc_client_get_game_info(c)) return false;
+  if (!rc_client_get_game_info(c)) {
+    return false;
+  }
   const size_t n = rc_client_progress_size(c);
-  if (n == 0) return false;
+  if (n == 0) {
+    return false;
+  }
   out.resize(n);
   if (rc_client_serialize_progress_sized(c, out.data(), out.size()) != RC_OK) {
     out.clear();
@@ -813,15 +971,21 @@ bool Client::serialize_progress(std::vector<u8>& out) const {
 }
 
 bool Client::deserialize_progress(const u8* data, size_t size) {
-  if (!client_ || !data || size == 0) return false;
+  if (!client_ || !data || size == 0) {
+    return false;
+  }
   rc_client_t* c = static_cast<rc_client_t*>(client_);
-  if (!rc_client_get_game_info(c)) return false;
+  if (!rc_client_get_game_info(c)) {
+    return false;
+  }
   // rcheevos validates against the loaded set, so callers can reset() on failure.
   return rc_client_deserialize_progress_sized(c, data, size) == RC_OK;
 }
 
 void Client::reset() {
-  if (client_) rc_client_reset(static_cast<rc_client_t*>(client_));
+  if (client_) {
+    rc_client_reset(static_cast<rc_client_t*>(client_));
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -829,7 +993,9 @@ void Client::reset() {
 
 void Client::handle_event(const void* event_ptr) {
   const rc_client_event_t* e = static_cast<const rc_client_event_t*>(event_ptr);
-  if (!e) return;
+  if (!e) {
+    return;
+  }
   Client* self = this;
 
   switch (e->type) {
@@ -846,7 +1012,9 @@ void Client::handle_event(const void* event_ptr) {
   case RC_CLIENT_EVENT_GAME_COMPLETED:
     self->post(Message::Kind::Info, "All achievements earned", self->game_title());
     break;
-  case RC_CLIENT_EVENT_SUBSET_COMPLETED: self->post(Message::Kind::Info, "Subset completed"); break;
+  case RC_CLIENT_EVENT_SUBSET_COMPLETED:
+    self->post(Message::Kind::Info, "Subset completed");
+    break;
   case RC_CLIENT_EVENT_SERVER_ERROR:
     self->post(Message::Kind::Problem, "RetroAchievements error",
                e->server_error && e->server_error->error_message ? e->server_error->error_message : "");
@@ -857,8 +1025,11 @@ void Client::handle_event(const void* event_ptr) {
   case RC_CLIENT_EVENT_RECONNECTED:
     self->post(Message::Kind::Info, "RetroAchievements reconnected", "pending unlocks sent");
     break;
-  case RC_CLIENT_EVENT_RESET: CLOG("ignoring a reset event; hardcore is not supported\n"); break;
-  default: break;
+  case RC_CLIENT_EVENT_RESET:
+    CLOG("ignoring a reset event; hardcore is not supported\n");
+    break;
+  default:
+    break;
   }
 }
 

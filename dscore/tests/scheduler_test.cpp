@@ -9,6 +9,7 @@ using namespace ds;
 
 static int fired = 0;
 static u64 fired_at = 0;
+
 static void on_event(NDS& nds, u32 param) {
   ++fired;
   fired_at = nds.sched.now();
@@ -71,9 +72,13 @@ int main() {
     for (u32 trial = 0; trial < 20000; ++trial) {
       const u32 x = rnd();
       u32 dp = 0xE0000000u | (x & 0x03FFFFFFu); // AL, data processing
-      if (!(dp & (1u << 25))) dp &= ~(1u << 4); // shift by immediate
+      if (!(dp & (1u << 25))) {
+        dp &= ~(1u << 4); // shift by immediate
+      }
       const u32 opcode = (dp >> 21) & 0xF;
-      if (opcode >= 0x8 && opcode <= 0xB) dp |= 1u << 20; // a compare sets flags
+      if (opcode >= 0x8 && opcode <= 0xB) {
+        dp |= 1u << 20; // a compare sets flags
+      }
       dp = (dp & ~0x000FF00Fu) | ((rnd() % 8) << 16) | ((1 + rnd() % 7) << 12) |
            (dp & (1u << 25) ? dp & 0xF : rnd() % 8);
       const u32 ld[] = {0xE5908000u, 0xE5D08001u, 0xE1D080B2u}; // ldr r8,[r0] / ldrb r8,[r0,#1] / ldrh r8,[r0,#2]
@@ -81,15 +86,18 @@ int main() {
       std::memcpy(ram + 0x400, code, sizeof code);
       u32 word = rnd();
       std::memcpy(ram + 0x100, &word, 4);
-      for (u32 r = 1; r < 8; ++r) a9.hot.regs[r] = (rnd() & 3) ? rnd() : rnd() & 0xFF;
+      for (u32 r = 1; r < 8; ++r) {
+        a9.hot.regs[r] = (rnd() & 3) ? rnd() : rnd() & 0xFF;
+      }
       a9.hot.regs[0] = 0x02000100;
       a9.hot.cpsr = 0x1F | (rnd() & 0xF0000000u);
       a9.hot.regs[15] = 0x02000400 + 8;
       cpu::invalidate_idle_loops();
       cpu::in_idle_loop(a9);
       if (cpu::idle_loop_last_reject() == cpu::IdleReject::None ||
-          cpu::idle_loop_last_reject() == cpu::IdleReject::Exit)
+          cpu::idle_loop_last_reject() == cpu::IdleReject::Exit) {
         ++ran;
+      }
     }
     CHECK(ran > 5000);
     CHECK(cpu::idle_loop_stats().check_differs == 0);

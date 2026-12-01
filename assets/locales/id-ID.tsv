@@ -1,4 +1,80 @@
 # UTF-8 source\ttranslation. One entry per line.	
+and 1 more	dan 1 lainnya
+and {0} more	dan {0} lainnya
+There are too many copies of {0} already.	Sudah ada terlalu banyak salinan {0}.
+Not enough room: {0} more is needed.	Ruang tidak cukup: perlu {0} lagi.
+A game from {0} is in your library	Game dari {0} ada di koleksimu
+Games from {0} are in your library	Game dari {0} ada di koleksimu
+Videos from {0} are in your videos	Video dari {0} ada di videomu
+Books from {0} are in your books	Buku dari {0} ada di bukumu
+{0} wants to send you something	{0} ingin mengirimimu sesuatu
+Music from {0} is in your music	Musik dari {0} ada di musikmu
+Everything from {0} has arrived	Semua dari {0} sudah tiba
+Others nearby see you as {0}	Orang di dekat melihatmu sebagai {0}
+Waiting for {0} to accept	Menunggu {0} menerima
+Making a link with {0}…	Menyambungkan dengan {0}…
+{0} were there already	{0} sudah ada
+{0} went out of reach.	{0} di luar jangkauan.
+{0} is busy right now	{0} sedang sibuk
+{0} wants to send you	{0} ingin mengirimimu
+Making a link to {0}…	Menyambungkan ke {0}…
+{0} handhelds nearby	{0} konsol di dekat
+{0} stopped sending.	{0} berhenti mengirim.
+{0} did not connect.	{0} tidak terhubung.
+Could not reach {0}.	Tidak dapat menjangkau {0}.
+{0} said no thanks.	{0} menolak.
+{0} did not answer.	{0} tidak menjawab.
+Sent to {0}	Terkirim ke {0}
+{0} videos	{0} video
+{0} books	{0} buku
+From {0}	Dari {0}
+Took {0}	Butuh {0}
+To {0}	Ke {0}
+Turn it on to send and receive games. No Wi-Fi network needed.	Nyalakan untuk mengirim dan menerima game. Tidak perlu jaringan Wi-Fi.
+Those games are for a system this handheld does not know.	Game tersebut untuk sistem yang tidak dikenal konsol ini.
+Ask your friend to open Beam in their Control Center.	Minta temanmu membuka Beam di Pusat Kontrolnya.
+The link dropped. Send again to go on from here.	Sambungan terputus. Kirim lagi untuk melanjutkan dari sini.
+The two handhelds could not reach each other.	Kedua konsol tidak dapat terhubung.
+The Wi-Fi radio is busy with something else.	Radio Wi-Fi sedang dipakai untuk hal lain.
+The other handheld could not keep the games.	Konsol lain tidak dapat menyimpan game.
+Stopped. Send again to go on from here.	Dihentikan. Kirim lagi untuk melanjutkan dari sini.
+Send games and more to an RG DS nearby	Kirim game dan lainnya ke RG DS di dekat
+The other handheld did not connect.	Konsol lain tidak terhubung.
+Could not reach the other handheld.	Tidak dapat menjangkau konsol lain.
+This handheld has no music folder	Konsol ini tidak punya folder musik
+The Wi-Fi radio did not start.	Radio Wi-Fi tidak menyala.
+Pick something to send first.	Pilih sesuatu untuk dikirim dulu.
+No games in the library yet	Belum ada game di koleksi
+Could not read those games.	Tidak dapat membaca game tersebut.
+The card is not keeping up.	Kartu tidak dapat mengimbangi.
+They already had all of it	Mereka sudah punya semuanya
+Bluetooth did not start.	Bluetooth tidak menyala.
+They went out of reach.	Mereka di luar jangkauan.
+They said no thanks.	Mereka menolak.
+They did not answer.	Mereka tidak menjawab.
+Beam did not start.	Beam tidak dapat dimulai.
+1 was there already	1 sudah ada
+About a minute left	Sekitar semenit lagi
+A few seconds left	Tinggal beberapa detik
+Pick what to send	Pilih yang akan dikirim
+That did not work	Itu tidak berhasil
+Nothing to send.	Tidak ada yang dikirim.
+Took a moment	Hanya sebentar
+Beam is off	Beam nonaktif
+Right here	Tepat di sini
+No thanks	Tidak, terima kasih
+Waiting…	Menunggu…
+Looking…	Mencari…
+Stopped	Dihentikan
+1 album	1 album
+1 video	1 video
+Accept	Terima
+1 game	1 game
+1 book	1 buku
+1 song	1 lagu
+Beam	Beam
+Busy	Sibuk
+OK	OK
 1 day	1 hari
 1 person nearby	1 orang di dekat Anda
 1 player	1 pemain
@@ -489,6 +565,7 @@ Health	Kesehatan
 Heart containers	Wadah hati
 Heart pieces	Kepingan hati
 Hearts	Hati
+Magic	Sihir
 High contrast	Kontras tinggi
 History starts with your next game	Riwayat dimulai dari game berikutnya
 Hold	Tahan
@@ -849,6 +926,9 @@ ROUNDED FONT UNAVAILABLE	FON BULAT TIDAK TERSEDIA
 Route	Rute
 Rumble Pak games on DS, rumble cartridges on Game Boy and Game Boy Advance.	Game Rumble Pak di DS, kartrid bergetar di Game Boy dan Game Boy Advance.
 Rumble strength	Kekuatan getaran
+Button presses	Tekanan tombol
+Buttons and touch both tap back. Turn this off to feel touch only.	Tombol dan sentuhan sama-sama memberi ketukan. Matikan agar hanya sentuhan yang terasa.
+Only touch taps back. Buttons, the stick and the D-pad stay still.	Hanya sentuhan yang memberi ketukan. Tombol, stik, dan D-pad tetap diam.
 Rupees	Rupee
 Sa	Sab
 Save	Simpan
@@ -1245,14 +1325,14 @@ zFast + NDS Color	zFast + NDS Color
 {0} days ago	{0} hari lalu
 {0} found. Choose Done to go to your library.	{0} ditemukan. Pilih Selesai untuk ke pustaka.
 {0} frames	{0} frame
+{0} matching game	{0} game cocok
 {0} game	{0} game
+{0} matching games	{0} game cocok
 {0} games	{0} game
 {0} joined	{0} bergabung
 {0} left	{0} keluar
 {0} match	{0} hasil
 {0} matches	{0} hasil
-{0} matching game	{0} game cocok
-{0} matching games	{0} game cocok
 {0} people nearby	{0} orang di dekat Anda
 {0} players	{0} pemain
 {0} settings	Pengaturan {0}
@@ -1605,11 +1685,11 @@ Search cheats	Cari cheat
 Type a cheat name…	Ketik nama cheat…
 {0} cheat on	{0} cheat nyala
 {0} cheats on	{0} cheat nyala
+{0} matching cheat	{0} cheat cocok
 {0} cheat	{0} cheat
+{0} matching cheats	{0} cheat cocok
 {0} cheats	{0} cheat
 {0} on	{0} nyala
-{0} matching cheat	{0} cheat cocok
-{0} matching cheats	{0} cheat cocok
 Press a button or direction. Anbernic / Escape cancels.	Tekan tombol atau arah. Anbernic / Escape membatalkan.
 More…	Lainnya…
 Reading your library…	Membaca pustaka Anda…
@@ -1662,7 +1742,9 @@ RetroAchievements	RetroAchievements
 Account	Akun
 RetroAchievements account	Akun RetroAchievements
 Achievements	Pencapaian
+{0} more achievements	{0} pencapaian lagi
 {0} achievements	{0} pencapaian
+{0} resume points	{0} titik lanjut
 {0} points	{0} poin
 1 point	1 poin
 Unlocked {0}	Terbuka {0}
@@ -1867,7 +1949,6 @@ Keep the handheld on until this is done.	Biarkan perangkat menyala sampai selesa
 {0} save	{0} simpanan
 {0} saves	{0} simpanan
 {0} resume point	{0} titik lanjut
-{0} resume points	{0} titik lanjut
 {0} hours of play time	{0} jam waktu bermain
 {0} favourite	{0} favorit
 {0} favourites	{0} favorit
@@ -1886,18 +1967,7 @@ Not now	Nanti saja
 Something could not be read or written. The old card was only read: try again.	Ada yang tidak bisa dibaca atau ditulis. Kartu lama hanya dibaca: coba lagi.
 Coming from the stock system?	Datang dari sistem bawaan?
 Your saves can come with you.	Simpananmu bisa ikut.
-Snake	Ular
-Press A or a direction to start	Tekan A atau arah untuk mulai
-Press A to carry on	Tekan A untuk lanjut
-You win!	Kamu menang!
-New best!	Rekor baru!
-Game over	Permainan selesai
 Best	Terbaik
-Play again	Main lagi
-With walls	Dengan dinding
-Classic screen	Layar klasik
-Walls	Dinding
-Swipe on either screen to steer	Usap di layar mana pun untuk mengarahkan
 Slower	Lebih lambat
 Faster	Lebih cepat
 Pause	Jeda
@@ -1916,7 +1986,6 @@ Played for {0}	Bermain {0}
 {0} photos	{0} foto
 First time playing	Pertama kali
 First time since {0}	Pertama kali sejak {0}
-{0} more achievements	{0} pencapaian lagi
 Earlier today	Tadi hari ini
 Where you left off	Terakhir kamu bermain
 Away for {0}	Pergi selama {0}
@@ -2032,6 +2101,7 @@ Text	Teks
 Save data	Data simpanan
 File	File
 {0} file	File {0}
+{0} GB free	{0} GB kosong
 {0} free	{0} kosong
 Sort by	Urutkan menurut
 Could not open it	Tidak dapat membukanya
@@ -2164,3 +2234,90 @@ on Home	di Beranda
 Someone is in PictoChat Room {0}	Ada orang di Ruang PictoChat {0}
 1 friend here	1 teman di sini
 {0} friends here	{0} teman di sini
+A short buzz for buttons and taps.	Getaran singkat untuk tombol dan ketukan.
+Details	Detail
+Everything else, in Settings.	Semua yang lain, di Pengaturan.
+Friends' handhelds on the same Wi-Fi see you here.	Handheld teman di Wi-Fi yang sama melihatmu di sini.
+How bright both screens are.	Seberapa terang kedua layar.
+Menu sounds and menu music.	Suara menu dan musik menu.
+Reach the card's files from a computer on this Wi-Fi.	Buka file kartu dari komputer di Wi-Fi ini.
+Save both screens to the Album.	Simpan kedua layar ke Album.
+Silence every sound at once.	Matikan semua suara sekaligus.
+Switch between the light and the dark look.	Beralih antara tampilan terang dan gelap.
+Tap the speaker to mute.	Ketuk speaker untuk membisukan.
+Turn Wi-Fi and Bluetooth off together.	Matikan Wi-Fi dan Bluetooth bersamaan.
+What is playing. Tap the card to open Music.	Yang sedang diputar. Ketuk kartu untuk membuka Musik.
+Looking for another RG DS on this Wi-Fi…	Mencari RG DS lain di Wi-Fi ini…
+Join a Wi-Fi network first: both handhelds need to be on the same one.	Sambungkan ke Wi-Fi dulu: kedua konsol harus di jaringan yang sama.
+{0} wants to be friends	{0} ingin berteman
+Befriend	Berteman
+Yes, both show {0}	Ya, keduanya menampilkan {0}
+{0} needs to say yes too	{0} juga harus menyetujui
+No other RG DS has answered yet. It needs to be awake, on the same Wi-Fi, with Nearby on: press Befriend there too.	Belum ada RG DS lain yang menjawab. Konsol itu harus menyala, di Wi-Fi yang sama, dengan Di dekat aktif: tekan Berteman di sana juga.
+More than one handheld is befriending at once. Try again with just the two of you.	Lebih dari satu konsol mencoba berteman sekaligus. Coba lagi hanya berdua.
+The other handheld did not say yes in time.	Konsol lain tidak menyetujui tepat waktu.
+No other RG DS answered. It needs to be awake, on the same Wi-Fi, with Nearby on.	Tidak ada RG DS lain yang menjawab. Konsol itu harus menyala, di Wi-Fi yang sama, dengan Di dekat aktif.
+Turn on and befriend	Nyalakan dan berteman
+No friends nearby	Tidak ada teman di dekat
+Apps	Aplikasi
+Remove app	Hapus aplikasi
+Remove this app? What it saved stays.	Hapus aplikasi ini? Yang disimpannya tetap ada.
+Visible to everyone	Terlihat oleh semua
+Visible to friends	Terlihat oleh teman
+Not on Wi-Fi	Tidak di Wi-Fi
+Both screens show {0}	Kedua layar menampilkan {0}
+Nearby is off	Di dekat nonaktif
+Turn it on to see friends and befriend handhelds on the same Wi-Fi.	Aktifkan untuk melihat teman dan berteman dengan konsol di Wi-Fi yang sama.
+Join the same Wi-Fi network as the other handheld.	Sambungkan ke jaringan Wi-Fi yang sama dengan konsol lainnya.
+Looking for handhelds nearby…	Mencari konsol di dekat…
+The other RG DS needs to be awake, on this Wi-Fi, with Nearby on.	RG DS lainnya harus menyala, di Wi-Fi ini, dengan Di dekat aktif.
+Waiting for a yes	Menunggu jawaban ya
+Said not now	Bilang nanti saja
+Not friends yet	Belum berteman
+Ask again	Tanya lagi
+{0} said not now	{0} bilang nanti saja
+{0} did not answer	{0} tidak menjawab
+{0} has not answered yet	{0} belum menjawab
+{0} wants to be friends. Open Nearby in the Control Center to answer.	{0} ingin berteman. Buka Di dekat di pusat kontrol untuk menjawab.
+See friends and befriend handhelds on the same Wi-Fi.	Lihat teman dan berteman dengan konsol di Wi-Fi yang sama.
+Befriend another RG DS: open Nearby in the Control Center and pick it from the list.	Berteman dengan RG DS lain: buka Di dekat di pusat kontrol dan pilih dari daftar.
+Same as menu	Sama seperti menu
+Games with their own DS language keep it.	Game dengan bahasa DS sendiri tetap memakainya.
+{0} is a different version here	{0} di sini versi yang berbeda
+{0} is not in your library	{0} tidak ada di pustakamu
+Joining {0}…	Bergabung dengan {0}…
+Join {0}	Gabung {0}
+Store	Toko
+Featured	Unggulan
+Create	Kreasi
+Watch & listen	Tonton & dengar
+Look	Tampilan
+Installed	Terpasang
+Update all	Perbarui semua
+Uses the internet	Memakai internet
+From the author's GitHub	Dari GitHub pembuatnya
+1 update waiting	1 pembaruan menunggu
+{0} updates waiting	{0} pembaruan menunggu
+Apps made for both screens	Aplikasi untuk kedua layar
+The store needs the internet the first time	Toko perlu internet saat pertama kali
+Connect to Wi-Fi, then open the Store again.	Sambungkan ke Wi-Fi, lalu buka Toko lagi.
+The store list could not be verified	Daftar toko tidak dapat diverifikasi
+Nothing is installed from it until it can be checked again.	Tidak ada yang dipasang darinya sampai daftar itu dapat diperiksa lagi.
+Nothing here yet	Belum ada apa-apa di sini
+New apps arrive with the store's list.	Aplikasi baru datang bersama daftar toko.
+The store did not open	Toko tidak terbuka
+Sections	Bagian
+Remove this app?	Hapus aplikasi ini?
+Remove data too	Hapus datanya juga
+The app is not on the Apps shelf yet.	Aplikasi belum ada di rak Aplikasi.
+The Sound toy is on the Apps shelf now	Mainan suara kini ada di rak Aplikasi
+{0} is on your Apps shelf.	{0} ada di rak Aplikasi kamu.
+The app list is not available. Check Wi-Fi and try again.	Daftar aplikasi tidak tersedia. Periksa Wi-Fi lalu coba lagi.
+The app list could not be verified. Try again later.	Daftar aplikasi tidak dapat diverifikasi. Coba lagi nanti.
+Play together	Main bersama
+{0} wants to play	{0} ingin bermain
+Play with {0}	Main dengan {0}
+{0} said yes	{0} bilang ya
+{0} needs the game first	{0} perlu punya gimnya dulu
+No DS games to play	Tidak ada gim DS untuk dimainkan
+{0} wants to play. Open Nearby in the Control Center.	{0} ingin bermain. Buka Di dekat di pusat kontrol.

@@ -1,0 +1,39 @@
+From: RG DS OS
+Subject: [PATCH] GLES2: set render targets and read pixels in the renderer's own context
+
+GLES2_SetRenderTarget and GLES2_RenderReadPixels act on whichever GL context is current. SDL_SetRenderTarget and
+SDL_RenderReadPixels flush the renderer's command queue first, which makes its context current, but only when
+commands are queued. With two renderers (one per panel) a target switched on one renderer right after the other one
+presented bound its framebuffer in the other's context: on the RG DS Plus the upper panel then drew into a texture
+and kept showing old frames, and the lower one drew through a target's projection, upside down (2026-12-01, the
+launcher's Control Center drawing a canvas in the middle of a frame). Both now make their renderer's context current.
+
+Upstream-Status: Pending
+---
+--- a/src/render/opengles2/SDL_render_gles2.c	2026-12-01 14:13:45
++++ b/src/render/opengles2/SDL_render_gles2.c	2026-12-01 14:13:45
+@@ -1840,6 +1840,12 @@
+     GLES2_RenderData *data = (GLES2_RenderData *)renderer->driverdata;
+     GLES2_TextureData *texturedata = NULL;
+     GLenum status;
++
++    /* RG DS: the framebuffer is bound in this renderer's context, not whichever one is current (SDL_SetRenderTarget
++       flushes, and so activates, only when commands are queued; two renderers, one per panel). */
++    if (GLES2_ActivateRenderer(renderer) < 0) {
++        return -1;
++    }
+ 
+     data->drawstate.viewport_dirty = SDL_TRUE;
+ 
+@@ -1902,6 +1908,11 @@
+     int w, h, length, rows;
+     int status;
+ 
++    /* RG DS: read this renderer's framebuffer, not the one of whichever context is current. */
++    if (GLES2_ActivateRenderer(renderer) < 0) {
++        return -1;
++    }
++
+     temp_pitch = rect->w * SDL_BYTESPERPIXEL(temp_format);
+     buflen = (size_t)rect->h * temp_pitch;
+     if (buflen == 0) {

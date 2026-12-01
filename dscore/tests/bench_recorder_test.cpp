@@ -32,7 +32,9 @@ int main() {
   }
   { // A steady 30 fps must not read as a perfect run at a 30 Hz refresh.
     std::vector<u64> at;
-    for (int i = 0; i < 300; ++i) at.push_back(u64(i) * REFRESH * 2);
+    for (int i = 0; i < 300; ++i) {
+      at.push_back(u64(i) * REFRESH * 2);
+    }
     CHECK(Rec::read_panel(at).missed >= 290);
   }
   { // Nothing measured.
@@ -41,7 +43,9 @@ int main() {
   }
   { // Percentiles take the sample at or above the rank.
     std::vector<u32> v;
-    for (u32 i = 1; i <= 1000; ++i) v.push_back(i);
+    for (u32 i = 1; i <= 1000; ++i) {
+      v.push_back(i);
+    }
     CHECK(Rec::percentile(v, 500) == 500);
     CHECK(Rec::percentile(v, 990) == 990);
     CHECK(Rec::percentile(v, 999) == 999);

@@ -24,13 +24,18 @@ static int failures = 0;
 static std::string order(const WindowPlan& w) {
   std::string s;
   for (Sink k : w.order) {
-    if (!s.empty()) s += ',';
+    if (!s.empty()) {
+      s += ',';
+    }
     s += sink_name(k);
   }
   return s;
 }
+
 static bool eq(const WindowPlan& w, const char* want) {
-  if (order(w) == want) return true;
+  if (order(w) == want) {
+    return true;
+  }
   std::fprintf(stderr, "  order %s, expected %s\n", order(w).c_str(), want);
   return false;
 }

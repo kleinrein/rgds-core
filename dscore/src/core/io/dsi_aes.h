@@ -14,6 +14,7 @@ struct NDS;
 class DsiAes {
 public:
   explicit DsiAes(NDS& nds) : nds_(nds) {}
+
   void reset();
   template <class S> void sync_state(S& s);
 
@@ -40,27 +41,42 @@ private:
   struct Fifo {
     u32 entries[16] = {};
     u32 occupied = 0, rd = 0, wr = 0;
+
     void clear() {
       occupied = rd = wr = 0;
       entries[0] = 0;
     }
+
     bool empty() const { return occupied == 0; }
+
     bool full() const { return occupied >= 16; }
+
     u32 level() const { return occupied; }
+
     void write(u32 v) {
-      if (full()) return;
+      if (full()) {
+        return;
+      }
       entries[wr] = v;
-      if (++wr >= 16) wr = 0;
+      if (++wr >= 16) {
+        wr = 0;
+      }
       ++occupied;
     }
+
     u32 read() { // an empty FIFO re-reads the last entry
-      if (empty()) return entries[(rd == 0 ? 16 : rd) - 1];
+      if (empty()) {
+        return entries[(rd == 0 ? 16 : rd) - 1];
+      }
       const u32 v = entries[rd];
-      if (++rd >= 16) rd = 0;
+      if (++rd >= 16) {
+        rd = 0;
+      }
       --occupied;
       return v;
     }
   };
+
   void update();
   void process_ccm_extra();
   void process_ccm_decrypt();

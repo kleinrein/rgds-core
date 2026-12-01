@@ -479,13 +479,29 @@ class WirelessTests(unittest.TestCase):
         self.emulators.launch_plan('rgds-experimental', self.app, self.data, self.rom)
         return (self.kid / 'emulators/rgds-experimental/config.ini').read_text()
 
+    def ticket(self):
+        """Nearby's Play or Join for this game (the only start of local wireless since 1 Dec 2026)."""
+        (self.data / 'dev').mkdir(exist_ok=True)
+        (self.data / 'dev/local-wireless').write_text('')
+        (self.data / 'session').mkdir(exist_ok=True)
+        (self.data / 'session/play-together.ini').write_text(f'rom={self.rom}\nat={time.time()}\n')
+
     def test_local_wireless_stays_off_on_a_kid_profile_unless_permitted(self):
         (self.kid / 'profile.ini').write_text('restricted=1\n')
+        self.ticket()
         self.assertIn('mode = off', self.mode())
         (self.kid / 'profile.ini').write_text('restricted=1\nwireless=1\n')
-        self.assertIn('mode = auto', self.mode())
+        self.ticket()
+        self.assertIn('mode = twin', self.mode())
         (self.kid / 'profile.ini').write_text('restricted=0\n')
-        self.assertIn('mode = auto', self.mode())
+        self.ticket()
+        self.assertIn('mode = twin', self.mode())
+
+    def test_a_games_old_wireless_setting_starts_no_session(self):
+        (self.data / 'dev').mkdir(exist_ok=True)
+        (self.data / 'dev/local-wireless').write_text('')
+        (self.kid / 'profile.ini').write_text('restricted=0\n')
+        self.assertIn('mode = off', self.mode())
 
     def test_online_play_stays_off_on_a_kid_profile_unless_permitted(self):
         game = self.kid / 'library' / game_key(self.rom.resolve())

@@ -15,7 +15,10 @@ using s16 = std::int16_t;
 using s32 = std::int32_t;
 using s64 = std::int64_t;
 
-enum class Cpu : u8 { ARM9 = 0, ARM7 = 1 };
+enum class Cpu : u8 {
+  ARM9 = 0,
+  ARM7 = 1
+};
 
 // Bus clock; both CPUs are expressed in ARM9 cycles (the ARM7 runs at half).
 constexpr u32 ARM9_CLOCK_HZ = 67'027'964;

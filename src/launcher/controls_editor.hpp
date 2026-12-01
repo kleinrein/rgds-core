@@ -32,8 +32,12 @@ void App::close_controls() {
     capture_logical = -1;
     settings.page = controls_return;
     settings.focus = controls_return == Page::QuickMenu ? 9 : controls_return == Page::GameOptions ? 2 : 0;
-    if (controls_return == Page::GameOptions) settings.section = 2;
-    if (controls_return == Page::Settings) settings.section = 6;
+    if (controls_return == Page::GameOptions) {
+        settings.section = 2;
+    }
+    if (controls_return == Page::Settings) {
+        settings.section = 6;
+    }
     dirty = true;
 }
 
@@ -47,14 +51,20 @@ bool App::save_controls_editor() {
              << "\nshortcut_action=" << edited_controls.shortcut_action << '\n';
         file << "fast_forward_button=" << physical_names[edited_controls.fast_forward_source]
              << "\nfast_forward_mode=" << edited_controls.fast_forward_mode << '\n';
-        if (controls_per_game) file << "inherit=" << controls_inherit << '\n';
-        for (int logical = 0; logical < 12; logical++)
+        if (controls_per_game) {
+            file << "inherit=" << controls_inherit << '\n';
+        }
+        for (int logical = 0; logical < 12; logical++) {
             file << "bind_" << control_names[logical] << '=' << physical_names[edited_controls.sources[logical]]
                  << '\n';
-        for (int direction = 0; direction < 8; direction++)
+        }
+        for (int direction = 0; direction < 8; direction++) {
             file << stick_keys[direction] << '=' << physical_names[edited_controls.stick[direction]] << '\n';
+        }
         file.close();
-        if (!file) throw std::runtime_error("Could not write controls");
+        if (!file) {
+            throw std::runtime_error("Could not write controls");
+        }
         fs::rename(pending, path);
         controls_notice = controls_inherit    ? "Following the default controls."
                           : controls_per_game ? "Controls saved for this game."
@@ -70,18 +80,25 @@ bool App::save_controls_editor() {
 }
 
 void App::capture_control(int source) {
-    if (!control_capture || capture_logical < 0 || source < 0 || source > control_none) return;
+    if (!control_capture || capture_logical < 0 || source < 0 || source > control_none) {
+        return;
+    }
     auto previous = edited_controls;
     bool previous_inherit = controls_inherit;
     int old = capture_logical == 12 ? edited_controls.fast_forward_source : edited_controls.sources[capture_logical];
-    if (source != control_none)
-        for (int logical = 0; logical < 12; logical++)
-            if (logical != capture_logical && edited_controls.sources[logical] == source)
+    if (source != control_none) {
+        for (int logical = 0; logical < 12; logical++) {
+            if (logical != capture_logical && edited_controls.sources[logical] == source) {
                 edited_controls.sources[logical] = old;
-    if (capture_logical == 12) edited_controls.fast_forward_source = source;
-    else {
-        if (source != control_none && edited_controls.fast_forward_source == source)
+            }
+        }
+    }
+    if (capture_logical == 12) {
+        edited_controls.fast_forward_source = source;
+    } else {
+        if (source != control_none && edited_controls.fast_forward_source == source) {
             edited_controls.fast_forward_source = old;
+        }
         edited_controls.sources[capture_logical] = source;
     }
     edited_controls.preset = "custom";
@@ -96,36 +113,65 @@ void App::capture_control(int source) {
 }
 
 std::string App::controls_row_name(int row) {
-    if (row == 0) return "Profile";
-    if (row == 1) return "Button layout";
-    if (row == 2) return "Home shortcut";
-    if (row == 3) return "Shortcut action";
-    if (row == 16) return controls_per_game ? "Use default controls" : "Restore defaults";
-    if (row == 17) return "Fast-forward button";
-    if (row == 18) return "Fast-forward style";
-    if (row >= 19) return stick_row_names[std::clamp(row - 19, 0, 7)];
+    if (row == 0) {
+        return "Profile";
+    }
+    if (row == 1) {
+        return "Button layout";
+    }
+    if (row == 2) {
+        return "Home shortcut";
+    }
+    if (row == 3) {
+        return "Shortcut action";
+    }
+    if (row == 16) {
+        return controls_per_game ? "Use default controls" : "Restore defaults";
+    }
+    if (row == 17) {
+        return "Fast-forward button";
+    }
+    if (row == 18) {
+        return "Fast-forward style";
+    }
+    if (row >= 19) {
+        return stick_row_names[std::clamp(row - 19, 0, 7)];
+    }
     return "Button " + control_title(row - 4);
 }
 
 std::string App::controls_row_value(int row) {
-    if (row == 0) return controls_per_game ? "This game" : "All games";
-    if (row == 1)
+    if (row == 0) {
+        return controls_per_game ? "This game" : "All games";
+    }
+    if (row == 1) {
         return controls_inherit                          ? "Default"
                : edited_controls.preset == "default"     ? "Default"
                : edited_controls.preset == "ab-swap"     ? "A / B swapped"
                : edited_controls.preset == "left-handed" ? "Left-handed"
                                                          : "Custom";
-    if (row == 2)
+    }
+    if (row == 2) {
         return edited_controls.shortcut == "start+menu"      ? "Start + Anbernic"
                : edited_controls.shortcut == "startthenmenu" ? "Start, then Anbernic"
                                                              : "Anbernic";
-    if (row == 3) return edited_controls.shortcut_action == "home" ? "Return home" : "Open menu";
-    if (row == 16) return controls_per_game ? "Default" : "Reset";
-    if (row == 17)
+    }
+    if (row == 3) {
+        return edited_controls.shortcut_action == "home" ? "Return home" : "Open menu";
+    }
+    if (row == 16) {
+        return controls_per_game ? "Default" : "Reset";
+    }
+    if (row == 17) {
         return control_capture && capture_logical == 12 ? "Press a button…"
                                                         : control_title(edited_controls.fast_forward_source);
-    if (row == 18) return edited_controls.fast_forward_mode == "hold" ? "Hold" : "Toggle";
-    if (row >= 19) return control_title(edited_controls.stick[std::clamp(row - 19, 0, 7)]);
+    }
+    if (row == 18) {
+        return edited_controls.fast_forward_mode == "hold" ? "Hold" : "Toggle";
+    }
+    if (row >= 19) {
+        return control_title(edited_controls.stick[std::clamp(row - 19, 0, 7)]);
+    }
     return control_capture && row == capture_logical + 4 ? "Press a button…"
                                                          : control_title(edited_controls.sources[row - 4]);
 }
@@ -149,7 +195,9 @@ void App::controls_action(int code) {
         dirty = true;
         return;
     }
-    if (code != 0 && code != 1 && code != 2 && code != 4) return;
+    if (code != 0 && code != 1 && code != 2 && code != 4) {
+        return;
+    }
     int row = settings.focus, direction = code == 0 ? -1 : 1;
     auto previous = edited_controls;
     bool old_inherit = controls_inherit;
@@ -204,7 +252,9 @@ void App::controls_action(int code) {
         if (controls_per_game) {
             controls_inherit = true;
             edited_controls.load(controls_file(false).string());
-        } else edited_controls = ControlMapping{};
+        } else {
+            edited_controls = ControlMapping{};
+        }
     } else if (row == 18) {
         edited_controls.fast_forward_mode = edited_controls.fast_forward_mode == "hold" ? "toggle" : "hold";
         controls_inherit = false;

@@ -40,7 +40,9 @@ std::string bmp(int w, int h, uint8_t r, uint8_t g, uint8_t b) {
     const int row = (w * 3 + 3) & ~3;
     std::string out(54 + size_t(row) * h, '\0');
     auto put32 = [&](size_t at, uint32_t v) {
-        for (int i = 0; i < 4; ++i) out[at + i] = char(v >> (8 * i));
+        for (int i = 0; i < 4; ++i) {
+            out[at + i] = char(v >> (8 * i));
+        }
     };
     out[0] = 'B';
     out[1] = 'M';
@@ -51,11 +53,12 @@ std::string bmp(int w, int h, uint8_t r, uint8_t g, uint8_t b) {
     put32(22, uint32_t(h));
     out[26] = 1;
     out[28] = 24;
-    for (int y = 0; y < h; ++y)
+    for (int y = 0; y < h; ++y) {
         for (int x = 0; x < w; ++x) {
             const size_t at = 54 + size_t(y) * row + size_t(x) * 3;
             out[at] = char(b), out[at + 1] = char(g), out[at + 2] = char(r);
         }
+    }
     return out;
 }
 
@@ -88,9 +91,13 @@ std::string zlib(const std::string& in) {
 // A zip with the entries as given: stored or deflated.
 std::string zip(const std::vector<std::tuple<std::string, std::string, bool>>& entries) {
     std::string out, dir;
-    auto u16 = [](std::string& s, uint32_t v) { s += char(v), s += char(v >> 8); };
+    auto u16 = [](std::string& s, uint32_t v) {
+        s += char(v), s += char(v >> 8);
+    };
     auto u32 = [](std::string& s, uint32_t v) {
-        for (int i = 0; i < 4; ++i) s += char(v >> (8 * i));
+        for (int i = 0; i < 4; ++i) {
+            s += char(v >> (8 * i));
+        }
     };
     for (const auto& [name, data, packed] : entries) {
         const std::string body = packed ? deflate_raw(data) : data;
@@ -117,8 +124,12 @@ std::string zip(const std::vector<std::tuple<std::string, std::string, bool>>& e
 // object stream, the third with no picture at all.
 std::string pdf() {
     std::string pixels_a, pixels_b;
-    for (int i = 0; i < 4 * 2; ++i) pixels_a += std::string("\xff\x00\x00", 3); // 4x2 red
-    for (int i = 0; i < 2 * 4; ++i) pixels_b += std::string("\x00\x00\xff", 3); // 2x4 blue
+    for (int i = 0; i < 4 * 2; ++i) {
+        pixels_a += std::string("\xff\x00\x00", 3); // 4x2 red
+    }
+    for (int i = 0; i < 2 * 4; ++i) {
+        pixels_b += std::string("\x00\x00\xff", 3); // 2x4 blue
+    }
     const std::string a = zlib(pixels_a), b = zlib(pixels_b);
     std::string out = "%PDF-1.7\n%\xe2\xe3\xcf\xd3\n";
     out += "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n";
@@ -147,7 +158,9 @@ std::string pdf() {
 
 template <class F> bool eventually(F done) {
     for (int i = 0; i < 400; ++i) {
-        if (done()) return true;
+        if (done()) {
+            return true;
+        }
         std::this_thread::sleep_for(std::chrono::milliseconds(5));
     }
     return done();
@@ -156,27 +169,44 @@ template <class F> bool eventually(F done) {
 class Quiet final : public Core {
 public:
     explicit Quiet(const char* system) : system_(system) {}
+
     const char* system() const override { return system_; }
+
     std::string game_code() const override { return "TEST"; }
+
     std::string header_title() const override { return "TEST"; }
+
     double frame_rate() const override { return 60; }
+
     void run_frame(uint32_t) override {}
+
     Picture picture() const override { return {}; }
+
     bool save_state(std::vector<uint8_t>&) override { return false; }
+
     bool load_state(const std::vector<uint8_t>&) override { return false; }
+
     uint32_t peek(uint32_t, int) override { return 0; }
+
     size_t audio(int16_t*, size_t) override { return 0; }
+
     unsigned audio_rate() const override { return 32768; }
+
     std::vector<uint8_t> battery() const override { return {}; }
+
     uint64_t battery_revision() const override { return 0; }
+
     void set_layers(unsigned) override {}
+
     std::unique_ptr<Core> shadow() const override { return nullptr; }
 
 private:
     const char* system_;
 };
 
-uint32_t colour_at(const Canvas& c, int x, int y) { return c.at(x, y) & 0xFFFFFF; }
+uint32_t colour_at(const Canvas& c, int x, int y) {
+    return c.at(x, y) & 0xFFFFFF;
+}
 
 void test_sources(const fs::path& dir) {
     CHECK(natural_less("page 2.jpg", "page 10.jpg") && !natural_less("page 10.jpg", "page 2.jpg"));
@@ -256,10 +286,15 @@ void test_palettes(const fs::path& dir) {
         return doc.ok() && read_page(doc, 0, px, w, h, error);
     };
     auto is = [&](std::initializer_list<uint32_t> want) { // 0xBBGGRR, the canvas's order
-        if (px.size() != want.size()) return false;
+        if (px.size() != want.size()) {
+            return false;
+        }
         size_t i = 0;
-        for (uint32_t c : want)
-            if ((px[i++] & 0xFFFFFF) != c) return false;
+        for (uint32_t c : want) {
+            if ((px[i++] & 0xFFFFFF) != c) {
+                return false;
+            }
+        }
         return true;
     };
 
@@ -340,11 +375,12 @@ void test_reader(const fs::path& dir) {
     fs::create_directories(folder);
     write(folder / "1.bmp", bmp(300, 400, 255, 0, 0));
     std::string spread = bmp(800, 400, 0, 255, 0);
-    for (int y = 0; y < 400; ++y)
+    for (int y = 0; y < 400; ++y) {
         for (int x = 400; x < 800; ++x) {
             const size_t at = 54 + size_t(y) * 2400 + size_t(x) * 3;
             spread[at] = char(255), spread[at + 1] = 0, spread[at + 2] = 0;
         }
+    }
     write(folder / "2.bmp", spread);
     write(folder / "3.bmp", bmp(300, 400, 255, 255, 255));
     const std::string place = (dir / "manual-place.txt").string();
@@ -429,7 +465,9 @@ void test_pinch(const fs::path& dir) {
     CHECK(one.size() == 1 && one[0].kind == 0 && decoder.fingers.size() == 1);
     auto two = frame({{3, 47, 1}, {3, 57, 12}, {3, 53, 300}, {3, 54, 220}, {0, 0, 0}});
     CHECK(two.empty() && decoder.fingers.size() == 2);
-    if (decoder.fingers.size() == 2) CHECK(decoder.fingers[1].x == 300 && decoder.fingers[1].y == 220);
+    if (decoder.fingers.size() == 2) {
+        CHECK(decoder.fingers[1].x == 300 && decoder.fingers[1].y == 220);
+    }
     auto lift = frame({{3, 47, 1}, {3, 57, -1}, {3, 47, 0}, {3, 57, -1}, {0, 0, 0}});
     CHECK(lift.size() == 1 && lift[0].kind == 2 && decoder.fingers.empty());
 
@@ -437,11 +475,12 @@ void test_pinch(const fs::path& dir) {
     const fs::path folder = dir / "Pinch.manual";
     fs::create_directories(folder);
     std::string page = bmp(300, 400, 255, 0, 0);
-    for (int y = 0; y < 400; ++y) // a blue left half, to see where the zoom went
+    for (int y = 0; y < 400; ++y) { // a blue left half, to see where the zoom went
         for (int x = 0; x < 150; ++x) {
             const size_t at = 54 + size_t(y) * 900 + size_t(x) * 3;
             page[at] = char(255), page[at + 1] = 0, page[at + 2] = 0;
         }
+    }
     write(folder / "1.bmp", page);
     write(folder / "2.bmp", bmp(300, 400, 255, 255, 255));
     Quiet core("gba");
@@ -451,7 +490,9 @@ void test_pinch(const fs::path& dir) {
     auto view = make_manual(folder.string(), "");
     auto* pinch = dynamic_cast<Pinch*>(view.get());
     CHECK(pinch != nullptr);
-    if (!pinch) return;
+    if (!pinch) {
+        return;
+    }
     CHECK(eventually([&] {
         view->update(core, 1);
         view->draw(out, look, font, 1);
@@ -486,7 +527,9 @@ void test_overview(const fs::path& dir) {
     const fs::path folder = dir / "Overview.manual";
     fs::create_directories(folder);
     write(folder / "1.bmp", bmp(300, 400, 255, 0, 0));
-    for (int i = 2; i <= 23; ++i) write(folder / (std::to_string(i) + ".bmp"), bmp(300, 400, 90, 90, uint8_t(i)));
+    for (int i = 2; i <= 23; ++i) {
+        write(folder / (std::to_string(i) + ".bmp"), bmp(300, 400, 90, 90, uint8_t(i)));
+    }
     write(folder / "7.bmp", bmp(300, 400, 0, 0, 255)); // page 7 blue
     Quiet core("gba");
     Look look;
@@ -527,12 +570,18 @@ void test_overview(const fs::path& dir) {
     std::this_thread::sleep_for(std::chrono::milliseconds(120));
     view->touch({Touch::Up, 320, 100});
     const uint64_t scrolled = view->key(frame);
-    for (int i = 0; i < 30; ++i) view->update(core, ++frame);
+    for (int i = 0; i < 30; ++i) {
+        view->update(core, ++frame);
+    }
     CHECK(view->key(frame) == scrolled); // no glide after holding still
     view->touch({Touch::Down, 320, 450});
-    for (int y = 440; y > -2000; y -= 100) view->touch({Touch::Move, 320, y});
+    for (int y = 440; y > -2000; y -= 100) {
+        view->touch({Touch::Move, 320, y});
+    }
     view->touch({Touch::Up, 320, -2000});
-    for (int i = 0; i < 200; ++i) view->update(core, ++frame);
+    for (int i = 0; i < 200; ++i) {
+        view->update(core, ++frame);
+    }
     view->draw(out, look, font, frame);
     // 5 rows of 160 + top 92 + bottom 72 = 964: at most 484 down. Page 23 (row 5, col 3) is on screen.
     const auto last = centre(22, 484);

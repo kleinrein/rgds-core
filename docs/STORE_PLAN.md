@@ -1,6 +1,11 @@
 # Store plan
 
-Status: plan only (2026-11-26). Nothing here is built.
+Status: plan only (2026-11-26). **Superseded on 2026-11-30 by `docs/APP_STORE_PLAN.md`**, which is being built (Apps
+system, two-screen apps, the app kit, the Store tile and screens, the signed feed). This file stays for its detail:
+the package format and recipes (section 2), withdrawn and revoked entries (3.4), the store checker (3.3) and safety
+(7). Where the two disagree, `APP_STORE_PLAN.md` section 13 wins: the Store is a Home tile in the Sound toy's place,
+installed apps live in `/data/apps` on their own Apps shelf, the repository is named `apps`, and unofficial YouTube
+clients are listed (never hosted). Kept from here: no PortMaster, and a separate store key.
 
 The store is our own catalog of apps, games and ports for **RG DS OS** (the Buildroot image). Every entry in it is a
 package **we** build, test and maintain: our recipe, our archive, our signature, our install folder, our launch path

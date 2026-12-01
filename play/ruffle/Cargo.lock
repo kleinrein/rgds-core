@@ -2334,6 +2334,7 @@ version = "0.1.0"
 dependencies = [
  "async-channel",
  "encoding_rs",
+ "flash-lso",
  "futures",
  "glow",
  "khronos-egl",

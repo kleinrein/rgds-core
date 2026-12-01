@@ -1,5 +1,5 @@
 diff --git a/core/src/font/glyph.rs b/core/src/font/glyph.rs
-index 26d9d143..b82dbd73 100644
+index 26d9d143..d3bfa4ba 100644
 --- a/core/src/font/glyph.rs
 +++ b/core/src/font/glyph.rs
 @@ -52,9 +52,16 @@ impl GlyphRenderData {
@@ -63,7 +63,7 @@ index 26d9d143..b82dbd73 100644
                  context
                      .commands
                      .render_shape(shape_handle, context.transform_stack.transform());
-@@ -237,3 +253,249 @@ impl<'a> std::ops::Deref for GlyphRef<'a> {
+@@ -237,3 +253,252 @@ impl<'a> std::ops::Deref for GlyphRef<'a> {
          }
      }
  }
@@ -90,7 +90,9 @@ index 26d9d143..b82dbd73 100644
 +
 +    const SUB: usize = 8; // sub-scanlines a pixel
 +    const MAX: i32 = 256; // largest glyph drawn this way, in pixels
-+    const KEEP: usize = 4; // sizes kept a glyph
++    // Bitmaps kept a glyph (size and quarter-pixel step across): a line of text puts the same letter at every quarter,
++    // and with 4 kept the handheld remade them every frame, a remade one missing from that frame on GL (2026-11-29).
++    const KEEP: usize = 16;
 +    static CLOCK: AtomicU64 = AtomicU64::new(0);
 +
 +    #[derive(Debug, Clone)]
@@ -124,7 +126,8 @@ index 26d9d143..b82dbd73 100644
 +        let (px, py) = (m.tx.to_pixels(), m.ty.to_pixels());
 +        let (ix, iy) = (px.floor(), py.floor());
 +        let qx = (((px - ix) * 4.0).round() as i32).clamp(0, 4);
-+        let qy = (((py - iy) * 4.0).round() as i32).clamp(0, 4);
++        // Across, a quarter-pixel step; down, whole pixels (a line's glyphs share their baseline).
++        let qy = if py - iy >= 0.5 { 4 } else { 0 }; // the nearest whole pixel (4 quarters: the next one)
 +        let (ix, iy, qx, qy) = (ix as i32 + qx / 4, iy as i32 + qy / 4, (qx % 4) as u8, (qy % 4) as u8);
 +        let key = ((m.a as f64 * 65536.0).round() as i64, (m.d as f64 * 65536.0).round() as i64, qx, qy);
 +        let now = CLOCK.fetch_add(1, Ordering::Relaxed);

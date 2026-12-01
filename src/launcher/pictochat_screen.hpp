@@ -20,18 +20,24 @@ int App::chat_accent_index() const {
 }
 
 fs::path App::chat_helper_script() const {
-    if (!o.app.empty()) return o.app / "runtime/pictochat_net.py";
+    if (!o.app.empty()) {
+        return o.app / "runtime/pictochat_net.py";
+    }
     std::error_code ec;
     return fs::weakly_canonical(o.executable.parent_path() / "../../runtime/pictochat_net.py",
                                 ec); // a development build beside the sources
 }
 
 void App::chat_save_profile() {
-    if (!o.player.empty()) chat.save_profile(o.player / "pictochat.ini");
+    if (!o.player.empty()) {
+        chat.save_profile(o.player / "pictochat.ini");
+    }
 }
 
 void App::open_pictochat() {
-    if (chat_open || launching || probe) return;
+    if (chat_open || launching || probe) {
+        return;
+    }
     cancel_navigation();
     chat_open = true;
     chat.glyphs = &chat_glyphs;
@@ -48,7 +54,9 @@ void App::open_pictochat() {
     if (const char* more = std::getenv("RGDS_PICTOCHAT_ARGS")) {
         std::istringstream words(more);
         std::string word;
-        while (words >> word) extra.push_back(word);
+        while (words >> word) {
+            extra.push_back(word);
+        }
     }
     chat.helper.start(chat_helper_script(), extra); // without it the pad still works, on this handheld alone
     s.StartTextInput();
@@ -57,20 +65,31 @@ void App::open_pictochat() {
 }
 
 void App::close_pictochat() {
-    if (!chat_open) return;
+    if (!chat_open) {
+        return;
+    }
     chat.close();
     chat_open = false;
     chat_shoulder = 0;
     s.StopTextInput();
     edit_buffer.clear();
-    for (auto& entry : chat_cards)
-        if (entry.second) s.DestroyTexture(entry.second);
+    for (auto& entry : chat_cards) {
+        if (entry.second) {
+            s.DestroyTexture(entry.second);
+        }
+    }
     chat_cards.clear();
-    for (auto& entry : chat_pads)
-        if (entry.second) s.DestroyTexture(entry.second);
+    for (auto& entry : chat_pads) {
+        if (entry.second) {
+            s.DestroyTexture(entry.second);
+        }
+    }
     chat_pads.clear();
-    for (auto& entry : chat_sheets)
-        if (entry.second) s.DestroyTexture(entry.second);
+    for (auto& entry : chat_sheets) {
+        if (entry.second) {
+            s.DestroyTexture(entry.second);
+        }
+    }
     chat_sheets.clear();
     pointer_down = false;
     key_focus_visible = true;
@@ -80,7 +99,9 @@ void App::close_pictochat() {
 
 SDL_Texture* App::chat_upload(SDL_Renderer* r, const std::vector<uint32_t>& pixels, int w, int h, bool blend) {
     auto* texture = s.CreateTexture(r, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, w, h);
-    if (!texture) return nullptr;
+    if (!texture) {
+        return nullptr;
+    }
     if (s.UpdateTexture(texture, nullptr, pixels.data(), w * 4) != 0) {
         s.DestroyTexture(texture);
         return nullptr;
@@ -92,7 +113,9 @@ SDL_Texture* App::chat_upload(SDL_Renderer* r, const std::vector<uint32_t>& pixe
 SDL_Texture* App::chat_card(SDL_Renderer* r, const pictochat::Entry& entry) {
     auto key = std::make_pair(r, entry.serial);
     auto found = chat_cards.find(key);
-    if (found != chat_cards.end()) return found->second;
+    if (found != chat_cards.end()) {
+        return found->second;
+    }
     pictochat::Canvas canvas;
     pictochat::render(canvas, entry.ops, &chat_glyphs);
     return chat_cards[key] = chat_upload(r, canvas.px, pictochat::canvas_w, pictochat::canvas_h, false);
@@ -123,12 +146,14 @@ SDL_Texture* App::chat_pad_texture(SDL_Renderer* r) {
 
 SDL_Texture* App::chat_sheet(SDL_Renderer* r) {
     auto& texture = chat_sheets[r];
-    if (texture) return texture;
+    if (texture) {
+        return texture;
+    }
     const int total = pictochat::ui_icon_count + pictochat::stamp_count, width = chat_sheet_left(total);
     std::vector<uint32_t> pixels(size_t(width) * chat_stamp_cell, 0);
     for (int id = 0; id < total; id++) {
         const int cell = chat_cell(id), left = chat_sheet_left(id);
-        for (int py = 0; py < cell; py++)
+        for (int py = 0; py < cell; py++) {
             for (int px = 0; px < cell; px++) {
                 const float u = (px + .5f - cell / 2.f) / (cell / 2.f), v = (py + .5f - cell / 2.f) / (cell / 2.f);
                 const float d =
@@ -138,13 +163,16 @@ SDL_Texture* App::chat_sheet(SDL_Renderer* r) {
                 pixels[size_t(py) * width + left + px] =
                     pictochat::pack(255, 255, 255, unsigned(std::clamp((.5f - d) * 255.f, 0.f, 255.f)));
             }
+        }
     }
     return texture = chat_upload(r, pixels, width, chat_stamp_cell, true);
 }
 
 void App::chat_icon(SDL_Renderer* r, int id, int cx, int cy, Color ink) {
     auto* texture = chat_sheet(r);
-    if (!texture) return;
+    if (!texture) {
+        return;
+    }
     const int cell = chat_cell(id);
     s.SetTextureColorMod(texture, ink.r, ink.g, ink.b);
     SDL_Rect source{chat_sheet_left(id), 0, cell, cell}, target{cx - cell / 2, cy - cell / 2, cell, cell};
@@ -161,19 +189,23 @@ void App::chat_brackets(SDL_Renderer* r, int x, int y, int w, int h, Color c, in
     y -= grow;
     w += grow * 2;
     h += grow * 2;
-    for (int i = 0; i < 2; i++)
+    for (int i = 0; i < 2; i++) {
         for (int j = 0; j < 2; j++) {
             const int px = i ? x + w - l : x, py = j ? y + h - t : y, qx = i ? x + w - t : x, qy = j ? y + h - l : y;
             tint_rect(r, px, py, l, t, c);
             tint_rect(r, qx, qy, t, l, c);
         }
+    }
 }
 
 void App::chat_key_face(SDL_Renderer* r, const SDL_Rect& b, int radius, bool lit, bool down, bool enabled) {
     const int sink = down ? 2 : 0;
     round_rect(r, b.x, b.y + 3, b.w, b.h, radius, "slot");
-    if (lit) fill_round(r, b.x, b.y + sink, b.w, b.h, radius, chat_tint());
-    else round_rect(r, b.x, b.y + sink, b.w, b.h, radius, down ? "focus" : enabled ? "panel" : "slot");
+    if (lit) {
+        fill_round(r, b.x, b.y + sink, b.w, b.h, radius, chat_tint());
+    } else {
+        round_rect(r, b.x, b.y + sink, b.w, b.h, radius, down ? "focus" : enabled ? "panel" : "slot");
+    }
 }
 
 void App::chat_button(SDL_Renderer* r, int y, const pictochat::Box& box, bool lit, bool enabled, int icon,
@@ -183,10 +215,15 @@ void App::chat_button(SDL_Renderer* r, int y, const pictochat::Box& box, bool li
     chat_key_face(r, b, 10, lit && enabled, down, enabled);
     const Color ink = !enabled ? theme.at("line") : lit ? tile_ink(chat_tint()) : theme.at("ink");
     const int sink = down ? 2 : 0;
-    if (ink_out) *ink_out = ink;
-    if (icon >= 0) chat_icon(r, icon, b.x + b.w / 2, b.y + (text.empty() ? b.h / 2 : b.h / 2 - 9) + sink, ink);
-    if (!text.empty())
+    if (ink_out) {
+        *ink_out = ink;
+    }
+    if (icon >= 0) {
+        chat_icon(r, icon, b.x + b.w / 2, b.y + (text.empty() ? b.h / 2 : b.h / 2 - 9) + sink, ink);
+    }
+    if (!text.empty()) {
         label_colour(r, text, b.x + (b.w - label_width(text, 14)) / 2, b.y + b.h - 22 + sink, 14, ink, b.w - 2);
+    }
 }
 
 void App::chat_footer(SDL_Renderer* r, int y, const std::string& left, const std::string& right,
@@ -194,7 +231,9 @@ void App::chat_footer(SDL_Renderer* r, int y, const std::string& left, const std
     rect(r, 0, y + 424, 640, 56, "background");
     rect(r, 24, y + 424, 592, 1, "line");
     footer_button(r, 12, y + 432, 160, left, "B", false, footer_pressed(true));
-    if (!middle.empty()) label(r, middle, 184, y + 446, 14, "muted", 276);
+    if (!middle.empty()) {
+        label(r, middle, 184, y + 446, 14, "muted", 276);
+    }
     if (!right.empty()) {
         Color tint = chat_tint();
         footer_button(r, 468, y + 432, 160, right, "A", true, footer_pressed(false), &tint);
@@ -220,7 +259,9 @@ void App::chat_enter_naming() {
 void App::chat_finish_name(bool keep) {
     if (keep) {
         std::string text = edit_buffer;
-        while (!text.empty() && text.back() == ' ') text.pop_back();
+        while (!text.empty() && text.back() == ' ') {
+            text.pop_back();
+        }
         if (!text.empty()) {
             chat.name = text;
             chat_save_profile();
@@ -273,8 +314,11 @@ void App::chat_lobby_bottom(SDL_Renderer* r, int y) {
         const bool focus = pointer_down ? chat_down(box) : chat_focus == i;
         const int n = chat.people(i), cy = y + box.y + box.h / 2;
         alpha_round(r, box.x, y + box.y + 3, box.w, box.h, 14, shadow_colour(), preferences.dark ? 70 : 22);
-        if (focus) fill_round(r, box.x, y + box.y, box.w, box.h, 14, mix_colour(theme.at("panel"), tint, .16));
-        else round_rect(r, box.x, y + box.y, box.w, box.h, 14, "panel");
+        if (focus) {
+            fill_round(r, box.x, y + box.y, box.w, box.h, 14, mix_colour(theme.at("panel"), tint, .16));
+        } else {
+            round_rect(r, box.x, y + box.y, box.w, box.h, 14, "panel");
+        }
         // The floor plan on its own tile, centred; the name beside it.
         round_rect(r, box.x + 12, y + box.y + 10, 56, 56, 12, focus ? "panel" : "slot");
         chat_icon(r, 9 + i, box.x + 40, cy, focus ? tint : theme.at("muted"));
@@ -285,7 +329,9 @@ void App::chat_lobby_bottom(SDL_Renderer* r, int y) {
         int dot = 0;
         for (int colour : colours) {
             fill_round(r, box.x + 84 + dot * 18, y + box.y + 47, 13, 13, 6, ds_colours[size_t(colour)].rgb);
-            if (++dot >= 14) break;
+            if (++dot >= 14) {
+                break;
+            }
         }
         // The lighter block: how many are in, and whether the room is reachable.
         {
@@ -305,15 +351,19 @@ void App::chat_lobby_bottom(SDL_Renderer* r, int y) {
     const auto f = layout::profile;
     const bool pressed = chat_down(f), focus = !pointer_down && chat_focus == 4;
     alpha_round(r, f.x, y + f.y + 3, f.w, f.h, 14, shadow_colour(), preferences.dark ? 70 : 22);
-    if (focus) fill_round(r, f.x, y + f.y, f.w, f.h, 14, mix_colour(theme.at("panel"), tint, .16));
-    else round_rect(r, f.x, y + f.y + (pressed ? 2 : 0), f.w, f.h, 14, pressed ? "focus" : "panel");
+    if (focus) {
+        fill_round(r, f.x, y + f.y, f.w, f.h, 14, mix_colour(theme.at("panel"), tint, .16));
+    } else {
+        round_rect(r, f.x, y + f.y + (pressed ? 2 : 0), f.w, f.h, 14, pressed ? "focus" : "panel");
+    }
     fill_round(r, f.x + 18, y + f.y + 15, 26, 26, 13, tint);
     raw_label(r, chat.name, f.x + 58, y + f.y + 14, 26, "ink", 360);
     label(r, "Edit", f.x + f.w - 96, y + f.y + 18, 18, "muted", 60);
     ui_icon(r, SettingsIcon::Chevron, f.x + f.w - 26, y + f.y + f.h / 2, 18, "muted");
-    if (focus)
+    if (focus) {
         chat_brackets(r, f.x, y + f.y, f.w, f.h, tint,
                       preferences.animations ? 2 + int(std::lround(2 * std::sin(now * .006))) : 3);
+    }
     chat_footer(r, y, "Leave", "Join", "");
 }
 
@@ -328,7 +378,9 @@ void App::chat_naming_bottom(SDL_Renderer* r, int y) {
     size_t cursor = edit_cursor;
     raw_label(r, text.empty() ? locale.text("Type your name") : text, 38, y + f.y + 13, 26,
               text.empty() ? "muted" : "ink", 520);
-    if (!text.empty()) tint_rect(r, 38 + label_width(text.substr(0, cursor), 26, false) + 2, y + f.y + 13, 2, 30, tint);
+    if (!text.empty()) {
+        tint_rect(r, 38 + label_width(text.substr(0, cursor), 26, false) + 2, y + f.y + 13, 2, 30, tint);
+    }
     if (!text.empty()) {
         round_rect(r, 568, y + f.y + 9, 40, 38, 10, "slot");
         label(r, "X", 582, y + f.y + 18, 18, "muted", 24);
@@ -339,12 +391,16 @@ void App::chat_naming_bottom(SDL_Renderer* r, int y) {
     for (int i = 0; i < 17; i++) {
         const auto b = layout::chip(i);
         const bool picked = i == 0 ? chat.colour_auto : !chat.colour_auto && chat.colour == i - 1;
-        if (picked) round_rect(r, b.x - 3, y + b.y - 3, b.w + 6, b.h + 6, 11, "ink");
+        if (picked) {
+            round_rect(r, b.x - 3, y + b.y - 3, b.w + 6, b.h + 6, 11, "ink");
+        }
         round_rect(r, b.x - 1, y + b.y - 1, b.w + 2, b.h + 2, 9, "line");
         if (i == 0) {
             fill_round(r, b.x, y + b.y, b.w, b.h, 8, theme.at("accent"));
             ui_icon(r, SettingsIcon::Spark, b.x + b.w / 2, y + b.y + b.h / 2, 18, "on_accent");
-        } else fill_round(r, b.x, y + b.y, b.w, b.h, 8, ds_colours[size_t(i - 1)].rgb);
+        } else {
+            fill_round(r, b.x, y + b.y, b.w, b.h, 8, ds_colours[size_t(i - 1)].rgb);
+        }
     }
     draw_keyboard(r, y, keyboard_rows(), key_focus_visible);
     chat_footer(r, y, "Cancel", "Done", "");
@@ -412,18 +468,22 @@ void App::chat_room_bottom(SDL_Renderer* r, int y) {
     {
         const auto n = layout::names;
         const int cy = y + n.y + n.h / 2;
-        if (!chat.status.empty())
+        if (!chat.status.empty()) {
             raw_label(r, chat.status, n.x, centred_label_y(chat.status, 14, cy), 14, "accent", n.w);
-        else {
+        } else {
             const int count = chat.people(chat.room);
             const std::string heads = std::to_string(count) + "/16";
             const int heads_w = label_width(heads, 16, false) + 34;
             int x = n.x;
             for (const auto& u : chat.users) {
-                if (u.second.room != chat.room) continue;
+                if (u.second.room != chat.room) {
+                    continue;
+                }
                 const Color c = ds_colours[size_t(u.second.colour)].rgb;
                 const int w = std::min(150, label_width(u.second.name, 14, false) + 22);
-                if (x + w > n.x + n.w - heads_w - 8) break;
+                if (x + w > n.x + n.w - heads_w - 8) {
+                    break;
+                }
                 fill_round(r, x, y + n.y, w, n.h, 11, c);
                 raw_label_colour(r, u.second.name, x + 11, centred_label_y(u.second.name, 14, cy), 14, tile_ink(c),
                                  w - 20);
@@ -454,12 +514,17 @@ void App::chat_room_bottom(SDL_Renderer* r, int y) {
     for (int i = 0; i <= rainbow; i++) {
         const auto b = layout::swatch(i);
         const bool picked = chat.ink == i && !chat.eraser;
-        if (picked) round_rect(r, b.x - 3, y + b.y - 3, b.w + 6, b.h + 6, 11, "ink");
+        if (picked) {
+            round_rect(r, b.x - 3, y + b.y - 3, b.w + 6, b.h + 6, 11, "ink");
+        }
         round_rect(r, b.x - 1, y + b.y - 1, b.w + 2, b.h + 2, 9,
                    "line"); // keeps the black ink visible on dark themes
-        if (i < rainbow) fill_round(r, b.x, y + b.y, b.w, b.h, 8, chat_ink(i));
-        else {
-            for (int x = 0; x < b.w; x++) tint_rect(r, b.x + x, y + b.y + 3, 1, b.h - 6, chat_hue(x * 11.f));
+        if (i < rainbow) {
+            fill_round(r, b.x, y + b.y, b.w, b.h, 8, chat_ink(i));
+        } else {
+            for (int x = 0; x < b.w; x++) {
+                tint_rect(r, b.x + x, y + b.y + 3, 1, b.h - 6, chat_hue(x * 11.f));
+            }
             round_rect(r, b.x, y + b.y, b.w, 3, 2, "panel");
             round_rect(r, b.x, y + b.y + b.h - 3, b.w, 3, 2, "panel");
         }
@@ -469,8 +534,9 @@ void App::chat_room_bottom(SDL_Renderer* r, int y) {
     const bool older = chat.scrolled + 1 < int(chat.log.size()), newer = chat.scrolled > 0;
     chat_button(r, y, layout::scroll_up, false, older, 5);
     chat_button(r, y, layout::scroll_down, false, newer, 6);
-    if (chat.unread)
+    if (chat.unread) {
         fill_round(r, layout::scroll_down.x + layout::scroll_down.w - 12, y + layout::scroll_down.y + 4, 8, 8, 4, tint);
+    }
     {
         const auto b = layout::leave;
         const bool down = chat_down(b);
@@ -522,18 +588,23 @@ static bool quiet_settings_top(Page page) {
     case Page::PlayGraphics:
     case Page::EmulatorOptions:
     case Page::Timezone:
-    case Page::DSControls: return true;
-    default: return false;
+    case Page::DSControls:
+        return true;
+    default:
+        return false;
     }
 }
 
 std::string App::top_signature(Uint32 now) {
-    if (cc.shade.visible()) return {}; // the Control Center's glance: the clock, the song and the shade's own motion
+    if (cc.shade.visible()) {
+        return {}; // the Control Center's glance: the clock, the song and the shade's own motion
+    }
     const bool quiet_settings = quiet_settings_top(settings.page);
-    if ((settings.page != Page::Library && !quiet_settings) || chat_open || music_open || vt.open || sn.open || o.game_menu || probe ||
-        launching || embedded_menu || (o.boot_startup && !library_ready) || now - top_drawn_at >= 2000 ||
-        view_motion.running)
+    if ((settings.page != Page::Library && !quiet_settings) || chat_open || music_open || vt.open || o.game_menu ||
+        probe || launching || embedded_menu || (o.boot_startup && !library_ready) || now - top_drawn_at >= 2000 ||
+        view_motion.running) {
         return {};
+    }
     std::ostringstream k;
     const auto accent = theme.at("accent"), background = theme.at("background");
     k << home_menu << '|' << home_selected << '|' << model.selected << '|' << model.games.size() << '|' << library_ready
@@ -577,7 +648,9 @@ std::string App::top_signature(Uint32 now) {
     }
     if (home_menu && !surfaces.empty()) {
         const auto& last = summary.groups[0].last_game;
-        if (last) k << '|' << media.ready(surfaces.front().renderer, last->path, true);
+        if (last) {
+            k << '|' << media.ready(surfaces.front().renderer, last->path, true);
+        }
     }
     return k.str();
 }
@@ -597,14 +670,17 @@ std::string App::chat_top_signature() const {
 double App::chat_scroll_goal() const {
     double px = 0;
     int n = 0;
-    for (auto it = chat.log.rbegin(); it != chat.log.rend() && n < chat.scrolled; ++it, ++n)
+    for (auto it = chat.log.rbegin(); it != chat.log.rend() && n < chat.scrolled; ++it, ++n) {
         px += chat_entry_height(*it);
+    }
     return px;
 }
 
 double App::chat_content_height() const {
     double px = 0;
-    for (const auto& e : chat.log) px += chat_entry_height(e);
+    for (const auto& e : chat.log) {
+        px += chat_entry_height(e);
+    }
     return px;
 }
 
@@ -640,8 +716,11 @@ void App::chat_top(SDL_Renderer* r, int y) {
     for (int i = 0; i < 2; i++) {
         const bool on = i ? less : more;
         const int by = i ? y + track_top + track_height + 8 : y + track_top - 38;
-        if (on) raised_pill(r, 16, by, 28, 26, 8, theme.at("panel"));
-        else round_rect(r, 16, by, 28, 26, 8, "slot");
+        if (on) {
+            raised_pill(r, 16, by, 28, 26, 8, theme.at("panel"));
+        } else {
+            round_rect(r, 16, by, 28, 26, 8, "slot");
+        }
         chat_icon(r, 5 + i, 30, by + 13, on ? theme.at("ink") : theme.at("line"));
     }
     sunken_track(r, 22, y + track_top, 16, track_height, 8);
@@ -665,12 +744,18 @@ void App::chat_top(SDL_Renderer* r, int y) {
     // Drop pictures of messages that have left the log.
     {
         std::set<uint32_t> keep;
-        for (const auto& e : chat.log) keep.insert(e.serial);
+        for (const auto& e : chat.log) {
+            keep.insert(e.serial);
+        }
         for (auto it = chat_cards.begin(); it != chat_cards.end();) {
             if (!keep.count(it->first.second)) {
-                if (it->second) s.DestroyTexture(it->second);
+                if (it->second) {
+                    s.DestroyTexture(it->second);
+                }
                 it = chat_cards.erase(it);
-            } else ++it;
+            } else {
+                ++it;
+            }
         }
     }
     // The log: newest at the bottom, slid by the eased scroll, clipped to its window.
@@ -684,7 +769,9 @@ void App::chat_top(SDL_Renderer* r, int y) {
         const int h = chat_entry_height(e);
         cursor -= h;
         const int top = int(std::lround(cursor));
-        if (top > 480) continue;
+        if (top > 480) {
+            continue;
+        }
         if (!e.notice.empty()) {
             const int w = label_width(e.notice, 16) + 28;
             round_rect(r, 348 - w / 2, y + top + 4, w, 24, 12, "slot");
@@ -723,10 +810,14 @@ void App::chat_type(const std::string& piece) {
         dirty = true;
         return;
     }
-    if (chat.view != pictochat::View::Room) return;
+    if (chat.view != pictochat::View::Room) {
+        return;
+    }
     for (size_t i = 0; i < piece.size();) {
         size_t n = 1;
-        while (i + n < piece.size() && (static_cast<unsigned char>(piece[i + n]) & 0xc0) == 0x80) n++;
+        while (i + n < piece.size() && (static_cast<unsigned char>(piece[i + n]) & 0xc0) == 0x80) {
+            n++;
+        }
         chat.type(piece.substr(i, n));
         i += n;
     }
@@ -734,14 +825,19 @@ void App::chat_type(const std::string& piece) {
 }
 
 void App::chat_send() {
-    if (chat.send(s.GetTicks() / 1000.0)) emit_sound(MenuCue::Confirm);
-    else if (!chat.status.empty()) emit_sound(MenuCue::Error);
+    if (chat.send(s.GetTicks() / 1000.0)) {
+        emit_sound(MenuCue::Confirm);
+    } else if (!chat.status.empty()) {
+        emit_sound(MenuCue::Error);
+    }
     dirty = true;
 }
 
 bool App::chat_event(const SDL_Event& e) {
     if (e.type == SDL_TEXTINPUT) {
-        if (chat.view != pictochat::View::Lobby) chat_type(e.text.text);
+        if (chat.view != pictochat::View::Lobby) {
+            chat_type(e.text.text);
+        }
         return true;
     }
     if (e.type == SDL_JOYBUTTONDOWN && chat.view == pictochat::View::Room &&
@@ -756,7 +852,9 @@ bool App::chat_event(const SDL_Event& e) {
             chat_shoulder = 0;
             return false;
         }
-        if (chat.view != pictochat::View::Room) return false;
+        if (chat.view != pictochat::View::Room) {
+            return false;
+        }
         last_activity = s.GetTicks();
         chat_shoulder = e.jbutton.button == 4 ? 1 : -1;
         chat_shoulder_at = chat_repeat_at = s.GetTicks();
@@ -765,10 +863,15 @@ bool App::chat_event(const SDL_Event& e) {
     }
     if (e.type == SDL_KEYDOWN) {
         const auto key = e.key.keysym.sym;
-        if (chat.view == pictochat::View::Lobby) return false;
+        if (chat.view == pictochat::View::Lobby) {
+            return false;
+        }
         if (key == SDLK_BACKSPACE) {
-            if (chat.view == pictochat::View::Naming) erase_character();
-            else chat.backspace();
+            if (chat.view == pictochat::View::Naming) {
+                erase_character();
+            } else {
+                chat.backspace();
+            }
             dirty = true;
             return true;
         }
@@ -787,8 +890,9 @@ bool App::chat_event(const SDL_Event& e) {
             return true;
         }
         if (key == SDLK_RETURN || key == SDLK_KP_ENTER) {
-            if (chat.view == pictochat::View::Naming) chat_finish_name(true);
-            else {
+            if (chat.view == pictochat::View::Naming) {
+                chat_finish_name(true);
+            } else {
                 chat.type("\n");
                 dirty = true;
             }
@@ -802,7 +906,9 @@ bool App::chat_event(const SDL_Event& e) {
             chat_scroll_step(key == SDLK_PAGEUP ? 1 : -1);
             return true;
         }
-        if (key >= 32 && key < 127) return true; // typed letters arrive as text, not as buttons
+        if (key >= 32 && key < 127) {
+            return true; // typed letters arrive as text, not as buttons
+        }
     }
     return false;
 }
@@ -813,22 +919,27 @@ void App::chat_press(int x, int y) {
     dirty = true;
     chat_repeat_at = s.GetTicks();
     if (chat.view == View::Lobby) {
-        for (int i = 0; i < 4; i++)
+        for (int i = 0; i < 4; i++) {
             if (layout::room(i).has(x, y)) {
                 chat_focus = i;
                 key_focus_visible = false;
                 chat_join(i);
                 return;
             }
+        }
         if (layout::profile.has(x, y)) {
             chat_focus = 4;
             chat_enter_naming();
             return;
         }
-        if (x >= 12 && x < 172 && y >= 432 && y < 472) close_pictochat();
-        else if (x >= 468 && x < 628 && y >= 432 && y < 472) {
-            if (chat_focus == 4) chat_enter_naming();
-            else chat_join(chat_focus);
+        if (x >= 12 && x < 172 && y >= 432 && y < 472) {
+            close_pictochat();
+        } else if (x >= 468 && x < 628 && y >= 432 && y < 472) {
+            if (chat_focus == 4) {
+                chat_enter_naming();
+            } else {
+                chat_join(chat_focus);
+            }
         }
         return;
     }
@@ -838,11 +949,12 @@ void App::chat_press(int x, int y) {
             edit_cursor = 0;
             return;
         }
-        for (int i = 0; i < 17; i++)
+        for (int i = 0; i < 17; i++) {
             if (layout::chip(i).has(x, y)) {
                 chat_set_colour(i);
                 return;
             }
+        }
         if (x >= 468 && x < 628 && y >= 432 && y < 472) {
             chat_finish_name(true);
             return;
@@ -859,7 +971,9 @@ void App::chat_press(int x, int y) {
         chat_leave_room();
         return;
     }
-    if (keyboard_touch(x, y)) return;
+    if (keyboard_touch(x, y)) {
+        return;
+    }
     if (layout::pad.has(x, y)) {
         key_focus_visible = false;
         auto at = chat_pad_point(x, y);
@@ -898,7 +1012,7 @@ void App::chat_press(int x, int y) {
         chat.clear_pad();
         return;
     }
-    for (int i = 0; i <= rainbow; i++)
+    for (int i = 0; i <= rainbow; i++) {
         if (layout::swatch(i).has(x, y)) {
             chat.ink = i;
             chat.eraser = false;
@@ -906,6 +1020,7 @@ void App::chat_press(int x, int y) {
             emit_sound(MenuCue::Navigate);
             return;
         }
+    }
     if (layout::scroll_up.has(x, y)) {
         chat_scroll_step(1);
         return;
@@ -919,8 +1034,12 @@ void App::chat_press(int x, int y) {
 void App::chat_scroll_step(int direction) {
     const int before = chat.scrolled;
     chat.scrolled = std::clamp(chat.scrolled + direction, 0, std::max(0, int(chat.log.size()) - 1));
-    if (chat.scrolled == 0) chat.unread = false;
-    if (before != chat.scrolled) emit_sound(MenuCue::Navigate);
+    if (chat.scrolled == 0) {
+        chat.unread = false;
+    }
+    if (before != chat.scrolled) {
+        emit_sound(MenuCue::Navigate);
+    }
     dirty = true;
 }
 
@@ -974,16 +1093,25 @@ void App::chat_action(int code) {
             return;
         }
         key_focus_visible = true;
-        if (code == 8) chat_focus = std::max(0, chat_focus - 1);
-        else if (code == 9) chat_focus = std::min(4, chat_focus + 1);
-        else if (code == 2 || code == 4) (chat_focus == 4 ? chat_enter_naming() : chat_join(chat_focus));
-        else if (code == 11) chat_enter_naming();
+        if (code == 8) {
+            chat_focus = std::max(0, chat_focus - 1);
+        } else if (code == 9) {
+            chat_focus = std::min(4, chat_focus + 1);
+        } else if (code == 2 || code == 4) {
+            (chat_focus == 4 ? chat_enter_naming() : chat_join(chat_focus));
+        } else if (code == 11) {
+            chat_enter_naming();
+        }
         return;
     }
     switch (code) {
     case 3:
-    case 7: chat_leave_room(); break; // B, or the Anbernic button
-    case 4: chat_send(); break;       // Start
+    case 7:
+        chat_leave_room();
+        break; // B, or the Anbernic button
+    case 4:
+        chat_send();
+        break; // Start
     case 2:
         key_focus_visible = true;
         keyboard_choose();
@@ -991,14 +1119,22 @@ void App::chat_action(int code) {
     case 0:
     case 1:
     case 8:
-    case 9: keyboard_move(code); break;
-    case 11: chat.undo(); break;
+    case 9:
+        keyboard_move(code);
+        break;
+    case 11:
+        chat.undo();
+        break;
     case 12:
         chat.eraser = !chat.eraser;
         chat.stamp_armed = false;
         break;
-    case 13: chat_scroll_step(1); break;
-    case 14: chat_scroll_step(-1); break;
+    case 13:
+        chat_scroll_step(1);
+        break;
+    case 14:
+        chat_scroll_step(-1);
+        break;
     case 15:
         chat.ink = (chat.ink + rainbow) % (rainbow + 1);
         chat.eraser = false;
@@ -1007,25 +1143,30 @@ void App::chat_action(int code) {
         chat.ink = (chat.ink + 1) % (rainbow + 1);
         chat.eraser = false;
         break;
-    default: break;
+    default:
+        break;
     }
 }
 
 void App::poll_chat() {
-    if (!chat_open) return;
+    if (!chat_open) {
+        return;
+    }
     chat.poll();
     const Uint32 now = s.GetTicks();
     // A message that arrives slides up from below; while you read older ones the page stays put.
     if (chat.serial != chat_slid_serial) {
-        for (auto it = chat.log.rbegin(); it != chat.log.rend() && it->serial > chat_slid_serial; ++it)
+        for (auto it = chat.log.rbegin(); it != chat.log.rend() && it->serial > chat_slid_serial; ++it) {
             chat_scroll += chat.scrolled > 0 ? chat_entry_height(*it) : -chat_entry_height(*it);
+        }
         chat_slid_serial = chat.serial;
     }
     const double dt = std::min(.05, (now - chat_scroll_at) / 1000.0);
     chat_scroll_at = now;
     const double goal = chat_scroll_goal();
-    if (!preferences.animations || std::fabs(chat_scroll - goal) < .4) chat_scroll = goal;
-    else {
+    if (!preferences.animations || std::fabs(chat_scroll - goal) < .4) {
+        chat_scroll = goal;
+    } else {
         chat_scroll += (goal - chat_scroll) * (1 - std::exp(-dt * 16));
         if (now - chat_anim_at >= 16) {
             chat_anim_at = now;
@@ -1054,8 +1195,9 @@ void App::poll_chat() {
     if (chat.serial != chat_seen_serial || chat.users.size() != chat_seen_users || chat.online != chat_seen_online ||
         chat.helper_up != chat_seen_up) {
         if (chat.serial != chat_seen_serial && !chat.log.empty() && !chat.log.back().mine &&
-            chat.log.back().notice.empty())
+            chat.log.back().notice.empty()) {
             emit_sound(MenuCue::Enable);
+        }
         chat_seen_serial = chat.serial;
         chat_seen_users = chat.users.size();
         chat_seen_online = chat.online;

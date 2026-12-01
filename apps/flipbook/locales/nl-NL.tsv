@@ -1,0 +1,58 @@
+# UTF-8 source	translation. One entry per line.
+{day} {month} {year}	{day} {month} {year}
+Flipbook	Flipboek
+That flipbook could not be read	Dat flipboek kon niet worden gelezen
+This flipbook is full ({0} frames)	Dit flipboek is vol ({0} beelden)
+Frame deleted. B brings it back	Beeld verwijderd. B haalt het terug
+Nothing to undo	Niets om ongedaan te maken
+Export failed: is the card full?	Exporteren mislukt: is de kaart vol?
+New flipbook: {0}	Nieuw flipboek: {0}
+Flipbook deleted	Flipboek verwijderd
+New frame	Nieuw beeld
+Play	Afspelen
+Frames	Beelden
+Choose	Kiezen
+Flipbooks	Flipboeken
+New	Nieuw
+Frame	Beeld
+of {0}	van {0}
+fps	b/s
+Playing	Speelt af
+No flipbooks yet	Nog geen flipboeken
+Name this flipbook	Geef dit flipboek een naam
+Frame {0} of {1}	Beeld {0} van {1}
+{0} frame	{0} beeld
+{0} frames	{0} beelden
+Rename flipbook	Flipboek hernoemen
+Delete {0}?	{0} verwijderen?
+Its frames go for good.	De beelden zijn dan voorgoed weg.
+Exported GIFs stay.	Geëxporteerde GIF’s blijven bewaard.
+New blank frame	Nieuw leeg beeld
+Duplicate frame	Beeld dupliceren
+Insert before	Ervoor invoegen
+Clear frame	Beeld wissen
+Delete frame	Beeld verwijderen
+Ghosts: off	Geesten: uit
+Ghosts: before	Geesten: ervoor
+Ghosts: both	Geesten: beide
+A copies frame	A kopieert het beeld
+A adds blank	A voegt leeg toe
+Export GIF	GIF exporteren
+Jan	jan
+Feb	feb
+Mar	mrt
+Apr	apr
+May	mei
+Jun	jun
+Jul	jul
+Aug	aug
+Sep	sep
+Oct	okt
+Nov	nov
+Dec	dec
+Export stopped	Export gestopt
+Loop {0}–{1}	Lus {0}–{1}
+Saved to the Album	Opgeslagen in het album
+Saving to the Album	Opslaan in het album
+The only frame stays: clear it instead	Het enige beeld blijft: wis het in plaats daarvan
+{month} {day}, {year}	{month} {day}, {year}

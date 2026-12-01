@@ -27,15 +27,20 @@ static u32 watch_hits = 0;
 static u8* watch_host[2] = {nullptr, nullptr}; // watched page's host bytes per CPU
 
 static size_t arena_bytes() {
-  auto r = [](size_t n) { return (n + GuestView::HOST_PAGE - 1) & ~size_t{GuestView::HOST_PAGE - 1}; };
+  auto r = [](size_t n) {
+    return (n + GuestView::HOST_PAGE - 1) & ~size_t{GuestView::HOST_PAGE - 1};
+  };
   return r(Bus::MAIN_RAM_SIZE_DSI) + r(Bus::SHARED_WRAM_SIZE) + r(Bus::ARM7_WRAM_SIZE) + r(Bus::ITCM_SIZE) +
          r(Bus::DTCM_SIZE) + r(Bus::VRAM_TOTAL) + r(Bus::PALETTE_SIZE) + r(Bus::OAM_SIZE) + r(Bus::BIOS9_SIZE) +
          r(Bus::BIOS7_SIZE) + 3 * r(Bus::NWRAM_BANK_SIZE) + r(Bus::BIOS9I_SIZE) + r(Bus::BIOS7I_SIZE);
 }
 
 PageBuf Bus::take_buf(size_t bytes) {
-  if (arena_)
-    if (u8* p = arena_->take(bytes)) return PageBuf(p, PageBufFree{false});
+  if (arena_) {
+    if (u8* p = arena_->take(bytes)) {
+      return PageBuf(p, PageBufFree{false});
+    }
+  }
   return alloc_page_buf(bytes);
 }
 
@@ -46,27 +51,39 @@ Bus::Bus(NDS& nds)
       bios9(take_buf(BIOS9_SIZE)), bios7(take_buf(BIOS7_SIZE)),
       nwram{take_buf(NWRAM_BANK_SIZE), take_buf(NWRAM_BANK_SIZE), take_buf(NWRAM_BANK_SIZE)},
       bios9i(take_buf(BIOS9I_SIZE)), bios7i(take_buf(BIOS7I_SIZE)), nds_(nds) {
-  if (fastmem_requested() && !arena_) std::fprintf(stderr, "fastmem: no shared-memory backing (memfd or tmpfs); off\n");
+  if (fastmem_requested() && !arena_) {
+    std::fprintf(stderr, "fastmem: no shared-memory backing (memfd or tmpfs); off\n");
+  }
   PageTable::code_bits_range(vram.get(), VRAM_TOTAL);
   std::memset(bios9.get(), 0, BIOS9_SIZE);
   std::memset(bios7.get(), 0, BIOS7_SIZE);
 }
 
-u32 Bus::main_ram_size() const { return nds_.dsi ? MAIN_RAM_SIZE_DSI : MAIN_RAM_SIZE; }
+u32 Bus::main_ram_size() const {
+  return nds_.dsi ? MAIN_RAM_SIZE_DSI : MAIN_RAM_SIZE;
+}
 
 Bus::~Bus() {
-  for (int c = 0; c < 2; ++c)
-    if (views_[c]) nds_.cpu(c == 0 ? Cpu::ARM9 : Cpu::ARM7).page_table.attach_view(nullptr);
+  for (int c = 0; c < 2; ++c) {
+    if (views_[c]) {
+      nds_.cpu(c == 0 ? Cpu::ARM9 : Cpu::ARM7).page_table.attach_view(nullptr);
+    }
+  }
 }
 
 void Bus::fastmem_flush() {
-  for (auto& v : views_)
-    if (v && v->pending()) v->flush();
+  for (auto& v : views_) {
+    if (v && v->pending()) {
+      v->flush();
+    }
+  }
 }
 
 bool Bus::fastmem_verify(u64 frame) {
   for (int c = 0; c < 2; ++c) {
-    if (!views_[c]) continue;
+    if (!views_[c]) {
+      continue;
+    }
     std::string why;
     if (!views_[c]->verify(&why)) {
       std::fprintf(stderr, "fastmem verify: frame %llu arm%d: %s\n", static_cast<unsigned long long>(frame), c ? 7 : 9,
@@ -78,9 +95,13 @@ bool Bus::fastmem_verify(u64 frame) {
 }
 
 void Bus::fastmem_report() const {
-  if (!arena_) return;
+  if (!arena_) {
+    return;
+  }
   for (int c = 0; c < 2; ++c) {
-    if (!views_[c]) continue;
+    if (!views_[c]) {
+      continue;
+    }
     const GuestView::Stats& s = views_[c]->stats();
     std::fprintf(
         stderr,
@@ -94,13 +115,17 @@ void Bus::fastmem_report() const {
 
 u8* Bus::vram_bank(int i) {
   u32 off = 0;
-  for (int k = 0; k < i; ++k) off += VRAM_BANK_SIZES[k];
+  for (int k = 0; k < i; ++k) {
+    off += VRAM_BANK_SIZES[k];
+  }
   return vram.get() + off;
 }
 
 void Bus::reset() {
   std::memset(main_ram.get(), 0, main_ram_size());
-  for (auto& b : nwram) std::memset(b.get(), 0, NWRAM_BANK_SIZE);
+  for (auto& b : nwram) {
+    std::memset(b.get(), 0, NWRAM_BANK_SIZE);
+  }
   std::memset(nwram_map_, 0, sizeof nwram_map_);
   wram_key_[0] = wram_key_[1] = ~0u;       // next apply lays everything
   timing_.clock9_shift = nds_.dsi ? 2 : 1; // SCFG_CLK9 bit 0 set at DSi reset
@@ -127,16 +152,23 @@ void Bus::reset() {
   update_nwram();
   update_vram();
   update_tcm(nds_.cpu(Cpu::ARM9), true);
-  if (nds_.dsi) update_vram_timings();
+  if (nds_.dsi) {
+    update_vram_timings();
+  }
   gba_slot_applied_ = -1;
   update_gba_slot_timings();
   if (arena_) {
     for (int c = 0; c < 2; ++c) {
-      if (views_[c]) continue;
+      if (views_[c]) {
+        continue;
+      }
       PageTable& pt = nds_.cpu(c == 0 ? Cpu::ARM9 : Cpu::ARM7).page_table;
       views_[c] = GuestView::create(*arena_, pt);
-      if (views_[c]) pt.attach_view(views_[c].get());
-      else std::fprintf(stderr, "fastmem: cannot reserve the arm%d view; off for it\n", c ? 7 : 9);
+      if (views_[c]) {
+        pt.attach_view(views_[c].get());
+      } else {
+        std::fprintf(stderr, "fastmem: cannot reserve the arm%d view; off for it\n", c ? 7 : 9);
+      }
     }
   }
 }
@@ -156,12 +188,15 @@ void Bus::update_wifi_timings() {
 void Bus::update_gba_slot_timings() {
   // Only bits 0-4 and 7 reach the slot timings (5-6 are the PHI output).
   const u16 ex = nds_.io.exmemcnt_slot2() & 0x9F;
-  if (gba_slot_applied_ == ex) return;
+  if (gba_slot_applied_ == ex) {
+    return;
+  }
   gba_slot_applied_ = ex;
   prof::add(prof::C_BUS_GBA_TIMING, 1);
   static const bool debug = std::getenv("DS_DEBUG_TIMING") != nullptr;
-  if (debug)
+  if (debug) {
     std::fprintf(stderr, "[timing] exmemcnt %04x frame %llu\n", nds_.io.exmemcnt, (unsigned long long)nds_.frame_count);
+  }
   static const int rom_n[4] = {10, 8, 6, 18};
   const int rn = rom_n[(ex >> 2) & 3], rs = (ex & 0x10) ? 4 : 6;
   static const int ram_n[4] = {10, 8, 6, 18};
@@ -182,7 +217,9 @@ void Bus::update_gba_slot_timings() {
 
 // Map `host` of `size` bytes at `guest`, mirrored up to `mirror_end`.
 void Bus::map_page_aligned(PageTable& pt, u32 guest, u32 size, u8* host, u32 flags, u32 mirror_end) {
-  for (u32 a = guest; a < mirror_end; a += size) pt.map(a, size, host, flags);
+  for (u32 a = guest; a < mirror_end; a += size) {
+    pt.map(a, size, host, flags);
+  }
 }
 
 void Bus::map_fixed_regions() {
@@ -213,11 +250,15 @@ void Bus::map_fixed_regions() {
 void Bus::map_main_ram(PageTable& pt) {
   const u32 RW = PAGE_READABLE | PAGE_WRITABLE;
   map_page_aligned(pt, 0x02000000, main_ram_span(), main_ram.get(), RW, 0x03000000);
-  if (nds_.dsi) map_page_aligned(pt, 0x0C000000, main_ram_span(), main_ram.get(), RW, 0x0D000000);
+  if (nds_.dsi) {
+    map_page_aligned(pt, 0x0C000000, main_ram_span(), main_ram.get(), RW, 0x0D000000);
+  }
 }
 
 u32 Bus::main_ram_span() const {
-  if (!nds_.dsi) return MAIN_RAM_SIZE;
+  if (!nds_.dsi) {
+    return MAIN_RAM_SIZE;
+  }
   return ((nds_.io.dsi.scfg_ext[1] >> 14) & 3) >= 2 ? MAIN_RAM_SIZE_DSI : MAIN_RAM_SIZE;
 }
 
@@ -228,10 +269,14 @@ void Bus::update_main_ram() {
   pt7.unmap(0x02000000, 0x01000000);
   pt7.unmap(0x0C000000, 0x01000000);
   map_main_ram(pt7);
-  if (watch_on && watch_host[1]) pt7.map_mmio(watch_addr & ~0x7FFu, 0x800);
+  if (watch_on && watch_host[1]) {
+    pt7.map_mmio(watch_addr & ~0x7FFu, 0x800);
+  }
 #if DSPERATE_JIT
   // A block translated at 02400000+ was built from bytes that address now shows elsewhere.
-  for (Cpu c : {Cpu::ARM9, Cpu::ARM7}) jit::flush(nds_.cpu(c));
+  for (Cpu c : {Cpu::ARM9, Cpu::ARM7}) {
+    jit::flush(nds_.cpu(c));
+  }
 #endif
 }
 
@@ -243,6 +288,7 @@ bool Bus::bios7_protect = [] {
   const char* e = std::getenv("DS_BIOS7_PROT");
   return e && e[0] == '1';
 }();
+
 // DS: 4 KB ARM9 image mirrored over the top 64 KB, 16 KB ARM7 image at 0.
 // DSi: 64 KB images unless SCFG_BIOS switched a CPU back to its DS image;
 // hidden upper halves read as all ones via the slow path.
@@ -262,7 +308,9 @@ void Bus::update_bios_map() {
   // DSi ARM7 BIOS, and the DS one under bios7_protect: left unmapped so every
   // data read goes through io_read, which applies the BIOS protection rules;
   // code is fetched through Bus::fetch.
-  if (!bios7_protect && !(nds_.dsi && !(scfg_bios & 0x0200))) pt7.map(0x00000000, BIOS7_SIZE, bios7.get(), RO);
+  if (!bios7_protect && !(nds_.dsi && !(scfg_bios & 0x0200))) {
+    pt7.map(0x00000000, BIOS7_SIZE, bios7.get(), RO);
+  }
 #if DSPERATE_JIT
   // The DSi's switch to the DS BIOS images puts other code at the same addresses.
   jit::remapped(nds_.cpu(Cpu::ARM9), 0xFFFF0000, 0xFFFFFFFF);
@@ -278,7 +326,9 @@ void Bus::update_vram_timings() {
 }
 
 void Bus::set_clock9_shift(u32 shift) {
-  if (timing_.clock9_shift == shift) return;
+  if (timing_.clock9_shift == shift) {
+    return;
+  }
   timing_.clock9_shift = shift;
   timing_.update_cpu9(nds_.cpu(Cpu::ARM9), 0, 0xFFFFFFFF);
   nds_.dma.set_clock9_shift(shift);
@@ -290,10 +340,16 @@ void Bus::set_clock9_shift(u32 shift) {
 
 // Windows MBK6-8 give CPU `c` over banks A, B and C (end <= start: none).
 void Bus::nwram_windows(int c, bool nwram, u32 win[3][2]) const {
-  for (int bank = 0; bank < 3; ++bank) win[bank][0] = win[bank][1] = 0;
-  if (!nwram || !nds_.dsi) return;
+  for (int bank = 0; bank < 3; ++bank) {
+    win[bank][0] = win[bank][1] = 0;
+  }
+  if (!nwram || !nds_.dsi) {
+    return;
+  }
   const io::DsiIo& d = nds_.io.dsi;
-  if (!(d.scfg_ext[c] & (1u << 25))) return;
+  if (!(d.scfg_ext[c] & (1u << 25))) {
+    return;
+  }
   for (int bank = 0; bank < 3; ++bank) {
     const u32 v = d.mbk[c][5 + bank];
     u32 start, end;
@@ -315,7 +371,9 @@ u8* Bus::wram_cell_host(int c, const u32 win[3][2], u32 a) const {
   if (nds_.dsi) {
     const io::DsiIo& d = nds_.io.dsi;
     for (int bank = 0; bank < 3; ++bank) {
-      if (a < win[bank][0] || a >= win[bank][1]) continue;
+      if (a < win[bank][0] || a >= win[bank][1]) {
+        continue;
+      }
       const u32 v = d.mbk[c][5 + bank];
       u32 mask;
       if (bank == 0) {
@@ -334,11 +392,17 @@ u8* Bus::wram_cell_host(int c, const u32 win[3][2], u32 a) const {
   u8 *const half0 = shared_wram.get(), *const half1 = shared_wram.get() + 0x4000;
   if (c == 0) {
     // ARM9: all 32K (0), second 16K (1), first (2), none (3).
-    if (cnt == 0) return shared_wram.get() + (a & 0x7FFF);
+    if (cnt == 0) {
+      return shared_wram.get() + (a & 0x7FFF);
+    }
     return cnt == 3 ? nullptr : cnt == 1 ? half1 : half0;
   }
-  if (a >= 0x03800000 || cnt == 0) return arm7_wram.get() + (a & 0xFFFF);
-  if (cnt == 3) return shared_wram.get() + (a & 0x7FFF);
+  if (a >= 0x03800000 || cnt == 0) {
+    return arm7_wram.get() + (a & 0xFFFF);
+  }
+  if (cnt == 3) {
+    return shared_wram.get() + (a & 0x7FFF);
+  }
   return cnt == 1 ? half0 : half1;
 }
 
@@ -356,12 +420,14 @@ void Bus::apply_wram(bool nwram, bool windows_only) {
     if (partial) {
       lo = 0x04000000;
       hi = 0x03000000;
-      for (const auto* w : {win, wram_win_[c]})
-        for (int bank = 0; bank < 3; ++bank)
+      for (const auto* w : {win, wram_win_[c]}) {
+        for (int bank = 0; bank < 3; ++bank) {
           if (w[bank][0] < w[bank][1]) {
             lo = std::min(lo, w[bank][0]);
             hi = std::max(hi, w[bank][1]);
           }
+        }
+      }
       lo &= ~(CELL - 1);
       hi = (hi + CELL - 1) & ~(CELL - 1);
     }
@@ -370,10 +436,14 @@ void Bus::apply_wram(bool nwram, bool windows_only) {
     for (u32 a = lo; a < hi; a += CELL) {
       const u32 k = (a - 0x03000000) / CELL;
       u8* host = wram_cell_host(c, win, a);
-      if (partial && cells[k] == host) continue;
+      if (partial && cells[k] == host) {
+        continue;
+      }
       cells[k] = host;
       u8* pages[PAGES];
-      for (u32 i = 0; i < PAGES; ++i) pages[i] = host ? host + (i << PAGE_SHIFT) : nullptr;
+      for (u32 i = 0; i < PAGES; ++i) {
+        pages[i] = host ? host + (i << PAGE_SHIFT) : nullptr;
+      }
       pt.remap(a, CELL, pages, PAGE_READABLE | PAGE_WRITABLE);
     }
     wram_key_[c] = key;
@@ -385,7 +455,9 @@ void Bus::apply_wram(bool nwram, bool windows_only) {
   }
 }
 
-void Bus::update_wram() { apply_wram(false, false); }
+void Bus::update_wram() {
+  apply_wram(false, false);
+}
 
 // Each MBK1-5 byte assigns its slot to a CPU and position; a CPU's window
 // (MBK6-8) shows the slots at positions (addr >> 16|15) & mask, A over B
@@ -395,30 +467,45 @@ void Bus::update_nwram(bool windows_only) {
   // Watched page is re-laid with the rest: take it out again after.
   struct Retrap {
     Bus& b;
+
     ~Retrap() {
-      if (!watch_on) return;
-      for (int c = 0; c < 2; ++c)
-        if (watch_host[c]) b.nds_.cpu(c ? Cpu::ARM7 : Cpu::ARM9).page_table.map_mmio(watch_addr & ~0x7FFu, 0x800);
+      if (!watch_on) {
+        return;
+      }
+      for (int c = 0; c < 2; ++c) {
+        if (watch_host[c]) {
+          b.nds_.cpu(c ? Cpu::ARM7 : Cpu::ARM9).page_table.map_mmio(watch_addr & ~0x7FFu, 0x800);
+        }
+      }
     }
   } retrap{*this};
+
   std::memset(nwram_map_, 0, sizeof nwram_map_);
   if (nds_.dsi) {
     const io::DsiIo& d = nds_.io.dsi;
-    if (getenv("DS_DEBUG_MBK"))
+    if (getenv("DS_DEBUG_MBK")) {
       std::fprintf(stderr, "[nwram] rebuild scfg_ext %08x/%08x (bit25 a9=%d a7=%d) t=%llu\n", d.scfg_ext[0],
                    d.scfg_ext[1], (d.scfg_ext[0] >> 25) & 1, (d.scfg_ext[1] >> 25) & 1,
                    (unsigned long long)nds_.sched.now());
+    }
     for (int part = 3; part >= 0; --part) {
       const u8 v = static_cast<u8>((d.mbk[0][0] >> (part * 8)) & 0xFD);
-      if (v & 0x80) nwram_map_[0][v & 3][(v >> 2) & 3] = nwram[0].get() + (part << 16);
+      if (v & 0x80) {
+        nwram_map_[0][v & 3][(v >> 2) & 3] = nwram[0].get() + (part << 16);
+      }
     }
-    for (int bank = 1; bank <= 2; ++bank)
+    for (int bank = 1; bank <= 2; ++bank) {
       for (int part = 7; part >= 0; --part) {
         u8 v = static_cast<u8>((d.mbk[0][(bank == 1 ? 1 : 3) + (part >> 2)] >> ((part & 3) * 8)) & 0xFF);
-        if (!(v & 0x80)) continue;
-        if (v & 0x02) v &= 0xFE;
+        if (!(v & 0x80)) {
+          continue;
+        }
+        if (v & 0x02) {
+          v &= 0xFE;
+        }
         nwram_map_[bank][v & 3][(v >> 2) & 7] = nwram[bank].get() + (part << 15);
       }
+    }
   }
   apply_wram(true, windows_only);
 }
@@ -430,7 +517,9 @@ void Bus::update_vram() {
   // move. Rebuilt into a copy first to test whether they actually moved
   // before joining the workers (most VRAMCNT traffic leaves them alone).
   u8* banks[9];
-  for (int i = 0; i < 9; ++i) banks[i] = vram_bank(i);
+  for (int i = 0; i < 9; ++i) {
+    banks[i] = vram_bank(i);
+  }
   gpu::VramMap next = vram_map_;
   next.rebuild(nds_.io.vramcnt, banks);
   const auto differs = [](const gpu::VramView& a, const gpu::VramView& b) {
@@ -439,7 +528,9 @@ void Bus::update_vram() {
   const bool tex_moved = differs(next.texture, vram_map_.texture) || differs(next.texpal, vram_map_.texpal);
   if (tex_moved) {
     nds_.gpu3d.sync_raster();
-    if (prof::enabled && prof::async_window) prof::add(prof::C_ASYNC_VRAMCNT_SWAP, 1);
+    if (prof::enabled && prof::async_window) {
+      prof::add(prof::C_ASYNC_VRAMCNT_SWAP, 1);
+    }
   }
   PageTable& pt9 = nds_.cpu(Cpu::ARM9).page_table;
   PageTable& pt7 = nds_.cpu(Cpu::ARM7).page_table;
@@ -449,7 +540,9 @@ void Bus::update_vram() {
   // (which the remap drops) is re-armed after. Which engine's views moved,
   // per engine's four fetch views plus extended palettes; bit 2 for LCDC,
   // which the gpu counts for engine A only while something reads it.
-  const auto view_moved = [&](const gpu::VramView& a, const gpu::VramView& b) { return differs(a, b); };
+  const auto view_moved = [&](const gpu::VramView& a, const gpu::VramView& b) {
+    return differs(a, b);
+  };
   const u32 moved_2d =
       ((view_moved(next.abg, vram_map_.abg) || view_moved(next.aobj, vram_map_.aobj) ||
         view_moved(next.abg_extpal, vram_map_.abg_extpal) || view_moved(next.aobj_extpal, vram_map_.aobj_extpal))
@@ -478,9 +571,11 @@ void Bus::update_vram() {
     return static_cast<u32>(v < 1 ? 1 : v > 8 ? 8 : v);
   }();
   const u32 lcdc_end = 0x06800000 + lcdc_mirrors * 0x100000;
+
   struct Range {
     u32 addr, size;
   };
+
   Range r9[12], r7[1];
   u32 n9 = 0, n7 = 0;
   const bool full = !vram_hosts_valid_;
@@ -488,19 +583,32 @@ void Bus::update_vram() {
     r9[n9++] = {0x06000000, 0x01000000};
     r7[n7++] = {0x06000000, 0x01000000};
   } else {
-    if (view_moved(next.abg, vram_map_.abg)) r9[n9++] = {0x06000000, 0x00200000};
-    if (view_moved(next.bbg, vram_map_.bbg)) r9[n9++] = {0x06200000, 0x00200000};
-    if (view_moved(next.aobj, vram_map_.aobj)) r9[n9++] = {0x06400000, 0x00200000};
-    if (view_moved(next.bobj, vram_map_.bobj)) r9[n9++] = {0x06600000, 0x00200000};
-    if (view_moved(next.arm7, vram_map_.arm7)) r7[n7++] = {0x06000000, 0x01000000};
+    if (view_moved(next.abg, vram_map_.abg)) {
+      r9[n9++] = {0x06000000, 0x00200000};
+    }
+    if (view_moved(next.bbg, vram_map_.bbg)) {
+      r9[n9++] = {0x06200000, 0x00200000};
+    }
+    if (view_moved(next.aobj, vram_map_.aobj)) {
+      r9[n9++] = {0x06400000, 0x00200000};
+    }
+    if (view_moved(next.bobj, vram_map_.bobj)) {
+      r9[n9++] = {0x06600000, 0x00200000};
+    }
+    if (view_moved(next.arm7, vram_map_.arm7)) {
+      r7[n7++] = {0x06000000, 0x01000000};
+    }
     if (const u32 d = next.lcdc_mask ^ vram_map_.lcdc_mask) {
       u32 lo = 0x100000, hi = 0;
-      for (int i = 0; i < 9; ++i)
+      for (int i = 0; i < 9; ++i) {
         if (d & (1u << i)) {
           lo = std::min(lo, lcdc_base[i]);
           hi = std::max(hi, lcdc_base[i] + VRAM_BANK_SIZES[i]);
         }
-      for (u32 mirror = 0x06800000; mirror < lcdc_end; mirror += 0x100000) r9[n9++] = {mirror + lo, hi - lo};
+      }
+      for (u32 mirror = 0x06800000; mirror < lcdc_end; mirror += 0x100000) {
+        r9[n9++] = {mirror + lo, hi - lo};
+      }
     }
   }
   const bool trapped = nds_.gpu.vram_remap_begin(moved_2d, &next);
@@ -515,29 +623,43 @@ void Bus::update_vram() {
   u8** const p7 = vram_hosts_prev_[1].get();
   auto set_pages = [](u8** hosts, u32 addr, u32 size, u8* host) {
     u8** pg = hosts + ((addr - 0x06000000) >> PAGE_SHIFT);
-    for (u32 i = 0; i < size / PAGE_SIZE; ++i) pg[i] = host + i * PAGE_SIZE;
+    for (u32 i = 0; i < size / PAGE_SIZE; ++i) {
+      pg[i] = host + i * PAGE_SIZE;
+    }
   };
   auto map_view = [&](u8** hosts, const gpu::VramView& v, u32 base, u32 end) {
-    for (u32 mirror = base; mirror < end; mirror += v.size)
-      for (u32 b = 0; b < v.blocks(); ++b)
-        if (v.ptr[b]) set_pages(hosts, mirror + b * gpu::VramView::BLOCK, gpu::VramView::BLOCK, v.ptr[b]);
+    for (u32 mirror = base; mirror < end; mirror += v.size) {
+      for (u32 b = 0; b < v.blocks(); ++b) {
+        if (v.ptr[b]) {
+          set_pages(hosts, mirror + b * gpu::VramView::BLOCK, gpu::VramView::BLOCK, v.ptr[b]);
+        }
+      }
+    }
   };
   auto fill9 = [&](const Range& r) {
     const u32 end = r.addr + r.size;
     std::memset(h9 + ((r.addr - 0x06000000) >> PAGE_SHIFT), 0, (r.size >> PAGE_SHIFT) * sizeof(u8*));
     auto window = [&](const gpu::VramView& v, u32 base, u32 bend) {
-      if (r.addr < bend && end > base) map_view(h9, v, base, bend);
+      if (r.addr < bend && end > base) {
+        map_view(h9, v, base, bend);
+      }
     };
     window(vram_map_.abg, 0x06000000, 0x06200000);
     window(vram_map_.bbg, 0x06200000, 0x06400000);
     window(vram_map_.aobj, 0x06400000, 0x06600000);
     window(vram_map_.bobj, 0x06600000, 0x06800000);
-    if (end <= 0x06800000) return;
+    if (end <= 0x06800000) {
+      return;
+    }
     for (int i = 0; i < 9; ++i) {
-      if (!(vram_map_.lcdc_mask & (1u << i))) continue;
+      if (!(vram_map_.lcdc_mask & (1u << i))) {
+        continue;
+      }
       for (u32 mirror = 0x06800000; mirror < lcdc_end; mirror += 0x100000) {
         const u32 a = mirror + lcdc_base[i];
-        if (a < end && a + VRAM_BANK_SIZES[i] > r.addr) set_pages(h9, a, VRAM_BANK_SIZES[i], banks[i]);
+        if (a < end && a + VRAM_BANK_SIZES[i] > r.addr) {
+          set_pages(h9, a, VRAM_BANK_SIZES[i], banks[i]);
+        }
       }
     }
   };
@@ -547,8 +669,9 @@ void Bus::update_vram() {
   };
   auto apply = [&](PageTable& pt, u8** cur, u8** prev, const Range& r) {
     const u32 p0 = (r.addr - 0x06000000) >> PAGE_SHIFT, p1 = p0 + (r.size >> PAGE_SHIFT);
-    if (full) pt.remap(r.addr, r.size, cur + p0, RW);
-    else {
+    if (full) {
+      pt.remap(r.addr, r.size, cur + p0, RW);
+    } else {
       constexpr u32 CHUNK = 32; // entries (64 KB of guest space)
       u32 run = 0;
       bool in_run = false;
@@ -564,7 +687,9 @@ void Bus::update_vram() {
           pt.remap(0x06000000 + (run << PAGE_SHIFT), (std::min(i, p1) - run) << PAGE_SHIFT, cur + run, RW);
           in_run = false;
         }
-        if (!n) break;
+        if (!n) {
+          break;
+        }
       }
     }
     std::memcpy(prev + p0, cur + p0, (p1 - p0) * sizeof(u8*));
@@ -584,21 +709,30 @@ void Bus::update_vram() {
     const u32 p0 = (r9[k].addr - 0x06000000) >> PAGE_SHIFT, p1 = p0 + (r9[k].size >> PAGE_SHIFT);
     for (u32 w = p0 / 64; w < (p1 + 63) / 64; ++w) {
       u64 m = 0;
-      for (u32 b = 0; b < 64; ++b)
-        if (p9[w * 64 + b]) m |= u64{1} << b;
+      for (u32 b = 0; b < 64; ++b) {
+        if (p9[w * 64 + b]) {
+          m |= u64{1} << b;
+        }
+      }
       vram_mapped9_[w] = m;
     }
-    if (!vram_trap_on_) continue;
+    if (!vram_trap_on_) {
+      continue;
+    }
     const u32 a = r9[k].addr & ~u32{64 * PAGE_SIZE - 1},
               e = (r9[k].addr + r9[k].size + 64 * PAGE_SIZE - 1) & ~u32{64 * PAGE_SIZE - 1};
     bool armed;
-    if (a >= 0x06800000) armed = vram_trap_lcdc_;
-    else if (full)
+    if (a >= 0x06800000) {
+      armed = vram_trap_lcdc_;
+    } else if (full) {
       armed = vram_trap_windows_ != 0 || vram_trap_lcdc_; // the whole region: set_vram_trap below sorts the windows
-    else
+    } else {
       armed = (vram_trap_windows_ >> (((a >> 21) & 1))) &
               1; // 0x06000000/0x06400000 engine A, 0x06200000/0x06600000 engine B
-    if (!armed) continue;
+    }
+    if (!armed) {
+      continue;
+    }
     if (full) {
       set_vram_trap(true, vram_trap_lcdc_, vram_trap_windows_);
       break;
@@ -626,53 +760,76 @@ static const gpu::VramView* vram_view_for(const gpu::VramMap& m, Cpu cpu, u32 ad
     return &m.arm7;
   }
   switch ((addr >> 21) & 7) {
-  case 0: off = addr; return &m.abg;
-  case 1: off = addr; return &m.bbg;
-  case 2: off = addr; return &m.aobj;
-  case 3: off = addr; return &m.bobj;
+  case 0:
+    off = addr;
+    return &m.abg;
+  case 1:
+    off = addr;
+    return &m.bbg;
+  case 2:
+    off = addr;
+    return &m.aobj;
+  case 3:
+    off = addr;
+    return &m.bobj;
   default: {
     const u32 o = addr & 0xFFFFF;
     static const u32 base[9] = {0x00000, 0x20000, 0x40000, 0x60000, 0x80000, 0x90000, 0x94000, 0x98000, 0xA0000};
-    for (int i = 0; i < 9; ++i)
+    for (int i = 0; i < 9; ++i) {
       if (o >= base[i] && o < base[i] + Bus::VRAM_BANK_SIZES[i]) {
         lcdc_bank = i;
         off = o - base[i];
         return nullptr;
       }
+    }
     return nullptr;
   }
   }
 }
 
 u32 Bus::vram_read(Cpu cpu, u32 addr, u32 width) {
-  if (addr >= 0x06800000 && nds_.gpu.lcdc_read_trapped()) nds_.gpu.lcdc_read_hit(addr);
-  if (bank_read_trapped(addr)) nds_.gpu.capture_read_hit();
+  if (addr >= 0x06800000 && nds_.gpu.lcdc_read_trapped()) {
+    nds_.gpu.lcdc_read_hit(addr);
+  }
+  if (bank_read_trapped(addr)) {
+    nds_.gpu.capture_read_hit();
+  }
   int bank;
   u32 off;
   const gpu::VramView* v = vram_view_for(vram_map_, cpu, addr, bank, off);
-  if (v)
+  if (v) {
     return width == 8 ? vram_map_.read8(*v, off) : width == 16 ? vram_map_.read16(*v, off) : vram_map_.read32(*v, off);
-  if (bank < 0 || !(vram_map_.lcdc_mask & (1u << bank))) return 0;
+  }
+  if (bank < 0 || !(vram_map_.lcdc_mask & (1u << bank))) {
+    return 0;
+  }
   u32 r = 0;
   std::memcpy(&r, vram_bank(bank) + off, width / 8);
   return r;
 }
 
 void Bus::vram_write(Cpu cpu, u32 addr, u32 width, u32 val) {
-  if (watch_on && addr >= (watch_addr & ~0x7FFu) && addr < (watch_addr & ~0x7FFu) + 0x800 && watch_hits++ < 1000000)
+  if (watch_on && addr >= (watch_addr & ~0x7FFu) && addr < (watch_addr & ~0x7FFu) + 0x800 && watch_hits++ < 1000000) {
     std::fprintf(stderr, "[watch] cpu%d vram write%u %08x = %08x pc %08x frame %llu line %u vramcnt_h %02x\n",
                  cpu == Cpu::ARM9 ? 9 : 7, width, addr, val, nds_.cpu(cpu).hot.regs[15],
                  (unsigned long long)nds_.frame_count, nds_.gpu.line(), nds_.io.vramcnt[7]);
+  }
   int bank;
   u32 off;
   const gpu::VramView* v = vram_view_for(vram_map_, cpu, addr, bank, off);
   if (v) {
-    if (width == 8) vram_map_.write8(*v, off, val);
-    else if (width == 16) vram_map_.write16(*v, off, val);
-    else vram_map_.write32(*v, off, val);
+    if (width == 8) {
+      vram_map_.write8(*v, off, val);
+    } else if (width == 16) {
+      vram_map_.write16(*v, off, val);
+    } else {
+      vram_map_.write32(*v, off, val);
+    }
     return;
   }
-  if (bank < 0 || !(vram_map_.lcdc_mask & (1u << bank))) return;
+  if (bank < 0 || !(vram_map_.lcdc_mask & (1u << bank))) {
+    return;
+  }
   std::memcpy(vram_bank(bank) + off, &val, width / 8);
 }
 
@@ -682,13 +839,21 @@ void Bus::update_tcm(CpuContext& cpu, bool force) {
   // rebuild (1M entries) are expensive and invalidate every translated block.
   const u32 old_itcm = cpu.itcm_size, old_dbase = cpu.dtcm_base, old_dmask = cpu.dtcm_mask;
   cpu.update_tcm_windows();
-  if (!force && cpu.itcm_size == old_itcm && cpu.dtcm_base == old_dbase && cpu.dtcm_mask == old_dmask) return;
+  if (!force && cpu.itcm_size == old_itcm && cpu.dtcm_base == old_dbase && cpu.dtcm_mask == old_dmask) {
+    return;
+  }
   PageTable& pt = cpu.page_table;
   const u32 RW = PAGE_READABLE | PAGE_WRITABLE, RO = PAGE_READABLE;
-  if (force) pt.unmap(0x00000000, 0x10000000);
+  if (force) {
+    pt.unmap(0x00000000, 0x10000000);
+  }
   vram_hosts_valid_ = false; // unmaps above may have touched VRAM pages
-  if (tcm_prev_itcm_) pt.unmap(0, std::min(tcm_prev_itcm_, 0x02000000u));
-  if (tcm_prev_dtcm_size_) pt.unmap(tcm_prev_dtcm_base_, tcm_prev_dtcm_size_);
+  if (tcm_prev_itcm_) {
+    pt.unmap(0, std::min(tcm_prev_itcm_, 0x02000000u));
+  }
+  if (tcm_prev_dtcm_size_) {
+    pt.unmap(tcm_prev_dtcm_base_, tcm_prev_dtcm_size_);
+  }
   tcm_prev_itcm_ = 0;
   tcm_prev_dtcm_size_ = 0;
   map_main_ram(pt);
@@ -696,14 +861,19 @@ void Bus::update_tcm(CpuContext& cpu, bool force) {
   map_page_aligned(pt, 0x05000000, PALETTE_SIZE, palette.get(), RO, 0x06000000); // stores journaled
   map_page_aligned(pt, 0x07000000, OAM_SIZE, oam.get(), RO, 0x08000000);
   pt.map_mmio(0x08000000, 0x02000000);
-  if (force) update_bios_map();
+  if (force) {
+    update_bios_map();
+  }
   update_nwram();
   update_vram();
   // TCM windows are baked into the cost table: rebuild old and new windows.
-  if (force) timing_.update_cpu9(cpu, 0, 0xFFFFFFFF);
-  else {
+  if (force) {
+    timing_.update_cpu9(cpu, 0, 0xFFFFFFFF);
+  } else {
     auto window = [&](u32 base, u32 mask, u32 itcm) {
-      if (itcm) timing_.update_cpu9(cpu, 0, std::min(itcm, 0x10000000u), false);
+      if (itcm) {
+        timing_.update_cpu9(cpu, 0, std::min(itcm, 0x10000000u), false);
+      }
       if (mask) {
         const u32 end = base + (~mask + 1);
         timing_.update_cpu9(cpu, base, end < base ? 0xFFFFFFFF : end, false);
@@ -713,12 +883,16 @@ void Bus::update_tcm(CpuContext& cpu, bool force) {
     window(cpu.dtcm_base, cpu.dtcm_mask, cpu.itcm_size);
     timing_.notify_cpu9(cpu);
   }
-  if (watch_on) pt.map_mmio(watch_addr & ~0x7FFu, 0x800);
+  if (watch_on) {
+    pt.map_mmio(watch_addr & ~0x7FFu, 0x800);
+  }
   const u32 ctl = cpu.cp15_control;
   if (ctl & (1u << 16)) {           // DTCM enabled
     const u32 base = cpu.dtcm_base; // aligned to the window's size, as the timing table and melonDS have it
     u32 size = 512u << ((cpu.cp15_dtcm >> 1) & 0x1F);
-    if (size < DTCM_SIZE) size = DTCM_SIZE;
+    if (size < DTCM_SIZE) {
+      size = DTCM_SIZE;
+    }
     for (u32 off = 0; off < size; off += DTCM_SIZE) {
       pt.map(base + off, DTCM_SIZE, dtcm.get(), RW); // load mode (write-only) approximated as RW
     }
@@ -727,8 +901,12 @@ void Bus::update_tcm(CpuContext& cpu, bool force) {
   }
   if (ctl & (1u << 18)) { // ITCM enabled (base fixed at 0)
     u32 size = 512u << ((cpu.cp15_itcm >> 1) & 0x1F);
-    if (size < ITCM_SIZE) size = ITCM_SIZE;
-    if (size > 0x02000000) size = 0x02000000;
+    if (size < ITCM_SIZE) {
+      size = ITCM_SIZE;
+    }
+    if (size > 0x02000000) {
+      size = 0x02000000;
+    }
     for (u32 off = 0; off < size; off += ITCM_SIZE) {
       pt.map(off, ITCM_SIZE, itcm.get(), RW);
     }
@@ -749,30 +927,38 @@ void Bus::enable_watch(u32 addr) {
     watch_host[c] =
         p ? p
           : ((addr & 0xFF000000) == 0x02000000 ? main_ram.get() + (addr & (main_ram_size() - 1) & ~0x7FFu) : nullptr);
-    if (watch_host[c]) pt.map_mmio(addr & ~0x7FFu, 0x800);
+    if (watch_host[c]) {
+      pt.map_mmio(addr & ~0x7FFu, 0x800);
+    }
   }
 }
 
-bool Bus::watch_active() { return watch_on; }
+bool Bus::watch_active() {
+  return watch_on;
+}
 
 u32 Bus::io_read(Cpu cpu, u32 addr, u32 width) {
   if (watch_on && (addr & ~0x7FFu) == (watch_addr & ~0x7FFu) && watch_host[cpu == Cpu::ARM9 ? 0 : 1]) {
     u32 v = 0;
     std::memcpy(&v, watch_host[cpu == Cpu::ARM9 ? 0 : 1] + (addr & 0x7FF), width / 8);
-    if (addr < watch_addr + 4 && addr + width / 8 > watch_addr)
+    if (addr < watch_addr + 4 && addr + width / 8 > watch_addr) {
       std::fprintf(stderr, "[watch] cpu%d read%u %08x = %08x pc %08x t %llu frame %llu line %u\n",
                    cpu == Cpu::ARM9 ? 9 : 7, width, addr, v, nds_.cpu(cpu).hot.regs[15],
                    (unsigned long long)nds_.sched.now(), (unsigned long long)nds_.frame_count, nds_.gpu.line());
+    }
     return v;
   }
-  if ((addr & 0xFF000000) == 0x04000000) return nds_.io.read(cpu, addr, width);
+  if ((addr & 0xFF000000) == 0x04000000) {
+    return nds_.io.read(cpu, addr, width);
+  }
   // The DS ARM7 BIOS reads as all ones to code outside it, and below BIOSPROT
   // to code above it (melonDS NDS::ARM7Read). r15 is the interpreter's, and
   // the recompilers' on a slow-path load.
   if (bios7_code(cpu, addr)) {
     const u32 pc = nds_.cpu(cpu).hot.regs[15], prot = nds_.io.arm7_bios_prot;
-    if (pc >= BIOS7_SIZE || (addr < prot && pc >= prot))
+    if (pc >= BIOS7_SIZE || (addr < prot && pc >= prot)) {
       return width == 32 ? 0xFFFFFFFFu : width == 16 ? 0xFFFFu : 0xFFu;
+    }
     u32 v = 0;
     std::memcpy(&v, bios7.get() + (addr & ~(width / 8 - 1)), width / 8);
     return v;
@@ -780,19 +966,33 @@ u32 Bus::io_read(Cpu cpu, u32 addr, u32 width) {
   // DSi: BIOS halves SCFG_BIOS hides read as all ones on both CPUs.
   if (nds_.dsi && (cpu == Cpu::ARM9 ? addr >= 0xFFFF0000 : addr < 0x00010000)) {
     const u32 ones = width == 32 ? 0xFFFFFFFFu : width == 16 ? 0xFFFFu : 0xFFu;
-    if (cpu == Cpu::ARM9) return ones;
+    if (cpu == Cpu::ARM9) {
+      return ones;
+    }
     const u16 scfg_bios = nds_.io.dsi.scfg_bios;
-    if (scfg_bios & 0x0200) return ones; // DS BIOS selected: mapped directly, never here
+    if (scfg_bios & 0x0200) {
+      return ones; // DS BIOS selected: mapped directly, never here
+    }
     const u32 pc = nds_.cpu(cpu).hot.regs[15], prot = nds_.io.arm7_bios_prot;
-    if (addr >= 0x8000 && (scfg_bios & 0x0100)) return ones;
-    if (pc >= 0x10000) return ones;
-    if (addr < prot && pc >= prot) return ones;
+    if (addr >= 0x8000 && (scfg_bios & 0x0100)) {
+      return ones;
+    }
+    if (pc >= 0x10000) {
+      return ones;
+    }
+    if (addr < prot && pc >= prot) {
+      return ones;
+    }
     u32 v = 0;
     std::memcpy(&v, bios7i.get() + (addr & 0xFFFF & ~(width / 8 - 1)), width / 8);
     return v;
   }
-  if ((addr & 0xFF000000) == 0x06000000) return vram_read(cpu, addr, width);
-  if (!nds_.dsi && addr >= 0x08000000 && addr < 0x0B000000) return slot2_read(cpu, addr, width);
+  if ((addr & 0xFF000000) == 0x06000000) {
+    return vram_read(cpu, addr, width);
+  }
+  if (!nds_.dsi && addr >= 0x08000000 && addr < 0x0B000000) {
+    return slot2_read(cpu, addr, width);
+  }
   if ((addr & 0xFF000000) == 0x08000000 || (addr & 0xFF000000) == 0x09000000) {
     // DSi: no slot 2. Open bus pattern per GBATEK.
     u32 v = static_cast<u32>((addr >> 1) & 0xFFFF) | (static_cast<u32>(((addr + 2) >> 1) & 0xFFFF) << 16);
@@ -809,50 +1009,76 @@ u32 Bus::io_read(Cpu cpu, u32 addr, u32 width) {
 namespace {
 const bool slot2_trace = std::getenv("DS_SLOT2_TRACE") != nullptr; // log every slot-2 access the owning CPU makes
 }
+
 u32 Bus::slot2_read(Cpu cpu, u32 addr, u32 width) {
-  if (((nds_.io.exmemcnt & 0x80) != 0) != (cpu == Cpu::ARM7)) return 0;
+  if (((nds_.io.exmemcnt & 0x80) != 0) != (cpu == Cpu::ARM7)) {
+    return 0;
+  }
   slot2::Device* dev = nds_.slot2.get();
   u32 v;
   if (addr >= 0x0A000000) {
-    auto rd = [&](u32 a) -> u32 { return dev ? dev->sram_read8(a) : 0xFF; };
+    auto rd = [&](u32 a) -> u32 {
+      return dev ? dev->sram_read8(a) : 0xFF;
+    };
     v = rd(addr);
-    if (width >= 16) v |= rd(addr + 1) << 8;
-    if (width == 32) v |= rd(addr + 2) << 16 | rd(addr + 3) << 24;
+    if (width >= 16) {
+      v |= rd(addr + 1) << 8;
+    }
+    if (width == 32) {
+      v |= rd(addr + 2) << 16 | rd(addr + 3) << 24;
+    }
   } else {
     static constexpr u16 decay[4] = {0xFE08, 0x0000, 0x0000,
                                      0xFFFF}; // by the ROM's first-access wait (EXMEMCNT bits 2-3)
     const u16 open = decay[(nds_.io.exmemcnt_slot2() >> 2) & 3];
-    auto rd = [&](u32 a) -> u32 { return dev ? dev->rom_read16(a) : (((a >> 1) & 0xFFFF) | open); };
+    auto rd = [&](u32 a) -> u32 {
+      return dev ? dev->rom_read16(a) : (((a >> 1) & 0xFFFF) | open);
+    };
     v = width == 8 ? ((addr & 1) ? rd(addr - 1) >> 8 : rd(addr) & 0xFF) : rd(addr);
-    if (width == 32) v |= rd(addr + 2) << 16;
+    if (width == 32) {
+      v |= rd(addr + 2) << 16;
+    }
   }
-  if (slot2_trace)
+  if (slot2_trace) {
     std::fprintf(stderr, "[slot2] arm%d read%u %08x = %0*x pc %08x frame %llu\n", cpu == Cpu::ARM9 ? 9 : 7, width, addr,
                  static_cast<int>(width / 4), v, nds_.cpu(cpu).hot.regs[15],
                  static_cast<unsigned long long>(nds_.frame_count));
+  }
   return v;
 }
+
 void Bus::slot2_write(Cpu cpu, u32 addr, u32 width, u32 v) {
-  if (((nds_.io.exmemcnt & 0x80) != 0) != (cpu == Cpu::ARM7)) return;
-  if (slot2_trace)
+  if (((nds_.io.exmemcnt & 0x80) != 0) != (cpu == Cpu::ARM7)) {
+    return;
+  }
+  if (slot2_trace) {
     std::fprintf(stderr, "[slot2] arm%d write%u %08x = %0*x pc %08x frame %llu\n", cpu == Cpu::ARM9 ? 9 : 7, width,
                  addr, static_cast<int>(width / 4), v, nds_.cpu(cpu).hot.regs[15],
                  static_cast<unsigned long long>(nds_.frame_count));
+  }
   slot2::Device* dev = nds_.slot2.get();
-  if (!dev) return;
+  if (!dev) {
+    return;
+  }
   if (addr >= 0x0A000000) {
-    for (u32 i = 0; i < width / 8; ++i) dev->sram_write8(addr + i, static_cast<u8>(v >> (i * 8)));
+    for (u32 i = 0; i < width / 8; ++i) {
+      dev->sram_write8(addr + i, static_cast<u8>(v >> (i * 8)));
+    }
   } else if (width >= 16) { // byte stores to the ROM bus go nowhere
     dev->rom_write16(addr, static_cast<u16>(v));
-    if (width == 32) dev->rom_write16(addr + 2, static_cast<u16>(v >> 16));
+    if (width == 32) {
+      dev->rom_write16(addr + 2, static_cast<u16>(v >> 16));
+    }
   }
 }
+
 void Bus::io_write(Cpu cpu, u32 addr, u32 width, u32 v) {
   if (watch_on && (addr & ~0x7FFu) == (watch_addr & ~0x7FFu) && watch_host[cpu == Cpu::ARM9 ? 0 : 1]) {
-    if (addr < watch_addr + 4 && addr + width / 8 > watch_addr)
+    if (addr < watch_addr + 4 && addr + width / 8 > watch_addr) {
       std::fprintf(stderr, "[watch] cpu%d write%u %08x = %08x pc %08x t %llu frame %llu line %u\n",
                    cpu == Cpu::ARM9 ? 9 : 7, width, addr, v, nds_.cpu(cpu).hot.regs[15],
                    (unsigned long long)nds_.sched.now(), (unsigned long long)nds_.frame_count, nds_.gpu.line());
+    }
     std::memcpy(watch_host[cpu == Cpu::ARM9 ? 0 : 1] + (addr & 0x7FF), &v, width / 8);
     return;
   }
@@ -866,8 +1092,12 @@ void Bus::io_write(Cpu cpu, u32 addr, u32 width, u32 v) {
     }
     nds_.io.write(cpu, addr, width, v);
     return;
-  case 0x05: nds_.gpu.palette_store(cpu, addr, width, v); return;
-  case 0x07: nds_.gpu.oam_store(cpu, addr, width, v); return;
+  case 0x05:
+    nds_.gpu.palette_store(cpu, addr, width, v);
+    return;
+  case 0x07:
+    nds_.gpu.oam_store(cpu, addr, width, v);
+    return;
   case 0x06: {
     // Overlapping-bank blocks always land here; directly mapped pages only
     // while the lazy-2D write trap holds them.
@@ -883,9 +1113,12 @@ void Bus::io_write(Cpu cpu, u32 addr, u32 width, u32 v) {
   case 0x08:
   case 0x09:
   case 0x0A:
-    if (!nds_.dsi) slot2_write(cpu, addr, width, v);
+    if (!nds_.dsi) {
+      slot2_write(cpu, addr, width, v);
+    }
     return;
-  default: return;
+  default:
+    return;
   }
 }
 
@@ -907,7 +1140,9 @@ void Bus::set_vram_trap(bool on, bool lcdc, u32 windows) {
     range(0x06200000, 0x00200000);
     range(0x06600000, 0x00200000);
   } // BG-B, OBJ-B
-  if (lcdc) range(0x06800000, 0x00800000); // LCDC and its 1 MB mirrors
+  if (lcdc) {
+    range(0x06800000, 0x00800000); // LCDC and its 1 MB mirrors
+  }
 }
 
 // A trapped entry keeps only its tags: read_ptr/write_ptr see no base and
@@ -925,8 +1160,12 @@ void Bus::set_lcdc_read_trap(int bank, bool on) {
       Entry& e = t[first + p];
       if (on) {
         lcdc_read_save_[k] = e;
-        if (e & BASE_MASK) e = TAG_SPECIAL | (e & TAG_CODE);
-      } else if (!(e & BASE_MASK)) e = lcdc_read_save_[k] | (e & TAG_CODE);
+        if (e & BASE_MASK) {
+          e = TAG_SPECIAL | (e & TAG_CODE);
+        }
+      } else if (!(e & BASE_MASK)) {
+        e = lcdc_read_save_[k] | (e & TAG_CODE);
+      }
     }
   }
 }
@@ -949,23 +1188,33 @@ void Bus::set_bank_read_trap(int bank, bool on) {
         int b;
         u32 off;
         const u32 addr = 0x06000000 + (p << PAGE_SHIFT);
-        if (const gpu::VramView* v = vram_view_for(vram_map_, Cpu::ARM9, addr, b, off))
+        if (const gpu::VramView* v = vram_view_for(vram_map_, Cpu::ARM9, addr, b, off)) {
           backed = (v->mask[(off & v->addr_mask()) / gpu::VramView::BLOCK] >> bank) & 1;
-        else if (b == bank) backed = true; // its LCDC slot, unmapped
+        } else if (b == bank) {
+          backed = true; // its LCDC slot, unmapped
+        }
       }
-      if (!backed) continue;
+      if (!backed) {
+        continue;
+      }
       Entry& e = t[(0x06000000 >> PAGE_SHIFT) + p];
       bank_trap_save_.push_back({p, e});
-      if (e & BASE_MASK) e = TAG_SPECIAL | (e & TAG_CODE);
+      if (e & BASE_MASK) {
+        e = TAG_SPECIAL | (e & TAG_CODE);
+      }
       bank_trap_bits_[p >> 6] |= u64{1} << (p & 63);
     }
     bank_trap_on_ = true;
     return;
   }
-  if (!bank_trap_on_) return;
+  if (!bank_trap_on_) {
+    return;
+  }
   for (const auto& [p, saved] : bank_trap_save_) {
     Entry& e = t[(0x06000000 >> PAGE_SHIFT) + p];
-    if (!(e & BASE_MASK)) e = saved | (e & TAG_CODE);
+    if (!(e & BASE_MASK)) {
+      e = saved | (e & TAG_CODE);
+    }
   }
   bank_trap_save_.clear();
   std::memset(bank_trap_bits_, 0, sizeof bank_trap_bits_);
@@ -973,9 +1222,12 @@ void Bus::set_bank_read_trap(int bank, bool on) {
 }
 
 u8 Bus::dma_read8(Cpu cpu, u32 addr) {
-  if (u8* p = nds_.cpu(cpu).page_table.read_ptr(addr)) return *p;
+  if (u8* p = nds_.cpu(cpu).page_table.read_ptr(addr)) {
+    return *p;
+  }
   return static_cast<u8>(io_read(cpu, addr, 8));
 }
+
 u16 Bus::dma_read16(Cpu cpu, u32 addr) {
   addr &= ~1u;
   if (u8* p = nds_.cpu(cpu).page_table.read_ptr(addr)) {
@@ -985,6 +1237,7 @@ u16 Bus::dma_read16(Cpu cpu, u32 addr) {
   }
   return static_cast<u16>(io_read(cpu, addr, 16));
 }
+
 u32 Bus::dma_read32(Cpu cpu, u32 addr) {
   addr &= ~3u;
   if (u8* p = nds_.cpu(cpu).page_table.read_ptr(addr)) {
@@ -994,31 +1247,43 @@ u32 Bus::dma_read32(Cpu cpu, u32 addr) {
   }
   return io_read(cpu, addr, 32);
 }
+
 void Bus::dma_write8(Cpu cpu, u32 addr, u8 v) {
   bool code = false;
   if (u8* p = nds_.cpu(cpu).page_table.write_ptr(addr, &code)) {
-    if (code) store_code(p, &v, 1);
-    else *p = v;
+    if (code) {
+      store_code(p, &v, 1);
+    } else {
+      *p = v;
+    }
     return;
   }
   io_write(cpu, addr, 8, v);
 }
+
 void Bus::dma_write16(Cpu cpu, u32 addr, u16 v) {
   addr &= ~1u;
   bool code = false;
   if (u8* p = nds_.cpu(cpu).page_table.write_ptr(addr, &code)) {
-    if (code) store_code(p, &v, 2);
-    else std::memcpy(p, &v, 2);
+    if (code) {
+      store_code(p, &v, 2);
+    } else {
+      std::memcpy(p, &v, 2);
+    }
     return;
   }
   io_write(cpu, addr, 16, v);
 }
+
 void Bus::dma_write32(Cpu cpu, u32 addr, u32 v) {
   addr &= ~3u;
   bool code = false;
   if (u8* p = nds_.cpu(cpu).page_table.write_ptr(addr, &code)) {
-    if (code) store_code(p, &v, 4);
-    else std::memcpy(p, &v, 4);
+    if (code) {
+      store_code(p, &v, 4);
+    } else {
+      std::memcpy(p, &v, 4);
+    }
     return;
   }
   io_write(cpu, addr, 32, v);
@@ -1028,24 +1293,48 @@ bool Bus::dma_tcm(u32 addr) const {
   const CpuContext& c = nds_.cpu(Cpu::ARM9);
   return addr < c.itcm_size || (addr & c.dtcm_mask) == c.dtcm_base;
 }
+
 // Under the DTCM window the main RAM answers a DMA; the mirror 4 MiB away is the
 // same RAM outside the window, so its page-table entry (and its code tag) serves.
 bool Bus::dmac_view(Cpu cpu, u32& addr) const {
-  if (cpu != Cpu::ARM9 || !dma_tcm(addr)) return true;
-  if ((addr >> 24) != 0x02) return false;
+  if (cpu != Cpu::ARM9 || !dma_tcm(addr)) {
+    return true;
+  }
+  if ((addr >> 24) != 0x02) {
+    return false;
+  }
   addr ^= 0x00400000;
   return true;
 }
 
-u8 Bus::read8(Cpu cpu, u32 addr) { return static_cast<u8>(io_read(cpu, addr, 8)); }
-u16 Bus::read16(Cpu cpu, u32 addr) { return static_cast<u16>(io_read(cpu, addr, 16)); }
-u32 Bus::read32(Cpu cpu, u32 addr) { return io_read(cpu, addr, 32); }
-void Bus::write8(Cpu cpu, u32 addr, u8 v) { io_write(cpu, addr, 8, v); }
-void Bus::write16(Cpu cpu, u32 addr, u16 v) { io_write(cpu, addr, 16, v); }
-void Bus::write32(Cpu cpu, u32 addr, u32 v) { io_write(cpu, addr, 32, v); }
+u8 Bus::read8(Cpu cpu, u32 addr) {
+  return static_cast<u8>(io_read(cpu, addr, 8));
+}
+
+u16 Bus::read16(Cpu cpu, u32 addr) {
+  return static_cast<u16>(io_read(cpu, addr, 16));
+}
+
+u32 Bus::read32(Cpu cpu, u32 addr) {
+  return io_read(cpu, addr, 32);
+}
+
+void Bus::write8(Cpu cpu, u32 addr, u8 v) {
+  io_write(cpu, addr, 8, v);
+}
+
+void Bus::write16(Cpu cpu, u32 addr, u16 v) {
+  io_write(cpu, addr, 16, v);
+}
+
+void Bus::write32(Cpu cpu, u32 addr, u32 v) {
+  io_write(cpu, addr, 32, v);
+}
+
 bool Bus::bios7_code(Cpu cpu, u32 addr) const {
   return bios7_protect && cpu == Cpu::ARM7 && addr < BIOS7_SIZE && (!nds_.dsi || (nds_.io.dsi.scfg_bios & 0x0200));
 }
+
 u32 Bus::fetch(Cpu cpu, u32 addr, u32 width) {
   if (bios7_code(cpu, addr)) {
     u32 v = 0;
@@ -1053,7 +1342,9 @@ u32 Bus::fetch(Cpu cpu, u32 addr, u32 width) {
     return v;
   }
   if (nds_.dsi && cpu == Cpu::ARM7 && addr < 0x00010000 && !(nds_.io.dsi.scfg_bios & 0x0200)) {
-    if (addr >= 0x8000 && (nds_.io.dsi.scfg_bios & 0x0100)) return width == 32 ? 0xFFFFFFFFu : 0xFFFFu;
+    if (addr >= 0x8000 && (nds_.io.dsi.scfg_bios & 0x0100)) {
+      return width == 32 ? 0xFFFFFFFFu : 0xFFFFu;
+    }
     u32 v = 0;
     std::memcpy(&v, bios7i.get() + (addr & 0xFFFF & ~(width / 8 - 1)), width / 8);
     return v;
@@ -1071,10 +1362,14 @@ template <class S> void Bus::sync_state(S& s) {
   s.blob(vram.get(), VRAM_TOTAL);
   s.blob(palette.get(), PALETTE_SIZE);
   s.blob(oam.get(), OAM_SIZE);
-  if (nds_.dsi)
-    for (auto& b : nwram) s.blob(b.get(), NWRAM_BANK_SIZE);
+  if (nds_.dsi) {
+    for (auto& b : nwram) {
+      s.blob(b.get(), NWRAM_BANK_SIZE);
+    }
+  }
   s.end();
 }
+
 template void Bus::sync_state<state::Writer>(state::Writer&);
 template void Bus::sync_state<state::Reader>(state::Reader&);
 

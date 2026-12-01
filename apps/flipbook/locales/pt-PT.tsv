@@ -1,0 +1,58 @@
+# UTF-8 source	translation. One entry per line.
+{day} {month} {year}	{day} {month} {year}
+Flipbook	Flipbook
+That flipbook could not be read	Não foi possível ler esse flipbook
+This flipbook is full ({0} frames)	Este flipbook está cheio ({0} quadros)
+Frame deleted. B brings it back	Quadro eliminado. B recupera-o
+Nothing to undo	Nada para anular
+Export failed: is the card full?	Falha ao exportar: o cartão está cheio?
+New flipbook: {0}	Novo flipbook: {0}
+Flipbook deleted	Flipbook eliminado
+New frame	Novo quadro
+Play	Reproduzir
+Frames	Quadros
+Choose	Escolher
+Flipbooks	Flipbooks
+New	Novo
+Frame	Quadro
+of {0}	de {0}
+fps	qps
+Playing	A reproduzir
+No flipbooks yet	Ainda não há flipbooks
+Name this flipbook	Dê um nome a este flipbook
+Frame {0} of {1}	Quadro {0} de {1}
+{0} frame	{0} quadro
+{0} frames	{0} quadros
+Rename flipbook	Mudar o nome do flipbook
+Delete {0}?	Eliminar {0}?
+Its frames go for good.	Os quadros perdem-se para sempre.
+Exported GIFs stay.	Os GIF exportados mantêm-se.
+New blank frame	Novo quadro em branco
+Duplicate frame	Duplicar quadro
+Insert before	Inserir antes
+Clear frame	Limpar quadro
+Delete frame	Eliminar quadro
+Ghosts: off	Fantasmas: não
+Ghosts: before	Fantasmas: antes
+Ghosts: both	Fantasmas: ambos
+A copies frame	A copia o quadro
+A adds blank	A adiciona em branco
+Export GIF	Exportar GIF
+Jan	jan
+Feb	fev
+Mar	mar
+Apr	abr
+May	mai
+Jun	jun
+Jul	jul
+Aug	ago
+Sep	set
+Oct	out
+Nov	nov
+Dec	dez
+Export stopped	Exportação interrompida
+Loop {0}–{1}	Ciclo {0}–{1}
+Saved to the Album	Guardado no álbum
+Saving to the Album	A guardar no álbum
+The only frame stays: clear it instead	A única imagem fica: limpe-a em vez disso
+{month} {day}, {year}	{month} {day}, {year}

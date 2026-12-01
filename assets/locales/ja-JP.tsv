@@ -1,4 +1,80 @@
 # UTF-8 source\ttranslation. One entry per line.	
+and 1 more	ほか1件
+and {0} more	ほか{0}件
+There are too many copies of {0} already.	{0}のコピーがすでに多すぎます。
+Not enough room: {0} more is needed.	空き容量が足りません：あと{0}必要です。
+A game from {0} is in your library	{0}からのゲームがライブラリに入りました
+Games from {0} are in your library	{0}からのゲームがライブラリに入りました
+Videos from {0} are in your videos	{0}からのビデオが届きました
+Books from {0} are in your books	{0}からの本が届きました
+{0} wants to send you something	{0}が何かを送ろうとしています
+Music from {0} is in your music	{0}からの音楽が届きました
+Everything from {0} has arrived	{0}からすべて届きました
+Others nearby see you as {0}	近くの人には{0}として表示されます
+Waiting for {0} to accept	{0}の受け取りを待っています
+Making a link with {0}…	{0}と接続しています…
+{0} were there already	{0}件は受け取り済み
+{0} went out of reach.	{0}が範囲外に出ました。
+{0} is busy right now	{0}は今使用中です
+{0} wants to send you	{0}が送ろうとしています
+Making a link to {0}…	{0}と接続しています…
+{0} handhelds nearby	近くの本体：{0}台
+{0} stopped sending.	{0}は送るのをやめました。
+{0} did not connect.	{0}は接続しませんでした。
+Could not reach {0}.	{0}に接続できませんでした。
+{0} said no thanks.	{0}は受け取りませんでした。
+{0} did not answer.	{0}から応答がありませんでした。
+Sent to {0}	{0}に送りました
+{0} videos	{0}本のビデオ
+{0} books	{0}冊の本
+From {0}	{0}から
+Took {0}	所要時間 {0}
+To {0}	{0}へ
+Turn it on to send and receive games. No Wi-Fi network needed.	オンにするとゲームを送受信できます。Wi-Fiネットワークは不要です。
+Those games are for a system this handheld does not know.	この本体が対応していないシステムのゲームです。
+Ask your friend to open Beam in their Control Center.	相手にもコントロールセンターでBeamを開いてもらってください。
+The link dropped. Send again to go on from here.	接続が切れました。もう一度送ると続きから再開します。
+The two handhelds could not reach each other.	2台の本体が接続できませんでした。
+The Wi-Fi radio is busy with something else.	Wi-Fiは別の処理で使用中です。
+The other handheld could not keep the games.	相手の本体にゲームを保存できませんでした。
+Stopped. Send again to go on from here.	停止しました。もう一度送ると続きから再開します。
+Send games and more to an RG DS nearby	近くのRG DSにゲームなどを送る
+The other handheld did not connect.	相手の本体が接続しませんでした。
+Could not reach the other handheld.	相手の本体に接続できませんでした。
+This handheld has no music folder	この本体には音楽フォルダーがありません
+The Wi-Fi radio did not start.	Wi-Fiを開始できませんでした。
+Pick something to send first.	先に送るものを選んでください。
+No games in the library yet	ライブラリにまだゲームがありません
+Could not read those games.	それらのゲームを読み込めませんでした。
+The card is not keeping up.	カードの書き込みが追いつきません。
+They already had all of it	すべて受け取り済みでした
+Bluetooth did not start.	Bluetoothを開始できませんでした。
+They went out of reach.	範囲外に出ました。
+They said no thanks.	受け取りませんでした。
+They did not answer.	応答がありませんでした。
+Beam did not start.	Beamを開始できませんでした。
+1 was there already	1件は受け取り済み
+About a minute left	残り約1分
+A few seconds left	残り数秒
+Pick what to send	送るものを選んでください
+That did not work	うまくいきませんでした
+Nothing to send.	送るものがありません。
+Took a moment	あっという間
+Beam is off	Beamはオフです
+Right here	すぐ近く
+No thanks	受け取らない
+Waiting…	待っています…
+Looking…	探しています…
+Stopped	停止しました
+1 album	1枚のアルバム
+1 video	1本のビデオ
+Accept	受け取る
+1 game	1本のゲーム
+1 book	1冊の本
+1 song	1曲
+Beam	Beam
+Busy	使用中
+OK	OK
 1 day	1日
 1 person nearby	近くに1人
 1 player	1人
@@ -489,6 +565,7 @@ Health	体力
 Heart containers	ハートの器
 Heart pieces	ハートのかけら
 Hearts	ハート
+Magic	魔力
 High contrast	ハイコントラスト
 History starts with your next game	次に遊ぶゲームから記録します
 Hold	長押し
@@ -849,6 +926,9 @@ ROUNDED FONT UNAVAILABLE	丸ゴシックを使えません
 Route	ルート
 Rumble Pak games on DS, rumble cartridges on Game Boy and Game Boy Advance.	DSの振動カートリッジ対応ゲーム、ゲームボーイとゲームボーイアドバンスの振動カートリッジ。
 Rumble strength	振動の強さ
+Button presses	ボタン操作
+Buttons and touch both tap back. Turn this off to feel touch only.	ボタンでもタッチでも振動します。オフにするとタッチのときだけ振動します。
+Only touch taps back. Buttons, the stick and the D-pad stay still.	タッチのときだけ振動します。ボタン、スティック、十字キーでは振動しません。
 Rupees	ルピー
 Sa	土
 Save	保存
@@ -1245,14 +1325,14 @@ zFast + NDS Color	zFast + NDS Color
 {0} days ago	{0}日前
 {0} found. Choose Done to go to your library.	{0}見つかりました。「完了」を選ぶとライブラリへ移動します。
 {0} frames	{0}フレーム
+{0} matching game	一致するゲーム{0}本
 {0} game	{0}本
+{0} matching games	一致するゲーム{0}本
 {0} games	{0}本
 {0} joined	{0}が入室しました
 {0} left	{0}が退室しました
 {0} match	{0}件
 {0} matches	{0}件
-{0} matching game	一致するゲーム{0}本
-{0} matching games	一致するゲーム{0}本
 {0} people nearby	近くに{0}人
 {0} players	{0}人
 {0} settings	{0}の設定
@@ -1605,11 +1685,11 @@ Search cheats	チートを検索
 Type a cheat name…	チート名を入力…
 {0} cheat on	{0}件のチートがオン
 {0} cheats on	{0}件のチートがオン
+{0} matching cheat	一致するチート{0}件
 {0} cheat	{0}件のチート
+{0} matching cheats	一致するチート{0}件
 {0} cheats	{0}件のチート
 {0} on	{0}件オン
-{0} matching cheat	一致するチート{0}件
-{0} matching cheats	一致するチート{0}件
 Press a button or direction. Anbernic / Escape cancels.	ボタンか方向を押してください。Anbernic / Escapeでキャンセルします。
 More…	その他…
 Reading your library…	ライブラリを読み込み中…
@@ -1662,7 +1742,9 @@ RetroAchievements	RetroAchievements
 Account	アカウント
 RetroAchievements account	RetroAchievementsアカウント
 Achievements	実績
+{0} more achievements	ほか{0}個の実績
 {0} achievements	{0} 実績
+{0} resume points	再開ポイント {0}件
 {0} points	{0} ポイント
 1 point	1 ポイント
 Unlocked {0}	{0} に解除
@@ -1867,7 +1949,6 @@ Keep the handheld on until this is done.	終わるまで電源を切らないで
 {0} save	セーブ {0}件
 {0} saves	セーブ {0}件
 {0} resume point	再開ポイント {0}件
-{0} resume points	再開ポイント {0}件
 {0} hours of play time	プレイ時間 {0}時間
 {0} favourite	お気に入り {0}件
 {0} favourites	お気に入り {0}件
@@ -1886,18 +1967,7 @@ Not now	あとで
 Something could not be read or written. The old card was only read: try again.	読み取りまたは書き込みができませんでした。古いカードは読み取っただけです。もう一度お試しください。
 Coming from the stock system?	標準システムから来ましたか？
 Your saves can come with you.	セーブを引き継げます。
-Snake	ヘビ
-Press A or a direction to start	Aボタンか方向キーでスタート
-Press A to carry on	Aボタンでつづける
-You win!	クリア！
-New best!	ハイスコア更新！
-Game over	ゲームオーバー
 Best	ハイスコア
-Play again	もう一度遊ぶ
-With walls	カベあり
-Classic screen	クラシック画面
-Walls	カベ
-Swipe on either screen to steer	どちらかの画面をスワイプして操作
 Slower	おそく
 Faster	はやく
 Pause	一時停止
@@ -1916,7 +1986,6 @@ Played for {0}	{0}プレイ
 {0} photos	写真{0}枚
 First time playing	初めてのプレイ
 First time since {0}	{0}以来のプレイ
-{0} more achievements	ほか{0}個の実績
 Earlier today	今日の先ほど
 Where you left off	前回の続きから
 Away for {0}	{0}ぶり
@@ -2032,6 +2101,7 @@ Text	テキスト
 Save data	セーブデータ
 File	ファイル
 {0} file	{0}ファイル
+{0} GB free	空き {0} GB
 {0} free	空き {0}
 Sort by	並べ替え
 Could not open it	開けませんでした
@@ -2164,3 +2234,90 @@ on Home	ホーム
 Someone is in PictoChat Room {0}	PictoChatのルーム{0}に人がいます
 1 friend here	ここに1人
 {0} friends here	ここに{0}人
+A short buzz for buttons and taps.	ボタンやタッチで短く振動します。
+Details	詳細
+Everything else, in Settings.	その他は設定で。
+Friends' handhelds on the same Wi-Fi see you here.	同じWi-Fiの友だちの本体からここに表示されます。
+How bright both screens are.	両方の画面の明るさ。
+Menu sounds and menu music.	メニューの音とメニューの音楽。
+Reach the card's files from a computer on this Wi-Fi.	このWi-Fiのパソコンからカードのファイルを開けます。
+Save both screens to the Album.	両方の画面をアルバムに保存します。
+Silence every sound at once.	すべての音を一度に消します。
+Switch between the light and the dark look.	明るい表示と暗い表示を切り替えます。
+Tap the speaker to mute.	スピーカーをタップすると消音します。
+Turn Wi-Fi and Bluetooth off together.	Wi-FiとBluetoothをまとめてオフにします。
+What is playing. Tap the card to open Music.	再生中の曲。カードをタップするとミュージックを開きます。
+Looking for another RG DS on this Wi-Fi…	このWi-Fiでほかの本体を探しています…
+Join a Wi-Fi network first: both handhelds need to be on the same one.	まずWi-Fiにつないでください。両方の本体が同じネットワークにいる必要があります。
+{0} wants to be friends	{0}がフレンドになりたいそうです
+Befriend	フレンドになる
+Yes, both show {0}	はい、両方とも{0}
+{0} needs to say yes too	{0}もはいを押す必要があります
+No other RG DS has answered yet. It needs to be awake, on the same Wi-Fi, with Nearby on: press Befriend there too.	まだほかの本体から返事がありません。相手の本体が起きていて、同じWi-Fiで近くの本体がオンになっている必要があります。相手でも「フレンドになる」を押してください。
+More than one handheld is befriending at once. Try again with just the two of you.	2台以上の本体が同時にフレンドになろうとしています。2人だけでもう一度試してください。
+The other handheld did not say yes in time.	相手の本体が時間内にはいを押しませんでした。
+No other RG DS answered. It needs to be awake, on the same Wi-Fi, with Nearby on.	ほかの本体から返事がありませんでした。相手の本体が起きていて、同じWi-Fiで近くの本体がオンになっている必要があります。
+Turn on and befriend	オンにしてフレンドになる
+No friends nearby	近くにフレンドはいません
+Apps	アプリ
+Remove app	アプリを削除
+Remove this app? What it saved stays.	このアプリを削除しますか？保存したデータは残ります。
+Visible to everyone	全員に表示
+Visible to friends	フレンドに表示
+Not on Wi-Fi	Wi-Fi未接続
+Both screens show {0}	両方の画面に {0}
+Nearby is off	近くの本体はオフです
+Turn it on to see friends and befriend handhelds on the same Wi-Fi.	オンにすると、同じWi-Fiのフレンドが見えて、本体とフレンドになれます。
+Join the same Wi-Fi network as the other handheld.	もう一方の本体と同じWi-Fiにつないでください。
+Looking for handhelds nearby…	近くの本体を探しています…
+The other RG DS needs to be awake, on this Wi-Fi, with Nearby on.	もう一方のRG DSがスリープしておらず、このWi-Fiで近くの本体がオンになっている必要があります。
+Waiting for a yes	返事を待っています
+Said not now	今はやめておくと返事
+Not friends yet	まだフレンドではありません
+Ask again	もう一度たずねる
+{0} said not now	{0}は今はやめておくそうです
+{0} did not answer	{0}から返事がありません
+{0} has not answered yet	{0}からまだ返事がありません
+{0} wants to be friends. Open Nearby in the Control Center to answer.	{0}がフレンドになりたがっています。コントロールセンターで近くの本体を開いて返事してください。
+See friends and befriend handhelds on the same Wi-Fi.	同じWi-Fiのフレンドを見て、本体とフレンドになります。
+Befriend another RG DS: open Nearby in the Control Center and pick it from the list.	別のRG DSとフレンドになる：コントロールセンターで近くの本体を開き、リストから選んでください。
+Same as menu	メニューと同じ
+Games with their own DS language keep it.	個別にDSの言語を設定したゲームはそのままです。
+{0} is a different version here	ここの{0}は別のバージョンです
+{0} is not in your library	{0}はライブラリにありません
+Joining {0}…	{0}に参加しています…
+Join {0}	{0}に参加
+Store	ストア
+Featured	おすすめ
+Create	つくる
+Watch & listen	見る・聴く
+Look	見た目
+Installed	インストール済み
+Update all	すべて更新
+Uses the internet	インターネットを使う
+From the author's GitHub	作者の GitHub から
+1 update waiting	1件の更新があります
+{0} updates waiting	{0}件の更新があります
+Apps made for both screens	両画面のために作られたアプリ
+The store needs the internet the first time	ストアは初回にインターネットが必要です
+Connect to Wi-Fi, then open the Store again.	Wi-Fi に接続してから、もう一度ストアを開いてください。
+The store list could not be verified	ストアの一覧を確認できませんでした
+Nothing is installed from it until it can be checked again.	もう一度確認できるまで、ここからは何もインストールされません。
+Nothing here yet	まだ何もありません
+New apps arrive with the store's list.	新しいアプリはストアの一覧と一緒に届きます。
+The store did not open	ストアを開けませんでした
+Sections	セクション
+Remove this app?	このアプリを削除しますか?
+Remove data too	データも削除
+The app is not on the Apps shelf yet.	アプリはまだアプリの棚にありません。
+The Sound toy is on the Apps shelf now	サウンドトイはアプリの棚に移りました
+{0} is on your Apps shelf.	{0} をアプリの棚に追加しました。
+The app list is not available. Check Wi-Fi and try again.	アプリの一覧を利用できません。Wi-Fi を確認して、もう一度お試しください。
+The app list could not be verified. Try again later.	アプリの一覧を確認できませんでした。後でもう一度お試しください。
+Play together	いっしょに遊ぶ
+{0} wants to play	{0}が遊びたがっています
+Play with {0}	{0}と遊ぶ
+{0} said yes	{0}がOKしました
+{0} needs the game first	{0}はまずゲームが必要です
+No DS games to play	遊べるDSゲームがありません
+{0} wants to play. Open Nearby in the Control Center.	{0}が遊びたがっています。コントロールセンターで近くの本体を開いてください。

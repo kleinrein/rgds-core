@@ -24,27 +24,38 @@ class Reader;
 
 namespace ds::slot2 {
 
-enum class Kind : u8 { None = 0, Game = 1, RumblePak = 2, GuitarGrip = 3, MotionPak = 4 };
+enum class Kind : u8 {
+  None = 0,
+  Game = 1,
+  RumblePak = 2,
+  GuitarGrip = 3,
+  MotionPak = 4
+};
 
 class Device {
 public:
   virtual ~Device() = default;
   virtual Kind kind() const = 0;
+
   // Which device this is, beyond its kind: a state names it, and loads only
   // into the same one (a game's header and size; 0 for an accessory).
   virtual u64 identity() const { return 0; }
+
   virtual void reset() {}
 
   // `addr` is the full bus address; the device masks what it decodes.
   virtual u16 rom_read16(u32 addr) const = 0;
+
   virtual void rom_write16(u32 addr, u16 v) {
     (void)addr;
     (void)v;
   }
+
   virtual u8 sram_read8(u32 addr) {
     (void)addr;
     return 0xFF;
   }
+
   virtual void sram_write8(u32 addr, u8 v) {
     (void)addr;
     (void)v;
@@ -63,7 +74,13 @@ public:
 // GBA save memory, as the cartridge carries it. EEPROM sits on the ROM bus
 // behind a serial protocol the DS doesn't drive; such a save is kept and
 // written back unchanged, but the DS reads nothing from it.
-enum class SaveType : u8 { None, Sram32K, Flash64K, Flash128K, Eeprom };
+enum class SaveType : u8 {
+  None,
+  Sram32K,
+  Flash64K,
+  Flash128K,
+  Eeprom
+};
 const char* save_type_name(SaveType t);
 u32 save_type_bytes(SaveType t);
 // From the size of a save file; None for a size no chip has. 128 KB + 16
@@ -81,8 +98,11 @@ public:
   // `rom` is the whole image; `save` the save file's bytes, empty for none.
   // `type` None picks from the save file's size, else from the ROM.
   GameCart(std::vector<u8> rom, std::vector<u8> save, SaveType type = SaveType::None);
+
   Kind kind() const override { return Kind::Game; }
+
   u64 identity() const override { return identity_; }
+
   void reset() override;
 
   u16 rom_read16(u32 addr) const override;
@@ -91,27 +111,38 @@ public:
   void sram_write8(u32 addr, u8 v) override;
 
   void sync_state(state::Writer& w) override { sync(w); }
+
   void sync_state(state::Reader& r) override { sync(r); }
 
   // Header fields, NUL-terminated.
-  const char* title() const { return title_; }    // 12 characters at 0xA0
+  const char* title() const { return title_; } // 12 characters at 0xA0
+
   const char* game_code() const { return code_; } // 4 characters at 0xAC
+
   bool solar_sensor() const { return solar_; }
 
   // Boktai light level, 0 (dark) to 10 (full sun). The frontend sets it;
   // not part of a state, it is the player's surroundings.
   void set_light_level(int level) { light_level_ = static_cast<u8>(level < 0 ? 0 : level > 10 ? 10 : level); }
+
   int light_level() const { return light_level_; }
 
   SaveType save_type() const { return save_type_; }
+
   // The save memory as written to disk. Empty when the cart has no chip.
   const std::vector<u8>& save() const { return save_; }
+
   bool save_dirty() const { return save_dirty_; }
+
   u32 save_writes() const { return save_writes_; } // bumped on every change
+
   void clear_save_dirty() { save_dirty_ = false; }
+
   // As Cart::sram_from_state: a save state replaced the save memory.
   bool save_from_state() const { return save_from_state_; }
+
   void clear_save_from_state() { save_from_state_ = false; }
+
   void set_save_flags(bool dirty, bool from_state) {
     save_dirty_ = dirty;
     save_from_state_ = from_state;
@@ -123,6 +154,7 @@ private:
   u8 flash_read(u32 addr);
   void flash_write(u32 addr, u8 v);
   void save_store(u32 offset, u8 v);
+
   void mark_dirty() {
     save_dirty_ = true;
     ++save_writes_;
@@ -170,10 +202,15 @@ bool write_save(const GameCart& cart, const std::string& path, std::string& err,
 class RumblePak final : public Device {
 public:
   Kind kind() const override { return Kind::RumblePak; }
+
   void reset() override { state_ = 0; }
+
   u16 rom_read16(u32) const override { return 0xFFFD; }
+
   void rom_write16(u32 addr, u16 v) override;
+
   u32 rumble_events() const override { return events_; }
+
   void sync_state(state::Writer& w) override;
   void sync_state(state::Reader& r) override;
 
@@ -187,15 +224,27 @@ private:
 // answers with the ID the games look for.
 class GuitarGrip final : public Device {
 public:
-  enum Fret : u8 { Green = 1, Red = 2, Yellow = 4, Blue = 8 };
+  enum Fret : u8 {
+    Green = 1,
+    Red = 2,
+    Yellow = 4,
+    Blue = 8
+  };
+
   Kind kind() const override { return Kind::GuitarGrip; }
+
   u16 rom_read16(u32) const override { return 0xF9FF; }
+
   u8 sram_read8(u32) override;
+
   // The frets held this frame (Fret bits), set from the input frame like
   // the DS's own buttons; not machine state, so nothing goes in a state.
   void set_frets(u8 frets) { frets_ = frets & 0xF; }
+
   u8 frets() const { return frets_; }
+
   void sync_state(state::Writer&) override {}
+
   void sync_state(state::Reader&) override {}
 
 private:
@@ -219,22 +268,35 @@ struct Motion {
 // melonDS team).
 class MotionPak final : public Device {
 public:
-  enum class Model : u8 { Retail, Homebrew };
+  enum class Model : u8 {
+    Retail,
+    Homebrew
+  };
+
   explicit MotionPak(Model model) : model_(model) { reset(); }
+
   Kind kind() const override { return Kind::MotionPak; }
+
   u64 identity() const override { return static_cast<u64>(model_); }
+
   Model model() const { return model_; }
+
   void reset() override {
     shift_ = 0;
     value_ = 0;
     step_ = 16;
   }
+
   u16 rom_read16(u32) const override { return 0xFCFF; }
+
   u8 sram_read8(u32 addr) override;
+
   // What the sensors read now, set by the frontend each frame like the
   // buttons; not machine state, so it is not in a save state.
   void set_motion(const Motion& m) { motion_ = m; }
+
   const Motion& motion() const { return motion_; }
+
   void sync_state(state::Writer& w) override;
   void sync_state(state::Reader& r) override;
 

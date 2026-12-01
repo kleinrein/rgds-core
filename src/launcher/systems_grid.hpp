@@ -13,27 +13,36 @@
 // below 40 px (more systems than that fits) does it scroll.
 ZoomWall App::systems_wall_at(int level) const {
     const ZoomWall grid = ZoomWall::at(1);
-    if (level != 2) return grid;
+    if (level != 2) {
+        return grid;
+    }
     const int count = std::max<int>(1, int(listed_systems.size())), width = 640 - 2 * 24, height = ZoomWall::height - 8;
     ZoomWall best{grid.columns, 40, 5};
     for (int columns = 1; columns <= count; columns++) {
         const int rows = (count + columns - 1) / columns;
         // A gap a ninth of the tile, as on the walls.
         const int tile = std::min({grid.tile, width * 9 / (columns * 10 - 1), height * 9 / (rows * 10 - 1)});
-        if (tile > best.tile || (tile == best.tile && columns > best.columns))
+        if (tile > best.tile || (tile == best.tile && columns > best.columns)) {
             best = {columns, tile, std::max(4, tile / 9)};
+        }
     }
     return best;
 }
 
-ZoomWall App::systems_wall() const { return systems_wall_at(preferences.systems_grid); }
+ZoomWall App::systems_wall() const {
+    return systems_wall_at(preferences.systems_grid);
+}
 
-bool App::systems_grid() const { return settings.page == Page::Library && systems_menu && preferences.systems_grid > 0; }
+bool App::systems_grid() const {
+    return settings.page == Page::Library && systems_menu && preferences.systems_grid > 0;
+}
 
 void App::systems_grid_set(int level) {
     level = std::clamp(level, 0, LibraryZoom::deepest);
     const int before = preferences.systems_grid;
-    if (before == level) return;
+    if (before == level) {
+        return;
+    }
     // Grid to grid, the tiles glide from where they stood.
     systems_grid_from = before;
     systems_grid_from_scroll = systems_grid_scroll + int(std::lround(systems_grid_motion.stretch(systems_grid_scroll)));
@@ -42,7 +51,9 @@ void App::systems_grid_set(int level) {
     save_preferences(o.preferences, preferences);
     systems_grid_motion.stop();
     systems_grid_finger = false;
-    if (level > 0) systems_grid_scroll = systems_wall_at(level).centred(systems_selected, listed_systems.size());
+    if (level > 0) {
+        systems_grid_scroll = systems_wall_at(level).centred(systems_selected, listed_systems.size());
+    }
     systems_grid_revealed = systems_selected;
     carousel.reset(systems_selected);
     haptics.play(level > before ? Haptic::Open : Haptic::Back);
@@ -55,8 +66,11 @@ void App::systems_grid_set(int level) {
 // so one pinch can go from the carousel to the small grid. A detent each step, as on the games' walls.
 void App::systems_grid_pinch(Uint32 now) {
     (void)now;
-    const int to = std::clamp(systems_grid_pinch_base + int(std::lround(cross_pinch.levels())), 0, LibraryZoom::deepest);
-    if (to != preferences.systems_grid) systems_grid_set(to);
+    const int to =
+        std::clamp(systems_grid_pinch_base + int(std::lround(cross_pinch.levels())), 0, LibraryZoom::deepest);
+    if (to != preferences.systems_grid) {
+        systems_grid_set(to);
+    }
 }
 
 bool App::systems_grid_pointer(int kind, int x, int y) {
@@ -64,8 +78,12 @@ bool App::systems_grid_pointer(int kind, int x, int y) {
     const size_t count = listed_systems.size();
     if (kind == 0) {
         systems_grid_finger = false;
-        if (!systems_grid() || !count || picker_open || y < ZoomWall::top - 8) return false; // the header keeps its taps
-        if (gestures_available() && (y >= 470 || x <= 10)) return false; // the edges keep their gestures
+        if (!systems_grid() || !count || picker_open || y < ZoomWall::top - 8) {
+            return false; // the header keeps its taps
+        }
+        if (gestures_available() && (y >= 470 || x <= 10)) {
+            return false; // the edges keep their gestures
+        }
         systems_grid_finger = true;
         systems_grid_dragged = false;
         systems_grid_down_x = contact_x = down_x = x;
@@ -77,12 +95,15 @@ bool App::systems_grid_pointer(int kind, int x, int y) {
         dirty = true;
         return true;
     }
-    if (!systems_grid_finger) return false;
+    if (!systems_grid_finger) {
+        return false;
+    }
     contact_x = x;
     contact_y = y;
     const auto wall = systems_wall();
-    if (systems_grid_dragged || std::abs(y - systems_grid_down_y) > 8 || std::abs(x - systems_grid_down_x) > 12)
+    if (systems_grid_dragged || std::abs(y - systems_grid_down_y) > 8 || std::abs(x - systems_grid_down_x) > 12) {
         systems_grid_dragged = true;
+    }
     if (kind == 1) {
         if (systems_grid_dragged && systems_grid_motion.dragging) {
             systems_grid_scroll = systems_grid_motion.drag(now, systems_grid_down_scroll - (y - systems_grid_down_y), 0,
@@ -100,32 +121,50 @@ bool App::systems_grid_pointer(int kind, int x, int y) {
         return true;
     }
     systems_grid_motion.stop();
-    if (kind != 2) return true;
+    if (kind != 2) {
+        return true;
+    }
     const int index = wall.hit(x, y, systems_grid_scroll, count);
-    if (index < 0) return true;
+    if (index < 0) {
+        return true;
+    }
     // A tap opens the system straight away, as A does, on either grid.
-    if (size_t(index) != systems_selected) select_navigation(size_t(index), false);
+    if (size_t(index) != systems_selected) {
+        select_navigation(size_t(index), false);
+    }
     launch();
     return true;
 }
 
 // The D-pad moves over the grid, L and R page. A, B and the rest act as on the carousel.
 bool App::systems_grid_action(int code) {
-    if (!systems_grid()) return false;
+    if (!systems_grid()) {
+        return false;
+    }
     const size_t count = listed_systems.size();
-    if (!count) return false;
+    if (!count) {
+        return false;
+    }
     const auto wall = systems_wall();
     const long columns = wall.columns, page = columns * std::max(1, ZoomWall::height / wall.stride());
     const size_t selected = systems_selected;
     long next = long(selected);
-    if (code == 0 || code == 1) next = (next + (code == 0 ? -1 : 1) + long(count)) % long(count);
-    else if (code == 8 || code == 9) {
+    if (code == 0 || code == 1) {
+        next = (next + (code == 0 ? -1 : 1) + long(count)) % long(count);
+    } else if (code == 8 || code == 9) {
         next += code == 8 ? -columns : columns;
         // Down from the last full row lands on the last system; past either end stays.
-        if (next >= long(count) && wall.rows(count) > int(selected / size_t(columns)) + 1) next = long(count) - 1;
-        if (next < 0 || next >= long(count)) next = long(selected);
-    } else if (code == 13 || code == 14) next = std::clamp(next + (code == 13 ? -page : page), 0L, long(count) - 1);
-    else return false;
+        if (next >= long(count) && wall.rows(count) > int(selected / size_t(columns)) + 1) {
+            next = long(count) - 1;
+        }
+        if (next < 0 || next >= long(count)) {
+            next = long(selected);
+        }
+    } else if (code == 13 || code == 14) {
+        next = std::clamp(next + (code == 13 ? -page : page), 0L, long(count) - 1);
+    } else {
+        return false;
+    }
     if (size_t(next) != selected) {
         sound_intent(MenuCue::Navigate);
         select_navigation(size_t(next));
@@ -136,8 +175,8 @@ bool App::systems_grid_action(int code) {
 
 // While a change of level is still gliding (systems_grid_render draws it, the carousel included).
 bool App::systems_grid_morphing() const {
-    return settings.page == Page::Library && systems_menu && preferences.animations &&
-           systems_grid_changed_at && systems_grid_from != preferences.systems_grid && s.GetTicks() - systems_grid_changed_at < systems_glide_ms;
+    return settings.page == Page::Library && systems_menu && preferences.animations && systems_grid_changed_at &&
+           systems_grid_from != preferences.systems_grid && s.GetTicks() - systems_grid_changed_at < systems_glide_ms;
 }
 
 bool App::systems_grid_update(Uint32 now) {
@@ -155,8 +194,9 @@ bool App::systems_grid_update(Uint32 now) {
         moving = true;
     }
     systems_grid_scroll = std::clamp(systems_grid_scroll, 0, wall.maximum(count));
-    if (systems_grid_motion.active())
+    if (systems_grid_motion.active()) {
         moving |= systems_grid_motion.step(now, systems_grid_scroll, 0, wall.maximum(count));
+    }
     // The selection moved by a key: the grid glides to show it.
     if (systems_selected != systems_grid_revealed && !systems_grid_motion.dragging) {
         const int to = wall.revealed(systems_selected, count, systems_grid_scroll);
@@ -170,10 +210,16 @@ bool App::systems_grid_update(Uint32 now) {
 
 bool App::systems_grid_render(SDL_Renderer* r, int y, bool prepass) {
     const bool morph = systems_grid_morphing();
-    if (prepass && !morph && settings.page == Page::Library && systems_menu) systems_sprites_warm(r);
-    if (!systems_grid() && !morph) return false;
+    if (prepass && !morph && settings.page == Page::Library && systems_menu) {
+        systems_sprites_warm(r);
+    }
+    if (!systems_grid() && !morph) {
+        return false;
+    }
     const size_t count = listed_systems.size();
-    if (!count) return true;
+    if (!count) {
+        return true;
+    }
     const int level = preferences.systems_grid, from = systems_grid_from;
     const auto wall = systems_wall();
     const int shift = int(std::lround(systems_grid_motion.stretch(systems_grid_scroll))),
@@ -182,12 +228,14 @@ bool App::systems_grid_render(SDL_Renderer* r, int y, bool prepass) {
     // on the new one, the ones far from the selection a little later, as the games' walls unfold.
     const Uint32 now = s.GetTicks();
     const double progress = morph ? std::min(1.0, double(now - systems_grid_changed_at) / systems_glide_ms) : 1;
+
     // Where a tile stands on a level, and the share of it its icon takes.
     struct Spot {
         double x, y, size, icon;
-        int rest_size = 0;      // the size of the level the tile is nearer to, whose texture it is copied from
+        int rest_size = 0; // the size of the level the tile is nearer to, whose texture it is copied from
         double rest_icon = 0;
     };
+
     auto spot = [&](int on, size_t index, int at_scroll) {
         if (on == 0) { // the carousel as panels.hpp draws it, its tiles past the stage's edges stacked out of sight
             const double distance = std::clamp(double(index) - carousel.position, -4.0, 4.0);
@@ -204,14 +252,16 @@ bool App::systems_grid_render(SDL_Renderer* r, int y, bool prepass) {
         Spot b = spot(level, index, scroll);
         b.rest_size = int(std::lround(b.size));
         b.rest_icon = b.icon;
-        if (!morph) return b;
+        if (!morph) {
+            return b;
+        }
         const double distance = std::hypot(double(int(index / size_t(rows.columns)) - focus_row),
                                            double(int(index % size_t(rows.columns)) - focus_column)),
                      delay = std::min(1.0, distance / 7) * .3, t = std::clamp((progress - delay) / (1 - .3), 0.0, 1.0),
                      e = t * t * (3 - 2 * t);
         const Spot a = spot(from, index, systems_grid_from_scroll);
         const Spot& rest = e < .5 ? a : b;
-        return Spot{a.x + (b.x - a.x) * e, a.y + (b.y - a.y) * e, a.size + (b.size - a.size) * e,
+        return Spot{a.x + (b.x - a.x) * e,          a.y + (b.y - a.y) * e,       a.size + (b.size - a.size) * e,
                     a.icon + (b.icon - a.icon) * e, int(std::lround(rest.size)), rest.icon};
     };
     // Before the frame: the tiles' textures this frame will copy (systems_sprite). Building them inside the frame
@@ -219,28 +269,42 @@ bool App::systems_grid_render(SDL_Renderer* r, int y, bool prepass) {
     if (prepass) {
         int budget = 48;
         auto build = [&](size_t index) {
-            if (index == systems_selected) return; // drawn directly: it wears the ring and pops
+            if (index == systems_selected) {
+                return; // drawn directly: it wears the ring and pops
+            }
             const Spot at = place(index);
-            if (at.x > 640 || at.x + at.size < 0 || at.y > 480 || at.y + at.size < ZoomWall::top - 8) return;
+            if (at.x > 640 || at.x + at.size < 0 || at.y > 480 || at.y + at.size < ZoomWall::top - 8) {
+                return;
+            }
             systems_sprite(r, index, at.rest_size, at.rest_icon, budget);
         };
-        if (morph)
-            for (size_t i = 0; i < count; i++) build(i);
-        else
-            for (int i = wall.first(scroll); i < wall.last(scroll, count); i++) build(size_t(i));
+        if (morph) {
+            for (size_t i = 0; i < count; i++) {
+                build(i);
+            }
+        } else {
+            for (int i = wall.first(scroll); i < wall.last(scroll, count); i++) {
+                build(size_t(i));
+            }
+        }
         return true;
     }
     SDL_Rect clip{0, y + ZoomWall::top - 8, 640, 480 - ZoomWall::top + 8};
     s.RenderSetClipRect(r, &clip);
     // The carousel's rail lingers at the carousel's end of the glide, as when the games zoom out.
-    if (morph && ((from == 0 && progress < .35) || (level == 0 && progress > .65)))
+    if (morph && ((from == 0 && progress < .35) || (level == 0 && progress > .65))) {
         draw_rail(r, y, count, carousel.position, {0, 0, 0}, false);
+    }
     auto tile = [&](size_t index) {
         const bool selected = index == systems_selected;
         const Spot at = place(index);
         int size = int(std::lround(at.size)), x = int(std::lround(at.x)), top = y + int(std::lround(at.y));
-        if (x > 640 || x + size < 0) return;
-        if (top + size < y + ZoomWall::top - 8 || top > y + 480) return;
+        if (x > 640 || x + size < 0) {
+            return;
+        }
+        if (top + size < y + ZoomWall::top - 8 || top > y + 480) {
+            return;
+        }
         if (selected && preferences.animations) {
             // A newly picked tile pops: a quick swell and back, about its centre (as on the games' wall).
             const double t = std::min(1.0, (now - selected_at) / 170.0), pop = std::sin(t * 3.14159265) * .08;
@@ -259,7 +323,9 @@ bool App::systems_grid_render(SDL_Renderer* r, int y, bool prepass) {
                 const double k = double(size) / at.rest_size;
                 SDL_Rect to{x - int(std::lround(2 * k)), top - int(std::lround(2 * k)),
                             int(std::lround((at.rest_size + 4) * k)), int(std::lround((at.rest_size + 6) * k))};
-                if (size == at.rest_size) to = {x - 2, top - 2, size + 4, size + 6};
+                if (size == at.rest_size) {
+                    to = {x - 2, top - 2, size + 4, size + 6};
+                }
                 s.RenderCopy(r, sprite, nullptr, &to);
                 return;
             }
@@ -271,7 +337,9 @@ bool App::systems_grid_render(SDL_Renderer* r, int y, bool prepass) {
                         theme.at("accent"), 70);
             round_rect(r, x - ring, top - ring, size + 2 * ring, size + 2 * ring, radius + ring, "accent");
         } else {
-            if (size >= 64) round_rect(r, x, top + 3, size, size, radius, "slot"); // the lip; too small to see below
+            if (size >= 64) {
+                round_rect(r, x, top + 3, size, size, radius, "slot"); // the lip; too small to see below
+            }
             round_rect(r, x, top, size, size, radius, "line");
         }
         round_rect(r, x + 1 + inset, top + 1 + inset, size - 2 - 2 * inset, size - 2 - 2 * inset, radius - 1,
@@ -280,11 +348,18 @@ bool App::systems_grid_render(SDL_Renderer* r, int y, bool prepass) {
         system_icon(r, index, x + (size - icon) / 2, top + (size - icon) / 2, icon);
     };
     if (morph) {
-        for (size_t i = 0; i < count; i++)
-            if (i != systems_selected) tile(i);
-    } else
-        for (int i = wall.first(scroll); i < wall.last(scroll, count); i++)
-            if (size_t(i) != systems_selected) tile(size_t(i));
+        for (size_t i = 0; i < count; i++) {
+            if (i != systems_selected) {
+                tile(i);
+            }
+        }
+    } else {
+        for (int i = wall.first(scroll); i < wall.last(scroll, count); i++) {
+            if (size_t(i) != systems_selected) {
+                tile(size_t(i));
+            }
+        }
+    }
     tile(systems_selected); // the selected one last, over its neighbours
     s.RenderSetClipRect(r, nullptr);
     // A grid taller than the screen has a scrollbar, as the games' wall does.
@@ -297,12 +372,13 @@ bool App::systems_grid_render(SDL_Renderer* r, int y, bool prepass) {
     return true;
 }
 
-
 // One tile at rest, drawn once to a texture and copied from then on (as the games' wall does, zoom_sprite). Its
 // picture must be loaded first: until then the tile is drawn directly and nothing is kept. `budget` caps how many
 // are drawn in one pass; with none left only what is already there is returned.
 SDL_Texture* App::systems_sprite(SDL_Renderer* r, size_t index, int size, double icon_share, int& budget) {
-    if (size < 8 || size > 256 || index >= listed_systems.size()) return nullptr;
+    if (size < 8 || size > 256 || index >= listed_systems.size()) {
+        return nullptr;
+    }
     const std::string& id = listed_systems[index];
     const Color line = theme.at("line"), panel = theme.at("panel"), slot = theme.at("slot"),
                 accent = theme.at("accent");
@@ -312,13 +388,17 @@ SDL_Texture* App::systems_sprite(SDL_Renderer* r, size_t index, int size, double
         key += part;
     }
     for (int v : {line.r | line.g << 8 | line.b << 16, panel.r | panel.g << 8 | panel.b << 16,
-                  slot.r | slot.g << 8 | slot.b << 16, accent.r | accent.g << 8 | accent.b << 16,
-                  int(preferences.dark), int(preferences.rich_icons)}) {
+                  slot.r | slot.g << 8 | slot.b << 16, accent.r | accent.g << 8 | accent.b << 16, int(preferences.dark),
+                  int(preferences.rich_icons)}) {
         key += '|';
         key += std::to_string(v);
     }
-    if (auto found = systems_sprites.find(key); found != systems_sprites.end()) return found->second;
-    if (budget <= 0) return nullptr;
+    if (auto found = systems_sprites.find(key); found != systems_sprites.end()) {
+        return found->second;
+    }
+    if (budget <= 0) {
+        return nullptr;
+    }
     const fs::path picture = asset_path("systems/" + id + ".bmp");
     if (preferences.rich_icons && !media.ready(r, picture) && !media.known(r, picture)) {
         media.request(r, picture);
@@ -326,7 +406,9 @@ SDL_Texture* App::systems_sprite(SDL_Renderer* r, size_t index, int size, double
     }
     budget--;
     // A small bounded cache: a few sizes of a few dozen systems. Past the bound it starts again.
-    if (systems_sprites.size() > 200) systems_sprites_clear();
+    if (systems_sprites.size() > 200) {
+        systems_sprites_clear();
+    }
     const float k = panel_scale(s, r);
     const bool native = k > 1.2f && panel_part("tiles"); // the RG DS Plus: drawn at the panel's own pixels
     const char* quality = s.GetHint("SDL_RENDER_SCALE_QUALITY");
@@ -343,7 +425,9 @@ SDL_Texture* App::systems_sprite(SDL_Renderer* r, size_t index, int size, double
     s.SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
     SDL_Texture* previous = s.GetRenderTarget(r);
     int logical_w = 0, logical_h = 0;
-    if (native) s.RenderGetLogicalSize(r, &logical_w, &logical_h);
+    if (native) {
+        s.RenderGetLogicalSize(r, &logical_w, &logical_h);
+    }
     if (s.SetRenderTarget(r, texture) != 0) {
         s.ClearError();
         s.DestroyTexture(texture);
@@ -353,15 +437,21 @@ SDL_Texture* App::systems_sprite(SDL_Renderer* r, size_t index, int size, double
     s.SetRenderDrawBlendMode(r, SDL_BLENDMODE_NONE);
     s.SetRenderDrawColor(r, line.r, line.g, line.b, 0);
     s.RenderClear(r);
-    if (native) s.RenderSetLogicalSize(r, size + 4, size + 6);
+    if (native) {
+        s.RenderSetLogicalSize(r, size + 4, size + 6);
+    }
     const int x = 2, top = 2, radius = std::clamp(size / 8, 4, card_radius);
-    if (size >= 64) round_rect(r, x, top + 3, size, size, radius, "slot"); // the lip; too small to see below
+    if (size >= 64) {
+        round_rect(r, x, top + 3, size, size, radius, "slot"); // the lip; too small to see below
+    }
     round_rect(r, x, top, size, size, radius, "line");
     round_rect(r, x + 1, top + 1, size - 2, size - 2, radius - 1, "panel");
     const int icon = int(std::lround(size * icon_share));
     system_icon(r, index, x + (size - icon) / 2, top + (size - icon) / 2, icon);
     s.SetRenderTarget(r, previous);
-    if (native) s.RenderSetLogicalSize(r, logical_w, logical_h);
+    if (native) {
+        s.RenderSetLogicalSize(r, logical_w, logical_h);
+    }
     s.SetRenderDrawBlendMode(r, o.game_menu ? SDL_BLENDMODE_BLEND : SDL_BLENDMODE_NONE);
     s.ClearError();
     systems_sprites[key] = texture;
@@ -369,8 +459,11 @@ SDL_Texture* App::systems_sprite(SDL_Renderer* r, size_t index, int size, double
 }
 
 void App::systems_sprites_clear() {
-    for (auto& [name, texture] : systems_sprites)
-        if (texture) s.DestroyTexture(texture);
+    for (auto& [name, texture] : systems_sprites) {
+        if (texture) {
+            s.DestroyTexture(texture);
+        }
+    }
     systems_sprites.clear();
 }
 
@@ -385,8 +478,13 @@ void App::systems_sprites_warm(SDL_Renderer* r) {
         const auto grid = systems_wall_at(level);
         const int size = level == 0 ? 128 : grid.tile;
         const double share = level == 0 ? 72.0 / 128 : grid.tile >= 64 ? 64.0 / 88 : 40.0 / 50;
-        for (size_t index = 0; index < count; index++)
-            if (!systems_sprite(r, index, size, share, budget)) more = true;
+        for (size_t index = 0; index < count; index++) {
+            if (!systems_sprite(r, index, size, share, budget)) {
+                more = true;
+            }
+        }
     }
-    if (more) dirty = true; // one more frame for the rest; nothing is drawn once all are there
+    if (more) {
+        dirty = true; // one more frame for the rest; nothing is drawn once all are there
+    }
 }

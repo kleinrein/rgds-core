@@ -22,15 +22,22 @@ struct Builder {
   std::vector<u8> buf;
 
   void u32le(u32 v) {
-    for (int i = 0; i < 4; ++i) buf.push_back(static_cast<u8>(v >> (8 * i)));
+    for (int i = 0; i < 4; ++i) {
+      buf.push_back(static_cast<u8>(v >> (8 * i)));
+    }
   }
+
   void str(const std::string& s) {
     buf.insert(buf.end(), s.begin(), s.end());
     buf.push_back(0);
   }
+
   void align4() {
-    while (buf.size() & 3) buf.push_back(0);
+    while (buf.size() & 3) {
+      buf.push_back(0);
+    }
   }
+
   size_t here() const { return buf.size(); }
 
   Builder() {
@@ -42,6 +49,7 @@ struct Builder {
     // it is reserved before any payload goes down.
     buf.resize(0x100 + kMaxEntries * 16, 0);
   }
+
   static constexpr size_t kMaxEntries = 8;
 
   // The entry list is written at 0x100 once the payloads are placed, so the
@@ -50,6 +58,7 @@ struct Builder {
     u32 code, checksum;
     size_t offset;
   };
+
   std::vector<Ent> ents;
 
   void entry(u32 code, u32 checksum, size_t offset) {
@@ -64,7 +73,9 @@ struct Builder {
     str(name);
     align4();
     u32le(items);
-    for (int i = 0; i < 8; ++i) u32le(0);
+    for (int i = 0; i < 8; ++i) {
+      u32le(0);
+    }
     return off;
   }
 
@@ -78,7 +89,9 @@ struct Builder {
     str(desc);
     align4();
     u32le(static_cast<u32>(words.size()));
-    for (u32 v : words) u32le(v);
+    for (u32 v : words) {
+      u32le(v);
+    }
   }
 
   void category(const std::string& name, const std::string& desc, u32 count, bool exclusive) {
@@ -92,8 +105,11 @@ struct Builder {
     for (size_t i = 0; i < ents.size(); ++i) {
       u8* e = buf.data() + 0x100 + i * 16;
       const u32 vals[4] = {ents[i].code, ents[i].checksum, static_cast<u32>(ents[i].offset), 0};
-      for (int k = 0; k < 4; ++k)
-        for (int j = 0; j < 4; ++j) e[k * 4 + j] = static_cast<u8>(vals[k] >> (8 * j));
+      for (int k = 0; k < 4; ++k) {
+        for (int j = 0; j < 4; ++j) {
+          e[k * 4 + j] = static_cast<u8>(vals[k] >> (8 * j));
+        }
+      }
     }
     FILE* f = std::fopen(kPath, "wb");
     CHECK(f != nullptr);
@@ -330,7 +346,9 @@ void test_header_checksum() {
   std::vector<u8> zeros(512, 0);
   CHECK(cheat::header_checksum(zeros.data()) == 0x4D558A87u);
   std::vector<u8> ramp(512);
-  for (size_t i = 0; i < ramp.size(); ++i) ramp[i] = static_cast<u8>(i & 0xFF);
+  for (size_t i = 0; i < ramp.size(); ++i) {
+    ramp[i] = static_cast<u8>(i & 0xFF);
+  }
   CHECK(cheat::header_checksum(ramp.data()) == 0xE39ECA89u);
 }
 
@@ -421,8 +439,12 @@ void test_builtin_analog() {
   std::vector<u32> seen;
   for (const u32 code : db.game_codes()) {
     bool dup = false;
-    for (const u32 s : seen) dup = dup || s == code;
-    if (dup) continue;
+    for (const u32 s : seen) {
+      dup = dup || s == code;
+    }
+    if (dup) {
+      continue;
+    }
     seen.push_back(code);
     std::string one;
     for (const cheat::GameCheats& g : db.entries_for(code, one)) {
@@ -430,14 +452,22 @@ void test_builtin_analog() {
       bool any_extended = false;
       for (const cheat::Code& c : g.codes) {
         CHECK(c.is_note() || c.analog);
-        if (!c.is_note() && cheat::reads_extended_analog(c)) any_extended = true;
+        if (!c.is_note() && cheat::reads_extended_analog(c)) {
+          any_extended = true;
+        }
       }
-      if (any_extended) ++extended;
+      if (any_extended) {
+        ++extended;
+      }
       if (code == 0x454D5341u && g.checksum == 0xAEA63749u) { // "ASME"
         bool plain = false, nub = false;
         for (const cheat::Code& c : g.codes) {
-          if (c.name == "CPAD") plain = true;
-          if (c.analog_nub()) nub = true;
+          if (c.name == "CPAD") {
+            plain = true;
+          }
+          if (c.analog_nub()) {
+            nub = true;
+          }
         }
         sm64ds = plain && nub;
       }
@@ -454,7 +484,9 @@ void test_enforce_exclusive() {
   std::vector<cheat::Group> groups(2);
   groups[0].exclusive = true;
   std::vector<cheat::Code> codes(4);
-  for (cheat::Code& c : codes) c.enabled = true;
+  for (cheat::Code& c : codes) {
+    c.enabled = true;
+  }
   codes[0].group = codes[1].group = 0;
   codes[2].group = 1; // not exclusive: left alone
   cheat::enforce_exclusive(codes, groups);

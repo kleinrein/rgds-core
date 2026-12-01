@@ -6,7 +6,9 @@
 
 using namespace ds;
 
-static void rewrite_control(NDS& nds, u32 which) { nds.io.write(static_cast<Cpu>(which), 0x04000106, 16, 0xC1); }
+static void rewrite_control(NDS& nds, u32 which) {
+  nds.io.write(static_cast<Cpu>(which), 0x04000106, 16, 0xC1);
+}
 
 static void test_control_rewrite(Cpu cpu, u64 when) {
   auto nds = std::make_unique<NDS>();

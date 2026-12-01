@@ -26,21 +26,26 @@ void App::keyboard_screen(SDL_Renderer* r, int y) {
     size_t cursor = hidden ? RoundedFont::codepoints(edit_buffer.substr(0, edit_cursor)).size() : edit_cursor;
     while (cursor && label_width(value.substr(0, cursor), 24, false) > (secret ? 420 : 480)) {
         size_t next = 1;
-        while (next < value.size() && (static_cast<unsigned char>(value[next]) & 0xc0) == 0x80) next++;
+        while (next < value.size() && (static_cast<unsigned char>(value[next]) & 0xc0) == 0x80) {
+            next++;
+        }
         value.erase(0, next);
         cursor -= next;
     }
     const bool searching = edit_field == 4 || edit_field == 6 || edit_field == 11;
     int x = searching ? 64 : 38;
-    if (searching) search_icon(r, 43, y + 121, 22, "accent");
+    if (searching) {
+        search_icon(r, 43, y + 121, 22, "accent");
+    }
     raw_label(r,
               value.empty() ? locale.text(edit_field == 4 || edit_field == 11 ? "Type a game title…"
                                           : edit_field == 6                   ? "Type a cheat name…"
                                                                               : "Enter here")
                             : value,
               x, y + 109, 24, value.empty() ? "muted" : "ink", secret ? 430 : 490);
-    if (!edit_buffer.empty())
+    if (!edit_buffer.empty()) {
         rect(r, x + label_width(value.substr(0, cursor), 24, false) + 2, y + 109, 2, 28, "accent");
+    }
     if (!edit_buffer.empty()) {
         round_rect(r, 568, y + 103, 40, 38, 10, "slot");
         label(r, "X", 582, y + 112, 18, "muted", 24);
@@ -70,15 +75,17 @@ void App::search_keyboard_top(SDL_Renderer* r, int y) {
     label(r, "Search in", 28, y + 78, 16, "muted", 580);
     static const std::array<std::string, 3> views = {"All games", "Favourites", "Recently played"};
     label(r, views[preferences.view], 28, y + 102, 30, "ink", 580);
-    if (const auto filters = discovery_filters_text(); !filters.empty())
+    if (const auto filters = discovery_filters_text(); !filters.empty()) {
         raw_label(r, filters, 28, y + 146, 18, "accent", 580);
+    }
     std::string message = search_preview_loading
                               ? "Finding games…"
                               : locale.text(std::to_string(search_matches.size()) +
                                             (search_matches.size() == 1 ? " matching game" : " matching games"));
     label(r, message, 28, y + 185, 22, "accent", 580);
-    if (!search_preview_loading && search_matches.empty())
+    if (!search_preview_loading && search_matches.empty()) {
         wrapped(r, "Try a shorter title or clear your filter.", 28, y + 236, 22, 570, 2);
+    }
     for (size_t i = 0; i < std::min(size_t(4), search_matches.size()); i++) {
         round_rect(r, 24, y + 228 + int(i) * 49, 592, 42, 9, "panel");
         raw_label(r, library_title(search_matches[i].title), 42, y + 237 + int(i) * 49, 20, "ink", 554);
@@ -111,15 +118,16 @@ void App::draw_keyboard(SDL_Renderer* r, int y, const std::vector<std::vector<Ke
     const bool room = chat_open && chat.view == pictochat::View::Room;
     const Color tint = room ? chat_tint() : theme.at("accent"), on_tint = room ? tile_ink(tint) : theme.at("on_accent");
     int bottom = 0, top = 480, left = 640, right = 0;
-    for (const auto& row : rows)
+    for (const auto& row : rows) {
         for (const auto& key : row) {
             bottom = std::max(bottom, key.bounds.y + key.bounds.h);
             top = std::min(top, key.bounds.y);
             left = std::min(left, key.bounds.x);
             right = std::max(right, key.bounds.x + key.bounds.w);
         }
+    }
     round_rect(r, left - 6, y + top - 6, right - left + 12, bottom - top + 12, 10, "slot");
-    for (size_t row = 0; row < rows.size(); row++)
+    for (size_t row = 0; row < rows.size(); row++) {
         for (size_t col = 0; col < rows[row].size(); col++) {
             auto key = rows[row][col];
             auto b = key.bounds;
@@ -135,12 +143,14 @@ void App::draw_keyboard(SDL_Renderer* r, int y, const std::vector<std::vector<Ke
             const bool down = key_down(b), filled = chosen || submit || lit;
             const int sink = down ? 2 : 0;
             round_rect(r, b.x, b.y + 2, b.w, b.h, 7, "line");
-            if (filled) fill_round(r, b.x, b.y + sink, b.w, b.h, 7, tint);
-            else
+            if (filled) {
+                fill_round(r, b.x, b.y + sink, b.w, b.h, 7, tint);
+            } else {
                 round_rect(r, b.x, b.y + sink, b.w, b.h, 7,
                            down                                                                   ? "focus"
                            : key.action == KeyAction::Character || key.action == KeyAction::Stamp ? "panel"
                                                                                                   : "focus");
+            }
             const Color ink = filled ? on_tint : theme.at("ink");
             const std::string ink_key = filled ? "on_accent" : "ink";
             const int cx = b.x + b.w / 2, cy = b.y + sink + b.h / 2;
@@ -192,18 +202,24 @@ void App::draw_keyboard(SDL_Renderer* r, int y, const std::vector<std::vector<Ke
                 const int width = label_width(value, size, false);
                 raw_label(r, value, b.x + (b.w - width) / 2,
                           b.y + sink + (b.h - size) / 2 + (key.alternate.empty() ? -2 : 4), size, ink_key, b.w - 4);
-                if (!key.alternate.empty())
+                if (!key.alternate.empty()) {
                     raw_label(r, key.alternate, b.x + 4, b.y + sink + 2, 11, filled ? "on_accent" : "muted", b.w - 8);
+                }
             }
         }
+    }
 }
 
 void App::keyboard_apply(const KeyboardKey& key) {
     const bool room = chat_open && chat.view == pictochat::View::Room,
                naming = chat_open && chat.view == pictochat::View::Naming;
     switch (key.action) {
-    case KeyAction::Shift: key_layer = key_layer == 0 ? 1 : 0; break;
-    case KeyAction::Caps: key_caps = !key_caps; break;
+    case KeyAction::Shift:
+        key_layer = key_layer == 0 ? 1 : 0;
+        break;
+    case KeyAction::Caps:
+        key_caps = !key_caps;
+        break;
     case KeyAction::Tab: {
         auto at = keyboard_submit(keyboard_rows());
         key_row = at.first;
@@ -231,29 +247,53 @@ void App::keyboard_apply(const KeyboardKey& key) {
         chat.eraser = false;
         break;
     case KeyAction::Backspace:
-        if (room) chat.backspace();
-        else erase_character();
+        if (room) {
+            chat.backspace();
+        } else {
+            erase_character();
+        }
         break;
-    case KeyAction::Delete: delete_character(); break;
+    case KeyAction::Delete:
+        delete_character();
+        break;
     case KeyAction::Cancel:
-        if (naming) chat_finish_name(false);
-        else finish_edit(false);
+        if (naming) {
+            chat_finish_name(false);
+        } else {
+            finish_edit(false);
+        }
         return;
-    case KeyAction::Left: move_edit_cursor(-1); break;
-    case KeyAction::Right: move_edit_cursor(1); break;
+    case KeyAction::Left:
+        move_edit_cursor(-1);
+        break;
+    case KeyAction::Right:
+        move_edit_cursor(1);
+        break;
     case KeyAction::Submit:
-        if (naming) chat_finish_name(true);
-        else if (room) chat_send();
-        else finish_edit(true);
+        if (naming) {
+            chat_finish_name(true);
+        } else if (room) {
+            chat_send();
+        } else {
+            finish_edit(true);
+        }
         return;
     case KeyAction::Space:
-        if (room) chat.type(" ");
-        else insert_text(" ");
+        if (room) {
+            chat.type(" ");
+        } else {
+            insert_text(" ");
+        }
         break;
-    case KeyAction::Newline: chat.type("\n"); break;
+    case KeyAction::Newline:
+        chat.type("\n");
+        break;
     case KeyAction::Character:
-        if (room) chat.type(key.label);
-        else insert_text(key.label);
+        if (room) {
+            chat.type(key.label);
+        } else {
+            insert_text(key.label);
+        }
         key_layer = 0;
         break;
     }
@@ -273,15 +313,16 @@ void App::keyboard_move(int code) {
         int x = rows[size_t(key_row)][size_t(key_col)].bounds.x + rows[size_t(key_row)][size_t(key_col)].bounds.w / 2;
         key_row = std::clamp(key_row + (code == 8 ? -1 : 1), 0, int(rows.size()) - 1);
         key_col = keyboard_nearest(rows[size_t(key_row)], x);
-    } else
+    } else {
         key_col = std::clamp(key_col + (code == 0 ? -1 : code == 1 ? 1 : 0), 0, int(rows[size_t(key_row)].size()) - 1);
+    }
     key_focus_visible = true;
 }
 
 bool App::keyboard_touch(int x, int y) {
     auto rows = keyboard_rows();
-    for (size_t row = 0; row < rows.size(); row++)
-        for (size_t col = 0; col < rows[row].size(); col++)
+    for (size_t row = 0; row < rows.size(); row++) {
+        for (size_t col = 0; col < rows[row].size(); col++) {
             if (point_in(rows[row][col].bounds, x, y)) {
                 key_row = int(row);
                 key_col = int(col);
@@ -290,5 +331,7 @@ bool App::keyboard_touch(int x, int y) {
                 keyboard_choose();
                 return true;
             }
+        }
+    }
     return false;
 }

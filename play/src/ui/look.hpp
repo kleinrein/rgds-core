@@ -31,8 +31,10 @@ struct Look {
     // The game's own four shades as the top screen shows them (the Game Boy
     // palette chosen in the menu), lightest first: a game's art is drawn in them.
     uint32_t game_shades[4] = {0xFFF8F8F8u, 0xFFA8A8A8u, 0xFF505050u, 0xFF000000u};
+
     // Shadows under raised things.
     Rgb shadow() const { return dark ? Rgb{0, 0, 0} : Rgb{24, 40, 60}; }
+
     // Ink that reads on a fill (the launcher's tile_ink).
     static Rgb ink_on(Rgb fill);
 };

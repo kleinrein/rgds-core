@@ -27,7 +27,9 @@ struct Reader {
     at = to;
     return true;
   }
+
   size_t left() const { return at <= n ? n - at : 0; }
+
   u32 u32le() {
     if (left() < 4) {
       bad = true;
@@ -38,9 +40,12 @@ struct Reader {
     at += 4;
     return v;
   }
+
   std::string ntstring() {
     const size_t start = at;
-    while (at < n && p[at]) ++at;
+    while (at < n && p[at]) {
+      ++at;
+    }
     if (at >= n) {
       bad = true;
       return {};
@@ -49,8 +54,11 @@ struct Reader {
     ++at; // the terminator
     return s;
   }
+
   void align4() {
-    if (at & 3) seek((at + 3) & ~size_t{3});
+    if (at & 3) {
+      seek((at + 3) & ~size_t{3});
+    }
   }
 };
 
@@ -60,19 +68,25 @@ u32 crc32(const u8* data, size_t n) {
   if (!built) {
     for (u32 i = 0; i < 256; ++i) {
       u32 c = i;
-      for (int k = 0; k < 8; ++k) c = (c & 1) ? (0xEDB88320u ^ (c >> 1)) : (c >> 1);
+      for (int k = 0; k < 8; ++k) {
+        c = (c & 1) ? (0xEDB88320u ^ (c >> 1)) : (c >> 1);
+      }
       table[i] = c;
     }
     built = true;
   }
   u32 c = 0xFFFFFFFFu;
-  for (size_t i = 0; i < n; ++i) c = table[(c ^ data[i]) & 0xFF] ^ (c >> 8);
+  for (size_t i = 0; i < n; ++i) {
+    c = table[(c ^ data[i]) & 0xFF] ^ (c >> 8);
+  }
   return c ^ 0xFFFFFFFFu;
 }
 
 } // namespace
 
-u32 header_checksum(const u8* header, size_t n) { return ~crc32(header, n); }
+u32 header_checksum(const u8* header, size_t n) {
+  return ~crc32(header, n);
+}
 
 bool Database::open(const std::string& path, std::string& err) {
   file_.clear();
@@ -124,8 +138,12 @@ bool Database::open_memory(std::vector<u8> file, const std::string& label, std::
   while (r.left() >= 16) {
     const u32 code = r.u32le(), checksum = r.u32le(), offset = r.u32le();
     r.u32le(); // reserved
-    if (code == 0) break;
-    if (offset < ENTRY_LIST || offset >= file_.size()) continue;
+    if (code == 0) {
+      break;
+    }
+    if (offset < ENTRY_LIST || offset >= file_.size()) {
+      continue;
+    }
     index_.push_back({code, checksum, offset});
   }
   if (index_.empty()) {
@@ -155,7 +173,9 @@ bool load_for_rom(const std::string& db_path, const std::string& rom_path, GameC
 namespace {
 bool entry_for_header(const Database& db, const u8 header[512], GameCheats& out, std::string& err) {
   u32 game_code = 0;
-  for (int i = 3; i >= 0; --i) game_code = (game_code << 8) | header[0x0C + static_cast<size_t>(i)];
+  for (int i = 3; i >= 0; --i) {
+    game_code = (game_code << 8) | header[0x0C + static_cast<size_t>(i)];
+  }
   err.clear();
   return db.best_entry(game_code, header_checksum(header), out, err);
 }
@@ -163,72 +183,105 @@ bool entry_for_header(const Database& db, const u8 header[512], GameCheats& out,
 
 bool load_for_header(const std::string& db_path, const u8 header[512], GameCheats& out, std::string& err) {
   Database db;
-  if (!db.open(db_path, err)) return false;
+  if (!db.open(db_path, err)) {
+    return false;
+  }
   return entry_for_header(db, header, out, err);
 }
 
 bool load_analog_for_header(const std::string& path, const u8 header[512], GameCheats& out, std::string& err) {
-  if (!path.empty()) return load_for_header(path, header, out, err);
+  if (!path.empty()) {
+    return load_for_header(path, header, out, err);
+  }
   Database db;
-  if (!db.open_memory(builtin_analog_database(), "the built-in analog database", err)) return false;
+  if (!db.open_memory(builtin_analog_database(), "the built-in analog database", err)) {
+    return false;
+  }
   return entry_for_header(db, header, out, err);
 }
 
 void enforce_exclusive(std::vector<Code>& codes, const std::vector<Group>& groups) {
   for (size_t g = 0; g < groups.size(); ++g) {
-    if (!groups[g].exclusive) continue;
+    if (!groups[g].exclusive) {
+      continue;
+    }
     bool seen = false;
     for (Code& c : codes) {
-      if (c.group != static_cast<int>(g) || !c.enabled) continue;
-      if (seen) c.enabled = false;
+      if (c.group != static_cast<int>(g) || !c.enabled) {
+        continue;
+      }
+      if (seen) {
+        c.enabled = false;
+      }
       seen = true;
     }
   }
 }
 
 bool merge_analog(GameCheats& into, GameCheats analog, u32 checksum) {
-  if (analog.checksum != checksum) return false;
+  if (analog.checksum != checksum) {
+    return false;
+  }
   std::vector<Code> kept;
-  for (Code& c : into.codes)
-    if (!c.analog) kept.push_back(std::move(c));
+  for (Code& c : into.codes) {
+    if (!c.analog) {
+      kept.push_back(std::move(c));
+    }
+  }
   into.codes = std::move(kept);
   const int offset = static_cast<int>(into.groups.size());
-  for (Group& g : analog.groups) into.groups.push_back(std::move(g));
+  for (Group& g : analog.groups) {
+    into.groups.push_back(std::move(g));
+  }
   for (Code& c : analog.codes) {
-    if (c.group >= 0) c.group += offset;
+    if (c.group >= 0) {
+      c.group += offset;
+    }
     into.codes.push_back(std::move(c));
   }
   return true;
 }
 
 bool Database::has(u32 game_code) const {
-  for (const Entry& e : index_)
-    if (e.game_code == game_code) return true;
+  for (const Entry& e : index_) {
+    if (e.game_code == game_code) {
+      return true;
+    }
+  }
   return false;
 }
 
 std::vector<u32> Database::game_codes() const {
   std::vector<u32> out;
   out.reserve(index_.size());
-  for (const Entry& e : index_) out.push_back(e.game_code);
+  for (const Entry& e : index_) {
+    out.push_back(e.game_code);
+  }
   return out;
 }
 
 std::vector<GameCheats> Database::entries_for(u32 game_code, std::string& err) const {
   std::vector<GameCheats> out;
   for (const Entry& e : index_) {
-    if (e.game_code != game_code) continue;
+    if (e.game_code != game_code) {
+      continue;
+    }
     GameCheats g;
     std::string one;
-    if (parse_entry(e, g, one)) out.push_back(std::move(g));
-    else if (err.empty()) err = one;
+    if (parse_entry(e, g, one)) {
+      out.push_back(std::move(g));
+    } else if (err.empty()) {
+      err = one;
+    }
   }
   return out;
 }
 
 bool Database::best_entry(u32 game_code, u32 checksum, GameCheats& out, std::string& err) const {
   std::vector<GameCheats> all = entries_for(game_code, err);
-  if (all.empty()) return false;
+  if (all.empty()) {
+    return false;
+  }
   for (GameCheats& g : all) {
     if (g.checksum == checksum) {
       out = std::move(g);
@@ -253,7 +306,9 @@ bool Database::parse_entry(const Entry& e, GameCheats& out, std::string& err) co
   r.align4();
 
   const u32 flags = r.u32le();
-  for (int i = 0; i < 8; ++i) r.u32le(); // master codes; undocumented
+  for (int i = 0; i < 8; ++i) {
+    r.u32le(); // master codes; undocumented
+  }
   if (r.bad) {
     err = "entry header runs past the end of the file";
     return false;
@@ -314,10 +369,14 @@ bool Database::parse_entry(const Entry& e, GameCheats& out, std::string& err) co
     c.enabled = (item & (1u << 24)) != 0;
     c.group = group_left > 0 ? group : -1;
     c.words.reserve(words);
-    for (u32 w = 0; w < words; ++w) c.words.push_back(r.u32le());
+    for (u32 w = 0; w < words; ++w) {
+      c.words.push_back(r.u32le());
+    }
     c.analog = !c.is_note() && c.name.rfind("CPAD", 0) == 0;
     out.codes.push_back(std::move(c));
-    if (group_left > 0 && --group_left == 0) group = -1;
+    if (group_left > 0 && --group_left == 0) {
+      group = -1;
+    }
   }
 
   enforce_exclusive(out.codes, out.groups);

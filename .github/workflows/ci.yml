@@ -15,9 +15,10 @@ concurrency:
 
 jobs:
   check:
-    # Same platform the test suite is run on day to day; nothing here builds the launcher or the engines.
+    # Same platform the test suite is run on day to day. Builds the host launcher for the UI tests (without it they
+    # skip); nothing here builds the engines or RG DS Play.
     runs-on: macos-latest
-    timeout-minutes: 15
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -30,13 +31,42 @@ jobs:
           cache: false
       - name: Python syntax
         run: git ls-files -z '*.py' | xargs -0 python -m py_compile
-      - name: Python tests
-        # In parallel, one process per test class; leaves out the needs-build, slow and known-red modules listed
-        # in tools/test.py (take a module out of known_red there once it is fixed)
-        run: python tools/test.py --ci
+      - name: SDL2 for the host launcher
+        run: brew install sdl2
+      - name: Host launcher
+        run: python tools/build.py host
+      - name: Python and UI tests
+        # In parallel, one process per test class; leaves out the slow modules and those needing the fetched shader
+        # pack (lists in tools/test.py). --built fails if build/host/rgds-launcher is missing instead of skipping.
+        env:
+          SDL_AUDIODRIVER: dummy
+        run: python tools/test.py --ci --built
       - name: Flasher vet
         working-directory: flasher
         run: go vet ./...
       - name: Flasher tests
         working-directory: flasher
         run: go test ./...
+
+  style:
+    # Formatting (yapf + clang-format) and clang-tidy, with the versions pinned in requirements-format.txt.
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - uses: actions/cache@v4
+        with:
+          path: .cache/format-tools
+          key: format-tools-${{ runner.os }}-${{ hashFiles('requirements-format.txt') }}
+      - name: Format check
+        # On failure: make format, commit the result
+        run: python tools/format.py --check
+      - name: SDL2 headers for the lint
+        run: brew install sdl2
+      - name: C++ lint
+        # Fails only on clang-tidy warnings missing from tools/lint_baseline.tsv. Units needing an mGBA or rcheevos
+        # checkout are skipped here (no Play build on CI).
+        run: python tools/lint.py

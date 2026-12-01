@@ -21,11 +21,14 @@ namespace {
 
 sigjmp_buf g_jmp;
 GuestView* g_view = nullptr;
+
 // What the JIT's handler does: a refused access first asks the view, which
 // lays the page when the table allows it (views are laid on demand), and the
 // access retries; only a real refusal counts as a fault.
 void on_fault(int, siginfo_t* si, void*) {
-  if (g_view && g_view->fault(reinterpret_cast<uintptr_t>(si->si_addr))) return;
+  if (g_view && g_view->fault(reinterpret_cast<uintptr_t>(si->si_addr))) {
+    return;
+  }
   siglongjmp(g_jmp, 1);
 }
 
@@ -41,7 +44,9 @@ bool faults(u8* p, bool store) {
   volatile bool hit = true;
   if (sigsetjmp(g_jmp, 1) == 0) {
     volatile u8 v = *p;
-    if (store) *p = v;
+    if (store) {
+      *p = v;
+    }
     hit = false;
   }
   sigaction(SIGSEGV, &old_segv, nullptr);
@@ -88,8 +93,9 @@ int main() {
   CHECK(faults(g + 0x01000000, false)); // unmapped inside the reservation
   // A 32-bit host reserves only 0x00000000-0x03FFFFFF; beyond it the JIT's
   // region table points at a guard, not at the view.
-  if (GuestView::RESERVE > 0x07000000u)
+  if (GuestView::RESERVE > 0x07000000u) {
     CHECK(faults(g + 0x04000000, false) && faults(g + 0x05000000, false) && faults(g + 0x06000000, false));
+  }
   CHECK(view->verify(&why));
 
   // A write trap on one 2 KB half protects its whole 4 KB host page, the other half too.

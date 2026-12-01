@@ -24,7 +24,9 @@ void App::animated_bottom(SDL_Renderer* renderer, int y) {
         if (page_drag.departing()) {
             view_previous_ready = false;
             paint_bottom(renderer, y);
-        } else animated_page(renderer, y);
+        } else {
+            animated_page(renderer, y);
+        }
         if (page_drag.departing() && gesture_canvas) {
             // The page that left, from where the finger had it.
             SDL_Rect clip{0, y, 640, 480};
@@ -48,8 +50,9 @@ void App::animated_bottom(SDL_Renderer* renderer, int y) {
 // The live page drawn to its own canvas and shown where the gesture has it: lifted and smaller under a Home pull,
 // pushed aside under a Back pull, with the panel's background behind.
 void App::draw_dragged_page(SDL_Renderer* renderer, int y) {
-    if (!gesture_canvas)
+    if (!gesture_canvas) {
         gesture_canvas = panel_canvas(renderer);
+    }
     if (!gesture_canvas || s.SetRenderTarget(renderer, gesture_canvas) != 0) {
         s.ClearError();
         gesture_canvas_failed = true;
@@ -66,7 +69,9 @@ void App::draw_dragged_page(SDL_Renderer* renderer, int y) {
     view_motion.stop();
     paint_bottom(renderer, 0);
     s.RenderSetClipRect(renderer, nullptr);
-    if (s.SetRenderTarget(renderer, nullptr) != 0) throw std::runtime_error("Could not restore gesture canvas");
+    if (s.SetRenderTarget(renderer, nullptr) != 0) {
+        throw std::runtime_error("Could not restore gesture canvas");
+    }
     s.RenderSetLogicalSize(renderer, 640, o.preview ? 960 : 480);
     rect(renderer, 0, y, 640, 480, "background");
     SDL_Rect clip{0, y, 640, 480};
@@ -106,8 +111,9 @@ void App::animated_page(SDL_Renderer* renderer, int y) {
         paint_bottom(renderer, y);
         return;
     }
-    if (!view_canvas)
+    if (!view_canvas) {
         view_canvas = panel_canvas(renderer);
+    }
     if (!view_canvas || s.SetRenderTarget(renderer, view_canvas) != 0) {
         view_canvas_failed = true;
         view_motion.stop();
@@ -120,7 +126,9 @@ void App::animated_page(SDL_Renderer* renderer, int y) {
     s.RenderSetClipRect(renderer, nullptr);
     paint_bottom(renderer, 0);
     s.RenderSetClipRect(renderer, nullptr);
-    if (s.SetRenderTarget(renderer, nullptr) != 0) throw std::runtime_error("Could not restore menu canvas");
+    if (s.SetRenderTarget(renderer, nullptr) != 0) {
+        throw std::runtime_error("Could not restore menu canvas");
+    }
     s.RenderSetLogicalSize(renderer, 640, o.preview ? 960 : 480);
     rect(renderer, 0, y, 640, 480, "background");
     SDL_Rect clip{0, y, 640, 480};
@@ -146,8 +154,9 @@ void App::push_bottom(SDL_Renderer* renderer, int y) {
         paint_bottom(renderer, y);
         return;
     }
-    if (!view_canvas)
+    if (!view_canvas) {
         view_canvas = panel_canvas(renderer);
+    }
     auto fallback = [&]() {
         s.ClearError();
         clear_view_canvases();
@@ -166,7 +175,9 @@ void App::push_bottom(SDL_Renderer* renderer, int y) {
     s.RenderClear(renderer);
     s.SetRenderDrawBlendMode(renderer, o.game_menu ? SDL_BLENDMODE_BLEND : SDL_BLENDMODE_NONE);
     paint_bottom(renderer, 0);
-    if (s.SetRenderTarget(renderer, nullptr) != 0) throw std::runtime_error("Could not restore push canvas");
+    if (s.SetRenderTarget(renderer, nullptr) != 0) {
+        throw std::runtime_error("Could not restore push canvas");
+    }
     s.RenderSetLogicalSize(renderer, 640, o.preview ? 960 : 480);
     SDL_Rect clip{0, y, 640, 480};
     s.RenderSetClipRect(renderer, &clip);
@@ -186,7 +197,9 @@ void App::push_bottom(SDL_Renderer* renderer, int y) {
         // Scaled about the panel centre; the outgoing view underneath.
         const auto zoom = view_motion.zoom(view_drawn_at);
         auto scaled = [&](SDL_Texture* texture, double scale, double alpha, double dx) {
-            if (alpha <= .004) return;
+            if (alpha <= .004) {
+                return;
+            }
             s.SetTextureAlphaMod(texture, Uint8(std::lround(255 * std::clamp(alpha, 0.0, 1.0))));
             s.SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
             const int w = int(std::lround(640 * scale)), h = int(std::lround(480 * scale));
@@ -216,11 +229,14 @@ void App::animated_top(SDL_Renderer* renderer, int y) {
                          !(o.boot_startup && !library_ready);
     if (!enabled) {
         top_previous_ready = false;
-        if (!(cc.shade.visible() && cc_veil() >= 255)) top(renderer, y); // hidden under the Control Center's veil
+        if (!(cc.shade.visible() && cc_veil() >= 255)) {
+            top(renderer, y); // hidden under the Control Center's veil
+        }
         return;
     }
-    if (!top_canvas)
+    if (!top_canvas) {
         top_canvas = panel_canvas(renderer, true); // the upper panel: every frame goes through it, at panel size
+    }
     // Under the Control Center the page holds still: the frame already on the panel is copied again instead of the
     // page being drawn into the panel-sized canvas every frame of a pull, and once the veil hides it, not even that
     // (the RG DS Plus, 2026-11-29).
@@ -237,8 +253,9 @@ void App::animated_top(SDL_Renderer* renderer, int y) {
         return;
     }
     // A transition that interrupts another leaves from where the last one was heading, not from two pages ago.
-    if (top_canvas && top_previous_ready && top_fading && view_motion.running && view_motion.started != top_fade_at)
+    if (top_canvas && top_previous_ready && top_fading && view_motion.running && view_motion.started != top_fade_at) {
         std::swap(top_canvas, top_previous);
+    }
     if (!top_canvas || s.SetRenderTarget(renderer, top_canvas) != 0) {
         s.ClearError();
         top_canvas_failed = true;
@@ -256,7 +273,9 @@ void App::animated_top(SDL_Renderer* renderer, int y) {
     s.SetRenderDrawBlendMode(renderer, o.game_menu ? SDL_BLENDMODE_BLEND : SDL_BLENDMODE_NONE);
     top(renderer, 0);
     s.RenderSetClipRect(renderer, nullptr);
-    if (s.SetRenderTarget(renderer, nullptr) != 0) throw std::runtime_error("Could not restore upper canvas");
+    if (s.SetRenderTarget(renderer, nullptr) != 0) {
+        throw std::runtime_error("Could not restore upper canvas");
+    }
     s.RenderSetLogicalSize(renderer, 640, o.preview ? 960 : 480);
     rect(renderer, 0, y, 640, 480, "background");
     SDL_Rect clip{0, y, 640, 480};
@@ -285,12 +304,16 @@ void App::animated_top(SDL_Renderer* renderer, int y) {
     // Its own clock: this panel is drawn before the lower one stamps view_drawn_at, which on a transition's first
     // frame is still older than its start.
     const double p = view_motion.fade(s.GetTicks());
-    if (top_fading && top_fade_at == view_motion.started && p < top_fade_seen) top_fade_reversals++;
+    if (top_fading && top_fade_at == view_motion.started && p < top_fade_seen) {
+        top_fade_reversals++;
+    }
     top_fading = true;
     top_fade_at = view_motion.started;
     top_fade_seen = p;
     show(top_previous, SDL_Rect{0, y, 640, 480});
-    if (p > .004) show(top_canvas, SDL_Rect{0, y, 640, 480}, std::min(p, .999));
+    if (p > .004) {
+        show(top_canvas, SDL_Rect{0, y, 640, 480}, std::min(p, .999));
+    }
     s.RenderSetClipRect(renderer, nullptr);
     top_animation_frames++;
 }
@@ -300,10 +323,14 @@ void App::draw(bool screenshot) {
     if (picker_was_open && !picker_open) {
         picker_closed_at = s.GetTicks();
         // Measured only while the Storage sheet is up.
-        if (picker_storage && worker > 0 && worker_action == "device.storage") stop_worker();
+        if (picker_storage && worker > 0 && worker_action == "device.storage") {
+            stop_worker();
+        }
     }
     picker_was_open = picker_open;
-    if (filter_was_open && !filter_sheet_open) filter_closed_at = s.GetTicks();
+    if (filter_was_open && !filter_sheet_open) {
+        filter_closed_at = s.GetTicks();
+    }
     filter_was_open = filter_sheet_open;
     sync_view_motion(s.GetTicks());
     const auto reads =
@@ -313,22 +340,29 @@ void App::draw(bool screenshot) {
     auto begin_panel = [&](SDL_Renderer* renderer) {
         // A swapped back buffer has undefined contents. Clear the complete
         // target, independently of the previous page's clip/blend state.
-        if (s.RenderSetClipRect(renderer, nullptr) != 0 || s.SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE) != 0)
+        if (s.RenderSetClipRect(renderer, nullptr) != 0 ||
+            s.SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE) != 0) {
             throw std::runtime_error(std::string("Panel state: ") + s.GetError());
+        }
         const auto background = theme.at("background");
         // A game menu is drawn over the game; the port helper on RG DS OS has a panel of its own and is opaque.
         s.SetRenderDrawColor(renderer, background.r, background.g, background.b, o.game_menu && !port_lease ? 0 : 255);
-        if (s.RenderClear(renderer) != 0) throw std::runtime_error(std::string("Panel clear: ") + s.GetError());
+        if (s.RenderClear(renderer) != 0) {
+            throw std::runtime_error(std::string("Panel clear: ") + s.GetError());
+        }
         s.SetRenderDrawBlendMode(renderer, o.game_menu ? SDL_BLENDMODE_BLEND : SDL_BLENDMODE_NONE);
     };
     auto flush_panel = [&](SDL_Renderer* renderer) {
-        if (s.RenderFlush(renderer) != 0) throw std::runtime_error(std::string("Panel draw: ") + s.GetError());
+        if (s.RenderFlush(renderer) != 0) {
+            throw std::runtime_error(std::string("Panel draw: ") + s.GetError());
+        }
     };
     auto present_panel = [&](SDL_Renderer* renderer) {
         s.ClearError();
         s.RenderPresent(renderer);
-        if (const char* error = s.GetError(); error && *error)
+        if (const char* error = s.GetError(); error && *error) {
             throw std::runtime_error(std::string("Panel presentation: ") + error);
+        }
     };
     if (o.preview) {
         zoom_render(surfaces[0].renderer, 480, true);
@@ -337,7 +371,9 @@ void App::draw(bool screenshot) {
         begin_panel(surfaces[0].renderer);
         animated_top(surfaces[0].renderer, 0);
         cc_draw_top(surfaces[0].renderer, 0);
-        if (!cc_covers()) cc_page_under(surfaces[0].renderer, 480);
+        if (!cc_covers()) {
+            cc_page_under(surfaces[0].renderer, 480);
+        }
         cc_draw_bottom(surfaces[0].renderer, 480);
         touch_feedback(surfaces[0].renderer, 480);
         draw_toasts(surfaces[0].renderer, 480);
@@ -345,10 +381,16 @@ void App::draw(bool screenshot) {
         loading_overlay(surfaces[0].renderer, 480, true);
         shutdown_overlay(surfaces[0].renderer, 0, true);
         shutdown_overlay(surfaces[0].renderer, 480, false);
-        if (!embedded_menu) volume_feedback(surfaces[0].renderer, 0);
-        if (!screenshot) shutter_overlay(surfaces[0].renderer);
+        if (!embedded_menu) {
+            volume_feedback(surfaces[0].renderer, 0);
+        }
+        if (!screenshot) {
+            shutter_overlay(surfaces[0].renderer);
+        }
         flush_panel(surfaces[0].renderer);
-        if (screenshot) save(surfaces[0].renderer, o.screenshot);
+        if (screenshot) {
+            save(surfaces[0].renderer, o.screenshot);
+        }
         present_panel(surfaces[0].renderer);
     } else {
         // SDL GLES2 readback/present relies on the current GL context when
@@ -359,8 +401,9 @@ void App::draw(bool screenshot) {
         for (int i = 0; i < 2; i++) {
             auto* renderer = surfaces[i].renderer;
             if (i == 0 && chat_open && (chat.drawing || chat.view == pictochat::View::Lobby) && !view_motion.running &&
-                !cc.shade.visible() && chat_top_signature() == chat_top_seen)
+                !cc.shade.visible() && chat_top_signature() == chat_top_seen) {
                 continue;
+            }
             // The lower panel is presented every frame even when the music player's page is still: on the handheld a
             // panel presented only now and then showed an old frame when a view transition (B back to Home) started
             // presenting it at full rate again (2026-11-12).
@@ -376,8 +419,9 @@ void App::draw(bool screenshot) {
             }
             ui_trace.mark(i == 0 ? UiTrace::TopDraw : UiTrace::BottomDraw, rendered_frames, uint32_t(settings.page));
             const double drawn_from = frame_log.file ? FrameLog::clock() : 0;
-            if (i == 0) frame_log.top_frames++;
-            else if (!embedded_menu) { // the walls' new tiles, before the frame
+            if (i == 0) {
+                frame_log.top_frames++;
+            } else if (!embedded_menu) { // the walls' new tiles, before the frame
                 zoom_render(renderer, 0, true);
                 systems_grid_render(renderer, 0, true);
                 cc_prepare(renderer);
@@ -387,35 +431,50 @@ void App::draw(bool screenshot) {
                 animated_top(renderer, 0);
                 cc_draw_top(renderer, 0);
             } else {
-                if (!cc_covers()) cc_page_under(renderer, 0); // under the whole shade the page need not be drawn
+                if (!cc_covers()) {
+                    cc_page_under(renderer, 0); // under the whole shade the page need not be drawn
+                }
                 cc_draw_bottom(renderer, 0);
                 touch_feedback(renderer, 0);
                 draw_toasts(renderer, 0);
             }
             loading_overlay(renderer, 0, i == 1);
             shutdown_overlay(renderer, 0, i == 0);
-            if (i == 0 && !embedded_menu) volume_feedback(renderer, 0);
-            if (!screenshot) shutter_overlay(renderer);
+            if (i == 0 && !embedded_menu) {
+                volume_feedback(renderer, 0);
+            }
+            if (!screenshot) {
+                shutter_overlay(renderer);
+            }
             ui_trace.mark(i == 0 ? UiTrace::TopFlush : UiTrace::BottomFlush, rendered_frames, uint32_t(settings.page));
             flush_panel(renderer);
             const double flushed = frame_log.file ? FrameLog::clock() : 0;
-            if (frame_log.file) frame_log.add(i == 0 ? FrameLog::TopDraw : FrameLog::BottomDraw, flushed - drawn_from);
-            if (screenshot) save(renderer, o.screenshot.string() + (i == 0 ? "-top.bmp" : "-bottom.bmp"));
+            if (frame_log.file) {
+                frame_log.add(i == 0 ? FrameLog::TopDraw : FrameLog::BottomDraw, flushed - drawn_from);
+            }
+            if (screenshot) {
+                save(renderer, o.screenshot.string() + (i == 0 ? "-top.bmp" : "-bottom.bmp"));
+            }
             if (embedded_menu) {
                 if (s.RenderReadPixels(renderer, nullptr, SDL_PIXELFORMAT_RGBA32, pixels + i * overlay_panel_bytes,
-                                       640 * 4) != 0)
+                                       640 * 4) != 0) {
                     throw std::runtime_error("Menu frame capture failed");
-                if (frame_log.file)
+                }
+                if (frame_log.file) {
                     frame_log.add(i == 0 ? FrameLog::TopPresent : FrameLog::BottomPresent, FrameLog::clock() - flushed);
+                }
             } else if (surfaces[i].window) { // the port helper's top canvas on RG DS OS has no window
                 ui_trace.mark(i == 0 ? UiTrace::TopPresent : UiTrace::BottomPresent, rendered_frames,
                               uint32_t(settings.page));
                 present_panel(renderer);
-                if (frame_log.file)
+                if (frame_log.file) {
                     frame_log.add(i == 0 ? FrameLog::TopPresent : FrameLog::BottomPresent, FrameLog::clock() - flushed);
+                }
             }
         }
-        if (embedded_menu) overlay.publish();
+        if (embedded_menu) {
+            overlay.publish();
+        }
     }
     rendered_frames++;
     render_file_reads +=
@@ -424,7 +483,9 @@ void App::draw(bool screenshot) {
                            shader_preview.counters.stamp_checks - checks;
     ui_trace.mark(UiTrace::FrameDone, rendered_frames, uint32_t(settings.page));
     update_health(true);
-    if (rendered_frames == 1) launch_profile.finish(o.game_menu);
+    if (rendered_frames == 1) {
+        launch_profile.finish(o.game_menu);
+    }
     if (rendered_frames == 1 && o.game_menu && !embedded_menu && !o.preview) {
         if (const char* ready = std::getenv("RGDS_MENU_READY_FILE")) {
             auto pending = std::string(ready) + ".pending";

@@ -19,10 +19,14 @@ constexpr uint64_t open_ms = 280, fade_after_ms = 15000, fade_ms = 1500, faint_a
 // The handheld's battery charge in percent, or -1 (no battery: a desktop).
 int read_battery(bool& charging) {
     DIR* dir = opendir("/sys/class/power_supply");
-    if (!dir) return -1;
+    if (!dir) {
+        return -1;
+    }
     int found = -1;
     while (dirent* e = readdir(dir)) {
-        if (e->d_name[0] == '.') continue;
+        if (e->d_name[0] == '.') {
+            continue;
+        }
         const std::string base = std::string("/sys/class/power_supply/") + e->d_name;
         std::ifstream type(base + "/type"), capacity(base + "/capacity");
         std::string t;
@@ -44,10 +48,12 @@ std::string clock_text(bool twelve) {
     std::tm local{};
     localtime_r(&now, &local);
     char text[16];
-    if (twelve)
+    if (twelve) {
         std::snprintf(text, sizeof text, "%d:%02d %s", local.tm_hour % 12 ? local.tm_hour % 12 : 12, local.tm_min,
                       local.tm_hour < 12 ? "AM" : "PM");
-    else std::snprintf(text, sizeof text, "%02d:%02d", local.tm_hour, local.tm_min);
+    } else {
+        std::snprintf(text, sizeof text, "%02d:%02d", local.tm_hour, local.tm_min);
+    }
     return text;
 }
 
@@ -55,8 +61,9 @@ std::string clock_text(bool twelve) {
 uint64_t look_key(const Look& look) {
     uint64_t k = uint64_t(look.dark) | uint64_t(look.grid) << 1 | uint64_t(look.pixel_text) << 2 |
                  uint64_t(look.rich_icons) << 3 | uint64_t(look.high_contrast) << 4;
-    for (Rgb c : {look.background, look.panel, look.ink, look.muted, look.accent, look.focus})
+    for (Rgb c : {look.background, look.panel, look.ink, look.muted, look.accent, look.focus}) {
         k = k * 0x100000001B3ull ^ c.px();
+    }
     return k ^ std::hash<std::string>()(look.language);
 }
 
@@ -64,7 +71,9 @@ uint64_t look_key(const Look& look) {
 // of the source pixels under it (alpha-weighted, so see-through edges stay clean).
 Dock::Image fitted(const Dock::Image& src, int w, int h) {
     Dock::Image out;
-    if (src.empty() || w <= 0 || h <= 0) return out;
+    if (src.empty() || w <= 0 || h <= 0) {
+        return out;
+    }
     const double k = std::min(double(w) / src.w, double(h) / src.h);
     out.w = std::max(1, int(std::lround(src.w * k)));
     out.h = std::max(1, int(std::lround(src.h * k)));
@@ -74,11 +83,12 @@ Dock::Image fitted(const Dock::Image& src, int w, int h) {
         for (int x = 0; x < out.w; ++x) {
             const int x0 = x * src.w / out.w, x1 = std::max(x0 + 1, (x + 1) * src.w / out.w);
             uint64_t r = 0, g = 0, b = 0, a = 0, n = 0;
-            for (int sy = y0; sy < y1; ++sy)
+            for (int sy = y0; sy < y1; ++sy) {
                 for (int sx = x0; sx < x1; ++sx) {
                     const uint32_t v = src.px[size_t(sy) * src.w + sx], va = v >> 24;
                     r += (v & 0xFF) * va, g += (v >> 8 & 0xFF) * va, b += (v >> 16 & 0xFF) * va, a += va, ++n;
                 }
+            }
             out.px[size_t(y) * out.w + x] =
                 a ? uint32_t(r / a) | uint32_t(g / a) << 8 | uint32_t(b / a) << 16 | uint32_t(a / n) << 24 : 0;
         }
@@ -88,12 +98,15 @@ Dock::Image fitted(const Dock::Image& src, int w, int h) {
 
 // A picture at x, y, blended by its own alpha.
 void paint(Canvas& out, const Dock::Image& img, int x, int y, int alpha = 255) {
-    for (int j = 0; j < img.h; ++j)
+    for (int j = 0; j < img.h; ++j) {
         for (int i = 0; i < img.w; ++i) {
             const uint32_t v = img.px[size_t(j) * img.w + i];
             const int a = int(v >> 24) * alpha / 255;
-            if (a) out.fill_rect(x + i, y + j, 1, 1, Rgb::from_px(v), a);
+            if (a) {
+                out.fill_rect(x + i, y + j, 1, 1, Rgb::from_px(v), a);
+            }
         }
+    }
 }
 
 // A box blur of `radius`, rows then columns, in place.
@@ -102,13 +115,17 @@ void blur(Canvas& c, int radius) {
     radius = c.to_px(radius);
     std::vector<uint32_t> line(size_t(std::max(W, H)));
     auto pass = [&](uint32_t* first, int count, int step) {
-        for (int i = 0; i < count; ++i) line[size_t(i)] = first[size_t(i) * step];
+        for (int i = 0; i < count; ++i) {
+            line[size_t(i)] = first[size_t(i) * step];
+        }
         uint32_t r = 0, g = 0, b = 0;
         auto add = [&](int i, int sign) {
             const uint32_t v = line[size_t(std::clamp(i, 0, count - 1))];
             r += sign * (v & 0xFF), g += sign * (v >> 8 & 0xFF), b += sign * (v >> 16 & 0xFF);
         };
-        for (int i = -radius; i <= radius; ++i) add(i, 1);
+        for (int i = -radius; i <= radius; ++i) {
+            add(i, 1);
+        }
         const uint32_t n = uint32_t(radius * 2 + 1);
         for (int i = 0; i < count; ++i) {
             first[size_t(i) * step] = (r / n) | (g / n) << 8 | (b / n) << 16 | 0xFF000000u;
@@ -116,8 +133,12 @@ void blur(Canvas& c, int radius) {
             add(i - radius, -1);
         }
     };
-    for (int y = 0; y < H; ++y) pass(c.data() + size_t(y) * W, W, 1);
-    for (int x = 0; x < W; ++x) pass(c.data() + x, H, W);
+    for (int y = 0; y < H; ++y) {
+        pass(c.data() + size_t(y) * W, W, 1);
+    }
+    for (int x = 0; x < W; ++x) {
+        pass(c.data() + x, H, W);
+    }
 }
 
 int clock_minute() {
@@ -142,7 +163,9 @@ void Dock::set_art(const std::string& system_id, Image system_picture, Image cov
 }
 
 void Dock::set_full(bool full) {
-    if (full == full_) return;
+    if (full == full_) {
+        return;
+    }
     full_ = full;
     open_ = false;
     touched_at_ = now_;
@@ -150,7 +173,9 @@ void Dock::set_full(bool full) {
 
 void Dock::set_brightness(int percent) {
     percent = std::clamp(percent, 10, 100);
-    if (percent != brightness_) brightness_dirty_ = true;
+    if (percent != brightness_) {
+        brightness_dirty_ = true;
+    }
     brightness_ = percent;
 }
 
@@ -175,20 +200,30 @@ void Dock::report(const std::string& message) {
     toast_at_ = now_;
 }
 
-void Dock::wake() { touched_at_ = now_; }
+void Dock::wake() {
+    touched_at_ = now_;
+}
 
 double Dock::openness() const {
-    if (full_) return 1;
-    if (!open_ && !closed_at_ && !opened_at_) return 0; // never opened
+    if (full_) {
+        return 1;
+    }
+    if (!open_ && !closed_at_ && !opened_at_) {
+        return 0; // never opened
+    }
     const double t = double(now_ - (open_ ? opened_at_ : closed_at_)) / open_ms;
     const double e = t >= 1 ? 1 : 1 - (1 - t) * (1 - t) * (1 - t);
     return open_ ? e : 1 - e;
 }
 
 int Dock::shown_brightness() const {
-    if (!full_) return brightness_;
+    if (!full_) {
+        return brightness_;
+    }
     const uint64_t idle = now_ - touched_at_;
-    if (idle < fade_after_ms) return brightness_;
+    if (idle < fade_after_ms) {
+        return brightness_;
+    }
     const int rest = std::max(10, brightness_ * 35 / 100);
     const double t = std::min(1.0, double(idle - fade_after_ms) / fade_ms);
     return int(std::lround(brightness_ + (rest - brightness_) * t));
@@ -199,27 +234,45 @@ bool Dock::resting() const {
 }
 
 bool Dock::moving() const {
-    if (held_item(held_) && !fired_) return true;
-    if (now_ - toast_at_ < toast_ms && !toast_.empty()) return true;
-    if (!full_ && now_ - (open_ ? opened_at_ : closed_at_) < open_ms) return true;
+    if (held_item(held_) && !fired_) {
+        return true;
+    }
+    if (now_ - toast_at_ < toast_ms && !toast_.empty()) {
+        return true;
+    }
+    if (!full_ && now_ - (open_ ? opened_at_ : closed_at_) < open_ms) {
+        return true;
+    }
     const uint64_t idle = now_ - touched_at_;
-    if (full_ && idle >= fade_after_ms && idle < fade_after_ms + fade_ms) return true;
-    if (!full_ && !open_ && idle >= faint_after_ms && idle < faint_after_ms + 700) return true;
+    if (full_ && idle >= fade_after_ms && idle < fade_after_ms + fade_ms) {
+        return true;
+    }
+    if (!full_ && !open_ && idle >= faint_after_ms && idle < faint_after_ms + 700) {
+        return true;
+    }
     return false;
 }
 
 Box Dock::box(Item item, int w, int h) const {
     const int m = kit::margin, g = kit::gap, quarter = (w - m * 2 - g * 3) / 4;
     switch (item) {
-    case Item::Button: return {w - m - 56, h - m - 56, 56, 56};
-    case Item::GameMenu: return {m, 156, quarter, 96};
-    case Item::Rewind: return {m + quarter + g, 156, quarter, 96};
-    case Item::Switcher: return {m + (quarter + g) * 2, 156, quarter, 96};
-    case Item::Home: return {w - m - quarter, 156, quarter, 96};
-    case Item::Bright: return {m, 264, w - m * 2, 88};
+    case Item::Button:
+        return {w - m - 56, h - m - 56, 56, 56};
+    case Item::GameMenu:
+        return {m, 156, quarter, 96};
+    case Item::Rewind:
+        return {m + quarter + g, 156, quarter, 96};
+    case Item::Switcher:
+        return {m + (quarter + g) * 2, 156, quarter, 96};
+    case Item::Home:
+        return {w - m - quarter, 156, quarter, 96};
+    case Item::Bright:
+        return {m, 264, w - m * 2, 88};
     // Over the companion the button keeps its corner.
-    case Item::Off: return {m, 364, w - m * 2 - (full_ ? 0 : 56 + g), 72};
-    default: return {};
+    case Item::Off:
+        return {m, 364, w - m * 2 - (full_ ? 0 : 56 + g), 72};
+    default:
+        return {};
     }
 }
 
@@ -233,7 +286,9 @@ bool Dock::touch(const Touch& t) {
         }
         return true;
     }
-    auto inside = [&](Item item) { return box(item, W, H).contains(t.x, t.y); };
+    auto inside = [&](Item item) {
+        return box(item, W, H).contains(t.x, t.y);
+    };
     const bool faded = full_ && now_ - touched_at_ >= fade_after_ms;
     if (!full_ && !open_) {
         if (t.kind == Touch::Down && inside(Item::Button)) {
@@ -242,26 +297,32 @@ bool Dock::touch(const Touch& t) {
             wake();
             return true;
         }
-        if (t.kind == Touch::Down) wake(); // the button brightens while the companion is used
+        if (t.kind == Touch::Down) {
+            wake(); // the button brightens while the companion is used
+        }
         return false;
     }
     if (t.kind == Touch::Down) {
         wake();
-        if (faded) return true; // the first touch on a dimmed screen only wakes it
+        if (faded) {
+            return true; // the first touch on a dimmed screen only wakes it
+        }
         if (!full_ && inside(Item::Button)) {
             open_ = false;
             closed_at_ = now_ | 1;
             return true;
         }
-        for (Item item : {Item::GameMenu, Item::Rewind, Item::Switcher, Item::Home, Item::Off})
+        for (Item item : {Item::GameMenu, Item::Rewind, Item::Switcher, Item::Home, Item::Off}) {
             if (inside(item)) {
                 held_ = item;
                 held_at_ = now_;
                 fired_ = false;
                 return true;
             }
-        if (inside(Item::Bright)) dragging_ = true;
-        else if (!full_) {
+        }
+        if (inside(Item::Bright)) {
+            dragging_ = true;
+        } else if (!full_) {
             // A tap outside the controls closes them.
             open_ = false;
             closed_at_ = now_ | 1;
@@ -275,7 +336,9 @@ bool Dock::touch(const Touch& t) {
         wake();
         return true;
     }
-    if (held_ != Item::None && t.kind == Touch::Move && !inside(held_)) held_ = Item::None; // slid off: cancelled
+    if (held_ != Item::None && t.kind == Touch::Move && !inside(held_)) {
+        held_ = Item::None; // slid off: cancelled
+    }
     if (t.kind == Touch::Up) {
         wake();
         if ((held_ == Item::GameMenu || held_ == Item::Rewind || held_ == Item::Switcher) && inside(held_)) {
@@ -287,8 +350,12 @@ bool Dock::touch(const Touch& t) {
                 open_ = false;
                 opened_at_ = closed_at_ = 0;
             }
-        } else if (held_item(held_) && !fired_) report("Hold to return home"); // a tap is not enough
-        if (held_ == Item::Off && inside(Item::Off)) off_ = true;
+        } else if (held_item(held_) && !fired_) {
+            report("Hold to return home"); // a tap is not enough
+        }
+        if (held_ == Item::Off && inside(Item::Off)) {
+            off_ = true;
+        }
         held_ = Item::None;
         dragging_ = false;
     }
@@ -296,14 +363,22 @@ bool Dock::touch(const Touch& t) {
 }
 
 uint64_t Dock::key() const {
-    if (off_) return 0x0FF0FF;
+    if (off_) {
+        return 0x0FF0FF;
+    }
     uint64_t k = (uint64_t(full_) << 1) | uint64_t(open_) | (uint64_t(brightness_) << 8) |
                  (uint64_t(shown_brightness()) << 16) | (uint64_t(dragging_) << 24);
     k ^= uint64_t(clock_minute()) << 32 ^ (played_ / 60) << 44;
-    if (charging_ && open()) k ^= (1 + now_ / 420 % 4) << 26; // the charging bars fill in turn, as in the status bar
+    if (charging_ && open()) {
+        k ^= (1 + now_ / 420 % 4) << 26; // the charging bars fill in turn, as in the status bar
+    }
     k ^= std::hash<std::string>()(toast_) * (now_ - toast_at_ < toast_ms ? 3 : 0);
-    if (!full_ && !open_) k ^= now_ - touched_at_ < faint_after_ms ? 0x5000 : 0;
-    if (moving()) k ^= now_ * 0x9E3779B97F4A7C15ull;
+    if (!full_ && !open_) {
+        k ^= now_ - touched_at_ < faint_after_ms ? 0x5000 : 0;
+    }
+    if (moving()) {
+        k ^= now_ * 0x9E3779B97F4A7C15ull;
+    }
     return k;
 }
 
@@ -316,7 +391,9 @@ uint64_t Dock::controls_key() const {
                  uint64_t(twelve_hour_) << 14 | uint64_t(full_) << 15 | uint64_t(battery_ + 2) << 16 |
                  uint64_t(charging_ ? 1 + now_ / 420 % 4 : 0) << 24;
     k ^= uint64_t(clock_minute()) << 32 ^ (played_ / 60) << 44;
-    if (held_item(held_) && !fired_) k ^= (now_ - held_at_ + 1) * 0x9E3779B97F4A7C15ull; // the ring fills
+    if (held_item(held_) && !fired_) {
+        k ^= (now_ - held_at_ + 1) * 0x9E3779B97F4A7C15ull; // the ring fills
+    }
     return k;
 }
 
@@ -336,7 +413,9 @@ void Dock::reveal(Canvas& out, const Canvas& layer, double cx, double cy, double
     const double outer_r = radius + 1, inner_r = std::max(0.0, radius - 1);
     for (int y = 0; y < H; ++y) {
         const double dy = std::abs(y + .5 - cy);
-        if (dy >= outer_r) continue;
+        if (dy >= outer_r) {
+            continue;
+        }
         const double outer = std::sqrt(outer_r * outer_r - dy * dy);
         const double inner = inner_r > dy ? std::sqrt(inner_r * inner_r - dy * dy) : -1;
         const int x0 = std::max(0, int(std::floor(cx - outer))), x1 = std::min(W, int(std::ceil(cx + outer)));
@@ -348,10 +427,16 @@ void Dock::reveal(Canvas& out, const Canvas& layer, double cx, double cy, double
         const size_t row = size_t(y) * W;
         std::copy(src + row + i0, src + row + i1, dst + row + i0);
         for (int x = x0; x < x1; ++x) {
-            if (x == i0) x = i1;
-            if (x >= x1) break;
+            if (x == i0) {
+                x = i1;
+            }
+            if (x >= x1) {
+                break;
+            }
             const double d = std::hypot(x + .5 - cx, dy);
-            if (d >= outer_r) continue;
+            if (d >= outer_r) {
+                continue;
+            }
             const uint32_t a = d <= inner_r ? 256 : uint32_t(256 * (outer_r - d) / 2);
             dst[row + x] = blend(dst[row + x], src[row + x], std::min(256u, a));
         }
@@ -360,7 +445,9 @@ void Dock::reveal(Canvas& out, const Canvas& layer, double cx, double cy, double
 
 void Dock::draw(Canvas& out, const Look& look, const Font& font, const Words& words) const {
     w_ = out.w(), h_ = out.h();
-    if (!reachable_ && !full_) return;
+    if (!reachable_ && !full_) {
+        return;
+    }
     if (off_) {
         out.fill({0, 0, 0});
         return;
@@ -383,10 +470,15 @@ void Dock::draw(Canvas& out, const Look& look, const Font& font, const Words& wo
         const Box b = box(Item::Button, out.w(), out.h());
         const double cx = b.x + b.w / 2.0, cy = b.y + b.h / 2.0;
         const double R = look.animations && open < 1 ? open * (std::hypot(cx, cy) + 2) : 1e6;
-        if (R >= 1e6) std::copy(layer_.data(), layer_.data() + size_t(out.pixel_w()) * out.pixel_h(), out.data());
-        else reveal(out, layer_, cx, cy, R);
+        if (R >= 1e6) {
+            std::copy(layer_.data(), layer_.data() + size_t(out.pixel_w()) * out.pixel_h(), out.data());
+        } else {
+            reveal(out, layer_, cx, cy, R);
+        }
     }
-    if (!full_) draw_button(out, look);
+    if (!full_) {
+        draw_button(out, look);
+    }
     if (!toast_.empty() && now_ - toast_at_ < toast_ms) {
         // A note of what happened, over everything, near the bottom.
         const std::string text = words(toast_);
@@ -395,7 +487,9 @@ void Dock::draw(Canvas& out, const Look& look, const Font& font, const Words& wo
         raised(out, look, x, y, w, h, h / 2, look.ink, 0);
         font.draw(out, x + 20, font.centred(kit::body, y + h / 2), text, kit::body, look.background);
     }
-    if (const int level = shown_brightness(); level < 100) out.dim(level * 256 / 100);
+    if (const int level = shown_brightness(); level < 100) {
+        out.dim(level * 256 / 100);
+    }
 }
 
 void Dock::draw_button(Canvas& out, const Look& look) const {
@@ -404,20 +498,27 @@ void Dock::draw_button(Canvas& out, const Look& look) const {
     // Faint once left alone; full again while the companion is touched.
     const uint64_t idle = now_ - touched_at_;
     double t = open_ ? 1 : idle < faint_after_ms ? 1 : 1 - std::min(1.0, double(idle - faint_after_ms) / 700);
-    if (!look.animations && !open_) t = idle < faint_after_ms ? 1 : 0;
+    if (!look.animations && !open_) {
+        t = idle < faint_after_ms ? 1 : 0;
+    }
     const int alpha = int(90 + 165 * t);
     // Drawn on a copy of what is under it, then laid over that at the button's alpha: in the stored pixels.
     Canvas pill(b.w, b.h + 4, out.scale());
     const int px = out.to_px(b.x), py = out.to_px(b.y);
-    for (int y = 0; y < pill.pixel_h(); ++y)
-        for (int x = 0; x < pill.pixel_w(); ++x)
-            if (px + x < out.pixel_w() && py + y < out.pixel_h())
+    for (int y = 0; y < pill.pixel_h(); ++y) {
+        for (int x = 0; x < pill.pixel_w(); ++x) {
+            if (px + x < out.pixel_w() && py + y < out.pixel_h()) {
                 pill.data()[size_t(y) * pill.pixel_w() + x] = out.at(px + x, py + y);
+            }
+        }
+    }
     raised(pill, look, 0, 0, b.w, b.h, b.h / 2, open_ ? look.accent : look.panel, 0, true, false);
     icon(pill, look, open_ ? Icon::Close : Icon::More, b.w / 2, b.h / 2, 24, open_ ? look.on_accent : look.accent);
-    for (int y = 0; y < pill.pixel_h(); ++y)
-        for (int x = 0; x < pill.pixel_w(); ++x)
+    for (int y = 0; y < pill.pixel_h(); ++y) {
+        for (int x = 0; x < pill.pixel_w(); ++x) {
             out.put_px(px + x, py + y, Rgb::from_px(pill.data()[size_t(y) * pill.pixel_w() + x]), alpha);
+        }
+    }
 }
 
 void Dock::hold_button(Canvas& out, const Look& look, const Font& font, const Words& words, Item item, Icon glyph,
@@ -429,7 +530,9 @@ void Dock::hold_button(Canvas& out, const Look& look, const Font& font, const Wo
     const int sink = held ? 2 : 0, cx = b.x + b.w / 2, cy = b.y + 33 + sink;
     icon_badge(out, look, cx - kit::badge / 2, cy - kit::badge / 2, glyph, held);
     // The hold fills a ring round the badge; at the top, it is done.
-    if (held && held_item(item)) ring(out, cx, cy, kit::badge / 2 + 7, 4, progress, look.accent);
+    if (held && held_item(item)) {
+        ring(out, cx, cy, kit::badge / 2 + 7, 4, progress, look.accent);
+    }
     // Four in a row: the name under the badge.
     const std::string text = font.fit(words(name), kit::title, b.w - 12);
     font.draw(out, cx - font.measure(text, kit::title) / 2, font.centred(kit::title, b.y + 76 + sink), text, kit::title,
@@ -451,8 +554,9 @@ void Dock::ground(Canvas& out, const Look& look) const {
         blur(art, 6);
         blur(art, 6);
         const int alpha = look.high_contrast ? 0 : look.dark ? 72 : 60;
-        for (size_t i = 0; i < size_t(out.pixel_w()) * out.pixel_h(); ++i)
+        for (size_t i = 0; i < size_t(out.pixel_w()) * out.pixel_h(); ++i) {
             ground_.data()[i] = mix(Rgb::from_px(ground_.data()[i]), Rgb::from_px(art.data()[i]), alpha).px();
+        }
         ground_key_ = k;
     }
     std::copy(ground_.data(), ground_.data() + size_t(out.pixel_w()) * out.pixel_h(), out.data());
@@ -464,7 +568,9 @@ void Dock::art(Canvas& out, const Look& look, const Box& b) const {
         system_icon(out, look, b.x + b.w / 12, b.y + b.h / 12, b.w - b.w / 6);
         return;
     }
-    if (std::max(thumb_.w, thumb_.h) != std::min(b.w, b.h)) thumb_ = fitted(cover_, b.w, b.h);
+    if (std::max(thumb_.w, thumb_.h) != std::min(b.w, b.h)) {
+        thumb_ = fitted(cover_, b.w, b.h);
+    }
     // A shadow under the box and a thin rim round it, so a pale cover still has an edge.
     const int ax = b.x + (b.w - thumb_.w) / 2, ay = b.y + (b.h - thumb_.h) / 2;
     soft_round(out, ax, ay + 3, thumb_.w, thumb_.h, 6, look.shadow(), look.dark ? 90 : 40);
@@ -480,11 +586,16 @@ void Dock::system_icon(Canvas& out, const Look& look, int x, int y, int size) co
     } else if (glyph.size() == 256) {
         // The launcher's pixel style: a 16 x 16 glyph at a whole scale, '+' as a half tone.
         const int k = std::max(1, size / 16), left = x + (size - 16 * k) / 2, top = y + (size - 16 * k) / 2;
-        for (int j = 0; j < 16; ++j)
-            for (int i = 0; i < 16; ++i)
-                if (const char c = glyph[size_t(j * 16 + i)]; c == '#' || c == '+')
+        for (int j = 0; j < 16; ++j) {
+            for (int i = 0; i < 16; ++i) {
+                if (const char c = glyph[size_t(j * 16 + i)]; c == '#' || c == '+') {
                     out.fill_rect(left + i * k, top + j * k, k, k, look.ink, c == '#' ? 255 : 110);
-    } else icon(out, look, Icon::Cartridge, x + size / 2, y + size / 2, size, look.accent);
+                }
+            }
+        }
+    } else {
+        icon(out, look, Icon::Cartridge, x + size / 2, y + size / 2, size, look.accent);
+    }
 }
 
 void Dock::battery(Canvas& out, const Look& look, int x, int y) const {
@@ -493,22 +604,27 @@ void Dock::battery(Canvas& out, const Look& look, int x, int y) const {
     out.rounded_rect(x + 2, y + 2, 34, 16, 2, look.slot);
     out.fill_rect(x + 38, y + 6, 3, 8, look.muted);
     int bars = battery_ > 75 ? 4 : battery_ > 45 ? 3 : battery_ > 15 ? 2 : battery_ > 0 ? 1 : 0;
-    if (charging_) bars = 1 + int(now_ / 420 % 4);
+    if (charging_) {
+        bars = 1 + int(now_ / 420 % 4);
+    }
     const Rgb level = battery_ <= 15 && !charging_ ? Rgb{239, 129, 75} : look.accent;
-    for (int i = 0; i < 4; ++i)
+    for (int i = 0; i < 4; ++i) {
         out.fill_rect(x + 5 + i * 7, y + 5, 5, 10, i < bars ? level : mix(look.slot, look.muted, 41));
-    if (charging_)
+    }
+    if (charging_) {
         for (int j = 0; j < 19; ++j) {
             // The status bar's lightning, two strokes and a step.
             const int px = j < 9 ? x - 10 - j * 6 / 9 : j == 9 ? x - 16 : x - 9 - (j - 10) * 6 / 9;
             out.fill_rect(px, y + 1 + j, j == 9 ? 8 : 2, 1, look.accent);
         }
+    }
 }
 
 void Dock::draw_controls(Canvas& out, const Look& look, const Font& font, const Words& words) const {
     const int W = out.w(), m = kit::margin;
-    for (Item item : {Item::GameMenu, Item::Rewind, Item::Switcher, Item::Home, Item::Bright, Item::Off})
+    for (Item item : {Item::GameMenu, Item::Rewind, Item::Switcher, Item::Home, Item::Bright, Item::Off}) {
         touch_target(box(item, W, out.h()));
+    }
     // The game: its box art (else its system), name, system and this session's time; the clock and battery.
     const Box top{m, kit::margin, W - m * 2, 120};
     card(out, look, top);

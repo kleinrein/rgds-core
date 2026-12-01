@@ -56,7 +56,9 @@ int main(int argc, char** argv) {
   std::vector<GpuVert> gv(h.nvert);
   std::vector<u32> tex(h.ntexels), shrun(static_cast<size_t>(h.npoly) * DS_SHRUN_LINES), rowpoly(h.nrows),
       spans(static_cast<size_t>(h.nspanrows) * 8); // an older dump's row and span tables: read past
-  auto rd = [&](void* p, size_t n) { return n == 0 || std::fread(p, n, 1, f) == 1; };
+  auto rd = [&](void* p, size_t n) {
+    return n == 0 || std::fread(p, n, 1, f) == 1;
+  };
   if (!rd(gp.data(), sizeof(GpuPoly) * gp.size()) || !rd(gv.data(), sizeof(GpuVert) * gv.size()) ||
       !rd(tex.data(), sizeof(u32) * tex.size()) || !rd(shrun.data(), sizeof(u32) * shrun.size()) ||
       !rd(rowpoly.data(), sizeof(u32) * rowpoly.size()) || !rd(spans.data(), sizeof(u32) * spans.size())) {
@@ -64,9 +66,14 @@ int main(int argc, char** argv) {
     return 1;
   }
   std::fclose(f);
-  if (const char* e = std::getenv("DS_PROBE_DISPCNT")) h.f.dispcnt = static_cast<u32>(std::strtoul(e, nullptr, 16));
-  if (const char* e = std::getenv("DS_PROBE_NOTEX"); e && std::atoi(e))
-    for (auto& p : gp) p.flags &= ~(DS_PF_TEXTURED | DS_PF_TEX_ALPHA);
+  if (const char* e = std::getenv("DS_PROBE_DISPCNT")) {
+    h.f.dispcnt = static_cast<u32>(std::strtoul(e, nullptr, 16));
+  }
+  if (const char* e = std::getenv("DS_PROBE_NOTEX"); e && std::atoi(e)) {
+    for (auto& p : gp) {
+      p.flags &= ~(DS_PF_TEXTURED | DS_PF_TEX_ALPHA);
+    }
+  }
   for (auto& p : gp) {
     p.span_base = DS_SPAN_NONE;
     p.flags &= ~0x0C80u;
@@ -96,7 +103,9 @@ int main(int argc, char** argv) {
     *L->post_buffer() = h.post;
   };
   // The GL raster binds its context to the thread that submits: this one throughout.
-  auto submit = [&]() { return L->submit(h.npoly, h.nvert, h.ntexels, h.f); };
+  auto submit = [&]() {
+    return L->submit(h.npoly, h.nvert, h.ntexels, h.f);
+  };
 
   // Warm-up: program variants, first-use allocations (the G31 stalls 20-45 ms on a variant's first use).
   for (int i = 0; i < 3; ++i) {
@@ -124,15 +133,23 @@ int main(int argc, char** argv) {
     }
     L->wait();
     ms.push_back(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - a).count());
-    if (L->fence_ns()) fence.push_back(static_cast<double>(L->fence_ns()) / 1e6);
-    if (L->gpu_ns()) timer.push_back(static_cast<double>(L->gpu_ns()) / 1e6);
+    if (L->fence_ns()) {
+      fence.push_back(static_cast<double>(L->fence_ns()) / 1e6);
+    }
+    if (L->gpu_ns()) {
+      timer.push_back(static_cast<double>(L->gpu_ns()) / 1e6);
+    }
   }
   const double total = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
   hwc.end(iters);
   auto report = [](const char* what, std::vector<double>& v, const char* tail) {
-    if (v.empty()) return;
+    if (v.empty()) {
+      return;
+    }
     std::sort(v.begin(), v.end());
-    auto q = [&](double p) { return v[std::min(v.size() - 1, static_cast<size_t>(p * v.size()))]; };
+    auto q = [&](double p) {
+      return v[std::min(v.size() - 1, static_cast<size_t>(p * v.size()))];
+    };
     std::printf("%s median %.2f ms, p90 %.2f, max %.2f%s\n", what, q(0.5), q(0.9), v.back(), tail);
   };
   char tail[64];

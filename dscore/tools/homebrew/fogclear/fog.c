@@ -19,12 +19,19 @@ typedef int s32;
 #define REG32(a) (*(volatile u32*)(a))
 #define REG16(a) (*(volatile u16*)(a))
 
-static void attr(u32 alpha, u32 id, u32 fog) { REG32(0x040004A4) = 0xC0u | (alpha << 16) | (id << 24) | (fog << 15); }
-static void colour(u32 r, u32 g, u32 b) { REG32(0x04000480) = r | (g << 5) | (b << 10); }
+static void attr(u32 alpha, u32 id, u32 fog) {
+  REG32(0x040004A4) = 0xC0u | (alpha << 16) | (id << 24) | (fog << 15);
+}
+
+static void colour(u32 r, u32 g, u32 b) {
+  REG32(0x04000480) = r | (g << 5) | (b << 10);
+}
+
 static void vtx(s32 x, s32 y, s32 z) {
   REG32(0x0400048C) = ((u32)x & 0xFFFF) | (((u32)y & 0xFFFF) << 16);
   REG32(0x0400048C) = (u32)z & 0xFFFF;
 }
+
 static void quad(s32 x0, s32 y0, s32 x1, s32 y1, s32 z) {
   REG32(0x04000500) = 1;
   vtx(x0, y0, z);
@@ -33,6 +40,7 @@ static void quad(s32 x0, s32 y0, s32 x1, s32 y1, s32 z) {
   vtx(x0, y1, z);
   REG32(0x04000504) = 0;
 }
+
 static void wait_vblank(void) {
   while (REG16(0x04000006) == 192) {}
   while (REG16(0x04000006) != 192) {}
@@ -48,9 +56,10 @@ void fog_main(void) {
   REG32(0x04000350) = 0x00008000 | (1u << 24);       // clear colour: black, alpha 0, fog bit, id 1
   REG16(0x04000354) = 0x7FFF;                        // clear depth: far
   REG32(0x04000358) = (31u << 16) | (20 << 10) | 20; // FOG_COLOR: violet, alpha 31
-  for (u32 i = 0; i < 8; ++i)                        // FOG_TABLE: 32 densities, 0 near to 127 far
+  for (u32 i = 0; i < 8; ++i) {                      // FOG_TABLE: 32 densities, 0 near to 127 far
     REG32(0x04000360 + i * 4) = ((i * 4 * 4) & 0x7F) | (((i * 4 + 1) * 4 & 0x7F) << 8) |
                                 (((i * 4 + 2) * 4 & 0x7F) << 16) | (((i * 4 + 3) * 4 & 0x7F) << 24);
+  }
   u32 frame = 0;
   for (;;) {
     REG16(0x04000060) = (1 << 3) | (1 << 7) | (5 << 8);        // DISP3DCNT: blending, fog on, fog shift 5

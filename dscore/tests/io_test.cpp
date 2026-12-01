@@ -34,13 +34,26 @@ static int failures = 0;
     }                                                                                                                  \
   } while (0)
 
-static void w32(NDS& nds, u32 a, u32 v) { nds.bus.dma_write32(Cpu::ARM9, a, v); }
-static u32 r32(NDS& nds, u32 a) { return nds.bus.dma_read32(Cpu::ARM9, a); }
-static void w16(NDS& nds, u32 a, u16 v) { nds.bus.dma_write16(Cpu::ARM9, a, v); }
-static u16 r16(NDS& nds, u32 a) { return nds.bus.dma_read16(Cpu::ARM9, a); }
+static void w32(NDS& nds, u32 a, u32 v) {
+  nds.bus.dma_write32(Cpu::ARM9, a, v);
+}
+
+static u32 r32(NDS& nds, u32 a) {
+  return nds.bus.dma_read32(Cpu::ARM9, a);
+}
+
+static void w16(NDS& nds, u32 a, u16 v) {
+  nds.bus.dma_write16(Cpu::ARM9, a, v);
+}
+
+static u16 r16(NDS& nds, u32 a) {
+  return nds.bus.dma_read16(Cpu::ARM9, a);
+}
 
 // Let scheduled events (the unit's latency) fire.
-static void settle(NDS& nds) { nds.sched.run_until(nds.sched.now() + 400); }
+static void settle(NDS& nds) {
+  nds.sched.run_until(nds.sched.now() + 400);
+}
 
 static void test_div() {
   NDS nds;
@@ -385,7 +398,9 @@ static void test_input_log() {
     CHECK_EQ(w.open_write(path), true);
     for (u32 i = 0; i < 1000; ++i) {
       input::Frame f{static_cast<u16>(i * 7), static_cast<u8>(i), static_cast<u8>(255 - i), (i & 3) == 0, (i & 7) == 1};
-      for (int k = 0; k < input::Frame::MIC_SAMPLES; ++k) f.mic[k] = static_cast<s8>(i + k);
+      for (int k = 0; k < input::Frame::MIC_SAMPLES; ++k) {
+        f.mic[k] = static_cast<s8>(i + k);
+      }
       w.write(f);
     }
   }
@@ -397,7 +412,9 @@ static void test_input_log() {
   while (r.read(f)) {
     input::Frame want{static_cast<u16>(n * 7), static_cast<u8>(n), static_cast<u8>(255 - n), (n & 3) == 0,
                       (n & 7) == 1};
-    for (int k = 0; k < input::Frame::MIC_SAMPLES; ++k) want.mic[k] = static_cast<s8>(n + k);
+    for (int k = 0; k < input::Frame::MIC_SAMPLES; ++k) {
+      want.mic[k] = static_cast<s8>(n + k);
+    }
     CHECK_EQ(f == want, true);
     ++n;
   }
@@ -531,14 +548,16 @@ static void set_date(NDS& nds, u8 yy, u8 mm, u8 dd, u8 dow, u8 hh, u8 mi, u8 ss)
 static void check_date(NDS& nds, u8 yy, u8 mm, u8 dd, u8 hh, u8 mi, u8 ss, int line) {
   const u8* d = nds.io.rtc.datetime;
   const u8 want[7] = {yy, mm, dd, d[3], hh, mi, ss};
-  for (int i = 0; i < 7; ++i)
+  for (int i = 0; i < 7; ++i) {
     if (d[i] != want[i]) {
       std::fprintf(stderr, "FAIL %s:%d: rtc %02x-%02x-%02x %02x:%02x:%02x, expected %02x-%02x-%02x %02x:%02x:%02x\n",
                    __FILE__, line, d[0], d[1], d[2], d[4], d[5], d[6], yy, mm, dd, hh, mi, ss);
       ++failures;
       return;
     }
+  }
 }
+
 #define CHECK_DATE(nds, ...) check_date(nds, __VA_ARGS__, __LINE__)
 
 static void test_rtc_clock() {
@@ -630,7 +649,9 @@ static void test_firmware_override() {
     // write with a three-byte address.
     fw_spi(*nds, 0x06, false); // WREN
     const u8 seq[] = {0x0A, 0x03, 0xFE, 0x06, 'H', 'i'};
-    for (size_t i = 0; i < sizeof seq; ++i) fw_spi(*nds, seq[i], i + 1 < sizeof seq);
+    for (size_t i = 0; i < sizeof seq; ++i) {
+      fw_spi(*nds, seq[i], i + 1 < sizeof seq);
+    }
     CHECK_EQ(nds->firmware[0x3FE06], 'H');
     CHECK_EQ(nds->firmware[0x3FE07], 'i');
     CHECK_EQ(nds->firmware_override_dirty(), true);
@@ -640,7 +661,9 @@ static void test_firmware_override() {
     // Without WREN nothing is written and no page is marked.
     auto nds = fresh();
     const u8 seq[] = {0x0A, 0x03, 0xFE, 0x06, 'X'};
-    for (size_t i = 0; i < sizeof seq; ++i) fw_spi(*nds, seq[i], i + 1 < sizeof seq);
+    for (size_t i = 0; i < sizeof seq; ++i) {
+      fw_spi(*nds, seq[i], i + 1 < sizeof seq);
+    }
     CHECK_EQ(nds->firmware[0x3FE06], 0xFFu);
     CHECK_EQ(nds->firmware_override_dirty(), false);
   }
@@ -704,7 +727,9 @@ static u8 rtc_recv(NDS& nds) {
   for (int i = 0; i < 8; ++i) {
     nds.bus.dma_write16(Cpu::ARM7, 0x04000138, 0x0006);
     nds.bus.dma_write16(Cpu::ARM7, 0x04000138, 0x0004);
-    if (nds.bus.dma_read16(Cpu::ARM7, 0x04000138) & 1) v |= static_cast<u8>(1u << i);
+    if (nds.bus.dma_read16(Cpu::ARM7, 0x04000138) & 1) {
+      v |= static_cast<u8>(1u << i);
+    }
   }
   return v;
 }
@@ -751,7 +776,9 @@ static void test_generated_firmware() {
   // A page write lands but marks nothing dirty.
   fw_spi(*nds, 0x06, false);
   const u8 seq[] = {0x0A, 0x03, 0xFE, 0x06, 'Q'};
-  for (size_t i = 0; i < sizeof seq; ++i) fw_spi(*nds, seq[i], i + 1 < sizeof seq);
+  for (size_t i = 0; i < sizeof seq; ++i) {
+    fw_spi(*nds, seq[i], i + 1 < sizeof seq);
+  }
   CHECK_EQ(nds->firmware[0x3FE06], 'Q');
   CHECK_EQ(nds->firmware_override_dirty(), false);
   std::string err;
@@ -826,7 +853,9 @@ static void test_dma_ignores_tcm() {
     w32(nds, 0x040000DC, 0x84000000u | words); // enable, 32-bit, immediate
     nds.sched.run_until(nds.sched.now() + 4000);
   };
-  for (u32 i = 0; i < 8; ++i) w32(nds, 0x02000000 + i * 4, 0x11111111u);
+  for (u32 i = 0; i < 8; ++i) {
+    w32(nds, 0x02000000 + i * 4, 0x11111111u);
+  }
   dma3(0x02000000, 0x00000100, 8);             // into ITCM
   CHECK_EQ(r32(nds, 0x00000100), 0xAAAA5555u); // dropped
   w32(nds, 0x02000100, 0x77777777u);
@@ -851,19 +880,22 @@ static void test_camera_frames() {
         ((f[C::H * (C::W / 2) - 1] >> 16) & 0xFF) == 255); // the ramp's ends
   // A wide picture loses its sides, not its shape: red, a white middle third, red.
   std::vector<u8> rgb(900 * 100 * 3);
-  for (int y = 0; y < 100; ++y)
+  for (int y = 0; y < 100; ++y) {
     for (int x = 0; x < 900; ++x) {
       u8* p = &rgb[(y * 900 + x) * 3];
       const bool mid = x >= 400 && x < 500;
       p[0] = 255;
       p[1] = p[2] = mid ? 255 : 0;
     }
+  }
   C::frame_from_rgb(rgb.data(), 900, 100, f.data());
   const u32 centre = f[240 * (C::W / 2) + 160], edge = f[240 * (C::W / 2)];
   CHECK((centre & 0xFF) == 255 && (edge & 0xFF) < 100 &&
         (edge >> 24) > 200); // white in the middle, red (high V) at the edge
   u32 white = 0;
-  for (int x = 0; x < C::W / 2; ++x) white += (f[x] & 0xFF) == 255;
+  for (int x = 0; x < C::W / 2; ++x) {
+    white += (f[x] & 0xFF) == 255;
+  }
   CHECK(white > 220 && white < 260); // 100 of the 133 columns kept: three quarters
   C::frame_from_rgb(nullptr, 0, 0, f.data());
   CHECK((f[0] & 0xFF) == 191); // nothing to show: the bars

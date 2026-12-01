@@ -31,6 +31,7 @@ struct Buffer {
   size_t size = 0;
   u64 handle = 0; // opaque VkBuffer, for the backend
   u64 memory = 0; // opaque VkDeviceMemory
+
   explicit operator bool() const { return ptr != nullptr; }
 };
 
@@ -67,6 +68,7 @@ public:
   // GPU can read it with no staging copy (decoded texture cache is the
   // intended user). `ptr` must be aligned to host_ptr_align(); empty Buffer if refused.
   Buffer import_host(void* ptr, size_t size);
+
   size_t host_ptr_align() const { return host_align_; }
 
   // Makes a CPU write to a CpuWrite buffer visible to the GPU; always call
@@ -76,6 +78,7 @@ public:
 
   // The dispatch table and handles, for the Vulkan backends (vk_lean.cpp, the presenters) only.
   const DeviceInternal* internal() const;
+
   // Held around every vkQueueSubmit/vkQueuePresentKHR/vkQueueWaitIdle by
   // code that may run beside another thread's use of the queue (the video
   // thread presenting while the emulation thread renders a frame).
@@ -109,6 +112,7 @@ public:
     // The present extensions (set_present_extensions) and VK_KHR_swapchain are enabled.
     bool present = false;
   };
+
   const Limits& limits() const { return limits_; }
 
 private:

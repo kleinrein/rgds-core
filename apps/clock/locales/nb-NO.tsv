@@ -1,0 +1,231 @@
+# UTF-8 source	translation. One entry per line.
+AM	AM
+PM	PM
+in less than a minute	om under ett minutt
+in {0} days	om {0} dager
+in {0} h {1} min	om {0} t {1} min
+in {0} min	om {0} min
+Same time as here	Samme tid som her
+{0} h behind	{0} t bak
+{0} h ahead	{0} t foran
+Once	Én gang
+Every day	Hver dag
+Weekdays	Hverdager
+Weekends	Helger
+Tomorrow	I morgen
+Snoozed for 9 minutes	Slumrer i 9 minutter
+Eight cities is the most: remove one first	Maks åtte byer: fjern en først
+{0} pinned	{0} er festet
+Turn the dial to set a time	Drei skiven for å stille inn en tid
+Pause and reset to set a new time	Sett på pause og nullstill for å stille inn en ny tid
+That is 99 laps: reset to start again	Det er 99 runder: nullstill for å starte på nytt
+Rings	Ringer
+Twelve alarms is the most: delete one first	Maks tolv alarmer: slett en først
+Alarm set	Alarm stilt
+rings	ringer
+Alarm deleted	Alarm slettet
+Clock	Klokke
+{day} {month} {year}	{day}. {month} {year}
+Week {0}	Uke {0}
+Pages	Sider
+Sun overhead	Sola står over
+N	N
+S	S
+E	Ø
+W	V
+World clock	Verdensklokke
+Pin a city from the list below	Fest en by fra listen under
+Daylight	Dagslys
+Twilight	Skumring
+Cities	Byer
+Region	Region
+Pin	Fest
+Timer	Nedtelling
+Ends at	Slutter kl.
+Time's up	Tiden er ute
+Ready	Klar
+Turn the dial below	Drei skiven under
+Turn	Drei
+Min/Sec	Min/sek
+Stopwatch	Stoppeklokke
+Lap time	Rundetid
+Laps land here	Rundene vises her
+Fastest	Raskest
+Slowest	Tregest
+Alarms	Alarmer
+New alarm	Ny alarm
+Edit alarm	Endre alarm
+Next alarm	Neste alarm
+No alarms yet	Ingen alarmer ennå
+All alarms are off	Alle alarmer er av
+Snoozed	Slumrer
+Leave it on screen: the handheld cannot wake from sleep yet.	La den stå på skjermen: enheten kan ikke våkne fra hvile ennå.
+Alarms ring only while Clock is open.	Alarmer ringer bare mens Klokke er åpen.
+Repeat	Gjenta
+New	Ny
+On/off	På/av
+Alarm	Alarm
+Snooze	Slumre
++1 minute	+1 minutt
+Your cities	Byene dine
+Pin a city	Fest en by
+No alarm set	Ingen alarm stilt
+Set one on the Alarms page	Lag en på Alarmer-siden
+Timer ends at	Nedtellingen slutter kl.
+Timer paused	Nedtellingen er satt på pause
+Stopwatch running	Stoppeklokken går
+No cities pinned yet	Ingen byer festet ennå
+Pick a region and tap + beside a city	Velg en region og trykk + ved en by
+Pick a region to pin more cities, up to eight	Velg en region for å feste flere byer, opptil åtte
+Eight cities pinned: tap a check to remove one	Åtte byer festet: trykk på en hake for å fjerne en
+seconds	sekunder
+minutes	minutter
+Running	Går
+{0} lap	{0} runde
+{0} laps	{0} runder
+fastest {0}	raskest {0}
+average {0}	snitt {0}
+Add an alarm, then turn the dial to its time	Legg til en alarm, og drei skiven til klokkeslettet
+hours	timer
+Minute	Minutt
+Hour	Time
+{0} min	{0} min
+World	Verden
+Mon	Man
+Tue	Tir
+Wed	Ons
+Thu	Tor
+Fri	Fre
+Sat	Lør
+Sun	Søn
+Pinned	Festet
+America	Amerika
+Oceania	Oseania
+Same time	Samme tid
+Coordinated Universal Time	Koordinert universaltid
+# Countries (zone.tab/iso3166.tab names), from the system locale data
+Algeria	Algerie
+Antarctica	Antarktis
+Antigua & Barbuda	Antigua og Barbuda
+Austria	Østerrike
+Azerbaijan	Aserbajdsjan
+Belgium	Belgia
+Bosnia & Herzegovina	Bosnia-Hercegovina
+Bouvet Island	Bouvetøya
+Brazil	Brasil
+Britain (UK)	Storbritannia
+British Indian Ocean Territory	Chagosøyene
+Cambodia	Kambodsja
+Cameroon	Kamerun
+Cape Verde	Kapp Verde
+Caribbean NL	Karibisk Nederland
+Cayman Islands	Caymanøyene
+Central African Rep.	Den sentralafrikanske republikk
+Chad	Tsjad
+China	Kina, fastlandet
+Christmas Island	Christmasøya
+Cocos (Keeling) Islands	Kokosøyene
+Comoros	Komorene
+Congo (Dem. Rep.)	Kongo
+Congo (Rep.)	Kongo-Brazzaville
+Cook Islands	Cookøyene
+Croatia	Kroatia
+Cyprus	Kypros
+Czech Republic	Tsjekkia
+Denmark	Danmark
+Dominican Republic	Den dominikanske republikk
+East Timor	Øst-Timor
+Equatorial Guinea	Ekvatorial-Guinea
+Estonia	Estland
+Eswatini (Swaziland)	Eswatini
+Ethiopia	Etiopia
+Falkland Islands	Falklandsøyene
+Faroe Islands	Færøyene
+France	Frankrike
+French Guiana	Fransk Guyana
+French Polynesia	Fransk Polynesia
+French S. Terr.	De franske sørterritorier
+Germany	Tyskland
+Greece	Hellas
+Greenland	Grønland
+Heard Island & McDonald Islands	Heard- og McDonaldøyene
+Hong Kong	Hongkong
+Hungary	Ungarn
+Iceland	Island
+Iraq	Irak
+Ireland	Irland
+Isle of Man	Man
+Italy	Italia
+Kazakhstan	Kasakhstan
+Korea (North)	Nord-Korea
+Korea (South)	Sør-Korea
+Kyrgyzstan	Kirgisistan
+Lebanon	Libanon
+Lithuania	Litauen
+Luxembourg	Luxemburg
+Macau	Macao
+Madagascar	Madagaskar
+Maldives	Maldivene
+Marshall Islands	Marshalløyene
+Micronesia	Mikronesiaføderasjonen
+Morocco	Marokko
+Mozambique	Mosambik
+Netherlands	Nederland
+New Caledonia	Ny-Caledonia
+Norfolk Island	Norfolkøya
+North Macedonia	Nord-Makedonia
+Northern Mariana Islands	Nord-Marianene
+Norway	Norge
+Palestine	Det palestinske området
+Papua New Guinea	Papua Ny-Guinea
+Philippines	Filippinene
+Pitcairn	Pitcairnøyene
+Poland	Polen
+Russia	Russland
+Samoa (American)	Amerikansk Samoa
+Samoa (western)	Samoa
+Sao Tome & Principe	São Tomé og Príncipe
+Saudi Arabia	Saudi-Arabia
+Seychelles	Seychellene
+Solomon Islands	Salomonøyene
+South Africa	Sør-Afrika
+South Georgia & the South Sandwich Islands	Sør-Georgia og Sør-Sandwichøyene
+South Korea	Sør-Korea
+South Sudan	Sør-Sudan
+Spain	Spania
+St Barthelemy	Saint-Barthélemy
+St Helena	St. Helena
+St Kitts & Nevis	Saint Kitts og Nevis
+St Lucia	St. Lucia
+St Maarten (Dutch)	Sint Maarten
+St Martin (French)	Saint-Martin
+St Pierre & Miquelon	Saint-Pierre-et-Miquelon
+St Vincent	St. Vincent og Grenadinene
+Suriname	Surinam
+Svalbard & Jan Mayen	Svalbard og Jan Mayen
+Sweden	Sverige
+Switzerland	Sveits
+Tajikistan	Tadsjikistan
+Trinidad & Tobago	Trinidad og Tobago
+Turkey	Tyrkia
+Turks & Caicos Is	Turks- og Caicosøyene
+US minor outlying islands	USAs ytre øyer
+Ukraine	Ukraina
+United Arab Emirates	De forente arabiske emirater
+United Kingdom	Storbritannia
+United States	USA
+Uzbekistan	Usbekistan
+Vatican City	Vatikanstaten
+Virgin Islands (UK)	De britiske jomfruøyene
+Virgin Islands (US)	De amerikanske jomfruøyene
+Wallis & Futuna	Wallis og Futuna
+Western Sahara	Vest-Sahara
+Yemen	Jemen
+Åland Islands	Åland
+AM/PM	AM/PM
+Laps	Runder
+Missed alarm {0}	Tapt alarm {0}
+Nightstand	Nattbord
+Tap to light up	Trykk for å lyse opp
+Timer ended at {0}	Tidtakeren var ferdig {0}
+{month} {day}, {year}	{month} {day}, {year}

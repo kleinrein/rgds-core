@@ -370,7 +370,9 @@ class GameMenu:
     def prepare_switcher(self):
         """A bounded snapshot from the launcher's already-scanned library."""
         source = read_fields(self.folder / 'switcher-library.ini')
-        self.switch_games = [(self.rom.resolve(), self.rom.stem)]
+        # An EasyRPG game is its folder (its database is RPG_RT.ldb in every game): titled by the folder.
+        title = self.rom.parent.name if self.rom.suffix.lower() == '.ldb' else self.rom.stem
+        self.switch_games = [(self.rom.resolve(), title)]
         for index in range(9):
             name = source.get(f'game_{index}_rom', '')
             if not name or '\n' in name or '\r' in name:
@@ -424,7 +426,8 @@ class GameMenu:
 
     def keeps_no_checkpoints(self):
         from play_options import NO_CHECKPOINTS, system_of
-        return system_of(self.rom) in NO_CHECKPOINTS
+        # a 3DS game on its Pocket Native build saves itself and has no states (pocket_native.native_plan)
+        return system_of(self.rom) in NO_CHECKPOINTS or self.environment.get('RGDS_NO_CHECKPOINTS') == '1'
 
     def switch_checkpoint_saved(self):
         result = read_fields(Path(str(self.control) + '.result'))
@@ -625,7 +628,7 @@ class GameMenu:
             "SDL_RENDER_BATCHING", "RGDS_LAUNCH_PROFILE", "SDL_VIDEO_WAYLAND_ALLOW_LIBDECOR", "TZ",
             'RGDS_MENU_EXTERNAL', 'RGDS_SD_SHARED_MENU', 'RGDS_INPUT_PROFILE', 'RGDS_SESSION_PLATFORM',
             'RGDS_TOP_DISPLAY', 'RGDS_BOTTOM_DISPLAY', 'RGDS_LID_DEV', 'RGDS_LID_WAKEUP', 'RGDS_TOUCH_DEV',
-            'RGDS_INPUT_AMBIGUOUS'
+            'RGDS_INPUT_AMBIGUOUS', 'RGDS_NO_CHECKPOINTS'
         ):
             if key in self.environment:
                 env[key] = self.environment[key]

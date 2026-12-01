@@ -27,6 +27,7 @@ namespace play {
 struct Thumb {
     int w = 0, h = 0;
     std::vector<uint32_t> px; // Picture's byte order
+
     bool empty() const { return px.empty(); }
 };
 
@@ -46,18 +47,25 @@ public:
 
     std::vector<uint32_t> children(uint32_t id) const {
         std::vector<uint32_t> out;
-        for (uint32_t m : ids())
-            if (const Moment* mo = find(m); mo && mo->parent == id && m != id) out.push_back(m);
+        for (uint32_t m : ids()) {
+            if (const Moment* mo = find(m); mo && mo->parent == id && m != id) {
+                out.push_back(m);
+            }
+        }
         return out;
     }
+
     // From the oldest moment kept down to `tip`.
     std::vector<uint32_t> line(uint32_t tip) const {
         std::vector<uint32_t> out;
         const size_t most = ids().size();
-        for (const Moment* m = find(tip); m && out.size() <= most; m = find(m->parent)) out.push_back(m->id);
+        for (const Moment* m = find(tip); m && out.size() <= most; m = find(m->parent)) {
+            out.push_back(m->id);
+        }
         std::reverse(out.begin(), out.end());
         return out;
     }
+
     // The newest moment with no children under `id` (itself when it has none).
     uint32_t newest_leaf(uint32_t id) const {
         uint32_t best = id;
@@ -66,7 +74,9 @@ public:
             const uint32_t at = todo.back();
             todo.pop_back();
             const auto kids = children(at);
-            if (kids.empty() && at > best) best = at;
+            if (kids.empty() && at > best) {
+                best = at;
+            }
             todo.insert(todo.end(), kids.begin(), kids.end());
         }
         return best;
@@ -85,11 +95,15 @@ public:
         auto it = moments.find(id);
         return it == moments.end() ? nullptr : &it->second;
     }
+
     std::vector<uint32_t> ids() const override {
         std::vector<uint32_t> out;
-        for (const auto& [id, m] : moments) out.push_back(id);
+        for (const auto& [id, m] : moments) {
+            out.push_back(id);
+        }
         return out;
     }
+
     double frame_rate() const override { return rate; }
 
     // False when the list does not parse or names no moment.
@@ -102,16 +116,23 @@ public:
         std::string line;
         while (std::getline(in, line)) {
             const size_t eq = line.find('=');
-            if (eq == std::string::npos) continue;
+            if (eq == std::string::npos) {
+                continue;
+            }
             const std::string key = line.substr(0, eq), value = line.substr(eq + 1);
-            if (key == "now") now = uint32_t(std::strtoul(value.c_str(), nullptr, 10));
-            else if (key == "rate") rate = std::max(1.0, std::atof(value.c_str()));
-            else if (key == "files") files = value;
-            else if (key.rfind("moment_", 0) == 0) {
+            if (key == "now") {
+                now = uint32_t(std::strtoul(value.c_str(), nullptr, 10));
+            } else if (key == "rate") {
+                rate = std::max(1.0, std::atof(value.c_str()));
+            } else if (key == "files") {
+                files = value;
+            } else if (key.rfind("moment_", 0) == 0) {
                 Moment m;
                 unsigned long long position = 0;
                 std::istringstream fields(value);
-                if (!(fields >> m.id >> m.parent >> position) || !m.id) continue;
+                if (!(fields >> m.id >> m.parent >> position) || !m.id) {
+                    continue;
+                }
                 m.position = position;
                 moments[m.id] = std::move(m);
             }
@@ -124,7 +145,9 @@ public:
                 const uint32_t id = read32(thumbs, at), w = read32(thumbs, at + 4), h = read32(thumbs, at + 8);
                 at += 12;
                 const size_t bytes = size_t(w) * h * 4;
-                if (w > 1024 || h > 1024 || at + bytes > thumbs.size()) break;
+                if (w > 1024 || h > 1024 || at + bytes > thumbs.size()) {
+                    break;
+                }
                 if (auto it = moments.find(id); it != moments.end() && w && h) {
                     it->second.thumb.w = int(w);
                     it->second.thumb.h = int(h);
@@ -147,15 +170,22 @@ struct ShownMoment {
     uint32_t id = 0;
     int screens = 0, w = 0, h = 0;
     std::vector<uint32_t> px; // screens * w * h
+
     bool parse(const std::vector<uint8_t>& b) {
-        if (b.size() < 20 || std::memcmp(b.data(), "RGRS", 4) != 0) return false;
+        if (b.size() < 20 || std::memcmp(b.data(), "RGRS", 4) != 0) {
+            return false;
+        }
         id = MomentList::read32(b, 4);
         screens = int(MomentList::read32(b, 8));
         w = int(MomentList::read32(b, 12));
         h = int(MomentList::read32(b, 16));
-        if (screens < 1 || screens > 2 || w <= 0 || h <= 0 || w > 2048 || h > 2048) return false;
+        if (screens < 1 || screens > 2 || w <= 0 || h <= 0 || w > 2048 || h > 2048) {
+            return false;
+        }
         const size_t n = size_t(screens) * w * h;
-        if (b.size() < 20 + n * 4) return false;
+        if (b.size() < 20 + n * 4) {
+            return false;
+        }
         px.resize(n);
         std::memcpy(px.data(), b.data() + 20, n * 4);
         return true;

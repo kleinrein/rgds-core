@@ -53,12 +53,8 @@ def _crypto():
     lib.md_new = api('EVP_MD_CTX_new', c.c_void_p, [])
     lib.md_free = api('EVP_MD_CTX_free', None, [c.c_void_p])
     lib.sign_init = api('EVP_DigestSignInit', c.c_int, [c.c_void_p, c.c_void_p, c.c_void_p, c.c_void_p, c.c_void_p])
-    lib.sign = api(
-        'EVP_DigestSign', c.c_int, [c.c_void_p, c.c_char_p, c.POINTER(c.c_size_t), c.c_char_p, c.c_size_t]
-    )
-    lib.verify_init = api(
-        'EVP_DigestVerifyInit', c.c_int, [c.c_void_p, c.c_void_p, c.c_void_p, c.c_void_p, c.c_void_p]
-    )
+    lib.sign = api('EVP_DigestSign', c.c_int, [c.c_void_p, c.c_char_p, c.POINTER(c.c_size_t), c.c_char_p, c.c_size_t])
+    lib.verify_init = api('EVP_DigestVerifyInit', c.c_int, [c.c_void_p, c.c_void_p, c.c_void_p, c.c_void_p, c.c_void_p])
     lib.verify = api('EVP_DigestVerify', c.c_int, [c.c_void_p, c.c_char_p, c.c_size_t, c.c_char_p, c.c_size_t])
     lib.ctx_new = api('EVP_PKEY_CTX_new', c.c_void_p, [c.c_void_p, c.c_void_p])
     lib.ctx_free = api('EVP_PKEY_CTX_free', None, [c.c_void_p])

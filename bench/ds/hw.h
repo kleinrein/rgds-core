@@ -17,7 +17,20 @@
 #define IF REG32(0x04000214)
 #define POWCNT1 REG16(0x04000304)
 #define VRAMCNT(bank) REG8(0x04000240 + (bank))
-enum { BANK_A, BANK_B, BANK_C, BANK_D, BANK_E, BANK_F, BANK_G, WRAMCNT_, BANK_H, BANK_I };
+
+enum {
+    BANK_A,
+    BANK_B,
+    BANK_C,
+    BANK_D,
+    BANK_E,
+    BANK_F,
+    BANK_G,
+    WRAMCNT_,
+    BANK_H,
+    BANK_I
+};
+
 #define LCDC_A ((volatile u16*)0x06800000)
 #define LCDC_B ((volatile u16*)0x06820000)
 #define LCDC_C ((volatile u16*)0x06840000)
@@ -71,6 +84,7 @@ enum { BANK_A, BANK_B, BANK_C, BANK_D, BANK_E, BANK_F, BANK_G, WRAMCNT_, BANK_H,
 #define FOG_COLOR REG32(0x04000358)
 #define FOG_OFFSET REG16(0x0400035C)
 #define ALPHA_TEST REG8(0x04000340)
+
 enum {
     MTX_MODE = 0x10,
     MTX_PUSH,
@@ -110,6 +124,7 @@ enum {
     GX_POS,
     GX_VEC
 };
+
 #define TRIS 0
 #define QUADS 1
 #define TRI_STRIP 2
@@ -129,16 +144,25 @@ enum {
 #define KEY_R 256
 #define KEY_L 512
 
-static inline u32 keys_down(void) { return ~KEYINPUT & 0x3FF; }
-static inline void irq_on(void) { __asm__ volatile("msr cpsr_c, #0x1F"); }
+static inline u32 keys_down(void) {
+    return ~KEYINPUT & 0x3FF;
+}
+
+static inline void irq_on(void) {
+    __asm__ volatile("msr cpsr_c, #0x1F");
+}
+
 /* Asleep until the VBlank interrupt, as games wait. A loop reading VCOUNT would be charged to the emulator: it runs every
  * instruction of it, since the idle-loop skip can't take a register the scheduler has to work out. */
 extern volatile u32 g_vblanks;
+
 static inline void wait_vblank(void) {
     const u32 seen = g_vblanks;
     DISPSTAT = (u16)(DISPSTAT | 1u << 3);
     IE |= 1;
     IME = 1;
     irq_on();
-    while (g_vblanks == seen) __asm__ volatile("mcr p15, 0, %0, c7, c0, 4" : : "r"(0));
+    while (g_vblanks == seen) {
+        __asm__ volatile("mcr p15, 0, %0, c7, c0, 4" : : "r"(0));
+    }
 }

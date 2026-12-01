@@ -12,9 +12,14 @@
 namespace play {
 
 struct PageSource {
-    enum Kind { Encoded, Pixels, Missing } kind = Missing; // a JPEG/PNG file's bytes; raw pixels to inflate; none
-    uint64_t offset = 0, length = 0;                       // where in the file
-    bool deflated = false;                                 // Pixels and zip entries: zlib (PDF) or raw deflate (zip)
+    enum Kind {
+        Encoded,
+        Pixels,
+        Missing
+    } kind = Missing; // a JPEG/PNG file's bytes; raw pixels to inflate; none
+
+    uint64_t offset = 0, length = 0; // where in the file
+    bool deflated = false;           // Pixels and zip entries: zlib (PDF) or raw deflate (zip)
     bool raw_deflate = false;
     uint64_t size = 0;                         // a zip entry's size once inflated
     int width = 0, height = 0, components = 0; // Pixels
@@ -27,6 +32,7 @@ struct PageSource {
 struct Pages {
     std::string path, error;
     std::vector<PageSource> pages;
+
     bool ok() const { return error.empty() && !pages.empty(); }
 };
 

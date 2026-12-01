@@ -27,7 +27,9 @@ public:
   ~InputLink();
   InputLink(const InputLink&) = delete;
   InputLink& operator=(const InputLink&) = delete;
+
   bool ok() const { return fd_ >= 0; }
+
   const std::string& error() const { return err_; }
 
   // Sender: frame n's input (n counts up from 0, one call per frame).
@@ -35,9 +37,11 @@ public:
   // Receiver: frame n's input, waiting for it (up to `give_up_ms`); false if it never came, or at once once the
   // sender has said it left. The wait is long: a player with the menu open sends nothing until they close it.
   bool get(u32 n, input::Frame& f, int give_up_ms = 15 * 60 * 1000);
+
   bool left() const { return bye_; }
 
   double wait_ms() const { return wait_ns_ / 1e6; }
+
   unsigned waits() const { return waits_; }
 
   static constexpr u32 kRepeat = 8;

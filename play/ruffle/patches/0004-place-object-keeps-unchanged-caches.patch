@@ -1,5 +1,5 @@
 diff --git a/core/src/display_object.rs b/core/src/display_object.rs
-index 24250068..617737ed 100644
+index 24250068..7c3b1d7a 100644
 --- a/core/src/display_object.rs
 +++ b/core/src/display_object.rs
 @@ -2553,18 +2553,26 @@ pub trait TDisplayObject<'gc>:
@@ -16,7 +16,7 @@ index 24250068..617737ed 100644
 -                    // we only want to inform ancestors to avoid unnecessary invalidations for tx/ty
 -                    parent.invalidate_cached_bitmap();
 +                let matrix: Matrix = matrix.into();
-+                if self.base().matrix() != matrix {
++                if self.base().matrix() != matrix || place_always() {
 +                    self.set_matrix(matrix);
 +                    if let Some(parent) = self.parent() {
 +                        // Self-transform changes are automatically handled,
@@ -29,7 +29,7 @@ index 24250068..617737ed 100644
 -                self.set_color_transform(*color_transform);
 -                if let Some(parent) = self.parent() {
 -                    parent.invalidate_cached_bitmap();
-+                if self.base().color_transform() != *color_transform {
++                if self.base().color_transform() != *color_transform || place_always() {
 +                    self.set_color_transform(*color_transform);
 +                    if let Some(parent) = self.parent() {
 +                        parent.invalidate_cached_bitmap();
@@ -37,3 +37,13 @@ index 24250068..617737ed 100644
                  }
              }
              if let Some(ratio) = place_object.ratio {
+@@ -3296,3 +3304,9 @@ impl<'gc> DisplayObjectWeak<'gc> {
+         }
+     }
+ }
++
++/// RG DS: `RGDS_FLASH_PLACE=always` invalidates on every placement again, as Ruffle did (measuring).
++fn place_always() -> bool {
++    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
++    *ON.get_or_init(|| std::env::var("RGDS_FLASH_PLACE").as_deref() == Ok("always"))
++}

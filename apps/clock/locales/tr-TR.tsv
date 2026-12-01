@@ -1,0 +1,301 @@
+# UTF-8 source	translation. One entry per line.
+AM	ÖÖ
+PM	ÖS
+in less than a minute	bir dakikadan kısa sürede
+in {0} days	{0} gün sonra
+in {0} h {1} min	{0} sa {1} dk sonra
+in {0} min	{0} dk sonra
+Same time as here	Buradakiyle aynı saat
+{0} h behind	{0} sa geride
+{0} h ahead	{0} sa ileride
+Once	Bir kez
+Every day	Her gün
+Weekdays	Hafta içi
+Weekends	Hafta sonu
+Tomorrow	Yarın
+Snoozed for 9 minutes	9 dakika ertelendi
+Eight cities is the most: remove one first	En fazla sekiz şehir: önce birini kaldırın
+{0} pinned	{0} sabitlendi
+Turn the dial to set a time	Süre ayarlamak için kadranı çevirin
+Pause and reset to set a new time	Yeni süre için duraklatıp sıfırlayın
+That is 99 laps: reset to start again	99 tur oldu: yeniden başlamak için sıfırlayın
+Rings	Çalacak:
+Twelve alarms is the most: delete one first	En fazla on iki alarm: önce birini silin
+Alarm set	Alarm kuruldu
+rings	çalacak:
+Alarm deleted	Alarm silindi
+Clock	Saat
+{day} {month} {year}	{day} {month} {year}
+Week {0}	{0}. hafta
+Pages	Sayfalar
+Sun overhead	Güneş tepede
+N	K
+S	G
+E	D
+W	B
+World clock	Dünya saati
+Pin a city from the list below	Aşağıdaki listeden bir şehir sabitleyin
+Daylight	Gündüz
+Twilight	Alacakaranlık
+Cities	Şehirler
+Region	Bölge
+Pin	Sabitle
+Timer	Zamanlayıcı
+Ends at	Bitiş
+Time's up	Süre doldu
+Ready	Hazır
+Turn the dial below	Aşağıdaki kadranı çevirin
+Turn	Çevir
+Min/Sec	Dk/sn
+Stopwatch	Kronometre
+Lap time	Tur süresi
+Laps land here	Turlar burada görünür
+Fastest	En hızlı
+Slowest	En yavaş
+Alarms	Alarmlar
+New alarm	Yeni alarm
+Edit alarm	Alarmı düzenle
+Next alarm	Sonraki alarm
+No alarms yet	Henüz alarm yok
+All alarms are off	Tüm alarmlar kapalı
+Snoozed	Ertelendi
+Leave it on screen: the handheld cannot wake from sleep yet.	Ekranda açık bırakın: cihaz henüz uykudan uyanamıyor.
+Alarms ring only while Clock is open.	Alarmlar yalnızca Saat açıkken çalar.
+Repeat	Tekrarla
+New	Yeni
+On/off	Aç/kapat
+Alarm	Alarm
+Snooze	Ertele
++1 minute	+1 dakika
+Your cities	Şehirleriniz
+Pin a city	Bir şehir sabitleyin
+No alarm set	Kurulu alarm yok
+Set one on the Alarms page	Alarmlar sayfasından kurun
+Timer ends at	Zamanlayıcı bitişi
+Timer paused	Zamanlayıcı duraklatıldı
+Stopwatch running	Kronometre çalışıyor
+No cities pinned yet	Henüz sabitlenmiş şehir yok
+Pick a region and tap + beside a city	Bir bölge seçip şehrin yanındaki +’ya dokunun
+Pick a region to pin more cities, up to eight	Daha fazla şehir sabitlemek için bölge seçin, en fazla sekiz
+Eight cities pinned: tap a check to remove one	Sekiz şehir sabitlendi: kaldırmak için bir onay işaretine dokunun
+seconds	saniye
+minutes	dakika
+Running	Çalışıyor
+{0} lap	{0} tur
+{0} laps	{0} tur
+fastest {0}	en hızlı {0}
+average {0}	ortalama {0}
+Add an alarm, then turn the dial to its time	Bir alarm ekleyin, sonra kadranı saatine çevirin
+hours	saat
+Minute	Dakika
+Hour	Saat
+{0} min	{0} dk
+World	Dünya
+Mon	Pzt
+Tue	Sal
+Wed	Çar
+Thu	Per
+Fri	Cum
+Sat	Cmt
+Sun	Paz
+Pinned	Sabitli
+America	Amerika
+Oceania	Okyanusya
+Same time	Aynı saat
+Coordinated Universal Time	Eşgüdümlü Evrensel Saat
+# Countries (zone.tab/iso3166.tab names), from the system locale data
+Afghanistan	Afganistan
+Albania	Arnavutluk
+Algeria	Cezayir
+Antarctica	Antarktika
+Antigua & Barbuda	Antigua ve Barbuda
+Argentina	Arjantin
+Armenia	Ermenistan
+Australia	Avustralya
+Austria	Avusturya
+Azerbaijan	Azerbaycan
+Bahamas	Bahamalar
+Bahrain	Bahreyn
+Bangladesh	Bangladeş
+Belgium	Belçika
+Bhutan	Butan
+Bolivia	Bolivya
+Bosnia & Herzegovina	Bosna-Hersek
+Botswana	Botsvana
+Bouvet Island	Bouvet Adası
+Brazil	Brezilya
+Britain (UK)	Birleşik Krallık
+British Indian Ocean Territory	Chagos Takımadaları
+Bulgaria	Bulgaristan
+Cambodia	Kamboçya
+Cameroon	Kamerun
+Canada	Kanada
+Cape Verde	Cabo Verde
+Caribbean NL	Karayip Hollandası
+Cayman Islands	Cayman Adaları
+Central African Rep.	Orta Afrika Cumhuriyeti
+Chad	Çad
+Chile	Şili
+China	Çin ana karası
+Christmas Island	Christmas Adası
+Cocos (Keeling) Islands	Cocos (Keeling) Adaları
+Colombia	Kolombiya
+Comoros	Komorlar
+Congo (Dem. Rep.)	Kongo - Kinşasa
+Congo (Rep.)	Kongo - Brazavil
+Cook Islands	Cook Adaları
+Costa Rica	Kosta Rika
+Croatia	Hırvatistan
+Cuba	Küba
+Cyprus	Kıbrıs
+Czech Republic	Çekya
+Denmark	Danimarka
+Djibouti	Cibuti
+Dominica	Dominika
+Dominican Republic	Dominik Cumhuriyeti
+East Timor	Timor-Leste
+Ecuador	Ekvador
+Egypt	Mısır
+Equatorial Guinea	Ekvator Ginesi
+Eritrea	Eritre
+Estonia	Estonya
+Eswatini (Swaziland)	Esvatini
+Ethiopia	Etiyopya
+Falkland Islands	Falkland Adaları
+Faroe Islands	Faroe Adaları
+Finland	Finlandiya
+France	Fransa
+French Guiana	Fransız Guyanası
+French Polynesia	Fransız Polinezyası
+French S. Terr.	Fransız Güney Toprakları
+Gambia	Gambiya
+Georgia	Gürcistan
+Germany	Almanya
+Ghana	Gana
+Gibraltar	Cebelitarık
+Greece	Yunanistan
+Greenland	Grönland
+Guinea	Gine
+Guinea-Bissau	Gine-Bissau
+Heard Island & McDonald Islands	Heard Adası ve McDonald Adaları
+Hungary	Macaristan
+Iceland	İzlanda
+India	Hindistan
+Indonesia	Endonezya
+Iran	İran
+Iraq	Irak
+Ireland	İrlanda
+Isle of Man	Man Adası
+Israel	İsrail
+Italy	İtalya
+Jamaica	Jamaika
+Japan	Japonya
+Jordan	Ürdün
+Kazakhstan	Kazakistan
+Korea (North)	Kuzey Kore
+Korea (South)	Güney Kore
+Kuwait	Kuveyt
+Kyrgyzstan	Kırgızistan
+Latvia	Letonya
+Lebanon	Lübnan
+Liberia	Liberya
+Lithuania	Litvanya
+Luxembourg	Lüksemburg
+Macau	Makao
+Madagascar	Madagaskar
+Malawi	Malavi
+Malaysia	Malezya
+Maldives	Maldivler
+Marshall Islands	Marshall Adaları
+Martinique	Martinik
+Mauritania	Moritanya
+Mexico	Meksika
+Micronesia	Mikronezya
+Monaco	Monako
+Mongolia	Moğolistan
+Montenegro	Karadağ
+Morocco	Fas
+Mozambique	Mozambik
+Namibia	Namibya
+Netherlands	Hollanda
+New Caledonia	Yeni Kaledonya
+New Zealand	Yeni Zelanda
+Nicaragua	Nikaragua
+Niger	Nijer
+Nigeria	Nijerya
+Norfolk Island	Norfolk Adası
+North Macedonia	Kuzey Makedonya
+Northern Mariana Islands	Kuzey Mariana Adaları
+Norway	Norveç
+Oman	Umman
+Palestine	Filistin Bölgeleri
+Papua New Guinea	Papua Yeni Gine
+Philippines	Filipinler
+Pitcairn	Pitcairn Adaları
+Poland	Polonya
+Portugal	Portekiz
+Puerto Rico	Porto Riko
+Qatar	Katar
+Romania	Romanya
+Russia	Rusya
+Rwanda	Ruanda
+Réunion	Reunion
+Samoa (American)	Amerikan Samoası
+Samoa (western)	Samoa
+Sao Tome & Principe	Sao Tome ve Principe
+Saudi Arabia	Suudi Arabistan
+Serbia	Sırbistan
+Seychelles	Seyşeller
+Singapore	Singapur
+Slovakia	Slovakya
+Slovenia	Slovenya
+Solomon Islands	Solomon Adaları
+Somalia	Somali
+South Africa	Güney Afrika
+South Georgia & the South Sandwich Islands	Güney Georgia ve Güney Sandwich Adaları
+South Korea	Güney Kore
+South Sudan	Güney Sudan
+Spain	İspanya
+St Barthelemy	Saint Barthelemy
+St Helena	Saint Helena
+St Kitts & Nevis	Saint Kitts ve Nevis
+St Lucia	Saint Lucia
+St Maarten (Dutch)	Sint Maarten
+St Martin (French)	Saint Martin
+St Pierre & Miquelon	Saint Pierre ve Miquelon
+St Vincent	Saint Vincent ve Grenadinler
+Suriname	Surinam
+Svalbard & Jan Mayen	Svalbard ve Jan Mayen
+Sweden	İsveç
+Switzerland	İsviçre
+Syria	Suriye
+Taiwan	Tayvan
+Tajikistan	Tacikistan
+Tanzania	Tanzanya
+Thailand	Tayland
+Trinidad & Tobago	Trinidad ve Tobago
+Tunisia	Tunus
+Turkey	Türkiye
+Turkmenistan	Türkmenistan
+Turks & Caicos Is	Turks ve Caicos Adaları
+US minor outlying islands	ABD Küçük Harici Adaları
+Ukraine	Ukrayna
+United Arab Emirates	Birleşik Arap Emirlikleri
+United Kingdom	Birleşik Krallık
+United States	Amerika Birleşik Devletleri
+Uzbekistan	Özbekistan
+Vatican City	Vatikan
+Virgin Islands (UK)	Britanya Virjin Adaları
+Virgin Islands (US)	ABD Virjin Adaları
+Wallis & Futuna	Wallis ve Futuna
+Western Sahara	Batı Sahra
+Zambia	Zambiya
+Zimbabwe	Zimbabve
+Åland Islands	Åland Adaları
+AM/PM	ÖÖ/ÖS
+Laps	Turlar
+Missed alarm {0}	Kaçırılan alarm {0}
+Nightstand	Komodin
+Tap to light up	Aydınlatmak için dokunun
+Timer ended at {0}	Zamanlayıcı {0} saatinde bitti
+{month} {day}, {year}	{month} {day}, {year}

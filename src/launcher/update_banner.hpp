@@ -4,21 +4,36 @@
 // Members of App in main.cpp; included once, right after the class.
 
 App::UpdateStage App::update_stage() {
-    if (kid_locked()) return UpdateStage::None; // it downloads as set, and only the owner is asked about it
-    if (o.game_menu) return UpdateStage::None;
+    if (kid_locked()) {
+        return UpdateStage::None; // it downloads as set, and only the owner is asked about it
+    }
+    if (o.game_menu) {
+        return UpdateStage::None;
+    }
     const std::string state = update_status["state"];
-    if (update_status["prepared"] == "1") return state == "restarting" ? UpdateStage::None : UpdateStage::Ready;
+    if (update_status["prepared"] == "1") {
+        return state == "restarting" ? UpdateStage::None : UpdateStage::Ready;
+    }
     const bool transfer = state == "downloading" || state == "verifying" || state == "staging";
-    if (transfer && worker > 0 && worker_action.rfind("device.update-", 0) == 0) return UpdateStage::Running;
-    if (state == "available") return UpdateStage::Offered;
-    if (update_status["offer"].empty()) return UpdateStage::None;
-    if (transfer || state == "cancelled" || state == "error" || state == "checking")
+    if (transfer && worker > 0 && worker_action.rfind("device.update-", 0) == 0) {
+        return UpdateStage::Running;
+    }
+    if (state == "available") {
+        return UpdateStage::Offered;
+    }
+    if (update_status["offer"].empty()) {
+        return UpdateStage::None;
+    }
+    if (transfer || state == "cancelled" || state == "error" || state == "checking") {
         return std::atoll(update_status["received"].c_str()) > 0 ? UpdateStage::Paused : UpdateStage::Offered;
+    }
     return UpdateStage::None;
 }
 
 void App::sparkle(SDL_Renderer* r, int cx, int cy, int size, Color ink, int alpha) {
-    if (size < 1 || alpha <= 0) return;
+    if (size < 1 || alpha <= 0) {
+        return;
+    }
     for (int d = 1; d <= size; d++) {
         const int a = alpha * (size + 1 - d) / (size + 1);
         blend_rect(r, cx - d, cy, 1, 1, ink, a);
@@ -53,7 +68,9 @@ void App::glints(SDL_Renderer* r, SDL_Rect box, int count, uint32_t seed, Uint32
     for (int i = 0; i < count; i++) {
         const uint32_t period = 700 + (uint32_t(i) * 173) % 480, clock = now + uint32_t(i) * 389;
         const double life = moving ? double(clock % period) / period : (i % 2 ? 0 : .5);
-        if (life <= 0) continue;
+        if (life <= 0) {
+            continue;
+        }
         const uint32_t h = glint_hash(seed * 977u + uint32_t(i) * 7919u + (moving ? clock / period : 0u) * 104729u);
         const double grow = std::sin(life * 3.14159265);
         sparkle(r, box.x + int(h % uint32_t(std::max(1, box.w))), box.y + int((h >> 12) % uint32_t(std::max(1, box.h))),
@@ -83,14 +100,17 @@ void App::glitter_bar(SDL_Renderer* r, int x, int y, int w, int h, double fracti
     round_rect(r, x, y, w, h, h / 2, "line");
     fill_round(r, x + 1, y + 1, w - 2, h - 2, (h - 2) / 2, floor);
     alpha_round(r, x + 5, y + 2, w - 10, 4, 2, shadow_colour(), dark ? 70 : 24);
-    for (int i = 1; i < 10; i++)
+    for (int i = 1; i < 10; i++) {
         fill_round(r, x + w * i / 10 - 1, y + h / 2 - 2, 3, 5, 1, blend(floor, theme.at("line"), dark ? 60 : 85));
+    }
     const int pad = 3, fx = x + pad, fy = y + pad, fh = h - 2 * pad, full = w - 2 * pad, radius = fh / 2;
     if (fraction > 0) {
         const int fw = std::clamp(int(std::lround(full * std::min(1.0, fraction))), fh, full);
         for (int row = 0; row < fh; row++) {
             const int in = round_inset(row, fh, radius);
-            if (fw - 2 * in <= 0) continue;
+            if (fw - 2 * in <= 0) {
+                continue;
+            }
             tint_rect(r, fx + in, fy + row, fw - 2 * in, 1,
                       row < fh / 2 ? blend(accent, white, std::max(0, 34 - row * 56 / fh))
                                    : blend(accent, black, (row - fh / 2) * 30 / fh));
@@ -118,20 +138,26 @@ void App::glitter_bar(SDL_Renderer* r, int x, int y, int w, int h, double fracti
             blend_rect(r, fx + in, fy + fh - 3, fw - 2 * in, 1, white, 45);
             blend_rect(r, fx + in, fy + fh - 1, fw - 2 * in, 1, black, 40);
         }
-        if (moving) light_sweep(r, fx, fy, fh, radius, fx + fw, double(now % 1600) / 1600, 60);
+        if (moving) {
+            light_sweep(r, fx, fy, fh, radius, fx + fw, double(now % 1600) / 1600, 60);
+        }
         if (fw < full) {
             alpha_round(r, fx + fw - 12, fy + 2, 10, fh - 4, std::min(5, (fh - 4) / 2), white, 90);
             s.SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
             glints(r, {fx + fw - 30, fy - 6, 38, fh + 12}, 5, 1, now, 6, moving);
             glints(r, {fx + 8, fy + 4, std::max(1, fw - 40), fh - 8}, 3, 2, now, 3, moving);
-        } else glints(r, {fx + 6, fy - 5, fw - 12, fh + 10}, 9, 3, now, 6, moving);
+        } else {
+            glints(r, {fx + 6, fy - 5, fw - 12, fh + 10}, 9, 3, now, 6, moving);
+        }
     }
     s.SetRenderDrawBlendMode(r, SDL_BLENDMODE_NONE);
 }
 
 void App::update_glyph(SDL_Renderer* r, int cx, int cy, int size, Color ink, bool ready) {
     const double f = size / 42.0;
-    auto v = [&](double n) { return int(std::lround(n * f)); };
+    auto v = [&](double n) {
+        return int(std::lround(n * f));
+    };
     if (ready) {
         const int weight = std::max(1, v(1.6));
         tint_colour(r, ink);
@@ -174,7 +200,9 @@ std::string App::update_action_name(UpdateStage stage) {
 
 void App::update_banner(SDL_Renderer* r, int y) {
     const auto stage = update_stage();
-    if (stage == UpdateStage::None) return;
+    if (stage == UpdateStage::None) {
+        return;
+    }
     const Uint32 now = s.GetTicks();
     const int frame = banner_frame(now);
     drawn_banner_frame = frame;
@@ -241,13 +269,18 @@ void App::update_card(SDL_Renderer* r, int y) {
     const int body = top + header;
     if (stage == UpdateStage::Offered) {
         std::string message = update_status["message"];
-        if (update_status["state"] != "error") message = "A new version is ready to download.";
+        if (update_status["state"] != "error") {
+            message = "A new version is ready to download.";
+        }
         wrapped(r, message, x + 28, body + 18, 20, w - 56, 2);
         label(r, "What's new", x + 28, body + 80, 14, "muted", w - 56);
         sunken_track(r, x + 20, body + 102, w - 40, 126, 12);
         const std::string notes = update_status["notes"];
-        if (notes.empty()) label(r, "No release notes yet.", x + 38, body + 116, 16, "muted", w - 76);
-        else raw_wrapped(r, notes, x + 38, body + 114, 16, w - 76, 4);
+        if (notes.empty()) {
+            label(r, "No release notes yet.", x + 38, body + 116, 16, "muted", w - 76);
+        } else {
+            raw_wrapped(r, notes, x + 38, body + 114, 16, w - 76, 4);
+        }
         hotkey_pill(r, x + (w - 300) / 2, body + 246, 300, 48, update_action_name(stage), KeyLook::Accent);
         return;
     }
@@ -256,9 +289,11 @@ void App::update_card(SDL_Renderer* r, int y) {
     const int current = stage == UpdateStage::Ready ? 3 : state == "staging" ? 2 : state == "verifying" ? 1 : 0;
     const std::array<const char*, 4> steps = {"Download", "Verify", "Prepare", "Install"};
     const int first = x + 86, span = (w - 172) / 3, dot = 24, row = body + 30;
-    for (int i = 0; i < 3; i++)
-        for (int dx = first + i * span + dot / 2 + 6; dx < first + (i + 1) * span - dot / 2 - 6; dx += 8)
+    for (int i = 0; i < 3; i++) {
+        for (int dx = first + i * span + dot / 2 + 6; dx < first + (i + 1) * span - dot / 2 - 6; dx += 8) {
             fill_round(r, dx, row - 2, 4, 4, 2, blend(theme.at("line"), accent, i < current ? 100 : 0));
+        }
+    }
     for (int i = 0; i < 4; i++) {
         const int cx = first + i * span;
         const bool done = i < current, lit = i == current;
@@ -275,8 +310,11 @@ void App::update_card(SDL_Renderer* r, int y) {
             round_rect(r, cx - dot / 2, row - dot / 2, dot, dot, dot / 2, "line");
             round_rect(r, cx - dot / 2 + 1, row - dot / 2 + 1, dot - 2, dot - 2, dot / 2 - 1, "slot");
         }
-        if (done) update_glyph(r, cx, row, dot, ink, true);
-        else if (lit) fill_round(r, cx - 4, row - 4, 8, 8, 4, ink);
+        if (done) {
+            update_glyph(r, cx, row, dot, ink, true);
+        } else if (lit) {
+            fill_round(r, cx - 4, row - 4, 8, 8, 4, ink);
+        }
         const std::string name = locale.text(steps[size_t(i)]);
         raw_label(r, name, cx - label_width(name, 14, false) / 2, row + 18, 14, lit ? "ink" : "muted", span);
     }
@@ -287,14 +325,20 @@ void App::update_card(SDL_Renderer* r, int y) {
     const std::string amount = current > 0 ? locale.text("Step " + std::to_string(current + 1) + " of 4")
                                : size > 0  ? megabytes(std::min(received, size)) + " / " + megabytes(size) + " MB"
                                            : "";
-    if (!amount.empty()) raw_label(r, amount, x + w - 28 - label_width(amount, 18, false), body + 92, 18, "muted", 300);
+    if (!amount.empty()) {
+        raw_label(r, amount, x + w - 28 - label_width(amount, 18, false), body + 92, 18, "muted", 300);
+    }
     glitter_bar(r, x + 24, body + 128, w - 48, 34, update_shown, now, moving && stage != UpdateStage::Paused);
     std::string message = update_status["message"];
-    if (stage == UpdateStage::Paused && state != "error") message = "Download paused. Retry to continue.";
+    if (stage == UpdateStage::Paused && state != "error") {
+        message = "Download paused. Retry to continue.";
+    }
     const std::string speed = update_speed();
     const int speed_width = speed.empty() ? 0 : label_width(speed, 16, false);
     wrapped(r, message, x + 28, body + 176, 18, w - 56 - (speed_width ? speed_width + 16 : 0), 2);
-    if (!speed.empty()) raw_label(r, speed, x + w - 28 - speed_width, body + 178, 16, "muted", speed_width + 2);
+    if (!speed.empty()) {
+        raw_label(r, speed, x + w - 28 - speed_width, body + 178, 16, "muted", speed_width + 2);
+    }
     if (stage == UpdateStage::Running) {
         // Reassurance where the key would be: what happens if the link drops, or that saves are safe.
         const std::string tip =
@@ -303,12 +347,16 @@ void App::update_card(SDL_Renderer* r, int y) {
         const int tw = std::min(w - 96, label_width(tip, 16, false)), tx = x + (w - tw - 30) / 2;
         ui_icon(r, SettingsIcon::Info, tx + 10, body + 270, 20, "accent");
         raw_label(r, tip, tx + 30, centred_label_y(tip, 16, body + 270), 16, "muted", tw);
-    } else hotkey_pill(r, x + (w - 300) / 2, body + 246, 300, 48, update_action_name(stage), KeyLook::Accent);
+    } else {
+        hotkey_pill(r, x + (w - 300) / 2, body + 246, 300, 48, update_action_name(stage), KeyLook::Accent);
+    }
 }
 
 bool App::update_now() {
     const auto stage = update_stage();
-    if (stage == UpdateStage::None) return false;
+    if (stage == UpdateStage::None) {
+        return false;
+    }
     if (settings.page != Page::Maintenance) {
         updates_return = settings.page == Page::Library ? Page::Library : Page::Settings;
         view_route = ViewTravel::Forward;
@@ -317,14 +365,17 @@ bool App::update_now() {
         settings.focus = 1;
         sound_intent(MenuCue::Open);
     }
-    if (stage == UpdateStage::Ready) confirm("update-apply", Page::Maintenance);
-    else if (stage == UpdateStage::Offered || stage == UpdateStage::Paused) {
+    if (stage == UpdateStage::Ready) {
+        confirm("update-apply", Page::Maintenance);
+    } else if (stage == UpdateStage::Offered || stage == UpdateStage::Paused) {
         start_worker("device.update-download");
         // Another task (an artwork scrape, a Wi-Fi scan) holds the worker: say so rather than wait silently.
         if (worker_action != "device.update-download") {
             notify("Finishing another task. Press Y again in a moment.");
             sound_intent(MenuCue::Error);
-        } else sound_intent(MenuCue::Confirm);
+        } else {
+            sound_intent(MenuCue::Confirm);
+        }
     }
     dirty = true;
     return true;
@@ -332,7 +383,9 @@ bool App::update_now() {
 
 void App::open_updates(Page from) {
     updates_return = from;
-    if (from != Page::System) settings.section = 9;
+    if (from != Page::System) {
+        settings.section = 9;
+    }
     settings.page = Page::Maintenance;
     // Land on the row that acts on an update when there is one.
     settings.focus = update_stage() == UpdateStage::None ? 0 : 1;
@@ -341,26 +394,38 @@ void App::open_updates(Page from) {
 
 void App::update_status_chip(SDL_Renderer* r, int y, int limit) {
     const auto stage = update_stage();
-    if (stage == UpdateStage::None) return;
+    if (stage == UpdateStage::None) {
+        return;
+    }
     const int x = artwork_busy() ? 248 : 226, cy = y + 24;
-    if (limit - x < 24) return;
+    if (limit - x < 24) {
+        return;
+    }
     const Color accent = theme.at("accent");
     alpha_round(r, x, cy - 9, 22, 22, 11, shadow_colour(), preferences.dark ? 60 : 26);
     glossy_pill(r, x, cy - 11, 22, 22, 11, accent);
     update_glyph(r, x + 11, cy, 22, tile_ink(accent), stage == UpdateStage::Ready);
     s.SetRenderDrawBlendMode(r, SDL_BLENDMODE_NONE);
-    if (stage != UpdateStage::Running && stage != UpdateStage::Paused) return;
+    if (stage != UpdateStage::Running && stage != UpdateStage::Paused) {
+        return;
+    }
     const std::string percent = std::to_string(int(update_shown * 100)) + "%";
     const int pw = label_width(percent, 16, false), tx = x + 30, track = std::min(64, limit - tx - pw - 8);
-    if (track < 24) return;
+    if (track < 24) {
+        return;
+    }
     sunken_track(r, tx, cy - 6, track, 12, 6);
     const int fill = std::clamp(int(std::lround((track - 4) * update_shown)), 0, track - 4);
-    if (fill >= 8) glossy_pill(r, tx + 2, cy - 4, fill, 8, 4, accent);
+    if (fill >= 8) {
+        glossy_pill(r, tx + 2, cy - 4, fill, 8, 4, accent);
+    }
     raw_label(r, percent, tx + track + 6, status_label_y(percent, 16, y), 16, "muted", pw + 2);
 }
 
 std::string App::update_badge() {
     const auto stage = update_stage();
-    if (stage == UpdateStage::Running) return std::to_string(int(update_shown * 100)) + "%";
+    if (stage == UpdateStage::Running) {
+        return std::to_string(int(update_shown * 100)) + "%";
+    }
     return stage == UpdateStage::None ? std::string() : update_version();
 }

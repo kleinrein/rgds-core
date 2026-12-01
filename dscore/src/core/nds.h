@@ -65,7 +65,9 @@ struct NDS {
   // before reset() onto SD/MMC port 0; changes sync back via dsi_sd.sync().
   io::SdCard dsi_sd;
   bool firmware_synthetic = false; // the firmware was generated, not dumped (set by load_bios)
+
   bool can_boot_firmware() const { return bios_native && !firmware_synthetic; }
+
   bool load_rom(const std::string& path);
   // A ROM already in memory (frontend's built-in loader cart); same identity
   // hash as the path form, so saves/states key the same way.
@@ -92,7 +94,14 @@ struct NDS {
   //
   // Written a field at a time so unrelated settings from a firmware dump
   // are preserved. User strings are UTF-8; firmware strings are UTF-16.
-  enum class UserField : u8 { Nickname, Message, Colour, BirthdayMonth, BirthdayDay, Language };
+  enum class UserField : u8 {
+    Nickname,
+    Message,
+    Colour,
+    BirthdayMonth,
+    BirthdayDay,
+    Language
+  };
   bool read_user_settings(bios::UserSettings& out) const;
   u32 user_settings_offset() const; // where the two settings copies live, or 0 if none
   bool write_user_settings(UserField field, const bios::UserSettings& in);
@@ -160,7 +169,9 @@ struct NDS {
   static constexpr u32 FW_PAGE = 256; // the flash's page, and the sidecar's granularity
   bool load_firmware_override(const std::string& path, std::string& err);
   bool save_firmware_override(const std::string& path, std::string& err);
+
   bool firmware_override_dirty() const { return fw_dirty_pages > 0; }
+
   void firmware_written(u32 offset); // called from the SPI page-write path
   // A generated firmware keeps only its Wi-Fi connection slots in the sidecar: the slot a Nintendo
   // WFC game signs in with holds its WFC user ID (the root of every friend code), written on the
@@ -222,6 +233,7 @@ struct NDS {
   // stays for the session; reset() keeps it. A DSi has no slot 2: the bus
   // ignores a device here while `dsi` is set.
   std::unique_ptr<slot2::Device> slot2;
+
   slot2::GameCart* gba_cart() const {
     return slot2 && slot2->kind() == slot2::Kind::Game ? static_cast<slot2::GameCart*>(slot2.get()) : nullptr;
   }
@@ -242,7 +254,10 @@ struct NDS {
   // relay (ZL/ZR byte at +4, nub as s16 at +6/+8, gyro words at +10).
   // Most games use Packed. The frontend reads it from the enabled code
   // (cheat::reads_extended_analog) unless pad.analog_layout says otherwise.
-  enum class AnalogLayout : u8 { Packed, Extended };
+  enum class AnalogLayout : u8 {
+    Packed,
+    Extended
+  };
   AnalogLayout analog_layout = AnalogLayout::Packed;
   // The enabled CPAD code is the "with Nub stick, ZL and ZR" variant: the
   // second word (nub + ZL/ZR) is live. Without it that word stays zero,

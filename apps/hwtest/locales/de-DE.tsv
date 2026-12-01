@@ -1,0 +1,189 @@
+# UTF-8 source	translation. One entry per line.
+{0} of {1}	{0} von {1}
+Every button works	Alle Tasten funktionieren
+Only the handheld's own pad reports {0}	Nur das eigene Steuerkreuz des Handhelds meldet {0}
+Every square responds	Jedes Feld reagiert
+Record something first	Nimm zuerst etwas auf
+No sound output: {0}	Keine Tonausgabe: {0}
+SDL cannot record here: {0}	SDL kann hier nicht aufnehmen: {0}
+no microphone	kein Mikrofon
+Recording	Aufnahme
+Could not save the report	Der Bericht konnte nicht gespeichert werden
+Report saved	Bericht gespeichert
+Starting over	Neustart
+All buttons work	Alle Tasten funktionieren
+No stick on	Kein Stick auf
+this computer	diesem Computer
+go round	einmal drehen
+keyboard	Tastatur
+Presses show here	Tastendrücke erscheinen hier
+first	erster
+Press every button on the list below	Drücke jede Taste aus der Liste unten
+Pages	Seiten
+Every button is listened to: tap a tab to leave	Jede Taste wird erfasst: Zum Verlassen einen Reiter antippen
+Stick round	Stick im Kreis
+L3 click	L3-Klick
+handheld only	nur am Handheld
+The system's keys (not waited for)	Die Tasten des Systems (nicht erforderlich)
+seen	erkannt
+Home closes this app, power sleeps, volume changes the level.	Home schließt die App, Ein/Aus: Ruhezustand, Lautstärke: Pegel.
+{0} of {1} squares	{0} von {1} Feldern
+{0} covered	{0} abgedeckt
+{0} reports/s	{0} Meldungen/s
+jitter {0} px	Zittern {0} px
+hold still for jitter	für Zittern still halten
+{0} / {1} fingers	{0} / {1} Finger
+Draw on the lower screen	Zeichne auf dem unteren Bildschirm
+Square test	Feldtest
+Paint every square	Male jedes Feld aus
+Slide a finger over the whole screen	Fahre mit einem Finger über den ganzen Bildschirm
+Draw here with one finger or more	Zeichne hier mit einem oder mehreren Fingern
+Squares	Felder
+Side by side: the two bars should stay in line	Nebeneinander: Die beiden Balken sollen auf einer Linie bleiben
+Over the hinge: no jump or pause in the gap	Über das Scharnier: kein Sprung, keine Pause in der Lücke
+X: other sweep   A, B or a tap: stop	X: anderer Durchlauf   A, B oder Tippen: stopp
+{0} on the lower screen	{0} auf dem unteren Bildschirm
+Look for pixels that stay dark or lit, and for bands in the ramps.	Achte auf Pixel, die dunkel oder hell bleiben, und auf Streifen in den Verläufen.
+Screen	Bildschirm
+Sync	Sync
+Sync test	Synchrontest
+across the hinge	über das Scharnier
+Show on	Anzeigen auf
+Sweep	Sweep
+Your recording	Deine Aufnahme
+1 kHz tone	1-kHz-Ton
+Play a tone below	Spiele unten einen Ton ab
+Each side alone, then a sweep	Jede Seite einzeln, dann ein Sweep
+Microphone	Mikrofon
+silence	Stille
+loudest {0} dB	lautester {0} dB
+off	aus
+Speak or blow while it listens	Sprich oder puste, während es zuhört
+Recording...	Aufnahme …
+No recording yet	Noch keine Aufnahme
+Play	Abspielen
+Recording: speak now	Aufnahme: jetzt sprechen
+Listening: speak, clap or blow	Hört zu: sprechen, klatschen oder pusten
+Playing: listen to each side	Wiedergabe: auf jede Seite hören
+Nothing is opened until you play or listen	Nichts wird geöffnet, bis du abspielst oder zuhörst
+Sound is free again	Der Ton ist wieder frei
+{0}% strength	{0} % Stärke
+Tap a pattern below to feel it	Tippe unten auf ein Muster, um es zu spüren
+Rumble {0}%	Vibration {0} %
+Felt through the motor at this strength, apart from the Menu haptics setting	Über den Motor in dieser Stärke spürbar, unabhängig von der Menü-Haptik
+No motor on this computer: the pattern is drawn, not felt	Kein Motor an diesem Computer: Das Muster wird gezeichnet, nicht gespürt
+Held rumble, as games use it	Dauervibration, wie Spiele sie nutzen
+Not on this computer	Nicht an diesem Computer
+No power supplies under {0}	Keine Stromversorgungen unter {0}
+No battery among the power supplies	Kein Akku unter den Stromversorgungen
+Not reported	Nicht gemeldet
+Chart above	Diagramm oben
+Power supplies	Stromversorgungen
+connected	verbunden
+not connected	nicht verbunden
+Lid	Deckel
+{0} problem	{0} Problem
+{0} problems	{0} Probleme
+{0} of {1} work	{0} von {1} funktionieren
+Change	Ändern
+Save report	Bericht speichern
+saved	gespeichert
+Buttons	Tasten
+Screens	Displays
+Sound	Audio
+Rumble	Vibration
+Report	Bericht
+Buttons & stick	Tasten & Stick
+Sound & microphone	Audio & Mikrofon
+Battery & lid	Akku & Deckel
+Black	Schwarz
+Grey 50%	Grau 50 %
+Grey steps	Graustufen
+Smooth ramp	Weicher Verlauf
+Colour ramps	Farbverläufe
+Checker 1 pixel	Schachbrett 1 Pixel
+Checker 16	Schachbrett 16
+Top	Oben
+Bottom	Unten
+Record 3 s	3 s aufnehmen
+Play back	Wiedergeben
+Listen	Zuhören
+then play back	dann wiedergeben
+louder	lauter
+live meter	Live-Pegel
+Not checked	Nicht geprüft
+Works	Funktioniert
+Problem	Problem
+Up	Hoch
+Down	Runter
+Stick	Stick
+Position	Position
+Reach	Reichweite
+Roundness error	Rundheitsfehler
+Rests off centre	Ruhelage außermittig
+Buttons from	Tasten von
+Power button	Ein/Aus
+Volume +	Lautstärke +
+Volume -	Lautstärke -
+Current	Strom
+Power	Leistung
+Temperature	Temperatur
+Charge	Ladung
+Handled by the system	Vom System gesteuert
+Closing it puts the handheld to sleep	Zuklappen versetzt das Handheld in den Ruhezustand
+Not readable	Nicht lesbar
+Closed	Geschlossen
+Open	Offen
+Unfavourite	Favorit weg
+Mains	Netzteil
+Wireless	Kabellos
+Discharging	Entlädt
+Not charging	Lädt nicht
+Full	Voll
+Unknown	Unbekannt
+{0} of {1} ticked	{0} von {1} abgehakt
+stick reach {0}	Stick-Reichweite {0}
+{0} of {1} patterns shown	{0} von {1} Mustern gezeigt
+left	links
+right	rechts
+sweep	Sweep
+Nothing played yet	Noch nichts abgespielt
+Played {0}	Abgespielt: {0}
+Not listened to yet	Noch nicht zugehört
+Loudest {0} dB	Am lautesten {0} dB
+heard sound	Ton erkannt
+nearly silent	fast still
+{0} played	{0} abgespielt
+No microphone	Kein Mikrofon
+Battery found, no charge reading	Akku gefunden, kein Ladestand
+Closing it puts the handheld to sleep; the system handles it	Zuklappen versetzt das Handheld in den Ruhezustand; das System kümmert sich darum
+Draw on either screen	Zeichne auf einem der Bildschirme
+Every square on the top screen responds	Jedes Feld auf dem oberen Bildschirm reagiert
+Headphones plugged in: the sound goes to them	Kopfhörer eingesteckt: der Ton geht dorthin
+Headphones: not plugged in	Kopfhörer: nicht eingesteckt
+Headphones: the jack cannot be read	Kopfhörer: die Buchse lässt sich nicht lesen
+Hear nothing? Turn the volume up with Volume +.	Nichts zu hören? Lauter stellen mit Lautstärke +.
+Listening stopped after 30 s	Zuhören nach 30 s beendet
+Lower screen done	Unterer Bildschirm fertig
+No jack switch found	Kein Buchsenschalter gefunden
+Not tested here	Hier nicht getestet
+Not tried yet	Noch nicht ausprobiert
+Now the lower screen	Jetzt der untere Bildschirm
+Now the top screen	Jetzt der obere Bildschirm
+Open the Battery page	Öffne die Seite Akku
+Paint every square here too	Male auch hier jedes Feld aus
+Plug headphones in once	Stecke einmal Kopfhörer ein
+Plugged in and out	Ein- und ausgesteckt
+Press again	Noch einmal drücken
+R3 click	R3-Klick
+Right stick round	Rechter Stick im Kreis
+Saved to {0}	Gespeichert unter {0}
+Seen plugged in, not out yet	Eingesteckt gesehen, noch nicht ausgesteckt
+This screen is a touchscreen as well	Auch dieser Bildschirm ist ein Touchscreen
+Top screen done	Oberer Bildschirm fertig
+Top screen: {0} covered	Oberer Bildschirm: {0} abgedeckt
+both	beide
+clears every result	löscht alle Ergebnisse
+right stick reach {0}	Reichweite rechter Stick {0}
+top {0} of {1}	oben {0} von {1}
+{0}% charged	{0} % geladen

@@ -87,7 +87,8 @@ class GapClosureUiTests(unittest.TestCase):
         self.assertEqual(r['picker_title'], 'Delete slot 1?')
 
     def test_ds_language_and_real_microphone_persist(self):
-        r = self.run_ui(['X'] + ['Down'] * 7 + ['A', 'Down', 'Down', 'A', 'Down', 'Down', 'A'])
+        # The DS language picker: Default (the profile's), Japanese, English, French, German.
+        r = self.run_ui(['X'] + ['Down'] * 7 + ['A', 'Down', 'Down', 'A'] + ['Down'] * 4 + ['A'])
         self.assertEqual(read_fields(self.game / 'ds-input.ini')['language'], '3')
         self.assertEqual(r['page'], 31)
 

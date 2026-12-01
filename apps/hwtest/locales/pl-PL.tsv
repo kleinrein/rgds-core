@@ -1,0 +1,189 @@
+# UTF-8 source	translation. One entry per line.
+{0} of {1}	{0} z {1}
+Every button works	Wszystkie przyciski działają
+Only the handheld's own pad reports {0}	Tylko wbudowany pad konsoli zgłasza {0}
+Every square responds	Każde pole reaguje
+Record something first	Najpierw coś nagraj
+No sound output: {0}	Brak wyjścia dźwięku: {0}
+SDL cannot record here: {0}	SDL nie może tu nagrywać: {0}
+no microphone	brak mikrofonu
+Recording	Nagrywanie
+Could not save the report	Nie udało się zapisać raportu
+Report saved	Raport zapisany
+Starting over	Zaczynamy od nowa
+All buttons work	Wszystkie przyciski działają
+No stick on	Brak drążka na
+this computer	tym komputerze
+go round	obróć w koło
+keyboard	klawiatura
+Presses show here	Tu pojawią się naciśnięcia
+first	pierwsze
+Press every button on the list below	Naciśnij każdy przycisk z listy poniżej
+Pages	Strony
+Every button is listened to: tap a tab to leave	Nasłuchiwane są wszystkie przyciski: dotknij karty, by wyjść
+Stick round	Drążek w koło
+L3 click	Kliknięcie L3
+handheld only	tylko na konsoli
+The system's keys (not waited for)	Klawisze systemu (nie są wymagane)
+seen	wykryto
+Home closes this app, power sleeps, volume changes the level.	Home zamyka aplikację, zasilanie usypia, głośność zmienia poziom.
+{0} of {1} squares	{0} z {1} pól
+{0} covered	{0} pokryte
+{0} reports/s	{0} odczytów/s
+jitter {0} px	drżenie {0} px
+hold still for jitter	przytrzymaj nieruchomo, by zmierzyć drżenie
+{0} / {1} fingers	Palce: {0} / {1}
+Draw on the lower screen	Rysuj na dolnym ekranie
+Square test	Test pól
+Paint every square	Zamaluj każde pole
+Slide a finger over the whole screen	Przesuń palcem po całym ekranie
+Draw here with one finger or more	Rysuj tu jednym lub kilkoma palcami
+Squares	Pola
+Side by side: the two bars should stay in line	Obok siebie: oba paski powinny iść równo
+Over the hinge: no jump or pause in the gap	Przez zawias: bez skoku i pauzy w szczelinie
+X: other sweep   A, B or a tap: stop	X: inny przebieg   A, B lub dotknięcie: stop
+{0} on the lower screen	{0} na dolnym ekranie
+Look for pixels that stay dark or lit, and for bands in the ramps.	Szukaj pikseli, które zostają ciemne lub jasne, i pasów w gradientach.
+Screen	Ekran
+Sync	Synchr.
+Sync test	Test synchronizacji
+across the hinge	przez zawias
+Show on	Pokaż na
+Sweep	Przemiatanie
+Your recording	Twoje nagranie
+1 kHz tone	Ton 1 kHz
+Play a tone below	Odtwórz ton poniżej
+Each side alone, then a sweep	Każda strona osobno, potem przemiatanie
+Microphone	Mikrofon
+silence	cisza
+loudest {0} dB	najgłośniej {0} dB
+off	wył.
+Speak or blow while it listens	Mów lub dmuchaj podczas nasłuchu
+Recording...	Nagrywanie…
+No recording yet	Jeszcze brak nagrania
+Play	Odtwórz
+Recording: speak now	Nagrywanie: mów teraz
+Listening: speak, clap or blow	Nasłuch: mów, klaszcz lub dmuchaj
+Playing: listen to each side	Odtwarzanie: posłuchaj każdej strony
+Nothing is opened until you play or listen	Nic nie jest otwierane, dopóki nie odtworzysz lub nie posłuchasz
+Sound is free again	Dźwięk jest znów wolny
+{0}% strength	Siła {0}%
+Tap a pattern below to feel it	Dotknij wzoru poniżej, by go poczuć
+Rumble {0}%	Wibracje {0}%
+Felt through the motor at this strength, apart from the Menu haptics setting	Czuć przez silnik z tą siłą, niezależnie od ustawienia haptyki menu
+No motor on this computer: the pattern is drawn, not felt	Brak silnika w tym komputerze: wzór jest rysowany, nie odczuwalny
+Held rumble, as games use it	Ciągłe wibracje, jak w grach
+Not on this computer	Nie na tym komputerze
+No power supplies under {0}	Brak zasilaczy w {0}
+No battery among the power supplies	Wśród zasilaczy nie ma baterii
+Not reported	Brak danych
+Chart above	Wykres powyżej
+Power supplies	Zasilacze
+connected	podłączony
+not connected	niepodłączony
+Lid	Klapka
+{0} problem	Problemy: {0}
+{0} problems	Problemy: {0}
+{0} of {1} work	Działa {0} z {1}
+Change	Zmień
+Save report	Zapisz raport
+saved	zapisano
+Buttons	Przyciski
+Screens	Ekrany
+Sound	Dźwięk
+Rumble	Wibracje
+Report	Raport
+Buttons & stick	Przyciski i drążek
+Sound & microphone	Dźwięk i mikrofon
+Battery & lid	Bateria i klapka
+Black	Czarny
+Grey 50%	Szary 50%
+Grey steps	Stopnie szarości
+Smooth ramp	Płynny gradient
+Colour ramps	Gradienty kolorów
+Checker 1 pixel	Szachownica 1 piksel
+Checker 16	Szachownica 16
+Top	Górny
+Bottom	Dolny
+Record 3 s	Nagraj 3 s
+Play back	Odtwórz
+Listen	Słuchaj
+then play back	potem odtwórz
+louder	głośniej
+live meter	miernik na żywo
+Not checked	Niesprawdzone
+Works	Działa
+Problem	Problem
+Up	Góra
+Down	Dół
+Stick	Drążek
+Position	Pozycja
+Reach	Zasięg
+Roundness error	Błąd okrągłości
+Rests off centre	Spoczynek poza środkiem
+Buttons from	Przyciski z
+Power button	Zasilanie
+Volume +	Głośność +
+Volume -	Głośność -
+Current	Prąd
+Power	Moc
+Temperature	Temperatura
+Charge	Naładowanie
+Handled by the system	Obsługiwane przez system
+Closing it puts the handheld to sleep	Zamknięcie usypia konsolę
+Not readable	Nieczytelne
+Closed	Zamknięta
+Open	Otwarta
+Unfavourite	Usuń ulubione
+Mains	Sieć
+Wireless	Bezprzewodowe
+Discharging	Rozładowywanie
+Not charging	Nie ładuje
+Full	Pełna
+Unknown	Nieznany
+{0} of {1} ticked	Zaznaczono {0} z {1}
+stick reach {0}	zasięg drążka {0}
+{0} of {1} patterns shown	Pokazano {0} z {1} wzorów
+left	lewy
+right	prawy
+sweep	przemiatanie
+Nothing played yet	Jeszcze nic nie odtworzono
+Played {0}	Odtworzono: {0}
+Not listened to yet	Jeszcze nie słuchano
+Loudest {0} dB	Najgłośniej {0} dB
+heard sound	wykryto dźwięk
+nearly silent	prawie cisza
+{0} played	Odtworzono: {0}
+No microphone	Brak mikrofonu
+Battery found, no charge reading	Bateria znaleziona, brak odczytu naładowania
+Closing it puts the handheld to sleep; the system handles it	Zamknięcie usypia konsolę; zajmuje się tym system
+Draw on either screen	Rysuj na dowolnym ekranie
+Every square on the top screen responds	Każde pole górnego ekranu reaguje
+Headphones plugged in: the sound goes to them	Słuchawki podłączone: dźwięk idzie do nich
+Headphones: not plugged in	Słuchawki: niepodłączone
+Headphones: the jack cannot be read	Słuchawki: nie można odczytać gniazda
+Hear nothing? Turn the volume up with Volume +.	Nic nie słychać? Podgłośnij przyciskiem Głośność +.
+Listening stopped after 30 s	Słuchanie zatrzymane po 30 s
+Lower screen done	Dolny ekran gotowy
+No jack switch found	Nie znaleziono czujnika gniazda
+Not tested here	Nie testowane tutaj
+Not tried yet	Jeszcze nie sprawdzone
+Now the lower screen	Teraz dolny ekran
+Now the top screen	Teraz górny ekran
+Open the Battery page	Otwórz stronę Bateria
+Paint every square here too	Zamaluj tu też każde pole
+Plug headphones in once	Podłącz raz słuchawki
+Plugged in and out	Podłączone i odłączone
+Press again	Naciśnij jeszcze raz
+R3 click	Kliknięcie R3
+Right stick round	Prawy drążek w koło
+Saved to {0}	Zapisano w {0}
+Seen plugged in, not out yet	Podłączenie widziane, odłączenie jeszcze nie
+This screen is a touchscreen as well	Ten ekran też jest dotykowy
+Top screen done	Górny ekran gotowy
+Top screen: {0} covered	Górny ekran: pokryto {0}
+both	oba
+clears every result	usuwa wszystkie wyniki
+right stick reach {0}	zasięg prawego drążka {0}
+top {0} of {1}	górny {0} z {1}
+{0}% charged	{0}% naładowania

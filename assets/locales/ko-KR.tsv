@@ -1,4 +1,80 @@
 # UTF-8 source\ttranslation. One entry per line.	
+and 1 more	외 1개
+and {0} more	외 {0}개
+There are too many copies of {0} already.	{0}의 사본이 이미 너무 많습니다.
+Not enough room: {0} more is needed.	공간이 부족합니다: {0} 더 필요합니다.
+A game from {0} is in your library	{0}님이 보낸 게임이 라이브러리에 있습니다
+Games from {0} are in your library	{0}님이 보낸 게임이 라이브러리에 있습니다
+Videos from {0} are in your videos	{0}님이 보낸 동영상이 동영상에 있습니다
+Books from {0} are in your books	{0}님이 보낸 책이 책에 있습니다
+{0} wants to send you something	{0}님이 무언가를 보내려고 합니다
+Music from {0} is in your music	{0}님이 보낸 음악이 음악에 있습니다
+Everything from {0} has arrived	{0}님이 보낸 항목이 모두 도착했습니다
+Others nearby see you as {0}	주변 사람에게 {0}(으)로 보입니다
+Waiting for {0} to accept	{0}님의 수락을 기다리는 중
+Making a link with {0}…	{0}님과 연결하는 중…
+{0} were there already	{0}개는 이미 있었음
+{0} went out of reach.	{0}님이 범위를 벗어났습니다.
+{0} is busy right now	{0}은(는) 지금 사용 중입니다
+{0} wants to send you	{0}님이 보내려고 합니다
+Making a link to {0}…	{0}님과 연결하는 중…
+{0} handhelds nearby	주변 기기 {0}대
+{0} stopped sending.	{0}님이 보내기를 중단했습니다.
+{0} did not connect.	{0}님이 연결하지 않았습니다.
+Could not reach {0}.	{0}님에게 연결할 수 없습니다.
+{0} said no thanks.	{0}님이 거절했습니다.
+{0} did not answer.	{0}님이 응답하지 않았습니다.
+Sent to {0}	{0}에게 보냈습니다
+{0} videos	동영상 {0}개
+{0} books	책 {0}권
+From {0}	{0}에게서
+Took {0}	걸린 시간 {0}
+To {0}	{0}에게
+Turn it on to send and receive games. No Wi-Fi network needed.	켜면 게임을 주고받을 수 있습니다. Wi-Fi 네트워크는 필요 없습니다.
+Those games are for a system this handheld does not know.	이 기기가 모르는 시스템의 게임입니다.
+Ask your friend to open Beam in their Control Center.	친구에게 제어 센터에서 Beam을 열어 달라고 하세요.
+The link dropped. Send again to go on from here.	연결이 끊어졌습니다. 다시 보내면 여기서부터 이어집니다.
+The two handhelds could not reach each other.	두 기기가 서로 연결하지 못했습니다.
+The Wi-Fi radio is busy with something else.	Wi-Fi가 다른 작업에 사용 중입니다.
+The other handheld could not keep the games.	상대 기기에 게임을 저장하지 못했습니다.
+Stopped. Send again to go on from here.	중지됨. 다시 보내면 여기서부터 이어집니다.
+Send games and more to an RG DS nearby	근처 RG DS로 게임 등을 보내기
+The other handheld did not connect.	상대 기기가 연결하지 않았습니다.
+Could not reach the other handheld.	상대 기기에 연결할 수 없습니다.
+This handheld has no music folder	이 기기에는 음악 폴더가 없습니다
+The Wi-Fi radio did not start.	Wi-Fi를 시작하지 못했습니다.
+Pick something to send first.	먼저 보낼 항목을 고르세요.
+No games in the library yet	라이브러리에 아직 게임이 없습니다
+Could not read those games.	해당 게임을 읽을 수 없습니다.
+The card is not keeping up.	카드가 따라가지 못하고 있습니다.
+They already had all of it	이미 모두 있었습니다
+Bluetooth did not start.	Bluetooth를 시작하지 못했습니다.
+They went out of reach.	상대가 범위를 벗어났습니다.
+They said no thanks.	상대가 거절했습니다.
+They did not answer.	상대가 응답하지 않았습니다.
+Beam did not start.	Beam을 시작할 수 없습니다.
+1 was there already	1개는 이미 있었음
+About a minute left	약 1분 남음
+A few seconds left	몇 초 남음
+Pick what to send	보낼 항목을 고르세요
+That did not work	실패했습니다
+Nothing to send.	보낼 항목이 없습니다.
+Took a moment	눈 깜짝할 새
+Beam is off	Beam이 꺼져 있음
+Right here	바로 옆
+No thanks	괜찮아요
+Waiting…	기다리는 중…
+Looking…	찾는 중…
+Stopped	중지됨
+1 album	앨범 1개
+1 video	동영상 1개
+Accept	받기
+1 game	게임 1개
+1 book	책 1권
+1 song	1곡
+Beam	Beam
+Busy	사용 중
+OK	확인
 1 day	1일
 1 person nearby	주변에 1명
 1 player	1명
@@ -489,6 +565,7 @@ Health	체력
 Heart containers	하트 그릇
 Heart pieces	하트 조각
 Hearts	하트
+Magic	마력
 High contrast	고대비
 History starts with your next game	다음 게임부터 기록이 시작됩니다
 Hold	길게 누르기
@@ -849,6 +926,9 @@ ROUNDED FONT UNAVAILABLE	둥근 글꼴을 쓸 수 없습니다
 Route	경로
 Rumble Pak games on DS, rumble cartridges on Game Boy and Game Boy Advance.	DS의 럼블 팩 게임, Game Boy와 Game Boy Advance의 진동 카트리지.
 Rumble strength	진동 강도
+Button presses	버튼 누름
+Buttons and touch both tap back. Turn this off to feel touch only.	버튼과 터치 모두 진동으로 응답합니다. 끄면 터치에만 진동합니다.
+Only touch taps back. Buttons, the stick and the D-pad stay still.	터치에만 진동합니다. 버튼, 스틱, 방향 패드는 진동하지 않습니다.
 Rupees	루피
 Sa	토
 Save	저장
@@ -1245,14 +1325,14 @@ zFast + NDS Color	zFast + NDS Color
 {0} days ago	{0}일 전
 {0} found. Choose Done to go to your library.	{0} 찾았습니다. '완료'를 선택하면 라이브러리로 갑니다.
 {0} frames	{0}프레임
+{0} matching game	일치하는 게임 {0}개
 {0} game	게임 {0}개
+{0} matching games	일치하는 게임 {0}개
 {0} games	게임 {0}개
 {0} joined	{0} 님이 들어왔습니다
 {0} left	{0} 님이 나갔습니다
 {0} match	결과 {0}개
 {0} matches	결과 {0}개
-{0} matching game	일치하는 게임 {0}개
-{0} matching games	일치하는 게임 {0}개
 {0} people nearby	주변에 {0}명
 {0} players	{0}명
 {0} settings	{0} 설정
@@ -1605,11 +1685,11 @@ Search cheats	치트 검색
 Type a cheat name…	치트 이름 입력…
 {0} cheat on	치트 {0}개 켜짐
 {0} cheats on	치트 {0}개 켜짐
+{0} matching cheat	일치하는 치트 {0}개
 {0} cheat	치트 {0}개
+{0} matching cheats	일치하는 치트 {0}개
 {0} cheats	치트 {0}개
 {0} on	{0}개 켜짐
-{0} matching cheat	일치하는 치트 {0}개
-{0} matching cheats	일치하는 치트 {0}개
 Press a button or direction. Anbernic / Escape cancels.	버튼이나 방향을 누르세요. Anbernic / Escape로 취소합니다.
 More…	더 보기…
 Reading your library…	라이브러리를 읽는 중…
@@ -1662,7 +1742,9 @@ RetroAchievements	RetroAchievements
 Account	계정
 RetroAchievements account	RetroAchievements 계정
 Achievements	업적
+{0} more achievements	업적 {0}개 더
 {0} achievements	업적 {0}
+{0} resume points	이어하기 지점 {0}개
 {0} points	{0}점
 1 point	1점
 Unlocked {0}	{0} 달성
@@ -1867,7 +1949,6 @@ Keep the handheld on until this is done.	끝날 때까지 기기를 켜 두세�
 {0} save	저장 데이터 {0}개
 {0} saves	저장 데이터 {0}개
 {0} resume point	이어하기 지점 {0}개
-{0} resume points	이어하기 지점 {0}개
 {0} hours of play time	플레이 시간 {0}시간
 {0} favourite	즐겨찾기 {0}개
 {0} favourites	즐겨찾기 {0}개
@@ -1886,18 +1967,7 @@ Not now	나중에
 Something could not be read or written. The old card was only read: try again.	읽거나 쓸 수 없는 항목이 있습니다. 예전 카드는 읽기만 했습니다. 다시 시도하세요.
 Coming from the stock system?	기본 시스템에서 오셨나요?
 Your saves can come with you.	저장 데이터를 가져올 수 있습니다.
-Snake	뱀 게임
-Press A or a direction to start	A 또는 방향키를 눌러 시작
-Press A to carry on	A를 눌러 계속
-You win!	승리!
-New best!	최고 기록!
-Game over	게임 오버
 Best	최고
-Play again	다시 하기
-With walls	벽 있음
-Classic screen	클래식 화면
-Walls	벽
-Swipe on either screen to steer	아무 화면이나 밀어서 조종
 Slower	느리게
 Faster	빠르게
 Pause	일시정지
@@ -1916,7 +1986,6 @@ Played for {0}	{0} 플레이
 {0} photos	사진 {0}장
 First time playing	첫 플레이
 First time since {0}	{0} 이후 처음
-{0} more achievements	업적 {0}개 더
 Earlier today	오늘 아까
 Where you left off	마지막으로 멈춘 곳
 Away for {0}	{0} 만에
@@ -2032,6 +2101,7 @@ Text	텍스트
 Save data	저장 데이터
 File	파일
 {0} file	{0} 파일
+{0} GB free	{0}GB 남음
 {0} free	{0} 남음
 Sort by	정렬 기준
 Could not open it	열 수 없습니다
@@ -2164,3 +2234,90 @@ on Home	홈 화면
 Someone is in PictoChat Room {0}	PictoChat 방 {0}에 누군가 있습니다
 1 friend here	여기에 친구 1명
 {0} friends here	여기에 친구 {0}명
+A short buzz for buttons and taps.	버튼과 터치에 짧게 진동합니다.
+Details	자세히
+Everything else, in Settings.	그 밖의 모든 것은 설정에서.
+Friends' handhelds on the same Wi-Fi see you here.	같은 Wi-Fi의 친구 기기가 여기서 나를 봅니다.
+How bright both screens are.	두 화면의 밝기.
+Menu sounds and menu music.	메뉴 효과음과 메뉴 음악.
+Reach the card's files from a computer on this Wi-Fi.	이 Wi-Fi의 컴퓨터에서 카드 파일을 엽니다.
+Save both screens to the Album.	두 화면을 앨범에 저장합니다.
+Silence every sound at once.	모든 소리를 한 번에 끕니다.
+Switch between the light and the dark look.	밝은 모양과 어두운 모양을 전환합니다.
+Tap the speaker to mute.	스피커를 탭하면 음소거됩니다.
+Turn Wi-Fi and Bluetooth off together.	Wi-Fi와 블루투스를 함께 끕니다.
+What is playing. Tap the card to open Music.	재생 중인 곡. 카드를 탭하면 음악이 열립니다.
+Looking for another RG DS on this Wi-Fi…	이 Wi-Fi에서 다른 RG DS를 찾는 중…
+Join a Wi-Fi network first: both handhelds need to be on the same one.	먼저 Wi-Fi에 연결하세요. 두 기기가 같은 네트워크에 있어야 합니다.
+{0} wants to be friends	{0} 님이 친구가 되고 싶어 합니다
+Befriend	친구 맺기
+Yes, both show {0}	예, 둘 다 {0}
+{0} needs to say yes too	{0} 님도 수락해야 합니다
+No other RG DS has answered yet. It needs to be awake, on the same Wi-Fi, with Nearby on: press Befriend there too.	아직 다른 RG DS가 응답하지 않았습니다. 그 기기가 켜져 있고 같은 Wi-Fi에 있으며 주변 기능이 켜져 있어야 합니다. 그 기기에서도 친구 맺기를 누르세요.
+More than one handheld is befriending at once. Try again with just the two of you.	두 대 이상의 기기가 동시에 친구를 맺으려고 합니다. 두 대만 다시 시도하세요.
+The other handheld did not say yes in time.	다른 기기가 시간 안에 수락하지 않았습니다.
+No other RG DS answered. It needs to be awake, on the same Wi-Fi, with Nearby on.	다른 RG DS가 응답하지 않았습니다. 그 기기가 켜져 있고 같은 Wi-Fi에 있으며 주변 기능이 켜져 있어야 합니다.
+Turn on and befriend	켜고 친구 맺기
+No friends nearby	주변에 친구가 없습니다
+Apps	앱
+Remove app	앱 삭제
+Remove this app? What it saved stays.	이 앱을 삭제할까요? 저장한 데이터는 남습니다.
+Visible to everyone	모두에게 표시
+Visible to friends	친구에게 표시
+Not on Wi-Fi	Wi-Fi 연결 안 됨
+Both screens show {0}	두 화면 모두 {0}
+Nearby is off	주변이 꺼져 있습니다
+Turn it on to see friends and befriend handhelds on the same Wi-Fi.	켜면 같은 Wi-Fi의 친구를 보고 기기와 친구를 맺을 수 있습니다.
+Join the same Wi-Fi network as the other handheld.	다른 기기와 같은 Wi-Fi 네트워크에 연결하세요.
+Looking for handhelds nearby…	주변 기기를 찾는 중…
+The other RG DS needs to be awake, on this Wi-Fi, with Nearby on.	다른 RG DS가 깨어 있고, 이 Wi-Fi에 있고, 주변이 켜져 있어야 합니다.
+Waiting for a yes	수락을 기다리는 중
+Said not now	다음에 하자고 함
+Not friends yet	아직 친구 아님
+Ask again	다시 요청
+{0} said not now	{0}님이 다음에 하자고 했습니다
+{0} did not answer	{0}님이 응답하지 않았습니다
+{0} has not answered yet	{0}님이 아직 응답하지 않았습니다
+{0} wants to be friends. Open Nearby in the Control Center to answer.	{0}님이 친구를 맺고 싶어 합니다. 제어 센터에서 주변을 열어 응답하세요.
+See friends and befriend handhelds on the same Wi-Fi.	같은 Wi-Fi의 친구를 보고 기기와 친구를 맺습니다.
+Befriend another RG DS: open Nearby in the Control Center and pick it from the list.	다른 RG DS와 친구 맺기: 제어 센터에서 주변을 열고 목록에서 고르세요.
+Same as menu	메뉴와 같음
+Games with their own DS language keep it.	DS 언어를 따로 정한 게임은 그대로 유지됩니다.
+{0} is a different version here	여기의 {0}은(는) 다른 버전입니다
+{0} is not in your library	{0}이(가) 라이브러리에 없습니다
+Joining {0}…	{0}에 참가하는 중…
+Join {0}	{0} 참가
+Store	스토어
+Featured	추천
+Create	만들기
+Watch & listen	보기와 듣기
+Look	모양
+Installed	설치됨
+Update all	모두 업데이트
+Uses the internet	인터넷 사용
+From the author's GitHub	제작자의 GitHub에서
+1 update waiting	업데이트 1개 대기 중
+{0} updates waiting	업데이트 {0}개 대기 중
+Apps made for both screens	두 화면을 위해 만든 앱
+The store needs the internet the first time	스토어는 처음에 인터넷이 필요합니다
+Connect to Wi-Fi, then open the Store again.	Wi-Fi에 연결한 다음 스토어를 다시 여세요.
+The store list could not be verified	스토어 목록을 확인할 수 없습니다
+Nothing is installed from it until it can be checked again.	다시 확인할 수 있을 때까지 여기서는 아무것도 설치되지 않습니다.
+Nothing here yet	아직 아무것도 없습니다
+New apps arrive with the store's list.	새 앱은 스토어 목록과 함께 도착합니다.
+The store did not open	스토어를 열지 못했습니다
+Sections	섹션
+Remove this app?	이 앱을 삭제할까요?
+Remove data too	데이터도 삭제
+The app is not on the Apps shelf yet.	앱이 아직 앱 선반에 없습니다.
+The Sound toy is on the Apps shelf now	사운드 장난감은 이제 앱 선반에 있습니다
+{0} is on your Apps shelf.	{0}이(가) 앱 선반에 있습니다.
+The app list is not available. Check Wi-Fi and try again.	앱 목록을 사용할 수 없습니다. Wi-Fi를 확인하고 다시 시도하세요.
+The app list could not be verified. Try again later.	앱 목록을 확인할 수 없습니다. 나중에 다시 시도하세요.
+Play together	함께 플레이
+{0} wants to play	{0}님이 함께 플레이하고 싶어 합니다
+Play with {0}	{0}님과 플레이
+{0} said yes	{0}님이 수락했습니다
+{0} needs the game first	{0}님에게 먼저 게임이 필요합니다
+No DS games to play	플레이할 DS 게임이 없습니다
+{0} wants to play. Open Nearby in the Control Center.	{0}님이 함께 플레이하고 싶어 합니다. 제어 센터에서 주변을 여세요.

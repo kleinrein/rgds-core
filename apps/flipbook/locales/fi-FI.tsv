@@ -1,0 +1,58 @@
+# UTF-8 source	translation. One entry per line.
+{day} {month} {year}	{day}. {month} {year}
+Flipbook	Flipbook
+That flipbook could not be read	Flipbookia ei voitu lukea
+This flipbook is full ({0} frames)	Tämä flipbook on täynnä ({0} ruutua)
+Frame deleted. B brings it back	Ruutu poistettu. B palauttaa sen
+Nothing to undo	Ei kumottavaa
+Export failed: is the card full?	Vienti epäonnistui: onko kortti täynnä?
+New flipbook: {0}	Uusi flipbook: {0}
+Flipbook deleted	Flipbook poistettu
+New frame	Uusi ruutu
+Play	Toista
+Frames	Ruudut
+Choose	Valitse
+Flipbooks	Flipbookit
+New	Uusi
+Frame	Ruutu
+of {0}	/ {0}
+fps	r/s
+Playing	Toistetaan
+No flipbooks yet	Ei vielä flipbookeja
+Name this flipbook	Anna flipbookille nimi
+Frame {0} of {1}	Ruutu {0}/{1}
+{0} frame	{0} ruutu
+{0} frames	{0} ruutua
+Rename flipbook	Nimeä flipbook uudelleen
+Delete {0}?	Poistetaanko {0}?
+Its frames go for good.	Sen ruudut katoavat lopullisesti.
+Exported GIFs stay.	Viedyt GIFit säilyvät.
+New blank frame	Uusi tyhjä ruutu
+Duplicate frame	Monista ruutu
+Insert before	Lisää eteen
+Clear frame	Tyhjennä ruutu
+Delete frame	Poista ruutu
+Ghosts: off	Haamut: pois
+Ghosts: before	Haamut: edellinen
+Ghosts: both	Haamut: molemmat
+A copies frame	A kopioi ruudun
+A adds blank	A lisää tyhjän
+Export GIF	Vie GIF
+Jan	tammi
+Feb	helmi
+Mar	maalis
+Apr	huhti
+May	touko
+Jun	kesä
+Jul	heinä
+Aug	elo
+Sep	syys
+Oct	loka
+Nov	marras
+Dec	joulu
+Export stopped	Vienti keskeytetty
+Loop {0}–{1}	Silmukka {0}–{1}
+Saved to the Album	Tallennettu albumiin
+Saving to the Album	Tallennetaan albumiin
+The only frame stays: clear it instead	Ainoa ruutu jää: tyhjennä se sen sijaan
+{month} {day}, {year}	{month} {day}, {year}

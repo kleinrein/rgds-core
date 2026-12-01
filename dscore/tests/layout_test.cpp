@@ -24,7 +24,9 @@ static int failures = 0;
   } while (0)
 
 static bool eq(const Rect& r, int x, int y, int w, int h) {
-  if (r.x == x && r.y == y && r.w == w && r.h == h) return true;
+  if (r.x == x && r.y == y && r.w == w && r.h == h) {
+    return true;
+  }
   std::fprintf(stderr, "  rect %d,%d %dx%d, expected %d,%d %dx%d\n", r.x, r.y, r.w, r.h, x, y, w, h);
   return false;
 }
@@ -106,12 +108,12 @@ static std::string sweep() {
                                  {1280, 960}, {720, 720}, {320, 240},   {1280, 800}};
   std::string out;
   char line[256];
-  for (int m = 0; m < static_cast<int>(Mode::Count); ++m)
-    for (int primary = 0; primary < 2; ++primary)
-      for (int corner = 0; corner < (m == static_cast<int>(Mode::Pip) ? 4 : 1); ++corner)
-        for (int gap : {0, 16, -8, 1000}) // 1000: the auto gap (the pair pushed to the edges)
-          for (int autod = 0; autod < 2; ++autod)
-            for (int snap = 0; snap < 3; ++snap)
+  for (int m = 0; m < static_cast<int>(Mode::Count); ++m) {
+    for (int primary = 0; primary < 2; ++primary) {
+      for (int corner = 0; corner < (m == static_cast<int>(Mode::Pip) ? 4 : 1); ++corner) {
+        for (int gap : {0, 16, -8, 1000}) { // 1000: the auto gap (the pair pushed to the edges)
+          for (int autod = 0; autod < 2; ++autod) {
+            for (int snap = 0; snap < 3; ++snap) {
               for (const auto& sz : sizes) {
                 Layout l;
                 l.mode = static_cast<Mode>(m);
@@ -136,14 +138,22 @@ static std::string sweep() {
                 }
                 out += '\n';
               }
-  for (const auto& sz : sizes)
-    for (int snap = 0; snap < 3; ++snap)
+            }
+          }
+        }
+      }
+    }
+  }
+  for (const auto& sz : sizes) {
+    for (int snap = 0; snap < 3; ++snap) {
       for (int upper = 0; upper < 2; ++upper) {
         const View x = place_single(upper ? 0 : 1, sz[0], sz[1], static_cast<IntScale>(snap), upper != 0);
         std::snprintf(line, sizeof line, "single %dx%d s%d u%d: %d,%d %dx%d\n", sz[0], sz[1], snap, upper, x.rect.x,
                       x.rect.y, x.rect.w, x.rect.h);
         out += line;
       }
+    }
+  }
   return out;
 }
 
@@ -155,7 +165,9 @@ int main(int argc, char** argv) {
   }
   spot_checks();
   u64 h = 1469598103934665603ull;
-  for (unsigned char c : s) h = (h ^ c) * 1099511628211ull;
+  for (unsigned char c : s) {
+    h = (h ^ c) * 1099511628211ull;
+  }
   // The sweep as placement stood when layout moved out of Display (video overhaul P3).
   constexpr u64 kSweep = 0xea2a86071452114aull;
   if (h != kSweep) {

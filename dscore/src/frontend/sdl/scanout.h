@@ -25,11 +25,15 @@ public:
 
   virtual int width() const = 0; // the buffers' size: the canvas the scanline path composes
   virtual int height() const = 0;
+
   // A tier that scales in the display engine (DrmOut on an atomic KMS plane) keeps its buffers at the frame's own
   // size and scans them out onto the whole panel: width()/height() are then the frame's, these the panel's.
   virtual int panel_width() const { return width(); }
+
   virtual int panel_height() const { return height(); }
+
   virtual bool scales() const { return panel_width() != width() || panel_height() != height(); }
+
   // Ask for buffers of this size, scaled onto the panel (0, 0: the panel's own size, no scaling). The tier may
   // reopen; false when it cannot scale, and it stays at the panel's size.
   virtual bool set_source(int w, int h) {
@@ -37,7 +41,9 @@ public:
     (void)h;
     return false;
   }
+
   virtual int stride() const { return width(); } // pixels; > width if padded (fbdev)
+
   // Buffer count, and index begin_frame() last handed out (0..bufs()-1, -1
   // outside a frame). Buffers are not round-robin -- lowest free is taken --
   // so a caller touching every buffer once keys off the index, not a frame count.
@@ -46,6 +52,7 @@ public:
 
   virtual u32* begin_frame() = 0; // free buffer's pixels, or null on protocol/driver error (caller falls back)
   virtual void end_frame() = 0;
+
   // Block until the last end_frame() is on its way to the panel. Needed by a
   // caller that presents once and stops (pause menu), since a tier may defer
   // its work to the next begin_frame() (DrmOut queues a flip). No-op elsewhere.
@@ -59,12 +66,15 @@ public:
     u32 offset = 0, stride_bytes = 0, width = 0, height = 0;
     u32 fourcc = 0;
   };
+
   virtual bool dmabuf_plane(int buf, DmabufPlane& out) const {
     (void)buf;
     (void)out;
     return false;
   }
+
   virtual void set_gpu_writes(bool on) { (void)on; } // skip the CPU-write cache sync once the GPU owns writes
+
   // Mailbox: a frame end_frame() queues behind the panel's pending flip may
   // be dropped at that flip's vblank instead of flipped for the one after,
   // when it has waited there longer than a margin -- the next frame is then
@@ -73,6 +83,7 @@ public:
   // keeps every frame but a whole refresh behind. Set per frame, before
   // end_frame(). No-op on tiers without a queue.
   virtual void set_drop_if_pending(bool on) { (void)on; }
+
   // The frame's present tag (KmsFlips::Flip::tag: the pacer marks a frame
   // that started late), carried to the flip's record on a tier that keeps
   // one (DrmOut::recent). Set per frame, before end_frame(). No-op elsewhere.

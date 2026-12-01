@@ -28,8 +28,20 @@ constexpr u32 kPacketMagic = 0x4946494E;    // "NIFI"
 constexpr u32 kProtocolVersion = 1;
 constexpr u32 kLocalhost = 0x0100007F; // 127.0.0.1 in network order
 constexpr u16 kDiscoveryPort = 7063, kLanPort = 7064;
-enum { Chan_Cmd = 0, Chan_MP = 1 };
-enum : u8 { Cmd_ClientInit = 1, Cmd_PlayerInfo, Cmd_PlayerList, Cmd_PlayerConnect, Cmd_PlayerDisconnect, Cmd_Seat };
+
+enum {
+  Chan_Cmd = 0,
+  Chan_MP = 1
+};
+
+enum : u8 {
+  Cmd_ClientInit = 1,
+  Cmd_PlayerInfo,
+  Cmd_PlayerList,
+  Cmd_PlayerConnect,
+  Cmd_PlayerDisconnect,
+  Cmd_Seat
+};
 
 struct DiscoveryData { // melonDS's, byte for byte
   u32 magic, version, tick;
@@ -37,37 +49,49 @@ struct DiscoveryData { // melonDS's, byte for byte
   u8 num_players, max_players, status;
   u8 pad_;
 };
+
 static_assert(sizeof(DiscoveryData) == 80, "melonDS wire layout");
+
 struct MpPacketHeader { // melonDS's MPPacketHeader
   u32 magic, sender_id, type, length;
   u64 timestamp;
 };
+
 static_assert(sizeof(MpPacketHeader) == 24, "melonDS wire layout");
 
 u32 ms_now() {
   using namespace std::chrono;
   return static_cast<u32>(duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count());
 }
+
 bool lan_log() {
   static const bool on = std::getenv("DS_WIFI_LOG") != nullptr || std::getenv("DS_LAN_LOG") != nullptr;
   return on;
 }
+
 #define LAN_LOG(...)                                                                                                   \
   do {                                                                                                                 \
-    if (lan_log()) std::fprintf(stderr, "[lan] " __VA_ARGS__);                                                         \
+    if (lan_log())                                                                                                     \
+      std::fprintf(stderr, "[lan] " __VA_ARGS__);                                                                      \
   } while (0)
+
 void put32(u8* p, u32 v) {
   p[0] = u8(v);
   p[1] = u8(v >> 8);
   p[2] = u8(v >> 16);
   p[3] = u8(v >> 24);
 }
-u32 get32(const u8* p) { return p[0] | (p[1] << 8) | (p[2] << 16) | (u32(p[3]) << 24); }
+
+u32 get32(const u8* p) {
+  return p[0] | (p[1] << 8) | (p[2] << 16) | (u32(p[3]) << 24);
+}
 } // namespace
 
 // A player's id is its place in the table, never the number in the entry:
 // on a guest the entries are the host's bytes.
-int LanMp::slot_of(const Player* p) const { return static_cast<int>(p - players_.data()); }
+int LanMp::slot_of(const Player* p) const {
+  return static_cast<int>(p - players_.data());
+}
 
 LanMp::LanMp() {
   if (enet_initialize() != 0) {
@@ -76,12 +100,17 @@ LanMp::LanMp() {
   }
   inited_ = true;
 }
-void LanMp::set_recv_timeout_ms(int ms) { recv_timeout_ms_ = std::clamp(ms, 5, 250); }
+
+void LanMp::set_recv_timeout_ms(int ms) {
+  recv_timeout_ms_ = std::clamp(ms, 5, 250);
+}
 
 LanMp::~LanMp() {
   cancel_join();
   end_session();
-  if (inited_) enet_deinitialize();
+  if (inited_) {
+    enet_deinitialize();
+  }
 }
 
 std::map<u32, LanMp::Session> LanMp::sessions() {
@@ -93,14 +122,18 @@ std::vector<LanMp::Player> LanMp::players() {
   std::lock_guard<std::mutex> l(players_mutex_);
   std::vector<Player> out;
   for (const Player& p : players_) {
-    if (p.status == PlayerStatus::None) continue;
+    if (p.status == PlayerStatus::None) {
+      continue;
+    }
     Player q = p;
     if (q.id == me_.id) {
       q.is_local = true;
       q.address = kLocalhost;
     } else {
       q.is_local = false;
-      if (q.status == PlayerStatus::Host) q.address = host_address_;
+      if (q.status == PlayerStatus::Host) {
+        q.address = host_address_;
+      }
     }
     out.push_back(q);
   }
@@ -109,7 +142,9 @@ std::vector<LanMp::Player> LanMp::players() {
 
 // ---- discovery ---------------------------------------------------------------
 bool LanMp::start_discovery() {
-  if (!inited_) return false;
+  if (!inited_) {
+    return false;
+  }
   discovery_fd_ = ::socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
   if (discovery_fd_ < 0) {
     err_ = "discovery socket";
@@ -117,6 +152,9 @@ bool LanMp::start_discovery() {
   }
   int one = 1;
   ::setsockopt(discovery_fd_, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
+#ifdef __APPLE__
+  ::setsockopt(discovery_fd_, SOL_SOCKET, SO_REUSEPORT, &one, sizeof one); // two consoles on one Mac hear each other
+#endif
   sockaddr_in sa{};
   sa.sin_family = AF_INET;
   sa.sin_addr.s_addr = htonl(INADDR_ANY);
@@ -136,18 +174,25 @@ bool LanMp::start_discovery() {
   active_ = true;
   return true;
 }
+
 void LanMp::end_discovery() {
   if (discovery_fd_ >= 0) {
     ::close(discovery_fd_);
     discovery_fd_ = -1;
   }
-  if (!is_host_) active_ = false;
+  if (!is_host_) {
+    active_ = false;
+  }
 }
 
 void LanMp::process_discovery() {
-  if (discovery_fd_ < 0) return;
+  if (discovery_fd_ < 0) {
+    return;
+  }
   const u32 tick = ms_now();
-  if (tick - discovery_last_ms_ < 1000) return;
+  if (tick - discovery_last_ms_ < 1000) {
+    return;
+  }
   discovery_last_ms_ = tick;
   if (is_host_) {
     DiscoveryData b{};
@@ -175,17 +220,27 @@ void LanMp::poll_discovery(u32 tick) {
     FD_ZERO(&fd);
     FD_SET(discovery_fd_, &fd);
     timeval tv{0, 0};
-    if (::select(discovery_fd_ + 1, &fd, nullptr, nullptr, &tv) <= 0) break;
+    if (::select(discovery_fd_ + 1, &fd, nullptr, nullptr, &tv) <= 0) {
+      break;
+    }
     DiscoveryData b;
     sockaddr_in ra{};
     socklen_t ralen = sizeof ra;
     const ssize_t n = ::recvfrom(discovery_fd_, &b, sizeof b, 0, reinterpret_cast<sockaddr*>(&ra), &ralen);
-    if (n < static_cast<ssize_t>(sizeof b)) continue;
-    if (b.magic != kDiscoveryMagic || b.version != kProtocolVersion) continue;
-    if (b.max_players > 16 || b.num_players > b.max_players) continue;
+    if (n < static_cast<ssize_t>(sizeof b)) {
+      continue;
+    }
+    if (b.magic != kDiscoveryMagic || b.version != kProtocolVersion) {
+      continue;
+    }
+    if (b.max_players > 16 || b.num_players > b.max_players) {
+      continue;
+    }
     const u32 key = ntohl(ra.sin_addr.s_addr);
     auto it = sessions_.find(key);
-    if (it != sessions_.end() && b.tick <= it->second.tick) continue;
+    if (it != sessions_.end() && b.tick <= it->second.tick) {
+      continue;
+    }
     b.session_name[63] = '\0';
     Session& s = sessions_[key];
     s.first_seen_ms = tick;
@@ -196,20 +251,27 @@ void LanMp::poll_discovery(u32 tick) {
     s.status = b.status;
   }
   for (auto it = sessions_.begin(); it != sessions_.end();) {
-    if (tick - it->second.first_seen_ms >= 5000) it = sessions_.erase(it);
-    else ++it;
+    if (tick - it->second.first_seen_ms >= 5000) {
+      it = sessions_.erase(it);
+    } else {
+      ++it;
+    }
   }
 }
 
 LanMp::Role LanMp::start_auto(const std::string& player_name, int scan_ms, int max_players, bool host_fallback) {
-  if (!start_discovery()) return Role::None;
+  if (!start_discovery()) {
+    return Role::None;
+  }
   const u32 start = ms_now();
   u32 found = 0;
   std::string found_name;
   while (static_cast<int>(ms_now() - start) < scan_ms) {
     poll_discovery(ms_now());
     found = first_with_room(&found_name);
-    if (found) break;
+    if (found) {
+      break;
+    }
     std::this_thread::sleep_for(std::chrono::milliseconds(50));
   }
   end_discovery();
@@ -224,7 +286,9 @@ LanMp::Role LanMp::start_auto(const std::string& player_name, int scan_ms, int m
     LAN_LOG("join failed (%s)%s\n", err_.c_str(), host_fallback ? "; hosting instead" : "");
   }
   if (!host_fallback) {
-    if (err_.empty()) err_ = "no session heard on the LAN";
+    if (err_.empty()) {
+      err_ = "no session heard on the LAN";
+    }
     return Role::None;
   }
   return start_host(player_name, max_players) ? Role::Host : Role::None;
@@ -232,7 +296,9 @@ LanMp::Role LanMp::start_auto(const std::string& player_name, int scan_ms, int m
 
 // ---- session -----------------------------------------------------------------
 bool LanMp::start_host(const std::string& player_name, int max_players) {
-  if (!inited_ || max_players > 16 || max_players < 1) return false;
+  if (!inited_ || max_players > 16 || max_players < 1) {
+    return false;
+  }
   ENetAddress addr;
   addr.host = ENET_HOST_ANY;
   addr.port = kLanPort;
@@ -264,10 +330,14 @@ bool LanMp::start_host(const std::string& player_name, int max_players) {
 }
 
 bool LanMp::start_client(const std::string& player_name, const std::string& hostname) {
-  if (!begin_join(player_name, hostname)) return false;
+  if (!begin_join(player_name, hostname)) {
+    return false;
+  }
   for (;;) {
     const int r = step_join(5000);
-    if (r != 0) return r > 0;
+    if (r != 0) {
+      return r > 0;
+    }
   }
 }
 
@@ -276,7 +346,9 @@ bool LanMp::start_client(const std::string& player_name, const std::string& host
 // whether it finished. A guest that starts before its host keeps calling
 // step_join(0) every frame and restarting on failure, with no hitch.
 bool LanMp::begin_join(const std::string& player_name, const std::string& hostname) {
-  if (!inited_ || active_ || host_) return false;
+  if (!inited_ || active_ || host_) {
+    return false;
+  }
   host_ = enet_host_create(nullptr, 16, 2, 0, 0);
   if (!host_) {
     err_ = "enet_host_create";
@@ -311,18 +383,26 @@ bool LanMp::begin_join(const std::string& player_name, const std::string& hostna
 }
 
 int LanMp::step_join(int wait_ms) {
-  if (!host_ || !join_peer_) return -1;
+  if (!host_ || !join_peer_) {
+    return -1;
+  }
   constexpr int kConnTimeoutMs = 5000;
   ENetEvent ev;
   const u32 call_start = ms_now();
   for (;;) {
     const u32 now = ms_now();
     const int left = kConnTimeoutMs - static_cast<int>(now - join_start_ms_);
-    if (left < 0) break;
+    if (left < 0) {
+      break;
+    }
     const int wait = std::min(wait_ms - static_cast<int>(now - call_start), left);
-    if (wait < 0) return 0; // this call's budget is spent; the attempt goes on
+    if (wait < 0) {
+      return 0; // this call's budget is spent; the attempt goes on
+    }
     if (enet_host_service(host_, &ev, static_cast<u32>(wait)) <= 0) {
-      if (static_cast<int>(ms_now() - join_start_ms_) < kConnTimeoutMs) return 0;
+      if (static_cast<int>(ms_now() - join_start_ms_) < kConnTimeoutMs) {
+        return 0;
+      }
       break;
     }
     if (join_state_ == 0 && ev.type == ENET_EVENT_TYPE_CONNECT) {
@@ -362,7 +442,9 @@ int LanMp::step_join(int wait_ms) {
       join_state_ = 0;
       break;
     }
-    if (ev.type == ENET_EVENT_TYPE_RECEIVE) enet_packet_destroy(ev.packet);
+    if (ev.type == ENET_EVENT_TYPE_RECEIVE) {
+      enet_packet_destroy(ev.packet);
+    }
   }
   err_ = join_state_ == 0 ? "no answer from " + join_host_ : "host refused";
   cancel_join();
@@ -381,16 +463,24 @@ void LanMp::cancel_join() {
 }
 
 void LanMp::end_session() {
-  if (!active_) return;
-  if (is_host_) end_discovery();
+  if (!active_) {
+    return;
+  }
+  if (is_host_) {
+    end_discovery();
+  }
   active_ = false;
   while (!rx_.empty()) {
     enet_packet_destroy(rx_.front());
     rx_.pop();
   }
   for (int i = 0; i < 16; ++i) {
-    if (i == me_.id) continue;
-    if (peers_[i]) enet_peer_disconnect(peers_[i], 0);
+    if (i == me_.id) {
+      continue;
+    }
+    if (peers_[i]) {
+      enet_peer_disconnect(peers_[i], 0);
+    }
     peers_[i] = nullptr;
   }
   if (host_) {
@@ -418,8 +508,12 @@ void LanMp::process_host_event(ENetEvent& ev) {
     }
     int id = 0;
     for (; id < 16; ++id) {
-      if (id >= num_players_) break;
-      if (players_[id].status == PlayerStatus::None) break;
+      if (id >= num_players_) {
+        break;
+      }
+      if (players_[id].status == PlayerStatus::None) {
+        break;
+      }
     }
     if (id >= 16) {
       enet_peer_disconnect(ev.peer, 0);
@@ -446,7 +540,9 @@ void LanMp::process_host_event(ENetEvent& ev) {
   }
   case ENET_EVENT_TYPE_DISCONNECT: {
     Player* p = static_cast<Player*>(ev.peer->data);
-    if (!p) break;
+    if (!p) {
+      break;
+    }
     const int id = slot_of(p);
     connected_mask_ &= static_cast<u16>(~(1 << id));
     peers_[id] = nullptr;
@@ -458,7 +554,9 @@ void LanMp::process_host_event(ENetEvent& ev) {
     break;
   }
   case ENET_EVENT_TYPE_RECEIVE: {
-    if (ev.packet->dataLength < 1) break;
+    if (ev.packet->dataLength < 1) {
+      break;
+    }
     const u8* d = ev.packet->data;
     switch (d[0]) {
     case Cmd_Seat: // a two-console session's seat (send_seat)
@@ -467,7 +565,9 @@ void LanMp::process_host_event(ENetEvent& ev) {
       have_seat_ = true;
       break;
     case Cmd_PlayerInfo: {
-      if (ev.packet->dataLength != 9 + sizeof(Player)) break;
+      if (ev.packet->dataLength != 9 + sizeof(Player)) {
+        break;
+      }
       if (get32(d + 1) != kLanMagic || get32(d + 5) != kProtocolVersion) {
         enet_peer_disconnect(ev.peer, 0);
         break;
@@ -496,25 +596,29 @@ void LanMp::process_host_event(ENetEvent& ev) {
       break;
     }
     case Cmd_PlayerConnect:
-      if (ev.packet->dataLength == 1)
+      if (ev.packet->dataLength == 1) {
         if (Player* p = static_cast<Player*>(ev.peer->data)) {
           connected_mask_ |= static_cast<u16>(1 << slot_of(p));
           LAN_LOG("player %d radio on (mask %04x)\n", slot_of(p), connected_mask_);
         }
+      }
       break;
     case Cmd_PlayerDisconnect:
-      if (ev.packet->dataLength == 1)
+      if (ev.packet->dataLength == 1) {
         if (Player* p = static_cast<Player*>(ev.peer->data)) {
           connected_mask_ &= static_cast<u16>(~(1 << slot_of(p)));
           LAN_LOG("player %d radio off (mask %04x)\n", slot_of(p), connected_mask_);
         }
+      }
       break;
-    default: break;
+    default:
+      break;
     }
     enet_packet_destroy(ev.packet);
     break;
   }
-  default: break;
+  default:
+    break;
   }
 }
 
@@ -523,7 +627,9 @@ void LanMp::process_client_event(ENetEvent& ev) {
   case ENET_EVENT_TYPE_CONNECT: {
     int pid = -1;
     for (int i = 0; i < 16; ++i) {
-      if (i == me_.id || players_[i].status != PlayerStatus::Client) continue;
+      if (i == me_.id || players_[i].status != PlayerStatus::Client) {
+        continue;
+      }
       if (players_[i].address == ev.peer->address.host) {
         pid = i;
         break;
@@ -543,7 +649,9 @@ void LanMp::process_client_event(ENetEvent& ev) {
   }
   case ENET_EVENT_TYPE_DISCONNECT: {
     Player* p = static_cast<Player*>(ev.peer->data);
-    if (!p) break;
+    if (!p) {
+      break;
+    }
     const int id = slot_of(p);
     connected_mask_ &= static_cast<u16>(~(1 << id));
     peers_[id] = nullptr;
@@ -554,7 +662,9 @@ void LanMp::process_client_event(ENetEvent& ev) {
     break;
   }
   case ENET_EVENT_TYPE_RECEIVE: {
-    if (ev.packet->dataLength < 1) break;
+    if (ev.packet->dataLength < 1) {
+      break;
+    }
     const u8* d = ev.packet->data;
     switch (d[0]) {
     case Cmd_Seat: // a two-console session's seat (send_seat)
@@ -563,20 +673,25 @@ void LanMp::process_client_event(ENetEvent& ev) {
       have_seat_ = true;
       break;
     case Cmd_PlayerList: {
-      if (ev.packet->dataLength != 2 + sizeof(players_) || d[1] > 16) break;
+      if (ev.packet->dataLength != 2 + sizeof(players_) || d[1] > 16) {
+        break;
+      }
       {
         std::lock_guard<std::mutex> l(players_mutex_);
         num_players_ = d[1];
         std::memcpy(players_.data(), d + 2, sizeof(players_));
         for (int i = 0; i < 16; ++i) {
           players_[i].name[31] = '\0';
-          if (players_[i].status != PlayerStatus::None)
+          if (players_[i].status != PlayerStatus::None) {
             players_[i].id = i; // the host's number is not trusted with our tables
+          }
         }
       }
       // clients connect directly to each other; host only introduces them
       for (int i = 0; i < 16; ++i) {
-        if (i == me_.id || players_[i].status != PlayerStatus::Client || peers_[i]) continue;
+        if (i == me_.id || players_[i].status != PlayerStatus::Client || peers_[i]) {
+          continue;
+        }
         ENetAddress pa;
         pa.host = players_[i].address;
         pa.port = kLanPort;
@@ -585,43 +700,58 @@ void LanMp::process_client_event(ENetEvent& ev) {
       break;
     }
     case Cmd_PlayerConnect:
-      if (ev.packet->dataLength == 1)
+      if (ev.packet->dataLength == 1) {
         if (Player* p = static_cast<Player*>(ev.peer->data)) {
           connected_mask_ |= static_cast<u16>(1 << slot_of(p));
           LAN_LOG("player %d radio on (mask %04x)\n", slot_of(p), connected_mask_);
         }
+      }
       break;
     case Cmd_PlayerDisconnect:
-      if (ev.packet->dataLength == 1)
+      if (ev.packet->dataLength == 1) {
         if (Player* p = static_cast<Player*>(ev.peer->data)) {
           connected_mask_ &= static_cast<u16>(~(1 << slot_of(p)));
           LAN_LOG("player %d radio off (mask %04x)\n", slot_of(p), connected_mask_);
         }
+      }
       break;
-    default: break;
+    default:
+      break;
     }
     enet_packet_destroy(ev.packet);
     break;
   }
-  default: break;
+  default:
+    break;
   }
 }
 
 void LanMp::process_lan(int type) {
-  if (!host_) return;
+  if (!host_) {
+    return;
+  }
+
   struct WaitClock {
     LanMp& l;
     int type;
     std::chrono::steady_clock::time_point t0 = std::chrono::steady_clock::now();
+
     ~WaitClock() {
-      if (type != 2) return;
+      if (type != 2) {
+        return;
+      }
       const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
       l.wait_count_++;
       l.wait_total_ms_ += ms;
-      if (ms > l.wait_max_ms_) l.wait_max_ms_ = ms;
-      if (ms >= l.recv_timeout_ms_ - 1) l.wait_timeouts_++;
+      if (ms > l.wait_max_ms_) {
+        l.wait_max_ms_ = ms;
+      }
+      if (ms >= l.recv_timeout_ms_ - 1) {
+        l.wait_timeouts_++;
+      }
     }
   } wait_clock{*this, type};
+
   u32 time_last = ms_now();
   while (!rx_.empty()) {
     ENetPacket* pkt = rx_.front();
@@ -633,9 +763,13 @@ void LanMp::process_lan(int type) {
       enet_packet_destroy(pkt);
       continue;
     }
-    if (type == 2) return;
+    if (type == 2) {
+      return;
+    }
     if (type == 1) {
-      if (h->type == 0) return;
+      if (h->type == 0) {
+        return;
+      }
       rx_.pop();
       enet_packet_destroy(pkt);
     }
@@ -643,7 +777,9 @@ void LanMp::process_lan(int type) {
   }
   if (type != 2) {
     const auto now = std::chrono::steady_clock::now();
-    if (now - last_poll_ < std::chrono::nanoseconds(kPollGapNs)) return;
+    if (now - last_poll_ < std::chrono::nanoseconds(kPollGapNs)) {
+      return;
+    }
     last_poll_ = now;
   }
   int timeout = type == 2 ? recv_timeout_ms_ : 0;
@@ -666,14 +802,21 @@ void LanMp::process_lan(int type) {
         return;
       }
     } else {
-      if (is_host_) process_host_event(ev);
-      else process_client_event(ev);
+      if (is_host_) {
+        process_host_event(ev);
+      } else {
+        process_client_event(ev);
+      }
     }
     if (type == 2) {
       const u32 t = ms_now();
-      if (t < time_last) return;
+      if (t < time_last) {
+        return;
+      }
       timeout -= static_cast<int>(t - time_last);
-      if (timeout <= 0) return;
+      if (timeout <= 0) {
+        return;
+      }
       time_last = t;
     }
   }
@@ -681,11 +824,14 @@ void LanMp::process_lan(int type) {
 
 u32 LanMp::first_with_room(std::string* name) {
   std::lock_guard<std::mutex> l(sessions_mutex_);
-  for (const auto& [ip, s] : sessions_)
+  for (const auto& [ip, s] : sessions_) {
     if (s.num_players < s.max_players) {
-      if (name) *name = s.name;
+      if (name) {
+        *name = s.name;
+      }
       return ip;
     }
+  }
   return 0;
 }
 
@@ -700,24 +846,32 @@ bool LanMp::scan_join(const std::string& player_name) {
   char ip[32];
   std::snprintf(ip, sizeof ip, "%u.%u.%u.%u", found >> 24, (found >> 16) & 255, (found >> 8) & 255, found & 255);
   LAN_LOG("found \"%s\" at %s\n", found_name.c_str(), ip);
-  if (!start_client(player_name, ip)) return false;
+  if (!start_client(player_name, ip)) {
+    return false;
+  }
   peer_name_ = found_name;
   return true;
 }
 
 void LanMp::scan_step() {
-  if (!active_) process_discovery();
+  if (!active_) {
+    process_discovery();
+  }
 }
 
 void LanMp::process() {
-  if (!active_) return;
+  if (!active_) {
+    return;
+  }
   process_discovery();
   process_lan(0);
   if (++frame_count_ >= 60) {
     frame_count_ = 0;
     std::lock_guard<std::mutex> l(players_mutex_);
     for (int i = 0; i < 16; ++i) {
-      if (players_[i].status == PlayerStatus::None || i == me_.id || !peers_[i]) continue;
+      if (players_[i].status == PlayerStatus::None || i == me_.id || !peers_[i]) {
+        continue;
+      }
       players_[i].ping = peers_[i]->roundTripTime;
     }
   }
@@ -725,7 +879,9 @@ void LanMp::process() {
 
 // ---- two-console sessions ----------------------------------------------------
 void LanMp::send_seat(const std::string& blob) {
-  if (!host_) return;
+  if (!host_) {
+    return;
+  }
   ENetPacket* pkt = enet_packet_create(nullptr, blob.size() + 1, ENET_PACKET_FLAG_RELIABLE);
   pkt->data[0] = Cmd_Seat;
   std::memcpy(pkt->data + 1, blob.data(), blob.size());
@@ -736,16 +892,23 @@ void LanMp::send_seat(const std::string& blob) {
 bool LanMp::wait_seat(std::string& blob, u32& peer_ip, int timeout_ms) {
   const u32 start = ms_now();
   while (!have_seat_) {
-    if (!host_ || static_cast<int>(ms_now() - start) >= timeout_ms) return false;
+    if (!host_ || static_cast<int>(ms_now() - start) >= timeout_ms) {
+      return false;
+    }
     process_discovery(); // a waiting host keeps announcing itself, or nobody finds it
     ENetEvent ev;
-    if (enet_host_service(host_, &ev, 10) <= 0) continue;
+    if (enet_host_service(host_, &ev, 10) <= 0) {
+      continue;
+    }
     if (ev.type == ENET_EVENT_TYPE_RECEIVE && ev.channelID == Chan_MP) {
       enet_packet_destroy(ev.packet); // no game traffic before the session starts
       continue;
     }
-    if (is_host_) process_host_event(ev);
-    else process_client_event(ev);
+    if (is_host_) {
+      process_host_event(ev);
+    } else {
+      process_client_event(ev);
+    }
   }
   blob = seat_;
   peer_ip = seat_ip_;
@@ -754,28 +917,38 @@ bool LanMp::wait_seat(std::string& blob, u32& peer_ip, int timeout_ms) {
 }
 
 bool LanMp::rival_host() {
-  if (!is_host_ || discovery_fd_ < 0) return false;
+  if (!is_host_ || discovery_fd_ < 0) {
+    return false;
+  }
   poll_discovery(ms_now());
   u32 lowest_mine = 0xffffffffu;
   ifaddrs* ifs = nullptr;
   if (getifaddrs(&ifs) == 0) {
-    for (ifaddrs* i = ifs; i; i = i->ifa_next)
+    for (ifaddrs* i = ifs; i; i = i->ifa_next) {
       if (i->ifa_addr && i->ifa_addr->sa_family == AF_INET) {
         const u32 a = ntohl(reinterpret_cast<sockaddr_in*>(i->ifa_addr)->sin_addr.s_addr);
-        if ((a >> 24) != 127) lowest_mine = std::min(lowest_mine, a);
+        if ((a >> 24) != 127) {
+          lowest_mine = std::min(lowest_mine, a);
+        }
         mine_.insert(a);
       }
+    }
     freeifaddrs(ifs);
   }
   std::lock_guard<std::mutex> l(sessions_mutex_);
-  for (const auto& [ip, s] : sessions_)
-    if (!mine_.count(ip) && ip < lowest_mine && s.num_players < s.max_players) return true;
+  for (const auto& [ip, s] : sessions_) {
+    if (!mine_.count(ip) && ip < lowest_mine && s.num_players < s.max_players) {
+      return true;
+    }
+  }
   return false;
 }
 
 // ---- MpTransport -------------------------------------------------------------
 void LanMp::begin() {
-  if (!host_) return;
+  if (!host_) {
+    return;
+  }
   connected_mask_ |= static_cast<u16>(1 << me_.id);
   LAN_LOG("radio on: telling the session (mask %04x)\n", connected_mask_);
   last_host_id_ = -1;
@@ -783,8 +956,11 @@ void LanMp::begin() {
   const u8 cmd = Cmd_PlayerConnect;
   enet_host_broadcast(host_, Chan_Cmd, enet_packet_create(&cmd, 1, ENET_PACKET_FLAG_RELIABLE));
 }
+
 void LanMp::end() {
-  if (!host_) return;
+  if (!host_) {
+    return;
+  }
   connected_mask_ &= static_cast<u16>(~(1 << me_.id));
   LAN_LOG("radio off: telling the session (mask %04x)\n", connected_mask_);
   const u8 cmd = Cmd_PlayerDisconnect;
@@ -792,97 +968,147 @@ void LanMp::end() {
 }
 
 int LanMp::send_generic(u32 type, const u8* data, int len, u64 timestamp) {
-  if (!host_) return 0;
+  if (!host_) {
+    return 0;
+  }
   ENetPacket* pkt = enet_packet_create(nullptr, sizeof(MpPacketHeader) + len, ENET_PACKET_FLAG_UNSEQUENCED);
   MpPacketHeader h{kPacketMagic, static_cast<u32>(me_.id), type, static_cast<u32>(len), timestamp};
   std::memcpy(pkt->data, &h, sizeof h);
-  if (len) std::memcpy(pkt->data + sizeof h, data, static_cast<size_t>(len));
-  if ((type & 0xFFFF) == 2 && last_host_peer_) enet_peer_send(last_host_peer_, Chan_MP, pkt);
-  else enet_host_broadcast(host_, Chan_MP, pkt);
+  if (len) {
+    std::memcpy(pkt->data + sizeof h, data, static_cast<size_t>(len));
+  }
+  if ((type & 0xFFFF) == 2 && last_host_peer_) {
+    enet_peer_send(last_host_peer_, Chan_MP, pkt);
+  } else {
+    enet_host_broadcast(host_, Chan_MP, pkt);
+  }
   enet_host_flush(host_);
   return len;
 }
 
 int LanMp::recv_generic(u8* data, bool block, u64* timestamp) {
-  if (!host_) return 0;
+  if (!host_) {
+    return 0;
+  }
   process_lan(block ? 2 : 1);
-  if (rx_.empty()) return 0;
+  if (rx_.empty()) {
+    return 0;
+  }
   ENetPacket* pkt = rx_.front();
   rx_.pop();
   auto* h = reinterpret_cast<MpPacketHeader*>(pkt->data);
   u32 len = h->length;
   if (len) {
-    if (len > 2048) len = 2048;
+    if (len > 2048) {
+      len = 2048;
+    }
     std::memcpy(data, pkt->data + sizeof(MpPacketHeader), len);
     if (h->type == 1) {
       last_host_id_ = static_cast<int>(h->sender_id);
       last_host_peer_ = static_cast<ENetPeer*>(pkt->userData);
     }
   }
-  if (timestamp) *timestamp = h->timestamp;
+  if (timestamp) {
+    *timestamp = h->timestamp;
+  }
   enet_packet_destroy(pkt);
   return static_cast<int>(len);
 }
 
-int LanMp::send_packet(const u8* data, int len, u64 timestamp) { return send_generic(0, data, len, timestamp); }
-int LanMp::recv_packet(u8* data, u64* timestamp) { return recv_generic(data, false, timestamp); }
+int LanMp::send_packet(const u8* data, int len, u64 timestamp) {
+  return send_generic(0, data, len, timestamp);
+}
+
+int LanMp::recv_packet(u8* data, u64* timestamp) {
+  return recv_generic(data, false, timestamp);
+}
+
 int LanMp::send_cmd(const u8* data, int len, u64 timestamp) {
   // drop stale queued replies so they aren't mistaken for an answer to this CMD
   std::queue<ENetPacket*> keep;
   while (!rx_.empty()) {
     ENetPacket* pkt = rx_.front();
     rx_.pop();
-    if ((reinterpret_cast<MpPacketHeader*>(pkt->data)->type & 0xFFFF) == 2) enet_packet_destroy(pkt);
-    else keep.push(pkt);
+    if ((reinterpret_cast<MpPacketHeader*>(pkt->data)->type & 0xFFFF) == 2) {
+      enet_packet_destroy(pkt);
+    } else {
+      keep.push(pkt);
+    }
   }
   rx_.swap(keep);
   return send_generic(1, data, len, timestamp);
 }
+
 int LanMp::send_reply(const u8* data, int len, u64 timestamp, u16 aid) {
   return send_generic(2 | (u32(aid) << 16), data, len, timestamp);
 }
-int LanMp::send_ack(const u8* data, int len, u64 timestamp) { return send_generic(3, data, len, timestamp); }
+
+int LanMp::send_ack(const u8* data, int len, u64 timestamp) {
+  return send_generic(3, data, len, timestamp);
+}
+
 int LanMp::peek_host_packet(u8* data, u64* timestamp) {
-  if (!host_) return 0;
-  if (last_host_id_ != -1 && !(connected_mask_ & (1 << last_host_id_))) return -1;
+  if (!host_) {
+    return 0;
+  }
+  if (last_host_id_ != -1 && !(connected_mask_ & (1 << last_host_id_))) {
+    return -1;
+  }
   process_lan(0);
-  if (rx_.empty()) return 0;
-  if (reinterpret_cast<MpPacketHeader*>(rx_.front()->data)->type == 0)
+  if (rx_.empty()) {
+    return 0;
+  }
+  if (reinterpret_cast<MpPacketHeader*>(rx_.front()->data)->type == 0) {
     return 0; // regular frame: leave for the client's own poll
+  }
   ENetPacket* pkt = rx_.front();
   rx_.pop();
   auto* h = reinterpret_cast<MpPacketHeader*>(pkt->data);
   u32 len = h->length;
   if (len) {
-    if (len > 2048) len = 2048;
+    if (len > 2048) {
+      len = 2048;
+    }
     std::memcpy(data, pkt->data + sizeof(MpPacketHeader), len);
     if (h->type == 1) {
       last_host_id_ = static_cast<int>(h->sender_id);
       last_host_peer_ = static_cast<ENetPeer*>(pkt->userData);
     }
   }
-  if (timestamp) *timestamp = h->timestamp;
+  if (timestamp) {
+    *timestamp = h->timestamp;
+  }
   enet_packet_destroy(pkt);
   return static_cast<int>(len);
 }
 
 int LanMp::recv_host_packet(u8* data, u64* timestamp) {
-  if (last_host_id_ != -1 && !(connected_mask_ & (1 << last_host_id_))) return -1;
+  if (last_host_id_ != -1 && !(connected_mask_ & (1 << last_host_id_))) {
+    return -1;
+  }
   return recv_generic(data, true, timestamp);
 }
 
 u16 LanMp::recv_replies(u8* packets, u64 timestamp, u16 aidmask) {
-  if (!host_) return 0;
+  if (!host_) {
+    return 0;
+  }
   u16 ret = 0;
   u16 seen = static_cast<u16>(1 << me_.id);
-  if ((seen & connected_mask_) == connected_mask_) return 0;
+  if ((seen & connected_mask_) == connected_mask_) {
+    return 0;
+  }
   // Each wait is bounded, and so is their sum: a peer that keeps sending
   // anything but the replies awaited cannot hold the emulation thread here.
   const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(4 * recv_timeout_ms_);
   for (;;) {
-    if (std::chrono::steady_clock::now() >= deadline) return ret;
+    if (std::chrono::steady_clock::now() >= deadline) {
+      return ret;
+    }
     process_lan(2);
-    if (rx_.empty()) return ret;
+    if (rx_.empty()) {
+      return ret;
+    }
     ENetPacket* pkt = rx_.front();
     rx_.pop();
     auto* h = reinterpret_cast<MpPacketHeader*>(pkt->data);
@@ -890,7 +1116,9 @@ u16 LanMp::recv_replies(u8* packets, u64 timestamp, u16 aidmask) {
     if (good) {
       u32 len = h->length;
       if (len) {
-        if (len > 1024) len = 1024;
+        if (len > 1024) {
+          len = 1024;
+        }
         const u32 aid = h->type >> 16;
         if (aid >= 1 && aid <= 15) {
           std::memcpy(&packets[(aid - 1) * 1024], pkt->data + sizeof(MpPacketHeader), len);

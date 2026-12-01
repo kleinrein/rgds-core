@@ -68,7 +68,9 @@ public:
   virtual void AHBMWrite32(std::uint32_t addr, std::uint32_t value) = 0;
 
   virtual void Start() {}
+
   virtual void Run(unsigned cycle) { (void)cycle; }
+
   virtual void SampleClock(s16 output[2], s16 input) = 0;
 };
 

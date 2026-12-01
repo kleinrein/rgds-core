@@ -12,4 +12,6 @@ __asm__(".symver pow, pow@GLIBC_2.17");
 #endif
 #endif
 
-double ds_pow_compat(double x, double y) { return pow(x, y); }
+double ds_pow_compat(double x, double y) {
+  return pow(x, y);
+}

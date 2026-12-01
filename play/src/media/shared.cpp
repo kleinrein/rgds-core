@@ -8,7 +8,9 @@
 namespace media {
 
 void resample(const uint32_t* src, int sw, int sh, uint32_t* dst, int dw, int dh) {
-    if (sw <= 0 || sh <= 0 || dw <= 0 || dh <= 0) return;
+    if (sw <= 0 || sh <= 0 || dw <= 0 || dh <= 0) {
+        return;
+    }
     for (int y = 0; y < dh; ++y) {
         const double fy0 = double(y) * sh / dh, fy1 = double(y + 1) * sh / dh;
         for (int x = 0; x < dw; ++x) {
@@ -40,7 +42,9 @@ void resample(const uint32_t* src, int sw, int sh, uint32_t* dst, int dw, int dh
                     }
                 }
             }
-            if (total <= 0) total = 1;
+            if (total <= 0) {
+                total = 1;
+            }
             dst[size_t(y) * dw + x] = uint32_t(r / total + .5) | (uint32_t(g / total + .5) << 8) |
                                       (uint32_t(b / total + .5) << 16) | (uint32_t(a / total + .5) << 24);
         }
@@ -53,16 +57,24 @@ void blit_rounded(Canvas& c, const uint32_t* px, int w, int h, int x, int y, int
     const double R = r * double(c.scale());
     for (int row = 0; row < h; ++row) {
         int cy = Y + row;
-        if (cy < 0 || cy >= c.pixel_h()) continue;
+        if (cy < 0 || cy >= c.pixel_h()) {
+            continue;
+        }
         for (int col = 0; col < w; ++col) {
             int cx = X + col;
-            if (cx < 0 || cx >= c.pixel_w()) continue;
+            if (cx < 0 || cx >= c.pixel_w()) {
+                continue;
+            }
             // Coverage in the corners: the distance from the corner circle's centre.
             double cover = 1;
             double dx = col < R ? R - col - .5 : col >= w - R ? col - (w - R) + .5 : 0;
             double dy = row < R ? R - row - .5 : row >= h - R ? row - (h - R) + .5 : 0;
-            if (dx > 0 && dy > 0) cover = std::clamp(R - std::hypot(dx, dy) + .5, 0.0, 1.0);
-            if (cover <= 0) continue;
+            if (dx > 0 && dy > 0) {
+                cover = std::clamp(R - std::hypot(dx, dy) + .5, 0.0, 1.0);
+            }
+            if (cover <= 0) {
+                continue;
+            }
             c.put_px(cx, cy, Rgb::from_px(px[size_t(row) * w + col]), int(255 * cover));
         }
     }
@@ -80,23 +92,30 @@ std::vector<std::string> wrap(const play::Font& font, const std::string& text, i
             size_t sp = para.find(' ', i);
             std::string word = para.substr(i, sp == std::string::npos ? std::string::npos : sp - i);
             std::string trial = line.empty() ? word : line + " " + word;
-            if (font.measure(trial, size) <= width || line.empty()) line = trial;
-            else {
+            if (font.measure(trial, size) <= width || line.empty()) {
+                line = trial;
+            } else {
                 lines.push_back(line);
                 line = word;
             }
-            if (sp == std::string::npos) break;
+            if (sp == std::string::npos) {
+                break;
+            }
             i = sp + 1;
         }
         lines.push_back(line);
-        if (nl == std::string::npos) break;
+        if (nl == std::string::npos) {
+            break;
+        }
         start = nl + 1;
     }
     if (int(lines.size()) > max_lines) {
         lines.resize(size_t(max_lines));
         lines.back() = font.fit(lines.back() + "…………", size, width);
     }
-    for (auto& l : lines) l = font.fit(l, size, width);
+    for (auto& l : lines) {
+        l = font.fit(l, size, width);
+    }
     return lines;
 }
 
@@ -112,7 +131,9 @@ void Sheet::show(const std::string& t, std::vector<Row> r, int focus_row, std::f
     chosen = std::move(on_pick);
     open = true;
     rise.target = 1;
-    if (!animate) rise.snap(1);
+    if (!animate) {
+        rise.snap(1);
+    }
     stale = true;
     pressed = -1;
 }
@@ -122,7 +143,9 @@ void Sheet::hide() {
     rise.target = 0;
 }
 
-int Sheet::rows_shown() const { return std::max(1, (h * 7 / 10 - 64) / 52); }
+int Sheet::rows_shown() const {
+    return std::max(1, (h * 7 / 10 - 64) / 52);
+}
 
 Box Sheet::panel_box() const {
     const int shown = std::min(rows_shown(), std::max(1, int(rows.size())));
@@ -136,25 +159,41 @@ Box Sheet::row_box(int i) const {
 }
 
 void Sheet::key(Key k) {
-    if (!open) return;
+    if (!open) {
+        return;
+    }
     const int n = int(rows.size());
-    if (k == KUp && n) focus = (focus + n - 1) % n;
-    else if (k == KDown && n) focus = (focus + 1) % n;
-    else if (k == KLeft && n) focus = std::max(0, focus - rows_shown());
-    else if (k == KRight && n) focus = std::min(n - 1, focus + rows_shown());
-    else if (k == KA && n) {
+    if (k == KUp && n) {
+        focus = (focus + n - 1) % n;
+    } else if (k == KDown && n) {
+        focus = (focus + 1) % n;
+    } else if (k == KLeft && n) {
+        focus = std::max(0, focus - rows_shown());
+    } else if (k == KRight && n) {
+        focus = std::min(n - 1, focus + rows_shown());
+    } else if (k == KA && n) {
         auto pick = chosen;
         int f = focus;
         hide();
-        if (pick) pick(f);
-    } else if (k == KB || k == KX || k == KY) hide();
-    if (focus < scroll) scroll = focus;
-    if (focus >= scroll + rows_shown()) scroll = focus - rows_shown() + 1;
+        if (pick) {
+            pick(f);
+        }
+    } else if (k == KB || k == KX || k == KY) {
+        hide();
+    }
+    if (focus < scroll) {
+        scroll = focus;
+    }
+    if (focus >= scroll + rows_shown()) {
+        scroll = focus - rows_shown() + 1;
+    }
     stale = true;
 }
 
 void Sheet::touch(const TouchEvent& t) {
-    if (!open) return;
+    if (!open) {
+        return;
+    }
     Box p = panel_box();
     static double down_y = 0;
     static int down_scroll = 0;
@@ -166,15 +205,22 @@ void Sheet::touch(const TouchEvent& t) {
             hide(); // a tap above the sheet closes it
             return;
         }
-        for (int i = scroll; i < std::min(int(rows.size()), scroll + rows_shown()); ++i)
-            if (row_box(i).contains(int(t.x), int(t.y))) pressed = i;
+        for (int i = scroll; i < std::min(int(rows.size()), scroll + rows_shown()); ++i) {
+            if (row_box(i).contains(int(t.x), int(t.y))) {
+                pressed = i;
+            }
+        }
         stale = true;
     } else if (t.kind == TouchEvent::Move) {
         int moved = int((down_y - t.y) / 52);
-        if (std::abs(down_y - t.y) > 12) pressed = -1;
+        if (std::abs(down_y - t.y) > 12) {
+            pressed = -1;
+        }
         int max_scroll = std::max(0, int(rows.size()) - rows_shown());
         int s = std::clamp(down_scroll + moved, 0, max_scroll);
-        if (s != scroll) scroll = s, stale = true;
+        if (s != scroll) {
+            scroll = s, stale = true;
+        }
     } else {
         if (pressed >= 0) {
             focus = pressed;
@@ -182,13 +228,17 @@ void Sheet::touch(const TouchEvent& t) {
             pressed = -1;
             auto pick = chosen;
             hide();
-            if (pick) pick(f);
+            if (pick) {
+                pick(f);
+            }
         }
         stale = true;
     }
 }
 
-bool Sheet::update(double dt_ms) { return rise.step(dt_ms, .0040, .80); }
+bool Sheet::update(double dt_ms) {
+    return rise.step(dt_ms, .0040, .80);
+}
 
 void Sheet::draw(SDL_Renderer* r, Context& c) {
     if (stale || !tex || tex.k != c.scale || tex.w != int(std::lround(w * c.scale)) ||
@@ -218,13 +268,17 @@ void Sheet::draw(SDL_Renderer* r, Context& c) {
             c.font.draw(cv, tx, c.font.centred(play::kit::body, b.y + b.h / 2),
                         c.font.fit(row.label, play::kit::body, b.x + b.w - tx - 48 - vw), play::kit::body,
                         f ? c.look.ink : play::mix(c.look.ink, c.look.muted, 60));
-            if (!row.value.empty())
+            if (!row.value.empty()) {
                 c.font.draw(cv, b.x + b.w - 44 - vw + 12, c.font.centred(play::kit::small, b.y + b.h / 2), row.value,
                             play::kit::small, c.look.muted);
+            }
         }
         // More below / above: a fade at the edge.
-        if (scroll + rows_shown() < int(rows.size()))
-            for (int i = 0; i < 18; ++i) cv.fill_rect(p.x + 2, h - 18 + i, p.w - 4, 1, c.look.panel, i * 12);
+        if (scroll + rows_shown() < int(rows.size())) {
+            for (int i = 0; i < 18; ++i) {
+                cv.fill_rect(p.x + 2, h - 18 + i, p.w - 4, 1, c.look.panel, i * 12);
+            }
+        }
         upload(r, tex, cv, true, false);
         stale = false;
     }

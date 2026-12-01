@@ -9,18 +9,24 @@ void App::open_top_touch() {
 #ifdef __linux__
     const char* configured = std::getenv("RGDS_TOP_TOUCH_DEV");
     std::string device = configured ? configured : "";
-    if (device == "none") return;
+    if (device == "none") {
+        return;
+    }
     // The upper panel's own Goodix, as RG DS Play finds it (play/src/frontend/main.cpp).
     std::error_code error;
-    if (device.empty())
+    if (device.empty()) {
         for (const auto& entry : fs::directory_iterator("/sys/class/input", error)) {
             const auto name = entry.path().filename().string();
             std::error_code resolve;
             if (name.rfind("event", 0) == 0 &&
-                fs::canonical(entry.path() / "device", resolve).string().find("fe5c0000") != std::string::npos)
+                fs::canonical(entry.path() / "device", resolve).string().find("fe5c0000") != std::string::npos) {
                 device = "/dev/input/" + name;
+            }
         }
-    if (device.empty() || device == touchscreen.path()) return;
+    }
+    if (device.empty() || device == touchscreen.path()) {
+        return;
+    }
     if (top_touch.open_device(device)) {
         top_touch.hold_initial_contact();
         std::cout << "Top touch: " << top_touch.path() << " (library zoom)" << std::endl;
@@ -31,18 +37,24 @@ void App::open_top_touch() {
 bool App::zoom_allowed() {
     return !probe && !launching && departure_action.empty() && settings.page == Page::Library && !home_menu &&
            !systems_menu && !picker_open && !filter_sheet_active() && !chat_open && !music_open && !vt.open &&
-           !sn.open && !o.port_menu && !o.game_menu && model.games.size() > 1;
+           !o.port_menu && !o.game_menu && model.games.size() > 1;
 }
 
 // The game the wall is about: the selection when it shows on the wall at rest, else the game in its middle.
 size_t App::zoom_focus() {
     const size_t count = model.games.size();
-    if (!count) return 0;
+    if (!count) {
+        return 0;
+    }
     const int level = int(std::lround(std::clamp(zoom.level, 0.0, double(LibraryZoom::deepest))));
-    if (level == 0) return model.selected;
+    if (level == 0) {
+        return model.selected;
+    }
     const auto wall = ZoomWall::at(level);
     const int scroll = zoom_scroll[size_t(level)], y = wall.y(model.selected, scroll);
-    if (y + wall.tile > ZoomWall::top && y < ZoomWall::bottom) return model.selected;
+    if (y + wall.tile > ZoomWall::top && y < ZoomWall::bottom) {
+        return model.selected;
+    }
     const int middle = wall.hit(320, ZoomWall::top + ZoomWall::height / 2, scroll, count);
     return middle >= 0 ? size_t(middle) : std::min(count - 1, size_t(wall.first(scroll)));
 }
@@ -51,8 +63,11 @@ size_t App::zoom_focus() {
 void App::zoom_centre() {
     const size_t count = model.games.size(), focus = zoom_focus();
     const int showing = int(std::lround(std::clamp(zoom.level, 0.0, double(LibraryZoom::deepest))));
-    for (int level = 1; level <= LibraryZoom::deepest; level++)
-        if (level != showing) zoom_scroll[size_t(level)] = ZoomWall::at(level).centred(focus, count);
+    for (int level = 1; level <= LibraryZoom::deepest; level++) {
+        if (level != showing) {
+            zoom_scroll[size_t(level)] = ZoomWall::at(level).centred(focus, count);
+        }
+    }
     zoom_revealed = model.selected;
     zoom_motion.stop();
 }
@@ -73,16 +88,24 @@ void App::zoom_go(int level, Uint32 now) {
 void App::zoom_pinch_step(bool changed, Uint32 now) {
     if (settings.page == Page::Library && systems_menu && !picker_open) { // the Systems step: grid or carousel
         if (changed && cross_pinch.both()) {
-            if (pointer_down) cancel_navigation();
+            if (pointer_down) {
+                cancel_navigation();
+            }
             systems_grid_finger = false;
             systems_grid_pinch_base = preferences.systems_grid;
             zoom_owned = true;
-        } else if (cross_pinch.both()) systems_grid_pinch(now);
+        } else if (cross_pinch.both()) {
+            systems_grid_pinch(now);
+        }
         return;
     }
     if (changed && cross_pinch.both()) {
-        if (!zoom_allowed()) return;
-        if (pointer_down) cancel_navigation(); // the lower finger's tap or drag gives way to the pinch
+        if (!zoom_allowed()) {
+            return;
+        }
+        if (pointer_down) {
+            cancel_navigation(); // the lower finger's tap or drag gives way to the pinch
+        }
         zoom_owned = true;
         zoom_finger = false;
         zoom_centre();
@@ -100,22 +123,57 @@ void App::zoom_pinch_step(bool changed, Uint32 now) {
         const double previous = zoom.level;
         zoom.pinch(cross_pinch.levels());
         // A detent each time the zoom passes a level, as the lists give one a row.
-        if (std::floor(previous + .5) != std::floor(zoom.level + .5)) haptic_detent();
-        if (previous != zoom.level) dirty = true;
+        if (std::floor(previous + .5) != std::floor(zoom.level + .5)) {
+            haptic_detent();
+        }
+        if (previous != zoom.level) {
+            dirty = true;
+        }
     }
+}
+
+// Five quick taps on the battery (Home's upper screen, each within 0.65 s of the last) open the Snake app, which
+// comes with the system (apps/snake); without it installed they do nothing. The third and fourth give a faint detent,
+// so a curious finger feels something stir. True when the tap was on the battery.
+bool App::snake_secret_tap(int kind, int x, int y, Uint32 now) {
+    if (kind != 0 || o.game_menu || o.port_menu || probe || !session_initialized || welcome_active || launching ||
+        settings.page != Page::Library || !home_menu || systems_menu || picker_open || filter_sheet_active() ||
+        chat_open || music_open || vt.open) {
+        return false;
+    }
+    if (x < 548 || y >= 48) {
+        return false;
+    }
+    const bool installed = std::any_of(all_games.begin(), all_games.end(), [](const Game& game) {
+        return game.system == "apps" && game.path.parent_path().filename() == "snake";
+    });
+    if (now - snake_tap_at > 650) {
+        snake_taps = 0;
+    }
+    snake_tap_at = now;
+    if (++snake_taps >= 3 && installed) {
+        haptic_detent(); // something stirs
+    }
+    if (snake_taps >= 5) {
+        snake_taps = 0;
+        store_launch("snake");
+    }
+    return true;
 }
 
 void App::zoom_top_touch(int kind, int x, int y, Uint32 now) {
     last_activity = now;
     // A pull down from the status bar brings the Control Center down; while it is down the upper screen is its.
-    if (cc_top_touch(kind, std::clamp(x, 0, 639), std::clamp(y, 0, 479), now)) return;
-    // Snake steers from the upper screen too; on Home the battery hides the way into it.
-    if (sn.open) {
-        snake_top_touch(kind, std::clamp(x, 0, 639), std::clamp(y, 0, 479));
+    if (cc_top_touch(kind, std::clamp(x, 0, 639), std::clamp(y, 0, 479), now)) {
         return;
     }
-    if (snake_secret_tap(kind, x, y, now)) return;
-    if (kind == 0 && !zoom_allowed() && !systems_menu) return; // not followed: its moves and lift change nothing
+    // On Home the battery hides the way into Snake.
+    if (snake_secret_tap(kind, x, y, now)) {
+        return;
+    }
+    if (kind == 0 && !zoom_allowed() && !systems_menu) {
+        return; // not followed: its moves and lift change nothing
+    }
     zoom_pinch_step(cross_pinch.touch(true, kind, std::clamp(x, 0, 639), std::clamp(y, 0, 479)), now);
 }
 
@@ -124,8 +182,12 @@ bool App::zoom_bottom_touch(int kind, int x, int y, Uint32 now) {
     const bool owned = zoom_owned;
     zoom_pinch_step(cross_pinch.touch(false, kind, x, y), now);
     const bool consumed = owned || zoom_owned;
-    if (kind == 2 || kind == 3) zoom_owned = false;
-    if (consumed) last_activity = now;
+    if (kind == 2 || kind == 3) {
+        zoom_owned = false;
+    }
+    if (consumed) {
+        last_activity = now;
+    }
     return consumed;
 }
 
@@ -134,9 +196,13 @@ bool App::zoom_pointer(int kind, int x, int y) {
     const Uint32 now = s.GetTicks();
     if (kind == 0) {
         zoom_finger = false;
-        if (!zoom.shown() || !zoom_allowed() || y < ZoomWall::top - 8) return false; // the header keeps its taps
+        if (!zoom.shown() || !zoom_allowed() || y < ZoomWall::top - 8) {
+            return false; // the header keeps its taps
+        }
         // The edges keep their gestures (Home from the bottom, Back from the left), as on every page.
-        if (gestures_available() && (y >= 470 || x <= 10)) return false;
+        if (gestures_available() && (y >= 470 || x <= 10)) {
+            return false;
+        }
         if (!zoom.pinching && zoom.target == 0) { // zooming back in: land now and let the library have the touch
             zoom.reset();
             dirty = true;
@@ -155,14 +221,17 @@ bool App::zoom_pointer(int kind, int x, int y) {
         dirty = true;
         return true;
     }
-    if (!zoom_finger) return false;
+    if (!zoom_finger) {
+        return false;
+    }
     contact_x = x;
     contact_y = y;
     const size_t count = model.games.size();
     const auto wall = ZoomWall::at(zoom.target);
     int& scroll = zoom_scroll[size_t(zoom.target)];
-    if (zoom.live() && (zoom_dragged || std::abs(y - zoom_down_y) > 8 || std::abs(x - zoom_down_x) > 12))
+    if (zoom.live() && (zoom_dragged || std::abs(y - zoom_down_y) > 8 || std::abs(x - zoom_down_x) > 12)) {
         zoom_dragged = true;
+    }
     if (kind == 1) {
         if (zoom.live() && zoom_dragged && zoom_motion.dragging) {
             scroll = zoom_motion.drag(now, zoom_down_scroll - (y - zoom_down_y), 0, wall.maximum(count));
@@ -174,17 +243,24 @@ bool App::zoom_pointer(int kind, int x, int y) {
     pointer_down = false;
     pointer_source = PointerSource::None;
     dirty = true;
-    if (!zoom.live()) return true;
+    if (!zoom.live()) {
+        return true;
+    }
     if (zoom_dragged) {
         zoom_motion.release(now, 0, wall.maximum(count));
         return true;
     }
     zoom_motion.stop();
-    if (kind != 2) return true;
+    if (kind != 2) {
+        return true;
+    }
     const int index = wall.hit(x, y, scroll, count);
-    if (index < 0) return true;
-    if (size_t(index) == model.selected) zoom_go(0, now);
-    else {
+    if (index < 0) {
+        return true;
+    }
+    if (size_t(index) == model.selected) {
+        zoom_go(0, now);
+    } else {
         sound_intent(MenuCue::Navigate);
         haptics.play(Haptic::Select);
         select_game(size_t(index), true);
@@ -195,15 +271,18 @@ bool App::zoom_pointer(int kind, int x, int y) {
 
 // Keys on a wall: the D-pad moves over the grid, L and R page, B zooms back in a level. A still plays.
 bool App::zoom_action(int code) {
-    if (!zoom.shown() || !zoom_allowed()) return false;
+    if (!zoom.shown() || !zoom_allowed()) {
+        return false;
+    }
     if (!zoom.pinching && zoom.target == 0) { // zooming back in: land now and let the library have the key
         zoom.reset();
         dirty = true;
         return false;
     }
     const size_t count = model.games.size(), selected = model.selected;
-    if (!zoom.live()) // mid-pinch the fingers have it
+    if (!zoom.live()) { // mid-pinch the fingers have it
         return code == 0 || code == 1 || code == 3 || code == 8 || code == 9 || code == 13 || code == 14;
+    }
     const auto wall = ZoomWall::at(zoom.target);
     const long columns = wall.columns, page = columns * std::max(1, ZoomWall::height / wall.stride());
     long next = long(selected);
@@ -213,10 +292,17 @@ bool App::zoom_action(int code) {
     } else if (code == 8 || code == 9) {
         next += code == 8 ? -columns : columns;
         // Down from the last full row lands on the last game; past either end stays.
-        if (next >= long(count) && wall.rows(count) > int(selected / size_t(columns)) + 1) next = long(count) - 1;
-        if (next < 0 || next >= long(count)) next = long(selected);
-    } else if (code == 13 || code == 14) next = std::clamp(next + (code == 13 ? -page : page), 0L, long(count) - 1);
-    else return false; // B goes back as it always does; the wall stays as it is for next time
+        if (next >= long(count) && wall.rows(count) > int(selected / size_t(columns)) + 1) {
+            next = long(count) - 1;
+        }
+        if (next < 0 || next >= long(count)) {
+            next = long(selected);
+        }
+    } else if (code == 13 || code == 14) {
+        next = std::clamp(next + (code == 13 ? -page : page), 0L, long(count) - 1);
+    } else {
+        return false; // B goes back as it always does; the wall stays as it is for next time
+    }
 
     if (size_t(next) != selected) {
         sound_intent(MenuCue::Navigate);
@@ -229,24 +315,30 @@ bool App::zoom_action(int code) {
 // A quiet button at the end of the title row: a tap steps to the next level and from the densest back to the
 // library. Its glyph is the wall it is on, four or nine, and follows a pinch as it goes.
 bool App::zoom_button_shown() {
-    if (systems_menu) return settings.page == Page::Library && listed_systems.size() > 1;
+    if (systems_menu) {
+        return settings.page == Page::Library && listed_systems.size() > 1;
+    }
     return settings.page == Page::Library && !home_menu && model.games.size() > 1 && !o.game_menu && !o.port_menu;
 }
 
 void App::zoom_button(SDL_Renderer* r, int y, SDL_Rect bounds) {
-    if (library_control_active(LibraryPress::Zoom, bounds))
+    if (library_control_active(LibraryPress::Zoom, bounds)) {
         round_rect(r, bounds.x + 6, y + bounds.y + 6, bounds.w - 12, bounds.h - 12, 10, "focus");
+    }
     // The library at rest shows four, muted: the way to the walls. A wall shows its own grid in the accent.
     const bool on = systems_menu ? preferences.systems_grid > 0 : zoom.target > 0;
-    const int n = systems_menu ? std::max(2, 1 + preferences.systems_grid)
-                               : std::max(2, 1 + int(std::lround(std::clamp(zoom.level, 0.0, double(LibraryZoom::deepest)))));
+    const int n = systems_menu
+                      ? std::max(2, 1 + preferences.systems_grid)
+                      : std::max(2, 1 + int(std::lround(std::clamp(zoom.level, 0.0, double(LibraryZoom::deepest)))));
     constexpr int side = 18, gap = 2;
     const int cell = (side - (n - 1) * gap) / n, span = n * cell + (n - 1) * gap;
     const int left = bounds.x + (bounds.w - span) / 2, top = y + bounds.y + (bounds.h - span) / 2;
-    for (int row = 0; row < n; row++)
-        for (int column = 0; column < n; column++)
+    for (int row = 0; row < n; row++) {
+        for (int column = 0; column < n; column++) {
             round_rect(r, left + column * (cell + gap), top + row * (cell + gap), cell, cell, n == 2 ? 2 : 1,
                        on ? "accent" : "muted");
+        }
+    }
 }
 
 bool App::zoom_update(Uint32 now) {
@@ -256,8 +348,9 @@ bool App::zoom_update(Uint32 now) {
         zoom_restored = true;
         if (preferences.library_zoom > 0 && zoom.level == 0 && !zoom.pinching) {
             zoom.level = zoom.base = zoom.target = std::min(preferences.library_zoom, LibraryZoom::deepest);
-            for (int level = 1; level <= LibraryZoom::deepest; level++)
+            for (int level = 1; level <= LibraryZoom::deepest; level++) {
                 zoom_scroll[size_t(level)] = ZoomWall::at(level).centred(model.selected, games);
+            }
             zoom_revealed = model.selected;
             return true;
         }
@@ -267,7 +360,9 @@ bool App::zoom_update(Uint32 now) {
         preferences.library_zoom = zoom.target;
         save_preferences(o.preferences, preferences);
     }
-    if (!zoom.shown()) return false;
+    if (!zoom.shown()) {
+        return false;
+    }
     if (settings.page != Page::Library || home_menu || systems_menu || games < 2) {
         // Away from the games the wall waits as it is: settled, never reset.
         zoom_motion.stop();
@@ -280,12 +375,16 @@ bool App::zoom_update(Uint32 now) {
         return false;
     }
     bool moving = zoom.update(now);
-    if (!zoom.live()) return moving;
+    if (!zoom.live()) {
+        return moving;
+    }
     const size_t count = model.games.size();
     const auto wall = ZoomWall::at(zoom.target);
     int& scroll = zoom_scroll[size_t(zoom.target)];
     scroll = std::clamp(scroll, 0, wall.maximum(count));
-    if (zoom_motion.active()) moving |= zoom_motion.step(now, scroll, 0, wall.maximum(count));
+    if (zoom_motion.active()) {
+        moving |= zoom_motion.step(now, scroll, 0, wall.maximum(count));
+    }
     // The selection moved (keys, a search, Jump to letter): the wall glides to show it.
     if (model.selected != zoom_revealed && !zoom_motion.dragging) {
         const int to = wall.revealed(model.selected, count, scroll);
@@ -328,22 +427,34 @@ SDL_Rect App::zoom_wall_rect(int level, size_t index, int shift) {
 int App::zoom_pick(SDL_Renderer* r, size_t index, bool cover, bool& final) {
     final = true;
     const Game& game = model.games[index];
-    if (game.demo) return -1;
+    if (game.demo) {
+        return -1;
+    }
     const fs::path folder = item_folder(index);
     // 1 there, 0 known missing, -1 asked for now.
     auto thumb = [&](const fs::path& path) {
-        if (media.thumb_ready(r, path)) return 1;
-        if (media.thumb_known(r, path)) return 0;
+        if (media.thumb_ready(r, path)) {
+            return 1;
+        }
+        if (media.thumb_known(r, path)) {
+            return 0;
+        }
         media.request_thumb(r, path);
         return -1;
     };
     if (cover) {
         const int box = thumb(folder / "box.bmp");
-        if (box > 0) return 0;
-        if (box < 0) final = false; // no cover yet: the icon stands in meanwhile
+        if (box > 0) {
+            return 0;
+        }
+        if (box < 0) {
+            final = false; // no cover yet: the icon stands in meanwhile
+        }
     }
     if (game.system == "nds") {
-        if (media.ready(r, game.path, true)) return 1;
+        if (media.ready(r, game.path, true)) {
+            return 1;
+        }
         if (!media.known(r, game.path, true)) {
             media.request(r, game.path, true);
             final = false;
@@ -351,11 +462,16 @@ int App::zoom_pick(SDL_Renderer* r, size_t index, bool cover, bool& final) {
         }
     }
     std::vector<fs::path> pictures{folder / "icon.bmp"};
-    if (game.system != "nds")
-        for (const char* name : game_icon_pictures) pictures.push_back(folder / name);
+    if (game.system != "nds") {
+        for (const char* name : game_icon_pictures) {
+            pictures.push_back(folder / name);
+        }
+    }
     for (size_t i = 0; i < pictures.size(); i++) {
         const int there = thumb(pictures[i]);
-        if (there > 0) return int(2 + i);
+        if (there > 0) {
+            return int(2 + i);
+        }
         if (there < 0) {
             final = false;
             return -1;
@@ -371,7 +487,9 @@ void App::zoom_paint(SDL_Renderer* r, size_t index, SDL_Rect box, bool selected,
         alpha_round(r, box.x - 5, box.y - 3, size + 10, size + 10, radius + 5, theme.at("accent"), 70);
         round_rect(r, box.x - 3, box.y - 3, size + 6, size + 6, radius + 3, "accent");
     } else {
-        if (size >= 64) round_rect(r, box.x, box.y + 3, size, size, radius, "slot"); // the lip; too small to see below
+        if (size >= 64) {
+            round_rect(r, box.x, box.y + 3, size, size, radius, "slot"); // the lip; too small to see below
+        }
         round_rect(r, box.x, box.y, size, size, radius, "line");
     }
     round_rect(r, box.x + 1, box.y + 1, size - 2, size - 2, radius - 1, "panel");
@@ -380,22 +498,33 @@ void App::zoom_paint(SDL_Renderer* r, size_t index, SDL_Rect box, bool selected,
     const SDL_Rect inner{box.x + inset, box.y + inset, size - 2 * inset, size - 2 * inset},
         full{box.x + pad, box.y + pad, size - 2 * pad, size - 2 * pad};
     bool drawn = false;
-    if (pick == 0) drawn = media.draw_thumb(r, item_folder(index) / "box.bmp", full, std::max(2, radius - 2));
-    else if (pick == 1) drawn = media.draw(r, game.path, inner, true);
-    else if (pick == 2) drawn = media.draw_thumb(r, item_folder(index) / "icon.bmp", inner, 4);
-    else if (pick > 2 && size_t(pick - 3) < std::size(game_icon_pictures))
+    if (pick == 0) {
+        drawn = media.draw_thumb(r, item_folder(index) / "box.bmp", full, std::max(2, radius - 2));
+    } else if (pick == 1) {
+        drawn = media.draw(r, game.path, inner, true);
+    } else if (pick == 2) {
+        drawn = media.draw_thumb(r, item_folder(index) / "icon.bmp", inner, 4);
+    } else if (pick > 2 && size_t(pick - 3) < std::size(game_icon_pictures)) {
         drawn = media.draw_thumb(r, item_folder(index) / game_icon_pictures[pick - 3], inner, 4);
-    if (!drawn) {
-        if (game.demo) game_icon(r, index, inner.x, inner.y, inner.w);
-        else cartridge_icon(r, game, inner.x, inner.y, inner.w);
     }
-    if (size >= 60 && game_loved(index)) favourite_badge(r, box.x + size - 10, box.y + 10, size >= 100 ? 22 : 18);
+    if (!drawn) {
+        if (game.demo) {
+            game_icon(r, index, inner.x, inner.y, inner.w);
+        } else {
+            cartridge_icon(r, game, inner.x, inner.y, inner.w);
+        }
+    }
+    if (size >= 60 && game_loved(index)) {
+        favourite_badge(r, box.x + size - 10, box.y + 10, size >= 100 ? 22 : 18);
+    }
 }
 
 // A tile drawn straight to the panel: the selected one, which pops and wears the ring, and any the sprites could not
 // take this frame.
 void App::zoom_tile(SDL_Renderer* r, size_t index, SDL_Rect box, bool selected, bool cover, double level) {
-    if (box.w < 4 || box.x > 640 || box.x + box.w < 0) return; // the stage's clip trims the rest
+    if (box.w < 4 || box.x > 640 || box.x + box.w < 0) {
+        return; // the stage's clip trims the rest
+    }
     bool final = false;
     zoom_paint(r, index, box, selected, level, zoom_pick(r, index, cover, final));
 }
@@ -406,7 +535,9 @@ void App::zoom_tile(SDL_Renderer* r, size_t index, SDL_Rect box, bool selected, 
 // still waiting for its picture is looked at again now and then and redrawn once the picture is there. `budget`
 // caps the textures drawn in one frame, so a fast fling never stalls on a row of new tiles: the rest draw directly.
 SDL_Texture* App::zoom_sprite(SDL_Renderer* r, size_t index, int size, bool cover, int level, int& budget) {
-    if (size < 8 || size > 256) return nullptr;
+    if (size < 8 || size > 256) {
+        return nullptr;
+    }
     const Game& game = model.games[index];
     const bool loved = size >= 60 && game_loved(index);
     const Color line = theme.at("line"), panel = theme.at("panel"), slot = theme.at("slot"),
@@ -425,8 +556,12 @@ SDL_Texture* App::zoom_sprite(SDL_Renderer* r, size_t index, int size, bool cove
     auto& sprite = zoom_sprites[key];
     sprite.used = ++zoom_sprite_clock;
     const Uint32 now = s.GetTicks();
-    if (sprite.texture && (sprite.final || now - sprite.checked < 120)) return sprite.texture;
-    if (budget <= 0) return sprite.texture; // drawing the frame: only the pass before it draws textures
+    if (sprite.texture && (sprite.final || now - sprite.checked < 120)) {
+        return sprite.texture;
+    }
+    if (budget <= 0) {
+        return sprite.texture; // drawing the frame: only the pass before it draws textures
+    }
     bool final = false;
     const int pick = zoom_pick(r, index, cover, final);
     sprite.checked = now;
@@ -434,7 +569,9 @@ SDL_Texture* App::zoom_sprite(SDL_Renderer* r, size_t index, int size, bool cove
         sprite.final = final;
         return sprite.texture;
     }
-    if (budget <= 0) return sprite.texture; // the old picture for one more frame, or drawn directly
+    if (budget <= 0) {
+        return sprite.texture; // the old picture for one more frame, or drawn directly
+    }
     budget--;
     zoom_sprite_builds++;
     // On a panel larger than the layout (the RG DS Plus) the tile is drawn at the panel's pixels and copied 1:1, not
@@ -459,7 +596,9 @@ SDL_Texture* App::zoom_sprite(SDL_Renderer* r, size_t index, int size, bool cove
     }
     SDL_Texture* previous = s.GetRenderTarget(r);
     int logical_w = 0, logical_h = 0;
-    if (native) s.RenderGetLogicalSize(r, &logical_w, &logical_h);
+    if (native) {
+        s.RenderGetLogicalSize(r, &logical_w, &logical_h);
+    }
     if (s.SetRenderTarget(r, sprite.texture) != 0) {
         s.ClearError();
         s.DestroyTexture(sprite.texture);
@@ -470,10 +609,14 @@ SDL_Texture* App::zoom_sprite(SDL_Renderer* r, size_t index, int size, bool cove
     s.SetRenderDrawBlendMode(r, SDL_BLENDMODE_NONE);
     s.SetRenderDrawColor(r, line.r, line.g, line.b, 0);
     s.RenderClear(r);
-    if (native) s.RenderSetLogicalSize(r, size + 4, size + 6);
+    if (native) {
+        s.RenderSetLogicalSize(r, size + 4, size + 6);
+    }
     zoom_paint(r, index, {2, 2, size, size}, false, level, pick);
     s.SetRenderTarget(r, previous);
-    if (native) s.RenderSetLogicalSize(r, logical_w, logical_h); // the panel's (or the canvas's) own again
+    if (native) {
+        s.RenderSetLogicalSize(r, logical_w, logical_h); // the panel's (or the canvas's) own again
+    }
     s.SetRenderDrawBlendMode(r, o.game_menu ? SDL_BLENDMODE_BLEND : SDL_BLENDMODE_NONE);
     s.ClearError();
     sprite.pick = pick;
@@ -483,11 +626,15 @@ SDL_Texture* App::zoom_sprite(SDL_Renderer* r, size_t index, int size, bool cove
     if (zoom_sprites.size() > limit) {
         std::vector<std::pair<uint64_t, std::string>> ages;
         ages.reserve(zoom_sprites.size());
-        for (const auto& [name, entry] : zoom_sprites) ages.emplace_back(entry.used, name);
+        for (const auto& [name, entry] : zoom_sprites) {
+            ages.emplace_back(entry.used, name);
+        }
         std::nth_element(ages.begin(), ages.begin() + long(ages.size() - limit * 3 / 4), ages.end());
         for (size_t i = 0; i < ages.size() - limit * 3 / 4; i++) {
             auto found = zoom_sprites.find(ages[i].second);
-            if (found->second.texture) s.DestroyTexture(found->second.texture);
+            if (found->second.texture) {
+                s.DestroyTexture(found->second.texture);
+            }
             zoom_sprites.erase(found);
         }
         auto again = zoom_sprites.find(key);
@@ -497,21 +644,28 @@ SDL_Texture* App::zoom_sprite(SDL_Renderer* r, size_t index, int size, bool cove
 }
 
 void App::zoom_sprites_clear() {
-    for (auto& [name, sprite] : zoom_sprites)
-        if (sprite.texture) s.DestroyTexture(sprite.texture);
+    for (auto& [name, sprite] : zoom_sprites) {
+        if (sprite.texture) {
+            s.DestroyTexture(sprite.texture);
+        }
+    }
     zoom_sprites.clear();
 }
 
 // Before drawing: the titles (letter tags) and options (hearts) of the games on the walls in view.
 void App::zoom_prepare() {
-    if (!zoom.shown() || model.games.empty()) return;
+    if (!zoom.shown() || model.games.empty()) {
+        return;
+    }
     const size_t count = model.games.size();
     for (int level = 1; level <= LibraryZoom::deepest; level++) {
         const auto wall = ZoomWall::at(level);
         const int scroll = zoom_scroll[size_t(level)];
         for (int i = std::max(0, wall.first(scroll) - wall.columns); i < wall.last(scroll, count); i++) {
             game_title(size_t(i));
-            if (!model.games[size_t(i)].demo) library_cache.options(model.games[size_t(i)]);
+            if (!model.games[size_t(i)].demo) {
+                library_cache.options(model.games[size_t(i)]);
+            }
         }
     }
 }
@@ -519,9 +673,13 @@ void App::zoom_prepare() {
 // The wall, or the morph between two levels. False at level 0, where the library draws itself.
 bool App::zoom_render(SDL_Renderer* r, int y, bool prepass) {
     const size_t count = model.games.size();
-    if (prepass && !zoom.pinching && !zoom.animating && zoom_allowed()) zoom_sprites_warm(r);
+    if (prepass && !zoom.pinching && !zoom.animating && zoom_allowed()) {
+        zoom_sprites_warm(r);
+    }
     if (!zoom.shown() || home_menu || systems_menu || !count || zoom.level <= .0005) {
-        if (zoom.shown() && !zoom.pinching && !zoom.animating && zoom.target == 0) zoom.reset();
+        if (zoom.shown() && !zoom.pinching && !zoom.animating && zoom.target == 0) {
+            zoom.reset();
+        }
         return false;
     }
     constexpr int deepest = LibraryZoom::deepest;
@@ -548,13 +706,17 @@ bool App::zoom_render(SDL_Renderer* r, int y, bool prepass) {
     // Which games to draw: those on screen at either end of the morph.
     std::vector<size_t> shown;
     auto add = [&](int from, int to) {
-        for (int i = std::max(0, from); i < std::min(int(count), to) && shown.size() < 400; i++)
+        for (int i = std::max(0, from); i < std::min(int(count), to) && shown.size() < 400; i++) {
             shown.push_back(size_t(i));
+        }
     };
     for (int level : {lo, hi}) {
         if (level == 0) {
-            if (browse_layout() == 2) add(browser_list.first(), browser_list.last(count));
-            else add(int(std::floor(carousel.position)) - 4, int(std::floor(carousel.position)) + 6);
+            if (browse_layout() == 2) {
+                add(browser_list.first(), browser_list.last(count));
+            } else {
+                add(int(std::floor(carousel.position)) - 4, int(std::floor(carousel.position)) + 6);
+            }
         } else {
             const auto wall = ZoomWall::at(level);
             const int scroll = zoom_scroll[size_t(level)] + (level == resting ? shift : 0);
@@ -583,6 +745,7 @@ bool App::zoom_render(SDL_Renderer* r, int y, bool prepass) {
         bool rest_cover;
         SDL_Texture* sprite = nullptr;
     };
+
     std::vector<Placed> placed;
     placed.reserve(shown.size());
     for (size_t index : shown) {
@@ -607,8 +770,9 @@ bool App::zoom_render(SDL_Renderer* r, int y, bool prepass) {
             size *= 1 + pop;
         }
         SDL_Rect box{int(std::lround(x)), y + int(std::lround(top)), int(std::lround(size)), int(std::lround(size))};
-        if (box.w < 4 || box.x > 640 || box.x + box.w < 0 || box.y > y + 480 || box.y + box.h < y + ZoomWall::top - 8)
+        if (box.w < 4 || box.x > 640 || box.x + box.w < 0 || box.y > y + 480 || box.y + box.h < y + ZoomWall::top - 8) {
             continue;
+        }
         const int rest = e < .5 ? lo : hi;
         placed.push_back(
             {index, box, cover, tile_level, rest, (rest == lo ? a : b).w, rest == 0 ? covers_at_rest : rest == 1});
@@ -617,15 +781,21 @@ bool App::zoom_render(SDL_Renderer* r, int y, bool prepass) {
     // handheld's tiled GPU every switch of render target in the middle of a frame stores the half-drawn panel and
     // loads it back; before anything is drawn there is nothing to keep. The frame itself only copies.
     int budget = prepass ? 32 : 0;
-    for (auto& tile : placed)
-        if (tile.index != model.selected)
+    for (auto& tile : placed) {
+        if (tile.index != model.selected) {
             tile.sprite = zoom_sprite(r, tile.index, tile.rest_size, tile.rest_cover, tile.rest, budget);
-    if (prepass) return true;
+        }
+    }
+    if (prepass) {
+        return true;
+    }
 
     SDL_Rect clip{0, y + ZoomWall::top - 8, 640, 480 - ZoomWall::top + 8};
     s.RenderSetClipRect(r, &clip);
     // The rail lingers as the zoom begins, then gives its room to the wall.
-    if (lo == 0 && f < .35 && browse_layout() != 2) draw_rail(r, y, count, carousel.position, {0, 0, 0}, false);
+    if (lo == 0 && f < .35 && browse_layout() != 2) {
+        draw_rail(r, y, count, carousel.position, {0, 0, 0}, false);
+    }
     for (const auto& tile : placed) {
         if (!tile.sprite) {
             zoom_tile(r, tile.index, tile.box, tile.index == model.selected, tile.cover, tile.level);
@@ -635,8 +805,9 @@ bool App::zoom_render(SDL_Renderer* r, int y, bool prepass) {
         const int margin = int(std::lround(2 * k));
         SDL_Rect destination{tile.box.x - margin, tile.box.y - margin, int(std::lround((tile.rest_size + 4) * k)),
                              int(std::lround((tile.rest_size + 6) * k))};
-        if (tile.box.w == tile.rest_size)
+        if (tile.box.w == tile.rest_size) {
             destination = {tile.box.x - 2, tile.box.y - 2, tile.rest_size + 4, tile.rest_size + 6};
+        }
         s.RenderCopy(r, tile.sprite, nullptr, &destination);
     }
     // At the dense wall, the first game of each letter carries the letter.
@@ -648,9 +819,13 @@ bool App::zoom_render(SDL_Renderer* r, int y, bool prepass) {
             return std::isalpha(c) ? char(std::toupper(c)) : '#';
         };
         for (size_t index : shown) {
-            if (index > 0 && initial(index) == initial(index - 1)) continue;
+            if (index > 0 && initial(index) == initial(index - 1)) {
+                continue;
+            }
             const SDL_Rect box = rect_at(deepest, index);
-            if (box.y + wall.tile < ZoomWall::top || box.y > 480) continue;
+            if (box.y + wall.tile < ZoomWall::top || box.y > 480) {
+                continue;
+            }
             const std::string letter(1, initial(index));
             const int w = std::max(20, label_width(letter, 14, false) + 10);
             round_rect(r, box.x - 4, y + box.y - 5, w, 20, 10, "accent");
@@ -680,26 +855,39 @@ bool App::zoom_render(SDL_Renderer* r, int y, bool prepass) {
 // it and stalling as it starts.
 void App::zoom_sprites_warm(SDL_Renderer* r) {
     const size_t count = model.games.size();
-    if (count < 2) return;
+    if (count < 2) {
+        return;
+    }
     int budget = 4;
     bool more = false;
     auto warm = [&](size_t index, int size, bool cover, int level) {
-        if (!zoom_sprite(r, index, size, cover, level, budget)) more = true;
+        if (!zoom_sprite(r, index, size, cover, level, budget)) {
+            more = true;
+        }
     };
     const int showing = zoom.target;
     const size_t focus = zoom_focus();
     for (int level = 0; level <= LibraryZoom::deepest; level++) {
-        if (level == showing) continue; // what is on screen is built as it is drawn
+        if (level == showing) {
+            continue; // what is on screen is built as it is drawn
+        }
         if (level == 0) {
-            if (browse_layout() == 2) continue; // the list's rows are drawn as rows, never from tile textures
+            if (browse_layout() == 2) {
+                continue; // the list's rows are drawn as rows, never from tile textures
+            }
             const int first = int(std::floor(carousel.position)) - 4;
-            for (int i = std::max(0, first); i < std::min(int(count), first + 10); i++)
+            for (int i = std::max(0, first); i < std::min(int(count), first + 10); i++) {
                 warm(size_t(i), zoom_rest_rect(size_t(i)).w, browse_layout() == 1, 0);
+            }
             continue;
         }
         const auto wall = ZoomWall::at(level);
         const int scroll = wall.centred(focus, count);
-        for (int i = wall.first(scroll); i < wall.last(scroll, count); i++) warm(size_t(i), wall.tile, level == 1, level);
+        for (int i = wall.first(scroll); i < wall.last(scroll, count); i++) {
+            warm(size_t(i), wall.tile, level == 1, level);
+        }
     }
-    if (more) dirty = true; // one more frame for the rest; nothing more is drawn once all are there
+    if (more) {
+        dirty = true; // one more frame for the rest; nothing more is drawn once all are there
+    }
 }

@@ -32,7 +32,7 @@ namespace ds::sdl {
 class TwinSession {
 public:
   struct Params {
-    std::string rom;         // the same file on both handhelds (its name and size are checked)
+    std::string rom;         // the same game on both handhelds (game code, header CRC and size are checked)
     std::string save;        // this console's battery save (may not exist yet)
     std::string fw_override; // this console's firmware Wi-Fi sidecar (may not exist)
     std::string name;        // shown while finding the other handheld
@@ -41,10 +41,15 @@ public:
     std::string timing;    // emu.timing as this engine runs it ("" = the core's default)
     std::string idle_skip; // emu.idle_skip ("" = default)
     bool jit = true;
-    int delay = 3;            // frames of input delay
-    std::string child;        // the headless binary that runs the hidden console
-    int child_core = 2;       // the hidden console's core (-1: anywhere)
-    std::function<u64()> now; // this console's scheduler clock
+    bool rumble_pak = false;      // the DS Rumble Pak in slot 2 (the hidden copy needs the same accessory)
+    u64 bios_id = 0;              // NDS::bios_id: the BIOS pair as loaded
+    std::string bios9, bios7;     // the files behind it ("" = the built-in one)
+    std::string firmware;         // the firmware dump's path, "" for the generated one
+    int delay = 0;                // frames of input delay; 0 = the host picks it from the measured link
+    std::string child;            // the headless binary that runs the hidden console
+    int child_core = 2;           // the hidden console's core (-1: anywhere)
+    std::function<u64()> now;     // this console's scheduler clock
+    std::function<bool()> cancel; // true when the player quits during the wait
   };
 
   // Finds the other handheld (up to `scan_ms` listening, then hosting and waiting up to `wait_ms` for one),
@@ -54,8 +59,11 @@ public:
   ~TwinSession();
 
   bool host() const { return host_; }
+
   const std::string& peer_name() const { return peer_name_; }
+
   net::TwinMp* link() const { return link_.get(); }
+
   // The clock both copies of this console start from (Io::start_rtc_clock_at).
   const u8* rtc() const { return rtc_; }
 
@@ -76,6 +84,7 @@ private:
   std::map<u32, input::Frame> pending_;
   u32 frame_ = 0;
   int delay_ = 3;
+  double rtt_ms_ = 0; // the link's round trip (p95) the host measured, 0 when it did not
   u8 rtc_[7] = {};
   pid_t child_ = -1;
   std::string tmp_; // the session's files (twin block, the other's save and sidecar, the two consoles' logs)

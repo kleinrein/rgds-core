@@ -3,7 +3,9 @@
 // Members of App in main.cpp; included once, right after the class.
 
 void App::shutdown_overlay(SDL_Renderer* r, int y, bool upper) {
-    if (!shutting_down()) return;
+    if (!shutting_down()) {
+        return;
+    }
     const Uint32 now = s.GetTicks();
     const double t = preferences.animations ? std::min(1.0, (now - shutdown_at) / 420.0) : 1.0,
                  ease = 1 - (1 - t) * (1 - t);
@@ -13,7 +15,9 @@ void App::shutdown_overlay(SDL_Renderer* r, int y, bool upper) {
     SDL_Rect veil{0, y, 640, 480};
     s.RenderFillRect(r, &veil);
     s.SetRenderDrawBlendMode(r, SDL_BLENDMODE_NONE);
-    if (ease < .6) return;
+    if (ease < .6) {
+        return;
+    }
     const int alpha = int(std::lround(255 * std::min(1.0, (ease - .6) / .4)));
     if (upper) {
         const int cx = 320, cy = y + 206;
@@ -26,22 +30,28 @@ void App::shutdown_overlay(SDL_Renderer* r, int y, bool upper) {
         raw_label(r, text, 320 - label_width(text, 26, false) / 2, y + 318, 26, "ink", 400);
         const std::string note = locale.text("Your saves are safe. See you soon!");
         raw_label(r, note, 320 - label_width(note, 16, false) / 2, y + 358, 16, "muted", 500);
-    } else busy_ring(r, 320, y + 240, 26, 4, alpha, false);
+    } else {
+        busy_ring(r, 320, y + 240, 26, 4, alpha, false);
+    }
 }
 
 void App::busy_ring(SDL_Renderer* r, int cx, int cy, int radius, int weight, int alpha, bool track) {
     const double spin = preferences.animations ? (s.GetTicks() % 1400) / 1400.0 : 0;
-    if (track) feedback_arc(r, cx, cy, radius, 0, 1, theme.at("slot"), alpha, weight);
+    if (track) {
+        feedback_arc(r, cx, cy, radius, 0, 1, theme.at("slot"), alpha, weight);
+    }
     feedback_arc(r, cx, cy, radius, spin, track ? .28 : .3, theme.at("accent"), alpha, weight);
 }
 
 void App::brand(SDL_Renderer* r, int x, int y, int size) {
     if (!preferences.rich_icons &&
-        draw_pixel_icon(s, r, SettingsIcon::Display, x + size / 2, y + size / 2, size, theme.at("accent")))
+        draw_pixel_icon(s, r, SettingsIcon::Display, x + size / 2, y + size / 2, size, theme.at("accent"))) {
         return;
+    }
     // the bitmap for the panel pixels the tile covers: 1.6 times the layout size on the RG DS Plus
-    if (!media.draw(r, asset_path(mark_asset(large_panels ? size * 8 / 5 : size)), {x, y, size, size}, false))
+    if (!media.draw(r, asset_path(mark_asset(large_panels ? size * 8 / 5 : size)), {x, y, size, size}, false)) {
         ui_icon(r, SettingsIcon::Display, x + size / 2, y + size / 2, size, "accent");
+    }
 }
 
 bool App::boot_animating(Uint32) const {
@@ -69,15 +79,17 @@ void App::boot_emblem(SDL_Renderer* r, int y) {
     }
     // Visible from frame one (the identity never pops in from nothing).
     if (!media.draw(r, asset_path("brand/mark-120.bmp"), {260, y + lift, 120, 120}, false,
-                    static_cast<unsigned char>(std::lround(255 * (.55 + .45 * ease)))))
+                    static_cast<unsigned char>(std::lround(255 * (.55 + .45 * ease))))) {
         ui_icon(r, SettingsIcon::Display, 320, y + 60, 96, "accent");
+    }
 }
 
 void App::boot_wordmark(SDL_Renderer* r, int y, int) {
     // Drawn at its rendered size (289 x 48): no scaling, crisp edges.
     if (!media.draw(r, asset_path(preferences.dark ? "brand/wordmark-dark.bmp" : "brand/wordmark-light.bmp"),
-                    {176, y, 289, 48}, false))
+                    {176, y, 289, 48}, false)) {
         boot_caption(r, "RG DS Core", y + 8, 28, "ink");
+    }
 }
 
 void App::boot_scene(SDL_Renderer* r, int y) {
@@ -137,11 +149,17 @@ void App::boot_stylus(SDL_Renderer* r, int x, int y) {
     int lift = preferences.animations ? int(3 * (1 - std::cos(phase * 6.283185307))) : 0;
     if (preferences.animations) {
         feedback_arc(r, x, y + 10, 9 + int(phase * 11), 0, 1, theme.at("accent"), int(100 * (1 - phase)), 1);
-    } else feedback_arc(r, x, y + 10, 12, 0, 1, theme.at("line"), 255, 1);
+    } else {
+        feedback_arc(r, x, y + 10, 12, 0, 1, theme.at("line"), 255, 1);
+    }
     // Closed pen silhouette, a pointed nib and an inset highlight.
     color(r, "ink");
-    for (int i = 0; i < 7; i++) s.RenderDrawLine(r, x + 4 + i, y + 3 - lift, x + 29 + i, y - 22 - lift);
-    for (int i = 0; i < 6; i++) s.RenderDrawLine(r, x + i, y + 9 - i - lift, x + 4 + i, y + 3 - lift);
+    for (int i = 0; i < 7; i++) {
+        s.RenderDrawLine(r, x + 4 + i, y + 3 - lift, x + 29 + i, y - 22 - lift);
+    }
+    for (int i = 0; i < 6; i++) {
+        s.RenderDrawLine(r, x + i, y + 9 - i - lift, x + 4 + i, y + 3 - lift);
+    }
     color(r, "background");
     s.RenderDrawLine(r, x + 9, y - lift, x + 31, y - 22 - lift);
 }

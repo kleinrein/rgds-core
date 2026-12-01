@@ -18,15 +18,24 @@ inline constexpr int page_width = 640;
 // itself changes.
 const std::vector<Game>& App::kid_home_games() {
     std::string stamp = std::to_string(all_games.size());
-    if (!all_games.empty()) stamp += all_games.front().path.string() + "|" + all_games.back().path.string();
-    if (stamp == kid_games_stamp) return kid_games;
+    if (!all_games.empty()) {
+        stamp += all_games.front().path.string() + "|" + all_games.back().path.string();
+    }
+    if (stamp == kid_games_stamp) {
+        return kid_games;
+    }
     kid_games_stamp = stamp;
     std::vector<std::pair<std::string, const Game*>> sorted;
-    for (const auto& game : all_games)
-        if (!game.demo && !is_tool_entry(game.path)) sorted.emplace_back(lower(library_title(game.title)), &game);
+    for (const auto& game : all_games) {
+        if (!game.demo && !is_tool_entry(game.path)) {
+            sorted.emplace_back(lower(library_title(game.title)), &game);
+        }
+    }
     std::stable_sort(sorted.begin(), sorted.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
     kid_games.clear();
-    for (const auto& item : sorted) kid_games.push_back(*item.second);
+    for (const auto& item : sorted) {
+        kid_games.push_back(*item.second);
+    }
     kid_focus = std::min(kid_focus, kid_games.empty() ? size_t(0) : kid_games.size() - 1);
     return kid_games;
 }
@@ -43,8 +52,11 @@ void App::open_kid_home(bool reset) {
         if (reset) {
             kid_focus = 0;
             const auto& last = active_profile().last_path;
-            for (size_t i = 0; !last.empty() && i < games.size(); i++)
-                if (games[i].path == last) kid_focus = i;
+            for (size_t i = 0; !last.empty() && i < games.size(); i++) {
+                if (games[i].path == last) {
+                    kid_focus = i;
+                }
+            }
         }
         kid_page_shown = int(kid_focus) / kid_layout::per_page;
         kid_moved_at = s.GetTicks();
@@ -65,7 +77,9 @@ int App::kid_page_count() {
 
 void App::kid_move_to(size_t index, int direction) {
     const auto& games = kid_home_games();
-    if (games.empty() || index >= games.size() || index == kid_focus) return;
+    if (games.empty() || index >= games.size() || index == kid_focus) {
+        return;
+    }
     const int page = int(index) / kid_layout::per_page;
     if (page != kid_page_shown) {
         // The new page comes in from the side it lies on, from wherever a finger let go of the old one.
@@ -85,7 +99,9 @@ void App::kid_move_to(size_t index, int direction) {
 void App::kid_page_step(int direction) {
     const auto& games = kid_home_games();
     const int pages = kid_page_count();
-    if (games.empty() || pages < 2) return;
+    if (games.empty() || pages < 2) {
+        return;
+    }
     const int page = (int(kid_focus) / kid_layout::per_page + direction + pages) % pages;
     const size_t slot = kid_focus % kid_layout::per_page;
     kid_move_to(std::min(games.size() - 1, size_t(page * kid_layout::per_page) + slot), direction);
@@ -93,7 +109,9 @@ void App::kid_page_step(int direction) {
 
 void App::kid_play(size_t index) {
     const auto& games = kid_home_games();
-    if (index >= games.size()) return;
+    if (index >= games.size()) {
+        return;
+    }
     kid_focus = index;
     kid_pressed_at = s.GetTicks();
     emit_sound(MenuCue::Launch);
@@ -102,9 +120,13 @@ void App::kid_play(size_t index) {
 
 // Where the page stands now: under the finger, or settling from where it was let go.
 double App::kid_slide_offset(Uint32 now) const {
-    if (kid_dragging) return kid_drag_dx;
+    if (kid_dragging) {
+        return kid_drag_dx;
+    }
     const Uint32 settle = kid_layout::settle_ms;
-    if (!preferences.animations || now - kid_slide_at >= settle) return 0;
+    if (!preferences.animations || now - kid_slide_at >= settle) {
+        return 0;
+    }
     const double t = double(now - kid_slide_at) / settle;
     return kid_slide_from * (1 - t) * (1 - t) * (1 - t);
 }
@@ -113,25 +135,35 @@ void App::kid_home_action(int code) {
     const auto& games = kid_home_games();
     const int count = int(games.size()), focus = int(kid_focus);
     using kid_layout::columns;
-    if (count == 0 || code == 7) return; // Select and Menu do nothing here: no button leads to a PIN
-    else if (code == 2 || code == 4) kid_play(kid_focus);
-    else if (code == 13 || code == 14) kid_page_step(code == 13 ? -1 : 1);
-    else if (code == 0 || code == 1) kid_move_to(size_t((focus + (code == 0 ? -1 : 1) + count) % count), code ? 1 : -1);
-    else if (code == 8 || code == 9) {
+    if (count == 0 || code == 7) {
+        return; // Select and Menu do nothing here: no button leads to a PIN
+    } else if (code == 2 || code == 4) {
+        kid_play(kid_focus);
+    } else if (code == 13 || code == 14) {
+        kid_page_step(code == 13 ? -1 : 1);
+    } else if (code == 0 || code == 1) {
+        kid_move_to(size_t((focus + (code == 0 ? -1 : 1) + count) % count), code ? 1 : -1);
+    } else if (code == 8 || code == 9) {
         // Up and down stay in the column; past the top or bottom row they turn the page.
         const int slot = focus % kid_layout::per_page, row = slot / columns;
-        if (code == 8 && row > 0) kid_move_to(size_t(focus - columns), -1);
-        else if (code == 9 && row == 0 && focus + columns < count) kid_move_to(size_t(focus + columns), 1);
-        else if (code == 9 && row == 0 && focus / kid_layout::per_page == (count - 1) / kid_layout::per_page &&
-                 count % kid_layout::per_page > columns)
+        if (code == 8 && row > 0) {
+            kid_move_to(size_t(focus - columns), -1);
+        } else if (code == 9 && row == 0 && focus + columns < count) {
+            kid_move_to(size_t(focus + columns), 1);
+        } else if (code == 9 && row == 0 && focus / kid_layout::per_page == (count - 1) / kid_layout::per_page &&
+                   count % kid_layout::per_page > columns) {
             kid_move_to(size_t(count - 1), 1); // nothing straight below: the last one
-        else kid_page_step(code == 8 ? -1 : 1);
+        } else {
+            kid_page_step(code == 8 ? -1 : 1);
+        }
     }
 }
 
 void App::kid_home_tap(int x, int y) {
     const auto& games = kid_home_games();
-    if (point_in(kid_layout::who, x, y)) return; // held, not tapped (kid_hold_tick)
+    if (point_in(kid_layout::who, x, y)) {
+        return; // held, not tapped (kid_hold_tick)
+    }
     if (kid_page_count() > 1 && point_in(kid_layout::back, x, y)) {
         kid_page_step(-1);
         return;
@@ -169,7 +201,9 @@ void App::kid_home_press(int x, int y) {
 void App::kid_home_drag(int x, int y) {
     const Uint32 now = s.GetTicks();
     const int dx = x - kid_grab_x;
-    if (!kid_dragging && std::abs(x - down_x) >= 14 && std::abs(x - down_x) > std::abs(y - down_y)) kid_dragging = true;
+    if (!kid_dragging && std::abs(x - down_x) >= 14 && std::abs(x - down_x) > std::abs(y - down_y)) {
+        kid_dragging = true;
+    }
     if (kid_dragging) {
         // One page has nowhere to go: it gives a little and comes back.
         kid_drag_dx = kid_page_count() > 1 ? dx : dx * 0.3;
@@ -186,15 +220,20 @@ void App::kid_home_drag(int x, int y) {
 // A finger lifted: a page dragged far enough or thrown goes; one that is not drops back. A short touch is a tap.
 void App::kid_home_release(int x, int y) {
     const Uint32 now = s.GetTicks();
-    if (kid_hold_fired) return;
+    if (kid_hold_fired) {
+        return;
+    }
     if (kid_dragging) {
         // Decided from the last place the finger was seen moving: a lift reports no movement of its own.
         const double dx = kid_drag_dx,
                      speed = now - kid_last_at > 90 ? 0 : kid_velocity; // a pause before lifting stops a throw
         int direction = 0;
         if (kid_page_count() > 1) {
-            if (std::abs(speed) >= 0.35) direction = speed < 0 ? 1 : -1;
-            else if (std::abs(dx) >= kid_layout::page_width / 4) direction = dx < 0 ? 1 : -1;
+            if (std::abs(speed) >= 0.35) {
+                direction = speed < 0 ? 1 : -1;
+            } else if (std::abs(dx) >= kid_layout::page_width / 4) {
+                direction = dx < 0 ? 1 : -1;
+            }
         }
         kid_slide_from = dx;
         kid_slide_at = now;
@@ -202,11 +241,15 @@ void App::kid_home_release(int x, int y) {
         if (direction) {
             kid_slide_at = now;
             kid_page_step(direction); // starts from where it was let go
-        } else micro_until = std::max(micro_until, now + kid_layout::settle_ms + 20);
+        } else {
+            micro_until = std::max(micro_until, now + kid_layout::settle_ms + 20);
+        }
         dirty = true;
         return;
     }
-    if (std::abs(x - down_x) < 28 && std::abs(y - down_y) < 28) touch(down_x, down_y);
+    if (std::abs(x - down_x) < 28 && std::abs(y - down_y) < 28) {
+        touch(down_x, down_y);
+    }
 }
 
 // A grown-up's long press: the small picture on the wall (Who's playing?), the lock in the game menu (the whole
@@ -217,21 +260,29 @@ SDL_Rect App::kid_hold_box() const {
 
 double App::kid_hold_progress(Uint32 now) const {
     if (!pointer_down || kid_dragging || kid_hold_fired || !point_in(kid_hold_box(), down_x, down_y) ||
-        !point_in(kid_hold_box(), contact_x, contact_y))
+        !point_in(kid_hold_box(), contact_x, contact_y)) {
         return 0;
+    }
     return std::min(1.0, double(now - pointer_at) / kid_layout::hold_ms);
 }
 
 void App::kid_hold_tick(Uint32 now) {
-    if (settings.page != Page::KidHome && settings.page != Page::KidMenu) return;
+    if (settings.page != Page::KidHome && settings.page != Page::KidMenu) {
+        return;
+    }
     const double held = kid_hold_progress(now);
-    if (held > 0) micro_until = std::max(micro_until, now + 40);
-    if (held < 1) return;
+    if (held > 0) {
+        micro_until = std::max(micro_until, now + 40);
+    }
+    if (held < 1) {
+        return;
+    }
     kid_hold_fired = true;
     kid_swallow_release = true; // the finger still down must not tap the screen this opens
     emit_sound(MenuCue::Open);
-    if (settings.page == Page::KidHome) open_profile_picker(false);
-    else if (owner_pin().empty()) {
+    if (settings.page == Page::KidHome) {
+        open_profile_picker(false);
+    } else if (owner_pin().empty()) {
         settings_unlocked = true;
         settings.page = Page::QuickMenu;
         settings.focus = 0;
@@ -245,7 +296,9 @@ void App::kid_hold_tick(Uint32 now) {
 
 void App::kid_hold_ring(SDL_Renderer* r, int y) {
     const double held = kid_hold_progress(s.GetTicks());
-    if (held <= 0) return;
+    if (held <= 0) {
+        return;
+    }
     const auto box = kid_hold_box();
     smooth_arc(r, box.x + box.w / 2, y + box.y + box.h / 2, std::max(box.w, box.h) / 2 + 6, 5, 0, held,
                theme.at("accent"));
@@ -257,7 +310,9 @@ void App::kid_triangle(SDL_Renderer* r, int cx, int cy, int size, int direction,
     const int half = size / 2, depth = size * 7 / 8;
     for (int row = -half; row <= half; row++) {
         const int length = depth * (half - std::abs(row)) / std::max(1, half);
-        if (length <= 0) continue;
+        if (length <= 0) {
+            continue;
+        }
         const int start = direction > 0 ? cx - depth / 3 : cx + depth / 3 - length;
         SDL_Rect span{start, cy + row, length, 1};
         s.RenderFillRect(r, &span);
@@ -273,7 +328,9 @@ void App::kid_cover(SDL_Renderer* r, const Game& game, SDL_Rect box, bool focuse
     if (focused) {
         alpha_round(r, box.x - 9, box.y - 5, box.w + 18, box.h + 18, radius + 9, accent, 90);
         fill_round(r, box.x - 7, box.y - 7, box.w + 14, box.h + 14, radius + 7, accent);
-    } else alpha_round(r, box.x - 2, box.y + 4, box.w + 4, box.h + 4, radius + 2, shadow_colour(), 60);
+    } else {
+        alpha_round(r, box.x - 2, box.y + 4, box.w + 4, box.h + 4, radius + 2, shadow_colour(), 60);
+    }
     fill_round(r, box.x - 2, box.y - 2, box.w + 4, box.h + 4, radius + 2, {255, 255, 255});
     const SDL_Rect inner{box.x + 4, box.y + 4, box.w - 8, box.h - 8};
     round_rect(r, inner.x, inner.y, inner.w, inner.h, radius - 3, "panel");
@@ -333,13 +390,17 @@ void App::kid_home_bottom(SDL_Renderer* r, int y) {
         shown.push_back(
             {(kid_page_shown + side + pages) % pages, int(std::lround(slide)) + side * kid_layout::page_width});
     }
-    for (const auto& [page, offset] : shown)
+    for (const auto& [page, offset] : shown) {
         for (int slot = 0; slot < kid_layout::per_page; slot++) {
             const size_t index = size_t(page * kid_layout::per_page + slot);
-            if (index >= games.size()) break;
+            if (index >= games.size()) {
+                break;
+            }
             auto box = kid_tile_box(slot);
             box.x += offset;
-            if (box.x + box.w < -16 || box.x > 656) continue;
+            if (box.x + box.w < -16 || box.x > 656) {
+                continue;
+            }
             box.y += y;
             const bool focused = index == kid_focus;
             const bool pressed = pressing && point_in(kid_tile_box(slot), down_x, down_y);
@@ -347,9 +408,12 @@ void App::kid_home_bottom(SDL_Renderer* r, int y) {
                 const int grow = int(std::lround(8 * std::sin((now - kid_moved_at) / 160.0 * 3.14159)));
                 box = {box.x - grow / 2, box.y - grow / 2, box.w + grow, box.h + grow};
             }
-            if (pressed) box = {box.x + 6, box.y + 8, box.w - 12, box.h - 12};
+            if (pressed) {
+                box = {box.x + 6, box.y + 8, box.w - 12, box.h - 12};
+            }
             kid_cover(r, games[index], box, focused, focused);
         }
+    }
     // Where we are: a dot per page, the current one long; past sixteen pages a bar.
     if (pages > 1) {
         const Color accent = theme.at("accent"), line = theme.at("line");
@@ -391,33 +455,44 @@ inline constexpr SDL_Rect play{28, 36, 584, 232}, home{28, 292, 584, 132};
 } // namespace kid_layout
 
 void App::kid_menu_choose(int choice) {
-    if (menu_status["state"] == "busy") return;
+    if (menu_status["state"] == "busy") {
+        return;
+    }
     settings.focus = choice;
     kid_pressed_at = s.GetTicks();
-    if (choice == 0) menu_request("resume");
-    else if (menu_status["state"] == "error") {
+    if (choice == 0) {
+        menu_request("resume");
+    } else if (menu_status["state"] == "error") {
         settings.page = Page::LeaveGame; // the game could not be saved: the grown-up choices, as for anyone
         settings.focus = 0;
-    } else menu_request("quit");
+    } else {
+        menu_request("quit");
+    }
     dirty = true;
 }
 
 void App::kid_menu_action(int code) {
-    if (code == 3 || code == 7) kid_menu_choose(0); // B, and Menu or Select (one code here): back to the game
-    else if (code == 8 || code == 9 || code == 0 || code == 1) {
+    if (code == 3 || code == 7) {
+        kid_menu_choose(0); // B, and Menu or Select (one code here): back to the game
+    } else if (code == 8 || code == 9 || code == 0 || code == 1) {
         const int next = code == 8 || code == 0 ? 0 : 1;
         if (next != settings.focus) {
             settings.focus = next;
             kid_moved_at = s.GetTicks();
             emit_sound(MenuCue::Navigate, next ? 1 : -1);
         }
-    } else if (code == 2 || code == 4) kid_menu_choose(settings.focus);
+    } else if (code == 2 || code == 4) {
+        kid_menu_choose(settings.focus);
+    }
     dirty = true;
 }
 
 void App::kid_menu_tap(int x, int y) {
-    if (point_in(kid_layout::play, x, y)) kid_menu_choose(0);
-    else if (point_in(kid_layout::home, x, y)) kid_menu_choose(1);
+    if (point_in(kid_layout::play, x, y)) {
+        kid_menu_choose(0);
+    } else if (point_in(kid_layout::home, x, y)) {
+        kid_menu_choose(1);
+    }
 }
 
 void App::kid_menu_top(SDL_Renderer* r, int y) {
@@ -454,14 +529,17 @@ void App::kid_menu_bottom(SDL_Renderer* r, int y) {
             const int grow = int(std::lround(10 * std::sin((now - kid_moved_at) / 160.0 * 3.14159)));
             box = {box.x - grow / 2, box.y - grow / 2, box.w + grow, box.h + grow};
         }
-        if (focused) fill_round(r, box.x - 8, box.y - 8, box.w + 16, box.h + 16, 34, theme.at("ink"));
+        if (focused) {
+            fill_round(r, box.x - 8, box.y - 8, box.w + 16, box.h + 16, 34, theme.at("ink"));
+        }
         raised_pill(r, box.x, box.y + (pressed ? 4 : 0), box.w, box.h, 28, fill, pressed ? 1 : 0);
         const int cy = box.y + box.h / 2 + (pressed ? 4 : 0);
         const std::string word = locale.text(i == 0 ? "Play" : "Home");
         const int size = i == 0 ? 48 : 36, glyph = i == 0 ? 72 : 52;
         const int width = glyph + 28 + label_width(word, size, false), left = box.x + (box.w - width) / 2;
-        if (i == 0) kid_triangle(r, left + glyph / 2 + 6, cy, glyph, 1, ink);
-        else {
+        if (i == 0) {
+            kid_triangle(r, left + glyph / 2 + 6, cy, glyph, 1, ink);
+        } else {
             // A house: a roof over a square with a door, in the button's own white.
             const int hx = left, hy = cy - glyph / 2;
             s.SetRenderDrawColor(r, ink.r, ink.g, ink.b, 255);

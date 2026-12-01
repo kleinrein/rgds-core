@@ -17,7 +17,9 @@ namespace {
 
 std::string trim(const std::string& s) {
   const size_t a = s.find_first_not_of(" \t\r\n");
-  if (a == std::string::npos) return "";
+  if (a == std::string::npos) {
+    return "";
+  }
   const size_t b = s.find_last_not_of(" \t\r\n");
   return s.substr(a, b - a + 1);
 }
@@ -33,8 +35,11 @@ void split_key(const std::string& key, std::string& sec, std::string& name) {
 // but only to say they do nothing now.
 bool retired(const std::string& key) {
   for (const char* k :
-       {"video.gpu_raster", "video.gpu_defer", "video.internal_res", "video.smooth3d", "emu.gpu_irq_avoid"})
-    if (key == k) return true;
+       {"video.gpu_raster", "video.gpu_defer", "video.internal_res", "video.smooth3d", "emu.gpu_irq_avoid"}) {
+    if (key == k) {
+      return true;
+    }
+  }
   return false;
 }
 
@@ -42,9 +47,13 @@ bool retired(const std::string& key) {
 
 std::string Config::dir() {
   std::string base;
-  if (const char* x = std::getenv("XDG_CONFIG_HOME"); x && *x) base = x;
-  else if (const char* h = std::getenv("HOME"); h && *h) base = std::string(h) + "/.config";
-  else base = ".";
+  if (const char* x = std::getenv("XDG_CONFIG_HOME"); x && *x) {
+    base = x;
+  } else if (const char* h = std::getenv("HOME"); h && *h) {
+    base = std::string(h) + "/.config";
+  } else {
+    base = ".";
+  }
   ::mkdir(base.c_str(), 0755);
   const std::string d = base + "/dsperate";
   ::mkdir(d.c_str(), 0755);
@@ -54,38 +63,51 @@ std::string Config::dir() {
 
 std::string Config::game_path_code(const char code[4]) {
   std::string c;
-  for (int i = 0; i < 4; ++i) c += (code[i] >= 0x20 && code[i] < 0x7f && code[i] != '/') ? code[i] : '_';
+  for (int i = 0; i < 4; ++i) {
+    c += (code[i] >= 0x20 && code[i] < 0x7f && code[i] != '/') ? code[i] : '_';
+  }
   return dir() + "/games/" + c + ".ini";
 }
 
 std::string Config::game_path_rom(const std::string& rom) {
   std::string base = rom.substr(rom.find_last_of('/') + 1);
-  if (const size_t dot = base.find_last_of('.'); dot != std::string::npos && dot > 0) base.resize(dot);
-  if (base.empty()) return "";
+  if (const size_t dot = base.find_last_of('.'); dot != std::string::npos && dot > 0) {
+    base.resize(dot);
+  }
+  if (base.empty()) {
+    return "";
+  }
   return dir() + "/games/" + base + ".ini";
 }
 
 bool Config::load(const std::string& path) {
   std::ifstream f(path);
-  if (!f) return false;
+  if (!f) {
+    return false;
+  }
   std::string line, section;
   while (std::getline(f, line)) {
     line = trim(line);
-    if (line.empty() || line[0] == '#' || line[0] == ';') continue;
+    if (line.empty() || line[0] == '#' || line[0] == ';') {
+      continue;
+    }
     if (line.front() == '[' && line.back() == ']') {
       section = trim(line.substr(1, line.size() - 2));
       continue;
     }
     const size_t eq = line.find('=');
-    if (eq == std::string::npos) continue;
+    if (eq == std::string::npos) {
+      continue;
+    }
     std::string k = trim(line.substr(0, eq)), v = trim(line.substr(eq + 1));
     // A comment after a value starts at a # or ; that follows a blank (or leads): one inside a word is the
     // value's own (a path such as /roms/#1 or Disc;2 was cut there).
-    for (size_t c = v.find_first_of("#;"); c != std::string::npos; c = v.find_first_of("#;", c + 1))
+    for (size_t c = v.find_first_of("#;"); c != std::string::npos; c = v.find_first_of("#;", c + 1)) {
       if (c == 0 || v[c - 1] == ' ' || v[c - 1] == '\t') {
         v = trim(v.substr(0, c));
         break;
       }
+    }
     const std::string key = section.empty() ? k : section + "." + k;
     if (retired(key)) {
       std::fprintf(stderr, "config: %s is retired (3D is drawn on the CPU only) and is ignored (%s)\n", key.c_str(),
@@ -104,22 +126,32 @@ std::string Config::str(const std::string& key, const std::string& def) const {
 
 int Config::num(const std::string& key, int def) const {
   const auto it = kv_.find(key);
-  if (it == kv_.end() || it->second.empty()) return def;
+  if (it == kv_.end() || it->second.empty()) {
+    return def;
+  }
   return static_cast<int>(std::strtol(it->second.c_str(), nullptr, 0));
 }
 
 double Config::real(const std::string& key, double def) const {
   const auto it = kv_.find(key);
-  if (it == kv_.end() || it->second.empty()) return def;
+  if (it == kv_.end() || it->second.empty()) {
+    return def;
+  }
   return std::atof(it->second.c_str());
 }
 
 bool Config::flag(const std::string& key, bool def) const {
   const auto it = kv_.find(key);
-  if (it == kv_.end()) return def;
+  if (it == kv_.end()) {
+    return def;
+  }
   const std::string& v = it->second;
-  if (v == "1" || v == "true" || v == "yes" || v == "on") return true;
-  if (v == "0" || v == "false" || v == "no" || v == "off") return false;
+  if (v == "1" || v == "true" || v == "yes" || v == "on") {
+    return true;
+  }
+  if (v == "0" || v == "false" || v == "no" || v == "off") {
+    return false;
+  }
   return def;
 }
 
@@ -143,7 +175,9 @@ bool Config::store(const std::string& file, const std::string& key, const std::s
       return false;
     }
     std::string line;
-    while (std::getline(f, line)) lines.push_back(line);
+    while (std::getline(f, line)) {
+      lines.push_back(line);
+    }
     if (f.bad()) {
       std::fprintf(stderr, "config: cannot read all of %s; not rewriting it\n", path.c_str());
       return false;
@@ -157,19 +191,25 @@ bool Config::store(const std::string& file, const std::string& key, const std::s
         sec_end = i;
         break;
       }
-      if (trim(t.substr(1, t.size() - 2)) == sec) sec_start = i;
+      if (trim(t.substr(1, t.size() - 2)) == sec) {
+        sec_start = i;
+      }
     }
   }
   const std::string entry = name + " = " + value;
   if (sec_start == std::string::npos) {
-    if (!lines.empty() && !trim(lines.back()).empty()) lines.push_back("");
+    if (!lines.empty() && !trim(lines.back()).empty()) {
+      lines.push_back("");
+    }
     lines.push_back("[" + sec + "]");
     lines.push_back(entry);
   } else {
     bool done = false;
     for (size_t i = sec_start + 1; i < sec_end; ++i) {
       const std::string t = trim(lines[i]);
-      if (t.empty() || t[0] == '#' || t[0] == ';') continue;
+      if (t.empty() || t[0] == '#' || t[0] == ';') {
+        continue;
+      }
       const size_t eq = t.find('=');
       if (eq != std::string::npos && trim(t.substr(0, eq)) == name) {
         lines[i] = entry;
@@ -179,7 +219,9 @@ bool Config::store(const std::string& file, const std::string& key, const std::s
     }
     if (!done) {
       size_t at = sec_end;
-      while (at > sec_start + 1 && trim(lines[at - 1]).empty()) --at;
+      while (at > sec_start + 1 && trim(lines[at - 1]).empty()) {
+        --at;
+      }
       lines.insert(lines.begin() + static_cast<long>(at), entry);
     }
   }
@@ -197,9 +239,13 @@ bool Config::store(const std::string& file, const std::string& key, const std::s
 }
 
 void Config::write_default(const std::string& path, bool force) {
-  if (!force && std::ifstream(path)) return;
+  if (!force && std::ifstream(path)) {
+    return;
+  }
   std::ofstream f(path);
-  if (!f) return;
+  if (!f) {
+    return;
+  }
   f <<
       R"(# RG DS Core settings. Command-line flags override this file. Two files next
 # to it override it for one game: games/<rom name>.ini (the ROM's filename

@@ -11,11 +11,15 @@
 namespace media {
 
 bool upload(SDL_Renderer* r, Tex& tex, const uint32_t* px, int w, int h, bool blend, bool linear) {
-    if (w <= 0 || h <= 0 || !px) return false;
+    if (w <= 0 || h <= 0 || !px) {
+        return false;
+    }
     if (!tex.t || tex.w != w || tex.h != h) {
         tex.reset();
         tex.t = SDL_CreateTexture(r, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STATIC, w, h);
-        if (!tex.t) return false;
+        if (!tex.t) {
+            return false;
+        }
         tex.w = w;
         tex.h = h;
     }
@@ -25,22 +29,30 @@ bool upload(SDL_Renderer* r, Tex& tex, const uint32_t* px, int w, int h, bool bl
 }
 
 void draw(SDL_Renderer* r, const Tex& tex, double x, double y, double w, double h, int alpha) {
-    if (!tex.t || alpha <= 0) return;
+    if (!tex.t || alpha <= 0) {
+        return;
+    }
     SDL_FRect d{float(x), float(y), float(w), float(h)};
     SDL_SetTextureAlphaMod(tex.t, Uint8(std::clamp(alpha, 0, 255)));
     if (alpha < 255) {
         SDL_BlendMode mode;
         SDL_GetTextureBlendMode(tex.t, &mode);
-        if (mode == SDL_BLENDMODE_NONE) SDL_SetTextureBlendMode(tex.t, SDL_BLENDMODE_BLEND);
+        if (mode == SDL_BLENDMODE_NONE) {
+            SDL_SetTextureBlendMode(tex.t, SDL_BLENDMODE_BLEND);
+        }
         SDL_RenderCopyF(r, tex.t, nullptr, &d);
-        if (mode == SDL_BLENDMODE_NONE) SDL_SetTextureBlendMode(tex.t, SDL_BLENDMODE_NONE);
+        if (mode == SDL_BLENDMODE_NONE) {
+            SDL_SetTextureBlendMode(tex.t, SDL_BLENDMODE_NONE);
+        }
     } else {
         SDL_RenderCopyF(r, tex.t, nullptr, &d);
     }
 }
 
 void draw_turned(SDL_Renderer* r, const Tex& tex, double cx, double cy, double w, double h, double angle, int alpha) {
-    if (!tex.t || alpha <= 0) return;
+    if (!tex.t || alpha <= 0) {
+        return;
+    }
     SDL_FRect d{float(cx - w / 2), float(cy - h / 2), float(w), float(h)};
     SDL_SetTextureAlphaMod(tex.t, Uint8(std::clamp(alpha, 0, 255)));
     SDL_RenderCopyExF(r, tex.t, nullptr, &d, angle, nullptr, SDL_FLIP_NONE);
@@ -48,7 +60,9 @@ void draw_turned(SDL_Renderer* r, const Tex& tex, double cx, double cy, double w
 
 void draw_part(SDL_Renderer* r, const Tex& tex, const SDL_Rect& src, double x, double y, double w, double h,
                int alpha) {
-    if (!tex.t || alpha <= 0) return;
+    if (!tex.t || alpha <= 0) {
+        return;
+    }
     SDL_FRect d{float(x), float(y), float(w), float(h)};
     SDL_SetTextureAlphaMod(tex.t, Uint8(std::clamp(alpha, 0, 255)));
     SDL_RenderCopyF(r, tex.t, &src, &d);
@@ -64,7 +78,9 @@ void fill(SDL_Renderer* r, double x, double y, double w, double h, Rgb c, int al
 // ---- Polygons and glyphs
 
 void polygon(Canvas& c, const std::vector<std::pair<double, double>>& pts, Rgb ink, int alpha) {
-    if (pts.size() < 3) return;
+    if (pts.size() < 3) {
+        return;
+    }
     double minx = 1e9, maxx = -1e9, miny = 1e9, maxy = -1e9;
     for (auto& p : pts) {
         minx = std::min(minx, p.first), maxx = std::max(maxx, p.first);
@@ -79,22 +95,30 @@ void polygon(Canvas& c, const std::vector<std::pair<double, double>>& pts, Rgb i
         for (size_t i = 0, j = pts.size() - 1; i < pts.size(); j = i++) {
             const auto &a = pts[i], &b = pts[j];
             if ((a.second > y) != (b.second > y) &&
-                x < (b.first - a.first) * (y - a.second) / (b.second - a.second) + a.first)
+                x < (b.first - a.first) * (y - a.second) / (b.second - a.second) + a.first) {
                 in = !in;
+            }
         }
         return in;
     };
-    for (int y = y0; y <= y1; ++y)
+    for (int y = y0; y <= y1; ++y) {
         for (int x = x0; x <= x1; ++x) {
             int hits = 0; // 4x4 samples a pixel
-            for (int sy = 0; sy < 4; ++sy)
-                for (int sx = 0; sx < 4; ++sx) hits += inside((x + (sx + .5) / 4) / k, (y + (sy + .5) / 4) / k);
-            if (hits) c.put_px(x, y, ink, alpha * hits / 16);
+            for (int sy = 0; sy < 4; ++sy) {
+                for (int sx = 0; sx < 4; ++sx) {
+                    hits += inside((x + (sx + .5) / 4) / k, (y + (sy + .5) / 4) / k);
+                }
+            }
+            if (hits) {
+                c.put_px(x, y, ink, alpha * hits / 16);
+            }
         }
+    }
 }
 
 namespace {
 using Pts = std::vector<std::pair<double, double>>;
+
 void ring_arc(Canvas& c, double cx, double cy, double r, double thick, double from, double to, Rgb ink, int alpha) {
     Pts p;
     const int steps = 28;
@@ -112,7 +136,9 @@ void ring_arc(Canvas& c, double cx, double cy, double r, double thick, double fr
 
 void glyph(Canvas& c, Glyph g, int cx, int cy, int size, Rgb ink, Rgb ground, int alpha) {
     const double s = size / 24.0; // drawn on a 24-unit grid
-    auto P = [&](double x, double y) { return std::make_pair(cx + (x - 12) * s, cy + (y - 12) * s); };
+    auto P = [&](double x, double y) {
+        return std::make_pair(cx + (x - 12) * s, cy + (y - 12) * s);
+    };
     auto rect = [&](double x, double y, double w, double h, Rgb k) {
         polygon(c, {P(x, y), P(x + w, y), P(x + w, y + h), P(x, y + h)}, k, alpha);
     };
@@ -121,16 +147,19 @@ void glyph(Canvas& c, Glyph g, int cx, int cy, int size, Rgb ink, Rgb ground, in
         const double pi = 3.14159265;
         const double corners[4][3] = {
             {x + w - r, y + r, -pi / 2}, {x + w - r, y + h - r, 0}, {x + r, y + h - r, pi / 2}, {x + r, y + r, pi}};
-        for (auto& k4 : corners)
+        for (auto& k4 : corners) {
             for (int i = 0; i <= 6; ++i) {
                 double a = k4[2] + pi / 2 * i / 6;
                 p.push_back(P(k4[0] + std::cos(a) * r, k4[1] + std::sin(a) * r));
             }
+        }
         polygon(c, p, k, alpha);
     };
     const double pi = 3.14159265;
     switch (g) {
-    case Glyph::Play: polygon(c, {P(6.5, 3), P(21, 12), P(6.5, 21)}, ink, alpha); break;
+    case Glyph::Play:
+        polygon(c, {P(6.5, 3), P(21, 12), P(6.5, 21)}, ink, alpha);
+        break;
     case Glyph::Pause:
         round_box(5, 3, 5, 18, 1.2, ink);
         round_box(14, 3, 5, 18, 1.2, ink);
@@ -236,7 +265,9 @@ void glyph(Canvas& c, Glyph g, int cx, int cy, int size, Rgb ink, Rgb ground, in
         }
         round_box(7.5, 6.5, 9, 11, 1, ground);
         break;
-    case Glyph::Folder: polygon(c, {P(2, 5), P(9, 5), P(11, 7.5), P(22, 7.5), P(22, 20), P(2, 20)}, ink, alpha); break;
+    case Glyph::Folder:
+        polygon(c, {P(2, 5), P(9, 5), P(11, 7.5), P(22, 7.5), P(22, 20), P(2, 20)}, ink, alpha);
+        break;
     case Glyph::Close:
         polygon(c, {P(4, 6), P(6, 4), P(20, 18), P(18, 20)}, ink, alpha);
         polygon(c, {P(18, 4), P(20, 6), P(6, 20), P(4, 18)}, ink, alpha);
@@ -267,6 +298,7 @@ double ease_out(double t) {
     t = std::clamp(t, 0.0, 1.0);
     return 1 - std::pow(1 - t, 3);
 }
+
 double ease_in_out(double t) {
     t = std::clamp(t, 0.0, 1.0);
     return t < .5 ? 4 * t * t * t : 1 - std::pow(-2 * t + 2, 3) / 2;
@@ -277,12 +309,13 @@ bool Ripples::draw(SDL_Renderer* r, uint32_t now, Rgb tint, bool animations) {
         // A soft-edged white disc, 128 px: one texture, scaled per ripple.
         const int n = 128;
         std::vector<uint32_t> px(size_t(n) * n);
-        for (int y = 0; y < n; ++y)
+        for (int y = 0; y < n; ++y) {
             for (int x = 0; x < n; ++x) {
                 double d = std::hypot(x + .5 - n / 2.0, y + .5 - n / 2.0) / (n / 2.0);
                 double a = d >= 1 ? 0 : d > .86 ? (1 - d) / .14 : 1;
                 px[size_t(y) * n + x] = 0x00FFFFFFu | (uint32_t(a * 255) << 24);
             }
+        }
         upload(r, disc, px.data(), n, n, true, true);
     }
     if (!animations) {
@@ -307,7 +340,9 @@ bool Ripples::draw(SDL_Renderer* r, uint32_t now, Rgb tint, bool animations) {
 // ---- The status bar
 
 void Power::read(uint32_t now) {
-    if (read_at && now - read_at < 10000) return;
+    if (read_at && now - read_at < 10000) {
+        return;
+    }
     read_at = now ? now : 1;
     const char* fixed = std::getenv("RGDS_MEDIA_BATTERY"); // tests and previews: "82" or "82+"
     if (fixed && *fixed) {
@@ -316,14 +351,20 @@ void Power::read(uint32_t now) {
         return;
     }
     DIR* dir = opendir("/sys/class/power_supply");
-    if (!dir) return;
+    if (!dir) {
+        return;
+    }
     while (dirent* e = readdir(dir)) {
-        if (e->d_name[0] == '.') continue;
+        if (e->d_name[0] == '.') {
+            continue;
+        }
         std::string base = std::string("/sys/class/power_supply/") + e->d_name;
         std::ifstream type(base + "/type");
         std::string t;
         type >> t;
-        if (t != "Battery") continue;
+        if (t != "Battery") {
+            continue;
+        }
         std::ifstream cap(base + "/capacity"), status(base + "/status");
         int p = -1;
         std::string st;
@@ -365,8 +406,9 @@ void status_bar(Canvas& c, const play::Look& look, const play::Font& font, const
         c.fill_rect(x + bw, by + 5, 3, bh - 10, look.muted);
         int bars = power.percent > 75 ? 4 : power.percent > 45 ? 3 : power.percent > 15 ? 2 : power.percent > 0 ? 1 : 0;
         Rgb level = power.percent <= 15 && !power.charging ? Rgb{239, 129, 75} : look.accent;
-        for (int i = 0; i < 4; ++i)
+        for (int i = 0; i < 4; ++i) {
             c.fill_rect(x + 4 + i * 7, by + 4, 5, bh - 8, i < bars ? level : play::mix(look.slot, look.muted, 40));
+        }
         std::string pct = std::to_string(power.percent) + "%";
         x -= 10 + font.measure(pct, size);
         font.draw(c, x, base, pct, size, look.ink);
@@ -374,13 +416,17 @@ void status_bar(Canvas& c, const play::Look& look, const play::Font& font, const
     }
     x -= font.measure(clock, size);
     font.draw(c, x, base, clock, size, look.ink);
-    if (!left_title.empty()) font.draw(c, 16, base, font.fit(left_title, size, x - 40), size, look.ink);
+    if (!left_title.empty()) {
+        font.draw(c, 16, base, font.fit(left_title, size, x - 40), size, look.ink);
+    }
 }
 
 void focus_corners(SDL_Renderer* r, double x, double y, double w, double h, Rgb accent, int alpha) {
     const double len = std::min(18.0, std::min(w, h) / 3), t = 3, out = 4;
     x -= out, y -= out, w += 2 * out, h += 2 * out;
-    auto bar = [&](double bx, double by, double bw, double bh) { fill(r, bx, by, bw, bh, accent, alpha); };
+    auto bar = [&](double bx, double by, double bw, double bh) {
+        fill(r, bx, by, bw, bh, accent, alpha);
+    };
     bar(x, y, len, t), bar(x, y, t, len);
     bar(x + w - len, y, len, t), bar(x + w - t, y, t, len);
     bar(x, y + h - t, len, t), bar(x, y + h - len, t, len);
@@ -401,7 +447,9 @@ bool write_png(const std::string& path, const uint32_t* px, int w, int h) {
     }
     uLongf len = compressBound(uLong(raw.size()));
     std::vector<uint8_t> z(len);
-    if (compress2(z.data(), &len, raw.data(), uLong(raw.size()), 6) != Z_OK) return false;
+    if (compress2(z.data(), &len, raw.data(), uLong(raw.size()), 6) != Z_OK) {
+        return false;
+    }
     z.resize(len);
     std::ofstream f(path, std::ios::binary);
     auto be = [&](uint32_t v) {
@@ -411,9 +459,13 @@ bool write_png(const std::string& path, const uint32_t* px, int w, int h) {
     auto chunk = [&](const char* type, const std::vector<uint8_t>& data) {
         be(uint32_t(data.size()));
         f.write(type, 4);
-        if (!data.empty()) f.write(reinterpret_cast<const char*>(data.data()), std::streamsize(data.size()));
+        if (!data.empty()) {
+            f.write(reinterpret_cast<const char*>(data.data()), std::streamsize(data.size()));
+        }
         uLong crc = crc32(0, reinterpret_cast<const Bytef*>(type), 4);
-        if (!data.empty()) crc = crc32(crc, data.data(), uInt(data.size()));
+        if (!data.empty()) {
+            crc = crc32(crc, data.data(), uInt(data.size()));
+        }
         be(uint32_t(crc));
     };
     f.write("\x89PNG\r\n\x1a\n", 8);

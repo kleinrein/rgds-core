@@ -1,0 +1,248 @@
+# UTF-8 source	translation. One entry per line.
+AM	AM
+PM	PM
+in less than a minute	tra meno di un minuto
+in {0} days	tra {0} giorni
+in {0} h {1} min	tra {0} h {1} min
+in {0} min	tra {0} min
+Same time as here	Stessa ora di qui
+{0} h behind	{0} h indietro
+{0} h ahead	{0} h avanti
+Once	Una volta
+Every day	Ogni giorno
+Weekdays	Giorni feriali
+Weekends	Fine settimana
+Tomorrow	Domani
+Snoozed for 9 minutes	Posticipata di 9 minuti
+Eight cities is the most: remove one first	Al massimo otto città: rimuovine prima una
+{0} pinned	{0} fissata
+Turn the dial to set a time	Gira la ghiera per impostare un tempo
+Pause and reset to set a new time	Metti in pausa e azzera per impostare un nuovo tempo
+That is 99 laps: reset to start again	Sono 99 giri: azzera per ricominciare
+Rings	Suona
+Twelve alarms is the most: delete one first	Al massimo dodici sveglie: eliminane prima una
+Alarm set	Sveglia impostata
+rings	suona
+Alarm deleted	Sveglia eliminata
+Clock	Orologio
+{day} {month} {year}	{day} {month} {year}
+Week {0}	Settimana {0}
+Pages	Pagine
+Sun overhead	Sole allo zenit
+N	N
+S	S
+E	E
+W	O
+World clock	Orologio mondiale
+Pin a city from the list below	Fissa una città dall’elenco qui sotto
+Daylight	Giorno
+Twilight	Crepuscolo
+Cities	Città
+Region	Regione
+Pin	Fissa
+Timer	Timer
+Ends at	Termina alle
+Time's up	Tempo scaduto
+Ready	Pronto
+Turn the dial below	Gira la ghiera qui sotto
+Turn	Gira
+Min/Sec	Min/sec
+Stopwatch	Cronometro
+Lap time	Tempo sul giro
+Laps land here	I giri compaiono qui
+Fastest	Più veloce
+Slowest	Più lento
+Alarms	Sveglie
+New alarm	Nuova sveglia
+Edit alarm	Modifica sveglia
+Next alarm	Prossima sveglia
+No alarms yet	Ancora nessuna sveglia
+All alarms are off	Tutte le sveglie sono spente
+Snoozed	Posticipata
+Leave it on screen: the handheld cannot wake from sleep yet.	Lasciala aperta: la console non può ancora riattivarsi dal riposo.
+Alarms ring only while Clock is open.	Le sveglie suonano solo con Orologio aperto.
+Repeat	Ripeti
+New	Nuova
+On/off	On/off
+Alarm	Sveglia
+Snooze	Posticipa
++1 minute	+1 minuto
+Your cities	Le tue città
+Pin a city	Fissa una città
+No alarm set	Nessuna sveglia impostata
+Set one on the Alarms page	Impostane una nella pagina Sveglie
+Timer ends at	Il timer termina alle
+Timer paused	Timer in pausa
+Stopwatch running	Cronometro in corso
+No cities pinned yet	Ancora nessuna città fissata
+Pick a region and tap + beside a city	Scegli una regione e tocca + accanto a una città
+Pick a region to pin more cities, up to eight	Scegli una regione per fissare altre città, fino a otto
+Eight cities pinned: tap a check to remove one	Otto città fissate: tocca un segno di spunta per rimuoverne una
+seconds	secondi
+minutes	minuti
+Running	In corso
+{0} lap	{0} giro
+{0} laps	{0} giri
+fastest {0}	migliore {0}
+average {0}	media {0}
+Add an alarm, then turn the dial to its time	Aggiungi una sveglia, poi gira la ghiera fino all’ora
+hours	ore
+Minute	Minuto
+Hour	Ora
+{0} min	{0} min
+World	Mondo
+Mon	Lun
+Tue	Mar
+Wed	Mer
+Thu	Gio
+Fri	Ven
+Sat	Sab
+Sun	Dom
+Pinned	Fissate
+America	America
+Oceania	Oceania
+Same time	Stessa ora
+Coordinated Universal Time	Tempo coordinato universale
+# Countries (zone.tab/iso3166.tab names), from the system locale data
+Antarctica	Antartide
+Antigua & Barbuda	Antigua e Barbuda
+Azerbaijan	Azerbaigian
+Bahrain	Bahrein
+Belarus	Bielorussia
+Belgium	Belgio
+Bosnia & Herzegovina	Bosnia ed Erzegovina
+Bouvet Island	Isola Bouvet
+Brazil	Brasile
+Britain (UK)	Regno Unito
+British Indian Ocean Territory	Isole Chagos
+Cambodia	Cambogia
+Cameroon	Camerun
+Cape Verde	Capo Verde
+Caribbean NL	Caraibi Olandesi
+Cayman Islands	Isole Cayman
+Central African Rep.	Repubblica Centrafricana
+Chad	Ciad
+Chile	Cile
+China	Cina continentale
+Christmas Island	Isola Christmas
+Cocos (Keeling) Islands	Isole Cocos (Keeling)
+Comoros	Comore
+Congo (Dem. Rep.)	Congo-Kinshasa
+Congo (Rep.)	Congo-Brazzaville
+Cook Islands	Isole Cook
+Croatia	Croazia
+Cyprus	Cipro
+Czech Republic	Cechia
+Côte d’Ivoire	Côte d'Ivoire
+Denmark	Danimarca
+Djibouti	Gibuti
+Dominican Republic	Repubblica Dominicana
+East Timor	Timor Est
+Egypt	Egitto
+Equatorial Guinea	Guinea Equatoriale
+Eswatini (Swaziland)	Eswatini
+Ethiopia	Etiopia
+Falkland Islands	Isole Falkland
+Faroe Islands	Isole Fær Øer
+Fiji	Figi
+Finland	Finlandia
+France	Francia
+French Guiana	Guyana Francese
+French Polynesia	Polinesia Francese
+French S. Terr.	Terre Australi Francesi
+Germany	Germania
+Gibraltar	Gibilterra
+Greece	Grecia
+Greenland	Groenlandia
+Guadeloupe	Guadalupa
+Heard Island & McDonald Islands	Isole Heard e McDonald
+Hungary	Ungheria
+Iceland	Islanda
+Ireland	Irlanda
+Isle of Man	Isola di Man
+Israel	Israele
+Italy	Italia
+Jamaica	Giamaica
+Japan	Giappone
+Jordan	Giordania
+Kazakhstan	Kazakistan
+Korea (North)	Corea del Nord
+Korea (South)	Corea del Sud
+Kyrgyzstan	Kirghizistan
+Latvia	Lettonia
+Lebanon	Libano
+Libya	Libia
+Lithuania	Lituania
+Luxembourg	Lussemburgo
+Macau	Macao
+Maldives	Maldive
+Marshall Islands	Isole Marshall
+Martinique	Martinica
+Mexico	Messico
+Moldova	Moldavia
+Morocco	Marocco
+Mozambique	Mozambico
+Myanmar (Burma)	Myanmar (Birmania)
+Netherlands	Paesi Bassi
+New Caledonia	Nuova Caledonia
+New Zealand	Nuova Zelanda
+Norfolk Island	Isola Norfolk
+North Macedonia	Macedonia del Nord
+Northern Mariana Islands	Isole Marianne Settentrionali
+Norway	Norvegia
+Palestine	Territori Palestinesi
+Papua New Guinea	Papua Nuova Guinea
+Peru	Perù
+Philippines	Filippine
+Pitcairn	Isole Pitcairn
+Poland	Polonia
+Portugal	Portogallo
+Puerto Rico	Portorico
+Rwanda	Ruanda
+Réunion	Riunione
+Samoa (American)	Samoa Americane
+Samoa (western)	Samoa
+Sao Tome & Principe	São Tomé e Príncipe
+Saudi Arabia	Arabia Saudita
+Slovakia	Slovacchia
+Solomon Islands	Isole Salomone
+South Africa	Sudafrica
+South Georgia & the South Sandwich Islands	Georgia del Sud e Sandwich Australi
+South Korea	Corea del Sud
+South Sudan	Sud Sudan
+Spain	Spagna
+St Barthelemy	Saint-Barthélemy
+St Helena	Sant'Elena
+St Kitts & Nevis	Saint Kitts e Nevis
+St Lucia	Saint Lucia
+St Maarten (Dutch)	Sint Maarten
+St Martin (French)	Saint Martin
+St Pierre & Miquelon	Saint-Pierre e Miquelon
+St Vincent	Saint Vincent e Grenadine
+Svalbard & Jan Mayen	Svalbard e Jan Mayen
+Sweden	Svezia
+Switzerland	Svizzera
+Syria	Siria
+Tajikistan	Tagikistan
+Thailand	Thailandia
+Trinidad & Tobago	Trinidad e Tobago
+Turkey	Turchia
+Turks & Caicos Is	Isole Turks e Caicos
+US minor outlying islands	Isole Minori Esterne degli Stati Uniti
+Ukraine	Ucraina
+United Arab Emirates	Emirati Arabi Uniti
+United Kingdom	Regno Unito
+United States	Stati Uniti
+Vatican City	Città del Vaticano
+Virgin Islands (UK)	Isole Vergini Britanniche
+Virgin Islands (US)	Isole Vergini Americane
+Wallis & Futuna	Wallis e Futuna
+Western Sahara	Sahara Occidentale
+Åland Islands	Isole Åland
+AM/PM	AM/PM
+Laps	Giri
+Missed alarm {0}	Sveglia persa {0}
+Nightstand	Comodino
+Tap to light up	Tocca per illuminare
+Timer ended at {0}	Timer terminato alle {0}
+{month} {day}, {year}	{month} {day}, {year}

@@ -12,32 +12,45 @@ const char* const kModeNames[] = {"vertical", "horizontal", "single", "pip", "do
 const char* const kCornerNames[] = {"tl", "tr", "bl", "br"};
 }
 
-const char* mode_name(Mode m) { return kModeNames[static_cast<int>(m)]; }
-const char* corner_name(Corner c) { return kCornerNames[static_cast<int>(c)]; }
+const char* mode_name(Mode m) {
+  return kModeNames[static_cast<int>(m)];
+}
+
+const char* corner_name(Corner c) {
+  return kCornerNames[static_cast<int>(c)];
+}
+
 bool parse_mode(const std::string& s, Mode& m) {
-  for (int i = 0; i < static_cast<int>(Mode::Count); ++i)
+  for (int i = 0; i < static_cast<int>(Mode::Count); ++i) {
     if (s == kModeNames[i]) {
       m = static_cast<Mode>(i);
       return true;
     }
+  }
   return false;
 }
+
 bool parse_corner(const std::string& s, Corner& c) {
-  for (int i = 0; i < static_cast<int>(Corner::Count); ++i)
+  for (int i = 0; i < static_cast<int>(Corner::Count); ++i) {
     if (s == kCornerNames[i]) {
       c = static_cast<Corner>(i);
       return true;
     }
+  }
   return false;
 }
 
 const char* int_scale_name(IntScale m) {
   switch (m) {
-  case IntScale::Under: return "under";
-  case IntScale::Over: return "over";
-  default: return "off";
+  case IntScale::Under:
+    return "under";
+  case IntScale::Over:
+    return "over";
+  default:
+    return "off";
   }
 }
+
 bool parse_int_scale(const std::string& s, IntScale& m) {
   if (s == "off" || s == "false" || s == "0") {
     m = IntScale::Off;
@@ -53,10 +66,15 @@ bool parse_int_scale(const std::string& s, IntScale& m) {
   }
   return false;
 }
+
 double snap_scale(double s, IntScale m) {
-  if (m == IntScale::Off || s <= 0.0) return s;
+  if (m == IntScale::Off || s <= 0.0) {
+    return s;
+  }
   const double f = std::floor(s + 1e-9); // handle 2.9999 from a division
-  if (f == s || (s - f) < 1e-9) return f;
+  if (f == s || (s - f) < 1e-9) {
+    return f;
+  }
   return m == IntScale::Under ? std::max(1.0, f) : f + 1.0;
 }
 
@@ -64,17 +82,31 @@ void natural_size(const Layout& l, double scale, int& w, int& h) {
   const double sw = SCREEN_W * scale, sh = SCREEN_H * scale;
   double fw = sw, fh = sh;
   switch (l.mode) {
-  case Mode::Vertical: fh = sh * 2; break;
-  case Mode::Horizontal: fw = sw * 2; break;
+  case Mode::Vertical:
+    fh = sh * 2;
+    break;
+  case Mode::Horizontal:
+    fw = sw * 2;
+    break;
   case Mode::Single:
-  case Mode::Pip: break;
-  case Mode::DominantV: fh = sh * (1 + (l.dominant_auto ? l.dominant_min : l.dominant)); break;
-  case Mode::DominantH: fw = sw * (1 + (l.dominant_auto ? l.dominant_min : l.dominant)); break;
-  case Mode::Count: break;
+  case Mode::Pip:
+    break;
+  case Mode::DominantV:
+    fh = sh * (1 + (l.dominant_auto ? l.dominant_min : l.dominant));
+    break;
+  case Mode::DominantH:
+    fw = sw * (1 + (l.dominant_auto ? l.dominant_min : l.dominant));
+    break;
+  case Mode::Count:
+    break;
   }
   // The gap is not scaled: a distance on the glass, not part of the DS. An auto gap is spare room, none here.
-  if (!l.gap_auto && (l.mode == Mode::Vertical || l.mode == Mode::DominantV)) fh += l.gap;
-  if (!l.gap_auto && (l.mode == Mode::Horizontal || l.mode == Mode::DominantH)) fw += l.gap;
+  if (!l.gap_auto && (l.mode == Mode::Vertical || l.mode == Mode::DominantV)) {
+    fh += l.gap;
+  }
+  if (!l.gap_auto && (l.mode == Mode::Horizontal || l.mode == Mode::DominantH)) {
+    fw += l.gap;
+  }
   w = std::max(1, static_cast<int>(fw));
   h = std::max(1, static_cast<int>(fh));
 }
@@ -96,7 +128,9 @@ void dominant_auto(const Layout& l, int w, int h, bool across, IntScale snap, do
     rest = std::min(rest, static_cast<double>(k));
     // The integer-scale setting applies to the secondary too: under floors
     // it, over takes the next whole scale (cropped at the edge, as over does).
-    if (snap != IntScale::Off && rest >= 1.0) rest = std::min(snap_scale(rest, snap), static_cast<double>(k));
+    if (snap != IntScale::Off && rest >= 1.0) {
+      rest = std::min(snap_scale(rest, snap), static_cast<double>(k));
+    }
     if (rest + 1e-9 >= k * l.dominant_min) {
       s = k;
       s2 = rest;
@@ -123,9 +157,13 @@ void place(const Layout& l, int w, int h, View out[SCREENS], IntScale snap) {
   // along it goes between the screens, which puts them at the edges.
   int gap = pair && !l.gap_auto ? l.gap : 0;
   const int fw = pair_across ? std::max(1, w - gap) : w, fh = pair && !pair_across ? std::max(1, h - gap) : h;
-  auto fit = [&](double cols, double rows) { return snap_scale(std::min(fw / (sw * cols), fh / (sh * rows)), snap); };
+  auto fit = [&](double cols, double rows) {
+    return snap_scale(std::min(fw / (sw * cols), fh / (sh * rows)), snap);
+  };
   auto auto_gap = [&](double along_px) {
-    if (pair && l.gap_auto) gap = std::max(0, static_cast<int>((pair_across ? w : h) - along_px));
+    if (pair && l.gap_auto) {
+      gap = std::max(0, static_cast<int>((pair_across ? w : h) - along_px));
+    }
   };
   auto rect = [&](double x, double y, double s) {
     return Rect{static_cast<int>(x), static_cast<int>(y), static_cast<int>(sw * s), static_cast<int>(sh * s)};
@@ -170,7 +208,9 @@ void place(const Layout& l, int w, int h, View out[SCREENS], IntScale snap) {
     if (!l.dominant_auto) {
       s = across ? fit(1 + l.dominant, 1) : fit(1, 1 + l.dominant);
       s2 = s * l.dominant;
-    } else dominant_auto(l, fw, fh, across, snap, s, s2);
+    } else {
+      dominant_auto(l, fw, fh, across, snap, s, s2);
+    }
     auto_gap(across ? sw * (s + s2) : sh * (s + s2));
     const double sc[2] = {p == 0 ? s : s2, p == 1 ? s : s2};
     if (!across) {
@@ -189,7 +229,8 @@ void place(const Layout& l, int w, int h, View out[SCREENS], IntScale snap) {
     }
     break;
   }
-  case Mode::Count: break;
+  case Mode::Count:
+    break;
   }
 }
 
@@ -197,7 +238,9 @@ View place_single(int screen, int w, int h, IntScale snap, bool upper_panel) {
   const double sw = SCREEN_W, sh = SCREEN_H, s = snap_scale(std::min(w / sw, h / sh), snap);
   const int dw = static_cast<int>(sw * s), dh = static_cast<int>(sh * s);
   int y = (h - dh) / 2;
-  if (dh > h) y = upper_panel ? h - dh : 0;
+  if (dh > h) {
+    y = upper_panel ? h - dh : 0;
+  }
   return View{screen, Rect{(w - dw) / 2, y, dw, dh}, true, true};
 }
 

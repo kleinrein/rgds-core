@@ -423,6 +423,31 @@ class PlayRuntimeTests(unittest.TestCase):
         self.assertIn("flash", play_options.NO_CHECKPOINTS)
         self.assertIn("flash", play_options.FRAMES["monitor"].split(","))
 
+    def test_easyrpg_game_folders_and_zips(self):
+        roms = self.root / "roms"
+        # A game is its folder, given as its database (RPG_RT.ldb, in every game): by that name anywhere.
+        game = roms / "easyrpg" / "Yume Nikki" / "RPG_RT.ldb"
+        self.assertEqual(play_options.system_of(game), "easyrpg")
+        self.assertEqual(play_options.system_of(self.root / "Some Folder" / "RPG_RT.ldb"), "easyrpg")
+        # A zipped game: EasyRPG's own .easyrpg anywhere, a plain .zip in an RPG Maker folder (other frontends' names).
+        self.assertEqual(play_options.system_of(self.root / "Game.easyrpg"), "easyrpg")
+        for folder in ("easyrpg", "rpgmaker", "RPG Maker", "rpg2003"):
+            zipped = roms / folder / "Game.zip"
+            zipped.parent.mkdir(parents=True, exist_ok=True)
+            with zipfile.ZipFile(zipped, "w") as archive:
+                archive.writestr("Game/RPG_RT.ldb", "LcfDataBase")
+            self.assertEqual(play_options.system_of(zipped), "easyrpg", folder)
+        # A zip of a game's folder found anywhere else is known by the database inside.
+        loose = self.root / "Loose.zip"
+        with zipfile.ZipFile(loose, "w") as archive:
+            archive.writestr("Game/RPG_RT.ldb", "LcfDataBase")
+        self.assertEqual(play_options.system_of(loose), "easyrpg")
+        self.assertEqual(play_options.engine_for(game), play_options.PLAY_CORE)
+        self.assertEqual(play_options.LIBRETRO_CORES["easyrpg"], "easyrpg")
+        # No states yet (docs/EASYRPG_PLAN.md, phase 4): the games' own saves only.
+        self.assertIn("easyrpg", play_options.NO_CHECKPOINTS)
+        self.assertIn("easyrpg", play_options.FRAMES["monitor"].split(","))
+
     def test_pico8_carts_and_their_pictures(self):
         roms = self.root / "roms"
         self.assertEqual(play_options.system_of(self.root / "celeste.p8"), "pico8")

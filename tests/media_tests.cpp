@@ -28,7 +28,9 @@ static int failures = 0;
         }                                                                                                              \
     } while (0)
 
-static void sleep_ms(int ms) { std::this_thread::sleep_for(std::chrono::milliseconds(ms)); }
+static void sleep_ms(int ms) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(ms));
+}
 
 static int video(const char* path) {
     SDL_SetHint(SDL_HINT_AUDIODRIVER, "dummy");
@@ -36,7 +38,9 @@ static int video(const char* path) {
     Player p;
     std::string error;
     CHECK(p.open(path, 0, error), "%s", error.c_str());
-    if (!error.empty()) return 1;
+    if (!error.empty()) {
+        return 1;
+    }
     const Info& in = p.info();
     CHECK(in.duration > 9 && in.duration < 11, "duration %f", in.duration);
     CHECK(in.w == 320 && in.h == 240, "size %dx%d", in.w, in.h);
@@ -46,11 +50,15 @@ static int video(const char* path) {
     // The first picture comes while paused.
     bool fresh = false;
     const Picture* pic = nullptr;
-    for (int i = 0; i < 200 && !pic; ++i, sleep_ms(5)) pic = p.picture(fresh);
+    for (int i = 0; i < 200 && !pic; ++i, sleep_ms(5)) {
+        pic = p.picture(fresh);
+    }
     CHECK(pic && pic->w == 320, "no first picture");
     p.play();
     sleep_ms(600);
-    for (int i = 0; i < 20; ++i, sleep_ms(10)) p.picture(fresh);
+    for (int i = 0; i < 20; ++i, sleep_ms(10)) {
+        p.picture(fresh);
+    }
     double pos = p.position();
     CHECK(pos > .3 && pos < 1.2, "clock after 0.6 s: %f", pos);
     // Exact seek: the next picture shown is the one at 5.0 s (25 fps: 0.04 s apart).
@@ -69,7 +77,9 @@ static int video(const char* path) {
     // Subtitles: the line at 2 s (the file has one from 1 to 4 s).
     p.select_subtitles(0);
     p.seek(2.0, true);
-    for (int i = 0; i < 200; ++i, sleep_ms(5)) p.picture(fresh);
+    for (int i = 0; i < 200; ++i, sleep_ms(5)) {
+        p.picture(fresh);
+    }
     std::string line;
     for (int i = 0; i < 100 && line.empty(); ++i, sleep_ms(10)) {
         p.picture(fresh);
@@ -95,7 +105,9 @@ static int video(const char* path) {
     Thumbnails t;
     t.start(path, 8, 96, 54);
     int got = 0;
-    for (int i = 0; i < 400 && got < 8; ++i, sleep_ms(10)) got += int(t.take_new().size());
+    for (int i = 0; i < 400 && got < 8; ++i, sleep_ms(10)) {
+        got += int(t.take_new().size());
+    }
     CHECK(got == 8, "thumbnails %d of 8", got);
     std::vector<uint32_t> px;
     int w = 0, h = 0;
@@ -110,19 +122,26 @@ static int book(const char* path, int pages) {
     Book b;
     std::string error;
     CHECK(b.open(path, error), "%s", error.c_str());
-    if (!b.ok()) return 1;
+    if (!b.ok()) {
+        return 1;
+    }
     CHECK(b.count() == pages || b.reflows(), "pages %d, wanted %d", b.count(), pages);
     for (int index : {0, b.count() - 1}) {
         b.want(index, 480, 640, 100, Paper::White);
         std::shared_ptr<const Page> pg;
-        for (int i = 0; i < 500 && !pg; ++i, sleep_ms(5)) pg = b.get(index, 480, 640, 100, Paper::White);
+        for (int i = 0; i < 500 && !pg; ++i, sleep_ms(5)) {
+            pg = b.get(index, 480, 640, 100, Paper::White);
+        }
         CHECK(pg && !pg->failed && pg->w > 100 && pg->h > 100, "page %d not rendered", index);
         if (pg && !pg->px.empty()) {
             // Ink on paper: not all one colour.
             uint32_t first = pg->px[0];
             bool varied = false;
-            for (uint32_t v : pg->px)
-                if (v != first) varied = true;
+            for (uint32_t v : pg->px) {
+                if (v != first) {
+                    varied = true;
+                }
+            }
             CHECK(varied, "page %d is blank", index);
         }
     }
@@ -156,6 +175,7 @@ static int names() {
         {"[Group] Some Anime - 05 [1080p]", "Some Anime - 05"},
         {"Holiday video", "Holiday video"},
     };
+
     for (auto& c : cases) {
         std::string got = tidy_name(c.in);
         CHECK(got == c.out, "tidy_name(%s) = '%s', wanted '%s'", c.in, got.c_str(), c.out);
@@ -164,9 +184,15 @@ static int names() {
 }
 
 int main(int argc, char** argv) {
-    if (argc >= 3 && !std::strcmp(argv[1], "video")) return video(argv[2]);
-    if (argc >= 4 && !std::strcmp(argv[1], "book")) return book(argv[2], std::atoi(argv[3]));
-    if (argc >= 2 && !std::strcmp(argv[1], "names")) return names();
+    if (argc >= 3 && !std::strcmp(argv[1], "video")) {
+        return video(argv[2]);
+    }
+    if (argc >= 4 && !std::strcmp(argv[1], "book")) {
+        return book(argv[2], std::atoi(argv[3]));
+    }
+    if (argc >= 2 && !std::strcmp(argv[1], "names")) {
+        return names();
+    }
     std::fprintf(stderr, "usage: media-tests video FILM | book FILE PAGES | names\n");
     return 2;
 }

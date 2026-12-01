@@ -16,7 +16,12 @@
 
 namespace ds::handoff {
 
-enum Kind : u8 { EngineA, EngineB, Band, KINDS };
+enum Kind : u8 {
+  EngineA,
+  EngineB,
+  Band,
+  KINDS
+};
 
 extern const bool enabled;
 
@@ -34,6 +39,7 @@ struct Stats {
       job[KINDS];                         // job: the worker's own run time per dispatch
   std::atomic<u64> wait_site[KINDS][8]{}; // waits by the caller's join site (gpu.cpp JoinSite order)
 };
+
 Stats& stats();
 
 // One block per kind that saw any traffic; nothing when disabled.

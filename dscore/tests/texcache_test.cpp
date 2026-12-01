@@ -19,6 +19,7 @@ namespace {
 struct Rig {
   NDS nds;
   std::vector<u8> tex = std::vector<u8>(0x40000), pal = std::vector<u8>(0x10000);
+
   Rig() {
     nds.reset();
     u32 seed = 0xC0FFEE;
@@ -26,20 +27,29 @@ struct Rig {
       seed = seed * 1103515245 + 12345;
       return static_cast<u8>(seed >> 16);
     };
-    for (auto& b : tex) b = rnd();
-    for (auto& b : pal) b = rnd();
+    for (auto& b : tex) {
+      b = rnd();
+    }
+    for (auto& b : pal) {
+      b = rnd();
+    }
     map_lcdc();
     upload();
     map_texture();
   }
+
   void map_lcdc() {
-    for (u32 r : {0x04000240u, 0x04000241u, 0x04000244u}) nds.io.write(Cpu::ARM9, r, 8, 0x80);
+    for (u32 r : {0x04000240u, 0x04000241u, 0x04000244u}) {
+      nds.io.write(Cpu::ARM9, r, 8, 0x80);
+    }
   }
+
   void map_texture() {
     nds.io.write(Cpu::ARM9, 0x04000240, 8, 0x83);
     nds.io.write(Cpu::ARM9, 0x04000241, 8, 0x8B);
     nds.io.write(Cpu::ARM9, 0x04000244, 8, 0x83);
   }
+
   void upload() {
     for (u32 i = 0; i < tex.size(); i += 4) {
       u32 v;
@@ -52,11 +62,14 @@ struct Rig {
       nds.bus.dma_write32(Cpu::ARM9, 0x06880000 + i, v);
     }
   }
+
   u8 t8(u32 a) const { return tex[a & 0x3FFFF]; }
+
   u16 t16(u32 a) const {
     a &= 0x3FFFF;
     return static_cast<u16>(tex[a] | (tex[a + 1] << 8));
   }
+
   u16 p16(u32 a) const {
     a &= 0xFFFF;
     return static_cast<u16>(pal[a] | (pal[a + 1] << 8));
@@ -106,12 +119,17 @@ struct Rig {
         const u32 b = (((c0 >> 10) & 0x1F) * wa + ((c1 >> 10) & 0x1F) * wb) >> sh;
         return r | (g << 5) | (b << 10);
       };
-      if (px == 0) c = c0;
-      else if (px == 1) c = c1;
-      else if (px == 2) c = mode == 1 ? blend(1, 1, 1) : (mode == 3 ? blend(5, 3, 3) : p16(pb + 4));
-      else if (mode == 2) c = p16(pb + 6);
-      else if (mode == 3) c = blend(3, 5, 3);
-      else {
+      if (px == 0) {
+        c = c0;
+      } else if (px == 1) {
+        c = c1;
+      } else if (px == 2) {
+        c = mode == 1 ? blend(1, 1, 1) : (mode == 3 ? blend(5, 3, 3) : p16(pb + 4));
+      } else if (mode == 2) {
+        c = p16(pb + 6);
+      } else if (mode == 3) {
+        c = blend(3, 5, 3);
+      } else {
         c = 0;
         a = 0;
       }
@@ -145,7 +163,7 @@ void test_formats() {
       const u32 w = 32, h = 16, base = 0x1000 + fmt * 0x400, texpal = 0x20 + fmt;
       const u32* d = cache.lookup(r.nds.bus.vram_map(), fmt, base, w, h, texpal, alpha0);
       CHECK(d != nullptr);
-      for (u32 t = 0; t < h; ++t)
+      for (u32 t = 0; t < h; ++t) {
         for (u32 s = 0; s < w; ++s) {
           const u32 got = d[t * w + s], want = r.reference(fmt, base, w, s, t, texpal, alpha0);
           if (got != want) {
@@ -154,6 +172,7 @@ void test_formats() {
           CHECK(got == want);
           ++checked;
         }
+      }
     }
   }
   std::printf("formats ok (%u texels)\n", checked);
@@ -225,7 +244,9 @@ void test_alpha_extremes() {
   const u32 fmt = 6, w = 8, h = 8, texpal = 0x20; // A5I3: alpha is the byte's top five bits
   auto texture = [&](u32 base, u32 alpha_a, u32 alpha_b) {
     r.map_lcdc();
-    for (u32 i = 0; i < w * h; ++i) r.tex[base + i] = static_cast<u8>(((i < w * h / 2 ? alpha_a : alpha_b) << 3) | 1);
+    for (u32 i = 0; i < w * h; ++i) {
+      r.tex[base + i] = static_cast<u8>(((i < w * h / 2 ? alpha_a : alpha_b) << 3) | 1);
+    }
     r.upload();
     r.map_texture();
   };

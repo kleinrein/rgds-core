@@ -20,13 +20,19 @@ extern "C" ds::SliceNext ds_slice_next(void* scheduler);
 
 namespace {
 void emit_store_callee_saved_guest(Emitter& e) {
-  for (u32 r = 0; r < 8; r += 2) e.stp_w(host_reg(r), host_reg(r + 1), R_CTX, off_reg(r));
+  for (u32 r = 0; r < 8; r += 2) {
+    e.stp_w(host_reg(r), host_reg(r + 1), R_CTX, off_reg(r));
+  }
   e.stp_w(host_reg(13), host_reg(14), R_CTX, off_reg(13));
 }
+
 void emit_load_callee_saved_guest(Emitter& e) {
-  for (u32 r = 0; r < 8; r += 2) e.ldp_w(host_reg(r), host_reg(r + 1), R_CTX, off_reg(r));
+  for (u32 r = 0; r < 8; r += 2) {
+    e.ldp_w(host_reg(r), host_reg(r + 1), R_CTX, off_reg(r));
+  }
   e.ldp_w(host_reg(13), host_reg(14), R_CTX, off_reg(13));
 }
+
 // R_BUDGET holds budget - 1.
 void emit_store_caller_saved_guest(Emitter& e) {
   e.stp_w(host_reg(8), host_reg(9), R_CTX, off_reg(8));
@@ -35,6 +41,7 @@ void emit_store_caller_saved_guest(Emitter& e) {
   e.add_imm(17, R_BUDGET, 1);
   e.str_w(17, R_CTX, OFF_BUDGET);
 }
+
 void emit_load_caller_saved_guest(Emitter& e) {
   e.ldp_w(host_reg(8), host_reg(9), R_CTX, off_reg(8));
   e.ldp_w(host_reg(10), host_reg(11), R_CTX, off_reg(10));
@@ -46,6 +53,7 @@ void emit_load_caller_saved_guest(Emitter& e) {
   e.ldr_x(R_TIM, 17, OFF_JC_TIM);
   e.ldr_x(R_ARENA, 17, OFF_JC_ARENA);
 }
+
 void emit_save_flags(Emitter& e, u32 t0, u32 t1) {
   e.mrs_nzcv(t0);
   e.ldr_w(t1, R_CTX, OFF_CPSR);
@@ -53,6 +61,7 @@ void emit_save_flags(Emitter& e, u32 t0, u32 t1) {
   e.orr_reg(t1, t1, t0);
   e.str_w(t1, R_CTX, OFF_CPSR);
 }
+
 void emit_load_flags(Emitter& e, u32 t0) {
   e.ldr_w(t0, R_CTX, OFF_CPSR);
   e.msr_nzcv(t0);
@@ -217,7 +226,9 @@ void emit_stubs(Runtime& rt) {
     emit_poll(e, leave);
     e.add_imm(30, 30, 4, true);
     e.ret();
-    for (size_t f : leave) e.bind(f);
+    for (size_t f : leave) {
+      e.bind(f);
+    }
     e.ldr_w(0, 30, 0);
     e.b(rt.exit_key);
   }
@@ -309,7 +320,9 @@ void emit_stubs(Runtime& rt) {
       emit_poll(e, leave);
       e.ldp_x_post(30, 2, SP, 16);
       e.ret();
-      for (size_t f : leave) e.bind(f);
+      for (size_t f : leave) {
+        e.bind(f);
+      }
       e.ldp_x_post(30, 2, SP, 16);
       e.and_imm(3, 2, 1); // key + 4 - 2T
       e.add_imm(0, 2, 4);
@@ -327,7 +340,9 @@ void emit_stubs(Runtime& rt) {
       e.add_reg(0, 0, 2, LSL, 2);
       e.orr_reg(0, 0, 2);
       e.b(jc.dispatch);
-      for (size_t f : leave2) e.bind(f);
+      for (size_t f : leave2) {
+        e.bind(f);
+      }
       e.b(rt.exit_r15);
     }
 
@@ -419,8 +434,9 @@ void emit_stubs(Runtime& rt) {
       e.bfi(1, 0, 5, 1);
       e.str_w(1, R_CTX, OFF_CPSR);
       e.and_imm(2, 0, ~1u);
-      if (g_fast_timing) e.movz(3, c == 0 ? g_fast.r9 : g_fast.r7); // fast timing: a constant refill
-      else if (c == 0) {
+      if (g_fast_timing) {
+        e.movz(3, c == 0 ? g_fast.r9 : g_fast.r7); // fast timing: a constant refill
+      } else if (c == 0) {
         // ARM9 refill: ARM cost(a,B)+cost(a+4,S); Thumb a&2 ? cost(a-2,B)+cost(a+2,S) : cost(a,B).
         // Byte from Timing's refill9 table: page of first = a - 2*odd; index by second =
         // a + 4 - 2*T: 3 if dropped (T && !odd), 2 if page start, 1 if line start, else 0.
@@ -476,7 +492,9 @@ void emit_stubs(Runtime& rt) {
       std::vector<size_t> leave;
       emit_poll(e, leave);
       e.b(jc.dispatch);
-      for (size_t f : leave) e.bind(f);
+      for (size_t f : leave) {
+        e.bind(f);
+      }
       e.b(rt.exit_key);
     }
   }
@@ -494,7 +512,9 @@ void write_entry_redirect(u8* entry, u32 key, const u8* dispatch) {
   e.b(dispatch);
 }
 
-bool fastmem_capable() { return true; }
+bool fastmem_capable() {
+  return true;
+}
 
 void patch_link(u8* site, const u8* target) {
   const s64 delta = target - site;

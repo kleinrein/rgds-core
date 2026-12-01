@@ -10,11 +10,15 @@ void App::open_shader_picker(bool per_game) {
                   : per_game && game_preferences.core >= 0 ? game_preferences.core
                                                            : int(preferences.core);
     shader_choices.clear();
-    if (per_game) shader_choices.push_back(-1);
+    if (per_game) {
+        shader_choices.push_back(-1);
+    }
     shader_system = !o.game_menu && !per_game ? "nds" : picker_game_system();
-    for (auto place : shader_order)
-        if (shader_supported(place.id, shader_core) && shader_fits_system(place.id, shader_system))
+    for (auto place : shader_order) {
+        if (shader_supported(place.id, shader_core) && shader_fits_system(place.id, shader_system)) {
             shader_choices.push_back(place.id);
+        }
+    }
     int selected = per_game ? game_preferences.filter : preferences.filter;
     auto found = std::find(shader_choices.begin(), shader_choices.end(), selected);
     settings.page = Page::ShaderPicker;
@@ -25,11 +29,15 @@ void App::open_shader_picker(bool per_game) {
 }
 
 std::string App::picker_game_system() {
-    if (model.games.empty()) return "nds";
+    if (model.games.empty()) {
+        return "nds";
+    }
     const Game& game = model.games.at(o.game_menu ? 0 : size_t(model.selected));
     std::string system = game.system != "nds" ? game.system : system_for_path(game.path);
     // A zipped game: RG DS Play is never a DS engine.
-    if (system == "nds" && (o.game_menu ? active_engine() == play_core : other_system_selected())) system = "gba";
+    if (system == "nds" && (o.game_menu ? active_engine() == play_core : other_system_selected())) {
+        system = "gba";
+    }
     return system;
 }
 
@@ -55,9 +63,11 @@ int App::preview_shader() const {
 }
 
 void App::change_shader_preview(int code) {
-    if (code == 11) shader_preview_scene = (shader_preview_scene + 1) % ShaderPreview::scene_count;
-    else if (code == 12) shader_preview_mode = ShaderPreviewMode((int(shader_preview_mode) + 1) % 3);
-    else {
+    if (code == 11) {
+        shader_preview_scene = (shader_preview_scene + 1) % ShaderPreview::scene_count;
+    } else if (code == 12) {
+        shader_preview_mode = ShaderPreviewMode((int(shader_preview_mode) + 1) % 3);
+    } else {
         shader_preview_mode = ShaderPreviewMode::Split;
         shader_preview_split = std::clamp(shader_preview_split + (code == 13 ? -.1f : .1f), .1f, .9f);
     }
@@ -65,29 +75,37 @@ void App::change_shader_preview(int code) {
 }
 
 int App::shader_choice_family(int index) const {
-    if (shader_choices.empty()) return 0;
+    if (shader_choices.empty()) {
+        return 0;
+    }
     int value = shader_choices.at(std::clamp(index, 0, int(shader_choices.size()) - 1));
     return value < 0 ? 0 : shader_family(value);
 }
 
 void App::focus_shader(int index) {
-    if (shader_choices.empty()) return;
+    if (shader_choices.empty()) {
+        return;
+    }
     index = std::clamp(index, 0, int(shader_choices.size()) - 1);
     if (index != settings.focus) {
         settings.focus = index;
         selected_at = s.GetTicks();
     }
-    if (preferences.animations) shader_carousel.select(size_t(index), s.GetTicks());
-    else shader_carousel.reset(size_t(index));
+    if (preferences.animations) {
+        shader_carousel.select(size_t(index), s.GetTicks());
+    } else {
+        shader_carousel.reset(size_t(index));
+    }
     dirty = true;
 }
 
 void App::shader_family_jump(int family) {
-    for (int i = 0; i < int(shader_choices.size()); i++)
+    for (int i = 0; i < int(shader_choices.size()); i++) {
         if (shader_choice_family(i) == family) {
             focus_shader(i);
             return;
         }
+    }
 }
 
 void App::shader_family_step(int direction) {
@@ -95,28 +113,33 @@ void App::shader_family_step(int direction) {
     for (int step = 1; step <= shader_family_count; step++) {
         const int wanted =
             ((family + direction * step) % shader_family_count + shader_family_count) % shader_family_count;
-        for (int i = 0; i < int(shader_choices.size()); i++)
+        for (int i = 0; i < int(shader_choices.size()); i++) {
             if (shader_choice_family(i) == wanted) {
                 focus_shader(i);
                 return;
             }
+        }
     }
 }
 
 std::vector<int> App::shader_families_shown() {
     std::vector<int> shown;
-    for (int f = 0; f < shader_family_count; f++)
-        for (int i = 0; i < int(shader_choices.size()); i++)
+    for (int f = 0; f < shader_family_count; f++) {
+        for (int i = 0; i < int(shader_choices.size()); i++) {
             if (shader_choice_family(i) == f) {
                 shown.push_back(f);
                 break;
             }
+        }
+    }
     return shown;
 }
 
 bool App::shader_pointer_down(int x, int y) {
     const size_t count = shader_choices.size();
-    if (!count) return false;
+    if (!count) {
+        return false;
+    }
     if (y >= 409 && y < 480) {
         if (x < RailGeometry::left) {
             focus_shader(settings.focus - 1);
@@ -190,8 +213,11 @@ void App::render_shader_preview(SDL_Renderer* r, int y) {
         label(r, "After", frame.x + frame.w - 64, y + 152, 16, "ink", 59);
     }
     std::string note = o.game_menu && menu_status["state"] == "busy" ? menu_status["message"] : "";
-    if (note.empty()) key_hints(r, 30, y + 448, {{"L R", "Change group"}});
-    else wrapped(r, note, 30, y + 433, 16, 580, 2);
+    if (note.empty()) {
+        key_hints(r, 30, y + 448, {{"L R", "Change group"}});
+    } else {
+        wrapped(r, note, 30, y + 433, 16, 580, 2);
+    }
 }
 
 void App::render_shader_carousel(SDL_Renderer* r, int y) {
@@ -212,8 +238,11 @@ void App::render_shader_carousel(SDL_Renderer* r, int y) {
         const auto chip = shader_chip(int(place));
         const bool on = f == family, pressed = pointer_down && !shader_drag && point_in(chip, down_x, down_y) &&
                                                point_in(chip, contact_x, contact_y);
-        if (on) raised_pill(r, chip.x, y + chip.y, chip.w, chip.h, 16, theme.at("accent"), pressed ? 1 : 0);
-        else secondary_button(r, chip.x, y + chip.y, chip.w, chip.h, 16, pressed);
+        if (on) {
+            raised_pill(r, chip.x, y + chip.y, chip.w, chip.h, 16, theme.at("accent"), pressed ? 1 : 0);
+        } else {
+            secondary_button(r, chip.x, y + chip.y, chip.w, chip.h, 16, pressed);
+        }
         const std::string text = locale.text(shader_family_names[f]);
         const int w = std::min(chip.w - 14, label_width(text, 14, false)), sink = pressed ? 2 : 0;
         raw_label(r, text, chip.x + (chip.w - w) / 2, centred_label_y(text, 14, y + chip.y + chip.h / 2 + sink), 14,
@@ -227,13 +256,17 @@ void App::render_shader_carousel(SDL_Renderer* r, int y) {
     bool pending = false;
     const int first = int(std::floor(shader_carousel.position)) - 3;
     const int current = shader_current();
-    for (int pass = 0; pass < 2; pass++)
+    for (int pass = 0; pass < 2; pass++) {
         for (int offset = 0; offset < 8; offset++) {
             const int index = first + offset;
-            if (index < 0 || index >= count || (index == selection) != (pass == 1)) continue;
+            if (index < 0 || index >= count || (index == selection) != (pass == 1)) {
+                continue;
+            }
             const double distance = index - shader_carousel.position;
             const int x = int(std::lround(320 + distance * Carousel::spacing)) - tile / 2;
-            if (x >= 640 || x + tile <= 0) continue;
+            if (x >= 640 || x + tile <= 0) {
+                continue;
+            }
             const bool selected = index == selection;
             const bool pressed = selected && pointer_down && shader_drag && !shader_carousel.moved &&
                                  !shader_carousel.range &&
@@ -244,24 +277,30 @@ void App::render_shader_carousel(SDL_Renderer* r, int y) {
                                  : 0,
                       row = y + 144 - lift;
             const int value = shader_choices[size_t(index)], shown = value < 0 ? default_shader(shader_system) : value;
-            if (selected) start_frame(r, x, row, tile, value == current ? "IN USE" : "APPLY", 30);
+            if (selected) {
+                start_frame(r, x, row, tile, value == current ? "IN USE" : "APPLY", 30);
+            }
             round_rect(r, x, row + 4, tile, tile, 5, "line");
             round_rect(r, x, row, tile, tile, 5, "line");
             round_rect(r, x + 2, row + 2, tile - 4, tile - 4, 4, "panel");
             if (!shader_preview.thumb(r, shader_preview_folder(), shader_preview_scene, shown,
                                       {x + 4, row + 4, tile - 8, tile - 8}, budget)) {
                 ui_icon(r, SettingsIcon::Shader, x + tile / 2, row + tile / 2, 44, "muted");
-                if (!shader_preview.thumb_known(r, shader_preview_folder(), shader_preview_scene, shown))
+                if (!shader_preview.thumb_known(r, shader_preview_folder(), shader_preview_scene, shown)) {
                     pending = true;
+                }
             }
             if (value == current && !selected) {
                 fill_round(r, x + tile - 24, row + 8, 16, 16, 8, theme.at("panel"));
                 fill_round(r, x + tile - 22, row + 10, 12, 12, 6, theme.at("accent"));
             }
         }
+    }
     s.RenderSetClipRect(r, nullptr);
     shader_thumbs_pending = pending;
-    if (!count) return;
+    if (!count) {
+        return;
+    }
     const int value = shader_choices[size_t(selection)];
     const std::string name = locale.text(shader_name(value));
     const int name_w = std::min(592, label_width(name, 22, false));
@@ -272,8 +311,11 @@ void App::render_shader_carousel(SDL_Renderer* r, int y) {
                     : value == 0                                                   ? "Off keeps the original picture."
                                                                                    : shaders.at(value).description);
     const int note_w = label_width(note, 16, false);
-    if (note_w <= 592) raw_label(r, note, 320 - note_w / 2, y + 364, 16, "muted", 592);
-    else wrapped(r, note, 24, y + 358, 16, 592, 2, false);
+    if (note_w <= 592) {
+        raw_label(r, note, 320 - note_w / 2, y + 364, 16, "muted", 592);
+    } else {
+        wrapped(r, note, 24, y + 358, 16, 592, 2, false);
+    }
     const bool held = pointer_down && !shader_drag;
     draw_rail(r, y, size_t(count), shader_carousel.position,
               {held && down_y >= 409 && down_x < RailGeometry::left && contact_x < RailGeometry::left ? 1.0 : 0.0,
@@ -301,7 +343,9 @@ void App::choose_shader() {
     if (shader_per_game) {
         auto next = game_preferences;
         next.filter = selected;
-        if (!apply_game_preferences(next, "Shader saved for next launch")) return;
+        if (!apply_game_preferences(next, "Shader saved for next launch")) {
+            return;
+        }
     } else {
         preferences.filter = selected;
         remember_appearance();
@@ -310,9 +354,15 @@ void App::choose_shader() {
         // Default: the global choice, or for another system's game its own screen; never another
         // system's screen (as emulators.py launches it).
         int effective = selected >= 0 ? selected : default_shader(shader_system);
-        if (!shader_fits_system(effective, shader_system)) effective = 0;
-        if (!shader_supported(effective, shader_core)) effective = 0;
+        if (!shader_fits_system(effective, shader_system)) {
+            effective = 0;
+        }
+        if (!shader_supported(effective, shader_core)) {
+            effective = 0;
+        }
         menu_request("shader:" + std::to_string(effective));
         dirty = true;
-    } else close_shader_picker();
+    } else {
+        close_shader_picker();
+    }
 }

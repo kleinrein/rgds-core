@@ -1,0 +1,58 @@
+# UTF-8 source	translation. One entry per line.
+{day} {month} {year}	{year}년 {month} {day}일
+Flipbook	플립북
+That flipbook could not be read	그 플립북을 읽을 수 없습니다
+This flipbook is full ({0} frames)	이 플립북이 가득 찼습니다 ({0}프레임)
+Frame deleted. B brings it back	프레임을 삭제했습니다. B로 되돌립니다
+Nothing to undo	되돌릴 작업이 없습니다
+Export failed: is the card full?	내보내기 실패: 카드가 가득 찼나요?
+New flipbook: {0}	새 플립북: {0}
+Flipbook deleted	플립북을 삭제했습니다
+New frame	새 프레임
+Play	재생
+Frames	프레임
+Choose	선택
+Flipbooks	플립북
+New	새로 만들기
+Frame	프레임
+of {0}	/ {0}
+fps	fps
+Playing	재생 중
+No flipbooks yet	아직 플립북이 없습니다
+Name this flipbook	이 플립북의 이름을 지으세요
+Frame {0} of {1}	프레임 {0}/{1}
+{0} frame	{0}프레임
+{0} frames	{0}프레임
+Rename flipbook	플립북 이름 바꾸기
+Delete {0}?	{0}을(를) 삭제할까요?
+Its frames go for good.	프레임이 영구히 사라집니다.
+Exported GIFs stay.	내보낸 GIF는 남습니다.
+New blank frame	새 빈 프레임
+Duplicate frame	프레임 복제
+Insert before	앞에 삽입
+Clear frame	프레임 지우기
+Delete frame	프레임 삭제
+Ghosts: off	잔상: 끔
+Ghosts: before	잔상: 이전
+Ghosts: both	잔상: 양쪽
+A copies frame	A로 프레임 복사
+A adds blank	A로 빈 프레임 추가
+Export GIF	GIF 내보내기
+Jan	1월
+Feb	2월
+Mar	3월
+Apr	4월
+May	5월
+Jun	6월
+Jul	7월
+Aug	8월
+Sep	9월
+Oct	10월
+Nov	11월
+Dec	12월
+Export stopped	내보내기 중지됨
+Loop {0}–{1}	반복 {0}–{1}
+Saved to the Album	앨범에 저장됨
+Saving to the Album	앨범에 저장 중
+The only frame stays: clear it instead	하나뿐인 프레임은 남습니다. 대신 지우세요
+{month} {day}, {year}	{year}년 {month} {day}일

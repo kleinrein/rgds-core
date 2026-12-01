@@ -30,11 +30,13 @@ public:
   }
 
   void set_period_ns(double ns) { period_ = ns * ticks_per_ns(); }
+
   double period_ns() const { return period_ / ticks_per_ns(); }
 
   // Spin instead of sleeping between frames; keeps the core from reading as
   // idle to a polling cpufreq governor (see cpu_gov.h). Same frame rate either way.
   void set_busy_wait(bool on) { busy_ = on; }
+
   bool busy_wait() const { return busy_; }
 
   // Keep this thread under the kernel's RT bandwidth cap (sched_rt_runtime_us)
@@ -42,7 +44,9 @@ public:
   // throttled for up to 50ms when the budget runs out mid-frame.
   // `cap` is runtime/period; `period_ns` the kernel's RT accounting period.
   void set_rt_relief(double cap, double period_ns) {
-    if (!(cap > 0.0 && cap < 1.0) || !(period_ns > 0.0)) return;
+    if (!(cap > 0.0 && cap < 1.0) || !(period_ns > 0.0)) {
+      return;
+    }
     allowed_ = cap - 0.01; // small margin: throttling costs 50ms, being early costs us
     rt_period_ = period_ns * ticks_per_ns();
     relief_ = allowed_ > 0.0;
@@ -50,12 +54,15 @@ public:
     rt_busy_ = 0.0;
     frame_start_ = window_;
   }
+
   bool rt_relief() const { return relief_; }
 
   // Relief cost in us/frame since the last call, and frames it acted on.
   double relief_us(unsigned* frames = nullptr) {
     const double v = relief_n_ ? relief_ticks_ / ticks_per_ns() / 1e3 / relief_n_ : 0.0;
-    if (frames) *frames = relief_n_;
+    if (frames) {
+      *frames = relief_n_;
+    }
     relief_ticks_ = 0;
     relief_n_ = 0;
     return v;
@@ -72,7 +79,9 @@ public:
   void wait(double scale = 1.0) {
     next_ += static_cast<Uint64>(scale > 0.0 ? period_ / scale : period_);
     Uint64 now = SDL_GetPerformanceCounter();
-    if (relief_) now = relieve(now);
+    if (relief_) {
+      now = relieve(now);
+    }
     late_ = 0;
     lost_ = 0;
     if (now >= next_) {
@@ -85,7 +94,9 @@ public:
     } else {
       sleep_until(next_, now);
     }
-    if (relief_) frame_start_ = SDL_GetPerformanceCounter(); // RT run starts here, not before the wait
+    if (relief_) {
+      frame_start_ = SDL_GetPerformanceCounter(); // RT run starts here, not before the wait
+    }
   }
 
   // The display-locked wait (phase_lock.h): the deadline is given (in
@@ -96,16 +107,23 @@ public:
   bool wait_until(Uint64 deadline) {
     next_ = deadline;
     Uint64 now = SDL_GetPerformanceCounter();
-    if (relief_) now = relieve(now);
+    if (relief_) {
+      now = relieve(now);
+    }
     const bool late = now >= next_;
-    if (!late) sleep_until(next_, now);
-    if (relief_) frame_start_ = SDL_GetPerformanceCounter();
+    if (!late) {
+      sleep_until(next_, now);
+    }
+    if (relief_) {
+      frame_start_ = SDL_GetPerformanceCounter();
+    }
     return late;
   }
 
   // The last wait(): how far past its deadline the frame's work ended (0: in time, and the wait slept the
   // rest), and how much of that was over the frame of debt kept: time lost for good, the game slow by it.
   double last_late_ms() const { return static_cast<double>(late_) / ticks_per_ns() / 1e6; }
+
   double last_lost_ms() const { return static_cast<double>(lost_) / ticks_per_ns() / 1e6; }
 
   // Spin cost in us/frame, averaged since the last call. Informational only.
@@ -138,12 +156,16 @@ private:
     bool rt = pthread_getschedparam(pthread_self(), &policy, &sp) == 0 && (policy == SCHED_RR || policy == SCHED_FIFO);
     if (rt) {
       sched_param normal{};
-      if (pthread_setschedparam(pthread_self(), SCHED_OTHER, &normal) != 0) rt = false;
+      if (pthread_setschedparam(pthread_self(), SCHED_OTHER, &normal) != 0) {
+        rt = false;
+      }
     }
 #endif
     while (SDL_GetPerformanceCounter() < deadline) {}
 #if defined(__linux__)
-    if (rt) pthread_setschedparam(pthread_self(), policy, &sp);
+    if (rt) {
+      pthread_setschedparam(pthread_self(), policy, &sp);
+    }
 #endif
     spin_ticks_ += static_cast<double>(deadline - now);
     ++spin_n_;
@@ -159,7 +181,9 @@ private:
       return now;
     }
     const double over = rt_busy_ - allowed_ * elapsed;
-    if (over <= 0.0) return now;
+    if (over <= 0.0) {
+      return now;
+    }
     const double cap_ticks = period_ * 0.25; // spread the cost; cap at a quarter frame per nap
     const double nap = over < cap_ticks ? over : cap_ticks;
 #if defined(__linux__)
@@ -192,13 +216,17 @@ private:
       while (clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &until, nullptr) == EINTR) {}
 #else
       const double nap_ms = nap_ns / 1e6;
-      if (nap_ms > 1.0) SDL_Delay(static_cast<Uint32>(nap_ms));
+      if (nap_ms > 1.0) {
+        SDL_Delay(static_cast<Uint32>(nap_ms));
+      }
 #endif
       const Uint64 woke = SDL_GetPerformanceCounter();
       const double late = static_cast<double>(woke) - static_cast<double>(asked);
       const double cap = MARGIN_MAX_NS * ticks_per_ns();
       margin_ticks_ = late > margin_ticks_ ? (late < cap ? late : cap) : margin_ticks_ * MARGIN_DECAY;
-      if (woke >= deadline) return; // already past deadline
+      if (woke >= deadline) {
+        return; // already past deadline
+      }
       spin_ticks_ += static_cast<double>(deadline - woke);
     }
     ++spin_n_;

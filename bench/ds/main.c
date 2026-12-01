@@ -12,22 +12,49 @@
 /* Runtime for clang's helpers: no libgcc on this target. */
 void* memset(void* to, int value, unsigned long n) {
     u8* p = to;
-    while (n--) *p++ = (u8)value;
+    while (n--) {
+        *p++ = (u8)value;
+    }
     return to;
 }
+
 void* memcpy(void* to, const void* from, unsigned long n) {
     u8* p = to;
     const u8* q = from;
-    while (n--) *p++ = *q++;
+    while (n--) {
+        *p++ = *q++;
+    }
     return to;
 }
-void __aeabi_memclr(void* to, unsigned long n) { memset(to, 0, n); }
-void __aeabi_memclr4(void* to, unsigned long n) { memset(to, 0, n); }
-void __aeabi_memclr8(void* to, unsigned long n) { memset(to, 0, n); }
-void __aeabi_memset(void* to, unsigned long n, int v) { memset(to, v, n); }
-void __aeabi_memcpy(void* to, const void* from, unsigned long n) { memcpy(to, from, n); }
-void __aeabi_memcpy4(void* to, const void* from, unsigned long n) { memcpy(to, from, n); }
-void __aeabi_memcpy8(void* to, const void* from, unsigned long n) { memcpy(to, from, n); }
+
+void __aeabi_memclr(void* to, unsigned long n) {
+    memset(to, 0, n);
+}
+
+void __aeabi_memclr4(void* to, unsigned long n) {
+    memset(to, 0, n);
+}
+
+void __aeabi_memclr8(void* to, unsigned long n) {
+    memset(to, 0, n);
+}
+
+void __aeabi_memset(void* to, unsigned long n, int v) {
+    memset(to, v, n);
+}
+
+void __aeabi_memcpy(void* to, const void* from, unsigned long n) {
+    memcpy(to, from, n);
+}
+
+void __aeabi_memcpy4(void* to, const void* from, unsigned long n) {
+    memcpy(to, from, n);
+}
+
+void __aeabi_memcpy8(void* to, const void* from, unsigned long n) {
+    memcpy(to, from, n);
+}
+
 u64 __aeabi_uidivmod(u32 n, u32 d) {
     u32 q = 0, r = 0;
     for (int i = 31; i >= 0; --i) {
@@ -39,15 +66,27 @@ u64 __aeabi_uidivmod(u32 n, u32 d) {
     }
     return (u64)r << 32 | q;
 }
-u32 __aeabi_uidiv(u32 n, u32 d) { return (u32)__aeabi_uidivmod(n, d); }
+
+u32 __aeabi_uidiv(u32 n, u32 d) {
+    return (u32)__aeabi_uidivmod(n, d);
+}
+
 u64 __aeabi_idivmod(s32 n, s32 d) {
     const u64 u = __aeabi_uidivmod(n < 0 ? -(u32)n : (u32)n, d < 0 ? -(u32)d : (u32)d);
     u32 q = (u32)u, r = (u32)(u >> 32);
-    if ((n < 0) != (d < 0)) q = -q;
-    if (n < 0) r = -r;
+    if ((n < 0) != (d < 0)) {
+        q = -q;
+    }
+    if (n < 0) {
+        r = -r;
+    }
     return (u64)r << 32 | q;
 }
-s32 __aeabi_idiv(s32 n, s32 d) { return (s32)(u32)__aeabi_idivmod(n, d); }
+
+s32 __aeabi_idiv(s32 n, s32 d) {
+    return (s32)(u32)__aeabi_idivmod(n, d);
+}
+
 u64 __aeabi_lmul(u64 a, u64 b) {
     const u32 al = (u32)a, ah = (u32)(a >> 32), bl = (u32)b, bh = (u32)(b >> 32);
     const u64 low = (u64)al * bl;
@@ -56,13 +95,27 @@ u64 __aeabi_lmul(u64 a, u64 b) {
 
 /* --- The tests --------------------------------------------------------------------------------------------------- */
 
-enum { CAT_CORE, CAT_SCALE, CAT_FILTER, CAT_SHADER, CAT_SPEED, CAT_COUNT };
+enum {
+    CAT_CORE,
+    CAT_SCALE,
+    CAT_FILTER,
+    CAT_SHADER,
+    CAT_SPEED,
+    CAT_COUNT
+};
+
 static const char* const CATEGORY[CAT_COUNT] = {"CORE 1X", "3D 2X-5X", "HD FILTERS", "SHADERS", "FAST FORWARD"};
-enum { KIND_PACED, KIND_FF };
+
+enum {
+    KIND_PACED,
+    KIND_FF
+};
+
 typedef struct {
     u8 scene, scale, filter, shader, category, weight, seconds, kind;
     const char* name;
 } Test;
+
 #define CORE(sc, secs, w, nm) {sc, 1, 0, 0, CAT_CORE, w, secs, KIND_PACED, nm}
 #define SCALED(sc, x, nm) {sc, x, 0, 0, CAT_SCALE, 3, 10, KIND_PACED, nm}
 #define FILTERED(sc, x, f, nm) {sc, x, f, 0, CAT_FILTER, 3, 10, KIND_PACED, nm}
@@ -125,11 +178,13 @@ typedef struct {
     u16 gap_ms;
     u16 wrong;
 } Result;
+
 typedef struct {
     u32 magic, version;
     u32 running, quick, next, runs, best, last, prior;
     Result results[TEST_COUNT];
 } Saved;
+
 #define SAVED_MAGIC 0x4D434550u
 _Static_assert(sizeof(Saved) <= 4 * 1024, "the port's buffer holds 1024 words");
 static Saved saved;
@@ -139,7 +194,9 @@ static void saved_load(void) {
     if (words * 4 == sizeof saved) {
         port_seek(0);
         u32* to = (u32*)&saved;
-        for (u32 i = 0; i < words; ++i) to[i] = port_get();
+        for (u32 i = 0; i < words; ++i) {
+            to[i] = port_get();
+        }
     }
     if (saved.magic != SAVED_MAGIC || saved.version != BUILD_VERSION) {
         memset(&saved, 0, sizeof saved);
@@ -151,7 +208,9 @@ static void saved_load(void) {
 static void saved_write(void) {
     port_seek(0);
     const u32* from = (const u32*)&saved;
-    for (u32 i = 0; i < sizeof saved / 4; ++i) port_put(from[i]);
+    for (u32 i = 0; i < sizeof saved / 4; ++i) {
+        port_put(from[i]);
+    }
     port_cmd(CMD_SAVE, sizeof saved / 4, 0, 0);
 }
 
@@ -180,13 +239,19 @@ static const u8 FONT[][5] = {
     {0x07, 0x08, 0x70, 0x08, 0x07}, {0x61, 0x51, 0x49, 0x45, 0x43},
 };
 
-static volatile u16* screen(int s) { return s ? BG_B : BG_A; }
+static volatile u16* screen(int s) {
+    return s ? BG_B : BG_A;
+}
 
 static void rect(int s, int x, int y, int w, int h, u16 c) {
     volatile u16* v = screen(s);
-    for (int j = y; j < y + h; ++j)
-        for (int i = x; i < x + w; ++i)
-            if (i >= 0 && i < 256 && j >= 0 && j < 192) v[j * 256 + i] = c;
+    for (int j = y; j < y + h; ++j) {
+        for (int i = x; i < x + w; ++i) {
+            if (i >= 0 && i < 256 && j >= 0 && j < 192) {
+                v[j * 256 + i] = c;
+            }
+        }
+    }
 }
 
 static int text(int s, int x, int y, int size, u16 c, const char* t) {
@@ -194,9 +259,13 @@ static int text(int s, int x, int y, int size, u16 c, const char* t) {
         const int ch = *t >= 'a' && *t <= 'z' ? *t - 32 : *t;
         if (ch >= 32 && ch <= 90) {
             const u8* g = FONT[ch - 32];
-            for (int col = 0; col < 5; ++col)
-                for (int row = 0; row < 7; ++row)
-                    if (g[col] >> row & 1) rect(s, x + col * size, y + row * size, size, size, c);
+            for (int col = 0; col < 5; ++col) {
+                for (int row = 0; row < 7; ++row) {
+                    if (g[col] >> row & 1) {
+                        rect(s, x + col * size, y + row * size, size, size, c);
+                    }
+                }
+            }
         }
         x += 6 * size;
     }
@@ -210,7 +279,9 @@ static char* u_to_a(char* out, u32 value) {
         tmp[n++] = (char)('0' + value % 10);
         value /= 10;
     } while (value);
-    while (n) *out++ = tmp[--n];
+    while (n) {
+        *out++ = tmp[--n];
+    }
     *out = 0;
     return out;
 }
@@ -246,7 +317,9 @@ static void ui_mode(void) {
 static void port_info(u32* info) {
     port_cmd(CMD_INFO, 0, 0, 0);
     port_seek(0);
-    for (int i = 0; i < 9; ++i) info[i] = port_get();
+    for (int i = 0; i < 9; ++i) {
+        info[i] = port_get();
+    }
 }
 
 static int smoke; /* every test for a second, with a screenshot: proves the flow, scores nothing worth keeping */
@@ -257,7 +330,9 @@ static int settings_for(const Test* t) {
     u32 info[9];
     port_info(info);
     const int ok = info[2] == t->scale && info[3] == t->filter && info[4] == t->shader;
-    if (ok) return 1;
+    if (ok) {
+        return 1;
+    }
     ui_mode();
     text(1, 16, 80, 2, WHITE, "APPLYING");
     char line[32];
@@ -266,12 +341,16 @@ static int settings_for(const Test* t) {
     *p = 0;
     text(1, 16, 104, 2, GREY, line);
     saved_write();
-    if (!port_cmd(CMD_REQUEST, t->scale, t->filter, t->shader)) return 0;
+    if (!port_cmd(CMD_REQUEST, t->scale, t->filter, t->shader)) {
+        return 0;
+    }
     for (int i = 0; i < 60 * 30;
          ++i) { /* a save-quit and restart takes seconds; a game menu that never came takes this */
         wait_vblank();
         port_info(info);
-        if (info[2] == t->scale && info[3] == t->filter && info[4] == t->shader) return 1;
+        if (info[2] == t->scale && info[3] == t->filter && info[4] == t->shader) {
+            return 1;
+        }
     }
     return 0;
 }
@@ -281,12 +360,15 @@ static u32 summary[F_COUNT];
 /* Frames, up to a limit of real time: at 5 fps a fixed count would take minutes. The score reads rates, so a short
  * window costs a slow test nothing but samples. */
 #define MIN_FRAMES 20u
+
 static void run_frames(const Scene* scene, u32 frames, u32 limit_ms, u32* n) {
     const u32 start = port_cmd(CMD_NOW, 0, 0, 0);
     for (u32 i = 0; i < frames; ++i) {
         wait_vblank();
         scene->frame((*n)++);
-        if (i >= MIN_FRAMES && port_cmd(CMD_NOW, 0, 0, 0) - start > limit_ms) break;
+        if (i >= MIN_FRAMES && port_cmd(CMD_NOW, 0, 0, 0) - start > limit_ms) {
+            break;
+        }
     }
 }
 
@@ -295,14 +377,20 @@ static void window(const Scene* scene, int mode, u32 frames, u32 limit_ms, u32* 
     run_frames(scene, frames, limit_ms, n);
     port_cmd(CMD_END, 0, 0, 0);
     port_seek(0);
-    for (int i = 0; i < F_COUNT; ++i) summary[i] = port_get();
+    for (int i = 0; i < F_COUNT; ++i) {
+        summary[i] = port_get();
+    }
 }
 
 static char log_text[1024];
 static char* log_at;
+
 static void log_str(const char* s) {
-    while (*s) *log_at++ = *s++;
+    while (*s) {
+        *log_at++ = *s++;
+    }
 }
+
 static void log_field(const char* key, u32 value) {
     *log_at++ = ',';
     *log_at++ = '"';
@@ -311,13 +399,18 @@ static void log_field(const char* key, u32 value) {
     *log_at++ = ':';
     log_at = u_to_a(log_at, value);
 }
+
 static void log_send(void) {
     *log_at++ = '}';
     const u32 bytes = (u32)(log_at - log_text);
     port_seek(0);
-    while ((u32)(log_at - log_text) & 3) *log_at++ = ' ';
+    while ((u32)(log_at - log_text) & 3) {
+        *log_at++ = ' ';
+    }
     const u32* w = (const u32*)log_text;
-    for (u32 i = 0; i < (u32)(log_at - log_text) / 4; ++i) port_put(w[i]);
+    for (u32 i = 0; i < (u32)(log_at - log_text) / 4; ++i) {
+        port_put(w[i]);
+    }
     port_cmd(CMD_LOG, bytes, 0, 0);
 }
 
@@ -337,7 +430,9 @@ static void run_test(int index) {
     scene->init();
     run_frames(scene, smoke ? 30 : 90, 3000,
                &n); /* warm-up: first-use costs of the settings' own start are not this test's */
-    if (smoke) port_cmd(CMD_SHOT, 0, 0, 0);
+    if (smoke) {
+        port_cmd(CMD_SHOT, 0, 0, 0);
+    }
     log_at = log_text;
     log_str("{\"test\":\"");
     log_str(t->name);
@@ -402,7 +497,9 @@ static void run_test(int index) {
         log_field("speed_x100", r->fps10);
     }
     r->wrong = g_wrong > 0xFFFE ? 0xFFFE : (u16)g_wrong;
-    if (g_wrong) r->score = 0;
+    if (g_wrong) {
+        r->score = 0;
+    }
     log_field("wrong", g_wrong);
     log_field("score", r->score);
     log_send();
@@ -414,23 +511,36 @@ static u32 total_of(int count, int category) {
     static u16 scores[TEST_COUNT];
     static u8 weights[TEST_COUNT];
     int n = 0;
-    for (int i = 0; i < count; ++i)
+    for (int i = 0; i < count; ++i) {
         if (category < 0 || TESTS[i].category == category) {
             scores[n] = saved.results[i].score;
             weights[n++] = TESTS[i].weight;
         }
+    }
     return score_total(scores, weights, n);
 }
 
-static int tests_in_run(void) { return saved.quick ? QUICK_TESTS : TEST_COUNT; }
+static int tests_in_run(void) {
+    return saved.quick ? QUICK_TESTS : TEST_COUNT;
+}
 
 /* The score's own voice. Nothing short of 10000 is a pass. */
 static const char* verdict(u32 total) {
-    if (total >= 10000) return "IMPECCABLE";
-    if (total >= 9000) return "SO CLOSE. NOT YET.";
-    if (total >= 7000) return "GOOD IS NOT THE GOAL";
-    if (total >= 4000) return "NOT YET";
-    if (total >= 1500) return "NOT EVEN CLOSE";
+    if (total >= 10000) {
+        return "IMPECCABLE";
+    }
+    if (total >= 9000) {
+        return "SO CLOSE. NOT YET.";
+    }
+    if (total >= 7000) {
+        return "GOOD IS NOT THE GOAL";
+    }
+    if (total >= 4000) {
+        return "NOT YET";
+    }
+    if (total >= 1500) {
+        return "NOT EVEN CLOSE";
+    }
     return "A LONG WAY TO GO";
 }
 
@@ -447,13 +557,17 @@ static void page_summary(void) {
     char big[12];
     u_to_a(big, total);
     int digits = 0;
-    while (big[digits]) ++digits;
+    while (big[digits]) {
+        ++digits;
+    }
     const u16 colour = total >= 10000 ? GOLD : WHITE;
     text(0, (256 - digits * 36) / 2, 44, 6, colour, big);
     text(0, 64, 96, 1, DIM, "OF 10000");
     const char* say = verdict(total);
     int len = 0;
-    while (say[len]) ++len;
+    while (say[len]) {
+        ++len;
+    }
     text(0, (256 - len * 12) / 2, 116, 2, total >= 10000 ? GOLD : RED, say);
     text(0, 56, 146, 1, GREY, total >= 10000 ? "NOW RAISE THE BAR." : "KEEP PUSHING.");
     int x = text(0, 8, 172, 1, DIM, "BEST ");
@@ -464,7 +578,9 @@ static void page_summary(void) {
     int y = 8;
     const int count = tests_in_run();
     for (int c = 0; c < CAT_COUNT; ++c) {
-        if (c != CAT_CORE && c != CAT_SPEED && saved.quick) continue;
+        if (c != CAT_CORE && c != CAT_SPEED && saved.quick) {
+            continue;
+        }
         const u32 s = total_of(count, c);
         text(1, 8, y, 1, WHITE, CATEGORY[c]);
         number(1, 216, y, 1, GREY, s);
@@ -474,8 +590,11 @@ static void page_summary(void) {
     }
     /* The weakest link: where the next push pays most. */
     int weak = 0;
-    for (int i = 1; i < count; ++i)
-        if (saved.results[i].score < saved.results[weak].score) weak = i;
+    for (int i = 1; i < count; ++i) {
+        if (saved.results[i].score < saved.results[weak].score) {
+            weak = i;
+        }
+    }
     y += 2;
     text(1, 8, y, 1, DIM, "WEAKEST LINK");
     y += 11;
@@ -485,6 +604,7 @@ static void page_summary(void) {
 }
 
 #define TESTS_PER_PAGE 23
+
 static void page_tests(int page) {
     const int count = tests_in_run(), per = TESTS_PER_PAGE;
     const int top = page * per;
@@ -519,7 +639,9 @@ static void finish_run(void) {
     const u32 total = total_of(count, -1);
     saved.prior = saved.last;
     saved.last = total;
-    if (!saved.quick && total > saved.best) saved.best = total;
+    if (!saved.quick && total > saved.best) {
+        saved.best = total;
+    }
     ++saved.runs;
     saved.running = 0;
     saved_write();
@@ -540,7 +662,9 @@ static void title_screen(void) {
     text(0, 26, 132, 1, DIM, "IT IS MEANT TO BE OUT OF REACH.");
     text(1, 24, 40, 1, WHITE, "A       FULL RUN, ABOUT 15 MINUTES");
     text(1, 24, 60, 1, WHITE, "START   1X ONLY, ABOUT 6 MINUTES");
-    if (saved.runs) text(1, 24, 80, 1, WHITE, "B       LAST RESULTS");
+    if (saved.runs) {
+        text(1, 24, 80, 1, WHITE, "B       LAST RESULTS");
+    }
     text(1, 24, 120, 1, DIM, "PLUG IN. LEAVE IT ALONE. THE GAME");
     text(1, 24, 130, 1, DIM, "RESTARTS AS SETTINGS CHANGE.");
 }
@@ -552,15 +676,21 @@ static void no_port_screen(void) {
     text(1, 16, 84, 1, GREY, "A PROGRAM INSIDE AN EMULATOR");
     text(1, 16, 94, 1, GREY, "CANNOT SEE REAL TIME, SO IT");
     text(1, 16, 104, 1, GREY, "NEEDS DSCORE'S BENCH PORT.");
-    for (;;) wait_vblank();
+    for (;;) {
+        wait_vblank();
+    }
 }
 
 static u32 wait_key(void) {
-    while (keys_down()) wait_vblank();
+    while (keys_down()) {
+        wait_vblank();
+    }
     for (;;) {
         wait_vblank();
         const u32 k = keys_down();
-        if (k) return k;
+        if (k) {
+            return k;
+        }
     }
 }
 
@@ -570,7 +700,9 @@ static void run_all(void) {
         ++saved.next;
         saved_write();
     }
-    if (saved.running) finish_run();
+    if (saved.running) {
+        finish_run();
+    }
 }
 
 static void results_loop(void) {
@@ -580,19 +712,29 @@ static void results_loop(void) {
     page_summary();
     for (;;) {
         const u32 k = wait_key();
-        if (k & (KEY_R | KEY_RIGHT)) page = (page + 1) % pages;
-        else if (k & (KEY_L | KEY_LEFT)) page = (page + pages - 1) % pages;
-        else if (k & (KEY_A | KEY_START)) return;
-        else continue;
-        if (page == 0) page_summary();
-        else page_tests(page - 1);
+        if (k & (KEY_R | KEY_RIGHT)) {
+            page = (page + 1) % pages;
+        } else if (k & (KEY_L | KEY_LEFT)) {
+            page = (page + pages - 1) % pages;
+        } else if (k & (KEY_A | KEY_START)) {
+            return;
+        } else {
+            continue;
+        }
+        if (page == 0) {
+            page_summary();
+        } else {
+            page_tests(page - 1);
+        }
     }
 }
 
 int main(void) {
     gfx_reset();
     scenes_boot();
-    if (!port_present()) no_port_screen();
+    if (!port_present()) {
+        no_port_screen();
+    }
     saved_load();
     u32 info[9];
     port_info(info);
@@ -600,7 +742,9 @@ int main(void) {
     if (info[8] >=
         100) { /* one test alone, by index, for working on a scene: 100+ a smoke of it, 200+ at full length */
         run_test((int)info[8] % 100);
-        for (;;) wait_vblank();
+        for (;;) {
+            wait_vblank();
+        }
     }
     if (info[8] && !saved.running) {
         saved.quick = info[8] == 2;
@@ -614,18 +758,31 @@ int main(void) {
         ui_mode();
         const int pages = 1 + (tests_in_run() + TESTS_PER_PAGE - 1) / TESTS_PER_PAGE;
         for (int page = 0; page < pages; ++page) {
-            if (page == 0) page_summary();
-            else page_tests(page - 1);
-            for (int i = 0; i < 90; ++i) wait_vblank();
+            if (page == 0) {
+                page_summary();
+            } else {
+                page_tests(page - 1);
+            }
+            for (int i = 0; i < 90; ++i) {
+                wait_vblank();
+            }
             port_cmd(CMD_SHOT, 0, 0, 0);
-            for (int i = 0; i < 90; ++i) wait_vblank();
+            for (int i = 0; i < 90; ++i) {
+                wait_vblank();
+            }
         }
         title_screen();
-        for (int i = 0; i < 90; ++i) wait_vblank();
+        for (int i = 0; i < 90; ++i) {
+            wait_vblank();
+        }
         port_cmd(CMD_SHOT, 0, 0, 0);
-        for (;;) wait_vblank();
+        for (;;) {
+            wait_vblank();
+        }
     }
-    if (saved.runs) results_loop();
+    if (saved.runs) {
+        results_loop();
+    }
     for (;;) {
         title_screen();
         const u32 k = wait_key();
@@ -633,7 +790,9 @@ int main(void) {
             results_loop();
             continue;
         }
-        if (!(k & (KEY_A | KEY_START))) continue;
+        if (!(k & (KEY_A | KEY_START))) {
+            continue;
+        }
         saved.quick = (k & KEY_START) != 0;
         saved.running = 1;
         saved.next = 0;

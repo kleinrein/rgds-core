@@ -1,12 +1,15 @@
-// Snake, the launcher's easter egg (src/launcher/snake_game.hpp): turning, eating, growing, wrapping, walls, the
-// critter and its countdown, under the sanitizers (tests/test_snake.py builds and runs this).
-#include "launcher/snake_game.hpp"
+// Snake's game (apps/snake/src/snake_game.hpp): turning, eating, growing, wrapping, walls, the critter and its
+// countdown, under the sanitizers (tests/test_snake.py builds and runs this).
+#include "snake_game.hpp"
 #include <cstdio>
 
 namespace {
 int failures = 0;
+
 void check(bool ok, const char* what) {
-    if (ok) return;
+    if (ok) {
+        return;
+    }
     std::printf("FAIL: %s\n", what);
     failures++;
 }
@@ -69,7 +72,9 @@ int main() {
         g.step();
         check(g.body.size() == 6, "one longer a step after eating");
         check(g.bulges.size() == 1 && g.bulges[0] == 1, "the bulge moves down the body");
-        for (int i = 0; i < 10; i++) g.step();
+        for (int i = 0; i < 10; i++) {
+            g.step();
+        }
         check(g.bulges.empty(), "the bulge leaves at the tail");
         check(!g.on_body(g.food), "the next apple is on a free cell");
     }
@@ -167,7 +172,9 @@ int main() {
             g.food = {-5, -5};
             g.queued_count = 0;
             const auto before = g.bonus;
-            if (std::abs(g.body.front().y - g.bonus.y) <= 1) g.turn(snake::Dir::Up); // keep clear of it
+            if (std::abs(g.body.front().y - g.bonus.y) <= 1) {
+                g.turn(snake::Dir::Up); // keep clear of it
+            }
             g.step();
             if (g.bonus_moved_step == g.steps) {
                 walks++;
@@ -180,20 +187,27 @@ int main() {
         check(walks >= 5, "it walks about");
     }
     {
-        // The attract mode's pilot eats and stays alive for a good while on an open board.
-        auto g = fresh(false, 4);
-        int steps = 0;
-        while (steps < 3000 && !g.over) {
-            g.autopilot();
-            g.step();
-            steps++;
+        // The attract mode's pilot eats and stays alive for a good while on an open board (on average: one game
+        // can end early on an unlucky apple).
+        int steps = 0, apples = 0;
+        for (uint32_t seed = 1; seed <= 8; seed++) {
+            snake::Game g;
+            g.reset(4, false, seed);
+            for (int i = 0; i < 3000 && !g.over; i++) {
+                g.autopilot();
+                g.step();
+                steps++;
+            }
+            apples += g.apples;
         }
-        check(g.apples >= 10, "the pilot finds apples");
-        check(steps >= 150, "and does not crash at once");
+        check(apples >= 8 * 10, "the pilot finds apples");
+        check(steps >= 8 * 150, "and does not crash at once");
     }
     check(snake::step_ms(1) > snake::step_ms(5) && snake::step_ms(5) > snake::step_ms(9) && snake::step_ms(9) >= 50,
           "faster with each speed, never silly");
-    if (failures) return 1;
+    if (failures) {
+        return 1;
+    }
     std::printf("snake: ok\n");
     return 0;
 }

@@ -55,20 +55,29 @@ static std::vector<u8> get_file(const fs::path& p) {
   return std::vector<u8>(std::istreambuf_iterator<char>(f), {});
 }
 
-static std::vector<u8> bytes(const std::string& s) { return std::vector<u8>(s.begin(), s.end()); }
+static std::vector<u8> bytes(const std::string& s) {
+  return std::vector<u8>(s.begin(), s.end());
+}
 
 // A sparse in-memory device.
 struct MemDev {
   std::map<u64, std::vector<u8>> sec;
+
   void read(u64 o, u32 n, u8* out) {
     for (u32 i = 0; i < n; i += 512) {
       auto it = sec.find((o + i) / 512);
-      if (it == sec.end()) std::memset(out + i, 0, 512);
-      else std::memcpy(out + i, it->second.data(), 512);
+      if (it == sec.end()) {
+        std::memset(out + i, 0, 512);
+      } else {
+        std::memcpy(out + i, it->second.data(), 512);
+      }
     }
   }
+
   void write(u64 o, u32 n, const u8* in) {
-    for (u32 i = 0; i < n; i += 512) sec[(o + i) / 512].assign(in + i, in + i + 512);
+    for (u32 i = 0; i < n; i += 512) {
+      sec[(o + i) / 512].assign(in + i, in + i + 512);
+    }
   }
 };
 
@@ -116,8 +125,11 @@ static void test_fat32() {
   // ".." in a first-level directory names the root as cluster 0.
   CHECK(v2.lookup("/private", e));
   bool dotdot = false;
-  for (const FatVolume::Entry& c : v2.list(e))
-    if (c.name == ".." && c.cluster == 0) dotdot = true;
+  for (const FatVolume::Entry& c : v2.list(e)) {
+    if (c.name == ".." && c.cluster == 0) {
+      dotdot = true;
+    }
+  }
   CHECK(dotdot);
 
   // Many names that share a short-name stem, in one populate.
@@ -130,7 +142,9 @@ static void test_fat32() {
     items.push_back(n);
   }
   CHECK(v2.populate(e, items, &err));
-  for (const auto& n : items) CHECK(n.ok);
+  for (const auto& n : items) {
+    CHECK(n.ok);
+  }
   CHECK(v2.lookup("/private/ds/pokemon version 39.nds", e) && e.size == 5000 && e.cluster == items[39].out.cluster);
   CHECK(v2.lookup("/private/ds/save data.bin", e) && v2.read(e, back) && back == big);
 
@@ -202,8 +216,9 @@ static void test_card(const fs::path& dir) {
   CHECK(!fs::exists(dir / "gone.txt"));
   CHECK(get_file(dir / "keep.txt") == bytes("changed on the host"));
   CHECK(get_file(dir / "Photos" / "IMG_0001.JPG") == photo);
-  for (const auto& p : fs::recursive_directory_iterator(dir))
+  for (const auto& p : fs::recursive_directory_iterator(dir)) {
     CHECK(p.path().string().find(".dsperate-sync") == std::string::npos);
+  }
 
   // After the sync the card reads its files from the host again, and keeps
   // its own keep.txt.

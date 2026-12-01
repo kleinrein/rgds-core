@@ -55,6 +55,7 @@ public:
     u64 presents = 0, flips = 0, waits = 0, wait_ns = 0, wait_max_ns = 0;
     u64 timed = 0, lat_ns = 0, lat_max_ns = 0, late = 0, timeouts = 0;
   };
+
   Stats stats(int slot) const;
   u64 strays() const; // events for no known window (cleared as SDL would)
 
@@ -71,6 +72,7 @@ public:
     int tag = 0;
     u64 wait_ns = 0;
   };
+
   static constexpr int RING = 8;
   static constexpr int TAG_FRAME_SHIFT = 8;
   // The slot's flips after number `after`, oldest first, at most `max` (the

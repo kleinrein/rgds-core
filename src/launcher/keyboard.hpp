@@ -28,7 +28,12 @@ enum class KeyAction {
     Newline
 };
 // What the keyboard is typing into. Chat adds stamps and Send in place of the cursor keys.
-enum class KeyboardMode { Edit, Search, Chat };
+enum class KeyboardMode {
+    Edit,
+    Search,
+    Chat
+};
+
 struct KeyboardKey {
     SDL_Rect bounds;
     std::string label;
@@ -43,15 +48,20 @@ inline std::string keyboard_upper(const std::string& s) {
         {"è", "È"}, {"é", "É"}, {"ê", "Ê"}, {"ë", "Ë"}, {"ì", "Ì"}, {"í", "Í"}, {"î", "Î"}, {"ï", "Ï"},
         {"ñ", "Ñ"}, {"ò", "Ò"}, {"ó", "Ó"}, {"ô", "Ô"}, {"õ", "Õ"}, {"ö", "Ö"}, {"ø", "Ø"}, {"ù", "Ù"},
         {"ú", "Ú"}, {"û", "Û"}, {"ü", "Ü"}, {"ý", "Ý"}, {"þ", "Þ"}, {"ð", "Ð"}};
-    if (s.size() == 1) return std::string(1, char(s[0] >= 'a' && s[0] <= 'z' ? s[0] - 32 : s[0]));
+    if (s.size() == 1) {
+        return std::string(1, char(s[0] >= 'a' && s[0] <= 'z' ? s[0] - 32 : s[0]));
+    }
     auto found = table.find(s);
     return found == table.end() ? s : found->second;
 }
+
 inline std::vector<std::string> keyboard_split(const std::string& text) {
     std::vector<std::string> out;
     for (size_t i = 0; i < text.size();) {
         size_t n = 1;
-        while (i + n < text.size() && (static_cast<unsigned char>(text[i + n]) & 0xc0) == 0x80) n++;
+        while (i + n < text.size() && (static_cast<unsigned char>(text[i + n]) & 0xc0) == 0x80) {
+            n++;
+        }
         out.push_back(text.substr(i, n));
         i += n;
     }
@@ -66,13 +76,17 @@ inline std::vector<std::string> keyboard_split(const std::string& text) {
 // `top` is the first row's y: 186 under a text field, lower in a chat room.
 // `scale_x` narrows the block (the chat room keeps Send and the arrows beside it).
 inline void keyboard_scale(std::vector<std::vector<KeyboardKey>>& rows, float scale_x) {
-    if (scale_x == 1) return;
-    for (auto& row : rows)
+    if (scale_x == 1) {
+        return;
+    }
+    for (auto& row : rows) {
         for (auto& key : row) {
             key.bounds.x = int(std::lround(key.bounds.x * scale_x));
             key.bounds.w = int(std::lround(key.bounds.w * scale_x));
         }
+    }
 }
+
 inline std::vector<std::vector<KeyboardKey>> keyboard_layout(int layer, KeyboardMode mode, bool caps = false,
                                                              bool accents = false, bool stamps = false, int top = 186,
                                                              float scale_x = 1) {
@@ -80,9 +94,10 @@ inline std::vector<std::vector<KeyboardKey>> keyboard_layout(int layer, Keyboard
     std::vector<std::vector<KeyboardKey>> rows;
     if (chat && stamps) {
         rows.resize(3);
-        for (int i = 0; i < 14; i++)
+        for (int i = 0; i < 14; i++) {
             rows[size_t(i / 7)].push_back(
                 {{12 + (i % 7) * 88, top + (i / 7) * 76, 84, 70}, std::to_string(i), KeyAction::Stamp, ""});
+        }
         rows[2] = {{{12, top + 156, 124, 46}, "ABC", KeyAction::Letters, ""},
                    {{504, top + 156, 124, 46}, "Send", KeyAction::Submit, ""}};
         keyboard_scale(rows, scale_x);
@@ -101,7 +116,9 @@ inline std::vector<std::vector<KeyboardKey>> keyboard_layout(int layer, Keyboard
                 {{x + int(i) * 42, top + row * 46, 38, 40}, label, KeyAction::Character, alternate});
         }
     };
-    auto simple = [&](const std::string& plain) { return keyboard_split(plain); };
+    auto simple = [&](const std::string& plain) {
+        return keyboard_split(plain);
+    };
     characters(0, 12, simple("`1234567890-="), simple("~!@#$%^&*()_+"), false);
     rows[0].push_back({{558, top, 70, 40}, "Delete", KeyAction::Backspace, ""});
     rows[1].push_back({{12, top + 46, 58, 40}, accents ? "ABC" : "àé", KeyAction::Accents, ""});
@@ -115,27 +132,33 @@ inline std::vector<std::vector<KeyboardKey>> keyboard_layout(int layer, Keyboard
     }
     rows[2].push_back({{550, top + 92, 78, 40}, "Enter", chat ? KeyAction::Newline : KeyAction::Submit, ""});
     rows[3].push_back({{12, top + 138, 88, 40}, "Shift", KeyAction::Shift, ""});
-    if (accents) characters(3, 104, simple("ùúûüýÿþð¿¡"), simple("ùúûüýÿþð¿¡"), true);
-    else characters(3, 104, simple("zxcvbnm,./"), simple("ZXCVBNM<>?"), true);
+    if (accents) {
+        characters(3, 104, simple("ùúûüýÿþð¿¡"), simple("ùúûüýÿþð¿¡"), true);
+    } else {
+        characters(3, 104, simple("zxcvbnm,./"), simple("ZXCVBNM<>?"), true);
+    }
     rows[3].push_back({{526, top + 138, 102, 40}, "Shift", KeyAction::Shift, ""});
     const int last = top + 184;
-    if (chat)
+    if (chat) {
         rows[4] = {{{12, last, 58, 44}, "", KeyAction::Stamps, ""},
                    {{74, last, 426, 44}, "Space", KeyAction::Space, ""},
                    {{504, last, 124, 44}, "Send", KeyAction::Submit, ""}};
-    else
+    } else {
         rows[4] = {{{12, last, 58, 44}, "Esc", KeyAction::Cancel, ""},
                    {{74, last, 58, 44}, "Del", KeyAction::Delete, ""},
                    {{136, last, 276, 44}, "Space", KeyAction::Space, ""},
                    {{416, last, 40, 44}, "", KeyAction::Left, ""},
                    {{460, last, 40, 44}, "", KeyAction::Right, ""},
                    {{504, last, 124, 44}, mode == KeyboardMode::Search ? "Search" : "Done", KeyAction::Submit, ""}};
+    }
     keyboard_scale(rows, scale_x);
     return rows;
 }
+
 inline std::vector<std::vector<KeyboardKey>> keyboard_layout(int layer, bool search, bool caps = false) {
     return keyboard_layout(layer, search ? KeyboardMode::Search : KeyboardMode::Edit, caps);
 }
+
 inline int keyboard_nearest(const std::vector<KeyboardKey>& row, int x) {
     int best = 0, distance = 10000;
     for (size_t i = 0; i < row.size(); i++) {
@@ -147,11 +170,16 @@ inline int keyboard_nearest(const std::vector<KeyboardKey>& row, int x) {
     }
     return best;
 }
+
 // Where the submit key sits, so Tab and the controller can jump straight to it.
 inline std::pair<int, int> keyboard_submit(const std::vector<std::vector<KeyboardKey>>& rows) {
-    for (size_t r = rows.size(); r-- > 0;)
-        for (size_t c = 0; c < rows[r].size(); c++)
-            if (rows[r][c].action == KeyAction::Submit) return {int(r), int(c)};
+    for (size_t r = rows.size(); r-- > 0;) {
+        for (size_t c = 0; c < rows[r].size(); c++) {
+            if (rows[r][c].action == KeyAction::Submit) {
+                return {int(r), int(c)};
+            }
+        }
+    }
     return {0, 0};
 }
 }

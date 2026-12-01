@@ -29,15 +29,21 @@ constexpr u8 LUX[11] = {0, 5, 11, 18, 27, 42, 62, 84, 109, 139, 183};
 constexpr size_t HEADER_BYTES = 0xC0;
 constexpr size_t MAX_ROM = 32u * 1024 * 1024; // the whole ROM bus
 
-bool header_ok(const u8* h) { return h[0xB2] == 0x96; }
+bool header_ok(const u8* h) {
+  return h[0xB2] == 0x96;
+}
 
 bool contains(const u8* data, size_t size, const char* needle) {
   const size_t n = std::strlen(needle);
   for (size_t i = 0; i + n <= size; ++i) {
     const void* hit = std::memchr(data + i, needle[0], size - n + 1 - i);
-    if (!hit) return false;
+    if (!hit) {
+      return false;
+    }
     i = static_cast<size_t>(static_cast<const u8*>(hit) - data);
-    if (std::memcmp(data + i, needle, n) == 0) return true;
+    if (std::memcmp(data + i, needle, n) == 0) {
+      return true;
+    }
   }
   return false;
 }
@@ -46,22 +52,32 @@ bool contains(const u8* data, size_t size, const char* needle) {
 
 const char* save_type_name(SaveType t) {
   switch (t) {
-  case SaveType::Sram32K: return "SRAM 32 KB";
-  case SaveType::Flash64K: return "Flash 64 KB";
-  case SaveType::Flash128K: return "Flash 128 KB";
-  case SaveType::Eeprom: return "EEPROM";
-  case SaveType::None: break;
+  case SaveType::Sram32K:
+    return "SRAM 32 KB";
+  case SaveType::Flash64K:
+    return "Flash 64 KB";
+  case SaveType::Flash128K:
+    return "Flash 128 KB";
+  case SaveType::Eeprom:
+    return "EEPROM";
+  case SaveType::None:
+    break;
   }
   return "none";
 }
 
 u32 save_type_bytes(SaveType t) {
   switch (t) {
-  case SaveType::Sram32K: return 32 * 1024;
-  case SaveType::Flash64K: return 64 * 1024;
-  case SaveType::Flash128K: return 128 * 1024;
-  case SaveType::Eeprom: return 8 * 1024;
-  case SaveType::None: break;
+  case SaveType::Sram32K:
+    return 32 * 1024;
+  case SaveType::Flash64K:
+    return 64 * 1024;
+  case SaveType::Flash128K:
+    return 128 * 1024;
+  case SaveType::Eeprom:
+    return 8 * 1024;
+  case SaveType::None:
+    break;
   }
   return 0;
 }
@@ -69,22 +85,35 @@ u32 save_type_bytes(SaveType t) {
 SaveType save_type_for_size(size_t bytes) {
   switch (bytes) {
   case 512:
-  case 8 * 1024: return SaveType::Eeprom;
-  case 32 * 1024: return SaveType::Sram32K;
-  case 64 * 1024: return SaveType::Flash64K;
+  case 8 * 1024:
+    return SaveType::Eeprom;
+  case 32 * 1024:
+    return SaveType::Sram32K;
+  case 64 * 1024:
+    return SaveType::Flash64K;
   case 128 * 1024:
-  case 128 * 1024 + 0x10: return SaveType::Flash128K;
-  default: return SaveType::None;
+  case 128 * 1024 + 0x10:
+    return SaveType::Flash128K;
+  default:
+    return SaveType::None;
   }
 }
 
 SaveType save_type_for_rom(const u8* rom, size_t size) {
   // The longer names first: "FLASH_V" is not a prefix of the others, but
   // keeping the order explicit costs nothing.
-  if (contains(rom, size, "FLASH1M_V")) return SaveType::Flash128K;
-  if (contains(rom, size, "FLASH512_V") || contains(rom, size, "FLASH_V")) return SaveType::Flash64K;
-  if (contains(rom, size, "SRAM_V") || contains(rom, size, "SRAM_F_V")) return SaveType::Sram32K;
-  if (contains(rom, size, "EEPROM_V")) return SaveType::Eeprom;
+  if (contains(rom, size, "FLASH1M_V")) {
+    return SaveType::Flash128K;
+  }
+  if (contains(rom, size, "FLASH512_V") || contains(rom, size, "FLASH_V")) {
+    return SaveType::Flash64K;
+  }
+  if (contains(rom, size, "SRAM_V") || contains(rom, size, "SRAM_F_V")) {
+    return SaveType::Sram32K;
+  }
+  if (contains(rom, size, "EEPROM_V")) {
+    return SaveType::Eeprom;
+  }
   return SaveType::None;
 }
 
@@ -92,25 +121,36 @@ GameCart::GameCart(std::vector<u8> rom, std::vector<u8> save, SaveType type) : r
   const size_t real_size = rom_.size();
   rom_.resize(HEADER_BYTES > rom_.size() ? HEADER_BYTES : rom_.size(), 0);
   size_t pow2 = 1;
-  while (pow2 < rom_.size()) pow2 <<= 1;
+  while (pow2 < rom_.size()) {
+    pow2 <<= 1;
+  }
   rom_.resize(pow2, 0);
 
   std::memcpy(title_, &rom_[0xA0], 12);
   std::memcpy(code_, &rom_[0xAC], 4);
-  for (const char* c : SOLAR_CODES)
-    if (std::memcmp(code_, c, 4) == 0) solar_ = true;
+  for (const char* c : SOLAR_CODES) {
+    if (std::memcmp(code_, c, 4) == 0) {
+      solar_ = true;
+    }
+  }
   u64 h = 1469598103934665603ull;
-  for (size_t i = 0; i < HEADER_BYTES; ++i) h = (h ^ rom_[i]) * 1099511628211ull;
+  for (size_t i = 0; i < HEADER_BYTES; ++i) {
+    h = (h ^ rom_[i]) * 1099511628211ull;
+  }
   identity_ = h ^ real_size;
 
-  if (type == SaveType::None)
+  if (type == SaveType::None) {
     type = save.empty() ? save_type_for_rom(rom_.data(), real_size) : save_type_for_size(save.size());
+  }
   save_type_ = type;
-  if (type == SaveType::Eeprom && !save.empty()) save_ = std::move(save); // kept as is, written back as is
-  else if (type != SaveType::None) {
+  if (type == SaveType::Eeprom && !save.empty()) {
+    save_ = std::move(save); // kept as is, written back as is
+  } else if (type != SaveType::None) {
     const u32 bytes = save_type_bytes(type);
     // An RTC footer some emulators append after a 128 KB save is kept.
-    if (save.size() < bytes) save.resize(bytes, 0xFF);
+    if (save.size() < bytes) {
+      save.resize(bytes, 0xFF);
+    }
     save_ = std::move(save);
   }
   if (type == SaveType::Flash64K) {
@@ -135,8 +175,12 @@ void GameCart::reset() {
 u16 GameCart::rom_read16(u32 addr) const {
   addr &= 0x01FFFFFE;
   if (addr >= 0xC4 && addr < 0xCA && (gpio_ctrl_ & 1)) {
-    if (addr == 0xC4) return gpio_data_;
-    if (addr == 0xC6) return gpio_dir_;
+    if (addr == 0xC4) {
+      return gpio_data_;
+    }
+    if (addr == 0xC6) {
+      return gpio_dir_;
+    }
     return gpio_ctrl_;
   }
   if (addr < rom_.size()) {
@@ -153,32 +197,48 @@ void GameCart::rom_write16(u32 addr, u16 v) {
     gpio_data_ = static_cast<u16>((gpio_data_ & ~gpio_dir_) | (v & gpio_dir_));
     process_gpio();
     break;
-  case 0xC6: gpio_dir_ = v; break;
-  case 0xC8: gpio_ctrl_ = v; break;
-  default: break; // ROM: writes go nowhere
+  case 0xC6:
+    gpio_dir_ = v;
+    break;
+  case 0xC8:
+    gpio_ctrl_ = v;
+    break;
+  default:
+    break; // ROM: writes go nowhere
   }
 }
 
 void GameCart::process_gpio() {
-  if (!solar_) return;
-  if (gpio_data_ & 4) return; // sensor not selected
-  if (gpio_data_ & 2) {       // reset: the sample the counter must reach
+  if (!solar_) {
+    return;
+  }
+  if (gpio_data_ & 4) {
+    return; // sensor not selected
+  }
+  if (gpio_data_ & 2) { // reset: the sample the counter must reach
     light_counter_ = 0;
     light_sample_ = static_cast<u8>(0xFF - (0x16 + LUX[light_level_]));
   }
-  if ((gpio_data_ & 1) && light_edge_) ++light_counter_;
+  if ((gpio_data_ & 1) && light_edge_) {
+    ++light_counter_;
+  }
   light_edge_ = !(gpio_data_ & 1);
   const bool bit = light_counter_ >= light_sample_;
-  if (gpio_ctrl_ & 1) gpio_data_ = static_cast<u16>((gpio_data_ & gpio_dir_) | ((bit << 3) & ~gpio_dir_ & 0xF));
+  if (gpio_ctrl_ & 1) {
+    gpio_data_ = static_cast<u16>((gpio_data_ & gpio_dir_) | ((bit << 3) & ~gpio_dir_ & 0xF));
+  }
 }
 
 u8 GameCart::sram_read8(u32 addr) {
   addr &= 0xFFFF;
   switch (save_type_) {
-  case SaveType::Sram32K: return addr < save_.size() ? save_[addr] : 0xFF;
+  case SaveType::Sram32K:
+    return addr < save_.size() ? save_[addr] : 0xFF;
   case SaveType::Flash64K:
-  case SaveType::Flash128K: return flash_read(addr);
-  default: return 0xFF;
+  case SaveType::Flash128K:
+    return flash_read(addr);
+  default:
+    return 0xFF;
   }
 }
 
@@ -186,16 +246,23 @@ void GameCart::sram_write8(u32 addr, u8 v) {
   addr &= 0xFFFF;
   switch (save_type_) {
   case SaveType::Sram32K:
-    if (addr < save_.size()) save_store(addr, v);
+    if (addr < save_.size()) {
+      save_store(addr, v);
+    }
     return;
   case SaveType::Flash64K:
-  case SaveType::Flash128K: flash_write(addr, v); return;
-  default: return;
+  case SaveType::Flash128K:
+    flash_write(addr, v);
+    return;
+  default:
+    return;
   }
 }
 
 void GameCart::save_store(u32 offset, u8 v) {
-  if (offset >= save_.size() || save_[offset] == v) return;
+  if (offset >= save_.size() || save_[offset] == v) {
+    return;
+  }
   save_[offset] = v;
   mark_dirty();
 }
@@ -206,8 +273,12 @@ u8 GameCart::flash_read(u32 addr) {
     return at < save_.size() ? save_[at] : 0xFF;
   }
   if (flash_cmd_ == 0x90) { // chip ID
-    if (addr == 0) return flash_maker_;
-    if (addr == 1) return flash_device_;
+    if (addr == 0) {
+      return flash_maker_;
+    }
+    if (addr == 1) {
+      return flash_device_;
+    }
   }
   return 0xFF;
 }
@@ -261,9 +332,13 @@ void GameCart::flash_write(u32 addr, u8 v) {
   case 0x82:
     if (v == 0x30) { // 4 KB sector
       const u32 start = (addr & 0xF000) + 0x10000u * flash_bank_;
-      for (u32 i = 0; i < 0x1000; ++i) save_store(start + i, 0xFF);
+      for (u32 i = 0; i < 0x1000; ++i) {
+        save_store(start + i, 0xFF);
+      }
     } else if (v == 0x10 && addr == 0x5555) { // whole chip
-      for (u32 i = 0; i < save_type_bytes(save_type_); ++i) save_store(i, 0xFF);
+      for (u32 i = 0; i < save_type_bytes(save_type_); ++i) {
+        save_store(i, 0xFF);
+      }
     }
     flash_state_ = flash_cmd_ = 0;
     return;
@@ -281,8 +356,11 @@ void GameCart::flash_write(u32 addr, u8 v) {
     }
     flash_state_ = 0;
     break;
-  case 0x92: flash_state_ = flash_cmd_ = 0; return;
-  default: break;
+  case 0x92:
+    flash_state_ = flash_cmd_ = 0;
+    return;
+  default:
+    break;
   }
   if (flash_cmd_ == 0xA0) { // byte program
     save_store(addr + 0x10000u * flash_bank_, v);
@@ -308,7 +386,9 @@ template <class S> void GameCart::sync(S& s) {
     const std::vector<u8> before = save_;
     save_.resize(n);
     s.blob(save_.data(), save_.size());
-    if (save_ != before) save_from_state_ = true;
+    if (save_ != before) {
+      save_from_state_ = true;
+    }
   } else {
     s.blob(save_.data(), save_.size());
   }
@@ -348,7 +428,9 @@ std::unique_ptr<GameCart> load_game(const std::string& rom_path, const std::stri
       if (n > 0 && n <= 256 * 1024) {
         save.resize(static_cast<size_t>(n));
         s.seekg(0);
-        if (!s.read(reinterpret_cast<char*>(save.data()), n)) save.clear();
+        if (!s.read(reinterpret_cast<char*>(save.data()), n)) {
+          save.clear();
+        }
       }
       if (!save.empty() && save_type_for_size(save.size()) == SaveType::None) {
         std::fprintf(stderr, "slot2: %s is %zu bytes, a size no GBA save chip has; ignored\n", save_path.c_str(),
@@ -363,7 +445,9 @@ std::unique_ptr<GameCart> load_game(const std::string& rom_path, const std::stri
 bool peek_game(const std::string& rom_path, char code[5], char title[13]) {
   std::ifstream f(rom_path, std::ios::binary);
   u8 h[HEADER_BYTES];
-  if (!f || !f.read(reinterpret_cast<char*>(h), sizeof h) || !header_ok(h)) return false;
+  if (!f || !f.read(reinterpret_cast<char*>(h), sizeof h) || !header_ok(h)) {
+    return false;
+  }
   std::memcpy(code, &h[0xAC], 4);
   code[4] = 0;
   std::memcpy(title, &h[0xA0], 12);
@@ -372,12 +456,16 @@ bool peek_game(const std::string& rom_path, char code[5], char title[13]) {
 }
 
 bool write_save(const GameCart& cart, const std::string& path, std::string& err, const std::string& keep_as) {
-  if (cart.save().empty()) return true;
+  if (cart.save().empty()) {
+    return true;
+  }
   return write_file_atomic(path, cart.save().data(), cart.save().size(), err, keep_as);
 }
 
 void RumblePak::rom_write16(u32, u16 v) {
-  if (v == state_) return;
+  if (v == state_) {
+    return;
+  }
   state_ = v;
   ++events_;
 }
@@ -390,12 +478,24 @@ u8 GuitarGrip::sram_read8(u32) {
 // ---- motion ----------------------------------------------------------------
 namespace {
 constexpr float kG = 9.80665f;
-int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
+
+int clampi(int v, int lo, int hi) {
+  return v < lo ? lo : v > hi ? hi : v;
+}
+
 // Both accelerometers span +-2.5 g around mid-scale.
-int accel12(float a) { return clampi(static_cast<int>((a / (5 * kG) + 0.5f) * 4096), 0, 4095); }
-int accel8(float a) { return clampi(static_cast<int>((a / (5 * kG) + 0.5f) * 256), 0, 254); }
+int accel12(float a) {
+  return clampi(static_cast<int>((a / (5 * kG) + 0.5f) * 4096), 0, 4095);
+}
+
+int accel8(float a) {
+  return clampi(static_cast<int>((a / (5 * kG) + 0.5f) * 256), 0, 254);
+}
+
 // The gyroscope: 0.825 counts per degree a second around 1680 (melonDS's figures).
-int gyro12(float rad_s) { return clampi(static_cast<int>(rad_s * 57.29578f * 0.825f + 1680 + 0.5f), 0, 4095); }
+int gyro12(float rad_s) {
+  return clampi(static_cast<int>(rad_s * 57.29578f * 0.825f + 1680 + 0.5f), 0, 4095);
+}
 } // namespace
 
 u8 MotionPak::sram_read8(u32 addr) {
@@ -403,17 +503,31 @@ u8 MotionPak::sram_read8(u32 addr) {
     // An even address latches a reading into the shift register and answers 0;
     // address 0 clocks the register out, high byte first.
     switch (addr & 0xFFFF) {
-    case 0: break;
-    case 2: shift_ = static_cast<u16>(accel12(motion_.ax) << 4); return 0;
-    case 4: shift_ = static_cast<u16>(accel12(motion_.ay) << 4); return 0;
-    case 6: shift_ = static_cast<u16>(accel12(motion_.az) << 4); return 0;
-    case 8: shift_ = static_cast<u16>(gyro12(-motion_.gz) << 4); return 0;
-    case 10: shift_ = 0xF00F; return 0; // the ID libnds looks for
+    case 0:
+      break;
+    case 2:
+      shift_ = static_cast<u16>(accel12(motion_.ax) << 4);
+      return 0;
+    case 4:
+      shift_ = static_cast<u16>(accel12(motion_.ay) << 4);
+      return 0;
+    case 6:
+      shift_ = static_cast<u16>(accel12(motion_.az) << 4);
+      return 0;
+    case 8:
+      shift_ = static_cast<u16>(gyro12(-motion_.gz) << 4);
+      return 0;
+    case 10:
+      shift_ = 0xF00F;
+      return 0; // the ID libnds looks for
     case 12:
     case 14:
     case 16:
-    case 18: shift_ = 0; break; // the analog inputs: nothing is wired to them
-    default: break;
+    case 18:
+      shift_ = 0;
+      break; // the analog inputs: nothing is wired to them
+    default:
+      break;
     }
     const u8 v = static_cast<u8>(shift_ >> 8);
     shift_ = static_cast<u16>(shift_ << 8);
@@ -422,12 +536,23 @@ u8 MotionPak::sram_read8(u32 addr) {
   // Retail: a cycle of 17 reads. Four give 0xFF two bits at a time (the
   // sync), four each give X, Y and Z, and the last answers 0.
   switch (step_) {
-  case 0: value_ = 0xFF; break;
-  case 4: value_ = static_cast<u8>(accel8(-motion_.ax)); break;
-  case 8: value_ = static_cast<u8>(accel8(-motion_.ay)); break;
-  case 12: value_ = static_cast<u8>(accel8(motion_.az)); break;
-  case 16: step_ = 0; return 0;
-  default: break;
+  case 0:
+    value_ = 0xFF;
+    break;
+  case 4:
+    value_ = static_cast<u8>(accel8(-motion_.ax));
+    break;
+  case 8:
+    value_ = static_cast<u8>(accel8(-motion_.ay));
+    break;
+  case 12:
+    value_ = static_cast<u8>(accel8(motion_.az));
+    break;
+  case 16:
+    step_ = 0;
+    return 0;
+  default:
+    break;
   }
   const int sh = 6 - (step_ & 3) * 2;
   ++step_;
@@ -439,14 +564,22 @@ void MotionPak::sync_state(state::Writer& w) {
   w.put(value_);
   w.put(step_);
 }
+
 void MotionPak::sync_state(state::Reader& r) {
   r.put(shift_);
   r.put(value_);
   r.put(step_);
-  if (step_ > 16) step_ = 16;
+  if (step_ > 16) {
+    step_ = 16;
+  }
 }
 
-void RumblePak::sync_state(state::Writer& w) { w.put(state_); }
-void RumblePak::sync_state(state::Reader& r) { r.put(state_); }
+void RumblePak::sync_state(state::Writer& w) {
+  w.put(state_);
+}
+
+void RumblePak::sync_state(state::Reader& r) {
+  r.put(state_);
+}
 
 } // namespace ds::slot2

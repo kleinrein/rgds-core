@@ -32,13 +32,21 @@ class Hd2DRules {
 public:
   static constexpr unsigned src_w = 256, src_h = 192;
   static constexpr int same = 48; // xBR's own "equal" distance, for its level 1 test
-  enum State : unsigned { None = 0, Edge45 = 1, Shallow = 2, Steep = 3, Both = 4 };
+
+  enum State : unsigned {
+    None = 0,
+    Edge45 = 1,
+    Shallow = 2,
+    Steep = 3,
+    Both = 4
+  };
 
   // HD, or HD smooth. The GPU rules pass takes the same two numbers as u_hd_edge and u_hd_smooth.
   static const Hd2DRules& get(bool smooth = false) {
     static const Hd2DRules crisp(48, 16), soft(12, 64);
     return smooth ? soft : crisp;
   }
+
   // `floor`: a corner's two faced neighbours must both differ by this much; `near`: smooth below this distance.
   Hd2DRules(int floor, int near) : floor_(floor), near_(near) {}
 
@@ -49,7 +57,9 @@ public:
       const unsigned last = std::min(l1, first + band);
       Window w;
       w.load(frame, owner, int(first) - 2, int(last - first) + 4);
-      for (unsigned l = first; l < last; ++l) line(w, int(l - first), out + l * src_w);
+      for (unsigned l = first; l < last; ++l) {
+        line(w, int(l - first), out + l * src_w);
+      }
     }
   }
 
@@ -74,6 +84,7 @@ private:
     // (r+1, c+1); ad[r][c]: of (r, c) and (r+1, c-1).
     alignas(16) int16_t hz[max_rows][row_w], vt[max_rows - 1][row_w], dd[max_rows - 1][row_w], ad[max_rows - 1][row_w];
     int rows = 0;
+
     void load(const uint32_t* frame, const uint8_t* owner, int first, int count) {
       rows = count;
       for (int r = 0; r < rows; ++r) {
@@ -85,10 +96,14 @@ private:
         row[row_w - 1] = row[row_w - 2] = src[src_w - 1];
         uint8_t* o = own[r];
         if (owner) {
-          for (unsigned x = 0; x < src_w; ++x) o[x + pad] = owner[line * src_w + x] != 0;
+          for (unsigned x = 0; x < src_w; ++x) {
+            o[x + pad] = owner[line * src_w + x] != 0;
+          }
           o[0] = o[1] = o[pad];
           o[row_w - 1] = o[row_w - 2] = o[row_w - 1 - pad];
-        } else std::memset(o, 1, row_w);
+        } else {
+          std::memset(o, 1, row_w);
+        }
       }
       // The lines are rows 2..rows-3. Their classification reads hz of their own row and vt of theirs and the one
       // above, columns 2..258; the corner tests read dd and ad of rows 0..rows-2, columns 0..259.
@@ -105,10 +120,15 @@ private:
           dd[r][c] = int16_t(c + 1 < row_w ? df(a[c], n[c + 1]) : 0);
           ad[r][c] = int16_t(c > 0 ? df(a[c], n[c - 1]) : 0);
         }
-        if (upper)
-          for (int c = pad; c < pad + int(src_w); c += 16) df16(a + c, n + c, vt[r] + c);
+        if (upper) {
+          for (int c = pad; c < pad + int(src_w); c += 16) {
+            df16(a + c, n + c, vt[r] + c);
+          }
+        }
         if (line) {
-          for (int c = pad; c < pad + int(src_w); c += 16) df16(a + c - 1, a + c, hz[r] + c);
+          for (int c = pad; c < pad + int(src_w); c += 16) {
+            df16(a + c - 1, a + c, hz[r] + c);
+          }
           hz[r][pad + src_w] = int16_t(df(a[pad + src_w - 1], a[pad + src_w]));
         }
 #else
@@ -116,10 +136,16 @@ private:
           dd[r][c] = int16_t(c + 1 < row_w ? df(a[c], n[c + 1]) : 0);
           ad[r][c] = int16_t(c > 0 ? df(a[c], n[c - 1]) : 0);
         }
-        if (upper)
-          for (int c = pad; c < pad + int(src_w); ++c) vt[r][c] = int16_t(df(a[c], n[c]));
-        if (line)
-          for (int c = pad; c <= pad + int(src_w); ++c) hz[r][c] = int16_t(df(a[c - 1], a[c]));
+        if (upper) {
+          for (int c = pad; c < pad + int(src_w); ++c) {
+            vt[r][c] = int16_t(df(a[c], n[c]));
+          }
+        }
+        if (line) {
+          for (int c = pad; c <= pad + int(src_w); ++c) {
+            hz[r][c] = int16_t(df(a[c - 1], a[c]));
+          }
+        }
 #endif
       }
     }
@@ -128,7 +154,9 @@ private:
   // Luma (weights in 128ths, so 16-bit lanes hold it, rounded toward zero so df(a, b) == df(b, a)) plus a quarter
   // of the two chroma differences.
   static int df(uint32_t a, uint32_t b) {
-    if (a == b) return 0;
+    if (a == b) {
+      return 0;
+    }
     const int dr = int((a >> 16) & 255) - int((b >> 16) & 255), dg = int((a >> 8) & 255) - int((b >> 8) & 255),
               db = int(a & 255) - int(b & 255);
     const int dy = (27 * dr + 92 * dg + 9 * db) / 128;
@@ -154,22 +182,40 @@ private:
 #endif
 
   // Neighbour offsets of the k = 0 (bottom-right) corner, rotated per corner, all compile-time.
-  enum Slot { SB, SC, SD, SF, SG, SH, SI, SI4, SI5, SH5, SF4, SE };
+  enum Slot {
+    SB,
+    SC,
+    SD,
+    SF,
+    SG,
+    SH,
+    SI,
+    SI4,
+    SI5,
+    SH5,
+    SF4,
+    SE
+  };
+
   struct Offset {
     int dx, dy;
   };
+
   // Each corner's first and second axes: right/down, up/right, left/up, down/left.
   static constexpr int axes[4][4] = {{1, 0, 0, 1}, {0, -1, 1, 0}, {-1, 0, 0, -1}, {0, 1, -1, 0}};
+
   static constexpr Offset slot(int k, int s) {
     constexpr Offset base[SE + 1] = {{0, -1}, {1, -1}, {-1, 0}, {1, 0}, {-1, 1}, {0, 1},
                                      {1, 1},  {2, 1},  {1, 2},  {0, 2}, {2, 0},  {0, 0}};
     return {base[s].dx * axes[k][0] + base[s].dy * axes[k][2], base[s].dx * axes[k][1] + base[s].dy * axes[k][3]};
   }
+
   // A distance between diagonal neighbours a and b as a map entry relative to the pixel.
   struct Diagonal {
     bool anti;
     int dr, dc;
   };
+
   static constexpr Diagonal diagonal(int k, int a, int b) {
     Offset p = slot(k, a), q = slot(k, b);
     if (q.dy < p.dy) { // p is the upper one, q one row below
@@ -179,15 +225,21 @@ private:
     }
     return {q.dx < p.dx, p.dy, p.dx};
   }
+
   template <int K, int A, int B> static int dist(const Window& w, int row, int x) {
     constexpr Diagonal g = diagonal(K, A, B);
-    if constexpr (g.anti) return w.ad[row + g.dr][x + g.dc];
-    else return w.dd[row + g.dr][x + g.dc];
+    if constexpr (g.anti) {
+      return w.ad[row + g.dr][x + g.dc];
+    } else {
+      return w.dd[row + g.dr][x + g.dc];
+    }
   }
+
   template <int K, int S> static uint32_t at(const Window& w, int row, int x) {
     constexpr Offset o = slot(K, S);
     return w.px[row + o.dy][x + o.dx];
   }
+
   template <int K, int A, int B> static int knight(const Window& w, int row, int x) {
     constexpr Offset a = slot(K, A), b = slot(K, B);
     return df(w.px[row + a.dy][x + a.dx], w.px[row + b.dy][x + b.dx]);
@@ -220,8 +272,12 @@ private:
       return vcombine_u16(vmovn_u32(vmvnq_u32(vceqq_u32(vld1q_u32(a), vld1q_u32(b)))),
                           vmovn_u32(vmvnq_u32(vceqq_u32(vld1q_u32(a + 4), vld1q_u32(b + 4)))));
     };
-    auto owns = [](const uint8_t* o) { return vtstq_u16(vmovl_u8(vld1_u8(o)), vdupq_n_u16(1)); };
-    auto bit = [](uint16x8_t lanes, unsigned value) { return vandq_u16(lanes, vdupq_n_u16(uint16_t(value))); };
+    auto owns = [](const uint8_t* o) {
+      return vtstq_u16(vmovl_u8(vld1_u8(o)), vdupq_n_u16(1));
+    };
+    auto bit = [](uint16x8_t lanes, unsigned value) {
+      return vandq_u16(lanes, vdupq_n_u16(uint16_t(value)));
+    };
     const int16x8_t floor = vdupq_n_s16(int16_t(floor_)), close = vdupq_n_s16(int16_t(near_));
     for (int x = 0; x < int(src_w); x += 8) {
       const uint32_t* e = mid + x;
@@ -276,15 +332,25 @@ private:
 #endif
     for (int x = 0; x < int(src_w); ++x) {
       const unsigned c = candidates[x];
-      if (!c) continue;
+      if (!c) {
+        continue;
+      }
       // Each corner's distances to the neighbours it faces: (right, down), (up, right), (left, up), (down, left).
       const int d_r = left[x + 1], d_d = down[x], d_l = left[x], d_u = up[x];
       const int px = x + pad;
       unsigned states[4] = {0, 0, 0, 0}, take = 0;
-      if (c & 1) states[0] = corner<0>(w, row, px, mid[x], d_r, d_d, take);
-      if (c & 2) states[1] = corner<1>(w, row, px, mid[x], d_u, d_r, take);
-      if (c & 4) states[2] = corner<2>(w, row, px, mid[x], d_l, d_u, take);
-      if (c & 8) states[3] = corner<3>(w, row, px, mid[x], d_d, d_l, take);
+      if (c & 1) {
+        states[0] = corner<0>(w, row, px, mid[x], d_r, d_d, take);
+      }
+      if (c & 2) {
+        states[1] = corner<1>(w, row, px, mid[x], d_u, d_r, take);
+      }
+      if (c & 4) {
+        states[2] = corner<2>(w, row, px, mid[x], d_l, d_u, take);
+      }
+      if (c & 8) {
+        states[3] = corner<3>(w, row, px, mid[x], d_d, d_l, take);
+      }
       out[x] |= (states[0] * 8 + states[1]) | (states[2] * 8 + states[3]) << 8 | take << 16;
     }
   }
@@ -295,18 +361,26 @@ private:
     const int fb = dist<K, SF, SB>(w, row, x), hd = dist<K, SH, SD>(w, row, x), ei = dist<K, SE, SI>(w, row, x),
               fi4 = dist<K, SF, SI4>(w, row, x), hi5 = dist<K, SH, SI5>(w, row, x), eg = dist<K, SE, SG>(w, row, x),
               ec = dist<K, SE, SC>(w, row, x);
-    auto eq = [](int distance) { return distance < same; };
+    auto eq = [](int distance) {
+      return distance < same;
+    };
     // Level 1: no rule on a real corner of the art.
-    if (!((!eq(fb) && !eq(hd)) || (eq(ei) && !eq(fi4) && !eq(hi5)) || eq(eg) || eq(ec))) return None;
+    if (!((!eq(fb) && !eq(hd)) || (eq(ei) && !eq(fi4) && !eq(hi5)) || eq(eg) || eq(ec))) {
+      return None;
+    }
     // The edge runs along f-h when the e-i direction is the busier one.
     const int along =
         ec + eg + dist<K, SI, SH5>(w, row, x) + dist<K, SI, SF4>(w, row, x) + 4 * dist<K, SH, SF>(w, row, x);
-    if (along >= hd + hi5 + fi4 + fb + 4 * ei) return None;
+    if (along >= hd + hi5 + fi4 + fb + 4 * ei) {
+      return None;
+    }
     const uint32_t g = at<K, SG>(w, row, x), c = at<K, SC>(w, row, x);
     const int fg = knight<K, SF, SG>(w, row, x), hc = knight<K, SH, SC>(w, row, x);
     const bool shallow = 2 * fg <= hc && e != g && at<K, SD>(w, row, x) != g;
     const bool steep = fg >= 2 * hc && e != c && at<K, SB>(w, row, x) != c;
-    if (ef <= eh) take |= 1u << K;
+    if (ef <= eh) {
+      take |= 1u << K;
+    }
     return shallow && steep ? Both : shallow ? Shallow : steep ? Steep : Edge45;
   }
 };

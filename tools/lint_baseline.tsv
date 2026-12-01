@@ -1,0 +1,334 @@
+# Known clang-tidy warnings (tools/lint.py): count, file, check, message. New warnings fail the lint;
+# these do not. Shrink it by fixing them, then: python3 tools/lint.py --update-baseline
+1	apps/calculator/src/main.cpp	performance-inefficient-vector-operation	'push_back' is called inside a loop; consider pre-allocating the container capacity before the loop
+1	apps/clock/src/draw.hpp	bugprone-unhandled-code-paths	potential uncovered code path; add a default label
+1	apps/clock/src/main.cpp	bugprone-integer-division	result of integer division used in a floating point context; possible loss of precision
+1	apps/clock/src/main.cpp	misc-redundant-expression	'true' and 'false' expressions are equivalent
+3	apps/clock/src/main.cpp	performance-inefficient-string-concatenation	string concatenation results in allocation of unnecessary temporary strings; consider using 'operator+=' or 'string::append()' instead
+2	apps/clock/src/main.cpp	performance-inefficient-vector-operation	'push_back' is called inside a loop; consider pre-allocating the container capacity before the loop
+1	apps/clock/src/main.cpp	readability-redundant-casting	redundant explicit casting to the same type 'long' as the sub-expression, remove this casting
+1	apps/clock/src/main.cpp	readability-redundant-casting	redundant explicit casting to the same type 'void' as the sub-expression, remove this casting
+1	apps/clock/src/sound.hpp	bugprone-misplaced-widening-cast	either cast from 'int' to 'size_t' (aka 'unsigned long') is ineffective, or there is loss of precision before the conversion
+3	apps/clock/src/world.hpp	bugprone-misplaced-widening-cast	either cast from 'int' to 'size_t' (aka 'unsigned long') is ineffective, or there is loss of precision before the conversion
+1	apps/flipbook/src/book.hpp	performance-use-std-move	'keys' could be moved here
+1	apps/flipbook/src/main.cpp	bugprone-misplaced-widening-cast	either cast from 'int' to 'long' is ineffective, or there is loss of precision before the conversion
+3	apps/flipbook/src/main.cpp	bugprone-misplaced-widening-cast	either cast from 'int' to 'size_t' (aka 'unsigned long') is ineffective, or there is loss of precision before the conversion
+1	apps/flipbook/src/main.cpp	bugprone-unhandled-code-paths	potential uncovered code path; add a default label
+1	apps/hwtest/src/main.cpp	bugprone-integer-division	result of integer division used in a floating point context; possible loss of precision
+2	apps/hwtest/src/main.cpp	bugprone-misplaced-widening-cast	either cast from 'int' to 'size_t' (aka 'unsigned long') is ineffective, or there is loss of precision before the conversion
+1	apps/hwtest/src/main.cpp	performance-inefficient-vector-operation	'push_back' is called inside a loop; consider pre-allocating the container capacity before the loop
+1	apps/hwtest/src/main.cpp	readability-redundant-casting	redundant explicit casting to the same type 'int' as the sub-expression, remove this casting
+2	apps/hwtest/src/sdl_extra.hpp	bugprone-assignment-in-selection-statement	assignment within operand of a logical operator may indicate programmer error
+1	apps/hwtest/src/sdl_extra.hpp	bugprone-macro-parentheses	macro argument should be enclosed in parentheses
+1	apps/hwtest/src/sysinfo.hpp	performance-unnecessary-copy-initialization	the const qualified variable 'd' of type 'const fs::path' is copy-constructed from a const reference; consider making it a const reference
+1	apps/notes/src/main.cpp	bugprone-misplaced-widening-cast	either cast from 'int' to 'size_t' (aka 'unsigned long') is ineffective, or there is loss of precision before the conversion
+1	apps/notes/src/notebook.hpp	performance-faster-string-find,performance-prefer-single-char-overloads	'operator+=' called with a string literal consisting of a single character; consider using the more efficient overload accepting a character
+1	apps/puzzles/src/common.hpp	bugprone-incorrect-roundings	casting (double + 0.5) to integer leads to incorrect rounding; consider using lround (#include <cmath>) instead
+7	apps/puzzles/src/main.cpp	bugprone-misplaced-widening-cast	either cast from 'int' to 'size_t' (aka 'unsigned long') is ineffective, or there is loss of precision before the conversion
+2	apps/puzzles/src/main.cpp	bugprone-misplaced-widening-cast	either cast from 'int' to 'uint64_t' (aka 'unsigned long long') is ineffective, or there is loss of precision before the conversion
+1	apps/puzzles/src/main.cpp	bugprone-unused-local-non-trivial-variable	unused local variable 'line' of type 'std::string' (aka 'basic_string<char>')
+4	apps/puzzles/src/mines.hpp	bugprone-integer-division	result of integer division used in a floating point context; possible loss of precision
+3	apps/puzzles/src/mines.hpp	bugprone-misplaced-widening-cast	either cast from 'int' to 'size_t' (aka 'unsigned long') is ineffective, or there is loss of precision before the conversion
+1	apps/puzzles/src/mines.hpp	performance-use-std-move	'n' could be moved here
+8	apps/puzzles/src/nonogram.hpp	bugprone-misplaced-widening-cast	either cast from 'int' to 'size_t' (aka 'unsigned long') is ineffective, or there is loss of precision before the conversion
+4	apps/puzzles/src/nonogram.hpp	performance-inefficient-vector-operation	'push_back' is called inside a loop; consider pre-allocating the container capacity before the loop
+7	apps/puzzles/src/solitaire.hpp	bugprone-misplaced-widening-cast	either cast from 'int' to 'size_t' (aka 'unsigned long') is ineffective, or there is loss of precision before the conversion
+1	apps/puzzles/src/solitaire.hpp	performance-use-std-move	'g' could be moved here
+1	apps/snake/src/main.cpp	bugprone-float-loop-counter	loop induction expression should not have floating-point type
+8	apps/snake/src/main.cpp	bugprone-integer-division	result of integer division used in a floating point context; possible loss of precision
+1	apps/snake/src/main.cpp	readability-redundant-lambda-parameter-list	redundant empty parameter list in lambda expression
+1	play/src/app/achievements.cpp	performance-inefficient-vector-operation	'push_back' is called inside a loop; consider pre-allocating the container capacity before the loop
+1	play/src/app/moments.hpp	performance-inefficient-vector-operation	'push_back' is called inside a loop; consider pre-allocating the container capacity before the loop
+1	play/src/app/session.cpp	bugprone-misplaced-widening-cast	either cast from 'int' to 'size_t' (aka 'unsigned long') is ineffective, or there is loss of precision before the conversion
+4	play/src/app/storage.cpp	performance-inefficient-string-concatenation	string concatenation results in allocation of unnecessary temporary strings; consider using 'operator+=' or 'string::append()' instead
+1	play/src/app/timeline.hpp	modernize-use-override	annotate this function with 'override' or (rarely) 'final'
+1	play/src/companion/battle_gb.cpp	performance-use-std-move	'them' could be moved here
+1	play/src/companion/battle_gb.cpp	performance-use-std-move	'you' could be moved here
+3	play/src/companion/board.cpp	bugprone-misplaced-widening-cast	either cast from 'int' to 'size_t' (aka 'unsigned long') is ineffective, or there is loss of precision before the conversion
+2	play/src/companion/board.cpp	performance-inefficient-string-concatenation	string concatenation results in allocation of unnecessary temporary strings; consider using 'operator+=' or 'string::append()' instead
+1	play/src/companion/companion.cpp	bugprone-float-loop-counter	loop induction expression should not have floating-point type
+4	play/src/companion/companion.cpp	bugprone-incorrect-roundings	casting (double + 0.5) to integer leads to incorrect rounding; consider using lround (#include <cmath>) instead
+1	play/src/companion/companion.cpp	bugprone-nondeterministic-pointer-iteration-order	sorting pointers is nondeterministic
+2	play/src/companion/course.cpp	bugprone-nondeterministic-pointer-iteration-order	sorting pointers is nondeterministic
+1	play/src/companion/course.cpp	performance-inefficient-vector-operation	'push_back' is called inside a loop; consider pre-allocating the container capacity before the loop
+1	play/src/companion/dock.cpp	bugprone-misplaced-widening-cast	either cast from 'int' to 'size_t' (aka 'unsigned long') is ineffective, or there is loss of precision before the conversion
+1	play/src/companion/dock.cpp	performance-unnecessary-copy-initialization	the const qualified variable 'text' of type 'const std::string' (aka 'const basic_string<char>') is copy-constructed from a const reference; consider making it a const reference
+1	play/src/companion/dock.cpp	readability-redundant-casting	redundant explicit casting to the same type 'uint64_t' (aka 'unsigned long long') as the sub-expression, remove this casting
+1	play/src/companion/events.cpp	performance-inefficient-string-concatenation	string concatenation results in allocation of unnecessary temporary strings; consider using 'operator+=' or 'string::append()' instead
+1	play/src/companion/events.cpp	performance-inefficient-vector-operation	'push_back' is called inside a loop; consider pre-allocating the container capacity before the loop
+1	play/src/companion/expr.hpp	bugprone-assignment-in-selection-statement	assignment within operand of a logical operator may indicate programmer error
+3	play/src/companion/grid.cpp	bugprone-misplaced-widening-cast	either cast from 'int' to 'size_t' (aka 'unsigned long') is ineffective, or there is loss of precision before the conversion
+1	play/src/companion/grid.cpp	performance-inefficient-string-concatenation	string concatenation results in allocation of unnecessary temporary strings; consider using 'operator+=' or 'string::append()' instead
+1	play/src/companion/keypad.cpp	bugprone-misplaced-widening-cast	either cast from 'int' to 'size_t' (aka 'unsigned long') is ineffective, or there is loss of precision before the conversion
+1	play/src/companion/mosaic.cpp	performance-inefficient-string-concatenation	string concatenation results in allocation of unnecessary temporary strings; consider using 'operator+=' or 'string::append()' instead
+1	play/src/companion/party.cpp	bugprone-misplaced-widening-cast	either cast from 'int' to 'size_t' (aka 'unsigned long') is ineffective, or there is loss of precision before the conversion
+1	play/src/companion/party_gb.cpp	bugprone-misplaced-widening-cast	either cast from 'int' to 'size_t' (aka 'unsigned long') is ineffective, or there is loss of precision before the conversion
+2	play/src/companion/profile.cpp	performance-inefficient-string-concatenation	string concatenation results in allocation of unnecessary temporary strings; consider using 'operator+=' or 'string::append()' instead
+1	play/src/companion/rewind.cpp	readability-redundant-casting	redundant explicit casting to the same type 'long' as the sub-expression, remove this casting
+1	play/src/companion/route.cpp	performance-inefficient-string-concatenation	string concatenation results in allocation of unnecessary temporary strings; consider using 'operator+=' or 'string::append()' instead
+1	play/src/companion/trace.cpp	bugprone-nondeterministic-pointer-iteration-order	sorting pointers is nondeterministic
+1	play/src/companion/trace.cpp	bugprone-signed-char-misuse	'signed char' to 'const int' conversion; consider casting to 'unsigned char' first.
+4	play/src/companion/trace.cpp	performance-inefficient-string-concatenation	string concatenation results in allocation of unnecessary temporary strings; consider using 'operator+=' or 'string::append()' instead
+1	play/src/companion/trace.cpp	readability-redundant-casting	redundant explicit casting to the same type 'uint64_t' (aka 'unsigned long long') as the sub-expression, remove this casting
+1	play/src/core/libretro_core.cpp	bugprone-incorrect-roundings	casting (double + 0.5) to integer leads to incorrect rounding; consider using lround (#include <cmath>) instead
+1	play/src/core/libretro_core.cpp	performance-inefficient-vector-operation	'push_back' is called inside a loop; consider pre-allocating the container capacity before the loop
+1	play/src/core/libretro_core.cpp	performance-no-int-to-ptr	integer to pointer cast pessimizes optimization opportunities
+2	play/src/core/libretro_core.cpp	performance-use-std-move	'in' could be moved here
+1	play/src/core/libretro_core.cpp	readability-redundant-access-specifiers	redundant access specifier has the same accessibility as the previous access specifier
+1	play/src/core/libretro_core.cpp	readability-redundant-member-init	initializer for member 'started' is redundant
+1	play/src/frontend/main.cpp	readability-redundant-lambda-parameter-list	redundant empty parameter list in lambda expression
+1	play/src/media/book.cpp	bugprone-incorrect-roundings	casting (double + 0.5) to integer leads to incorrect rounding; consider using lround (#include <cmath>) instead
+1	play/src/media/library.cpp	performance-unnecessary-copy-initialization	the variable 'copy' of type 'Item' is copy-constructed from a const reference but is only used as const reference; consider making it a const reference
+2	play/src/media/library_screen.cpp	bugprone-swapped-arguments	argument with implicit conversion from 'int' to 'double' followed by argument converted from 'double' to 'int', potentially swapped arguments.
+1	play/src/media/library_screen.cpp	bugprone-unused-local-non-trivial-variable	unused local variable 'folder' of type 'std::string' (aka 'basic_string<char>')
+1	play/src/media/library_screen.cpp	misc-redundant-expression	'true' and 'false' expressions are equivalent
+5	play/src/media/main.cpp	readability-redundant-lambda-parameter-list	redundant empty parameter list in lambda expression
+2	play/src/media/main.cpp	readability-redundant-nested-if	nested 'if' statements can be merged together
+1	play/src/media/read_screen.cpp	bugprone-incorrect-roundings	casting (double + 0.5) to integer leads to incorrect rounding; consider using lround (#include <cmath>) instead
+2	play/src/media/shared.cpp	bugprone-incorrect-roundings	casting (double + 0.5) to integer leads to incorrect rounding; consider using lround (#include <cmath>) instead
+1	play/src/media/shared.cpp	performance-inefficient-string-concatenation	string concatenation results in allocation of unnecessary temporary strings; consider using 'operator+=' or 'string::append()' instead
+1	play/src/media/video.cpp	readability-redundant-casting	redundant explicit casting to the same type 'double' as the sub-expression, remove this casting
+2	play/src/media/watch_screen.cpp	bugprone-integer-division	result of integer division used in a floating point context; possible loss of precision
+1	play/src/media/watch_screen.cpp	bugprone-swapped-arguments	argument with implicit conversion from 'int' to 'double' followed by argument converted from 'double' to 'int', potentially swapped arguments.
+2	play/src/reader/manual.cpp	bugprone-integer-division	result of integer division used in a floating point context; possible loss of precision
+1	play/src/tools/play_lint.cpp	bugprone-misplaced-widening-cast	either cast from 'int' to 'size_t' (aka 'unsigned long') is ineffective, or there is loss of precision before the conversion
+1	play/src/tools/play_lint.cpp	performance-unnecessary-copy-initialization	local copy 'boxes' of the variable 'targets' of type 'const std::vector<Box>' is never modified; consider avoiding the copy
+1	play/src/tools/play_lint.cpp	performance-unnecessary-copy-initialization	local copy 'keys' of the variable 'targets' of type 'const std::vector<Box>' is never modified; consider avoiding the copy
+2	play/src/ui/frame.cpp	bugprone-integer-division	result of integer division used in a floating point context; possible loss of precision
+2	play/src/ui/frame.cpp	readability-redundant-casting	redundant explicit casting to the same type 'int' as the sub-expression, remove this casting
+6	play/src/ui/kit.cpp	bugprone-misplaced-widening-cast	either cast from 'int' to 'size_t' (aka 'unsigned long') is ineffective, or there is loss of precision before the conversion
+1	play/src/ui/look.cpp	bugprone-return-const-ref-from-parameter	returning a constant reference parameter may cause use-after-free when the parameter is constructed from a temporary
+1	sdk/appkit/src/appkit.cpp	bugprone-assignment-in-selection-statement	assignment within operand of a logical operator may indicate programmer error
+2	sdk/appkit/src/appkit.cpp	bugprone-macro-parentheses	macro argument should be enclosed in parentheses
+2	sdk/appkit/src/appkit.cpp	bugprone-misplaced-widening-cast	either cast from 'size_t' (aka 'unsigned long') to 'int64_t' (aka 'long long') is ineffective, or there is loss of precision before the conversion
+2	sdk/appkit/src/appkit.cpp	performance-inefficient-vector-operation	'push_back' is called inside a loop; consider pre-allocating the container capacity before the loop
+2	src/launcher/album_screen.hpp	performance-inefficient-vector-operation	'push_back' is called inside a loop; consider pre-allocating the container capacity before the loop
+1	src/launcher/album_screen.hpp	performance-no-automatic-move	constness of 'name' prevents automatic move
+1	src/launcher/album_screen.hpp	performance-unnecessary-value-param	the parameter 'link' of type 'std::string' (aka 'basic_string<char>') is copied for each invocation but only used as a const reference; consider making it a const reference
+1	src/launcher/album_screen.hpp	performance-use-std-move	'previous' could be moved here
+1	src/launcher/album_screen.hpp	readability-redundant-nested-if	nested 'if' statements can be merged together
+1	src/launcher/appearance.hpp	performance-for-range-copy	loop variable is copied but only used as const reference; consider making it a const reference
+1	src/launcher/beam_screen.hpp	bugprone-float-loop-counter	loop induction expression should not have floating-point type
+1	src/launcher/beam_screen.hpp	bugprone-throwing-static-initialization	initialization of 'beam_music_mark' with static storage duration may throw an exception that cannot be caught
+1	src/launcher/beam_screen.hpp	performance-inefficient-string-concatenation	string concatenation results in allocation of unnecessary temporary strings; consider using 'operator+=' or 'string::append()' instead
+1	src/launcher/beam_screen.hpp	performance-inefficient-vector-operation	'push_back' is called inside a loop; consider pre-allocating the container capacity before the loop
+1	src/launcher/boot_screens.hpp	readability-redundant-casting	redundant explicit casting to the same type 'int' as the sub-expression, remove this casting
+2	src/launcher/controls_editor.hpp	performance-use-std-move	'previous' could be moved here
+1	src/launcher/files_screen.hpp	bugprone-misplaced-widening-cast	either cast from 'int' to 'size_t' (aka 'unsigned long') is ineffective, or there is loss of precision before the conversion
+5	src/launcher/files_screen.hpp	performance-inefficient-vector-operation	'push_back' is called inside a loop; consider pre-allocating the container capacity before the loop
+1	src/launcher/files_screen.hpp	readability-redundant-lambda-parameter-list	redundant empty parameter list in lambda expression
+1	src/launcher/frame_draw.hpp	readability-redundant-lambda-parameter-list	redundant empty parameter list in lambda expression
+1	src/launcher/gallery_slots.hpp	performance-unnecessary-copy-initialization	the variable 'name' of type 'value_type' (aka 'std::string') is copy-constructed from a const reference but is only used as const reference; consider making it a const reference
+1	src/launcher/game_facets.hpp	readability-redundant-lambda-parameter-list	redundant empty parameter list in lambda expression
+1	src/launcher/game_launch.hpp	performance-inefficient-vector-operation	'push_back' is called inside a loop; consider pre-allocating the container capacity before the loop
+1	src/launcher/game_preferences.hpp	readability-redundant-casting	redundant explicit casting to the same type 'size_t' (aka 'unsigned long') as the sub-expression, remove this casting
+1	src/launcher/input_handling.hpp	readability-redundant-nested-if	nested 'if' statements can be merged together
+1	src/launcher/kid_home_screen.hpp	bugprone-integer-division	result of integer division used in a floating point context; possible loss of precision
+3	src/launcher/kid_home_screen.hpp	bugprone-misplaced-widening-cast	either cast from 'int' to 'size_t' (aka 'unsigned long') is ineffective, or there is loss of precision before the conversion
+1	src/launcher/library_boot.hpp	performance-inefficient-vector-operation	'push_back' is called inside a loop; consider pre-allocating the container capacity before the loop
+1	src/launcher/main.cpp	bugprone-inc-dec-in-conditions	incrementing and referencing a variable in a complex condition can cause unintended side-effects due to C++'s order of evaluation, consider moving the modification outside of the condition to avoid misunderstandings
+1	src/launcher/main.cpp	performance-faster-string-find,performance-prefer-single-char-overloads	'find_first_not_of' called with a string literal consisting of a single character; consider using the more efficient overload accepting a character
+2	src/launcher/main.cpp	readability-redundant-lambda-parameter-list	redundant empty parameter list in lambda expression
+1	src/launcher/main.cpp	readability-redundant-member-init	initializer for member 'net_session_stamp' is redundant
+1	src/launcher/media.hpp	readability-redundant-casting	redundant explicit casting to the same type 'uint32_t' (aka 'unsigned int') as the sub-expression, remove this casting
+1	src/launcher/media_launch.hpp	performance-inefficient-vector-operation	'push_back' is called inside a loop; consider pre-allocating the container capacity before the loop
+2	src/launcher/media_shelf.hpp	misc-redundant-expression	'true' and 'false' expressions are equivalent
+1	src/launcher/media_shelf.hpp	performance-inefficient-vector-operation	'push_back' is called inside a loop; consider pre-allocating the container capacity before the loop
+1	src/launcher/microphone.hpp	performance-inefficient-vector-operation	'push_back' is called inside a loop; consider pre-allocating the container capacity before the loop
+4	src/launcher/model.hpp	performance-faster-string-find,performance-prefer-single-char-overloads	'rfind' called with a string literal consisting of a single character; consider using the more efficient overload accepting a character
+3	src/launcher/model.hpp	performance-inefficient-vector-operation	'push_back' is called inside a loop; consider pre-allocating the container capacity before the loop
+1	src/launcher/model.hpp	performance-no-automatic-move	constness of 'own' prevents automatic move
+1	src/launcher/model.hpp	performance-unnecessary-value-param	the parameter 'text' of type 'std::string' (aka 'basic_string<char>') is copied for each invocation but only used as a const reference; consider making it a const reference
+1	src/launcher/model.hpp	readability-redundant-inline-specifier	function 'core_offered' has inline specifier but is implicitly inlined
+1	src/launcher/model.hpp	readability-redundant-inline-specifier	function 'core_retired' has inline specifier but is implicitly inlined
+1	src/launcher/model.hpp	readability-redundant-inline-specifier	function 'offered_core' has inline specifier but is implicitly inlined
+1	src/launcher/model.hpp	readability-redundant-member-init	initializer for member 'folder_extensions' is redundant
+1	src/launcher/music_client.hpp	performance-inefficient-vector-operation	'push_back' is called inside a loop; consider pre-allocating the container capacity before the loop
+1	src/launcher/music_glyphs.hpp	bugprone-incorrect-roundings	casting (double + 0.5) to integer leads to incorrect rounding; consider using lround (#include <cmath>) instead
+1	src/launcher/music_screen.hpp	readability-redundant-lambda-parameter-list	redundant empty parameter list in lambda expression
+1	src/launcher/music_viz.hpp	bugprone-float-loop-counter	loop induction expression should not have floating-point type
+1	src/launcher/music_viz.hpp	bugprone-incorrect-roundings	casting (double + 0.5) to integer leads to incorrect rounding; consider using lround (#include <cmath>) instead
+6	src/launcher/music_viz.hpp	bugprone-misplaced-widening-cast	either cast from 'int' to 'size_t' (aka 'unsigned long') is ineffective, or there is loss of precision before the conversion
+1	src/launcher/nearby_screen.hpp	performance-inefficient-vector-operation	'push_back' is called inside a loop; consider pre-allocating the container capacity before the loop
+1	src/launcher/nearby_screen.hpp	performance-unnecessary-copy-initialization	the const qualified variable 'key' of type 'const std::string' (aka 'const basic_string<char>') is copy-constructed from a const reference; consider making it a const reference
+1	src/launcher/nearby_screen.hpp	performance-use-std-move	'games' could be moved here
+1	src/launcher/network_menu.hpp	readability-redundant-nested-if	nested 'if' statements can be merged together
+1	src/launcher/photo_mode.hpp	bugprone-float-loop-counter	loop induction expression should not have floating-point type
+1	src/launcher/pictochat_app.hpp	performance-inefficient-vector-operation	'push_back' is called inside a loop; consider pre-allocating the container capacity before the loop
+1	src/launcher/pictochat_core.hpp	bugprone-incorrect-roundings	casting (double + 0.5) to integer leads to incorrect rounding; consider using lround (#include <cmath>) instead
+1	src/launcher/playtime_screen.hpp	bugprone-incorrect-roundings	casting (double + 0.5) to integer leads to incorrect rounding; consider using lround (#include <cmath>) instead
+2	src/launcher/playtime_screen.hpp	bugprone-misplaced-widening-cast	either cast from 'int' to 'size_t' (aka 'unsigned long') is ineffective, or there is loss of precision before the conversion
+1	src/launcher/port_files_screen.hpp	performance-inefficient-vector-operation	'push_back' is called inside a loop; consider pre-allocating the container capacity before the loop
+1	src/launcher/port_files_screen.hpp	performance-unnecessary-value-param	the parameter 'link' of type 'std::string' (aka 'basic_string<char>') is copied for each invocation but only used as a const reference; consider making it a const reference
+1	src/launcher/profile_store.hpp	performance-inefficient-string-concatenation	string concatenation results in allocation of unnecessary temporary strings; consider using 'operator+=' or 'string::append()' instead
+1	src/launcher/profile_store.hpp	performance-no-automatic-move	constness of 'id' prevents automatic move
+1	src/launcher/return_gestures.hpp	bugprone-swapped-arguments	argument with implicit conversion from 'double' to 'int' followed by argument converted from 'int' to 'double', potentially swapped arguments.
+1	src/launcher/return_gestures.hpp	performance-inefficient-vector-operation	'push_back' is called inside a loop; consider pre-allocating the container capacity before the loop
+1	src/launcher/settings.hpp	performance-unnecessary-copy-initialization	the variable 'value' of type 'mapped_type' (aka 'std::string') is copy-constructed from a const reference but is only used as const reference; consider making it a const reference
+1	src/launcher/settings.hpp	performance-unnecessary-value-param	the parameter 'p' of type 'Preferences' is copied for each invocation but only used as a const reference; consider making it a const reference
+1	src/launcher/settings.hpp	performance-unnecessary-value-param	the parameter 'p' of type 'SystemPreferences' is copied for each invocation but only used as a const reference; consider making it a const reference
+3	src/launcher/settings_picker.hpp	performance-use-std-move	'previous' could be moved here
+1	src/launcher/settings_visual.hpp	bugprone-float-loop-counter	loop induction expression should not have floating-point type
+1	src/launcher/shader_preview.hpp	bugprone-suspicious-string-compare	function 'memcmp' is called without explicitly comparing result
+1	src/launcher/shader_screen.hpp	readability-redundant-casting	redundant explicit casting to the same type 'size_t' (aka 'unsigned long') as the sub-expression, remove this casting
+1	src/launcher/start_screen.hpp	performance-unnecessary-copy-initialization	the const qualified variable 'system' of type 'const std::string' (aka 'const basic_string<char>') is copy-constructed from a const reference; consider making it a const reference
+1	src/launcher/switcher_search.hpp	performance-unnecessary-value-param	the parameter 'game' of type 'Game' is copied for each invocation but only used as a const reference; consider making it a const reference
+1	src/launcher/system_settings.hpp	performance-use-std-move	'next' could be moved here
+1	src/launcher/systems_play.hpp	bugprone-throwing-static-initialization	initialization of 'play_fit_slugs' with static storage duration may throw an exception that cannot be caught
+1	src/launcher/systems_play.hpp	bugprone-throwing-static-initialization	initialization of 'play_second_slugs' with static storage duration may throw an exception that cannot be caught
+8	src/launcher/systems_play.hpp	performance-inefficient-vector-operation	'push_back' is called inside a loop; consider pre-allocating the container capacity before the loop
+1	src/launcher/ui_widgets.hpp	readability-redundant-lambda-parameter-list	redundant empty parameter list in lambda expression
+1	src/launcher/view_transitions.hpp	performance-use-std-move	'key' could be moved here
+2	src/launcher/voice_faces.hpp	bugprone-incorrect-roundings	casting (double + 0.5) to integer leads to incorrect rounding; consider using lround (#include <cmath>) instead
+1	src/launcher/voice_toy.hpp	bugprone-integer-division	result of integer division used in a floating point context; possible loss of precision
+1	src/launcher/voice_toy.hpp	bugprone-misplaced-widening-cast	either cast from 'int' to 'size_t' (aka 'unsigned long') is ineffective, or there is loss of precision before the conversion
+2	src/launcher/voice_toy_screen.hpp	bugprone-integer-division	result of integer division used in a floating point context; possible loss of precision
+1	src/launcher/voice_toy_screen.hpp	performance-inefficient-string-concatenation	string concatenation results in allocation of unnecessary temporary strings; consider using 'operator+=' or 'string::append()' instead
+1	src/launcher/voice_toy_screen.hpp	performance-inefficient-vector-operation	'push_back' is called inside a loop; consider pre-allocating the container capacity before the loop
+1	src/launcher/worker_service.hpp	performance-for-range-copy	loop variable is copied but only used as const reference; consider making it a const reference
+1	src/launcher/worker_service.hpp	performance-inefficient-vector-operation	'push_back' is called inside a loop; consider pre-allocating the container capacity before the loop
+1	src/music/decoder.hpp	readability-redundant-nested-if	nested 'if' statements can be merged together
+1	src/music/engine.cpp	readability-redundant-nested-if	nested 'if' statements can be merged together
+3	src/music/spectrum.hpp	bugprone-misplaced-widening-cast	either cast from 'int' to 'size_t' (aka 'unsigned long') is ineffective, or there is loss of precision before the conversion
+2	src/platform/crash_record.hpp	performance-no-int-to-ptr	integer to pointer cast pessimizes optimization opportunities
+3	src/platform/dsperate_state.hpp	bugprone-suspicious-string-compare	function 'memcmp' is called without explicitly comparing result
+1	src/platform/emulator_bridge.cpp	bugprone-throwing-static-initialization	initialization of 'control_mapping' with static storage duration may throw an exception that cannot be caught
+1	src/platform/emulator_bridge.cpp	bugprone-throwing-static-initialization	initialization of 'control_shortcut' with static storage duration may throw an exception that cannot be caught
+1	src/platform/emulator_bridge.cpp	bugprone-throwing-static-initialization	initialization of 'latency_trace' with static storage duration may throw an exception that cannot be caught
+1	src/platform/emulator_bridge.cpp	performance-no-int-to-ptr	integer to pointer cast pessimizes optimization opportunities
+1	src/platform/emulator_bridge.cpp	performance-unnecessary-copy-initialization	the variable 'path' of type '_Path' (aka 'filesystem::path') is copy-constructed from a const reference but is only used as const reference; consider making it a const reference
+3	src/platform/emulator_bridge.cpp	readability-redundant-lambda-parameter-list	redundant empty parameter list in lambda expression
+2	src/platform/emulator_overlay.hpp	bugprone-macro-parentheses	macro argument should be enclosed in parentheses
+1	src/platform/emulator_overlay.hpp	performance-no-int-to-ptr	integer to pointer cast pessimizes optimization opportunities
+1	src/platform/emulator_overlay.hpp	readability-redundant-lambda-parameter-list	redundant empty parameter list in lambda expression
+2	src/platform/game_shader.hpp	bugprone-macro-parentheses	macro argument should be enclosed in parentheses
+1	src/platform/game_shader.hpp	bugprone-suspicious-string-compare	function 'strcmp' is called without explicitly comparing result
+1	src/platform/game_shader.hpp	performance-no-int-to-ptr	integer to pointer cast pessimizes optimization opportunities
+1	src/platform/sdl_dynamic.hpp	bugprone-assignment-in-selection-statement	assignment within operand of a logical operator may indicate programmer error
+2	src/platform/sdl_dynamic.hpp	bugprone-macro-parentheses	macro argument should be enclosed in parentheses
+1	src/platform/shader_catalog.hpp	readability-redundant-inline-specifier	function 'shader_family' has inline specifier but is implicitly inlined
+1	src/platform/shader_catalog.hpp	readability-redundant-inline-specifier	function 'shader_grid_defines' has inline specifier but is implicitly inlined
+1	src/platform/shader_catalog.hpp	readability-redundant-inline-specifier	function 'shader_uses_lcd1x_grid' has inline specifier but is implicitly inlined
+1	src/platform/shader_catalog.hpp	readability-redundant-inline-specifier	function 'shader_uses_target_size' has inline specifier but is implicitly inlined
+1	src/platform/shader_catalog.hpp	readability-redundant-inline-specifier	function 'shader_uses_zfast_grid' has inline specifier but is implicitly inlined
+1	src/platform/system_controls.hpp	performance-inefficient-vector-operation	'push_back' is called inside a loop; consider pre-allocating the container capacity before the loop
+1	src/runtime/common.hpp	bugprone-inc-dec-in-conditions	incrementing and referencing a variable in a complex condition can cause unintended side-effects due to C++'s order of evaluation, consider moving the modification outside of the condition to avoid misunderstandings
+1	src/runtime/common.hpp	bugprone-misplaced-widening-cast	either cast from 'int' to 'size_t' (aka 'unsigned long') is ineffective, or there is loss of precision before the conversion
+2	src/runtime/common.hpp	performance-inefficient-string-concatenation	string concatenation results in allocation of unnecessary temporary strings; consider using 'operator+=' or 'string::append()' instead
+1	src/runtime/common.hpp	performance-inefficient-vector-operation	'push_back' is called inside a loop; consider pre-allocating the container capacity before the loop
+1	src/runtime/common.hpp	readability-redundant-casting	redundant explicit casting to the same type 'long long' as the sub-expression, remove this casting
+1	src/runtime/helpers.hpp	performance-inefficient-string-concatenation	string concatenation results in allocation of unnecessary temporary strings; consider using 'operator+=' or 'string::append()' instead
+2	src/runtime/helpers.hpp	performance-inefficient-vector-operation	'push_back' is called inside a loop; consider pre-allocating the container capacity before the loop
+1	src/runtime/helpers_device.hpp	readability-redundant-nested-if	nested 'if' statements can be merged together
+1	src/runtime/helpers_files.hpp	bugprone-inc-dec-in-conditions	decrementing and referencing a variable in a complex condition can cause unintended side-effects due to C++'s order of evaluation, consider moving the modification outside of the condition to avoid misunderstandings
+1	src/runtime/helpers_files.hpp	bugprone-throwing-static-initialization	initialization of 'ILLEGAL' with static storage duration may throw an exception that cannot be caught
+1	src/runtime/helpers_files.hpp	bugprone-throwing-static-initialization	initialization of 'SAVE_SUFFIXES' with static storage duration may throw an exception that cannot be caught
+1	src/runtime/helpers_files.hpp	bugprone-throwing-static-initialization	initialization of 'TEXTS' with static storage duration may throw an exception that cannot be caught
+2	src/runtime/helpers_files.hpp	performance-inefficient-string-concatenation	string concatenation results in allocation of unnecessary temporary strings; consider using 'operator+=' or 'string::append()' instead
+1	src/runtime/helpers_files.hpp	performance-inefficient-vector-operation	'emplace_back' is called inside a loop; consider pre-allocating the container capacity before the loop
+1	src/runtime/helpers_files.hpp	performance-use-std-move	'step' could be moved here
+1	src/runtime/helpers_files.hpp	readability-redundant-lambda-parameter-list	redundant empty parameter list in lambda expression
+1	src/runtime/helpers_microphone.hpp	performance-for-range-copy	loop variable is copied but only used as const reference; consider making it a const reference
+1	src/runtime/helpers_microphone.hpp	performance-inefficient-string-concatenation	string concatenation results in allocation of unnecessary temporary strings; consider using 'operator+=' or 'string::append()' instead
+1	src/runtime/helpers_microphone.hpp	readability-redundant-lambda-parameter-list	redundant empty parameter list in lambda expression
+1	src/runtime/helpers_system.hpp	bugprone-derived-method-shadowing-base-method	'rgds::run::helpers::system::Hardware::change' shadows method with the same name in class 'Hardware'
+1	src/runtime/helpers_system.hpp	bugprone-optional-value-conversion	conversion from 'std::optional<std::string>' into 'std::string' and back into 'std::optional<std::string>', remove potentially error-prone optional dereference
+1	src/runtime/helpers_system.hpp	bugprone-throwing-static-initialization	initialization of 'RGDS_OS_POWER' with static storage duration may throw an exception that cannot be caught
+1	src/runtime/helpers_system.hpp	bugprone-throwing-static-initialization	initialization of 'SLEEP_HOOK' with static storage duration may throw an exception that cannot be caught
+1	src/runtime/helpers_system.hpp	performance-use-std-move	'irqs' could be moved here
+1	src/runtime/launch_impl.hpp	bugprone-std-exception-baseclass	throwing an exception whose type 'Interrupted' is not derived from 'std::exception'
+1	src/runtime/launch_impl.hpp	performance-inefficient-vector-operation	'push_back' is called inside a loop; consider pre-allocating the container capacity before the loop
+1	src/runtime/launch_impl.hpp	performance-unnecessary-value-param	the parameter 'core' of type 'std::string' (aka 'basic_string<char>') is copied for each invocation but only used as a const reference; consider making it a const reference
+1	src/runtime/launch_impl.hpp	performance-use-std-move	'chosen' could be moved here
+1	src/runtime/launch_parts.hpp	bugprone-throwing-static-initialization	initialization of 'TANUKI' with static storage duration may throw an exception that cannot be caught
+1	src/runtime/launch_parts.hpp	performance-inefficient-vector-operation	'push_back' is called inside a loop; consider pre-allocating the container capacity before the loop
+1	src/runtime/launch_parts.hpp	performance-unnecessary-value-param	the parameter 'files' of type 'std::vector<fs::path>' is copied for each invocation but only used as a const reference; consider making it a const reference
+1	src/runtime/launch_parts.hpp	performance-unnecessary-value-param	the parameter 'state' of type 'std::shared_ptr<Shared>' is copied for each invocation but only used as a const reference; consider making it a const reference
+1	src/runtime/launch_parts.hpp	performance-use-std-move	'e' could be moved here
+1	src/runtime/launch_ports.hpp	bugprone-throwing-static-initialization	initialization of 'CREATE_LEASE' with static storage duration may throw an exception that cannot be caught
+1	src/runtime/launch_ports.hpp	bugprone-throwing-static-initialization	initialization of 'GETCONNECTOR' with static storage duration may throw an exception that cannot be caught
+1	src/runtime/launch_ports.hpp	bugprone-throwing-static-initialization	initialization of 'GETENCODER' with static storage duration may throw an exception that cannot be caught
+1	src/runtime/launch_ports.hpp	bugprone-throwing-static-initialization	initialization of 'GETPLANE' with static storage duration may throw an exception that cannot be caught
+1	src/runtime/launch_ports.hpp	bugprone-throwing-static-initialization	initialization of 'GETPLANERESOURCES' with static storage duration may throw an exception that cannot be caught
+1	src/runtime/launch_ports.hpp	bugprone-throwing-static-initialization	initialization of 'GETPROPERTY' with static storage duration may throw an exception that cannot be caught
+1	src/runtime/launch_ports.hpp	bugprone-throwing-static-initialization	initialization of 'GETRESOURCES' with static storage duration may throw an exception that cannot be caught
+1	src/runtime/launch_ports.hpp	bugprone-throwing-static-initialization	initialization of 'OBJ_GETPROPERTIES' with static storage duration may throw an exception that cannot be caught
+1	src/runtime/launch_ports.hpp	bugprone-throwing-static-initialization	initialization of 'REVOKE_LEASE' with static storage duration may throw an exception that cannot be caught
+1	src/runtime/launch_ports.hpp	bugprone-unused-raii	object destroyed immediately after creation; did you mean to name the object?
+1	src/runtime/launch_ports.hpp	performance-faster-string-find,performance-prefer-single-char-overloads	'operator+=' called with a string literal consisting of a single character; consider using the more efficient overload accepting a character
+1	src/runtime/launch_ports.hpp	performance-for-range-copy	loop variable is copied but only used as const reference; consider making it a const reference
+1	src/runtime/launch_ports.hpp	performance-use-std-move	'target' could be moved here
+2	src/runtime/launch_util.hpp	bugprone-misplaced-widening-cast	either cast from 'int' to 'size_t' (aka 'unsigned long') is ineffective, or there is loss of precision before the conversion
+1	src/runtime/media.hpp	performance-inefficient-vector-operation	'push_back' is called inside a loop; consider pre-allocating the container capacity before the loop
+1	src/runtime/media.hpp	performance-use-std-move	'folders' could be moved here
+1	src/runtime/nearby.hpp	bugprone-optional-value-conversion	conversion from 'std::optional<std::string>' into 'std::string' and back into 'std::optional<std::string>', remove potentially error-prone optional dereference
+1	src/runtime/nearby.hpp	bugprone-throwing-static-initialization	initialization of 'DOING' with static storage duration may throw an exception that cannot be caught
+2	src/runtime/nearby.hpp	bugprone-throwing-static-initialization	initialization of 'MAGIC' with static storage duration may throw an exception that cannot be caught
+1	src/runtime/nearby.hpp	bugprone-throwing-static-initialization	initialization of 'PLAY_OPS' with static storage duration may throw an exception that cannot be caught
+1	src/runtime/nearby.hpp	bugprone-unhandled-code-paths	potential uncovered code path; add a default label
+2	src/runtime/nearby.hpp	performance-inefficient-vector-operation	'push_back' is called inside a loop; consider pre-allocating the container capacity before the loop
+1	src/runtime/nearby.hpp	performance-unnecessary-value-param	the parameter 'name_' of type 'std::optional<std::string>' (aka 'std::optional<basic_string<char>>') is copied for each invocation but only used as a const reference; consider making it a const reference
+1	src/runtime/nearby.hpp	performance-use-std-move	'name_' could be moved here
+1	src/runtime/nearby.hpp	readability-redundant-nested-if	nested 'if' statements can be merged together
+1	src/runtime/nearby_crypto.hpp	bugprone-assignment-in-selection-statement	assignment within operand of a logical operator may indicate programmer error
+1	src/runtime/nearby_crypto.hpp	bugprone-misplaced-widening-cast	either cast from 'int' to 'size_t' (aka 'unsigned long') is ineffective, or there is loss of precision before the conversion
+1	src/runtime/plan_impl.hpp	bugprone-throwing-static-initialization	initialization of 'DS_LANGUAGES' with static storage duration may throw an exception that cannot be caught
+1	src/runtime/plan_impl.hpp	bugprone-throwing-static-initialization	initialization of 'INTEGER_SCALES' with static storage duration may throw an exception that cannot be caught
+1	src/runtime/plan_impl.hpp	bugprone-throwing-static-initialization	initialization of 'RGDS_OS_PAD' with static storage duration may throw an exception that cannot be caught
+1	src/runtime/plan_impl.hpp	bugprone-throwing-static-initialization	initialization of 'RGDS_OS_PANVK' with static storage duration may throw an exception that cannot be caught
+1	src/runtime/plan_impl.hpp	bugprone-throwing-static-initialization	initialization of 'STOCK_PAD' with static storage duration may throw an exception that cannot be caught
+11	src/runtime/plan_impl.hpp	performance-for-range-copy	loop variable is copied but only used as const reference; consider making it a const reference
+1	src/runtime/plan_impl.hpp	performance-unnecessary-copy-initialization	local copy 'code' of the variable 'raw' of type 'std::string' (aka 'basic_string<char>') is never modified; consider avoiding the copy
+1	src/runtime/plan_impl.hpp	performance-use-std-move	'command' could be moved here
+2	src/runtime/plan_impl.hpp	readability-redundant-lambda-parameter-list	redundant empty parameter list in lambda expression
+2	src/runtime/plan_impl.hpp	readability-redundant-nested-if	nested 'if' statements can be merged together
+1	src/runtime/plan_options.hpp	bugprone-throwing-static-initialization	initialization of 'ARCADE_SETS' with static storage duration may throw an exception that cannot be caught
+1	src/runtime/plan_options.hpp	bugprone-throwing-static-initialization	initialization of 'CAPTURE_CONF' with static storage duration may throw an exception that cannot be caught
+1	src/runtime/plan_options.hpp	bugprone-throwing-static-initialization	initialization of 'CORRECTIONS' with static storage duration may throw an exception that cannot be caught
+1	src/runtime/plan_options.hpp	bugprone-throwing-static-initialization	initialization of 'DISK_EXTENSIONS' with static storage duration may throw an exception that cannot be caught
+1	src/runtime/plan_options.hpp	bugprone-throwing-static-initialization	initialization of 'DSI_SUFFIXES' with static storage duration may throw an exception that cannot be caught
+1	src/runtime/plan_options.hpp	bugprone-throwing-static-initialization	initialization of 'DS_CORE' with static storage duration may throw an exception that cannot be caught
+1	src/runtime/plan_options.hpp	bugprone-throwing-static-initialization	initialization of 'FITS' with static storage duration may throw an exception that cannot be caught
+1	src/runtime/plan_options.hpp	bugprone-throwing-static-initialization	initialization of 'GAME_TRIGGERS' with static storage duration may throw an exception that cannot be caught
+1	src/runtime/plan_options.hpp	bugprone-throwing-static-initialization	initialization of 'LIBRETRO_DIR' with static storage duration may throw an exception that cannot be caught
+1	src/runtime/plan_options.hpp	bugprone-throwing-static-initialization	initialization of 'LIBRETRO_SYSTEM_DIRS' with static storage duration may throw an exception that cannot be caught
+1	src/runtime/plan_options.hpp	bugprone-throwing-static-initialization	initialization of 'LOGICAL' with static storage duration may throw an exception that cannot be caught
+1	src/runtime/plan_options.hpp	bugprone-throwing-static-initialization	initialization of 'MGBA_SYSTEMS' with static storage duration may throw an exception that cannot be caught
+1	src/runtime/plan_options.hpp	bugprone-throwing-static-initialization	initialization of 'NEEDS_BIOS' with static storage duration may throw an exception that cannot be caught
+1	src/runtime/plan_options.hpp	bugprone-throwing-static-initialization	initialization of 'PALETTES' with static storage duration may throw an exception that cannot be caught
+1	src/runtime/plan_options.hpp	bugprone-throwing-static-initialization	initialization of 'PCECD_DISCS' with static storage duration may throw an exception that cannot be caught
+1	src/runtime/plan_options.hpp	bugprone-throwing-static-initialization	initialization of 'PLAY_CORE' with static storage duration may throw an exception that cannot be caught
+1	src/runtime/plan_options.hpp	bugprone-throwing-static-initialization	initialization of 'PORT_CORE' with static storage duration may throw an exception that cannot be caught
+1	src/runtime/plan_options.hpp	bugprone-throwing-static-initialization	initialization of 'RGDS_SCALES' with static storage duration may throw an exception that cannot be caught
+1	src/runtime/plan_options.hpp	bugprone-throwing-static-initialization	initialization of 'SECONDS' with static storage duration may throw an exception that cannot be caught
+1	src/runtime/plan_options.hpp	bugprone-throwing-static-initialization	initialization of 'SEGACD_DISCS' with static storage duration may throw an exception that cannot be caught
+1	src/runtime/plan_options.hpp	bugprone-throwing-static-initialization	initialization of 'STICK_KEYS' with static storage duration may throw an exception that cannot be caught
+1	src/runtime/plan_options.hpp	bugprone-throwing-static-initialization	initialization of 'SYSTEM_FILES' with static storage duration may throw an exception that cannot be caught
+1	src/runtime/plan_options.hpp	bugprone-throwing-static-initialization	initialization of 'SYSTEM_SHADERS' with static storage duration may throw an exception that cannot be caught
+1	src/runtime/plan_options.hpp	misc-redundant-expression	'true' and 'false' expressions are equivalent
+1	src/runtime/plan_options.hpp	performance-for-range-copy	loop variable is copied but only used as const reference; consider making it a const reference
+1	src/runtime/plan_options.hpp	performance-inefficient-vector-operation	'push_back' is called inside a loop; consider pre-allocating the container capacity before the loop
+1	src/runtime/plan_options.hpp	performance-use-std-move	'merged' could be moved here
+1	src/runtime/plan_options.hpp	readability-redundant-lambda-parameter-list	redundant empty parameter list in lambda expression
+1	src/runtime/plan_ports.hpp	bugprone-throwing-static-initialization	initialization of 'ARMHF_INTERP' with static storage duration may throw an exception that cannot be caught
+1	src/runtime/plan_ports.hpp	bugprone-throwing-static-initialization	initialization of 'ARMHF_LOADER' with static storage duration may throw an exception that cannot be caught
+1	src/runtime/plan_ports.hpp	bugprone-throwing-static-initialization	initialization of 'ENTRY' with static storage duration may throw an exception that cannot be caught
+1	src/runtime/plan_ports.hpp	bugprone-throwing-static-initialization	initialization of 'MANIFEST' with static storage duration may throw an exception that cannot be caught
+1	src/runtime/plan_ports.hpp	bugprone-throwing-static-initialization	initialization of 'MARK' with static storage duration may throw an exception that cannot be caught
+2	src/runtime/plan_ports.hpp	performance-for-range-copy	loop variable is copied but only used as const reference; consider making it a const reference
+1	src/runtime/plan_util.hpp	performance-faster-string-find,performance-prefer-single-char-overloads	'operator+=' called with a string literal consisting of a single character; consider using the more efficient overload accepting a character
+1	src/runtime/plan_util.hpp	performance-inefficient-string-concatenation	string concatenation results in allocation of unnecessary temporary strings; consider using 'operator+=' or 'string::append()' instead
+1	src/runtime/plan_util.hpp	performance-inefficient-vector-operation	'push_back' is called inside a loop; consider pre-allocating the container capacity before the loop
+1	src/runtime/run_main.cpp	performance-inefficient-vector-operation	'push_back' is called inside a loop; consider pre-allocating the container capacity before the loop
+2	src/runtime/supervisor_hw.hpp	performance-inefficient-vector-operation	'push_back' is called inside a loop; consider pre-allocating the container capacity before the loop
+1	src/runtime/supervisor_hw.hpp	performance-use-std-move	'table' could be moved here
+1	src/runtime/supervisor_impl.hpp	bugprone-throwing-static-initialization	initialization of 'SAVE_NET_MESSAGE' with static storage duration may throw an exception that cannot be caught
+1	src/runtime/supervisor_impl.hpp	performance-for-range-copy	loop variable is copied but only used as const reference; consider making it a const reference
+1	src/runtime/supervisor_impl.hpp	performance-use-std-move	'target' could be moved here
+1	src/runtime/supervisor_impl.hpp	readability-redundant-access-specifiers	redundant access specifier has the same accessibility as the previous access specifier
+1	src/runtime/supervisor_impl.hpp	readability-redundant-nested-if	nested 'if' statements can be merged together
+1	src/runtime/supervisor_util.hpp	performance-inefficient-vector-operation	'push_back' is called inside a loop; consider pre-allocating the container capacity before the loop
+1	src/runtime/supervisor_vault.hpp	performance-use-std-move	'current' could be moved here
+1	src/runtime/supervisor_vault.hpp	performance-use-std-move	'keep' could be moved here
+2	src/runtime/supervisor_vault.hpp	performance-use-std-move	'row' could be moved here
+3	src/runtime/supervisor_vault.hpp	performance-use-std-move	'undo' could be moved here

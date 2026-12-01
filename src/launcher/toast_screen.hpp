@@ -7,22 +7,30 @@ namespace {
 // The four looks. Info takes the theme's accent so it belongs to whichever colour the player picked.
 Color toast_hue(toast::Severity severity, Color accent) {
     switch (severity) {
-    case toast::Severity::Success: return Color{38, 166, 91};
-    case toast::Severity::Warning: return Color{230, 145, 20};
-    case toast::Severity::Error: return Color{214, 58, 58};
-    default: return accent;
+    case toast::Severity::Success:
+        return Color{38, 166, 91};
+    case toast::Severity::Warning:
+        return Color{230, 145, 20};
+    case toast::Severity::Error:
+        return Color{214, 58, 58};
+    default:
+        return accent;
     }
 }
 } // namespace
 
 void App::toast(const std::string& source, toast::Severity severity, bool translate) {
-    if (source.empty()) return;
+    if (source.empty()) {
+        return;
+    }
     toasts.animations = preferences.animations;
     toasts.post(translate ? locale.text(source) : source, severity, s.GetTicks());
     dirty = true;
 }
 
-void App::toast(const std::string& source) { toast(source, toast::infer(source)); }
+void App::toast(const std::string& source) {
+    toast(source, toast::infer(source));
+}
 
 void App::notify(const std::string& source) {
     service_notice = source;
@@ -46,10 +54,16 @@ std::vector<std::string> App::toast_lines(const std::string& value, int pixels, 
         if (!line.empty() && measure(candidate) > width) {
             lines.push_back(line);
             line = piece.text;
-        } else line = candidate;
+        } else {
+            line = candidate;
+        }
     }
-    if (!line.empty()) lines.push_back(line);
-    if (int(lines.size()) > rows) lines.resize(size_t(rows)); // the last kept line ellipsises when drawn
+    if (!line.empty()) {
+        lines.push_back(line);
+    }
+    if (int(lines.size()) > rows) {
+        lines.resize(size_t(rows)); // the last kept line ellipsises when drawn
+    }
     return lines;
 }
 
@@ -67,7 +81,9 @@ void App::draw_toasts(SDL_Renderer* r, int y) {
     toasts.animations = preferences.animations;
     toasts.tick(now);
     toast_widths.clear();
-    if (toasts.empty()) return;
+    if (toasts.empty()) {
+        return;
+    }
     // Lay out each card's words first: its height sets where the ones under it go.
     const int text_room = toast_max_width - toast_pad * 2 - toast_badge - 14;
     std::vector<std::vector<std::string>> lines(toasts.cards.size());
@@ -75,7 +91,9 @@ void App::draw_toasts(SDL_Renderer* r, int y) {
         auto& card = toasts.cards[i];
         lines[i] = toast_lines(card.text, toast_text, text_room, 3);
         int widest = 0;
-        for (const auto& line : lines[i]) widest = std::max(widest, label_width(line, toast_text, false));
+        for (const auto& line : lines[i]) {
+            widest = std::max(widest, label_width(line, toast_text, false));
+        }
         toast_widths[card.id] = std::clamp(widest + toast_pad * 2 + toast_badge + 16, 240, toast_max_width);
         card.height = toast_pad * 2 + int(lines[i].size()) * toast_line + 4;
     }
@@ -95,21 +113,29 @@ void App::draw_toasts(SDL_Renderer* r, int y) {
         if (toasts.animations) {
             alpha = toast::enter_alpha(age);
             lift = -(card.height + toast_top + 18) * toast::enter_offset(age);
-            if (card.nudged) dx = toast::nudge_offset(now - card.nudged);
+            if (card.nudged) {
+                dx = toast::nudge_offset(now - card.nudged);
+            }
             if (card.left) {
                 const double k = toast::leave_progress(now - card.left);
                 alpha *= 1 - k;
                 lift -= 22 * k;
                 squeeze = k;
             }
-        } else if (card.left) continue;
-        if (alpha <= 0.01) continue;
+        } else if (card.left) {
+            continue;
+        }
+        if (alpha <= 0.01) {
+            continue;
+        }
         SDL_Rect box = toast_box(card, y);
         const int shrink = int(std::lround(box.w * .05 * squeeze));
         box.x += shrink / 2 + int(std::lround(dx));
         box.w -= shrink;
         box.y += int(std::lround(lift));
-        const auto a = [&](double value) { return int(std::lround(value * alpha)); };
+        const auto a = [&](double value) {
+            return int(std::lround(value * alpha));
+        };
         const Color hue = toast_hue(card.severity, accent);
 
         // A soft two-step shadow, a fine rim in the card's hue, then the body with a whisper of that hue in it.
@@ -136,8 +162,12 @@ void App::draw_toasts(SDL_Renderer* r, int y) {
         };
         switch (card.severity) {
         case toast::Severity::Success:
-            for (int i = 0; i <= 5; i++) dot(bx - 7 + i, by - 1 + i, 3, 3);
-            for (int i = 0; i <= 9; i++) dot(bx - 2 + i, by + 4 - i, 3, 3);
+            for (int i = 0; i <= 5; i++) {
+                dot(bx - 7 + i, by - 1 + i, 3, 3);
+            }
+            for (int i = 0; i <= 9; i++) {
+                dot(bx - 2 + i, by + 4 - i, 3, 3);
+            }
             break;
         case toast::Severity::Warning:
             dot(bx - 2, by - 9, 4, 12);
@@ -169,13 +199,17 @@ void App::draw_toasts(SDL_Renderer* r, int y) {
     s.SetRenderDrawBlendMode(r, o.game_menu ? SDL_BLENDMODE_BLEND : SDL_BLENDMODE_NONE);
 }
 
-bool App::toasts_animating(Uint32 now) const { return toasts.moving(now); }
+bool App::toasts_animating(Uint32 now) const {
+    return toasts.moving(now);
+}
 
 // A tap on a card sends it away; the rest of that touch goes nowhere else.
 bool App::toast_touch(int x, int y) {
     const Uint32 now = s.GetTicks();
     for (const auto& card : toasts.cards) {
-        if (card.left || !card.height) continue;
+        if (card.left || !card.height) {
+            continue;
+        }
         SDL_Rect box = toast_box(card, 0);
         box.x -= 6;
         box.y -= 6;
@@ -194,15 +228,23 @@ bool App::toast_touch(int x, int y) {
 // and the artwork service each write the reason to their status file. Tied to the finish, so the same error after
 // another try shows again. Called from poll_service once the files are read.
 void App::worker_finished_toast(Uint32 now) {
-    if (worker > 0 || worker_finished_at != now || worker_ok) return;
+    if (worker > 0 || worker_finished_at != now || worker_ok) {
+        return;
+    }
     std::string message;
     if (worker_action.rfind("device.", 0) == 0) {
-        if (worker_action == "device.info" || worker_action == "device.startup-info") return; // background refreshes
+        if (worker_action == "device.info" || worker_action == "device.startup-info") {
+            return; // background refreshes
+        }
         message = device_status["message"];
-    } else if (worker_action.rfind("achievements.", 0) == 0) message = achievements_status["message"];
-    else if (worker_action == "scrape" || worker_action == "login" || worker_action == "logout")
+    } else if (worker_action.rfind("achievements.", 0) == 0) {
+        message = achievements_status["message"];
+    } else if (worker_action == "scrape" || worker_action == "login" || worker_action == "logout") {
         message = service["message"];
-    if (message.empty()) message = "This request did not finish. Please try again.";
+    }
+    if (message.empty()) {
+        message = "This request did not finish. Please try again.";
+    }
     // A failed request is at least an error, unless its words ask for a step first ("Connect … first").
     toast(message,
           toast::infer(message) == toast::Severity::Warning ? toast::Severity::Warning : toast::Severity::Error);
@@ -214,9 +256,13 @@ void App::worker_finished_toast(Uint32 now) {
 void App::watch_notices() {
     auto fire = [&](std::string& seen, const std::string& signature, const std::string& text,
                     std::optional<toast::Severity> severity = std::nullopt) {
-        if (signature == seen) return;
+        if (signature == seen) {
+            return;
+        }
         seen = signature;
-        if (signature.empty() || text.empty() || !notice_seen.primed) return;
+        if (signature.empty() || text.empty() || !notice_seen.primed) {
+            return;
+        }
         toast(text, severity ? *severity : toast::infer(text));
     };
     // The launcher's own status line: "Settings saved", "Could not apply volume", a missing BIOS. Words still

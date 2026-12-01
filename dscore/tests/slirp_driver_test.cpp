@@ -29,13 +29,18 @@ void st16(u8* p, u16 v) {
   p[0] = static_cast<u8>(v >> 8);
   p[1] = static_cast<u8>(v);
 }
+
 void st32(u8* p, u32 v) {
   p[0] = static_cast<u8>(v >> 24);
   p[1] = static_cast<u8>(v >> 16);
   p[2] = static_cast<u8>(v >> 8);
   p[3] = static_cast<u8>(v);
 }
-u16 ld16(const u8* p) { return static_cast<u16>((p[0] << 8) | p[1]); }
+
+u16 ld16(const u8* p) {
+  return static_cast<u16>((p[0] << 8) | p[1]);
+}
+
 u32 ld32(const u8* p) {
   return (static_cast<u32>(p[0]) << 24) | (static_cast<u32>(p[1]) << 16) | (static_cast<u32>(p[2]) << 8) | p[3];
 }
@@ -45,9 +50,15 @@ u32 ld32(const u8* p) {
 // check a patched checksum without knowing how it was patched.
 u16 ones_sum(const u8* data, std::size_t len, u32 seed = 0) {
   u32 sum = seed;
-  for (std::size_t i = 0; i + 1 < len; i += 2) sum += ld16(&data[i]);
-  if (len & 1) sum += static_cast<u32>(data[len - 1]) << 8;
-  while (sum >> 16) sum = (sum & 0xFFFF) + (sum >> 16);
+  for (std::size_t i = 0; i + 1 < len; i += 2) {
+    sum += ld16(&data[i]);
+  }
+  if (len & 1) {
+    sum += static_cast<u32>(data[len - 1]) << 8;
+  }
+  while (sum >> 16) {
+    sum = (sum & 0xFFFF) + (sum >> 16);
+  }
   return static_cast<u16>(sum);
 }
 
@@ -60,7 +71,9 @@ bool udp_checksum_ok(const u8* ip) {
   const std::size_t ihl = static_cast<std::size_t>(ip[0] & 0xF) * 4;
   const u8* udp = ip + ihl;
   const std::size_t udp_len = ld16(&udp[4]);
-  if (ld16(&udp[6]) == 0) return true; // none was computed
+  if (ld16(&udp[6]) == 0) {
+    return true; // none was computed
+  }
   // The pseudo-header: source and destination addresses, the protocol, and
   // the UDP length. This is why a bare IP-header patch is not enough -- the
   // addresses are inside the UDP checksum too.
@@ -218,7 +231,9 @@ std::vector<u8> wait_frame(SlirpDriver& d, int tries = 200) {
   u8 buf[SlirpDriver::kMaxFrame];
   for (int i = 0; i < tries; ++i) {
     const int len = d.recv(buf);
-    if (len > 0) return std::vector<u8>(buf, buf + len);
+    if (len > 0) {
+      return std::vector<u8>(buf, buf + len);
+    }
     d.process();
   }
   return {};
@@ -305,14 +320,20 @@ void test_dhcp_lease() {
   bool saw_offer = false, saw_dns = false;
   for (std::size_t i = 240; i + 1 < offer.size() - (14 + 20 + 8);) {
     const u8 code = bp[i];
-    if (code == 255) break;
+    if (code == 255) {
+      break;
+    }
     if (code == 0) {
       ++i;
       continue;
     }
     const u8 olen = bp[i + 1];
-    if (code == 53 && olen == 1 && bp[i + 2] == 2) saw_offer = true;
-    if (code == 6 && olen >= 4 && ld32(&bp[i + 2]) == SlirpDriver::kVirtualDns) saw_dns = true;
+    if (code == 53 && olen == 1 && bp[i + 2] == 2) {
+      saw_offer = true;
+    }
+    if (code == 6 && olen >= 4 && ld32(&bp[i + 2]) == SlirpDriver::kVirtualDns) {
+      saw_dns = true;
+    }
     i += 2u + olen;
   }
   CHECK(saw_offer);

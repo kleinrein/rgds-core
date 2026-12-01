@@ -43,6 +43,7 @@ public:
     close();
     return open(win, w, h, d);
   }
+
   void close() override;
 
   // The frame's own size as the buffers' size, scaled onto the panel by the
@@ -51,12 +52,19 @@ public:
   // longer scales 512x384 up or 768x576 down into a 640x480 canvas). Reopens
   // when open; false (and the panel's size kept) where the plane cannot.
   bool set_source(int w, int h) override;
+
   int width() const override { return w_; }
+
   int height() const override { return h_; }
+
   int panel_width() const override { return pw_; }
+
   int panel_height() const override { return ph_; }
+
   int bufs() const override { return nbufs_; }
+
   void set_bufs(int n) { nbufs_ = n < 2 ? 2 : n > BUFS ? BUFS : n; }
+
   int current() const override { return cur_; }
 
   // Waits for a flip to retire only when no buffer is free; taken here
@@ -65,9 +73,13 @@ public:
   // different panels (one present lane each); the tier serialises them.
   u32* begin_frame() override;
   bool dmabuf_plane(int buf, DmabufPlane& out) const override;
+
   void set_gpu_writes(bool on) override { gpu_writes_ = on; }
+
   void set_drop_if_pending(bool on) override { drop_if_pending_ = on; }
+
   void set_present_tag(int tag) override { tag_ = tag; }
+
   void end_frame()
       override; // flip now, or queue behind (or drop at, see set_drop_if_pending) the pending flip; does not wait
   void flush() override; // wait until no flip is queued behind a pending one
@@ -90,6 +102,7 @@ private:
     u32 fb = 0;        // DRM framebuffer id
     bool busy = false; // on screen, flip pending, or queued
   };
+
   // Issue the page flip for bufs_[i], with the frame's tag; queued_at_ns:
   // when end_frame() queued the frame (0: flipped at once). False = driver error.
   bool flip(int i, int tag, u64 queued_at_ns);
@@ -119,10 +132,12 @@ private:
   bool atomic_ = false; // commits go through the atomic ioctl (needed to scale)
   u32 plane_ = 0, mode_blob_ = 0;
   u32 mode_[32] = {}; // the panel's mode (drmu::mode_modeinfo, 68 bytes fit) for the atomic modeset's blob
+
   struct Props {
     u32 fb_id = 0, plane_crtc_id = 0, src_x = 0, src_y = 0, src_w = 0, src_h = 0, crtc_x = 0, crtc_y = 0, crtc_w = 0,
         crtc_h = 0, mode_id = 0, active = 0, conn_crtc_id = 0;
   } props_;
+
   Buf bufs_[BUFS];
   int nbufs_ = DEFAULT_BUFS;
   bool gpu_writes_ = false;

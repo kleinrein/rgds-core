@@ -37,13 +37,16 @@ int forced_cores() {
   }();
   return n;
 }
+
 std::atomic<u32> g_configured_cores{0};
 
 #if defined(__linux__)
 // "0,3" or "0-3,6" -> mask. 0 when unreadable.
 u64 read_online_mask() {
   FILE* f = std::fopen("/sys/devices/system/cpu/online", "r");
-  if (!f) return 0;
+  if (!f) {
+    return 0;
+  }
   char buf[256];
   const size_t n = std::fread(buf, 1, sizeof buf - 1, f);
   std::fclose(f);
@@ -52,12 +55,20 @@ u64 read_online_mask() {
   for (char* p = buf; *p;) {
     char* end;
     const unsigned long lo = std::strtoul(p, &end, 10);
-    if (end == p) break;
+    if (end == p) {
+      break;
+    }
     unsigned long hi = lo;
-    if (*end == '-') hi = std::strtoul(end + 1, &end, 10);
-    for (unsigned long c = lo; c <= hi && c < MAX_CPUS; ++c) mask |= u64{1} << c;
+    if (*end == '-') {
+      hi = std::strtoul(end + 1, &end, 10);
+    }
+    for (unsigned long c = lo; c <= hi && c < MAX_CPUS; ++c) {
+      mask |= u64{1} << c;
+    }
     p = *end == ',' ? end + 1 : end;
-    if (*p == '\n') break;
+    if (*p == '\n') {
+      break;
+    }
   }
   return mask;
 }
@@ -66,13 +77,20 @@ u64 read_online_mask() {
 u64 read_affinity() {
   cpu_set_t set;
   CPU_ZERO(&set);
-  if (sched_getaffinity(0, sizeof set, &set) != 0) return ~u64{0};
+  if (sched_getaffinity(0, sizeof set, &set) != 0) {
+    return ~u64{0};
+  }
   u64 m = 0;
-  for (u32 c = 0; c < MAX_CPUS; ++c)
-    if (CPU_ISSET(c, &set)) m |= u64{1} << c;
+  for (u32 c = 0; c < MAX_CPUS; ++c) {
+    if (CPU_ISSET(c, &set)) {
+      m |= u64{1} << c;
+    }
+  }
   return m ? m : ~u64{0};
 }
+
 std::atomic<u64> g_startup_affinity{0};
+
 u64 startup_affinity() {
   u64 m = g_startup_affinity.load(std::memory_order_relaxed);
   if (!m) {
@@ -94,7 +112,9 @@ u64 usable_mask() {
     const u64 aff = startup_affinity();
     const u64 online = read_online_mask();
     m = online ? (online & aff) : aff;
-    if (!m) m = online ? online : 1;
+    if (!m) {
+      m = online ? online : 1;
+    }
     cached.store(m, std::memory_order_relaxed);
     read_at.store(now, std::memory_order_relaxed);
   }
@@ -104,14 +124,22 @@ u64 usable_mask() {
 
 } // namespace
 
-void set_host_cores(u32 n) { g_configured_cores.store(n, std::memory_order_relaxed); }
+void set_host_cores(u32 n) {
+  g_configured_cores.store(n, std::memory_order_relaxed);
+}
 
 u32 host_cores() {
-  if (forced_cores() > 0) return static_cast<u32>(forced_cores());
-  if (const u32 n = g_configured_cores.load(std::memory_order_relaxed)) return n;
+  if (forced_cores() > 0) {
+    return static_cast<u32>(forced_cores());
+  }
+  if (const u32 n = g_configured_cores.load(std::memory_order_relaxed)) {
+    return n;
+  }
 #if defined(__linux__)
   const u64 m = usable_mask();
-  if (m != ~u64{0}) return static_cast<u32>(__builtin_popcountll(m));
+  if (m != ~u64{0}) {
+    return static_cast<u32>(__builtin_popcountll(m));
+  }
 #endif
   const u32 hc = std::thread::hardware_concurrency();
   return hc ? hc : 4u;
@@ -132,7 +160,9 @@ std::mutex g_placed_m;
 std::vector<long> g_placed; // tids placed by role
 
 #if defined(__linux__)
-long current_tid() { return static_cast<long>(syscall(SYS_gettid)); }
+long current_tid() {
+  return static_cast<long>(syscall(SYS_gettid));
+}
 
 // The four cores the layout uses, in role order {aux, engine A pair, engine
 // B pair, emu}: the startup set's first four, lowest first (CPU0 takes the
@@ -140,20 +170,30 @@ long current_tid() { return static_cast<long>(syscall(SYS_gettid)); }
 u32 layout_cores(u32 out[4]) {
   const u64 m = startup_affinity();
   u32 n = 0;
-  for (u32 c = 0; c < MAX_CPUS && n < 4; ++c)
-    if (m & (u64{1} << c)) out[n++] = c;
+  for (u32 c = 0; c < MAX_CPUS && n < 4; ++c) {
+    if (m & (u64{1} << c)) {
+      out[n++] = c;
+    }
+  }
   return n;
 }
 
 u64 role_mask_default(ThreadRole role, u32 index) {
   u32 c[4];
-  if (layout_cores(c) < 4) return 0;
+  if (layout_cores(c) < 4) {
+    return 0;
+  }
   switch (role) {
-  case ThreadRole::Emu: return u64{1} << c[3];
-  case ThreadRole::EngineA: return u64{1} << c[1];
-  case ThreadRole::Line: return u64{1} << c[2];
-  case ThreadRole::Band: return u64{1} << (index == 0 ? c[1] : index == 1 ? c[2] : c[0]);
-  case ThreadRole::Aux: return u64{1} << c[0];
+  case ThreadRole::Emu:
+    return u64{1} << c[3];
+  case ThreadRole::EngineA:
+    return u64{1} << c[1];
+  case ThreadRole::Line:
+    return u64{1} << c[2];
+  case ThreadRole::Band:
+    return u64{1} << (index == 0 ? c[1] : index == 1 ? c[2] : c[0]);
+  case ThreadRole::Aux:
+    return u64{1} << c[0];
   }
   return 0;
 }
@@ -162,12 +202,16 @@ u64 role_mask_default(ThreadRole role, u32 index) {
 // ("0-1" for a range). "band" names every band. 0 if the role is not named.
 u64 role_mask_env(const char* key) {
   const char* e = std::getenv("DS_PIN");
-  if (!e) return 0;
+  if (!e) {
+    return 0;
+  }
   const size_t kl = std::strlen(key);
   for (const char* p = e; *p;) {
     const char* end = std::strchr(p, ',');
     const char* eq = std::strchr(p, '=');
-    if (!eq || (end && eq > end)) break;
+    if (!eq || (end && eq > end)) {
+      break;
+    }
     if (static_cast<size_t>(eq - p) == kl && !std::strncmp(p, key, kl)) {
       u64 m = 0;
       const char* q = eq + 1;
@@ -175,15 +219,24 @@ u64 role_mask_env(const char* key) {
         char* x;
         const long a = std::strtol(q, &x, 10);
         long b = a;
-        if (x == q) break;
-        if (*x == '-') b = std::strtol(x + 1, &x, 10);
-        for (long c = a; c <= b && c < static_cast<long>(MAX_CPUS); ++c)
-          if (c >= 0) m |= u64{1} << c;
+        if (x == q) {
+          break;
+        }
+        if (*x == '-') {
+          b = std::strtol(x + 1, &x, 10);
+        }
+        for (long c = a; c <= b && c < static_cast<long>(MAX_CPUS); ++c) {
+          if (c >= 0) {
+            m |= u64{1} << c;
+          }
+        }
         q = x;
       }
       return m;
     }
-    if (!end) break;
+    if (!end) {
+      break;
+    }
     p = end + 1;
   }
   return 0;
@@ -192,24 +245,44 @@ u64 role_mask_env(const char* key) {
 u64 role_mask(ThreadRole role, u32 index) {
   char key[16];
   switch (role) {
-  case ThreadRole::Emu: std::snprintf(key, sizeof key, "emu"); break;
-  case ThreadRole::EngineA: std::snprintf(key, sizeof key, "enginea"); break;
-  case ThreadRole::Line: std::snprintf(key, sizeof key, "line"); break;
-  case ThreadRole::Band: std::snprintf(key, sizeof key, "band%u", index); break;
-  case ThreadRole::Aux: std::snprintf(key, sizeof key, "aux"); break;
+  case ThreadRole::Emu:
+    std::snprintf(key, sizeof key, "emu");
+    break;
+  case ThreadRole::EngineA:
+    std::snprintf(key, sizeof key, "enginea");
+    break;
+  case ThreadRole::Line:
+    std::snprintf(key, sizeof key, "line");
+    break;
+  case ThreadRole::Band:
+    std::snprintf(key, sizeof key, "band%u", index);
+    break;
+  case ThreadRole::Aux:
+    std::snprintf(key, sizeof key, "aux");
+    break;
   }
-  if (const u64 m = role_mask_env(key)) return m;
-  if (role == ThreadRole::Band)
-    if (const u64 m = role_mask_env("band")) return m;
-  if (std::getenv("DS_PIN")) return 0; // an explicit layout names what it pins
+  if (const u64 m = role_mask_env(key)) {
+    return m;
+  }
+  if (role == ThreadRole::Band) {
+    if (const u64 m = role_mask_env("band")) {
+      return m;
+    }
+  }
+  if (std::getenv("DS_PIN")) {
+    return 0; // an explicit layout names what it pins
+  }
   return g_layout.load(std::memory_order_relaxed) ? role_mask_default(role, index) : 0;
 }
 
 bool set_tid_affinity(long tid, u64 m) {
   cpu_set_t set;
   CPU_ZERO(&set);
-  for (u32 c = 0; c < MAX_CPUS; ++c)
-    if (m & (u64{1} << c)) CPU_SET(c, &set);
+  for (u32 c = 0; c < MAX_CPUS; ++c) {
+    if (m & (u64{1} << c)) {
+      CPU_SET(c, &set);
+    }
+  }
   return sched_setaffinity(static_cast<pid_t>(tid), sizeof set, &set) == 0;
 }
 #endif
@@ -222,7 +295,10 @@ void set_thread_layout(bool on) {
 #endif
   g_layout.store(on, std::memory_order_relaxed);
 }
-bool thread_layout_on() { return g_layout.load(std::memory_order_relaxed) || std::getenv("DS_PIN"); }
+
+bool thread_layout_on() {
+  return g_layout.load(std::memory_order_relaxed) || std::getenv("DS_PIN");
+}
 
 #if defined(__linux__)
 namespace {
@@ -234,7 +310,9 @@ void latch_worker_sched() {
 #if defined(__linux__)
   sched_param sp{};
   const int pol = sched_getscheduler(0);
-  if (pol < 0 || sched_getparam(0, &sp) != 0) return;
+  if (pol < 0 || sched_getparam(0, &sp) != 0) {
+    return;
+  }
   g_worker_prio.store(sp.sched_priority, std::memory_order_relaxed);
   g_worker_policy.store(pol, std::memory_order_relaxed);
 #endif
@@ -247,7 +325,9 @@ void place_current_thread(ThreadRole role, u32 index) {
     std::lock_guard<std::mutex> lk(g_placed_m);
     g_placed.push_back(tid);
   }
-  if (const u64 m = role_mask(role, index)) set_tid_affinity(tid, m);
+  if (const u64 m = role_mask(role, index)) {
+    set_tid_affinity(tid, m);
+  }
   const int pol = g_worker_policy.load(std::memory_order_relaxed);
   if (pol == SCHED_RR || pol == SCHED_FIFO) {
     static const bool emu_other = std::getenv("DS_EMU_OTHER") != nullptr;
@@ -261,10 +341,12 @@ void place_current_thread(ThreadRole role, u32 index) {
     // Through pthread, not sched_setscheduler: glibc caches what
     // pthread_setschedparam last set, and pthread_getschedparam (the pacer's
     // spin saves and restores the policy with it) answers from that cache.
-    if (role != ThreadRole::Aux)
-      if (const int e = pthread_setschedparam(pthread_self(), want, &sp))
+    if (role != ThreadRole::Aux) {
+      if (const int e = pthread_setschedparam(pthread_self(), want, &sp)) {
         std::fprintf(stderr, "thread layout: scheduling policy %d/%d for role %d not set: %s\n", want,
                      sp.sched_priority, static_cast<int>(role), std::strerror(e));
+      }
+    }
   }
 #else
   (void)role;
@@ -275,18 +357,26 @@ void place_current_thread(ThreadRole role, u32 index) {
 void place_foreign_threads() {
 #if defined(__linux__)
   const u64 m = role_mask(ThreadRole::Aux, 0);
-  if (!m) return;
+  if (!m) {
+    return;
+  }
   DIR* d = opendir("/proc/self/task");
-  if (!d) return;
+  if (!d) {
+    return;
+  }
   std::vector<long> placed;
   {
     std::lock_guard<std::mutex> lk(g_placed_m);
     placed = g_placed;
   }
   while (dirent* e = readdir(d)) {
-    if (e->d_name[0] < '0' || e->d_name[0] > '9') continue;
+    if (e->d_name[0] < '0' || e->d_name[0] > '9') {
+      continue;
+    }
     const long tid = std::atol(e->d_name);
-    if (std::find(placed.begin(), placed.end(), tid) != placed.end()) continue;
+    if (std::find(placed.begin(), placed.end(), tid) != placed.end()) {
+      continue;
+    }
     set_tid_affinity(tid, m);
   }
   closedir(d);

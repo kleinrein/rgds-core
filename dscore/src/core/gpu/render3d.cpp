@@ -77,9 +77,13 @@ template <int dir> void Renderer3D::Interp<dir>::set_x(s32 xv) {
 }
 
 template <int dir> [[gnu::always_inline]] inline s32 Renderer3D::Interp<dir>::interpolate(s32 y0, s32 y1) const {
-  if (xdiff == 0 || y0 == y1) return y0;
+  if (xdiff == 0 || y0 == y1) {
+    return y0;
+  }
   if (!linear) {
-    if (y0 < y1) return y0 + static_cast<s32>((static_cast<s64>(y1 - y0) * yfactor) >> shift);
+    if (y0 < y1) {
+      return y0 + static_cast<s32>((static_cast<s64>(y1 - y0) * yfactor) >> shift);
+    }
     return y1 + static_cast<s32>((static_cast<s64>(y0 - y1) * ((1 << shift) - yfactor)) >> shift);
   }
   // d*f/xdiff via reciprocal (d<2^17, f<=xdiff<2^9 so product fits 32 bits);
@@ -89,16 +93,25 @@ template <int dir> [[gnu::always_inline]] inline s32 Renderer3D::Interp<dir>::in
   if (recip) {
     const u32 n = d * f;
     q = static_cast<u32>((static_cast<u64>(n) * recip) >> 32);
-    if (q * static_cast<u32>(xdiff) > n) --q;
-  } else if (xdiff == 1) q = d * f;
-  else q = static_cast<u32>(static_cast<s64>(d) * f / xdiff);
+    if (q * static_cast<u32>(xdiff) > n) {
+      --q;
+    }
+  } else if (xdiff == 1) {
+    q = d * f;
+  } else {
+    q = static_cast<u32>(static_cast<s64>(d) * f / xdiff);
+  }
   return (y0 < y1 ? y0 : y1) + static_cast<s32>(q);
 }
 
 template <int dir> s32 Renderer3D::Interp<dir>::interpolate_z(s32 z0, s32 z1) const {
-  if (xdiff == 0 || z0 == z1) return z0;
+  if (xdiff == 0 || z0 == z1) {
+    return z0;
+  }
   if (wbuffer) {
-    if (z0 < z1) return z0 + static_cast<s32>((static_cast<s64>(z1 - z0) * yfactor) >> shift);
+    if (z0 < z1) {
+      return z0 + static_cast<s32>((static_cast<s64>(z1 - z0) * yfactor) >> shift);
+    }
     return z1 + static_cast<s32>((static_cast<s64>(z0 - z1) * ((1 << shift) - yfactor)) >> shift);
   }
   // Z-buffering interpolates linearly with a reciprocal of the span.
@@ -160,29 +173,43 @@ s32 Renderer3D::Slope<side>::setup(s32 x0_, s32 x1_, s32 y0, s32 y1, s32 w0, s32
   }
   xlen = xmax + 1 - xmin;
   ylen = y1 - y0;
-  if (ylen == 0) increment = 0;
-  else if (ylen == xlen && xlen != 1) increment = 0x40000;
-  else {
+  if (ylen == 0) {
+    increment = 0;
+  } else if (ylen == xlen && xlen != 1) {
+    increment = 0x40000;
+  } else {
     const s32 yrecip = (1 << 18) / ylen;
     increment = (x1_ - x0_) * yrecip;
-    if (increment < 0) increment = -increment;
+    if (increment < 0) {
+      increment = -increment;
+    }
   }
   xmajor = increment > 0x40000;
   if (side) {
-    if (xmajor) dx = negative ? (0x20000 + 0x40000) : (increment - 0x20000);
-    else if (increment != 0) dx = negative ? 0x40000 : 0;
-    else dx = 0;
+    if (xmajor) {
+      dx = negative ? (0x20000 + 0x40000) : (increment - 0x20000);
+    } else if (increment != 0) {
+      dx = negative ? 0x40000 : 0;
+    } else {
+      dx = 0;
+    }
   } else {
-    if (xmajor) dx = negative ? ((increment - 0x20000) + 0x40000) : 0x20000;
-    else if (increment != 0) dx = negative ? 0x40000 : 0;
-    else dx = 0;
+    if (xmajor) {
+      dx = negative ? ((increment - 0x20000) + 0x40000) : 0x20000;
+    } else if (increment != 0) {
+      dx = negative ? 0x40000 : 0;
+    } else {
+      dx = 0;
+    }
   }
   dx += (y_ - y0) * increment;
   const s32 x = xval();
   const int interpoffset = (increment >= 0x40000) && (side ^ static_cast<int>(negative));
   interp.setup(y0 - interpoffset, y1 - interpoffset, w0, w1, wbuf);
   interp.set_x(y_);
-  if (xmajor) xcov_incr = (ylen << 10) / xlen;
+  if (xmajor) {
+    xcov_incr = (ylen << 10) / xlen;
+  }
   return x;
 }
 
@@ -196,8 +223,11 @@ template <int side> s32 Renderer3D::Slope<side>::step() {
 
 template <int side> s32 Renderer3D::Slope<side>::xval() const {
   s32 r = negative ? x0 - (dx >> 18) : x0 + (dx >> 18);
-  if (r < xmin) r = xmin;
-  else if (r > xmax) r = xmax;
+  if (r < xmin) {
+    r = xmin;
+  } else if (r > xmax) {
+    r = xmax;
+  }
   return r;
 }
 
@@ -209,17 +239,28 @@ template <bool swapped>
 void Renderer3D::Slope<side>::edge_params(bool aa, s32* length, s32* coverage) const {
   if (xmajor) {
     if (!swapped || side) {
-      if (side ^ static_cast<int>(negative)) *length = (dx >> 18) - ((dx - increment) >> 18);
-      else *length = ((dx + increment) >> 18) - (dx >> 18);
+      if (side ^ static_cast<int>(negative)) {
+        *length = (dx >> 18) - ((dx - increment) >> 18);
+      } else {
+        *length = ((dx + increment) >> 18) - (dx >> 18);
+      }
     }
     if (aa) {
       s32 startx = dx >> 18;
-      if (negative) startx = xlen - startx;
-      if (side) startx = startx - *length + 1;
+      if (negative) {
+        startx = xlen - startx;
+      }
+      if (side) {
+        startx = startx - *length + 1;
+      }
       const s32 startcov = (((startx << 10) + 0x1FF) * ylen) / xlen;
       *coverage = static_cast<s32>(0x80000000u) | ((startcov & 0x3FF) << 12) | (xcov_incr & 0x3FF);
-    } else *coverage = 0;
-    if (swapped) *length = 1;
+    } else {
+      *coverage = 0;
+    }
+    if (swapped) {
+      *length = 1;
+    }
     return;
   }
   *length = 1;
@@ -234,12 +275,18 @@ void Renderer3D::Slope<side>::edge_params(bool aa, s32* length, s32* coverage) c
   s32 cov = ((dx >> 9) + (increment >> 10)) >> 4;
   // Saturated (mid-line position spills into the next pixel): hardware treats this
   // pixel as fully covered.
-  if ((cov >> 5) != (dx >> 18)) cov = 31;
+  if ((cov >> 5) != (dx >> 18)) {
+    cov = 31;
+  }
   cov &= 0x1F;
   if (swapped) {
-    if (side ^ static_cast<int>(negative)) cov = 0x1F - cov;
+    if (side ^ static_cast<int>(negative)) {
+      cov = 0x1F - cov;
+    }
   } else {
-    if (!(side ^ static_cast<int>(negative))) cov = 0x1F - cov;
+    if (!(side ^ static_cast<int>(negative))) {
+      cov = 0x1F - cov;
+    }
   }
   *coverage = cov;
 }
@@ -254,17 +301,25 @@ void Renderer3D::Slope<side>::edge_params(bool aa, s32* length, s32* coverage) c
 struct Renderer3D::Pool {
   explicit Pool(u32 n) : start_(new std::condition_variable[n]) {
     threads_.reserve(n);
-    for (u32 i = 0; i < n; ++i) threads_.emplace_back([this, i] { loop(i); });
+    for (u32 i = 0; i < n; ++i) {
+      threads_.emplace_back([this, i] { loop(i); });
+    }
   }
+
   ~Pool() {
     {
       std::lock_guard<std::mutex> lk(m_);
       stop_ = true;
       generation_.fetch_add(1, std::memory_order_relaxed);
     }
-    for (u32 i = 0; i < workers(); ++i) start_[i].notify_one();
-    for (auto& t : threads_) t.join();
+    for (u32 i = 0; i < workers(); ++i) {
+      start_[i].notify_one();
+    }
+    for (auto& t : threads_) {
+      t.join();
+    }
   }
+
   u32 workers() const { return static_cast<u32>(threads_.size()); }
 
   // Hands bands to workers and returns; caller blocks per-band in sync_line
@@ -276,7 +331,9 @@ struct Renderer3D::Pool {
       std::lock_guard<std::mutex> lk(m_);
       // Cap to actual workers: a frame given fewer jobs than the pool holds
       // must not wake idle threads.
-      if (jobs > workers()) jobs = workers();
+      if (jobs > workers()) {
+        jobs = workers();
+      }
       job_ = &fn;
       jobs_ = jobs;
       remaining_.store(jobs, std::memory_order_relaxed);
@@ -285,20 +342,27 @@ struct Renderer3D::Pool {
       // next_bin_ reset must precede the generation bump, or a worker waking
       // on the new generation could see the old exhausted counter.
       next_bin_.store(0, std::memory_order_relaxed);
-      if (handoff::enabled) disp_ns_ = handoff::now_ns();
+      if (handoff::enabled) {
+        disp_ns_ = handoff::now_ns();
+      }
       gen = generation_.fetch_add(1, std::memory_order_acq_rel) + 1;
     }
-    for (u32 i = 0; i < jobs; ++i) start_[i].notify_one();
+    for (u32 i = 0; i < jobs; ++i) {
+      start_[i].notify_one();
+    }
     return gen;
   }
 
   // Next unclaimed bin (>= nbins once exhausted). Handed out in ascending Y,
   // matching the deadline order: band b is first read at display line bin_y_[b].
   u32 claim() { return next_bin_.fetch_add(1, std::memory_order_acq_rel); }
+
   u32 bins() const { return nbins_; }
 
   void mark_done(u32 bin) {
-    if (handoff::enabled) bin_done_ns_[bin].store(handoff::now_ns(), std::memory_order_relaxed);
+    if (handoff::enabled) {
+      bin_done_ns_[bin].store(handoff::now_ns(), std::memory_order_relaxed);
+    }
     {
       std::lock_guard<std::mutex> lk(m_);
       done_bits_.fetch_or(u64{1} << bin, std::memory_order_release);
@@ -312,9 +376,15 @@ struct Renderer3D::Pool {
   // done before the next dispatch -- without this check a wait for frame N
   // could hang on N+1's bits if N+1 has fewer bins.
   void wait_bits(u64 gen, u64 mask) {
-    if (!mask) return;
-    if (generation_.load(std::memory_order_acquire) != gen) return;
-    if ((done_bits_.load(std::memory_order_acquire) & mask) == mask) return;
+    if (!mask) {
+      return;
+    }
+    if (generation_.load(std::memory_order_acquire) != gen) {
+      return;
+    }
+    if ((done_bits_.load(std::memory_order_acquire) & mask) == mask) {
+      return;
+    }
     const u64 t0 = handoff::enabled ? handoff::now_ns() : 0;
     {
       std::unique_lock<std::mutex> lk(m_);
@@ -327,9 +397,12 @@ struct Renderer3D::Pool {
       const u64 t1 = handoff::now_ns();
       handoff::stats().wait[handoff::Band].add(t1 - t0);
       u64 done = 0;
-      for (u64 m = mask; m; m &= m - 1)
+      for (u64 m = mask; m; m &= m - 1) {
         done = std::max(done, bin_done_ns_[__builtin_ctzll(m)].load(std::memory_order_relaxed));
-      if (done > t0 && done <= t1) handoff::stats().back[handoff::Band].add(t1 - done);
+      }
+      if (done > t0 && done <= t1) {
+        handoff::stats().back[handoff::Band].add(t1 - done);
+      }
     }
   }
 
@@ -338,7 +411,9 @@ struct Renderer3D::Pool {
   // its worker still runs, before the caller may reassign job_ (a std::function
   // reference). Bin bits gate a display line; this gates the frame boundary.
   u64 wait_idle() {
-    if (remaining_.load(std::memory_order_acquire) == 0 && thieves_.load(std::memory_order_acquire) == 0) return 0;
+    if (remaining_.load(std::memory_order_acquire) == 0 && thieves_.load(std::memory_order_acquire) == 0) {
+      return 0;
+    }
     const u64 t0 = prof::now_ns();
     const u64 h0 = handoff::enabled ? handoff::now_ns() : 0;
     {
@@ -350,20 +425,28 @@ struct Renderer3D::Pool {
     if (handoff::enabled) {
       const u64 t1 = handoff::now_ns(), done = idle_ns_.load(std::memory_order_relaxed);
       handoff::stats().wait[handoff::Band].add(t1 - h0);
-      if (done > h0 && done <= t1) handoff::stats().back[handoff::Band].add(t1 - done);
+      if (done > h0 && done <= t1) {
+        handoff::stats().back[handoff::Band].add(t1 - done);
+      }
     }
     return prof::now_ns() - t0;
   }
+
   // A thief's claim: only if `gen` is still the dispatch in flight, atomically
   // with that check (dispatch resets the cursor under the lock), and counted
   // as in flight until thief_done so wait_idle covers it.
   u32 claim_if(u64 gen) {
     std::lock_guard<std::mutex> lk(m_);
-    if (generation_.load(std::memory_order_relaxed) != gen) return ~0u;
+    if (generation_.load(std::memory_order_relaxed) != gen) {
+      return ~0u;
+    }
     const u32 b = next_bin_.fetch_add(1, std::memory_order_acq_rel);
-    if (b < nbins_) thieves_.fetch_add(1, std::memory_order_acq_rel);
+    if (b < nbins_) {
+      thieves_.fetch_add(1, std::memory_order_acq_rel);
+    }
     return b;
   }
+
   void thief_done(u32 bin) {
     if (handoff::enabled) {
       const u64 t = handoff::now_ns();
@@ -377,9 +460,11 @@ struct Renderer3D::Pool {
     }
     done_.notify_all();
   }
+
   bool idle() const {
     return remaining_.load(std::memory_order_acquire) == 0 && thieves_.load(std::memory_order_acquire) == 0;
   }
+
   bool done(u64 gen, u64 mask) const {
     return generation_.load(std::memory_order_acquire) != gen ||
            (done_bits_.load(std::memory_order_acquire) & mask) == mask;
@@ -399,13 +484,21 @@ private:
       start_[index].wait(lk, [this, index, &seen] {
         return stop_ || (generation_.load(std::memory_order_relaxed) != seen && index < jobs_);
       });
-      if (stop_) return;
+      if (stop_) {
+        return;
+      }
       seen = generation_.load(std::memory_order_relaxed);
       const std::function<void(u32)>* fn = job_;
-      if (handoff::enabled) handoff::stats().wake_parked[handoff::Band].add(handoff::now_ns() - disp_ns_);
+      if (handoff::enabled) {
+        handoff::stats().wake_parked[handoff::Band].add(handoff::now_ns() - disp_ns_);
+      }
       lk.unlock();
-      if (fn) (*fn)(index);
-      if (handoff::enabled) idle_ns_.store(handoff::now_ns(), std::memory_order_relaxed);
+      if (fn) {
+        (*fn)(index);
+      }
+      if (handoff::enabled) {
+        idle_ns_.store(handoff::now_ns(), std::memory_order_relaxed);
+      }
       lk.lock();
       remaining_.fetch_sub(1, std::memory_order_release);
       done_.notify_all();
@@ -421,6 +514,7 @@ public:
         next_bin_.load(std::memory_order_relaxed), remaining_.load(std::memory_order_relaxed),
         (unsigned long long)done_bits_.load(std::memory_order_relaxed), stop_ ? 1 : 0);
   }
+
   std::vector<std::thread> threads_;
   std::mutex m_;
   std::unique_ptr<std::condition_variable[]> start_; // one per worker: a dispatch wakes only its jobs
@@ -443,6 +537,7 @@ Renderer3D::Renderer3D(NDS& nds) : nds_(nds) {
   out_dst_ = out_[0].data();
   reset();
 }
+
 Renderer3D::~Renderer3D() {
   if (gpu_job_) {
     {
@@ -450,12 +545,16 @@ Renderer3D::~Renderer3D() {
       gpu_job_->quit = true;
     }
     gpu_job_->cv.notify_all();
-    if (gpu_job_->thread.joinable()) gpu_job_->thread.join();
+    if (gpu_job_->thread.joinable()) {
+      gpu_job_->thread.join();
+    }
   }
 }
 
 void Renderer3D::gpu_job_start() {
-  if (gpu_job_) return;
+  if (gpu_job_) {
+    return;
+  }
   gpu_job_ = std::make_unique<GpuJob>();
   GpuJob* j = gpu_job_.get();
   j->thread = std::thread([this, j] {
@@ -463,7 +562,9 @@ void Renderer3D::gpu_job_start() {
     std::unique_lock<std::mutex> lk(j->m);
     for (;;) {
       j->cv.wait(lk, [j] { return j->pending || j->quit; });
-      if (j->quit) return;
+      if (j->quit) {
+        return;
+      }
       const u32 np = j->np, nv = j->nv, ntex = j->ntex;
       const vk::GpuFrame f = j->f;
       const u64 seq = j->seq;
@@ -479,6 +580,7 @@ void Renderer3D::gpu_job_start() {
     }
   });
 }
+
 void Renderer3D::gpu_job_post(u32 np, u32 nv, u32 ntex, const vk::GpuFrame& f) {
   GpuJob* j = gpu_job_.get();
   {
@@ -494,22 +596,31 @@ void Renderer3D::gpu_job_post(u32 np, u32 nv, u32 ntex, const vk::GpuFrame& f) {
 }
 
 const u32* Renderer3D::hires_for(const FrameRef& f) {
-  if (!f.gpu || !f.gpu_seq || !lean_) return nullptr;
+  if (!f.gpu || !f.gpu_seq || !lean_) {
+    return nullptr;
+  }
   GpuJob* j = gpu_job_.get();
-  if (!j) return nullptr;
+  if (!j) {
+    return nullptr;
+  }
   u64 generation = 0;
   {
     std::unique_lock<std::mutex> lk(j->m);
     j->cv.wait(lk, [&] { return j->seq_done >= f.gpu_seq || j->quit; });
     const GpuJob::Done& d = j->done[f.gpu_seq % 8];
-    if (d.seq != f.gpu_seq || !d.ok) return nullptr;
+    if (d.seq != f.gpu_seq || !d.ok) {
+      return nullptr;
+    }
     generation = d.generation;
   }
   return lean_->ready(generation);
 }
+
 bool Renderer3D::gpu_job_wait() {
   GpuJob* j = gpu_job_.get();
-  if (!j) return false;
+  if (!j) {
+    return false;
+  }
   std::unique_lock<std::mutex> lk(j->m);
   j->cv.wait(lk, [j] { return !j->pending; });
   return j->ok;
@@ -517,7 +628,9 @@ bool Renderer3D::gpu_job_wait() {
 
 void Renderer3D::reset() {
   gpu_job_wait();
-  if (lean_) lean_->wait_all();
+  if (lean_) {
+    lean_->wait_all();
+  }
   gpu_frame_ = false;
   native_deferred_ = false;
   native_derived_ = false;
@@ -534,7 +647,9 @@ void Renderer3D::reset() {
   out_dst_ = out_[0].data();
   pending_bands_ = 0;
   gen_ = 0;
-  for (auto& b : bands_) b->reset();
+  for (auto& b : bands_) {
+    b->reset();
+  }
 }
 
 u8 Renderer3D::tex8(u32 addr) const {
@@ -542,6 +657,7 @@ u8 Renderer3D::tex8(u32 addr) const {
   const u8* p = texv_->ptr[addr / VramView::BLOCK];
   return p ? p[addr & (VramView::BLOCK - 1)] : vm_->read8(*texv_, addr);
 }
+
 u16 Renderer3D::tex16(u32 addr) const {
   addr &= texv_->addr_mask();
   const u8* p = texv_->ptr[addr / VramView::BLOCK];
@@ -552,6 +668,7 @@ u16 Renderer3D::tex16(u32 addr) const {
   }
   return vm_->read16(*texv_, addr);
 }
+
 u16 Renderer3D::pal16(u32 addr) const {
   addr &= palv_->addr_mask();
   const u8* p = palv_->ptr[addr / VramView::BLOCK];
@@ -570,9 +687,12 @@ u16 Renderer3D::pal16(u32 addr) const {
 namespace {
 inline u32 c15_to_18(u16 c, u32 shift) {
   u32 v = (shift == 0 ? (c << 1) : (c >> shift)) & 0x3E;
-  if (v) ++v;
+  if (v) {
+    ++v;
+  }
   return v;
 }
+
 inline void rgb15_to_666(u16 c, u32& r, u32& g, u32& b) {
   r = c15_to_18(c, 0);
   g = c15_to_18(c, 4);
@@ -604,18 +724,30 @@ void Renderer3D::expand_toon() {
   s >>= 4;
   t >>= 4;
   if (sh.srep) {
-    if (sh.sflip && (s & width)) s = (width - 1) - (s & (width - 1));
-    else s &= width - 1;
+    if (sh.sflip && (s & width)) {
+      s = (width - 1) - (s & (width - 1));
+    } else {
+      s &= width - 1;
+    }
   } else {
-    if (s < 0) s = 0;
-    else if (s >= width) s = width - 1;
+    if (s < 0) {
+      s = 0;
+    } else if (s >= width) {
+      s = width - 1;
+    }
   }
   if (sh.trep) {
-    if (sh.tflip && (t & height)) t = (height - 1) - (t & (height - 1));
-    else t &= height - 1;
+    if (sh.tflip && (t & height)) {
+      t = (height - 1) - (t & (height - 1));
+    } else {
+      t &= height - 1;
+    }
   } else {
-    if (t < 0) t = 0;
-    else if (t >= height) t = height - 1;
+    if (t < 0) {
+      t = 0;
+    } else if (t >= height) {
+      t = height - 1;
+    }
   }
   const u32 texpal = sh.texpal, alpha0 = sh.alpha0;
   // Cached texels (from setup_shade) already hold decoded RGB555+alpha; reuse
@@ -662,7 +794,8 @@ void Renderer3D::expand_toon() {
       *alpha = (c & 0x8000) ? 31 : 0;
       return c;
     }
-    default: break;
+    default:
+      break;
     }
   }
   switch (sh.fmt) {
@@ -692,10 +825,15 @@ void Renderer3D::expand_toon() {
     addr += ((t & 0x3FC) * (width >> 2)) + (s & 0x3FC) + (t & 3);
     addr &= 0x7FFFF;
     u32 slot1 = 0x20000 + ((addr & 0x1FFFC) >> 1);
-    if (addr >= 0x40000) slot1 += 0x10000;
+    if (addr >= 0x40000) {
+      slot1 += 0x10000;
+    }
     u8 val;
-    if (addr >= 0x20000 && addr < 0x40000) val = 0; // texels can't live in slot 1
-    else val = tex8(addr) >> (2 * (s & 3));
+    if (addr >= 0x20000 && addr < 0x40000) {
+      val = 0; // texels can't live in slot 1
+    } else {
+      val = tex8(addr) >> (2 * (s & 3));
+    }
     const u16 palinfo = tex16(slot1);
     const u32 paloff = (palinfo & 0x3FFF) << 2;
     const u32 base = (texpal << 4) + paloff;
@@ -708,15 +846,25 @@ void Renderer3D::expand_toon() {
     };
     *alpha = 31;
     switch (val & 3) {
-    case 0: return pal16(base);
-    case 1: return pal16(base + 2);
+    case 0:
+      return pal16(base);
+    case 1:
+      return pal16(base + 2);
     case 2:
-      if ((palinfo >> 14) == 1) return mix(1, 1, 1);
-      if ((palinfo >> 14) == 3) return mix(5, 3, 3);
+      if ((palinfo >> 14) == 1) {
+        return mix(1, 1, 1);
+      }
+      if ((palinfo >> 14) == 3) {
+        return mix(5, 3, 3);
+      }
       return pal16(base + 4);
     default:
-      if ((palinfo >> 14) == 2) return pal16(base + 6);
-      if ((palinfo >> 14) == 3) return mix(3, 5, 3);
+      if ((palinfo >> 14) == 2) {
+        return pal16(base + 6);
+      }
+      if ((palinfo >> 14) == 3) {
+        return mix(3, 5, 3);
+      }
       *alpha = 0;
       return 0;
     }
@@ -731,7 +879,9 @@ void Renderer3D::expand_toon() {
     *alpha = (c & 0x8000) ? 31 : 0;
     return c;
   }
-  default: *alpha = 0; return 0;
+  default:
+    *alpha = 0;
+    return 0;
   }
 }
 
@@ -739,21 +889,31 @@ void Renderer3D::expand_toon() {
 // back-facing. mode 2/3: equal-depth tolerance, ±0x200 Z-buffered / ±0xFF W-buffered.
 template <int mode> [[gnu::always_inline]] inline bool Renderer3D::depth_pass(u32 addr, s32 z, u32 dstattr) const {
   const s32 dstz = static_cast<s32>(depth_[addr]);
-  if constexpr (mode == 0) return z < dstz;
-  else if constexpr (mode == 1) return (dstattr & 0x00400010) == 0x00000010 ? z <= dstz : z < dstz;
-  else if constexpr (mode == 2) return static_cast<u32>((dstz - z) + 0x200) <= 0x400;
-  else return static_cast<u32>((dstz - z) + 0xFF) <= 0x1FE;
+  if constexpr (mode == 0) {
+    return z < dstz;
+  } else if constexpr (mode == 1) {
+    return (dstattr & 0x00400010) == 0x00000010 ? z <= dstz : z < dstz;
+  } else if constexpr (mode == 2) {
+    return static_cast<u32>((dstz - z) + 0x200) <= 0x400;
+  } else {
+    return static_cast<u32>((dstz - z) + 0xFF) <= 0x1FE;
+  }
 }
+
 namespace {
 inline int pick_depth_mode(const Polygon& p) {
-  if (p.attr & (1 << 14)) return p.wbuffer ? 3 : 2;
+  if (p.attr & (1 << 14)) {
+    return p.wbuffer ? 3 : 2;
+  }
   return p.facing ? 1 : 0;
 }
 }
 
 [[gnu::always_inline]] inline u32 Renderer3D::alpha_blend(u32 dispcnt, u32 src, u32 dst, u32 alpha) {
   u32 dsta = dst >> 24;
-  if (dsta == 0) return src;
+  if (dsta == 0) {
+    return src;
+  }
   u32 r = src & 0x3F, g = (src >> 8) & 0x3F, b = (src >> 16) & 0x3F;
   if (dispcnt & (1 << 3)) {
     const u32 a1 = alpha + 1;
@@ -761,7 +921,9 @@ inline int pick_depth_mode(const Polygon& p) {
     g = ((g * a1) + (((dst >> 8) & 0x3F) * (32 - a1))) >> 5;
     b = ((b * a1) + (((dst >> 16) & 0x3F) * (32 - a1))) >> 5;
   }
-  if (alpha > dsta) dsta = alpha;
+  if (alpha > dsta) {
+    dsta = alpha;
+  }
   return r | (g << 8) | (b << 16) | (dsta << 24);
 }
 
@@ -820,11 +982,19 @@ template <bool textured>
     r += tr;
     g += tg;
     b += tb;
-    if (r > 63) r = 63;
-    if (g > 63) g = 63;
-    if (b > 63) b = 63;
+    if (r > 63) {
+      r = 63;
+    }
+    if (g > 63) {
+      g = 63;
+    }
+    if (b > 63) {
+      b = 63;
+    }
   }
-  if (sh.wireframe) a = 31;
+  if (sh.wireframe) {
+    a = 31;
+  }
   return r | (g << 8) | (b << 16) | (a << 24);
 }
 
@@ -834,12 +1004,22 @@ template <bool textured>
   if (shadow) {
     // Shadows skip pixels of their own polygon id, opaque or translucent.
     if (dstattr & (1u << 22)) {
-      if ((dstattr & 0x007F0000) == (attr & 0x007F0000)) return;
-    } else if ((dstattr & 0x3F000000) == (polyattr & 0x3F000000)) return;
-  } else if ((dstattr & 0x007F0000) == (attr & 0x007F0000)) return; // equal translucent ids don't blend
-  if (!(dstattr & (1u << 15))) attr &= ~(1u << 15);
+      if ((dstattr & 0x007F0000) == (attr & 0x007F0000)) {
+        return;
+      }
+    } else if ((dstattr & 0x3F000000) == (polyattr & 0x3F000000)) {
+      return;
+    }
+  } else if ((dstattr & 0x007F0000) == (attr & 0x007F0000)) {
+    return; // equal translucent ids don't blend
+  }
+  if (!(dstattr & (1u << 15))) {
+    attr &= ~(1u << 15);
+  }
   color = alpha_blend(dispcnt_, color, color_[addr], color >> 24);
-  if (z != 0xFFFFFFFFu) depth_[addr] = z;
+  if (z != 0xFFFFFFFFu) {
+    depth_[addr] = z;
+  }
   color_[addr] = color;
   attr_[addr] = attr;
 }
@@ -879,10 +1059,14 @@ void Renderer3D::setup_left_edge(Edge& e, s32 y) const {
     e.cur_vl = e.next_vl;
     if (p.facing) {
       e.next_vl = e.cur_vl + 1;
-      if (e.next_vl >= p.nverts) e.next_vl = 0;
+      if (e.next_vl >= p.nverts) {
+        e.next_vl = 0;
+      }
     } else {
       e.next_vl = e.cur_vl - 1;
-      if (static_cast<s32>(e.next_vl) < 0) e.next_vl = p.nverts - 1;
+      if (static_cast<s32>(e.next_vl) < 0) {
+        e.next_vl = p.nverts - 1;
+      }
     }
   }
   const Vertex &a = gx_->vertex(p.vtx[e.cur_vl]), &b = gx_->vertex(p.vtx[e.next_vl]);
@@ -896,10 +1080,14 @@ void Renderer3D::setup_right_edge(Edge& e, s32 y) const {
     e.cur_vr = e.next_vr;
     if (p.facing) {
       e.next_vr = e.cur_vr - 1;
-      if (static_cast<s32>(e.next_vr) < 0) e.next_vr = p.nverts - 1;
+      if (static_cast<s32>(e.next_vr) < 0) {
+        e.next_vr = p.nverts - 1;
+      }
     } else {
       e.next_vr = e.cur_vr + 1;
-      if (e.next_vr >= p.nverts) e.next_vr = 0;
+      if (e.next_vr >= p.nverts) {
+        e.next_vr = 0;
+      }
     }
   }
   const Vertex &a = gx_->vertex(p.vtx[e.cur_vr]), &b = gx_->vertex(p.vtx[e.next_vr]);
@@ -918,22 +1106,34 @@ void Renderer3D::rewind_edge(Edge& e) {
   e.cur_vr = vtop;
   if (p.facing) {
     e.next_vl = e.cur_vl + 1;
-    if (e.next_vl >= n) e.next_vl = 0;
+    if (e.next_vl >= n) {
+      e.next_vl = 0;
+    }
     e.next_vr = e.cur_vr - 1;
-    if (static_cast<s32>(e.next_vr) < 0) e.next_vr = n - 1;
+    if (static_cast<s32>(e.next_vr) < 0) {
+      e.next_vr = n - 1;
+    }
   } else {
     e.next_vl = e.cur_vl - 1;
-    if (static_cast<s32>(e.next_vl) < 0) e.next_vl = n - 1;
+    if (static_cast<s32>(e.next_vl) < 0) {
+      e.next_vl = n - 1;
+    }
     e.next_vr = e.cur_vr + 1;
-    if (e.next_vr >= n) e.next_vr = 0;
+    if (e.next_vr >= n) {
+      e.next_vr = 0;
+    }
   }
   if (p.ybot == p.ytop) {
     // Flat polygon: a single span from the leftmost to the rightmost vertex.
     vtop = 0;
     vbot = 0;
     for (u32 i : {1u, n - 1}) {
-      if (gx_->vertex(p.vtx[i]).sx < gx_->vertex(p.vtx[vtop]).sx) vtop = i;
-      if (gx_->vertex(p.vtx[i]).sx > gx_->vertex(p.vtx[vbot]).sx) vbot = i;
+      if (gx_->vertex(p.vtx[i]).sx < gx_->vertex(p.vtx[vtop]).sx) {
+        vtop = i;
+      }
+      if (gx_->vertex(p.vtx[i]).sx > gx_->vertex(p.vtx[vbot]).sx) {
+        vbot = i;
+      }
     }
     e.cur_vl = vtop;
     e.next_vl = vtop;
@@ -957,22 +1157,34 @@ void Renderer3D::setup_polygon(Edge& e, const Polygon& p) {
   e.cur_vr = vtop;
   if (p.facing) {
     e.next_vl = e.cur_vl + 1;
-    if (e.next_vl >= n) e.next_vl = 0;
+    if (e.next_vl >= n) {
+      e.next_vl = 0;
+    }
     e.next_vr = e.cur_vr - 1;
-    if (static_cast<s32>(e.next_vr) < 0) e.next_vr = n - 1;
+    if (static_cast<s32>(e.next_vr) < 0) {
+      e.next_vr = n - 1;
+    }
   } else {
     e.next_vl = e.cur_vl - 1;
-    if (static_cast<s32>(e.next_vl) < 0) e.next_vl = n - 1;
+    if (static_cast<s32>(e.next_vl) < 0) {
+      e.next_vl = n - 1;
+    }
     e.next_vr = e.cur_vr + 1;
-    if (e.next_vr >= n) e.next_vr = 0;
+    if (e.next_vr >= n) {
+      e.next_vr = 0;
+    }
   }
   if (p.ybot == p.ytop) {
     // Flat polygon: a single span from the leftmost to the rightmost vertex.
     vtop = 0;
     vbot = 0;
     for (u32 i : {1u, n - 1}) {
-      if (gx_->vertex(p.vtx[i]).sx < gx_->vertex(p.vtx[vtop]).sx) vtop = i;
-      if (gx_->vertex(p.vtx[i]).sx > gx_->vertex(p.vtx[vbot]).sx) vbot = i;
+      if (gx_->vertex(p.vtx[i]).sx < gx_->vertex(p.vtx[vtop]).sx) {
+        vtop = i;
+      }
+      if (gx_->vertex(p.vtx[i]).sx > gx_->vertex(p.vtx[vbot]).sx) {
+        vbot = i;
+      }
     }
     e.cur_vl = vtop;
     e.next_vl = vtop;
@@ -1023,11 +1235,19 @@ bool Renderer3D::span_stage(SpanBuf& sb, s32 xstart, s32 xend, s32 xa, s32 xb, s
   const bool linear = (wl == wr) && !(wl & 0x7F) && !(wr & 0x7F);
   const bool use_factor = xdiff != 0 && (!linear || (wbuffer && zl != zr));
 #endif
-  if (use_factor) kern::active::span_factor(xv0, n, xdiff, wl, wl, wr, sb.fac + off);
-  if (xdiff == 0 || zl == zr) kern::active::span_z_const(zl, n, sb.z + off);
-  else if (wbuffer) kern::active::span_attr_persp(zl, zr, sb.fac + off, n, sb.z + off, fac_bound(xdiff, wl, wr));
-  else kern::active::span_z_linear(zl, zr, xv0, n, xdiff, (1 << 22) / xdiff, sb.z + off);
-  if (with_attrs) span_attrs(sb, xstart, xend, xa, xb, wl, wr, al, ar, false, false, use_factor);
+  if (use_factor) {
+    kern::active::span_factor(xv0, n, xdiff, wl, wl, wr, sb.fac + off);
+  }
+  if (xdiff == 0 || zl == zr) {
+    kern::active::span_z_const(zl, n, sb.z + off);
+  } else if (wbuffer) {
+    kern::active::span_attr_persp(zl, zr, sb.fac + off, n, sb.z + off, fac_bound(xdiff, wl, wr));
+  } else {
+    kern::active::span_z_linear(zl, zr, xv0, n, xdiff, (1 << 22) / xdiff, sb.z + off);
+  }
+  if (with_attrs) {
+    span_attrs(sb, xstart, xend, xa, xb, wl, wr, al, ar, false, false, use_factor);
+  }
   return use_factor;
 }
 
@@ -1051,6 +1271,7 @@ namespace {
   std::memset(vb, static_cast<u8>((static_cast<u32>(a[2]) >> 3) & 0xFF), fill);
 #endif
 }
+
 [[gnu::always_inline]] inline void fill_st_const(s16* sc, s16* tc, u32 n, const s32* a) {
 #if DSPERATE_NEON
   const int16x8_t s = vdupq_n_s16(static_cast<s16>(a[3])), t = vdupq_n_s16(static_cast<s16>(a[4]));
@@ -1108,7 +1329,9 @@ void Renderer3D::span_attrs(SpanBuf& sb, s32 xstart, s32 xend, s32 ca, s32 cb, s
   const bool linear = (wl == wr) && !(wl & 0x7F) && !(wr & 0x7F);
   if (xdiff != 0 && !linear) {
 #if defined(__arm__)
-    if (!fac_ready) kern::active::span_factor(xv0, n, xdiff, wl, wl, wr, sb.fac + off);
+    if (!fac_ready) {
+      kern::active::span_factor(xv0, n, xdiff, wl, wl, wr, sb.fac + off);
+    }
 #else
     (void)fac_ready; // span_stage staged it (ARMv7 alone defers it to here)
 #endif
@@ -1156,19 +1379,27 @@ void Renderer3D::render_shadow_mask_line(Edge& e, s32 y) {
 
   const u32 srow = static_cast<u32>((y + 1) & (RING - 1));
   u8* const shadow_stencil = &stencil_[256 * srow];
-  if (!prev_shadow_mask_[srow]) std::memset(shadow_stencil, 0, 256);
+  if (!prev_shadow_mask_[srow]) {
+    std::memset(shadow_stencil, 0, 256);
+  }
   prev_shadow_mask_[srow] = true;
 
   if (p.ytop != p.ybot) {
-    if (y >= gx_->vertex(p.vtx[e.next_vl]).sy && e.cur_vl != p.vbot) setup_left_edge(e, y);
-    if (y >= gx_->vertex(p.vtx[e.next_vr]).sy && e.cur_vr != p.vbot) setup_right_edge(e, y);
+    if (y >= gx_->vertex(p.vtx[e.next_vl]).sy && e.cur_vl != p.vbot) {
+      setup_left_edge(e, y);
+    }
+    if (y >= gx_->vertex(p.vtx[e.next_vr]).sy && e.cur_vr != p.vbot) {
+      setup_right_edge(e, y);
+    }
   }
   s32 xstart = e.xl, xend = e.xr;
   s32 wl = e.left.interp.interpolate(p.w[e.cur_vl], p.w[e.next_vl]);
   s32 wr = e.right.interp.interpolate(p.w[e.cur_vr], p.w[e.next_vr]);
   s32 zl = e.left.interp.interpolate_z(p.z[e.cur_vl], p.z[e.next_vl]);
   s32 zr = e.right.interp.interpolate_z(p.z[e.cur_vr], p.z[e.next_vr]);
-  if (e.right.increment == 0 && (e.left.increment != 0 || xstart != xend) && xend != 0) --xend;
+  if (e.right.increment == 0 && (e.left.increment != 0 || xstart != xend) && xend != 0) {
+    --xend;
+  }
 
   bool l_fill, r_fill;
   s32 l_len, r_len, l_cov, r_cov;
@@ -1203,7 +1434,9 @@ void Renderer3D::render_shadow_mask_line(Edge& e, s32 y) {
     }
   }
 
-  if (wireframe) polyalpha = 31;
+  if (wireframe) {
+    polyalpha = 31;
+  }
   if (polyalpha <= rs_->alpha_ref) {
     e.xl = e.left.step();
     e.xr = e.right.step();
@@ -1211,13 +1444,20 @@ void Renderer3D::render_shadow_mask_line(Edge& e, s32 y) {
   }
 
   int yedge = 0;
-  if (y == p.ytop) yedge = 0x4;
-  else if (y == p.ybot - 1) yedge = 0x8;
+  if (y == p.ytop) {
+    yedge = 0x4;
+  } else if (y == p.ybot - 1) {
+    yedge = 0x8;
+  }
   s32 x = xstart;
-  if (x < 0) x = 0;
+  if (x < 0) {
+    x = 0;
+  }
   const s32 xa = x, xb = std::min(xend + 1, 256);
   SpanBuf sb;
-  if (xb > xa) span_stage(sb, xstart, xend, xa, xb, wl, wr, zl, zr, p.wbuffer, nullptr, nullptr, false, 0);
+  if (xb > xa) {
+    span_stage(sb, xstart, xend, xa, xb, wl, wr, zl, zr, p.wbuffer, nullptr, nullptr, false, 0);
+  }
   const int mode = pick_depth_mode(p);
 
   // Set stencil bits where the depth test fails; draw nothing. Bit 2 (the
@@ -1232,27 +1472,43 @@ void Renderer3D::render_shadow_mask_line(Edge& e, s32 y) {
       const u32 dstattr = attr_[addr];
       auto fails = [&](u32 a, u32 da) {
         switch (mode) {
-        case 0: return !depth_pass<0>(a, z, da);
-        case 1: return !depth_pass<1>(a, z, da);
-        case 2: return !depth_pass<2>(a, z, da);
-        default: return !depth_pass<3>(a, z, da);
+        case 0:
+          return !depth_pass<0>(a, z, da);
+        case 1:
+          return !depth_pass<1>(a, z, da);
+        case 2:
+          return !depth_pass<2>(a, z, da);
+        default:
+          return !depth_pass<3>(a, z, da);
         }
       };
-      if (fails(addr, dstattr)) shadow_stencil[x] = 1;
+      if (fails(addr, dstattr)) {
+        shadow_stencil[x] = 1;
+      }
       if (under && (dstattr & 0xF)) {
         addr += RSIZE;
-        if (fails(addr, attr_[addr])) shadow_stencil[x] |= 2;
+        if (fails(addr, attr_[addr])) {
+          shadow_stencil[x] |= 2;
+        }
       }
     }
   };
   s32 xlimit = std::min({xstart + l_len, xend + 1, 256});
-  if (!l_fill) x = xlimit;
-  else stencil_span(xlimit);
+  if (!l_fill) {
+    x = xlimit;
+  } else {
+    stencil_span(xlimit);
+  }
   xlimit = std::min({xend - r_len + 1, xend + 1, 256});
-  if (wireframe && !yedge) x = std::max(x, xlimit);
-  else stencil_span(xlimit);
+  if (wireframe && !yedge) {
+    x = std::max(x, xlimit);
+  } else {
+    stencil_span(xlimit);
+  }
   xlimit = std::min(xend + 1, 256);
-  if (r_fill) stencil_span(xlimit);
+  if (r_fill) {
+    stencil_span(xlimit);
+  }
 
   e.xl = e.left.step();
   e.xr = e.right.step();
@@ -1274,31 +1530,45 @@ void Renderer3D::resolve_span(const Shade& sh, const SpanBuf& sb, s32 y, s32 xa,
   u32 resolved = 0; // counted once after the loop, not per pixel
   for (s32 x = xa; x < xb; ++x) {
     const u32 i = static_cast<u32>(x - sb.x0);
-    if (!sb.pass[i]) continue; // neither the top pixel nor the one underneath can take it
+    if (!sb.pass[i]) {
+      continue; // neither the top pixel nor the one underneath can take it
+    }
     u32 addr = row + static_cast<u32>(x);
     u32 dstattr = attr_[addr];
     if (shadow) {
       const u8 st = stencil[x];
-      if (!st) continue;
+      if (!st) {
+        continue;
+      }
       if (!(st & 1)) {
-        if (!aa) continue;
+        if (!aa) {
+          continue;
+        }
         addr += RSIZE;
       } // under layer only: dead without AA
-      if (!(st & 2)) dstattr &= ~0xFu; // no shadow under anti-aliased edges
+      if (!(st & 2)) {
+        dstattr &= ~0xFu; // no shadow under anti-aliased edges
+      }
     }
     const s32 z = sb.z[i];
     if (!depth_pass<mode>(addr, z, dstattr)) {
-      if (!aa || !(dstattr & 0xF) || addr >= static_cast<u32>(RSIZE)) continue;
+      if (!aa || !(dstattr & 0xF) || addr >= static_cast<u32>(RSIZE)) {
+        continue;
+      }
       addr += RSIZE;
       dstattr = attr_[addr];
-      if (!depth_pass<mode>(addr, z, dstattr)) continue;
+      if (!depth_pass<mode>(addr, z, dstattr)) {
+        continue;
+      }
     }
     const u32 vr = ra[i], vg = ga[i], vb = ba[i];
     const s32 s = sa[i], t = ta[i];
     const u32 color = shade_pixel<textured>(sh, vr, vg, vb, s, t);
     ++resolved;
     const u32 alpha = color >> 24;
-    if (alpha <= sh.alpha_ref) continue;
+    if (alpha <= sh.alpha_ref) {
+      continue;
+    }
     if (alpha == 31) {
       u32 attr = polyattr | edge;
       bool push = false;
@@ -1313,11 +1583,15 @@ void Renderer3D::resolve_span(const Shade& sh, const SpanBuf& sb, s32 y, s32 xa,
           if (cov & static_cast<s32>(0x80000000u)) {
             if (part == 0) {
               cov = xcov >> 5;
-              if (cov > 31) cov = 31;
+              if (cov > 31) {
+                cov = 31;
+              }
               xcov += (l_cov & 0x3FF);
             } else {
               cov = 0x1F - (xcov >> 5);
-              if (cov < 0) cov = 0;
+              if (cov < 0) {
+                cov = 0;
+              }
               xcov += (r_cov & 0x3FF);
             }
           }
@@ -1336,11 +1610,14 @@ void Renderer3D::resolve_span(const Shade& sh, const SpanBuf& sb, s32 y, s32 xa,
     } else {
       const u32 zz = (sh.polyattr_z) ? static_cast<u32>(z) : 0xFFFFFFFFu;
       plot_translucent(addr, color, zz, polyattr, shadow);
-      if (aa && (dstattr & 0xF) && addr < static_cast<u32>(RSIZE))
+      if (aa && (dstattr & 0xF) && addr < static_cast<u32>(RSIZE)) {
         plot_translucent(addr + RSIZE, color, zz, polyattr, shadow);
+      }
     }
   }
-  if (resolved) prof::add(prof::C_RESOLVED_PIXELS, resolved);
+  if (resolved) {
+    prof::add(prof::C_RESOLVED_PIXELS, resolved);
+  }
 }
 
 // Texture half of a Shade: format, size, VRAM addressing, direct host
@@ -1363,11 +1640,18 @@ bool Renderer3D::texture_fields(Shade& sh, const Polygon& p) const {
   // to one bank and follow the previous one in host memory.
   auto direct_range = [](const VramView& v, u32 addr, u32 len) -> const u8* {
     addr &= v.addr_mask();
-    if (addr + len > v.size) return nullptr;
+    if (addr + len > v.size) {
+      return nullptr;
+    }
     const u8* p0 = v.ptr[addr / VramView::BLOCK];
-    if (!p0) return nullptr;
-    for (u32 b = addr / VramView::BLOCK + 1; b <= (addr + len - 1) / VramView::BLOCK; ++b)
-      if (v.ptr[b] != p0 + (b - addr / VramView::BLOCK) * VramView::BLOCK) return nullptr;
+    if (!p0) {
+      return nullptr;
+    }
+    for (u32 b = addr / VramView::BLOCK + 1; b <= (addr + len - 1) / VramView::BLOCK; ++b) {
+      if (v.ptr[b] != p0 + (b - addr / VramView::BLOCK) * VramView::BLOCK) {
+        return nullptr;
+      }
+    }
     return p0 + (addr & (VramView::BLOCK - 1));
   };
   sh.tex_ptr = nullptr;
@@ -1391,7 +1675,9 @@ bool Renderer3D::texture_fields(Shade& sh, const Polygon& p) const {
 
 void Renderer3D::setup_shade(Shade& sh, const Polygon& p) {
   sh.polyattr = p.attr & 0x3F008000;
-  if (!p.facing) sh.polyattr |= (1 << 4);
+  if (!p.facing) {
+    sh.polyattr |= (1 << 4);
+  }
   sh.polyattr_z = (p.attr & (1 << 11)) != 0;
   sh.polyalpha = (p.attr >> 16) & 0x1F;
   sh.wireframe = sh.polyalpha == 0;
@@ -1409,13 +1695,19 @@ void Renderer3D::setup_shade(Shade& sh, const Polygon& p) {
   for (u32 i = 1; i < p.nverts; ++i) {
     const Vertex& v = gx_->vertex(p.vtx[i]);
     for (int c = 0; c < 3; ++c) {
-      if (v.fcol[c] != v0.fcol[c]) sh.rgb_constant = false;
+      if (v.fcol[c] != v0.fcol[c]) {
+        sh.rgb_constant = false;
+      }
     }
-    if (v.tex[0] != v0.tex[0] || v.tex[1] != v0.tex[1]) sh.attrs_constant = false;
+    if (v.tex[0] != v0.tex[0] || v.tex[1] != v0.tex[1]) {
+      sh.attrs_constant = false;
+    }
   }
   sh.attrs_constant = sh.rgb_constant && sh.attrs_constant;
   // Cache resolved on the emulation thread (render()); band workers only read the pointer.
-  if (cached && texels_in_) sh.texels = setup_poly_ < texels_in_->size() ? (*texels_in_)[setup_poly_] : nullptr;
+  if (cached && texels_in_) {
+    sh.texels = setup_poly_ < texels_in_->size() ? (*texels_in_)[setup_poly_] : nullptr;
+  }
 #if DSPERATE_NEON
   sh.gather4 = select_gather4(sh);
   sh.vec = !sh.wireframe; // toon / highlight (blendmode 2) are vector stages in flush_batch; shadows via their pre-pass
@@ -1450,7 +1742,12 @@ inline uint32x4_t prefix_exclusive(uint32x4_t ones, u32* total) {
 // pointers only; the compressed format and non-contiguous textures take the
 // per-lane sampler below.
 namespace {
-enum Wrap { CLAMP = 0, REPEAT = 1, FLIP = 2 };
+enum Wrap {
+  CLAMP = 0,
+  REPEAT = 1,
+  FLIP = 2
+};
+
 // Compressed format caches the last decoded 4x4 block's colour table in
 // `scratch` (adjacent lanes usually share one); other formats ignore it.
 struct Tex5Block {
@@ -1460,11 +1757,14 @@ struct Tex5Block {
 };
 
 template <int wrap> inline int32x4_t wrap_lanes(int32x4_t v, int32x4_t size, int32x4_t size1) {
-  if constexpr (wrap == REPEAT) return vandq_s32(v, size1);
-  else if constexpr (wrap == FLIP) {
+  if constexpr (wrap == REPEAT) {
+    return vandq_s32(v, size1);
+  } else if constexpr (wrap == FLIP) {
     const int32x4_t m = vandq_s32(v, size1);
     return vbslq_s32(vtstq_s32(v, size), vsubq_s32(size1, m), m);
-  } else return vminq_s32(vmaxq_s32(v, vdupq_n_s32(0)), size1);
+  } else {
+    return vminq_s32(vmaxq_s32(v, vdupq_n_s32(0)), size1);
+  }
 }
 
 // One 4x4 block of the compressed format: its palette-info halfword lives
@@ -1473,7 +1773,9 @@ template <int wrap> inline int32x4_t wrap_lanes(int32x4_t v, int32x4_t size, int
 inline void tex5_decode_block(const Renderer3D::Shade& sh, u32 block, Tex5Block& b) {
   b.key = block;
   u32 slot1 = 0x20000 + ((block & 0x1FFFC) >> 1);
-  if (block >= 0x40000) slot1 += 0x10000;
+  if (block >= 0x40000) {
+    slot1 += 0x10000;
+  }
   const u16 palinfo = vram_fetch16(*sh.vm, *sh.texv, slot1);
   const u32 base = (sh.texpal << 4) + ((palinfo & 0x3FFF) << 2), mode = palinfo >> 14;
   const u32 c0 = vram_fetch16(*sh.vm, *sh.palv, base), c1 = vram_fetch16(*sh.vm, *sh.palv, base + 2);
@@ -1602,7 +1904,9 @@ void gather4_impl(const Renderer3D::Shade& sh, const s16* sa, const s16* ta, uin
       const u32 addr =
           (sh.base + ((tt & 0x3FC) * (static_cast<u32>(sh.width) >> 2)) + (ss & 0x3FC) + (tt & 3)) & 0x7FFFF;
       const u32 block = addr & ~3u;
-      if (scratch->key != block) tex5_decode_block(sh, block, *scratch);
+      if (scratch->key != block) {
+        tex5_decode_block(sh, block, *scratch);
+      }
       // Texels cannot live in slot 1: the hardware reads zero there.
       const u32 val =
           (addr >= 0x20000 && addr < 0x40000) ? 0 : ((vram_fetch8(*sh.vm, *sh.texv, addr) >> (2 * (ss & 3))) & 3);
@@ -1652,9 +1956,11 @@ void gather4_cached(const Renderer3D::Shade& sh, const s16* sa, const s16* ta, u
   colour = vandq_u32(v, vdupq_n_u32(0xFFFF));
   alpha = vshrq_n_u32(v, 16);
 }
+
 // Whole span's texels in one call (loop over the four-lane bodies above), so
 // the resolve loop makes no indirect call per four pixels. `n` rounded up to 4 by caller.
 using GatherNFn = void (*)(const Renderer3D::Shade&, const s16*, const s16*, u32, u32*, u32*);
+
 template <int fmt, int swrap, int twrap>
 void gatherN_impl(const Renderer3D::Shade& sh, const s16* sa, const s16* ta, u32 n, u32* col, u32* alp) {
   Tex5Block scratch{0xFFFFFFFFu, {}, {}};
@@ -1665,6 +1971,7 @@ void gatherN_impl(const Renderer3D::Shade& sh, const s16* sa, const s16* ta, u32
     vst1q_u32(alp + i, a);
   }
 }
+
 template <int swrap, int twrap>
 void gatherN_cached(const Renderer3D::Shade& sh, const s16* sa, const s16* ta, u32 n, u32* col, u32* alp) {
   for (u32 i = 0; i < n; i += 4) {
@@ -1674,6 +1981,7 @@ void gatherN_cached(const Renderer3D::Shade& sh, const s16* sa, const s16* ta, u
     vst1q_u32(alp + i, a);
   }
 }
+
 constexpr GatherNFn gatherN_cached_wraps(int swrap, int twrap) {
   constexpr GatherNFn t[3][3] = {
       {gatherN_cached<CLAMP, CLAMP>, gatherN_cached<CLAMP, REPEAT>, gatherN_cached<CLAMP, FLIP>},
@@ -1682,6 +1990,7 @@ constexpr GatherNFn gatherN_cached_wraps(int swrap, int twrap) {
   };
   return t[swrap][twrap];
 }
+
 template <int fmt> constexpr GatherNFn gatherN_wraps(int swrap, int twrap) {
   constexpr GatherNFn t[3][3] = {
       {gatherN_impl<fmt, CLAMP, CLAMP>, gatherN_impl<fmt, CLAMP, REPEAT>, gatherN_impl<fmt, CLAMP, FLIP>},
@@ -1694,23 +2003,38 @@ template <int fmt> constexpr GatherNFn gatherN_wraps(int swrap, int twrap) {
 
 const void* Renderer3D::select_gather4(const Shade& sh) {
   const int sw = sh.srep ? (sh.sflip ? FLIP : REPEAT) : CLAMP, tw = sh.trep ? (sh.tflip ? FLIP : REPEAT) : CLAMP;
-  if (sh.texels) return reinterpret_cast<const void*>(gatherN_cached_wraps(sw, tw));
-  if (sh.fmt == 5) return reinterpret_cast<const void*>(gatherN_wraps<5>(sw, tw));
-  if (!sh.tex_ptr || !sh.pal_ptr) return nullptr;
+  if (sh.texels) {
+    return reinterpret_cast<const void*>(gatherN_cached_wraps(sw, tw));
+  }
+  if (sh.fmt == 5) {
+    return reinterpret_cast<const void*>(gatherN_wraps<5>(sw, tw));
+  }
+  if (!sh.tex_ptr || !sh.pal_ptr) {
+    return nullptr;
+  }
   switch (sh.fmt) {
-  case 1: return reinterpret_cast<const void*>(gatherN_wraps<1>(sw, tw));
-  case 2: return reinterpret_cast<const void*>(gatherN_wraps<2>(sw, tw));
-  case 3: return reinterpret_cast<const void*>(gatherN_wraps<3>(sw, tw));
-  case 4: return reinterpret_cast<const void*>(gatherN_wraps<4>(sw, tw));
-  case 6: return reinterpret_cast<const void*>(gatherN_wraps<6>(sw, tw));
-  case 7: return reinterpret_cast<const void*>(gatherN_wraps<7>(sw, tw));
-  default: return nullptr;
+  case 1:
+    return reinterpret_cast<const void*>(gatherN_wraps<1>(sw, tw));
+  case 2:
+    return reinterpret_cast<const void*>(gatherN_wraps<2>(sw, tw));
+  case 3:
+    return reinterpret_cast<const void*>(gatherN_wraps<3>(sw, tw));
+  case 4:
+    return reinterpret_cast<const void*>(gatherN_wraps<4>(sw, tw));
+  case 6:
+    return reinterpret_cast<const void*>(gatherN_wraps<6>(sw, tw));
+  case 7:
+    return reinterpret_cast<const void*>(gatherN_wraps<7>(sw, tw));
+  default:
+    return nullptr;
   }
 }
 
 // Four texels through the per-lane sampler (compressed format, or non-contiguous texture/palette).
 inline void Renderer3D::texture_gather4(const Shade& sh, const s16* sa, const s16* ta, u32* colour, u32* alpha) const {
-  for (int k = 0; k < 4; ++k) colour[k] = texture_sample(sh, sa[k], ta[k], &alpha[k]);
+  for (int k = 0; k < 4; ++k) {
+    colour[k] = texture_sample(sh, sa[k], ta[k], &alpha[k]);
+  }
 }
 
 // One call per span; resolve loop then loads texels from the span buffer.
@@ -1739,7 +2063,9 @@ void Renderer3D::span_texels(const Shade& sh, SpanBuf& sb, s32 ca, s32 cb) const
     live_runs(sb.pass + off, n, [&](u32 k, u32 len) {
       const u32 len4 = (len + 3) & ~3u;
       prof::add(prof::C_TEX_SLOW_VIEWS, len4);
-      for (u32 i = 0; i < len4; i += 4) texture_gather4(sh, sa + k + i, ta + k + i, col + k + i, alp + k + i);
+      for (u32 i = 0; i < len4; i += 4) {
+        texture_gather4(sh, sa + k + i, ta + k + i, col + k + i, alp + k + i);
+      }
     });
   }
   // The shader reads whole sixteens; the tail past the gather is padding it
@@ -1788,8 +2114,9 @@ template <bool textured> void Renderer3D::span_shade(const Shade& sh, SpanBuf& s
   const uint8x16_t vpa = vdupq_n_u8(static_cast<u8>(sh.polyalpha));
   const uint8x16_t vref = vdupq_n_u8(static_cast<u8>(sh.alpha_ref));
   // Keep the alpha lanes and the pass byte together: one compare, one and.
-  auto narrow = [&](u32 i, uint8x16_t a)
-                    __attribute__((always_inline)) { vst1q_u8(pa + i, vandq_u8(vld1q_u8(pa + i), vcgtq_u8(a, vref))); };
+  auto narrow = [&](u32 i, uint8x16_t a) __attribute__((always_inline)) {
+    vst1q_u8(pa + i, vandq_u8(vld1q_u8(pa + i), vcgtq_u8(a, vref)));
+  };
   // A pixel record is r | g << 8 | b << 16 | a << 24, so four byte planes
   // stored interleaved (st4) are the records themselves.
   // Dead 16-pixel groups of the pass plane (no candidate lane) are skipped:
@@ -1802,7 +2129,9 @@ template <bool textured> void Renderer3D::span_shade(const Shade& sh, SpanBuf& s
   };
   if constexpr (!textured) {
     for (u32 i = 0; i < n; i += 16) {
-      if (dead16(i)) continue;
+      if (dead16(i)) {
+        continue;
+      }
       const uint8x16x4_t rec = {vld1q_u8(ra + i), vld1q_u8(ga + i), vld1q_u8(ba + i), vpa};
       vst4q_u8(reinterpret_cast<u8*>(out + i), rec);
     }
@@ -1816,7 +2145,9 @@ template <bool textured> void Renderer3D::span_shade(const Shade& sh, SpanBuf& s
     // add-long plus a multiply-accumulate-long in byte lanes (both channels
     // are 6-bit, so the product cannot leave 16 bits).
     for (u32 i = 0; i < n; i += 16) {
-      if (dead16(i)) continue;
+      if (dead16(i)) {
+        continue;
+      }
       uint8x16_t ch[4], tv[4];
       texels16(tca + i, taca + i, tv);
       const uint8x16_t vv[4] = {vld1q_u8(ra + i), vld1q_u8(ga + i), vld1q_u8(ba + i), vpa};
@@ -1845,7 +2176,9 @@ template <bool textured> void Renderer3D::span_shade(const Shade& sh, SpanBuf& s
   }
   const uint8x16_t v31 = vdupq_n_u8(31), v0 = vdupq_n_u8(0);
   for (u32 i = 0; i < n; i += 16) {
-    if (dead16(i)) continue;
+    if (dead16(i)) {
+      continue;
+    }
     uint8x16_t tx[4];
     texels16(tca + i, taca + i, tx);
     const uint8x16_t tal = tx[3];
@@ -1881,10 +2214,15 @@ void Renderer3D::rk_census(u64 kinds, u64 p8) {
   bool mixed = false;
   for (u32 l = 0; l < 8; ++l) {
     const u32 k = static_cast<u32>((kinds >> (8 * l)) & 0xFF);
-    if (!k) continue;
+    if (!k) {
+      continue;
+    }
     seen |= k;
-    if (!first) first = k;
-    else if (k != first) mixed = true;
+    if (!first) {
+      first = k;
+    } else if (k != first) {
+      mixed = true;
+    }
   }
   prof::add(mixed ? prof::C_RK_MIXED : prof::C_RK_UNIFORM, 1);
   // Every lane drawing and opaque: the store-only case. Counted for both
@@ -1896,9 +2234,14 @@ void Renderer3D::rk_census(u64 kinds, u64 p8) {
     prof::add(prof::C_RK_FULL_OPAQUE, 1);
     prof::add(prof::C_RK_FULL_OPAQUE_PX, 4);
   }
-  if (seen == 1) prof::add(prof::C_RK_OPAQUE, 1);
-  else if (!(seen & 0x09)) prof::add(prof::C_RK_TRANS, 1);
-  if (seen & 0x18) prof::add(prof::C_RK_UNDER, 1);
+  if (seen == 1) {
+    prof::add(prof::C_RK_OPAQUE, 1);
+  } else if (!(seen & 0x09)) {
+    prof::add(prof::C_RK_TRANS, 1);
+  }
+  if (seen & 0x18) {
+    prof::add(prof::C_RK_UNDER, 1);
+  }
   rk_or_ |= seen;
   rk_mixed_ = rk_mixed_ || mixed;
   ++rk_groups_;
@@ -1931,7 +2274,9 @@ template <int mode, bool textured, bool aa, bool opq>
     } else {
       push = true;
       cov_accum = cov_sel & static_cast<s32>(0x80000000u);
-      if (!cov_accum) attr_base |= ((cov_sel & 0x1F) << 8);
+      if (!cov_accum) {
+        attr_base |= ((cov_sel & 0x1F) << 8);
+      }
     }
   }
   const s32 cov_step = cov_sel & 0x3FF;
@@ -1961,7 +2306,9 @@ template <int mode, bool textured, bool aa, bool opq>
       const uint8x8_t same_t = vceq_u8(vand_u8(da.val[2], v7f8), pa2id);
       const uint8x8_t same_o = vceq_u8(vand_u8(da.val[3], v3f8), pa3id);
       m8 = vbic_u8(m8, vbsl_u8(vtst_u8(da.val[2], v40_8), same_t, same_o));
-    } else m8 = vbic_u8(m8, vceq_u8(vand_u8(da.val[2], v7f8), pa2id)); // equal translucent ids don't blend
+    } else {
+      m8 = vbic_u8(m8, vceq_u8(vand_u8(da.val[2], v7f8), pa2id)); // equal translucent ids don't blend
+    }
     const uint8x8_t sa = src.val[3], dsta = dc.val[3];
     uint8x8_t r = src.val[0], g = src.val[1], b = src.val[2];
     if (blend_on) {
@@ -1987,9 +2334,10 @@ template <int mode, bool textured, bool aa, bool opq>
       const int16x8_t mw = vmovl_s8(vreinterpret_s8_u8(m8));
       const uint32x4_t mz[2] = {vreinterpretq_u32_s32(vmovl_s16(vget_low_s16(mw))),
                                 vreinterpretq_u32_s32(compat::movl_high_s16(mw))};
-      for (u32 k = 0; k < 2; ++k)
+      for (u32 k = 0; k < 2; ++k) {
         vst1q_s32(reinterpret_cast<s32*>(&depth_[base + k * 4]),
                   vbslq_s32(mz[k], z[k], vld1q_s32(reinterpret_cast<const s32*>(&depth_[base + k * 4]))));
+      }
     }
   };
 
@@ -2001,7 +2349,9 @@ template <int mode, bool textured, bool aa, bool opq>
   };
   constexpr u64 HALF[2] = {0x00000000FFFFFFFFull, 0xFFFFFFFF00000000ull};
   const bool untextured_passes = !textured && sh.polyalpha > sh.alpha_ref;
-  if (!textured && !untextured_passes) return; // alpha test fails for every pixel
+  if (!textured && !untextured_passes) {
+    return; // alpha test fails for every pixel
+  }
   // Edge runs (1-3 pixels wide, handed separately by the three-part walk)
   // take a single half; an eight-lane group there would be wasted work.
   auto step = [&](auto nh_c, s32 x, s32 rem) __attribute__((always_inline)) {
@@ -2009,8 +2359,12 @@ template <int mode, bool textured, bool aa, bool opq>
     const u32 i = static_cast<u32>(x - sb.x0);
     u64 p8;
     std::memcpy(&p8, sb.pass + i, 8);
-    if (rem < 8) p8 &= (1ull << (8 * rem)) - 1; // lanes past the end
-    if (!(p8 & 0x0303030303030303ull)) return;
+    if (rem < 8) {
+      p8 &= (1ull << (8 * rem)) - 1; // lanes past the end
+    }
+    if (!(p8 & 0x0303030303030303ull)) {
+      return;
+    }
     const uint16x8_t p16 = vmovl_u8(vld1_u8(sb.pass + i));
     uint32x4_t pv[2] = {vmovl_u16(vget_low_u16(p16)), compat::movl_high_u16(p16)};
     if (rem < 8) {
@@ -2053,8 +2407,12 @@ template <int mode, bool textured, bool aa, bool opq>
         } else {
           const uint32x4_t a = vshrq_n_u32(colour[k], 24);
           uint32x4_t m = m1[k];
-          if constexpr (two) m = vorrq_u32(m1[k], m2[k]);
-          if constexpr (textured) m = vandq_u32(m, vcgtq_u32(a, v_alpha_ref));
+          if constexpr (two) {
+            m = vorrq_u32(m1[k], m2[k]);
+          }
+          if constexpr (textured) {
+            m = vandq_u32(m, vcgtq_u32(a, v_alpha_ref));
+          }
           mo[k] = vandq_u32(m, vceqq_u32(a, v31));
           const uint32x4_t mt = vbicq_u32(m, mo[k]);
           mo1[k] = mo[k];
@@ -2072,19 +2430,25 @@ template <int mode, bool textured, bool aa, bool opq>
           // The under layer is dead without AA (dispcnt_), so bit 2 is off there.
           if constexpr (aa) {
             mb[k] = vandq_u32(mt1[k], vtstq_u32(dstattr[k], vdupq_n_u32(0xF)));
-            if (sh.shadow)
+            if (sh.shadow) {
               mb[k] = vandq_u32(mb[k],
                                 vtstq_u32(pv[k], vdupq_n_u32(4))); // no shadow under anti-aliased edges (stencil bit 1)
+            }
           }
           kv[k] = vorrq_u32(vorrq_u32(vandq_u32(mo1[k], vdupq_n_u32(1)), vandq_u32(mt1[k], vdupq_n_u32(2))),
                             vandq_u32(mb[k], vdupq_n_u32(4)));
-          if constexpr (two)
+          if constexpr (two) {
             kv[k] = vorrq_u32(kv[k], vorrq_u32(vandq_u32(mo2[k], vdupq_n_u32(8)), vandq_u32(mt2[k], vdupq_n_u32(16))));
+          }
         }
       }
       const u64 kinds = lanes8(kv[0], kv[1]);
-      if (pe) rk_census(kinds, p8);
-      if (!kinds) return;
+      if (pe) {
+        rk_census(kinds, p8);
+      }
+      if (!kinds) {
+        return;
+      }
       if (opq || (kinds & 0x0909090909090909ull)) {
         // One attribute word for both layers: coverage accumulates in x order
         // over every opaque pixel of the span, whichever layer it lands on.
@@ -2093,16 +2457,19 @@ template <int mode, bool textured, bool aa, bool opq>
           u32 t0, t1 = 0;
           uint32x4_t pre[2];
           pre[0] = prefix_exclusive(vandq_u32(mo[0], vdupq_n_u32(1)), &t0);
-          if constexpr (decltype(nh_c)::value == 2)
+          if constexpr (decltype(nh_c)::value == 2) {
             pre[1] = vaddq_u32(prefix_exclusive(vandq_u32(mo[1], vdupq_n_u32(1)), &t1), vdupq_n_u32(t0));
+          }
           for (u32 k = 0; k < NH; ++k) {
             const uint32x4_t xc = vshrq_n_u32(
                 vmlaq_u32(vdupq_n_u32(static_cast<u32>(xcov)), pre[k], vdupq_n_u32(static_cast<u32>(cov_step))), 5);
             uint32x4_t cov;
-            if (part == 0) cov = vminq_u32(xc, v31);
-            else
+            if (part == 0) {
+              cov = vminq_u32(xc, v31);
+            } else {
               cov = vreinterpretq_u32_s32(
                   vmaxq_s32(vsubq_s32(vdupq_n_s32(0x1F), vreinterpretq_s32_u32(xc)), vdupq_n_s32(0)));
+            }
             attr[k] = vorrq_u32(attr[k], vshlq_n_u32(cov, 8));
           }
           xcov += cov_step * static_cast<s32>(t0 + t1);
@@ -2137,10 +2504,14 @@ template <int mode, bool textured, bool aa, bool opq>
           const uint8x8x4_t src = vld4_u8(reinterpret_cast<const u8*>(sb.col + i));
           if (kinds & 0x0202020202020202ull) {
             plot8(addr, mt1, src, z);
-            if (kinds & 0x0404040404040404ull) plot8(under, mb, src, z);
+            if (kinds & 0x0404040404040404ull) {
+              plot8(under, mb, src, z);
+            }
           }
           if constexpr (two) {
-            if (kinds & 0x1010101010101010ull) plot8(under, mt2, src, z);
+            if (kinds & 0x1010101010101010ull) {
+              plot8(under, mt2, src, z);
+            }
           }
         }
       }
@@ -2152,22 +2523,27 @@ template <int mode, bool textured, bool aa, bool opq>
       for (u32 k = 0; k < NH; ++k) {
         const int32x4_t dz = vld1q_s32(reinterpret_cast<const s32*>(&depth_[under + k * 4]));
         uint32x4_t ok;
-        if constexpr (mode == 0) ok = vcltq_s32(z[k], dz);
-        else if constexpr (mode == 1) {
+        if constexpr (mode == 0) {
+          ok = vcltq_s32(z[k], dz);
+        } else if constexpr (mode == 1) {
           const uint32x4_t back =
               vceqq_u32(vandq_u32(vld1q_u32(&attr_[under + k * 4]), vdupq_n_u32(0x00400010)), vdupq_n_u32(0x10));
           ok = vbslq_u32(back, vcleq_s32(z[k], dz), vcltq_s32(z[k], dz));
-        } else if constexpr (mode == 2)
+        } else if constexpr (mode == 2) {
           ok = vcleq_u32(vreinterpretq_u32_s32(vaddq_s32(vsubq_s32(dz, z[k]), vdupq_n_s32(0x200))), vdupq_n_u32(0x400));
-        else
+        } else {
           ok = vcleq_u32(vreinterpretq_u32_s32(vaddq_s32(vsubq_s32(dz, z[k]), vdupq_n_s32(0xFF))), vdupq_n_u32(0x1FE));
+        }
         m2[k] = vtstq_u32(pv[k], vdupq_n_u32(2));
-        if (!sh.shadow)
+        if (!sh.shadow) {
           m2[k] = vandq_u32(m2[k], ok); // shadows: the pre-pass tested it, partly with the top's attributes
+        }
       }
       group(std::true_type{}, m2);
     } else {
-      if (!(p8 & 0x0101010101010101ull)) return;
+      if (!(p8 & 0x0101010101010101ull)) {
+        return;
+      }
       group(std::false_type{}, nullptr);
     }
   };
@@ -2181,7 +2557,9 @@ template <int mode, bool textured, bool aa, bool opq>
       x += 8;
     }
   }
-  if (pe) prof::add(prof::C_RESOLVED_PIXELS, resolved_px);
+  if (pe) {
+    prof::add(prof::C_RESOLVED_PIXELS, resolved_px);
+  }
 }
 #endif
 // Derive scanlines [y0, y1) of the polygon on `e` into lines_[]. Everything
@@ -2199,12 +2577,16 @@ template <int mode, bool textured, bool aa, bool opq>
                                                                const Vertex& vn, s32* w, s32* a) {
   if (in.xdiff == 0) {
     *w = w0;
-    for (int k = 0; k < 3; ++k) a[k] = vc.fcol[k];
+    for (int k = 0; k < 3; ++k) {
+      a[k] = vc.fcol[k];
+    }
     a[3] = vc.tex[0];
     a[4] = vc.tex[1];
     return true;
   }
-  if (in.linear || in.yfactor > 512) return false;
+  if (in.linear || in.yfactor > 512) {
+    return false;
+  }
   const s32 c0[4] = {w0, vc.fcol[0], vc.fcol[1], vc.fcol[2]};
   const s32 c1[4] = {w1, vn.fcol[0], vn.fcol[1], vn.fcol[2]};
   const int32x4_t lo = vld1q_s32(c0), hi = vld1q_s32(c1);
@@ -2216,8 +2598,9 @@ template <int mode, bool textured, bool aa, bool opq>
   // |d| < 2^23 on all six: the lane difference of two s32 is exact as a u32.
   const uint32x4_t lim = vdupq_n_u32(1u << 23);
   if (compat::maxv_u32(vcgeq_u32(d, lim)) |
-      vget_lane_u32(vpmax_u32(vcge_u32(td, vget_low_u32(lim)), vcge_u32(td, vget_low_u32(lim))), 0))
+      vget_lane_u32(vpmax_u32(vcge_u32(td, vget_low_u32(lim)), vcge_u32(td, vget_low_u32(lim))), 0)) {
     return false;
+  }
   const uint32x4_t fu = vdupq_n_u32(in.yfactor), fd = vdupq_n_u32(512 - in.yfactor);
   const uint32x4_t rising = vcltq_s32(lo, hi);
   const uint32x4_t q = vshrq_n_u32(vmulq_u32(d, vbslq_u32(rising, fu, fd)), 9);
@@ -2251,8 +2634,12 @@ void Renderer3D::precompute_lines(Edge& e, s32 y0, s32 y1) {
   for (s32 y = y0; y < y1; ++y) {
     LineSpan& ls = lines_[static_cast<u32>(y - y0)];
     if (!flat) {
-      if (y >= gx_->vertex(p.vtx[e.next_vl]).sy && e.cur_vl != p.vbot) setup_left_edge(e, y);
-      if (y >= gx_->vertex(p.vtx[e.next_vr]).sy && e.cur_vr != p.vbot) setup_right_edge(e, y);
+      if (y >= gx_->vertex(p.vtx[e.next_vl]).sy && e.cur_vl != p.vbot) {
+        setup_left_edge(e, y);
+      }
+      if (y >= gx_->vertex(p.vtx[e.next_vr]).sy && e.cur_vr != p.vbot) {
+        setup_right_edge(e, y);
+      }
     }
     s32 xstart = e.xl, xend = e.xr;
     // Both edges' w and attributes, computed per edge (the swap below only
@@ -2269,7 +2656,9 @@ void Renderer3D::precompute_lines(Edge& e, s32 y0, s32 y1) {
       const Interp<1>& in = e.left.interp;
       const Vertex& vc = *e.vcl;
       const Vertex& vn = *e.vnl;
-      for (int k = 0; k < 3; ++k) av[0][k] = in.interpolate(vc.fcol[k], vn.fcol[k]);
+      for (int k = 0; k < 3; ++k) {
+        av[0][k] = in.interpolate(vc.fcol[k], vn.fcol[k]);
+      }
       av[0][3] = in.interpolate(vc.tex[0], vn.tex[0]);
       av[0][4] = in.interpolate(vc.tex[1], vn.tex[1]);
     }
@@ -2278,7 +2667,9 @@ void Renderer3D::precompute_lines(Edge& e, s32 y0, s32 y1) {
       const Interp<1>& in = e.right.interp;
       const Vertex& vc = *e.vcr;
       const Vertex& vn = *e.vnr;
-      for (int k = 0; k < 3; ++k) av[1][k] = in.interpolate(vc.fcol[k], vn.fcol[k]);
+      for (int k = 0; k < 3; ++k) {
+        av[1][k] = in.interpolate(vc.fcol[k], vn.fcol[k]);
+      }
       av[1][3] = in.interpolate(vc.tex[0], vn.tex[0]);
       av[1][4] = in.interpolate(vc.tex[1], vn.tex[1]);
     }
@@ -2286,7 +2677,9 @@ void Renderer3D::precompute_lines(Edge& e, s32 y0, s32 y1) {
     s32 zr = e.right.interp.interpolate_z(e.zcr, e.znr);
     // Right vertical edges are pushed one pixel left unless the span is a
     // single pixel at the screen's left edge.
-    if (e.r_incr0 && (!e.l_incr0 || xstart != xend) && xend != 0) --xend;
+    if (e.r_incr0 && (!e.l_incr0 || xstart != xend) && xend != 0) {
+      --xend;
+    }
 
     int astart = 0; // which edge's attributes are the span's left end
     bool l_fill, r_fill;
@@ -2323,10 +2716,15 @@ void Renderer3D::precompute_lines(Edge& e, s32 y0, s32 y1) {
     }
 
     int yedge = 0;
-    if (y == ytop) yedge = 0x4;
-    else if (ybot_line) yedge = 0x8;
+    if (y == ytop) {
+      yedge = 0x4;
+    } else if (ybot_line) {
+      yedge = 0x8;
+    }
     s32 x = xstart;
-    if (x < 0) x = 0;
+    if (x < 0) {
+      x = 0;
+    }
 
     ls.xstart = xstart;
     ls.xend = xend;
@@ -2368,8 +2766,12 @@ void Renderer3D::precompute_lines(Edge& e, s32 y0, s32 y1) {
   for (s32 y = y0; y < y1; ++y) {
     LineSpan& ls = lines_[static_cast<u32>(y - y0)];
     if (!flat) {
-      if (y >= gx_->vertex(p.vtx[e.next_vl]).sy && e.cur_vl != p.vbot) setup_left_edge(e, y);
-      if (y >= gx_->vertex(p.vtx[e.next_vr]).sy && e.cur_vr != p.vbot) setup_right_edge(e, y);
+      if (y >= gx_->vertex(p.vtx[e.next_vl]).sy && e.cur_vl != p.vbot) {
+        setup_left_edge(e, y);
+      }
+      if (y >= gx_->vertex(p.vtx[e.next_vr]).sy && e.cur_vr != p.vbot) {
+        setup_right_edge(e, y);
+      }
     }
     s32 xstart = e.xl, xend = e.xr;
     s32 wl = e.left.interp.interpolate(e.wcl, e.wnl);
@@ -2378,7 +2780,9 @@ void Renderer3D::precompute_lines(Edge& e, s32 y0, s32 y1) {
     s32 zr = e.right.interp.interpolate_z(e.zcr, e.znr);
     // Right vertical edges are pushed one pixel left unless the span is a
     // single pixel at the screen's left edge.
-    if (e.r_incr0 && (!e.l_incr0 || xstart != xend) && xend != 0) --xend;
+    if (e.r_incr0 && (!e.l_incr0 || xstart != xend) && xend != 0) {
+      --xend;
+    }
 
     const Vertex *vlcur, *vlnext, *vrcur, *vrnext;
     const Interp<1>* istart;
@@ -2425,10 +2829,15 @@ void Renderer3D::precompute_lines(Edge& e, s32 y0, s32 y1) {
     }
 
     int yedge = 0;
-    if (y == ytop) yedge = 0x4;
-    else if (ybot_line) yedge = 0x8;
+    if (y == ytop) {
+      yedge = 0x4;
+    } else if (ybot_line) {
+      yedge = 0x8;
+    }
     s32 x = xstart;
-    if (x < 0) x = 0;
+    if (x < 0) {
+      x = 0;
+    }
 
     ls.xstart = xstart;
     ls.xend = xend;
@@ -2529,8 +2938,12 @@ void Renderer3D::stage_line(Edge& e, s32 y, const LineSpan& ls) {
       cb = xa + static_cast<s32>(r & 0xFFFF);
     }
   }
-  if (pe) prof::add(cb > ca ? prof::C_SPAN_DRAWN : (xb > xa ? prof::C_SPAN_OCCLUDED : prof::C_SPAN_EMPTY), 1);
-  if (cb <= ca) return;
+  if (pe) {
+    prof::add(cb > ca ? prof::C_SPAN_DRAWN : (xb > xa ? prof::C_SPAN_OCCLUDED : prof::C_SPAN_EMPTY), 1);
+  }
+  if (cb <= ca) {
+    return;
+  }
   if (pe) {
     // Keyed on the reason, not sh.vec, so the census reads the same on a host build.
     const prof::Counter c = sh.shadow           ? prof::C_RES_SHADOW_SPANS
@@ -2592,7 +3005,9 @@ Renderer3D::ResolveFn Renderer3D::select_resolve(const Shade& sh) {
       DS_V(0), DS_V(1), DS_V(2), DS_V(3)
 #undef DS_V
   };
-  if (sh.vec) return kResolveVec[sh.mode][sh.textured][(sh.dispcnt >> 4) & 1][sh.opaque];
+  if (sh.vec) {
+    return kResolveVec[sh.mode][sh.textured][(sh.dispcnt >> 4) & 1][sh.opaque];
+  }
 #endif
   return kResolve[sh.mode][sh.textured][(sh.dispcnt >> 4) & 1][sh.shadow];
 }
@@ -2606,24 +3021,40 @@ template <typename Range> [[gnu::always_inline]] inline void Renderer3D::walk_sp
   spanbuf_.x0 = j.ca - static_cast<s32>(j.off);
   s32 x = j.xdraw, xcov = 0;
   auto draw_span = [&](s32 xlimit, int part, int edge) {
-    if (x >= xlimit) return;
+    if (x >= xlimit) {
+      return;
+    }
     const s32 lo = std::max(x, j.ca), hi = std::min(xlimit, j.cb);
-    if (lo < hi) range(j.y, lo, hi, part, edge, j.l_cov, j.r_cov, xcov);
+    if (lo < hi) {
+      range(j.y, lo, hi, part, edge, j.l_cov, j.r_cov, xcov);
+    }
     x = xlimit;
   };
   if (j.l_cov & static_cast<s32>(0x80000000u)) {
     xcov = (j.l_cov >> 12) & 0x3FF;
-    if (xcov == 0x3FF) xcov = 0;
+    if (xcov == 0x3FF) {
+      xcov = 0;
+    }
   }
-  if (!j.l_fill) x = j.lim0;
-  else draw_span(j.lim0, 0, j.yedge | 0x1);
-  if (j.wf_skip) x = std::max(x, j.lim1);
-  else draw_span(j.lim1, 1, j.yedge);
+  if (!j.l_fill) {
+    x = j.lim0;
+  } else {
+    draw_span(j.lim0, 0, j.yedge | 0x1);
+  }
+  if (j.wf_skip) {
+    x = std::max(x, j.lim1);
+  } else {
+    draw_span(j.lim1, 1, j.yedge);
+  }
   if (j.r_cov & static_cast<s32>(0x80000000u)) {
     xcov = (j.r_cov >> 12) & 0x3FF;
-    if (xcov == 0x3FF) xcov = 0;
+    if (xcov == 0x3FF) {
+      xcov = 0;
+    }
   }
-  if (j.r_fill) draw_span(j.lim2, 2, j.yedge | 0x2);
+  if (j.r_fill) {
+    draw_span(j.lim2, 2, j.yedge | 0x2);
+  }
 }
 
 // One call per batch instead of per span. The range body inlines into the
@@ -2633,10 +3064,11 @@ template <typename Range> [[gnu::always_inline]] inline void Renderer3D::walk_sp
 template <int mode, bool textured, bool aa, bool shadow>
 void Renderer3D::resolve_batch(const Shade& sh, const SpanJob* jobs, u32 n) {
   const SpanBuf& sb = spanbuf_;
-  for (u32 k = 0; k < n; ++k)
+  for (u32 k = 0; k < n; ++k) {
     walk_span(jobs[k], [&](s32 y, s32 lo, s32 hi, int part, int edge, s32 lc, s32 rc, s32& xc) {
       resolve_span<mode, textured, aa, shadow>(sh, sb, y, lo, hi, part, edge, lc, rc, xc);
     });
+  }
 }
 
 #if DSPERATE_NEON
@@ -2646,19 +3078,23 @@ void Renderer3D::resolve_batch_vec(const Shade& sh, const SpanJob* jobs, u32 n) 
   rk_or_ = 0;
   rk_mixed_ = false;
   rk_groups_ = 0;
-  for (u32 k = 0; k < n; ++k)
+  for (u32 k = 0; k < n; ++k) {
     walk_span(jobs[k], [&](s32 y, s32 lo, s32 hi, int part, int edge, s32 lc, s32 rc, s32& xc) {
       resolve_span_vec<mode, textured, aa, opq>(sh, sb, y, lo, hi, part, edge, lc, rc, xc);
     });
+  }
   if (prof::enabled) {
     prof::add(prof::C_RK_BATCHES, 1);
-    if (!rk_or_) prof::add(prof::C_RK_BATCH_EMPTY, 1);
-    else {
+    if (!rk_or_) {
+      prof::add(prof::C_RK_BATCH_EMPTY, 1);
+    } else {
       const bool one = !rk_mixed_ && (rk_or_ & (rk_or_ - 1)) == 0;
       prof::add(one ? prof::C_RK_BATCH_UNIFORM : prof::C_RK_BATCH_MIXED, 1);
       prof::add(prof::C_RK_BATCH_GRP, rk_groups_);
       prof::add(one ? prof::C_RK_BATCH_UNIFORM_GRP : prof::C_RK_BATCH_MIXED_GRP, rk_groups_);
-      if (rk_or_ == 1) prof::add(prof::C_RK_BATCH_OPAQUE, 1);
+      if (rk_or_ == 1) {
+        prof::add(prof::C_RK_BATCH_OPAQUE, 1);
+      }
     }
   }
 }
@@ -2706,7 +3142,9 @@ void Renderer3D::flush_batch(const Shade& sh) {
     if (sh.textured) {
       span_texels(sh, sb, 0, static_cast<s32>(batch_px_));
       span_shade<true>(sh, sb, 0, static_cast<s32>(batch_px_));
-    } else span_shade<false>(sh, sb, 0, static_cast<s32>(batch_px_));
+    } else {
+      span_shade<false>(sh, sb, 0, static_cast<s32>(batch_px_));
+    }
     if (toonmode && sh.highlight) {
       // vr still holds the vertex red (span_shade only reads the planes).
       const uint8x16x2_t tr = {vld1q_u8(toon6_[0]), vld1q_u8(toon6_[0] + 16)};
@@ -2773,8 +3211,11 @@ void Renderer3D::render_chunk(s32 ya, s32 yb) {
     const u16* in = enter_.data();
     u32 a = 0, b = 0, n = 0;
     while (a < active_count_ || b < nin) {
-      if (b >= nin || (a < active_count_ && active_[a] < in[b])) active_next_[n++] = active_[a++];
-      else active_next_[n++] = in[b++];
+      if (b >= nin || (a < active_count_ && active_[a] < in[b])) {
+        active_next_[n++] = active_[a++];
+      } else {
+        active_next_[n++] = in[b++];
+      }
     }
     std::swap(active_, active_next_);
     active_count_ = n;
@@ -2807,16 +3248,22 @@ void Renderer3D::render_chunk(s32 ya, s32 yb) {
         line_touched_[y] = true;
         // A span can be 256 pixels wide, so flush before staging one that might
         // not fit rather than after overrunning.
-        if (batch_px_ >= BATCH_PX || njobs_ == jobs_.size()) flush_batch(e.sh);
+        if (batch_px_ >= BATCH_PX || njobs_ == jobs_.size()) {
+          flush_batch(e.sh);
+        }
         stage_line(e, y, lines_[static_cast<u32>(y - ry0)]);
         // Batching only pays where the pixel stages are worth amortising. An
         // untextured polygon's shading is a handful of NEON ops over a dozen
         // pixels, so those flush immediately.
-        if (!e.sh.textured) flush_batch(e.sh);
+        if (!e.sh.textured) {
+          flush_batch(e.sh);
+        }
       }
     }
     flush_batch(e.sh);
-    if (p.ybot > yb) active_[keep++] = active_[k];
+    if (p.ybot > yb) {
+      active_[keep++] = active_[k];
+    }
   }
   active_count_ = keep;
 }
@@ -2838,10 +3285,14 @@ u32 Renderer3D::fog_density(u32 addr) const {
     if (id >= 32) {
       id = 32;
       frac = 0;
-    } else frac = z & 0x1FFFF;
+    } else {
+      frac = z & 0x1FFFF;
+    }
   }
   u32 d = ((rs_->fog_density[id] * (0x20000 - frac)) + (rs_->fog_density[id + 1] * frac)) >> 17;
-  if (d >= 127) d = 128;
+  if (d >= 127) {
+    d = 128;
+  }
   return d;
 }
 
@@ -2873,7 +3324,9 @@ void Renderer3D::final_pass_ref(s32 y) {
     for (int x = 0; x < 256; ++x) {
       const u32 addr = row_of(y) + 1 + x;
       const u32 attr = attr_[addr];
-      if (!(attr & 0xF)) continue;
+      if (!(attr & 0xF)) {
+        continue;
+      }
       const u32 id = attr >> 24;
       const u32 z = depth_[addr];
       if ((id != (attr_[addr - 1] >> 24) && z < depth_[addr - 1]) ||
@@ -2908,10 +3361,16 @@ void Renderer3D::final_pass_ref(s32 y) {
     for (int x = 0; x < 256; ++x) {
       u32 addr = row_of(y) + 1 + x;
       const u32 attr = attr_[addr];
-      if (attr & (1 << 15)) apply(addr);
-      if (!under || !(attr & 0xF)) continue;
+      if (attr & (1 << 15)) {
+        apply(addr);
+      }
+      if (!under || !(attr & 0xF)) {
+        continue;
+      }
       addr += RSIZE;
-      if (attr_[addr] & (1 << 15)) apply(addr);
+      if (attr_[addr] & (1 << 15)) {
+        apply(addr);
+      }
     }
   }
   if (game_aa_) {
@@ -2919,9 +3378,13 @@ void Renderer3D::final_pass_ref(s32 y) {
     for (int x = 0; x < 256; ++x) {
       const u32 addr = row_of(y) + 1 + x;
       const u32 attr = attr_[addr];
-      if (!(attr & 0xF)) continue;
+      if (!(attr & 0xF)) {
+        continue;
+      }
       u32 cov = (attr >> 8) & 0x1F;
-      if (cov == 0x1F) continue;
+      if (cov == 0x1F) {
+        continue;
+      }
       if (cov == 0) {
         color_[addr] = color_[addr + RSIZE];
         continue;
@@ -2972,22 +3435,30 @@ void Renderer3D::final_pass(s32 y) {
       const u32 addr = base + x;
       uint8x16x4_t at = vld4q_u8(ab + addr * 4);
       const uint8x16_t edge = vtstq_u8(at.val[0], vdupq_n_u8(0xF));
-      if (compat::maxv_u8(edge) == 0) continue;
+      if (compat::maxv_u8(edge) == 0) {
+        continue;
+      }
       const uint8x16_t id = at.val[3];
       uint32x4_t z[4];
-      for (u32 k = 0; k < 4; ++k) z[k] = vld1q_u32(&depth_[addr + k * 4]);
+      for (u32 k = 0; k < 4; ++k) {
+        z[k] = vld1q_u32(&depth_[addr + k * 4]);
+      }
       // One neighbour: the id differs and z < neighbour z, as a byte mask.
       auto nb = [&](u32 naddr) -> uint8x16_t {
         const uint8x16_t nid = vld4q_u8(ab + naddr * 4).val[3];
         uint32x4_t lt[4];
-        for (u32 k = 0; k < 4; ++k) lt[k] = vcltq_u32(z[k], vld1q_u32(&depth_[naddr + k * 4]));
+        for (u32 k = 0; k < 4; ++k) {
+          lt[k] = vcltq_u32(z[k], vld1q_u32(&depth_[naddr + k * 4]));
+        }
         const uint8x16_t lt8 = vcombine_u8(vmovn_u16(vcombine_u16(vmovn_u32(lt[0]), vmovn_u32(lt[1]))),
                                            vmovn_u16(vcombine_u16(vmovn_u32(lt[2]), vmovn_u32(lt[3]))));
         return vbicq_u8(lt8, vceqq_u8(id, nid));
       };
       uint8x16_t mark = vorrq_u8(vorrq_u8(nb(addr - 1), nb(addr + 1)), vorrq_u8(nb(up + x), nb(dn + x)));
       mark = vandq_u8(mark, edge);
-      if (compat::maxv_u8(mark) == 0) continue;
+      if (compat::maxv_u8(mark) == 0) {
+        continue;
+      }
       const uint8x16_t idx = vshrq_n_u8(id, 3);
       uint8x16x4_t c = vld4q_u8(cb + addr * 4);
       c.val[0] = vbslq_u8(mark, compat::tbl1q_u8(er, idx), c.val[0]);
@@ -3070,13 +3541,21 @@ void Renderer3D::final_pass(s32 y) {
       const u32 addr = base + x;
       const uint8x16x4_t at = vld4q_u8(ab + addr * 4);
       const uint8x16_t fog = vtstq_u8(at.val[1], vdupq_n_u8(0x80));
-      if (compat::maxv_u8(fog)) apply16(addr, fog);
-      if (!under) continue;
+      if (compat::maxv_u8(fog)) {
+        apply16(addr, fog);
+      }
+      if (!under) {
+        continue;
+      }
       const uint8x16_t edge = vtstq_u8(at.val[0], vdupq_n_u8(0xF));
-      if (compat::maxv_u8(edge) == 0) continue;
+      if (compat::maxv_u8(edge) == 0) {
+        continue;
+      }
       const u32 under = addr + RSIZE;
       const uint8x16_t ufog = vandq_u8(edge, vtstq_u8(vld4q_u8(ab + under * 4).val[1], vdupq_n_u8(0x80)));
-      if (compat::maxv_u8(ufog)) apply16(under, ufog);
+      if (compat::maxv_u8(ufog)) {
+        apply16(under, ufog);
+      }
     }
   }
   if (game_aa_) {
@@ -3095,22 +3574,30 @@ void Renderer3D::final_pass(s32 y) {
       const uint8x16x4_t at = vld4q_u8(ab + addr * 4);
       const uint8x16_t cov = vandq_u8(at.val[1], a5);
       const uint8x16_t m = vbicq_u8(vtstq_u8(at.val[0], vdupq_n_u8(0xF)), vceqq_u8(cov, v31));
-      if (compat::maxv_u8(m) == 0) continue;
+      if (compat::maxv_u8(m) == 0) {
+        continue;
+      }
       const uint8x16x4_t top = vld4q_u8(cb + addr * 4), bot = vld4q_u8(cb + (addr + RSIZE) * 4);
       const uint8x16_t c1 = vaddq_u8(cov, vdupq_n_u8(1)), c2 = vsubq_u8(v32, c1);
       const uint8x16_t ta = vandq_u8(top.val[3], a5), ba = vandq_u8(bot.val[3], a5);
       const uint8x16_t under = vtstq_u8(ba, ba), whole = vceqq_u8(cov, v0);
       uint8x16x4_t o;
-      for (u32 k = 0; k < 3; ++k) o.val[k] = vbslq_u8(under, blend(top.val[k], bot.val[k], c1, c2), top.val[k]);
+      for (u32 k = 0; k < 3; ++k) {
+        o.val[k] = vbslq_u8(under, blend(top.val[k], bot.val[k], c1, c2), top.val[k]);
+      }
       o.val[3] = blend(ta, ba, c1, c2);
-      for (u32 k = 0; k < 4; ++k) o.val[k] = vbslq_u8(m, vbslq_u8(whole, bot.val[k], o.val[k]), top.val[k]);
+      for (u32 k = 0; k < 4; ++k) {
+        o.val[k] = vbslq_u8(m, vbslq_u8(whole, bot.val[k], o.val[k]), top.val[k]);
+      }
       vst4q_u8(cb + addr * 4, o);
     }
   }
   std::memcpy(&out_dst_[y * 256], &color_[row_of(y) + 1], 256 * sizeof(u32));
 }
 #else
-void Renderer3D::final_pass(s32 y) { final_pass_ref(y); }
+void Renderer3D::final_pass(s32 y) {
+  final_pass_ref(y);
+}
 #endif
 
 // Randomised buffers through final_pass and final_pass_ref with every pass
@@ -3126,8 +3613,12 @@ u32 Renderer3D::selftest_final_pass(u32 seed, u32 dispcnt) {
     st ^= st << 5;
     return st;
   };
-  for (auto& e : rs.edge) e = static_cast<u16>(rnd());
-  for (auto& d : rs.fog_density) d = static_cast<u8>(rnd() & 0x7F);
+  for (auto& e : rs.edge) {
+    e = static_cast<u16>(rnd());
+  }
+  for (auto& d : rs.fog_density) {
+    d = static_cast<u8>(rnd() & 0x7F);
+  }
   rs.fog_color = rnd() & 0x1F7FFF;
   rs.fog_offset = rnd() & 0x7FFF;
   rs.fog_shift = rnd() & 0xF;
@@ -3160,14 +3651,18 @@ u32 Renderer3D::selftest_final_pass(u32 seed, u32 dispcnt) {
     out_dst_ = o1.data();
     final_pass(y);
     for (u32 i = 0; i < RSIZE * 2; ++i) {
-      if (color_[i] != c1[i] && !diffs)
+      if (color_[i] != c1[i] && !diffs) {
         fprintf(stderr, "final_pass y=%d colour[%u] (x=%d, %s) neon %08x ref %08x attr %08x depth %08x\n", y, i,
                 static_cast<int>(i % W) - 1, i >= RSIZE ? "under" : "top", color_[i], c1[i], a0[i], d0[i]);
-      if (attr_[i] != a1[i] && !diffs)
+      }
+      if (attr_[i] != a1[i] && !diffs) {
         fprintf(stderr, "final_pass y=%d attr[%u] neon %08x ref %08x\n", y, i, attr_[i], a1[i]);
+      }
       diffs += (color_[i] != c1[i]) + (attr_[i] != a1[i]);
     }
-    for (u32 i = 0; i < 256; ++i) diffs += o0[y * 256 + i] != o1[y * 256 + i];
+    for (u32 i = 0; i < 256; ++i) {
+      diffs += o0[y * 256 + i] != o1[y * 256 + i];
+    }
   }
   out_dst_ = out_[display_].data();
   rs_ = saved;
@@ -3221,7 +3716,9 @@ void Renderer3D::clear_line(s32 y) {
       const u16* d16 = reinterpret_cast<const u16*>(drow);
       const u32 n0 = 256 - xoff;
       kern::active::clear_image_run(c16 + xoff, d16 + xoff, n0, polyid, color, depth, attr);
-      if (xoff) kern::active::clear_image_run(c16, d16, xoff, polyid, color + n0, depth + n0, attr + n0);
+      if (xoff) {
+        kern::active::clear_image_run(c16, d16, xoff, polyid, color + n0, depth + n0, attr + n0);
+      }
     } else {
       u8 xo = static_cast<u8>(xoff);
       for (int x = 0; x < 256; ++x, ++xo) {
@@ -3267,12 +3764,16 @@ void Renderer3D::gpu_dump(const Gpu3D& gx, const Polygon* const* polys, u32 npol
   std::vector<u32> line_run(192, 0);
   std::unordered_map<const u32*, u32> arena; // decoded texture -> word offset
   bool any_mask = false;
-  for (u32 i = 0; i < npoly; ++i) any_mask = any_mask || (polys[i]->shadow_mask && !polys[i]->degenerate);
+  for (u32 i = 0; i < npoly; ++i) {
+    any_mask = any_mask || (polys[i]->shadow_mask && !polys[i]->degenerate);
+  }
   u32 first_ordered = ~0u, opaque_rows = 0, nrows = 0;
   const bool alpha_all_fail = rs_->alpha_ref >= 31;
   for (u32 i = 0; i < npoly; ++i) {
     const Polygon& p = *polys[i];
-    if (p.degenerate) continue;
+    if (p.degenerate) {
+      continue;
+    }
     if (first_ordered == ~0u && (alpha_all_fail || p.translucent || p.shadow_mask || p.shadow)) {
       first_ordered = static_cast<u32>(gp.size());
       opaque_rows = nrows;
@@ -3301,8 +3802,11 @@ void Renderer3D::gpu_dump(const Gpu3D& gx, const Polygon* const* polys, u32 npol
           }
           run[u] = line_run[u];
         }
-      } else
-        for (s32 y = y0; y <= y1; ++y) line_mask[static_cast<u32>(y)] = 0;
+      } else {
+        for (s32 y = y0; y <= y1; ++y) {
+          line_mask[static_cast<u32>(y)] = 0;
+        }
+      }
     }
     s32 xmin = 0x7FFFFFFF, xmax = -0x7FFFFFFF;
     for (u32 j = 0; j < p.nverts; ++j) {
@@ -3326,7 +3830,9 @@ void Renderer3D::gpu_dump(const Gpu3D& gx, const Polygon* const* polys, u32 npol
     const s32 ry0 = p.ytop < 0 ? 0 : p.ytop, ry1 = p.ybot > 191 ? 191 : p.ybot;
     const u32 rows = ry1 >= ry0 ? static_cast<u32>(ry1 - ry0) + 1 : 0;
     o.row_base = nrows;
-    for (u32 r = 0; r < rows; ++r) rowpoly.push_back(static_cast<u32>(gp.size()));
+    for (u32 r = 0; r < rows; ++r) {
+      rowpoly.push_back(static_cast<u32>(gp.size()));
+    }
     nrows += rows;
     const u32 fmt = (p.texparam >> 26) & 7;
     if ((dispcnt_ & 1) && fmt != 0) {
@@ -3341,14 +3847,20 @@ void Renderer3D::gpu_dump(const Gpu3D& gx, const Polygon* const* polys, u32 npol
           off = static_cast<u32>(tex.size());
           tex.insert(tex.end(), r.texels, r.texels + r.words);
           arena.emplace(r.texels, off);
-        } else off = it->second;
+        } else {
+          off = it->second;
+        }
         o.tex_offset = off;
         o.tex_w = static_cast<u32>(sh.width);
         o.tex_h = static_cast<u32>(sh.height);
         o.flags |= DS_PF_TEXTURED;
         const bool may_alpha = (p.texparam & (1u << 29)) || fmt == 5 || fmt == 7;
-        if (may_alpha && r.transparent) o.flags |= DS_PF_TEX_ALPHA;
-        if (!r.opaque) o.flags |= DS_PF_TEX_NO31;
+        if (may_alpha && r.transparent) {
+          o.flags |= DS_PF_TEX_ALPHA;
+        }
+        if (!r.opaque) {
+          o.flags |= DS_PF_TEX_NO31;
+        }
       }
     }
     gp.push_back(o);
@@ -3371,11 +3883,14 @@ void Renderer3D::gpu_dump(const Gpu3D& gx, const Polygon* const* polys, u32 npol
   h.f.first_ordered = first_ordered;
   h.f.opaque_rows = opaque_rows;
   h.f.nrows = nrows;
-  for (u32 i = 0; i < npoly; ++i)
+  for (u32 i = 0; i < npoly; ++i) {
     if (!polys[i]->degenerate) {
-      if (polys[i]->wbuffer) h.f.flags |= DS_FF_WBUFFER;
+      if (polys[i]->wbuffer) {
+        h.f.flags |= DS_FF_WBUFFER;
+      }
       break;
     }
+  }
   {
     const u16 c = static_cast<u16>(rs_->clear_attr1);
     auto ch = [](u16 v, u32 shift) {
@@ -3389,9 +3904,15 @@ void Renderer3D::gpu_dump(const Gpu3D& gx, const Polygon* const* polys, u32 npol
   h.post.fog_color = rs_->fog_color;
   h.post.fog_offset = rs_->fog_offset;
   h.post.fog_shift = rs_->fog_shift;
-  for (u32 i = 0; i < rs_->fog_density.size() && i < 34; ++i) h.post.density[i] = rs_->fog_density[i];
-  for (u32 i = 0; i < rs_->edge.size() && i < 8; ++i) h.post.edge[i] = rs_->edge[i];
-  for (u32 i = 0; i < rs_->toon.size() && i < 32; ++i) h.post.toon[i] = rs_->toon[i];
+  for (u32 i = 0; i < rs_->fog_density.size() && i < 34; ++i) {
+    h.post.density[i] = rs_->fog_density[i];
+  }
+  for (u32 i = 0; i < rs_->edge.size() && i < 8; ++i) {
+    h.post.edge[i] = rs_->edge[i];
+  }
+  for (u32 i = 0; i < rs_->toon.size() && i < 32; ++i) {
+    h.post.toon[i] = rs_->toon[i];
+  }
   std::fwrite(&h, sizeof h, 1, f);
   std::fwrite(gp.data(), sizeof(GpuPoly), gp.size(), f);
   std::fwrite(gv.data(), sizeof(GpuVert), gv.size(), f);
@@ -3413,9 +3934,11 @@ void Renderer3D::render(const Gpu3D& gx) {
   // From here to band dispatch (identical-frame check, texcache validation,
   // resolve) is R3D_PREP; band dispatch accounts separately.
   const u64 t_prep0 = prof::enabled ? prof::now_ns() : 0;
+
   struct PrepEnd {
     u64 t0;
     bool* done;
+
     ~PrepEnd() {
       if (prof::enabled && !*done) {
         prof::add_timed(prof::R3D_PREP, prof::now_ns() - t0);
@@ -3423,6 +3946,7 @@ void Renderer3D::render(const Gpu3D& gx) {
       }
     }
   };
+
   bool prep_done = false;
   PrepEnd prep_end{t_prep0, &prep_done};
   gx_ = &gx;
@@ -3430,7 +3954,9 @@ void Renderer3D::render(const Gpu3D& gx) {
   // move with worker count, so the band-count choice below can't self-oscillate.
   {
     u64 sum = 0;
-    for (u32 w = 0; w < last_nb_ && w < 8; ++w) sum += band_ns_[w];
+    for (u32 w = 0; w < last_nb_ && w < 8; ++w) {
+      sum += band_ns_[w];
+    }
     band_sum_ns_[1] = band_sum_ns_[0];
     band_sum_ns_[0] = sum;
   }
@@ -3455,7 +3981,9 @@ void Renderer3D::render(const Gpu3D& gx) {
     for (u32 i = 0; i < gx.render_polygon_count(); ++i) {
       const Polygon& p = *polys[i];
       const u32 fmt = (p.texparam >> 26) & 7;
-      if (p.degenerate || !(rs_->dispcnt & 1) || fmt == 0) continue;
+      if (p.degenerate || !(rs_->dispcnt & 1) || fmt == 0) {
+        continue;
+      }
       texcache_.lookup(*vm_, fmt, (p.texparam & 0xFFFF) << 3, 8u << ((p.texparam >> 20) & 7),
                        8u << ((p.texparam >> 23) & 7), p.texpal, (p.texparam & (1 << 29)) ? 0 : 31);
     }
@@ -3474,7 +4002,9 @@ void Renderer3D::render(const Gpu3D& gx) {
   u32 live = 0;
   for (u32 i = 0; i < npoly; ++i) {
     const Polygon& p = *polys[i];
-    if (p.degenerate) continue;
+    if (p.degenerate) {
+      continue;
+    }
     ++live;
     Shade sh;
     // texture_fields: does the sampler need the decoded cache here (no when
@@ -3486,7 +4016,9 @@ void Renderer3D::render(const Gpu3D& gx) {
     }
   }
   texels_in_ = &poly_texels_;
-  if (gpu_dump_path_ && nds_.frame_count == gpu_dump_frame_) gpu_dump(gx, polys, npoly);
+  if (gpu_dump_path_ && nds_.frame_count == gpu_dump_frame_) {
+    gpu_dump(gx, polys, npoly);
+  }
   // Native raster remains the guest-visible reference (capture, states and
   // readback). The enhanced image is display-only, running alongside it.
   gpu_frame_ = gpu_on_ && !hires_hold_ && gpu_submit(gx, polys, npoly);
@@ -3509,14 +4041,18 @@ void Renderer3D::render(const Gpu3D& gx) {
     native_deferred_ = true;
     deferred_live_ = live;
     pending_bands_ = 0;
-    if (!native_defer_ok_) start_derive();
+    if (!native_defer_ok_) {
+      start_derive();
+    }
     return;
   }
   dispatch_native(live);
 }
 
 void Renderer3D::materialize_native() {
-  if (!native_deferred_) return;
+  if (!native_deferred_) {
+    return;
+  }
   // A derived frame's display keeps reading its slot (the ref is already
   // out); the CPU raster lands in out_ for the state or the next ref.
   native_deferred_ = false;
@@ -3527,13 +4063,19 @@ void Renderer3D::materialize_native() {
 void Renderer3D::start_derive() {
   native_derived_ = true;
   derive_slot_ ^= 1;
-  if (derived_[derive_slot_].empty()) derived_[derive_slot_].assign(256 * 192, 0);
+  if (derived_[derive_slot_].empty()) {
+    derived_[derive_slot_].assign(256 * 192, 0);
+  }
   derived_seq_[derive_slot_].store(0, std::memory_order_relaxed);
 }
 
 bool Renderer3D::derive_native() {
-  if (!native_deferred_) return false; // never deferred under RGDS_NATIVE_3D either
-  if (!native_derived_) start_derive();
+  if (!native_deferred_) {
+    return false; // never deferred under RGDS_NATIVE_3D either
+  }
+  if (!native_derived_) {
+    start_derive();
+  }
   return true;
 }
 
@@ -3542,9 +4084,13 @@ bool Renderer3D::derive_native() {
 // interpolation rules sample. Same record layout as the CPU raster.
 void Renderer3D::derive_lines(const FrameRef& f) {
   std::atomic<u64>& done = derived_seq_[f.slot];
-  if (done.load(std::memory_order_acquire) == f.gpu_seq) return;
+  if (done.load(std::memory_order_acquire) == f.gpu_seq) {
+    return;
+  }
   std::lock_guard<std::mutex> lk(derive_m_);
-  if (done.load(std::memory_order_relaxed) == f.gpu_seq) return;
+  if (done.load(std::memory_order_relaxed) == f.gpu_seq) {
+    return;
+  }
   u32* dst = derived_[f.slot].data();
   const auto w0 = std::chrono::steady_clock::now();
   const u32* hires = hires_for(f); // waits for exactly this frame's GPU job
@@ -3552,13 +4098,16 @@ void Renderer3D::derive_lines(const FrameRef& f) {
       static_cast<u64>(
           std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - w0).count()),
       std::memory_order_relaxed);
-  if (!hires) std::fill(dst, dst + 256 * 192, 0u); // the GPU frame failed: an empty layer
-  else {
+  if (!hires) {
+    std::fill(dst, dst + 256 * 192, 0u); // the GPU frame failed: an empty layer
+  } else {
     const u32 s2 = rgds::half_units(f.scale), o = (s2 - 1) / 4, pitch = 128 * s2;
     for (u32 y = 0; y < 192; ++y) {
       const u32* src = hires + (y * s2 / 2 + o) * pitch + o;
       u32* d = dst + y * 256;
-      for (u32 x = 0; x < 256; ++x) d[x] = src[x * s2 / 2];
+      for (u32 x = 0; x < 256; ++x) {
+        d[x] = src[x * s2 / 2];
+      }
     }
   }
   done.store(f.gpu_seq, std::memory_order_release);
@@ -3574,7 +4123,9 @@ void Renderer3D::dispatch_native(u32 live) {
   // its workload alternates by phase) fits within 2 workers' budget.
   if (nb > 2 && nds_.gpu.lag_active()) {
     const u64 recent = band_sum_ns_[0] > band_sum_ns_[1] ? band_sum_ns_[0] : band_sum_ns_[1];
-    if (recent < kLagBandThresholdNs) nb = 2;
+    if (recent < kLagBandThresholdNs) {
+      nb = 2;
+    }
   }
   // Buffer the display isn't reading; becomes the displayed one after dispatch.
   u32* const dst = out_[display_ ^ 1].data();
@@ -3589,15 +4140,21 @@ void Renderer3D::dispatch_native(u32 live) {
     static const bool log = std::getenv("DS_DEBUG_R3D_BINS_LOG") != nullptr;
     if (log) {
       std::fprintf(stderr, "[bins] frame %llu", (unsigned long long)nds_.frame_count);
-      for (u32 b = 0; b <= 8; ++b) std::fprintf(stderr, " %d", bin_y_[b]);
+      for (u32 b = 0; b <= 8; ++b) {
+        std::fprintf(stderr, " %d", bin_y_[b]);
+      }
       std::fputc('\n', stderr);
     }
     static std::unique_ptr<Renderer3D> fresh;
     for (u32 b = 0; b < 8; ++b) {
-      if (bin_y_[b] >= bin_y_[b + 1]) continue;
+      if (bin_y_[b] >= bin_y_[b + 1]) {
+        continue;
+      }
       Renderer3D* r = this;
       if (dbg_bins[0] == 'e' && b > 0) {
-        if (!fresh) fresh = std::make_unique<Renderer3D>(nds_);
+        if (!fresh) {
+          fresh = std::make_unique<Renderer3D>(nds_);
+        }
         fresh->aa_ = aa_;
         fresh->prepare_worker(gx, list_polys_, list_count_, &poly_texels_, &rs_frame_);
         r = fresh.get();
@@ -3618,13 +4175,19 @@ void Renderer3D::dispatch_native(u32 live) {
   // Pool is never shrunk; only `nb` gets work, so the lag cut costs a
   // dispatch flag rather than creating/joining threads mid-scene.
   if (bands_.size() < nb - 1) {
-    while (bands_.size() < nb - 1) bands_.push_back(std::make_unique<Renderer3D>(nds_));
+    while (bands_.size() < nb - 1) {
+      bands_.push_back(std::make_unique<Renderer3D>(nds_));
+    }
   }
-  for (auto& b : bands_) b->aa_ = aa_;
+  for (auto& b : bands_) {
+    b->aa_ = aa_;
+  }
   // Never replaced once big enough: the compositor may still be waiting on it
   // for the previous frame's bands (sync_line). Sized for 3 by default (the
   // usual max); unused workers are never woken (Pool::dispatch).
-  if (!pool_ || pool_->workers() < nb) pool_ = std::make_unique<Pool>(thread_layout_on() || nb > 3 ? nb : 3);
+  if (!pool_ || pool_->workers() < nb) {
+    pool_ = std::make_unique<Pool>(thread_layout_on() || nb > 3 ? nb : 3);
+  }
 
   last_nb_ = nb;
   nbins_ = bin_count(nb);
@@ -3638,21 +4201,31 @@ void Renderer3D::dispatch_native(u32 live) {
     if (w != 0) {
       r = bands_[w - 1].get();
       r->prepare_worker(gxr, list_polys_, list_count_, &poly_texels_, &rs_frame_);
-    } else build_edges(); // this instance's render state is already latched
+    } else {
+      build_edges(); // this instance's render state is already latched
+    }
     for (;;) {
       const u32 b = pool_->claim();
-      if (b >= nbins_) break;
+      if (b >= nbins_) {
+        break;
+      }
       const s32 y0 = bin_y_[b], y1 = bin_y_[b + 1];
-      if (y0 < y1) r->render_band(y0, y1, dst);
+      if (y0 < y1) {
+        r->render_band(y0, y1, dst);
+      }
       pool_->mark_done(b);
     }
     // Per worker, own slot, no synchronisation; read next frame after sync_all.
-    if (w < 8) band_ns_[w] = prof::now_ns() - t0;
+    if (w < 8) {
+      band_ns_[w] = prof::now_ns() - t0;
+    }
   };
   pending_bands_ = nbins_;
   // Set once: engine A's deferred lines (a 2D worker) read it through
   // steal_bins while this runs at line 215, and it never changes.
-  if (owner_ == std::thread::id{}) owner_ = std::this_thread::get_id();
+  if (owner_ == std::thread::id{}) {
+    owner_ = std::this_thread::get_id();
+  }
   {
     // Next generation's slot; sync_all above guarantees no thief two back is still reading it.
     DispatchCtx& c = ctx_[(gen_ + 1) & 1];
@@ -3673,8 +4246,12 @@ void Renderer3D::dispatch_native(u32 live) {
   if (prof::enabled) {
     u64 mx = 0, sum = 0;
     for (u32 i = 0; i < nb && i < 8; ++i) {
-      if (i < 4) prof::add(static_cast<prof::Counter>(prof::C_BAND0_NS + i), band_ns_[i]);
-      if (band_ns_[i] > mx) mx = band_ns_[i];
+      if (i < 4) {
+        prof::add(static_cast<prof::Counter>(prof::C_BAND0_NS + i), band_ns_[i]);
+      }
+      if (band_ns_[i] > mx) {
+        mx = band_ns_[i];
+      }
       sum += band_ns_[i];
     }
     prof::add(prof::C_BAND_MAX_NS, mx);
@@ -3688,8 +4265,12 @@ void Renderer3D::dispatch_native(u32 live) {
 // one line above/below) and re-runs seed_active. 8, or one per worker if more.
 u32 Renderer3D::bin_count(u32 workers) {
   u32 n = 8;
-  if (n < workers) n = workers;
-  if (n > MAX_BINS) n = MAX_BINS;
+  if (n < workers) {
+    n = workers;
+  }
+  if (n > MAX_BINS) {
+    n = MAX_BINS;
+  }
   return n;
 }
 
@@ -3703,10 +4284,14 @@ void Renderer3D::compute_bins(u32 nbins, u32 workers) {
   const Polygon* const* polys = list_polys_;
   for (u32 i = 0; i < list_count_; ++i) {
     const Polygon& p = *polys[i];
-    if (p.degenerate) continue;
+    if (p.degenerate) {
+      continue;
+    }
     const s32 y0 = p.ytop < 0 ? 0 : p.ytop;
     const s32 y1 = p.ybot > 191 ? 191 : p.ybot;
-    if (y0 > 191 || y1 < y0) continue;
+    if (y0 > 191 || y1 < y0) {
+      continue;
+    }
     ++delta[y0];
     --delta[y1 + 1];
   }
@@ -3725,7 +4310,9 @@ void Renderer3D::compute_bins(u32 nbins, u32 workers) {
       acc += weight[b - 1];
       const u32 target = static_cast<u32>((static_cast<u64>(total) * acc) / wsum);
       s32 y = bin_y_[b - 1];
-      while (y < 192 && cum[static_cast<u32>(y)] < target) ++y;
+      while (y < 192 && cum[static_cast<u32>(y)] < target) {
+        ++y;
+      }
       bin_y_[b] = y;
     }
   };
@@ -3754,7 +4341,9 @@ void Renderer3D::compute_bins(u32 nbins, u32 workers) {
 void Renderer3D::debug_dump(FILE* f) {
   std::fprintf(f, "  raster: pending_bands %u gen %llu nbins %u display %u\n", pending_bands_, (unsigned long long)gen_,
                nbins_, display_);
-  if (pool_) pool_->debug_dump(f);
+  if (pool_) {
+    pool_->debug_dump(f);
+  }
 }
 
 Renderer3D::FrameRef Renderer3D::frame_ref(bool allow_lag) const {
@@ -3776,17 +4365,23 @@ Renderer3D::FrameRef Renderer3D::frame_ref(bool allow_lag) const {
       f.derive = true;
       f.slot = derive_slot_;
       f.out = derived_[derive_slot_].data();
-    } else f.out = none.data();
+    } else {
+      f.out = none.data();
+    }
     return f;
   }
   f.nbins = pending_bands_;
-  if (pending_bands_) f.bin_y = bin_y_;
+  if (pending_bands_) {
+    f.bin_y = bin_y_;
+  }
   f.out = out_[display_].data();
   return f;
 }
 
 void Renderer3D::set_aa(bool on) {
-  if (aa_ == on) return;
+  if (aa_ == on) {
+    return;
+  }
   aa_ = on;
   // The GPU raster's MSAA is fixed at its creation: rebuild it for the new setting.
   if (gpu_on_ && lean_ && lean_->msaa() != on) {
@@ -3798,25 +4393,39 @@ void Renderer3D::set_aa(bool on) {
 }
 
 bool Renderer3D::set_display_scale(u32 scale, std::string* why) {
-  if (!rgds::valid_scale(static_cast<int>(scale))) return false;
+  if (!rgds::valid_scale(static_cast<int>(scale))) {
+    return false;
+  }
   materialize_native(); // a renderer switch must not drop this frame's native 3D
-  if (scale == 1 && !gpu_on_) return true;
-  if (scale > 1 && gpu_on_ && gpu_scale_ == scale) return true;
+  if (scale == 1 && !gpu_on_) {
+    return true;
+  }
+  if (scale > 1 && gpu_on_ && gpu_scale_ == scale) {
+    return true;
+  }
   // The caller has joined both 2D workers. Finish CPU/GPU reads before
   // replacing their host-only resources; guest geometry and state are kept.
   sync_all();
   gpu_job_wait();
-  if (lean_) lean_->wait_all();
+  if (lean_) {
+    lean_->wait_all();
+  }
   if (scale == 1) {
     gpu_on_ = false;
     gpu_frame_ = false;
     return true;
   }
-  if (!vk_dev_) vk_dev_ = vk::Device::shared(why);
-  if (!vk_dev_) return false;
+  if (!vk_dev_) {
+    vk_dev_ = vk::Device::shared(why);
+  }
+  if (!vk_dev_) {
+    return false;
+  }
   // Keep the old renderer intact if allocation or pipeline creation fails.
   auto next = vk::Lean::create(*vk_dev_, aa_, why, scale);
-  if (!next || !next->ready()) return false;
+  if (!next || !next->ready()) {
+    return false;
+  }
   lean_ = std::move(next);
   gpu_scale_ = scale;
   gpu_resident_.clear();
@@ -3831,19 +4440,28 @@ bool Renderer3D::set_gpu(bool on, std::string* why) {
   if (!on) {
     sync_all();
     gpu_job_wait();
-    if (lean_) lean_->wait();
+    if (lean_) {
+      lean_->wait();
+    }
     gpu_on_ = false;
     return true;
   }
-  if (gpu_on_) return true;
+  if (gpu_on_) {
+    return true;
+  }
   std::string reason;
   const auto device_t0 = std::chrono::steady_clock::now();
-  if (!vk_dev_) vk_dev_ = vk::Device::shared(&reason);
-  if (std::getenv("DS_HIRES_DEBUG"))
+  if (!vk_dev_) {
+    vk_dev_ = vk::Device::shared(&reason);
+  }
+  if (std::getenv("DS_HIRES_DEBUG")) {
     std::fprintf(stderr, "gpu lean timing: device %.1f ms\n",
                  std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - device_t0).count());
+  }
   if (!vk_dev_) {
-    if (why) *why = reason;
+    if (why) {
+      *why = reason;
+    }
     return false;
   }
   if (!lean_) {
@@ -3853,7 +4471,9 @@ bool Renderer3D::set_gpu(bool on, std::string* why) {
   }
   if (!lean_ || !lean_->ready()) {
     lean_.reset();
-    if (why) *why = reason;
+    if (why) {
+      *why = reason;
+    }
     return false;
   }
   lean_->wait_all();
@@ -3879,9 +4499,14 @@ struct GpuTrace {
   u32 frames = 0, waited = 0, refused = 0, draws = 0;
   u32 period = std::getenv("DS_GPU_TRACE") ? std::max(30, std::atoi(std::getenv("DS_GPU_TRACE")))
                                            : 600; // DS_GPU_TRACE=N: every N frames (>= 30; 1 means 600)
+
   void tick(vk::Lean& lean) {
-    if (period == 30 && std::atoi(std::getenv("DS_GPU_TRACE")) == 1) period = 600;
-    if (++frames < period) return;
+    if (period == 30 && std::atoi(std::getenv("DS_GPU_TRACE")) == 1) {
+      period = 600;
+    }
+    if (++frames < period) {
+      return;
+    }
     const vk::Lean::Stats st = lean.stats(true);
     std::fprintf(
         stderr,
@@ -3894,27 +4519,35 @@ struct GpuTrace {
     frames = waited = refused = draws = 0;
   }
 };
+
 GpuTrace g_gpu_trace;
+
 inline double now_ms() {
   return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count();
 }
 }
 
 u32 g_rgds_refuse[8]; // RGDS_HIRES_DEBUG: 0 ok 1 limits 2 texcache 3 arena 4 rearplane
+
 bool Renderer3D::gpu_submit(const Gpu3D& gx, const Polygon* const* polys, u32 npoly) {
   using namespace ds::gpu::vk;
   const double t0 = g_gpu_trace.on ? now_ms() : 0;
+
   struct Done {
     double t0;
     vk::Lean& lean;
     bool ok = false;
+
     ~Done() {
       if (g_gpu_trace.on) {
-        if (!ok) ++g_gpu_trace.refused;
+        if (!ok) {
+          ++g_gpu_trace.refused;
+        }
         g_gpu_trace.tick(lean);
       }
     }
   } done{t0, *lean_};
+
   gpu_job_wait(); // the previous submit is done with the staging buffers (long since: it takes ~1 ms)
   GpuPoly* const gp = lean_->poly_buffer();
   GpuVert* const gv = lean_->vert_buffer();
@@ -3930,7 +4563,9 @@ restart:
   u32 np = 0, nv = 0, nrows = 0, first_ordered = ~0u, opaque_rows = 0;
   for (u32 i = 0; i < npoly; ++i) {
     const Polygon& p = *polys[i];
-    if (p.degenerate) continue;
+    if (p.degenerate) {
+      continue;
+    }
     if (np >= DS_MAX_POLYS || nv + p.nverts > DS_MAX_VERTS) {
       ++g_rgds_refuse[1];
       return false;
@@ -4003,7 +4638,9 @@ restart:
           gpu_resident_.clear();
           gpu_arena_top_ = 0;
           lean_->atlas_reset();
-          if (arena_restarted) return false;
+          if (arena_restarted) {
+            return false;
+          }
           arena_restarted = true;
           goto restart;
         }
@@ -4027,8 +4664,12 @@ restart:
       o.tex_h = static_cast<u32>(sh.height);
       o.flags |= DS_PF_TEXTURED;
       const bool may_alpha = (p.texparam & (1u << 29)) || fmt == 5 || fmt == 7 || fmt == 1 || fmt == 6;
-      if (may_alpha && r.transparent) o.flags |= DS_PF_TEX_ALPHA;
-      if (!r.opaque) o.flags |= DS_PF_TEX_NO31;
+      if (may_alpha && r.transparent) {
+        o.flags |= DS_PF_TEX_ALPHA;
+      }
+      if (!r.opaque) {
+        o.flags |= DS_PF_TEX_NO31;
+      }
     }
     {
       // RG DS: can any pixel fail the alpha test? Decal (and no texture) keeps the
@@ -4037,7 +4678,9 @@ restart:
       const u32 pa = (p.attr >> 16) & 0x1Fu, aref = rs_->alpha_ref;
       const bool modulated = (o.flags & DS_PF_TEXTURED) && !((p.attr >> 4) & 1u);
       const bool may_fail = modulated ? (ta_min + 1) * (pa + 1) <= 32 * (aref + 1) : pa <= aref;
-      if (!may_fail) o.flags |= DS_PF_NO_ATEST;
+      if (!may_fail) {
+        o.flags |= DS_PF_NO_ATEST;
+      }
     }
     ++np;
   }
@@ -4049,9 +4692,15 @@ restart:
   ps->fog_color = rs_->fog_color;
   ps->fog_offset = rs_->fog_offset;
   ps->fog_shift = rs_->fog_shift;
-  for (u32 i = 0; i < rs_->fog_density.size() && i < 34; ++i) ps->density[i] = rs_->fog_density[i];
-  for (u32 i = 0; i < rs_->edge.size() && i < 8; ++i) ps->edge[i] = rs_->edge[i];
-  for (u32 i = 0; i < rs_->toon.size() && i < 32; ++i) ps->toon[i] = rs_->toon[i];
+  for (u32 i = 0; i < rs_->fog_density.size() && i < 34; ++i) {
+    ps->density[i] = rs_->fog_density[i];
+  }
+  for (u32 i = 0; i < rs_->edge.size() && i < 8; ++i) {
+    ps->edge[i] = rs_->edge[i];
+  }
+  for (u32 i = 0; i < rs_->toon.size() && i < 32; ++i) {
+    ps->toon[i] = rs_->toon[i];
+  }
   GpuFrame f{};
   f.npoly = np;
   f.scale = 1;
@@ -4060,16 +4709,22 @@ restart:
   f.first_ordered = first_ordered;
   f.opaque_rows = opaque_rows;
   f.nrows = nrows;
-  for (u32 i = 0; i < npoly; ++i)
+  for (u32 i = 0; i < npoly; ++i) {
     if (!polys[i]->degenerate) {
-      if (polys[i]->wbuffer) f.flags |= DS_FF_WBUFFER;
+      if (polys[i]->wbuffer) {
+        f.flags |= DS_FF_WBUFFER;
+      }
       break;
     }
+  }
   {
     static const int flat = std::getenv("DS_LEAN_FLAT") ? std::atoi(std::getenv("DS_LEAN_FLAT"))
                                                         : 0; // debug: GPU cost bisection (1 flat colour, 2 no texture)
-    if (flat == 1) f.flags |= DS_FF_DEBUG_FLAT;
-    else if (flat == 2) f.flags |= DS_FF_DEBUG_NOTEX;
+    if (flat == 1) {
+      f.flags |= DS_FF_DEBUG_FLAT;
+    } else if (flat == 2) {
+      f.flags |= DS_FF_DEBUG_NOTEX;
+    }
   }
   {
     const u16 c = static_cast<u16>(rs_->clear_attr1);
@@ -4089,7 +4744,9 @@ restart:
   // refused here, synchronously, so the CPU bands draw it; the submit itself
   // goes to the GPU job thread. Its own failure (a driver error) shows as a
   // dropped frame at the next read, never as a CPU fallback.
-  if (np > DS_MAX_POLYS || nv > DS_MAX_VERTS) return false;
+  if (np > DS_MAX_POLYS || nv > DS_MAX_VERTS) {
+    return false;
+  }
   const double t1 = g_gpu_trace.on ? now_ms() : 0;
   gpu_job_post(np, nv, gpu_arena_top_, f);
   ++g_rgds_refuse[0];
@@ -4115,15 +4772,22 @@ void Renderer3D::sync_line(const FrameRef& f, s32 y) {
     derive_lines(f);
     return;
   }
-  if (!f.nbins || !pool_) return;
+  if (!f.nbins || !pool_) {
+    return;
+  }
   u32 b = 0;
-  while (b + 1 < f.nbins && y >= f.bin_y[b + 1]) ++b;
-  if (pool_->done(f.gen, u64{1} << b)) return; // fast path: one atomic load
+  while (b + 1 < f.nbins && y >= f.bin_y[b + 1]) {
+    ++b;
+  }
+  if (pool_->done(f.gen, u64{1} << b)) {
+    return; // fast path: one atomic load
+  }
   if (!steal_bins(f.gen, b)) {
     DS_PROF(R3D_WAIT);
     pool_->wait_bits(f.gen, u64{1} << b);
   }
 }
+
 // Waits for all bands: before the next frame's raster, and before anything
 // that changes what workers are reading (Bus::update_vram is the only way
 // texture VRAM/banking can move).
@@ -4133,14 +4797,20 @@ void Renderer3D::sync_all() {
   // there). Waiting on an idle pool costs one uncontended lock.
   u64 ns = 0;
   if (pool_ && (pending_bands_ || !pool_->idle())) {
-    if (pending_bands_) steal_bins(gen_, nbins_ - 1);
+    if (pending_bands_) {
+      steal_bins(gen_, nbins_ - 1);
+    }
     {
       DS_PROF(R3D_WAIT);
       ns = pool_->wait_idle();
     }
   }
-  if (!pending_bands_) return;
-  if (ns) prof::add(prof::C_R3D_SYNC_ALL, 1); // bands were still running: something waited for the whole raster
+  if (!pending_bands_) {
+    return;
+  }
+  if (ns) {
+    prof::add(prof::C_R3D_SYNC_ALL, 1); // bands were still running: something waited for the whole raster
+  }
   pending_bands_ = 0;
 }
 
@@ -4150,17 +4820,24 @@ void Renderer3D::sync_all() {
 // path anyway. Returns true if `upto` is done -- without having waited.
 bool Renderer3D::steal_bins(u64 gen, u32 upto) {
   const u64 mask = u64{1} << upto;
-  if (pool_->done(gen, mask)) return true;                // fast path: one atomic load
-  if (std::this_thread::get_id() != owner_) return false; // only the dispatching thread steals
+  if (pool_->done(gen, mask)) {
+    return true; // fast path: one atomic load
+  }
+  if (std::this_thread::get_id() != owner_) {
+    return false; // only the dispatching thread steals
+  }
   // A band of this thread's own for the duration; none free means two
   // thieves are already at it, and this one waits like before.
   StealBand* sb = nullptr;
-  for (StealBand& c : steal_)
+  for (StealBand& c : steal_) {
     if (!c.busy.exchange(true, std::memory_order_acq_rel)) {
       sb = &c;
       break;
     }
-  if (!sb) return false;
+  }
+  if (!sb) {
+    return false;
+  }
   // Below the fast-path early-outs on purpose: only this loop draws anything.
   DS_PROF(R3D_STEAL);
   const DispatchCtx& cx = ctx_[gen & 1];
@@ -4176,13 +4853,17 @@ bool Renderer3D::steal_bins(u64 gen, u32 upto) {
       break;
     }
     if (sb->gen != gen) {
-      if (!sb->band) sb->band = std::make_unique<Renderer3D>(nds_);
+      if (!sb->band) {
+        sb->band = std::make_unique<Renderer3D>(nds_);
+      }
       sb->band->aa_ = cx.aa;
       sb->band->prepare_worker(*cx.gx, cx.polys, cx.npoly, &cx.texels, &cx.rs);
       sb->gen = gen;
     }
     const s32 y0 = cx.bin_y[c], y1 = cx.bin_y[c + 1];
-    if (y0 < y1) sb->band->render_band(y0, y1, cx.dst);
+    if (y0 < y1) {
+      sb->band->render_band(y0, y1, cx.dst);
+    }
     pool_->thief_done(c);
     prof::add(prof::C_R3D_STOLEN, 1);
   }
@@ -4194,12 +4875,16 @@ bool Renderer3D::steal_bins(u64 gen, u32 upto) {
 // thread. Only near-empty frames stay inline: polygon *count* says nothing
 // about raster cost (a skybox or a full-screen quad is a full frame of spans).
 u32 Renderer3D::band_count(u32 polygons) {
-  if (polygons < 2) return 0;
+  if (polygons < 2) {
+    return 0;
+  }
   // Three on three+ cores, two on two; a single core draws inline. The thread
   // layout pins two, one beside each 2D engine; the emulation thread steals
   // bins as it reaches them (the fourth core is the aux one).
   const u32 cores = host_cores();
-  if (thread_layout_on() && cores >= 4) return 2;
+  if (thread_layout_on() && cores >= 4) {
+    return 2;
+  }
   return cores >= 3 ? 3 : cores >= 2 ? 2 : 0;
 }
 
@@ -4226,7 +4911,9 @@ void Renderer3D::build_edges() {
   const Polygon* const* polys = list_polys_;
   u32 n = 0;
   for (u32 i = 0; i < list_count_; ++i) {
-    if (polys[i]->degenerate) continue;
+    if (polys[i]->degenerate) {
+      continue;
+    }
     edges_[n].poly = polys[i];
     edge_list_[n++] = static_cast<u16>(i);
   }
@@ -4235,17 +4922,25 @@ void Renderer3D::build_edges() {
   rendered_upto_ = 0; // cursors are fresh at ytop again; nothing re-entered yet
   // Bucket the polygons by their top line (counting sort, list order kept).
   // A polygon above the screen starts at line 0; one below it is dropped.
-  auto top_line = [&](const Polygon& p) { return p.ytop < 0 ? 0 : p.ytop; };
+  auto top_line = [&](const Polygon& p) {
+    return p.ytop < 0 ? 0 : p.ytop;
+  };
   bucket_.fill(0);
   for (u32 i = 0; i < n; ++i) {
     const s32 t = top_line(*edges_[i].poly);
-    if (t < 192) ++bucket_[t + 1];
+    if (t < 192) {
+      ++bucket_[t + 1];
+    }
   }
-  for (int y = 0; y < 193; ++y) bucket_[y + 1] = static_cast<u16>(bucket_[y + 1] + bucket_[y]);
+  for (int y = 0; y < 193; ++y) {
+    bucket_[y + 1] = static_cast<u16>(bucket_[y + 1] + bucket_[y]);
+  }
   std::array<u16, 194> fill = bucket_;
   for (u32 i = 0; i < n; ++i) {
     const s32 t = top_line(*edges_[i].poly);
-    if (t < 192) order_[fill[t]++] = static_cast<u16>(i);
+    if (t < 192) {
+      order_[fill[t]++] = static_cast<u16>(i);
+    }
   }
 }
 
@@ -4258,18 +4953,24 @@ void Renderer3D::seed_active(s32 y) {
   active_ = active_buf_[0].data();
   active_next_ = active_buf_[1].data();
   active_count_ = 0;
-  if (y <= 0) return;
+  if (y <= 0) {
+    return;
+  }
   for (u32 i = 0; i < edge_count_; ++i) {
     const Polygon& p = *edges_[i].poly;
     const s32 t = p.ytop < 0 ? 0 : p.ytop;
-    if (t >= y || y >= p.ybot) continue;
+    if (t >= y || y >= p.ybot) {
+      continue;
+    }
     active_[active_count_++] = static_cast<u16>(i);
     Edge& e = built_edge(i);
     if (p.ytop != p.ybot) {
       // Cursors only walk down. This instance may have stepped the edge past y
       // already (the previous bin's overlap lines, across a vertex): restart it
       // from the top, or its segment starts below y and extrapolates garbage.
-      if (gx_->vertex(p.vtx[e.cur_vl]).sy > y || gx_->vertex(p.vtx[e.cur_vr]).sy > y) rewind_edge(e);
+      if (gx_->vertex(p.vtx[e.cur_vl]).sy > y || gx_->vertex(p.vtx[e.cur_vr]).sy > y) {
+        rewind_edge(e);
+      }
       setup_left_edge(e, y);
       setup_right_edge(e, y);
     }
@@ -4291,10 +4992,15 @@ void Renderer3D::render_band(s32 y0, s32 y1, u32* dst) {
   // them back. order_ is bucketed by ytop, so this is exactly that slice.
   if (rendered_upto_ > first) {
     const s32 hi = rendered_upto_ < last ? rendered_upto_ : last;
-    for (u32 i = bucket_[first]; i < bucket_[hi]; ++i)
-      if (edge_is_built(order_[i])) rewind_edge(edges_[order_[i]]); // an unbuilt edge is built at ytop when entered
+    for (u32 i = bucket_[first]; i < bucket_[hi]; ++i) {
+      if (edge_is_built(order_[i])) {
+        rewind_edge(edges_[order_[i]]); // an unbuilt edge is built at ytop when entered
+      }
+    }
   }
-  if (last > rendered_upto_) rendered_upto_ = last;
+  if (last > rendered_upto_) {
+    rendered_upto_ = last;
+  }
   seed_active(first);
   if (y0 == 0) {
     DS_PROF(R3D_CLEAR);
@@ -4305,10 +5011,14 @@ void Renderer3D::render_band(s32 y0, s32 y1, u32* dst) {
   // stage per line per band, which is a measurable share of what it measures.
   const bool timing = prof::enabled;
   u64 spans_ns = 0, final_ns = 0;
-  auto now = [] { return prof::now_ns(); };
+  auto now = [] {
+    return prof::now_ns();
+  };
   u64 t = timing ? now() : 0;
   auto lap = [&](u64& into) {
-    if (!timing) return;
+    if (!timing) {
+      return;
+    }
     const u64 n = now();
     into += n - t;
     t = n;
@@ -4328,7 +5038,9 @@ void Renderer3D::render_band(s32 y0, s32 y1, u32* dst) {
       // again. That overlap grows with CHUNK.
       const s32 want = y1 + 1 < 192 ? y1 + 1 : 192;
       s32 end = rasterised + CHUNK < 192 ? rasterised + CHUNK : 192;
-      if (end > want) end = want;
+      if (end > want) {
+        end = want;
+      }
       render_chunk(rasterised, end);
       rasterised = end;
       lap(spans_ns);
@@ -4346,7 +5058,9 @@ void Renderer3D::render_band(s32 y0, s32 y1, u32* dst) {
       upto = 192;
       lap(final_ns);
     }
-    if (upto > y1) upto = y1;
+    if (upto > y1) {
+      upto = y1;
+    }
     while (done < upto) {
       final_pass(done);
       ++done;
@@ -4358,7 +5072,9 @@ void Renderer3D::render_band(s32 y0, s32 y1, u32* dst) {
 }
 
 template <class S> void Renderer3D::sync_output(S& s) {
-  if constexpr (!S::reading) materialize_native(); // states hold the native raster, never a deferred gap
+  if constexpr (!S::reading) {
+    materialize_native(); // states hold the native raster, never a deferred gap
+  }
   sync_all();
   if constexpr (S::reading) {
     reset();
@@ -4369,6 +5085,7 @@ template <class S> void Renderer3D::sync_output(S& s) {
   s.fields(rendered_once_, out_[display_]); // reset() above leaves display_ at 0 on a load
   s.end();
 }
+
 template void Renderer3D::sync_output<state::Writer>(state::Writer&);
 template void Renderer3D::sync_output<state::Reader>(state::Reader&);
 

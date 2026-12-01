@@ -1,0 +1,58 @@
+# UTF-8 source	translation. One entry per line.
+{day} {month} {year}	{day} {month} {year}
+Flipbook	Flipbook
+That flipbook could not be read	Flipbook itu tidak bisa dibaca
+This flipbook is full ({0} frames)	Flipbook ini penuh ({0} bingkai)
+Frame deleted. B brings it back	Bingkai dihapus. B mengembalikannya
+Nothing to undo	Tidak ada yang bisa diurungkan
+Export failed: is the card full?	Ekspor gagal: apakah kartunya penuh?
+New flipbook: {0}	Flipbook baru: {0}
+Flipbook deleted	Flipbook dihapus
+New frame	Bingkai baru
+Play	Putar
+Frames	Bingkai
+Choose	Pilih
+Flipbooks	Flipbook
+New	Baru
+Frame	Bingkai
+of {0}	dari {0}
+fps	fps
+Playing	Diputar
+No flipbooks yet	Belum ada flipbook
+Name this flipbook	Beri nama flipbook ini
+Frame {0} of {1}	Bingkai {0} dari {1}
+{0} frame	{0} bingkai
+{0} frames	{0} bingkai
+Rename flipbook	Ganti nama flipbook
+Delete {0}?	Hapus {0}?
+Its frames go for good.	Bingkainya akan hilang selamanya.
+Exported GIFs stay.	GIF yang sudah diekspor tetap ada.
+New blank frame	Bingkai kosong baru
+Duplicate frame	Gandakan bingkai
+Insert before	Sisipkan sebelum
+Clear frame	Kosongkan bingkai
+Delete frame	Hapus bingkai
+Ghosts: off	Bayangan: mati
+Ghosts: before	Bayangan: sebelum
+Ghosts: both	Bayangan: keduanya
+A copies frame	A menyalin bingkai
+A adds blank	A menambah kosong
+Export GIF	Ekspor GIF
+Jan	Jan
+Feb	Feb
+Mar	Mar
+Apr	Apr
+May	Mei
+Jun	Jun
+Jul	Jul
+Aug	Agu
+Sep	Sep
+Oct	Okt
+Nov	Nov
+Dec	Des
+Export stopped	Ekspor dihentikan
+Loop {0}–{1}	Putaran {0}–{1}
+Saved to the Album	Tersimpan di Album
+Saving to the Album	Menyimpan ke Album
+The only frame stays: clear it instead	Satu-satunya bingkai tetap ada: kosongkan saja
+{month} {day}, {year}	{month} {day}, {year}

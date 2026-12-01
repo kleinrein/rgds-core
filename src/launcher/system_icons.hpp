@@ -12,6 +12,7 @@ struct StockSystem {
     const char* badge;
     const char* folders;
 };
+
 inline const std::array<StockSystem, 39>& stock_systems() {
     static const std::array<StockSystem, 39> list = {{
         {"nds", "Nintendo DS", "DS", "NDS"},
@@ -51,20 +52,25 @@ inline const std::array<StockSystem, 39>& stock_systems() {
         {"pico", "Sega Pico", "PICO", "PICO"},
         {"vectrex", "Vectrex", "VECTREX", "VECTREX"},
         {"wonderswan", "WonderSwan", "WS", "WONDERSWAN,WS"},
-        {"rpgmaker", "RPG Maker", "RPG", "RPGMAKER,EASYRPG"},
+        {"easyrpg", "EasyRPG", "RPG", "EASYRPG,RPGMAKER"},
         {"flash", "Flash", "FLASH", "FLASH,FLASHPOINT"},
     }};
     return list;
 }
+
 // The stock system's name, for the Systems page and the library header.
 inline const StockSystem& stock_system(std::string_view id) {
-    for (const auto& system : stock_systems())
-        if (id == system.id) return system;
+    for (const auto& system : stock_systems()) {
+        if (id == system.id) {
+            return system;
+        }
+    }
     return stock_systems()[0];
 }
+
 // The pixel icon style for systems: a 16 x 16 glyph, '#' ink, '+' half-tone.
 inline std::string_view system_pixel_glyph(std::string_view id) {
-    if (id == "nds")
+    if (id == "nds") {
         return "................"
                ".##############."
                ".####++++++####."
@@ -81,7 +87,8 @@ inline std::string_view system_pixel_glyph(std::string_view id) {
                ".####++++++####."
                ".##############."
                "................";
-    if (id == "3ds")
+    }
+    if (id == "3ds") {
         return "................"
                ".##############."
                ".#++++++++++++#."
@@ -98,7 +105,8 @@ inline std::string_view system_pixel_glyph(std::string_view id) {
                ".###++++++++###."
                ".##############."
                "................";
-    if (id == "gba")
+    }
+    if (id == "gba") {
         return "................"
                "................"
                "................"
@@ -115,7 +123,8 @@ inline std::string_view system_pixel_glyph(std::string_view id) {
                "................"
                "................"
                "................";
-    if (id == "gbc")
+    }
+    if (id == "gbc") {
         return "................"
                "...##########..."
                "...#++++++++#..."
@@ -132,7 +141,8 @@ inline std::string_view system_pixel_glyph(std::string_view id) {
                "....########...."
                ".....######....."
                "................";
-    if (id == "gb")
+    }
+    if (id == "gb") {
         return "................"
                "...##########..."
                "...##########..."
@@ -149,7 +159,8 @@ inline std::string_view system_pixel_glyph(std::string_view id) {
                "...######.#.#..."
                "...########....."
                "................";
-    if (id == "nes")
+    }
+    if (id == "nes") {
         return "................"
                "................"
                ".......####....."
@@ -166,7 +177,8 @@ inline std::string_view system_pixel_glyph(std::string_view id) {
                "................"
                "................"
                "................";
-    if (id == "snes")
+    }
+    if (id == "snes") {
         return "................"
                "................"
                "................"
@@ -183,7 +195,8 @@ inline std::string_view system_pixel_glyph(std::string_view id) {
                "................"
                "................"
                "................";
-    if (id == "md")
+    }
+    if (id == "md") {
         return "................"
                "................"
                "................"
@@ -200,7 +213,8 @@ inline std::string_view system_pixel_glyph(std::string_view id) {
                "................"
                "................"
                "................";
-    if (id == "sms")
+    }
+    if (id == "sms") {
         return "................"
                "................"
                "................"
@@ -217,7 +231,8 @@ inline std::string_view system_pixel_glyph(std::string_view id) {
                "................"
                "................"
                "................";
-    if (id == "neo")
+    }
+    if (id == "neo") {
         return "................"
                "...###.........."
                "...###.........."
@@ -234,7 +249,8 @@ inline std::string_view system_pixel_glyph(std::string_view id) {
                ".##############."
                "................"
                "................";
-    if (id == "ngp")
+    }
+    if (id == "ngp") {
         return "................"
                "................"
                "....########...."
@@ -251,7 +267,8 @@ inline std::string_view system_pixel_glyph(std::string_view id) {
                "................"
                "................"
                "................";
-    if (id == "pce")
+    }
+    if (id == "pce") {
         return "................"
                "................"
                "......####......"
@@ -268,7 +285,8 @@ inline std::string_view system_pixel_glyph(std::string_view id) {
                "................"
                "................"
                "................";
-    if (id == "msx")
+    }
+    if (id == "msx") {
         return "................"
                "...######......."
                "...#++++#......."
@@ -285,7 +303,8 @@ inline std::string_view system_pixel_glyph(std::string_view id) {
                ".###.....######."
                ".##############."
                "................";
-    if (id == "cpc")
+    }
+    if (id == "cpc") {
         return "................"
                "................"
                "................"
@@ -302,7 +321,8 @@ inline std::string_view system_pixel_glyph(std::string_view id) {
                "................"
                "................"
                "................";
-    if (id == "psx")
+    }
+    if (id == "psx") {
         return "................"
                "................"
                "................"
@@ -319,7 +339,8 @@ inline std::string_view system_pixel_glyph(std::string_view id) {
                "..##........##.."
                "................"
                "................";
-    if (id == "psp")
+    }
+    if (id == "psp") {
         return "................"
                "................"
                "................"
@@ -336,7 +357,8 @@ inline std::string_view system_pixel_glyph(std::string_view id) {
                "................"
                "................"
                "................";
-    if (id == "dc")
+    }
+    if (id == "dc") {
         return "................"
                "...##########..."
                "..############.."
@@ -353,7 +375,8 @@ inline std::string_view system_pixel_glyph(std::string_view id) {
                "................"
                "................"
                "................";
-    if (id == "saturn")
+    }
+    if (id == "saturn") {
         return "................"
                "................"
                "................"
@@ -370,7 +393,8 @@ inline std::string_view system_pixel_glyph(std::string_view id) {
                "................"
                "................"
                "................";
-    if (id == "n64")
+    }
+    if (id == "n64") {
         return "................"
                "................"
                "..############.."
@@ -387,7 +411,8 @@ inline std::string_view system_pixel_glyph(std::string_view id) {
                ".##....##....##."
                ".......##......."
                "................";
-    if (id == "pico8")
+    }
+    if (id == "pico8") {
         return "................"
                "..############.."
                "..#++++++++++#.."
@@ -404,7 +429,8 @@ inline std::string_view system_pixel_glyph(std::string_view id) {
                "................"
                "................"
                "................";
-    if (id == "arcade")
+    }
+    if (id == "arcade") {
         return "................"
                "..############.."
                "..#++++++++++#.."
@@ -421,7 +447,8 @@ inline std::string_view system_pixel_glyph(std::string_view id) {
                "...####..####..."
                "...##########..."
                "................";
-    if (id == "dos")
+    }
+    if (id == "dos") {
         return "................"
                "..############.."
                "..#++++++++++#.."
@@ -438,7 +465,8 @@ inline std::string_view system_pixel_glyph(std::string_view id) {
                ".##############."
                ".#.#.#.#.#.#.##."
                "................";
-    if (id == "zx")
+    }
+    if (id == "zx") {
         return "................"
                "................"
                "................"
@@ -455,7 +483,8 @@ inline std::string_view system_pixel_glyph(std::string_view id) {
                "................"
                "................"
                "................";
-    if (id == "gw")
+    }
+    if (id == "gw") {
         return "................"
                "..############.."
                "..#..........#.."
@@ -472,7 +501,8 @@ inline std::string_view system_pixel_glyph(std::string_view id) {
                "..#.+#....##.#.."
                "..############.."
                "................";
-    if (id == "scummvm")
+    }
+    if (id == "scummvm") {
         return "................"
                ".##############."
                ".#............#."
@@ -489,7 +519,8 @@ inline std::string_view system_pixel_glyph(std::string_view id) {
                ".##############."
                "................"
                "................";
-    if (id == "c64")
+    }
+    if (id == "c64") {
         return "................"
                "................"
                "................"
@@ -506,7 +537,8 @@ inline std::string_view system_pixel_glyph(std::string_view id) {
                "................"
                "................"
                "................";
-    if (id == "amiga")
+    }
+    if (id == "amiga") {
         return "................"
                "................"
                "................"
@@ -523,7 +555,8 @@ inline std::string_view system_pixel_glyph(std::string_view id) {
                "#############..."
                ".++++++++++++++."
                "................";
-    if (id == "atari")
+    }
+    if (id == "atari") {
         return "................"
                ".......##......."
                "......####......"
@@ -540,7 +573,8 @@ inline std::string_view system_pixel_glyph(std::string_view id) {
                "..#++++++++++#.."
                "..############.."
                "................";
-    if (id == "atari7800")
+    }
+    if (id == "atari7800") {
         return "................"
                "................"
                "................"
@@ -557,7 +591,8 @@ inline std::string_view system_pixel_glyph(std::string_view id) {
                ".##############."
                "................"
                "................";
-    if (id == "atari5200")
+    }
+    if (id == "atari5200") {
         return "......####......"
                "......####......"
                ".......##......."
@@ -574,7 +609,8 @@ inline std::string_view system_pixel_glyph(std::string_view id) {
                "...##########..."
                "...#.#.##.#.##.."
                "...##########...";
-    if (id == "lynx")
+    }
+    if (id == "lynx") {
         return "................"
                "................"
                "................"
@@ -591,7 +627,8 @@ inline std::string_view system_pixel_glyph(std::string_view id) {
                "................"
                "................"
                "................";
-    if (id == "vb")
+    }
+    if (id == "vb") {
         return "................"
                "................"
                ".##############."
@@ -608,7 +645,8 @@ inline std::string_view system_pixel_glyph(std::string_view id) {
                "....##....##...."
                "...##......##..."
                "................";
-    if (id == "coleco")
+    }
+    if (id == "coleco") {
         return "................"
                ".......###......"
                ".......###......"
@@ -625,7 +663,8 @@ inline std::string_view system_pixel_glyph(std::string_view id) {
                "....##.#.#.##..."
                ".....#######...."
                "................";
-    if (id == "intellivision")
+    }
+    if (id == "intellivision") {
         return "................"
                ".....#######...."
                "....#########..."
@@ -642,7 +681,8 @@ inline std::string_view system_pixel_glyph(std::string_view id) {
                "....###...###..."
                ".....#######...."
                "................";
-    if (id == "pico")
+    }
+    if (id == "pico") {
         return "................"
                ".######..######."
                ".#++++#..#++++#."
@@ -659,7 +699,8 @@ inline std::string_view system_pixel_glyph(std::string_view id) {
                ".##############."
                "................"
                "................";
-    if (id == "vectrex")
+    }
+    if (id == "vectrex") {
         return "................"
                "...##########..."
                "...#++++++++#..."
@@ -676,7 +717,8 @@ inline std::string_view system_pixel_glyph(std::string_view id) {
                "..############.."
                "..###.#.#.#.##.."
                "................";
-    if (id == "wonderswan")
+    }
+    if (id == "wonderswan") {
         return "................"
                "................"
                "................"
@@ -693,7 +735,8 @@ inline std::string_view system_pixel_glyph(std::string_view id) {
                "................"
                "................"
                "................";
-    if (id == "rpgmaker")
+    }
+    if (id == "easyrpg") {
         return "................"
                "............###."
                "...........####."
@@ -710,7 +753,8 @@ inline std::string_view system_pixel_glyph(std::string_view id) {
                ".###...##......."
                ".##............."
                "................";
-    if (id == "flash")
+    }
+    if (id == "flash") {
         return "................"
                ".##############."
                ".#.#.#.########."
@@ -727,7 +771,8 @@ inline std::string_view system_pixel_glyph(std::string_view id) {
                ".##############."
                "................"
                "................";
-    if (id == "ports")
+    }
+    if (id == "ports") {
         return "................"
                ".....#######...."
                ".....#.....#...."
@@ -744,7 +789,26 @@ inline std::string_view system_pixel_glyph(std::string_view id) {
                ".++..++..++..++."
                "................"
                "................";
-    if (id == "homebrew")
+    }
+    if (id == "apps") { // four app tiles, one lifted
+        return "................"
+               "................"
+               "..#####..+++++.."
+               "..#####.+#####+."
+               "..#####.+#####+."
+               "..#####.+#####+."
+               "..#####..+++++.."
+               "................"
+               "..#####..#####.."
+               "..#####..#####.."
+               "..#####..#####.."
+               "..#####..#####.."
+               "..#####..#####.."
+               "................"
+               "................"
+               "................";
+    }
+    if (id == "homebrew") {
         return "................"
                "..###########..."
                "..#.#.#.#.#.##.."
@@ -761,6 +825,7 @@ inline std::string_view system_pixel_glyph(std::string_view id) {
                "....#.#.#.#.#..."
                "................"
                "................";
+    }
     return {};
 }
 }

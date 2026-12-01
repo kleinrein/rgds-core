@@ -55,13 +55,18 @@ static const u16 room_colors[COLS * ROWS] = {
 
 void* memset(void* d, int c, unsigned n) {
     u8* p = d;
-    while (n--) *p++ = (u8)c;
+    while (n--) {
+        *p++ = (u8)c;
+    }
     return d;
 }
+
 void* memcpy(void* d, const void* s, unsigned n) {
     u8* p = d;
     const u8* q = s;
-    while (n--) *p++ = *q++;
+    while (n--) {
+        *p++ = *q++;
+    }
     return d;
 }
 
@@ -79,8 +84,13 @@ static void wait_vblank(void) {
     while (VCOUNT < 160) {}
 }
 
-static int room_x(void) { return ROOM & 3; }
-static int room_y(void) { return ROOM >> 2; }
+static int room_x(void) {
+    return ROOM & 3;
+}
+
+static int room_y(void) {
+    return ROOM >> 2;
+}
 
 static void draw_room(void) {
     fill(0, 0, 240, 160, room_colors[ROOM]);
@@ -109,13 +119,14 @@ static void draw_map(void) {
     fill(36, 126, 168, 2, RGB(28, 28, 31));
     fill(36, 28, 2, 100, RGB(28, 28, 31));
     fill(202, 28, 2, 100, RGB(28, 28, 31));
-    for (int cy = 0; cy < ROWS; ++cy)
+    for (int cy = 0; cy < ROWS; ++cy) {
         for (int cx = 0; cx < COLS; ++cx) {
             int x, y;
             cell_rect(cx, cy, &x, &y);
             int seen = (VISITED >> (cy * COLS + cx)) & 1;
             fill(x, y, 36, 28, seen ? RGB(12, 22, 31) : RGB(8, 4, 20));
         }
+    }
     draw_marker(1);
 }
 
@@ -128,20 +139,32 @@ static void save_progress(void) {
 }
 
 static void load_progress(void) {
-    if (SRAM[0] != 'R' || SRAM[1] != 'G' || SRAM[4] >= COLS * ROWS) return;
+    if (SRAM[0] != 'R' || SRAM[1] != 'G' || SRAM[4] >= COLS * ROWS) {
+        return;
+    }
     VISITED = (u16)(SRAM[2] | (SRAM[3] << 8));
     ROOM = SRAM[4];
 }
 
 static void step_room(int dx, int dy) {
     int rx = room_x() + dx, ry = room_y() + dy;
-    if (rx < 0 || rx >= COLS || ry < 0 || ry >= ROWS) return;
+    if (rx < 0 || rx >= COLS || ry < 0 || ry >= ROWS) {
+        return;
+    }
     ROOM = (u16)(ry * COLS + rx);
     VISITED = (u16)(VISITED | (1u << ROOM));
-    if (dx > 0) PX = 4;
-    if (dx < 0) PX = 228;
-    if (dy > 0) PY = 4;
-    if (dy < 0) PY = 148;
+    if (dx > 0) {
+        PX = 4;
+    }
+    if (dx < 0) {
+        PX = 228;
+    }
+    if (dy > 0) {
+        PY = 4;
+    }
+    if (dy < 0) {
+        PY = 148;
+    }
     save_progress();
     fill(0, 0, 240, 160, 0);
     SCENE = 4;
@@ -180,28 +203,44 @@ int main(void) {
                 break;
             }
             int x = PX, y = PY;
-            if (keys & K_RIGHT) x += 2;
-            if (keys & K_LEFT) x -= 2;
-            if (keys & K_DOWN) y += 2;
-            if (keys & K_UP) y -= 2;
+            if (keys & K_RIGHT) {
+                x += 2;
+            }
+            if (keys & K_LEFT) {
+                x -= 2;
+            }
+            if (keys & K_DOWN) {
+                y += 2;
+            }
+            if (keys & K_UP) {
+                y -= 2;
+            }
             if (x > 232) {
                 step_room(1, 0);
-                if (SCENE == 4) break;
+                if (SCENE == 4) {
+                    break;
+                }
                 x = 232;
             }
             if (x < 0) {
                 step_room(-1, 0);
-                if (SCENE == 4) break;
+                if (SCENE == 4) {
+                    break;
+                }
                 x = 0;
             }
             if (y > 152) {
                 step_room(0, 1);
-                if (SCENE == 4) break;
+                if (SCENE == 4) {
+                    break;
+                }
                 y = 152;
             }
             if (y < 0) {
                 step_room(0, -1);
-                if (SCENE == 4) break;
+                if (SCENE == 4) {
+                    break;
+                }
                 y = 0;
             }
             if (x != PX || y != PY) {
@@ -224,7 +263,9 @@ int main(void) {
                 draw_room();
                 break;
             }
-            if ((FRAME & 15) == 0) draw_marker((FRAME >> 4) & 1);
+            if ((FRAME & 15) == 0) {
+                draw_marker((FRAME >> 4) & 1);
+            }
             break;
         case 4:
             if (--TIMER == 0) {

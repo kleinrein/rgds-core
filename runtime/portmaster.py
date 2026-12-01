@@ -28,7 +28,6 @@ import shutil
 import subprocess
 import sys
 import time
-import urllib.request
 import zipfile
 
 sys.dont_write_bytecode = True
@@ -212,6 +211,7 @@ class Status:
 
 
 def _get(url, accept='application/octet-stream'):
+    import urllib.request  # here, not at the top: it costs ~150 ms of every port and app launch on the device
     request = urllib.request.Request(url, headers={'User-Agent': 'RG-DS-Core', 'Accept': accept})
     return urllib.request.urlopen(request, timeout=30)
 
@@ -231,6 +231,7 @@ def download(url, target, size, status):
     have = partial.stat().st_size if partial.is_file() else 0
     if have > size: partial.unlink()
     have = partial.stat().st_size if partial.is_file() else 0
+    import urllib.request
     request = urllib.request.Request(url, headers={'User-Agent': 'RG-DS-Core', 'Range': 'bytes=%d-' % have})
     with urllib.request.urlopen(request, timeout=30) as response:
         if have and response.status != 206: have = 0
@@ -628,10 +629,11 @@ def main():
         # At boot (RG DS OS's session): the entry's and the ports' covers, and which ports need their files.
         print('PortMaster artwork: %d made' % artwork(args.app, args.data, folders))
         notes(args.data, folders)
-        # Apps (docs/APPS.md) share the Ports shelf: zips waiting in the apps folder, then their covers.
+        # Apps (docs/APPS.md), on their own shelf: the ones that come with the system (apps-included/ in the
+        # release), zips waiting in the apps folder, then their covers.
         import apps
         try:
-            installed = apps.install_pending(app=args.app)
+            installed = apps.install_included(args.app) + apps.install_pending(app=args.app)
             print('Apps: %d installed, %d covers made' % (len(installed), apps.artwork(args.data)))
         except OSError as error:
             print('Apps: ' + str(error), file=sys.stderr)

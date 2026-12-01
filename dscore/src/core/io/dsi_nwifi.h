@@ -25,6 +25,7 @@ public:
   void continue_transfer() override;
 
   static void ms_timer_event(NDS& nds, u32 param);
+
   void set_net_driver(NetDriver* net) { net_ = net; }
   template <class S> void sync_state(S& s);
 
@@ -34,30 +35,48 @@ private:
   struct Fifo {
     std::vector<u8> e; // heap-allocated: NDS lives on the stack in unit tests
     u32 occupied = 0, rd = 0, wr = 0;
+
     u32 size() const { return static_cast<u32>(e.size()); }
+
     void clear() {
       occupied = rd = wr = 0;
       e[0] = 0;
     }
+
     bool empty() const { return occupied == 0; }
+
     bool full() const { return occupied >= size(); }
+
     bool can_fit(u32 n) const { return occupied + n <= size(); }
+
     void write(u8 v) {
-      if (full()) return;
+      if (full()) {
+        return;
+      }
       e[wr] = v;
-      if (++wr >= size()) wr = 0;
+      if (++wr >= size()) {
+        wr = 0;
+      }
       ++occupied;
     }
+
     u8 read() {
       const u8 v = e[rd];
-      if (empty()) return v;
-      if (++rd >= size()) rd = 0;
+      if (empty()) {
+        return v;
+      }
+      if (++rd >= size()) {
+        rd = 0;
+      }
       --occupied;
       return v;
     }
+
     u8 peek(u32 off) const {
       u32 p = rd + off;
-      if (p >= size()) p -= size();
+      if (p >= size()) {
+        p -= size();
+      }
       return e[p];
     }
   };
@@ -98,6 +117,7 @@ private:
     r |= static_cast<u16>(mb_[n].read() << 8);
     return r;
   }
+
   u32 mb_read32(int n) {
     u32 r = mb_[n].read();
     r |= static_cast<u32>(mb_[n].read()) << 8;
@@ -105,15 +125,22 @@ private:
     r |= static_cast<u32>(mb_[n].read()) << 24;
     return r;
   }
+
   void mb_write16(int n, u16 v) {
     mb_[n].write(static_cast<u8>(v));
     mb_[n].write(static_cast<u8>(v >> 8));
   }
+
   void mb_write32(int n, u32 v) {
-    for (int i = 0; i < 4; ++i) mb_[n].write(static_cast<u8>(v >> (i * 8)));
+    for (int i = 0; i < 4; ++i) {
+      mb_[n].write(static_cast<u8>(v >> (i * 8)));
+    }
   }
+
   void mb_drain(int n) {
-    while (!mb_[n].empty()) mb_[n].read();
+    while (!mb_[n].empty()) {
+      mb_[n].read();
+    }
   }
 
   NDS& nds_;

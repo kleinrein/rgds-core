@@ -13,12 +13,16 @@ namespace play {
 bool read_file(const std::string& path, std::vector<uint8_t>& out) {
     out.clear();
     FILE* f = std::fopen(path.c_str(), "rb");
-    if (!f) return false;
+    if (!f) {
+        return false;
+    }
     uint8_t buffer[65536];
     size_t n;
     while ((n = std::fread(buffer, 1, sizeof(buffer), f)) > 0) {
         out.insert(out.end(), buffer, buffer + n);
-        if (out.size() > 64u * 1024 * 1024) break;
+        if (out.size() > 64u * 1024 * 1024) {
+            break;
+        }
     }
     bool ok = !std::ferror(f);
     std::fclose(f);
@@ -38,23 +42,32 @@ std::string file_stem(const std::string& path) {
 }
 
 bool make_directories(const std::string& path) {
-    if (path.empty()) return false;
+    if (path.empty()) {
+        return false;
+    }
     struct stat st;
-    if (stat(path.c_str(), &st) == 0) return S_ISDIR(st.st_mode);
+    if (stat(path.c_str(), &st) == 0) {
+        return S_ISDIR(st.st_mode);
+    }
     std::string parent = parent_directory(path);
-    if (parent != path && !make_directories(parent)) return false;
+    if (parent != path && !make_directories(parent)) {
+        return false;
+    }
     return mkdir(path.c_str(), 0755) == 0 || errno == EEXIST;
 }
 
 namespace {
 bool fsync_directory(const std::string& dir) {
     int fd = open(dir.c_str(), O_RDONLY);
-    if (fd < 0) return false;
+    if (fd < 0) {
+        return false;
+    }
     // FAT and some FUSE mounts refuse fsync on a directory; the rename stands.
     fsync(fd);
     close(fd);
     return true;
 }
+
 bool exists(const std::string& path) {
     struct stat st;
     return stat(path.c_str(), &st) == 0 && S_ISREG(st.st_mode);
@@ -76,7 +89,9 @@ bool write_file_atomic(const std::string& path, const std::vector<uint8_t>& byte
     size_t done = 0;
     while (done < bytes.size()) {
         ssize_t n = write(fd, bytes.data() + done, bytes.size() - done);
-        if (n < 0 && errno == EINTR) continue;
+        if (n < 0 && errno == EINTR) {
+            continue;
+        }
         if (n <= 0) {
             error = std::string("write failed: ") + std::strerror(errno);
             close(fd);
@@ -125,22 +140,31 @@ bool prepare_save(const std::string& root, const std::string& system, const std:
             for (int i = 2; i >= 1; --i) {
                 std::string from = backups + "/" + stem + ".sav." + std::to_string(i);
                 std::string to = backups + "/" + stem + ".sav." + std::to_string(i + 1);
-                if (exists(from)) std::rename(from.c_str(), to.c_str());
+                if (exists(from)) {
+                    std::rename(from.c_str(), to.c_str());
+                }
             }
             std::string why;
             write_file_atomic(b1, out.bytes, why);
         }
         return true;
     }
-    if (!import_outside) return true; // a new game for this player
+    if (!import_outside) {
+        return true; // a new game for this player
+    }
     std::vector<std::string> candidates;
     std::vector<std::string> dirs = {parent_directory(rom_path)};
     dirs.insert(dirs.end(), extra_sources.begin(), extra_sources.end());
-    for (const auto& d : dirs)
-        for (const char* ext : {".sav", ".srm"}) candidates.push_back(d + "/" + stem + ext);
+    for (const auto& d : dirs) {
+        for (const char* ext : {".sav", ".srm"}) {
+            candidates.push_back(d + "/" + stem + ext);
+        }
+    }
     for (const auto& c : candidates) {
         std::vector<uint8_t> bytes;
-        if (!exists(c) || !read_file(c, bytes) || bytes.empty()) continue;
+        if (!exists(c) || !read_file(c, bytes) || bytes.empty()) {
+            continue;
+        }
         std::string why;
         if (!write_file_atomic(out.path, bytes, why)) {
             error = "could not copy the save from " + c + ": " + why;
@@ -193,7 +217,9 @@ void SaveWriter::run() {
     std::unique_lock<std::mutex> g(lock_);
     for (;;) {
         wake_.wait(g, [&] { return quit_ || has_pending_; });
-        if (!has_pending_ && quit_) return;
+        if (!has_pending_ && quit_) {
+            return;
+        }
         std::vector<uint8_t> bytes;
         bytes.swap(pending_);
         has_pending_ = false;
@@ -203,8 +229,9 @@ void SaveWriter::run() {
         bool ok = write_file_atomic(path_, bytes, why);
         g.lock();
         writing_ = false;
-        if (ok) ++written_;
-        else {
+        if (ok) {
+            ++written_;
+        } else {
             error_ = why;
             std::fprintf(stderr, "play: save not written: %s\n", why.c_str());
         }

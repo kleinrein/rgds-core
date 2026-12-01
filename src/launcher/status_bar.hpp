@@ -14,8 +14,9 @@ void App::sheen(SDL_Renderer* r, int x, int y, int w, int h, const std::string& 
 void App::horizontal_sheen(SDL_Renderer* r, int x, int y, int w, int h, const std::string& key, int strength) {
     auto base = theme.at(key), highlight = theme.at("panel");
     int span = std::max(1, w - 1);
-    for (int column = 0; column < w; column++)
+    for (int column = 0; column < w; column++) {
         tint_rect(r, x + column, y, 1, h, blend(base, highlight, strength * (w - 1 - column) / span));
+    }
 }
 
 void App::triangle(SDL_Renderer* r, int x, int y, int half, int height, const std::string& key, bool down) {
@@ -41,11 +42,14 @@ void App::battery_icon(SDL_Renderer* r, int y, int x) {
                : hardware.battery > 0  ? 1
                                        : 0;
     drawn_charge_phase = hardware.charging ? int((s.GetTicks() / 420) % 4) : -1;
-    if (hardware.charging) bars = 1 + drawn_charge_phase;
+    if (hardware.charging) {
+        bars = 1 + drawn_charge_phase;
+    }
     auto level = hardware.battery >= 0 && hardware.battery <= 15 && !hardware.charging ? Color{239, 129, 75}
                                                                                        : theme.at("accent");
-    for (int i = 0; i < 4; i++)
+    for (int i = 0; i < 4; i++) {
         tint_rect(r, x + 5 + i * 7, top + 5, 5, 10, i < bars ? level : blend(theme.at("slot"), theme.at("muted"), 16));
+    }
     if (hardware.charging) {
         color(r, "accent");
         s.RenderDrawLine(r, x - 10, top + 1, x - 16, top + 10);
@@ -69,10 +73,14 @@ fs::path App::status_asset(const std::string& name) {
 
 // The @2x file beside a small picture (status/light-sound@2x.bmp), on panels larger than the layout, when it exists.
 fs::path App::sharp_asset(const std::string& relative) {
-    if (!large_panels) return asset_path(relative);
+    if (!large_panels) {
+        return asset_path(relative);
+    }
     static std::map<std::string, fs::path> chosen;
     auto found = chosen.find(relative);
-    if (found != chosen.end()) return found->second;
+    if (found != chosen.end()) {
+        return found->second;
+    }
     const auto dot = relative.rfind('.');
     fs::path wide = asset_path(relative.substr(0, dot) + "@2x" + relative.substr(dot));
     std::error_code ec;
@@ -80,10 +88,16 @@ fs::path App::sharp_asset(const std::string& relative) {
 }
 
 std::string App::wifi_asset() {
-    if (device_status["wifi"] != "1") return "wifi-off";
+    if (device_status["wifi"] != "1") {
+        return "wifi-off";
+    }
     int signal = -1;
-    if (!device_status["wifi_signal"].empty()) signal = std::atoi(device_status["wifi_signal"].c_str());
-    if (probed_signal >= 0 && device_status["wifi_connected"] == "1") signal = probed_signal;
+    if (!device_status["wifi_signal"].empty()) {
+        signal = std::atoi(device_status["wifi_signal"].c_str());
+    }
+    if (probed_signal >= 0 && device_status["wifi_connected"] == "1") {
+        signal = probed_signal;
+    }
     int level = signal >= 67 ? 3 : signal >= 34 ? 2 : signal > 0 ? 1 : 0;
     return "wifi-" + std::to_string(level);
 }
@@ -135,7 +149,9 @@ int App::centred_label_y(const std::string& value, int size, int cy) {
 // Music is playing: four little bars beside the clock, dancing to the low, low-mid, high-mid and top of what plays.
 // -1 hides it, 0 is a still picture (animations off), above 0 a frame number for the upper screen's redraw check.
 int App::music_badge_phase(Uint32 now) const {
-    if (!music_ready || !music.alive || !music.playing() || o.game_menu || probe) return -1;
+    if (!music_ready || !music.alive || !music.playing() || o.game_menu || probe) {
+        return -1;
+    }
     return preferences.animations ? int(now / 100) + 1 : 0;
 }
 
@@ -152,15 +168,18 @@ void App::music_badge(SDL_Renderer* r, int y, int right) {
             float heard = 0;
             if (music.shared) {
                 // Each bar takes the loudest of its quarter of the spectrum.
-                for (int b = i * music::viz_bands / bars; b < (i + 1) * music::viz_bands / bars; b++)
+                for (int b = i * music::viz_bands / bars; b < (i + 1) * music::viz_bands / bars; b++) {
                     heard = std::max(heard, music.shared->viz.bands[b]);
+                }
             }
             // A little sway of its own, so a quiet passage still shows the music is on.
             const float sway = .5f + .5f * std::sin(float(now) * .009f + float(i) * 1.9f);
             level = std::clamp(.22f + heard * .78f * (.8f + .2f * sway) + (heard < .05f ? sway * .3f : 0), .2f, 1.f);
         }
         int h = std::max(3, int(std::lround(level * tall)));
-        if (preferences.pixel) h = std::max(4, h / 4 * 4); // whole dots, as the pixel style's symbols
+        if (preferences.pixel) {
+            h = std::max(4, h / 4 * 4); // whole dots, as the pixel style's symbols
+        }
         tint_rect(r, x0 + i * (w + gap), floor - h, w, h, ink);
     }
 }
@@ -173,13 +192,20 @@ void App::status_bar(SDL_Renderer* r, int y) {
     if (!preferences.rich_icons) {
         // The pixel style's own status symbols, at the same 24 px as its icons.
         draw_pixel_glyph(s, r, pixel_status_glyph(sound_asset()), 24, y + 24, 24, theme.at("ink"));
-        if (wifi_on) draw_pixel_glyph(s, r, pixel_status_glyph(wifi_asset()), 58, y + 24, 24, theme.at("ink"));
-        if (bluetooth_on)
+        if (wifi_on) {
+            draw_pixel_glyph(s, r, pixel_status_glyph(wifi_asset()), 58, y + 24, 24, theme.at("ink"));
+        }
+        if (bluetooth_on) {
             draw_pixel_glyph(s, r, pixel_status_glyph("bluetooth"), 90 - slot, y + 24, 24, theme.at("ink"));
+        }
     } else {
         media.draw(r, status_asset(sound_asset()), {10, y + 10, 28, 28}, false);
-        if (wifi_on) media.draw(r, status_asset(wifi_asset()), {44, y + 10, 28, 28}, false);
-        if (bluetooth_on) media.draw(r, status_asset("bluetooth"), {74 - slot, y + 10, 28, 28}, false);
+        if (wifi_on) {
+            media.draw(r, status_asset(wifi_asset()), {44, y + 10, 28, 28}, false);
+        }
+        if (bluetooth_on) {
+            media.draw(r, status_asset("bluetooth"), {74 - slot, y + 10, 28, 28}, false);
+        }
     }
     // the wordmark (and the artwork loader beside it) make room for the Bluetooth rune
     const int shift = (bluetooth_on ? 28 : 0) - slot;
@@ -194,10 +220,13 @@ void App::status_bar(SDL_Renderer* r, int y) {
         pixel_dots(
             "RG DS CORE", word_x, word_y, dot, 12, [&](const SDL_Rect& p) { grid.fill(s, r, p); },
             [](unsigned, int, int) {});
-    } else
+    } else {
         media.draw(r, sharp_asset(preferences.dark ? "brand/status-dark.bmp" : "brand/status-light.bmp"),
                    {84 + shift, y + 13, 129, 22}, false);
-    if (artwork_busy()) artwork_loader(r, y, shift);
+    }
+    if (artwork_busy()) {
+        artwork_loader(r, y, shift);
+    }
     drawn_status_stamp = status_stamp();
     const auto& stamp = drawn_status_stamp;
     int right = hardware.battery >= 0 && system_preferences.battery_percent ? 494 : 550;

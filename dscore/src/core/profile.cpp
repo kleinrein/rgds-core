@@ -15,16 +15,22 @@
 namespace ds::prof {
 
 bool enabled = false, heavy = false;
+
 void set_level(const char* env) {
   enabled = env != nullptr;
   heavy = enabled && std::atoi(env) >= 2;
 }
+
 bool async_window = false;
 bool census_same_list = false;
 
 bool census_env(const char* var) {
-  if (!std::getenv(var)) return false;
-  if (!census) std::fprintf(stderr, "[profile] %s needs a -DDSPERATE_CENSUS=1 build; ignored\n", var);
+  if (!std::getenv(var)) {
+    return false;
+  }
+  if (!census) {
+    std::fprintf(stderr, "[profile] %s needs a -DDSPERATE_CENSUS=1 build; ignored\n", var);
+  }
   return census;
 }
 
@@ -394,7 +400,9 @@ void calibrate_probe(u32 n) {
   const u64 t1 = now_ns();
   detail::acc = saved;
   const double v = static_cast<double>(t1 - t0) / n;
-  if (probe_ns == 0.0 || v < probe_ns) probe_ns = v;
+  if (probe_ns == 0.0 || v < probe_ns) {
+    probe_ns = v;
+  }
 }
 }
 
@@ -405,6 +413,7 @@ std::mutex& accs_mutex() {
   static std::mutex m;
   return m;
 }
+
 std::vector<Accum*>& accs() {
   static std::vector<Accum*> v;
   return v;
@@ -421,9 +430,12 @@ Accum* make_acc() {
   }
   acc = a;
   static std::once_flag once;
-  if (enabled) std::call_once(once, [] { calibrate_probe(200000); });
+  if (enabled) {
+    std::call_once(once, [] { calibrate_probe(200000); });
+  }
   return a;
 }
+
 // A stage's time less what its own probes cost.
 inline u64 net_ns(const Accum& a, u32 i) {
   const u64 cost = static_cast<u64>(static_cast<double>(a.probes[i]) * probe_ns);
@@ -444,6 +456,7 @@ struct FrameNs {
   u64 slices;
   u64 probe_emu;
 }; // probe_emu: the emulation thread's probe cost this frame, ns
+
 std::vector<FrameNs> frame_series;
 u64 frame_last_ns[COUNT];
 u64 frame_last_workers, frame_last_probes;
@@ -451,23 +464,30 @@ u64 frame_last_cyc, frame_last_slices;
 } // namespace
 
 void frame_mark() {
-  if (!enabled) return;
+  if (!enabled) {
+    return;
+  }
   {
     static u32 frames = 0;
-    if (++frames % 256 == 0) calibrate_probe(5000);
+    if (++frames % 256 == 0) {
+      calibrate_probe(5000);
+    }
   } // ~0.4 ms, once every 256 frames
   u64 now[COUNT] = {};
   u64 workers = 0, probes = 0;
   {
     std::lock_guard<std::mutex> lk(detail::accs_mutex());
     for (const Accum* a : detail::accs()) {
-      if (a->tid == 0)
+      if (a->tid == 0) {
         for (u32 i = 0; i < COUNT; ++i) {
           now[i] = detail::net_ns(*a, i);
           probes += a->probes[i];
         }
-      else
-        for (u32 i = 0; i < COUNT; ++i) workers += detail::net_ns(*a, i);
+      } else {
+        for (u32 i = 0; i < COUNT; ++i) {
+          workers += detail::net_ns(*a, i);
+        }
+      }
     }
   }
   FrameNs d{};
@@ -495,24 +515,33 @@ void frame_mark() {
 }
 
 void deduct_probe_overhead(std::vector<double>& frame_ms, std::vector<double>* work_ms) {
-  if (!enabled || frame_series.size() < frame_ms.size()) return;
+  if (!enabled || frame_series.size() < frame_ms.size()) {
+    return;
+  }
   const size_t off = frame_series.size() - frame_ms.size();
   for (size_t i = 0; i < frame_ms.size(); ++i) {
     const double p = static_cast<double>(frame_series[off + i].probe_emu) / 1e6;
     frame_ms[i] = std::max(0.0, frame_ms[i] - p);
-    if (work_ms && i < work_ms->size()) (*work_ms)[i] = std::max(0.0, (*work_ms)[i] - p);
+    if (work_ms && i < work_ms->size()) {
+      (*work_ms)[i] = std::max(0.0, (*work_ms)[i] - p);
+    }
   }
 }
 
 void frame_breakdown(const std::vector<double>& frame_ms) {
   // frame_mark runs every frame; frame_ms may start later (--stats-from), so align to the tail.
-  if (!enabled || frame_series.empty() || frame_series.size() < frame_ms.size()) return;
-  if (frame_series.size() > frame_ms.size())
+  if (!enabled || frame_series.empty() || frame_series.size() < frame_ms.size()) {
+    return;
+  }
+  if (frame_series.size() > frame_ms.size()) {
     frame_series.erase(frame_series.begin(),
                        frame_series.begin() + static_cast<long>(frame_series.size() - frame_ms.size()));
+  }
   const size_t n = frame_ms.size();
   std::vector<size_t> order(n);
-  for (size_t i = 0; i < n; ++i) order[i] = i;
+  for (size_t i = 0; i < n; ++i) {
+    order[i] = i;
+  }
   std::sort(order.begin(), order.end(), [&](size_t a, size_t b) { return frame_ms[a] < frame_ms[b]; });
   // Tail: the slowest (100 - DS_PROFILE_TAIL)% (default 99: the slowest 1%).
   // typical: middle fifth, keeping boot transients and spikes out of the baseline.
@@ -525,9 +554,11 @@ void frame_breakdown(const std::vector<double>& frame_ms) {
   const std::vector<size_t> tail(order.end() - static_cast<long>(n99), order.end());
   const std::vector<size_t> mid(order.begin() + static_cast<long>(n * 2 / 5),
                                 order.begin() + static_cast<long>(n * 3 / 5));
+
   struct Group {
     double ms = 0, stage[COUNT] = {}, workers = 0, untimed = 0;
   };
+
   auto mean = [&](const std::vector<size_t>& idx) {
     Group g;
     for (size_t i : idx) {
@@ -536,7 +567,9 @@ void frame_breakdown(const std::vector<double>& frame_ms) {
       for (u32 s = 0; s < COUNT; ++s) {
         const double v = frame_series[i].ns[s] / 1e6;
         g.stage[s] += v;
-        if (!of_which(static_cast<Stage>(s))) timed += v;
+        if (!of_which(static_cast<Stage>(s))) {
+          timed += v;
+        }
       }
       g.workers += frame_series[i].workers / 1e6;
       g.ms += frame_ms[i];
@@ -546,7 +579,9 @@ void frame_breakdown(const std::vector<double>& frame_ms) {
     g.ms *= k;
     g.workers *= k;
     g.untimed *= k;
-    for (u32 s = 0; s < COUNT; ++s) g.stage[s] *= k;
+    for (u32 s = 0; s < COUNT; ++s) {
+      g.stage[s] *= k;
+    }
     return g;
   };
   // Fastest fifth too: for titles alternating heavy/light frames, the delta
@@ -559,12 +594,16 @@ void frame_breakdown(const std::vector<double>& frame_ms) {
       low.size(), mid.size(), tail_pct, tail.size());
   std::fprintf(stderr, "[frames] %-16s %9s %9s %6s%d ms %9s\n", "stage", "fast ms", "typ ms", "p", tail_pct, "delta");
   std::vector<u32> rows(COUNT);
-  for (u32 s = 0; s < COUNT; ++s) rows[s] = s;
+  for (u32 s = 0; s < COUNT; ++s) {
+    rows[s] = s;
+  }
   std::sort(rows.begin(), rows.end(), [&](u32 a, u32 b) { return t.stage[a] - m.stage[a] > t.stage[b] - m.stage[b]; });
-  for (u32 s : rows)
-    if (m.stage[s] >= 0.0005 || t.stage[s] >= 0.0005)
+  for (u32 s : rows) {
+    if (m.stage[s] >= 0.0005 || t.stage[s] >= 0.0005) {
       std::fprintf(stderr, "[frames] %-16s %9.3f %9.3f %9.3f %+9.3f\n", names[s], l.stage[s], m.stage[s], t.stage[s],
                    t.stage[s] - m.stage[s]);
+    }
+  }
   std::fprintf(
       stderr,
       "[frames] %-16s %9.3f %9.3f %9.3f %+9.3f   (frame_ms minus the timed stages, excluding the \"of which\" rows)\n",
@@ -592,8 +631,9 @@ void frame_breakdown(const std::vector<double>& frame_ms) {
     }
     std::sort(top.begin(), top.end(), [&](u32 a, u32 b) { return frame_series[i].ns[a] > frame_series[i].ns[b]; });
     std::fprintf(stderr, "[frames]   #%-5zu %7.3f ms:", i, frame_ms[i]);
-    for (size_t s = 0; s < 3 && frame_series[i].ns[top[s]]; ++s)
+    for (size_t s = 0; s < 3 && frame_series[i].ns[top[s]]; ++s) {
       std::fprintf(stderr, " %s %.3f", names[top[s]], frame_series[i].ns[top[s]] / 1e6);
+    }
     std::fprintf(stderr, " untimed %.3f", frame_ms[i] - timed);
     std::fprintf(stderr, "  [cyc %.2fx slices %llu]\n", static_cast<double>(frame_series[i].cyc) / 1120380.0,
                  static_cast<unsigned long long>(frame_series[i].slices));
@@ -602,7 +642,9 @@ void frame_breakdown(const std::vector<double>& frame_ms) {
   // DS_PROFILE_LINE: this run as one JSON line. "-"/"1" -> stderr; else a
   // path, appended to. DS_PROFILE_LABEL names the run.
   const char* line_to = std::getenv("DS_PROFILE_LINE");
-  if (!line_to || !*line_to) return;
+  if (!line_to || !*line_to) {
+    return;
+  }
   std::FILE* out = stderr;
   bool close_out = false;
   if (std::strcmp(line_to, "-") != 0 && std::strcmp(line_to, "1") != 0) {
@@ -616,22 +658,29 @@ void frame_breakdown(const std::vector<double>& frame_ms) {
   u64 counts[C_COUNT] = {};
   {
     std::lock_guard<std::mutex> lk(detail::accs_mutex());
-    for (const Accum* a : detail::accs())
-      for (u32 i = 0; i < C_COUNT; ++i) counts[i] += a->count[i];
+    for (const Accum* a : detail::accs()) {
+      for (u32 i = 0; i < C_COUNT; ++i) {
+        counts[i] += a->count[i];
+      }
+    }
   }
   auto pct = [&](double q) {
     const size_t k = std::min(n - 1, static_cast<size_t>(q * static_cast<double>(n - 1) + 0.5));
     return frame_ms[order[k]];
   };
   const char* label = std::getenv("DS_PROFILE_LABEL");
-  if (close_out) std::fprintf(out, "%s", "");
+  if (close_out) {
+    std::fprintf(out, "%s", "");
+  }
   std::fprintf(out, "{\"label\":\"%s\",\"frames\":%zu", label ? label : "", n);
   std::fprintf(out, ",\"ms\":{\"mean\":%.4f,\"median\":%.4f,\"p90\":%.4f,\"p95\":%.4f,\"p99\":%.4f,\"max\":%.4f}", m.ms,
                pct(0.50), pct(0.90), pct(0.95), pct(0.99), frame_ms[order[n - 1]]);
   std::fprintf(out, ",\"typ\":{");
   bool first = true;
   for (u32 i = 0; i < COUNT; ++i) {
-    if (m.stage[i] < 5e-5) continue; // below a twentieth of a microsecond a frame, not signal
+    if (m.stage[i] < 5e-5) {
+      continue; // below a twentieth of a microsecond a frame, not signal
+    }
     std::fprintf(out, "%s\"%s\":%.4f", first ? "" : ",", stage_keys[i], m.stage[i]);
     first = false;
   }
@@ -639,11 +688,14 @@ void frame_breakdown(const std::vector<double>& frame_ms) {
   std::fprintf(out, ",\"p99\":{");
   first = true;
   for (u32 i = 0; i < COUNT; ++i) {
-    if (t.stage[i] < 5e-5) continue;
+    if (t.stage[i] < 5e-5) {
+      continue;
+    }
     std::fprintf(out, "%s\"%s\":%.4f", first ? "" : ",", stage_keys[i], t.stage[i]);
     first = false;
   }
   std::fprintf(out, "},\"p99_untimed\":%.4f,\"p99_workers\":%.4f", t.untimed, t.workers);
+
   // Fixed set of workload counters so two runs can be diffed.
   struct {
     const char* k;
@@ -662,13 +714,18 @@ void frame_breakdown(const std::vector<double>& frame_ms) {
       {"cyc_total", C_CYC_TOTAL},
       {"cyc_idle_skipped", C_CYC_IDLE_SKIPPED},
   };
+
   std::fprintf(out, ",\"counts\":{");
-  for (size_t i = 0; i < sizeof(kCounts) / sizeof(*kCounts); ++i)
+  for (size_t i = 0; i < sizeof(kCounts) / sizeof(*kCounts); ++i) {
     std::fprintf(out, "%s\"%s\":%llu", i ? "" : "", kCounts[i].k, (unsigned long long)counts[kCounts[i].c]),
         std::fprintf(out, "%s", i + 1 < sizeof(kCounts) / sizeof(*kCounts) ? "," : "");
+  }
   std::fprintf(out, "}}\n");
-  if (close_out) std::fclose(out);
-  else std::fflush(out);
+  if (close_out) {
+    std::fclose(out);
+  } else {
+    std::fflush(out);
+  }
 }
 
 // Called from the emulation thread after band workers are idle; a plain lock is enough.
@@ -681,12 +738,16 @@ void report() {
         t.ns[i] += detail::net_ns(*a, i);
         t.probes[i] += a->probes[i];
       }
-      for (u32 i = 0; i < C_COUNT; ++i) t.count[i] += a->count[i];
+      for (u32 i = 0; i < C_COUNT; ++i) {
+        t.count[i] += a->count[i];
+      }
     }
   }
   {
     u64 probes = 0;
-    for (u32 i = 0; i < COUNT; ++i) probes += t.probes[i];
+    for (u32 i = 0; i < COUNT; ++i) {
+      probes += t.probes[i];
+    }
     std::fprintf(
         stderr,
         "[profile] probe cost %.0f ns each, %llu probes: %.1f ms removed from the stages below (and from frame ms, per frame)\n",
@@ -695,44 +756,63 @@ void report() {
   const u64* ns = t.ns;
   const u64* count = t.count;
   u64 total = 0;
-  for (u32 i = 0; i < COUNT; ++i)
-    if (!of_which(static_cast<Stage>(i))) total += ns[i];
-  if (!total) return;
-  for (u32 i = 0; i < C_COUNT; ++i)
-    if (count[i])
+  for (u32 i = 0; i < COUNT; ++i) {
+    if (!of_which(static_cast<Stage>(i))) {
+      total += ns[i];
+    }
+  }
+  if (!total) {
+    return;
+  }
+  for (u32 i = 0; i < C_COUNT; ++i) {
+    if (count[i]) {
       std::fprintf(stderr, "[profile] %-20s %12llu\n", count_names[i], static_cast<unsigned long long>(count[i]));
+    }
+  }
   {
     const auto& il = ds::cpu::idle_loop_stats();
     std::fprintf(stderr, "[profile] idle-loop: queries %llu hits %llu analyses %llu\n", (unsigned long long)il.queries,
                  (unsigned long long)il.hits, (unsigned long long)il.analyses);
-    for (u32 r = 1; r < 13; ++r)
-      if (il.by_reason[r])
+    for (u32 r = 1; r < 13; ++r) {
+      if (il.by_reason[r]) {
         std::fprintf(stderr, "[profile]   reject %-14s %10llu\n",
                      ds::cpu::idle_reject_name(static_cast<ds::cpu::IdleReject>(r)),
                      (unsigned long long)il.by_reason[r]);
+      }
+    }
   }
   // DS_PROFILE_THREADS=1: the same stages, per thread.
   if (std::getenv("DS_PROFILE_THREADS")) {
     std::lock_guard<std::mutex> lk(detail::accs_mutex());
     for (const Accum* a : detail::accs()) {
       u64 t = 0;
-      for (u32 i = 0; i < COUNT; ++i) t += a->ns[i];
-      if (!t) continue;
+      for (u32 i = 0; i < COUNT; ++i) {
+        t += a->ns[i];
+      }
+      if (!t) {
+        continue;
+      }
       std::fprintf(stderr, "[profile] --- thread %u (%s), %.1f ms of stage time\n", a->tid,
                    a->tid == 0 ? "emulation" : "band worker", t / 1e6);
-      for (u32 i = 0; i < COUNT; ++i)
-        if (a->ns[i])
+      for (u32 i = 0; i < COUNT; ++i) {
+        if (a->ns[i]) {
           std::fprintf(stderr, "[profile]     %-14s %9.1f %5.1f%%\n", names[i], a->ns[i] / 1e6, 100.0 * a->ns[i] / t);
-      for (u32 i = 0; i < C_COUNT; ++i)
-        if (a->count[i] && (i == C_POLY_LINES || i == C_SPAN_PIXELS || i == C_RESOLVED_PIXELS || i == C_2D_LINES))
+        }
+      }
+      for (u32 i = 0; i < C_COUNT; ++i) {
+        if (a->count[i] && (i == C_POLY_LINES || i == C_SPAN_PIXELS || i == C_RESOLVED_PIXELS || i == C_2D_LINES)) {
           std::fprintf(stderr, "[profile]     %-24s %12llu\n", count_names[i], (unsigned long long)a->count[i]);
+        }
+      }
     }
   }
   std::fprintf(stderr, "[profile] %-14s %9s %6s %12s\n", "stage", "ms", "%", "probes");
-  for (u32 i = 0; i < COUNT; ++i)
-    if (ns[i] || t.probes[i])
+  for (u32 i = 0; i < COUNT; ++i) {
+    if (ns[i] || t.probes[i]) {
       std::fprintf(stderr, "[profile] %-14s %9.1f %5.1f%% %12llu\n", names[i], ns[i] / 1e6, 100.0 * ns[i] / total,
                    static_cast<unsigned long long>(t.probes[i]));
+    }
+  }
   std::fprintf(stderr, "[profile] %-14s %9.1f  (excludes the \"of which\" rows)\n", "sum", total / 1e6);
 }
 

@@ -1,0 +1,189 @@
+# UTF-8 source	translation. One entry per line.
+{0} of {1}	{0}/{1}
+Every button works	Mọi nút đều hoạt động
+Only the handheld's own pad reports {0}	Chỉ tay cầm của máy mới báo {0}
+Every square responds	Mọi ô đều phản hồi
+Record something first	Hãy ghi âm trước
+No sound output: {0}	Không có đầu ra âm thanh: {0}
+SDL cannot record here: {0}	SDL không thể ghi âm ở đây: {0}
+no microphone	không có micrô
+Recording	Đang ghi âm
+Could not save the report	Không lưu được báo cáo
+Report saved	Đã lưu báo cáo
+Starting over	Bắt đầu lại
+All buttons work	Mọi nút đều hoạt động
+No stick on	Không có cần điều khiển
+this computer	trên máy tính này
+go round	xoay một vòng
+keyboard	bàn phím
+Presses show here	Các lần nhấn hiện ở đây
+first	đầu tiên
+Press every button on the list below	Nhấn từng nút trong danh sách bên dưới
+Pages	Trang
+Every button is listened to: tap a tab to leave	Mọi nút đều được theo dõi: chạm một thẻ để rời đi
+Stick round	Xoay cần
+L3 click	Nhấn L3
+handheld only	chỉ trên máy
+The system's keys (not waited for)	Phím hệ thống (không bắt buộc)
+seen	đã thấy
+Home closes this app, power sleeps, volume changes the level.	Home đóng ứng dụng, nút nguồn cho máy ngủ, âm lượng đổi mức.
+{0} of {1} squares	{0}/{1} ô
+{0} covered	đã phủ {0}
+{0} reports/s	{0} lần/giây
+jitter {0} px	rung {0} px
+hold still for jitter	giữ yên để đo rung
+{0} / {1} fingers	{0} / {1} ngón tay
+Draw on the lower screen	Vẽ trên màn hình dưới
+Square test	Kiểm tra ô
+Paint every square	Tô kín mọi ô
+Slide a finger over the whole screen	Vuốt một ngón tay khắp màn hình
+Draw here with one finger or more	Vẽ ở đây bằng một hoặc nhiều ngón tay
+Squares	Ô vuông
+Side by side: the two bars should stay in line	Cạnh nhau: hai thanh phải luôn thẳng hàng
+Over the hinge: no jump or pause in the gap	Qua bản lề: không nhảy hay khựng ở khe hở
+X: other sweep   A, B or a tap: stop	X: kiểu quét khác   A, B hoặc chạm: dừng
+{0} on the lower screen	{0} trên màn hình dưới
+Look for pixels that stay dark or lit, and for bands in the ramps.	Tìm điểm ảnh luôn tối hoặc luôn sáng, và các dải sọc trong vùng chuyển màu.
+Screen	Màn hình
+Sync	Đồng bộ
+Sync test	Kiểm tra đồng bộ
+across the hinge	qua bản lề
+Show on	Hiện trên
+Sweep	Quét tần số
+Your recording	Bản ghi của bạn
+1 kHz tone	Âm 1 kHz
+Play a tone below	Phát một âm ở bên dưới
+Each side alone, then a sweep	Từng bên riêng, rồi quét tần số
+Microphone	Micrô
+silence	im lặng
+loudest {0} dB	to nhất {0} dB
+off	tắt
+Speak or blow while it listens	Nói hoặc thổi khi máy đang nghe
+Recording...	Đang ghi âm…
+No recording yet	Chưa có bản ghi
+Play	Phát
+Recording: speak now	Đang ghi âm: hãy nói
+Listening: speak, clap or blow	Đang nghe: nói, vỗ tay hoặc thổi
+Playing: listen to each side	Đang phát: nghe từng bên
+Nothing is opened until you play or listen	Không mở gì cho đến khi bạn phát hoặc nghe
+Sound is free again	Âm thanh đã được giải phóng
+{0}% strength	Độ mạnh {0}%
+Tap a pattern below to feel it	Chạm một mẫu bên dưới để cảm nhận
+Rumble {0}%	Rung {0}%
+Felt through the motor at this strength, apart from the Menu haptics setting	Cảm nhận qua mô-tơ ở độ mạnh này, không phụ thuộc cài đặt rung của menu
+No motor on this computer: the pattern is drawn, not felt	Máy tính này không có mô-tơ: mẫu chỉ được vẽ, không rung
+Held rumble, as games use it	Rung liên tục, như trong trò chơi
+Not on this computer	Không có trên máy tính này
+No power supplies under {0}	Không có nguồn điện trong {0}
+No battery among the power supplies	Không có pin trong các nguồn điện
+Not reported	Không có báo cáo
+Chart above	Biểu đồ phía trên
+Power supplies	Nguồn điện
+connected	đã cắm
+not connected	chưa cắm
+Lid	Nắp
+{0} problem	{0} vấn đề
+{0} problems	{0} vấn đề
+{0} of {1} work	{0}/{1} hoạt động
+Change	Đổi
+Save report	Lưu báo cáo
+saved	đã lưu
+Buttons	Nút
+Screens	Màn hình
+Sound	Âm thanh
+Rumble	Rung
+Report	Báo cáo
+Buttons & stick	Nút và cần
+Sound & microphone	Âm thanh và micrô
+Battery & lid	Pin và nắp
+Black	Đen
+Grey 50%	Xám 50%
+Grey steps	Bậc xám
+Smooth ramp	Chuyển màu mượt
+Colour ramps	Chuyển màu sắc
+Checker 1 pixel	Ô bàn cờ 1 điểm ảnh
+Checker 16	Ô bàn cờ 16
+Top	Trên
+Bottom	Dưới
+Record 3 s	Ghi 3 giây
+Play back	Phát lại
+Listen	Nghe
+then play back	rồi phát lại
+louder	to hơn
+live meter	đồng hồ trực tiếp
+Not checked	Chưa kiểm tra
+Works	Hoạt động
+Problem	Có lỗi
+Up	Lên
+Down	Xuống
+Stick	Cần
+Position	Vị trí
+Reach	Tầm với
+Roundness error	Sai số độ tròn
+Rests off centre	Lệch tâm khi nghỉ
+Buttons from	Nút từ
+Power button	Nguồn
+Volume +	Âm lượng +
+Volume -	Âm lượng -
+Current	Dòng điện
+Power	Công suất
+Temperature	Nhiệt độ
+Charge	Mức pin
+Handled by the system	Do hệ thống xử lý
+Closing it puts the handheld to sleep	Gập nắp sẽ cho máy ngủ
+Not readable	Không đọc được
+Closed	Đóng
+Open	Mở
+Unfavourite	Bỏ yêu thích
+Mains	Điện lưới
+Wireless	Không dây
+Discharging	Đang xả
+Not charging	Không sạc
+Full	Đầy
+Unknown	Không rõ
+{0} of {1} ticked	Đã đánh dấu {0}/{1}
+stick reach {0}	tầm với của cần {0}
+{0} of {1} patterns shown	Đã hiện {0}/{1} mẫu
+left	trái
+right	phải
+sweep	quét tần số
+Nothing played yet	Chưa phát gì
+Played {0}	Đã phát: {0}
+Not listened to yet	Chưa nghe thử
+Loudest {0} dB	To nhất {0} dB
+heard sound	có nghe tiếng
+nearly silent	gần như im lặng
+{0} played	Đã phát {0}
+No microphone	Không có micrô
+Battery found, no charge reading	Có pin, không đọc được mức sạc
+Closing it puts the handheld to sleep; the system handles it	Gập máy lại thì máy ngủ; hệ thống lo việc đó
+Draw on either screen	Vẽ trên màn hình nào cũng được
+Every square on the top screen responds	Mọi ô trên màn hình trên đều phản hồi
+Headphones plugged in: the sound goes to them	Đã cắm tai nghe: âm thanh ra tai nghe
+Headphones: not plugged in	Tai nghe: chưa cắm
+Headphones: the jack cannot be read	Tai nghe: không đọc được cổng
+Hear nothing? Turn the volume up with Volume +.	Không nghe gì? Tăng âm lượng bằng Âm lượng +.
+Listening stopped after 30 s	Đã ngừng nghe sau 30 giây
+Lower screen done	Xong màn hình dưới
+No jack switch found	Không tìm thấy công tắc cổng tai nghe
+Not tested here	Không kiểm tra ở đây
+Not tried yet	Chưa thử
+Now the lower screen	Giờ đến màn hình dưới
+Now the top screen	Giờ đến màn hình trên
+Open the Battery page	Mở trang Pin
+Paint every square here too	Ở đây cũng tô kín mọi ô
+Plug headphones in once	Cắm tai nghe một lần
+Plugged in and out	Đã cắm và rút
+Press again	Nhấn lần nữa
+R3 click	Nhấn R3
+Right stick round	Xoay cần phải
+Saved to {0}	Đã lưu vào {0}
+Seen plugged in, not out yet	Đã thấy cắm, chưa thấy rút
+This screen is a touchscreen as well	Màn hình này cũng là màn hình cảm ứng
+Top screen done	Xong màn hình trên
+Top screen: {0} covered	Màn hình trên: đã phủ {0}
+both	cả hai
+clears every result	xóa mọi kết quả
+right stick reach {0}	tầm với của cần phải {0}
+top {0} of {1}	trên {0}/{1}
+{0}% charged	Đã sạc {0}%

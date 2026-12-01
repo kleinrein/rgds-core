@@ -51,23 +51,34 @@ double now_ms() {
 
 struct Stats {
   std::vector<double> v;
+
   void add(double x) { v.push_back(x); }
+
   double pct(double p) {
-    if (v.empty()) return 0;
+    if (v.empty()) {
+      return 0;
+    }
     std::sort(v.begin(), v.end());
     return v[std::min(v.size() - 1, static_cast<size_t>(p * static_cast<double>(v.size())))];
   }
 };
 
-bool quiet_ok(int) { return true; }
+bool quiet_ok(int) {
+  return true;
+}
 
 struct Buf {
   int fd = -1;
   uint32_t* px = nullptr;
   size_t len = 0;
+
   ~Buf() {
-    if (px) munmap(px, len);
-    if (fd >= 0) close(fd);
+    if (px) {
+      munmap(px, len);
+    }
+    if (fd >= 0) {
+      close(fd);
+    }
   }
 };
 
@@ -77,7 +88,9 @@ bool take(Buf& b, size_t len, double* t_alloc, double* t_map, double* t_first) {
   double t0 = now_ms();
   b.fd = alloc(len, quiet_ok, "dmabuf_probe");
   *t_alloc = now_ms() - t0;
-  if (b.fd < 0) return false;
+  if (b.fd < 0) {
+    return false;
+  }
   t0 = now_ms();
   void* p = mmap(nullptr, len, PROT_READ | PROT_WRITE, MAP_SHARED, b.fd, 0);
   *t_map = now_ms() - t0;
@@ -135,8 +148,11 @@ void kms(const Buf& b, uint32_t w, uint32_t h) {
       fail = "ADDFB2";
     }
   }
-  if (fail) std::printf("  kms    : %s: %s (the display cannot scan this source)\n", fail, std::strerror(errno));
-  else std::printf("  kms    : import %.3f ms, ADDFB2 %.3f ms (median of 20); scanout OK\n", imp.pct(0.5), fb.pct(0.5));
+  if (fail) {
+    std::printf("  kms    : %s: %s (the display cannot scan this source)\n", fail, std::strerror(errno));
+  } else {
+    std::printf("  kms    : import %.3f ms, ADDFB2 %.3f ms (median of 20); scanout OK\n", imp.pct(0.5), fb.pct(0.5));
+  }
   close(drm);
 }
 
@@ -165,7 +181,9 @@ int child(uint32_t w, uint32_t h) {
 
   Buf b;
   double ta, tm, tf;
-  if (!take(b, panel, &ta, &tm, &tf)) return 1;
+  if (!take(b, panel, &ta, &tm, &tf)) {
+    return 1;
+  }
   std::vector<uint32_t> pattern(panel / 4);
   uint32_t seed = 0x12345678u;
   for (uint32_t& p : pattern) {
@@ -203,7 +221,9 @@ int child(uint32_t w, uint32_t h) {
     for (int i = 0; i < 30; ++i) {
       const double t0 = now_ms();
       uint32_t acc = 0;
-      for (size_t k = 0; k < panel / 4; k += 4) acc += b.px[k];
+      for (size_t k = 0; k < panel / 4; k += 4) {
+        acc += b.px[k];
+      }
       sink = acc;
       rd.add(now_ms() - t0);
     }
@@ -225,11 +245,15 @@ int child(uint32_t w, uint32_t h) {
       }
       fds.push_back(fd);
     }
-    if (fds.size() == 16) std::printf("  pool   : 16+ panel buffers (%zu MiB) without refusal\n", 16 * panel / 1048576);
-    else
+    if (fds.size() == 16) {
+      std::printf("  pool   : 16+ panel buffers (%zu MiB) without refusal\n", 16 * panel / 1048576);
+    } else {
       std::printf("  pool   : %zu panel buffers (%zu MiB), then %s\n", fds.size(), fds.size() * panel / 1048576,
                   std::strerror(err));
-    for (int fd : fds) close(fd);
+    }
+    for (int fd : fds) {
+      close(fd);
+    }
   }
   return 0;
 }
@@ -248,14 +272,23 @@ int main(int argc, char** argv) {
   std::vector<std::string> sources(argv + ai, argv + argc);
   if (sources.empty()) {
     if (DIR* d = opendir("/dev/dma_heap")) {
-      while (dirent* e = readdir(d))
-        if (e->d_name[0] != '.') sources.emplace_back(e->d_name);
+      while (dirent* e = readdir(d)) {
+        if (e->d_name[0] != '.') {
+          sources.emplace_back(e->d_name);
+        }
+      }
       closedir(d);
       std::sort(sources.begin(), sources.end());
     }
-    if (access("/dev/udmabuf", F_OK) == 0) sources.emplace_back("udmabuf");
-    if (access("/dev/ion", F_OK) == 0) sources.emplace_back("ion");
-    if (access("/dev/dri", F_OK) == 0) sources.emplace_back("drm");
+    if (access("/dev/udmabuf", F_OK) == 0) {
+      sources.emplace_back("udmabuf");
+    }
+    if (access("/dev/ion", F_OK) == 0) {
+      sources.emplace_back("ion");
+    }
+    if (access("/dev/dri", F_OK) == 0) {
+      sources.emplace_back("drm");
+    }
   }
   std::printf("dmabuf_probe: %ux%u panel buffer (%zu KB), %zu sources\n", w, h, static_cast<size_t>(w) * h * 4 / 1024,
               sources.size());
@@ -268,7 +301,9 @@ int main(int argc, char** argv) {
     }
     int st = 0;
     waitpid(pid, &st, 0);
-    if (!WIFEXITED(st) || WEXITSTATUS(st)) rc = 1;
+    if (!WIFEXITED(st) || WEXITSTATUS(st)) {
+      rc = 1;
+    }
   }
   return rc;
 }

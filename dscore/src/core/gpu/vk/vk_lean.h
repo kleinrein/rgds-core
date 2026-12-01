@@ -27,6 +27,7 @@ public:
   Lean& operator=(const Lean&) = delete;
 
   bool ready() const { return ready_; }
+
   bool msaa() const; // 4x MSAA in use (else 1 sample: the device could not)
 
   // Frame input: polygons, vertices and post tables are host staging
@@ -70,6 +71,7 @@ public:
   u64 gpu_ns() const;
   // Draws issued for the last frame (opaque prefix + tail runs, both passes).
   u32 draws() const;
+
   // Diagnostics (DS_GPU_TRACE): CPU ms of the last submit's command recording
   // and queue submit; how newest_ready() resolved since the last reset.
   struct Stats {
@@ -81,6 +83,7 @@ public:
     u32 gap_n = 0;
     u32 direct = 0; // frames with no resolve
   }; // gap: submit to the first read of that frame   // lat: submit to signal, exact from blocking waits
+
   Stats stats(bool reset);
 
   struct Impl; // public for the file-local helpers

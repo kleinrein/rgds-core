@@ -477,7 +477,8 @@ showing pugwash's buttons. It is the full upstream experience on day one:
 sources, Multiverse, runtimes, themes, its own updates. When it exits, the
 launcher rescans Ports.
 
-**Stage B, our own store.** A native page in the launcher, backed by
+**Stage B, our own store.** *Dropped (owner, 2026-11-30): PortMaster keeps its own GUI, and our Store
+(`docs/APP_STORE_PLAN.md`) carries no PortMaster content.* A native page in the launcher, backed by
 `runtime/portmaster.py serve`, which imports harbourmaster as a library (it
 targets Python 3.7, we run 3.11) and reports progress as JSON lines through a
 `Callback` subclass. It is the same code pugwash uses, so installs, runtimes

@@ -24,18 +24,25 @@ public:
     static constexpr int width = 592, height = 104; // in the panel's 640x480
 
     ~AchievementToast() {
-        if (texture_) SDL_DestroyTexture(texture_);
+        if (texture_) {
+            SDL_DestroyTexture(texture_);
+        }
     }
 
     void add(AchievementNotice notice) {
-        if (queue_.size() < 8) queue_.push_back(std::move(notice));
+        if (queue_.size() < 8) {
+            queue_.push_back(std::move(notice));
+        }
     }
+
     bool busy() const { return showing_ || !queue_.empty(); }
 
     // Over the panel at `area` (the renderer's own coordinates), after the panel's picture is drawn.
     void draw(SDL_Renderer* renderer, const SDL_Rect& area, const Look& look, const Font& font, Uint32 now) {
         if (!showing_) {
-            if (queue_.empty()) return;
+            if (queue_.empty()) {
+                return;
+            }
             current_ = std::move(queue_.front());
             queue_.pop_front();
             showing_ = true;
@@ -66,13 +73,20 @@ public:
                 drawn_ = false;
             }
         }
-        if (!drawn_ || !texture_) render(renderer, look, font);
-        if (!texture_) return;
+        if (!drawn_ || !texture_) {
+            render(renderer, look, font);
+        }
+        if (!texture_) {
+            return;
+        }
         // Eased in from below the edge, and back down at the end.
         double shown = 1;
         if (slide) {
-            if (age < slide) shown = double(age) / slide;
-            else if (age > stay) shown = 1 - double(age - stay) / slide;
+            if (age < slide) {
+                shown = double(age) / slide;
+            } else if (age > stay) {
+                shown = 1 - double(age - stay) / slide;
+            }
             shown = kit_ease(std::clamp(shown, 0.0, 1.0));
         }
         const double sx = area.w / 640.0, sy = area.h / 480.0;
@@ -108,11 +122,19 @@ private:
         const int tx = bx + 64 + 16, right = box.w - 18;
         std::string heading;
         switch (current_.kind) {
-        case AchievementNotice::Unlocked: heading = look.tr("Achievement unlocked"); break;
-        case AchievementNotice::Mastered: heading = look.tr("Game mastered"); break;
+        case AchievementNotice::Unlocked:
+            heading = look.tr("Achievement unlocked");
+            break;
+        case AchievementNotice::Mastered:
+            heading = look.tr("Game mastered");
+            break;
         case AchievementNotice::GameReady:
-        case AchievementNotice::NoSet: heading = look.tr("RetroAchievements"); break;
-        case AchievementNotice::Problem: heading = look.tr("RetroAchievements"); break;
+        case AchievementNotice::NoSet:
+            heading = look.tr("RetroAchievements");
+            break;
+        case AchievementNotice::Problem:
+            heading = look.tr("RetroAchievements");
+            break;
         }
         int heading_right = right;
         if (current_.points) {
@@ -131,17 +153,25 @@ private:
                 : current_.title;
         font.draw(c, tx, font.centred(kit::body, 52), font.fit(title, kit::body, right - tx), kit::body, look.ink);
         std::string detail;
-        if (current_.kind == AchievementNotice::Unlocked) detail = current_.detail;
-        else if (current_.kind == AchievementNotice::Mastered) detail = look.tr(current_.detail);
-        else if (current_.kind == AchievementNotice::GameReady)
+        if (current_.kind == AchievementNotice::Unlocked) {
+            detail = current_.detail;
+        } else if (current_.kind == AchievementNotice::Mastered) {
+            detail = look.tr(current_.detail);
+        } else if (current_.kind == AchievementNotice::GameReady) {
             detail = current_.detail + "  " + look.tr("achievements");
-        else if (current_.kind == AchievementNotice::NoSet) detail = current_.title;
-        if (!detail.empty())
+        } else if (current_.kind == AchievementNotice::NoSet) {
+            detail = current_.title;
+        }
+        if (!detail.empty()) {
             font.draw(c, tx, font.centred(kit::small, 78), font.fit(detail, kit::small, right - tx), kit::small,
                       look.muted);
+        }
         const uint32_t key = clear.px();
-        for (int i = 0; i < width * height; ++i)
-            if (c.data()[i] == key) c.data()[i] = 0;
+        for (int i = 0; i < width * height; ++i) {
+            if (c.data()[i] == key) {
+                c.data()[i] = 0;
+            }
+        }
         if (!texture_) {
             texture_ = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STATIC, width, height);
             if (texture_) {
@@ -149,7 +179,9 @@ private:
                 SDL_SetTextureScaleMode(texture_, SDL_ScaleModeLinear);
             }
         }
-        if (texture_) SDL_UpdateTexture(texture_, nullptr, c.data(), width * 4);
+        if (texture_) {
+            SDL_UpdateTexture(texture_, nullptr, c.data(), width * 4);
+        }
         drawn_ = true;
     }
 

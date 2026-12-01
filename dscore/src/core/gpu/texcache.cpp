@@ -17,24 +17,35 @@ void view_copy(const VramMap& vm, const VramView& v, u32 addr, u32 len, u8* dst)
     const u32 a = addr & v.addr_mask();
     const u32 in_block = VramView::BLOCK - (a & (VramView::BLOCK - 1));
     const u32 n = std::min(len, in_block);
-    if (const u8* p = v.ptr[a / VramView::BLOCK]) std::memcpy(dst, p + (a & (VramView::BLOCK - 1)), n);
-    else
-      for (u32 i = 0; i < n; ++i) dst[i] = vm.read8(v, a + i);
+    if (const u8* p = v.ptr[a / VramView::BLOCK]) {
+      std::memcpy(dst, p + (a & (VramView::BLOCK - 1)), n);
+    } else {
+      for (u32 i = 0; i < n; ++i) {
+        dst[i] = vm.read8(v, a + i);
+      }
+    }
     addr += n;
     dst += n;
     len -= n;
   }
 }
+
 bool view_equal(const VramMap& vm, const VramView& v, u32 addr, u32 len, const u8* src) {
   while (len) {
     const u32 a = addr & v.addr_mask();
     const u32 in_block = VramView::BLOCK - (a & (VramView::BLOCK - 1));
     const u32 n = std::min(len, in_block);
     if (const u8* p = v.ptr[a / VramView::BLOCK]) {
-      if (std::memcmp(src, p + (a & (VramView::BLOCK - 1)), n) != 0) return false;
-    } else
-      for (u32 i = 0; i < n; ++i)
-        if (src[i] != vm.read8(v, a + i)) return false;
+      if (std::memcmp(src, p + (a & (VramView::BLOCK - 1)), n) != 0) {
+        return false;
+      }
+    } else {
+      for (u32 i = 0; i < n; ++i) {
+        if (src[i] != vm.read8(v, a + i)) {
+          return false;
+        }
+      }
+    }
     addr += n;
     src += n;
     len -= n;
@@ -42,21 +53,31 @@ bool view_equal(const VramMap& vm, const VramView& v, u32 addr, u32 len, const u
   return true;
 }
 
-inline u32 pack(u32 colour16, u32 alpha) { return colour16 | (alpha << 16); }
+inline u32 pack(u32 colour16, u32 alpha) {
+  return colour16 | (alpha << 16);
+}
 
 } // namespace
 
-TextureCache::TextureCache() { verify_ = std::getenv("DS_TEXCACHE_VERIFY") != nullptr; }
+TextureCache::TextureCache() {
+  verify_ = std::getenv("DS_TEXCACHE_VERIFY") != nullptr;
+}
+
 TextureCache::~TextureCache() {
-  if (verify_)
+  if (verify_) {
     std::fprintf(stderr, "[texcache] verify: %u gated validations, all agreed with the compare\n", gate_hits_);
+  }
 }
 
 u64 TextureCache::key(u32 fmt, u32 base, u32 width, u32 height, u32 texpal, u32 alpha0) {
   // bits: fmt:3 base>>3:16 lw:3 lh:3 texpal:13 alpha0:1
   u32 lw = 0, lh = 0;
-  while ((8u << lw) < width) ++lw;
-  while ((8u << lh) < height) ++lh;
+  while ((8u << lw) < width) {
+    ++lw;
+  }
+  while ((8u << lh) < height) {
+    ++lh;
+  }
   return static_cast<u64>(fmt) | (static_cast<u64>(base >> 3) << 3) | (static_cast<u64>(lw) << 19) |
          (static_cast<u64>(lh) << 22) | (static_cast<u64>(texpal & 0x1FFF) << 25) |
          (static_cast<u64>(alpha0 ? 1 : 0) << 38);
@@ -65,7 +86,9 @@ u64 TextureCache::key(u32 fmt, u32 base, u32 width, u32 height, u32 texpal, u32 
 void TextureCache::begin_frame(u64 frame) {
   frame_ = frame;
   decodes_ = 0;
-  if (bytes_ <= BUDGET_BYTES) return;
+  if (bytes_ <= BUDGET_BYTES) {
+    return;
+  }
   // Over budget: drop unused-last-frame entries first, then anything stale.
   for (int pass = 0; pass < 2 && bytes_ > BUDGET_BYTES; ++pass) {
     for (auto it = entries_.begin(); it != entries_.end();) {
@@ -73,7 +96,9 @@ void TextureCache::begin_frame(u64 frame) {
       if (stale) {
         bytes_ -= it->second.texels.size() * 4 + it->second.copy.size();
         it = entries_.erase(it);
-      } else ++it;
+      } else {
+        ++it;
+      }
     }
   }
 }
@@ -84,13 +109,17 @@ void TextureCache::clear() {
 }
 
 const u32* TextureCache::lookup(const VramMap& vm, u32 fmt, u32 base, u32 width, u32 height, u32 texpal, u32 alpha0) {
-  if (fmt == 0) return nullptr;
+  if (fmt == 0) {
+    return nullptr;
+  }
   return find_or_decode(vm, fmt, base, width, height, texpal, alpha0).texels.data();
 }
 
 TextureCache::Ref TextureCache::lookup_ref(const VramMap& vm, u32 fmt, u32 base, u32 width, u32 height, u32 texpal,
                                            u32 alpha0) {
-  if (fmt == 0) return {};
+  if (fmt == 0) {
+    return {};
+  }
   const Entry& e = find_or_decode(vm, fmt, base, width, height, texpal, alpha0);
   return {e.texels.data(), static_cast<u32>(e.texels.size()), e.id, e.version, e.transparent, e.opaque, e.min_alpha};
 }
@@ -116,8 +145,9 @@ TextureCache::Entry& TextureCache::find_or_decode(const VramMap& vm, u32 fmt, u3
     ++decodes_;
     prof::add(prof::C_TEXCACHE_DECODE, 1);
   } else if (it->second.validated != frame_) {
-    if (unchanged(vm, it->second)) prof::add(prof::C_TEXCACHE_HIT, 1);
-    else {
+    if (unchanged(vm, it->second)) {
+      prof::add(prof::C_TEXCACHE_HIT, 1);
+    } else {
       bytes_ -= it->second.texels.size() * 4 + it->second.copy.size();
       decode(vm, it->second);
       snapshot(vm, it->second);
@@ -133,7 +163,9 @@ TextureCache::Entry& TextureCache::find_or_decode(const VramMap& vm, u32 fmt, u3
 
 void TextureCache::snapshot(const VramMap& vm, Entry& e) {
   size_t total = 0;
-  for (u32 i = 0; i < e.nsrc; ++i) total += e.src[i].len;
+  for (u32 i = 0; i < e.nsrc; ++i) {
+    total += e.src[i].len;
+  }
   e.copy.resize(total);
   u8* dst = e.copy.data();
   for (u32 i = 0; i < e.nsrc; ++i) {
@@ -147,9 +179,10 @@ void TextureCache::stamp(const VramMap& vm, Entry& e) const {
   e.gen = vm.generation();
   e.banks = 0;
   e.sig = 0;
-  for (u32 i = 0; i < e.nsrc; ++i)
+  for (u32 i = 0; i < e.nsrc; ++i) {
     e.sig = e.sig * 31 +
             vm.block_signature(e.src[i].palette ? vm.texpal : vm.texture, e.src[i].addr, e.src[i].len, e.banks);
+  }
 }
 
 bool TextureCache::unchanged(const VramMap& vm, Entry& e) {
@@ -157,12 +190,16 @@ bool TextureCache::unchanged(const VramMap& vm, Entry& e) {
   if (compare) {
     u32 banks = 0;
     u64 sig = 0;
-    for (u32 i = 0; i < e.nsrc; ++i)
+    for (u32 i = 0; i < e.nsrc; ++i) {
       sig =
           sig * 31 + vm.block_signature(e.src[i].palette ? vm.texpal : vm.texture, e.src[i].addr, e.src[i].len, banks);
+    }
     compare = sig != e.sig;
-    for (u32 b = 0; b < 9 && !compare; ++b)
-      if ((banks & (1u << b)) && vm.bank_writable_gen(static_cast<int>(b)) > e.gen) compare = true;
+    for (u32 b = 0; b < 9 && !compare; ++b) {
+      if ((banks & (1u << b)) && vm.bank_writable_gen(static_cast<int>(b)) > e.gen) {
+        compare = true;
+      }
+    }
   }
   if (!compare) {
     ++gate_hits_;
@@ -196,12 +233,20 @@ void TextureCache::decode(const VramMap& vm, Entry& e) {
   const u32 w = e.width, h = e.height, n = w * h;
   e.texels.resize(n);
   u32* out = e.texels.data();
-  auto tex8 = [&](u32 a) { return vram_fetch8(vm, tv, a); };
-  auto tex16 = [&](u32 a) { return vram_fetch16(vm, tv, a); };
-  auto pal16 = [&](u32 a) { return vram_fetch16(vm, pv, a); };
+  auto tex8 = [&](u32 a) {
+    return vram_fetch8(vm, tv, a);
+  };
+  auto tex16 = [&](u32 a) {
+    return vram_fetch16(vm, tv, a);
+  };
+  auto pal16 = [&](u32 a) {
+    return vram_fetch16(vm, pv, a);
+  };
   const u32 base = e.base, texpal = e.texpal, alpha0 = e.alpha0;
   e.nsrc = 0;
-  auto src = [&](u32 addr, u32 len, bool palette) { e.src[e.nsrc++] = Source{addr, len, palette}; };
+  auto src = [&](u32 addr, u32 len, bool palette) {
+    e.src[e.nsrc++] = Source{addr, len, palette};
+  };
 
   switch (e.fmt) {
   case 1: // A3I5
@@ -213,21 +258,23 @@ void TextureCache::decode(const VramMap& vm, Entry& e) {
     src(texpal << 4, 64, true);
     break;
   case 2: // 4 colours
-    for (u32 t = 0, i = 0; t < h; ++t)
+    for (u32 t = 0, i = 0; t < h; ++t) {
       for (u32 s = 0; s < w; ++s, ++i) {
         const u8 px = (tex8(base + (i >> 2)) >> ((s & 3) << 1)) & 3;
         out[i] = pack(pal16((texpal << 3) + (px << 1)), px ? 31 : alpha0);
       }
+    }
     src(base, n / 4, false);
     src(texpal << 3, 8, true);
     break;
   case 3: // 16 colours
-    for (u32 t = 0, i = 0; t < h; ++t)
+    for (u32 t = 0, i = 0; t < h; ++t) {
       for (u32 s = 0; s < w; ++s, ++i) {
         u8 px = tex8(base + (i >> 1));
         px = (s & 1) ? (px >> 4) : (px & 0xF);
         out[i] = pack(pal16((texpal << 4) + (px << 1)), px ? 31 : alpha0);
       }
+    }
     src(base, n / 2, false);
     src(texpal << 4, 32, true);
     break;
@@ -241,12 +288,14 @@ void TextureCache::decode(const VramMap& vm, Entry& e) {
     break;
   case 5: { // 4x4 compressed: blocks of 4 bytes, palette info in slot 1 at half the offset
     u32 pal_lo = 0xFFFFFFFFu, pal_hi = 0;
-    for (u32 t = 0, i = 0; t < h; ++t)
+    for (u32 t = 0, i = 0; t < h; ++t) {
       for (u32 s = 0; s < w; ++s, ++i) {
         u32 addr = base + ((t & 0x3FC) * (w >> 2)) + (s & 0x3FC) + (t & 3);
         addr &= 0x7FFFF;
         u32 slot1 = 0x20000 + ((addr & 0x1FFFC) >> 1);
-        if (addr >= 0x40000) slot1 += 0x10000;
+        if (addr >= 0x40000) {
+          slot1 += 0x10000;
+        }
         const u32 val = (addr >= 0x20000 && addr < 0x40000) ? 0 : ((tex8(addr) >> (2 * (s & 3))) & 3);
         const u16 palinfo = tex16(slot1);
         const u32 paloff = (palinfo & 0x3FFF) << 2, pbase = (texpal << 4) + paloff;
@@ -262,13 +311,21 @@ void TextureCache::decode(const VramMap& vm, Entry& e) {
         const u32 mode = palinfo >> 14;
         u32 colour, alpha = 31;
         switch (val) {
-        case 0: colour = c0; break;
-        case 1: colour = c1; break;
-        case 2: colour = mode == 1 ? mix(1, 1, 1) : (mode == 3 ? mix(5, 3, 3) : pal16(pbase + 4)); break;
+        case 0:
+          colour = c0;
+          break;
+        case 1:
+          colour = c1;
+          break;
+        case 2:
+          colour = mode == 1 ? mix(1, 1, 1) : (mode == 3 ? mix(5, 3, 3) : pal16(pbase + 4));
+          break;
         default:
-          if (mode == 2) colour = pal16(pbase + 6);
-          else if (mode == 3) colour = mix(3, 5, 3);
-          else {
+          if (mode == 2) {
+            colour = pal16(pbase + 6);
+          } else if (mode == 3) {
+            colour = mix(3, 5, 3);
+          } else {
             colour = 0;
             alpha = 0;
           }
@@ -276,11 +333,14 @@ void TextureCache::decode(const VramMap& vm, Entry& e) {
         }
         out[i] = pack(colour, alpha);
       }
+    }
     const u32 tex_bytes = n / 4;
     src(base & 0x7FFFF, tex_bytes, false);
     const u32 s1 = 0x20000 + (((base & 0x7FFFF) & 0x1FFFC) >> 1) + ((base & 0x7FFFF) >= 0x40000 ? 0x10000 : 0);
     src(s1, tex_bytes / 2, false);
-    if (pal_hi > pal_lo) src((texpal << 4) + pal_lo, pal_hi - pal_lo, true);
+    if (pal_hi > pal_lo) {
+      src((texpal << 4) + pal_lo, pal_hi - pal_lo, true);
+    }
     break;
   }
   case 6: // A5I3

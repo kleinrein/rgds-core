@@ -16,7 +16,9 @@
 static std::string rom(const std::string& name, uint8_t unit, uint32_t title_high) {
   std::vector<char> head(0x1000, 0);
   head[0x12] = static_cast<char>(unit);
-  for (int i = 0; i < 4; i++) head[0x234 + i] = static_cast<char>((title_high >> (8 * i)) & 0xff);
+  for (int i = 0; i < 4; i++) {
+    head[0x234 + i] = static_cast<char>((title_high >> (8 * i)) & 0xff);
+  }
   const auto path = std::filesystem::temp_directory_path() / name;
   std::ofstream(path, std::ios::binary).write(head.data(), static_cast<std::streamsize>(head.size()));
   return path.string();
@@ -32,7 +34,9 @@ int main() {
   CHECK(!ds::io::file_is_dsiware(enhanced) && ds::io::file_runs_on_ds(enhanced));
   CHECK(!ds::io::file_is_dsiware(plain) && ds::io::file_runs_on_ds(plain));
   CHECK(!ds::io::file_runs_on_ds("missing.gba"));
-  for (const auto& path : {blocksds, dsiware, enhanced, plain}) std::filesystem::remove(path);
+  for (const auto& path : {blocksds, dsiware, enhanced, plain}) {
+    std::filesystem::remove(path);
+  }
   std::puts("dsi_header: ok");
   return 0;
 }

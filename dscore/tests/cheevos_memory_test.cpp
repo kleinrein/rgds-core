@@ -44,13 +44,16 @@ constexpr u32 DTCM_LEN = mem::Bus::DTCM_SIZE;
 struct Fixture {
   NDS nds;
   cheevos::Memory mem;
+
   Fixture() {
     std::string err;
     CHECK(mem.attach(nds, err));
     CHECK(err.empty());
     CHECK(mem.attached());
   }
+
   u8* main_ram() { return nds.bus.main_ram.get(); }
+
   u8* dtcm() { return nds.bus.dtcm.get(); }
 };
 
@@ -99,7 +102,9 @@ void the_dsi_hole_reads_zero_and_is_unbacked() {
   u8 b[8];
   std::memset(b, 0xAA, sizeof b);
   CHECK(f.mem.read(RA_HOLE, b, sizeof b) == 0); // nothing backed
-  for (u8 v : b) CHECK(v == 0);                 // and it reads zero
+  for (u8 v : b) {
+    CHECK(v == 0); // and it reads zero
+  }
   CHECK(!f.mem.supported(RA_HOLE));
   CHECK(!f.mem.supported(RA_HOLE + 0xBFFFFF));
   CHECK(cheevos::Memory::peek(RA_HOLE, 4, &f.mem) == 0);
@@ -127,7 +132,9 @@ void past_the_map_reads_zero() {
   std::memset(b, 0xAA, sizeof b);
   const u32 past = f.mem.max_address() + 1;
   CHECK(f.mem.read(past, b, sizeof b) == 0);
-  for (u8 v : b) CHECK(v == 0);
+  for (u8 v : b) {
+    CHECK(v == 0);
+  }
   CHECK(!f.mem.supported(past));
 }
 
@@ -139,7 +146,9 @@ void an_unattached_window_is_safe() {
   u8 b[4];
   std::memset(b, 0xAA, sizeof b);
   CHECK(mem.read(RA_MAIN, b, sizeof b) == 0);
-  for (u8 v : b) CHECK(v == 0);
+  for (u8 v : b) {
+    CHECK(v == 0);
+  }
   CHECK(cheevos::Memory::peek(RA_MAIN, 4, &mem) == 0);
   CHECK(cheevos::Memory::read_memory(RA_MAIN, b, 4, nullptr) == 0);
 }
@@ -160,15 +169,19 @@ void on_event(const rc_runtime_event_t* e) {
 struct Runtime {
   rc_runtime_t rt;
   cheevos::Memory* mem;
+
   explicit Runtime(cheevos::Memory& m) : mem(&m) {
     rc_runtime_init(&rt);
     g_triggered = 0;
     g_triggered_id = 0;
   }
+
   ~Runtime() { rc_runtime_destroy(&rt); }
+
   void activate(u32 id, const char* memaddr) {
     CHECK(rc_runtime_activate_achievement(&rt, id, memaddr, nullptr, 0) == RC_OK);
   }
+
   // Exactly what the emulator will do: one call per emulated frame.
   void frame() { rc_runtime_do_frame(&rt, on_event, cheevos::Memory::peek, mem, nullptr); }
 };
@@ -251,7 +264,9 @@ void a_condition_over_the_hole_never_fires() {
   Runtime r(f.mem);
   r.activate(13, "0xH400000=5");
   std::memset(f.main_ram(), 5, 64); // the bytes it would alias if mis-mapped
-  for (int i = 0; i < 20; ++i) r.frame();
+  for (int i = 0; i < 20; ++i) {
+    r.frame();
+  }
   CHECK(g_triggered == 0);
 }
 
@@ -272,7 +287,9 @@ void the_user_agent_is_well_formed() {
   // The version is numeric and non-empty, so the server can compare it.
   const std::string version = ua.substr(9, sp - 9);
   CHECK(!version.empty());
-  for (char c : version) CHECK((c >= '0' && c <= '9') || c == '.');
+  for (char c : version) {
+    CHECK((c >= '0' && c <= '9') || c == '.');
+  }
   CHECK(version.find('.') != std::string::npos);
   std::printf("cheevos_memory: user agent %s\n", ua.c_str());
 }

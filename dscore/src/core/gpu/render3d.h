@@ -74,19 +74,24 @@ public:
   // video.aa: the hardware's edge blend on the CPU raster (when the game asks
   // for it), 4x MSAA on the GPU raster. Coordinator only.
   void set_aa(bool on);
+
   bool aa() const { return aa_; }
+
   // --dump-gpu-frame: write NDS frame `frame`'s polygon list in the GPU raster's layout
   // (vk_dump.h) to `path`; the frame is drawn on the CPU as usual.
   void set_gpu_dump(const char* path, u64 frame) {
     gpu_dump_path_ = path;
     gpu_dump_frame_ = frame;
   }
+
   // The GPU 3D raster (vk_lean.h): the frame's polygon list drawn on the GPU
   // at 1x with MSAA, one frame of lag allowed under load; a refused frame
   // (texture arena full, list past the buffers) goes to the band workers.
   // May decline (no Vulkan); `why` takes the reason. Coordinator only.
   bool set_gpu(bool on, std::string* why = nullptr);
+
   bool gpu_active() const { return gpu_on_; }
+
   bool set_display_scale(u32 scale, std::string* why = nullptr);
 
 private:
@@ -96,6 +101,7 @@ private:
   static constexpr int W = 258, RING = 8, CHUNK = RING - 2, RSIZE = W * RING;
   static_assert((RING & (RING - 1)) == 0, "RING must be a power of two");
   static_assert(CHUNK >= 2, "CHUNK must leave room for the final pass lag");
+
   // Ring row of frame line y (-1, 192 are border rows); pixel (x,y) is row_of(y)+1+x.
   static constexpr u32 row_of(s32 y) { return static_cast<u32>((y + 1) & (RING - 1)) * W; }
 
@@ -211,13 +217,16 @@ private:
     bool l_incr0, r_incr0;               // increment == 0
     bool next_sx_differ;                 // vnl->sx != vnr->sx (symmetric, so swap-safe)
   };
+
   std::array<Edge, 2048> edges_{};
   // Built lazily (bins each draw a fraction of lines; setup_polygon for
   // everything would be wasted work for untouched bins). build_edges records
   // polygon + list index; built_edge does the rest.
   std::array<u16, 2048> edge_list_{}; // edge index -> polygon list index
   std::array<u64, 32> edge_built_{};  // one bit per edge
+
   bool edge_is_built(u32 i) const { return (edge_built_[i >> 6] >> (i & 63)) & 1; }
+
   Edge& built_edge(u32 i) {
     if (!edge_is_built(i)) {
       edge_built_[i >> 6] |= u64{1} << (i & 63);
@@ -226,6 +235,7 @@ private:
     }
     return edges_[i];
   }
+
   // Per-line active set: polygons enter at their top line (bucketed by ytop),
   // leave after their last; kept in list order (blending rules depend on it).
   std::array<u16, 2048> order_{}; // edge indices sorted by ytop, stable
@@ -263,6 +273,7 @@ private:
   // scanline) always stageable before flush, so buffers hold both plus vector slack.
   static constexpr u32 BATCH_PX = 256;
   static constexpr u32 BATCH_CAP = BATCH_PX + 256 + 16;
+
   struct SpanBuf {
     s32 x0;
     // +16 slack: stages round span length up to vector width and write whole vectors.
@@ -281,6 +292,7 @@ private:
   };
 
   SpanBuf spanbuf_; // one per renderer; staged across calls before pixel stages run over it once
+
   // One staged span; resolve's remaining per-span needs: scanline, candidate
   // range, position in batch buffers, three-part edge/fill decisions.
   struct SpanJob {
@@ -291,6 +303,7 @@ private:
     int yedge;
     bool l_fill, r_fill, wf_skip;
   };
+
   std::array<SpanJob, 256> jobs_{};
   u32 njobs_ = 0, batch_px_ = 0;
 
@@ -306,6 +319,7 @@ private:
     int yedge;
     bool l_fill, r_fill, wf_skip;
   };
+
   std::array<LineSpan, CHUNK> lines_{};
   // Fills lines_[0..y1-y0) for scanlines [y0,y1); leaves edge cursors stepped
   // past y1-1 as the per-scanline path would.
@@ -418,40 +432,53 @@ public:
     u64 gen = 0;
     u32 nbins = 0;
     std::array<s32, MAX_BINS + 1> bin_y{};
+
     const u32* line(u32 y) const { return out + y * 256; }
   };
+
   // `allow_lag`: a GPU frame not finished yet may be stood in for by the one
   // before it (one frame of 3D latency instead of a stall); a display-capture
   // frame must not (stale VRAM readback is wrong emulation).
   FrameRef frame_ref(bool allow_lag = true) const;
+
   // RGDS enhanced 3D: whether this frame's native raster may wait until a
   // guest-visible reader needs it (set per frame by Gpu from capture/FIFO).
   void allow_native_defer(bool on) { native_defer_ok_ = on; }
+
   void materialize_native();
+
   bool native_deferred() const { return native_deferred_; }
+
   // RG DS, INEXACT: where a guest-visible reader (display capture) rules out
   // deferral at 2x-5x, the native 3D layer may instead be point-sampled down
   // from this frame's GPU image (set per frame by Gpu): captures then hold
   // the GPU raster at native size, not the hardware raster, and the CPU
   // raster stays idle. States still store the CPU raster (sync_output).
   void allow_native_derive(bool on) { native_derive_ok_ = on; }
+
   // A deferred frame becomes a derived one (Gpu::begin_frame, once capture
   // is known); false if this frame has no deferred GPU raster to derive from.
   bool derive_native();
+
   bool native_derived() const { return native_derived_; }
+
   // Time derived layers stood waiting for their GPU job since the last call
   // (adaptive resolution's GPU-bound test counts it with the compositor's wait).
   u64 take_derive_wait_ns() { return derive_wait_ns_.exchange(0, std::memory_order_relaxed); }
+
   // RG DS adaptive resolution: while held, frames take the native raster
   // (the same path as a refused GPU frame) and the GPU idles; the frontend
   // holds and releases it from its frame-time budget.
   void set_hires_hold(bool on) { hires_hold_ = on; }
+
   bool hires_active() const { return gpu_on_ && gpu_scale_ > 1; }
+
   void sync_line(const FrameRef& f, s32 y); // any thread; each call waits for one band at most (native raster only)
   // RG DS: the enhanced record of frame `f`, waiting for exactly its GPU job
   // and fence (never a later frame's). Any thread; null on a CPU frame.
   const u32* hires_for(const FrameRef& f);
   void sync_all();
+
   u64 last_band_sum_ns() const {
     return band_sum_ns_[0];
   } // serial raster cost of the last synced frame (sum over bands)
@@ -492,6 +519,7 @@ private:
   void gpu_dump(const Gpu3D& gx, const Polygon* const* polys, u32 npoly);
   std::shared_ptr<vk::Device> vk_dev_;
   std::unique_ptr<vk::Lean> lean_;
+
   // The GPU submit (command recording + queue call, ~0.9 ms) runs on its own
   // thread, off the emulation thread: gpu_submit() fills the staging buffers
   // and the texel arena, then posts the Lean::submit call. gpu_job_wait()
@@ -506,12 +534,14 @@ private:
     // RG DS: each posted job's sequence number and, once submitted, its
     // result and Lean generation, kept for the frames still being composed.
     u64 seq = 0, seq_done = 0;
+
     struct Done {
       u64 seq = 0;
       bool ok = false;
       u64 generation = 0;
     } done[8];
   };
+
   std::unique_ptr<GpuJob> gpu_job_;
   void gpu_job_start();
   void gpu_job_post(u32 np, u32 nv, u32 ntex, const vk::GpuFrame& f);
@@ -520,9 +550,11 @@ private:
   bool gpu_on_ = false;
   bool gpu_frame_ = false; // the last drawn frame went to the GPU: lean_ holds the picture, not out_[]
   u64 gpu_frame_seq_ = 0;  // its GPU job (FrameRef::gpu_seq)
+
   struct GpuResident {
     u32 off = 0, words = 0, version = 0;
   };
+
   std::unordered_map<u32, GpuResident> gpu_resident_; // decoded texture (cache id) -> arena offset
   u32 gpu_arena_top_ = 0;
   bool gpu_submit(const Gpu3D& gx, const Polygon* const* polys, u32 npoly); // false: draw on the CPU instead
@@ -538,6 +570,7 @@ public:
   void debug_dump(FILE* f); // DS_WATCHDOG: band hand-off state
 private:
   std::unique_ptr<Pool> pool_;
+
   // Steal-on-wait: a thread that would block for a band instead draws an
   // unclaimed bin itself (never later than waiting, and the waiting core does
   // the work). ctx_ snapshots what a bin needs, two slots by generation
@@ -554,12 +587,15 @@ private:
     u32* dst = nullptr;
     bool aa = false;
   };
+
   DispatchCtx ctx_[2];
+
   struct StealBand {
     std::unique_ptr<Renderer3D> band;
     std::atomic<bool> busy{false};
     u64 gen = ~u64{0};
   };
+
   StealBand steal_[2];
   std::thread::id owner_;             // the thread render() dispatched from
   bool steal_bins(u64 gen, u32 upto); // claim and draw unclaimed bins until bin `upto` is done; true if it is

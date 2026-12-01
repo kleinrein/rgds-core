@@ -22,7 +22,11 @@ constexpr std::array<int, 3> tool_x = {468, 520, 572}; // visualiser, equaliser,
 // The equaliser: ten sliders, 12 dB either side of the middle line.
 constexpr int band_left = 40, band_pitch = 56, band_top = 176, band_bottom = 364;
 constexpr SDL_Rect preset{76, 92, 488, 44};
-inline int band_x(int band) { return band_left + band * band_pitch + band_pitch / 2; }
+
+inline int band_x(int band) {
+    return band_left + band * band_pitch + band_pitch / 2;
+}
+
 inline int band_y(float gain) {
     return (band_top + band_bottom) / 2 - int(std::lround(gain / music::eq_range * float(band_bottom - band_top) / 2));
 }
@@ -32,13 +36,17 @@ inline int band_y(float gain) {
 // tab strips use and the 104 px that five of them have room for beside Back.
 int App::music_tab_width() {
     int widest = 0;
-    for (const char* name : music_layout::tab_names) widest = std::max(widest, label_width(name, 16));
+    for (const char* name : music_layout::tab_names) {
+        widest = std::max(widest, label_width(name, 16));
+    }
     return std::clamp(widest + 16, 72, 104);
 }
 
 // Music is always there (2026-11-25: the Settings > Sound > Music player switch, off on a new card, hid Music from
 // Media and was removed); not in a game's menu.
-bool App::music_available() const { return !o.game_menu && !probe; }
+bool App::music_available() const {
+    return !o.game_menu && !probe;
+}
 
 // Under Media's section pills the Music tabs are a second row of pills, and the list starts below them.
 void App::music_sync_layout() {
@@ -55,20 +63,29 @@ void App::music_switched() {
 }
 
 void App::music_setup() {
-    if (music_ready) return;
+    if (music_ready) {
+        return;
+    }
     music_ready = true;
     std::error_code ec;
     // RG DS OS keeps what only matters while it is up in /run/rgds (memory, gone at power off).
     const fs::path run =
         fs::is_directory("/run/rgds", ec) && !o.preview ? fs::path("/run/rgds/music") : o.data / "music/run";
     std::vector<fs::path> roots = o.music_dirs;
-    if (roots.empty()) roots.push_back(fs::absolute(o.data, ec).parent_path() / "music");
+    if (roots.empty()) {
+        roots.push_back(fs::absolute(o.data, ec).parent_path() / "music");
+    }
     fs::path engine;
-    if (const char* named = std::getenv("RGDS_MUSIC_ENGINE")) engine = named;
-    else if (fs::exists(o.executable.parent_path() / "rgds-music", ec))
+    if (const char* named = std::getenv("RGDS_MUSIC_ENGINE")) {
+        engine = named;
+    } else if (fs::exists(o.executable.parent_path() / "rgds-music", ec)) {
         engine = o.executable.parent_path() / "rgds-music";
-    else engine = "/usr/bin/rgds-music";
-    if (const char* sink = std::getenv("RGDS_BT_SINK")) music.bt_sink = sink;
+    } else {
+        engine = "/usr/bin/rgds-music";
+    }
+    if (const char* sink = std::getenv("RGDS_BT_SINK")) {
+        music.bt_sink = sink;
+    }
     music.configure(run, o.data / "music", roots, engine);
     mu.levels.clear();
 }
@@ -76,10 +93,12 @@ void App::music_setup() {
 std::string App::music_time(int64_t ms) const {
     const int64_t seconds = std::max<int64_t>(0, ms) / 1000;
     char text[24];
-    if (seconds >= 3600)
+    if (seconds >= 3600) {
         std::snprintf(text, sizeof text, "%d:%02d:%02d", int(seconds / 3600), int(seconds / 60 % 60),
                       int(seconds % 60));
-    else std::snprintf(text, sizeof text, "%d:%02d", int(seconds / 60), int(seconds % 60));
+    } else {
+        std::snprintf(text, sizeof text, "%d:%02d", int(seconds / 60), int(seconds % 60));
+    }
     return text;
 }
 
@@ -99,7 +118,9 @@ void App::music_glyph(SDL_Renderer* r, MusicGlyph glyph, int cx, int cy, int siz
     if (!preferences.rich_icons) {
         static std::array<std::string, size_t(MusicGlyph::Count)> pixels;
         std::string& grid = pixels[size_t(glyph)];
-        if (grid.empty()) grid = music_glyph_pixels(glyph);
+        if (grid.empty()) {
+            grid = music_glyph_pixels(glyph);
+        }
         draw_pixel_glyph(s, r, grid, cx, cy, size, ink);
         s.SetRenderDrawBlendMode(r, SDL_BLENDMODE_NONE);
         return;
@@ -111,16 +132,22 @@ void App::music_glyph(SDL_Renderer* r, MusicGlyph glyph, int cx, int cy, int siz
         const int px = std::clamp(int(std::lround(size * panel_scale(s, r))), size, 512);
         const std::vector<uint8_t> coverage = music_glyph_coverage(glyph, px);
         std::vector<uint32_t> pixels(coverage.size());
-        for (size_t i = 0; i < coverage.size(); i++) pixels[i] = uint32_t(coverage[i]) << 24 | 0xffffff;
+        for (size_t i = 0; i < coverage.size(); i++) {
+            pixels[i] = uint32_t(coverage[i]) << 24 | 0xffffff;
+        }
         SDL_Texture* texture = s.CreateTexture(r, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC, px, px);
         if (texture && s.UpdateTexture(texture, nullptr, pixels.data(), px * 4) != 0) {
             s.DestroyTexture(texture);
             texture = nullptr;
         }
-        if (texture) s.SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
+        if (texture) {
+            s.SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
+        }
         found = music_glyph_textures.emplace(key, texture).first;
     }
-    if (!found->second) return;
+    if (!found->second) {
+        return;
+    }
     s.SetTextureColorMod(found->second, ink.r, ink.g, ink.b);
     s.SetTextureAlphaMod(found->second, Uint8(std::clamp(alpha, 0, 255)));
     SDL_Rect to{cx - size / 2, cy - size / 2, size, size};
@@ -131,12 +158,18 @@ void App::music_glyph(SDL_Renderer* r, MusicGlyph glyph, int cx, int cy, int siz
 void App::music_art(SDL_Renderer* r, const std::string& key, SDL_Rect box, int radius, MusicGlyph stand_in) {
     if (!key.empty()) {
         const fs::path file = music.folder / "art" / (key + "-" + std::to_string(box.w) + ".bmp");
-        if (!media.ready(r, file)) media.request(r, file);
-        if (media.draw(r, file, box, false, 255, true, radius)) return;
+        if (!media.ready(r, file)) {
+            media.request(r, file);
+        }
+        if (media.draw(r, file, box, false, 255, true, radius)) {
+            return;
+        }
     }
     fill_round(r, box.x, box.y, box.w, box.h, radius, theme.at("slot"));
     int size = box.w * 5 / 9;
-    if (!preferences.rich_icons) size = std::max(12, size / 12 * 12);
+    if (!preferences.rich_icons) {
+        size = std::max(12, size / 12 * 12);
+    }
     music_glyph(r, stand_in, box.x + box.w / 2, box.y + box.h / 2, size, theme.at("muted"));
 }
 
@@ -149,7 +182,9 @@ MusicLevel& App::music_level() {
         mu.levels.push_back(std::move(root));
     }
     MusicLevel& level = mu.levels.back();
-    if (level.revision != music.revision) music_build(level);
+    if (level.revision != music.revision) {
+        music_build(level);
+    }
     return level;
 }
 
@@ -165,7 +200,9 @@ void App::music_build(MusicLevel& level) {
         row.id = track;
         row.title = library.title(track);
         row.note = library.artist(track).empty() ? unknown_artist : library.artist(track);
-        if (with_album) row.note += "  ·  " + library.album(track);
+        if (with_album) {
+            row.note += "  ·  " + library.album(track);
+        }
         row.side = music_time(library.tracks[size_t(track)].info.duration_ms);
         row.art = library.tracks[size_t(track)].art;
         row.path = library.tracks[size_t(track)].path;
@@ -191,17 +228,26 @@ void App::music_build(MusicLevel& level) {
         return row;
     };
     const auto find_album = [&]() {
-        for (size_t i = 0; i < library.albums.size(); i++)
-            if (library.albums[i].name == level.name && library.albums[i].artist == level.owner) return int(i);
+        for (size_t i = 0; i < library.albums.size(); i++) {
+            if (library.albums[i].name == level.name && library.albums[i].artist == level.owner) {
+                return int(i);
+            }
+        }
         return -1;
     };
     switch (level.kind) {
     case Kind::Songs:
-        if (library.songs.size() > 1) level.rows.push_back(shuffle_row(library.songs.size()));
-        for (int track : library.songs) level.rows.push_back(track_row(track, true));
+        if (library.songs.size() > 1) {
+            level.rows.push_back(shuffle_row(library.songs.size()));
+        }
+        for (int track : library.songs) {
+            level.rows.push_back(track_row(track, true));
+        }
         break;
     case Kind::Albums:
-        for (size_t i = 0; i < library.albums.size(); i++) level.rows.push_back(album_row(int(i)));
+        for (size_t i = 0; i < library.albums.size(); i++) {
+            level.rows.push_back(album_row(int(i)));
+        }
         break;
     case Kind::Artists:
         for (size_t i = 0; i < library.artists.size(); i++) {
@@ -232,15 +278,23 @@ void App::music_build(MusicLevel& level) {
     case Kind::Favourites:
     case Kind::Recent: {
         const std::vector<int> tracks = level.kind == Kind::Recent ? library.recent : music.favourite_tracks();
-        if (tracks.size() > 1) level.rows.push_back(shuffle_row(tracks.size()));
-        for (int track : tracks) level.rows.push_back(track_row(track, true));
+        if (tracks.size() > 1) {
+            level.rows.push_back(shuffle_row(tracks.size()));
+        }
+        for (int track : tracks) {
+            level.rows.push_back(track_row(track, true));
+        }
         break;
     }
     case Kind::Album: {
         const int album = find_album();
-        if (album < 0) break;
+        if (album < 0) {
+            break;
+        }
         const MusicAlbum& a = library.albums[size_t(album)];
-        if (a.tracks.size() > 1) level.rows.push_back(shuffle_row(a.tracks.size()));
+        if (a.tracks.size() > 1) {
+            level.rows.push_back(shuffle_row(a.tracks.size()));
+        }
         for (int track : a.tracks) {
             MusicRow row = track_row(track, false);
             row.number = library.tracks[size_t(track)].info.track;
@@ -250,9 +304,15 @@ void App::music_build(MusicLevel& level) {
     }
     case Kind::Artist:
         for (const MusicArtist& a : library.artists) {
-            if (a.name != level.name) continue;
-            if (a.tracks.size() > 1) level.rows.push_back(shuffle_row(a.tracks.size()));
-            for (int album : a.albums) level.rows.push_back(album_row(album));
+            if (a.name != level.name) {
+                continue;
+            }
+            if (a.tracks.size() > 1) {
+                level.rows.push_back(shuffle_row(a.tracks.size()));
+            }
+            for (int album : a.albums) {
+                level.rows.push_back(album_row(album));
+            }
         }
         break;
     case Kind::Folders:
@@ -260,8 +320,9 @@ void App::music_build(MusicLevel& level) {
         // With one music folder the Folders tab is that folder; with several it lists them.
         std::string directory = level.path;
         if (level.kind == Kind::Folders) {
-            if (music.roots.size() == 1) directory = music.roots[0].string();
-            else {
+            if (music.roots.size() == 1) {
+                directory = music.roots[0].string();
+            } else {
                 for (const fs::path& root : music.roots) {
                     MusicRow row;
                     row.kind = MusicRow::Kind::Folder;
@@ -281,7 +342,9 @@ void App::music_build(MusicLevel& level) {
                 row.path = entry.path;
                 row.note = music_count(size_t(entry.count), " song", " songs");
                 level.rows.push_back(std::move(row));
-            } else level.rows.push_back(track_row(entry.track, false));
+            } else {
+                level.rows.push_back(track_row(entry.track, false));
+            }
         }
         break;
     }
@@ -295,36 +358,56 @@ void App::music_build(MusicLevel& level) {
 std::vector<int> App::music_level_tracks(const MusicLevel& level) {
     std::vector<int> tracks;
     if (level.kind == MusicLevel::Kind::Artist) {
-        for (const MusicArtist& a : music.library.artists)
-            if (a.name == level.name) tracks = a.tracks;
+        for (const MusicArtist& a : music.library.artists) {
+            if (a.name == level.name) {
+                tracks = a.tracks;
+            }
+        }
         return tracks;
     }
-    for (const MusicRow& row : level.rows)
-        if (row.kind == MusicRow::Kind::Track) tracks.push_back(row.id);
+    for (const MusicRow& row : level.rows) {
+        if (row.kind == MusicRow::Kind::Track) {
+            tracks.push_back(row.id);
+        }
+    }
     return tracks;
 }
 
 std::vector<int> App::music_row_tracks(const MusicRow& row) {
     switch (row.kind) {
-    case MusicRow::Kind::Track: return {row.id};
-    case MusicRow::Kind::Album: return music.library.albums[size_t(row.id)].tracks;
-    case MusicRow::Kind::Artist: return music.library.artists[size_t(row.id)].tracks;
-    case MusicRow::Kind::Folder: return music.library.under(row.path);
-    case MusicRow::Kind::List: return row.id == 0 ? music.favourite_tracks() : music.library.recent;
-    default: return music_level_tracks(music_level());
+    case MusicRow::Kind::Track:
+        return {row.id};
+    case MusicRow::Kind::Album:
+        return music.library.albums[size_t(row.id)].tracks;
+    case MusicRow::Kind::Artist:
+        return music.library.artists[size_t(row.id)].tracks;
+    case MusicRow::Kind::Folder:
+        return music.library.under(row.path);
+    case MusicRow::Kind::List:
+        return row.id == 0 ? music.favourite_tracks() : music.library.recent;
+    default:
+        return music_level_tracks(music_level());
     }
 }
 
 void App::music_set_tab(int tab) {
     tab = std::clamp(tab, 0, music_layout::tabs - 1);
-    if (mu.levels.size() == 1 && mu.tab == tab) return;
+    if (mu.levels.size() == 1 && mu.tab == tab) {
+        return;
+    }
     // Tabs sit side by side: the next one slides in from the right, the one before from the left.
     const int step = (tab - mu.tab + music_layout::tabs) % music_layout::tabs;
-    if (step) view_route = step <= music_layout::tabs / 2 ? ViewTravel::Right : ViewTravel::Left;
-    if (step && media_sections()) view_route = ViewTravel::Fade; // under Media's pill rows: in place, as a section
+    if (step) {
+        view_route = step <= music_layout::tabs / 2 ? ViewTravel::Right : ViewTravel::Left;
+    }
+    if (step && media_sections()) {
+        view_route = ViewTravel::Fade; // under Media's pill rows: in place, as a section
+    }
     mu.tab = tab;
     mu.tab_pill.target = tab;
-    if (!preferences.animations) mu.tab_pill.snap(tab);
+    if (!preferences.animations) {
+        mu.tab_pill.snap(tab);
+    }
     mu.levels.clear();
     mu.motion.stop();
     music_level();
@@ -332,9 +415,12 @@ void App::music_set_tab(int tab) {
 }
 
 void App::music_show(MusicUi::View view) {
-    if (view == mu.view) return;
-    if (view == MusicUi::View::Queue || view == MusicUi::View::Equaliser)
+    if (view == mu.view) {
+        return;
+    }
+    if (view == MusicUi::View::Queue || view == MusicUi::View::Equaliser) {
         mu.came_from = mu.view == MusicUi::View::Browse ? MusicUi::View::Browse : MusicUi::View::Player;
+    }
     mu.view = view;
     mu.motion.stop();
     mu.seeking = false;
@@ -352,51 +438,78 @@ void App::music_show(MusicUi::View view) {
 
 // The list the lower screen shows now: the library page, or the queue.
 int App::music_rows() {
-    if (media_shelf_open()) return int(media_shelf().items.size());
+    if (media_shelf_open()) {
+        return int(media_shelf().items.size());
+    }
     return mu.view == MusicUi::View::Queue ? int(music.queue.size()) : int(music_level().rows.size());
 }
+
 int& App::music_focus() {
-    if (media_shelf_open()) return media_shelf().focus;
+    if (media_shelf_open()) {
+        return media_shelf().focus;
+    }
     return mu.view == MusicUi::View::Queue ? mu.queue_focus : music_level().focus;
 }
+
 int& App::music_scroll() {
-    if (media_shelf_open()) return media_shelf().scroll;
+    if (media_shelf_open()) {
+        return media_shelf().scroll;
+    }
     return mu.view == MusicUi::View::Queue ? mu.queue_scroll : music_level().scroll;
 }
+
 int App::music_max_scroll() {
-    if (media_shelf_open()) return media_max_scroll();
+    if (media_shelf_open()) {
+        return media_max_scroll();
+    }
     return std::max(0, music_rows() * music_layout::stride - (music_layout::stride - music_layout::row_height) -
                            music_layout::rows_height);
 }
 
 void App::music_move_focus(int delta) {
     const int count = music_rows();
-    if (!count) return;
+    if (!count) {
+        return;
+    }
     int& focus = music_focus();
     int& scroll = music_scroll();
     const int before_focus = focus, before = scroll;
     focus = std::clamp(focus + delta, 0, count - 1);
     mu.focus_visible = true;
     const int top = focus * music_layout::stride, bottom = top + music_layout::row_height;
-    if (top < scroll) scroll = top;
-    if (bottom > scroll + music_layout::rows_height) scroll = bottom - music_layout::rows_height;
+    if (top < scroll) {
+        scroll = top;
+    }
+    if (bottom > scroll + music_layout::rows_height) {
+        scroll = bottom - music_layout::rows_height;
+    }
     scroll = std::clamp(scroll, 0, music_max_scroll());
-    if (scroll != before) mu.motion.glide(s.GetTicks(), before, scroll, preferences.animations);
-    if (focus != before_focus) emit_sound(MenuCue::Navigate, delta < 0 ? -1 : 1);
+    if (scroll != before) {
+        mu.motion.glide(s.GetTicks(), before, scroll, preferences.animations);
+    }
+    if (focus != before_focus) {
+        emit_sound(MenuCue::Navigate, delta < 0 ? -1 : 1);
+    }
 }
 
 void App::music_activate(int index) {
-    if (media_shelf_open()) return media_activate(index);
+    if (media_shelf_open()) {
+        return media_activate(index);
+    }
     const Uint32 now = s.GetTicks();
     if (mu.view == MusicUi::View::Queue) {
-        if (index < 0 || index >= int(music.queue.size())) return;
+        if (index < 0 || index >= int(music.queue.size())) {
+            return;
+        }
         music.send("jump " + std::to_string(index), now);
         music.send("play", now);
         emit_sound(MenuCue::Confirm);
         return;
     }
     MusicLevel& level = music_level();
-    if (index < 0 || index >= int(level.rows.size())) return;
+    if (index < 0 || index >= int(level.rows.size())) {
+        return;
+    }
     const MusicRow row = level.rows[size_t(index)];
     level.focus = index;
     using Kind = MusicLevel::Kind;
@@ -422,7 +535,9 @@ void App::music_activate(int index) {
     }
     case MusicRow::Kind::Shuffle: {
         const std::vector<int> tracks = music_level_tracks(level);
-        if (tracks.empty()) break;
+        if (tracks.empty()) {
+            break;
+        }
         if (!music.shuffle) {
             music.shuffle = true;
             music.save_settings();
@@ -446,45 +561,66 @@ void App::music_activate(int index) {
         next->name = music.library.artists[size_t(row.id)].name;
         break;
     }
-    case MusicRow::Kind::Folder: open(Kind::Folder, row.title)->path = row.path; break;
-    case MusicRow::Kind::List: open(row.id == 0 ? Kind::Favourites : Kind::Recent, row.title); break;
+    case MusicRow::Kind::Folder:
+        open(Kind::Folder, row.title)->path = row.path;
+        break;
+    case MusicRow::Kind::List:
+        open(row.id == 0 ? Kind::Favourites : Kind::Recent, row.title);
+        break;
     }
     mu.bottom_changed = dirty = true;
 }
 
 // X or a long press on a row: what else can be done with it.
 void App::music_row_options(int index) {
-    if (media_shelf_open()) return media_options(index);
+    if (media_shelf_open()) {
+        return media_options(index);
+    }
     const Uint32 now = s.GetTicks();
     if (mu.view == MusicUi::View::Queue) {
-        if (index < 0 || index >= int(music.queue.size())) return;
+        if (index < 0 || index >= int(music.queue.size())) {
+            return;
+        }
         const bool current = music.loaded() && index == int(music.now.queue_index);
         const int track = music.queue_track(size_t(index));
         const std::string path = music.queue[size_t(index)];
         const std::string title = track >= 0 ? music.library.title(track) : MusicLibrary::stem(path);
         std::vector<std::string> options = {"Play", music.loved(path) ? "Remove from favourites" : "Add to favourites"};
-        if (!current) options.push_back("Remove from queue");
+        if (!current) {
+            options.push_back("Remove from queue");
+        }
         show_picker(title, options, 0, [this, index, path](int choice) {
             const Uint32 at = s.GetTicks();
-            if (choice == 0) music_activate(index);
-            else if (choice == 1) music.toggle_favourite(path);
-            else if (music.remove(size_t(index), at))
+            if (choice == 0) {
+                music_activate(index);
+            } else if (choice == 1) {
+                music.toggle_favourite(path);
+            } else if (music.remove(size_t(index), at)) {
                 mu.queue_focus = std::clamp(mu.queue_focus, 0, std::max(0, int(music.queue.size()) - 1));
+            }
             mu.bottom_changed = dirty = true;
         });
         return;
     }
     MusicLevel& level = music_level();
-    if (index < 0 || index >= int(level.rows.size())) return;
+    if (index < 0 || index >= int(level.rows.size())) {
+        return;
+    }
     const MusicRow row = level.rows[size_t(index)];
-    if (row.kind == MusicRow::Kind::Shuffle) return; // it has one use, and A is it
+    if (row.kind == MusicRow::Kind::Shuffle) {
+        return; // it has one use, and A is it
+    }
     level.focus = index;
     const std::vector<int> tracks = music_row_tracks(row);
-    if (tracks.empty()) return;
+    if (tracks.empty()) {
+        return;
+    }
     std::vector<std::string> options = {"Play", "Play next", "Add to queue"};
-    if (row.kind == MusicRow::Kind::Track)
+    if (row.kind == MusicRow::Kind::Track) {
         options.push_back(music.loved(row.path) ? "Remove from favourites" : "Add to favourites");
-    else options.insert(options.begin() + 1, "Shuffle");
+    } else {
+        options.insert(options.begin() + 1, "Shuffle");
+    }
     show_picker(row.title, options, 0, [this, row, tracks, options](int choice) {
         const Uint32 at = s.GetTicks();
         const std::string& chosen = options[size_t(std::clamp(choice, 0, int(options.size()) - 1))];
@@ -497,12 +633,18 @@ void App::music_row_options(int index) {
             music_show(MusicUi::View::Player);
         } else if (chosen == "Play next") {
             // In order: the last goes in first, right behind what plays.
-            for (auto track = tracks.rbegin(); track != tracks.rend(); ++track) music.add(*track, false, at);
+            for (auto track = tracks.rbegin(); track != tracks.rend(); ++track) {
+                music.add(*track, false, at);
+            }
             music_toast(locale.text("Plays next"), toast::Severity::Success);
         } else if (chosen == "Add to queue") {
-            for (int track : tracks) music.add(track, true, at);
+            for (int track : tracks) {
+                music.add(track, true, at);
+            }
             music_toast(locale.text("Added to the queue"), toast::Severity::Success);
-        } else music.toggle_favourite(row.path);
+        } else {
+            music.toggle_favourite(row.path);
+        }
         mu.bottom_changed = dirty = true;
     });
     (void)now;
@@ -520,7 +662,9 @@ bool App::music_back() {
         emit_sound(MenuCue::Back);
         return true;
     }
-    if (media_shelf_open()) return media_back();
+    if (media_shelf_open()) {
+        return media_back();
+    }
     if (mu.levels.size() > 1) {
         mu.levels.pop_back();
         mu.motion.stop();
@@ -533,7 +677,9 @@ bool App::music_back() {
 }
 
 void App::open_music() {
-    if (music_open || launching || probe || !(music_available() || media_sections())) return;
+    if (music_open || launching || probe || !(music_available() || media_sections())) {
+        return;
+    }
     cancel_navigation();
     // Media opens on the section it was left on.
     media_load_section();
@@ -544,8 +690,11 @@ void App::open_music() {
         music.poll(now);
         // Opening the player is when new music is looked for: an engine already running reads the folder again
         // (only new and changed files are opened), a new one does so as it starts.
-        if (music.alive) music.send("rescan", now);
-        else music.start(now);
+        if (music.alive) {
+            music.send("rescan", now);
+        } else {
+            music.start(now);
+        }
     }
     music_open = true;
     // Straight to what is playing, when something is (and Music is where Media was left). Only a song that sounds:
@@ -567,19 +716,27 @@ void App::open_music() {
     mu.touch = MusicUi::Touch::None;
     mu.motion.stop();
     mu.seeking = false;
-    if (music_available()) music_level();
+    if (music_available()) {
+        music_level();
+    }
     emit_sound(MenuCue::Open);
     mu.bottom_changed = dirty = true;
 }
 
 void App::close_music() {
-    if (!music_open) return;
+    if (!music_open) {
+        return;
+    }
     music_open = false;
     mu.touch = MusicUi::Touch::None;
     mu.motion.stop();
     pointer_down = false;
-    if (music_ready) music.save_settings();
-    if (media_sections()) media_save_section();
+    if (music_ready) {
+        music.save_settings();
+    }
+    if (media_sections()) {
+        media_save_section();
+    }
     emit_sound(MenuCue::Back);
     dirty = true;
 }
@@ -587,7 +744,9 @@ void App::close_music() {
 // A game is starting, or the handheld is going to sleep: the music stops (it fades), and the engine lets go of the
 // sound device so the game finds it free.
 void App::music_pause() {
-    if (music_ready && music.alive && music.playing()) music.send("release", s.GetTicks());
+    if (music_ready && music.alive && music.playing()) {
+        music.send("release", s.GetTicks());
+    }
 }
 
 bool App::music_lid_hold(std::optional<bool> closed, Uint32 now) {
@@ -602,11 +761,15 @@ bool App::music_lid_hold(std::optional<bool> closed, Uint32 now) {
         last_activity = now; // not idle: the idle sleep stays away too
         return true;
     }
-    if (!mu.lid_dark) return false;
+    if (!mu.lid_dark) {
+        return false;
+    }
     if (shut) {
         // Paused, or the queue ran out, with the lid still shut: wait half a minute for a headset's Play button,
         // then let the lid do what a closed lid does.
-        if (!mu.lid_quiet_at) mu.lid_quiet_at = now ? now : 1;
+        if (!mu.lid_quiet_at) {
+            mu.lid_quiet_at = now ? now : 1;
+        }
         if (now - mu.lid_quiet_at < 30000) {
             last_activity = now;
             return true;
@@ -622,12 +785,16 @@ bool App::music_lid_hold(std::optional<bool> closed, Uint32 now) {
 
 // Home's tile: what is playing, or how much there is to play.
 std::string App::music_home_note() {
-    if (!music_ready) return {};
+    if (!music_ready) {
+        return {};
+    }
     if (music.loaded()) {
         const int track = music.current_track();
         return track >= 0 ? music.library.title(track) : MusicLibrary::stem(music.now.path);
     }
-    if (music.library.tracks.empty()) return locale.text("Add your music");
+    if (music.library.tracks.empty()) {
+        return locale.text("Add your music");
+    }
     return music_count(music.library.tracks.size(), " song", " songs");
 }
 
@@ -635,7 +802,9 @@ std::string App::music_home_note() {
 bool App::music_tick(Uint32 now) {
     const bool sounds = music_available();
     if (!sounds && !media_sections()) {
-        if (music_open) close_music();
+        if (music_open) {
+            close_music();
+        }
         return false;
     }
     if (!sounds && music_open && mu.section == 0) {
@@ -647,13 +816,17 @@ bool App::music_tick(Uint32 now) {
             media_place_focus(true);
         }
     }
-    if (sounds) music_setup();
+    if (sounds) {
+        music_setup();
+    }
     // An engine may be playing from before the launcher restarted: look once a second even when the player is shut.
     if (sounds && (music_open || music.alive || now - mu.polled_at >= 1000)) {
         mu.polled_at = now;
         if (music.poll(now)) {
             mu.bottom_changed = true;
-            if (music_open || home_menu) dirty = true;
+            if (music_open || home_menu) {
+                dirty = true;
+            }
         }
         const int level = hardware.volume ? hardware.volume_percent : 100;
         if (music.alive && (level != mu.volume_sent || !mu.was_alive)) {
@@ -668,18 +841,26 @@ bool App::music_tick(Uint32 now) {
         }
         if (music.alive && music.now.error_serial != mu.error_seen) {
             mu.error_seen = music.now.error_serial;
-            if (music_open && music.now.error[0]) music_toast(music.now.error, toast::Severity::Error);
+            if (music_open && music.now.error[0]) {
+                music_toast(music.now.error, toast::Severity::Error);
+            }
         }
     }
-    if (!music_open) return false;
+    if (!music_open) {
+        return false;
+    }
     music_sync_layout();
     bool moving = media_sections() && media_tick(now);
     if (mu.motion.active()) {
         if (mu.view == MusicUi::View::Browse || mu.view == MusicUi::View::Queue) {
             const int row = music_scroll() / music_layout::stride;
             moving |= mu.motion.step(now, music_scroll(), 0, music_max_scroll());
-            if (mu.motion.ticking() && music_scroll() / music_layout::stride != row) haptic_detent();
-        } else mu.motion.stop();
+            if (mu.motion.ticking() && music_scroll() / music_layout::stride != row) {
+                haptic_detent();
+            }
+        } else {
+            mu.motion.stop();
+        }
     }
     // A finger resting on a row for half a second asks for its options.
     if (pointer_down && mu.touch == MusicUi::Touch::List && !mu.swiped && !mu.held && now - pointer_at >= 550) {
@@ -701,14 +882,20 @@ bool App::music_tick(Uint32 now) {
     }
     // The queue follows the song while nobody is looking through it.
     if (mu.view == MusicUi::View::Queue && music.now.queue_index != mu.queue_place_seen) {
-        if (!mu.focus_visible && !pointer_down) mu.queue_focus = int(music.now.queue_index);
+        if (!mu.focus_visible && !pointer_down) {
+            mu.queue_focus = int(music.now.queue_index);
+        }
         mu.queue_place_seen = music.now.queue_index;
     }
-    if (moving) mu.bottom_changed = true;
+    if (moving) {
+        mu.bottom_changed = true;
+    }
     // The display: a frame every 16 ms while something sounds, and for a moment after, while the bars fall.
     const bool sounding =
         music.playing() || (music.shared && now - mu.frame_at < 2000 && mu.heard.bands[4] + mu.heard.bands[20] > .01f);
-    if (music.loaded() && (sounding || music.playing())) moving = true;
+    if (music.loaded() && (sounding || music.playing())) {
+        moving = true;
+    }
     if (moving && now - feedback_frame_at >= 16) {
         feedback_frame_at = now;
         dirty = true;
@@ -733,19 +920,24 @@ void App::music_display(SDL_Renderer* r, int x, int y, int w, int h, bool curve)
         // Rounded corners, as coverage: the picture is cut to the window's shape.
         mu.mask.assign(size_t(fw) * size_t(fh), 255);
         const float radius = float(card_radius - 4);
-        for (int py = 0; py < fh; py++)
+        for (int py = 0; py < fh; py++) {
             for (int px = 0; px < fw; px++) {
                 const float qx = std::max(
                                 0.f, std::max(radius - (float(px) + .5f), (float(px) + .5f) - (float(fw) - radius))),
                             qy = std::max(
                                 0.f, std::max(radius - (float(py) + .5f), (float(py) + .5f) - (float(fh) - radius)));
-                if (qx > 0 && qy > 0)
+                if (qx > 0 && qy > 0) {
                     mu.mask[size_t(py) * size_t(fw) + size_t(px)] =
                         uint8_t(std::clamp(radius + .5f - std::hypot(qx, qy), 0.f, 1.f) * 255);
+                }
             }
+        }
         mu.picture.resize(fw / 2, fh / 2);
-        for (auto& entry : music_display_textures)
-            if (entry.second) s.DestroyTexture(entry.second);
+        for (auto& entry : music_display_textures) {
+            if (entry.second) {
+                s.DestroyTexture(entry.second);
+            }
+        }
         music_display_textures.clear();
         mu.frame_at = 0;
     }
@@ -753,7 +945,9 @@ void App::music_display(SDL_Renderer* r, int x, int y, int w, int h, bool curve)
     if (!mu.frame_at || now - mu.frame_at >= 12) {
         const float seconds = mu.frame_at ? std::min(.1f, float(now - mu.frame_at) / 1000) : .016f;
         mu.frame_at = now;
-        if (music.shared) mu.heard.take(music.shared->viz);
+        if (music.shared) {
+            mu.heard.take(music.shared->viz);
+        }
         mu.picture.tint(theme.at("accent"));
         const VizMode mode = curve ? VizMode::Bars : VizMode(std::clamp(music.visualiser, 0, int(VizMode::Count) - 1));
         const std::vector<uint32_t>& small = mu.picture.draw(mode, mu.heard, seconds);
@@ -762,7 +956,9 @@ void App::music_display(SDL_Renderer* r, int x, int y, int w, int h, bool curve)
             const uint32_t* from = &small[size_t(py / 2) * size_t(sw)];
             uint32_t* to = &mu.frame[size_t(py) * size_t(fw)];
             const uint8_t* cover = &mu.mask[size_t(py) * size_t(fw)];
-            for (int px = 0; px < fw; px++) to[px] = (from[px / 2] & 0xffffff) | uint32_t(cover[px]) << 24;
+            for (int px = 0; px < fw; px++) {
+                to[px] = (from[px / 2] & 0xffffff) | uint32_t(cover[px]) << 24;
+            }
         }
         if (curve) {
             // The curve over the bars, on the bars' own frequency scale: 0 dB on the middle line, 12 dB a third of
@@ -771,11 +967,14 @@ void App::music_display(SDL_Renderer* r, int x, int y, int w, int h, bool curve)
             const int floor_y = mu.picture.bar_floor() * 2, middle = floor_y / 2 + 4, reach = floor_y / 2 - 12;
             const int first = mu.picture.bar_left(0) * 2, last = mu.picture.bar_left(32) * 2;
             const auto plot = [&](int px, int py, uint32_t colour) {
-                if (px >= 0 && px < fw && py >= 0 && py < fh)
+                if (px >= 0 && px < fw && py >= 0 && py < fh) {
                     mu.frame[size_t(py) * size_t(fw) + size_t(px)] =
                         (colour & 0xffffff) | uint32_t(mu.mask[size_t(py) * size_t(fw) + size_t(px)]) << 24;
+                }
             };
-            for (int px = first; px < last; px += 6) plot(px, middle, 0x5a6472), plot(px + 1, middle, 0x5a6472);
+            for (int px = first; px < last; px += 6) {
+                plot(px, middle, 0x5a6472), plot(px + 1, middle, 0x5a6472);
+            }
             const uint32_t line = music.now.eq_on ? 0xffffff : 0x7c8794;
             int before = 0;
             for (int px = first; px < last; px++) {
@@ -791,8 +990,11 @@ void App::music_display(SDL_Renderer* r, int x, int y, int w, int h, bool curve)
                 before = py;
             }
         }
-        for (auto& entry : music_display_textures)
-            if (entry.second) s.UpdateTexture(entry.second, nullptr, mu.frame.data(), fw * 4);
+        for (auto& entry : music_display_textures) {
+            if (entry.second) {
+                s.UpdateTexture(entry.second, nullptr, mu.frame.data(), fw * 4);
+            }
+        }
     }
     auto found = music_display_textures.find(r);
     if (found == music_display_textures.end()) {
@@ -813,7 +1015,9 @@ void App::music_progress(SDL_Renderer* r, int x, int y, int w, int64_t position,
     sunken_track(r, x, y, w, 8, 4);
     const double part = duration > 0 ? std::clamp(double(position) / double(duration), 0.0, 1.0) : 0;
     const int lit = int(std::lround(part * (w - 4)));
-    if (lit > 0) fill_round(r, x + 2, y + 2, std::max(4, lit), 4, 2, theme.at("accent"));
+    if (lit > 0) {
+        fill_round(r, x + 2, y + 2, std::max(4, lit), 4, 2, theme.at("accent"));
+    }
     if (knob) {
         const int cx = x + 2 + lit;
         alpha_round(r, cx - 11, y - 5, 22, 22, 11, shadow_colour(), preferences.dark ? 90 : 40);
@@ -828,12 +1032,18 @@ std::string App::music_format_line() {
     std::string line = now.codec;
     char text[32];
     if (now.sample_rate) {
-        if (now.sample_rate % 1000 == 0) std::snprintf(text, sizeof text, "%u kHz", now.sample_rate / 1000);
-        else std::snprintf(text, sizeof text, "%.1f kHz", double(now.sample_rate) / 1000);
+        if (now.sample_rate % 1000 == 0) {
+            std::snprintf(text, sizeof text, "%u kHz", now.sample_rate / 1000);
+        } else {
+            std::snprintf(text, sizeof text, "%.1f kHz", double(now.sample_rate) / 1000);
+        }
         line += std::string(line.empty() ? "" : "  ·  ") + text;
     }
-    if (now.bits) line += "  ·  " + std::to_string(now.bits) + "-bit";
-    else if (now.bitrate) line += "  ·  " + std::to_string(now.bitrate) + " kbps";
+    if (now.bits) {
+        line += "  ·  " + std::to_string(now.bits) + "-bit";
+    } else if (now.bitrate) {
+        line += "  ·  " + std::to_string(now.bitrate) + " kbps";
+    }
     return line;
 }
 
@@ -847,8 +1057,12 @@ void App::music_shoulders(SDL_Renderer* r, int y) {
         previous = locale.text(music::eq_presets[size_t(at < 0 ? count - 1 : (at + count - 1) % count)].name);
         next = locale.text(music::eq_presets[size_t(at < 0 ? 0 : (at + 1) % count)].name);
     } else if (mu.view == View::Browse) {
-        if (media_sections() && mu.levels.size() <= 1) return media_section_shoulders(r, y);
-        if (mu.levels.size() != 1 || music.library.tracks.empty()) return;
+        if (media_sections() && mu.levels.size() <= 1) {
+            return media_section_shoulders(r, y);
+        }
+        if (mu.levels.size() != 1 || music.library.tracks.empty()) {
+            return;
+        }
         const int n = music_layout::tabs;
         previous = locale.text(music_layout::tab_names[size_t((mu.tab + n - 1) % n)]);
         next = locale.text(music_layout::tab_names[size_t((mu.tab + 1) % n)]);
@@ -865,20 +1079,27 @@ void App::music_shoulders(SDL_Renderer* r, int y) {
             next = title((at + 1) % count);
         }
     }
-    if (!previous.empty()) shoulder_tab(r, y, false, "L", previous);
-    if (!next.empty()) shoulder_tab(r, y, true, "R", next);
+    if (!previous.empty()) {
+        shoulder_tab(r, y, false, "L", previous);
+    }
+    if (!next.empty()) {
+        shoulder_tab(r, y, true, "R", next);
+    }
 }
 
 void App::music_top(SDL_Renderer* r, int y) {
-    if (media_shelf_open()) return media_top(r, y);
+    if (media_shelf_open()) {
+        return media_top(r, y);
+    }
     rect(r, 0, y, 640, 480, "background");
     pattern(r, y + 48, 432);
     status_bar(r, y);
     music_shoulders(r, y);
     const MusicLibrary& library = music.library;
     // Under Media, Music's pages look like Videos and Books: the focused row large over a blur of its cover.
-    if (!music.loaded() && media_sections() && mu.view == MusicUi::View::Browse && !music_level().rows.empty())
+    if (!music.loaded() && media_sections() && mu.view == MusicUi::View::Browse && !music_level().rows.empty()) {
         return music_hero(r, y);
+    }
     if (!music.loaded()) {
         // Nothing playing yet: what there is to play, or how to get music onto the card.
         round_rect(r, 22, y + 82, 596, 320, card_radius + 2, "line");
@@ -899,13 +1120,17 @@ void App::music_top(SDL_Renderer* r, int y) {
                        {"Songs", "Albums", "Artists"},
                        {int(MusicGlyph::Note), int(MusicGlyph::Disc), int(MusicGlyph::Person)}, true);
         }
-        if (!library.tracks.empty()) key_hints(r, 320, y + 446, {{"A", "Play"}, {"X", "Options"}}, 0, 16, 300);
+        if (!library.tracks.empty()) {
+            key_hints(r, 320, y + 446, {{"A", "Play"}, {"X", "Options"}}, 0, 16, 300);
+        }
         return;
     }
     const int track = music.current_track();
     const std::string title = track >= 0 ? library.title(track) : MusicLibrary::stem(music.now.path);
     std::string artist = track >= 0 ? library.artist(track) : std::string();
-    if (artist.empty()) artist = locale.text("Unknown artist");
+    if (artist.empty()) {
+        artist = locale.text("Unknown artist");
+    }
     const std::string album = track >= 0 ? library.album(track) : std::string();
     const std::string art = track >= 0 ? library.tracks[size_t(track)].art : std::string();
     const bool shaping = mu.view == MusicUi::View::Equaliser;
@@ -988,7 +1213,9 @@ void App::music_playing_mark(SDL_Renderer* r, int cx, int cy, Color ink) {
             // The music's own loudness in three parts of the spectrum, over a slow sway so quiet passages still move.
             const float sway = .38f + .14f * std::sin(float(now) / 170 + float(i) * 2.1f);
             float heard = 0;
-            for (int band = i * 20; band < i * 20 + 20; band++) heard = std::max(heard, mu.heard.bands[size_t(band)]);
+            for (int band = i * 20; band < i * 20 + 20; band++) {
+                heard = std::max(heard, mu.heard.bands[size_t(band)]);
+            }
             level = std::clamp(std::max(sway, heard), .2f, 1.f);
         }
         const int tall = std::max(4, int(std::lround(level * 18)));
@@ -1027,11 +1254,16 @@ void App::music_row(SDL_Renderer* r, int x, int top, const MusicRow& row, bool f
     const int text_width = 566 - 62 - 14 - (side_width ? side_width + 12 : 0) - (loved ? 22 : 0);
     raw_label(r, row.title, x + 62, top + 5, 20, playing ? "accent" : "ink", text_width);
     raw_label(r, row.note, x + 62, top + 31, 14, focused ? "accent" : "muted", text_width);
-    if (side_width) raw_label(r, row.side, x + 566 - 14 - side_width, top + 20, 14, "muted", side_width + 4);
-    if (loved)
+    if (side_width) {
+        raw_label(r, row.side, x + 566 - 14 - side_width, top + 20, 14, "muted", side_width + 4);
+    }
+    if (loved) {
         music_glyph(r, MusicGlyph::Heart, x + 566 - 14 - side_width - (side_width ? 12 : 0) - 9, top + 28,
                     preferences.rich_icons ? 16 : 12, accent);
-    if (pressed) alpha_round(r, x, top, 566, row_height, card_radius, accent, 28);
+    }
+    if (pressed) {
+        alpha_round(r, x, top, 566, row_height, card_radius, accent, 28);
+    }
 }
 
 void App::music_list(SDL_Renderer* r, int y, const std::vector<MusicRow>& rows, int focus, int scroll,
@@ -1044,7 +1276,9 @@ void App::music_list(SDL_Renderer* r, int y, const std::vector<MusicRow>& rows, 
               last = std::min(int(rows.size()), first + rows_height / stride + 3);
     for (int i = first; i < last; i++) {
         const int top = y + rows_top + i * stride - scroll - shift;
-        if (top + row_height < y + rows_top || top > y + rows_top + rows_height) continue;
+        if (top + row_height < y + rows_top || top > y + rows_top + rows_height) {
+            continue;
+        }
         const bool pressed = pointer_down && mu.touch == MusicUi::Touch::List && !mu.swiped && mu.touch_row == i;
         music_row(r, 24, top, rows[size_t(i)], mu.focus_visible && i == focus, i == playing_row, pressed);
     }
@@ -1069,7 +1303,9 @@ void App::music_mini(SDL_Renderer* r, int y) {
             const std::string line = locale.text("Looking for music…") + "  " + std::to_string(music.now.scan_done) +
                                      " / " + std::to_string(music.now.scan_total);
             raw_label(r, line, 616 - label_width(line, 16, false), y + 442, 16, "muted", 420);
-        } else if (!music.library.tracks.empty()) key_hints(r, 616, y + 452, {{"X", "Options"}}, 1, 16, 420);
+        } else if (!music.library.tracks.empty()) {
+            key_hints(r, 616, y + 452, {{"X", "Options"}}, 1, 16, 420);
+        }
         return;
     }
     const int top = y + bar_y, track = music.current_track();
@@ -1081,7 +1317,9 @@ void App::music_mini(SDL_Renderer* r, int y) {
     music_art(r, art, {29, top + 5, 44, 44}, 8, MusicGlyph::Note);
     const std::string title = track >= 0 ? music.library.title(track) : MusicLibrary::stem(music.now.path);
     std::string artist = track >= 0 ? music.library.artist(track) : std::string();
-    if (artist.empty()) artist = locale.text("Unknown artist");
+    if (artist.empty()) {
+        artist = locale.text("Unknown artist");
+    }
     raw_label(r, title, 84, top + 5, 18, "ink", 396);
     raw_label(r, artist, 84, top + 29, 14, "muted", 396);
     // Play or pause, and next: round glass buttons.
@@ -1095,7 +1333,9 @@ void App::music_mini(SDL_Renderer* r, int y) {
     if (music.now.duration_ms > 0) {
         const int lit = int(
             std::lround(476.0 * std::clamp(double(music.now.position_ms) / double(music.now.duration_ms), 0.0, 1.0)));
-        if (lit > 2) fill_round(r, 84 - 2, top + bar_height - 5, lit, 3, 1, accent);
+        if (lit > 2) {
+            fill_round(r, 84 - 2, top + bar_height - 5, lit, 3, 1, accent);
+        }
     }
 }
 
@@ -1110,7 +1350,9 @@ void App::music_browse(SDL_Renderer* r, int y) {
     if (pills) {
         media_header(r, y, media_layout::music_rule_y);
         media_tab_pills(r, y);
-    } else music_header(r, y, !named ? "" : root ? "Music" : level.title, root, root ? tabs_left - 96 : 520);
+    } else {
+        music_header(r, y, !named ? "" : root ? "Music" : level.title, root, root ? tabs_left - 96 : 520);
+    }
     if (root && !pills) {
         const int pressed = pointer_down && mu.touch == MusicUi::Touch::Button && mu.touch_button == 1 &&
                                     contact_y < 78 && contact_x >= tabs_left
@@ -1124,20 +1366,25 @@ void App::music_browse(SDL_Renderer* r, int y) {
         const bool nothing = music.library.tracks.empty();
         music_glyph(r, nothing ? MusicGlyph::Note : MusicGlyph::List, 320, y + 190, preferences.rich_icons ? 64 : 60,
                     theme.at("muted"));
-        if (nothing && music.alive && music.now.scanning) centered(r, "Looking for music…", y + 240, 2, "muted");
-        else if (nothing) {
+        if (nothing && music.alive && music.now.scanning) {
+            centered(r, "Looking for music…", y + 240, 2, "muted");
+        } else if (nothing) {
             centered(r, "No music yet", y + 240, 2, "ink");
             centered_wrapped(r, "Put your music in the music folder on the card: with file sharing, or as a USB drive.",
                              y + 280, 16, 480, 3, "muted");
-        } else
+        } else {
             centered(r, level.kind == MusicLevel::Kind::Favourites ? "No favourites yet" : "Nothing here", y + 240, 2,
                      "muted");
+        }
     } else {
         int playing = -1;
-        if (music.loaded())
-            for (size_t i = 0; i < level.rows.size(); i++)
-                if (level.rows[i].kind == MusicRow::Kind::Track && level.rows[i].path == music.now.path)
+        if (music.loaded()) {
+            for (size_t i = 0; i < level.rows.size(); i++) {
+                if (level.rows[i].kind == MusicRow::Kind::Track && level.rows[i].path == music.now.path) {
                     playing = int(i);
+                }
+            }
+        }
         music_list(r, y, level.rows, level.focus, level.scroll, playing);
     }
     music_mini(r, y);
@@ -1167,10 +1414,15 @@ void App::music_queue(SDL_Renderer* r, int y) {
                        music.library.album(track);
             row.side = music_time(music.library.tracks[size_t(track)].info.duration_ms);
             row.art = music.library.tracks[size_t(track)].art;
-        } else row.title = MusicLibrary::stem(row.path);
+        } else {
+            row.title = MusicLibrary::stem(row.path);
+        }
     }
-    if (rows.empty()) centered(r, "The queue is empty", y + 240, 2, "muted");
-    else music_list(r, y, rows, mu.queue_focus, mu.queue_scroll, music.loaded() ? int(music.now.queue_index) : -1);
+    if (rows.empty()) {
+        centered(r, "The queue is empty", y + 240, 2, "muted");
+    } else {
+        music_list(r, y, rows, mu.queue_focus, mu.queue_scroll, music.loaded() ? int(music.now.queue_index) : -1);
+    }
     music_mini(r, y);
 }
 
@@ -1192,7 +1444,9 @@ void App::music_player(SDL_Renderer* r, int y) {
     } else {
         const std::string title = track >= 0 ? library.title(track) : MusicLibrary::stem(path);
         std::string artist = track >= 0 ? library.artist(track) : std::string();
-        if (artist.empty()) artist = locale.text("Unknown artist");
+        if (artist.empty()) {
+            artist = locale.text("Unknown artist");
+        }
         const std::string album = track >= 0 ? library.album(track) : std::string();
         // The cover, which follows a finger sideways: a swipe is the next or the previous song.
         const int ax = art.x + mu.art_shift, fade = 255 - std::min(170, std::abs(mu.art_shift) * 2);
@@ -1252,7 +1506,9 @@ void App::music_player(SDL_Renderer* r, int y) {
         raised_pill(r, x, top, size, size, size / 2, i == 2 ? accent : theme.at(lit ? "focus" : "panel"),
                     pressed ? 1 : 0);
         int glyph = i == 2 ? 32 : i == 1 || i == 3 ? 28 : 22;
-        if (!preferences.rich_icons) glyph = i == 2 ? 36 : 24;
+        if (!preferences.rich_icons) {
+            glyph = i == 2 ? 36 : 24;
+        }
         music_glyph(r, glyphs[size_t(i)], transport_x[size_t(i)] + (i == 2 && !music.playing() ? 2 : 0),
                     y + transport_y + (pressed ? 2 : 0), glyph,
                     i == 2                    ? theme.at("on_accent")
@@ -1301,9 +1557,11 @@ void App::music_equaliser(SDL_Renderer* r, int y) {
               20, on ? "ink" : "muted", 360);
     // The sliders.
     const int middle = (band_top + band_bottom) / 2;
-    for (int level : {band_top, middle, band_bottom})
-        for (int x = band_left; x < band_left + band_pitch * music::eq_bands; x += 8)
+    for (int level : {band_top, middle, band_bottom}) {
+        for (int x = band_left; x < band_left + band_pitch * music::eq_bands; x += 8) {
             tint_rect(r, x, y + level, 4, 1, theme.at("line"));
+        }
+    }
     raw_label(r, "+12", 8, y + band_top - 8, 14, "muted", 30);
     raw_label(r, "0", 20, y + middle - 8, 14, "muted", 30);
     raw_label(r, "-12", 10, y + band_bottom - 8, 14, "muted", 30);
@@ -1316,9 +1574,10 @@ void App::music_equaliser(SDL_Renderer* r, int y) {
             (mu.focus_visible && mu.band == band) || (mu.touch == MusicUi::Touch::Band && mu.touch_row == band);
         sunken_track(r, cx - 4, y + band_top - 4, 8, band_bottom - band_top + 8, 4);
         // Lit from the middle line to the knob.
-        if (ky != y + middle)
+        if (ky != y + middle) {
             fill_round(r, cx - 2, std::min(ky, y + middle), 4, std::abs(ky - (y + middle)), 2,
                        on ? accent : theme.at("muted"));
+        }
         alpha_round(r, cx - 18, ky - 8, 36, 20, 10, shadow_colour(), preferences.dark ? 90 : 40);
         raised_pill(r, cx - 18, ky - 10, 36, 20, 10, theme.at(focused ? "accent" : "panel"), 0, false);
         fill_round(r, cx - 8, ky - 1, 16, 2, 1, theme.at(focused ? "on_accent" : on ? "accent" : "muted"));
@@ -1346,15 +1605,26 @@ void App::music_bottom(SDL_Renderer* r, int y) {
     rect(r, 0, y, 640, 480, "background");
     pattern(r, y, 480, true);
     switch (mu.view) {
-    case MusicUi::View::Player: music_player(r, y); break;
-    case MusicUi::View::Queue: music_queue(r, y); break;
-    case MusicUi::View::Equaliser: music_equaliser(r, y); break;
+    case MusicUi::View::Player:
+        music_player(r, y);
+        break;
+    case MusicUi::View::Queue:
+        music_queue(r, y);
+        break;
+    case MusicUi::View::Equaliser:
+        music_equaliser(r, y);
+        break;
     default:
-        if (media_shelf_open()) media_bottom(r, y);
-        else music_browse(r, y);
+        if (media_shelf_open()) {
+            media_bottom(r, y);
+        } else {
+            music_browse(r, y);
+        }
         break;
     }
-    if (picker_open || picker_closing()) render_picker(r, y);
+    if (picker_open || picker_closing()) {
+        render_picker(r, y);
+    }
 }
 
 // ---- buttons and keys
@@ -1362,7 +1632,9 @@ void App::music_bottom(SDL_Renderer* r, int y) {
 void App::music_set_gain(int band, float gain) {
     std::array<float, music::eq_bands> gains = music.eq_gains();
     gain = std::clamp(std::round(gain), -music::eq_range, music::eq_range);
-    if (gains[size_t(band)] == gain && music.now.eq_on) return;
+    if (gains[size_t(band)] == gain && music.now.eq_on) {
+        return;
+    }
     gains[size_t(band)] = gain;
     // Moving a slider is the listener's own curve, and switches the equaliser on: a slider that does nothing reads
     // as broken.
@@ -1388,15 +1660,20 @@ void App::music_choose_visualiser() {
     std::vector<std::string> options(viz_names.begin(), viz_names.end());
     options.push_back(music.wide ? "Smaller display" : "Larger display");
     show_picker("Visualiser", options, music.visualiser, [this](int choice) {
-        if (choice >= int(VizMode::Count)) music.wide = !music.wide;
-        else music.visualiser = std::clamp(choice, 0, int(VizMode::Count) - 1);
+        if (choice >= int(VizMode::Count)) {
+            music.wide = !music.wide;
+        } else {
+            music.visualiser = std::clamp(choice, 0, int(VizMode::Count) - 1);
+        }
         music.save_settings();
         mu.bottom_changed = dirty = true;
     });
 }
 
 void App::music_toggle_favourite() {
-    if (!music.loaded()) return;
+    if (!music.loaded()) {
+        return;
+    }
     const std::string path = music.now.path;
     music.toggle_favourite(path);
     emit_sound(music.loved(path) ? MenuCue::Favourite : MenuCue::Unfavourite);
@@ -1410,22 +1687,30 @@ void App::music_action(int code) {
     mu.bottom_changed = dirty = true;
     using View = MusicUi::View;
     music_sync_layout();
-    if (media_action(code)) return; // the Videos and Books pages
+    if (media_action(code)) {
+        return; // the Videos and Books pages
+    }
     // On the library's first page under Media, L and R step Media's sections as on Videos and Books, and L2 and
     // R2 Music's own tabs; in the player L2 and R2 shuffle and repeat.
     if ((code == 13 || code == 14 || code == 15 || code == 16) && media_sections() && mu.view == View::Browse &&
         mu.levels.size() <= 1) {
-        if (code == 13 || code == 14) media_step_section(code == 13 ? -1 : 1);
-        else if (mu.levels.size() == 1)
+        if (code == 13 || code == 14) {
+            media_step_section(code == 13 ? -1 : 1);
+        } else if (mu.levels.size() == 1) {
             music_set_tab((mu.tab + (code == 15 ? music_layout::tabs - 1 : 1)) % music_layout::tabs);
+        }
         return;
     }
     // Everywhere: Start plays and pauses, L2 shuffles, R2 repeats, the Anbernic button leaves.
     if (code == 4) {
-        if (music.loaded()) music.send("toggle", now);
+        if (music.loaded()) {
+            music.send("toggle", now);
+        }
         return;
     }
-    if (code == 7) return close_music();
+    if (code == 7) {
+        return close_music();
+    }
     if (code == 15) {
         music.set_shuffle(!music.shuffle, now);
         music_toast(locale.text(music.shuffle ? "Shuffle on" : "Shuffle off"));
@@ -1438,48 +1723,66 @@ void App::music_action(int code) {
         return;
     }
     if (code == 3) {
-        if (!music_back()) close_music();
+        if (!music_back()) {
+            close_music();
+        }
         return;
     }
     switch (mu.view) {
     case View::Browse:
     case View::Queue:
-        if (code == 8 || code == 9) music_move_focus(code == 8 ? -1 : 1);
-        else if (code == 0 || code == 1) music_move_focus(code == 0 ? -5 : 5); // a page at a time
-        else if (code == 2) {
+        if (code == 8 || code == 9) {
+            music_move_focus(code == 8 ? -1 : 1);
+        } else if (code == 0 || code == 1) {
+            music_move_focus(code == 0 ? -5 : 5); // a page at a time
+        } else if (code == 2) {
             mu.focus_visible = true;
             music_activate(music_focus());
         } else if (code == 11) {
             mu.focus_visible = true;
             music_row_options(music_focus());
         } else if (code == 12) {
-            if (music.loaded()) music_show(View::Player);
+            if (music.loaded()) {
+                music_show(View::Player);
+            }
         } else if (code == 13 || code == 14) {
-            if (mu.view == View::Queue) music.send(code == 13 ? "back" : "next", now);
-            else if (mu.levels.size() == 1)
+            if (mu.view == View::Queue) {
+                music.send(code == 13 ? "back" : "next", now);
+            } else if (mu.levels.size() == 1) {
                 music_set_tab((mu.tab + (code == 13 ? music_layout::tabs - 1 : 1)) % music_layout::tabs);
+            }
         }
         break;
     case View::Player:
         if (code == 2) {
-            if (music.loaded()) music.send("toggle", now);
-        } else if (code == 0 || code == 1) music.send(code == 0 ? "seekby -10000" : "seekby 10000", now);
-        else if (code == 13 || code == 14) music.send(code == 13 ? "back" : "next", now);
-        else if (code == 8) {
+            if (music.loaded()) {
+                music.send("toggle", now);
+            }
+        } else if (code == 0 || code == 1) {
+            music.send(code == 0 ? "seekby -10000" : "seekby 10000", now);
+        } else if (code == 13 || code == 14) {
+            music.send(code == 13 ? "back" : "next", now);
+        } else if (code == 8) {
             music.wide = !music.wide;
             music.save_settings();
-        } else if (code == 9) music_show(View::Queue);
-        else if (code == 11) music_show(View::Equaliser);
-        else if (code == 12) music_next_visualiser();
+        } else if (code == 9) {
+            music_show(View::Queue);
+        } else if (code == 11) {
+            music_show(View::Equaliser);
+        } else if (code == 12) {
+            music_next_visualiser();
+        }
         break;
     case View::Equaliser:
         mu.focus_visible = true;
         if (code == 0 || code == 1) {
             mu.band = std::clamp(mu.band + (code == 0 ? -1 : 1), 0, music::eq_bands - 1);
             emit_sound(MenuCue::Navigate, code == 0 ? -1 : 1);
-        } else if (code == 8 || code == 9) music_set_gain(mu.band, music.now.eq_gain[mu.band] + (code == 8 ? 1 : -1));
-        else if (code == 13 || code == 14) music_step_preset(code == 13 ? -1 : 1);
-        else if (code == 2) {
+        } else if (code == 8 || code == 9) {
+            music_set_gain(mu.band, music.now.eq_gain[mu.band] + (code == 8 ? 1 : -1));
+        } else if (code == 13 || code == 14) {
+            music_step_preset(code == 13 ? -1 : 1);
+        } else if (code == 2) {
             music.set_eq(!music.now.eq_on, music.now.eq_preset, music.eq_gains(), now);
             emit_sound(music.now.eq_on ? MenuCue::Enable : MenuCue::Disable);
         } else if (code == 11) {
@@ -1496,36 +1799,57 @@ void App::music_action(int code) {
 int App::music_button_at(int x, int y) {
     using namespace music_layout;
     using View = MusicUi::View;
-    if (x < 84 && y < 78) return 0; // Back, in every header
-    if (const int pill = media_header_button(x, y); pill >= 0) return pill;
+    if (x < 84 && y < 78) {
+        return 0; // Back, in every header
+    }
+    if (const int pill = media_header_button(x, y); pill >= 0) {
+        return pill;
+    }
     const auto round_hit = [&](int cx, int cy, int size) {
         return std::abs(x - cx) <= std::max(24, size / 2 + 4) && std::abs(y - cy) <= std::max(24, size / 2 + 4);
     };
     if (mu.view == View::Browse || mu.view == View::Queue) {
         if (mu.view == View::Browse && !media_sections() && mu.levels.size() == 1 && y < 78 &&
-            x >= 616 - tabs * music_tab_width() && x < 616)
+            x >= 616 - tabs * music_tab_width() && x < 616) {
             return 1;
-        if (!music.loaded()) return y >= 424 && x < 200 ? 0 : -1;
-        if (y >= bar_y - 4)
+        }
+        if (!music.loaded()) {
+            return y >= 424 && x < 200 ? 0 : -1;
+        }
+        if (y >= bar_y - 4) {
             return round_hit(528, bar_y + 27, 44)   ? 11
                    : round_hit(582, bar_y + 27, 44) ? 12
                    : x >= 24 && x < 616             ? 10
                                                     : -1;
+        }
         return -1;
     }
     if (mu.view == View::Player) {
-        for (int i = 0; i < 3; i++)
-            if (y >= 14 && y < 72 && x >= tool_x[size_t(i)] - 4 && x < tool_x[size_t(i)] + back_size + 4) return 20 + i;
-        for (int i = 0; i < 5; i++)
-            if (round_hit(transport_x[size_t(i)], transport_y, transport_size[size_t(i)])) return 30 + i;
-        if (y >= 424) return x < 200 ? 40 : x >= 440 ? 41 : -1;
+        for (int i = 0; i < 3; i++) {
+            if (y >= 14 && y < 72 && x >= tool_x[size_t(i)] - 4 && x < tool_x[size_t(i)] + back_size + 4) {
+                return 20 + i;
+            }
+        }
+        for (int i = 0; i < 5; i++) {
+            if (round_hit(transport_x[size_t(i)], transport_y, transport_size[size_t(i)])) {
+                return 30 + i;
+            }
+        }
+        if (y >= 424) {
+            return x < 200 ? 40 : x >= 440 ? 41 : -1;
+        }
         return -1;
     }
     // The equaliser.
-    if (y >= 20 && y < 72 && x >= 500) return 53; // the switch
-    if (y >= preset.y - 4 && y < preset.y + preset.h + 4 && x >= preset.x && x < preset.x + preset.w)
+    if (y >= 20 && y < 72 && x >= 500) {
+        return 53; // the switch
+    }
+    if (y >= preset.y - 4 && y < preset.y + preset.h + 4 && x >= preset.x && x < preset.x + preset.w) {
         return x < 320 ? 50 : 51;
-    if (y >= 424) return x < 200 ? 0 : x >= 440 ? 52 : -1;
+    }
+    if (y >= 424) {
+        return x < 200 ? 0 : x >= 440 ? 52 : -1;
+    }
     return -1;
 }
 
@@ -1533,49 +1857,86 @@ void App::music_button(int button) {
     const Uint32 now = s.GetTicks();
     using View = MusicUi::View;
     switch (button) {
-    case 0: action(3); break;
-    case 1: music_set_tab((contact_x - (616 - music_layout::tabs * music_tab_width())) / music_tab_width()); break;
+    case 0:
+        action(3);
+        break;
+    case 1:
+        music_set_tab((contact_x - (616 - music_layout::tabs * music_tab_width())) / music_tab_width());
+        break;
     case 60:
     case 61:
     case 62: {
         const auto list = media_section_list();
-        if (button - 60 < int(list.size())) media_set_section(list[size_t(button - 60)]);
+        if (button - 60 < int(list.size())) {
+            media_set_section(list[size_t(button - 60)]);
+        }
         break;
     }
     case 70:
     case 71:
     case 72:
     case 73:
-    case 74: music_set_tab(button - 70); break;
+    case 74:
+        music_set_tab(button - 70);
+        break;
     case 10:
         music_show(View::Player);
         emit_sound(MenuCue::Open);
         break;
-    case 11: music.send("toggle", now); break;
-    case 12: music.send("next", now); break;
-    case 20: music_choose_visualiser(); break;
+    case 11:
+        music.send("toggle", now);
+        break;
+    case 12:
+        music.send("next", now);
+        break;
+    case 20:
+        music_choose_visualiser();
+        break;
     case 21:
         music_show(View::Equaliser);
         emit_sound(MenuCue::Open);
         break;
-    case 22: music_toggle_favourite(); break;
-    case 30: action(15); break;
-    case 31: music.send("prev", now); break;
-    case 32:
-        if (music.loaded()) music.send("toggle", now);
+    case 22:
+        music_toggle_favourite();
         break;
-    case 33: music.send("next", now); break;
-    case 34: action(16); break;
-    case 40: action(3); break;
+    case 30:
+        action(15);
+        break;
+    case 31:
+        music.send("prev", now);
+        break;
+    case 32:
+        if (music.loaded()) {
+            music.send("toggle", now);
+        }
+        break;
+    case 33:
+        music.send("next", now);
+        break;
+    case 34:
+        action(16);
+        break;
+    case 40:
+        action(3);
+        break;
     case 41:
         music_show(View::Queue);
         emit_sound(MenuCue::Open);
         break;
-    case 50: music_step_preset(-1); break;
-    case 51: music_step_preset(1); break;
-    case 52: music_action(11); break;
-    case 53: music_action(2); break;
-    default: break;
+    case 50:
+        music_step_preset(-1);
+        break;
+    case 51:
+        music_step_preset(1);
+        break;
+    case 52:
+        music_action(11);
+        break;
+    case 53:
+        music_action(2);
+        break;
+    default:
+        break;
     }
 }
 
@@ -1599,7 +1960,9 @@ void App::music_press(int x, int y) {
     }
     if (media_shelf_open()) {
         // A poster: a tap opens it, a drag scrolls the shelf with the same flick as the lists.
-        if (y < media_layout::grid_top || y >= media_layout::grid_bottom) return;
+        if (y < media_layout::grid_top || y >= media_layout::grid_bottom) {
+            return;
+        }
         mu.touch = Touch::List;
         mu.touch_row = media_hit(x, y);
         mu.scroll_at_press = music_scroll();
@@ -1607,7 +1970,9 @@ void App::music_press(int x, int y) {
         return;
     }
     if (mu.view == View::Browse || mu.view == View::Queue) {
-        if (y < rows_top || y >= rows_top + rows_height) return;
+        if (y < rows_top || y >= rows_top + rows_height) {
+            return;
+        }
         const int maximum = music_max_scroll();
         if (x >= rail_x - 6 && maximum > 0) {
             // The rail: grab the thumb where it is, or bring its middle under the finger.
@@ -1633,7 +1998,9 @@ void App::music_press(int x, int y) {
             mu.seeking = true;
             music_drag(x, y);
             haptic_detent();
-        } else if (y >= art.y && y < art.y + art.h) mu.touch = Touch::Art; // the cover and the words beside it
+        } else if (y >= art.y && y < art.y + art.h) {
+            mu.touch = Touch::Art; // the cover and the words beside it
+        }
         return;
     }
     if (mu.view == View::Equaliser && y >= band_top - 24 && y < band_bottom + 40 && x >= band_left &&
@@ -1651,9 +2018,12 @@ void App::music_drag(int x, int y) {
     mu.bottom_changed = dirty = true;
     switch (mu.touch) {
     case Touch::List:
-        if (std::abs(y - down_y) > 8) mu.swiped = true;
-        if (mu.swiped && !mu.held)
+        if (std::abs(y - down_y) > 8) {
+            mu.swiped = true;
+        }
+        if (mu.swiped && !mu.held) {
             music_scroll() = mu.motion.drag(now, mu.scroll_at_press - (y - down_y), 0, music_max_scroll());
+        }
         break;
     case Touch::Rail: {
         const int maximum = music_max_scroll(), content = music_rows() * stride - (stride - row_height),
@@ -1669,12 +2039,15 @@ void App::music_drag(int x, int y) {
         break;
     }
     case Touch::Art:
-        if (std::abs(x - down_x) > 10 || mu.art_shift) mu.art_shift = std::clamp(x - down_x, -120, 120);
+        if (std::abs(x - down_x) > 10 || mu.art_shift) {
+            mu.art_shift = std::clamp(x - down_x, -120, 120);
+        }
         break;
     case Touch::Band:
         music_set_gain(mu.touch_row, float(band_y(0) - y) * music::eq_range / (float(band_bottom - band_top) / 2));
         break;
-    default: break;
+    default:
+        break;
     }
 }
 
@@ -1693,10 +2066,13 @@ void App::music_release(int x, int y) {
         }
         break;
     case Touch::List:
-        if (mu.swiped) mu.motion.release(now, 0, music_max_scroll());
-        else {
+        if (mu.swiped) {
+            mu.motion.release(now, 0, music_max_scroll());
+        } else {
             mu.motion.stop();
-            if (!mu.held && mu.touch_row >= 0) music_activate(mu.touch_row);
+            if (!mu.held && mu.touch_row >= 0) {
+                music_activate(mu.touch_row);
+            }
         }
         break;
     case Touch::Seek:
@@ -1709,11 +2085,13 @@ void App::music_release(int x, int y) {
         if (std::abs(mu.art_shift) >= 72) {
             music.send(mu.art_shift < 0 ? "next" : "prev", now);
             haptics.play(static_cast<Haptic>(MenuCue::Confirm));
-        } else if (!mu.art_shift && music.loaded() && x < music_layout::art.x + music_layout::art.w)
+        } else if (!mu.art_shift && music.loaded() && x < music_layout::art.x + music_layout::art.w) {
             music.send("toggle", now); // a tap on the cover
+        }
         mu.art_released_at = now;
         mu.art_released_from = mu.art_shift;
         break;
-    default: break;
+    default:
+        break;
     }
 }

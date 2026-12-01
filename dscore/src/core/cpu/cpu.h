@@ -14,7 +14,15 @@ struct NDS;
 // immediate range. `page_table` points to a separate 16 MiB allocation the
 // JIT keeps pinned in a register (jit_internal.h).
 
-enum class Mode : u8 { USR = 0x10, FIQ = 0x11, IRQ = 0x12, SVC = 0x13, ABT = 0x17, UND = 0x1B, SYS = 0x1F };
+enum class Mode : u8 {
+  USR = 0x10,
+  FIQ = 0x11,
+  IRQ = 0x12,
+  SVC = 0x13,
+  ABT = 0x17,
+  UND = 0x1B,
+  SYS = 0x1F
+};
 
 struct JitHot {
   u32 regs[16]; // r0-r15 home locations; r15 is only valid at sync points
@@ -102,13 +110,23 @@ struct CpuContext {
   void set_cpsr(u32 value);       // full write incl. mode switch
   void restore_cpsr();            // CPSR <- SPSR (exception return)
 
-  enum class Exception : u8 { Reset, Undefined, Swi, PrefetchAbort, DataAbort, Irq, Fiq };
+  enum class Exception : u8 {
+    Reset,
+    Undefined,
+    Swi,
+    PrefetchAbort,
+    DataAbort,
+    Irq,
+    Fiq
+  };
   void raise_exception(Exception e);
   void update_tcm_windows(); // recompute itcm_size/dtcm_base/dtcm_mask from CP15
   void check_irq();          // take a pending IRQ if unmasked
 
   void jump(u32 addr, bool interwork); // `addr` bit 0 selects Thumb when `interwork`
+
   bool thumb() const { return hot.cpsr & 0x20; }
+
   u32 exception_base() const;
 };
 

@@ -186,6 +186,24 @@ class MigrateTests(unittest.TestCase):
         self.assertTrue((self.card / "roms/arcade/sf2.zip").is_file())
         self.assertFalse((self.card / "roms/arcade/notaset.zip").exists())
 
+    def test_easyrpg_games_come_over_as_whole_folders(self):
+        old = self.root / "storage"
+        write(old / ".config/emulationstation/es_settings.cfg", "")
+        write(old / "roms/easyrpg/Yume Nikki/RPG_RT.ldb", b"L" * 8)
+        write(old / "roms/easyrpg/Yume Nikki/Map0001.lmu", b"M" * 8)
+        write(old / "roms/easyrpg/Yume Nikki/CharSet/hero.png", b"P" * 8)  # .png is a game's picture here
+        write(old / "roms/easyrpg/Yume Nikki/Save01.lsd", b"S" * 8)
+        write(old / "roms/easyrpg/Ib.zip", b"Z" * 8)
+        source = migrate.Source(old, "usb", migrate.layout(old))
+        self.assertEqual(sorted(str(g.rel) for g in source.games), ["Ib.zip", "Yume Nikki/RPG_RT.ldb"])
+        self.assertEqual(next(g for g in source.games if g.whole_folder).size, 32)
+        migrate.Plan(source, self.paths).apply(games=True)
+        game = self.card / "roms/easyrpg/Yume Nikki"
+        for name in ("RPG_RT.ldb", "Map0001.lmu", "CharSet/hero.png", "Save01.lsd"):
+            self.assertTrue((game / name).is_file(), name)
+        self.assertTrue((self.card / "roms/easyrpg/Ib.zip").is_file())
+        self.assertFalse((self.card / "roms/easyrpg/Yume Nikki.importing").exists())
+
     def test_import_folder_moves_games_on_this_card(self):
         old = self.banana(self.paths["folder"] / "BANANA")
         plan = migrate.best_plan(self.paths, devices=False)

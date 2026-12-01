@@ -1,0 +1,364 @@
+# UTF-8 source	translation. One entry per line.
+AM	AM
+PM	PM
+in less than a minute	меньше чем через минуту
+in {0} days	через {0} дн.
+in {0} h {1} min	через {0} ч {1} мин
+in {0} min	через {0} мин
+Same time as here	Время как здесь
+{0} h behind	на {0} ч позади
+{0} h ahead	на {0} ч впереди
+Once	Однократно
+Every day	Каждый день
+Weekdays	По будням
+Weekends	По выходным
+Tomorrow	Завтра
+Snoozed for 9 minutes	Отложено на 9 минут
+Eight cities is the most: remove one first	Не больше восьми городов: сначала уберите один
+{0} pinned	{0}: закреплено
+Turn the dial to set a time	Поверните диск, чтобы задать время
+Pause and reset to set a new time	Поставьте на паузу и сбросьте, чтобы задать новое время
+That is 99 laps: reset to start again	Уже 99 кругов: сбросьте, чтобы начать заново
+Rings	Зазвонит
+Twelve alarms is the most: delete one first	Не больше двенадцати будильников: сначала удалите один
+Alarm set	Будильник установлен
+rings	зазвонит
+Alarm deleted	Будильник удалён
+Clock	Часы
+{day} {month} {year}	{day} {month} {year}
+Week {0}	Неделя {0}
+Pages	Страницы
+Sun overhead	Солнце в зените
+N	с. ш.
+S	ю. ш.
+E	в. д.
+W	з. д.
+World clock	Мировое время
+Pin a city from the list below	Закрепите город из списка ниже
+Daylight	День
+Twilight	Сумерки
+Cities	Города
+Region	Регион
+Pin	Закрепить
+Timer	Таймер
+Ends at	Закончится в
+Time's up	Время вышло
+Ready	Готово
+Turn the dial below	Поверните диск внизу
+Turn	Крутить
+Min/Sec	Мин/сек
+Stopwatch	Секундомер
+Lap time	Время круга
+Laps land here	Здесь появятся круги
+Fastest	Лучший
+Slowest	Худший
+Alarms	Будильники
+New alarm	Новый будильник
+Edit alarm	Изменить будильник
+Next alarm	Следующий будильник
+No alarms yet	Будильников пока нет
+All alarms are off	Все будильники выключены
+Snoozed	Отложен
+Leave it on screen: the handheld cannot wake from sleep yet.	Оставьте их на экране: устройство пока не умеет просыпаться.
+Alarms ring only while Clock is open.	Будильники звонят, только пока открыты Часы.
+Repeat	Повтор
+New	Новый
+On/off	Вкл./выкл.
+Alarm	Будильник
+Snooze	Отложить
++1 minute	+1 минута
+Your cities	Ваши города
+Pin a city	Закрепите город
+No alarm set	Будильник не установлен
+Set one on the Alarms page	Установите его на странице «Будильники»
+Timer ends at	Таймер закончится в
+Timer paused	Таймер на паузе
+Stopwatch running	Секундомер идёт
+No cities pinned yet	Закреплённых городов пока нет
+Pick a region and tap + beside a city	Выберите регион и нажмите + рядом с городом
+Pick a region to pin more cities, up to eight	Выберите регион, чтобы закрепить ещё города, до восьми
+Eight cities pinned: tap a check to remove one	Закреплено восемь городов: нажмите галочку, чтобы убрать один
+seconds	секунды
+minutes	минуты
+Running	Идёт
+{0} lap	Кругов: {0}
+{0} laps	Кругов: {0}
+fastest {0}	лучший {0}
+average {0}	в среднем {0}
+Add an alarm, then turn the dial to its time	Добавьте будильник и поверните диск на нужное время
+hours	часы
+Minute	Минута
+Hour	Час
+{0} min	{0} мин
+World	Мир
+Mon	Пн
+Tue	Вт
+Wed	Ср
+Thu	Чт
+Fri	Пт
+Sat	Сб
+Sun	Вс
+Pinned	Мои
+America	Америка
+Oceania	Океания
+Same time	То же время
+Coordinated Universal Time	Всемирное координированное время
+# Countries (zone.tab/iso3166.tab names), from the system locale data
+Afghanistan	Афганистан
+Albania	Албания
+Algeria	Алжир
+Andorra	Андорра
+Angola	Ангола
+Anguilla	Ангилья
+Antarctica	Антарктида
+Antigua & Barbuda	Антигуа и Барбуда
+Argentina	Аргентина
+Armenia	Армения
+Aruba	Аруба
+Australia	Австралия
+Austria	Австрия
+Azerbaijan	Азербайджан
+Bahamas	Багамы
+Bahrain	Бахрейн
+Bangladesh	Бангладеш
+Barbados	Барбадос
+Belarus	Беларусь
+Belgium	Бельгия
+Belize	Белиз
+Benin	Бенин
+Bermuda	Бермудские о-ва
+Bhutan	Бутан
+Bolivia	Боливия
+Bosnia & Herzegovina	Босния и Герцеговина
+Botswana	Ботсвана
+Bouvet Island	о-в Буве
+Brazil	Бразилия
+Britain (UK)	Великобритания
+British Indian Ocean Territory	Архипелаг Чагос
+Brunei	Бруней
+Bulgaria	Болгария
+Burkina Faso	Буркина-Фасо
+Burundi	Бурунди
+Cambodia	Камбоджа
+Cameroon	Камерун
+Canada	Канада
+Cape Verde	Кабо-Верде
+Caribbean NL	Бонэйр, Синт-Эстатиус и Саба
+Cayman Islands	о-ва Кайман
+Central African Rep.	Центрально-Африканская Республика
+Chad	Чад
+Chile	Чили
+China	Китай континентальный
+Christmas Island	о-в Рождества
+Cocos (Keeling) Islands	Кокосовые о-ва
+Colombia	Колумбия
+Comoros	Коморы
+Congo (Dem. Rep.)	Конго - Киншаса
+Congo (Rep.)	Конго - Браззавиль
+Cook Islands	о-ва Кука
+Costa Rica	Коста-Рика
+Croatia	Хорватия
+Cuba	Куба
+Curaçao	Кюрасао
+Cyprus	Кипр
+Czech Republic	Чехия
+Côte d’Ivoire	Кот-д’Ивуар
+Denmark	Дания
+Djibouti	Джибути
+Dominica	Доминика
+Dominican Republic	Доминиканская Республика
+East Timor	Восточный Тимор
+Ecuador	Эквадор
+Egypt	Египет
+El Salvador	Сальвадор
+Equatorial Guinea	Экваториальная Гвинея
+Eritrea	Эритрея
+Estonia	Эстония
+Eswatini (Swaziland)	Эсватини
+Ethiopia	Эфиопия
+Falkland Islands	Фолклендские о-ва
+Faroe Islands	Фарерские о-ва
+Fiji	Фиджи
+Finland	Финляндия
+France	Франция
+French Guiana	Французская Гвиана
+French Polynesia	Французская Полинезия
+French S. Terr.	Французские Южные территории
+Gabon	Габон
+Gambia	Гамбия
+Georgia	Грузия
+Germany	Германия
+Ghana	Гана
+Gibraltar	Гибралтар
+Greece	Греция
+Greenland	Гренландия
+Grenada	Гренада
+Guadeloupe	Гваделупа
+Guam	Гуам
+Guatemala	Гватемала
+Guernsey	Гернси
+Guinea	Гвинея
+Guinea-Bissau	Гвинея-Бисау
+Guyana	Гайана
+Haiti	Гаити
+Heard Island & McDonald Islands	о-ва Херд и Макдональд
+Honduras	Гондурас
+Hong Kong	Гонконг
+Hungary	Венгрия
+Iceland	Исландия
+India	Индия
+Indonesia	Индонезия
+Iran	Иран
+Iraq	Ирак
+Ireland	Ирландия
+Isle of Man	о-в Мэн
+Israel	Израиль
+Italy	Италия
+Jamaica	Ямайка
+Japan	Япония
+Jersey	Джерси
+Jordan	Иордания
+Kazakhstan	Казахстан
+Kenya	Кения
+Kiribati	Кирибати
+Korea (North)	КНДР
+Korea (South)	Республика Корея
+Kuwait	Кувейт
+Kyrgyzstan	Киргизия
+Laos	Лаос
+Latvia	Латвия
+Lebanon	Ливан
+Lesotho	Лесото
+Liberia	Либерия
+Libya	Ливия
+Liechtenstein	Лихтенштейн
+Lithuania	Литва
+Luxembourg	Люксембург
+Macau	Макао
+Madagascar	Мадагаскар
+Malawi	Малави
+Malaysia	Малайзия
+Maldives	Мальдивы
+Mali	Мали
+Malta	Мальта
+Marshall Islands	Маршалловы о-ва
+Martinique	Мартиника
+Mauritania	Мавритания
+Mauritius	Маврикий
+Mayotte	Майотта
+Mexico	Мексика
+Micronesia	Микронезия
+Moldova	Молдова
+Monaco	Монако
+Mongolia	Монголия
+Montenegro	Черногория
+Montserrat	Монтсеррат
+Morocco	Марокко
+Mozambique	Мозамбик
+Myanmar (Burma)	Мьянма (Бирма)
+Namibia	Намибия
+Nauru	Науру
+Nepal	Непал
+Netherlands	Нидерланды
+New Caledonia	Новая Каледония
+New Zealand	Новая Зеландия
+Nicaragua	Никарагуа
+Niger	Нигер
+Nigeria	Нигерия
+Niue	Ниуэ
+Norfolk Island	о-в Норфолк
+North Macedonia	Северная Македония
+Northern Mariana Islands	Северные Марианские о-ва
+Norway	Норвегия
+Oman	Оман
+Pakistan	Пакистан
+Palau	Палау
+Palestine	Палестинские территории
+Panama	Панама
+Papua New Guinea	Папуа — Новая Гвинея
+Paraguay	Парагвай
+Peru	Перу
+Philippines	Филиппины
+Pitcairn	о-ва Питкэрн
+Poland	Польша
+Portugal	Португалия
+Puerto Rico	Пуэрто-Рико
+Qatar	Катар
+Romania	Румыния
+Russia	Россия
+Rwanda	Руанда
+Réunion	Реюньон
+Samoa (American)	Американское Самоа
+Samoa (western)	Самоа
+San Marino	Сан-Марино
+Sao Tome & Principe	Сан-Томе и Принсипи
+Saudi Arabia	Саудовская Аравия
+Senegal	Сенегал
+Serbia	Сербия
+Seychelles	Сейшельские о-ва
+Sierra Leone	Сьерра-Леоне
+Singapore	Сингапур
+Slovakia	Словакия
+Slovenia	Словения
+Solomon Islands	Соломоновы о-ва
+Somalia	Сомали
+South Africa	Южно-Африканская Республика
+South Georgia & the South Sandwich Islands	Южная Георгия и Южные Сандвичевы о-ва
+South Korea	Республика Корея
+South Sudan	Южный Судан
+Spain	Испания
+Sri Lanka	Шри-Ланка
+St Barthelemy	Сен-Бартелеми
+St Helena	о-в Св. Елены
+St Kitts & Nevis	Сент-Китс и Невис
+St Lucia	Сент-Люсия
+St Maarten (Dutch)	Синт-Мартен
+St Martin (French)	Сен-Мартен
+St Pierre & Miquelon	Сен-Пьер и Микелон
+St Vincent	Сент-Винсент и Гренадины
+Sudan	Судан
+Suriname	Суринам
+Svalbard & Jan Mayen	Шпицберген и Ян-Майен
+Sweden	Швеция
+Switzerland	Швейцария
+Syria	Сирия
+Taiwan	Тайвань
+Tajikistan	Таджикистан
+Tanzania	Танзания
+Thailand	Таиланд
+Togo	Того
+Tokelau	Токелау
+Tonga	Тонга
+Trinidad & Tobago	Тринидад и Тобаго
+Tunisia	Тунис
+Turkey	Турция
+Turkmenistan	Туркменистан
+Turks & Caicos Is	Тёркс и Кайкос
+Tuvalu	Тувалу
+US minor outlying islands	Внешние малые о-ва (США)
+Uganda	Уганда
+Ukraine	Украина
+United Arab Emirates	ОАЭ
+United Kingdom	Великобритания
+United States	Соединенные Штаты Америки
+Uruguay	Уругвай
+Uzbekistan	Узбекистан
+Vanuatu	Вануату
+Vatican City	Ватикан
+Venezuela	Венесуэла
+Vietnam	Вьетнам
+Virgin Islands (UK)	Виргинские о-ва (Великобритания)
+Virgin Islands (US)	Виргинские о-ва (США)
+Wallis & Futuna	Уоллис и Футуна
+Western Sahara	Западная Сахара
+Yemen	Йемен
+Zambia	Замбия
+Zimbabwe	Зимбабве
+Åland Islands	Аландские о-ва
+AM/PM	AM/PM
+Laps	Круги
+Missed alarm {0}	Пропущенный будильник {0}
+Nightstand	Прикроватные часы
+Tap to light up	Коснитесь, чтобы подсветить
+Timer ended at {0}	Таймер закончился в {0}
+{month} {day}, {year}	{month} {day}, {year}

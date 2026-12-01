@@ -1,4 +1,80 @@
 # UTF-8 source\ttranslation. One entry per line.	
+and 1 more	and 1 more
+and {0} more	and {0} more
+There are too many copies of {0} already.	There are too many copies of {0} already.
+Not enough room: {0} more is needed.	Not enough room: {0} more is needed.
+A game from {0} is in your library	A game from {0} is in your library
+Games from {0} are in your library	Games from {0} are in your library
+Videos from {0} are in your videos	Videos from {0} are in your videos
+Books from {0} are in your books	Books from {0} are in your books
+{0} wants to send you something	{0} wants to send you something
+Music from {0} is in your music	Music from {0} is in your music
+Everything from {0} has arrived	Everything from {0} has arrived
+Others nearby see you as {0}	Others nearby see you as {0}
+Waiting for {0} to accept	Waiting for {0} to accept
+Making a link with {0}…	Making a link with {0}…
+{0} were there already	{0} were there already
+{0} went out of reach.	{0} went out of reach.
+{0} is busy right now	{0} is busy right now
+{0} wants to send you	{0} wants to send you
+Making a link to {0}…	Making a link to {0}…
+{0} handhelds nearby	{0} handhelds nearby
+{0} stopped sending.	{0} stopped sending.
+{0} did not connect.	{0} did not connect.
+Could not reach {0}.	Could not reach {0}.
+{0} said no thanks.	{0} said no thanks.
+{0} did not answer.	{0} did not answer.
+Sent to {0}	Sent to {0}
+{0} videos	{0} videos
+{0} books	{0} books
+From {0}	From {0}
+Took {0}	Took {0}
+To {0}	To {0}
+Turn it on to send and receive games. No Wi-Fi network needed.	Turn it on to send and receive games. No Wi-Fi network needed.
+Those games are for a system this handheld does not know.	Those games are for a system this handheld does not know.
+Ask your friend to open Beam in their Control Center.	Ask your friend to open Beam in their Control Center.
+The link dropped. Send again to go on from here.	The link dropped. Send again to go on from here.
+The two handhelds could not reach each other.	The two handhelds could not reach each other.
+The Wi-Fi radio is busy with something else.	The Wi-Fi radio is busy with something else.
+The other handheld could not keep the games.	The other handheld could not keep the games.
+Stopped. Send again to go on from here.	Stopped. Send again to go on from here.
+Send games and more to an RG DS nearby	Send games and more to an RG DS nearby
+The other handheld did not connect.	The other handheld did not connect.
+Could not reach the other handheld.	Could not reach the other handheld.
+This handheld has no music folder	This handheld has no music folder
+The Wi-Fi radio did not start.	The Wi-Fi radio did not start.
+Pick something to send first.	Pick something to send first.
+No games in the library yet	No games in the library yet
+Could not read those games.	Could not read those games.
+The card is not keeping up.	The card is not keeping up.
+They already had all of it	They already had all of it
+Bluetooth did not start.	Bluetooth did not start.
+They went out of reach.	They went out of reach.
+They said no thanks.	They said no thanks.
+They did not answer.	They did not answer.
+Beam did not start.	Beam did not start.
+1 was there already	1 was there already
+About a minute left	About a minute left
+A few seconds left	A few seconds left
+Pick what to send	Pick what to send
+That did not work	That did not work
+Nothing to send.	Nothing to send.
+Took a moment	Took a moment
+Beam is off	Beam is off
+Right here	Right here
+No thanks	No thanks
+Waiting…	Waiting…
+Looking…	Looking…
+Stopped	Stopped
+1 album	1 album
+1 video	1 video
+Accept	Accept
+1 game	1 game
+1 book	1 book
+1 song	1 song
+Beam	Beam
+Busy	Busy
+OK	OK
 1 day	1 day
 1 person nearby	1 person nearby
 1 player	1 player
@@ -489,6 +565,7 @@ Health	Health
 Heart containers	Heart containers
 Heart pieces	Heart pieces
 Hearts	Hearts
+Magic	Magic
 High contrast	High contrast
 History starts with your next game	History starts with your next game
 Hold	Hold
@@ -849,6 +926,9 @@ ROUNDED FONT UNAVAILABLE	ROUNDED FONT UNAVAILABLE
 Route	Route
 Rumble Pak games on DS, rumble cartridges on Game Boy and Game Boy Advance.	Rumble Pak games on DS, rumble cartridges on Game Boy and Game Boy Advance.
 Rumble strength	Rumble strength
+Button presses	Button presses
+Buttons and touch both tap back. Turn this off to feel touch only.	Buttons and touch both tap back. Turn this off to feel touch only.
+Only touch taps back. Buttons, the stick and the D-pad stay still.	Only touch taps back. Buttons, the stick and the D-pad stay still.
 Rupees	Rupees
 Sa	Sa
 Save	Save
@@ -1245,14 +1325,14 @@ zFast + NDS Color	zFast + NDS Color
 {0} days ago	{0} days ago
 {0} found. Choose Done to go to your library.	{0} found. Choose Done to go to your library.
 {0} frames	{0} frames
+{0} matching game	{0} matching game
 {0} game	{0} game
+{0} matching games	{0} matching games
 {0} games	{0} games
 {0} joined	{0} joined
 {0} left	{0} left
 {0} match	{0} match
 {0} matches	{0} matches
-{0} matching game	{0} matching game
-{0} matching games	{0} matching games
 {0} people nearby	{0} people nearby
 {0} players	{0} players
 {0} settings	{0} settings
@@ -1605,11 +1685,11 @@ Search cheats	Search cheats
 Type a cheat name…	Type a cheat name…
 {0} cheat on	{0} cheat on
 {0} cheats on	{0} cheats on
+{0} matching cheat	{0} matching cheat
 {0} cheat	{0} cheat
+{0} matching cheats	{0} matching cheats
 {0} cheats	{0} cheats
 {0} on	{0} on
-{0} matching cheat	{0} matching cheat
-{0} matching cheats	{0} matching cheats
 Press a button or direction. Anbernic / Escape cancels.	Press a button or direction. Anbernic / Escape cancels.
 More…	More…
 Reading your library…	Reading your library…
@@ -1662,7 +1742,9 @@ RetroAchievements	RetroAchievements
 Account	Account
 RetroAchievements account	RetroAchievements account
 Achievements	Achievements
+{0} more achievements	{0} more achievements
 {0} achievements	{0} achievements
+{0} resume points	{0} resume points
 {0} points	{0} points
 1 point	1 point
 Unlocked {0}	Unlocked {0}
@@ -1867,7 +1949,6 @@ Keep the handheld on until this is done.	Keep the handheld on until this is done
 {0} save	{0} save
 {0} saves	{0} saves
 {0} resume point	{0} resume point
-{0} resume points	{0} resume points
 {0} hours of play time	{0} hours of play time
 {0} favourite	{0} favourite
 {0} favourites	{0} favourites
@@ -1886,18 +1967,7 @@ Not now	Not now
 Something could not be read or written. The old card was only read: try again.	Something could not be read or written. The old card was only read: try again.
 Coming from the stock system?	Coming from the stock system?
 Your saves can come with you.	Your saves can come with you.
-Snake	Snake
-Press A or a direction to start	Press A or a direction to start
-Press A to carry on	Press A to carry on
-You win!	You win!
-New best!	New best!
-Game over	Game over
 Best	Best
-Play again	Play again
-With walls	With walls
-Classic screen	Classic screen
-Walls	Walls
-Swipe on either screen to steer	Swipe on either screen to steer
 Slower	Slower
 Faster	Faster
 Pause	Pause
@@ -1916,7 +1986,6 @@ Played for {0}	Played for {0}
 {0} photos	{0} photos
 First time playing	First time playing
 First time since {0}	First time since {0}
-{0} more achievements	{0} more achievements
 Earlier today	Earlier today
 Where you left off	Where you left off
 Away for {0}	Away for {0}
@@ -2032,6 +2101,7 @@ Text	Text
 Save data	Save data
 File	File
 {0} file	{0} file
+{0} GB free	{0} GB free
 {0} free	{0} free
 Sort by	Sort by
 Could not open it	Could not open it
@@ -2164,3 +2234,90 @@ on Home	on Home
 Someone is in PictoChat Room {0}	Someone is in PictoChat Room {0}
 1 friend here	1 friend here
 {0} friends here	{0} friends here
+A short buzz for buttons and taps.	A short buzz for buttons and taps.
+Details	Details
+Everything else, in Settings.	Everything else, in Settings.
+Friends' handhelds on the same Wi-Fi see you here.	Friends' handhelds on the same Wi-Fi see you here.
+How bright both screens are.	How bright both screens are.
+Menu sounds and menu music.	Menu sounds and menu music.
+Reach the card's files from a computer on this Wi-Fi.	Reach the card's files from a computer on this Wi-Fi.
+Save both screens to the Album.	Save both screens to the Album.
+Silence every sound at once.	Silence every sound at once.
+Switch between the light and the dark look.	Switch between the light and the dark look.
+Tap the speaker to mute.	Tap the speaker to mute.
+Turn Wi-Fi and Bluetooth off together.	Turn Wi-Fi and Bluetooth off together.
+What is playing. Tap the card to open Music.	What is playing. Tap the card to open Music.
+Looking for another RG DS on this Wi-Fi…	Looking for another RG DS on this Wi-Fi…
+Join a Wi-Fi network first: both handhelds need to be on the same one.	Join a Wi-Fi network first: both handhelds need to be on the same one.
+{0} wants to be friends	{0} wants to be friends
+Befriend	Befriend
+Yes, both show {0}	Yes, both show {0}
+{0} needs to say yes too	{0} needs to say yes too
+No other RG DS has answered yet. It needs to be awake, on the same Wi-Fi, with Nearby on: press Befriend there too.	No other RG DS has answered yet. It needs to be awake, on the same Wi-Fi, with Nearby on: press Befriend there too.
+More than one handheld is befriending at once. Try again with just the two of you.	More than one handheld is befriending at once. Try again with just the two of you.
+The other handheld did not say yes in time.	The other handheld did not say yes in time.
+No other RG DS answered. It needs to be awake, on the same Wi-Fi, with Nearby on.	No other RG DS answered. It needs to be awake, on the same Wi-Fi, with Nearby on.
+Turn on and befriend	Turn on and befriend
+No friends nearby	No friends nearby
+Apps	Apps
+Remove app	Remove app
+Remove this app? What it saved stays.	Remove this app? What it saved stays.
+Visible to everyone	Visible to everyone
+Visible to friends	Visible to friends
+Not on Wi-Fi	Not on Wi-Fi
+Both screens show {0}	Both screens show {0}
+Nearby is off	Nearby is off
+Turn it on to see friends and befriend handhelds on the same Wi-Fi.	Turn it on to see friends and befriend handhelds on the same Wi-Fi.
+Join the same Wi-Fi network as the other handheld.	Join the same Wi-Fi network as the other handheld.
+Looking for handhelds nearby…	Looking for handhelds nearby…
+The other RG DS needs to be awake, on this Wi-Fi, with Nearby on.	The other RG DS needs to be awake, on this Wi-Fi, with Nearby on.
+Waiting for a yes	Waiting for a yes
+Said not now	Said not now
+Not friends yet	Not friends yet
+Ask again	Ask again
+{0} said not now	{0} said not now
+{0} did not answer	{0} did not answer
+{0} has not answered yet	{0} has not answered yet
+{0} wants to be friends. Open Nearby in the Control Center to answer.	{0} wants to be friends. Open Nearby in the Control Centre to answer.
+See friends and befriend handhelds on the same Wi-Fi.	See friends and befriend handhelds on the same Wi-Fi.
+Befriend another RG DS: open Nearby in the Control Center and pick it from the list.	Befriend another RG DS: open Nearby in the Control Centre and pick it from the list.
+Same as menu	Same as menu
+Games with their own DS language keep it.	Games with their own DS language keep it.
+{0} is a different version here	{0} is a different version here
+{0} is not in your library	{0} is not in your library
+Joining {0}…	Joining {0}…
+Join {0}	Join {0}
+Store	Store
+Featured	Featured
+Create	Create
+Watch & listen	Watch & listen
+Look	Look
+Installed	Installed
+Update all	Update all
+Uses the internet	Uses the internet
+From the author's GitHub	From the author's GitHub
+1 update waiting	1 update waiting
+{0} updates waiting	{0} updates waiting
+Apps made for both screens	Apps made for both screens
+The store needs the internet the first time	The store needs the internet the first time
+Connect to Wi-Fi, then open the Store again.	Connect to Wi-Fi, then open the Store again.
+The store list could not be verified	The store list could not be verified
+Nothing is installed from it until it can be checked again.	Nothing is installed from it until it can be checked again.
+Nothing here yet	Nothing here yet
+New apps arrive with the store's list.	New apps arrive with the store's list.
+The store did not open	The store did not open
+Sections	Sections
+Remove this app?	Remove this app?
+Remove data too	Remove data too
+The app is not on the Apps shelf yet.	The app is not on the Apps shelf yet.
+The Sound toy is on the Apps shelf now	The Sound toy is on the Apps shelf now
+{0} is on your Apps shelf.	{0} is on your Apps shelf.
+The app list is not available. Check Wi-Fi and try again.	The app list is not available. Check Wi-Fi and try again.
+The app list could not be verified. Try again later.	The app list could not be verified. Try again later.
+Play together	Play together
+{0} wants to play	{0} wants to play
+Play with {0}	Play with {0}
+{0} said yes	{0} said yes
+{0} needs the game first	{0} needs the game first
+No DS games to play	No DS games to play
+{0} wants to play. Open Nearby in the Control Center.	{0} wants to play. Open Nearby in the Control Centre.

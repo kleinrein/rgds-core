@@ -8,7 +8,9 @@
 // Members of App in main.cpp; included once, right after the class.
 
 void App::port_poll(Uint32 now) {
-    if (now - port_poll_at < 50) return;
+    if (now - port_poll_at < 50) {
+        return;
+    }
     port_poll_at = now;
     auto state = fields(o.data / "session/port-menu.state");
     if (!state["token"].empty() && state["token"] != port_state_token) {
@@ -16,7 +18,9 @@ void App::port_poll(Uint32 now) {
         const bool idle = state["state"] != "menu";
         if (!idle && port_idle) {
             port_idle = false;
-            if (port_touch_phase == 2) port_pointer.button(0, false); // a drag the menu cut short
+            if (port_touch_phase == 2) {
+                port_pointer.button(0, false); // a drag the menu cut short
+            }
             port_release_click();
             port_touch_phase = 0;
             settings.page = Page::QuickMenu;
@@ -35,9 +39,13 @@ void App::port_poll(Uint32 now) {
             menu_status["message"].clear();
             emit_sound(MenuCue::Open);
             dirty = true;
-        } else if (idle && !port_idle) port_go_idle();
+        } else if (idle && !port_idle) {
+            port_go_idle();
+        }
     }
-    if (!port_idle) return;
+    if (!port_idle) {
+        return;
+    }
     auto progress = fields(o.data / "session/port-status.ini");
     if (progress != port_status) {
         port_status = std::move(progress);
@@ -95,29 +103,43 @@ void App::port_companion(SDL_Renderer* r, int y) {
         if (percent >= 0) {
             round_rect(r, 52, y + 256, 536, 16, 8, "slot");
             const int fill = std::clamp(percent, 0, 100) * 536 / 100;
-            if (fill > 0) fill_round(r, 52, y + 256, std::max(fill, 16), 16, 8, theme.at("accent"));
+            if (fill > 0) {
+                fill_round(r, 52, y + 256, std::max(fill, 16), 16, 8, theme.at("accent"));
+            }
         }
-        if (!port_status["detail"].empty()) raw_wrapped(r, port_status["detail"], 52, y + 278, 14, 536, 1);
+        if (!port_status["detail"].empty()) {
+            raw_wrapped(r, port_status["detail"], 52, y + 278, 14, 536, 1);
+        }
     } else if (port_volume_at) {
         settings_card(r, 188, y + 196, 264, 76);
         ui_icon(r, SettingsIcon::Volume, 228, y + 234, 28, "accent");
         label(r, "Volume", 256, y + 210, 16, "muted", 120);
         raw_label(r, std::to_string(std::clamp(port_volume, 0, 100)) + "%", 256, y + 230, 24, "ink", 160);
     }
-    if (port_manager()) key_hints(r, 320, y + 430, {{"Home", "Close PortMaster"}}, 0);
-    else key_hints(r, 320, y + 430, {{"Home", "Game menu"}, {"Select Start", "Quit"}}, 0);
+    if (port_manager()) {
+        key_hints(r, 320, y + 430, {{"Home", "Close PortMaster"}}, 0);
+    } else {
+        key_hints(r, 320, y + 430, {{"Home", "Game menu"}, {"Select Start", "Quit"}}, 0);
+    }
 }
 
 // The info screen's places (640 x 480), as RG DS Play lays them out (Dock::box).
 SDL_Rect App::port_box(PortItem item) {
     switch (item) {
-    case PortItem::GameMenu: return {24, 140, 189, 112};
-    case PortItem::Switcher: return {225, 140, 189, 112};
-    case PortItem::Home: return {427, 140, 189, 112};
-    case PortItem::Bright: return {24, 264, 592, 88};
-    case PortItem::Touch: return {24, 364, 290, 72};
-    case PortItem::Off: return {326, 364, 290, 72};
-    default: return {};
+    case PortItem::GameMenu:
+        return {24, 140, 189, 112};
+    case PortItem::Switcher:
+        return {225, 140, 189, 112};
+    case PortItem::Home:
+        return {427, 140, 189, 112};
+    case PortItem::Bright:
+        return {24, 264, 592, 88};
+    case PortItem::Touch:
+        return {24, 364, 290, 72};
+    case PortItem::Off:
+        return {326, 364, 290, 72};
+    default:
+        return {};
     }
 }
 
@@ -125,7 +147,9 @@ SDL_Rect App::port_box(PortItem item) {
 int App::port_shown_brightness(Uint32 now) const {
     const int chosen = std::clamp(port_bright, 10, 100), rest = std::max(10, chosen * 35 / 100);
     const Uint32 idle = now - port_touched_at;
-    if (idle < 15000) return chosen;
+    if (idle < 15000) {
+        return chosen;
+    }
     const double t = preferences.animations ? std::min(1.0, (idle - 15000) / 1500.0) : 1.0;
     return int(std::lround(chosen + (rest - chosen) * t));
 }
@@ -141,10 +165,13 @@ void App::port_info_tick(Uint32 now) {
         auto kept = fields(o.player / "emulators/rgds-play/second-screen.ini");
         port_bright = kept["brightness"].empty() ? 100 : std::clamp(std::atoi(kept["brightness"].c_str()), 10, 100);
         port_began = port_touched_at = now;
-        if (!model.games.empty() && fields(folder_for_game(model.games[0]) / "touch.ini")["touch"] == "1")
+        if (!model.games.empty() && fields(folder_for_game(model.games[0]) / "touch.ini")["touch"] == "1") {
             port_set_touch_mode(true, false);
+        }
     }
-    if (!port_info_shown()) return;
+    if (!port_info_shown()) {
+        return;
+    }
     if (port_touch_mode) {
         port_touch_tick(now);
         return;
@@ -195,21 +222,26 @@ void App::port_touch(const TouchPoint& point, Uint32 now) {
         return;
     }
     const bool faded = now - port_touched_at >= 15000;
-    if (point.kind == 0 || point.kind == 2) port_touched_at = now;
+    if (point.kind == 0 || point.kind == 2) {
+        port_touched_at = now;
+    }
     if (point.kind == 3) {
         port_held = PortItem::None;
         port_dragging = false;
         return;
     }
     if (point.kind == 0) {
-        if (faded) return; // the first touch on a dimmed screen only wakes it
-        for (PortItem item : {PortItem::GameMenu, PortItem::Switcher, PortItem::Home, PortItem::Touch, PortItem::Off})
+        if (faded) {
+            return; // the first touch on a dimmed screen only wakes it
+        }
+        for (PortItem item : {PortItem::GameMenu, PortItem::Switcher, PortItem::Home, PortItem::Touch, PortItem::Off}) {
             if (inside(item)) {
                 port_held = item;
                 port_held_at = now;
                 port_fired = false;
                 return;
             }
+        }
         port_dragging = inside(PortItem::Bright);
     }
     if (port_dragging && (point.kind == 0 || point.kind == 1)) {
@@ -223,15 +255,22 @@ void App::port_touch(const TouchPoint& point, Uint32 now) {
         port_touched_at = now;
         return;
     }
-    if (port_held != PortItem::None && point.kind == 1 && !inside(port_held)) port_held = PortItem::None; // slid off
+    if (port_held != PortItem::None && point.kind == 1 && !inside(port_held)) {
+        port_held = PortItem::None; // slid off
+    }
     if (point.kind == 2) {
-        if (port_held == PortItem::GameMenu && inside(PortItem::GameMenu)) port_trigger(".game-menu");
-        else if (port_held == PortItem::Switcher && inside(PortItem::Switcher)) port_trigger(".menu");
-        else if (port_held == PortItem::Home && !port_fired) {
+        if (port_held == PortItem::GameMenu && inside(PortItem::GameMenu)) {
+            port_trigger(".game-menu");
+        } else if (port_held == PortItem::Switcher && inside(PortItem::Switcher)) {
+            port_trigger(".menu");
+        } else if (port_held == PortItem::Home && !port_fired) {
             port_note = "Hold to return home"; // a tap is not enough
             port_note_at = now;
-        } else if (port_held == PortItem::Off && inside(PortItem::Off)) port_off = true;
-        else if (port_held == PortItem::Touch && inside(PortItem::Touch)) port_set_touch_mode(true);
+        } else if (port_held == PortItem::Off && inside(PortItem::Off)) {
+            port_off = true;
+        } else if (port_held == PortItem::Touch && inside(PortItem::Touch)) {
+            port_set_touch_mode(true);
+        }
         port_held = PortItem::None;
         port_dragging = false;
     }
@@ -244,7 +283,9 @@ void App::port_set_touch_mode(bool on, bool remember) {
         port_note_at = s.GetTicks();
         return;
     }
-    if (!on && port_touch_phase == 2) port_pointer.button(0, false);
+    if (!on && port_touch_phase == 2) {
+        port_pointer.button(0, false);
+    }
     if (!on) {
         port_release_click();
         // Removing the device takes the pointer away from the seat, so Weston stops drawing its cursor.
@@ -311,8 +352,11 @@ void App::port_touch_pointer(const TouchPoint& point, Uint32 now) {
             port_touch_phase = 2;
         }
     } else if (point.kind == 2 || point.kind == 3) {
-        if (port_touch_phase == 1 && point.kind == 2) port_click(0, now);
-        else if (port_touch_phase == 2) port_pointer.button(0, false);
+        if (port_touch_phase == 1 && point.kind == 2) {
+            port_click(0, now);
+        } else if (port_touch_phase == 2) {
+            port_pointer.button(0, false);
+        }
         port_touch_phase = 0;
     }
 }
@@ -326,26 +370,39 @@ void App::port_click(int button, Uint32 now) {
 }
 
 void App::port_release_click() {
-    if (!port_release_at) return;
+    if (!port_release_at) {
+        return;
+    }
     port_pointer.button(port_release_button, false);
     port_release_at = 0;
 }
 
 void App::port_touch_tick(Uint32 now) {
-    if (port_release_at && int32_t(now - port_release_at) >= 0) port_release_click();
-    else if (port_release_at) dirty = true; // keeps the loop turning until the release is sent
+    if (port_release_at && int32_t(now - port_release_at) >= 0) {
+        port_release_click();
+    } else if (port_release_at) {
+        dirty = true; // keeps the loop turning until the release is sent
+    }
     if (port_touch_phase == 1 && now - port_touch_down_at >= 600) {
         port_click(1, now);
         port_touch_phase = 3;
         dirty = true;
     }
     if (port_exit_held) {
-        if (now - port_exit_at >= 1000) port_set_touch_mode(false);
+        if (now - port_exit_at >= 1000) {
+            port_set_touch_mode(false);
+        }
         dirty = true;
     }
-    if (!port_note.empty() && now - port_note_at < 1900) dirty = true;
-    if (now - port_mirror_at >= 80 && !port_mirror.failed) dirty = true; // the next mirror frame
-    if (now - port_touch_since < 4200) dirty = true;                     // the hint fades after a while
+    if (!port_note.empty() && now - port_note_at < 1900) {
+        dirty = true;
+    }
+    if (now - port_mirror_at >= 80 && !port_mirror.failed) {
+        dirty = true; // the next mirror frame
+    }
+    if (now - port_touch_since < 4200) {
+        dirty = true; // the hint fades after a while
+    }
 }
 
 void App::port_touch_pad(SDL_Renderer* r, int y) {
@@ -358,7 +415,9 @@ void App::port_touch_pad(SDL_Renderer* r, int y) {
         if (port_mirror.open() && port_mirror.grab()) {
             if (!port_mirror_texture || port_mirror_renderer != r || port_mirror_w != port_mirror.width ||
                 port_mirror_h != port_mirror.height) {
-                if (port_mirror_texture) s.DestroyTexture(port_mirror_texture);
+                if (port_mirror_texture) {
+                    s.DestroyTexture(port_mirror_texture);
+                }
                 port_mirror_texture =
                     s.CreateTexture(r, port_mirror.bgr ? SDL_PIXELFORMAT_BGR888 : SDL_PIXELFORMAT_RGB888,
                                     SDL_TEXTUREACCESS_STREAMING, port_mirror.width, port_mirror.height);
@@ -366,11 +425,14 @@ void App::port_touch_pad(SDL_Renderer* r, int y) {
                 port_mirror_w = port_mirror.width;
                 port_mirror_h = port_mirror.height;
             }
-            if (port_mirror_texture)
+            if (port_mirror_texture) {
                 port_mirror_shown =
                     s.UpdateTexture(port_mirror_texture, nullptr, port_mirror.pixels.data(), port_mirror_w * 4) == 0;
+            }
         }
-    } else port_mirror_shown = port_mirror_texture && !port_mirror.failed;
+    } else {
+        port_mirror_shown = port_mirror_texture && !port_mirror.failed;
+    }
     if (port_mirror_shown) {
         SDL_Rect whole{0, y, 640, 480};
         s.SetTextureColorMod(port_mirror_texture, 150, 150, 150);
@@ -379,8 +441,12 @@ void App::port_touch_pad(SDL_Renderer* r, int y) {
     // A faint grid, so a finger finds its place on the picture above.
     s.SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
     s.SetRenderDrawColor(r, 255, 255, 255, 22);
-    for (int x = 80; x < 640; x += 80) s.RenderDrawLine(r, x, y, x, y + 479);
-    for (int row = 80; row < 480; row += 80) s.RenderDrawLine(r, 0, y + row, 639, y + row);
+    for (int x = 80; x < 640; x += 80) {
+        s.RenderDrawLine(r, x, y, x, y + 479);
+    }
+    for (int row = 80; row < 480; row += 80) {
+        s.RenderDrawLine(r, 0, y + row, 639, y + row);
+    }
     if (port_touch_phase == 0 && (!port_mirror_shown || now - port_touch_since < 4000)) {
         for (int i = 0; i < 2; i++) {
             const std::string line = locale.text(i == 0 ? "Touch here to point and click on the top screen."
@@ -393,7 +459,9 @@ void App::port_touch_pad(SDL_Renderer* r, int y) {
         // The finger: an accent ring, filled while the left button is held.
         const int cx = port_touch_x, cy = y + port_touch_y;
         fill_round(r, cx - 18, cy - 18, 36, 36, 18, theme.at("accent"));
-        if (port_touch_phase != 2) fill_round(r, cx - 13, cy - 13, 26, 26, 13, {14, 16, 22});
+        if (port_touch_phase != 2) {
+            fill_round(r, cx - 13, cy - 13, 26, 26, 13, {14, 16, 22});
+        }
     }
     const SDL_Rect exit = port_exit_box();
     const int ex = exit.x, ey = y + exit.y;
@@ -461,10 +529,11 @@ void App::port_info(SDL_Renderer* r, int y) {
             color(r, "accent");
             for (int i = 0; i < int(72 * done); i++) {
                 const double a = -1.5707963 + i * 6.2831853 / 72, e = a + 6.2831853 / 72;
-                for (int radius = 27; radius <= 30; radius++)
+                for (int radius = 27; radius <= 30; radius++) {
                     s.RenderDrawLine(
                         r, cx + int(std::lround(std::cos(a) * radius)), cy + int(std::lround(std::sin(a) * radius)),
                         cx + int(std::lround(std::cos(e) * radius)), cy + int(std::lround(std::sin(e) * radius)));
+                }
             }
         }
         const int lw = std::min(label_width(locale.text(name), 24, false), b.w - 12);
@@ -481,7 +550,9 @@ void App::port_info(SDL_Renderer* r, int y) {
     label(r, "Brightness", left, y + br.y + 14, 16, "muted", 300);
     const int chosen = std::clamp(port_bright, 10, 100), knob = left + int(std::lround(track * (chosen - 10) / 90.0));
     round_rect(r, left, ty - 7, track, 14, 7, "slot");
-    if (knob > left) fill_round(r, left, ty - 7, std::max(14, knob - left), 14, 7, theme.at("accent"));
+    if (knob > left) {
+        fill_round(r, left, ty - 7, std::max(14, knob - left), 14, 7, theme.at("accent"));
+    }
     round_rect(r, knob - 14, ty - 12, 28, 28, 14, "slot");
     round_rect(r, knob - 14, ty - 14, 28, 28, 14, port_dragging ? "focus" : "panel");
     const std::string pct = std::to_string(chosen) + "%";
@@ -500,8 +571,11 @@ void App::port_info(SDL_Renderer* r, int y) {
     half(PortItem::Off, SettingsIcon::Sleep, "Turn off screen");
     // A note near the bottom, over everything: the volume as it changes, or what a tap did.
     std::string note;
-    if (port_volume_at) note = locale.text("Volume") + " " + std::to_string(std::clamp(port_volume, 0, 100)) + "%";
-    else if (!port_note.empty() && now - port_note_at < 1800) note = locale.text(port_note);
+    if (port_volume_at) {
+        note = locale.text("Volume") + " " + std::to_string(std::clamp(port_volume, 0, 100)) + "%";
+    } else if (!port_note.empty() && now - port_note_at < 1800) {
+        note = locale.text(port_note);
+    }
     if (!note.empty()) {
         const int w = label_width(note, 20, false) + 40, h = 44, x = (640 - w) / 2, top = y + 480 - 24 - h - 2;
         round_rect(r, x, top, w, h, h / 2, "ink");
@@ -530,24 +604,37 @@ void App::port_manager_menu(SDL_Renderer* r, int y) {
         label(r, names[i], 112, row + 16, 24, busy ? "muted" : "ink", 420);
         label(r, notes[i], 112, row + 50, 16, "muted", 420);
         const std::string key = i == 0 ? "B" : "A";
-        if (settings.focus == i || i == 0) key_badge(r, 612 - 18 - key_badge_width(key), row + 42, key, !busy);
+        if (settings.focus == i || i == 0) {
+            key_badge(r, 612 - 18 - key_badge_width(key), row + 42, key, !busy);
+        }
     }
-    if (busy && !menu_status["message"].empty()) wrapped(r, menu_status["message"], 30, y + 360, 18, 580, 2);
+    if (busy && !menu_status["message"].empty()) {
+        wrapped(r, menu_status["message"], 30, y + 360, 18, 580, 2);
+    }
 }
 
 void App::port_manager_action(int code) {
-    if (menu_status["state"] == "busy") return;
-    if (code == 3 || code == 7) menu_request("resume");
-    else if (code == 8 || code == 9) settings.focus = code == 8 ? 0 : 1;
-    else if (code == 2 || code == 4) menu_request(settings.focus == 0 ? "resume" : "quit");
+    if (menu_status["state"] == "busy") {
+        return;
+    }
+    if (code == 3 || code == 7) {
+        menu_request("resume");
+    } else if (code == 8 || code == 9) {
+        settings.focus = code == 8 ? 0 : 1;
+    } else if (code == 2 || code == 4) {
+        menu_request(settings.focus == 0 ? "resume" : "quit");
+    }
     dirty = true;
 }
 
 void App::port_manager_touch(int x, int y) {
-    if (x < 28 || x > 612) return;
-    for (int i = 0; i < 2; i++)
+    if (x < 28 || x > 612) {
+        return;
+    }
+    for (int i = 0; i < 2; i++) {
         if (y >= 132 + i * 104 && y < 216 + i * 104) {
             settings.focus = i;
             port_manager_action(2);
         }
+    }
 }

@@ -35,6 +35,9 @@ music folder (`--music`, the music player's; `/data/music` on RG DS OS) under th
 by song: songs already there at the same size are skipped, so half an album gets only what it lacks. The music
 player reads its folder again (`rescan`) when the songs are in.
 
+Videos and books: the media app's folders (`/data/videos`, `/data/books`; `--videos`/`--books`, from the launcher's
+`media_roots()`), the same way as music.
+
 Where it lands: the receiver's games folder for the system (`/data/roms/<system>`, Game Gear and SG-1000 in `sms`),
 under the same folders it had on the sender. A game already there at the same size is skipped. A name taken by a
 different file gets a number (`Zelda (2).gba`): nothing is ever overwritten. The pictures go to
@@ -71,15 +74,31 @@ the bottleneck. A dropped link keeps the part copy in `beam/incoming/`; sending 
   waits or games move.
 - **People**: everyone nearby with their DS colour, model and "Right here" when the signal says they are next to you.
   Nobody yet: a slow ripple around your own badge and "Ask your friend to open Beam in their Control Center."
-- **Games / Music**: two pills in the header (Y or L/R on the header switch). Games: the library by system then
-  title, a tick per game, sizes, the system badge; L/R jump a system. Music: albums by artist with their song count
-  and size; L/R jump a page. Picks on both tabs go together; the header counts "2 games · 1 album · 1.4 GB". X sends.
+- **Games / Music / Videos / Books**: one category pill in the header opens a small drop-down with how many of each
+  there are (Y opens it; L/R on the header steps through). Games: the library by system then title, each with its own
+  icon (the library's `game_icon`), its system and size; L/R jump a system. Music: albums by artist with their song
+  count. Videos: a folder of films is a series, a film alone is itself (its subtitles and cover named after it go
+  along). Books: one row each, the folder above as the author. Picks from all four go together ("2 games · 1 album ·
+  3 books · 1.4 GB"). The launcher's own scrollbar when the rows do not fit. X sends.
 - **Incoming**: the shade comes down by itself (from Home, the library, anywhere the Control Center can open) with
   the sender's badge breathing, "Kari wants to send you Mario Kart DS and 2 more", the system and the size; A accepts,
   "No thanks" declines. B only closes the sheet: it never answers for the player.
 - **Moving**: the cover of the game on its way, "Game 2 of 3", a bar with a glint, "4.9 MB/s · About 3 min left".
 - **Done**: a check drawn in, "3 games from Kari are in your library", how much in how long and at what speed, how
   many were there already.
+
+## Translations
+
+Every sentence Beam shows is in all 23 catalogs (`assets/locales`, 76 keys plus 6 it shares). The rule that keeps them
+translatable: one value at most per sentence, built in English first and then looked up whole (`beam_t` in
+beam_screen.hpp, the `{0}` patterns of i18n.hpp), so "Sent to Kari" finds "Sent to {0}". Sentences that had two values
+were reshaped: "2/3 · title" for which game, "26 MB / 1.0 GB" for how far, the counts on the line under "Sent to Kari".
+The helper's messages follow the same rule (`_said`, `_room` in beam.py) and are translated where they are shown.
+
+Pattern order matters: the first pattern whose fixed text fits wins. Beam's rows sit at the top of each catalog, the
+most specific first, and the same pass fixed seven older patterns that were never reached ("{0} GB free",
+"{0} matching games", "{0} resume points" and four more were taken by shorter ones). Every translation uses only
+glyphs the shipped fonts have (the refinement test checks it; no rebake was needed).
 
 ## Tests
 
@@ -119,6 +138,45 @@ receiver.
   and no bluetoothd uses it (checked on the RG DS).
 - At about 4.5 MB/s: a DS game (64-256 MB) in 15 s to a minute, a 1 GB game in under 4 minutes, an album in 10-20 s.
 
+### Where the speed limit is (2026-11-29, later)
+
+200 MB, RG DS -> Plus, dev helpers, launchers idle unless noted:
+
+| Link | Time | MB/s |
+|---|---|---|
+| 2.4 GHz ch 6-ish, HT20 (first run) | 42.6 s | 4.7 |
+| 2.4 GHz, HT40 asked (Plus -> RG DS) | 47.6 s | 4.2 |
+| 2.4 GHz, transfer thread on core 3 + adverts slowed to 1 s while moving | 79.8 s | 2.5 (one-off; interference?) |
+| 5 GHz ch 36, HT20, country NO | 47.9 s | 4.4 |
+| 5 GHz ch 36, HT40 asked | 45.8 s | 4.6 |
+| From the sheet, both launchers drawing, 20 games | 172 MB in 53 s | 3.2 |
+| **Same Plus in station mode on the home 5 GHz network**, raw TCP from the Mac, no disk | 150 MB in 15 s | **10.0** |
+
+Band and channel width change nothing: the **ad-hoc (IBSS) mode caps at about 4.5 MB/s** on rtw88 (the phase 0 probe
+measured 46 Mbit/s = 5.75 MB/s raw in IBSS). The same chip does at least twice that as a station. So the way to
+"insanely fast" is a **soft access point**: the receiver hosts a 5 GHz WPA2 network for one transfer (hostapd), the
+sender joins as a station; expected 10+ MB/s (a DS game in a few seconds, 1 GB in under 2 minutes), and the link is
+encrypted for free. Needs hostapd in the OS image (`BR2_PACKAGE_HOSTAPD` with AP + 802.11n/ac, ~1.2 MB), and the
+regulatory country set from the handheld's time zone so 5 GHz channels 36-48 may be used. Nearby's Rooms want the same
+helper (a lasting AP with DHCP for guests): one shared AP helper, Beam first.
+
+**Then measured (same night): the soft AP does not lift it.** hostapd 2.11 cross-built with zig against the handhelds'
+libnl (`CONFIG_TLS=internal`, 794 KB) runs on both. The Plus hosted a WPA2 network on 5 GHz channel 36 and came up as
+802.11ac at 80 MHz; the RG DS joined in 2 s with a 433 Mbit/s link, yet sent raw TCP at only **5.9 MB/s**. The same RG
+DS sending to the Mac over the home network on an identical 433 Mbit/s link: **5.3 MB/s**. So the ceiling is the
+rtw88 SDIO **send** path (receiving runs at 10 MB/s or more), the same whatever the link mode; ad-hoc's raw 5.75 MB/s is
+already at it. Beam keeps the ad-hoc link: no extra program in the image, nothing that can leave the Wi-Fi hosting a
+network. What is left to win:
+- Beam's own overhead: 4.5 MB/s against the raw ~5.5-5.75 (disk reads, the receiver's writes and fsync, 1 MiB chunks).
+- The driver itself: rtw88's SDIO transmit (aggregation, how many frames go per SDIO transfer). Kernel work, measured by
+  `RG DS -> Mac` raw TCP over the home network (5.3 MB/s today), outside Beam.
+- A hand-run hostapd test without a time limit left the Plus hosting until the owner restarted it: any AP test needs
+  a watchdog that restores the Wi-Fi.
+
+Kept from this round: the transfer thread pinned to the last core (the launcher and games run on 0-2) and the advert
+slowed to once a second while bytes move (shared antenna). Neither changed the IBSS numbers measurably.
+Test switches (dev only): `RGDS_BEAM_FREQ`, `RGDS_BEAM_COUNTRY`, `RGDS_BEAM_HT40`.
+
 ## Not verified yet
 
 1. Sending from the Control Center sheet on a handheld (the launcher on both, Beam's helper in the release).
@@ -129,7 +187,6 @@ receiver.
 
 ## Later
 
-- Translations: the sheet's new sentences are English only (they use `{name}` placeholders).
 - Send from the library's game menu ("Beam to…"), and a "Recently played" group on top of the games list.
 - Videos, books and Album screenshots the same way as music (a kind and a destination folder each).
 - Album covers in the Music tab and the Moving view (the launcher's decoder reads BMP/PNG, most covers are JPEG).

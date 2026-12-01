@@ -31,7 +31,9 @@ public:
   // view per CPU derived from its page table. nullptr when off/unavailable.
   std::unique_ptr<HostArena> arena_;
   std::unique_ptr<GuestView> views_[2];
+
   GuestView* view(Cpu cpu) const { return views_[cpu == Cpu::ARM9 ? 0 : 1].get(); }
+
   void fastmem_flush();
   bool fastmem_verify(u64 frame); // DS_FASTMEM_VERIFY
   void fastmem_report() const;
@@ -73,8 +75,11 @@ public:
   // window it maps to (after a remap under a capture in flight: the guest
   // must not read the bank through its new mapping before the job is done).
   void set_bank_read_trap(int bank, bool on);
+
   bool bank_read_trapped(u32 addr) const {
-    if (!bank_trap_on_ || addr < 0x06000000 || addr >= 0x07000000) return false;
+    if (!bank_trap_on_ || addr < 0x06000000 || addr >= 0x07000000) {
+      return false;
+    }
     const u32 p = (addr - 0x06000000) >> PAGE_SHIFT;
     return (bank_trap_bits_[p >> 6] >> (p & 63)) & 1;
   }
@@ -96,17 +101,27 @@ public:
   bool dma_tcm(u32 addr) const; // addr is inside the ARM9's ITCM or DTCM window
   // False when nothing answers; otherwise `addr` is rewritten to the address that does.
   bool dmac_view(Cpu cpu, u32& addr) const;
+
   u16 dmac_read16(Cpu cpu, u32 addr) { return dmac_view(cpu, addr) ? dma_read16(cpu, addr) : 0; }
+
   u32 dmac_read32(Cpu cpu, u32 addr) { return dmac_view(cpu, addr) ? dma_read32(cpu, addr) : 0; }
+
   void dmac_write16(Cpu cpu, u32 addr, u16 v) {
-    if (dmac_view(cpu, addr)) dma_write16(cpu, addr, v);
+    if (dmac_view(cpu, addr)) {
+      dma_write16(cpu, addr, v);
+    }
   }
+
   void dmac_write32(Cpu cpu, u32 addr, u32 v) {
-    if (dmac_view(cpu, addr)) dma_write32(cpu, addr, v);
+    if (dmac_view(cpu, addr)) {
+      dma_write32(cpu, addr, v);
+    }
   }
 
   Timing& timing() { return timing_; }
+
   const Timing& timing() const { return timing_; }
+
   void update_gba_slot_timings(); // EXMEMCNT
   void update_wifi_timings();     // WIFIWAITCNT / POWCNT2 bit 1
   int gba_slot_applied_ = -1;     // EXMEMCNT timing bits currently applied

@@ -61,6 +61,7 @@ public:
   };
 
   PhaseLock() : PhaseLock(Params()) {}
+
   explicit PhaseLock(const Params& p) : p_(p), band_(p.band_ns) {}
 
   // One completed flip of `panel` (0 sets the period): completion and swap
@@ -73,11 +74,17 @@ public:
   // for the frame this flip shows, 0 for a flip of no frame the lock was told
   // of (a held picture under the menu, fast forward): it only places the grid.
   void flip(int panel, u64 at_ns, u64 issue_ns, u64 wait_ns = 0, bool dropped_behind = false, int frame = 0) {
-    if (panel < 0 || panel >= PANELS) return;
+    if (panel < 0 || panel >= PANELS) {
+      return;
+    }
     Panel& s = panels_[panel];
-    if (panel == 0 && s.last_at && at_ns > s.last_at) learn_period(at_ns - s.last_at);
+    if (panel == 0 && s.last_at && at_ns > s.last_at) {
+      learn_period(at_ns - s.last_at);
+    }
     s.last_at = at_ns;
-    if (!frame || !issue_ns || at_ns <= issue_ns || period_ema_ <= 0.0) return;
+    if (!frame || !issue_ns || at_ns <= issue_ns || period_ema_ <= 0.0) {
+      return;
+    }
     // The frame that swapped it, by its number. Guessing it from the times (the
     // start nearest the work learned so far) has a false answer at every whole
     // refresh above the real work: once a stall or a menu had put the estimate
@@ -85,9 +92,14 @@ public:
     // of the run (2 November 2026).
     const u64 ready = wait_ns < issue_ns ? issue_ns - wait_ns : issue_ns;
     const Start* e = nullptr;
-    for (const Start& c : ring_)
-      if (c.frame == frame && c.start && c.start < ready) e = &c;
-    if (!e) return;
+    for (const Start& c : ring_) {
+      if (c.frame == frame && c.start && c.start < ready) {
+        e = &c;
+      }
+    }
+    if (!e) {
+      return;
+    }
     const double period = period_ns();
     ++samples_;
     last_lat_ = static_cast<double>(at_ns - issue_ns);
@@ -132,7 +144,9 @@ public:
       if (!e->late && !e->engaging && wait_ns < 500'000) {
         ++late_;
         band_ = band_ + p_.band_bump_ns < p_.band_max_ns ? band_ + p_.band_bump_ns : p_.band_max_ns;
-        if (band_ > floor_) floor_ = band_;
+        if (band_ > floor_) {
+          floor_ = band_;
+        }
       }
       // Where the frames started since will land, given this flip: one that
       // is ready before the flip before it is held and takes the tick after
@@ -148,11 +162,15 @@ public:
       bool dropped = dropped_behind;
       for (;;) {
         const Start* next = nullptr;
-        for (const Start& c : ring_)
+        for (const Start& c : ring_) {
           if (c.start > e->start && (!next || c.start < next->start) &&
-              static_cast<double>(c.start) > prev - 2.0 * period)
+              static_cast<double>(c.start) > prev - 2.0 * period) {
             next = &c;
-        if (!next) break;
+          }
+        }
+        if (!next) {
+          break;
+        }
         e = next;
         if (dropped) {
           dropped = false;
@@ -163,7 +181,9 @@ public:
       }
       // Back onto panel 0's grid, where the target lives.
       const double rebased = tick_after(0, prev - period * 0.5);
-      if (rebased > target_) target_ = rebased;
+      if (rebased > target_) {
+        target_ = rebased;
+      }
     } else {
       relax();
     }
@@ -174,7 +194,9 @@ public:
   // `now_ns`: the time the call is made (the current frame has been handed
   // to the present).
   u64 deadline(u64 now_ns) {
-    if (!locked()) return 0;
+    if (!locked()) {
+      return 0;
+    }
     const double period = period_ns();
     const double now = static_cast<double>(now_ns);
     const double lead = work_ns() + band_;
@@ -185,11 +207,16 @@ public:
       // after; the first frames are then held too, until the first flip
       // seen moves the target on (engaging_: no band is blamed for that).
       const Start* last = nullptr;
-      for (const Start& c : ring_)
-        if (c.start && (!last || c.start > last->start)) last = &c;
+      for (const Start& c : ring_) {
+        if (c.start && (!last || c.start > last->start)) {
+          last = &c;
+        }
+      }
       if (last && work_ema_ > 0.0) {
         const double t = tick_after(0, static_cast<double>(last->start) + work_ema_) + period;
-        if (t > target_) target_ = t;
+        if (t > target_) {
+          target_ = t;
+        }
       }
       engaging_ = 3;
     } else {
@@ -205,13 +232,17 @@ public:
     // deadline is then in the past and the frame starts at once: every tick
     // the machine can fill is filled, and none is idled past.
     const double feasible = tick_after(0, now + work_ema_);
-    if (feasible > target_) target_ = feasible;
+    if (feasible > target_) {
+      target_ = feasible;
+    }
     // Emulation that takes a refresh or more per frame (the frames then start
     // back to back, and their spacing is that time) can fill at best every
     // tick it is ready for: no frame waits for its deadline then, since every
     // moment idled is a tick lost later. (The free-running pacer would not
     // wait either; the lock keeps the period and the audio rate.)
-    if (emu_ema_ >= period * 0.98) return now_ns;
+    if (emu_ema_ >= period * 0.98) {
+      return now_ns;
+    }
     const double d = swap_for(target_) - work_ns();
     return static_cast<u64>(d > 0.0 ? d : 0.0);
   }
@@ -234,7 +265,9 @@ public:
     e.late = late;
     e.queued = 0;
     e.engaging = engaging_ > 0;
-    if (engaging_ > 0) --engaging_;
+    if (engaging_ > 0) {
+      --engaging_;
+    }
     next_frame_ = next_frame_ >= 0x7fffff ? 1 : next_frame_ + 1;
     e.frame = next_frame_;
     return e.frame;
@@ -243,25 +276,36 @@ public:
   // The frame begun last waited `ns` to be handed to a present thread still
   // busy with the one before it (Display::take_lane_wait_ns()).
   void queued(u64 ns) {
-    if (last_start_) ring_[(ring_next_ + RING - 1) % RING].queued += ns;
+    if (last_start_) {
+      ring_[(ring_next_ + RING - 1) % RING].queued += ns;
+    }
   }
 
   // The panel's refresh period is known and has held still: pace at it.
   bool locked() const { return consistent_ >= p_.settle_flips && period_ema_ > 0.0; }
+
   double period_ns() const { return period_ema_; }
+
   double band_ns() const { return band_; }
+
   double band_floor_ns() const { return floor_; } // the band the last missed ticks left (relaxing)
+
   // Start to swap, as the deadline uses it: the mean plus work_spread deviations, capped.
   double work_ns() const {
     const double extra = work_dev_ * p_.work_spread;
     return work_ema_ + (extra < p_.work_cap_ns ? extra : p_.work_cap_ns);
   }
+
   double work_mean_ns() const { return work_ema_; }
+
   double last_lat_ns() const { return last_lat_; } // the last sample's swap-to-flip time
-  double target_ns() const { return target_; }     // the tick the frame now running aims at (diagnostics)
+
+  double target_ns() const { return target_; } // the tick the frame now running aims at (diagnostics)
+
   u64 late() const {
     return late_;
   } // flips taken a tick after the one their frame aimed at (frames that started on time)
+
   u64 samples() const { return samples_; }
 
   // After a pause, a speed change or a lost lock: the period, the work and
@@ -269,7 +313,9 @@ public:
   // and the frames in flight are not.
   void reset() {
     target_ = 0.0;
-    for (Start& e : ring_) e = Start{};
+    for (Start& e : ring_) {
+      e = Start{};
+    }
     ring_next_ = 0;
     engaging_ = 0;
     last_start_ = 0;
@@ -279,6 +325,7 @@ private:
   struct Panel {
     u64 last_at = 0;
   };
+
   struct Start {
     u64 start = 0, target = 0;
     u64 queued = 0; // queued(): its wait for a busy present lane
@@ -301,9 +348,13 @@ private:
     const double period = period_ns();
     double earliest = t;
     for (int i = 1; i < PANELS; ++i) {
-      if (!panels_[i].last_at) continue;
+      if (!panels_[i].last_at) {
+        continue;
+      }
       const double ti = tick_after(i, t - period * 0.5);
-      if (ti < earliest) earliest = ti;
+      if (ti < earliest) {
+        earliest = ti;
+      }
     }
     return earliest - band_;
   }
@@ -315,7 +366,9 @@ private:
   // (a mode change, a stall in the event read) starts the run over.
   void learn_period(u64 gap) {
     const double g = static_cast<double>(gap);
-    if (g < 4.0e6) return; // not two vblanks
+    if (g < 4.0e6) {
+      return; // not two vblanks
+    }
     if (period_ema_ <= 0.0 || g < period_ema_ * 0.75) {
       period_ema_ = g;
       consistent_ = 1;
@@ -328,15 +381,21 @@ private:
       return;
     }
     ++consistent_;
-    if (k == 1.0) period_ema_ += (g - period_ema_) * p_.period_alpha;
+    if (k == 1.0) {
+      period_ema_ += (g - period_ema_) * p_.period_alpha;
+    }
   }
 
   // A flip on time: the band relaxes towards the floor the misses left, and the floor towards the minimum.
   void relax() {
     floor_ *= p_.floor_decay;
-    if (floor_ < p_.band_min_ns) floor_ = p_.band_min_ns;
+    if (floor_ < p_.band_min_ns) {
+      floor_ = p_.band_min_ns;
+    }
     band_ *= p_.band_decay;
-    if (band_ < floor_) band_ = floor_;
+    if (band_ < floor_) {
+      band_ = floor_;
+    }
   }
 
   Params p_;

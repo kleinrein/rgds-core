@@ -67,8 +67,11 @@ route() {
 "
     # the saved volume on the card that plays now (the launcher's helper; best effort, absent in tests)
     app=/usr/share/rgds/releases/$(cat /usr/share/rgds/active 2>/dev/null)
-    [ -n "$SPEAKER" ] && [ -f "$app/runtime/audio.py" ] && [ -z "$RGDS_AUDIO_RUN" ] &&
-        python3 -B "$app/runtime/audio.py" sync --data /data/rgds/userdata 2>/dev/null
+    if [ -n "$SPEAKER" ] && [ -z "$RGDS_AUDIO_RUN" ]; then
+        if [ -x "$app/bin/rgds-run" ]; then "$app/bin/rgds-run" audio sync --data /data/rgds/userdata 2>/dev/null
+        elif [ -f "$app/runtime/audio.py" ]; then python3 -B "$app/runtime/audio.py" sync --data /data/rgds/userdata 2>/dev/null
+        fi
+    fi
     echo "audio: $1 (codec card $CODEC${SPEAKER:+, speaker card $SPEAKER})" >&2
 }
 

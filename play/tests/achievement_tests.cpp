@@ -36,6 +36,7 @@ struct FakeSite final : AchievementTransport {
     std::vector<std::string> asked, saved;
     std::deque<std::pair<uint64_t, std::string>> ready;
     bool offline = false;
+
     bool send(uint64_t id, const std::string& url, const std::string& post, const std::string&,
               const std::string& save) override {
         if (!save.empty()) {
@@ -50,17 +51,24 @@ struct FakeSite final : AchievementTransport {
         ready.push_back({id, answers.count(name) ? answers[name] : ""});
         return true;
     }
+
     bool receive(uint64_t& id, int& status, std::string& body) override {
-        if (ready.empty()) return false;
+        if (ready.empty()) {
+            return false;
+        }
         id = ready.front().first;
         body = ready.front().second;
         status = offline ? 0 : body.empty() ? 404 : 200;
         ready.pop_front();
         return true;
     }
+
     bool asked_for(const std::string& name) const {
-        for (const auto& q : asked)
-            if (q.find("r=" + name) != std::string::npos) return true;
+        for (const auto& q : asked) {
+            if (q.find("r=" + name) != std::string::npos) {
+                return true;
+            }
+        }
         return false;
     }
 };
@@ -127,12 +135,16 @@ void test_unlock(const std::string& dir) {
         options, 5, "game.gba", &cart,
         [&](uint32_t address, uint8_t* buffer, uint32_t size) {
             uint32_t n = 0;
-            for (; n < size && address + n < sizeof memory; ++n) buffer[n] = memory[address + n];
+            for (; n < size && address + n < sizeof memory; ++n) {
+                buffer[n] = memory[address + n];
+            }
             return n;
         },
         std::move(site), error);
     CHECK(started);
-    for (int i = 0; i < 20 && !a.game_ready(); ++i) a.pump();
+    for (int i = 0; i < 20 && !a.game_ready(); ++i) {
+        a.pump();
+    }
     CHECK(a.game_ready());
     CHECK(fake->asked_for("login2"));
     CHECK(fake->asked_for("startsession"));
@@ -148,14 +160,18 @@ void test_unlock(const std::string& dir) {
     CHECK(list.rfind("#rgds-achievements 1\ngame\t1234\tSample Game\t0\t2\t0\t7\tTester\t", 0) == 0);
     CHECK(list.find("ach\t5501\t0\t5\t0\t") != std::string::npos);
 
-    for (int i = 0; i < 3; ++i) a.frame(); // primed: false first
+    for (int i = 0; i < 3; ++i) {
+        a.frame(); // primed: false first
+    }
     memory[1] = 3;
     memory[2] = 7;
     a.frame();
     a.frame();
     CHECK(a.take_notice(n) && n.kind == AchievementNotice::Unlocked && n.title == "First steps" && n.points == 5);
     CHECK(n.badge == options.badges + "/00234.png");
-    for (int i = 0; i < 5; ++i) a.pump();
+    for (int i = 0; i < 5; ++i) {
+        a.pump();
+    }
     CHECK(fake->asked_for("awardachievement"));
     list = read_text(options.list_path);
     CHECK(list.find("\tSample Game\t1\t2\t5\t7\t") != std::string::npos);
@@ -177,7 +193,9 @@ void test_sign_in_refused(const std::string& dir) {
     Achievements a;
     std::string error;
     CHECK(a.start(options, 5, "x.gba", nullptr, nullptr, std::move(site), error));
-    for (int i = 0; i < 5; ++i) a.pump();
+    for (int i = 0; i < 5; ++i) {
+        a.pump();
+    }
     AchievementNotice n;
     CHECK(a.take_notice(n) && n.kind == AchievementNotice::Problem);
     CHECK(!a.game_ready());
@@ -199,7 +217,9 @@ void test_helper_pipes(const std::string& dir) {
                            "    sys.stdout.buffer.flush()\n";
     auto helper = start_achievement_helper({"python3", "-B", stub}, "Test/1");
     CHECK(helper != nullptr);
-    if (!helper) return;
+    if (!helper) {
+        return;
+    }
     CHECK(helper->send(7, "https://retroachievements.org/dorequest.php", "r=login2&u=a", "x/y", ""));
     CHECK(helper->send(8, "https://x/\ny", "", "", "/tmp/b.png"));
     std::map<uint64_t, std::string> got;
@@ -207,8 +227,11 @@ void test_helper_pipes(const std::string& dir) {
         uint64_t id;
         int status;
         std::string body;
-        if (helper->receive(id, status, body)) got[id] = std::to_string(status) + ":" + body;
-        else usleep(5000);
+        if (helper->receive(id, status, body)) {
+            got[id] = std::to_string(status) + ":" + body;
+        } else {
+            usleep(5000);
+        }
     }
     CHECK(got[7] == "200:https://retroachievements.org/dorequest.php|r=login2&u=a|x/y|");
     CHECK(got[8] == "200:https://x/ y|||/tmp/b.png"); // a newline inside a field never splits the request
@@ -220,7 +243,9 @@ void test_helper_pipes(const std::string& dir) {
 int main() {
     char pattern[] = "/tmp/play-achievements-XXXXXX";
     const char* made = mkdtemp(pattern);
-    if (!made) return 2;
+    if (!made) {
+        return 2;
+    }
     const std::string dir = made;
     test_console_and_account(dir);
     test_unlock(dir);

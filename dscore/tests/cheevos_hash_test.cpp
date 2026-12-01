@@ -38,7 +38,9 @@ constexpr u32 ICON_OFF = 0xA000, ICON_LEN = 0x0A00;
 // which is how the short-icon case is built.
 std::vector<u8> synthetic_rom(u32 total) {
   std::vector<u8> b(total);
-  for (u32 i = 0; i < total; ++i) b[i] = static_cast<u8>((i * 31 + 7) & 0xFF);
+  for (u32 i = 0; i < total; ++i) {
+    b[i] = static_cast<u8>((i * 31 + 7) & 0xFF);
+  }
   auto w32 = [&b](u32 off, u32 v) {
     b[off + 0] = static_cast<u8>(v);
     b[off + 1] = static_cast<u8>(v >> 8);

@@ -15,13 +15,20 @@ std::u16string user_text(const std::string& text, u32 max_units) {
   } catch (const std::range_error&) {
     return {};
   }
-  if (units.size() > max_units) units.resize(max_units);
-  if (!units.empty() && units.back() >= 0xD800 && units.back() <= 0xDBFF) units.pop_back();
+  if (units.size() > max_units) {
+    units.resize(max_units);
+  }
+  if (!units.empty() && units.back() >= 0xD800 && units.back() <= 0xDBFF) {
+    units.pop_back();
+  }
   return units;
 }
+
 std::string user_text(const u8* bytes, u32 count) {
   std::u16string units;
-  for (u32 i = 0; i < count; ++i) units.push_back(static_cast<char16_t>(bytes[2 * i] | (bytes[2 * i + 1] << 8)));
+  for (u32 i = 0; i < count; ++i) {
+    units.push_back(static_cast<char16_t>(bytes[2 * i] | (bytes[2 * i + 1] << 8)));
+  }
   try {
     return std::wstring_convert<std::codecvt_utf8_utf16<char16_t>, char16_t>{}.to_bytes(units);
   } catch (const std::range_error&) {
@@ -37,7 +44,9 @@ u16 crc16(const u8* data, u32 len, u16 start) {
     for (int j = 0; j < 8; ++j) {
       const bool carry = crc & 1;
       crc >>= 1;
-      if (carry) crc ^= static_cast<u32>(poly[j]) << (7 - j);
+      if (carry) {
+        crc ^= static_cast<u32>(poly[j]) << (7 - j);
+      }
     }
   }
   return static_cast<u16>(crc);
@@ -73,7 +82,9 @@ void fill_header(u8* h, u32 size, u8 console_type) {
   // values back through them, so without them a game never beacons and local wireless stays silent.
   static const u16 init[16] = {0x0002, 0x0017, 0x0026, 0x1818, 0x0048, 0x4840, 0x0058, 0x0042,
                                0x0146, 0x8064, 0xE6E6, 0x2443, 0x000E, 0x0001, 0x0001, 0x0402};
-  for (u32 i = 0; i < 16; ++i) w16(h + 0x44 + 2 * i, init[i]);
+  for (u32 i = 0; i < 16; ++i) {
+    w16(h + 0x44 + 2 * i, init[i]);
+  }
   static const u8 bb_init[0x69] = {
       0x03, 0x17, 0x40, 0x00, 0x1B, 0x6C, 0x48, 0x80, 0x38, 0x00, 0x35, 0x07, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
       0x00, 0x00, 0xB0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xC7, 0xBB, 0x01, 0x24, 0x7F, 0x5A, 0x01, 0x3F, 0x01,
@@ -102,7 +113,9 @@ void fill_header(u8* h, u32 size, u8 console_type) {
 void put_utf16(u8* dst, const std::string& s, u32 max_chars, u16* len_out) {
   const auto units = user_text(s, max_chars);
   const u32 n = static_cast<u32>(units.size());
-  for (u32 i = 0; i < max_chars; ++i) w16(dst + 2 * i, i < n ? units[i] : 0);
+  for (u32 i = 0; i < max_chars; ++i) {
+    w16(dst + 2 * i, i < n ? units[i] : 0);
+  }
   w16(reinterpret_cast<u8*>(len_out), static_cast<u16>(n));
 }
 
@@ -138,7 +151,9 @@ std::vector<u8> build(const UserSettings& user, u32 size, u8 console_type) {
   fill_access_point(fw.data() + size - 0x600, true, console_type == 0x57);
   fill_access_point(fw.data() + size - 0x500, false, false);
   fill_access_point(fw.data() + size - 0x400, false, false);
-  for (u32 blk = 0; blk < 2; ++blk) fill_user(fw.data() + size - 0x200 + blk * 0x100, user);
+  for (u32 blk = 0; blk < 2; ++blk) {
+    fill_user(fw.data() + size - 0x200 + blk * 0x100, user);
+  }
   return fw;
 }
 } // namespace
@@ -148,7 +163,9 @@ void fill_access_point(u8* ap, bool configured, bool dsi) {
   if (configured) {
     std::strncpy(reinterpret_cast<char*>(ap + 0x40), kAccessPointSsid, 32); // SSID
     ap[0xE7] = 0x00;                                                        // status: normal
-    if (dsi) w16(ap + 0xEA, 1400);                                          // MTU
+    if (dsi) {
+      w16(ap + 0xEA, 1400); // MTU
+    }
   } else {
     ap[0xE7] = 0xFF; // status: not configured
   }
@@ -157,9 +174,13 @@ void fill_access_point(u8* ap, bool configured, bool dsi) {
 }
 
 int stamp_access_point(std::vector<u8>& fw) {
-  if (fw.size() < 0x20000) return -1;
+  if (fw.size() < 0x20000) {
+    return -1;
+  }
   const u32 user = static_cast<u32>(fw[0x20] | (fw[0x21] << 8)) << 3;
-  if (user < 0x400 || user + 0x100 > fw.size()) return -1;
+  if (user < 0x400 || user + 0x100 > fw.size()) {
+    return -1;
+  }
   const u32 base = user - 0x400;
   const bool dsi = fw[0x1D] == 0x57;
   int free_slot = -1;
@@ -167,16 +188,22 @@ int stamp_access_point(std::vector<u8>& fw) {
     const u8* ap = fw.data() + base + i * 0x100;
     const bool valid = crc16(ap, 0xFE, 0x0000) == static_cast<u16>(ap[0xFE] | (ap[0xFF] << 8));
     if (valid && ap[0xE7] != 0xFF) {
-      if (std::strncmp(reinterpret_cast<const char*>(ap + 0x40), kAccessPointSsid, 32) == 0) return i;
+      if (std::strncmp(reinterpret_cast<const char*>(ap + 0x40), kAccessPointSsid, 32) == 0) {
+        return i;
+      }
     } else if (free_slot < 0) {
       free_slot = i;
     }
   }
-  if (free_slot >= 0) fill_access_point(fw.data() + base + free_slot * 0x100, true, dsi);
+  if (free_slot >= 0) {
+    fill_access_point(fw.data() + base + free_slot * 0x100, true, dsi);
+  }
   return free_slot;
 }
 
-std::vector<u8> generate_firmware(const UserSettings& user) { return build(user, 0x40000, 0x20); }
+std::vector<u8> generate_firmware(const UserSettings& user) {
+  return build(user, 0x40000, 0x20);
+}
 
 std::vector<u8> generate_firmware_dsi(const UserSettings& user, u8 language, u16 language_mask) {
   std::vector<u8> fw = build(user, 0x20000, 0x57);

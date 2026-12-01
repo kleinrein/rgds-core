@@ -25,7 +25,9 @@ void App::refresh_network(Uint32 now) {
                    : probed_signal >= 34 ? 2
                    : probed_signal > 0   ? 1
                                          : 0;
-    if (probed_signal < 0 || level != previous) dirty = true;
+    if (probed_signal < 0 || level != previous) {
+        dirty = true;
+    }
     probed_signal = probe.signal;
 }
 
@@ -44,20 +46,29 @@ void App::save_startup() {
 }
 
 void App::change_startup(int direction, bool toggle) {
-    if (worker > 0) return;
+    if (worker > 0) {
+        return;
+    }
     // Only the start screen is chosen here; the boot target stays as it is.
     startup_warning = toggle ? device_status["boot_warning"] != "1" : direction > 0;
     save_startup();
 }
 
 void App::wifi_choose() {
-    if (worker > 0) return;
+    if (worker > 0) {
+        return;
+    }
     auto prefix = "network_" + std::to_string(settings.focus) + "_";
     network_id = device_status[prefix + "id"];
-    if (network_id.empty()) return;
+    if (network_id.empty()) {
+        return;
+    }
     if (device_status[prefix + "connected"] == "1") {
-        if (welcome_detour) welcome_detour_end();
-        else settings.page = Page::Network;
+        if (welcome_detour) {
+            welcome_detour_end();
+        } else {
+            settings.page = Page::Network;
+        }
         notify("Already connected.");
         dirty = true;
         return;
@@ -73,8 +84,11 @@ void App::wifi_choose() {
             std::ostringstream payload;
             payload << "{\"network\":" << std::quoted(network_id) << ",\"use_saved\":true}";
             start_worker("device.connect", payload.str());
-            if (welcome_detour) welcome_detour_end();
-            else settings.page = Page::Network;
+            if (welcome_detour) {
+                welcome_detour_end();
+            } else {
+                settings.page = Page::Network;
+            }
             settings.focus = 1;
         });
         return;
@@ -88,31 +102,46 @@ void App::wifi_choose() {
         std::ostringstream payload;
         payload << "{\"network\":" << std::quoted(network_id) << ",\"password\":\"\"}";
         start_worker("device.connect", payload.str());
-        if (welcome_detour) welcome_detour_end();
-        else settings.page = Page::Network;
-    } else begin_edit(2);
+        if (welcome_detour) {
+            welcome_detour_end();
+        } else {
+            settings.page = Page::Network;
+        }
+    } else {
+        begin_edit(2);
+    }
     dirty = true;
 }
 
 // Homebrew shelves (runtime/homebrew_store.py): A on a system's pinned Homebrew opens its shelf; A on a game downloads it
 // into that system's folder. The DS shelf fills the first games folder.
 fs::path App::homebrew_folder(const std::string& system) const {
-    if (system == "nds") return o.roots.empty() ? (o.preview ? o.data / "roms/nds" : fs::path()) : o.roots.front();
-    for (const auto& [id, root] : o.system_roots)
-        if (id == system) return root;
+    if (system == "nds") {
+        return o.roots.empty() ? (o.preview ? o.data / "roms/nds" : fs::path()) : o.roots.front();
+    }
+    for (const auto& [id, root] : o.system_roots) {
+        if (id == system) {
+            return root;
+        }
+    }
     return o.preview ? o.data / "roms" / system : fs::path();
 }
 
 std::vector<std::string> App::homebrew_shelves() const {
     std::vector<std::string> shelves;
-    for (const char* id : {"nds", "gba", "nes"})
-        if (!homebrew_folder(id).empty()) shelves.push_back(id);
+    for (const char* id : {"nds", "gba", "nes"}) {
+        if (!homebrew_folder(id).empty()) {
+            shelves.push_back(id);
+        }
+    }
     return shelves;
 }
 
 void App::homebrew_step(int delta) {
     const auto shelves = homebrew_shelves();
-    if (shelves.size() < 2) return;
+    if (shelves.size() < 2) {
+        return;
+    }
     auto at = std::find(shelves.begin(), shelves.end(), homebrew_system);
     const int i = at == shelves.end() ? 0 : int(at - shelves.begin());
     const int next = (i + delta + int(shelves.size())) % int(shelves.size());
@@ -127,8 +156,9 @@ void App::homebrew_open(const std::string& system) {
     list_scroll = 0;
     list_focus = -1;
     // the previous shelf's rows must not flash up under this one
-    for (auto it = device_status.begin(); it != device_status.end();)
+    for (auto it = device_status.begin(); it != device_status.end();) {
         it = it->first.rfind("hb_", 0) == 0 ? device_status.erase(it) : std::next(it);
+    }
     homebrew_queued = system;
     homebrew_kick();
     dirty = true;
@@ -136,10 +166,16 @@ void App::homebrew_open(const std::string& system) {
 
 // Sends a waiting shelf request once the worker is free; artwork indexing gives way to it (start_worker stops it).
 void App::homebrew_kick() {
-    if (!homebrew_queued) return;
+    if (!homebrew_queued) {
+        return;
+    }
     // another shelf's list (still fetching its covers) gives way; a download in progress finishes first
-    if (worker > 0 && worker_action == "device.homebrew-browse") stop_worker();
-    if (worker > 0 && worker_action != "index") return;
+    if (worker > 0 && worker_action == "device.homebrew-browse") {
+        stop_worker();
+    }
+    if (worker > 0 && worker_action != "index") {
+        return;
+    }
     const std::string system = *homebrew_queued;
     homebrew_queued.reset();
     std::ostringstream payload;
@@ -152,7 +188,9 @@ void App::homebrew_kick() {
 void App::homebrew_choose() {
     auto prefix = "hb_" + std::to_string(settings.focus) + "_";
     const auto id = device_status[prefix + "id"];
-    if (id.empty()) return;
+    if (id.empty()) {
+        return;
+    }
     if (device_status[prefix + "installed"] == "1") {
         notify("Already in your library.");
         dirty = true;
@@ -172,10 +210,14 @@ void App::homebrew_choose() {
 
 // Bluetooth devices: A pairs (then trusts and connects) or connects a paired device; X forgets a paired one.
 void App::bluetooth_choose() {
-    if (worker > 0) return;
+    if (worker > 0) {
+        return;
+    }
     auto prefix = "bt_" + std::to_string(settings.focus) + "_";
     bluetooth_address = device_status[prefix + "address"];
-    if (bluetooth_address.empty()) return;
+    if (bluetooth_address.empty()) {
+        return;
+    }
     if (device_status[prefix + "connected"] == "1") {
         notify("Already connected.");
         dirty = true;
@@ -188,7 +230,9 @@ void App::bluetooth_choose() {
 }
 
 void App::bluetooth_forget() {
-    if (worker > 0 || bluetooth_address.empty()) return;
+    if (worker > 0 || bluetooth_address.empty()) {
+        return;
+    }
     std::ostringstream payload;
     payload << "{\"address\":" << std::quoted(bluetooth_address) << "}";
     start_worker("device.bt-forget", payload.str());
@@ -196,10 +240,15 @@ void App::bluetooth_forget() {
 }
 
 void App::note_menu_input(const SDL_Event& e) {
-    if (e.type == SDL_JOYBUTTONDOWN) menu_input = "joystick button " + std::to_string(e.jbutton.button);
-    else if (e.type == SDL_JOYHATMOTION && e.jhat.value) menu_input = "joystick hat " + std::to_string(e.jhat.value);
-    else if (e.type == SDL_KEYDOWN) menu_input = "key " + std::to_string(e.key.keysym.sym);
-    else if (e.type == SDL_FINGERDOWN || e.type == SDL_MOUSEBUTTONDOWN) menu_input = "SDL pointer";
+    if (e.type == SDL_JOYBUTTONDOWN) {
+        menu_input = "joystick button " + std::to_string(e.jbutton.button);
+    } else if (e.type == SDL_JOYHATMOTION && e.jhat.value) {
+        menu_input = "joystick hat " + std::to_string(e.jhat.value);
+    } else if (e.type == SDL_KEYDOWN) {
+        menu_input = "key " + std::to_string(e.key.keysym.sym);
+    } else if (e.type == SDL_FINGERDOWN || e.type == SDL_MOUSEBUTTONDOWN) {
+        menu_input = "SDL pointer";
+    }
 }
 
 void App::menu_request(const std::string& action) {
@@ -222,25 +271,40 @@ void App::menu_request(const std::string& action) {
         }
     }
     menu_sound_action = action;
-    if (action == "save" || action == "load" || action.rfind("slot-", 0) == 0) sound_intent(MenuCue::Confirm);
+    if (action == "save" || action == "load" || action.rfind("slot-", 0) == 0) {
+        sound_intent(MenuCue::Confirm);
+    }
     // The supervisor logs <pid>-<n> tokens; this names the input behind each one.
-    if (o.game_menu)
+    if (o.game_menu) {
         std::cout << "RGDS menu helper: " << getpid() << '-' << menu_sequence + 1 << ' ' << action << " after "
                   << menu_input << " at " << s.GetTicks() << " ms" << std::endl;
+    }
     if (o.preview) {
-        if (action == "save" || action.rfind("slot-save:", 0) == 0) sound_intent(MenuCue::Save);
-        else if (action == "load" || action.rfind("slot-load:", 0) == 0) sound_intent(MenuCue::Load);
-        if (action == "threaded:0" || action == "threaded:1") menu_status["threaded"] = action.substr(9);
-        if (action == "fast-forward") menu_status["fast_forward"] = menu_status["fast_forward"] == "1" ? "0" : "1";
+        if (action == "save" || action.rfind("slot-save:", 0) == 0) {
+            sound_intent(MenuCue::Save);
+        } else if (action == "load" || action.rfind("slot-load:", 0) == 0) {
+            sound_intent(MenuCue::Load);
+        }
+        if (action == "threaded:0" || action == "threaded:1") {
+            menu_status["threaded"] = action.substr(9);
+        }
+        if (action == "fast-forward") {
+            menu_status["fast_forward"] = menu_status["fast_forward"] == "1" ? "0" : "1";
+        }
         menu_status["message"] = action == "save"                  ? "Checkpoint saved (preview)"
                                  : action == "load"                ? "Checkpoint loaded (preview)"
                                  : action.rfind("shader:", 0) == 0 ? "Shader change requested (preview)"
                                                                    : "";
-        if (action.rfind("shader:", 0) == 0) std::cout << "Shader request (preview): " << action << std::endl;
-        if (action.rfind("manual:", 0) == 0) std::cout << "Manual request (preview): " << action << std::endl;
+        if (action.rfind("shader:", 0) == 0) {
+            std::cout << "Shader request (preview): " << action << std::endl;
+        }
+        if (action.rfind("manual:", 0) == 0) {
+            std::cout << "Manual request (preview): " << action << std::endl;
+        }
         if (action == "resume" || action == "quit" || action == "quit-discard" || action == "force-quit" ||
-            action == "restart")
+            action == "restart") {
             quit = true;
+        }
         dirty = true;
         return;
     }
@@ -256,9 +320,11 @@ void App::menu_request(const std::string& action) {
         return;
     }
     fs::rename(pending, path);
-    if (action == "resume" && o.port_menu) port_go_idle(); // beside a port the helper stays
-    else if (action == "resume") quit = true;
-    else {
+    if (action == "resume" && o.port_menu) {
+        port_go_idle(); // beside a port the helper stays
+    } else if (action == "resume") {
+        quit = true;
+    } else {
         menu_pending_token = request_token;
         menu_request_at = s.GetTicks();
         menu_status["state"] = "busy";

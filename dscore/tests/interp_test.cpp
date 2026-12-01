@@ -13,26 +13,35 @@ using namespace ds;
 struct Harness {
   NDS nds;
   CpuContext& cpu;
+
   explicit Harness(Cpu which = Cpu::ARM9) : cpu(nds.cpu(which)) {}
+
   void load(u32 addr, const std::vector<u32>& words) {
-    for (size_t i = 0; i < words.size(); ++i)
+    for (size_t i = 0; i < words.size(); ++i) {
       nds.bus.write32(cpu.which, addr + 4 * i, words[i]), poke32(addr + 4 * i, words[i]);
+    }
   }
+
   void poke32(u32 addr, u32 v) { std::memcpy(cpu.page_table.read_ptr(addr), &v, 4); }
+
   u32 peek32(u32 addr) {
     u32 v;
     std::memcpy(&v, cpu.page_table.read_ptr(addr), 4);
     return v;
   }
+
   void poke16(u32 addr, u16 v) { std::memcpy(cpu.page_table.read_ptr(addr), &v, 2); }
+
   void start_arm(u32 pc) {
     cpu.hot.cpsr = 0x1F;
     cpu.hot.regs[15] = pc + 8;
   }
+
   void start_thumb(u32 pc) {
     cpu.hot.cpsr = 0x3F;
     cpu.hot.regs[15] = pc + 4;
   }
+
   void step(int n = 1) {
     cpu.steps = 0;
     cpu.step_limit = static_cast<u32>(n);
@@ -40,7 +49,9 @@ struct Harness {
     interp::run(cpu);
     cpu.step_limit = 0;
   }
+
   u32& r(int i) { return cpu.hot.regs[i]; }
+
   u32 cpsr() const { return cpu.hot.cpsr; }
 };
 
@@ -195,7 +206,9 @@ static void test_thumb() {
       0x2077,         // target: movs r0, #0x77
       0x4770,         // bx lr
   };
-  for (size_t i = 0; i < code.size(); ++i) h.poke16(base + 2 * i, code[i]);
+  for (size_t i = 0; i < code.size(); ++i) {
+    h.poke16(base + 2 * i, code[i]);
+  }
   h.start_thumb(base);
   h.r(13) = 0x02002000;
   h.step(6);

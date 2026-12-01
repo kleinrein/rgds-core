@@ -19,7 +19,11 @@
 
 namespace media {
 
-enum class Kind { Video, Book, Folder };
+enum class Kind {
+    Video,
+    Book,
+    Folder
+};
 
 struct Item {
     Kind kind = Kind::Video;
@@ -36,8 +40,11 @@ struct Place {
     double length = 0;   // seconds; a book: its pages
     int64_t when = 0;    // unix time, for "Continue"
     std::string extra;   // a book's own settings: "dir=rtl;mode=book;paper=sepia;em=12"
+
     double fraction() const { return length > 0 ? std::clamp(position / length, 0.0, 1.0) : 0; }
+
     bool started() const { return position > 0.5; }
+
     bool finished() const { return length > 0 && position >= length * .97; }
 };
 
@@ -84,8 +91,10 @@ public:
     std::vector<std::pair<std::string, Poster>> take();
     // A poster already on the card, read at once (null when there is none).
     bool cached(const Item& item, Poster& out) const;
+
     // Without the thread (rgds-media --index): the folder posters are kept in, and one made (or read) now.
     void set_folder(const std::string& dir) { dir_ = dir; }
+
     bool make(const Item& item, Poster& out);
 
 private:

@@ -32,7 +32,9 @@ Stats& stats() {
 namespace {
 void line(std::FILE* f, const char* what, const Hist& h) {
   const u64 n = h.n.load(std::memory_order_relaxed);
-  if (!n) return;
+  if (!n) {
+    return;
+  }
   std::fprintf(
       f,
       "    %-12s %9llu  mean %7.1f us  max %8.1f us  total %8.1f ms  | <10us %llu, <50 %llu, <200 %llu, <1ms %llu, <5ms %llu, more %llu\n",
@@ -45,12 +47,16 @@ void line(std::FILE* f, const char* what, const Hist& h) {
 } // namespace
 
 void report(std::FILE* f) {
-  if (!enabled) return;
+  if (!enabled) {
+    return;
+  }
   static const char* const kName[KINDS] = {"2D engine A worker", "2D engine B worker", "3D bands"};
   Stats& s = stats();
   std::fprintf(f, "hand-offs (DS_HANDOFF_STATS):\n");
   for (int k = 0; k < KINDS; ++k) {
-    if (!s.wake[k].n.load() && !s.wake_parked[k].n.load() && !s.wait[k].n.load()) continue;
+    if (!s.wake[k].n.load() && !s.wake_parked[k].n.load() && !s.wait[k].n.load()) {
+      continue;
+    }
     std::fprintf(f, "  %s:\n", kName[k]);
     line(f, "wake spin", s.wake[k]);
     line(f, "wake parked", s.wake_parked[k]);
@@ -58,7 +64,9 @@ void report(std::FILE* f) {
     line(f, "wait", s.wait[k]);
     line(f, "back", s.back[k]);
     std::fprintf(f, "    waits by join site (catch_up, trap, journal, line0, remap, ranges_pre, ranges_post, other):");
-    for (int i = 0; i < 8; ++i) std::fprintf(f, " %llu", static_cast<unsigned long long>(s.wait_site[k][i].load()));
+    for (int i = 0; i < 8; ++i) {
+      std::fprintf(f, " %llu", static_cast<unsigned long long>(s.wait_site[k][i].load()));
+    }
     std::fputc('\n', f);
   }
 }

@@ -23,11 +23,14 @@ namespace {
 
 constexpr double MS = 1e6;
 
-bool near(double a, double b, double tol) { return std::fabs(a - b) <= tol; }
+bool near(double a, double b, double tol) {
+  return std::fabs(a - b) <= tol;
+}
 
 struct Panel {
   double period, phase;
   double last_flip = 0.0;
+
   double tick_after(double t) const { return phase + std::ceil((t - phase) / period) * period; }
 };
 
@@ -48,12 +51,14 @@ struct Sim {
   // before 19 October (the issue time at the vblank, the hold unknown).
   double margin = -1.0;
   bool report_hold = true;
+
   struct Pending {
     int panel;
     double at, swap, wait;
     int frame = 0;
     bool dropped_behind = false;
   };
+
   std::deque<Pending> pending;
   // The last frame's results, per panel.
   std::vector<double> lat, wait, gap;
@@ -74,10 +79,14 @@ struct Sim {
   void frame() {
     deliver(now);
     double d = lock.locked() ? static_cast<double>(lock.deadline(static_cast<u64>(now))) : now + free_period - work;
-    if (!lock.locked() && d < now) d = now;
+    if (!lock.locked() && d < now) {
+      d = now;
+    }
     const bool late = lock.locked() && d <= now;
     const double start = d <= now ? now : d;
-    if (late) ++late_starts;
+    if (late) {
+      ++late_starts;
+    }
     const int number = lock.started(static_cast<u64>(start), late);
     const double done = start + work;
     for (size_t i = 0; i < panels.size(); ++i) {
@@ -90,24 +99,30 @@ struct Sim {
         // own; that flip's record says so (it is still to be delivered: the
         // decision falls at its completion, after this frame's hand-off).
         ++dropped;
-        for (auto it = pending.rbegin(); it != pending.rend(); ++it)
+        for (auto it = pending.rbegin(); it != pending.rend(); ++it) {
           if (it->panel == static_cast<int>(i)) {
             it->dropped_behind = true;
             break;
           }
+        }
         continue;
       }
       const double at = p.tick_after(swap + gpu);
       lat[i] = at - swap;
       gap[i] = p.last_flip ? at - p.last_flip : p.period;
-      if (p.last_flip && gap[i] > 1.5 * p.period) ++repeats;
+      if (p.last_flip && gap[i] > 1.5 * p.period) {
+        ++repeats;
+      }
       p.last_flip = at;
       pending.push_back({static_cast<int>(i), at, swap, report_hold ? wait[i] : 0.0, number});
     }
     now = done;
   }
+
   void run(int n) {
-    for (int i = 0; i < n; ++i) frame();
+    for (int i = 0; i < n; ++i) {
+      frame();
+    }
   }
 };
 
@@ -336,7 +351,9 @@ int main() {
     sim.work = work0 + 6.0 * MS; // over its slot
     sim.frame();
     sim.work = work0;
-    for (int i = 0; i < 8; ++i) sim.frame();
+    for (int i = 0; i < 8; ++i) {
+      sim.frame();
+    }
     std::fprintf(stderr, "phase lock: mailbox, one long frame: repeats +%d, dropped +%d, late +%llu, band %.2f\n",
                  sim.repeats - repeats0, sim.dropped - dropped0, static_cast<unsigned long long>(lock.late() - late0),
                  lock.band_ns() / MS);
@@ -373,7 +390,9 @@ int main() {
     int held = 0;
     for (int i = 0; i < 12; ++i) {
       sim.frame();
-      if (sim.wait[0] > 0.0) ++held;
+      if (sim.wait[0] > 0.0) {
+        ++held;
+      }
     }
     std::fprintf(
         stderr,
@@ -419,7 +438,9 @@ int main() {
   {
     PhaseLock lock;
     u64 t = 1'000'000'000ull;
-    for (int i = 0; i < 10; ++i, t += static_cast<u64>(panel_period)) lock.flip(0, t, 0);
+    for (int i = 0; i < 10; ++i, t += static_cast<u64>(panel_period)) {
+      lock.flip(0, t, 0);
+    }
     CHECK(lock.locked());
     for (int i = 0; i < 60; ++i) {
       const u64 start = t - static_cast<u64>(17.0 * MS); // swapped 1 ms before its flip, 16 ms after its start
@@ -441,7 +462,9 @@ int main() {
     p.band_ns = 6.0 * MS;
     PhaseLock lock(p);
     u64 t = 1'000'000'000ull;
-    for (int i = 0; i < 10; ++i, t += static_cast<u64>(panel_period)) lock.flip(0, t, 0);
+    for (int i = 0; i < 10; ++i, t += static_cast<u64>(panel_period)) {
+      lock.flip(0, t, 0);
+    }
     for (int i = 0; i < 60 * 60; ++i, t += static_cast<u64>(panel_period)) {
       const u64 start = t - static_cast<u64>(12.0 * MS);
       const int frame = lock.started(start); // no deadline asked: free-running
@@ -459,7 +482,9 @@ int main() {
     PhaseLock lock;
     const u64 period = static_cast<u64>(panel_period);
     u64 t = 1'000'000'000ull;
-    for (int i = 0; i < 10; ++i, t += period) lock.flip(0, t, 0);
+    for (int i = 0; i < 10; ++i, t += period) {
+      lock.flip(0, t, 0);
+    }
     for (int i = 0; i < 120; ++i, t += period) { // a heavy scene, swaps not held, the work swinging 14 to 20 ms
       const u64 work = static_cast<u64>((i % 2 ? 14.0 : 20.0) * MS);
       const u64 start = t - work - static_cast<u64>(2.0 * MS);
@@ -493,11 +518,15 @@ int main() {
         lock.flip(0, t, start + static_cast<u64>(26.0 * MS), static_cast<u64>(13.0 * MS), false, frame);
       }
     };
-    for (int i = 0; i < 10; ++i, t += period) lock.flip(0, t, 0);
+    for (int i = 0; i < 10; ++i, t += period) {
+      lock.flip(0, t, 0);
+    }
     free_frames(300);
     CHECK(near(lock.work_mean_ns(), 13.0 * MS, 100'000.0));
     t += static_cast<u64>(3500.0 * MS);
-    for (int i = 0; i < 8; ++i, t += period * 2) lock.flip(0, t, t - static_cast<u64>(3.0 * MS));
+    for (int i = 0; i < 8; ++i, t += period * 2) {
+      lock.flip(0, t, t - static_cast<u64>(3.0 * MS));
+    }
     std::fprintf(stderr, "phase lock: after a held picture, work %.2f ms (frame 13)\n", lock.work_mean_ns() / MS);
     CHECK(near(lock.work_mean_ns(), 13.0 * MS, 100'000.0));
     CHECK(lock.locked());
@@ -511,7 +540,9 @@ int main() {
     PhaseLock lock;
     const u64 period = static_cast<u64>(1e9 / 60.0);
     u64 t = 1'000'000'000ull;
-    for (int i = 0; i < 10; ++i, t += period) lock.flip(0, t, 0);
+    for (int i = 0; i < 10; ++i, t += period) {
+      lock.flip(0, t, 0);
+    }
     int stalled = 0;
     for (int i = 0; i < 300; ++i, t += period) {
       const bool stall = i == 100;
@@ -519,7 +550,9 @@ int main() {
       const int frame = lock.started(start);
       lock.flip(0, t, start + static_cast<u64>((stall ? 990.0 : 26.0) * MS), stall ? 0 : static_cast<u64>(13.0 * MS),
                 false, frame);
-      if (stall) stalled = static_cast<int>(lock.work_mean_ns() / MS);
+      if (stall) {
+        stalled = static_cast<int>(lock.work_mean_ns() / MS);
+      }
     }
     std::fprintf(stderr, "phase lock: a 990 ms frame, work %d ms, 200 frames on %.2f ms (frame 13)\n", stalled,
                  lock.work_mean_ns() / MS);
@@ -532,10 +565,14 @@ int main() {
     PhaseLock lock;
     const u64 period = static_cast<u64>(1e9 / 60.0);
     u64 t = 1'000'000'000ull;
-    for (int i = 0; i < 10; ++i, t += period) lock.flip(0, t, 0);
+    for (int i = 0; i < 10; ++i, t += period) {
+      lock.flip(0, t, 0);
+    }
     const int first = lock.started(t - static_cast<u64>(12.0 * MS));
     CHECK(first != 0);
-    for (int i = 0; i < PhaseLock::RING; ++i) CHECK(lock.started(t - static_cast<u64>(12.0 * MS)) != first);
+    for (int i = 0; i < PhaseLock::RING; ++i) {
+      CHECK(lock.started(t - static_cast<u64>(12.0 * MS)) != first);
+    }
     const u64 samples = lock.samples();
     lock.flip(0, t, t - static_cast<u64>(2.0 * MS), 0, false, first);
     lock.flip(0, t + period, t + period - static_cast<u64>(2.0 * MS), 0, false, 0);
@@ -547,7 +584,9 @@ int main() {
   // the floor (floor_decay 0) the band decayed back into the deadline and missed again every ~300 frames.
   for (const bool floor : {true, false}) {
     PhaseLock::Params params;
-    if (!floor) params.floor_decay = 0.0;
+    if (!floor) {
+      params.floor_decay = 0.0;
+    }
     PhaseLock lock(params);
     Sim sim(lock, {Panel{1e9 / 60.0, 0.0}});
     sim.work = 8.0 * MS;
@@ -564,7 +603,9 @@ int main() {
     if (floor) {
       CHECK(lock.late() - late0 <= 1);
       CHECK(lock.band_ns() > 4.2 * MS);
-    } else CHECK(lock.late() - late0 >= 5);
+    } else {
+      CHECK(lock.late() - late0 >= 5);
+    }
   }
 
   std::fprintf(stderr, "phase_lock: ok\n");

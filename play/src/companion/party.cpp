@@ -14,22 +14,40 @@ std::string pokemon3_text(const uint8_t* bytes, int max) {
     std::string out;
     for (int i = 0; i < max; ++i) {
         uint8_t b = bytes[i];
-        if (b == 0xFF) break;
-        if (b >= 0xBB && b <= 0xD4) out += char('A' + b - 0xBB);
-        else if (b >= 0xD5 && b <= 0xEE) out += char('a' + b - 0xD5);
-        else if (b >= 0xA1 && b <= 0xAA) out += char('0' + b - 0xA1);
-        else if (b == 0x00) out += ' ';
-        else if (b == 0xAB) out += '!';
-        else if (b == 0xAC) out += '?';
-        else if (b == 0xAD) out += '.';
-        else if (b == 0xAE) out += '-';
-        else if (b == 0xB0) out += "…";
-        else if (b == 0xB3 || b == 0xB4) out += '\'';
-        else if (b == 0xB5) out += "♂";
-        else if (b == 0xB6) out += "♀";
-        else if (b == 0xB8) out += ',';
-        else if (b == 0xBA) out += '/';
-        else if (b == 0x1B) out += "é";
+        if (b == 0xFF) {
+            break;
+        }
+        if (b >= 0xBB && b <= 0xD4) {
+            out += char('A' + b - 0xBB);
+        } else if (b >= 0xD5 && b <= 0xEE) {
+            out += char('a' + b - 0xD5);
+        } else if (b >= 0xA1 && b <= 0xAA) {
+            out += char('0' + b - 0xA1);
+        } else if (b == 0x00) {
+            out += ' ';
+        } else if (b == 0xAB) {
+            out += '!';
+        } else if (b == 0xAC) {
+            out += '?';
+        } else if (b == 0xAD) {
+            out += '.';
+        } else if (b == 0xAE) {
+            out += '-';
+        } else if (b == 0xB0) {
+            out += "…";
+        } else if (b == 0xB3 || b == 0xB4) {
+            out += '\'';
+        } else if (b == 0xB5) {
+            out += "♂";
+        } else if (b == 0xB6) {
+            out += "♀";
+        } else if (b == 0xB8) {
+            out += ',';
+        } else if (b == 0xBA) {
+            out += '/';
+        } else if (b == 0x1B) {
+            out += "é";
+        }
     }
     return out;
 }
@@ -39,7 +57,9 @@ namespace {
 // Where the growth block (species first) sits among the four, by personality % 24.
 constexpr uint8_t growth_slot[24] = {0, 0, 0, 0, 0, 0, 1, 1, 2, 3, 2, 3, 1, 1, 2, 3, 2, 3, 1, 1, 2, 3, 2, 3};
 
-uint64_t mix_key(uint64_t key, uint64_t v) { return (key ^ v) * 1099511628211ull; }
+uint64_t mix_key(uint64_t key, uint64_t v) {
+    return (key ^ v) * 1099511628211ull;
+}
 
 } // namespace
 
@@ -52,7 +72,9 @@ bool Party::read(Core& core) {
               : spec_.format == "dwm1"    ? read_dwm1(core, spec_.slots, spec_.count, spec_.names, team, key)
               : spec_.format == "pokemon1" || spec_.format == "pokemon2" ? read_pokemon_gb(core, gb_tables(), team, key)
                                                                          : read_pokemon3(core, team, key);
-    if (!ok) return false; // mid-write: keep the last good team
+    if (!ok) {
+        return false; // mid-write: keep the last good team
+    }
     bool changed = key != key_;
     key_ = key;
     members_ = std::move(team);
@@ -76,12 +98,16 @@ PokemonGbTables Party::gb_tables() const {
 bool Party::read_goldensun(Core& core, std::vector<PartyMember>& team, uint64_t& key) {
     const uint32_t flags = core.peek(spec_.count, 1);
     for (int i = 0; i < 8; ++i) {
-        if (!((flags >> i) & 1)) continue;
+        if (!((flags >> i) & 1)) {
+            continue;
+        }
         const uint32_t base = spec_.slots + uint32_t(i) * 0x14C;
         PartyMember m;
         for (int c = 0; c < 15; ++c) {
             char ch = char(core.peek(base + uint32_t(c), 1));
-            if (!ch) break;
+            if (!ch) {
+                break;
+            }
             m.name += ch >= 32 && ch < 127 ? ch : '?';
         }
         m.level = int(core.peek(base + 0x0F, 1));
@@ -89,10 +115,13 @@ bool Party::read_goldensun(Core& core, std::vector<PartyMember>& team, uint64_t&
         m.max_pp = int(core.peek(base + 0x36, 2));
         m.hp = int(core.peek(base + 0x38, 2));
         m.pp = int(core.peek(base + 0x3A, 2));
-        if (m.max_hp > 9999 || m.hp > m.max_hp || m.pp > m.max_pp) return false;
+        if (m.max_hp > 9999 || m.hp > m.max_hp || m.pp > m.max_pp) {
+            return false;
+        }
         for (uint64_t v :
-             {uint64_t(i), uint64_t(m.level), uint64_t(m.hp), uint64_t(m.max_hp), uint64_t(m.pp), uint64_t(m.max_pp)})
+             {uint64_t(i), uint64_t(m.level), uint64_t(m.hp), uint64_t(m.max_hp), uint64_t(m.pp), uint64_t(m.max_pp)}) {
             key = mix_key(key, v);
+        }
         team.push_back(std::move(m));
     }
     return true;
@@ -100,13 +129,17 @@ bool Party::read_goldensun(Core& core, std::vector<PartyMember>& team, uint64_t&
 
 bool Party::read_pokemon3(Core& core, std::vector<PartyMember>& team, uint64_t& key) {
     int count = int(core.peek(spec_.count, 1));
-    if (count > 6) count = 0; // not loaded yet
+    if (count > 6) {
+        count = 0; // not loaded yet
+    }
     for (int i = 0; i < count; ++i) {
         const uint32_t base = spec_.slots + uint32_t(i) * 100;
         uint8_t raw[100];
         for (int b = 0; b < 100; b += 4) {
             uint32_t v = core.peek(base + uint32_t(b), 4);
-            for (int k = 0; k < 4; ++k) raw[b + k] = uint8_t(v >> (8 * k));
+            for (int k = 0; k < 4; ++k) {
+                raw[b + k] = uint8_t(v >> (8 * k));
+            }
         }
         auto u32 = [&](int o) {
             return uint32_t(raw[o]) | uint32_t(raw[o + 1]) << 8 | uint32_t(raw[o + 2]) << 16 |
@@ -128,10 +161,13 @@ bool Party::read_pokemon3(Core& core, std::vector<PartyMember>& team, uint64_t& 
                    : (s & 0x20) ? "FRZ"
                    : (s & 0x40) ? "PAR"
                                 : "";
-        if (m.species <= 0 || m.species > 1000 || m.max_hp > 999 || m.hp > m.max_hp) return false; // mid-write
+        if (m.species <= 0 || m.species > 1000 || m.max_hp > 999 || m.hp > m.max_hp) {
+            return false; // mid-write
+        }
         for (uint64_t v : {uint64_t(m.species), uint64_t(m.level), uint64_t(m.hp), uint64_t(m.max_hp), uint64_t(s),
-                           uint64_t(m.egg), uint64_t(personality)})
+                           uint64_t(m.egg), uint64_t(personality)}) {
             key = mix_key(key, v);
+        }
         team.push_back(std::move(m));
     }
     return true;
@@ -139,20 +175,29 @@ bool Party::read_pokemon3(Core& core, std::vector<PartyMember>& team, uint64_t& 
 
 const Party::Icon* Party::icon(int species) const {
     auto found = icons_.find(species);
-    if (found != icons_.end()) return found->second.px[0].empty() ? nullptr : &found->second;
+    if (found != icons_.end()) {
+        return found->second.px[0].empty() ? nullptr : &found->second;
+    }
     Icon& ic = icons_[species];
     if (spec_.format == "pokemon1" || spec_.format == "pokemon2") {
-        if (!core_ || !pokemon_gb_icon(*core_, gb_tables(), species, ic.px)) ic = Icon{};
+        if (!core_ || !pokemon_gb_icon(*core_, gb_tables(), species, ic.px)) {
+            ic = Icon{};
+        }
         return ic.px[0].empty() ? nullptr : &ic;
     }
-    if (!core_ || !spec_.icons || !spec_.icon_palette_index || !spec_.icon_palettes) return nullptr;
+    if (!core_ || !spec_.icons || !spec_.icon_palette_index || !spec_.icon_palettes) {
+        return nullptr;
+    }
     const uint32_t gfx = core_->peek(spec_.icons + uint32_t(species) * 4, 4);
     const uint32_t which = core_->peek(spec_.icon_palette_index + uint32_t(species), 1);
-    if (which > 5 || gfx < 0x08000000 || gfx >= 0x0A000000) return nullptr;
+    if (which > 5 || gfx < 0x08000000 || gfx >= 0x0A000000) {
+        return nullptr;
+    }
     // The palette table's own tags (0xDAC0 and up): wrong addresses (another
     // release or revision of the game) show no icons rather than noise.
-    if (core_->peek(spec_.icon_palettes + 4, 2) != 0xDAC0 || core_->peek(spec_.icon_palettes + 12, 2) != 0xDAC1)
+    if (core_->peek(spec_.icon_palettes + 4, 2) != 0xDAC0 || core_->peek(spec_.icon_palettes + 12, 2) != 0xDAC1) {
         return nullptr;
+    }
     const uint32_t pal = core_->peek(spec_.icon_palettes + which * 8, 4);
     uint32_t colours[16];
     for (int c = 0; c < 16; ++c) {
@@ -164,14 +209,17 @@ const Party::Icon* Party::icon(int species) const {
     for (int step = 0; step < 2; ++step) {
         auto& px = ic.px[step];
         px.assign(32 * 32, 0);
-        for (int tile = 0; tile < 16; ++tile)
+        for (int tile = 0; tile < 16; ++tile) {
             for (int y = 0; y < 8; ++y) {
                 uint32_t row = core_->peek(gfx + uint32_t(step * 512 + tile * 32 + y * 4), 4);
                 for (int x = 0; x < 8; ++x) {
                     int c = (row >> (4 * x)) & 15;
-                    if (c) px[size_t(((tile / 4) * 8 + y) * 32 + (tile % 4) * 8 + x)] = colours[c];
+                    if (c) {
+                        px[size_t(((tile / 4) * 8 + y) * 32 + (tile % 4) * 8 + x)] = colours[c];
+                    }
                 }
             }
+        }
     }
     return &ic;
 }
@@ -195,8 +243,9 @@ void Party::draw(Canvas& out, const Look& look, const Font& font, uint64_t frame
     for (int i = 0; i < slots; ++i) {
         Box b{m + (i % cols) * (cw + gap), top + (i / cols) * (ch + gap), cw, ch};
         // The dock's corner stays free.
-        if (look.reserve_w && b.y + b.h > H - look.reserve_h && b.x + b.w > W - look.reserve_w)
+        if (look.reserve_w && b.y + b.h > H - look.reserve_h && b.x + b.w > W - look.reserve_w) {
             b.w = W - look.reserve_w - gap - b.x;
+        }
         const bool there = i < int(members_.size());
         if (!there) {
             // An empty place: recessed, like an empty slot in the launcher.
@@ -216,7 +265,9 @@ void Party::draw(Canvas& out, const Look& look, const Font& font, uint64_t frame
             if (const Icon* ic = icon(p.species)) {
                 const auto& px = ic->px[fainted ? 0 : (frame / 16) & 1];
                 out.blit_keyed(px.data(), 32, 32, bx + 4, by + 4, scale, 0);
-                if (fainted) out.fill_rect(bx + 4, by + 4, 32 * scale, 32 * scale, look.slot, 150);
+                if (fainted) {
+                    out.fill_rect(bx + 4, by + 4, 32 * scale, 32 * scale, look.slot, 150);
+                }
             }
             tx = bx + box + 12;
         }
@@ -235,12 +286,14 @@ void Party::draw(Canvas& out, const Look& look, const Font& font, uint64_t frame
             font.draw(out, tx, line, font.fit(p.name, big, tw - font.measure(level, small) - 8), big,
                       fainted ? look.muted : look.ink);
             const int label = font.measure("HP", small) + 8, numbers = font.measure("9999/9999", small) + 8;
+
             const struct {
                 const char* name;
                 int now, most;
                 Rgb colour;
             } bars[2] = {{"HP", p.hp, p.max_hp, hp_colour},
                          {spec_.format == "dwm1" ? "MP" : "PP", p.pp, p.max_pp, Rgb{64, 128, 232}}};
+
             for (int r = 0; r < 2; ++r) {
                 line += std::max(24, (ch - 40) / 2 - 2);
                 font.draw(out, tx, line, bars[r].name, small, look.muted);
@@ -253,7 +306,9 @@ void Party::draw(Canvas& out, const Look& look, const Font& font, uint64_t frame
         }
         int line = y + 32;
         font.draw(out, tx, line, font.fit(p.name, big, tw), big, fainted ? look.muted : look.ink);
-        if (p.egg) continue;
+        if (p.egg) {
+            continue;
+        }
         std::string level = p.level > 0 ? look.tr("Lv") + " " + std::to_string(p.level) : p.detail;
         line += 26;
         const int lw = font.draw(out, tx, line, level, small, look.muted);
@@ -273,7 +328,9 @@ void Party::draw(Canvas& out, const Look& look, const Font& font, uint64_t frame
         const int by = line + 12;
         meter(out, look, {tx, by, tw, 12}, p.max_hp ? double(p.hp) / p.max_hp : 0, hp_colour);
         const std::string hp = std::to_string(p.hp) + " / " + std::to_string(p.max_hp);
-        if (by + 12 + 22 <= y + ch) font.draw(out, right - font.measure(hp, small), by + 12 + 20, hp, small, look.ink);
+        if (by + 12 + 22 <= y + ch) {
+            font.draw(out, right - font.measure(hp, small), by + 12 + 20, hp, small, look.ink);
+        }
     }
 }
 

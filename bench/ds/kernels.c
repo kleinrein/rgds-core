@@ -30,8 +30,10 @@ static u32 S(_alu)(u32 x) {
 
 /* Block copies through memory: what LDM/STM pairs spend a game's time on. */
 static u32 S(_copy)(u32 x) {
-    for (int i = 0; i < 64; ++i) S(_data)[i] = x = S(_next)(x);
-    for (int pass = 0; pass < 4; ++pass)
+    for (int i = 0; i < 64; ++i) {
+        S(_data)[i] = x = S(_next)(x);
+    }
+    for (int pass = 0; pass < 4; ++pass) {
         for (int i = 0; i < 56; i += 8) {
             u32* to = S(_data) + 64 + i;
             const u32* from = S(_data) + i;
@@ -44,13 +46,16 @@ static u32 S(_copy)(u32 x) {
             to[6] = from[6];
             to[7] = from[7];
         }
+    }
     return S(_data)[64 + (x & 31)];
 }
 
 /* An insertion sort of noise: branches no predictor could guess. */
 static u32 S(_sort)(u32 x) {
     u32 sum = 0;
-    for (int i = 0; i < 32; ++i) S(_data)[i] = x = S(_next)(x);
+    for (int i = 0; i < 32; ++i) {
+        S(_data)[i] = x = S(_next)(x);
+    }
     for (int i = 1; i < 32; ++i) {
         u32 v = S(_data)[i];
         int j = i - 1;
@@ -60,7 +65,9 @@ static u32 S(_sort)(u32 x) {
         }
         S(_data)[j + 1] = v;
     }
-    for (int i = 0; i < 32; ++i) sum = sum * 31 + S(_data)[i];
+    for (int i = 0; i < 32; ++i) {
+        sum = sum * 31 + S(_data)[i];
+    }
     return sum;
 }
 
@@ -69,7 +76,9 @@ static u32 S(_bytes)(u32 x) {
     u8* b = (u8*)S(_data);
     s16* h = (s16*)S(_data);
     u32 sum = 0;
-    for (int i = 0; i < 64; ++i) S(_data)[i] = 0;
+    for (int i = 0; i < 64; ++i) {
+        S(_data)[i] = 0;
+    }
     for (int i = 0; i < 160; ++i) {
         x = S(_next)(x);
         b[i & 255] = (u8)x;
@@ -89,12 +98,15 @@ static u32 S(_matrix)(u32 x) {
     }
     u32 sum = 0;
     for (int pass = 0; pass < 2; ++pass) {
-        for (int r = 0; r < 4; ++r)
+        for (int r = 0; r < 4; ++r) {
             for (int c = 0; c < 4; ++c) {
                 s64 v = 0;
-                for (int k = 0; k < 4; ++k) v += (s64)m[r * 4 + k] * n[k * 4 + c];
+                for (int k = 0; k < 4; ++k) {
+                    v += (s64)m[r * 4 + k] * n[k * 4 + c];
+                }
                 out[r * 4 + c] = (s32)(v >> 12);
             }
+        }
         for (int i = 0; i < 16; ++i) {
             sum = sum * 17 + (u32)out[i];
             m[i] = out[i];
@@ -108,7 +120,9 @@ static u32 S(_crc32)(u32 x) {
     if (!S(_crc_ready)) {
         for (u32 i = 0; i < 256; ++i) {
             u32 c = i;
-            for (int k = 0; k < 8; ++k) c = c & 1 ? 0xEDB88320u ^ (c >> 1) : c >> 1;
+            for (int k = 0; k < 8; ++k) {
+                c = c & 1 ? 0xEDB88320u ^ (c >> 1) : c >> 1;
+            }
             S(_crc)[i] = c;
         }
         S(_crc_ready) = 1;
@@ -123,12 +137,31 @@ static u32 S(_crc32)(u32 x) {
 
 /* A bytecode interpreter: indirect branches on every step, like a game's script engine. */
 typedef u32 (*S(_op))(u32, u32);
-static u32 S(_add)(u32 a, u32 b) { return a + b; }
-static u32 S(_sub)(u32 a, u32 b) { return a - b; }
-static u32 S(_mul)(u32 a, u32 b) { return a * (b | 1); }
-static u32 S(_xor)(u32 a, u32 b) { return a ^ b; }
-static u32 S(_rol)(u32 a, u32 b) { return a << (b & 31) | a >> (-b & 31); }
-static u32 S(_not)(u32 a, u32 b) { return ~a + (b >> 3); }
+
+static u32 S(_add)(u32 a, u32 b) {
+    return a + b;
+}
+
+static u32 S(_sub)(u32 a, u32 b) {
+    return a - b;
+}
+
+static u32 S(_mul)(u32 a, u32 b) {
+    return a * (b | 1);
+}
+
+static u32 S(_xor)(u32 a, u32 b) {
+    return a ^ b;
+}
+
+static u32 S(_rol)(u32 a, u32 b) {
+    return a << (b & 31) | a >> (-b & 31);
+}
+
+static u32 S(_not)(u32 a, u32 b) {
+    return ~a + (b >> 3);
+}
+
 static u32 S(_vm)(u32 x) {
     static const S(_op) ops[6] = {S(_add), S(_sub), S(_mul), S(_xor), S(_rol), S(_not)};
     u32 acc = x;
@@ -141,12 +174,19 @@ static u32 S(_vm)(u32 x) {
 
 u32 KERNEL_NAME(int which, u32 seed) {
     switch (which) {
-    case 0: return S(_alu)(seed);
-    case 1: return S(_copy)(seed);
-    case 2: return S(_sort)(seed);
-    case 3: return S(_bytes)(seed);
-    case 4: return S(_matrix)(seed);
-    case 5: return S(_crc32)(seed);
-    default: return S(_vm)(seed);
+    case 0:
+        return S(_alu)(seed);
+    case 1:
+        return S(_copy)(seed);
+    case 2:
+        return S(_sort)(seed);
+    case 3:
+        return S(_bytes)(seed);
+    case 4:
+        return S(_matrix)(seed);
+    case 5:
+        return S(_crc32)(seed);
+    default:
+        return S(_vm)(seed);
     }
 }

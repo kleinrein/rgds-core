@@ -28,16 +28,31 @@ static int failures = 0;
     }                                                                                                                  \
   } while (0)
 
-static void w32(NDS& nds, u32 a, u32 v) { nds.bus.dma_write32(Cpu::ARM9, a, v); }
-static u32 r32(NDS& nds, u32 a) { return nds.bus.dma_read32(Cpu::ARM9, a); }
-static void w16(NDS& nds, u32 a, u16 v) { nds.bus.dma_write16(Cpu::ARM9, a, v); }
+static void w32(NDS& nds, u32 a, u32 v) {
+  nds.bus.dma_write32(Cpu::ARM9, a, v);
+}
+
+static u32 r32(NDS& nds, u32 a) {
+  return nds.bus.dma_read32(Cpu::ARM9, a);
+}
+
+static void w16(NDS& nds, u32 a, u16 v) {
+  nds.bus.dma_write16(Cpu::ARM9, a, v);
+}
 
 // Command port addresses.
-constexpr u32 CMD(u32 c) { return 0x04000400 + c * 4; }
+constexpr u32 CMD(u32 c) {
+  return 0x04000400 + c * 4;
+}
 
-static void power_on(NDS& nds) { w16(nds, 0x04000304, 0x820F); }
+static void power_on(NDS& nds) {
+  w16(nds, 0x04000304, 0x820F);
+}
+
 // Run the geometry engine for `cycles` system cycles.
-static void advance(NDS& nds, u32 cycles) { nds.sched.run_until(nds.sched.now() + cycles * 2); }
+static void advance(NDS& nds, u32 cycles) {
+  nds.sched.run_until(nds.sched.now() + cycles * 2);
+}
 
 // The synthesised GXSTAT (Phase 1a). There is no FIFO level, no stall and no
 // execution clock: a read replays whatever is queued and then answers from a
@@ -46,14 +61,18 @@ static void advance(NDS& nds, u32 cycles) { nds.sched.run_until(nds.sched.now() 
 static void test_gxstat_synthesis() {
   NDS nds;
   power_on(nds);
-  auto st = [&] { return r32(nds, 0x04000600); };
+  auto st = [&] {
+    return r32(nds, 0x04000600);
+  };
   // Empty, below half full, not busy -- before anything is queued.
   CHECK_EQ(st() & 0x07FF0000, 0x06000000u);
   CHECK(!(st() & (1u << 27)));
   // 300 commands: more than the old 4-deep pipe plus 256-entry FIFO plus
   // 64-entry stall queue could hold. The level still reads zero, the
   // half-full and empty bits still read set, and nothing stalls.
-  for (int i = 0; i < 300; ++i) w32(nds, CMD(0x10), 0);
+  for (int i = 0; i < 300; ++i) {
+    w32(nds, CMD(0x10), 0);
+  }
   CHECK_EQ(st() & 0x07FF0000, 0x06000000u);
   advance(nds, 5000);
   CHECK_EQ(st() & 0x07FF0000, 0x06000000u);
@@ -131,8 +150,11 @@ static void test_mode2_matrix_cache() {
     } else {
       const int rows = cmd == 0x16 || cmd == 0x18 ? 4 : 3;
       const int columns = cmd == 0x1A ? 3 : 4;
-      for (int c = 0; c < columns; ++c)
-        for (int r = 0; r < rows; ++r) w32(nds, CMD(cmd), c == r ? (c == 0 ? 0x2000 : 0x1000) : 0);
+      for (int c = 0; c < columns; ++c) {
+        for (int r = 0; r < rows; ++r) {
+          w32(nds, CMD(cmd), c == r ? (c == 0 ? 0x2000 : 0x1000) : 0);
+        }
+      }
     }
     position();
     CHECK_EQ(r32(nds, 0x04000620), 0x2000u);
@@ -158,11 +180,15 @@ static void test_clip_follows_mode2() {
     CHECK_EQ(r32(nds, 0x04000670), 0x3000u);
     // MTX_LOAD_4x3 of identity with translation x = 5.
     const u32 m[12] = {0x1000, 0, 0, 0, 0x1000, 0, 0, 0, 0x1000, 0x5000, 0, 0};
-    for (u32 v : m) w32(nds, CMD(0x17), v);
+    for (u32 v : m) {
+      w32(nds, CMD(0x17), v);
+    }
     CHECK_EQ(r32(nds, 0x04000670), 0x5000u);
     // MTX_MULT_4x3 by a translation x = 1 on top of it.
     const u32 t[12] = {0x1000, 0, 0, 0, 0x1000, 0, 0, 0, 0x1000, 0x1000, 0, 0};
-    for (u32 v : t) w32(nds, CMD(0x19), v);
+    for (u32 v : t) {
+      w32(nds, CMD(0x19), v);
+    }
     CHECK_EQ(r32(nds, 0x04000670), 0x6000u);
   }
 }
@@ -187,7 +213,9 @@ static void test_flat_quad() {
   w32(nds, CMD(0x40), 1);      // quads
   w32(nds, CMD(0x20), 0x001F); // red
   // A quad covering clip x in [-0.5, 0.5], y in [-0.5, 0.5] at z = 0 (w = 1).
-  auto v = [&](s16 x, s16 y) { w32(nds, CMD(0x25), (static_cast<u16>(y) << 16) | static_cast<u16>(x)); };
+  auto v = [&](s16 x, s16 y) {
+    w32(nds, CMD(0x25), (static_cast<u16>(y) << 16) | static_cast<u16>(x));
+  };
   v(-0x800, -0x800);
   v(0x800, -0x800);
   v(0x800, 0x800);
@@ -214,12 +242,15 @@ static void test_final_pass() {
   power_on(nds);
   // Each pass alone (AA, edge marking, fog with and without colour), then all together.
   static const u32 modes[] = {1u << 4, 1u << 5, 1u << 7, (1u << 7) | (1u << 6), (1u << 4) | (1u << 5) | (1u << 7)};
-  for (u32 m : modes)
+  for (u32 m : modes) {
     for (u32 seed = 0; seed < 4; ++seed) {
       const u32 d = nds.gpu3d.renderer().selftest_final_pass(seed, m);
-      if (d) std::fprintf(stderr, "final_pass dispcnt %x seed %u: %u diffs\n", m, seed, d);
+      if (d) {
+        std::fprintf(stderr, "final_pass dispcnt %x seed %u: %u diffs\n", m, seed, d);
+      }
       CHECK_EQ(d, 0u);
     }
+  }
 }
 
 int main() {

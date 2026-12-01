@@ -4,7 +4,9 @@
 
 void App::text(SDL_Renderer* r, std::string value, int x, int y, int size, const std::string& key, int max_chars,
                bool translate) {
-    if (translate) value = locale.text(value);
+    if (translate) {
+        value = locale.text(value);
+    }
     if (!preferences.pixel && font_ready) {
         rounded.draw(r, value, x, y, point_size(size), theme.at(key), max_chars, std::max(1, 612 - x));
         return;
@@ -33,13 +35,17 @@ void App::centered(SDL_Renderer* r, const std::string& source, int y, int size, 
         text(r, value, static_cast<int>(320 - width / 2), y, size, key, limit);
         return;
     }
-    while (count > 0 && pixel_cells(value, count) * size * 6 > 584) count--;
+    while (count > 0 && pixel_cells(value, count) * size * 6 > 584) {
+        count--;
+    }
     text(r, value, 320 - pixel_cells(value, count) * size * 3, y, size, key, count);
 }
 
 void App::label(SDL_Renderer* r, const std::string& source, int x, int y, int pixels, const std::string& key, int width,
                 bool translate) {
-    if (bench_off("rowtext") && settings.page != Page::Library) return;
+    if (bench_off("rowtext") && settings.page != Page::Library) {
+        return;
+    }
     auto value = translate ? locale.text(source) : source;
     if (!preferences.pixel && font_ready) {
         rounded.draw(r, value, x, y, pixels, theme.at(key), 1000, width);
@@ -70,9 +76,11 @@ void App::start_frame(SDL_Renderer* r, int x, int row, int tile, const std::stri
 
 std::string App::category_title(size_t index) {
     static const std::array<std::string, home_count> titles = {
-        "Settings", "Games", "Favourites", "Recents", "PictoChat", "Music", "Album", "Sound toy", "", "Last played"};
-    if (index == last_played_tile) return titles.back();
-    return toy_at(index)     ? "Sound toy"
+        "Settings", "Games", "Favourites", "Recents", "PictoChat", "Music", "Album", "Store", "", "Last played"};
+    if (index == last_played_tile) {
+        return titles.back();
+    }
+    return store_at(index)   ? "Store"
            : album_at(index) ? "Album"
            : media_at(index) ? "Media"
            : music_at(index) ? "Music"
@@ -83,14 +91,21 @@ void App::category_icon(SDL_Renderer* r, size_t index, int x, int y, int size) {
     static const std::array<SettingsIcon, home_count> symbols = {
         SettingsIcon::Sliders, SettingsIcon::Cartridge, SettingsIcon::Heart,  SettingsIcon::Clock, SettingsIcon::Chat,
         SettingsIcon::Music,   SettingsIcon::Art,       SettingsIcon::Volume, SettingsIcon::Play,  SettingsIcon::Play};
-    if (index == last_played_tile) return ui_icon(r, SettingsIcon::Play, x + size / 2, y + size / 2, size, "accent");
-    if (toy_at(index)) return voice_face(r, 0, x + size / 2, y + size / 2, size * 6 / 5, 0);
+    if (index == last_played_tile) {
+        return ui_icon(r, SettingsIcon::Play, x + size / 2, y + size / 2, size, "accent");
+    }
+    if (store_at(index)) { // drawn here, no SettingsIcon: a bag with its update count (store_screen.hpp)
+        store_glyph(r, x + size / 2, y + size / 2, size, theme.at("accent"));
+        store_badge(r, x + size, y, size);
+        return;
+    }
     // Media and Album have rich icons of their own (tools/build_app_icons.py) but no SettingsIcon: their simple-pixel
     // look is the nearest glyph (Play, Art).
     const char* art = media_at(index) ? "media" : album_at(index) ? "album" : nullptr;
     if (art && preferences.rich_icons &&
-        media.draw(r, asset_path(std::string("icons/") + art + ".bmp"), {x, y, size, size}, false))
+        media.draw(r, asset_path(std::string("icons/") + art + ".bmp"), {x, y, size, size}, false)) {
         return;
+    }
     ui_icon(r,
             media_at(index)   ? SettingsIcon::Play
             : music_at(index) ? SettingsIcon::Music
@@ -101,17 +116,20 @@ void App::category_icon(SDL_Renderer* r, size_t index, int x, int y, int size) {
 
 void App::settings_footer(SDL_Renderer* r, int y) {
     if (settings.page == Page::ShaderPicker || settings.page == Page::Photo || settings.page == Page::Rewind ||
-        (settings.page == Page::Album && album_viewing))
+        (settings.page == Page::Album && album_viewing)) {
         return;
+    }
     rect(r, 0, y + 424, 640, 56, "background");
     rect(r, 24, y + 424, 592, 1, "line");
     const bool pressed = footer_pressed(true), a_pressed = footer_pressed(false);
     footer_button(r, 12, y + 432, 160, "Back", "B", false, pressed);
     if (settings.page == Page::Keyboard) {
         const bool searching = edit_field == 4 || edit_field == 6 || edit_field == 11;
-        if (secret_field()) // a password: L shows or hides it
+        if (secret_field()) { // a password: L shows or hides it
             key_hints(r, 320, y + 452, {{"L", secret_shown ? "Hide" : "Show"}, {"X", "Delete"}}, 0, 16, 280);
-        else key_hints(r, 320, y + 452, {{"X", "Delete"}, {"Start", searching ? "Search" : "Done"}}, 0, 16, 280);
+        } else {
+            key_hints(r, 320, y + 452, {{"X", "Delete"}, {"Start", searching ? "Search" : "Done"}}, 0, 16, 280);
+        }
         footer_button(r, 468, y + 432, 160, searching ? "Search" : "Done", "", true, a_pressed);
         return;
     }
@@ -119,30 +137,39 @@ void App::settings_footer(SDL_Renderer* r, int y) {
         footer_button(r, 468, y + 432, 160, "Journal", "A", true, a_pressed);
         return;
     }
-    if (settings.page == Page::Microphone || settings.page == Page::BatteryHealth) return;
+    if (settings.page == Page::Microphone || settings.page == Page::BatteryHealth) {
+        return;
+    }
     if (settings.page == Page::Journal) {
-        if (journal_count() > 1) key_hints(r, 320, y + 452, {{"L R", "Day"}}, 0, 16, 200);
+        if (journal_count() > 1) {
+            key_hints(r, 320, y + 452, {{"L R", "Day"}}, 0, 16, 200);
+        }
         const auto* entry = journal_entry(settings.focus);
         const bool photo = entry ? !entry->photo.empty()
                                  : journal_recap_row(settings.focus) && !summary.journal.recap->first_photo.empty();
-        if (photo) footer_button(r, 468, y + 432, 160, "View", "A", true, a_pressed);
+        if (photo) {
+            footer_button(r, 468, y + 432, 160, "View", "A", true, a_pressed);
+        }
         return;
     }
     if (settings.page == Page::GameInfo) {
-        if (!picker_open && info_pictures.size() > 1)
+        if (!picker_open && info_pictures.size() > 1) {
             key_hints(r, 320, y + 452, {{"L R", "Picture"}, {"A", "Next picture"}}, 0, 16, 280);
+        }
         return;
     }
-    if (settings.page == Page::GameSwitcher && !home_switcher)
+    if (settings.page == Page::GameSwitcher && !home_switcher) {
         key_hints(r, 320, y + 452, {{"X", "Game menu"}}, 0, 16, 280);
+    }
     if (settings.page == Page::Album) {
         if (album_sharing) {
             footer_button(r, 468, y + 432, 160, "Done", "A", true, a_pressed);
             return;
         }
         if (!picker_open && !album_viewing) {
-            if (album.empty()) key_hints(r, 320, y + 452, {{"Y", "More"}}, 0, 16, 280);
-            else {
+            if (album.empty()) {
+                key_hints(r, 320, y + 452, {{"Y", "More"}}, 0, 16, 280);
+            } else {
                 key_hints(r, 320, y + 452, {{"X", "Delete"}, {"Y", "More"}}, 0, 16, 280);
                 footer_button(r, 468, y + 432, 160, "View", "A", true, a_pressed);
             }
@@ -157,34 +184,41 @@ void App::settings_footer(SDL_Renderer* r, int y) {
         if (!picker_open) {
             const auto* row = files_focused();
             key_hints(r, 320, y + 452, {{"X", "Mark"}, {"Y", "More"}}, 0, 16, 280);
-            if (row) footer_button(r, 468, y + 432, 160, row->dir ? "Open" : "Choose", "A", true, a_pressed);
+            if (row) {
+                footer_button(r, 468, y + 432, 160, row->dir ? "Open" : "Choose", "A", true, a_pressed);
+            }
         }
         return;
     }
     if (settings.page == Page::SaveGallery) {
         if (!picker_open) {
             std::vector<KeyHint> keys{{"Y", "More"}};
-            if (slot_occupied(settings.focus) && settings.focus != auto_slot)
+            if (slot_occupied(settings.focus) && settings.focus != auto_slot) {
                 keys.insert(keys.begin(), {"X", "Delete"});
+            }
             key_hints(r, 320, y + 452, keys, 0, 16, 280);
         }
-        if (slot_primary_enabled(settings.focus))
+        if (slot_primary_enabled(settings.focus)) {
             footer_button(r, 468, y + 432, 160, slot_primary_name(), "A", true, a_pressed);
+        }
         return;
     }
-    if (settings.page == Page::Cheats && !picker_open)
+    if (settings.page == Page::Cheats && !picker_open) {
         key_hints(r, 320, y + 452, {{"L R", "Tabs"}, {"X", "Search"}}, 0, 16, 280);
+    }
     if (settings.page == Page::Maintenance && !picker_open) {
         const auto stage = update_stage();
-        if (stage != UpdateStage::None && stage != UpdateStage::Running)
+        if (stage != UpdateStage::None && stage != UpdateStage::Running) {
             hotkey_pill(r, 184, y + 432, 272, 40, update_action_name(stage), KeyLook::Panel,
                         pointer_down && contact_y >= 424 && contact_x >= 200 && contact_x < 440);
+        }
     }
     if ((settings.page == Page::EmulatorOptions && !emulator_option_enabled(settings.focus)) ||
         (settings.page == Page::Cheats && cheat_view != CheatView::Groups && !cheat_togglable(settings.focus)) ||
         (settings.page == Page::Motion && settings.focus >= 2) ||
-        (settings.page == Page::Homebrew && list_count() == 0))
+        (settings.page == Page::Homebrew && list_count() == 0)) {
         return;
+    }
     footer_button(
         r, 468, y + 432, 160,
         settings.page == Page::ShaderPicker ? "Apply"
@@ -210,19 +244,24 @@ void App::ui_icon(SDL_Renderer* r, SettingsIcon symbol, int x, int y, int size, 
         size = int(std::round(size * (1 + .14 * pop)));
         y -= int(std::round(3 * pop));
     }
-    if (!preferences.rich_icons && draw_pixel_icon(s, r, symbol, x, y, size, theme.at(key))) return;
+    if (!preferences.rich_icons && draw_pixel_icon(s, r, symbol, x, y, size, theme.at(key))) {
+        return;
+    }
     auto name = icon_asset(symbol);
     if (preferences.rich_icons && name && size >= 20 &&
         media.draw(r, asset_path(std::string("icons/") + name + ".bmp"), {x - size / 2, y - size / 2, size, size},
-                   false))
+                   false)) {
         return;
+    }
     draw_settings_icon(s, r, symbol, x, y, size, theme.at(key));
 }
 
 void App::settings_card(SDL_Renderer* r, int x, int y, int w, int h, bool focused) {
     round_rect(r, x, y + 3, w, h, card_radius, "slot");
     round_rect(r, x, y, w, h, card_radius, focused ? "accent" : "panel");
-    if (focused) round_rect(r, x + 2, y + 2, w - 4, h - 4, card_radius - 2, "focus");
+    if (focused) {
+        round_rect(r, x + 2, y + 2, w - 4, h - 4, card_radius - 2, "focus");
+    }
 }
 
 void App::list_row(SDL_Renderer* r, int y, int index, const std::string& title, const std::string& value, bool enabled,
@@ -232,14 +271,16 @@ void App::list_row(SDL_Renderer* r, int y, int index, const std::string& title, 
     int dx = 24;
     move_element(uint32_t(index), dx, row, 566, 66, focused, list_top, list_top + list_height, 20, 595);
     dx -= 24;
-    if (bench_off("rows")) return;
+    if (bench_off("rows")) {
+        return;
+    }
     settings_card(r, 24 + dx, row, 566, 66, focused);
     round_rect(r, 38 + dx, row + 11, 44, 44, well_radius, focused && enabled ? "accent" : "slot");
     // The Settings root's Files row has a rich icon of its own (tools/build_app_icons.py); the Folder glyph inside
     // Files stays the plain one.
     const bool files_art = settings.page == Page::Settings && title == "Files" && preferences.rich_icons &&
                            media.draw(r, asset_path("icons/files.bmp"), {60 + dx - 13, row + 20, 26, 26}, false);
-    if (!files_art)
+    if (!files_art) {
         ui_icon(r,
                 settings.page == Page::SaveGallery        ? gallery_icon()
                 : settings.page == Page::ShaderPicker     ? SettingsIcon::Shader
@@ -250,6 +291,7 @@ void App::list_row(SDL_Renderer* r, int y, int index, const std::string& title, 
                 : settings.page == Page::Files            ? files_row_icon(index)
                                                           : settings_icon_for(title),
                 60 + dx, row + 33, 25, enabled ? (focused ? "on_accent" : "accent") : "muted");
+    }
     const bool toggle = switches && (value == "On" || value == "Off");
     const int dot = swatch ? 22 : 0;
     const int value_width = value.empty() ? 0
@@ -257,7 +299,9 @@ void App::list_row(SDL_Renderer* r, int y, int index, const std::string& title, 
                                           : std::min(224, label_width(value, 18) + (enabled ? 46 : 28) + dot);
     const int text_width = 464 - (value_width ? value_width + 16 : 28);
     // A note (the root's summaries) is a second line under a smaller title; it is data, not a translation key.
-    if (!note.empty()) label(r, note, 98 + dx, row + 38, 15, focused ? "ink" : "muted", text_width, false);
+    if (!note.empty()) {
+        label(r, note, 98 + dx, row + 38, 15, focused ? "ink" : "muted", text_width, false);
+    }
     label(r, title, 98 + dx, note.empty() ? row + 19 : row + 8, note.empty() ? 24 : 22, enabled ? "ink" : "muted",
           text_width,
           settings.page != Page::Wifi && settings.page != Page::Bluetooth && settings.page != Page::Cheats &&
@@ -268,7 +312,9 @@ void App::list_row(SDL_Renderer* r, int y, int index, const std::string& title, 
         // A usage gauge under the title (Device information > Free space): sunken track, lit fill for the used part.
         const int track = std::max(40, text_width - 12), fill = int(std::lround(track * std::clamp(bar, 0., 1.)));
         sunken_track(r, 98 + dx, row + 41, track, 12, 6);
-        if (fill > 0) raised_pill(r, 98 + dx, row + 41, std::max(12, fill), 12, 6, theme.at("accent"), 0, false);
+        if (fill > 0) {
+            raised_pill(r, 98 + dx, row + 41, std::max(12, fill), 12, 6, theme.at("accent"), 0, false);
+        }
     }
     if (toggle) {
         draw_toggle(r, 524 + dx, row + 19, title, value == "On", enabled);
@@ -276,19 +322,26 @@ void App::list_row(SDL_Renderer* r, int y, int index, const std::string& title, 
         // Even 14 px margins; text, swatch and chevron on one centre line.
         int x = 574 - value_width + dx;
         round_rect(r, x, row + 18, value_width, 30, 15, focused ? "panel" : "slot");
-        if (swatch) accent_swatch(r, x + 22, row + 33, 8, *swatch);
+        if (swatch) {
+            accent_swatch(r, x + 22, row + 33, 8, *swatch);
+        }
         label(r, value, x + 14 + dot, centred_label_y(locale.text(value), 18, row + 33), 18,
               enabled ? "accent" : "muted", value_width - (enabled ? 46 : 28) - dot);
-        if (enabled) ui_icon(r, SettingsIcon::Chevron, x + value_width - 17, row + 33, 12, "accent");
-    } else if (enabled) ui_icon(r, SettingsIcon::Chevron, 570 + dx, row + 33, 14, focused ? "accent" : "muted");
+        if (enabled) {
+            ui_icon(r, SettingsIcon::Chevron, x + value_width - 17, row + 33, 12, "accent");
+        }
+    } else if (enabled) {
+        ui_icon(r, SettingsIcon::Chevron, 570 + dx, row + 33, 14, focused ? "accent" : "muted");
+    }
 }
 
 void App::draw_toggle(SDL_Renderer* r, int x, int y, const std::string& name, bool value, bool enabled) {
     auto key = std::make_pair(int(settings.page), name);
     auto now = s.GetTicks();
     auto found = toggle_motion.find(key);
-    if (found == toggle_motion.end())
+    if (found == toggle_motion.end()) {
         found = toggle_motion.emplace(key, ToggleMotion{value, float(value), now - 100}).first;
+    }
     auto& motion = found->second;
     // 160 ms ease-out: long enough to read as a slide on the handheld's 60 Hz panel, and the lit track fades in
     // with the knob instead of popping on the first frame.
@@ -305,9 +358,10 @@ void App::draw_toggle(SDL_Renderer* r, int x, int y, const std::string& name, bo
     }
     sunken_track(r, x, y, 44, 28, 14);
     const float lit = position();
-    if (enabled && lit > .02f)
+    if (enabled && lit > .02f) {
         raised_pill(r, x + 1, y + 1, 42, 26, 13,
                     blend(theme.at("slot"), theme.at("accent"), int(std::lround(lit * 100))), 0, false);
+    }
     const int knob = x + 5 + int(std::lround(14 * lit));
     alpha_round(r, knob, y + 7, 18, 18, 9, shadow_colour(), preferences.dark ? 90 : 40);
     round_rect(r, knob, y + 5, 18, 18, 9, "panel");
@@ -325,9 +379,10 @@ void App::draw_scrollbar(SDL_Renderer* r, int x, int y, int height, int thumb, i
     round_rect(r, cx - 3, y + 11, 6, height - 22, 3, "background");
     const int top = y + offset, tw = width - 10, left = cx - tw / 2;
     alpha_round(r, left, top + 3, tw, thumb, tw / 2, shadow_colour(), preferences.dark ? 70 : 30);
-    if (dragging)
+    if (dragging) {
         alpha_round(r, left - 3, top - 3, tw + 6, thumb + 6, tw / 2 + 3, theme.at("accent"),
                     preferences.dark ? 70 : 50);
+    }
     glossy_pill(r, left, top, tw, thumb, tw / 2, theme.at("accent"), dragging ? .5 : 0);
     for (int line = -1; line <= 1; line++) {
         tint_rect(r, cx - 6, top + thumb / 2 + line * 6 + 1, 12, 2, blend(theme.at("accent"), Color{0, 0, 0}, 28));
@@ -339,8 +394,9 @@ void App::draw_scrollbar(SDL_Renderer* r, int x, int y, int height, int thumb, i
 // its own, and a screen of cards, pills and badges came to thousands a frame. Same rectangles, same order, same pixels.
 void App::round_rect(SDL_Renderer* r, int x, int y, int w, int h, int radius, const std::string& key) {
     color(r, key);
-    if (fill_round_on_panel(s, r, x, y, w, h, std::clamp(radius, 0, std::min(w, h) / 2), panel_rows,
-                            &round_corners)) return;
+    if (fill_round_on_panel(s, r, x, y, w, h, std::clamp(radius, 0, std::min(w, h) / 2), panel_rows, &round_corners)) {
+        return;
+    }
     auto& rows = fill_rows;
     rows.clear();
     rows.push_back({x + radius, y, w - 2 * radius, h});
@@ -386,8 +442,11 @@ void App::stat_tiles(SDL_Renderer* r, int y, const std::array<std::string, 3>& v
         round_rect(r, tx + 1, y + 1, w - 2, h - 2, 13, "background");
         // The badge: a soft accent disc with the glyph in accent, one style for every tile.
         smooth_arc(r, bx, by, 9, 18, 0, 1, accent, preferences.dark ? 60 : 40);
-        if (music) music_glyph(r, MusicGlyph(icons[size_t(i)]), bx, by, 20, accent);
-        else ui_icon(r, SettingsIcon(icons[size_t(i)]), bx, by, 18, "accent");
+        if (music) {
+            music_glyph(r, MusicGlyph(icons[size_t(i)]), bx, by, 20, accent);
+        } else {
+            ui_icon(r, SettingsIcon(icons[size_t(i)]), bx, by, 18, "accent");
+        }
         const auto& value = values[size_t(i)];
         const int value_size = label_width(value, 24, false) <= text_w ? 24 : 20;
         raw_label(r, value, tx + text_x, y + (value_size == 24 ? 10 : 13), value_size, "ink", text_w);
@@ -400,8 +459,12 @@ void App::stat_tiles(SDL_Renderer* r, int y, const std::array<std::string, 3>& v
 
 std::string App::hours_minutes(uint64_t seconds) {
     const uint64_t hours = seconds / 3600, minutes = (seconds / 60) % 60;
-    if (hours >= 100) return std::to_string(hours) + "h";
-    if (hours) return std::to_string(hours) + "h" + (minutes ? " " + std::to_string(minutes) + "m" : "");
+    if (hours >= 100) {
+        return std::to_string(hours) + "h";
+    }
+    if (hours) {
+        return std::to_string(hours) + "h" + (minutes ? " " + std::to_string(minutes) + "m" : "");
+    }
     return std::to_string(minutes) + "m";
 }
 

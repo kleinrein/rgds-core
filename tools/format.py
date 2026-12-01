@@ -11,12 +11,17 @@ left alone are listed in .yapfignore and .clang-format-ignore.
   python3 tools/format.py --diff       print what would change, touch nothing
   python3 tools/format.py --changed    only files changed against HEAD, plus new ones
   python3 tools/format.py --cpp src/   only C/C++, only under src/
+
+A file whose exact bytes were already found formatted (with the same pins and style files) is not formatted again:
+.cache/format-tools/clean.json remembers them, so a check of an unchanged tree takes about a second. --no-cache
+ignores it.
 """
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import difflib
 import fnmatch
 import hashlib
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -26,6 +31,7 @@ import venv
 ROOT = Path(__file__).resolve().parents[1]
 REQUIREMENTS = ROOT / 'requirements-format.txt'
 TOOLS = ROOT / '.cache' / 'format-tools'
+CLEAN = TOOLS / 'clean.json'
 PYTHON_SUFFIXES = {'.py'}
 CPP_SUFFIXES = {'.c', '.cc', '.cpp', '.cxx', '.h', '.hh', '.hpp', '.hxx'}
 
@@ -86,10 +92,45 @@ def formatter(name):
     return [str(tool('clang-format')), '--style=file', '--assume-filename', name]
 
 
-def format_one(name):
+def style_key():
+    """What a formatted file depends on besides its own bytes: the pinned versions and every style file."""
+    digest = hashlib.sha256(REQUIREMENTS.read_bytes())
+    styles = [
+        name for name in git_files('ls-files', '--cached', '--others', '--exclude-standard')
+        if Path(name).name in ('.clang-format', '.style.yapf')
+    ]
+    for name in sorted(set(styles)):
+        if (ROOT / name).is_file():
+            digest.update(name.encode() + b'\0' + (ROOT / name).read_bytes())
+    return digest.hexdigest()
+
+
+def read_clean(key):
+    """{file: sha256 of bytes known to be formatted}, empty when the style or pins changed."""
+    try:
+        data = json.loads(CLEAN.read_text())
+    except (OSError, ValueError):
+        return {}
+    return data.get('files', {}) if isinstance(data, dict) and data.get('key') == key else {}
+
+
+def write_clean(key, files):
+    TOOLS.mkdir(parents=True, exist_ok=True)
+    pending = CLEAN.with_name(f'.clean-{os.getpid()}.json')
+    pending.write_text(json.dumps({'key': key, 'files': files}, sort_keys=True))
+    os.replace(pending, CLEAN)  # another run writing at the same time only loses its additions
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def format_one(name, clean=None):
     """(name, original, formatted, error) for one file; the file itself is not touched."""
     path = ROOT / name
     original = path.read_bytes()
+    if clean and clean.get(name) == digest(original):
+        return name, original, original, None
     result = subprocess.run(formatter(name), cwd=ROOT, input=original, capture_output=True)
     if result.returncode != 0:
         return name, original, None, result.stderr.decode(errors='replace').strip()
@@ -107,6 +148,7 @@ def main(argv=None):
     language.add_argument('--python', action='store_true', help='only Python files (yapf)')
     language.add_argument('--cpp', action='store_true', help='only C/C++ files (clang-format)')
     parser.add_argument('--changed', action='store_true', help='only files changed against HEAD, plus untracked ones')
+    parser.add_argument('--no-cache', action='store_true', help='format every file, ignoring clean.json')
     parser.add_argument('paths', nargs='*', help='limit to these files or directories (repository-relative)')
     args = parser.parse_args(argv)
 
@@ -141,8 +183,15 @@ def main(argv=None):
         return 0
 
     ensure_tools()
+    key = style_key()
+    clean = {} if args.no_cache else read_clean(key)
     with ThreadPoolExecutor(max_workers=os.cpu_count() or 4) as pool:
-        results = list(pool.map(format_one, names))
+        results = list(pool.map(lambda name: format_one(name, clean), names))
+    # Remember every result that is formatted: files already clean, and (below) files rewritten to the formatted form.
+    known = dict(read_clean(key))
+    for name, original, formatted, error in results:
+        if not error and formatted == original:
+            known[name] = digest(original)
 
     errors = [(name, error) for name, _, _, error in results if error]
     pending = [
@@ -171,7 +220,9 @@ def main(argv=None):
                 skipped += 1
                 continue
             path.write_bytes(formatted)
+            known[name] = digest(formatted)
         print(f'Formatted {len(pending) - skipped} of {len(names)} files.', file=sys.stderr)
+    write_clean(key, known)
     if errors:
         return 2
     return 1 if pending and (args.check or args.diff) else 0

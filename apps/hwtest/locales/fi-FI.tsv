@@ -1,0 +1,189 @@
+# UTF-8 source	translation. One entry per line.
+{0} of {1}	{0}/{1}
+Every button works	Kaikki painikkeet toimivat
+Only the handheld's own pad reports {0}	Vain laitteen omat ohjaimet ilmoittavat {0}
+Every square responds	Jokainen ruutu reagoi
+Record something first	Nauhoita ensin jotain
+No sound output: {0}	Ei äänilähtöä: {0}
+SDL cannot record here: {0}	SDL ei voi nauhoittaa täällä: {0}
+no microphone	ei mikrofonia
+Recording	Nauhoitetaan
+Could not save the report	Raporttia ei voitu tallentaa
+Report saved	Raportti tallennettu
+Starting over	Aloitetaan alusta
+All buttons work	Kaikki painikkeet toimivat
+No stick on	Ei tikkua tässä
+this computer	tietokoneessa
+go round	pyöritä
+keyboard	näppäimistö
+Presses show here	Painallukset näkyvät tässä
+first	ensimmäinen
+Press every button on the list below	Paina jokaista alla olevan luettelon painiketta
+Pages	Sivut
+Every button is listened to: tap a tab to leave	Kaikkia painikkeita kuunnellaan: poistu napauttamalla välilehteä
+Stick round	Tikku ympäri
+L3 click	L3-painallus
+handheld only	vain laitteessa
+The system's keys (not waited for)	Järjestelmän näppäimet (ei odoteta)
+seen	nähty
+Home closes this app, power sleeps, volume changes the level.	Koti sulkee sovelluksen, virta nukuttaa, ääni säätää tasoa.
+{0} of {1} squares	{0}/{1} ruutua
+{0} covered	{0} kosketettu
+{0} reports/s	{0} raporttia/s
+jitter {0} px	värinä {0} px
+hold still for jitter	pidä paikallaan mitataksesi värinää
+{0} / {1} fingers	{0} / {1} sormea
+Draw on the lower screen	Piirrä alanäytölle
+Square test	Ruututesti
+Paint every square	Maalaa jokainen ruutu
+Slide a finger over the whole screen	Liu’uta sormea koko näytön yli
+Draw here with one finger or more	Piirrä tähän yhdellä tai useammalla sormella
+Squares	Ruudut
+Side by side: the two bars should stay in line	Rinnakkain: palkkien pitäisi pysyä linjassa
+Over the hinge: no jump or pause in the gap	Saranan yli: ei hyppyä eikä taukoa välissä
+X: other sweep   A, B or a tap: stop	X: toinen pyyhkäisy   A, B tai napautus: lopeta
+{0} on the lower screen	{0} alanäytöllä
+Look for pixels that stay dark or lit, and for bands in the ramps.	Etsi pikseleitä, jotka pysyvät pimeinä tai valaistuina, ja raitoja liukuväreissä.
+Screen	Näyttö
+Sync	Synkka
+Sync test	Synkronointitesti
+across the hinge	saranan yli
+Show on	Näytä
+Sweep	Pyyhkäisy
+Your recording	Nauhoituksesi
+1 kHz tone	1 kHz:n ääni
+Play a tone below	Toista ääni alta
+Each side alone, then a sweep	Kumpikin puoli erikseen, sitten pyyhkäisy
+Microphone	Mikrofoni
+silence	hiljaista
+loudest {0} dB	kovin {0} dB
+off	pois
+Speak or blow while it listens	Puhu tai puhalla, kun se kuuntelee
+Recording...	Nauhoitetaan…
+No recording yet	Ei vielä nauhoitusta
+Play	Toista
+Recording: speak now	Nauhoitetaan: puhu nyt
+Listening: speak, clap or blow	Kuunnellaan: puhu, taputa tai puhalla
+Playing: listen to each side	Toistetaan: kuuntele kumpaakin puolta
+Nothing is opened until you play or listen	Mitään ei avata ennen kuin toistat tai kuuntelet
+Sound is free again	Ääni on taas vapaana
+{0}% strength	{0} % voimakkuus
+Tap a pattern below to feel it	Napauta alla olevaa kuviota tunteaksesi sen
+Rumble {0}%	Tärinä {0} %
+Felt through the motor at this strength, apart from the Menu haptics setting	Tuntuu moottorissa tällä voimakkuudella valikon haptiikka-asetuksesta riippumatta
+No motor on this computer: the pattern is drawn, not felt	Tietokoneessa ei ole moottoria: kuvio piirretään, sitä ei tunne
+Held rumble, as games use it	Jatkuva tärinä, kuten pelit käyttävät
+Not on this computer	Ei tässä tietokoneessa
+No power supplies under {0}	Ei virtalähteitä kohteessa {0}
+No battery among the power supplies	Virtalähteiden joukossa ei ole akkua
+Not reported	Ei ilmoitettu
+Chart above	Kaavio yllä
+Power supplies	Virtalähteet
+connected	kytketty
+not connected	ei kytketty
+Lid	Kansi
+{0} problem	{0} ongelma
+{0} problems	{0} ongelmaa
+{0} of {1} work	{0}/{1} toimii
+Change	Vaihda
+Save report	Tallenna raportti
+saved	tallennettu
+Buttons	Painikkeet
+Screens	Näytöt
+Sound	Ääni
+Rumble	Tärinä
+Report	Raportti
+Buttons & stick	Painikkeet ja tikku
+Sound & microphone	Ääni ja mikrofoni
+Battery & lid	Akku ja kansi
+Black	Musta
+Grey 50%	Harmaa 50 %
+Grey steps	Harmaasävyportaat
+Smooth ramp	Tasainen liukuma
+Colour ramps	Väriliukumat
+Checker 1 pixel	Ruudukko 1 pikseli
+Checker 16	Ruudukko 16
+Top	Ylä
+Bottom	Ala
+Record 3 s	Nauhoita 3 s
+Play back	Toista
+Listen	Kuuntele
+then play back	ja toista
+louder	kovempaa
+live meter	reaaliaikainen mittari
+Not checked	Ei tarkistettu
+Works	Toimii
+Problem	Ongelma
+Up	Ylös
+Down	Alas
+Stick	Tikku
+Position	Sijainti
+Reach	Ulottuvuus
+Roundness error	Pyöreysvirhe
+Rests off centre	Lepoasento sivussa
+Buttons from	Painikkeet lähteestä
+Power button	Virta
+Volume +	Ääni +
+Volume -	Ääni -
+Current	Virta
+Power	Teho
+Temperature	Lämpötila
+Charge	Varaus
+Handled by the system	Järjestelmän hoitama
+Closing it puts the handheld to sleep	Sulkeminen vie laitteen lepotilaan
+Not readable	Ei luettavissa
+Closed	Kiinni
+Open	Auki
+Unfavourite	Poista suosikki
+Mains	Verkkovirta
+Wireless	Langaton
+Discharging	Purkautuu
+Not charging	Ei lataudu
+Full	Täynnä
+Unknown	Tuntematon
+{0} of {1} ticked	{0}/{1} merkitty
+stick reach {0}	tikun ulottuvuus {0}
+{0} of {1} patterns shown	{0}/{1} kuviota näytetty
+left	vasen
+right	oikea
+sweep	pyyhkäisy
+Nothing played yet	Mitään ei ole vielä toistettu
+Played {0}	Toistettu: {0}
+Not listened to yet	Ei vielä kuunneltu
+Loudest {0} dB	Kovin {0} dB
+heard sound	ääntä kuului
+nearly silent	lähes hiljaista
+{0} played	{0} toistettu
+No microphone	Ei mikrofonia
+Battery found, no charge reading	Akku löytyi, ei varauslukemaa
+Closing it puts the handheld to sleep; the system handles it	Kannen sulkeminen laittaa laitteen lepotilaan; järjestelmä hoitaa sen
+Draw on either screen	Piirrä kumpaan tahansa näyttöön
+Every square on the top screen responds	Jokainen yläruudun ruutu reagoi
+Headphones plugged in: the sound goes to them	Kuulokkeet kytketty: ääni menee niihin
+Headphones: not plugged in	Kuulokkeet: ei kytketty
+Headphones: the jack cannot be read	Kuulokkeet: liitäntää ei voi lukea
+Hear nothing? Turn the volume up with Volume +.	Ei kuulu mitään? Lisää ääntä Ääni +:lla.
+Listening stopped after 30 s	Kuuntelu loppui 30 s:n jälkeen
+Lower screen done	Alanäyttö valmis
+No jack switch found	Liitännän kytkintä ei löytynyt
+Not tested here	Ei testata tässä
+Not tried yet	Ei vielä kokeiltu
+Now the lower screen	Nyt alanäyttö
+Now the top screen	Nyt yläruutu
+Open the Battery page	Avaa Akku-sivu
+Paint every square here too	Maalaa jokainen ruutu myös tässä
+Plug headphones in once	Kytke kuulokkeet kerran
+Plugged in and out	Kytketty ja irrotettu
+Press again	Paina uudelleen
+R3 click	R3-painallus
+Right stick round	Oikea tikku ympäri
+Saved to {0}	Tallennettu: {0}
+Seen plugged in, not out yet	Nähty kytkettynä, ei vielä irrotettuna
+This screen is a touchscreen as well	Tämäkin näyttö on kosketusnäyttö
+Top screen done	Yläruutu valmis
+Top screen: {0} covered	Yläruutu: {0} katettu
+both	molemmat
+clears every result	poistaa kaikki tulokset
+right stick reach {0}	oikean tikun ulottuvuus {0}
+top {0} of {1}	yläruutu {0}/{1}
+{0}% charged	{0} % ladattu

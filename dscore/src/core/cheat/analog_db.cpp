@@ -26,6 +26,8 @@ extern "C" const ds::u8 dsperate_analog_db_begin[], dsperate_analog_db_end[];
 
 namespace ds::cheat {
 
-std::vector<u8> builtin_analog_database() { return std::vector<u8>(dsperate_analog_db_begin, dsperate_analog_db_end); }
+std::vector<u8> builtin_analog_database() {
+  return std::vector<u8>(dsperate_analog_db_begin, dsperate_analog_db_end);
+}
 
 } // namespace ds::cheat

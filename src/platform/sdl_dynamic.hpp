@@ -22,7 +22,7 @@
  X(CreateTexture) X(SetRenderTarget) X(RenderCopyEx) X(CreateTextureFromSurface) X(DestroyTexture) X(SetTextureBlendMode) X(SetTextureColorMod) X(RenderCopy) X(PushEvent) X(GetKeyFromName) \
  X(LoadBMP_RW) X(SetTextureAlphaMod) X(StartTextInput) X(StopTextInput) X(RenderSetClipRect) X(UpdateTexture) X(GetRenderTarget) X(GetHint) X(RenderFillRects) \
  X(RenderCopyF) X(RenderGetLogicalSize) X(RenderFillRectF) X(ConvertSurfaceFormat) X(RenderFillRectsF) \
- X(GetRenderDrawColor) X(GetRenderDrawBlendMode)
+ X(GetRenderDrawColor) X(GetRenderDrawBlendMode) X(GL_BindTexture) X(GL_UnbindTexture)
 // clang-format on
 
 struct Sdl {
@@ -30,6 +30,7 @@ struct Sdl {
 #define RGDS_DECLARE(name) decltype(&SDL_##name) name = nullptr;
     RGDS_SDL_FUNCTIONS(RGDS_DECLARE)
 #undef RGDS_DECLARE
+
     Sdl() {
         const char* custom = std::getenv("RGDS_SDL_LIBRARY");
         const char* candidates[] = {custom,
@@ -39,9 +40,13 @@ struct Sdl {
                                     "/usr/local/lib/libSDL2.dylib",
                                     "libSDL2.dylib"};
         for (auto path : candidates) {
-            if (path && (handle = dlopen(path, RTLD_NOW | RTLD_LOCAL))) break;
+            if (path && (handle = dlopen(path, RTLD_NOW | RTLD_LOCAL))) {
+                break;
+            }
         }
-        if (!handle) throw std::runtime_error("Cannot load SDL2. Set RGDS_SDL_LIBRARY to its full path.");
+        if (!handle) {
+            throw std::runtime_error("Cannot load SDL2. Set RGDS_SDL_LIBRARY to its full path.");
+        }
 #define RGDS_LOAD(name)                                                                                                \
     name = reinterpret_cast<decltype(name)>(dlsym(handle, "SDL_" #name));                                              \
     if (!name) {                                                                                                       \
@@ -52,9 +57,13 @@ struct Sdl {
         RGDS_SDL_FUNCTIONS(RGDS_LOAD)
 #undef RGDS_LOAD
     }
+
     ~Sdl() {
-        if (handle) dlclose(handle);
+        if (handle) {
+            dlclose(handle);
+        }
     }
+
     Sdl(const Sdl&) = delete;
     Sdl& operator=(const Sdl&) = delete;
 };

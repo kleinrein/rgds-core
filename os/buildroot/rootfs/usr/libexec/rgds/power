@@ -70,6 +70,9 @@ lid_closed() {
     for n in /sys/class/input/input*; do
         [ "$(cat $n/name 2>/dev/null)" = gpio-keys-hall ] || continue
         for e in $n/event*; do
+            # rgds-run when the release has it (one small process instead of an interpreter on every sleep check)
+            run=/usr/share/rgds/releases/$(cat /usr/share/rgds/active 2>/dev/null)/bin/rgds-run
+            if [ -x "$run" ]; then "$run" lid-state /dev/input/${e##*/} 2>/dev/null; return; fi
             python3 -c 'import array, fcntl, sys
 b = array.array("B", [0] * 8)
 with open(sys.argv[1], "rb") as f: fcntl.ioctl(f, (2 << 30) | (8 << 16) | (69 << 8) | 0x1b, b)

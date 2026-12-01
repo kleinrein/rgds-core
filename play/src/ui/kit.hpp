@@ -26,7 +26,9 @@ constexpr int small = 16, body = 20, title = 24, large = 28, number = 36;
 
 struct Box {
     int x = 0, y = 0, w = 0, h = 0;
+
     bool contains(int px, int py) const { return px >= x && py >= y && px < x + w && py < y + h; }
+
     bool empty() const { return w <= 0 || h <= 0; }
 };
 
@@ -35,6 +37,7 @@ struct Box {
 struct GameArt {
     int w = 0, h = 0;
     std::vector<uint8_t> index;
+
     bool empty() const { return index.empty(); }
 };
 

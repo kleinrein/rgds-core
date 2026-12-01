@@ -38,12 +38,14 @@ struct Header {
   u8 reserved3[56];
   u8 nintendo_logo[156];
   u16 logo_crc16, header_crc16;
+
   u32 game_code_u32() const {
     u32 v;
     __builtin_memcpy(&v, game_code, 4);
     return v;
   }
 };
+
 static_assert(sizeof(Header) == 0x160, "NDS header layout");
 
 // DSi extension of the header, ROM bytes 0x180..0x377 (GBATEK "DSi cartridge
@@ -72,6 +74,7 @@ struct TwlHeader {
   u8 arm9_hash[20], arm7_hash[20], digest_master_hash[20], banner_hash[20], arm9i_hash[20], arm7i_hash[20]; // 0x300
   static constexpr u32 ROM_OFFSET = 0x180;
 };
+
 static_assert(sizeof(TwlHeader) == 0x378 - 0x180, "TWL header layout");
 
 enum class SaveType : u8 {
@@ -88,28 +91,40 @@ enum class SaveType : u8 {
 class Cart {
 public:
   Cart(NDS& nds, std::unique_ptr<RomSource> rom);
+
   Cart(NDS& nds, std::vector<u8> rom) : Cart(nds, RomSource::from_memory(std::move(rom))) {}
+
   void reset();
   template <class S> void sync_state(S& s);
 
   const Header& header() const { return header_; }
+
   const TwlHeader& twl() const { return twl_; }
+
   bool dsi_capable() const { return (header_.unit_code & 2) != 0; }
+
   bool dsi_mode() const {
     return dsi_mode_;
   } // the card is in its DSi mode (see dsi_cart_)   // unit_code: 0 DS, 2 DS+DSi, 3 DSi only
+
   // Bounded reads of the image; past the end the bytes are 0xFF, as on a card.
   void rom_read(u32 addr, u8* dst, u32 n) const { rom_->read(addr, dst, n); }
+
   u32 rom_read32_at(u32 addr) const { return rom_->read32(addr); }
+
   u32 rom_size() const { return rom_->size(); } // bytes in the image
+
   // A boot binary's size as the header claims it, held to what a card can
   // carry into memory: no more than the card, nor than the largest main RAM.
   u32 boot_size(u32 claimed) const {
     const u32 most = rom_mask_ + 1 < (16u << 20) ? rom_mask_ + 1 : (16u << 20);
     return claimed < most ? claimed : most;
   }
+
   u32 rom_padded_size() const { return rom_mask_ + 1; } // what the card wraps at
+
   const RomSource& source() const { return *rom_; }
+
   u32 chip_id() const { return chip_id_; }
 
   // Cart bus.
@@ -121,30 +136,42 @@ public:
 
   // Save chip (AUXSPI).
   void spi_select() { spi_pos_ = 0; }
+
   void spi_release();
   u8 spi_transfer(u8 v);
+
   std::vector<u8>& sram() { return sram_; }
+
   SaveType save_type() const { return save_type_; }
+
   // Whether save_list.inc names this game's chip. When it doesn't, the chip
   // follows the save file's size, or is detected from the first save access,
   // and is lenient where a wrong guess would destroy data (FLASH programs
   // overwrite rather than AND, and grow to fit an address past the end).
   bool save_type_listed() const { return listed_; }
+
   // `fitted` is false when the file isn't the chip's size: the part that fits
   // was loaded, and the next write replaces the file, so keep the original.
   struct SaveLoad {
     bool fitted;
     u32 chip_bytes;
   };
+
   SaveLoad load_save(const u8* data, size_t n);
+
   bool sram_dirty() const { return sram_dirty_; }
+
   u32 sram_writes() const { return sram_writes_; } // bumped on every chip write
+
   void clear_sram_dirty() { sram_dirty_ = false; }
+
   // Set when a save state brought in save memory other than what was there:
   // the save file on disk is then not what the game continues from, and the
   // next write of it replaces something the game never saw.
   bool sram_from_state() const { return sram_from_state_; }
+
   void clear_sram_from_state() { sram_from_state_ = false; }
+
   void set_sram_flags(bool dirty, bool from_state) {
     sram_dirty_ = dirty;
     sram_from_state_ = from_state;
@@ -154,6 +181,7 @@ public:
   // the firmware's menu launches the card. Sticky until cleared; not in the
   // save state (describes what the frontend is waiting for, not the machine).
   bool launch_read() const { return launch_read_; }
+
   void clear_launch_read() { launch_read_ = false; }
 
   // Secure area for direct boot: 0x800 bytes from arm9_rom_offset, decrypted.
@@ -185,6 +213,7 @@ private:
   bool dsi_cart_ = false;
   u32 dsi_base_ = 0;      // where the DSi area starts (header 0x92, in 512 KB units)
   bool dsi_mode_ = false; // woken with 3D (or direct-booted on a DSi)
+
   bool dsi_area_blocked(u32 addr) const {
     return dsi_cart_ && listed_ && addr >= dsi_base_ && (!dsi_mode_ || addr < dsi_base_ + 0x3000);
   }
@@ -210,10 +239,12 @@ private:
   bool sram_dirty_ = false;
   bool sram_from_state_ = false;
   u32 sram_writes_ = 0;
+
   void mark_dirty() {
     sram_dirty_ = true;
     ++sram_writes_;
   }
+
   u32 spi_pos_ = 0;
   u8 spi_cmd_ = 0;
   u32 spi_addr_ = 0;
@@ -239,6 +270,7 @@ private:
   void nand_build_id();
   bool nand_command(const u8 cmd[8]); // false: not a NAND command, the ROM's own
   u32 nand_read32();
+
   bool nand_window_ok() const { return nand_window_ >= nand_base_ && nand_window_ - nand_base_ < sram_.size(); }
 
   bool listed_ = true;

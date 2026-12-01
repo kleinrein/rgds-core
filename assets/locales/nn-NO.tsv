@@ -1,4 +1,80 @@
 # UTF-8 source\ttranslation. One entry per line.	
+and 1 more	og 1 til
+and {0} more	og {0} til
+There are too many copies of {0} already.	Det finst alt for mange kopiar av {0}.
+Not enough room: {0} more is needed.	Ikkje nok plass: det manglar {0}.
+A game from {0} is in your library	Eit spel frå {0} ligg i biblioteket ditt
+Games from {0} are in your library	Spel frå {0} ligg i biblioteket ditt
+Videos from {0} are in your videos	Videoar frå {0} ligg i videoane dine
+Books from {0} are in your books	Bøker frå {0} ligg i bøkene dine
+{0} wants to send you something	{0} vil sende deg noko
+Music from {0} is in your music	Musikk frå {0} ligg i musikken din
+Everything from {0} has arrived	Alt frå {0} har kome
+Others nearby see you as {0}	Andre i nærleiken ser deg som {0}
+Waiting for {0} to accept	Ventar på at {0} tek imot
+Making a link with {0}…	Koplar til {0} …
+{0} were there already	{0} var der frå før
+{0} went out of reach.	{0} kom utanfor rekkjevidd.
+{0} is busy right now	{0} er oppteken akkurat no
+{0} wants to send you	{0} vil sende deg
+Making a link to {0}…	Koplar til {0} …
+{0} handhelds nearby	{0} konsollar i nærleiken
+{0} stopped sending.	{0} slutta å sende.
+{0} did not connect.	{0} kopla seg ikkje til.
+Could not reach {0}.	Fekk ikkje kontakt med {0}.
+{0} said no thanks.	{0} sa nei takk.
+{0} did not answer.	{0} svara ikkje.
+Sent to {0}	Sendt til {0}
+{0} videos	{0} videoar
+{0} books	{0} bøker
+From {0}	Frå {0}
+Took {0}	Tok {0}
+To {0}	Til {0}
+Turn it on to send and receive games. No Wi-Fi network needed.	Slå det på for å sende og ta imot spel. Du treng ikkje eit Wi-Fi-nettverk.
+Those games are for a system this handheld does not know.	Dei spela er for eit system denne konsollen ikkje kjenner.
+Ask your friend to open Beam in their Control Center.	Be venen din opne Beam i kontrollsenteret sitt.
+The link dropped. Send again to go on from here.	Sambandet fall ut. Send på nytt for å halde fram herifrå.
+The two handhelds could not reach each other.	Dei to konsollane fekk ikkje kontakt.
+The Wi-Fi radio is busy with something else.	Wi-Fi-radioen er oppteken med noko anna.
+The other handheld could not keep the games.	Den andre konsollen klarte ikkje å lagre spela.
+Stopped. Send again to go on from here.	Stoppa. Send på nytt for å halde fram herifrå.
+Send games and more to an RG DS nearby	Send spel og meir til ein RG DS i nærleiken
+The other handheld did not connect.	Den andre konsollen kopla seg ikkje til.
+Could not reach the other handheld.	Fekk ikkje kontakt med den andre konsollen.
+This handheld has no music folder	Denne konsollen har inga musikkmappe
+The Wi-Fi radio did not start.	Wi-Fi-radioen starta ikkje.
+Pick something to send first.	Vel noko å sende først.
+No games in the library yet	Ingen spel i biblioteket enno
+Could not read those games.	Kunne ikkje lese dei spela.
+The card is not keeping up.	Minnekortet heng ikkje med.
+They already had all of it	Alt var der frå før
+Bluetooth did not start.	Bluetooth starta ikkje.
+They went out of reach.	Dei kom utanfor rekkjevidd.
+They said no thanks.	Dei sa nei takk.
+They did not answer.	Dei svara ikkje.
+Beam did not start.	Beam starta ikkje.
+1 was there already	1 var der frå før
+About a minute left	Om lag eitt minutt att
+A few seconds left	Nokre sekund att
+Pick what to send	Vel kva du vil sende
+That did not work	Det fungerte ikkje
+Nothing to send.	Ingenting å sende.
+Took a moment	På eit augneblink
+Beam is off	Beam er av
+Right here	Rett her
+No thanks	Nei takk
+Waiting…	Ventar …
+Looking…	Leitar …
+Stopped	Stoppa
+1 album	1 album
+1 video	1 video
+Accept	Ta imot
+1 game	1 spel
+1 book	1 bok
+1 song	1 song
+Beam	Beam
+Busy	Oppteken
+OK	OK
 1 day	1 dag
 1 person nearby	1 person i nærleiken
 1 player	1 spelar
@@ -489,6 +565,7 @@ Health	Helse
 Heart containers	Hjartebehaldarar
 Heart pieces	Hjartebitar
 Hearts	Hjarte
+Magic	Magi
 High contrast	Høg kontrast
 History starts with your next game	Historikken startar med neste spel
 Hold	Hald inne
@@ -849,6 +926,9 @@ ROUNDED FONT UNAVAILABLE	AVRUNDA SKRIFT UTILGJENGELEG
 Route	Rute
 Rumble Pak games on DS, rumble cartridges on Game Boy and Game Boy Advance.	Rumble Pak-spel på DS, rumlekassettar på Game Boy og Game Boy Advance.
 Rumble strength	Rumlestyrke
+Button presses	Knappetrykk
+Buttons and touch both tap back. Turn this off to feel touch only.	Både knappar og berøring gjev eit trykk tilbake. Slå av for å kjenne berre berøring.
+Only touch taps back. Buttons, the stick and the D-pad stay still.	Berre berøring gjev eit trykk tilbake. Knappar, spaken og styrekrossen er stille.
 Rupees	Rupiar
 Sa	La
 Save	Lagre
@@ -1245,14 +1325,14 @@ zFast + NDS Color	zFast + DS-fargar
 {0} days ago	{0} dagar sidan
 {0} found. Choose Done to go to your library.	{0} funne. Vel Ferdig for å gå til biblioteket.
 {0} frames	{0} bilete
+{0} matching game	{0} spel funne
 {0} game	{0} spel
+{0} matching games	{0} spel funne
 {0} games	{0} spel
 {0} joined	{0} kom inn
 {0} left	{0} gjekk ut
 {0} match	{0} treff
 {0} matches	{0} treff
-{0} matching game	{0} spel funne
-{0} matching games	{0} spel funne
 {0} people nearby	{0} personar i nærleiken
 {0} players	{0} spelarar
 {0} settings	{0}-innstillingar
@@ -1605,11 +1685,11 @@ Search cheats	Søk etter juksekodar
 Type a cheat name…	Skriv eit namn på ein juksekode …
 {0} cheat on	{0} juksekode på
 {0} cheats on	{0} juksekodar på
+{0} matching cheat	{0} samsvarande juksekode
 {0} cheat	{0} juksekode
+{0} matching cheats	{0} samsvarande juksekodar
 {0} cheats	{0} juksekodar
 {0} on	{0} på
-{0} matching cheat	{0} samsvarande juksekode
-{0} matching cheats	{0} samsvarande juksekodar
 Press a button or direction. Anbernic / Escape cancels.	Trykk ein knapp eller retning. Anbernic / Escape avbryt.
 More…	Meir …
 Reading your library…	Les biblioteket ditt …
@@ -1662,7 +1742,9 @@ RetroAchievements	RetroAchievements
 Account	Konto
 RetroAchievements account	RetroAchievements-konto
 Achievements	Prestasjonar
+{0} more achievements	{0} prestasjonar til
 {0} achievements	{0} prestasjonar
+{0} resume points	{0} gjenopptakingspunkt
 {0} points	{0} poeng
 1 point	1 poeng
 Unlocked {0}	Låst opp {0}
@@ -1867,7 +1949,6 @@ Keep the handheld on until this is done.	La maskina vere på til dette er ferdig
 {0} save	{0} lagring
 {0} saves	{0} lagringar
 {0} resume point	{0} gjenopptakingspunkt
-{0} resume points	{0} gjenopptakingspunkt
 {0} hours of play time	{0} timar speletid
 {0} favourite	{0} favoritt
 {0} favourites	{0} favorittar
@@ -1886,18 +1967,7 @@ Not now	Ikkje no
 Something could not be read or written. The old card was only read: try again.	Noko kunne ikkje lesast eller skrivast. Det gamle kortet vart berre lese: prøv igjen.
 Coming from the stock system?	Kjem du frå originalsystemet?
 Your saves can come with you.	Lagringane dine kan bli med.
-Snake	Slange
-Press A or a direction to start	Trykk A eller ei retning for å starte
-Press A to carry on	Trykk A for å halde fram
-You win!	Du vann!
-New best!	Ny rekord!
-Game over	Spelet er over
 Best	Beste
-Play again	Spel igjen
-With walls	Med veggar
-Classic screen	Klassisk skjerm
-Walls	Veggar
-Swipe on either screen to steer	Sveip på ein av skjermane for å styre
 Slower	Saktare
 Faster	Raskare
 Pause	Pause
@@ -1916,7 +1986,6 @@ Played for {0}	Spela i {0}
 {0} photos	{0} bilete
 First time playing	Første gong
 First time since {0}	Første gong sidan {0}
-{0} more achievements	{0} prestasjonar til
 Earlier today	Tidlegare i dag
 Where you left off	Der du slapp
 Away for {0}	Borte i {0}
@@ -2032,6 +2101,7 @@ Text	Tekst
 Save data	Lagringsdata
 File	Fil
 {0} file	{0}-fil
+{0} GB free	{0} GB ledig
 {0} free	{0} ledig
 Sort by	Sorter etter
 Could not open it	Kunne ikkje opne han
@@ -2164,3 +2234,90 @@ on Home	på Heim
 Someone is in PictoChat Room {0}	Nokon er i PictoChat rom {0}
 1 friend here	1 ven her
 {0} friends here	{0} vener her
+A short buzz for buttons and taps.	Ein kort vibrasjon for knappar og trykk.
+Details	Detaljar
+Everything else, in Settings.	Alt anna, i Innstillingar.
+Friends' handhelds on the same Wi-Fi see you here.	Handhaldne til venner på same Wi-Fi ser deg her.
+How bright both screens are.	Kor lyse begge skjermane er.
+Menu sounds and menu music.	Menylydar og menymusikk.
+Reach the card's files from a computer on this Wi-Fi.	Nå filene på kortet frå ei datamaskin på dette Wi-Fi-nettet.
+Save both screens to the Album.	Lagre begge skjermane i Album.
+Silence every sound at once.	Slå av all lyd på ein gong.
+Switch between the light and the dark look.	Byt mellom lys og mørk utsjånad.
+Tap the speaker to mute.	Trykk på høgtalaren for å dempe.
+Turn Wi-Fi and Bluetooth off together.	Slå av Wi-Fi og Bluetooth samstundes.
+What is playing. Tap the card to open Music.	Det som spelar. Trykk på kortet for å opne Musikk.
+Looking for another RG DS on this Wi-Fi…	Ser etter ein annan RG DS på dette Wi-Fi-et…
+Join a Wi-Fi network first: both handhelds need to be on the same one.	Kopla til Wi-Fi først: begge konsollane må vere på same nett.
+{0} wants to be friends	{0} vil bli vener
+Befriend	Bli vener
+Yes, both show {0}	Ja, begge viser {0}
+{0} needs to say yes too	{0} må òg seie ja
+No other RG DS has answered yet. It needs to be awake, on the same Wi-Fi, with Nearby on: press Befriend there too.	Ingen annan RG DS har svart enno. Han må vere vaken, på same Wi-Fi og ha I nærleiken på: trykk Bli vener der òg.
+More than one handheld is befriending at once. Try again with just the two of you.	Meir enn éin konsoll prøver å bli vener samtidig. Prøv igjen med berre dykk to.
+The other handheld did not say yes in time.	Den andre konsollen sa ikkje ja i tide.
+No other RG DS answered. It needs to be awake, on the same Wi-Fi, with Nearby on.	Ingen annan RG DS svara. Han må vere vaken, på same Wi-Fi og ha I nærleiken på.
+Turn on and befriend	Slå på og bli vener
+No friends nearby	Ingen vener i nærleiken
+Apps	Appar
+Remove app	Fjern app
+Remove this app? What it saved stays.	Fjerne denne appen? Det ho har lagra, blir verande.
+Visible to everyone	Synleg for alle
+Visible to friends	Synleg for vener
+Not on Wi-Fi	Ikkje på Wi-Fi
+Both screens show {0}	Begge skjermane viser {0}
+Nearby is off	I nærleiken er av
+Turn it on to see friends and befriend handhelds on the same Wi-Fi.	Slå det på for å sjå vener og bli vener med konsollar på same Wi-Fi.
+Join the same Wi-Fi network as the other handheld.	Kopla til same Wi-Fi-nett som den andre konsollen.
+Looking for handhelds nearby…	Ser etter konsollar i nærleiken…
+The other RG DS needs to be awake, on this Wi-Fi, with Nearby on.	Den andre RG DS-en må vere vaken, på dette Wi-Fi-et og ha I nærleiken på.
+Waiting for a yes	Ventar på eit ja
+Said not now	Sa ikkje no
+Not friends yet	Ikkje vener enno
+Ask again	Spør igjen
+{0} said not now	{0} sa ikkje no
+{0} did not answer	{0} svara ikkje
+{0} has not answered yet	{0} har ikkje svara enno
+{0} wants to be friends. Open Nearby in the Control Center to answer.	{0} vil bli vener. Opna I nærleiken i kontrollsenteret for å svare.
+See friends and befriend handhelds on the same Wi-Fi.	Sjå vener og bli vener med konsollar på same Wi-Fi.
+Befriend another RG DS: open Nearby in the Control Center and pick it from the list.	Bli vener med ein annan RG DS: opna I nærleiken i kontrollsenteret og vel han i lista.
+Same as menu	Som menyen
+Games with their own DS language keep it.	Spel med eige DS-språk held på det.
+{0} is a different version here	{0} er ein annan versjon her
+{0} is not in your library	{0} er ikkje i biblioteket ditt
+Joining {0}…	Blir med {0}…
+Join {0}	Bli med i {0}
+Store	Butikk
+Featured	Utvald
+Create	Lag
+Watch & listen	Sjå og lytt
+Look	Utsjånad
+Installed	Installert
+Update all	Oppdater alle
+Uses the internet	Brukar internett
+From the author's GitHub	Frå utviklaren sin GitHub
+1 update waiting	1 oppdatering ventar
+{0} updates waiting	{0} oppdateringar ventar
+Apps made for both screens	Appar laga for begge skjermane
+The store needs the internet the first time	Butikken treng internett første gong
+Connect to Wi-Fi, then open the Store again.	Kopla til Wi-Fi, og opna Butikk igjen.
+The store list could not be verified	Butikklista kunne ikkje stadfestast
+Nothing is installed from it until it can be checked again.	Ingenting blir installert frå ho før ho kan sjekkast igjen.
+Nothing here yet	Ingenting her enno
+New apps arrive with the store's list.	Nye appar kjem med lista til butikken.
+The store did not open	Butikken opna ikkje
+Sections	Seksjonar
+Remove this app?	Fjerne denne appen?
+Remove data too	Fjern dataa òg
+The app is not on the Apps shelf yet.	Appen er ikkje på Appar-hylla enno.
+The Sound toy is on the Apps shelf now	Lydleikaren ligg på Appar-hylla no
+{0} is on your Apps shelf.	{0} ligg på Appar-hylla di.
+The app list is not available. Check Wi-Fi and try again.	Applista er ikkje tilgjengeleg. Sjekk Wi-Fi og prøv igjen.
+The app list could not be verified. Try again later.	Applista kunne ikkje stadfestast. Prøv igjen seinare.
+Play together	Spel saman
+{0} wants to play	{0} vil spele
+Play with {0}	Spel med {0}
+{0} said yes	{0} sa ja
+{0} needs the game first	{0} må ha spelet først
+No DS games to play	Ingen DS-spel å spele
+{0} wants to play. Open Nearby in the Control Center.	{0} vil spele. Opna I nærleiken i kontrollsenteret.

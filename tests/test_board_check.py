@@ -13,7 +13,6 @@ OLD_UBOOT = 'root=PARTLABEL=rgds-root-a rgds.detected=rgds rgds.adc=1061000\n'
 
 
 class BoardCheck(unittest.TestCase):
-
     def run_check(self, raw, model, cmdline=NEW_UBOOT, board_file=None, marker=False, uptime=25, readonly=False):
         tmp = Path(self.tmp.name)
         sysfs, boot = tmp / 'sys', tmp / 'boot'
@@ -116,10 +115,13 @@ class BoardCheck(unittest.TestCase):
 
         def rise():
             import threading, time
+
             def later():
                 time.sleep(1.5)
                 (tmp / 'sys/bus/iio/devices/iio:device0/in_voltage5_raw').write_text('1023\n')
+
             threading.Thread(target=later, daemon=True).start()
+
         rise()
         result['plus'] = self.run_check(620, 'Anbernic RG DS Plus', uptime=3)
         self.assertEqual(result['plus'], ('rgds_known=rgds-plus\n', 0, False))

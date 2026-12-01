@@ -67,6 +67,7 @@ struct SliceNext {
   CpuContext* ctx;
   const void* native;
 };
+
 // Event names, for the per-event census (DS_PROFILE).
 const char* event_name(u32 id);
 
@@ -84,12 +85,17 @@ public:
     slice_margin_ = dsi ? 16 : 0;
     cut_on_schedule_ = dsi;
   }
+
   // Timing::clock9_shift (1 or 2). On a DSi this can change mid-slice (SCFG_CLK9).
   void set_clock9_shift(u32 timing_shift);
+
   u32 clock9_shift() const { return shift9_; } // 1 = DSi ARM9 at 134 MHz
+
   // DSi SCFG_CLK9 write: floors ARM9Timestamp down to system cycles and back.
   void floor_arm9_clock(CpuContext& a9) {
-    if (!dsi_) return;
+    if (!dsi_) {
+      return;
+    }
     if (running_ != &a9) {
       arm9_carry_ = 0;
       return;
@@ -102,62 +108,86 @@ public:
   void cancel(EventId id);
   // Settle this device before a register access can replace its due event.
   void settle(EventId id);
+
   // schedule() overwrites a live event rather than refusing to re-arm it.
   bool armed(EventId id) const { return (armed_ & (1u << static_cast<u32>(id))) != 0; }
+
   // When an armed event is due and what it carries (for a subsystem that must re-make its event on load).
   u64 at(EventId id) const { return at_[static_cast<u32>(id)]; }
+
   u32 param(EventId id) const { return param_[static_cast<u32>(id)]; }
 
   // Current time, including the running CPU's cycles consumed so far, so
   // events scheduled mid-instruction are stamped relative to its position.
   u64 now() const {
-    if (!running_) return now_;
+    if (!running_) {
+      return now_;
+    }
     const u64 c =
         static_cast<u64>(running_start_budget_ - running_->hot.cycle_budget - running_->preempt_residual) + dma_used_;
-    if (running_rshift_) return running_base_ + (((c + running_carry_) >> running_rshift_) << 1);
+    if (running_rshift_) {
+      return running_base_ + (((c + running_carry_) >> running_rshift_) << 1);
+    }
     return running_base_ + (c << running_shift_);
   }
+
   const CpuContext* running() const { return running_; }
+
   // Debug: the running DSi ARM9's clock in its own core cycles, before now()'s flooring.
   u64 now_fine9() const {
     const u64 c =
         static_cast<u64>(running_start_budget_ - running_->hot.cycle_budget - running_->preempt_residual) + dma_used_;
     return (running_base_ << (running_rshift_ - 1)) + c + running_carry_;
   }
+
   bool idle_skip_enabled() const { return idle_skip_ != 0; }
+
   // The idle cut (on by default; DS_IDLE_CUT=0 / emu.idle_cut = false for the
   // exact timing): a CPU that keeps ending slices in a state it has already
   // been in -- same PC (or nearby, in the same loop) and identical registers --
   // is only re-reading. It gets a short probe instead of the whole slice; if the
   // probe ends in a known state too, the rest of the slice counts as run.
   void set_idle_cut(bool on) { idle_cut_ = on; }
+
   bool idle_cut() const { return idle_cut_; }
+
   void set_idle_skip(const char* mode); // DS_IDLE_SKIP / emu.idle_skip: "0", "1" or "all"/"2"
 
   // Called when an immediate DMA starts on `cpu`: it leaves its run loop
   // after the current instruction and the DMA takes over its slice, as a bus stall would.
   void preempt(CpuContext& cpu) {
-    if (running_ != &cpu || cpu.hot.cycle_budget <= 0) return;
+    if (running_ != &cpu || cpu.hot.cycle_budget <= 0) {
+      return;
+    }
     cpu.preempt_residual += cpu.hot.cycle_budget;
     cpu.hot.cycle_budget = 0;
   }
+
   // Called when `cpu` writes something the other CPU waits on with a tight
   // timeout (IPCSYNC boot handshake): ends the slice so the other CPU runs next.
   void yield(CpuContext& cpu) {
-    if (running_ != &cpu || cpu.hot.cycle_budget <= 0) return;
+    if (running_ != &cpu || cpu.hot.cycle_budget <= 0) {
+      return;
+    }
     cpu.yielded = true;
     cpu.preempt_residual += cpu.hot.cycle_budget;
     cpu.hot.cycle_budget = 0;
   }
+
   u64 next_deadline() const { return next_; }
+
   bool in_dma() const { return in_dma_; }
+
   void dma_progress(u32 used) {
-    if (dsi_) dma_used_ = used;
+    if (dsi_) {
+      dma_used_ = used;
+    }
   } // DSi only
 
   // Nominal time of the event whose handler is running; a periodic handler
   // must reschedule from this, not now(), or lateness accumulates.
   u64 event_time() const { return firing_at_; }
+
   // ARM7's own clock at a slice end (melonDS's ARM7Timestamp). arm7_debt_ is
   // what it still owes toward now_ (negative = ran past the slice end).
   u64 event_base7() const { return static_cast<u64>(static_cast<s64>(now_) - arm7_debt_); }
@@ -179,11 +209,16 @@ public:
   // Handlers are function pointers, so only deadlines are saved; each
   // subsystem re-binds its events with rebind() on load, checked by after_load().
   template <class S> void sync_state(S& s);
+
   void rebind(EventId id, EventFn fn) {
     const u32 i = static_cast<u32>(id);
-    if (armed_ & (1u << i)) fn_[i] = fn;
+    if (armed_ & (1u << i)) {
+      fn_[i] = fn;
+    }
   }
+
   bool after_load();
+
   bool at_slice_boundary() const { return running_ == nullptr && !in_dma_; }
 
 private:
@@ -196,6 +231,7 @@ private:
     bool skip9 = false, skip7 = false; // proven idle loop: do not execute this slice
     u64 t0 = 0;                        // prof::now_ns() at the CPU run's start
   } sl_;
+
   u64 run_until_native(u64 until, bool until_frame);
   u64 run_until_impl(u64 until, bool until_frame);
   void rescan();
@@ -251,21 +287,29 @@ private:
   s64 arm9_carry_ = 0;
   // A CPU's boot stall (CpuContext::boot_stall) comes off its budget before it runs.
   void defer_preempt_cost(CpuContext& cpu);
+
   static void take_stall(CpuContext& cpu) {
-    if (cpu.boot_stall <= 0) return;
+    if (cpu.boot_stall <= 0) {
+      return;
+    }
     const s32 take = cpu.boot_stall < cpu.hot.cycle_budget ? cpu.boot_stall : cpu.hot.cycle_budget;
     cpu.boot_stall -= take;
     cpu.hot.cycle_budget -= take;
   }
+
   // ARM9 core cycles consumed -> scheduler ticks (half ARM7 cycles), remainder carried.
   s32 budget9_for(s64 slice) const { return static_cast<s32>((slice << shift9_) - arm9_carry_); }
+
   s64 ticks9(s64 consumed9) {
-    if (!dsi_) return consumed9;
+    if (!dsi_) {
+      return consumed9;
+    }
     arm9_carry_ += consumed9;
     const s64 sys = arm9_carry_ >> (shift9_ + 1);
     arm9_carry_ -= sys << (shift9_ + 1);
     return sys << 1;
   }
+
   // A slice may run up to a small margin past SLICE_QUANTUM to land on an
   // event rather than split off a tiny slice. 0 on DS, 16 on DSi.
   s64 slice_margin_ = 0;

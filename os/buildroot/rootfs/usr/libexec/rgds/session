@@ -12,6 +12,14 @@ export SDL_TOUCH_MOUSE_EVENTS=0 SDL_MOUSE_TOUCH_EVENTS=0 RGDS_SDL_LIBRARY=/usr/l
 # RGDS_OS=1: RG DS Core hides what only stock firmware has (the Startup page's boot choice)
 export RGDS_SESSION_PLATFORM=independent RGDS_INPUT_PROFILE=mainline-rg-ds RGDS_LAUNCH_PROFILE=1 RGDS_OS=1
 export MESA_SHADER_CACHE_DIR=/data/rgds/cache/mesa
+# Python's bytecode for the release's runtime: the root filesystem is read-only, so without this every game or app
+# launch compiled emulators.py and the rest from source (~0.5 s of a launch on the RG DS, 2026-12-01). Our helpers
+# never write bytecode themselves (sys.dont_write_bytecode, -B); one niced job after boot fills the cache, and
+# other releases' caches go.
+export PYTHONPYCACHEPREFIX=/data/rgds/cache/python
+( sleep 20
+  for d in $PYTHONPYCACHEPREFIX/usr/share/rgds/releases/*; do [ "$d" = "$PYTHONPYCACHEPREFIX$APP" ] || rm -rf "$d"; done
+  nice -n 19 python3 -m compileall -q -l "$APP/runtime" > /dev/null 2>&1 ) &
 # the bottom panel's touchscreen sits on i2c-5 (fe5e0000)
 for e in /sys/class/input/event*; do
     case "$(readlink -f "$e/device")" in *fe5e0000.i2c*) export RGDS_TOUCH_DEV=/dev/input/${e##*/};; esac
@@ -95,10 +103,10 @@ $PIN $APP/bin/rgds-launcher --app $APP --data /data/rgds/userdata --top-display 
     --system-dir pce=/data/roms/pcecd --system-dir atari=/data/roms/atari --system-dir amiga=/data/roms/amiga \
     --system-dir atari7800=/data/roms/atari7800 --system-dir atari5200=/data/roms/atari5200 --system-dir lynx=/data/roms/lynx \
     --system-dir wonderswan=/data/roms/wonderswan --system-dir ngp=/data/roms/ngp \
-    --system-dir dos=/data/roms/dos --system-dir flash=/data/roms/flash \
+    --system-dir dos=/data/roms/dos --system-dir flash=/data/roms/flash --system-dir easyrpg=/data/roms/easyrpg \
     --system-dir pico8=/data/roms/pico8 --system-dir vb=/data/roms/vb \
     --system-dir sms=/data/roms/sms --system-dir psx=/data/roms/psx --system-dir n64=/data/roms/n64 --system-dir zx=/data/roms/zx --system-dir c64=/data/roms/c64 $CTR --system-dir psp=/data/roms/psp --system-dir dc=/data/roms/dc --system-dir gw=/data/roms/gw --system-dir arcade=/data/roms/arcade --system-dir scummvm=/data/roms/scummvm --system-dir ports=$APP/runtime/portmaster_files/entry --music-dir /data/music \
-    --system-dir ports=/data/portmaster/ports --system-dir ports=/data/apps >> $LOG 2>&1
+    --system-dir ports=/data/portmaster/ports --system-dir apps=/data/apps >> $LOG 2>&1
 status=$?
 # 128 + the signal when it was killed. The kernel's side goes with it: an out-of-memory kill (137) records nothing
 # itself, and GPU and card errors show here.

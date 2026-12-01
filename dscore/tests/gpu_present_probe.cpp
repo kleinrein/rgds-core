@@ -40,34 +40,53 @@ public:
     for (Buf& b : buf_) {
       b.len = static_cast<size_t>(w) * h * 4;
       b.fd = dmaheap::alloc(b.len, [](int) { return true; }, "gpu_present_probe"); // DS_DMA_HEAP picks the source
-      if (b.fd < 0) continue;
+      if (b.fd < 0) {
+        continue;
+      }
       void* p = mmap(nullptr, b.len, PROT_READ | PROT_WRITE, MAP_SHARED, b.fd, 0);
       b.px = p == MAP_FAILED ? nullptr : static_cast<u32*>(p);
     }
   }
+
   ~HeapOut() override {
     for (Buf& b : buf_) {
-      if (b.px) munmap(b.px, b.len);
-      if (b.fd >= 0) ::close(b.fd);
+      if (b.px) {
+        munmap(b.px, b.len);
+      }
+      if (b.fd >= 0) {
+        ::close(b.fd);
+      }
     }
   }
+
   bool ok() const { return buf_[0].px && buf_[1].px; }
+
   bool reopen(SDL_Window*, int, int) override { return false; }
+
   void close() override {}
+
   int width() const override { return w_; }
+
   int height() const override { return h_; }
+
   int bufs() const override { return 2; }
+
   int current() const override { return cur_; }
+
   u32* begin_frame() override {
     cur_ = static_cast<int>(n_++ & 1);
     return buf_[cur_].px;
   }
+
   void end_frame() override {
     shown_ = cur_;
     cur_ = -1;
   }
+
   bool dmabuf_plane(int i, DmabufPlane& o) const override {
-    if (i < 0 || i > 1 || buf_[i].fd < 0) return false;
+    if (i < 0 || i > 1 || buf_[i].fd < 0) {
+      return false;
+    }
     o.fd = buf_[i].fd;
     o.offset = 0;
     o.stride_bytes = static_cast<u32>(w_) * 4;
@@ -76,6 +95,7 @@ public:
     o.fourcc = 0x34325258u; // XR24
     return true;
   }
+
   // The shown buffer, read back through the cache.
   std::vector<u32> shown() const {
     const Buf& b = buf_[shown_ < 0 ? 0 : shown_];
@@ -94,6 +114,7 @@ private:
     u32* px = nullptr;
     size_t len = 0;
   };
+
   Buf buf_[2];
   int w_, h_, cur_ = -1, shown_ = -1;
   u64 n_ = 0;
@@ -114,11 +135,16 @@ struct Case {
 // The CPU scanline scaler's filters (core/gpu/gpu.cpp), restated per panel pixel.
 u32 lerp8(u32 a, u32 b, u32 f) {
   u32 r = 0;
-  for (u32 sh = 0; sh < 32; sh += 8) r |= ((((a >> sh) & 255) * (256 - f) + ((b >> sh) & 255) * f + 128) >> 8) << sh;
+  for (u32 sh = 0; sh < 32; sh += 8) {
+    r |= ((((a >> sh) & 255) * (256 - f) + ((b >> sh) & 255) * f + 128) >> 8) << sh;
+  }
   return r;
 }
+
 u32 lerp_linear(u32 a, u32 b, u32 f) { // Gpu's GammaLut
-  if (!f) return a;
+  if (!f) {
+    return a;
+  }
   auto to_lin = [](u32 c) {
     const double v = c / 255.0;
     return static_cast<u32>(std::lround((v <= 0.04045 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4)) * 4095.0));
@@ -128,10 +154,12 @@ u32 lerp_linear(u32 a, u32 b, u32 f) { // Gpu's GammaLut
     return static_cast<u32>(std::lround((v <= 0.0031308 ? v * 12.92 : 1.055 * std::pow(v, 1.0 / 2.4) - 0.055) * 255.0));
   };
   u32 r = 0xFF000000u;
-  for (u32 sh = 0; sh < 24; sh += 8)
+  for (u32 sh = 0; sh < 24; sh += 8) {
     r |= from_lin((to_lin((a >> sh) & 255) * (256 - f) + to_lin((b >> sh) & 255) * f + 128) >> 8) << sh;
+  }
   return r;
 }
+
 // Display::build_scale's lin_sx/lin_wx and Gpu::emit_bilinear's rows.
 template <typename Px> u32 m_bilinear(Px px, int x, int y, int w, int h) {
   const s32 u = static_cast<s32>(((2 * x + 1) * SW * 128) / w) - 128;
@@ -157,20 +185,27 @@ template <typename Px> u32 m_bilinear(Px px, int x, int y, int w, int h) {
   const u32 r0 = lerp8(px(sx, sy), px(sx + 1, sy), fx);
   return fy ? lerp8(r0, lerp8(px(sx, sy + 1), px(sx + 1, sy + 1), fx), fy) : r0;
 }
+
 // Gpu::emit_scaled's box-filter seams: seam_w, the straddling row (blend_rows), then emit_row_straddle.
 template <typename Px> u32 m_seam(Px px, int x, int y, int w, int h, bool lin) {
   const u32 sx = static_cast<u32>(x * SW / w), sy = static_cast<u32>(y * SH / h);
-  auto bl = [&](u32 a, u32 b, u32 f) { return lin ? lerp_linear(a, b, f) : lerp8(a, b, f); };
+  auto bl = [&](u32 a, u32 b, u32 f) {
+    return lin ? lerp_linear(a, b, f) : lerp8(a, b, f);
+  };
   const u32 tb = (sy + 1) * static_cast<u32>(h), vf = tb % SH;
   const bool vrow = sy + 1 < SH && vf && static_cast<u32>(y) == tb / SH;
   const u32 wl = ((SH - vf) * 256) / SH;
   const u32 hb = (sx + 1) * static_cast<u32>(w), hf = hb % SW;
   const bool hcol = sx + 1 < SW && hf && static_cast<u32>(x) == hb / SW;
   u32 c = px(sx, sy);
-  if (vrow) c = bl(c, px(sx, sy + 1), wl);
+  if (vrow) {
+    c = bl(c, px(sx, sy + 1), wl);
+  }
   if (hcol) {
     u32 n = px(sx + 1, sy);
-    if (vrow) n = bl(n, px(sx + 1, sy + 1), wl);
+    if (vrow) {
+      n = bl(n, px(sx + 1, sy + 1), wl);
+    }
     c = bl(c, n, 256 - (hf * 256) / SW);
   }
   return c;
@@ -179,17 +214,25 @@ template <typename Px> u32 m_seam(Px px, int x, int y, int w, int h, bool lin) {
 // gpu_present.cpp's LCD grid seam table (kern::scale_row_grid's placement).
 void seams(const Case& c, u32 t[128]) {
   std::memset(t, 0, sizeof(u32) * 128);
-  if (c.grid >= 256) return;
+  if (c.grid >= 256) {
+    return;
+  }
   for (int v = 0; v < std::min(c.nviews, 2); ++v) {
-    if (!c.v[v].grid) continue;
+    if (!c.v[v].grid) {
+      continue;
+    }
     const int dim[2] = {c.v[v].rect.w, c.v[v].rect.h}, srcn[2] = {SW, SH};
     for (int axis = 0; axis < 2; ++axis) {
       const u32 n = static_cast<u32>(std::max(0, dim[axis])), sn = static_cast<u32>(srcn[axis]);
-      if (n == 0 || n > 1024) continue;
+      if (n == 0 || n > 1024) {
+        continue;
+      }
       const u32 min_run = std::max<u32>(2, (n + sn - 1) / sn), pitch = c.grid == 0 && n == 2 * sn ? 2 : 1;
       for (u32 s = 0; s < sn; ++s) {
         const u32 x0 = (s * n + sn - 1) / sn, x1 = ((s + 1) * n + sn - 1) / sn;
-        if (x1 - x0 >= min_run && s % pitch == 0 && x0 < n) t[v * 64 + axis * 32 + (x0 >> 5)] |= 1u << (x0 & 31);
+        if (x1 - x0 >= min_run && s % pitch == 0 && x0 < n) {
+          t[v * 64 + axis * 32 + (x0 >> 5)] |= 1u << (x0 & 31);
+        }
       }
     }
   }
@@ -204,7 +247,7 @@ std::vector<u32> model(const Case& c, int pw, int ph, const u32* const fb[2], co
     return d >= 0 && d < 1024 && ((tab[v * 64 + axis * 32 + (d >> 5)] >> (d & 31)) & 1u) != 0;
   };
   std::vector<u32> out(static_cast<size_t>(pw) * ph);
-  for (int py = 0; py < ph; ++py)
+  for (int py = 0; py < ph; ++py) {
     for (int px = 0; px < pw; ++px) {
       int lx, ly;
       if (c.rot == 90) {
@@ -223,7 +266,9 @@ std::vector<u32> model(const Case& c, int pw, int ph, const u32* const fb[2], co
       float r = 0, g = 0, b = 0;
       for (int v = 0; v < c.nviews; ++v) {
         const SDL_Rect& rc = c.v[v].rect;
-        if (!c.v[v].shown || lx < rc.x || ly < rc.y || lx >= rc.x + rc.w || ly >= rc.y + rc.h) continue;
+        if (!c.v[v].shown || lx < rc.x || ly < rc.y || lx >= rc.x + rc.w || ly >= rc.y + rc.h) {
+          continue;
+        }
         const int sx = (lx - rc.x) * SW / rc.w, sy = (ly - rc.y) * SH / rc.h;
         // Colour first (the present corrects as it uploads), then the filter.
         const u32* const f = fb[c.v[v].screen];
@@ -268,9 +313,12 @@ std::vector<u32> model(const Case& c, int pw, int ph, const u32* const fb[2], co
           b += (static_cast<float>(ov & 255) / 255 - b) * k;
         }
       }
-      auto q = [](float x) { return static_cast<u32>(std::lround(std::clamp(x, 0.0f, 1.0f) * 255.0f)); };
+      auto q = [](float x) {
+        return static_cast<u32>(std::lround(std::clamp(x, 0.0f, 1.0f) * 255.0f));
+      };
       out[static_cast<size_t>(py) * pw + px] = q(r) << 16 | q(g) << 8 | q(b);
     }
+  }
   return out;
 }
 
@@ -423,12 +471,13 @@ int main() {
     std::vector<u32> over(static_cast<size_t>(c.lw) * c.lh, 0);
     u32* canvas = gp->overlay(c.lw, c.lh);
     if (c.over.w > 0 && canvas) {
-      for (int y = std::max(0, c.over.y); y < std::min(c.lh, c.over.y + c.over.h); ++y)
+      for (int y = std::max(0, c.over.y); y < std::min(c.lh, c.over.y + c.over.h); ++y) {
         for (int x = std::max(0, c.over.x); x < std::min(c.lw, c.over.x + c.over.w); ++x) {
           const u32 a = static_cast<u32>((x - c.over.x) * 255 / std::max(1, c.over.w - 1));
           over[static_cast<size_t>(y) * c.lw + x] =
               a << 24 | static_cast<u32>(y * 7 & 255) << 16 | static_cast<u32>(x * 3 & 255) << 8 | 0x40u;
         }
+      }
       std::memcpy(canvas, over.data(), over.size() * 4);
     }
     std::unique_ptr<ds::gpu::kern::ColourLut> lut;
@@ -444,13 +493,16 @@ int main() {
     gp->flush(out);
     const std::vector<u32> got = out.shown(), want = model(c, pw, ph, fb, over, lut.get());
     u32 off1 = 0, bad = 0, fx = 0, fy = 0, fg = 0, fw = 0;
-    for (int y = 0; y < ph; ++y)
+    for (int y = 0; y < ph; ++y) {
       for (int x = 0; x < pw; ++x) {
         const u32 g = got[static_cast<size_t>(y) * pw + x] & 0xFFFFFFu, w = want[static_cast<size_t>(y) * pw + x];
-        if (g == w) continue;
+        if (g == w) {
+          continue;
+        }
         int d = 0;
-        for (int sh : {0, 8, 16})
+        for (int sh : {0, 8, 16}) {
           d = std::max(d, std::abs(static_cast<int>((g >> sh) & 255) - static_cast<int>((w >> sh) & 255)));
+        }
         if (d <= 1 || (c.filter != GpuPresent::kNearest && d <= 3)) {
           ++off1;
           continue;
@@ -462,16 +514,20 @@ int main() {
           fw = w;
         }
       }
+    }
     const bool blends =
         c.over.w > 0 || c.alpha < 255 ||
         c.filter != GpuPresent::kNearest; // filters: the sampler's 8-bit weights vs the CPU's integer steps
     const bool ok = bad == 0 && (blends || off1 == 0);
     pass &= ok;
     std::printf("%-24s %4dx%-4d %s", c.name, pw, ph, ok ? "ok" : "MISMATCH");
-    if (off1)
+    if (off1) {
       std::printf(", %u pixels %s off%s", off1, c.filter != GpuPresent::kNearest ? "1-3 steps" : "one step",
                   blends ? " (blend rounding)" : "");
-    if (bad) std::printf(", %u pixels wrong, first at %u,%u: got %06x want %06x", bad, fx, fy, fg, fw);
+    }
+    if (bad) {
+      std::printf(", %u pixels wrong, first at %u,%u: got %06x want %06x", bad, fx, fy, fg, fw);
+    }
     std::printf("\n");
   }
   std::printf("%s\n", pass ? "PASS" : "FAIL");

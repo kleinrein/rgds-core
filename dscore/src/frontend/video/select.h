@@ -22,7 +22,15 @@ namespace ds::frontend {
 // Disp and Fbdev own the panel, so they are decided before SDL_Init (SDL is
 // then pointed at a headless driver); the rest are tried in order once the
 // window exists, under whatever driver SDL chose.
-enum class Sink : u8 { Disp, Fbdev, Kms, Dmabuf, Surface, Renderer, Count };
+enum class Sink : u8 {
+  Disp,
+  Fbdev,
+  Kms,
+  Dmabuf,
+  Surface,
+  Renderer,
+  Count
+};
 const char* sink_name(Sink s);
 // video.sink: "auto" (Sink::Count) or one of the names above.
 bool parse_sink(const std::string& s, Sink& out);
@@ -39,6 +47,7 @@ struct BootProbe {
   bool disp_ok = false;        // DispOut::available()
   bool fb0_ok = false;         // FbdevOut::available()
 };
+
 struct BootPlan {
   Sink panel = Sink::Count;       // Disp or Fbdev when one owns the panel; Count: SDL's window decides
   Sink want = Sink::Count;        // explicit video.sink among the window sinks (Count = auto)
@@ -46,6 +55,7 @@ struct BootPlan {
   bool unset_videodriver = false; // drop SDL_VIDEODRIVER=mali first (it would put EGL on fb0 under us)
   std::vector<std::string> notes; // what to tell stderr
 };
+
 BootPlan plan_boot(const BootProbe& p);
 
 // ---- with a window ----
@@ -55,10 +65,12 @@ struct WindowProbe {
   std::string dmabuf_env;   // $DS_DMABUF: "0" forbids Kms/Dmabuf, "1" makes their failure fatal
   std::string scanline_env; // $DS_SCANLINE_SCALE: "0" forces Renderer, anything else the scanline sinks
 };
+
 struct WindowPlan {
   std::vector<Sink> order; // tried first to last; Renderer always ends it
   bool required = false;   // DS_DMABUF=1: a failed Kms/Dmabuf fails the open
 };
+
 WindowPlan plan_window(const WindowProbe& p);
 
 } // namespace ds::frontend

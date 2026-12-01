@@ -13,6 +13,7 @@ inline BridgeMetrics& bridge_metrics() {
     static BridgeMetrics counters;
     return counters;
 }
+
 #define RGDS_PROFILE(field, amount) (rgds::bridge_metrics().field += (amount))
 #else
 #define RGDS_PROFILE(field, amount) ((void)0)

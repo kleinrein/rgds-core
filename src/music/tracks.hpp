@@ -29,11 +29,18 @@ struct Track {
 inline constexpr const char* library_header = "rgds-music-library\t2";
 
 inline std::string one_line(std::string value) {
-    for (char& c : value)
-        if (c == '\t' || c == '\n' || c == '\r') c = ' ';
-    while (!value.empty() && value.back() == ' ') value.pop_back();
+    for (char& c : value) {
+        if (c == '\t' || c == '\n' || c == '\r') {
+            c = ' ';
+        }
+    }
+    while (!value.empty() && value.back() == ' ') {
+        value.pop_back();
+    }
     size_t start = 0;
-    while (start < value.size() && value[start] == ' ') start++;
+    while (start < value.size() && value[start] == ' ') {
+        start++;
+    }
     return value.substr(start);
 }
 
@@ -53,11 +60,17 @@ inline bool parse_track(const std::string& line, Track& t) {
     for (;;) {
         const size_t tab = line.find('\t', from);
         cells.push_back(line.substr(from, tab == std::string::npos ? tab : tab - from));
-        if (tab == std::string::npos) break;
+        if (tab == std::string::npos) {
+            break;
+        }
         from = tab + 1;
     }
-    if (cells.size() < 18 || cells[0].empty()) return false;
-    const auto number = [&](size_t i) { return std::atoll(cells[i].c_str()); };
+    if (cells.size() < 18 || cells[0].empty()) {
+        return false;
+    }
+    const auto number = [&](size_t i) {
+        return std::atoll(cells[i].c_str());
+    };
     TrackInfo& i = t.info;
     t.path = cells[0];
     t.mtime = number(1);
@@ -84,10 +97,15 @@ inline std::vector<Track> read_library(const fs::path& file) {
     std::vector<Track> tracks;
     std::ifstream in(file);
     std::string line;
-    if (!std::getline(in, line) || line != library_header) return tracks;
+    if (!std::getline(in, line) || line != library_header) {
+        return tracks;
+    }
     Track t;
-    while (std::getline(in, line))
-        if (parse_track(line, t)) tracks.push_back(t);
+    while (std::getline(in, line)) {
+        if (parse_track(line, t)) {
+            tracks.push_back(t);
+        }
+    }
     return tracks;
 }
 
@@ -96,8 +114,12 @@ inline bool write_library(const fs::path& file, const std::vector<Track>& tracks
     {
         std::ofstream out(temporary, std::ios::trunc);
         out << library_header << '\n';
-        for (const Track& t : tracks) out << track_row(t) << '\n';
-        if (!out.flush()) return false;
+        for (const Track& t : tracks) {
+            out << track_row(t) << '\n';
+        }
+        if (!out.flush()) {
+            return false;
+        }
     }
     std::error_code ec;
     fs::rename(temporary, file, ec);

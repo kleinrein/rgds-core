@@ -21,7 +21,9 @@ namespace ds {
 
 // ARM9 numC at the moment of charging: the odd halfword of a Thumb pair is
 // already in the prefetch buffer.
-inline u32 num_c9(const CpuContext& cpu) { return (cpu.thumb() && (cpu.hot.regs[15] & 2)) ? 0 : cpu.code_cycles; }
+inline u32 num_c9(const CpuContext& cpu) {
+  return (cpu.thumb() && (cpu.hot.regs[15] & 2)) ? 0 : cpu.code_cycles;
+}
 
 inline void charge_C(CpuContext& cpu) {
   if (cpu.which == Cpu::ARM9) {
@@ -39,7 +41,9 @@ inline void charge_CI(CpuContext& cpu, u32 internal) {
   cpu.hot.cycle_budget -= static_cast<s32>(cpu.timing7[cpu.code_cycles][cpu.thumb() ? 0 : 2] + internal);
 }
 
-inline u32 max3(s32 a, s32 b, s32 c) { return static_cast<u32>(std::max(a, std::max(b, c))); }
+inline u32 max3(s32 a, s32 b, s32 c) {
+  return static_cast<u32>(std::max(a, std::max(b, c)));
+}
 
 // Fast model: numC (the ARM7's non-sequential one) plus the data cost, no overlap.
 inline void charge_fast_CD(CpuContext& cpu) {
@@ -63,8 +67,9 @@ inline void charge_CDI(CpuContext& cpu) {
   s32 d = numD;
   u32 cost;
   if (cpu.data_region == 0x02) {
-    if (cpu.code_region == 0x02) cost = static_cast<u32>(numC + d);
-    else {
+    if (cpu.code_region == 0x02) {
+      cost = static_cast<u32>(numC + d);
+    } else {
       numC++;
       cost = max3(numC + d - 3, numC, d);
     }
@@ -72,7 +77,9 @@ inline void charge_CDI(CpuContext& cpu) {
     if (cpu.code_region == 0x02) {
       d++;
       cost = max3(numC + d - 3, numC, d);
-    } else cost = static_cast<u32>(numC + d + 1);
+    } else {
+      cost = static_cast<u32>(numC + d + 1);
+    }
   }
   cpu.hot.cycle_budget -= static_cast<s32>(cost);
 }
@@ -107,8 +114,11 @@ inline void charge_CD(CpuContext& cpu) {
   }
   const s32 numC = cpu.timing7[cpu.code_cycles][cpu.thumb() ? 0 : 2];
   u32 cost;
-  if ((cpu.data_region == 0x02) == (cpu.code_region == 0x02)) cost = static_cast<u32>(numC + numD);
-  else cost = max3(numC + numD - 3, numC, numD);
+  if ((cpu.data_region == 0x02) == (cpu.code_region == 0x02)) {
+    cost = static_cast<u32>(numC + numD);
+  } else {
+    cost = max3(numC + numD - 3, numC, numD);
+  }
   cpu.hot.cycle_budget -= static_cast<s32>(cost);
 }
 
@@ -120,7 +130,9 @@ inline void prefetch_cost9(CpuContext& cpu) {
     return;
   }
   u8 c = cpu.code_latch ? cpu.code_latch : cpu.timing9[pc >> 12][0];
-  if (cpu.code_latch && pc < cpu.itcm_size) c = 1; // ITCM fetches always cost 1
+  if (cpu.code_latch && pc < cpu.itcm_size) {
+    c = 1; // ITCM fetches always cost 1
+  }
   cpu.code_cycles = (c == 0xFF) ? (!(pc & 0x1F) ? 3 : 1) : c;
 }
 
@@ -128,7 +140,9 @@ inline void prefetch_cost9(CpuContext& cpu) {
 // marks the first fetch after a branch (a cache line fill on cacheable code).
 inline u32 fetch_cost9(const CpuContext& cpu, u32 addr, bool branch) {
   const u8 c = cpu.timing9[addr >> 12][0];
-  if (c == 0xFF) return (branch || !(addr & 0x1F)) ? 3 : 1; // cache line fill vs hit (approximation)
+  if (c == 0xFF) {
+    return (branch || !(addr & 0x1F)) ? 3 : 1; // cache line fill vs hit (approximation)
+  }
   return c;
 }
 
@@ -149,10 +163,14 @@ inline u32 refill_cycles(const CpuContext& cpu, u32 addr, bool thumb, u32* code_
       last = fetch_cost9(cpu, addr + 4, false);
       c = fetch_cost9(cpu, addr, true) + last;
     }
-    if (code_after) *code_after = last;
+    if (code_after) {
+      *code_after = last;
+    }
     return g_fast_timing ? g_fast.r9 : c;
   }
-  if (g_fast_timing) return g_fast.r7;
+  if (g_fast_timing) {
+    return g_fast.r7;
+  }
   const u8* t = cpu.timing7[addr >> 15];
   return thumb ? (t[0] + t[1]) : (t[2] + t[3]);
 }

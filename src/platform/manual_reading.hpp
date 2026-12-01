@@ -21,7 +21,11 @@ struct ManualFiles {
     std::string settings; // where "Pause while reading" is kept
 };
 // What a tap on one of the reader's buttons asks for.
-enum class ManualRequest { None, Close, Pause };
+enum class ManualRequest {
+    None,
+    Close,
+    Pause
+};
 
 } // namespace rgds
 
@@ -31,12 +35,19 @@ namespace rgds {
 class ManualReading {
 public:
     bool open(const ManualFiles&) { return false; }
+
     void close() {}
+
     bool pause() const { return false; }
+
     void toggle_pause() {}
+
     ManualRequest touch(int, int, int) { return ManualRequest::None; }
+
     void fingers(const std::vector<std::pair<int, int>>&) {}
+
     void paint(uint32_t*, int, int, int) {}
+
     uint64_t serial() const { return 0; }
 };
 } // namespace rgds
@@ -74,13 +85,18 @@ public:
     bool open(const ManualFiles& files) {
         close();
         const auto manuals = play::find_manuals(files.rom, files.art);
-        if (manuals.empty()) return false;
+        if (manuals.empty()) {
+            return false;
+        }
         files_ = files;
         {
             std::ifstream in(files_.settings);
             pause_ = false;
-            for (std::string line; std::getline(in, line);)
-                if (line == "pause=1") pause_ = true;
+            for (std::string line; std::getline(in, line);) {
+                if (line == "pause=1") {
+                    pause_ = true;
+                }
+            }
         }
         pressed_ = ManualRequest::None;
         reading_touch_ = false;
@@ -98,7 +114,9 @@ public:
     }
 
     void close() {
-        if (!thread_.joinable()) return;
+        if (!thread_.joinable()) {
+            return;
+        }
         {
             std::lock_guard<std::mutex> hold(lock_);
             stop_ = true;
@@ -112,6 +130,7 @@ public:
     }
 
     bool active() const { return thread_.joinable(); }
+
     bool pause() const { return pause_; }
 
     // The Pause button: turns "Pause while reading" over, keeps it and says what it now does.
@@ -122,8 +141,9 @@ public:
             std::ofstream out(pending, std::ios::trunc);
             out << "pause=" << (pause_ ? 1 : 0) << '\n';
             out.close();
-            if (!out || std::rename(pending.c_str(), files_.settings.c_str()) != 0)
+            if (!out || std::rename(pending.c_str(), files_.settings.c_str()) != 0) {
                 std::fprintf(stderr, "RGDS: could not keep Pause while reading\n");
+            }
         }
         {
             std::lock_guard<std::mutex> hold(lock_);
@@ -143,22 +163,34 @@ public:
         }
         if (pressed_ != ManualRequest::None) {
             const ManualRequest asked = kind == 2 && button_at(x, y) == pressed_ ? pressed_ : ManualRequest::None;
-            if (kind >= 2) pressed_ = ManualRequest::None;
+            if (kind >= 2) {
+                pressed_ = ManualRequest::None;
+            }
             return asked;
         }
-        if (!reading_touch_) return ManualRequest::None; // a move or lift whose finger came down before this screen
-        if (kind >= 2) reading_touch_ = false;
+        if (!reading_touch_) {
+            return ManualRequest::None; // a move or lift whose finger came down before this screen
+        }
+        if (kind >= 2) {
+            reading_touch_ = false;
+        }
         // A lost finger is not passed on: it was no tap and turns no page; the next touch starts afresh.
-        if (kind != 3) post({false, kind, x, y, {}});
+        if (kind != 3) {
+            post({false, kind, x, y, {}});
+        }
         return ManualRequest::None;
     }
 
     // Every finger on the panel (a pinch), in the same layout; asked after every poll, passed on when it changes.
     void fingers(const std::vector<std::pair<int, int>>& down) {
-        if (pressed_ != ManualRequest::None || down == down_) return;
+        if (pressed_ != ManualRequest::None || down == down_) {
+            return;
+        }
         const bool pinch = down.size() >= 2 || down_.size() >= 2;
         down_ = down;
-        if (pinch) post({true, 0, 0, 0, down});
+        if (pinch) {
+            post({true, 0, 0, 0, down});
+        }
     }
 
     // The latest picture into a panel's frame (0xAARRGGBB rows, `pitch` words apart). The size asked for is the
@@ -177,9 +209,13 @@ public:
                 continue;
             }
             const uint32_t* from = front_.data() + size_t(y * front_h_ / h) * front_w_;
-            if (front_w_ == w) std::memcpy(row, from, size_t(w) * 4);
-            else
-                for (int x = 0; x < w; ++x) row[x] = from[x * front_w_ / w];
+            if (front_w_ == w) {
+                std::memcpy(row, from, size_t(w) * 4);
+            } else {
+                for (int x = 0; x < w; ++x) {
+                    row[x] = from[x * front_w_ / w];
+                }
+            }
         }
     }
 
@@ -197,9 +233,15 @@ private:
     };
 
     static ManualRequest button_at(int x, int y) {
-        if (y < 0 || y >= button_y + button + 6) return ManualRequest::None;
-        if (x >= close_x - 6) return ManualRequest::Close;
-        if (x >= pause_x - 6) return ManualRequest::Pause;
+        if (y < 0 || y >= button_y + button + 6) {
+            return ManualRequest::None;
+        }
+        if (x >= close_x - 6) {
+            return ManualRequest::Close;
+        }
+        if (x >= pause_x - 6) {
+            return ManualRequest::Pause;
+        }
         return ManualRequest::None;
     }
 
@@ -207,9 +249,11 @@ private:
         {
             std::lock_guard<std::mutex> hold(lock_);
             // A thread that has fallen behind needs the newest move, not every one.
-            if (!input.many && input.kind == 1 && !input_.empty() && !input_.back().many && input_.back().kind == 1)
+            if (!input.many && input.kind == 1 && !input_.empty() && !input_.back().many && input_.back().kind == 1) {
                 input_.back() = std::move(input);
-            else if (input_.size() < 256) input_.push_back(std::move(input));
+            } else if (input_.size() < 256) {
+                input_.push_back(std::move(input));
+            }
         }
         wake_.notify_all();
     }
@@ -222,7 +266,9 @@ private:
         sched_setscheduler(0, SCHED_OTHER, &none);
         cpu_set_t all;
         CPU_ZERO(&all);
-        for (int cpu = 0; cpu < CPU_SETSIZE; ++cpu) CPU_SET(cpu, &all);
+        for (int cpu = 0; cpu < CPU_SETSIZE; ++cpu) {
+            CPU_SET(cpu, &all);
+        }
         sched_setaffinity(0, sizeof all, &all);
         setpriority(PRIO_PROCESS, 0, 5);
 #endif
@@ -260,8 +306,9 @@ private:
             hold.unlock();
 
             bool changed = first;
-            for (const Input& in : input)
+            for (const Input& in : input) {
                 changed |= in.many ? reader->fingers(in.down) : reader->touch({play::Touch::Kind(in.kind), in.x, in.y});
+            }
             // The reader counts time in frames of a sixtieth of a second.
             const uint64_t now = uint64_t(
                 std::chrono::duration_cast<std::chrono::microseconds>(Clock::now() - began).count() * 60 / 1000000);
@@ -313,8 +360,12 @@ private:
                 front_w_ = cw;
                 front_h_ = ch;
                 ++serial_;
-            } else hold.lock();
-            if (!stop_ && input_.empty()) wake_.wait_for(hold, std::chrono::milliseconds(16));
+            } else {
+                hold.lock();
+            }
+            if (!stop_ && input_.empty()) {
+                wake_.wait_for(hold, std::chrono::milliseconds(16));
+            }
         }
         hold.unlock();
         reader.reset();
@@ -326,7 +377,9 @@ private:
             return lit ? look.on_accent : look.ink;
         };
         const play::Rgb bars = face(pause_x, pause);
-        for (int bar : {-8, 3}) out.rounded_rect(pause_x + button / 2 + bar, button_y + 14, 6, 20, 2, bars);
+        for (int bar : {-8, 3}) {
+            out.rounded_rect(pause_x + button / 2 + bar, button_y + 14, 6, 20, 2, bars);
+        }
         const play::Rgb cross = face(close_x, false);
         play::icon(out, look, play::Icon::Close, close_x + button / 2, button_y + button / 2, 24, cross);
     }

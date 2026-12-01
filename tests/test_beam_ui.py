@@ -22,7 +22,12 @@ PEOPLE, GAMES, INCOMING, WAITING, MOVING, DONE, FAILED = range(7)
 BEAM_TILE = (470, 48)  # the top row's third tile, left of its chevron
 FIRST_ROW_Y = 92 + 60 + 4 + 22
 SEND_BUTTON = (20 + 600 - 128 - 14 + 64, 92 + 30)
-MUSIC_PILL = (20 + 290 + 80 + 38, 92 + 30)
+CATEGORY_PILL = (20 + 286 + 75, 92 + 30)
+
+
+def menu_row(i):
+    """The drop-down's row i (0 Games, 1 Music, 2 Videos, 3 Books), under the category pill."""
+    return (20 + 286 + 100, 92 + 60 - 6 + 6 + i * 42 + 21)
 
 
 @unittest.skipUnless(BINARY.exists(), 'Build host launcher first')
@@ -43,6 +48,8 @@ class BeamUITests(unittest.TestCase):
         self.music = self.root / 'music'
         self.music.mkdir()
         self.kari_music = self.root / 'kari-music'
+        self.media = self.root / 'media'  # the launcher's videos and books (RGDS_MEDIA_ROOT)
+        self.kari_media = self.root / 'kari-media'
         self.kari = Beam(
             self.kari_data,
             self.kari_roms,
@@ -51,7 +58,9 @@ class BeamUITests(unittest.TestCase):
             air=self.air,
             run=self.kari_run,
             log=lambda text: None,
-            music=self.kari_music
+            music=self.kari_music,
+            videos=self.kari_media / 'videos',
+            books=self.kari_media / 'books'
         )
         thread = threading.Thread(target=self.kari.serve, daemon=True)
         thread.start()
@@ -80,7 +89,13 @@ class BeamUITests(unittest.TestCase):
                 str(seconds)
             ],
             cwd=ROOT,
-            env=dict(os.environ, SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy', RGDS_BEAM_AIR=str(self.air)),
+            env=dict(
+                os.environ,
+                SDL_VIDEODRIVER='dummy',
+                SDL_AUDIODRIVER='dummy',
+                RGDS_BEAM_AIR=str(self.air),
+                RGDS_MEDIA_ROOT=str(self.media)
+            ),
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True
@@ -172,9 +187,10 @@ class BeamUITests(unittest.TestCase):
         script = (
             f'300 key n\n800 click {x} {y}\n'
             f'3000 click 320 {FIRST_ROW_Y}\n'  # Kari
-            f'3500 click {MUSIC_PILL[0]} {MUSIC_PILL[1]}\n'  # the Music tab
-            f'3900 click 320 {FIRST_ROW_Y}\n'  # the album
-            f'4300 click {SEND_BUTTON[0]} {SEND_BUTTON[1]}\n'
+            f'3400 click {CATEGORY_PILL[0]} {CATEGORY_PILL[1]}\n'  # the categories
+            f'3700 click {menu_row(1)[0]} {menu_row(1)[1]}\n'  # Music
+            f'4000 click 320 {FIRST_ROW_Y}\n'  # the album
+            f'4400 click {SEND_BUTTON[0]} {SEND_BUTTON[1]}\n'
         )
         report = self.run_ui(script, 12, beside=lambda: threading.Thread(target=kari_accepts, daemon=True).start())
         self.assertEqual((report['beam']['view'], report['beam']['outcome']), (DONE, 'done'), report['beam'])
@@ -185,6 +201,31 @@ class BeamUITests(unittest.TestCase):
             (arrived / '01 One Summer Day.flac').read_bytes(), (album / '01 One Summer Day.flac').read_bytes()
         )
         self.assertEqual((arrived / 'cover.jpg').read_bytes(), b'cover')
+
+    def test_a_book_from_the_books_category(self):
+        book = self.media / 'books' / 'Tolkien' / 'The Hobbit.epub'
+        book.parent.mkdir(parents=True)
+        book.write_bytes(os.urandom(40_000))
+        answered = {}
+
+        def kari_accepts():
+            answered['asked'] = self.wait_kari(lambda f: f.get('job') == 'asked', 30)
+            send_command(self.kari_run, dict(cmd='accept'))
+            answered['result'] = self.wait_kari(lambda f: f.get('result_outcome') and 'job' not in f, 30)
+
+        x, y = BEAM_TILE
+        script = (
+            f'300 key n\n800 click {x} {y}\n'
+            f'3000 click 320 {FIRST_ROW_Y}\n'  # Kari
+            f'3400 click {CATEGORY_PILL[0]} {CATEGORY_PILL[1]}\n'
+            f'3700 click {menu_row(3)[0]} {menu_row(3)[1]}\n'  # Books
+            f'4000 click 320 {FIRST_ROW_Y}\n'  # the book
+            f'4400 click {SEND_BUTTON[0]} {SEND_BUTTON[1]}\n'
+        )
+        report = self.run_ui(script, 12, beside=lambda: threading.Thread(target=kari_accepts, daemon=True).start())
+        self.assertEqual((report['beam']['view'], report['beam']['outcome']), (DONE, 'done'), report['beam'])
+        self.assertEqual((answered['asked']['system'], answered['asked']['title']), ('books', 'The Hobbit'))
+        self.assertEqual((self.kari_media / 'books/Tolkien/The Hobbit.epub').read_bytes(), book.read_bytes())
 
 
 if __name__ == '__main__':

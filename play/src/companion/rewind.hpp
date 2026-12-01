@@ -28,12 +28,19 @@ namespace play {
 
 class RewindScreen {
 public:
-    enum class Result { None, Jump, Back };
+    enum class Result {
+        None,
+        Jump,
+        Back
+    };
 
     // Opened over `moments` with `now` the moment just taken.
     void open(const MomentTree& moments, uint32_t now);
+
     void close() { open_ = false; }
+
     bool is_open() const { return open_; }
+
     // Wall-clock milliseconds: the spring steps to it. Animations off, the row is where it is going at once.
     void set_time(uint64_t ms, bool animations = true);
     // True when what draw() shows changed.
@@ -43,28 +50,38 @@ public:
     Result take(uint32_t& target);
     // The moment in the middle now.
     uint32_t chosen() const;
+
     uint32_t now() const { return now_; }
 
     void draw(Canvas& out, const Look& look, const Font& font, const Words& words) const;
     uint64_t key() const;
     // The spring is still moving (the frontend keeps drawing).
     bool moving() const;
+
     // Nothing moving and no finger down: the moment in the middle is the one to show at full size.
     bool settled() const { return open_ && at_rest(); }
 
     // Layout, in the launcher's 640x480 lower screen (shared with rewind_menu.hpp).
-    static constexpr int row_y = 206;                // the cards' centre line
-    static constexpr int big_w = 224, big_h = 168;   // the card in the middle (its picture's box)
+    static constexpr int row_y = 206;              // the cards' centre line
+    static constexpr int big_w = 224, big_h = 168; // the card in the middle (its picture's box)
     static constexpr int small_w = 144, small_h = 108;
     static constexpr int near_step = 200, far_step = 160; // centre to centre: next to the middle, then further out
-    static constexpr double drag_per_moment = 120;   // a finger this far moves the row one moment
-    enum class Part { Strip, Branch, Back, Play };
+    static constexpr double drag_per_moment = 120;        // a finger this far moves the row one moment
+    enum class Part {
+        Strip,
+        Branch,
+        Back,
+        Play
+    };
     static Box box(Part part);
     // Where moment i of the line is now: its picture's box (the card is drawn kit::gap/2 round it).
     Box picture_box(size_t i) const;
     double centre_x(size_t i) const;
+
     const std::vector<uint32_t>& line() const { return line_; }
+
     size_t selected() const { return selected_; }
+
     // The chosen moment's futures: which the row follows (0-based) and how many; 0 when there is only one.
     int branch_count() const;
     int branch_index() const;
@@ -90,7 +107,11 @@ private:
     // The row: where it is (in moments), how fast it moves (moments a ms), where its spring pulls it.
     double pos_ = 0, vel_ = 0, target_ = 0;
     uint64_t ms_ = 0;
-    enum class Hold { None, Strip, Button } hold_ = Hold::None;
+    enum class Hold {
+        None,
+        Strip,
+        Button
+    } hold_ = Hold::None;
     bool dragged_ = false;
     int down_x_ = 0;
     double down_pos_ = 0;

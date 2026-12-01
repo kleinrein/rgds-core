@@ -1,0 +1,58 @@
+# UTF-8 source	translation. One entry per line.
+{day} {month} {year}	{year}年{month}{day}日
+Flipbook	パラパラ漫画
+That flipbook could not be read	そのパラパラ漫画を読み込めませんでした
+This flipbook is full ({0} frames)	このパラパラ漫画はいっぱいです ({0} コマ)
+Frame deleted. B brings it back	コマを削除しました。B で元に戻せます
+Nothing to undo	元に戻す操作はありません
+Export failed: is the card full?	書き出せませんでした。カードがいっぱいですか?
+New flipbook: {0}	新しいパラパラ漫画: {0}
+Flipbook deleted	パラパラ漫画を削除しました
+New frame	新しいコマ
+Play	再生
+Frames	コマ
+Choose	選ぶ
+Flipbooks	パラパラ漫画
+New	新規
+Frame	コマ
+of {0}	/ {0}
+fps	コマ/秒
+Playing	再生中
+No flipbooks yet	パラパラ漫画はまだありません
+Name this flipbook	このパラパラ漫画に名前を付けましょう
+Frame {0} of {1}	コマ {0}/{1}
+{0} frame	{0} コマ
+{0} frames	{0} コマ
+Rename flipbook	パラパラ漫画の名前を変更
+Delete {0}?	{0} を削除しますか?
+Its frames go for good.	コマはすべて消えます。
+Exported GIFs stay.	書き出した GIF は残ります。
+New blank frame	新しい白紙のコマ
+Duplicate frame	コマを複製
+Insert before	前に挿入
+Clear frame	コマを消去
+Delete frame	コマを削除
+Ghosts: off	ゴースト: オフ
+Ghosts: before	ゴースト: 前
+Ghosts: both	ゴースト: 前後
+A copies frame	A でコマを複製
+A adds blank	A で白紙を追加
+Export GIF	GIF で書き出す
+Jan	1月
+Feb	2月
+Mar	3月
+Apr	4月
+May	5月
+Jun	6月
+Jul	7月
+Aug	8月
+Sep	9月
+Oct	10月
+Nov	11月
+Dec	12月
+Export stopped	書き出しを中止しました
+Loop {0}–{1}	ループ {0}–{1}
+Saved to the Album	アルバムに保存しました
+Saving to the Album	アルバムに保存中
+The only frame stays: clear it instead	唯一のコマは残ります。代わりに消去してください
+{month} {day}, {year}	{year}年{month}{day}日

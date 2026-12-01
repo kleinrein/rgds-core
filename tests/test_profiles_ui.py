@@ -282,26 +282,28 @@ class ManageTests(Base):
         self.run_ui(self.edit_page() + ['a', 'Escape'], settings=True)  # B changes nothing
         self.assertEqual(read_fields(folder / 'profile.ini')['simple'], '1')
         # A picture or a colour is applied at once and the page stays, to try another; B goes back.
-        # Who it's for, Name, DS name, Birthday, Picture
-        report = self.run_ui(self.edit_page() + ['Down'] * 4 + ['a', 'Right', 'a'], settings=True)
+        # Who it's for, Name, DS name, Birthday, DS language, Picture
+        report = self.run_ui(self.edit_page() + ['Down'] * 5 + ['a', 'Right', 'a'], settings=True)
         self.assertEqual(report['page'], CHOOSE)
         self.assertEqual(read_fields(folder / 'profile.ini')['picture'], '3')
-        report = self.run_ui(self.edit_page() + ['Down'] * 4 + ['a', 'Down', 'Down', 'a', 'Escape'], settings=True)
-        self.assertEqual((report['page'], report['profile_focus']), (EDIT, 4))
+        report = self.run_ui(
+            self.edit_page() + ['Down'] * 5 + ['a', 'Down', 'Down', 'a', 'Escape'], settings=True, seconds=4
+        )
+        self.assertEqual((report['page'], report['profile_focus']), (EDIT, 5))
         self.assertEqual(read_fields(folder / 'profile.ini')['picture'], '15')  # from 3, two rows down: in colour
-        report = self.run_ui(self.edit_page() + ['Down'] * 5 + ['a', 'Left', 'a'], settings=True)
+        report = self.run_ui(self.edit_page() + ['Down'] * 6 + ['a', 'Left', 'a'], settings=True, seconds=4)
         self.assertEqual(report['page'], CHOOSE)
         self.assertIn('accent=9', (folder / 'ui.ini').read_text())
-        report = self.run_ui(self.edit_page() + ['Down'] * 5 + ['a', 'Escape'], settings=True)
-        self.assertEqual((report['page'], report['profile_focus']), (EDIT, 5))
+        report = self.run_ui(self.edit_page() + ['Down'] * 6 + ['a', 'Escape'], settings=True, seconds=4)
+        self.assertEqual((report['page'], report['profile_focus']), (EDIT, 6))
         self.assertIn('accent=2', (self.data / 'ui.ini').read_text())
 
     def test_the_owner_has_no_kind_and_cannot_be_removed(self):
         self.add()
-        report = self.run_ui(self.edit_page(1) + ['Down'] * 9, settings=True)
+        report = self.run_ui(self.edit_page(1) + ['Down'] * 10, settings=True)
         self.assertEqual(
-            (report['page'], report['profile_focus']), (EDIT, 8)
-        )  # Name, DS name, Birthday, Picture, Colour, Language, Games, Games opens, PIN
+            (report['page'], report['profile_focus']), (EDIT, 9)
+        )  # Name, DS name, Birthday, DS language, Picture, Colour, Language, Games, Games opens, PIN
         self.run_ui(self.edit_page(1) + ['Down', 'a', 'text x', 'Return'], settings=True)
         self.assertEqual(read_fields(self.data / 'ds.ini')['nickname'], 'Andreasx')
         self.run_ui(self.edit_page(1) + ['a', 'text x', 'Return'], settings=True)
@@ -325,11 +327,21 @@ class ManageTests(Base):
         self.run_ui(self.edit_page(1) + ['Down', 'a', 'text x', 'Return'], settings=True)
         self.assertEqual(read_fields(self.data / 'ds.ini'), {'nickname': 'Andreasx', 'birthday': '12-01'})
 
+    def test_one_ds_language_for_every_game(self):
+        self.add()
+        # The owner: Name, DS name, Birthday, DS language; Same as menu, Japanese, English, French, German
+        report = self.run_ui(self.edit_page(1) + ['Down'] * 3 + ['a'] + ['Down'] * 4 + ['a'], settings=True, seconds=4)
+        self.assertEqual((report['page'], report['profile_focus']), (EDIT, 3))
+        self.assertEqual(read_fields(self.data / 'ds.ini'), {'nickname': 'Andreas', 'language': '3'})
+        # Same as menu, the picker's first, takes it away again and keeps the rest.
+        self.run_ui(self.edit_page(1) + ['Down'] * 3 + ['a'] + ['Up'] * 4 + ['a'], settings=True, seconds=4)
+        self.assertEqual(read_fields(self.data / 'ds.ini'), {'nickname': 'Andreas'})
+
     def test_six_is_the_limit(self):
         for i in range(1, 6):
             self.add('p%d' % i, 'P%d' % i)
         # Change who's playing, six profiles, then straight to the question: no Add row
-        report = self.run_ui(TO_PROFILES + ['Down'] * 12 + ['a'], settings=True)
+        report = self.run_ui(TO_PROFILES + ['Down'] * 12 + ['a'], settings=True, seconds=4)
         self.assertEqual(report['page'], PROFILES)
         self.assertEqual(report['profile_focus'], 7)
         self.assertEqual(read_fields(self.data / 'profiles/index.ini').get('ask_at_boot'), '0')
@@ -349,7 +361,7 @@ class ManageTests(Base):
     def test_removing_keeps_the_saves_and_backs_up_none_unless_asked(self):
         folder = self.add()
         # The page's last row, then Confirm's second choice
-        report = self.run_ui(self.edit_page() + ['Down'] * 18 + ['a', 'Right', 'a'], settings=True, seconds=5, gap=90)
+        report = self.run_ui(self.edit_page() + ['Down'] * 19 + ['a', 'Right', 'a'], settings=True, seconds=5, gap=90)
         self.assertEqual(report['page'], PROFILES)
         self.assertFalse(folder.exists())
         self.assertEqual(len(list((self.data / 'profiles/.removed').iterdir())), 1)
@@ -362,7 +374,7 @@ class ManageTests(Base):
         save.write_bytes(b'the child\'s')
         # The page's last row, X for Back up first, then Confirm's second choice
         report = self.run_ui(
-            self.edit_page() + ['Down'] * 18 + ['a', 'x', 'Right', 'a'], settings=True, seconds=5, gap=90
+            self.edit_page() + ['Down'] * 19 + ['a', 'x', 'Right', 'a'], settings=True, seconds=5, gap=90
         )
         self.assertEqual(report['page'], PROFILES)
         self.assertFalse(folder.exists())
@@ -377,7 +389,7 @@ class ManageTests(Base):
 
     def test_the_one_playing_cannot_be_removed(self):
         folder = self.add(active=True)
-        report = self.run_ui(self.edit_page() + ['Down'] * 18 + ['a'], settings=True, seconds=4, gap=90)
+        report = self.run_ui(self.edit_page() + ['Down'] * 19 + ['a'], settings=True, seconds=4, gap=90)
         self.assertEqual(report['page'], EDIT)
         self.assertTrue(folder.exists())
 
@@ -412,29 +424,30 @@ class ManageTests(Base):
 
     def test_games_opens_is_chosen_per_profile(self):
         folder = self.add()
-        # Who it's for, Name, DS name, Birthday, Picture, Colour, Language, Age limit, Games with no rating, Games,
-        # Games opens
-        report = self.run_ui(self.edit_page() + ['Down'] * 10 + ['a'], settings=True)
+        # Who it's for, Name, DS name, Birthday, DS language, Picture, Colour, Language, Age limit,
+        # Games with no rating, Games, Games opens
+        report = self.run_ui(self.edit_page() + ['Down'] * 11 + ['a'], settings=True, seconds=4)
         self.assertEqual(report['page'], EDIT)
         look = (folder / 'ui.ini').read_text()
         self.assertIn('all_games=1', look)
         self.assertIn('show_systems=1', look)
         self.assertNotIn('all_games=1', (self.data / 'ui.ini').read_text())  # the owner's stays as it was
-        self.run_ui(self.edit_page() + ['Down'] * 10 + ['a'], settings=True)
+        self.run_ui(self.edit_page() + ['Down'] * 11 + ['a'], settings=True, seconds=4)
         self.assertIn('all_games=0', (folder / 'ui.ini').read_text())
 
     def test_a_kid_page_has_no_music_player_row(self):
         # 2026-11-25: the Music player switch is gone, per profile too; after Games opens a Kid's page goes on to
         # Ports, Homebrew, PictoChat and Cheats.
         folder = self.add()
-        report = self.run_ui(self.edit_page() + ['Down'] * 14 + ['a'], settings=True, seconds=5, gap=90)
+        report = self.run_ui(self.edit_page() + ['Down'] * 15 + ['a'], settings=True, seconds=5, gap=90)
         self.assertEqual(report['page'], EDIT)
         self.assertNotIn('music_player', (folder / 'ui.ini').read_text() if (folder / 'ui.ini').exists() else '')
 
     def test_language_is_chosen_per_profile(self):
         folder = self.add()
-        # Who it's for, Name, DS name, Birthday, Picture, Colour, Language; the picker's first is English (US)
-        report = self.run_ui(self.edit_page() + ['Down'] * 6 + ['a', 'Down', 'a'], settings=True)
+        # Who it's for, Name, DS name, Birthday, DS language, Picture, Colour, Language; the picker's first is
+        # English (US)
+        report = self.run_ui(self.edit_page() + ['Down'] * 7 + ['a', 'Down', 'a'], settings=True, seconds=4)
         self.assertEqual(report['page'], EDIT)
         chosen = read_fields(folder / 'ui.ini').get('language')
         self.assertNotIn(chosen, (None, '', 'en-US'))
@@ -679,10 +692,10 @@ class EraseUiTests(Base):
         (self.removed / 'Game.sav').write_bytes(b'gone')
 
     def test_it_is_the_owners_last_row_asks_first_and_cancel_is_the_default(self):
-        # Name, DS name, Birthday, Picture, Colour, Language, Games, Games opens, PIN, Erase
-        rows = self.TO_OWNER + ['Down'] * 9 + ['a']
-        self.assertEqual(self.run_ui(rows, settings=True, gap=90)['page'], 18)  # Page::Confirm
-        self.run_ui(rows + ['a'], settings=True, gap=90)  # A on the default
+        # Name, DS name, Birthday, DS language, Picture, Colour, Language, Games, Games opens, PIN, Erase
+        rows = self.TO_OWNER + ['Down'] * 10 + ['a']
+        self.assertEqual(self.run_ui(rows, settings=True, seconds=4, gap=90)['page'], 18)  # Page::Confirm
+        self.run_ui(rows + ['a'], settings=True, seconds=4, gap=90)  # A on the default
         self.assertTrue(self.removed.exists())
         report = self.run_ui(rows + ['Right', 'a'], settings=True, seconds=4, gap=90)
         self.assertFalse(self.removed.exists())
@@ -690,8 +703,8 @@ class EraseUiTests(Base):
 
     def test_there_is_no_row_with_nothing_to_erase(self):
         shutil.rmtree(self.removed)
-        report = self.run_ui(self.TO_OWNER + ['Down'] * 10, settings=True, gap=90)
-        self.assertEqual(report['profile_focus'], 8)  # stops at PIN
+        report = self.run_ui(self.TO_OWNER + ['Down'] * 11, settings=True, seconds=4, gap=90)
+        self.assertEqual(report['profile_focus'], 9)  # stops at PIN
 
 
 class PictureTests(unittest.TestCase):

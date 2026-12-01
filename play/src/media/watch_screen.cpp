@@ -42,7 +42,13 @@ constexpr int chips_y = 398, chip_h = 58;
 constexpr int transport_y = (whole_y + 6 + chips_y) / 2; // centred in the space between them
 constexpr int play_d = 96, side_d = 64;
 
-enum Fit { FitWhole, FitFill, FitStretch, FitOriginal };
+enum Fit {
+    FitWhole,
+    FitFill,
+    FitStretch,
+    FitOriginal
+};
+
 enum Button {
     BBack10,
     BPrev,
@@ -61,7 +67,9 @@ enum Button {
 
 const double speeds[] = {0.5, 0.75, 1.0, 1.25, 1.5, 2.0};
 
-void clear(Canvas& cv) { std::fill(cv.data(), cv.data() + size_t(cv.pixel_w()) * cv.pixel_h(), 0u); }
+void clear(Canvas& cv) {
+    std::fill(cv.data(), cv.data() + size_t(cv.pixel_w()) * cv.pixel_h(), 0u);
+}
 
 // A filled circle, anti-aliased at the canvas's own pixels.
 void circle(Canvas& cv, double cx, double cy, double r, Rgb ink, int alpha = 255) {
@@ -76,7 +84,9 @@ void circle(Canvas& cv, double cx, double cy, double r, Rgb ink, int alpha = 255
 
 // An arc of a ring from the top, clockwise, `fraction` of the way round.
 void arc(Canvas& cv, double cx, double cy, double r, double thick, double fraction, Rgb ink, int alpha = 255) {
-    if (fraction <= 0) return;
+    if (fraction <= 0) {
+        return;
+    }
     std::vector<std::pair<double, double>> p;
     const double pi = 3.14159265358979, from = -pi / 2, to = from + 2 * pi * std::min(1.0, fraction);
     const int steps = std::max(8, int(64 * fraction));
@@ -108,12 +118,15 @@ struct Levels {
         const int h = top_pad + rows * row_h + 18;
         return {12, PH - h, PW - 24, h + 24};
     }
+
     Box row(int i) const { return {panel().x + 12, panel().y + top_pad + i * row_h, panel().w - 24, row_h}; }
+
     // The slider's track in a row: between the glyph and the percentage.
     Box bar(int i) const {
         Box r = row(i);
         return {r.x + 64, r.y + r.h / 2 - 6, r.w - 64 - 86, 12};
     }
+
     bool visible() const { return open || rise.value > .01; }
 };
 
@@ -123,20 +136,27 @@ public:
         : Screen(c), item_(item), siblings_(std::move(siblings)) {
         open_film();
     }
+
     ~Watch() override {
         c.levels_shown = false;
         player_.close();
     }
+
     const char* name() const override { return "watch"; }
+
     bool live() const override { return true; }
+
     bool upper_touch() const override { return true; }
+
     bool controls_upper() const override { return swapped_; }
 
     void open_film() {
         Place p = c.places.get(item_.key);
         double start = p.finished() ? 0 : p.position;
         // Back a few seconds: a resumed scene is easier to follow from just before.
-        if (start > 10) start -= 3;
+        if (start > 10) {
+            start -= 3;
+        }
         std::string error;
         if (!player_.open(item_.path, start, error)) {
             error_ = error;
@@ -147,11 +167,14 @@ public:
         std::error_code ec;
         for (const auto& e : fs::directory_iterator(film.parent_path(), ec)) {
             std::string n = e.path().filename().string(), ext = e.path().extension().string();
-            for (auto& ch : ext) ch = char(std::tolower(static_cast<unsigned char>(ch)));
+            for (auto& ch : ext) {
+                ch = char(std::tolower(static_cast<unsigned char>(ch)));
+            }
             if ((ext == ".srt" || ext == ".ass" || ext == ".ssa" || ext == ".vtt") &&
-                n.rfind(film.stem().string(), 0) == 0)
+                n.rfind(film.stem().string(), 0) == 0) {
                 // Shown at once only when the film has none of its own on.
                 player_.add_subtitle_file(e.path().string(), player_.subtitle_track() < 0);
+            }
         }
         if (player_.info().duration > 0) {
             int n = std::clamp(int(player_.info().duration / 20), 12, 240);
@@ -166,11 +189,15 @@ public:
     }
 
     void leave() override {
-        if (!error_.empty()) return;
+        if (!error_.empty()) {
+            return;
+        }
         Place p;
         p.position = player_.position();
         p.length = player_.duration();
-        if (p.length > 0 && p.position > p.length - std::min(60.0, p.length * .03)) p.position = p.length;
+        if (p.length > 0 && p.position > p.length - std::min(60.0, p.length * .03)) {
+            p.position = p.length;
+        }
         c.places.set(item_.key, p);
         c.places.save();
     }
@@ -193,14 +220,19 @@ public:
             return;
         }
         if (up_next_ >= 0) {
-            if (k == KA) play_next();
-            else if (k == KB) up_next_ = -1, stale_ = true;
+            if (k == KA) {
+                play_next();
+            } else if (k == KB) {
+                up_next_ = -1, stale_ = true;
+            }
             return;
         }
         switch (k) {
         case KA:
         case KStart:
-            if (!repeat) toggle();
+            if (!repeat) {
+                toggle();
+            }
             break;
         case KB:
             if (!repeat) {
@@ -208,18 +240,41 @@ public:
                 c.pop();
             }
             break;
-        case KLeft: seek_by(repeat ? -30 : -10); break;
-        case KRight: seek_by(repeat ? 30 : 10); break;
-        case KUp: seek_by(60); break;
-        case KDown: seek_by(-60); break;
-        case KL: chapter(-1); break;
-        case KR: chapter(1); break;
-        case KX: open_sheet(BAudio); break;
-        case KY: open_sheet(BSubs); break;
-        case KSelect: open_sheet(BPicture); break;
-        case KL2: step_speed(-1); break;
-        case KR2: step_speed(1); break;
-        default: break;
+        case KLeft:
+            seek_by(repeat ? -30 : -10);
+            break;
+        case KRight:
+            seek_by(repeat ? 30 : 10);
+            break;
+        case KUp:
+            seek_by(60);
+            break;
+        case KDown:
+            seek_by(-60);
+            break;
+        case KL:
+            chapter(-1);
+            break;
+        case KR:
+            chapter(1);
+            break;
+        case KX:
+            open_sheet(BAudio);
+            break;
+        case KY:
+            open_sheet(BSubs);
+            break;
+        case KSelect:
+            open_sheet(BPicture);
+            break;
+        case KL2:
+            step_speed(-1);
+            break;
+        case KR2:
+            step_speed(1);
+            break;
+        default:
+            break;
         }
     }
 
@@ -228,6 +283,7 @@ public:
         stale_ = true;
         bump(BPlay);
     }
+
     void seek_by(double s) {
         player_.seek_by(s);
         flash_ = s;
@@ -235,10 +291,12 @@ public:
         bump(s < 0 ? BBack10 : BFwd10);
         stale_ = true;
     }
+
     void bump(int b) {
         bump_ = b;
         bump_at_ = c.now;
     }
+
     void chapter(int d) {
         const auto& ch = player_.info().chapters;
         double now = player_.position();
@@ -247,35 +305,54 @@ public:
             return;
         }
         int cur = 0;
-        for (int i = 0; i < int(ch.size()); ++i)
-            if (now >= ch[size_t(i)].start - .5) cur = i;
+        for (int i = 0; i < int(ch.size()); ++i) {
+            if (now >= ch[size_t(i)].start - .5) {
+                cur = i;
+            }
+        }
         // Previous: the start of this chapter first, unless just past it.
         int to = d < 0 ? (now - ch[size_t(cur)].start > 3 ? cur : cur - 1) : cur + 1;
-        if (to < 0) to = 0;
-        if (to >= int(ch.size())) return;
+        if (to < 0) {
+            to = 0;
+        }
+        if (to >= int(ch.size())) {
+            return;
+        }
         player_.seek(ch[size_t(to)].start + .05, true);
         bump(d < 0 ? BPrev : BNext);
         stale_ = true;
     }
+
     void step_speed(int d) {
         int i = 2;
-        for (int k = 0; k < 6; ++k)
-            if (std::abs(speeds[k] - player_.speed()) < .01) i = k;
+        for (int k = 0; k < 6; ++k) {
+            if (std::abs(speeds[k] - player_.speed()) < .01) {
+                i = k;
+            }
+        }
         i = std::clamp(i + d, 0, 5);
         player_.set_speed(speeds[i]);
         stale_ = true;
     }
 
     static Box disc_box(int cx, int d) { return {cx - d / 2, transport_y - d / 2, d, d}; }
+
     Box button_box(int b) const {
         switch (b) {
-        case BBack10: return disc_box(PW / 2 - 220, side_d);
-        case BPrev: return disc_box(PW / 2 - 118, side_d);
-        case BPlay: return disc_box(PW / 2, play_d);
-        case BNext: return disc_box(PW / 2 + 118, side_d);
-        case BFwd10: return disc_box(PW / 2 + 220, side_d);
-        case BLevels: return {PW - margin - 92, bar_h + 12, 92, 44};
-        case BSkipIntro: return {PW - margin - 92 - 12 - 140, bar_h + 12, 140, 44};
+        case BBack10:
+            return disc_box(PW / 2 - 220, side_d);
+        case BPrev:
+            return disc_box(PW / 2 - 118, side_d);
+        case BPlay:
+            return disc_box(PW / 2, play_d);
+        case BNext:
+            return disc_box(PW / 2 + 118, side_d);
+        case BFwd10:
+            return disc_box(PW / 2 + 220, side_d);
+        case BLevels:
+            return {PW - margin - 92, bar_h + 12, 92, 44};
+        case BSkipIntro:
+            return {PW - margin - 92 - 12 - 140, bar_h + 12, 140, 44};
         default: {
             const int n = 5, gap = 10, w = (PW - 2 * margin - (n - 1) * gap) / n;
             int i = b - BAudio;
@@ -283,6 +360,7 @@ public:
         }
         }
     }
+
     // The touch target: the transport's discs reach a little past their edge.
     bool hits(int b, double x, double y) const {
         Box k = button_box(b);
@@ -298,7 +376,9 @@ public:
         // The panel the finger is on: the remote's, or the picture's.
         // Without a touch screen up there (the RG DS Plus), the lower panel answers for the remote when it is up:
         // a touch below presses what is drawn at the same place above, and the ripple shows there.
-        if (t.kind == TouchEvent::Down) finger_on_remote_ = t.upper == swapped_ || (swapped_ && !c.upper_touch);
+        if (t.kind == TouchEvent::Down) {
+            finger_on_remote_ = t.upper == swapped_ || (swapped_ && !c.upper_touch);
+        }
         if (!finger_on_remote_) {
             touch_picture(t);
             return;
@@ -313,8 +393,11 @@ public:
         }
         if (up_next_ >= 0) {
             if (t.kind == TouchEvent::Up) {
-                if (next_box().contains(int(t.x), int(t.y))) play_next();
-                else up_next_ = -1;
+                if (next_box().contains(int(t.x), int(t.y))) {
+                    play_next();
+                } else {
+                    up_next_ = -1;
+                }
                 stale_ = true;
             }
             return;
@@ -332,7 +415,7 @@ public:
                 scrub_from_ = scrub_px();
                 stale_ = true;
             } else {
-                for (int b = 0; b < BCount; ++b)
+                for (int b = 0; b < BCount; ++b) {
                     if ((b != BSkipIntro || intro_end_ > 0) && hits(b, t.x, t.y)) {
                         pressed_ = b;
                         press_at_ = t.at;
@@ -340,9 +423,12 @@ public:
                         stale_ = true;
                         break;
                     }
+                }
             }
         } else if (t.kind == TouchEvent::Move) {
-            if (std::hypot(t.x - down_x_, t.y - down_y_) > 10) moved_ = true;
+            if (std::hypot(t.x - down_x_, t.y - down_y_) > 10) {
+                moved_ = true;
+            }
             if (scrubbing_) {
                 const int max = int(strip_length());
                 strip_motion_.drag(t.at, scrub_from_ - (t.x - down_x_), 0, max);
@@ -360,10 +446,14 @@ public:
                     double at = (scrub_px() + (t.x - PW / 2.0)) / pps();
                     player_.seek(at, true);
                     scrubbing_ = false;
-                    if (was_playing_) player_.play();
+                    if (was_playing_) {
+                        player_.play();
+                    }
                 } else {
                     strip_motion_.release(t.at, 0, int(strip_length()));
-                    if (!strip_motion_.active()) finish_scrub();
+                    if (!strip_motion_.active()) {
+                        finish_scrub();
+                    }
                 }
             } else if (pressed_ >= 0) {
                 press(pressed_);
@@ -381,15 +471,21 @@ public:
             pic_down_at_ = t.at;
             return;
         }
-        if (t.kind != TouchEvent::Up) return;
-        if (std::hypot(t.x - pic_down_x_, t.y - pic_down_y_) > 24 || t.at - pic_down_at_ > 500) return;
+        if (t.kind != TouchEvent::Up) {
+            return;
+        }
+        if (std::hypot(t.x - pic_down_x_, t.y - pic_down_y_) > 24 || t.at - pic_down_at_ > 500) {
+            return;
+        }
         const int third = t.x < PW / 3.0 ? -1 : t.x > PW * 2 / 3.0 ? 1 : 0;
         if (tap_pending_ && t.at - tap_at_ < 300 && third != 0 && third == tap_third_) {
             tap_pending_ = false;
             seek_by(third * 10.0);
             return;
         }
-        if (tap_pending_ && third != 0 && third == tap_third_) return; // a third tap in a row: a further seek waits
+        if (tap_pending_ && third != 0 && third == tap_third_) {
+            return; // a third tap in a row: a further seek waits
+        }
         tap_pending_ = true;
         tap_at_ = t.at;
         tap_third_ = third;
@@ -400,34 +496,48 @@ public:
     void open_levels() {
         levels_.open = true;
         levels_.rise.target = 1;
-        if (!c.animations()) levels_.rise.snap(1);
+        if (!c.animations()) {
+            levels_.rise.snap(1);
+        }
         levels_.focus = 0;
         levels_.keyed = false;
         c.levels_shown = true;
         stale_ = true;
     }
+
     void close_levels() {
         levels_.open = false;
         levels_.dragging = -1;
         levels_.rise.target = 0;
-        if (!c.animations()) levels_.rise.snap(0);
+        if (!c.animations()) {
+            levels_.rise.snap(0);
+        }
         c.levels_shown = false;
     }
+
     int level(int row) const { return row == 0 ? c.volume : c.brightness; }
+
     void set_level(int row, int value) {
-        if (level(row) < 0 || !c.set_level) return;
+        if (level(row) < 0 || !c.set_level) {
+            return;
+        }
         c.set_level(row == 0 ? "volume" : "brightness", row == 1 ? std::max(5, value) : value);
     }
+
     void levels_key(Key k) {
         levels_.keyed = true;
-        if (k == KUp || k == KDown) levels_.focus = 1 - levels_.focus;
-        else if (k == KLeft || k == KRight) {
+        if (k == KUp || k == KDown) {
+            levels_.focus = 1 - levels_.focus;
+        } else if (k == KLeft || k == KRight) {
             const int v = level(levels_.focus);
-            if (v >= 0) set_level(levels_.focus, std::clamp(v + (k == KLeft ? -5 : 5), 0, 100));
+            if (v >= 0) {
+                set_level(levels_.focus, std::clamp(v + (k == KLeft ? -5 : 5), 0, 100));
+            }
         } else if (k == KA || k == KB || k == KX || k == KY || k == KStart) {
             close_levels();
         }
     }
+
     void levels_touch(const TouchEvent& t) {
         auto value_at = [&](int row, double x) {
             Box b = levels_.bar(row);
@@ -448,13 +558,18 @@ public:
                     Box b = levels_.bar(i);
                     drag_from_ = t.x >= b.x - 20 && t.x <= b.x + b.w + 20 ? -1 : level(i);
                     drag_x_ = t.x;
-                    if (drag_from_ < 0) set_level(i, value_at(i, t.x));
+                    if (drag_from_ < 0) {
+                        set_level(i, value_at(i, t.x));
+                    }
                 }
             }
         } else if (t.kind == TouchEvent::Move && levels_.dragging >= 0) {
             const int i = levels_.dragging;
-            if (drag_from_ < 0) set_level(i, value_at(i, t.x));
-            else set_level(i, std::clamp(drag_from_ + int((t.x - drag_x_) * 100 / levels_.bar(i).w), 0, 100));
+            if (drag_from_ < 0) {
+                set_level(i, value_at(i, t.x));
+            } else {
+                set_level(i, std::clamp(drag_from_ + int((t.x - drag_x_) * 100 / levels_.bar(i).w), 0, 100));
+            }
         } else if (t.kind == TouchEvent::Up) {
             levels_.dragging = -1;
         }
@@ -466,8 +581,11 @@ public:
         const double d = std::max(1.0, player_.duration());
         return thumbs_.count() > 0 ? thumbs_.count() * double(thumb_w) / d : 6.0;
     }
+
     double strip_length() const { return std::max(1.0, player_.duration()) * pps(); }
+
     double scrub_px() const { return (scrubbing_ ? scrub_time_ : player_.position()) * pps(); }
+
     void scrub_to(double t) {
         t = std::clamp(t, 0.0, std::max(0.0, player_.duration() - .5));
         scrub_time_ = t;
@@ -478,10 +596,13 @@ public:
         }
         stale_ = true;
     }
+
     void finish_scrub() {
         scrubbing_ = false;
         player_.seek(scrub_time_, true);
-        if (was_playing_) player_.play();
+        if (was_playing_) {
+            player_.play();
+        }
         stale_ = true;
     }
 
@@ -489,16 +610,32 @@ public:
 
     void press(int b) {
         switch (b) {
-        case BPlay: toggle(); break;
-        case BBack10: seek_by(-10); break;
-        case BFwd10: seek_by(10); break;
-        case BPrev: chapter(-1); break;
-        case BNext: chapter(1); break;
-        case BSkipIntro:
-            if (intro_end_ > 0) player_.seek(intro_end_, true);
+        case BPlay:
+            toggle();
             break;
-        case BLevels: open_levels(); break;
-        default: open_sheet(b); break;
+        case BBack10:
+            seek_by(-10);
+            break;
+        case BFwd10:
+            seek_by(10);
+            break;
+        case BPrev:
+            chapter(-1);
+            break;
+        case BNext:
+            chapter(1);
+            break;
+        case BSkipIntro:
+            if (intro_end_ > 0) {
+                player_.seek(intro_end_, true);
+            }
+            break;
+        case BLevels:
+            open_levels();
+            break;
+        default:
+            open_sheet(b);
+            break;
         }
     }
 
@@ -509,12 +646,15 @@ public:
             std::string s = !t.title.empty()      ? t.title
                             : !t.language.empty() ? t.language
                                                   : c.tr("Track") + " " + std::to_string(i + 1);
-            if (!t.title.empty() && !t.language.empty() && t.title.find(t.language) == std::string::npos)
+            if (!t.title.empty() && !t.language.empty() && t.title.find(t.language) == std::string::npos) {
                 s += " (" + t.language + ")";
+            }
             return s;
         };
         auto upper_codec = [](std::string s) {
-            for (auto& ch : s) ch = char(std::toupper(static_cast<unsigned char>(ch)));
+            for (auto& ch : s) {
+                ch = char(std::toupper(static_cast<unsigned char>(ch)));
+            }
             return s;
         };
         if (b == BAudio) {
@@ -524,15 +664,20 @@ public:
                 rows.push_back(
                     {language(t, i), upper_codec(t.codec) + (ch.empty() ? "" : " " + ch), i == player_.audio_track()});
             }
-            if (rows.empty()) rows.push_back({c.tr("No sound in this film"), "", false});
+            if (rows.empty()) {
+                rows.push_back({c.tr("No sound in this film"), "", false});
+            }
             const int tracks = int(in.audio.size());
             // The equaliser for the output in use: the same curve the music player uses there.
             rows.push_back({c.tr("Equaliser"), c.tr(SoundOut::route_name(c.sound.route)) + ": " + eq_name(), false});
             sheet_.show(
                 c.tr("Sound"), rows, std::max(0, player_.audio_track()),
                 [this, tracks](int i) {
-                    if (i < tracks) player_.select_audio(i);
-                    else if (i == std::max(1, tracks)) open_eq();
+                    if (i < tracks) {
+                        player_.select_audio(i);
+                    } else if (i == std::max(1, tracks)) {
+                        open_eq();
+                    }
                     stale_ = true;
                 },
                 c.animations());
@@ -550,11 +695,17 @@ public:
             sheet_.show(
                 c.tr("Subtitles"), rows, player_.subtitle_track() + 1,
                 [this, n](int i) {
-                    if (i == 0) player_.select_subtitles(-1);
-                    else if (i <= n) player_.select_subtitles(i - 1);
-                    else if (i == n + 1) subs_below_ = !subs_below_;
-                    else if (i == n + 2) sub_scale_ = std::min(200, sub_scale_ + 15);
-                    else sub_scale_ = std::max(55, sub_scale_ - 15);
+                    if (i == 0) {
+                        player_.select_subtitles(-1);
+                    } else if (i <= n) {
+                        player_.select_subtitles(i - 1);
+                    } else if (i == n + 1) {
+                        subs_below_ = !subs_below_;
+                    } else if (i == n + 2) {
+                        sub_scale_ = std::min(200, sub_scale_ + 15);
+                    } else {
+                        sub_scale_ = std::max(55, sub_scale_ - 15);
+                    }
                     overlay_ = Overlay{};
                     stale_ = true;
                 },
@@ -565,7 +716,9 @@ public:
                 char s[16];
                 std::snprintf(s, sizeof s, "%g×", speeds[i]);
                 bool on = std::abs(speeds[i] - player_.speed()) < .01;
-                if (on) at = i;
+                if (on) {
+                    at = i;
+                }
                 rows.push_back({s, i == 2 ? c.tr("Normal") : "", on});
             }
             sheet_.show(
@@ -577,9 +730,11 @@ public:
                 c.animations());
         } else if (b == BPicture) {
             const char* names[] = {"Whole picture", "Fill the screen", "Stretch", "Original size"};
-            for (int i = 0; i < 4; ++i) rows.push_back({c.tr(names[i]), "", fit_ == i});
-            rows.push_back({c.tr("Swap screens"), c.upper_touch ? c.tr("Stand mode") : c.tr("Touch below for the remote"),
-                            swapped_});
+            for (int i = 0; i < 4; ++i) {
+                rows.push_back({c.tr(names[i]), "", fit_ == i});
+            }
+            rows.push_back({c.tr("Swap screens"),
+                            c.upper_touch ? c.tr("Stand mode") : c.tr("Touch below for the remote"), swapped_});
             char info[96];
             std::snprintf(info, sizeof info, "%dx%d %s%s", in.w, in.h, upper_codec(in.video_codec).c_str(),
                           in.hardware ? " HW" : "");
@@ -587,8 +742,9 @@ public:
             sheet_.show(
                 c.tr("Picture"), rows, fit_,
                 [this](int i) {
-                    if (i < 4) fit_ = i;
-                    else if (i == 4) {
+                    if (i < 4) {
+                        fit_ = i;
+                    } else if (i == 4) {
                         swapped_ = !swapped_;
                         reset_textures(); // textures belong to one panel's renderer
                     }
@@ -598,11 +754,12 @@ public:
                 c.animations());
         } else if (b == BSleep) {
             const int mins[] = {0, 15, 30, 45, 60, 90, -1};
-            for (int m : mins)
+            for (int m : mins) {
                 rows.push_back({m == 0  ? c.tr("Off")
                                 : m < 0 ? c.tr("End of this film")
                                         : std::to_string(m) + " min",
                                 "", sleep_minutes_ == m});
+            }
             sheet_.show(
                 c.tr("Sleep timer"), rows, 0,
                 [this, mins](int i) {
@@ -618,9 +775,12 @@ public:
     void reset_textures() {
         for (Tex* t : {&video_tex_, &sub_tex_, &remote_, &times_, &bar_, &knob_, &flash_tex_, &sub_line_tex_,
                        &next_tex_, &ring_tex_, &sheet_.tex, &levels_.card, &levels_.track, &levels_.fill, &levels_.knob,
-                       &levels_.values, &pause_tex_})
+                       &levels_.values, &pause_tex_}) {
             t->reset();
-        for (auto& t : thumb_tex_) t.reset();
+        }
+        for (auto& t : thumb_tex_) {
+            t.reset();
+        }
         c.ripples.disc.reset(); // made again on the panel the remote is on now
         c.ripples.live.clear();
         overlay_ = Overlay{};
@@ -635,10 +795,12 @@ public:
         const auto& e = c.sound.now();
         player_.set_eq(e.gain, e.on, c.sound.boost_db());
     }
+
     std::string eq_name() const {
         const auto& e = c.sound.now();
         return e.on ? c.tr(rgds::music::eq_presets[size_t(std::clamp(e.preset, 0, 11))].name) : c.tr("Off");
     }
+
     void open_eq() {
         std::vector<Sheet::Row> rows;
         const auto& e = c.sound.now();
@@ -646,7 +808,9 @@ public:
         int at = 0;
         for (int i = 0; i < int(rgds::music::eq_presets.size()); ++i) {
             bool on = e.on && e.preset == i;
-            if (on) at = i + 1;
+            if (on) {
+                at = i + 1;
+            }
             rows.push_back({c.tr(rgds::music::eq_presets[size_t(i)].name), "", on});
         }
         sheet_.show(
@@ -662,19 +826,28 @@ public:
     // ---- Up next
 
     int next_index() const {
-        for (size_t i = 0; i + 1 < siblings_.size(); ++i)
-            if (siblings_[i].path == item_.path) return int(i + 1);
+        for (size_t i = 0; i + 1 < siblings_.size(); ++i) {
+            if (siblings_[i].path == item_.path) {
+                return int(i + 1);
+            }
+        }
         return -1;
     }
+
     Box next_box() const { return {margin, 120, PW - 2 * margin, 250}; }
+
     void play_next() {
         int n = up_next_;
         up_next_ = -1;
-        if (n < 0) return;
+        if (n < 0) {
+            return;
+        }
         leave();
         player_.close();
         thumbs_.stop();
-        for (auto& t : thumb_tex_) t.reset();
+        for (auto& t : thumb_tex_) {
+            t.reset();
+        }
         item_ = siblings_[size_t(n)];
         error_.clear();
         open_film();
@@ -685,7 +858,9 @@ public:
     bool update(uint32_t now) override {
         const double dt = last_ ? double(now - last_) : 16;
         last_ = now;
-        if (!error_.empty()) return false;
+        if (!error_.empty()) {
+            return false;
+        }
         // A single tap on the picture, once no second one came.
         if (tap_pending_ && now - tap_at_ >= 300) {
             tap_pending_ = false;
@@ -696,14 +871,19 @@ public:
             int s = 0;
             strip_motion_.step(now, s, 0, int(strip_length()));
             scrub_to(strip_motion_.position / pps());
-            if (!strip_motion_.active()) finish_scrub();
+            if (!strip_motion_.active()) {
+                finish_scrub();
+            }
         }
         // A headset or headphones in or out, or the curve changed in the music player: the curve follows.
-        if (c.sound.poll(now)) apply_eq();
+        if (c.sound.poll(now)) {
+            apply_eq();
+        }
         // Lights down after 6 s of playing untouched.
         if (!player_.paused() && !sheet_.open && !levels_.open && !scrubbing_ && up_next_ < 0 &&
-            now - touched_at_ > 6000)
+            now - touched_at_ > 6000) {
             lights_.target = .28;
+        }
         lights_.step(dt, .0016, 1.0);
         sheet_.update(dt);
         levels_.rise.step(dt, .0040, .80);
@@ -714,12 +894,17 @@ public:
         const auto& ch = player_.info().chapters;
         static const std::regex intro_name(R"(intro|opening|^op$|recap|previously)", std::regex::icase);
         for (int i = 0; i < int(ch.size()); ++i) {
-            if (pos >= ch[size_t(i)].start - .2) chap = i;
+            if (pos >= ch[size_t(i)].start - .2) {
+                chap = i;
+            }
             if (pos >= ch[size_t(i)].start && pos < ch[size_t(i)].end - 2 &&
-                std::regex_search(ch[size_t(i)].title, intro_name))
+                std::regex_search(ch[size_t(i)].title, intro_name)) {
                 intro = ch[size_t(i)].end;
+            }
         }
-        if (chap != chapter_ || (intro > 0) != (intro_end_ > 0)) stale_ = true;
+        if (chap != chapter_ || (intro > 0) != (intro_end_ > 0)) {
+            stale_ = true;
+        }
         chapter_ = chap;
         intro_end_ = intro;
         // The end: the next episode, or the screen stays on the last picture.
@@ -734,10 +919,14 @@ public:
                 up_next_ = n;
                 up_next_at_ = now;
             }
-            if (sleep_minutes_ == -1) sleep_minutes_ = 0;
+            if (sleep_minutes_ == -1) {
+                sleep_minutes_ = 0;
+            }
             stale_ = true;
         }
-        if (up_next_ >= 0 && now - up_next_at_ > 10000) play_next();
+        if (up_next_ >= 0 && now - up_next_at_ > 10000) {
+            play_next();
+        }
         if (sleep_at_ && now > sleep_at_) {
             sleep_at_ = 0;
             sleep_minutes_ = 0;
@@ -751,12 +940,20 @@ public:
             leave();
         }
         // The play/pause disc shows what is so now.
-        if (player_.paused() != drawn_paused_) stale_ = true;
+        if (player_.paused() != drawn_paused_) {
+            stale_ = true;
+        }
         // The times and the strip move every frame while playing; the rest is redrawn on change.
         int second = int(pos);
-        if (second != shown_second_) shown_second_ = second, times_stale_ = true;
-        if (!thumbs_.take_new().empty()) stale_strip_ = true; // uploaded where the strip is drawn
-        if (now - c.power.read_at > 30000) bar_stale_ = true;
+        if (second != shown_second_) {
+            shown_second_ = second, times_stale_ = true;
+        }
+        if (!thumbs_.take_new().empty()) {
+            stale_strip_ = true; // uploaded where the strip is drawn
+        }
+        if (now - c.power.read_at > 30000) {
+            bar_stale_ = true;
+        }
         return true;
     }
 
@@ -764,7 +961,9 @@ public:
 
     void draw_picture(SDL_Renderer* r) {
         fill(r, 0, 0, PW, PH, Rgb{0, 0, 0});
-        if (!error_.empty()) return;
+        if (!error_.empty()) {
+            return;
+        }
         bool fresh = false;
         const Picture* p = player_.picture(fresh);
         if (p && (fresh || !video_tex_)) {
@@ -776,11 +975,12 @@ public:
                 video_fmt_ = fmt;
                 SDL_SetTextureScaleMode(video_tex_.t, SDL_ScaleModeLinear);
             }
-            if (p->format == Picture::NV12)
+            if (p->format == Picture::NV12) {
                 SDL_UpdateNVTexture(video_tex_.t, nullptr, p->plane[0], p->pitch[0], p->plane[1], p->pitch[1]);
-            else
+            } else {
                 SDL_UpdateYUVTexture(video_tex_.t, nullptr, p->plane[0], p->pitch[0], p->plane[1], p->pitch[1],
                                      p->plane[2], p->pitch[2]);
+            }
         }
         if (video_tex_) {
             // The shape: the film's own (anamorphic pictures are wider than their pixels).
@@ -800,9 +1000,12 @@ public:
             // Drawn in the panel's own pixels over the whole screen, so lines may use the black bars.
             const int sw = int(std::lround(PW * c.scale)), sh = int(std::lround(PH * c.scale));
             player_.subtitles(overlay_, sw, sh, sub_scale_);
-            if (overlay_.changed && !overlay_.empty)
+            if (overlay_.changed && !overlay_.empty) {
                 upload(r, sub_tex_, overlay_.pixels.data(), overlay_.w, overlay_.h, true, true);
-            if (!overlay_.empty) draw(r, sub_tex_, 0, 0, PW, PH);
+            }
+            if (!overlay_.empty) {
+                draw(r, sub_tex_, 0, 0, PW, PH);
+            }
         }
         // A seek: a soft badge says how far, and fades.
         double since = (c.now - flash_at_) / 700.0;
@@ -823,7 +1026,9 @@ public:
             double x = flash_ < 0 ? 40 : PW - 190;
             draw(r, flash_tex_, x, PH / 2 - 32, int(255 * (1 - ease_in_out(since))));
         }
-        if (flash_ != 0 && since >= 1) flash_ = 0;
+        if (flash_ != 0 && since >= 1) {
+            flash_ = 0;
+        }
         // A tap on the picture: the play or pause symbol in a disc, growing a little as it fades.
         const double tap = (c.now - pause_flash_at_) / 600.0;
         if (pause_flash_at_ && tap < 1) {
@@ -855,9 +1060,10 @@ public:
         c.font.draw(cv, margin, title_y, c.font.fit(title, 24, title_w), 24, L.ink);
         std::string sub;
         const auto& ch = player_.info().chapters;
-        if (chapter_ >= 0 && chapter_ < int(ch.size()))
+        if (chapter_ >= 0 && chapter_ < int(ch.size())) {
             sub = ch[size_t(chapter_)].title.empty() ? c.tr("Chapter") + " " + std::to_string(chapter_ + 1)
                                                      : ch[size_t(chapter_)].title;
+        }
         if (player_.speed() != 1.0) {
             char s[24];
             std::snprintf(s, sizeof s, "%g×", player_.speed());
@@ -869,7 +1075,9 @@ public:
         } else if (sleep_minutes_ == -1) {
             sub += (sub.empty() ? "" : "  ·  ") + c.tr("Sleep at the end");
         }
-        if (!sub.empty()) c.font.draw(cv, margin, sub_y, c.font.fit(sub, 16, title_w), 16, L.muted);
+        if (!sub.empty()) {
+            c.font.draw(cv, margin, sub_y, c.font.fit(sub, 16, title_w), 16, L.muted);
+        }
         // Skip intro.
         if (intro_end_ > 0) {
             Box b = button_box(BSkipIntro);
@@ -959,11 +1167,16 @@ public:
                 last = std::min(n - 1, int((at + center) / thumb_w) + 1);
             for (int i = first; i <= last; ++i) {
                 double x = center + i * double(thumb_w) - at;
-                if (!thumb_tex_[size_t(i)])
-                    if (const uint32_t* px = thumbs_.pixels(i))
+                if (!thumb_tex_[size_t(i)]) {
+                    if (const uint32_t* px = thumbs_.pixels(i)) {
                         upload(r, thumb_tex_[size_t(i)], px, thumb_w, thumb_h, false, true);
-                if (thumb_tex_[size_t(i)]) draw(r, thumb_tex_[size_t(i)], x + 1, ty, thumb_w - 2, thumb_h);
-                else fill(r, x + 1, ty, thumb_w - 2, thumb_h, play::mix(c.look.background, c.look.line, 90));
+                    }
+                }
+                if (thumb_tex_[size_t(i)]) {
+                    draw(r, thumb_tex_[size_t(i)], x + 1, ty, thumb_w - 2, thumb_h);
+                } else {
+                    fill(r, x + 1, ty, thumb_w - 2, thumb_h, play::mix(c.look.background, c.look.line, 90));
+                }
             }
             // Past either end: the well shows.
         } else {
@@ -990,8 +1203,11 @@ public:
         const double bx = margin, bw = PW - 2 * margin, by = whole_y;
         fill(r, bx, by, bw, 4, c.look.line, 160);
         fill(r, bx, by, bw * f, 4, c.look.accent);
-        for (const auto& ch : player_.info().chapters) // chapter ticks
-            if (ch.start > 1) fill(r, bx + bw * ch.start / dur - 1, by - 2, 2, 8, c.look.background);
+        for (const auto& ch : player_.info().chapters) { // chapter ticks
+            if (ch.start > 1) {
+                fill(r, bx + bw * ch.start / dur - 1, by - 2, 2, 8, c.look.background);
+            }
+        }
     }
 
     void draw_remote(SDL_Renderer* r) {
@@ -1010,7 +1226,9 @@ public:
         }
         draw(r, bar_, 0, 0);
         draw_strip(r);
-        if (times_stale_ || !times_) times_canvas(r);
+        if (times_stale_ || !times_) {
+            times_canvas(r);
+        }
         draw(r, times_, 0, times_y);
         // A key's press on a transport button: a quick pulse of the ring.
         if (bump_ >= 0 && c.now - bump_at_ < 260) {
@@ -1035,18 +1253,23 @@ public:
                     auto lines = wrap(c.font, line, 24, PW - 2 * margin - 24, 3);
                     int h = int(lines.size()) * 30 + 16;
                     cv.rounded_rect(margin - 8, 2, PW - 2 * margin + 16, h, 14, c.look.panel, 245);
-                    for (size_t i = 0; i < lines.size(); ++i)
+                    for (size_t i = 0; i < lines.size(); ++i) {
                         c.font.draw(cv, (PW - c.font.measure(lines[i], 24)) / 2, 30 + int(i) * 30, lines[i], 24,
                                     c.look.ink);
+                    }
                 }
                 upload(r, sub_line_tex_, cv, true);
             }
             draw(r, sub_line_tex_, 0, bar_h + 6);
         }
         // Up next.
-        if (up_next_ >= 0) draw_up_next(r);
+        if (up_next_ >= 0) {
+            draw_up_next(r);
+        }
         // Lights down: the remote dims while the film plays.
-        if (lights_.value < .99) fill(r, 0, 0, PW, PH, Rgb{0, 0, 0}, int(255 * (1 - lights_.value)));
+        if (lights_.value < .99) {
+            fill(r, 0, 0, PW, PH, Rgb{0, 0, 0}, int(255 * (1 - lights_.value)));
+        }
     }
 
     void draw_up_next(SDL_Renderer* r) {
@@ -1059,7 +1282,9 @@ public:
             play::raised(cv, c.look, 0, 0, b.w, b.h - 6, 20, c.look.panel);
             c.font.draw(cv, 24, 40, c.tr("Up next"), 20, c.look.accent);
             auto lines = wrap(c.font, siblings_[size_t(up_next_)].name, 28, b.w - 48, 2);
-            for (size_t i = 0; i < lines.size(); ++i) c.font.draw(cv, 24, 84 + int(i) * 34, lines[i], 28, c.look.ink);
+            for (size_t i = 0; i < lines.size(); ++i) {
+                c.font.draw(cv, 24, 84 + int(i) * 34, lines[i], 28, c.look.ink);
+            }
             std::string hint = c.tr("Tap or press A to play now");
             c.font.draw(cv, 24, b.h - 30, hint, 16, c.look.muted);
             upload(r, next_tex_, cv, true);
@@ -1081,7 +1306,9 @@ public:
     }
 
     void draw_sheet(SDL_Renderer* r) {
-        if (!sheet_.visible()) return;
+        if (!sheet_.visible()) {
+            return;
+        }
         sheet_.draw(r, c);
         const double v = sheet_.rise.value;
         fill(r, 0, 0, PW, PH, Rgb{0, 0, 0}, int(110 * std::clamp(v, 0.0, 1.0)));
@@ -1090,7 +1317,9 @@ public:
 
     // The Volume and Brightness card: its still parts made once, the fills and knobs placed each frame.
     void draw_levels(SDL_Renderer* r) {
-        if (!levels_.visible()) return;
+        if (!levels_.visible()) {
+            return;
+        }
         const Look& L = c.look;
         const Box p = levels_.panel();
         if (!levels_.card || levels_.built_k != c.scale || levels_.built_dark != L.dark) {
@@ -1142,24 +1371,28 @@ public:
         const int alpha = int(255 * std::clamp(v * 1.5, 0.0, 1.0));
         fill(r, 0, 0, PW, PH, Rgb{0, 0, 0}, int(110 * v));
         // A soft shade above the card's top edge, from the GPU (the card itself has no room for it).
-        for (int i = 0; i < 10; ++i)
+        for (int i = 0; i < 10; ++i) {
             fill(r, p.x + 16, p.y + dy - 10 + i, p.w - 32, 1, L.shadow(),
                  int(alpha * (L.dark ? .5 : .22) * (i + 1) / 10.0 * (i + 1) / 10.0));
+        }
         draw(r, levels_.card, p.x, p.y + dy, alpha);
         for (int i = 0; i < Levels::rows; ++i) {
             const Box b = levels_.bar(i);
             const double y = b.y + dy;
             draw(r, levels_.track, b.x, y, alpha);
             const int value = level(i);
-            if (value < 0) continue;
+            if (value < 0) {
+                continue;
+            }
             const double f = value / 100.0;
             const SDL_Rect part{0, 0, std::max(1, int(std::lround(levels_.fill.w * f))), levels_.fill.h};
             draw_part(r, levels_.fill, part, b.x, y, b.w * f, b.h, alpha);
             const bool held = levels_.dragging == i, focused = levels_.focus == i;
             const double grow = held ? 1.12 : 1.0, kd = 36 * grow;
             draw(r, levels_.knob, b.x + b.w * f - kd / 2, y + b.h / 2 - kd / 2, kd, kd, alpha);
-            if (focused && !held && levels_.open && levels_.keyed)
+            if (focused && !held && levels_.open && levels_.keyed) {
                 focus_corners(r, b.x - 14, y - 22, b.w + 28, b.h + 44, L.accent, alpha / 2);
+            }
         }
         draw(r, levels_.values, PW - 24 - 12 - 90 + 4, levels_.row(0).y + dy, alpha);
     }
@@ -1171,8 +1404,9 @@ public:
         play::raised(cv, c.look, margin, 120, PW - 2 * margin, 200, 18, c.look.panel);
         c.font.draw(cv, margin + 24, 170, c.tr("This film cannot be played"), 24, c.look.ink);
         auto lines = wrap(c.font, item_.name + ": " + error_, 20, PW - 2 * margin - 48, 3);
-        for (size_t i = 0; i < lines.size(); ++i)
+        for (size_t i = 0; i < lines.size(); ++i) {
             c.font.draw(cv, margin + 24, 210 + int(i) * 26, lines[i], 20, c.look.muted);
+        }
         c.font.draw(cv, margin + 24, 300, c.tr("B: back"), 16, c.look.muted);
         upload(r, remote_, cv);
         draw(r, remote_, 0, 0);
@@ -1187,14 +1421,22 @@ public:
         draw_sheet(r);
         draw_levels(r);
     }
+
     void draw_upper(SDL_Renderer* r) override {
-        if (swapped_) draw_controls(r);
-        else draw_picture(r);
+        if (swapped_) {
+            draw_controls(r);
+        } else {
+            draw_picture(r);
+        }
     }
+
     void draw_lower(SDL_Renderer* r) override {
         if (swapped_) {
-            if (!error_.empty()) draw_error(r);
-            else draw_picture(r);
+            if (!error_.empty()) {
+                draw_error(r);
+            } else {
+                draw_picture(r);
+            }
         } else {
             draw_controls(r);
         }

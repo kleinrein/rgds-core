@@ -21,16 +21,22 @@ private:
     size_t limit;
     uint64_t clock = 0;
     std::map<std::string, Entry> entries;
+
     static std::string identity(const Game& game) { return game.demo ? "demo:" + game.title : game.path.string(); }
+
     AssetStamp stamp(const fs::path& path) {
         counters.stamp_checks++;
         return asset_stamp(path);
     }
+
     std::map<std::string, std::string> read(const fs::path& path, const AssetStamp& version) {
-        if (!version.present) return {};
+        if (!version.present) {
+            return {};
+        }
         counters.file_reads++;
         return fields(path);
     }
+
     Entry& get(const Game& game) {
         counters.lookups++;
         auto key = identity(game);
@@ -56,25 +62,33 @@ private:
 
 public:
     CacheCounters counters;
+
     explicit LibraryCache(fs::path root = {}, size_t maximum = 128)
         : data(std::move(root)), player(player_root(data)), limit(std::max<size_t>(1, maximum)) {}
+
     void reset(const fs::path& root) {
         data = root;
         player = player_root(data);
         clear();
     }
+
     void clear() {
         counters.invalidations += entries.size();
         entries.clear();
     }
+
     size_t size() const { return entries.size(); }
+
     fs::path folder(const Game& game) { return get(game).folder; }
+
     fs::path player_folder(const Game& game) { return get(game).player_folder; }
+
     // A look without a load: the entry if it is cached, else nothing.
     const Entry* peek(const Game& game) const {
         auto found = entries.find(identity(game));
         return found == entries.end() ? nullptr : &found->second;
     }
+
     Entry& metadata(const Game& game) {
         auto& entry = get(game);
         if (!entry.metadata_ready) {
@@ -87,17 +101,22 @@ public:
         }
         return entry;
     }
+
     Entry& stats(const Game& game, bool refresh = false) {
         auto& entry = get(game);
         auto path = entry.player_folder / "stats.ini";
-        if (refresh && entry.stats_ready && stamp(path) != entry.stats_stamp) entry.stats_ready = false;
+        if (refresh && entry.stats_ready && stamp(path) != entry.stats_stamp) {
+            entry.stats_ready = false;
+        }
         if (!entry.stats_ready) {
             entry.stats_stamp = stamp(path);
             auto values = read(path, entry.stats_stamp);
             entry.seconds = entry.sessions = 0;
             auto number = [&](const char* key) {
                 auto value = values[key];
-                if (value.empty() || value.find_first_not_of("0123456789") != std::string::npos) return uint64_t(0);
+                if (value.empty() || value.find_first_not_of("0123456789") != std::string::npos) {
+                    return uint64_t(0);
+                }
                 try {
                     return std::min<uint64_t>(std::stoull(value), 3153600000ULL);
                 } catch (...) {
@@ -111,10 +130,13 @@ public:
         }
         return entry;
     }
+
     GameOptions options(const Game& game, bool refresh = false) {
         auto& entry = get(game);
         auto path = entry.player_folder / "game.ini";
-        if (refresh && entry.options_ready && stamp(path) != entry.options_stamp) entry.options_ready = false;
+        if (refresh && entry.options_ready && stamp(path) != entry.options_stamp) {
+            entry.options_ready = false;
+        }
         if (!entry.options_ready) {
             entry.options_stamp = stamp(path);
             entry.options = GameOptions{};
@@ -126,6 +148,7 @@ public:
         }
         return entry.options;
     }
+
     // Always re-read game.ini: another process just wrote it, and on the FAT
     // card a same-size rewrite within one 2 s mtime tick can keep its stamp.
     GameOptions reload_options(const Game& game) {
@@ -133,12 +156,14 @@ public:
         entry.options_ready = false;
         return options(game);
     }
+
     void saved_options(const Game& game, GameOptions value) {
         auto& entry = get(game);
         entry.options = value;
         entry.options_ready = true;
         entry.options_stamp = stamp(entry.player_folder / "game.ini");
     }
+
     void invalidate_metadata() {
         for (auto& pair : entries) {
             pair.second.metadata_ready = false;
@@ -146,14 +171,20 @@ public:
         }
         counters.invalidations += entries.size();
     }
+
     void invalidate_titles() {
-        for (auto& pair : entries) pair.second.title_ready = false;
+        for (auto& pair : entries) {
+            pair.second.title_ready = false;
+        }
     }
+
     // Only the selected item is watched while idle; collection scans refresh
     // their lightweight options/stats once per item when a view is entered.
     bool refresh(const Game& game) {
         auto found = entries.find(identity(game));
-        if (found == entries.end()) return false;
+        if (found == entries.end()) {
+            return false;
+        }
         auto& entry = found->second;
         bool changed = false;
         if (entry.metadata_ready && (stamp(entry.folder / "info.ini") != entry.info_stamp ||
@@ -170,7 +201,9 @@ public:
             entry.options_ready = false;
             changed = true;
         }
-        if (changed) counters.invalidations++;
+        if (changed) {
+            counters.invalidations++;
+        }
         return changed;
     }
 };

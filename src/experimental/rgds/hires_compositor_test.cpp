@@ -8,17 +8,27 @@
 #include <cstdlib>
 #include <cassert>
 using namespace ds;
-static void w16(NDS& n, u32 a, u16 v) { n.bus.dma_write16(Cpu::ARM9, a, v); }
-static void w32(NDS& n, u32 a, u32 v) { n.bus.dma_write32(Cpu::ARM9, a, v); }
+
+static void w16(NDS& n, u32 a, u16 v) {
+    n.bus.dma_write16(Cpu::ARM9, a, v);
+}
+
+static void w32(NDS& n, u32 a, u32 v) {
+    n.bus.dma_write32(Cpu::ARM9, a, v);
+}
+
 static void render(NDS& n, const gpu::Pixel* samples) {
     auto& e = n.gpu.engine[0];
     e.set_3d_line(samples);
     e.apply_pending();
-    for (int i = 0; i < 3; ++i) e.pre_draw(0, false);
+    for (int i = 0; i < 3; ++i) {
+        e.pre_draw(0, false);
+    }
     e.update_windows(0);
     e.render_sprites(0);
     e.render_line(0);
 }
+
 int main() {
     using ds::gpu::kern::rgds_filter4;
     // Coverage must not introduce black fringes, and hidden RGB must be ignored.
@@ -34,12 +44,18 @@ int main() {
         for (u32 pixel : p) {
             const u32 alpha = pixel >> 24, w = alpha ? alpha + 1 : 0;
             weight += w;
-            for (u32 c = 0; c < 3; ++c) channel[c] += ((pixel >> (8 * c)) & 63) * w;
+            for (u32 c = 0; c < 3; ++c) {
+                channel[c] += ((pixel >> (8 * c)) & 63) * w;
+            }
         }
         const u32 coverage = (weight + 2) / 4;
-        if (coverage < 2) return 0u;
+        if (coverage < 2) {
+            return 0u;
+        }
         u32 result = (coverage - 1) << 24;
-        for (u32 c = 0; c < 3; ++c) result |= ((channel[c] + weight / 2) / weight) << (8 * c);
+        for (u32 c = 0; c < 3; ++c) {
+            result |= ((channel[c] + weight / 2) / weight) << (8 * c);
+        }
         return result;
     };
     u32 random = 12345;
@@ -49,7 +65,9 @@ int main() {
             random = random * 1664525u + 1013904223u;
             pixel = random & 0x1F3F3F3F;
         }
-        if ((i & 3) == 0) pixels.fill(pixels[0]);
+        if ((i & 3) == 0) {
+            pixels.fill(pixels[0]);
+        }
         if (rgds_filter4(pixels[0], pixels[1], pixels[2], pixels[3]) != reference_filter(pixels)) {
             std::fprintf(stderr, "FAIL: filtered coverage case %u\n", i);
             return 1;
@@ -65,12 +83,16 @@ int main() {
     w16(n, 0x05000000, 0x7C00);
     w16(n, 0x05000002, 0x001F);
     w16(n, 0x05000202, 0x7FFF);
-    for (u32 a = 0; a < 2048; a += 2) w16(n, 0x06000000 + a, 1);
+    for (u32 a = 0; a < 2048; a += 2) {
+        w16(n, 0x06000000 + a, 1);
+    }
     for (u32 a = 0; a < 32; a += 4) {
         w32(n, 0x06004020 + a, 0x00110011);
         w32(n, 0x06400020 + a, 0x01111110);
     }
-    for (u32 i = 2; i < 128; ++i) w16(n, 0x07000000 + i * 8, 0x0200);
+    for (u32 i = 2; i < 128; ++i) {
+        w16(n, 0x07000000 + i * 8, 0x0200);
+    }
     w16(n, 0x04000040, (64 << 8) | 192);
     w16(n, 0x04000044, 192);
     std::array<gpu::Pixel, 256> native, subpixel, got, expected, saved;
@@ -80,13 +102,14 @@ int main() {
     }
     unsigned cases = 0;
     for (u32 coverage = 0; coverage < 3; ++coverage) {
-        for (u32 x = 0; x < 256; ++x)
+        for (u32 x = 0; x < 256; ++x) {
             subpixel[x] = (subpixel[x] & 0xFFFFFF) | ((coverage == 0 ? x % 32 : coverage == 1 ? 31 : 0) << 24);
-        for (u32 p3 = 0; p3 < 4; ++p3)
-            for (u32 pb = 0; pb < 4; ++pb)
-                for (u32 po = 0; po < 4; ++po)
-                    for (u32 effect = 0; effect < 4; ++effect)
-                        for (u32 window = 0; window < 4; ++window)
+        }
+        for (u32 p3 = 0; p3 < 4; ++p3) {
+            for (u32 pb = 0; pb < 4; ++pb) {
+                for (u32 po = 0; po < 4; ++po) {
+                    for (u32 effect = 0; effect < 4; ++effect) {
+                        for (u32 window = 0; window < 4; ++window) {
                             for (u32 targets = 0; targets < 4; ++targets) {
                                 w32(n, 0x04000000, 0x00011318 | (window ? 1u << 13 : 0));
                                 w16(n, 0x04000008, p3);
@@ -124,6 +147,11 @@ int main() {
                                 }
                                 ++cases;
                             }
+                        }
+                    }
+                }
+            }
+        }
     }
     std::printf("hires compositor: %u priority/window/blend/brightness cases passed\n", cases);
 }

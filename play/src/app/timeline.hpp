@@ -43,19 +43,28 @@ public:
 
     // Off: the game's state is too big, or the core could not save it.
     bool available() const { return available_; }
+
     const std::string& unavailable_reason() const { return why_; }
+
     uint32_t head() const { return head_; }
+
     uint64_t position() const { return position_; }
+
     uint64_t step_frames() const { return step_; }
+
     double frame_rate() const override { return frame_rate_; }
 
     // The tree, for the rewind screen (game thread only; the worker touches only the deflated bytes).
     const Moment* find(uint32_t id) const override;
     std::vector<uint32_t> ids() const override;
+
     size_t size() const { return moments_.size(); }
+
     size_t bytes() const;
+
     // Keeps `id` through evictions (the rewind screen's now), 0 for none.
     void protect(uint32_t id) { protected_ = id; }
+
     // Waits until every moment taken is deflated (tests, and before a jump).
     void settle();
 
@@ -66,6 +75,7 @@ private:
         uint32_t raw = 0;
         bool ready = false;
     };
+
     uint32_t take(Core& core, const Picture& picture, bool wait);
     void evict();
     void work();

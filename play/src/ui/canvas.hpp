@@ -13,10 +13,14 @@ namespace play {
 // Pixels as in core.hpp: bytes R, G, B, X.
 struct Rgb {
     uint8_t r = 0, g = 0, b = 0;
+
     uint32_t px() const { return r | (g << 8) | (b << 16) | 0xFF000000u; }
+
     static Rgb from_px(uint32_t v) { return {uint8_t(v), uint8_t(v >> 8), uint8_t(v >> 16)}; }
+
     static Rgb hex(uint32_t rgb) { return {uint8_t(rgb >> 16), uint8_t(rgb >> 8), uint8_t(rgb)}; }
 };
+
 Rgb mix(Rgb a, Rgb b, int t256); // t256 = 0: a, 256: b
 
 // Drawn in layout units, stored in panel pixels: `scale` panel pixels a unit (1 on the RG DS; 1.6 on the RG DS
@@ -27,7 +31,9 @@ Rgb mix(Rgb a, Rgb b, int t256); // t256 = 0: a, 256: b
 class Canvas {
 public:
     Canvas(int w = 0, int h = 0) { resize(w, h); }
+
     Canvas(int w, int h, float scale) { resize(w, h, scale); }
+
     void resize(int w, int h, float scale = 1) {
         lw_ = w;
         lh_ = h;
@@ -36,22 +42,36 @@ public:
         h_ = k_ == 1 ? h : int(std::lround(h * k_));
         px_.assign(static_cast<size_t>(w_) * h_, 0xFF000000u);
     }
+
     // The same layout size and scale as `other`.
     void resize_like(const Canvas& other, int w, int h) { resize(w, h, other.k_); }
+
     int w() const { return lw_; }
+
     int h() const { return lh_; }
+
     float scale() const { return k_; }
+
     int pixel_w() const { return w_; }
+
     int pixel_h() const { return h_; }
+
     // A layout position or length in panel pixels.
     int to_px(double v) const { return k_ == 1 ? int(v) : int(std::lround(v * k_)); }
+
     uint32_t* data() { return px_.data(); }
+
     const uint32_t* data() const { return px_.data(); }
+
     uint32_t at(int x, int y) const { return px_[static_cast<size_t>(y) * w_ + x]; }
+
     // One panel pixel blended (text, code drawing pixel by pixel at the panel's own size).
     void put_px(int x, int y, Rgb c, int alpha = 255) {
-        if (x >= 0 && y >= 0 && x < w_ && y < h_) blend(px_[static_cast<size_t>(y) * w_ + x], c, alpha);
+        if (x >= 0 && y >= 0 && x < w_ && y < h_) {
+            blend(px_[static_cast<size_t>(y) * w_ + x], c, alpha);
+        }
     }
+
     // `src` (pixel_w x pixel_h of a canvas of the same scale) at layout x, y, as it is.
     void paste(const Canvas& src, int x, int y);
 
@@ -90,6 +110,7 @@ struct TextMark {
     Rgb ink, ground;                // the ground: the canvas's mean colour under the box before
     std::string text;
 };
+
 void set_text_log(std::vector<TextMark>* log);
 
 // The launcher's rounded font (RGF1 atlases from assets/fonts, tools/bake_font.py)
@@ -98,16 +119,22 @@ void set_text_log(std::vector<TextMark>* log);
 // launcher's: a size in between is drawn at the nearest one (text_sizes).
 // Pixel classic draws the dots at the launcher's whole scales for those sizes.
 inline constexpr int text_sizes[] = {16, 20, 24, 28, 36};
+
 class Font {
 public:
     // The five Latin atlases; `language` ("ja-JP") orders the CJK families tried.
     bool load(const std::string& directory, const std::string& language = "en-US");
+
     bool loaded() const { return !atlases_.empty(); }
+
     void set_pixel(bool pixel) { pixel_ = pixel; }
+
     bool pixel() const { return pixel_; }
+
     // The layout's scale (Canvas::scale) for measuring: text is laid out in layout units but drawn from the atlas
     // of the panel's own size (rounded-26 for 16 at 1.6x), so measure() and ascent() answer for that atlas.
     void set_scale(float scale) const { scale_ = scale > 0 ? scale : 1; }
+
     // The size text of `size` is really drawn at.
     static int snap(int size);
     int measure(const std::string& text, int size) const;
@@ -115,8 +142,10 @@ public:
     int draw(Canvas& c, int x, int y, const std::string& text, int size, Rgb color, int alpha = 255) const;
     // Height of capitals and digits above the baseline.
     int ascent(int size) const;
+
     // The baseline that centres capitals and digits on cy.
     int centred(int size, int cy) const { return cy + ascent(size) / 2; }
+
     // Shortens with an ellipsis to fit max_width.
     std::string fit(const std::string& text, int size, int max_width) const;
 
@@ -124,15 +153,18 @@ private:
     struct Glyph {
         int x, y, w, h, left, top, advance;
     };
+
     struct Atlas {
         int width = 0, height = 0, ascent = 0, size = 0;
         std::map<unsigned, Glyph> glyphs;
         std::vector<uint8_t> alpha;
     };
+
     struct Found {
         const Atlas* atlas = nullptr;
         const Glyph* glyph = nullptr;
     };
+
     const Atlas* pick(int size) const;
     Found find(int size, unsigned cp) const;
     static bool read_atlas(const std::string& path, Atlas& a, int size);

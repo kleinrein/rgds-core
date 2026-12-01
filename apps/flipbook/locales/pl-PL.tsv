@@ -1,0 +1,58 @@
+# UTF-8 source	translation. One entry per line.
+{day} {month} {year}	{day} {month} {year}
+Flipbook	Flipbook
+That flipbook could not be read	Nie udało się odczytać tego flipbooka
+This flipbook is full ({0} frames)	Ten flipbook jest pełny ({0} klatek)
+Frame deleted. B brings it back	Klatka usunięta. B ją przywraca
+Nothing to undo	Nie ma czego cofnąć
+Export failed: is the card full?	Eksport nie powiódł się: czy karta jest pełna?
+New flipbook: {0}	Nowy flipbook: {0}
+Flipbook deleted	Flipbook usunięty
+New frame	Nowa klatka
+Play	Odtwórz
+Frames	Klatki
+Choose	Wybierz
+Flipbooks	Flipbooki
+New	Nowy
+Frame	Klatka
+of {0}	z {0}
+fps	kl./s
+Playing	Odtwarzanie
+No flipbooks yet	Jeszcze nie ma flipbooków
+Name this flipbook	Nazwij tego flipbooka
+Frame {0} of {1}	Klatka {0} z {1}
+{0} frame	{0} klatka
+{0} frames	Klatki: {0}
+Rename flipbook	Zmień nazwę flipbooka
+Delete {0}?	Usunąć {0}?
+Its frames go for good.	Jego klatki znikną na zawsze.
+Exported GIFs stay.	Wyeksportowane GIF-y zostaną.
+New blank frame	Nowa pusta klatka
+Duplicate frame	Powiel klatkę
+Insert before	Wstaw przed
+Clear frame	Wyczyść klatkę
+Delete frame	Usuń klatkę
+Ghosts: off	Duchy: wył.
+Ghosts: before	Duchy: przed
+Ghosts: both	Duchy: oba
+A copies frame	A kopiuje klatkę
+A adds blank	A dodaje pustą
+Export GIF	Eksportuj GIF
+Jan	sty
+Feb	lut
+Mar	mar
+Apr	kwi
+May	maj
+Jun	cze
+Jul	lip
+Aug	sie
+Sep	wrz
+Oct	paź
+Nov	lis
+Dec	gru
+Export stopped	Eksport zatrzymany
+Loop {0}–{1}	Pętla {0}–{1}
+Saved to the Album	Zapisano w albumie
+Saving to the Album	Zapisywanie w albumie
+The only frame stays: clear it instead	Jedyna klatka zostaje: wyczyść ją zamiast tego
+{month} {day}, {year}	{month} {day}, {year}

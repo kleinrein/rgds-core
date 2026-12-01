@@ -42,6 +42,7 @@ static struct timespec began;
 // Every ioctl counted by request code, with the time it took (out.ioctls: request hex, calls, total ms; after the start only), so kernel
 // time in a GPU driver can be split into submits, waits, buffer creation and so on.
 #define IOCTL_SLOTS 128
+
 static struct {
     _Atomic unsigned long request;
     atomic_ulong calls, ns;
@@ -49,10 +50,12 @@ static struct {
 
 #define STACK_DEPTH 14
 #define MAX_STACKS 60000u
+
 static struct stack {
     uint32_t tid, ms;
     uint64_t pc[STACK_DEPTH];
 }* stacks;
+
 static atomic_uint stacks_used;
 static unsigned long stack_request;
 
@@ -65,7 +68,9 @@ static double elapsed(void) {
 // AArch64 keeps x29 chains by default (GCC and Clang): each frame record is {caller's x29, return address}.
 __attribute__((noinline)) static void record_stack(double seconds) {
     unsigned at = atomic_fetch_add_explicit(&stacks_used, 1, memory_order_relaxed);
-    if (at >= MAX_STACKS) return;
+    if (at >= MAX_STACKS) {
+        return;
+    }
     struct stack* s = &stacks[at];
     s->tid = (uint32_t)syscall(SYS_gettid);
     s->ms = (uint32_t)(seconds * 1000);
@@ -74,22 +79,32 @@ __attribute__((noinline)) static void record_stack(double seconds) {
     for (int depth = 0; depth < STACK_DEPTH; ++depth) {
         s->pc[depth] = frame[1];
         uintptr_t next = frame[0];
-        if (next <= (uintptr_t)frame || next - low > (8u << 20) || (next & 15)) break;
+        if (next <= (uintptr_t)frame || next - low > (8u << 20) || (next & 15)) {
+            break;
+        }
         frame = (uintptr_t*)next;
     }
 }
 
 int ioctl(int fd, unsigned long request, ...) {
     static int (*real)(int, unsigned long, ...);
-    if (!real) real = (int (*)(int, unsigned long, ...))dlsym(RTLD_NEXT, "ioctl");
+    if (!real) {
+        real = (int (*)(int, unsigned long, ...))dlsym(RTLD_NEXT, "ioctl");
+    }
     va_list args;
     va_start(args, request);
     void* arg = va_arg(args, void*);
     va_end(args);
-    if (!samples) return real(fd, request, arg);
+    if (!samples) {
+        return real(fd, request, arg);
+    }
     const double seconds = elapsed();
-    if (seconds < start_after) return real(fd, request, arg);
-    if (stacks && request == stack_request) record_stack(seconds);
+    if (seconds < start_after) {
+        return real(fd, request, arg);
+    }
+    if (stacks && request == stack_request) {
+        record_stack(seconds);
+    }
     struct timespec a, b;
     clock_gettime(CLOCK_MONOTONIC, &a);
     int result = real(fd, request, arg);
@@ -114,9 +129,13 @@ static void on_prof(int sig, siginfo_t* info, void* context) {
     struct timespec now;
     clock_gettime(CLOCK_MONOTONIC, &now);
     const double seconds = now.tv_sec - began.tv_sec + (now.tv_nsec - began.tv_nsec) / 1e9;
-    if (seconds < start_after) return;
+    if (seconds < start_after) {
+        return;
+    }
     unsigned at = atomic_fetch_add_explicit(&used, 1, memory_order_relaxed);
-    if (at >= MAX_SAMPLES) return;
+    if (at >= MAX_SAMPLES) {
+        return;
+    }
     const ucontext_t* uc = context;
     samples[at].tid = (uint32_t)syscall(SYS_gettid);
     samples[at].ms = (uint32_t)(seconds * 1000);
@@ -128,13 +147,21 @@ static void copy_file(const char* from, const char* to) {
     FILE *in = fopen(from, "r"), *o = fopen(to, "w");
     char buffer[4096];
     size_t n;
-    while (in && o && (n = fread(buffer, 1, sizeof buffer, in)) > 0) fwrite(buffer, 1, n, o);
-    if (in) fclose(in);
-    if (o) fclose(o);
+    while (in && o && (n = fread(buffer, 1, sizeof buffer, in)) > 0) {
+        fwrite(buffer, 1, n, o);
+    }
+    if (in) {
+        fclose(in);
+    }
+    if (o) {
+        fclose(o);
+    }
 }
 
 static void dump(void) {
-    if (!samples || atomic_exchange(&written, 1)) return;
+    if (!samples || atomic_exchange(&written, 1)) {
+        return;
+    }
     struct itimerval off = {0};
     setitimer(ITIMER_PROF, &off, NULL);
     char path[600];
@@ -144,46 +171,68 @@ static void dump(void) {
     FILE* f = fopen(path, "w");
     DIR* tasks = opendir("/proc/self/task");
     for (struct dirent* e; f && tasks && (e = readdir(tasks));) {
-        if (e->d_name[0] == '.') continue;
+        if (e->d_name[0] == '.') {
+            continue;
+        }
         char comm_path[300], comm[64] = "";
         snprintf(comm_path, sizeof comm_path, "/proc/self/task/%s/comm", e->d_name);
         FILE* c = fopen(comm_path, "r");
         if (c) {
-            if (fgets(comm, sizeof comm, c)) comm[strcspn(comm, "\n")] = 0;
+            if (fgets(comm, sizeof comm, c)) {
+                comm[strcspn(comm, "\n")] = 0;
+            }
             fclose(c);
         }
         fprintf(f, "%s %s\n", e->d_name, comm);
     }
-    if (tasks) closedir(tasks);
-    if (f) fclose(f);
+    if (tasks) {
+        closedir(tasks);
+    }
+    if (f) {
+        fclose(f);
+    }
     snprintf(path, sizeof path, "%s.ioctls", out);
     f = fopen(path, "w");
-    for (int i = 0; f && i < IOCTL_SLOTS; ++i)
-        if (ioctls[i].request)
+    for (int i = 0; f && i < IOCTL_SLOTS; ++i) {
+        if (ioctls[i].request) {
             fprintf(f, "%lx %lu %.1f\n", (unsigned long)ioctls[i].request, (unsigned long)ioctls[i].calls,
                     ioctls[i].ns / 1e6);
-    if (f) fclose(f);
+        }
+    }
+    if (f) {
+        fclose(f);
+    }
     unsigned kept = atomic_load(&stacks_used);
-    if (kept > MAX_STACKS) kept = MAX_STACKS;
+    if (kept > MAX_STACKS) {
+        kept = MAX_STACKS;
+    }
     if (stacks) {
         snprintf(path, sizeof path, "%s.stacks", out);
         f = fopen(path, "w");
         for (unsigned i = 0; f && i < kept; ++i) {
             fprintf(f, "%u %u", stacks[i].ms, stacks[i].tid);
-            for (int d = 0; d < STACK_DEPTH && stacks[i].pc[d]; ++d)
+            for (int d = 0; d < STACK_DEPTH && stacks[i].pc[d]; ++d) {
                 fprintf(f, " %llx", (unsigned long long)stacks[i].pc[d]);
+            }
             fputc('\n', f);
         }
-        if (f) fclose(f);
+        if (f) {
+            fclose(f);
+        }
     }
     snprintf(path, sizeof path, "%s.samples", out);
     f = fopen(path, "w");
     unsigned n = atomic_load(&used);
-    if (n > MAX_SAMPLES) n = MAX_SAMPLES;
-    for (unsigned i = 0; f && i < n; ++i)
+    if (n > MAX_SAMPLES) {
+        n = MAX_SAMPLES;
+    }
+    for (unsigned i = 0; f && i < n; ++i) {
         fprintf(f, "%u %u %llx %llx\n", samples[i].ms, samples[i].tid, (unsigned long long)samples[i].pc,
                 (unsigned long long)samples[i].lr);
-    if (f) fclose(f);
+    }
+    if (f) {
+        fclose(f);
+    }
     fprintf(stderr, "rgds_prof: %u samples to %s\n", n, path);
 }
 
@@ -194,11 +243,15 @@ static void on_usr2(int sig) {
 
 __attribute__((constructor)) static void start(void) {
     const char* target = getenv("RGDS_PROF");
-    if (!target || !*target) return;
+    if (!target || !*target) {
+        return;
+    }
     snprintf(out, sizeof out, "%s", target);
     unsetenv("LD_PRELOAD"); // not into the children (the runtime's helpers)
     samples = calloc(MAX_SAMPLES, sizeof *samples);
-    if (!samples) return;
+    if (!samples) {
+        return;
+    }
     const char* after = getenv("RGDS_PROF_START");
     start_after = after ? atof(after) : 0;
     clock_gettime(CLOCK_MONOTONIC, &began);
@@ -209,7 +262,9 @@ __attribute__((constructor)) static void start(void) {
     }
     const char* hz_env = getenv("RGDS_PROF_HZ");
     int hz = hz_env ? atoi(hz_env) : 1000;
-    if (hz < 1) hz = 1000;
+    if (hz < 1) {
+        hz = 1000;
+    }
     struct sigaction prof = {0};
     prof.sa_sigaction = on_prof;
     prof.sa_flags = SA_SIGINFO | SA_RESTART;
@@ -220,4 +275,6 @@ __attribute__((constructor)) static void start(void) {
     setitimer(ITIMER_PROF, &every, NULL);
 }
 
-__attribute__((destructor)) static void stop(void) { dump(); }
+__attribute__((destructor)) static void stop(void) {
+    dump();
+}

@@ -29,6 +29,7 @@ struct FrameLayout {
     int x = 0, y = 0, w = 0, h = 0;
     bool whole = true;
 };
+
 FrameLayout frame_layout(int panel_w, int panel_h, int game_w, int game_h, int style);
 
 // The whole panel for a built-in style; the game is drawn over the layout after.
@@ -42,10 +43,12 @@ const char* frame_name(int style);
 struct PictureFrame {
     std::vector<uint32_t> px; // bytes R, G, B, A
     int w = 0, h = 0;
+
     struct {
         int x = 0, y = 0, w = 0, h = 0;
     } hole; // the see-through part, in the picture's own pixels
 };
+
 bool load_picture_frame(const std::string& path, PictureFrame& frame, std::string& error);
 // The game in the hole, scaled to the panel, as large as fits keeping its shape.
 FrameLayout picture_layout(const PictureFrame& frame, int panel_w, int panel_h, int game_w, int game_h);

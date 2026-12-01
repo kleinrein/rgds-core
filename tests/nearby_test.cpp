@@ -26,7 +26,7 @@ int main(int argc, char** argv) {
     CHECK(s.here.size() == 1 && nearby::doing_text(s.here[0]) == "in PictoChat Room C" && s.here[0].arrived == 5);
     // Malformed lines change nothing.
     for (const char* bad : {"HERE\tzz\t9\tgame\t0\tnds\tKari\tX", "HERE\t", "OTHERS\tx", "ROOMS\t1\t2",
-                            "BUMP\tzz\t1\tEve\t1234", "FRIEND\t", "WAVED\tnot-a-key", ""}) {
+                            "FOUND\tzz\t1\t1234\t-\tEve", "FRIEND\t", "WAVED\tnot-a-key", ""}) {
         nearby::apply(s, bad, 20);
         CHECK(s.here.size() == 1 && s.others == 0);
     }
@@ -37,15 +37,24 @@ int main(int argc, char** argv) {
     nearby::apply(s, "ROOMS\t0\t2\t0\t1", 21);
     CHECK(s.rooms[1] == 2 && s.rooms[3] == 1);
     CHECK(nearby::busy_room(s, 1) == 3 && nearby::busy_room(s, -1) == 1);
-    // The befriend window.
-    nearby::apply(s, "BUMP\t" + b + "\t4\tKari\t0421", 30);
-    CHECK(s.bump == nearby::Bump::Found && s.bump_code == "0421" && s.bump_name == "Kari");
-    nearby::apply(s, "BUMP_MANY", 31);
-    CHECK(s.bump == nearby::Bump::Many);
+    // Befriending: the list, a request, a no.
+    CHECK(nearby::apply(s, "FOUND\t" + b + "\t4\t0421\t-\tKari\t" + a + "\t2\t9999\ti\tOla", 30) == "found");
+    CHECK(s.found.size() == 2 && s.found[0].name == "Kari" && s.found[0].code == "0421" && s.found[0].state == '-');
+    CHECK(nearby::request(s) == &s.found[1] && nearby::find_found(s, b)->colour == 4);
+    for (const char* bad : {"FOUND\tzz\t4\t0421\t-\tKari", "FOUND\t", "FOUND\tx\ty"}) {
+        nearby::apply(s, std::string(bad), 30);
+        CHECK(s.found.size() == 2);
+    }
+    nearby::apply(s, "FOUND\t" + b + "\t4\t04x1\t-\tKari", 30);
+    nearby::apply(s, "FOUND\t" + b + "\t4\t0421\tq\tKari", 30);
+    CHECK(s.found.size() == 2);
+    CHECK(nearby::apply(s, "ASKED\t" + a + "\t2\t9999\tOla", 31) == "asked " + a);
+    CHECK(nearby::apply(s, "ASKED\t" + a + "\t2\t99\tOla", 31).empty());
+    CHECK(nearby::apply(s, "DECLINED\t" + b, 31) == "declined " + b);
     nearby::Friend made;
     CHECK(nearby::apply(s, "FRIEND\t" + b + "\t" + a + "\t4\tKari", 32, &made) == "friend");
     CHECK(made.key == b && made.presence == a && made.colour == 4 && made.name == "Kari");
-    CHECK(nearby::apply(s, "BUMP_END", 33) == "friends-done" && s.bump == nearby::Bump::None);
+    CHECK(nearby::apply(s, "FOUND", 33) == "found" && s.found.empty() && !nearby::request(s));
     CHECK(nearby::apply(s, "WAVED\t" + b, 34) == "waved " + b);
     CHECK(nearby::apply(s, "GONE\t" + b, 35).empty() && s.here.empty());
     nearby::apply(s, "OFFLINE", 36);
@@ -61,7 +70,8 @@ int main(int argc, char** argv) {
         out << nearby::friends_text({{b, a, "2026-11-29", "Kari", 4}}) << "junk\n" << "zz\t" + a + "\t1\tx\ty\n";
     }
     const auto friends = nearby::read_friends(file);
-    CHECK(friends.size() == 1 && friends[0].name == "Kari" && friends[0].colour == 4 && friends[0].since == "2026-11-29");
+    CHECK(friends.size() == 1 && friends[0].name == "Kari" && friends[0].colour == 4 &&
+          friends[0].since == "2026-11-29");
     {
         std::ofstream out(nearby::fs::path(dir) / "settings.ini");
         out << "visibility=0\n";
@@ -70,7 +80,9 @@ int main(int argc, char** argv) {
     CHECK(nearby::read_visibility(nearby::fs::path(dir) / "missing.ini") == nearby::Friends);
     CHECK(nearby::room_letter(9) == "D");
 
-    if (failures) return 1;
+    if (failures) {
+        return 1;
+    }
     std::printf("nearby: ok\n");
     return 0;
 }

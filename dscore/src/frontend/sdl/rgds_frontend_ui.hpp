@@ -30,7 +30,9 @@ inline bool menu_hold() {
     return live && std::strcmp(live, "1") == 0 && control && *control ? std::string(control) + ".blocked"
                                                                       : std::string();
   }();
-  if (blocked.empty()) return false;
+  if (blocked.empty()) {
+    return false;
+  }
   using clock = std::chrono::steady_clock;
   static clock::time_point next{};
   static bool held = false;
@@ -41,6 +43,7 @@ inline bool menu_hold() {
   }
   return held;
 }
+
 // The overlay frame's publish counter (platform/overlay_frame.hpp: magic,
 // width, height, sequence...), so a held engine presents again when the menu
 // changes. 0 until the menu helper has created the frame.
@@ -48,13 +51,18 @@ inline uint32_t overlay_sequence() {
   static int fd = -1;
   if (fd < 0) {
     const char* path = std::getenv("RGDS_OVERLAY_FILE");
-    if (!path || !*path) return 0;
+    if (!path || !*path) {
+      return 0;
+    }
     fd = ::open(path, O_RDONLY | O_CLOEXEC);
-    if (fd < 0) return 0;
+    if (fd < 0) {
+      return 0;
+    }
   }
   uint32_t sequence = 0;
   return ::pread(fd, &sequence, sizeof sequence, 12) == static_cast<ssize_t>(sizeof sequence) ? sequence : 0;
 }
+
 // RG DS direct present (Display::draw_scanout_async): on a scanout tier the
 // engine composes each panel's finished frame on a canvas of its own and,
 // before copying it into the buffer that is page-flipped, hands it to this
@@ -65,10 +73,12 @@ inline uint32_t overlay_sequence() {
 // the panel's SDL display index (the bridge's panel index), the pixels are
 // 0xAARRGGBB rows, `w` x `h` at `pitch` words. Null without the bridge.
 using PresentHook = void (*)(int display, uint32_t* px, int w, int h, int pitch);
+
 inline PresentHook present_hook() {
   static const PresentHook hook = reinterpret_cast<PresentHook>(::dlsym(RTLD_DEFAULT, "rgds_present_canvas"));
   return hook;
 }
+
 // The DS Rumble Pak: in the slot when RG DS Core's Game rumble is on
 // (RGDS_RUMBLE, its strength, 0 off), or DS_RUMBLE_PAK=1 on its own.
 inline bool rumble_pak() {
@@ -76,6 +86,7 @@ inline bool rumble_pak() {
   const char* own = std::getenv("DS_RUMBLE_PAK");
   return (rgds && std::atoi(rgds) > 0) || (own && std::strcmp(own, "1") == 0);
 }
+
 // A frame's Rumble Pak moves to the RG DS motor through the bridge's
 // rgds_rumble (0-100; the bridge applies the strength and lets the motor stop
 // by itself if frames stop coming). A move is felt for about a frame, so a game
@@ -84,10 +95,13 @@ inline void rumble_frame(uint32_t moves) {
   using Hook = void (*)(int);
   static const Hook hook = reinterpret_cast<Hook>(::dlsym(RTLD_DEFAULT, "rgds_rumble"));
   static bool on = false;
-  if (!hook || (!moves && !on)) return;
+  if (!hook || (!moves && !on)) {
+    return;
+  }
   on = moves != 0;
   hook(on ? 100 : 0);
 }
+
 inline std::function<bool(int, bool, int)> graphics_handler;
 inline std::function<bool(int)> filter2d_handler;
 // Heavy 3D scenes: 1 adaptive (native during heavy stretches), 0 always sharp. Live.
@@ -102,6 +116,7 @@ inline int net_live = 0;
 // line per console. main.cpp refreshes it about once a second from the emulation thread; the bridge reads a copy.
 inline std::mutex net_info_mutex;
 inline std::string net_info;
+
 // Cheats: the Action Replay codes loaded for the cart, listed and toggled from
 // the RG DS game menu. Text pointers are the engine's own strings; they stay
 // valid until the cart changes (the loader cart's reset), and the bridge copies
@@ -112,14 +127,17 @@ struct CheatEntry {
   int group = -1;
   int state = 0;
 }; // state: -1 a note without code words, 0 off, 1 on
+
 struct CheatGroup {
   const char* name = "";
   int exclusive = 0;
 };
+
 inline std::function<int()> cheat_count_handler, cheat_group_count_handler;
 inline std::function<bool(int, CheatEntry&)> cheat_entry_handler;
 inline std::function<bool(int, CheatGroup&)> cheat_group_handler;
 inline std::function<bool(int, bool)> cheat_set_handler;
+
 // Rewind (docs/TIME_TRAVEL_PLAN.md in RG DS Core): the moments the engine keeps, listed for RG DS's game menu, which
 // draws the Rewind screen. open marks a moment now and returns its id (0: none, e.g. during a replay or a network
 // session); show loads a moment and runs one silent frame, handing back its screens (bytes R, G, B, X; screens * w *
@@ -131,6 +149,7 @@ struct RewindMoment {
   int w = 0, h = 0;
   const uint32_t* px = nullptr;
 };
+
 inline std::function<unsigned()> rewind_open_handler;
 inline std::function<int()> rewind_count_handler;
 inline std::function<bool(int, RewindMoment&)> rewind_moment_handler;
@@ -140,6 +159,7 @@ inline std::function<bool(unsigned, bool)> rewind_jump_handler;
 // Manual reading (docs/MANUALS_PLAN.md in RG DS Core): 0 off; 1 both DS screens on the upper panel with the game
 // running, the lower panel left black for RG DS's reader; 2 the same with the game held.
 inline std::function<bool(int)> reading_handler;
+
 inline bool request_menu() {
   const char* control = std::getenv("RGDS_CONTROL_FILE");
   if (!control || !*control) {
@@ -162,8 +182,9 @@ inline bool request_menu() {
 
 // Called by RGDS on the SDL/emulation thread, between emulated frames.
 extern "C" __attribute__((used, visibility("default"))) inline int rgds_set_graphics(int scale, int smooth, int skip) {
-  if (!rgds::valid_scale(scale) || smooth < 0 || smooth > 1 || skip < 0 || skip > 3 || !rgds::graphics_handler)
+  if (!rgds::valid_scale(scale) || smooth < 0 || smooth > 1 || skip < 0 || skip > 3 || !rgds::graphics_handler) {
     return 0;
+  }
   try {
     return rgds::graphics_handler(scale, smooth != 0, skip) ? 1 : 0;
   } catch (const std::exception& e) {
@@ -175,7 +196,9 @@ extern "C" __attribute__((used, visibility("default"))) inline int rgds_set_grap
 // Called by RGDS on the SDL/emulation thread, between emulated frames.
 // 0 native grid, 1 sharp, 2 smooth, 3 crisp (the 3D screen at 2x-5x); 4 HD (both screens, every scale).
 extern "C" __attribute__((used, visibility("default"))) inline int rgds_set_filter2d(int mode) {
-  if (mode < 0 || mode > 5 || !rgds::filter2d_handler) return 0;
+  if (mode < 0 || mode > 5 || !rgds::filter2d_handler) {
+    return 0;
+  }
   try {
     return rgds::filter2d_handler(mode) ? 1 : 0;
   } catch (const std::exception& e) {
@@ -187,7 +210,9 @@ extern "C" __attribute__((used, visibility("default"))) inline int rgds_set_filt
 // Called by RGDS on the SDL/emulation thread. 1 adaptive, 0 always sharp;
 // takes effect at the next frame (a running native hold ends at once).
 extern "C" __attribute__((used, visibility("default"))) inline int rgds_set_adaptive(int on) {
-  if (on < 0 || on > 1 || !rgds::adaptive_handler) return 0;
+  if (on < 0 || on > 1 || !rgds::adaptive_handler) {
+    return 0;
+  }
   try {
     return rgds::adaptive_handler(on) ? 1 : 0;
   } catch (const std::exception& e) {
@@ -199,7 +224,9 @@ extern "C" __attribute__((used, visibility("default"))) inline int rgds_set_adap
 // Called by RGDS on the SDL/emulation thread between emulated frames: 0 off, 1 Wiimmfi, 2 WiiLink WFC.
 // 0 when it could not apply; RGDS then relaunches the game from a checkpoint with the new setting.
 extern "C" __attribute__((used, visibility("default"))) inline int rgds_set_online(int mode) {
-  if (mode < 0 || mode > 2 || !rgds::online_handler) return 0;
+  if (mode < 0 || mode > 2 || !rgds::online_handler) {
+    return 0;
+  }
   try {
     return rgds::online_handler(mode) ? 1 : 0;
   } catch (const std::exception& e) {
@@ -209,7 +236,10 @@ extern "C" __attribute__((used, visibility("default"))) inline int rgds_set_onli
 }
 
 // 1 while a local-wireless session is live (no save states then); 0 otherwise. Any thread.
-extern "C" __attribute__((used, visibility("default"))) inline int rgds_net_live() { return rgds::net_live; }
+extern "C" __attribute__((used, visibility("default"))) inline int rgds_net_live() {
+  return rgds::net_live;
+}
+
 // The session text above, copied into out (at most size - 1 bytes, always terminated); returns its full length.
 extern "C" __attribute__((used, visibility("default"))) inline int rgds_net_info(char* out, int size) {
   std::lock_guard<std::mutex> lock(rgds::net_info_mutex);
@@ -226,31 +256,53 @@ extern "C" __attribute__((used, visibility("default"))) inline int rgds_net_info
 extern "C" __attribute__((used, visibility("default"))) inline int rgds_cheat_count() {
   return rgds::cheat_count_handler ? rgds::cheat_count_handler() : 0;
 }
+
 extern "C" __attribute__((used, visibility("default"))) inline int rgds_cheat_group_count() {
   return rgds::cheat_group_count_handler ? rgds::cheat_group_count_handler() : 0;
 }
+
 // 1 with the fields filled in, 0 for an index out of range.
 extern "C" __attribute__((used, visibility("default"))) inline int
 rgds_cheat_entry(int index, const char** name, const char** description, int* group, int* state) {
   rgds::CheatEntry entry;
-  if (!rgds::cheat_entry_handler || !rgds::cheat_entry_handler(index, entry)) return 0;
-  if (name) *name = entry.name;
-  if (description) *description = entry.description;
-  if (group) *group = entry.group;
-  if (state) *state = entry.state;
+  if (!rgds::cheat_entry_handler || !rgds::cheat_entry_handler(index, entry)) {
+    return 0;
+  }
+  if (name) {
+    *name = entry.name;
+  }
+  if (description) {
+    *description = entry.description;
+  }
+  if (group) {
+    *group = entry.group;
+  }
+  if (state) {
+    *state = entry.state;
+  }
   return 1;
 }
+
 extern "C" __attribute__((used, visibility("default"))) inline int rgds_cheat_group(int index, const char** name,
                                                                                     int* exclusive) {
   rgds::CheatGroup group;
-  if (!rgds::cheat_group_handler || !rgds::cheat_group_handler(index, group)) return 0;
-  if (name) *name = group.name;
-  if (exclusive) *exclusive = group.exclusive;
+  if (!rgds::cheat_group_handler || !rgds::cheat_group_handler(index, group)) {
+    return 0;
+  }
+  if (name) {
+    *name = group.name;
+  }
+  if (exclusive) {
+    *exclusive = group.exclusive;
+  }
   return 1;
 }
+
 // Turns a code on (1) or off (0); 0 for a note, an index out of range or no cart.
 extern "C" __attribute__((used, visibility("default"))) inline int rgds_set_cheat(int index, int on) {
-  if (on < 0 || on > 1 || !rgds::cheat_set_handler) return 0;
+  if (on < 0 || on > 1 || !rgds::cheat_set_handler) {
+    return 0;
+  }
   try {
     return rgds::cheat_set_handler(index, on != 0) ? 1 : 0;
   } catch (const std::exception& e) {
@@ -273,43 +325,71 @@ template <class F, class R> inline R rewind_safely(F&& f, R failed) {
   return failed;
 }
 } // namespace rgds
+
 extern "C" __attribute__((used, visibility("default"))) inline unsigned rgds_rewind_open() {
   return rgds::rewind_safely([] { return rgds::rewind_open_handler ? rgds::rewind_open_handler() : 0u; }, 0u);
 }
+
 extern "C" __attribute__((used, visibility("default"))) inline int rgds_rewind_count() {
   return rgds::rewind_count_handler ? rgds::rewind_count_handler() : 0;
 }
+
 extern "C" __attribute__((used, visibility("default"))) inline int
 rgds_rewind_moment(int index, unsigned* id, unsigned* parent, unsigned long long* position, int* w, int* h,
                    const uint32_t** px) {
   rgds::RewindMoment m;
   if (!rgds::rewind_moment_handler ||
-      !rgds::rewind_safely([&] { return rgds::rewind_moment_handler(index, m); }, false))
+      !rgds::rewind_safely([&] { return rgds::rewind_moment_handler(index, m); }, false)) {
     return 0;
-  if (id) *id = m.id;
-  if (parent) *parent = m.parent;
-  if (position) *position = m.position;
-  if (w) *w = m.w;
-  if (h) *h = m.h;
-  if (px) *px = m.px;
+  }
+  if (id) {
+    *id = m.id;
+  }
+  if (parent) {
+    *parent = m.parent;
+  }
+  if (position) {
+    *position = m.position;
+  }
+  if (w) {
+    *w = m.w;
+  }
+  if (h) {
+    *h = m.h;
+  }
+  if (px) {
+    *px = m.px;
+  }
   return 1;
 }
+
 extern "C" __attribute__((used, visibility("default"))) inline double rgds_rewind_rate() {
   return rgds::rewind_rate_handler ? rgds::rewind_rate_handler() : 60.0;
 }
+
 extern "C" __attribute__((used, visibility("default"))) inline int rgds_rewind_show(unsigned id, int* screens, int* w,
                                                                                     int* h, const uint32_t** px) {
   int s = 0, pw = 0, ph = 0;
   const uint32_t* p = nullptr;
   if (!rgds::rewind_show_handler ||
-      !rgds::rewind_safely([&] { return rgds::rewind_show_handler(id, s, pw, ph, p); }, false))
+      !rgds::rewind_safely([&] { return rgds::rewind_show_handler(id, s, pw, ph, p); }, false)) {
     return 0;
-  if (screens) *screens = s;
-  if (w) *w = pw;
-  if (h) *h = ph;
-  if (px) *px = p;
+  }
+  if (screens) {
+    *screens = s;
+  }
+  if (w) {
+    *w = pw;
+  }
+  if (h) {
+    *h = ph;
+  }
+  if (px) {
+    *px = p;
+  }
   return 1;
 }
+
 extern "C" __attribute__((used, visibility("default"))) inline int rgds_rewind_jump(unsigned id, int play) {
   return rgds::rewind_jump_handler &&
                  rgds::rewind_safely([&] { return rgds::rewind_jump_handler(id, play != 0); }, false)
@@ -320,7 +400,9 @@ extern "C" __attribute__((used, visibility("default"))) inline int rgds_rewind_j
 // Manual reading (the reading_handler notes above), called by RGDS on the SDL/emulation thread between emulated
 // frames. 0 when it cannot apply (a mode out of range, or not two windows).
 extern "C" __attribute__((used, visibility("default"))) inline int rgds_set_reading(int mode) {
-  if (mode < 0 || mode > 2 || !rgds::reading_handler) return 0;
+  if (mode < 0 || mode > 2 || !rgds::reading_handler) {
+    return 0;
+  }
   try {
     return rgds::reading_handler(mode) ? 1 : 0;
   } catch (const std::exception& e) {

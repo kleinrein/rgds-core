@@ -1,0 +1,189 @@
+# UTF-8 source	translation. One entry per line.
+{0} of {1}	{0} av {1}
+Every button works	Alle knappane verkar
+Only the handheld's own pad reports {0}	Berre eininga sine eigne kontrollar meldar {0}
+Every square responds	Alle rutene reagerer
+Record something first	Ta opp noko først
+No sound output: {0}	Ingen lydutgang: {0}
+SDL cannot record here: {0}	SDL kan ikkje ta opp her: {0}
+no microphone	ingen mikrofon
+Recording	Tek opp
+Could not save the report	Kunne ikkje lagre rapporten
+Report saved	Rapporten er lagra
+Starting over	Startar på nytt
+All buttons work	Alle knappar verkar
+No stick on	Ingen spak på
+this computer	denne datamaskina
+go round	drei rundt
+keyboard	tastatur
+Presses show here	Trykk visast her
+first	første
+Press every button on the list below	Trykk på kvar knapp i lista under
+Pages	Sider
+Every button is listened to: tap a tab to leave	Alle knappar vert lytta til: trykk på ei fane for å gå vidare
+Stick round	Spak rundt
+L3 click	L3-klikk
+handheld only	berre på eininga
+The system's keys (not waited for)	Systemknappane (vert ikkje venta på)
+seen	sett
+Home closes this app, power sleeps, volume changes the level.	Heim lukkar appen, av/på går i kvile, volum endrar nivået.
+{0} of {1} squares	{0} av {1} ruter
+{0} covered	{0} dekt
+{0} reports/s	{0} målingar/s
+jitter {0} px	skjelving {0} px
+hold still for jitter	hald stille for skjelving
+{0} / {1} fingers	{0} / {1} fingrar
+Draw on the lower screen	Teikn på den nedste skjermen
+Square test	Rutetest
+Paint every square	Mål kvar rute
+Slide a finger over the whole screen	Dra ein finger over heile skjermen
+Draw here with one finger or more	Teikn her med éin eller fleire fingrar
+Squares	Ruter
+Side by side: the two bars should stay in line	Side om side: dei to stolpane skal halde linje
+Over the hinge: no jump or pause in the gap	Over hengslet: ingen hopp eller stopp i mellomrommet
+X: other sweep   A, B or a tap: stop	X: anna sveip   A, B eller eit trykk: stopp
+{0} on the lower screen	{0} på den nedste skjermen
+Look for pixels that stay dark or lit, and for bands in the ramps.	Sjå etter pikslar som held seg mørke eller lyse, og etter striper i overgangane.
+Screen	Skjerm
+Sync	Synk
+Sync test	Synktest
+across the hinge	over hengslet
+Show on	Vis på
+Sweep	Sveip
+Your recording	Opptaket ditt
+1 kHz tone	1 kHz-tone
+Play a tone below	Spel av ein tone under
+Each side alone, then a sweep	Kvar side åleine, så eit sveip
+Microphone	Mikrofon
+silence	stille
+loudest {0} dB	høgast {0} dB
+off	av
+Speak or blow while it listens	Snakk eller blås medan han lyttar
+Recording...	Tek opp …
+No recording yet	Ikkje noko opptak enno
+Play	Spel av
+Recording: speak now	Tek opp: snakk no
+Listening: speak, clap or blow	Lyttar: snakk, klapp eller blås
+Playing: listen to each side	Spelar av: lytt til kvar side
+Nothing is opened until you play or listen	Ingenting vert opna før du spelar av eller lyttar
+Sound is free again	Lyden er ledig att
+{0}% strength	{0} % styrke
+Tap a pattern below to feel it	Trykk på eit mønster under for å kjenne det
+Rumble {0}%	Vibrasjon {0} %
+Felt through the motor at this strength, apart from the Menu haptics setting	Kjennest gjennom motoren med denne styrken, uavhengig av innstillinga for menyhaptikk
+No motor on this computer: the pattern is drawn, not felt	Ingen motor på denne datamaskina: mønsteret vert teikna, ikkje kjent
+Held rumble, as games use it	Vedvarande vibrasjon, slik spel brukar han
+Not on this computer	Ikkje på denne datamaskina
+No power supplies under {0}	Ingen straumkjelder under {0}
+No battery among the power supplies	Inkje batteri blant straumkjeldene
+Not reported	Ikkje rapportert
+Chart above	Diagram ovanfor
+Power supplies	Straumkjelder
+connected	tilkopla
+not connected	ikkje tilkopla
+Lid	Lok
+{0} problem	{0} problem
+{0} problems	{0} problem
+{0} of {1} work	{0} av {1} verkar
+Change	Endre
+Save report	Lagre rapport
+saved	lagra
+Buttons	Knappar
+Screens	Skjermar
+Sound	Lyd
+Rumble	Vibrasjon
+Report	Rapport
+Buttons & stick	Knappar og spak
+Sound & microphone	Lyd og mikrofon
+Battery & lid	Batteri og lok
+Black	Svart
+Grey 50%	Grå 50 %
+Grey steps	Gråsteg
+Smooth ramp	Jamn overgang
+Colour ramps	Fargeovergangar
+Checker 1 pixel	Rutemønster 1 piksel
+Checker 16	Rutemønster 16
+Top	Øvst
+Bottom	Nedst
+Record 3 s	Ta opp 3 s
+Play back	Spel av
+Listen	Lytt
+then play back	og spel av
+louder	høgare
+live meter	live-målar
+Not checked	Ikkje sjekka
+Works	Verkar
+Problem	Problem
+Up	Opp
+Down	Ned
+Stick	Spak
+Position	Posisjon
+Reach	Rekkjevidd
+Roundness error	Rundheitsfeil
+Rests off centre	Kviler utanfor midten
+Buttons from	Knappar frå
+Power button	Av/på
+Volume +	Volum +
+Volume -	Volum -
+Current	Straum
+Power	Effekt
+Temperature	Temperatur
+Charge	Lading
+Handled by the system	Styrt av systemet
+Closing it puts the handheld to sleep	Lukkar du det, går eininga i kvile
+Not readable	Kan ikkje lesast
+Closed	Lukka
+Open	Ope
+Unfavourite	Fjern favoritt
+Mains	Straumnett
+Wireless	Trådlaus
+Discharging	Vert lada ut
+Not charging	Ladar ikkje
+Full	Full
+Unknown	Ukjend
+{0} of {1} ticked	{0} av {1} kryssa av
+stick reach {0}	rekkjevidda til spaken {0}
+{0} of {1} patterns shown	{0} av {1} mønster viste
+left	venstre
+right	høgre
+sweep	sveip
+Nothing played yet	Ingenting spela av enno
+Played {0}	Spela av: {0}
+Not listened to yet	Ikkje lytta enno
+Loudest {0} dB	Høgast {0} dB
+heard sound	høyrde lyd
+nearly silent	nesten stille
+{0} played	{0} spela av
+No microphone	Ingen mikrofon
+Battery found, no charge reading	Batteri funne, ingen ladeavlesing
+Closing it puts the handheld to sleep; the system handles it	Når han vert lukka, går handhalden i dvale; systemet tek seg av det
+Draw on either screen	Teikn på kva skjerm du vil
+Every square on the top screen responds	Alle rutene på den øvste skjermen reagerer
+Headphones plugged in: the sound goes to them	Hovudtelefonar kopla til: lyden går dit
+Headphones: not plugged in	Hovudtelefonar: ikkje kopla til
+Headphones: the jack cannot be read	Hovudtelefonar: kontakten kan ikkje lesast
+Hear nothing? Turn the volume up with Volume +.	Høyrer du ingenting? Skru opp med Volum +.
+Listening stopped after 30 s	Lyttinga stoppa etter 30 s
+Lower screen done	Nedste skjerm ferdig
+No jack switch found	Fann ingen kontaktbrytar
+Not tested here	Vert ikkje testa her
+Not tried yet	Ikkje prøvd enno
+Now the lower screen	No den nedste skjermen
+Now the top screen	No den øvste skjermen
+Open the Battery page	Opna Batteri-sida
+Paint every square here too	Mål kvar rute her òg
+Plug headphones in once	Kopla til hovudtelefonar éin gong
+Plugged in and out	Kopla til og frå
+Press again	Trykk igjen
+R3 click	R3-klikk
+Right stick round	Høgre spak rundt
+Saved to {0}	Lagra i {0}
+Seen plugged in, not out yet	Sett kopla til, ikkje frå enno
+This screen is a touchscreen as well	Denne skjermen er òg ein berøringsskjerm
+Top screen done	Øvste skjerm ferdig
+Top screen: {0} covered	Øvste skjerm: {0} dekt
+both	begge
+clears every result	slettar alle resultata
+right stick reach {0}	rekkjevidda til høgre spak {0}
+top {0} of {1}	øvst {0} av {1}
+{0}% charged	{0} % lada

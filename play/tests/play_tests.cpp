@@ -57,6 +57,7 @@ public:
         uint32_t frame = 0;
         uint16_t room = 0;
     } s;
+
     int delay = 6;
     bool blank_map = false, never_opens = false;
     int shadows_made = 0;
@@ -64,15 +65,25 @@ public:
     std::vector<uint32_t> fb = std::vector<uint32_t>(240 * 160);
 
     std::vector<std::pair<unsigned, bool>> keys;
+
     void set_key(unsigned key, bool down) override { keys.push_back({key, down}); }
+
     int disks = 0, disk = 0;
+
     int disk_count() override { return disks; }
+
     int disk_index() override { return disk; }
+
     void set_disk(int index) override { disk = index; }
+
     const char* system() const override { return "gba"; }
+
     std::string game_code() const override { return "FAKE"; }
+
     std::string header_title() const override { return "FAKE"; }
+
     double frame_rate() const override { return 60; }
+
     void run_frame(uint32_t buttons) override {
         uint16_t pressed = buttons & ~s.prev;
         s.prev = static_cast<uint16_t>(buttons);
@@ -80,43 +91,70 @@ public:
         if (s.scene == 1 && (pressed & Select) && !never_opens) {
             s.scene = 2;
             s.timer = static_cast<uint8_t>(delay);
-        } else if (s.scene == 2 && --s.timer == 0) s.scene = 3;
-        else if (s.scene == 3 && (pressed & B)) s.scene = 1;
+        } else if (s.scene == 2 && --s.timer == 0) {
+            s.scene = 3;
+        } else if (s.scene == 3 && (pressed & B)) {
+            s.scene = 1;
+        }
         draw();
     }
+
     void draw() {
         uint32_t bg = s.scene == 3 ? rgb_to_px(0x29007B) : s.scene == 2 ? 0xFF000000u : rgb_to_px(0x206020 + s.room);
         std::fill(fb.begin(), fb.end(), bg);
         if (s.scene == 3 && !blank_map) {
-            for (int y = 40; y < 120; ++y)
-                for (int x = 60; x < 180; ++x) fb[y * 240 + x] = rgb_to_px(0x60B0FF);
-            if ((s.frame / 8) & 1)
-                for (int y = 70; y < 80; ++y)
-                    for (int x = 100; x < 110; ++x) fb[y * 240 + x] = rgb_to_px(0xFFFFFF);
+            for (int y = 40; y < 120; ++y) {
+                for (int x = 60; x < 180; ++x) {
+                    fb[y * 240 + x] = rgb_to_px(0x60B0FF);
+                }
+            }
+            if ((s.frame / 8) & 1) {
+                for (int y = 70; y < 80; ++y) {
+                    for (int x = 100; x < 110; ++x) {
+                        fb[y * 240 + x] = rgb_to_px(0xFFFFFF);
+                    }
+                }
+            }
         }
     }
+
     Picture picture() const override { return {fb.data(), 240, 160, 240}; }
+
     bool save_state(std::vector<uint8_t>& out) override {
         out.assign(reinterpret_cast<uint8_t*>(&s), reinterpret_cast<uint8_t*>(&s) + sizeof(s));
         return true;
     }
+
     bool load_state(const std::vector<uint8_t>& in) override {
-        if (in.size() != sizeof(s)) return false;
+        if (in.size() != sizeof(s)) {
+            return false;
+        }
         std::copy(in.begin(), in.end(), reinterpret_cast<uint8_t*>(&s));
         draw();
         return true;
     }
+
     uint32_t peek(uint32_t address, int) override {
         ++peeks;
-        if (address == 0x02000000) return s.scene;
-        if (address == 0x02000002) return s.room;
+        if (address == 0x02000000) {
+            return s.scene;
+        }
+        if (address == 0x02000002) {
+            return s.room;
+        }
         return 0;
     }
+
     size_t audio(int16_t*, size_t) override { return 0; }
+
     unsigned audio_rate() const override { return 32768; }
+
     std::vector<uint8_t> battery() const override { return {}; }
+
     uint64_t battery_revision() const override { return 0; }
+
     void set_layers(unsigned) override {}
+
     std::unique_ptr<Core> shadow() const override {
         auto copy = std::make_unique<FakeGame>();
         copy->delay = delay;
@@ -154,7 +192,9 @@ Profile parse_ok(const std::string& text) {
     Profile p;
     std::string error;
     bool ok = parse_profile(text, "test.ini", p, error);
-    if (!ok) std::fprintf(stderr, "parse: %s\n", error.c_str());
+    if (!ok) {
+        std::fprintf(stderr, "parse: %s\n", error.c_str());
+    }
     CHECK(ok);
     return p;
 }
@@ -190,7 +230,9 @@ void test_shipped_profiles() {
     ProfileLibrary lib;
     std::vector<std::string> errors;
     lib.load_directory(PLAY_PROFILES "/gba", errors);
-    for (const auto& e : errors) std::fprintf(stderr, "profile error: %s\n", e.c_str());
+    for (const auto& e : errors) {
+        std::fprintf(stderr, "profile error: %s\n", e.c_str());
+    }
     CHECK(errors.empty());
     CHECK(lib.find("gba", "AMTE") && lib.find("gba", "A2CE") && lib.find("gba", "ZRDT"));
     CHECK(lib.find("gba", "amte") != nullptr);
@@ -250,7 +292,9 @@ void test_companion_scheduling() {
     FakeGame live;
     Companion c(live, &p, "Fake Quest", "GAME BOY ADVANCE");
     auto wait = [&] {
-        while (c.busy()) usleep(100);
+        while (c.busy()) {
+            usleep(100);
+        }
     };
     for (int i = 0; i < 200; ++i) {
         live.run_frame(0);
@@ -296,9 +340,12 @@ void write(const std::string& path, const std::string& text) {
     std::string e;
     CHECK(write_file_atomic(path, std::vector<uint8_t>(text.begin(), text.end()), e));
 }
+
 std::string read(const std::string& path) {
     std::vector<uint8_t> b;
-    if (!read_file(path, b)) return "<missing>";
+    if (!read_file(path, b)) {
+        return "<missing>";
+    }
     return std::string(b.begin(), b.end());
 }
 
@@ -412,21 +459,34 @@ class GbMemory final : public Core {
 public:
     std::map<uint32_t, uint8_t> bytes;
     int mapped = 6; // the work RAM bank the "game" has switched in
+
     void put(uint32_t address, std::initializer_list<uint8_t> values) {
-        for (uint8_t v : values) bytes[address++] = v;
+        for (uint8_t v : values) {
+            bytes[address++] = v;
+        }
     }
+
     const char* system() const override { return "gbc"; }
+
     std::string game_code() const override { return "TEST"; }
+
     std::string header_title() const override { return "TEST"; }
+
     double frame_rate() const override { return 60; }
+
     void run_frame(uint32_t) override {}
+
     Picture picture() const override { return {}; }
+
     bool save_state(std::vector<uint8_t>&) override { return false; }
+
     bool load_state(const std::vector<uint8_t>&) override { return false; }
+
     uint32_t byte(uint32_t key) const {
         auto f = bytes.find(key);
         return f == bytes.end() ? 0 : f->second;
     }
+
     uint32_t peek(uint32_t address, int size) override {
         // What the bus shows: the mapped bank at D000-DFFF.
         uint32_t v = 0;
@@ -436,16 +496,25 @@ public:
         }
         return v;
     }
+
     uint32_t peek_bank(uint32_t address, int bank, int size) override {
         uint32_t v = 0;
-        for (int i = 0; i < size; ++i) v |= byte(banked(bank, address + uint32_t(i))) << (8 * i);
+        for (int i = 0; i < size; ++i) {
+            v |= byte(banked(bank, address + uint32_t(i))) << (8 * i);
+        }
         return v;
     }
+
     size_t audio(int16_t*, size_t) override { return 0; }
+
     unsigned audio_rate() const override { return 32768; }
+
     std::vector<uint8_t> battery() const override { return {}; }
+
     uint64_t battery_revision() const override { return 0; }
+
     void set_layers(unsigned) override {}
+
     std::unique_ptr<Core> shadow() const override { return nullptr; }
 };
 
@@ -543,28 +612,49 @@ public:
     FakeMode7() {
         fb.assign(256 * 224, rgb_to_px(0x3060A0));
         vram.assign(0x10000, 0);
-        for (int i = 0; i < 0x4000; ++i) vram[size_t(i) * 2] = uint8_t(i & 1); // tiles 0 and 1 in turn
-        for (int i = 0; i < 64; ++i) vram[1 + (1 << 7) + size_t(i) * 2] = 5;   // tile 1 is colour 5
+        for (int i = 0; i < 0x4000; ++i) {
+            vram[size_t(i) * 2] = uint8_t(i & 1); // tiles 0 and 1 in turn
+        }
+        for (int i = 0; i < 64; ++i) {
+            vram[1 + (1 << 7) + size_t(i) * 2] = 5; // tile 1 is colour 5
+        }
         palette.assign(256, 0);
         palette[5] = 0x7C1F;
-        for (int l = 8; l < 24; ++l) set(l, 1078, 0, 0, 2099, 512, 984, 384, 770); // stale and flat
+        for (int l = 8; l < 24; ++l) {
+            set(l, 1078, 0, 0, 2099, 512, 984, 384, 770); // stale and flat
+        }
         for (int l = 24; l <= 106; ++l) {
             const int scale = 5000 / (l - 20);
             set(l, scale, 0, 0, scale * 3, 1005, 162, 878, 61);
         }
-        for (int l = 115; l < 239; ++l) set(l, 2000 - l * 4, 0, 0, 4000 - l * 8, 512, 984, 384, 770);
-        for (uint32_t i = 0; i < 128; ++i) ram[0x7E0420 + 4 * i + 1] = 0xF0; // off the screen
+        for (int l = 115; l < 239; ++l) {
+            set(l, 2000 - l * 4, 0, 0, 4000 - l * 8, 512, 984, 384, 770);
+        }
+        for (uint32_t i = 0; i < 128; ++i) {
+            ram[0x7E0420 + 4 * i + 1] = 0xF0; // off the screen
+        }
     }
+
     const char* system() const override { return "snes"; }
+
     std::string game_code() const override { return "SUPER_MARIOKART"; }
+
     std::string header_title() const override { return "SUPER_MARIOKART"; }
+
     double frame_rate() const override { return 60; }
+
     void run_frame(uint32_t) override {}
+
     Picture picture() const override { return {fb.data(), 256, 224, 256}; }
+
     bool save_state(std::vector<uint8_t>&) override { return false; }
+
     bool load_state(const std::vector<uint8_t>&) override { return false; }
+
     uint32_t peek(uint32_t address, int size) override {
-        if (address == 0x7E10C1 && !ram.count(address)) return 0x80; // in a race
+        if (address == 0x7E10C1 && !ram.count(address)) {
+            return 0x80; // in a race
+        }
         uint32_t v = 0;
         for (int i = 0; i < size; ++i) {
             auto found = ram.find(address + uint32_t(i));
@@ -572,22 +662,32 @@ public:
         }
         return v;
     }
+
     size_t audio(int16_t*, size_t) override { return 0; }
+
     unsigned audio_rate() const override { return 32040; }
+
     std::vector<uint8_t> battery() const override { return {}; }
+
     uint64_t battery_revision() const override { return 0; }
+
     void set_layers(unsigned) override {}
+
     std::unique_ptr<Core> shadow() const override { return nullptr; }
+
     bool mode7(Mode7& out) const override {
         out = {lines.data(), palette.data(), vram.data(), 8};
         out.objsel = true, out.obj_base = 0x8000, out.obj_second = 0xA000, out.obj_sizes = 0; // 8x8 and 16x16
         return true;
     }
+
     // A racer's place (16.8, at 7E1017 and 7E101B, 100 bytes apart) and its kart
     // on the map: one 16x16 sprite of its own tile, in a palette of its own colour.
     void racer(int n, double x, double y, int tile, int sprite, int map_x, int map_y, uint16_t colour) {
         auto put = [&](uint32_t at, uint32_t v) {
-            for (int i = 0; i < 3; ++i) ram[at + uint32_t(i)] = uint8_t(v >> (8 * i));
+            for (int i = 0; i < 3; ++i) {
+                ram[at + uint32_t(i)] = uint8_t(v >> (8 * i));
+            }
         };
         put(0x7E1017 + 0x100 * uint32_t(n), uint32_t(x * 256));
         put(0x7E101B + 0x100 * uint32_t(n), uint32_t(y * 256));
@@ -595,10 +695,14 @@ public:
         ram[o] = uint8_t(map_x), ram[o + 1] = uint8_t(map_y), ram[o + 2] = uint8_t(tile),
         ram[o + 3] = uint8_t((tile >> 8) | (n << 1));
         ram[0x7E0420 + 512 + uint32_t(sprite) / 4] |= uint8_t(2 << (2 * (sprite & 3))); // large
-        for (int t : {0, 1, 16, 17})
-            for (int r = 0; r < 8; ++r) vram[size_t(0xA000 + ((tile + t) & 0xFF) * 32 + r * 2)] = 0xFF; // colour 1
+        for (int t : {0, 1, 16, 17}) {
+            for (int r = 0; r < 8; ++r) {
+                vram[size_t(0xA000 + ((tile + t) & 0xFF) * 32 + r * 2)] = 0xFF; // colour 1
+            }
+        }
         palette[size_t(128 + n * 16 + 1)] = colour;
     }
+
     std::map<uint32_t, uint8_t> ram;
 
 private:
@@ -607,6 +711,7 @@ private:
                                 int16_t(x0), int16_t(y0), int16_t(h), int16_t(v)};
         std::copy(row, row + 8, lines.begin() + size_t(l) * 8);
     }
+
     std::vector<uint32_t> fb;
     std::vector<int16_t> lines = std::vector<int16_t>(240 * 8, 0);
     std::vector<uint16_t> palette;
@@ -616,21 +721,37 @@ private:
 // A Game & Watch: one picture, a scan of the machine, shown part on each panel.
 struct FakeMachine final : Core {
     std::vector<uint32_t> scan = std::vector<uint32_t>(100 * 200, 0xFF0000FFu);
+
     FakeMachine() { std::fill(scan.begin() + 100 * 100, scan.end(), 0xFF00FF00u); }
+
     const char* system() const override { return "gw"; }
+
     std::string game_code() const override { return "X"; }
+
     std::string header_title() const override { return "X"; }
+
     double frame_rate() const override { return 60; }
+
     void run_frame(uint32_t) override {}
+
     Picture picture() const override { return {scan.data(), 100, 200, 100}; }
+
     bool save_state(std::vector<uint8_t>&) override { return false; }
+
     bool load_state(const std::vector<uint8_t>&) override { return false; }
+
     uint32_t peek(uint32_t, int) override { return 0; }
+
     size_t audio(int16_t*, size_t) override { return 0; }
+
     unsigned audio_rate() const override { return 44100; }
+
     std::vector<uint8_t> battery() const override { return {}; }
+
     uint64_t battery_revision() const override { return 0; }
+
     void set_layers(unsigned) override {}
+
     std::unique_ptr<Core> shadow() const override { return nullptr; }
 };
 
@@ -666,7 +787,9 @@ void test_screens() {
     t.kind = Touch::Up;
     companion.touch(t);
     companion.machine_buttons(0);
-    for (int i = 0; i < 4; ++i) companion.machine_buttons(0);
+    for (int i = 0; i < 4; ++i) {
+        companion.machine_buttons(0);
+    }
     CHECK(companion.machine_click() == 0);
     // The second screen off: the whole machine on the first.
     companion.set_shown(false);
@@ -699,25 +822,45 @@ void test_screens() {
 struct FakeCabinet final : Core {
     int w, h;
     std::vector<uint32_t> frame;
+
     FakeCabinet(int width, int height, bool stacked) : w(width), h(height), frame(size_t(width) * height, 0xFF0000FFu) {
-        for (int y = 0; y < h; ++y)
-            for (int x = 0; x < w; ++x)
-                if (stacked ? y >= h / 2 : x >= w / 2) frame[size_t(y) * w + x] = 0xFF00FF00u;
+        for (int y = 0; y < h; ++y) {
+            for (int x = 0; x < w; ++x) {
+                if (stacked ? y >= h / 2 : x >= w / 2) {
+                    frame[size_t(y) * w + x] = 0xFF00FF00u;
+                }
+            }
+        }
     }
+
     const char* system() const override { return "arcade"; }
+
     std::string game_code() const override { return "PUNCHOUT"; }
+
     std::string header_title() const override { return "PUNCHOUT"; }
+
     double frame_rate() const override { return 60; }
+
     void run_frame(uint32_t) override {}
+
     Picture picture() const override { return {frame.data(), w, h, w}; }
+
     bool save_state(std::vector<uint8_t>&) override { return false; }
+
     bool load_state(const std::vector<uint8_t>&) override { return false; }
+
     uint32_t peek(uint32_t, int) override { return 0; }
+
     size_t audio(int16_t*, size_t) override { return 0; }
+
     unsigned audio_rate() const override { return 48000; }
+
     std::vector<uint8_t> battery() const override { return {}; }
+
     uint64_t battery_revision() const override { return 0; }
+
     void set_layers(unsigned) override {}
+
     std::unique_ptr<Core> shadow() const override { return nullptr; }
 };
 
@@ -801,8 +944,11 @@ void test_mode7_extend() {
     CHECK(shown.w == 256 && shown.h == 99 + 92); // lines 8-106 kept, 92 drawn
     CHECK(shown.px && shown.px[0] == snes.picture().px[0]);
     bool drawn = false; // the course's colour 5 somewhere in the new rows
-    for (int y = 99; y < shown.h && shown.px; ++y)
-        for (int x = 0; x < 256; ++x) drawn = drawn || shown.px[size_t(y) * 256 + x] != snes.picture().px[0];
+    for (int y = 99; y < shown.h && shown.px; ++y) {
+        for (int x = 0; x < 256; ++x) {
+            drawn = drawn || shown.px[size_t(y) * 256 + x] != snes.picture().px[0];
+        }
+    }
     CHECK(drawn);
     CHECK(companion.compose_game(snes.picture(), true).h == 224); // a screen filter: the game as it is
 
@@ -821,7 +967,7 @@ void test_mode7_extend() {
     const Picture seen = behind.compose_game(race.picture());
     std::map<uint32_t, int> colours;
     int lowest = -1, left = 256, right = -1;
-    for (int y = 99; y < seen.h && seen.px; ++y)
+    for (int y = 99; y < seen.h && seen.px; ++y) {
         for (int x = 0; x < 256; ++x) {
             const uint32_t c = seen.px[size_t(y) * 256 + x];
             ++colours[c];
@@ -830,6 +976,7 @@ void test_mode7_extend() {
                 left = std::min(left, x), right = std::max(right, x);
             }
         }
+    }
     CHECK(colours.size() == 3);                                       // the road's two colours and one kart's
     CHECK(lowest > 120 && lowest < 180 && left < 128 && right > 128); // standing in the middle, larger than 16
     CHECK(right - left + 1 > 16);
@@ -845,7 +992,9 @@ void test_course_view() {
                          "tiles = 180 184\nranks = 7E10E6 2\nlap = mem8[7E10C1] - 7F\nlaps = 5\n");
     auto course = make_view(p.view, e);
     CHECK(course != nullptr);
-    if (!course) return;
+    if (!course) {
+        return;
+    }
     FakeMode7 race;
     race.racer(0, 1000, 190, 0x180, 0, 40, 150, 0x001F); // the player, red, 2nd
     race.racer(1, 300, 700, 0x184, 1, 90, 150, 0x03E0);  // green, 1st
@@ -858,9 +1007,13 @@ void test_course_view() {
     course->draw(out, look, font, 0);
     // Where each kart is on a 456-pixel map 12 pixels in: red near (437, 108), green near (146, 323).
     auto near = [&](int cx, int cy, uint32_t px) {
-        for (int y = cy - 20; y <= cy + 20; ++y)
-            for (int x = cx - 20; x <= cx + 20; ++x)
-                if (out.at(x, y) == px) return true;
+        for (int y = cy - 20; y <= cy + 20; ++y) {
+            for (int x = cx - 20; x <= cx + 20; ++x) {
+                if (out.at(x, y) == px) {
+                    return true;
+                }
+            }
+        }
         return false;
     };
     const uint32_t red = mode7::colour(0x001F), green = mode7::colour(0x03E0);
@@ -868,11 +1021,16 @@ void test_course_view() {
     CHECK(near(12 + 300 * 456 / 1024, 12 + 700 * 456 / 1024, green));
     // The standings: green's row (1st) above red's.
     int green_row = -1, red_row = -1;
-    for (int y = 0; y < 480; ++y)
+    for (int y = 0; y < 480; ++y) {
         for (int x = 480; x < 640; ++x) {
-            if (out.at(x, y) == green && green_row < 0) green_row = y;
-            if (out.at(x, y) == red && red_row < 0) red_row = y;
+            if (out.at(x, y) == green && green_row < 0) {
+                green_row = y;
+            }
+            if (out.at(x, y) == red && red_row < 0) {
+                red_row = y;
+            }
         }
+    }
     CHECK(green_row > 0 && red_row > green_row);
     const uint64_t whole = course->key(0);
     CHECK(course->touch({Touch::Down, 100, 100}) && course->key(0) != whole && course->covers_hud()); // close up
@@ -960,7 +1118,9 @@ void test_gb_views() {
                          "type_names = 09:7DAE\ndex_order = 10:5024\n");
     auto battle = make_view(b.view, e);
     CHECK(battle != nullptr);
-    if (!battle) return;
+    if (!battle) {
+        return;
+    }
     GbMemory gb;
     std::vector<uint8_t> you(29, 0), them(29, 0);
     you[0] = 0x54, you[2] = 21, you[5] = you[6] = 0x17, you[8] = 0x54, you[14] = 12, you[16] = 35, you[25] = 0x40 | 28;
@@ -1003,7 +1163,9 @@ void test_shipped_gb_profiles() {
     ProfileLibrary lib;
     std::vector<std::string> errors;
     lib.load_directory(PLAY_PROFILES "/gb", errors);
-    for (const auto& e : errors) std::fprintf(stderr, "profile error: %s\n", e.c_str());
+    for (const auto& e : errors) {
+        std::fprintf(stderr, "profile error: %s\n", e.c_str());
+    }
     CHECK(errors.empty());
     // A colour game finds its profile under gb; old carts by their header title.
     CHECK(lib.find("gbc", "BYTE") && lib.find("gb", "AZLE") && lib.find("gb", "POKEMON_BLUE"));
@@ -1015,7 +1177,9 @@ void test_shipped_gb_profiles() {
          {"POKEMON_BLUE", "POKEMON_YELLOW", "BYTE", "AAUE", "AAXE", "SUPERMARIOLAND3", "WARIOLAND2"}) {
         const Profile* p = lib.find("gb", code);
         CHECK(p && p->has_view && make_view(p->view, e) != nullptr);
-        if (!p || !make_view(p->view, e)) std::fprintf(stderr, "%s: %s\n", code, e.c_str());
+        if (!p || !make_view(p->view, e)) {
+            std::fprintf(stderr, "%s: %s\n", code, e.c_str());
+        }
     }
     CHECK(lib.find("gb", "AZLE")->alt_maps.size() == 2 && lib.find("gb", "GOLF")->has_map);
     CHECK(lib.find("gbc", "AWQE") && lib.find("gbc", "AWQE")->party.format == "dwm1");
@@ -1035,7 +1199,9 @@ void test_colour() {
     CHECK(std::string(palette_slug(0)) == "dmg");
     Picture out = colour.apply(in);
     CHECK(colour.active() && out.px != in.px && out.w == 5);
-    for (int i = 0; i < 4; ++i) CHECK(px_to_rgb(out.at(i, 0)) == gb_palettes[0].shade[i]);
+    for (int i = 0; i < 4; ++i) {
+        CHECK(px_to_rgb(out.at(i, 0)) == gb_palettes[0].shade[i]);
+    }
     CHECK(out.at(4, 0) == in.at(4, 0)); // not grey: kept
     CHECK(pixels[0] == greys[0]);       // the source is never written
     colour.set("gb", false, parse_palette("pocket"), 0);
@@ -1102,7 +1268,9 @@ void test_second_screen() {
                  "tile3 = Ending | bcd A805 3 wide tiers icon trophy\ntiers3 = 300 Birdhouse; 10072 Tree trunk\n");
     auto board = make_view(b.view, e);
     CHECK(board != nullptr);
-    if (!board) return;
+    if (!board) {
+        return;
+    }
     GbMemory mem;
     mem.put(0xA805, {0x00, 0x30, 0x00});
     board->update(mem, 0);
@@ -1175,7 +1343,9 @@ void test_second_screen() {
     GbMemory live;
     live.put(0xA8C3, {3});
     Companion c(live, &alt, "T", "GAME BOY");
-    for (int i = 0; i < 15; ++i) c.after_frame(live); // boards read every 15 frames
+    for (int i = 0; i < 15; ++i) {
+        c.after_frame(live); // boards read every 15 frames
+    }
     CHECK(c.has_switch() && !c.showing_alternative());
     CHECK(c.touch({Touch::Down, 640 - kit::margin - 20, kit::margin + 20}) && c.showing_alternative());
 
@@ -1187,7 +1357,9 @@ void test_second_screen() {
         Companion first(live, &alt, "T", "GAME BOY");
         first.remember_switch_in(file);
         first.set_keyboard_first(true, false); // nothing remembered: the setting decides
-        for (int i = 0; i < 15; ++i) first.after_frame(live);
+        for (int i = 0; i < 15; ++i) {
+            first.after_frame(live);
+        }
         CHECK(first.showing_alternative());
         CHECK(first.touch(flip) && !first.showing_alternative()); // the owner flips back; kept
     }
@@ -1195,7 +1367,9 @@ void test_second_screen() {
         Companion second(live, &alt, "T", "GAME BOY");
         second.remember_switch_in(file);
         second.set_keyboard_first(true, false); // remembered: the game's own choice wins
-        for (int i = 0; i < 15; ++i) second.after_frame(live);
+        for (int i = 0; i < 15; ++i) {
+            second.after_frame(live);
+        }
         CHECK(!second.showing_alternative());
         second.set_keyboard_first(true, true); // picked in the menu: overrides and is kept
         CHECK(second.showing_alternative());
@@ -1203,7 +1377,9 @@ void test_second_screen() {
     {
         Companion third(live, &alt, "T", "GAME BOY");
         third.remember_switch_in(file);
-        for (int i = 0; i < 15; ++i) third.after_frame(live);
+        for (int i = 0; i < 15; ++i) {
+            third.after_frame(live);
+        }
         CHECK(third.showing_alternative());
     }
     std::filesystem::remove(file);
@@ -1215,25 +1391,42 @@ class Scroller final : public Core {
 public:
     std::map<uint32_t, uint8_t> bytes;
     std::vector<uint8_t> rom;
+
     bool read_rom(uint32_t offset, uint32_t size, std::vector<uint8_t>& out) override {
-        if (offset >= rom.size()) return false;
+        if (offset >= rom.size()) {
+            return false;
+        }
         out.assign(rom.begin() + offset, rom.begin() + std::min<size_t>(rom.size(), size_t(offset) + size));
         return true;
     }
+
     std::vector<uint32_t> fb = std::vector<uint32_t>(64 * 48);
+
     void set_camera(int x) {
         bytes[0x10] = uint8_t(x), bytes[0x11] = uint8_t(x >> 8);
-        for (int y = 0; y < 48; ++y)
-            for (int c = 0; c < 64; ++c) fb[size_t(y * 64 + c)] = rgb_to_px(uint32_t(((x + c) & 0xFF) << 16 | y));
+        for (int y = 0; y < 48; ++y) {
+            for (int c = 0; c < 64; ++c) {
+                fb[size_t(y * 64 + c)] = rgb_to_px(uint32_t(((x + c) & 0xFF) << 16 | y));
+            }
+        }
     }
+
     const char* system() const override { return "nes"; }
+
     std::string game_code() const override { return "CRC_00000000"; }
+
     std::string header_title() const override { return "SCROLLER"; }
+
     double frame_rate() const override { return 60; }
+
     void run_frame(uint32_t) override {}
+
     Picture picture() const override { return {fb.data(), 64, 48, 64}; }
+
     bool save_state(std::vector<uint8_t>&) override { return false; }
+
     bool load_state(const std::vector<uint8_t>&) override { return false; }
+
     uint32_t peek(uint32_t address, int size) override {
         uint32_t v = 0;
         for (int i = 0; i < size; ++i) {
@@ -1242,11 +1435,17 @@ public:
         }
         return v;
     }
+
     size_t audio(int16_t*, size_t) override { return 0; }
+
     unsigned audio_rate() const override { return 48000; }
+
     std::vector<uint8_t> battery() const override { return {}; }
+
     uint64_t battery_revision() const override { return 0; }
+
     void set_layers(unsigned) override {}
+
     std::unique_ptr<Core> shadow() const override { return nullptr; }
 };
 
@@ -1264,7 +1463,9 @@ void test_libretro_views() {
     const float real = -1234.75f;
     uint32_t bits;
     std::memcpy(&bits, &real, 4);
-    for (int i = 0; i < 4; ++i) game.bytes[0x60 + uint32_t(i)] = uint8_t(bits >> (8 * i));
+    for (int i = 0; i < 4; ++i) {
+        game.bytes[0x60 + uint32_t(i)] = uint8_t(bits >> (8 * i));
+    }
     e.clear();
     CHECK(x.parse("f32[60] + 4", e) && x.eval(game) == -1230);
 
@@ -1274,7 +1475,9 @@ void test_libretro_views() {
                          "player_y = 20\nname.0 = Overworld\n");
     auto mosaic = make_view(m.view, e);
     CHECK(mosaic != nullptr);
-    if (!mosaic) return;
+    if (!mosaic) {
+        return;
+    }
     game.set_camera(0);
     mosaic->update(game, 0);
     CHECK(mosaic->shown() && mosaic->dirty());
@@ -1304,8 +1507,12 @@ void test_libretro_views() {
                          "up = 2\ndoor = 4\nsight = 3\n");
     auto grid = make_view(g.view, e);
     CHECK(grid != nullptr);
-    if (!grid) return;
-    for (int i = 0; i < 256; ++i) game.bytes[0x100 + uint32_t(i)] = (i % 16 == 0 || i / 16 == 0) ? 1 : 0;
+    if (!grid) {
+        return;
+    }
+    for (int i = 0; i < 256; ++i) {
+        game.bytes[0x100 + uint32_t(i)] = (i % 16 == 0 || i / 16 == 0) ? 1 : 0;
+    }
     game.bytes[0x20] = 0x55; // x 5, y 5
     game.bytes[0x21] = 0;    // facing up
     grid->update(game, 0);
@@ -1322,7 +1529,9 @@ void test_libretro_views() {
                          "x = mem16[10]\ny = mem8[30]\ncourse = mem8[31]\nname = Course\n");
     auto trace = make_view(t.view, e);
     CHECK(trace != nullptr);
-    if (!trace) return;
+    if (!trace) {
+        return;
+    }
     for (int step = 0; step < 40; ++step) {
         game.bytes[0x10] = uint8_t(step * 10), game.bytes[0x11] = 0, game.bytes[0x30] = uint8_t(step * 3);
         trace->update(game, uint64_t(step) * 2);
@@ -1340,7 +1549,9 @@ void test_libretro_views() {
                          "x = mem16[40]\ny = 0 - mem16[42]\ncourse = mem8[44]\nwrap_x = 1000\nwrap_y = 2000\n");
     auto wrapped = make_view(w.view, e);
     CHECK(wrapped != nullptr);
-    if (!wrapped) return;
+    if (!wrapped) {
+        return;
+    }
     auto place = [&](double a, uint64_t frame) {
         const int x = (int(4060 + 300 * std::cos(a)) + 4096) % 4096, y = (int(8150 + 300 * std::sin(a)) + 8192) % 8192;
         game.bytes[0x40] = uint8_t(x), game.bytes[0x41] = uint8_t(x >> 8);
@@ -1350,14 +1561,21 @@ void test_libretro_views() {
     game.bytes[0x40] = game.bytes[0x41] = game.bytes[0x42] = game.bytes[0x43] = game.bytes[0x44] = 0;
     wrapped->update(game, 0); // the place before the race: (0, 0)
     uint64_t f = 2;
-    for (int lap = 0; lap < 2; ++lap)
-        for (int i = 0; i < 400; ++i, f += 2) place(i * 2 * M_PI / 400, f);
+    for (int lap = 0; lap < 2; ++lap) {
+        for (int i = 0; i < 400; ++i, f += 2) {
+            place(i * 2 * M_PI / 400, f);
+        }
+    }
     place(M_PI, f += 2); // restarted, on the far side of the loop
-    for (int i = 200; i < 260; ++i, f += 2) place(i * 2 * M_PI / 400, f);
+    for (int i = 200; i < 260; ++i, f += 2) {
+        place(i * 2 * M_PI / 400, f);
+    }
     std::string kept;
     CHECK(wrapped->save(kept) && kept.size() > 17 && kept[4] == 3);
     int32_t cell = 1, head[2] = {0, 0};
-    if (kept.size() > 17) std::memcpy(&cell, kept.data() + 5, 4), std::memcpy(head, kept.data() + 9, sizeof head);
+    if (kept.size() > 17) {
+        std::memcpy(&cell, kept.data() + 5, 4), std::memcpy(head, kept.data() + 9, sizeof head);
+    }
     int lo_x = INT_MAX, hi_x = INT_MIN, lo_y = INT_MAX, hi_y = INT_MIN;
     for (int i = 0; i < head[1] && 17 + size_t(i) * 4 + 4 <= kept.size(); ++i) {
         int16_t sq[2];
@@ -1378,7 +1596,9 @@ void test_libretro_views() {
         wrapped->update(game, f);
     }
     CHECK(wrapped->save(kept) && kept.size() > 17);
-    if (kept.size() > 17) std::memcpy(head, kept.data() + 9, sizeof head);
+    if (kept.size() > 17) {
+        std::memcpy(head, kept.data() + 9, sizeof head);
+    }
     CHECK(head[1] > one_lap && head[1] < one_lap * 3 / 2);
     // Kept and read back: the same squares; points kept by version 2 are painted as strokes.
     auto reread = make_view(w.view, e);
@@ -1400,8 +1620,12 @@ void test_libretro_views() {
                           "path_left = 2000\npath_right = 3000\nwidth = 20\n");
     auto pathed = make_view(pa.view, e);
     CHECK(pathed != nullptr);
-    if (!pathed) return;
-    auto put16 = [&](uint32_t a, int v) { game.bytes[a] = uint8_t(v), game.bytes[a + 1] = uint8_t(v >> 8); };
+    if (!pathed) {
+        return;
+    }
+    auto put16 = [&](uint32_t a, int v) {
+        game.bytes[a] = uint8_t(v), game.bytes[a + 1] = uint8_t(v >> 8);
+    };
     const int points = 80;
     for (int i = 0; i < points; ++i) {
         const double a = i * 2 * M_PI / points;
@@ -1421,12 +1645,16 @@ void test_libretro_views() {
     std::string road;
     CHECK(pathed->shown() && pathed->save(road) && road.size() > 17);
     int32_t pathed_head[2] = {0, 0}, pathed_cell = 1;
-    if (road.size() > 17) std::memcpy(&pathed_cell, road.data() + 5, 4), std::memcpy(pathed_head, road.data() + 9, 8);
+    if (road.size() > 17) {
+        std::memcpy(&pathed_cell, road.data() + 5, 4), std::memcpy(pathed_head, road.data() + 9, 8);
+    }
     // A ring 800 across and 80 wide (the edges), not the 20 of `width`: about pi * 800 * 80 units.
     const double area = double(pathed_head[1]) * pathed_cell * pathed_cell;
     CHECK(area > 150000 && area < 260000);
     put16(0x50, 1000), put16(0x52, 1000); // across the grass in the middle
-    for (uint64_t frame = 32; frame < 80; frame += 2) pathed->update(game, frame);
+    for (uint64_t frame = 32; frame < 80; frame += 2) {
+        pathed->update(game, frame);
+    }
     std::string after;
     CHECK(pathed->save(after) && after.size() == road.size());
     pathed->draw(out, look, font, 0);
@@ -1441,19 +1669,27 @@ void test_libretro_views() {
     std::vector<uint8_t> packed(bytes_at + literal, 0);
     std::memcpy(packed.data(), "MIO0", 4);
     auto big32 = [&](uint32_t a, uint32_t v) {
-        for (int i = 0; i < 4; ++i) packed[a + uint32_t(i)] = uint8_t(v >> (24 - 8 * i));
+        for (int i = 0; i < 4; ++i) {
+            packed[a + uint32_t(i)] = uint8_t(v >> (24 - 8 * i));
+        }
     };
     big32(4, packed_size), big32(8, copies_at), big32(12, bytes_at);
-    for (uint32_t i = 0; i < literal; ++i) packed[16 + i / 8] |= uint8_t(0x80 >> (i % 8));
-    for (int i = 0; i < 3; ++i) packed[copies_at + uint32_t(i) * 2] = 0xF0; // 18 bytes from 1 back
-    packed[copies_at + 6] = 0x30;                                           // the last 6
+    for (uint32_t i = 0; i < literal; ++i) {
+        packed[16 + i / 8] |= uint8_t(0x80 >> (i % 8));
+    }
+    for (int i = 0; i < 3; ++i) {
+        packed[copies_at + uint32_t(i) * 2] = 0xF0; // 18 bytes from 1 back
+    }
+    packed[copies_at + 6] = 0x30; // the last 6
     std::copy(unpacked.begin(), unpacked.begin() + literal, packed.begin() + bytes_at);
     game.rom.assign(0x10, 0);
     game.rom.insert(game.rom.end(), packed.begin(), packed.end());
     auto put_float = [&](uint32_t a, float v) {
         uint32_t word;
         std::memcpy(&word, &v, 4);
-        for (int i = 0; i < 4; ++i) game.bytes[a + uint32_t(i)] = uint8_t(word >> (8 * i));
+        for (int i = 0; i < 4; ++i) {
+            game.bytes[a + uint32_t(i)] = uint8_t(word >> (8 * i));
+        }
     };
     auto racer = [&](uint32_t slot, int in_use, float x, float y, int rank) {
         const uint32_t a = 0x4000 + slot * 0x10;
@@ -1470,14 +1706,19 @@ void test_libretro_views() {
     racer(0, 0x8000, 1400, 1000, 1), racer(1, 0x8000, 600, 1000, 0), racer(2, 0, 1000, 600, 2); // the third not in use
     auto magenta = [](const Canvas& c, int from_x) {
         int count = 0;
-        for (int y = 0; y < c.h(); ++y)
-            for (int x = from_x; x < c.w(); ++x) count += c.data()[size_t(y) * c.w() + x] == 0xFFFF00FFu;
+        for (int y = 0; y < c.h(); ++y) {
+            for (int x = from_x; x < c.w(); ++x) {
+                count += c.data()[size_t(y) * c.w() + x] == 0xFFFF00FFu;
+            }
+        }
         return count;
     };
     Profile rp = parse_ok(racers_ini);
     auto rivals = make_view(rp.view, e);
     CHECK(rivals != nullptr);
-    if (!rivals) return;
+    if (!rivals) {
+        return;
+    }
     const uint64_t still = rivals->key(0);
     rivals->update(game, 0);
     CHECK(rivals->shown() && rivals->key(4) != still);
@@ -1489,7 +1730,9 @@ void test_libretro_views() {
     game.rom.clear(); // no ROM to read: the rival a dot, nothing magenta
     auto faceless = make_view(rp.view, e);
     CHECK(faceless != nullptr);
-    if (!faceless) return;
+    if (!faceless) {
+        return;
+    }
     faceless->update(game, 0);
     faceless->draw(field, look, font, 0);
     CHECK(magenta(field, 0) == 0);
@@ -1497,7 +1740,9 @@ void test_libretro_views() {
     game.rom[0x10] = 'X'; // not a MIO0 block
     auto not_mio = make_view(rp.view, e);
     CHECK(not_mio != nullptr);
-    if (!not_mio) return;
+    if (!not_mio) {
+        return;
+    }
     not_mio->update(game, 0);
     not_mio->draw(field, look, font, 0);
     CHECK(magenta(field, 0) == 0);
@@ -1506,24 +1751,33 @@ void test_libretro_views() {
     // The shipped profiles of the libretro systems: every view builds, Duck Hunt is a light-gun game.
     ProfileLibrary lib;
     std::vector<std::string> errors;
-    for (const char* system : {"/nes", "/snes", "/sms", "/n64"})
+    for (const char* system : {"/nes", "/snes", "/sms", "/n64"}) {
         lib.load_directory(std::string(PLAY_PROFILES) + system, errors);
-    for (const auto& error : errors) std::fprintf(stderr, "profile error: %s\n", error.c_str());
+    }
+    for (const auto& error : errors) {
+        std::fprintf(stderr, "profile error: %s\n", error.c_str());
+    }
     CHECK(errors.empty());
-    for (const auto& [key, p] : lib.all())
+    for (const auto& [key, p] : lib.all()) {
         for (const auto& v : p.views) {
             const bool ok = make_view(v, e) != nullptr;
             CHECK(ok);
-            if (!ok) std::fprintf(stderr, "%s: %s\n", key.c_str(), e.c_str());
+            if (!ok) {
+                std::fprintf(stderr, "%s: %s\n", key.c_str(), e.c_str());
+            }
             // The N64 keeps its numbers big-endian: a board's num tile there says so (Mario Kart's lap read 257).
             for (const auto& [name, value] : v.values) {
-                if (p.system != "n64" || name.rfind("tile", 0) != 0 || value.find("| num ") == std::string::npos)
+                if (p.system != "n64" || name.rfind("tile", 0) != 0 || value.find("| num ") == std::string::npos) {
                     continue;
+                }
                 const bool big = value.find(" big") != std::string::npos;
                 CHECK(big);
-                if (!big) std::fprintf(stderr, "%s: %s is not big-endian\n", key.c_str(), name.c_str());
+                if (!big) {
+                    std::fprintf(stderr, "%s: %s is not big-endian\n", key.c_str(), name.c_str());
+                }
             }
         }
+    }
     CHECK(lib.find("nes", "DUCK_HUNT") && lib.find("nes", "DUCK_HUNT")->lightgun);
     CHECK(lib.find("nes", "LEGEND_OF_ZELDA") && lib.find("snes", "SUPER_MARIOKART")->hud.strip_fill);
     CHECK(lib.find("nes", "HOGANS_ALLEY") && lib.find("nes", "HOGANS_ALLEY")->lightgun);
@@ -1548,7 +1802,9 @@ void test_keyboard() {
         keyboard->touch({Touch::Up, x, y});
     };
     auto frames = [&](int n) {
-        while (n--) keyboard->update(game, ++frame);
+        while (n--) {
+            keyboard->update(game, ++frame);
+        }
     };
     using Keys = std::vector<std::pair<unsigned, bool>>;
     const int a_x = 51, a_y = 269, caps_x = 51, caps_y = 346;
@@ -1632,7 +1888,9 @@ void test_plus_canvas() {
     CHECK(c.at(16, 16) == rgb_to_px(0xFF0000) && c.at(31, 31) == rgb_to_px(0xFF0000));
     CHECK(c.at(15, 15) == rgb_to_px(0) && c.at(32, 32) == rgb_to_px(0));
     Font font;
-    if (!font.load(PLAY_FONTS)) return;
+    if (!font.load(PLAY_FONTS)) {
+        return;
+    }
     const int narrow = font.measure("Game menu", kit::body);
     font.set_scale(1.6f);
     const int wide = font.measure("Game menu", kit::body);
@@ -1641,13 +1899,16 @@ void test_plus_canvas() {
     t.fill(Rgb{0, 0, 0});
     font.draw(t, 100, 100, "H", kit::body, Rgb{255, 255, 255});
     int ink_rows = 0;
-    for (int y = 100; y < 180; ++y)
-        for (int x = 150; x < 220; ++x)
+    for (int y = 100; y < 180; ++y) {
+        for (int x = 150; x < 220; ++x) {
             if (t.at(x, y) != rgb_to_px(0)) {
                 ++ink_rows;
                 break;
             }
-    CHECK(ink_rows >= 20); // an H of the 32 px atlas (a 20 px H scaled would be 14 rows tall at 1.6x... drawn 1:1: more)
+        }
+    }
+    CHECK(ink_rows >=
+          20); // an H of the 32 px atlas (a 20 px H scaled would be 14 rows tall at 1.6x... drawn 1:1: more)
     const char* dir = std::getenv("PLAY_TESTS_SHOTS");
     for (float k : {1.0f, 1.6f}) {
         font.set_scale(k);
@@ -1673,26 +1934,43 @@ void test_touch_pad() {
     struct Mouse final : Core {
         int x = 0, y = 0;
         bool left = false, right = false;
+
         bool move_pad_mouse(int dx, int dy, bool l, bool r) override {
             x += dx, y += dy, left = l, right = r;
             return true;
         }
+
         const char* system() const override { return "flash"; }
+
         std::string game_code() const override { return "X"; }
+
         std::string header_title() const override { return "X"; }
+
         double frame_rate() const override { return 60; }
+
         void run_frame(uint32_t) override {}
+
         Picture picture() const override { return {}; }
+
         bool save_state(std::vector<uint8_t>&) override { return false; }
+
         bool load_state(const std::vector<uint8_t>&) override { return false; }
+
         uint32_t peek(uint32_t, int) override { return 0; }
+
         size_t audio(int16_t*, size_t) override { return 0; }
+
         unsigned audio_rate() const override { return 44100; }
+
         std::vector<uint8_t> battery() const override { return {}; }
+
         uint64_t battery_revision() const override { return 0; }
+
         void set_layers(unsigned) override {}
+
         std::unique_ptr<Core> shadow() const override { return nullptr; }
     } mouse;
+
     auto pad = make_keyboard("flash");
     CHECK(pad && pad->wants_fingers());
     uint64_t frame = 0;
@@ -1708,11 +1986,14 @@ void test_touch_pad() {
         pad->touch({Touch::Move, x, 200});
         step({{x, 200}});
     }
-    // (smoothed: a few pixels behind the finger while it moves, caught up once it rests)
-    CHECK(mouse.x >= 10 && mouse.x <= 20 && mouse.y == 0 && !mouse.left && !mouse.right);
+    // (a steady slide goes half as far again as the finger, and is at most a couple of pixels behind it while it
+    // moves: caught up once it rests)
+    CHECK(mouse.x >= 20 && mouse.x <= 28 && mouse.y == 0 && !mouse.left && !mouse.right);
     // Resting where the slide ended takes no button: only a press where the finger landed does.
-    for (int i = 0; i < 40; ++i) step({{320, 200}});
-    CHECK(!mouse.left && mouse.x >= 16 && mouse.x <= 24);
+    for (int i = 0; i < 40; ++i) {
+        step({{320, 200}});
+    }
+    CHECK(!mouse.left && mouse.x >= 22 && mouse.x <= 30);
     // A second finger on the pad holds the left button while the first still moves the mouse.
     step({{320, 200}, {150, 300}});
     CHECK(mouse.left);
@@ -1722,36 +2003,48 @@ void test_touch_pad() {
     step({{324, 200}});
     CHECK(!mouse.left); // let go with the second finger
     pad->touch({Touch::Up, 324, 200});
-    for (int i = 0; i < 40; ++i) step({});
+    for (int i = 0; i < 40; ++i) {
+        step({});
+    }
     CHECK(!mouse.left);
     // A press: the finger kept where it landed takes the button (with a tick), keeps it through a slide, and lets
     // go as it lifts.
     pad->touch({Touch::Down, 400, 300});
-    for (int i = 0; i < 20; ++i) step({{400, 300}});
+    for (int i = 0; i < 20; ++i) {
+        step({{400, 300}});
+    }
     CHECK(!mouse.left && !pad->take_click()); // a third of a second is not yet a press
-    pad->touch({Touch::Move, 402, 301}); // a finger is never quite still
-    for (int i = 0; i < 12; ++i) step({{402, 301}});
+    pad->touch({Touch::Move, 402, 301});      // a finger is never quite still
+    for (int i = 0; i < 12; ++i) {
+        step({{402, 301}});
+    }
     CHECK(mouse.left && pad->take_click() && !pad->take_click());
     const int pressed_at = mouse.x;
     for (int x = 406; x <= 430; x += 4) {
         pad->touch({Touch::Move, x, 301});
         step({{x, 301}});
     }
-    CHECK(mouse.left && mouse.x >= pressed_at + 20 && mouse.x <= pressed_at + 34);
+    CHECK(mouse.left && mouse.x >= pressed_at + 28 && mouse.x <= pressed_at + 44);
     pad->touch({Touch::Up, 430, 301});
     step({});
     CHECK(!mouse.left);
-    for (int i = 0; i < 40; ++i) step({});
+    for (int i = 0; i < 40; ++i) {
+        step({});
+    }
     CHECK(!mouse.left); // and no click after it
     // A tap is still a click, and so is a slow one (a quarter of a second down): never a press.
     for (int down : {1, 16}) {
         pad->touch({Touch::Down, 400, 300});
-        for (int i = 0; i < down; ++i) step({{400, 300}});
+        for (int i = 0; i < down; ++i) {
+            step({{400, 300}});
+        }
         CHECK(!mouse.left && !pad->take_click());
         pad->touch({Touch::Up, 400, 300});
         step({});
         CHECK(mouse.left);
-        for (int i = 0; i < 40; ++i) step({});
+        for (int i = 0; i < 40; ++i) {
+            step({});
+        }
         CHECK(!mouse.left);
     }
     // A finger kept on Left, then another sliding on the pad: touch() follows only the first, the pad's finger is
@@ -1763,11 +2056,15 @@ void test_touch_pad() {
     step({{40, 440}, {200, 100}});
     step({{40, 440}, {203, 102}});
     CHECK(mouse.left && mouse.x >= before && mouse.x <= before + 3);
-    for (int i = 0; i < 30; ++i) step({{40, 440}, {203, 102}});
+    for (int i = 0; i < 30; ++i) {
+        step({{40, 440}, {203, 102}});
+    }
     CHECK(mouse.left && mouse.x >= before + 2 && mouse.x <= before + 4); // held for as long as the finger stays
     pad->touch({Touch::Up, 40, 440});
     step({{203, 102}});
-    for (int i = 0; i < 12; ++i) step({{203, 102}});
+    for (int i = 0; i < 12; ++i) {
+        step({{203, 102}});
+    }
     CHECK(!mouse.left);
     // A finger on Right beside the pad's: the right button.
     step({{203, 102}, {130, 440}});
@@ -1777,7 +2074,9 @@ void test_touch_pad() {
     // No word of the fingers (the menu is up): nothing stays held.
     step({{203, 102}, {150, 300}});
     CHECK(mouse.left);
-    for (int i = 0; i < 5; ++i) pad->update(mouse, ++frame);
+    for (int i = 0; i < 5; ++i) {
+        pad->update(mouse, ++frame);
+    }
     CHECK(!mouse.left);
     // A quick slide carries the pointer further than the finger went, and the same however often the screen reports
     // it: once a frame (the RG DS) or twice (the RG DS Plus).
@@ -1787,7 +2086,9 @@ void test_touch_pad() {
         quick->touch({Touch::Down, 100, 200});
         quick->update(mouse, ++frame);
         for (int x = 100; x < 340;) {
-            for (int r = 0; r < reports; ++r) quick->touch({Touch::Move, x += 24 / reports, 200});
+            for (int r = 0; r < reports; ++r) {
+                quick->touch({Touch::Move, x += 24 / reports, 200});
+            }
             quick->update(mouse, ++frame);
         }
         quick->touch({Touch::Up, 340, 200});
@@ -1805,7 +2106,9 @@ void test_touch_pad() {
         Font font;
         plus->draw(out, Look{}, font, 0);
         const char* shot = std::getenv("PLAY_TESTS_SHOT");
-        if (shot) write_bmp(shot, out);
+        if (shot) {
+            write_bmp(shot, out);
+        }
     }
     const int x0 = mouse.x;
     plus->touch({Touch::Down, 900, 600});
@@ -1816,13 +2119,15 @@ void test_touch_pad() {
     }
     plus->touch({Touch::Up, 920, 600});
     plus->update(mouse, ++frame);
-    CHECK(mouse.x >= x0 + 18 && mouse.x <= x0 + 24); // a slide that stops as it lifts goes as far as the finger
+    CHECK(mouse.x >= x0 + 22 && mouse.x <= x0 + 32); // a slide that stops as it lifts goes as far as its speed says
     // Left, the row's first button, near the panel's foot (on a 640x480 layout it was at y 424-472).
     plus->touch({Touch::Down, 40, 768 - 8 - 24});
     plus->update(mouse, ++frame);
     CHECK(mouse.left);
     plus->touch({Touch::Up, 40, 768 - 8 - 24});
-    for (int i = 0; i < 8; ++i) plus->update(mouse, ++frame);
+    for (int i = 0; i < 8; ++i) {
+        plus->update(mouse, ++frame);
+    }
     CHECK(!mouse.left);
 }
 
@@ -1834,28 +2139,47 @@ void test_touch_pad_feel() {
         int x = 0, y = 0;
         bool left = false;
         int left_at_x = -1;
+
         bool move_pad_mouse(int dx, int dy, bool l, bool) override {
             x += dx, y += dy;
-            if (l && !left) left_at_x = x;
+            if (l && !left) {
+                left_at_x = x;
+            }
             left = l;
             return true;
         }
+
         const char* system() const override { return "flash"; }
+
         std::string game_code() const override { return "X"; }
+
         std::string header_title() const override { return "X"; }
+
         double frame_rate() const override { return 60; }
+
         void run_frame(uint32_t) override {}
+
         Picture picture() const override { return {}; }
+
         bool save_state(std::vector<uint8_t>&) override { return false; }
+
         bool load_state(const std::vector<uint8_t>&) override { return false; }
+
         uint32_t peek(uint32_t, int) override { return 0; }
+
         size_t audio(int16_t*, size_t) override { return 0; }
+
         unsigned audio_rate() const override { return 44100; }
+
         std::vector<uint8_t> battery() const override { return {}; }
+
         uint64_t battery_revision() const override { return 0; }
+
         void set_layers(unsigned) override {}
+
         std::unique_ptr<Core> shadow() const override { return nullptr; }
     } mouse;
+
     uint64_t frame = 0;
     {
         Canvas out(640, 480);
@@ -1880,7 +2204,9 @@ void test_touch_pad_feel() {
         pad->touch_marks(marks);
         CHECK(marks.size() >= 2);
         bool under = false;
-        for (const TouchMark& m : marks) under |= std::abs(m.x - 300) <= 2 && std::abs(m.y - 200) <= 2 && m.alpha > 0;
+        for (const TouchMark& m : marks) {
+            under |= std::abs(m.x - 300) <= 2 && std::abs(m.y - 200) <= 2 && m.alpha > 0;
+        }
         CHECK(under);
         pad->touch({Touch::Up, 300, 200});
         pad->update(mouse, ++frame);
@@ -1898,7 +2224,9 @@ void test_touch_pad_feel() {
         pad->touch({Touch::Up, 306, 200});
         pad->update(mouse, ++frame);
         CHECK(mouse.left && mouse.left_at_x == 0 && mouse.x == 0);
-        for (int i = 0; i < 20; ++i) pad->update(mouse, ++frame);
+        for (int i = 0; i < 20; ++i) {
+            pad->update(mouse, ++frame);
+        }
         CHECK(!mouse.left && mouse.x == 0);
     }
     {
@@ -1918,7 +2246,25 @@ void test_touch_pad_feel() {
             return mouse.x;
         };
         const int one = slide(1), two = slide(2);
-        CHECK(one >= 50 && one <= 80 && std::abs(two - 2 * one) <= 2);
+        CHECK(one >= 70 && one <= 100 && std::abs(two - 2 * one) <= 2);
+    }
+    {
+        // Worked out before the frame (before_frame): the frame the finger moves in reads the motion, and the
+        // update after it moves nothing again.
+        auto pad = make_keyboard("flash");
+        mouse.x = mouse.y = 0;
+        pad->touch({Touch::Down, 200, 200});
+        pad->before_frame(mouse);
+        pad->update(mouse, ++frame);
+        int before = mouse.x;
+        for (int x = 210; x <= 250; x += 10) {
+            pad->touch({Touch::Move, x, 200});
+            pad->before_frame(mouse);
+            CHECK(mouse.x > before);
+            before = mouse.x;
+            pad->update(mouse, ++frame);
+            CHECK(mouse.x == before);
+        }
     }
 }
 
@@ -1955,21 +2301,37 @@ void test_stick_buttons() {
 // The ColecoVision's and Intellivision's keypad on the touch screen: what the core is told, frame by frame.
 struct KeypadMachine final : Core {
     std::vector<unsigned> masks;
+
     const char* system() const override { return "coleco"; }
+
     std::string game_code() const override { return "X"; }
+
     std::string header_title() const override { return "X"; }
+
     double frame_rate() const override { return 60; }
+
     void run_frame(uint32_t) override {}
+
     Picture picture() const override { return {}; }
+
     bool save_state(std::vector<uint8_t>&) override { return false; }
+
     bool load_state(const std::vector<uint8_t>&) override { return false; }
+
     uint32_t peek(uint32_t, int) override { return 0; }
+
     size_t audio(int16_t*, size_t) override { return 0; }
+
     unsigned audio_rate() const override { return 44100; }
+
     std::vector<uint8_t> battery() const override { return {}; }
+
     uint64_t battery_revision() const override { return 0; }
+
     void set_layers(unsigned) override {}
+
     std::unique_ptr<Core> shadow() const override { return nullptr; }
+
     bool set_keypad(unsigned mask) override {
         masks.push_back(mask);
         return true;
@@ -1985,7 +2347,9 @@ void test_touch_controllers() {
     KeypadMachine game;
     uint64_t frame = 0;
     auto frames = [&](int n) {
-        while (n--) pad->update(game, ++frame);
+        while (n--) {
+            pad->update(game, ++frame);
+        }
     };
     const int one_x = 190, one_y = 133, two_x = 319, five_y = 223;
     using Masks = std::vector<unsigned>;
@@ -2022,21 +2386,37 @@ struct VmuMachine final : Core {
     std::array<uint8_t, 48 * 32> dots{};
     uint64_t drawn = 0;
     mutable int copies = 0;
+
     const char* system() const override { return "dc"; }
+
     std::string game_code() const override { return "X"; }
+
     std::string header_title() const override { return "X"; }
+
     double frame_rate() const override { return 60; }
+
     void run_frame(uint32_t) override {}
+
     Picture picture() const override { return {}; }
+
     bool save_state(std::vector<uint8_t>&) override { return false; }
+
     bool load_state(const std::vector<uint8_t>&) override { return false; }
+
     uint32_t peek(uint32_t, int) override { return 0; }
+
     size_t audio(int16_t*, size_t) override { return 0; }
+
     unsigned audio_rate() const override { return 44100; }
+
     std::vector<uint8_t> battery() const override { return {}; }
+
     uint64_t battery_revision() const override { return 0; }
+
     void set_layers(unsigned) override {}
+
     std::unique_ptr<Core> shadow() const override { return nullptr; }
+
     uint64_t vmu_screen(uint8_t* out) const override {
         if (out) {
             std::copy(dots.begin(), dots.end(), out);

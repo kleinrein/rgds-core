@@ -52,7 +52,12 @@ struct Chapter {
 
 // One picture: planes as the texture takes them.
 struct Picture {
-    enum Format { None, I420, NV12 } format = None;
+    enum Format {
+        None,
+        I420,
+        NV12
+    } format = None;
+
     int w = 0, h = 0;
     double pts = 0;
     uint64_t serial = 0;
@@ -94,32 +99,45 @@ public:
     // Opens the file and starts its threads, paused at `start` seconds. `audio_rate`: the sound device's rate.
     bool open(const std::string& path, double start, std::string& error);
     void close();
+
     const Info& info() const { return info_; }
 
     // The sound: the SDL device is opened by the player itself (null driver: no sound, the wall clock).
     void play();
     void pause();
+
     bool paused() const { return paused_; }
+
     void toggle() { paused_ ? play() : pause(); }
+
     bool ended() const;
     // 0.5 .. 2.0, sound kept at its pitch.
     void set_speed(double speed);
+
     double speed() const { return speed_; }
+
     // Shifts the picture later than the sound (a Bluetooth headset's delay), in seconds.
     void set_picture_delay(double seconds) { picture_delay_ = seconds; }
 
     // Where the film is now, in seconds (the clock).
     double position() const;
+
     double duration() const { return info_.duration; }
+
     void seek(double seconds, bool exact = true);
+
     void seek_by(double seconds) { seek(target_or_position() + seconds, true); }
+
     bool seeking() const { return seek_pending_ || seek_settling_; }
 
     // Sound and subtitle tracks, by index into info().audio / subtitles (-1: off).
     void select_audio(int index);
     void select_subtitles(int index);
+
     int audio_track() const { return audio_index_; }
+
     int subtitle_track() const { return subtitle_index_; }
+
     // An .srt/.ass beside the film, read whole into the subtitle renderer.
     // `select`: shown at once (no subtitles of the film's own are on).
     bool add_subtitle_file(const std::string& path, bool select = true);
@@ -139,6 +157,7 @@ public:
 
     // Volume the player applies itself, 0..1 (the DAC is the system's).
     void set_volume(double v) { volume_ = v; }
+
     double volume() const { return volume_; }
 
     // Measured, for the status page and tests.
@@ -146,6 +165,7 @@ public:
         uint64_t decoded = 0, shown = 0, dropped = 0;
         double decode_ms = 0; // the last picture's decode
     };
+
     Stats stats() const;
 
     // Called from SDL's audio thread.
@@ -157,6 +177,7 @@ private:
         size_t bytes = 0;
         bool eof = false;
     };
+
     struct Chunk {
         std::vector<float> samples; // stereo, interleaved
         size_t read = 0;            // frames consumed
@@ -197,15 +218,19 @@ private:
     int ass_w_ = 0, ass_h_ = 0, ass_scale_ = 0;
     std::vector<Line> lines_;
     std::vector<std::string> external_paths_; // subtitle files beside the film, by -1 - Track::stream
+
     struct BitmapSub {
         double start = 0, end = 0;
         int w = 0, h = 0; // the picture the rects belong to
+
         struct Rect {
             int x, y, w, h;
             std::vector<uint32_t> px;
         };
+
         std::vector<Rect> rects;
     };
+
     std::deque<BitmapSub> bitmaps_;
     const BitmapSub* bitmap_shown_ = nullptr;
     double bitmap_shown_start_ = -1;
@@ -259,9 +284,13 @@ public:
     // `count` pictures of `w` x `h` (RGBA, the film's shape inside, black around it).
     void start(const std::string& path, int count, int w, int h);
     void stop();
+
     int count() const { return count_; }
+
     int w() const { return w_; }
+
     int h() const { return h_; }
+
     double time_of(int i) const;
     // Pictures done since the last call (indexes), with their pixels.
     std::vector<int> take_new();

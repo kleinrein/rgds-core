@@ -8,8 +8,11 @@
 
 namespace {
 int failures = 0;
+
 void check(bool ok, const char* what) {
-    if (ok) return;
+    if (ok) {
+        return;
+    }
     std::printf("FAIL: %s\n", what);
     failures++;
 }
@@ -18,8 +21,9 @@ void check(bool ok, const char* what) {
 std::vector<int16_t> word(double frequency, double seconds, double quiet = .3, int16_t offset = 300) {
     const int rate = voice_toy::rate;
     std::vector<int16_t> out(size_t((seconds + 2 * quiet) * rate), offset);
-    for (size_t i = size_t(quiet * rate); i < size_t((quiet + seconds) * rate); i++)
+    for (size_t i = size_t(quiet * rate); i < size_t((quiet + seconds) * rate); i++) {
         out[i] = int16_t(offset + 12000 * std::sin(2 * 3.14159265358979 * frequency * double(i) / rate));
+    }
     return out;
 }
 
@@ -27,18 +31,23 @@ std::vector<int16_t> word(double frequency, double seconds, double quiet = .3, i
 double frequency(const std::vector<float>& pcm, int rate) {
     int crossings = 0;
     size_t first = 0, last = 0;
-    for (size_t i = 1; i < pcm.size(); i++)
+    for (size_t i = 1; i < pcm.size(); i++) {
         if (pcm[i - 1] < 0 && pcm[i] >= 0) {
-            if (!crossings) first = i;
+            if (!crossings) {
+                first = i;
+            }
             last = i;
             crossings++;
         }
+    }
     return crossings > 1 ? double(crossings - 1) * rate / double(last - first) : 0;
 }
 
 double rms(const std::vector<float>& pcm, size_t from, size_t to) {
     double sum = 0;
-    for (size_t i = from; i < to && i < pcm.size(); i++) sum += double(pcm[i]) * pcm[i];
+    for (size_t i = from; i < to && i < pcm.size(); i++) {
+        sum += double(pcm[i]) * pcm[i];
+    }
     return to > from ? std::sqrt(sum / double(to - from)) : 0;
 }
 } // namespace
@@ -62,16 +71,25 @@ int main() {
     // As on the handheld: the click of X right at both ends of a take, a quiet voice between, a knock in the middle.
     {
         auto take = word(220, 1.0, .4, 0);
-        for (auto& v : take) v = int16_t(v / 20); // about -36 dBFS
-        for (size_t at : {size_t(voice_toy::rate / 20), take.size() - voice_toy::rate / 10})
-            for (size_t i = at; i < at + 80; i++) take[i] = int16_t(i % 2 ? 30000 : -30000);
-        for (size_t i = take.size() / 2; i < take.size() / 2 + 40; i++) take[i] = int16_t(i % 2 ? 28000 : -28000);
+        for (auto& v : take) {
+            v = int16_t(v / 20); // about -36 dBFS
+        }
+        for (size_t at : {size_t(voice_toy::rate / 20), take.size() - voice_toy::rate / 10}) {
+            for (size_t i = at; i < at + 80; i++) {
+                take[i] = int16_t(i % 2 ? 30000 : -30000);
+            }
+        }
+        for (size_t i = take.size() / 2; i < take.size() / 2 + 40; i++) {
+            take[i] = int16_t(i % 2 ? 28000 : -28000);
+        }
         const auto quiet = voice_toy::prepare(take);
         check(quiet.size() > size_t(voice_toy::rate) * 9 / 10 && quiet.size() < size_t(voice_toy::rate * 1.3),
               "the clicks at the ends are dropped and the quiet voice is kept");
         check(rms(quiet, 0, quiet.size()) > .2, "a quiet voice is brought up, not left under a click");
         float top = 0;
-        for (float v : quiet) top = std::max(top, std::abs(v));
+        for (float v : quiet) {
+            top = std::max(top, std::abs(v));
+        }
         check(top < .9f, "a knock in the middle is softened, not clipped");
     }
     check(std::abs(mean / prepared.size()) < .01, "the DC offset is taken out");
@@ -112,9 +130,10 @@ int main() {
             top = std::max(top, std::abs(s));
             finite = finite && std::isfinite(s);
         }
-        if (!(finite && top <= 1.f && rms(sound, 0, sound.size()) > .01 && sound.size() < size_t(out) * 12))
+        if (!(finite && top <= 1.f && rms(sound, 0, sound.size()) > .01 && sound.size() < size_t(out) * 12)) {
             std::printf("voice %s: peak %.3f rms %.4f length %.2f s\n", voice_toy::voice_names[size_t(v)], double(top),
                         rms(sound, 0, sound.size()), double(sound.size()) / out);
+        }
         check(finite && top <= 1.f, "every voice stays finite and inside full scale");
         check(rms(sound, 0, sound.size()) > .01, "every voice is heard");
         check(sound.size() < size_t(out) * 12, "every voice ends");
@@ -173,7 +192,9 @@ int main() {
     std::vector<float> stereo(1024 * 2, 0.f);
     player.render(stereo.data(), 1024, flat, 1, 2, 2);
     bool same = true;
-    for (size_t i = 0; i < 1024; i++) same = same && stereo[i * 2] == stereo[i * 2 + 1];
+    for (size_t i = 0; i < 1024; i++) {
+        same = same && stereo[i * 2] == stereo[i * 2 + 1];
+    }
     check(same, "both channels carry the voice");
     check(player.progress() > 0 && player.progress() < .05, "progress moves");
     for (int i = 0; i < 2000 && player.active(); i++) {
@@ -200,8 +221,9 @@ int main() {
     const auto read = voice_toy::read_wav(folder / "slot-1.wav", &rate);
     check(rate == voice_toy::rate && read.size() == prepared.size(), "the recording is read back");
     float worst = 0;
-    for (size_t i = 0; i < read.size() && i < prepared.size(); i++)
+    for (size_t i = 0; i < read.size() && i < prepared.size(); i++) {
         worst = std::max(worst, std::abs(read[i] - prepared[i]));
+    }
     check(worst < 1.f / 16000, "as it was, to 16 bits");
     check(voice_toy::read_wav(folder / "missing.wav").empty(), "a missing file is empty");
     { std::ofstream(folder / "junk.wav") << "RIFF....WAVEjunk"; }
@@ -212,7 +234,9 @@ int main() {
     const auto back = voice_toy::parse_style(voice_toy::style_text(style));
     check(back.voice == Voice::Monster, "the voice is kept");
     bool kept = true;
-    for (int i = 0; i < voice_toy::bend_points; i++) kept = kept && std::abs(back.bend[i] - style.bend[i]) < .001f;
+    for (int i = 0; i < voice_toy::bend_points; i++) {
+        kept = kept && std::abs(back.bend[i] - style.bend[i]) < .001f;
+    }
     check(kept, "the curve is kept");
     const auto odd = voice_toy::parse_style("voice=99\nbend=nan,5,-5,x\n");
     check(odd.voice == Voice::Normal && odd.bend[0] == 0 && odd.bend[1] == 1 && odd.bend[2] == -1,
@@ -230,7 +254,9 @@ int main() {
           "the small outline keeps the loudest point");
     check(voice_toy::fewer({}, 4).size() == 4, "a small empty outline keeps its columns");
 
-    if (failures) return 1;
+    if (failures) {
+        return 1;
+    }
     std::printf("voice toy: ok\n");
     return 0;
 }

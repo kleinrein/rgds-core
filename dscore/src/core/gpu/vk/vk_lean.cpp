@@ -7,33 +7,86 @@
 // keeps drawing on the CPU (Renderer3D::set_gpu reports the reason).
 namespace ds::gpu::vk {
 struct Lean::Impl {};
+
 Lean::~Lean() = default;
+
 std::unique_ptr<Lean> Lean::create(Device&, bool, std::string* why, u32) {
-  if (why) *why = "built without Vulkan";
+  if (why) {
+    *why = "built without Vulkan";
+  }
   return nullptr;
 }
-bool Lean::msaa() const { return false; }
-GpuPoly* Lean::poly_buffer() { return nullptr; }
-GpuVert* Lean::vert_buffer() { return nullptr; }
+
+bool Lean::msaa() const {
+  return false;
+}
+
+GpuPoly* Lean::poly_buffer() {
+  return nullptr;
+}
+
+GpuVert* Lean::vert_buffer() {
+  return nullptr;
+}
+
 u32* Lean::texel_buffer(u32* cap) {
-  if (cap) *cap = 0;
+  if (cap) {
+    *cap = 0;
+  }
   return nullptr;
 }
-bool Lean::atlas_place(u32, u32, u32*) { return false; }
+
+bool Lean::atlas_place(u32, u32, u32*) {
+  return false;
+}
+
 void Lean::atlas_upload(u32, u32, u32, u32) {}
+
 void Lean::atlas_reset() {}
-GpuPost* Lean::post_buffer() { return nullptr; }
-bool Lean::submit(u32, u32, u32, const GpuFrame&) { return false; }
+
+GpuPost* Lean::post_buffer() {
+  return nullptr;
+}
+
+bool Lean::submit(u32, u32, u32, const GpuFrame&) {
+  return false;
+}
+
 void Lean::wait() {}
+
 void Lean::wait_all() {}
-const u32* Lean::output() { return nullptr; }
-const u32* Lean::newest_ready(bool) { return nullptr; }
-u64 Lean::submitted() const { return 0; }
-const u32* Lean::ready(u64) { return nullptr; }
-bool Lean::has_frame() const { return false; }
-u64 Lean::gpu_ns() const { return 0; }
-u32 Lean::draws() const { return 0; }
-Lean::Stats Lean::stats(bool) { return {}; }
+
+const u32* Lean::output() {
+  return nullptr;
+}
+
+const u32* Lean::newest_ready(bool) {
+  return nullptr;
+}
+
+u64 Lean::submitted() const {
+  return 0;
+}
+
+const u32* Lean::ready(u64) {
+  return nullptr;
+}
+
+bool Lean::has_frame() const {
+  return false;
+}
+
+u64 Lean::gpu_ns() const {
+  return 0;
+}
+
+u32 Lean::draws() const {
+  return 0;
+}
+
+Lean::Stats Lean::stats(bool) {
+  return {};
+}
 } // namespace ds::gpu::vk
 #else
 
@@ -64,6 +117,7 @@ constexpr u32 kMaxDraws = 4096;
 // with more than 31 such ids folds them (id & 31: rare, and only a wrong
 // same-id refusal).
 constexpr u32 S_DRAWN = 0x80, S_MASK = 0x40, S_T = 0x20, S_CODE = 0x1F;
+
 enum Pipe : u32 {
   P_OPAQUE = 0,
   P_TRANS_A,
@@ -108,25 +162,30 @@ struct Lean::Impl {
   Buffer polys[kSlots], verts[kSlots], post[kSlots], texels, out[kSlots];
   std::vector<u8> nverts; // each polygon's vertex count in the slot's order (the slot's records are not for reading)
   u32 tex_flushed = 0;    // arena words already flushed to the GPU
+
   struct Img {
     VkImage img = VK_NULL_HANDLE;
     VkDeviceMemory mem = VK_NULL_HANDLE;
     VkImageView view = VK_NULL_HANDLE;
   };
+
   // RG DS: the texture atlas (RGBA8 integer texels, optimal tiling), filled from the
   // arena by copies recorded at submit; shelves of one height each.
   static constexpr u32 kAtlas = 2048;
   Img atlas;
   VkSampler atlas_sampler = VK_NULL_HANDLE;
   bool atlas_ready = false; // out of UNDEFINED (shader-read layout between submits)
+
   struct Shelf {
     u32 y, h, x;
   };
+
   std::vector<Shelf> shelves;
   u32 atlas_top = 0;
   std::mutex atlas_m; // pending copies: queued on the emulation thread, taken by submit
   std::vector<VkBufferImageCopy> atlas_pending;
   Img col_ms, ds_ms, fog_ms, res; // multisampled colour, depth/stencil and fog flag (transient); the 1x resolved record
+
   struct Linear {
     VkImage img = VK_NULL_HANDLE;
     VkDeviceMemory mem = VK_NULL_HANDLE;
@@ -134,9 +193,12 @@ struct Lean::Impl {
     VkFramebuffer fb = VK_NULL_HANDLE;
     Buffer map; // the mapping, for the reader
   };
+
   Linear lin[kSlots];
   bool slot_direct[kSlots] = {}; // the slot's frame is in lin[], not out[]
+
   const Buffer& record(u32 slot) const { return slot_direct[slot] ? lin[slot].map : out[slot]; }
+
   VkImageView ds_depth_view = VK_NULL_HANDLE; // the depth aspect alone, for the resolve's input attachment
   VkShaderModule mod_vert = VK_NULL_HANDLE, mod_frag = VK_NULL_HANDLE, mod_frag_early = VK_NULL_HANDLE,
                  mod_frag_opq = VK_NULL_HANDLE, mod_frag_trans = VK_NULL_HANDLE, mod_frag_trans_nd = VK_NULL_HANDLE,
@@ -176,85 +238,175 @@ struct Lean::Impl {
   Lean::Stats st;
 
   void destroy() {
-    if (!vk) return;
+    if (!vk) {
+      return;
+    }
     const Api& a = *api;
-    for (u32 i = 0; i < kSlots; ++i)
+    for (u32 i = 0; i < kSlots; ++i) {
       if (fence_live[i]) {
         a.vkWaitForFences(vk->dev, 1, &fence[i], VK_TRUE, ~0ull);
         fence_live[i] = false;
       }
-    for (auto& wb : pipe)
-      for (auto& row : wb)
-        for (auto& p : row)
-          if (p) a.vkDestroyPipeline(vk->dev, p, nullptr);
-    for (auto& wb : pipe_d)
-      for (auto& row : wb)
-        for (auto& p : row)
-          if (p) a.vkDestroyPipeline(vk->dev, p, nullptr);
+    }
+    for (auto& wb : pipe) {
+      for (auto& row : wb) {
+        for (auto& p : row) {
+          if (p) {
+            a.vkDestroyPipeline(vk->dev, p, nullptr);
+          }
+        }
+      }
+    }
+    for (auto& wb : pipe_d) {
+      for (auto& row : wb) {
+        for (auto& p : row) {
+          if (p) {
+            a.vkDestroyPipeline(vk->dev, p, nullptr);
+          }
+        }
+      }
+    }
     for (Linear& l : lin) {
-      if (l.fb) a.vkDestroyFramebuffer(vk->dev, l.fb, nullptr);
-      if (l.view) a.vkDestroyImageView(vk->dev, l.view, nullptr);
-      if (l.img) a.vkDestroyImage(vk->dev, l.img, nullptr);
-      if (l.mem) a.vkFreeMemory(vk->dev, l.mem, nullptr);
+      if (l.fb) {
+        a.vkDestroyFramebuffer(vk->dev, l.fb, nullptr);
+      }
+      if (l.view) {
+        a.vkDestroyImageView(vk->dev, l.view, nullptr);
+      }
+      if (l.img) {
+        a.vkDestroyImage(vk->dev, l.img, nullptr);
+      }
+      if (l.mem) {
+        a.vkFreeMemory(vk->dev, l.mem, nullptr);
+      }
     }
-    if (rp_d) a.vkDestroyRenderPass(vk->dev, rp_d, nullptr);
-    if (pipe_resolve) a.vkDestroyPipeline(vk->dev, pipe_resolve, nullptr);
-    if (fb) a.vkDestroyFramebuffer(vk->dev, fb, nullptr);
-    if (rp) a.vkDestroyRenderPass(vk->dev, rp, nullptr);
-    if (ds_depth_view) a.vkDestroyImageView(vk->dev, ds_depth_view, nullptr);
+    if (rp_d) {
+      a.vkDestroyRenderPass(vk->dev, rp_d, nullptr);
+    }
+    if (pipe_resolve) {
+      a.vkDestroyPipeline(vk->dev, pipe_resolve, nullptr);
+    }
+    if (fb) {
+      a.vkDestroyFramebuffer(vk->dev, fb, nullptr);
+    }
+    if (rp) {
+      a.vkDestroyRenderPass(vk->dev, rp, nullptr);
+    }
+    if (ds_depth_view) {
+      a.vkDestroyImageView(vk->dev, ds_depth_view, nullptr);
+    }
     for (Img* im : {&col_ms, &ds_ms, &fog_ms, &res}) {
-      if (im->view) a.vkDestroyImageView(vk->dev, im->view, nullptr);
-      if (im->img) a.vkDestroyImage(vk->dev, im->img, nullptr);
-      if (im->mem) a.vkFreeMemory(vk->dev, im->mem, nullptr);
+      if (im->view) {
+        a.vkDestroyImageView(vk->dev, im->view, nullptr);
+      }
+      if (im->img) {
+        a.vkDestroyImage(vk->dev, im->img, nullptr);
+      }
+      if (im->mem) {
+        a.vkFreeMemory(vk->dev, im->mem, nullptr);
+      }
     }
-    if (qpool) a.vkDestroyQueryPool(vk->dev, qpool, nullptr);
-    for (VkFence f : fence)
-      if (f) a.vkDestroyFence(vk->dev, f, nullptr);
-    if (cpool) a.vkDestroyCommandPool(vk->dev, cpool, nullptr);
-    if (pool) a.vkDestroyDescriptorPool(vk->dev, pool, nullptr);
-    if (layout) a.vkDestroyPipelineLayout(vk->dev, layout, nullptr);
-    if (dsl) a.vkDestroyDescriptorSetLayout(vk->dev, dsl, nullptr);
-    if (dsl_in) a.vkDestroyDescriptorSetLayout(vk->dev, dsl_in, nullptr);
-    for (VkShaderModule* m :
-         {&mod_vert, &mod_frag, &mod_frag_early, &mod_frag_opq, &mod_frag_trans, &mod_frag_trans_nd, &mod_res, &mod_fs,
-          &mod_frag_d, &mod_frag_shadow_d, &mod_frag_early_d, &mod_frag_opq_d, &mod_frag_trans_d, &mod_frag_trans_nd_d})
-      if (*m) a.vkDestroyShaderModule(vk->dev, *m, nullptr);
-    if (atlas_sampler) a.vkDestroySampler(vk->dev, atlas_sampler, nullptr);
-    if (atlas.view) a.vkDestroyImageView(vk->dev, atlas.view, nullptr);
-    if (atlas.img) a.vkDestroyImage(vk->dev, atlas.img, nullptr);
-    if (atlas.mem) a.vkFreeMemory(vk->dev, atlas.mem, nullptr);
-    if (texels) dev->free(texels);
-    for (u32 i = 0; i < kSlots; ++i)
-      for (Buffer* b : {&polys[i], &verts[i], &post[i], &out[i]})
-        if (*b) dev->free(*b);
+    if (qpool) {
+      a.vkDestroyQueryPool(vk->dev, qpool, nullptr);
+    }
+    for (VkFence f : fence) {
+      if (f) {
+        a.vkDestroyFence(vk->dev, f, nullptr);
+      }
+    }
+    if (cpool) {
+      a.vkDestroyCommandPool(vk->dev, cpool, nullptr);
+    }
+    if (pool) {
+      a.vkDestroyDescriptorPool(vk->dev, pool, nullptr);
+    }
+    if (layout) {
+      a.vkDestroyPipelineLayout(vk->dev, layout, nullptr);
+    }
+    if (dsl) {
+      a.vkDestroyDescriptorSetLayout(vk->dev, dsl, nullptr);
+    }
+    if (dsl_in) {
+      a.vkDestroyDescriptorSetLayout(vk->dev, dsl_in, nullptr);
+    }
+    for (VkShaderModule* m : {&mod_vert, &mod_frag, &mod_frag_early, &mod_frag_opq, &mod_frag_trans, &mod_frag_trans_nd,
+                              &mod_res, &mod_fs, &mod_frag_d, &mod_frag_shadow_d, &mod_frag_early_d, &mod_frag_opq_d,
+                              &mod_frag_trans_d, &mod_frag_trans_nd_d}) {
+      if (*m) {
+        a.vkDestroyShaderModule(vk->dev, *m, nullptr);
+      }
+    }
+    if (atlas_sampler) {
+      a.vkDestroySampler(vk->dev, atlas_sampler, nullptr);
+    }
+    if (atlas.view) {
+      a.vkDestroyImageView(vk->dev, atlas.view, nullptr);
+    }
+    if (atlas.img) {
+      a.vkDestroyImage(vk->dev, atlas.img, nullptr);
+    }
+    if (atlas.mem) {
+      a.vkFreeMemory(vk->dev, atlas.mem, nullptr);
+    }
+    if (texels) {
+      dev->free(texels);
+    }
+    for (u32 i = 0; i < kSlots; ++i) {
+      for (Buffer* b : {&polys[i], &verts[i], &post[i], &out[i]}) {
+        if (*b) {
+          dev->free(*b);
+        }
+      }
+    }
   }
 };
 
 Lean::~Lean() {
-  if (d_) d_->destroy();
+  if (d_) {
+    d_->destroy();
+  }
 }
-bool Lean::msaa() const { return d_->msaa; }
-GpuPoly* Lean::poly_buffer() { return d_->host_polys.data(); }
-GpuVert* Lean::vert_buffer() { return d_->host_verts.data(); }
+
+bool Lean::msaa() const {
+  return d_->msaa;
+}
+
+GpuPoly* Lean::poly_buffer() {
+  return d_->host_polys.data();
+}
+
+GpuVert* Lean::vert_buffer() {
+  return d_->host_verts.data();
+}
+
 u32* Lean::texel_buffer(u32* cap) {
-  if (cap) *cap = kTexelWords;
+  if (cap) {
+    *cap = kTexelWords;
+  }
   return static_cast<u32*>(d_->texels.ptr);
 }
+
 bool Lean::atlas_place(u32 w, u32 h, u32* corner) {
   Impl& d = *d_;
-  if (!w || !h || w > Impl::kAtlas || h > Impl::kAtlas) return false;
-  for (Impl::Shelf& s : d.shelves)
+  if (!w || !h || w > Impl::kAtlas || h > Impl::kAtlas) {
+    return false;
+  }
+  for (Impl::Shelf& s : d.shelves) {
     if (s.h == h && s.x + w <= Impl::kAtlas) {
       *corner = s.x | (s.y << 16);
       s.x += w;
       return true;
     }
-  if (d.atlas_top + h > Impl::kAtlas) return false;
+  }
+  if (d.atlas_top + h > Impl::kAtlas) {
+    return false;
+  }
   d.shelves.push_back({d.atlas_top, h, w});
   *corner = d.atlas_top << 16;
   d.atlas_top += h;
   return true;
 }
+
 void Lean::atlas_upload(u32 word, u32 corner, u32 w, u32 h) {
   VkBufferImageCopy c{};
   c.bufferOffset = VkDeviceSize{word} * sizeof(u32);
@@ -266,6 +418,7 @@ void Lean::atlas_upload(u32 word, u32 corner, u32 w, u32 h) {
   std::lock_guard<std::mutex> lk(d_->atlas_m);
   d_->atlas_pending.push_back(c);
 }
+
 void Lean::atlas_reset() {
   Impl& d = *d_;
   d.shelves.clear();
@@ -273,37 +426,65 @@ void Lean::atlas_reset() {
   std::lock_guard<std::mutex> lk(d.atlas_m);
   d.atlas_pending.clear();
 }
-GpuPost* Lean::post_buffer() { return &d_->host_post; }
-const u32* Lean::output() { return newest_ready(false); }
-bool Lean::has_frame() const { return d_->gen != 0; }
-u64 Lean::gpu_ns() const { return d_->last_gpu_ns; }
-u32 Lean::draws() const { return d_->last_draws; }
+
+GpuPost* Lean::post_buffer() {
+  return &d_->host_post;
+}
+
+const u32* Lean::output() {
+  return newest_ready(false);
+}
+
+bool Lean::has_frame() const {
+  return d_->gen != 0;
+}
+
+u64 Lean::gpu_ns() const {
+  return d_->last_gpu_ns;
+}
+
+u32 Lean::draws() const {
+  return d_->last_draws;
+}
+
 Lean::Stats Lean::stats(bool reset) {
   std::lock_guard<std::mutex> lk(d_->m);
   Stats s = d_->st;
-  if (reset) d_->st = Stats{};
+  if (reset) {
+    d_->st = Stats{};
+  }
   return s;
 }
+
 static double now_ms() {
   return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count();
 }
 
 std::unique_ptr<Lean> Lean::create(Device& dev, bool msaa, std::string* why, u32 scale) {
   auto fail_null = [&](const char* m) {
-    if (why) *why = m;
+    if (why) {
+      *why = m;
+    }
     return nullptr;
   };
-  if (!rgds::valid_scale(static_cast<int>(scale))) return fail_null("internal scale must be 1..5 or 2.5x");
+  if (!rgds::valid_scale(static_cast<int>(scale))) {
+    return fail_null("internal scale must be 1..5 or 2.5x");
+  }
   static const bool timing_log = std::getenv("DS_HIRES_DEBUG") != nullptr;
   const double created_at = now_ms();
   auto mark = [&](const char* what) {
-    if (timing_log) std::fprintf(stderr, "gpu lean timing: %s at %.1f ms\n", what, now_ms() - created_at);
+    if (timing_log) {
+      std::fprintf(stderr, "gpu lean timing: %s at %.1f ms\n", what, now_ms() - created_at);
+    }
   };
   const DeviceInternal* vk = dev.internal();
-  if (!vk || !vk->api) return fail_null("no Vulkan context");
+  if (!vk || !vk->api) {
+    return fail_null("no Vulkan context");
+  }
   const Api& a = *vk->api;
-  if (!dev.limits().graphics || !a.vkCreateGraphicsPipelines || !a.vkCreateRenderPass || !a.vkCmdCopyImageToBuffer)
+  if (!dev.limits().graphics || !a.vkCreateGraphicsPipelines || !a.vkCreateRenderPass || !a.vkCmdCopyImageToBuffer) {
     return fail_null("no graphics queue");
+  }
   std::unique_ptr<Lean> self(new Lean);
   self->d_ = std::make_unique<Impl>();
   Impl& d = *self->d_;
@@ -316,10 +497,13 @@ std::unique_ptr<Lean> Lean::create(Device& dev, bool msaa, std::string* why, u32
   VkPhysicalDeviceProperties props{};
   a.vkGetPhysicalDeviceProperties(vk->phys, &props);
   if (d.width > props.limits.maxFramebufferWidth || d.height > props.limits.maxFramebufferHeight ||
-      d.width > props.limits.maxImageDimension2D || d.height > props.limits.maxImageDimension2D)
+      d.width > props.limits.maxImageDimension2D || d.height > props.limits.maxImageDimension2D) {
     return fail_null("internal resolution exceeds GPU limits");
+  }
   auto fail = [&](const char* m) {
-    if (why) *why = m;
+    if (why) {
+      *why = m;
+    }
     return nullptr;
   };
   d.msaa = msaa && dev.limits().msaa4 &&
@@ -336,13 +520,17 @@ std::unique_ptr<Lean> Lean::create(Device& dev, bool msaa, std::string* why, u32
   d.host_verts.resize(DS_MAX_VERTS);
   d.nverts.resize(DS_MAX_POLYS);
   d.texels = dev.alloc(sizeof(u32) * kTexelWords, Access::CpuWrite);
-  if (!d.texels) return fail("buffer allocation");
+  if (!d.texels) {
+    return fail("buffer allocation");
+  }
   for (u32 i = 0; i < Impl::kSlots; ++i) {
     d.polys[i] = dev.alloc(sizeof(GpuPoly) * DS_MAX_POLYS, Access::CpuWrite);
     d.verts[i] = dev.alloc(sizeof(GpuVert) * DS_MAX_VERTS, Access::CpuWrite);
     d.post[i] = dev.alloc(sizeof(GpuPost), Access::CpuWrite);
     d.out[i] = dev.alloc(sizeof(u32) * d.width * d.height, Access::CpuRead);
-    if (!d.polys[i] || !d.verts[i] || !d.post[i] || !d.out[i]) return fail("buffer allocation");
+    if (!d.polys[i] || !d.verts[i] || !d.post[i] || !d.out[i]) {
+      return fail("buffer allocation");
+    }
   }
   {
     // The texture atlas: device-local, optimal tiling, sampled by texelFetch.
@@ -358,38 +546,50 @@ std::unique_ptr<Lean> Lean::create(Device& dev, bool msaa, std::string* why, u32
     ii.usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
     ii.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
     ii.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-    if (a.vkCreateImage(vk->dev, &ii, nullptr, &d.atlas.img) != VK_SUCCESS) return fail("texture atlas");
+    if (a.vkCreateImage(vk->dev, &ii, nullptr, &d.atlas.img) != VK_SUCCESS) {
+      return fail("texture atlas");
+    }
     VkMemoryRequirements mr{};
     a.vkGetImageMemoryRequirements(vk->dev, d.atlas.img, &mr);
     VkPhysicalDeviceMemoryProperties amp{};
     a.vkGetPhysicalDeviceMemoryProperties(vk->phys, &amp);
     u32 type = ~0u;
-    for (u32 t = 0; t < amp.memoryTypeCount && type == ~0u; ++t)
-      if ((mr.memoryTypeBits & (1u << t)) && (amp.memoryTypes[t].propertyFlags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT))
+    for (u32 t = 0; t < amp.memoryTypeCount && type == ~0u; ++t) {
+      if ((mr.memoryTypeBits & (1u << t)) && (amp.memoryTypes[t].propertyFlags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT)) {
         type = t;
-    for (u32 t = 0; t < amp.memoryTypeCount && type == ~0u; ++t)
-      if (mr.memoryTypeBits & (1u << t)) type = t;
+      }
+    }
+    for (u32 t = 0; t < amp.memoryTypeCount && type == ~0u; ++t) {
+      if (mr.memoryTypeBits & (1u << t)) {
+        type = t;
+      }
+    }
     VkMemoryAllocateInfo ai{};
     ai.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
     ai.allocationSize = mr.size;
     ai.memoryTypeIndex = type;
     if (type == ~0u || a.vkAllocateMemory(vk->dev, &ai, nullptr, &d.atlas.mem) != VK_SUCCESS ||
-        a.vkBindImageMemory(vk->dev, d.atlas.img, d.atlas.mem, 0) != VK_SUCCESS)
+        a.vkBindImageMemory(vk->dev, d.atlas.img, d.atlas.mem, 0) != VK_SUCCESS) {
       return fail("texture atlas memory");
+    }
     VkImageViewCreateInfo vi{};
     vi.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
     vi.image = d.atlas.img;
     vi.viewType = VK_IMAGE_VIEW_TYPE_2D;
     vi.format = VK_FORMAT_R8G8B8A8_UINT;
     vi.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
-    if (a.vkCreateImageView(vk->dev, &vi, nullptr, &d.atlas.view) != VK_SUCCESS) return fail("texture atlas view");
+    if (a.vkCreateImageView(vk->dev, &vi, nullptr, &d.atlas.view) != VK_SUCCESS) {
+      return fail("texture atlas view");
+    }
     VkSamplerCreateInfo si{};
     si.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;
     si.magFilter = si.minFilter = VK_FILTER_NEAREST;
     si.mipmapMode = VK_SAMPLER_MIPMAP_MODE_NEAREST;
     si.addressModeU = si.addressModeV = si.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
     si.maxLod = 0.f;
-    if (a.vkCreateSampler(vk->dev, &si, nullptr, &d.atlas_sampler) != VK_SUCCESS) return fail("texture atlas sampler");
+    if (a.vkCreateSampler(vk->dev, &si, nullptr, &d.atlas_sampler) != VK_SUCCESS) {
+      return fail("texture atlas sampler");
+    }
   }
 
   // Shaders.
@@ -413,8 +613,9 @@ std::unique_ptr<Lean> Lean::create(Device& dev, bool msaa, std::string* why, u32
       !shader(shader_lean_frag_early_d(), &d.mod_frag_early_d) ||
       !shader(shader_lean_frag_opq_d(), &d.mod_frag_opq_d) ||
       !shader(shader_lean_frag_trans_d(), &d.mod_frag_trans_d) ||
-      !shader(shader_lean_frag_trans_nd_d(), &d.mod_frag_trans_nd_d))
+      !shader(shader_lean_frag_trans_nd_d(), &d.mod_frag_trans_nd_d)) {
     return fail("lean shaders rejected by the driver");
+  }
   d.nostencil = std::getenv("DS_LEAN_NOSTENCIL") && std::atoi(std::getenv("DS_LEAN_NOSTENCIL")) != 0;
   d.halfpx = std::getenv("DS_LEAN_HALFPX") && std::atoi(std::getenv("DS_LEAN_HALFPX")) != 0;
   d.nodiscard = std::getenv("DS_LEAN_NODISCARD") ? static_cast<u32>(std::atoi(std::getenv("DS_LEAN_NODISCARD"))) : 0u;
@@ -433,7 +634,9 @@ std::unique_ptr<Lean> Lean::create(Device& dev, bool msaa, std::string* why, u32
     ci.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
     ci.bindingCount = 5;
     ci.pBindings = b;
-    if (a.vkCreateDescriptorSetLayout(vk->dev, &ci, nullptr, &d.dsl) != VK_SUCCESS) return fail("descriptor layout");
+    if (a.vkCreateDescriptorSetLayout(vk->dev, &ci, nullptr, &d.dsl) != VK_SUCCESS) {
+      return fail("descriptor layout");
+    }
     VkDescriptorSetLayoutBinding ib[3]{};
     for (u32 i = 0; i < 3; ++i) {
       ib[i].binding = i;
@@ -445,8 +648,9 @@ std::unique_ptr<Lean> Lean::create(Device& dev, bool msaa, std::string* why, u32
     ci2.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
     ci2.bindingCount = 3;
     ci2.pBindings = ib;
-    if (a.vkCreateDescriptorSetLayout(vk->dev, &ci2, nullptr, &d.dsl_in) != VK_SUCCESS)
+    if (a.vkCreateDescriptorSetLayout(vk->dev, &ci2, nullptr, &d.dsl_in) != VK_SUCCESS) {
       return fail("input attachment layout");
+    }
     VkDescriptorSetLayout sets[2] = {d.dsl, d.dsl_in};
     VkPushConstantRange pcr{};
     pcr.stageFlags = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
@@ -457,7 +661,9 @@ std::unique_ptr<Lean> Lean::create(Device& dev, bool msaa, std::string* why, u32
     pli.pSetLayouts = sets;
     pli.pushConstantRangeCount = 1;
     pli.pPushConstantRanges = &pcr;
-    if (a.vkCreatePipelineLayout(vk->dev, &pli, nullptr, &d.layout) != VK_SUCCESS) return fail("pipeline layout");
+    if (a.vkCreatePipelineLayout(vk->dev, &pli, nullptr, &d.layout) != VK_SUCCESS) {
+      return fail("pipeline layout");
+    }
     VkDescriptorPoolSize psz[3] = {{VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 4 * Impl::kSlots},
                                    {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, Impl::kSlots},
                                    {VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT, 3}};
@@ -466,9 +672,13 @@ std::unique_ptr<Lean> Lean::create(Device& dev, bool msaa, std::string* why, u32
     dpi.maxSets = Impl::kSlots + 1;
     dpi.poolSizeCount = 3;
     dpi.pPoolSizes = psz;
-    if (a.vkCreateDescriptorPool(vk->dev, &dpi, nullptr, &d.pool) != VK_SUCCESS) return fail("descriptor pool");
+    if (a.vkCreateDescriptorPool(vk->dev, &dpi, nullptr, &d.pool) != VK_SUCCESS) {
+      return fail("descriptor pool");
+    }
     VkDescriptorSetLayout layouts[Impl::kSlots + 1];
-    for (u32 i = 0; i < Impl::kSlots; ++i) layouts[i] = d.dsl;
+    for (u32 i = 0; i < Impl::kSlots; ++i) {
+      layouts[i] = d.dsl;
+    }
     layouts[Impl::kSlots] = d.dsl_in;
     VkDescriptorSet got[Impl::kSlots + 1];
     VkDescriptorSetAllocateInfo dsa{};
@@ -476,8 +686,12 @@ std::unique_ptr<Lean> Lean::create(Device& dev, bool msaa, std::string* why, u32
     dsa.descriptorPool = d.pool;
     dsa.descriptorSetCount = Impl::kSlots + 1;
     dsa.pSetLayouts = layouts;
-    if (a.vkAllocateDescriptorSets(vk->dev, &dsa, got) != VK_SUCCESS) return fail("descriptor sets");
-    for (u32 i = 0; i < Impl::kSlots; ++i) d.set[i] = got[i];
+    if (a.vkAllocateDescriptorSets(vk->dev, &dsa, got) != VK_SUCCESS) {
+      return fail("descriptor sets");
+    }
+    for (u32 i = 0; i < Impl::kSlots; ++i) {
+      d.set[i] = got[i];
+    }
     d.set_in = got[Impl::kSlots];
     for (u32 sl = 0; sl < Impl::kSlots; ++sl) {
       VkDescriptorBufferInfo bi[5]{};
@@ -521,27 +735,43 @@ std::unique_ptr<Lean> Lean::create(Device& dev, bool msaa, std::string* why, u32
     ii.usage = usage;
     ii.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
     ii.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-    if (a.vkCreateImage(vk->dev, &ii, nullptr, &o.img) != VK_SUCCESS) return false;
+    if (a.vkCreateImage(vk->dev, &ii, nullptr, &o.img) != VK_SUCCESS) {
+      return false;
+    }
     VkMemoryRequirements mr{};
     a.vkGetImageMemoryRequirements(vk->dev, o.img, &mr);
     u32 type = ~0u;
-    if (usage & VK_IMAGE_USAGE_TRANSIENT_ATTACHMENT_BIT)
-      for (u32 t = 0; t < mp.memoryTypeCount && type == ~0u; ++t)
+    if (usage & VK_IMAGE_USAGE_TRANSIENT_ATTACHMENT_BIT) {
+      for (u32 t = 0; t < mp.memoryTypeCount && type == ~0u; ++t) {
         if ((mr.memoryTypeBits & (1u << t)) &&
-            (mp.memoryTypes[t].propertyFlags & VK_MEMORY_PROPERTY_LAZILY_ALLOCATED_BIT))
+            (mp.memoryTypes[t].propertyFlags & VK_MEMORY_PROPERTY_LAZILY_ALLOCATED_BIT)) {
           type = t;
-    for (u32 t = 0; t < mp.memoryTypeCount && type == ~0u; ++t)
-      if ((mr.memoryTypeBits & (1u << t)) && (mp.memoryTypes[t].propertyFlags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT))
+        }
+      }
+    }
+    for (u32 t = 0; t < mp.memoryTypeCount && type == ~0u; ++t) {
+      if ((mr.memoryTypeBits & (1u << t)) && (mp.memoryTypes[t].propertyFlags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT)) {
         type = t;
-    for (u32 t = 0; t < mp.memoryTypeCount && type == ~0u; ++t)
-      if (mr.memoryTypeBits & (1u << t)) type = t;
-    if (type == ~0u) return false;
+      }
+    }
+    for (u32 t = 0; t < mp.memoryTypeCount && type == ~0u; ++t) {
+      if (mr.memoryTypeBits & (1u << t)) {
+        type = t;
+      }
+    }
+    if (type == ~0u) {
+      return false;
+    }
     VkMemoryAllocateInfo ai{};
     ai.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
     ai.allocationSize = mr.size;
     ai.memoryTypeIndex = type;
-    if (a.vkAllocateMemory(vk->dev, &ai, nullptr, &o.mem) != VK_SUCCESS) return false;
-    if (a.vkBindImageMemory(vk->dev, o.img, o.mem, 0) != VK_SUCCESS) return false;
+    if (a.vkAllocateMemory(vk->dev, &ai, nullptr, &o.mem) != VK_SUCCESS) {
+      return false;
+    }
+    if (a.vkBindImageMemory(vk->dev, o.img, o.mem, 0) != VK_SUCCESS) {
+      return false;
+    }
     VkImageViewCreateInfo vi{};
     vi.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
     vi.image = o.img;
@@ -564,12 +794,14 @@ std::unique_ptr<Lean> Lean::create(Device& dev, bool msaa, std::string* why, u32
   const VkImageUsageFlags transient = VK_IMAGE_USAGE_TRANSIENT_ATTACHMENT_BIT;
   if (!make_image(VK_FORMAT_R8G8B8A8_UNORM,
                   VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_INPUT_ATTACHMENT_BIT | transient,
-                  VK_IMAGE_ASPECT_COLOR_BIT, d.col_ms, samples))
+                  VK_IMAGE_ASPECT_COLOR_BIT, d.col_ms, samples)) {
     return fail("MSAA colour attachment");
+  }
   if (!make_image(d.ds_format,
                   VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_INPUT_ATTACHMENT_BIT | transient,
-                  VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT, d.ds_ms, samples))
+                  VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT, d.ds_ms, samples)) {
     return fail("MSAA depth/stencil attachment");
+  }
   {
     VkImageViewCreateInfo vi{};
     vi.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
@@ -577,16 +809,20 @@ std::unique_ptr<Lean> Lean::create(Device& dev, bool msaa, std::string* why, u32
     vi.viewType = VK_IMAGE_VIEW_TYPE_2D;
     vi.format = d.ds_format;
     vi.subresourceRange = {VK_IMAGE_ASPECT_DEPTH_BIT, 0, 1, 0, 1};
-    if (a.vkCreateImageView(vk->dev, &vi, nullptr, &d.ds_depth_view) != VK_SUCCESS) return fail("depth input view");
+    if (a.vkCreateImageView(vk->dev, &vi, nullptr, &d.ds_depth_view) != VK_SUCCESS) {
+      return fail("depth input view");
+    }
   }
   if (!make_image(VK_FORMAT_R8_UNORM,
                   VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_INPUT_ATTACHMENT_BIT | transient,
-                  VK_IMAGE_ASPECT_COLOR_BIT, d.fog_ms, samples))
+                  VK_IMAGE_ASPECT_COLOR_BIT, d.fog_ms, samples)) {
     return fail("MSAA fog attachment");
+  }
   if (!d.store_out &&
       !make_image(VK_FORMAT_R32_UINT, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT,
-                  VK_IMAGE_ASPECT_COLOR_BIT, d.res, VK_SAMPLE_COUNT_1_BIT))
+                  VK_IMAGE_ASPECT_COLOR_BIT, d.res, VK_SAMPLE_COUNT_1_BIT)) {
     return fail("resolve attachment");
+  }
   {
     VkDescriptorImageInfo di[3]{};
     di[0].imageView = d.col_ms.view;
@@ -621,14 +857,21 @@ std::unique_ptr<Lean> Lean::create(Device& dev, bool msaa, std::string* why, u32
     ii.usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
     ii.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
     ii.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-    if (a.vkCreateImage(vk->dev, &ii, nullptr, &l.img) != VK_SUCCESS) return false;
+    if (a.vkCreateImage(vk->dev, &ii, nullptr, &l.img) != VK_SUCCESS) {
+      return false;
+    }
     VkMemoryRequirements mr{};
     a.vkGetImageMemoryRequirements(vk->dev, l.img, &mr);
     const VkMemoryPropertyFlags need = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_CACHED_BIT;
     u32 type = ~0u;
-    for (u32 t = 0; t < mp.memoryTypeCount && type == ~0u; ++t)
-      if ((mr.memoryTypeBits & (1u << t)) && (mp.memoryTypes[t].propertyFlags & need) == need) type = t;
-    if (type == ~0u) return false;
+    for (u32 t = 0; t < mp.memoryTypeCount && type == ~0u; ++t) {
+      if ((mr.memoryTypeBits & (1u << t)) && (mp.memoryTypes[t].propertyFlags & need) == need) {
+        type = t;
+      }
+    }
+    if (type == ~0u) {
+      return false;
+    }
     VkMemoryAllocateInfo ai{};
     ai.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
     ai.allocationSize = mr.size;
@@ -636,20 +879,25 @@ std::unique_ptr<Lean> Lean::create(Device& dev, bool msaa, std::string* why, u32
     void* ptr = nullptr;
     if (a.vkAllocateMemory(vk->dev, &ai, nullptr, &l.mem) != VK_SUCCESS ||
         a.vkBindImageMemory(vk->dev, l.img, l.mem, 0) != VK_SUCCESS ||
-        a.vkMapMemory(vk->dev, l.mem, 0, VK_WHOLE_SIZE, 0, &ptr) != VK_SUCCESS)
+        a.vkMapMemory(vk->dev, l.mem, 0, VK_WHOLE_SIZE, 0, &ptr) != VK_SUCCESS) {
       return false;
+    }
     // The reader takes the record row-major at the internal resolution.
     const VkImageSubresource sub{VK_IMAGE_ASPECT_COLOR_BIT, 0, 0};
     VkSubresourceLayout lay{};
     a.vkGetImageSubresourceLayout(vk->dev, l.img, &sub, &lay);
-    if (lay.offset || lay.rowPitch != VkDeviceSize{d.width} * sizeof(u32)) return false;
+    if (lay.offset || lay.rowPitch != VkDeviceSize{d.width} * sizeof(u32)) {
+      return false;
+    }
     VkImageViewCreateInfo vi{};
     vi.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
     vi.image = l.img;
     vi.viewType = VK_IMAGE_VIEW_TYPE_2D;
     vi.format = ii.format;
     vi.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
-    if (a.vkCreateImageView(vk->dev, &vi, nullptr, &l.view) != VK_SUCCESS) return false;
+    if (a.vkCreateImageView(vk->dev, &vi, nullptr, &l.view) != VK_SUCCESS) {
+      return false;
+    }
     l.map.ptr = ptr;
     l.map.size = mr.size;
     l.map.memory = reinterpret_cast<u64>(l.mem);
@@ -660,7 +908,9 @@ std::unique_ptr<Lean> Lean::create(Device& dev, bool msaa, std::string* why, u32
     a.vkGetPhysicalDeviceFormatProperties(vk->phys, VK_FORMAT_R8G8B8A8_UNORM, &fp);
     d.direct = (fp.linearTilingFeatures & VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BLEND_BIT) != 0;
   }
-  for (u32 i = 0; i < Impl::kSlots && d.direct; ++i) d.direct = make_linear(d.lin[i]);
+  for (u32 i = 0; i < Impl::kSlots && d.direct; ++i) {
+    d.direct = make_linear(d.lin[i]);
+  }
 
   // Render pass: subpass 0 draws into the MS colour + depth/stencil, subpass 1 resolves into the 1x record.
   {
@@ -733,7 +983,9 @@ std::unique_ptr<Lean> Lean::create(Device& dev, bool msaa, std::string* why, u32
     rpi.pSubpasses = sp;
     rpi.dependencyCount = d.store_out ? 1 : 2;
     rpi.pDependencies = dep;
-    if (a.vkCreateRenderPass(vk->dev, &rpi, nullptr, &d.rp) != VK_SUCCESS) return fail("render pass");
+    if (a.vkCreateRenderPass(vk->dev, &rpi, nullptr, &d.rp) != VK_SUCCESS) {
+      return fail("render pass");
+    }
     VkImageView views[4] = {d.col_ms.view, d.ds_ms.view, d.fog_ms.view, d.res.view};
     VkFramebufferCreateInfo fbi{};
     fbi.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
@@ -743,7 +995,9 @@ std::unique_ptr<Lean> Lean::create(Device& dev, bool msaa, std::string* why, u32
     fbi.width = d.width;
     fbi.height = d.height;
     fbi.layers = 1;
-    if (a.vkCreateFramebuffer(vk->dev, &fbi, nullptr, &d.fb) != VK_SUCCESS) return fail("framebuffer");
+    if (a.vkCreateFramebuffer(vk->dev, &fbi, nullptr, &d.fb) != VK_SUCCESS) {
+      return fail("framebuffer");
+    }
     if (d.direct) {
       // Colour into the linear image, kept; depth/stencil as above. One subpass: nothing follows.
       VkAttachmentDescription dat[2] = {at[0], at[1]};
@@ -762,14 +1016,18 @@ std::unique_ptr<Lean> Lean::create(Device& dev, bool msaa, std::string* why, u32
       drp.pAttachments = dat;
       drp.subpassCount = 1;
       drp.pSubpasses = &dsp;
-      if (a.vkCreateRenderPass(vk->dev, &drp, nullptr, &d.rp_d) != VK_SUCCESS) return fail("direct render pass");
+      if (a.vkCreateRenderPass(vk->dev, &drp, nullptr, &d.rp_d) != VK_SUCCESS) {
+        return fail("direct render pass");
+      }
       for (Impl::Linear& l : d.lin) {
         VkImageView dv[2] = {l.view, d.ds_ms.view};
         VkFramebufferCreateInfo dfb = fbi;
         dfb.renderPass = d.rp_d;
         dfb.attachmentCount = 2;
         dfb.pAttachments = dv;
-        if (a.vkCreateFramebuffer(vk->dev, &dfb, nullptr, &l.fb) != VK_SUCCESS) return fail("direct framebuffer");
+        if (a.vkCreateFramebuffer(vk->dev, &dfb, nullptr, &l.fb) != VK_SUCCESS) {
+          return fail("direct framebuffer");
+        }
       }
     }
   }
@@ -939,12 +1197,16 @@ std::unique_ptr<Lean> Lean::create(Device& dev, bool msaa, std::string* why, u32
     return a.vkCreateGraphicsPipelines(vk->dev, VK_NULL_HANDLE, 1, &gpi, nullptr, out) == VK_SUCCESS;
   };
   mark("resources");
-  for (u32 wb = 0; wb < 2; ++wb)
-    for (u32 eq = 0; eq < 2; ++eq)
-      for (u32 k = 0; k < P_COUNT; ++k)
+  for (u32 wb = 0; wb < 2; ++wb) {
+    for (u32 eq = 0; eq < 2; ++eq) {
+      for (u32 k = 0; k < P_COUNT; ++k) {
         if (!pipeline(wb != 0, eq != 0, k, false, &d.pipe[wb][eq][k]) ||
-            (d.direct && !pipeline(wb != 0, eq != 0, k, true, &d.pipe_d[wb][eq][k])))
+            (d.direct && !pipeline(wb != 0, eq != 0, k, true, &d.pipe_d[wb][eq][k]))) {
           return fail("graphics pipeline");
+        }
+      }
+    }
+  }
   mark("pipelines");
   {
     VkPipelineShaderStageCreateInfo st[2]{};
@@ -995,8 +1257,9 @@ std::unique_ptr<Lean> Lean::create(Device& dev, bool msaa, std::string* why, u32
     gpi.layout = d.layout;
     gpi.renderPass = d.rp;
     gpi.subpass = 1;
-    if (a.vkCreateGraphicsPipelines(vk->dev, VK_NULL_HANDLE, 1, &gpi, nullptr, &d.pipe_resolve) != VK_SUCCESS)
+    if (a.vkCreateGraphicsPipelines(vk->dev, VK_NULL_HANDLE, 1, &gpi, nullptr, &d.pipe_resolve) != VK_SUCCESS) {
       return fail("resolve pipeline");
+    }
   }
 
   // Commands, fence, timestamps.
@@ -1005,24 +1268,33 @@ std::unique_ptr<Lean> Lean::create(Device& dev, bool msaa, std::string* why, u32
     cpi.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
     cpi.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
     cpi.queueFamilyIndex = vk->qfam;
-    if (a.vkCreateCommandPool(vk->dev, &cpi, nullptr, &d.cpool) != VK_SUCCESS) return fail("command pool");
+    if (a.vkCreateCommandPool(vk->dev, &cpi, nullptr, &d.cpool) != VK_SUCCESS) {
+      return fail("command pool");
+    }
     VkCommandBufferAllocateInfo cai{};
     cai.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
     cai.commandPool = d.cpool;
     cai.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
     cai.commandBufferCount = Impl::kSlots;
-    if (a.vkAllocateCommandBuffers(vk->dev, &cai, d.cmd) != VK_SUCCESS) return fail("command buffers");
+    if (a.vkAllocateCommandBuffers(vk->dev, &cai, d.cmd) != VK_SUCCESS) {
+      return fail("command buffers");
+    }
     VkFenceCreateInfo fi{};
     fi.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
-    for (u32 i = 0; i < Impl::kSlots; ++i)
-      if (a.vkCreateFence(vk->dev, &fi, nullptr, &d.fence[i]) != VK_SUCCESS) return fail("fence");
+    for (u32 i = 0; i < Impl::kSlots; ++i) {
+      if (a.vkCreateFence(vk->dev, &fi, nullptr, &d.fence[i]) != VK_SUCCESS) {
+        return fail("fence");
+      }
+    }
     d.timing = std::getenv("DS_VK_TIMING") && dev.limits().timestamp_period_ns > 0 && a.vkCreateQueryPool;
     if (d.timing) {
       VkQueryPoolCreateInfo qi{};
       qi.sType = VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO;
       qi.queryType = VK_QUERY_TYPE_TIMESTAMP;
       qi.queryCount = 2 * Impl::kSlots;
-      if (a.vkCreateQueryPool(vk->dev, &qi, nullptr, &d.qpool) != VK_SUCCESS) d.timing = false;
+      if (a.vkCreateQueryPool(vk->dev, &qi, nullptr, &d.qpool) != VK_SUCCESS) {
+        d.timing = false;
+      }
       d.tick_ns = dev.limits().timestamp_period_ns;
     }
   }
@@ -1038,7 +1310,9 @@ bool Lean::submit(u32 npoly, u32 nvert, u32 ntexels, const GpuFrame& fin) {
   Impl& d = *d_;
   const Api& a = *d.api;
   const DeviceInternal* vk = d.vk;
-  if (npoly > DS_MAX_POLYS || nvert > DS_MAX_VERTS || ntexels > kTexelWords) return false;
+  if (npoly > DS_MAX_POLYS || nvert > DS_MAX_VERTS || ntexels > kTexelWords) {
+    return false;
+  }
   const u32 slot = static_cast<u32>(d.gen % Impl::kSlots);
   const double t_in = now_ms();
   // The slot's previous frame must be off the GPU (four back: long done).
@@ -1091,17 +1365,26 @@ bool Lean::submit(u32 npoly, u32 nvert, u32 ntexels, const GpuFrame& fin) {
   {
     u32 next = 1;
     auto want = [&](u32 id) {
-      if (!code[id]) code[id] = static_cast<u8>(next <= 31 ? next++ : (id & 31));
+      if (!code[id]) {
+        code[id] = static_cast<u8>(next <= 31 ? next++ : (id & 31));
+      }
     };
-    for (u32 k = 0; k < npoly; ++k)
-      if (gp[k].flags & (DS_PF_TRANSLUCENT | DS_PF_SHADOW)) want((gp[k].attr >> 24) & 0x3F);
+    for (u32 k = 0; k < npoly; ++k) {
+      if (gp[k].flags & (DS_PF_TRANSLUCENT | DS_PF_SHADOW)) {
+        want((gp[k].attr >> 24) & 0x3F);
+      }
+    }
   }
-  auto code_of = [&](const GpuPoly& p) -> u32 { return code[(p.attr >> 24) & 0x3F]; };
+  auto code_of = [&](const GpuPoly& p) -> u32 {
+    return code[(p.attr >> 24) & 0x3F];
+  };
   // A direct frame unless some pixel may carry fog: the rear plane's bit, if it is drawn at all, or a polygon's.
   bool direct = d.direct;
   if (direct && (f.dispcnt & 128u)) {
     direct = !((f.clear_attr & 0x8000u) && ((f.clear_color >> 24) & 0x1F));
-    for (u32 k = 0; k < npoly && direct; ++k) direct = !(gp[k].attr & 0x8000u);
+    for (u32 k = 0; k < npoly && direct; ++k) {
+      direct = !(gp[k].attr & 0x8000u);
+    }
   }
   if (std::getenv("DS_LEAN_LIST") && std::atoi(std::getenv("DS_LEAN_LIST")) != 0) { // id histogram per kind (debug)
     u32 hist[64][4] = {};
@@ -1113,9 +1396,11 @@ bool Lean::submit(u32 npoly, u32 nvert, u32 ntexels, const GpuFrame& fin) {
       ++hist[id][kind];
     }
     std::fprintf(stderr, "lean ids gen %llu:", (unsigned long long)d.gen);
-    for (u32 id = 0; id < 64; ++id)
-      if (hist[id][0] | hist[id][1] | hist[id][2] | hist[id][3])
+    for (u32 id = 0; id < 64; ++id) {
+      if (hist[id][0] | hist[id][1] | hist[id][2] | hist[id][3]) {
         std::fprintf(stderr, " id%u[o%u t%u s%u m%u]", id, hist[id][0], hist[id][1], hist[id][2], hist[id][3]);
+      }
+    }
     std::fputc('\n', stderr);
   }
 
@@ -1125,7 +1410,9 @@ bool Lean::submit(u32 npoly, u32 nvert, u32 ntexels, const GpuFrame& fin) {
   VkCommandBufferBeginInfo bi{};
   bi.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
   bi.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
-  if (a.vkBeginCommandBuffer(cb, &bi) != VK_SUCCESS) return false;
+  if (a.vkBeginCommandBuffer(cb, &bi) != VK_SUCCESS) {
+    return false;
+  }
   if (d.timing) {
     a.vkCmdResetQueryPool(cb, d.qpool, 2 * slot, 2);
     a.vkCmdWriteTimestamp(cb, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, d.qpool, 2 * slot);
@@ -1178,7 +1465,9 @@ bool Lean::submit(u32 npoly, u32 nvert, u32 ntexels, const GpuFrame& fin) {
     cv[2].color.float32[0] = (f.clear_attr & 0x8000) ? 1.f : 0.f; // the rear plane's fog bit
     if (direct) { // the record itself: alpha as it is, and an undrawn pixel's word is 0
       cv[0].color.float32[3] = static_cast<float>(ca) / 255.f;
-      if (!ca) cv[0].color.float32[0] = cv[0].color.float32[1] = cv[0].color.float32[2] = 0.f;
+      if (!ca) {
+        cv[0].color.float32[0] = cv[0].color.float32[1] = cv[0].color.float32[2] = 0.f;
+      }
     }
   }
   VkRenderPassBeginInfo rbi{};
@@ -1205,12 +1494,16 @@ bool Lean::submit(u32 npoly, u32 nvert, u32 ntexels, const GpuFrame& fin) {
   };
   // 8 fan triangles at most (10 vertices), but the vertex stage runs for each of them whether the polygon has them or
   // not, so a draw asks for what its polygons need: nearly all of them have 3 or 4 vertices.
-  auto fan_vertices = [](u32 nv) -> u32 { return nv <= 4 ? 6 : nv <= 6 ? 12 : 24; };
+  auto fan_vertices = [](u32 nv) -> u32 {
+    return nv <= 4 ? 6 : nv <= 6 ? 12 : 24;
+  };
   auto draw = [&](u32 first, u32 count) {
     for (u32 k = first, end = first + count; k < end;) {
       const u32 v = fan_vertices(d.nverts[k]);
       u32 j = k + 1;
-      while (j < end && fan_vertices(d.nverts[j]) == v) ++j;
+      while (j < end && fan_vertices(d.nverts[j]) == v) {
+        ++j;
+      }
       a.vkCmdDraw(cb, v, j - k, 0, k);
       ++draws;
       k = j;
@@ -1232,7 +1525,9 @@ bool Lean::submit(u32 npoly, u32 nvert, u32 ntexels, const GpuFrame& fin) {
         [&](const GpuPoly& p) -> s32 { // the polygon's nearest vertex depth (W-buffer: smaller w is nearer too)
       const GpuVert* v = gv + p.first_vert;
       s32 zmin = 0x7FFFFFFF;
-      for (u32 k = 0; k < p.nverts; ++k) zmin = std::min(zmin, v[k].z);
+      for (u32 k = 0; k < p.nverts; ++k) {
+        zmin = std::min(zmin, v[k].z);
+      }
       return zmin;
     };
     d.key.clear();
@@ -1250,16 +1545,21 @@ bool Lean::submit(u32 npoly, u32 nvert, u32 ntexels, const GpuFrame& fin) {
       const GpuPoly& p = gp[d.key[k].second];
       out_p[k] = p;
       d.nverts[k] = static_cast<u8>(p.nverts);
-      if (!(p.flags & DS_PF_TEX_ALPHA)) ++n_early;
+      if (!(p.flags & DS_PF_TEX_ALPHA)) {
+        ++n_early;
+      }
     }
-    auto sorted = [&](u32 k) -> const GpuPoly& { return gp[d.key[k].second]; };
+    auto sorted = [&](u32 k) -> const GpuPoly& {
+      return gp[d.key[k].second];
+    };
     for (u32 k = 0; k < first_ordered;) {
       const u32 c = code_of(sorted(k));
       const bool early = k < n_early, eq = (sorted(k).attr & 0x4000u) != 0;
       u32 j = k + 1;
       while (j < first_ordered && code_of(sorted(j)) == c && (j < n_early) == early &&
-             ((sorted(j).attr & 0x4000u) != 0) == eq)
+             ((sorted(j).attr & 0x4000u) != 0) == eq) {
         ++j;
+      }
       if (!(skip & (early ? 1u : 2u))) {
         use(pipe_set[wbuf][eq][early ? P_OPAQUE_EARLY : P_OPAQUE]);
         a.vkCmdSetStencilReference(cb, VK_STENCIL_FACE_FRONT_AND_BACK, S_DRAWN | c);
@@ -1269,7 +1569,9 @@ bool Lean::submit(u32 npoly, u32 nvert, u32 ntexels, const GpuFrame& fin) {
     }
   }
   // The tail, in list order: runs of polygons that take the same passes.
-  for (u32 k = first_ordered; k < npoly; ++k) d.nverts[k] = static_cast<u8>(gp[k].nverts);
+  for (u32 k = first_ordered; k < npoly; ++k) {
+    d.nverts[k] = static_cast<u8>(gp[k].nverts);
+  }
   u32 i = first_ordered;
   bool prev_mask = false, any_mask = false;
   while (i < npoly) {
@@ -1285,8 +1587,9 @@ bool Lean::submit(u32 npoly, u32 nvert, u32 ntexels, const GpuFrame& fin) {
       if (((q.attr >> 4) & 3) != mode || ((q.attr >> 24) & 0x3F) != id || ((q.attr & 0x4000u) != 0) != eq ||
           ((q.flags & (DS_PF_SHADOW_MASK | DS_PF_SHADOW | DS_PF_TRANSLUCENT)) !=
            (p.flags & (DS_PF_SHADOW_MASK | DS_PF_SHADOW | DS_PF_TRANSLUCENT))) ||
-          ((q.attr & (1u << 11)) != 0) != dw)
+          ((q.attr & (1u << 11)) != 0) != dw) {
         break;
+      }
       ++j;
     }
     const u32 n = j - i;
@@ -1294,12 +1597,13 @@ bool Lean::submit(u32 npoly, u32 nvert, u32 ntexels, const GpuFrame& fin) {
     static const bool list_trace = std::getenv("DS_LEAN_LIST") && std::atoi(std::getenv("DS_LEAN_LIST")) != 0;
     if (list_trace && (mask || shadow)) {
       s32 zlo = 0x7FFFFFFF, zhi = -1;
-      for (u32 k = i; k < j; ++k)
+      for (u32 k = i; k < j; ++k) {
         for (u32 v = 0; v < gp[k].nverts; ++v) {
           const s32 z = gv[gp[k].first_vert + v].z;
           zlo = std::min(zlo, z);
           zhi = std::max(zhi, z);
         }
+      }
       std::fprintf(stderr, "lean list gen %llu: %s id %u code %u x%u polys %u..%u z %d..%d attr %08x\n",
                    (unsigned long long)d.gen, mask ? "MASK" : "SHADOW", id, c, n, i, j - 1, zlo, zhi, p.attr);
     }
@@ -1345,7 +1649,9 @@ bool Lean::submit(u32 npoly, u32 nvert, u32 ntexels, const GpuFrame& fin) {
       // have none (DS_PF_TEX_NO31) cannot either; decal keeps the polygon's.
       bool may31 = false;
       for (u32 k = i; k < j && !may31; ++k) {
-        if (((gp[k].attr >> 16) & 0x1Fu) != 31u) continue;
+        if (((gp[k].attr >> 16) & 0x1Fu) != 31u) {
+          continue;
+        }
         const bool modulated = (gp[k].flags & DS_PF_TEXTURED) && !((gp[k].attr >> 4) & 1u);
         may31 = !modulated || !(gp[k].flags & DS_PF_TEX_NO31);
       }
@@ -1366,11 +1672,15 @@ bool Lean::submit(u32 npoly, u32 nvert, u32 ntexels, const GpuFrame& fin) {
       bool nd = d.nodiscard == 1;
       if (d.nodiscard == 2 && (!may31 || !eq)) {
         nd = true;
-        for (u32 k = i; k < j && nd; ++k) nd = (gp[k].flags & DS_PF_NO_ATEST) != 0;
+        for (u32 k = i; k < j && nd; ++k) {
+          nd = (gp[k].flags & DS_PF_NO_ATEST) != 0;
+        }
       }
       if (list_trace) { // DS_LEAN_LIST=1: why a translucent run keeps its discard (DS_LEAN_NODISCARD=2)
         u32 atest = 0;
-        for (u32 k = i; k < j; ++k) atest += (gp[k].flags & DS_PF_NO_ATEST) == 0;
+        for (u32 k = i; k < j; ++k) {
+          atest += (gp[k].flags & DS_PF_NO_ATEST) == 0;
+        }
         std::fprintf(stderr,
                      "lean list gen %llu: TRANS id %u code %u x%u may31 %d eq %d dw %d may_fail_atest %u nd %d\n",
                      (unsigned long long)d.gen, id, c, n, int(may31), int(eq), int(dw), atest, int(nd));
@@ -1385,11 +1695,16 @@ bool Lean::submit(u32 npoly, u32 nvert, u32 ntexels, const GpuFrame& fin) {
     }
     prev_mask = mask;
     i = j;
-    if (draws > kMaxDraws) break;
+    if (draws > kMaxDraws) {
+      break;
+    }
   }
-  if (npoly > first_ordered)
+  if (npoly > first_ordered) {
     std::memcpy(out_p + first_ordered, gp + first_ordered, sizeof(GpuPoly) * (npoly - first_ordered));
-  if (npoly) d.dev->flush(d.polys[slot], 0, sizeof(GpuPoly) * npoly);
+  }
+  if (npoly) {
+    d.dev->flush(d.polys[slot], 0, sizeof(GpuPoly) * npoly);
+  }
   if (!direct) {
     a.vkCmdNextSubpass(cb, VK_SUBPASS_CONTENTS_INLINE);
     a.vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, d.pipe_resolve);
@@ -1426,8 +1741,12 @@ bool Lean::submit(u32 npoly, u32 nvert, u32 ntexels, const GpuFrame& fin) {
     a.vkCmdPipelineBarrier(cb, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_HOST_BIT, 0, 1, &mb, 0, nullptr, 0,
                            nullptr);
   }
-  if (d.timing) a.vkCmdWriteTimestamp(cb, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, d.qpool, 2 * slot + 1);
-  if (a.vkEndCommandBuffer(cb) != VK_SUCCESS) return false;
+  if (d.timing) {
+    a.vkCmdWriteTimestamp(cb, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, d.qpool, 2 * slot + 1);
+  }
+  if (a.vkEndCommandBuffer(cb) != VK_SUCCESS) {
+    return false;
+  }
   const double t_q = now_ms();
   VkSubmitInfo si{};
   si.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
@@ -1435,10 +1754,14 @@ bool Lean::submit(u32 npoly, u32 nvert, u32 ntexels, const GpuFrame& fin) {
   si.pCommandBuffers = &cb;
   a.vkResetFences(vk->dev, 1, &d.fence[slot]);
   if (vk->queue2) {
-    if (a.vkQueueSubmit(vk->queue2, 1, &si, d.fence[slot]) != VK_SUCCESS) return false; // only this thread submits here
+    if (a.vkQueueSubmit(vk->queue2, 1, &si, d.fence[slot]) != VK_SUCCESS) {
+      return false; // only this thread submits here
+    }
   } else {
     std::lock_guard<std::mutex> lk(d.dev->queue_mutex());
-    if (a.vkQueueSubmit(vk->queue, 1, &si, d.fence[slot]) != VK_SUCCESS) return false;
+    if (a.vkQueueSubmit(vk->queue, 1, &si, d.fence[slot]) != VK_SUCCESS) {
+      return false;
+    }
   }
   std::lock_guard<std::mutex> lk(d.m);
   d.st.record_ms += t_q - t_rec;
@@ -1450,10 +1773,11 @@ bool Lean::submit(u32 npoly, u32 nvert, u32 ntexels, const GpuFrame& fin) {
   d.fence_live[slot] = true;
   d.submit_at[slot] = t_in;
   static const bool early_log = std::getenv("DS_HIRES_DEBUG") != nullptr;
-  if (early_log && d.gen < 4)
+  if (early_log && d.gen < 4) {
     std::fprintf(stderr,
                  "gpu lean: submit %llu (%u polys, %u draws) took %.1f ms (slot wait %.1f, record %.1f, queue %.1f)\n",
                  (unsigned long long)d.gen, npoly, draws, now_ms() - t_in, t_prep - t_in, t_q - t_rec, now_ms() - t_q);
+  }
   d.last_draws = draws;
   ++d.gen;
   return true;
@@ -1464,8 +1788,9 @@ static void finish_slot(Lean::Impl& d, u32 slot) {
   const Api& a = *d.api;
   static const bool early_log = std::getenv("DS_HIRES_DEBUG") != nullptr;
   static u32 finished = 0;
-  if (early_log && finished++ < 4)
+  if (early_log && finished++ < 4) {
     std::fprintf(stderr, "gpu lean: slot %u done %.1f ms after submit\n", slot, now_ms() - d.submit_at[slot]);
+  }
   d.fence_live[slot] = false;
   d.dev->invalidate(d.record(slot), 0, sizeof(u32) * d.width * d.height);
   d.valid[slot] = true;
@@ -1482,9 +1807,13 @@ static void finish_slot(Lean::Impl& d, u32 slot) {
 }
 
 static void wait_locked(Lean::Impl& d) {
-  if (!d.gen) return;
+  if (!d.gen) {
+    return;
+  }
   const u32 slot = static_cast<u32>((d.gen - 1) % Lean::Impl::kSlots);
-  if (!d.fence_live[slot]) return;
+  if (!d.fence_live[slot]) {
+    return;
+  }
   d.api->vkWaitForFences(d.vk->dev, 1, &d.fence[slot], VK_TRUE, ~0ull);
   d.st.lat_ms += now_ms() - d.submit_at[slot];
   ++d.st.lat_n;
@@ -1499,11 +1828,12 @@ void Lean::wait() {
 void Lean::wait_all() {
   Impl& d = *d_;
   std::lock_guard<std::mutex> lk(d.m);
-  for (u32 i = 0; i < Impl::kSlots; ++i)
+  for (u32 i = 0; i < Impl::kSlots; ++i) {
     if (d.fence_live[i]) {
       d.api->vkWaitForFences(d.vk->dev, 1, &d.fence[i], VK_TRUE, ~0ull);
       finish_slot(d, i);
     }
+  }
   d.tex_flushed = 0;
 }
 
@@ -1518,16 +1848,22 @@ const u32* Lean::ready(u64 generation) {
   u32 slot = 0;
   {
     std::lock_guard<std::mutex> lk(d.m);
-    if (!generation || generation > d.gen || d.gen - generation >= Impl::kSlots) return nullptr;
+    if (!generation || generation > d.gen || d.gen - generation >= Impl::kSlots) {
+      return nullptr;
+    }
     slot = static_cast<u32>((generation - 1) % Impl::kSlots);
-    if (!d.fence_live[slot]) return d.valid[slot] ? static_cast<const u32*>(d.record(slot).ptr) : nullptr;
+    if (!d.fence_live[slot]) {
+      return d.valid[slot] ? static_cast<const u32*>(d.record(slot).ptr) : nullptr;
+    }
     fence = d.fence[slot];
   }
   // Wait unlocked: the next frame's submit must not queue behind this read.
   // The slot cannot be reused meanwhile (its submit waits on this fence).
   d.api->vkWaitForFences(d.vk->dev, 1, &fence, VK_TRUE, ~0ull);
   std::lock_guard<std::mutex> lk(d.m);
-  if (d.gen - generation >= Impl::kSlots) return nullptr;
+  if (d.gen - generation >= Impl::kSlots) {
+    return nullptr;
+  }
   if (d.fence_live[slot]) {
     d.st.lat_ms += now_ms() - d.submit_at[slot];
     ++d.st.lat_n;
@@ -1539,7 +1875,9 @@ const u32* Lean::ready(u64 generation) {
 const u32* Lean::newest_ready(bool allow_lag) {
   Impl& d = *d_;
   std::lock_guard<std::mutex> lk(d.m);
-  if (!d.gen) return nullptr;
+  if (!d.gen) {
+    return nullptr;
+  }
   const Api& a = *d.api;
   const u32 newest = static_cast<u32>((d.gen - 1) % Impl::kSlots);
   if (d.asked_gen != d.gen) {
@@ -1547,21 +1885,28 @@ const u32* Lean::newest_ready(bool allow_lag) {
     d.st.gap_ms += now_ms() - d.submit_at[newest];
     ++d.st.gap_n;
   }
-  if (d.fence_live[newest] && a.vkGetFenceStatus(d.vk->dev, d.fence[newest]) == VK_SUCCESS) finish_slot(d, newest);
+  if (d.fence_live[newest] && a.vkGetFenceStatus(d.vk->dev, d.fence[newest]) == VK_SUCCESS) {
+    finish_slot(d, newest);
+  }
   if (!d.fence_live[newest]) {
     ++d.st.newest;
     return static_cast<const u32*>(d.record(newest).ptr);
   }
   if (allow_lag && d.gen >= 2) {
     const u32 prev = static_cast<u32>((d.gen - 2) % Impl::kSlots);
-    if (d.fence_live[prev] && a.vkGetFenceStatus(d.vk->dev, d.fence[prev]) == VK_SUCCESS) finish_slot(d, prev);
+    if (d.fence_live[prev] && a.vkGetFenceStatus(d.vk->dev, d.fence[prev]) == VK_SUCCESS) {
+      finish_slot(d, prev);
+    }
     if (!d.fence_live[prev] && d.valid[prev]) {
       ++d.st.lagged;
       return static_cast<const u32*>(d.record(prev).ptr);
     }
   }
-  if (allow_lag) ++d.st.stalled;
-  else ++d.st.nolag;
+  if (allow_lag) {
+    ++d.st.stalled;
+  } else {
+    ++d.st.nolag;
+  }
   wait_locked(d);
   return static_cast<const u32*>(d.record(newest).ptr);
 }

@@ -9,7 +9,13 @@
 
 namespace melonDS::Platform {
 
-enum LogLevel { Debug, Info, Warn, Error };
+enum LogLevel {
+  Debug,
+  Info,
+  Warn,
+  Error
+};
+
 // Shown only under DS_DSP_LOG=1: these are the HLE's own notes.
 void Log(LogLevel level, const char* fmt, ...) __attribute__((format(printf, 2, 3)));
 

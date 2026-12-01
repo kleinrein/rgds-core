@@ -11,7 +11,9 @@
 
 namespace rgds {
 // Saved RG DS level (0-100) to the RK817 DAC percentage used by runtime/audio.py.
-inline int dac_percent_for_level(int level) { return level <= 0 ? 0 : 30 + int(std::lround(70.0 * (level - 1) / 99)); }
+inline int dac_percent_for_level(int level) {
+    return level <= 0 ? 0 : 30 + int(std::lround(70.0 * (level - 1) / 99));
+}
 
 // Reapply the DAC level without spawning a helper. Opening the first playback
 // sink resets the RK817 DAC, so a reopened menu sink restores it before any
@@ -20,7 +22,9 @@ inline bool write_mixer_percent(int percent, const char* name = "DAC Playback Vo
                                 const char* device = "/dev/snd/controlC0") {
 #ifdef __linux__
     int fd = open(device, O_RDWR | O_CLOEXEC);
-    if (fd < 0) return false;
+    if (fd < 0) {
+        return false;
+    }
     snd_ctl_elem_info info{};
     info.id.iface = SNDRV_CTL_ELEM_IFACE_MIXER;
     std::strncpy(reinterpret_cast<char*>(info.id.name), name, sizeof(info.id.name) - 1);
@@ -31,7 +35,9 @@ inline bool write_mixer_percent(int percent, const char* name = "DAC Playback Vo
         long raw = long(std::ceil(percent * (max - min) * 0.01 + min));
         snd_ctl_elem_value value{};
         value.id = info.id;
-        for (unsigned i = 0; i < info.count; i++) value.value.integer.value[i] = raw;
+        for (unsigned i = 0; i < info.count; i++) {
+            value.value.integer.value[i] = raw;
+        }
         ok = ioctl(fd, SNDRV_CTL_IOCTL_ELEM_WRITE, &value) >= 0;
     }
     close(fd);
@@ -57,7 +63,9 @@ inline bool write_saved_level(int level, const char* route = "/run/rgds/audio-mi
         }
         std::fclose(f);
     }
-    if (std::strcmp(kind, "aw88166") == 0) return true;
+    if (std::strcmp(kind, "aw88166") == 0) {
+        return true;
+    }
     char device[32];
     std::snprintf(device, sizeof device, "/dev/snd/controlC%d", card);
     const int percent = dac_percent_for_level(level);

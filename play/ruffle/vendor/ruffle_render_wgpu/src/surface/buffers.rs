@@ -120,7 +120,8 @@ pub struct DrawOffsets {
 
 impl DrawOffsets {
     pub fn try_merge(&mut self, other: &DrawOffsets) -> bool {
-        if self.vertex_buffer == other.vertex_buffer
+        if merge_draws()
+            && self.vertex_buffer == other.vertex_buffer
             && self.index_buffer == other.index_buffer
             && self.vertices == other.vertices
             && self.indices == other.indices
@@ -319,4 +320,14 @@ impl ChunkBufferBuilder {
         self.vertices
             .copy_to(staging_belt, draw_encoder, &chunk_buffers.vertex_buffer);
     }
+}
+
+/// RG DS: every draw on its own, never consecutive draws of the same mesh merged into one instanced draw. On the
+/// handheld (wgpu's GLES on Panfrost, instances from a non-zero first instance) a merged draw showed only its first
+/// instance: the second of two same glyphs side by side ("skill", "2006", "TOOLTIPS") and any sprite drawn again
+/// right after itself went missing (2026-11-29). Unmerged it is whole and no slower (Swords and Sandals' character
+/// screen 22.3 -> 21.9 ms a frame). `RGDS_FLASH_MERGE=1` merges again (measuring).
+fn merge_draws() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var("RGDS_FLASH_MERGE").as_deref() == Ok("1"))
 }

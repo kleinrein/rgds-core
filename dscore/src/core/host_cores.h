@@ -25,7 +25,13 @@ void name_current_thread(const char* name);
 //   core D: emulation (CPU cores, JIT, scheduler; steals raster bins)
 // Band 2 (and any past it) shares the aux core. Off, or fewer cores: threads migrate
 // freely. DS_PIN="emu=3,band0=1,line=2,aux=0,..." overrides per role.
-enum class ThreadRole { Emu, Band, Line, EngineA, Aux };
+enum class ThreadRole {
+  Emu,
+  Band,
+  Line,
+  EngineA,
+  Aux
+};
 void set_thread_layout(bool on);
 bool thread_layout_on();
 // Latches the calling thread's scheduling policy as the one the video

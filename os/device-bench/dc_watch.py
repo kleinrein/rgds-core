@@ -8,7 +8,8 @@ GPU = "/sys/bus/platform/drivers/panfrost/fde60000.gpu"
 
 def read(path, default=""):
     try:
-        with open(path) as f: return f.read()
+        with open(path) as f:
+            return f.read()
     except OSError:
         return default
 
@@ -30,8 +31,12 @@ def threads(pid):
         s = read(f"/proc/{pid}/task/{t}/stat")
         if not s: continue
         f = s[s.rindex(")") + 2:].split()
-        allowed = next((l.split()[1] for l in read(f"/proc/{pid}/task/{t}/status").splitlines()
-                        if l.startswith("Cpus_allowed_list")), "?")
+        allowed = next(
+            (
+                l.split()[1]
+                for l in read(f"/proc/{pid}/task/{t}/status").splitlines() if l.startswith("Cpus_allowed_list")
+            ), "?"
+        )
         out[t] = (s[s.index("(") + 1:s.rindex(")")], int(f[11]) + int(f[12]), f[36], f[38], allowed)
     return out
 
@@ -74,17 +79,27 @@ while time.monotonic() < end:
     busy = sorted(((v[1] - a.get(k, (0, v[1]))[1]) * 100 / 100 / span, k, v[0]) for k, v in b.items())[::-1][:6]
     print(f"--- {time.strftime('%H:%M:%S')}", flush=True)
     print(" cpu%: " + ", ".join(f"{n}({k}) {c:.0f}" for c, k, n in busy if c >= 1), flush=True)
-    print(" gpu ms/s: " + ", ".join(f"{b.get(k, ('?',))[0]}({k}) {(v - g.get(k, 0)) / 1e6 / span:.0f}"
-                                    for k, v in h.items() if v - g.get(k, 0) > 1e6), flush=True)
+    print(
+        " gpu ms/s: " + ", ".join(
+            f"{b.get(k, ('?',))[0]}({k}) {(v - g.get(k, 0)) / 1e6 / span:.0f}"
+            for k, v in h.items() if v - g.get(k, 0) > 1e6
+        ),
+        flush=True
+    )
     freqs = [read(f"/sys/devices/system/cpu/cpu{i}/cpufreq/scaling_cur_freq").strip() for i in range(4)]
     temps = [read(f"/sys/class/thermal/thermal_zone{i}/temp").strip() for i in range(2)]
-    print(f" cpu MHz {[int(x) // 1000 if x else 0 for x in freqs]} gov {read('/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor').strip()}"
-          f" gpu {read('/sys/class/devfreq/fde60000.gpu/cur_freq').strip()} temps {temps}", flush=True)
+    print(
+        f" cpu MHz {[int(x) // 1000 if x else 0 for x in freqs]} gov {read('/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor').strip()}"
+        f" gpu {read('/sys/class/devfreq/fde60000.gpu/cur_freq').strip()} temps {temps}",
+        flush=True
+    )
     pid = pid or game()
     if pid:
         tb = threads(pid)
         rows = sorted(((v[1] - ta.get(k, (0, v[1]))[1]) / span, k, v) for k, v in tb.items())[::-1][:5]
-        print(" game threads: " + "; ".join(f"{v[0]} {c:.0f}% cpu{v[2]} pol{v[3]} allowed {v[4]}" for c, k, v in rows),
-              flush=True)
+        print(
+            " game threads: " + "; ".join(f"{v[0]} {c:.0f}% cpu{v[2]} pol{v[3]} allowed {v[4]}" for c, k, v in rows),
+            flush=True
+        )
         ta = tb
     a, g, t0 = b, h, t1

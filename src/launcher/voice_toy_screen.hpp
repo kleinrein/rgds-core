@@ -1,4 +1,5 @@
 #pragma once
+#include "launcher/runtime_helper.hpp"
 // The sound toy: record your voice with the microphone, play it back as a chipmunk, a robot, a monster, backwards
 // or with an echo, and draw on the lower screen to bend it. Six sounds are kept; any of them can be the sound the
 // handheld plays when it starts. Like Music and PictoChat it is a level of its own over Home.
@@ -19,10 +20,14 @@ std::vector<int16_t> voice_demo_hello() {
         const bool first = t < .5;
         const double start = first ? .1 : .55, end = first ? .45 : 1.1;
         double envelope = 0;
-        if (t > start && t < end) envelope = std::min({1.0, (t - start) / .04, (end - t) / .08});
+        if (t > start && t < end) {
+            envelope = std::min({1.0, (t - start) / .04, (end - t) / .08});
+        }
         const double pitch = first ? 190 + 20 * (t - start) / (end - start) : 170 - 35 * (t - start) / (end - start);
         phase += pitch / rate;
-        if (phase >= 1) phase -= 1;
+        if (phase >= 1) {
+            phase -= 1;
+        }
         const double source = (phase < .08 ? 1.0 : 0.0) - .08 + .02 * std::sin(i * .37) * envelope;
         // "e" moves towards "o": the formants slide down as the word goes on.
         const double f1 = first ? 520 : 460 - 80 * (t - start), f2 = first ? 1900 : 1100 - 250 * (t - start);
@@ -41,19 +46,27 @@ std::vector<int16_t> voice_demo_hello() {
 
 } // namespace
 
-bool App::sound_toy_available() const { return preferences.sound_toy && !o.game_menu && !probe; }
+bool App::sound_toy_available() const {
+    return preferences.sound_toy && !o.game_menu && !probe;
+}
 
-fs::path App::voice_folder() const { return o.data / "sound-toy"; }
+fs::path App::voice_folder() const {
+    return o.data / "sound-toy";
+}
 
 void App::voice_load() {
-    if (vt.loaded) return;
+    if (vt.loaded) {
+        return;
+    }
     vt.loaded = true;
     const fs::path folder = voice_folder();
     for (int i = 0; i < voice_toy::slots; i++) {
         const std::string name = "slot-" + std::to_string(i + 1);
         int rate = 0;
         auto pcm = voice_toy::read_wav(folder / (name + ".wav"), &rate);
-        if (rate != voice_toy::rate) pcm.clear();
+        if (rate != voice_toy::rate) {
+            pcm.clear();
+        }
         vt.clips[size_t(i)] = std::move(pcm);
         std::ifstream style(folder / (name + ".ini"));
         std::stringstream text;
@@ -64,13 +77,20 @@ void App::voice_load() {
     vt.startup_slot = -1;
     std::ifstream startup(folder / "startup.ini");
     std::string line;
-    while (std::getline(startup, line))
-        if (line.rfind("slot=", 0) == 0) try {
+    while (std::getline(startup, line)) {
+        if (line.rfind("slot=", 0) == 0) {
+            try {
                 const int slot = std::stoi(line.substr(5)) - 1;
-                if (slot >= 0 && slot < voice_toy::slots) vt.startup_slot = slot;
+                if (slot >= 0 && slot < voice_toy::slots) {
+                    vt.startup_slot = slot;
+                }
             } catch (const std::exception&) {}
+        }
+    }
     std::error_code ec;
-    if (!fs::exists(folder / "startup.wav", ec)) vt.startup_slot = -1;
+    if (!fs::exists(folder / "startup.wav", ec)) {
+        vt.startup_slot = -1;
+    }
 }
 
 void App::voice_save_style(int slot) {
@@ -80,21 +100,29 @@ void App::voice_save_style(int slot) {
     std::ofstream(file.string() + ".tmp") << voice_toy::style_text(vt.styles[size_t(slot)]);
     fs::rename(file.string() + ".tmp", file, ec);
     // The startup sound is this slot as it sounds now.
-    if (slot == vt.startup_slot) voice_write_startup();
+    if (slot == vt.startup_slot) {
+        voice_write_startup();
+    }
 }
 
 bool App::voice_write_startup() {
     const int slot = vt.startup_slot;
-    if (slot < 0 || vt.clips[size_t(slot)].empty()) return false;
+    if (slot < 0 || vt.clips[size_t(slot)].empty()) {
+        return false;
+    }
     const auto& style = vt.styles[size_t(slot)];
     auto sound = voice_toy::render_all(vt.clips[size_t(slot)], style.voice, style.bend, voice_toy::rate);
     // At most four seconds, faded out, so a long recording never holds up the start.
     const size_t limit = size_t(voice_toy::rate) * 4, fade = voice_toy::rate / 4;
     if (sound.size() > limit) {
         sound.resize(limit);
-        for (size_t i = 0; i < fade; i++) sound[limit - fade + i] *= 1.f - float(i) / fade;
+        for (size_t i = 0; i < fade; i++) {
+            sound[limit - fade + i] *= 1.f - float(i) / fade;
+        }
     }
-    if (!voice_toy::write_wav(voice_folder() / "startup.wav", sound, voice_toy::rate)) return false;
+    if (!voice_toy::write_wav(voice_folder() / "startup.wav", sound, voice_toy::rate)) {
+        return false;
+    }
     std::error_code ec;
     std::ofstream(voice_folder() / "startup.ini.tmp") << "slot=" << slot + 1 << '\n';
     fs::rename(voice_folder() / "startup.ini.tmp", voice_folder() / "startup.ini", ec);
@@ -102,10 +130,14 @@ bool App::voice_write_startup() {
 }
 
 // Already translated words; shown on the launcher's toast stack (toast_screen.hpp) like every other notice.
-void App::voice_toast(const std::string& text) { toast(text, toast::Severity::Info, false); }
+void App::voice_toast(const std::string& text) {
+    toast(text, toast::Severity::Info, false);
+}
 
 void App::open_voice_toy() {
-    if (vt.open || launching || probe || !sound_toy_available()) return;
+    if (vt.open || launching || probe || !sound_toy_available()) {
+        return;
+    }
     cancel_navigation();
     voice_load();
     vt.open = true;
@@ -116,7 +148,9 @@ void App::open_voice_toy() {
 }
 
 void App::close_voice_toy() {
-    if (!vt.open) return;
+    if (!vt.open) {
+        return;
+    }
     voice_record_stop(true);
     sounds.stop_toy();
     vt.open = false;
@@ -152,7 +186,9 @@ void App::voice_set_voice(int voice) {
     auto& style = vt.styles[size_t(vt.slot)];
     style.voice = voice_toy::Voice(voice);
     const int page = voice / voice_toy::voices_per_page; // the strip follows the voice
-    if (page != vt.page) voice_turn_page(page, page > vt.page ? 1 : -1);
+    if (page != vt.page) {
+        voice_turn_page(page, page > vt.page ? 1 : -1);
+    }
     haptics.play(static_cast<Haptic>(MenuCue::Navigate));
     if (!vt.clips[size_t(vt.slot)].empty()) {
         voice_save_style(vt.slot);
@@ -167,22 +203,32 @@ void App::voice_turn_page(int page, int direction, float from_dx) {
     vt.page = page;
     vt.strip_from = from_dx + float(direction * VoiceToyUi::strip_width);
     vt.strip_at = s.GetTicks();
-    if (!vt.strip_at) vt.strip_at = 1;
+    if (!vt.strip_at) {
+        vt.strip_at = 1;
+    }
     dirty = true;
 }
 
 // Where the shown page sits now: under the finger while it drags, else easing back to rest (ease-out cubic).
 float App::voice_strip_offset(Uint32 now) const {
-    if (vt.touch == VoiceToyUi::Touch::Strip) return vt.strip_dx;
-    if (!vt.strip_at || !preferences.animations) return 0;
+    if (vt.touch == VoiceToyUi::Touch::Strip) {
+        return vt.strip_dx;
+    }
+    if (!vt.strip_at || !preferences.animations) {
+        return 0;
+    }
     const float u = std::clamp(float(now - vt.strip_at) / VoiceToyUi::strip_ms, 0.f, 1.f);
     return vt.strip_from * std::pow(1 - u, 3.f);
 }
 
 void App::voice_set_slot(int slot) {
     slot = (slot + voice_toy::slots) % voice_toy::slots;
-    if (slot == vt.slot) return;
-    if (vt.recording) voice_record_stop(true);
+    if (slot == vt.slot) {
+        return;
+    }
+    if (vt.recording) {
+        voice_record_stop(true);
+    }
     sounds.stop_toy();
     vt.slot = slot;
     vt.page = int(vt.styles[size_t(slot)].voice) / voice_toy::voices_per_page;
@@ -263,7 +309,9 @@ void App::voice_toggle_startup() {
 // ---- recording
 
 void App::voice_record_start() {
-    if (vt.recording) return;
+    if (vt.recording) {
+        return;
+    }
     sounds.stop_toy();
     vt.taking.clear();
     vt.taking.reserve(voice_toy::max_samples);
@@ -283,12 +331,17 @@ void App::voice_record_start() {
             const auto file = voice_toy::read_wav(named, &rate);
             for (size_t i = 0; rate > 0 && i < voice_toy::max_samples; i++) {
                 const size_t at = i * size_t(rate) / voice_toy::rate;
-                if (at >= file.size()) break;
+                if (at >= file.size()) {
+                    break;
+                }
                 vt.demo.push_back(file[at]);
             }
         }
-        if (vt.demo.empty())
-            for (int16_t v : voice_demo_hello()) vt.demo.push_back(v / 32768.f);
+        if (vt.demo.empty()) {
+            for (int16_t v : voice_demo_hello()) {
+                vt.demo.push_back(v / 32768.f);
+            }
+        }
         vt.streaming = true;
         return;
     }
@@ -298,14 +351,20 @@ void App::voice_record_start() {
         toast("Microphone unavailable");
         return;
     }
-    const auto helper = (o.app / "runtime/microphone_test.py").string(), data = o.data.string();
+    auto args = runtime_helper(o.app, "microphone", "microphone_test.py"); // rgds-run, or the script itself
+    args.insert(args.end(), {"--data", o.data.string(), "--record"});
+    std::vector<char*> argv;
+    for (auto& arg : args) {
+        argv.push_back(arg.data());
+    }
+    argv.push_back(nullptr);
     const auto child = fork();
     if (child == 0) {
         setpgid(0, 0);
         ::close(channel[0]);
         dup2(channel[1], STDOUT_FILENO);
         ::close(channel[1]);
-        execlp("python3", "python3", "-B", helper.c_str(), "--data", data.c_str(), "--record", nullptr);
+        execvp(argv[0], argv.data());
         _exit(127);
     }
     ::close(channel[1]);
@@ -324,14 +383,19 @@ void App::voice_record_start() {
 
 // Ends a recording. `keep` makes it this slot's sound (and plays it); otherwise it is thrown away.
 void App::voice_record_stop(bool keep) {
-    if (!vt.recording) return;
+    if (!vt.recording) {
+        return;
+    }
     vt.recording = false;
     if (vt.worker > 0) {
         kill(-vt.worker, SIGTERM);
         kill(vt.worker, SIGTERM);
         for (int i = 0; i < 30 && vt.worker > 0; i++) {
-            if (waitpid(vt.worker, nullptr, WNOHANG) != 0) vt.worker = -1;
-            else usleep(10000);
+            if (waitpid(vt.worker, nullptr, WNOHANG) != 0) {
+                vt.worker = -1;
+            } else {
+                usleep(10000);
+            }
         }
         if (vt.worker > 0) {
             kill(vt.worker, SIGKILL);
@@ -362,21 +426,27 @@ void App::voice_record_stop(bool keep) {
     vt.outlines[size_t(slot)] = voice_toy::peaks(vt.clips[size_t(slot)], 96);
     vt.styles[size_t(slot)].bend.fill(0); // a new word starts unbent; the voice stays as chosen
     if (!voice_toy::write_wav(voice_folder() / ("slot-" + std::to_string(slot + 1) + ".wav"), vt.clips[size_t(slot)],
-                              voice_toy::rate))
+                              voice_toy::rate)) {
         toast("Could not save the sound");
+    }
     voice_save_style(slot);
     voice_play();
 }
 
 void App::voice_poll_record(Uint32 now) {
-    if (!vt.recording) return;
+    if (!vt.recording) {
+        return;
+    }
     if (o.preview) {
         // The stand-in arrives as fast as a microphone would deliver it, then a quarter second of room, then it stops.
         const size_t end = std::min(voice_toy::max_samples, vt.demo.size() + voice_toy::rate / 4),
                      due = std::min(end, size_t(now - vt.record_at) * voice_toy::rate / 1000);
-        while (vt.taking.size() < due)
+        while (vt.taking.size() < due) {
             vt.taking.push_back(vt.taking.size() < vt.demo.size() ? int16_t(vt.demo[vt.taking.size()] * 32767.f) : 0);
-        if (vt.taking.size() >= end) voice_record_stop(true);
+        }
+        if (vt.taking.size() >= end) {
+            voice_record_stop(true);
+        }
         return;
     }
     if (vt.pipe >= 0) {
@@ -388,7 +458,9 @@ void App::voice_poll_record(Uint32 now) {
                 vt.line += chunk;
                 const size_t newline = vt.line.find('\n');
                 if (newline == std::string::npos) {
-                    if (vt.line.size() > 64) vt.line.clear();
+                    if (vt.line.size() > 64) {
+                        vt.line.clear();
+                    }
                     continue;
                 }
                 const std::string first = vt.line.substr(0, newline);
@@ -406,15 +478,19 @@ void App::voice_poll_record(Uint32 now) {
             }
             chunk = vt.odd + chunk;
             const size_t whole = chunk.size() / 2 * 2;
-            for (size_t i = 0; i < whole && vt.taking.size() < voice_toy::max_samples; i += 2)
+            for (size_t i = 0; i < whole && vt.taking.size() < voice_toy::max_samples; i += 2) {
                 vt.taking.push_back(int16_t(uint16_t(uint8_t(chunk[i])) | uint16_t(uint8_t(chunk[i + 1])) << 8));
+            }
             vt.odd = chunk.substr(whole);
         }
     }
     const bool ended = vt.worker > 0 && waitpid(vt.worker, nullptr, WNOHANG) != 0;
-    if (ended) vt.worker = -1;
-    if (vt.taking.size() >= voice_toy::max_samples || (ended && vt.streaming)) voice_record_stop(true);
-    else if (ended || (!vt.streaming && now - vt.record_at > 4000)) {
+    if (ended) {
+        vt.worker = -1;
+    }
+    if (vt.taking.size() >= voice_toy::max_samples || (ended && vt.streaming)) {
+        voice_record_stop(true);
+    } else if (ended || (!vt.streaming && now - vt.record_at > 4000)) {
         voice_record_stop(false);
         toast("Microphone unavailable");
         emit_sound(MenuCue::Error);
@@ -439,7 +515,9 @@ bool App::voice_tick(Uint32 now) {
         }
     }
     if (!vt.open) {
-        if (vt.recording) voice_record_stop(false);
+        if (vt.recording) {
+            voice_record_stop(false);
+        }
         return false;
     }
     if (!sound_toy_available()) {
@@ -457,8 +535,12 @@ bool App::voice_tick(Uint32 now) {
         dirty = true;
     }
     const bool sliding = vt.strip_at && now - vt.strip_at < Uint32(VoiceToyUi::strip_ms) && preferences.animations;
-    if (vt.strip_at && !sliding) vt.strip_at = 0;
-    if (sliding) dirty = true;
+    if (vt.strip_at && !sliding) {
+        vt.strip_at = 0;
+    }
+    if (sliding) {
+        dirty = true;
+    }
     const bool moving = vt.recording || playing || sliding || vt.touch == VoiceToyUi::Touch::Strip;
     // About 30 frames a second is plenty for a playhead, a level and a talking face.
     if (moving && now - vt.drawn_at >= 33) {
@@ -483,9 +565,13 @@ void App::voice_face(SDL_Renderer* r, int voice, int cx, int cy, int size, float
         if (vt.faces.size() >= 96) {
             for (auto at = vt.faces.begin(); at != vt.faces.end();) {
                 if (std::get<3>(at->first) > 0 || vt.faces.size() >= 140) {
-                    if (at->second) s.DestroyTexture(at->second);
+                    if (at->second) {
+                        s.DestroyTexture(at->second);
+                    }
                     at = vt.faces.erase(at);
-                } else ++at;
+                } else {
+                    ++at;
+                }
             }
         }
         // painted at the panel pixels it covers (1.6 times on the RG DS Plus), shown at its layout size
@@ -496,10 +582,14 @@ void App::voice_face(SDL_Renderer* r, int voice, int cx, int cy, int size, float
             s.DestroyTexture(texture);
             texture = nullptr;
         }
-        if (texture) s.SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
+        if (texture) {
+            s.SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
+        }
         found = vt.faces.emplace(key, texture).first;
     }
-    if (!found->second) return;
+    if (!found->second) {
+        return;
+    }
     const SDL_Rect to{cx - size / 2, cy - size / 2, size, size};
     s.RenderCopy(r, found->second, nullptr, &to);
 }
@@ -507,7 +597,9 @@ void App::voice_face(SDL_Renderer* r, int voice, int cx, int cy, int size, float
 // A recording drawn as mirrored bars between x and x + w around the line cy.
 void App::voice_outline(SDL_Renderer* r, const std::vector<float>& columns, int x, int cy, int w, int half, Color c,
                         double played) {
-    if (columns.empty() || w <= 0) return;
+    if (columns.empty() || w <= 0) {
+        return;
+    }
     const int count = int(columns.size()), pitch = std::max(2, w / count);
     for (int i = 0; i < count; i++) {
         const int h = std::max(1, int(columns[size_t(i)] * half));
@@ -541,7 +633,9 @@ void App::voice_top(SDL_Renderer* r, int y) {
         // How long there is left: a bar that fills to ten seconds.
         round_rect(r, tx, y + 220, tw - 8, 12, 6, "slot");
         const int filled = int((tw - 8) * std::min(1.0, seconds / voice_toy::max_seconds));
-        if (filled > 0) fill_round(r, tx, y + 220, std::max(12, filled), 12, 6, Color{226, 60, 60});
+        if (filled > 0) {
+            fill_round(r, tx, y + 220, std::max(12, filled), 12, 6, Color{226, 60, 60});
+        }
         label(r, "Press X again to stop.", tx, y + 252, 16, "muted", tw);
     } else if (!have) {
         wrapped(r, "Press Record and say hello!", tx, y + 152, 22, tw, 2);
@@ -579,8 +673,12 @@ void App::voice_top(SDL_Renderer* r, int y) {
             tint_rect(r, x + slot_w / 2 - 10, top + 52, 20, 2, theme.at("line"));
             tint_rect(r, x + slot_w / 2 - 1, top + 43, 2, 20, theme.at("line"));
         }
-        if (vt.startup_slot == i) sparkle(r, x + slot_w - 8, top + 8, 8, theme.at("accent"), 255);
-        if (selected) chat_brackets(r, x, top, slot_w, slot_h, theme.at("accent"), 4);
+        if (vt.startup_slot == i) {
+            sparkle(r, x + slot_w - 8, top + 8, 8, theme.at("accent"), 255);
+        }
+        if (selected) {
+            chat_brackets(r, x, top, slot_w, slot_h, theme.at("accent"), 4);
+        }
     }
     // L and R in the lower corners, as on every screen with shoulders: the sounds either side, round the ends. A, X
     // and Y are on the lower screen's buttons; Start (the startup sound) has none, so it is named between the tabs.
@@ -607,8 +705,12 @@ void App::voice_pad(SDL_Renderer* r, int y) {
     round_rect(r, b.x + 1, b.y + 1, b.w - 2, b.h - 2, card_radius - 1, "panel");
     // Ruled like PictoChat's paper; the middle rule (no bend) a little stronger, an octave up and down at the edges.
     const Color rule = blend(theme.at("panel"), theme.at("line"), 60);
-    for (int line = b.y + 24; line < b.y + b.h - 8; line += 24) tint_rect(r, b.x + 12, line, b.w - 24, 1, rule);
-    for (int x = b.x + 12; x < b.x + b.w - 12; x += 8) tint_rect(r, x, mid, 4, 2, theme.at("line"));
+    for (int line = b.y + 24; line < b.y + b.h - 8; line += 24) {
+        tint_rect(r, b.x + 12, line, b.w - 24, 1, rule);
+    }
+    for (int x = b.x + 12; x < b.x + b.w - 12; x += 8) {
+        tint_rect(r, x, mid, 4, 2, theme.at("line"));
+    }
     const auto& clip = vt.clips[size_t(vt.slot)];
     const auto& style = vt.styles[size_t(vt.slot)];
     if (vt.recording) {
@@ -619,7 +721,9 @@ void App::voice_pad(SDL_Renderer* r, int y) {
             const size_t from = voice_toy::max_samples * size_t(c) / columns,
                          to = std::min(count, voice_toy::max_samples * size_t(c + 1) / columns);
             int top = 0;
-            for (size_t i = from; i < to; i++) top = std::max(top, std::abs(int(vt.taking[i])));
+            for (size_t i = from; i < to; i++) {
+                top = std::max(top, std::abs(int(vt.taking[i])));
+            }
             const int h = std::max(1, top * half / 32768);
             tint_rect(r, b.x + 12 + c * 4, mid - h, 3, h * 2, Color{226, 60, 60});
         }
@@ -641,8 +745,11 @@ void App::voice_pad(SDL_Renderer* r, int y) {
         for (int i = 0; i < voice_toy::bend_points; i++) {
             const int x = b.x + 16 + i * (b.w - 32) / (voice_toy::bend_points - 1),
                       yy = mid - int(std::lround(style.bend[size_t(i)] / voice_toy::bend_octaves * half));
-            if (px >= 0)
-                for (int t = -2; t <= 2; t++) s.RenderDrawLine(r, px, py + t, x, yy + t);
+            if (px >= 0) {
+                for (int t = -2; t <= 2; t++) {
+                    s.RenderDrawLine(r, px, py + t, x, yy + t);
+                }
+            }
             px = x;
             py = yy;
         }
@@ -685,9 +792,13 @@ void App::voice_bottom(SDL_Renderer* r, int y) {
         page = (page + pages) % pages;
         for (int place = 0; place < voice_toy::voices_per_page; place++) {
             const int i = page * voice_toy::voices_per_page + place;
-            if (i >= voice_toy::voice_count) break;
+            if (i >= voice_toy::voice_count) {
+                break;
+            }
             const int x = voice_x(place) + dx, top = y + voices_y;
-            if (x + voice_w < 0 || x >= 640) continue;
+            if (x + voice_w < 0 || x >= 640) {
+                continue;
+            }
             const bool chosen = int(vt.styles[size_t(vt.slot)].voice) == i,
                        pressed = held && !dx && page == vt.page && vt.button == 10 + place;
             raised_pill(r, x, top, voice_w, voice_h, control_radius + 4, theme.at(chosen ? "accent" : "panel"),
@@ -703,11 +814,19 @@ void App::voice_bottom(SDL_Renderer* r, int y) {
     {
         // Clipped to the panel's strip so a page sliding in never draws over the pad or the page dots.
         const SDL_Rect clip{0, y + voices_y - 6, 640, voice_h + 12};
-        if (offset) s.RenderSetClipRect(r, &clip);
+        if (offset) {
+            s.RenderSetClipRect(r, &clip);
+        }
         voice_page(vt.page, offset);
-        if (offset < 0) voice_page(vt.page + 1, offset + VoiceToyUi::strip_width);
-        if (offset > 0) voice_page(vt.page - 1, offset - VoiceToyUi::strip_width);
-        if (offset) s.RenderSetClipRect(r, nullptr);
+        if (offset < 0) {
+            voice_page(vt.page + 1, offset + VoiceToyUi::strip_width);
+        }
+        if (offset > 0) {
+            voice_page(vt.page - 1, offset - VoiceToyUi::strip_width);
+        }
+        if (offset) {
+            s.RenderSetClipRect(r, nullptr);
+        }
     }
     // The pages: an arrow either side of a dot for each, the one shown lit.
     for (int side = 0; side < 2; side++) {
@@ -744,59 +863,104 @@ void App::voice_action(int code) {
     last_activity = s.GetTicks();
     dirty = true;
     switch (code) {
-    case 7: close_voice_toy(); break;
+    case 7:
+        close_voice_toy();
+        break;
     case 3:
-        if (vt.recording) voice_record_stop(true);
-        else close_voice_toy();
+        if (vt.recording) {
+            voice_record_stop(true);
+        } else {
+            close_voice_toy();
+        }
         break;
     case 2:
-        if (vt.recording) voice_record_stop(true);
-        else if (sounds.toy_playing()) sounds.stop_toy();
-        else voice_play();
+        if (vt.recording) {
+            voice_record_stop(true);
+        } else if (sounds.toy_playing()) {
+            sounds.stop_toy();
+        } else {
+            voice_play();
+        }
         break;
     case 11:
-        if (vt.recording) voice_record_stop(true);
-        else voice_record_start();
+        if (vt.recording) {
+            voice_record_stop(true);
+        } else {
+            voice_record_start();
+        }
         break;
-    case 12: voice_clear_bend(); break;
-    case 4: voice_toggle_startup(); break;
+    case 12:
+        voice_clear_bend();
+        break;
+    case 4:
+        voice_toggle_startup();
+        break;
     case 0:
     case 1:
-        if (!vt.recording) voice_set_voice(int(vt.styles[size_t(vt.slot)].voice) + (code == 0 ? -1 : 1));
+        if (!vt.recording) {
+            voice_set_voice(int(vt.styles[size_t(vt.slot)].voice) + (code == 0 ? -1 : 1));
+        }
         break;
     case 8:
     case 9:
     case 13:
-    case 14: voice_set_slot(vt.slot + (code == 8 || code == 13 ? -1 : 1)); break;
-    default: break;
+    case 14:
+        voice_set_slot(vt.slot + (code == 8 || code == 13 ? -1 : 1));
+        break;
+    default:
+        break;
     }
 }
 
 int App::voice_button_at(int x, int y) {
     using namespace voice_layout;
-    if (x < 84 && y < 78) return 0;
-    if (point_in(startup, x, y)) return 1;
-    for (int place = 0; place < voice_toy::voices_per_page; place++)
-        if (vt.page * voice_toy::voices_per_page + place < voice_toy::voice_count && x >= voice_x(place) - 4 &&
-            x < voice_x(place) + voice_w + 4 && y >= voices_y - 4 && y < voices_y + voice_h + 4)
-            return 10 + place;
-    if (y >= page_left.y - 4 && y < page_left.y + page_left.h + 4) {
-        if (x < 320 - 12 * 6 && x >= page_left.x - 20) return 30;
-        if (x >= 320 + 12 * 6 && x < page_right.x + page_right.w + 20) return 31;
+    if (x < 84 && y < 78) {
+        return 0;
     }
-    if (y >= buttons_y - 8)
-        for (int i = 0; i < 3; i++)
-            if (x >= button_x[size_t(i)] && x < button_x[size_t(i)] + button_w) return 20 + i;
+    if (point_in(startup, x, y)) {
+        return 1;
+    }
+    for (int place = 0; place < voice_toy::voices_per_page; place++) {
+        if (vt.page * voice_toy::voices_per_page + place < voice_toy::voice_count && x >= voice_x(place) - 4 &&
+            x < voice_x(place) + voice_w + 4 && y >= voices_y - 4 && y < voices_y + voice_h + 4) {
+            return 10 + place;
+        }
+    }
+    if (y >= page_left.y - 4 && y < page_left.y + page_left.h + 4) {
+        if (x < 320 - 12 * 6 && x >= page_left.x - 20) {
+            return 30;
+        }
+        if (x >= 320 + 12 * 6 && x < page_right.x + page_right.w + 20) {
+            return 31;
+        }
+    }
+    if (y >= buttons_y - 8) {
+        for (int i = 0; i < 3; i++) {
+            if (x >= button_x[size_t(i)] && x < button_x[size_t(i)] + button_w) {
+                return 20 + i;
+            }
+        }
+    }
     return -1;
 }
 
 void App::voice_button(int button) {
     switch (button) {
-    case 0: voice_action(3); break;
-    case 1: voice_toggle_startup(); break;
-    case 20: voice_action(11); break;
-    case 21: voice_action(2); break;
-    case 22: voice_clear_bend(); break;
+    case 0:
+        voice_action(3);
+        break;
+    case 1:
+        voice_toggle_startup();
+        break;
+    case 20:
+        voice_action(11);
+        break;
+    case 21:
+        voice_action(2);
+        break;
+    case 22:
+        voice_clear_bend();
+        break;
     case 30:
     case 31: {
         const int pages = (voice_toy::voice_count + voice_toy::voices_per_page - 1) / voice_toy::voices_per_page;
@@ -806,8 +970,9 @@ void App::voice_button(int button) {
         break;
     }
     default:
-        if (button >= 10 && button < 10 + voice_toy::voices_per_page && !vt.recording)
+        if (button >= 10 && button < 10 + voice_toy::voices_per_page && !vt.recording) {
             voice_set_voice(vt.page * voice_toy::voices_per_page + button - 10);
+        }
         break;
     }
 }
@@ -821,8 +986,11 @@ void App::voice_paint(int x, int y) {
     const float value =
         std::clamp(float(mid - y) / half * voice_toy::bend_octaves, -voice_toy::bend_octaves, voice_toy::bend_octaves);
     auto& bend = vt.styles[size_t(vt.slot)].bend;
-    if (vt.last_column < 0) voice_toy::paint(bend, column, value, column, value);
-    else voice_toy::paint(bend, vt.last_column, vt.last_value, column, value);
+    if (vt.last_column < 0) {
+        voice_toy::paint(bend, column, value, column, value);
+    } else {
+        voice_toy::paint(bend, vt.last_column, vt.last_value, column, value);
+    }
     vt.last_column = column;
     vt.last_value = value;
     vt.painted = true;
@@ -859,17 +1027,23 @@ void App::voice_press(int x, int y) {
         vt.last_column = -1;
         vt.painted = false;
         // Drawing with nothing playing starts the sound, so the bend is heard as it is drawn.
-        if (!sounds.toy_playing()) voice_play();
+        if (!sounds.toy_playing()) {
+            voice_play();
+        }
         voice_paint(x, y);
     }
 }
 
 void App::voice_drag(int x, int y) {
-    if (vt.touch == VoiceToyUi::Touch::Pad) voice_paint(x, y);
+    if (vt.touch == VoiceToyUi::Touch::Pad) {
+        voice_paint(x, y);
+    }
     // A voice pressed and then pulled sideways is a swipe through the pages, not a choice.
     const bool on_voice = vt.touch == VoiceToyUi::Touch::Button && vt.button >= 10 && vt.button < 16;
     if ((on_voice && std::abs(x - vt.strip_x0) > 14) || vt.touch == VoiceToyUi::Touch::Strip) {
-        if (vt.touch != VoiceToyUi::Touch::Strip) vt.strip_at = 0; // the finger catches a slide still running
+        if (vt.touch != VoiceToyUi::Touch::Strip) {
+            vt.strip_at = 0; // the finger catches a slide still running
+        }
         vt.touch = VoiceToyUi::Touch::Strip;
         vt.button = -1;
         vt.strip_dx = float(x - vt.strip_x0);
@@ -883,16 +1057,19 @@ void App::voice_release(int x, int y) {
     vt.touch = VoiceToyUi::Touch::None;
     dirty = true;
     if (touch == VoiceToyUi::Touch::Button) {
-        if (voice_button_at(x, y) == vt.button) voice_button(vt.button);
-    } else if (touch == VoiceToyUi::Touch::Pad && vt.painted) voice_save_style(vt.slot);
-    else if (touch == VoiceToyUi::Touch::Strip) {
+        if (voice_button_at(x, y) == vt.button) {
+            voice_button(vt.button);
+        }
+    } else if (touch == VoiceToyUi::Touch::Pad && vt.painted) {
+        voice_save_style(vt.slot);
+    } else if (touch == VoiceToyUi::Touch::Strip) {
         // Past a third of the strip, or a flick either way, turns the page; anything less springs back.
         const Uint32 now = s.GetTicks();
         const double speed = vt.strip_speed.estimate(now);
         const int pages = (voice_toy::voice_count + voice_toy::voices_per_page - 1) / voice_toy::voices_per_page;
         const float dx = vt.strip_dx;
         const int turn = dx < -VoiceToyUi::strip_width / 3 || (speed < -.35 && dx < -12) ? 1
-                         : dx > VoiceToyUi::strip_width / 3 || (speed > .35 && dx > 12) ? -1
+                         : dx > VoiceToyUi::strip_width / 3 || (speed > .35 && dx > 12)  ? -1
                                                                                          : 0;
         if (turn) {
             voice_turn_page((vt.page + turn + pages) % pages, turn, dx);

@@ -34,6 +34,7 @@ public:
   static constexpr int thumb_w = 256, thumb_h = 384;
   using Save = std::function<bool(std::vector<u8>&)>;
   using Load = std::function<bool(const std::vector<u8>&)>;
+
   struct Info {
     u32 id = 0, parent = 0;
     u64 position = 0;
@@ -41,11 +42,14 @@ public:
   };
 
   RewindRing() = default;
+
   ~RewindRing() {
-    if (taken_)
+    if (taken_) {
       std::fprintf(stderr, "rewind: %llu moments taken, %.2f ms mean, %.2f ms max on the emulation thread\n",
                    static_cast<unsigned long long>(taken_), take_ms_ / static_cast<double>(taken_), take_max_ms_);
+    }
   }
+
   RewindRing(const RewindRing&) = delete;
   RewindRing& operator=(const RewindRing&) = delete;
 
@@ -56,25 +60,39 @@ public:
     budget_ = budget;
     due_ = position_ + step_;
   }
+
   double rate() const { return rate_; }
+
   bool enabled() const { return step_ > 0 && budget_ > 0; }
 
   // After every emulated frame: a moment when one is due.
   // `screen` the top and bottom screens as presented (ARGB8888, w x h each: native or a scaled picture).
   void after_frame(const Save& save, const u32* const screen[2], const int w[2], const int h[2]) {
     ++position_;
-    if (!enabled() || position_ < due_) return;
+    if (!enabled() || position_ < due_) {
+      return;
+    }
     // A refused save (not at a frame boundary) tries again next frame.
-    if (take(save, screen, w, h)) due_ = position_ + step_;
+    if (take(save, screen, w, h)) {
+      due_ = position_ + step_;
+    }
   }
+
   // A moment now (the menu's "now"); the head when it was just taken.
   u32 mark(const Save& save, const u32* const screen[2], const int w[2], const int h[2]) {
-    if (!enabled()) return 0;
-    if (auto it = moments_.find(head_); it != moments_.end() && it->second->info.position == position_) return head_;
+    if (!enabled()) {
+      return 0;
+    }
+    if (auto it = moments_.find(head_); it != moments_.end() && it->second->info.position == position_) {
+      return head_;
+    }
     const u32 id = take(save, screen, w, h);
-    if (id) due_ = position_ + step_;
+    if (id) {
+      due_ = position_ + step_;
+    }
     return id;
   }
+
   bool jump(u32 id, const Load& load, std::string& err) {
     auto it = moments_.find(id);
     if (it == moments_.end()) {
@@ -95,19 +113,25 @@ public:
     due_ = position_ + step_;
     return true;
   }
+
   void protect(u32 id) { protected_ = id; }
 
   // The listing, oldest first (emulation thread only).
   size_t count() const { return moments_.size(); }
+
   bool moment(size_t index, Info& out) const {
-    if (index >= moments_.size()) return false;
+    if (index >= moments_.size()) {
+      return false;
+    }
     auto it = moments_.begin();
     std::advance(it, static_cast<long>(index));
     out = it->second->info;
     out.thumb = it->second->thumb.data();
     return true;
   }
+
   size_t bytes() const { return kept_; }
+
   void settle() {} // nothing runs in the background any more
 
 private:
@@ -116,12 +140,15 @@ private:
     std::vector<u32> thumb;
     std::vector<u8> state;
   };
+
   // What a moment holds in memory (capacity, not size: the budget is real RAM).
   static size_t size_of(const Stored& s) { return s.state.capacity() + s.thumb.capacity() * 4; }
 
   static void make_thumb(const u32* const screen[2], const int w[2], const int h[2], std::vector<u32>& out) {
     out.assign(static_cast<size_t>(thumb_w) * thumb_h, 0xFF000000u);
-    if (!screen[0] || !screen[1] || w[0] <= 0 || h[0] <= 0 || w[1] <= 0 || h[1] <= 0) return;
+    if (!screen[0] || !screen[1] || w[0] <= 0 || h[0] <= 0 || w[1] <= 0 || h[1] <= 0) {
+      return;
+    }
     // One sample a pixel (ARGB8888 into bytes R, G, B, X): a plain copy for a native screen, and cheap for a scaled
     // one, since this runs on the emulation thread between two frames.
     const int half = thumb_h / 2;
@@ -163,17 +190,25 @@ private:
   void evict() {
     while (kept_ > budget_ && moments_.size() > 2) {
       auto victim = moments_.end();
-      for (auto it = moments_.begin(); it != moments_.end(); ++it)
+      for (auto it = moments_.begin(); it != moments_.end(); ++it) {
         if (it->first != head_ && it->first != protected_) {
           victim = it; // the oldest: ids count up
           break;
         }
-      if (victim == moments_.end()) return;
+      }
+      if (victim == moments_.end()) {
+        return;
+      }
       const u32 gone = victim->first, parent = victim->second->info.parent;
-      for (auto& [id, s] : moments_)
-        if (s->info.parent == gone) s->info.parent = parent;
+      for (auto& [id, s] : moments_) {
+        if (s->info.parent == gone) {
+          s->info.parent = parent;
+        }
+      }
       kept_ -= size_of(*victim->second);
-      if (victim->second->state.capacity() > spare_.capacity()) spare_.swap(victim->second->state);
+      if (victim->second->state.capacity() > spare_.capacity()) {
+        spare_.swap(victim->second->state);
+      }
       moments_.erase(victim);
     }
   }

@@ -40,12 +40,15 @@ public:
   // nothing changed on the device.
   bool open(int rot, bool vsync);
   void close();
+
   bool vsync() const { return vsync_; }
 
   // The canvas: Display::natural_size in DS pixels before rotation, what
   // layout() and map_point() work in.
   void set_canvas(int w, int h);
+
   int logical_w() const { return canvas_w_; }
+
   int logical_h() const { return canvas_h_; }
 
   // View i's rectangle on the canvas; later views draw over earlier ones.
@@ -55,14 +58,19 @@ public:
   // Hardware chunky: composite = canvas / d (1 = off); every view rect and
   // the canvas must divide by d. Insets stay opaque under a divisor.
   void set_divisor(int d);
+
   int divisor() const { return div_; }
+
   double fit_scale() const; // panel pixels per canvas pixel, independent of the divisor
+
   // Opacity of a view drawn over another (the PiP inset), 0..255; a 1:1 view is always opaque.
   void set_inset_alpha(u8 a) { inset_alpha_ = a; }
+
   // LCD grid as a second DE layer, blended per pixel over the scaled
   // composite at no per-frame cost; redrawn when the layout changes. Set
   // before open(); 0 = no grid.
   void set_grid(u8 alpha) { grid_alpha_ = alpha; }
+
   bool grid() const { return grid_layer_ >= 0 && grid_alpha_ != 0; }
 
   // The grid's layer doubles as a drawing surface for the frontend (pause
@@ -70,14 +78,19 @@ public:
   // spare memory for a second image. Recomposed only when the frontend
   // says it changed. Enable before open().
   void set_overlay(bool on) { overlay_wanted_ = on; }
+
   bool overlay_available() const { return grid_layer_ >= 0 && overlay_wanted_; }
+
   // The surface, in display orientation (panel turned by rot). Cleared to
   // transparent on the first call of a frame. False if there's no overlay.
   bool overlay(u32*& px, int& pitch, int& w, int& h);
-  void overlay_changed(bool any);                     // any=false takes the last overlay back off the panel
+  void overlay_changed(bool any); // any=false takes the last overlay back off the panel
+
   void set_nearest(bool on) { nearest_wanted_ = on; } // see header comment; set before open()
+
   // Display::IntScale (0 off, 1 under, 2 over): snaps the DE fit to whole panel pixels per DS pixel.
   void set_integer_scale(int m) { int_scale_ = m; }
+
   bool nearest() const { return fe_ != nullptr; }
 
   // Draws each view's framebuffer (null skips it) into a free composite and
@@ -92,11 +105,14 @@ private:
     bool shown = false;
     int cell = 1;
   };
+
   struct Dims {
     int w = 0, h = 0;
   }; // a composite's size (the canvas, rotated, over the divisor)
+
   Dims comp_dims() const;
   bool set_layer(u32 addr, Dims d);
+
   // Panel window the composite is fitted into (aspect kept, centred), and
   // the part of the composite shown (all, unless integer overscale crops it).
   struct Fit {
@@ -105,6 +121,7 @@ private:
     int sx = 0, sy = 0;
     unsigned sw = 0, sh = 0;
   };
+
   Fit fit(Dims d) const;
   double snap(double s) const;
   void comp_rect(const ViewRect& r, int& cx, int& cy, int& cw, int& ch) const;
@@ -118,7 +135,9 @@ private:
   void canvas_point(int compx, int compy, int& x, int& y) const; // inverse of draw_view's rotation
   const u32* under_pixel(int x, int y, int index, const u32* const fbs[VIEWS]) const;
   void presenter();
+
   u32 buf_addr(int buf) const { return phys_ + static_cast<u32>(buf * buf_bytes_); }
+
   u32* buf_ptr(int buf) const { return reinterpret_cast<u32*>(map_ + buf * buf_bytes_); }
 
   int disp_ = -1, fb_ = -1, mem_ = -1;

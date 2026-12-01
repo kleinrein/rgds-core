@@ -82,7 +82,9 @@ void Timing::build_refill9(u32 first_page, u32 last_page) {
     const u8 c = cpu9_[p * 8];
     return c == 0xFF ? 1u : c;
   };
-  if (last_page > 0x100000) last_page = 0x100000;
+  if (last_page > 0x100000) {
+    last_page = 0x100000;
+  }
   for (u32 p = first_page; p < last_page; ++p) {
     const u32 x = X(p), xn = p + 1 < 0x100000 ? X(p + 1) : x;
     const u32 r = (x + Y(p)) | ((x + x) << 8) | ((x + xn) << 16) | (x << 24);
@@ -97,22 +99,32 @@ void Timing::build_cost7() {
   // Distinct code-fetch costs the ARM7 region table produces; outside this
   // set keeps the inline model (nc7_index returns -1).
   u32 n = 0;
-  for (u32 i = 0; i < NC7_SLOTS; ++i) nc7_values_[i] = 0xFFFFFFFFu;
+  for (u32 i = 0; i < NC7_SLOTS; ++i) {
+    nc7_values_[i] = 0xFFFFFFFFu;
+  }
   for (u32 p = 0; p < 0x20000 && n < NC7_SLOTS; ++p) {
     const u8* t = &bus7()[p * 4];
     const u32 nc_slots[2] = {0u, 2u}; // numC_nonseq7: n16 (Thumb) or n32 (ARM)
     for (u32 k : nc_slots) {
       bool seen = false;
-      for (u32 i = 0; i < n; ++i)
-        if (nc7_values_[i] == t[k]) seen = true;
-      if (!seen && n < NC7_SLOTS) nc7_values_[n++] = t[k];
+      for (u32 i = 0; i < n; ++i) {
+        if (nc7_values_[i] == t[k]) {
+          seen = true;
+        }
+      }
+      if (!seen && n < NC7_SLOTS) {
+        nc7_values_[n++] = t[k];
+      }
     }
   }
 
   if (std::getenv("DS_DEBUG_TIMING")) {
     std::fprintf(stderr, "[timing] arm7 nc slots:");
-    for (u32 i = 0; i < NC7_SLOTS; ++i)
-      if (nc7_values_[i] != 0xFFFFFFFFu) std::fprintf(stderr, " %u", nc7_values_[i]);
+    for (u32 i = 0; i < NC7_SLOTS; ++i) {
+      if (nc7_values_[i] != 0xFFFFFFFFu) {
+        std::fprintf(stderr, " %u", nc7_values_[i]);
+      }
+    }
     std::fprintf(stderr, "\n");
   }
 
@@ -125,7 +137,9 @@ void Timing::build_cost7() {
 // always agree, so it's evaluated once per change of input and copied
 // otherwise.
 void Timing::build_cost7_range(u32 first_page, u32 last_page) {
-  auto smax = [](s32 a, s32 b) { return a > b ? a : b; };
+  auto smax = [](s32 a, s32 b) {
+    return a > b ? a : b;
+  };
   u8 block[COST7_STRIDE];
   u32 key = 0xFFFFFFFFu; // (nd16, nd32, data_main) of `block`
   for (u32 p = first_page; p < last_page; ++p) {
@@ -134,9 +148,9 @@ void Timing::build_cost7_range(u32 first_page, u32 last_page) {
     const u32 k = t[0] | (t[2] << 8) | (data_main ? 0x10000u : 0u);
     if (k != key) {
       key = k;
-      for (u32 cm = 0; cm < 2; ++cm)
-        for (u32 cdi = 0; cdi < 2; ++cdi)
-          for (u32 ni = 0; ni < NC7_SLOTS; ++ni)
+      for (u32 cm = 0; cm < 2; ++cm) {
+        for (u32 cdi = 0; cdi < 2; ++cdi) {
+          for (u32 ni = 0; ni < NC7_SLOTS; ++ni) {
             for (u32 w = 0; w < 2; ++w) {
               const u32 v = nc7_values_[ni];
               if (v == 0xFFFFFFFFu) {
@@ -147,8 +161,9 @@ void Timing::build_cost7_range(u32 first_page, u32 last_page) {
               const s32 nd = t[w ? 2 : 0]; // singles are never sequential
               s32 cost;
               if (data_main) {
-                if (cm) cost = nd + nc;
-                else {
+                if (cm) {
+                  cost = nd + nc;
+                } else {
                   const s32 ncx = nc + static_cast<s32>(cdi);
                   cost = smax(smax(ncx, nd), nd + ncx - 3);
                 }
@@ -162,6 +177,9 @@ void Timing::build_cost7_range(u32 first_page, u32 last_page) {
               }
               block[cost7_offset(cm, cdi, ni, w)] = static_cast<u8>(cost);
             }
+          }
+        }
+      }
     }
     std::memcpy(&cost7_rw()[p * COST7_STRIDE], block, COST7_STRIDE);
   }
@@ -202,7 +220,9 @@ void Timing::set_region7(u32 start, u32 end, Region r, int bus_width, int nonseq
   // Keep the precomputed cost table in step; a stale entry is a silent
   // timing divergence. A cost not in the nc slots falls back to the inline
   // model (nc7_index returns -1).
-  if (cost7_ready_) build_cost7_range(first, last);
+  if (cost7_ready_) {
+    build_cost7_range(first, last);
+  }
   ++stamp;
 }
 
@@ -212,9 +232,10 @@ void Timing::set_region7(u32 start, u32 end, Region r, int bus_width, int nonseq
 void Timing::update_cpu9(const CpuContext& cpu, u32 start, u32 end, bool notify) {
   prof::add(prof::C_TIMING_UPDATE_CPU9, 1);
   static const bool debug = std::getenv("DS_DEBUG_TIMING") != nullptr; // logs every rebuild
-  if (debug)
+  if (debug) {
     std::fprintf(stderr, "[timing] update_cpu9 %08x-%08x ctl %08x dtcm %08x itcm %08x pu %08x/%08x\n", start, end,
                  cpu.cp15_control, cpu.cp15_dtcm, cpu.cp15_itcm, cpu.pu_data_cacheable, cpu.pu_code_cacheable);
+  }
   // Stores ([5..7]): the ARM946E-S data cache doesn't allocate on write, so a
   // store to a cacheable page that misses goes out at bus speed; only TCMs
   // are free. DSi prices stores as cache hits instead (DSi PictoChat's boot
@@ -273,8 +294,11 @@ void Timing::update_cpu9(const CpuContext& cpu, u32 start, u32 end, bool notify)
   u32 i = first;
   while (i < last) {
     u32 seg_end = last;
-    for (u64 e : {itcm_end, dtcm_lo, dtcm_hi})
-      if (e > i && e < seg_end) seg_end = static_cast<u32>(e);
+    for (u64 e : {itcm_end, dtcm_lo, dtcm_hi}) {
+      if (e > i && e < seg_end) {
+        seg_end = static_cast<u32>(e);
+      }
+    }
     const bool ti = i < itcm_end, td = i >= dtcm_lo && i < dtcm_hi;
     while (i < seg_end) {
       const u8 pu = pu_map_p[i];
@@ -298,7 +322,9 @@ void Timing::update_cpu9(const CpuContext& cpu, u32 start, u32 end, bool notify)
             continue;
           }
         }
-        if (pu_map_p[j] != pu || ((j & 3) == 0 && bus_word(j >> 2) != bw)) break;
+        if (pu_map_p[j] != pu || ((j & 3) == 0 && bus_word(j >> 2) != bw)) {
+          break;
+        }
         ++j;
       }
       for (; i < j; ++i) {
@@ -315,20 +341,25 @@ void Timing::update_cpu9(const CpuContext& cpu, u32 start, u32 end, bool notify)
               std::memcpy(&o, &cpu9_[(i + k) * 8], 8);
               acc |= o ^ W;
             }
-            if (acc) break;
+            if (acc) {
+              break;
+            }
             i += 16;
           }
           continue;
         }
-        if (old_w != W) std::memcpy(slot, &W, 8);
+        if (old_w != W) {
+          std::memcpy(slot, &W, 8);
+        }
         const u8 old_code = static_cast<u8>(old_w), old_data = static_cast<u8>(old_w >> 16);
         // Refill entries written only where a branch cost moved: page i-1's
         // entry [2] needs this page's cost, so each page finishes one
         // iteration late.
         const bool changed = code != old_code;
         if (i > first && (changed || changed_prev)) {
-          if (x_prev == x && y_prev == y) std::memcpy(refill + (i - 1) * 4, &R, 4);
-          else {
+          if (x_prev == x && y_prev == y) {
+            std::memcpy(refill + (i - 1) * 4, &R, 4);
+          } else {
             u8* r = refill + (i - 1) * 4;
             r[0] = static_cast<u8>(x_prev + y_prev);
             r[1] = static_cast<u8>(x_prev + x_prev);
@@ -343,8 +374,11 @@ void Timing::update_cpu9(const CpuContext& cpu, u32 start, u32 end, bool notify)
         const u8 f = static_cast<u8>((changed ? RETIME_CODE : 0) | (data != old_data ? RETIME_DATA : 0));
         if (f && (retime_flags_[i] & f) != f) {
           if (!retime_flags_[i]) {
-            if (retime_list_.size() < RETIME_LIST_MAX) retime_list_.push_back(i);
-            else retime_overflow_ = true;
+            if (retime_list_.size() < RETIME_LIST_MAX) {
+              retime_list_.push_back(i);
+            } else {
+              retime_overflow_ = true;
+            }
           }
           retime_flags_[i] |= f;
         }
@@ -353,14 +387,22 @@ void Timing::update_cpu9(const CpuContext& cpu, u32 start, u32 end, bool notify)
   }
   // Pages at both edges of the range: the last one, and the one before
   // `first` (its entry [2] reads page `first`, which just changed).
-  if (last > first && changed_prev) build_refill9(last - 1, last);
-  if (first) build_refill9(first - 1, first);
+  if (last > first && changed_prev) {
+    build_refill9(last - 1, last);
+  }
+  if (first) {
+    build_refill9(first - 1, first);
+  }
   ++cpu9_version;
-  if (notify) notify_cpu9(cpu);
+  if (notify) {
+    notify_cpu9(cpu);
+  }
 }
 
 void Timing::notify_cpu9(const CpuContext& cpu) {
-  if (cpu.jit_timing_changed) cpu.jit_timing_changed(const_cast<CpuContext&>(cpu));
+  if (cpu.jit_timing_changed) {
+    cpu.jit_timing_changed(const_cast<CpuContext&>(cpu));
+  }
 }
 
 } // namespace ds::mem

@@ -177,14 +177,18 @@ static void KeyExpansion(uint8_t RoundKey[AES_keyExpSize], const uint8_t Key[AES
   }
 }
 
-void AES_init_ctx(struct AES_ctx* ctx, const uint8_t key[AES_KEYLEN]) { KeyExpansion(ctx->RoundKey, key); }
+void AES_init_ctx(struct AES_ctx* ctx, const uint8_t key[AES_KEYLEN]) {
+  KeyExpansion(ctx->RoundKey, key);
+}
 
 void AES_init_ctx_iv(struct AES_ctx* ctx, const uint8_t key[AES_KEYLEN], const uint8_t iv[AES_BLOCKLEN]) {
   KeyExpansion(ctx->RoundKey, key);
   memcpy(ctx->Iv, iv, AES_BLOCKLEN);
 }
 
-void AES_ctx_set_iv(struct AES_ctx* ctx, const uint8_t iv[AES_BLOCKLEN]) { memcpy(ctx->Iv, iv, AES_BLOCKLEN); }
+void AES_ctx_set_iv(struct AES_ctx* ctx, const uint8_t iv[AES_BLOCKLEN]) {
+  memcpy(ctx->Iv, iv, AES_BLOCKLEN);
+}
 
 /* This function adds the round key to state.
  * The round key is added to the state by an XOR function.
@@ -241,7 +245,9 @@ static void ShiftRows(state_t* state) {
   (*state)[1][3] = temp;
 }
 
-static uint8_t xtime(uint8_t x) { return ((x << 1) ^ (((x >> 7) & 1) * 0x1b)); }
+static uint8_t xtime(uint8_t x) {
+  return ((x << 1) ^ (((x >> 7) & 1) * 0x1b));
+}
 
 /* MixColumns function mixes the columns of the state matrix */
 static void MixColumns(state_t* state) {
@@ -371,6 +377,7 @@ static void CipherSw(state_t* state, const uint8_t RoundKey[AES_keyExpSize]) {
 /* Apple silicon always has the instructions (the macOS host build of the headless frontend). */
 #include <sys/sysctl.h>
 #define DSPERATE_AES_TARGET
+
 static int hw_detect(void) {
   int v = 0;
   size_t n = sizeof v;
@@ -380,38 +387,60 @@ static int hw_detect(void) {
 #include <sys/auxv.h>
 #define HWCAP_AES_BIT (1UL << 3)
 #define DSPERATE_AES_TARGET __attribute__((target("+crypto")))
-static int hw_detect(void) { return (getauxval(AT_HWCAP) & HWCAP_AES_BIT) != 0; }
+
+static int hw_detect(void) {
+  return (getauxval(AT_HWCAP) & HWCAP_AES_BIT) != 0;
+}
 #endif
 DSPERATE_AES_TARGET static void CipherHw(state_t* state, const uint8_t* rk) {
   uint8x16_t s = vld1q_u8((const uint8_t*)state);
-  for (int r = 0; r < Nr - 1; ++r) s = vaesmcq_u8(vaeseq_u8(s, vld1q_u8(rk + r * 16)));
+  for (int r = 0; r < Nr - 1; ++r) {
+    s = vaesmcq_u8(vaeseq_u8(s, vld1q_u8(rk + r * 16)));
+  }
   s = veorq_u8(vaeseq_u8(s, vld1q_u8(rk + (Nr - 1) * 16)), vld1q_u8(rk + Nr * 16));
   vst1q_u8((uint8_t*)state, s);
 }
 #elif defined(__x86_64__) && defined(__GNUC__)
 #include <wmmintrin.h>
+
 __attribute__((target("aes,sse2"))) static void CipherHw(state_t* state, const uint8_t* rk) {
   __m128i s = _mm_xor_si128(_mm_loadu_si128((const __m128i*)state), _mm_loadu_si128((const __m128i*)rk));
-  for (int r = 1; r < Nr; ++r) s = _mm_aesenc_si128(s, _mm_loadu_si128((const __m128i*)(rk + r * 16)));
+  for (int r = 1; r < Nr; ++r) {
+    s = _mm_aesenc_si128(s, _mm_loadu_si128((const __m128i*)(rk + r * 16)));
+  }
   s = _mm_aesenclast_si128(s, _mm_loadu_si128((const __m128i*)(rk + Nr * 16)));
   _mm_storeu_si128((__m128i*)state, s);
 }
+
 static int hw_detect(void) {
   __builtin_cpu_init();
   return __builtin_cpu_supports("aes");
 }
 #else
-static void CipherHw(state_t* state, const uint8_t* rk) { CipherSw(state, rk); }
-static int hw_detect(void) { return 0; }
+static void CipherHw(state_t* state, const uint8_t* rk) {
+  CipherSw(state, rk);
+}
+
+static int hw_detect(void) {
+  return 0;
+}
 #endif
 
 static int hw_state = -1; /* -1 not probed yet */
-void AES_force_software(int soft) { hw_state = soft ? 0 : hw_detect(); }
+
+void AES_force_software(int soft) {
+  hw_state = soft ? 0 : hw_detect();
+}
 
 static inline void Cipher(state_t* state, const uint8_t RoundKey[AES_keyExpSize]) {
-  if (hw_state < 0) hw_state = hw_detect();
-  if (hw_state) CipherHw(state, RoundKey);
-  else CipherSw(state, RoundKey);
+  if (hw_state < 0) {
+    hw_state = hw_detect();
+  }
+  if (hw_state) {
+    CipherHw(state, RoundKey);
+  } else {
+    CipherSw(state, RoundKey);
+  }
 }
 
 static void InvCipher(state_t* state, const uint8_t RoundKey[AES_keyExpSize]) {
@@ -492,8 +521,13 @@ void AES_CTR_xcrypt_buffer(struct AES_ctx* ctx, uint8_t* buf, size_t length) {
 void AES_CTR_next_keystream(struct AES_ctx* ctx, uint8_t ks[AES_BLOCKLEN]) {
   memcpy(ks, ctx->Iv, AES_BLOCKLEN);
   Cipher((state_t*)ks, ctx->RoundKey);
-  for (int bi = AES_BLOCKLEN - 1; bi >= 0; --bi)
-    if (++ctx->Iv[bi] != 0) break;
+  for (int bi = AES_BLOCKLEN - 1; bi >= 0; --bi) {
+    if (++ctx->Iv[bi] != 0) {
+      break;
+    }
+  }
 }
 
-void AES_ECB_encrypt(const struct AES_ctx* ctx, uint8_t* buf) { Cipher((state_t*)buf, ctx->RoundKey); }
+void AES_ECB_encrypt(const struct AES_ctx* ctx, uint8_t* buf) {
+  Cipher((state_t*)buf, ctx->RoundKey);
+}

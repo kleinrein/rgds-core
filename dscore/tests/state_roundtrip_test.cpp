@@ -59,14 +59,18 @@ u64 picture(const NDS& nds) {
   u64 h = 1469598103934665603ull;
   for (int s = 0; s < 2; ++s) {
     const u32* fb = nds.gpu.framebuffer(s);
-    for (u32 i = 0; i < 256 * 192; ++i) h = (h ^ (fb[i] & 0xFFFFFFu)) * 1099511628211ull;
+    for (u32 i = 0; i < 256 * 192; ++i) {
+      h = (h ^ (fb[i] & 0xFFFFFFu)) * 1099511628211ull;
+    }
   }
   return h;
 }
 
 void test_round_trip() {
   auto a = machine();
-  for (int i = 0; i < 20; ++i) a->run_frame();
+  for (int i = 0; i < 20; ++i) {
+    a->run_frame();
+  }
   const std::vector<u8> at20 = snapshot(*a);
   std::vector<u64> want;
   for (int i = 0; i < 12; ++i) {
@@ -76,7 +80,9 @@ void test_round_trip() {
   const std::vector<u8> at32 = snapshot(*a);
   // The program draws, and the picture moves (a square slides): the frames are not all one.
   bool moved = false;
-  for (u64 h : want) moved = moved || h != want[0];
+  for (u64 h : want) {
+    moved = moved || h != want[0];
+  }
   CHECK(moved);
 
   // Into the machine that made it (which has run on since), and into a fresh one.
@@ -98,7 +104,9 @@ void test_round_trip() {
 void test_changed_bytes() {
   auto p = machine();
   NDS& nds = *p;
-  for (int i = 0; i < 10; ++i) nds.run_frame();
+  for (int i = 0; i < 10; ++i) {
+    nds.run_frame();
+  }
   const std::vector<u8> good = snapshot(nds);
   u32 seed = 0x9E3779B9u;
   const auto rnd = [&seed] {
@@ -129,38 +137,51 @@ void test_changed_bytes() {
         at = std::min(c + rnd() % 520, bad.size() - 1);
       }
       switch (rnd() % 3) {
-      case 0: bad[at] = static_cast<u8>(rnd()); break;
+      case 0:
+        bad[at] = static_cast<u8>(rnd());
+        break;
       case 1:
         bad[at] = 0xFF;
         if (at + 3 < bad.size()) {
           bad[at + 1] = bad[at + 2] = bad[at + 3] = 0xFF;
         }
         break; // a count or a length gone wild
-      default: bad[at] ^= static_cast<u8>(1u << (rnd() % 8)); break;
+      default:
+        bad[at] ^= static_cast<u8>(1u << (rnd() % 8));
+        break;
       }
     }
     const std::vector<u8> before = snapshot(nds);
     state::Reader r(bad.data(), bad.size());
     std::string err;
-    if (nds.load_state(r, err)) ++taken;
-    else {
+    if (nds.load_state(r, err)) {
+      ++taken;
+    } else {
       ++refused;
       const std::vector<u8> after = snapshot(nds);
       if (after != before) {
         size_t d = 0;
-        while (d < after.size() && d < before.size() && after[d] == before[d]) ++d;
+        while (d < after.size() && d < before.size() && after[d] == before[d]) {
+          ++d;
+        }
         size_t c = 0;
-        for (size_t x : chunks)
-          if (x <= d) c = x;
+        for (size_t x : chunks) {
+          if (x <= d) {
+            c = x;
+          }
+        }
         u32 dn = 0;
-        for (size_t i = 0; i < after.size() && i < before.size(); ++i) dn += after[i] != before[i];
+        for (size_t i = 0; i < after.size() && i < before.size(); ++i) {
+          dn += after[i] != before[i];
+        }
         {
           u32 shown = 0;
-          for (size_t i = 0; i < after.size() && shown < 24; ++i)
+          for (size_t i = 0; i < after.size() && shown < 24; ++i) {
             if (after[i] != before[i]) {
               std::fprintf(stderr, "  +%zu: %02x -> %02x\n", i - c - 8, before[i], after[i]);
               ++shown;
             }
+          }
         }
         std::fprintf(
             stderr,

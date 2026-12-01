@@ -18,15 +18,18 @@ namespace rgds {
 struct TouchPoint {
     int kind, x, y;
 }; // down, move, up, cancel
+
 // Every finger on the panel after the last complete frame, beside the one-finger stream above (which games get).
 struct TouchFinger {
     int id, x, y;
 };
+
 struct TouchDecoder {
     struct Contact {
         int id = -1, x = 0, y = 0;
         bool active = false, x_known = false, y_known = false, tracking_seen = false, frame_x = false, frame_y = false;
     };
+
     int min_x = 0, max_x = 640, min_y = 0, max_y = 480, slot = 0;
     bool type_a = false, uses_slots = false;
     Contact current, single;
@@ -36,10 +39,12 @@ struct TouchDecoder {
          ignore_remaining = false;
     int primary = -1, last_x = 0, last_y = 0;
     std::vector<TouchFinger> fingers;
+
     int coordinate(int value, int minimum, int maximum, int extent) const {
         return std::clamp(int((int64_t(value) - minimum) * extent / std::max<int64_t>(1, int64_t(maximum) - minimum)),
                           0, extent - 1);
     }
+
     std::vector<TouchPoint> cancel() {
         bool was = reported;
         reported = false;
@@ -51,19 +56,27 @@ struct TouchDecoder {
         button_seen = button_down = false;
         return was ? std::vector<TouchPoint>{{3, last_x, last_y}} : std::vector<TouchPoint>{};
     }
+
     void discard_contact() {
         bool active = reported || ignore_remaining;
         cancel();
         ignore_remaining = active;
     }
+
     // A contact already down before the reader opened is not a new gesture:
     // ignore it, including its release, until every contact has lifted.
     void hold_until_release() { ignore_remaining = true; }
+
     void finish_contact() {
-        if (!current.tracking_seen) current.active = button_seen ? button_down : (current.frame_x && current.frame_y);
-        if (contacts.size() < 16 && current.active && current.x_known && current.y_known) contacts.push_back(current);
+        if (!current.tracking_seen) {
+            current.active = button_seen ? button_down : (current.frame_x && current.frame_y);
+        }
+        if (contacts.size() < 16 && current.active && current.x_known && current.y_known) {
+            contacts.push_back(current);
+        }
         current = Contact{};
     }
+
     std::vector<TouchPoint> feed(int type, int code, int value) {
         if (type == 0 && code == 3) {
             auto result = cancel();
@@ -72,7 +85,9 @@ struct TouchDecoder {
             return result;
         }
         if (dropped) {
-            if (type == 0 && code == 0) dropped = false;
+            if (type == 0 && code == 0) {
+                dropped = false;
+            }
             return {};
         }
         if (type == 1 && code == 330) {
@@ -81,7 +96,9 @@ struct TouchDecoder {
             single.active = button_down;
             if (!button_down) {
                 current.active = false;
-                for (auto& contact : slots) contact.active = false;
+                for (auto& contact : slots) {
+                    contact.active = false;
+                }
             }
         } else if (type == 3) {
             if (code == 47) {
@@ -120,23 +137,37 @@ struct TouchDecoder {
             finish_contact();
             return {};
         }
-        if (type != 0 || code != 0) return {};
-        if (type_a && !uses_slots) finish_contact();
+        if (type != 0 || code != 0) {
+            return {};
+        }
+        if (type_a && !uses_slots) {
+            finish_contact();
+        }
         std::vector<std::pair<int, Contact>> active;
         auto add = [&](const Contact& contact, int fallback) {
-            if (contact.active && contact.x_known && contact.y_known && (!button_seen || button_down))
+            if (contact.active && contact.x_known && contact.y_known && (!button_seen || button_down)) {
                 active.emplace_back(contact.id >= 0 ? contact.id : fallback, contact);
+            }
         };
         if (mt_seen) {
             if (uses_slots) {
-                for (size_t i = 0; i < slots.size(); i++) add(slots[i], -int(i) - 2);
+                for (size_t i = 0; i < slots.size(); i++) {
+                    add(slots[i], -int(i) - 2);
+                }
             } else if (type_a) {
-                for (size_t i = 0; i < contacts.size(); i++) add(contacts[i], -int(i) - 2);
-            } else add(current, -2);
-        } else add(single, -1);
+                for (size_t i = 0; i < contacts.size(); i++) {
+                    add(contacts[i], -int(i) - 2);
+                }
+            } else {
+                add(current, -2);
+            }
+        } else {
+            add(single, -1);
+        }
         fingers.clear();
-        for (const auto& [id, contact] : active)
+        for (const auto& [id, contact] : active) {
             fingers.push_back({id, coordinate(contact.x, min_x, max_x, 640), coordinate(contact.y, min_y, max_y, 480)});
+        }
         std::vector<TouchPoint> result;
         if (reported) {
             auto found =
@@ -161,28 +192,39 @@ struct TouchDecoder {
             reported = true;
             result.push_back({0, last_x, last_y});
         }
-        if (active.empty()) ignore_remaining = false;
-        if (type_a) contacts.clear();
-        for (auto& contact : slots) contact.frame_x = contact.frame_y = false;
+        if (active.empty()) {
+            ignore_remaining = false;
+        }
+        if (type_a) {
+            contacts.clear();
+        }
+        for (auto& contact : slots) {
+            contact.frame_x = contact.frame_y = false;
+        }
         current.frame_x = current.frame_y = false;
         return result;
     }
 };
+
 // Linux AArch64 input_event: two 64-bit times followed by type/code/value.
 // The same framing reader permits host replay of actual captured input bytes.
 struct TouchPacket {
     uint64_t micros = 0;
     int type = 0, code = 0, value = 0;
 };
+
 class TouchPackets {
     std::vector<unsigned char> pending;
 
 public:
     static uint64_t number(const unsigned char* p, int bytes) {
         uint64_t value = 0;
-        for (int i = 0; i < bytes; i++) value |= uint64_t(p[i]) << (i * 8);
+        for (int i = 0; i < bytes; i++) {
+            value |= uint64_t(p[i]) << (i * 8);
+        }
         return value;
     }
+
     std::vector<TouchPacket> feed(const unsigned char* bytes, size_t count) {
         pending.insert(pending.end(), bytes, bytes + count);
         std::vector<TouchPacket> result;
@@ -197,6 +239,7 @@ public:
         return result;
     }
 };
+
 class TouchDevice {
     int fd = -1;
     TouchDecoder decoder;
@@ -213,17 +256,23 @@ public:
         close_device();
 #ifdef __linux__
         std::vector<std::string> paths;
-        if (!path.empty()) paths.push_back(path);
-        else {
+        if (!path.empty()) {
+            paths.push_back(path);
+        } else {
             std::error_code error;
-            for (auto& entry : std::filesystem::directory_iterator("/dev/input", error))
-                if (entry.path().filename().string().rfind("event", 0) == 0) paths.push_back(entry.path().string());
+            for (auto& entry : std::filesystem::directory_iterator("/dev/input", error)) {
+                if (entry.path().filename().string().rfind("event", 0) == 0) {
+                    paths.push_back(entry.path().string());
+                }
+            }
             std::sort(paths.begin(), paths.end());
         }
         int best = -1;
         for (const auto& candidate : paths) {
             int next = ::open(candidate.c_str(), O_RDONLY | O_NONBLOCK | O_CLOEXEC);
-            if (next < 0) continue;
+            if (next < 0) {
+                continue;
+            }
             unsigned char abs[16]{}, keys[96]{}, props[8]{};
             char name[256]{};
             ioctl(next, EVIOCGBIT(EV_ABS, sizeof(abs)), abs);
@@ -241,8 +290,9 @@ public:
             int score = direct ? 100 : 0;
             std::string label = name;
             if (label.find("gt9") != std::string::npos || label.find("touch") != std::string::npos ||
-                label.find("Goodix") != std::string::npos)
+                label.find("Goodix") != std::string::npos) {
                 score += 50;
+            }
             if ((!mt && !single) || !touch || (!direct && bit(keys, BTN_TOOL_FINGER)) ||
                 ioctl(next, EVIOCGABS(mt ? ABS_MT_POSITION_X : ABS_X), &x) < 0 ||
                 ioctl(next, EVIOCGABS(mt ? ABS_MT_POSITION_Y : ABS_Y), &y) < 0 || x.maximum <= x.minimum ||
@@ -250,7 +300,9 @@ public:
                 ::close(next);
                 continue;
             }
-            if (fd >= 0) ::close(fd);
+            if (fd >= 0) {
+                ::close(fd);
+            }
             fd = next;
             best = score;
             selected_path = candidate;
@@ -270,10 +322,13 @@ public:
         return false;
 #endif
     }
+
     bool open_replay(const std::string& path) {
         close_device();
         std::ifstream file(path, std::ios::binary);
-        if (!file) return false;
+        if (!file) {
+            return false;
+        }
         std::array<unsigned char, 768> bytes{};
         while (file) {
             file.read(reinterpret_cast<char*>(bytes.data()), bytes.size());
@@ -284,7 +339,9 @@ public:
                 return false;
             }
         }
-        if (replay.empty()) return false;
+        if (replay.empty()) {
+            return false;
+        }
         replay_begin = replay.front().micros;
         replaying = true;
         selected_path = path;
@@ -302,6 +359,7 @@ public:
         }
         return true;
     }
+
     // Exclusive use of the panel (EVIOCGRAB): Weston and other readers stop seeing it.
     bool grab() {
 #ifdef __linux__
@@ -310,8 +368,11 @@ public:
         return false;
 #endif
     }
+
     void close_device() {
-        if (fd >= 0) ::close(fd);
+        if (fd >= 0) {
+            ::close(fd);
+        }
         fd = -1;
         decoder = TouchDecoder{};
         packets = TouchPackets{};
@@ -321,19 +382,29 @@ public:
         initial_down = false;
         selected_path.clear();
     }
+
     ~TouchDevice() { close_device(); }
+
     bool available() const { return fd >= 0 || replaying; }
+
     // Every finger down after the last poll (a pinch); poll() itself still reports one.
     const std::vector<TouchFinger>& fingers() const { return decoder.fingers; }
+
     bool initially_pressed() const { return initial_down; }
+
     const std::string& path() const { return selected_path; }
+
     void discard_until_release() {
         poll();
         decoder.discard_contact();
     }
+
     void hold_initial_contact() {
-        if (initial_down) decoder.hold_until_release();
+        if (initial_down) {
+            decoder.hold_until_release();
+        }
     }
+
     std::vector<TouchPoint> poll(uint64_t elapsed_ms = 0) {
         std::vector<TouchPoint> result;
         auto consume = [&](const TouchPacket& event) {
@@ -341,8 +412,9 @@ public:
             result.insert(result.end(), points.begin(), points.end());
         };
         if (replaying) {
-            while (replay_at < replay.size() && replay[replay_at].micros - replay_begin <= elapsed_ms * 1000)
+            while (replay_at < replay.size() && replay[replay_at].micros - replay_begin <= elapsed_ms * 1000) {
                 consume(replay[replay_at++]);
+            }
             return result;
         }
 #ifdef __linux__
@@ -350,10 +422,14 @@ public:
         while (fd >= 0) {
             ssize_t count = ::read(fd, bytes.data(), bytes.size());
             if (count > 0) {
-                for (auto event : packets.feed(bytes.data(), size_t(count))) consume(event);
-            } else if (count < 0 && errno == EINTR) continue;
-            else if (count < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) break;
-            else {
+                for (auto event : packets.feed(bytes.data(), size_t(count))) {
+                    consume(event);
+                }
+            } else if (count < 0 && errno == EINTR) {
+                continue;
+            } else if (count < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
+                break;
+            } else {
                 auto cancel = decoder.cancel();
                 result.insert(result.end(), cancel.begin(), cancel.end());
                 close_device();

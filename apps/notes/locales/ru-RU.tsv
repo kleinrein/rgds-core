@@ -1,0 +1,31 @@
+# UTF-8 source	translation. One entry per line.
+The last line: R turns to a new page	Последняя строка: R открывает новую страницу
+This page is empty	Эта страница пуста
+New page	Новая страница
+Page deleted	Страница удалена
+Could not export the page	Не удалось экспортировать страницу
+Choose	Выбрать
+Turn page	Листать
+Pages	Страницы
+New line	Новая строка
+Write here with your finger	Пишите здесь пальцем
+Page {0} of {1}	Страница {0} из {1}
+Lined	В линейку
+Dotted	В точку
+Plain	Чистый
+Press again to delete	Нажмите ещё раз, чтобы удалить
+Delete page	Удалить страницу
+Move earlier	Переместить раньше
+Move later	Переместить позже
+Export PNG	Экспорт в PNG
+Export saves the page as a picture in	Экспорт сохраняет страницу как изображение в
+Saved {0} in	{0} сохранён в
+Redo	Повторить
+Tool	Инструмент
+Two fingers move the page	Двумя пальцами — сдвиг страницы
+Ink	Чернила
+Black	Чёрный
+Blue	Синий
+Red	Красный
+Green	Зелёный
+A page could not be read; its file was kept as {0}	Не удалось прочитать страницу; её файл сохранён как {0}

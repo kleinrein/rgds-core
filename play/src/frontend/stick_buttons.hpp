@@ -22,6 +22,7 @@ inline bool system_has_stick(const std::string& system) {
 class StickButtons {
 public:
     void set_targets(const std::array<int, 8>& targets) { targets_ = targets; }
+
     const std::array<int, 8>& targets() const { return targets_; }
 
     // The buttons the sticks press now; axes are left x, y, right x, y with right and down positive (SDL's).
@@ -30,7 +31,9 @@ public:
         uint32_t bits = 0;
         for (int d = 0; d < 8; ++d) {
             held_[d] = rgds::stick_direction_down(along[d], held_[d]);
-            if (held_[d]) bits |= bit(targets_[d]);
+            if (held_[d]) {
+                bits |= bit(targets_[d]);
+            }
         }
         return bits;
     }

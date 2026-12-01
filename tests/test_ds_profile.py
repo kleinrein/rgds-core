@@ -49,6 +49,20 @@ class DsFirmwareUserTests(unittest.TestCase):
             (player / 'ui.ini').write_text('accent=-1\n')
             self.assertEqual(ds_firmware_user(player), {})
 
+    def test_ds_language_follows_profile_then_menu(self):
+        from emulators import ds_game_language
+        with tempfile.TemporaryDirectory() as tmp:
+            player = Path(tmp)
+            self.assertEqual(ds_game_language(player, {}), 1)  # nothing set: English
+            (player / 'ui.ini').write_text('language=en-US\naccent=3\nlanguage=de-DE\n')
+            self.assertEqual(ds_game_language(player, {}), 3)  # the menu's German
+            (player / 'ui.ini').write_text('language=nb-NO\n')
+            self.assertEqual(ds_game_language(player, {}), 1)  # no Norwegian DS: English
+            (player / 'ds.ini').write_text('nickname=Andreas\nlanguage=2\n')
+            self.assertEqual(ds_game_language(player, {}), 2)  # the profile's own pick
+            self.assertEqual(ds_game_language(player, {'language': '5'}), 5)  # a game's own wins
+            self.assertEqual(ds_game_language(player, {'language': ''}), 2)
+
 
 if __name__ == '__main__':
     unittest.main()

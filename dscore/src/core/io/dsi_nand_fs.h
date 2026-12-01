@@ -39,7 +39,9 @@ public:
     u32 size = 0;
     u64 dirent = 0;           // byte offset of the 32-byte entry (0 for the root)
     u16 mdate = 0, mtime = 0; // last modified, FAT encoding
+
     bool dir() const { return attr & 0x10; }
+
     const std::string& display_name() const { return long_name.empty() ? name : long_name; }
   };
 
@@ -50,11 +52,17 @@ public:
 
   // `read`/`write` address the device in bytes from the volume's boot sector, whole sectors only.
   bool open(ReadFn read, WriteFn write, std::string* err = nullptr);
+
   bool valid() const { return bps_ != 0; }
+
   int fat_bits() const { return fat_bits_; }
+
   u32 cluster_bytes() const { return bps_ * spc_; }
+
   u32 free_clusters() const { return free_count_; }
+
   u32 cluster_count() const { return clusters_; }
+
   Entry root() const;
 
   // Writes an empty volume through `write`; layout computed from the size, `fat_bits` must suit
@@ -70,6 +78,7 @@ public:
     u32 serial = 0x12345678;
     bool zeroed = false;
   };
+
   static bool format(const WriteFn& write, const FormatSpec& spec, std::string* err = nullptr);
 
   // Names created on this volume keep their case, getting long-name entries when not 8.3. Off
@@ -106,11 +115,15 @@ public:
     std::string why;
     Entry out;
   };
+
   bool populate(const Entry& dir, std::vector<NewEntry>& items, std::string* err = nullptr);
+
   // Set when unused clusters already read zero (freshly formatted onto a zeroed device): new
   // directory clusters then skip their zero fill.
   void set_fresh(bool on) { fresh_ = on; }
+
   u64 data_offset() const { return data_off_; } // cluster 2's byte offset in the volume
+
   // Deletes a file, or a directory with everything in it; true if already absent.
   bool remove(const std::string& path, std::string* err = nullptr);
 
@@ -123,12 +136,17 @@ private:
   u32 fat_get(u32 c) const;
   void fat_set(u32 c, u32 v);
   void fat_flush();
+
   u32 eoc_min() const { return fat_bits_ == 12 ? 0xFF8 : fat_bits_ == 16 ? 0xFFF8 : 0x0FFFFFF8; }
+
   u32 eoc_mark() const { return fat_bits_ == 12 ? 0xFFF : fat_bits_ == 16 ? 0xFFFF : 0x0FFFFFFF; }
+
   bool alloc_chain(u32 count, u32& first);
   void free_chain(u32 first);
   std::vector<u32> chain(u32 first) const;
+
   u64 cluster_offset(u32 c) const { return data_off_ + static_cast<u64>(c - 2) * bps_ * spc_; }
+
   u32 entry_cluster(const u8* e) const;
   void set_entry_cluster(u8* e, u32 c) const;
   std::vector<u8> dir_bytes(const Entry& dir) const;
@@ -170,15 +188,20 @@ public:
   // be at least kImageBytes long.
   static constexpr u64 kImageBytes = 0xF000000;
   bool format(NandImage& nand, const u8* bios7i, std::string* err = nullptr);
+
   bool valid() const { return main_.valid(); }
 
-  FatVolume& main() { return main_; }          // partition 0: title/, ticket/, shared1/, sys/
-  FatVolume& photo() { return photo_; }        // partition 1: the camera's photos (may be invalid)
+  FatVolume& main() { return main_; } // partition 0: title/, ticket/, shared1/, sys/
+
+  FatVolume& photo() { return photo_; } // partition 1: the camera's photos (may be invalid)
+
   u64 main_base() const { return main_base_; } // each partition's byte offset in the image
+
   u64 photo_base() const { return photo_base_; }
 
   // `data` holds `len` bytes followed by a 0x20-byte MAC + footer area; decrypt fails on a bad MAC.
   bool has_es_key() const { return es_key_ok_; }
+
   void es_encrypt(u8* data, u32 len, const u8 nonce[12]) const;
   bool es_decrypt(u8* data, u32 len) const;
 

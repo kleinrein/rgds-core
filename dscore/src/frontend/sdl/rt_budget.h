@@ -30,7 +30,9 @@ public:
   // Unpaced: drop the calling thread's real-time policy until pacing
   // resumes, then restore it. Logs through `log` when it drops (verbose).
   void set_unpaced(bool on, bool log) {
-    if (on == unpaced_) return;
+    if (on == unpaced_) {
+      return;
+    }
     unpaced_ = on;
 #if defined(__linux__)
     if (on) {
@@ -45,7 +47,9 @@ public:
         policy_ = SCHED_OTHER;
         return;
       }
-      if (log) std::fprintf(stderr, "unpaced: emulation thread SCHED_OTHER until pacing resumes\n");
+      if (log) {
+        std::fprintf(stderr, "unpaced: emulation thread SCHED_OTHER until pacing resumes\n");
+      }
     } else if (policy_ != SCHED_OTHER) {
       pthread_setschedparam(pthread_self(), policy_, &param_);
       policy_ = SCHED_OTHER;
@@ -60,12 +64,18 @@ public:
   // when it is real-time under a finite RLIMIT_RTTIME.
   void nap() const {
 #if defined(__linux__)
-    if (unpaced_) return;
+    if (unpaced_) {
+      return;
+    }
     int pol = 0;
     sched_param sp{};
-    if (pthread_getschedparam(pthread_self(), &pol, &sp) != 0 || (pol != SCHED_RR && pol != SCHED_FIFO)) return;
+    if (pthread_getschedparam(pthread_self(), &pol, &sp) != 0 || (pol != SCHED_RR && pol != SCHED_FIFO)) {
+      return;
+    }
     rlimit rl{};
-    if (getrlimit(RLIMIT_RTTIME, &rl) != 0 || rl.rlim_cur == RLIM_INFINITY) return;
+    if (getrlimit(RLIMIT_RTTIME, &rl) != 0 || rl.rlim_cur == RLIM_INFINITY) {
+      return;
+    }
     timespec ts{0, 20000};
     while (clock_nanosleep(CLOCK_MONOTONIC, 0, &ts, &ts) == EINTR) {}
 #endif
@@ -95,17 +105,25 @@ public:
       return;
     }
     sched_param z{};
-    if (pthread_setschedparam(pthread_self(), SCHED_OTHER, &z) != 0) policy_ = SCHED_OTHER;
+    if (pthread_setschedparam(pthread_self(), SCHED_OTHER, &z) != 0) {
+      policy_ = SCHED_OTHER;
+    }
 #endif
   }
+
   ~OffRealtime() {
 #if defined(__linux__)
-    if (policy_ == SCHED_OTHER) return;
-    if (pthread_setschedparam(pthread_self(), policy_, &param_) != 0) return;
+    if (policy_ == SCHED_OTHER) {
+      return;
+    }
+    if (pthread_setschedparam(pthread_self(), policy_, &param_) != 0) {
+      return;
+    }
     timespec ts{0, 20000};
     while (clock_nanosleep(CLOCK_MONOTONIC, 0, &ts, &ts) == EINTR) {}
 #endif
   }
+
   OffRealtime(const OffRealtime&) = delete;
   OffRealtime& operator=(const OffRealtime&) = delete;
 

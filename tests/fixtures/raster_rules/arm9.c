@@ -55,6 +55,7 @@ typedef unsigned char u8;
 #define PA_DEPTH_WRITE (1u << 11)
 #define PA_DEPTH_EQUAL (1u << 14)
 #define PA_FOG (1u << 15)
+
 static u32 attr(u32 mode, u32 alpha, u32 id, u32 extra) {
     return 0xC0u | (mode << 4) | (alpha << 16) | (id << 24) | extra;
 }
@@ -104,7 +105,10 @@ static void quad(int px0, int py0, int px1, int py1, int z) {
     GX(C_END_VTXS) = 0;
 }
 
-static void colour(u32 r, u32 g, u32 b) { GX(C_COLOR) = r | (g << 5) | (b << 10); }
+static void colour(u32 r, u32 g, u32 b) {
+    GX(C_COLOR) = r | (g << 5) | (b << 10);
+}
+
 static void poly(u32 a, u32 r, u32 g, u32 b, u32 tex, u32 pal) {
     GX(C_POLYGON_ATTR) = a;
     texture(tex, pal);
@@ -127,7 +131,9 @@ static void write_textures(void) {
         }
         buf[i >> 1] = w;
     }
-    for (int i = 0; i < 128; ++i) vram[i] = buf[i];
+    for (int i = 0; i < 128; ++i) {
+        vram[i] = buf[i];
+    }
     /* A5I3 bands: alpha 0, 6, 16, 31 by column block; index 1 (top half) or 2 (bottom). */
     static const u8 band_alpha[4] = {0, 6, 16, 31};
     for (int i = 0; i < 256; i += 2) {
@@ -138,7 +144,9 @@ static void write_textures(void) {
         }
         buf[i >> 1] = w;
     }
-    for (int i = 0; i < 128; ++i) vram[0x80 + i] = buf[i];
+    for (int i = 0; i < 128; ++i) {
+        vram[0x80 + i] = buf[i];
+    }
     /* Direct colour stripes: colour by column block, alpha bit clear on the bottom half. */
     for (int i = 0; i < 256; ++i) {
         int x = i & 15, y = i >> 4;
@@ -313,10 +321,14 @@ void main(void) {
     REG16(0x0400035c) = 0;
     for (int i = 0; i < 8; ++i) { /* fog density ramp 0..124 */
         u32 w = 0;
-        for (int k = 0; k < 4; ++k) w |= (u32)((i * 4 + k) * 4) << (8 * k);
+        for (int k = 0; k < 4; ++k) {
+            w |= (u32)((i * 4 + k) * 4) << (8 * k);
+        }
         REG32(0x04000360 + i * 4) = w;
     }
-    for (int i = 0; i < 32; ++i) REG16(0x04000380 + i * 2) = (u16)(i | ((31 - i) << 5)); /* toon: red up, green down */
+    for (int i = 0; i < 32; ++i) {
+        REG16(0x04000380 + i * 2) = (u16)(i | ((31 - i) << 5)); /* toon: red up, green down */
+    }
     GX(C_VIEWPORT) = 0xbfff0000;
     GX(C_MTX_MODE) = 0;
     GX(C_MTX_IDENTITY) = 0;
@@ -333,7 +345,9 @@ void main(void) {
     for (;;) {
         while (REG16(0x04000006) >= 192) {}
         while (REG16(0x04000006) < 192) {}
-        if (++low == 0) ++high;
+        if (++low == 0) {
+            ++high;
+        }
         clock[4] = low;
         clock[5] = high;
         clock[6] = ~low;

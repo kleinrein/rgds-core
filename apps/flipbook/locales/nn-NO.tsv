@@ -1,0 +1,58 @@
+# UTF-8 source	translation. One entry per line.
+{day} {month} {year}	{day}. {month} {year}
+Flipbook	Flippbok
+That flipbook could not be read	Den flippboka kunne ikkje lesast
+This flipbook is full ({0} frames)	Denne flippboka er full ({0} bilete)
+Frame deleted. B brings it back	Biletet er sletta. B hentar det tilbake
+Nothing to undo	Ingenting å angre
+Export failed: is the card full?	Eksporten mislukkast: er kortet fullt?
+New flipbook: {0}	Ny flippbok: {0}
+Flipbook deleted	Flippboka er sletta
+New frame	Nytt bilete
+Play	Spel av
+Frames	Bilete
+Choose	Vel
+Flipbooks	Flippbøker
+New	Ny
+Frame	Bilete
+of {0}	av {0}
+fps	b/s
+Playing	Vert spela av
+No flipbooks yet	Ingen flippbøker enno
+Name this flipbook	Gi flippboka eit namn
+Frame {0} of {1}	Bilete {0} av {1}
+{0} frame	{0} bilete
+{0} frames	{0} bilete
+Rename flipbook	Gi flippboka nytt namn
+Delete {0}?	Slette {0}?
+Its frames go for good.	Bileta forsvinn for godt.
+Exported GIFs stay.	Eksporterte GIF-ar vert verande.
+New blank frame	Nytt tomt bilete
+Duplicate frame	Dupliser bilete
+Insert before	Set inn framfor
+Clear frame	Tøm bilete
+Delete frame	Slett bilete
+Ghosts: off	Spøkelse: av
+Ghosts: before	Spøkelse: før
+Ghosts: both	Spøkelse: begge
+A copies frame	A kopierer biletet
+A adds blank	A legg til tomt
+Export GIF	Eksporter GIF
+Jan	jan.
+Feb	feb.
+Mar	mar.
+Apr	apr.
+May	mai
+Jun	jun.
+Jul	jul.
+Aug	aug.
+Sep	sep.
+Oct	okt.
+Nov	nov.
+Dec	des.
+Export stopped	Eksport stoppa
+Loop {0}–{1}	Løkke {0}–{1}
+Saved to the Album	Lagra i albumet
+Saving to the Album	Lagrar i albumet
+The only frame stays: clear it instead	Det einaste biletet blir: tøm det i staden
+{month} {day}, {year}	{month} {day}, {year}

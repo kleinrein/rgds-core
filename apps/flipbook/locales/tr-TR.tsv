@@ -1,0 +1,58 @@
+# UTF-8 source	translation. One entry per line.
+{day} {month} {year}	{day} {month} {year}
+Flipbook	Flipbook
+That flipbook could not be read	Bu flipbook okunamadı
+This flipbook is full ({0} frames)	Bu flipbook dolu ({0} kare)
+Frame deleted. B brings it back	Kare silindi. B geri getirir
+Nothing to undo	Geri alınacak bir şey yok
+Export failed: is the card full?	Dışa aktarılamadı: kart dolu mu?
+New flipbook: {0}	Yeni flipbook: {0}
+Flipbook deleted	Flipbook silindi
+New frame	Yeni kare
+Play	Oynat
+Frames	Kareler
+Choose	Seç
+Flipbooks	Flipbook’lar
+New	Yeni
+Frame	Kare
+of {0}	/ {0}
+fps	kare/sn
+Playing	Oynatılıyor
+No flipbooks yet	Henüz flipbook yok
+Name this flipbook	Bu flipbook’a bir ad verin
+Frame {0} of {1}	Kare {0}/{1}
+{0} frame	{0} kare
+{0} frames	{0} kare
+Rename flipbook	Flipbook’u yeniden adlandır
+Delete {0}?	{0} silinsin mi?
+Its frames go for good.	Kareleri kalıcı olarak silinir.
+Exported GIFs stay.	Dışa aktarılan GIF’ler kalır.
+New blank frame	Yeni boş kare
+Duplicate frame	Kareyi çoğalt
+Insert before	Önüne ekle
+Clear frame	Kareyi temizle
+Delete frame	Kareyi sil
+Ghosts: off	Hayaletler: kapalı
+Ghosts: before	Hayaletler: önceki
+Ghosts: both	Hayaletler: ikisi
+A copies frame	A kareyi kopyalar
+A adds blank	A boş ekler
+Export GIF	GIF olarak aktar
+Jan	Oca
+Feb	Şub
+Mar	Mar
+Apr	Nis
+May	May
+Jun	Haz
+Jul	Tem
+Aug	Ağu
+Sep	Eyl
+Oct	Eki
+Nov	Kas
+Dec	Ara
+Export stopped	Dışa aktarma durduruldu
+Loop {0}–{1}	Döngü {0}–{1}
+Saved to the Album	Albüme kaydedildi
+Saving to the Album	Albüme kaydediliyor
+The only frame stays: clear it instead	Tek kare kalır: onun yerine temizleyin
+{month} {day}, {year}	{month} {day}, {year}

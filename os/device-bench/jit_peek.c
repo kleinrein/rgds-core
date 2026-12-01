@@ -29,7 +29,9 @@ static int cmp(const void* a, const void* b) {
 }
 
 int main(int argc, char** argv) {
-    if (argc < 6) return 2;
+    if (argc < 6) {
+        return 2;
+    }
     int pid = atoi(argv[1]), count = atoi(argv[3]), gap = atoi(argv[4]), tid = 0;
     char path[256], name[64];
     unsigned long long busiest = 0;
@@ -42,15 +44,21 @@ int main(int argc, char** argv) {
     for (struct dirent* e; (e = readdir(dir));) {
         snprintf(path, sizeof path, "/proc/%d/task/%s/comm", pid, e->d_name);
         FILE* f = fopen(path, "r");
-        if (!f) continue;
+        if (!f) {
+            continue;
+        }
         int match = fgets(name, sizeof name, f) && !strncmp(name, argv[2], strlen(argv[2]));
         fclose(f);
-        if (!match) continue;
+        if (!match) {
+            continue;
+        }
         // Threads a named thread starts inherit its name: take the one that has used the most CPU.
         snprintf(path, sizeof path, "/proc/%d/task/%s/schedstat", pid, e->d_name);
         unsigned long long ran = 0;
         if ((f = fopen(path, "r"))) {
-            if (fscanf(f, "%llu", &ran) != 1) ran = 0;
+            if (fscanf(f, "%llu", &ran) != 1) {
+                ran = 0;
+            }
             fclose(f);
         }
         if (ran >= busiest) {
@@ -75,7 +83,9 @@ int main(int argc, char** argv) {
     int taken = 0;
     for (int i = 0; i < count; i++) {
         int status, stopped = 0;
-        if (ptrace(PTRACE_INTERRUPT, tid, 0, 0)) break;
+        if (ptrace(PTRACE_INTERRUPT, tid, 0, 0)) {
+            break;
+        }
         // The thread's own signals (Flycast's fast-memory faults) stop it too: pass those on and keep waiting for
         // the stop this asked for.
         while (waitpid(tid, &status, __WALL) == tid && WIFSTOPPED(status)) {
@@ -85,7 +95,9 @@ int main(int argc, char** argv) {
             }
             ptrace(PTRACE_CONT, tid, 0, WSTOPSIG(status));
         }
-        if (!stopped) break;
+        if (!stopped) {
+            break;
+        }
         struct regs r;
         struct iovec io = {&r, sizeof r};
         if (!ptrace(PTRACE_GETREGSET, tid, NT_PRSTATUS, &io)) {
@@ -100,16 +112,23 @@ int main(int argc, char** argv) {
     }
     fclose(out);
     qsort(pages, taken, sizeof *pages, cmp);
+
     struct {
         uint64_t page;
         int n;
     } top[24] = {0};
+
     for (int i = 0; i < taken;) {
         int j = i;
-        while (j < taken && pages[j] == pages[i]) j++;
+        while (j < taken && pages[j] == pages[i]) {
+            j++;
+        }
         int n = j - i, slot = 0;
-        for (int k = 1; k < 24; k++)
-            if (top[k].n < top[slot].n) slot = k;
+        for (int k = 1; k < 24; k++) {
+            if (top[k].n < top[slot].n) {
+                slot = k;
+            }
+        }
         if (top[slot].n < n) {
             top[slot].page = pages[i];
             top[slot].n = n;
@@ -118,8 +137,12 @@ int main(int argc, char** argv) {
     }
     static unsigned char buffer[4096];
     for (int k = 0; k < 24; k++) {
-        if (!top[k].n) continue;
-        if (pread(mem, buffer, 4096, top[k].page << 12) != 4096) continue;
+        if (!top[k].n) {
+            continue;
+        }
+        if (pread(mem, buffer, 4096, top[k].page << 12) != 4096) {
+            continue;
+        }
         snprintf(path, sizeof path, "%s.page-%llx", argv[5], (unsigned long long)top[k].page << 12);
         FILE* f = fopen(path, "wb");
         fwrite(buffer, 1, 4096, f);

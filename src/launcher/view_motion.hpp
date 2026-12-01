@@ -7,20 +7,40 @@
 
 namespace rgds {
 // Fade: a layout or collection change in place (no travel, a short crossfade).
-enum class ViewTravel { Forward, Back, Left, Right, Fade };
+enum class ViewTravel {
+    Forward,
+    Back,
+    Left,
+    Right,
+    Fade
+};
 // Spring wobbles the live view; Push and Zoom composite the captured
 // outgoing view with the incoming one (slide, or a DSi-style zoom and fade).
-enum class ViewStyle { Spring, Push, Zoom };
-inline bool layered(ViewStyle style) { return style != ViewStyle::Spring; }
+enum class ViewStyle {
+    Spring,
+    Push,
+    Zoom
+};
+
+inline bool layered(ViewStyle style) {
+    return style != ViewStyle::Spring;
+}
+
 inline const char* view_style_name(ViewStyle style) {
     return style == ViewStyle::Push ? "push" : style == ViewStyle::Zoom ? "zoom" : "spring";
 }
+
 // Snappy, Normal, Relaxed: Relaxed is several times slower than Snappy.
-inline double view_pace(int speed) { return speed == 0 ? .6 : speed == 2 ? 2.8 : 1.0; }
+inline double view_pace(int speed) {
+    return speed == 0 ? .6 : speed == 2 ? 2.8 : 1.0;
+}
+
 struct MotionRect {
     int x = 0, y = 0, w = 0, h = 0;
+
     bool contains(int px, int py) const { return px >= x && px < x + w && py >= y && py < y + h; }
 };
+
 // Only the last painted controls participate in hit testing. Fixed storage and
 // inverse translation keep moving controls tappable without a widget tree.
 struct MotionHits {
@@ -28,9 +48,12 @@ struct MotionHits {
         MotionRect shown;
         int dx, dy;
     };
+
     std::array<Hit, 64> hits{};
     size_t count = 0;
+
     void clear() { count = 0; }
+
     void add(MotionRect base, int dx, int dy, int clip_top = 0, int clip_bottom = 480, int clip_left = 0,
              int clip_right = 640) {
         MotionRect shown{base.x + dx, base.y + dy, base.w, base.h};
@@ -40,16 +63,22 @@ struct MotionHits {
         int right = std::min(clip_right, shown.x + shown.w);
         shown.x = std::max(clip_left, shown.x);
         shown.w = right - shown.x;
-        if (shown.w > 0 && shown.h > 0 && count < hits.size()) hits[count++] = {shown, dx, dy};
+        if (shown.w > 0 && shown.h > 0 && count < hits.size()) {
+            hits[count++] = {shown, dx, dy};
+        }
     }
+
     std::pair<int, int> unproject(int x, int y) const {
         for (size_t i = count; i > 0; i--) {
             auto& hit = hits[i - 1];
-            if (hit.shown.contains(x, y)) return {x - hit.dx, y - hit.dy};
+            if (hit.shown.contains(x, y)) {
+                return {x - hit.dx, y - hit.dy};
+            }
         }
         return {x, y};
     }
 };
+
 // Closed-form springs settle exactly; randomness is sampled per interaction,
 // never per frame. Input cadence adds bounded energy, not queued animations.
 struct ViewMotion {
@@ -62,13 +91,17 @@ struct ViewMotion {
     double origin_x = 320, origin_y = 240, energy = 1, flavour = 1;
     // Transition speed: every duration scales together (see view_pace).
     double pace = 1;
+
     uint32_t span(uint32_t base) const { return uint32_t(std::lround(base * pace)); }
+
     struct Pose {
         double x = 0, y = 0, sx = 1, sy = 1, tilt = 0, trail = 0;
     };
+
     struct Offset {
         int x = 0, y = 0;
     };
+
     static uint32_t hash(uint32_t n) {
         n ^= n >> 16;
         n *= 0x7feb352du;
@@ -76,8 +109,11 @@ struct ViewMotion {
         n *= 0x846ca68bu;
         return n ^ (n >> 16);
     }
+
     void interact(uint32_t now, double x = 320, double y = 240) {
-        if (had_input && now - last_input < 8) return; // One physical input may call several helpers.
+        if (had_input && now - last_input < 8) {
+            return; // One physical input may call several helpers.
+        }
         energy = had_input ? 1 + .05 * std::max(0.0, 1 - double(now - last_input) / 300) : 1;
         last_input = now;
         had_input = true;
@@ -86,6 +122,7 @@ struct ViewMotion {
         reacted = now;
         reacting = true;
     }
+
     void start(uint32_t now, ViewTravel route = ViewTravel::Forward, ViewStyle effect = ViewStyle::Spring) {
         started = now;
         travel = route;
@@ -96,76 +133,117 @@ struct ViewMotion {
         variant = seed;
         flavour = .97 + (variant % 61) / 1000.0;
     }
+
     void stop() { running = reacting = false; }
+
     bool active() const { return running || reacting; }
+
     bool update(uint32_t now) {
         bool repaint = active();
-        if (now - started >= span(layered(style) || travel == ViewTravel::Fade ? push_duration : duration))
+        if (now - started >= span(layered(style) || travel == ViewTravel::Fade ? push_duration : duration)) {
             running = false;
-        if (now - reacted >= span(reaction_duration)) reacting = false;
+        }
+        if (now - reacted >= span(reaction_duration)) {
+            reacting = false;
+        }
         return repaint;
     }
+
     static double wave(double t, double frequency) {
         return std::exp(-6 * t) * (std::cos(frequency * t) + 6 / frequency * std::sin(frequency * t)) *
                (1 - t * t * t * t);
     }
+
     static constexpr uint32_t push_duration = 380;
+
     // How far the upper screen's crossfade has come: 0 until the transition starts, 1 once it has run out.
     double fade(uint32_t now) const {
-        if (!running) return 1;
+        if (!running) {
+            return 1;
+        }
         const int32_t elapsed = int32_t(now - started);
         const double t = std::max(0, elapsed) / std::max(1.0, double(span(push_duration)));
         return travel == ViewTravel::Back ? ease_back(t) : ease(t); // in step with the lower panel
     }
+
     // Smootherstep: zero velocity and acceleration at both ends, so a slide
     // eases off the mark instead of jumping to full speed on the first frame.
     static double ease(double t) {
         t = std::clamp(t, 0.0, 1.0);
         return t * t * t * (t * (6 * t - 15) + 10);
     }
+
     // Back leaves at once and settles softly (cubic ease-out): under smootherstep the page that was left sat still
     // for its first ~80 ms, which read as a slow Back on the RG DS Plus (owner, 2026-11-25). 90% there by ~205 ms.
     static double ease_back(double t) {
         t = 1 - std::clamp(t, 0.0, 1.0);
         return 1 - t * t * t;
     }
+
     struct PushLayers {
         double incoming = 0, outgoing = 0, shade = 0;
         bool incoming_above = true;
         double alpha = 1;
     };
+
     PushLayers push(uint32_t now) const {
-        if (!running || now - started >= span(push_duration)) return {};
+        if (!running || now - started >= span(push_duration)) {
+            return {};
+        }
         double t = double(now - started) / span(push_duration),
                progress = travel == ViewTravel::Back ? ease_back(t) : ease(t), remaining = 1 - progress;
-        if (travel == ViewTravel::Fade) return {0, 0, 0, true, progress};
-        if (travel == ViewTravel::Back) return {-160 * remaining, 640 * progress, .12 * remaining, false};
-        if (travel == ViewTravel::Left) return {-640 * remaining, 640 * progress, 0, true};
-        if (travel == ViewTravel::Right) return {640 * remaining, -640 * progress, 0, true};
+        if (travel == ViewTravel::Fade) {
+            return {0, 0, 0, true, progress};
+        }
+        if (travel == ViewTravel::Back) {
+            return {-160 * remaining, 640 * progress, .12 * remaining, false};
+        }
+        if (travel == ViewTravel::Left) {
+            return {-640 * remaining, 640 * progress, 0, true};
+        }
+        if (travel == ViewTravel::Right) {
+            return {640 * remaining, -640 * progress, 0, true};
+        }
         return {640 * remaining, -160 * progress, .12 * progress, true};
     }
+
     // Zoom: the incoming view grows into place as it fades in while the
     // outgoing one swells and fades (Back reverses it; pages drift sideways).
     struct ZoomLayers {
         double in_scale = 1, in_alpha = 1, in_dx = 0, out_scale = 1, out_alpha = 0, out_dx = 0;
     };
+
     ZoomLayers zoom(uint32_t now) const {
-        if (!running || now - started >= span(push_duration)) return {};
+        if (!running || now - started >= span(push_duration)) {
+            return {};
+        }
         double t = double(now - started) / span(push_duration), p = travel == ViewTravel::Back ? ease_back(t) : ease(t);
         // Ease the fade faster than the scale, so the new view reads at once.
         double in = ease(std::min(1.0, t * 1.25)), out = 1 - ease(std::min(1.0, t * 1.6));
         switch (travel) {
-        case ViewTravel::Back: return {1.06 - .06 * p, in, 0, 1 - .06 * p, out, 0};
-        case ViewTravel::Left: return {1, in, -40 * (1 - p), 1, out, 40 * p};
-        case ViewTravel::Right: return {1, in, 40 * (1 - p), 1, out, -40 * p};
-        case ViewTravel::Fade: return {1, in, 0, 1, out, 0};
-        default: return {.94 + .06 * p, in, 0, 1 + .05 * p, out, 0};
+        case ViewTravel::Back:
+            return {1.06 - .06 * p, in, 0, 1 - .06 * p, out, 0};
+        case ViewTravel::Left:
+            return {1, in, -40 * (1 - p), 1, out, 40 * p};
+        case ViewTravel::Right:
+            return {1, in, 40 * (1 - p), 1, out, -40 * p};
+        case ViewTravel::Fade:
+            return {1, in, 0, 1, out, 0};
+        default:
+            return {.94 + .06 * p, in, 0, 1 + .05 * p, out, 0};
         }
     }
+
     Pose pose(uint32_t now) const {
-        if (style == ViewStyle::Push) return {push(now).incoming, 0, 1, 1, 0, 0};
-        if (style == ViewStyle::Zoom) return {};
-        if (!running || now - started >= span(travel_duration) || travel == ViewTravel::Fade) return {};
+        if (style == ViewStyle::Push) {
+            return {push(now).incoming, 0, 1, 1, 0, 0};
+        }
+        if (style == ViewStyle::Zoom) {
+            return {};
+        }
+        if (!running || now - started >= span(travel_duration) || travel == ViewTravel::Fade) {
+            return {};
+        }
         double t = double(now - started) / span(travel_duration);
         double envelope = std::exp(-5 * t) * (1 - t) * (1 - t), spring = wave(t, 8),
                wobble = envelope * std::sin(8 * t);
@@ -181,8 +259,11 @@ struct ViewMotion {
                 0,
                 envelope};
     }
+
     Offset element(uint32_t id, MotionRect box, bool focused, uint32_t now) const {
-        if (layered(style)) return {};
+        if (layered(style)) {
+            return {};
+        }
         double dx = 0, dy = 0;
         uint32_t noise = hash(variant ^ id);
         double character = .95 + (noise % 101) / 1000.0;
@@ -204,14 +285,18 @@ struct ViewMotion {
         }
         return {int(std::round(dx)), int(std::round(dy))};
     }
+
     double accent(uint32_t id, uint32_t now) const {
-        if (layered(style)) return 0;
+        if (layered(style)) {
+            return 0;
+        }
         double elapsed = running    ? double(now - started) - hash(variant ^ id) % 25
                          : reacting ? double(now - reacted)
                                     : 600;
         double t = std::clamp(elapsed / 420, 0.0, 1.0);
         return 0.35 * std::sin(t * 3.141592653589793) * std::exp(-3 * t) * (1 - t) * (1 - t) * energy;
     }
+
     std::pair<int, int> unproject(int x, int y, uint32_t now) const {
         auto p = pose(now);
         double angle = p.tilt * 3.141592653589793 / 180;

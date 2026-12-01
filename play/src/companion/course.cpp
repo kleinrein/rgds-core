@@ -37,7 +37,9 @@ class Course final : public View {
 public:
     bool parse(const ViewSpec& spec, std::string& error) {
         on_ = spec.on;
-        if (!view_expr(spec, "lap", lap_, false, error)) return false;
+        if (!view_expr(spec, "lap", lap_, false, error)) {
+            return false;
+        }
         auto bad = [&](const std::string& key, const std::string& value) {
             error = "[view] course: bad " + key + " '" + value + "'";
             return false;
@@ -45,23 +47,30 @@ public:
         for (const auto& [key, value] : spec.values) {
             std::istringstream words(value);
             if (key == "sprites") {
-                if (!parse_address(value, sprites_)) return bad(key, value);
+                if (!parse_address(value, sprites_)) {
+                    return bad(key, value);
+                }
             } else if (key == "places") {
                 std::string x, y, step;
                 words >> x >> y >> step >> count_;
                 if (!parse_address(x, x_) || !parse_address(y, y_) || !parse_address(step, step_) || count_ < 1 ||
-                    count_ > 16)
+                    count_ > 16) {
                     return bad(key, value);
+                }
             } else if (key == "tiles") {
                 for (std::string word; words >> word;) {
                     uint32_t tile = 0;
-                    if (!parse_address(word, tile) || tile >= 0x200) return bad(key, value);
+                    if (!parse_address(word, tile) || tile >= 0x200) {
+                        return bad(key, value);
+                    }
                     tiles_.push_back(int(tile));
                 }
             } else if (key == "ranks") {
                 std::string at;
                 words >> at >> rank_div_;
-                if (!parse_address(at, ranks_) || rank_div_ < 1) return bad(key, value);
+                if (!parse_address(at, ranks_) || rank_div_ < 1) {
+                    return bad(key, value);
+                }
             } else if (key == "laps") {
                 laps_ = std::atoi(value.c_str());
             }
@@ -85,12 +94,17 @@ public:
         // The course: read again when its tile map changes (checked every half second).
         if (world_.empty() || frame % 30 == 0) {
             uint64_t hash = 1469598103934665603ull;
-            for (int i = 0; i < 0x8000; i += 2) hash = (hash ^ m.vram[i]) * 1099511628211ull;
+            for (int i = 0; i < 0x8000; i += 2) {
+                hash = (hash ^ m.vram[i]) * 1099511628211ull;
+            }
             if (hash != course_hash_ || world_.empty()) {
                 course_hash_ = hash;
                 world_.resize(1024 * 1024);
-                for (int y = 0; y < 1024; ++y)
-                    for (int x = 0; x < 1024; ++x) world_[size_t(y) * 1024 + x] = course_index(m.vram, x, y);
+                for (int y = 0; y < 1024; ++y) {
+                    for (int x = 0; x < 1024; ++x) {
+                        world_[size_t(y) * 1024 + x] = course_index(m.vram, x, y);
+                    }
+                }
                 overview_.clear();
             }
         }
@@ -99,10 +113,13 @@ public:
         uint64_t shades = 1469598103934665603ull;
         for (int i = 0; i < 256; ++i) {
             colours_[i] = colour(m.palette[i]);
-            if (i < 128) shades = (shades ^ colours_[i]) * 1099511628211ull;
+            if (i < 128) {
+                shades = (shades ^ colours_[i]) * 1099511628211ull;
+            }
         }
-        if (shades != shades_ && (overview_.empty() || frame - shaded_at_ >= 60))
+        if (shades != shades_ && (overview_.empty() || frame - shaded_at_ >= 60)) {
             shades_ = shades, shaded_at_ = frame, overview_.clear();
+        }
         // Ahead: from where the race's last line looks to where its first does.
         int s = 0, e = 0;
         const bool race = race_lines(m, s, e);
@@ -110,8 +127,9 @@ public:
             double nx, ny, fx, fy;
             course_at(m, e, 128, nx, ny);
             course_at(m, s + 2, 128, fx, fy);
-            if (const double d = std::hypot(fx - nx, fy - ny); d > 1)
+            if (const double d = std::hypot(fx - nx, fy - ny); d > 1) {
                 ahead_x_ = (fx - nx) / d, ahead_y_ = (fy - ny) / d;
+            }
         }
         for (int i = 0; i < count_; ++i) {
             Racer& r = racers_[size_t(i)];
@@ -122,23 +140,38 @@ public:
         lap_now_ = lap_.empty() ? 0 : lap_.eval(live);
         // The karts and items as the game's map draws them, from their own tiles, every other frame.
         int ms = 0, me = 0;
-        if (!sprites_ || !m.objsel || !race || frame % 2) return;
+        if (!sprites_ || !m.objsel || !race || frame % 2) {
+            return;
+        }
         items_.clear();
-        if (!map_lines(m, e, ms, me)) return;
+        if (!map_lines(m, e, ms, me)) {
+            return;
+        }
         uint8_t oam[544];
-        for (uint32_t i = 0; i < sizeof oam; ++i) oam[i] = uint8_t(peek_address(live, sprites_ + i, 1));
+        for (uint32_t i = 0; i < sizeof oam; ++i) {
+            oam[i] = uint8_t(peek_address(live, sprites_ + i, 1));
+        }
         for (const Sprite& sp : sprites(oam, m.obj_sizes)) {
             Art art;
             art.w = sp.w, art.h = sp.h;
             art.px.resize(size_t(sp.w) * sp.h);
-            for (int y = 0; y < sp.h; ++y)
-                for (int x = 0; x < sp.w; ++x)
-                    if (const int c = pixel(m, sp, x, y)) art.px[size_t(y) * sp.w + x] = colours_[c];
+            for (int y = 0; y < sp.h; ++y) {
+                for (int x = 0; x < sp.w; ++x) {
+                    if (const int c = pixel(m, sp, x, y)) {
+                        art.px[size_t(y) * sp.w + x] = colours_[c];
+                    }
+                }
+            }
             bool racer = false;
-            for (size_t q = 0; q < racers_.size() && q < tiles_.size(); ++q)
-                if (sp.drawn_from(tiles_[q])) racers_[q].art = art, racer = true;
+            for (size_t q = 0; q < racers_.size() && q < tiles_.size(); ++q) {
+                if (sp.drawn_from(tiles_[q])) {
+                    racers_[q].art = art, racer = true;
+                }
+            }
             const int line = sp.y + sp.h / 2 + m.first_line;
-            if (racer || line < ms || line > me) continue;
+            if (racer || line < ms || line > me) {
+                continue;
+            }
             Item item;
             course_at(m, line, sp.x + sp.w / 2.0, item.x, item.y);
             item.art = std::move(art);
@@ -147,13 +180,18 @@ public:
     }
 
     bool shown() const override { return shown_ && !world_.empty(); }
+
     uint64_t key(uint64_t frame) const override {
         // Racers move every frame: drawn at half the rate, and at once after a tap.
         return (frame / 2) * 1099511628211ull ^ (uint64_t(mode_) << 56) ^ serial_ * 0x9E3779B97F4A7C15ull;
     }
+
     bool covers_hud() const override { return mode_ != Game; }
+
     bool touch(const Touch& t) override {
-        if (t.kind != Touch::Down) return false;
+        if (t.kind != Touch::Down) {
+            return false;
+        }
         mode_ = Mode((int(mode_) + 1) % 3);
         changed_at_ = frame_;
         ++serial_;
@@ -167,25 +205,38 @@ public:
         out.fill(look.background);
         backdrop(out, look);
         out.rounded_rect(map.x - 4, map.y - 4, map.w + 8, map.h + 8, kit::radius, look.panel);
-        if (mode_ == Whole) draw_whole(out, look, map);
-        else draw_close(out, look, map);
+        if (mode_ == Whole) {
+            draw_whole(out, look, map);
+        } else {
+            draw_close(out, look, map);
+        }
         // What a tap brought up, for a moment.
-        if (frame - changed_at_ < 90 && changed_at_)
+        if (frame - changed_at_ < 90 && changed_at_) {
             chip(out, look, font, map.x + 10, map.y + 24, look.tr(mode_ == Whole ? "Whole course" : "Close up"), true);
-        if (column) draw_standings(out, look, font, {map.x + map.w + kit::gap + 4, map.y, column - 4, map.h});
+        }
+        if (column) {
+            draw_standings(out, look, font, {map.x + map.w + kit::gap + 4, map.y, column - 4, map.h});
+        }
     }
 
 private:
-    enum Mode { Whole, Close, Game };
+    enum Mode {
+        Whole,
+        Close,
+        Game
+    };
+
     struct Art {
         int w = 0, h = 0;
         std::vector<uint32_t> px; // 0 where clear
     };
+
     struct Racer {
         double x = 0, y = 0;
         int place = 0;
         Art art;
     };
+
     struct Item {
         double x = 0, y = 0;
         Art art;
@@ -197,14 +248,19 @@ private:
         const int left = cx - art.w / 2, top = cy - h / 2;
         for (int y = 0; y < h; ++y) {
             const int oy = top + y;
-            if (oy < clip.y || oy >= clip.y + clip.h) continue;
+            if (oy < clip.y || oy >= clip.y + clip.h) {
+                continue;
+            }
             for (int x = 0; x < art.w; ++x) {
                 const int ox = left + x;
                 const uint32_t c = art.px[size_t(y) * art.w + x];
-                if (c && ox >= clip.x && ox < clip.x + clip.w) out.fill_rect(ox, oy, 1, 1, Rgb::from_px(c));
+                if (c && ox >= clip.x && ox < clip.x + clip.w) {
+                    out.fill_rect(ox, oy, 1, 1, Rgb::from_px(c));
+                }
             }
         }
     }
+
     // The player's spot: a ring in the accent under its kart.
     static void marker(Canvas& out, const Look& look, int cx, int cy) {
         disc(out, cx, cy + 6, 21, look.shadow(), 120);
@@ -221,11 +277,12 @@ private:
                 for (int x = 0; x < map.w; ++x) {
                     const int x0 = x * 1024 / map.w, x1 = std::max(x0 + 1, (x + 1) * 1024 / map.w);
                     uint32_t r = 0, g = 0, b = 0, n = 0;
-                    for (int v = y0; v < y1; ++v)
+                    for (int v = y0; v < y1; ++v) {
                         for (int u = x0; u < x1; ++u, ++n) {
                             const uint32_t c = colours_[world_[size_t(v) * 1024 + u]];
                             r += c & 0xFF, g += (c >> 8) & 0xFF, b += (c >> 16) & 0xFF;
                         }
+                    }
                     overview_[size_t(y) * map.w + x] = 0xFF000000u | (r / n) | ((g / n) << 8) | ((b / n) << 16);
                 }
             }
@@ -241,14 +298,21 @@ private:
         }
         // Farther up the course first, the player last and marked.
         std::vector<const Racer*> order;
-        for (size_t i = 1; i < racers_.size(); ++i) order.push_back(&racers_[i]);
+        for (size_t i = 1; i < racers_.size(); ++i) {
+            order.push_back(&racers_[i]);
+        }
         std::sort(order.begin(), order.end(), [](const Racer* a, const Racer* b) { return a->y < b->y; });
         order.push_back(&racers_[0]);
         for (const Racer* r : order) {
             at(r->x, r->y, sx, sy);
-            if (r == &racers_[0]) marker(out, look, sx, sy);
-            if (!r->art.px.empty()) stamp(out, r->art, sx, sy, map);
-            else disc(out, sx, sy, 6, r == &racers_[0] ? look.accent : look.ink);
+            if (r == &racers_[0]) {
+                marker(out, look, sx, sy);
+            }
+            if (!r->art.px.empty()) {
+                stamp(out, r->art, sx, sy, map);
+            } else {
+                disc(out, sx, sy, 6, r == &racers_[0] ? look.accent : look.ink);
+            }
         }
     }
 
@@ -260,13 +324,14 @@ private:
         const double fx = ahead_x_, fy = ahead_y_, rx = -fy, ry = fx;
         const double px = racers_[0].x, py = racers_[0].y;
         const int cx = map.x + map.w / 2, cy = map.y + map.h * 62 / 100;
-        for (int y = 0; y < map.h; y += 2)
+        for (int y = 0; y < map.h; y += 2) {
             for (int x = 0; x < map.w; x += 2) {
                 const double dx = (map.x + x + 1 - cx) / zoom, dy = (cy - map.y - y - 1) / zoom;
                 const int wx = int(std::floor(px + rx * dx + fx * dy)), wy = int(std::floor(py + ry * dx + fy * dy));
                 const uint32_t c = colours_[world_[size_t(wy & 1023) * 1024 + (wx & 1023)]];
                 out.fill_rect(map.x + x, map.y + y, std::min(2, map.w - x), std::min(2, map.h - y), Rgb::from_px(c));
             }
+        }
         auto at = [&](double wx, double wy, int& sx, int& sy) {
             const double dx = wx - px, dy = wy - py;
             sx = cx + int(std::lround((dx * rx + dy * ry) * zoom)),
@@ -279,15 +344,21 @@ private:
         }
         // Farther ahead first, the player last.
         std::vector<std::pair<double, const Racer*>> order;
-        for (size_t i = 1; i < racers_.size(); ++i)
+        for (size_t i = 1; i < racers_.size(); ++i) {
             order.push_back({(racers_[i].x - px) * fx + (racers_[i].y - py) * fy, &racers_[i]});
+        }
         std::sort(order.begin(), order.end(), [](auto& a, auto& b) { return a.first > b.first; });
         order.push_back({0, &racers_[0]});
         for (const auto& [ahead, r] : order) {
             at(r->x, r->y, sx, sy);
-            if (r == &racers_[0]) marker(out, look, sx, sy);
-            if (!r->art.px.empty()) stamp(out, r->art, sx, sy, map);
-            else disc(out, sx, sy, 6, r == &racers_[0] ? look.accent : look.ink);
+            if (r == &racers_[0]) {
+                marker(out, look, sx, sy);
+            }
+            if (!r->art.px.empty()) {
+                stamp(out, r->art, sx, sy, map);
+            } else {
+                disc(out, sx, sy, 6, r == &racers_[0] ? look.accent : look.ink);
+            }
         }
     }
 
@@ -295,7 +366,9 @@ private:
         int y = b.y;
         if (!lap_.empty() && lap_now_ > 0) {
             std::string lap = look.tr("Lap") + " " + std::to_string(std::min<long>(lap_now_, laps_ ? laps_ : lap_now_));
-            if (laps_) lap += "/" + std::to_string(laps_);
+            if (laps_) {
+                lap += "/" + std::to_string(laps_);
+            }
             card(out, look, {b.x, y, b.w, 40});
             font.draw(out, b.x + 14, font.centred(kit::body, y + 20), lap, kit::body, look.ink);
             y += 40 + kit::gap / 2;
@@ -304,19 +377,26 @@ private:
         const int room = out.h() - look.reserve_h - kit::gap - y;
         const int row = std::min(44, room / count_);
         std::vector<const Racer*> order;
-        for (const Racer& r : racers_) order.push_back(&r);
+        for (const Racer& r : racers_) {
+            order.push_back(&r);
+        }
         std::stable_sort(order.begin(), order.end(),
                          [](const Racer* a, const Racer* c) { return a->place < c->place; });
         for (const Racer* r : order) {
             const bool you = r == &racers_[0];
             const Box line{b.x, y, b.w, row - 4};
-            if (you) out.rounded_rect(line.x, line.y, line.w, line.h, kit::radius, look.accent);
-            else card(out, look, line);
+            if (you) {
+                out.rounded_rect(line.x, line.y, line.w, line.h, kit::radius, look.accent);
+            } else {
+                card(out, look, line);
+            }
             const Rgb ink = you ? look.on_accent : look.ink;
             font.draw(out, line.x + 12, font.centred(kit::body, line.y + line.h / 2), std::to_string(r->place),
                       kit::body, ink);
             // The racer's kart, its top part: the driver.
-            if (!r->art.px.empty()) stamp(out, r->art, line.x + line.w - 30, line.y + line.h / 2 + 4, line, line.h + 4);
+            if (!r->art.px.empty()) {
+                stamp(out, r->art, line.x + line.w - 30, line.y + line.h / 2 + 4, line, line.h + 4);
+            }
             y += row;
         }
     }
@@ -345,7 +425,9 @@ private:
 
 std::unique_ptr<View> make_course(const ViewSpec& spec, std::string& error) {
     auto view = std::make_unique<Course>();
-    if (!view->parse(spec, error)) return nullptr;
+    if (!view->parse(spec, error)) {
+        return nullptr;
+    }
     return view;
 }
 

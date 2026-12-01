@@ -46,8 +46,12 @@ struct rgds_pad_axis {
 /* The kernel's int_sqrt: the floor of the square root. */
 static inline long rgds_pad_isqrt(long x) {
     long r = 0, bit = 1L << 30;
-    if (x <= 0) return 0;
-    while (bit > x) bit >>= 2;
+    if (x <= 0) {
+        return 0;
+    }
+    while (bit > x) {
+        bit >>= 2;
+    }
     while (bit) {
         if (x >= r + bit) {
             x -= r + bit;
@@ -62,9 +66,15 @@ static inline long rgds_pad_isqrt(long x) {
 
 static inline int rgds_pad_tune(int value) {
     /* ADC_DATA_TUNING(x, p) = (x * p) / 100, the same percentage both ways on the RG DS */
-    if (value != 0) value = (value * RGDS_PAD_TUNING) / 100;
-    if (value > RGDS_PAD_MAX) value = RGDS_PAD_MAX;
-    if (value < -RGDS_PAD_MAX) value = -RGDS_PAD_MAX;
+    if (value != 0) {
+        value = (value * RGDS_PAD_TUNING) / 100;
+    }
+    if (value > RGDS_PAD_MAX) {
+        value = RGDS_PAD_MAX;
+    }
+    if (value < -RGDS_PAD_MAX) {
+        value = -RGDS_PAD_MAX;
+    }
     return value;
 }
 
@@ -72,7 +82,9 @@ static inline int rgds_pad_tune(int value) {
  * is 0, which the driver takes as a failed read and skips (the values then stay as they were). */
 static inline int rgds_pad_stick(struct rgds_pad_axis* x, int raw_x, struct rgds_pad_axis* y, int raw_y) {
     int vx, vy, mag, max = RGDS_PAD_MAX, dz = RGDS_PAD_DEADZONE;
-    if (raw_x == 0 || raw_y == 0) return 0;
+    if (raw_x == 0 || raw_y == 0) {
+        return 0;
+    }
     vx = raw_x * RGDS_PAD_SCALE - x->cal;
     vy = raw_y * RGDS_PAD_SCALE - y->cal;
     mag = (int)rgds_pad_isqrt((long)vx * vx + (long)vy * vy);
@@ -91,6 +103,8 @@ static inline int rgds_pad_stick(struct rgds_pad_axis* x, int raw_x, struct rgds
     return 1;
 }
 
-static inline int rgds_pad_report(const struct rgds_pad_axis* a) { return a->invert ? -a->value : a->value; }
+static inline int rgds_pad_report(const struct rgds_pad_axis* a) {
+    return a->invert ? -a->value : a->value;
+}
 
 #endif

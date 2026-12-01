@@ -19,10 +19,14 @@ namespace ds::gpu::kern {
 // cannot produce dark fringes. Native guest pixels never use this filter.
 inline Pixel rgds_filter4(Pixel a, Pixel b, Pixel c, Pixel d) {
   // Supersampling often lands inside one flat polygon or texture texel.
-  if (a == b && a == c && a == d) return (a >> 24) ? a : 0;
+  if (a == b && a == c && a == d) {
+    return (a >> 24) ? a : 0;
+  }
   const u32 aa = a >> 24, ab = b >> 24, ac = c >> 24, ad = d >> 24;
   if (aa == ab && aa == ac && aa == ad) {
-    if (!aa) return 0;
+    if (!aa) {
+      return 0;
+    }
     const u32 rb = (((a & 0xFF00FF) + (b & 0xFF00FF) + (c & 0xFF00FF) + (d & 0xFF00FF) + 0x020002) >> 2) & 0xFF00FF;
     const u32 g = (((a & 0xFF00) + (b & 0xFF00) + (c & 0xFF00) + (d & 0xFF00) + 0x0200) >> 2) & 0xFF00;
     return (aa << 24) | rb | g;
@@ -30,7 +34,9 @@ inline Pixel rgds_filter4(Pixel a, Pixel b, Pixel c, Pixel d) {
   const u32 wa = aa ? aa + 1 : 0, wb = ab ? ab + 1 : 0, wc = ac ? ac + 1 : 0, wd = ad ? ad + 1 : 0;
   const u32 total = wa + wb + wc + wd, coverage = (total + 2) / 4;
   // The DS blend representation has no present alpha below 2/32.
-  if (coverage < 2) return 0;
+  if (coverage < 2) {
+    return 0;
+  }
   u32 out = (coverage - 1) << 24;
   for (u32 shift = 0; shift < 24; shift += 8) {
     u32 sum = ((a >> shift) & 63) * wa + ((b >> shift) & 63) * wb + ((c >> shift) & 63) * wc + ((d >> shift) & 63) * wd;
@@ -42,9 +48,11 @@ inline Pixel rgds_filter4(Pixel a, Pixel b, Pixel c, Pixel d) {
 // Direct colour (BGR555, bit 15 ignored) resolves by arithmetic, not table:
 // `direct_table()` is a sentinel the resolve kernels compare against.
 const Pixel* direct_table();
+
 inline Pixel direct_colour(u16 c) {
   return ((c & 0x001F) << 1) | (((c & 0x03E0) >> 4) << 8) | (((c & 0x7C00) >> 9) << 16);
 }
+
 // One resolved pixel through `tab`, whichever kind it is (mixed blocks).
 inline Pixel resolve_one(const Pixel* tab, u16 c) {
   return (tab == direct_table() ? direct_colour(c) : tab[c & 0x7FFF]) | 0xFF000000;

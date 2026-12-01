@@ -104,6 +104,8 @@ int main(int argc, char** argv) {
     setenv("TZ", "Europe/Oslo", 1);
     tzset();
     stitching();
-    if (argc > 1) summary_reads_files(argv[1]);
+    if (argc > 1) {
+        summary_reads_files(argv[1]);
+    }
     std::puts("journal: ok");
 }

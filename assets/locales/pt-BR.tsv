@@ -1,4 +1,80 @@
 # UTF-8 source\ttranslation. One entry per line.
+and 1 more	e mais 1
+and {0} more	e mais {0}
+There are too many copies of {0} already.	Já há cópias demais de {0}.
+Not enough room: {0} more is needed.	Espaço insuficiente: faltam {0}.
+A game from {0} is in your library	Um jogo de {0} está na sua biblioteca
+Games from {0} are in your library	Os jogos de {0} estão na sua biblioteca
+Videos from {0} are in your videos	Os vídeos de {0} estão nos seus vídeos
+Books from {0} are in your books	Os livros de {0} estão nos seus livros
+{0} wants to send you something	{0} quer enviar algo para você
+Music from {0} is in your music	As músicas de {0} estão nas suas músicas
+Everything from {0} has arrived	Tudo de {0} chegou
+Others nearby see you as {0}	Outros por perto veem você como {0}
+Waiting for {0} to accept	Aguardando {0} aceitar
+Making a link with {0}…	Conectando com {0}…
+{0} were there already	{0} já estavam lá
+{0} went out of reach.	{0} ficou fora de alcance.
+{0} is busy right now	{0} está ocupado agora
+{0} wants to send you	{0} quer enviar para você
+Making a link to {0}…	Conectando a {0}…
+{0} handhelds nearby	{0} consoles por perto
+{0} stopped sending.	{0} parou de enviar.
+{0} did not connect.	{0} não se conectou.
+Could not reach {0}.	Não foi possível alcançar {0}.
+{0} said no thanks.	{0} recusou.
+{0} did not answer.	{0} não respondeu.
+Sent to {0}	Enviado para {0}
+{0} videos	{0} vídeos
+{0} books	{0} livros
+From {0}	De {0}
+Took {0}	Levou {0}
+To {0}	Para {0}
+Turn it on to send and receive games. No Wi-Fi network needed.	Ative para enviar e receber jogos. Não precisa de rede Wi-Fi.
+Those games are for a system this handheld does not know.	Esses jogos são de um sistema que este console não conhece.
+Ask your friend to open Beam in their Control Center.	Peça ao seu amigo para abrir o Beam na Central de Controle.
+The link dropped. Send again to go on from here.	A conexão caiu. Envie de novo para continuar daqui.
+The two handhelds could not reach each other.	Os dois consoles não conseguiram se conectar.
+The Wi-Fi radio is busy with something else.	O rádio Wi-Fi está ocupado com outra coisa.
+The other handheld could not keep the games.	O outro console não conseguiu guardar os jogos.
+Stopped. Send again to go on from here.	Parado. Envie de novo para continuar daqui.
+Send games and more to an RG DS nearby	Envie jogos e mais para um RG DS por perto
+The other handheld did not connect.	O outro console não se conectou.
+Could not reach the other handheld.	Não foi possível alcançar o outro console.
+This handheld has no music folder	Este console não tem pasta de música
+The Wi-Fi radio did not start.	O rádio Wi-Fi não ligou.
+Pick something to send first.	Escolha primeiro algo para enviar.
+No games in the library yet	Ainda não há jogos na biblioteca
+Could not read those games.	Não foi possível ler esses jogos.
+The card is not keeping up.	O cartão não está acompanhando.
+They already had all of it	Já tinha tudo
+Bluetooth did not start.	O Bluetooth não ligou.
+They went out of reach.	Ficaram fora de alcance.
+They said no thanks.	Recusaram.
+They did not answer.	Não responderam.
+Beam did not start.	Não foi possível iniciar o Beam.
+1 was there already	1 já estava lá
+About a minute left	Falta cerca de um minuto
+A few seconds left	Faltam alguns segundos
+Pick what to send	Escolha o que enviar
+That did not work	Isso não funcionou
+Nothing to send.	Nada para enviar.
+Took a moment	Num instante
+Beam is off	Beam está desligado
+Right here	Bem aqui
+No thanks	Não, obrigado
+Waiting…	Aguardando…
+Looking…	Procurando…
+Stopped	Parado
+1 album	1 álbum
+1 video	1 vídeo
+Accept	Aceitar
+1 game	1 jogo
+1 book	1 livro
+1 song	1 música
+Beam	Beam
+Busy	Ocupado
+OK	OK
 1 day	1 dia
 1 person nearby	1 pessoa por perto
 1 player	1 jogador
@@ -489,6 +565,7 @@ Health	Vida
 Heart containers	Recipientes de coração
 Heart pieces	Pedaços de coração
 Hearts	Corações
+Magic	Magia
 High contrast	Alto contraste
 History starts with your next game	O histórico começa no seu próximo jogo
 Hold	Segurar
@@ -849,6 +926,9 @@ ROUNDED FONT UNAVAILABLE	FONTE ARREDONDADA INDISPONÍVEL
 Route	Rota
 Rumble Pak games on DS, rumble cartridges on Game Boy and Game Boy Advance.	Jogos com Rumble Pak no DS, cartuchos com vibração no Game Boy e Game Boy Advance.
 Rumble strength	Intensidade da vibração
+Button presses	Toques nos botões
+Buttons and touch both tap back. Turn this off to feel touch only.	Botões e toque respondem com um toque. Desative para sentir só o toque.
+Only touch taps back. Buttons, the stick and the D-pad stay still.	Só o toque responde. Botões, analógico e direcional ficam quietos.
 Rupees	Rupias
 Sa	Sá
 Save	Salvar
@@ -1245,14 +1325,14 @@ zFast + NDS Color	zFast + NDS Color
 {0} days ago	há {0} dias
 {0} found. Choose Done to go to your library.	{0} encontrados. Escolha Concluído para ir à sua biblioteca.
 {0} frames	{0} quadros
+{0} matching game	{0} jogo encontrado
 {0} game	{0} jogo
+{0} matching games	{0} jogos encontrados
 {0} games	{0} jogos
 {0} joined	{0} entrou
 {0} left	{0} saiu
 {0} match	{0} resultado
 {0} matches	{0} resultados
-{0} matching game	{0} jogo encontrado
-{0} matching games	{0} jogos encontrados
 {0} people nearby	{0} pessoas por perto
 {0} players	{0} jogadores
 {0} settings	Configurações de {0}
@@ -1605,11 +1685,11 @@ Search cheats	Buscar trapaças
 Type a cheat name…	Digite o nome de uma trapaça…
 {0} cheat on	{0} trapaça ativada
 {0} cheats on	{0} trapaças ativadas
+{0} matching cheat	{0} trapaça encontrada
 {0} cheat	{0} trapaça
+{0} matching cheats	{0} trapaças encontradas
 {0} cheats	{0} trapaças
 {0} on	{0} ativadas
-{0} matching cheat	{0} trapaça encontrada
-{0} matching cheats	{0} trapaças encontradas
 Press a button or direction. Anbernic / Escape cancels.	Pressione um botão ou direção. Anbernic / Escape cancela.
 More…	Mais…
 Reading your library…	Lendo sua biblioteca…
@@ -1662,7 +1742,9 @@ RetroAchievements	RetroAchievements
 Account	Conta
 RetroAchievements account	Conta do RetroAchievements
 Achievements	Conquistas
+{0} more achievements	Mais {0} conquistas
 {0} achievements	{0} conquistas
+{0} resume points	{0} pontos de retomada
 {0} points	{0} pontos
 1 point	1 ponto
 Unlocked {0}	Desbloqueada em {0}
@@ -1867,7 +1949,6 @@ Keep the handheld on until this is done.	Mantenha o aparelho ligado até termina
 {0} save	{0} jogo salvo
 {0} saves	{0} jogos salvos
 {0} resume point	{0} ponto de retomada
-{0} resume points	{0} pontos de retomada
 {0} hours of play time	{0} horas de jogo
 {0} favourite	{0} favorito
 {0} favourites	{0} favoritos
@@ -1886,18 +1967,7 @@ Not now	Agora não
 Something could not be read or written. The old card was only read: try again.	Algo não pôde ser lido ou gravado. O cartão antigo foi apenas lido: tente de novo.
 Coming from the stock system?	Vindo do sistema original?
 Your saves can come with you.	Seus jogos salvos podem vir junto.
-Snake	Cobrinha
-Press A or a direction to start	Aperte A ou uma direção para começar
-Press A to carry on	Aperte A para continuar
-You win!	Você venceu!
-New best!	Novo recorde!
-Game over	Fim de jogo
 Best	Recorde
-Play again	Jogar de novo
-With walls	Com paredes
-Classic screen	Tela clássica
-Walls	Paredes
-Swipe on either screen to steer	Deslize em qualquer tela para virar
 Slower	Mais devagar
 Faster	Mais rápido
 Pause	Pausar
@@ -1916,7 +1986,6 @@ Played for {0}	Jogou {0}
 {0} photos	{0} fotos
 First time playing	Primeira vez
 First time since {0}	Primeira vez desde {0}
-{0} more achievements	Mais {0} conquistas
 Earlier today	Hoje, mais cedo
 Where you left off	Onde você parou
 Away for {0}	Fora por {0}
@@ -2032,6 +2101,7 @@ Text	Texto
 Save data	Dados salvos
 File	Arquivo
 {0} file	Arquivo {0}
+{0} GB free	{0} GB livres
 {0} free	{0} livres
 Sort by	Ordenar por
 Could not open it	Não foi possível abrir
@@ -2164,3 +2234,90 @@ on Home	no Início
 Someone is in PictoChat Room {0}	Alguém está na sala {0} do PictoChat
 1 friend here	1 amigo aqui
 {0} friends here	{0} amigos aqui
+A short buzz for buttons and taps.	Uma vibração curta para botões e toques.
+Details	Detalhes
+Everything else, in Settings.	Todo o resto, em Configurações.
+Friends' handhelds on the same Wi-Fi see you here.	Os portáteis dos amigos no mesmo Wi-Fi veem você aqui.
+How bright both screens are.	O brilho das duas telas.
+Menu sounds and menu music.	Sons e música do menu.
+Reach the card's files from a computer on this Wi-Fi.	Acesse os arquivos do cartão de um computador neste Wi-Fi.
+Save both screens to the Album.	Salve as duas telas no Álbum.
+Silence every sound at once.	Silencie todos os sons de uma vez.
+Switch between the light and the dark look.	Alterne entre a aparência clara e a escura.
+Tap the speaker to mute.	Toque no alto-falante para silenciar.
+Turn Wi-Fi and Bluetooth off together.	Desligue Wi-Fi e Bluetooth juntos.
+What is playing. Tap the card to open Music.	O que está tocando. Toque no cartão para abrir Música.
+Looking for another RG DS on this Wi-Fi…	Procurando outro RG DS neste Wi-Fi…
+Join a Wi-Fi network first: both handhelds need to be on the same one.	Conecte-se a um Wi-Fi primeiro: os dois consoles precisam estar na mesma rede.
+{0} wants to be friends	{0} quer ser seu amigo
+Befriend	Fazer amizade
+Yes, both show {0}	Sim, os dois mostram {0}
+{0} needs to say yes too	{0} também precisa dizer sim
+No other RG DS has answered yet. It needs to be awake, on the same Wi-Fi, with Nearby on: press Befriend there too.	Nenhum outro RG DS respondeu ainda. Ele precisa estar ligado, no mesmo Wi-Fi e com Por perto ativado: toque em Fazer amizade nele também.
+More than one handheld is befriending at once. Try again with just the two of you.	Mais de um console está tentando fazer amizade ao mesmo tempo. Tente de novo só com vocês dois.
+The other handheld did not say yes in time.	O outro console não disse sim a tempo.
+No other RG DS answered. It needs to be awake, on the same Wi-Fi, with Nearby on.	Nenhum outro RG DS respondeu. Ele precisa estar ligado, no mesmo Wi-Fi e com Por perto ativado.
+Turn on and befriend	Ligar e fazer amizade
+No friends nearby	Nenhum amigo por perto
+Apps	Apps
+Remove app	Remover app
+Remove this app? What it saved stays.	Remover este app? O que ele salvou fica.
+Visible to everyone	Visível para todos
+Visible to friends	Visível para amigos
+Not on Wi-Fi	Sem Wi-Fi
+Both screens show {0}	As duas telas mostram {0}
+Nearby is off	Por perto está desligado
+Turn it on to see friends and befriend handhelds on the same Wi-Fi.	Ligue para ver amigos e fazer amizade com consoles na mesma Wi-Fi.
+Join the same Wi-Fi network as the other handheld.	Conecte-se à mesma rede Wi-Fi do outro console.
+Looking for handhelds nearby…	Procurando consoles por perto…
+The other RG DS needs to be awake, on this Wi-Fi, with Nearby on.	O outro RG DS precisa estar acordado, nesta Wi-Fi e com Por perto ligado.
+Waiting for a yes	Esperando um sim
+Said not now	Disse agora não
+Not friends yet	Ainda não são amigos
+Ask again	Pedir de novo
+{0} said not now	{0} disse agora não
+{0} did not answer	{0} não respondeu
+{0} has not answered yet	{0} ainda não respondeu
+{0} wants to be friends. Open Nearby in the Control Center to answer.	{0} quer fazer amizade. Abra Por perto na central de controle para responder.
+See friends and befriend handhelds on the same Wi-Fi.	Veja amigos e faça amizade com consoles na mesma Wi-Fi.
+Befriend another RG DS: open Nearby in the Control Center and pick it from the list.	Faça amizade com outro RG DS: abra Por perto na central de controle e escolha-o na lista.
+Same as menu	Igual ao menu
+Games with their own DS language keep it.	Jogos com idioma de DS próprio o mantêm.
+{0} is a different version here	{0} é outra versão aqui
+{0} is not in your library	{0} não está na sua biblioteca
+Joining {0}…	Entrando com {0}…
+Join {0}	Entrar em {0}
+Store	Loja
+Featured	Destaques
+Create	Criar
+Watch & listen	Assistir e ouvir
+Look	Visual
+Installed	Instalado
+Update all	Atualizar tudo
+Uses the internet	Usa a internet
+From the author's GitHub	Do GitHub do autor
+1 update waiting	1 atualização esperando
+{0} updates waiting	{0} atualizações esperando
+Apps made for both screens	Apps feitos para as duas telas
+The store needs the internet the first time	A loja precisa de internet na primeira vez
+Connect to Wi-Fi, then open the Store again.	Conecte-se ao Wi-Fi e abra a Loja de novo.
+The store list could not be verified	Não foi possível verificar a lista da loja
+Nothing is installed from it until it can be checked again.	Nada é instalado dela até que possa ser verificada de novo.
+Nothing here yet	Nada aqui ainda
+New apps arrive with the store's list.	Apps novos chegam com a lista da loja.
+The store did not open	A loja não abriu
+Sections	Seções
+Remove this app?	Remover este app?
+Remove data too	Remover os dados também
+The app is not on the Apps shelf yet.	O app ainda não está na estante de Apps.
+The Sound toy is on the Apps shelf now	O brinquedo de som agora está na estante de Apps
+{0} is on your Apps shelf.	{0} está na sua estante de Apps.
+The app list is not available. Check Wi-Fi and try again.	A lista de apps não está disponível. Verifique o Wi-Fi e tente de novo.
+The app list could not be verified. Try again later.	Não foi possível verificar a lista de apps. Tente mais tarde.
+Play together	Jogar juntos
+{0} wants to play	{0} quer jogar
+Play with {0}	Jogar com {0}
+{0} said yes	{0} disse sim
+{0} needs the game first	{0} precisa do jogo primeiro
+No DS games to play	Nenhum jogo de DS para jogar
+{0} wants to play. Open Nearby in the Control Center.	{0} quer jogar. Abra Por perto na central de controle.

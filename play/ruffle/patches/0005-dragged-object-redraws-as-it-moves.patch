@@ -1,0 +1,16 @@
+diff --git a/core/src/player.rs b/core/src/player.rs
+--- a/core/src/player.rs
++++ b/core/src/player.rs
+@@ -1469,6 +1469,12 @@
+ 
+                 new_position
+             };
++
++            // RG DS: a dragged object (a game's own cursor) that moved is drawn again now, not at the movie's next
++            // frame: it follows the pointer at the screen's rate, as the pointer does.
++            if new_position.x != display_object.x() || new_position.y != display_object.y() {
++                *context.needs_render = true;
++            }
+ 
+             // TODO: Introduce `DisplayObject::set_position()`?
+             display_object.set_x(new_position.x);

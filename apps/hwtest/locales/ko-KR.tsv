@@ -1,0 +1,189 @@
+# UTF-8 source	translation. One entry per line.
+{0} of {1}	{0}/{1}
+Every button works	모든 버튼이 작동합니다
+Only the handheld's own pad reports {0}	{0}은(는) 기기 자체 패드에서만 감지됩니다
+Every square responds	모든 칸이 반응합니다
+Record something first	먼저 녹음하세요
+No sound output: {0}	소리 출력 없음: {0}
+SDL cannot record here: {0}	여기서는 SDL로 녹음할 수 없습니다: {0}
+no microphone	마이크 없음
+Recording	녹음 중
+Could not save the report	보고서를 저장할 수 없습니다
+Report saved	보고서를 저장했습니다
+Starting over	처음부터 다시 시작합니다
+All buttons work	모든 버튼 정상
+No stick on	이 컴퓨터에는
+this computer	스틱이 없습니다
+go round	한 바퀴 돌리기
+keyboard	키보드
+Presses show here	누른 버튼이 여기에 표시됩니다
+first	처음
+Press every button on the list below	아래 목록의 버튼을 모두 누르세요
+Pages	페이지
+Every button is listened to: tap a tab to leave	모든 버튼을 감지하는 중: 나가려면 탭을 누르세요
+Stick round	스틱 돌리기
+L3 click	L3 클릭
+handheld only	기기 전용
+The system's keys (not waited for)	시스템 키 (기다리지 않음)
+seen	감지됨
+Home closes this app, power sleeps, volume changes the level.	홈은 앱을 닫고, 전원은 절전, 볼륨은 음량을 바꿉니다.
+{0} of {1} squares	{0}/{1}칸
+{0} covered	{0} 덮음
+{0} reports/s	초당 {0}회
+jitter {0} px	떨림 {0}px
+hold still for jitter	가만히 두면 떨림 측정
+{0} / {1} fingers	손가락 {0} / {1}개
+Draw on the lower screen	아래 화면에 그리세요
+Square test	칸 테스트
+Paint every square	모든 칸을 칠하세요
+Slide a finger over the whole screen	화면 전체를 손가락으로 쓸어 보세요
+Draw here with one finger or more	여기에 손가락 하나 이상으로 그리세요
+Squares	칸
+Side by side: the two bars should stay in line	나란히: 두 막대가 줄을 맞춰야 합니다
+Over the hinge: no jump or pause in the gap	경첩 너머로: 틈에서 튀거나 멈추지 않아야 합니다
+X: other sweep   A, B or a tap: stop	X: 다른 방향   A, B 또는 탭: 정지
+{0} on the lower screen	아래 화면에 {0}
+Look for pixels that stay dark or lit, and for bands in the ramps.	계속 어둡거나 켜진 픽셀과 그라데이션의 띠를 찾아보세요.
+Screen	화면
+Sync	동기
+Sync test	동기 테스트
+across the hinge	경첩을 가로질러
+Show on	표시 위치
+Sweep	스윕
+Your recording	내 녹음
+1 kHz tone	1kHz 톤
+Play a tone below	아래에서 톤을 재생하세요
+Each side alone, then a sweep	한쪽씩, 그다음 스윕
+Microphone	마이크
+silence	무음
+loudest {0} dB	최대 {0}dB
+off	꺼짐
+Speak or blow while it listens	듣는 동안 말하거나 바람을 부세요
+Recording...	녹음 중…
+No recording yet	아직 녹음이 없습니다
+Play	재생
+Recording: speak now	녹음 중: 지금 말하세요
+Listening: speak, clap or blow	듣는 중: 말하거나 손뼉 치거나 바람을 부세요
+Playing: listen to each side	재생 중: 양쪽을 들어 보세요
+Nothing is opened until you play or listen	재생하거나 들을 때까지 아무것도 열리지 않습니다
+Sound is free again	사운드가 다시 해제되었습니다
+{0}% strength	세기 {0}%
+Tap a pattern below to feel it	아래 패턴을 눌러 느껴 보세요
+Rumble {0}%	진동 {0}%
+Felt through the motor at this strength, apart from the Menu haptics setting	이 세기로 모터를 통해 느껴집니다 (메뉴 햅틱 설정과 별개)
+No motor on this computer: the pattern is drawn, not felt	이 컴퓨터에는 모터가 없습니다: 패턴은 그려지기만 합니다
+Held rumble, as games use it	지속 진동 (게임에서 쓰는 방식)
+Not on this computer	이 컴퓨터에는 없습니다
+No power supplies under {0}	{0}에 전원 공급 장치가 없습니다
+No battery among the power supplies	전원 공급 장치 중에 배터리가 없습니다
+Not reported	보고되지 않음
+Chart above	위 차트
+Power supplies	전원 공급 장치
+connected	연결됨
+not connected	연결 안 됨
+Lid	덮개
+{0} problem	문제 {0}개
+{0} problems	문제 {0}개
+{0} of {1} work	{0}/{1} 정상
+Change	변경
+Save report	보고서 저장
+saved	저장됨
+Buttons	버튼
+Screens	화면
+Sound	사운드
+Rumble	진동
+Report	보고서
+Buttons & stick	버튼과 스틱
+Sound & microphone	사운드와 마이크
+Battery & lid	배터리와 덮개
+Black	검정
+Grey 50%	회색 50%
+Grey steps	회색 단계
+Smooth ramp	부드러운 그라데이션
+Colour ramps	색상 그라데이션
+Checker 1 pixel	체크 무늬 1픽셀
+Checker 16	체크 무늬 16
+Top	위
+Bottom	아래
+Record 3 s	3초 녹음
+Play back	재생
+Listen	듣기
+then play back	그다음 재생
+louder	더 크게
+live meter	실시간 미터
+Not checked	확인 안 함
+Works	정상
+Problem	문제
+Up	위
+Down	아래
+Stick	스틱
+Position	위치
+Reach	도달 범위
+Roundness error	원형 오차
+Rests off centre	중심 벗어남
+Buttons from	버튼 입력원
+Power button	전원 버튼
+Volume +	볼륨 +
+Volume -	볼륨 -
+Current	전류
+Power	전력
+Temperature	온도
+Charge	충전량
+Handled by the system	시스템이 처리
+Closing it puts the handheld to sleep	닫으면 기기가 절전 모드로 들어갑니다
+Not readable	읽을 수 없음
+Closed	닫힘
+Open	열림
+Unfavourite	즐겨찾기 해제
+Mains	AC 전원
+Wireless	무선
+Discharging	방전 중
+Not charging	충전 안 함
+Full	완충
+Unknown	알 수 없음
+{0} of {1} ticked	{0}/{1} 확인됨
+stick reach {0}	스틱 도달 범위 {0}
+{0} of {1} patterns shown	패턴 {0}/{1} 표시됨
+left	왼쪽
+right	오른쪽
+sweep	스윕
+Nothing played yet	아직 재생한 것이 없습니다
+Played {0}	재생함: {0}
+Not listened to yet	아직 들어 보지 않음
+Loudest {0} dB	최대 {0}dB
+heard sound	소리 감지됨
+nearly silent	거의 무음
+{0} played	{0}개 재생함
+No microphone	마이크 없음
+Battery found, no charge reading	배터리 있음, 충전량을 읽을 수 없음
+Closing it puts the handheld to sleep; the system handles it	닫으면 기기가 절전 모드로 들어갑니다(시스템이 처리합니다)
+Draw on either screen	어느 화면에든 그려 보세요
+Every square on the top screen responds	위 화면의 모든 칸이 반응합니다
+Headphones plugged in: the sound goes to them	헤드폰 연결됨: 소리가 헤드폰으로 나갑니다
+Headphones: not plugged in	헤드폰: 연결되지 않음
+Headphones: the jack cannot be read	헤드폰: 단자를 읽을 수 없음
+Hear nothing? Turn the volume up with Volume +.	소리가 안 들리나요? 볼륨 +로 볼륨을 높이세요.
+Listening stopped after 30 s	30초 후 듣기를 멈췄습니다
+Lower screen done	아래 화면 완료
+No jack switch found	단자 스위치를 찾을 수 없음
+Not tested here	여기서는 테스트하지 않음
+Not tried yet	아직 시도하지 않음
+Now the lower screen	이제 아래 화면
+Now the top screen	이제 위 화면
+Open the Battery page	배터리 페이지를 여세요
+Paint every square here too	여기서도 모든 칸을 칠하세요
+Plug headphones in once	헤드폰을 한 번 연결하세요
+Plugged in and out	연결과 분리 확인
+Press again	한 번 더 누르세요
+R3 click	R3 클릭
+Right stick round	오른쪽 스틱 돌리기
+Saved to {0}	{0}에 저장됨
+Seen plugged in, not out yet	연결은 확인, 아직 분리 안 함
+This screen is a touchscreen as well	이 화면도 터치스크린입니다
+Top screen done	위 화면 완료
+Top screen: {0} covered	위 화면: {0} 덮음
+both	양쪽
+clears every result	모든 결과를 지웁니다
+right stick reach {0}	오른쪽 스틱 도달 범위 {0}
+top {0} of {1}	위 {0}/{1}
+{0}% charged	{0}% 충전됨

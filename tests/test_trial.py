@@ -20,7 +20,6 @@ LABEL b
 
 
 class Trial(unittest.TestCase):
-
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         root = Path(self.tmp.name)

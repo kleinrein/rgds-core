@@ -25,7 +25,9 @@ bool Audio::open(bool native_rate) {
     const char* drv = SDL_GetCurrentAudioDriver();
     if (drv && (std::strcmp(drv, "pipewire") == 0 || std::strcmp(drv, "pulseaudio") == 0)) {
       SDL_AudioSpec def{};
-      if (SDL_GetDefaultAudioInfo(nullptr, &def, 0) == 0 && def.freq > 0) freq = def.freq;
+      if (SDL_GetDefaultAudioInfo(nullptr, &def, 0) == 0 && def.freq > 0) {
+        freq = def.freq;
+      }
     }
 #endif
     want.freq = freq;
@@ -36,7 +38,9 @@ bool Audio::open(bool native_rate) {
   want.callback = nullptr;
   dev_ = SDL_OpenAudioDevice(nullptr, 0, &want, &got, SDL_AUDIO_ALLOW_FREQUENCY_CHANGE);
   if (!dev_) {
-    if (!quiet_open_) std::fprintf(stderr, "audio: %s (continuing without sound)\n", SDL_GetError());
+    if (!quiet_open_) {
+      std::fprintf(stderr, "audio: %s (continuing without sound)\n", SDL_GetError());
+    }
     return false;
   }
   rate_ = got.freq > 0 ? static_cast<u32>(got.freq) : spu::Spu::SAMPLE_RATE;
@@ -85,7 +89,9 @@ bool Audio::open_capture() {
 
 const std::vector<s16>& Audio::capture() {
   mic_.clear();
-  if (!cap_) return mic_;
+  if (!cap_) {
+    return mic_;
+  }
   const u32 per_frame = spu::Spu::SAMPLE_RATE / 60 + 1;
   u32 avail = SDL_GetQueuedAudioSize(cap_) / 2;
   if (avail > per_frame * 4) { // stale backlog: keep the newest
@@ -114,7 +120,9 @@ void Audio::push(NDS& nds, bool drop) {
   if (!dev_ && lost_ && ++lost_retry_ >= 60) {
     lost_retry_ = 0;
     quiet_open_ = true;
-    if (open(native_rate_)) lost_ = false;
+    if (open(native_rate_)) {
+      lost_ = false;
+    }
     quiet_open_ = false;
   }
 
@@ -123,14 +131,27 @@ void Audio::push(NDS& nds, bool drop) {
     const u32 queued = SDL_GetQueuedAudioSize(dev_);
     const double now = static_cast<double>(queued) / frame_bytes_;
     depth_ = depth_ < 0 ? now : depth_ + (now - depth_) * DRC_SMOOTH;
-    if (now > target_frames_ + MAX_FRAMES) over_ = true;
-    else if (now <= target_frames_) over_ = false;
+    if (now > target_frames_ + MAX_FRAMES) {
+      over_ = true;
+    } else if (now <= target_frames_) {
+      over_ = false;
+    }
     ++stats_.frames;
-    if (queued == 0) ++stats_.dry;
-    if (now < 0.5) ++stats_.under_half;
-    if (now < 1.0) ++stats_.under_one;
-    if (now < stats_.min_depth) stats_.min_depth = now;
-    if (now > stats_.max_depth) stats_.max_depth = now;
+    if (queued == 0) {
+      ++stats_.dry;
+    }
+    if (now < 0.5) {
+      ++stats_.under_half;
+    }
+    if (now < 1.0) {
+      ++stats_.under_one;
+    }
+    if (now < stats_.min_depth) {
+      stats_.min_depth = now;
+    }
+    if (now > stats_.max_depth) {
+      stats_.max_depth = now;
+    }
   }
 
   if (over_ || (drop && (!dev_ || SDL_GetQueuedAudioSize(dev_) > frame_bytes_ * target_frames_))) {
@@ -144,14 +165,19 @@ void Audio::push(NDS& nds, bool drop) {
   if (dev_ && depth_ >= 0) {
     const double err = depth_ - target_frames_;
     trim_ = err * DRC_GAIN;
-    if (trim_ > DRC_CLAMP) trim_ = DRC_CLAMP;
-    else if (trim_ < -DRC_CLAMP) trim_ = -DRC_CLAMP;
+    if (trim_ > DRC_CLAMP) {
+      trim_ = DRC_CLAMP;
+    } else if (trim_ < -DRC_CLAMP) {
+      trim_ = -DRC_CLAMP;
+    }
   }
 
   s16 buf[2048 * 2];
   size_t n;
   while ((n = nds.spu.take(buf, 2048)) != 0) {
-    if (!dev_) continue;
+    if (!dev_) {
+      continue;
+    }
     // Always resampled, even at matching rates, since the trim is applied
     // here. Step is input frames per output frame, 16.16.
     const double ratio = in_rate_ / rate_ * speed_ * (1.0 + trim_);
@@ -162,7 +188,9 @@ void Audio::push(NDS& nds, bool drop) {
       const s16 cl = buf[i * 2], cr = buf[i * 2 + 1];
       while (phase_ < 0x10000) {
         const u32 f = phase_;
-        if ((m + 1) * 2 > out_.size()) out_.resize(out_.size() * 2);
+        if ((m + 1) * 2 > out_.size()) {
+          out_.resize(out_.size() * 2);
+        }
         out_[m * 2] = static_cast<s16>(prev_l_ + (((cl - prev_l_) * static_cast<s32>(f)) >> 16));
         out_[m * 2 + 1] = static_cast<s16>(prev_r_ + (((cr - prev_r_) * static_cast<s32>(f)) >> 16));
         ++m;
@@ -173,16 +201,21 @@ void Audio::push(NDS& nds, bool drop) {
       prev_r_ = cr;
     }
     s16* out = out_.data();
-    if (muted_) std::memset(out, 0, m * 4);
-    else if (volume_ != 100) {
+    if (muted_) {
+      std::memset(out, 0, m * 4);
+    } else if (volume_ != 100) {
       const int g = volume_ * 256 / 100;
-      for (size_t i = 0; i < m * 2; ++i) out[i] = static_cast<s16>((out[i] * g) >> 8);
+      for (size_t i = 0; i < m * 2; ++i) {
+        out[i] = static_cast<s16>((out[i] * g) >> 8);
+      }
     }
     SDL_QueueAudio(dev_, out, static_cast<u32>(m * 4));
   }
 }
 
-void Audio::set_speed(double factor) { speed_ = factor > 0.05 ? (factor < 20.0 ? factor : 20.0) : 0.05; }
+void Audio::set_speed(double factor) {
+  speed_ = factor > 0.05 ? (factor < 20.0 ? factor : 20.0) : 0.05;
+}
 
 void Audio::apply_target_ms(double ms) {
   target_frames_ = std::clamp(ms, MIN_MS, MAX_MS) / FRAME_MS;
@@ -191,7 +224,9 @@ void Audio::apply_target_ms(double ms) {
 }
 
 void Audio::set_buffer_ms(double ms) {
-  if (!(ms > 0.0)) ms = DEFAULT_MS; // unset, unparseable, or a NaN out of atof
+  if (!(ms > 0.0)) {
+    ms = DEFAULT_MS; // unset, unparseable, or a NaN out of atof
+  }
   auto_ = false;
   apply_target_ms(ms);
 }
@@ -205,15 +240,21 @@ void Audio::set_buffer_auto() {
 }
 
 void Audio::queue_silence(double ms) {
-  if (!dev_ || ms <= 0.0) return;
+  if (!dev_ || ms <= 0.0) {
+    return;
+  }
   const size_t frames = static_cast<size_t>(ms / 1000.0 * rate_);
-  if (!frames) return;
+  if (!frames) {
+    return;
+  }
   const std::vector<s16> zero(frames * 2, 0);
   SDL_QueueAudio(dev_, zero.data(), static_cast<u32>(frames * 4));
 }
 
 void Audio::auto_tick(bool on_time) {
-  if (!auto_ || !dev_) return;
+  if (!auto_ || !dev_) {
+    return;
+  }
   // Ignore right after a step, and at startup (queue filling from empty
   // would otherwise read as underruns and grow the target needlessly).
   if (auto_settle_ > 0) {
@@ -223,19 +264,24 @@ void Audio::auto_tick(bool on_time) {
   }
 
   ++auto_frames_;
-  if (on_time) ++auto_on_time_;
-  if (auto_frames_ < AUTO_WINDOW) return;
+  if (on_time) {
+    ++auto_on_time_;
+  }
+  if (auto_frames_ < AUTO_WINDOW) {
+    return;
+  }
 
   const u64 dry = stats_.dry - auto_dry_mark_;
   const bool keeping_up = auto_on_time_ * 100 >= auto_frames_ * AUTO_ON_TIME_PCT;
   const double now = buffer_ms();
 
-  if (dbg_auto_)
+  if (dbg_auto_) {
     std::fprintf(stderr, "[audio] auto: %.0f ms, %llu dry, %d/%d frames on time -> %s\n", now,
                  static_cast<unsigned long long>(dry), auto_on_time_, auto_frames_,
                  !keeping_up ? "behind, leaving it"
                  : dry       ? "grow"
                              : "clean");
+  }
   if (!keeping_up) {
     auto_calm_ = 0;
   } else if (dry) {
@@ -257,10 +303,14 @@ void Audio::auto_tick(bool on_time) {
   auto_dry_mark_ = stats_.dry;
 }
 
-void Audio::set_volume(int percent) { volume_ = percent < 0 ? 0 : (percent > 100 ? 100 : percent); }
+void Audio::set_volume(int percent) {
+  volume_ = percent < 0 ? 0 : (percent > 100 ? 100 : percent);
+}
 
 void Audio::pause(bool p) {
-  if (!dev_) return;
+  if (!dev_) {
+    return;
+  }
   SDL_PauseAudioDevice(dev_, p ? 1 : 0);
   if (p) {
     SDL_ClearQueuedAudio(dev_);

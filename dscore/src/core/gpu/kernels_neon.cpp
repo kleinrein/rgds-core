@@ -22,6 +22,7 @@ namespace {
 struct Mask4 {
   uint32x4_t m[4];
 };
+
 // Sign-extending: 0xFF becomes an all-ones lane mask; values below 0x80 (e.g. alphas) widen unchanged.
 inline Mask4 widen(uint8x16_t m8) {
   const int8x16_t s = vreinterpretq_s8_u8(m8);
@@ -29,6 +30,7 @@ inline Mask4 widen(uint8x16_t m8) {
   return {{vreinterpretq_u32_s32(vmovl_s16(vget_low_s16(lo))), vreinterpretq_u32_s32(vmovl_s16(vget_high_s16(lo))),
            vreinterpretq_u32_s32(vmovl_s16(vget_low_s16(hi))), vreinterpretq_u32_s32(vmovl_s16(vget_high_s16(hi)))}};
 }
+
 // four u32x4 -> u8x16 (low bytes).
 inline uint8x16_t narrow(uint32x4_t a, uint32x4_t b, uint32x4_t c, uint32x4_t d) {
   return vcombine_u8(vmovn_u16(vcombine_u16(vmovn_u32(a), vmovn_u32(b))),
@@ -74,6 +76,7 @@ inline uint32x4_t brighten4(uint32x4_t v, u32 factor, u32 bias) {
   dg = vandq_u32(vshrq_n_u32(dg, 4), mg);
   return vorrq_u32(vorrq_u32(vaddq_u32(rb, drb), vaddq_u32(g, dg)), vdupq_n_u32(0xFF000000));
 }
+
 inline uint32x4_t darken4(uint32x4_t v, u32 factor, u32 bias) {
   const uint32x4_t mrb = vdupq_n_u32(0x3F003F), mg = vdupq_n_u32(0x003F00);
   const uint32x4_t rb = vandq_u32(v, mrb), g = vandq_u32(v, mg);
@@ -94,6 +97,7 @@ template <int shift> inline uint8x16_t blend16(uint8x16_t a, uint8x16_t b, uint8
   const uint16x8_t hi = compat::mlal_high_u8(compat::mlal_high_u8(rnd, a, ea), b, eb);
   return vminq_u8(vcombine_u8(vshrn_n_u16(lo, shift), vshrn_n_u16(hi, shift)), vdupq_n_u8(63));
 }
+
 // c + (((63 - c) * factor + bias) >> 4); scalar's & 0x3F after shift is a no-op here, dropped.
 inline uint8x16_t brighten16(uint8x16_t c, uint8x8_t factor, u16 bias) {
   const uint8x16_t inv = vsubq_u8(vdupq_n_u8(63), c);
@@ -101,6 +105,7 @@ inline uint8x16_t brighten16(uint8x16_t c, uint8x8_t factor, u16 bias) {
   const uint16x8_t hi = vmlal_u8(vdupq_n_u16(bias), vget_high_u8(inv), factor);
   return vaddq_u8(c, vcombine_u8(vshrn_n_u16(lo, 4), vshrn_n_u16(hi, 4)));
 }
+
 // c - ((c * factor + bias) >> 4), likewise.
 inline uint8x16_t darken16(uint8x16_t c, uint8x8_t factor, u16 bias) {
   const uint16x8_t lo = vmlal_u8(vdupq_n_u16(bias), vget_low_u8(c), factor);
@@ -141,7 +146,9 @@ void composite_line(u32 bldcnt, u32 eva, u32 evb, u32 evy, const Pixel* top, con
     // Most blocks blend nothing: copy through whole records, no de-interleave.
     if (compat::maxv_u8(vorrq_u8(vorrq_u8(objblend, blend3d), fx)) == 0) {
       const uint32x4_t alpha = vdupq_n_u32(0xFF000000);
-      for (u32 k = 0; k < 16; k += 4) vst1q_u32(out + i + k, vorrq_u32(vld1q_u32(top + i + k), alpha));
+      for (u32 k = 0; k < 16; k += 4) {
+        vst1q_u32(out + i + k, vorrq_u32(vld1q_u32(top + i + k), alpha));
+      }
       continue;
     }
     uint8x16x4_t a = vld4q_u8(reinterpret_cast<const u8*>(top + i));
@@ -157,9 +164,13 @@ void composite_line(u32 bldcnt, u32 eva, u32 evb, u32 evy, const Pixel* top, con
     if (has_fx) {
       for (u32 c = 0; c < 3; ++c) {
         uint8x16_t o_fx = a.val[c];
-        if (effect == 1) o_fx = vbslq_u8(t2hit, blend16<4>(a6[c], b6[c], veva, vevb), a.val[c]);
-        else if (effect == 2) o_fx = brighten16(a6[c], vevy, 8);
-        else if (effect == 3) o_fx = darken16(a6[c], vevy, 7);
+        if (effect == 1) {
+          o_fx = vbslq_u8(t2hit, blend16<4>(a6[c], b6[c], veva, vevb), a.val[c]);
+        } else if (effect == 2) {
+          o_fx = brighten16(a6[c], vevy, 8);
+        } else if (effect == 3) {
+          o_fx = darken16(a6[c], vevy, 7);
+        }
         o[c] = vbslq_u8(fx, o_fx, a.val[c]);
       }
     }
@@ -167,14 +178,17 @@ void composite_line(u32 bldcnt, u32 eva, u32 evb, u32 evy, const Pixel* top, con
       // 3D blend with (alpha + 1) of 32; alpha 31 passes the top record through.
       const uint8x16_t a3 = vaddq_u8(vandq_u8(a.val[3], vdupq_n_u8(0x1F)), vdupq_n_u8(1));
       const uint8x16_t eb3 = vsubq_u8(v32, a3), keep = vceqq_u8(a3, v32);
-      for (u32 c = 0; c < 3; ++c)
+      for (u32 c = 0; c < 3; ++c) {
         o[c] = vbslq_u8(blend3d, vbslq_u8(keep, a.val[c], blend16<5>(a6[c], b6[c], a3, eb3)), o[c]);
+      }
     }
     if (has_obj) {
       // OBJ blend: bitmap sprites use their own alpha as EVA, 16 - EVA as EVB.
       const uint8x16_t ea = vbslq_u8(is_bitmap, vld1q_u8(top_alpha + i), veva);
       const uint8x16_t eb = vbslq_u8(is_bitmap, vsubq_u8(v16, ea), vevb);
-      for (u32 c = 0; c < 3; ++c) o[c] = vbslq_u8(objblend, blend16<4>(a6[c], b6[c], ea, eb), o[c]);
+      for (u32 c = 0; c < 3; ++c) {
+        o[c] = vbslq_u8(objblend, blend16<4>(a6[c], b6[c], ea, eb), o[c]);
+      }
     }
     const uint8x16x4_t rec = {o[0], o[1], o[2], vff};
     vst4q_u8(reinterpret_cast<u8*>(out + i), rec);
@@ -204,6 +218,7 @@ inline uint8x16x4_t pal16_table(const Pixel* pal) {
   const u8* p = reinterpret_cast<const u8*>(pal);
   return {{vld1q_u8(p), vld1q_u8(p + 16), vld1q_u8(p + 32), vld1q_u8(p + 48)}};
 }
+
 // 8 indices -> 8 records through a 16-entry palette held as a 64-byte table.
 inline void pal16_row(uint8x8_t idx, const uint8x16x4_t& table, Pixel* px) {
   const uint8x8_t i4 = vshl_n_u8(idx, 2);
@@ -238,6 +253,7 @@ inline void obj_plot16(uint8x16_t opq, uint8x16_t valid, uint16x8_t v0, uint16x8
   vst1q_u16(px, vbslq_u16(m0, v0, vld1q_u16(px)));
   vst1q_u16(px + 8, vbslq_u16(m1, v1, vld1q_u16(px + 8)));
 }
+
 const uint8x16_t kLane16 = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15};
 }
 
@@ -252,9 +268,13 @@ void resolve16_top(const u16* top, const u8* top_tid, const Pixel* const* tables
     const u8 t0 = top_tid[i];
     if (compat::uniform_u8_mem(top_tid + i) && !(line3d && t0 == T_BG0)) {
       const Pixel* tab = tables[t0];
-      if (tab == direct_table()) direct16(top + i, top_px + i);
-      else
-        for (u32 k = 0; k < 16; ++k) top_px[i + k] = tab[top[i + k] & 0x7FFF] | 0xFF000000;
+      if (tab == direct_table()) {
+        direct16(top + i, top_px + i);
+      } else {
+        for (u32 k = 0; k < 16; ++k) {
+          top_px[i + k] = tab[top[i + k] & 0x7FFF] | 0xFF000000;
+        }
+      }
     } else {
       for (u32 k = 0; k < 16; ++k) {
         const u8 t = top_tid[i + k];
@@ -315,12 +335,20 @@ void resolve16_full(const u16* top, const u8* top_tid, const u16* second, const 
     if (top_run && second_run) {
       const Pixel* top_tab = tables[t0];
       const Pixel* second_tab = tables[s0];
-      if (top_tab == direct_table()) direct16(top + i, top_px + i);
-      else
-        for (u32 k = 0; k < 16; ++k) top_px[i + k] = top_tab[top[i + k] & 0x7FFF] | 0xFF000000;
-      if (second_tab == direct_table()) direct16(second + i, second_px + i);
-      else
-        for (u32 k = 0; k < 16; ++k) second_px[i + k] = second_tab[second[i + k] & 0x7FFF] | 0xFF000000;
+      if (top_tab == direct_table()) {
+        direct16(top + i, top_px + i);
+      } else {
+        for (u32 k = 0; k < 16; ++k) {
+          top_px[i + k] = top_tab[top[i + k] & 0x7FFF] | 0xFF000000;
+        }
+      }
+      if (second_tab == direct_table()) {
+        direct16(second + i, second_px + i);
+      } else {
+        for (u32 k = 0; k < 16; ++k) {
+          second_px[i + k] = second_tab[second[i + k] & 0x7FFF] | 0xFF000000;
+        }
+      }
     } else {
       for (u32 k = 0; k < 16; ++k) {
         const u8 t = top_tid[i + k];
@@ -388,6 +416,7 @@ template <int pal_shift> [[gnu::always_inline]] inline uint8x16_t text_pair(uint
   vst1q_u16(v + 8, vandq_u16(m1, o1));
   return idx;
 }
+
 // One tile, for an odd tail.
 [[gnu::always_inline]] inline uint8x8_t text_one(uint8x8_t idx, u8 c, u16 base, u16* v) {
   idx = vbsl_u8(vdup_n_u8((c & 0x10) ? 0xFF : 0), vrev64_u8(idx), idx);
@@ -436,29 +465,36 @@ bool text_row_256(const u8* rows, const u8* ctl, u32 n, bool ext, u16* v) {
     const uint8x16_t idx = vld1q_u8(rows);
     any = vorrq_u8(any, ext ? text_pair<8>(idx, ctl + t, v) : text_pair<0>(idx, ctl + t, v));
   }
-  if (t < n)
+  if (t < n) {
     any = vorrq_u8(any, vcombine_u8(text_one(vld1_u8(rows), ctl[t], ext ? static_cast<u16>((ctl[t] & 0xF) << 8) : 0, v),
                                     vdup_n_u8(0)));
+  }
   return compat::maxv_u8(any) != 0;
 }
 
 namespace {
 // 16 lanes of the window test for a BG (bit wbit) or OBJ (bit 4).
-inline uint8x16_t win_mask(const u8* win, u8 wbit) { return vtstq_u8(vld1q_u8(win), vdupq_n_u8(wbit)); }
+inline uint8x16_t win_mask(const u8* win, u8 wbit) {
+  return vtstq_u8(vld1q_u8(win), vdupq_n_u8(wbit));
+}
+
 // u16 opaque bits of 16 values as a byte mask.
 inline uint8x16_t opaque_mask(uint16x8_t a, uint16x8_t b) {
   return vtstq_u8(vcombine_u8(vshrn_n_u16(a, 8), vshrn_n_u16(b, 8)), vdupq_n_u8(0x80));
 }
+
 inline void split16(uint8x16_t m8, uint16x8_t& m0, uint16x8_t& m1) {
   const int8x16_t ws = vreinterpretq_s8_u8(m8);
   m0 = vreinterpretq_u16_s16(vmovl_s8(vget_low_s8(ws)));
   m1 = vreinterpretq_u16_s16(vmovl_s8(vget_high_s8(ws)));
 }
+
 // The OBJ table id per lane from the attribute byte.
 inline uint8x16_t obj_tid16(uint8x16_t a) {
   const uint8x16_t bitmap = vtstq_u8(a, vdupq_n_u8(OA_BITMAP)), std = vtstq_u8(a, vdupq_n_u8(OA_STDPAL));
   return vbslq_u8(bitmap, vdupq_n_u8(T_OBJ_DIRECT), vbslq_u8(std, vdupq_n_u8(T_OBJ_STD), vdupq_n_u8(T_OBJ_EXT)));
 }
+
 inline void merge16(uint8x16_t m8, uint16x8_t v0, uint16x8_t v1, uint8x16_t tid, u16* top, u8* top_tid, u16* second,
                     u8* second_tid) {
   uint16x8_t m0, m1;
@@ -479,9 +515,10 @@ inline void merge16(uint8x16_t m8, uint16x8_t v0, uint16x8_t v1, uint8x16_t tid,
 // than the merge it would skip, even on a mostly-transparent line.
 void select16_nowin(const u16* v, u8 tid, u16* top, u8* top_tid, u16* second, u8* second_tid) {
   const uint8x16_t vtid = vdupq_n_u8(tid);
-  for (u32 i = 0; i < 256; i += 16)
+  for (u32 i = 0; i < 256; i += 16) {
     merge16(opaque_mask(vld1q_u16(v + i), vld1q_u16(v + i + 8)), vld1q_u16(v + i), vld1q_u16(v + i + 8), vtid, top + i,
             top_tid + i, second + i, second_tid + i);
+  }
 }
 
 void select16_obj_nowin(const u16* v, const u8* attr, u32 prio, u16* top, u8* top_tid, u16* second, u8* second_tid) {
@@ -518,9 +555,10 @@ void select16_obj(const u16* v, const u8* attr, const u8* win, u32 prio, u16* to
 
 void select16_flat_nowin(const u16* v, u8 tid, u16* top, u8* top_tid) {
   const uint8x16_t vtid = vdupq_n_u8(tid);
-  for (u32 i = 0; i < 256; i += 16)
+  for (u32 i = 0; i < 256; i += 16) {
     merge16(opaque_mask(vld1q_u16(v + i), vld1q_u16(v + i + 8)), vld1q_u16(v + i), vld1q_u16(v + i + 8), vtid, top + i,
             top_tid + i, nullptr, nullptr);
+  }
 }
 
 void select16_obj_flat_nowin(const u16* v, const u8* attr, u32 prio, u16* top, u8* top_tid) {
@@ -559,18 +597,26 @@ void resolve16(const u16* top, const u8* top_tid, const Pixel* const* tables, Pi
   for (u32 i = 0; i < 256; i += 16) {
     if (compat::uniform_u8_mem(top_tid + i)) {
       const Pixel* tab = tables[top_tid[i]];
-      if (tab == direct_table()) direct16(top + i, out + i);
-      else
-        for (u32 k = 0; k < 16; ++k) out[i + k] = tab[top[i + k] & 0x7FFF] | 0xFF000000;
+      if (tab == direct_table()) {
+        direct16(top + i, out + i);
+      } else {
+        for (u32 k = 0; k < 16; ++k) {
+          out[i + k] = tab[top[i + k] & 0x7FFF] | 0xFF000000;
+        }
+      }
     } else {
-      for (u32 k = 0; k < 16; ++k) out[i + k] = resolve_one(tables[top_tid[i + k]], top[i + k]);
+      for (u32 k = 0; k < 16; ++k) {
+        out[i + k] = resolve_one(tables[top_tid[i + k]], top[i + k]);
+      }
     }
   }
 }
 
 void resolve16_one(const u16* v, const Pixel* table, Pixel* out) {
   if (table == direct_table()) {
-    for (u32 i = 0; i < 256; i += 16) direct16(v + i, out + i);
+    for (u32 i = 0; i < 256; i += 16) {
+      direct16(v + i, out + i);
+    }
     return;
   }
   // Scalar on purpose: eight independent table loads in flight per iteration keeps an
@@ -621,6 +667,7 @@ bool bmp_row_8(const u8* idx, u32 n, u16* v) {
   }
   return any;
 }
+
 bool bmp_row_16(const u16* col, u32 n, u16* v) {
   const uint16x8_t op = vdupq_n_u16(0x8000);
   uint16x8_t acc = vdupq_n_u16(0);
@@ -643,8 +690,12 @@ bool bmp_row_16(const u16* col, u32 n, u16* v) {
 void master_brightness(u16 reg, u32* dst) {
   const u32 mode = reg >> 14;
   u32 factor = reg & 0x1F;
-  if (factor > 16) factor = 16;
-  if (mode != 1 && mode != 2) return;
+  if (factor > 16) {
+    factor = 16;
+  }
+  if (mode != 1 && mode != 2) {
+    return;
+  }
   const uint32x4_t mrb = vdupq_n_u32(0x3F003F), mg = vdupq_n_u32(0x003F00), vf = vdupq_n_u32(factor),
                    opaque = vdupq_n_u32(0xFF000000);
   for (u32 i = 0; i < 256; i += 4) {
@@ -675,14 +726,18 @@ inline uint32x4_t expand4(uint32x4_t c) {
 }
 
 void expand_colours(u32* dst) {
-  for (u32 i = 0; i < 256; i += 4) vst1q_u32(dst + i, expand4(vld1q_u32(dst + i)));
+  for (u32 i = 0; i < 256; i += 4) {
+    vst1q_u32(dst + i, expand4(vld1q_u32(dst + i)));
+  }
 }
 
 // 6->8 expansion: (c<<2)|(c>>4) per plane, stored 0xAARRGGBB order by one st4.
 void output_line(const Pixel* src, u16 reg, u32* dst) {
   const u32 mode = reg >> 14;
   u32 factor = reg & 0x1F;
-  if (factor > 16) factor = 16;
+  if (factor > 16) {
+    factor = 16;
+  }
   const uint8x8_t vf = vdup_n_u8(static_cast<u8>(factor));
   const uint8x16_t v63 = vdupq_n_u8(63), vff = vdupq_n_u8(0xFF);
   const bool bright = mode == 1, dark = mode == 2;
@@ -691,8 +746,11 @@ void output_line(const Pixel* src, u16 reg, u32* dst) {
     uint8x16_t c[3];
     for (u32 k = 0; k < 3; ++k) {
       c[k] = vandq_u8(p.val[k], v63);
-      if (bright) c[k] = brighten16(c[k], vf, 0);
-      else if (dark) c[k] = darken16(c[k], vf, 15);
+      if (bright) {
+        c[k] = brighten16(c[k], vf, 0);
+      } else if (dark) {
+        c[k] = darken16(c[k], vf, 15);
+      }
       c[k] = vorrq_u8(vshlq_n_u8(c[k], 2), vshrq_n_u8(c[k], 4));
     }
     const uint8x16x4_t rec = {c[2], c[1], c[0], vff};
@@ -704,7 +762,9 @@ void output_line(const Pixel* src, u16 reg, u32* dst) {
 void output_vram_line(const u16* src, u16 reg, u32* dst) {
   const u32 mode = reg >> 14;
   u32 factor = reg & 0x1F;
-  if (factor > 16) factor = 16;
+  if (factor > 16) {
+    factor = 16;
+  }
   const uint8x8_t vf = vdup_n_u8(static_cast<u8>(factor));
   const uint8x16_t vff = vdupq_n_u8(0xFF);
   const uint16x8_t m3e = vdupq_n_u16(0x3E);
@@ -716,8 +776,11 @@ void output_vram_line(const u16* src, u16 reg, u32* dst) {
     c[1] = vcombine_u8(vmovn_u16(vandq_u16(vshrq_n_u16(lo, 4), m3e)), vmovn_u16(vandq_u16(vshrq_n_u16(hi, 4), m3e)));
     c[2] = vcombine_u8(vmovn_u16(vandq_u16(vshrq_n_u16(lo, 9), m3e)), vmovn_u16(vandq_u16(vshrq_n_u16(hi, 9), m3e)));
     for (u32 k = 0; k < 3; ++k) {
-      if (bright) c[k] = brighten16(c[k], vf, 0);
-      else if (dark) c[k] = darken16(c[k], vf, 15);
+      if (bright) {
+        c[k] = brighten16(c[k], vf, 0);
+      } else if (dark) {
+        c[k] = darken16(c[k], vf, 15);
+      }
       c[k] = vorrq_u8(vshlq_n_u8(c[k], 2), vshrq_n_u8(c[k], 4));
     }
     const uint8x16x4_t rec = {c[2], c[1], c[0], vff};
@@ -796,8 +859,12 @@ void scale_row(const u32* src, const u16* xrun, u32* dst) {
     u32 x = xrun[s];
     const u32 end = xrun[s + 1];
     const uint32x4_t v = vdupq_n_u32(c);
-    for (; x + 4 <= end; x += 4) vst1q_u32(dst + x, v);
-    for (; x < end; ++x) dst[x] = c;
+    for (; x + 4 <= end; x += 4) {
+      vst1q_u32(dst + x, v);
+    }
+    for (; x < end; ++x) {
+      dst[x] = c;
+    }
   }
 }
 
@@ -809,14 +876,22 @@ void scale_row_straddle(const u32* src, const u32* seam, const u8* w, const u16*
     const u32 n = end - x;
     if (!w[s] || n == 0) {
       const uint32x4_t v = vdupq_n_u32(c);
-      for (; x + 4 <= end; x += 4) vst1q_u32(dst + x, v);
-      for (; x < end; ++x) dst[x] = c;
+      for (; x + 4 <= end; x += 4) {
+        vst1q_u32(dst + x, v);
+      }
+      for (; x < end; ++x) {
+        dst[x] = c;
+      }
       continue;
     }
     const u32 cs = seam[s];
     switch (n) {
-    case 1: dst[x] = cs; break;
-    case 2: vst1_u32(dst + x, (uint32x2_t{c, cs})); break;
+    case 1:
+      dst[x] = cs;
+      break;
+    case 2:
+      vst1_u32(dst + x, (uint32x2_t{c, cs}));
+      break;
     case 3:
       vst1_u32(dst + x, vdup_n_u32(c));
       dst[x + 2] = cs;
@@ -824,8 +899,12 @@ void scale_row_straddle(const u32* src, const u32* seam, const u8* w, const u16*
     default: {
       const u32 last = end - 1;
       const uint32x4_t v = vdupq_n_u32(c);
-      for (; x + 4 <= last; x += 4) vst1q_u32(dst + x, v);
-      for (; x < last; ++x) dst[x] = c;
+      for (; x + 4 <= last; x += 4) {
+        vst1q_u32(dst + x, v);
+      }
+      for (; x < last; ++x) {
+        dst[x] = c;
+      }
       dst[last] = cs;
     }
     }
@@ -901,8 +980,9 @@ void lerp_row_gather(const u32* src, const u16* sx, const u8* wx, u32 n, u32* ou
 void lerp_rows(const u32* a, const u32* b, u32 w, u32 n, u32* out) {
   const uint8x8_t wlo = vdup_n_u8(static_cast<u8>(w)), whi = wlo;
   u32 i = 0;
-  for (; i + 4 <= n; i += 4)
+  for (; i + 4 <= n; i += 4) {
     vst1q_u32(out + i, lerp4(vreinterpretq_u8_u32(vld1q_u32(a + i)), vreinterpretq_u8_u32(vld1q_u32(b + i)), wlo, whi));
+  }
   for (; i < n; ++i) {
     u32 r = 0;
     for (u32 sh = 0; sh < 32; sh += 8) {
@@ -921,8 +1001,12 @@ void lerp_rows(const u32* a, const u32* b, u32 w, u32 n, u32* out) {
 // store's last lane costs a second bus write. Runs of two and three (every
 // scale the handhelds use) are one or two stores each.
 void scale_row_grid(const u32* src, const u16* xrun, u32 f, u32 min_run, u32 pitch, bool seam_row, u32* dst) {
-  if (min_run < 2) min_run = 2;
-  if (pitch < 1) pitch = 1;
+  if (min_run < 2) {
+    min_run = 2;
+  }
+  if (pitch < 1) {
+    pitch = 1;
+  }
   alignas(16) u32 dimmed[256];
   // f == 0 (black seams: the "integer scale, leave the spare pixels dark"
   // look) needs no dimmed copies at all: every seam is the one constant.
@@ -931,11 +1015,17 @@ void scale_row_grid(const u32* src, const u16* xrun, u32 f, u32 min_run, u32 pit
       const u32 w = xrun[256];
       const uint32x4_t k = vdupq_n_u32(0xFF000000u);
       u32 x = 0;
-      for (; x + 4 <= w; x += 4) vst1q_u32(dst + x, k);
-      for (; x < w; ++x) dst[x] = 0xFF000000u;
+      for (; x + 4 <= w; x += 4) {
+        vst1q_u32(dst + x, k);
+      }
+      for (; x < w; ++x) {
+        dst[x] = 0xFF000000u;
+      }
       return;
     }
-    for (u32& d : dimmed) d = 0xFF000000u;
+    for (u32& d : dimmed) {
+      d = 0xFF000000u;
+    }
   } else {
     const uint16x8_t fv = {static_cast<u16>(f), static_cast<u16>(f), static_cast<u16>(f), 256,
                            static_cast<u16>(f), static_cast<u16>(f), static_cast<u16>(f), 256};
@@ -956,12 +1046,18 @@ void scale_row_grid(const u32* src, const u16* xrun, u32 f, u32 min_run, u32 pit
     const u32 n = end - x;
     if (n < min_run || s % pitch != 0) { // plain run, as scale_row
       const uint32x4_t v = vdupq_n_u32(c);
-      for (; x + 4 <= end; x += 4) vst1q_u32(dst + x, v);
-      for (; x < end; ++x) dst[x] = c;
+      for (; x + 4 <= end; x += 4) {
+        vst1q_u32(dst + x, v);
+      }
+      for (; x < end; ++x) {
+        dst[x] = c;
+      }
       continue;
     }
     switch (n) {
-    case 2: vst1_u32(dst + x, (uint32x2_t{cd, c})); break;
+    case 2:
+      vst1_u32(dst + x, (uint32x2_t{cd, c}));
+      break;
     case 3:
       dst[x] = cd;
       vst1_u32(dst + x + 1, vdup_n_u32(c));
@@ -969,8 +1065,12 @@ void scale_row_grid(const u32* src, const u16* xrun, u32 f, u32 min_run, u32 pit
     default: {
       dst[x++] = cd;
       const uint32x4_t v = vdupq_n_u32(c);
-      for (; x + 4 <= end; x += 4) vst1q_u32(dst + x, v);
-      for (; x < end; ++x) dst[x] = c;
+      for (; x + 4 <= end; x += 4) {
+        vst1q_u32(dst + x, v);
+      }
+      for (; x < end; ++x) {
+        dst[x] = c;
+      }
     }
     }
   }
@@ -983,18 +1083,22 @@ void scale_row_grid(const u32* src, const u16* xrun, u32 f, u32 min_run, u32 pit
 
 namespace {
 using compat::udiv_exact; // f64 quotient on A64, scalar VFP lanes on ARMv7
+
 inline int32x4_t mul_hi8_add(int32x4_t base, uint32x4_t d,
                              uint32x4_t f) { // base + ((d * f) >> 8), 64-bit product, low 32 bits kept
   const uint64x2_t lo = vshrq_n_u64(vmull_u32(vget_low_u32(d), vget_low_u32(f)), 8);
   const uint64x2_t hi = vshrq_n_u64(compat::mull_high_u32(d, f), 8);
   return vaddq_s32(base, vreinterpretq_s32_u32(vcombine_u32(vmovn_u64(lo), vmovn_u64(hi))));
 }
+
 const int32x4_t kLane = {0, 1, 2, 3};
 
 // base + ((d*f)>>8): same result in 32 or 64 bits when d*f < 2^32; the 32-bit
 // form is one instruction, the 64-bit one six on ARMv7.
 [[gnu::always_inline]] inline int32x4_t mul8_add(int32x4_t base, uint32x4_t d, uint32x4_t f, bool narrow) {
-  if (narrow) return vaddq_s32(base, vreinterpretq_s32_u32(vshrq_n_u32(vmulq_u32(d, f), 8)));
+  if (narrow) {
+    return vaddq_s32(base, vreinterpretq_s32_u32(vshrq_n_u32(vmulq_u32(d, f), 8)));
+  }
   return mul_hi8_add(base, d, f);
 }
 
@@ -1004,9 +1108,12 @@ const int32x4_t kLane = {0, 1, 2, 3};
 inline u32 fac_max(const u32* fac, u32 n) {
   uint32x4_t acc = vdupq_n_u32(0);
   u32 i = 0;
-  for (; i + 4 <= n; i += 4) acc = vmaxq_u32(acc, vld1q_u32(fac + i));
-  if (i < n)
+  for (; i + 4 <= n; i += 4) {
+    acc = vmaxq_u32(acc, vld1q_u32(fac + i));
+  }
+  if (i < n) {
     acc = vmaxq_u32(acc, vandq_u32(vld1q_u32(fac + i), vcltq_u32(vreinterpretq_u32_s32(kLane), vdupq_n_u32(n - i))));
+  }
   return compat::maxv_u32(acc);
 }
 #endif
@@ -1016,10 +1123,15 @@ inline u32 fac_max(const u32* fac, u32 n) {
 // endpoint difference < 2^24 keeps d*f < 2^32. ARMv7 only: AArch64's 64-bit
 // form is already one instruction and never scans.
 #if defined(__arm__)
-inline bool narrow_ok(u32 fmax, u32 dmax) { return fmax <= 256 && dmax < (1u << 24); }
+inline bool narrow_ok(u32 fmax, u32 dmax) {
+  return fmax <= 256 && dmax < (1u << 24);
+}
+
 // The caller's bound when given, else the scan (skipped when nothing can narrow).
 inline u32 fac_bound_of(const u32* fac, u32 n, u32 fmax, u32 dmax) {
-  if (fmax <= 256 || dmax >= (1u << 24)) return fmax;
+  if (fmax <= 256 || dmax >= (1u << 24)) {
+    return fmax;
+  }
   return fac_max(fac, n);
 }
 #endif
@@ -1042,7 +1154,9 @@ void span_factor(s32 xv0, u32 n, s32 xdiff, s32 w0n, s32 w0d, s32 w1d, u32* fac)
     const u32 dscalar = static_cast<u32>(xdiff) * static_cast<u32>(w0d);
     if (dscalar == 0) {
       const uint32x4_t z = vdupq_n_u32(0);
-      for (u32 i = 0; i < n; i += 4) vst1q_u32(fac + i, z);
+      for (u32 i = 0; i < n; i += 4) {
+        vst1q_u32(fac + i, z);
+      }
       return;
     }
     const u32 A = static_cast<u32>(w0n) << 8;
@@ -1078,7 +1192,9 @@ void span_factor(s32 xv0, u32 n, s32 xdiff, s32 w0n, s32 w0d, s32 w1d, u32* fac)
       den = vaddq_u32(den, dden);
     }
   }
-  if (compat::maxv_u32(bad) == 0) return;
+  if (compat::maxv_u32(bad) == 0) {
+    return;
+  }
   // Anything the fast path could not prove exact: redo the span by division.
   num = vshlq_n_u32(vreinterpretq_u32_s32(vmulq_s32(x0, vdupq_n_s32(w0n))), 8);
   den = vreinterpretq_u32_s32(
@@ -1096,7 +1212,9 @@ void span_factor(s32 xv0, u32 n, s32 xdiff, s32 w0n, s32 w0d, s32 w1d, u32* fac)
 void span_attr_persp(s32 y0, s32 y1, const u32* fac, u32 n, s32* out, u32 fmax) {
   if (y0 == y1) {
     const int32x4_t v = vdupq_n_s32(y0);
-    for (u32 i = 0; i < n; i += 4) vst1q_s32(out + i, v);
+    for (u32 i = 0; i < n; i += 4) {
+      vst1q_s32(out + i, v);
+    }
     return;
   }
   const bool up = y0 < y1;
@@ -1107,7 +1225,9 @@ void span_attr_persp(s32 y0, s32 y1, const u32* fac, u32 n, s32* out, u32 fmax) 
   const uint32x4_t k256 = vdupq_n_u32(256);
   for (u32 i = 0; i < n; i += 4) {
     uint32x4_t f = vld1q_u32(fac + i);
-    if (!up) f = vsubq_u32(k256, f);
+    if (!up) {
+      f = vsubq_u32(k256, f);
+    }
     vst1q_s32(out + i, mul8_add(base, d, f, narrow));
   }
 }
@@ -1119,6 +1239,7 @@ struct AttrSet {
   uint32x4_t d[5];
   bool up[5], flat[5];
   u32 dmax = 0;
+
   AttrSet(const s32* y0, const s32* y1, int k0, int k1) {
     for (int k = k0; k < k1; ++k) {
       flat[k] = y0[k] == y1[k];
@@ -1126,7 +1247,9 @@ struct AttrSet {
       base[k] = vdupq_n_s32(flat[k] ? y0[k] : (up[k] ? y0[k] : y1[k]));
       const u32 dk = static_cast<u32>(up[k] ? y1[k] - y0[k] : y0[k] - y1[k]);
       d[k] = vdupq_n_u32(dk);
-      if (!flat[k] && dk > dmax) dmax = dk;
+      if (!flat[k] && dk > dmax) {
+        dmax = dk;
+      }
     }
   }
 };
@@ -1138,8 +1261,11 @@ template <bool narrow> void span_attrs5_body(const AttrSet& a, const u32* fac, u
     const uint32x4_t f = vld1q_u32(fac + i);
     const uint32x4_t fi = vsubq_u32(k256, f);
     for (int k = 0; k < 5; ++k) {
-      if (a.flat[k]) vst1q_s32(out[k] + i, a.base[k]);
-      else vst1q_s32(out[k] + i, mul8_add(a.base[k], a.d[k], a.up[k] ? f : fi, narrow));
+      if (a.flat[k]) {
+        vst1q_s32(out[k] + i, a.base[k]);
+      } else {
+        vst1q_s32(out[k] + i, mul8_add(a.base[k], a.d[k], a.up[k] ? f : fi, narrow));
+      }
     }
   }
 }
@@ -1198,29 +1324,39 @@ void span_attrs5n_body(const AttrSet& a, const u32* fac, u32 n, u8* vr, u8* vg, 
 
 void span_attrs5(const s32* y0, const s32* y1, const u32* fac, u32 n, s32* const* out, u32 fmax) {
   const AttrSet a(y0, y1, 0, 5);
-  if (a.dmax == 0 || narrow_ok(fac_bound_of(fac, n, fmax, a.dmax), a.dmax)) span_attrs5_body<true>(a, fac, n, out);
-  else span_attrs5_body<false>(a, fac, n, out);
+  if (a.dmax == 0 || narrow_ok(fac_bound_of(fac, n, fmax, a.dmax), a.dmax)) {
+    span_attrs5_body<true>(a, fac, n, out);
+  } else {
+    span_attrs5_body<false>(a, fac, n, out);
+  }
 }
 
 void span_attrs2n(const s32* y0, const s32* y1, const u32* fac, u32 n, s16* sc, s16* tc, u32 fmax) {
   const AttrSet a(y0, y1, 3, 5);
-  if (a.dmax == 0 || narrow_ok(fac_bound_of(fac, n, fmax, a.dmax), a.dmax)) span_attrs2n_body<true>(a, fac, n, sc, tc);
-  else span_attrs2n_body<false>(a, fac, n, sc, tc);
+  if (a.dmax == 0 || narrow_ok(fac_bound_of(fac, n, fmax, a.dmax), a.dmax)) {
+    span_attrs2n_body<true>(a, fac, n, sc, tc);
+  } else {
+    span_attrs2n_body<false>(a, fac, n, sc, tc);
+  }
 }
 
 void span_attrs5n(const s32* y0, const s32* y1, const u32* fac, u32 n, u8* vr, u8* vg, u8* vb, s16* sc, s16* tc,
                   u32 fmax) {
   const AttrSet a(y0, y1, 0, 5);
-  if (a.dmax == 0 || narrow_ok(fac_bound_of(fac, n, fmax, a.dmax), a.dmax))
+  if (a.dmax == 0 || narrow_ok(fac_bound_of(fac, n, fmax, a.dmax), a.dmax)) {
     span_attrs5n_body<true>(a, fac, n, vr, vg, vb, sc, tc);
-  else span_attrs5n_body<false>(a, fac, n, vr, vg, vb, sc, tc);
+  } else {
+    span_attrs5n_body<false>(a, fac, n, vr, vg, vb, sc, tc);
+  }
 }
 #else
 // AArch64: pre-narrow-path form (fmax unused).
 void span_attr_persp(s32 y0, s32 y1, const u32* fac, u32 n, s32* out, u32) {
   if (y0 == y1) {
     const int32x4_t v = vdupq_n_s32(y0);
-    for (u32 i = 0; i < n; i += 4) vst1q_s32(out + i, v);
+    for (u32 i = 0; i < n; i += 4) {
+      vst1q_s32(out + i, v);
+    }
     return;
   }
   const bool up = y0 < y1;
@@ -1229,7 +1365,9 @@ void span_attr_persp(s32 y0, s32 y1, const u32* fac, u32 n, s32* out, u32) {
   const uint32x4_t k256 = vdupq_n_u32(256);
   for (u32 i = 0; i < n; i += 4) {
     uint32x4_t f = vld1q_u32(fac + i);
-    if (!up) f = vsubq_u32(k256, f);
+    if (!up) {
+      f = vsubq_u32(k256, f);
+    }
     vst1q_s32(out + i, mul_hi8_add(base, d, f));
   }
 }
@@ -1252,8 +1390,11 @@ void span_attrs5(const s32* y0, const s32* y1, const u32* fac, u32 n, s32* const
     const uint32x4_t f = vld1q_u32(fac + i);
     const uint32x4_t fi = vsubq_u32(k256, f);
     for (int k = 0; k < 5; ++k) {
-      if (flat[k]) vst1q_s32(out[k] + i, base[k]);
-      else vst1q_s32(out[k] + i, mul_hi8_add(base[k], d[k], up[k] ? f : fi));
+      if (flat[k]) {
+        vst1q_s32(out[k] + i, base[k]);
+      } else {
+        vst1q_s32(out[k] + i, mul_hi8_add(base[k], d[k], up[k] ? f : fi));
+      }
     }
   }
 }
@@ -1334,14 +1475,18 @@ struct LinAttr {
   int32x4_t base;
   uint32x4_t d;
   bool flat, up;
+
   void set(s32 y0, s32 y1) {
     flat = y0 == y1;
     up = y0 < y1;
     base = vdupq_n_s32(flat ? y0 : (up ? y0 : y1));
     d = vdupq_n_u32(static_cast<u32>(up ? y1 - y0 : y0 - y1));
   }
+
   [[gnu::always_inline]] int32x4_t at(int32x4_t xv, int32x4_t vxdiff, uint32x4_t vm, uint32x4_t vxd, bool has_m) const {
-    if (flat) return base;
+    if (flat) {
+      return base;
+    }
     const int32x4_t x = up ? xv : vsubq_s32(vxdiff, xv);
     const uint32x4_t num = vmulq_u32(d, vreinterpretq_u32_s32(x));
     uint32x4_t q = num;
@@ -1356,12 +1501,16 @@ struct LinAttr {
 
 // Hoisted: fused kernels need this once for all five attributes, not once
 // each (each is a 64-bit division this kernel exists to avoid repeating).
-static inline u32 lin_recip(s32 xdiff) { return xdiff >= 2 ? recip_ceil32(static_cast<u32>(xdiff)) : 0; }
+static inline u32 lin_recip(s32 xdiff) {
+  return xdiff >= 2 ? recip_ceil32(static_cast<u32>(xdiff)) : 0;
+}
 
 void span_attrs5n_lin(const s32* y0, const s32* y1, s32 xv0, u32 n, s32 xdiff, u8* vr, u8* vg, u8* vb, s16* sc,
                       s16* tc) {
   LinAttr a[5];
-  for (int k = 0; k < 5; ++k) a[k].set(y0[k], y1[k]);
+  for (int k = 0; k < 5; ++k) {
+    a[k].set(y0[k], y1[k]);
+  }
   const int32x4_t vxdiff = vdupq_n_s32(xdiff);
   const u32 m = lin_recip(xdiff);
   const uint32x4_t vm = vdupq_n_u32(m), vxd = vreinterpretq_u32_s32(vxdiff);
@@ -1393,7 +1542,9 @@ void span_attrs5n_lin(const s32* y0, const s32* y1, s32 xv0, u32 n, s32 xdiff, u
 
 void span_attrs2n_lin(const s32* y0, const s32* y1, s32 xv0, u32 n, s32 xdiff, s16* sc, s16* tc) {
   LinAttr a[2];
-  for (int k = 0; k < 2; ++k) a[k].set(y0[k + 3], y1[k + 3]);
+  for (int k = 0; k < 2; ++k) {
+    a[k].set(y0[k + 3], y1[k + 3]);
+  }
   const int32x4_t vxdiff = vdupq_n_s32(xdiff);
   const u32 m = lin_recip(xdiff);
   const uint32x4_t vm = vdupq_n_u32(m), vxd = vreinterpretq_u32_s32(vxdiff);
@@ -1419,7 +1570,9 @@ void span_attrs2n_lin(const s32* y0, const s32* y1, s32 xv0, u32 n, s32 xdiff, s
 void span_attr_linear(s32 y0, s32 y1, s32 xv0, u32 n, s32 xdiff, s32* out) {
   if (y0 == y1) {
     const int32x4_t v = vdupq_n_s32(y0);
-    for (u32 i = 0; i < n; i += 4) vst1q_s32(out + i, v);
+    for (u32 i = 0; i < n; i += 4) {
+      vst1q_s32(out + i, v);
+    }
     return;
   }
   const bool up = y0 < y1;
@@ -1431,7 +1584,9 @@ void span_attr_linear(s32 y0, s32 y1, s32 xv0, u32 n, s32 xdiff, s32* out) {
   const uint32x4_t vm = vdupq_n_u32(m), vxd = vreinterpretq_u32_s32(vxdiff);
   for (u32 i = 0; i < n; i += 4) {
     int32x4_t xv = vaddq_s32(vdupq_n_s32(xv0 + static_cast<s32>(i)), kLane);
-    if (!up) xv = vsubq_s32(vxdiff, xv);
+    if (!up) {
+      xv = vsubq_s32(vxdiff, xv);
+    }
     const uint32x4_t num = vmulq_u32(d, vreinterpretq_u32_s32(xv));
     uint32x4_t q = num;
     if (m) {
@@ -1446,7 +1601,9 @@ void span_attr_linear(s32 y0, s32 y1, s32 xv0, u32 n, s32 xdiff, s32* out) {
 void span_z_linear(s32 z0, s32 z1, s32 xv0, u32 n, s32 xdiff, s32 xrecip, s32* out) {
   if (z0 == z1) {
     const int32x4_t v = vdupq_n_s32(z0);
-    for (u32 i = 0; i < n; i += 4) vst1q_s32(out + i, v);
+    for (u32 i = 0; i < n; i += 4) {
+      vst1q_s32(out + i, v);
+    }
     return;
   }
   const bool up = z0 < z1;
@@ -1456,7 +1613,9 @@ void span_z_linear(s32 z0, s32 z1, s32 xv0, u32 n, s32 xdiff, s32 xrecip, s32* o
   const int32x4_t vxdiff = vdupq_n_s32(xdiff);
   for (u32 i = 0; i < n; i += 4) {
     int32x4_t xv = vaddq_s32(vdupq_n_s32(xv0 + static_cast<s32>(i)), kLane);
-    if (!up) xv = vsubq_s32(vxdiff, xv);
+    if (!up) {
+      xv = vsubq_s32(vxdiff, xv);
+    }
     const uint32x4_t df = vmulq_u32(disp, vreinterpretq_u32_s32(xv)); // disp * factor < 2^24
     const uint64x2_t lo = vshrq_n_u64(vmull_u32(vget_low_u32(df), vget_low_u32(vrecip)), 13);
     const uint64x2_t hi = vshrq_n_u64(compat::mull_high_u32(df, vrecip), 13);
@@ -1466,15 +1625,21 @@ void span_z_linear(s32 z0, s32 z1, s32 xv0, u32 n, s32 xdiff, s32 xrecip, s32* o
 
 void span_z_const(s32 z, u32 n, s32* out) {
   const int32x4_t v = vdupq_n_s32(z);
-  for (u32 i = 0; i < n; i += 4) vst1q_s32(out + i, v);
+  for (u32 i = 0; i < n; i += 4) {
+    vst1q_s32(out + i, v);
+  }
 }
 
 void clear_image_run(const u16* col, const u16* dep, u32 n, u32 polyid, u32* color, u32* depth, u32* attr) {
   // 16 pixels a step as byte planes; 5-bit channel to 6 bits as c*2+(c!=0). Exactly n written, tail scalar.
   const uint16x8_t m5 = vdupq_n_u16(0x1F), one16 = vdupq_n_u16(1), bit15 = vdupq_n_u16(0x8000);
   const uint32x4_t vpid = vdupq_n_u32(polyid), v1ff = vdupq_n_u32(0x1FF);
-  auto c6 = [&](uint16x8_t c5) { return vaddq_u16(vshlq_n_u16(c5, 1), vandq_u16(vtstq_u16(c5, c5), one16)); };
-  auto plane = [&](uint16x8_t lo, uint16x8_t hi) { return vcombine_u8(vmovn_u16(lo), vmovn_u16(hi)); };
+  auto c6 = [&](uint16x8_t c5) {
+    return vaddq_u16(vshlq_n_u16(c5, 1), vandq_u16(vtstq_u16(c5, c5), one16));
+  };
+  auto plane = [&](uint16x8_t lo, uint16x8_t hi) {
+    return vcombine_u8(vmovn_u16(lo), vmovn_u16(hi));
+  };
   u32 i = 0;
   for (; i + 16 <= n; i += 16) {
     const uint16x8_t c0 = vld1q_u16(col + i), c1 = vld1q_u16(col + i + 8);
@@ -1495,7 +1660,9 @@ void clear_image_run(const u16* col, const u16* dep, u32 n, u32 polyid, u32* col
   }
   for (; i < n; ++i) {
     const u32 c = col[i], d = dep[i];
-    auto s6 = [](u32 c5) { return c5 ? c5 * 2 + 1 : 0; };
+    auto s6 = [](u32 c5) {
+      return c5 ? c5 * 2 + 1 : 0;
+    };
     color[i] =
         s6(c & 0x1F) | (s6((c >> 5) & 0x1F) << 8) | (s6((c >> 10) & 0x1F) << 16) | ((c & 0x8000) ? 0x1F000000u : 0);
     depth[i] = ((d & 0x7FFF) * 0x200) + 0x1FF;
@@ -1538,7 +1705,9 @@ static u32 depth_candidates_m(const s32* z, const u32* dstz, const u32* dstattr,
       if (compat::maxv_u32(cand)) {
         const int32x4_t ud = vreinterpretq_s32_u32(vld1q_u32(dstz + under_off + i));
         uint32x4_t ua = a;
-        if constexpr (mode == 1) ua = vld1q_u32(dstattr + under_off + i);
+        if constexpr (mode == 1) {
+          ua = vld1q_u32(dstattr + under_off + i);
+        }
         v = vorrq_u32(v, vandq_u32(vandq_u32(cand, test(zv, ud, ua)), two));
       }
     } else {
@@ -1551,12 +1720,20 @@ static u32 depth_candidates_m(const s32* z, const u32* dstz, const u32* dstattr,
     vst1_lane_u32(reinterpret_cast<u32*>(pass + i), vreinterpret_u32_u8(v8), 0);
     any = vorrq_u32(any, v);
   }
-  if (compat::maxv_u32(any) == 0) return 0;
+  if (compat::maxv_u32(any) == 0) {
+    return 0;
+  }
   u32 first = 0;
-  while (!pass[first]) ++first;
+  while (!pass[first]) {
+    ++first;
+  }
   u32 last = n;
-  while (last && !pass[last - 1]) --last;
-  if (!last) return 0; // the only hits were in the rounded-up tail
+  while (last && !pass[last - 1]) {
+    --last;
+  }
+  if (!last) {
+    return 0; // the only hits were in the rounded-up tail
+  }
   return (first << 16) | last;
 }
 
@@ -1599,8 +1776,9 @@ static u32 depth_candidates_shadow_m(const s32* z, const u32* dstz, const u32* d
       if (compat::maxv_u32(cand)) {
         const int32x4_t ud = vreinterpretq_s32_u32(vld1q_u32(dstz + under_off + i));
         uint32x4_t ua = a;
-        if constexpr (mode == 1)
+        if constexpr (mode == 1) {
           ua = vbslq_u32(direct, a, vld1q_u32(dstattr + under_off + i)); // direct: the top's attributes
+        }
         v = vorrq_u32(v, vandq_u32(vandq_u32(cand, test(zv, ud, ua)), two));
       }
     }
@@ -1609,39 +1787,59 @@ static u32 depth_candidates_shadow_m(const s32* z, const u32* dstz, const u32* d
     vst1_lane_u32(reinterpret_cast<u32*>(pass + i), vreinterpret_u32_u8(v8), 0);
     any = vorrq_u32(any, v);
   }
-  if (compat::maxv_u32(any) == 0) return 0;
+  if (compat::maxv_u32(any) == 0) {
+    return 0;
+  }
   u32 first = 0;
-  while (!pass[first]) ++first;
+  while (!pass[first]) {
+    ++first;
+  }
   u32 last = n;
-  while (last && !pass[last - 1]) --last;
-  if (!last) return 0;
+  while (last && !pass[last - 1]) {
+    --last;
+  }
+  if (!last) {
+    return 0;
+  }
   return (first << 16) | last;
 }
 
 u32 depth_candidates_shadow(int mode, const s32* z, const u32* dstz, const u32* dstattr, const u8* stencil, u32 n,
                             u8* pass, u32 under_off) {
   switch (mode) {
-  case 0: return depth_candidates_shadow_m<0>(z, dstz, dstattr, stencil, n, pass, under_off);
-  case 1: return depth_candidates_shadow_m<1>(z, dstz, dstattr, stencil, n, pass, under_off);
-  case 2: return depth_candidates_shadow_m<2>(z, dstz, dstattr, stencil, n, pass, under_off);
-  default: return depth_candidates_shadow_m<3>(z, dstz, dstattr, stencil, n, pass, under_off);
+  case 0:
+    return depth_candidates_shadow_m<0>(z, dstz, dstattr, stencil, n, pass, under_off);
+  case 1:
+    return depth_candidates_shadow_m<1>(z, dstz, dstattr, stencil, n, pass, under_off);
+  case 2:
+    return depth_candidates_shadow_m<2>(z, dstz, dstattr, stencil, n, pass, under_off);
+  default:
+    return depth_candidates_shadow_m<3>(z, dstz, dstattr, stencil, n, pass, under_off);
   }
 }
 
 u32 depth_candidates(int mode, const s32* z, const u32* dstz, const u32* dstattr, u32 n, u8* pass, u32 under_off) {
   if (under_off) {
     switch (mode) {
-    case 0: return depth_candidates_m<0, true>(z, dstz, dstattr, n, pass, under_off);
-    case 1: return depth_candidates_m<1, true>(z, dstz, dstattr, n, pass, under_off);
-    case 2: return depth_candidates_m<2, true>(z, dstz, dstattr, n, pass, under_off);
-    default: return depth_candidates_m<3, true>(z, dstz, dstattr, n, pass, under_off);
+    case 0:
+      return depth_candidates_m<0, true>(z, dstz, dstattr, n, pass, under_off);
+    case 1:
+      return depth_candidates_m<1, true>(z, dstz, dstattr, n, pass, under_off);
+    case 2:
+      return depth_candidates_m<2, true>(z, dstz, dstattr, n, pass, under_off);
+    default:
+      return depth_candidates_m<3, true>(z, dstz, dstattr, n, pass, under_off);
     }
   }
   switch (mode) {
-  case 0: return depth_candidates_m<0, false>(z, dstz, dstattr, n, pass, 0);
-  case 1: return depth_candidates_m<1, false>(z, dstz, dstattr, n, pass, 0);
-  case 2: return depth_candidates_m<2, false>(z, dstz, dstattr, n, pass, 0);
-  default: return depth_candidates_m<3, false>(z, dstz, dstattr, n, pass, 0);
+  case 0:
+    return depth_candidates_m<0, false>(z, dstz, dstattr, n, pass, 0);
+  case 1:
+    return depth_candidates_m<1, false>(z, dstz, dstattr, n, pass, 0);
+  case 2:
+    return depth_candidates_m<2, false>(z, dstz, dstattr, n, pass, 0);
+  default:
+    return depth_candidates_m<3, false>(z, dstz, dstattr, n, pass, 0);
   }
 }
 

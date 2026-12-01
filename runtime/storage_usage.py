@@ -10,7 +10,7 @@ from pathlib import Path
 
 # Order is the bar's order; "other" is whatever the partition holds that nothing above claims.
 CATEGORIES = ('games', 'saves', 'artwork', 'music', 'cache', 'system', 'other')
-GAME_FOLDERS = ('roms', 'ports', 'homebrew')
+GAME_FOLDERS = ('roms', 'ports', 'apps', 'homebrew')
 
 
 def mount_root(path):

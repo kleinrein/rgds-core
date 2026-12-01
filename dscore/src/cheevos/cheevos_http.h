@@ -35,6 +35,7 @@ public:
   virtual ~Backend() = default;
   virtual Response perform(const Request& req, const char* user_agent) = 0;
   virtual const char* name() const = 0;
+
   // From another thread: the request in flight (if any) has about two seconds
   // left to finish, then perform() returns status 0. Used at shutdown.
   virtual void interrupt() {}
@@ -56,6 +57,7 @@ struct HelperOptions {
   std::string python = "python3";
   int timeout_ms = 60000; // one request, start to last body byte
 };
+
 std::unique_ptr<Backend> make_helper_backend(const HelperOptions& options, std::string& err);
 
 } // namespace ds::cheevos

@@ -160,6 +160,9 @@ def rom_identity(path):
         return (system,) + rom_details(path)
     path = Path(path)
     if system == "scummvm": return system, path.parent.name, ""  # a game is its folder
+    # An EasyRPG game is its folder too (its database is RPG_RT.ldb in every game), or a zip named as the game.
+    if system == "easyrpg":
+        return system, (path.parent.name if path.suffix.lower() == ".ldb" else path.stem), ""
     if path.suffix.lower() == ".7z": return system, path.stem, ""  # by its name, as rom_details
     # A DOS game is a zip of its folder (.exe, .com, data): nothing in it says which game, the file name does.
     if system == "dos" and path.suffix.lower() == ".zip": return system, path.stem, ""

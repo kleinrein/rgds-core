@@ -26,10 +26,32 @@ struct Panel {
     bool owns_window = false;
 };
 
-enum Key { KUp, KDown, KLeft, KRight, KA, KB, KX, KY, KL, KR, KL2, KR2, KStart, KSelect, KHome, KCount };
+enum Key {
+    KUp,
+    KDown,
+    KLeft,
+    KRight,
+    KA,
+    KB,
+    KX,
+    KY,
+    KL,
+    KR,
+    KL2,
+    KR2,
+    KStart,
+    KSelect,
+    KHome,
+    KCount
+};
 
 struct TouchEvent {
-    enum Kind { Down, Move, Up } kind = Down;
+    enum Kind {
+        Down,
+        Move,
+        Up
+    } kind = Down;
+
     double x = 0, y = 0; // panel pixels
     uint32_t at = 0;
     bool upper = false; // the upper panel's touch screen (only for screens that ask for it: upper_touch())
@@ -40,23 +62,31 @@ struct Context;
 class Screen {
 public:
     explicit Screen(Context& c) : c(c) {}
+
     virtual ~Screen() = default;
     virtual void key(Key k, bool repeat) = 0;
     virtual void touch(const TouchEvent& t) = 0; // the lower panel, and the upper one when upper_touch()
+
     // Whether touches on the upper panel come here too (the reader: both screens are pages).
     virtual bool upper_touch() const { return false; }
+
     // Advances time; true while something moves (a frame is due).
     virtual bool update(uint32_t now) = 0;
     virtual void draw_upper(SDL_Renderer* r) = 0;
     virtual void draw_lower(SDL_Renderer* r) = 0;
+
     // A film plays: every frame is drawn.
     virtual bool live() const { return false; }
+
     // Saves where it is (leaving, the app closing).
     virtual void leave() {}
+
     // Back on top after the screen over it closed.
     virtual void resumed() {}
+
     // Its buttons are on the upper panel (a film with the screens swapped): touch answers are drawn there.
     virtual bool controls_upper() const { return false; }
+
     virtual const char* name() const = 0;
 
 protected:
@@ -98,7 +128,9 @@ struct Context {
     // Fades from what both panels show now to what they show next (a reader turned to another orientation): call
     // it before changing anything.
     std::function<void()> crossfade;
+
     const std::string& tr(const std::string& s) const { return words(s); }
+
     bool animations() const { return look.animations; }
 };
 
@@ -112,8 +144,11 @@ std::unique_ptr<Screen> make_read(Context& c, const Item& item);
 // screens' canvases are still made at the layout's size.
 struct FontScale {
     play::Font& font;
+
     FontScale(play::Font& f, float k) : font(f) { font.set_scale(k); }
+
     ~FontScale() { font.set_scale(1); }
+
     FontScale(const FontScale&) = delete;
     FontScale& operator=(const FontScale&) = delete;
 };
@@ -133,6 +168,7 @@ struct Sheet {
         bool chosen = false;
         int indent = 0;
     };
+
     std::string title;
     std::vector<Row> rows;
     int focus = 0;
@@ -147,7 +183,9 @@ struct Sheet {
 
     void show(const std::string& t, std::vector<Row> r, int focus_row, std::function<void(int)> on_pick, bool animate);
     void hide();
+
     bool visible() const { return open || rise.value > .01; }
+
     void key(Key k);
     void touch(const TouchEvent& t);
     bool update(double dt_ms);

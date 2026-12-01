@@ -17,6 +17,7 @@ struct GpuDumpHeader {
   GpuFrame f{};
   GpuPost post{};
 };
+
 // File body after the header: GpuPoly[npoly], GpuVert[nvert], u32 texels[ntexels],
 // u32 shrun[npoly * DS_SHRUN_LINES], u32 rowpoly[nrows].
 

@@ -35,7 +35,8 @@ class ShaderPreviewAssetsTests(unittest.TestCase):
         for scene in ('grove', 'circuit', 'starfall'):
             original = unpack(ASSETS / scene / 'shader-0.rgsp')[2]
             source = sum(value for i, value in enumerate(original) if i % 4 < 3)
-            for preset, minimum in ((2, .89), (3, .93)):
+            # The LCD grids were darkened on purpose in b220a7b (2026-10-20): presets 2 and 3 keep about 82% and 84%
+            for preset, minimum in ((2, .80), (3, .82)):
                 filtered = unpack(ASSETS / scene / f'shader-{preset}.rgsp')[2]
                 level = sum(value for i, value in enumerate(filtered) if i % 4 < 3) / source
                 self.assertGreater(level, minimum, (scene, preset))

@@ -34,6 +34,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import queue
 import random
 import re
 import select
@@ -69,9 +70,12 @@ SHELVES = {'gg': 'sms', 'sg': 'sms'}
 # The system codes in an advert's one byte, for the receiver's prompt (an id not here reads as unknown).
 SYSTEM_CODES = (
     'nds', 'gba', 'gbc', 'gb', 'nes', 'snes', 'n64', 'md', 'sms', 'gg', 'psx', 'psp', 'n3ds', 'pce', 'dc', 'ngp', 'ws',
-    'arcade', 'dos', 'scummvm', 'c64', 'zx', 'atari2600', 'lynx', 'vb', 'segacd', 'msx', 'cpc', 'pico8', 'music'
+    'arcade', 'dos', 'scummvm', 'c64', 'zx', 'atari2600', 'lynx', 'vb', 'segacd', 'msx', 'cpc', 'pico8', 'music',
+    'videos', 'books', 'easyrpg'
 )
 MUSIC = 'music'  # the "system" of an album or a song: it goes to the music player's folder
+# The media "systems": each has a folder of its own on both handhelds (the music player's, the media app's).
+MEDIA = ('music', 'videos', 'books')
 # What travels with a game from its library folder (library/<game_key>/): the pictures, its details, its manual.
 # Never stats.ini (that handheld's playtime).
 ART = ('box.bmp', 'title.bmp', 'snap.bmp', 'icon.bmp', 'info.ini', 'manual.pdf')
@@ -214,7 +218,7 @@ class FakeAir:
     def start(self):
         return True
 
-    def advertise(self, advert):
+    def advertise(self, advert, slow=False):
         if advert is None:
             self.mine.unlink(missing_ok=True)
             return
@@ -352,7 +356,7 @@ class Mgmt:
             self._keep(event)
         return 0xFF, b''
 
-    def advertise(self, advert):
+    def advertise(self, advert, slow=False):
         if self.fd < 0:
             return
         if advert is None:
@@ -363,7 +367,8 @@ class Mgmt:
         adv, rsp = advert.adv_bytes(), advert.rsp_bytes()
         if self.ext:
             # Instance 1, no flags (not connectable, not discoverable: a beacon), with our own intervals.
-            params = struct.pack('<BIHHIIb', 1, (1 << 14) | (1 << 16), 0, 0, self.INTERVAL_MIN, self.INTERVAL_MAX, 127)
+            low, high = (1600, 1760) if slow else (self.INTERVAL_MIN, self.INTERVAL_MAX)  # 1-1.1 s while moving
+            params = struct.pack('<BIHHIIb', 1, (1 << 14) | (1 << 16), 0, 0, low, high, 127)
             status, _ = self.command(self.OP_EXT_ADV_PARAMS, params)
             if status == 0:
                 status, _ = self.command(self.OP_EXT_ADV_DATA, bytes([1, len(adv), len(rsp)]) + adv + rsp)
@@ -495,6 +500,10 @@ class WifiLink:
 
     def up(self, nonce, role, stop):
         ssid, freq, bssid, sender, receiver = cell(nonce)
+        # Being measured on the handhelds (docs/BEAM.md): another channel, a country for its rules, a wider channel.
+        freq = int(os.environ.get('RGDS_BEAM_FREQ') or freq)
+        country = os.environ.get('RGDS_BEAM_COUNTRY', '')
+        wide = ' ht40=1\n' if os.environ.get('RGDS_BEAM_HT40') == '1' else ''
         mine = sender if role == 'sender' else receiver
         try:
             pid = int(self.OWNER.read_text().split()[0])
@@ -525,8 +534,9 @@ class WifiLink:
         conf = self.folder / 'wpa.conf'
         # Open: Beam's cell lives for one transfer, and only the receiver that answered the knock gets the games.
         conf.write_text(
-            f'ctrl_interface={self.folder}/ctrl\nap_scan=2\nnetwork={{\n ssid="{ssid}"\n mode=1\n frequency={freq}\n'
-            f' fixed_freq=1\n bssid={bssid}\n key_mgmt=NONE\n}}\n'
+            f'ctrl_interface={self.folder}/ctrl\nap_scan=2\n' + (f'country={country}\n' if country else '') +
+            f'network={{\n ssid="{ssid}"\n mode=1\n frequency={freq}\n'
+            f' fixed_freq=1\n bssid={bssid}\n key_mgmt=NONE\n{wide}}}\n'
         )
         self._run(
             'wpa_supplicant', '-B', '-i', 'wlan0', '-c', str(conf), '-P', str(self.folder / 'wpa.pid'), '-f',
@@ -559,6 +569,16 @@ class WifiLink:
     @staticmethod
     def port(nonce):
         return PORT
+
+
+def pin_to_free_core():
+    """The calling thread onto the last core: the launcher and the games are held to the others (the session's
+    taskset -c 0-2), so the bytes never wait behind a menu frame."""
+    try:
+        if (os.cpu_count() or 0) >= 4:
+            os.sched_setaffinity(0, {os.cpu_count() - 1})
+    except (AttributeError, OSError):
+        pass
 
 
 class LinkError(Exception):
@@ -618,6 +638,11 @@ def game_files(path, system):
     """[(file, relative name in the system's folder)] for one library game."""
     path = Path(path)
     root = _shelf_root(path, system) or path.parent
+    # An EasyRPG game is listed by its database (RPG_RT.ldb) and is the whole folder holding it.
+    if system == 'easyrpg' and path.suffix.lower() == '.ldb' and not path.is_dir():
+        if root == path.parent:  # not under a folder named easyrpg (rpgmaker, ...): the game's folder goes as itself
+            root = path.parent.parent
+        path = path.parent
     if path.is_dir():
         members = [p for p in sorted(path.rglob('*')) if p.is_file()]
     else:
@@ -633,17 +658,29 @@ def game_files(path, system):
     return out
 
 
-def music_files(path, root):
-    """[(file, relative name in the music folder)] for an album (a folder's own files: tracks, cover, lyrics; its
-    sub-folders are albums of their own) or one song."""
+def media_files(path, root):
+    """[(file, relative name in its media folder)] for a folder (an album, a series: its own files with the cover,
+    lyrics and subtitles beside them; sub-folders are items of their own) or one file (a song, a film, a book, with
+    the files named after it beside it: its subtitles, its cover)."""
     path = Path(path)
     root = Path(root) if root else path.parent
     try:
         path.relative_to(root)
     except ValueError:
         root = path.parent
-    members = sorted(p for p in path.iterdir() if p.is_file()) if path.is_dir() else [path]
+    if path.is_dir():
+        members = sorted(p for p in path.iterdir() if p.is_file())
+    else:
+        members = [path] + sorted(
+            p for p in path.parent.iterdir()
+            if p != path and p.is_file() and p.name.startswith(path.stem + '.') and p.suffix.lower() in SIDECARS
+        )
     return [(member, member.relative_to(root).as_posix()) for member in members if not member.name.startswith('.')]
+
+
+# What may sit beside one film or book and travels with it: subtitles and a cover named after it.
+SIDECARS = {'.srt', '.ass', '.ssa', '.vtt', '.sub', '.idx', '.jpg', '.jpeg', '.png', '.webp', '.nfo'}
+music_files = media_files
 
 
 def art_files(library, rom):
@@ -654,21 +691,22 @@ def art_files(library, rom):
     return out
 
 
-def manifest(items, library=None, music=None):
+def manifest(items, library=None, music=None, roots=None):
     """The list both sides agree on: games with their files, each file once, the pictures ahead of their game's
     files (the cover shows while the game is still on its way). `main` is the file the library opens."""
     games, files = [], []
     for item in items:
         system = item['system']
         rom = Path(item['path'])
-        if system == MUSIC:
-            members = music_files(rom, music)
+        if system in MEDIA:
+            root = (roots or {}).get(system) or (music if system == MUSIC else None)
+            members = media_files(rom, root)
             if not members:
                 continue
-            entry = dict(title=item.get('title') or rom.stem, system=MUSIC, files=[], main=len(files))
+            entry = dict(title=item.get('title') or rom.stem, system=system, files=[], main=len(files))
             for path, rel in members:
                 files.append(
-                    dict(game=len(games), kind='music', rel=clean_rel(rel), size=path.stat().st_size, path=str(path))
+                    dict(game=len(games), kind='media', rel=clean_rel(rel), size=path.stat().st_size, path=str(path))
                 )
             games.append(entry)
             continue
@@ -698,12 +736,29 @@ def manifest(items, library=None, music=None):
 
 class Beam:
     def __init__(
-        self, data, roms, library=None, name='', colour=0, plus=False, air=None, run=None, log=None, music=None
+        self,
+        data,
+        roms,
+        library=None,
+        name='',
+        colour=0,
+        plus=False,
+        air=None,
+        run=None,
+        log=None,
+        music=None,
+        videos=None,
+        books=None
     ):
         self.data = Path(data)
         self.roms = Path(roms)
-        # The music player's folder; without one, music that comes in goes beside the games (roms/../music).
+        # The media folders (the music player's, the media app's); without them, beside the games (roms/../music).
         self.music = Path(music) if music else self.roms.parent / 'music'
+        self.media = dict(
+            music=self.music,
+            videos=Path(videos) if videos else self.roms.parent / 'videos',
+            books=Path(books) if books else self.roms.parent / 'books'
+        )
         self.library = Path(library) if library else self.data / 'library'
         self.folder = self.data / 'beam'
         self.folder.mkdir(parents=True, exist_ok=True)
@@ -820,9 +875,9 @@ class Beam:
             items = command.get('items')
             if items is None:
                 items = json.loads(Path(command['file']).read_text())
-            plan = manifest(items, self.library, self.music)
+            plan = manifest(items, self.library, self.music, self.media)
         except (OSError, ValueError, KeyError) as error:
-            self.result = dict(outcome='failed', message=f'Could not read those games ({error}).')
+            self.result = dict(outcome='failed', message='Could not read those games.')
             return
         if not plan['games']:
             self.result = dict(outcome='failed', message='Nothing to send.')
@@ -855,7 +910,7 @@ class Beam:
         free = shutil.disk_usage(self.roms if self.roms.exists() else self.data).free
         if job['mib'] * (1 << 20) + SPARE > free:
             self.job = None
-            self.result = dict(outcome='failed', message=f'Not enough room: {human_size(free)} free.')
+            self.result = dict(outcome='failed', message=_room(job['mib'] * (1 << 20) + SPARE - free))
             return
         job['state'] = 'linking'
         job['at'] = now()
@@ -925,13 +980,13 @@ class Beam:
                     threading.Thread(target=self._serve, args=(job,), daemon=True).start()
                 elif advert.state == S_DECLINE:
                     self.job = None
-                    self.result = dict(outcome='declined', message=f'{job["peer_name"] or "They"} said no thanks.')
+                    self.result = dict(outcome='declined', message=_said(job["peer_name"], 'said no thanks.'))
             elif job['role'] == 'receiver' and job['state'] == 'asked' and (
                 advert.state != S_KNOCK or advert.nonce != job['nonce'] or not mine
             ):
                 # The sender changed its mind (or sent something else).
                 self.job = None
-                self.result = dict(outcome='withdrawn', message=f'{job["peer_name"]} stopped sending.')
+                self.result = dict(outcome='withdrawn', message=_said(job["peer_name"], 'stopped sending.'))
 
     def _declined(self):
         return self.declined_nonces
@@ -953,12 +1008,15 @@ class Beam:
         """The sender's side: the cell, then the stream."""
         error = ''
         server = None
+        if isinstance(self.link, WifiLink):
+            pin_to_free_core()
         try:
             sender_ip, _ = self.link.up(job['nonce'], 'sender', self.stop_event)
             self.log(f'link up as sender in {now() - job["at"]:.1f} s')
             job['state'] = 'moving'
             server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
             server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            _prepare(server)  # the accepted stream inherits it
             server.bind((sender_ip, self.link.port(job['nonce'])))
             server.listen(2)
             server.settimeout(.5)
@@ -967,7 +1025,7 @@ class Beam:
                 if self.stop_event.is_set():
                     raise Cancelled()
                 if now() > deadline:
-                    raise LinkError(f'{job["peer_name"] or "The other handheld"} did not connect.')
+                    raise LinkError(_said(job["peer_name"], 'did not connect.', 'The other handheld'))
                 try:
                     conn, _ = server.accept()
                 except socket.timeout:
@@ -1006,6 +1064,7 @@ class Beam:
                     record = files[index]
                     job['game'] = record['game']
                     with open(record['path'], 'rb') as stream:
+                        _read_ahead(stream, offset)
                         left = record['size'] - offset
                         position = offset
                         while left > 0:
@@ -1013,7 +1072,7 @@ class Beam:
                                 raise Cancelled()
                             sent = _send_file(conn, stream, position, min(left, CHUNK if self.throttle else 8 * CHUNK))
                             if sent <= 0:
-                                raise LinkError('The link dropped.')
+                                raise LinkError('The link dropped. Send again to go on from here.')
                             position += sent
                             left -= sent
                             done += sent
@@ -1027,7 +1086,8 @@ class Beam:
         except Cancelled:
             error = 'cancelled'
         except (LinkError, OSError, ValueError, KeyError) as problem:
-            error = str(problem) if isinstance(problem, LinkError) else f'The link dropped ({problem}).'
+            error = str(problem
+                        ) if isinstance(problem, LinkError) else 'The link dropped. Send again to go on from here.'
             self.log(f'send failed: {problem!r}')
         finally:
             if server:
@@ -1038,6 +1098,8 @@ class Beam:
         """The receiver's side: the cell, the stream, the games in their folders and their pictures in the library."""
         error = ''
         placed = 0
+        if isinstance(self.link, WifiLink):
+            pin_to_free_core()
         try:
             sender_ip, _ = self.link.up(job['nonce'], 'receiver', self.stop_event)
             self.log(f'link up as receiver in {now() - job["at"]:.1f} s')
@@ -1046,11 +1108,19 @@ class Beam:
             while conn is None:
                 if self.stop_event.is_set():
                     raise Cancelled()
+                attempt = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+                _prepare(attempt)
+                attempt.settimeout(1)
                 try:
-                    conn = socket.create_connection((sender_ip, self.link.port(job['nonce'])), timeout=1)
+                    attempt.connect((sender_ip, self.link.port(job['nonce'])))
+                    conn = attempt
                 except OSError:
+                    attempt.close()
                     if now() > deadline:
-                        raise LinkError(f'Could not reach {job["peer_name"] or "the other handheld"}.')
+                        raise LinkError(
+                            f'Could not reach {job["peer_name"]}.'
+                            if job['peer_name'] else 'Could not reach the other handheld.'
+                        )
                     time.sleep(.1)
             with conn:
                 _tune(conn)
@@ -1063,27 +1133,27 @@ class Beam:
                 job['count'] = len(games)
                 systems = _known_systems()
                 for game in games:
-                    if game['system'] not in systems and game['system'] != MUSIC:
+                    if game['system'] not in systems and game['system'] not in MEDIA:
                         raise LinkError('Those games are for a system this handheld does not know.')
                 for index, record in enumerate(files):
                     record['index'] = index
                     record['rel'] = clean_rel(record['rel'])
                     if record['kind'] == 'art' and '/' in record['rel']:
                         raise ValueError('a picture in a folder')
-                    if (record['kind'] == 'music') != (games[record['game']]['system'] == MUSIC):
+                    if (record['kind'] == 'media') != (games[record['game']]['system'] in MEDIA):
                         raise ValueError('a song among the games, or a game among the songs')
                 # A game whose main file is here already, at the same size, is skipped whole.
                 # Music goes song by song: an album half here gets only the songs it lacks.
                 here = set()
                 for number, game in enumerate(games):
-                    members = [files[i] for i in game['files']] if game['system'] == MUSIC else [files[game['main']]]
+                    members = [files[i] for i in game['files']] if game['system'] in MEDIA else [files[game['main']]]
                     if all(self._is_here(game, member) for member in members):
                         here.add(number)
                 want = []
                 for index, record in enumerate(files):
                     if record['game'] in here:
                         continue
-                    if record['kind'] == 'music' and self._is_here(games[record['game']], record):
+                    if record['kind'] == 'media' and self._is_here(games[record['game']], record):
                         continue
                     part = self._part(games[record['game']], record)
                     size = part.stat().st_size if part.is_file() else 0
@@ -1091,57 +1161,77 @@ class Beam:
                 total = sum(files[i]['size'] - offset for i, offset in want)
                 free = shutil.disk_usage(self.roms if self.roms.exists() else self.data).free
                 if total + SPARE > free:
-                    raise LinkError(f'Not enough room: needs {human_size(total)}, {human_size(free)} free.')
+                    raise LinkError(_room(total + SPARE - free))
                 job['total'] = total
                 job['skipped'] = len(here)
                 job['games'] = games
                 job['skipped_set'] = here
                 conn.sendall(json.dumps(dict(want=want)).encode() + b'\n')
-                view = memoryview(bytearray(CHUNK))
+                writer = Writer()
+                open_files = set()
+                placements = []
                 done = 0
                 arrived = {}  # game -> [(part, record)], placed once the whole game is here
-                for position, (index, offset) in enumerate(want):
-                    record = files[index]
-                    game = games[record['game']]
-                    job['game'] = record['game']
-                    job['title_now'] = game['title']
-                    job['system_now'] = game['system']
-                    part = self._part(game, record)
-                    part.parent.mkdir(parents=True, exist_ok=True)
-                    left = record['size'] - offset
-                    fd = os.open(part, os.O_WRONLY | os.O_CREAT, 0o644)
-                    try:
+                try:
+                    for position, (index, offset) in enumerate(want):
+                        record = files[index]
+                        game = games[record['game']]
+                        job['game'] = record['game']
+                        job['title_now'] = game['title']
+                        job['system_now'] = game['system']
+                        part = self._part(game, record)
+                        part.parent.mkdir(parents=True, exist_ok=True)
+                        left = record['size'] - offset
+                        fd = os.open(part, os.O_WRONLY | os.O_CREAT, 0o644)
+                        open_files.add(fd)
                         os.ftruncate(fd, offset)
                         os.lseek(fd, offset, os.SEEK_SET)
                         while left > 0:
                             if self.stop_event.is_set():
                                 raise Cancelled()
-                            got = conn.recv_into(view[:min(left, CHUNK)])
+                            buffer = writer.buffer()
+                            got = conn.recv_into(buffer, min(left, CHUNK))
                             if not got:
+                                writer.free.put(buffer)
                                 raise LinkError('The link dropped. Send again to go on from here.')
-                            written = 0
-                            while written < got:
-                                written += os.write(fd, view[written:got])
+                            writer.write(fd, buffer, got)
                             left -= got
                             done += got
                             self._progress(job, done)
-                        if record['kind'] == 'game':
-                            os.fsync(fd)
-                    finally:
+
+                        def close_file(fd=fd, durable=record['kind'] == 'game', part=part, record=record):
+                            if durable:
+                                os.fsync(fd)
+                            os.close(fd)
+                            open_files.discard(fd)
+                            if record['kind'] == 'art' and record['rel'] == 'box.bmp':
+                                job['cover'] = str(part)
+                                job['cover_game'] = record['game']
+
+                        writer.call(close_file)
+                        arrived.setdefault(record['game'], []).append((part, record))
+                        last_of_game = position + 1 == len(want) or files[want[position +
+                                                                               1][0]]['game'] != record['game']
+                        if last_of_game:
+                            members = arrived.pop(record['game'])
+                            writer.call(
+                                lambda game=game, members=members: placements.append(self._place(game, members, job))
+                            )
+                    writer.close()
+                finally:
+                    if writer.thread.is_alive():  # a stop or a dropped link: let the queued writes finish
+                        writer.work.put(None)
+                        writer.thread.join()
+                    for fd in list(open_files):
                         os.close(fd)
-                    if record['kind'] == 'art' and record['rel'] == 'box.bmp':
-                        job['cover'] = str(part)
-                        job['cover_game'] = record['game']
-                    arrived.setdefault(record['game'], []).append((part, record))
-                    last_of_game = position + 1 == len(want) or files[want[position + 1][0]]['game'] != record['game']
-                    if last_of_game:
-                        placed += self._place(game, arrived.pop(record['game']), job)
+                    placed += sum(placements)
                 conn.sendall(b'ok\n')
                 job['sent_games'] = len(games) - job['skipped']
         except Cancelled:
             error = 'cancelled'
         except (LinkError, OSError, ValueError, KeyError, IndexError) as problem:
-            error = str(problem) if isinstance(problem, LinkError) else f'The link dropped ({problem}).'
+            error = str(problem
+                        ) if isinstance(problem, LinkError) else 'The link dropped. Send again to go on from here.'
             self.log(f'receive failed: {problem!r}')
         finally:
             if placed:
@@ -1150,8 +1240,8 @@ class Beam:
 
     def _game_target(self, game, record):
         system = game['system']
-        if system == MUSIC:
-            return self.music / record['rel']
+        if system in MEDIA:
+            return self.media[system] / record['rel']
         return self.roms / SHELVES.get(system, system) / record['rel']
 
     def _is_here(self, game, record):
@@ -1163,12 +1253,12 @@ class Beam:
         moved, main_target = 0, None
         main = members_main(members, game)
         for part, record in members:
-            if record['kind'] not in ('game', 'music'):
+            if record['kind'] not in ('game', 'media'):
                 continue
             target = self._game_target(game, record)
             if target.exists():
                 if (record is not main
-                    or record['kind'] == 'music') and target.is_file() and target.stat().st_size == record['size']:
+                    or record['kind'] == 'media') and target.is_file() and target.stat().st_size == record['size']:
                     part.unlink(missing_ok=True)  # the same track, already here for another copy
                     continue
                 # Never over another file: this one gets a number.
@@ -1219,7 +1309,12 @@ class Beam:
                 games = job['manifest']['games'] if 'manifest' in job else job.get('games', [])
                 skipped = job.get('skipped_set', set())
                 self.result = dict(
+                    # How many of what arrived: media items, and which kind they were when they were all one kind.
                     music=sum(1 for i, g in enumerate(games) if g['system'] == MUSIC and i not in skipped),
+                    videos=sum(1 for i, g in enumerate(games) if g['system'] == 'videos' and i not in skipped),
+                    books=sum(1 for i, g in enumerate(games) if g['system'] == 'books' and i not in skipped),
+                    media=','.join(sorted({g['system']
+                                           for i, g in enumerate(games) if i not in skipped})),
                     outcome='done',
                     role=job['role'],
                     count=count,
@@ -1335,9 +1430,10 @@ class Beam:
                 # sooner is the link a second sooner). Otherwise the slower pace saves the radio for the Wi-Fi.
                 waiting = self.job is not None and self.job['state'] in ('knocking', 'linking')
                 self.air.rescan = .8 if waiting else Mgmt.RESCAN
-                key = None if wanted is None else (wanted.adv_bytes(), wanted.rsp_bytes())
+                # While the games move, the advert slows to once a second: the antenna is shared with the Wi-Fi.
+                key = None if wanted is None else (wanted.adv_bytes(), wanted.rsp_bytes(), moving)
                 if key != self.advert_sent:
-                    self.air.advertise(wanted)
+                    self.air.advertise(wanted, slow=moving)
                     self.advert_sent = key
                 self.publish()
                 if wanted is None and self.job is None:
@@ -1369,10 +1465,10 @@ class Beam:
                 seen = self.peers.get(job['peer'])
                 if t - job['at'] > KNOCK_WAIT:
                     self.job = None
-                    self.result = dict(outcome='failed', message=f'{job["peer_name"] or "They"} did not answer.')
+                    self.result = dict(outcome='failed', message=_said(job["peer_name"], 'did not answer.'))
                 elif seen is None and t - job['at'] > GONE_AFTER or seen and t - seen[1] > GONE_AFTER + 6:
                     self.job = None
-                    self.result = dict(outcome='failed', message=f'{job["peer_name"] or "They"} went out of reach.')
+                    self.result = dict(outcome='failed', message=_said(job["peer_name"], 'went out of reach.'))
             elif job['state'] == 'asked' and t - job['at'] > KNOCK_WAIT + 5:
                 self.job = None
             elif job['state'] == 'declined' and t - job['at'] > 4:
@@ -1388,6 +1484,16 @@ def members_main(members, game):
         if record.get('index') == game['main']:
             return record
     return None
+
+
+# The words the screen shows: whole sentences with at most one name or size in them, so the launcher's catalogs can
+# translate them ("{0} said no thanks." in assets/locales).
+def _said(name, rest, nobody='They'):
+    return f'{name or nobody} {rest}'
+
+
+def _room(more):
+    return f'Not enough room: {human_size(max(more, 1 << 20))} more is needed.'
 
 
 def _known_systems():
@@ -1407,6 +1513,92 @@ def _free_name(target):
     raise LinkError(f'There are too many copies of {target.name} already.')
 
 
+class Writer:
+    """The receiver's card writes on a thread of their own, in order: the radio never waits for the card (an SD card
+    stalls now and then for tens of milliseconds, and a stalled receive is a stalled sender). The stream fills
+    buffers from a free pool; a closing or placing step queued behind a file's writes runs once they are done."""
+    BUFFERS = 24  # MiB of slack between the radio and the card
+
+    def __init__(self):
+        self.free = queue.Queue()
+        for _ in range(self.BUFFERS):
+            self.free.put(bytearray(CHUNK))
+        self.work = queue.Queue()
+        self.error = None
+        self.thread = threading.Thread(target=self._run, daemon=True)
+        self.thread.start()
+
+    def buffer(self):
+        self.check()
+        try:
+            return self.free.get(timeout=STALL)
+        except queue.Empty:
+            raise LinkError('The card is not keeping up.')
+
+    def write(self, fd, buffer, count):
+        self.work.put((fd, buffer, count))
+
+    def call(self, step):
+        self.work.put((step,))
+
+    def check(self):
+        if self.error is not None:
+            raise self.error
+
+    def _run(self):
+        while True:
+            item = self.work.get()
+            if item is None:
+                return
+            try:
+                if len(item) == 3:
+                    fd, buffer, count = item
+                    if self.error is None:
+                        view, written = memoryview(buffer)[:count], 0
+                        while written < count:
+                            written += os.write(fd, view[written:])
+                    self.free.put(buffer)
+                elif self.error is None:
+                    item[0]()
+            except Exception as problem:  # handed to the stream's thread by check() and close()
+                self.error = problem if isinstance(problem, (OSError, LinkError)) else OSError(str(problem))
+                if len(item) == 3:
+                    self.free.put(item[1])
+
+    def close(self):
+        """Waits for every queued write and step; raises what went wrong in them."""
+        self.work.put(None)
+        self.thread.join()
+        self.check()
+
+
+def _prepare(sock):
+    """Before connect or listen, the only time the window scale is agreed: big buffers, and BBR where the kernel has
+    it (Wi-Fi loses packets at random, which the default congestion control mistakes for congestion)."""
+    for option in (socket.SO_SNDBUF, socket.SO_RCVBUF):
+        try:
+            sock.setsockopt(socket.SOL_SOCKET, option, SOCKET_BUFFER)
+        except OSError:
+            pass
+    congestion = getattr(socket, 'TCP_CONGESTION', None)
+    if congestion is not None:
+        try:
+            sock.setsockopt(socket.IPPROTO_TCP, congestion, b'bbr')
+        except OSError:
+            pass
+
+
+def _read_ahead(stream, offset):
+    """Tells the kernel the file is read front to back, so the card is read ahead of the radio."""
+    advise = getattr(os, 'posix_fadvise', None)
+    if advise:
+        try:
+            advise(stream.fileno(), offset, 0, os.POSIX_FADV_SEQUENTIAL)
+            advise(stream.fileno(), offset, 64 << 20, os.POSIX_FADV_WILLNEED)
+        except OSError:
+            pass
+
+
 def _tune(conn):
     for option in (socket.SO_SNDBUF, socket.SO_RCVBUF):
         try:
@@ -1420,7 +1612,7 @@ def _read_line(conn, limit):
     while not data.endswith(b'\n'):
         chunk = conn.recv(65536 if limit > 65536 else 1)
         if not chunk:
-            raise LinkError('The link dropped.')
+            raise LinkError('The link dropped. Send again to go on from here.')
         data += chunk
         if len(data) > limit:
             raise ValueError('line too long')
@@ -1449,6 +1641,8 @@ def main(argv=None):
     parser.add_argument('--roms', required=True)
     parser.add_argument('--art', default='')
     parser.add_argument('--music', default='', help="the music player's folder")
+    parser.add_argument('--videos', default='', help="the media app's videos folder")
+    parser.add_argument('--books', default='', help="the media app's books folder")
     parser.add_argument('--name', default='')
     parser.add_argument('--colour', type=int, default=0)
     parser.add_argument('--plus', action='store_true')
@@ -1474,7 +1668,9 @@ def main(argv=None):
         plus,
         air or None,
         args.run or None,
-        music=args.music or None
+        music=args.music or None,
+        videos=args.videos or None,
+        books=args.books or None
     )
     signal.signal(signal.SIGTERM, lambda *_: setattr(beam, 'quit', True))
     if not air and os.geteuid() != 0:

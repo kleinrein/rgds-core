@@ -2,7 +2,9 @@
 // The library view sheet's entry and the jump-to-letter strip.
 // Members of App in main.cpp; included once, right after the class.
 
-void App::choose_library_view() { open_filter_sheet(); }
+void App::choose_library_view() {
+    open_filter_sheet();
+}
 
 void App::library_choice_icon(SDL_Renderer* r, int index, int x, int y, int size, const std::string& ink) {
     if (index == 5) {
@@ -24,24 +26,34 @@ void App::library_choice_icon(SDL_Renderer* r, int index, int x, int y, int size
 
 std::string App::jump_title(size_t index) {
     const auto& game = model.games[index];
-    if (game.demo) return game.title;
-    if (const auto* entry = library_cache.peek(game); entry && entry->title_ready) return entry->title;
+    if (game.demo) {
+        return game.title;
+    }
+    if (const auto* entry = library_cache.peek(game); entry && entry->title_ready) {
+        return entry->title;
+    }
     return library_title(game.title);
 }
 
 void App::jump_to_letter() {
     std::map<std::string, size_t> first;
-    for (size_t i = 0; i < model.games.size(); i++) first.emplace(initial_letter(jump_title(i)), i);
+    for (size_t i = 0; i < model.games.size(); i++) {
+        first.emplace(initial_letter(jump_title(i)), i);
+    }
     std::vector<std::string> letters;
     std::vector<size_t> targets;
     int selected = 0;
     auto current = model.games.empty() ? "" : initial_letter(jump_title(model.selected));
     for (const auto& entry : first) {
-        if (entry.first == current) selected = int(letters.size());
+        if (entry.first == current) {
+            selected = int(letters.size());
+        }
         letters.push_back(entry.first);
         targets.push_back(entry.second);
     }
     show_picker("Jump to letter", letters, selected, [this, targets](int n) {
-        if (n >= 0 && n < int(targets.size())) select_game(targets[n], false);
+        if (n >= 0 && n < int(targets.size())) {
+            select_game(targets[n], false);
+        }
     });
 }

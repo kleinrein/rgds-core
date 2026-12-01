@@ -33,7 +33,6 @@ TARGET_DIR = ROOT / ".cache/ruffle-target"
 TARGET = "aarch64-unknown-linux-gnu"
 ZIG_TARGET = "aarch64-linux-gnu.2.17"
 
-
 # Ruffle's release, the tag play/ruffle/Cargo.toml names too: bump them together.
 RUFFLE_URL = "https://github.com/ruffle-rs/ruffle"
 RUFFLE_TAG = "v0.8.0"
@@ -52,13 +51,19 @@ def ruffle_source():
     git = ["git", "-c", "advice.detachedHead=false"]
     if not (SOURCE / ".git").exists():
         SOURCE.parent.mkdir(parents=True, exist_ok=True)
-        subprocess.run([*git, "clone", "--quiet", "--depth", "1", "--branch", RUFFLE_TAG, RUFFLE_URL, str(SOURCE)],
-                       check=True)
+        subprocess.run(
+            [*git, "clone", "--quiet", "--depth", "1", "--branch", RUFFLE_TAG, RUFFLE_URL,
+             str(SOURCE)], check=True
+        )
     else:
-        if subprocess.run([*git, "rev-parse", "--verify", "--quiet", f"refs/tags/{RUFFLE_TAG}"], cwd=SOURCE,
-                          capture_output=True).returncode:
-            subprocess.run([*git, "fetch", "--quiet", "--depth", "1", "origin", f"refs/tags/{RUFFLE_TAG}:refs/tags/{RUFFLE_TAG}"],
-                           cwd=SOURCE, check=True)
+        if subprocess.run(
+            [*git, "rev-parse", "--verify", "--quiet", f"refs/tags/{RUFFLE_TAG}"], cwd=SOURCE, capture_output=True
+        ).returncode:
+            subprocess.run(
+                [*git, "fetch", "--quiet", "--depth", "1", "origin", f"refs/tags/{RUFFLE_TAG}:refs/tags/{RUFFLE_TAG}"],
+                cwd=SOURCE,
+                check=True
+            )
         subprocess.run([*git, "checkout", "--quiet", "--force", RUFFLE_TAG], cwd=SOURCE, check=True)
         subprocess.run([*git, "clean", "--quiet", "-fd"], cwd=SOURCE, check=True)
     for patch in patches:
@@ -101,9 +106,11 @@ def c_wrappers():
     """zig as the C compiler and archiver for crates that build C (mimalloc), aimed at the handheld's cores."""
     cc, ar = ROOT / ".cache/ruffle-zig-c", ROOT / ".cache/ruffle-zig-ar"
     # The cc crate passes Rust's --target, which zig's driver refuses: dropped, zig's own -target stands.
-    cc.write_text("#!/bin/sh\n# Written by tools/build_ruffle.py\n"
-                  "for a in \"$@\"; do shift; case \"$a\" in --target=*) ;; *) set -- \"$@\" \"$a\" ;; esac; done\n"
-                  f"exec zig cc -target {ZIG_TARGET} -mcpu=cortex_a55 \"$@\"\n")
+    cc.write_text(
+        "#!/bin/sh\n# Written by tools/build_ruffle.py\n"
+        "for a in \"$@\"; do shift; case \"$a\" in --target=*) ;; *) set -- \"$@\" \"$a\" ;; esac; done\n"
+        f"exec zig cc -target {ZIG_TARGET} -mcpu=cortex_a55 \"$@\"\n"
+    )
     ar.write_text("#!/bin/sh\n# Written by tools/build_ruffle.py\nexec zig ar \"$@\"\n")
     for w in (cc, ar):
         w.chmod(w.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
@@ -116,8 +123,11 @@ def main():
     parser.add_argument("--headless", action="store_true", help="also build the headless runner")
     parser.add_argument("--source", action="store_true", help="only prepare the patched Ruffle source")
     parser.add_argument("--features", default="", help="Cargo features to build with, comma-separated")
-    parser.add_argument("--pgo-generate", metavar="DIR",
-                        help="instrumented build: a run on the handheld writes its profile into DIR there")
+    parser.add_argument(
+        "--pgo-generate",
+        metavar="DIR",
+        help="instrumented build: a run on the handheld writes its profile into DIR there"
+    )
     parser.add_argument("--pgo-use", metavar="PROFDATA", help="build optimised with a merged profile (.profdata)")
     parser.add_argument("--no-pgo", action="store_true", help="build without the profile in play/ruffle/pgo")
     args = parser.parse_args()
@@ -149,11 +159,16 @@ def main():
     env["CC_aarch64_unknown_linux_gnu"] = str(cc)
     env["AR_aarch64_unknown_linux_gnu"] = str(ar)
     features = ["--features", args.features] if args.features else []
-    subprocess.run(["cargo", "build", "--release", "--lib", "--target", TARGET, *features], cwd=CRATE, env=env,
-                   check=True)
+    subprocess.run(
+        ["cargo", "build", "--release", "--lib", "--target", TARGET, *features], cwd=CRATE, env=env, check=True
+    )
     if args.headless:
-        subprocess.run(["cargo", "build", "--release", "--example", "headless", "--target", TARGET, *features],
-                       cwd=CRATE, env=env, check=True)
+        subprocess.run(
+            ["cargo", "build", "--release", "--example", "headless", "--target", TARGET, *features],
+            cwd=CRATE,
+            env=env,
+            check=True
+        )
         OUT.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(TARGET_DIR / TARGET / "release/examples/headless", OUT / "flash-headless")
         (OUT / "flash-headless").chmod(0o755)
@@ -171,7 +186,10 @@ def main():
         "pgo": Path(args.pgo_use).name if args.pgo_use else ("instrumented" if args.pgo_generate else None),
         "sha256": digest,
         "size": result.stat().st_size,
-        "sources": {str(p.relative_to(ROOT)): hashlib.sha256(p.read_bytes()).hexdigest() for p in sources},
+        "sources": {
+            str(p.relative_to(ROOT)): hashlib.sha256(p.read_bytes()).hexdigest()
+            for p in sources
+        },
     }
     (OUT / "build.json").write_text(json.dumps(record, indent=2) + "\n")
     print("built %s (%.1f MB, sha256 %s)" % (result.relative_to(ROOT), result.stat().st_size / 1e6, digest[:12]))

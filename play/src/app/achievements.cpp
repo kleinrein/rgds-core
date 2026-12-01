@@ -34,9 +34,13 @@ public:
     ~HelperTransport() override { stop(); }
 
     bool start(const std::vector<std::string>& argv, const std::string& user_agent) {
-        if (argv.empty()) return false;
+        if (argv.empty()) {
+            return false;
+        }
         int in[2], out[2];
-        if (pipe(in) != 0) return false;
+        if (pipe(in) != 0) {
+            return false;
+        }
         if (pipe(out) != 0) {
             ::close(in[0]), ::close(in[1]);
             return false;
@@ -45,9 +49,13 @@ public:
         std::signal(SIGPIPE, SIG_IGN);
         std::vector<std::string> args = argv;
         std::vector<char*> raw;
-        for (auto& a : args) raw.push_back(a.data());
+        for (auto& a : args) {
+            raw.push_back(a.data());
+        }
         raw.push_back(nullptr);
-        if (!user_agent.empty()) setenv("RGDS_RA_USER_AGENT", user_agent.c_str(), 1);
+        if (!user_agent.empty()) {
+            setenv("RGDS_RA_USER_AGENT", user_agent.c_str(), 1);
+        }
         pid_ = fork();
         if (pid_ == 0) {
             dup2(in[0], STDIN_FILENO);
@@ -72,10 +80,15 @@ public:
 
     bool send(uint64_t id, const std::string& url, const std::string& post, const std::string& content_type,
               const std::string& save) override {
-        if (to_ < 0) return false;
+        if (to_ < 0) {
+            return false;
+        }
         auto clean = [](std::string s) {
-            for (char& c : s)
-                if (c == '\t' || c == '\n' || c == '\r') c = ' ';
+            for (char& c : s) {
+                if (c == '\t' || c == '\n' || c == '\r') {
+                    c = ' ';
+                }
+            }
             return s;
         };
         const std::string line = std::to_string(id) + "\t" + clean(url) + "\t" + clean(post) + "\t" +
@@ -84,7 +97,9 @@ public:
         while (done < line.size()) {
             const ssize_t n = ::write(to_, line.data() + done, line.size() - done);
             if (n <= 0) {
-                if (n < 0 && errno == EINTR) continue;
+                if (n < 0 && errno == EINTR) {
+                    continue;
+                }
                 return false;
             }
             done += size_t(n);
@@ -94,7 +109,9 @@ public:
 
     bool receive(uint64_t& id, int& status, std::string& body) override {
         std::lock_guard<std::mutex> guard(lock_);
-        if (answers_.empty()) return false;
+        if (answers_.empty()) {
+            return false;
+        }
         id = answers_.front().id;
         status = answers_.front().status;
         body = std::move(answers_.front().body);
@@ -115,8 +132,12 @@ private:
         size_t done = 0;
         while (done < size) {
             const ssize_t n = ::read(from_, out + done, size - done);
-            if (n < 0 && errno == EINTR) continue;
-            if (n <= 0) return false;
+            if (n < 0 && errno == EINTR) {
+                continue;
+            }
+            if (n <= 0) {
+                return false;
+            }
             done += size_t(n);
         }
         return true;
@@ -131,7 +152,9 @@ private:
                     dead_ = true;
                     return;
                 }
-                if (c == '\n') break;
+                if (c == '\n') {
+                    break;
+                }
                 header += c;
                 if (header.size() > 128) {
                     dead_ = true;
@@ -155,19 +178,27 @@ private:
     }
 
     void stop() {
-        if (to_ >= 0) ::close(to_);
+        if (to_ >= 0) {
+            ::close(to_);
+        }
         to_ = -1;
         if (pid_ > 0) {
             // Requests still in flight get a moment (an unlock being submitted), then the helper goes.
-            for (int i = 0; i < 100 && waitpid(pid_, nullptr, WNOHANG) == 0; ++i) usleep(20000);
+            for (int i = 0; i < 100 && waitpid(pid_, nullptr, WNOHANG) == 0; ++i) {
+                usleep(20000);
+            }
             if (waitpid(pid_, nullptr, WNOHANG) == 0) {
                 kill(pid_, SIGTERM);
                 waitpid(pid_, nullptr, 0);
             }
             pid_ = -1;
         }
-        if (reader_.joinable()) reader_.join();
-        if (from_ >= 0) ::close(from_);
+        if (reader_.joinable()) {
+            reader_.join();
+        }
+        if (from_ >= 0) {
+            ::close(from_);
+        }
         from_ = -1;
     }
 
@@ -179,41 +210,59 @@ private:
     std::atomic<bool> dead_{false};
 };
 
-Achievements* owner(const rc_client_t* client) { return static_cast<Achievements*>(rc_client_get_userdata(client)); }
+Achievements* owner(const rc_client_t* client) {
+    return static_cast<Achievements*>(rc_client_get_userdata(client));
+}
 
 uint32_t read_memory(uint32_t address, uint8_t* buffer, uint32_t bytes, rc_client_t* client) {
     Achievements* a = owner(client);
     return a ? a->read(address, buffer, bytes) : 0;
 }
+
 void server_call(const rc_api_request_t* request, rc_client_server_callback_t callback, void* data,
                  rc_client_t* client) {
-    if (Achievements* a = owner(client)) a->server_call(request, reinterpret_cast<void*>(callback), data);
+    if (Achievements* a = owner(client)) {
+        a->server_call(request, reinterpret_cast<void*>(callback), data);
+    }
 }
+
 void event_handler(const rc_client_event_t* event, rc_client_t* client) {
-    if (Achievements* a = owner(client)) a->event(event);
+    if (Achievements* a = owner(client)) {
+        a->event(event);
+    }
 }
+
 void log_message(const char* message, const rc_client_t*) {
     std::fprintf(stderr, "rgds-play: rcheevos: %s\n", message);
 }
+
 void login_done(int result, const char* error, rc_client_t*, void* userdata) {
     static_cast<Achievements*>(userdata)->signed_in(result, error);
 }
+
 void load_done(int result, const char* error, rc_client_t*, void* userdata) {
     static_cast<Achievements*>(userdata)->loaded(result, error);
 }
 
 std::string one_line(const char* text) {
     std::string s = text ? text : "";
-    for (char& c : s)
-        if (c == '\t' || c == '\n' || c == '\r') c = ' ';
+    for (char& c : s) {
+        if (c == '\t' || c == '\n' || c == '\r') {
+            c = ' ';
+        }
+    }
     return s;
 }
 
 std::string lower_extension(const std::string& name) {
     const size_t dot = name.rfind('.');
-    if (dot == std::string::npos || name.find('/', dot) != std::string::npos) return "";
+    if (dot == std::string::npos || name.find('/', dot) != std::string::npos) {
+        return "";
+    }
     std::string e = name.substr(dot);
-    for (char& c : e) c = char(std::tolower(static_cast<unsigned char>(c)));
+    for (char& c : e) {
+        c = char(std::tolower(static_cast<unsigned char>(c)));
+    }
     return e;
 }
 
@@ -221,27 +270,42 @@ std::string lower_extension(const std::string& name) {
 bool json_string(const std::string& text, const std::string& key, std::string& out) {
     const std::string quoted = "\"" + key + "\"";
     size_t at = text.find(quoted);
-    if (at == std::string::npos) return false;
+    if (at == std::string::npos) {
+        return false;
+    }
     at = text.find(':', at + quoted.size());
-    if (at == std::string::npos) return false;
+    if (at == std::string::npos) {
+        return false;
+    }
     at = text.find('"', at);
-    if (at == std::string::npos) return false;
+    if (at == std::string::npos) {
+        return false;
+    }
     out.clear();
     for (size_t i = at + 1; i < text.size(); ++i) {
         const char c = text[i];
-        if (c == '"') return true;
+        if (c == '"') {
+            return true;
+        }
         if (c == '\\' && i + 1 < text.size()) {
             const char e = text[++i];
             if (e == 'u' && i + 4 < text.size()) {
                 const unsigned v = unsigned(std::strtoul(text.substr(i + 1, 4).c_str(), nullptr, 16));
                 i += 4;
-                if (v < 0x80) out += char(v);
-                else if (v < 0x800) out += char(0xC0 | (v >> 6)), out += char(0x80 | (v & 0x3F));
-                else
+                if (v < 0x80) {
+                    out += char(v);
+                } else if (v < 0x800) {
+                    out += char(0xC0 | (v >> 6)), out += char(0x80 | (v & 0x3F));
+                } else {
                     out += char(0xE0 | (v >> 12)), out += char(0x80 | ((v >> 6) & 0x3F)),
                         out += char(0x80 | (v & 0x3F));
-            } else out += e == 'n' ? '\n' : e == 't' ? '\t' : e;
-        } else out += c;
+                }
+            } else {
+                out += e == 'n' ? '\n' : e == 't' ? '\t' : e;
+            }
+        } else {
+            out += c;
+        }
     }
     return false;
 }
@@ -251,7 +315,9 @@ bool json_string(const std::string& text, const std::string& key, std::string& o
 std::unique_ptr<AchievementTransport> start_achievement_helper(const std::vector<std::string>& argv,
                                                                const std::string& user_agent) {
     auto helper = std::make_unique<HelperTransport>();
-    if (!helper->start(argv, user_agent)) return nullptr;
+    if (!helper->start(argv, user_agent)) {
+        return nullptr;
+    }
     return helper;
 }
 
@@ -300,9 +366,15 @@ uint32_t achievement_console(const std::string& system, const std::string& file_
     };
     // Not offered: the Pico, the Atari 5200, the Amiga, Game & Watch, PICO-8 and ScummVM (rcheevos cannot identify their games).
     const auto found = consoles.find(system);
-    if (found == consoles.end()) return 0;
-    if (found->second == RC_CONSOLE_MEGA_DRIVE && ext == ".32x") return RC_CONSOLE_SEGA_32X;
-    if (found->second == RC_CONSOLE_NINTENDO && ext == ".fds") return RC_CONSOLE_FAMICOM_DISK_SYSTEM;
+    if (found == consoles.end()) {
+        return 0;
+    }
+    if (found->second == RC_CONSOLE_MEGA_DRIVE && ext == ".32x") {
+        return RC_CONSOLE_SEGA_32X;
+    }
+    if (found->second == RC_CONSOLE_NINTENDO && ext == ".fds") {
+        return RC_CONSOLE_FAMICOM_DISK_SYSTEM;
+    }
     return found->second;
 }
 
@@ -322,7 +394,9 @@ Achievements::~Achievements() {
 bool Achievements::start(const AchievementOptions& options, uint32_t console, const std::string& file,
                          const std::vector<uint8_t>* data, ReadMemory read,
                          std::unique_ptr<AchievementTransport> transport, std::string& error) {
-    if (client_) return true;
+    if (client_) {
+        return true;
+    }
     if (!console) {
         error = "RetroAchievements has no achievements for this system";
         return false;
@@ -334,7 +408,9 @@ bool Achievements::start(const AchievementOptions& options, uint32_t console, co
     options_ = options;
     console_ = console;
     file_ = file;
-    if (data) data_ = *data;
+    if (data) {
+        data_ = *data;
+    }
     has_data_ = data != nullptr;
     read_ = std::move(read);
     auto* client = rc_client_create(read_memory, ::play::server_call);
@@ -404,10 +480,12 @@ void Achievements::loaded(int result, const char* error) {
                  game && game->title ? game->title : "?", game ? game->id : 0, summary.num_unlocked_achievements,
                  summary.num_core_achievements);
     AchievementNotice n{AchievementNotice::GameReady, game && game->title ? game->title : "", "", 0, ""};
-    if (!summary.num_core_achievements) n.kind = AchievementNotice::NoSet, n.detail = "No achievements yet";
-    else
+    if (!summary.num_core_achievements) {
+        n.kind = AchievementNotice::NoSet, n.detail = "No achievements yet";
+    } else {
         n.detail =
             std::to_string(summary.num_unlocked_achievements) + " / " + std::to_string(summary.num_core_achievements);
+    }
     if (game && game->badge_name && *game->badge_name && game->badge_url) {
         const std::string name = std::string("game-") + game->badge_name;
         fetch_badge(name, game->badge_url);
@@ -415,29 +493,43 @@ void Achievements::loaded(int result, const char* error) {
     }
     notice(n);
     // Every badge up front, so an unlock can show its own picture; kept between sessions.
-    for (const auto& e : entries())
+    for (const auto& e : entries()) {
         if (!e.badge.empty()) {
             const rc_client_achievement_t* a = rc_client_get_achievement_info(client, e.id);
-            if (a && a->badge_url) fetch_badge(a->badge_name, a->badge_url);
+            if (a && a->badge_url) {
+                fetch_badge(a->badge_name, a->badge_url);
+            }
         }
+    }
     write_list();
 }
 
 std::string Achievements::badge_file(const std::string& name) const {
-    if (options_.badges.empty() || name.empty()) return "";
-    for (char c : name)
-        if (!std::isalnum(static_cast<unsigned char>(c)) && c != '-' && c != '_') return "";
+    if (options_.badges.empty() || name.empty()) {
+        return "";
+    }
+    for (char c : name) {
+        if (!std::isalnum(static_cast<unsigned char>(c)) && c != '-' && c != '_') {
+            return "";
+        }
+    }
     return options_.badges + "/" + name + ".png";
 }
 
 void Achievements::fetch_badge(const std::string& name, const std::string& url) {
     const std::string path = badge_file(name);
-    if (path.empty() || badges_.count(name)) return;
+    if (path.empty() || badges_.count(name)) {
+        return;
+    }
     badges_[name] = true;
-    if (access(path.c_str(), F_OK) == 0) return;
+    if (access(path.c_str(), F_OK) == 0) {
+        return;
+    }
     const uint64_t id = next_id_++;
     pending_[id] = Pending{nullptr, nullptr, name};
-    if (!transport_->send(id, url, "", "", path)) pending_.erase(id);
+    if (!transport_->send(id, url, "", "", path)) {
+        pending_.erase(id);
+    }
 }
 
 void Achievements::server_call(const void* request, void* callback, void* callback_data) {
@@ -455,10 +547,14 @@ void Achievements::server_call(const void* request, void* callback, void* callba
 
 void Achievements::finish(uint64_t id, int status, const std::string& body) {
     const auto found = pending_.find(id);
-    if (found == pending_.end()) return;
+    if (found == pending_.end()) {
+        return;
+    }
     const Pending p = found->second;
     pending_.erase(found);
-    if (!p.callback) return; // a badge: the helper has written it (or not); the popup looks for the file
+    if (!p.callback) {
+        return; // a badge: the helper has written it (or not); the popup looks for the file
+    }
     rc_api_server_response_t response{};
     response.body = body.data();
     response.body_length = body.size();
@@ -467,14 +563,20 @@ void Achievements::finish(uint64_t id, int status, const std::string& body) {
 }
 
 void Achievements::pump() {
-    if (!client_ || !transport_) return;
+    if (!client_ || !transport_) {
+        return;
+    }
     uint64_t id;
     int status;
     std::string body;
-    for (int i = 0; i < 16 && transport_->receive(id, status, body); ++i) finish(id, status, body);
+    for (int i = 0; i < 16 && transport_->receive(id, status, body); ++i) {
+        finish(id, status, body);
+    }
     // The helper went away: what it still owed is answered "unreachable" (rcheevos keeps unlocks to send again).
     if (!transport_->alive() && !pending_.empty()) {
-        if (!helper_lost_) std::fprintf(stderr, "rgds-play: the RetroAchievements helper stopped\n");
+        if (!helper_lost_) {
+            std::fprintf(stderr, "rgds-play: the RetroAchievements helper stopped\n");
+        }
         helper_lost_ = true;
         auto owed = std::move(pending_);
         pending_.clear();
@@ -490,17 +592,23 @@ void Achievements::pump() {
 }
 
 void Achievements::frame() {
-    if (!client_) return;
+    if (!client_) {
+        return;
+    }
     rc_client_do_frame(static_cast<rc_client_t*>(client_));
     ++frames_;
 }
 
 void Achievements::idle() {
-    if (client_) rc_client_idle(static_cast<rc_client_t*>(client_));
+    if (client_) {
+        rc_client_idle(static_cast<rc_client_t*>(client_));
+    }
 }
 
 void Achievements::state_loaded() {
-    if (client_ && game_ready_) rc_client_deserialize_progress(static_cast<rc_client_t*>(client_), nullptr);
+    if (client_ && game_ready_) {
+        rc_client_deserialize_progress(static_cast<rc_client_t*>(client_), nullptr);
+    }
 }
 
 void Achievements::event(const void* data) {
@@ -510,7 +618,9 @@ void Achievements::event(const void* data) {
         const rc_client_achievement_t* a = e->achievement;
         std::fprintf(stderr, "rgds-play: achievement unlocked: %s (%u points)\n", a->title, a->points);
         AchievementNotice n{AchievementNotice::Unlocked, one_line(a->title), one_line(a->description), a->points, ""};
-        if (a->badge_url) fetch_badge(a->badge_name, a->badge_url);
+        if (a->badge_url) {
+            fetch_badge(a->badge_name, a->badge_url);
+        }
         n.badge = badge_file(a->badge_name);
         notice(n);
         list_dirty_ = true;
@@ -520,7 +630,9 @@ void Achievements::event(const void* data) {
         const rc_client_game_t* game = rc_client_get_game_info(static_cast<rc_client_t*>(client_));
         AchievementNotice n{AchievementNotice::Mastered, game && game->title ? game->title : "",
                             "Every achievement unlocked", 0, ""};
-        if (game && game->badge_name) n.badge = badge_file(std::string("game-") + game->badge_name);
+        if (game && game->badge_name) {
+            n.badge = badge_file(std::string("game-") + game->badge_name);
+        }
         notice(n);
         list_dirty_ = true;
         break;
@@ -535,16 +647,21 @@ void Achievements::event(const void* data) {
     case RC_CLIENT_EVENT_RECONNECTED:
         notice({AchievementNotice::Problem, "RetroAchievements", "Back online: unlocks sent", 0, ""});
         break;
-    default: break; // leaderboards and challenge indicators: not shown yet
+    default:
+        break; // leaderboards and challenge indicators: not shown yet
     }
 }
 
 void Achievements::notice(AchievementNotice n) {
-    if (notices_.size() < 16) notices_.push_back(std::move(n));
+    if (notices_.size() < 16) {
+        notices_.push_back(std::move(n));
+    }
 }
 
 bool Achievements::take_notice(AchievementNotice& out) {
-    if (notices_.empty()) return false;
+    if (notices_.empty()) {
+        return false;
+    }
     out = std::move(notices_.front());
     notices_.pop_front();
     return true;
@@ -557,11 +674,15 @@ std::string Achievements::game_title() const {
 
 std::vector<AchievementEntry> Achievements::entries() const {
     std::vector<AchievementEntry> out;
-    if (!client_ || !game_ready_) return out;
+    if (!client_ || !game_ready_) {
+        return out;
+    }
     auto* client = static_cast<rc_client_t*>(client_);
     rc_client_achievement_list_t* list = rc_client_create_achievement_list(
         client, RC_CLIENT_ACHIEVEMENT_CATEGORY_CORE, RC_CLIENT_ACHIEVEMENT_LIST_GROUPING_LOCK_STATE);
-    if (!list) return out;
+    if (!list) {
+        return out;
+    }
     for (uint32_t b = 0; b < list->num_buckets; ++b) {
         const rc_client_achievement_bucket_t& bucket = list->buckets[b];
         for (uint32_t i = 0; i < bucket.num_achievements; ++i) {
@@ -584,7 +705,9 @@ std::vector<AchievementEntry> Achievements::entries() const {
 }
 
 void Achievements::write_list() {
-    if (options_.list_path.empty() || !game_ready_) return;
+    if (options_.list_path.empty() || !game_ready_) {
+        return;
+    }
     auto* client = static_cast<rc_client_t*>(client_);
     const rc_client_game_t* game = rc_client_get_game_info(client);
     rc_client_user_game_summary_t summary{};
@@ -597,15 +720,18 @@ void Achievements::write_list() {
         << '\n';
     for (const auto& e : entries()) {
         char rarity[16] = "";
-        if (e.rarity >= 0) std::snprintf(rarity, sizeof rarity, "%.1f", double(e.rarity));
+        if (e.rarity >= 0) {
+            std::snprintf(rarity, sizeof rarity, "%.1f", double(e.rarity));
+        }
         out << "ach\t" << e.id << '\t' << (e.unlocked ? 1 : 0) << '\t' << e.points << '\t' << e.unlock_time << '\t'
             << rarity << '\t' << e.title << '\t' << e.description << '\t' << e.badge << '\t' << e.progress << '\n';
     }
     const std::string text = out.str();
     std::string error;
     make_directories(parent_directory(options_.list_path));
-    if (!write_file_atomic(options_.list_path, std::vector<uint8_t>(text.begin(), text.end()), error))
+    if (!write_file_atomic(options_.list_path, std::vector<uint8_t>(text.begin(), text.end()), error)) {
         std::fprintf(stderr, "rgds-play: achievement list not written: %s\n", error.c_str());
+    }
 }
 
 } // namespace play

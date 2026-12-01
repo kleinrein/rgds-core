@@ -33,7 +33,9 @@ static void sound_on(void) {
 }
 
 static void sound_off(void) {
-    for (int n = 0; n < 16; ++n) CH_CNT(n) = 0;
+    for (int n = 0; n < 16; ++n) {
+        CH_CNT(n) = 0;
+    }
     SOUNDCNT = 0;
 }
 
@@ -45,8 +47,11 @@ static u32 burn(u32 x) {
         x ^= x >> 17;
         x ^= x << 5;
         table[i & 63] += x;
-        if (x & 1) x += table[(i * 7) & 63];
-        else x -= table[(i * 3) & 63];
+        if (x & 1) {
+            x += table[(i * 7) & 63];
+        } else {
+            x -= table[(i * 3) & 63];
+        }
     }
     return x;
 }
@@ -56,10 +61,15 @@ void main7(void) {
     for (;;) {
         u32 want = IPCSYNC & 15;
         if (want != mode) {
-            if (want & 1) sound_on();
-            else sound_off();
+            if (want & 1) {
+                sound_on();
+            } else {
+                sound_off();
+            }
             mode = want;
         }
-        if (mode & 1) x = burn(x);
+        if (mode & 1) {
+            x = burn(x);
+        }
     }
 }

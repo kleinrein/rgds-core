@@ -48,6 +48,7 @@ enum Stage : u32 {
   R3D_STEAL,   // "of which": bins the caller drew instead of waiting for a worker
   COUNT
 };
+
 // DS_PROFILE=1: the stage probes (Scope) and the frame series -- cheap
 // enough to read frame times through (each probe's cost is taken off).
 // DS_PROFILE=2 (`heavy`): the counters and censuses too -- per DMA unit,
@@ -68,6 +69,7 @@ extern bool async_window;
 // band workers during the following raster. Census, not synchronisation.
 extern bool census_same_list;
 extern const char* const names[COUNT];
+
 // Event counters, reported alongside the stages.
 enum Counter : u32 {
   C_POLY_LINES,
@@ -388,6 +390,7 @@ enum Counter : u32 {
   C_CYC_CUT_A7,
   C_COUNT
 };
+
 // Deduced-size definition in profile.cpp, static_assert'd against C_COUNT;
 // a fixed-size [C_COUNT] array would silently pad a short initialiser with
 // nullptr instead of catching a missing entry.
@@ -407,13 +410,16 @@ struct Accum {
 namespace detail {
 extern u64 cnt_mul;
 } // ns per tick, 32.32
+
 inline u64 now_ns() {
   u64 t;
   asm volatile("mrs %0, cntvct_el0" : "=r"(t));
   return static_cast<u64>((static_cast<unsigned __int128>(t) * detail::cnt_mul) >> 32);
 }
 #else
-inline u64 now_ns() { return static_cast<u64>(std::chrono::steady_clock::now().time_since_epoch().count()); }
+inline u64 now_ns() {
+  return static_cast<u64>(std::chrono::steady_clock::now().time_since_epoch().count());
+}
 #endif
 // What one Scope probe costs on this host (its two clock reads and the
 // bookkeeping), measured once when profiling starts; every stage, the frame
@@ -423,9 +429,11 @@ extern double probe_ns;
 // samples (tail-aligned to the frame series, as frame_breakdown is). Call
 // before frame_report / frame_breakdown.
 void deduct_probe_overhead(std::vector<double>& frame_ms, std::vector<double>* work_ms);
+
 namespace detail {
 extern thread_local Accum* acc;
 Accum* make_acc(); // registers a new one (once per thread)
+
 inline Accum* get() {
   Accum* a = acc;
   return a ? a : make_acc();
@@ -433,12 +441,21 @@ inline Accum* get() {
 }
 
 inline void add(Counter c, u64 n) {
-  if (heavy) detail::get()->count[c] += n;
+  if (heavy) {
+    detail::get()->count[c] += n;
+  }
 }
-inline u64 count(Counter c) { return heavy ? detail::get()->count[c] : 0; }
+
+inline u64 count(Counter c) {
+  return heavy ? detail::get()->count[c] : 0;
+}
+
 inline void add_ns(Stage s, u64 n) {
-  if (enabled) detail::get()->ns[s] += n;
+  if (enabled) {
+    detail::get()->ns[s] += n;
+  }
 }
+
 // A manual pair of now_ns() reads around `s`: counted as a probe, so its
 // own cost comes off like a Scope's.
 inline void add_timed(Stage s, u64 n) {
@@ -448,6 +465,7 @@ inline void add_timed(Stage s, u64 n) {
     ++a->probes[s];
   }
 }
+
 void report();
 
 // frame_mark() snapshots stage accumulators at a frame boundary (call where
@@ -462,9 +480,13 @@ struct Scope {
   Stage s;
   bool on;
   u64 t0;
+
   explicit Scope(Stage st, bool want = true) : s(st), on(want && enabled) {
-    if (on) t0 = now_ns();
+    if (on) {
+      t0 = now_ns();
+    }
   }
+
   ~Scope() {
     if (on) {
       Accum* a = detail::get();

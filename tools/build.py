@@ -59,7 +59,11 @@ def digest(path):
 
 def source_snapshot():
     paths = [ROOT / "tools/build.py", ROOT / "tools/bridge.exports"]
-    paths += [path for path in (ROOT / "src").rglob("*") if path.suffix in (".cpp", ".hpp", ".h")]
+    # src/runtime is rgds-run's (tools/build_runtime.py): the launcher does not include it.
+    paths += [
+        path for path in (ROOT / "src").rglob("*")
+        if path.suffix in (".cpp", ".hpp", ".h") and not path.relative_to(ROOT).as_posix().startswith("src/runtime/")
+    ]
     # The launcher draws with the player's canvas and frames (photo mode, the frame lists): play/src/ui is its source too.
     paths += [path for path in (ROOT / "play/src/ui").glob("*") if path.suffix in (".cpp", ".hpp", ".h")]
     # And the bridge reads manuals with the player's reader.

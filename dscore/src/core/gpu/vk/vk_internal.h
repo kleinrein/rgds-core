@@ -79,6 +79,8 @@ struct DeviceInternal {
   VkDeviceSize non_coherent_atom = 1;
 };
 
-inline VkBuffer vk_buf(const Buffer& b) { return reinterpret_cast<VkBuffer>(b.handle); }
+inline VkBuffer vk_buf(const Buffer& b) {
+  return reinterpret_cast<VkBuffer>(b.handle);
+}
 
 } // namespace ds::gpu::vk

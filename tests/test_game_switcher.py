@@ -35,13 +35,14 @@ class GameSwitcherTests(unittest.TestCase):
         write_fields(self.menu.data / 'library' / game_key(self.next_game) / 'game.ini', {'core': '3'})
         self.request('switch:1')
         self.assertEqual(self.menu.pending['action'], 'save-quit')
-        self.assertEqual(self.menu.switch_target, SwitchGame('melonds', self.next_game))
+        # core 3 was melonDS, retired: DSCore plays every DS game
+        self.assertEqual(self.menu.switch_target, SwitchGame('rgds-experimental', self.next_game))
         self.assertIsNone(self.menu.completed_switch())
         self.result('saved')
         self.assertIsNone(self.menu.completed_switch(), 'A save acknowledgement does not imply engine exit')
         self.child.result = 0
         self.menu.poll()
-        self.assertEqual(self.menu.completed_switch(), SwitchGame('melonds', self.next_game))
+        self.assertEqual(self.menu.completed_switch(), SwitchGame('rgds-experimental', self.next_game))
 
     def test_logo_and_home_keys_open_different_pages(self):
         self.assertEqual(menu_button_action(312, True), 'menu')
@@ -237,7 +238,8 @@ class PortSwitcherTests(unittest.TestCase):
         write_fields(self.menu.data / 'library' / game_key(self.game.resolve()) / 'game.ini', {'core': '3'})
         self.press('menu')
         self.request('switch:2')
-        self.assertEqual(self.menu.completed_switch(), SwitchGame('melonds', self.game.resolve()))
+        # core 3 was melonDS, retired: DSCore plays every DS game
+        self.assertEqual(self.menu.completed_switch(), SwitchGame('rgds-experimental', self.game.resolve()))
 
     def test_the_info_screen_opens_the_switcher_and_returns_home(self):
         from library import read_fields

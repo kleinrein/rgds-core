@@ -34,20 +34,32 @@ struct ScanoutMirror {
     // RG DS OS's, DSI-2).
     bool open(const char* name = nullptr) {
 #ifdef __linux__
-        if (fd >= 0) return true;
-        if (failed) return false;
-        if (!name) name = std::getenv("RGDS_SCANOUT_CONNECTOR") ? std::getenv("RGDS_SCANOUT_CONNECTOR") : "DSI-1";
+        if (fd >= 0) {
+            return true;
+        }
+        if (failed) {
+            return false;
+        }
+        if (!name) {
+            name = std::getenv("RGDS_SCANOUT_CONNECTOR") ? std::getenv("RGDS_SCANOUT_CONNECTOR") : "DSI-1";
+        }
         // The card itself, not the bottom panel's DRM lease that librgds-drm-lease.so gives an open() on RG DS OS
         // (runtime/drm_lease.py): a raw openat is not interposed. Root reads every plane through it.
         drm_mode_card_res res{};
         for (const char* path : {"/dev/dri/card0", "/dev/dri/card1"}) {
-            if ((fd = int(syscall(SYS_openat, AT_FDCWD, path, O_RDWR | O_CLOEXEC))) < 0) continue;
+            if ((fd = int(syscall(SYS_openat, AT_FDCWD, path, O_RDWR | O_CLOEXEC))) < 0) {
+                continue;
+            }
             res = {};
-            if (!io(DRM_IOCTL_MODE_GETRESOURCES, &res) && res.count_connectors) break; // not the GPU's own node
+            if (!io(DRM_IOCTL_MODE_GETRESOURCES, &res) && res.count_connectors) {
+                break; // not the GPU's own node
+            }
             ::close(fd);
             fd = -1;
         }
-        if (fd < 0) return fail();
+        if (fd < 0) {
+            return fail();
+        }
         drm_set_client_cap cap{DRM_CLIENT_CAP_UNIVERSAL_PLANES, 1};
         io(DRM_IOCTL_SET_CLIENT_CAP, &cap);
         std::vector<uint32_t> connectors(res.count_connectors), crtcs(res.count_crtcs), encoders(res.count_encoders),
@@ -56,22 +68,30 @@ struct ScanoutMirror {
         res.crtc_id_ptr = uintptr_t(crtcs.data());
         res.encoder_id_ptr = uintptr_t(encoders.data());
         res.fb_id_ptr = uintptr_t(fbs.data());
-        if (io(DRM_IOCTL_MODE_GETRESOURCES, &res)) return fail();
+        if (io(DRM_IOCTL_MODE_GETRESOURCES, &res)) {
+            return fail();
+        }
         static const char* const types[] = {"Unknown", "VGA",  "DVI-I",     "DVI-D",   "DVI-A", "Composite",
                                             "SVIDEO",  "LVDS", "Component", "DIN",     "DP",    "HDMI-A",
                                             "HDMI-B",  "TV",   "eDP",       "Virtual", "DSI"};
         for (uint32_t id : connectors) {
             drm_mode_get_connector connector{};
             connector.connector_id = id;
-            if (io(DRM_IOCTL_MODE_GETCONNECTOR, &connector) || !connector.encoder_id) continue;
+            if (io(DRM_IOCTL_MODE_GETCONNECTOR, &connector) || !connector.encoder_id) {
+                continue;
+            }
             char label[32];
             const char* type =
                 connector.connector_type < sizeof types / sizeof *types ? types[connector.connector_type] : "Unknown";
             snprintf(label, sizeof label, "%s-%u", type, connector.connector_type_id);
-            if (std::strcmp(label, name) != 0) continue;
+            if (std::strcmp(label, name) != 0) {
+                continue;
+            }
             drm_mode_get_encoder encoder{};
             encoder.encoder_id = connector.encoder_id;
-            if (!io(DRM_IOCTL_MODE_GETENCODER, &encoder)) crtc = encoder.crtc_id;
+            if (!io(DRM_IOCTL_MODE_GETENCODER, &encoder)) {
+                crtc = encoder.crtc_id;
+            }
         }
         return crtc ? true : fail();
 #else
@@ -83,19 +103,27 @@ struct ScanoutMirror {
     // Copies the CRTC's topmost readable full-screen plane into pixels. False when there is none.
     bool grab() {
 #ifdef __linux__
-        if (fd < 0 || !crtc) return false;
+        if (fd < 0 || !crtc) {
+            return false;
+        }
         drm_mode_get_plane_res res{};
-        if (io(DRM_IOCTL_MODE_GETPLANERESOURCES, &res)) return false;
+        if (io(DRM_IOCTL_MODE_GETPLANERESOURCES, &res)) {
+            return false;
+        }
         std::vector<uint32_t> planes(res.count_planes);
         res.plane_id_ptr = uintptr_t(planes.data());
-        if (io(DRM_IOCTL_MODE_GETPLANERESOURCES, &res)) return false;
+        if (io(DRM_IOCTL_MODE_GETPLANERESOURCES, &res)) {
+            return false;
+        }
         uint32_t best_fb = 0;
         uint64_t best_z = 0;
         bool found = false;
         for (uint32_t id : planes) {
             drm_mode_get_plane plane{};
             plane.plane_id = id;
-            if (io(DRM_IOCTL_MODE_GETPLANE, &plane) || !plane.fb_id || plane.crtc_id != crtc) continue;
+            if (io(DRM_IOCTL_MODE_GETPLANE, &plane) || !plane.fb_id || plane.crtc_id != crtc) {
+                continue;
+            }
             const uint64_t z = property(id, "zpos");
             if (!found || z >= best_z) {
                 best_fb = plane.fb_id;
@@ -103,10 +131,14 @@ struct ScanoutMirror {
                 found = true;
             }
         }
-        if (!found) return false;
+        if (!found) {
+            return false;
+        }
         drm_mode_fb_cmd2 fb{};
         fb.fb_id = best_fb;
-        if (io(DRM_IOCTL_MODE_GETFB2, &fb) || !fb.handles[0]) return false;
+        if (io(DRM_IOCTL_MODE_GETFB2, &fb) || !fb.handles[0]) {
+            return false;
+        }
         bool ok = false;
         const bool linear = !(fb.flags & DRM_MODE_FB_MODIFIERS) || fb.modifier[0] == DRM_FORMAT_MOD_LINEAR;
         const bool rgb = fb.pixel_format == DRM_FORMAT_XRGB8888 || fb.pixel_format == DRM_FORMAT_ARGB8888;
@@ -124,9 +156,10 @@ struct ScanoutMirror {
                     bgr = brg;
                     pixels.resize(size_t(width) * height * 4);
                     const auto* source = static_cast<const uint8_t*>(map) + fb.offsets[0];
-                    for (int row = 0; row < height; row++)
+                    for (int row = 0; row < height; row++) {
                         std::memcpy(pixels.data() + size_t(row) * width * 4, source + size_t(row) * fb.pitches[0],
                                     size_t(width) * 4);
+                    }
                     munmap(map, size);
                     ok = true;
                 }
@@ -143,10 +176,13 @@ struct ScanoutMirror {
     }
 
     void close() {
-        if (fd >= 0) ::close(fd);
+        if (fd >= 0) {
+            ::close(fd);
+        }
         fd = -1;
         crtc = 0;
     }
+
     ~ScanoutMirror() { close(); }
 
 private:
@@ -158,24 +194,32 @@ private:
 #ifdef __linux__
     int io(unsigned long request, void* argument) {
         int result;
-        do result = ioctl(fd, request, argument);
-        while (result == -1 && (errno == EINTR || errno == EAGAIN));
+        do {
+            result = ioctl(fd, request, argument);
+        } while (result == -1 && (errno == EINTR || errno == EAGAIN));
         return result;
     }
+
     uint64_t property(uint32_t object, const char* want) {
         drm_mode_obj_get_properties list{};
         list.obj_id = object;
         list.obj_type = DRM_MODE_OBJECT_PLANE;
-        if (io(DRM_IOCTL_MODE_OBJ_GETPROPERTIES, &list)) return 0;
+        if (io(DRM_IOCTL_MODE_OBJ_GETPROPERTIES, &list)) {
+            return 0;
+        }
         std::vector<uint32_t> ids(list.count_props);
         std::vector<uint64_t> values(list.count_props);
         list.props_ptr = uintptr_t(ids.data());
         list.prop_values_ptr = uintptr_t(values.data());
-        if (io(DRM_IOCTL_MODE_OBJ_GETPROPERTIES, &list)) return 0;
+        if (io(DRM_IOCTL_MODE_OBJ_GETPROPERTIES, &list)) {
+            return 0;
+        }
         for (size_t i = 0; i < ids.size(); i++) {
             drm_mode_get_property prop{};
             prop.prop_id = ids[i];
-            if (!io(DRM_IOCTL_MODE_GETPROPERTY, &prop) && !std::strcmp(prop.name, want)) return values[i];
+            if (!io(DRM_IOCTL_MODE_GETPROPERTY, &prop) && !std::strcmp(prop.name, want)) {
+                return values[i];
+            }
         }
         return 0;
     }

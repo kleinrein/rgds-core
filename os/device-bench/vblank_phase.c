@@ -16,16 +16,19 @@ struct wait_vblank_request {
     uint32_t sequence;
     unsigned long signal;
 };
+
 struct wait_vblank_reply {
     uint32_t type;
     uint32_t sequence;
     long tval_sec;
     long tval_usec;
 };
+
 union wait_vblank {
     struct wait_vblank_request request;
     struct wait_vblank_reply reply;
 };
+
 #define DRM_IOCTL_WAIT_VBLANK _IOWR('d', 0x3a, union wait_vblank)
 #define VBLANK_RELATIVE 0x1
 #define VBLANK_HIGH_CRTC_SHIFT 1
@@ -54,13 +57,21 @@ int main(int argc, char** argv) {
     for (int s = 0; s < seconds; ++s) {
         double t0[61], t1[61];
         unsigned q;
-        for (int i = 0; i < 61; ++i) t0[i] = wait_one(fd, 0, &q);
-        for (int i = 0; i < 61; ++i) t1[i] = wait_one(fd, 1, &q);
+        for (int i = 0; i < 61; ++i) {
+            t0[i] = wait_one(fd, 0, &q);
+        }
+        for (int i = 0; i < 61; ++i) {
+            t1[i] = wait_one(fd, 1, &q);
+        }
         double p0 = (t0[60] - t0[0]) / 60, p1 = (t1[60] - t1[0]) / 60;
         // CRTC 1's vblank relative to CRTC 0's grid: extrapolate CRTC 0's last vblank forward by its period
         double off = t1[60] - t0[60];
-        while (off > p0) off -= p0;
-        while (off < 0) off += p0;
+        while (off > p0) {
+            off -= p0;
+        }
+        while (off < 0) {
+            off += p0;
+        }
         printf("second %d: crtc0 %.4f ms (%.3f Hz)  crtc1 %.4f ms (%.3f Hz)  crtc1 after crtc0: %.2f ms\n", s, p0,
                1000 / p0, p1, 1000 / p1, off);
         fflush(stdout);

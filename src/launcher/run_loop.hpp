@@ -7,8 +7,9 @@ int App::run() {
     configure_sounds();
     view_motion.seed = ViewMotion::hash(uint32_t(getpid()) ^ uint32_t(std::time(nullptr)));
     for (auto& panel : surfaces) {
-        for (const char* name : {"brand/mark-48.bmp", "brand/mark-120.bmp"})
+        for (const char* name : {"brand/mark-48.bmp", "brand/mark-120.bmp"}) {
             media.warm(panel.renderer, asset_path(name));
+        }
         media.warm(panel.renderer, sharp_asset(preferences.dark ? "brand/status-dark.bmp" : "brand/status-light.bmp"));
         media.warm(panel.renderer,
                    asset_path(preferences.dark ? "brand/wordmark-dark.bmp" : "brand/wordmark-light.bmp"));
@@ -18,40 +19,56 @@ int App::run() {
     last_activity = began;
     int frames = 0;
     std::set<int> visited_pages;
-    if (!o.boot_startup && !o.game_menu && !o.roots.empty()) start_worker("index");
+    if (!o.boot_startup && !o.game_menu && !o.roots.empty()) {
+        start_worker("index");
+    }
     if (!o.input_script.empty()) {
         std::ifstream file(o.input_script);
-        if (!file) throw std::runtime_error("Cannot read input script");
+        if (!file) {
+            throw std::runtime_error("Cannot read input script");
+        }
         std::string line;
         while (std::getline(file, line)) {
-            if (line.empty() || line[0] == '#') continue;
+            if (line.empty() || line[0] == '#') {
+                continue;
+            }
             std::istringstream record(line);
             Input input{};
             std::string type, key;
-            if (!(record >> input.time >> type)) throw std::runtime_error("Invalid preview input script");
+            if (!(record >> input.time >> type)) {
+                throw std::runtime_error("Invalid preview input script");
+            }
             if (type == "key" || type == "key-up") {
-                if (!(record >> key)) throw std::runtime_error("Input key missing");
+                if (!(record >> key)) {
+                    throw std::runtime_error("Input key missing");
+                }
                 input.event.type = type == "key" ? SDL_KEYDOWN : SDL_KEYUP;
                 input.event.key.keysym.sym = s.GetKeyFromName(key.c_str());
-                if (!input.event.key.keysym.sym) throw std::runtime_error("Unknown input key");
+                if (!input.event.key.keysym.sym) {
+                    throw std::runtime_error("Unknown input key");
+                }
             } else if (type == "text") {
                 input.event.type = SDL_TEXTINPUT;
                 std::string value;
                 std::getline(record >> std::ws, value);
-                if (value.size() > 31) throw std::runtime_error("Input text too long");
+                if (value.size() > 31) {
+                    throw std::runtime_error("Input text too long");
+                }
                 std::copy(value.begin(), value.end(), input.event.text.text);
             } else if (type == "tap" || type == "click") {
                 input.event.type = SDL_MOUSEBUTTONDOWN;
                 input.event.button.button = SDL_BUTTON_LEFT;
-                if (!(record >> input.event.button.x >> input.event.button.y))
+                if (!(record >> input.event.button.x >> input.event.button.y)) {
                     throw std::runtime_error("Input coordinates missing");
+                }
                 input.event.button.y += 480;
                 input.event.button.windowID = surfaces[0].id;
             } else if (type == "drag") {
                 input.event.type = SDL_MOUSEMOTION;
                 input.event.motion.state = SDL_BUTTON_LMASK;
-                if (!(record >> input.event.motion.x >> input.event.motion.y))
+                if (!(record >> input.event.motion.x >> input.event.motion.y)) {
                     throw std::runtime_error("Input coordinates missing");
+                }
                 input.event.motion.y += 480;
                 input.event.motion.windowID = surfaces[0].id;
             } else if (type == "release") {
@@ -64,34 +81,40 @@ int App::run() {
                 input.event.tfinger.touchId = 1;
                 input.event.tfinger.fingerId = 1;
                 input.event.tfinger.windowID = surfaces[0].id;
-                if (!(record >> input.event.tfinger.x >> input.event.tfinger.y))
+                if (!(record >> input.event.tfinger.x >> input.event.tfinger.y)) {
                     throw std::runtime_error("Finger coordinates missing");
+                }
                 record >> input.event.tfinger.fingerId;
             } else if (type == "joy-down" || type == "joy-up") {
                 input.event.type = type == "joy-down" ? SDL_JOYBUTTONDOWN : SDL_JOYBUTTONUP;
                 int button = 0;
-                if (!(record >> button) || button < 0 || button > 255)
+                if (!(record >> button) || button < 0 || button > 255) {
                     throw std::runtime_error("Joystick button missing");
+                }
                 input.event.jbutton.button = Uint8(button);
                 input.event.jbutton.which = 0;
                 input.event.jbutton.state = type == "joy-down" ? SDL_PRESSED : SDL_RELEASED;
             } else if (type == "joy-hat") {
                 int value = 0;
-                if (!(record >> value) || value < 0 || value > 15)
+                if (!(record >> value) || value < 0 || value > 15) {
                     throw std::runtime_error("Joystick direction missing");
+                }
                 input.event.type = SDL_JOYHATMOTION;
                 input.event.jhat.which = 0;
                 input.event.jhat.hat = 0;
                 input.event.jhat.value = Uint8(value);
             } else if (type == "wheel") {
                 input.event.type = SDL_MOUSEWHEEL;
-                if (!(record >> input.event.wheel.x >> input.event.wheel.y))
+                if (!(record >> input.event.wheel.x >> input.event.wheel.y)) {
                     throw std::runtime_error("Wheel delta missing");
+                }
             } else if (type == "focus-lost") {
                 input.event.type = SDL_WINDOWEVENT;
                 input.event.window.event = SDL_WINDOWEVENT_FOCUS_LOST;
                 input.event.window.windowID = surfaces[0].id;
-            } else throw std::runtime_error("Unknown preview input type");
+            } else {
+                throw std::runtime_error("Unknown preview input type");
+            }
             inputs.push_back(input);
             if (type == "click") {
                 input.time++;
@@ -102,12 +125,13 @@ int App::run() {
         std::stable_sort(inputs.begin(), inputs.end(), [](const Input& a, const Input& b) { return a.time < b.time; });
         // A key the script never releases is a tap, as a real keyboard would send; a key-up later on holds it (and repeats) until then.
         std::vector<Input> taps;
-        for (size_t i = 0; i < inputs.size(); i++)
+        for (size_t i = 0; i < inputs.size(); i++) {
             if (inputs[i].event.type == SDL_KEYDOWN) {
                 bool released = false;
-                for (size_t j = i + 1; j < inputs.size() && !released; j++)
+                for (size_t j = i + 1; j < inputs.size() && !released; j++) {
                     released = inputs[j].event.type == SDL_KEYUP &&
                                inputs[j].event.key.keysym.sym == inputs[i].event.key.keysym.sym;
+                }
                 if (!released) {
                     Input up = inputs[i];
                     up.time++;
@@ -115,11 +139,14 @@ int App::run() {
                     taps.push_back(up);
                 }
             }
+        }
         inputs.insert(inputs.end(), taps.begin(), taps.end());
         std::stable_sort(inputs.begin(), inputs.end(), [](const Input& a, const Input& b) { return a.time < b.time; });
     }
     while (!quit && !stopping) {
-        if (frame_log.file) frame_log.loop_top = FrameLog::clock();
+        if (frame_log.file) {
+            frame_log.loop_top = FrameLog::clock();
+        }
         update_health();
         if (o.game_menu && !o.preview && !sleep_audio_parked && fs::exists(o.data / "session/game-menu.audio-sleep")) {
             sounds.close();
@@ -142,24 +169,35 @@ int App::run() {
             ui_trace.mark(UiTrace::Playing, rendered_frames, uint32_t(settings.page));
             poll_launch(0);
             nearby_sync(s.GetTicks()); // friends still see what we play; waves wait for the return
-            if (launch_phase == LaunchPhase::Playing) wait_child_exit(launch_child, 1000);
+            if (launch_phase == LaunchPhase::Playing) {
+                wait_child_exit(launch_child, 1000);
+            }
             continue;
         }
-        while (next_input < inputs.size() && s.GetTicks() - began >= inputs[next_input].time)
+        while (next_input < inputs.size() && s.GetTicks() - began >= inputs[next_input].time) {
             s.PushEvent(&inputs[next_input++].event);
+        }
         // Apply releases/back actions before held-button repeat or drawing.
         // A slow screenshot/frame must not repeat a key already released.
         ui_trace.mark(UiTrace::Events, rendered_frames, uint32_t(settings.page));
         SDL_Event queued{};
-        while (s.PollEvent(&queued)) event(queued);
+        while (s.PollEvent(&queued)) {
+            event(queued);
+        }
         ui_trace.mark(UiTrace::Loop, rendered_frames, uint32_t(settings.page));
-        if (!o.cache_report.empty()) visited_pages.insert(int(settings.page));
-        if (quit || stopping) break;
+        if (!o.cache_report.empty()) {
+            visited_pages.insert(int(settings.page));
+        }
+        if (quit || stopping) {
+            break;
+        }
         auto now = s.GetTicks();
         const bool muted = hardware.volume && hardware.volume_percent == 0;
         sounds.mute_music(muted);
         sounds.set_master(hardware.volume ? hardware.volume_percent : 100);
-        if (muted && sounds.active()) sounds.stop();
+        if (muted && sounds.active()) {
+            sounds.stop();
+        }
         sounds.poll(now);
         haptics.poll();
         // A long press on a game is felt the moment it counts, finger still down.
@@ -170,7 +208,9 @@ int App::run() {
         // Plugging in a charger, as on a phone: the charger coming online, not the battery's status, which flips
         // between Charging and Discharging every few seconds when a weak port (a computer's 500 mA) can't keep up
         // with the handheld (the RG DS Plus on a Mac buzzed on a clock, 2026-11-24).
-        if (charge_seen && hardware.external_power && !was_plugged && !probe) haptics.play(Haptic::Notify);
+        if (charge_seen && hardware.external_power && !was_plugged && !probe) {
+            haptics.play(Haptic::Notify);
+        }
         charge_seen = true;
         was_plugged = hardware.external_power;
         if (!departure_action.empty() && int32_t(now - departure_at) >= 0) {
@@ -179,7 +219,9 @@ int App::run() {
             departure_dispatch = true;
             menu_request(request);
             departure_dispatch = false;
-            if (quit) break;
+            if (quit) {
+                break;
+            }
         }
         if (settings.page == Page::Controls && control_capture) {
             if (now - capture_started >= 10000) {
@@ -193,24 +235,38 @@ int App::run() {
             }
         }
         int volume_delta = volume_keys.poll();
-        if (session_initialized && !launching && volume_delta) change_volume(hardware.volume_percent + volume_delta);
+        if (session_initialized && !launching && volume_delta) {
+            change_volume(hardware.volume_percent + volume_delta);
+        }
         if (volume_toast && now >= volume_toast) {
             volume_toast = 0;
             dirty = true;
         }
-        if (o.port_menu) port_poll(now);
-        else port_files_poll(now);
+        if (o.port_menu) {
+            port_poll(now);
+        } else {
+            port_files_poll(now);
+        }
         for (auto point : touchscreen.poll(now - began)) {
             frame_log.touches++;
-            if (!(o.port_menu && port_idle)) raw_touch(point, now);
-            else if (port_info_shown()) port_touch(point, now);
+            if (!(o.port_menu && port_idle)) {
+                raw_touch(point, now);
+            } else if (port_info_shown()) {
+                port_touch(point, now);
+            }
         }
-        for (auto point : top_touch.poll())
-            if (++frame_log.top_touches && session_initialized && !(o.port_menu && port_idle))
+        for (auto point : top_touch.poll()) {
+            if (++frame_log.top_touches && session_initialized && !(o.port_menu && port_idle)) {
                 zoom_top_touch(point.kind, point.x, point.y, now);
-        if (o.port_menu && port_idle) port_info_tick(now);
+            }
+        }
+        if (o.port_menu && port_idle) {
+            port_info_tick(now);
+        }
         if (!session_initialized) {
-            if (o.seconds && now - began >= Uint32(o.seconds) * 1000) break;
+            if (o.seconds && now - began >= Uint32(o.seconds) * 1000) {
+                break;
+            }
             const bool motion = boot_animating(now);
             if (motion && now - feedback_frame_at >= 33) {
                 feedback_frame_at = now;
@@ -221,10 +277,15 @@ int App::run() {
                 frames++;
                 // RG DS OS: the first frame is on the panels. The session commits a slot on trial only once this is
                 // there (usr/libexec/rgds/session): a launcher that is alive but never drew is not a good update.
-                if (frames == 1)
-                    if (const char* ready = std::getenv("RGDS_READY_FILE")) std::ofstream(ready) << "1\n";
+                if (frames == 1) {
+                    if (const char* ready = std::getenv("RGDS_READY_FILE")) {
+                        std::ofstream(ready) << "1\n";
+                    }
+                }
             }
-            if (o.frames && frames >= o.frames) break;
+            if (o.frames && frames >= o.frames) {
+                break;
+            }
             if (o.boot_startup && !o.boot_warning) {
                 start_boot_session();
                 continue;
@@ -240,7 +301,9 @@ int App::run() {
             SDL_Event wait{};
             if (wait_event(&wait, motion ? 16 : input_wake.available() ? 250 : touchscreen.available() ? 8 : 50)) {
                 event(wait);
-                while (s.PollEvent(&wait)) event(wait);
+                while (s.PollEvent(&wait)) {
+                    event(wait);
+                }
             }
             continue;
         }
@@ -248,19 +311,29 @@ int App::run() {
         poll_collection();
         poll_visibility();
         poll_search_preview(now);
-        if (facet_index.poll()) dirty = true;
+        if (facet_index.poll()) {
+            dirty = true;
+        }
         if (auto result = library_summary.poll()) {
             summary = std::move(*result);
             summary_ready = true;
-            if (settings.page == Page::Journal) journal_refresh();
-            if (settings.page == Page::BatteryHealth) battery_refresh();
+            if (settings.page == Page::Journal) {
+                journal_refresh();
+            }
+            if (settings.page == Page::BatteryHealth) {
+                battery_refresh();
+            }
             dirty = true;
         }
         day_light_tick(now);
         // Battery health follows the gauge while it is open (battery-watch writes a row every 5 minutes).
-        if (settings.page == Page::BatteryHealth && now - battery_read_at >= 30000) battery_refresh();
+        if (settings.page == Page::BatteryHealth && now - battery_read_at >= 30000) {
+            battery_refresh();
+        }
         // Power's Battery health row shows the maximum capacity: read when the page opens, then now and then.
-        if (settings.page == Page::Power && (!battery_read_at || now - battery_read_at >= 300000)) battery_refresh();
+        if (settings.page == Page::Power && (!battery_read_at || now - battery_read_at >= 300000)) {
+            battery_refresh();
+        }
         if (!o.game_menu && o.boot_startup && library_ready && boot_hardware_ready && !return_writes_pending() &&
             !system.volume_pending() && !system.brightness_pending() && !resume_checked &&
             settings.page != Page::BootWarning && settings.page != Page::Welcome &&
@@ -275,40 +348,53 @@ int App::run() {
                 discovery_filter = 0;
                 discovery_facets = {};
                 library_view(0);
-                for (size_t i = 0; i < model.games.size(); i++)
+                for (size_t i = 0; i < model.games.size(); i++) {
                     if (model.games[i].path.string() == saved["rom"]) {
                         select_game(i, false);
                         home_menu = false;
-                        for (int core = 0; core < core_count; core++)
-                            if (saved["core"] == core_ids[core]) resume_core = core;
+                        for (int core = 0; core < core_count; core++) {
+                            if (saved["core"] == core_ids[core]) {
+                                resume_core = core;
+                            }
+                        }
                         resume_launch = resume_core >= 0;
                         launch();
                         break;
                     }
+                }
             }
         }
         poll_return_controls();
         if (!launching) {
             int direction = hold.poll(now);
+            // A held button's repeats are button presses too (a held finger is a drag, felt as detents).
+            haptics.from_button = direction && !motion_touch;
             if (direction == -2 || direction == 2) {
                 action(direction < 0 ? 8 : 9);
                 last_activity = now;
             } else if (direction && !picker_open && horizontal_hold_page()) {
-                if (settings.page == Page::Library && !music_open) hold_navigate(direction, hold.held_for(now));
-                else action(direction < 0 ? 0 : 1);
+                if (settings.page == Page::Library && !music_open) {
+                    hold_navigate(direction, hold.held_for(now));
+                } else {
+                    action(direction < 0 ? 0 : 1);
+                }
                 last_activity = now;
             }
+            haptics.from_button = false;
         }
         poll_brightness();
         poll_volume();
         poll_control();
         poll_system_status(now);
-        if (!launching || launch_preview) poll_service(now);
+        if (!launching || launch_preview) {
+            poll_service(now);
+        }
         home_bar_settle();
         if (!o.preview && !o.game_menu && !launching && worker <= 0 && now - automatic_update_at > 60000) {
             automatic_update_at = now;
             start_worker("device.update-auto");
         }
+        store_tick(now); // the Store: its list requests, finished installs, the update badge (store_screen.hpp)
         poll_microphone(now);
         watch_menu(now);
         watch_games(now);
@@ -320,20 +406,27 @@ int App::run() {
         const Uint32 poll =
             !device_status["wifi_joining"].empty() || device_status["wifi_looking"] == "1" ? 2000 : 15000;
         if (!o.game_menu && !launching && worker <= 0 && int32_t(now - network_after) >= 0 &&
-            (!device_loaded || now - connection_poll >= poll))
+            (!device_loaded || now - connection_poll >= poll)) {
             refresh_network(now);
+        }
         poll_launch(now);
         poll_chat();
-        const bool toy_moving = voice_tick(now) || snake_tick(now), music_moving = music_tick(now) || toy_moving;
-        if (media.adopt()) dirty = true;
-        if (launch_phase == LaunchPhase::Playing) continue;
+        const bool toy_moving = voice_tick(now), music_moving = music_tick(now) || toy_moving;
+        if (media.adopt()) {
+            dirty = true;
+        }
+        if (launch_phase == LaunchPhase::Playing) {
+            continue;
+        }
         if (touch_tail && now - release_at >= 140) {
             touch_tail = false;
             dirty = true;
         }
         bool launch_transition = launching && preferences.animations &&
                                  (now - launch_at < 110 || launch_phase == LaunchPhase::Exiting || film_launching());
-        if (preferences.animations && homebrew_loading()) dirty = true; // the loader turns
+        if (preferences.animations && homebrew_loading()) {
+            dirty = true; // the loader turns
+        }
         if (launching && preferences.animations) {
             int head = int((now - launch_at) / 75) % 8;
             if (head != launch_drawn_head) {
@@ -343,7 +436,9 @@ int App::run() {
         }
         sync_view_motion(now);
         bool view_active = view_motion.active();
-        if (view_motion.update(now) && !view_motion.active()) dirty = true;
+        if (view_motion.update(now) && !view_motion.active()) {
+            dirty = true;
+        }
         bool rail_animating = update_rail_feedback(now);
         const bool kinetic = kinetics_update(now) || filter_sheet_animating(now);
         bool feedback_active =
@@ -358,8 +453,9 @@ int App::run() {
             boot_animating(now) || launch_transition || touch_animating(now) ||
             (preferences.animations &&
              (now < micro_until || (picker_open && float(now - picker_at) < sheet_in_ms() + 10) || picker_closing()));
-        if (settings.page == Page::Welcome && welcome_step == WelcomeTime && now - feedback_frame_at >= 1000)
+        if (settings.page == Page::Welcome && welcome_step == WelcomeTime && now - feedback_frame_at >= 1000) {
             feedback_active = true; // the clock being checked
+        }
         // Stop refreshing a stationary held contact after its cue completes.
         if (feedback_active && now - feedback_frame_at >= 16) {
             feedback_frame_at = now;
@@ -376,12 +472,16 @@ int App::run() {
             glitter_frame_at = now;
             dirty = true;
         }
-        if (banner_shown() && banner_frame(now) != drawn_banner_frame) dirty = true;
+        if (banner_shown() && banner_frame(now) != drawn_banner_frame) {
+            dirty = true;
+        }
         bool list_animated = browser_list.update(now);
         // A wall gliding or settling is an animation: the loop keeps drawing instead of sleeping until the next
         // input, which held a flick to a few frames a second on the handheld.
         const bool grid_moving = systems_grid_update(now), zoom_moving = zoom_update(now) || grid_moving;
-        if (zoom_moving) dirty = true;
+        if (zoom_moving) {
+            dirty = true;
+        }
         const bool shader_moving = settings.page == Page::ShaderPicker && shader_carousel.update(now);
         bool animated =
             zoom_moving ||
@@ -389,20 +489,37 @@ int App::run() {
                                         now - selected_at < 190 || (!view_active && now - page_at < 150))) ||
             (settings.page == Page::ShaderPicker && shader_thumbs_pending);
         watch_notices();
-        if (toasts_animating(now) || (!toasts.empty() && toasts.wait_ms(now) <= 1)) animated = true;
-        if (cc_update(now)) animated = true; // the Control Center's shade and sheets
+        if (toasts_animating(now) || (!toasts.empty() && toasts.wait_ms(now) <= 1)) {
+            animated = true;
+        }
+        if (cc_update(now)) {
+            animated = true; // the Control Center's shade and sheets
+        }
         cc_page_watch(animated || feedback_active);
-        if (animated) dirty = true;
-        if (hardware.charging && !drawn_status_stamp.empty() && int((now / 420) % 4) != drawn_charge_phase)
+        if (animated) {
             dirty = true;
-        if (artwork_busy() && !drawn_status_stamp.empty() && loader_phase(now) != drawn_loader_phase) dirty = true;
+        }
+        if (hardware.charging && !drawn_status_stamp.empty() && int((now / 420) % 4) != drawn_charge_phase) {
+            dirty = true;
+        }
+        if (artwork_busy() && !drawn_status_stamp.empty() && loader_phase(now) != drawn_loader_phase) {
+            dirty = true;
+        }
         watch_theme(now);
-        if (!launching) watch_system(now);
-        if (!launching && !animated && !carousel.dragging) watch_library_assets(now);
-        if (o.seconds && s.GetTicks() - began >= static_cast<Uint32>(o.seconds) * 1000) break;
+        if (!launching) {
+            watch_system(now);
+        }
+        if (!launching && !animated && !carousel.dragging) {
+            watch_library_assets(now);
+        }
+        if (o.seconds && s.GetTicks() - began >= static_cast<Uint32>(o.seconds) * 1000) {
+            break;
+        }
         if (now - clock_poll >= 250) {
             clock_poll = now;
-            if (!drawn_status_stamp.empty() && status_stamp() != drawn_status_stamp) dirty = true;
+            if (!drawn_status_stamp.empty() && status_stamp() != drawn_status_stamp) {
+                dirty = true;
+            }
             if (home_menu && preferences.home_layout == 1 && settings.page == Page::Library && !chat_open &&
                 !launching && std::time(nullptr) != drawn_second) {
                 drawn_second = std::time(nullptr);
@@ -424,7 +541,9 @@ int App::run() {
         }
         if (dirty || o.frames) {
             ui_trace.mark(UiTrace::Assets, rendered_frames, uint32_t(settings.page));
-            if (!rendered_frames) launch_profile.mark("assets-start");
+            if (!rendered_frames) {
+                launch_profile.mark("assets-start");
+            }
             const double prepare_at = FrameLog::clock();
             if (frame_log.file) {
                 frame_log.add(FrameLog::Work, prepare_at - frame_log.loop_top);
@@ -432,8 +551,12 @@ int App::run() {
                 frame_log.waited = 0;
             }
             prepare_render_assets();
-            if (!rendered_frames) launch_profile.mark("assets-ready");
-            if (frame_log.file) frame_log.add(FrameLog::Prepare, FrameLog::clock() - prepare_at);
+            if (!rendered_frames) {
+                launch_profile.mark("assets-ready");
+            }
+            if (frame_log.file) {
+                frame_log.add(FrameLog::Prepare, FrameLog::clock() - prepare_at);
+            }
             draw(!o.screenshot.empty());
             frames++;
             if (frame_log.file) {
@@ -449,10 +572,13 @@ int App::run() {
                     namespace dc = rgds::draw_count;
                     frame_log.copies += dc::copies, frame_log.fills += dc::fills, frame_log.lines += dc::lines;
                     frame_log.peak_draws = std::max(frame_log.peak_draws, dc::copies + dc::fills + dc::lines);
-                    frame_log.uploads += dc::uploads, frame_log.upload_px += dc::upload_px, frame_log.targets += dc::targets;
+                    frame_log.uploads += dc::uploads, frame_log.upload_px += dc::upload_px,
+                        frame_log.targets += dc::targets;
                     dc::copies = dc::fills = dc::lines = dc::uploads = dc::upload_px = dc::targets = 0;
                 }
-                if (!frame_log.began) frame_log.began = at;
+                if (!frame_log.began) {
+                    frame_log.began = at;
+                }
                 if (at - frame_log.began >= 1000) {
                     static const char* names[] = {"interval", "prepare",        "top",  "top_present",
                                                   "bottom",   "bottom_present", "work", "wait"};
@@ -491,11 +617,17 @@ int App::run() {
         files_poll(now);
         beam_poll(now);
         nearby_sync(now);
-        if (nearby_animating(now)) dirty = true; // a friend's row fading in on Home
+        if (nearby_animating(now)) {
+            dirty = true; // a friend's row fading in on Home
+        }
         album_share_poll(now);
         service_launcher_screenshot();
-        if (shutter_active()) dirty = true; // the flash fades over the next frames
-        if (settings.page == Page::Photo) photo_tick();
+        if (shutter_active()) {
+            dirty = true; // the flash fades over the next frames
+        }
+        if (settings.page == Page::Photo) {
+            photo_tick();
+        }
         if (!o.preview && fs::exists(o.data / "session/capture-request")) {
             auto previous = o.screenshot;
             o.screenshot = o.data / "session/ui-snapshot";
@@ -505,7 +637,9 @@ int App::run() {
             // Acknowledge only after both captures have been saved.
             fs::remove(o.data / "session/capture-request");
         }
-        if (o.frames && frames >= o.frames) break;
+        if (o.frames && frames >= o.frames) {
+            break;
+        }
         prepare_next_cover();
         SDL_Event e{};
         // Motion that began inside the draw, after this frame's checks above: a list's focus glide (sync_list), a
@@ -516,8 +650,9 @@ int App::run() {
                                     (preferences.animations && int32_t(micro_until - s.GetTicks()) > 0) ||
                                     sheet_leaving();
         // Nothing moves: the shade's canvases may be drawn ahead in a frame no one watches (cc_rest_due).
-        if (!animated && !feedback_active && !motion_started && !dirty && cc_rest_due(s.GetTicks()))
+        if (!animated && !feedback_active && !motion_started && !dirty && cc_rest_due(s.GetTicks())) {
             cc_rest_armed = dirty = true;
+        }
         // An animation frame is due 16 ms after the last one began, not 16 ms after it was presented: a fixed 16
         // here woke the loop just past a vblank, so every frame of a view transition took two refreshes (~30 fps
         // on the RG DS Plus, RGDS_FRAME_LOG 2026-11-25: 6 ms of drawing, 50 ms of waiting a second per 18 frames).
@@ -526,31 +661,50 @@ int App::run() {
                       : feedback_active || motion_started   ? frame_left
                       : launching && preferences.animations ? int(std::min(50u, 75u - (now - launch_at) % 75))
                                                             : idle_wait_ms(now);
-        if (o.game_menu && (!menu_pending_token.empty() || menu_status["state"] == "busy"))
+        if (o.game_menu && (!menu_pending_token.empty() || menu_status["state"] == "busy")) {
             wait_ms = std::min(wait_ms, 20);
-        if (chat_open) wait_ms = std::min(wait_ms, 40);
-        if (const int toast_wait = toasts.wait_ms(s.GetTicks()); toast_wait > 0)
+        }
+        if (chat_open) {
+            wait_ms = std::min(wait_ms, 40);
+        }
+        if (const int toast_wait = toasts.wait_ms(s.GetTicks()); toast_wait > 0) {
             wait_ms = std::min(wait_ms, toast_wait);
-        if (sn.open) wait_ms = std::min(wait_ms, snake_wait(now)); // wakes on the snake's next step, to the ms
-        if (music_moving) wait_ms = std::min(wait_ms, 16);
-        else if (music_badge_phase(now) > 0) wait_ms = std::min(wait_ms, 100); // the status bar's dancing bars
-        else if (music_ready && music.alive) wait_ms = std::min(wait_ms, 250); // a song's seconds, the Home tile
-        if (options_hold() && !hold_felt) wait_ms = std::min(wait_ms, std::max(1, int(600 - (now - pointer_at))));
-        if (glitter) wait_ms = std::min(wait_ms, 33);
-        if (banner_shown() && preferences.animations) wait_ms = std::min(wait_ms, int(banner_wait(now)));
+        }
+        if (music_moving) {
+            wait_ms = std::min(wait_ms, 16);
+        } else if (music_badge_phase(now) > 0) {
+            wait_ms = std::min(wait_ms, 100); // the status bar's dancing bars
+        } else if (music_ready && music.alive) {
+            wait_ms = std::min(wait_ms, 250); // a song's seconds, the Home tile
+        }
+        if (options_hold() && !hold_felt) {
+            wait_ms = std::min(wait_ms, std::max(1, int(600 - (now - pointer_at))));
+        }
+        if (glitter) {
+            wait_ms = std::min(wait_ms, 33);
+        }
+        if (banner_shown() && preferences.animations) {
+            wait_ms = std::min(wait_ms, int(banner_wait(now)));
+        }
         const double wait_from = frame_log.file ? FrameLog::clock() : 0;
         if (wait_event(&e, wait_ms)) {
             event(e);
-            while (s.PollEvent(&e)) event(e);
+            while (s.PollEvent(&e)) {
+                event(e);
+            }
         }
-        if (frame_log.file) frame_log.waited += FrameLog::clock() - wait_from;
+        if (frame_log.file) {
+            frame_log.waited += FrameLog::clock() - wait_from;
+        }
     }
     flush_brightness();
     flush_volume();
     save_state();
     if (!o.cache_report.empty()) {
         std::ofstream report(o.cache_report);
-        if (!report) throw std::runtime_error("Cannot write cache report");
+        if (!report) {
+            throw std::runtime_error("Cannot write cache report");
+        }
         report << "{\"picker_detail\":" << picker_detail << ",\"detail_lines\":" << detail_lines.size()
                << ",\"detail_scroll\":" << detail_scroll << ",\"picker_open\":" << picker_open
                << ",\"picker_focus\":" << picker_focus << ",\"picker_scroll\":" << picker_scroll
@@ -565,16 +719,21 @@ int App::run() {
                << ",\"sound_reads\":" << sounds.reads << ",\"sound_bytes\":" << sounds.bytes()
                << ",\"sound_active\":" << sounds.active() << ",\"sound_counts\":[";
         for (size_t i = 0; i < sounds.counts.size(); i++) {
-            if (i) report << ',';
+            if (i) {
+                report << ',';
+            }
             report << sounds.counts[i];
         }
         report << "],";
         report << "\"menu_haptics\":" << preferences.menu_haptics
+               << ",\"button_haptics\":" << preferences.button_haptics
                << ",\"haptic_strength\":" << preferences.haptic_strength
                << ",\"game_rumble\":" << preferences.game_rumble
                << ",\"rumble_strength\":" << preferences.rumble_strength << ",\"haptic_plays\":" << haptics.plays
                << ",\"haptic_rumbles\":" << haptics.rumbles << ",\"haptic_counts\":[";
-        for (size_t i = 0; i < haptics.counts.size(); i++) report << (i ? "," : "") << haptics.counts[i];
+        for (size_t i = 0; i < haptics.counts.size(); i++) {
+            report << (i ? "," : "") << haptics.counts[i];
+        }
         report << "],";
         report << "\"element_moves\":" << element_moves << ",\"back_transitions\":" << back_transitions
                << ",\"view_energy\":" << view_motion.energy << ",\"view_variant\":" << view_motion.variant << ',';
@@ -605,20 +764,27 @@ int App::run() {
                << ",\"controls_preset\":" << std::quoted(edited_controls.preset) << ',';
         report << "\"system_configuration_loaded\":" << system_configuration_loaded
                << ",\"timezone\":" << std::quoted(system_preferences.timezone) << ',';
-        report << "\"systems_menu\":" << systems_menu << ",\"systems_selected\":" << systems_selected << ",\"systems_grid\":" << (systems_grid() ? preferences.systems_grid : 0) << ',';
+        report << "\"systems_menu\":" << systems_menu << ",\"systems_selected\":" << systems_selected
+               << ",\"systems_grid\":" << (systems_grid() ? preferences.systems_grid : 0) << ',';
         report << "\"show_systems\":" << preferences.show_systems << ",\"shown_system\":" << std::quoted(shown_system)
                << ",\"listed_systems\":" << listed_systems.size() << ",\"launching_core\":" << launching_core
                << ",\"library_count\":" << model.games.size() << ",\"games_card\":" << games_card.has_value()
                << ",\"play_fit\":" << play_fit << ",\"play_second\":" << play_second
                << ",\"play_frame\":" << std::quoted(play_frame) << ',';
-        report << "\"port_titles\":["; // the Ports shelf: ports and apps (docs/APPS.md)
-        bool first_port = true;
-        for (const auto& game : all_games)
-            if (game.system == "ports")
-                report << (std::exchange(first_port, false) ? "" : ",") << std::quoted(game.title);
-        report << "],";
+        for (const char* shelf : {"ports", "apps"}) { // port_titles, app_titles (docs/APPS.md)
+            report << '"' << (std::string(shelf) == "ports" ? "port" : "app") << "_titles\":[";
+            bool first = true;
+            for (const auto& game : all_games) {
+                if (game.system == shelf) {
+                    report << (std::exchange(first, false) ? "" : ",") << std::quoted(game.title);
+                }
+            }
+            report << "],";
+        }
         report << "\"shader_choices\":[";
-        for (size_t i = 0; i < shader_choices.size(); ++i) report << (i ? "," : "") << shader_choices[i];
+        for (size_t i = 0; i < shader_choices.size(); ++i) {
+            report << (i ? "," : "") << shader_choices[i];
+        }
         report << "],";
         report << "\"default_core\":" << preferences.core << ",\"game_core_override\":" << game_preferences.core
                << ",\"game_threaded\":" << game_preferences.threaded << ",\"game_hires\":" << game_preferences.hires
@@ -630,10 +796,11 @@ int App::run() {
                << ",\"cheats_available\":" << cheats_available() << ",\"settings_notice\":" << std::quoted(status)
                << ",\"picker_title\":" << std::quoted(picker_title) << ',';
         report << "\"toasts\":["; // the cards still up, newest first (toast_screen.hpp)
-        for (size_t i = 0; i < toasts.cards.size(); ++i)
+        for (size_t i = 0; i < toasts.cards.size(); ++i) {
             report << (i ? "," : "") << "{\"text\":" << std::quoted(toasts.cards[i].text)
                    << ",\"severity\":" << int(toasts.cards[i].severity)
                    << ",\"leaving\":" << (toasts.cards[i].left != 0) << '}';
+        }
         report << "],";
         // The Control Center (control_center_screen.hpp): how far down, which sheet, the D-pad's item, the requests waiting.
         report << "\"control_center\":{\"shown\":" << cc.shade.position() << ",\"down\":" << cc.shade.down()
@@ -650,16 +817,37 @@ int App::run() {
                << ",\"picked\":" << beam.picked.size() << ",\"games\":" << beam.order.size()
                << ",\"job\":" << std::quoted(beam.status.job) << ",\"outcome\":" << std::quoted(beam.status.outcome)
                << ",\"tile\":" << std::quoted(beam_tile_state()) << "},";
-        // Nearby (nearby_screen.hpp): the helper, who is here, friends kept and the befriend window.
+        // Nearby (nearby_screen.hpp): the helper, who is here, friends kept, befriending (found: key initials and
+        // states, e.g. "ab:-,cd:i"), whether the sheet is open and looking.
+        std::string found_text;
+        for (const auto& f : nearby.status.found) {
+            found_text += (found_text.empty() ? "" : ",") + f.key.substr(0, 2) + ":" + std::string(1, f.state);
+        }
         report << "\"nearby\":{\"running\":" << nearby.status.running << ",\"visibility\":" << nearby_visibility()
                << ",\"here\":" << nearby.status.here.size() << ",\"others\":" << nearby.status.others
-               << ",\"friends\":" << nearby.friends.size() << ",\"bump\":" << int(nearby.status.bump)
-               << ",\"code\":" << std::quoted(nearby.status.bump_code) << ",\"doing\":"
-               << std::quoted(nearby.status.here.empty() ? std::string() : nearby.status.here[0].doing) << "},";
+               << ",\"friends\":" << nearby.friends.size() << ",\"found\":" << std::quoted(found_text)
+               << ",\"sheet\":" << (cc.sheet == cc::Sheet::Nearby) << ",\"looking\":" << nearby.looking
+               << ",\"doing\":" << std::quoted(nearby.status.here.empty() ? std::string() : nearby.status.here[0].doing)
+               << "},";
+        // The Store (store_screen.hpp): its tile, section, rows and what A does on each row.
+        report << "\"store\":{\"open\":" << (settings.page == Page::Store) << ",\"available\":" << store_available()
+               << ",\"tile\":" << (store_available() ? int(store_tile()) : -1) << ",\"groups\":" << store_groups()
+               << ",\"rows\":" << store_rows() << ",\"focus\":" << settings.focus
+               << ",\"updates\":" << store_update_count << ",\"feed\":" << std::quoted(store_value("st_feed"))
+               << ",\"max_age\":" << store_max_age() << ",\"flights\":" << (store_flight.at ? 1 : 0)
+               << ",\"actions\":[";
+        for (int row = 0; row < store_rows(); row++) {
+            const int entry = store_entry(row);
+            report << (row ? "," : "")
+                   << std::quoted(entry < 0 ? std::string("update-all") : store_field(entry, "action"));
+        }
+        report << "]},";
         report << "\"visited_pages\":[";
         bool first_page = true;
         for (int page : visited_pages) {
-            if (!first_page) report << ',';
+            if (!first_page) {
+                report << ',';
+            }
             report << page;
             first_page = false;
         }

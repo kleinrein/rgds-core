@@ -34,7 +34,9 @@ inline CartridgeArt cartridge_art(const std::string& system, Color accent) {
         add(6, 34, 88, 48, 6, dark);
         add(16, 22, 78, 16, 4, shell); // the clipped corner: a shorter first step
         add(6, 32, 88, 48, 6, shell);
-        for (int i = 0; i < 4; i++) add(66 + i * 6, 25, 3, 7, 1, cart_shade(shell, -28));
+        for (int i = 0; i < 4; i++) {
+            add(66 + i * 6, 25, 3, 7, 1, cart_shade(shell, -28));
+        }
         add(12, 36, 76, 36, 4, cart_shade(shell, -12));
         add(14, 38, 72, 32, 3, pad, true);
         add(14, 38, 72, 5, 0, accent);
@@ -48,11 +50,15 @@ inline CartridgeArt cartridge_art(const std::string& system, Color accent) {
         add(22, 20, 56, 74, 6, dark);
         add(30, 8, 48, 18, 3, shell); // one clipped corner (top left)
         add(22, 18, 56, 74, 6, shell);
-        for (int i = 0; i < 3; i++) add(38, 12 + i * 3, 34, 1, 0, cart_shade(shell, 22));
+        for (int i = 0; i < 3; i++) {
+            add(38, 12 + i * 3, 34, 1, 0, cart_shade(shell, 22));
+        }
         add(28, 24, 44, 52, 4, cart_shade(shell, -14));
         add(30, 26, 40, 48, 3, pad, true);
         const Color stripe[4] = {{232, 70, 70}, {244, 190, 52}, {86, 190, 96}, {70, 130, 232}};
-        for (int i = 0; i < 4; i++) add(30 + i * 10, 26, 10, 5, 0, stripe[i]);
+        for (int i = 0; i < 4; i++) {
+            add(30 + i * 10, 26, 10, 5, 0, stripe[i]);
+        }
         add(28, 82, 44, 8, 0, dark);
         art.label = {30, 34, 40, 38};
         art.ink = {22, 84, 84};

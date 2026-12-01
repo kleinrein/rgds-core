@@ -32,11 +32,19 @@ namespace play {
 
 class Dock {
 public:
-    enum class Action { None, GameMenu, Rewind, Switcher, Home };
+    enum class Action {
+        None,
+        GameMenu,
+        Rewind,
+        Switcher,
+        Home
+    };
+
     // A picture as read_bmp gives it (bytes R, G, B, A).
     struct Image {
         int w = 0, h = 0;
         std::vector<uint32_t> px;
+
         bool empty() const { return px.empty() || w <= 0 || h <= 0; }
     };
 
@@ -45,13 +53,19 @@ public:
     void set_art(const std::string& system_id, Image system_picture, Image cover);
     // The whole screen (the Info second screen) or a button over the companion.
     void set_full(bool full);
+
     bool full() const { return full_; }
+
     // Off the touch screen (the companion swapped to the top panel) there is no button to press.
     void set_reachable(bool reachable) { reachable_ = reachable; }
+
     // Wall-clock milliseconds (the frontend's ticks; tools pass frame time).
     void set_time(uint64_t ms) { now_ = ms; }
+
     void set_played(uint64_t seconds) { played_ = seconds; }
+
     void set_twelve_hour(bool twelve) { twelve_hour_ = twelve; }
+
     // True when the touch was the dock's (the companion below must not see it).
     bool touch(const Touch& t);
     // Draws the dock over what `out` holds (or, full, the whole screen), then
@@ -59,9 +73,11 @@ public:
     void draw(Canvas& out, const Look& look, const Font& font, const Words& words) const;
     // Changes whenever draw() would draw something different (every frame while moving).
     uint64_t key() const;
+
     // Over the companion with the controls closed and nothing moving: the
     // companion is all there is to draw, apart from the button.
     bool open() const { return full_ || open_; }
+
     // How far the controls cover the companion, 0..1 (1 when full or wide open).
     double openness() const;
     // Something is changing by itself (an opening, a hold, a fade, a note).
@@ -75,17 +91,21 @@ public:
 
     // 10..100 percent, kept by the frontend between sessions.
     int brightness() const { return brightness_; }
+
     void set_brightness(int percent);
+
     bool brightness_changed() {
         bool c = brightness_dirty_;
         brightness_dirty_ = false;
         return c;
     }
+
     bool screen_off() const { return off_; }
 
     // The game's art, for the companion's title card too:
     // the ground under the controls (the backdrop, with the box art faded over it),
     bool has_cover() const { return !cover_.empty(); }
+
     void ground(Canvas& out, const Look& look) const;
     // the box art in a square box with a rim and a shadow (else the system's picture on a slot),
     void art(Canvas& out, const Look& look, const Box& b) const;
@@ -93,7 +113,17 @@ public:
     void system_icon(Canvas& out, const Look& look, int x, int y, int size) const;
 
     // Layout (in 640x480 units), public for tests.
-    enum class Item { None, Button, GameMenu, Rewind, Switcher, Home, Bright, Off, Count };
+    enum class Item {
+        None,
+        Button,
+        GameMenu,
+        Rewind,
+        Switcher,
+        Home,
+        Bright,
+        Off,
+        Count
+    };
     Box box(Item item, int w, int h) const;
 
 private:
@@ -109,8 +139,10 @@ private:
                      const std::string& name) const;
     // The status bar's battery (src/launcher/status_bar.hpp) with its top left at x, y.
     void battery(Canvas& out, const Look& look, int x, int y) const;
+
     // Return home is held; the menu and the switcher only open, so a tap does.
     static bool held_item(Item item) { return item == Item::Home; }
+
     static constexpr uint64_t hold_ms = 1000;
     void wake();
 

@@ -44,6 +44,7 @@ struct Pad {
     std::array<const char*, 12> legends;
     Rgb mark; // the maker's colour beside the heading
 };
+
 const Pad coleco_pad = {{"1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0", "#"}, {200, 40, 40}};
 const Pad intellivision_pad = {{"1", "2", "3", "4", "5", "6", "7", "8", "9", "CLEAR", "0", "ENTER"}, {201, 163, 78}};
 const Pad atari5200_pad = {{"1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0", "#"}, {168, 168, 174}};
@@ -55,17 +56,22 @@ public:
     void update(Core& live, uint64_t) override {
         // A key is down for at least hold_frames, then up once the finger has left it, or at once when the next
         // press waits; a waiting press follows a frame later, so the same key tapped twice reaches the game twice.
-        if (pressed_ >= 0) ++held_frames_;
+        if (pressed_ >= 0) {
+            ++held_frames_;
+        }
         const bool release = pressed_ >= 0 && held_frames_ >= hold_frames && (finger_ != pressed_ || queued_ >= 0);
-        if (release) pressed_ = -1;
-        else if (pressed_ < 0 && queued_ >= 0 && !released_) {
+        if (release) {
+            pressed_ = -1;
+        } else if (pressed_ < 0 && queued_ >= 0 && !released_) {
             pressed_ = queued_;
             queued_ = -1;
             held_frames_ = 0;
         }
         released_ = release;
         const unsigned mask = pressed_ >= 0 ? 1u << pressed_ : 0;
-        if (mask != sent_) live.set_keypad(mask);
+        if (mask != sent_) {
+            live.set_keypad(mask);
+        }
         sent_ = mask;
     }
 
@@ -78,12 +84,18 @@ public:
     bool touch(const Touch& t) override {
         const int was = finger_;
         int under = -1;
-        if (t.kind != Touch::Up)
-            for (int i = 0; i < 12; ++i)
-                if (box(i).contains(t.x, t.y)) under = i;
+        if (t.kind != Touch::Up) {
+            for (int i = 0; i < 12; ++i) {
+                if (box(i).contains(t.x, t.y)) {
+                    under = i;
+                }
+            }
+        }
         // Lifted, or slid off the keys: the key goes up after its shortest hold.
         finger_ = under;
-        if (under < 0 || (t.kind == Touch::Move && under == was)) return under != was;
+        if (under < 0 || (t.kind == Touch::Move && under == was)) {
+            return under != was;
+        }
         if (pressed_ < 0 && queued_ < 0) {
             pressed_ = under;
             held_frames_ = 0;
@@ -131,6 +143,7 @@ private:
         const int h = keys_bottom - keys_top, w = std::min(W - 2 * kit::margin, h * 3 / 4 + 120);
         return {(W - w) / 2, keys_top, w, h};
     }
+
     Box box(int i) const {
         const Box t = tray_box();
         const int inset = 8, kw = (t.w - 2 * inset - 2 * key_gap) / 3, kh = (t.h - 2 * inset - 3 * key_gap) / 4;
@@ -147,8 +160,11 @@ private:
 // near its size).
 std::vector<uint32_t> scaled(const std::vector<uint32_t>& px, int pw, int ph, int w, int h) {
     std::vector<uint32_t> out(size_t(w) * size_t(h));
-    for (int y = 0; y < h; ++y)
-        for (int x = 0; x < w; ++x) out[size_t(y) * w + x] = px[size_t(y * ph / h) * pw + x * pw / w] | 0xFF000000u;
+    for (int y = 0; y < h; ++y) {
+        for (int x = 0; x < w; ++x) {
+            out[size_t(y) * w + x] = px[size_t(y * ph / h) * pw + x * pw / w] | 0xFF000000u;
+        }
+    }
     return out;
 }
 
@@ -159,12 +175,20 @@ public:
             std::filesystem::path file = live.game_file();
             stem_ = (file.parent_path() / file.stem()).string();
         }
-        if (turn_) live.set_pico_page(std::clamp(live.pico_page() + turn_, 0, last_page));
+        if (turn_) {
+            live.set_pico_page(std::clamp(live.pico_page() + turn_, 0, last_page));
+        }
         turn_ = 0;
         const int page = live.pico_page();
-        if (page != page_) page_ = page, picture_ready_ = false;
-        if (!picture_ready_) load_picture();
-        if (pen_changed_) live.set_pico_pen(pen_x_, pen_y_, pen_down_, !on_pad_);
+        if (page != page_) {
+            page_ = page, picture_ready_ = false;
+        }
+        if (!picture_ready_) {
+            load_picture();
+        }
+        if (pen_changed_) {
+            live.set_pico_pen(pen_x_, pen_y_, pen_down_, !on_pad_);
+        }
         pen_changed_ = false;
     }
 
@@ -178,8 +202,12 @@ public:
     bool touch(const Touch& t) override {
         const Box page = page_box();
         if (t.kind == Touch::Down && !page.contains(t.x, t.y)) {
-            if (back_box().contains(t.x, t.y)) return turn(-1);
-            if (forward_box().contains(t.x, t.y)) return turn(1);
+            if (back_box().contains(t.x, t.y)) {
+                return turn(-1);
+            }
+            if (forward_box().contains(t.x, t.y)) {
+                return turn(1);
+            }
             if (switch_box().contains(t.x, t.y)) {
                 on_pad_ = !on_pad_;
                 picture_ready_ = false;
@@ -188,12 +216,16 @@ public:
             return false;
         }
         if (t.kind == Touch::Up) {
-            if (!pen_down_) return false;
+            if (!pen_down_) {
+                return false;
+            }
             pen_down_ = false;
             pen_changed_ = true;
             return true;
         }
-        if (t.kind == Touch::Move && !pen_down_) return false;
+        if (t.kind == Touch::Move && !pen_down_) {
+            return false;
+        }
         pen_x_ = std::clamp((t.x - page.x) * 320 / page.w, 0, 319);
         pen_y_ = std::clamp((t.y - page.y) * 224 / page.h, 0, 223);
         pen_down_ = pen_changed_ = true;
@@ -207,14 +239,16 @@ public:
                   look.ink);
         const Box page = page_box();
         out.rounded_rect(page.x - 6, page.y - 6, page.w + 12, page.h + 12, 12, look.slot);
-        if (!picture_.empty()) out.blit(picture_.data(), page.w, page.h, page.x, page.y, 1);
-        else {
+        if (!picture_.empty()) {
+            out.blit(picture_.data(), page.w, page.h, page.x, page.y, 1);
+        } else {
             out.rounded_rect(page.x, page.y, page.w, page.h, 8, look.panel);
             // A blank page names itself; the pad stays blank, as the real one is.
             const std::string blank = on_pad_ ? "" : look.tr("Page") + " " + std::to_string(std::max(page_, 0) + 1);
-            if (!blank.empty())
+            if (!blank.empty()) {
                 font.draw(out, page.x + (page.w - font.measure(blank, kit::large)) / 2,
                           font.centred(kit::large, page.y + page.h / 2), blank, kit::large, look.muted);
+            }
         }
         touch_target(page);
         // The pen where it last touched: a ring, filled while it is down.
@@ -238,8 +272,11 @@ private:
 
     // The book's page is twice as wide as it is high, as the storyware is; the pad shares the place.
     static Box page_box() { return {kit::margin + 6, 84, W - 2 * kit::margin - 12, 296}; }
+
     static Box back_box() { return {kit::margin, 404, 56, kit::touch}; }
+
     static Box forward_box() { return {kit::margin + 56 + kit::gap + 96 + kit::gap, 404, 56, kit::touch}; }
+
     static Box switch_box() { return {W - kit::margin - 200 - 96, 404, 200, kit::touch}; }
 
     bool turn(int by) {
@@ -260,13 +297,17 @@ private:
     void load_picture() {
         picture_ready_ = true;
         picture_.clear();
-        if (stem_.empty() || (!on_pad_ && page_ < 0)) return;
+        if (stem_.empty() || (!on_pad_ && page_ < 0)) {
+            return;
+        }
         const std::string suffix = on_pad_ ? "_pad" : "_" + std::to_string(page_);
         for (const char* ext : {".png", ".PNG"}) {
             std::vector<uint32_t> px;
             int w = 0, h = 0;
             std::string error;
-            if (!read_png(stem_ + suffix + ext, px, w, h, error) || w <= 0 || h <= 0) continue;
+            if (!read_png(stem_ + suffix + ext, px, w, h, error) || w <= 0 || h <= 0) {
+                continue;
+            }
             const Box page = page_box();
             picture_ = scaled(px, w, h, page.w, page.h);
             return;
@@ -294,7 +335,9 @@ public:
                 mask |= 1u << ids[i];
             }
         }
-        if (mask != sent_) live.set_panel_buttons(mask);
+        if (mask != sent_) {
+            live.set_panel_buttons(mask);
+        }
         sent_ = mask;
     }
 
@@ -302,24 +345,38 @@ public:
 
     uint64_t key(uint64_t) const override {
         uint64_t k = 1469598103934665603ull ^ uint64_t(left_a_) ^ (uint64_t(right_a_) << 1) ^ (uint64_t(colour_) << 2);
-        for (int i = 0; i < count; ++i) k ^= uint64_t(holds_[i].finger || holds_[i].frames > 0) << (8 + i);
+        for (int i = 0; i < count; ++i) {
+            k ^= uint64_t(holds_[i].finger || holds_[i].frames > 0) << (8 + i);
+        }
         return k;
     }
 
     bool touch(const Touch& t) override {
         if (t.kind == Touch::Up) {
             bool any = false;
-            for (auto& h : holds_) any |= h.finger, h.finger = false;
+            for (auto& h : holds_) {
+                any |= h.finger, h.finger = false;
+            }
             return any;
         }
-        if (t.kind != Touch::Down) return false;
+        if (t.kind != Touch::Down) {
+            return false;
+        }
         for (int i = 0; i < count; ++i) {
-            if (!box(i).contains(t.x, t.y)) continue;
+            if (!box(i).contains(t.x, t.y)) {
+                continue;
+            }
             holds_[i].frames = hold_frames;
             holds_[i].finger = i == select || i == reset; // the switches are thrown, the buttons held
-            if (i == left_a || i == left_b) left_a_ = i == left_a;
-            if (i == right_a || i == right_b) right_a_ = i == right_a;
-            if (i == colour || i == black_white) colour_ = i == colour;
+            if (i == left_a || i == left_b) {
+                left_a_ = i == left_a;
+            }
+            if (i == right_a || i == right_b) {
+                right_a_ = i == right_a;
+            }
+            if (i == colour || i == black_white) {
+                colour_ = i == colour;
+            }
             return true;
         }
         return false;
@@ -357,7 +414,18 @@ public:
     }
 
 private:
-    enum { select, reset, left_a, left_b, right_a, right_b, colour, black_white, count };
+    enum {
+        select,
+        reset,
+        left_a,
+        left_b,
+        right_a,
+        right_b,
+        colour,
+        black_white,
+        count
+    };
+
     static constexpr int hold_frames = 6;
     // RETRO_DEVICE_ID_JOYPAD_: SELECT, START, L, L2, R, R2, L3, R3
     static constexpr unsigned ids[count] = {2, 3, 10, 12, 11, 13, 14, 15};
@@ -365,7 +433,9 @@ private:
 
     // Two big buttons on top, then three rows of two-way switches beside their names.
     static Box box(int i) {
-        if (i <= reset) return {kit::margin + i * (296 + kit::gap), 84, 292 - kit::gap / 2, 96};
+        if (i <= reset) {
+            return {kit::margin + i * (296 + kit::gap), 84, 292 - kit::gap / 2, 96};
+        }
         const int row = (i - left_a) / 2, side = (i - left_a) % 2, y = 204 + row * 84;
         const int x0 = 268, w = (W - kit::margin - 96 - x0 - kit::gap) / 2;
         return {x0 + side * (w + kit::gap), y, w, 64};
@@ -375,6 +445,7 @@ private:
         int frames = 0;
         bool finger = false;
     };
+
     Hold holds_[count];
     bool left_a_ = false, right_a_ = false, colour_ = true;
     uint32_t sent_ = 0;
@@ -387,10 +458,16 @@ public:
         uint32_t mask = (left_b_ ? 1u << 10 : 0) | (right_b_ ? 1u << 11 : 0); // RETRO_DEVICE_ID_JOYPAD_L, _R
         for (int i = 0; i < buttons; ++i) {
             Hold& h = holds_[i];
-            if (h.frames > 0) --h.frames;
-            if (h.frames > 0 || h.finger) mask |= 1u << ids[i];
+            if (h.frames > 0) {
+                --h.frames;
+            }
+            if (h.frames > 0 || h.finger) {
+                mask |= 1u << ids[i];
+            }
         }
-        if (mask != sent_) live.set_panel_buttons(mask);
+        if (mask != sent_) {
+            live.set_panel_buttons(mask);
+        }
         sent_ = mask;
     }
 
@@ -398,22 +475,36 @@ public:
 
     uint64_t key(uint64_t) const override {
         uint64_t k = 1469598103934665603ull ^ uint64_t(left_b_) ^ (uint64_t(right_b_) << 1);
-        for (int i = 0; i < buttons; ++i) k ^= uint64_t(holds_[i].finger || holds_[i].frames > 0) << (8 + i);
+        for (int i = 0; i < buttons; ++i) {
+            k ^= uint64_t(holds_[i].finger || holds_[i].frames > 0) << (8 + i);
+        }
         return k;
     }
 
     bool touch(const Touch& t) override {
         if (t.kind == Touch::Up) {
             bool any = false;
-            for (auto& h : holds_) any |= h.finger, h.finger = false;
+            for (auto& h : holds_) {
+                any |= h.finger, h.finger = false;
+            }
             return any;
         }
-        if (t.kind != Touch::Down) return false;
+        if (t.kind != Touch::Down) {
+            return false;
+        }
         for (int i = 0; i < count; ++i) {
-            if (!box(i).contains(t.x, t.y)) continue;
-            if (i < buttons) holds_[i] = {hold_frames, true};
-            if (i == left_a || i == left_b) left_b_ = i == left_b;
-            if (i == right_a || i == right_b) right_b_ = i == right_b;
+            if (!box(i).contains(t.x, t.y)) {
+                continue;
+            }
+            if (i < buttons) {
+                holds_[i] = {hold_frames, true};
+            }
+            if (i == left_a || i == left_b) {
+                left_b_ = i == left_b;
+            }
+            if (i == right_a || i == right_b) {
+                right_b_ = i == right_b;
+            }
             return true;
         }
         return false;
@@ -450,7 +541,18 @@ public:
     }
 
 private:
-    enum { pause, select, reset, left_a, left_b, right_a, right_b, count, buttons = left_a };
+    enum {
+        pause,
+        select,
+        reset,
+        left_a,
+        left_b,
+        right_a,
+        right_b,
+        count,
+        buttons = left_a
+    };
+
     static constexpr int hold_frames = 6;
     // RETRO_DEVICE_ID_JOYPAD_: START, SELECT, X
     static constexpr unsigned ids[buttons] = {3, 2, 9};
@@ -471,6 +573,7 @@ private:
         int frames = 0;
         bool finger = false;
     };
+
     Hold holds_[buttons];
     bool left_b_ = false, right_b_ = false;
     uint32_t sent_ = 0;
@@ -483,7 +586,9 @@ class Vmu final : public View {
 public:
     void update(Core& live, uint64_t) override {
         const uint64_t drawn = live.vmu_screen(nullptr);
-        if (drawn == drawn_) return;
+        if (drawn == drawn_) {
+            return;
+        }
         live.vmu_screen(dots_.data());
         drawn_ = drawn;
         ++revision_;
@@ -507,10 +612,12 @@ public:
         out.fill_rect(lx, ly, lcd_w, lcd_h, glass);
         // Flycast keeps the picture's rows bottom first (it draws the texture flipped: the VMU sits upside down in
         // the pad), checked against Crazy Taxi's logo on the device.
-        for (int y = 0; y < 32; ++y)
-            for (int x = 0; x < 48; ++x)
+        for (int y = 0; y < 32; ++y) {
+            for (int x = 0; x < 48; ++x) {
                 out.fill_rect(lx + x * scale, ly + y * scale, scale - 1, scale - 1,
                               dots_[size_t((31 - y) * 48 + x)] ? dot : ghost);
+            }
+        }
     }
 
 private:
@@ -521,13 +628,27 @@ private:
 } // namespace
 
 std::unique_ptr<View> make_controller(const std::string& system) {
-    if (system == "dc") return std::make_unique<Vmu>();
-    if (system == "atari") return std::make_unique<ConsolePanel>();
-    if (system == "atari7800") return std::make_unique<Panel7800>();
-    if (system == "atari5200") return std::make_unique<Keypad>(atari5200_pad);
-    if (system == "coleco") return std::make_unique<Keypad>(coleco_pad);
-    if (system == "intellivision") return std::make_unique<Keypad>(intellivision_pad);
-    if (system == "pico") return std::make_unique<Storyware>();
+    if (system == "dc") {
+        return std::make_unique<Vmu>();
+    }
+    if (system == "atari") {
+        return std::make_unique<ConsolePanel>();
+    }
+    if (system == "atari7800") {
+        return std::make_unique<Panel7800>();
+    }
+    if (system == "atari5200") {
+        return std::make_unique<Keypad>(atari5200_pad);
+    }
+    if (system == "coleco") {
+        return std::make_unique<Keypad>(coleco_pad);
+    }
+    if (system == "intellivision") {
+        return std::make_unique<Keypad>(intellivision_pad);
+    }
+    if (system == "pico") {
+        return std::make_unique<Storyware>();
+    }
     return nullptr;
 }
 

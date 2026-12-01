@@ -1,0 +1,308 @@
+# UTF-8 source	translation. One entry per line.
+AM	AM
+PM	PM
+in less than a minute	em menos de um minuto
+in {0} days	em {0} dias
+in {0} h {1} min	em {0} h {1} min
+in {0} min	em {0} min
+Same time as here	Mesmo horário daqui
+{0} h behind	{0} h a menos
+{0} h ahead	{0} h a mais
+Once	Uma vez
+Every day	Todos os dias
+Weekdays	Dias úteis
+Weekends	Fins de semana
+Tomorrow	Amanhã
+Snoozed for 9 minutes	Adiado por 9 minutos
+Eight cities is the most: remove one first	No máximo oito cidades: remova uma primeiro
+{0} pinned	{0} fixada
+Turn the dial to set a time	Gire o disco para definir um tempo
+Pause and reset to set a new time	Pause e reinicie para definir um novo tempo
+That is 99 laps: reset to start again	São 99 voltas: reinicie para começar de novo
+Rings	Toca
+Twelve alarms is the most: delete one first	No máximo doze alarmes: apague um primeiro
+Alarm set	Alarme definido
+rings	toca
+Alarm deleted	Alarme apagado
+Clock	Relógio
+{day} {month} {year}	{day} de {month} de {year}
+Week {0}	Semana {0}
+Pages	Páginas
+Sun overhead	Sol a pino
+N	N
+S	S
+E	L
+W	O
+World clock	Relógio mundial
+Pin a city from the list below	Fixe uma cidade da lista abaixo
+Daylight	Dia
+Twilight	Crepúsculo
+Cities	Cidades
+Region	Região
+Pin	Fixar
+Timer	Timer
+Ends at	Termina às
+Time's up	O tempo acabou
+Ready	Pronto
+Turn the dial below	Gire o disco abaixo
+Turn	Girar
+Min/Sec	Min/seg
+Stopwatch	Cronômetro
+Lap time	Tempo da volta
+Laps land here	As voltas aparecem aqui
+Fastest	Mais rápida
+Slowest	Mais lenta
+Alarms	Alarmes
+New alarm	Novo alarme
+Edit alarm	Editar alarme
+Next alarm	Próximo alarme
+No alarms yet	Ainda não há alarmes
+All alarms are off	Todos os alarmes estão desligados
+Snoozed	Adiado
+Leave it on screen: the handheld cannot wake from sleep yet.	Deixe na tela: o portátil ainda não desperta da suspensão.
+Alarms ring only while Clock is open.	Os alarmes só tocam com o Relógio aberto.
+Repeat	Repetir
+New	Novo
+On/off	Ligar/desligar
+Alarm	Alarme
+Snooze	Adiar
++1 minute	+1 minuto
+Your cities	Suas cidades
+Pin a city	Fixe uma cidade
+No alarm set	Nenhum alarme definido
+Set one on the Alarms page	Defina um na página Alarmes
+Timer ends at	Timer termina às
+Timer paused	Timer pausado
+Stopwatch running	Cronômetro rodando
+No cities pinned yet	Nenhuma cidade fixada ainda
+Pick a region and tap + beside a city	Escolha uma região e toque em + ao lado de uma cidade
+Pick a region to pin more cities, up to eight	Escolha uma região para fixar mais cidades, até oito
+Eight cities pinned: tap a check to remove one	Oito cidades fixadas: toque numa marca para remover uma
+seconds	segundos
+minutes	minutos
+Running	Em andamento
+{0} lap	{0} volta
+{0} laps	{0} voltas
+fastest {0}	mais rápida {0}
+average {0}	média {0}
+Add an alarm, then turn the dial to its time	Adicione um alarme e gire o disco até o horário
+hours	horas
+Minute	Minuto
+Hour	Hora
+{0} min	{0} min
+World	Mundo
+Mon	Seg
+Tue	Ter
+Wed	Qua
+Thu	Qui
+Fri	Sex
+Sat	Sáb
+Sun	Dom
+Pinned	Fixadas
+America	América
+Oceania	Oceania
+Same time	Mesmo horário
+Coordinated Universal Time	Tempo Universal Coordenado
+# Countries (zone.tab/iso3166.tab names), from the system locale data
+Afghanistan	Afeganistão
+Albania	Albânia
+Algeria	Argélia
+Anguilla	Anguila
+Antarctica	Antártida
+Antigua & Barbuda	Antígua e Barbuda
+Armenia	Armênia
+Australia	Austrália
+Austria	Áustria
+Azerbaijan	Azerbaijão
+Bahrain	Barein
+Belarus	Bielorrússia
+Belgium	Bélgica
+Bermuda	Bermudas
+Bhutan	Butão
+Bolivia	Bolívia
+Bosnia & Herzegovina	Bósnia e Herzegovina
+Botswana	Botsuana
+Bouvet Island	Ilha Bouvet
+Brazil	Brasil
+Britain (UK)	Reino Unido
+British Indian Ocean Territory	Arquipélago de Chagos
+Bulgaria	Bulgária
+Burkina Faso	Burquina Faso
+Cambodia	Camboja
+Cameroon	Camarões
+Canada	Canadá
+Cape Verde	Cabo Verde
+Caribbean NL	Países Baixos Caribenhos
+Cayman Islands	Ilhas Cayman
+Central African Rep.	República Centro-Africana
+Chad	Chade
+China	China continental
+Christmas Island	Ilha Christmas
+Cocos (Keeling) Islands	Ilhas Cocos (Keeling)
+Colombia	Colômbia
+Comoros	Comores
+Congo (Dem. Rep.)	Congo - Kinshasa
+Congo (Rep.)	República do Congo
+Cook Islands	Ilhas Cook
+Croatia	Croácia
+Curaçao	Curaçau
+Cyprus	Chipre
+Czech Republic	Tchéquia
+Denmark	Dinamarca
+Djibouti	Djibuti
+Dominican Republic	República Dominicana
+East Timor	Timor-Leste
+Ecuador	Equador
+Egypt	Egito
+Equatorial Guinea	Guiné Equatorial
+Eritrea	Eritreia
+Estonia	Estônia
+Eswatini (Swaziland)	Essuatíni
+Ethiopia	Etiópia
+Falkland Islands	Ilhas Malvinas
+Faroe Islands	Ilhas Faroé
+Finland	Finlândia
+France	França
+French Guiana	Guiana Francesa
+French Polynesia	Polinésia Francesa
+French S. Terr.	Territórios Franceses do Sul
+Gabon	Gabão
+Gambia	Gâmbia
+Georgia	Geórgia
+Germany	Alemanha
+Ghana	Gana
+Greece	Grécia
+Greenland	Groenlândia
+Grenada	Granada
+Guadeloupe	Guadalupe
+Guinea	Guiné
+Guinea-Bissau	Guiné-Bissau
+Guyana	Guiana
+Heard Island & McDonald Islands	Ilhas Heard e McDonald
+Hungary	Hungria
+Iceland	Islândia
+India	Índia
+Indonesia	Indonésia
+Iran	Irã
+Iraq	Iraque
+Ireland	Irlanda
+Isle of Man	Ilha de Man
+Italy	Itália
+Japan	Japão
+Jordan	Jordânia
+Kazakhstan	Cazaquistão
+Kenya	Quênia
+Kiribati	Quiribati
+Korea (North)	Coreia do Norte
+Korea (South)	Coreia do Sul
+Kyrgyzstan	Quirguistão
+Latvia	Letônia
+Lebanon	Líbano
+Lesotho	Lesoto
+Liberia	Libéria
+Libya	Líbia
+Lithuania	Lituânia
+Luxembourg	Luxemburgo
+Malawi	Malaui
+Malaysia	Malásia
+Maldives	Maldivas
+Marshall Islands	Ilhas Marshall
+Martinique	Martinica
+Mauritania	Mauritânia
+Mauritius	Maurício
+Mexico	México
+Micronesia	Micronésia
+Moldova	Moldávia
+Monaco	Mônaco
+Mongolia	Mongólia
+Morocco	Marrocos
+Mozambique	Moçambique
+Myanmar (Burma)	Mianmar (Birmânia)
+Namibia	Namíbia
+Netherlands	Países Baixos
+New Caledonia	Nova Caledônia
+New Zealand	Nova Zelândia
+Nicaragua	Nicarágua
+Niger	Níger
+Nigeria	Nigéria
+Norfolk Island	Ilha Norfolk
+North Macedonia	Macedônia do Norte
+Northern Mariana Islands	Ilhas Marianas do Norte
+Norway	Noruega
+Oman	Omã
+Pakistan	Paquistão
+Palestine	Territórios palestinos
+Panama	Panamá
+Papua New Guinea	Papua-Nova Guiné
+Paraguay	Paraguai
+Philippines	Filipinas
+Pitcairn	Ilhas Pitcairn
+Poland	Polônia
+Puerto Rico	Porto Rico
+Qatar	Catar
+Romania	Romênia
+Russia	Rússia
+Rwanda	Ruanda
+Réunion	Reunião
+Samoa (American)	Samoa Americana
+Samoa (western)	Samoa
+Sao Tome & Principe	São Tomé e Príncipe
+Saudi Arabia	Arábia Saudita
+Serbia	Sérvia
+Seychelles	Seicheles
+Sierra Leone	Serra Leoa
+Singapore	Singapura
+Slovakia	Eslováquia
+Slovenia	Eslovênia
+Solomon Islands	Ilhas Salomão
+Somalia	Somália
+South Africa	África do Sul
+South Georgia & the South Sandwich Islands	Ilhas Geórgia do Sul e Sandwich do Sul
+South Korea	Coreia do Sul
+South Sudan	Sudão do Sul
+Spain	Espanha
+St Barthelemy	São Bartolomeu
+St Helena	Santa Helena
+St Kitts & Nevis	São Cristóvão e Névis
+St Lucia	Santa Lúcia
+St Maarten (Dutch)	Sint Maarten
+St Martin (French)	Saint-Martin
+St Pierre & Miquelon	São Pedro e Miquelão
+St Vincent	São Vicente e Granadinas
+Sudan	Sudão
+Svalbard & Jan Mayen	Svalbard e Jan Mayen
+Sweden	Suécia
+Switzerland	Suíça
+Syria	Síria
+Tajikistan	Tadjiquistão
+Tanzania	Tanzânia
+Thailand	Tailândia
+Trinidad & Tobago	Trinidad e Tobago
+Tunisia	Tunísia
+Turkey	Turquia
+Turkmenistan	Turcomenistão
+Turks & Caicos Is	Ilhas Turcas e Caicos
+US minor outlying islands	Ilhas Menores Distantes dos EUA
+Ukraine	Ucrânia
+United Arab Emirates	Emirados Árabes Unidos
+United Kingdom	Reino Unido
+United States	Estados Unidos
+Uruguay	Uruguai
+Uzbekistan	Uzbequistão
+Vatican City	Cidade do Vaticano
+Vietnam	Vietnã
+Virgin Islands (UK)	Ilhas Virgens Britânicas
+Virgin Islands (US)	Ilhas Virgens Americanas
+Wallis & Futuna	Wallis e Futuna
+Western Sahara	Saara Ocidental
+Yemen	Iêmen
+Zambia	Zâmbia
+Zimbabwe	Zimbábue
+Åland Islands	Ilhas Aland
+AM/PM	AM/PM
+Laps	Voltas
+Missed alarm {0}	Alarme perdido {0}
+Nightstand	Mesa de cabeceira
+Tap to light up	Toque para acender
+Timer ended at {0}	O timer terminou às {0}
+{month} {day}, {year}	{month} {day}, {year}

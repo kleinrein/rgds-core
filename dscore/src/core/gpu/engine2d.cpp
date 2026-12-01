@@ -27,7 +27,9 @@ namespace {
 inline bool cmp_differs(const void* a, const void* b, size_t n, prof::Counter calls, prof::Counter diff) {
   prof::add(calls, 1);
   const bool d = std::memcmp(a, b, n) != 0;
-  if (d) prof::add(diff, 1);
+  if (d) {
+    prof::add(diff, 1);
+  }
   return d;
 }
 
@@ -72,12 +74,22 @@ void Engine2D::reset() {
 
 // ---- memory helpers ---------------------------------------------------------
 
-const VramMap& Engine2D::vram() const { return vm_override_ ? *vm_override_ : nds_.bus.vram_map(); }
-const VramView& Engine2D::bg_vram() const { return num_ ? vram().bbg : vram().abg; }
-const VramView& Engine2D::obj_vram() const { return num_ ? vram().bobj : vram().aobj; }
+const VramMap& Engine2D::vram() const {
+  return vm_override_ ? *vm_override_ : nds_.bus.vram_map();
+}
+
+const VramView& Engine2D::bg_vram() const {
+  return num_ ? vram().bbg : vram().abg;
+}
+
+const VramView& Engine2D::obj_vram() const {
+  return num_ ? vram().bobj : vram().aobj;
+}
+
 u16 Engine2D::bg_extpal(u32 slot, u32 pal, u32 idx) const {
   return vram().read16(num_ ? vram().bbg_extpal : vram().abg_extpal, slot * 0x2000 + pal * 0x200 + idx * 2);
 }
+
 u16 Engine2D::obj_extpal(u32 idx) const {
   return vram().read16(num_ ? vram().bobj_extpal : vram().aobj_extpal, idx * 2);
 }
@@ -101,7 +113,9 @@ const Pixel* Engine2D::ext_pal18(u32 slot, u32 pal) {
     alignas(16) u16 tmp[256];
     const u16* src = reinterpret_cast<const u16*>(v.direct(addr, 512));
     if (!src) {
-      for (u32 i = 0; i < 256; ++i) tmp[i] = vram().read16(v, addr + i * 2);
+      for (u32 i = 0; i < 256; ++i) {
+        tmp[i] = vram().read16(v, addr + i * 2);
+      }
       src = tmp;
     }
     if (!(extpal_have_ & (1ull << n)) || cmp_differs(src, copy, 512, prof::C_2D_CMP_BGEXT, prof::C_2D_CMPD_BGEXT)) {
@@ -117,27 +131,40 @@ void Engine2D::debug_dump(u32 line) {
   regs_.debug_dump();
   const VramView& vv = bg_vram();
   std::fprintf(stderr, "[eng%d] bgvram blocks:", num_);
-  for (u32 b = 0; b < vv.blocks(); ++b) std::fprintf(stderr, " %x", vv.mask[b]);
+  for (u32 b = 0; b < vv.blocks(); ++b) {
+    std::fprintf(stderr, " %x", vv.mask[b]);
+  }
   std::fprintf(stderr, "\n[eng%d] map[0..8] ", num_);
-  for (u32 i = 0; i < 8; ++i)
+  for (u32 i = 0; i < 8; ++i) {
     std::fprintf(stderr, "%04x ", vram().read16(vv, ((regs_.capture().bgcnt[0] & 0x1F00) << 3) + i * 2));
+  }
   std::fprintf(stderr, " extpal(slot0..3, pal0, idx1) %04x %04x %04x %04x", bg_extpal(0, 0, 1), bg_extpal(1, 0, 1),
                bg_extpal(2, 0, 1), bg_extpal(3, 0, 1));
   std::fprintf(stderr, " pal[0..8] ");
-  for (u32 i = 0; i < 8; ++i) std::fprintf(stderr, "%04x ", palette()[i]);
+  for (u32 i = 0; i < 8; ++i) {
+    std::fprintf(stderr, "%04x ", palette()[i]);
+  }
   render_sprites(line);
   u32 objop = 0;
-  for (u32 i = 0; i < 256; ++i) objop += (obj_attr_[i] & 0x80) != 0;
+  for (u32 i = 0; i < 256; ++i) {
+    objop += (obj_attr_[i] & 0x80) != 0;
+  }
   std::fprintf(stderr, "\n[eng%d] sprites on line %u: %u, opaque obj pixels %u, objvram blocks:", num_, line,
                num_sprites_, objop);
-  for (u32 b = 0; b < obj_vram().blocks(); ++b) std::fprintf(stderr, " %x", obj_vram().mask[b]);
+  for (u32 b = 0; b < obj_vram().blocks(); ++b) {
+    std::fprintf(stderr, " %x", obj_vram().mask[b]);
+  }
   const u16* oam = regs_.oam();
   std::fprintf(stderr, "\n[eng%d] oam[0..3]:", num_);
-  for (int n = 0; n < 4; ++n) std::fprintf(stderr, " %04x/%04x/%04x", oam[n * 4], oam[n * 4 + 1], oam[n * 4 + 2]);
+  for (int n = 0; n < 4; ++n) {
+    std::fprintf(stderr, " %04x/%04x/%04x", oam[n * 4], oam[n * 4 + 1], oam[n * 4 + 2]);
+  }
   render_line(line);
   if (std::getenv("DS_DEBUG_DUMP_LINEOUT")) {
     std::fprintf(stderr, "[lineout] eng%d", num_);
-    for (u32 i = 0; i < 256; ++i) std::fprintf(stderr, " %06x", out_[i] & 0xFFFFFF);
+    for (u32 i = 0; i < 256; ++i) {
+      std::fprintf(stderr, " %06x", out_[i] & 0xFFFFFF);
+    }
     std::fprintf(stderr, "\n");
   }
   if (const char* xs = std::getenv("DS_DEBUG_DUMP_X")) {
@@ -152,11 +179,17 @@ void Engine2D::debug_dump(u32 line) {
         (const void*)tables_[4], (const void*)tables_[5]);
   }
   u32 op = 0;
-  for (int bg = 0; bg < 4; ++bg)
-    if (bg_[bg].any)
-      for (u32 i = 0; i < 256; ++i) op += (bg_[bg].v()[i] & LV_OPAQUE) != 0;
+  for (int bg = 0; bg < 4; ++bg) {
+    if (bg_[bg].any) {
+      for (u32 i = 0; i < 256; ++i) {
+        op += (bg_[bg].v()[i] & LV_OPAQUE) != 0;
+      }
+    }
+  }
   u32 nonbd = 0;
-  for (u32 i = 0; i < 256; ++i) nonbd += top_id_[i] != L_BACKDROP;
+  for (u32 i = 0; i < 256; ++i) {
+    nonbd += top_id_[i] != L_BACKDROP;
+  }
   std::fprintf(
       stderr,
       "\n[eng%d] line %u: opaque bg pixels %u, non-backdrop top %u, out[128] %08x top %08x id %02x kind %u win %02x second %08x\n",
@@ -175,6 +208,7 @@ const bool g_outhash_on = std::getenv("DS_DEBUG_OUTHASH") != nullptr;
 const long g_outhash_frame =
     std::getenv("DS_DEBUG_OUTHASH_FRAME") ? std::atol(std::getenv("DS_DEBUG_OUTHASH_FRAME")) : -1;
 }
+
 void Engine2D::debug_outhash(u32 line) {
   u64 lh = 0;
   for (u32 i = 0; i < 256; ++i) {
@@ -184,8 +218,9 @@ void Engine2D::debug_outhash(u32 line) {
   u64& h = g_outhash[num_];
   h ^= lh;
   h *= 0x100000001b3ull;
-  if (static_cast<long>(nds_.frame_count) == g_outhash_frame)
+  if (static_cast<long>(nds_.frame_count) == g_outhash_frame) {
     std::fprintf(stderr, "[linehash] eng%d line %u %016llx\n", num_, line, static_cast<unsigned long long>(lh));
+  }
   if (line == 191) {
     std::fprintf(stderr, "[outhash] eng%d frame %llu %016llx\n", num_,
                  static_cast<unsigned long long>(nds_.frame_count), static_cast<unsigned long long>(h));
@@ -197,10 +232,14 @@ void Engine2D::render_line(u32 line) {
   struct AtExit {
     Engine2D* e;
     u32 line;
+
     ~AtExit() {
-      if (g_outhash_on) e->debug_outhash(line);
+      if (g_outhash_on) {
+        e->debug_outhash(line);
+      }
     }
   } at_exit{this, line};
+
   cur_ = regs_.begin_line();
   if (!cur_.enabled) {
     // Powered-down engines output a fixed colour: black for A, white for B.
@@ -212,75 +251,137 @@ void Engine2D::render_line(u32 line) {
     return;
   }
 
-  for (auto& p : bg_) p.any = false;
+  for (auto& p : bg_) {
+    p.any = false;
+  }
   if (prof::heavy) {
     prof::add(prof::C_2D_LINES, 1);
-    if ((cur_.layer_enable & 0x10) && num_sprites_) prof::add(prof::C_2D_OBJ_LINES, 1);
-    if (cur_.dispcnt & 0xE000) prof::add(prof::C_2D_WINDOW_LINES, 1);
-    if (cur_.bldcnt & 0xC0) prof::add(prof::C_2D_EFFECT_LINES, 1);
+    if ((cur_.layer_enable & 0x10) && num_sprites_) {
+      prof::add(prof::C_2D_OBJ_LINES, 1);
+    }
+    if (cur_.dispcnt & 0xE000) {
+      prof::add(prof::C_2D_WINDOW_LINES, 1);
+    }
+    if (cur_.bldcnt & 0xC0) {
+      prof::add(prof::C_2D_EFFECT_LINES, 1);
+    }
   }
   const int mode = cur_.dispcnt & 7;
-  auto bg_on = [&](int n) { return (cur_.layer_enable >> n) & 1; };
+  auto bg_on = [&](int n) {
+    return (cur_.layer_enable >> n) & 1;
+  };
 
   // 1. Rasterise each enabled background into its plane.
   {
     prof::Scope sc(prof::BG_DRAW);
     switch (mode) {
     case 0:
-      for (int n = 0; n < 4; ++n)
-        if (bg_on(n)) draw_bg_text(line, n);
+      for (int n = 0; n < 4; ++n) {
+        if (bg_on(n)) {
+          draw_bg_text(line, n);
+        }
+      }
       break;
     case 1:
-      if (bg_on(0)) draw_bg_text(line, 0);
-      if (bg_on(1)) draw_bg_text(line, 1);
-      if (bg_on(2)) draw_bg_text(line, 2);
-      if (bg_on(3)) draw_bg_affine(line, 3);
+      if (bg_on(0)) {
+        draw_bg_text(line, 0);
+      }
+      if (bg_on(1)) {
+        draw_bg_text(line, 1);
+      }
+      if (bg_on(2)) {
+        draw_bg_text(line, 2);
+      }
+      if (bg_on(3)) {
+        draw_bg_affine(line, 3);
+      }
       break;
     case 2:
-      if (bg_on(0)) draw_bg_text(line, 0);
-      if (bg_on(1)) draw_bg_text(line, 1);
-      if (bg_on(2)) draw_bg_affine(line, 2);
-      if (bg_on(3)) draw_bg_affine(line, 3);
+      if (bg_on(0)) {
+        draw_bg_text(line, 0);
+      }
+      if (bg_on(1)) {
+        draw_bg_text(line, 1);
+      }
+      if (bg_on(2)) {
+        draw_bg_affine(line, 2);
+      }
+      if (bg_on(3)) {
+        draw_bg_affine(line, 3);
+      }
       break;
     case 3:
-      if (bg_on(0)) draw_bg_text(line, 0);
-      if (bg_on(1)) draw_bg_text(line, 1);
-      if (bg_on(2)) draw_bg_text(line, 2);
-      if (bg_on(3)) draw_bg_extended(line, 3);
+      if (bg_on(0)) {
+        draw_bg_text(line, 0);
+      }
+      if (bg_on(1)) {
+        draw_bg_text(line, 1);
+      }
+      if (bg_on(2)) {
+        draw_bg_text(line, 2);
+      }
+      if (bg_on(3)) {
+        draw_bg_extended(line, 3);
+      }
       break;
     case 4:
-      if (bg_on(0)) draw_bg_text(line, 0);
-      if (bg_on(1)) draw_bg_text(line, 1);
-      if (bg_on(2)) draw_bg_affine(line, 2);
-      if (bg_on(3)) draw_bg_extended(line, 3);
+      if (bg_on(0)) {
+        draw_bg_text(line, 0);
+      }
+      if (bg_on(1)) {
+        draw_bg_text(line, 1);
+      }
+      if (bg_on(2)) {
+        draw_bg_affine(line, 2);
+      }
+      if (bg_on(3)) {
+        draw_bg_extended(line, 3);
+      }
       break;
     case 5:
-      if (bg_on(0)) draw_bg_text(line, 0);
-      if (bg_on(1)) draw_bg_text(line, 1);
-      if (bg_on(2)) draw_bg_extended(line, 2);
-      if (bg_on(3)) draw_bg_extended(line, 3);
+      if (bg_on(0)) {
+        draw_bg_text(line, 0);
+      }
+      if (bg_on(1)) {
+        draw_bg_text(line, 1);
+      }
+      if (bg_on(2)) {
+        draw_bg_extended(line, 2);
+      }
+      if (bg_on(3)) {
+        draw_bg_extended(line, 3);
+      }
       break;
     case 6:
-      if (bg_on(2)) draw_bg_large(line);
+      if (bg_on(2)) {
+        draw_bg_large(line);
+      }
       break;
     case 7:
-      if (bg_on(0)) draw_bg_text(line, 0);
-      if (bg_on(1)) draw_bg_text(line, 1);
+      if (bg_on(0)) {
+        draw_bg_text(line, 0);
+      }
+      if (bg_on(1)) {
+        draw_bg_text(line, 1);
+      }
       break;
     }
     // BG0 is the 3D layer on engine A when DISPCNT bit 3 is set (modes 0-5, 7; mode 6 has no text BG0).
-    if (!num_ && (cur_.dispcnt & 8) && bg_on(0)) draw_bg_3d();
+    if (!num_ && (cur_.dispcnt & 8) && bg_on(0)) {
+      draw_bg_3d();
+    }
   }
 
   // 2. Window plane, 3. sprite X mosaic, 4. priority select, 5. colour effects.
   if (prof::heavy) {
     u32 layers = 0;
     int only = -1;
-    for (int n = 0; n < 4; ++n)
+    for (int n = 0; n < 4; ++n) {
       if (bg_[n].any) {
         ++layers;
         only = n;
       }
+    }
     bool objpx = false;
     if ((cur_.layer_enable & 0x10) && num_sprites_) {
       u64 acc = 0;
@@ -291,7 +392,9 @@ void Engine2D::render_line(u32 line) {
       }
       objpx = acc & 0x8080808080808080ull;
     }
-    if (objpx) ++layers;
+    if (objpx) {
+      ++layers;
+    }
     prof::add(layers == 0   ? prof::C_2D_L0
               : layers == 1 ? prof::C_2D_L1
               : layers == 2 ? prof::C_2D_L2
@@ -305,11 +408,19 @@ void Engine2D::render_line(u32 line) {
         std::memcpy(&v, bg_[only].v() + i, 8);
         acc &= v;
       }
-      if ((acc & 0x8000800080008000ull) == 0x8000800080008000ull) prof::add(prof::C_2D_L1_FULL, 1);
+      if ((acc & 0x8000800080008000ull) == 0x8000800080008000ull) {
+        prof::add(prof::C_2D_L1_FULL, 1);
+      }
     }
-    if (objpx) prof::add(prof::C_2D_OBJ_PRESENT, 1);
-    if (!num_ && (cur_.dispcnt & 8) && bg_[0].any) prof::add(prof::C_2D_3D_PRESENT, 1);
-    if (cur_.dispcnt & 0xE000) prof::add(prof::C_2D_WIN_PRESENT, 1);
+    if (objpx) {
+      prof::add(prof::C_2D_OBJ_PRESENT, 1);
+    }
+    if (!num_ && (cur_.dispcnt & 8) && bg_[0].any) {
+      prof::add(prof::C_2D_3D_PRESENT, 1);
+    }
+    if (cur_.dispcnt & 0xE000) {
+      prof::add(prof::C_2D_WIN_PRESENT, 1);
+    }
   }
   {
     DS_PROF(WINDOW);
@@ -322,8 +433,11 @@ void Engine2D::render_line(u32 line) {
     prof::add(prof::C_2D_FLAT_LINES, 1);
     DS_PROF(SELECT);
     u32 nlayers = 0;
-    for (int n = 0; n < 4; ++n)
-      if (bg_[n].any) ++nlayers;
+    for (int n = 0; n < 4; ++n) {
+      if (bg_[n].any) {
+        ++nlayers;
+      }
+    }
     const bool objs = (cur_.layer_enable & 0x10) && num_sprites_ && obj_prio_mask_;
     if (!objs) {
       // Nothing on the line: the backdrop shows everywhere.
@@ -338,12 +452,14 @@ void Engine2D::render_line(u32 line) {
       // before BG3 within a priority) and let the first with content decide.
       if (!(cur_.dispcnt & 0xE000) && !obj_prio_mask_) {
         int top = -1;
-        for (int prio = 0; prio < 4 && top < 0; ++prio)
-          for (int bg = 0; bg < 4; ++bg)
+        for (int prio = 0; prio < 4 && top < 0; ++prio) {
+          for (int bg = 0; bg < 4; ++bg) {
             if ((cur_.layer_enable & (1 << bg)) && bg_[bg].any && (cur_.bgcnt[bg] & 3) == prio) {
               top = bg;
               break;
             }
+          }
+        }
         if (top >= 0 && line_all_opaque(bg_[top])) {
           prof::add(prof::C_2D_FAST_ONE, 1);
           kern::active::resolve16_one(bg_[top].v(), bg_[top].table, out_.data());
@@ -388,22 +504,36 @@ inline Pixel blend(Pixel a, Pixel b, u32 eva, u32 evb) {
   u32 r = (((a & 0x00003F) * eva) + ((b & 0x00003F) * evb) + 0x000008) >> 4;
   u32 g = ((((a & 0x003F00) * eva) + ((b & 0x003F00) * evb) + 0x000800) >> 4) & 0x007F00;
   u32 bl = ((((a & 0x3F0000) * eva) + ((b & 0x3F0000) * evb) + 0x080000) >> 4) & 0x7F0000;
-  if (r > 0x3F) r = 0x3F;
-  if (g > 0x3F00) g = 0x3F00;
-  if (bl > 0x3F0000) bl = 0x3F0000;
+  if (r > 0x3F) {
+    r = 0x3F;
+  }
+  if (g > 0x3F00) {
+    g = 0x3F00;
+  }
+  if (bl > 0x3F0000) {
+    bl = 0x3F0000;
+  }
   return r | g | bl | 0xFF000000;
 }
 
 // 3D/2D blend with the 3D layer's 5-bit alpha (alpha+1 of 32).
 inline Pixel blend_3d(Pixel a, Pixel b) {
   const u32 eva = ((a >> 24) & 0x1F) + 1, evb = 32 - eva;
-  if (eva == 32) return a;
+  if (eva == 32) {
+    return a;
+  }
   u32 r = (((a & 0x00003F) * eva) + ((b & 0x00003F) * evb) + 0x000010) >> 5;
   u32 g = ((((a & 0x003F00) * eva) + ((b & 0x003F00) * evb) + 0x001000) >> 5) & 0x007F00;
   u32 bl = ((((a & 0x3F0000) * eva) + ((b & 0x3F0000) * evb) + 0x100000) >> 5) & 0x7F0000;
-  if (r > 0x3F) r = 0x3F;
-  if (g > 0x3F00) g = 0x3F00;
-  if (bl > 0x3F0000) bl = 0x3F0000;
+  if (r > 0x3F) {
+    r = 0x3F;
+  }
+  if (g > 0x3F00) {
+    g = 0x3F00;
+  }
+  if (bl > 0x3F0000) {
+    bl = 0x3F0000;
+  }
   return r | g | bl | 0xFF000000;
 }
 
@@ -413,6 +543,7 @@ inline Pixel brighten(Pixel v, u32 factor, u32 bias) {
   g += (((((0x003F00 - g) * factor) + (bias * 0x000100)) >> 4) & 0x003F00);
   return rb | g | 0xFF000000;
 }
+
 inline Pixel darken(Pixel v, u32 factor, u32 bias) {
   u32 rb = v & 0x3F003F, g = v & 0x003F00;
   rb -= ((((rb * factor) + (bias * 0x010001)) >> 4) & 0x3F003F);
@@ -442,8 +573,12 @@ void Engine2D::prepare_3d_sublines(EnhancedPlan& p) {
   const u32 rank3d = (cur_.bgcnt[0] & 3) * 5 + 1;
   for (u32 x = 0; x < 256; ++x) {
     auto rank = [&](u8 tid) -> u32 {
-      if (tid <= T_BG3) return (cur_.bgcnt[tid] & 3) * 5 + 1 + tid;
-      if (tid <= T_OBJ_DIRECT) return (obj_attr_[x] & OA_PRIO) * 5;
+      if (tid <= T_BG3) {
+        return (cur_.bgcnt[tid] & 3) * 5 + 1 + tid;
+      }
+      if (tid <= T_OBJ_DIRECT) {
+        return (obj_attr_[x] & OA_PRIO) * 5;
+      }
       return 30;
     };
     const u8 front = !(win_[x] & L_BG0) ? 2 : rank(top_tid_[x]) > rank3d ? 0 : rank(second_tid_[x]) > rank3d ? 1 : 2;
@@ -452,10 +587,15 @@ void Engine2D::prepare_3d_sublines(EnhancedPlan& p) {
     p.constant[x] = p.absent[x];
     if (front == 0) {
       p.op[x] = Replace3D;
-      if (cur_.bldcnt & (u32(p.top_id[x]) << 8)) p.op[x] = Blend3D;
-      else if ((cur_.bldcnt & L_BG0) && (win_[x] & 0x20)) {
-        if (effect == 2) p.op[x] = Brighten3D;
-        if (effect == 3) p.op[x] = Darken3D;
+      if (cur_.bldcnt & (u32(p.top_id[x]) << 8)) {
+        p.op[x] = Blend3D;
+      } else if ((cur_.bldcnt & L_BG0) && (win_[x] & 0x20)) {
+        if (effect == 2) {
+          p.op[x] = Brighten3D;
+        }
+        if (effect == 3) {
+          p.op[x] = Darken3D;
+        }
       }
     } else if (front == 1) {
       p.constant[x] = p.top[x];
@@ -467,13 +607,18 @@ void Engine2D::prepare_3d_sublines(EnhancedPlan& p) {
         p.ea[x] = p.kind[x] == K_OBJ_BITMAP ? p.alpha[x] : cur_.eva;
         p.eb[x] = p.kind[x] == K_OBJ_BITMAP ? 16 - p.ea[x] : cur_.evb;
       } else if (fx) {
-        if (effect == 2) p.constant[x] = brighten(p.top[x], cur_.evy, 8);
-        if (effect == 3) p.constant[x] = darken(p.top[x], cur_.evy, 7);
+        if (effect == 2) {
+          p.constant[x] = brighten(p.top[x], cur_.evy, 8);
+        }
+        if (effect == 3) {
+          p.constant[x] = darken(p.top[x], cur_.evy, 7);
+        }
       }
     }
   }
-  for (u32 x = 0; x < 256; x += 4)
+  for (u32 x = 0; x < 256; x += 4) {
     p.block[x / 4] = p.op[x] == p.op[x + 1] && p.op[x] == p.op[x + 2] && p.op[x] == p.op[x + 3] ? u8(p.op[x]) : 255;
+  }
 }
 
 // Pure function of the plan: the enhanced compositor's helper threads run it
@@ -486,8 +631,9 @@ void Engine2D::compose_3d_subline(const EnhancedPlan& p, u32 evy, u16 master, co
     if (op <= Blend3D) {
       const uint32x4_t a = vld1q_u32(line + start), alpha = vshrq_n_u32(a, 24);
       uint32x4_t value = a;
-      if (op == Keep2D) value = vld1q_u32(p.constant.data() + start);
-      else if (op == Blend3D) {
+      if (op == Keep2D) {
+        value = vld1q_u32(p.constant.data() + start);
+      } else if (op == Blend3D) {
         const uint32x4_t b = vld1q_u32(p.top.data() + start);
         const uint32x4_t ea = vaddq_u32(vandq_u32(alpha, vdupq_n_u32(31)), vdupq_n_u32(1));
         const uint32x4_t eb = vsubq_u32(vdupq_n_u32(32), ea);
@@ -511,14 +657,28 @@ void Engine2D::compose_3d_subline(const EnhancedPlan& p, u32 evy, u16 master, co
 #endif
     for (u32 x = start; x < start + 4; ++x) {
       Pixel value = p.absent[x];
-      if (line[x] >> 24) switch (p.op[x]) {
-        case Keep2D: value = p.constant[x]; break;
-        case Replace3D: value = line[x]; break;
-        case Blend3D: value = blend_3d(line[x], p.top[x]); break;
-        case Brighten3D: value = brighten(line[x], evy, 8); break;
-        case Darken3D: value = darken(line[x], evy, 7); break;
-        case BlendOver3D: value = blend(p.top[x], line[x], p.ea[x], p.eb[x]); break;
+      if (line[x] >> 24) {
+        switch (p.op[x]) {
+        case Keep2D:
+          value = p.constant[x];
+          break;
+        case Replace3D:
+          value = line[x];
+          break;
+        case Blend3D:
+          value = blend_3d(line[x], p.top[x]);
+          break;
+        case Brighten3D:
+          value = brighten(line[x], evy, 8);
+          break;
+        case Darken3D:
+          value = darken(line[x], evy, 7);
+          break;
+        case BlendOver3D:
+          value = blend(p.top[x], line[x], p.ea[x], p.eb[x]);
+          break;
         }
+      }
       scratch[x] = value;
     }
   }
@@ -553,10 +713,15 @@ void Engine2D::verify_3d_subline(const Pixel* line, const Pixel* output) {
 // Conservative: presence is checked per line, not per pixel.
 bool Engine2D::effect_possible() const {
   u32 present = L_BACKDROP;
-  for (int n = 0; n < 4; ++n)
-    if (bg_[n].any) present |= 1u << n;
+  for (int n = 0; n < 4; ++n) {
+    if (bg_[n].any) {
+      present |= 1u << n;
+    }
+  }
   const bool objs = (cur_.layer_enable & 0x10) && num_sprites_;
-  if (objs) present |= L_OBJ;
+  if (objs) {
+    present |= L_OBJ;
+  }
   const u32 mode = (cur_.bldcnt >> 6) & 3;
   const bool second = ((cur_.bldcnt >> 8) & present) != 0;
   // Identity coefficients make the effect a no-op: EVY 0, or EVA 16/EVB 0.
@@ -566,7 +731,9 @@ bool Engine2D::effect_possible() const {
     prof::add(prof::C_2D_FULL_MODE, 1);
     return true;
   }
-  if (!second) return false;
+  if (!second) {
+    return false;
+  }
   if (!num_ && (cur_.dispcnt & 8) && bg_[0].any) {
     // 3D blends only where alpha is strictly between 0 and 31.
     if (kern::active::line_has_translucent_3d(line3d_)) {
@@ -611,8 +778,12 @@ void Engine2D::draw_bg_text(u32 line, int bg) {
   }
   if (tall) {
     tilemap += (yoff & 0x1F8) << 3;
-    if (wide) tilemap += (yoff & 0x100) << 3;
-  } else tilemap += (yoff & 0xF8) << 3;
+    if (wide) {
+      tilemap += (yoff & 0x100) << 3;
+    }
+  } else {
+    tilemap += (yoff & 0xF8) << 3;
+  }
   const u32 widexmask = wide ? 0x100 : 0;
   const bool c256 = cnt & (1 << 7);
   const bool extpal = cur_.dispcnt & (1u << 30);
@@ -635,12 +806,18 @@ void Engine2D::draw_bg_text(u32 line, int bg) {
       u32 done = 0, mx = (xoff & 0xF8) >> 2, blk = ((xoff & ~7u) & widexmask) ? 1 : 0;
       while (done < 33) {
         const u32 avail = (64 - mx) / 2, take = avail < 33 - done ? avail : 33 - done;
-        if (map[blk]) std::memcpy(tiles + done, map[blk] + mx, take * 2);
-        else
-          for (u32 k = 0; k < take; ++k) tiles[done + k] = vm.read16(vv, tilemap + mx + k * 2 + (blk << 11));
+        if (map[blk]) {
+          std::memcpy(tiles + done, map[blk] + mx, take * 2);
+        } else {
+          for (u32 k = 0; k < take; ++k) {
+            tiles[done + k] = vm.read16(vv, tilemap + mx + k * 2 + (blk << 11));
+          }
+        }
         done += take;
         mx = 0;
-        if (widexmask) blk ^= 1;
+        if (widexmask) {
+          blk ^= 1;
+        }
       }
     }
     // The control bytes for the kernel and the uniformity test, over the
@@ -655,9 +832,13 @@ void Engine2D::draw_bg_text(u32 line, int bg) {
           c256 ? tileset + ((tiles[0] & 0x3FF) << 6) + (ty << 3) : tileset + ((tiles[0] & 0x3FF) << 5) + (ty << 2);
       const u32 len = c256 ? 8 : 4;
       u64 row = 0;
-      if (const u8* p = vv.direct(a, len)) std::memcpy(&row, p, len);
-      else
-        for (u32 i = 0; i < len; ++i) row |= static_cast<u64>(vm.read8(vv, a + i)) << (8 * i);
+      if (const u8* p = vv.direct(a, len)) {
+        std::memcpy(&row, p, len);
+      } else {
+        for (u32 i = 0; i < len; ++i) {
+          row |= static_cast<u64>(vm.read8(vv, a + i)) << (8 * i);
+        }
+      }
       if (row == 0) {
         plane.any = false;
         prof::add(prof::C_2D_BG_EMPTY, 1);
@@ -688,10 +869,13 @@ void Engine2D::draw_bg_text(u32 line, int bg) {
         palmask |= 1u << (tile >> 12);
         const u32 a = tileset + ((tile & 0x3FF) << 6) + (ty << 3), am = a & amask;
         u64 row;
-        if (const u8* p = block_ptr(am)) std::memcpy(&row, p + (am & (VramView::BLOCK - 1)), 8);
-        else {
+        if (const u8* p = block_ptr(am)) {
+          std::memcpy(&row, p + (am & (VramView::BLOCK - 1)), 8);
+        } else {
           row = 0;
-          for (u32 i = 0; i < 8; ++i) row |= static_cast<u64>(vm.read8(vv, a + i)) << (8 * i);
+          for (u32 i = 0; i < 8; ++i) {
+            row |= static_cast<u64>(vm.read8(vv, a + i)) << (8 * i);
+          }
         }
         std::memcpy(rows + t * 8, &row, 8);
         rowacc |= row;
@@ -702,10 +886,13 @@ void Engine2D::draw_bg_text(u32 line, int bg) {
         const u32 ty = (tile & (1 << 11)) ? 7 - ty0 : ty0;
         const u32 a = tileset + ((tile & 0x3FF) << 5) + (ty << 2), am = a & amask;
         u32 row;
-        if (const u8* p = block_ptr(am)) std::memcpy(&row, p + (am & (VramView::BLOCK - 1)), 4);
-        else {
+        if (const u8* p = block_ptr(am)) {
+          std::memcpy(&row, p + (am & (VramView::BLOCK - 1)), 4);
+        } else {
           row = 0;
-          for (u32 i = 0; i < 4; ++i) row |= static_cast<u32>(vm.read8(vv, a + i)) << (8 * i);
+          for (u32 i = 0; i < 4; ++i) {
+            row |= static_cast<u32>(vm.read8(vv, a + i)) << (8 * i);
+          }
         }
         std::memcpy(rows + t * 4, &row, 4);
         rowacc |= row;
@@ -718,12 +905,16 @@ void Engine2D::draw_bg_text(u32 line, int bg) {
     }
     const u32 shift = xoff & 7;
     u16* v = plane.v() - shift;
-    if (!c256) plane.any = kern::active::text_row_16(rows, ctl, 33, v);
-    else {
+    if (!c256) {
+      plane.any = kern::active::text_row_16(rows, ctl, 33, v);
+    } else {
       if (extpal) {
         // Validate the extended palettes the row uses.
-        for (u32 i = 0; i < 16; ++i)
-          if (palmask & (1u << i)) ext_pal18(extslot, i);
+        for (u32 i = 0; i < 16; ++i) {
+          if (palmask & (1u << i)) {
+            ext_pal18(extslot, i);
+          }
+        }
         plane.table = extpal18_.data() + extslot * 4096;
       }
       plane.any = kern::active::text_row_256(rows, ctl, 33, extpal, v);
@@ -735,7 +926,9 @@ void Engine2D::draw_bg_text(u32 line, int bg) {
   std::memset(plane.v(), 0, 512);
   plane.table = std_pal18();
   if (c256 && extpal) {
-    for (u32 i = 0; i < 16; ++i) ext_pal18(extslot, i);
+    for (u32 i = 0; i < 16; ++i) {
+      ext_pal18(extslot, i);
+    }
     plane.table = extpal18_.data() + extslot * 4096;
   }
   u32 cur_tile = 0, cur_x = ~0u;
@@ -747,16 +940,24 @@ void Engine2D::draw_bg_text(u32 line, int bg) {
     const u32 ty = (cur_tile & (1 << 11)) ? (7 - ty0) : ty0;
     if (c256) {
       const u32 a = tileset + ((cur_tile & 0x3FF) << 6) + (ty << 3);
-      if (const u8* p = vv.direct(a, 8)) std::memcpy(row, p, 8);
-      else
-        for (int i = 0; i < 8; ++i) row[i] = vm.read8(vv, a + i);
+      if (const u8* p = vv.direct(a, 8)) {
+        std::memcpy(row, p, 8);
+      } else {
+        for (int i = 0; i < 8; ++i) {
+          row[i] = vm.read8(vv, a + i);
+        }
+      }
       cur_pal_hi = cur_tile >> 12;
     } else {
       const u32 a = tileset + ((cur_tile & 0x3FF) << 5) + (ty << 2);
       u8 packed[4];
-      if (const u8* p = vv.direct(a, 4)) std::memcpy(packed, p, 4);
-      else
-        for (int i = 0; i < 4; ++i) packed[i] = vm.read8(vv, a + i);
+      if (const u8* p = vv.direct(a, 4)) {
+        std::memcpy(packed, p, 4);
+      } else {
+        for (int i = 0; i < 4; ++i) {
+          packed[i] = vm.read8(vv, a + i);
+        }
+      }
       for (int i = 0; i < 4; ++i) {
         row[i * 2] = packed[i] & 0xF;
         row[i * 2 + 1] = packed[i] >> 4;
@@ -778,7 +979,9 @@ void Engine2D::draw_bg_text(u32 line, int bg) {
       load_tile(x);
     }
     const u8 idx = row[x & 7];
-    if (!idx) continue;
+    if (!idx) {
+      continue;
+    }
     plane.v()[i] = static_cast<u16>(LV_OPAQUE | (c256 ? ((extpal ? cur_pal_hi << 8 : 0) | idx) : (cur_pal_hi | idx)));
     plane.any = true;
   }
@@ -821,10 +1024,14 @@ void Engine2D::draw_bg_affine(u32 line, int bg) {
       mosaic_ry = ry;
     }
     const s32 fx = mosaic ? mosaic_rx : rx, fy = mosaic ? mosaic_ry : ry;
-    if ((fx | fy) & overflow) continue;
+    if ((fx | fy) & overflow) {
+      continue;
+    }
     const u32 tile = vram_fetch8(vm, vv, tilemap + (((fy & coordmask) >> 11) << yshift) + ((fx & coordmask) >> 11));
     const u8 idx = vram_fetch8(vm, vv, tileset + (tile << 6) + (((fy >> 8) & 7) << 3) + ((fx >> 8) & 7));
-    if (!idx) continue;
+    if (!idx) {
+      continue;
+    }
     plane.v()[i] = LV_OPAQUE | idx;
     plane.any = true;
   }
@@ -854,7 +1061,9 @@ void Engine2D::draw_bg_extended(u32 line, int bg) {
     const u32 ofx = (cnt & (1 << 13)) ? 0 : ~xmask, ofy = (cnt & (1 << 13)) ? 0 : ~ymask;
     const u32 base = (cnt & 0x1F00) << 6;
     const bool direct = cnt & (1 << 2);
-    if (direct) plane.table = kern::direct_table();
+    if (direct) {
+      plane.table = kern::direct_table();
+    }
     if (!mosaic && dx == 0x100 && dy == 0) {
       bitmap_row_degenerate(plane, base, xmask, ymask, yshift, ofx == 0, direct, rx, ry);
       return;
@@ -868,15 +1077,21 @@ void Engine2D::draw_bg_extended(u32 line, int bg) {
         mosaic_ry = ry;
       }
       const s32 fx = mosaic ? mosaic_rx : rx, fy = mosaic ? mosaic_ry : ry;
-      if ((fx & ofx) || (fy & ofy)) continue;
+      if ((fx & ofx) || (fy & ofy)) {
+        continue;
+      }
       const u32 off = (((fy & ymask) >> 8) << yshift) + ((fx & xmask) >> 8);
       if (direct) {
         const u16 c = vram_fetch16(vm, vv, base + (off << 1));
-        if (!(c & 0x8000)) continue;
+        if (!(c & 0x8000)) {
+          continue;
+        }
         plane.v()[i] = c;
       } else {
         const u8 idx = vram_fetch8(vm, vv, base + off);
-        if (!idx) continue;
+        if (!idx) {
+          continue;
+        }
         plane.v()[i] = LV_OPAQUE | idx;
       }
       plane.any = true;
@@ -892,7 +1107,9 @@ void Engine2D::draw_bg_extended(u32 line, int bg) {
     }
     if (!mosaic && dx == 0x100 && dy == 0) {
       tile_row_degenerate(plane, tilemap, tileset, coordmask, yshift, overflow == 0, true, extpal, bg, rx, ry);
-      if (extpal) plane.table = extpal18_.data() + bg * 4096;
+      if (extpal) {
+        plane.table = extpal18_.data() + bg * 4096;
+      }
       return;
     }
     u32 palmask = 0;
@@ -905,21 +1122,32 @@ void Engine2D::draw_bg_extended(u32 line, int bg) {
         mosaic_ry = ry;
       }
       const s32 fx = mosaic ? mosaic_rx : rx, fy = mosaic ? mosaic_ry : ry;
-      if ((fx | fy) & overflow) continue;
+      if ((fx | fy) & overflow) {
+        continue;
+      }
       const u16 tile =
           vram_fetch16(vm, vv, tilemap + ((((fy & coordmask) >> 11) << yshift) + ((fx & coordmask) >> 11)) * 2);
       u32 tx = (fx >> 8) & 7, ty = (fy >> 8) & 7;
-      if (tile & (1 << 10)) tx = 7 - tx;
-      if (tile & (1 << 11)) ty = 7 - ty;
+      if (tile & (1 << 10)) {
+        tx = 7 - tx;
+      }
+      if (tile & (1 << 11)) {
+        ty = 7 - ty;
+      }
       const u8 idx = vram_fetch8(vm, vv, tileset + ((tile & 0x3FF) << 6) + (ty << 3) + tx);
-      if (!idx) continue;
+      if (!idx) {
+        continue;
+      }
       plane.v()[i] = static_cast<u16>(LV_OPAQUE | (extpal ? ((tile >> 12) << 8) : 0) | idx);
       plane.any = true;
       palmask |= 1u << (tile >> 12);
     }
     if (extpal) {
-      for (u32 i = 0; i < 16; ++i)
-        if (palmask & (1u << i)) ext_pal18(bg, i);
+      for (u32 i = 0; i < 16; ++i) {
+        if (palmask & (1u << i)) {
+          ext_pal18(bg, i);
+        }
+      }
       plane.table = extpal18_.data() + bg * 4096;
     }
   }
@@ -956,9 +1184,13 @@ void Engine2D::draw_bg_large(u32 line) {
       mosaic_ry = ry;
     }
     const s32 fx = mosaic ? mosaic_rx : rx, fy = mosaic ? mosaic_ry : ry;
-    if ((fx & ofx) || (fy & ofy)) continue;
+    if ((fx & ofx) || (fy & ofy)) {
+      continue;
+    }
     const u8 idx = vram_fetch8(vm, vv, (((fy & ymask) >> 8) << yshift) + ((fx & xmask) >> 8));
-    if (!idx) continue;
+    if (!idx) {
+      continue;
+    }
     plane.v()[i] = LV_OPAQUE | idx;
     plane.any = true;
   }
@@ -974,7 +1206,9 @@ void Engine2D::bitmap_row_degenerate(Layer& plane, u32 base, u32 xmask, u32 ymas
                                      s32 rx, s32 ry) {
   const VramView& vv = bg_vram();
   const VramMap& vm = vram();
-  if (!wrap && (static_cast<u32>(ry) & ~ymask)) return;
+  if (!wrap && (static_cast<u32>(ry) & ~ymask)) {
+    return;
+  }
   const u32 rowoff = ((static_cast<u32>(ry) & ymask) >> 8) << yshift;
   const u32 width = (xmask >> 8) + 1;
   const s32 x0 = rx >> 8;
@@ -1022,7 +1256,9 @@ void Engine2D::bitmap_row_degenerate(Layer& plane, u32 base, u32 xmask, u32 ymas
     }
   } else {
     const s32 i0 = x0 < 0 ? -x0 : 0, i1 = static_cast<s32>(width) - x0 < 256 ? static_cast<s32>(width) - x0 : 256;
-    if (i0 < i1 && i0 < 256) emit(rowoff + static_cast<u32>(x0 + i0), static_cast<u32>(i0), static_cast<u32>(i1 - i0));
+    if (i0 < i1 && i0 < 256) {
+      emit(rowoff + static_cast<u32>(x0 + i0), static_cast<u32>(i0), static_cast<u32>(i1 - i0));
+    }
   }
   plane.any = any;
 }
@@ -1035,7 +1271,9 @@ void Engine2D::tile_row_degenerate(Layer& plane, u32 tilemap, u32 tileset, u32 c
   const VramView& vv = bg_vram();
   const VramMap& vm = vram();
   const u32 tiles = (coordmask >> 11) + 1, size = tiles << 3; // per axis, in tiles and pixels
-  if (!wrap && (static_cast<u32>(ry) & ~(coordmask | 0x7FF))) return;
+  if (!wrap && (static_cast<u32>(ry) & ~(coordmask | 0x7FF))) {
+    return;
+  }
   const u32 maprow = (static_cast<u32>(ry) & coordmask) >> 11 << yshift, tyrow = (static_cast<u32>(ry) >> 8) & 7;
   const s32 x0 = rx >> 8;
   const u32 shift = static_cast<u32>(x0) & 7;
@@ -1056,18 +1294,30 @@ void Engine2D::tile_row_degenerate(Layer& plane, u32 tilemap, u32 tileset, u32 c
     if (map16) {
       tile = vram_fetch16(vm, vv, tilemap + (maprow + tx) * 2);
       ctl[t] = static_cast<u8>((tile >> 12) | ((tile >> 6) & 0x10));
-      if (tile & (1 << 11)) ty = 7 - ty;
+      if (tile & (1 << 11)) {
+        ty = 7 - ty;
+      }
       palmask |= 1u << (tile >> 12);
       tile &= 0x3FF;
-    } else tile = vram_fetch8(vm, vv, tilemap + maprow + tx);
+    } else {
+      tile = vram_fetch8(vm, vv, tilemap + maprow + tx);
+    }
     const u32 a = tileset + (tile << 6) + (ty << 3), am = a & amask;
-    if (const u8* p = vv.ptr[am / VramView::BLOCK]) std::memcpy(rows + t * 8, p + (am & (VramView::BLOCK - 1)), 8);
-    else
-      for (u32 i = 0; i < 8; ++i) rows[t * 8 + i] = vm.read8(vv, a + i);
+    if (const u8* p = vv.ptr[am / VramView::BLOCK]) {
+      std::memcpy(rows + t * 8, p + (am & (VramView::BLOCK - 1)), 8);
+    } else {
+      for (u32 i = 0; i < 8; ++i) {
+        rows[t * 8 + i] = vm.read8(vv, a + i);
+      }
+    }
   }
-  if (ext)
-    for (u32 i = 0; i < 16; ++i)
-      if (palmask & (1u << i)) ext_pal18(static_cast<u32>(bg), i);
+  if (ext) {
+    for (u32 i = 0; i < 16; ++i) {
+      if (palmask & (1u << i)) {
+        ext_pal18(static_cast<u32>(bg), i);
+      }
+    }
+  }
   plane.any = kern::active::text_row_256(rows, ctl, 33, ext, plane.v() - shift);
 }
 
@@ -1082,14 +1332,18 @@ void Engine2D::draw_bg_3d() {
   // fast paths in select_layers.
   plane.any = kern::active::layer16_3d(line3d_, plane.v());
   plane.table = line3d_;
-  if (!plane.any) prof::add(prof::C_2D_BG_3D_EMPTY, 1);
+  if (!plane.any) {
+    prof::add(prof::C_2D_BG_3D_EMPTY, 1);
+  }
 }
 
 // ---- sprites ----------------------------------------------------------------
 
 inline void Engine2D::put_sprite_pixel(s32 x, u16 value, bool opaque, u8 attr, u8 alpha, bool window) {
   if (window) {
-    if (opaque) obj_win_[x] = 1;
+    if (opaque) {
+      obj_win_[x] = 1;
+    }
     return;
   }
   const u8 old = obj_attr_[x];
@@ -1106,14 +1360,18 @@ inline void Engine2D::put_sprite_pixel(s32 x, u16 value, bool opaque, u8 attr, u
 
 void Engine2D::render_sprites(u32 line) {
   spr_ = regs_.capture();
-  if (!spr_.enabled) return; // the OBJ planes are left as they are
+  if (!spr_.enabled) {
+    return; // the OBJ planes are left as they are
+  }
   num_sprites_ = 0;
   obj_prio_mask_ = 0;
   // Only the attribute plane needs clearing: obj_v_/obj_alpha_ readers are
   // gated on OA_OPAQUE.
   obj_attr_.fill(0);
   obj_win_.fill(0);
-  if (!spr_.obj_enable) return;
+  if (!spr_.obj_enable) {
+    return;
+  }
 
   const u16* oam = regs_.oam();
   static const s32 widths[16] = {8, 16, 8, 8, 16, 32, 8, 8, 32, 32, 16, 8, 64, 64, 32, 8};
@@ -1137,16 +1395,27 @@ void Engine2D::render_sprites(u32 line) {
       bh <<= 1;
     }
     s32 y = attr[0] & 0xFF;
-    if (((line - y) & 0xFF) >= static_cast<u32>(bh)) continue;
+    if (((line - y) & 0xFF) >= static_cast<u32>(bh)) {
+      continue;
+    }
     const s32 x = static_cast<s32>(static_cast<u32>(attr[1]) << 23) >> 23;
-    if (x <= -bw) continue;
+    if (x <= -bw) {
+      continue;
+    }
     if ((attr[0] & (1 << 12)) && !window) {
       // Mosaic: the line used is the one latched at the top of the mosaic row.
       y = (spr_.obj_mosaic_line - y) & 0xFF;
-      if (y >= bh) y = 0;
-    } else y = (line - y) & 0xFF;
-    if (type & 1) draw_sprite_rotscale(attr, oam, bw, bh, w, h, x, y, window);
-    else draw_sprite_normal(attr, w, h, x, y, window);
+      if (y >= bh) {
+        y = 0;
+      }
+    } else {
+      y = (line - y) & 0xFF;
+    }
+    if (type & 1) {
+      draw_sprite_rotscale(attr, oam, bw, bh, w, h, x, y, window);
+    } else {
+      draw_sprite_normal(attr, w, h, x, y, window);
+    }
     ++num_sprites_;
   }
 }
@@ -1155,14 +1424,20 @@ void Engine2D::render_sprites(u32 line) {
 // order; render_sprites still does the exact per-line test.
 void Engine2D::rebuild_sprite_lists(const u16* oam) {
   static const s32 heights[16] = {8, 8, 16, 8, 16, 8, 32, 8, 32, 16, 32, 8, 64, 32, 64, 8};
-  for (auto& l : line_sprites_) l.count = 0;
+  for (auto& l : line_sprites_) {
+    l.count = 0;
+  }
   for (int n = 0; n < 128; ++n) {
     const u16* attr = &oam[n * 4];
     const u32 type = (attr[0] >> 8) & 3;
-    if (type == 2) continue;
+    if (type == 2) {
+      continue;
+    }
     const u32 shape_size = (attr[0] >> 14) | ((attr[1] & 0xC000) >> 12);
     s32 bh = heights[shape_size];
-    if (type == 3) bh <<= 1;
+    if (type == 3) {
+      bh <<= 1;
+    }
     const u32 y = attr[0] & 0xFF;
     for (s32 i = 0; i < bh; ++i) {
       LineSprites& l = line_sprites_[(y + i) & 0xFF];
@@ -1177,12 +1452,18 @@ void Engine2D::draw_sprite_normal(const u16* attr, int w, int h, s32 x, s32 y, b
   const u32 tile = attr[2] & 0x3FF;
   const u32 mode = window ? 0 : ((attr[0] >> 10) & 3);
   u8 a = static_cast<u8>((attr[2] >> 10) & 3) | OA_TOUCHED;
-  if ((attr[0] & (1 << 12)) && !window) a |= OA_MOSAIC;
-  if (attr[1] & (1 << 13)) y = h - 1 - y; // vertical flip
+  if ((attr[0] & (1 << 12)) && !window) {
+    a |= OA_MOSAIC;
+  }
+  if (attr[1] & (1 << 13)) {
+    y = h - 1 - y; // vertical flip
+  }
   const bool hflip = attr[1] & (1 << 12);
   u32 xoff = 0, xend = w;
   if (x >= 0) {
-    if (x + xend > 256) xend = 256 - x;
+    if (x + xend > 256) {
+      xend = 256 - x;
+    }
   } else {
     xoff = -x;
     x = 0;
@@ -1191,24 +1472,37 @@ void Engine2D::draw_sprite_normal(const u16* attr, int w, int h, s32 x, s32 y, b
   if (mode == 3) {
     // Bitmap sprite: direct colour, alpha in the palette field.
     const u32 alpha = attr[2] >> 12;
-    if (!alpha) return;
+    if (!alpha) {
+      return;
+    }
     a |= OA_BITMAP;
     u32 addr;
     if (spr_.dispcnt & 0x40) {
-      if (spr_.dispcnt & 0x20) return; // reserved mapping: draws nothing
+      if (spr_.dispcnt & 0x20) {
+        return; // reserved mapping: draws nothing
+      }
       addr = (tile << (7 + ((spr_.dispcnt >> 22) & 1))) + y * w * 2;
-    } else if (spr_.dispcnt & 0x20) addr = ((tile & 0x1F) << 4) + ((tile & 0x3E0) << 7) + y * 256 * 2;
-    else addr = ((tile & 0x0F) << 4) + ((tile & 0x3F0) << 7) + y * 128 * 2;
+    } else if (spr_.dispcnt & 0x20) {
+      addr = ((tile & 0x1F) << 4) + ((tile & 0x3E0) << 7) + y * 256 * 2;
+    } else {
+      addr = ((tile & 0x0F) << 4) + ((tile & 0x3F0) << 7) + y * 128 * 2;
+    }
     const u8* row = vv.direct(addr, w * 2);
     alignas(16) u16 col[64 + 16];
     for (u32 i = xoff; i < xend; ++i) {
       const u32 sx = hflip ? (w - 1 - i) : i;
-      if (row) std::memcpy(col + (i - xoff), row + sx * 2, 2);
-      else col[i - xoff] = vm.read16(vv, addr + sx * 2);
+      if (row) {
+        std::memcpy(col + (i - xoff), row + sx * 2, 2);
+      } else {
+        col[i - xoff] = vm.read16(vv, addr + sx * 2);
+      }
     }
     if (window) {
-      for (u32 i = 0; i < xend - xoff; ++i)
-        if (col[i] & 0x8000) obj_win_[x + i] = 1;
+      for (u32 i = 0; i < xend - xoff; ++i) {
+        if (col[i] & 0x8000) {
+          obj_win_[x + i] = 1;
+        }
+      }
       return;
     }
     kern::active::obj_row_bmp16(col, xend - xoff, a, static_cast<u8>(alpha + 1), obj_v_.data() + x,
@@ -1217,27 +1511,38 @@ void Engine2D::draw_sprite_normal(const u16* attr, int w, int h, s32 x, s32 y, b
     return;
   }
 
-  if (mode == 1) a |= OA_SEMI;
+  if (mode == 1) {
+    a |= OA_SEMI;
+  }
   const bool c256 = attr[0] & (1 << 13);
   u32 base = tile;
   u32 row_stride; // bytes between tile rows
   if (spr_.dispcnt & (1 << 4)) {
     base <<= (spr_.dispcnt >> 20) & 3;
     row_stride = (w >> 3) << (c256 ? 6 : 5);
-  } else row_stride = 0x400;
+  } else {
+    row_stride = 0x400;
+  }
   base = (base << 5) + (y >> 3) * row_stride;
   // Decoded tile by tile into indices first, then placed per pixel.
   u8 idx[64];
   u16 pal_base = 0;
   if (c256) {
     base += (y & 7) << 3;
-    if (spr_.dispcnt & (1u << 31)) pal_base = static_cast<u16>((attr[2] & 0xF000) >> 4);
-    else a |= OA_STDPAL; // ext palette number | index, or the standard palette
+    if (spr_.dispcnt & (1u << 31)) {
+      pal_base = static_cast<u16>((attr[2] & 0xF000) >> 4);
+    } else {
+      a |= OA_STDPAL; // ext palette number | index, or the standard palette
+    }
     for (u32 t = 0; t < static_cast<u32>(w >> 3); ++t) {
       const u32 addr = base + t * 64;
-      if (const u8* p = vv.direct(addr, 8)) std::memcpy(idx + t * 8, p, 8);
-      else
-        for (u32 i = 0; i < 8; ++i) idx[t * 8 + i] = vm.read8(vv, addr + i);
+      if (const u8* p = vv.direct(addr, 8)) {
+        std::memcpy(idx + t * 8, p, 8);
+      } else {
+        for (u32 i = 0; i < 8; ++i) {
+          idx[t * 8 + i] = vm.read8(vv, addr + i);
+        }
+      }
     }
   } else {
     base += (y & 7) << 2;
@@ -1246,9 +1551,13 @@ void Engine2D::draw_sprite_normal(const u16* attr, int w, int h, s32 x, s32 y, b
     for (u32 t = 0; t < static_cast<u32>(w >> 3); ++t) {
       const u32 addr = base + t * 32;
       u8 packed[4];
-      if (const u8* p = vv.direct(addr, 4)) std::memcpy(packed, p, 4);
-      else
-        for (u32 i = 0; i < 4; ++i) packed[i] = vm.read8(vv, addr + i);
+      if (const u8* p = vv.direct(addr, 4)) {
+        std::memcpy(packed, p, 4);
+      } else {
+        for (u32 i = 0; i < 4; ++i) {
+          packed[i] = vm.read8(vv, addr + i);
+        }
+      }
       for (u32 i = 0; i < 4; ++i) {
         idx[t * 8 + i * 2] = packed[i] & 0xF;
         idx[t * 8 + i * 2 + 1] = packed[i] >> 4;
@@ -1256,10 +1565,15 @@ void Engine2D::draw_sprite_normal(const u16* attr, int w, int h, s32 x, s32 y, b
     }
   }
   alignas(16) u8 row[64 + 16];
-  for (u32 i = xoff; i < xend; ++i) row[i - xoff] = idx[hflip ? (w - 1 - i) : i];
+  for (u32 i = xoff; i < xend; ++i) {
+    row[i - xoff] = idx[hflip ? (w - 1 - i) : i];
+  }
   if (window) {
-    for (u32 i = 0; i < xend - xoff; ++i)
-      if (row[i]) obj_win_[x + i] = 1;
+    for (u32 i = 0; i < xend - xoff; ++i) {
+      if (row[i]) {
+        obj_win_[x + i] = 1;
+      }
+    }
     return;
   }
   kern::active::obj_row_idx16(row, xend - xoff, pal_base, a, obj_v_.data() + x, obj_attr_.data() + x,
@@ -1277,11 +1591,15 @@ void Engine2D::draw_sprite_rotscale(const u16* attr, const u16* oam, int bw, int
   const u32 tile = attr[2] & 0x3FF;
   const u32 mode = window ? 0 : ((attr[0] >> 10) & 3);
   u8 a = static_cast<u8>((attr[2] >> 10) & 3) | OA_TOUCHED;
-  if ((attr[0] & (1 << 12)) && !window) a |= OA_MOSAIC;
+  if ((attr[0] & (1 << 12)) && !window) {
+    a |= OA_MOSAIC;
+  }
   const s32 cx = bw >> 1, cy = bh >> 1;
   u32 xoff = 0;
   if (x >= 0) {
-    if (x + bw > 256) bw = 256 - x;
+    if (x + bw > 256) {
+      bw = 256 - x;
+    }
   } else {
     xoff = -x;
     x = 0;
@@ -1292,11 +1610,15 @@ void Engine2D::draw_sprite_rotscale(const u16* attr, const u16* oam, int bw, int
 
   if (mode == 3) {
     const u32 alpha = attr[2] >> 12;
-    if (!alpha) return;
+    if (!alpha) {
+      return;
+    }
     a |= OA_BITMAP;
     u32 addr, stride;
     if (spr_.dispcnt & 0x40) {
-      if (spr_.dispcnt & 0x20) return;
+      if (spr_.dispcnt & 0x20) {
+        return;
+      }
       addr = tile << (7 + ((spr_.dispcnt >> 22) & 1));
       stride = w * 2;
     } else if (spr_.dispcnt & 0x20) {
@@ -1307,27 +1629,38 @@ void Engine2D::draw_sprite_rotscale(const u16* attr, const u16* oam, int bw, int
       stride = 128 * 2;
     }
     for (; xoff < static_cast<u32>(bw); ++xoff, ++x, rx += pa, ry += pc) {
-      if (static_cast<u32>(rx) >= fw || static_cast<u32>(ry) >= fh) continue;
+      if (static_cast<u32>(rx) >= fw || static_cast<u32>(ry) >= fh) {
+        continue;
+      }
       const u16 c = vram_fetch16(vm, vv, addr + (ry >> 8) * stride + ((rx >> 8) << 1));
       put_sprite_pixel(x, c, c & 0x8000, a, static_cast<u8>(alpha + 1), window);
     }
     return;
   }
 
-  if (mode == 1) a |= OA_SEMI;
+  if (mode == 1) {
+    a |= OA_SEMI;
+  }
   const bool c256 = attr[0] & (1 << 13);
   u32 base = tile, row_stride;
   if (spr_.dispcnt & (1 << 4)) {
     base <<= (spr_.dispcnt >> 20) & 3;
     row_stride = (w >> 3) << (c256 ? 6 : 5);
-  } else row_stride = 0x400;
+  } else {
+    row_stride = 0x400;
+  }
   base <<= 5;
   if (c256) {
     u16 pal_base = 0;
-    if (spr_.dispcnt & (1u << 31)) pal_base = static_cast<u16>((attr[2] & 0xF000) >> 4);
-    else a |= OA_STDPAL;
+    if (spr_.dispcnt & (1u << 31)) {
+      pal_base = static_cast<u16>((attr[2] & 0xF000) >> 4);
+    } else {
+      a |= OA_STDPAL;
+    }
     for (; xoff < static_cast<u32>(bw); ++xoff, ++x, rx += pa, ry += pc) {
-      if (static_cast<u32>(rx) >= fw || static_cast<u32>(ry) >= fh) continue;
+      if (static_cast<u32>(rx) >= fw || static_cast<u32>(ry) >= fh) {
+        continue;
+      }
       const u8 idx = vram_fetch8(
           vm, vv, base + (ry >> 11) * row_stride + ((ry & 0x700) >> 5) + (rx >> 11) * 64 + ((rx & 0x700) >> 8));
       put_sprite_pixel(x, static_cast<u16>(LV_OPAQUE | pal_base | idx), idx != 0, a, 0, window);
@@ -1336,7 +1669,9 @@ void Engine2D::draw_sprite_rotscale(const u16* attr, const u16* oam, int bw, int
     const u16 pal_base = static_cast<u16>((attr[2] & 0xF000) >> 8);
     a |= OA_STDPAL;
     for (; xoff < static_cast<u32>(bw); ++xoff, ++x, rx += pa, ry += pc) {
-      if (static_cast<u32>(rx) >= fw || static_cast<u32>(ry) >= fh) continue;
+      if (static_cast<u32>(rx) >= fw || static_cast<u32>(ry) >= fh) {
+        continue;
+      }
       u8 idx = vram_fetch8(
           vm, vv, base + (ry >> 11) * row_stride + ((ry & 0x700) >> 6) + (rx >> 11) * 32 + ((rx & 0x700) >> 9));
       idx = (rx & 0x100) ? (idx >> 4) : (idx & 0xF);
@@ -1349,7 +1684,9 @@ void Engine2D::draw_sprite_rotscale(const u16* attr, const u16* oam, int bw, int
 // at each mosaic cell, on a mosaic-ness change, or a higher-priority pixel.
 void Engine2D::apply_sprite_mosaic_x() {
   const u32 mw = cur_.obj_mosaic_w;
-  if (!mw) return;
+  if (!mw) {
+    return;
+  }
   u32 mx = 0;
   u16 lpx = 0;
   u8 lattr = 0, lalpha = 0;
@@ -1376,9 +1713,13 @@ void Engine2D::build_window_plane() {
     return;
   }
   win_.fill(cur_.wincnt[2]); // outside all windows
-  if (cur_.dispcnt & (1 << 15))
-    for (u32 i = 0; i < 256; ++i)
-      if (obj_win_[i]) win_[i] = cur_.wincnt[3];
+  if (cur_.dispcnt & (1 << 15)) {
+    for (u32 i = 0; i < 256; ++i) {
+      if (obj_win_[i]) {
+        win_[i] = cur_.wincnt[3];
+      }
+    }
+  }
   // Same edge rule as the vertical windows: x2 < x1 wraps, x1 == x2 covers
   // nothing. A line is at most three runs, carrying the x state in from
   // the previous line before the first edge (Engine2DRegs::begin_line
@@ -1387,12 +1728,20 @@ void Engine2D::build_window_plane() {
     const u32 e1 = x1 < x2 ? x1 : x2, e2 = x1 < x2 ? x2 : x1;
     const bool st[3] = {(active & 2) != 0, x1<x2, x1> x2};
     const u32 edge[4] = {0, e1, e2, 256};
-    if (active & 1)
-      for (int k = 0; k < 3; ++k)
-        if (st[k] && edge[k + 1] > edge[k]) std::memset(win_.data() + edge[k], val, edge[k + 1] - edge[k]);
+    if (active & 1) {
+      for (int k = 0; k < 3; ++k) {
+        if (st[k] && edge[k + 1] > edge[k]) {
+          std::memset(win_.data() + edge[k], val, edge[k + 1] - edge[k]);
+        }
+      }
+    }
   };
-  if (cur_.dispcnt & (1 << 14)) span(cur_.win1[0], cur_.win1[1], cur_.win1_active, cur_.wincnt[1]);
-  if (cur_.dispcnt & (1 << 13)) span(cur_.win0[0], cur_.win0[1], cur_.win0_active, cur_.wincnt[0]);
+  if (cur_.dispcnt & (1 << 14)) {
+    span(cur_.win1[0], cur_.win1[1], cur_.win1_active, cur_.wincnt[1]);
+  }
+  if (cur_.dispcnt & (1 << 13)) {
+    span(cur_.win0[0], cur_.win0[1], cur_.win0_active, cur_.wincnt[0]);
+  }
 }
 
 // OBJ palettes as 18-bit records: the standard one (palette RAM + 0x200) and
@@ -1404,8 +1753,11 @@ const Pixel* Engine2D::obj_std_pal18() {
   }
   return objpal18_.data();
 }
+
 void Engine2D::obj_ext_pal18(u32 pal) {
-  if (objext_checked_ & (1u << pal)) return;
+  if (objext_checked_ & (1u << pal)) {
+    return;
+  }
   objext_checked_ |= 1u << pal;
   const VramView& v = num_ ? vram().bobj_extpal : vram().aobj_extpal;
   const u32 addr = pal * 0x200;
@@ -1413,7 +1765,9 @@ void Engine2D::obj_ext_pal18(u32 pal) {
   alignas(16) u16 tmp[256];
   const u16* src = reinterpret_cast<const u16*>(v.direct(addr, 512));
   if (!src) {
-    for (u32 i = 0; i < 256; ++i) tmp[i] = vram().read16(v, addr + i * 2);
+    for (u32 i = 0; i < 256; ++i) {
+      tmp[i] = vram().read16(v, addr + i * 2);
+    }
     src = tmp;
   }
   if (!(objext_have_ & (1u << pal)) || cmp_differs(src, copy, 512, prof::C_2D_CMP_OBJEXT, prof::C_2D_CMPD_OBJEXT)) {
@@ -1426,7 +1780,9 @@ void Engine2D::obj_ext_pal18(u32 pal) {
 // The resolve tables for this line, by TableId. The OBJ palettes are only
 // validated when an opaque sprite pixel on the line uses them.
 void Engine2D::setup_tables() {
-  for (int n = 0; n < 4; ++n) tables_[n] = bg_[n].table;
+  for (int n = 0; n < 4; ++n) {
+    tables_[n] = bg_[n].table;
+  }
   tables_[T_BACKDROP] = std_pal18();
   tables_[T_NONE] = zero_table_;
   tables_[T_OBJ_DIRECT] = kern::direct_table();
@@ -1449,15 +1805,22 @@ void Engine2D::setup_tables() {
       any_std = std_acc != 0;
       any_ext = ext_acc != 0;
     }
-    if (any_std) tables_[T_OBJ_STD] = obj_std_pal18();
+    if (any_std) {
+      tables_[T_OBJ_STD] = obj_std_pal18();
+    }
     if (any_ext) {
       u32 extmask = 0;
       for (u32 i = 0; i < 256; ++i) {
         const u8 a = obj_attr_[i];
-        if ((a & (OA_OPAQUE | OA_BITMAP | OA_STDPAL)) == OA_OPAQUE) extmask |= 1u << ((obj_v_[i] >> 8) & 0xF);
+        if ((a & (OA_OPAQUE | OA_BITMAP | OA_STDPAL)) == OA_OPAQUE) {
+          extmask |= 1u << ((obj_v_[i] >> 8) & 0xF);
+        }
       }
-      for (u32 pal = 0; pal < 16; ++pal)
-        if (extmask & (1u << pal)) obj_ext_pal18(pal);
+      for (u32 pal = 0; pal < 16; ++pal) {
+        if (extmask & (1u << pal)) {
+          obj_ext_pal18(pal);
+        }
+      }
       tables_[T_OBJ_EXT] = objext18_.data();
     }
   }
@@ -1477,25 +1840,33 @@ void Engine2D::select_layers() {
   // Lowest priority first; within a priority BG3..BG0 then OBJ, later wins.
   for (int prio = 3; prio >= 0; --prio) {
     for (int bg = 3; bg >= 0; --bg) {
-      if (!(cur_.layer_enable & (1 << bg))) continue;
-      if ((cur_.bgcnt[bg] & 3) != prio) continue;
+      if (!(cur_.layer_enable & (1 << bg))) {
+        continue;
+      }
+      if ((cur_.bgcnt[bg] & 3) != prio) {
+        continue;
+      }
       const Layer& p = bg_[bg];
-      if (!p.any) continue;
+      if (!p.any) {
+        continue;
+      }
       prof::add(prof::C_2D_SELECTS, 1);
-      if (no_windows)
+      if (no_windows) {
         kern::active::select16_nowin(p.v(), static_cast<u8>(bg), top16_.data(), top_tid_.data(), second16_.data(),
                                      second_tid_.data());
-      else
+      } else {
         kern::active::select16(p.v(), win_.data(), 1 << bg, static_cast<u8>(bg), top16_.data(), top_tid_.data(),
                                second16_.data(), second_tid_.data());
+      }
     }
     if (objs && (obj_prio_mask_ & (1 << prio))) {
-      if (no_windows)
+      if (no_windows) {
         kern::active::select16_obj_nowin(obj_v_.data(), obj_attr_.data(), prio, top16_.data(), top_tid_.data(),
                                          second16_.data(), second_tid_.data());
-      else
+      } else {
         kern::active::select16_obj(obj_v_.data(), obj_attr_.data(), win_.data(), prio, top16_.data(), top_tid_.data(),
                                    second16_.data(), second_tid_.data());
+      }
     }
   }
   resolve_full();
@@ -1507,8 +1878,12 @@ void Engine2D::select_layers() {
 // layers never looks below the top pixel, so nothing under it need be
 // resolved.
 bool Engine2D::needs_second() const {
-  if (((cur_.bldcnt >> 6) & 3) == 1) return true;
-  if (!num_ && (cur_.dispcnt & 8) && bg_[0].any && kern::active::line_has_translucent_3d(line3d_)) return true;
+  if (((cur_.bldcnt >> 6) & 3) == 1) {
+    return true;
+  }
+  if (!num_ && (cur_.dispcnt & 8) && bg_[0].any && kern::active::line_has_translucent_3d(line3d_)) {
+    return true;
+  }
   if ((cur_.layer_enable & 0x10) && num_sprites_) {
     u64 acc = 0;
     for (u32 i = 0; i < 256; i += 8) {
@@ -1516,7 +1891,9 @@ bool Engine2D::needs_second() const {
       std::memcpy(&v, &obj_attr_[i], 8);
       acc |= v;
     }
-    if (acc & 0x0C0C0C0C0C0C0C0Cull) return true; // OA_SEMI | OA_BITMAP
+    if (acc & 0x0C0C0C0C0C0C0C0Cull) {
+      return true; // OA_SEMI | OA_BITMAP
+    }
   }
   return false;
 }
@@ -1551,21 +1928,30 @@ void Engine2D::select_top_only() {
   const bool no_windows = !(cur_.dispcnt & 0xE000);
   for (int prio = 3; prio >= 0; --prio) {
     for (int bg = 3; bg >= 0; --bg) {
-      if (!(cur_.layer_enable & (1 << bg))) continue;
-      if ((cur_.bgcnt[bg] & 3) != prio) continue;
+      if (!(cur_.layer_enable & (1 << bg))) {
+        continue;
+      }
+      if ((cur_.bgcnt[bg] & 3) != prio) {
+        continue;
+      }
       const Layer& p = bg_[bg];
-      if (!p.any) continue;
+      if (!p.any) {
+        continue;
+      }
       prof::add(prof::C_2D_SELECTS, 1);
-      if (no_windows) kern::active::select16_flat_nowin(p.v(), static_cast<u8>(bg), top16_.data(), top_tid_.data());
-      else
+      if (no_windows) {
+        kern::active::select16_flat_nowin(p.v(), static_cast<u8>(bg), top16_.data(), top_tid_.data());
+      } else {
         kern::active::select16_flat(p.v(), win_.data(), 1 << bg, static_cast<u8>(bg), top16_.data(), top_tid_.data());
+      }
     }
     if (objs && (obj_prio_mask_ & (1 << prio))) {
-      if (no_windows)
+      if (no_windows) {
         kern::active::select16_obj_flat_nowin(obj_v_.data(), obj_attr_.data(), prio, top16_.data(), top_tid_.data());
-      else
+      } else {
         kern::active::select16_obj_flat(obj_v_.data(), obj_attr_.data(), win_.data(), prio, top16_.data(),
                                         top_tid_.data());
+      }
     }
   }
 }
@@ -1603,6 +1989,7 @@ template <class S> void Engine2D::sync_state(S& s) {
     oam_lists_gen_ = 0;
   }
 }
+
 template void Engine2D::sync_state<state::Writer>(state::Writer&);
 template void Engine2D::sync_state<state::Reader>(state::Reader&);
 

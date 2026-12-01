@@ -29,20 +29,39 @@ def befriend(a, b):
     b.friends[a.key] = nearby.Friend(a.key, a.presence, a.colour, a.name)
 
 
+def deliver(packets, to, source, now):
+    """Datagrams (plain, or (datagram, address) aimed at one handheld) heard by `to`, and what `to` answers."""
+    heard, answers = [], []
+    for packet in packets:
+        heard += to.receive(packet[0] if isinstance(packet, tuple) else packet, source, now)
+    answers, to.outbox = to.outbox, []
+    return heard, answers
+
+
 def exchange(a, b, now, rounds=1):
-    """One tick each, every datagram heard by the other; the events each heard."""
+    """One tick each, every datagram heard by the other (answers too); the events each heard."""
     heard_a, heard_b = [], []
     for _ in range(rounds):
         out_a, ev_a = a.tick(now)
         out_b, ev_b = b.tick(now)
         heard_a += ev_a
         heard_b += ev_b
-        for packet in out_a:
-            heard_b += b.receive(packet, "a", now)
-        for packet in out_b:
-            heard_a += a.receive(packet, "b", now)
-        now += nearby.EVERY + 1
+        got, back = deliver(out_a, b, "a", now)
+        heard_b += got
+        heard_a += deliver(back, a, "b", now)[0]
+        got, back = deliver(out_b, a, "b", now)
+        heard_a += got
+        heard_b += deliver(back, b, "a", now)[0]
+        now += 1.0
     return heard_a, heard_b
+
+
+def found(events):
+    """The last FOUND list in events, as (key hex, colour, code, state, name) rows."""
+    last = [e for e in events if e == "FOUND" or e.startswith("FOUND\t")]
+    if not last: return None
+    parts = last[-1].split("\t")[1:]
+    return [tuple(parts[i:i + 5]) for i in range(0, len(parts), 5)]
 
 
 @unittest.skipUnless(crypto.available(), "needs OpenSSL 3")
@@ -82,13 +101,19 @@ class PresenceTests(unittest.TestCase):
         befriend(a, b)
         a.status("game", 0, "nds", "Mario Kart DS")
         _heard_a, heard_b = exchange(a, b, 1.0)
-        self.assertIn("HERE\t%s\t3\tgame\t0\tnds\tOla\tMario Kart DS" % a.key.hex(), heard_b)
+        self.assertIn("HERE\t%s\t3\tgame\t0\tnds\tOla\tMario Kart DS\t\t0" % a.key.hex(), heard_b)
         # nothing new: nothing said
         _heard_a, heard_b = exchange(a, b, 10.0)
         self.assertFalse([e for e in heard_b if e.startswith("HERE")])
         a.status("chat", 2)
         _heard_a, heard_b = exchange(a, b, 20.0)
-        self.assertIn("HERE\t%s\t3\tchat\t2\t\tOla\t" % a.key.hex(), heard_b)
+        self.assertIn("HERE\t%s\t3\tchat\t2\t\tOla\t\t\t0" % a.key.hex(), heard_b)
+        # Local wireless on: the game's identity and "together", so Kari can Join; junk ids are dropped.
+        a.status("game", 0, "nds", "Mario Kart DS", "AMCE-1A2B", True)
+        _heard_a, heard_b = exchange(a, b, 30.0)
+        self.assertIn("HERE\t%s\t3\tgame\t0\tnds\tOla\tMario Kart DS\tAMCE-1A2B\t1" % a.key.hex(), heard_b)
+        a.status("game", 0, "nds", "Mario Kart DS", "amce\t!", True)
+        self.assertEqual((a.game, a.together), ("", False))
 
     def test_a_friend_who_stops_answering_is_gone(self):
         a, b = node(), node("Kari")
@@ -148,71 +173,151 @@ class PresenceTests(unittest.TestCase):
 
 @unittest.skipUnless(crypto.available(), "needs OpenSSL 3")
 class BefriendTests(unittest.TestCase):
-    def run_window(self, a, b, now, rounds=3):
-        return exchange(a, b, now, rounds)
-
-    def test_both_yes_makes_friends_with_matching_codes(self):
+    def test_a_looker_finds_one_who_is_not_looking_picks_her_and_she_says_yes(self):
         a, b = node("Ola", 3), node("Kari", 9)
-        a.start_bump(1.0)
-        b.start_bump(1.0)
-        heard_a, heard_b = self.run_window(a, b, 1.0)
-        bump_a = [e for e in heard_a if e.startswith("BUMP\t")]
-        bump_b = [e for e in heard_b if e.startswith("BUMP\t")]
-        self.assertEqual(len(bump_a), 1)
-        self.assertEqual(len(bump_b), 1)
-        self.assertEqual(bump_a[0].split("\t")[1], b.key.hex())
-        self.assertEqual(bump_a[0].split("\t")[4], bump_b[0].split("\t")[4])  # the same code on both
-        packets, events = a.accept(10.0)
-        self.assertEqual(events, [])  # b has not said yes yet
+        a.look(1.0)
+        heard_a, heard_b = exchange(a, b, 1.0, 2)
+        self.assertEqual(found(heard_b), None)  # Kari is only answering: nothing to show her yet
+        rows = found(heard_a)
+        self.assertEqual([(r[0], r[1], r[3], r[4]) for r in rows], [(b.key.hex(), "9", "-", "Kari")])
+        code = rows[0][2]
+        packets, events = a.yes(b.key, 3.0)
+        self.assertEqual(found(events)[0][3], "a")  # waiting for her
+        asked = []
         for packet in packets:
-            b.receive(packet, "a", 10.0)
-        packets, events = b.accept(10.5)
-        self.assertTrue(events[0].startswith("FRIEND\t%s\t%s\t3\tOla" % (a.key.hex(), a.presence.hex())))
+            asked += deliver([packet], b, "a", 3.0)[0]
+        self.assertEqual([e for e in asked if e.startswith("ASKED")], ["ASKED\t%s\t3\t%s\tOla" % (a.key.hex(), code)])
+        self.assertEqual(found(asked), [(a.key.hex(), "3", code, "i", "Ola")])
+        self.assertEqual(b.friends, {})
+        packets, events = b.yes(a.key, 4.0)
+        self.assertEqual(events[0], "FRIEND\t%s\t%s\t3\tOla" % (a.key.hex(), a.presence.hex()))
         got = []
         for packet in packets:
-            got += a.receive(packet, "b", 10.5)
-        self.assertTrue(got[0].startswith("FRIEND\t%s\t%s\t9\tKari" % (b.key.hex(), b.presence.hex())))
-        self.assertIsNone(a.bump)
-        self.assertIsNone(b.bump)
+            got += deliver([packet], a, "b", 4.0)[0]
+        self.assertEqual(got[0], "FRIEND\t%s\t%s\t9\tKari" % (b.key.hex(), b.presence.hex()))
+        self.assertEqual(len([e for e in got if e.startswith("FRIEND")]), 1)
         _heard_a, heard_b = exchange(a, b, 20.0)
         self.assertTrue([e for e in heard_b if e.startswith("HERE\t" + a.key.hex())])
 
-    def test_one_yes_alone_makes_nothing_and_the_window_ends(self):
-        a, b = node(), node("Kari")
-        a.start_bump(1.0)
-        b.start_bump(1.0)
-        self.run_window(a, b, 1.0, 2)
-        packets, _ = a.accept(3.0)
-        for packet in packets:
-            self.assertEqual(b.receive(packet, "a", 3.0), [])
-        self.assertNotIn(a.key, b.friends)
-        _out, events = b.tick(1.0 + nearby.BUMP_WINDOW + 1)
-        self.assertIn("BUMP_END", events)
+    def test_two_lookers_see_each_other_and_both_picking_is_enough(self):
+        a, b = node("Ola", 3), node("Kari", 9)
+        a.look(1.0)
+        b.look(1.0)
+        heard_a, heard_b = exchange(a, b, 1.0, 2)
+        self.assertEqual(found(heard_a)[0][0], b.key.hex())
+        self.assertEqual(found(heard_b)[0][0], a.key.hex())
+        self.assertEqual(found(heard_a)[0][2], found(heard_b)[0][2])  # the same four digits
+        for packet in a.yes(b.key, 3.0)[0]:
+            deliver([packet], b, "a", 3.0)
+        packets, events = b.yes(a.key, 3.2)
+        self.assertTrue(events[0].startswith("FRIEND\t" + a.key.hex()))
+        self.assertTrue(deliver(packets, a, "b", 3.2)[0][0].startswith("FRIEND\t" + b.key.hex()))
 
-    def test_three_at_once_asks_to_try_again(self):
-        a, b, c = node(), node("Kari"), node("Eve")
-        for n in (a, b, c):
-            n.start_bump(1.0)
-        out_b, _ = b.tick(1.0)
-        out_c, _ = c.tick(1.0)
-        events = []
-        for packet in out_b:
-            events += a.receive(packet, "b", 1.0)
-        for packet in out_c:
-            events += a.receive(packet, "c", 1.0)
-        self.assertIn("BUMP_MANY", events)
-        self.assertEqual(a.accept(1.5), ([], []))
+    def test_not_now_tells_the_looker_and_nobody_is_friends(self):
+        a, b = node("Ola"), node("Kari")
+        a.look(1.0)
+        exchange(a, b, 1.0, 2)
+        for packet in a.yes(b.key, 3.0)[0]:
+            deliver([packet], b, "a", 3.0)
+        packets, events = b.no(a.key, 4.0)
+        self.assertEqual(found(events), [])
+        heard = deliver(packets, a, "b", 4.0)[0]
+        self.assertEqual([e for e in heard if e.startswith("DECLINED")], ["DECLINED\t" + b.key.hex()])
+        self.assertEqual(found(heard)[0][3], "n")
+        self.assertEqual((a.friends, b.friends), ({}, {}))
+
+    def test_a_yes_unanswered_ends_and_answering_alone_ends_sooner(self):
+        a, b = node("Ola"), node("Kari")
+        a.look(1.0)
+        exchange(a, b, 1.0, 2)
+        self.assertIsNotNone(b.session)
+        a.stop(2.5)
+        self.assertIsNone(a.session)
+        _out, events = b.tick(2.0 + nearby.ANSWER_WINDOW + 1)
+        self.assertIsNone(b.session)  # nobody looked again: its one-time key is gone
+        a.look(100.0)
+        exchange(a, b, 100.0, 2)
+        a.yes(b.key, 102.0)
+        a.stop(102.5)
+        self.assertIsNotNone(a.session)  # the yes still waits for its answer
+        _out, events = a.tick(102.0 + nearby.EXCHANGE_WINDOW + 1)
+        self.assertIsNone(a.session)
+        self.assertNotIn(b.key, a.friends)
+
+    def test_friends_and_answers_to_others_are_not_listed(self):
+        a, b, c = node("Ola"), node("Kari"), node("Eve")
+        befriend(a, b)
+        a.look(1.0)
+        heard_a, heard_b = exchange(a, b, 1.0, 2)
+        self.assertIn(found(heard_a), (None, []))  # a friend does not answer, nor is listed
+        self.assertIsNone(b.session)
+        # Eve answering someone else is not heard as an answer by Ola, who is not looking now
+        a.stop(3.0)
+        c.look(3.0)
+        out_c, _ = c.tick(3.0)
+        deliver(out_c, b, "c", 3.0)
+        answer = b.outbox or [(b.bump_packet(False), "c")]
+        self.assertEqual(a.receive(answer[0][0], "b", 3.0), [])
 
     def test_a_confirm_from_someone_else_is_refused(self):
         a, b, eve = node(), node("Kari"), node("Eve")
-        a.start_bump(1.0)
-        b.start_bump(1.0)
-        eve.start_bump(1.0)
+        a.look(1.0)
         exchange(a, b, 1.0, 2)
-        # Eve answers a's one-time key with her own one-time key, which a never heard as a candidate
-        forged = eve.confirm_packet(a.bump[2])
+        eve.look(1.0)
+        # Eve answers a's one-time key with her own one-time key, which a never heard
+        forged = eve.confirm_packet(a.session.public)
         self.assertEqual(a.receive(forged, "eve", 3.0), [])
-        self.assertEqual(a.confirmed, {})
+        self.assertTrue(all(c.theirs is None for c in a.session.candidates.values()))
+        # and a "no" signed by someone else is refused too
+        public = next(iter(a.session.candidates))
+        body = a.session.public + public + b.key
+        forged_no = nearby.MAGIC + bytes([nearby.VERSION, nearby.NO]
+                                         ) + body + crypto.sign(eve.secret, b"rgnb-no" + body)
+        a.session.candidates[public].mine = True
+        self.assertEqual(a.receive(forged_no, "eve", 3.0), [])
+        self.assertTrue(a.session.candidates[public].mine)
+
+
+@unittest.skipUnless(crypto.available(), "needs OpenSSL 3")
+class PlayTests(unittest.TestCase):
+    def test_an_invite_and_its_answer_reach_only_that_friend_once(self):
+        a, b, c = node("Ola"), node("Kari"), node("Eve")
+        befriend(a, b)
+        befriend(a, c)
+        packets, _address = a.play(b.key, "invite", "AMCE-1A2B", "Mario Kart DS", 1.0)
+        self.assertEqual(len(packets), 2)
+        heard = [e for p in packets for e in b.receive(p, "a", 1.0)]
+        self.assertEqual(heard, ["PLAY\t%s\tinvite\tAMCE-1A2B\tMario Kart DS" % a.key.hex()])
+        self.assertEqual([e for p in packets for e in c.receive(p, "a", 1.0)], [])  # Eve is not asked
+        packets, _address = b.play(a.key, "yes", "AMCE-1A2B", "Mario Kart DS", 2.0)
+        self.assertEqual(
+            [e for p in packets for e in a.receive(p, "b", 2.0)],
+            ["PLAY\t%s\tyes\tAMCE-1A2B\tMario Kart DS" % b.key.hex()]
+        )
+        self.assertEqual(a.play(b.key, "cancel", "AMCE-1A2B", "x", 1.2), ([], None))  # not again so soon
+        self.assertEqual(a.play(c.key, "dance", "AMCE-1A2B", "x", 5.0), ([], None))
+        self.assertEqual(a.play(os.urandom(32), "invite", "AMCE-1A2B", "x", 5.0), ([], None))  # not a friend
+
+    def test_a_friend_cannot_invite_in_someone_else_s_name(self):
+        a, b, c = node("Ola"), node("Kari"), node("Eve")
+        befriend(a, b)
+        befriend(a, c)
+        befriend(b, c)
+        nonce = os.urandom(8)
+        rid = crypto.mac(a.presence, b"rid", nonce)[:8]
+        inner = b.key[:8] + bytes([0]) + nearby.put(b"AMCE-1A2B") + nearby.put(b"Mario Kart DS")
+        inner += crypto.sign(c.secret, b"rgnb-play" + nonce + inner)
+        forged = nearby.MAGIC + bytes([nearby.VERSION, nearby.PLAY]
+                                      ) + rid + nonce + crypto.seal(a.presence, nonce, inner)
+        self.assertEqual(b.receive(forged, "c", 1.0), [])
+
+    def test_commands(self):
+        p = nearby.parse_command
+        self.assertEqual(
+            p("PLAY\t" + "11" * 32 + "\tinvite\tAMCE-1A2B\tMario Kart DS"),
+            ("PLAY", b"\x11" * 32, "invite", "AMCE-1A2B", "Mario Kart DS")
+        )
+        self.assertIsNone(p("PLAY\t" + "11" * 32 + "\tsteal\tAMCE-1A2B\tx"))
 
 
 @unittest.skipUnless(crypto.available(), "needs OpenSSL 3")
@@ -239,9 +344,8 @@ class WaveTests(unittest.TestCase):
         nonce = os.urandom(8)
         rid = crypto.mac(a.presence, b"rid", nonce)[:8]
         inner = b.key[:8] + crypto.sign(c.secret, b"rgnb-wave" + nonce + b.key[:8])
-        forged = nearby.MAGIC + bytes([nearby.VERSION, nearby.WAVE]) + rid + nonce + crypto.seal(
-            a.presence, nonce, inner
-        )
+        forged = nearby.MAGIC + bytes([nearby.VERSION, nearby.WAVE]
+                                      ) + rid + nonce + crypto.seal(a.presence, nonce, inner)
         self.assertEqual(b.receive(forged, "c", 1.0), [])
 
 
@@ -250,9 +354,11 @@ class HostileTests(unittest.TestCase):
     def test_garbage_and_truncations_are_ignored(self):
         a, b = node(), node("Kari")
         befriend(a, b)
-        a.start_bump(1.0)
-        b.start_bump(1.0)
-        packets = [a.presence_packet(), a.public_packet(), a.bump_packet()]
+        a.look(1.0)
+        b.look(1.0)
+        packets = [a.presence_packet(), a.public_packet(), a.bump_packet(True), a.bump_packet(False)]
+        packets.append(a.confirm_packet(b.session.public))
+        packets.append(a.no_packet(b.session.public))
         packets.append(a.wave_packet(a.friends[b.key]))
         rng = __import__("random").Random(7)
         for packet in packets:
@@ -290,11 +396,20 @@ class HostileTests(unittest.TestCase):
     def test_commands(self):
         p = nearby.parse_command
         self.assertEqual(p("ME\t3\t1\tOla"), ("ME", 3, 1, "Ola"))
-        self.assertEqual(p("STATUS\tgame\tnds\tMario Kart DS"), ("STATUS", "game", 0, "nds", "Mario Kart DS"))
-        self.assertEqual(p("STATUS\tchat\t2"), ("STATUS", "chat", 2, "", ""))
+        self.assertEqual(
+            p("STATUS\tgame\tnds\tMario Kart DS"), ("STATUS", "game", 0, "nds", "Mario Kart DS", "", False)
+        )
+        self.assertEqual(
+            p("STATUS\tgame\tnds\tMario Kart DS\tAMCE-1A2B\t1"),
+            ("STATUS", "game", 0, "nds", "Mario Kart DS", "AMCE-1A2B", True)
+        )
+        self.assertEqual(p("STATUS\tchat\t2"), ("STATUS", "chat", 2, "", "", "", False))
         self.assertIsNone(p("STATUS\tchat\t7"))
         self.assertIsNone(p("WAVE\tzz"))
         self.assertEqual(p("WAVE\t" + "00" * 32), ("WAVE", b"\0" * 32))
+        self.assertEqual(p("YES\t" + "11" * 32), ("YES", b"\x11" * 32))
+        self.assertEqual(p("LOOK"), ("LOOK",))
+        self.assertIsNone(p("LOOK\tx"))
         self.assertIsNone(p("RM -RF"))
 
     def test_files(self):
@@ -379,19 +494,19 @@ class TwoHelpersTest(unittest.TestCase):
                 key_b = b.wait_for("READY").split("\t")[1]
                 a.command("ME\t3\t1\tOla")
                 b.command("ME\t9\t1\tKari")
-                a.command("BEFRIEND")
-                b.command("BEFRIEND")
-                bump_a = a.wait_for("BUMP\t").split("\t")
-                bump_b = b.wait_for("BUMP\t").split("\t")
-                self.assertEqual(bump_a[1], key_b)
-                self.assertEqual(bump_a[4], bump_b[4])
-                a.command("ACCEPT")
-                b.command("ACCEPT")
+                a.command("LOOK")
+                row = a.wait_for("FOUND\t" + key_b).split("\t")
+                self.assertEqual((row[2], row[4], row[5]), ("9", "-", "Kari"))
+                a.command("YES\t" + key_b)
+                asked = b.wait_for("ASKED\t").split("\t")
+                self.assertEqual((asked[1], asked[3], asked[4]), (key_a, row[3], "Ola"))
+                b.command("YES\t" + key_a)
                 self.assertTrue(a.wait_for("FRIEND\t").startswith("FRIEND\t" + key_b))
                 self.assertTrue(b.wait_for("FRIEND\t").startswith("FRIEND\t" + key_a))
                 b.command("STATUS\tgame\tnds\tMario Kart DS")
                 self.assertEqual(
-                    a.wait_for("HERE\t%s\t9\tgame" % key_b), "HERE\t%s\t9\tgame\t0\tnds\tKari\tMario Kart DS" % key_b
+                    a.wait_for("HERE\t%s\t9\tgame" % key_b),
+                    "HERE\t%s\t9\tgame\t0\tnds\tKari\tMario Kart DS\t\t0" % key_b
                 )
                 a.command("WAVE\t" + key_b)
                 self.assertEqual(b.wait_for("WAVED"), "WAVED\t" + key_a)

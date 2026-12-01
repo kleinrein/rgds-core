@@ -81,29 +81,44 @@ inline BatteryGauge read_battery_gauge(const fs::path& root) {
     };
     std::error_code error;
     std::vector<fs::path> supplies;
-    for (const auto& entry : fs::directory_iterator(root, error)) supplies.push_back(entry.path());
+    for (const auto& entry : fs::directory_iterator(root, error)) {
+        supplies.push_back(entry.path());
+    }
     std::sort(supplies.begin(), supplies.end());
     for (const auto& folder : supplies) {
         const std::string type = read(folder / "type");
-        if (type == "Mains" || type == "Wireless" || type.rfind("USB", 0) == 0)
+        if (type == "Mains" || type == "Wireless" || type.rfind("USB", 0) == 0) {
             gauge.plugged = gauge.plugged || read(folder / "online") == "1";
-        if (type != "Battery" || gauge.present) continue;
+        }
+        if (type != "Battery" || gauge.present) {
+            continue;
+        }
         gauge.present = true;
         const std::string level = read(folder / "capacity");
-        if (!level.empty()) gauge.level = std::clamp(std::atoi(level.c_str()), 0, 100);
+        if (!level.empty()) {
+            gauge.level = std::clamp(std::atoi(level.c_str()), 0, 100);
+        }
         gauge.charge = number(folder / "charge_now");
         gauge.full = number(folder / "charge_full");
         gauge.design = number(folder / "charge_full_design");
         gauge.current = number(folder / "current_avg");
-        if (!gauge.current) gauge.current = number(folder / "current_now");
+        if (!gauge.current) {
+            gauge.current = number(folder / "current_now");
+        }
         gauge.voltage = number(folder / "voltage_avg");
-        if (!gauge.voltage) gauge.voltage = number(folder / "voltage_now");
+        if (!gauge.voltage) {
+            gauge.voltage = number(folder / "voltage_now");
+        }
         const std::string status = read(folder / "status");
         gauge.status = status == "Charging" ? 'C' : status == "Full" ? 'F' : status == "Discharging" ? 'D' : 'N';
     }
     // The RK817 reports current_avg with no sign of its own on some kernels: the status gives it.
-    if (gauge.status == 'D' && gauge.current > 0) gauge.current = -gauge.current;
-    if (gauge.status == 'C' && gauge.current < 0) gauge.current = -gauge.current;
+    if (gauge.status == 'D' && gauge.current > 0) {
+        gauge.current = -gauge.current;
+    }
+    if (gauge.status == 'C' && gauge.current < 0) {
+        gauge.current = -gauge.current;
+    }
     return gauge;
 }
 
@@ -114,11 +129,15 @@ inline std::vector<BatterySample> read_battery_history(std::istream& in) {
         BatterySample sample;
         std::string status, plugged, row;
         if (!(cells >> sample.time >> sample.level >> sample.charge >> sample.current >> sample.voltage >> status >>
-              plugged >> row >> sample.charged >> sample.full))
+              plugged >> row >> sample.charged >> sample.full)) {
             continue;
-        if (sample.time <= 0 || sample.level < 0 || sample.level > 100 || status.size() != 1 || row.size() != 1)
+        }
+        if (sample.time <= 0 || sample.level < 0 || sample.level > 100 || status.size() != 1 || row.size() != 1) {
             continue;
-        if (!rows.empty() && sample.time < rows.back().time) continue; // a clock set back: keep the order
+        }
+        if (!rows.empty() && sample.time < rows.back().time) {
+            continue; // a clock set back: keep the order
+        }
         sample.status = status[0];
         sample.plugged = plugged == "1";
         sample.row = row[0];
@@ -140,9 +159,12 @@ inline BatteryReport battery_report(const BatteryGauge& gauge, const std::vector
     // RG DS, 4247 on the Plus, so a new Plus whose PMIC first met an RG DS tree reads 94 %). A measured charge is
     // counted to the mAh, so it landing on one of these exactly is not a reading worth showing as health.
     report.seeded = full > 0 && (full == design || full == 4000000 || full == 4247000);
-    if (design > 0 && full > 0 && !report.seeded)
+    if (design > 0 && full > 0 && !report.seeded) {
         report.health = int(std::min<long long>(100, (full * 100 + design / 2) / design));
-    if (design > 0 && !rows.empty()) report.cycles = double(rows.back().charged) / double(design);
+    }
+    if (design > 0 && !rows.empty()) {
+        report.cycles = double(rows.back().charged) / double(design);
+    }
     report.watts = double(gauge.current) * double(gauge.voltage) / 1e12;
     const bool charging = gauge.plugged && gauge.status == 'C';
 
@@ -158,17 +180,20 @@ inline BatteryReport battery_report(const BatteryGauge& gauge, const std::vector
     };
 
     // Time left: the last hour in use on battery when there is enough of it, the gauge's average otherwise.
-    if (charging && gauge.current > 0 && full > gauge.charge)
+    if (charging && gauge.current > 0 && full > gauge.charge) {
         report.minutes = (full - gauge.charge) * 60 / gauge.current;
-    else if (!gauge.plugged && gauge.charge > 0) {
+    } else if (!gauge.plugged && gauge.charge > 0) {
         long long used = 0, seconds = 0;
-        for (size_t i = 1; i < rows.size(); i++)
+        for (size_t i = 1; i < rows.size(); i++) {
             if (rows[i].time >= now - 3600 && kind_of(rows[i - 1], rows[i]) == 'a' && !rows[i - 1].plugged) {
                 used += drop(rows[i - 1], rows[i]);
                 seconds += rows[i].time - rows[i - 1].time;
             }
+        }
         const long long rate = seconds >= 900 && used > 0 ? used * 3600 / seconds : -gauge.current;
-        if (rate > 20000) report.minutes = gauge.charge * 60 / rate;
+        if (rate > 20000) {
+            report.minutes = gauge.charge * 60 / rate;
+        }
     }
 
     // The chart: each slot's end between two rows reads the line between them; after the last row, the gauge.
@@ -184,11 +209,15 @@ inline BatteryReport battery_report(const BatteryGauge& gauge, const std::vector
         }
         const auto next = std::upper_bound(rows.begin(), rows.end(), at,
                                            [](long long t, const BatterySample& row) { return t < row.time; });
-        if (next == rows.begin() || next == rows.end()) continue;
+        if (next == rows.begin() || next == rows.end()) {
+            continue;
+        }
         const auto& a = *(next - 1);
         const auto& b = *next;
         const char kind = kind_of(a, b);
-        if (!kind) continue;
+        if (!kind) {
+            continue;
+        }
         const double f = double(at - a.time) / double(std::max(1LL, b.time - a.time));
         report.level[size_t(i)] = int(std::lround(a.level + (b.level - a.level) * f));
         report.kind[size_t(i)] = kind;
@@ -197,7 +226,9 @@ inline BatteryReport battery_report(const BatteryGauge& gauge, const std::vector
     // Since the charger was last unplugged.
     if (!gauge.plugged && !rows.empty()) {
         size_t from = rows.size();
-        while (from > 0 && !rows[from - 1].plugged) from--;
+        while (from > 0 && !rows[from - 1].plugged) {
+            from--;
+        }
         {
             // no charge in the history yet: since the first row
             report.charged_to = from > 0 ? rows[from - 1].level : -1;
@@ -219,8 +250,9 @@ inline BatteryReport battery_report(const BatteryGauge& gauge, const std::vector
             const auto& last = rows.back();
             if (now > last.time && now - last.time < 900) {
                 report.awake += now - last.time;
-                if (gauge.charge > 0 && last.charge > gauge.charge)
+                if (gauge.charge > 0 && last.charge > gauge.charge) {
                     report.awake_used += 100.0 * double(last.charge - gauge.charge) / whole;
+                }
             }
         }
     }
@@ -232,7 +264,9 @@ inline BatteryReport battery_report(const BatteryGauge& gauge, const std::vector
     for (size_t i = 1; i < rows.size(); i++) {
         const auto& a = rows[i - 1];
         const auto& b = rows[i];
-        if (b.time < now - 7 * 24 * 3600 || a.plugged || b.plugged) continue;
+        if (b.time < now - 7 * 24 * 3600 || a.plugged || b.plugged) {
+            continue;
+        }
         const char kind = kind_of(a, b);
         const double mah = double(drop(a, b)) / 1000.0, hours = double(b.time - a.time) / 3600.0;
         const double volts = double(a.voltage + b.voltage) / 2e6;
@@ -241,15 +275,23 @@ inline BatteryReport battery_report(const BatteryGauge& gauge, const std::vector
             sleep_h += hours;
             continue;
         }
-        if (kind != 'a' || hours <= 0) continue;
+        if (kind != 'a' || hours <= 0) {
+            continue;
+        }
         double played = 0;
         for (const auto& sitting : sittings) {
-            if (sitting.began >= b.time) break;
+            if (sitting.began >= b.time) {
+                break;
+            }
             const long long overlap =
                 std::min(b.time, sitting.began + sitting.seconds) - std::max(a.time, sitting.began);
-            if (overlap <= 0) continue;
+            if (overlap <= 0) {
+                continue;
+            }
             const double share = std::min(1.0 - played, double(overlap) / double(b.time - a.time));
-            if (share <= 0) continue;
+            if (share <= 0) {
+                continue;
+            }
             used[sitting.system] += mah * share;
             game_wh += mah * share * volts / 1000.0;
             game_h += hours * share;
@@ -259,16 +301,25 @@ inline BatteryReport battery_report(const BatteryGauge& gauge, const std::vector
         menu_wh += mah * (1 - played) * volts / 1000.0;
         menu_h += hours * (1 - played);
     }
-    if (sleep_mah > 0) used["sleep"] = sleep_mah;
-    for (const auto& [what, mah] : used)
+    if (sleep_mah > 0) {
+        used["sleep"] = sleep_mah;
+    }
+    for (const auto& [what, mah] : used) {
         if (mah >= 1) {
             report.uses.push_back({what, mah});
             report.used_mah += mah;
         }
+    }
     std::sort(report.uses.begin(), report.uses.end(), [](const auto& a, const auto& b) { return a.second > b.second; });
-    if (game_h >= .25) report.game_watts = game_wh / game_h;
-    if (menu_h >= .25) report.menu_watts = menu_wh / menu_h;
-    if (sleep_h >= 1) report.sleep_ma = sleep_mah / sleep_h;
+    if (game_h >= .25) {
+        report.game_watts = game_wh / game_h;
+    }
+    if (menu_h >= .25) {
+        report.menu_watts = menu_wh / menu_h;
+    }
+    if (sleep_h >= 1) {
+        report.sleep_ma = sleep_mah / sleep_h;
+    }
     return report;
 }
 } // namespace rgds

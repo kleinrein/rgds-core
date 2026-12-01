@@ -49,20 +49,27 @@ public:
     close();
     return open(win, w, h, o);
   }
+
   void close() override;
 
   int width() const override { return w_; }
+
   int height() const override { return h_; }
+
   int bufs() const override { return nbufs_; }
+
   // Before open(): how many buffers to rotate, up to BUFS.
   void set_bufs(int n) { nbufs_ = n < 2 ? 2 : n > BUFS ? BUFS : n; }
+
   int current() const override { return cur_; }
 
   // Pixels of a free buffer (blocks on the compositor if all pending: vsync).
   // Null on protocol error; caller falls back.
   u32* begin_frame() override;
   bool dmabuf_plane(int buf, DmabufPlane& out) const override;
+
   void set_gpu_writes(bool on) override { gpu_writes_ = on; }
+
   void end_frame() override; // attach + damage + commit + flush
 
   // Public for the C listener table; not part of the interface.
@@ -76,6 +83,7 @@ private:
     struct wl_buffer* wb = nullptr;
     bool busy = false;
   };
+
   bool alloc_buf(Buf& b);
   void drop_buf(Buf& b);
 

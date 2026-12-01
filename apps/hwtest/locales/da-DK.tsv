@@ -1,0 +1,189 @@
+# UTF-8 source	translation. One entry per line.
+{0} of {1}	{0} af {1}
+Every button works	Alle knapper virker
+Only the handheld's own pad reports {0}	Kun konsollens egne knapper melder {0}
+Every square responds	Alle felter reagerer
+Record something first	Optag noget først
+No sound output: {0}	Ingen lydudgang: {0}
+SDL cannot record here: {0}	SDL kan ikke optage her: {0}
+no microphone	ingen mikrofon
+Recording	Optager
+Could not save the report	Rapporten kunne ikke gemmes
+Report saved	Rapporten er gemt
+Starting over	Starter forfra
+All buttons work	Alle knapper virker
+No stick on	Ingen stick på
+this computer	denne computer
+go round	drej rundt
+keyboard	tastatur
+Presses show here	Tryk vises her
+first	første
+Press every button on the list below	Tryk på alle knapperne på listen nedenfor
+Pages	Sider
+Every button is listened to: tap a tab to leave	Alle knapper lyttes til: tryk på en fane for at gå videre
+Stick round	Stick rundt
+L3 click	L3-klik
+handheld only	kun på konsollen
+The system's keys (not waited for)	Systemets knapper (ventes ikke på)
+seen	set
+Home closes this app, power sleeps, volume changes the level.	Hjem lukker appen, tænd/sluk går i dvale, lydstyrke ændrer niveauet.
+{0} of {1} squares	{0} af {1} felter
+{0} covered	{0} dækket
+{0} reports/s	{0} målinger/s
+jitter {0} px	rystelse {0} px
+hold still for jitter	hold stille for rystelse
+{0} / {1} fingers	{0} / {1} fingre
+Draw on the lower screen	Tegn på den nederste skærm
+Square test	Felttest
+Paint every square	Mal alle felterne
+Slide a finger over the whole screen	Før en finger over hele skærmen
+Draw here with one finger or more	Tegn her med en eller flere fingre
+Squares	Felter
+Side by side: the two bars should stay in line	Side om side: de to bjælker skal flugte
+Over the hinge: no jump or pause in the gap	Over hængslet: intet hop eller stop i mellemrummet
+X: other sweep   A, B or a tap: stop	X: anden gennemgang   A, B eller et tryk: stop
+{0} on the lower screen	{0} på den nederste skærm
+Look for pixels that stay dark or lit, and for bands in the ramps.	Kig efter pixels, der forbliver mørke eller tændte, og efter striber i forløbene.
+Screen	Skærm
+Sync	Synk
+Sync test	Synktest
+across the hinge	hen over hængslet
+Show on	Vis på
+Sweep	Sweep
+Your recording	Din optagelse
+1 kHz tone	1 kHz-tone
+Play a tone below	Afspil en tone nedenfor
+Each side alone, then a sweep	Hver side for sig, så en sweep
+Microphone	Mikrofon
+silence	stilhed
+loudest {0} dB	højest {0} dB
+off	fra
+Speak or blow while it listens	Tal eller pust, mens den lytter
+Recording...	Optager …
+No recording yet	Ingen optagelse endnu
+Play	Afspil
+Recording: speak now	Optager: tal nu
+Listening: speak, clap or blow	Lytter: tal, klap eller pust
+Playing: listen to each side	Afspiller: lyt til hver side
+Nothing is opened until you play or listen	Intet åbnes, før du afspiller eller lytter
+Sound is free again	Lyden er fri igen
+{0}% strength	{0} % styrke
+Tap a pattern below to feel it	Tryk på et mønster nedenfor for at mærke det
+Rumble {0}%	Vibration {0} %
+Felt through the motor at this strength, apart from the Menu haptics setting	Mærkes gennem motoren med denne styrke, uafhængigt af indstillingen for menuhaptik
+No motor on this computer: the pattern is drawn, not felt	Ingen motor på denne computer: mønsteret tegnes, men mærkes ikke
+Held rumble, as games use it	Vedvarende vibration, som spil bruger den
+Not on this computer	Ikke på denne computer
+No power supplies under {0}	Ingen strømforsyninger under {0}
+No battery among the power supplies	Intet batteri blandt strømforsyningerne
+Not reported	Ikke oplyst
+Chart above	Diagram ovenfor
+Power supplies	Strømforsyninger
+connected	tilsluttet
+not connected	ikke tilsluttet
+Lid	Låg
+{0} problem	{0} problem
+{0} problems	{0} problemer
+{0} of {1} work	{0} af {1} virker
+Change	Skift
+Save report	Gem rapport
+saved	gemt
+Buttons	Knapper
+Screens	Skærme
+Sound	Lyd
+Rumble	Vibration
+Report	Rapport
+Buttons & stick	Knapper og stick
+Sound & microphone	Lyd og mikrofon
+Battery & lid	Batteri og låg
+Black	Sort
+Grey 50%	Grå 50 %
+Grey steps	Grå trin
+Smooth ramp	Jævnt forløb
+Colour ramps	Farveforløb
+Checker 1 pixel	Tern 1 pixel
+Checker 16	Tern 16
+Top	Øverst
+Bottom	Nederst
+Record 3 s	Optag 3 s
+Play back	Afspil
+Listen	Lyt
+then play back	og afspil så
+louder	højere
+live meter	live-måler
+Not checked	Ikke kontrolleret
+Works	Virker
+Problem	Problem
+Up	Op
+Down	Ned
+Stick	Stick
+Position	Position
+Reach	Rækkevidde
+Roundness error	Rundhedsfejl
+Rests off centre	Hviler uden for midten
+Buttons from	Knapper fra
+Power button	Tænd/sluk
+Volume +	Lydstyrke +
+Volume -	Lydstyrke -
+Current	Strøm
+Power	Effekt
+Temperature	Temperatur
+Charge	Opladning
+Handled by the system	Styres af systemet
+Closing it puts the handheld to sleep	Når det lukkes, går konsollen i dvale
+Not readable	Kan ikke læses
+Closed	Lukket
+Open	Åben
+Unfavourite	Fjern favorit
+Mains	Lysnet
+Wireless	Trådløs
+Discharging	Aflader
+Not charging	Oplader ikke
+Full	Fuld
+Unknown	Ukendt
+{0} of {1} ticked	{0} af {1} afkrydset
+stick reach {0}	stickens rækkevidde {0}
+{0} of {1} patterns shown	{0} af {1} mønstre vist
+left	venstre
+right	højre
+sweep	sweep
+Nothing played yet	Intet afspillet endnu
+Played {0}	Afspillet: {0}
+Not listened to yet	Ikke lyttet endnu
+Loudest {0} dB	Højest {0} dB
+heard sound	hørte lyd
+nearly silent	næsten stille
+{0} played	{0} afspillet
+No microphone	Ingen mikrofon
+Battery found, no charge reading	Batteri fundet, ingen opladningsværdi
+Closing it puts the handheld to sleep; the system handles it	Når det lukkes, går håndholdte i dvale; systemet tager sig af det
+Draw on either screen	Tegn på en af skærmene
+Every square on the top screen responds	Alle felter på den øverste skærm reagerer
+Headphones plugged in: the sound goes to them	Hovedtelefoner sat i: lyden går til dem
+Headphones: not plugged in	Hovedtelefoner: ikke sat i
+Headphones: the jack cannot be read	Hovedtelefoner: stikket kan ikke aflæses
+Hear nothing? Turn the volume up with Volume +.	Intet hørt? Skru op med Lydstyrke +.
+Listening stopped after 30 s	Lytningen stoppede efter 30 s
+Lower screen done	Nederste skærm færdig
+No jack switch found	Ingen stikkontakt fundet
+Not tested here	Testes ikke her
+Not tried yet	Ikke prøvet endnu
+Now the lower screen	Nu den nederste skærm
+Now the top screen	Nu den øverste skærm
+Open the Battery page	Åbn siden Batteri
+Paint every square here too	Mal også alle felterne her
+Plug headphones in once	Sæt hovedtelefoner i én gang
+Plugged in and out	Sat i og taget ud
+Press again	Tryk igen
+R3 click	R3-klik
+Right stick round	Højre stick rundt
+Saved to {0}	Gemt i {0}
+Seen plugged in, not out yet	Set sat i, endnu ikke taget ud
+This screen is a touchscreen as well	Denne skærm er også en touchskærm
+Top screen done	Øverste skærm færdig
+Top screen: {0} covered	Øverste skærm: {0} dækket
+both	begge
+clears every result	sletter alle resultater
+right stick reach {0}	højre sticks rækkevidde {0}
+top {0} of {1}	øverst {0} af {1}
+{0}% charged	{0}% opladet

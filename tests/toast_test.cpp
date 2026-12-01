@@ -5,8 +5,11 @@
 
 namespace {
 int failures = 0;
+
 void check(bool ok, const char* what) {
-    if (ok) return;
+    if (ok) {
+        return;
+    }
     std::printf("FAIL: %s\n", what);
     failures++;
 }
@@ -40,16 +43,22 @@ int main() {
     stack.post("Third", Severity::Success, 1600);
     stack.post("Fourth", Severity::Warning, 1700);
     int staying = 0;
-    for (const auto& c : stack.cards) staying += !c.left;
+    for (const auto& c : stack.cards) {
+        staying += !c.left;
+    }
     check(staying == 3, "three at most");
     // Layout: each under the one above, with the gap.
-    for (auto& c : stack.cards) c.height = 52;
+    for (auto& c : stack.cards) {
+        c.height = 52;
+    }
     stack.layout(12);
     check(stack.cards[0].target_y == 12 && stack.cards[1].target_y == 12 + 52 + toast::gap, "stacked slots");
     // The spring starts above the screen, overshoots a little, and settles.
     check(toast::enter_offset(0) == 1, "starts above");
     bool overshoot = false;
-    for (uint32_t t = 0; t < toast::enter_ms; t += 5) overshoot |= toast::enter_offset(t) < -0.02;
+    for (uint32_t t = 0; t < toast::enter_ms; t += 5) {
+        overshoot |= toast::enter_offset(t) < -0.02;
+    }
     check(overshoot, "overshoots");
     check(std::abs(toast::enter_offset(toast::enter_ms - 20)) < 0.02, "settled before it ends");
     check(toast::leave_progress(0) == 0 && toast::leave_progress(toast::leave_ms) == 1, "leaving runs 0..1");
@@ -81,9 +90,13 @@ int main() {
     glide.cards[0].height = 52;
     glide.layout(12);
     glide.cards[0].target_y = 80;
-    for (int i = 0; i < 60; i++) glide.glide(16);
+    for (int i = 0; i < 60; i++) {
+        glide.glide(16);
+    }
     check(glide.cards[0].shown_y == 80, "glide lands");
-    if (failures) return 1;
+    if (failures) {
+        return 1;
+    }
     std::printf("toast: ok\n");
     return 0;
 }

@@ -131,6 +131,72 @@ applies at start (bridge hooks, DS_LID_PULSE, microphone, emu.* options from con
 start, save handling (the SDL engine's .sav path vs `--save`). Next round: dump both machines' state at frame 0
 (DS_FRAME_HASH per region) and diff, then make the child take the exact options the engine resolved.
 
+## Phase 3, round 2 (2026-11-30): the frame-0 difference found
+
+The shown console and its copy on the other handheld differed from frame 0 because they did not cut their frames at
+the same place. RG DS launches DSCore with `DS_FRAME_EDGE=vblank` (a frame ends where VBlank begins, a refresh less
+input latency), but the core cuts at VBlank only for a frame it draws; the hidden copy draws nothing
+(`--frameskip 1000`), so its frames end at line 0. Each input then landed 70 lines apart in the two copies, on either
+side of the VBlank where games read the keys, and the RAM hashes were taken at different moments. On the Mac the pair
+reproduces it exactly: with `DS_FRAME_EDGE=vblank` all 395 frames differ from frame 0; with the line-0 edge none of
+400. runtime/emulators.py now launches a two-console session with `DS_FRAME_EDGE=line0` (one frame more latency, in a
+session only).
+
+Also fixed in this round (found by comparing the two programs' boot on the Mac):
+- The engine put a Rumble Pak in slot 2 whenever rumble is on (`RGDS_RUMBLE`, 80 on the handhelds); the child never
+  did. The seat now carries `slot2` and the child gets `--slot2 rumble`.
+- `--timing turbo` in the headless child set the fast timing only; the seat now sends the resolved timing.
+- The engine's frameskip may skip a frame the game reads back (`emu.frameskip_capture`); off in a session.
+- The child is given the engine's BIOS and firmware paths, the BIOS ids are compared, and a live Online play
+  toggle can no longer take the radio from a session.
+- Built with one compiler: the shipped engine is GCC 13.3 + PGO, the old `rgds-twin` was clang. A test build of both
+  from one tree: `build/engine-gcc/twin-test/` (scratch driver, not yet in tools/).
+- A session runs native resolution: the Vulkan renderer's 3D differs from the software 3D the hidden copy uses in
+  what a game reads back by display capture.
+- The game is matched by ROM header (game code, header CRC) and size, not by file name.
+- `DS_TWIN_WAITING_FILE`: the engine keeps the file while it looks for the other handheld (Nearby's Join reads it).
+
+With the copies identical on the handhelds (52 checks, frames 0-3060), MKDS still said "An error has occurred" at
+Cut off. Cause: TwinMp's reply window. A CMD sent at game time s reaches the client at s + lead (512 us); the client
+answers when it sees it, and the reply is stamped s + lead + its own delay, so the host judged it against a window
+of 112 + (clienttime + 10) us (~816 us for MKDS) without the lead, and missed every reply (695 of 695 CMDs, "got
+0"). The join uses plain frames, so the lobby formed; the game acted on the missing replies when the group closed.
+`TwinMp::recv_replies` now judges a reply as of `until + kLead` and closes the window once the other console's clock
+has passed that: the exchange behaves as if there were no lead, still decided in game time only. (The earlier
+"11000-frame race" on the Mac had in fact failed its first join and re-joined.) Mac proof after the fix, device
+conditions (Rumble Pak, `--timing fast`, `DS_FRAME_EDGE=line0`, `DS_PACE=display`, the same nickname on both): the
+SDL engines and the hidden copies identical for 11050 frames, both screens in a two-player race. `DS_TWIN_LOG=1`
+prints every message and reply window. Still to see on the handhelds: the JIT pair and a full race; the host now
+waits one lead longer per reply window.
+
+## Phase 3, round 3 (2026-11-30): first race on the handhelds, then latency and leaving
+
+The owner raced MKDS on both handhelds after the reply-window fix. Two problems followed, both fixed on the Mac:
+- **Leaving hung the other handheld.** TwinMp's waits spun on the clock of a console that had died (its destructor
+  never ran). The shared block now has `gone[2]`; a dead child (`child_running()`), a quit, or a clock that stands
+  still for 10 s (`DS_TWIN_PATIENCE_MS`) counts as gone, after which the link answers like an empty radio: the game
+  shows its own communication error and the engine stays responsive. Waits sleep after a spin, and an orphaned child
+  exits by itself.
+- **Input lag.** A session added 3 frames of input delay and one more from the line-0 frame edge. Now both consoles
+  cut every frame at VBlank, drawn or not (`Gpu::set_edge_always`), so the low-latency edge stays on; and
+  `net.input_delay = auto` picks the smallest delay that covers the link (host: 16 pings in the seat exchange,
+  D x 16.7 ms >= 1.5 x p95/2 + 6 ms, 1..4). Mac: delay 1 on loopback; press-to-state 3 frames before, 1 after. The
+  home Wi-Fi (~5 ms mean, 18 ms max) should give 1-2.
+
+## Phase 3, round 4 (2026-12-01): a full race, a crash on quit, the setting removed
+
+The owner raced with Nearby's Play together on the new image: delay 1 (link 4.5 ms p95), hashes matched. Three things:
+- **Quit crashed the guest (launch error 139).** `run()` hooked TwinSession's TwinMp in as the radio's transport;
+  at return `twin` was destroyed first, then `transport_off` (declared earlier, for the LAN path) called `end()` on
+  the freed TwinMp, because the radio was still on. Only the side that quit first, in a session, hit it. A guard
+  right after `twin` now unhooks it first. Mac repro (guest quits mid-race, `pair/early.sh`): 139 before, 0 after.
+- **The per-game Local wireless setting is gone.** Only Nearby's Play or Join starts a session (its one-launch
+  ticket, `session/play-together.ini`); a game's old `wireless=1` is ignored (runtime and the C++ plan). Game options
+  and DS controls show Online play as their own row; the Play together page is the live session's only.
+- **Frame rate sinks during a race:** both handhelds went 59.9 -> 47 fps over a 75 s race with 8-11 ms a frame
+  waiting for the hidden console (it starts at 0.1-1 ms). Not yet looked at: heat (two consoles, the 80 C limit) or
+  the hidden copy's software 3D in busier scenes.
+
 ## Phases
 
 1. **TwinMp in headless:** two headless processes on one machine, linked by TwinMp, run MKDS (or Download Play)

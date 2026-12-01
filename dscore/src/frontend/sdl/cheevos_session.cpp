@@ -18,6 +18,7 @@ namespace {
 // The RG DS bridge's notice (src/platform/emulator_bridge.cpp): kind 0 an
 // unlock, 1 news, 2 a problem. Absent without the bridge.
 using ToastHook = void (*)(int kind, const char* title, const char* detail, int points);
+
 ToastHook toast_hook() {
   static const ToastHook hook = reinterpret_cast<ToastHook>(::dlsym(RTLD_DEFAULT, "rgds_toast"));
   return hook;
@@ -27,7 +28,9 @@ ToastHook toast_hook() {
 
 bool CheevosSession::begin(const Config& cfg) {
   on_ = false;
-  if (!cfg.flag("cheevos.enabled", false)) return false;
+  if (!cfg.flag("cheevos.enabled", false)) {
+    return false;
+  }
   toasts_ = cfg.flag("cheevos.toasts", true);
 
   const std::string helper = cfg.str("cheevos.helper");
@@ -35,7 +38,9 @@ bool CheevosSession::begin(const Config& cfg) {
     cheevos::HelperOptions h;
     h.script = helper;
     h.badges = cfg.str("cheevos.badges");
-    if (h.badges.empty()) h.badges = Config::dir() + "/cheevos-badges";
+    if (h.badges.empty()) {
+      h.badges = Config::dir() + "/cheevos-badges";
+    }
     client_.set_helper(h);
   }
   client_.set_badges_dir(cfg.str("cheevos.badges"));
@@ -57,7 +62,9 @@ bool CheevosSession::begin(const Config& cfg) {
     if (!cheevos::read_token_file(token_file, creds, err)) {
       std::fprintf(stderr, "cheevos: %s\n", err.c_str());
     } else {
-      if (creds.username.empty()) creds.username = cfg.str("cheevos.username");
+      if (creds.username.empty()) {
+        creds.username = cfg.str("cheevos.username");
+      }
       if (creds.username.empty()) {
         std::fprintf(stderr, "cheevos: %s has a token but no username; pass --cheevos-user or set cheevos.username\n",
                      token_file.c_str());
@@ -67,12 +74,14 @@ bool CheevosSession::begin(const Config& cfg) {
       }
     }
   }
-  if (creds.empty() && token_file.empty() && !cheevos::load_credentials(Config::dir(), creds, err) && !err.empty())
+  if (creds.empty() && token_file.empty() && !cheevos::load_credentials(Config::dir(), creds, err) && !err.empty()) {
     std::fprintf(stderr, "cheevos: %s\n", err.c_str());
+  }
   if (creds.empty() && token_file.empty() && cfg.flag("cheevos.use_system_login", true)) {
     std::string from;
-    if (cheevos::import_cfw_credentials(creds, from))
+    if (cheevos::import_cfw_credentials(creds, from)) {
       std::fprintf(stderr, "cheevos: using the sign-in from %s\n", from.c_str());
+    }
   }
   if (creds.empty()) {
     std::fprintf(stderr, "cheevos: not signed in\n");
@@ -86,7 +95,9 @@ bool CheevosSession::begin(const Config& cfg) {
 }
 
 void CheevosSession::identify(NDS& nds, const std::string& name, const std::string& dsi_hash) {
-  if (!on_) return;
+  if (!on_) {
+    return;
+  }
   hash_.clear();
   set_asked_ = false;
   if (!nds.cart) {
@@ -103,27 +114,35 @@ void CheevosSession::identify(NDS& nds, const std::string& name, const std::stri
 
 // The set is asked for when the (asynchronous) sign-in has completed.
 void CheevosSession::catch_up(NDS& nds) {
-  if (set_asked_ || hash_.empty() || client_.state() != cheevos::State::SignedIn) return;
+  if (set_asked_ || hash_.empty() || client_.state() != cheevos::State::SignedIn) {
+    return;
+  }
   set_asked_ = true;
   client_.load_game(nds, hash_);
 }
 
 void CheevosSession::frame(NDS& nds) {
-  if (!on_) return;
+  if (!on_) {
+    return;
+  }
   client_.frame();
   catch_up(nds);
   show();
 }
 
 void CheevosSession::idle(NDS& nds) {
-  if (!on_) return;
+  if (!on_) {
+    return;
+  }
   client_.idle();
   catch_up(nds);
   show();
 }
 
 void CheevosSession::end() {
-  if (!on_) return;
+  if (!on_) {
+    return;
+  }
   show();
   client_.shutdown();
   on_ = false;
@@ -136,12 +155,16 @@ void CheevosSession::show() {
   using Kind = cheevos::Message::Kind;
   for (const cheevos::Message& m : client_.take_messages()) {
     std::fprintf(stderr, "cheevos: %s%s%s\n", m.text.c_str(), m.detail.empty() ? "" : " -- ", m.detail.c_str());
-    if (!toasts_ || !toast_hook()) continue;
+    if (!toasts_ || !toast_hook()) {
+      continue;
+    }
     // The notice's header already says RetroAchievements.
     std::string title = m.text;
     if (title.rfind("RetroAchievements ", 0) == 0) {
       title.erase(0, std::strlen("RetroAchievements "));
-      if (!title.empty() && title[0] >= 'a' && title[0] <= 'z') title[0] = static_cast<char>(title[0] - 'a' + 'A');
+      if (!title.empty() && title[0] >= 'a' && title[0] <= 'z') {
+        title[0] = static_cast<char>(title[0] - 'a' + 'A');
+      }
     }
     if (m.kind == Kind::Unlock) {
       toast_hook()(0, m.text.c_str(), "", static_cast<int>(m.points));
@@ -153,10 +176,14 @@ void CheevosSession::show() {
       std::snprintf(line, sizeof line, "%u of %u achievements", s.unlocked, s.total);
       toast_hook()(1, line, "", 0);
     } else if (m.text == "RetroAchievements offline") {
-      if (!offline_shown_) toast_hook()(2, title.c_str(), "Unlocks are sent when it is back", 0);
+      if (!offline_shown_) {
+        toast_hook()(2, title.c_str(), "Unlocks are sent when it is back", 0);
+      }
       offline_shown_ = true;
     } else if (m.text == "RetroAchievements reconnected") {
-      if (offline_shown_) toast_hook()(1, title.c_str(), "", 0);
+      if (offline_shown_) {
+        toast_hook()(1, title.c_str(), "", 0);
+      }
       offline_shown_ = false;
     } else if (m.kind == Kind::Problem && m.text != "No achievements for this ROM") {
       toast_hook()(2, title.c_str(), m.detail.c_str(), 0);

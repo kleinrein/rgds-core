@@ -16,11 +16,15 @@ namespace ds::io {
 class MpTransport {
 public:
   virtual ~MpTransport() = default;
+
   virtual void begin() {}
+
   virtual void end() {}
+
   // Each Wi-Fi timer event, with the radio on: a transport that keeps consoles in step by game time says how far
   // this one has run (TwinMp). Must be cheap.
   virtual void tick() {}
+
   // Regular frames (LOC1-3 slots and beacons).
   virtual int send_packet(const u8* data, int len, u64 timestamp) = 0;
   virtual int recv_packet(u8* data, u64* timestamp) = 0; // > 0: bytes; 0: nothing
@@ -29,6 +33,7 @@ public:
   virtual int send_reply(const u8* data, int len, u64 timestamp, u16 aid) = 0;
   virtual int send_ack(const u8* data, int len, u64 timestamp) = 0;
   virtual int recv_host_packet(u8* data, u64* timestamp) = 0; // < 0: the host is gone
+
   // Non-blocking recv_host_packet; a client uses this to fetch early without
   // stalling on its own timeline.
   virtual int peek_host_packet(u8* data, u64* timestamp) {
@@ -36,6 +41,7 @@ public:
     (void)timestamp;
     return 0;
   }
+
   // Gathers replies of clients in aidmask into 15 x 1024-byte slots; returns
   // the mask of clients that answered.
   virtual u16 recv_replies(u8* data, u64 timestamp, u16 aidmask) = 0;

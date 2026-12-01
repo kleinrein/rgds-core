@@ -23,14 +23,18 @@ namespace ds::gpu {
 class LineWorker {
 public:
   LineWorker() = default;
+
   ~LineWorker() { stop(); }
+
   LineWorker(const LineWorker&) = delete;
   LineWorker& operator=(const LineWorker&) = delete;
 
   // `fn`/`arg` is the job; it runs on the worker for every dispatch().
   // `role`/`name`: the thread's placement (host_cores.h) and name.
   void start(void (*fn)(void*), void* arg, ThreadRole role = ThreadRole::Line, const char* name = "line-worker") {
-    if (thread_.joinable()) return;
+    if (thread_.joinable()) {
+      return;
+    }
     fn_ = fn;
     arg_ = arg;
     role_ = role;
@@ -43,7 +47,9 @@ public:
   }
 
   void stop() {
-    if (!thread_.joinable()) return;
+    if (!thread_.joinable()) {
+      return;
+    }
     quit_.store(true, std::memory_order_relaxed);
     { std::lock_guard<std::mutex> lk(m_); }
     cv_.notify_all();
@@ -51,10 +57,13 @@ public:
   }
 
   bool running() const { return thread_.joinable(); }
+
   bool parked() const { return parked_.load(std::memory_order_relaxed); }
+
   bool done() const {
     return ack_.load(std::memory_order_acquire) == req_.load(std::memory_order_relaxed);
   } // nothing dispatched is still running
+
   // For a stalled-frame watchdog (DS_WATCHDOG).
   void debug_dump(FILE* f) const {
     std::fprintf(f, "  line worker: running %d req %u ack %u parked %d\n", running() ? 1 : 0,
@@ -65,7 +74,9 @@ public:
   // Must be paired with wait() before reading the job's output or dispatching again.
   void dispatch() {
     const u32 n = req_.load(std::memory_order_relaxed) + 1;
-    if (handoff::enabled) disp_ns_.store(handoff::now_ns(), std::memory_order_relaxed);
+    if (handoff::enabled) {
+      disp_ns_.store(handoff::now_ns(), std::memory_order_relaxed);
+    }
     // seq_cst: req_/parked_ form a Dekker pair with the worker's park; weaker
     // ordering lets both sides read stale and wait() spins forever.
     req_.store(n, std::memory_order_seq_cst);
@@ -80,18 +91,27 @@ public:
 
   void wait(int site = 7) {
     const u32 n = req_.load(std::memory_order_relaxed);
-    if (ack_.load(std::memory_order_acquire) == n) return;
-    if (handoff::enabled) handoff::stats().wait_site[kind_][site & 7].fetch_add(1, std::memory_order_relaxed);
+    if (ack_.load(std::memory_order_acquire) == n) {
+      return;
+    }
+    if (handoff::enabled) {
+      handoff::stats().wait_site[kind_][site & 7].fetch_add(1, std::memory_order_relaxed);
+    }
     const u64 t0 = handoff::enabled ? handoff::now_ns() : 0;
     int spins = 4000;
     while (ack_.load(std::memory_order_acquire) != n) {
-      if (--spins > 0) cpu_relax();
-      else std::this_thread::yield();
+      if (--spins > 0) {
+        cpu_relax();
+      } else {
+        std::this_thread::yield();
+      }
     }
     if (handoff::enabled) {
       const u64 t1 = handoff::now_ns(), done = done_ns_.load(std::memory_order_relaxed);
       handoff::stats().wait[kind_].add(t1 - t0);
-      if (done > t0 && done <= t1) handoff::stats().back[kind_].add(t1 - done);
+      if (done > t0 && done <= t1) {
+        handoff::stats().back[kind_].add(t1 - done);
+      }
     }
   }
 
@@ -117,7 +137,9 @@ private:
       bool slept = false;
       u32 r = req_.load(std::memory_order_acquire);
       while (r == last) {
-        if (quit_.load(std::memory_order_relaxed)) return;
+        if (quit_.load(std::memory_order_relaxed)) {
+          return;
+        }
         if (--spins > 0) {
           cpu_relax();
           r = req_.load(std::memory_order_acquire);
@@ -128,13 +150,16 @@ private:
         std::atomic_thread_fence(std::memory_order_seq_cst); // see dispatch()
         // Re-check: catches a dispatch that raced the park and skipped the notify.
         r = req_.load(std::memory_order_seq_cst);
-        if (r == last && !quit_.load(std::memory_order_relaxed))
+        if (r == last && !quit_.load(std::memory_order_relaxed)) {
           cv_.wait(lk, [&] {
             r = req_.load(std::memory_order_acquire);
             return r != last || quit_.load(std::memory_order_relaxed);
           });
+        }
         parked_.store(false, std::memory_order_seq_cst);
-        if (quit_.load(std::memory_order_relaxed)) return;
+        if (quit_.load(std::memory_order_relaxed)) {
+          return;
+        }
         spins = kSpin;
         slept = true;
       }

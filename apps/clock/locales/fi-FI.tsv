@@ -1,0 +1,251 @@
+# UTF-8 source	translation. One entry per line.
+AM	ap.
+PM	ip.
+in less than a minute	alle minuutin päästä
+in {0} days	{0} päivän päästä
+in {0} h {1} min	{0} t {1} min päästä
+in {0} min	{0} min päästä
+Same time as here	Sama aika kuin täällä
+{0} h behind	{0} t jäljessä
+{0} h ahead	{0} t edellä
+Once	Kerran
+Every day	Joka päivä
+Weekdays	Arkipäivisin
+Weekends	Viikonloppuisin
+Tomorrow	Huomenna
+Snoozed for 9 minutes	Torkku 9 minuutiksi
+Eight cities is the most: remove one first	Enintään kahdeksan kaupunkia: poista ensin yksi
+{0} pinned	{0} kiinnitetty
+Turn the dial to set a time	Aseta aika kääntämällä valitsinta
+Pause and reset to set a new time	Keskeytä ja nollaa asettaaksesi uuden ajan
+That is 99 laps: reset to start again	Kierroksia on 99: nollaa aloittaaksesi alusta
+Rings	Soi
+Twelve alarms is the most: delete one first	Enintään kaksitoista hälytystä: poista ensin yksi
+Alarm set	Hälytys asetettu
+rings	soi
+Alarm deleted	Hälytys poistettu
+Clock	Kello
+{day} {month} {year}	{day}. {month} {year}
+Week {0}	Viikko {0}
+Pages	Sivut
+Sun overhead	Aurinko zeniitissä
+N	P
+S	E
+E	I
+W	L
+World clock	Maailmankello
+Pin a city from the list below	Kiinnitä kaupunki alla olevasta luettelosta
+Daylight	Päivä
+Twilight	Hämärä
+Cities	Kaupungit
+Region	Alue
+Pin	Kiinnitä
+Timer	Ajastin
+Ends at	Päättyy klo
+Time's up	Aika loppui
+Ready	Valmis
+Turn the dial below	Käännä alla olevaa valitsinta
+Turn	Käännä
+Min/Sec	Min/s
+Stopwatch	Sekuntikello
+Lap time	Kierrosaika
+Laps land here	Kierrokset näkyvät tässä
+Fastest	Nopein
+Slowest	Hitain
+Alarms	Hälytykset
+New alarm	Uusi hälytys
+Edit alarm	Muokkaa hälytystä
+Next alarm	Seuraava hälytys
+No alarms yet	Ei vielä hälytyksiä
+All alarms are off	Kaikki hälytykset ovat pois päältä
+Snoozed	Torkulla
+Leave it on screen: the handheld cannot wake from sleep yet.	Jätä se näytölle: laite ei vielä herää lepotilasta.
+Alarms ring only while Clock is open.	Hälytykset soivat vain, kun Kello on auki.
+Repeat	Toista
+New	Uusi
+On/off	Päälle/pois
+Alarm	Hälytys
+Snooze	Torkku
++1 minute	+1 minuutti
+Your cities	Kaupunkisi
+Pin a city	Kiinnitä kaupunki
+No alarm set	Ei hälytystä asetettu
+Set one on the Alarms page	Aseta se Hälytykset-sivulla
+Timer ends at	Ajastin päättyy klo
+Timer paused	Ajastin tauolla
+Stopwatch running	Sekuntikello käy
+No cities pinned yet	Ei vielä kiinnitettyjä kaupunkeja
+Pick a region and tap + beside a city	Valitse alue ja napauta + kaupungin vieressä
+Pick a region to pin more cities, up to eight	Valitse alue kiinnittääksesi lisää kaupunkeja, enintään kahdeksan
+Eight cities pinned: tap a check to remove one	Kahdeksan kaupunkia kiinnitetty: poista yksi napauttamalla rastia
+seconds	sekuntia
+minutes	minuuttia
+Running	Käynnissä
+{0} lap	{0} kierros
+{0} laps	{0} kierrosta
+fastest {0}	nopein {0}
+average {0}	keskiarvo {0}
+Add an alarm, then turn the dial to its time	Lisää hälytys ja käännä valitsin sen aikaan
+hours	tuntia
+Minute	Minuutti
+Hour	Tunti
+{0} min	{0} min
+World	Maailma
+Mon	Ma
+Tue	Ti
+Wed	Ke
+Thu	To
+Fri	Pe
+Sat	La
+Sun	Su
+Pinned	Omat
+America	Amerikka
+Oceania	Oseania
+Same time	Sama aika
+Coordinated Universal Time	Koordinoitu yleisaika
+# Countries (zone.tab/iso3166.tab names), from the system locale data
+Afghanistan	Afganistan
+Antarctica	Antarktis
+Antigua & Barbuda	Antigua ja Barbuda
+Argentina	Argentiina
+Austria	Itävalta
+Azerbaijan	Azerbaidžan
+Bahamas	Bahama
+Belarus	Valko-Venäjä
+Belgium	Belgia
+Bosnia & Herzegovina	Bosnia ja Hertsegovina
+Bouvet Island	Bouvet’nsaari
+Brazil	Brasilia
+Britain (UK)	Iso-Britannia
+British Indian Ocean Territory	Chagossaaret
+Cambodia	Kambodža
+Cameroon	Kamerun
+Canada	Kanada
+Cape Verde	Kap Verde
+Caribbean NL	Karibian Alankomaat
+Cayman Islands	Caymansaaret
+Central African Rep.	Keski-Afrikan tasavalta
+Chad	Tšad
+China	Kiina, Manner-
+Christmas Island	Joulusaari
+Cocos (Keeling) Islands	Kookossaaret (Keelingsaaret)
+Colombia	Kolumbia
+Comoros	Komorit
+Congo (Dem. Rep.)	Kongon demokraattinen tasavalta
+Congo (Rep.)	Kongon tasavalta
+Cook Islands	Cookinsaaret
+Croatia	Kroatia
+Cuba	Kuuba
+Cyprus	Kypros
+Czech Republic	Tšekki
+Denmark	Tanska
+Dominican Republic	Dominikaaninen tasavalta
+East Timor	Itä-Timor
+Egypt	Egypti
+Equatorial Guinea	Päiväntasaajan Guinea
+Estonia	Viro
+Eswatini (Swaziland)	Eswatini
+Ethiopia	Etiopia
+Falkland Islands	Falklandinsaaret
+Faroe Islands	Färsaaret
+Fiji	Fidži
+Finland	Suomi
+France	Ranska
+French Guiana	Ranskan Guayana
+French Polynesia	Ranskan Polynesia
+French S. Terr.	Ranskan eteläiset ja antarktiset alueet
+Germany	Saksa
+Greece	Kreikka
+Greenland	Grönlanti
+Heard Island & McDonald Islands	Heard ja McDonaldinsaaret
+Hong Kong	Hongkong
+Hungary	Unkari
+Iceland	Islanti
+India	Intia
+Iraq	Irak
+Ireland	Irlanti
+Isle of Man	Mansaari
+Italy	Italia
+Jamaica	Jamaika
+Japan	Japani
+Jordan	Jordania
+Kazakhstan	Kazakstan
+Kenya	Kenia
+Korea (North)	Pohjois-Korea
+Korea (South)	Etelä-Korea
+Kyrgyzstan	Kirgisia
+Lebanon	Libanon
+Lithuania	Liettua
+Luxembourg	Luxemburg
+Macau	Macao
+Madagascar	Madagaskar
+Malaysia	Malesia
+Maldives	Malediivit
+Marshall Islands	Marshallinsaaret
+Mexico	Meksiko
+Micronesia	Mikronesia
+Morocco	Marokko
+Mozambique	Mosambik
+Netherlands	Alankomaat
+New Caledonia	Uusi-Kaledonia
+New Zealand	Uusi-Seelanti
+Norfolk Island	Norfolkinsaari
+North Macedonia	Pohjois-Makedonia
+Northern Mariana Islands	Pohjois-Mariaanit
+Norway	Norja
+Palestine	Palestiinalaisalue
+Papua New Guinea	Papua-Uusi-Guinea
+Philippines	Filippiinit
+Poland	Puola
+Portugal	Portugali
+Russia	Venäjä
+Rwanda	Ruanda
+Samoa (American)	Amerikan Samoa
+Samoa (western)	Samoa
+Sao Tome & Principe	São Tomé ja Príncipe
+Saudi Arabia	Saudi-Arabia
+Seychelles	Seychellit
+Solomon Islands	Salomonsaaret
+South Africa	Etelä-Afrikka
+South Georgia & the South Sandwich Islands	Etelä-Georgia ja Eteläiset Sandwichinsaaret
+South Korea	Etelä-Korea
+South Sudan	Etelä-Sudan
+Spain	Espanja
+St Barthelemy	Saint-Barthélemy
+St Helena	Saint Helena
+St Kitts & Nevis	Saint Kitts ja Nevis
+St Lucia	Saint Lucia
+St Maarten (Dutch)	Sint Maarten
+St Martin (French)	Saint-Martin
+St Pierre & Miquelon	Saint-Pierre ja Miquelon
+St Vincent	Saint Vincent ja Grenadiinit
+Svalbard & Jan Mayen	Huippuvuoret ja Jan Mayen
+Sweden	Ruotsi
+Switzerland	Sveitsi
+Syria	Syyria
+Tajikistan	Tadžikistan
+Tanzania	Tansania
+Thailand	Thaimaa
+Trinidad & Tobago	Trinidad ja Tobago
+Turkey	Turkki
+Turks & Caicos Is	Turks- ja Caicossaaret
+US minor outlying islands	Yhdysvaltain erillissaaret
+Ukraine	Ukraina
+United Arab Emirates	Arabiemiirikunnat
+United Kingdom	Iso-Britannia
+United States	Yhdysvallat
+Vatican City	Vatikaani
+Virgin Islands (UK)	Brittiläiset Neitsytsaaret
+Virgin Islands (US)	Yhdysvaltain Neitsytsaaret
+Wallis & Futuna	Wallis ja Futuna
+Western Sahara	Länsi-Sahara
+Yemen	Jemen
+Zambia	Sambia
+Åland Islands	Ahvenanmaa
+AM/PM	ap./ip.
+Laps	Kierrokset
+Missed alarm {0}	Väliin jäänyt herätys {0}
+Nightstand	Yöpöytä
+Tap to light up	Napauta valaistaksesi
+Timer ended at {0}	Ajastin päättyi klo {0}
+{month} {day}, {year}	{month} {day}, {year}

@@ -16,6 +16,7 @@ namespace {
 constexpr u64 IRQ_INTERVAL = 2234248;
 constexpr u64 SCANLINE_TIME = 3173;
 constexpr u64 TRANSFER_START = IRQ_INTERVAL - SCANLINE_TIME * 480;
+
 u16 get16(const u8* p) {
   u16 v;
   std::memcpy(&v, p, 2);
@@ -44,9 +45,13 @@ void DsiCamera::reset() {
 namespace {
 // BT.601, full range, as the sensor's YUV output is read back by the games.
 u32 yuyv_pair(const u8* a, const u8* b) {
-  const auto y = [](const u8* p) { return static_cast<u32>((77 * p[0] + 150 * p[1] + 29 * p[2] + 128) >> 8); };
+  const auto y = [](const u8* p) {
+    return static_cast<u32>((77 * p[0] + 150 * p[1] + 29 * p[2] + 128) >> 8);
+  };
   const int r = (a[0] + b[0]) / 2, g = (a[1] + b[1]) / 2, bl = (a[2] + b[2]) / 2;
-  const auto c8 = [](int v) { return static_cast<u32>(v < 0 ? 0 : v > 255 ? 255 : v); };
+  const auto c8 = [](int v) {
+    return static_cast<u32>(v < 0 ? 0 : v > 255 ? 255 : v);
+  };
   const u32 u = c8(128 + ((-43 * r - 85 * g + 128 * bl) >> 8)), v = c8(128 + ((128 * r - 107 * g - 21 * bl) >> 8));
   return y(a) | u << 8 | y(b) << 16 | v << 24;
 }
@@ -55,18 +60,20 @@ u32 yuyv_pair(const u8* a, const u8* b) {
 void DsiCamera::colour_bars(u32* yuyv) {
   static const u8 bars[7][3] = {{191, 191, 191}, {191, 191, 0}, {0, 191, 191}, {0, 191, 0},
                                 {191, 0, 191},   {191, 0, 0},   {0, 0, 191}};
-  for (int y = 0; y < H; ++y)
+  for (int y = 0; y < H; ++y) {
     for (int x = 0; x < W; x += 2) {
       u8 px[2][3];
       for (int i = 0; i < 2; ++i) {
-        if (y < H * 3 / 4) std::copy(bars[(x + i) * 7 / W], bars[(x + i) * 7 / W] + 3, px[i]);
-        else {
+        if (y < H * 3 / 4) {
+          std::copy(bars[(x + i) * 7 / W], bars[(x + i) * 7 / W] + 3, px[i]);
+        } else {
           const u8 g = static_cast<u8>((x + i) * 255 / (W - 1));
           px[i][0] = px[i][1] = px[i][2] = g;
         } // a ramp, black to white
       }
       yuyv[y * (W / 2) + x / 2] = yuyv_pair(px[0], px[1]);
     }
+  }
 }
 
 void DsiCamera::frame_from_rgb(const u8* rgb, int w, int h, u32* yuyv) {
@@ -76,10 +83,17 @@ void DsiCamera::frame_from_rgb(const u8* rgb, int w, int h, u32* yuyv) {
   }
   // Fill 4:3 from the middle of the picture: the wider side loses its edges.
   int cw = w, ch = h;
-  if (static_cast<s64>(w) * H > static_cast<s64>(h) * W) cw = static_cast<int>(static_cast<s64>(h) * W / H);
-  else ch = static_cast<int>(static_cast<s64>(w) * H / W);
-  if (cw < 1) cw = 1;
-  if (ch < 1) ch = 1;
+  if (static_cast<s64>(w) * H > static_cast<s64>(h) * W) {
+    cw = static_cast<int>(static_cast<s64>(h) * W / H);
+  } else {
+    ch = static_cast<int>(static_cast<s64>(w) * H / W);
+  }
+  if (cw < 1) {
+    cw = 1;
+  }
+  if (ch < 1) {
+    ch = 1;
+  }
   const int x0 = (w - cw) / 2, y0 = (h - ch) / 2;
   for (int y = 0; y < H; ++y) {
     const u8* row = rgb + static_cast<size_t>(y0 + static_cast<s64>(y) * ch / H) * w * 3;
@@ -104,8 +118,12 @@ void DsiCamModule::set_image(const u32* yuyv) {
 }
 
 bool DsiCamera::activated() const {
-  if (standby_cnt_ & (1u << 14)) return false; // standby
-  if (!(misc_cnt_ & (1u << 9))) return false;  // data transfer not enabled
+  if (standby_cnt_ & (1u << 14)) {
+    return false; // standby
+  }
+  if (!(misc_cnt_ & (1u << 9))) {
+    return false; // data transfer not enabled
+  }
   return true;
 }
 
@@ -129,14 +147,21 @@ void DsiCamera::start_transfer() {
 
 int DsiCamera::transfer_scanline(u32* buffer, int maxlen, int& nlines) {
   nlines = 0;
-  if (transfer_y_ >= frame_height_ || internal_y_ >= 480) return 0;
-  if (frame_width_ > 640 || frame_height_ > 480 || frame_width_ < 2 || frame_height_ < 2 || (frame_width_ & 1))
+  if (transfer_y_ >= frame_height_ || internal_y_ >= 480) {
     return 0;
+  }
+  if (frame_width_ > 640 || frame_height_ > 480 || frame_width_ < 2 || frame_height_ < 2 || (frame_width_ & 1)) {
+    return 0;
+  }
   const int retlen = frame_width_ >> 1;
   int sy = internal_y_;
-  if (frame_read_mode_ & 2) sy = 479 - sy;
+  if (frame_read_mode_ & 2) {
+    sy = 479 - sy;
+  }
   if (frame_read_mode_ & 1) {
-    for (int dx = 0; dx < retlen && dx < maxlen; ++dx) buffer[dx] = frame_[sy * 320 + (dx * 640) / frame_width_];
+    for (int dx = 0; dx < retlen && dx < maxlen; ++dx) {
+      buffer[dx] = frame_[sy * 320 + (dx * 640) / frame_width_];
+    }
   } else {
     for (int dx = 0; dx < retlen && dx < maxlen; ++dx) {
       const u32 val = frame_[sy * 320 + 319 - (dx * 640) / frame_width_];
@@ -153,7 +178,9 @@ int DsiCamera::transfer_scanline(u32* buffer, int maxlen, int& nlines) {
 }
 
 u8 DsiCamera::read(bool last) {
-  if (reset_held_) return 0xFF;
+  if (reset_held_) {
+    return 0xFF;
+  }
   u8 ret;
   if (data_pos_ & 1) {
     ret = static_cast<u8>(reg_data_);
@@ -167,10 +194,15 @@ u8 DsiCamera::read(bool last) {
 }
 
 void DsiCamera::write(u8 val, bool last) {
-  if (reset_held_) return;
+  if (reset_held_) {
+    return;
+  }
   if (data_pos_ < 2) {
-    if (data_pos_ == 0) reg_addr_ = static_cast<u32>(val) << 8;
-    else reg_addr_ |= val;
+    if (data_pos_ == 0) {
+      reg_addr_ = static_cast<u32>(val) << 8;
+    } else {
+      reg_addr_ |= val;
+    }
   } else if (data_pos_ & 1) {
     reg_data_ |= val;
     i2c_write_reg(static_cast<u16>(reg_addr_), reg_data_);
@@ -183,14 +215,22 @@ void DsiCamera::write(u8 val, bool last) {
 
 u16 DsiCamera::i2c_read_reg(u16 addr) const {
   switch (addr) {
-  case 0x0000: return 0x2280; // chip ID
-  case 0x0010: return pll_div_;
-  case 0x0012: return pll_pdiv_;
-  case 0x0014: return pll_cnt_;
-  case 0x0016: return clocks_cnt_;
-  case 0x0018: return standby_cnt_;
-  case 0x001A: return misc_cnt_;
-  case 0x098C: return mcu_addr_;
+  case 0x0000:
+    return 0x2280; // chip ID
+  case 0x0010:
+    return pll_div_;
+  case 0x0012:
+    return pll_pdiv_;
+  case 0x0014:
+    return pll_cnt_;
+  case 0x0016:
+    return clocks_cnt_;
+  case 0x0018:
+    return standby_cnt_;
+  case 0x001A:
+    return misc_cnt_;
+  case 0x098C:
+    return mcu_addr_;
   case 0x0990:
   case 0x0992:
   case 0x0994:
@@ -201,31 +241,45 @@ u16 DsiCamera::i2c_read_reg(u16 addr) const {
   case 0x099E: {
     const u16 base = static_cast<u16>((mcu_addr_ & 0x7FFF) + (addr - 0x0990));
     u16 ret = mcu_[base & 0x7FFF];
-    if (!(mcu_addr_ & 0x8000)) ret |= static_cast<u16>(mcu_[(base + 1) & 0x7FFF] << 8);
+    if (!(mcu_addr_ & 0x8000)) {
+      ret |= static_cast<u16>(mcu_[(base + 1) & 0x7FFF] << 8);
+    }
     return ret;
   }
-  case 0x301A: return static_cast<u16>(((~standby_cnt_) & 0x4000) >> 12);
-  default: return 0;
+  case 0x301A:
+    return static_cast<u16>(((~standby_cnt_) & 0x4000) >> 12);
+  default:
+    return 0;
   }
 }
 
 void DsiCamera::i2c_write_reg(u16 addr, u16 val) {
   switch (addr) {
-  case 0x0010: pll_div_ = val & 0x3FFF; return;
-  case 0x0012: pll_pdiv_ = val & 0xBFFF; return;
+  case 0x0010:
+    pll_div_ = val & 0x3FFF;
+    return;
+  case 0x0012:
+    pll_pdiv_ = val & 0xBFFF;
+    return;
   case 0x0014:
     val &= 0x7FFF;
     val |= static_cast<u16>((val & 0x0002) << 14);
     pll_cnt_ = val;
     return;
-  case 0x0016: clocks_cnt_ = val; return;
+  case 0x0016:
+    clocks_cnt_ = val;
+    return;
   case 0x0018:
     val &= 0x003F;
     val |= static_cast<u16>((val & 0x0001) << 14);
     standby_cnt_ = val;
     return;
-  case 0x001A: misc_cnt_ = val & 0x0B7B; return;
-  case 0x098C: mcu_addr_ = val; return;
+  case 0x001A:
+    misc_cnt_ = val & 0x0B7B;
+    return;
+  case 0x098C:
+    mcu_addr_ = val;
+    return;
   case 0x0990:
   case 0x0992:
   case 0x0994:
@@ -236,10 +290,13 @@ void DsiCamera::i2c_write_reg(u16 addr, u16 val) {
   case 0x099E: {
     const u16 base = static_cast<u16>((mcu_addr_ & 0x7FFF) + (addr - 0x0990));
     mcu_write(base, static_cast<u8>(val));
-    if (!(mcu_addr_ & 0x8000)) mcu_write(static_cast<u16>(base + 1), static_cast<u8>(val >> 8));
+    if (!(mcu_addr_ & 0x8000)) {
+      mcu_write(static_cast<u16>(base + 1), static_cast<u8>(val >> 8));
+    }
     return;
   }
-  default: return;
+  default:
+    return;
   }
 }
 
@@ -247,11 +304,16 @@ void DsiCamera::mcu_write(u16 addr, u8 val) {
   addr &= 0x7FFF;
   if (addr == 0x2103) { // SEQ_CMD
     mcu_[addr] = 0;
-    if (val == 2) mcu_[0x2104] = 7;      // capture
-    else if (val == 1) mcu_[0x2104] = 3; // preview
+    if (val == 2) {
+      mcu_[0x2104] = 7; // capture
+    } else if (val == 1) {
+      mcu_[0x2104] = 3; // preview
+    }
     return;
   }
-  if (addr == 0x2104) return; // SEQ_STATE, read-only
+  if (addr == 0x2104) {
+    return; // SEQ_STATE, read-only
+  }
   mcu_[addr] = val;
 }
 
@@ -259,8 +321,11 @@ template <class S> void DsiCamera::sync_state(S& s) {
   s.fields(reset_held_, data_pos_, reg_addr_, reg_data_, pll_div_, pll_pdiv_, pll_cnt_, clocks_cnt_, standby_cnt_,
            misc_cnt_, mcu_addr_, mcu_, frame_width_, frame_height_, frame_read_mode_, frame_format_, internal_y_,
            transfer_y_);
-  if constexpr (S::reading) internal_y_ = std::clamp(internal_y_, 0, 480); // a source row (frame_ is 480 rows)
+  if constexpr (S::reading) {
+    internal_y_ = std::clamp(internal_y_, 0, 480); // a source row (frame_ is 480 rows)
+  }
 }
+
 template void DsiCamera::sync_state<state::Writer>(state::Writer&);
 template void DsiCamera::sync_state<state::Reader>(state::Reader&);
 
@@ -281,18 +346,29 @@ void DsiCamModule::reset() {
 }
 
 DsiCamera* DsiCamModule::active_camera() {
-  if (cam_[0].activated()) return &cam_[0];
-  if (cam_[1].activated()) return &cam_[1];
+  if (cam_[0].activated()) {
+    return &cam_[0];
+  }
+  if (cam_[1].activated()) {
+    return &cam_[1];
+  }
   return nullptr;
 }
 
-void DsiCamModule::irq_event(NDS& nds, u32) { nds.io.cam.irq(); }
-void DsiCamModule::transfer_event(NDS& nds, u32 line) { nds.io.cam.transfer_scanline(line); }
+void DsiCamModule::irq_event(NDS& nds, u32) {
+  nds.io.cam.irq();
+}
+
+void DsiCamModule::transfer_event(NDS& nds, u32 line) {
+  nds.io.cam.transfer_scanline(line);
+}
 
 void DsiCamModule::irq() {
   if (DsiCamera* cam = active_camera()) {
     cam->start_transfer();
-    if (cnt_ & (1u << 11)) nds_.io.request_irq(Cpu::ARM9, IRQ_DSI_CAMERA);
+    if (cnt_ & (1u << 11)) {
+      nds_.io.request_irq(Cpu::ARM9, IRQ_DSI_CAMERA);
+    }
     cur_cam_ = cam;
     nds_.sched.schedule(EventId::CamTransfer, nds_.sched.event_base7() + TRANSFER_START * 2, transfer_event, 0);
   }
@@ -306,7 +382,9 @@ void DsiCamModule::transfer_scanline(u32 line) {
     return;
   }
   if (line == 0) {
-    if (!(cnt_ & (1u << 15))) return;
+    if (!(cnt_ & (1u << 15))) {
+      return;
+    }
     buffer_num_lines_ = 0;
     transferring_ = true;
   }
@@ -323,25 +401,35 @@ void DsiCamModule::transfer_scanline(u32 line) {
   if (cnt_ & (1u << 14)) { // crop
     const int ystart = (crop_start_ >> 16) & 0x1FF, yend = (crop_end_ >> 16) & 0x1FF;
     if (static_cast<int>(line) < ystart || static_cast<int>(line) > yend) {
-      if (static_cast<int>(line) == yend + 1) line_last = true;
+      if (static_cast<int>(line) == yend + 1) {
+        line_last = true;
+      }
       skip = true;
     } else {
       const int xstart = (crop_start_ >> 1) & 0x1FF, xend = (crop_end_ >> 1) & 0x1FF;
       copystart = xstart;
       copylen = xend + 1 - xstart;
-      if (copystart + copylen > datalen) copylen = datalen - copystart;
-      if (copylen < 0) copylen = 0;
+      if (copystart + copylen > datalen) {
+        copylen = datalen - copystart;
+      }
+      if (copylen < 0) {
+        copylen = 0;
+      }
     }
   }
   if (!skip) {
-    if (copylen > maxlen) copylen = maxlen;
+    if (copylen > maxlen) {
+      copylen = maxlen;
+    }
     if (cnt_ & (1u << 13)) { // convert to RGB
       for (int i = 0; i < copylen; ++i) {
         const u32 val = tmp[copystart + i];
         int y1 = val & 0xFF, u = (val >> 8) & 0xFF, y2 = (val >> 16) & 0xFF, v = (val >> 24) & 0xFF;
         u -= 128;
         v -= 128;
-        auto chan = [](int c) { return std::clamp(c, 0, 255); };
+        auto chan = [](int c) {
+          return std::clamp(c, 0, 255);
+        };
         const int r1 = chan(y1 + ((v * 91881) >> 16)), g1 = chan(y1 - ((v * 46793) >> 16) - ((u * 22544) >> 16)),
                   b1 = chan(y1 + ((u * 116129) >> 16));
         const int r2 = chan(y2 + ((v * 91881) >> 16)), g2 = chan(y2 - ((v * 46793) >> 16) - ((u * 22544) >> 16)),
@@ -354,12 +442,16 @@ void DsiCamModule::transfer_scanline(u32 line) {
       std::memcpy(dst, &tmp[copystart], static_cast<size_t>(copylen) * sizeof(u32));
     }
     b.write_pos += static_cast<u32>(copylen);
-    if (b.write_pos > 512) b.write_pos = 512;
+    if (b.write_pos > 512) {
+      b.write_pos = 512;
+    }
     const u32 numscan = cnt_ & 0x000F;
     if (buffer_num_lines_ >= numscan) {
       buffer_num_lines_ = 0;
       swap_pixel_buffers();
-    } else ++buffer_num_lines_;
+    } else {
+      ++buffer_num_lines_;
+    }
   }
   const bool done = cur_cam_ ? cur_cam_->transfer_done() : true;
   if ((done || line_last) && buffer_num_lines_ > 0) {
@@ -387,13 +479,18 @@ void DsiCamModule::swap_pixel_buffers() {
   }
 }
 
-u8 DsiCamModule::read8(u32) { return 0; }
+u8 DsiCamModule::read8(u32) {
+  return 0;
+}
 
 u16 DsiCamModule::read16(u32 addr) {
   switch (addr) {
-  case 0x04004200: return static_cast<u16>(module_cnt_ | (1u << 7));
-  case 0x04004202: return static_cast<u16>(cnt_ | (transferring_ ? (1u << 15) : 0));
-  default: return 0;
+  case 0x04004200:
+    return static_cast<u16>(module_cnt_ | (1u << 7));
+  case 0x04004202:
+    return static_cast<u16>(cnt_ | (transferring_ ? (1u << 15) : 0));
+  default:
+    return 0;
   }
 }
 
@@ -401,13 +498,20 @@ u32 DsiCamModule::read32(u32 addr) {
   switch (addr) {
   case 0x04004204: {
     PixelBuffer& b = buf_[cur_buf_ ^ 1];
-    if (b.read_pos < b.write_pos) return b.data[b.read_pos++];
-    if (b.read_pos > 0) return b.data[b.read_pos - 1];
+    if (b.read_pos < b.write_pos) {
+      return b.data[b.read_pos++];
+    }
+    if (b.read_pos > 0) {
+      return b.data[b.read_pos - 1];
+    }
     return b.data[0];
   }
-  case 0x04004210: return crop_start_;
-  case 0x04004214: return crop_end_;
-  default: return 0;
+  case 0x04004210:
+    return crop_start_;
+  case 0x04004214:
+    return crop_end_;
+  default:
+    return 0;
   }
 }
 
@@ -416,7 +520,9 @@ void DsiCamModule::write8(u32, u8) {}
 void DsiCamModule::write16(u32 addr, u16 val) {
   switch (addr) {
   case 0x04004200: {
-    if (transferring()) return;
+    if (transferring()) {
+      return;
+    }
     const u16 old = module_cnt_;
     module_cnt_ = val;
     // bit 5 holds the cameras in reset
@@ -447,25 +553,39 @@ void DsiCamModule::write16(u32 addr, u16 val) {
     return;
   }
   case 0x04004210:
-    if (!transferring()) crop_start_ = (crop_start_ & 0x01FF0000) | (val & 0x03FE);
+    if (!transferring()) {
+      crop_start_ = (crop_start_ & 0x01FF0000) | (val & 0x03FE);
+    }
     return;
   case 0x04004212:
-    if (!transferring()) crop_start_ = (crop_start_ & 0x03FE) | (static_cast<u32>(val & 0x01FF) << 16);
+    if (!transferring()) {
+      crop_start_ = (crop_start_ & 0x03FE) | (static_cast<u32>(val & 0x01FF) << 16);
+    }
     return;
   case 0x04004214:
-    if (!transferring()) crop_end_ = (crop_end_ & 0x01FF0000) | (val & 0x03FE);
+    if (!transferring()) {
+      crop_end_ = (crop_end_ & 0x01FF0000) | (val & 0x03FE);
+    }
     return;
   case 0x04004216:
-    if (!transferring()) crop_end_ = (crop_end_ & 0x03FE) | (static_cast<u32>(val & 0x01FF) << 16);
+    if (!transferring()) {
+      crop_end_ = (crop_end_ & 0x03FE) | (static_cast<u32>(val & 0x01FF) << 16);
+    }
     return;
-  default: return;
+  default:
+    return;
   }
 }
 
 void DsiCamModule::write32(u32 addr, u32 val) {
-  if (transferring()) return;
-  if (addr == 0x04004210) crop_start_ = val & 0x01FF03FE;
-  else if (addr == 0x04004214) crop_end_ = val & 0x01FF03FE;
+  if (transferring()) {
+    return;
+  }
+  if (addr == 0x04004210) {
+    crop_start_ = val & 0x01FF03FE;
+  } else if (addr == 0x04004214) {
+    crop_end_ = val & 0x01FF03FE;
+  }
 }
 
 template <class S> void DsiCamModule::sync_state(S& s) {
@@ -476,12 +596,17 @@ template <class S> void DsiCamModule::sync_state(S& s) {
   if constexpr (S::reading) {
     cur_buf_ &= 1;
     for (PixelBuffer& b : buf_) {
-      if (b.read_pos > 512) b.read_pos = 512;
-      if (b.write_pos > 512) b.write_pos = 512;
+      if (b.read_pos > 512) {
+        b.read_pos = 512;
+      }
+      if (b.write_pos > 512) {
+        b.write_pos = 512;
+      }
     } // positions in data[512]
     cur_cam_ = active_camera();
   }
 }
+
 template void DsiCamModule::sync_state<state::Writer>(state::Writer&);
 template void DsiCamModule::sync_state<state::Reader>(state::Reader&);
 

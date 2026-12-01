@@ -1,0 +1,112 @@
+# UTF-8 source	translation. One entry per line.
+AM	AM
+PM	PM
+in less than a minute	in less than a minute
+in {0} days	in {0} days
+in {0} h {1} min	in {0} h {1} min
+in {0} min	in {0} min
+Same time as here	Same time as here
+{0} h behind	{0} h behind
+{0} h ahead	{0} h ahead
+Once	Once
+Every day	Every day
+Weekdays	Weekdays
+Weekends	Weekends
+Tomorrow	Tomorrow
+Snoozed for 9 minutes	Snoozed for 9 minutes
+Eight cities is the most: remove one first	Eight cities is the most: remove one first
+{0} pinned	{0} pinned
+Turn the dial to set a time	Turn the dial to set a time
+Pause and reset to set a new time	Pause and reset to set a new time
+That is 99 laps: reset to start again	That is 99 laps: reset to start again
+Rings	Rings
+Twelve alarms is the most: delete one first	Twelve alarms is the most: delete one first
+Alarm set	Alarm set
+rings	rings
+Alarm deleted	Alarm deleted
+Clock	Clock
+{day} {month} {year}	{day} {month} {year}
+Week {0}	Week {0}
+Pages	Pages
+Sun overhead	Sun overhead
+N	N
+S	S
+E	E
+W	W
+World clock	World clock
+Pin a city from the list below	Pin a city from the list below
+Daylight	Daylight
+Twilight	Twilight
+Cities	Cities
+Region	Region
+Pin	Pin
+Timer	Timer
+Ends at	Ends at
+Time's up	Time's up
+Ready	Ready
+Turn the dial below	Turn the dial below
+Turn	Turn
+Min/Sec	Min/Sec
+Stopwatch	Stopwatch
+Lap time	Lap time
+Laps land here	Laps land here
+Fastest	Fastest
+Slowest	Slowest
+Alarms	Alarms
+New alarm	New alarm
+Edit alarm	Edit alarm
+Next alarm	Next alarm
+No alarms yet	No alarms yet
+All alarms are off	All alarms are off
+Snoozed	Snoozed
+Leave it on screen: the handheld cannot wake from sleep yet.	Leave it on screen: the handheld cannot wake from sleep yet.
+Alarms ring only while Clock is open.	Alarms ring only while Clock is open.
+Repeat	Repeat
+New	New
+On/off	On/off
+Alarm	Alarm
+Snooze	Snooze
++1 minute	+1 minute
+Your cities	Your cities
+Pin a city	Pin a city
+No alarm set	No alarm set
+Set one on the Alarms page	Set one on the Alarms page
+Timer ends at	Timer ends at
+Timer paused	Timer paused
+Stopwatch running	Stopwatch running
+No cities pinned yet	No cities pinned yet
+Pick a region and tap + beside a city	Pick a region and tap + beside a city
+Pick a region to pin more cities, up to eight	Pick a region to pin more cities, up to eight
+Eight cities pinned: tap a check to remove one	Eight cities pinned: tap a check to remove one
+seconds	seconds
+minutes	minutes
+Running	Running
+{0} lap	{0} lap
+{0} laps	{0} laps
+fastest {0}	fastest {0}
+average {0}	average {0}
+Add an alarm, then turn the dial to its time	Add an alarm, then turn the dial to its time
+hours	hours
+Minute	Minute
+Hour	Hour
+{0} min	{0} min
+World	World
+Mon	Mon
+Tue	Tue
+Wed	Wed
+Thu	Thu
+Fri	Fri
+Sat	Sat
+Sun	Sun
+Pinned	Pinned
+America	America
+Oceania	Oceania
+Same time	Same time
+Coordinated Universal Time	Coordinated Universal Time
+AM/PM	AM/PM
+Laps	Laps
+Missed alarm {0}	Missed alarm {0}
+Nightstand	Bedside clock
+Tap to light up	Tap to light up
+Timer ended at {0}	Timer ended at {0}
+{month} {day}, {year}	{month} {day}, {year}

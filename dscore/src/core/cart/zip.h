@@ -29,6 +29,7 @@ struct ZipEntry {
   // A DSiWare title wrapped in a CIA container. Not a DS header, so the cart
   // path must not map it directly -- io/dsi_title_install.h unwraps it first.
   bool cia = false;
+
   bool stored() const { return method == 0; }
 };
 

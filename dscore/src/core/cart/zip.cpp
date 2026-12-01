@@ -22,24 +22,45 @@ constexpr u16 METHOD_DEFLATE = 8;
 constexpr u64 MAX_ROM = 512ull << 20;
 
 // Zip multi-byte fields are little-endian and unaligned; bounds-checked by the caller.
-u16 rd16(const u8* p) { return static_cast<u16>(p[0] | (p[1] << 8)); }
+u16 rd16(const u8* p) {
+  return static_cast<u16>(p[0] | (p[1] << 8));
+}
+
 u32 rd32(const u8* p) {
   return static_cast<u32>(p[0]) | (static_cast<u32>(p[1]) << 8) | (static_cast<u32>(p[2]) << 16) |
          (static_cast<u32>(p[3]) << 24);
 }
 
-enum class Kind { Other, Rom, Cia }; // case-insensitive extension match
+enum class Kind {
+  Other,
+  Rom,
+  Cia
+}; // case-insensitive extension match
 
 Kind entry_kind(const char* name, size_t len) {
-  if (len < 4) return Kind::Other;
+  if (len < 4) {
+    return Kind::Other;
+  }
   const char* e = name + len - 4;
-  if (e[0] != '.') return Kind::Other;
-  auto lower = [](char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c + 32) : c; };
+  if (e[0] != '.') {
+    return Kind::Other;
+  }
+  auto lower = [](char c) {
+    return c >= 'A' && c <= 'Z' ? static_cast<char>(c + 32) : c;
+  };
   const char a = lower(e[1]), b = lower(e[2]), c = lower(e[3]);
-  if (a == 'n' && b == 'd' && c == 's') return Kind::Rom;
-  if (a == 'd' && b == 's' && c == 'i') return Kind::Rom;
-  if (a == 's' && b == 'r' && c == 'l') return Kind::Rom;
-  if (a == 'c' && b == 'i' && c == 'a') return Kind::Cia; // SRL in a CIA container
+  if (a == 'n' && b == 'd' && c == 's') {
+    return Kind::Rom;
+  }
+  if (a == 'd' && b == 's' && c == 'i') {
+    return Kind::Rom;
+  }
+  if (a == 's' && b == 'r' && c == 'l') {
+    return Kind::Rom;
+  }
+  if (a == 'c' && b == 'i' && c == 'a') {
+    return Kind::Cia; // SRL in a CIA container
+  }
   return Kind::Other;
 }
 
@@ -70,22 +91,36 @@ template <class Sink> size_t inflate_raw(const u8* src, size_t csize, size_t wan
     in_ofs += in_bytes;
     if (out_bytes) {
       const size_t take = out_total + out_bytes > want ? want - out_total : out_bytes;
-      if (!sink(dict.data() + dict_ofs, take)) return out_total;
+      if (!sink(dict.data() + dict_ofs, take)) {
+        return out_total;
+      }
       out_total += take;
-      if (out_total >= want) return out_total; // got what we came for
+      if (out_total >= want) {
+        return out_total; // got what we came for
+      }
     }
     dict_ofs = (dict_ofs + out_bytes) & (TINFL_LZ_DICT_SIZE - 1);
-    if (st == TINFL_STATUS_DONE) return out_total;
+    if (st == TINFL_STATUS_DONE) {
+      return out_total;
+    }
     // NEEDS_MORE_INPUT with nothing left, or any negative status: malformed stream.
-    if (st != TINFL_STATUS_HAS_MORE_OUTPUT && st != TINFL_STATUS_NEEDS_MORE_INPUT) return out_total;
-    if (st == TINFL_STATUS_NEEDS_MORE_INPUT && in_ofs >= csize) return out_total;
+    if (st != TINFL_STATUS_HAS_MORE_OUTPUT && st != TINFL_STATUS_NEEDS_MORE_INPUT) {
+      return out_total;
+    }
+    if (st == TINFL_STATUS_NEEDS_MORE_INPUT && in_ofs >= csize) {
+      return out_total;
+    }
   }
 }
 
 bool read_entry(const u8* zip, const Entry& e, size_t data_off, u8* dst, size_t want) {
-  if (want > e.usize) return false;
+  if (want > e.usize) {
+    return false;
+  }
   if (e.method == METHOD_STORE) {
-    if (e.csize != e.usize) return false;
+    if (e.csize != e.usize) {
+      return false;
+    }
     std::memcpy(dst, zip + data_off, want);
     return true;
   }
@@ -100,18 +135,26 @@ bool read_entry(const u8* zip, const Entry& e, size_t data_off, u8* dst, size_t 
 // Central directory's name/extra-field lengths may differ from the local
 // header's own, so the local header must be read to find the payload.
 bool data_offset(const u8* zip, size_t size, const Entry& e, size_t& out) {
-  if (e.local_off + 30 > size) return false;
+  if (e.local_off + 30 > size) {
+    return false;
+  }
   const u8* lh = zip + e.local_off;
-  if (rd32(lh) != SIG_LOCAL) return false;
+  if (rd32(lh) != SIG_LOCAL) {
+    return false;
+  }
   const size_t off = e.local_off + 30 + rd16(lh + 26) + rd16(lh + 28);
-  if (off > size || e.csize > size - off) return false;
+  if (off > size || e.csize > size - off) {
+    return false;
+  }
   out = off;
   return true;
 }
 
 } // namespace
 
-bool is_zip(const u8* data, size_t size) { return size >= 4 && rd32(data) == SIG_LOCAL; }
+bool is_zip(const u8* data, size_t size) {
+  return size >= 4 && rd32(data) == SIG_LOCAL;
+}
 
 bool find_rom(const u8* zip, size_t size, ZipEntry& entry, std::string& err) {
   err.clear();
@@ -167,7 +210,9 @@ bool find_rom(const u8* zip, size_t size, ZipEntry& entry, std::string& err) {
     p = next;
 
     const Kind kind = entry_kind(reinterpret_cast<const char*>(zip + name_off), name_len);
-    if (kind == Kind::Other) continue;
+    if (kind == Kind::Other) {
+      continue;
+    }
     ++rom_seen;
     // Counted rather than fatal: a zip may hold one usable ROM beside another we can't read.
     if (flags & 1) {
@@ -182,7 +227,9 @@ bool find_rom(const u8* zip, size_t size, ZipEntry& entry, std::string& err) {
       ++skipped_method;
       continue;
     }
-    if (usize < 0x160) continue; // smaller than a DS header: not a ROM
+    if (usize < 0x160) {
+      continue; // smaller than a DS header: not a ROM
+    }
     if (usize > MAX_ROM) {
       ++skipped_huge;
       continue;
@@ -202,29 +249,43 @@ bool find_rom(const u8* zip, size_t size, ZipEntry& entry, std::string& err) {
   }
 
   if (cands.empty()) {
-    if (!rom_seen) err = "no .nds, .dsi, .srl or .cia file in the archive";
-    else if (skipped_crypt) err = "the ROM in the archive is encrypted";
-    else if (skipped_zip64) err = "the archive is zip64, which is not supported";
-    else if (skipped_method) err = "the ROM uses an unsupported compression method";
-    else if (skipped_huge) err = "the ROM in the archive is larger than any DS card";
-    else err = "the file in the archive is too small to be a ROM";
+    if (!rom_seen) {
+      err = "no .nds, .dsi, .srl or .cia file in the archive";
+    } else if (skipped_crypt) {
+      err = "the ROM in the archive is encrypted";
+    } else if (skipped_zip64) {
+      err = "the archive is zip64, which is not supported";
+    } else if (skipped_method) {
+      err = "the ROM uses an unsupported compression method";
+    } else if (skipped_huge) {
+      err = "the ROM in the archive is larger than any DS card";
+    } else {
+      err = "the file in the archive is too small to be a ROM";
+    }
     return false;
   }
 
   // A bare image is always preferred over a CIA, which must be unwrapped
   // before its header is readable. Only with no bare entry does a CIA win.
   std::vector<size_t> bare;
-  for (size_t i = 0; i < cands.size(); ++i)
-    if (!cands[i].cia) bare.push_back(i);
+  for (size_t i = 0; i < cands.size(); ++i) {
+    if (!cands[i].cia) {
+      bare.push_back(i);
+    }
+  }
 
   size_t best = bare.empty() ? 0 : bare[0];
   if (bare.size() > 1) {
     int best_known = -1, best_rev = -1;
     for (size_t i : bare) {
       size_t off = 0;
-      if (!data_offset(zip, size, cands[i], off)) continue;
+      if (!data_offset(zip, size, cands[i], off)) {
+        continue;
+      }
       u8 head[sizeof(Header)];
-      if (!read_entry(zip, cands[i], off, head, sizeof head)) continue;
+      if (!read_entry(zip, cands[i], off, head, sizeof head)) {
+        continue;
+      }
       Header hdr;
       std::memcpy(&hdr, head, sizeof hdr);
       const int known = known_game_code(hdr.game_code_u32()) ? 1 : 0;
@@ -267,13 +328,17 @@ u32 crc32_update(u32 crc, const u8* data, size_t n) {
     static u32 t[256];
     for (u32 i = 0; i < 256; ++i) {
       u32 c = i;
-      for (int k = 0; k < 8; ++k) c = (c & 1) ? 0xEDB88320u ^ (c >> 1) : c >> 1;
+      for (int k = 0; k < 8; ++k) {
+        c = (c & 1) ? 0xEDB88320u ^ (c >> 1) : c >> 1;
+      }
       t[i] = c;
     }
     return t;
   }();
   crc = ~crc;
-  for (size_t i = 0; i < n; ++i) crc = table[(crc ^ data[i]) & 0xFF] ^ (crc >> 8);
+  for (size_t i = 0; i < n; ++i) {
+    crc = table[(crc ^ data[i]) & 0xFF] ^ (crc >> 8);
+  }
   return ~crc;
 }
 
@@ -306,7 +371,9 @@ bool inflate_entry(const u8* zip, size_t size, const ZipEntry& entry, ZipSink si
     // 1 MB pieces, matching the deflate path's progress rhythm.
     while (done < total) {
       const size_t n = static_cast<size_t>(total - done < (1u << 20) ? total - done : (1u << 20));
-      if (!feed(src + done, n)) break;
+      if (!feed(src + done, n)) {
+        break;
+      }
     }
   } else {
     inflate_raw(src, static_cast<size_t>(entry.csize), static_cast<size_t>(total), feed);
@@ -323,14 +390,20 @@ bool inflate_entry(const u8* zip, size_t size, const ZipEntry& entry, ZipSink si
     err = "corrupt zip (the extracted file's CRC does not match)";
     return false;
   }
-  if (progress) progress(progress_user, done, total);
+  if (progress) {
+    progress(progress_user, done, total);
+  }
   return true;
 }
 
 size_t peek_entry(const u8* zip, size_t size, const ZipEntry& entry, u8* out, size_t n) {
-  if (entry.data_off > size || entry.csize > size - entry.data_off) return 0;
+  if (entry.data_off > size || entry.csize > size - entry.data_off) {
+    return 0;
+  }
   const size_t want = n < entry.usize ? n : static_cast<size_t>(entry.usize);
-  if (!want) return 0;
+  if (!want) {
+    return 0;
+  }
   const u8* src = zip + entry.data_off;
   if (entry.stored()) {
     std::memcpy(out, src, want);
@@ -351,13 +424,19 @@ std::string cia_refusal(const std::string& name) {
 bool extract_rom(const u8* zip, size_t size, std::vector<u8>& out, std::string& err, std::string* chosen,
                  bool allow_cia, bool* was_cia) {
   ZipEntry e;
-  if (was_cia) *was_cia = false;
-  if (!find_rom(zip, size, e, err)) return false;
+  if (was_cia) {
+    *was_cia = false;
+  }
+  if (!find_rom(zip, size, e, err)) {
+    return false;
+  }
   if (e.cia && !allow_cia) {
     err = cia_refusal(e.name);
     return false;
   }
-  if (was_cia) *was_cia = e.cia;
+  if (was_cia) {
+    *was_cia = e.cia;
+  }
   out.clear();
   out.reserve(static_cast<size_t>(e.usize));
   auto sink = [](void* user, const u8* p, size_t n) {
@@ -369,7 +448,9 @@ bool extract_rom(const u8* zip, size_t size, std::vector<u8>& out, std::string& 
     out.clear();
     return false;
   }
-  if (chosen) *chosen = e.name;
+  if (chosen) {
+    *chosen = e.name;
+  }
   return true;
 }
 

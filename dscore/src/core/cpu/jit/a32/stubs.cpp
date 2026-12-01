@@ -21,7 +21,10 @@ extern "C" ds::SliceNext ds_slice_next(void* scheduler);
 
 namespace {
 
-constexpr u32 M(u32 r) { return 1u << r; }
+constexpr u32 M(u32 r) {
+  return 1u << r;
+}
+
 constexpr u32 CALLEE_SAVED = M(4) | M(5) | M(6) | M(7) | M(8) | M(9) | M(10) | M(11);
 constexpr u32 PINNED_LOW = M(4) | M(5) | M(6) | M(7); // guest r0-r3
 
@@ -30,24 +33,29 @@ void emit_store_budget(Emitter& e, u32 t) {
   e.add_imm(t, R_BUDGET, 1, t);
   e.str(t, R_CTX, OFF_BUDGET);
 }
+
 void emit_load_budget(Emitter& e) {
   e.ldr(R_BUDGET, R_CTX, OFF_BUDGET);
   e.sub_imm(R_BUDGET, R_BUDGET, 1, R_BUDGET);
 }
+
 void emit_load_pt(Emitter& e) {
   e.ldr(R_PT, R_CTX, OFF_JIT);
   e.ldr(R_PT, R_PT, OFF_JC_PT);
 }
+
 void emit_store_pinned(Emitter& e, u32 t) {
   e.add_imm(t, R_CTX, off_reg(0), t);
   e.stm(t, PINNED_LOW);
   e.str(8, R_CTX, off_reg(13));
 }
+
 void emit_load_pinned(Emitter& e, u32 t) {
   e.add_imm(t, R_CTX, off_reg(0), t);
   e.ldm(t, PINNED_LOW);
   e.ldr(8, R_CTX, off_reg(13));
 }
+
 void emit_save_flags(Emitter& e, u32 t0, u32 t1) {
   e.mrs_apsr(t0);
   e.lsr_imm(t0, t0, 27);
@@ -55,6 +63,7 @@ void emit_save_flags(Emitter& e, u32 t0, u32 t1) {
   e.bfi(t1, t0, 27, 5);
   e.str(t1, R_CTX, OFF_CPSR);
 }
+
 void emit_load_flags(Emitter& e, u32 t) {
   e.ldr(t, R_CTX, OFF_CPSR);
   e.msr_apsr_nzcvq(t);
@@ -194,7 +203,9 @@ void emit_stubs(Runtime& rt) {
     e.msr_apsr_nzcvq(3);
     e.add_imm(R_LR, R_LR, 4, 0);
     e.bx(R_LR);
-    for (size_t f : leave) e.bind(f);
+    for (size_t f : leave) {
+      e.bind(f);
+    }
     e.msr_apsr_nzcvq(3);
     e.ldr(0, R_LR, 0);
     e.b(rt.exit_key);
@@ -274,7 +285,9 @@ void emit_stubs(Runtime& rt) {
       emit_load_pinned(e, 3);
       emit_load_flags(e, 3);
       e.pop(M(2) | M(R_PC));
-      for (size_t f : leave) e.bind(f);
+      for (size_t f : leave) {
+        e.bind(f);
+      }
       e.pop(M(2) | M(R_LR));
       emit_load_pinned(e, 3);
       emit_load_flags(e, 3);
@@ -295,7 +308,9 @@ void emit_stubs(Runtime& rt) {
       e.add_reg(0, 0, 2, LSL, 2); // r15 - 8 + 4T
       e.orr_reg(0, 0, 2);
       e.b(jc.dispatch);
-      for (size_t f : leave2) e.bind(f);
+      for (size_t f : leave2) {
+        e.bind(f);
+      }
       emit_load_pinned(e, 3);
       emit_load_flags(e, 3);
       e.b(rt.exit_r15);
@@ -392,9 +407,10 @@ void emit_stubs(Runtime& rt) {
     e.ldr(1, R_CTX, OFF_CPSR);
     e.bfi(1, 0, 5, 1);
     e.str(1, R_CTX, OFF_CPSR);
-    e.and_imm(2, 0, ~1u);                                            // a
-    if (g_fast_timing) e.mov_imm(1, c == 0 ? g_fast.r9 : g_fast.r7); // fast timing: a constant refill
-    else if (c == 0) {
+    e.and_imm(2, 0, ~1u); // a
+    if (g_fast_timing) {
+      e.mov_imm(1, c == 0 ? g_fast.r9 : g_fast.r7); // fast timing: a constant refill
+    } else if (c == 0) {
       // ARM9 refill: ARM cost(a,B)+cost(a+4,S); Thumb odd cost(a-2,B)+cost(a+2,S), even cost(a,B).
       // first = a - 2*odd (B fetch), second = a + 4 - 2*T (S fetch, dropped when T && !odd).
       e.ldr(R_LR, R_CTX, OFF_TIMING9);
@@ -453,9 +469,13 @@ void write_entry_redirect(u8* entry, u32 key, const u8* dispatch) {
   e.b(dispatch);
 }
 
-bool fastmem_capable() { return true; }
+bool fastmem_capable() {
+  return true;
+}
 
-void patch_link(u8* site, const u8* target) { Emitter::patch(site, 0xEA000000u | Emitter::rel24_from(site, target)); }
+void patch_link(u8* site, const u8* target) {
+  Emitter::patch(site, 0xEA000000u | Emitter::rel24_from(site, target));
+}
 
 } // namespace backend
 } // namespace ds::jit

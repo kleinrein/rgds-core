@@ -21,6 +21,7 @@ public:
   // or there is no transport. Never asks for a password: the sign-in is the
   // token file's, the one stored beside the config, or the CFW's.
   bool begin(const Config& cfg);
+
   bool on() const { return on_; }
 
   // The running game's identity; `dsi_hash` stands in when the title runs

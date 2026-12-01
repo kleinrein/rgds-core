@@ -7,6 +7,7 @@ void App::show_picker(std::string title, std::vector<std::string> options, int s
                       std::function<void(int)> apply) {
     picker_title = std::move(title);
     picker_options = std::move(options);
+    picker_games.clear();
     picker_selected = picker_focus = std::clamp(selected, 0, std::max(0, int(picker_options.size()) - 1));
     picker_apply = std::move(apply);
     picker_detail = picker_storage = false;
@@ -22,14 +23,17 @@ void App::show_picker(std::string title, std::vector<std::string> options, int s
 
 bool App::open_setting_picker() {
     if ((settings.page == Page::GameOptions && settings.focus >= game_options_base() - 3) ||
-        (settings.page == Page::EmulatorOptions && settings.focus >= list_count() - 2))
+        (settings.page == Page::EmulatorOptions && settings.focus >= list_count() - 2)) {
         return false;
+    }
     int row = settings.focus;
     if (settings.page == Page::System && row == 0) {
         std::vector<std::string> names;
         int selected = 0;
         for (auto& item : locale.languages()) {
-            if (item.first == preferences.language) selected = int(names.size());
+            if (item.first == preferences.language) {
+                selected = int(names.size());
+            }
             names.push_back(item.second);
         }
         show_picker("Language", names, selected, [this](int n) {
@@ -57,7 +61,9 @@ bool App::open_setting_picker() {
                     [this](int n) { save_time_format(n); });
         return true;
     }
-    if (settings.page == Page::EmulatorOptions && !emulator_option_enabled(row)) return false;
+    if (settings.page == Page::EmulatorOptions && !emulator_option_enabled(row)) {
+        return false;
+    }
     if (settings.page == Page::LibraryOptions && library_row(row) == 5) {
         choose_browser_layout();
     } else if (settings.page == Page::GameOptions && row == 4 && experimental_game()) {
@@ -73,8 +79,11 @@ bool App::open_setting_picker() {
                         preferences.artwork_provider = n;
                         remember_appearance();
                         // ScreenScraper needs your own account: ask for it straight away the first time.
-                        if (n == 3 && screenscraper_user.empty()) begin_edit(0);
-                        else start_worker("status");
+                        if (n == 3 && screenscraper_user.empty()) {
+                            begin_edit(0);
+                        } else {
+                            start_worker("status");
+                        }
                     });
     } else if (settings.page == Page::Scraper && row == 4) {
         show_picker("Extra pictures", {"Off", "Screenshots", "Title screens", "Screenshots and title screens"},
@@ -83,27 +92,37 @@ bool App::open_setting_picker() {
                         remember_appearance();
                     });
     } else if (settings.page == Page::Power && power_rows[size_t(row)] == 7) {
-        if (!hardware.brightness) return false;
+        if (!hardware.brightness) {
+            return false;
+        }
         show_picker("Dim when idle", {dim_name(0), dim_name(1), dim_name(2), dim_name(3), dim_name(4)},
                     system_preferences.dim, [this](int n) { change_system(7, n - system_preferences.dim); });
     } else if (settings.page == Page::Power && power_rows[size_t(row)] == 8) {
-        if (!hardware.sleep) return false;
+        if (!hardware.sleep) {
+            return false;
+        }
         show_picker(
             "Sleep timer in games",
             {game_sleep_name(0), game_sleep_name(1), game_sleep_name(2), game_sleep_name(3), game_sleep_name(4)},
             system_preferences.game_sleep, [this](int n) { change_system(8, n - system_preferences.game_sleep); });
     } else if ((settings.page == Page::Power && power_rows[size_t(row)] == 0) ||
                (settings.page == Page::EmulatorOptions && row == 2)) {
-        if (!hardware.power) return false;
+        if (!hardware.power) {
+            return false;
+        }
         show_power_picker();
     } else if (settings.page == Page::Power && power_rows[size_t(row)] == 1) {
-        if (!hardware.sleep) return false;
+        if (!hardware.sleep) {
+            return false;
+        }
         show_picker("Menu idle sleep", {idle_name(0), idle_name(1), idle_name(2), idle_name(3), idle_name(4)},
                     system_preferences.idle, [this](int n) { change_system(1, n - system_preferences.idle); });
     } else if (settings.page == Page::Controls && !control_capture && row == 0) {
         // Without a game there is nothing to attach a profile to: the list holds only All games so A still answers.
         std::vector<std::string> profiles = {"All games"};
-        if (!model.games.empty()) profiles.push_back("This game");
+        if (!model.games.empty()) {
+            profiles.push_back("This game");
+        }
         show_picker("Profile", profiles, controls_per_game, [this](int n) {
             controls_per_game = n;
             load_controls_editor();
@@ -139,7 +158,7 @@ bool App::open_setting_picker() {
                                 controls_inherit = inherit;
                             }
                         });
-        } else
+        } else {
             show_picker("Shortcut action", {"Open menu", "Return home"}, edited_controls.shortcut_action == "home",
                         [this](int n) {
                             auto previous = edited_controls;
@@ -151,12 +170,15 @@ bool App::open_setting_picker() {
                                 controls_inherit = inherit;
                             }
                         });
+        }
     } else if (settings.page == Page::EmulatorOptions && row == 5) {
         show_picker("Frameskip", {"Off", "1 frame", "2 frames", "3 frames"}, std::max(0, game_preferences.frameskip),
                     [this](int n) { change_emulator_option(n - std::max(0, game_preferences.frameskip)); });
     } else if (settings.page == Page::EmulatorOptions && row == 4) {
         show_experimental_resolution_picker();
-    } else return false;
+    } else {
+        return false;
+    }
     return true;
 }
 
@@ -170,7 +192,9 @@ std::string App::device_info_value(int row) {
     if (row == 4) { // the second card's free space, read from the card itself (one statvfs)
         std::error_code ec;
         const auto space = games_card ? fs::space(games_card->point, ec) : fs::space_info{};
-        if (!games_card || ec) return "Not available";
+        if (!games_card || ec) {
+            return "Not available";
+        }
         char text[32];
         std::snprintf(text, sizeof text, "%.1f GB", double(space.available) / 1073741824.0);
         return text;
@@ -193,16 +217,22 @@ double App::storage_used_fraction() {
 // The second card's share in use, or -1 without one.
 double App::games_card_used_fraction() const {
     std::error_code ec;
-    if (!games_card) return -1;
+    if (!games_card) {
+        return -1;
+    }
     const auto space = fs::space(games_card->point, ec);
     return ec || !space.capacity ? -1 : std::clamp(1 - double(space.available) / double(space.capacity), 0., 1.);
 }
 
 // A on the second card's row: flushed and unmounted (games-card eject), so it can be taken out cleanly.
 void App::eject_games_card() {
-    if (!games_card || worker > 0) return;
+    if (!games_card || worker > 0) {
+        return;
+    }
     show_picker("Second card", {"Cancel", "Eject"}, 0, [this](int n) {
-        if (!n) return;
+        if (!n) {
+            return;
+        }
         games_card_ejected = true;
         start_worker("device.games-card-eject");
     });
@@ -211,8 +241,9 @@ void App::eject_games_card() {
 std::string App::device_info_detail(int row) {
     auto text = device_info_value(row);
     const double used = row == 2 ? storage_used_fraction() : -1;
-    if (used >= 0)
+    if (used >= 0) {
         text += " / " + device_status["total_gb"] + " GB · " + std::to_string(int(std::lround(used * 100))) + "%";
+    }
     return text;
 }
 
@@ -225,7 +256,9 @@ void App::show_detail(const std::string& title, const std::string& value) {
     // Break even unspaced build/kernel identifiers, without cutting UTF-8.
     for (size_t at = 0; at < value.size();) {
         size_t end = at + 1;
-        while (end < value.size() && (static_cast<unsigned char>(value[end]) & 0xc0) == 0x80) end++;
+        while (end < value.size() && (static_cast<unsigned char>(value[end]) & 0xc0) == 0x80) {
+            end++;
+        }
         auto letter = value.substr(at, end - at);
         at = end;
         if (letter == "\n") {
@@ -233,8 +266,12 @@ void App::show_detail(const std::string& title, const std::string& value) {
             line.clear();
             continue;
         }
-        if (letter == "\r") continue;
-        if (letter == "\t") letter = " ";
+        if (letter == "\r") {
+            continue;
+        }
+        if (letter == "\t") {
+            letter = " ";
+        }
         if (!line.empty() && label_width(line + letter, 20) > 516) {
             auto space = line.find_last_of(' ');
             if (space != std::string::npos) {
@@ -247,7 +284,9 @@ void App::show_detail(const std::string& title, const std::string& value) {
         }
         line += letter;
     }
-    if (!line.empty()) detail_lines.push_back(line);
+    if (!line.empty()) {
+        detail_lines.push_back(line);
+    }
     picker_options.clear();
     picker_apply = {};
     picker_detail = picker_open = true;
@@ -274,11 +313,16 @@ int App::picker_thumb_offset() const {
 }
 
 void App::reveal_picker_focus() {
-    if (!picker_scrollable()) return;
+    if (!picker_scrollable()) {
+        return;
+    }
     int row = picker_focus * picker_stride();
-    if (row < picker_scroll) picker_scroll = row;
-    if (row + picker_stride() > picker_scroll + picker_height())
+    if (row < picker_scroll) {
+        picker_scroll = row;
+    }
+    if (row + picker_stride() > picker_scroll + picker_height()) {
         picker_scroll = row + picker_stride() - picker_height();
+    }
     picker_scroll = std::clamp(picker_scroll, 0, picker_max_scroll());
 }
 
@@ -296,7 +340,9 @@ void App::seek_picker(int y) {
 }
 
 int App::picker_first() const {
-    if (picker_scrollable()) return picker_scroll / picker_stride();
+    if (picker_scrollable()) {
+        return picker_scroll / picker_stride();
+    }
     return std::clamp(picker_focus - picker_visible() + 1, 0,
                       std::max(0, int(picker_options.size()) - picker_visible()));
 }
@@ -315,8 +361,11 @@ void App::picker_action(int code) {
         if (code == 2 || code == 3 || code == 4 || code == 7) {
             picker_open = false;
             detail_drag = detail_rail = false;
-        } else if (code == 0 || code == 8) detail_scroll = std::max(0, detail_scroll - 1);
-        else if (code == 1 || code == 9) detail_scroll = std::min(detail_max_scroll(), detail_scroll + 1);
+        } else if (code == 0 || code == 8) {
+            detail_scroll = std::max(0, detail_scroll - 1);
+        } else if (code == 1 || code == 9) {
+            detail_scroll = std::min(detail_max_scroll(), detail_scroll + 1);
+        }
         dirty = true;
         return;
     }
@@ -331,7 +380,9 @@ void App::picker_action(int code) {
             open_filter_sheet(true);
             return;
         }
-        if (picker_options.empty() && code != 3 && code != 7) return;
+        if (picker_options.empty() && code != 3 && code != 7) {
+            return;
+        }
     }
     if (picker_title == "Jump to letter" && (code == 8 || code == 9)) {
         picker_focus = std::clamp(picker_focus + (code == 8 ? -7 : 7), 0, int(picker_options.size()) - 1);
@@ -341,23 +392,33 @@ void App::picker_action(int code) {
     if (code == 3 || code == 7) {
         picker_open = false;
         picker_apply = {};
-    } else if (code == 0 || code == 8) picker_focus = std::max(0, picker_focus - 1);
-    else if (code == 1 || code == 9) picker_focus = std::min(int(picker_options.size()) - 1, picker_focus + 1);
-    else if (code == 2 || code == 4) {
+    } else if (code == 0 || code == 8) {
+        picker_focus = std::max(0, picker_focus - 1);
+    } else if (code == 1 || code == 9) {
+        picker_focus = std::min(int(picker_options.size()) - 1, picker_focus + 1);
+    } else if (code == 2 || code == 4) {
         auto apply = std::move(picker_apply);
         int selected = picker_focus;
         picker_open = false;
-        if (apply) apply(selected);
+        if (apply) {
+            apply(selected);
+        }
     }
-    if (code == 0 || code == 1 || code == 8 || code == 9) reveal_picker_focus();
+    if (code == 0 || code == 1 || code == 8 || code == 9) {
+        reveal_picker_focus();
+    }
     dirty = true;
 }
 
 void App::picker_touch(int x, int y) {
     if (y >= 424) {
-        if (x < 200) picker_action(3);
-        else if (x >= 440) picker_action(2);
-        else if (picker_title == "Jump to letter") picker_action(12);
+        if (x < 200) {
+            picker_action(3);
+        } else if (x >= 440) {
+            picker_action(2);
+        } else if (picker_title == "Jump to letter") {
+            picker_action(12);
+        }
         return;
     }
     if (y < picker_top()) {
@@ -368,7 +429,9 @@ void App::picker_touch(int x, int y) {
         storage_touch(x, y);
         return;
     }
-    if (picker_detail) return;
+    if (picker_detail) {
+        return;
+    }
     if (picker_title == "Jump to letter") {
         if (point_in({40, 96, 364, 52}, x, y)) {
             picker_action(12);
@@ -418,7 +481,9 @@ void App::render_picker(SDL_Renderer* r, int y) {
 
 void App::render_picker_body(SDL_Renderer* r, int y) {
     const bool closing = !picker_open;
-    if (drawing_elements && !closing) motion_hits.clear(); // The modal owns input, including its empty spaces.
+    if (drawing_elements && !closing) {
+        motion_hits.clear(); // The modal owns input, including its empty spaces.
+    }
     // A sheet: it rises from below the panel and slides back down when closed, one rigid card on the same curve
     // and Speed as the Filter sheet. Input and persistence never wait for either.
     const Uint32 now = s.GetTicks();
@@ -438,22 +503,27 @@ void App::render_picker_body(SDL_Renderer* r, int y) {
     settings_card(r, 24, top, 592, height);
     round_rect(r, 294, top + 8, 52, 4, 2, "line");
     bool library_modal = picker_title == "Browser layout" || picker_title == "Jump to letter";
-    if (library_modal) library_choice_icon(r, picker_title == "Jump to letter" ? 6 : 0, 62, top + 38, 28, "accent");
+    if (library_modal) {
+        library_choice_icon(r, picker_title == "Jump to letter" ? 6 : 0, 62, top + 38, 28, "accent");
+    }
     label(r, picker_title, library_modal ? 88 : 48, top + 24, 24, "ink", library_modal ? 500 : 540);
     if (picker_storage) {
         render_storage(r, y, top, closing);
         return;
     }
     if (picker_detail) {
-        for (int i = detail_scroll; i < std::min(int(detail_lines.size()), detail_scroll + 8); i++)
+        for (int i = detail_scroll; i < std::min(int(detail_lines.size()), detail_scroll + 8); i++) {
             label(r, detail_lines[i], 48, top + 68 + (i - detail_scroll) * 28, 20, "ink", 516);
+        }
         if (detail_max_scroll() > 0) {
             int thumb = std::max(36, 224 * 8 / int(detail_lines.size()));
             draw_scrollbar(r, 582, top + 68, 224, thumb, detail_scroll * (224 - thumb) / detail_max_scroll(),
                            detail_rail, false, 30);
         }
         s.RenderSetClipRect(r, nullptr);
-        if (closing) return; // leaving: the page's own footer shows through
+        if (closing) {
+            return; // leaving: the page's own footer shows through
+        }
         rect(r, 0, y + 424, 640, 56, "background");
         rect(r, 24, y + 424, 592, 1, "line");
         footer_button(r, 12, y + 432, 160, "Close", "B", false, footer_pressed(true));
@@ -468,12 +538,16 @@ void App::render_picker_body(SDL_Renderer* r, int y) {
         secondary_button(r, 416, top + 64, 184, 52, 10, false, true);
         ui_icon(r, SettingsIcon::Sliders, 439, top + 90, 24, "accent");
         key_hints(r, 461, top + 90, {{"X", "Filter"}}, -1, 20, 130, "accent");
-        if (picker_options.empty())
+        if (picker_options.empty()) {
             wrapped(r, "No letters to jump to. Search for another game.", 56, top + 164, 22, 528, 3);
+        }
         for (int i = 0; i < int(picker_options.size()); i++) {
             int x = 40 + (i % 7) * 80, row = top + 132 + (i / 7) * 60;
-            if (i == picker_focus) raised_pill(r, x, row, 72, 52, 8, theme.at("accent"));
-            else round_rect(r, x, row, 72, 52, 8, "focus");
+            if (i == picker_focus) {
+                raised_pill(r, x, row, 72, 52, 8, theme.at("accent"));
+            } else {
+                round_rect(r, x, row, 72, 52, 8, "focus");
+            }
             label(r, picker_options[i], x + (72 - label_width(picker_options[i], 24)) / 2,
                   centred_label_y(picker_options[i], 24, row + 26), 24, i == picker_focus ? "on_accent" : "ink", 64);
         }
@@ -495,15 +569,22 @@ void App::render_picker_body(SDL_Renderer* r, int y) {
                     (picker_scrollable() ? i * stride - picker_scroll - picker_shift() : (i - picker_first()) * stride),
                 dx = 40, width = picker_scrollable() ? 520 : 560;
             bool focused = i == picker_focus;
-            if (!picker_scrollable()) move_element(uint32_t(i + 100), dx, row, width, stride - 6, focused, 0, 424);
+            if (!picker_scrollable()) {
+                move_element(uint32_t(i + 100), dx, row, width, stride - 6, focused, 0, 424);
+            }
             dx -= 40;
-            if (focused)
+            if (focused) {
                 alpha_round(r, 40 + dx, row + 3, width, stride - 6, 10, shadow_colour(), preferences.dark ? 70 : 24);
+            }
             round_rect(r, 40 + dx, row, width, stride - 6, 10, focused ? "focus" : "panel");
-            if (focused) round_rect(r, 40 + dx, row + (stride - 34) / 2, 4, 28, 2, "accent");
+            if (focused) {
+                round_rect(r, 40 + dx, row + (stride - 34) / 2, 4, 28, 2, "accent");
+            }
             bool layout = picker_title == "Browser layout", swatch = picker_title == "Accent colour",
                  palette = picker_title == "Screen colours" && play_colour_kind() == 1 && i < play::gb_palette_count;
-            if (layout) library_choice_icon(r, i + 3, 70 + dx, row + (stride - 6) / 2, 28, "accent");
+            if (layout) {
+                library_choice_icon(r, i + 3, 70 + dx, row + (stride - 6) / 2, 28, "accent");
+            }
             if (swatch) {
                 Theme preview = preferences.dark ? dark_theme : light_theme;
                 apply_accent(preview, i - 1, preferences.dark);
@@ -519,27 +600,40 @@ void App::render_picker_body(SDL_Renderer* r, int y) {
                               Color{uint8_t(c >> 16), uint8_t(c >> 8), uint8_t(c)});
                 }
             }
-            const int text_left = palette ? 148 : layout || swatch ? 98 : 58;
-            const int text_trim = palette ? 184 : layout || swatch ? 134 : 94;
+            const bool icon = size_t(i) < picker_games.size();
+            if (icon) { // the DS banner icon at its own 32 pixels, as the library draws it
+                request_icon(r, picker_games[size_t(i)]);
+                game_icon(r, picker_games[size_t(i)], 58 + dx, row + (stride - 6) / 2 - 16, 32);
+            }
+            const int text_left = palette ? 148 : layout || swatch ? 98 : icon ? 102 : 58;
+            const int text_trim = palette ? 184 : layout || swatch ? 134 : icon ? 138 : 94;
             label(r, picker_options[i], text_left + dx, row + (stride - 30) / 2, 22, "ink", width - text_trim);
-            if (i == picker_selected)
+            if (i == picker_selected) {
                 ui_icon(r, SettingsIcon::Check, 40 + width - 29 + dx, row + (stride - 6) / 2, 22, "accent");
-            else ring(r, 40 + width - 29 + dx, row + (stride - 6) / 2, 8, focused ? "accent" : "line");
+            } else {
+                ring(r, 40 + width - 29 + dx, row + (stride - 6) / 2, 8, focused ? "accent" : "line");
+            }
         }
         if (picker_scrollable()) {
             s.RenderSetClipRect(r, &sheet_clip);
-            if (picker_max_scroll() > 0)
+            if (picker_max_scroll() > 0) {
                 draw_scrollbar(r, 572, top + 64, picker_height(), picker_thumb(), picker_thumb_offset(), picker_rail,
                                scroll_hover);
+            }
         }
     }
     s.RenderSetClipRect(r, nullptr);
-    if (closing) return; // leaving: the page's own footer shows through
+    if (closing) {
+        return; // leaving: the page's own footer shows through
+    }
     rect(r, 0, y + 424, 640, 56, "background");
     rect(r, 24, y + 424, 592, 1, "line");
     footer_button(r, 12, y + 432, 160, "Cancel", "B", false, footer_pressed(true));
-    if (picker_title == "Jump to letter") key_hints(r, 320, y + 452, {{"Y", "Search"}, {"X", "Filter"}}, 0, 16, 280);
-    else label(r, "Choose an option", 202, y + 445, 16, "muted", 252);
+    if (picker_title == "Jump to letter") {
+        key_hints(r, 320, y + 452, {{"Y", "Search"}, {"X", "Filter"}}, 0, 16, 280);
+    } else {
+        label(r, "Choose an option", 202, y + 445, 16, "muted", 252);
+    }
     footer_button(r, 468, y + 432, 160,
                   picker_title == "Jump to letter" ? (picker_options.empty() ? "Search" : "Jump") : "Apply", "A", true,
                   footer_pressed(false));

@@ -22,16 +22,21 @@ static void rewrite_palettes(struct GB* gb) {
 
 void play_gb_handheld_model(struct mCore* core) {
     struct GB* gb = gb_of(core);
-    if (!gb || gb->model >= GB_MODEL_CGB || !(gb->model & GB_MODEL_SGB)) return;
+    if (!gb || gb->model >= GB_MODEL_CGB || !(gb->model & GB_MODEL_SGB)) {
+        return;
+    }
     gb->model &= ~GB_MODEL_SGB;
     gb->video.renderer->deinit(gb->video.renderer);
     gb->video.renderer->init(gb->video.renderer, gb->model, gb->video.sgbBorders);
     /* A fresh renderer knows no registers or colours: tell it again, as mGBA's
      * own state loader does (GBVideoDeserialize, GBIODeserialize). */
-    for (int i = 0; i < 64; ++i) gb->video.renderer->writePalette(gb->video.renderer, i, gb->video.palette[i]);
+    for (int i = 0; i < 64; ++i) {
+        gb->video.renderer->writePalette(gb->video.renderer, i, gb->video.palette[i]);
+    }
     static const uint16_t registers[] = {GB_REG_LCDC, GB_REG_SCY, GB_REG_SCX, GB_REG_WY, GB_REG_WX};
-    for (size_t i = 0; i < sizeof(registers) / sizeof(registers[0]); ++i)
+    for (size_t i = 0; i < sizeof(registers) / sizeof(registers[0]); ++i) {
         gb->video.renderer->writeVideoRegister(gb->video.renderer, registers[i], gb->memory.io[registers[i]]);
+    }
     rewrite_palettes(gb);
 }
 
@@ -42,7 +47,9 @@ bool play_gb_colour_model(struct mCore* core) {
 
 void play_gb_set_gbc_colours(struct mCore* core, bool on) {
     struct GB* gb = gb_of(core);
-    if (!gb || gb->model >= GB_MODEL_CGB || !gb->memory.rom) return;
+    if (!gb || gb->model >= GB_MODEL_CGB || !gb->memory.rom) {
+        return;
+    }
     /* mGBA's greys (video.c), and the Game Boy Color boot ROM's own choice for
      * a game it has no entry for: white, green, blue, black behind; white,
      * pink, dark red, black for both sprite sets. */
@@ -57,7 +64,9 @@ void play_gb_set_gbc_colours(struct mCore* core, bool on) {
         /* A table entry sets bit 24 for the colours it gives; the rest repeat
          * the background's or the first sprite set's (as GBOverrideApply). */
         uint32_t c = !on ? greys[i & 3] : !listed ? fallback[i] : found.gbColors[i];
-        if (listed && !(c & 0xFF000000)) c = i >= 4 ? colours[i - 4] : greys[i & 3];
+        if (listed && !(c & 0xFF000000)) {
+            c = i >= 4 ? colours[i - 4] : greys[i & 3];
+        }
         colours[i] = c & 0xFFFFFF;
         GBVideoSetPalette(&gb->video, (unsigned)i, colours[i]);
     }

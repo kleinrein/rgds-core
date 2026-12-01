@@ -58,31 +58,43 @@ static double now_ms(void) {
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return ts.tv_sec * 1e3 + ts.tv_nsec / 1e6;
 }
+
 static double cpu_ms(clockid_t c) {
     struct timespec ts;
     clock_gettime(c, &ts);
     return ts.tv_sec * 1e3 + ts.tv_nsec / 1e6;
 }
+
 static uint64_t rs = 88172645463325252ull;
+
 static uint32_t rnd(void) {
     rs ^= rs << 13;
     rs ^= rs >> 7;
     rs ^= rs << 17;
     return (uint32_t)(rs >> 16);
 }
-static float frnd(void) { return (rnd() & 0xffff) / 65535.0f; }
+
+static float frnd(void) {
+    return (rnd() & 0xffff) / 65535.0f;
+}
 
 static char* read_file(const char* path, size_t* n) {
     FILE* f = fopen(path, "rb");
-    if (!f) return 0;
+    if (!f) {
+        return 0;
+    }
     fseek(f, 0, SEEK_END);
     long sz = ftell(f);
     fseek(f, 0, SEEK_SET);
     char* p = malloc(sz + 1);
-    if (fread(p, 1, sz, f) != (size_t)sz) sz = 0;
+    if (fread(p, 1, sz, f) != (size_t)sz) {
+        sz = 0;
+    }
     p[sz] = 0;
     fclose(f);
-    if (n) *n = sz;
+    if (n) {
+        *n = sz;
+    }
     return p;
 }
 
@@ -91,37 +103,55 @@ static char* read_file(const char* path, size_t* n) {
 static void gpu_engine_ns(uint64_t* frag, uint64_t* vt) {
     *frag = *vt = 0;
     DIR* d = opendir("/proc/self/fdinfo");
-    if (!d) return;
+    if (!d) {
+        return;
+    }
     struct dirent* e;
     while ((e = readdir(d))) {
-        if (e->d_name[0] == '.') continue;
+        if (e->d_name[0] == '.') {
+            continue;
+        }
         char path[64], buf[4096];
         snprintf(path, sizeof path, "/proc/self/fdinfo/%s", e->d_name);
         int fd = open(path, O_RDONLY);
-        if (fd < 0) continue;
+        if (fd < 0) {
+            continue;
+        }
         ssize_t n = read(fd, buf, sizeof buf - 1);
         close(fd);
-        if (n <= 0) continue;
+        if (n <= 0) {
+            continue;
+        }
         buf[n] = 0;
         char* l;
-        if ((l = strstr(buf, "drm-engine-fragment:"))) *frag += strtoull(l + 20, 0, 10);
-        if ((l = strstr(buf, "drm-engine-vertex-tiler:"))) *vt += strtoull(l + 24, 0, 10);
+        if ((l = strstr(buf, "drm-engine-fragment:"))) {
+            *frag += strtoull(l + 20, 0, 10);
+        }
+        if ((l = strstr(buf, "drm-engine-vertex-tiler:"))) {
+            *vt += strtoull(l + 24, 0, 10);
+        }
     }
     closedir(d);
 }
 
 static void list_threads(const char* tag) {
     DIR* d = opendir("/proc/self/task");
-    if (!d) return;
+    if (!d) {
+        return;
+    }
     struct dirent* e;
     fprintf(stderr, "%s threads:", tag);
     while ((e = readdir(d))) {
-        if (e->d_name[0] == '.') continue;
+        if (e->d_name[0] == '.') {
+            continue;
+        }
         char path[64], name[32] = "";
         snprintf(path, sizeof path, "/proc/self/task/%s/comm", e->d_name);
         FILE* f = fopen(path, "r");
         if (f) {
-            if (fgets(name, sizeof name, f)) name[strcspn(name, "\n")] = 0;
+            if (fgets(name, sizeof name, f)) {
+                name[strcspn(name, "\n")] = 0;
+            }
             fclose(f);
         }
         fprintf(stderr, " %s", name);
@@ -136,19 +166,25 @@ typedef struct {
     char* src;
     uint64_t hash;
 } Src;
+
 static Src* g_vs;
 static int g_nvs;
 static Src* g_fs;
 static int g_nfs;
+
 static struct {
     int v, f;
 }* g_pairs;
+
 static int g_npairs;
 static char* g_drawvs; // the vertex shader the draws use (hostshaders/gpu.vert)
 
 static int find_src(Src* s, int n, uint64_t h) {
-    for (int i = 0; i < n; i++)
-        if (s[i].hash == h) return i;
+    for (int i = 0; i < n; i++) {
+        if (s[i].hash == h) {
+            return i;
+        }
+    }
     return -1;
 }
 
@@ -166,11 +202,15 @@ static void load_list(const char* path) {
         if (type == 'V' || type == 'F') {
             uint64_t h;
             uint32_t len;
-            if (p + 12 > n) break;
+            if (p + 12 > n) {
+                break;
+            }
             memcpy(&h, b + p, 8);
             memcpy(&len, b + p + 8, 4);
             p += 12;
-            if (p + len > n) break;
+            if (p + len > n) {
+                break;
+            }
             char* s = malloc(len + 1);
             memcpy(s, b + p, len);
             s[len] = 0;
@@ -181,7 +221,9 @@ static void load_list(const char* path) {
             (*tab)[(*cnt)++] = (Src){s, h};
         } else if (type == 'P') {
             uint64_t h[2];
-            if (p + 16 > n) break;
+            if (p + 16 > n) {
+                break;
+            }
             memcpy(h, b + p, 16);
             p += 16;
             int v = find_src(g_vs, g_nvs, h[0]), f = find_src(g_fs, g_nfs, h[1]);
@@ -199,6 +241,7 @@ static void load_list(const char* path) {
 }
 
 static uint32_t* glsl_to_spirv(const char* src, int stage, size_t* words, double* ms);
+
 // without a list: fragment shaders from Tanuki's generator over random configurations
 static void synth_fs(int n) {
     for (int i = 0; i < n; i++) {
@@ -290,6 +333,7 @@ static uint32_t* glsl_to_spirv(const char* src, int stage, size_t* words, double
 typedef struct {
     float pos[4], nq[4];
 } VA; // binding 0
+
 typedef struct {
     float color[4], tc0[2], tc1[2], tc2[2], tcw, view[3], pad[2];
 } VB; // binding 1
@@ -302,6 +346,7 @@ typedef struct {
     VA xa[NIDX]; // the same triangles without indices (--nonindexed)
     VB xb[NIDX];
 } Draw;
+
 static Draw* g_scene;
 static uint16_t g_idx[NIDX];
 static uint32_t* g_texels[NTEX];
@@ -312,13 +357,14 @@ static uint32_t g_upd[64][32 * 32]; // texture update payloads
 static void scene_build(void) {
     rs = 0x1234567;
     g_scene = calloc(o_draws, sizeof(Draw));
-    for (int y = 0, k = 0; y < GRID; y++)
+    for (int y = 0, k = 0; y < GRID; y++) {
         for (int x = 0; x < GRID; x++) {
             int a = y * (GRID + 1) + x;
             uint16_t q[6] = {a, a + 1, a + GRID + 1, a + 1, a + GRID + 2, a + GRID + 1};
             memcpy(g_idx + k, q, sizeof q);
             k += 6;
         }
+    }
     for (int d = 0; d < o_draws; d++) {
         Draw* w = &g_scene[d];
         w->prog = (d / 3) % o_progs;
@@ -327,7 +373,9 @@ static void scene_build(void) {
         w->tex[1] = (d * 3 + 1) % NTEX;
         w->tex[2] = (d + 5) % NTEX;
         float* f = (float*)&w->fu;
-        for (size_t i = 0; i < sizeof w->fu / 4; i++) f[i] = frnd();
+        for (size_t i = 0; i < sizeof w->fu / 4; i++) {
+            f[i] = frnd();
+        }
         w->fu.alpharef = 0.1f;
         for (int l = 0; l < 8; l++) {
             w->fu.light[l].attn_bias = 0;
@@ -337,7 +385,7 @@ static void scene_build(void) {
         float cx = frnd() * 2 - 1, cy = frnd() * 2 - 1, sx = 0.1f + frnd() * 0.35f, sy = 0.06f + frnd() * 0.2f,
               z = -(0.1f + 0.8f * frnd());
         float col[4] = {frnd(), frnd(), frnd(), 0.4f + 0.6f * frnd()};
-        for (int y = 0; y <= GRID; y++)
+        for (int y = 0; y <= GRID; y++) {
             for (int x = 0; x <= GRID; x++) {
                 int i = y * (GRID + 1) + x;
                 float u = (float)x / GRID, v = (float)y / GRID;
@@ -365,12 +413,14 @@ static void scene_build(void) {
                 b->view[1] = v - 0.5f;
                 b->view[2] = 1.5f;
             }
+        }
     }
-    for (int d = 0; d < o_draws; d++)
+    for (int d = 0; d < o_draws; d++) {
         for (int i = 0; i < NIDX; i++) {
             g_scene[d].xa[i] = g_scene[d].va[g_idx[i]];
             g_scene[d].xb[i] = g_scene[d].vb[g_idx[i]];
         }
+    }
     for (int t = 0; t < NTEX; t++) {
         g_texels[t] = malloc(TEXSZ * TEXSZ * 4);
         uint32_t c0 = rnd() | 0xff000000, c1 = rnd() | 0x80000000;
@@ -379,17 +429,27 @@ static void scene_build(void) {
             g_texels[t][i] = ((x >> 3) ^ (y >> 3)) & 1 ? c0 : c1 ^ (x * 0x10101);
         }
     }
-    for (int l = 0; l < 32; l++)
-        for (int i = 0; i < 256; i++) g_lightlut[l][i] = (uint16_t)(i * 257 * (l % 3 + 1) / 3);
-    for (int i = 0; i < 129; i++) g_foglut[i] = (uint16_t)(i * 500);
+    for (int l = 0; l < 32; l++) {
+        for (int i = 0; i < 256; i++) {
+            g_lightlut[l][i] = (uint16_t)(i * 257 * (l % 3 + 1) / 3);
+        }
+    }
+    for (int i = 0; i < 129; i++) {
+        g_foglut[i] = (uint16_t)(i * 500);
+    }
     for (int i = 0; i < 128; i++) {
         g_ptnoise[i] = rnd();
         g_ptmap[i][0] = i * 512;
         g_ptmap[i][1] = 65535 - i * 512;
     }
-    for (int i = 0; i < 256; i++) g_proctex[i] = rnd() | 0xff000000;
-    for (int u = 0; u < 64; u++)
-        for (int i = 0; i < 32 * 32; i++) g_upd[u][i] = rnd() | 0xff000000;
+    for (int i = 0; i < 256; i++) {
+        g_proctex[i] = rnd() | 0xff000000;
+    }
+    for (int u = 0; u < 64; u++) {
+        for (int i = 0; i < 32 * 32; i++) {
+            g_upd[u][i] = rnd() | 0xff000000;
+        }
+    }
 }
 
 // what each state variant means (the PICA's usual cases); blend off = logic op copy
@@ -430,6 +490,7 @@ static GLuint gl_compile(GLenum type, const char* src) {
     }
     return sh;
 }
+
 static GLuint gl_link(GLuint vs, GLuint fs, bool hw) {
     GLuint p = glCreateProgram();
     glAttachShader(p, vs);
@@ -447,13 +508,17 @@ static GLuint gl_link(GLuint vs, GLuint fs, bool hw) {
     static const char* names[] = {"tex0",      "tex0shadow", "tex1",          "tex2",           "tex3",
                                   "lightLuts", "fogLut",     "proctexMapLut", "proctexNoiseLut"};
     static const int units[] = {0, 0, 1, 2, 3, 4, 5, 6, 7};
-    for (int i = 0; i < 9; i++) glUniform1i(glGetUniformLocation(p, names[i]), units[i]);
+    for (int i = 0; i < 9; i++) {
+        glUniform1i(glGetUniformLocation(p, names[i]), units[i]);
+    }
     if (hw) {
         glUniformBlockBinding(p, glGetUniformBlockIndex(p, "VertUniforms"), 0);
         glUniformBlockBinding(p, glGetUniformBlockIndex(p, "FreecamUniforms"), 3);
     }
     GLuint fi = glGetUniformBlockIndex(p, "FragUniforms");
-    if (fi != GL_INVALID_INDEX) glUniformBlockBinding(p, fi, 2);
+    if (fi != GL_INVALID_INDEX) {
+        glUniformBlockBinding(p, fi, 2);
+    }
     return p;
 }
 
@@ -466,14 +531,20 @@ static void gl_tex(GLenum target, GLuint* t, GLint ifmt, int w, int h, GLenum fm
     glTexParameteri(target, GL_TEXTURE_MAX_LEVEL, 0);
     glTexParameteri(target, GL_TEXTURE_WRAP_S, wrap);
     glTexParameteri(target, GL_TEXTURE_WRAP_T, wrap);
-    if (target == GL_TEXTURE_1D) glTexImage1D(target, 0, ifmt, w, 0, fmt, ty, data);
-    else glTexImage2D(target, 0, ifmt, w, h, 0, fmt, ty, data);
+    if (target == GL_TEXTURE_1D) {
+        glTexImage1D(target, 0, ifmt, w, 0, fmt, ty, data);
+    } else {
+        glTexImage2D(target, 0, ifmt, w, h, 0, fmt, ty, data);
+    }
 }
 
 static EGLDisplay g_egl;
 static EGLContext g_eglctx;
+
 static bool gl_up(void) {
-    if (g_eglctx) return true;
+    if (g_eglctx) {
+        return true;
+    }
     PFNEGLGETPLATFORMDISPLAYEXTPROC gpd = (void*)eglGetProcAddress("eglGetPlatformDisplayEXT");
     g_egl = gpd ? gpd(EGL_PLATFORM_SURFACELESS_MESA, EGL_DEFAULT_DISPLAY, 0) : EGL_NO_DISPLAY;
     if (!g_egl || !eglInitialize(g_egl, 0, 0)) {
@@ -496,7 +567,9 @@ static bool gl_up(void) {
 
 static void run_gl(Result* r) {
     r->api = "GL";
-    if (!gl_up()) return;
+    if (!gl_up()) {
+        return;
+    }
     // programs
     double t0 = now_ms();
     GLuint vs = gl_compile(GL_VERTEX_SHADER, g_drawvs);
@@ -504,7 +577,9 @@ static void run_gl(Result* r) {
     for (int i = 0; i < o_progs; i++) {
         GLuint fs = gl_compile(GL_FRAGMENT_SHADER, g_fs[i % g_nfs].src);
         progs[i] = fs ? gl_link(vs, fs, false) : 0;
-        if (!progs[i]) return;
+        if (!progs[i]) {
+            return;
+        }
     }
     glFinish();
     r->build_ms = now_ms() - t0;
@@ -515,9 +590,13 @@ static void run_gl(Result* r) {
         int n = g_npairs < o_progs ? g_npairs : o_progs;
         for (int i = 0; i < n; i++) {
             int v = g_pairs[i].v;
-            if (!vsh[v]) vsh[v] = gl_compile(GL_VERTEX_SHADER, g_vs[v].src);
+            if (!vsh[v]) {
+                vsh[v] = gl_compile(GL_VERTEX_SHADER, g_vs[v].src);
+            }
             GLuint fs = gl_compile(GL_FRAGMENT_SHADER, g_fs[g_pairs[i].f].src);
-            if (vsh[v] && fs) gl_link(vsh[v], fs, true);
+            if (vsh[v] && fs) {
+                gl_link(vsh[v], fs, true);
+            }
         }
         glFinish();
         fprintf(stderr, "GL: %d list programs (hw vertex shaders) built in %.0f ms\n", n, now_ms() - t0);
@@ -538,8 +617,9 @@ static void run_gl(Result* r) {
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_TEXTURE_2D, depth, 0);
 
     GLuint tex[NTEX], lightlut, foglut, ptmap, ptnoise, proctex;
-    for (int t = 0; t < NTEX; t++)
+    for (int t = 0; t < NTEX; t++) {
         gl_tex(GL_TEXTURE_2D, &tex[t], GL_RGBA8, TEXSZ, TEXSZ, GL_RGBA, GL_UNSIGNED_BYTE, g_texels[t], GL_REPEAT);
+    }
     glGenTextures(1, &lightlut);
     glBindTexture(GL_TEXTURE_1D_ARRAY, lightlut);
     glTexParameteri(GL_TEXTURE_1D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
@@ -574,7 +654,9 @@ static void run_gl(Result* r) {
     uint8_t* sp = glMapBufferRange(GL_ARRAY_BUFFER, 0, 2 * SLOT_BYTES, fl);
     GLint ualign = 256;
     glGetIntegerv(GL_UNIFORM_BUFFER_OFFSET_ALIGNMENT, &ualign);
-    for (int a = 0; a < 8; a++) glEnableVertexAttribArray(a);
+    for (int a = 0; a < 8; a++) {
+        glEnableVertexAttribArray(a);
+    }
 
     GLsync fence[2] = {};
     uint64_t f0, v0, f1, v1;
@@ -664,8 +746,12 @@ static void run_gl(Result* r) {
                 curvar = w->variant;
             }
             for (int u = 0; u < 3; u++) {
-                if (bound[u] == w->tex[u]) continue;
-                if (unit != u) glActiveTexture(GL_TEXTURE0 + u);
+                if (bound[u] == w->tex[u]) {
+                    continue;
+                }
+                if (unit != u) {
+                    glActiveTexture(GL_TEXTURE0 + u);
+                }
                 unit = u;
                 glBindTexture(GL_TEXTURE_2D, tex[w->tex[u]]);
                 bound[u] = w->tex[u];
@@ -782,8 +868,11 @@ static VkPhysicalDeviceProperties vprops;
     } while (0)
 
 static int mem_type(uint32_t bits, VkMemoryPropertyFlags want) {
-    for (uint32_t i = 0; i < vmem.memoryTypeCount; i++)
-        if ((bits & (1u << i)) && (vmem.memoryTypes[i].propertyFlags & want) == want) return i;
+    for (uint32_t i = 0; i < vmem.memoryTypeCount; i++) {
+        if ((bits & (1u << i)) && (vmem.memoryTypes[i].propertyFlags & want) == want) {
+            return i;
+        }
+    }
     return -1;
 }
 
@@ -792,14 +881,19 @@ typedef struct {
     VkDeviceMemory m;
     uint8_t* p;
 } Buf;
+
 static bool buf_make(Buf* b, VkDeviceSize size, VkBufferUsageFlags use) {
     VkBufferCreateInfo ci = {VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, .size = size, .usage = use};
-    if (vkCreateBuffer(vd, &ci, 0, &b->b)) return false;
+    if (vkCreateBuffer(vd, &ci, 0, &b->b)) {
+        return false;
+    }
     VkMemoryRequirements mr;
     vkGetBufferMemoryRequirements(vd, b->b, &mr);
     int t = mem_type(mr.memoryTypeBits, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
     VkMemoryAllocateInfo ai = {VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, .allocationSize = mr.size, .memoryTypeIndex = t};
-    if (t < 0 || vkAllocateMemory(vd, &ai, 0, &b->m)) return false;
+    if (t < 0 || vkAllocateMemory(vd, &ai, 0, &b->m)) {
+        return false;
+    }
     vkBindBufferMemory(vd, b->b, b->m, 0);
     vkMapMemory(vd, b->m, 0, VK_WHOLE_SIZE, 0, (void**)&b->p);
     return true;
@@ -810,6 +904,7 @@ typedef struct {
     VkDeviceMemory m;
     VkImageView v;
 } Img;
+
 static bool img_make(Img* im, VkImageType type, VkFormat fmt, int w, int h, int layers, VkImageUsageFlags use,
                      VkImageAspectFlags aspect) {
     VkImageCreateInfo ci = {VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
@@ -821,12 +916,16 @@ static bool img_make(Img* im, VkImageType type, VkFormat fmt, int w, int h, int 
                             .samples = 1,
                             .tiling = VK_IMAGE_TILING_OPTIMAL,
                             .usage = use};
-    if (vkCreateImage(vd, &ci, 0, &im->i)) return false;
+    if (vkCreateImage(vd, &ci, 0, &im->i)) {
+        return false;
+    }
     VkMemoryRequirements mr;
     vkGetImageMemoryRequirements(vd, im->i, &mr);
     VkMemoryAllocateInfo ai = {VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, .allocationSize = mr.size,
                                .memoryTypeIndex = mem_type(mr.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT)};
-    if (vkAllocateMemory(vd, &ai, 0, &im->m)) return false;
+    if (vkAllocateMemory(vd, &ai, 0, &im->m)) {
+        return false;
+    }
     vkBindImageMemory(vd, im->i, im->m, 0);
     VkImageViewType vt = type == VK_IMAGE_TYPE_1D ? (layers > 1 ? VK_IMAGE_VIEW_TYPE_1D_ARRAY : VK_IMAGE_VIEW_TYPE_1D)
                                                   : VK_IMAGE_VIEW_TYPE_2D;
@@ -851,8 +950,11 @@ static void barrier(VkCommandBuffer cb, VkImage img, VkImageAspectFlags aspect, 
 }
 
 static bool has_ext(VkExtensionProperties* e, uint32_t n, const char* name) {
-    for (uint32_t i = 0; i < n; i++)
-        if (!strcmp(e[i].extensionName, name)) return true;
+    for (uint32_t i = 0; i < n; i++) {
+        if (!strcmp(e[i].extensionName, name)) {
+            return true;
+        }
+    }
     return false;
 }
 
@@ -891,7 +993,9 @@ static const char* report_exts[] = {
 };
 
 static bool vk_up(void) {
-    if (vd) return true;
+    if (vd) {
+        return true;
+    }
     void* lib = dlopen(o_icd, RTLD_NOW | RTLD_LOCAL);
     if (!lib) {
         fprintf(stderr, "Vulkan: %s\n", dlerror());
@@ -903,14 +1007,18 @@ static bool vk_up(void) {
         uint32_t v = 5;
         neg(&v);
     }
-    if (!icd) icd = (void*)dlsym(lib, "vkGetInstanceProcAddr");
+    if (!icd) {
+        icd = (void*)dlsym(lib, "vkGetInstanceProcAddr");
+    }
     vkGetInstanceProcAddr = icd;
 #define GI(x) vk##x = (PFN_vk##x)vkGetInstanceProcAddr(vi, "vk" #x)
     GI(CreateInstance);
     GI(EnumerateInstanceExtensionProperties);
     PFN_vkEnumerateInstanceVersion eiv = (void*)vkGetInstanceProcAddr(0, "vkEnumerateInstanceVersion");
     uint32_t iver = VK_API_VERSION_1_0;
-    if (eiv) eiv(&iver);
+    if (eiv) {
+        eiv(&iver);
+    }
     uint32_t nie = 0;
     vkEnumerateInstanceExtensionProperties(0, &nie, 0);
     VkExtensionProperties* ie = calloc(nie, sizeof *ie);
@@ -919,8 +1027,11 @@ static bool vk_up(void) {
     int niexts = 0;
     static const char* inames[] = {"VK_KHR_get_physical_device_properties2", "VK_KHR_external_memory_capabilities",
                                    "VK_KHR_external_semaphore_capabilities"};
-    for (int i = 0; i < 3; i++)
-        if (has_ext(ie, nie, inames[i])) iexts[niexts++] = inames[i];
+    for (int i = 0; i < 3; i++) {
+        if (has_ext(ie, nie, inames[i])) {
+            iexts[niexts++] = inames[i];
+        }
+    }
     VkApplicationInfo app = {VK_STRUCTURE_TYPE_APPLICATION_INFO, .pApplicationName = "vk_spike",
                              .apiVersion = iver >= VK_API_VERSION_1_1 ? VK_API_VERSION_1_1 : VK_API_VERSION_1_0};
     VkInstanceCreateInfo ici = {VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO, .pApplicationInfo = &app,
@@ -963,21 +1074,26 @@ static bool vk_up(void) {
             (unsigned long long)vprops.limits.minUniformBufferOffsetAlignment, vprops.limits.maxBoundDescriptorSets,
             vprops.limits.maxPushConstantsSize, vprops.limits.maxDescriptorSetUniformBuffersDynamic,
             vprops.limits.timestampPeriod, vprops.limits.timestampComputeAndGraphics);
-    for (uint32_t i = 0; i < vmem.memoryTypeCount; i++)
+    for (uint32_t i = 0; i < vmem.memoryTypeCount; i++) {
         fprintf(stderr, "memory type %u: flags 0x%x heap %u\n", i, vmem.memoryTypes[i].propertyFlags,
                 vmem.memoryTypes[i].heapIndex);
+    }
     uint32_t nde = 0;
     vkEnumerateDeviceExtensionProperties(vpd, 0, &nde, 0);
     VkExtensionProperties* de = calloc(nde, sizeof *de);
     vkEnumerateDeviceExtensionProperties(vpd, 0, &nde, de);
     fprintf(stderr, "device extensions (%u):", nde);
-    for (size_t i = 0; i < sizeof report_exts / sizeof *report_exts; i++)
+    for (size_t i = 0; i < sizeof report_exts / sizeof *report_exts; i++) {
         fprintf(stderr, " %s=%d", report_exts[i] + 3, has_ext(de, nde, report_exts[i]));
+    }
     fprintf(stderr, "\n");
     const char* dexts[32];
     int ndexts = 0;
-    for (size_t i = 0; i < sizeof want_exts / sizeof *want_exts; i++)
-        if (has_ext(de, nde, want_exts[i])) dexts[ndexts++] = want_exts[i];
+    for (size_t i = 0; i < sizeof want_exts / sizeof *want_exts; i++) {
+        if (has_ext(de, nde, want_exts[i])) {
+            dexts[ndexts++] = want_exts[i];
+        }
+    }
     float prio = 1;
     VkDeviceQueueCreateInfo qci = {VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO, .queueFamilyIndex = 0, .queueCount = 1,
                                    .pQueuePriorities = &prio};
@@ -1133,7 +1249,9 @@ static VkPipeline vk_pipeline(VkPipelineCache cache, VkPipelineLayout layout, Vk
                                        .renderPass = rp};
     VkPipeline p = 0;
     VkResult r = vkCreateGraphicsPipelines(vd, cache, 1, &ci, 0, &p);
-    if (r) fprintf(stderr, "vkCreateGraphicsPipelines = %d\n", r);
+    if (r) {
+        fprintf(stderr, "vkCreateGraphicsPipelines = %d\n", r);
+    }
     return p;
 }
 
@@ -1158,7 +1276,9 @@ static void vk_upload(VkCommandBuffer cb, Buf* stage, size_t* soff, Img* im, int
 
 static void run_vk(Result* r) {
     r->api = "Vulkan";
-    if (!vk_up()) return;
+    if (!vk_up()) {
+        return;
+    }
     // layout: one set for everything, three dynamic uniform buffers, push constants
     VkDescriptorSetLayoutBinding lb[VKB_COUNT];
     for (int i = 0; i < VKB_COUNT; i++) {
@@ -1181,8 +1301,9 @@ static void run_vk(Result* r) {
     VkFormat dfmt = VK_FORMAT_D24_UNORM_S8_UINT;
     VkFormatProperties fp;
     vkGetPhysicalDeviceFormatProperties(vpd, dfmt, &fp);
-    if (!(fp.optimalTilingFeatures & VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT))
+    if (!(fp.optimalTilingFeatures & VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT)) {
         dfmt = VK_FORMAT_D32_SFLOAT_S8_UINT;
+    }
     VkAttachmentDescription ad[2] = {
         {0, VK_FORMAT_R8G8B8A8_UNORM, 1, VK_ATTACHMENT_LOAD_OP_CLEAR, VK_ATTACHMENT_STORE_OP_STORE,
          VK_ATTACHMENT_LOAD_OP_DONT_CARE, VK_ATTACHMENT_STORE_OP_DONT_CARE, VK_IMAGE_LAYOUT_UNDEFINED,
@@ -1224,7 +1345,9 @@ static void run_vk(Result* r) {
         uint32_t* spv = f ? glsl_to_spirv(f, 1, &nw, &r->spirv_ms) : 0;
         if (!spv) {
             fprintf(stderr, "fragment shader %d did not convert\n", i);
-            if (getenv("VKSPIKE_DUMP")) fprintf(stderr, "%s\n", f ? f : g_fs[i % g_nfs].src);
+            if (getenv("VKSPIKE_DUMP")) {
+                fprintf(stderr, "%s\n", f ? f : g_fs[i % g_nfs].src);
+            }
             return;
         }
         fsm[i] = vk_module(spv, nw);
@@ -1235,7 +1358,9 @@ static void run_vk(Result* r) {
         Draw* w = &g_scene[d];
         if (!pipes[w->prog][w->variant]) {
             pipes[w->prog][w->variant] = vk_pipeline(cache, layout, rp, vsm, fsm[w->prog], w->variant, false);
-            if (!pipes[w->prog][w->variant]) return;
+            if (!pipes[w->prog][w->variant]) {
+                return;
+            }
             npipes++;
         }
     }
@@ -1243,15 +1368,23 @@ static void run_vk(Result* r) {
     fprintf(stderr, "Vulkan: %d pipelines for %d programs: %.0f ms (GLSL->SPIR-V %.0f ms of it)\n", npipes, o_progs,
             r->build_ms, r->spirv_ms);
     t0 = now_ms();
-    for (int i = 0; i < o_progs; i++)
-        for (int v = 0; v < NVARIANT; v++)
-            if (pipes[i][v]) vk_pipeline(cache, layout, rp, vsm, fsm[i], v, false);
+    for (int i = 0; i < o_progs; i++) {
+        for (int v = 0; v < NVARIANT; v++) {
+            if (pipes[i][v]) {
+                vk_pipeline(cache, layout, rp, vsm, fsm[i], v, false);
+            }
+        }
+    }
     fprintf(stderr, "Vulkan: the same %d pipelines again from the warm cache: %.1f ms\n", npipes, now_ms() - t0);
     // a second blend state on a known shader pair: the price of state baked into pipelines
     t0 = now_ms();
-    for (int i = 0; i < o_progs && i < 10; i++)
-        for (int v = 0; v < NVARIANT; v++)
-            if (!pipes[i][v]) vk_pipeline(cache, layout, rp, vsm, fsm[i], v, false);
+    for (int i = 0; i < o_progs && i < 10; i++) {
+        for (int v = 0; v < NVARIANT; v++) {
+            if (!pipes[i][v]) {
+                vk_pipeline(cache, layout, rp, vsm, fsm[i], v, false);
+            }
+        }
+    }
     fprintf(stderr, "Vulkan: new state variants of known shaders (up to 10 programs): %.1f ms\n", now_ms() - t0);
     if (g_npairs) {
         double sp_ms = 0;
@@ -1265,15 +1398,21 @@ static void run_vk(Result* r) {
                 uint32_t* spv = s ? glsl_to_spirv(s, 0, &nw, &sp_ms) : 0;
                 if (!spv) {
                     fprintf(stderr, "list vertex shader %d did not convert\n", v);
-                    if (getenv("VKSPIKE_DUMP")) fprintf(stderr, "%s\n", s ? s : g_vs[v].src);
+                    if (getenv("VKSPIKE_DUMP")) {
+                        fprintf(stderr, "%s\n", s ? s : g_vs[v].src);
+                    }
                     continue;
                 }
                 vm[v] = vk_module(spv, nw);
             }
             char* f = vkglsl_fixup(g_fs[g_pairs[i].f].src, 1);
             uint32_t* spv = f ? glsl_to_spirv(f, 1, &nw, &sp_ms) : 0;
-            if (!spv) continue;
-            if (vk_pipeline(cache, layout, rp, vm[v], vk_module(spv, nw), 0, true)) built++;
+            if (!spv) {
+                continue;
+            }
+            if (vk_pipeline(cache, layout, rp, vm[v], vk_module(spv, nw), 0, true)) {
+                built++;
+            }
         }
         fprintf(stderr,
                 "Vulkan: %d of %d list programs (hw vertex shaders) built in %.0f ms "
@@ -1308,8 +1447,9 @@ static void run_vk(Result* r) {
         return;
     }
     const VkImageUsageFlags su = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
-    for (int t = 0; t < NTEX; t++)
+    for (int t = 0; t < NTEX; t++) {
         img_make(&tex[t], VK_IMAGE_TYPE_2D, VK_FORMAT_R8G8B8A8_UNORM, TEXSZ, TEXSZ, 1, su, VK_IMAGE_ASPECT_COLOR_BIT);
+    }
     img_make(&lightlut, VK_IMAGE_TYPE_1D, VK_FORMAT_R16_UNORM, 256, 1, 32, su, VK_IMAGE_ASPECT_COLOR_BIT);
     img_make(&foglut, VK_IMAGE_TYPE_1D, VK_FORMAT_R16_UNORM, 129, 1, 1, su, VK_IMAGE_ASPECT_COLOR_BIT);
     img_make(&ptmap, VK_IMAGE_TYPE_1D, VK_FORMAT_R16G16_UNORM, 128, 1, 1, su, VK_IMAGE_ASPECT_COLOR_BIT);
@@ -1374,7 +1514,7 @@ static void run_vk(Result* r) {
     VkBuffer* ibufs = 0;
     if (o_ibuf_exact) {
         ibufs = calloc(2 * o_draws, sizeof *ibufs);
-        for (int s = 0; s < 2; s++)
+        for (int s = 0; s < 2; s++) {
             for (int d = 0; d < o_draws; d++) {
                 VkBufferCreateInfo ci = {VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, .size = sizeof g_idx,
                                          .usage = VK_BUFFER_USAGE_INDEX_BUFFER_BIT};
@@ -1388,9 +1528,12 @@ static void run_vk(Result* r) {
                 }
                 CK(vkBindBufferMemory(vd, ibufs[s * o_draws + d], ring.m, at));
             }
+        }
     }
     size_t ualign = vprops.limits.minUniformBufferOffsetAlignment;
-    if (ualign < 16) ualign = 16;
+    if (ualign < 16) {
+        ualign = 16;
+    }
 
     // initial contents
     {
@@ -1398,8 +1541,9 @@ static void run_vk(Result* r) {
                                        .flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT};
         vkBeginCommandBuffer(cmd[0], &bi);
         size_t so = 0;
-        for (int t = 0; t < NTEX; t++)
+        for (int t = 0; t < NTEX; t++) {
             vk_upload(cmd[0], &stage[0], &so, &tex[t], 1, 0, 0, TEXSZ, TEXSZ, g_texels[t], TEXSZ * TEXSZ * 4, true);
+        }
         vk_upload(cmd[0], &stage[0], &so, &lightlut, 32, 0, 0, 256, 1, g_lightlut, sizeof g_lightlut, true);
         vk_upload(cmd[0], &stage[0], &so, &foglut, 1, 0, 0, 129, 1, g_foglut, sizeof g_foglut, true);
         vk_upload(cmd[0], &stage[0], &so, &ptmap, 1, 0, 0, 128, 1, g_ptmap, sizeof g_ptmap, true);
@@ -1494,7 +1638,9 @@ static void run_vk(Result* r) {
             VkPipeline p = pipes[w->prog][w->variant];
             if (p != curpipe) {
                 vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, p);
-                if (!curpipe) vkCmdPushConstants(cb, layout, VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof push, &push);
+                if (!curpipe) {
+                    vkCmdPushConstants(cb, layout, VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof push, &push);
+                }
                 curpipe = p;
             }
             int key = (w->tex[0] * NTEX + w->tex[1]) * NTEX + w->tex[2];
@@ -1516,7 +1662,9 @@ static void run_vk(Result* r) {
                                                            b == VKB_FRAGUNI   ? sizeof(FragUniforms)
                                                            : b == VKB_VERTUNI ? 1600
                                                                               : 592};
-                        if (b == VKB_FREECAM) bufi[b].range = 80;
+                        if (b == VKB_FREECAM) {
+                            bufi[b].range = 80;
+                        }
                         wr[b].pBufferInfo = &bufi[b];
                     } else {
                         Img* im[] = {&tex[w->tex[0]], &shadow, &tex[w->tex[1]], &tex[w->tex[2]], &proctex,
@@ -1538,10 +1686,14 @@ static void run_vk(Result* r) {
             VkBuffer vbs[2] = {ring.b, ring.b};
             VkDeviceSize vos[2] = {va, vb};
             vkCmdBindVertexBuffers(cb, 0, 2, vbs, vos);
-            if (o_nonindexed) vkCmdDraw(cb, NIDX, 1, 0, 0);
-            else {
-                if (o_ibuf_exact) vkCmdBindIndexBuffer(cb, ibufs[s * o_draws + d], 0, VK_INDEX_TYPE_UINT16);
-                else vkCmdBindIndexBuffer(cb, ring.b, io, VK_INDEX_TYPE_UINT16);
+            if (o_nonindexed) {
+                vkCmdDraw(cb, NIDX, 1, 0, 0);
+            } else {
+                if (o_ibuf_exact) {
+                    vkCmdBindIndexBuffer(cb, ibufs[s * o_draws + d], 0, VK_INDEX_TYPE_UINT16);
+                } else {
+                    vkCmdBindIndexBuffer(cb, ring.b, io, VK_INDEX_TYPE_UINT16);
+                }
                 vkCmdDrawIndexed(cb, NIDX, 1, 0, 0, 0);
             }
         }
@@ -1585,7 +1737,9 @@ static void run_vk(Result* r) {
 // sampled by GL through EGL_EXT_image_dma_buf_import: how Vulkan frames would reach the
 // present thread, which keeps its GL panels, bridge menu and filters.
 static void run_dmabuf(void) {
-    if (!vk_up() || !gl_up()) return;
+    if (!vk_up() || !gl_up()) {
+        return;
+    }
     if (!vkGetMemoryFdKHR) {
         fprintf(stderr, "dmabuf: no vkGetMemoryFdKHR\n");
         return;
@@ -1624,7 +1778,9 @@ static void run_dmabuf(void) {
     // fill it on the GPU: a clear by copy of a known pattern
     Buf st;
     buf_make(&st, FBW * FBH * 4, VK_BUFFER_USAGE_TRANSFER_SRC_BIT);
-    for (int i = 0; i < FBW * FBH; i++) ((uint32_t*)st.p)[i] = 0xff000000 | (i * 2654435761u >> 8);
+    for (int i = 0; i < FBW * FBH; i++) {
+        ((uint32_t*)st.p)[i] = 0xff000000 | (i * 2654435761u >> 8);
+    }
     VkCommandPool pool;
     VkCommandPoolCreateInfo cpc = {VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO};
     CK(vkCreateCommandPool(vd, &cpc, 0, &pool));
@@ -1680,7 +1836,9 @@ static void run_dmabuf(void) {
     uint32_t* px = malloc(FBW * FBH * 4);
     glReadPixels(0, 0, FBW, FBH, GL_RGBA, GL_UNSIGNED_BYTE, px);
     int bad = 0;
-    for (int i = 0; i < FBW * FBH; i++) bad += px[i] != ((uint32_t*)st.p)[i];
+    for (int i = 0; i < FBW * FBH; i++) {
+        bad += px[i] != ((uint32_t*)st.p)[i];
+    }
     fprintf(stderr,
             "dmabuf: Vulkan image (pitch %llu) imported into GL in %.2f ms, %d of %d pixels "
             "differ, framebuffer status 0x%x\n",
@@ -1693,10 +1851,15 @@ static void save_ppm(const char* dir, const char* name, const uint8_t* px) {
     char path[512];
     snprintf(path, sizeof path, "%s/%s.ppm", dir, name);
     FILE* f = fopen(path, "wb");
-    if (!f) return;
+    if (!f) {
+        return;
+    }
     fprintf(f, "P6\n%d %d\n255\n", FBW, FBH);
-    for (int y = FBH - 1; y >= 0; y--)
-        for (int x = 0; x < FBW; x++) fwrite(px + (y * FBW + x) * 4, 1, 3, f);
+    for (int y = FBH - 1; y >= 0; y--) {
+        for (int x = 0; x < FBW; x++) {
+            fwrite(px + (y * FBW + x) * 4, 1, 3, f);
+        }
+    }
     fclose(f);
 }
 
@@ -1762,28 +1925,48 @@ int main(int argc, char** argv) {
         fprintf(stderr, "need --vert (Tanuki's src/video/hostshaders/gpu.vert)\n");
         return 2;
     }
-    if (o_list) load_list(o_list);
-    if (!g_nfs) synth_fs(o_progs);
+    if (o_list) {
+        load_list(o_list);
+    }
+    if (!g_nfs) {
+        synth_fs(o_progs);
+    }
     scene_build();
     fprintf(stderr,
             "scene: %d draws a frame of %d triangles, %d programs, %d frames (+%d warm-up), "
             "%d texture updates a frame%s\n",
             o_draws, NIDX / 3, o_progs, o_frames, o_warm, o_texupdates, o_tiny ? ", 1-pixel scissor" : "");
     Result g = {.api = "GL"}, k = {.api = "Vulkan"};
-    if (o_dmabuf) run_dmabuf();
-    if (!strcmp(o_mode, "gl") || !strcmp(o_mode, "both")) run_gl(&g);
-    if (!strcmp(o_mode, "vk") || !strcmp(o_mode, "both")) run_vk(&k);
+    if (o_dmabuf) {
+        run_dmabuf();
+    }
+    if (!strcmp(o_mode, "gl") || !strcmp(o_mode, "both")) {
+        run_gl(&g);
+    }
+    if (!strcmp(o_mode, "vk") || !strcmp(o_mode, "both")) {
+        run_vk(&k);
+    }
     if (!o_compile_only) {
-        if (!strcmp(o_mode, "gl") || !strcmp(o_mode, "both")) report(&g);
-        if (!strcmp(o_mode, "vk") || !strcmp(o_mode, "both")) report(&k);
+        if (!strcmp(o_mode, "gl") || !strcmp(o_mode, "both")) {
+            report(&g);
+        }
+        if (!strcmp(o_mode, "vk") || !strcmp(o_mode, "both")) {
+            report(&k);
+        }
     }
     if (g.shot && k.shot) {
         int diff = 0, maxd = 0;
         for (int i = 0; i < FBW * FBH * 4; i++) {
-            if ((i & 3) == 3) continue;
+            if ((i & 3) == 3) {
+                continue;
+            }
             int d = abs(g.shot[i] - k.shot[i]);
-            if (d > maxd) maxd = d;
-            if (d > 2) diff++;
+            if (d > maxd) {
+                maxd = d;
+            }
+            if (d > 2) {
+                diff++;
+            }
         }
         printf("pictures: %d channel values differ by more than 2 (of %d), largest difference %d\n", diff,
                FBW * FBH * 3, maxd);

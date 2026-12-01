@@ -13,8 +13,11 @@ namespace fs = std::filesystem;
 
 inline bool any_spelling(const fs::path& dir, const std::string& stem) {
     std::error_code error;
-    for (const char* ext : {".pdf", ".PDF", ".cbz", ".CBZ", ".manual", ".MANUAL"})
-        if (fs::exists(dir / (stem + ext), error)) return true;
+    for (const char* ext : {".pdf", ".PDF", ".cbz", ".CBZ", ".manual", ".MANUAL"}) {
+        if (fs::exists(dir / (stem + ext), error)) {
+            return true;
+        }
+    }
     return false;
 }
 } // namespace manual_mark_detail
@@ -28,18 +31,32 @@ inline bool manual_game(const std::filesystem::path& rom, const std::string& sys
                         const std::filesystem::path& library_folder, bool refresh = false) {
     using namespace manual_mark_detail;
     static std::map<fs::path, bool> known;
-    if (refresh) known.clear();
-    if (system == "3ds" || system == "gw" || system == "ports" || system == "portmaster") return false;
+    if (refresh) {
+        known.clear();
+    }
+    if (system == "3ds" || system == "gw" || system == "ports" || system == "apps" || system == "portmaster") {
+        return false;
+    }
     auto found = known.find(rom);
-    if (found != known.end()) return found->second;
+    if (found != known.end()) {
+        return found->second;
+    }
     bool& result = known[rom] = false;
     std::error_code error;
-    if (any_spelling(rom.parent_path(), rom.stem().string())) return result = true;
-    if (!library_folder.empty())
-        for (const char* name : {"manual.pdf", "manual.cbz", "manual"})
-            if (fs::exists(library_folder / name, error)) return result = true;
+    if (any_spelling(rom.parent_path(), rom.stem().string())) {
+        return result = true;
+    }
+    if (!library_folder.empty()) {
+        for (const char* name : {"manual.pdf", "manual.cbz", "manual"}) {
+            if (fs::exists(library_folder / name, error)) {
+                return result = true;
+            }
+        }
+    }
     return result;
 }
 
 // After an artwork job, which may have saved manuals (runtime/screenscraper.py).
-inline void forget_manuals() { manual_game({}, "3ds", {}, true); }
+inline void forget_manuals() {
+    manual_game({}, "3ds", {}, true);
+}

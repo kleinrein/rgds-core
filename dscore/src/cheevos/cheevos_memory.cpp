@@ -20,7 +20,9 @@ const char* user_agent() {
 
 bool Memory::attach(NDS& nds, std::string& err) {
   err.clear();
-  for (Region& r : regions_) r = Region{};
+  for (Region& r : regions_) {
+    r = Region{};
+  }
   max_address_ = 0;
 
   // DSi map = DS map with its hole filled: 16 MB main RAM instead of 4 MB, then data TCM.
@@ -38,6 +40,7 @@ bool Memory::attach(NDS& nds, std::string& err) {
     u8* host;
     const char* what;
   };
+
   mem::Bus& bus = nds.bus;
   const Expect expect_ds[3] = {
       {mem::Bus::MAIN_RAM_SIZE, bus.main_ram.get(), "main RAM"},
@@ -73,7 +76,9 @@ bool Memory::attach(NDS& nds, std::string& err) {
       err = std::string("no buffer for ") + expect[i].what;
       return false;
     }
-    if (rr.end_address > max_address_) max_address_ = rr.end_address;
+    if (rr.end_address > max_address_) {
+      max_address_ = rr.end_address;
+    }
   }
   return true;
 }
@@ -108,11 +113,15 @@ u32 Memory::read(u32 address, u8* dst, u32 n) const {
 }
 
 bool Memory::supported(u32 address, u32 n) const {
-  if (n == 0) return true;
+  if (n == 0) {
+    return true;
+  }
   u8 scratch[64];
   while (n) {
     const u32 take = n < sizeof scratch ? n : static_cast<u32>(sizeof scratch);
-    if (read(address, scratch, take) != take) return false;
+    if (read(address, scratch, take) != take) {
+      return false;
+    }
     address += take;
     n -= take;
   }
@@ -122,10 +131,16 @@ bool Memory::supported(u32 address, u32 n) const {
 u32 Memory::peek(u32 address, u32 num_bytes, void* ud) {
   const Memory* m = static_cast<const Memory*>(ud);
   u8 b[4] = {};
-  if (num_bytes > sizeof b) num_bytes = sizeof b;
-  if (m) m->read(address, b, num_bytes);
+  if (num_bytes > sizeof b) {
+    num_bytes = sizeof b;
+  }
+  if (m) {
+    m->read(address, b, num_bytes);
+  }
   u32 v = 0; // little-endian, matching rcheevos' convention
-  for (u32 i = 0; i < num_bytes; ++i) v |= static_cast<u32>(b[i]) << (8 * i);
+  for (u32 i = 0; i < num_bytes; ++i) {
+    v |= static_cast<u32>(b[i]) << (8 * i);
+  }
   return v;
 }
 

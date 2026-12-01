@@ -1,4 +1,5 @@
 #pragma once
+#include "launcher/runtime_helper.hpp"
 // Menu watching, the background worker and the service poll.
 // Members of App in main.cpp; included once, right after the class.
 
@@ -7,8 +8,9 @@ void App::watch_menu(Uint32 now) {
     // slower poll. The first frame starts with the supervisor's real state.
     if (!o.game_menu || o.preview ||
         (rendered_frames &&
-         now - menu_poll < (menu_pending_token.empty() && menu_status["state"] != "busy" ? 100u : 20u)))
+         now - menu_poll < (menu_pending_token.empty() && menu_status["state"] != "busy" ? 100u : 20u))) {
         return;
+    }
     menu_poll = now;
     auto value = fields(o.data / "session/game-menu.status");
     if (value["view_request"] != menu_status["view_request"] && std::atoi(value["view_request"].c_str()) > 0) {
@@ -17,7 +19,9 @@ void App::watch_menu(Uint32 now) {
         if (value["view"] == "switcher") {
             load_switcher();
             settings.page = Page::GameSwitcher;
-        } else settings.page = Page::QuickMenu;
+        } else {
+            settings.page = Page::QuickMenu;
+        }
         settings.focus = 0;
         load_cheats();
         load_net_session();
@@ -37,29 +41,39 @@ void App::watch_menu(Uint32 now) {
     // busy state until the supervisor acknowledges this exact request.
     if (menu_pending_token.empty() || value["request_token"] == menu_pending_token) {
         if (!menu_pending_token.empty() && value["state"] != "busy") {
-            if (value["state"] == "error") emit_sound(MenuCue::Error);
+            if (value["state"] == "error") {
+                emit_sound(MenuCue::Error);
+            }
             // The direct present has no GL pass: the filter is saved and needs the renderer, so offer the restart.
             else if (menu_sound_action.rfind("shader:", 0) == 0 && value["message"].rfind("Shader saved", 0) == 0) {
                 settings.page = Page::ApplyShader;
                 settings.focus = 0;
-            } else if (menu_sound_action == "save" || menu_sound_action.rfind("slot-save:", 0) == 0)
+            } else if (menu_sound_action == "save" || menu_sound_action.rfind("slot-save:", 0) == 0) {
                 emit_sound(MenuCue::Save);
-            else if (menu_sound_action == "load" || menu_sound_action.rfind("slot-load:", 0) == 0)
+            } else if (menu_sound_action == "load" || menu_sound_action.rfind("slot-load:", 0) == 0) {
                 emit_sound(MenuCue::Load);
-            else if (menu_sound_action == "screenshot") emit_sound(MenuCue::Save); // the menu's own cue and buzz
+            } else if (menu_sound_action == "screenshot") {
+                emit_sound(MenuCue::Save); // the menu's own cue and buzz
+            }
             // The supervisor saves live graphics choices after the engine accepts them; show what it stored.
             if ((menu_sound_action.rfind("graphics:", 0) == 0 || menu_sound_action.rfind("filter2d:", 0) == 0 ||
                  menu_sound_action.rfind("adaptive:", 0) == 0) &&
-                value["state"] != "error")
+                value["state"] != "error") {
                 game_preferences = library_cache.reload_options(model.games[0]);
+            }
             // The engine rewrote its cheat list before answering; show that, whichever way it went.
-            if (menu_sound_action.rfind("cheat:", 0) == 0) load_cheats();
+            if (menu_sound_action.rfind("cheat:", 0) == 0) {
+                load_cheats();
+            }
             // RG DS Play's view: what the runtime stored once the player applied it.
-            if (menu_sound_action.rfind("play-graphics:", 0) == 0 || menu_sound_action.rfind("play-color:", 0) == 0)
+            if (menu_sound_action.rfind("play-graphics:", 0) == 0 || menu_sound_action.rfind("play-color:", 0) == 0) {
                 load_play_view();
+            }
             menu_sound_action.clear();
         }
-        if (value["state"] != "busy") menu_pending_token.clear();
+        if (value["state"] != "busy") {
+            menu_pending_token.clear();
+        }
         if (!same_fields(value, menu_status)) {
             menu_status = std::move(value);
             dirty = true;
@@ -77,20 +91,29 @@ void App::watch_menu(Uint32 now) {
         volume_applied = level;
         if (!volume_unsaved && !system.volume_pending() && level != hardware.volume_percent) {
             hardware.volume_percent = level;
-            if (level > 0) unmuted_volume = level;
+            if (level > 0) {
+                unmuted_volume = level;
+            }
             volume_toast = now + 1800;
             dirty = true;
         }
     }
-    if (menu_status["state"] == "home") quit = true;
+    if (menu_status["state"] == "home") {
+        quit = true;
+    }
 }
 
 void App::start_worker(const std::string& operation, const std::string& payload) {
     if (worker > 0 && (worker_action == "device.info" || worker_action == "device.update-auto") &&
-        operation != "device.info")
+        operation != "device.info") {
         stop_worker();
-    if (worker > 0 && worker_action == "index" && operation.rfind("device.", 0) == 0) stop_worker();
-    if (worker > 0) return;
+    }
+    if (worker > 0 && worker_action == "index" && operation.rfind("device.", 0) == 0) {
+        stop_worker();
+    }
+    if (worker > 0) {
+        return;
+    }
     bool busy_visible = (operation != "device.info" && operation != "device.startup-info") ||
                         settings.page == Page::Wifi || settings.page == Page::Bluetooth ||
                         settings.page == Page::Homebrew || !service_notice.empty();
@@ -103,18 +126,21 @@ void App::start_worker(const std::string& operation, const std::string& payload)
     fs::path script = fs::path("runtime") / (device         ? "device_services.py"
                                              : achievements ? "achievements.py"
                                                             : "scraper.py");
-    std::vector<std::string> args = {"python3",
-                                     "-B",
-                                     (o.app.empty() ? script : o.app / script).string(),
-                                     device         ? operation.substr(7)
-                                     : achievements ? operation.substr(13)
-                                                    : operation,
-                                     "--data",
-                                     o.data.string()};
+    std::vector<std::string> args = {"python3", "-B", (o.app.empty() ? script : o.app / script).string()};
+    // rgds-run answers the device operations it has ported and runs device_services.py for the rest
+    if (device) {
+        args = runtime_helper(o.app.empty() ? fs::current_path() : o.app, "device", "device_services.py");
+    }
+    args.insert(args.end(), {device         ? operation.substr(7)
+                             : achievements ? operation.substr(13)
+                                            : operation,
+                             "--data", o.data.string()});
     if (device) {
         args.push_back("--app");
         args.push_back((o.app.empty() ? fs::current_path() : o.app).string());
-        if (o.preview) args.push_back("--preview");
+        if (o.preview) {
+            args.push_back("--preview");
+        }
     } else if (!achievements) {
         static const std::array<const char*, 4> providers = {"auto", "gametdb", "libretro", "screenscraper"};
         args.push_back("--provider");
@@ -129,8 +155,12 @@ void App::start_worker(const std::string& operation, const std::string& payload)
         }
         // Game info and extra pictures ride along with the covers when they are switched on.
         std::string extras = preferences.game_info ? "info" : "";
-        if (preferences.extra_pictures & 1) extras += std::string(extras.empty() ? "" : ",") + "snap";
-        if (preferences.extra_pictures & 2) extras += std::string(extras.empty() ? "" : ",") + "title";
+        if (preferences.extra_pictures & 1) {
+            extras += std::string(extras.empty() ? "" : ",") + "snap";
+        }
+        if (preferences.extra_pictures & 2) {
+            extras += std::string(extras.empty() ? "" : ",") + "title";
+        }
         if (operation == "scrape" && !extras.empty()) {
             args.push_back("--extras");
             args.push_back(extras);
@@ -162,7 +192,9 @@ void App::start_worker(const std::string& operation, const std::string& payload)
             ::close(log);
         }
         std::vector<char*> argv;
-        for (auto& arg : args) argv.push_back(arg.data());
+        for (auto& arg : args) {
+            argv.push_back(arg.data());
+        }
         argv.push_back(nullptr);
         execvp(argv[0], argv.data());
         _exit(127);
@@ -180,11 +212,15 @@ void App::start_worker(const std::string& operation, const std::string& payload)
     worker = child;
     worker_action = operation;
     worker_ok = false;
-    if (busy_visible) dirty = true;
+    if (busy_visible) {
+        dirty = true;
+    }
 }
 
 void App::stop_worker() {
-    if (worker <= 0) return;
+    if (worker <= 0) {
+        return;
+    }
     if (waitpid(worker, nullptr, WNOHANG) == 0) {
         kill(worker, SIGTERM);
         for (int i = 0; i < 100; i++) {
@@ -214,8 +250,12 @@ void App::request_shutdown(const std::string& kind) {
         stop_worker();
         profile_removing = profile_erasing = false;
     }
-    if (worker <= 0) start_worker(operation);
-    if (worker > 0 && worker_action == operation) begin_shutdown(kind);
+    if (worker <= 0) {
+        start_worker(operation);
+    }
+    if (worker > 0 && worker_action == operation) {
+        begin_shutdown(kind);
+    }
 }
 
 void App::poll_service(Uint32 now) {
@@ -230,8 +270,9 @@ void App::poll_service(Uint32 now) {
             service_poll = 0;
             artwork_finished = worker_action == "index" || worker_action == "scrape";
             if (worker_action != "device.info" || settings.page == Page::System || settings.page == Page::Wifi ||
-                settings.page == Page::Bluetooth || settings.page == Page::Homebrew)
+                settings.page == Page::Bluetooth || settings.page == Page::Homebrew) {
                 dirty = true;
+            }
         }
     }
     // Signing in to ScreenScraper makes it the artwork source; signing out of it goes back to Automatic.
@@ -248,23 +289,32 @@ void App::poll_service(Uint32 now) {
         remember_appearance();
     }
     if (artwork_finished) {
-        if (settings.page == Page::GameArtwork && !model.games.empty())
+        if (settings.page == Page::GameArtwork && !model.games.empty()) {
             artwork_result = fields(item_folder(model.selected) / "artwork-status.ini");
+        }
         library_cache.invalidate_metadata();
-        if (media.refresh()) library_cache.invalidate_titles();
+        if (media.refresh()) {
+            library_cache.invalidate_titles();
+        }
         forget_manuals();
         // New ratings can show or hide games on this profile. The change waits until the player is back at a list.
-        if (active_rules.needs_ratings()) visibility_changed = true;
+        if (active_rules.needs_ratings()) {
+            visibility_changed = true;
+        }
     }
     // New games found by the watcher: the index step has run, so fetch what is missing for them.
     if (artwork_finished && auto_scrape_pending && worker_action == "index") {
         auto_scrape_pending = false;
-        if (worker_ok && preferences.auto_scrape) start_worker("scrape");
+        if (worker_ok && preferences.auto_scrape) {
+            start_worker("scrape");
+        }
     }
     // Status files change only through workers; poll quickly while one runs.
     bool quick = worker > 0 || now - worker_finished_at < 1000 || settings.page == Page::SaveGallery ||
                  !menu_pending_token.empty();
-    if (now - service_poll < (quick ? 250u : 2000u)) return;
+    if (now - service_poll < (quick ? 250u : 2000u)) {
+        return;
+    }
     service_poll = now;
     auto next = fields(o.data / "scraper/status.ini");
     auto account = fields(o.data / "scraper/account.ini")["user"];
@@ -285,7 +335,9 @@ void App::poll_service(Uint32 now) {
     if (!same_fields(next, service)) {
         service = std::move(next);
         library_cache.invalidate_metadata();
-        if (media.refresh()) library_cache.invalidate_titles();
+        if (media.refresh()) {
+            library_cache.invalidate_titles();
+        }
         dirty = true;
     }
     auto device = fields(o.data / "device/status.ini");
@@ -295,7 +347,9 @@ void App::poll_service(Uint32 now) {
     }
     welcome_import_poll();
     experience = fields(o.data / "experience.ini");
-    if (!experience.count("auto_update")) experience["auto_update"] = "1";
+    if (!experience.count("auto_update")) {
+        experience["auto_update"] = "1";
+    }
     if (settings.page == Page::SaveGallery && !model.games.empty()) {
         auto next = fields(gallery_root() / "index.ini");
         if (next != slots) {
@@ -310,17 +364,24 @@ void App::poll_service(Uint32 now) {
         dirty = true;
     }
     if (worker <= 0 && worker_ok && (worker_action == "device.update-apply" || worker_action == "device.rollback") &&
-        update_status["state"] == "restarting")
+        update_status["state"] == "restarting") {
         quit = true;
+    }
     // the session takes it from here (usr/libexec/rgds/session)
-    if (worker <= 0 && worker_ok && worker_action == "device.usb-drive" && !o.preview) quit = true;
+    if (worker <= 0 && worker_ok && worker_action == "device.usb-drive" && !o.preview) {
+        quit = true;
+    }
     if (shutting_down() && worker <= 0 && !worker_ok) {
         shutdown_at = 0;
         shutdown_kind.clear();
         dirty = true;
     }
-    if (worker <= 0 && profile_removing) profile_removal_finished(worker_ok);
-    if (worker <= 0 && profile_erasing) profile_erasing_finished(worker_ok);
+    if (worker <= 0 && profile_removing) {
+        profile_removal_finished(worker_ok);
+    }
+    if (worker <= 0 && profile_erasing) {
+        profile_erasing_finished(worker_ok);
+    }
     if (worker <= 0 && !worker_ok && worker_action.rfind("device.", 0) == 0 && device_status["state"] != "error") {
         device_status["state"] = "error";
         device_status["message"] = "This request did not finish. Please try again.";

@@ -9,6 +9,7 @@
 namespace ds {
 struct NDS;
 }
+
 namespace ds::input {
 
 // One frame of player input, handed to the core before `run_frame`. Buttons are Io::Button
@@ -30,17 +31,31 @@ struct Frame {
   u8 frets = 0;
   // MIC_SAMPLES evenly spaced samples over the frame (~480 Hz); enough for loudness detection.
   s8 mic[MIC_SAMPLES] = {};
+
   bool silent() const {
-    for (s8 m : mic)
-      if (m) return false;
+    for (s8 m : mic) {
+      if (m) {
+        return false;
+      }
+    }
     return true;
   }
+
   bool operator==(const Frame& o) const {
-    if (buttons != o.buttons || x != o.x || y != o.y || down != o.down || lid != o.lid) return false;
-    if (cpad_x != o.cpad_x || cpad_y != o.cpad_y || cstick_x != o.cstick_x || cstick_y != o.cstick_y) return false;
-    if (zl != o.zl || zr != o.zr || frets != o.frets) return false;
-    for (int i = 0; i < MIC_SAMPLES; ++i)
-      if (mic[i] != o.mic[i]) return false;
+    if (buttons != o.buttons || x != o.x || y != o.y || down != o.down || lid != o.lid) {
+      return false;
+    }
+    if (cpad_x != o.cpad_x || cpad_y != o.cpad_y || cstick_x != o.cstick_x || cstick_y != o.cstick_y) {
+      return false;
+    }
+    if (zl != o.zl || zr != o.zr || frets != o.frets) {
+      return false;
+    }
+    for (int i = 0; i < MIC_SAMPLES; ++i) {
+      if (mic[i] != o.mic[i]) {
+        return false;
+      }
+    }
     return true;
   }
 };
@@ -68,21 +83,28 @@ void decimate_mic(Frame& f, const s16* mic, size_t mic_count);
 class Log {
 public:
   ~Log() { close(); }
+
   bool open_write(const std::string& path);
   bool open_read(const std::string& path);
   void close();
 
   void write(const Frame& f);
   bool read(Frame& f); // false at the end
+
   u32 frames() const { return count_; }
+
   // A recording begun from a save state starts at that state's frame, not
   // at boot; set before closing (it is written with the frame count).
   void set_start(u32 frame) { start_ = frame; }
+
   u32 start() const { return start_; }
+
   // Replay resuming from a state at `frame`: skips the records before it.
   // False when the log begins after `frame` (it was made from a later state).
   bool wind_to(u64 frame);
+
   bool writing() const { return f_ && write_; }
+
   bool reading() const { return f_ && !write_; }
 
 private:

@@ -36,34 +36,57 @@ public:
     size_t padding = 1000;
     bool refuse = false;
     std::vector<uint32_t> px = std::vector<uint32_t>(240 * 160);
+
     const char* system() const override { return "gba"; }
+
     std::string game_code() const override { return "TEST"; }
+
     std::string header_title() const override { return "COUNTER"; }
+
     double frame_rate() const override { return 60; }
+
     void run_frame(uint32_t) override {
         ++frame;
-        for (auto& p : px) p = 0xFF000000u | frame;
+        for (auto& p : px) {
+            p = 0xFF000000u | frame;
+        }
     }
+
     Picture picture() const override { return {px.data(), 240, 160, 240}; }
+
     bool save_state(std::vector<uint8_t>& out) override {
-        if (refuse) return false;
+        if (refuse) {
+            return false;
+        }
         out.assign(4 + padding, 0);
         std::memcpy(out.data(), &frame, 4);
         // Not all zeros, so deflate has some work; still mostly the same from moment to moment.
-        for (size_t i = 0; i < padding; i += 97) out[4 + i] = uint8_t(frame + i);
+        for (size_t i = 0; i < padding; i += 97) {
+            out[4 + i] = uint8_t(frame + i);
+        }
         return true;
     }
+
     bool load_state(const std::vector<uint8_t>& in) override {
-        if (in.size() != 4 + padding) return false;
+        if (in.size() != 4 + padding) {
+            return false;
+        }
         std::memcpy(&frame, in.data(), 4);
         return true;
     }
+
     uint32_t peek(uint32_t, int) override { return 0; }
+
     size_t audio(int16_t*, size_t) override { return 0; }
+
     unsigned audio_rate() const override { return 32768; }
+
     std::vector<uint8_t> battery() const override { return {}; }
+
     uint64_t battery_revision() const override { return 0; }
+
     void set_layers(unsigned) override {}
+
     std::unique_ptr<Core> shadow() const override { return nullptr; }
 };
 
@@ -178,7 +201,7 @@ void test_screen() {
     Words words;
     RewindScreen s;
     s.open(t, now);
-    CHECK(now == 12); // just taken at frame 360
+    CHECK(now == 12);                                                // just taken at frame 360
     CHECK(s.is_open() && s.chosen() == now && s.line().size() == 6); // 1 2 3 4 11 12
     CHECK(s.label(now, words) == "Now");
     CHECK(s.label(11, words) == "-0:01" && s.label(1, words) == "-0:05"); // 1 at frame 60, now at 360
@@ -268,8 +291,11 @@ void test_screen() {
     CHECK(s.moving() && !s.settled());
     s.pad(A);
     s.pad(0);
-    CHECK(s.take(target) == RewindScreen::Result::Jump && target == s.line().front()); // ten back, stopped at the oldest
-    for (uint64_t ms = 5016; ms < 6500; ms += 16) s.set_time(ms, true);
+    CHECK(s.take(target) == RewindScreen::Result::Jump &&
+          target == s.line().front()); // ten back, stopped at the oldest
+    for (uint64_t ms = 5016; ms < 6500; ms += 16) {
+        s.set_time(ms, true);
+    }
     CHECK(s.settled());
     s.set_time(7000, false);
     // It draws (a font is not needed for the layout to hold).
@@ -284,8 +310,11 @@ void test_screen() {
 // The bridge's files (app/moments.hpp), written as src/platform/emulator_bridge.cpp writes them, read back as the tree
 // the game menu's Rewind screen shows: the same lines, branches and pictures as the engine's own timeline.
 void put32(std::vector<uint8_t>& out, uint32_t v) {
-    for (int i = 0; i < 4; ++i) out.push_back(uint8_t(v >> (8 * i)));
+    for (int i = 0; i < 4; ++i) {
+        out.push_back(uint8_t(v >> (8 * i)));
+    }
 }
+
 void test_moment_list() {
     Counter c;
     Timeline t;
@@ -306,12 +335,15 @@ void test_moment_list() {
         put32(thumbs, id);
         put32(thumbs, uint32_t(m->thumb.w));
         put32(thumbs, uint32_t(m->thumb.h));
-        for (uint32_t px : m->thumb.px) put32(thumbs, px);
+        for (uint32_t px : m->thumb.px) {
+            put32(thumbs, px);
+        }
     }
     MomentList list;
     CHECK(list.parse(text, thumbs));
     CHECK(list.now == now && list.ids() == t.ids() && list.frame_rate() == 60);
-    CHECK(list.line(now) == t.line(now) && list.children(2) == t.children(2) && list.newest_leaf(3) == t.newest_leaf(3));
+    CHECK(list.line(now) == t.line(now) && list.children(2) == t.children(2) &&
+          list.newest_leaf(3) == t.newest_leaf(3));
     CHECK(list.find(3)->thumb.px == t.find(3)->thumb.px && list.find(3)->thumb.w == 208);
     // The same screen over either.
     RewindScreen a, b;
@@ -326,7 +358,9 @@ void test_moment_list() {
     CHECK(!list.parse("rate=60\n", {}));
     // What the engine shows: two DS screens.
     std::vector<uint8_t> shown{'R', 'G', 'R', 'S'};
-    for (uint32_t v : {7u, 2u, 256u, 192u}) put32(shown, v);
+    for (uint32_t v : {7u, 2u, 256u, 192u}) {
+        put32(shown, v);
+    }
     shown.resize(shown.size() + size_t(2) * 256 * 192 * 4, 0x40);
     ShownMoment sm;
     CHECK(sm.parse(shown) && sm.id == 7 && sm.screens == 2 && sm.px.size() == size_t(2) * 256 * 192);
@@ -347,7 +381,9 @@ void test_session(const std::string& rom, const std::string& data, const std::st
         ++failures;
         return;
     }
-    for (int i = 0; i < 60 * 8; ++i) session.frame(i % 90 < 30 ? Right : 0);
+    for (int i = 0; i < 60 * 8; ++i) {
+        session.frame(i % 90 < 30 ? Right : 0);
+    }
     session.timeline().settle();
     CHECK(session.timeline().available() && session.timeline().size() >= 6);
     std::vector<uint8_t> before;
@@ -394,13 +430,17 @@ void test_session(const std::string& rom, const std::string& data, const std::st
     CHECK(!session.rewinding() && session.timeline().head() == from);
     std::vector<uint8_t> kept;
     CHECK(read_file(sav + ".before-rewind", kept) && kept == card);
-    for (int i = 0; i < 60 * 2; ++i) session.frame(0);
+    for (int i = 0; i < 60 * 2; ++i) {
+        session.frame(0);
+    }
     session.timeline().settle();
     CHECK(session.timeline().children(from).size() >= 2);
 
     // The game menu's Rewind (the bridge's hooks): a look loads a moment; if the menu then lets the game go without
     // Back or Play from here, the next frame starts from now, exactly as it was.
-    for (int i = 0; i < 60 * 3; ++i) session.frame(i % 50 < 20 ? Left : 0);
+    for (int i = 0; i < 60 * 3; ++i) {
+        session.frame(i % 50 < 20 ? Left : 0);
+    }
     std::vector<uint8_t> at_open;
     const uint32_t menu_now = session.menu_rewind_open();
     CHECK(menu_now && session.core().save_state(at_open));
@@ -442,7 +482,9 @@ int main(int argc, char** argv) {
     test_big_and_refused_states();
     test_screen();
     test_moment_list();
-    if (argc >= 3) test_session(argv[1], argv[2], argc >= 4 ? argv[3] : "");
+    if (argc >= 3) {
+        test_session(argv[1], argv[2], argc >= 4 ? argv[3] : "");
+    }
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;
 }

@@ -1,0 +1,58 @@
+# UTF-8 source	translation. One entry per line.
+{day} {month} {year}	{day} {month} {year}
+Flipbook	Blädderbok
+That flipbook could not be read	Blädderboken kunde inte läsas
+This flipbook is full ({0} frames)	Blädderboken är full ({0} bildrutor)
+Frame deleted. B brings it back	Bildrutan har raderats. B tar tillbaka den
+Nothing to undo	Inget att ångra
+Export failed: is the card full?	Exporten misslyckades: är kortet fullt?
+New flipbook: {0}	Ny blädderbok: {0}
+Flipbook deleted	Blädderboken har raderats
+New frame	Ny bildruta
+Play	Spela upp
+Frames	Bildrutor
+Choose	Välj
+Flipbooks	Blädderböcker
+New	Ny
+Frame	Bildruta
+of {0}	av {0}
+fps	b/s
+Playing	Spelas upp
+No flipbooks yet	Inga blädderböcker än
+Name this flipbook	Ge blädderboken ett namn
+Frame {0} of {1}	Bildruta {0} av {1}
+{0} frame	{0} bildruta
+{0} frames	{0} bildrutor
+Rename flipbook	Byt namn på blädderboken
+Delete {0}?	Radera {0}?
+Its frames go for good.	Bildrutorna försvinner för gott.
+Exported GIFs stay.	Exporterade GIF:ar finns kvar.
+New blank frame	Ny tom bildruta
+Duplicate frame	Duplicera bildruta
+Insert before	Infoga före
+Clear frame	Töm bildruta
+Delete frame	Radera bildruta
+Ghosts: off	Spöken: av
+Ghosts: before	Spöken: före
+Ghosts: both	Spöken: båda
+A copies frame	A kopierar bildrutan
+A adds blank	A lägger till tom
+Export GIF	Exportera GIF
+Jan	jan.
+Feb	feb.
+Mar	mars
+Apr	apr.
+May	maj
+Jun	juni
+Jul	juli
+Aug	aug.
+Sep	sep.
+Oct	okt.
+Nov	nov.
+Dec	dec.
+Export stopped	Exporten stoppad
+Loop {0}–{1}	Slinga {0}–{1}
+Saved to the Album	Sparad i albumet
+Saving to the Album	Sparar i albumet
+The only frame stays: clear it instead	Den enda rutan blir kvar: töm den i stället
+{month} {day}, {year}	{month} {day}, {year}

@@ -16,6 +16,7 @@
 #include <set>
 #include <sstream>
 #include <thread>
+
 namespace rgds {
 inline std::map<std::string, std::string> fields(const fs::path& path) {
     std::map<std::string, std::string> result;
@@ -23,10 +24,13 @@ inline std::map<std::string, std::string> fields(const fs::path& path) {
     std::string line;
     while (std::getline(file, line)) {
         auto p = line.find('=');
-        if (p != std::string::npos) result[line.substr(0, p)] = line.substr(p + 1);
+        if (p != std::string::npos) {
+            result[line.substr(0, p)] = line.substr(p + 1);
+        }
     }
     return result;
 }
+
 inline std::string game_key(const fs::path& path) {
     uint64_t value = 14695981039346656037ull;
     for (unsigned char c : path.string()) {
@@ -37,10 +41,12 @@ inline std::string game_key(const fs::path& path) {
     out << std::hex << std::setfill('0') << std::setw(16) << value;
     return out.str();
 }
+
 struct Banner {
     std::vector<unsigned char> pixels;
     std::string title;
 };
+
 // Where the game (the SRL) starts in a DS file: 0, or a DSiWare .cia's content after its header, certificates,
 // ticket and TMD, each padded to 64 bytes (runtime/dsiware.py srl_span; an encrypted content has no readable icon).
 inline uint64_t srl_start(std::ifstream& file) {
@@ -54,29 +60,46 @@ inline uint64_t srl_start(std::ifstream& file) {
         return uint64_t(head[at]) | (uint64_t(head[at + 1]) << 8) | (uint64_t(head[at + 2]) << 16) |
                (uint64_t(head[at + 3]) << 24);
     };
-    if (word(0) != 0x2020) return 0;
-    auto align = [](uint64_t x) { return (x + 0x3f) & ~uint64_t(0x3f); };
+    if (word(0) != 0x2020) {
+        return 0;
+    }
+    auto align = [](uint64_t x) {
+        return (x + 0x3f) & ~uint64_t(0x3f);
+    };
     return align(align(align(align(word(0)) + word(8)) + word(12)) + word(16));
 }
+
 inline Banner read_banner(const fs::path& path) {
     Banner result;
-    if (is_archive(path)) return result;
+    if (is_archive(path)) {
+        return result;
+    }
     std::ifstream file(path, std::ios::binary);
-    if (!file) return result;
+    if (!file) {
+        return result;
+    }
     file.seekg(0, std::ios::end);
     auto length = file.tellg();
     const uint64_t base = srl_start(file);
-    if (uint64_t(length) < base + 0x6c) return result;
+    if (uint64_t(length) < base + 0x6c) {
+        return result;
+    }
     file.seekg(std::streamoff(base + 0x68));
     unsigned char offset[4]{};
-    if (!file.read(reinterpret_cast<char*>(offset), 4)) return result;
+    if (!file.read(reinterpret_cast<char*>(offset), 4)) {
+        return result;
+    }
     uint32_t begin = offset[0] | (uint32_t(offset[1]) << 8) | (uint32_t(offset[2]) << 16) | (uint32_t(offset[3]) << 24);
-    if (begin < 0x200 || base + begin + 0x440 > static_cast<uint64_t>(length)) return result;
+    if (begin < 0x200 || base + begin + 0x440 > static_cast<uint64_t>(length)) {
+        return result;
+    }
     std::array<unsigned char, 0x440> bytes{};
     file.seekg(std::streamoff(base + begin));
-    if (!file.read(reinterpret_cast<char*>(bytes.data()), bytes.size())) return result;
+    if (!file.read(reinterpret_cast<char*>(bytes.data()), bytes.size())) {
+        return result;
+    }
     result.pixels.resize(32 * 32 * 4);
-    for (int y = 0; y < 32; y++)
+    for (int y = 0; y < 32; y++) {
         for (int x = 0; x < 32; x++) {
             int tile = (y / 8) * 4 + x / 8, index = bytes[0x20 + tile * 32 + (y % 8) * 4 + (x % 8) / 2];
             index = (x % 2) ? index >> 4 : index & 15;
@@ -87,12 +110,17 @@ inline Banner read_banner(const fs::path& path) {
             p[2] = ((rgb >> 10) & 31) * 255 / 31;
             p[3] = index ? 255 : 0;
         }
+    }
     for (int i = 0x340; i < 0x440; i += 2) {
         unsigned cp = bytes[i] | (unsigned(bytes[i + 1]) << 8);
-        if (!cp) break;
-        if (cp == '\n') result.title += ' ';
-        else if (cp < 128) result.title += static_cast<char>(cp);
-        else if (cp < 2048) {
+        if (!cp) {
+            break;
+        }
+        if (cp == '\n') {
+            result.title += ' ';
+        } else if (cp < 128) {
+            result.title += static_cast<char>(cp);
+        } else if (cp < 2048) {
             result.title += static_cast<char>(0xc0 | (cp >> 6));
             result.title += static_cast<char>(0x80 | (cp & 63));
         } else if (cp < 0xd800 || cp > 0xdfff) {
@@ -103,14 +131,18 @@ inline Banner read_banner(const fs::path& path) {
     }
     return result;
 }
+
 class Media {
     Sdl& s;
+
     struct CachedBanner {
         Banner value;
         AssetStamp stamp;
         uint64_t used = 0;
     };
+
     std::map<std::string, CachedBanner> banners;
+
     struct Image {
         SDL_Texture* texture = nullptr;
         int w = 0, h = 0;
@@ -124,6 +156,7 @@ class Media {
         std::vector<unsigned char> rgba;
         std::map<std::pair<int, int>, SDL_Texture*> reduced;
     };
+
     std::map<std::pair<SDL_Renderer*, std::string>, Image> images;
     uint64_t clock = 0, texture_bytes = 0;
     // Cached misses are cheap entries; the byte budget bounds the textures.
@@ -131,16 +164,23 @@ class Media {
     static constexpr size_t image_limit = 512, banner_limit = 256;
     static constexpr int thumb_side = 112; // a wall thumbnail's longer side: ~50 KB instead of a full picture
     static constexpr uint64_t byte_limit = 16 * 1024 * 1024;
+
     AssetStamp stamp(const fs::path& path) {
         counters.stamp_checks++;
         return asset_stamp(path);
     }
+
     void discard(decltype(images)::iterator entry) {
-        if (entry->second.texture) s.DestroyTexture(entry->second.texture);
-        for (auto& [size, texture] : entry->second.reduced) s.DestroyTexture(texture);
+        if (entry->second.texture) {
+            s.DestroyTexture(entry->second.texture);
+        }
+        for (auto& [size, texture] : entry->second.reduced) {
+            s.DestroyTexture(texture);
+        }
         texture_bytes -= entry->second.bytes;
         images.erase(entry);
     }
+
     void trim(size_t count, uint64_t bytes = 0) {
         while (!images.empty() && (images.size() > count || texture_bytes + bytes > byte_limit)) {
             auto oldest = std::min_element(images.begin(), images.end(),
@@ -149,8 +189,11 @@ class Media {
             counters.evictions++;
         }
     }
+
     void remember_banner(const std::string& key, Banner value, const AssetStamp& version) {
-        if (banners.count(key)) return;
+        if (banners.count(key)) {
+            return;
+        }
         if (banners.size() >= banner_limit) {
             auto oldest = std::min_element(banners.begin(), banners.end(),
                                            [](const auto& a, const auto& b) { return a.second.used < b.second.used; });
@@ -163,6 +206,7 @@ class Media {
         entry.used = ++clock;
         banners.emplace(key, std::move(entry));
     }
+
     // A decoded surface becomes this renderer's texture (or a cached miss).
     Image adopt_surface(SDL_Renderer* r, const fs::path& path, bool icon, const AssetStamp& version,
                         SDL_Surface* surface) {
@@ -186,14 +230,17 @@ class Media {
                 if (image.texture && !icon && surface->w <= 256 && surface->h <= 256 && s.ConvertSurfaceFormat) {
                     if (SDL_Surface* copy = s.ConvertSurfaceFormat(rgba ? rgba : surface, SDL_PIXELFORMAT_RGBA32, 0)) {
                         image.rgba.resize(size_t(copy->w) * copy->h * 4);
-                        for (int y = 0; y < copy->h; y++)
+                        for (int y = 0; y < copy->h; y++) {
                             std::memcpy(image.rgba.data() + size_t(y) * copy->w * 4,
                                         static_cast<unsigned char*>(copy->pixels) + size_t(y) * copy->pitch,
                                         size_t(copy->w) * 4);
+                        }
                         s.FreeSurface(copy);
                     }
                 }
-                if (rgba) s.FreeSurface(rgba);
+                if (rgba) {
+                    s.FreeSurface(rgba);
+                }
                 if (image.texture) {
                     image.bytes = bytes;
                     texture_bytes += bytes;
@@ -204,9 +251,12 @@ class Media {
         trim(image_limit - 1);
         return image;
     }
+
     static SDL_Surface* opaque_rgba(Sdl& s, SDL_Surface* source) {
         SDL_Surface* out = s.CreateRGBSurfaceWithFormat(0, source->w, source->h, 32, SDL_PIXELFORMAT_RGBA32);
-        if (!out) return nullptr;
+        if (!out) {
+            return nullptr;
+        }
         const SDL_PixelFormat* f = source->format;
         for (int y = 0; y < source->h; y++) {
             const auto* from = static_cast<const unsigned char*>(source->pixels) + y * source->pitch;
@@ -221,20 +271,28 @@ class Media {
         }
         return out;
     }
+
     static std::string image_key(const fs::path& path, bool icon) { return (icon ? "icon:" : "art:") + path.string(); }
+
     static std::string thumb_key(const fs::path& path) { return "thumb:" + path.string(); }
+
     static std::string job_key(const fs::path& path, bool icon, bool thumb) {
         return thumb ? thumb_key(path) : image_key(path, icon);
     }
+
     // The picture shrunk to fit thumb_side, averaged over each target pixel's block of source pixels. Any BMP the
     // loader reads (1-4 bytes a pixel, palettes, masks) comes out RGBA32. Runs on the loader thread.
     static SDL_Surface* shrink(Sdl& s, SDL_Surface* source) {
-        if (!source || source->w <= 0 || source->h <= 0) return nullptr;
+        if (!source || source->w <= 0 || source->h <= 0) {
+            return nullptr;
+        }
         const double scale = std::min(1.0, double(thumb_side) / std::max(source->w, source->h));
         const int w = std::max(1, int(std::lround(source->w * scale))),
                   h = std::max(1, int(std::lround(source->h * scale)));
         SDL_Surface* out = s.CreateRGBSurfaceWithFormat(0, w, h, 32, SDL_PIXELFORMAT_RGBA32);
-        if (!out) return nullptr;
+        if (!out) {
+            return nullptr;
+        }
         const SDL_PixelFormat* f = source->format;
         const int bpp = f->BytesPerPixel;
         auto pixel = [&](int x, int y, unsigned& r, unsigned& g, unsigned& b, unsigned& a) {
@@ -264,17 +322,21 @@ class Media {
                 // Every second row and column of a big block is enough for a 112-pixel picture.
                 const int step = (x1 - x0) > 4 ? 2 : 1;
                 unsigned sum[4] = {0, 0, 0, 0}, count = 0;
-                for (int sy = y0; sy < y1; sy += step)
+                for (int sy = y0; sy < y1; sy += step) {
                     for (int sx = x0; sx < x1; sx += step) {
                         unsigned r, g, b, a;
                         pixel(sx, sy, r, g, b, a);
                         sum[0] += r, sum[1] += g, sum[2] += b, sum[3] += a, count++;
                     }
-                for (int c = 0; c < 4; c++) row[x * 4 + c] = static_cast<unsigned char>(sum[c] / std::max(1u, count));
+                }
+                for (int c = 0; c < 4; c++) {
+                    row[x * 4 + c] = static_cast<unsigned char>(sum[c] / std::max(1u, count));
+                }
             }
         }
         return out;
     }
+
     // ---- background loading: one worker reads and decodes; textures are
     // created on the main thread when adopt() runs. ----
     struct Job {
@@ -285,6 +347,7 @@ class Media {
         SDL_Surface* surface = nullptr;
         Banner banner;
     };
+
     std::thread loader;
     mutable std::mutex guard;
     std::condition_variable wake;
@@ -292,23 +355,33 @@ class Media {
     std::vector<Job> finished;
     std::set<std::string> queued;
     bool loader_stop = false;
+
     void load_job(Job& job) {
         job.stamp = asset_stamp(job.path);
-        if (!job.stamp.present) return;
+        if (!job.stamp.present) {
+            return;
+        }
         if (job.icon) {
-            if (!is_archive(job.path)) job.banner = read_banner(job.path);
+            if (!is_archive(job.path)) {
+                job.banner = read_banner(job.path);
+            }
             if (!job.banner.pixels.empty()) {
                 job.surface = s.CreateRGBSurfaceWithFormat(0, 32, 32, 32, SDL_PIXELFORMAT_RGBA32);
-                if (job.surface)
-                    for (int y = 0; y < 32; y++)
+                if (job.surface) {
+                    for (int y = 0; y < 32; y++) {
                         std::copy_n(job.banner.pixels.data() + y * 32 * 4, 32 * 4,
                                     static_cast<unsigned char*>(job.surface->pixels) + y * job.surface->pitch);
+                    }
+                }
             }
         } else if (job.stamp.size <= 32 * 1024 * 1024) {
             auto* file = s.RWFromFile(job.path.c_str(), "rb");
             if (file) {
-                if (bmp_within_budget(file, byte_limit)) job.surface = s.LoadBMP_RW(file, 1);
-                else file->close(file);
+                if (bmp_within_budget(file, byte_limit)) {
+                    job.surface = s.LoadBMP_RW(file, 1);
+                } else {
+                    file->close(file);
+                }
             }
             if (job.thumb && job.surface) {
                 SDL_Surface* small = shrink(s, job.surface);
@@ -317,13 +390,16 @@ class Media {
             }
         }
     }
+
     void loader_main() {
         for (;;) {
             Job job;
             {
                 std::unique_lock<std::mutex> lock(guard);
                 wake.wait(lock, [&] { return loader_stop || !queue.empty(); });
-                if (loader_stop) return;
+                if (loader_stop) {
+                    return;
+                }
                 job = std::move(queue.front());
                 queue.pop_front();
             }
@@ -342,39 +418,54 @@ class Media {
 public:
     CacheCounters counters;
     uint64_t banner_reads = 0, image_reads = 0, async_loads = 0;
+
     Media(Sdl& api) : s(api) {}
+
     ~Media() {
         stop();
         clear();
     }
+
     void clear() {
         for (auto& entry : images) {
-            if (entry.second.texture) s.DestroyTexture(entry.second.texture);
-            for (auto& [size, texture] : entry.second.reduced) s.DestroyTexture(texture);
+            if (entry.second.texture) {
+                s.DestroyTexture(entry.second.texture);
+            }
+            for (auto& [size, texture] : entry.second.reduced) {
+                s.DestroyTexture(texture);
+            }
         }
         images.clear();
         banners.clear();
         texture_bytes = 0;
     }
+
     size_t image_count() const { return images.size(); }
+
     size_t banner_count() const { return banners.size(); }
+
     uint64_t bytes() const { return texture_bytes; }
+
     bool prepared(SDL_Renderer* r, const fs::path& path) const {
         return images.count(std::make_pair(r, "art:" + path.string())) != 0;
     }
+
     bool ready(SDL_Renderer* r, const fs::path& path, bool icon = false) const {
         auto found = images.find(std::make_pair(r, image_key(path, icon)));
         return found != images.end() && found->second.texture;
     }
+
     // Requested but not adopted yet: draw a quiet placeholder, not "no cover".
     bool pending(const fs::path& path, bool icon = false) const {
         std::lock_guard<std::mutex> lock(guard);
         return queued.count(image_key(path, icon)) != 0;
     }
+
     bool loading() const {
         std::lock_guard<std::mutex> lock(guard);
         return !queue.empty() || !finished.empty();
     }
+
     Banner& banner(const fs::path& path) {
         counters.lookups++;
         auto key = path.string();
@@ -395,10 +486,13 @@ public:
                 value.value = read_banner(path);
             }
             found = banners.emplace(std::move(key), std::move(value)).first;
-        } else counters.hits++;
+        } else {
+            counters.hits++;
+        }
         found->second.used = ++clock;
         return found->second.value;
     }
+
     // Loading happens before rendering. Missing/invalid files are cached too;
     // refresh() allows newly created or replaced artwork to become visible.
     bool warm(SDL_Renderer* r, const fs::path& path, bool icon = false) {
@@ -417,61 +511,79 @@ public:
                 auto& b = banner(path);
                 if (!b.pixels.empty()) {
                     surface = s.CreateRGBSurfaceWithFormat(0, 32, 32, 32, SDL_PIXELFORMAT_RGBA32);
-                    if (surface)
-                        for (int y = 0; y < 32; y++)
+                    if (surface) {
+                        for (int y = 0; y < 32; y++) {
                             std::copy_n(b.pixels.data() + y * 32 * 4, 32 * 4,
                                         static_cast<unsigned char*>(surface->pixels) + y * surface->pitch);
+                        }
+                    }
                 }
             } else if (version.size <= 32 * 1024 * 1024) {
                 image_reads++;
                 counters.file_reads++;
                 auto* file = s.RWFromFile(path.c_str(), "rb");
                 if (file) {
-                    if (bmp_within_budget(file, byte_limit)) surface = s.LoadBMP_RW(file, 1);
-                    else file->close(file);
+                    if (bmp_within_budget(file, byte_limit)) {
+                        surface = s.LoadBMP_RW(file, 1);
+                    } else {
+                        file->close(file);
+                    }
                 }
             }
         }
         Image image = adopt_surface(r, path, icon, version, surface);
-        if (surface) s.FreeSurface(surface);
+        if (surface) {
+            s.FreeSurface(surface);
+        }
         bool ready = image.texture != nullptr;
         images.emplace(std::move(key), std::move(image));
         return ready;
     }
+
     // Queue a load for the worker; nothing happens for a path already cached
     // or already on its way. Several renderers can share one decode.
     void request(SDL_Renderer* r, const fs::path& path, bool icon = false, bool urgent = false) {
         request_job(r, path, icon, false, urgent);
     }
+
     // Loaded or known missing: nothing more to wait for.
     bool known(SDL_Renderer* r, const fs::path& path, bool icon = false) const {
         return images.count(std::make_pair(r, image_key(path, icon))) != 0;
     }
+
     // A picture shrunk for a zoomed-out library wall (thumb_side), kept beside the full one.
     void request_thumb(SDL_Renderer* r, const fs::path& path) { request_job(r, path, false, true, false); }
+
     bool thumb_ready(SDL_Renderer* r, const fs::path& path) const {
         auto found = images.find(std::make_pair(r, thumb_key(path)));
         return found != images.end() && found->second.texture;
     }
+
     // Known one way or the other: drawable, or a cached miss (no such file).
     bool thumb_known(SDL_Renderer* r, const fs::path& path) const {
         return images.count(std::make_pair(r, thumb_key(path))) != 0;
     }
+
     bool draw_thumb(SDL_Renderer* r, const fs::path& path, SDL_Rect box, int radius = 0) {
         return draw_key(r, thumb_key(path), box, 255, false, radius);
     }
+
     void request_job(SDL_Renderer* r, const fs::path& path, bool icon, bool thumb, bool urgent) {
         auto key = job_key(path, icon, thumb);
-        if (images.count(std::make_pair(r, key))) return;
+        if (images.count(std::make_pair(r, key))) {
+            return;
+        }
         std::lock_guard<std::mutex> lock(guard);
         if (!queued.insert(key).second) {
             auto attach = [&](auto& jobs) {
-                for (auto& job : jobs)
+                for (auto& job : jobs) {
                     if (job.icon == icon && job.thumb == thumb && job.path == path) {
-                        if (std::find(job.renderers.begin(), job.renderers.end(), r) == job.renderers.end())
+                        if (std::find(job.renderers.begin(), job.renderers.end(), r) == job.renderers.end()) {
                             job.renderers.push_back(r);
+                        }
                         return true;
                     }
+                }
                 return false;
             };
             if (!attach(finished) && attach(queue) && urgent) {
@@ -487,27 +599,41 @@ public:
         job.icon = icon;
         job.thumb = thumb;
         job.renderers = {r};
-        if (urgent) queue.push_front(std::move(job));
-        else queue.push_back(std::move(job));
+        if (urgent) {
+            queue.push_front(std::move(job));
+        } else {
+            queue.push_back(std::move(job));
+        }
         async_loads++;
-        if (!loader.joinable()) loader = std::thread([this] { loader_main(); });
+        if (!loader.joinable()) {
+            loader = std::thread([this] { loader_main(); });
+        }
         wake.notify_one();
     }
+
     // Main thread: turn finished loads into textures. True when anything new is drawable.
     bool adopt() {
         std::vector<Job> ready;
         {
             std::lock_guard<std::mutex> lock(guard);
-            if (finished.empty()) return false;
+            if (finished.empty()) {
+                return false;
+            }
             ready.swap(finished);
-            for (auto& job : ready) queued.erase(job_key(job.path, job.icon, job.thumb));
+            for (auto& job : ready) {
+                queued.erase(job_key(job.path, job.icon, job.thumb));
+            }
         }
         bool changed = false;
         for (auto& job : ready) {
-            if (job.icon && job.stamp.present) remember_banner(job.path.string(), job.banner, job.stamp);
+            if (job.icon && job.stamp.present) {
+                remember_banner(job.path.string(), job.banner, job.stamp);
+            }
             for (auto* r : job.renderers) {
                 auto key = std::make_pair(r, job_key(job.path, job.icon, job.thumb));
-                if (images.count(key)) continue;
+                if (images.count(key)) {
+                    continue;
+                }
                 images.emplace(std::move(key), adopt_surface(r, job.path, job.icon, job.stamp, job.surface));
                 changed = true;
             }
@@ -518,6 +644,7 @@ public:
         }
         return changed;
     }
+
     // Before the renderers go: finish the worker and drop undecoded results.
     void stop() {
         {
@@ -525,22 +652,30 @@ public:
             loader_stop = true;
         }
         wake.notify_all();
-        if (loader.joinable()) loader.join();
+        if (loader.joinable()) {
+            loader.join();
+        }
         std::lock_guard<std::mutex> lock(guard);
-        for (auto& job : finished)
-            if (job.surface) s.FreeSurface(job.surface);
+        for (auto& job : finished) {
+            if (job.surface) {
+                s.FreeSurface(job.surface);
+            }
+        }
         finished.clear();
         queue.clear();
         queued.clear();
         loader_stop = false;
     }
+
     bool refresh() {
         bool changed = false;
         std::map<std::string, AssetStamp> versions;
         auto version = [&](const fs::path& path) {
             auto key = path.string();
             auto found = versions.find(key);
-            if (found == versions.end()) found = versions.emplace(key, stamp(path)).first;
+            if (found == versions.end()) {
+                found = versions.emplace(key, stamp(path)).first;
+            }
             return found->second;
         };
         for (auto it = images.begin(); it != images.end();) {
@@ -549,40 +684,52 @@ public:
                 discard(old);
                 changed = true;
                 counters.invalidations++;
-            } else ++it;
+            } else {
+                ++it;
+            }
         }
         for (auto it = banners.begin(); it != banners.end();) {
             if (version(it->first) != it->second.stamp) {
                 it = banners.erase(it);
                 changed = true;
                 counters.invalidations++;
-            } else ++it;
+            } else {
+                ++it;
+            }
         }
         return changed;
     }
+
     SDL_Rect fitted_box(SDL_Renderer* r, const fs::path& path, SDL_Rect box) const {
         auto found = images.find(std::make_pair(r, "art:" + path.string()));
-        if (found == images.end() || !found->second.texture) return box;
+        if (found == images.end() || !found->second.texture) {
+            return box;
+        }
         const auto& image = found->second;
         double scale = std::min(double(box.w) / image.w, double(box.h) / image.h);
         int width = std::max(1, int(std::lround(image.w * scale))),
             height = std::max(1, int(std::lround(image.h * scale)));
         return {box.x + (box.w - width) / 2, box.y + (box.h - height) / 2, width, height};
     }
+
     // A small picture drawn at under two thirds of its size: averaged down to the panel pixels it covers, once per
     // size, and copied onto whole panel pixels.
     bool draw_reduced(SDL_Renderer* r, Image& image, const SDL_Rect& destination, unsigned char alpha) {
-        if (image.rgba.empty() || !s.RenderCopyF || !panel_part("reduced")) return false;
+        if (image.rgba.empty() || !s.RenderCopyF || !panel_part("reduced")) {
+            return false;
+        }
         const float k = panel_scale(s, r);
         const int x0 = int(std::lround(destination.x * k)), y0 = int(std::lround(destination.y * k));
         const int pw = int(std::lround((destination.x + destination.w) * k)) - x0,
                   ph = int(std::lround((destination.y + destination.h) * k)) - y0;
-        if (pw < 1 || ph < 1 || pw * 3 > image.w * 2 || ph * 3 > image.h * 2) return false;
+        if (pw < 1 || ph < 1 || pw * 3 > image.w * 2 || ph * 3 > image.h * 2) {
+            return false;
+        }
         SDL_Texture*& texture = image.reduced[{pw, ph}];
         if (!texture) {
             std::vector<unsigned char> out(size_t(pw) * ph * 4);
             const double sx = double(image.w) / pw, sy = double(image.h) / ph;
-            for (int oy = 0; oy < ph; oy++)
+            for (int oy = 0; oy < ph; oy++) {
                 for (int ox = 0; ox < pw; ox++) {
                     // Every source pixel the output pixel covers, weighted by how much of it it covers, in
                     // premultiplied alpha so transparent edges do not darken.
@@ -603,12 +750,17 @@ public:
                     }
                     unsigned char* q = out.data() + (size_t(oy) * pw + ox) * 4;
                     const double a = area > 0 ? acc[3] / area : 0;
-                    for (int c = 0; c < 3; c++) q[c] = Uint8(a > 0 ? std::clamp(acc[c] / area / a, 0.0, 255.0) + .5 : 0);
+                    for (int c = 0; c < 3; c++) {
+                        q[c] = Uint8(a > 0 ? std::clamp(acc[c] / area / a, 0.0, 255.0) + .5 : 0);
+                    }
                     q[3] = Uint8(std::clamp(a * 255 + .5, 0.0, 255.0));
                 }
+            }
             texture = s.CreateTexture(r, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, pw, ph);
             if (!texture || s.UpdateTexture(texture, nullptr, out.data(), pw * 4) != 0) {
-                if (texture) s.DestroyTexture(texture);
+                if (texture) {
+                    s.DestroyTexture(texture);
+                }
                 texture = nullptr;
                 image.reduced.erase({pw, ph});
                 return false;
@@ -619,19 +771,25 @@ public:
         const SDL_FRect to{x0 / k, y0 / k, pw / k, ph / k};
         return s.RenderCopyF(r, texture, nullptr, &to) == 0;
     }
+
     bool draw(SDL_Renderer* r, const fs::path& path, SDL_Rect box, bool icon = false, unsigned char alpha = 255,
               bool fill = false, int radius = 0) {
         return draw_key(r, image_key(path, icon), box, alpha, fill, radius);
     }
+
     bool draw_key(SDL_Renderer* r, const std::string& key, SDL_Rect box, unsigned char alpha = 255, bool fill = false,
                   int radius = 0) {
         counters.lookups++;
         auto found = images.find(std::make_pair(r, key));
-        if (found == images.end()) return false;
+        if (found == images.end()) {
+            return false;
+        }
         counters.hits++;
         auto& image = found->second;
         image.used = ++clock;
-        if (!image.texture) return false;
+        if (!image.texture) {
+            return false;
+        }
         SDL_Rect source{0, 0, image.w, image.h}, destination = box;
         if (fill) {
             // Center-crop to fill the frame without stretching or letterboxing.
@@ -647,7 +805,9 @@ public:
         }
         s.SetTextureAlphaMod(image.texture, alpha);
         radius = std::clamp(radius, 0, std::min(destination.w, destination.h) / 2);
-        if (!radius && !fill && draw_reduced(r, image, destination, alpha)) return true;
+        if (!radius && !fill && draw_reduced(r, image, destination, alpha)) {
+            return true;
+        }
         if (!radius) {
             s.RenderCopy(r, image.texture, &source, &destination);
             return true;
@@ -655,7 +815,9 @@ public:
         // Draw rounded strips inside the parent's clip. The software renderer
         // can discard one-pixel scissor regions after logical-size scaling.
         auto strip = [&](SDL_Rect clip) {
-            if (clip.w <= 0 || clip.h <= 0) return;
+            if (clip.w <= 0 || clip.h <= 0) {
+                return;
+            }
             int left = (clip.x - destination.x) * source.w / destination.w,
                 top = (clip.y - destination.y) * source.h / destination.h;
             int right = (clip.x + clip.w - destination.x) * source.w / destination.w,

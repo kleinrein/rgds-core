@@ -32,8 +32,13 @@ void scenes_boot(void) {
     }
 }
 
-static inline s32 sin_q(u32 a) { return SIN[a & 1023]; }
-static inline s32 cos_q(u32 a) { return SIN[(a + 256) & 1023]; }
+static inline s32 sin_q(u32 a) {
+    return SIN[a & 1023];
+}
+
+static inline s32 cos_q(u32 a) {
+    return SIN[(a + 256) & 1023];
+}
 
 /* --- CPU --------------------------------------------------------------------------------------------------------- */
 
@@ -46,7 +51,9 @@ static void burn_batch(void) {
     const int k = (int)(i % KERNELS), s = (int)((i >> 3) & 3);
     const u32 seed = 0x1000193u * (u32)(s + 1);
     const u32 got = i & 64 ? kernel_thumb(k, seed) : kernel_arm(k, seed);
-    if (got != GOLDEN[k][s]) ++g_wrong;
+    if (got != GOLDEN[k][s]) {
+        ++g_wrong;
+    }
     if ((i & 7) == 0) {
         /* 64 / 32 divide: the answer multiplied back must give the numerator. */
         const s64 num = ((s64)(i * 2654435761u) << 12) + 12345;
@@ -56,13 +63,17 @@ static void burn_batch(void) {
         *(volatile s64*)0x04000298 = den;
         while (REG16(0x04000280) & 0x8000) {}
         const s64 q = *(volatile s64*)0x040002A0, r = *(volatile s64*)0x040002A8;
-        if (q * den + r != num) ++g_wrong;
+        if (q * den + r != num) {
+            ++g_wrong;
+        }
         const u64 square = (u64)(i * 2654435761u) << 8;
         REG16(0x040002B0) = 1;
         *(volatile u64*)0x040002B8 = square;
         while (REG16(0x040002B0) & 0x8000) {}
         const u64 root = REG32(0x040002B4);
-        if (root * root > square || (root + 1) * (root + 1) <= square) ++g_wrong;
+        if (root * root > square || (root + 1) * (root + 1) <= square) {
+            ++g_wrong;
+        }
     }
 }
 
@@ -71,8 +82,12 @@ static void burn_batch(void) {
 static void burn_until(u32 line) {
     for (int active = 0;;) {
         const u32 v = VCOUNT;
-        if (v < 192) active = 1;
-        if (active && v >= line) return;
+        if (v < 192) {
+            active = 1;
+        }
+        if (active && v >= line) {
+            return;
+        }
         burn_batch();
     }
 }
@@ -80,7 +95,9 @@ static void burn_until(u32 line) {
 /* --- Common setup ------------------------------------------------------------------------------------------------ */
 
 static void dma_off(void) {
-    for (int n = 0; n < 4; ++n) DMA_CTL(n) = 0;
+    for (int n = 0; n < 4; ++n) {
+        DMA_CTL(n) = 0;
+    }
 }
 
 void gfx_reset(void) {
@@ -93,8 +110,11 @@ void gfx_reset(void) {
     DISPCNT_A = 0;
     DISPCNT_B = 0;
     POWCNT1 = 0x820F; /* main engine on the top panel */
-    for (int b = 0; b < 10; ++b)
-        if (b != WRAMCNT_) VRAMCNT(b) = 0;
+    for (int b = 0; b < 10; ++b) {
+        if (b != WRAMCNT_) {
+            VRAMCNT(b) = 0;
+        }
+    }
     for (int e = 0; e < 2; ++e) {
         for (int n = 0; n < 4; ++n) {
             BG_CNT(e, n) = 0;
@@ -115,7 +135,9 @@ void gfx_reset(void) {
         BLDCNT(e) = 0;
         BLDALPHA(e) = 0;
     }
-    for (int i = 0; i < 256; ++i) PAL_BG_A[i] = PAL_OBJ_A[i] = PAL_BG_B[i] = PAL_OBJ_B[i] = 0;
+    for (int i = 0; i < 256; ++i) {
+        PAL_BG_A[i] = PAL_OBJ_A[i] = PAL_BG_B[i] = PAL_OBJ_B[i] = 0;
+    }
     for (int i = 0; i < 128; ++i) {
         OAM_A[i * 4] = OAM_B[i * 4] = 0x0200; /* hidden */
         OAM_A[i * 4 + 1] = OAM_B[i * 4 + 1] = 0;
@@ -125,7 +147,9 @@ void gfx_reset(void) {
     DISP3DCNT = 0;
 }
 
-static void arm7_load(int on) { IPCSYNC = (u16)((on ? 1 : 0) << 8); }
+static void arm7_load(int on) {
+    IPCSYNC = (u16)((on ? 1 : 0) << 8);
+}
 
 /* A bright palette running through the hues. */
 static void fill_palette(volatile u16* to, u32 phase) {
@@ -156,6 +180,7 @@ static const u32 TEXTURES[7] = {T_COMPRESSED, T_DIRECT, T_A5I3, T_A3I5, T_16C, T
 static u32 attr(u32 mode, u32 alpha, u32 id, u32 extra) {
     return 0xC0u | (mode << 4) | (alpha << 16) | (id << 24) | extra;
 }
+
 #define PA_LIGHTS 15u
 #define PA_XLDEPTH (1u << 11)
 #define PA_FOG (1u << 15)
@@ -163,14 +188,19 @@ static u32 attr(u32 mode, u32 alpha, u32 id, u32 extra) {
 static void textures_write(void) {
     /* Banks A and B in LCDC here. */
     /* compressed: 256 blocks of 4 bytes, each texel picks from the block's 4 colours; slot 1 holds the block infos */
-    for (int i = 0; i < 512; ++i) LCDC_A[i] = (u16)rnd();
-    for (int i = 0; i < 256; ++i) LCDC_B[i] = (u16)(((u32)i * 2 & 0xFF) | 0x8000u * (i & 1) | 0x4000u * ((i >> 1) & 1));
+    for (int i = 0; i < 512; ++i) {
+        LCDC_A[i] = (u16)rnd();
+    }
+    for (int i = 0; i < 256; ++i) {
+        LCDC_B[i] = (u16)(((u32)i * 2 & 0xFF) | 0x8000u * (i & 1) | 0x4000u * ((i >> 1) & 1));
+    }
     /* direct */
-    for (int y = 0; y < 64; ++y)
+    for (int y = 0; y < 64; ++y) {
         for (int x = 0; x < 64; ++x) {
             const u32 v = (u32)(sin_q((u32)x * 16) + sin_q((u32)y * 16 + (u32)x * 4) + 8192) >> 9;
             LCDC_A[0x800 + y * 64 + x] = RGB1(v & 31, (v * 2 + (u32)x) & 31, (u32)(31 - (v & 31)));
         }
+    }
     /* A5I3 and A3I5, 32 x 32: an alpha gradient and a cut-out pattern */
     for (int i = 0; i < 512; ++i) {
         const u32 x = (u32)i & 31, y = (u32)i >> 5;
@@ -179,9 +209,15 @@ static void textures_write(void) {
         LCDC_A[0x1A00 + i] = (u16)(a3i5 | (u32)a3i5 << 8);
     }
     /* 16, 4 and 256 colours from noise */
-    for (int i = 0; i < 1024; ++i) LCDC_A[0x1C00 + i] = (u16)rnd();
-    for (int i = 0; i < 512; ++i) LCDC_A[0x2000 + i] = (u16)rnd();
-    for (int i = 0; i < 2048; ++i) LCDC_A[0x2400 + i] = (u16)rnd();
+    for (int i = 0; i < 1024; ++i) {
+        LCDC_A[0x1C00 + i] = (u16)rnd();
+    }
+    for (int i = 0; i < 512; ++i) {
+        LCDC_A[0x2000 + i] = (u16)rnd();
+    }
+    for (int i = 0; i < 2048; ++i) {
+        LCDC_A[0x2400 + i] = (u16)rnd();
+    }
     fill_palette(LCDC_E, 0);
 }
 
@@ -201,14 +237,22 @@ static void gx_begin_scene(u32 flags) {
     ALPHA_TEST = 8;
     FOG_COLOR = 0x1F000000u | RGB5(8, 10, 16);
     FOG_OFFSET = 0x6000;
-    for (int i = 0; i < 32; ++i) REG8(0x04000360 + i) = (u8)(i * 4);
-    for (int i = 0; i < 32; ++i) REG16(0x04000380 + i * 2) = RGB5(i, i, i / 2);
-    for (int i = 0; i < 8; ++i) REG16(0x04000330 + i * 2) = RGB5(i * 4, 0, 31 - i * 4);
+    for (int i = 0; i < 32; ++i) {
+        REG8(0x04000360 + i) = (u8)(i * 4);
+    }
+    for (int i = 0; i < 32; ++i) {
+        REG16(0x04000380 + i * 2) = RGB5(i, i, i / 2);
+    }
+    for (int i = 0; i < 8; ++i) {
+        REG16(0x04000330 + i * 2) = RGB5(i * 4, 0, 31 - i * 4);
+    }
     GX(GX_VIEWPORT) = 0 | 0u << 8 | 255u << 16 | 191u << 24;
     GX(MTX_MODE) = 0;
     GX(MTX_IDENTITY) = 0;
     static const s32 P[16] = {5321, 0, 0, 0, 0, 7094, 0, 0, 0, 0, -4116, -4096, 0, 0, -821, 0};
-    for (int i = 0; i < 16; ++i) GX(MTX_LOAD44) = (u32)P[i];
+    for (int i = 0; i < 16; ++i) {
+        GX(MTX_LOAD44) = (u32)P[i];
+    }
     GX(MTX_MODE) = 2;
     GX(MTX_IDENTITY) = 0;
     GX(GX_LIGHT_VEC) = (u32)(0x1FF & -200) | (u32)(0x1FF & -200) << 10 | (u32)(0x1FF & -300) << 20;
@@ -231,7 +275,9 @@ static void gx_rotate(u32 ax, u32 ay, s32 z) {
     GX(MTX_TRANS) = (u32)z;
     const s32 cx = cos_q(ax), sx = sin_q(ax), cy = cos_q(ay), sy = sin_q(ay);
     const s32 m[9] = {cy, 0, -sy, (sx * sy) >> 12, cx, (sx * cy) >> 12, (cx * sy) >> 12, -sx, (cx * cy) >> 12};
-    for (int i = 0; i < 9; ++i) GX(MTX_MULT33) = (u32)m[i];
+    for (int i = 0; i < 9; ++i) {
+        GX(MTX_MULT33) = (u32)m[i];
+    }
 }
 
 static inline void gx_vertex(s32 x, s32 y, s32 z) {
@@ -253,7 +299,7 @@ static void build_torus(int columns, int rows) {
     for (int v = 0; v < rows; ++v) {
         *l++ = GX_BEGIN;
         *l++ = TRI_STRIP;
-        for (int u = 0; u <= columns; ++u)
+        for (int u = 0; u <= columns; ++u) {
             for (int side = 0; side < 2; ++side) {
                 const u32 au = (u32)u * 1024u / (u32)columns, av = (u32)(v + side) * 1024u / (u32)rows;
                 const s32 cu = cos_q(au), su = sin_q(au), cv = cos_q(av), sv = sin_q(av);
@@ -265,6 +311,7 @@ static void build_torus(int columns, int rows) {
                 *l++ = (u32)(x & 0xFFFF) | (u32)y << 16;
                 *l++ = (u32)(z & 0xFFFF);
             }
+        }
         *l++ = GX_END;
     }
     list_words = (u32)(l - LIST);
@@ -303,7 +350,9 @@ static void storm_vram(volatile u16* bg, volatile u16* obj, volatile u16* pal_bg
         bg[0x2000 + i] = (u16)(((x ^ y) * 2 + phase) | ((x * y >> 4) & 255) << 8);
         bg[0x4000 + i] = (u16)((x * x + y * y) >> 4 | (rnd() & 0xFF00));
     }
-    for (int i = 0; i < 0x2000; ++i) bg[0x6000 + i] = (u16)rnd(); /* 8bpp tiles at 0xC000 */
+    for (int i = 0; i < 0x2000; ++i) {
+        bg[0x6000 + i] = (u16)rnd(); /* 8bpp tiles at 0xC000 */
+    }
     for (int i = 0; i < 0x1000; ++i) {
         const u32 x = (u32)i & 31, y = ((u32)i >> 4) & 31;
         const u32 d = (x - 16) * (x - 16) + (y - 16) * (y - 16);
@@ -313,10 +362,17 @@ static void storm_vram(volatile u16* bg, volatile u16* obj, volatile u16* pal_bg
 
 static void storm_regs(int e, int with_3d) {
     u32 dispcnt = 5u | 1u << 16 | 1u << 4 | 1u << 12 | 0xFu << 8 | 1u << 13 | 1u << 14;
-    if (with_3d) dispcnt |= 1u << 3;
-    if (e) DISPCNT_B = dispcnt;
-    else DISPCNT_A = dispcnt;
-    if (!with_3d) BG_CNT(e, 0) = (u16)(1u << 7 | 3u << 2 | 0u << 8 | 3u);
+    if (with_3d) {
+        dispcnt |= 1u << 3;
+    }
+    if (e) {
+        DISPCNT_B = dispcnt;
+    } else {
+        DISPCNT_A = dispcnt;
+    }
+    if (!with_3d) {
+        BG_CNT(e, 0) = (u16)(1u << 7 | 3u << 2 | 0u << 8 | 3u);
+    }
     BG_CNT(e, 1) = (u16)(1u << 7 | 3u << 2 | 1u << 8 | 2u);
     BG_CNT(e, 2) = (u16)(1u << 7 | 8u << 8 | 1u << 13 | 1u);
     BG_CNT(e, 3) = (u16)(1u << 7 | 16u << 8 | 1u << 13 | 0u);
@@ -330,7 +386,9 @@ static void storm_frame(int e, u32 n, volatile u16* oam) {
     /* per-line scroll by HBlank DMA, re-armed each frame */
     const int ch = 1 + e;
     u32* table = hdma_table[e];
-    for (int y = 0; y < 192; ++y) table[y] = (u32)(sin_q((u32)y * 8 + n * 6) >> 7 & 0x1FF) | (u32)(n & 0x1FF) << 16;
+    for (int y = 0; y < 192; ++y) {
+        table[y] = (u32)(sin_q((u32)y * 8 + n * 6) >> 7 & 0x1FF) | (u32)(n & 0x1FF) << 16;
+    }
     DMA_CTL(ch) = 0;
     DMA_SRC(ch) = (u32)table;
     DMA_DST(ch) = 0x04000014 + (u32)e * 0x1000;
@@ -376,7 +434,9 @@ volatile u32 g_vblanks;
 void irq_handler(void) {
     const u32 pending = IE & IF;
     IF = pending;
-    if (pending & 1) ++g_vblanks;
+    if (pending & 1) {
+        ++g_vblanks;
+    }
     if (pending & 2) {
         /* a copper bar on the backdrop, as many games do on an HBlank interrupt */
         const u32 line = VCOUNT;
@@ -408,14 +468,17 @@ static void bitmap_screens(void) {
 
 static void pace_init(void) {
     bitmap_screens();
-    for (int y = 0; y < 256; ++y)
+    for (int y = 0; y < 256; ++y) {
         for (int x = 0; x < 256; ++x) {
             const u32 band = (u32)x < 32 ? 31 : (u32)x < 40 ? 0 : (u32)((x >> 4) & 1) * 4 + 4;
             const u16 c = RGB1(band, band, band);
             BG_A[y * 256 + x] = c;
             BG_B[y * 256 + x] = c;
         }
-    for (int i = 0; i < 16; ++i) OBJ_A[i] = OBJ_B[i] = 0x1111;
+    }
+    for (int i = 0; i < 16; ++i) {
+        OBJ_A[i] = OBJ_B[i] = 0x1111;
+    }
     PAL_OBJ_A[1] = PAL_OBJ_B[1] = RGB5(31, 8, 0);
 }
 
@@ -433,18 +496,24 @@ static void showcase_init(void) {
     static const u16 INKS[8] = {RGB1(31, 31, 28), RGB1(4, 6, 14),  RGB1(30, 8, 6),   RGB1(6, 22, 10),
                                 RGB1(28, 24, 4),  RGB1(6, 14, 28), RGB1(24, 10, 26), RGB1(16, 16, 18)};
     bitmap_screens();
-    for (int y = 0; y < 256; ++y)
+    for (int y = 0; y < 256; ++y) {
         for (int x = 0; x < 256; ++x) {
             const int cx = x >> 5, cy = y >> 5, u = x & 31, v = y & 31, kind = (cx * 3 + cy * 5) & 3;
             int on;
-            if (kind == 0) on = (u - 16) * (u - 16) + (v - 16) * (v - 16) < 144;
-            else if (kind == 1) on = ((u + v) >> 2) & 1;
-            else if (kind == 2) on = v > u * 2 - 8 && v < u * 2 + 8;
-            else on = ((u ^ v) >> 1) & 1;
+            if (kind == 0) {
+                on = (u - 16) * (u - 16) + (v - 16) * (v - 16) < 144;
+            } else if (kind == 1) {
+                on = ((u + v) >> 2) & 1;
+            } else if (kind == 2) {
+                on = v > u * 2 - 8 && v < u * 2 + 8;
+            } else {
+                on = ((u ^ v) >> 1) & 1;
+            }
             const u16 ink = INKS[(cx + cy * 3) & 7], paper = INKS[(cx * 5 + cy + 3) & 7];
             BG_A[y * 256 + x] = on ? ink : paper;
             BG_B[((y + 64) & 255) * 256 + x] = on ? paper : ink;
         }
+    }
 }
 
 static void showcase_frame(u32 n) {
@@ -472,6 +541,7 @@ static void cpu_frame(u32 n) {
 
 /* JIT: code rewritten every frame and run, as overlays and self-modifying games force on a recompiler. */
 #define CODE ((u32*)0x02200000)
+
 static void jit_frame(u32 n) {
     typedef u32 (*Fn)(u32);
     BG_Y(0, 3) = (n * 2) << 8;
@@ -495,7 +565,9 @@ static void jit_frame(u32 n) {
         code[255] = 0xE12FFF1Eu; /* bx lr */
         cp15_flush_code();
         const u32 got = ((Fn)(void*)code)(n + f);
-        if (got != expect) ++g_wrong;
+        if (got != expect) {
+            ++g_wrong;
+        }
     }
     burn_until(BURN_LINE);
 }
@@ -504,8 +576,11 @@ static void jit_frame(u32 n) {
 static void arm7_init(void) {
     plain_init();
     volatile s16* samples = (volatile s16*)0x02300000;
-    for (int ch = 0; ch < 8; ++ch)
-        for (int i = 0; i < 0x800; ++i) samples[ch * 0x800 + i] = (s16)(sin_q((u32)i * (u32)(ch + 2) * 4) * 4);
+    for (int ch = 0; ch < 8; ++ch) {
+        for (int i = 0; i < 0x800; ++i) {
+            samples[ch * 0x800 + i] = (s16)(sin_q((u32)i * (u32)(ch + 2) * 4) * 4);
+        }
+    }
     arm7_load(1);
 }
 
@@ -544,7 +619,9 @@ static void geometry_frame(u32 n) {
     BG_Y(1, 3) = (n * 2) << 8;
     draw_torus(n, 0, -14000, T_DIRECT);
     burn_until(120);
-    while (DMA_CTL(0) & DMA_ON) burn_batch();
+    while (DMA_CTL(0) & DMA_ON) {
+        burn_batch();
+    }
     GX(GX_SWAP) = 0;
     burn_until(BURN_LINE);
 }
@@ -552,6 +629,7 @@ static void geometry_frame(u32 n) {
 /* FILL: layers of full-screen translucent, fogged polygons with edge marking, anti-aliasing and a shadow volume. The
  * cost is pixels: this is what grows with the resolution. */
 #define FILL_LAYERS 12
+
 static void fill_init(void) {
     plain_init();
     VRAMCNT(BANK_A) = 0;
@@ -602,13 +680,16 @@ static void fill_frame(u32 n) {
 /* CHURN: textures and palettes rewritten every frame, the renderer's texture cache never gets to rest. */
 #define CHURN_COUNT 48
 #define CHURN_POOL ((u16*)0x02240000)
+
 static void churn_init(void) {
     plain_init();
     VRAMCNT(BANK_A) = 0;
     VRAMCNT(BANK_B) = 0;
     gx_begin_scene(1u | 1u << 3);
     DISPCNT_A = 1u << 16 | 1u << 3 | 1u << 8;
-    for (int i = 0; i < 0x10000; ++i) CHURN_POOL[i] = (u16)rnd() | 0x8000;
+    for (int i = 0; i < 0x10000; ++i) {
+        CHURN_POOL[i] = (u16)rnd() | 0x8000;
+    }
 }
 
 static void churn_frame(u32 n) {
@@ -693,13 +774,14 @@ static void dual_init(void) {
      * is mapped at a time, and the other reads as transparent. */
     DISPCNT_B = 5u | 1u << 16 | 1u << 11 | 1u << 12 | 1u << 5;
     BG_CNT(1, 3) = (u16)(1u << 14 | 1u << 7 | 1u << 2);
-    for (u32 y = 0; y < 3; ++y)
+    for (u32 y = 0; y < 3; ++y) {
         for (u32 x = 0; x < 4; ++x) {
             const u32 i = y * 4 + x;
             OAM_B[i * 4] = (u16)(y * 64 | 3u << 10);
             OAM_B[i * 4 + 1] = (u16)(x * 64 | 3u << 14);
             OAM_B[i * 4 + 2] = (u16)(x * 8 | (y * 8) << 5 | 15u << 12);
         }
+    }
     build_torus(23, 17);
 }
 
@@ -712,7 +794,9 @@ static void dual_frame(u32 n) {
     DISPCAPCNT = 1u << 31 | 3u << 20 | (odd ? 3u : 2u) << 16 | 16u | 0u << 8;
     draw_torus(n, odd * 256, -14000, TEXTURES[odd * 4 + 1]);
     burn_until(120);
-    while (DMA_CTL(0) & DMA_ON) burn_batch();
+    while (DMA_CTL(0) & DMA_ON) {
+        burn_batch();
+    }
     GX(GX_SWAP) = 0;
     burn_until(BURN_LINE);
 }
@@ -749,7 +833,9 @@ static void feedback_frame(u32 n) {
     GX(GX_END) = 0;
     draw_torus(n, 0, -16000, T_16C);
     burn_until(120);
-    while (DMA_CTL(0) & DMA_ON) burn_batch();
+    while (DMA_CTL(0) & DMA_ON) {
+        burn_batch();
+    }
     GX(GX_SWAP) = 0;
     burn_until(BURN_LINE);
 }
@@ -766,7 +852,9 @@ static void gauntlet_init(void) {
     VRAMCNT(BANK_D) = 0x80; /* capture target */
     VRAMCNT(BANK_C) = 0x84;
     VRAMCNT(BANK_I) = 0x82; /* sub OBJ */
-    for (int i = 0; i < 1024; ++i) ((volatile u16*)0x06000000)[i] = (u16)(rnd() & 63);
+    for (int i = 0; i < 1024; ++i) {
+        ((volatile u16*)0x06000000)[i] = (u16)(rnd() & 63);
+    }
     fill_palette(PAL_BG_A, 0);
     fill_palette(PAL_OBJ_A, 200);
     for (int i = 0; i < 0x1000; ++i) {
@@ -775,7 +863,9 @@ static void gauntlet_init(void) {
         OBJ_A[i] = d < 200 ? (u16)((d + 1) | (d + 2) << 8) : 0;
     }
     volatile u16* sub_obj = (volatile u16*)0x06600000;
-    for (int i = 0; i < 0x1000; ++i) sub_obj[i] = OBJ_A[i];
+    for (int i = 0; i < 0x1000; ++i) {
+        sub_obj[i] = OBJ_A[i];
+    }
     storm_vram(BG_B, sub_obj, PAL_BG_B, PAL_OBJ_B, 300);
     storm_regs(0, 1);
     storm_regs(1, 0);
@@ -789,7 +879,9 @@ static void gauntlet_frame(u32 n) {
     storm_frame(0, n, OAM_A);
     storm_frame(1, n, OAM_B);
     draw_torus(n, 0, -14000, T_DIRECT);
-    while (DMA_CTL(0) & DMA_ON) burn_batch();
+    while (DMA_CTL(0) & DMA_ON) {
+        burn_batch();
+    }
     /* translucent cards over it */
     gx_rotate(0, n * 2, -8192);
     GX(GX_PAL_BASE) = 0;

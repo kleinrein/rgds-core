@@ -32,18 +32,29 @@ struct HudPicture {
 // tap's ripple), in the screen's 640x480 layout units: drawn on the panel each frame, so following a finger never
 // redraws the canvas. Glow is a soft disc in the accent colour, Ring a thin circle in the ink colour.
 struct TouchMark {
-    enum Kind { Glow, Ring } kind = Glow;
+    enum Kind {
+        Glow,
+        Ring
+    } kind = Glow;
+
     float x = 0, y = 0, radius = 0, alpha = 0;
 };
 
 class View {
 public:
     virtual ~View() = default;
+
     // The lights to draw over the view now (TouchMark), added to `out`.
     virtual void touch_marks(std::vector<TouchMark>& out) const { (void)out; }
+
     // How many of the game's pixels the touch pad's mouse moves for a pixel of the screen the game is shown on, so a
     // slow slide moves the pointer as far on the top screen as the finger went on the pad (Flash; 1 elsewhere).
     virtual void set_pointer_scale(double x, double y) { (void)x, (void)y; }
+
+    // Just before every live frame: input the game reads in that frame (the touch pad's motion, so it reaches the
+    // game the frame the finger moved, not the next).
+    virtual void before_frame(Core& live) { (void)live; }
+
     // After every live frame.
     virtual void update(Core& live, uint64_t frame) = 0;
     // Something to show (in play, with what the view needs read).
@@ -51,34 +62,44 @@ public:
     // Changes whenever draw() would draw something different.
     virtual uint64_t key(uint64_t frame) const = 0;
     virtual void draw(Canvas& out, const Look& look, const Font& font, uint64_t frame) const = 0;
+
     // A touch on the view; true when what draw() shows changed (a page chosen).
     virtual bool touch(const Touch& t) {
         (void)t;
         return false;
     }
+
     // Every finger on the second screen now, for a view that takes more than the one touch() follows (the touch pad:
     // a finger sliding while another holds the button). True when what draw() shows changed.
     virtual bool wants_fingers() const { return false; }
+
     virtual bool fingers(const std::vector<std::pair<int, int>>& down) {
         (void)down;
         return false;
     }
+
     // Once true when the view wants a tick from the motor (the touch pad's button taken by a press).
     virtual bool take_click() { return false; }
+
     // Shown in place of a [hud] strip's band, not above it (a board of the same numbers).
     virtual bool covers_hud() const { return false; }
+
     // The boxes of a HUD split this view shows itself. While it covers the
     // HUD, whatever else the HUD layer draws (dialogue, a boss's bar, a
     // message) goes back onto the game screen.
     virtual std::vector<Rect> hud_claims() const { return {}; }
+
     // What the view has learnt that the game itself doesn't keep (the explored
     // map), kept next to the save. Formats without any ignore these.
     virtual bool dirty() const { return false; }
+
     virtual bool save(std::string& bytes) const {
         (void)bytes;
         return false;
     }
+
     virtual void load(const std::string& bytes) { (void)bytes; }
+
     // Where the HUD is, set once by the companion.
     void set_hud(const HudPicture* hud) { hud_ = hud; }
 

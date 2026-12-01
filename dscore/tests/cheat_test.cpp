@@ -20,10 +20,21 @@ namespace {
 
 constexpr u32 RAM = 0x02000000;
 
-u32 r32(NDS& nds, u32 a) { return nds.bus.dma_read32(Cpu::ARM7, a); }
-u16 r16(NDS& nds, u32 a) { return nds.bus.dma_read16(Cpu::ARM7, a); }
-u8 r8(NDS& nds, u32 a) { return nds.bus.dma_read8(Cpu::ARM7, a); }
-void w32(NDS& nds, u32 a, u32 v) { nds.bus.dma_write32(Cpu::ARM7, a, v); }
+u32 r32(NDS& nds, u32 a) {
+  return nds.bus.dma_read32(Cpu::ARM7, a);
+}
+
+u16 r16(NDS& nds, u32 a) {
+  return nds.bus.dma_read16(Cpu::ARM7, a);
+}
+
+u8 r8(NDS& nds, u32 a) {
+  return nds.bus.dma_read8(Cpu::ARM7, a);
+}
+
+void w32(NDS& nds, u32 a, u32 v) {
+  nds.bus.dma_write32(Cpu::ARM7, a, v);
+}
 
 Stop run(NDS& nds, std::initializer_list<u32> words) {
   cheat::Engine e;
@@ -35,7 +46,9 @@ Stop run(NDS& nds, std::initializer_list<u32> words) {
 
 // The address field of a write opcode is 28 bits, so main RAM is named by
 // its offset from 0x02000000 with the opcode in the top byte.
-constexpr u32 at(u32 op, u32 addr) { return (op << 24) | (addr & 0x0FFFFFFF); }
+constexpr u32 at(u32 op, u32 addr) {
+  return (op << 24) | (addr & 0x0FFFFFFF);
+}
 
 void test_writes() {
   NDS nds;
@@ -573,7 +586,9 @@ void state_round_trip(NDS& nds) {
   nds.cheats.save_journal(w);
   state::Reader r(w.data().data(), w.data().size());
   nds.cheats.forget_writes();
-  if (r.peek("CHJR")) nds.cheats.load_journal(r);
+  if (r.peek("CHJR")) {
+    nds.cheats.load_journal(r);
+  }
   CHECK(r.ok());
 }
 

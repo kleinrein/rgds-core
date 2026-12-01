@@ -2,14 +2,14 @@
 #include "launcher/model.hpp"
 #include "launcher/panel_scale.hpp"
 #include "platform/sdl_dynamic.hpp"
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
-#include <algorithm>
-#include <vector>
-#include <tuple>
-#include <map>
 #include <initializer_list>
+#include <map>
 #include <string>
+#include <tuple>
+#include <vector>
 
 namespace rgds {
 enum class SettingsIcon {
@@ -60,189 +60,465 @@ enum class SettingsIcon {
 };
 
 inline SettingsIcon settings_icon_for(const std::string& title) {
-    if (title == "Vibration" || title == "Menu haptics" || title == "Haptic strength") return SettingsIcon::Vibrate;
-    if (title == "Music player" || title == "Play with the lid closed") return SettingsIcon::Music;
-    if (title == "Mute" || title == "Unmute" || title == "Sound toy") return SettingsIcon::Volume;
-    if (title == "Sounds & music") return SettingsIcon::Spark;
-    if (title == "Game rumble" || title == "Rumble strength") return SettingsIcon::Controller;
-    if (title == "Try a pattern") return SettingsIcon::Play;
-    if (title == "Updates") return SettingsIcon::Load;
-    if (title == "Run setup again") return SettingsIcon::Refresh;
-    if (title == "Network file sharing") return SettingsIcon::Wifi;
-    if (title == "Play") return SettingsIcon::Play;
-    if (title == "How to get the files") return SettingsIcon::Info;
-    if (title == "Back") return SettingsIcon::Back;
-    if (title == "High contrast") return SettingsIcon::Contrast;
-    if (title == "Home layout") return SettingsIcon::Home;
-    if (title == "Files") return SettingsIcon::Folder;
-    if (title == "Background") return SettingsIcon::Shader;
-    if (title == "Touch gestures") return SettingsIcon::Touch;
-    if (title == "Time of day") return SettingsIcon::Clock;
-    if (title == "Birthday") return SettingsIcon::Spark;
-    if (title == "Accent colour" || title == "Screen colours") return SettingsIcon::Palette;
-    if (title == "Icon style") return SettingsIcon::Art;
-    if (title == "Sharing details") return SettingsIcon::Info;
-    if (title == "Game info") return SettingsIcon::Info;
-    if (title == "RetroAchievements") return SettingsIcon::Spark;
-    if (title == "Account") return SettingsIcon::Key;
-    if (title == "Genre") return SettingsIcon::Spark;
-    if (title == "Players") return SettingsIcon::Controller;
-    if (title == "Rating") return SettingsIcon::Info;
-    if (title == "Released") return SettingsIcon::Clock;
-    if (title == "Online") return SettingsIcon::Wifi;
-    if (title == "Show games") return SettingsIcon::Play;
-    if (title == "Reset filters") return SettingsIcon::Refresh;
-    if (title == "Extra pictures") return SettingsIcon::Art;
-    if (title == "Reset state") return SettingsIcon::Restart;
-    if (title == "Save gallery" || title == "Back up all saves") return SettingsIcon::Save;
-    if (title == "Blow into microphone" || title == "Real microphone" || title == "Test microphone")
+    if (title == "Vibration" || title == "Menu haptics" || title == "Haptic strength") {
+        return SettingsIcon::Vibrate;
+    }
+    if (title == "Music player" || title == "Play with the lid closed") {
+        return SettingsIcon::Music;
+    }
+    if (title == "Visible to" || title == "Nearby") {
+        return SettingsIcon::Wifi;
+    }
+    if (title == "Befriend a handheld") {
+        return SettingsIcon::Heart;
+    }
+    if (title == "Mute" || title == "Unmute" || title == "Sound toy") {
         return SettingsIcon::Volume;
-    if (title == "DS controls" || title == "Close and open DS lid") return SettingsIcon::Controller;
-    if (title == "DS language" || title == "Filter" || title == "Automatic updates") return SettingsIcon::Sliders;
-    if (title == "Search games") return SettingsIcon::Library;
-    if (title == "Scan for games") return SettingsIcon::Cartridge;
-    if (title == "Library") return SettingsIcon::Library;
-    if (title == "Statistics" || title == "Time format" || title == "Date format" || title == "Daylight saving")
-        return SettingsIcon::Clock;
-    if (title == "Power off") return SettingsIcon::Shutdown;
-    if (title == "Profiles") return SettingsIcon::Heart;
-    if (title == "Who it's for" || title == "Age limit" || title == "Games with no rating") return SettingsIcon::Key;
-    if (title == "Name" || title == "DS name") return SettingsIcon::Type;
-    if (title == "Picture") return SettingsIcon::Art;
-    if (title == "Colour") return SettingsIcon::Spark;
-    if (title == "Games" || title == "Ports" || title == "Homebrew") return SettingsIcon::Cartridge;
-    if (title == "Set a PIN" || title == "Change the PIN" || title == "Remove the PIN") return SettingsIcon::Key;
-    if (title == "Erase removed profiles") return SettingsIcon::Shutdown;
-    if (title == "Cheats" || title == "Local wireless") return SettingsIcon::Spark;
-    if (title == "Online play" || title == "Play together") return SettingsIcon::Wifi;
-    if (title == "Leave session") return SettingsIcon::Back;
-    if (title == "Play now") return SettingsIcon::Play;
-    if (title == "Hide this game" || title == "Visible to…") return SettingsIcon::Key;
-    if (title == "Remove game") return SettingsIcon::Trash;
-    if (title == "Dim when idle") return SettingsIcon::Sun;
-    if (title == "Sleep timer in games") return SettingsIcon::Moon;
-    if (title == "Profile" || title == "Shortcut action" || title == "Use default controls")
+    }
+    if (title == "Sounds & music") {
+        return SettingsIcon::Spark;
+    }
+    if (title == "Game rumble" || title == "Rumble strength") {
         return SettingsIcon::Controller;
-    if (title == "Restore defaults") return SettingsIcon::Refresh;
-    if (title == "DS rounded" || title == "Pixel classic") return SettingsIcon::Type;
-    if (title.find("brightness") != std::string::npos || title == "Both screens" || title == "Light")
+    }
+    if (title == "Try a pattern") {
+        return SettingsIcon::Play;
+    }
+    if (title == "Updates") {
+        return SettingsIcon::Load;
+    }
+    if (title == "Run setup again") {
+        return SettingsIcon::Refresh;
+    }
+    if (title == "Network file sharing") {
+        return SettingsIcon::Wifi;
+    }
+    if (title == "Play") {
+        return SettingsIcon::Play;
+    }
+    if (title == "How to get the files") {
+        return SettingsIcon::Info;
+    }
+    if (title == "Back") {
+        return SettingsIcon::Back;
+    }
+    if (title == "High contrast") {
+        return SettingsIcon::Contrast;
+    }
+    if (title == "Home layout") {
+        return SettingsIcon::Home;
+    }
+    if (title == "Files") {
+        return SettingsIcon::Folder;
+    }
+    if (title == "Background") {
+        return SettingsIcon::Shader;
+    }
+    if (title == "Touch gestures") {
+        return SettingsIcon::Touch;
+    }
+    if (title == "Time of day") {
+        return SettingsIcon::Clock;
+    }
+    if (title == "Birthday") {
+        return SettingsIcon::Spark;
+    }
+    if (title == "Accent colour" || title == "Screen colours") {
+        return SettingsIcon::Palette;
+    }
+    if (title == "Icon style") {
+        return SettingsIcon::Art;
+    }
+    if (title == "Sharing details") {
+        return SettingsIcon::Info;
+    }
+    if (title == "Game info") {
+        return SettingsIcon::Info;
+    }
+    if (title == "RetroAchievements") {
+        return SettingsIcon::Spark;
+    }
+    if (title == "Account") {
+        return SettingsIcon::Key;
+    }
+    if (title == "Genre") {
+        return SettingsIcon::Spark;
+    }
+    if (title == "Players") {
+        return SettingsIcon::Controller;
+    }
+    if (title == "Rating") {
+        return SettingsIcon::Info;
+    }
+    if (title == "Released") {
+        return SettingsIcon::Clock;
+    }
+    if (title == "Online") {
+        return SettingsIcon::Wifi;
+    }
+    if (title == "Show games") {
+        return SettingsIcon::Play;
+    }
+    if (title == "Reset filters") {
+        return SettingsIcon::Refresh;
+    }
+    if (title == "Extra pictures") {
+        return SettingsIcon::Art;
+    }
+    if (title == "Reset state") {
+        return SettingsIcon::Restart;
+    }
+    if (title == "Save gallery" || title == "Back up all saves") {
+        return SettingsIcon::Save;
+    }
+    if (title == "Blow into microphone" || title == "Real microphone" || title == "Test microphone") {
+        return SettingsIcon::Volume;
+    }
+    if (title == "DS controls" || title == "Close and open DS lid") {
+        return SettingsIcon::Controller;
+    }
+    if (title == "DS language" || title == "Filter" || title == "Automatic updates") {
+        return SettingsIcon::Sliders;
+    }
+    if (title == "Search games") {
+        return SettingsIcon::Library;
+    }
+    if (title == "Scan for games") {
+        return SettingsIcon::Cartridge;
+    }
+    if (title == "Library") {
+        return SettingsIcon::Library;
+    }
+    if (title == "Statistics" || title == "Time format" || title == "Date format" || title == "Daylight saving") {
+        return SettingsIcon::Clock;
+    }
+    if (title == "Power off") {
+        return SettingsIcon::Shutdown;
+    }
+    if (title == "Profiles") {
+        return SettingsIcon::Heart;
+    }
+    if (title == "Who it's for" || title == "Age limit" || title == "Games with no rating") {
+        return SettingsIcon::Key;
+    }
+    if (title == "Name" || title == "DS name") {
+        return SettingsIcon::Type;
+    }
+    if (title == "Picture") {
+        return SettingsIcon::Art;
+    }
+    if (title == "Colour") {
+        return SettingsIcon::Spark;
+    }
+    if (title == "Games" || title == "Ports" || title == "Homebrew") {
+        return SettingsIcon::Cartridge;
+    }
+    if (title == "Set a PIN" || title == "Change the PIN" || title == "Remove the PIN") {
+        return SettingsIcon::Key;
+    }
+    if (title == "Erase removed profiles") {
+        return SettingsIcon::Shutdown;
+    }
+    if (title == "Cheats" || title == "Local wireless") {
+        return SettingsIcon::Spark;
+    }
+    if (title == "Online play" || title == "Play together") {
+        return SettingsIcon::Wifi;
+    }
+    if (title == "Leave session") {
+        return SettingsIcon::Back;
+    }
+    if (title == "Play now") {
+        return SettingsIcon::Play;
+    }
+    if (title == "Hide this game" || title == "Visible to…") {
+        return SettingsIcon::Key;
+    }
+    if (title == "Remove game" || title == "Remove app") {
+        return SettingsIcon::Trash;
+    }
+    if (title == "Dim when idle") {
         return SettingsIcon::Sun;
-    if (title == "Dark") return SettingsIcon::Moon;
-    if (title.find("Theme") != std::string::npos || title.find("display") != std::string::npos)
+    }
+    if (title == "Sleep timer in games") {
+        return SettingsIcon::Moon;
+    }
+    if (title == "Profile" || title == "Shortcut action" || title == "Use default controls") {
+        return SettingsIcon::Controller;
+    }
+    if (title == "Restore defaults") {
+        return SettingsIcon::Refresh;
+    }
+    if (title == "DS rounded" || title == "Pixel classic") {
+        return SettingsIcon::Type;
+    }
+    if (title.find("brightness") != std::string::npos || title == "Both screens" || title == "Light") {
+        return SettingsIcon::Sun;
+    }
+    if (title == "Dark") {
+        return SettingsIcon::Moon;
+    }
+    if (title.find("Theme") != std::string::npos || title.find("display") != std::string::npos) {
         return SettingsIcon::Display;
+    }
     if (title.find("Controls") != std::string::npos || title.find("Button") != std::string::npos ||
         title.find("shortcut") != std::string::npos || title.find("Remap") != std::string::npos ||
-        title.find(" stick ") != std::string::npos)
+        title.find(" stick ") != std::string::npos) {
         return SettingsIcon::Controller;
-    if (title.find("Power") != std::string::npos || title.find("power") != std::string::npos)
+    }
+    if (title.find("Power") != std::string::npos || title.find("power") != std::string::npos) {
         return SettingsIcon::Power;
-    if (title.find("Battery") != std::string::npos) return SettingsIcon::Battery;
-    if (title.find("Sleep") != std::string::npos || title.find("sleep") != std::string::npos)
+    }
+    if (title.find("Battery") != std::string::npos) {
+        return SettingsIcon::Battery;
+    }
+    if (title.find("Sleep") != std::string::npos || title.find("sleep") != std::string::npos) {
         return SettingsIcon::Sleep;
-    if (title == "Preview sound") return SettingsIcon::Play;
-    if (title == "Menu effects" || title == "Effects volume") return SettingsIcon::Volume;
-    if (title.find("Sound") != std::string::npos || title.find("Volume") != std::string::npos ||
-        title.find("Mute") != std::string::npos || title.find("mute") != std::string::npos)
+    }
+    if (title == "Preview sound") {
+        return SettingsIcon::Play;
+    }
+    if (title == "Menu effects" || title == "Effects volume") {
         return SettingsIcon::Volume;
-    if (title.find("Shader") != std::string::npos || title.find("shader") != std::string::npos)
+    }
+    if (title.find("Sound") != std::string::npos || title.find("Volume") != std::string::npos ||
+        title.find("Mute") != std::string::npos || title.find("mute") != std::string::npos) {
+        return SettingsIcon::Volume;
+    }
+    if (title.find("Shader") != std::string::npos || title.find("shader") != std::string::npos) {
         return SettingsIcon::Shader;
+    }
     if (title.find("Library") != std::string::npos || title.find("Emulator") != std::string::npos ||
-        title.find("emulator") != std::string::npos || title == "Game options")
+        title.find("emulator") != std::string::npos || title == "Game options") {
         return SettingsIcon::Cartridge;
+    }
     if (title.find("Wi-Fi") != std::string::npos || title.find("network") != std::string::npos ||
-        title.find("Connectivity") != std::string::npos)
+        title.find("Connectivity") != std::string::npos) {
         return SettingsIcon::Wifi;
-    if (title.find("Timezone") != std::string::npos || title.find("clock") != std::string::npos)
+    }
+    if (title.find("Timezone") != std::string::npos || title.find("clock") != std::string::npos) {
         return SettingsIcon::Clock;
-    if (title.find("Password") != std::string::npos || title.find("Sign in") != std::string::npos)
+    }
+    if (title.find("Password") != std::string::npos || title.find("Sign in") != std::string::npos) {
         return SettingsIcon::Key;
+    }
     if (title.find("Username") != std::string::npos || title.find("information") != std::string::npos ||
         title.find("address") != std::string::npos || title.find("report") != std::string::npos ||
         title.find("firmware") != std::string::npos || title.find("Kernel") != std::string::npos ||
-        title.find("build") != std::string::npos)
+        title.find("build") != std::string::npos) {
         return SettingsIcon::Info;
+    }
     if (title.find("artwork") != std::string::npos || title.find("Artwork") != std::string::npos ||
-        title.find("ScreenScraper") != std::string::npos)
+        title.find("ScreenScraper") != std::string::npos) {
         return SettingsIcon::Art;
-    if (title.find("load") != std::string::npos || title.find("Load") != std::string::npos) return SettingsIcon::Load;
-    if (title.find("save") != std::string::npos || title.find("Save") != std::string::npos) return SettingsIcon::Save;
-    if (title.find("Favourite") != std::string::npos) return SettingsIcon::Heart;
+    }
+    if (title.find("load") != std::string::npos || title.find("Load") != std::string::npos) {
+        return SettingsIcon::Load;
+    }
+    if (title.find("save") != std::string::npos || title.find("Save") != std::string::npos) {
+        return SettingsIcon::Save;
+    }
+    if (title.find("Favourite") != std::string::npos) {
+        return SettingsIcon::Heart;
+    }
     if (title.find("Restart") != std::string::npos || title.find("Refresh") != std::string::npos ||
-        title.find("previous") != std::string::npos || title.find("recovery") != std::string::npos)
+        title.find("previous") != std::string::npos || title.find("recovery") != std::string::npos) {
         return SettingsIcon::Refresh;
+    }
     if (title.find("Return") != std::string::npos || title.find("home") != std::string::npos ||
-        title.find("Boot") != std::string::npos || title == "Touch to continue")
+        title.find("Boot") != std::string::npos || title == "Touch to continue") {
         return SettingsIcon::Home;
-    if (title.find("Resume") != std::string::npos || title.find("playing") != std::string::npos)
+    }
+    if (title.find("Resume") != std::string::npos || title.find("playing") != std::string::npos) {
         return SettingsIcon::Play;
-    if (title.find("Typeface") != std::string::npos) return SettingsIcon::Type;
-    if (title.find("Animations") != std::string::npos) return SettingsIcon::Spark;
-    if (title.find("Touch") != std::string::npos) return SettingsIcon::Touch;
-    if (title.find("Clear") != std::string::npos || title.find("space") != std::string::npos)
+    }
+    if (title.find("Typeface") != std::string::npos) {
+        return SettingsIcon::Type;
+    }
+    if (title.find("Animations") != std::string::npos) {
+        return SettingsIcon::Spark;
+    }
+    if (title.find("Touch") != std::string::npos) {
+        return SettingsIcon::Touch;
+    }
+    if (title.find("Clear") != std::string::npos || title.find("space") != std::string::npos) {
         return SettingsIcon::Trash;
-    if (title.find("Sign out") != std::string::npos) return SettingsIcon::Logout;
-    if (title.find("Fast") != std::string::npos) return SettingsIcon::Fast;
-    if (title.find("3D") != std::string::npos || title.find("Frameskip") != std::string::npos)
+    }
+    if (title.find("Sign out") != std::string::npos) {
+        return SettingsIcon::Logout;
+    }
+    if (title.find("Fast") != std::string::npos) {
+        return SettingsIcon::Fast;
+    }
+    if (title.find("3D") != std::string::npos || title.find("Frameskip") != std::string::npos) {
         return SettingsIcon::Sliders;
+    }
     return SettingsIcon::System;
 }
 
 inline std::string settings_row_hint(const std::string& title) {
-    if (title == "Profile") return "Where this layout applies";
-    if (title == "Button layout") return "Start with a familiar layout";
-    if (title == "Home shortcut") return "Your menu shortcut";
-    if (title == "Shortcut action") return "What the shortcut opens";
-    if (title == "Use default controls") return "Follow your default button layout";
-    if (title == "Restore defaults") return "Return to the original button layout";
-    if (title.rfind("Left stick ", 0) == 0 || title.rfind("Right stick ", 0) == 0)
+    if (title == "Profile") {
+        return "Where this layout applies";
+    }
+    if (title == "Button layout") {
+        return "Start with a familiar layout";
+    }
+    if (title == "Home shortcut") {
+        return "Your menu shortcut";
+    }
+    if (title == "Shortcut action") {
+        return "What the shortcut opens";
+    }
+    if (title == "Use default controls") {
+        return "Follow your default button layout";
+    }
+    if (title == "Restore defaults") {
+        return "Return to the original button layout";
+    }
+    if (title.rfind("Left stick ", 0) == 0 || title.rfind("Right stick ", 0) == 0) {
         return "For games without a stick: N64 and PSP keep it";
-    if (title == "Power mode") return "Balance battery life and speed";
-    if (title == "Menu idle sleep") return "Rest after a period of inactivity";
-    if (title == "Sleep on lid close") return "Close the handheld to sleep";
-    if (title == "Dim when idle") return "Lower the screens until you press a button";
-    if (title == "Sleep timer in games") return "Sleep a game nobody is playing";
-    if (title == "Battery percentage") return "Show the charge in the status bar";
-    if (title == "Restart") return "Turn the handheld off and on again";
-    if (title == "Artwork & ScreenScraper") return "Box art, titles and game details";
-    if (title == "Starting games") return "Continue where you left off, start over, or ask";
-    if (title == "When a game starts") return "Every system without its own choice below";
-    if (title == "Save when you leave") return "Keep a checkpoint when returning home";
-    if (title == "Default shader") return "Preview and choose your screen style";
-    if (title == "Favourite") return "Keep this game in Favourites";
-    if (title == "Shader") return "A screen style for this cartridge";
-    if (title == "Controls") return "Buttons and the game menu shortcut";
-    if (title == "Files") return "Games, saves and music on the card";
-    if (title == "Home layout") return "A carousel, or the DSi's column with your last game on top";
-    if (title == "Background") return "Plain, or the DSi's ruled grid behind every screen";
-    if (title == "Touch gestures") return "Swipe up from the bottom for Home, in from a side for Back";
-    if (title == "Time of day") return "Colours and menu music follow the clock: warmer evenings, quieter nights";
-    if (title == "Timezone") return "Your local time and date";
-    if (title == "Time format") return "24-hour or 12-hour clock";
-    if (title == "Date format") return "How dates appear in the status bar";
-    if (title == "Device information") return "Build, storage and device address";
-    if (title == "Updates & recovery") return "Manage builds and temporary files";
-    if (title == "Return to stock") return "Open the Anbernic menu";
-    if (title == "Touch to continue") return "Show a start screen; tap or press A to go on";
-    if (title == "Resume after power off") return "Reopen the game you powered off from";
-    if (title == "Available networks") return "Find and connect to a nearby network";
-    if (title == "Refresh connection") return "Check the current connection";
-    if (title == "Bluetooth") return "Controllers and other Bluetooth devices";
-    if (title == "Bluetooth devices") return "Find, pair and connect a nearby device";
-    if (title == "USB data transfer") return "Files and SSH by cable; charging always works";
-    if (title == "Use previous build") return "Restore the last installed RGDS build";
-    if (title == "Local wireless") return "Play with another RG DS on your Wi-Fi";
-    if (title == "Online play") return "Play Nintendo WFC games online";
-    if (title == "Clear temporary cache") return "Free space while keeping your saves";
-    if (title == "Save device report") return "Save a report for troubleshooting";
-    if (title == "3D resolution") return "Choose native or a sharper 3D image";
-    if (title == "Threaded 3D") return "Use an additional rendering thread";
-    if (title == "Frameskip") return "Reduce rendering work when needed";
-    if (title == "Save & restart") return "Save your checkpoint and restart";
-    if (title == "Play together") return "Local wireless and online play for this game";
-    if (title == "Leave session") return "Play on alone or return home";
-    if (title == "Restart game") return "Start again from the game's own save";
-    if (title == "Play now") return "Start the game with these settings";
-    if (title == "Screenshot") return "Save the game behind this menu to the Album";
+    }
+    if (title == "Power mode") {
+        return "Balance battery life and speed";
+    }
+    if (title == "Menu idle sleep") {
+        return "Rest after a period of inactivity";
+    }
+    if (title == "Sleep on lid close") {
+        return "Close the handheld to sleep";
+    }
+    if (title == "Dim when idle") {
+        return "Lower the screens until you press a button";
+    }
+    if (title == "Sleep timer in games") {
+        return "Sleep a game nobody is playing";
+    }
+    if (title == "Battery percentage") {
+        return "Show the charge in the status bar";
+    }
+    if (title == "Restart") {
+        return "Turn the handheld off and on again";
+    }
+    if (title == "Artwork & ScreenScraper") {
+        return "Box art, titles and game details";
+    }
+    if (title == "Starting games") {
+        return "Continue where you left off, start over, or ask";
+    }
+    if (title == "When a game starts") {
+        return "Every system without its own choice below";
+    }
+    if (title == "Save when you leave") {
+        return "Keep a checkpoint when returning home";
+    }
+    if (title == "Default shader") {
+        return "Preview and choose your screen style";
+    }
+    if (title == "Favourite") {
+        return "Keep this game in Favourites";
+    }
+    if (title == "Shader") {
+        return "A screen style for this cartridge";
+    }
+    if (title == "Controls") {
+        return "Buttons and the game menu shortcut";
+    }
+    if (title == "Files") {
+        return "Games, saves and music on the card";
+    }
+    if (title == "Home layout") {
+        return "A carousel, or the DSi's column with your last game on top";
+    }
+    if (title == "Background") {
+        return "Plain, or the DSi's ruled grid behind every screen";
+    }
+    if (title == "Touch gestures") {
+        return "Swipe up from the bottom for Home, in from a side for Back";
+    }
+    if (title == "Time of day") {
+        return "Colours and menu music follow the clock: warmer evenings, quieter nights";
+    }
+    if (title == "Timezone") {
+        return "Your local time and date";
+    }
+    if (title == "Time format") {
+        return "24-hour or 12-hour clock";
+    }
+    if (title == "Date format") {
+        return "How dates appear in the status bar";
+    }
+    if (title == "Device information") {
+        return "Build, storage and device address";
+    }
+    if (title == "Updates & recovery") {
+        return "Manage builds and temporary files";
+    }
+    if (title == "Return to stock") {
+        return "Open the Anbernic menu";
+    }
+    if (title == "Touch to continue") {
+        return "Show a start screen; tap or press A to go on";
+    }
+    if (title == "Resume after power off") {
+        return "Reopen the game you powered off from";
+    }
+    if (title == "Available networks") {
+        return "Find and connect to a nearby network";
+    }
+    if (title == "Refresh connection") {
+        return "Check the current connection";
+    }
+    if (title == "Bluetooth") {
+        return "Controllers and other Bluetooth devices";
+    }
+    if (title == "Bluetooth devices") {
+        return "Find, pair and connect a nearby device";
+    }
+    if (title == "USB data transfer") {
+        return "Files and SSH by cable; charging always works";
+    }
+    if (title == "Use previous build") {
+        return "Restore the last installed RGDS build";
+    }
+    if (title == "Local wireless") {
+        return "Play with another RG DS on your Wi-Fi";
+    }
+    if (title == "Online play") {
+        return "Play Nintendo WFC games online";
+    }
+    if (title == "Clear temporary cache") {
+        return "Free space while keeping your saves";
+    }
+    if (title == "Save device report") {
+        return "Save a report for troubleshooting";
+    }
+    if (title == "3D resolution") {
+        return "Choose native or a sharper 3D image";
+    }
+    if (title == "Threaded 3D") {
+        return "Use an additional rendering thread";
+    }
+    if (title == "Frameskip") {
+        return "Reduce rendering work when needed";
+    }
+    if (title == "Save & restart") {
+        return "Save your checkpoint and restart";
+    }
+    if (title == "Play together") {
+        return "Local wireless and online play for this game";
+    }
+    if (title == "Leave session") {
+        return "Play on alone or return home";
+    }
+    if (title == "Restart game") {
+        return "Start again from the game's own save";
+    }
+    if (title == "Play now") {
+        return "Start the game with these settings";
+    }
+    if (title == "Screenshot") {
+        return "Save the game behind this menu to the Album";
+    }
     return {};
 }
 
@@ -277,7 +553,9 @@ template <class Line> inline void trace_settings_icon(SettingsIcon icon, Line&& 
     case SettingsIcon::Cartridge:
         path({{5, 3}, {17, 3}, {20, 6}, {20, 22}, {4, 22}, {4, 3}, {5, 3}});
         box(8, 6, 16, 12);
-        for (int i = 7; i < 18; i += 3) line(i, 18, i, 21);
+        for (int i = 7; i < 18; i += 3) {
+            line(i, 18, i, 21);
+        }
         break;
     case SettingsIcon::Shutdown:
     case SettingsIcon::Power:
@@ -356,7 +634,9 @@ template <class Line> inline void trace_settings_icon(SettingsIcon icon, Line&& 
         path({{7, 10}, {12, 15}, {17, 10}});
         path({{3, 15}, {3, 21}, {21, 21}, {21, 15}});
         break;
-    case SettingsIcon::Play: path({{7, 3}, {21, 12}, {7, 21}, {7, 3}}); break;
+    case SettingsIcon::Play:
+        path({{7, 3}, {21, 12}, {7, 21}, {7, 3}});
+        break;
     case SettingsIcon::Home:
         path({{2, 11}, {12, 2}, {22, 11}});
         path({{5, 9}, {5, 22}, {19, 22}, {19, 9}});
@@ -372,7 +652,9 @@ template <class Line> inline void trace_settings_icon(SettingsIcon icon, Line&& 
         path({{10, 5}, {3, 12}, {10, 19}});
         line(3, 12, 22, 12);
         break;
-    case SettingsIcon::Chevron: path({{8, 4}, {16, 12}, {8, 20}}); break;
+    case SettingsIcon::Chevron:
+        path({{8, 4}, {16, 12}, {8, 20}});
+        break;
     case SettingsIcon::Clock:
         circle(12, 12, 9);
         path({{12, 6}, {12, 12}, {17, 15}});
@@ -391,7 +673,9 @@ template <class Line> inline void trace_settings_icon(SettingsIcon icon, Line&& 
         circle(16, 8, 2);
         path({{3, 17}, {9, 10}, {15, 17}, {18, 13}, {21, 17}});
         break;
-    case SettingsIcon::Check: path({{4, 12}, {9, 17}, {21, 5}}); break;
+    case SettingsIcon::Check:
+        path({{4, 12}, {9, 17}, {21, 5}});
+        break;
     case SettingsIcon::Touch:
         path({{9, 19},
               {6, 12},
@@ -410,7 +694,9 @@ template <class Line> inline void trace_settings_icon(SettingsIcon icon, Line&& 
     case SettingsIcon::Battery:
         box(3, 6, 20, 18);
         line(23, 10, 23, 14);
-        for (int i = 6; i < 18; i += 4) line(i, 9, i, 15);
+        for (int i = 6; i < 18; i += 4) {
+            line(i, 9, i, 15);
+        }
         break;
     case SettingsIcon::Sleep:
         path({{3, 5}, {9, 5}, {3, 11}, {9, 11}});
@@ -433,7 +719,9 @@ template <class Line> inline void trace_settings_icon(SettingsIcon icon, Line&& 
         path({{13, 5}, {22, 12}, {13, 19}, {13, 5}});
         break;
     case SettingsIcon::Sliders:
-        for (int i = 6; i < 22; i += 6) line(3, i, 21, i);
+        for (int i = 6; i < 22; i += 6) {
+            line(3, i, 21, i);
+        }
         circle(8, 6, 2);
         circle(17, 12, 2);
         circle(10, 18, 2);
@@ -518,8 +806,11 @@ inline std::map<std::tuple<SDL_Renderer*, int, int>, SDL_Texture*>& settings_ico
 
 // With the renderers they belong to: a new renderer can come back at the same address.
 inline void settings_icon_textures_drop(Sdl& s) {
-    for (auto& entry : settings_icon_textures())
-        if (entry.second) s.DestroyTexture(entry.second);
+    for (auto& entry : settings_icon_textures()) {
+        if (entry.second) {
+            s.DestroyTexture(entry.second);
+        }
+    }
     settings_icon_textures().clear();
 }
 
@@ -529,15 +820,19 @@ inline void settings_icon_textures_drop(Sdl& s) {
 inline SDL_Texture* settings_icon_texture(Sdl& s, SDL_Renderer* r, SettingsIcon icon, int px) {
     auto& textures = settings_icon_textures();
     const auto key = std::make_tuple(r, int(icon), px);
-    if (auto found = textures.find(key); found != textures.end()) return found->second;
+    if (auto found = textures.find(key); found != textures.end()) {
+        return found->second;
+    }
+
     struct Segment {
         float ax, ay, dx, dy, length2;
     };
+
     std::vector<Segment> segments;
     trace_settings_icon(icon, [&](float ax, float ay, float bx, float by) {
         segments.push_back({ax, ay, bx - ax, by - ay, (bx - ax) * (bx - ax) + (by - ay) * (by - ay)});
     });
-    const float unit = px / 24.f;                // panel pixels per icon unit
+    const float unit = px / 24.f;                  // panel pixels per icon unit
     const float half = std::max(.8f, unit) / unit; // half the stroke, in units: 2 units, never under 1.6 pixels
     SDL_Surface* surface = s.CreateRGBSurfaceWithFormat(0, px, px, 32, SDL_PIXELFORMAT_ARGB8888);
     SDL_Texture* texture = nullptr;
@@ -548,7 +843,8 @@ inline SDL_Texture* settings_icon_texture(Sdl& s, SDL_Renderer* r, SettingsIcon 
                 const float x = (i + .5f) / unit, y = (j + .5f) / unit;
                 float nearest = 1e9f;
                 for (const auto& g : segments) {
-                    const float t = g.length2 > 0 ? std::clamp(((x - g.ax) * g.dx + (y - g.ay) * g.dy) / g.length2, 0.f, 1.f) : 0;
+                    const float t =
+                        g.length2 > 0 ? std::clamp(((x - g.ax) * g.dx + (y - g.ay) * g.dy) / g.length2, 0.f, 1.f) : 0;
                     const float ex = x - g.ax - t * g.dx, ey = y - g.ay - t * g.dy;
                     nearest = std::min(nearest, ex * ex + ey * ey);
                 }
@@ -558,7 +854,9 @@ inline SDL_Texture* settings_icon_texture(Sdl& s, SDL_Renderer* r, SettingsIcon 
         }
         texture = s.CreateTextureFromSurface(r, surface);
         s.FreeSurface(surface);
-        if (texture) s.SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
+        if (texture) {
+            s.SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
+        }
     }
     textures.emplace(key, texture);
     return texture;
@@ -568,7 +866,9 @@ inline void draw_settings_icon(Sdl& s, SDL_Renderer* renderer, SettingsIcon icon
     const float k = panel_scale(s, renderer);
     const int px = std::clamp(int(std::lround(size * k)), 4, 512);
     SDL_Texture* texture = settings_icon_texture(s, renderer, icon, px);
-    if (!texture) return;
+    if (!texture) {
+        return;
+    }
     s.SetTextureColorMod(texture, ink.r, ink.g, ink.b);
     s.SetTextureAlphaMod(texture, 255);
     // On whole panel pixels, the symbol's centre where the old drawing had it: a copy, never a resample.

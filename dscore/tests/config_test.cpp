@@ -28,8 +28,11 @@ std::string read() {
 bool has_line(const std::string& text, const std::string& want) {
   std::istringstream ss(text);
   std::string line;
-  while (std::getline(ss, line))
-    if (line == want) return true;
+  while (std::getline(ss, line)) {
+    if (line == want) {
+      return true;
+    }
+  }
   return false;
 }
 
@@ -131,6 +134,7 @@ void test_store_adds_keys_and_sections() {
 // would show something other than what the emulator is running with.
 void test_round_trip() {
   write("[emu]\n[video]\n[user]\n");
+
   const struct {
     const char* key;
     const char* value;
@@ -143,10 +147,15 @@ void test_round_trip() {
       {"user.message", "Hello there"},                                         // spaces survive
       {"keys.a", "Right Shift"},        {"padhotkeys.quit", "mod+start+back"}, // and so do + and mod
   };
-  for (const auto& c : cases) CHECK(ds::sdl::Config::store(kPath, c.key, c.value));
+
+  for (const auto& c : cases) {
+    CHECK(ds::sdl::Config::store(kPath, c.key, c.value));
+  }
   ds::sdl::Config cfg;
   CHECK(cfg.load(kPath));
-  for (const auto& c : cases) CHECK(cfg.str(c.key) == c.value);
+  for (const auto& c : cases) {
+    CHECK(cfg.str(c.key) == c.value);
+  }
   // Written twice, the second value wins and the file does not grow a
   // duplicate: the menu rewrites the same key on every press.
   CHECK(ds::sdl::Config::store(kPath, "emu.frameskip", "1"));
@@ -157,8 +166,11 @@ void test_round_trip() {
   int seen = 0;
   std::istringstream ss(read());
   std::string line;
-  while (std::getline(ss, line))
-    if (line.rfind("frameskip", 0) == 0) ++seen;
+  while (std::getline(ss, line)) {
+    if (line.rfind("frameskip", 0) == 0) {
+      ++seen;
+    }
+  }
   CHECK(seen == 1);
 }
 

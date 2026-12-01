@@ -52,8 +52,11 @@ struct Timer {
   u16 control = 0;
   u16 counter = 0;
   u64 start_time = 0; // when `counter` was last sampled
+
   bool running() const { return control & 0x80; }
+
   bool count_up() const { return control & 0x04; }
+
   u32 prescaler_shift() const {
     static const u8 s[4] = {0, 6, 8, 10};
     return s[control & 3];
@@ -64,12 +67,16 @@ struct IpcFifo {
   std::array<u32, 16> data{};
   u32 head = 0, count = 0;
   u32 last = 0; // returned on empty read
+
   bool empty() const { return count == 0; }
+
   bool full() const { return count == 16; }
+
   void push(u32 v) {
     data[(head + count) & 15] = v;
     ++count;
   }
+
   u32 pop() {
     u32 v = data[head];
     head = (head + 1) & 15;
@@ -77,6 +84,7 @@ struct IpcFifo {
     last = v;
     return v;
   }
+
   void clear() { head = count = 0; }
 };
 
@@ -98,6 +106,7 @@ struct SpiFirmware {
   u8 status = 0;
   u8 data = 0;
 };
+
 struct SpiTouch {
   bool hold = false;
   u32 pos = 0;
@@ -112,6 +121,7 @@ struct SpiTouch {
   u16 dsi_tx = 0, dsi_ty = 0;
   u8 dsi_data = 0; // output latch: only a handled read changes it
 };
+
 struct SpiPower {
   bool hold = false;
   u32 pos = 0;
@@ -212,6 +222,7 @@ enum Irq2 : u32 {
   IRQ2_I2C,
   IRQ2_MIC_EXT,
 };
+
 enum IrqDsi : u32 {
   IRQ_DSI_DSP = 24,
   IRQ_DSI_CAMERA = 25,
@@ -228,8 +239,10 @@ public:
 
   u32 read(Cpu cpu, u32 addr, u32 width);
   void write(Cpu cpu, u32 addr, u32 width, u32 value);
+
   // DS_IO_CENSUS (census builds): paths bypassing write() must count too.
   static bool census_on() { return prof::census && census_env_on(); }
+
   u32 ndma_read7(u32 addr);        // 0x0400490C (SD FIFO) or 0x0400440C (AES out FIFO)
   void ndma_write7_aes(u32 value); // 0x04004408
 
@@ -304,13 +317,16 @@ public:
     BTN_Y,
     BTN_COUNT
   };
+
   void set_buttons(u32 pressed);
   void set_touch(int x, int y, bool down);
   void set_lid(bool closed); // opening raises ARM7 IRQ 22, ending firmware sleep
   bool sleeping = false;
   u64 sleep_frame_cycles = 0;
   bool run_sleep(u64 cycles);
+
   bool lid_closed() const { return extkeyin & 0x80; }
+
   // One frame of s16 mono mic samples, any rate, mapped across the frame by
   // time. Pointer must stay valid until the next call.
   void set_mic(const s16* samples, size_t count);
@@ -328,20 +344,25 @@ public:
   static void cart_power_event(NDS& nds, u32 slot);
   u32 dsi_mic_read_data();
   void dsi_mic_clock(s16 sample);
+
   // Game has sampled AUX at least once.
   bool mic_used() const { return mic_used_; }
+
   // The DSi's DSP has started listening: it takes the microphone through I2S,
   // past the registers that otherwise say a game wants it.
   void note_mic_wanted() { mic_used_ = true; }
+
   void update_key_irq();
   // EXMEMCNT. Bits 7-15 are the ARM9's and both CPUs read them; bits 0-6 (the
   // GBA slot's waits) are one copy per CPU. `exmemcnt` is the ARM9's register.
   u16 exmemcnt = 0;
   u8 exmemcnt7 = 0; // the ARM7's bits 0-6
+
   // The slot's waits are those of the CPU that owns it (bit 7), as melonDS.
   u16 exmemcnt_slot2() const {
     return (exmemcnt & 0x80) ? static_cast<u16>((exmemcnt & 0xFF80) | exmemcnt7) : exmemcnt;
   }
+
   u16 wifiwaitcnt = 0; // 0x04000206 (ARM7): live only while POWCNT2 bit 1
   u16 rcnt = 0;        // 0x04000134 (ARM7), readback only
   u16 spicnt = 0;
@@ -357,14 +378,19 @@ public:
   Rtc rtc;
   Cart cart;
   u16 arm7_bios_prot = 0; // reads below this from outside the BIOS return garbage
+
   bool cart_drq() {
     cart_catch_up();
     return (cart.romctrl & 0x00800000) != 0;
   }
+
   // Hot: every ROMCTRL/ROMDATA read.
   void cart_catch_up() {
-    if (cart.transfer_pos < cart.transfer_len) cart_catch_up_slow();
+    if (cart.transfer_pos < cart.transfer_len) {
+      cart_catch_up_slow();
+    }
   }
+
   // ARM7 0x04800000-0x0480FFFF, gated on POWCNT2 bit 1.
   Wifi wifi;
   BenchPort bench;                              // RG DS: the Impeccable benchmark ROM's line to the frontend
@@ -376,30 +402,43 @@ public:
   void div_done();
   void sqrt_start();
   void sqrt_done();
+
   void div_settle() {
-    if (math.div_pending && nds_sched_now() >= math.div_ready_at) div_done();
+    if (math.div_pending && nds_sched_now() >= math.div_ready_at) {
+      div_done();
+    }
   }
+
   void sqrt_settle() {
-    if (math.sqrt_pending && nds_sched_now() >= math.sqrt_ready_at) sqrt_done();
+    if (math.sqrt_pending && nds_sched_now() >= math.sqrt_ready_at) {
+      sqrt_done();
+    }
   }
+
   u16 divcnt_read() {
     div_settle();
     return static_cast<u16>(math.divcnt | (math.div_pending ? 0x8000 : 0));
   }
+
   u16 sqrtcnt_read() {
     sqrt_settle();
     return static_cast<u16>(math.sqrtcnt | (math.sqrt_pending ? 0x8000 : 0));
   }
+
   u64 nds_sched_now() const;
 
   u16 timer_value(Cpu cpu, int idx);
   void timer_overflow(Cpu cpu, int idx);
 
   void spi_done();
+
   // SPICNT bit 7: DSi clears it at the completion event; DS compares ready time.
   bool spi_busy() const { return spi_flag_mode_ ? spi_busy_ : nds_sched_now() < spi_ready_at; }
+
   bool spi_flag_mode_ = false, spi_busy_ = false;
+
   u16 spicnt_read() const { return static_cast<u16>(spicnt | (spi_busy() ? 0x0080 : 0)); }
+
   // After this many back-to-back busy reads the rest of the wait is charged to
   // the ARM7 budget instead of spun (DS_IDLE_SKIP=0 disables).
   static constexpr u32 SPI_POLL_STREAK = 4;
@@ -423,11 +462,13 @@ private:
   u8 read8(Cpu cpu, u32 addr);
   void write8(Cpu cpu, u32 addr, u8 value);
   void vramcnt_store(u32 addr, u32 value, u32 n); // one remap per store
+
   // By value, not bool&: an address-taken local adds stack-protector cost to every Io access.
   struct Special {
     u32 value;
     bool handled;
   };
+
   Special write32_special(Cpu cpu, u32 addr, u32 value);
   Special read32_special(Cpu cpu, u32 addr);
 
@@ -445,7 +486,9 @@ private:
   void spi_release();
 
   void rtc_write(u16 value, bool byte);
+
   u16 rtc_read() const { return rtc.io; }
+
   void rtc_byte_in(u8 value);
   void rtc_cmd_read();
   void rtc_cmd_write(u8 value);
@@ -464,17 +507,23 @@ private:
 
 public:
   void rtc_step_second() { rtc_tick(); } // one second of the clock, with its interrupts (tests)
-  void start_rtc_clock();                // host time; also clears power-lost; survives reset()
+
+  void start_rtc_clock(); // host time; also clears power-lost; survives reset()
   // As start_rtc_clock, but from a given date and time (the chip's seven BCD bytes: year, month, day, weekday,
   // hour with its PM flag, minute, second), and never re-read from the host after: the two copies of a console in
   // a two-console session must count the same time.
   void start_rtc_clock_at(const u8 datetime[7]);
+
   bool rtc_host_clock() const { return rtc_host_clock_; }
+
   // Re-read the host clock into a running RTC (after the host slept, which
   // emulated time does not see). No-op unless start_rtc_clock() was called.
   void resync_rtc_clock() {
-    if (rtc_host_clock_ && !rtc_fixed_) rtc_seed();
+    if (rtc_host_clock_ && !rtc_fixed_) {
+      rtc_seed();
+    }
   }
+
   void rtc_event();
   static void grid_rtc_event(NDS& nds, u32); // DSi interleave grid
 private:

@@ -45,7 +45,9 @@ void test_failed_load_puts_the_machine_back() {
   auto p = machine();
   NDS& nds = *p;
   const std::vector<u8> early = snapshot(nds);
-  for (int i = 0; i < 3; ++i) nds.run_frame();
+  for (int i = 0; i < 3; ++i) {
+    nds.run_frame();
+  }
   const std::vector<u8> now = snapshot(nds);
   CHECK(now != early);
 
@@ -60,7 +62,9 @@ void test_failed_load_puts_the_machine_back() {
   }
   // And it still runs, as a machine that never saw the bad file does.
   auto q = machine();
-  for (int i = 0; i < 3; ++i) q->run_frame();
+  for (int i = 0; i < 3; ++i) {
+    q->run_frame();
+  }
   CHECK(snapshot(*q) == now);
   nds.run_frame();
   q->run_frame();
@@ -123,7 +127,9 @@ void test_atomic_write() {
   CHECK(!write_file_atomic(std::string(dir) + "/missing/game.sav", "x", 1, err));
   CHECK(!err.empty());
   CHECK(slurp(path) == "three");
-  for (const std::string& f : {path, bak, fresh}) std::remove(f.c_str());
+  for (const std::string& f : {path, bak, fresh}) {
+    std::remove(f.c_str());
+  }
   rmdir(dir);
 }
 

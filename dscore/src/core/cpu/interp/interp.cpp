@@ -47,12 +47,17 @@ struct Counts {
   u32 burst_page = 0xFFFFFFFFu;
   bool burst_counted = false;
 };
+
 inline Counts& at(bool a9) {
   static Counts c[2];
   return c[a9 ? 0 : 1];
 }
+
 const bool g_on = prof::census_env("DS_CENSUS");
-inline bool on() { return prof::census && g_on; }
+
+inline bool on() {
+  return prof::census && g_on;
+}
 
 inline void note_access(bool a9, u32 addr, bool seq) {
   Counts& c = at(a9);
@@ -68,9 +73,13 @@ inline void note_access(bool a9, u32 addr, bool seq) {
     c.burst_counted = true;
   }
   ++c.charged;
-  if (seq) ++c.charged_seq;
+  if (seq) {
+    ++c.charged_seq;
+  }
   const u32 page = addr >> 12;
-  if (page == c.last_page) ++c.same_page;
+  if (page == c.last_page) {
+    ++c.same_page;
+  }
   c.last_page = page;
 }
 
@@ -83,11 +92,15 @@ inline void arm_instr(bool a9, u32 instr) {
   case arm::AOp::LdrStrImm:
   case arm::AOp::LdrStrHImm: {
     const u32 rn = (instr >> 16) & 0xF;
-    if (rn == 15) ++c.pc_rel;
-    else if (rn == 13) ++c.sp_rel;
+    if (rn == 15) {
+      ++c.pc_rel;
+    } else if (rn == 13) {
+      ++c.sp_rel;
+    }
     break;
   }
-  default: break;
+  default:
+    break;
   }
   switch (op) {
   case arm::AOp::LdrStrImm:
@@ -95,18 +108,27 @@ inline void arm_instr(bool a9, u32 instr) {
   case arm::AOp::LdrStrHImm:
   case arm::AOp::LdrStrHReg:
   case arm::AOp::Swp:
-  case arm::AOp::Swpb: ++c.access; break;
+  case arm::AOp::Swpb:
+    ++c.access;
+    break;
   case arm::AOp::Ldm:
   case arm::AOp::Stm:
     ++c.block;
     c.block_regs += static_cast<u32>(__builtin_popcount(instr & 0xFFFF));
-    if (op == arm::AOp::Ldm && (instr & 0x8000)) ++c.indirect; // LDM ..., pc
+    if (op == arm::AOp::Ldm && (instr & 0x8000)) {
+      ++c.indirect; // LDM ..., pc
+    }
     break;
   case arm::AOp::Bx:
-  case arm::AOp::BlxReg: ++c.indirect; break;
-  default: break;
+  case arm::AOp::BlxReg:
+    ++c.indirect;
+    break;
+  default:
+    break;
   }
-  if ((instr >> 28) == 0xE) return; // AL: not conditional
+  if ((instr >> 28) == 0xE) {
+    return; // AL: not conditional
+  }
   ++c.cond;
   switch (op) {
   case arm::AOp::DpImm:
@@ -116,9 +138,13 @@ inline void arm_instr(bool a9, u32 instr) {
     const u32 rd = (instr >> 12) & 0xF;
     const u32 dpop = (instr >> 21) & 0xF;
     const bool compare = dpop >= 0x8 && dpop <= 0xB; // TST/TEQ/CMP/CMN
-    if (sets_flags || compare) ++c.cond_dp_s;
-    else if (rd != 15) ++c.cond_csel;
-    else ++c.cond_other;
+    if (sets_flags || compare) {
+      ++c.cond_dp_s;
+    } else if (rd != 15) {
+      ++c.cond_csel;
+    } else {
+      ++c.cond_other;
+    }
     break;
   }
   case arm::AOp::LdrStrImm:
@@ -128,11 +154,17 @@ inline void arm_instr(bool a9, u32 instr) {
   case arm::AOp::Ldm:
   case arm::AOp::Stm:
   case arm::AOp::Swp:
-  case arm::AOp::Swpb: ++c.cond_mem; break;
+  case arm::AOp::Swpb:
+    ++c.cond_mem;
+    break;
   case arm::AOp::B:
   case arm::AOp::Bl:
-  case arm::AOp::BlxImm: ++c.cond_branch; break;
-  default: ++c.cond_other; break;
+  case arm::AOp::BlxImm:
+    ++c.cond_branch;
+    break;
+  default:
+    ++c.cond_other;
+    break;
   }
 }
 
@@ -142,37 +174,53 @@ inline void thumb_instr(bool a9, u16 instr) {
   ++c.thumb;
   using T = arm::TOp;
   switch (arm::decode_thumb(instr)) {
-  case T::LdrPcRel: ++c.pc_rel; break;
-  case T::LdrStrSpRel: ++c.sp_rel; break;
-  default: break;
+  case T::LdrPcRel:
+    ++c.pc_rel;
+    break;
+  case T::LdrStrSpRel:
+    ++c.sp_rel;
+    break;
+  default:
+    break;
   }
   switch (arm::decode_thumb(instr)) {
   case T::LdrPcRel:
   case T::LdrStrReg:
   case T::LdrStrImm5:
   case T::LdrStrHImm5:
-  case T::LdrStrSpRel: ++c.access; break;
+  case T::LdrStrSpRel:
+    ++c.access;
+    break;
   case T::PushPop:
     ++c.block;
     c.block_regs += static_cast<u32>(__builtin_popcount(instr & 0xFF)) + ((instr & 0x0100) ? 1 : 0);
-    if ((instr & 0x0900) == 0x0900) ++c.indirect; // POP {..., pc}
+    if ((instr & 0x0900) == 0x0900) {
+      ++c.indirect; // POP {..., pc}
+    }
     break;
-  case T::BxBlx: ++c.indirect; break;
+  case T::BxBlx:
+    ++c.indirect;
+    break;
   case T::StmLdm:
     ++c.block;
     c.block_regs += static_cast<u32>(__builtin_popcount(instr & 0xFF));
     break;
-  default: break;
+  default:
+    break;
   }
 }
 
 inline void report(u64 frames) {
-  if (!on()) return;
+  if (!on()) {
+    return;
+  }
   const double f = frames ? static_cast<double>(frames) : 1.0;
   std::fprintf(stderr, "[census] frames %llu\n", (unsigned long long)frames);
   for (int i = 0; i < 2; ++i) {
     const Counts& c = at(i == 0);
-    if (!c.total) continue;
+    if (!c.total) {
+      continue;
+    }
     const char* n = i == 0 ? "arm9" : "arm7";
     std::fprintf(stderr, "[census] %s executed/frame %10.0f  (arm %.0f  thumb %.0f)\n", n, c.total / f, c.arm / f,
                  c.thumb / f);
@@ -192,8 +240,9 @@ inline void report(u64 frames) {
     std::fprintf(stderr, "[census] %s   block transfers straddling 2 KB %5.0f = %4.1f%% of transfers\n", n,
                  c.straddle / f, c.block ? 100.0 * c.straddle / c.block : 0.0);
     std::vector<std::pair<u64, u32>> top;
-    for (std::map<u32, u64>::const_iterator it = c.mmio_hits.begin(); it != c.mmio_hits.end(); ++it)
+    for (std::map<u32, u64>::const_iterator it = c.mmio_hits.begin(); it != c.mmio_hits.end(); ++it) {
       top.push_back(std::make_pair(it->second, it->first));
+    }
     std::sort(top.rbegin(), top.rend());
     u64 cum = 0;
     for (size_t i = 0; i < top.size() && i < 12; ++i) {
@@ -215,7 +264,9 @@ inline void report(u64 frames) {
 } // namespace census
 
 void run(CpuContext& cpu) {
-  if (census::on() && !g_census_access) g_census_access = &census::note_access;
+  if (census::on() && !g_census_access) {
+    g_census_access = &census::note_access;
+  }
   const bool dsi = cpu.nds->dsi;
   {
     // DSi: an IRQ taken here (wake from halt, or off-slice) has its vector
@@ -239,25 +290,45 @@ void run(CpuContext& cpu) {
     const s32 b_before = cpu.hot.cycle_budget;
     cpu.data_cycles = 0;
     cpu.jumped = false;
-    if (debug_cycles) std::fprintf(stderr, "[cyc%d] %08x %d\n", a9 ? 9 : 7, cpu.hot.regs[15], cpu.hot.cycle_budget);
+    if (debug_cycles) {
+      std::fprintf(stderr, "[cyc%d] %08x %d\n", a9 ? 9 : 7, cpu.hot.regs[15], cpu.hot.cycle_budget);
+    }
     if (cpu.thumb()) {
       // The ARM7 BIOS WaitByLoop head: skip the iterations the budget covers.
-      if (!a9 && cpu.hot.regs[15] == cpu::g_wait_loop_r15_7 && cpu::wait_loop_run(cpu)) continue;
+      if (!a9 && cpu.hot.regs[15] == cpu::g_wait_loop_r15_7 && cpu::wait_loop_run(cpu)) {
+        continue;
+      }
       const u32 pc = cpu.hot.regs[15] - 4;
       const u16 instr = fetch16(cpu, pc);
-      if (census::on()) census::thumb_instr(a9, instr);
-      if (cpu.nds->trace) cpu.nds->trace(cpu, instr, cpu.nds->trace_user);
-      if (a9) prefetch_cost9(cpu);
+      if (census::on()) {
+        census::thumb_instr(a9, instr);
+      }
+      if (cpu.nds->trace) {
+        cpu.nds->trace(cpu, instr, cpu.nds->trace_user);
+      }
+      if (a9) {
+        prefetch_cost9(cpu);
+      }
       exec_thumb(cpu, instr);
-      if (!cpu.jumped) cpu.hot.regs[15] += 2;
+      if (!cpu.jumped) {
+        cpu.hot.regs[15] += 2;
+      }
     } else {
       const u32 pc = cpu.hot.regs[15] - 8;
       const u32 instr = fetch32(cpu, pc);
-      if (census::on()) census::arm_instr(a9, instr);
-      if (cpu.nds->trace) cpu.nds->trace(cpu, instr, cpu.nds->trace_user);
-      if (a9) prefetch_cost9(cpu);
+      if (census::on()) {
+        census::arm_instr(a9, instr);
+      }
+      if (cpu.nds->trace) {
+        cpu.nds->trace(cpu, instr, cpu.nds->trace_user);
+      }
+      if (a9) {
+        prefetch_cost9(cpu);
+      }
       exec_arm(cpu, instr);
-      if (!cpu.jumped) cpu.hot.regs[15] += 4;
+      if (!cpu.jumped) {
+        cpu.hot.regs[15] += 4;
+      }
     }
     if (cpu.defer_cost) {
       cpu.hot.cycle_budget -= cpu.defer_cost;
@@ -273,11 +344,17 @@ void run(CpuContext& cpu) {
       cpu.hot.cycle_budget = -1;
       return;
     }
-    if (cpu.hot.irq_pending) cpu.check_irq();
-    if (cpu.step_limit && ++cpu.steps >= cpu.step_limit) return;
+    if (cpu.hot.irq_pending) {
+      cpu.check_irq();
+    }
+    if (cpu.step_limit && ++cpu.steps >= cpu.step_limit) {
+      return;
+    }
   }
 }
 
-void census_report(u64 frames) { census::report(frames); }
+void census_report(u64 frames) {
+  census::report(frames);
+}
 
 } // namespace ds::interp

@@ -12,9 +12,11 @@ int main() {
   CHECK(!lid.poll(closed) && !closed);
   lid.resumed();
   CHECK(lid.pulsing());
-  CHECK(lid.poll(closed) && closed);                               // the close edge
-  for (int i = 0; i < 30; ++i) CHECK(!lid.poll(closed) && closed); // held while the game is still awake
-  CHECK(lid.poll(closed, true) && !closed);                        // asleep now: open, which raises the lid IRQ
+  CHECK(lid.poll(closed) && closed); // the close edge
+  for (int i = 0; i < 30; ++i) {
+    CHECK(!lid.poll(closed) && closed); // held while the game is still awake
+  }
+  CHECK(lid.poll(closed, true) && !closed); // asleep now: open, which raises the lid IRQ
   CHECK(!lid.pulsing());
   CHECK(!lid.poll(closed, true) && !closed); // an asleep console with the lid open is left to the game
 
@@ -41,7 +43,9 @@ int main() {
   hinge.set_switch(true);
   CHECK(hinge.poll(closed) && closed);
   hinge.set_switch(false);
-  for (int i = 1; i < Lid::kMinClosedFrames; ++i) CHECK(!hinge.poll(closed) && closed);
+  for (int i = 1; i < Lid::kMinClosedFrames; ++i) {
+    CHECK(!hinge.poll(closed) && closed);
+  }
   CHECK(hinge.poll(closed) && !closed);
   return 0;
 }

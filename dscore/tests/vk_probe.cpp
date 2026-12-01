@@ -50,7 +50,9 @@ int main(int argc, char** argv) {
   std::vector<GpuVert> gv(h.nvert);
   std::vector<u32> tex(h.ntexels), shrun(static_cast<size_t>(h.npoly) * DS_SHRUN_LINES), rowpoly(h.nrows),
       spans(static_cast<size_t>(h.nspanrows) * 8); // an older dump's row and span tables: read past
-  auto rd = [&](void* p, size_t n) { return n == 0 || std::fread(p, n, 1, f) == 1; };
+  auto rd = [&](void* p, size_t n) {
+    return n == 0 || std::fread(p, n, 1, f) == 1;
+  };
   if (!rd(gp.data(), sizeof(GpuPoly) * gp.size()) || !rd(gv.data(), sizeof(GpuVert) * gv.size()) ||
       !rd(tex.data(), sizeof(u32) * tex.size()) || !rd(shrun.data(), sizeof(u32) * shrun.size()) ||
       !rd(rowpoly.data(), sizeof(u32) * rowpoly.size()) || !rd(spans.data(), sizeof(u32) * spans.size())) {
@@ -60,9 +62,14 @@ int main(int argc, char** argv) {
   std::fclose(f);
   // Experiment switches: DS_PROBE_DISPCNT=hex replaces DISP3DCNT (bit 4 AA, bit 5 edge
   // marking, bit 7 fog); DS_PROBE_NOTEX=1 draws every polygon untextured.
-  if (const char* e = std::getenv("DS_PROBE_DISPCNT")) h.f.dispcnt = static_cast<u32>(std::strtoul(e, nullptr, 16));
-  if (const char* e = std::getenv("DS_PROBE_NOTEX"); e && std::atoi(e))
-    for (auto& p : gp) p.flags &= ~(DS_PF_TEXTURED | DS_PF_TEX_ALPHA);
+  if (const char* e = std::getenv("DS_PROBE_DISPCNT")) {
+    h.f.dispcnt = static_cast<u32>(std::strtoul(e, nullptr, 16));
+  }
+  if (const char* e = std::getenv("DS_PROBE_NOTEX"); e && std::atoi(e)) {
+    for (auto& p : gp) {
+      p.flags &= ~(DS_PF_TEXTURED | DS_PF_TEX_ALPHA);
+    }
+  }
   for (auto& p : gp) {
     p.span_base = DS_SPAN_NONE;
     p.flags &= ~0x0C80u;
@@ -112,8 +119,12 @@ int main(int argc, char** argv) {
     *L->post_buffer() = h.post;
   };
   L->wait_pipelines();
-  auto submit = [&]() { return L->submit(h.npoly, h.nvert, h.ntexels, h.f); };
-  auto waitf = [&]() { L->wait(); };
+  auto submit = [&]() {
+    return L->submit(h.npoly, h.nvert, h.ntexels, h.f);
+  };
+  auto waitf = [&]() {
+    L->wait();
+  };
 
   // Warm-up: pipelines, first-use allocations.
   upload();
@@ -148,9 +159,13 @@ int main(int argc, char** argv) {
       const auto w0 = std::chrono::steady_clock::now();
       waitf();
       wait_ms.push_back(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - w0).count());
-    } else waitf();
+    } else {
+      waitf();
+    }
     ms.push_back(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - a).count());
-    if (L->gpu_ns()) gms.push_back(static_cast<double>(L->gpu_ns()) / 1e6);
+    if (L->gpu_ns()) {
+      gms.push_back(static_cast<double>(L->gpu_ns()) / 1e6);
+    }
   }
   hwc.end(iters);
   if (!wait_ms.empty()) {
@@ -164,13 +179,16 @@ int main(int argc, char** argv) {
                 gms[std::min(gms.size() - 1, static_cast<size_t>(0.9 * gms.size()))], gms.back(), L->draws());
   }
   if (const auto st = L->stats(false);
-      st.timed && (st.stage_ms[0] + st.stage_ms[1] + st.stage_ms[2] + st.stage_ms[3]) > 0.0) // DS_VK_TIMING=2
+      st.timed && (st.stage_ms[0] + st.stage_ms[1] + st.stage_ms[2] + st.stage_ms[3]) > 0.0) { // DS_VK_TIMING=2
     std::printf("stages (ms/frame, mean): rows %.2f, main pass %.2f, edge mark %.2f, down+copy %.2f\n",
                 st.stage_ms[0] / st.timed, st.stage_ms[1] / st.timed, st.stage_ms[2] / st.timed,
                 st.stage_ms[3] / st.timed);
+  }
   const double total = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
   std::sort(ms.begin(), ms.end());
-  auto q = [&](double p) { return ms[std::min(ms.size() - 1, static_cast<size_t>(p * ms.size()))]; };
+  auto q = [&](double p) {
+    return ms[std::min(ms.size() - 1, static_cast<size_t>(p * ms.size()))];
+  };
   std::printf("submit+wait per frame: median %.2f ms, p90 %.2f, p99 %.2f, max %.2f (%d frames, %.1f ms total)\n",
               q(0.5), q(0.9), q(0.99), ms.back(), iters, total);
   if (ppm) {

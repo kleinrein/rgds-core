@@ -46,9 +46,19 @@ for _ in range(seconds):
     span = t1 - t0
     frag = d.get("drm-engine-fragment", 0) / 1e6 / span
     vt = d.get("drm-engine-vertex-tiler", 0) / 1e6 / span
-    print(f"gpu ms/s fragment {frag:6.1f} vertex-tiler {vt:6.1f} cycles-frag {d.get('drm-cycles-fragment', 0) / span / 1e6:.0f}M"
-          f" cycles-vt {d.get('drm-cycles-vertex-tiler', 0) / span / 1e6:.0f}M", flush=True)
-    for k, v in d.items(): totals[k] = totals.get(k, 0) + v
+    print(
+        f"gpu ms/s fragment {frag:6.1f} vertex-tiler {vt:6.1f} cycles-frag {d.get('drm-cycles-fragment', 0) / span / 1e6:.0f}M"
+        f" cycles-vt {d.get('drm-cycles-vertex-tiler', 0) / span / 1e6:.0f}M",
+        flush=True
+    )
+    for k, v in d.items():
+        totals[k] = totals.get(k, 0) + v
     prev, t0 = cur, t1
-print("gpu total", " ".join(f"{k[4:]}={v / 1e6 / seconds:.1f}ms/s" if "engine" in k else f"{k[4:]}={v / 1e6 / seconds:.0f}M/s"
-                            for k, v in sorted(totals.items())), flush=True)
+print(
+    "gpu total",
+    " ".join(
+        f"{k[4:]}={v / 1e6 / seconds:.1f}ms/s" if "engine" in k else f"{k[4:]}={v / 1e6 / seconds:.0f}M/s"
+        for k, v in sorted(totals.items())
+    ),
+    flush=True
+)

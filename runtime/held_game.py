@@ -18,7 +18,7 @@ import time
 from records import process_identity
 
 # Systems whose games are parked behind Home rather than ended (RG DS Play only).
-SYSTEMS = ('flash', )
+SYSTEMS = ('flash',)
 RECORD = 'session/held.json'
 # The held game's log FIFO lives in memory: the data partition is exFAT on RG DS OS, where mkfifo is refused (EPERM),
 # which on 2026-11-29 made every launch of the held game fail. RGDS_HELD_FIFO_DIR overrides (tests).
@@ -45,8 +45,10 @@ def record(data, process, core, rom, env, started):
             core=core,
             rom=str(rom),
             started=started,
-            env={k: v
-                 for k, v in env.items() if k.startswith(('RGDS_', 'SDL_'))}
+            env={
+                k: v
+                for k, v in env.items() if k.startswith(('RGDS_', 'SDL_'))
+            }
         )
     )
     pending = path.with_suffix('.pending')
@@ -126,7 +128,6 @@ def log_fifo(data):
 class Held:
     """A held game as the game menu supervises a child (subprocess.Popen's poll/wait/signals): it is not our child,
     so its exit code is unknown and reads as 0."""
-
     def __init__(self, held):
         self.pid = int(held['pid'])
         self.start = held['start']

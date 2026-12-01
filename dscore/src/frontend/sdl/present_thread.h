@@ -33,14 +33,18 @@ namespace ds::sdl {
 class PresentThread {
 public:
   static constexpr int LANES = 2;
+
   // One per lane and process, started by the first post(). Lane 0 takes
   // every window's frame unless the window was moved to lane 1.
   static PresentThread& get(int lane = 0) {
     static PresentThread t0(0), t1(1);
     return lane ? t1 : t0;
   }
+
   ~PresentThread() {
-    if (!thread_.joinable()) return;
+    if (!thread_.joinable()) {
+      return;
+    }
     {
       std::lock_guard<std::mutex> lk(m_);
       quit_ = true;
@@ -52,7 +56,9 @@ public:
   // Queues `job` behind the ones already posted; returns its ticket.
   u64 post(std::function<void()> job) {
     std::lock_guard<std::mutex> lk(m_);
-    if (!thread_.joinable()) thread_ = std::thread([this] { loop(); });
+    if (!thread_.joinable()) {
+      thread_ = std::thread([this] { loop(); });
+    }
     jobs_.push_back(std::move(job));
     const u64 t = ++posted_;
     cv_.notify_all();
@@ -61,15 +67,21 @@ public:
 
   // Blocks until the job with `ticket` (and every one before it) has run.
   void wait(u64 ticket) {
-    if (!ticket) return;
+    if (!ticket) {
+      return;
+    }
     std::unique_lock<std::mutex> lk(m_);
-    if (done_ >= ticket) return;
+    if (done_ >= ticket) {
+      return;
+    }
     const auto t0 = std::chrono::steady_clock::now();
     done_cv_.wait(lk, [&] { return done_ >= ticket; });
     const u64 ns = static_cast<u64>((std::chrono::steady_clock::now() - t0).count());
     wait_ns_ += ns;
     ++waits_;
-    if (ns > 500'000) ++long_waits_;
+    if (ns > 500'000) {
+      ++long_waits_;
+    }
   }
 
   // The job with `ticket` (and every one before it) has run; never blocks.
@@ -81,6 +93,7 @@ public:
   struct Stats {
     u64 jobs, job_ns, job_max_ns, waits, wait_ns, long_waits;
   };
+
   Stats stats() {
     std::lock_guard<std::mutex> lk(m_);
     return Stats{done_, job_ns_, job_max_ns_, waits_, wait_ns_, long_waits_};
@@ -104,7 +117,9 @@ private:
     std::unique_lock<std::mutex> lk(m_);
     for (;;) {
       cv_.wait(lk, [&] { return quit_ || !jobs_.empty(); });
-      if (jobs_.empty()) return; // quit, nothing left
+      if (jobs_.empty()) {
+        return; // quit, nothing left
+      }
       std::function<void()> job = std::move(jobs_.front());
       jobs_.pop_front();
       lk.unlock();
@@ -113,7 +128,9 @@ private:
       const u64 ns = static_cast<u64>((std::chrono::steady_clock::now() - t0).count());
       lk.lock();
       job_ns_ += ns;
-      if (ns > job_max_ns_) job_max_ns_ = ns;
+      if (ns > job_max_ns_) {
+        job_max_ns_ = ns;
+      }
       ++done_;
       done_cv_.notify_all();
     }

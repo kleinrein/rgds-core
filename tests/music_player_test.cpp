@@ -23,11 +23,14 @@ namespace fs = std::filesystem;
 
 static float rms_of_tone(music::Equaliser& eq, float frequency) {
     std::vector<float> block(48000 * 2);
-    for (size_t i = 0; i < 48000; i++)
+    for (size_t i = 0; i < 48000; i++) {
         block[i * 2] = block[i * 2 + 1] = .1f * std::sin(2 * 3.14159265f * frequency * float(i) / 48000);
+    }
     eq.process(block.data(), 48000);
     double sum = 0;
-    for (size_t i = 24000; i < 48000; i++) sum += double(block[i * 2]) * block[i * 2]; // past the filters' start
+    for (size_t i = 24000; i < 48000; i++) {
+        sum += double(block[i * 2]) * block[i * 2]; // past the filters' start
+    }
     return float(std::sqrt(sum / 24000));
 }
 
@@ -44,8 +47,11 @@ static void equaliser() {
     std::array<float, eq_bands> cut{};
     cut[5] = -9;
     CHECK(eq_headroom(cut) == 0); // cuts alone need none
-    for (const EqPreset& preset : eq_presets)
-        for (float gain : preset.gain) CHECK(std::fabs(gain) <= 6);
+    for (const EqPreset& preset : eq_presets) {
+        for (float gain : preset.gain) {
+            CHECK(std::fabs(gain) <= 6);
+        }
+    }
     CHECK(std::string(eq_presets[0].name) == "Flat");
 
     Equaliser eq;
@@ -67,7 +73,9 @@ static void equaliser() {
     std::vector<float> hot(4800 * 2, 1.6f);
     eq.set(flat, false);
     eq.process(hot.data(), 4800);
-    for (float v : hot) CHECK(std::fabs(v) <= 1.0f);
+    for (float v : hot) {
+        CHECK(std::fabs(v) <= 1.0f);
+    }
 }
 
 static void analyser() {
@@ -76,14 +84,18 @@ static void analyser() {
     Viz viz;
     std::vector<float> tone(size_t(Analyser::size) * 2);
     const auto loudest_band = [&](float frequency) {
-        for (int i = 0; i < Analyser::size; i++)
+        for (int i = 0; i < Analyser::size; i++) {
             tone[size_t(i) * 2] = tone[size_t(i) * 2 + 1] =
                 .5f * std::sin(2 * 3.14159265f * frequency * float(i) / 48000);
+        }
         Analyser fresh(48000);
         fresh.run(tone.data(), .016f, viz);
         int best = 0;
-        for (int b = 1; b < viz_bands; b++)
-            if (viz.bands[b] > viz.bands[best]) best = b;
+        for (int b = 1; b < viz_bands; b++) {
+            if (viz.bands[b] > viz.bands[best]) {
+                best = b;
+            }
+        }
         return best;
     };
     // 40 Hz to 16 kHz in equal steps of pitch: 1 kHz sits a little past the middle, and higher is further right.
@@ -129,7 +141,9 @@ static void library(const fs::path& folder) {
     CHECK(library.title(alpha) == "Alpha with a tab");
     // Songs by title, "The" aside; a file without a title goes by its name.
     std::vector<std::string> titles;
-    for (int song : library.songs) titles.push_back(library.title(song));
+    for (int song : library.songs) {
+        titles.push_back(library.title(song));
+    }
     CHECK((titles == std::vector<std::string>{"Alpha with a tab", "Beta", "untagged", "Xylo", "the Yonder"}));
     // An album's tracks by number; one folder with two artists and no album artist is one album by nobody.
     CHECK(library.albums.size() == 3);
@@ -139,7 +153,9 @@ static void library(const fs::path& folder) {
             CHECK(album.artist == "The Testers");
         } else if (album.name == "Mix Tape") {
             CHECK(album.tracks.size() == 2 && album.artist.empty());
-        } else CHECK(album.name == "Loose"); // no album tag: the folder
+        } else {
+            CHECK(album.name == "Loose"); // no album tag: the folder
+        }
     }
     CHECK(library.recent.front() == library.by_path.at("/m/Loose/untagged.wav"));
     // Folders first, then files.
@@ -155,7 +171,9 @@ static void library(const fs::path& folder) {
 
 static std::vector<std::string> names(const MusicClient& client) {
     std::vector<std::string> out;
-    for (const std::string& path : client.queue) out.push_back(MusicLibrary::stem(path));
+    for (const std::string& path : client.queue) {
+        out.push_back(MusicLibrary::stem(path));
+    }
     return out;
 }
 
@@ -165,7 +183,9 @@ static void queue(const fs::path& folder) {
     client.configure(folder / "run", folder, {folder / "music"}, {});
     CHECK(client.library.tracks.size() == 5);
     std::vector<int> all;
-    for (size_t i = 0; i < client.library.tracks.size(); i++) all.push_back(int(i));
+    for (size_t i = 0; i < client.library.tracks.size(); i++) {
+        all.push_back(int(i));
+    }
     client.play(all, 2, 0);
     CHECK(client.queue.size() == 5);
     const std::vector<std::string> original = names(client);
@@ -210,16 +230,22 @@ static void pictures() {
         CHECK(ink >= 12 && ink <= 110);
         const std::vector<uint8_t> smooth = music_glyph_coverage(MusicGlyph(g), 24);
         long covered = 0;
-        for (uint8_t value : smooth) covered += value > 127;
+        for (uint8_t value : smooth) {
+            covered += value > 127;
+        }
         CHECK(covered >= 40 && covered <= 420);
-        for (int i = 0; i < 24; i++)
+        for (int i = 0; i < 24; i++) {
             CHECK(smooth[size_t(i)] == 0 && smooth[size_t(23 * 24 + i)] == 0); // top and bottom rows
+        }
     }
     // Every visualiser draws something from sound, in both sizes, and nothing reads outside its picture.
     VizInput heard;
-    for (int b = 0; b < music::viz_bands; b++) heard.bands[size_t(b)] = .2f + .7f * float(b % 7) / 7;
-    for (int i = 0; i < music::viz_wave; i++)
+    for (int b = 0; b < music::viz_bands; b++) {
+        heard.bands[size_t(b)] = .2f + .7f * float(b % 7) / 7;
+    }
+    for (int i = 0; i < music::viz_wave; i++) {
         heard.wave[0][size_t(i)] = heard.wave[1][size_t(i)] = std::sin(float(i) * .08f) * .6f;
+    }
     heard.rms[0] = heard.rms[1] = .3f;
     heard.peak[0] = heard.peak[1] = .7f;
     heard.bass = .6f;
@@ -230,10 +256,14 @@ static void pictures() {
         picture.tint(Color{35, 110, 174});
         for (int mode = 0; mode < int(VizMode::Count); mode++) {
             const std::vector<uint32_t>* pixels = nullptr;
-            for (int frame = 0; frame < 30; frame++) pixels = &picture.draw(VizMode(mode), heard, 1 / 60.f);
+            for (int frame = 0; frame < 30; frame++) {
+                pixels = &picture.draw(VizMode(mode), heard, 1 / 60.f);
+            }
             CHECK(pixels->size() == size_t(size.first) * size_t(size.second));
             long lit = 0;
-            for (uint32_t pixel : *pixels) lit += pixel != picture.background();
+            for (uint32_t pixel : *pixels) {
+                lit += pixel != picture.background();
+            }
             CHECK(lit > 400);
         }
     }

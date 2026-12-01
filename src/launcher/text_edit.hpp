@@ -3,7 +3,9 @@
 // Members of App in main.cpp; included once, right after the class.
 
 void App::begin_edit(int field) {
-    if (field == 4) search_return = settings.page;
+    if (field == 4) {
+        search_return = settings.page;
+    }
     edit_field = field;
     const auto* profile = edited_profile();
     edit_buffer = field == 9 && profile    ? profile->name
@@ -47,12 +49,15 @@ void App::finish_edit(bool commit) {
         if (commit && !name.empty() && field == 8) {
             // Each new profile starts on a picture and a colour of its own.
             const int number = int(profiles.profiles().size());
-            const auto id = profiles.add(name, new_profile_restricted, number % int(profile_picture_count),
-                                         new_profile_simple);
-            if (id.empty()) status = "Could not save all settings. Check storage.";
-            else {
+            const auto id =
+                profiles.add(name, new_profile_restricted, number % int(profile_picture_count), new_profile_simple);
+            if (id.empty()) {
+                status = "Could not save all settings. Check storage.";
+            } else {
                 profile_editing = id;
-                if (const auto* added = edited_profile()) profile_set_colour(*added, (number * 5 + 2) % 16);
+                if (const auto* added = edited_profile()) {
+                    profile_set_colour(*added, (number * 5 + 2) % 16);
+                }
                 settings.page = Page::ProfileEdit;
                 settings.focus = 0;
                 if (new_profile_restricted) {
@@ -65,18 +70,28 @@ void App::finish_edit(bool commit) {
         } else if (commit && !name.empty() && field == 9 && profile) {
             Profile changed = *profile;
             changed.name = name;
-            if (!profiles.save(changed)) status = "Could not save all settings. Check storage.";
-        } else if (commit && !name.empty() && field == 10 && profile) profile_set_ds_name(*profile, name);
-        if (field != 8) settings.focus = profile && profile->owner() ? field - 9 : field - 8;
+            if (!profiles.save(changed)) {
+                status = "Could not save all settings. Check storage.";
+            }
+        } else if (commit && !name.empty() && field == 10 && profile) {
+            profile_set_ds_name(*profile, name);
+        }
+        if (field != 8) {
+            settings.focus = profile && profile->owner() ? field - 9 : field - 8;
+        }
         dirty = true;
         return;
     }
     if (edit_field == 7) {
-        if (commit) save_owner_name(edit_buffer);
+        if (commit) {
+            save_owner_name(edit_buffer);
+        }
         edit_buffer.clear();
         s.StopTextInput();
         settings.page = Page::Welcome;
-        if (commit) welcome_enter(WelcomeHome);
+        if (commit) {
+            welcome_enter(WelcomeHome);
+        }
         dirty = true;
         return;
     }
@@ -106,12 +121,16 @@ void App::finish_edit(bool commit) {
     if (edit_field == 5) {
         const std::string before = ds_settings.count("nickname") ? ds_settings["nickname"] : ds_owner_name();
         const std::string after = edit_buffer.empty() ? ds_owner_name() : edit_buffer;
-        if (commit && after != before) save_ds_setting("nickname", after);
+        if (commit && after != before) {
+            save_ds_setting("nickname", after);
+        }
         edit_buffer.clear();
         s.StopTextInput();
         settings.page = Page::DSControls;
         settings.focus = 4;
-        if (commit && after != before) ds_apply_in_game("nickname");
+        if (commit && after != before) {
+            ds_apply_in_game("nickname");
+        }
         dirty = true;
         return;
     }
@@ -132,7 +151,9 @@ void App::finish_edit(bool commit) {
         return;
     }
     if (edit_field == 3) {
-        if (commit && save_artwork_match(edit_buffer)) notify("Matching title saved. Choose Fetch artwork.");
+        if (commit && save_artwork_match(edit_buffer)) {
+            notify("Matching title saved. Choose Fetch artwork.");
+        }
         edit_buffer.clear();
         s.StopTextInput();
         settings.page = Page::GameArtwork;
@@ -150,9 +171,13 @@ void App::finish_edit(bool commit) {
         std::fill(edit_buffer.begin(), edit_buffer.end(), '\0');
         edit_buffer.clear();
         s.StopTextInput();
-        if (welcome_detour) welcome_detour_end();
-        else if (cc_after_password()) return; // the password was asked for from the Control Center's Wi-Fi list
-        else settings.page = Page::Network;
+        if (welcome_detour) {
+            welcome_detour_end();
+        } else if (cc_after_password()) {
+            return; // the password was asked for from the Control Center's Wi-Fi list
+        } else {
+            settings.page = Page::Network;
+        }
         settings.focus = 1;
         dirty = true;
         return;
@@ -170,10 +195,14 @@ void App::finish_edit(bool commit) {
             std::ostringstream payload;
             payload << "{\"user\":" << std::quoted(achievements_name) << ",\"password\":" << std::quoted(edit_buffer)
                     << '}';
-            if (worker > 0 && (worker_action == "index" || worker_action == "status")) stop_worker();
-            if (worker > 0 && worker_action != "device.info" && worker_action != "device.update-auto")
+            if (worker > 0 && (worker_action == "index" || worker_action == "status")) {
+                stop_worker();
+            }
+            if (worker > 0 && worker_action != "device.info" && worker_action != "device.update-auto") {
                 notify("Wait for the current task to finish, then sign in.");
-            else start_worker("achievements.login", payload.str());
+            } else {
+                start_worker("achievements.login", payload.str());
+            }
             auto sent = payload.str();
             std::fill(sent.begin(), sent.end(), '\0');
         }
@@ -196,9 +225,12 @@ void App::finish_edit(bool commit) {
     if (commit && edit_field == 1 && !edit_buffer.empty() && !username.empty()) {
         std::ostringstream payload;
         payload << "{\"ssid\":" << std::quoted(username) << ",\"sspassword\":" << std::quoted(edit_buffer) << '}';
-        if (worker > 0 && worker_action != "scrape") stop_worker();
-        if (worker > 0) notify("Stop scraping before signing in");
-        else {
+        if (worker > 0 && worker_action != "scrape") {
+            stop_worker();
+        }
+        if (worker > 0) {
+            notify("Stop scraping before signing in");
+        } else {
             service_notice.clear();
             start_worker("login", payload.str());
         }
@@ -218,27 +250,35 @@ void App::finish_edit(bool commit) {
 void App::move_edit_cursor(int direction) {
     if (direction < 0 && edit_cursor) {
         edit_cursor--;
-        while (edit_cursor && (static_cast<unsigned char>(edit_buffer[edit_cursor]) & 0xc0) == 0x80) edit_cursor--;
+        while (edit_cursor && (static_cast<unsigned char>(edit_buffer[edit_cursor]) & 0xc0) == 0x80) {
+            edit_cursor--;
+        }
     } else if (direction > 0 && edit_cursor < edit_buffer.size()) {
         edit_cursor++;
         while (edit_cursor < edit_buffer.size() &&
-               (static_cast<unsigned char>(edit_buffer[edit_cursor]) & 0xc0) == 0x80)
+               (static_cast<unsigned char>(edit_buffer[edit_cursor]) & 0xc0) == 0x80) {
             edit_cursor++;
+        }
     }
     dirty = true;
 }
 
 void App::insert_text(const std::string& value) {
     if ((edit_field == 6 || edit_field == 8 || edit_field == 9) &&
-        RoundedFont::codepoints(edit_buffer + value).size() > 16)
+        RoundedFont::codepoints(edit_buffer + value).size() > 16) {
         return;
+    }
     if (edit_field == 5 || edit_field == 7 || edit_field == 10) {
         auto text = edit_buffer;
         text.insert(edit_cursor, value);
         auto points = RoundedFont::codepoints(text);
         size_t units = 0;
-        for (auto c : points) units += c > 0xFFFF ? 2 : 1;
-        if (units > 10) return;
+        for (auto c : points) {
+            units += c > 0xFFFF ? 2 : 1;
+        }
+        if (units > 10) {
+            return;
+        }
     }
     if (edit_buffer.size() + value.size() <= 256 && value.find_first_of("\r\n\t") == std::string::npos) {
         edit_buffer.insert(edit_cursor, value);
@@ -249,7 +289,9 @@ void App::insert_text(const std::string& value) {
 }
 
 void App::erase_character() {
-    if (!edit_cursor) return;
+    if (!edit_cursor) {
+        return;
+    }
     size_t end = edit_cursor;
     move_edit_cursor(-1);
     edit_buffer.erase(edit_cursor, end - edit_cursor);
@@ -258,7 +300,9 @@ void App::erase_character() {
 }
 
 void App::delete_character() {
-    if (edit_cursor >= edit_buffer.size()) return;
+    if (edit_cursor >= edit_buffer.size()) {
+        return;
+    }
     size_t begin = edit_cursor;
     move_edit_cursor(1);
     edit_buffer.erase(begin, edit_cursor - begin);
@@ -270,24 +314,33 @@ void App::delete_character() {
 // Settings > Library > RetroAchievements: row 0 the switch (A, Left/Right), row 1 the account.
 void App::achievements_action(int code) {
     if (settings.focus == 0) {
-        if (code != 0 && code != 1 && code != 2) return;
+        if (code != 0 && code != 1 && code != 2) {
+            return;
+        }
         preferences.achievements = code == 2 ? !preferences.achievements : code == 1;
         sound_intent(preferences.achievements ? MenuCue::Enable : MenuCue::Disable);
         remember_appearance();
         return;
     }
-    if (code != 2) return;
+    if (code != 2) {
+        return;
+    }
     if (achievements_user.empty()) {
         begin_edit(12);
         return;
     }
     show_picker("RetroAchievements account", {"Change account", "Sign out"}, 0, [this](int n) {
-        if (n == 0) begin_edit(12);
-        else {
-            if (worker > 0 && (worker_action == "index" || worker_action == "status")) stop_worker();
-            if (worker > 0 && worker_action != "device.info" && worker_action != "device.update-auto")
+        if (n == 0) {
+            begin_edit(12);
+        } else {
+            if (worker > 0 && (worker_action == "index" || worker_action == "status")) {
+                stop_worker();
+            }
+            if (worker > 0 && worker_action != "device.info" && worker_action != "device.update-auto") {
                 notify("Wait for the current task to finish, then sign out.");
-            else start_worker("achievements.logout");
+            } else {
+                start_worker("achievements.logout");
+            }
         }
     });
 }
@@ -299,18 +352,26 @@ void App::scraper_action() {
             return;
         }
         show_picker("ScreenScraper account", {"Change account", "Sign out"}, 0, [this](int n) {
-            if (n == 0) begin_edit(0);
-            else {
-                if (worker > 0 && worker_action != "scrape") stop_worker();
-                if (worker > 0) notify("Stop scraping before signing out");
-                else start_worker("logout");
+            if (n == 0) {
+                begin_edit(0);
+            } else {
+                if (worker > 0 && worker_action != "scrape") {
+                    stop_worker();
+                }
+                if (worker > 0) {
+                    notify("Stop scraping before signing out");
+                } else {
+                    start_worker("logout");
+                }
             }
         });
         return;
     }
     if (settings.focus == 5) {
         preferences.auto_scrape = !preferences.auto_scrape;
-        if (!preferences.auto_scrape) auto_scrape_pending = false;
+        if (!preferences.auto_scrape) {
+            auto_scrape_pending = false;
+        }
         remember_appearance();
         return;
     }
@@ -331,8 +392,9 @@ void App::scraper_action() {
         open_setting_picker();
         return;
     }
-    if (worker > 0 && (worker_action == "index" || worker_action == "device.info" || worker_action == "status"))
+    if (worker > 0 && (worker_action == "index" || worker_action == "device.info" || worker_action == "status")) {
         stop_worker();
+    }
     if (worker > 0) {
         std::ofstream(o.data / "scraper/cancel").put('\n');
         notify("Stopping after this request");

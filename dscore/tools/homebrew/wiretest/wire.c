@@ -25,14 +25,26 @@ typedef int s32;
 #define REG32(a) (*(volatile u32*)(a))
 #define REG16(a) (*(volatile u16*)(a))
 
-static void attr(u32 alpha, u32 id) { REG32(0x040004A4) = 0xC0u | (alpha << 16) | (id << 24); } // both faces
-static void colour(u32 r, u32 g, u32 b) { REG32(0x04000480) = r | (g << 5) | (b << 10); }
+static void attr(u32 alpha, u32 id) {
+  REG32(0x040004A4) = 0xC0u | (alpha << 16) | (id << 24);
+} // both faces
+
+static void colour(u32 r, u32 g, u32 b) {
+  REG32(0x04000480) = r | (g << 5) | (b << 10);
+}
+
 static void vtx(s32 x, s32 y, s32 z) { // 4.12 each
   REG32(0x0400048C) = ((u32)x & 0xFFFF) | (((u32)y & 0xFFFF) << 16);
   REG32(0x0400048C) = (u32)z & 0xFFFF;
 }
-static void begin(u32 type) { REG32(0x04000500) = type; } // 0 triangles, 1 quads, 2 triangle strip, 3 quad strip
-static void end(void) { REG32(0x04000504) = 0; }
+
+static void begin(u32 type) {
+  REG32(0x04000500) = type;
+} // 0 triangles, 1 quads, 2 triangle strip, 3 quad strip
+
+static void end(void) {
+  REG32(0x04000504) = 0;
+}
 
 static void wait_vblank(void) {
   while (REG16(0x04000006) == 192) {}

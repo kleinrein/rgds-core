@@ -26,13 +26,21 @@ namespace ds::sdl::wldyn {
 
 namespace {
 const char* err_ = nullptr;
-enum class State { Untried, Ok, Failed } state_ = State::Untried;
+enum class State {
+  Untried,
+  Ok,
+  Failed
+} state_ = State::Untried;
 }
 
-const char* error() { return err_ ? err_ : "not attempted"; }
+const char* error() {
+  return err_ ? err_ : "not attempted";
+}
 
 bool load() {
-  if (state_ != State::Untried) return state_ == State::Ok;
+  if (state_ != State::Untried) {
+    return state_ == State::Ok;
+  }
   state_ = State::Failed;
   // The soname, not the dev symlink: devices ship the runtime only.
   void* h = dlopen("libwayland-client.so.0", RTLD_NOW | RTLD_GLOBAL);
@@ -40,10 +48,12 @@ bool load() {
     err_ = dlerror();
     return false;
   }
+
   struct Sym {
     const char* name;
     void** slot;
   };
+
   const Sym syms[] = {
       {"wl_proxy_marshal_flags", reinterpret_cast<void**>(&p_wl_proxy_marshal_flags)},
       {"wl_proxy_marshal_array_flags", reinterpret_cast<void**>(&p_wl_proxy_marshal_array_flags)},

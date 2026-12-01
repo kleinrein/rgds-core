@@ -4,7 +4,9 @@
 // included once, right after the class definition.
 
 void App::list_scrollbar(SDL_Renderer* r, int y) {
-    if (list_max_scroll() <= 0) return;
+    if (list_max_scroll() <= 0) {
+        return;
+    }
     int thumb = std::max(54, list_height * list_height / std::max(1, list_content()));
     draw_scrollbar(r, 596, y + list_top, list_height, thumb, list_scroll * (list_height - thumb) / list_max_scroll(),
                    scroll_drag, scroll_hover);
@@ -22,10 +24,14 @@ std::string App::section_summary(int section) {
         return profiles.enabled()
                    ? join(active_profile().name, locale.text(std::to_string(profiles.profiles().size()) + " profiles"))
                    : locale.text("Just you");
-    case 0: return join(locale.text(preferences.dark ? "Dark" : "Light"), locale.text(accent_name(preferences.accent)));
-    case 10: return locale.text("Brightness") + " " + std::to_string(system_preferences.brightness) + "%";
+    case 0:
+        return join(locale.text(preferences.dark ? "Dark" : "Light"), locale.text(accent_name(preferences.accent)));
+    case 10:
+        return locale.text("Brightness") + " " + std::to_string(system_preferences.brightness) + "%";
     case 3:
-        if (!hardware.volume) return "";
+        if (!hardware.volume) {
+            return "";
+        }
         return hardware.volume_percent == 0
                    ? locale.text("Muted")
                    : locale.text("Volume") + " " + std::to_string(hardware.volume_percent) + "%";
@@ -33,14 +39,17 @@ std::string App::section_summary(int section) {
         return !library_ready
                    ? locale.text("Scanning…")
                    : locale.text(std::to_string(all_games.size()) + (all_games.size() == 1 ? " game" : " games"));
-    case 6: return locale.text("Buttons, shortcut and fast-forward");
-    case 12: return locale.text("Games, saves and music on the card");
+    case 6:
+        return locale.text("Buttons, shortcut and fast-forward");
+    case 12:
+        return locale.text("Games, saves and music on the card");
     case 4: {
         std::string wifi;
-        if (device_status["wifi_supported"] != "0" && !device_status["wifi"].empty())
+        if (device_status["wifi_supported"] != "0" && !device_status["wifi"].empty()) {
             wifi = device_status["wifi_connected"] == "1" && !device_status["connection"].empty()
                        ? device_status["connection"] // a network name is data
                        : on_off("Wi-Fi", "wifi");
+        }
         const std::string bt =
             device_status["bt_supported"] != "0" && !device_status["bt"].empty() ? on_off("Bluetooth", "bt") : "";
         return join(wifi, bt);
@@ -48,7 +57,8 @@ std::string App::section_summary(int section) {
     case 1:
         return join(hardware.power ? locale.text(power_name(system_preferences.power)) : "",
                     hardware.battery >= 0 ? std::to_string(hardware.battery) + "%" : "");
-    case 5: return join(locale.name(), timezone_summary());
+    case 5:
+        return join(locale.name(), timezone_summary());
     case 9: {
         const auto automatic = experience["auto_update"];
         return join(locale.text(update_status["channel"] == "testing" ? "Testing" : "Stable"),
@@ -56,7 +66,8 @@ std::string App::section_summary(int section) {
                                 : automatic == "2" ? "Download automatically"
                                                    : "Check automatically"));
     }
-    default: return "";
+    default:
+        return "";
     }
 }
 
@@ -78,9 +89,10 @@ void App::volume_row(SDL_Renderer* r, int y) {
     }
     const int track = row + 46, position = sound_track_x + value * sound_track_width / 100 + dx;
     sunken_track(r, sound_track_x - 4 + dx, track - 2, sound_track_width + 8, 14, 7);
-    if (position - sound_track_x - dx > 8)
+    if (position - sound_track_x - dx > 8) {
         glossy_pill(r, sound_track_x + dx, track, std::max(10, position - sound_track_x - dx), 10, 5,
                     theme.at("accent"));
+    }
     raised_pill(r, std::clamp(position - 14, 40 + dx, 548 + dx), track - 10, 28, 30, 10,
                 theme.at(hardware.volume ? "accent" : "muted"), volume_drag ? .6 : 0);
     ui_icon(r, SettingsIcon::Sliders, std::clamp(position, sound_track_x + dx, sound_track_x + sound_track_width + dx),
@@ -91,8 +103,11 @@ void App::choice(SDL_Renderer* r, int x, int y, const std::string& title, bool s
     move_element(uint32_t(x + y), x, y, 280, 48, focused && selected);
     alpha_round(r, x, y + 3, 280, 48, 12, shadow_colour(), preferences.dark ? 70 : 26);
     round_rect(r, x, y, 280, 48, 12, focused ? "accent" : "line");
-    if (selected) raised_pill(r, x + 2, y + 2, 276, 44, 10, theme.at("accent"), 0, false);
-    else round_rect(r, x + 2, y + 2, 276, 44, 10, "panel");
+    if (selected) {
+        raised_pill(r, x + 2, y + 2, 276, 44, 10, theme.at("accent"), 0, false);
+    } else {
+        round_rect(r, x + 2, y + 2, 276, 44, 10, "panel");
+    }
     ui_icon(r,
             title == "Cancel"     ? SettingsIcon::Back
             : title == "Continue" ? SettingsIcon::Check
@@ -153,14 +168,30 @@ void App::settings_top(SDL_Renderer* r, int y) {
         title = "Animations";
         symbol = SettingsIcon::Spark;
         break;
-    case Page::Colours: colours_top(r, y); return;
-    case Page::BatteryHealth: battery_top(r, y); return;
-    case Page::Profiles: profiles_top(r, y); return;
-    case Page::ProfileEdit: profile_edit_top(r, y); return;
-    case Page::PinPad: pin_top(r, y); return;
-    case Page::ProfileGames: profile_games_top(r, y); return;
-    case Page::ProfileGameRules: profile_game_rules_top(r, y); return;
-    case Page::ProfileChoose: profile_choose_top(r, y); return;
+    case Page::Colours:
+        colours_top(r, y);
+        return;
+    case Page::BatteryHealth:
+        battery_top(r, y);
+        return;
+    case Page::Profiles:
+        profiles_top(r, y);
+        return;
+    case Page::ProfileEdit:
+        profile_edit_top(r, y);
+        return;
+    case Page::PinPad:
+        pin_top(r, y);
+        return;
+    case Page::ProfileGames:
+        profile_games_top(r, y);
+        return;
+    case Page::ProfileGameRules:
+        profile_game_rules_top(r, y);
+        return;
+    case Page::ProfileChoose:
+        profile_choose_top(r, y);
+        return;
     case Page::Appearance:
         title = "Theme";
         symbol = SettingsIcon::Display;
@@ -237,7 +268,9 @@ void App::settings_top(SDL_Renderer* r, int y) {
         break;
     case Page::System:
     case Page::DeviceInfo:
-    case Page::Maintenance: title = "System"; break;
+    case Page::Maintenance:
+        title = "System";
+        break;
     case Page::SaveGallery:
         title = gallery_title();
         symbol = gallery_icon();
@@ -300,7 +333,8 @@ void App::settings_top(SDL_Renderer* r, int y) {
         title = "Game menu";
         symbol = SettingsIcon::Controller;
         break;
-    default: break;
+    default:
+        break;
     }
     if (page == Page::Cheats) {
         cheats_top(r, y);
@@ -311,17 +345,21 @@ void App::settings_top(SDL_Renderer* r, int y) {
         const int dy = o.game_menu ? 24 : 72;
         settings_card(r, 24, y + top_card_y, 592, top_card_h);
         const auto& game = switch_games[std::min(settings.focus, int(switch_games.size()) - 1)];
-        if (!cover_art(r, folder_for_game(game) / "box.bmp", {46, y + 104 + dy, 174, 174}, true))
+        if (!cover_art(r, folder_for_game(game) / "box.bmp", {46, y + 104 + dy, 174, 174}, true)) {
             game_icon(r, game, 89, y + 147 + dy, 88);
+        }
         label(r,
               home_switcher         ? std::string(system_info(game.system).name)
               : settings.focus == 0 ? "Resume"
                                     : "Switch game",
               246, y + 103 + dy, 18, "accent", 344);
         raw_wrapped(r, library_title(game.title), 246, y + 139 + dy, 26, 344, 2);
-        if (!home_switcher) wrapped(r, "Your current game is saved before switching.", 246, y + 222 + dy, 16, 344, 2);
-        if (!menu_status["message"].empty())
+        if (!home_switcher) {
+            wrapped(r, "Your current game is saved before switching.", 246, y + 222 + dy, 16, 344, 2);
+        }
+        if (!menu_status["message"].empty()) {
             wrapped(r, menu_status["message"], 40, o.game_menu ? y + 318 : y + 420, 16, 560, 2);
+        }
         return;
     }
     if (page == Page::MenuSounds) {
@@ -344,15 +382,18 @@ void App::settings_top(SDL_Renderer* r, int y) {
     if (page == Page::Haptics) {
         settings_card(r, 24, y + top_card_y, 592, top_card_h);
         ui_icon(r, SettingsIcon::Vibrate, 320, y + 186, 48, "accent");
-        const bool games = settings.focus == 2 || settings.focus == 3;
+        const bool games = settings.focus == 3 || settings.focus == 4;
         centered(r, games ? "Feel the game" : "Feel every move", y + 231, 2, "ink");
         std::string note =
             !haptics.available() ? "No vibration motor was found on this device."
             : games              ? (preferences.game_rumble
                                         ? "Rumble Pak games on DS, rumble cartridges on Game Boy and Game Boy Advance."
                                         : "Turn on game rumble for games made for a rumble accessory.")
-            : preferences.menu_haptics ? "A light tap for every move, a firmer one when you choose, open or save."
-                                       : "Turn on menu haptics to feel the menus.";
+            : !preferences.menu_haptics ? "Turn on menu haptics to feel the menus."
+            : settings.focus == 2
+                ? (preferences.button_haptics ? "Buttons and touch both tap back. Turn this off to feel touch only."
+                                              : "Only touch taps back. Buttons, the stick and the D-pad stay still.")
+                : "A light tap for every move, a firmer one when you choose, open or save.";
         wrapped(r, note, 52, y + 284, 20, 536, 3);
         return;
     }
@@ -368,8 +409,9 @@ void App::settings_top(SDL_Renderer* r, int y) {
         settings_card(r, 24, y + top_card_y, 592, top_card_h);
         auto key = std::to_string(settings.focus);
         const bool occupied = slot_occupied(settings.focus);
-        if (!media.draw(r, slots["image_" + key], {40, y + 116, 320, 240}, false))
+        if (!media.draw(r, slots["image_" + key], {40, y + 116, 320, 240}, false)) {
             ui_icon(r, gallery_icon(), 200, y + 232, 70, "muted");
+        }
         label(r,
               settings.focus == auto_slot ? locale.text("Auto-save")
                                           : locale.text("Slot") + " " + std::to_string(settings.focus + 1),
@@ -434,8 +476,9 @@ void App::settings_top(SDL_Renderer* r, int y) {
             update_status["message"].empty() ? "Check for updates when you are ready." : update_status["message"];
         // Errors and notices are toasts (toast_screen.hpp); the card keeps what is under way.
         if (worker_action.rfind("device.update-", 0) != 0 && !device_status["message"].empty() &&
-            device_status["state"] != "error")
+            device_status["state"] != "error") {
             message = device_status["message"];
+        }
         wrapped(r, message, 52, y + 288, 20, 530, 3);
         int progress = std::clamp(std::atoi(update_status["progress"].c_str()), 0, 100);
         bool busy = worker > 0 && worker_action.rfind("device.update-", 0) == 0;
@@ -444,7 +487,9 @@ void App::settings_top(SDL_Renderer* r, int y) {
             round_rect(r, 52, y + 367, std::max(3, 494 * progress / 100), 6, 3, "accent");
             raw_label(r, std::to_string(progress) + "%", 552, y + 354, 16, "muted", 48);
         }
-        if (!update_status["version"].empty()) raw_label(r, update_status["version"], 52, y + 408, 20, "accent", 530);
+        if (!update_status["version"].empty()) {
+            raw_label(r, update_status["version"], 52, y + 408, 20, "accent", 530);
+        }
         return;
     }
     // The DSi's top screen: a tinted note about where you are, with the
@@ -459,8 +504,9 @@ void App::settings_top(SDL_Renderer* r, int y) {
                          (settings.page == Page::Controls && control_capture);
     // Work under way stays in the note; errors and notices are toasts on the lower screen (toast_screen.hpp).
     std::string message;
-    if (o.game_menu && menu_status["state"] == "busy") message = menu_status["message"];
-    else if (settings.page == Page::Graphics) {
+    if (o.game_menu && menu_status["state"] == "busy") {
+        message = menu_status["message"];
+    } else if (settings.page == Page::Graphics) {
         static const char* hints[] = {
             "True 3D resolution. 3x balances quality and speed; 5x is experimental.",
             "Smooth combines 3D samples at the panel resolution. 2D artwork stays crisp.",
@@ -473,62 +519,85 @@ void App::settings_top(SDL_Renderer* r, int y) {
             "Save a checkpoint and restart with your chosen graphics settings."};
         message = hints[std::clamp(settings.focus, 0, 8)];
     } else if (settings.page == Page::EmulatorOptions) {
-        if (settings.focus == list_count() - 1)
+        if (settings.focus == list_count() - 1) {
             message = "Restart from the title screen. In-game saves and save slots are kept.";
-        else if (settings.focus == list_count() - 2) message = "Microphone, simulated blowing, lid and DS language.";
-        else if (settings.focus == 0) message = "Counts emulated game frames. Changes immediately.";
-        else if (settings.focus == 1) message = "Changes immediately. Map a button in Controls for quick access.";
-        else if (settings.focus == 2) message = "Applies immediately. Higher clocks use more battery.";
-        else if (settings.focus == 3) message = "3D rendering automatically uses worker threads.";
-        else if (settings.focus == 4 && experimental_game())
+        } else if (settings.focus == list_count() - 2) {
+            message = "Microphone, simulated blowing, lid and DS language.";
+        } else if (settings.focus == 0) {
+            message = "Counts emulated game frames. Changes immediately.";
+        } else if (settings.focus == 1) {
+            message = "Changes immediately. Map a button in Controls for quick access.";
+        } else if (settings.focus == 2) {
+            message = "Applies immediately. Higher clocks use more battery.";
+        } else if (settings.focus == 3) {
+            message = "3D rendering automatically uses worker threads.";
+        } else if (settings.focus == 4 && experimental_game()) {
             message = "Higher resolution costs GPU time. Changes apply during play; Native uses software rendering.";
-        else if (settings.focus == 4)
+        } else if (settings.focus == 4) {
             message = "This emulator uses native resolution. No resolution switch is available.";
-        else if (settings.focus == 5)
+        } else if (settings.focus == 5) {
             message = emulator_option_enabled(5)
                           ? "Off gives smooth motion. Skipping frames can help speed. Restart to apply."
                           : "This emulator does not expose a frameskip setting.";
-        else message = "Save & restart keeps your checkpoint and applies pending settings.";
+        } else {
+            message = "Save & restart keeps your checkpoint and applies pending settings.";
+        }
     } else if (settings.page == Page::StartingGames) {
-        message = settings.focus == 0 ? "Every system without a choice of its own below. Ask each time lets you "
-                                        "pick when a game with a checkpoint starts."
+        message = settings.focus == 0   ? "Every system without a choice of its own below. Ask each time lets you "
+                                          "pick when a game with a checkpoint starts."
                   : settings.focus == 1 ? "Keeps a checkpoint when you return home, so the game can continue later."
                                         : "This system's own choice. Default follows When a game starts.";
-    } else if (settings.page == Page::Controls && settings.focus == 0 && model.games.empty())
+    } else if (settings.page == Page::Controls && settings.focus == 0 && model.games.empty()) {
         message = "Per-game controls appear once a game is in your library.";
-    else if (settings.page == Page::LibraryOptions) {
+    } else if (settings.page == Page::LibraryOptions) {
         if (backup_requested && worker_action == "device.library") {
-            if (worker > 0) message = "Backing up your saves…";
-            else if (device_status["state"] != "error" && !device_status["message"].empty())
+            if (worker > 0) {
+                message = "Backing up your saves…";
+            } else if (device_status["state"] != "error" && !device_status["message"].empty()) {
                 message = device_status["message"];
+            }
         }
         if (message.empty()) {
             const int row = library_row(settings.focus);
-            if (row == 10) message = "Looks through your games card again. It also runs by itself when games change.";
-            else if (row == 11)
+            if (row == 10) {
+                message = "Looks through your games card again. It also runs by itself when games change.";
+            } else if (row == 11) {
                 message = "What each system's games share until a game says otherwise: bezel, screen, shader.";
-            else if (row == 9) message = "Adds Game Boy and Game Boy Advance games: Games then opens a Systems page.";
-            else if (row == 12)
+            } else if (row == 9) {
+                message = "Adds Game Boy and Game Boy Advance games: Games then opens a Systems page.";
+            } else if (row == 12) {
                 message = "All games: every game in one list, sorted by name. Y narrows it to one system.";
-            else if (row == 8) message = "Copies every save and checkpoint into one zip in userdata/exports.";
-            else if (row == 1) message = "Where covers and titles come from.";
-            else if (row == 2)
+            } else if (row == 8) {
+                message = "Copies every save and checkpoint into one zip in userdata/exports.";
+            } else if (row == 1) {
+                message = "Where covers and titles come from.";
+            } else if (row == 2) {
                 message = "Continue where you left off, start over, or ask each time: for all games, or one system.";
-            else if (row == 13) message = "Earn achievements from retroachievements.org while you play.";
+            } else if (row == 13) {
+                message = "Earn achievements from retroachievements.org while you play.";
+            }
         }
     } else if (page == Page::Achievements) {
-        if (worker > 0 && worker_action == "achievements.login") message = "Signing in…";
-        else if (worker > 0 && worker_action == "achievements.logout") message = "Signing out…";
-        else if (settings.focus == 1 && achievements_status["state"] != "error")
+        if (worker > 0 && worker_action == "achievements.login") {
+            message = "Signing in…";
+        } else if (worker > 0 && worker_action == "achievements.logout") {
+            message = "Signing out…";
+        } else if (settings.focus == 1 && achievements_status["state"] != "error") {
             message = achievements_status["message"];
+        }
     } else if (page == Page::Scraper || page == Page::GameArtwork) {
-        if (service["state"] == "scraping") message = service["completed"] + " / " + service["total"] + " games";
-        else if (page == Page::Scraper && service["state"] == "error") message.clear();
-        else message = page == Page::GameArtwork ? artwork_result["message"] : service["message"];
+        if (service["state"] == "scraping") {
+            message = service["completed"] + " / " + service["total"] + " games";
+        } else if (page == Page::Scraper && service["state"] == "error") {
+            message.clear();
+        } else {
+            message = page == Page::GameArtwork ? artwork_result["message"] : service["message"];
+        }
     }
-    if (message.empty())
+    if (message.empty()) {
         message =
             zone ? offset_text(zone_offset(focused_zone)) + "  ·  " + zone_time(focused_zone) : settings_tip(page);
+    }
     // The icon and title (and the tip under them, when there is one) centred in the card; the crowded pages
     // keep the words at the top, over what they draw below.
     const bool network = page == Page::Network || page == Page::Wifi || page == Page::Bluetooth;
@@ -540,22 +609,30 @@ void App::settings_top(SDL_Renderer* r, int y) {
                                     : locale.text(title));
     if (zone) {
         const auto [previous, next] = timezone_neighbours();
-        if (!previous.empty()) shoulder_tab(r, y, false, "L", previous);
-        if (!next.empty()) shoulder_tab(r, y, true, "R", next);
+        if (!previous.empty()) {
+            shoulder_tab(r, y, false, "L", previous);
+        }
+        if (!next.empty()) {
+            shoulder_tab(r, y, true, "R", next);
+        }
     }
     if ((page == Page::GameArtwork || (page == Page::Keyboard && edit_field == 3)) && !model.games.empty()) {
         auto name = game_title(model.selected);
         int name_width = std::min(576, label_width(name, 20));
         label(r, name, 320 - name_width / 2, y + 326, 20, "ink", 576);
     }
-    if (page == Page::Network || page == Page::Wifi) network_status_card(r, y);
+    if (page == Page::Network || page == Page::Wifi) {
+        network_status_card(r, y);
+    }
     if (settings.page == Page::Controls && control_capture) {
         const std::string prompt = "Press a button for " + (capture_logical == 12 ? std::string("fast-forward")
                                                                                   : control_title(capture_logical));
         label(r, prompt, 320 - label_width(prompt, 20) / 2, y + 328, 20, "ink", 584);
         key_hints(r, 320, y + 371, {{"Anbernic", "Cancel"}}, 0);
     }
-    if (!message.empty()) centered_wrapped(r, locale.text(message), note_y + 196, 20, 528, 3, "ink");
+    if (!message.empty()) {
+        centered_wrapped(r, locale.text(message), note_y + 196, 20, 528, 3, "ink");
+    }
 }
 
 void App::network_status_card(SDL_Renderer* r, int y) {
@@ -569,8 +646,9 @@ void App::network_status_card(SDL_Renderer* r, int y) {
     const Color tone = busy || joining ? theme.at("accent") : green;
     const bool lit = busy || connected || joining;
     alpha_round(r, left, top + 4, width, height, 16, shadow_colour(), preferences.dark ? 60 : 22);
-    if (lit) glossy_pill(r, left, top, width, height, 16, tone);
-    else {
+    if (lit) {
+        glossy_pill(r, left, top, width, height, 16, tone);
+    } else {
         round_rect(r, left, top, width, height, 16, "line");
         round_rect(r, left + 1, top + 1, width - 2, height - 2, 15, failed ? "focus" : "panel");
     }
@@ -578,12 +656,14 @@ void App::network_status_card(SDL_Renderer* r, int y) {
     // The badge on the left: a spinner, signal bars, or the radio glyph.
     const int bx = left + 54, by = top + height / 2;
     fill_round(r, bx - 30, by - 30, 60, 60, 30, lit ? blend(tone, white, 18) : theme.at("slot"));
-    if (busy || joining || looking)
+    if (busy || joining || looking) {
         feedback_arc(r, bx, by, 19, preferences.animations ? (s.GetTicks() % 1400) / 1400.0 : 0, .7,
                      lit ? white : theme.at("accent"), 255, 3);
-    else if (connected) {
+    } else if (connected) {
         int signal = device_status["wifi_signal"].empty() ? -1 : std::atoi(device_status["wifi_signal"].c_str());
-        if (probed_signal >= 0) signal = probed_signal;
+        if (probed_signal >= 0) {
+            signal = probed_signal;
+        }
         const int level = signal >= 67 ? 3 : signal >= 34 ? 2 : signal > 0 ? 1 : 0;
         for (int i = 0; i < 4; i++) {
             const int h = 8 + i * 6;
@@ -593,7 +673,9 @@ void App::network_status_card(SDL_Renderer* r, int y) {
         draw_settings_icon(s, r, SettingsIcon::Wifi, bx, by, 30, theme.at(radio ? "accent" : "muted"));
         if (!radio) {
             color(r, "muted");
-            for (int w = 0; w < 3; w++) s.RenderDrawLine(r, bx - 16 + w, by - 16, bx + 14 + w, by + 16);
+            for (int w = 0; w < 3; w++) {
+                s.RenderDrawLine(r, bx - 16 + w, by - 16, bx + 14 + w, by + 16);
+            }
         }
     }
     const int tx = left + 104;
@@ -621,8 +703,12 @@ void App::network_status_card(SDL_Renderer* r, int y) {
         detail = device_status["ip"].empty() ? locale.text("Waiting for an address…")
                                              : locale.text("IP address") + "  " + device_status["ip"];
         int signal = device_status["wifi_signal"].empty() ? -1 : std::atoi(device_status["wifi_signal"].c_str());
-        if (probed_signal >= 0) signal = probed_signal;
-        if (signal >= 0) extra = locale.text("Signal") + "  " + std::to_string(signal) + "%";
+        if (probed_signal >= 0) {
+            signal = probed_signal;
+        }
+        if (signal >= 0) {
+            extra = locale.text("Signal") + "  " + std::to_string(signal) + "%";
+        }
     } else if (joining) {
         headline = locale.text("Connecting to") + " " + device_status["wifi_joining"] + "…";
         translate_headline = false;
@@ -643,7 +729,9 @@ void App::network_status_card(SDL_Renderer* r, int y) {
     }
     raw_label_colour(r, translate_headline ? locale.text(headline) : headline, tx, top + 22, 26, ink, width - 120);
     raw_label_colour(r, detail, tx, top + 60, 18, soft, width - 120);
-    if (!extra.empty()) raw_label_colour(r, extra, tx, top + 86, 16, soft, width - 120);
+    if (!extra.empty()) {
+        raw_label_colour(r, extra, tx, top + 86, 16, soft, width - 120);
+    }
 }
 
 void App::settings_bottom(SDL_Renderer* r, int y) {
@@ -694,7 +782,9 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
         s.RenderSetClipRect(r, &clip);
         for (int i = 0; i < list_count(); i++) {
             int row = y + list_top + i * list_stride - list_scroll - list_shift();
-            if (row + 66 < y + list_top || row > y + list_top + list_height) continue;
+            if (row + 66 < y + list_top || row > y + list_top + list_height) {
+                continue;
+            }
             if (i == int(switch_games.size())) {
                 list_row(r, y, i, "Game menu");
                 continue;
@@ -766,8 +856,12 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
                             : settings.page == Page::DeviceInfo   ? "Device information"
                             : settings.page == Page::Controls     ? "Controls"
                                                                   : "Updates & recovery";
-        if (settings.page == Page::Timezone) title = timezone_title();
-        if (settings.page == Page::ProfileEdit && edited_profile()) title = edited_profile()->name;
+        if (settings.page == Page::Timezone) {
+            title = timezone_title();
+        }
+        if (settings.page == Page::ProfileEdit && edited_profile()) {
+            title = edited_profile()->name;
+        }
         settings_header(r, y, title,
                         settings.page == Page::Cheats         ? cheat_tabs_left() - 88 - 16
                         : settings.page == Page::Homebrew     ? 616 - int(homebrew_shelves().size()) * 72 - 88 - 16
@@ -775,14 +869,20 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
                         : settings.page == Page::Timezone     ? 600 - 88
                                                               : 475,
                         settings.page != Page::Cheats && settings.page != Page::ProfileEdit); // names are data
-        if (settings.page == Page::Cheats) cheat_header(r, y);
-        if (settings.page == Page::ProfileGames) profile_games_header(r, y);
+        if (settings.page == Page::Cheats) {
+            cheat_header(r, y);
+        }
+        if (settings.page == Page::ProfileGames) {
+            profile_games_header(r, y);
+        }
         if (settings.page == Page::Homebrew) {
             // the shelves as tabs, L and R between them (the Cheats page's strip)
             std::vector<std::string> names;
             int selected = 0;
             for (const auto& id : homebrew_shelves()) {
-                if (id == homebrew_system) selected = int(names.size());
+                if (id == homebrew_system) {
+                    selected = int(names.size());
+                }
                 names.push_back(id == "nds" ? "DS" : id == "gba" ? "GBA" : "NES");
             }
             tab_strip(r, 616 - int(names.size()) * 72, y + 77, 72, names, selected);
@@ -808,9 +908,12 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
         s.RenderSetClipRect(r, &clip);
         for (int i = 0; i < count; i++) {
             const int top = row_top(i) - list_scroll - list_shift();
-            if (top + 66 < -group_caption || top - group_caption > list_height) continue;
-            if (const char* group = list_group(i); group && *group)
+            if (top + 66 < -group_caption || top - group_caption > list_height) {
+                continue;
+            }
+            if (const char* group = list_group(i); group && *group) {
                 label(r, group, 44, y + list_top + top - 25, 15, "muted", 520);
+            }
             if (settings.page == Page::Settings) {
                 const int id = section_order[size_t(i)];
                 const bool locked = kid_locked() && !section_open_to_kid(id);
@@ -819,9 +922,9 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
                          : id == 9 ? update_badge()
                                    : "",
                          true, nullptr, true, locked ? "" : section_summary(id));
-            } else if (settings.page == Page::Appearance || settings.page == Page::DisplayOptions)
+            } else if (settings.page == Page::Appearance || settings.page == Page::DisplayOptions) {
                 appearance_row(r, y, i);
-            else if (settings.page == Page::ShaderPicker) {
+            } else if (settings.page == Page::ShaderPicker) {
                 int value = shader_choices[i];
                 list_row(r, y, i, shader_name(value), shader_current() == value ? "Selected" : "");
             } else if (settings.page == Page::Power) {
@@ -920,9 +1023,11 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
                 const Color dot{uint8_t(tone >> 16), uint8_t(tone >> 8), uint8_t(tone)};
                 list_row(r, y, i, names[size_t(id)], values[size_t(id)], true, palette && id == 4 ? &dot : nullptr);
             } else if (settings.page == Page::StartingGames) {
-                if (i == 0) list_row(r, y, i, "When a game starts", start_name(global_start()));
-                else if (i == 1) list_row(r, y, i, "Save when you leave", preferences.auto_save ? "On" : "Off");
-                else {
+                if (i == 0) {
+                    list_row(r, y, i, "When a game starts", start_name(global_start()));
+                } else if (i == 1) {
+                    list_row(r, y, i, "Save when you leave", preferences.auto_save ? "On" : "Off");
+                } else {
                     const auto ids = start_systems();
                     const std::string system = ids[size_t(std::min(i - 2, int(ids.size()) - 1))];
                     const int own = system_view(system).start;
@@ -947,29 +1052,30 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
                 list_row(r, y, i, names[size_t(i)], values[size_t(i)], true, palette && i == 5 ? &dot : nullptr);
             } else if (settings.page == Page::GameOptions && i == game_visibility_row()) {
                 const bool hidden = load_visibility(o.player).count(game_key(model.games[model.selected].path)) > 0;
-                if (profiles.enabled()) list_row(r, y, i, "Visible to…", "");
-                else list_row(r, y, i, "Hide this game", hidden ? "On" : "Off");
+                if (profiles.enabled()) {
+                    list_row(r, y, i, "Visible to…", "");
+                } else {
+                    list_row(r, y, i, "Hide this game", hidden ? "On" : "Off");
+                }
             } else if (settings.page == Page::GameOptions && i == game_play_row()) {
                 const auto local = fields(player_item_folder(model.selected) / "ds-input.ini");
-                const int online = std::atoi(local.count("online") ? local.at("online").c_str() : "0"),
-                          wireless = std::atoi(local.count("wireless") ? local.at("wireless").c_str() : "0");
-                list_row(r, y, i, "Play together",
-                         online > 0 && online <= 2          ? online_names()[size_t(online)]
-                         : wireless > 0 && g_local_wireless ? locale.text("Local wireless")
-                                                            : "Off");
-            } else if (settings.page == Page::GameOptions && i == game_remove_row())
-                list_row(r, y, i, "Remove game", ""); // only listed when game_removable()
-            else if (settings.page == Page::GameOptions && other_system_selected() && i == game_options_base() - 1)
+                const int online = std::atoi(local.count("online") ? local.at("online").c_str() : "0");
+                list_row(r, y, i, "Online play", online_names()[size_t(online > 0 && online <= 2 ? online : 0)]);
+            } else if (settings.page == Page::GameOptions && i == game_remove_row()) {
+                list_row(r, y, i, game_is_app() ? "Remove app" : "Remove game", ""); // when game_removable()
+            } else if (settings.page == Page::GameOptions && engine_3ds_row() && i == game_options_base() - 1) {
+                list_row(r, y, i, "3DS engine", engine_3ds_name());
+            } else if (settings.page == Page::GameOptions && other_system_selected() && i == game_options_base() - 1) {
                 list_row(r, y, i, "DS controls", "Unavailable", false);
-            else if (settings.page == Page::GameOptions && i == game_options_base() - 3) {
+            } else if (settings.page == Page::GameOptions && i == game_options_base() - 3) {
                 const bool have = !model.games.empty() &&
                                   !library_cache.metadata(model.games[model.selected]).info["info_version"].empty();
                 list_row(r, y, i, "Game info", have ? "Available" : "Not downloaded");
-            } else if (settings.page == Page::GameOptions && i >= game_options_base() - 2)
+            } else if (settings.page == Page::GameOptions && i >= game_options_base() - 2) {
                 list_row(r, y, i, i == game_options_base() - 2 ? "Save gallery" : "DS controls");
-            else if (settings.page == Page::GameOptions && i == 4 && experimental_game())
+            } else if (settings.page == Page::GameOptions && i == 4 && experimental_game()) {
                 list_row(r, y, i, "3D resolution", experimental_resolution_name());
-            else if (settings.page == Page::GameOptions) {
+            } else if (settings.page == Page::GameOptions) {
                 const std::array<std::string, 4> names = {"Favourite", "Shader", "Controls", "Artwork"},
                                                  values = {game_preferences.favourite ? "On" : "Off",
                                                            game_preferences.filter < 0
@@ -978,13 +1084,16 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
                                                                : shader_name(game_preferences.filter),
                                                            "", ""};
                 list_row(r, y, i, names[size_t(i)], values[size_t(i)]);
-            } else if (settings.page == Page::Controls) list_row(r, y, i, controls_row_name(i), controls_row_value(i));
-            else if (settings.page == Page::Sound) {
-                if (i == 0) volume_row(r, y);
-                else if (!o.game_menu && !probe && i == sound_toy_row())
+            } else if (settings.page == Page::Controls) {
+                list_row(r, y, i, controls_row_name(i), controls_row_value(i));
+            } else if (settings.page == Page::Sound) {
+                if (i == 0) {
+                    volume_row(r, y);
+                } else if (!o.game_menu && !probe && i == sound_toy_row()) {
                     list_row(r, y, i, "Sound toy", preferences.sound_toy ? "On" : "Off");
-                else if (i >= 5) list_row(r, y, i, "Play with the lid closed", preferences.music_lid ? "On" : "Off");
-                else {
+                } else if (i >= 5) {
+                    list_row(r, y, i, "Play with the lid closed", preferences.music_lid ? "On" : "Off");
+                } else {
                     const bool on = i == 4 ? preferences.menu_haptics || preferences.game_rumble
                                            : preferences.menu_sounds || preferences.menu_music;
                     list_row(r, y, i,
@@ -1004,16 +1113,16 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
                          : i == 3 ? std::to_string(preferences.music_volume) + "%"
                                   : "");
             } else if (settings.page == Page::Haptics) {
-                const std::array<std::string, 5> names = {"Menu haptics", "Haptic strength", "Game rumble",
-                                                          "Rumble strength", "Try a pattern"};
+                const std::array<std::string, 6> names = {"Menu haptics", "Haptic strength", "Button presses",
+                                                          "Game rumble",  "Rumble strength", "Try a pattern"};
                 list_row(r, y, i, names[size_t(i)],
                          i == 0   ? (preferences.menu_haptics ? "On" : "Off")
                          : i == 1 ? std::to_string(preferences.haptic_strength) + "%"
-                         : i == 2 ? (preferences.game_rumble ? "On" : "Off")
-                         : i == 3 ? std::to_string(preferences.rumble_strength) + "%"
+                         : i == 2 ? (preferences.button_haptics ? "On" : "Off")
+                         : i == 3 ? (preferences.game_rumble ? "On" : "Off")
+                         : i == 4 ? std::to_string(preferences.rumble_strength) + "%"
                                   : "",
-                         (i != 1 || preferences.menu_haptics) && (i != 3 || preferences.game_rumble) &&
-                             (i != 4 || preferences.menu_haptics));
+                         i == 0 || i == 3 || (i == 4 ? preferences.game_rumble : preferences.menu_haptics));
             } else if (settings.page == Page::System && choice_spec(Page::System, i)) {
                 choice_row(r, y, i, system_row_name(i), *choice_spec(Page::System, i));
             } else if (settings.page == Page::System) {
@@ -1025,26 +1134,34 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
                          : i == 4                   ? time_format_names.at(system_preferences.time_format)
                          : i == (o.rgds_os ? 6 : 7) ? (device_status["boot_warning"] == "1" ? "On" : "Off")
                                                     : "");
-            } else if (settings.page == Page::Album) album_row(r, y, i);
-            else if (settings.page == Page::Journal) journal_row(r, y, i);
-            else if (settings.page == Page::Files) files_row(r, y, i);
-            else if (settings.page == Page::SaveGallery)
+            } else if (settings.page == Page::Album) {
+                album_row(r, y, i);
+            } else if (settings.page == Page::Journal) {
+                journal_row(r, y, i);
+            } else if (settings.page == Page::Files) {
+                files_row(r, y, i);
+            } else if (settings.page == Page::SaveGallery) {
                 list_row(r, y, i,
                          i == auto_slot ? locale.text("Auto-save") : locale.text("Slot") + " " + std::to_string(i + 1),
                          slot_occupied(i) ? slots["slot_" + std::to_string(i)] : "Empty slot", slot_primary_enabled(i));
-            else if (settings.page == Page::PortFiles) port_files_row(r, y, i);
-            else if (settings.page == Page::Cheats) cheat_row(r, y, i);
-            else if (settings.page == Page::DSControls) ds_controls_row(r, y, i);
-            else if (settings.page == Page::PlayTogether) play_together_row(r, y, i);
-            else if (settings.page == Page::Nearby) nearby_row(r, y, i);
-            else if (settings.page == Page::Network && i == 9) {
-                const int friends_here = int(std::count_if(
-                    nearby.status.here.begin(), nearby.status.here.end(),
-                    [this](const nearby::Person& p) { return nearby_friend(p.key) != nullptr; }));
+            } else if (settings.page == Page::PortFiles) {
+                port_files_row(r, y, i);
+            } else if (settings.page == Page::Cheats) {
+                cheat_row(r, y, i);
+            } else if (settings.page == Page::DSControls) {
+                ds_controls_row(r, y, i);
+            } else if (settings.page == Page::PlayTogether) {
+                play_together_row(r, y, i);
+            } else if (settings.page == Page::Nearby) {
+                nearby_row(r, y, i);
+            } else if (settings.page == Page::Network && i == 9) {
+                const int friends_here =
+                    int(std::count_if(nearby.status.here.begin(), nearby.status.here.end(),
+                                      [this](const nearby::Person& p) { return nearby_friend(p.key) != nullptr; }));
                 list_row(r, y, i, "Nearby",
-                         nearby_visibility() == nearby::Off ? "Off"
-                         : friends_here == 1                ? "1 friend here"
-                         : friends_here > 1                 ? std::to_string(friends_here) + " friends here"
+                         nearby_visibility() == nearby::Off        ? "Off"
+                         : friends_here == 1                       ? "1 friend here"
+                         : friends_here > 1                        ? std::to_string(friends_here) + " friends here"
                          : nearby_visibility() == nearby::Everyone ? "Everyone"
                                                                    : "Friends");
             } else if (settings.page == Page::Network) {
@@ -1134,10 +1251,13 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
                                                           "Automatic updates",
                                                           "Cancel update"};
                 bool enabled = !busy || (i == 2 && worker_action == "device.update-download");
-                if (i == 1)
+                if (i == 1) {
                     enabled = enabled && (update_status["state"] == "available" || update_status["prepared"] == "1" ||
                                           update_status["state"] == "cancelled" || update_status["state"] == "error");
-                if (i == 7) enabled = !busy && update_stage() != UpdateStage::None;
+                }
+                if (i == 7) {
+                    enabled = !busy && update_stage() != UpdateStage::None;
+                }
                 list_row(r, y, i, names[i],
                          i == 0   ? (update_status["channel"] == "testing" ? "Testing" : "Stable")
                          : i == 1 ? update_status["version"]
@@ -1153,8 +1273,11 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
                     "Use ROM identity"};
                 list_row(r, y, i, names[i], i == 0 ? (artwork_match.empty() ? "Automatic" : artwork_match) : "");
             } else if (settings.page == Page::Achievements) {
-                if (i == 0) list_row(r, y, i, "RetroAchievements", preferences.achievements ? "On" : "Off");
-                else list_row(r, y, i, "Account", achievements_user.empty() ? "Not signed in" : achievements_user);
+                if (i == 0) {
+                    list_row(r, y, i, "RetroAchievements", preferences.achievements ? "On" : "Off");
+                } else {
+                    list_row(r, y, i, "Account", achievements_user.empty() ? "Not signed in" : achievements_user);
+                }
             } else if (settings.page == Page::Scraper) {
                 const std::array<std::string, 4> providers = {"Automatic", "GameTDB", "Libretro", "ScreenScraper"};
                 const std::array<std::string, 4> pictures = {"Off", "Screenshots", "Title screens", "Both"};
@@ -1173,13 +1296,13 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
                          : i == 5 ? (preferences.auto_scrape ? "On" : "Off")
                          : i == 4 ? pictures.at(size_t(std::clamp(preferences.extra_pictures, 0, 3)))
                                   : "");
-            } else if (settings.page == Page::DeviceInfo)
+            } else if (settings.page == Page::DeviceInfo) {
                 list_row(r, y, i, device_info_name(i), device_info_value(i), true, nullptr, true,
                          i == 2 || i == 4 ? " " : "",
                          i == 2   ? storage_used_fraction()
                          : i == 4 ? games_card_used_fraction()
                                   : -1);
-            else if (settings.page == Page::Graphics) {
+            } else if (settings.page == Page::Graphics) {
                 const std::array<std::string, 9> names = {"3D resolution", "3D edge smoothing", "Heavy 3D scenes",
                                                           "2D scaling",    "Screen filter",     "Frameskip",
                                                           "Whole pixels",  "Running now",       "Save & restart"};
@@ -1195,9 +1318,9 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
                                                            active_graphics_name(),
                                                            ""};
                 list_row(r, y, i, names[i], values[i], i != 7);
-            } else if (settings.page == Page::EmulatorOptions && i >= count - 2)
+            } else if (settings.page == Page::EmulatorOptions && i >= count - 2) {
                 list_row(r, y, i, i == count - 2 ? "DS controls" : "Reset state");
-            else if (settings.page == Page::EmulatorOptions) {
+            } else if (settings.page == Page::EmulatorOptions) {
                 int engine = active_engine();
                 const std::array<std::string, 7> names = {"Game FPS",      "Fast-forward",  "Power profile",
                                                           "Threaded 3D",   "3D resolution", "Frameskip",
@@ -1217,26 +1340,31 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
         }
         s.RenderSetClipRect(r, nullptr);
         list_scrollbar(r, y);
-        if (settings.page == Page::Wifi && !count)
+        if (settings.page == Page::Wifi && !count) {
             wrapped(r,
                     worker > 0                              ? "Looking for networks…"
                     : !device_status["message"].empty()     ? device_status["message"]
                     : !device_status["wifi_reason"].empty() ? device_status["wifi_reason"]
                                                             : "No networks found",
                     30, y + 145, 24, 560, 4);
+        }
         if (settings.page == Page::ProfileGames && !count) {
-            if (games_reader.pending()) busy_ring(r, 320, y + 250, 26, 4);
-            else
+            if (games_reader.pending()) {
+                busy_ring(r, 320, y + 250, 26, 4);
+            } else {
                 wrapped(r, games_query.empty() ? "No games here." : "No games match. Try a shorter word.", 30, y + 145,
                         24, 560, 2);
+            }
         }
         if (settings.page == Page::Homebrew && !count) {
-            if (homebrew_loading()) busy_ring(r, 320, y + 250, 26, 4);
-            else
+            if (homebrew_loading()) {
+                busy_ring(r, 320, y + 250, 26, 4);
+            } else {
                 wrapped(r, !device_status["message"].empty() ? device_status["message"] : "Nothing on this shelf yet.",
                         30, y + 145, 24, 560, 4);
+            }
         }
-        if (settings.page == Page::Bluetooth && !count)
+        if (settings.page == Page::Bluetooth && !count) {
             wrapped(r,
                     worker > 0                             ? "Looking for devices…"
                     : device_status["bt_supported"] == "0" ? "Bluetooth is not available on this handheld."
@@ -1244,12 +1372,14 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
                     : !device_status["message"].empty() ? device_status["message"]
                                                         : "No devices found. Put the device in pairing mode and scan.",
                     30, y + 145, 24, 560, 4);
-        if (settings.page == Page::Cheats && !count)
+        }
+        if (settings.page == Page::Cheats && !count) {
             wrapped(r,
                     cheat_view == CheatView::On    ? "No cheats are on. Switch one on under All or Groups."
                     : cheat_view == CheatView::All ? "No cheats match. Try a shorter word."
                                                    : "No cheats in this group.",
                     30, y + 145, 24, 560, 4);
+        }
         return;
     }
     if (settings.page == Page::QuickMenu) {
@@ -1313,7 +1443,9 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
             label(r, save_slots_note(), 28 + 64, row + 33, 15, "muted", width - 80);
         }
         for (int i = 0; i < 15; i++) {
-            if ((i == 13 && !three_top) || (i == 14 && !three_bottom) || ((i == 1 || i == 2) && !saves)) continue;
+            if ((i == 13 && !three_top) || (i == 14 && !three_bottom) || ((i == 1 || i == 2) && !saves)) {
+                continue;
+            }
             const bool wide = i == 0 || i >= 10;
             const bool narrow_bottom = three_bottom && (i == 10 || i == 11 || i == 14);
             int x = i == 0          ? 28
@@ -1339,8 +1471,9 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
             settings_card(r, x, row, width, height, focused);
             // Tiles with their own button wear it in the corner: B resumes, X opens the emulator.
             const std::string hotkey = i == 0 ? "B" : i == 4 ? "X" : i == 8 && can_return_without_saving() ? "Y" : "";
-            if (!hotkey.empty())
+            if (!hotkey.empty()) {
                 key_badge(r, x + width - 10 - key_badge_width(hotkey), wide ? row + 26 : row + 17, hotkey, enabled);
+            }
             if (narrow_bottom) { // no room for the icon's well or Cheats' count: the icon and the name
                 ui_icon(r, symbols[i], x + 24, row + 26, 24, enabled ? "accent" : "muted");
                 label(r, names[i], x + 44, row + 17, 16, enabled ? "ink" : "muted", width - 52);
@@ -1350,8 +1483,9 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
                 const std::string note = i == 11 ? cheats_note() : std::string();
                 const int note_width = note.empty() ? 0 : std::min(124, label_width(note, 15)) + 16;
                 label(r, names[i], x + 62, row + 14, 20, enabled ? "ink" : "muted", width - 76 - note_width);
-                if (!note.empty())
+                if (!note.empty()) {
                     label(r, note, x + width - note_width, row + 17, 15, enabled ? "accent" : "muted", note_width - 16);
+                }
             } else {
                 ui_icon(r, symbols[i], x + width / 2, row + 19, 28, enabled ? "accent" : "muted");
                 int measured = std::min(width - 24, label_width(names[i], 16));
@@ -1476,7 +1610,9 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
         }
         sunken_track(r, 54, y + track - 2, 532, 14, 7);
         int position = 56 + (value - 5) * 528 / 95;
-        if (position - 56 > 8) glossy_pill(r, 56, y + track, std::max(10, position - 56), 10, 5, theme.at("accent"));
+        if (position - 56 > 8) {
+            glossy_pill(r, 56, y + track, std::max(10, position - 56), 10, 5, theme.at("accent"));
+        }
         raised_pill(r, std::clamp(position - 17, 39, 567), y + track - 13, 34, 36, 12,
                     theme.at(available ? "accent" : "muted"), brightness_drag ? .6 : 0);
         ui_icon(r, SettingsIcon::Sliders, std::clamp(position, 56, 584), y + track + 5 + (brightness_drag ? 1 : 0), 16,
@@ -1494,7 +1630,8 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
             : confirmation == "wifi-off"     ? "Turn Wi-Fi off?"
             : confirmation == "bt-off"       ? "Turn Bluetooth off?"
             : confirmation == "bt-forget"    ? "Forget this device?"
-            : confirmation == "remove-game"  ? "Remove this game from the card? Its saves stay."
+            : confirmation == "remove-game" && game_is_app() ? "Remove this app? What it saved stays."
+            : confirmation == "remove-game"                  ? "Remove this game from the card? Its saves stay."
             : confirmation == "profile-remove"
                 ? "Remove this profile? Its saves are kept until you erase removed profiles."
             : confirmation == "profile-allow-shelf"
@@ -1516,7 +1653,9 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
             label(r, "Back up its saves first", 52 + badge + 12,
                   centred_label_y(locale.text("Back up its saves first"), 20, middle), 20, "ink", 400);
             draw_toggle(r, 588 - 44, middle - 14, "profile-remove-backup", profile_remove_backup);
-        } else wrapped(r, prompt, 52, y + 170, 28, 536, 3);
+        } else {
+            wrapped(r, prompt, 52, y + 170, 28, 536, 3);
+        }
         choice(r, 28, y + 365, "Cancel", settings.focus == 0, true);
         choice(r, 332, y + 365, "Continue", settings.focus == 1, true);
         return;
@@ -1528,10 +1667,11 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
 }
 
 std::string App::settings_tip(Page page) {
-    if (page == Page::Achievements)
+    if (page == Page::Achievements) {
         return settings.focus == 0
                    ? "Unlock achievements in your games while you play. Each game's list is in Game info."
                    : "A free account from retroachievements.org.";
+    }
     if (page == Page::System) {
         // Updates & recovery left this page in the 2026-11-11 regroup: Updates is a root row of its own.
         static const std::array<const char*, 8> tips = {
@@ -1543,9 +1683,15 @@ std::string App::settings_tip(Page page) {
             "Versions, free space and the network address of your handheld.",
             "Leave RG DS Core and go back to the stock menu.",
             "Show a start screen when the handheld turns on. Tap it or press A to continue."};
-        if (settings.focus == 6 && o.rgds_os) return tips[7];
-        if (settings.focus == 6 && o.independent) return "Restart the RGDS menu.";
-        if (settings.focus == (o.rgds_os ? 7 : 8)) return ""; // Run setup again says it all
+        if (settings.focus == 6 && o.rgds_os) {
+            return tips[7];
+        }
+        if (settings.focus == 6 && o.independent) {
+            return "Restart the RGDS menu.";
+        }
+        if (settings.focus == (o.rgds_os ? 7 : 8)) {
+            return ""; // Run setup again says it all
+        }
         return tips[size_t(std::clamp(settings.focus, 0, 7))];
     }
     return "";

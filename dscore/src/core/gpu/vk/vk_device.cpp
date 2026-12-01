@@ -22,9 +22,13 @@ namespace ds::gpu::vk {
 
 std::shared_ptr<Device> Device::shared(std::string* why) {
   static std::weak_ptr<Device> weak;
-  if (auto d = weak.lock()) return d;
+  if (auto d = weak.lock()) {
+    return d;
+  }
   std::unique_ptr<Device> u = create(why);
-  if (!u) return nullptr;
+  if (!u) {
+    return nullptr;
+  }
   std::shared_ptr<Device> d(std::move(u));
   weak = d;
   return d;
@@ -33,6 +37,7 @@ std::shared_ptr<Device> Device::shared(std::string* why) {
 namespace {
 std::vector<std::string> g_present_exts;
 }
+
 void Device::set_present_extensions(const char* const* names, u32 count) {
   g_present_exts.assign(names, names + count);
 }
@@ -40,18 +45,34 @@ void Device::set_present_extensions(const char* const* names, u32 count) {
 #if !DS_VK_AVAILABLE
 
 struct Device::Impl {};
+
 Device::Device() = default;
 Device::~Device() = default;
+
 std::unique_ptr<Device> Device::create(std::string* why) {
-  if (why) *why = "built without Vulkan";
+  if (why) {
+    *why = "built without Vulkan";
+  }
   return nullptr;
 }
-Buffer Device::alloc(size_t, Access) { return {}; }
+
+Buffer Device::alloc(size_t, Access) {
+  return {};
+}
+
 void Device::free(Buffer&) {}
+
 void Device::invalidate(const Buffer&, size_t, size_t) {}
-Buffer Device::import_host(void*, size_t) { return {}; }
+
+Buffer Device::import_host(void*, size_t) {
+  return {};
+}
+
 void Device::flush(const Buffer&, size_t, size_t) {}
-const DeviceInternal* Device::internal() const { return nullptr; }
+
+const DeviceInternal* Device::internal() const {
+  return nullptr;
+}
 
 #else
 
@@ -80,12 +101,15 @@ struct Device::Impl {
     for (int pass = 0; pass < 2; ++pass) {
       const VkMemoryPropertyFlags want =
           need | (pass == 0 ? VkMemoryPropertyFlags{VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT} : 0u);
-      for (u32 i = 0; i < memprops.memoryTypeCount; ++i)
+      for (u32 i = 0; i < memprops.memoryTypeCount; ++i) {
         if ((bits & (1u << i)) && (memprops.memoryTypes[i].propertyFlags & want) == want) {
           *out = i;
-          if (was_device_local) *was_device_local = pass == 0;
+          if (was_device_local) {
+            *was_device_local = pass == 0;
+          }
           return true;
         }
+      }
     }
     return false;
   }
@@ -94,18 +118,26 @@ struct Device::Impl {
 Device::Device() : d_(std::make_unique<Impl>()) {}
 
 Device::~Device() {
-  if (!d_) return;
+  if (!d_) {
+    return;
+  }
   if (d_->dev) {
     d_->api.vkDeviceWaitIdle(d_->dev);
     d_->api.vkDestroyDevice(d_->dev, nullptr);
   }
-  if (d_->inst) d_->api.vkDestroyInstance(d_->inst, nullptr);
-  if (d_->lib) dlclose(d_->lib);
+  if (d_->inst) {
+    d_->api.vkDestroyInstance(d_->inst, nullptr);
+  }
+  if (d_->lib) {
+    dlclose(d_->lib);
+  }
 }
 
 std::unique_ptr<Device> Device::create(std::string* why) {
   auto set = [&](const char* m) {
-    if (why) *why = m;
+    if (why) {
+      *why = m;
+    }
     return nullptr;
   };
 
@@ -113,14 +145,22 @@ std::unique_ptr<Device> Device::create(std::string* why) {
   Impl& d = *self->d_;
 
   d.lib = dlopen("libvulkan.so.1", RTLD_NOW);
-  if (!d.lib) d.lib = dlopen("libvulkan.so", RTLD_NOW);
-  if (!d.lib) return set("libvulkan not present");
+  if (!d.lib) {
+    d.lib = dlopen("libvulkan.so", RTLD_NOW);
+  }
+  if (!d.lib) {
+    return set("libvulkan not present");
+  }
 
   auto gipa = reinterpret_cast<PFN_vkGetInstanceProcAddr>(dlsym(d.lib, "vkGetInstanceProcAddr"));
-  if (!gipa) return set("vkGetInstanceProcAddr missing");
+  if (!gipa) {
+    return set("vkGetInstanceProcAddr missing");
+  }
 
   auto create_inst = reinterpret_cast<PFN_vkCreateInstance>(gipa(nullptr, "vkCreateInstance"));
-  if (!create_inst) return set("vkCreateInstance missing");
+  if (!create_inst) {
+    return set("vkCreateInstance missing");
+  }
 
   VkApplicationInfo app{};
   app.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
@@ -143,24 +183,35 @@ std::unique_ptr<Device> Device::create(std::string* why) {
     bool all = true;
     for (const std::string& want : g_present_exts) {
       bool have = false;
-      for (const auto& e : ie) have |= want == e.extensionName;
+      for (const auto& e : ie) {
+        have |= want == e.extensionName;
+      }
       all &= have;
     }
-    if (all)
-      for (const std::string& want : g_present_exts) inst_exts.push_back(want.c_str());
+    if (all) {
+      for (const std::string& want : g_present_exts) {
+        inst_exts.push_back(want.c_str());
+      }
+    }
   }
   ii.enabledExtensionCount = static_cast<u32>(inst_exts.size());
   ii.ppEnabledExtensionNames = inst_exts.empty() ? nullptr : inst_exts.data();
-  if (create_inst(&ii, nullptr, &d.inst) != VK_SUCCESS) return set("vkCreateInstance failed");
+  if (create_inst(&ii, nullptr, &d.inst) != VK_SUCCESS) {
+    return set("vkCreateInstance failed");
+  }
 
 #define F(n) d.api.n = reinterpret_cast<PFN_##n>(gipa(d.inst, #n));
   DS_VK_FNS
 #undef F
-  if (!d.api.vkEnumeratePhysicalDevices || !d.api.vkCreateDevice) return set("entry points missing");
+  if (!d.api.vkEnumeratePhysicalDevices || !d.api.vkCreateDevice) {
+    return set("entry points missing");
+  }
 
   u32 n = 0;
   d.api.vkEnumeratePhysicalDevices(d.inst, &n, nullptr);
-  if (!n) return set("no Vulkan device");
+  if (!n) {
+    return set("no Vulkan device");
+  }
   std::vector<VkPhysicalDevice> devs(n);
   d.api.vkEnumeratePhysicalDevices(d.inst, &n, devs.data());
   // DS_VK_DEVICE: pick physical device by index or name substring; DS_VK_LIST_EXT lists them.
@@ -178,12 +229,13 @@ std::unique_ptr<Device> Device::create(std::string* why) {
       }
     }
   }
-  if (std::getenv("DS_VK_LIST_EXT"))
+  if (std::getenv("DS_VK_LIST_EXT")) {
     for (u32 i = 0; i < n; ++i) {
       VkPhysicalDeviceProperties pp{};
       d.api.vkGetPhysicalDeviceProperties(devs[i], &pp);
       std::fprintf(stderr, "vk: device %u: %s%s\n", i, pp.deviceName, devs[i] == d.phys ? " (selected)" : "");
     }
+  }
 
   VkPhysicalDeviceProperties props{};
   d.api.vkGetPhysicalDeviceProperties(d.phys, &props);
@@ -205,7 +257,9 @@ std::unique_ptr<Device> Device::create(std::string* why) {
   if (d.api.vkGetPhysicalDeviceProperties2) {
     d.api.vkGetPhysicalDeviceProperties2(d.phys, &p2);
     self->limits_.subgroup_size = sub.subgroupSize;
-    if (hostp.minImportedHostPointerAlignment) self->host_align_ = hostp.minImportedHostPointerAlignment;
+    if (hostp.minImportedHostPointerAlignment) {
+      self->host_align_ = hostp.minImportedHostPointerAlignment;
+    }
   }
 
   u32 ne = 0;
@@ -215,16 +269,36 @@ std::unique_ptr<Device> Device::create(std::string* why) {
   bool has_gprio = false, has_atomic64_ext = false, has_fd = false, has_dmabuf = false, has_modifier = false,
        has_fmtlist = false, has_foreign = false, has_roaa = false, has_swapchain = false;
   for (const auto& e : exts) {
-    if (!std::strcmp(e.extensionName, VK_EXT_EXTERNAL_MEMORY_HOST_EXTENSION_NAME)) d.has_host_import = true;
-    if (!std::strcmp(e.extensionName, VK_KHR_SHADER_ATOMIC_INT64_EXTENSION_NAME)) has_atomic64_ext = true;
-    if (!std::strcmp(e.extensionName, VK_KHR_EXTERNAL_MEMORY_FD_EXTENSION_NAME)) has_fd = true;
-    if (!std::strcmp(e.extensionName, VK_EXT_EXTERNAL_MEMORY_DMA_BUF_EXTENSION_NAME)) has_dmabuf = true;
-    if (!std::strcmp(e.extensionName, VK_EXT_IMAGE_DRM_FORMAT_MODIFIER_EXTENSION_NAME)) has_modifier = true;
-    if (!std::strcmp(e.extensionName, VK_KHR_IMAGE_FORMAT_LIST_EXTENSION_NAME)) has_fmtlist = true;
-    if (!std::strcmp(e.extensionName, VK_EXT_QUEUE_FAMILY_FOREIGN_EXTENSION_NAME)) has_foreign = true;
-    if (!std::strcmp(e.extensionName, VK_EXT_RASTERIZATION_ORDER_ATTACHMENT_ACCESS_EXTENSION_NAME)) has_roaa = true;
-    if (!std::strcmp(e.extensionName, VK_KHR_SWAPCHAIN_EXTENSION_NAME)) has_swapchain = true;
-    if (!std::strcmp(e.extensionName, VK_EXT_GLOBAL_PRIORITY_EXTENSION_NAME)) has_gprio = true;
+    if (!std::strcmp(e.extensionName, VK_EXT_EXTERNAL_MEMORY_HOST_EXTENSION_NAME)) {
+      d.has_host_import = true;
+    }
+    if (!std::strcmp(e.extensionName, VK_KHR_SHADER_ATOMIC_INT64_EXTENSION_NAME)) {
+      has_atomic64_ext = true;
+    }
+    if (!std::strcmp(e.extensionName, VK_KHR_EXTERNAL_MEMORY_FD_EXTENSION_NAME)) {
+      has_fd = true;
+    }
+    if (!std::strcmp(e.extensionName, VK_EXT_EXTERNAL_MEMORY_DMA_BUF_EXTENSION_NAME)) {
+      has_dmabuf = true;
+    }
+    if (!std::strcmp(e.extensionName, VK_EXT_IMAGE_DRM_FORMAT_MODIFIER_EXTENSION_NAME)) {
+      has_modifier = true;
+    }
+    if (!std::strcmp(e.extensionName, VK_KHR_IMAGE_FORMAT_LIST_EXTENSION_NAME)) {
+      has_fmtlist = true;
+    }
+    if (!std::strcmp(e.extensionName, VK_EXT_QUEUE_FAMILY_FOREIGN_EXTENSION_NAME)) {
+      has_foreign = true;
+    }
+    if (!std::strcmp(e.extensionName, VK_EXT_RASTERIZATION_ORDER_ATTACHMENT_ACCESS_EXTENSION_NAME)) {
+      has_roaa = true;
+    }
+    if (!std::strcmp(e.extensionName, VK_KHR_SWAPCHAIN_EXTENSION_NAME)) {
+      has_swapchain = true;
+    }
+    if (!std::strcmp(e.extensionName, VK_EXT_GLOBAL_PRIORITY_EXTENSION_NAME)) {
+      has_gprio = true;
+    }
   }
   self->limits_.present = !inst_exts.empty() && has_swapchain;
   self->limits_.dmabuf_import = has_fd && has_dmabuf;
@@ -236,9 +310,15 @@ std::unique_ptr<Device> Device::create(std::string* why) {
   VkPhysicalDeviceFeatures2 f2{};
   f2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
   const bool extended = has_atomic64_ext || has_roaa || props.apiVersion >= VK_API_VERSION_1_2;
-  if (extended) f2.pNext = &at64;
-  if (has_roaa) at64.pNext = &roaa;
-  if (d.api.vkGetPhysicalDeviceFeatures2) d.api.vkGetPhysicalDeviceFeatures2(d.phys, &f2);
+  if (extended) {
+    f2.pNext = &at64;
+  }
+  if (has_roaa) {
+    at64.pNext = &roaa;
+  }
+  if (d.api.vkGetPhysicalDeviceFeatures2) {
+    d.api.vkGetPhysicalDeviceFeatures2(d.phys, &f2);
+  }
   // RG DS: outside the check below, which PanVK on Bifrost (Vulkan 1.1, neither extension) never passed.
   self->limits_.fragment_stores = f2.features.fragmentStoresAndAtomics;
   self->limits_.dual_src = f2.features.dualSrcBlend;
@@ -253,7 +333,9 @@ std::unique_ptr<Device> Device::create(std::string* why) {
   // DS_VK_LIST_EXT=1: what this driver actually offers.
   if (std::getenv("DS_VK_LIST_EXT")) {
     std::fprintf(stderr, "vk: %s, %u device extensions:\n", props.deviceName, ne);
-    for (const auto& e : exts) std::fprintf(stderr, "vk:   %s\n", e.extensionName);
+    for (const auto& e : exts) {
+      std::fprintf(stderr, "vk:   %s\n", e.extensionName);
+    }
   }
 
   u32 nq = 0;
@@ -262,20 +344,29 @@ std::unique_ptr<Device> Device::create(std::string* why) {
   d.api.vkGetPhysicalDeviceQueueFamilyProperties(d.phys, &nq, qf.data());
   bool found = false;
   u32 nqueues = 1;
-  for (u32 i = 0; i < nq; ++i)
+  for (u32 i = 0; i < nq; ++i) {
     if (qf[i].queueFlags & VK_QUEUE_COMPUTE_BIT) {
       d.qfam = i;
       found = true;
       nqueues = std::min(2u, qf[i].queueCount);
       self->limits_.graphics = (qf[i].queueFlags & VK_QUEUE_GRAPHICS_BIT) != 0;
-      if (qf[i].timestampValidBits) self->limits_.timestamp_period_ns = props.limits.timestampPeriod;
+      if (qf[i].timestampValidBits) {
+        self->limits_.timestamp_period_ns = props.limits.timestampPeriod;
+      }
       break;
     }
-  if (!found) return set("no compute queue");
+  }
+  if (!found) {
+    return set("no compute queue");
+  }
 
   std::vector<const char*> want;
-  if (d.has_host_import) want.push_back(VK_EXT_EXTERNAL_MEMORY_HOST_EXTENSION_NAME);
-  if (self->limits_.int64_atomics && has_atomic64_ext) want.push_back(VK_KHR_SHADER_ATOMIC_INT64_EXTENSION_NAME);
+  if (d.has_host_import) {
+    want.push_back(VK_EXT_EXTERNAL_MEMORY_HOST_EXTENSION_NAME);
+  }
+  if (self->limits_.int64_atomics && has_atomic64_ext) {
+    want.push_back(VK_KHR_SHADER_ATOMIC_INT64_EXTENSION_NAME);
+  }
   if (self->limits_.dmabuf_import) {
     want.push_back(VK_KHR_EXTERNAL_MEMORY_FD_EXTENSION_NAME);
     want.push_back(VK_EXT_EXTERNAL_MEMORY_DMA_BUF_EXTENSION_NAME);
@@ -284,9 +375,15 @@ std::unique_ptr<Device> Device::create(std::string* why) {
     want.push_back(VK_EXT_IMAGE_DRM_FORMAT_MODIFIER_EXTENSION_NAME);
     want.push_back(VK_KHR_IMAGE_FORMAT_LIST_EXTENSION_NAME);
   }
-  if (self->limits_.dmabuf_import && has_foreign) want.push_back(VK_EXT_QUEUE_FAMILY_FOREIGN_EXTENSION_NAME);
-  if (self->limits_.ordered_attachments) want.push_back(VK_EXT_RASTERIZATION_ORDER_ATTACHMENT_ACCESS_EXTENSION_NAME);
-  if (self->limits_.present) want.push_back(VK_KHR_SWAPCHAIN_EXTENSION_NAME);
+  if (self->limits_.dmabuf_import && has_foreign) {
+    want.push_back(VK_EXT_QUEUE_FAMILY_FOREIGN_EXTENSION_NAME);
+  }
+  if (self->limits_.ordered_attachments) {
+    want.push_back(VK_EXT_RASTERIZATION_ORDER_ATTACHMENT_ACCESS_EXTENSION_NAME);
+  }
+  if (self->limits_.present) {
+    want.push_back(VK_KHR_SWAPCHAIN_EXTENSION_NAME);
+  }
   VkPhysicalDeviceShaderAtomicInt64Features en64{};
   en64.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_ATOMIC_INT64_FEATURES;
   en64.shaderBufferInt64Atomics = VK_TRUE;
@@ -303,9 +400,15 @@ std::unique_ptr<Device> Device::create(std::string* why) {
     enroaa.pNext = enf.pNext;
     enf.pNext = &enroaa;
   }
-  if (self->limits_.msaa4) enf.features.sampleRateShading = VK_TRUE;
-  if (self->limits_.fragment_stores) enf.features.fragmentStoresAndAtomics = VK_TRUE;
-  if (self->limits_.dual_src) enf.features.dualSrcBlend = VK_TRUE;
+  if (self->limits_.msaa4) {
+    enf.features.sampleRateShading = VK_TRUE;
+  }
+  if (self->limits_.fragment_stores) {
+    enf.features.fragmentStoresAndAtomics = VK_TRUE;
+  }
+  if (self->limits_.dual_src) {
+    enf.features.dualSrcBlend = VK_TRUE;
+  }
 
   // Two queues where the family has them: the second is the 3D raster's
   // own. The present path's jobs wait on the panel (a dma-buf still being
@@ -343,16 +446,23 @@ std::unique_ptr<Device> Device::create(std::string* why) {
   di.enabledExtensionCount = static_cast<u32>(want.size());
   di.ppEnabledExtensionNames = want.empty() ? nullptr : want.data();
   if (self->limits_.int64_atomics || self->limits_.ordered_attachments || self->limits_.msaa4 ||
-      self->limits_.fragment_stores || self->limits_.dual_src)
+      self->limits_.fragment_stores || self->limits_.dual_src) {
     di.pNext = &enf;
+  }
   if (d.api.vkCreateDevice(d.phys, &di, nullptr, &d.dev) != VK_SUCCESS) {
     // A priority the process may not take (VK_ERROR_NOT_PERMITTED) or a driver quirk: once more without it.
-    if (!qi.pNext) return set("vkCreateDevice failed");
+    if (!qi.pNext) {
+      return set("vkCreateDevice failed");
+    }
     qi.pNext = nullptr;
     want.pop_back();
     di.enabledExtensionCount = static_cast<u32>(want.size());
-    if (d.api.vkCreateDevice(d.phys, &di, nullptr, &d.dev) != VK_SUCCESS) return set("vkCreateDevice failed");
-  } else if (qi.pNext) self->name_ += " (queue priority)";
+    if (d.api.vkCreateDevice(d.phys, &di, nullptr, &d.dev) != VK_SUCCESS) {
+      return set("vkCreateDevice failed");
+    }
+  } else if (qi.pNext) {
+    self->name_ += " (queue priority)";
+  }
   d.api.vkGetDeviceQueue(d.dev, d.qfam, 0, &d.queue);
   if (nqueues > 1) {
     d.api.vkGetDeviceQueue(d.dev, d.qfam, 1, &d.queue2);
@@ -360,9 +470,15 @@ std::unique_ptr<Device> Device::create(std::string* why) {
   }
 
   u32 dummy = 0;
-  if (!d.find_mem(~0u, Access::CpuRead, &dummy, &d.device_local)) return set("no HOST_CACHED memory type");
-  if (!d.device_local) self->name_ += " (host memory, not device-local: a development fallback)";
-  if (!self->limits_.int64_atomics) self->name_ += " (no 64-bit atomics: the visibility pass is off)";
+  if (!d.find_mem(~0u, Access::CpuRead, &dummy, &d.device_local)) {
+    return set("no HOST_CACHED memory type");
+  }
+  if (!d.device_local) {
+    self->name_ += " (host memory, not device-local: a development fallback)";
+  }
+  if (!self->limits_.int64_atomics) {
+    self->name_ += " (no 64-bit atomics: the visibility pass is off)";
+  }
 
   d.internal.api = &d.api;
   d.internal.inst = d.inst;
@@ -385,7 +501,9 @@ Buffer Device::alloc(size_t size, Access access) {
              VK_BUFFER_USAGE_UNIFORM_TEXEL_BUFFER_BIT; // texel buffer: triangle path fetches through it
   bi.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
   VkBuffer buf = VK_NULL_HANDLE;
-  if (d.api.vkCreateBuffer(d.dev, &bi, nullptr, &buf) != VK_SUCCESS) return out;
+  if (d.api.vkCreateBuffer(d.dev, &bi, nullptr, &buf) != VK_SUCCESS) {
+    return out;
+  }
 
   VkMemoryRequirements mr{};
   d.api.vkGetBufferMemoryRequirements(d.dev, buf, &mr);
@@ -424,7 +542,9 @@ Buffer Device::alloc(size_t size, Access access) {
 }
 
 void Device::free(Buffer& b) {
-  if (!b) return;
+  if (!b) {
+    return;
+  }
   Impl& d = *d_;
   d.api.vkDestroyBuffer(d.dev, reinterpret_cast<VkBuffer>(b.handle), nullptr);
   d.api.vkFreeMemory(d.dev, reinterpret_cast<VkDeviceMemory>(b.memory), nullptr);
@@ -432,7 +552,9 @@ void Device::free(Buffer& b) {
 }
 
 void Device::invalidate(const Buffer& b, size_t offset, size_t size) {
-  if (!b) return;
+  if (!b) {
+    return;
+  }
   Impl& d = *d_;
   VkMappedMemoryRange mr{};
   mr.sType = VK_STRUCTURE_TYPE_MAPPED_MEMORY_RANGE;
@@ -440,7 +562,9 @@ void Device::invalidate(const Buffer& b, size_t offset, size_t size) {
   const VkDeviceSize atom = d.internal.non_coherent_atom;
   VkDeviceSize off = offset / atom * atom;
   VkDeviceSize len = size ? ((offset + size + atom - 1) / atom * atom) - off : VK_WHOLE_SIZE;
-  if (len != VK_WHOLE_SIZE && off + len > b.size) len = VK_WHOLE_SIZE;
+  if (len != VK_WHOLE_SIZE && off + len > b.size) {
+    len = VK_WHOLE_SIZE;
+  }
   mr.offset = off;
   mr.size = len;
   d.api.vkInvalidateMappedMemoryRanges(d.dev, 1, &mr);
@@ -449,8 +573,12 @@ void Device::invalidate(const Buffer& b, size_t offset, size_t size) {
 Buffer Device::import_host(void* ptr, size_t size) {
   Impl& d = *d_;
   Buffer out;
-  if (!d.has_host_import || !ptr) return out;
-  if (reinterpret_cast<uintptr_t>(ptr) % host_align_) return out; // caller must align
+  if (!d.has_host_import || !ptr) {
+    return out;
+  }
+  if (reinterpret_cast<uintptr_t>(ptr) % host_align_) {
+    return out; // caller must align
+  }
 
   VkImportMemoryHostPointerInfoEXT ip{};
   ip.sType = VK_STRUCTURE_TYPE_IMPORT_MEMORY_HOST_POINTER_INFO_EXT;
@@ -466,7 +594,9 @@ Buffer Device::import_host(void* ptr, size_t size) {
   bi.size = size;
   bi.usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
   VkBuffer buf = VK_NULL_HANDLE;
-  if (d.api.vkCreateBuffer(d.dev, &bi, nullptr, &buf) != VK_SUCCESS) return out;
+  if (d.api.vkCreateBuffer(d.dev, &bi, nullptr, &buf) != VK_SUCCESS) {
+    return out;
+  }
 
   VkMemoryRequirements mr{};
   d.api.vkGetBufferMemoryRequirements(d.dev, buf, &mr);
@@ -475,8 +605,9 @@ Buffer Device::import_host(void* ptr, size_t size) {
     VkMemoryHostPointerPropertiesEXT hp{};
     hp.sType = VK_STRUCTURE_TYPE_MEMORY_HOST_POINTER_PROPERTIES_EXT;
     if (d.api.vkGetMemoryHostPointerPropertiesEXT(d.dev, VK_EXTERNAL_MEMORY_HANDLE_TYPE_HOST_ALLOCATION_BIT_EXT, ptr,
-                                                  &hp) == VK_SUCCESS)
+                                                  &hp) == VK_SUCCESS) {
       bits &= hp.memoryTypeBits;
+    }
   }
   u32 type = 0;
   if (!d.find_mem(bits, Access::CpuRead, &type)) {
@@ -507,12 +638,16 @@ Buffer Device::import_host(void* ptr, size_t size) {
 }
 
 void Device::flush(const Buffer& b, size_t offset, size_t size) {
-  if (!b) return;
+  if (!b) {
+    return;
+  }
   Impl& d = *d_;
   const VkDeviceSize atom = d.internal.non_coherent_atom;
   VkDeviceSize off = offset / atom * atom;
   VkDeviceSize len = size ? ((offset + size + atom - 1) / atom * atom) - off : VK_WHOLE_SIZE;
-  if (len != VK_WHOLE_SIZE && off + len > b.size) len = VK_WHOLE_SIZE;
+  if (len != VK_WHOLE_SIZE && off + len > b.size) {
+    len = VK_WHOLE_SIZE;
+  }
   VkMappedMemoryRange mr{};
   mr.sType = VK_STRUCTURE_TYPE_MAPPED_MEMORY_RANGE;
   mr.memory = reinterpret_cast<VkDeviceMemory>(b.memory);
@@ -521,7 +656,9 @@ void Device::flush(const Buffer& b, size_t offset, size_t size) {
   d.api.vkFlushMappedMemoryRanges(d.dev, 1, &mr);
 }
 
-const DeviceInternal* Device::internal() const { return &d_->internal; }
+const DeviceInternal* Device::internal() const {
+  return &d_->internal;
+}
 
 #endif // DS_VK_AVAILABLE
 

@@ -23,9 +23,13 @@ namespace ds {
 
 static std::vector<u8> slurp(const std::string& path) {
   std::ifstream f(path, std::ios::binary | std::ios::ate);
-  if (!f) return {};
+  if (!f) {
+    return {};
+  }
   const auto size = f.tellg();
-  if (size <= 0) return {};
+  if (size <= 0) {
+    return {};
+  }
   std::vector<u8> v(static_cast<size_t>(size));
   f.seekg(0);
   f.read(reinterpret_cast<char*>(v.data()), size);
@@ -44,7 +48,9 @@ NDS::NDS()
 
 // gpu3d is declared after gpu and so destroyed first: the 2D side's worker and
 // a late capture in flight read its renderer, and are stopped before that.
-NDS::~NDS() { gpu.stop_jobs(); }
+NDS::~NDS() {
+  gpu.stop_jobs();
+}
 
 void NDS::reset() {
   cheats.forget_writes(); // the journal's originals belong to the pre-reset machine
@@ -58,8 +64,12 @@ void NDS::reset() {
   dma.set_clock9_shift(dsi ? 2 : 1);
   ndma.reset();
   ndma.set_clock9_shift(dsi ? 2 : 1);
-  if (cart) cart->reset();
-  if (slot2) slot2->reset();
+  if (cart) {
+    cart->reset();
+  }
+  if (slot2) {
+    slot2->reset();
+  }
   arm9->reset(Cpu::ARM9, this);
   arm7->reset(Cpu::ARM7, this);
   // ARM9 vectors high (CP15 V set), ITCM enabled (32 KB at 0), DTCM off until the BIOS programs it.
@@ -83,12 +93,15 @@ void NDS::reset() {
 // ADC reading is exactly the screen pixel << 4, and fixes their checksums,
 // so the frontend can report plain pixel coordinates.
 void NDS::normalise_touch_calibration() {
-  if (firmware.size() < 0x20000)
+  if (firmware.size() < 0x20000) {
     return; // a DS image is 256 KB, the DSi's 128 KB; the pointer at 0x20 places the settings in either
+  }
   const u32 base = static_cast<u32>(firmware[0x20] | (firmware[0x21] << 8)) << 3;
   for (u32 blk = 0; blk < 2; ++blk) {
     const u32 off = base + blk * 0x100;
-    if (off + 0x74 > firmware.size()) continue;
+    if (off + 0x74 > firmware.size()) {
+      continue;
+    }
     u8* u = firmware.data() + off;
     auto w16 = [](u8* p, u16 v) {
       p[0] = static_cast<u8>(v);
@@ -110,13 +123,19 @@ void NDS::normalise_touch_calibration() {
 // set, which runs DSperate's loader-cart stub instead of showing the menu.
 // Mask it in memory only: the player's persisted setting stays untouched.
 void NDS::normalise_boot_mode() {
-  if (firmware.size() < 0x20000) return;
+  if (firmware.size() < 0x20000) {
+    return;
+  }
   const u32 base = static_cast<u32>(firmware[0x20] | (firmware[0x21] << 8)) << 3;
   for (u32 blk = 0; blk < 2; ++blk) {
     const u32 off = base + blk * 0x100;
-    if (off + 0x74 > firmware.size()) continue;
+    if (off + 0x74 > firmware.size()) {
+      continue;
+    }
     u8* u = firmware.data() + off;
-    auto r16 = [](const u8* p) { return static_cast<u16>(p[0] | (p[1] << 8)); };
+    auto r16 = [](const u8* p) {
+      return static_cast<u16>(p[0] | (p[1] << 8));
+    };
     auto w16 = [](u8* p, u16 v) {
       p[0] = static_cast<u8>(v);
       p[1] = static_cast<u8>(v >> 8);
@@ -129,43 +148,66 @@ void NDS::normalise_boot_mode() {
 bool NDS::load_bios(const std::string& p9, const std::string& p7, const std::string& pfw,
                     const bios::UserSettings& user, std::string* err) {
   auto fail = [&](const std::string& m) {
-    if (err) *err = m;
+    if (err) {
+      *err = m;
+    }
     return false;
   };
-  auto exists = [](const std::string& p) { return !p.empty() && std::ifstream(p).good(); };
+  auto exists = [](const std::string& p) {
+    return !p.empty() && std::ifstream(p).good();
+  };
   std::vector<u8> b9, b7, fw;
   const bool have9 = exists(p9), have7 = exists(p7);
-  if (have9 != have7) return fail(std::string(have9 ? p7 : p9) + ": the other BIOS half is present; both or neither");
+  if (have9 != have7) {
+    return fail(std::string(have9 ? p7 : p9) + ": the other BIOS half is present; both or neither");
+  }
   if (have9) {
     b9 = slurp(p9);
-    if (b9.size() != mem::Bus::BIOS9_SIZE) return fail(p9 + ": not a 4 KB ARM9 BIOS");
+    if (b9.size() != mem::Bus::BIOS9_SIZE) {
+      return fail(p9 + ": not a 4 KB ARM9 BIOS");
+    }
   }
   if (have7) {
     b7 = slurp(p7);
-    if (b7.size() != mem::Bus::BIOS7_SIZE) return fail(p7 + ": not a 16 KB ARM7 BIOS");
+    if (b7.size() != mem::Bus::BIOS7_SIZE) {
+      return fail(p7 + ": not a 16 KB ARM7 BIOS");
+    }
   }
   if (exists(pfw)) {
     fw = slurp(pfw);
     // Only the real image sizes: 128 KB (DSi), 256 KB (DS) or 512 KB (DS Lite,
     // iQue). Anything else is a mis-saved download; booting on it gives the
     // game a user-settings block it rejects (touch calibration collapses to 0,0).
-    if (fw.size() != 0x20000 && fw.size() != 0x40000 && fw.size() != 0x80000)
+    if (fw.size() != 0x20000 && fw.size() != 0x40000 && fw.size() != 0x80000) {
       return fail(pfw + ": " + std::to_string(fw.size()) + " bytes is not a firmware dump (128, 256 or 512 KB)");
+    }
   }
   std::memset(bus.bios9.get(), 0, mem::Bus::BIOS9_SIZE);
   std::memset(bus.bios7.get(), 0, mem::Bus::BIOS7_SIZE);
-  if (b9.empty()) std::memcpy(bus.bios9.get(), bios::kFreeBios9, bios::kFreeBios9_len);
-  else std::memcpy(bus.bios9.get(), b9.data(), b9.size());
-  if (b7.empty()) std::memcpy(bus.bios7.get(), bios::kFreeBios7, bios::kFreeBios7_len);
-  else std::memcpy(bus.bios7.get(), b7.data(), b7.size());
+  if (b9.empty()) {
+    std::memcpy(bus.bios9.get(), bios::kFreeBios9, bios::kFreeBios9_len);
+  } else {
+    std::memcpy(bus.bios9.get(), b9.data(), b9.size());
+  }
+  if (b7.empty()) {
+    std::memcpy(bus.bios7.get(), bios::kFreeBios7, bios::kFreeBios7_len);
+  } else {
+    std::memcpy(bus.bios7.get(), b7.data(), b7.size());
+  }
   bios_native = !b9.empty() && !b7.empty();
   bios_id = 1469598103934665603ull; // hashed over the regions as seen, covering FreeBIOS substitution
-  for (u32 i = 0; i < mem::Bus::BIOS9_SIZE; ++i) bios_id = (bios_id ^ bus.bios9.get()[i]) * 1099511628211ull;
-  for (u32 i = 0; i < mem::Bus::BIOS7_SIZE; ++i) bios_id = (bios_id ^ bus.bios7.get()[i]) * 1099511628211ull;
+  for (u32 i = 0; i < mem::Bus::BIOS9_SIZE; ++i) {
+    bios_id = (bios_id ^ bus.bios9.get()[i]) * 1099511628211ull;
+  }
+  for (u32 i = 0; i < mem::Bus::BIOS7_SIZE; ++i) {
+    bios_id = (bios_id ^ bus.bios7.get()[i]) * 1099511628211ull;
+  }
   firmware_synthetic = fw.empty();
   firmware = firmware_synthetic ? bios::generate_firmware(user) : std::move(fw);
   firmware_id = 1469598103934665603ull;
-  for (u8 b : firmware) firmware_id = (firmware_id ^ b) * 1099511628211ull;
+  for (u8 b : firmware) {
+    firmware_id = (firmware_id ^ b) * 1099511628211ull;
+  }
   fw_page_dirty.assign((firmware.size() + FW_PAGE - 1) / FW_PAGE, 0);
   fw_dirty_pages = 0;
   normalise_touch_calibration();
@@ -178,7 +220,11 @@ bool NDS::load_bios(const std::string& p9, const std::string& p7, const std::str
 // at 0x20 of the header, in 8-byte units. Zero when the image has none.
 namespace {
 constexpr u32 kUserBlockSize = 0x100;
-u16 rd16(const u8* p) { return static_cast<u16>(p[0] | (p[1] << 8)); }
+
+u16 rd16(const u8* p) {
+  return static_cast<u16>(p[0] | (p[1] << 8));
+}
+
 void wr16(u8* p, u16 v) {
   p[0] = static_cast<u8>(v);
   p[1] = static_cast<u8>(v >> 8);
@@ -187,7 +233,9 @@ void wr16(u8* p, u16 v) {
 // Which copy is live: the greater update counter, in the console's 0..0x7F ring (0 beats 0x7F).
 int live_user_block(const u8* base) {
   const u16 a = rd16(base + 0x70) & 0x7F, b = rd16(base + kUserBlockSize + 0x70) & 0x7F;
-  if (a == b) return 0;
+  if (a == b) {
+    return 0;
+  }
   return ((b - a) & 0x7F) < 0x40 ? 1 : 0;
 }
 
@@ -197,15 +245,21 @@ std::string read_fw_string(const u8* p, u32 len_units, u32 max_units) {
 } // namespace
 
 u32 NDS::user_settings_offset() const {
-  if (firmware.size() < 0x200) return 0;
+  if (firmware.size() < 0x200) {
+    return 0;
+  }
   const u32 base = static_cast<u32>(rd16(firmware.data() + 0x20)) << 3;
-  if (base == 0 || base + 2 * kUserBlockSize > firmware.size()) return 0;
+  if (base == 0 || base + 2 * kUserBlockSize > firmware.size()) {
+    return 0;
+  }
   return base;
 }
 
 bool NDS::read_user_settings(bios::UserSettings& out) const {
   const u32 base = user_settings_offset();
-  if (!base) return false;
+  if (!base) {
+    return false;
+  }
   const u8* u = firmware.data() + base + static_cast<u32>(live_user_block(firmware.data() + base)) * kUserBlockSize;
   out.favourite_colour = u[0x02] & 15;
   out.birthday_month = (u[0x03] >= 1 && u[0x03] <= 12) ? u[0x03] : 1;
@@ -218,7 +272,9 @@ bool NDS::read_user_settings(bios::UserSettings& out) const {
 
 bool NDS::write_user_settings(UserField field, const bios::UserSettings& in) {
   const u32 base = user_settings_offset();
-  if (!base) return false;
+  if (!base) {
+    return false;
+  }
   const u16 counter =
       static_cast<u16>((rd16(firmware.data() + base +
                              static_cast<u32>(live_user_block(firmware.data() + base)) * kUserBlockSize + 0x70) +
@@ -236,22 +292,30 @@ bool NDS::write_user_settings(UserField field, const bios::UserSettings& in) {
       u8* dst = u + (nick ? 0x06 : 0x1C);
       const auto units = bios::user_text(v, max);
       const u32 n = static_cast<u32>(units.size());
-      for (u32 i = 0; i < max; ++i) wr16(dst + 2 * i, i < n ? units[i] : 0);
+      for (u32 i = 0; i < max; ++i) {
+        wr16(dst + 2 * i, i < n ? units[i] : 0);
+      }
       wr16(u + (nick ? 0x1A : 0x50), static_cast<u16>(n));
       break;
     }
-    case UserField::Colour: u[0x02] = static_cast<u8>(in.favourite_colour & 15); break;
+    case UserField::Colour:
+      u[0x02] = static_cast<u8>(in.favourite_colour & 15);
+      break;
     case UserField::BirthdayMonth:
       u[0x03] = (in.birthday_month >= 1 && in.birthday_month <= 12) ? in.birthday_month : 1;
       break;
-    case UserField::BirthdayDay: u[0x04] = (in.birthday_day >= 1 && in.birthday_day <= 31) ? in.birthday_day : 1; break;
+    case UserField::BirthdayDay:
+      u[0x04] = (in.birthday_day >= 1 && in.birthday_day <= 31) ? in.birthday_day : 1;
+      break;
     case UserField::Language:
       wr16(u + 0x64, static_cast<u16>((rd16(u + 0x64) & ~7) | (in.language & 7)));
       break; // backlight bits share this halfword
     }
     wr16(u + 0x70, counter);
     wr16(u + 0x72, bios::crc16(u, 0x70, 0xFFFF));
-    for (u32 off = 0; off < kUserBlockSize; off += FW_PAGE) firmware_written(base + blk * kUserBlockSize + off);
+    for (u32 off = 0; off < kUserBlockSize; off += FW_PAGE) {
+      firmware_written(base + blk * kUserBlockSize + off);
+    }
   }
   return true;
 }
@@ -262,10 +326,14 @@ bool NDS::firmware_wifi_page(u32 offset) const {
 }
 
 void NDS::firmware_written(u32 offset) {
-  if (firmware_synthetic && !firmware_wifi_page(offset)) return; // the rest is rebuilt from the config
+  if (firmware_synthetic && !firmware_wifi_page(offset)) {
+    return; // the rest is rebuilt from the config
+  }
   fw_writes++;
   const u32 page = offset / FW_PAGE;
-  if (page >= fw_page_dirty.size() || fw_page_dirty[page]) return;
+  if (page >= fw_page_dirty.size() || fw_page_dirty[page]) {
+    return;
+  }
   fw_page_dirty[page] = 1;
   fw_dirty_pages++;
 }
@@ -298,7 +366,9 @@ bool NDS::load_firmware_override(const std::string& path, std::string& err) {
   }
   // Not fatal: settings pages are the same shape in every retail firmware.
   // A generated firmware's identity follows the [user] settings; only its Wi-Fi slots are kept anyway.
-  if (!firmware_synthetic && head[1] != static_cast<u32>(firmware_id)) err = "made from a different firmware dump";
+  if (!firmware_synthetic && head[1] != static_cast<u32>(firmware_id)) {
+    err = "made from a different firmware dump";
+  }
   if (head[2] != FW_PAGE) {
     err = "unknown page size";
     return false;
@@ -318,7 +388,9 @@ bool NDS::load_firmware_override(const std::string& path, std::string& err) {
       err = "truncated";
       return false;
     }
-    if (firmware_synthetic && !firmware_wifi_page(page * FW_PAGE)) continue;
+    if (firmware_synthetic && !firmware_wifi_page(page * FW_PAGE)) {
+      continue;
+    }
     std::memcpy(firmware.data() + page * FW_PAGE, bytes.data(), FW_PAGE);
     firmware_written(page * FW_PAGE);
   }
@@ -330,7 +402,9 @@ bool NDS::load_firmware_override(const std::string& path, std::string& err) {
 }
 
 bool NDS::save_firmware_override(const std::string& path, std::string& err) {
-  if (!fw_dirty_pages) return true;
+  if (!fw_dirty_pages) {
+    return true;
+  }
   const std::string tmp = path + ".tmp";
   {
     std::ofstream f(tmp, std::ios::binary | std::ios::trunc);
@@ -342,7 +416,9 @@ bool NDS::save_firmware_override(const std::string& path, std::string& err) {
     f.write(kFwOvrMagic, 8);
     f.write(reinterpret_cast<const char*>(head), sizeof head);
     for (u32 page = 0; page < fw_page_dirty.size(); ++page) {
-      if (!fw_page_dirty[page]) continue;
+      if (!fw_page_dirty[page]) {
+        continue;
+      }
       f.write(reinterpret_cast<const char*>(&page), 4);
       f.write(reinterpret_cast<const char*>(firmware.data() + page * FW_PAGE), FW_PAGE);
     }
@@ -366,7 +442,9 @@ u64 rom_identity(const cart::RomSource& rom) {
   u8 head[0x160];
   rom.read(0, head, sizeof head);
   u64 h = 1469598103934665603ull;
-  for (size_t i = 0; i < sizeof head && i < rom.size(); ++i) h = (h ^ head[i]) * 1099511628211ull;
+  for (size_t i = 0; i < sizeof head && i < rom.size(); ++i) {
+    h = (h ^ head[i]) * 1099511628211ull;
+  }
   return h ^ rom.size();
 }
 } // namespace
@@ -401,10 +479,14 @@ bool NDS::load_rom(const std::string& path) {
   } else {
     src = cart::RomSource::map_file(path, err);
   }
-  if (src) return load_rom_source(std::move(src));
+  if (src) {
+    return load_rom_source(std::move(src));
+  }
   std::fprintf(stderr, "rom: %s: %s\n", path.c_str(), err.c_str());
   rom_error = err;
-  if (err.compare(0, 6, "mmap: ") != 0) return false;
+  if (err.compare(0, 6, "mmap: ") != 0) {
+    return false;
+  }
   // A filesystem that can't map: read (and unzip) the whole ROM into memory.
   std::fprintf(stderr, "rom: loading into memory instead\n");
   std::vector<u8> image = slurp(path);
@@ -441,7 +523,9 @@ bool NDS::load_rom_source(std::unique_ptr<cart::RomSource> src) {
 // Mirrors what the firmware leaves behind when it launches a card (values
 // per GBATEK "DS Firmware Boot").
 void NDS::set_wifi_mac_suffix(u32 suffix) {
-  if (firmware.size() < 0x200) return;
+  if (firmware.size() < 0x200) {
+    return;
+  }
   firmware[0x39] = static_cast<u8>(suffix >> 16);
   firmware[0x3A] = static_cast<u8>(suffix >> 8);
   firmware[0x3B] = static_cast<u8>(suffix);
@@ -454,28 +538,43 @@ void NDS::set_wifi_mac_suffix(u32 suffix) {
 }
 
 void NDS::setup_direct_boot() {
-  if (dsi && dsi_nand_boot && boot_dsi_nand()) return; // NAND boot replaces direct boot outright; needs no cart
-  if (!cart) return;
+  if (dsi && dsi_nand_boot && boot_dsi_nand()) {
+    return; // NAND boot replaces direct boot outright; needs no cart
+  }
+  if (!cart) {
+    return;
+  }
   if (dsi) {
     setup_direct_boot_dsi();
     return;
   }
   const cart::Header& h = cart->header();
-  auto w32 = [&](u32 a, u32 v) { bus.dma_write32(Cpu::ARM9, a, v); };
-  auto w16 = [&](u32 a, u16 v) { bus.dma_write16(Cpu::ARM9, a, v); };
+  auto w32 = [&](u32 a, u32 v) {
+    bus.dma_write32(Cpu::ARM9, a, v);
+  };
+  auto w16 = [&](u32 a, u16 v) {
+    bus.dma_write16(Cpu::ARM9, a, v);
+  };
   auto rd32 = [&](const u8* p) {
     u32 v;
     std::memcpy(&v, p, 4);
     return v;
   };
-  auto rom32 = [&](u32 off) { return cart->rom_read32_at(off); };
+  auto rom32 = [&](u32 off) {
+    return cart->rom_read32_at(off);
+  };
 
   io.wramcnt = 3;
   bus.update_wram();
   // FreeBIOS leaves the Nintendo logo area blank; games compare it against the header for DS-GBA comms.
-  if (!bios_native)
-    for (u32 i = 0; i < 0x9C; ++i) bus.bios9.get()[0x20 + i] = cart->header().nintendo_logo[i];
-  for (u32 i = 0; i < 0x170; i += 4) w32(0x027FFE00 + i, rom32(i));
+  if (!bios_native) {
+    for (u32 i = 0; i < 0x9C; ++i) {
+      bus.bios9.get()[0x20 + i] = cart->header().nintendo_logo[i];
+    }
+  }
+  for (u32 i = 0; i < 0x170; i += 4) {
+    w32(0x027FFE00 + i, rom32(i));
+  }
   const u32 id = cart->chip_id();
   w32(0x027FF800, id);
   w32(0x027FF804, id);
@@ -494,13 +593,17 @@ void NDS::setup_direct_boot() {
   if (h.arm9_rom_offset >= 0x4000 && h.arm9_rom_offset < 0x8000) {
     u8 secure[0x800];
     cart->decrypt_secure_area(secure);
-    for (u32 i = 0; i < 0x800; i += 4) w32(h.arm9_ram_address + i, rd32(secure + i));
+    for (u32 i = 0; i < 0x800; i += 4) {
+      w32(h.arm9_ram_address + i, rd32(secure + i));
+    }
     arm9_start = 0x800;
   }
-  for (u32 i = arm9_start; i < cart->boot_size(h.arm9_size); i += 4)
+  for (u32 i = arm9_start; i < cart->boot_size(h.arm9_size); i += 4) {
     w32(h.arm9_ram_address + i, rom32(h.arm9_rom_offset + i));
-  for (u32 i = 0; i < cart->boot_size(h.arm7_size); i += 4)
+  }
+  for (u32 i = 0; i < cart->boot_size(h.arm7_size); i += 4) {
     bus.dma_write32(Cpu::ARM7, h.arm7_ram_address + i, rom32(h.arm7_rom_offset + i));
+  }
 
   // Firmware user settings, as the firmware copies them. The 0x20 pointer
   // holds in the 128 KB DSi image too (normalise_touch_calibration's bound).
@@ -518,16 +621,26 @@ void NDS::setup_direct_boot() {
       return off + 0x74 <= firmware.size() && bios::crc16(&firmware[off], 0x70, 0xFFFF) ==
                                                   static_cast<u16>(firmware[off + 0x72] | (firmware[off + 0x73] << 8));
     };
-    auto counter = [&](u32 off) { return static_cast<u32>(firmware[off + 0x70] | (firmware[off + 0x71] << 8)) & 0x7F; };
+    auto counter = [&](u32 off) {
+      return static_cast<u32>(firmware[off + 0x70] | (firmware[off + 0x71] << 8)) & 0x7F;
+    };
     const bool g0 = good(u0), g1 = good(u1);
     u32 sel = u0;
-    if (g1 && (!g0 || ((counter(u1) - counter(u0)) & 0x7F) == 1)) sel = u1;
-    if (sel + 0x70 > firmware.size()) sel = 0; // a pointer past the image: nothing sensible to copy, but stay inside it
-    for (u32 i = 0; i < 0x70; i += 4) w32(0x027FFC80 + i, rd32(firmware.data() + sel + i));
+    if (g1 && (!g0 || ((counter(u1) - counter(u0)) & 0x7F) == 1)) {
+      sel = u1;
+    }
+    if (sel + 0x70 > firmware.size()) {
+      sel = 0; // a pointer past the image: nothing sensible to copy, but stay inside it
+    }
+    for (u32 i = 0; i < 0x70; i += 4) {
+      w32(0x027FFC80 + i, rd32(firmware.data() + sel + i));
+    }
   }
 
   // CP15 state the firmware leaves: PU on, caches on, TCM placed.
-  auto cp = [&](u32 crn, u32 crm, u32 opc2, u32 v) { cp15_write(*arm9, 0, crn, crm, opc2, v); };
+  auto cp = [&](u32 crn, u32 crm, u32 opc2, u32 v) {
+    cp15_write(*arm9, 0, crn, crm, opc2, v);
+  };
   cp(2, 0, 0, 0x00000042);
   cp(2, 0, 1, 0x00000042);
   cp(3, 0, 0, 0x00000002);
@@ -589,38 +702,55 @@ void NDS::run_frame() {
   }
   if (frame_in_slices) {
     sched.run_until_frame();
-    if (io.sleeping) gpu.quiesce();
+    if (io.sleeping) {
+      gpu.quiesce();
+    }
     frame_in_slices = false;
     ++frame_count;
     return;
   } // finish a sliced frame
-  if (!gpu.frame_begun())
+  if (!gpu.frame_begun()) {
     gpu.begin_frame(); // first frame after reset/direct boot starts at line 0 without a line-0 event
+  }
   frame_ready = false;
-  sched.run_until_frame();        // one entry into the slice loop per frame, not per event
-  if (io.sleeping) gpu.quiesce(); // STOP can return before the line-0 worker join
+  sched.run_until_frame(); // one entry into the slice loop per frame, not per event
+  if (io.sleeping) {
+    gpu.quiesce(); // STOP can return before the line-0 worker join
+  }
   ++frame_count;
-  if (bus.arena_) bus.fastmem_flush();
+  if (bus.arena_) {
+    bus.fastmem_flush();
+  }
 }
 
 bool NDS::run_frame_slice(u64 cycles) {
   if (io.sleeping) {
-    if (!io.run_sleep(cycles)) return false;
+    if (!io.run_sleep(cycles)) {
+      return false;
+    }
     frame_in_slices = false;
     ++frame_count;
     return true;
   }
   if (!frame_in_slices) {
-    if (!gpu.frame_begun()) gpu.begin_frame();
+    if (!gpu.frame_begun()) {
+      gpu.begin_frame();
+    }
     frame_ready = false;
     frame_in_slices = true;
   }
   sched.run_until_or_frame(sched.now() + cycles);
-  if (!frame_ready && !io.sleeping) return false;
-  if (io.sleeping) gpu.quiesce();
+  if (!frame_ready && !io.sleeping) {
+    return false;
+  }
+  if (io.sleeping) {
+    gpu.quiesce();
+  }
   frame_in_slices = false;
   ++frame_count;
-  if (bus.arena_) bus.fastmem_flush();
+  if (bus.arena_) {
+    bus.fastmem_flush();
+  }
   return true;
 }
 
@@ -629,7 +759,10 @@ bool NDS::run_frame_slice(u64 cycles) {
 namespace {
 constexpr u32 THUMB_W = 128, THUMB_H = 96;
 
-template <class S, class T> void sync_vec(S& s, std::vector<T>& v) { s.vec(v); }
+template <class S, class T> void sync_vec(S& s, std::vector<T>& v) {
+  s.vec(v);
+}
+
 template <class S> void sync_strings(S& s, std::vector<std::string>& v) {
   u32 n = static_cast<u32>(v.size());
   s.put(n);
@@ -651,7 +784,9 @@ template <class S> void sync_strings(S& s, std::vector<std::string>& v) {
       }
       str.resize(len);
     }
-    if (len) s.blob(str.data(), len);
+    if (len) {
+      s.blob(str.data(), len);
+    }
   }
 }
 
@@ -690,8 +825,9 @@ template <class S> void sync_sd(S& s, io::SdCard::StateSnapshot& c) {
       const size_t n = c.known_key.size(), e = c.ext_start.size();
       if (c.known_host.size() != n || c.known_dir.size() != n || c.known_size.size() != n ||
           c.known_mtime.size() != n || c.known_mtime_ns.size() != n || c.ext_len.size() != e ||
-          c.ext_file_off.size() != e || c.ext_file.size() != e || c.data.size() != c.sectors.size() * 512)
+          c.ext_file_off.size() != e || c.ext_file.size() != e || c.data.size() != c.sectors.size() * 512) {
         s.fail("SD card record");
+      }
     }
   }
   s.end();
@@ -734,11 +870,12 @@ bool NDS::save_state(state::Writer& w, std::string& err) {
   w.put(THUMB_W);
   w.put(THUMB_H);
   const u32* fb = gpu.framebuffer(0);
-  for (u32 y = 0; y < THUMB_H; ++y)
+  for (u32 y = 0; y < THUMB_H; ++y) {
     for (u32 x = 0; x < THUMB_W; ++x) {
       const u32 p = fb[(y * 2) * SCREEN_W + x * 2];
       w.put(static_cast<u16>(((p >> 8) & 0xF800) | ((p >> 5) & 0x07E0) | ((p >> 3) & 0x001F)));
     }
+  }
   w.put(u32{dsi ? 1u : 0u}); // appended (FORMAT_VERSION 3); a version-2 state reads 0, a DS
   w.end();
   if (dsi) {
@@ -757,7 +894,9 @@ bool NDS::save_state(state::Writer& w, std::string& err) {
   spu.sync_state(w);
   gpu3d.sync_state(w);
   gpu.sync_state(w);
-  if (cart) cart->sync_state(w); // a firmware boot has no card to snapshot
+  if (cart) {
+    cart->sync_state(w); // a firmware boot has no card to snapshot
+  }
   if (dsi) {
     w.begin("DSIH");
     w.fields(dsi_loader_launched, exit_requested, dsi_soft_reset_pending, dsi_dsp_started);
@@ -792,8 +931,12 @@ bool NDS::load_state(state::Reader& r, std::string& err) {
   const bool dirty = cart && cart->sram_dirty(), from = cart && cart->sram_from_state();
   slot2::GameCart* const g = gba_cart();
   const bool g_dirty = g && g->save_dirty(), g_from = g && g->save_from_state();
-  if (load_state_into(r, err, &undo, began)) return true;
-  if (!began) return false;
+  if (load_state_into(r, err, &undo, began)) {
+    return true;
+  }
+  if (!began) {
+    return false;
+  }
   if (undo.data().empty()) {
     err += " (the machine is left half loaded: reset it)";
     return false;
@@ -805,8 +948,12 @@ bool NDS::load_state(state::Reader& r, std::string& err) {
     err += " (and the machine could not be put back: " + why + "; reset it)";
     return false;
   }
-  if (cart) cart->set_sram_flags(dirty, from);
-  if (g && g == gba_cart()) g->set_save_flags(g_dirty, g_from);
+  if (cart) {
+    cart->set_sram_flags(dirty, from);
+  }
+  if (g && g == gba_cart()) {
+    g->set_save_flags(g_dirty, g_from);
+  }
   return false;
 }
 
@@ -866,10 +1013,11 @@ bool NDS::load_state_into(state::Reader& r, std::string& err, state::Writer* und
     return false;
   }
   // Unlike a BIOS mismatch, a firmware mismatch doesn't wedge the machine, so it's reported, not refused.
-  if (fw != firmware_id)
+  if (fw != firmware_id) {
     std::fprintf(
         stderr,
         "state: made with a different firmware; the console identity a game stored in its save may not match\n");
+  }
 
   // DSi storage, checked before anything is overwritten: a NAND state only
   // makes sense on the NAND it was made on; the SD card is taken when its
@@ -895,8 +1043,11 @@ bool NDS::load_state_into(state::Reader& r, std::string& err, state::Writer* und
     }
     std::string why;
     with_card = card.present && dsi_sd.state_matches(card, &why);
-    if (card.present && !with_card) sd_card_note = "the SD card was left out: " + why;
-    else if (!card.present && dsi_sd.valid()) sd_card_note = "the SD card was left out: the state was made without one";
+    if (card.present && !with_card) {
+      sd_card_note = "the SD card was left out: " + why;
+    } else if (!card.present && dsi_sd.valid()) {
+      sd_card_note = "the SD card was left out: the state was made without one";
+    }
     if (!sd_card_note.empty()) {
       std::fprintf(stderr,
                    "\n"
@@ -911,10 +1062,14 @@ bool NDS::load_state_into(state::Reader& r, std::string& err, state::Writer* und
   // From here the machine is being overwritten: a failure is undone by the caller.
   if (undo) {
     std::string e;
-    if (!save_state(*undo, e)) undo->data().clear();
+    if (!save_state(*undo, e)) {
+      undo->data().clear();
+    }
   }
   began = true;
-  if (dsi) io.sd.attach_sd(with_card ? &dsi_sd : nullptr);
+  if (dsi) {
+    io.sd.attach_sd(with_card ? &dsi_sd : nullptr);
+  }
   gpu.prepare_load();
   gpu3d.sync_raster();
   sched.sync_state(r);
@@ -931,7 +1086,9 @@ bool NDS::load_state_into(state::Reader& r, std::string& err, state::Writer* und
   spu.sync_state(r);
   gpu3d.sync_state(r);
   gpu.sync_state(r);
-  if (cart) cart->sync_state(r);
+  if (cart) {
+    cart->sync_state(r);
+  }
   if (dsi) {
     r.begin("DSIH");
     r.fields(dsi_loader_launched, exit_requested, dsi_soft_reset_pending, dsi_dsp_started);
@@ -944,8 +1101,9 @@ bool NDS::load_state_into(state::Reader& r, std::string& err, state::Writer* und
     u8 kind = 0;
     u64 ident = 0;
     r.fields(kind, ident);
-    if (slot2 && kind == static_cast<u8>(slot2->kind()) && ident == slot2->identity()) slot2->sync_state(r);
-    else {
+    if (slot2 && kind == static_cast<u8>(slot2->kind()) && ident == slot2->identity()) {
+      slot2->sync_state(r);
+    } else {
       const char* was =
           kind == static_cast<u8>(slot2::Kind::Game)
               ? (slot2 && slot2->kind() == slot2::Kind::Game ? "another GBA game" : "a GBA game")
@@ -956,7 +1114,9 @@ bool NDS::load_state_into(state::Reader& r, std::string& err, state::Writer* und
               : "a device";
       std::fprintf(stderr, "state: made with %s in slot 2, and %s; slot 2 starts afresh\n", was,
                    slot2 ? "something else is in it now" : "it is empty now");
-      if (slot2) slot2->reset();
+      if (slot2) {
+        slot2->reset();
+      }
     }
     r.end();
   } else if (slot2) {
@@ -967,19 +1127,27 @@ bool NDS::load_state_into(state::Reader& r, std::string& err, state::Writer* und
     r.begin("DSPC");
     io.dsp.sync_core(r);
     r.end();
-  } else if (dsi) io.dsp.core_absent_in_state();
-  if (r.peek("CHJR")) cheats.load_journal(r); // frontends' own chunks may follow
+  } else if (dsi) {
+    io.dsp.core_absent_in_state();
+  }
+  if (r.peek("CHJR")) {
+    cheats.load_journal(r); // frontends' own chunks may follow
+  }
   if (!r.ok()) {
     err = r.error();
     return false;
   }
   if (dsi) {
     dsi_nand.apply_state_delta(nand);
-    if (with_card) dsi_sd.apply_state_snapshot(card);
+    if (with_card) {
+      dsi_sd.apply_state_snapshot(card);
+    }
   }
   gpu.after_load();
 #if DSPERATE_JIT
-  if (jit::has_runtime()) jit::flush_all(); // every block was translated from the old memory
+  if (jit::has_runtime()) {
+    jit::flush_all(); // every block was translated from the old memory
+  }
 #endif
   cpu::invalidate_idle_loops();
   if (!sched.after_load()) {

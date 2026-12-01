@@ -32,22 +32,33 @@ void App::battery_refresh() {
     std::ifstream file(o.data / "logs/battery-history.tsv");
     const auto rows = read_battery_history(file);
     std::vector<BatterySitting> sittings;
-    if (summary_ready)
-        for (const auto& entry : summary.journal.entries)
+    if (summary_ready) {
+        for (const auto& entry : summary.journal.entries) {
             sittings.push_back({entry.began, entry.seconds, shelf_of(entry.game.system)});
+        }
+    }
     battery = battery_report(gauge, rows, std::move(sittings), (long long)std::time(nullptr));
     dirty = true;
 }
 
 std::string App::battery_status_line() {
     const auto& g = battery.gauge;
-    if (!g.present) return locale.text("No battery found");
-    if (g.plugged && (g.status == 'F' || g.level >= 100)) return locale.text("Fully charged");
-    if (g.plugged && g.status == 'C')
+    if (!g.present) {
+        return locale.text("No battery found");
+    }
+    if (g.plugged && (g.status == 'F' || g.level >= 100)) {
+        return locale.text("Fully charged");
+    }
+    if (g.plugged && g.status == 'C') {
         return battery.minutes > 0 ? locale.text("Full in " + playtime_span(uint64_t(battery.minutes) * 60))
                                    : locale.text("Charging");
-    if (g.plugged) return locale.text("On the charger, not charging");
-    if (battery.minutes < 0) return locale.text("On battery");
+    }
+    if (g.plugged) {
+        return locale.text("On the charger, not charging");
+    }
+    if (battery.minutes < 0) {
+        return locale.text("On battery");
+    }
     return battery.minutes >= 120
                ? locale.text("About " + std::to_string((battery.minutes + 30) / 60) + " h left")
                : locale.text("About " + std::to_string(std::max(1LL, battery.minutes)) + " min left");
@@ -62,8 +73,9 @@ void App::battery_top(SDL_Renderer* r, int y) {
     // The ring: the charge now, green on the charger or above 20 %.
     const int rx = 152, ry = y + 176, radius = 84, band = 18;
     smooth_arc(r, rx, ry, radius, band, 0, 1, theme.at("slot"));
-    if (g.present && g.level > 0)
+    if (g.present && g.level > 0) {
         smooth_arc(r, rx, ry, radius, band, 0, g.level / 100.0, battery_level_colour(g.level, g.plugged));
+    }
     {
         const std::string level = g.present && g.level >= 0 ? std::to_string(g.level) + "%" : "–";
         raw_label(r, level, rx - label_width(level, 36, false) / 2, ry - 30, 36, "ink", 140);
@@ -71,9 +83,11 @@ void App::battery_top(SDL_Renderer* r, int y) {
                                   : g.plugged && g.status == 'C' ? locale.text("Charging")
                                   : g.plugged                    ? locale.text("Plugged in")
                                                                  : locale.text("On battery");
-        if (g.plugged && g.status == 'C')
+        if (g.plugged && g.status == 'C') {
             raw_label_colour(r, state, rx - label_width(state, 14, false) / 2, ry + 12, 14, battery_green, 132);
-        else raw_label(r, state, rx - label_width(state, 14, false) / 2, ry + 12, 14, "muted", 132);
+        } else {
+            raw_label(r, state, rx - label_width(state, 14, false) / 2, ry + 12, 14, "muted", 132);
+        }
     }
     {
         const std::string line = battery_status_line();
@@ -92,7 +106,9 @@ void App::battery_top(SDL_Renderer* r, int y) {
     const int height = chart_bottom - chart_top;
     for (int g2 = 0; g2 <= 2; g2++) {
         const int gy = chart_top + height * g2 / 2;
-        for (int x = left; x < right - 40; x += 8) tint_rect(r, x, gy, 4, 1, theme.at("line"));
+        for (int x = left; x < right - 40; x += 8) {
+            tint_rect(r, x, gy, 4, 1, theme.at("line"));
+        }
         const std::string mark = std::to_string(100 - 50 * g2) + "%";
         raw_label(r, mark, right - label_width(mark, 12, false), centred_label_y(mark, 12, gy), 12, "muted", 40);
     }
@@ -143,11 +159,13 @@ void App::battery_top(SDL_Renderer* r, int y) {
 
     // Four numbers along the bottom of the card, as Playtime's.
     char sleep[24] = "–";
-    if (battery.sleep_ma >= 0 && battery.gauge.full > 0)
+    if (battery.sleep_ma >= 0 && battery.gauge.full > 0) {
         std::snprintf(sleep, sizeof sleep, "%.1f%%/h", 100.0 * battery.sleep_ma * 1000 / double(battery.gauge.full));
+    }
     char cycles[16] = "–";
-    if (battery.cycles >= 0)
+    if (battery.cycles >= 0) {
         std::snprintf(cycles, sizeof cycles, battery.cycles < 10 ? "%.1f" : "%.0f", battery.cycles);
+    }
     const std::array<std::string, 4> values = {
         battery.health >= 0 ? std::to_string(battery.health) + "%" : "–", cycles,
         g.plugged || !battery.unplugged ? "–" : playtime_span(uint64_t(battery.awake + battery.asleep)), sleep};
@@ -158,10 +176,15 @@ void App::battery_top(SDL_Renderer* r, int y) {
         round_rect(r, tx, ty, 132, 96, 12, "slot");
         round_rect(r, tx + 1, ty + 1, 130, 94, 11, "background");
         smooth_arc(r, bx, by, 8, 16, 0, 1, accent, preferences.dark ? 60 : 40);
-        if (i == 0) ui_icon(r, SettingsIcon::Battery, bx, by, 18, "accent");
-        else if (i == 1) ui_icon(r, SettingsIcon::Refresh, bx, by, 16, "accent");
-        else if (i == 2) ui_icon(r, SettingsIcon::Clock, bx, by, 16, "accent");
-        else ui_icon(r, SettingsIcon::Moon, bx, by, 16, "accent");
+        if (i == 0) {
+            ui_icon(r, SettingsIcon::Battery, bx, by, 18, "accent");
+        } else if (i == 1) {
+            ui_icon(r, SettingsIcon::Refresh, bx, by, 16, "accent");
+        } else if (i == 2) {
+            ui_icon(r, SettingsIcon::Clock, bx, by, 16, "accent");
+        } else {
+            ui_icon(r, SettingsIcon::Moon, bx, by, 16, "accent");
+        }
         raw_label(r, values[size_t(i)], tx + 14, ty + 40, 24, "ink", 110);
         const int size = label_width(captions[size_t(i)], 14) <= 112 ? 14 : 12;
         label(r, captions[size_t(i)], tx + 14, ty + (size == 14 ? 68 : 70), size, "muted", 112);
@@ -190,7 +213,9 @@ void App::battery_bottom(SDL_Renderer* r, int y) {
     {
         const int track = 552, filled = battery.health > 0 ? std::max(6, track * battery.health / 100) : 0;
         fill_round(r, 44, top + 46, track, 8, 4, theme.at("slot"));
-        if (filled) fill_round(r, 44, top + 46, filled, 8, 4, battery.health >= 80 ? battery_green : battery_orange);
+        if (filled) {
+            fill_round(r, 44, top + 46, filled, 8, 4, battery.health >= 80 ? battery_green : battery_orange);
+        }
     }
     {
         const std::string verdict = battery.seeded         ? "Measured once the battery runs low and charges full."
@@ -226,10 +251,13 @@ void App::battery_bottom(SDL_Renderer* r, int y) {
         if (used > 0) {
             const int awake = int(track * std::min(100.0, battery.awake_used) / 100),
                       asleep = int(track * std::min(100.0, battery.asleep_used) / 100);
-            if (awake > 0) fill_round(r, 44, top + 40, std::max(6, awake), 8, 4, accent);
-            if (asleep > 0)
+            if (awake > 0) {
+                fill_round(r, 44, top + 40, std::max(6, awake), 8, 4, accent);
+            }
+            if (asleep > 0) {
                 fill_round(r, 44 + awake, top + 40, std::max(6, asleep), 8, 4,
                            blend(theme.at("panel"), theme.at("muted"), 45));
+            }
         }
         auto part = [&](const char* name, long long seconds, double percent) {
             return locale.text(name) + " " + playtime_span(uint64_t(std::max(0LL, seconds))) + " · " +
@@ -246,10 +274,13 @@ void App::battery_bottom(SDL_Renderer* r, int y) {
     label(r, "Last 7 days on battery", 32, top, 14, "muted", 300);
     if (battery.game_watts > 0 || battery.menu_watts > 0) {
         std::string average;
-        if (battery.game_watts > 0) average += locale.text("Games") + " " + battery_watts(battery.game_watts);
-        if (battery.menu_watts > 0)
+        if (battery.game_watts > 0) {
+            average += locale.text("Games") + " " + battery_watts(battery.game_watts);
+        }
+        if (battery.menu_watts > 0) {
             average +=
                 (average.empty() ? "" : "  ·  ") + locale.text("Menus") + " " + battery_watts(battery.menu_watts);
+        }
         raw_label(r, average, 612 - label_width(average, 14, false), top, 14, "muted", 300);
     }
     if (battery.uses.empty()) {

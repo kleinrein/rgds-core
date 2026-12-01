@@ -17,7 +17,9 @@ using ds::sdl::Menu;
 using B = ds::io::Io::Button;
 
 namespace {
-u32 press(B b) { return 1u << b; }
+u32 press(B b) {
+  return 1u << b;
+}
 
 // Every row of the root page, in order, so the switch and the labels cannot
 // drift apart silently.
@@ -111,7 +113,9 @@ void test_root_rows_without_states() {
   // under the selection, and it must not be left pointing past the end.
   Menu m4;
   m4.set_open(true);
-  for (int i = 0; i < 5; ++i) m4.input(press(B::BTN_DOWN)); // down to QUIT
+  for (int i = 0; i < 5; ++i) {
+    m4.input(press(B::BTN_DOWN)); // down to QUIT
+  }
   m4.set_network_session(true);
   const Menu::Result r = m4.input(press(B::BTN_A));
   CHECK(r == Menu::Result::Quit || r == Menu::Result::Resume); // a real row, either way
@@ -130,22 +134,31 @@ struct FakeCheevos final : ds::sdl::CheevosHost {
   std::vector<std::pair<std::string, std::string>> sign_ins;
 
   std::string status() const override { return status_line; }
+
   std::string progress() const override { return rows.empty() ? "" : "1/2 EARNED  5/15 POINTS"; }
+
   bool signed_in() const override { return in; }
+
   bool has_set() const override { return !rows.empty(); }
+
   int row_count() const override { return static_cast<int>(rows.size()); }
+
   Row row(int i) const override { return rows.at(static_cast<size_t>(i)); }
+
   void sign_in(const std::string& u, const std::string& p) override { sign_ins.push_back({u, p}); }
+
   void sign_out() override {
     ++signed_out_calls;
     in = false;
   }
 
   std::map<int, bool> opts;
+
   bool option(Option o) const override {
     const auto it = opts.find(static_cast<int>(o));
     return it != opts.end() && it->second;
   }
+
   void set_option(Option o, bool on) override { opts[static_cast<int>(o)] = on; }
 };
 
@@ -156,7 +169,9 @@ struct FakeCheevos final : ds::sdl::CheevosHost {
 constexpr int kCheevosVisibleRow = 3;
 
 void to_row(Menu& m, int row) {
-  for (int i = 0; i < row; ++i) m.input(press(B::BTN_DOWN));
+  for (int i = 0; i < row; ++i) {
+    m.input(press(B::BTN_DOWN));
+  }
 }
 } // namespace
 
@@ -222,12 +237,14 @@ void test_fallback_glyphs() {
     std::vector<u32> a(static_cast<size_t>(W) * H, 0);
     draw_text(Canvas{a.data(), static_cast<u32>(W), W, H}, 0, top, scale, 0xFFFFFFFF, "\xE5\x8F\xA3"); // 口
     int y0 = H, y1 = -1;
-    for (int y = 0; y < H; ++y)
-      for (int x = 0; x < W; ++x)
+    for (int y = 0; y < H; ++y) {
+      for (int x = 0; x < W; ++x) {
         if (a[static_cast<size_t>(y) * W + x]) {
           y0 = std::min(y0, y);
           y1 = std::max(y1, y);
         }
+      }
+    }
     CHECK(y1 >= y0);
     const int h = y1 - y0 + 1;
     CHECK(h >= 5 * scale && h <= 8 * scale);
@@ -415,10 +432,18 @@ void test_list_scrolls_within_bounds() {
   m.input(press(B::BTN_A));    // the account page
   m.input(press(B::BTN_DOWN)); // signed in, so row 1 is VIEW ACHIEVEMENTS
   m.input(press(B::BTN_A));    // and now the list
-  for (int i = 0; i < 80; ++i) m.input(press(B::BTN_UP));
-  for (int i = 0; i < 200; ++i) m.input(press(B::BTN_DOWN));
-  for (int i = 0; i < 20; ++i) m.input(press(B::BTN_R));
-  for (int i = 0; i < 50; ++i) m.input(press(B::BTN_L));
+  for (int i = 0; i < 80; ++i) {
+    m.input(press(B::BTN_UP));
+  }
+  for (int i = 0; i < 200; ++i) {
+    m.input(press(B::BTN_DOWN));
+  }
+  for (int i = 0; i < 20; ++i) {
+    m.input(press(B::BTN_R));
+  }
+  for (int i = 0; i < 50; ++i) {
+    m.input(press(B::BTN_L));
+  }
   // B leaves the page, not the menu.
   CHECK(m.input(press(B::BTN_B)) == Menu::Result::None);
   CHECK(m.open());
@@ -449,7 +474,9 @@ void test_cheevos_draw_bounds() {
       m.input(press(B::BTN_DOWN)); // VIEW ACHIEVEMENTS
       m.input(press(B::BTN_A));
       m.draw(c); // and the list
-      for (size_t i = static_cast<size_t>(w) * h; i < px.size(); ++i) CHECK(px[i] == 0xDEADBEEF);
+      for (size_t i = static_cast<size_t>(w) * h; i < px.size(); ++i) {
+        CHECK(px[i] == 0xDEADBEEF);
+      }
     }
   }
 }
@@ -468,7 +495,9 @@ void test_toast_draw_bounds() {
       CHECK(r.x >= 0 && r.y >= 0 && r.w > 0 && r.h > 0);
       CHECK(r.x + r.w <= w);
       CHECK(r.y + r.h <= h);
-      for (size_t i = static_cast<size_t>(w) * h; i < px.size(); ++i) CHECK(px[i] == 0xDEADBEEF);
+      for (size_t i = static_cast<size_t>(w) * h; i < px.size(); ++i) {
+        CHECK(px[i] == 0xDEADBEEF);
+      }
     }
   }
 }
@@ -479,7 +508,9 @@ void test_wrap_and_back() {
   m.input(press(B::BTN_UP)); // wraps to the last row
   CHECK(m.input(press(B::BTN_A)) == Menu::Result::Quit);
   m.set_open(true);
-  for (int i = 0; i < 6; ++i) m.input(press(B::BTN_DOWN)); // a full cycle
+  for (int i = 0; i < 6; ++i) {
+    m.input(press(B::BTN_DOWN)); // a full cycle
+  }
   CHECK(m.input(press(B::BTN_A)) == Menu::Result::Save);
   // B on the root page leaves the menu; on the slot page it only goes back.
   CHECK(m.input(press(B::BTN_B)) == Menu::Result::Resume);
@@ -494,7 +525,9 @@ void test_slot_selection() {
   m.input(press(B::BTN_DOWN));
   m.input(press(B::BTN_RIGHT));
   CHECK(m.slot() == 5);
-  for (int i = 0; i < 6; ++i) m.input(press(B::BTN_LEFT));
+  for (int i = 0; i < 6; ++i) {
+    m.input(press(B::BTN_LEFT));
+  }
   CHECK(m.slot() == 9); // 5 -> 0 -> wraps to 9
   // The page opens on the current slot, laid out as two columns of five:
   // slots 0-4 on the left, 5-9 on the right.
@@ -550,10 +583,18 @@ void test_draw_bounds() {
       // Draw into the middle of a larger buffer: a guard row and column on
       // every side catches a write past the screen.
       m.draw(ds::sdl::Canvas{fb.data() + (w + 2) + 1, static_cast<ds::u32>(w + 2), w, h});
-      for (u32 x = 0; x < w + 2; ++x) CHECK(fb[x] == 0xDEADBEEF);                     // above
-      for (u32 x = 0; x < w + 2; ++x) CHECK(fb[(h + 1) * (w + 2) + x] == 0xDEADBEEF); // below
-      for (u32 y = 0; y < h + 2; ++y) CHECK(fb[y * (w + 2)] == 0xDEADBEEF);           // left
-      for (u32 y = 0; y < h + 2; ++y) CHECK(fb[y * (w + 2) + w + 1] == 0xDEADBEEF);   // right
+      for (u32 x = 0; x < w + 2; ++x) {
+        CHECK(fb[x] == 0xDEADBEEF); // above
+      }
+      for (u32 x = 0; x < w + 2; ++x) {
+        CHECK(fb[(h + 1) * (w + 2) + x] == 0xDEADBEEF); // below
+      }
+      for (u32 y = 0; y < h + 2; ++y) {
+        CHECK(fb[y * (w + 2)] == 0xDEADBEEF); // left
+      }
+      for (u32 y = 0; y < h + 2; ++y) {
+        CHECK(fb[y * (w + 2) + w + 1] == 0xDEADBEEF); // right
+      }
       m.input(press(B::BTN_DOWN));
     }
     if (page == 0) {
@@ -578,10 +619,18 @@ void test_slot_notice() {
   // Drawn with the same guard band as test_draw_bounds: the longer label must
   // not push the panel off the canvas.
   m.draw(ds::sdl::Canvas{fb.data() + (w + 2) + 1, static_cast<ds::u32>(w + 2), w, h});
-  for (u32 x = 0; x < w + 2; ++x) CHECK(fb[x] == 0xDEADBEEF);
-  for (u32 x = 0; x < w + 2; ++x) CHECK(fb[(h + 1) * (w + 2) + x] == 0xDEADBEEF);
-  for (u32 y = 0; y < h + 2; ++y) CHECK(fb[y * (w + 2)] == 0xDEADBEEF);
-  for (u32 y = 0; y < h + 2; ++y) CHECK(fb[y * (w + 2) + w + 1] == 0xDEADBEEF);
+  for (u32 x = 0; x < w + 2; ++x) {
+    CHECK(fb[x] == 0xDEADBEEF);
+  }
+  for (u32 x = 0; x < w + 2; ++x) {
+    CHECK(fb[(h + 1) * (w + 2) + x] == 0xDEADBEEF);
+  }
+  for (u32 y = 0; y < h + 2; ++y) {
+    CHECK(fb[y * (w + 2)] == 0xDEADBEEF);
+  }
+  for (u32 y = 0; y < h + 2; ++y) {
+    CHECK(fb[y * (w + 2) + w + 1] == 0xDEADBEEF);
+  }
   // The warning colour is on the panel somewhere; without the notice it is not.
   const u32 kWarn = 0xFFFFC050;
   CHECK(std::find(fb.begin(), fb.end(), kWarn) != fb.end());
@@ -627,6 +676,7 @@ void test_dim() {
 struct Fixture {
   std::vector<ds::cheat::Code> codes;
   std::vector<ds::cheat::Group> groups;
+
   Fixture() {
     groups.push_back({"Misc", "", false});
     groups.push_back({"Difficulty", "", true});
@@ -634,7 +684,9 @@ struct Fixture {
       ds::cheat::Code c;
       c.name = name;
       c.group = group;
-      if (!note) c.words = {0x02000000, 1};
+      if (!note) {
+        c.words = {0x02000000, 1};
+      }
       codes.push_back(c);
     };
     add("(M) note", 0, true);        // 0
@@ -747,11 +799,15 @@ void test_cheat_navigation_clamps() {
   Menu m;
   m.set_cheats(&f.codes, &f.groups);
   open_cheats(m);
-  for (int i = 0; i < 20; ++i) m.input(press(B::BTN_UP));
+  for (int i = 0; i < 20; ++i) {
+    m.input(press(B::BTN_UP));
+  }
   m.input(press(B::BTN_A));
   CHECK(f.codes[1].enabled); // still the first code
   m.clear_cheats_dirty();
-  for (int i = 0; i < 50; ++i) m.input(press(B::BTN_DOWN));
+  for (int i = 0; i < 50; ++i) {
+    m.input(press(B::BTN_DOWN));
+  }
   m.input(press(B::BTN_A));
   CHECK(f.codes[5].enabled); // and the last
 }
@@ -775,10 +831,18 @@ void test_cheats_draw_bounds() {
   for (int step = 0; step < 210; ++step) {
     std::fill(fb.begin(), fb.end(), 0xDEADBEEF);
     m.draw(ds::sdl::Canvas{fb.data() + (w + 2) + 1, static_cast<ds::u32>(w + 2), w, h});
-    for (u32 x = 0; x < w + 2; ++x) CHECK(fb[x] == 0xDEADBEEF);
-    for (u32 x = 0; x < w + 2; ++x) CHECK(fb[(h + 1) * (w + 2) + x] == 0xDEADBEEF);
-    for (u32 y = 0; y < h + 2; ++y) CHECK(fb[y * (w + 2)] == 0xDEADBEEF);
-    for (u32 y = 0; y < h + 2; ++y) CHECK(fb[y * (w + 2) + w + 1] == 0xDEADBEEF);
+    for (u32 x = 0; x < w + 2; ++x) {
+      CHECK(fb[x] == 0xDEADBEEF);
+    }
+    for (u32 x = 0; x < w + 2; ++x) {
+      CHECK(fb[(h + 1) * (w + 2) + x] == 0xDEADBEEF);
+    }
+    for (u32 y = 0; y < h + 2; ++y) {
+      CHECK(fb[y * (w + 2)] == 0xDEADBEEF);
+    }
+    for (u32 y = 0; y < h + 2; ++y) {
+      CHECK(fb[y * (w + 2) + w + 1] == 0xDEADBEEF);
+    }
     m.input(press(B::BTN_DOWN));
   }
 }
@@ -800,6 +864,7 @@ void test_cheats_draw_empty() {
 struct FlatFixture {
   std::vector<ds::cheat::Code> codes;
   std::vector<ds::cheat::Group> groups;
+
   explicit FlatFixture(int n, const char* name = "Cheat") {
     for (int i = 0; i < n; ++i) {
       ds::cheat::Code c;
@@ -808,14 +873,16 @@ struct FlatFixture {
       codes.push_back(c);
     }
   }
+
   // Which code is selected, read off by toggling it.
   int selected(Menu& m) {
     m.input(press(B::BTN_A));
-    for (size_t i = 0; i < codes.size(); ++i)
+    for (size_t i = 0; i < codes.size(); ++i) {
       if (codes[i].enabled) {
         codes[i].enabled = false;
         return static_cast<int>(i);
       }
+    }
     return -1;
   }
 };
@@ -838,9 +905,11 @@ void test_key_repeat() {
     Menu m;
     m.set_cheats(&f.codes, &f.groups);
     open_flat(m);
-    m.update(down, down, 0);                            // the press itself: one row
-    for (int t = 0; t < 39; ++t) m.update(0, down, 10); // 390 ms, just under the delay
-    CHECK(f.selected(m) == 1);                          // nothing repeated yet
+    m.update(down, down, 0); // the press itself: one row
+    for (int t = 0; t < 39; ++t) {
+      m.update(0, down, 10); // 390 ms, just under the delay
+    }
+    CHECK(f.selected(m) == 1); // nothing repeated yet
   }
   {
     FlatFixture f(40);
@@ -848,7 +917,9 @@ void test_key_repeat() {
     m.set_cheats(&f.codes, &f.groups);
     open_flat(m);
     m.update(down, down, 0);
-    for (int t = 0; t < 40; ++t) m.update(0, down, 10); // 400 ms: the first repeat
+    for (int t = 0; t < 40; ++t) {
+      m.update(0, down, 10); // 400 ms: the first repeat
+    }
     CHECK(f.selected(m) == 2);
   }
   {
@@ -857,7 +928,9 @@ void test_key_repeat() {
     m.set_cheats(&f.codes, &f.groups);
     open_flat(m);
     m.update(down, down, 0);
-    for (int t = 0; t < 51; ++t) m.update(0, down, 10); // 400 + two 55 ms steps
+    for (int t = 0; t < 51; ++t) {
+      m.update(0, down, 10); // 400 + two 55 ms steps
+    }
     CHECK(f.selected(m) == 4);
   }
 }
@@ -871,10 +944,16 @@ void test_key_repeat_restarts() {
   open_flat(m);
   const u32 down = 1u << B::BTN_DOWN;
   m.update(down, down, 0);
-  for (int t = 0; t < 39; ++t) m.update(0, down, 10); // just under the delay
-  for (int t = 0; t < 5; ++t) m.update(0, 0, 10);     // released
-  m.update(down, down, 0);                            // and pressed again
-  for (int t = 0; t < 39; ++t) m.update(0, down, 10);
+  for (int t = 0; t < 39; ++t) {
+    m.update(0, down, 10); // just under the delay
+  }
+  for (int t = 0; t < 5; ++t) {
+    m.update(0, 0, 10); // released
+  }
+  m.update(down, down, 0); // and pressed again
+  for (int t = 0; t < 39; ++t) {
+    m.update(0, down, 10);
+  }
   CHECK(f.selected(m) == 2); // two presses, no repeats
 }
 
@@ -885,7 +964,9 @@ void test_key_repeat_only_on_cheats() {
   m.set_cheats(&f.codes, &f.groups);
   m.set_open(true);
   const u32 down = 1u << B::BTN_DOWN;
-  for (int t = 0; t < 200; ++t) m.update(0, down, 10);   // two seconds on the root page
+  for (int t = 0; t < 200; ++t) {
+    m.update(0, down, 10); // two seconds on the root page
+  }
   CHECK(m.input(press(B::BTN_A)) == Menu::Result::Save); // still the first row
 }
 
@@ -972,26 +1053,36 @@ struct FakeHost : ds::sdl::SettingsHost {
     const auto it = kv.find(key);
     return it == kv.end() ? "" : it->second;
   }
+
   void set(const char* key, const std::string& v) override {
     kv[key] = v;
     writes.push_back(key);
   }
+
   bool enabled(const ds::sdl::Setting& s) const override {
     const auto it = off.find(s.key);
     return it == off.end() || !it->second;
   }
+
   const char* disabled_reason(const ds::sdl::Setting& s) const override { return enabled(s) ? "" : "NO"; }
+
   bool value_allowed(const ds::sdl::Setting&, const char*) const override { return true; }
+
   void commit() override { ++commits; }
+
   bool save_per_game() const override { return per_game && game; }
+
   void set_save_per_game(bool on) override { per_game = on && game; }
+
   bool has_game() const override { return game; }
 
   // The real host hides a hotkey's second row until there is something to put
   // on it, so a bind or a clear can make this list longer or shorter under the
   // cursor. `rows` is what that looks like from the menu's side.
   int rows = 4;
+
   int binding_count(bool) const override { return rows; }
+
   Binding binding(bool p, int i) const override {
     Binding b;
     b.key = (p ? "pad.k" : "keys.k") + std::to_string(i);
@@ -1000,23 +1091,34 @@ struct FakeHost : ds::sdl::SettingsHost {
     b.value = it == kv.end() ? "NONE" : it->second;
     return b;
   }
+
   bool has_pad() const override { return pad; }
+
   void begin_capture(bool) override { capturing_ = true; }
+
   void cancel_capture() override { capturing_ = false; }
+
   bool capturing() const override { return capturing_; }
+
   std::string take_capture() override {
-    if (pending.empty()) return "";
+    if (pending.empty()) {
+      return "";
+    }
     std::string out;
     out.swap(pending);
     capturing_ = false;
     return out;
   }
+
   void bind(const std::string& k, const std::string& v) override {
     kv[k] = v;
     writes.push_back(k);
   }
+
   void reset_bindings(bool) override { writes.push_back("reset"); }
+
   std::vector<std::string> collisions() const override { return {}; }
+
   const char* user_settings_note() const override { return user_note; }
 };
 
@@ -1069,8 +1171,11 @@ void test_setting_steps() {
   const int n = ds::sdl::settings_count(t);
   CHECK(n > 0);
   const auto find = [&](const char* key) -> const ds::sdl::Setting& {
-    for (int i = 0; i < n; ++i)
-      if (!std::strcmp(t[i].key, key)) return t[i];
+    for (int i = 0; i < n; ++i) {
+      if (!std::strcmp(t[i].key, key)) {
+        return t[i];
+      }
+    }
     CHECK(false);
     return t[0];
   };
@@ -1093,8 +1198,11 @@ void test_setting_steps() {
   CHECK(ds::sdl::step_value(fl, "true", +1, h) == "false");
   // ANTI-ALIASING is off / on; the old enhanced mode's word in a file shows as on.
   const ds::sdl::Setting* aap = nullptr;
-  for (int i = 0; i < ds::sdl::settings_count(ds::sdl::kVideoSettings); ++i)
-    if (!std::strcmp(ds::sdl::kVideoSettings[i].key, "video.aa")) aap = &ds::sdl::kVideoSettings[i];
+  for (int i = 0; i < ds::sdl::settings_count(ds::sdl::kVideoSettings); ++i) {
+    if (!std::strcmp(ds::sdl::kVideoSettings[i].key, "video.aa")) {
+      aap = &ds::sdl::kVideoSettings[i];
+    }
+  }
   CHECK(aap != nullptr);
   const ds::sdl::Setting& aa = aap ? *aap : fl;
   CHECK(ds::sdl::display_value(aa, "enhanced") == ds::sdl::display_value(aa, "true"));
@@ -1115,15 +1223,22 @@ void test_percent_round_trip() {
   FakeHost h;
   const ds::sdl::Setting* t = ds::sdl::kLayoutSettings;
   const ds::sdl::Setting* pip = nullptr;
-  for (int i = 0; i < ds::sdl::settings_count(t); ++i)
-    if (!std::strcmp(t[i].key, "video.pip_alpha")) pip = &t[i];
+  for (int i = 0; i < ds::sdl::settings_count(t); ++i) {
+    if (!std::strcmp(t[i].key, "video.pip_alpha")) {
+      pip = &t[i];
+    }
+  }
   CHECK(pip != nullptr);
   std::string v = "1";
   CHECK(ds::sdl::display_value(*pip, v) == "100%");
   // All the way down and back up again lands on the same string it started.
-  for (int i = 0; i < 10; ++i) v = ds::sdl::step_value(*pip, v, -1, h);
+  for (int i = 0; i < 10; ++i) {
+    v = ds::sdl::step_value(*pip, v, -1, h);
+  }
   CHECK(ds::sdl::display_value(*pip, v) == "0%");
-  for (int i = 0; i < 10; ++i) v = ds::sdl::step_value(*pip, v, +1, h);
+  for (int i = 0; i < 10; ++i) {
+    v = ds::sdl::step_value(*pip, v, +1, h);
+  }
   CHECK(ds::sdl::display_value(*pip, v) == "100%");
   CHECK(ds::sdl::step_value(*pip, v, +1, h) == v); // clamped
 }
@@ -1139,19 +1254,22 @@ void test_layout_page_rows() {
   CHECK(ds::sdl::display_value(t[0], "dominant_h") == "DOMINANT H");
   const size_t pl = std::strlen(ds::sdl::kLayoutCyclePrefix);
   int boxes = 0;
-  for (int i = 0; i < n; ++i)
+  for (int i = 0; i < n; ++i) {
     if (!std::strncmp(t[i].key, ds::sdl::kLayoutCyclePrefix, pl)) {
       ++boxes;
       CHECK(t[i].type == ds::sdl::Setting::Type::Bool);
       CHECK(ds::sdl::display_value(t[i], "true") == "[X]");
       CHECK(ds::sdl::display_value(t[i], "false") == "[ ]");
     }
+  }
   CHECK(boxes == 6);
+
   // The host says which values a row may take; refusing "false" is how the
   // real one keeps one layout in the ring.
   struct LastTick final : FakeHost {
     bool value_allowed(const ds::sdl::Setting&, const char* v) const override { return std::strcmp(v, "false") != 0; }
   } h;
+
   const ds::sdl::Setting& box = t[n - 1];
   CHECK(ds::sdl::step_value(box, "true", +1, h) == "true");
   CHECK(ds::sdl::step_value(box, "true", -1, h) == "true");
@@ -1163,8 +1281,11 @@ void test_layout_page_rows() {
 // follows it.
 void test_analog_page() {
   const auto has = [](const ds::sdl::Setting* t, const char* key) {
-    for (int i = 0; t[i].key; ++i)
-      if (!std::strcmp(t[i].key, key)) return true;
+    for (int i = 0; t[i].key; ++i) {
+      if (!std::strcmp(t[i].key, key)) {
+        return true;
+      }
+    }
     return false;
   };
   for (const char* k : {"pad.analog", "pad.analog_deadzone", "pad.analog_sensitivity_left",
@@ -1176,9 +1297,13 @@ void test_analog_page() {
   Menu m;
   m.set_settings_host(&h);
   m.set_open(true);
-  for (int i = 0; i < 3; ++i) m.input(press(B::BTN_DOWN));
+  for (int i = 0; i < 3; ++i) {
+    m.input(press(B::BTN_DOWN));
+  }
   m.input(press(B::BTN_A)); // Options
-  for (int i = 0; i < 4; ++i) m.input(press(B::BTN_DOWN));
+  for (int i = 0; i < 4; ++i) {
+    m.input(press(B::BTN_DOWN));
+  }
   m.input(press(B::BTN_A)); // Analog
   m.input(press(B::BTN_A)); // steps its first row
   CHECK(!h.writes.empty() && h.writes.back() == "pad.analog");
@@ -1186,8 +1311,12 @@ void test_analog_page() {
   m.input(press(B::BTN_DOWN));
   m.input(press(B::BTN_A)); // DS Options
   int row = 0;
-  while (ds::sdl::kUserSettings[row].type == ds::sdl::Setting::Type::Text) ++row;
-  for (int i = 0; i < row; ++i) m.input(press(B::BTN_DOWN));
+  while (ds::sdl::kUserSettings[row].type == ds::sdl::Setting::Type::Text) {
+    ++row;
+  }
+  for (int i = 0; i < row; ++i) {
+    m.input(press(B::BTN_DOWN));
+  }
   m.input(press(B::BTN_A));
   CHECK(h.writes.back() == ds::sdl::kUserSettings[row].key);
 }
@@ -1207,14 +1336,18 @@ void test_analog_cheats_link() {
   m.set_settings_host(&h);
   m.set_cheats(&codes, &groups);
   m.set_open(true);
-  for (int i = 0; i < 3; ++i) m.input(press(B::BTN_DOWN));
+  for (int i = 0; i < 3; ++i) {
+    m.input(press(B::BTN_DOWN));
+  }
   m.input(press(B::BTN_A)); // Cheats
   m.input(press(B::BTN_A));
   CHECK(codes[0].enabled && !codes[1].enabled);
   m.input(press(B::BTN_B));
   m.input(press(B::BTN_DOWN));
   m.input(press(B::BTN_A)); // Options
-  for (int i = 0; i < 4; ++i) m.input(press(B::BTN_DOWN));
+  for (int i = 0; i < 4; ++i) {
+    m.input(press(B::BTN_DOWN));
+  }
   m.input(press(B::BTN_A)); // Analog
   m.input(press(B::BTN_A)); // the link
   CHECK(h.writes.empty());
@@ -1230,7 +1363,9 @@ void test_analog_cheats_link() {
   n.set_settings_host(&h);
   n.set_cheats(&codes, &groups);
   n.set_open(true);
-  for (int i = 0; i < 3; ++i) n.input(press(B::BTN_DOWN));
+  for (int i = 0; i < 3; ++i) {
+    n.input(press(B::BTN_DOWN));
+  }
   n.input(press(B::BTN_A)); // no Cheats row: Options
   n.input(press(B::BTN_A)); // Emulation, not a toggle
   CHECK(codes[0].enabled);
@@ -1244,8 +1379,11 @@ void test_network_features_row() {
   FakeHost h;
   const ds::sdl::Setting* t = ds::sdl::kEmuSettings;
   const ds::sdl::Setting* net = nullptr;
-  for (int i = 0; i < ds::sdl::settings_count(t); ++i)
-    if (!std::strcmp(t[i].key, "net.mode")) net = &t[i];
+  for (int i = 0; i < ds::sdl::settings_count(t); ++i) {
+    if (!std::strcmp(t[i].key, "net.mode")) {
+      net = &t[i];
+    }
+  }
   CHECK(net != nullptr);
   CHECK(net->type == ds::sdl::Setting::Type::Pick && net->nchoices == 5);
   // Live, not restart-only: the radio goes up and comes down mid-run now that
@@ -1267,8 +1405,11 @@ void test_network_features_row() {
   // The DNS row hangs off INTERNET, and only off it: a value that means
   // nothing for local wireless must not be presented as if it did.
   const ds::sdl::Setting* dns = nullptr;
-  for (int i = 0; i < ds::sdl::settings_count(t); ++i)
-    if (!std::strcmp(t[i].key, "wifi.dns")) dns = &t[i];
+  for (int i = 0; i < ds::sdl::settings_count(t); ++i) {
+    if (!std::strcmp(t[i].key, "wifi.dns")) {
+      dns = &t[i];
+    }
+  }
   CHECK(dns != nullptr);
   CHECK(dns->type == ds::sdl::Setting::Type::Pick && dns->nchoices == 2);
   CHECK(dns->depends == ds::sdl::Dep::NetInternet);
@@ -1291,13 +1432,19 @@ void test_network_features_row() {
   // the session having actually started, not on a mode having been asked
   // for.
   int session_gated = 0;
-  for (int i = 0; i < ds::sdl::settings_count(t); ++i)
-    if (t[i].depends == ds::sdl::Dep::NetSession) ++session_gated;
+  for (int i = 0; i < ds::sdl::settings_count(t); ++i) {
+    if (t[i].depends == ds::sdl::Dep::NetSession) {
+      ++session_gated;
+    }
+  }
   CHECK(session_gated == 5);
   for (const char* k : {"emu.frameskip", "emu.ff_speed", "emu.ff_skip", "emu.limiter", "emu.speed"}) {
     const ds::sdl::Setting* row = nullptr;
-    for (int i = 0; i < ds::sdl::settings_count(t); ++i)
-      if (!std::strcmp(t[i].key, k)) row = &t[i];
+    for (int i = 0; i < ds::sdl::settings_count(t); ++i) {
+      if (!std::strcmp(t[i].key, k)) {
+        row = &t[i];
+      }
+    }
     CHECK(row != nullptr);
     CHECK(row->depends == ds::sdl::Dep::NetSession);
     // All of them are live -- FlagLive is 0, so that is the absence of the two
@@ -1306,24 +1453,31 @@ void test_network_features_row() {
     // machine boots.
     CHECK(!(row->flags & (ds::sdl::FlagRestart | ds::sdl::FlagDeferred)));
   }
+
   // A host with a session up refuses every one of them, and says why.
   struct SessionOn final : FakeHost {
     const char* disabled_reason(const ds::sdl::Setting& s) const override {
       return s.depends == ds::sdl::Dep::NetSession ? "NOT DURING A NETWORK SESSION" : "";
     }
+
     bool enabled(const ds::sdl::Setting& s) const override { return !*disabled_reason(s); }
   } session;
+
   int refused = 0;
-  for (int i = 0; i < ds::sdl::settings_count(t); ++i)
+  for (int i = 0; i < ds::sdl::settings_count(t); ++i) {
     if (t[i].depends == ds::sdl::Dep::NetSession) {
       CHECK(!session.enabled(t[i]));
       ++refused;
     }
+  }
   CHECK(refused == 5);
   // And with no session up, all five are usable: the gate is the session, so
   // an ordinary run is untouched by any of this.
-  for (int i = 0; i < ds::sdl::settings_count(t); ++i)
-    if (t[i].depends == ds::sdl::Dep::NetSession) CHECK(h.enabled(t[i]));
+  for (int i = 0; i < ds::sdl::settings_count(t); ++i) {
+    if (t[i].depends == ds::sdl::Dep::NetSession) {
+      CHECK(h.enabled(t[i]));
+    }
+  }
 }
 
 // A value the file already holds outside the menu's range is shown as it
@@ -1332,8 +1486,11 @@ void test_out_of_range_value_is_kept() {
   FakeHost h;
   const ds::sdl::Setting* t = ds::sdl::kEmuSettings;
   const ds::sdl::Setting* fs = nullptr;
-  for (int i = 0; i < ds::sdl::settings_count(t); ++i)
-    if (!std::strcmp(t[i].key, "emu.frameskip")) fs = &t[i];
+  for (int i = 0; i < ds::sdl::settings_count(t); ++i) {
+    if (!std::strcmp(t[i].key, "emu.frameskip")) {
+      fs = &t[i];
+    }
+  }
   CHECK(fs != nullptr);
   CHECK(ds::sdl::display_value(*fs, "8") == "8"); // shown as the file wrote it
   // Touching it brings it into the menu's range, from either direction: the
@@ -1343,8 +1500,11 @@ void test_out_of_range_value_is_kept() {
   // A choice the table does not know reads as itself rather than being
   // silently redrawn as something else.
   const ds::sdl::Setting* ch = nullptr;
-  for (int i = 0; i < ds::sdl::settings_count(ds::sdl::kVideoSettings); ++i)
-    if (!std::strcmp(ds::sdl::kVideoSettings[i].key, "video.chunky")) ch = &ds::sdl::kVideoSettings[i];
+  for (int i = 0; i < ds::sdl::settings_count(ds::sdl::kVideoSettings); ++i) {
+    if (!std::strcmp(ds::sdl::kVideoSettings[i].key, "video.chunky")) {
+      ch = &ds::sdl::kVideoSettings[i];
+    }
+  }
   CHECK(ch != nullptr);
   CHECK(ds::sdl::display_value(*ch, "wibble") == "wibble");
 }
@@ -1360,7 +1520,9 @@ void test_defaults_are_reachable() {
       const std::string def = ds::sdl::default_value(s);
       // Shown as something, and stepping from it stays inside the range.
       CHECK(!ds::sdl::display_value(s, def).empty());
-      if (s.type == ds::sdl::Setting::Type::Text) continue;
+      if (s.type == ds::sdl::Setting::Type::Text) {
+        continue;
+      }
       const std::string up = ds::sdl::step_value(s, def, +1, h);
       CHECK(!ds::sdl::display_value(s, up).empty());
       CHECK(!ds::sdl::display_value(s, ds::sdl::step_value(s, up, -1, h)).empty());
@@ -1375,11 +1537,15 @@ void test_disabled_rows_are_skipped() {
   // Everything but the first and the last row of the emulation page is off.
   const ds::sdl::Setting* t = ds::sdl::kEmuSettings;
   const int n = ds::sdl::settings_count(t);
-  for (int i = 1; i < n - 1; ++i) h.off[t[i].key] = true;
+  for (int i = 1; i < n - 1; ++i) {
+    h.off[t[i].key] = true;
+  }
   Menu m;
   m.set_settings_host(&h);
   m.set_open(true);
-  for (int i = 0; i < 3; ++i) m.input(press(B::BTN_DOWN));
+  for (int i = 0; i < 3; ++i) {
+    m.input(press(B::BTN_DOWN));
+  }
   m.input(press(B::BTN_A)); // Options
   m.input(press(B::BTN_A)); // Emulation
   // Down lands on the first disabled row: it can be highlighted (its reason
@@ -1389,7 +1555,9 @@ void test_disabled_rows_are_skipped() {
   m.input(press(B::BTN_RIGHT));
   CHECK(h.writes.size() == before);
   // Down through every disabled row to the last, which steps.
-  for (int i = 2; i < n; ++i) m.input(press(B::BTN_DOWN));
+  for (int i = 2; i < n; ++i) {
+    m.input(press(B::BTN_DOWN));
+  }
   m.input(press(B::BTN_RIGHT));
   CHECK(h.writes.size() == before + 1);
   CHECK(h.writes.back() == t[n - 1].key);
@@ -1398,7 +1566,9 @@ void test_disabled_rows_are_skipped() {
   m.input(press(B::BTN_RIGHT));
   CHECK(h.writes.back() == t[n - 1].key);
   // And back up to the first, one row at a time over the disabled ones.
-  for (int i = 1; i < n; ++i) m.input(press(B::BTN_UP));
+  for (int i = 1; i < n; ++i) {
+    m.input(press(B::BTN_UP));
+  }
   m.input(press(B::BTN_RIGHT));
   CHECK(h.writes.back() == t[0].key);
   m.input(press(B::BTN_UP)); // nothing above it
@@ -1412,7 +1582,9 @@ void test_disabled_row_does_not_step() {
   Menu m;
   m.set_settings_host(&h);
   m.set_open(true);
-  for (int i = 0; i < 3; ++i) m.input(press(B::BTN_DOWN));
+  for (int i = 0; i < 3; ++i) {
+    m.input(press(B::BTN_DOWN));
+  }
   m.input(press(B::BTN_A));
   m.input(press(B::BTN_A));                   // Emulation, on row 0
   h.off[ds::sdl::kEmuSettings[0].key] = true; // switched off underneath it
@@ -1430,7 +1602,9 @@ void test_commit_on_closing() {
   Menu m;
   m.set_settings_host(&h);
   m.set_open(true);
-  for (int i = 0; i < 3; ++i) m.input(press(B::BTN_DOWN));
+  for (int i = 0; i < 3; ++i) {
+    m.input(press(B::BTN_DOWN));
+  }
   m.input(press(B::BTN_A));
   m.input(press(B::BTN_A));
   const int at_entry = h.commits;
@@ -1456,9 +1630,13 @@ void test_controls_binding() {
   Menu m;
   m.set_settings_host(&h);
   m.set_open(true);
-  for (int i = 0; i < 3; ++i) m.input(press(B::BTN_DOWN));
-  m.input(press(B::BTN_A));                                // Options
-  for (int i = 0; i < 3; ++i) m.input(press(B::BTN_DOWN)); // CONTROLS
+  for (int i = 0; i < 3; ++i) {
+    m.input(press(B::BTN_DOWN));
+  }
+  m.input(press(B::BTN_A)); // Options
+  for (int i = 0; i < 3; ++i) {
+    m.input(press(B::BTN_DOWN)); // CONTROLS
+  }
   m.input(press(B::BTN_A));
   m.input(press(B::BTN_DOWN)); // row 1
   m.input(press(B::BTN_A));    // listen
@@ -1489,11 +1667,17 @@ void test_controls_stylus_speed() {
   Menu m;
   m.set_settings_host(&h);
   m.set_open(true);
-  for (int i = 0; i < 3; ++i) m.input(press(B::BTN_DOWN));
-  m.input(press(B::BTN_A));                                // Options
-  for (int i = 0; i < 3; ++i) m.input(press(B::BTN_DOWN)); // CONTROLS
+  for (int i = 0; i < 3; ++i) {
+    m.input(press(B::BTN_DOWN));
+  }
+  m.input(press(B::BTN_A)); // Options
+  for (int i = 0; i < 3; ++i) {
+    m.input(press(B::BTN_DOWN)); // CONTROLS
+  }
   m.input(press(B::BTN_A));
-  for (int i = 0; i < 4; ++i) m.input(press(B::BTN_DOWN)); // STYLUS SPEED
+  for (int i = 0; i < 4; ++i) {
+    m.input(press(B::BTN_DOWN)); // STYLUS SPEED
+  }
   m.input(press(B::BTN_LEFT));
   CHECK(h.kv["pad.stylus_speed"] == "3.5");
   CHECK(h.writes.back() == "pad.stylus_speed");
@@ -1511,9 +1695,13 @@ void test_controls_clear_and_reset_are_positional_on_a_pad() {
   Menu m;
   m.set_settings_host(&h);
   m.set_open(true);
-  for (int i = 0; i < 3; ++i) m.input(press(B::BTN_DOWN));
-  m.input(press(B::BTN_A));                                // Options
-  for (int i = 0; i < 3; ++i) m.input(press(B::BTN_DOWN)); // CONTROLS
+  for (int i = 0; i < 3; ++i) {
+    m.input(press(B::BTN_DOWN));
+  }
+  m.input(press(B::BTN_A)); // Options
+  for (int i = 0; i < 3; ++i) {
+    m.input(press(B::BTN_DOWN)); // CONTROLS
+  }
   m.input(press(B::BTN_A));
   h.kv["pad.k0"] = "b";
   m.input(press(B::BTN_Y)); // bound DS Y: ignored
@@ -1539,13 +1727,19 @@ void test_controls_list_can_shrink() {
   Menu m;
   m.set_settings_host(&h);
   m.set_open(true);
-  for (int i = 0; i < 3; ++i) m.input(press(B::BTN_DOWN));
-  m.input(press(B::BTN_A));                                // Options
-  for (int i = 0; i < 3; ++i) m.input(press(B::BTN_DOWN)); // CONTROLS
+  for (int i = 0; i < 3; ++i) {
+    m.input(press(B::BTN_DOWN));
+  }
+  m.input(press(B::BTN_A)); // Options
+  for (int i = 0; i < 3; ++i) {
+    m.input(press(B::BTN_DOWN)); // CONTROLS
+  }
   m.input(press(B::BTN_A));
-  for (int i = 0; i < 3; ++i) m.input(press(B::BTN_DOWN)); // the last row
-  h.rows = 2;                                              // two rows went away
-  m.input(press(B::BTN_Y));                                // clear, which re-clamps first
+  for (int i = 0; i < 3; ++i) {
+    m.input(press(B::BTN_DOWN)); // the last row
+  }
+  h.rows = 2;               // two rows went away
+  m.input(press(B::BTN_Y)); // clear, which re-clamps first
   // Whatever it cleared, it has to be a row that still exists.
   CHECK(h.writes.back() == "keys.k1");
   // And the page still draws, with the selection inside the list.
@@ -1567,9 +1761,13 @@ void test_controls_repaints_when_a_capture_is_cancelled() {
   Menu m;
   m.set_settings_host(&h);
   m.set_open(true);
-  for (int i = 0; i < 3; ++i) m.input(press(B::BTN_DOWN));
-  m.input(press(B::BTN_A));                                // Options
-  for (int i = 0; i < 3; ++i) m.input(press(B::BTN_DOWN)); // CONTROLS
+  for (int i = 0; i < 3; ++i) {
+    m.input(press(B::BTN_DOWN));
+  }
+  m.input(press(B::BTN_A)); // Options
+  for (int i = 0; i < 3; ++i) {
+    m.input(press(B::BTN_DOWN)); // CONTROLS
+  }
   m.input(press(B::BTN_A));
   m.input(press(B::BTN_A)); // listen
   CHECK(h.capturing());
@@ -1593,9 +1791,13 @@ void test_controls_opens_on_the_pad() {
     Menu m;
     m.set_settings_host(&h);
     m.set_open(true);
-    for (int i = 0; i < 3; ++i) m.input(press(B::BTN_DOWN));
+    for (int i = 0; i < 3; ++i) {
+      m.input(press(B::BTN_DOWN));
+    }
     m.input(press(B::BTN_A));
-    for (int i = 0; i < 3; ++i) m.input(press(B::BTN_DOWN));
+    for (int i = 0; i < 3; ++i) {
+      m.input(press(B::BTN_DOWN));
+    }
     m.input(press(B::BTN_A));
     m.input(press(B::BTN_A)); // listen on row 0
     h.pending = "Q";
@@ -1612,9 +1814,13 @@ void test_text_editor() {
   Menu m;
   m.set_settings_host(&h);
   m.set_open(true);
-  for (int i = 0; i < 3; ++i) m.input(press(B::BTN_DOWN));
-  m.input(press(B::BTN_A));                                // Options
-  for (int i = 0; i < 5; ++i) m.input(press(B::BTN_DOWN)); // DS OPTIONS
+  for (int i = 0; i < 3; ++i) {
+    m.input(press(B::BTN_DOWN));
+  }
+  m.input(press(B::BTN_A)); // Options
+  for (int i = 0; i < 5; ++i) {
+    m.input(press(B::BTN_DOWN)); // DS OPTIONS
+  }
   m.input(press(B::BTN_A));
   m.input(press(B::BTN_A));             // the nickname editor
   CHECK(h.writes.empty());              // opening writes nothing
@@ -1628,9 +1834,15 @@ void test_text_editor() {
   // The cursor moves along the field and past its end, up to the length the
   // firmware keeps; the table wraps rather than running off its end.
   m.input(press(B::BTN_A));
-  for (int i = 0; i < 40; ++i) m.input(press(B::BTN_RIGHT));
-  for (int i = 0; i < 40; ++i) m.input(press(B::BTN_UP));
-  for (int i = 0; i < 8; ++i) m.input(press(B::BTN_L)); // round every table and back
+  for (int i = 0; i < 40; ++i) {
+    m.input(press(B::BTN_RIGHT));
+  }
+  for (int i = 0; i < 40; ++i) {
+    m.input(press(B::BTN_UP));
+  }
+  for (int i = 0; i < 8; ++i) {
+    m.input(press(B::BTN_L)); // round every table and back
+  }
   m.input(press(B::BTN_A));
   CHECK(h.kv["user.nickname"].size() <= 10); // never past the field
 }
@@ -1645,9 +1857,13 @@ void test_ds_options_with_a_firmware_dump() {
     Menu m;
     m.set_settings_host(&h);
     m.set_open(true);
-    for (int i = 0; i < 3; ++i) m.input(press(B::BTN_DOWN));
+    for (int i = 0; i < 3; ++i) {
+      m.input(press(B::BTN_DOWN));
+    }
     m.input(press(B::BTN_A));
-    for (int i = 0; i < 5; ++i) m.input(press(B::BTN_DOWN));
+    for (int i = 0; i < 5; ++i) {
+      m.input(press(B::BTN_DOWN));
+    }
     m.input(press(B::BTN_A)); // DS OPTIONS
     m.input(press(B::BTN_DOWN));
     m.input(press(B::BTN_DOWN)); // FAVOURITE COLOUR, a stepped row
@@ -1665,9 +1881,13 @@ void test_save_target_switch() {
   Menu m;
   m.set_settings_host(&h);
   m.set_open(true);
-  for (int i = 0; i < 3; ++i) m.input(press(B::BTN_DOWN));
-  m.input(press(B::BTN_A));                                // Options
-  for (int i = 0; i < 6; ++i) m.input(press(B::BTN_DOWN)); // the save row
+  for (int i = 0; i < 3; ++i) {
+    m.input(press(B::BTN_DOWN));
+  }
+  m.input(press(B::BTN_A)); // Options
+  for (int i = 0; i < 6; ++i) {
+    m.input(press(B::BTN_DOWN)); // the save row
+  }
   CHECK(!h.save_per_game());
   m.input(press(B::BTN_RIGHT));
   CHECK(h.save_per_game());
@@ -1680,9 +1900,13 @@ void test_save_target_switch() {
   Menu m2;
   m2.set_settings_host(&h2);
   m2.set_open(true);
-  for (int i = 0; i < 3; ++i) m2.input(press(B::BTN_DOWN));
+  for (int i = 0; i < 3; ++i) {
+    m2.input(press(B::BTN_DOWN));
+  }
   m2.input(press(B::BTN_A));
-  for (int i = 0; i < 6; ++i) m2.input(press(B::BTN_DOWN));
+  for (int i = 0; i < 6; ++i) {
+    m2.input(press(B::BTN_DOWN));
+  }
   m2.input(press(B::BTN_A));
   CHECK(!h2.save_per_game());
 }
@@ -1707,7 +1931,9 @@ void test_canvas_sizes() {
     codes.push_back(c);
   }
   std::vector<Menu::GameEntry> games;
-  for (int i = 0; i < 30; ++i) games.push_back({"GAME " + std::to_string(i), "/x"});
+  for (int i = 0; i < 30; ++i) {
+    games.push_back({"GAME " + std::to_string(i), "/x"});
+  }
 
   for (const auto& wh : dims) {
     const int w = wh[0], h = wh[1];
@@ -1747,9 +1973,13 @@ void test_canvas_sizes() {
       p.set_settings_host(&host);
       p.set_cheats(&codes, &groups);
       p.set_open(true);
-      for (int i = 0; i < 4; ++i) p.input(press(B::BTN_DOWN)); // cheats row is shown now
-      p.input(press(B::BTN_A));                                // Options
-      for (int i = 0; i < page; ++i) p.input(press(B::BTN_DOWN));
+      for (int i = 0; i < 4; ++i) {
+        p.input(press(B::BTN_DOWN)); // cheats row is shown now
+      }
+      p.input(press(B::BTN_A)); // Options
+      for (int i = 0; i < page; ++i) {
+        p.input(press(B::BTN_DOWN));
+      }
       p.input(press(B::BTN_A));
       p.draw(d);
       guards_intact();

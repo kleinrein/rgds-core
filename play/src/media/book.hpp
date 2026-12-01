@@ -24,7 +24,11 @@
 
 namespace media {
 
-enum class Paper { White, Sepia, Night };
+enum class Paper {
+    White,
+    Sepia,
+    Night
+};
 
 struct Heading {
     std::string title;
@@ -51,16 +55,25 @@ public:
 
     bool open(const std::string& path, std::string& error);
     void close();
+
     bool ok() const { return opened_; }
+
     const std::string& title() const { return title_; }
+
     const std::string& author() const { return author_; }
+
     bool reflows() const { return reflowable_; }
+
     bool comic() const { return comic_; } // pictures only: a comic or manga
+
     int count() const { return count_; }
+
     // EPUB: lays the book out again for a w x h page with text of `em` points, returns the page now holding
     // `keep` (a page of the old layout).
     int relayout(int w, int h, int em, int keep);
+
     uint64_t layout() const { return layout_; }
+
     std::vector<Heading> outline();
 
     // Asks for page `index` to fit box_w x box_h (whole page) at zoom percent; non-blocking.
@@ -84,8 +97,10 @@ private:
         Paper paper;
         uint64_t layout;
     };
+
     void worker();
     std::shared_ptr<Page> render(const Job& j);
+
     bool same(const Page& p, const Job& j) const {
         return p.index == j.index && p.box_w == j.box_w && p.box_h == j.box_h && p.zoom == j.zoom &&
                p.paper == j.paper && p.layout == j.layout;

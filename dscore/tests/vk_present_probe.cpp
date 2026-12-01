@@ -54,6 +54,7 @@ struct Push {
   u32 b[4];
   float s[4];
 }; // present.vert/.frag's
+
 struct Rect {
   int x, y, w, h;
 };
@@ -68,10 +69,16 @@ double now_ms() {
 }
 
 u32 find_mem(u32 bits, VkMemoryPropertyFlags want) {
-  for (u32 i = 0; i < memprops.memoryTypeCount; ++i)
-    if ((bits & (1u << i)) && (memprops.memoryTypes[i].propertyFlags & want) == want) return i;
-  for (u32 i = 0; i < memprops.memoryTypeCount; ++i)
-    if (bits & (1u << i)) return i;
+  for (u32 i = 0; i < memprops.memoryTypeCount; ++i) {
+    if ((bits & (1u << i)) && (memprops.memoryTypes[i].propertyFlags & want) == want) {
+      return i;
+    }
+  }
+  for (u32 i = 0; i < memprops.memoryTypeCount; ++i) {
+    if (bits & (1u << i)) {
+      return i;
+    }
+  }
   return ~0u;
 }
 
@@ -79,25 +86,36 @@ struct DmaBuf {
   int fd = -1;
   u32* px = nullptr;
   size_t len = 0;
+
   // The frontend's allocator: DS_DMA_HEAP picks the source (a heap name,
   // `udmabuf`, `drm`), else its own order (contiguous heaps first).
   bool alloc(size_t bytes) {
     len = bytes;
     fd = sdl::dmaheap::alloc(bytes, [](int) { return true; }, "vk_present_probe");
-    if (fd < 0) return false;
+    if (fd < 0) {
+      return false;
+    }
     void* p = mmap(nullptr, bytes, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
-    if (p == MAP_FAILED) return false;
+    if (p == MAP_FAILED) {
+      return false;
+    }
     px = static_cast<u32*>(p);
     return true;
   }
+
   void sync(bool begin, bool write) const {
     dma_buf_sync s{};
     s.flags = (begin ? DMA_BUF_SYNC_START : DMA_BUF_SYNC_END) | (write ? DMA_BUF_SYNC_WRITE : DMA_BUF_SYNC_READ);
     ioctl(fd, DMA_BUF_IOCTL_SYNC, &s);
   }
+
   ~DmaBuf() {
-    if (px) munmap(px, len);
-    if (fd >= 0) close(fd);
+    if (px) {
+      munmap(px, len);
+    }
+    if (fd >= 0) {
+      close(fd);
+    }
   }
 };
 
@@ -123,7 +141,9 @@ bool format_ok(u32 w, u32 h, VkImageUsageFlags usage) {
   VkImageFormatProperties2 fp{};
   fp.sType = VK_STRUCTURE_TYPE_IMAGE_FORMAT_PROPERTIES_2;
   fp.pNext = &ep;
-  if (a->vkGetPhysicalDeviceImageFormatProperties2(vk->phys, &fi, &fp) != VK_SUCCESS) return false;
+  if (a->vkGetPhysicalDeviceImageFormatProperties2(vk->phys, &fi, &fp) != VK_SUCCESS) {
+    return false;
+  }
   return fp.imageFormatProperties.maxExtent.width >= w && fp.imageFormatProperties.maxExtent.height >= h &&
          (ep.externalMemoryProperties.externalMemoryFeatures & VK_EXTERNAL_MEMORY_FEATURE_IMPORTABLE_BIT);
 }
@@ -235,7 +255,9 @@ VkImageMemoryBarrier img_barrier(VkImage img, VkImageLayout from, VkImageLayout 
 
 struct Stats {
   std::vector<double> v;
+
   void add(double x) { v.push_back(x); }
+
   double pct(double p) {
     std::sort(v.begin(), v.end());
     return v.empty() ? 0 : v[std::min(v.size() - 1, static_cast<size_t>(p * static_cast<double>(v.size())))];
@@ -246,7 +268,7 @@ struct Stats {
 bool check(const DmaBuf& d, u32 w, u32 h, const u32* src, const Rect& r) {
   d.sync(true, false);
   u32 bad = 0, fx = 0, fy = 0;
-  for (u32 y = 0; y < h; ++y)
+  for (u32 y = 0; y < h; ++y) {
     for (u32 x = 0; x < w; ++x) {
       const int lx = static_cast<int>(x) - r.x, ly = static_cast<int>(y) - r.y;
       const bool in = lx >= 0 && ly >= 0 && lx < r.w && ly < r.h;
@@ -259,8 +281,11 @@ bool check(const DmaBuf& d, u32 w, u32 h, const u32* src, const Rect& r) {
         fy = y;
       }
     }
+  }
   d.sync(false, false);
-  if (bad) std::printf("    MISMATCH: %u pixels, first at %u,%u\n", bad, fx, fy);
+  if (bad) {
+    std::printf("    MISMATCH: %u pixels, first at %u,%u\n", bad, fx, fy);
+  }
   return bad == 0;
 }
 
@@ -306,7 +331,9 @@ int main(int argc, char** argv) {
              ok_col = format_ok(W, H, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT);
   std::printf("dma-buf import usage: STORAGE %s, TRANSFER_DST %s, COLOR_ATTACHMENT %s\n", ok_store ? "yes" : "NO",
               ok_xfer ? "yes" : "NO", ok_col ? "yes" : "NO");
-  if (!ok_xfer) std::printf("(the driver refuses TRANSFER_DST: trying the import anyway)\n");
+  if (!ok_xfer) {
+    std::printf("(the driver refuses TRANSFER_DST: trying the import anyway)\n");
+  }
 
   DmaBuf dbuf[2];
   Import imp[2];
@@ -632,7 +659,9 @@ int main(int argc, char** argv) {
           std::printf("merge shader: %s\n", path);
         }
         std::fclose(f);
-      } else std::printf("merge shader: cannot open %s\n", path);
+      } else {
+        std::printf("merge shader: cannot open %s\n", path);
+      }
     }
     a->vkCreateShaderModule(vk->dev, &si, nullptr, &mm);
     st[1].module = mm;
@@ -689,8 +718,12 @@ int main(int argc, char** argv) {
     s.pCommandBuffers = &cb;
     a->vkResetFences(vk->dev, 1, &fence);
     const double t0 = now_ms();
-    if (a->vkQueueSubmit(vk->queue, 1, &s, fence) != VK_SUCCESS) return false;
-    if (a->vkWaitForFences(vk->dev, 1, &fence, VK_TRUE, 1'000'000'000ull) != VK_SUCCESS) return false;
+    if (a->vkQueueSubmit(vk->queue, 1, &s, fence) != VK_SUCCESS) {
+      return false;
+    }
+    if (a->vkWaitForFences(vk->dev, 1, &fence, VK_TRUE, 1'000'000'000ull) != VK_SUCCESS) {
+      return false;
+    }
     *wall = now_ms() - t0;
     u64 ts[3] = {};
     a->vkGetQueryPoolResults(vk->dev, qp, 0, 3, sizeof ts, ts, sizeof(u64),
@@ -805,6 +838,7 @@ int main(int argc, char** argv) {
     const char* name;
     Rect r;
   };
+
   const Case cases[] = {
       {"4x at 0,0", {0, 0, 4 * static_cast<int>(SW), 4 * static_cast<int>(SH)}},
       {"3x at 129,97", {129, 97, 3 * static_cast<int>(SW), 3 * static_cast<int>(SH)}},
@@ -912,8 +946,11 @@ int main(int argc, char** argv) {
           clear_each ? " + clear      " : "              ", gpu.pct(0.5), gpu.pct(0.9), gpu.pct(1.0), cpy.pct(0.5),
           wall.pct(0.5), wall.pct(0.9), up.pct(0.5));
       // vkCmdBlitImage's nearest rounds its own way at fractional scales: checked at whole ones only.
-      if (c.r.w % static_cast<int>(SW) == 0 && c.r.h % static_cast<int>(SH) == 0)
-        for (int v = 0; v < 2; ++v) pass &= check(dbuf[v], W, H, pattern.data() + v * kFrameWords, c.r);
+      if (c.r.w % static_cast<int>(SW) == 0 && c.r.h % static_cast<int>(SH) == 0) {
+        for (int v = 0; v < 2; ++v) {
+          pass &= check(dbuf[v], W, H, pattern.data() + v * kFrameWords, c.r);
+        }
+      }
     }
     // C: the fragment present, as gpu_present.cpp records it, per filter (GpuPresent::Filter).
     static const char* const kFilterName[4] = {"        ", " +bilin ", " +seams ", " +seamsL"};
@@ -1009,9 +1046,11 @@ int main(int argc, char** argv) {
       std::printf(
           "  C fragment (present.frag)%s GPU median %.3f ms p90 %.3f max %.3f | submit-to-fence median %.3f p90 %.3f | CPU upload %.3f\n",
           kFilterName[filter], gpu.pct(0.5), gpu.pct(0.9), gpu.pct(1.0), wall.pct(0.5), wall.pct(0.9), up.pct(0.5));
-      if (filter == 0)
-        for (int v = 0; v < 2; ++v)
+      if (filter == 0) {
+        for (int v = 0; v < 2; ++v) {
           pass &= check(dbuf[v], W, H, pattern.data() + v * kFrameWords, c.r); // (filters: gpu_present_probe)
+        }
+      }
     }
 
     // D: the 3D merge (present_merge_frag.spv) on view 0, the other view plain
@@ -1021,6 +1060,7 @@ int main(int argc, char** argv) {
       u32 op, ka, kb;
       u32 fill;
     };
+
     static const MCase mcases[] = {
         {"words say hidden          ", 0, 0, 0, 0},  {"3D on top, empty          ", 1, 16, 0, 2},
         {"3D on top, opaque         ", 1, 16, 0, 0}, {"3D on top, opaque, plain  ", 3, 16, 0, 0},
@@ -1032,7 +1072,9 @@ int main(int argc, char** argv) {
         seed = seed * 1664525u + 1013904223u;
         sp[4 * kFrameWords + i] = ((seed >> 8) & 0x3FFFF) | (m.ka << 18) | (m.kb << 23) | (m.op << 28);
       }
-      for (u32 y = 0; y < SH; ++y) sp[5 * kFrameWords + y] = 16; // master brightness off
+      for (u32 y = 0; y < SH; ++y) {
+        sp[5 * kFrameWords + y] = 16; // master brightness off
+      }
       dev->flush(ssbo, 0, ssbo.size);
       bind_layer(m.fill);
       Stats gpu, wall;
@@ -1098,7 +1140,7 @@ int main(int argc, char** argv) {
       if (c.r.x == 0 && c.r.y == 0 && c.r.w == static_cast<int>(LW) && c.r.h == static_cast<int>(LH)) {
         dbuf[0].sync(true, false);
         u32 bad = 0, bx = 0, by = 0;
-        for (u32 y = 0; y < LH; ++y)
+        for (u32 y = 0; y < LH; ++y) {
           for (u32 x = 0; x < LW; ++x) {
             const u32 si = (y / lscale) * SW + x / lscale, word = sp[4 * kFrameWords + si],
                       p3 = lfill[m.fill][y * LW + x];
@@ -1113,12 +1155,15 @@ int main(int argc, char** argv) {
               by = y;
             }
           }
+        }
         dbuf[0].sync(false, false);
         if (bad) {
           std::printf("    MERGE MISMATCH: %u pixels, first at %u,%u\n", bad, bx, by);
           pass = false;
         }
-      } else if (m.op == 0) pass &= check(dbuf[0], W, H, pattern.data(), c.r);
+      } else if (m.op == 0) {
+        pass &= check(dbuf[0], W, H, pattern.data(), c.r);
+      }
     }
   }
   a->vkDeviceWaitIdle(vk->dev);

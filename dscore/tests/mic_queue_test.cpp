@@ -32,20 +32,28 @@ Run run(size_t period, double frame_seconds, int frames, int after) {
     now += frame_seconds;
     in.clear();
     while (next_burst <= now) {
-      for (size_t i = 0; i < period; ++i) in.push_back(static_cast<s16>(counter++ & 0x3FFF));
+      for (size_t i = 0; i < period; ++i) {
+        in.push_back(static_cast<s16>(counter++ & 0x3FFF));
+      }
       next_burst += period / RATE;
     }
     queue.push(in);
     queue.take(out);
     if (f < after) {
-      if (!out.empty()) last = out.back();
+      if (!out.empty()) {
+        last = out.back();
+      }
       continue;
     }
-    if (out.empty()) ++r.empty;
+    if (out.empty()) {
+      ++r.empty;
+    }
     r.shortest = std::min(r.shortest, out.size());
     r.longest = std::max(r.longest, out.size());
     for (s16 v : out) {
-      if (last >= 0 && v != ((last + 1) & 0x3FFF)) ++r.dropped;
+      if (last >= 0 && v != ((last + 1) & 0x3FFF)) {
+        ++r.dropped;
+      }
       last = v;
     }
   }
@@ -120,14 +128,18 @@ void a_game_that_opens_the_microphone_late_gets_full_frames_at_once() {
       arrived = true;
       next_burst += 819 / RATE;
     }
-    if (!arrived) queue.push(none);
+    if (!arrived) {
+      queue.push(none);
+    }
     queue.take(out);
     if (out.empty()) {
       CHECK(frames == 0); // only the cushion filling
       continue;
     }
     ++frames;
-    if (out.size() >= PER_FRAME - 8 && out.size() <= PER_FRAME + 8) ++full;
+    if (out.size() >= PER_FRAME - 8 && out.size() <= PER_FRAME + 8) {
+      ++full;
+    }
   }
   CHECK(frames > 200);
   CHECK(full == frames);
@@ -135,13 +147,18 @@ void a_game_that_opens_the_microphone_late_gets_full_frames_at_once() {
 
 std::vector<s16> tone(int amplitude) {
   std::vector<s16> v(PER_FRAME);
-  for (size_t i = 0; i < v.size(); ++i) v[i] = static_cast<s16>(i & 1 ? amplitude : -amplitude);
+  for (size_t i = 0; i < v.size(); ++i) {
+    v[i] = static_cast<s16>(i & 1 ? amplitude : -amplitude);
+  }
   return v;
 }
 
 bool silent(const std::vector<s16>& v) {
-  for (s16 s : v)
-    if (s) return false;
+  for (s16 s : v) {
+    if (s) {
+      return false;
+    }
+  }
   return true;
 }
 
@@ -172,18 +189,24 @@ double through_the_band(double hz) {
   const int settle = 32768, count = 32768;
   for (int i = 0; i < settle + count; ++i) {
     const double y = band.apply(10000 * std::sin(2 * 3.14159265358979 * hz * i / RATE));
-    if (i >= settle) sq += y * y;
+    if (i >= settle) {
+      sq += y * y;
+    }
   }
   return std::sqrt(sq / count) / (10000 / std::sqrt(2.0));
 }
 
 void the_band_keeps_speech_and_drops_rumble_and_what_would_fold_down() {
-  for (double hz : {300.0, 1000.0, 3000.0}) CHECK(through_the_band(hz) > 0.85); // speech: within 1.5 dB
-  CHECK(through_the_band(30) < 0.1);                                            // rumble
-  CHECK(through_the_band(12000) < 0.25);                                        // would fold to 4 kHz at 8 kHz
+  for (double hz : {300.0, 1000.0, 3000.0}) {
+    CHECK(through_the_band(hz) > 0.85); // speech: within 1.5 dB
+  }
+  CHECK(through_the_band(30) < 0.1);     // rumble
+  CHECK(through_the_band(12000) < 0.25); // would fold to 4 kHz at 8 kHz
   MicBand band(RATE);
   double y = 0;
-  for (int i = 0; i < 32768; ++i) y = band.apply(5000); // an offset does not pass
+  for (int i = 0; i < 32768; ++i) {
+    y = band.apply(5000); // an offset does not pass
+  }
   CHECK(std::abs(y) < 1);
 }
 

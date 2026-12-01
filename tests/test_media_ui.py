@@ -130,7 +130,6 @@ class MediaLevelTests(unittest.TestCase):
         self.assertEqual(report['media_section'], 0)
         self.assertEqual((report['view_transitions'], report['back_transitions']), (4, 0))
 
-
     def test_l2_and_r2_keep_musics_own_tabs(self):
         # L and R step the sections on Music's first page as on Videos and Books; L2 and R2 stay inside Music.
         (self.state).mkdir(parents=True)
@@ -139,6 +138,7 @@ class MediaLevelTests(unittest.TestCase):
         self.assertEqual(report['media_section'], 0)
         report = self.run_ui(keys(100, 'A') + keys(900, '['), seconds=4)
         self.assertEqual(report['media_section'], 2)  # L from Music: round to Books
+
 
 if __name__ == '__main__':
     unittest.main()

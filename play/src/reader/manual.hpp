@@ -33,7 +33,9 @@ class Manual : public View, public Pinch {
 public:
     // Once a frame: the glide in the page overview, the page chip's two seconds, a page the worker finished.
     virtual void tick(uint64_t frame) = 0;
+
     void update(Core&, uint64_t frame) final { tick(frame); }
+
     // One name from both bases (View's and Pinch's).
     bool fingers(const std::vector<std::pair<int, int>>& down) override = 0;
 };

@@ -59,8 +59,9 @@ constexpr u32 kFrameBytes = ds::SCREEN_W * ds::SCREEN_H * 4;
 
 int xioctl(int fd, unsigned long req, void* arg) {
   int r;
-  do r = ioctl(fd, req, arg);
-  while (r < 0 && errno == EINTR);
+  do {
+    r = ioctl(fd, req, arg);
+  } while (r < 0 && errno == EINTR);
   return r;
 }
 
@@ -68,7 +69,9 @@ int xioctl(int fd, unsigned long req, void* arg) {
 int open_rga(std::string* why) {
   auto try_open = [](const char* path) -> int {
     int fd = open(path, O_RDWR | O_NONBLOCK | O_CLOEXEC);
-    if (fd < 0) return -1;
+    if (fd < 0) {
+      return -1;
+    }
     v4l2_capability cap{};
     if (xioctl(fd, VIDIOC_QUERYCAP, &cap) < 0 ||
         std::strcmp(reinterpret_cast<const char*>(cap.driver), "rockchip-rga") != 0 ||
@@ -80,16 +83,22 @@ int open_rga(std::string* why) {
   };
   if (const char* d = std::getenv("DS_RGA_DEVICE")) {
     const int fd = try_open(d);
-    if (fd < 0 && why) *why = std::string(d) + " is not a rockchip-rga mem2mem device";
+    if (fd < 0 && why) {
+      *why = std::string(d) + " is not a rockchip-rga mem2mem device";
+    }
     return fd;
   }
   for (int i = 0; i < 16; ++i) {
     char path[32];
     std::snprintf(path, sizeof path, "/dev/video%d", i);
     const int fd = try_open(path);
-    if (fd >= 0) return fd;
+    if (fd >= 0) {
+      return fd;
+    }
   }
-  if (why) *why = "no rockchip-rga V4L2 device";
+  if (why) {
+    *why = "no rockchip-rga V4L2 device";
+  }
   return -1;
 }
 
@@ -97,27 +106,42 @@ class RgaPresenter final : public FramePresenter {
 public:
   static std::unique_ptr<FramePresenter> open(ScanoutOut& sink, std::string* why) {
     std::unique_ptr<RgaPresenter> p(new RgaPresenter(sink));
-    if (!p->init(why)) return nullptr;
+    if (!p->init(why)) {
+      return nullptr;
+    }
     return p;
   }
+
   ~RgaPresenter() override {
     sink_.set_gpu_writes(false);
     if (fd_ >= 0) {
       stream(false);
       close(fd_);
     }
-    for (Src& s : src_)
+    for (Src& s : src_) {
       for (int k = 0; k < frontend::SCREENS; ++k) {
-        if (s.px[k]) munmap(s.px[k], kFrameBytes);
-        if (s.fd[k] >= 0) close(s.fd[k]);
+        if (s.px[k]) {
+          munmap(s.px[k], kFrameBytes);
+        }
+        if (s.fd[k] >= 0) {
+          close(s.fd[k]);
+        }
       }
-    if (scratch_px_) munmap(scratch_px_, scratch_bytes_);
-    if (scratch_fd_ >= 0) close(scratch_fd_);
+    }
+    if (scratch_px_) {
+      munmap(scratch_px_, scratch_bytes_);
+    }
+    if (scratch_fd_ >= 0) {
+      close(scratch_fd_);
+    }
   }
 
   Kind kind() const override { return Kind::Rga; }
+
   Fit fit(SDL_Window* win, int w, int h) override {
-    if (w == sink_.width() && h == sink_.height()) return Fit::Same;
+    if (w == sink_.width() && h == sink_.height()) {
+      return Fit::Same;
+    }
     std::string why;
     if (sink_.reopen(win, w, h) && setup_capture(&why)) {
       cleared_.assign(static_cast<size_t>(std::max(0, sink_.bufs())), false);
@@ -129,9 +153,13 @@ public:
   }
 
   bool present(const u32* const fb[2], const View* views, int nviews, const Params& p) override {
-    if (p.rot != 0) return false;
+    if (p.rot != 0) {
+      return false;
+    }
     u32* px = sink_.begin_frame();
-    if (!px) return false;
+    if (!px) {
+      return false;
+    }
     const int buf = sink_.current();
     ScanoutOut::DmabufPlane plane;
     if (buf < 0 || !sink_.dmabuf_plane(buf, plane)) {
@@ -169,7 +197,9 @@ public:
     bool shown = false;
     for (int i = 0; i < nviews && i < frontend::SCREENS; ++i) {
       const View& v = views[i];
-      if (!v.shown || v.rect.w <= 0 || v.rect.h <= 0) continue;
+      if (!v.shown || v.rect.w <= 0 || v.rect.h <= 0) {
+        continue;
+      }
       // Clip the view to the buffer (the layout can hang over on an odd window).
       frontend::Rect r = v.rect;
       int sx = 0, sy = 0, sw = static_cast<int>(ds::SCREEN_W), sh = static_cast<int>(ds::SCREEN_H);
@@ -195,17 +225,20 @@ public:
         sh -= over * sh / r.h;
         r.h -= over;
       }
-      if (r.w <= 0 || r.h <= 0 || sw <= 0 || sh <= 0) continue;
+      if (r.w <= 0 || r.h <= 0 || sw <= 0 || sh <= 0) {
+        continue;
+      }
       const bool fade = v.blends && p.inset_alpha < 255;
       if (fade && !scratch_ready(plane)) {
         std::fprintf(stderr, "rga present: no scratch buffer for the fading inset (%s); drawn opaque\n",
                      std::strerror(errno));
       }
       const bool via_scratch = fade && scratch_fd_ >= 0;
-      if (dump && frame_ == dump_at)
+      if (dump && frame_ == dump_at) {
         std::fprintf(
             stderr, "rga present: view %d screen %d rect %d,%d %dx%d shown %d blends %d alpha %u fade %d scratch %d\n",
             i, v.screen, v.rect.x, v.rect.y, v.rect.w, v.rect.h, v.shown, v.blends, p.inset_alpha, fade, via_scratch);
+      }
       if (!job(s.fd[v.screen], sx, sy, sw, sh, via_scratch ? scratch_fd_ : plane.fd, r)) {
         lost_ = true;
         sink_.end_frame();
@@ -227,7 +260,9 @@ public:
         }
         dmaheap::sync_end_write(plane.fd);
       }
-      if (v.grid && p.grid < 256) grid_view(px, plane, r, v.rect, p.grid);
+      if (v.grid && p.grid < 256) {
+        grid_view(px, plane, r, v.rect, p.grid);
+      }
       shown = true;
     }
     // The overlay's rectangle, blended by the CPU (0xAARRGGBB over XRGB).
@@ -244,7 +279,9 @@ public:
           const u32* srow = o.px.data() + static_cast<size_t>(y) * p.lw;
           for (int x = x0; x < x1; ++x) {
             const u32 sv = srow[x], a = sv >> 24;
-            if (!a) continue;
+            if (!a) {
+              continue;
+            }
             if (a == 255) {
               d[x] = sv | 0xFF000000u;
               continue;
@@ -258,7 +295,9 @@ public:
         dmaheap::sync_end_write(plane.fd);
       }
       o.dirty = p.drawn; // cleared before this slot's next use
-    } else o.dirty = frontend::Rect{};
+    } else {
+      o.dirty = frontend::Rect{};
+    }
     if (dump && frame_ == dump_at) {
       const char* path = std::strchr(dump, ':') ? std::strchr(dump, ':') + 1 : dump;
       if (std::FILE* f = std::fopen(path, "wb")) {
@@ -286,12 +325,14 @@ public:
     } else if (o.dirty.w > 0 && o.dirty.h > 0) {
       const int x0 = std::max(0, o.dirty.x), y0 = std::max(0, o.dirty.y), x1 = std::min(lw, o.dirty.x + o.dirty.w),
                 y1 = std::min(lh, o.dirty.y + o.dirty.h);
-      for (int y = y0; y < y1; ++y)
+      for (int y = y0; y < y1; ++y) {
         std::memset(o.px.data() + static_cast<size_t>(y) * lw + x0, 0, static_cast<size_t>(std::max(0, x1 - x0)) * 4);
+      }
       o.dirty = frontend::Rect{};
     }
     return o.px.data();
   }
+
   void flush() override { sink_.flush(); }
 
 private:
@@ -305,7 +346,9 @@ private:
   // A panel-sized buffer the RGA scales a fading inset into (allocated on first need).
   bool scratch_ready(const ScanoutOut::DmabufPlane& plane) {
     const size_t need = static_cast<size_t>(plane.stride_bytes) * plane.height;
-    if (scratch_fd_ >= 0 && scratch_bytes_ >= need) return true;
+    if (scratch_fd_ >= 0 && scratch_bytes_ >= need) {
+      return true;
+    }
     if (scratch_fd_ >= 0) {
       munmap(scratch_px_, scratch_bytes_);
       close(scratch_fd_);
@@ -313,7 +356,9 @@ private:
       scratch_px_ = nullptr;
     }
     scratch_fd_ = dmaheap::alloc(need, [](int) { return true; }, "rga");
-    if (scratch_fd_ < 0) return false;
+    if (scratch_fd_ < 0) {
+      return false;
+    }
     scratch_px_ = static_cast<u32*>(mmap(nullptr, need, PROT_READ | PROT_WRITE, MAP_SHARED, scratch_fd_, 0));
     if (scratch_px_ == MAP_FAILED) {
       scratch_px_ = nullptr;
@@ -340,19 +385,24 @@ private:
       const u32 n = static_cast<u32>(std::max(0, dim[axis])), sn = static_cast<u32>(srcn[axis]);
       std::vector<u8>& m = *marks[axis];
       m.assign(n, 0);
-      if (n == 0 || n > 4096) continue;
+      if (n == 0 || n > 4096) {
+        continue;
+      }
       const u32 min_run = std::max<u32>(2, (n + sn - 1) / sn), pitch = n == 2 * sn ? 2 : 1;
       for (u32 s = 0; s < sn; ++s) {
         const u32 x0 = (s * n + sn - 1) / sn, x1 = ((s + 1) * n + sn - 1) / sn;
-        if (x1 - x0 >= min_run && s % pitch == 0 && x0 < n) m[x0] = 1;
+        if (x1 - x0 >= min_run && s % pitch == 0 && x0 < n) {
+          m[x0] = 1;
+        }
       }
     }
     // Per buffer column of the clipped rect: the factor (256 = untouched), 16-bit for the vector multiply.
     grid_fac_.assign(static_cast<size_t>(r.w) + 8, 256);
     for (int x = 0; x < r.w; ++x) {
       const int lx = r.x + x - full.x;
-      if (lx >= 0 && lx < static_cast<int>(grid_col_.size()) && grid_col_[static_cast<size_t>(lx)])
+      if (lx >= 0 && lx < static_cast<int>(grid_col_.size()) && grid_col_[static_cast<size_t>(lx)]) {
         grid_fac_[static_cast<size_t>(x)] = static_cast<u16>(gf);
+      }
     }
     dmaheap::sync_begin_write(plane.fd);
     const u32 pitch = plane.stride_bytes / 4;
@@ -388,13 +438,16 @@ private:
 #endif
       for (; x < r.w; ++x) {
         const u32 f = seam_row ? gf : fac[x];
-        if (f == 256) continue;
+        if (f == 256) {
+          continue;
+        }
         const u32 v = d[x];
         d[x] = 0xFF000000u | ((((v & 0xFF00FF) * f) >> 8) & 0xFF00FF) | ((((v & 0xFF00) * f) >> 8) & 0xFF00);
       }
     }
     dmaheap::sync_end_write(plane.fd);
   }
+
   struct Over {
     std::vector<u32> px;
     int w = 0, h = 0;
@@ -403,33 +456,48 @@ private:
 
   bool init(std::string* why) {
     fd_ = open_rga(why);
-    if (fd_ < 0) return false;
+    if (fd_ < 0) {
+      return false;
+    }
     // Source: 256x192 XRGB8888. V4L2 names it by byte order (B G R X): XR24 is
     // what the driver lists; the probe confirmed the channels land right.
-    if (!set_format(V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE, ds::SCREEN_W, ds::SCREEN_H, why)) return false;
+    if (!set_format(V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE, ds::SCREEN_W, ds::SCREEN_H, why)) {
+      return false;
+    }
     if (!reqbufs(V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE, 1)) {
-      if (why) *why = "RGA refuses dma-buf output buffers";
+      if (why) {
+        *why = "RGA refuses dma-buf output buffers";
+      }
       return false;
     }
     if (!stream_one(V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE, true)) {
-      if (why) *why = "RGA output stream on failed";
+      if (why) {
+        *why = "RGA output stream on failed";
+      }
       return false;
     }
-    if (!setup_capture(why)) return false;
-    for (Src& s : src_)
+    if (!setup_capture(why)) {
+      return false;
+    }
+    for (Src& s : src_) {
       for (int k = 0; k < frontend::SCREENS; ++k) {
         s.fd[k] = dmaheap::alloc(kFrameBytes, [](int) { return true; }, "rga");
         if (s.fd[k] < 0) {
-          if (why) *why = "no dma-buf for the RGA source";
+          if (why) {
+            *why = "no dma-buf for the RGA source";
+          }
           return false;
         }
         s.px[k] = static_cast<u32*>(mmap(nullptr, kFrameBytes, PROT_READ | PROT_WRITE, MAP_SHARED, s.fd[k], 0));
         if (s.px[k] == MAP_FAILED) {
           s.px[k] = nullptr;
-          if (why) *why = "cannot map the RGA source buffer";
+          if (why) {
+            *why = "cannot map the RGA source buffer";
+          }
           return false;
         }
       }
+    }
     cleared_.assign(static_cast<size_t>(std::max(0, sink_.bufs())), false);
     sink_.set_gpu_writes(true); // the device writes the sink's buffers; the CPU syncs its own touches
     name_ = std::string("RGA present (rockchip-rga, ") +
@@ -447,18 +515,21 @@ private:
     f.fmt.pix_mp.num_planes = 1;
     if (xioctl(fd_, VIDIOC_S_FMT, &f) < 0 || f.fmt.pix_mp.width != w || f.fmt.pix_mp.height != h ||
         f.fmt.pix_mp.pixelformat != V4L2_PIX_FMT_XBGR32) {
-      if (why)
+      if (why) {
         *why = std::string("RGA refuses the ") + std::to_string(w) + "x" + std::to_string(h) +
                " frame format: " + std::strerror(errno);
+      }
       return false;
     }
-    if (type == V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE) src_bytes_ = f.fmt.pix_mp.plane_fmt[0].sizeimage;
-    else {
+    if (type == V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE) {
+      src_bytes_ = f.fmt.pix_mp.plane_fmt[0].sizeimage;
+    } else {
       dst_bytes_ = f.fmt.pix_mp.plane_fmt[0].sizeimage;
       dst_stride_ = f.fmt.pix_mp.plane_fmt[0].bytesperline;
     }
     return true;
   }
+
   bool reqbufs(u32 type, u32 n) {
     v4l2_requestbuffers rb{};
     rb.type = static_cast<v4l2_buf_type>(type);
@@ -466,46 +537,65 @@ private:
     rb.count = n;
     return xioctl(fd_, VIDIOC_REQBUFS, &rb) == 0 && rb.count >= n;
   }
+
   // The capture side follows the sink's buffer: a format change is refused
   // while the queue holds buffers, so it is torn down and set up again.
   bool setup_capture(std::string* why) {
     stream_one(V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE, false);
     reqbufs(V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE, 0);
-    if (!set_capture_format(why)) return false;
+    if (!set_capture_format(why)) {
+      return false;
+    }
     if (!reqbufs(V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE, 1)) {
-      if (why) *why = "RGA refuses dma-buf capture buffers";
+      if (why) {
+        *why = "RGA refuses dma-buf capture buffers";
+      }
       return false;
     }
     if (!stream_one(V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE, true)) {
-      if (why) *why = "RGA capture stream on failed";
+      if (why) {
+        *why = "RGA capture stream on failed";
+      }
       return false;
     }
     return true;
   }
+
   bool set_capture_format(std::string* why) {
     ScanoutOut::DmabufPlane p;
     if (!sink_.dmabuf_plane(0, p)) {
-      if (why) *why = "the sink has no dma-buf";
+      if (why) {
+        *why = "the sink has no dma-buf";
+      }
       return false;
     }
     if (p.fourcc != 0x34325258u /* XR24 */) {
-      if (why) *why = "the sink's format is not XRGB8888";
+      if (why) {
+        *why = "the sink's format is not XRGB8888";
+      }
       return false;
     }
-    if (!set_format(V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE, p.width, p.height, why)) return false;
+    if (!set_format(V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE, p.width, p.height, why)) {
+      return false;
+    }
     if (dst_stride_ != p.stride_bytes) {
-      if (why) *why = "RGA pitch differs from the scanout pitch";
+      if (why) {
+        *why = "RGA pitch differs from the scanout pitch";
+      }
       return false;
     }
     return true;
   }
+
   bool stream_one(u32 type, bool on) {
     int tt = static_cast<int>(type);
     return xioctl(fd_, on ? VIDIOC_STREAMON : VIDIOC_STREAMOFF, &tt) == 0;
   }
+
   bool stream(bool on) {
     return stream_one(V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE, on) & stream_one(V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE, on);
   }
+
   bool select(u32 type, u32 target, int x, int y, int w, int h) {
     v4l2_selection s{};
     s.type = type;
@@ -516,11 +606,14 @@ private:
     s.r.height = static_cast<u32>(h);
     return xioctl(fd_, VIDIOC_S_SELECTION, &s) == 0;
   }
+
   bool queue(u32 type, int dmafd, u32 bytes) {
     v4l2_plane pl{};
     pl.m.fd = dmafd;
     pl.length = bytes;
-    if (type == V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE) pl.bytesused = bytes;
+    if (type == V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE) {
+      pl.bytesused = bytes;
+    }
     v4l2_buffer b{};
     b.type = static_cast<v4l2_buf_type>(type);
     b.memory = V4L2_MEMORY_DMABUF;
@@ -529,6 +622,7 @@ private:
     b.length = 1;
     return xioctl(fd_, VIDIOC_QBUF, &b) == 0;
   }
+
   bool dequeue(u32 type) {
     v4l2_plane pl{};
     v4l2_buffer b{};
@@ -538,23 +632,34 @@ private:
     b.length = 1;
     return xioctl(fd_, VIDIOC_DQBUF, &b) == 0;
   }
+
   // One synchronous job: source rectangle of `sfd` into `r` of `dfd`.
   bool job(int sfd, int sx, int sy, int sw, int sh, int dfd, const frontend::Rect& r) {
-    if (!select(V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE, V4L2_SEL_TGT_CROP, sx, sy, sw, sh)) return fail("crop");
-    if (!select(V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE, V4L2_SEL_TGT_COMPOSE, r.x, r.y, r.w, r.h)) return fail("compose");
+    if (!select(V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE, V4L2_SEL_TGT_CROP, sx, sy, sw, sh)) {
+      return fail("crop");
+    }
+    if (!select(V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE, V4L2_SEL_TGT_COMPOSE, r.x, r.y, r.w, r.h)) {
+      return fail("compose");
+    }
     if (!queue(V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE, sfd, src_bytes_) ||
-        !queue(V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE, dfd, dst_bytes_))
+        !queue(V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE, dfd, dst_bytes_)) {
       return fail("queue");
+    }
     pollfd p{fd_, POLLIN | POLLOUT, 0};
-    if (poll(&p, 1, 500) <= 0) return fail("job timed out");
-    if (!dequeue(V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE) || !dequeue(V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE))
+    if (poll(&p, 1, 500) <= 0) {
+      return fail("job timed out");
+    }
+    if (!dequeue(V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE) || !dequeue(V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE)) {
       return fail("dequeue");
+    }
     return true;
   }
+
   bool fail(const char* what) {
     std::fprintf(stderr, "rga present: %s failed: %s\n", what, std::strerror(errno));
     return false;
   }
+
   ScanoutOut& sink_;
   int fd_ = -1;
   u32 src_bytes_ = 0, dst_bytes_ = 0, dst_stride_ = 0;
@@ -577,7 +682,9 @@ std::unique_ptr<FramePresenter> open_rga_presenter(ScanoutOut& sink, std::string
 }
 #else
 std::unique_ptr<FramePresenter> open_rga_presenter(ScanoutOut&, std::string* why) {
-  if (why) *why = "RGA present needs Linux V4L2 with dma-buf mem2mem";
+  if (why) {
+    *why = "RGA present needs Linux V4L2 with dma-buf mem2mem";
+  }
   return nullptr;
 }
 #endif

@@ -50,6 +50,22 @@ class StartupIntegrityTests(unittest.TestCase):
     def save(self):
         (self.app / "manifest.json").write_text(json.dumps(self.manifest))
 
+    def test_release_in_the_read_only_image_is_not_rehashed_at_launch(self):
+        (self.app / "emulators/rgds-play/rgds-play").write_bytes(b"damaged engine")
+        read_only = os.statvfs_result((0,) * 8 + (os.ST_RDONLY, 255))
+        writable = os.statvfs_result((0,) * 10)
+        with patch.object(activate, "IMAGE_RELEASES",
+                          self.app.parent), patch.object(activate.os, "statvfs", return_value=read_only):
+            activate.verify_engine(self.app, "rgds-play")
+        # A release on a writable card, or one outside the image's folder, is still checked.
+        with patch.object(activate, "IMAGE_RELEASES",
+                          self.app.parent), patch.object(activate.os, "statvfs", return_value=writable):
+            with self.assertRaisesRegex(ValueError, "SHA-256"):
+                activate.verify_engine(self.app, "rgds-play")
+        with patch.object(activate.os, "statvfs", return_value=read_only):
+            with self.assertRaisesRegex(ValueError, "SHA-256"):
+                activate.verify_engine(self.app, "rgds-play")
+
     def test_engine_hash_is_deferred_and_verified_before_selected_engine_launch(self):
         (self.app / "emulators/rgds-play/rgds-play").write_bytes(b"damaged engine")
         activate.verify_startup(self.app)

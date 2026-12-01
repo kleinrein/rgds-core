@@ -66,31 +66,35 @@ int main() {
     shade.snap(false);
     CHECK(!shade.visible());
 
-    // The D-pad over the grid: wide tiles, four columns of toggles, full-width sliders and the footer.
+    // The D-pad over the grid: wide tiles, two rows of six symbols (Settings and Power closing the second), then
+    // full-width sliders and the music card.
     cc::Focus focus;
     CHECK(focus.item == cc::Wifi);
     CHECK(focus.move(1, 0) && focus.item == cc::Bluetooth);
     CHECK(focus.move(1, 0) && focus.item == cc::Beam);
     CHECK(!focus.move(1, 0));
-    CHECK(focus.move(0, 1) && focus.item == cc::Tile0 + 2); // under Beam's left edge: the third toggle
-    CHECK(focus.move(1, 0) && focus.item == cc::Tile0 + 3);
-    CHECK(focus.move(0, 1) && focus.item == cc::Tile0 + 7);
+    CHECK(focus.move(0, 1) && focus.item == cc::Tile0 + 6); // under Beam's left edge: the fifth symbol, Vibration
+    CHECK(focus.move(1, 0) && focus.item == cc::Tile0 + 7);
+    CHECK(focus.move(0, 1) && focus.item == cc::Power);
     CHECK(focus.move(0, 1) && focus.item == cc::Brightness);
     CHECK(focus.move(0, 1) && focus.item == cc::Volume);
     CHECK(focus.move(0, 1) && focus.item == cc::Music);
-    CHECK(focus.move(0, 1) && focus.item == cc::Power); // the column it came down is kept
     CHECK(!focus.move(0, 1));
+    for (int i = 0; i < 3; i++) {
+        CHECK(focus.move(0, -1));
+    }
+    CHECK(focus.item == cc::Power); // back up through the sliders, in the column it came down
     CHECK(focus.move(-1, 0) && focus.item == cc::Settings);
-    for (int i = 0; i < 4; i++) CHECK(focus.move(0, -1));
-    CHECK(focus.item == cc::Tile0 + 5); // back up through the sliders, in the column beside Power it left from
-    CHECK(focus.move(0, -1) && focus.item == cc::Tile0 + 1);
-    CHECK(focus.move(0, -1) && focus.item == cc::Bluetooth);
+    CHECK(focus.move(0, -1) && focus.item == cc::Tile0 + 6);
+    CHECK(focus.move(0, -1) && focus.item == cc::Beam);
     CHECK(!focus.move(0, -1));
+    CHECK(focus.move(-1, 0) && focus.item == cc::Bluetooth);
     CHECK(focus.move(-1, 0) && focus.item == cc::Wifi);
     CHECK(!focus.move(-1, 0));
     focus.to(cc::Bluetooth);
     CHECK(focus.column == 4);
-    CHECK(focus.move(0, 1) && focus.item == cc::Tile0 + 1); // under Bluetooth: the second toggle
+    CHECK(focus.move(0, 1) && focus.item == cc::Tile0 + 2); // under Bluetooth: the third symbol, Power mode
+    CHECK(cc::grid_slot(cc::Settings) == 10 && cc::grid_slot(cc::Tile0 + 9) == 9 && cc::grid_slot(cc::Music) == -1);
 
     // Restart and Power off ask for a second press within a few seconds.
     cc::Arm arm;
@@ -114,7 +118,9 @@ int main() {
     CHECK(lit.at_time(6200, true) == 0);
     CHECK(lit.set(true, 7000, false) && lit.at_time(7000, false) == 1);
 
-    if (failures) return 1;
+    if (failures) {
+        return 1;
+    }
     std::printf("control center: ok\n");
     return 0;
 }

@@ -18,12 +18,15 @@ struct VramView {
   std::array<u8*, 32> ptr{};  // per block, nullptr unless exactly one bank
 
   u32 blocks() const { return size / BLOCK; }
+
   u32 addr_mask() const { return size - 1; }
 
   // Direct pointer for `len` bytes at `addr` if the block is unique and not crossed; else nullptr.
   const u8* direct(u32 addr, u32 len) const {
     addr &= addr_mask();
-    if (((addr & (BLOCK - 1)) + len) > BLOCK) return nullptr;
+    if (((addr & (BLOCK - 1)) + len) > BLOCK) {
+      return nullptr;
+    }
     return ptr[addr / BLOCK] ? ptr[addr / BLOCK] + (addr & (BLOCK - 1)) : nullptr;
   }
 };
@@ -49,6 +52,7 @@ public:
   void write32(const VramView& v, u32 addr, u32 val) const;
 
   u8* bank(int i) const { return banks_[i]; }
+
   // Point the views at other storage for the banks (a copy of this map reading a copy of the banks).
   void rebase(u8* const banks[9]);
   static constexpr u32 BANK_MASK[9] = {0x1FFFF, 0x1FFFF, 0x1FFFF, 0x1FFFF, 0xFFFF, 0x3FFF, 0x3FFF, 0x7FFF, 0x3FFF};
@@ -58,7 +62,9 @@ public:
   // the same banks back them and none has a writable generation above g. `block_signature`
   // identifies which banks back a range block by block, so a bank swap between slots counts.
   u32 generation() const { return gen_; }
+
   u32 bank_writable_gen(int bank) const { return writable_gen_[bank]; }
+
   u64 block_signature(const VramView& v, u32 addr, u32 len, u32& banks) const;
 
 private:
@@ -74,10 +80,13 @@ inline u8 vram_fetch8(const VramMap& vm, const VramView& v, u32 a) {
   const u8* p = v.ptr[a / VramView::BLOCK];
   return p ? p[a & (VramView::BLOCK - 1)] : vm.read8(v, a);
 }
+
 inline u16 vram_fetch16(const VramMap& vm, const VramView& v, u32 a) {
   a &= v.addr_mask() & ~1u;
   const u8* p = v.ptr[a / VramView::BLOCK];
-  if (!p) return vm.read16(v, a);
+  if (!p) {
+    return vm.read16(v, a);
+  }
   u16 r;
   std::memcpy(&r, p + (a & (VramView::BLOCK - 1)), 2);
   return r;

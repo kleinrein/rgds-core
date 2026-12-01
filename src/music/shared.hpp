@@ -17,9 +17,21 @@ inline constexpr int eq_bands = 10;
 inline constexpr int viz_bands = 64;
 inline constexpr int viz_wave = 512;
 
-enum class Status : uint32_t { Stopped, Playing, Paused };
-enum class Route : uint32_t { Speaker, Bluetooth, Headphones };
-enum class Repeat : uint32_t { Off, All, One };
+enum class Status : uint32_t {
+    Stopped,
+    Playing,
+    Paused
+};
+enum class Route : uint32_t {
+    Speaker,
+    Bluetooth,
+    Headphones
+};
+enum class Repeat : uint32_t {
+    Off,
+    All,
+    One
+};
 
 struct Now {
     Status status = Status::Stopped;
@@ -69,9 +81,13 @@ struct Shared {
 inline bool read_now(const Shared& shared, Now& out) {
     for (int attempt = 0; attempt < 8; attempt++) {
         const uint32_t before = shared.sequence.load(std::memory_order_acquire);
-        if (before & 1) continue;
+        if (before & 1) {
+            continue;
+        }
         std::memcpy(static_cast<void*>(&out), static_cast<const void*>(&shared.now), sizeof(Now));
-        if (shared.sequence.load(std::memory_order_acquire) == before) return true;
+        if (shared.sequence.load(std::memory_order_acquire) == before) {
+            return true;
+        }
     }
     return false;
 }

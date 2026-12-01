@@ -24,31 +24,42 @@ struct InputTestAccess {
     Input::Bind b;
     b.kind = Input::Bind::PadButton;
     b.code = bt;
-    for (const bool down : {true, false})
-      if (!in.pad_down(b, down)) in.menu_fallback_pad(b, down);
+    for (const bool down : {true, false}) {
+      if (!in.pad_down(b, down)) {
+        in.menu_fallback_pad(b, down);
+      }
+    }
   }
+
   static void tap_key(Input& in, SDL_Keycode k) {
-    for (const bool down : {true, false})
-      if (!in.key_down(k, down)) in.menu_fallback_key(k, down);
+    for (const bool down : {true, false}) {
+      if (!in.key_down(k, down)) {
+        in.menu_fallback_key(k, down);
+      }
+    }
   }
+
   static bool capture(Input& in, SDL_Keycode k) {
     SDL_Event e{};
     e.type = SDL_KEYDOWN;
     e.key.keysym.sym = k;
     return in.capture_event(e);
   }
+
   static bool capture_key(Input& in, SDL_Keycode k, bool down) {
     SDL_Event e{};
     e.type = down ? SDL_KEYDOWN : SDL_KEYUP;
     e.key.keysym.sym = k;
     return in.capture_event(e);
   }
+
   static bool capture_pad(Input& in, SDL_GameControllerButton b, bool down) {
     SDL_Event e{};
     e.type = down ? SDL_CONTROLLERBUTTONDOWN : SDL_CONTROLLERBUTTONUP;
     e.cbutton.button = b;
     return in.capture_event(e);
   }
+
   static bool capture_axis(Input& in, SDL_GameControllerAxis a, Sint16 v) {
     SDL_Event e{};
     e.type = SDL_CONTROLLERAXISMOTION;
@@ -56,18 +67,22 @@ struct InputTestAccess {
     e.caxis.value = v;
     return in.capture_event(e);
   }
+
   static bool capture_other(Input& in, Uint32 type) {
     SDL_Event e{};
     e.type = type;
     return in.capture_event(e);
   }
+
   static bool reachable(const Input& in, int b) { return in.reachable(b); }
+
   static bool pad(Input& in, SDL_GameControllerButton bt, bool down) {
     Input::Bind b;
     b.kind = Input::Bind::PadButton;
     b.code = bt;
     return in.pad_down(b, down);
   }
+
   static bool pad_axis(Input& in, SDL_GameControllerAxis a, bool neg, bool down) {
     Input::Bind b;
     b.kind = Input::Bind::PadAxis;
@@ -75,13 +90,21 @@ struct InputTestAccess {
     b.neg = neg;
     return in.pad_down(b, down);
   }
+
   static void axis(Input& in, SDL_GameControllerAxis a, Sint16 v) { in.axis(a, v); }
+
   static void hold_mod(Input& in, bool down) { in.pad_mod_down_ = down; }
+
   static void physical_axis(Input& in, SDL_GameControllerAxis a, Sint16 v) { in.physical_axis(a, v); }
+
   static bool pen_down(const Input& in) { return in.stylus_down_ != 0; }
+
   static bool key_free(const Input& in, SDL_Keycode k) { return in.key_control_free(k); }
+
   static u32 fb_pressed(const Input& in) { return in.menu_fb_pressed_; }
+
   static u32 fb_held(const Input& in) { return in.menu_fb_held_; }
+
   static bool quit(const Input& in) { return in.quit_; }
 };
 
@@ -95,10 +118,12 @@ constexpr u32 kA = 1u << B::BTN_A, kB = 1u << B::BTN_B;
 struct Rig {
   Config cfg;
   Input in;
+
   Rig& set(const char* k, const char* v) {
     cfg.set(k, v);
     return *this;
   }
+
   Input& go() {
     in.configure(cfg);
     return in;
@@ -412,7 +437,9 @@ void test_modifier_alone_is_a_hotkey() {
     CHECK(only(in, Action::Pause));
     CHECK(in.take_menu_presses() == 0);
     bool said = false;
-    for (const std::string& w : in.collisions()) said |= w.find("HIDES PAD") != std::string::npos;
+    for (const std::string& w : in.collisions()) {
+      said |= w.find("HIDES PAD") != std::string::npos;
+    }
     CHECK(said);
   }
   // Binding a chord in the menu: capture ends on the chord, before the
@@ -498,13 +525,17 @@ void test_face_positions() {
 // The pen follows a stick, not one of its two axes, so the Controls page
 // stores which stick the player pushed rather than the axis event it saw.
 void test_stylus_axis_reads_the_stick() {
-  for (const char* a : {"+leftx", "-leftx", "+lefty", "-lefty"}) CHECK(std::string(Input::stylus_axis_of(a)) == "left");
-  for (const char* a : {"+rightx", "-rightx", "+righty", "-righty"})
+  for (const char* a : {"+leftx", "-leftx", "+lefty", "-lefty"}) {
+    CHECK(std::string(Input::stylus_axis_of(a)) == "left");
+  }
+  for (const char* a : {"+rightx", "-rightx", "+righty", "-righty"}) {
     CHECK(std::string(Input::stylus_axis_of(a)) == "right");
+  }
   // A trigger or a button says nothing about which stick, so the row keeps
   // what it had rather than guessing.
-  for (const char* a : {"+lefttrigger", "+righttrigger", "leftstick", "a", "", "+"})
+  for (const char* a : {"+lefttrigger", "+righttrigger", "leftstick", "a", "", "+"}) {
     CHECK(Input::stylus_axis_of(a) == nullptr);
+  }
 }
 
 // The page offers to reset these rows, so its idea of a default has to be the
@@ -560,7 +591,9 @@ void test_pad_labels() {
                             {"r3", "rightstick"},
                             {"mod+l1", "mod+leftshoulder"},
                             {"mod+start+select", "mod+start+back"}};
-  for (const auto& p : pairs) CHECK(Input::pad_label(p[0]) == Input::pad_label(p[1]));
+  for (const auto& p : pairs) {
+    CHECK(Input::pad_label(p[0]) == Input::pad_label(p[1]));
+  }
 }
 
 // The pen's tap button takes a second binding, pad.stylus_button.alt, and
@@ -715,7 +748,9 @@ void test_guitar_grip_frets() {
   f = in.frame();
   CHECK(f.frets == 0xC); // yellow and blue still held
   const int x0 = in.stylus_x();
-  for (int i = 0; i < 8; ++i) in.update_stylus();
+  for (int i = 0; i < 8; ++i) {
+    in.update_stylus();
+  }
   CHECK(in.stylus_x() == x0); // the hold never engaged
   in.set_guitar_grip(false);
   CHECK(T::pad(in, SDL_CONTROLLER_BUTTON_LEFTSHOULDER, true));
@@ -744,13 +779,17 @@ void test_guitar_grip_strum() {
     const ds::input::Frame f = in.frame();
     CHECK((f.buttons & kUpDown) == 0);
     ys[i] = f.down ? f.y : -1;
-    if (i < 4) CHECK(f.down && f.x == 150);
+    if (i < 4) {
+      CHECK(f.down && f.x == 150);
+    }
   }
   CHECK(ys[0] < ys[1] && ys[1] < ys[2] && ys[2] < ys[3] && ys[4] == -1); // down the strings, then lifted
   CHECK(T::pad(in, SDL_CONTROLLER_BUTTON_DPAD_UP, true));
   const ds::input::Frame up = in.frame();
   CHECK(up.down && up.y == ys[3]); // the next stroke goes back up
-  for (int i = 0; i < 5; ++i) in.frame();
+  for (int i = 0; i < 5; ++i) {
+    in.frame();
+  }
   CHECK(!in.frame().down);
   CHECK(T::pad(in, SDL_CONTROLLER_BUTTON_DPAD_UP, false));
   CHECK(T::pad(in, SDL_CONTROLLER_BUTTON_LEFTSHOULDER, false));
@@ -767,7 +806,9 @@ void test_guitar_grip_strum() {
   const int y0 = in2.stylus_y();
   CHECK(T::pad(in2, SDL_CONTROLLER_BUTTON_BACK, true));
   CHECK(T::pad(in2, SDL_CONTROLLER_BUTTON_DPAD_DOWN, true));
-  for (int i = 0; i < 8; ++i) in2.update_stylus();
+  for (int i = 0; i < 8; ++i) {
+    in2.update_stylus();
+  }
   CHECK(in2.stylus_y() > y0 && !in2.frame().down);
 }
 
@@ -787,7 +828,9 @@ void test_stick_dpad_moves_the_pen_under_the_chord() {
   CHECK(in.stylus_x() == x0); // no chord: not the pen's
   CHECK(T::pad(in, SDL_CONTROLLER_BUTTON_LEFTSHOULDER, true));
   CHECK((in.frame().buttons & kDpad) == 0); // held across the press, and let go
-  for (int i = 0; i < 8; ++i) in.update_stylus();
+  for (int i = 0; i < 8; ++i) {
+    in.update_stylus();
+  }
   CHECK(in.stylus_x() > x0);
   T::axis(in, SDL_CONTROLLER_AXIS_LEFTX, 30001);
   CHECK((in.frame().buttons & kDpad) == 0);

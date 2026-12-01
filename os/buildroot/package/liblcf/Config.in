@@ -1,0 +1,17 @@
+config BR2_PACKAGE_LIBLCF
+	bool "liblcf"
+	depends on BR2_INSTALL_LIBSTDCPP
+	depends on BR2_USE_WCHAR # icu
+	depends on BR2_TOOLCHAIN_HAS_THREADS # icu
+	depends on BR2_TOOLCHAIN_GCC_AT_LEAST_7 # icu
+	depends on BR2_HOST_GCC_AT_LEAST_7 # icu
+	select BR2_PACKAGE_EXPAT
+	select BR2_PACKAGE_ICU
+	select BR2_PACKAGE_INIH
+	help
+	  EasyRPG's library for RPG Maker 2000/2003 game data (the
+	  database, maps and saves). Built static, into the EasyRPG
+	  core (libretro-easyrpg); ICU decodes the games' code pages
+	  (Shift-JIS, GBK, Big5, Windows-1251 ...).
+
+	  https://github.com/EasyRPG/liblcf

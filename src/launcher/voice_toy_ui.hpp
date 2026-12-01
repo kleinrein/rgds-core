@@ -19,7 +19,11 @@ namespace voice_layout {
 constexpr SDL_Rect startup{392, 20, 224, 44};
 constexpr SDL_Rect pad{24, 92, 592, 196};
 constexpr int voices_y = 300, voice_w = 88, voice_h = 76;
-inline int voice_x(int i) { return 26 + i * 100; }
+
+inline int voice_x(int i) {
+    return 26 + i * 100;
+}
+
 // Under the voices: the page dots between two arrows (six voices a page).
 constexpr int pages_y = 397;
 constexpr SDL_Rect page_left{188, 380, 60, 34}, page_right{392, 380, 60, 34};
@@ -27,7 +31,10 @@ constexpr int buttons_y = 432, button_w = 196;
 constexpr std::array<int, 3> button_x = {16, 222, 428}; // record, play, clear
 // The upper screen: the talking face's card and the six sounds under it.
 constexpr int slots_y = 326, slot_w = 88, slot_h = 84;
-inline int slot_x(int i) { return 26 + i * 100; }
+
+inline int slot_x(int i) {
+    return 26 + i * 100;
+}
 } // namespace voice_layout
 
 struct VoiceToyUi {
@@ -48,7 +55,12 @@ struct VoiceToyUi {
     std::vector<float> demo; // preview: a made-up "hello" stands in for the microphone
     Uint32 record_at = 0;
     // Touch.
-    enum class Touch { None, Pad, Button, Strip } touch = Touch::None;
+    enum class Touch {
+        None,
+        Pad,
+        Button,
+        Strip
+    } touch = Touch::None;
     // The voice strip swipes between pages: it follows the finger (strip_dx), and after a turn or a short pull it
     // slides the rest of the way from strip_from to rest over strip_ms.
     int strip_x0 = 0;

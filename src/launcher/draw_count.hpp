@@ -5,7 +5,8 @@
 #include "platform/sdl_dynamic.hpp"
 
 namespace rgds::draw_count {
-inline long copies = 0, fills = 0, lines = 0, uploads = 0, upload_px = 0; // this frame: copies, fills, lines, UpdateTexture
+inline long copies = 0, fills = 0, lines = 0, uploads = 0,
+            upload_px = 0; // this frame: copies, fills, lines, UpdateTexture
 inline Sdl* api = nullptr;
 inline decltype(&SDL_RenderCopy) copy = nullptr;
 inline decltype(&SDL_RenderCopyF) copy_f = nullptr;
@@ -19,8 +20,11 @@ inline decltype(&SDL_RenderDrawRect) rect = nullptr;
 inline decltype(&SDL_UpdateTexture) update = nullptr;
 inline decltype(&SDL_SetRenderTarget) target = nullptr;
 inline long targets = 0;
+
 inline void install(Sdl& s) {
-    if (api) return;
+    if (api) {
+        return;
+    }
     api = &s;
     copy = s.RenderCopy, copy_f = s.RenderCopyF, copy_ex = s.RenderCopyEx, fill = s.RenderFillRect;
     fill_f = s.RenderFillRectF, fill_n = s.RenderFillRects, fill_nf = s.RenderFillRectsF, line = s.RenderDrawLine;
@@ -38,11 +42,12 @@ inline void install(Sdl& s) {
         copies++;
         return copy(r, t, a, b);
     };
-    if (copy_f)
+    if (copy_f) {
         s.RenderCopyF = [](SDL_Renderer* r, SDL_Texture* t, const SDL_Rect* a, const SDL_FRect* b) {
             copies++;
             return copy_f(r, t, a, b);
         };
+    }
     s.RenderCopyEx = [](SDL_Renderer* r, SDL_Texture* t, const SDL_Rect* a, const SDL_Rect* b, double angle,
                         const SDL_Point* c, SDL_RendererFlip flip) {
         copies++;
@@ -52,20 +57,22 @@ inline void install(Sdl& s) {
         fills++;
         return fill(r, a);
     };
-    if (fill_f)
+    if (fill_f) {
         s.RenderFillRectF = [](SDL_Renderer* r, const SDL_FRect* a) {
             fills++;
             return fill_f(r, a);
         };
+    }
     s.RenderFillRects = [](SDL_Renderer* r, const SDL_Rect* a, int n) {
         fills++;
         return fill_n(r, a, n);
     };
-    if (fill_nf)
+    if (fill_nf) {
         s.RenderFillRectsF = [](SDL_Renderer* r, const SDL_FRect* a, int n) {
             fills++;
             return fill_nf(r, a, n);
         };
+    }
     s.RenderDrawLine = [](SDL_Renderer* r, int x1, int y1, int x2, int y2) {
         lines++;
         return line(r, x1, y1, x2, y2);

@@ -20,16 +20,25 @@ inline constexpr double kFrameBudgetMs = 1000.0 / 59.8261;
 // `label` names the series. SDL also prints a "work" series (emulation +
 // present, pacing excluded), meaningful only with --no-vsync.
 inline void frame_report(const std::vector<double>& frame_ms, const char* label = "frame") {
-  if (frame_ms.empty()) return;
+  if (frame_ms.empty()) {
+    return;
+  }
   std::vector<double> v = frame_ms;
   std::sort(v.begin(), v.end());
   double sum = 0;
-  for (double x : v) sum += x;
+  for (double x : v) {
+    sum += x;
+  }
   const size_t n = v.size();
-  auto pct = [&](double p) { return v[std::min(n - 1, static_cast<size_t>(p * n))]; };
+  auto pct = [&](double p) {
+    return v[std::min(n - 1, static_cast<size_t>(p * n))];
+  };
   size_t over = 0;
-  for (double x : v)
-    if (x > kFrameBudgetMs) ++over;
+  for (double x : v) {
+    if (x > kFrameBudgetMs) {
+      ++over;
+    }
+  }
   // p95 is the gating tier; p99/max are reported but not gated on since
   // loading screens legitimately spend frame time there.
   std::fprintf(stderr, "%s ms: median %.3f mean %.3f p90 %.3f p95 %.3f p99 %.3f max %.3f min %.3f total %.1f\n", label,
@@ -38,10 +47,14 @@ inline void frame_report(const std::vector<double>& frame_ms, const char* label 
                100.0 * static_cast<double>(over) / static_cast<double>(n));
 
   // Locate overruns for --dump-from/--dump-count; frame_ms is in run order.
-  if (!over) return;
+  if (!over) {
+    return;
+  }
   size_t worst_i = 0, bursts = 0, longest = 0, longest_at = 0, cur = 0, cur_at = 0;
   for (size_t i = 0; i < frame_ms.size(); ++i) {
-    if (frame_ms[i] > frame_ms[worst_i]) worst_i = i;
+    if (frame_ms[i] > frame_ms[worst_i]) {
+      worst_i = i;
+    }
     if (frame_ms[i] > kFrameBudgetMs) {
       if (cur == 0) {
         ++bursts;
@@ -51,7 +64,9 @@ inline void frame_report(const std::vector<double>& frame_ms, const char* label 
         longest = cur;
         longest_at = cur_at;
       }
-    } else cur = 0;
+    } else {
+      cur = 0;
+    }
   }
   std::fprintf(stderr, "  worst frame #%zu at %.3f ms; %zu bursts, longest %zu frames from #%zu\n", worst_i,
                frame_ms[worst_i], bursts, longest, longest_at);
@@ -61,8 +76,11 @@ inline void frame_report(const std::vector<double>& frame_ms, const char* label 
   std::fprintf(stderr, "  over-budget per %zu-frame window:", span);
   for (size_t w = 0; w < W; ++w) {
     size_t c = 0;
-    for (size_t i = w * span; i < std::min(frame_ms.size(), (w + 1) * span); ++i)
-      if (frame_ms[i] > kFrameBudgetMs) ++c;
+    for (size_t i = w * span; i < std::min(frame_ms.size(), (w + 1) * span); ++i) {
+      if (frame_ms[i] > kFrameBudgetMs) {
+        ++c;
+      }
+    }
     std::fprintf(stderr, " %zu", c);
   }
   std::fputc('\n', stderr);
@@ -76,7 +94,9 @@ inline void frame_report(const std::vector<double>& frame_ms, const char* label 
 // slow by it. The time says how slow; the count alone does not (a tier whose flip waits for the panel's refresh
 // loses a little on many frames when the panel is a shade slower than the DS, and the run is still at speed).
 inline void pacing_report(const std::vector<double>& late_ms, double lost_ms, unsigned long long slips) {
-  if (late_ms.empty()) return;
+  if (late_ms.empty()) {
+    return;
+  }
   size_t late = 0, late1 = 0, run = 0, longest = 0;
   double worst = 0, sum = 0;
   for (double x : late_ms) {
@@ -84,9 +104,15 @@ inline void pacing_report(const std::vector<double>& late_ms, double lost_ms, un
       ++late;
       sum += x;
       worst = std::max(worst, x);
-      if (++run > longest) longest = run;
-    } else run = 0;
-    if (x > 1.0) ++late1;
+      if (++run > longest) {
+        longest = run;
+      }
+    } else {
+      run = 0;
+    }
+    if (x > 1.0) {
+      ++late1;
+    }
   }
   std::fprintf(
       stderr,

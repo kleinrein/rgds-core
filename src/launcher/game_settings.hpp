@@ -4,20 +4,20 @@
 
 void App::ds_controls_row(SDL_Renderer* r, int y, int i) {
     const std::array<std::string, 6> names = {"Blow into microphone", "Close and open DS lid", "DS language",
-                                              "Real microphone",      "DS nickname",           "Play together"};
+                                              "Real microphone",      "DS nickname",           "Online play"};
     const bool no_network = kid_locked() && !active_profile().allow_wireless;
-    const std::array<std::string, 6> languages = {"Japanese", "English", "French", "German", "Italian", "Spanish"};
-    int language = ds_settings.count("language") ? std::clamp(std::atoi(ds_settings["language"].c_str()), 0, 5) : 1;
-    // Play together sums up what is on: online play wins over local wireless in the engine.
-    const std::string together = no_network      ? "Off"
-                                 : ds_online()   ? online_names()[ds_online()]
-                                 : ds_wireless() ? locale.text("Local wireless")
-                                                 : "Off";
+    // A game without its own DS language starts in the profile's (Profiles > DS language).
+    const auto& languages = ds_language_names();
+    const bool own_language = ds_settings.count("language") > 0;
+    const int language = own_language ? std::clamp(std::atoi(ds_settings["language"].c_str()), 0, 5) : ds_language();
+    // Local wireless is no setting here: Nearby's Play and Join start it for one launch (1 Dec 2026).
+    const std::string together = no_network ? "Off" : online_names()[ds_online()];
     list_row(r, y, i, names[i],
              !ds_supported() ? "Engine managed"
              : i == 5        ? together
              : i == 4        ? (ds_settings.count("nickname") ? ds_settings["nickname"] : ds_owner_name())
-             : i == 2        ? languages[language]
+             : i == 2        ? (own_language ? languages[size_t(language)]
+                                             : inherited_label(locale.text(languages[size_t(language)])))
              : i == 3        ? (ds_settings.count("microphone") && ds_settings["microphone"] == "0") ? "Off" : "On"
              : o.game_menu   ? "2 seconds"
                              : "In game",
@@ -25,23 +25,39 @@ void App::ds_controls_row(SDL_Renderer* r, int y, int i) {
 }
 
 void App::ds_controls_action() {
-    if (!ds_supported()) return;
+    if (!ds_supported()) {
+        return;
+    }
     if (settings.focus < 2) {
-        if (o.game_menu) menu_request(settings.focus == 0 ? "ds:blow" : "ds:lid");
+        if (o.game_menu) {
+            menu_request(settings.focus == 0 ? "ds:blow" : "ds:lid");
+        }
         return;
     }
     // In a game every change takes effect there and then, each the only way it can (ds_apply_in_game).
     if (settings.focus == 2) {
-        const int language = ds_settings.count("language") ? std::atoi(ds_settings["language"].c_str()) : 1;
-        show_picker("DS language", {"Japanese", "English", "French", "German", "Italian", "Spanish"}, language,
-                    [this, language](int n) {
-                        if (n == language) return;
-                        save_ds_setting("language", n);
-                        ds_apply_in_game("language");
-                    });
-    } else if (settings.focus == 4) begin_edit(5);
-    else if (settings.focus == 5) open_play_together(Page::DSControls);
-    else {
+        // First the profile's language (Default), which every game without its own follows, then the six.
+        const int language =
+            ds_settings.count("language") ? std::clamp(std::atoi(ds_settings["language"].c_str()), 0, 5) + 1 : 0;
+        std::vector<std::string> names = {inherited_label(locale.text(ds_language_names()[size_t(ds_language())]))};
+        for (const auto& name : ds_language_names()) {
+            names.push_back(name);
+        }
+        show_picker("DS language", names, language, [this, language](int n) {
+            if (n == language) {
+                return;
+            }
+            const int before = language ? language - 1 : ds_language();
+            save_ds_setting("language", n ? std::to_string(n - 1) : std::string());
+            if ((n ? n - 1 : ds_language()) != before) {
+                ds_apply_in_game("language");
+            }
+        });
+    } else if (settings.focus == 4) {
+        begin_edit(5);
+    } else if (settings.focus == 5) {
+        show_online_picker();
+    } else {
         save_ds_setting("microphone", ds_settings.count("microphone") && ds_settings["microphone"] == "0");
         ds_apply_in_game("microphone");
     }
@@ -59,54 +75,71 @@ void App::ds_apply_in_game(const std::string& key) {
         return;
     }
     status.clear();
-    if (key == "online") menu_request("online:" + std::to_string(ds_online()));
-    else if (key == "wireless") {
-        if (ds_online()) status = "Online play is on. Local wireless applies when it is off.";
-        else if (!ds_wireless()) menu_request("relaunch:wireless-off");
-        else // both handhelds start the game from its own save, so the moment since the last one goes
-            show_picker("Local wireless starts the game fresh on both handhelds",
-                        {"Restart later", "Restart now, unsaved progress is lost"}, 0, [this](int n) {
-                            if (n) menu_request("relaunch:wireless-on");
-                            else status = "Applies when the game starts.";
-                        });
-    } else if (key == "microphone") menu_request("relaunch:microphone");
-    else
+    if (key == "online") {
+        menu_request("online:" + std::to_string(ds_online()));
+    } else if (key == "microphone") {
+        menu_request("relaunch:microphone");
+    } else {
         show_picker(key == "language" ? "The game reads its language when it starts"
                                       : "The game reads your nickname when it starts",
                     {"Restart later", "Restart now, unsaved progress is lost"}, 0, [this](int n) {
-                        if (n) menu_request("reset-state");
-                        else status = "Applies when the game starts without resuming.";
+                        if (n) {
+                            menu_request("reset-state");
+                        } else {
+                            status = "Applies when the game starts without resuming.";
+                        }
                     });
+    }
 }
-
-// Local wireless (ds-input.ini wireless): one switch. On, the two handhelds find each other on the Wi-Fi and each
-// runs both consoles, so only inputs cross (DSCore's net.mode twin, docs/NETPLAY_PLAN.md; two players). Values
-// 2-4 from older builds (host, join, smooth) read as on.
-std::vector<std::string> App::wireless_names() const { return {"Off", "On"}; }
 
 // Online play (ds-input.ini online): 0 off, else DSCore's net.mode = internet with net.dns naming the fan-run
 // Nintendo WFC service the game's lookups go to: 1 Wiimmfi, 2 WiiLink WFC. It wins over local wireless.
-std::vector<std::string> App::online_names() const { return {"Off", "Wiimmfi", "WiiLink WFC"}; }
+std::vector<std::string> App::online_names() const {
+    return {"Off", "Wiimmfi", "WiiLink WFC"};
+}
+
+// Game options and DS controls set Online play straight from their row. Local wireless has no setting since
+// 1 Dec 2026: Nearby's Play and Join start a two-console session for one launch (nearby_screen.hpp), and a
+// game's old wireless=1 is ignored (runtime/emulators.py).
+void App::show_online_picker() {
+    if (!ds_supported()) {
+        return;
+    }
+    if (kid_locked() && !active_profile().allow_wireless) {
+        status = "Not on this profile";
+        return;
+    }
+    show_picker("Online play", online_names(), ds_online(), [this](int n) {
+        if (n == ds_online()) {
+            return;
+        }
+        save_ds_setting("online", n);
+        ds_apply_in_game("online");
+    });
+}
 
 int App::ds_online() {
     return ds_settings.count("online") ? std::clamp(std::atoi(ds_settings["online"].c_str()), 0, 2) : 0;
 }
 
-int App::ds_wireless() {
-    if (!g_local_wireless) return 0;
-    return ds_settings.count("wireless") && std::atoi(ds_settings["wireless"].c_str()) > 0 ? 1 : 0;
-}
-
 void App::save_ds_setting(const std::string& key, const std::string& value) {
     try {
-        ds_settings[key] = value;
+        if (value.empty()) {
+            ds_settings.erase(key); // follows the default again
+        } else {
+            ds_settings[key] = value;
+        }
         auto folder = player_item_folder(model.selected);
         fs::create_directories(folder);
         auto path = folder / "ds-input.ini", pending = fs::path(path.string() + ".pending");
         std::ofstream out(pending);
-        for (auto& pair : ds_settings) out << pair.first << '=' << pair.second << '\n';
+        for (auto& pair : ds_settings) {
+            out << pair.first << '=' << pair.second << '\n';
+        }
         out.close();
-        if (out) fs::rename(pending, path);
+        if (out) {
+            fs::rename(pending, path);
+        }
     } catch (const std::exception&) {
         status = "Could not save DS settings.";
     }
@@ -129,7 +162,9 @@ void App::rescan_games(bool stay) {
 
 void App::confirm_reset_state() {
     show_picker("Restart without loading a state?", {"Cancel", "Reset state"}, 0, [this](int n) {
-        if (n) menu_request("reset-state");
+        if (n) {
+            menu_request("reset-state");
+        }
     });
 }
 
@@ -146,7 +181,9 @@ void App::load_net_session() {
     std::string line;
     while (std::getline(file, line)) {
         const auto eq = line.find('=');
-        if (eq == std::string::npos) continue;
+        if (eq == std::string::npos) {
+            continue;
+        }
         const std::string key = line.substr(0, eq), value = line.substr(eq + 1);
         if (key != "player") {
             net_session[key] = value;
@@ -155,9 +192,15 @@ void App::load_net_session() {
         NetPlayer player;
         const auto a = value.find('\t'), b = a == std::string::npos ? a : value.find('\t', a + 1);
         player.name = value.substr(0, a);
-        if (a != std::string::npos) player.ping = std::atoi(value.c_str() + a + 1);
-        if (b != std::string::npos) player.me = value.substr(b + 1) == "1";
-        if (player.name.empty()) player.name = "DS";
+        if (a != std::string::npos) {
+            player.ping = std::atoi(value.c_str() + a + 1);
+        }
+        if (b != std::string::npos) {
+            player.me = value.substr(b + 1) == "1";
+        }
+        if (player.name.empty()) {
+            player.name = "DS";
+        }
         net_players.push_back(player);
     }
     // The preview shows a session with RGDS_PREVIEW_NET=1 (there is no engine behind it).
@@ -182,52 +225,21 @@ void App::open_play_together(Page back) {
     dirty = true;
 }
 
-// Rows: Local wireless, Online play, then Play now (library) or Leave session (in a live session). Without
-// g_local_wireless the first row is not shown, and the rows below it move up.
+// The live session's page (the game menu's Play together tile in a local-wireless session): who is in it, and
+// Leave session. Outside a session nothing opens it any more (1 Dec 2026).
 int App::play_together_rows() const {
-    return ((!o.game_menu || net_session_live()) ? 3 : 2) - (g_local_wireless ? 0 : 1);
+    return net_session_live() ? 1 : 0;
 }
 
 void App::play_together_row(SDL_Renderer* r, int y, int row) {
-    const bool no_network = kid_locked() && !active_profile().allow_wireless;
-    const int i = row + (g_local_wireless ? 0 : 1);
-    if (i == 0)
-        list_row(r, y, row, "Local wireless",
-                 !ds_supported() ? "Engine managed" : wireless_names()[no_network ? 0 : ds_wireless()],
-                 ds_supported() && !no_network);
-    else if (i == 1)
-        list_row(r, y, row, "Online play",
-                 !ds_supported() ? "Engine managed" : online_names()[no_network ? 0 : ds_online()],
-                 ds_supported() && !no_network);
-    else if (o.game_menu) list_row(r, y, row, "Leave session", "");
-    else
-        list_row(r, y, row, "Play now", ds_wireless() || ds_online() ? "" : "Turn one on first",
-                 ds_supported() && (ds_wireless() || ds_online()));
+    if (row == 0) {
+        list_row(r, y, row, "Leave session", "");
+    }
 }
 
 void App::play_together_action() {
-    if (!ds_supported()) return;
-    if (kid_locked() && !active_profile().allow_wireless) {
-        status = "Not on this profile";
-        return;
-    }
-    const int item = settings.focus + (g_local_wireless ? 0 : 1);
-    if (item == 0)
-        show_picker("Local wireless", wireless_names(), ds_wireless(), [this](int n) {
-            if (n == ds_wireless()) return;
-            save_ds_setting("wireless", n);
-            ds_apply_in_game("wireless");
-        });
-    else if (item == 1)
-        show_picker("Online play", online_names(), ds_online(), [this](int n) {
-            if (n == ds_online()) return;
-            save_ds_setting("online", n);
-            ds_apply_in_game("online");
-        });
-    else if (o.game_menu) leave_session();
-    else if (ds_wireless() || ds_online()) {
-        back_to(play_together_return);
-        launch();
+    if (settings.focus == 0 && net_session_live()) {
+        leave_session();
     }
 }
 
@@ -237,7 +249,9 @@ void App::leave_session() {
         if (n == 1) {
             save_ds_setting("wireless", 0);
             menu_request("relaunch:wireless-off");
-        } else if (n == 2) menu_request("quit");
+        } else if (n == 2) {
+            menu_request("quit");
+        }
     });
 }
 
@@ -255,21 +269,15 @@ void App::play_together_top(SDL_Renderer* r, int y) {
                  y + 218, 1, "muted");
         int row = y + 254;
         for (const auto& p : net_players) {
-            if (row > y + top_card_y + top_card_h - 34) break;
+            if (row > y + top_card_y + top_card_h - 34) {
+                break;
+            }
             ui_icon(r, p.me ? SettingsIcon::Controller : SettingsIcon::Wifi, 92, row + 14, 22, "accent");
             label(r, p.me ? p.name + "  (" + locale.text("you") + ")" : p.name, 116, row, 22, "ink", 330);
-            if (!p.me) label(r, std::to_string(p.ping) + " ms", 470, row, 22, "muted", 90);
+            if (!p.me) {
+                label(r, std::to_string(p.ping) + " ms", 470, row, 22, "muted", 90);
+            }
             row += 36;
         }
-        return;
     }
-    wrapped(r,
-            !ds_supported()     ? "Use the engine's native settings for wireless play."
-            : !g_local_wireless ? "Online play uses Wiimmfi or WiiLink, from the game's Nintendo WFC menu."
-            : o.game_menu
-                ? "Local wireless plays with another RG DS on the same Wi-Fi; the game restarts from its save to "
-                  "turn it on. Online play uses Wiimmfi or WiiLink, from the game's Nintendo WFC menu."
-                : "Local wireless plays with another RG DS on the same Wi-Fi: turn it on for both, then start the "
-                  "game on both. Online play uses Wiimmfi or WiiLink, from the game's Nintendo WFC menu.",
-            54, y + 234, 22, 532, 5);
 }

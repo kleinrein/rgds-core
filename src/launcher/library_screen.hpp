@@ -17,7 +17,9 @@ void App::favourite_badge(SDL_Renderer* r, int cx, int cy, int size) {
 
 bool App::game_dual(size_t index) {
     const auto& game = model.games[index];
-    if (game.demo) return false;
+    if (game.demo) {
+        return false;
+    }
     const fs::path profiles = o.app.empty() ? fs::path("play/profiles") : o.app / "emulators/rgds-play/profiles";
     return dual_screen_game(game.path, game.system, profiles);
 }
@@ -74,17 +76,28 @@ void App::manual_badge(SDL_Renderer* r, int cx, int cy, int size) {
 void App::icon_stage(SDL_Renderer* r, int y, const std::string& developer) {
     const int size = 128, box = size + 40, left = 320 - box / 2, top = y + 118;
     const Color shade = preferences.dark ? Color{0, 0, 0} : Color{24, 40, 60};
-    for (int layer = 4; layer >= 1; layer--)
+    for (int layer = 4; layer >= 1; layer--) {
         alpha_round(r, left - layer * 3, top - layer * 3 + 8, box + layer * 6, box + layer * 6, 20 + layer * 3, shade,
                     preferences.dark ? 34 : 16);
+    }
     round_rect(r, left - 1, top - 1, box + 2, box + 2, 21, "line");
     round_rect(r, left, top, box, box, 20, "panel");
     game_icon(r, model.selected, 320 - size / 2, top + 20, size);
-    if (stage_crowned) spine_ribbon(r, {left, top, box, box});
-    if (stage_favourite) favourite_badge(r, left + box - 6, top + 6, 36);
-    if (stage_dual) dual_badge(r, left + 6, top + box - 6, 44);
-    if (stage_manual) manual_badge(r, left + box - 6, top + box - 6, 44);
-    if (!stage_aged.empty()) aged_note(r, stage_aged, 320, top + box - 10, box - 16);
+    if (stage_crowned) {
+        spine_ribbon(r, {left, top, box, box});
+    }
+    if (stage_favourite) {
+        favourite_badge(r, left + box - 6, top + 6, 36);
+    }
+    if (stage_dual) {
+        dual_badge(r, left + 6, top + box - 6, 44);
+    }
+    if (stage_manual) {
+        manual_badge(r, left + box - 6, top + box - 6, 44);
+    }
+    if (!stage_aged.empty()) {
+        aged_note(r, stage_aged, 320, top + box - 10, box - 16);
+    }
     centered_wrapped(r, game_title(model.selected), y + 322, 26, 560, 2, "ink");
     if (!developer.empty()) {
         int w = std::min(560, label_width(developer, 18, false));
@@ -95,18 +108,26 @@ void App::icon_stage(SDL_Renderer* r, int y, const std::string& developer) {
 // A year without it: the month it was last played, in the local calendar. Nothing for anything played since.
 std::string App::cover_age_note(const std::string& last_played) const {
     const auto moment = LibrarySummary::utc_moment(last_played);
-    if (!moment) return "";
+    if (!moment) {
+        return "";
+    }
     std::tm now = clock_now();
     const std::time_t today = std::mktime(&now);
-    if (today - *moment < std::time_t(365) * 86400) return "";
+    if (today - *moment < std::time_t(365) * 86400) {
+        return "";
+    }
     std::tm then{};
-    if (!localtime_r(&*moment, &then)) return "";
+    if (!localtime_r(&*moment, &then)) {
+        return "";
+    }
     return "Last played " + month_name(then.tm_mon + 1) + " " + std::to_string(then.tm_year + 1900);
 }
 
 // The one game with the most time on this profile, once it has an hour: one game, so the mark means something.
 bool App::game_most_played(size_t index) const {
-    if (!summary_ready || summary.most_played.empty() || index >= model.games.size()) return false;
+    if (!summary_ready || summary.most_played.empty() || index >= model.games.size()) {
+        return false;
+    }
     const auto& top = summary.most_played.front();
     const auto& game = model.games[index];
     return top.seconds >= 3600 && !game.demo && top.game.path == game.path;
@@ -133,24 +154,37 @@ void App::aged_note(SDL_Renderer* r, const std::string& note, int cx, int bottom
 }
 
 bool App::cover_stage(SDL_Renderer* r, int y, const fs::path& path) {
-    if (!media.ready(r, path)) return false;
+    if (!media.ready(r, path)) {
+        return false;
+    }
     SDL_Rect box = media.fitted_box(r, path, {100, y + 70, 440, 344});
     // A new cover only settles in with a brief, still fade (no zoom or
     // lift): browsing quickly stays calm on the eyes.
     double t = preferences.animations && cover_motion_at ? std::min(1.0, (s.GetTicks() - cover_motion_at) / 110.0) : 1,
            ease = 1 - std::pow(1 - t, 2);
     const Color shade = preferences.dark ? Color{0, 0, 0} : Color{24, 40, 60};
-    for (int layer = 4; layer >= 1; layer--)
+    for (int layer = 4; layer >= 1; layer--) {
         alpha_round(r, box.x - 6 - layer * 3, box.y - 6 - layer * 3 + 8, box.w + 12 + layer * 6, box.h + 12 + layer * 6,
                     14 + layer * 3, shade, preferences.dark ? 34 : 16);
+    }
     round_rect(r, box.x - 7, box.y - 7, box.w + 14, box.h + 14, 15, "line");
     round_rect(r, box.x - 6, box.y - 6, box.w + 12, box.h + 12, 14, "panel");
     bool drawn = media.draw(r, path, box, false, Uint8(std::lround(255 * (.8 + .2 * ease))), false, 8);
-    if (stage_crowned) spine_ribbon(r, box);
-    if (!stage_aged.empty()) aged_note(r, stage_aged, box.x + box.w / 2, box.y + box.h - 10, box.w - 110);
-    if (stage_favourite) favourite_badge(r, box.x + box.w - 4, box.y, 36);
-    if (stage_dual) dual_badge(r, box.x + 4, box.y + box.h, 44);
-    if (stage_manual) manual_badge(r, box.x + box.w - 4, box.y + box.h, 44);
+    if (stage_crowned) {
+        spine_ribbon(r, box);
+    }
+    if (!stage_aged.empty()) {
+        aged_note(r, stage_aged, box.x + box.w / 2, box.y + box.h - 10, box.w - 110);
+    }
+    if (stage_favourite) {
+        favourite_badge(r, box.x + box.w - 4, box.y, 36);
+    }
+    if (stage_dual) {
+        dual_badge(r, box.x + 4, box.y + box.h, 44);
+    }
+    if (stage_manual) {
+        manual_badge(r, box.x + box.w - 4, box.y + box.h, 44);
+    }
     // A faint glass sheen fading down from the top edge, like the DSi's shelves.
     s.SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
     const int sheen = std::max(8, box.h * 2 / 5);
@@ -166,10 +200,15 @@ bool App::cover_stage(SDL_Renderer* r, int y, const fs::path& path) {
 
 std::string App::cover_notice() {
     if (!home_menu && settings.page == Page::Library && !model.games.empty() && model.selected < model.games.size() &&
-        is_port_entry(model.games[model.selected].path))
+        is_port_entry(model.games[model.selected].path)) {
         return "Get, update and remove ports";
-    if (return_writes_slow()) return "Restoring settings…";
-    if (o.boot_startup && (!boot_hardware_ready || system.volume_pending())) return "Preparing controls…";
+    }
+    if (return_writes_slow()) {
+        return "Restoring settings…";
+    }
+    if (o.boot_startup && (!boot_hardware_ready || system.volume_pending())) {
+        return "Preparing controls…";
+    }
     return "";
 }
 
@@ -188,10 +227,18 @@ void App::cover_line(SDL_Renderer* r, int y, uint64_t seconds) {
         return shoulders ? key_badge_width(key) + (words ? 8 + label_width(text, 14, false) : 0) + 18 : 0;
     };
     // Where each half ends: the pill keeps 16 px from both.
-    const auto left_end = [&] { return 14 + shoulder("L", previous) + view_w + 16; };
-    const auto right_start = [&] { return 640 - 14 - shoulder("R", next) - options_w - 16; };
-    const auto fits = [&] { return 320 - middle / 2 >= left_end() && 320 + (middle + 1) / 2 <= right_start(); };
-    if (middle && !fits()) words = false;
+    const auto left_end = [&] {
+        return 14 + shoulder("L", previous) + view_w + 16;
+    };
+    const auto right_start = [&] {
+        return 640 - 14 - shoulder("R", next) - options_w - 16;
+    };
+    const auto fits = [&] {
+        return 320 - middle / 2 >= left_end() && 320 + (middle + 1) / 2 <= right_start();
+    };
+    if (middle && !fits()) {
+        words = false;
+    }
     if (shoulders) {
         const int l = key_badge_width("L"), rw = key_badge_width("R");
         key_badge(r, 14, cy, "L");
@@ -203,10 +250,14 @@ void App::cover_line(SDL_Renderer* r, int y, uint64_t seconds) {
         }
     }
     if (faces) {
-        if (view_shown) key_hints(r, 14 + shoulder("L", previous), cy, view, -1, 14, view_w + 1);
+        if (view_shown) {
+            key_hints(r, 14 + shoulder("L", previous), cy, view, -1, 14, view_w + 1);
+        }
         key_hints(r, 626 - shoulder("R", next), cy, options, 1, 14, options_w + 1);
     }
-    if (!middle) return;
+    if (!middle) {
+        return;
+    }
     // Centred on the screen; only a pill too wide for that slides into the room that is left.
     const int lo = left_end(), hi = right_start();
     const int x = fits() ? 320 - middle / 2 : std::max(lo, (lo + hi - middle) / 2);
@@ -223,7 +274,9 @@ std::string App::caption_time(uint64_t seconds) const {
 
 int App::caption_width(uint64_t seconds) {
     const uint64_t sessions = library_cache.stats(model.games[model.selected]).sessions;
-    if (!sessions && !seconds) return 0;
+    if (!sessions && !seconds) {
+        return 0;
+    }
     return 24 + label_width(caption_plays(sessions), 16, false) + 28 + 24 +
            label_width(caption_time(seconds), 16, false) + 28;
 }
@@ -258,8 +311,9 @@ App::LibraryHeader App::library_header_layout() {
     SDL_Rect clear{right - 44, top, 44, height};
     SDL_Rect search{category_x, top, (discovery_active() ? clear.x : right) - category_x, height};
     SDL_Rect title{left, 84, right - left, 30}, zoom{0, 0, 0, 0};
-    if (systems_menu && zoom_button_shown()) zoom = {right - 52, top, 52, height}; // across from the back button
-    else if (zoom_button_shown()) { // the zoom button takes the title row's end
+    if (systems_menu && zoom_button_shown()) {
+        zoom = {right - 52, top, 52, height}; // across from the back button
+    } else if (zoom_button_shown()) {         // the zoom button takes the title row's end
         zoom = {right - 40, 76, 52, 46};
         title.w -= 52;
     }
@@ -268,16 +322,19 @@ App::LibraryHeader App::library_header_layout() {
 }
 
 bool App::library_control_active(LibraryPress control, SDL_Rect bounds) const {
-    if (library_press != control) return false;
-    if (pointer_down) return point_in(bounds, down_x, down_y) && point_in(bounds, contact_x, contact_y);
+    if (library_press != control) {
+        return false;
+    }
+    if (pointer_down) {
+        return point_in(bounds, down_x, down_y) && point_in(bounds, contact_x, contact_y);
+    }
     return preferences.animations && s.GetTicks() - library_press_at < 120;
 }
 
 bool App::update_rail_feedback(Uint32 now) {
     const bool available = !probe && !picker_open && !launching && settings.page == Page::Library &&
                            (home_menu || browse_layout() != 2) && !(home_menu && preferences.home_layout == 1) &&
-                           !systems_grid() &&
-                           navigation_count() > 1;
+                           !systems_grid() && navigation_count() > 1;
     const std::array<bool, 3> held = {available && pointer_down && library_press == LibraryPress::LeftArrow &&
                                           point_in(rail_left_bounds(), contact_x, contact_y),
                                       available && pointer_down && library_press == LibraryPress::RightArrow &&
@@ -285,7 +342,9 @@ bool App::update_rail_feedback(Uint32 now) {
                                       available && pointer_down && carousel.dragging && carousel.range};
     bool active = false;
     for (size_t i = 0; i < rail_press.size(); i++) {
-        if (rail_press[i].set(held[i], now, preferences.animations)) dirty = true;
+        if (rail_press[i].set(held[i], now, preferences.animations)) {
+            dirty = true;
+        }
         active = rail_press[i].animating(now, preferences.animations) || active;
     }
     // Paint the exact resting state before the event loop goes idle.
@@ -310,8 +369,9 @@ void App::draw_rail(SDL_Renderer* r, int y, size_t count, double position, std::
     const Color well = blend(theme.at("background"), theme.at("slot"), 70);
     rect(r, 0, strip - 1, 640, 1, "line");
     tint_rect(r, rail_left, strip, rail_width, height, well);
-    for (int row = 0; row < 5; row++)
+    for (int row = 0; row < 5; row++) {
         tint_rect(r, rail_left, strip + row, rail_width, 1, blend(well, shadow_colour(), (5 - row) * (dark ? 7 : 3)));
+    }
     for (int x : {0, 640 - control}) {
         const bool right = x > 320;
         const double press = press_state[right ? 1 : 0];
@@ -320,8 +380,9 @@ void App::draw_rail(SDL_Renderer* r, int y, size_t count, double position, std::
         // facing the track; the outer sides run off the panel.
         SDL_Rect clip{x, strip, control, height};
         s.RenderSetClipRect(r, &clip);
-        if (enabled) glossy_pill(r, right ? x : x - 1, strip, control + 1, height + 1, 0, theme.at("accent"), press);
-        else {
+        if (enabled) {
+            glossy_pill(r, right ? x : x - 1, strip, control + 1, height + 1, 0, theme.at("accent"), press);
+        } else {
             rect(r, x, strip, control, height, "line");
             rect(r, right ? x + 1 : x, strip + 1, control - 1, height - 1, "panel");
         }
@@ -331,9 +392,13 @@ void App::draw_rail(SDL_Renderer* r, int y, size_t count, double position, std::
                   cy = strip + height / 2 + sink;
         for (int pass = 0; pass < 2; pass++) {
             if (pass == 0) {
-                if (!enabled) continue;
+                if (!enabled) {
+                    continue;
+                }
                 tint_colour(r, blend(theme.at("accent"), Color{0, 0, 0}, 30));
-            } else color(r, enabled ? "on_accent" : "muted");
+            } else {
+                color(r, enabled ? "on_accent" : "muted");
+            }
             const int shift = 1 - pass;
             for (int i = 0; i <= 14; i++) {
                 const int half = i * 8 / 14;
@@ -358,9 +423,11 @@ void App::draw_rail(SDL_Renderer* r, int y, size_t count, double position, std::
                 const int tx = first + int(std::lround(i * pitch));
                 tint_rect(r, tx - 2, middle - 2, 4, 4, i < size_t(std::lround(position)) ? done : quiet);
             }
-        } else
-            for (int tx = first; tx <= first + travel; tx += 8)
+        } else {
+            for (int tx = first; tx <= first + travel; tx += 8) {
                 tint_rect(r, tx - 2, middle - 2, 4, 4, tx < rail.thumb_left + rail.thumb_width / 2 ? done : quiet);
+            }
+        }
         if (inside && enabled) {
             const int cx = rail.thumb_left + rail.thumb_width / 2;
             tint_rect(r, cx - 3, middle - 3, 6, 6, theme.at("accent"));
@@ -375,18 +442,23 @@ void App::draw_rail(SDL_Renderer* r, int y, size_t count, double position, std::
     const double press = press_state[2];
     const int grow = int(std::lround(2 * press)), top = strip - 1, grab_height = height + 2;
     const int thumb_left = rail.thumb_left - grow, thumb_width = rail.thumb_width + 2 * grow;
-    if (press > 0)
+    if (press > 0) {
         alpha_round(r, thumb_left - 3, top, thumb_width + 6, grab_height, 0, theme.at("accent"), int(60 * press));
+    }
     glossy_pill(r, thumb_left, top, thumb_width, grab_height, 0, dark ? theme.at("focus") : Color{255, 255, 255},
                 press * .6);
     ticks(thumb_left + 4, thumb_left + thumb_width - 4, true);
-    if (press > .05 && bubble && enabled) rail_bubble(r, y, rail.thumb_left + rail.thumb_width / 2, press);
+    if (press > .05 && bubble && enabled) {
+        rail_bubble(r, y, rail.thumb_left + rail.thumb_width / 2, press);
+    }
 }
 
 void App::rail_bar(SDL_Renderer* r, int y) {
     rect(r, 0, y + 407, 640, 73, "slot");
     const Color top = theme.at("panel");
-    for (int row = 0; row < 26; row++) tint_rect(r, 0, y + 408 + row, 640, 1, rail_shelf(row));
+    for (int row = 0; row < 26; row++) {
+        tint_rect(r, 0, y + 408 + row, 640, 1, rail_shelf(row));
+    }
     rect(r, 0, y + 407, 640, 1, "line");
     tint_rect(r, 0, y + 408, 640, 1, blend(top, Color{255, 255, 255}, preferences.dark ? 6 : 60));
 }
@@ -418,33 +490,49 @@ void App::rail_bubble(SDL_Renderer* r, int y, int cx, double press) {
     alpha_round(r, left + 1, top + 4, width, height, 12, shade, int(40 * press));
     round_rect(r, left - 1, top - 1, width + 2, height + 2, 13, "line");
     round_rect(r, left, top, width, height, 12, "panel");
-    for (int row = 0; row < 7; row++)
+    for (int row = 0; row < 7; row++) {
         tint_rect(r, cx - row, top + height + row, row * 2 + 1, 1, theme.at(row == 6 ? "line" : "panel"));
+    }
     raw_label(r, text, left + 14, top + 7, 18, "accent", width - 20);
 }
 
 void App::mark_library_press(int x, int y) {
     library_press = LibraryPress::None;
     library_press_row = -1;
-    if (settings.page != Page::Library || picker_open || filter_sheet_open) return;
+    if (settings.page != Page::Library || picker_open || filter_sheet_open) {
+        return;
+    }
     auto header = library_header_layout();
-    if (!home_menu && point_in(header.back, x, y)) library_press = LibraryPress::Back;
-    else if (!home_menu && point_in(header.zoom, x, y)) library_press = LibraryPress::Zoom;
-    else if (!home_menu && !systems_menu && point_in(header.view, x, y)) library_press = LibraryPress::View;
-    else if (point_in(header.options, x, y)) library_press = LibraryPress::Options;
-    else if (!home_menu && !systems_menu && discovery_active() && point_in(header.clear, x, y))
+    if (!home_menu && point_in(header.back, x, y)) {
+        library_press = LibraryPress::Back;
+    } else if (!home_menu && point_in(header.zoom, x, y)) {
+        library_press = LibraryPress::Zoom;
+    } else if (!home_menu && !systems_menu && point_in(header.view, x, y)) {
+        library_press = LibraryPress::View;
+    } else if (point_in(header.options, x, y)) {
+        library_press = LibraryPress::Options;
+    } else if (!home_menu && !systems_menu && discovery_active() && point_in(header.clear, x, y)) {
         library_press = LibraryPress::Clear;
-    else if (!home_menu && !systems_menu && point_in(header.search, x, y)) library_press = LibraryPress::Search;
-    else if (browse_layout() == 2 && y >= LibraryViewport::top && y < LibraryViewport::top + LibraryViewport::height) {
-        if (x >= 592 && x < 628) library_press = LibraryPress::Vertical;
-        else if (x >= 24 && x < 592) {
+    } else if (!home_menu && !systems_menu && point_in(header.search, x, y)) {
+        library_press = LibraryPress::Search;
+    } else if (browse_layout() == 2 && y >= LibraryViewport::top &&
+               y < LibraryViewport::top + LibraryViewport::height) {
+        if (x >= 592 && x < 628) {
+            library_press = LibraryPress::Vertical;
+        } else if (x >= 24 && x < 592) {
             library_press_row = browser_list.row_at(y, navigation_count());
-            if (library_press_row >= 0) library_press = LibraryPress::Row;
+            if (library_press_row >= 0) {
+                library_press = LibraryPress::Row;
+            }
         }
     } else if ((home_menu || browse_layout() != 2) && y >= 409 && y < 480) {
-        if (x >= 0 && x < RailGeometry::left) library_press = LibraryPress::LeftArrow;
-        else if (x >= RailGeometry::left + RailGeometry::width && x < 640) library_press = LibraryPress::RightArrow;
-        else library_press = LibraryPress::Horizontal;
+        if (x >= 0 && x < RailGeometry::left) {
+            library_press = LibraryPress::LeftArrow;
+        } else if (x >= RailGeometry::left + RailGeometry::width && x < 640) {
+            library_press = LibraryPress::RightArrow;
+        } else {
+            library_press = LibraryPress::Horizontal;
+        }
     }
     if (library_press != LibraryPress::None) {
         library_press_at = s.GetTicks();
@@ -456,7 +544,9 @@ void App::mark_library_press(int x, int y) {
                         : library_press == LibraryPress::RightArrow ? 1
                         : library_press == LibraryPress::Horizontal ? 2
                                                                     : -1;
-            if (index >= 0) rail_press[size_t(index)].set(true, library_press_at, preferences.animations);
+            if (index >= 0) {
+                rail_press[size_t(index)].set(true, library_press_at, preferences.animations);
+            }
         }
     }
 }

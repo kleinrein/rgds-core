@@ -23,8 +23,12 @@ bool App::return_writes_slow() const {
 }
 
 void App::begin_return_controls() {
-    if (return_control_child > 0 || system.volume_pending() || system.brightness_pending()) return;
-    if (!return_volume && !return_brightness && !return_power && !return_lid) return;
+    if (return_control_child > 0 || system.volume_pending() || system.brightness_pending()) {
+        return;
+    }
+    if (!return_volume && !return_brightness && !return_power && !return_lid) {
+        return;
+    }
     std::vector<std::string> arguments = {o.executable.string(),
                                           "--restore-controls",
                                           o.app.string(),
@@ -34,7 +38,9 @@ void App::begin_return_controls() {
                                           std::to_string(return_power.value_or(-1)),
                                           std::to_string(return_lid.value_or(-1))};
     std::vector<char*> argv;
-    for (auto& argument : arguments) argv.push_back(argument.data());
+    for (auto& argument : arguments) {
+        argv.push_back(argument.data());
+    }
     argv.push_back(nullptr);
     active_return_volume = return_volume;
     active_return_brightness = return_brightness;
@@ -61,17 +67,27 @@ void App::poll_return_controls(bool wait) {
         do {
             completed = waitpid(return_control_child, &result, wait ? 0 : WNOHANG);
         } while (completed < 0 && errno == EINTR);
-        if (completed == 0) return;
+        if (completed == 0) {
+            return;
+        }
         return_control_child = -1;
         int failure = completed > 0 && WIFEXITED(result) ? WEXITSTATUS(result) : 127;
         if (active_return_volume) {
             return_audio_failed = (failure & 1) != 0;
-            if (!return_audio_failed) volume_applied = *active_return_volume;
+            if (!return_audio_failed) {
+                volume_applied = *active_return_volume;
+            }
         }
-        if (active_return_brightness && !(failure & 2)) brightness_applied = *active_return_brightness;
-        if (failure) status = "ERROR: Could not restore settings - see log";
+        if (active_return_brightness && !(failure & 2)) {
+            brightness_applied = *active_return_brightness;
+        }
+        if (failure) {
+            status = "ERROR: Could not restore settings - see log";
+        }
         if (!return_volume && active_return_volume) {
-            if (return_audio_failed) hardware.volume_percent = confirmed_volume();
+            if (return_audio_failed) {
+                hardware.volume_percent = confirmed_volume();
+            }
             volume_unsaved = false;
         }
         if (!return_brightness && active_return_brightness) {
@@ -110,11 +126,16 @@ void App::flush_return_controls() {
 }
 
 void App::check_fonts(bool first_frame) {
-    if (!font_ready || font_checked) return;
+    if (!font_ready || font_checked) {
+        return;
+    }
     try {
         if (first_frame) {
-            if (o.boot_warning) rounded.check({16, 20, 28, 36});
-            else rounded.check({16, 20, 28});
+            if (o.boot_warning) {
+                rounded.check({16, 20, 28, 36});
+            } else {
+                rounded.check({16, 20, 28});
+            }
         } else {
             rounded.check();
             font_checked = true;
@@ -137,7 +158,9 @@ void App::gesture_intro() {
 }
 
 void App::gesture_cues(SDL_Renderer* r, int y) {
-    if (!gestures_available()) return;
+    if (!gestures_available()) {
+        return;
+    }
     const Uint32 now = s.GetTicks();
     const bool bottom = pointer_down && edge_gesture == EdgeGesture::Bottom,
                left = pointer_down && edge_gesture == EdgeGesture::Left,
@@ -164,12 +187,16 @@ void App::gesture_cues(SDL_Renderer* r, int y) {
     if (pl > 0) {
         const int cx = -44 + int(80 * pl);
         alpha_round(r, cx - 40, y + 200, 80, 80, 40, theme.at("accent"), int(250 * pl));
-        if (pl > .4) ui_icon(r, SettingsIcon::Back, cx + 14, y + 240, 24, "on_accent");
+        if (pl > .4) {
+            ui_icon(r, SettingsIcon::Back, cx + 14, y + 240, 24, "on_accent");
+        }
     }
     if (pr > 0) { // the same bubble, entering from the right edge; the arrow still points back
         const int cx = 684 - int(80 * pr);
         alpha_round(r, cx - 40, y + 200, 80, 80, 40, theme.at("accent"), int(250 * pr));
-        if (pr > .4) ui_icon(r, SettingsIcon::Back, cx - 14, y + 240, 24, "on_accent");
+        if (pr > .4) {
+            ui_icon(r, SettingsIcon::Back, cx - 14, y + 240, 24, "on_accent");
+        }
     }
     if (preferences.animations && gesture_flash_at && now - gesture_flash_at < 260) {
         const double t = (now - gesture_flash_at) / 260.0;
@@ -190,7 +217,9 @@ bool App::gestures_available() const {
 }
 
 bool App::edge_gesture_move(int x, int y) {
-    if (edge_gesture == EdgeGesture::None) return false;
+    if (edge_gesture == EdgeGesture::None) {
+        return false;
+    }
     if (edge_gesture == EdgeGesture::Bottom) {
         // Home waits for the finger to lift (home_gesture_release). The page rides along meanwhile; a tick when the
         // pull reaches far enough to go Home on its own, and again if it is pulled back under.
@@ -205,17 +234,23 @@ bool App::edge_gesture_move(int x, int y) {
     const bool back = ((edge_gesture == EdgeGesture::Left && x - down_x >= 72) ||
                        (edge_gesture == EdgeGesture::Right && down_x - x >= 72)) &&
                       std::abs(y - down_y) < 120;
-    if (!back) return false;
+    if (!back) {
+        return false;
+    }
     return edge_gesture_commit(false, edge_gesture == EdgeGesture::Right);
 }
 
 bool App::home_gesture_release(int y) {
-    if (!pointer_down || edge_gesture != EdgeGesture::Bottom) return false;
+    if (!pointer_down || edge_gesture != EdgeGesture::Bottom) {
+        return false;
+    }
     const Uint32 now = s.GetTicks();
     const double pull = down_y - y, speed = home_finger.estimate(now);
     home_finger.reset();
     home_armed = false;
-    if (!PageDrag::home_commits(pull, speed)) return false;
+    if (!PageDrag::home_commits(pull, speed)) {
+        return false;
+    }
     home_fling = std::max(0.0, speed);
     tap_pending = false;
     return edge_gesture_commit(true, false);
@@ -232,25 +267,33 @@ bool App::edge_gesture_commit(bool home, bool from_right) {
     gesture_flash_kind = home ? 0 : from_right ? 2 : 1;
     micro_until = gesture_flash_at + 270;
     if (home) {
-        const bool chatting = chat_open || music_open || vt.open || sn.open;
+        const bool chatting = chat_open || music_open || vt.open;
         close_pictochat();
         close_music();
         close_voice_toy();
-        close_snake();
         picker_open = false;
         if (settings.page != Page::Library) {
             settings.page = Page::Library;
             settings.focus = 0;
         }
-        if (!home_menu) return_home();
-        if (!chatting) sound_intent(MenuCue::Back);
-    } else action(3);
+        if (!home_menu) {
+            return_home();
+        }
+        if (!chatting) {
+            sound_intent(MenuCue::Back);
+        }
+    } else {
+        action(3);
+    }
     // The page the finger had lifted flies away when the gesture changed the view, else springs back into place.
     const auto after =
         std::make_tuple(settings.page, home_menu, systems_menu, chat_open, picker_open, filter_sheet_open,
                         chat_open ? int(chat.view) : -1, music_open, int(mu.view), mu.levels.size());
-    if (before != after) page_drag.depart(gesture_flash_at, home ? std::exchange(home_fling, 0.0) : 0.0);
-    else page_drag.settle(gesture_flash_at);
+    if (before != after) {
+        page_drag.depart(gesture_flash_at, home ? std::exchange(home_fling, 0.0) : 0.0);
+    } else {
+        page_drag.settle(gesture_flash_at);
+    }
     dirty = true;
     return true;
 }

@@ -49,20 +49,28 @@ inline u32 rotr(u32 v, u32 n) {
 u32 cond_reads(u32 cond) {
   switch (cond) {
   case 0x0:
-  case 0x1: return F_Z;
+  case 0x1:
+    return F_Z;
   case 0x2:
-  case 0x3: return F_C;
+  case 0x3:
+    return F_C;
   case 0x4:
-  case 0x5: return F_N;
+  case 0x5:
+    return F_N;
   case 0x6:
-  case 0x7: return F_V;
+  case 0x7:
+    return F_V;
   case 0x8:
-  case 0x9: return F_C | F_Z;
+  case 0x9:
+    return F_C | F_Z;
   case 0xA:
-  case 0xB: return F_N | F_V;
+  case 0xB:
+    return F_N | F_V;
   case 0xC:
-  case 0xD: return F_N | F_Z | F_V;
-  default: return 0;
+  case 0xD:
+    return F_N | F_Z | F_V;
+  default:
+    return 0;
   }
 }
 
@@ -76,7 +84,9 @@ using shape::msr_inline;
 // Must agree with the liveness pass, which treats these as reading every flag.
 bool arm_needs_fallback(u32 instr, bool a9) {
   const u32 cond = instr >> 28;
-  if (cond == 0xF) return !(((instr >> 25) & 7) == 5 && a9) && !arm::is_pld(instr); // BLX imm (ARM9) and PLD inline
+  if (cond == 0xF) {
+    return !(((instr >> 25) & 7) == 5 && a9) && !arm::is_pld(instr); // BLX imm (ARM9) and PLD inline
+  }
   const AOp op = arm::decode_arm(instr);
   const u32 rd = (instr >> 12) & 0xF, rn = (instr >> 16) & 0xF;
   switch (op) {
@@ -85,25 +95,33 @@ bool arm_needs_fallback(u32 instr, bool a9) {
   case AOp::DpRegShift: {
     const u32 opcode = (instr >> 21) & 0xF;
     const bool test = opcode >= 8 && opcode <= 0xB;
-    if (rd == 15 && !test) return true;
+    if (rd == 15 && !test) {
+      return true;
+    }
     return op == AOp::DpRegShift && ((instr >> 8) & 0xF) == 15;
   }
   case AOp::Mrs:
   case AOp::B:
   case AOp::Bl:
   case AOp::Bx:
-  case AOp::Pld: return false;
-  case AOp::Mcr: return !mcr_is_nop(instr, a9);
+  case AOp::Pld:
+    return false;
+  case AOp::Mcr:
+    return !mcr_is_nop(instr, a9);
   case AOp::MsrReg:
-  case AOp::MsrImm: return !msr_inline(instr);
+  case AOp::MsrImm:
+    return !msr_inline(instr);
   case AOp::BlxReg:
-  case AOp::Clz: return !a9;
+  case AOp::Clz:
+    return !a9;
   case AOp::Mul:
-  case AOp::Mla: return rd == 15 || ((instr >> 8) & 0xF) == 15 || (instr & 0xF) == 15 || rn == 15;
+  case AOp::Mla:
+    return rd == 15 || ((instr >> 8) & 0xF) == 15 || (instr & 0xF) == 15 || rn == 15;
   case AOp::Umull:
   case AOp::Umlal:
   case AOp::Smull:
-  case AOp::Smlal: return rd == 15 || rn == 15 || ((instr >> 8) & 0xF) == 15 || (instr & 0xF) == 15;
+  case AOp::Smlal:
+    return rd == 15 || rn == 15 || ((instr >> 8) & 0xF) == 15 || (instr & 0xF) == 15;
   case AOp::SmlaXY:
   case AOp::SmulXY:
   case AOp::SmlawY:
@@ -122,8 +140,10 @@ bool arm_needs_fallback(u32 instr, bool a9) {
     return (!l && sh != 1) || rd == 15 || (rn == 15 && (!p || w)) || (op == AOp::LdrStrHReg && (instr & 0xF) == 15);
   }
   case AOp::Ldm:
-  case AOp::Stm: return (instr & (1u << 22)) || (instr & 0xFFFF) == 0 || rn == 15;
-  default: return true;
+  case AOp::Stm:
+    return (instr & (1u << 22)) || (instr & 0xFFFF) == 0 || rn == 15;
+  default:
+    return true;
   }
 }
 
@@ -146,19 +166,29 @@ bool thumb_needs_fallback(u16 instr, bool a9, bool paired) {
   case TOp::LdrStrReg:
   case TOp::LdrStrImm5:
   case TOp::LdrStrHImm5:
-  case TOp::LdrStrSpRel: return false;
-  case TOp::BxBlx: return (instr & (1 << 7)) && !a9;
-  case TOp::PushPop: return ((instr & 0xFF) | ((instr >> 8) & 1)) == 0;
-  case TOp::StmLdm: return (instr & 0xFF) == 0;
-  case TOp::BlxSuffix: return !a9;
-  default: return true;
+  case TOp::LdrStrSpRel:
+    return false;
+  case TOp::BxBlx:
+    return (instr & (1 << 7)) && !a9;
+  case TOp::PushPop:
+    return ((instr & 0xFF) | ((instr >> 8) & 1)) == 0;
+  case TOp::StmLdm:
+    return (instr & 0xFF) == 0;
+  case TOp::BlxSuffix:
+    return !a9;
+  default:
+    return true;
   }
 }
 
 FlagUse arm_flag_use(u32 instr, bool a9) {
   const u32 cond = instr >> 28;
-  if (arm_needs_fallback(instr, a9)) return {F_ALL, 0};
-  if (cond == 0xF) return {0, 0};
+  if (arm_needs_fallback(instr, a9)) {
+    return {F_ALL, 0};
+  }
+  if (cond == 0xF) {
+    return {0, 0};
+  }
   FlagUse u{0, 0};
   const AOp op = arm::decode_arm(instr);
   const bool s = instr & (1u << 20);
@@ -167,21 +197,30 @@ FlagUse arm_flag_use(u32 instr, bool a9) {
   case AOp::DpImm:
   case AOp::DpImmShift:
   case AOp::DpRegShift: {
-    if (opcode == 5 || opcode == 6 || opcode == 7) u.reads |= F_C;              // ADC SBC RSC
-    if (op == AOp::DpImmShift && ((instr >> 4) & 0xFF) == 0x06) u.reads |= F_C; // RRX (ROR #0)
+    if (opcode == 5 || opcode == 6 || opcode == 7) {
+      u.reads |= F_C; // ADC SBC RSC
+    }
+    if (op == AOp::DpImmShift && ((instr >> 4) & 0xFF) == 0x06) {
+      u.reads |= F_C; // RRX (ROR #0)
+    }
     if (s) {
       const bool arith = (opcode >= 2 && opcode <= 7) || opcode == 0xA || opcode == 0xB;
-      if (arith) u.writes = F_ALL;
-      else {
+      if (arith) {
+        u.writes = F_ALL;
+      } else {
         u.writes = F_N | F_Z;
         bool carry_written;
-        if (op == AOp::DpImm) carry_written = ((instr >> 8) & 0xF) != 0;
-        else if (op == AOp::DpImmShift) carry_written = ((instr >> 7) & 0x1F) != 0 || ((instr >> 5) & 3) != 0;
-        else {
+        if (op == AOp::DpImm) {
+          carry_written = ((instr >> 8) & 0xF) != 0;
+        } else if (op == AOp::DpImmShift) {
+          carry_written = ((instr >> 7) & 0x1F) != 0 || ((instr >> 5) & 3) != 0;
+        } else {
           carry_written = true;
           u.reads |= F_C;
         }
-        if (carry_written) u.writes |= F_C;
+        if (carry_written) {
+          u.writes |= F_C;
+        }
       }
     }
     break;
@@ -192,14 +231,19 @@ FlagUse arm_flag_use(u32 instr, bool a9) {
   case AOp::Umlal:
   case AOp::Smull:
   case AOp::Smlal:
-    if (s) u.writes = F_N | F_Z; // ARM7 also clears C; under-claiming writes is safe
+    if (s) {
+      u.writes = F_N | F_Z; // ARM7 also clears C; under-claiming writes is safe
+    }
     break;
-  case AOp::Mrs: u.reads = F_ALL; break;
+  case AOp::Mrs:
+    u.reads = F_ALL;
+    break;
   case AOp::MsrReg:
   case AOp::MsrImm:
     u.reads = F_ALL; // mode-change path syncs CPSR via the interpreter
-    if ((instr & (1u << 19)) && !(instr & (1u << 22)))
+    if ((instr & (1u << 19)) && !(instr & (1u << 22))) {
       u.writes = F_ALL; // f field of the CPSR; MSR SPSR must not claim the flags
+    }
     break;
   case AOp::B:
   case AOp::Bl:
@@ -213,14 +257,19 @@ FlagUse arm_flag_use(u32 instr, bool a9) {
   case AOp::SmlawY:
   case AOp::SmulwY:
   case AOp::LdrStrReg:
-    if (((instr >> 4) & 0xFF) == 0x06) u.reads |= F_C; // an RRX offset shifts the carry in
+    if (((instr >> 4) & 0xFF) == 0x06) {
+      u.reads |= F_C; // an RRX offset shifts the carry in
+    }
     break;
   case AOp::LdrStrImm:
   case AOp::LdrStrHImm:
   case AOp::LdrStrHReg:
   case AOp::Ldm:
-  case AOp::Stm: break;
-  default: u = {F_ALL, F_ALL}; break;
+  case AOp::Stm:
+    break;
+  default:
+    u = {F_ALL, F_ALL};
+    break;
   }
   if (cond != 0xE) {
     u.reads |= cond_reads(cond);
@@ -230,7 +279,9 @@ FlagUse arm_flag_use(u32 instr, bool a9) {
 }
 
 FlagUse thumb_flag_use(u16 instr, bool a9, bool paired) {
-  if (thumb_needs_fallback(instr, a9, paired)) return {F_ALL, 0};
+  if (thumb_needs_fallback(instr, a9, paired)) {
+    return {F_ALL, 0};
+  }
   (void)paired;
   switch (arm::decode_thumb(instr)) {
   case TOp::ShiftImm: {
@@ -238,24 +289,33 @@ FlagUse thumb_flag_use(u16 instr, bool a9, bool paired) {
     return {0, (type == 0 && amt == 0) ? (F_N | F_Z) : (F_N | F_Z | F_C)};
   }
   case TOp::AddSubReg:
-  case TOp::AddSubImm3: return {0, F_ALL};
-  case TOp::MovCmpAddSubImm8: return {0, ((instr >> 11) & 3) == 0 ? (F_N | F_Z) : F_ALL};
+  case TOp::AddSubImm3:
+    return {0, F_ALL};
+  case TOp::MovCmpAddSubImm8:
+    return {0, ((instr >> 11) & 3) == 0 ? (F_N | F_Z) : F_ALL};
   case TOp::Alu:
     switch ((instr >> 6) & 0xF) {
     case 0x2:
     case 0x3:
     case 0x4:
-    case 0x7: return {F_C, F_N | F_Z | F_C};
+    case 0x7:
+      return {F_C, F_N | F_Z | F_C};
     case 0x5:
-    case 0x6: return {F_C, F_ALL};
+    case 0x6:
+      return {F_C, F_ALL};
     case 0x9:
     case 0xA:
-    case 0xB: return {0, F_ALL};
-    default: return {0, F_N | F_Z};
+    case 0xB:
+      return {0, F_ALL};
+    default:
+      return {0, F_N | F_Z};
     }
-  case TOp::HiRegOp: return {0, ((instr >> 8) & 3) == 1 ? F_ALL : 0};
-  case TOp::BCond: return {cond_reads((instr >> 8) & 0xF), 0};
-  default: return {0, 0};
+  case TOp::HiRegOp:
+    return {0, ((instr >> 8) & 3) == 1 ? F_ALL : 0};
+  case TOp::BCond:
+    return {cond_reads((instr >> 8) & 0xF), 0};
+  default:
+    return {0, 0};
   }
 }
 
@@ -272,11 +332,13 @@ class RegCache {
 public:
   static constexpr u32 NSLOT = 5, NONE = 0xFF;
   static constexpr u32 HOST[NSLOT] = {SCRATCH0, SCRATCH1, SCRATCH2, SCRATCH3, SCRATCH4};
+
   struct Slot {
     u32 guest = NONE;
     bool dirty = false;
     u32 last = 0;
   };
+
   struct State {
     Slot slots[NSLOT];
   };
@@ -287,9 +349,12 @@ public:
     ++tick_;
     locked_ = 0;
   }
+
   u32 read(u32 g) {
     assert(g < 15);
-    if (const u32 h = pinned_host(g); h != 0xFF) return h;
+    if (const u32 h = pinned_host(g); h != 0xFF) {
+      return h;
+    }
     int s = find(g);
     if (s < 0) {
       s = alloc();
@@ -299,95 +364,146 @@ public:
     }
     return use(s);
   }
+
   // `keep_old`: the old value must be loaded (read-modify or predicated write).
   u32 write(u32 g, bool keep_old) {
     assert(g < 15);
-    if (const u32 h = pinned_host(g); h != 0xFF) return h;
+    if (const u32 h = pinned_host(g); h != 0xFF) {
+      return h;
+    }
     int s = find(g);
     if (s < 0) {
       s = alloc();
-      if (keep_old) cur_->ldr(HOST[s], R_CTX, off_reg(g));
+      if (keep_old) {
+        cur_->ldr(HOST[s], R_CTX, off_reg(g));
+      }
       slots_[s].guest = g;
     }
     slots_[s].dirty = true;
     return use(s);
   }
+
   u32 temp() {
     const int s = alloc();
     slots_[s].guest = NONE;
     slots_[s].dirty = false;
     return use(s);
   }
+
   void release(u32 host) {
-    for (u32 s = 0; s < NSLOT; ++s)
+    for (u32 s = 0; s < NSLOT; ++s) {
       if (HOST[s] == host) {
         locked_ &= ~(1u << s);
         slots_[s] = Slot{};
       }
+    }
   }
+
   // Keep a slot cached but let the rest of this instruction evict it.
   void unlock(u32 host) {
-    for (u32 s = 0; s < NSLOT; ++s)
-      if (HOST[s] == host) locked_ &= ~(1u << s);
+    for (u32 s = 0; s < NSLOT; ++s) {
+      if (HOST[s] == host) {
+        locked_ &= ~(1u << s);
+      }
+    }
   }
+
   int slot_of(u32 host) const {
-    for (u32 s = 0; s < NSLOT; ++s)
-      if (HOST[s] == host) return static_cast<int>(s);
+    for (u32 s = 0; s < NSLOT; ++s) {
+      if (HOST[s] == host) {
+        return static_cast<int>(s);
+      }
+    }
     return -1;
   }
+
   // For a cold path rejoining after helpers clobbered the slot registers.
   void reload() {
-    for (u32 s = 0; s < NSLOT; ++s)
-      if (slots_[s].guest != NONE) cur_->ldr(HOST[s], R_CTX, off_reg(slots_[s].guest));
+    for (u32 s = 0; s < NSLOT; ++s) {
+      if (slots_[s].guest != NONE) {
+        cur_->ldr(HOST[s], R_CTX, off_reg(slots_[s].guest));
+      }
+    }
   }
+
   void flush() {
     for (u32 s = 0; s < NSLOT; ++s) {
-      if (slots_[s].guest != NONE && slots_[s].dirty) cur_->str(HOST[s], R_CTX, off_reg(slots_[s].guest));
+      if (slots_[s].guest != NONE && slots_[s].dirty) {
+        cur_->str(HOST[s], R_CTX, off_reg(slots_[s].guest));
+      }
       slots_[s] = Slot{};
     }
     locked_ = 0;
   }
+
   // Write back without forgetting: a cold path that leaves.
   void writeback() {
-    for (u32 s = 0; s < NSLOT; ++s)
-      if (slots_[s].guest != NONE && slots_[s].dirty) cur_->str(HOST[s], R_CTX, off_reg(slots_[s].guest));
+    for (u32 s = 0; s < NSLOT; ++s) {
+      if (slots_[s].guest != NONE && slots_[s].dirty) {
+        cur_->str(HOST[s], R_CTX, off_reg(slots_[s].guest));
+      }
+    }
   }
+
   bool empty() const {
-    for (u32 s = 0; s < NSLOT; ++s)
-      if (slots_[s].guest != NONE) return false;
+    for (u32 s = 0; s < NSLOT; ++s) {
+      if (slots_[s].guest != NONE) {
+        return false;
+      }
+    }
     return true;
   }
+
   State save() const {
     State st;
-    for (u32 s = 0; s < NSLOT; ++s) st.slots[s] = slots_[s];
+    for (u32 s = 0; s < NSLOT; ++s) {
+      st.slots[s] = slots_[s];
+    }
     return st;
   }
+
   void restore(const State& st) {
-    for (u32 s = 0; s < NSLOT; ++s) slots_[s] = st.slots[s];
+    for (u32 s = 0; s < NSLOT; ++s) {
+      slots_[s] = st.slots[s];
+    }
     locked_ = 0;
   }
 
 private:
   int find(u32 g) const {
-    for (u32 s = 0; s < NSLOT; ++s)
-      if (slots_[s].guest == g) return static_cast<int>(s);
+    for (u32 s = 0; s < NSLOT; ++s) {
+      if (slots_[s].guest == g) {
+        return static_cast<int>(s);
+      }
+    }
     return -1;
   }
+
   u32 use(int s) {
     slots_[s].last = tick_;
     locked_ |= 1u << s;
     return HOST[s];
   }
+
   int alloc() {
-    for (u32 s = 0; s < NSLOT; ++s)
-      if (!(locked_ & (1u << s)) && slots_[s].guest == NONE) return static_cast<int>(s);
+    for (u32 s = 0; s < NSLOT; ++s) {
+      if (!(locked_ & (1u << s)) && slots_[s].guest == NONE) {
+        return static_cast<int>(s);
+      }
+    }
     int best = -1;
     for (u32 s = 0; s < NSLOT; ++s) {
-      if (locked_ & (1u << s)) continue;
-      if (best < 0 || slots_[s].last < slots_[best].last) best = static_cast<int>(s);
+      if (locked_ & (1u << s)) {
+        continue;
+      }
+      if (best < 0 || slots_[s].last < slots_[best].last) {
+        best = static_cast<int>(s);
+      }
     }
     assert(best >= 0 && "register cache: every slot is locked");
-    if (slots_[best].dirty) cur_->str(HOST[best], R_CTX, off_reg(slots_[best].guest));
+    if (slots_[best].dirty) {
+      cur_->str(HOST[best], R_CTX, off_reg(slots_[best].guest));
+    }
     slots_[best] = Slot{};
     return best;
   }
@@ -401,9 +517,12 @@ class Translator {
 public:
   static u8* cold_scratch() {
     static thread_local std::unique_ptr<u8[]> buf;
-    if (!buf) buf.reset(new u8[COLD_CAP]);
+    if (!buf) {
+      buf.reset(new u8[COLD_CAP]);
+    }
     return buf.get();
   }
+
   Translator(JitCpu& jc, u32 key, Emitter& e, Block& b)
       : jc_(jc), cpu_(*jc.ctx), hot_(e), blk_(b), key_(key), thumb_(key_thumb(key)), a9_(jc.arm9),
         cold_buf_(cold_scratch()), cold_(cold_buf_, COLD_CAP), cur_(&hot_), cache_(cur_) {}
@@ -434,6 +553,7 @@ private:
   Emitter cold_;
   Emitter* cur_;
   RegCache cache_;
+
   struct Fix {
     size_t at;
     bool at_cold;
@@ -441,6 +561,7 @@ private:
     bool target_cold;
     const void* abs;
   };
+
   // Hot offsets of faulting access and patch site; resume is cold-relative.
   struct FmSiteRel {
     u32 fault;
@@ -448,13 +569,16 @@ private:
     u32 resume_cold;
     u64 guest;
   };
+
   std::vector<FmSiteRel> fm_sites_;
   u32 fm_faults_[4] = {};
   u32 fm_nfaults_ = 0;
   std::vector<Fix> fixes_;
 
   Emitter& e() { return *cur_; }
+
   bool in_cold() const { return cur_ == &cold_; }
+
   u32 step() const { return thumb_ ? 2 : 4; }
 
   // ---- hot / cold sections ----
@@ -465,6 +589,7 @@ private:
     }
     fixes_.push_back({cold_.bl_fwd(), true, 0, false, stub});
   }
+
   void jump_stub(const u8* stub) {
     if (!in_cold()) {
       hot_.b(stub);
@@ -472,21 +597,29 @@ private:
     }
     fixes_.push_back({cold_.b_fwd(), true, 0, false, stub});
   }
+
   void cold_begin(const std::vector<size_t>& hot_fixups) {
     assert(!in_cold());
-    for (size_t f : hot_fixups) fixes_.push_back({f, false, cold_.size(), true, nullptr});
+    for (size_t f : hot_fixups) {
+      fixes_.push_back({f, false, cold_.size(), true, nullptr});
+    }
     cur_ = &cold_;
   }
+
   void cold_end() { cur_ = &hot_; }
+
   void cold_end_jump(size_t hot_target) {
     fixes_.push_back({cold_.b_fwd(), true, hot_target, false, nullptr});
     cur_ = &hot_;
   }
+
   bool finish() {
     assert(!in_cold());
     const size_t cold_base = hot_.size();
     blk_.hot_size = static_cast<u32>(cold_base);
-    if (hot_.remaining() < cold_.size() + 64) return false;
+    if (hot_.remaining() < cold_.size() + 64) {
+      return false;
+    }
     std::memcpy(hot_.cur(), cold_buf_, cold_.size());
     hot_.set_pos(cold_base + cold_.size());
     u8* base = hot_.base();
@@ -497,8 +630,9 @@ private:
       Emitter::patch_rel(at, target);
     }
     assert(hot_.size() >= backend::ENTRY_PATCH && "kill_block patches 12 bytes at the entry");
-    for (const FmSiteRel& s : fm_sites_)
+    for (const FmSiteRel& s : fm_sites_) {
       rt().fm_new.push_back({s.fault, s.patch, static_cast<u32>(cold_base) + s.resume_cold, s.guest});
+    }
     return true;
   }
 
@@ -521,64 +655,90 @@ private:
   // ---- cycles ----
   void note_dep(u32 addr, u8 kind) const {
     const u32 page = addr >> 12;
-    for (u32 i = 0; i < blk_.ndep; ++i)
+    for (u32 i = 0; i < blk_.ndep; ++i) {
       if (blk_.dep_page[i] == page) {
         blk_.dep_kind[i] |= kind;
         return;
       }
+    }
     if (blk_.ndep < Block::DEP_MAX) {
       blk_.dep_page[blk_.ndep] = page;
       blk_.dep_kind[blk_.ndep] = kind;
       ++blk_.ndep;
-    } else blk_.dep_overflow = true;
+    } else {
+      blk_.dep_overflow = true;
+    }
   }
+
   u32 numC(u32 addr) const {
     if (a9_) {
       const u32 pf = addr + (thumb_ ? 4 : 8);
-      if (thumb_ && (pf & 2)) return 0;
+      if (thumb_ && (pf & 2)) {
+        return 0;
+      }
       note_dep(pf, mem::Timing::RETIME_CODE);
       return fetch_cost9(cpu_, pf, false);
     }
     return t7_[thumb_ ? 1 : 3];
   }
+
   u32 numC_nonseq7() const { return t7_[thumb_ ? 0 : 2]; }
+
   // ARM9 CD charge for a translate-time data cost; mirrors emit_charge.
   u32 const_charge(u32 nd) const {
     assert(a9_);
     const s32 d = static_cast<s32>(nd), nc = static_cast<s32>(numC(pc_));
     return max3(nc + d - 6, nc, d);
   }
+
   // Slot in mem::Timing's ARM7 cost table, or -1 if not covered (use fallback).
   int cost7_slot(bool cdi, bool word) const {
-    if (a9_) return -1;
+    if (a9_) {
+      return -1;
+    }
     const int ni = cpu_.nds->bus.timing().nc7_index(numC_nonseq7());
-    if (ni < 0) return -1;
+    if (ni < 0) {
+      return -1;
+    }
     return static_cast<int>(mem::Timing::cost7_offset(code_region7_ == 0x02, cdi, static_cast<u32>(ni), word));
   }
+
   bool needs_fallback_cost7(u32 raw) const {
-    if (a9_ || g_fast_timing) return false; // fast timing charges a constant, no table slot needed
+    if (a9_ || g_fast_timing) {
+      return false; // fast timing charges a constant, no table slot needed
+    }
     if (thumb_) {
       switch (arm::decode_thumb(static_cast<u16>(raw))) {
-      case TOp::LdrPcRel: return cost7_slot(true, true) < 0;
+      case TOp::LdrPcRel:
+        return cost7_slot(true, true) < 0;
       case TOp::LdrStrReg: {
         const u32 o = (raw >> 9) & 7;
         return cost7_slot(o >= 3, o == 0 || o == 4) < 0;
       }
-      case TOp::LdrStrImm5: return cost7_slot(raw & (1 << 11), !(raw & (1 << 12))) < 0;
-      case TOp::LdrStrHImm5: return cost7_slot(raw & (1 << 11), false) < 0;
-      case TOp::LdrStrSpRel: return cost7_slot(raw & (1 << 11), true) < 0;
-      default: return false;
+      case TOp::LdrStrImm5:
+        return cost7_slot(raw & (1 << 11), !(raw & (1 << 12))) < 0;
+      case TOp::LdrStrHImm5:
+        return cost7_slot(raw & (1 << 11), false) < 0;
+      case TOp::LdrStrSpRel:
+        return cost7_slot(raw & (1 << 11), true) < 0;
+      default:
+        return false;
       }
     }
     switch (arm::decode_arm(raw)) {
     case AOp::LdrStrImm:
-    case AOp::LdrStrReg: return cost7_slot(raw & (1u << 20), !(raw & (1u << 22))) < 0;
+    case AOp::LdrStrReg:
+      return cost7_slot(raw & (1u << 20), !(raw & (1u << 22))) < 0;
     case AOp::LdrStrHImm:
-    case AOp::LdrStrHReg: return cost7_slot(raw & (1u << 20), false) < 0;
-    default: return false;
+    case AOp::LdrStrHReg:
+      return cost7_slot(raw & (1u << 20), false) < 0;
+    default:
+      return false;
     }
   }
+
   u32 numC_internal() const { return a9_ ? numC(pc_) : numC_nonseq7(); }
+
   void add_pending(u32 c) {
     if (charged_ahead_) {
       const u32 k = std::min(c, charged_ahead_);
@@ -587,11 +747,15 @@ private:
     }
     pending_ += c;
   }
+
   // Fast timing: numC + n accesses at the constant data cost.
   u32 fast_cost(u32 n) const { return numC_internal() + n * fast_data(cpu_, cur_raw_, thumb_); }
+
   // Unpredicated, flag-neutral budget charge of a constant.
   void charge_now(u32 c) {
-    if (!c) return;
+    if (!c) {
+      return;
+    }
     u32 i;
     if (encode_imm12(c, i)) {
       e().dp_imm(SUB, false, R_BUDGET, R_BUDGET, i);
@@ -602,12 +766,16 @@ private:
     e().sub_reg(R_BUDGET, R_BUDGET, t);
     cache_.release(t);
   }
+
   // Predicated on cond_.
   void flush_pending() {
-    if (!pending_) return;
+    if (!pending_) {
+      return;
+    }
     u32 i;
-    if (encode_imm12(pending_, i)) e().dp_imm(SUB, false, R_BUDGET, R_BUDGET, i, cond_);
-    else {
+    if (encode_imm12(pending_, i)) {
+      e().dp_imm(SUB, false, R_BUDGET, R_BUDGET, i, cond_);
+    } else {
       const u32 t = cache_.temp();
       e().mov_imm(t, pending_, cond_);
       e().sub_reg(R_BUDGET, R_BUDGET, t, LSL, 0, cond_);
@@ -615,6 +783,7 @@ private:
     }
     pending_ = 0;
   }
+
   // The test clobbers NZCV; live guest flags are parked in a temp.
   void emit_budget_check(u32 exit_key, bool flags_live) {
     assert(!in_cold());
@@ -625,14 +794,20 @@ private:
     }
     hot_.tst_imm(R_BUDGET, 0x80000000u);
     const size_t br = hot_.b_fwd(NE);
-    if (flags_live) hot_.msr_apsr_nzcvq(t);
+    if (flags_live) {
+      hot_.msr_apsr_nzcvq(t);
+    }
     cold_begin({br});
-    if (flags_live) cold_.msr_apsr_nzcvq(t);
+    if (flags_live) {
+      cold_.msr_apsr_nzcvq(t);
+    }
     cache_.writeback();
     call_stub(rt().exit_key_lit);
     cold_.word(exit_key);
     cold_end();
-    if (flags_live) cache_.release(t);
+    if (flags_live) {
+      cache_.release(t);
+    }
   }
 
   // ---- helpers ----
@@ -643,8 +818,11 @@ private:
     call_stub(jc_.fallback);
     e().word(instr);
     e().word(make_key(pc_, thumb_));
-    if (always_jumps) ended_ = true;
+    if (always_jumps) {
+      ended_ = true;
+    }
   }
+
   void emit_call2(const void* fn, u32 instr, u32 key) {
     cache_.flush();
     flush_pending();
@@ -660,25 +838,43 @@ private:
     e().mov_imm(t, value);
     return t;
   }
+
   u32 reg_read(u32 r, u32 pc_value) { return r == 15 ? pc_const(pc_value) : cache_.read(r); }
 
   // ---- memory ----
-  enum class Mem { Ld32, Ld16, Ld8, Ld16S, Ld8S, St32, St16, St8 };
+  enum class Mem {
+    Ld32,
+    Ld16,
+    Ld8,
+    Ld16S,
+    Ld8S,
+    St32,
+    St16,
+    St8
+  };
+
   static bool is_load(Mem m) { return m <= Mem::Ld8S; }
+
   static bool is_word(Mem m) { return m == Mem::Ld32 || m == Mem::St32; }
+
   static u32 size_index(Mem m) {
     switch (m) {
     case Mem::Ld8:
     case Mem::Ld8S:
-    case Mem::St8: return 0;
+    case Mem::St8:
+      return 0;
     case Mem::Ld16:
     case Mem::Ld16S:
-    case Mem::St16: return 1;
-    default: return 2;
+    case Mem::St16:
+      return 1;
+    default:
+      return 2;
     }
   }
+
   // ---- fastmem ----
   bool fm_fast() const { return jc_.fastmem && !rt().fm_is_slow(fm_key(a9_, pc_, thumb_)); }
+
   // en = region base (host = en + a); returns the patch site. Flag-neutral.
   size_t fm_region(u32 a, u32 en) {
     e().lsr_imm(en, a, 26);
@@ -686,10 +882,12 @@ private:
     e().ldr_reg(en, R_PT, en, LSL, 2);
     return at;
   }
+
   void fm_fault_here() {
     assert(fm_nfaults_ < 4);
     fm_faults_[fm_nfaults_++] = static_cast<u32>(hot_.size());
   }
+
   // Page entry of `a` -> en; flag-neutral. Fastmem: R_PT is the region table,
   // so the page table is a constant and the x4 index is two `add lsr #10` + mask.
   void emit_entry_load(u32 a, u32 en) {
@@ -704,12 +902,15 @@ private:
     e().and_imm(en, en, ~3u);
     e().ldr(en, en, 0);
   }
+
   // Cold walk for a faulted fastmem site; resumes after the patch site. Guest
   // flags ride in lr. Failure goes to `fail_to`, or falls through if ~0.
   void fm_cold_walk(u32 a, u32 en, size_t patch, bool store, size_t fail_to) {
     assert(in_cold());
     const u32 resume = static_cast<u32>(cold_.size());
-    if (live_) e().mrs_apsr(R_LR);
+    if (live_) {
+      e().mrs_apsr(R_LR);
+    }
     emit_entry_load(a, en);
     std::vector<size_t> f;
     if (store) {
@@ -718,27 +919,42 @@ private:
     }
     e().dp_reg(MOV, true, en, 0, en, LSL, 2);
     f.push_back(e().b_fwd(EQ));
-    if (live_) e().msr_apsr_nzcvq(R_LR);
+    if (live_) {
+      e().msr_apsr_nzcvq(R_LR);
+    }
     fixes_.push_back({cold_.b_fwd(), true, patch + 4, false, nullptr});
-    for (size_t s : f) cold_.bind(s);
-    if (live_) e().msr_apsr_nzcvq(R_LR);
-    if (fail_to != ~size_t{0}) fixes_.push_back({cold_.b_fwd(), true, fail_to, true, nullptr});
-    for (u32 i = 0; i < fm_nfaults_; ++i)
+    for (size_t s : f) {
+      cold_.bind(s);
+    }
+    if (live_) {
+      e().msr_apsr_nzcvq(R_LR);
+    }
+    if (fail_to != ~size_t{0}) {
+      fixes_.push_back({cold_.b_fwd(), true, fail_to, true, nullptr});
+    }
+    for (u32 i = 0; i < fm_nfaults_; ++i) {
       fm_sites_.push_back({fm_faults_[i], static_cast<u32>(patch), resume, fm_key(a9_, pc_, thumb_)});
+    }
     fm_nfaults_ = 0;
   }
 
   u32 flags_begin() {
-    if (!live_) return 0xFF;
+    if (!live_) {
+      return 0xFF;
+    }
     const u32 f = cache_.temp();
     e().mrs_apsr(f);
     return f;
   }
+
   void flags_end(u32 f) {
-    if (f == 0xFF) return;
+    if (f == 0xFF) {
+      return;
+    }
     e().msr_apsr_nzcvq(f);
     cache_.release(f);
   }
+
   // ARM9 entries are 8 bytes (loads [1..3], stores [5..7]); ARM7 4.
   void emit_data_cost(u32 a, u32 c, u32 t, bool word, bool seq, bool store) {
     const u32 k = a9_ ? ((store ? 4 : 0) + (seq ? 3 : (word ? 2 : 1))) : (seq ? (word ? 3 : 1) : (word ? 2 : 0));
@@ -747,12 +963,14 @@ private:
     e().add_reg(c, t, c, LSL, a9_ ? 3 : 2);
     e().ldrb(c, c, k);
   }
+
   void emit_cost7(u32 a, u32 c, u32 t, int slot) {
     e().ldr(t, R_CTX, OFF_COST7);
     e().lsr_imm(c, a, 15);
     e().add_reg(c, t, c, LSL, 5);
     e().ldrb(c, c, static_cast<u32>(slot));
   }
+
   // Flag-neutral.
   void emit_charge(u32 c, u32 a, u32 t0, u32 t1, bool cdi) {
     if (a9_) {
@@ -777,14 +995,19 @@ private:
     e().lsr_imm(t0, a, 24);
     e().sub_imm(t0, t0, 2, t1);
     e().clz(t0, t0);
-    e().lsr_imm(t0, t0, 5);                // data_main
-    if (code_main) e().eor_imm(t0, t0, 1); // 1: max form
+    e().lsr_imm(t0, t0, 5); // data_main
+    if (code_main) {
+      e().eor_imm(t0, t0, 1); // 1: max form
+    }
     e().add_imm(a, c, y, a);
     e().sub_imm(t1, a, x, t1); // t1 = max(d + y, x)
     e().dp_reg(BIC, false, t1, t1, t1, ASR, 31);
     e().add_imm(t1, t1, x, t1);
-    if (x >= 3) e().add_imm(a, a, x - 3, a);
-    else e().sub_imm(a, a, 3 - x, a); // a = x + d + y - 3
+    if (x >= 3) {
+      e().add_imm(a, a, x - 3, a);
+    } else {
+      e().sub_imm(a, a, 3 - x, a); // a = x + d + y - 3
+    }
     e().sub_reg(a, a, t1);
     e().dp_reg(BIC, false, a, a, a, ASR, 31);
     e().add_reg(t1, t1, a);
@@ -795,6 +1018,7 @@ private:
     e().add_reg(c, c, t1);
     e().sub_reg(R_BUDGET, R_BUDGET, c);
   }
+
   // Helper returns the aligned raw value; apply rotation / extension.
   void emit_load_post(Mem m, u32 v, u32 addr, u32 tmp) {
     switch (m) {
@@ -809,7 +1033,9 @@ private:
         e().ror_reg(v, v, tmp);
       }
       break;
-    case Mem::Ld8S: e().sxtb(v, v); break;
+    case Mem::Ld8S:
+      e().sxtb(v, v);
+      break;
     case Mem::Ld16S:
       e().sxth(v, v);
       if (!a9_) {
@@ -818,16 +1044,22 @@ private:
         e().asr_reg(v, v, tmp);
       }
       break;
-    default: break;
+    default:
+      break;
     }
   }
+
   // r1 = a, r2 = data (0xFF: none); r3 scratch.
   void emit_slow_args(u32 a, u32 data) {
     if (data == 0xFF) {
-      if (a != 1) e().mov(1, a);
+      if (a != 1) {
+        e().mov(1, a);
+      }
       return;
     }
-    if (a == 1 && data == 2) return;
+    if (a == 1 && data == 2) {
+      return;
+    }
     if (a == 2 && data == 1) {
       e().mov(3, 1);
       e().mov(1, 2);
@@ -836,16 +1068,24 @@ private:
     }
     if (data == 1) {
       e().mov(2, 1);
-      if (a != 1) e().mov(1, a);
+      if (a != 1) {
+        e().mov(1, a);
+      }
       return;
     }
     if (a == 2) {
       e().mov(1, 2);
-      if (data != 2) e().mov(2, data);
+      if (data != 2) {
+        e().mov(2, data);
+      }
       return;
     }
-    if (a != 1) e().mov(1, a);
-    if (data != 2) e().mov(2, data);
+    if (a != 1) {
+      e().mov(1, a);
+    }
+    if (data != 2) {
+      e().mov(2, data);
+    }
   }
 
   // `a`: locked temp, base writeback already done. `const_nd` >= 0: data cost
@@ -856,7 +1096,9 @@ private:
     // (after the access), one instruction, no table load or combine.
     const bool ftime = g_fast_timing;
     const bool const_cost = const_nd >= 0 && !ftime;
-    if (const_cost) add_pending(const_charge(static_cast<u32>(const_nd)));
+    if (const_cost) {
+      add_pending(const_charge(static_cast<u32>(const_nd)));
+    }
     flush_pending();
     const int slot7 = (const_cost || ftime) ? -1 : cost7_slot(cdi, word);
     assert(a9_ || const_cost || ftime || slot7 >= 0);
@@ -867,8 +1109,9 @@ private:
     const RegCache::State s0 = cache_.save();
     std::vector<size_t> fail;
     size_t patch = 0;
-    if (fast) patch = fm_region(a, en);
-    else {
+    if (fast) {
+      patch = fm_region(a, en);
+    } else {
       emit_entry_load(a, en);
       if (!load) {
         e().tst_imm(en, 0xC0000000u);
@@ -880,9 +1123,13 @@ private:
     }
     e().add_reg(en, en, a);
     u32 d = 0;
-    if (load) d = cache_.write(rd, false);
+    if (load) {
+      d = cache_.write(rd, false);
+    }
     auto site = [&] {
-      if (fast) fm_fault_here();
+      if (fast) {
+        fm_fault_here();
+      }
     };
     switch (m) {
     case Mem::Ld32:
@@ -935,8 +1182,9 @@ private:
       e().strb(data, en, 0);
       break;
     }
-    if (ftime) charge_now(fast_cost(1));
-    else if (!const_cost) {
+    if (ftime) {
+      charge_now(fast_cost(1));
+    } else if (!const_cost) {
       const u32 c = cache_.temp();
       if (a9_) {
         emit_data_cost(a, c, en, word, false, !load);
@@ -956,7 +1204,9 @@ private:
       cur_ = &hot_;
     }
     cold_begin(fail);
-    if (f != 0xFF) e().msr_apsr_nzcvq(f);
+    if (f != 0xFF) {
+      e().msr_apsr_nzcvq(f);
+    }
     cache_.restore(s0);
     cache_.writeback();
     emit_slow_args(a, load ? 0xFF : data);
@@ -967,11 +1217,15 @@ private:
     call_stub(load ? rt().slow_load[size_index(m)] : rt().slow_store[size_index(m)]);
     if (load) {
       emit_load_post(m, 0, 1, 2);
-      if (const u32 h = pinned_host(rd); h != 0xFF) e().mov(h, 0);
-      else e().str(0, R_CTX, off_reg(rd));
+      if (const u32 h = pinned_host(rd); h != 0xFF) {
+        e().mov(h, 0);
+      } else {
+        e().str(0, R_CTX, off_reg(rd));
+      }
     }
-    if (ftime) charge_now(fast_cost(1));
-    else if (!const_cost) {
+    if (ftime) {
+      charge_now(fast_cost(1));
+    } else if (!const_cost) {
       if (a9_) {
         emit_data_cost(1, 2, 3, word, false, !load);
         emit_charge(2, 1, 3, SCRATCH4, cdi);
@@ -1035,7 +1289,9 @@ private:
     u32 hpc = 0xFF;
     if (load) {
       for (u32 i = 0; i < 16; ++i) {
-        if (!(list & (1u << i))) continue;
+        if (!(list & (1u << i))) {
+          continue;
+        }
         if (i == 15) {
           hpc = cache_.temp();
           e().ldr(hpc, en, 4 * k);
@@ -1055,18 +1311,26 @@ private:
       }
     } else {
       for (u32 i = 0; i < 16; ++i) {
-        if (!(list & (1u << i))) continue;
+        if (!(list & (1u << i))) {
+          continue;
+        }
         u32 src;
         bool tmp = false;
         if (i == 15) {
           src = cache_.temp();
           e().mov_imm(src, pc_store_value);
           tmp = true;
-        } else if (i == rn && writeback && cpu::stm_stores_new_base(a9_, first)) src = wv;
-        else src = cache_.read(i);
+        } else if (i == rn && writeback && cpu::stm_stores_new_base(a9_, first)) {
+          src = wv;
+        } else {
+          src = cache_.read(i);
+        }
         e().str(src, en, 4 * k);
-        if (tmp) cache_.release(src);
-        else if (src != a && src != t_w) cache_.unlock(src);
+        if (tmp) {
+          cache_.release(src);
+        } else if (src != a && src != t_w) {
+          cache_.unlock(src);
+        }
         ++k;
         first = false;
       }
@@ -1076,7 +1340,9 @@ private:
         cache_.unlock(h);
       }
     }
-    if (t_w != 0xFF) cache_.release(t_w);
+    if (t_w != 0xFF) {
+      cache_.release(t_w);
+    }
     cache_.release(en);
     // cost: N + (n - 1) S
     const bool ftime = g_fast_timing;
@@ -1101,7 +1367,9 @@ private:
         emit_branch_indirect(hpc, interwork_pc, true, c, a);
       }
       cold_begin(fail);
-      if (f != 0xFF) e().msr_apsr_nzcvq(f);
+      if (f != 0xFF) {
+        e().msr_apsr_nzcvq(f);
+      }
       const size_t fb = cold_.size(); // walk failures enter here
       cache_.restore(s0);
       emit_fallback(instr, true);
@@ -1113,8 +1381,9 @@ private:
       }
       return;
     }
-    if (ftime) charge_now(fast_cost(n));
-    else {
+    if (ftime) {
+      charge_now(fast_cost(n));
+    } else {
       const u32 c = cache_.temp(), t = cache_.temp();
       emit_data_cost(a, c, t, true, false, !load);
       if (n > 1) {
@@ -1133,7 +1402,9 @@ private:
     const size_t join = hot_.size();
     const RegCache::State s1 = cache_.save();
     cold_begin(fail);
-    if (f != 0xFF) e().msr_apsr_nzcvq(f);
+    if (f != 0xFF) {
+      e().msr_apsr_nzcvq(f);
+    }
     const size_t fb = cold_.size(); // walk failures enter here
     cache_.restore(s0);
     emit_fallback(instr, false);
@@ -1155,12 +1426,20 @@ private:
     const u32 a = cache_.temp();
     auto addoff = [&](u32 dst, u32 src) {
       if (off_imm) {
-        if (up) e().add_imm(dst, src, off_val, dst);
-        else e().sub_imm(dst, src, off_val, dst);
-      } else e().dp_reg(up ? ADD : SUB, false, dst, src, off_host, sh, amt);
+        if (up) {
+          e().add_imm(dst, src, off_val, dst);
+        } else {
+          e().sub_imm(dst, src, off_val, dst);
+        }
+      } else {
+        e().dp_reg(up ? ADD : SUB, false, dst, src, off_host, sh, amt);
+      }
     };
-    if (pre) addoff(a, base);
-    else e().mov(a, base);
+    if (pre) {
+      addoff(a, base);
+    } else {
+      e().mov(a, base);
+    }
     if (wb) {
       if (data != 0xFF && data == base) {
         const u32 t = cache_.temp();
@@ -1168,12 +1447,19 @@ private:
         data = t;
       }
       const u32 w = cache_.write(rn, false);
-      if (pre) e().mov(w, a);
-      else addoff(w, a);
+      if (pre) {
+        e().mov(w, a);
+      } else {
+        addoff(w, a);
+      }
       cache_.unlock(w);
     }
-    if (rn != 15 && base != data) cache_.unlock(base);
-    if (!off_imm && off_host != data) cache_.unlock(off_host);
+    if (rn != 15 && base != data) {
+      cache_.unlock(base);
+    }
+    if (!off_imm && off_host != data) {
+      cache_.unlock(off_host);
+    }
     return a;
   }
 
@@ -1188,7 +1474,9 @@ private:
         } else if (target & 2) {
           note_dep(target - 2, mem::Timing::RETIME_CODE);
           note_dep(target + 2, mem::Timing::RETIME_CODE);
-        } else note_dep(target, mem::Timing::RETIME_CODE);
+        } else {
+          note_dep(target, mem::Timing::RETIME_CODE);
+        }
       }
       add_pending(refill_cycles(cpu_, target, to_thumb));
     }
@@ -1203,6 +1491,7 @@ private:
     e().word(make_key(target, to_thumb));
     ended_ = true;
   }
+
   // Parallel move dst[i] <- src[i]; cache must be flushed (cycles use a free slot).
   void emit_permute(const u32* dst, const u32* src, u32 n) {
     u32 d[3], sr[3];
@@ -1214,7 +1503,9 @@ private:
     for (u32 left = n; left;) {
       bool progress = false;
       for (u32 i = 0; i < n; ++i) {
-        if (!pending[i]) continue;
+        if (!pending[i]) {
+          continue;
+        }
         if (d[i] == sr[i]) {
           pending[i] = false;
           --left;
@@ -1222,33 +1513,45 @@ private:
           continue;
         }
         bool blocked = false;
-        for (u32 j = 0; j < n; ++j)
-          if (j != i && pending[j] && sr[j] == d[i]) blocked = true;
-        if (blocked) continue;
+        for (u32 j = 0; j < n; ++j) {
+          if (j != i && pending[j] && sr[j] == d[i]) {
+            blocked = true;
+          }
+        }
+        if (blocked) {
+          continue;
+        }
         e().mov(d[i], sr[i]);
         pending[i] = false;
         --left;
         progress = true;
       }
-      if (progress || !left) continue;
+      if (progress || !left) {
+        continue;
+      }
       u32 scratch = SCRATCH4; // break a cycle
       for (u32 r : RegCache::HOST) {
         bool used = false;
-        for (u32 j = 0; j < n; ++j)
-          if (sr[j] == r || d[j] == r) used = true;
+        for (u32 j = 0; j < n; ++j) {
+          if (sr[j] == r || d[j] == r) {
+            used = true;
+          }
+        }
         if (!used) {
           scratch = r;
           break;
         }
       }
-      for (u32 i = 0; i < n; ++i)
+      for (u32 i = 0; i < n; ++i) {
         if (pending[i]) {
           e().mov(scratch, sr[i]);
           sr[i] = scratch;
           break;
         }
+      }
     }
   }
+
   // `cdi`: LDM/POP to pc; `hnumd`/`haddr` feed the stub's post-jump charge.
   void emit_branch_indirect(u32 htarget, bool interwork, bool cdi = false, u32 hnumd = 0, u32 haddr = 0) {
     assert(cond_ == AL);
@@ -1257,8 +1560,9 @@ private:
     // charge that is no immediate would take its temp from the slot holding the target.
     if (pending_) {
       u32 i;
-      if (encode_imm12(pending_, i)) e().dp_imm(SUB, false, R_BUDGET, R_BUDGET, i);
-      else {
+      if (encode_imm12(pending_, i)) {
+        e().dp_imm(SUB, false, R_BUDGET, R_BUDGET, i);
+      } else {
         e().mov_imm(R_LR, pending_);
         e().sub_reg(R_BUDGET, R_BUDGET, R_LR);
       }
@@ -1267,14 +1571,20 @@ private:
     if (cdi) {
       const u32 d[3] = {0, 1, 2}, sr[3] = {htarget, hnumd, haddr};
       emit_permute(d, sr, 3);
-    } else if (htarget != SCRATCH0) e().mov(SCRATCH0, htarget);
+    } else if (htarget != SCRATCH0) {
+      e().mov(SCRATCH0, htarget);
+    }
     if (!interwork) {
-      if (thumb_) e().orr_imm(SCRATCH0, SCRATCH0, 1);
-      else e().and_imm(SCRATCH0, SCRATCH0, ~1u);
+      if (thumb_) {
+        e().orr_imm(SCRATCH0, SCRATCH0, 1);
+      } else {
+        e().and_imm(SCRATCH0, SCRATCH0, ~1u);
+      }
     }
     jump_stub(cdi ? jc_.branch_indirect_cdi : jc_.branch_indirect);
     ended_ = true;
   }
+
   template <class Taken> void emit_branch_cond(u32 cond, Taken taken) {
     assert(cond_ == AL);
     cache_.flush();
@@ -1293,24 +1603,33 @@ private:
   // ARM7: 1..4 internal cycles by magnitude of rs (signed: rs ^ (rs >> 31)).
   void emit_mul_cycles7(u32 hrs, bool signed_op, u32 extra) {
     const u32 t = cache_.temp(), u = cache_.temp();
-    if (signed_op) e().eor_reg(t, hrs, hrs, ASR, 31, cond_);
-    else e().mov(t, hrs, cond_);
+    if (signed_op) {
+      e().eor_reg(t, hrs, hrs, ASR, 31, cond_);
+    } else {
+      e().mov(t, hrs, cond_);
+    }
     e().clz(t, t, cond_);
     e().lsr_imm(t, t, 3, cond_); // leading zero bytes 0..4
     e().lsl_imm(t, t, 2, cond_);
     e().mov_imm(u, 0x11234, cond_); // nibble table: 4,3,2,1,1
     e().lsr_reg(u, u, t, cond_);
     e().and_imm(u, u, 0xF, cond_);
-    if (extra) e().add_imm(u, u, extra, u, false, cond_);
+    if (extra) {
+      e().add_imm(u, u, extra, u, false, cond_);
+    }
     e().sub_reg(R_BUDGET, R_BUDGET, u, LSL, 0, cond_);
     cache_.release(t);
     cache_.release(u);
   }
+
   // Flag-setting multiplies clear C on ARM7 only. Never predicated: N,Z already
   // rewritten (translate_arm branches around instead).
   bool mul_clears_c(u32 instr) const { return !a9_ && (instr & (1u << 20)) && (live_ & F_C); }
+
   void emit_clear_c() {
-    if (a9_ || !(live_ & F_C)) return;
+    if (a9_ || !(live_ & F_C)) {
+      return;
+    }
     assert(cond_ == AL);
     const u32 t = cache_.temp();
     e().mrs_apsr(t, cond_);
@@ -1345,14 +1664,18 @@ void Translator::arm_msr(u32 instr, AOp op) {
   if (op == AOp::MsrImm) {
     wv = cache_.temp();
     e().mov_imm(wv, rotr(instr & 0xFF, ((instr >> 8) & 0xF) * 2));
-  } else wv = cache_.read(instr & 0xF);
+  } else {
+    wv = cache_.read(instr & 0xF);
+  }
   // MSR SPSR: one word of the context, no flags, no mode or bank change; skipped in USR/SYS, which have none.
   if (instr & (1u << 22)) {
     const u32 smask = ((fields & 1) ? 0x000000FFu : 0) | ((fields & 2) ? 0x0000FF00u : 0) |
                       ((fields & 4) ? 0x00FF0000u : 0) | ((fields & 8) ? 0xFF000000u : 0);
     add_pending(numC(pc_));
     flush_pending();
-    if (!smask) return;
+    if (!smask) {
+      return;
+    }
     const u32 t2 = cache_.temp(), t3 = cache_.temp(), f = cache_.temp();
     e().mrs_apsr(f); // the mode test below uses the host flags, which hold the guest's
     e().ldr(t2, R_CTX, OFF_CPSR);
@@ -1360,8 +1683,9 @@ void Translator::arm_msr(u32 instr, AOp op) {
     e().cmp_imm(t3, 0x10);
     e().cmp_imm(t3, 0x1F, NE);
     const size_t skip = e().b_fwd(EQ);
-    if (smask == 0xFFFFFFFFu) e().str(wv, R_CTX, OFF_SPSR);
-    else {
+    if (smask == 0xFFFFFFFFu) {
+      e().str(wv, R_CTX, OFF_SPSR);
+    } else {
       e().ldr(t2, R_CTX, OFF_SPSR);
       e().mov_imm(t3, smask);
       e().dp_reg(BIC, false, t2, t2, t3);
@@ -1395,7 +1719,9 @@ void Translator::arm_msr(u32 instr, AOp op) {
       fail.push_back(e().b_fwd(NE)); // mode change
     }
     e().msr_apsr_nzcvq(f);
-  } else if (mem_mask) e().ldr(t2, R_CTX, OFF_CPSR);
+  } else if (mem_mask) {
+    e().ldr(t2, R_CTX, OFF_CPSR);
+  }
   add_pending(numC(pc_));
   flush_pending();
   if (mem_mask) {
@@ -1410,7 +1736,9 @@ void Translator::arm_msr(u32 instr, AOp op) {
     }
     e().str(t2, R_CTX, OFF_CPSR);
   }
-  if (fields & 8) e().msr_apsr_nzcvq(wv);
+  if (fields & 8) {
+    e().msr_apsr_nzcvq(wv);
+  }
   if (fields & 1) {
     call_stub(rt().poll);
     e().word(make_key(pc_ + 4, thumb_));
@@ -1419,8 +1747,12 @@ void Translator::arm_msr(u32 instr, AOp op) {
       wv); // the poll uses r0, r1 and r3: a cached source register is not in its slot any more (a pinned one is not a slot)
   cache_.release(t2);
   cache_.release(t3);
-  if (f != 0xFF) cache_.release(f);
-  if (fail.empty()) return;
+  if (f != 0xFF) {
+    cache_.release(f);
+  }
+  if (fail.empty()) {
+    return;
+  }
   const size_t join = hot_.size();
   const RegCache::State s1 = cache_.save();
   cold_begin(fail);
@@ -1440,12 +1772,16 @@ void Translator::arm_ldr_str(u32 instr, AOp op) {
   const u32 rn = (instr >> 16) & 0xF, rd = (instr >> 12) & 0xF;
   const bool writeback = !p || w;
   u32 data = 0xFF;
-  if (!l) data = rd == 15 ? pc_const(pc_ + 12) : cache_.read(rd);
+  if (!l) {
+    data = rd == 15 ? pc_const(pc_ + 12) : cache_.read(rd);
+  }
   u32 a;
-  if (op == AOp::LdrStrImm) a = emit_ea(rn, true, instr & 0xFFF, 0, LSL, 0, p, u, writeback, data);
-  else
+  if (op == AOp::LdrStrImm) {
+    a = emit_ea(rn, true, instr & 0xFFF, 0, LSL, 0, p, u, writeback, data);
+  } else {
     a = emit_ea(rn, false, 0, cache_.read(instr & 0xF), static_cast<Shift>((instr >> 5) & 3), (instr >> 7) & 0x1F, p, u,
                 writeback, data);
+  }
   int const_nd = -1;
   if (l && a9_ && !b && op == AOp::LdrStrImm && rn == 15 && !writeback) {
     // ldr rd, [pc, #imm]: the literal's N32 cost is known now.
@@ -1453,8 +1789,11 @@ void Translator::arm_ldr_str(u32 instr, AOp op) {
     note_dep(addr, mem::Timing::RETIME_DATA);
     const_nd = cpu_.timing9[addr >> 12][2];
   }
-  if (l) emit_single(b ? Mem::Ld8 : Mem::Ld32, a, 0xFF, rd, true, const_nd);
-  else emit_single(b ? Mem::St8 : Mem::St32, a, data, 0, false);
+  if (l) {
+    emit_single(b ? Mem::Ld8 : Mem::Ld32, a, 0xFF, rd, true, const_nd);
+  } else {
+    emit_single(b ? Mem::St8 : Mem::St32, a, data, 0, false);
+  }
   cache_.release(a);
 }
 
@@ -1465,13 +1804,20 @@ void Translator::arm_ldr_str_h(u32 instr, AOp op) {
   const u32 sh = (instr >> 5) & 3;
   const bool writeback = !p || w;
   u32 data = 0xFF;
-  if (!l) data = cache_.read(rd);
+  if (!l) {
+    data = cache_.read(rd);
+  }
   u32 a;
-  if (op == AOp::LdrStrHImm)
+  if (op == AOp::LdrStrHImm) {
     a = emit_ea(rn, true, ((instr >> 4) & 0xF0) | (instr & 0xF), 0, LSL, 0, p, u, writeback, data);
-  else a = emit_ea(rn, false, 0, cache_.read(instr & 0xF), LSL, 0, p, u, writeback, data);
-  if (l) emit_single(sh == 1 ? Mem::Ld16 : sh == 2 ? Mem::Ld8S : Mem::Ld16S, a, 0xFF, rd, true);
-  else emit_single(Mem::St16, a, data, 0, false);
+  } else {
+    a = emit_ea(rn, false, 0, cache_.read(instr & 0xF), LSL, 0, p, u, writeback, data);
+  }
+  if (l) {
+    emit_single(sh == 1 ? Mem::Ld16 : sh == 2 ? Mem::Ld8S : Mem::Ld16S, a, 0xFF, rd, true);
+  } else {
+    emit_single(Mem::St16, a, data, 0, false);
+  }
   cache_.release(a);
 }
 
@@ -1483,22 +1829,33 @@ void Translator::arm_ldm_stm(u32 instr, bool load) {
   const u32 hb = cache_.read(rn);
   const u32 a = cache_.temp();
   if (u) {
-    if (p) e().add_imm(a, hb, 4, a);
-    else e().mov(a, hb);
+    if (p) {
+      e().add_imm(a, hb, 4, a);
+    } else {
+      e().mov(a, hb);
+    }
   } else {
-    if (p) e().sub_imm(a, hb, n * 4, a);
-    else e().sub_imm(a, hb, n * 4 - 4, a);
+    if (p) {
+      e().sub_imm(a, hb, n * 4, a);
+    } else {
+      e().sub_imm(a, hb, n * 4 - 4, a);
+    }
   }
   e().and_imm(a, a, ~3u);
   u32 t_w = 0xFF;
   if (w) { // its own register: `a` is word-aligned below, the writeback is not
     t_w = cache_.temp();
-    if (u) e().add_imm(t_w, hb, n * 4, t_w);
-    else e().sub_imm(t_w, hb, n * 4, t_w);
+    if (u) {
+      e().add_imm(t_w, hb, n * 4, t_w);
+    } else {
+      e().sub_imm(t_w, hb, n * 4, t_w);
+    }
   }
   cache_.unlock(hb);
   emit_block_transfer(instr, list, load, w, rn, a, t_w, pc_ + 12, a9_);
-  if (!ended_) cache_.release(a);
+  if (!ended_) {
+    cache_.release(a);
+  }
 }
 
 void Translator::thumb_ldr_str(u16 instr, TOp op) {
@@ -1559,8 +1916,11 @@ void Translator::thumb_ldr_str(u16 instr, TOp op) {
     break;
   }
   }
-  if (is_load(m)) emit_single(m, a, 0xFF, rd, true, const_nd);
-  else emit_single(m, a, cache_.read(rd), 0, false);
+  if (is_load(m)) {
+    emit_single(m, a, 0xFF, rd, true, const_nd);
+  } else {
+    emit_single(m, a, cache_.read(rd), 0, false);
+  }
   cache_.release(a);
 }
 
@@ -1570,19 +1930,25 @@ void Translator::thumb_push_pop(u16 instr) {
   const u32 sp = pinned_host(13);
   const u32 a = cache_.temp();
   if (pop) {
-    if (r) list |= 0x8000;
+    if (r) {
+      list |= 0x8000;
+    }
     const u32 n = static_cast<u32>(__builtin_popcount(list));
     e().mov(a, sp);
     const u32 t_w = cache_.temp();
     e().add_imm(t_w, sp, n * 4, t_w);
     emit_block_transfer(instr, list, true, true, 13, a, t_w, 0, a9_);
   } else {
-    if (r) list |= 0x4000;
+    if (r) {
+      list |= 0x4000;
+    }
     const u32 n = static_cast<u32>(__builtin_popcount(list));
     e().sub_imm(a, sp, n * 4, a);
     emit_block_transfer(instr, list, false, true, 13, a, 0xFF, 0); // writeback = start address
   }
-  if (!ended_) cache_.release(a);
+  if (!ended_) {
+    cache_.release(a);
+  }
 }
 
 void Translator::thumb_stm_ldm(u16 instr) {
@@ -1609,21 +1975,34 @@ void Translator::arm_data_processing(u32 instr, AOp op) {
   const u32 rd = (instr >> 12) & 0xF, rn = (instr >> 16) & 0xF;
   const bool test = opcode >= 8 && opcode <= 0xB;
   const bool mov = opcode == 0xD || opcode == 0xF;
-  if (op == AOp::DpRegShift) add_pending(numC_internal() + 1);
-  else add_pending(numC(pc_));
+  if (op == AOp::DpRegShift) {
+    add_pending(numC_internal() + 1);
+  } else {
+    add_pending(numC(pc_));
+  }
 
   const u32 pcv = op == AOp::DpRegShift ? pc_ + 12 : pc_ + 8;
   u32 hn = 0, hm = 0, hs = 0;
-  if (!mov) hn = reg_read(rn, pcv);
-  if (op != AOp::DpImm) hm = reg_read(instr & 0xF, pcv);
-  if (op == AOp::DpRegShift) hs = cache_.read((instr >> 8) & 0xF);
+  if (!mov) {
+    hn = reg_read(rn, pcv);
+  }
+  if (op != AOp::DpImm) {
+    hm = reg_read(instr & 0xF, pcv);
+  }
+  if (op == AOp::DpRegShift) {
+    hs = cache_.read((instr >> 8) & 0xF);
+  }
   const u32 hd = test ? 0 : cache_.write(rd, cond_ != AL);
   const DpOp dop = static_cast<DpOp>(opcode);
   const Shift sh = static_cast<Shift>((instr >> 5) & 3);
   flush_pending(); // before the body: an S body rewrites the predicating flags
-  if (op == AOp::DpImm) e().dp_imm(dop, s, hd, hn, instr & 0xFFF, cond_);
-  else if (op == AOp::DpImmShift) e().dp_reg(dop, s, hd, hn, hm, sh, (instr >> 7) & 0x1F, cond_);
-  else e().dp_regshift(dop, s, hd, hn, hm, sh, hs, cond_);
+  if (op == AOp::DpImm) {
+    e().dp_imm(dop, s, hd, hn, instr & 0xFFF, cond_);
+  } else if (op == AOp::DpImmShift) {
+    e().dp_reg(dop, s, hd, hn, hm, sh, (instr >> 7) & 0x1F, cond_);
+  } else {
+    e().dp_regshift(dop, s, hd, hn, hm, sh, hs, cond_);
+  }
 }
 
 void Translator::arm_multiply(u32 instr, AOp op) {
@@ -1631,8 +2010,9 @@ void Translator::arm_multiply(u32 instr, AOp op) {
   const u32 rs = (instr >> 8) & 0xF, rm = instr & 0xF;
   if (op == AOp::Mul || op == AOp::Mla) {
     const u32 rd = (instr >> 16) & 0xF, rn = (instr >> 12) & 0xF;
-    if (a9_) add_pending(numC(pc_) + (s ? 3 : 1));
-    else {
+    if (a9_) {
+      add_pending(numC(pc_) + (s ? 3 : 1));
+    } else {
       add_pending(numC_nonseq7());
       flush_pending();
       emit_mul_cycles7(cache_.read(rs), true, op == AOp::Mla ? 1 : 0);
@@ -1641,16 +2021,22 @@ void Translator::arm_multiply(u32 instr, AOp op) {
     const u32 hn = op == AOp::Mla ? cache_.read(rn) : 0;
     const u32 hd = cache_.write(rd, cond_ != AL);
     flush_pending();
-    if (op == AOp::Mla) e().mla(hd, hm, hs, hn, s, cond_);
-    else e().mul(hd, hm, hs, s, cond_);
-    if (s) emit_clear_c();
+    if (op == AOp::Mla) {
+      e().mla(hd, hm, hs, hn, s, cond_);
+    } else {
+      e().mul(hd, hm, hs, s, cond_);
+    }
+    if (s) {
+      emit_clear_c();
+    }
     return;
   }
   const u32 rdhi = (instr >> 16) & 0xF, rdlo = (instr >> 12) & 0xF;
   const bool sgn = op == AOp::Smull || op == AOp::Smlal;
   const bool acc = op == AOp::Umlal || op == AOp::Smlal;
-  if (a9_) add_pending(numC(pc_) + (s ? 3 : 1));
-  else {
+  if (a9_) {
+    add_pending(numC(pc_) + (s ? 3 : 1));
+  } else {
     add_pending(numC_nonseq7());
     flush_pending();
     emit_mul_cycles7(cache_.read(rs), sgn, 1);
@@ -1660,13 +2046,21 @@ void Translator::arm_multiply(u32 instr, AOp op) {
   const u32 hlo = cache_.write(rdlo, keep), hhi = cache_.write(rdhi, keep);
   flush_pending();
   if (acc) {
-    if (sgn) e().smlal(hlo, hhi, hm, hs, s, cond_);
-    else e().umlal(hlo, hhi, hm, hs, s, cond_);
+    if (sgn) {
+      e().smlal(hlo, hhi, hm, hs, s, cond_);
+    } else {
+      e().umlal(hlo, hhi, hm, hs, s, cond_);
+    }
   } else {
-    if (sgn) e().smull(hlo, hhi, hm, hs, s, cond_);
-    else e().umull(hlo, hhi, hm, hs, s, cond_);
+    if (sgn) {
+      e().smull(hlo, hhi, hm, hs, s, cond_);
+    } else {
+      e().umull(hlo, hhi, hm, hs, s, cond_);
+    }
   }
-  if (s) emit_clear_c();
+  if (s) {
+    emit_clear_c();
+  }
 }
 
 // ARM9 only; native, host APSR carries guest Q. Cost is charge_C.
@@ -1680,10 +2074,18 @@ void Translator::arm_dsp_multiply(u32 instr, AOp op) {
   const u32 hd = cache_.write(rd, cond_ != AL);
   flush_pending();
   switch (op) {
-  case AOp::SmulXY: e().smul_xy(hd, hm, hs, x, y, cond_); break;
-  case AOp::SmlaXY: e().smla_xy(hd, hm, hs, hn, x, y, cond_); break;
-  case AOp::SmulwY: e().smulw_y(hd, hm, hs, y, cond_); break;
-  default: e().smlaw_y(hd, hm, hs, hn, y, cond_); break;
+  case AOp::SmulXY:
+    e().smul_xy(hd, hm, hs, x, y, cond_);
+    break;
+  case AOp::SmlaXY:
+    e().smla_xy(hd, hm, hs, hn, x, y, cond_);
+    break;
+  case AOp::SmulwY:
+    e().smulw_y(hd, hm, hs, y, cond_);
+    break;
+  default:
+    e().smlaw_y(hd, hm, hs, hn, y, cond_);
+    break;
   }
 }
 
@@ -1710,14 +2112,17 @@ void Translator::translate_arm(u32 instr, bool fb) {
   if (fb) {
     bool always = false;
     switch (op) {
-    case AOp::Swi: break; // DSi HLE may service it without the exception
+    case AOp::Swi:
+      break; // DSi HLE may service it without the exception
     case AOp::Bkpt:
     case AOp::Undefined:
     case AOp::Cdp:
     case AOp::Ldc:
     case AOp::Stc:
     case AOp::Bx:
-    case AOp::BlxReg: always = cond == 0xE; break;
+    case AOp::BlxReg:
+      always = cond == 0xE;
+      break;
     case AOp::DpImm:
     case AOp::DpImmShift:
     case AOp::DpRegShift:
@@ -1727,9 +2132,14 @@ void Translator::translate_arm(u32 instr, bool fb) {
     case AOp::LdrStrImm:
     case AOp::LdrStrReg:
     case AOp::LdrStrHImm:
-    case AOp::LdrStrHReg: always = cond == 0xE && ((instr >> 12) & 0xF) == 15 && (instr & (1u << 20)) != 0; break;
-    case AOp::Ldm: always = cond == 0xE && (instr & 0x8000) != 0; break;
-    default: break;
+    case AOp::LdrStrHReg:
+      always = cond == 0xE && ((instr >> 12) & 0xF) == 15 && (instr & (1u << 20)) != 0;
+      break;
+    case AOp::Ldm:
+      always = cond == 0xE && (instr & 0x8000) != 0;
+      break;
+    default:
+      break;
     }
     emit_fallback(instr, always);
     return;
@@ -1738,11 +2148,16 @@ void Translator::translate_arm(u32 instr, bool fb) {
   if (op == AOp::B || op == AOp::Bl) {
     const s32 off = static_cast<s32>(instr << 8) >> 6;
     auto taken = [&] {
-      if (op == AOp::Bl) e().mov_imm(cache_.write(14, false), pc_ + 4);
+      if (op == AOp::Bl) {
+        e().mov_imm(cache_.write(14, false), pc_ + 4);
+      }
       emit_branch_static(pc_ + 8 + static_cast<u32>(off), false, true);
     };
-    if (cond != 0xE) emit_branch_cond(cond, taken);
-    else taken();
+    if (cond != 0xE) {
+      emit_branch_cond(cond, taken);
+    } else {
+      taken();
+    }
     return;
   }
 
@@ -1761,8 +2176,11 @@ void Translator::translate_arm(u32 instr, bool fb) {
       }
       emit_branch_indirect(t, true);
     };
-    if (cond != 0xE) emit_branch_cond(cond, taken);
-    else taken();
+    if (cond != 0xE) {
+      emit_branch_cond(cond, taken);
+    } else {
+      taken();
+    }
     return;
   }
 
@@ -1787,12 +2205,22 @@ void Translator::translate_arm(u32 instr, bool fb) {
     }
     switch (op) {
     case AOp::LdrStrImm:
-    case AOp::LdrStrReg: arm_ldr_str(instr, op); break;
+    case AOp::LdrStrReg:
+      arm_ldr_str(instr, op);
+      break;
     case AOp::LdrStrHImm:
-    case AOp::LdrStrHReg: arm_ldr_str_h(instr, op); break;
-    case AOp::Ldm: arm_ldm_stm(instr, true); break;
-    case AOp::Stm: arm_ldm_stm(instr, false); break;
-    default: arm_msr(instr, op); break;
+    case AOp::LdrStrHReg:
+      arm_ldr_str_h(instr, op);
+      break;
+    case AOp::Ldm:
+      arm_ldm_stm(instr, true);
+      break;
+    case AOp::Stm:
+      arm_ldm_stm(instr, false);
+      break;
+    default:
+      arm_msr(instr, op);
+      break;
     }
     if (cond != 0xE) {
       if (ended_) {
@@ -1813,7 +2241,8 @@ void Translator::translate_arm(u32 instr, bool fb) {
     }
     return;
   }
-  default: break;
+  default:
+    break;
   }
 
   // Predicated bodies: numC charged unconditionally, extras predicated and ahead
@@ -1832,23 +2261,32 @@ void Translator::translate_arm(u32 instr, bool fb) {
     case AOp::Umull:
     case AOp::Umlal:
     case AOp::Smull:
-    case AOp::Smlal: branch_form = mul_clears_c(instr); break;
-    default: break;
+    case AOp::Smlal:
+      branch_form = mul_clears_c(instr);
+      break;
+    default:
+      break;
     }
     if (branch_form) {
       cache_.flush();
       skip = hot_.b_fwd(invert(static_cast<Cond>(cond)));
-    } else cond_ = static_cast<Cond>(cond);
+    } else {
+      cond_ = static_cast<Cond>(cond);
+    }
   }
 
   switch (op) {
   case AOp::DpImm:
   case AOp::DpImmShift:
-  case AOp::DpRegShift: arm_data_processing(instr, op); break;
+  case AOp::DpRegShift:
+    arm_data_processing(instr, op);
+    break;
   case AOp::Mrs: {
     const u32 rd = (instr >> 12) & 0xF;
     add_pending(numC(pc_));
-    if (rd == 15) break;
+    if (rd == 15) {
+      break;
+    }
     const u32 hd = cache_.write(rd, cond_ != AL);
     if (instr & (1u << 22)) {
       e().ldr(hd, R_CTX, OFF_SPSR, cond_);
@@ -1865,24 +2303,36 @@ void Translator::translate_arm(u32 instr, bool fb) {
   case AOp::Clz: {
     const u32 rd = (instr >> 12) & 0xF, rm = instr & 0xF;
     add_pending(numC(pc_));
-    if (rd == 15 || rm == 15) break;
+    if (rd == 15 || rm == 15) {
+      break;
+    }
     const u32 hm = cache_.read(rm);
     e().clz(cache_.write(rd, cond_ != AL), hm, cond_);
     break;
   }
-  case AOp::Pld: add_pending(numC(pc_)); break;
-  case AOp::Mcr: add_pending(numC(pc_) + 2); break; // charge_CI(2)
+  case AOp::Pld:
+    add_pending(numC(pc_));
+    break;
+  case AOp::Mcr:
+    add_pending(numC(pc_) + 2);
+    break; // charge_CI(2)
   case AOp::SmlaXY:
   case AOp::SmulXY:
   case AOp::SmlawY:
-  case AOp::SmulwY: arm_dsp_multiply(instr, op); break;
+  case AOp::SmulwY:
+    arm_dsp_multiply(instr, op);
+    break;
   case AOp::Mul:
   case AOp::Mla:
   case AOp::Umull:
   case AOp::Umlal:
   case AOp::Smull:
-  case AOp::Smlal: arm_multiply(instr, op); break;
-  default: assert(false && "inline set and fallback set disagree"); break;
+  case AOp::Smlal:
+    arm_multiply(instr, op);
+    break;
+  default:
+    assert(false && "inline set and fallback set disagree");
+    break;
   }
   flush_pending();
   assert(charged_ahead_ == 0 && "a conditional instruction charged less than numC");
@@ -1910,8 +2360,9 @@ void Translator::thumb_alu(u16 instr) {
     return;
   }
   case 0xD: { // MUL
-    if (a9_) add_pending(numC(pc_) + 3);
-    else {
+    if (a9_) {
+      add_pending(numC(pc_) + 3);
+    } else {
       add_pending(numC_nonseq7());
       flush_pending();
       emit_mul_cycles7(cache_.read(rd), true, 0);
@@ -1921,7 +2372,8 @@ void Translator::thumb_alu(u16 instr) {
     emit_clear_c();
     return;
   }
-  default: break;
+  default:
+    break;
   }
   add_pending(numC(pc_));
   const u32 hs = cache_.read(rs);
@@ -1946,14 +2398,20 @@ void Translator::thumb_alu(u16 instr) {
     e().dp_reg(SBC, true, hd, hd, hs);
     break;
   }
-  case 0x8: e().tst_reg(cache_.read(rd), hs); break;
+  case 0x8:
+    e().tst_reg(cache_.read(rd), hs);
+    break;
   case 0x9: {
     const u32 hd = cache_.write(rd, false);
     e().dp_imm(RSB, true, hd, hs, 0);
     break;
   }
-  case 0xA: e().cmp_reg(cache_.read(rd), hs); break;
-  case 0xB: e().dp_reg(CMN, true, 0, cache_.read(rd), hs); break;
+  case 0xA:
+    e().cmp_reg(cache_.read(rd), hs);
+    break;
+  case 0xB:
+    e().dp_reg(CMN, true, 0, cache_.read(rd), hs);
+    break;
   case 0xC: {
     const u32 hd = cache_.write(rd, true);
     e().dp_reg(ORR, true, hd, hd, hs);
@@ -1980,16 +2438,26 @@ void Translator::translate_thumb(u16 instr, bool fb) {
   if (fb) {
     bool always = false;
     switch (op) {
-    case TOp::Swi: break; // DSi HLE may service it without the exception
+    case TOp::Swi:
+      break; // DSi HLE may service it without the exception
     case TOp::Bkpt:
     case TOp::Undefined:
     case TOp::BxBlx:
     case TOp::BlSuffix:
-    case TOp::BlxSuffix: always = true; break;
-    case TOp::HiRegOp: always = true; break; // only pc-destination forms reach here
-    case TOp::PushPop: always = (instr & (1 << 11)) && (instr & (1 << 8)); break;
-    case TOp::StmLdm: always = false; break;
-    default: break;
+    case TOp::BlxSuffix:
+      always = true;
+      break;
+    case TOp::HiRegOp:
+      always = true;
+      break; // only pc-destination forms reach here
+    case TOp::PushPop:
+      always = (instr & (1 << 11)) && (instr & (1 << 8));
+      break;
+    case TOp::StmLdm:
+      always = false;
+      break;
+    default:
+      break;
     }
     emit_fallback(instr, always);
     return;
@@ -2020,8 +2488,12 @@ void Translator::translate_thumb(u16 instr, bool fb) {
     const u32 rd = (instr >> 8) & 7, imm = instr & 0xFF;
     add_pending(numC(pc_));
     switch ((instr >> 11) & 3) {
-    case 0: e().dp_imm(MOV, true, cache_.write(rd, false), 0, imm); break;
-    case 1: e().dp_imm(CMP, true, 0, cache_.read(rd), imm); break;
+    case 0:
+      e().dp_imm(MOV, true, cache_.write(rd, false), 0, imm);
+      break;
+    case 1:
+      e().dp_imm(CMP, true, 0, cache_.read(rd), imm);
+      break;
     case 2: {
       const u32 hd = cache_.write(rd, true);
       e().dp_imm(ADD, true, hd, hd, imm);
@@ -2035,7 +2507,9 @@ void Translator::translate_thumb(u16 instr, bool fb) {
     }
     return;
   }
-  case TOp::Alu: thumb_alu(instr); return;
+  case TOp::Alu:
+    thumb_alu(instr);
+    return;
   case TOp::HiRegOp: {
     const u32 rd = (instr & 7) | ((instr >> 4) & 8), rs = (instr >> 3) & 0xF;
     add_pending(numC(pc_)); // charged before a jump too
@@ -2067,7 +2541,8 @@ void Translator::translate_thumb(u16 instr, bool fb) {
       e().mov(hd, b);
       return;
     }
-    default: return;
+    default:
+      return;
     }
   }
   case TOp::BxBlx: {
@@ -2088,15 +2563,21 @@ void Translator::translate_thumb(u16 instr, bool fb) {
     const u32 rd = (instr >> 8) & 7, imm = (instr & 0xFF) * 4;
     add_pending(numC(pc_));
     const u32 hd = cache_.write(rd, false);
-    if (instr & (1 << 11)) e().add_imm(hd, pinned_host(13), imm, hd);
-    else e().mov_imm(hd, ((pc_ + 4) & ~3u) + imm);
+    if (instr & (1 << 11)) {
+      e().add_imm(hd, pinned_host(13), imm, hd);
+    } else {
+      e().mov_imm(hd, ((pc_ + 4) & ~3u) + imm);
+    }
     return;
   }
   case TOp::AdjustSp: {
     const u32 imm = (instr & 0x7F) * 4, sp = pinned_host(13);
     add_pending(numC(pc_));
-    if (instr & (1 << 7)) e().sub_imm(sp, sp, imm, SCRATCH0);
-    else e().add_imm(sp, sp, imm, SCRATCH0);
+    if (instr & (1 << 7)) {
+      e().sub_imm(sp, sp, imm, SCRATCH0);
+    } else {
+      e().add_imm(sp, sp, imm, SCRATCH0);
+    }
     return;
   }
   case TOp::BCond: {
@@ -2122,9 +2603,15 @@ void Translator::translate_thumb(u16 instr, bool fb) {
   case TOp::LdrStrReg:
   case TOp::LdrStrImm5:
   case TOp::LdrStrHImm5:
-  case TOp::LdrStrSpRel: thumb_ldr_str(instr, op); return;
-  case TOp::PushPop: thumb_push_pop(instr); return;
-  case TOp::StmLdm: thumb_stm_ldm(instr); return;
+  case TOp::LdrStrSpRel:
+    thumb_ldr_str(instr, op);
+    return;
+  case TOp::PushPop:
+    thumb_push_pop(instr);
+    return;
+  case TOp::StmLdm:
+    thumb_stm_ldm(instr);
+    return;
   case TOp::BlSuffix:
   case TOp::BlxSuffix: {
     const bool blx = op == TOp::BlxSuffix;
@@ -2132,19 +2619,27 @@ void Translator::translate_thumb(u16 instr, bool fb) {
     if (was_prefix) {
       const u32 target = bl_prefix_lr_ + ((instr & 0x7FF) << 1);
       e().mov_imm(cache_.write(14, false), ret);
-      if (blx) emit_branch_static(target & ~3u, false, true);
-      else emit_branch_static(target & ~1u, true, true);
+      if (blx) {
+        emit_branch_static(target & ~3u, false, true);
+      } else {
+        emit_branch_static(target & ~1u, true, true);
+      }
       return;
     }
     const u32 t = cache_.temp();
     e().add_imm(t, cache_.read(14), (instr & 0x7FF) << 1, t);
     e().mov_imm(cache_.write(14, false), ret);
-    if (blx) e().and_imm(t, t, ~3u);
-    else e().orr_imm(t, t, 1);
+    if (blx) {
+      e().and_imm(t, t, ~3u);
+    } else {
+      e().orr_imm(t, t, 1);
+    }
     emit_branch_indirect(t, true);
     return;
   }
-  default: assert(false && "inline set and fallback set disagree"); return;
+  default:
+    assert(false && "inline set and fallback set disagree");
+    return;
   }
 }
 
@@ -2169,8 +2664,12 @@ bool Translator::run() {
     instrs_.push_back({addr, raw, F_ALL, fb});
     const bool ends = thumb_ ? shape::thumb_ends_block(static_cast<u16>(raw)) : shape::arm_ends_block(raw, a9_);
     addr += step();
-    if (ends) break;
-    if (!cpu_.page_table.read_ptr(addr) && !cpu_.nds->bus.bios7_code(cpu_.which, addr)) break;
+    if (ends) {
+      break;
+    }
+    if (!cpu_.page_table.read_ptr(addr) && !cpu_.nds->bus.bios7_code(cpu_.which, addr)) {
+      break;
+    }
   }
 
   // Backward flag liveness.
@@ -2194,17 +2693,28 @@ bool Translator::run() {
       end_addr = in.addr;
       break;
     }
-    if (hot_.remaining() < 8192 || cold_.remaining() < 4096) return false;
+    if (hot_.remaining() < 8192 || cold_.remaining() < 4096) {
+      return false;
+    }
     pc_ = in.addr;
     live_ = in.live_out;
     cache_.begin_instr();
-    if (rt().trace) emit_call2(reinterpret_cast<const void*>(&jit_h_trace), in.raw, make_key(in.addr, thumb_));
-    if (rt().cyclog) emit_call2(reinterpret_cast<const void*>(&jit_h_cyclog), in.raw, make_key(in.addr, thumb_));
+    if (rt().trace) {
+      emit_call2(reinterpret_cast<const void*>(&jit_h_trace), in.raw, make_key(in.addr, thumb_));
+    }
+    if (rt().cyclog) {
+      emit_call2(reinterpret_cast<const void*>(&jit_h_cyclog), in.raw, make_key(in.addr, thumb_));
+    }
     cur_raw_ = in.raw;
-    if (thumb_) translate_thumb(static_cast<u16>(in.raw), in.fallback);
-    else translate_arm(in.raw, in.fallback);
+    if (thumb_) {
+      translate_thumb(static_cast<u16>(in.raw), in.fallback);
+    } else {
+      translate_arm(in.raw, in.fallback);
+    }
     rt().stats.instrs_translated++;
-    if (ended_) break;
+    if (ended_) {
+      break;
+    }
     if (rt().strict) {
       // Match the interpreter's per-instruction budget test.
       cache_.flush();
@@ -2213,7 +2723,9 @@ bool Translator::run() {
     }
   }
   blk_.guest_len = end_addr - start;
-  if (!ended_) emit_branch_static(end_addr, thumb_, false);
+  if (!ended_) {
+    emit_branch_static(end_addr, thumb_, false);
+  }
   return finish();
 }
 
@@ -2222,7 +2734,9 @@ bool Translator::run() {
 bool backend::translate_block(JitCpu& jc, u32 key, u8* buf, size_t cap, Block& b, u32& size) {
   Emitter e(buf, cap);
   Translator t(jc, key, e, b);
-  if (!t.run()) return false;
+  if (!t.run()) {
+    return false;
+  }
   size = static_cast<u32>(e.size());
   if (rt().debug) {
     std::fprintf(stderr, "[jit] block %08x:", key);

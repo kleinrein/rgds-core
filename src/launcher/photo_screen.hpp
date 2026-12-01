@@ -22,8 +22,12 @@ constexpr int photo_strip_y = 362, photo_strip_h = 52;
 constexpr int photo_back_w = 140, photo_undo_x = 162, photo_undo_w = 60, photo_switch_x = 234, photo_switch_w = 200;
 constexpr Uint32 photo_open_ms = 380, photo_tool_ms = 200, photo_page_ms = 280, photo_fade_ms = 260,
                  photo_save_ms = 640, photo_pop_ms = 280, photo_trail_ms = 40;
+
 // Swatches: ten inks leave room at 44 px; twelve stamps need 42 so the three sizes still fit.
-int photo_swatch_pitch(photo::Tool tool) { return tool == photo::Tool::Pen ? 44 : 42; }
+int photo_swatch_pitch(photo::Tool tool) {
+    return tool == photo::Tool::Pen ? 44 : 42;
+}
+
 // The pen strip's last card, after the sizes: Clear all.
 constexpr int photo_clear_x = 16 + 10 * 44 + 8 + 3 * 34 + 10, photo_clear_w = 52;
 
@@ -32,26 +36,37 @@ constexpr int photo_clear_x = 16 + 10 * 44 + 8 + 3 * 34 + 10, photo_clear_w = 52
 int photo_slot_count(photo::Tool tool) {
     return tool == photo::Tool::Pen ? 14 : tool == photo::Tool::Stamp ? 15 : 1;
 }
+
 SDL_Rect photo_slot_box(photo::Tool tool, int slot) {
     if (tool == photo::Tool::Pen || tool == photo::Tool::Stamp) {
         const int count = tool == photo::Tool::Pen ? 10 : 12, pitch = photo_swatch_pitch(tool);
-        if (slot < count) return {16 + slot * pitch, 6, 40, 40};
-        if (slot < count + 3) return {16 + count * pitch + 8 + (slot - count) * 34, 6, 32, 40};
+        if (slot < count) {
+            return {16 + slot * pitch, 6, 40, 40};
+        }
+        if (slot < count + 3) {
+            return {16 + count * pitch + 8 + (slot - count) * 34, 6, 32, 40};
+        }
         return {photo_clear_x, 6, photo_clear_w, 40};
     }
     return {16, 4, 608, 44};
 }
 
-double photo_ease_out(double t) { return 1 - std::pow(1 - std::clamp(t, 0.0, 1.0), 3); }
+double photo_ease_out(double t) {
+    return 1 - std::pow(1 - std::clamp(t, 0.0, 1.0), 3);
+}
+
 // Past the end and back: the desk's spring as it opens.
 double photo_ease_back(double t) {
     t = std::clamp(t, 0.0, 1.0) - 1;
     return 1 + 2.4 * t * t * t + 1.4 * t * t;
 }
+
 Color photo_colour(uint32_t c) {
     return Color{(unsigned char)photo::red(c), (unsigned char)photo::green(c), (unsigned char)photo::blue(c)};
 }
+
 uint32_t photo_seed = 0x2545F491u;
+
 float photo_random() { // 0..1, for the sparkles only
     photo_seed ^= photo_seed << 13, photo_seed ^= photo_seed >> 17, photo_seed ^= photo_seed << 5;
     return float(photo_seed & 0xFFFFFF) / float(0x1000000);
@@ -64,19 +79,26 @@ bool read_photo_bmp(const fs::path& path, std::vector<uint32_t>& out) {
     auto u32 = [&](size_t at) {
         return uint32_t(data[at]) | data[at + 1] << 8 | data[at + 2] << 16 | uint32_t(data[at + 3]) << 24;
     };
-    if (data.size() < 54 || data[0] != 'B' || data[1] != 'M') return false;
+    if (data.size() < 54 || data[0] != 'B' || data[1] != 'M') {
+        return false;
+    }
     const int width = int(u32(18)), height = int(u32(22)), bits = data[28] | data[29] << 8;
     const size_t offset = u32(10);
     const int h = std::abs(height);
-    if (bits != 24 || width <= 0 || width > photo::W || h <= 0 || h > photo::H) return false;
+    if (bits != 24 || width <= 0 || width > photo::W || h <= 0 || h > photo::H) {
+        return false;
+    }
     const size_t stride = (size_t(width) * 3 + 3) & ~size_t(3);
-    if (data.size() < offset + stride * size_t(h)) return false;
+    if (data.size() < offset + stride * size_t(h)) {
+        return false;
+    }
     out.assign(size_t(photo::W) * photo::H, photo::rgba(0, 0, 0));
     const int ox = (photo::W - width) / 2, oy = (photo::H - h) / 2;
     for (int y = 0; y < h; y++) {
         const unsigned char* row = data.data() + offset + stride * size_t(height < 0 ? y : h - 1 - y);
-        for (int x = 0; x < width; x++)
+        for (int x = 0; x < width; x++) {
             out[size_t(oy + y) * photo::W + ox + x] = photo::rgba(row[x * 3 + 2], row[x * 3 + 1], row[x * 3]);
+        }
     }
     return true;
 }
@@ -85,7 +107,9 @@ bool write_photo_bmp(const fs::path& path, const std::vector<uint32_t>& px) {
     const uint32_t stride = photo::W * 3, size = stride * photo::H;
     std::vector<unsigned char> data(54 + size);
     auto put = [&](size_t at, uint32_t v, int bytes) {
-        for (int i = 0; i < bytes; i++) data[at + size_t(i)] = (unsigned char)(v >> (8 * i));
+        for (int i = 0; i < bytes; i++) {
+            data[at + size_t(i)] = (unsigned char)(v >> (8 * i));
+        }
     };
     data[0] = 'B', data[1] = 'M';
     put(2, 54 + size, 4), put(10, 54, 4), put(14, 40, 4), put(18, photo::W, 4);
@@ -98,7 +122,9 @@ bool write_photo_bmp(const fs::path& path, const std::vector<uint32_t>& px) {
     auto pending = path;
     pending += ".pending";
     std::ofstream file(pending, std::ios::binary | std::ios::trunc);
-    if (!file.write(reinterpret_cast<const char*>(data.data()), std::streamsize(data.size()))) return false;
+    if (!file.write(reinterpret_cast<const char*>(data.data()), std::streamsize(data.size()))) {
+        return false;
+    }
     file.close();
     std::error_code ec;
     fs::rename(pending, path, ec);
@@ -108,7 +134,9 @@ bool write_photo_bmp(const fs::path& path, const std::vector<uint32_t>& px) {
 
 // The player's frames print a console's name in the launcher's font: loaded once, when photo mode first opens.
 void App::open_photo(bool lower) {
-    if (album.empty()) return;
+    if (album.empty()) {
+        return;
+    }
     photo_shot = album[size_t(std::clamp(settings.focus, 0, int(album.size()) - 1))];
     photo_lower = lower;
     if (!album_viewing || !fs::exists(o.data / "session/album-view-top.bmp")) {
@@ -139,7 +167,9 @@ void App::photo_begin() {
               day = d.size() == 8 ? std::atoi(d.substr(6, 2).c_str()) : 1;
     photo_pages = stitched ? 2 : 1;
     photo_editors[0].open(std::move(upper), year, month, day);
-    if (stitched) photo_editors[1].open(std::move(lower), year, month, day);
+    if (stitched) {
+        photo_editors[1].open(std::move(lower), year, month, day);
+    }
     for (auto& e : photo_editors) {
         e.font = photo_font.get();
         // The date reads the way the player writes dates (System > Date format).
@@ -164,20 +194,25 @@ void App::photo_begin() {
 }
 
 void App::photo_close() {
-    for (auto& [key, texture] : photo_textures)
-        if (texture) s.DestroyTexture(texture);
+    for (auto& [key, texture] : photo_textures) {
+        if (texture) {
+            s.DestroyTexture(texture);
+        }
+    }
     photo_textures.clear();
     photo_uploaded.clear();
     photo_sparks.clear();
     photo_save_at = 0;
     settings.page = Page::Album;
     // A save that already finished while the photo printed: show the new picture (album_poll does it otherwise).
-    if (!photo_saved_key.empty() && album_child <= 0)
-        for (size_t i = 0; i < album.size(); i++)
+    if (!photo_saved_key.empty() && album_child <= 0) {
+        for (size_t i = 0; i < album.size(); i++) {
             if (album[i].key == photo_saved_key) {
                 settings.focus = int(i);
                 break;
             }
+        }
+    }
     dirty = true;
 }
 
@@ -195,12 +230,16 @@ void App::photo_leave() {
         if (choice == 1) {
             photo_close();
             emit_sound(MenuCue::Back);
-        } else if (choice == 2) photo_save();
+        } else if (choice == 2) {
+            photo_save();
+        }
     });
 }
 
 void App::photo_save() {
-    if (photo_save_at) return;
+    if (photo_save_at) {
+        return;
+    }
     const auto top = o.data / "session/photo-edit-top.bmp", bottom = o.data / "session/photo-edit-bottom.bmp";
     if (album_child > 0 || !write_photo_bmp(top, photo_editors[0].compose()) ||
         (photo_pages > 1 && !write_photo_bmp(bottom, photo_editors[1].compose()))) {
@@ -209,10 +248,13 @@ void App::photo_save() {
     }
     // Both screens go back as one stitched picture, whatever Album > Screenshot is set to.
     std::vector<std::string> command = {"save", "--top", top.string()};
-    if (photo_pages > 1) command.insert(command.end(), {"--bottom", bottom.string()});
+    if (photo_pages > 1) {
+        command.insert(command.end(), {"--bottom", bottom.string()});
+    }
     command.insert(command.end(), {"--key", photo_shot.key, "--screens", photo_pages > 1 ? "both" : "top"});
-    if (!photo_shot.title.empty() && photo_shot.key != "launcher")
+    if (!photo_shot.title.empty() && photo_shot.key != "launcher") {
         command.insert(command.end(), {"--title", photo_shot.title});
+    }
     if (!album_helper(command, "photo-save")) {
         emit_sound(MenuCue::Error);
         return;
@@ -225,14 +267,21 @@ void App::photo_save() {
     photo_sparks.clear();
     photo_pop_at = photo_fade_at = 0;
     // The photo prints: it leaves the desk, then the Album opens on it (photo_tick).
-    if (preferences.animations) photo_save_at = now;
-    else photo_close();
+    if (preferences.animations) {
+        photo_save_at = now;
+    } else {
+        photo_close();
+    }
 }
 
 bool App::photo_animating() const {
-    if (!preferences.animations) return false;
+    if (!preferences.animations) {
+        return false;
+    }
     const Uint32 now = s.GetTicks();
-    auto running = [&](Uint32 at, Uint32 ms) { return at && now - at < ms; };
+    auto running = [&](Uint32 at, Uint32 ms) {
+        return at && now - at < ms;
+    };
     return running(photo_open_at, photo_open_ms + 5 * 40) || running(photo_tool_at, photo_tool_ms) ||
            running(photo_page_at, photo_page_ms) || running(photo_fade_at, photo_fade_ms) ||
            running(photo_pop_at, photo_pop_ms) || photo_save_at || !photo_sparks.empty() ||
@@ -248,7 +297,9 @@ void App::photo_tick() {
     photo_sparks.erase(std::remove_if(photo_sparks.begin(), photo_sparks.end(),
                                       [&](const PhotoSpark& p) { return now - p.at >= p.life; }),
                        photo_sparks.end());
-    if (photo_animating()) dirty = true;
+    if (photo_animating()) {
+        dirty = true;
+    }
 }
 
 // Picture pixels for a point on the lower screen, or false outside the desk.
@@ -260,22 +311,31 @@ bool App::photo_point(int x, int y, double& px, double& py) const {
 
 int App::photo_option_count() const {
     switch (photo_editors[size_t(photo_page)].tool) {
-    case photo::Tool::Pen: return int(photo::ink_names.size()) + int(photo::pen_sizes.size()) + 1;
-    case photo::Tool::Stamp: return int(photo::stamps.size()) + int(photo::stamp_scales.size());
-    default: return 0;
+    case photo::Tool::Pen:
+        return int(photo::ink_names.size()) + int(photo::pen_sizes.size()) + 1;
+    case photo::Tool::Stamp:
+        return int(photo::stamps.size()) + int(photo::stamp_scales.size());
+    default:
+        return 0;
     }
 }
 
 void App::photo_set_tool(int tool) {
     tool = ((tool % int(photo::Tool::Count)) + int(photo::Tool::Count)) % int(photo::Tool::Count);
-    if (tool == int(photo_editor().tool)) return;
+    if (tool == int(photo_editor().tool)) {
+        return;
+    }
     photo_tool_from = int(photo_editor().tool);
     photo_tool_at = std::max<Uint32>(1, s.GetTicks());
-    for (auto& e : photo_editors) e.tool = photo::Tool(tool);
+    for (auto& e : photo_editors) {
+        e.tool = photo::Tool(tool);
+    }
     photo_pen_down = photo_on_desk = false;
     photo_sync_slot();
     // The date goes on the lower screen of a stitched photo: show it there.
-    if (photo::Tool(tool) == photo::Tool::Date && photo_pages > 1) photo_set_page(1);
+    if (photo::Tool(tool) == photo::Tool::Date && photo_pages > 1) {
+        photo_set_page(1);
+    }
     emit_sound(MenuCue::Navigate);
     photo_version++;
     dirty = true;
@@ -283,7 +343,9 @@ void App::photo_set_tool(int tool) {
 
 // The desk shows the other screen of a stitched photo; the pen, stamp and sizes in hand go with it.
 void App::photo_set_page(int page) {
-    if (photo_pages < 2 || page == photo_page || page < 0 || page > 1) return;
+    if (photo_pages < 2 || page == photo_page || page < 0 || page > 1) {
+        return;
+    }
     const auto& from = photo_editor();
     auto& to = photo_editors[size_t(page)];
     to.tool = from.tool, to.ink = from.ink, to.pen_size = from.pen_size;
@@ -301,7 +363,9 @@ void App::photo_set_page(int page) {
 
 // Keep the picture as it is now, to fade from it into the next look (lens, frame, undo, Clear all).
 void App::photo_fade_from_here() {
-    if (!preferences.animations) return;
+    if (!preferences.animations) {
+        return;
+    }
     photo_fade_px = photo_editor().compose();
     photo_fade_page = photo_page;
     photo_fade_at = std::max<Uint32>(1, s.GetTicks());
@@ -310,18 +374,25 @@ void App::photo_fade_from_here() {
 
 // Sparkles from a point of the picture in hand (picture pixels), flying out and falling.
 void App::photo_burst(double px, double py, int count, bool rainbow, Color colour) {
-    if (!preferences.animations) return;
+    if (!preferences.animations) {
+        return;
+    }
     const Uint32 now = s.GetTicks();
     for (int i = 0; i < count; i++) {
         const float angle = 6.2832f * (i + photo_random() * .6f) / std::max(1, count),
                     speed = 140 + photo_random() * 220;
         Color c = colour;
-        if (rainbow) c = photo_colour(photo::rainbow(photo_random()));
-        else if (i % 3 == 2) c = Color{255, 255, 255};
+        if (rainbow) {
+            c = photo_colour(photo::rainbow(photo_random()));
+        } else if (i % 3 == 2) {
+            c = Color{255, 255, 255};
+        }
         photo_sparks.push_back({float(px), float(py), std::cos(angle) * speed, std::sin(angle) * speed - 60, 520,
                                 7 + photo_random() * 8, now, Uint32(380 + photo_random() * 260), c, photo_page});
     }
-    if (photo_sparks.size() > 160) photo_sparks.erase(photo_sparks.begin(), photo_sparks.end() - 160);
+    if (photo_sparks.size() > 160) {
+        photo_sparks.erase(photo_sparks.begin(), photo_sparks.end() - 160);
+    }
 }
 
 void App::photo_stamp_at(double px, double py) {
@@ -341,8 +412,9 @@ void App::photo_strip_press(int x) {
         photo_fade_from_here();
         if (e.clear()) {
             // Dust off the whole desk.
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < 4; i++) {
                 photo_burst(photo::W * (.2 + .2 * i), photo::H * (.3 + .15 * (i % 2)), 6, false, Color{214, 214, 222});
+            }
             emit_sound(MenuCue::Unfavourite);
         } else {
             photo_fade_at = 0;
@@ -355,12 +427,15 @@ void App::photo_strip_press(int x) {
     if (e.tool == photo::Tool::Pen || e.tool == photo::Tool::Stamp) {
         const int count = e.tool == photo::Tool::Pen ? int(photo::ink_names.size()) : int(photo::stamps.size());
         const int pitch = photo_swatch_pitch(e.tool), swatch = (x - 16) / pitch;
-        if (x >= 16 && swatch < count) (e.tool == photo::Tool::Pen ? e.ink : e.stamp) = swatch;
-        else if (x >= 16 + count * pitch + 8) {
+        if (x >= 16 && swatch < count) {
+            (e.tool == photo::Tool::Pen ? e.ink : e.stamp) = swatch;
+        } else if (x >= 16 + count * pitch + 8) {
             const int size = std::clamp((x - (16 + count * pitch + 8)) / 34, 0, 2);
             (e.tool == photo::Tool::Pen ? e.pen_size : e.stamp_size) = size;
         }
-    } else photo_step(x < 320 ? -1 : 1);
+    } else {
+        photo_step(x < 320 ? -1 : 1);
+    }
     photo_sync_slot();
     emit_sound(MenuCue::Navigate);
     photo_version++;
@@ -387,8 +462,11 @@ void App::photo_move_slot(int delta) {
     photo_slot_from = photo_slot;
     photo_slot = ((photo_slot + delta) % count + count) % count;
     photo_slot_at = std::max<Uint32>(1, s.GetTicks());
-    if (photo_slot < swatches) (e.tool == photo::Tool::Pen ? e.ink : e.stamp) = photo_slot;
-    else if (photo_slot < swatches + 3) (e.tool == photo::Tool::Pen ? e.pen_size : e.stamp_size) = photo_slot - swatches;
+    if (photo_slot < swatches) {
+        (e.tool == photo::Tool::Pen ? e.ink : e.stamp) = photo_slot;
+    } else if (photo_slot < swatches + 3) {
+        (e.tool == photo::Tool::Pen ? e.pen_size : e.stamp_size) = photo_slot - swatches;
+    }
     emit_sound(MenuCue::Navigate);
     photo_version++;
     dirty = true;
@@ -398,20 +476,30 @@ void App::photo_move_slot(int delta) {
 // Lenses and frames dress both screens of a stitched photo; the date sits on the lower one.
 void App::photo_step(int delta) {
     auto& e = photo_editor();
-    auto wrap = [](int v, int n) { return ((v % n) + n) % n; };
+    auto wrap = [](int v, int n) {
+        return ((v % n) + n) % n;
+    };
     switch (e.tool) {
-    case photo::Tool::Pen: e.ink = wrap(e.ink + delta, int(photo::ink_names.size())); break;
-    case photo::Tool::Stamp: e.stamp = wrap(e.stamp + delta, int(photo::stamps.size())); break;
+    case photo::Tool::Pen:
+        e.ink = wrap(e.ink + delta, int(photo::ink_names.size()));
+        break;
+    case photo::Tool::Stamp:
+        e.stamp = wrap(e.stamp + delta, int(photo::stamps.size()));
+        break;
     case photo::Tool::Frame: {
         photo_fade_from_here();
         const int frame = wrap(e.frame + delta, e.frames());
-        for (int p = 0; p < photo_pages; p++) photo_editors[size_t(p)].set_frame(frame);
+        for (int p = 0; p < photo_pages; p++) {
+            photo_editors[size_t(p)].set_frame(frame);
+        }
         break;
     }
     case photo::Tool::Lens: {
         photo_fade_from_here();
         const auto lens = photo::Lens(wrap(int(e.lens) + delta, int(photo::Lens::Count)));
-        for (int p = 0; p < photo_pages; p++) photo_editors[size_t(p)].set_lens(lens);
+        for (int p = 0; p < photo_pages; p++) {
+            photo_editors[size_t(p)].set_lens(lens);
+        }
         break;
     }
     default: {
@@ -429,7 +517,9 @@ void App::photo_step(int delta) {
 // Up or A goes onto the picture. On the picture: the D-pad moves the cursor, A puts the pen down (and up again) or
 // places a stamp, and B goes back to the strip. B on the strip leaves.
 void App::photo_action(int code) {
-    if (photo_save_at) return; // the photo is printing
+    if (photo_save_at) {
+        return; // the photo is printing
+    }
     auto& e = photo_editor();
     const bool drawing_tool = e.tool == photo::Tool::Pen || e.tool == photo::Tool::Stamp;
     if (!photo_buttons) {
@@ -446,15 +536,21 @@ void App::photo_action(int code) {
         }
         photo_leave();
         return;
-    case 4: photo_save(); return;
+    case 4:
+        photo_save();
+        return;
     case 7: // Select: the other screen of a stitched photo
-        if (photo_pages > 1) photo_set_page(1 - photo_page);
-        else emit_sound(MenuCue::Error);
+        if (photo_pages > 1) {
+            photo_set_page(1 - photo_page);
+        } else {
+            emit_sound(MenuCue::Error);
+        }
         return;
     case 11:
         photo_fade_from_here();
-        if (e.undo()) emit_sound(MenuCue::Back);
-        else {
+        if (e.undo()) {
+            emit_sound(MenuCue::Back);
+        } else {
             photo_fade_at = 0;
             emit_sound(MenuCue::Error);
         }
@@ -465,24 +561,32 @@ void App::photo_action(int code) {
         emit_sound(MenuCue::Navigate);
         return;
     case 13:
-    case 14: photo_set_tool(int(e.tool) + (code == 13 ? -1 : 1)); return;
+    case 14:
+        photo_set_tool(int(e.tool) + (code == 13 ? -1 : 1));
+        return;
     case 0:
     case 1:
     case 8:
     case 9: {
         if (!drawing_tool) {
             // A frame, lens or the date: Left/Right step it; Up/Down pick the screen of a stitched photo.
-            if (code == 0 || code == 1) photo_move_slot(code == 0 ? -1 : 1);
-            else if (photo_pages > 1) photo_set_page(code == 8 ? 0 : 1);
+            if (code == 0 || code == 1) {
+                photo_move_slot(code == 0 ? -1 : 1);
+            } else if (photo_pages > 1) {
+                photo_set_page(code == 8 ? 0 : 1);
+            }
             return;
         }
         if (!photo_on_desk) {
-            if (code == 0 || code == 1) photo_move_slot(code == 0 ? -1 : 1);
-            else if (code == 8) {
+            if (code == 0 || code == 1) {
+                photo_move_slot(code == 0 ? -1 : 1);
+            } else if (code == 8) {
                 photo_on_desk = photo_cursor_shown = true; // Up: onto the picture
                 emit_sound(MenuCue::Navigate);
                 break;
-            } else if (photo_pages > 1) photo_set_page(1 - photo_page); // Down: the other screen
+            } else if (photo_pages > 1) {
+                photo_set_page(1 - photo_page); // Down: the other screen
+            }
             return;
         }
         // The cursor; with the pen down it draws as it goes.
@@ -491,7 +595,9 @@ void App::photo_action(int code) {
         photo_cursor_y = std::clamp(photo_cursor_y + (code == 8 ? -step : code == 9 ? step : 0), 0, photo::H - 1);
         if (photo_pen_down && e.tool == photo::Tool::Pen) {
             e.stroke(photo_cursor_x, photo_cursor_y);
-            if (e.ink == photo::rainbow_ink) photo_burst(photo_cursor_x, photo_cursor_y, 2, true, Color{255, 255, 255});
+            if (e.ink == photo::rainbow_ink) {
+                photo_burst(photo_cursor_x, photo_cursor_y, 2, true, Color{255, 255, 255});
+            }
         }
         break;
     }
@@ -512,31 +618,42 @@ void App::photo_action(int code) {
         if (e.tool == photo::Tool::Pen) {
             photo_pen_down = !photo_pen_down;
             photo_cursor_shown = true;
-            if (photo_pen_down) e.begin(photo_cursor_x, photo_cursor_y);
+            if (photo_pen_down) {
+                e.begin(photo_cursor_x, photo_cursor_y);
+            }
             emit_sound(photo_pen_down ? MenuCue::Confirm : MenuCue::Navigate);
         } else {
             photo_cursor_shown = true;
             photo_stamp_at(photo_cursor_x, photo_cursor_y);
         }
         break;
-    default: return;
+    default:
+        return;
     }
     photo_version++;
     dirty = true;
 }
 
 void App::photo_pointer(int x, int y, int phase) {
-    if (photo_save_at) return;
+    if (photo_save_at) {
+        return;
+    }
     auto& e = photo_editor();
     double px = 0, py = 0;
     const bool on_desk = photo_point(x, y, px, py);
     const Uint32 now = s.GetTicks();
     // The rainbow pen sheds glitter as it goes, the eraser a little dust.
     auto trail = [&](double tx, double ty) {
-        if (e.tool != photo::Tool::Pen || now - photo_trail_at < photo_trail_ms) return;
-        if (e.ink == photo::rainbow_ink) photo_burst(tx, ty, 2, true, Color{255, 255, 255});
-        else if (e.ink == photo::eraser_ink) photo_burst(tx, ty, 1, false, Color{200, 200, 208});
-        else return;
+        if (e.tool != photo::Tool::Pen || now - photo_trail_at < photo_trail_ms) {
+            return;
+        }
+        if (e.ink == photo::rainbow_ink) {
+            photo_burst(tx, ty, 2, true, Color{255, 255, 255});
+        } else if (e.ink == photo::eraser_ink) {
+            photo_burst(tx, ty, 1, false, Color{200, 200, 208});
+        } else {
+            return;
+        }
         photo_trail_at = now;
     };
     if (phase == 0) {
@@ -544,42 +661,62 @@ void App::photo_pointer(int x, int y, int phase) {
         photo_cursor_shown = photo_buttons = photo_pen_down = false;
         photo_on_desk = on_desk;
         if (on_desk) {
-            if (e.tool == photo::Tool::Stamp) photo_stamp_at(px, py);
-            else if (e.tool == photo::Tool::Pen) {
+            if (e.tool == photo::Tool::Stamp) {
+                photo_stamp_at(px, py);
+            } else if (e.tool == photo::Tool::Pen) {
                 e.begin(px, py);
                 photo_touch_drawing = true;
                 trail(px, py);
-            } else photo_step(1);
+            } else {
+                photo_step(1);
+            }
         } else if (x >= photo_rail_x && y >= photo_desk.y && y < photo_desk.y + 5 * photo_tool_pitch) {
             const int tool = (y - photo_desk.y) / photo_tool_pitch;
-            if ((y - photo_desk.y) % photo_tool_pitch < photo_tool_h && tool < int(photo::Tool::Count))
+            if ((y - photo_desk.y) % photo_tool_pitch < photo_tool_h && tool < int(photo::Tool::Count)) {
                 photo_set_tool(tool);
-        } else if (y >= photo_strip_y && y < photo_strip_y + photo_strip_h) photo_strip_press(x);
-        else if (y >= 424 && photo_pages > 1) {
+            }
+        } else if (y >= photo_strip_y && y < photo_strip_y + photo_strip_h) {
+            photo_strip_press(x);
+        } else if (y >= 424 && photo_pages > 1) {
             // Back, Undo, the Upper/Lower switch, Save.
-            if (x < photo_back_w + 12) photo_leave();
-            else if (x >= 440) photo_save();
-            else if (x < photo_switch_x - 4) photo_action(11);
-            else photo_set_page(x < photo_switch_x + photo_switch_w / 2 ? 0 : 1);
-        } else if (y >= 424 && x < 200) photo_leave();
-        else if (y >= 424 && x >= 440) photo_save();
-        else if (y >= 424) photo_action(11);
+            if (x < photo_back_w + 12) {
+                photo_leave();
+            } else if (x >= 440) {
+                photo_save();
+            } else if (x < photo_switch_x - 4) {
+                photo_action(11);
+            } else {
+                photo_set_page(x < photo_switch_x + photo_switch_w / 2 ? 0 : 1);
+            }
+        } else if (y >= 424 && x < 200) {
+            photo_leave();
+        } else if (y >= 424 && x >= 440) {
+            photo_save();
+        } else if (y >= 424) {
+            photo_action(11);
+        }
     } else if (phase == 1 && photo_touch_drawing) {
         const double cx = std::clamp(px, 0.0, photo::W - 1.0), cy = std::clamp(py, 0.0, photo::H - 1.0);
         e.stroke(cx, cy);
         trail(cx, cy);
-    } else if (phase == 2) photo_touch_drawing = false;
+    } else if (phase == 2) {
+        photo_touch_drawing = false;
+    }
     photo_version++;
     dirty = true;
 }
 
 // A page (0, 1) or the picture faded from (2) as a texture on `r`, uploaded again only when it changed.
 SDL_Texture* App::photo_texture(SDL_Renderer* r, int slot) {
-    if (slot == 2 && photo_fade_px.size() != size_t(photo::W) * photo::H) return nullptr;
+    if (slot == 2 && photo_fade_px.size() != size_t(photo::W) * photo::H) {
+        return nullptr;
+    }
     auto& texture = photo_textures[{r, slot}];
     if (!texture) {
         texture = s.CreateTexture(r, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING, photo::W, photo::H);
-        if (!texture) return nullptr;
+        if (!texture) {
+            return nullptr;
+        }
         s.SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
         photo_uploaded[{r, slot}] = ~0u;
     }
@@ -600,7 +737,9 @@ void App::photo_picture(SDL_Renderer* r, int page, const SDL_Rect& to, bool fade
         s.RenderCopy(r, texture, nullptr, &to);
     }
     const Uint32 now = s.GetTicks();
-    if (!fade || !photo_fade_at || photo_fade_page != page || now - photo_fade_at >= photo_fade_ms) return;
+    if (!fade || !photo_fade_at || photo_fade_page != page || now - photo_fade_at >= photo_fade_ms) {
+        return;
+    }
     if (auto* old = photo_texture(r, 2)) {
         const double t = double(now - photo_fade_at) / photo_fade_ms;
         s.SetTextureAlphaMod(old, Uint8(std::lround(255 * (1 - photo_ease_out(t)))));
@@ -611,7 +750,9 @@ void App::photo_picture(SDL_Renderer* r, int page, const SDL_Rect& to, bool fade
 
 // The landing stamp and the sparkles, over a page drawn into `desk`.
 void App::photo_effects(SDL_Renderer* r, const SDL_Rect& desk, int page, Uint32 now) {
-    if (!preferences.animations) return;
+    if (!preferences.animations) {
+        return;
+    }
     const double kx = double(desk.w) / photo::W, ky = double(desk.h) / photo::H;
     s.RenderSetClipRect(r, &desk);
     // The stamp lands big and settles into the one already on the picture.
@@ -620,8 +761,8 @@ void App::photo_effects(SDL_Renderer* r, const SDL_Rect& desk, int page, Uint32 
         const auto& stamp = photo::stamps[size_t(photo_pop_stamp)];
         const double cell = photo::stamp_scales[size_t(photo_pop_size)] * grow;
         const double x0 = photo_pop_x - 6 * cell, y0 = photo_pop_y - 6 * cell;
-        for (int sy = 0; sy < 12; sy++)
-            for (int sx = 0; sx < 12; sx++)
+        for (int sy = 0; sy < 12; sy++) {
+            for (int sx = 0; sx < 12; sx++) {
                 if (const uint32_t c = photo::stamp_colour(stamp.rows[size_t(sy)][sx])) {
                     const int ax = desk.x + int(std::floor((x0 + sx * cell) * kx)),
                               ay = desk.y + int(std::floor((y0 + sy * cell) * ky)),
@@ -629,11 +770,15 @@ void App::photo_effects(SDL_Renderer* r, const SDL_Rect& desk, int page, Uint32 
                               by = desk.y + int(std::ceil((y0 + (sy + 1) * cell) * ky));
                     tint_rect(r, ax, ay, std::max(1, bx - ax), std::max(1, by - ay), photo_colour(c));
                 }
+            }
+        }
     }
     // Sparkles: four-pointed glints that fly out, fall and fade.
     s.SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
     for (const auto& p : photo_sparks) {
-        if (p.page != page || now - p.at >= p.life) continue;
+        if (p.page != page || now - p.at >= p.life) {
+            continue;
+        }
         const float t = float(now - p.at) / 1000.f, life = float(now - p.at) / float(p.life);
         const float x = p.x + p.vx * t, y = p.y + p.vy * t + .5f * p.gravity * t * t;
         const int cx = desk.x + int(x * kx), cy = desk.y + int(y * ky);
@@ -656,13 +801,21 @@ std::vector<App::KeyHint> App::photo_hints(bool compact) const {
     const auto& e = photo_editors[size_t(photo_page)];
     const bool drawing_tool = e.tool == photo::Tool::Pen || e.tool == photo::Tool::Stamp;
     std::vector<KeyHint> hints;
-    if (!drawing_tool) hints = {{"A", "Next"}};
-    else if (!photo_on_desk)
+    if (!drawing_tool) {
+        hints = {{"A", "Next"}};
+    } else if (!photo_on_desk) {
         hints = {{"A", e.tool == photo::Tool::Pen && photo_slot == 13 && photo_buttons ? "Clear" : "Draw"}};
-    else if (e.tool == photo::Tool::Pen) hints = {{"A", photo_pen_down ? "Lift pen" : "Pen down"}, {"B", "Tools"}};
-    else hints = {{"A", "Stamp"}, {"B", "Tools"}};
-    if (compact && hints.size() < 2) hints.push_back({"L R", "Tools"});
-    if (!compact) hints.push_back({"L R", "Tools"});
+    } else if (e.tool == photo::Tool::Pen) {
+        hints = {{"A", photo_pen_down ? "Lift pen" : "Pen down"}, {"B", "Tools"}};
+    } else {
+        hints = {{"A", "Stamp"}, {"B", "Tools"}};
+    }
+    if (compact && hints.size() < 2) {
+        hints.push_back({"L R", "Tools"});
+    }
+    if (!compact) {
+        hints.push_back({"L R", "Tools"});
+    }
     return hints;
 }
 
@@ -681,8 +834,10 @@ void App::photo_top(SDL_Renderer* r, int y) {
     const SDL_Rect whole{160, y, 320, 480};
     settings_card(r, whole.x - 6, y + 4, whole.w + 12, 472);
     double lit = photo_page; // which half is lit, sliding with the desk
-    if (photo_page_at && preferences.animations && now - photo_page_at < photo_page_ms)
-        lit = photo_page_from + (photo_page - photo_page_from) * photo_ease_out(double(now - photo_page_at) / photo_page_ms);
+    if (photo_page_at && preferences.animations && now - photo_page_at < photo_page_ms) {
+        lit = photo_page_from +
+              (photo_page - photo_page_from) * photo_ease_out(double(now - photo_page_at) / photo_page_ms);
+    }
     for (int page = 0; page < 2; page++) {
         const SDL_Rect half{whole.x, y + 8 + page * 232, whole.w, 232};
         photo_picture(r, page, half, true);
@@ -698,14 +853,17 @@ void App::photo_top(SDL_Renderer* r, int y) {
     for (int page = 0; page < 2; page++) {
         const bool on = page == photo_page;
         const int cy = y + 8 + page * 232 + 116;
-        if (on) fill_round(r, 498, cy - 5, 10, 10, 5, theme.at("accent"));
+        if (on) {
+            fill_round(r, 498, cy - 5, 10, 10, 5, theme.at("accent"));
+        }
         label(r, page ? "Lower screen" : "Upper screen", 516, cy - 11, 18, on ? "ink" : "muted", 116);
     }
     // The keys for the parts the footer below has no room to explain.
     auto hints = photo_hints(false);
     hints.insert(hints.end(), {{"SELECT", "Screen"}, {"X", "Undo"}});
-    for (size_t i = 0; i < hints.size(); i++)
+    for (size_t i = 0; i < hints.size(); i++) {
         key_hints(r, 80, y + 240 - int(hints.size()) * 20 + int(i) * 40, {hints[i]}, 0, 14, 140);
+    }
 }
 
 void App::photo_bottom(SDL_Renderer* r, int y) {
@@ -713,7 +871,9 @@ void App::photo_bottom(SDL_Renderer* r, int y) {
     const Uint32 now = s.GetTicks();
     const bool motion = preferences.animations;
     auto progress = [&](Uint32 at, Uint32 ms, Uint32 delay = 0) {
-        if (!motion || !at) return 1.0;
+        if (!motion || !at) {
+            return 1.0;
+        }
         return std::clamp((double(now - at) - delay) / ms, 0.0, 1.0);
     };
     rect(r, 0, y, 640, 480, "background");
@@ -723,18 +883,21 @@ void App::photo_bottom(SDL_Renderer* r, int y) {
     const double open = photo_ease_back(progress(photo_open_at, photo_open_ms));
     const double grow = .82 + .18 * open;
     SDL_Rect desk{photo_desk.x + int(std::lround(photo_desk.w * (1 - grow) / 2)),
-                  y + photo_desk.y + int(std::lround(photo_desk.h * (1 - grow) / 2)), int(std::lround(photo_desk.w * grow)),
-                  int(std::lround(photo_desk.h * grow))};
+                  y + photo_desk.y + int(std::lround(photo_desk.h * (1 - grow) / 2)),
+                  int(std::lround(photo_desk.w * grow)), int(std::lround(photo_desk.h * grow))};
     if (photo_save_at) {
         // Printing: drawn last, over everything (the end of this function).
     } else {
         // Buttons on the picture: an accent edge round the desk says the D-pad draws here now.
-        if (photo_buttons && photo_on_desk) fill_round(r, desk.x - 10, desk.y - 10, desk.w + 20, desk.h + 20, 16, theme.at("accent"));
+        if (photo_buttons && photo_on_desk) {
+            fill_round(r, desk.x - 10, desk.y - 10, desk.w + 20, desk.h + 20, 16, theme.at("accent"));
+        }
         settings_card(r, desk.x - 6, desk.y - 6, desk.w + 12, desk.h + 12);
         const double slide = progress(photo_page_at, photo_page_ms);
         if (slide < 1) {
             // Between the two screens: the old one slides out as the new one comes in from its side.
-            const int dir = photo_page > photo_page_from ? 1 : -1, shift = int(std::lround(photo_ease_out(slide) * desk.h));
+            const int dir = photo_page > photo_page_from ? 1 : -1,
+                      shift = int(std::lround(photo_ease_out(slide) * desk.h));
             s.RenderSetClipRect(r, &desk);
             photo_picture(r, photo_page_from, {desk.x, desk.y - dir * shift, desk.w, desk.h}, false);
             photo_picture(r, photo_page, {desk.x, desk.y + dir * (desk.h - shift), desk.w, desk.h}, false);
@@ -769,10 +932,12 @@ void App::photo_bottom(SDL_Renderer* r, int y) {
     static const std::array<SettingsIcon, size_t(photo::Tool::Count)> icons = {
         SettingsIcon::Type, SettingsIcon::Heart, SettingsIcon::Art, SettingsIcon::Shader, SettingsIcon::Clock};
     auto rail_x = [&](int i) {
-        return photo_rail_x + int(std::lround((1 - photo_ease_out(progress(photo_open_at, photo_open_ms, i * 40))) * 170));
+        return photo_rail_x +
+               int(std::lround((1 - photo_ease_out(progress(photo_open_at, photo_open_ms, i * 40))) * 170));
     };
-    for (int i = 0; i < int(photo::Tool::Count); i++)
+    for (int i = 0; i < int(photo::Tool::Count); i++) {
         settings_card(r, rail_x(i), y + photo_desk.y + i * photo_tool_pitch, photo_rail_w, photo_tool_h, false);
+    }
     {
         const double t = photo_ease_out(progress(photo_tool_at, photo_tool_ms));
         const double at = photo_tool_from + (int(e.tool) - photo_tool_from) * t;
@@ -817,16 +982,20 @@ void App::photo_bottom(SDL_Renderer* r, int y) {
             } else if (pen && i == photo::rainbow_ink) {
                 // The rainbow drifts, as the pen does.
                 const double phase = motion ? now / 1600.0 : 0;
-                for (int b = 0; b < 6; b++)
+                for (int b = 0; b < 6; b++) {
                     tint_rect(r, x + 8 + b * 4, sy + 14 - lift, 4, 24, photo_colour(photo::rainbow(b / 6.0 + phase)));
+                }
             } else if (pen) {
                 ui_icon(r, SettingsIcon::Trash, x + 20, sy + 26 - lift, 22, on ? "accent" : "muted");
             } else {
                 const auto& stamp = photo::stamps[size_t(i)];
-                for (int py = 0; py < 12; py++)
-                    for (int px = 0; px < 12; px++)
-                        if (const uint32_t c = photo::stamp_colour(stamp.rows[size_t(py)][px]))
+                for (int py = 0; py < 12; py++) {
+                    for (int px = 0; px < 12; px++) {
+                        if (const uint32_t c = photo::stamp_colour(stamp.rows[size_t(py)][px])) {
                             tint_rect(r, x + 2 + px * 3, sy + 8 - lift + py * 3, 3, 3, photo_colour(c));
+                        }
+                    }
+                }
             }
         }
         const int size_x = ox + 16 + count * pitch + 8, chosen = pen ? e.pen_size : e.stamp_size;
@@ -847,9 +1016,10 @@ void App::photo_bottom(SDL_Renderer* r, int y) {
         }
     } else {
         settings_card(r, ox + 16, sy + 4, 608, 44);
-        const std::string value = e.tool == photo::Tool::Frame  ? e.frame_title()
-                                  : e.tool == photo::Tool::Lens ? std::string(photo::lens_names[size_t(e.lens)])
-                                  : std::string(photo_editors[size_t(photo_pages - 1)].date ? "On" : "Off");
+        const std::string value = e.tool == photo::Tool::Frame ? e.frame_title()
+                                  : e.tool == photo::Tool::Lens
+                                      ? std::string(photo::lens_names[size_t(e.lens)])
+                                      : std::string(photo_editors[size_t(photo_pages - 1)].date ? "On" : "Off");
         ui_icon(r, SettingsIcon::Back, ox + 44, sy + 26, 20, "accent");
         ui_icon(r, SettingsIcon::Chevron, ox + 596, sy + 26, 20, "accent");
         const int width = std::min(500, label_width(value, 20));
@@ -878,8 +1048,9 @@ void App::photo_bottom(SDL_Renderer* r, int y) {
         for (int page = 0; page < 2; page++) {
             const std::string name = page ? "Lower screen" : "Upper screen";
             const int w = std::min(half - 12, label_width(name, 16));
-            label(r, name, photo_switch_x + page * half + (half - w) / 2, centred_label_y(locale.text(name), 16, fy + 28),
-                  16, std::abs(at - page) < .5 ? "on_accent" : "ink", half - 12);
+            label(r, name, photo_switch_x + page * half + (half - w) / 2,
+                  centred_label_y(locale.text(name), 16, fy + 28), 16, std::abs(at - page) < .5 ? "on_accent" : "ink",
+                  half - 12);
         }
     } else {
         footer_button(r, 12, fy + 8, 160, "Back", "B", false, footer_pressed(true));

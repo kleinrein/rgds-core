@@ -16,10 +16,19 @@ struct NDS;
 
 namespace melonDS {
 
-enum { Event_DSi_DSPHLE = 0 };
-enum { Mic_DSi_DSP = 1 };
+enum {
+  Event_DSi_DSPHLE = 0
+};
+
+enum {
+  Mic_DSi_DSP = 1
+};
+
 using EventFunc = void (*)(void* that, u32 param);
-#define MakeEventThunk(cls, func) [](void* that, melonDS::u32 param) { static_cast<cls*>(that)->func(param); }
+#define MakeEventThunk(cls, func)                                                                                      \
+  [](void* that, melonDS::u32 param) {                                                                                 \
+    static_cast<cls*>(that)->func(param);                                                                              \
+  }
 
 class DSi {
 public:
@@ -49,8 +58,10 @@ public:
   struct MicLine {
     DSi* dsi = nullptr;
     void Start(int);
+
     void Stop(int) {}
   } Mic;
+
   DSi_DSP DSP;
 
 private:

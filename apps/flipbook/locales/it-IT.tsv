@@ -1,0 +1,58 @@
+# UTF-8 source	translation. One entry per line.
+{day} {month} {year}	{day} {month} {year}
+Flipbook	Flipbook
+That flipbook could not be read	Impossibile leggere quel flipbook
+This flipbook is full ({0} frames)	Questo flipbook è pieno ({0} fotogrammi)
+Frame deleted. B brings it back	Fotogramma eliminato. B lo ripristina
+Nothing to undo	Niente da annullare
+Export failed: is the card full?	Esportazione non riuscita: la scheda è piena?
+New flipbook: {0}	Nuovo flipbook: {0}
+Flipbook deleted	Flipbook eliminato
+New frame	Nuovo fotogramma
+Play	Riproduci
+Frames	Fotogrammi
+Choose	Scegli
+Flipbooks	Flipbook
+New	Nuovo
+Frame	Fotogramma
+of {0}	di {0}
+fps	fps
+Playing	In riproduzione
+No flipbooks yet	Ancora nessun flipbook
+Name this flipbook	Dai un nome a questo flipbook
+Frame {0} of {1}	Fotogramma {0} di {1}
+{0} frame	{0} fotogramma
+{0} frames	{0} fotogrammi
+Rename flipbook	Rinomina flipbook
+Delete {0}?	Eliminare {0}?
+Its frames go for good.	I suoi fotogrammi andranno persi per sempre.
+Exported GIFs stay.	Le GIF esportate restano.
+New blank frame	Nuovo fotogramma vuoto
+Duplicate frame	Duplica fotogramma
+Insert before	Inserisci prima
+Clear frame	Svuota fotogramma
+Delete frame	Elimina fotogramma
+Ghosts: off	Fantasmi: no
+Ghosts: before	Fantasmi: prima
+Ghosts: both	Fantasmi: entrambi
+A copies frame	A copia il fotogramma
+A adds blank	A aggiunge vuoto
+Export GIF	Esporta GIF
+Jan	gen
+Feb	feb
+Mar	mar
+Apr	apr
+May	mag
+Jun	giu
+Jul	lug
+Aug	ago
+Sep	set
+Oct	ott
+Nov	nov
+Dec	dic
+Export stopped	Esportazione interrotta
+Loop {0}–{1}	Ciclo {0}–{1}
+Saved to the Album	Salvato nell’album
+Saving to the Album	Salvataggio nell’album
+The only frame stays: clear it instead	L’unico fotogramma resta: cancellalo invece
+{month} {day}, {year}	{month} {day}, {year}

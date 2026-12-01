@@ -38,8 +38,10 @@ namespace ds::gpu {
 class Gpu {
 public:
   explicit Gpu(NDS& nds);
+
   // Before the 3D engine goes (NDS::~NDS): nothing of this one may still be drawing from it.
   void stop_jobs() { join_worker(); }
+
   void reset();
 
   // Scheduler callbacks.
@@ -53,8 +55,11 @@ public:
   bool probe_open_ = false;
   u64 probe_hash_ = 0, probe_vramcnt_at_l0_ = 0,
       probe_vramcnt_base_ = 0; // latches POWCNT/FIFO/capture state; runs at line 0
+
   bool frame_begun() const { return frame_begun_; }
+
   bool at_line_start() const { return !hblank_done_; }
+
   // Where a frame ends: line 0, or line 192 when the frame was cut at VBlank (DS_FRAME_EDGE=vblank).
   bool at_frame_edge() const { return line_ == 0 || (cut_at_vblank_ && line_ == SCREEN_H); }
 
@@ -70,9 +75,12 @@ public:
   // DISPSTAT/VCOUNT, which stay with the interrupt logic in Io.
   static bool owns_reg(u32 addr) {
     const u32 r = addr - 0x04000000;
-    if (r < 0x70) return (r >= 8 || r < 4) && (r < 0x60 || r >= 0x64); // 0x60 is DISP3DCNT
+    if (r < 0x70) {
+      return (r >= 8 || r < 4) && (r < 0x60 || r >= 0x64); // 0x60 is DISP3DCNT
+    }
     return r >= 0x1000 && r < 0x1070 && (r < 0x1004 || r >= 0x1008);
   }
+
   u32 reg_read(u32 addr, u32 width);
   void reg_write(u32 addr, u32 width, u32 value);
   void set_powcnt(u16 value);
@@ -81,41 +89,53 @@ public:
   // can affect, plus one if that line's scanline start already passed.
   // NO_STAMP means the write applies at once (nothing in flight, frame done).
   static constexpr u32 NO_STAMP = 0xFFFF;
+
   u32 journal_stamp(int e) const {
     const u32 l = hblank_done_ ? line_ + 1u : line_;
     return (l < SCREEN_H || inflight_[e]) ? l * 2 + (hblank_done_ ? 0 : 1) : NO_STAMP;
   }
+
   // Slow-path stores (Bus): a VRAM store on a trapped page catches the render up.
   void palette_store(Cpu cpu, u32 addr, u32 width, u32 value);
   void oam_store(Cpu cpu, u32 addr, u32 width, u32 value);
   void vram_store_trap(Cpu cpu, u32 addr);
+
   // After vram_store_trap: nothing in flight and both engines per-line, so the rest of a
   // DMA run on that page may write straight through a lag-mode trap (no hand-off until
   // the next HBlank event, which cannot fire inside a run).
   bool vram_trap_settled() const { return !inflight_[0] && !inflight_[1] && per_line_[0] && per_line_[1]; }
+
   bool vram_remap_begin(
       u32 moved_2d,
       const VramMap* next =
           nullptr); // before a VRAMCNT remap: catch up, lift the trap; returns whether it was set (`next`: the map being switched to)
-  void vram_remap_end(bool trapped);             // after: re-arm it
+  void vram_remap_end(bool trapped); // after: re-arm it
+
   void set_lazy(bool on) { lazy_enabled_ = on; } // off: per-line rendering (tests)
 
   bool set_presentation(int scale, bool smooth, std::string* why = nullptr);
   // 2D scaling on the enhanced (2x-5x) panel image: 0 native grid, 1 sharp, 2 smooth, 3 crisp; 4 HD (5 HD smooth)
   // keeps the native grid and marks 2D-owned pixels for the bridge's GPU reconstruction. Display only.
   void set_filter2d(int mode);
+
   int filter2d() const { return filter2d_.load(std::memory_order_relaxed); }
+
   static constexpr u32 PRESENT_W = 640, PRESENT_H = 480;
+
   bool enhanced_screen(int screen) const { return enhanced_screen_[screen]; }
+
   // RG DS: time composition stood waiting for the GPU's 3D since the last call (adaptive resolution's GPU-bound test).
   // A capture frame's derived native layer waits for the GPU there instead (Renderer3D::take_derive_wait_ns).
   u64 take_hires_wait_ns();
+
   // HD (rgds_2d=4 or 5): the CPU's HD rules for the screen's last finished frame (rgds::Hd2DRules words, 256x192), which
   // the bridge's GPU reconstruction draws from; null when HD is off or the screen has none yet.
   const u32* hd_rules(int screen) const { return hd_mode() && hd_valid_[screen] ? hd_rules_[screen].data() : nullptr; }
+
   const u32* enhanced_framebuffer(int screen) const {
     return enhanced_[screen].empty() ? nullptr : enhanced_[screen].data();
   }
+
   const u32* framebuffer(int screen) const { return fb_[screen].data(); } // 0 = top, 1 = bottom
 
   // A screen the frontend does not show. Its driving engine skips drawing but
@@ -127,6 +147,12 @@ public:
   // omitting line rendering/output and the 3D raster feeding it. Decided one
   // frame ahead, at line 215. Never skips a frame that captures or feeds the FIFO.
   void set_frame_skip(bool on) { skip_req_ = on; }
+
+  // DS_FRAME_EDGE=vblank cuts every frame at VBlank, drawn or skipped, whatever frameskip asks for. A two-console
+  // session needs this: the shown console draws and its hidden copy does not, and the two must end their frames on
+  // the same line for the inputs to meet the same game time.
+  void set_edge_always(bool on) { edge_always_ = on; }
+
   // Skip frames that display-capture too (INEXACT): a game reading captured
   // pixels back with the CPU sees an older frame than hardware.
   void set_frameskip_capture(bool on) { skip_capture_ok_ = on; }
@@ -135,21 +161,28 @@ public:
   // period freezes one screen on its off-frame, so keep the drawn cadence off
   // a multiple of it (1 = no alternation).
   u8 display_phase_period() const { return phase_period_; }
+
   bool lines_in_flight() const { return inflight_[0] || inflight_[1] || scale_inflight_; }
+
   bool lag_active() const { return lag_frame_ && !lazy_frame_; }
+
   // Bus::vram_read on an LCDC page under the capture read trap: join in-flight lines if reading the bank capture writes.
   bool lcdc_read_trapped() const { return read_trap_bank_ >= 0; }
+
   // A guest read reached the capture's bank through a mapping a remap gave
   // it while the capturing job is in flight: finish the job first.
   void capture_read_hit();
   void release_read_trap(); // whichever form the capture read trap is in
+
   void lcdc_read_hit(u32 addr) {
     if (static_cast<int>((addr >> 17) & 7) == read_trap_bank_) {
       prof::add(prof::C_2D_A_JOIN_READS, 1);
       join_worker(JoinSite::Trap);
     }
   }
+
   bool will_skip_frame() const { return skip_frame_; }
+
   bool frame_skip_safe() const { return skippable(); }
 
   // A frontend-owned, panel-sized destination for one screen. When set, the
@@ -158,15 +191,18 @@ public:
   // area-weighted box of the DS pixels it covers. Per axis, cell i takes taps
   // first[i]..first[i]+n[i]-1 with weights w[i][..] summing to 256.
   static constexpr u32 CELL_TAPS = 8;
+
   struct CellAxis {
     u32 cells = 0, cell_px = 0; // count, and panel pixels per cell
     std::vector<u16> first;     // per cell
     std::vector<u8> n;
     std::vector<u16> w; // cells * CELL_TAPS
   };
+
   struct CellMap {
     CellAxis x, y;
   };
+
   // Fills `a` for `cells` cells over `src_n` source pixels, `cell_px` panel
   // pixels each. False if a cell would need more than CELL_TAPS taps.
   static bool build_cell_axis(u32 src_n, u32 cells, u32 cell_px, CellAxis& a);
@@ -193,16 +229,23 @@ public:
     // Rows of the rect, [y_lo, y_hi) (y_hi 0 = h: no crop); px points at row y_lo.
     u32 y_lo = 0, y_hi = 0;
   };
+
   // Both screens or neither: pass a null `px` to go back to fb_.
   void set_scale_target(int screen, const ScaleTarget& t) {
     scale_[screen] = t;
-    if (scale_[screen].y_hi == 0) scale_[screen].y_hi = t.h;
+    if (scale_[screen].y_hi == 0) {
+      scale_[screen].y_hi = t.h;
+    }
   }
+
   // Runs a whole DS-resolution image (e.g. a frontend pause menu) through the
   // scanline scaler with the game's grid/chunky/seam treatment. No-op without a scale target.
   void scale_image(int screen, const u32* src);
+
   bool scaling() const { return scale_[0].px && scale_[1].px; }
+
   u16 line() const { return line_; }
+
   // A VCOUNT write (GBATEK: only during lines 202..212): the next scanline is
   // `v` instead of line_ + 1. Wireless games use it to line their frames up
   // with the host's. Never pending at line 0, where states are taken.
@@ -213,8 +256,11 @@ public:
   // Both screens forced white by MASTER_BRIGHT (mode 1, full factor). Reading
   // the register beats scanning fb_ (pixels go white a frame later there).
   bool screens_forced_white() const {
-    for (u16 mb : master_bright_g_)
-      if ((mb >> 14) != 1 || (mb & 0x1F) < 16) return false;
+    for (u16 mb : master_bright_g_) {
+      if ((mb >> 14) != 1 || (mb & 0x1F) < 16) {
+        return false;
+      }
+    }
     return true;
   }
 
@@ -228,6 +274,7 @@ private:
   bool screen_visible_[2] = {true, true};
   bool skipped_[2] = {false, false}; // this engine's last line was skipped: its next drawn line re-renders its sprites
   bool skip_req_ = false;            // frameskip: the frontend's request, taken at line 215
+  bool edge_always_ = false;         // cut at VBlank even through frameskip (set_edge_always)
   bool vblank_edge_ = false;         // DS_FRAME_EDGE=vblank: a frame ends where VBlank begins (line 192)
   bool cut_at_vblank_ = false;       // this frame ended there, so line 0 does not end it again
   bool skip_next_ = false;           // taken there: the next frame's display lines are skipped
@@ -237,16 +284,21 @@ private:
   static constexpr u8 CAPTURE_STICKY = 8;
   u8 capture_recent_ = 0;
   bool skip_capture_ok_ = false;
+
   bool skippable() const { return !run_fifo_ && (skip_capture_ok_ || (!capture_on_ && !capture_recent_)); }
+
   // RGDS: the enhanced path may defer the native 3D raster only while nothing
   // guest-visible reads it. Unlike skippable(), frameskip_capture never
   // relaxes this: a capture of a deferred raster copies an empty 3D layer.
   bool native_defer_safe() const { return !run_fifo_ && !capture_on_ && !capture_recent_; }
+
   // ...and where capture rules that out, it may derive the native layer from
   // the GPU image (Renderer3D::allow_native_derive, INEXACT captures).
   // Opt-in for now: RGDS_CAPTURE_GPU=1 (read once in the constructor).
   bool derive_capture_ = false;
+
   bool native_derive_safe() const { return derive_capture_ && !run_fifo_; }
+
   // Display-phase detection: signature of the last PHASE_HISTORY frames, newest last.
   static constexpr u32 PHASE_HISTORY = 8, PHASE_MAX = 4;
   // Frames the line-0 edge outlasts a skip request: longer than a draw block (one display period at most).
@@ -327,12 +379,18 @@ private:
   std::unique_ptr<u8[]> snap_mem_;
   u8* snap_bank_[9] = {};
   void take_snapshot(u32 engines);
+
   // Engines an address can change: bit 0 A, bit 1 B; LCDC only A (and only when trapped); else both.
   u32 reach_engines(u32 addr) const {
-    if ((addr >> 24) != 0x06) return 3;
-    if (addr >= 0x06800000) return trap_lcdc_ ? 1 : 0;
+    if ((addr >> 24) != 0x06) {
+      return 3;
+    }
+    if (addr >= 0x06800000) {
+      return trap_lcdc_ ? 1 : 0;
+    }
     return ((addr >> 21) & 1) ? 2 : 1;
   }
+
   // Capture frames batch too. A trapped store renders LAZY_BURST_LINES per
   // line, then re-arms; past LAZY_BURST_LIMIT bursts the frame stays per line.
   bool burst_[2] = {false, false}; // per-line for the current burst of stores
@@ -351,7 +409,9 @@ private:
   u32 eng_futile_[2] = {0, 0};
   u32 eng_probe_in_[2] = {LAZY_PROBE_PERIOD, LAZY_PROBE_PERIOD};
   bool lazy_tried_ = false; // last frame batched (its end state feeds eng_futile_)
+
   u32 frontier() const { return hblank_done_ ? line_ + 1u : line_; } // first line a write now can still affect
+
   void catch_up(u32 mask);           // render the masked engines' lines below the frontier
   void fall_back_per_line(u32 mask); // catch up and render the rest of the frame per line
   void arm_trap();
@@ -411,6 +471,7 @@ private:
   int read_trap_bank_ = -1;        // LCDC bank under the capture read trap, or -1
   bool read_trap_generic_ = false; // ... as Bus::set_bank_read_trap (every page the bank backs), after a remap
   bool read_trap_reapply_ = false; // vram_remap_end re-applies it (generic) over the rebuilt table
+
   // Engine B's scaling, handed to the worker with engine A's lagged lines:
   // the join is only for buffer reuse and frame end. Lines drawn here in lag
   // mode stash their output (output_engine); the worker scales it after engine A's lines.
@@ -419,6 +480,7 @@ private:
     int screen;
     alignas(16) u32 px[SCREEN_W];
   };
+
   StashedLine bscale_[SCREEN_H];
   u32 bscale_n_ = 0;            // lines stashed for the job being built / in flight
   bool bscale_defer_ = false;   // output_engine stashes engine B's line instead of scaling it
@@ -477,6 +539,7 @@ private:
   u64 enhanced_frame_ = 0, a_enhanced_frame_[2] = {~0ull, ~0ull};
   bool b_reuse_[2] = {};
   void reuse_enhanced_b(int screen, u32 line, const u32* native);
+
   // One native line of engine A's enhanced output, snapshotted for composition.
   struct EnhancedRow {
     Engine2D::EnhancedPlan plan;
@@ -499,6 +562,7 @@ private:
     const u32* below = nullptr;
     alignas(16) u32 native[SCREEN_W];
   };
+
   // This frame's enhanced 3D record, resolved once by the first thread that
   // needs it (a compose helper, normally long after engine A drew the line).
   std::mutex hires_m_;
@@ -522,7 +586,9 @@ private:
   bool hd_valid_[2] = {};                              // the screen's rules describe a finished frame
   std::array<std::array<u8, kHdBands>, 2> hd_fresh_{}; // the band's rules match the previous frame's lines
   std::atomic_flag hd_publish_lock_ = ATOMIC_FLAG_INIT;
+
   bool hd_mode() const { return filter2d_.load(std::memory_order_relaxed) >= int(rgds::Filter2D::HD); }
+
   void hd_start();
   void hd_line(int e, int screen, u32 line, const u32* native, const u8* owner);
   void hd_publish(u32 job);

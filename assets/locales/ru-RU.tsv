@@ -1,4 +1,80 @@
 # UTF-8 source\ttranslation. One entry per line.	
+and 1 more	и ещё 1
+and {0} more	и ещё {0}
+There are too many copies of {0} already.	Копий {0} уже слишком много.
+Not enough room: {0} more is needed.	Недостаточно места: нужно ещё {0}.
+A game from {0} is in your library	Игра от {0} уже в библиотеке
+Games from {0} are in your library	Игры от {0} уже в библиотеке
+Videos from {0} are in your videos	Видео от {0} уже в ваших видео
+Books from {0} are in your books	Книги от {0} уже в ваших книгах
+{0} wants to send you something	{0} хочет вам что-то отправить
+Music from {0} is in your music	Музыка от {0} уже в вашей музыке
+Everything from {0} has arrived	Всё от {0} получено
+Others nearby see you as {0}	Остальные рядом видят вас как {0}
+Waiting for {0} to accept	Ждём, пока {0} примет
+Making a link with {0}…	Соединение с {0}…
+{0} were there already	Уже было: {0}
+{0} went out of reach.	{0} вне зоны досягаемости.
+{0} is busy right now	{0} сейчас занят
+{0} wants to send you	{0} хочет отправить вам
+Making a link to {0}…	Соединение с {0}…
+{0} handhelds nearby	Консолей рядом: {0}
+{0} stopped sending.	{0} прекратил отправку.
+{0} did not connect.	{0} не подключился.
+Could not reach {0}.	Не удалось связаться с {0}.
+{0} said no thanks.	{0} отказался.
+{0} did not answer.	{0} не ответил.
+Sent to {0}	Отправлено: {0}
+{0} videos	Видео: {0}
+{0} books	Книг: {0}
+From {0}	От: {0}
+Took {0}	Время: {0}
+To {0}	Кому: {0}
+Turn it on to send and receive games. No Wi-Fi network needed.	Включите, чтобы отправлять и получать игры. Сеть Wi-Fi не нужна.
+Those games are for a system this handheld does not know.	Эти игры для системы, которую эта консоль не знает.
+Ask your friend to open Beam in their Control Center.	Попросите друга открыть Beam в его Пункте управления.
+The link dropped. Send again to go on from here.	Связь прервалась. Отправьте снова, чтобы продолжить отсюда.
+The two handhelds could not reach each other.	Две консоли не смогли связаться.
+The Wi-Fi radio is busy with something else.	Радиомодуль Wi-Fi занят другим делом.
+The other handheld could not keep the games.	Другая консоль не смогла сохранить игры.
+Stopped. Send again to go on from here.	Остановлено. Отправьте снова, чтобы продолжить отсюда.
+Send games and more to an RG DS nearby	Отправляйте игры и не только на RG DS рядом
+The other handheld did not connect.	Другая консоль не подключилась.
+Could not reach the other handheld.	Не удалось связаться с другой консолью.
+This handheld has no music folder	На этой консоли нет папки с музыкой
+The Wi-Fi radio did not start.	Радиомодуль Wi-Fi не запустился.
+Pick something to send first.	Сначала выберите, что отправить.
+No games in the library yet	В библиотеке пока нет игр
+Could not read those games.	Не удалось прочитать эти игры.
+The card is not keeping up.	Карта не успевает.
+They already had all of it	Всё это уже было
+Bluetooth did not start.	Bluetooth не запустился.
+They went out of reach.	Вне зоны досягаемости.
+They said no thanks.	Отказ.
+They did not answer.	Нет ответа.
+Beam did not start.	Не удалось запустить Beam.
+1 was there already	1 уже было
+About a minute left	Осталось около минуты
+A few seconds left	Осталось несколько секунд
+Pick what to send	Выберите, что отправить
+That did not work	Не получилось
+Nothing to send.	Нечего отправлять.
+Took a moment	В одно мгновение
+Beam is off	Beam выключен
+Right here	Совсем рядом
+No thanks	Нет, спасибо
+Waiting…	Ожидание…
+Looking…	Поиск…
+Stopped	Остановлено
+1 album	1 альбом
+1 video	1 видео
+Accept	Принять
+1 game	1 игра
+1 book	1 книга
+1 song	1 трек
+Beam	Beam
+Busy	Занят
+OK	OK
 1 day	1 день
 1 person nearby	Рядом 1 человек
 1 player	1 игрок
@@ -489,6 +565,7 @@ Health	Здоровье
 Heart containers	Сосуды сердец
 Heart pieces	Части сердец
 Hearts	Сердца
+Magic	Магия
 High contrast	Высокий контраст
 History starts with your next game	История начнётся со следующей игры
 Hold	Удержание
@@ -849,6 +926,9 @@ ROUNDED FONT UNAVAILABLE	СКРУГЛЁННЫЙ ШРИФТ НЕДОСТУПЕН
 Route	Маршрут
 Rumble Pak games on DS, rumble cartridges on Game Boy and Game Boy Advance.	Игры с Rumble Pak на DS, картриджи с вибрацией на Game Boy и Game Boy Advance.
 Rumble strength	Сила вибрации
+Button presses	Нажатия кнопок
+Buttons and touch both tap back. Turn this off to feel touch only.	Кнопки и касания отвечают толчком. Выключите, чтобы чувствовать только касания.
+Only touch taps back. Buttons, the stick and the D-pad stay still.	Толчком отвечают только касания. Кнопки, стик и крестовина не вибрируют.
 Rupees	Рупии
 Sa	Сб
 Save	Сохранить
@@ -1245,14 +1325,14 @@ zFast + NDS Color	zFast + NDS Color
 {0} days ago	{0} дн. назад
 {0} found. Choose Done to go to your library.	Найдено: {0}. Выберите «Готово», чтобы открыть библиотеку.
 {0} frames	Кадров: {0}
+{0} matching game	Подходящих игр: {0}
 {0} game	Игр: {0}
+{0} matching games	Подходящих игр: {0}
 {0} games	Игр: {0}
 {0} joined	{0} входит
 {0} left	{0} выходит
 {0} match	Совпадений: {0}
 {0} matches	Совпадений: {0}
-{0} matching game	Подходящих игр: {0}
-{0} matching games	Подходящих игр: {0}
 {0} people nearby	Рядом человек: {0}
 {0} players	Игроков: {0}
 {0} settings	Настройки: {0}
@@ -1605,11 +1685,11 @@ Search cheats	Поиск читов
 Type a cheat name…	Введите название чита…
 {0} cheat on	Включён читов: {0}
 {0} cheats on	Включено читов: {0}
+{0} matching cheat	Найдено читов: {0}
 {0} cheat	Читов: {0}
+{0} matching cheats	Найдено читов: {0}
 {0} cheats	Читов: {0}
 {0} on	Включено: {0}
-{0} matching cheat	Найдено читов: {0}
-{0} matching cheats	Найдено читов: {0}
 Press a button or direction. Anbernic / Escape cancels.	Нажмите кнопку или направление. Anbernic / Escape отменяет.
 More…	Ещё…
 Reading your library…	Чтение библиотеки…
@@ -1662,7 +1742,9 @@ RetroAchievements	RetroAchievements
 Account	Аккаунт
 RetroAchievements account	Аккаунт RetroAchievements
 Achievements	Достижения
+{0} more achievements	Ещё достижений: {0}
 {0} achievements	Достижения: {0}
+{0} resume points	Точки продолжения: {0}
 {0} points	Очки: {0}
 1 point	1 очко
 Unlocked {0}	Получено {0}
@@ -1867,7 +1949,6 @@ Keep the handheld on until this is done.	Не выключайте устрой�
 {0} save	Сохранения: {0}
 {0} saves	Сохранения: {0}
 {0} resume point	Точки продолжения: {0}
-{0} resume points	Точки продолжения: {0}
 {0} hours of play time	Время игры: {0} ч
 {0} favourite	Избранное: {0}
 {0} favourites	Избранное: {0}
@@ -1886,18 +1967,7 @@ Not now	Не сейчас
 Something could not be read or written. The old card was only read: try again.	Что-то не удалось прочитать или записать. Старая карта только читалась: попробуйте ещё раз.
 Coming from the stock system?	Вы перешли со штатной системы?
 Your saves can come with you.	Ваши сохранения можно перенести.
-Snake	Змейка
-Press A or a direction to start	Нажми A или направление, чтобы начать
-Press A to carry on	Нажми A, чтобы продолжить
-You win!	Победа!
-New best!	Новый рекорд!
-Game over	Игра окончена
 Best	Рекорд
-Play again	Играть снова
-With walls	Со стенами
-Classic screen	Классический экран
-Walls	Стены
-Swipe on either screen to steer	Проведи по любому экрану, чтобы повернуть
 Slower	Медленнее
 Faster	Быстрее
 Pause	Пауза
@@ -1916,7 +1986,6 @@ Played for {0}	Играли {0}
 {0} photos	Фото: {0}
 First time playing	Впервые
 First time since {0}	Впервые с: {0}
-{0} more achievements	Ещё достижений: {0}
 Earlier today	Сегодня раньше
 Where you left off	На чём вы остановились
 Away for {0}	Не было {0}
@@ -2032,6 +2101,7 @@ Text	Текст
 Save data	Сохранения
 File	Файл
 {0} file	Файл {0}
+{0} GB free	Свободно {0} ГБ
 {0} free	Свободно: {0}
 Sort by	Сортировать по
 Could not open it	Не удалось открыть
@@ -2164,3 +2234,90 @@ on Home	в главном меню
 Someone is in PictoChat Room {0}	Кто-то в комнате PictoChat {0}
 1 friend here	Здесь 1 друг
 {0} friends here	Друзей здесь: {0}
+A short buzz for buttons and taps.	Короткая вибрация при нажатиях и касаниях.
+Details	Подробнее
+Everything else, in Settings.	Всё остальное — в Настройках.
+Friends' handhelds on the same Wi-Fi see you here.	Консоли друзей в той же сети Wi-Fi видят вас здесь.
+How bright both screens are.	Насколько ярки оба экрана.
+Menu sounds and menu music.	Звуки и музыка меню.
+Reach the card's files from a computer on this Wi-Fi.	Файлы карты с компьютера в этой сети Wi-Fi.
+Save both screens to the Album.	Сохранить оба экрана в Альбом.
+Silence every sound at once.	Выключить все звуки разом.
+Switch between the light and the dark look.	Переключить светлое и тёмное оформление.
+Tap the speaker to mute.	Коснитесь динамика, чтобы выключить звук.
+Turn Wi-Fi and Bluetooth off together.	Выключить Wi-Fi и Bluetooth вместе.
+What is playing. Tap the card to open Music.	Что играет. Коснитесь карточки, чтобы открыть Музыку.
+Looking for another RG DS on this Wi-Fi…	Ищем другую RG DS в этой сети Wi-Fi…
+Join a Wi-Fi network first: both handhelds need to be on the same one.	Сначала подключитесь к Wi-Fi: обе консоли должны быть в одной сети.
+{0} wants to be friends	{0} хочет дружить
+Befriend	Подружиться
+Yes, both show {0}	Да, на обеих {0}
+{0} needs to say yes too	{0} тоже должен согласиться
+No other RG DS has answered yet. It needs to be awake, on the same Wi-Fi, with Nearby on: press Befriend there too.	Другая RG DS пока не ответила. Она должна быть включена, в той же сети Wi-Fi и с включённым «Рядом»: нажмите «Подружиться» и на ней.
+More than one handheld is befriending at once. Try again with just the two of you.	Подружиться пытаются сразу несколько консолей. Попробуйте снова только вдвоём.
+The other handheld did not say yes in time.	Другая консоль не согласилась вовремя.
+No other RG DS answered. It needs to be awake, on the same Wi-Fi, with Nearby on.	Другая RG DS не ответила. Она должна быть включена, в той же сети Wi-Fi и с включённым «Рядом».
+Turn on and befriend	Включить и подружиться
+No friends nearby	Рядом нет друзей
+Apps	Приложения
+Remove app	Удалить приложение
+Remove this app? What it saved stays.	Удалить это приложение? Сохранённые им данные останутся.
+Visible to everyone	Видно всем
+Visible to friends	Видно друзьям
+Not on Wi-Fi	Нет Wi-Fi
+Both screens show {0}	На обоих экранах {0}
+Nearby is off	«Рядом» выключено
+Turn it on to see friends and befriend handhelds on the same Wi-Fi.	Включите, чтобы видеть друзей и дружить с консолями в той же сети Wi-Fi.
+Join the same Wi-Fi network as the other handheld.	Подключитесь к той же сети Wi-Fi, что и другая консоль.
+Looking for handhelds nearby…	Ищем консоли рядом…
+The other RG DS needs to be awake, on this Wi-Fi, with Nearby on.	Другая RG DS должна быть включена, в этой сети Wi-Fi и с «Рядом».
+Waiting for a yes	Ждём согласия
+Said not now	Ответили «Не сейчас»
+Not friends yet	Ещё не друзья
+Ask again	Спросить снова
+{0} said not now	{0}: не сейчас
+{0} did not answer	{0} не ответил(а)
+{0} has not answered yet	{0} пока не ответил(а)
+{0} wants to be friends. Open Nearby in the Control Center to answer.	{0} хочет дружить. Откройте «Рядом» в пункте управления, чтобы ответить.
+See friends and befriend handhelds on the same Wi-Fi.	Видьте друзей и дружите с консолями в той же сети Wi-Fi.
+Befriend another RG DS: open Nearby in the Control Center and pick it from the list.	Подружитесь с другой RG DS: откройте «Рядом» в пункте управления и выберите её в списке.
+Same as menu	Как в меню
+Games with their own DS language keep it.	Игры со своим языком DS сохранят его.
+{0} is a different version here	{0}: здесь другая версия
+{0} is not in your library	{0} нет в вашей библиотеке
+Joining {0}…	Присоединяемся: {0}…
+Join {0}	Присоединиться: {0}
+Store	Магазин
+Featured	Избранное
+Create	Творчество
+Watch & listen	Смотреть и слушать
+Look	Оформление
+Installed	Установлено
+Update all	Обновить все
+Uses the internet	Использует интернет
+From the author's GitHub	С GitHub автора
+1 update waiting	Ждёт 1 обновление
+{0} updates waiting	Ждут обновления: {0}
+Apps made for both screens	Приложения для обоих экранов
+The store needs the internet the first time	Магазину в первый раз нужен интернет
+Connect to Wi-Fi, then open the Store again.	Подключитесь к Wi-Fi и снова откройте Магазин.
+The store list could not be verified	Не удалось проверить список магазина
+Nothing is installed from it until it can be checked again.	Из него ничего не устанавливается, пока его нельзя снова проверить.
+Nothing here yet	Здесь пока ничего нет
+New apps arrive with the store's list.	Новые приложения приходят со списком магазина.
+The store did not open	Магазин не открылся
+Sections	Разделы
+Remove this app?	Удалить это приложение?
+Remove data too	Удалить и данные
+The app is not on the Apps shelf yet.	Приложения ещё нет на полке «Приложения».
+The Sound toy is on the Apps shelf now	Звуковая игрушка теперь на полке «Приложения»
+{0} is on your Apps shelf.	{0} теперь на полке «Приложения».
+The app list is not available. Check Wi-Fi and try again.	Список приложений недоступен. Проверьте Wi-Fi и повторите попытку.
+The app list could not be verified. Try again later.	Не удалось проверить список приложений. Повторите попытку позже.
+Play together	Играть вместе
+{0} wants to play	{0} хочет поиграть
+Play with {0}	Играть с {0}
+{0} said yes	{0}: да
+{0} needs the game first	{0}: сначала нужна игра
+No DS games to play	Нет игр DS
+{0} wants to play. Open Nearby in the Control Center.	{0} хочет поиграть. Откройте «Рядом» в пункте управления.

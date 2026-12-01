@@ -35,8 +35,12 @@ int main() {
   s32 peak = 0;
   int crossings = 0;
   for (size_t i = from; i < from + 2000; ++i) {
-    if (std::abs(all[i]) > peak) peak = std::abs(all[i]);
-    if (all[i - 1] < 0 && all[i] >= 0) ++crossings;
+    if (std::abs(all[i]) > peak) {
+      peak = std::abs(all[i]);
+    }
+    if (all[i - 1] < 0 && all[i] >= 0) {
+      ++crossings;
+    }
   }
   CHECK(peak > 2000);
   CHECK(crossings >= 19 && crossings <= 21);

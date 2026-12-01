@@ -49,10 +49,15 @@ public:
   // Builds the card from `dir` (created if missing).
   bool open(const std::string& dir, Report* report = nullptr, std::string* err = nullptr);
   void close();
+
   bool valid() const { return length_ != 0; }
+
   const std::string& folder() const { return dir_; }
+
   u64 length() const { return length_; }
+
   int fat_bits() const { return fat_bits_; }
+
   bool any_changed() const { return !changed_.empty(); }
 
   // Carries guest changes out to the folder. Cheap when nothing was written.
@@ -61,7 +66,9 @@ public:
   // BlockStorage: the guest's view. read/write count and (DS_SD_LOG=<file>) log.
   void read(u64 addr, u32 len, u8* out) override;
   void write(u64 addr, u32 len, const u8* in) override;
+
   const u8* cid() const override { return kCid; }
+
   // Same, for the emulator's own filesystem work: not counted, not logged, no guest change.
   void peek(u64 addr, u32 len, u8* out);
   void poke(u64 addr, u32 len, const u8* in);
@@ -84,6 +91,7 @@ public:
     std::vector<u64> known_size;
     std::vector<s64> known_mtime, known_mtime_ns;
   };
+
   StateSnapshot state_snapshot() const;
   // Whether this card's folder still holds the host files `snap` reads from;
   // `why` names the first that does not.
@@ -102,6 +110,7 @@ private:
     u32 file = 0;           // index into files_
     u64 file_off = 0;
   };
+
   // What the folder held for a card path, as of the last build or sync.
   struct Known {
     std::string host; // the host path relative to the folder, '/'-separated, the host's spelling
@@ -114,7 +123,9 @@ private:
   void read_sector(u64 sector, u8* out);
   void read_backing(u64 addr, u8* out); // one sector, from the host file backing it (zero if none)
   const Extent* extent_at(u64 addr) const;
+
   bool is_backed(u64 addr) const { return extent_at(addr) != nullptr; }
+
   std::istream* host_file(u32 index);
   bool mount(FatVolume& v, std::string* why); // the partition the MBR names; sets part_base_
   void map_file(const FatVolume& v, const std::string& host_rel, const FatVolume::Entry& e);

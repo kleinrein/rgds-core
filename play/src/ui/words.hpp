@@ -13,6 +13,7 @@ class Words {
 public:
     bool load(const std::string& locales_dir, const std::string& language);
     const std::string& operator()(const std::string& source) const;
+
     const std::string& language() const { return language_; }
 
 private:

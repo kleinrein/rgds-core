@@ -22,17 +22,22 @@ void wr16(u8* p, u16 v) {
   p[0] = static_cast<u8>(v);
   p[1] = static_cast<u8>(v >> 8);
 }
+
 void wr32(u8* p, u32 v) {
   wr16(p, static_cast<u16>(v));
   wr16(p + 2, static_cast<u16>(v >> 16));
 }
-u32 rd32(const u8* p) { return static_cast<u32>(p[0] | (p[1] << 8) | (p[2] << 16) | (static_cast<u32>(p[3]) << 24)); }
+
+u32 rd32(const u8* p) {
+  return static_cast<u32>(p[0] | (p[1] << 8) | (p[2] << 16) | (static_cast<u32>(p[3]) << 24));
+}
 
 struct RegionInfo {
   u8 region, country, mask, language;
   char letter;
   const char* serial;
 };
+
 // Country codes and language sets per region (USA from a dump, rest from GBATEK).
 const RegionInfo kRegions[6] = {
     {0, 0x01, 0x01, 0, 'J', "TJF"}, // Japan
@@ -51,7 +56,9 @@ std::vector<u8> settings_file(const u8* data, u32 len, bool hashed, u8 counter) 
   f[0x81] = counter;
   wr32(&f[0x84], len);
   std::memcpy(&f[0x88], data, len);
-  if (hashed) crypto::sha1(data, len, f.data());
+  if (hashed) {
+    crypto::sha1(data, len, f.data());
+  }
   return f;
 }
 
@@ -67,21 +74,26 @@ void put_utf16(u8* dst, const std::string& s, u32 max_chars) {
 } // namespace
 
 DsiRegion dsi_region_for(u32 flags, u8 user_language) {
-  if ((flags & 0x3F) == 0) flags = 0x3F; // no region bits: region-free
+  if ((flags & 0x3F) == 0) {
+    flags = 0x3F; // no region bits: region-free
+  }
   int pick = -1;
   // User's language picks among allowed regions; ties favor USA.
   static const int kOrder[6] = {1, 2, 0, 3, 4, 5};
-  for (int k : kOrder)
+  for (int k : kOrder) {
     if ((flags >> k & 1) && (kRegions[k].mask >> user_language & 1)) {
       pick = k;
       break;
     }
-  if (pick < 0)
-    for (int k : kOrder)
+  }
+  if (pick < 0) {
+    for (int k : kOrder) {
       if (flags >> k & 1) {
         pick = k;
         break;
       }
+    }
+  }
   const RegionInfo& r = kRegions[pick];
   DsiRegion out;
   out.region = r.region;
@@ -124,7 +136,9 @@ DsiConsoleFiles make_dsi_console_files(const bios::UserSettings& user, const Dsi
   // 0x14 console-unique bytes of unknown meaning, derived from the console ID.
   u8 n[0x14] = {};
   u8 id[8], digest[20];
-  for (int i = 0; i < 8; ++i) id[i] = static_cast<u8>(console_id >> (8 * i));
+  for (int i = 0; i < 8; ++i) {
+    id[i] = static_cast<u8>(console_id >> (8 * i));
+  }
   crypto::sha1(id, sizeof id, digest);
   std::memcpy(n + 1, digest, 0x13);
   out.hwinfo_n = settings_file(n, sizeof n, true, 0);
@@ -155,28 +169,42 @@ std::vector<u8> DsiConsoleFiles::boot_blobs() const {
 bool build_synthetic_nand(NandImage& nand, const u8* bios7i, const std::vector<u8>& srl, const DsiConsoleFiles& files,
                           std::string* err) {
   auto fail = [&](const std::string& m) {
-    if (err) *err = m;
+    if (err) {
+      *err = m;
+    }
     return false;
   };
-  if (srl.size() < 0x1000) return fail("the title is not a DSi SRL");
+  if (srl.size() < 0x1000) {
+    return fail("the title is not a DSi SRL");
+  }
   nand.create_in_memory(NandFs::kImageBytes, kSynthEmmcCid, kSynthConsoleId);
   NandFs fs;
   std::string why;
-  if (!fs.format(nand, bios7i, &why)) return fail("formatting the NAND: " + why);
+  if (!fs.format(nand, bios7i, &why)) {
+    return fail("formatting the NAND: " + why);
+  }
   FatVolume& vol = fs.main();
 
   // Retail top-level directories.
   for (const char* d :
-       {"/sys", "/sys/log", "/title", "/ticket", "/shared1", "/shared2", "/import", "/tmp", "/progress"})
-    if (!vol.mkdir(d, &why)) return fail(why);
+       {"/sys", "/sys/log", "/title", "/ticket", "/shared1", "/shared2", "/import", "/tmp", "/progress"}) {
+    if (!vol.mkdir(d, &why)) {
+      return fail(why);
+    }
+  }
   auto put = [&](const std::string& path, const std::vector<u8>& data) {
     return vol.write(path, data.data(), static_cast<u32>(data.size()), &why);
   };
   if (!put("/shared1/TWLCFG0.dat", files.twlcfg) || !put("/shared1/TWLCFG1.dat", files.twlcfg) ||
-      !put("/sys/HWINFO_N.dat", files.hwinfo_n) || !put("/sys/HWINFO_S.dat", files.hwinfo_s))
+      !put("/sys/HWINFO_N.dat", files.hwinfo_n) || !put("/sys/HWINFO_S.dat", files.hwinfo_s)) {
     return fail(why);
-  if (!files.font.empty() && !put("/sys/TWLFontTable.dat", files.font)) return fail(why);
-  if (fs.photo().valid()) fs.photo().mkdir("/photo", nullptr);
+  }
+  if (!files.font.empty() && !put("/sys/TWLFontTable.dat", files.font)) {
+    return fail(why);
+  }
+  if (fs.photo().valid()) {
+    fs.photo().mkdir("/photo", nullptr);
+  }
 
   // Title layout the launcher's mount table expects: content 00000000, and
   // empty saves sized from the header.
@@ -185,13 +213,24 @@ bool build_synthetic_nand(NandImage& nand, const u8* bios7i, const std::vector<u
   char hi[9];
   std::snprintf(hi, sizeof hi, "%08x", rd32(&srl[0x234]));
   const std::string cat = std::string("/title/") + hi, title = cat + "/" + id;
-  for (const std::string& d : {cat, title, title + "/content", title + "/data"})
-    if (!vol.mkdir(d, &why)) return fail(why);
+  for (const std::string& d : {cat, title, title + "/content", title + "/data"}) {
+    if (!vol.mkdir(d, &why)) {
+      return fail(why);
+    }
+  }
   const u32 pub = rd32(&srl[0x238]), prv = rd32(&srl[0x23C]);
-  if (pub && !put(title + "/data/public.sav", make_dsi_save(pub))) return fail(why);
-  if (prv && !put(title + "/data/private.sav", make_dsi_save(prv))) return fail(why);
-  if ((srl[0x1BF] & 0x04) && !put(title + "/data/banner.sav", std::vector<u8>(0x4000, 0))) return fail(why);
-  if (!put(title + "/content/00000000.app", srl)) return fail(why);
+  if (pub && !put(title + "/data/public.sav", make_dsi_save(pub))) {
+    return fail(why);
+  }
+  if (prv && !put(title + "/data/private.sav", make_dsi_save(prv))) {
+    return fail(why);
+  }
+  if ((srl[0x1BF] & 0x04) && !put(title + "/data/banner.sav", std::vector<u8>(0x4000, 0))) {
+    return fail(why);
+  }
+  if (!put(title + "/content/00000000.app", srl)) {
+    return fail(why);
+  }
   return true;
 }
 

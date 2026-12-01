@@ -21,17 +21,23 @@ public:
 
   // Once per frame, also with nothing.
   void push(const std::vector<s16>& samples) {
-    if (samples.empty() && !flowing_) return;
+    if (samples.empty() && !flowing_) {
+      return;
+    }
     flowing_ = true;
     q_.insert(q_.end(), samples.begin(), samples.end());
     arrival_ += (static_cast<double>(samples.size()) - arrival_) / SMOOTHING;
     // a stall (a menu, a slow load): skip ahead instead of turning it into latency
-    if (q_.size() > per_frame_ * 8) q_.erase(q_.begin(), q_.end() - static_cast<std::ptrdiff_t>(target_));
+    if (q_.size() > per_frame_ * 8) {
+      q_.erase(q_.begin(), q_.end() - static_cast<std::ptrdiff_t>(target_));
+    }
   }
 
   void take(std::vector<s16>& out) {
     out.clear();
-    if (!primed_ && q_.size() < target_) return;
+    if (!primed_ && q_.size() < target_) {
+      return;
+    }
     primed_ = true;
     const double want = arrival_ + (static_cast<double>(q_.size()) - static_cast<double>(target_)) / SMOOTHING + carry_;
     // never a sliver spread across a whole frame, whatever the estimate says
@@ -100,14 +106,22 @@ public:
   explicit MicGate(double gate) : gate_(gate) {}
 
   void apply(std::vector<s16>& mic) {
-    if (gate_ <= 0 || mic.empty()) return;
+    if (gate_ <= 0 || mic.empty()) {
+      return;
+    }
     double sq = 0;
-    for (s16 v : mic) sq += double(v) * v;
+    for (s16 v : mic) {
+      sq += double(v) * v;
+    }
     const double rms = std::sqrt(sq / static_cast<double>(mic.size()));
     floor_ = rms < floor_ ? rms : floor_ + (rms - floor_) * 0.002; // drops at once, creeps up
-    if (rms >= floor_ * gate_ + 16) hold_ = HOLD_FRAMES;
-    else if (hold_ > 0) --hold_;
-    else std::fill(mic.begin(), mic.end(), 0);
+    if (rms >= floor_ * gate_ + 16) {
+      hold_ = HOLD_FRAMES;
+    } else if (hold_ > 0) {
+      --hold_;
+    } else {
+      std::fill(mic.begin(), mic.end(), 0);
+    }
   }
 
 private:

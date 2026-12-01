@@ -14,10 +14,13 @@ class MicAlsa {
 public:
   bool open(u32 rate, const char* device = nullptr); // null/empty device = plughw:0,0
   void close();
+
   bool active() const { return pcm_ != nullptr; }
+
   // True if the PCM opened but rejected our params: device is busy/restricted,
   // so the SDL fallback (which would hit the same codec) is skipped too.
   bool rejected() const { return rejected_; }
+
   void capture(std::vector<s16>& out); // everything available, non-blocking
 
 private:

@@ -19,14 +19,18 @@ namespace fs = std::filesystem;
 
 std::string key_of(const std::string& path) {
     uint64_t v = 14695981039346656037ull;
-    for (unsigned char c : path) v = (v ^ c) * 1099511628211ull;
+    for (unsigned char c : path) {
+        v = (v ^ c) * 1099511628211ull;
+    }
     char buf[20];
     std::snprintf(buf, sizeof buf, "%016llx", static_cast<unsigned long long>(v));
     return buf;
 }
 
 static std::string lower(std::string s) {
-    for (auto& c : s) c = char(std::tolower(static_cast<unsigned char>(c)));
+    for (auto& c : s) {
+        c = char(std::tolower(static_cast<unsigned char>(c)));
+    }
     return s;
 }
 
@@ -35,11 +39,13 @@ bool video_ext(const std::string& e) {
                                             ".mts", ".mpg", ".mpeg", ".wmv",  ".flv", ".ogv", ".3gp", ".vob"};
     return k.count(lower(e)) > 0;
 }
+
 bool book_ext(const std::string& e) {
     static const std::set<std::string> k = {".pdf", ".epub", ".mobi", ".fb2", ".xps", ".oxps", ".cbz",
                                             ".cbr", ".cb7",  ".cbt",  ".zip", ".txt", ".svg"};
     return k.count(lower(e)) > 0;
 }
+
 bool picture_ext(const std::string& e) {
     static const std::set<std::string> k = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".gif"};
     return k.count(lower(e)) > 0;
@@ -47,8 +53,11 @@ bool picture_ext(const std::string& e) {
 
 std::string tidy_name(const std::string& stem) {
     std::string s = stem;
-    for (char& c : s)
-        if (c == '.' || c == '_') c = ' ';
+    for (char& c : s) {
+        if (c == '.' || c == '_') {
+            c = ' ';
+        }
+    }
     // Bracketed release tags go: [GRP], {x}, (1080p) but not (1982).
     s = std::regex_replace(s, std::regex(R"(\[[^\]]*\]|\{[^}]*\})"), " ");
     std::smatch m;
@@ -58,17 +67,27 @@ std::string tidy_name(const std::string& stem) {
                    R"(hdtv|dvdrip|x264|x265|h264|h265|hevc|xvid|aac|ac3|dts|remux|hdr|10bit)\b)",
                    std::regex::icase);
     if (std::regex_search(s, m, cut) && m.position(0) > 0) {
-        if (m[1].matched) year = m[1].str();
+        if (m[1].matched) {
+            year = m[1].str();
+        }
         s = s.substr(0, size_t(m.position(0)));
     }
     s = std::regex_replace(s, std::regex(R"(\(\s*\))"), " ");
     // An episode code reads as S01E02.
     s = std::regex_replace(s, std::regex(R"(\b[sS](\d{1,2})[eE](\d{1,3})\b)"), "S$1E$2");
     s = std::regex_replace(s, std::regex(R"(\s+)"), " ");
-    while (!s.empty() && (s.back() == ' ' || s.back() == '-' || s.back() == '(')) s.pop_back();
-    while (!s.empty() && (s.front() == ' ' || s.front() == '-')) s.erase(s.begin());
-    if (s.empty()) return stem;
-    if (!year.empty() && s.find(year) == std::string::npos) s += " (" + year + ")";
+    while (!s.empty() && (s.back() == ' ' || s.back() == '-' || s.back() == '(')) {
+        s.pop_back();
+    }
+    while (!s.empty() && (s.front() == ' ' || s.front() == '-')) {
+        s.erase(s.begin());
+    }
+    if (s.empty()) {
+        return stem;
+    }
+    if (!year.empty() && s.find(year) == std::string::npos) {
+        s += " (" + year + ")";
+    }
     return s;
 }
 
@@ -79,7 +98,9 @@ std::vector<Item> list_folder(const std::string& dir, bool books) {
          !ec && it != fs::directory_iterator(); it.increment(ec)) {
         const fs::path p = it->path();
         const std::string name = p.filename().string();
-        if (name.empty() || name[0] == '.' || name == "run") continue;
+        if (name.empty() || name[0] == '.' || name == "run") {
+            continue;
+        }
         std::error_code e2;
         Item item;
         item.path = p.string();
@@ -90,9 +111,13 @@ std::vector<Item> list_folder(const std::string& dir, bool books) {
             for (auto in = fs::directory_iterator(p, fs::directory_options::skip_permission_denied, e2);
                  !e2 && in != fs::directory_iterator(); in.increment(e2)) {
                 const std::string e = in->path().extension().string();
-                if (in->is_directory(e2)) ++sub;
-                else if (picture_ext(e)) ++pictures;
-                else if (books ? book_ext(e) : video_ext(e)) ++media;
+                if (in->is_directory(e2)) {
+                    ++sub;
+                } else if (picture_ext(e)) {
+                    ++pictures;
+                } else if (books ? book_ext(e) : video_ext(e)) {
+                    ++media;
+                }
             }
             if (books && pictures > 0 && media == 0 && sub == 0) {
                 item.kind = Kind::Book;
@@ -108,7 +133,9 @@ std::vector<Item> list_folder(const std::string& dir, bool books) {
             continue;
         }
         item.ext = lower(p.extension().string());
-        if (books ? !book_ext(item.ext) : !video_ext(item.ext)) continue;
+        if (books ? !book_ext(item.ext) : !video_ext(item.ext)) {
+            continue;
+        }
         item.kind = books ? Kind::Book : Kind::Video;
         item.name = books ? p.stem().string() : tidy_name(p.stem().string());
         item.size = it->file_size(e2);
@@ -137,8 +164,9 @@ void Places::load(const std::string& file) {
         std::istringstream row(line);
         std::string key, pos, len, when, extra;
         if (!std::getline(row, key, '\t') || !std::getline(row, pos, '\t') || !std::getline(row, len, '\t') ||
-            !std::getline(row, when, '\t'))
+            !std::getline(row, when, '\t')) {
             continue;
+        }
         std::getline(row, extra);
         Place p;
         p.position = std::atof(pos.c_str());
@@ -150,13 +178,18 @@ void Places::load(const std::string& file) {
 }
 
 void Places::save() const {
-    if (file_.empty()) return;
+    if (file_.empty()) {
+        return;
+    }
     const std::string tmp = file_ + ".tmp";
     {
         std::ofstream out(tmp);
-        for (const auto& [key, p] : places_)
+        for (const auto& [key, p] : places_) {
             out << key << '\t' << p.position << '\t' << p.length << '\t' << p.when << '\t' << p.extra << '\n';
-        if (!out) return;
+        }
+        if (!out) {
+            return;
+        }
     }
     std::error_code ec;
     fs::rename(tmp, file_, ec);
@@ -169,23 +202,32 @@ Place Places::get(const std::string& key) const {
 
 void Places::set(const std::string& key, const Place& p) {
     Place q = p;
-    if (!q.when) q.when = int64_t(std::time(nullptr));
+    if (!q.when) {
+        q.when = int64_t(std::time(nullptr));
+    }
     places_[key] = q;
 }
 
 std::vector<std::string> Places::recent(size_t max) const {
     std::vector<std::pair<int64_t, std::string>> all;
-    for (const auto& [key, p] : places_)
-        if (p.started() && !p.finished()) all.push_back({p.when, key});
+    for (const auto& [key, p] : places_) {
+        if (p.started() && !p.finished()) {
+            all.push_back({p.when, key});
+        }
+    }
     std::sort(all.rbegin(), all.rend());
     std::vector<std::string> out;
-    for (size_t i = 0; i < all.size() && i < max; ++i) out.push_back(all[i].second);
+    for (size_t i = 0; i < all.size() && i < max; ++i) {
+        out.push_back(all[i].second);
+    }
     return out;
 }
 
 // ---- Posters
 
-Posters::~Posters() { stop(); }
+Posters::~Posters() {
+    stop();
+}
 
 void Posters::start(const std::string& cache_dir) {
     stop();
@@ -202,20 +244,23 @@ void Posters::stop() {
         std::lock_guard<std::mutex> lock(mutex_);
         wake_.notify_all();
     }
-    if (thread_.joinable()) thread_.join();
+    if (thread_.joinable()) {
+        thread_.join();
+    }
 }
 
 void Posters::want(const Item& item) {
     std::lock_guard<std::mutex> lock(mutex_);
     if (asked_.count(item.key)) {
         // Asked before and still waiting: move it to the front, the eye is there now.
-        for (auto it = queue_.begin(); it != queue_.end(); ++it)
+        for (auto it = queue_.begin(); it != queue_.end(); ++it) {
             if (it->key == item.key) {
                 Item copy = *it;
                 queue_.erase(it);
                 queue_.push_front(copy);
                 break;
             }
+        }
         return;
     }
     asked_[item.key] = true;
@@ -239,16 +284,22 @@ std::string poster_path(const std::string& dir, const Item& item) {
            (item.kind == Kind::Book ? "-c2" : "") + ".px";
 }
 
-static std::string poster_file(const std::string& dir, const Item& item) { return poster_path(dir, item); }
+static std::string poster_file(const std::string& dir, const Item& item) {
+    return poster_path(dir, item);
+}
 
 bool Posters::cached(const Item& item, Poster& out) const {
     std::ifstream f(poster_file(dir_, item), std::ios::binary);
-    if (!f) return false;
+    if (!f) {
+        return false;
+    }
     int32_t head[2] = {};
     double length = 0;
     f.read(reinterpret_cast<char*>(head), sizeof head);
     f.read(reinterpret_cast<char*>(&length), sizeof length);
-    if (!f || head[0] <= 0 || head[1] <= 0 || head[0] > 2048 || head[1] > 2048) return false;
+    if (!f || head[0] <= 0 || head[1] <= 0 || head[0] > 2048 || head[1] > 2048) {
+        return false;
+    }
     out.w = head[0];
     out.h = head[1];
     out.length = length;
@@ -263,7 +314,9 @@ void Posters::run() {
         {
             std::unique_lock<std::mutex> lock(mutex_);
             wake_.wait(lock, [&] { return stop_ || !queue_.empty(); });
-            if (stop_) return;
+            if (stop_) {
+                return;
+            }
             item = queue_.front();
             queue_.pop_front();
         }
@@ -276,23 +329,30 @@ void Posters::run() {
 
 bool Posters::make(const Item& item, Poster& p) {
     {
-        if (cached(item, p)) return true;
+        if (cached(item, p)) {
+            return true;
+        }
         std::string error, title;
         Item source = item;
         if (item.kind == Kind::Folder) { // a folder shows its first film or book
             bool books = false;
-            for (const auto& in : list_folder(item.path, true))
+            for (const auto& in : list_folder(item.path, true)) {
                 if (in.kind == Kind::Book) {
                     source = in, books = true;
                     break;
                 }
-            if (!books)
-                for (const auto& in : list_folder(item.path, false))
+            }
+            if (!books) {
+                for (const auto& in : list_folder(item.path, false)) {
                     if (in.kind == Kind::Video) {
                         source = in;
                         break;
                     }
-            if (source.kind == Kind::Folder) p.failed = true;
+                }
+            }
+            if (source.kind == Kind::Folder) {
+                p.failed = true;
+            }
         }
         if (!p.failed) {
             if (source.kind == Kind::Video) {
@@ -305,7 +365,9 @@ bool Posters::make(const Item& item, Poster& p) {
                 p.length = pages;
             }
         }
-        if (item.kind == Kind::Folder) p.length = 0;
+        if (item.kind == Kind::Folder) {
+            p.length = 0;
+        }
         if (!p.failed) {
             const std::string file = poster_file(dir_, item), tmp = file + ".tmp";
             std::ofstream f(tmp, std::ios::binary);
@@ -315,7 +377,9 @@ bool Posters::make(const Item& item, Poster& p) {
             f.write(reinterpret_cast<const char*>(p.px.data()), std::streamsize(p.px.size() * 4));
             f.close();
             std::error_code ec;
-            if (f) fs::rename(tmp, file, ec);
+            if (f) {
+                fs::rename(tmp, file, ec);
+            }
         } else {
             std::fprintf(stderr, "rgds-media: no picture for %s: %s\n", item.path.c_str(), error.c_str());
         }
@@ -333,7 +397,9 @@ bool write_bmp(const std::string& file, const uint32_t* px, int w, int h) {
     const uint32_t data = uint32_t(stride) * uint32_t(h), size = 54 + data;
     std::vector<unsigned char> out(size, 0);
     auto put32 = [&](size_t at, uint32_t v) {
-        for (int i = 0; i < 4; ++i) out[at + size_t(i)] = static_cast<unsigned char>(v >> (8 * i));
+        for (int i = 0; i < 4; ++i) {
+            out[at + size_t(i)] = static_cast<unsigned char>(v >> (8 * i));
+        }
     };
     out[0] = 'B', out[1] = 'M';
     put32(2, size);
@@ -356,7 +422,9 @@ bool write_bmp(const std::string& file, const uint32_t* px, int w, int h) {
     {
         std::ofstream f(tmp, std::ios::binary);
         f.write(reinterpret_cast<const char*>(out.data()), std::streamsize(out.size()));
-        if (!f) return false;
+        if (!f) {
+            return false;
+        }
     }
     std::error_code ec;
     fs::rename(tmp, file, ec);
@@ -373,20 +441,27 @@ struct Entry {
 };
 
 void walk(const std::string& dir, bool books, const std::string& shelf, std::vector<Entry>& out, int depth) {
-    if (depth > 8) return;
+    if (depth > 8) {
+        return;
+    }
     for (const Item& it : list_folder(dir, books)) {
         Entry e;
         e.shelf = shelf;
         e.parent = dir;
         e.item = it;
         out.push_back(e);
-        if (it.kind == Kind::Folder) walk(it.path, books, shelf, out, depth + 1);
+        if (it.kind == Kind::Folder) {
+            walk(it.path, books, shelf, out, depth + 1);
+        }
     }
 }
 
 std::string clean(std::string s) {
-    for (char& c : s)
-        if (c == '\t' || c == '\n' || c == '\r') c = ' ';
+    for (char& c : s) {
+        if (c == '\t' || c == '\n' || c == '\r') {
+            c = ' ';
+        }
+    }
     return s;
 }
 
@@ -401,7 +476,9 @@ bool write_index(const std::string& file, const std::vector<Entry>& all, bool do
               << clean(e.item.name) << '\t' << e.item.key << '\t' << e.length << '\t' << e.picture << '\t' << e.blur
               << '\t' << e.item.children << '\t' << e.item.size << '\t' << e.item.ext << '\t' << e.shade << '\n';
         }
-        if (!f) return false;
+        if (!f) {
+            return false;
+        }
     }
     std::error_code ec;
     fs::rename(tmp, file, ec);
@@ -432,8 +509,12 @@ int make_index(const std::vector<std::string>& videos, const std::vector<std::st
         while (std::getline(old, line)) {
             std::vector<std::string> f;
             std::istringstream row(line);
-            for (std::string cell; std::getline(row, cell, '\t');) f.push_back(cell);
-            if (f.size() >= 13 && !f[7].empty()) shades[f[7]] = std::atoi(f[12].c_str());
+            for (std::string cell; std::getline(row, cell, '\t');) {
+                f.push_back(cell);
+            }
+            if (f.size() >= 13 && !f[7].empty()) {
+                shades[f[7]] = std::atoi(f[12].c_str());
+            }
         }
     }
     // What is already made goes into the first index at once: the launcher shows the shelves straight away.
@@ -450,10 +531,14 @@ int make_index(const std::vector<std::string>& videos, const std::vector<std::st
         double length = 0;
         px.read(reinterpret_cast<char*>(head), sizeof head);
         px.read(reinterpret_cast<char*>(&length), sizeof length);
-        if (px && head[0] > 0) e.length = e.item.kind == Kind::Folder ? 0 : length;
+        if (px && head[0] > 0) {
+            e.length = e.item.kind == Kind::Folder ? 0 : length;
+        }
         if (fs::exists(picture, ec) && fs::exists(blur, ec)) {
             e.picture = picture, e.blur = blur;
-            if (shades.count(picture)) e.shade = shades[picture];
+            if (shades.count(picture)) {
+                e.shade = shades[picture];
+            }
         }
     }
     write_index(index, all, false);
@@ -461,18 +546,28 @@ int make_index(const std::vector<std::string>& videos, const std::vector<std::st
     Places places;
     places.load(state_dir + "/places.tsv");
     std::vector<size_t> order;
-    for (size_t i = 0; i < all.size(); ++i)
-        if (places.get(all[i].item.key).started()) order.push_back(i);
-    for (size_t i = 0; i < all.size(); ++i)
-        if (!places.get(all[i].item.key).started()) order.push_back(i);
+    for (size_t i = 0; i < all.size(); ++i) {
+        if (places.get(all[i].item.key).started()) {
+            order.push_back(i);
+        }
+    }
+    for (size_t i = 0; i < all.size(); ++i) {
+        if (!places.get(all[i].item.key).started()) {
+            order.push_back(i);
+        }
+    }
     Posters maker;
     maker.set_folder(dir);
     auto written = std::chrono::steady_clock::now();
     for (size_t i : order) {
         Entry& e = all[i];
-        if (!e.picture.empty()) continue;
+        if (!e.picture.empty()) {
+            continue;
+        }
         Poster p;
-        if (!maker.make(e.item, p) || p.px.empty()) continue;
+        if (!maker.make(e.item, p) || p.px.empty()) {
+            continue;
+        }
         std::string picture, blur;
         names(e, picture, blur);
         // The blur of the picture behind the hero: 24 px wide, scaled up smooth by the launcher.
@@ -481,12 +576,16 @@ int make_index(const std::vector<std::string>& videos, const std::vector<std::st
         resample(p.px.data(), p.w, p.h, small.data(), bw, bh);
         // A pale picture needs a deeper shade: the ground ends near 55 of 255 whatever it was.
         double sum = 0;
-        for (uint32_t q : small) sum += (q & 255) * .3 + ((q >> 8) & 255) * .59 + ((q >> 16) & 255) * .11;
+        for (uint32_t q : small) {
+            sum += (q & 255) * .3 + ((q >> 8) & 255) * .59 + ((q >> 16) & 255) * .11;
+        }
         const double lum = sum / double(std::max<size_t>(1, small.size()));
         e.shade = std::clamp(int(255 * (1 - 55.0 / std::max(55.0, lum))), 110, 225);
         if (write_bmp(picture, p.px.data(), p.w, p.h) && write_bmp(blur, small.data(), bw, bh)) {
             e.picture = picture, e.blur = blur;
-            if (e.item.kind != Kind::Folder) e.length = p.length;
+            if (e.item.kind != Kind::Folder) {
+                e.length = p.length;
+            }
         }
         const auto now = std::chrono::steady_clock::now();
         if (now - written > std::chrono::milliseconds(350)) {

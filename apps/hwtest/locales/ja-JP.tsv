@@ -1,0 +1,189 @@
+# UTF-8 source	translation. One entry per line.
+{0} of {1}	{0}/{1}
+Every button works	すべてのボタンが動作します
+Only the handheld's own pad reports {0}	{0} は本体のコントローラーでしか検出できません
+Every square responds	すべてのマスが反応します
+Record something first	先に録音してください
+No sound output: {0}	音声出力がありません: {0}
+SDL cannot record here: {0}	ここでは SDL で録音できません: {0}
+no microphone	マイクがありません
+Recording	録音中
+Could not save the report	レポートを保存できませんでした
+Report saved	レポートを保存しました
+Starting over	最初からやり直します
+All buttons work	全ボタン正常
+No stick on	この機器には
+this computer	スティックがありません
+go round	一周回す
+keyboard	キーボード
+Presses show here	押したボタンがここに表示されます
+first	最初
+Press every button on the list below	下のリストのボタンをすべて押してください
+Pages	ページ
+Every button is listened to: tap a tab to leave	すべてのボタンを検出中: 移動するにはタブをタップ
+Stick round	スティック一周
+L3 click	L3 押し込み
+handheld only	本体のみ
+The system's keys (not waited for)	システムのキー (待機しません)
+seen	検出
+Home closes this app, power sleeps, volume changes the level.	ホームでアプリを閉じ、電源でスリープ、音量でレベルを変えます。
+{0} of {1} squares	{0}/{1} マス
+{0} covered	{0} 達成
+{0} reports/s	{0} 回/秒
+jitter {0} px	ぶれ {0} px
+hold still for jitter	静止させるとぶれを測定
+{0} / {1} fingers	指 {0} / {1} 本
+Draw on the lower screen	下画面に描いてください
+Square test	マステスト
+Paint every square	すべてのマスを塗ってください
+Slide a finger over the whole screen	画面全体を指でなぞってください
+Draw here with one finger or more	ここに 1 本以上の指で描いてください
+Squares	マス
+Side by side: the two bars should stay in line	左右に並べて: 2 本のバーが揃っていれば正常です
+Over the hinge: no jump or pause in the gap	ヒンジをまたいで: 隙間で跳びや止まりがなければ正常です
+X: other sweep   A, B or a tap: stop	X: 別の動き   A・B・タップ: 停止
+{0} on the lower screen	下画面に {0}
+Look for pixels that stay dark or lit, and for bands in the ramps.	暗いまま・点いたままの画素や、グラデーションの縞を確認してください。
+Screen	画面
+Sync	同期
+Sync test	同期テスト
+across the hinge	ヒンジをまたいで
+Show on	表示先
+Sweep	スイープ
+Your recording	あなたの録音
+1 kHz tone	1 kHz の音
+Play a tone below	下で音を鳴らしてください
+Each side alone, then a sweep	左右それぞれ、次にスイープ
+Microphone	マイク
+silence	無音
+loudest {0} dB	最大 {0} dB
+off	オフ
+Speak or blow while it listens	聞き取り中に話すか息を吹きかけてください
+Recording...	録音中…
+No recording yet	まだ録音がありません
+Play	再生
+Recording: speak now	録音中: 話してください
+Listening: speak, clap or blow	聞き取り中: 話す・手をたたく・息を吹く
+Playing: listen to each side	再生中: 左右それぞれを聞いてください
+Nothing is opened until you play or listen	再生か聞き取りをするまで何も開きません
+Sound is free again	サウンドは再び解放されました
+{0}% strength	強さ {0}%
+Tap a pattern below to feel it	下のパターンをタップすると振動します
+Rumble {0}%	振動 {0}%
+Felt through the motor at this strength, apart from the Menu haptics setting	この強さでモーターから伝わります (メニューの触覚設定とは別です)
+No motor on this computer: the pattern is drawn, not felt	このコンピューターにはモーターがありません: パターンは表示のみです
+Held rumble, as games use it	持続振動 (ゲームと同じ)
+Not on this computer	このコンピューターにはありません
+No power supplies under {0}	{0} に電源がありません
+No battery among the power supplies	電源の中にバッテリーがありません
+Not reported	報告なし
+Chart above	上のグラフ
+Power supplies	電源
+connected	接続
+not connected	未接続
+Lid	ふた
+{0} problem	問題 {0} 件
+{0} problems	問題 {0} 件
+{0} of {1} work	{0}/{1} 正常
+Change	変更
+Save report	レポートを保存
+saved	保存済み
+Buttons	ボタン
+Screens	画面
+Sound	サウンド
+Rumble	振動
+Report	レポート
+Buttons & stick	ボタンとスティック
+Sound & microphone	サウンドとマイク
+Battery & lid	バッテリーとふた
+Black	黒
+Grey 50%	グレー 50%
+Grey steps	グレー階調
+Smooth ramp	なめらかなグラデーション
+Colour ramps	カラーグラデーション
+Checker 1 pixel	市松 1 ピクセル
+Checker 16	市松 16
+Top	上
+Bottom	下
+Record 3 s	3 秒録音
+Play back	再生
+Listen	聞く
+then play back	その後再生
+louder	大きめ
+live meter	ライブメーター
+Not checked	未確認
+Works	正常
+Problem	問題あり
+Up	上
+Down	下
+Stick	スティック
+Position	位置
+Reach	可動域
+Roundness error	真円誤差
+Rests off centre	中心ずれ
+Buttons from	ボタン入力元
+Power button	電源ボタン
+Volume +	音量 +
+Volume -	音量 -
+Current	電流
+Power	電力
+Temperature	温度
+Charge	残量
+Handled by the system	システムが管理
+Closing it puts the handheld to sleep	閉じると本体がスリープします
+Not readable	読み取れません
+Closed	閉
+Open	開
+Unfavourite	お気に入り解除
+Mains	AC 電源
+Wireless	ワイヤレス
+Discharging	放電中
+Not charging	充電していません
+Full	満充電
+Unknown	不明
+{0} of {1} ticked	{0}/{1} チェック済み
+stick reach {0}	スティック可動域 {0}
+{0} of {1} patterns shown	{0}/{1} パターン表示済み
+left	左
+right	右
+sweep	スイープ
+Nothing played yet	まだ何も再生していません
+Played {0}	再生済み: {0}
+Not listened to yet	まだ聞き取っていません
+Loudest {0} dB	最大 {0} dB
+heard sound	音を検出
+nearly silent	ほぼ無音
+{0} played	{0} 回再生
+No microphone	マイクがありません
+Battery found, no charge reading	バッテリーあり、残量は読めません
+Closing it puts the handheld to sleep; the system handles it	閉じると本体はスリープします（システムが処理します）
+Draw on either screen	どちらの画面にも描けます
+Every square on the top screen responds	上画面のすべてのマスが反応します
+Headphones plugged in: the sound goes to them	ヘッドホン接続中：音はヘッドホンから出ます
+Headphones: not plugged in	ヘッドホン：未接続
+Headphones: the jack cannot be read	ヘッドホン：端子を読み取れません
+Hear nothing? Turn the volume up with Volume +.	聞こえない？ 音量 + で音量を上げてください。
+Listening stopped after 30 s	30 秒で聞き取りを止めました
+Lower screen done	下画面は完了
+No jack switch found	端子のスイッチが見つかりません
+Not tested here	ここではテストしません
+Not tried yet	まだ試していません
+Now the lower screen	次は下画面
+Now the top screen	次は上画面
+Open the Battery page	バッテリーのページを開いてください
+Paint every square here too	ここでもすべてのマスを塗ってください
+Plug headphones in once	ヘッドホンを一度つないでください
+Plugged in and out	抜き差しを確認
+Press again	もう一度押してください
+R3 click	R3 押し込み
+Right stick round	右スティック一周
+Saved to {0}	{0} に保存しました
+Seen plugged in, not out yet	接続は確認、まだ抜いていません
+This screen is a touchscreen as well	この画面もタッチスクリーンです
+Top screen done	上画面は完了
+Top screen: {0} covered	上画面：{0} 塗った範囲
+both	両方
+clears every result	すべての結果を消去します
+right stick reach {0}	右スティック可動域 {0}
+top {0} of {1}	上 {0}/{1}
+{0}% charged	{0}% 充電

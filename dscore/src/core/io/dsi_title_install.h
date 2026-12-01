@@ -22,6 +22,7 @@ struct DsiWareUsage {
   std::string code;
   u64 bytes = 0;
 }; // id "4b533345", code "KS3E"
+
 std::vector<DsiWareUsage> dsiware_usage(const FatVolume& vol);
 
 // Takes a DSiWare title out of the session (title directory + ticket); dump untouched, so it's
@@ -70,7 +71,11 @@ bool zip_holds_cia(const std::string& path);
 bool nand_title_content_id(NandImage& nand, const u8* bios7i, u32 title_lo, u32& content_id);
 
 struct TitleInstall {
-  enum class Result { Installed, AlreadyInstalled, Failed } result = Result::Failed;
+  enum class Result {
+    Installed,
+    AlreadyInstalled,
+    Failed
+  } result = Result::Failed;
   u32 title_lo = 0;                // e.g. 0x4B443945 ("KD9E")
   std::string message;             // why it failed, or what was done
   std::vector<std::string> hidden; // dump titles hidden this session to fit the quota, by game code

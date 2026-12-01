@@ -30,7 +30,9 @@ Cart make_cart(NDS& nds, const char code[4]) {
 // One chip-select period: every byte clocked, then the release.
 std::vector<u8> tx(Cart& c, std::initializer_list<u8> bytes) {
   std::vector<u8> out;
-  for (u8 b : bytes) out.push_back(c.spi_transfer(b));
+  for (u8 b : bytes) {
+    out.push_back(c.spi_transfer(b));
+  }
   c.spi_release();
   return out;
 }
@@ -233,11 +235,14 @@ std::unique_ptr<Cart> make_nand(NDS& nds) {
   std::memcpy(rom.data() + 0x0C, "UORE", 4); // WarioWare D.I.Y.: listed with the 16 MB size
   const u16 start = 0x40;                    // the save at 8 MB (in 128 KB units)
   std::memcpy(rom.data() + 0x96, &start, 2);
-  for (u32 i = 0x100000; i < 0x100100; ++i) rom[i] = static_cast<u8>(i);
+  for (u32 i = 0x100000; i < 0x100100; ++i) {
+    rom[i] = static_cast<u8>(i);
+  }
   auto c = std::make_unique<Cart>(nds, std::move(rom));
   c->setup_direct_boot();
   return c;
 }
+
 void cmd(Cart& c, u8 op, u32 addr = 0) {
   const u8 b[8] = {op,
                    static_cast<u8>(addr >> 24),
@@ -249,15 +254,19 @@ void cmd(Cart& c, u8 op, u32 addr = 0) {
                    0};
   c.command_start(b);
 }
+
 u32 status(Cart& c) {
   cmd(c, 0xD6);
   return c.command_receive() & 0xFF;
 }
+
 void write_page(Cart& c, u32 addr, u8 fill) {
   cmd(c, 0x85);
   for (int rep = 0; rep < 4; ++rep) { // as the games do: four commands, 0x200 bytes each
     cmd(c, 0x81, addr);
-    for (int i = 0; i < 0x80; ++i) c.command_transmit(0x01010101u * static_cast<u8>(fill + rep));
+    for (int i = 0; i < 0x80; ++i) {
+      c.command_transmit(0x01010101u * static_cast<u8>(fill + rep));
+    }
   }
   cmd(c, 0x82);
 }
@@ -329,7 +338,9 @@ void test_nand() {
     state::Reader r(w.data().data(), w.data().size());
     d.sync_state(r);
     CHECK(r.ok() && d.sram()[0x3000] == 0x40);
-    for (int i = 1; i < 0x200; ++i) d.command_transmit(0);
+    for (int i = 1; i < 0x200; ++i) {
+      d.command_transmit(0);
+    }
     cmd(d, 0x82);
     CHECK(d.sram()[0x5000] == 0x0D && d.sram()[0x5003] == 0xCA && d.sram()[0x5004] == 0x00);
     std::vector<u8> file(size, 0x00);
@@ -354,8 +365,12 @@ void test_nand() {
     Cart& c = *nds.cart;
     auto command = [&](std::initializer_list<u8> bytes, u32 romctrl) {
       u32 a = 0x040001A8;
-      for (u8 b : bytes) nds.io.write(Cpu::ARM9, a++, 8, b);
-      for (; a < 0x040001B0; ++a) nds.io.write(Cpu::ARM9, a, 8, 0);
+      for (u8 b : bytes) {
+        nds.io.write(Cpu::ARM9, a++, 8, b);
+      }
+      for (; a < 0x040001B0; ++a) {
+        nds.io.write(Cpu::ARM9, a, 8, 0);
+      }
       nds.io.write(Cpu::ARM9, 0x040001A4, 32, romctrl);
     };
     nds.io.write(Cpu::ARM9, 0x040001A0, 16, 0x8000);
@@ -367,8 +382,9 @@ void test_nand() {
     CHECK(nds.io.read(Cpu::ARM9, 0x040001A4, 32) & 0x00800000); // DRQ: the first word is wanted
     for (int i = 0; i < 0x80; ++i) {
       CHECK(nds.io.read(Cpu::ARM9, 0x040001A4, 32) & 0x80000000);
-      if (i & 1) nds.io.write(Cpu::ARM9, 0x04100010, 32, 0xA5A5A5A5);
-      else {
+      if (i & 1) {
+        nds.io.write(Cpu::ARM9, 0x04100010, 32, 0xA5A5A5A5);
+      } else {
         nds.io.write(Cpu::ARM9, 0x04100010, 16, 0xA5A5);
         nds.io.write(Cpu::ARM9, 0x04100012, 16, 0xA5A5);
       }
@@ -394,7 +410,9 @@ void test_dsi_card() {
     std::memcpy(rom.data() + 0x92, &start, 2);
     const u32 region = cut_dump ? 0 : 2;
     std::memcpy(rom.data() + 0x1B0, &region, 4);
-    for (u32 a : {0x8000u, 0x80000u, base, base + 0x2FFCu, base + 0x3000u}) std::memcpy(rom.data() + a, &a, 4);
+    for (u32 a : {0x8000u, 0x80000u, base, base + 0x2FFCu, base + 0x3000u}) {
+      std::memcpy(rom.data() + a, &a, 4);
+    }
     return std::make_unique<Cart>(nds, std::move(rom));
   };
   auto read = [](Cart& c, u32 addr) {

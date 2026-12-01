@@ -6,15 +6,19 @@ An app is a folder in the apps folder (/data/apps on RG DS OS) with an app.ini b
     /data/apps/hello/hello.sh     started with bash (any other exec is run as it is)
     /data/apps/hello/icon.png     its library cover (or cover.png, screenshot.png)
 
-The launcher lists apps on the Ports shelf and starts them as it starts a port (runtime/port_runner.py): one cgroup
-for the whole process tree, the top panel's DRM lease on RG DS OS, the bottom screen's info page, and the same Home
-menu, game switcher and quit. A zip dropped into the apps folder is installed at the next start (install_pending).
+The launcher lists apps on their own Apps shelf and starts them as it starts a port (runtime/port_runner.py): one
+cgroup for the whole process tree, the top panel's DRM lease on RG DS OS, the bottom screen's info page, and the same
+Home menu, game switcher and quit. A zip dropped into the apps folder is installed at the next start (install_pending).
+Apps that come with the system (app.ini included=1) are zips in the release's apps-included/ folder, installed at
+the start when they are missing or older (install_included); one the owner removed stays removed.
 What an app writes belongs in $RGDS_APP_DATA (also $HOME), which an update of the app keeps.
 
     python3 runtime/apps.py check FOLDER      what a porter must fix before shipping (exit 1 when anything)
     python3 runtime/apps.py install ZIP       unpack ZIP into the apps folder, replacing an older copy
     python3 runtime/apps.py list              the installed apps, as JSON
-    python3 runtime/apps.py artwork --data D  install zips waiting in the folder, then make missing covers
+    python3 runtime/apps.py artwork --data D  install the system's included apps and zips waiting in the folder,
+                                              then make missing covers
+    python3 runtime/apps.py remove ID         remove an installed app (--forget-data also removes what it wrote)
 """
 import argparse
 import json
@@ -27,20 +31,27 @@ import sys
 import zipfile
 
 sys.dont_write_bytecode = True
-from fields import read_fields
+from age_rating import minimum_age
+from fields import read_fields, write_fields
 
 MANIFEST = 'app.ini'
 SCHEMA = 1
 # Every key app.ini may have; anything else is reported by check() so a typo does not pass silently.
 KEYS = (
     'schema', 'name', 'exec', 'args', 'icon', 'cover', 'author', 'version', 'description', 'url', 'arch', 'gl',
-    'min_core'
+    'min_core', 'rating', 'category', 'screens', 'network', 'included'
 )
 ARCHES = ('aarch64', 'armhf')
 GLS = ('', 'gles', 'gl4es')
+CATEGORIES = ('tools', 'create', 'play', 'watch-listen', 'connect', 'look')
+SCREENS = ('top', 'both')
 ID = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$')
 COVERS = ('cover.png', 'cover.jpg', 'icon.png', 'screenshot.png', 'screenshot.jpg')
 ZIP_LIMIT = 2 << 30  # unpacked size: a card's free space is checked as well
+# Apps that come with the system: their zips in the release (tools/own_os_build.py stages them), and the ids of the
+# ones the owner removed, so the next start does not bring them back.
+INCLUDED = 'apps-included'
+REMOVED_INCLUDED = '.removed-included'
 
 
 def default_root():
@@ -127,6 +138,17 @@ def review(folder, app=None):
     for key in ('icon', 'cover'):
         if fields.get(key) and (_inside(folder, fields[key]) is None or not _inside(folder, fields[key]).is_file()):
             advice.append('%s=%s is not in the folder.' % (key, fields[key]))
+    rating = fields.get('rating', '')
+    if rating and minimum_age(rating) is None:
+        advice.append('rating=%s is not a rating this RG DS Core knows, such as PEGI 12 or ESRB E.' % rating)
+    if fields.get('category', '') and fields['category'] not in CATEGORIES:
+        advice.append('category= should be one of %s.' % ', '.join(CATEGORIES))
+    if fields.get('screens', '') and fields['screens'] not in SCREENS:
+        advice.append('screens= should be top or both.')
+    if fields.get('network', '') not in ('', '0', '1'):
+        advice.append('network= should be 0 or 1.')
+    if fields.get('included', '') not in ('', '0', '1'):
+        advice.append('included= should be 0 or 1.')
     wanted = fields.get('min_core', '')
     if wanted and app is not None and _version(core_version(app)) and _version(core_version(app)) < _version(wanted):
         problems.append('Needs RG DS Core %s or later; this is %s.' % (wanted, core_version(app)))
@@ -212,16 +234,20 @@ def install(zip_path, apps_root=None, app=None):
             if old.exists(): shutil.rmtree(old, ignore_errors=True)
         finally:
             if staging.exists(): shutil.rmtree(staging, ignore_errors=True)
+    # Installed again (from the Store, or a zip the owner copied in): an included app is the system's to keep again.
+    _mark_removed(apps_root, name, False)
     return name
 
 
 def recover(apps_root=None):
     """Finish what an install cut short (power lost between its two renames): an app whose folder is missing gets
-    its previous copy back from .old-<id>-<pid>; other leftovers are removed. Returns the ids put back."""
+    its previous copy back from .old-<id>-<pid>; other leftovers (a cut-short remove's .removing-<id> too) are
+    removed. Returns the ids put back."""
     apps_root = Path(apps_root) if apps_root else root()
     if not apps_root.is_dir(): return []
     restored = []
-    for leftover in sorted(apps_root.glob('.old-*')) + sorted(apps_root.glob('.install-*')):
+    leftovers = sorted(apps_root.glob('.old-*')) + sorted(apps_root.glob('.install-*'))
+    for leftover in leftovers + sorted(apps_root.glob('.removing-*')):
         name = re.sub(r'-\d+$', '', leftover.name.split('-', 1)[1]) if '-' in leftover.name else ''
         final = apps_root / name
         try:
@@ -257,15 +283,93 @@ def install_pending(apps_root=None, app=None):
     return done
 
 
+def removed_included(apps_root=None):
+    """The ids of included apps the owner removed (one a line in <apps root>/.removed-included)."""
+    apps_root = Path(apps_root) if apps_root else root()
+    try:
+        return {line.strip() for line in (apps_root / REMOVED_INCLUDED).read_text().splitlines() if line.strip()}
+    except OSError:
+        return set()
+
+
+def _mark_removed(apps_root, app_id, removed):
+    """Adds app_id to .removed-included (removed True) or takes it out; the file goes when it is empty."""
+    marks = removed_included(apps_root)
+    if (app_id in marks) == removed: return
+    marks = marks | {app_id} if removed else marks - {app_id}
+    path = Path(apps_root) / REMOVED_INCLUDED
+    if not marks:
+        path.unlink(missing_ok=True)
+        return
+    temporary = path.with_name(path.name + '.tmp')
+    temporary.write_text(''.join(item + '\n' for item in sorted(marks)))
+    temporary.replace(path)
+
+
+def _bundled_manifest(archive_path):
+    """(id, app.ini fields) of a zip without unpacking it."""
+    with zipfile.ZipFile(archive_path) as archive:
+        top, members = _members(archive)
+        name = top or Path(archive_path).stem
+        member = next(info for info, path in members if path == PurePosixPath(MANIFEST))
+        text = archive.read(member).decode('utf-8', 'replace')
+    fields = {}
+    for line in text.splitlines():
+        if '=' in line and not line.lstrip().startswith('#'):
+            key, value = line.split('=', 1)
+            fields[key.strip().lstrip('\ufeff').strip()] = value.strip()
+    return name, fields
+
+
+def install_included(app, apps_root=None):
+    """The apps that come with the system: each zip in <app>/apps-included/ is installed when its app is missing, or
+    when the zip's version is newer than the installed one. An app the owner removed (.removed-included) is never
+    brought back; installing it again from the Store clears that. Returns the ids installed."""
+    folder = Path(app) / INCLUDED
+    apps_root = Path(apps_root) if apps_root else root()
+    if not folder.is_dir(): return []
+    apps_root.mkdir(parents=True, exist_ok=True)
+    recover(apps_root)
+    removed, done = removed_included(apps_root), []
+    for archive in sorted(folder.glob('*.zip')):
+        if archive.name.startswith('._'): continue
+        try:
+            name, fields = _bundled_manifest(archive)
+            if name in removed: continue
+            here = manifest(apps_root / name)
+            if here and _version(here.get('version', '')) >= _version(fields.get('version', '')): continue
+            done.append(install(archive, apps_root, app))
+        except (OSError, ValueError, StopIteration, zipfile.BadZipFile) as error:
+            print('Apps: included %s: %s' % (archive.name, error), file=sys.stderr, flush=True)
+    return done
+
+
+def _write_rating(item, rating):
+    """app.ini's rating into library/<key>/info.ini, which the launcher's Kid profiles filter by; nothing else there
+    changes."""
+    info = read_fields(item / 'info.ini')
+    if not rating or info.get('rating') == rating: return False
+    info['rating'] = rating
+    item.mkdir(parents=True, exist_ok=True)
+    write_fields(item / 'info.ini', info)
+    return True
+
+
 def artwork(data, apps_root=None):
-    """Each app's own picture as its library cover (library/<key>/box.bmp), where it has none yet."""
+    """Each app's own picture as its library cover (library/<key>/box.bmp), where it has none yet, and its
+    rating= in library/<key>/info.ini."""
     from library import game_key
     from portmaster import icon_bmp
     made = 0
     for fields in installed(apps_root):
         folder = (Path(apps_root) if apps_root else root()) / fields['id']
         script = (folder / MANIFEST).resolve()
-        target = Path(data) / 'library' / game_key(script) / 'box.bmp'
+        item = Path(data) / 'library' / game_key(script)
+        try:
+            _write_rating(item, fields.get('rating', ''))
+        except OSError as error:
+            print('Apps: rating for %s: %s' % (fields['id'], error), file=sys.stderr)
+        target = item / 'box.bmp'
         named = [(_inside(folder, fields[key]), key == 'icon') for key in ('cover', 'icon') if fields.get(key)]
         found = [(folder / n, n == 'icon.png') for n in COVERS]
         source, icon = next(((p, i) for p, i in named + found if p is not None and p.is_file()), (None, False))
@@ -279,6 +383,27 @@ def artwork(data, apps_root=None):
         except Exception as error:  # a picture the decoder refuses keeps the plain cartridge
             print('Apps: cover for %s: %s' % (fields['id'], error), file=sys.stderr)
     return made
+
+
+def remove(app_id, apps_root=None, data=None, keep_data=True):
+    """Remove an installed app. Its folder is first renamed to .removing-<id>, so a power cut never leaves half an
+    app listed (recover() finishes it). With keep_data False its data folder and library entry go too."""
+    if not ID.match(app_id or ''): raise ValueError('"%s" is not an app id.' % app_id)
+    apps_root = Path(apps_root) if apps_root else root()
+    folder = apps_root / app_id
+    if not (folder / MANIFEST).is_file(): raise ValueError('There is no app %s.' % app_id)
+    from library import game_key
+    key = game_key((folder / MANIFEST).resolve())
+    # An app that comes with the system stays removed: the next start's install_included passes it over.
+    if manifest(folder).get('included') == '1': _mark_removed(apps_root, app_id, True)
+    doomed = apps_root / ('.removing-' + app_id)
+    if doomed.exists(): shutil.rmtree(doomed)
+    folder.rename(doomed)
+    shutil.rmtree(doomed)  # exFAT keeps no permissions that could stop a plain rmtree
+    if not keep_data and data is not None:
+        for leftover in (data_folder(data, app_id), Path(data) / 'library' / key):
+            if leftover.is_dir(): shutil.rmtree(leftover)
+    return app_id
 
 
 # Starting -----------------------------------------------------------------------------------------------------------
@@ -320,8 +445,12 @@ def launch_plan(app, data, rom, env, prepare=True):
         SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS='1',
         PYTHONDONTWRITEBYTECODE='1'
     )
+    # The launcher's userdata, for the app kit to read ui.ini (light or dark, language).
+    env['RGDS_DATA'] = str(data)
+    env['RGDS_SCREENS'] = 'both' if fields.get('screens') == 'both' and rgds_os() else 'top'
     if rgds_os():
-        # The top panel's DRM lease (port_runner.PortMenu.port_leases) is the only display the app's SDL sees.
+        # The DRM lease (port_runner.PortMenu.port_leases) is the only display the app's SDL sees: the top panel, or
+        # both panels for screens=both (then RGDS_APP_TOP_DISPLAY and RGDS_APP_BOTTOM_DISPLAY name which is which).
         env['SDL_VIDEODRIVER'] = 'kmsdrm'
         for key in ('SDL_VIDEO_WAYLAND_WMCLASS', 'WAYLAND_DISPLAY', 'SDL_KMSDRM_FIRST'):
             env.pop(key, None)
@@ -348,11 +477,12 @@ def launch_plan(app, data, rom, env, prepare=True):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
-    parser.add_argument('action', choices=('check', 'install', 'list', 'artwork'))
-    parser.add_argument('path', nargs='?', type=Path)
+    parser.add_argument('action', choices=('check', 'install', 'list', 'artwork', 'remove'))
+    parser.add_argument('path', nargs='?', type=Path, help='the app folder (check), zip (install) or id (remove)')
     parser.add_argument('--app', type=Path, default=Path(__file__).resolve().parents[1])
     parser.add_argument('--data', type=Path, help="RG DS Core's userdata folder (artwork)")
     parser.add_argument('--root', type=Path, help='the apps folder (default: /data/apps on RG DS OS)')
+    parser.add_argument('--forget-data', action='store_true', help='remove: also remove what the app wrote')
     args = parser.parse_args()
     apps_root = args.root or root()
     if args.action == 'check':
@@ -364,11 +494,17 @@ def main():
         if args.path is None: parser.error('install needs the zip')
         print('Installed ' + install(args.path, apps_root, args.app))
         return 0
+    if args.action == 'remove':
+        if args.path is None: parser.error('remove needs the app id')
+        if args.forget_data and args.data is None: parser.error('--forget-data needs --data')
+        remove(str(args.path), apps_root, args.data, keep_data=not args.forget_data)
+        print('Removed %s%s' % (args.path, ', and its data' if args.forget_data else '; its data is kept'))
+        return 0
     if args.action == 'list':
         print(json.dumps(installed(apps_root), indent=1))
         return 0
     if args.data is None: parser.error('artwork needs --data')
-    done = install_pending(apps_root, args.app)
+    done = install_included(args.app, apps_root) + install_pending(apps_root, args.app)
     print('Apps: %d installed, %d covers made' % (len(done), artwork(args.data, apps_root)))
     return 0
 

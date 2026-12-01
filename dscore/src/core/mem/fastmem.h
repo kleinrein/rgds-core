@@ -46,10 +46,15 @@ public:
   // A zeroed slice, 4 KB-aligned in the object (and so PAGE_SIZE-aligned in
   // memory, which the JIT's code tracking needs). nullptr when full.
   u8* take(size_t bytes);
+
   int fd() const { return fd_; }
+
   u8* base() const { return base_; }
+
   size_t size() const { return size_; }
+
   const char* kind() const { return kind_; }
+
   bool contains(const u8* p) const { return p >= base_ && p < base_ + size_; }
 
 private:
@@ -77,24 +82,31 @@ public:
   GuestView& operator=(const GuestView&) = delete;
 
   u8* base() const { return base_; }
+
   // The table wrote the entry of 2 KB guest page `guest_page`.
   void note(u32 guest_page) {
     const u32 v = guest_page >> 1;
     // Skip VRAM (never laid, toggles hundreds of times/frame) and pages with
     // nothing laid (nothing to take away).
-    if (v >= SPAN / HOST_PAGE || (v >> 12) == 0x6 || dirty_[v] || !laid_[v].off_plus1) return;
+    if (v >= SPAN / HOST_PAGE || (v >> 12) == 0x6 || dirty_[v] || !laid_[v].off_plus1) {
+      return;
+    }
     dirty_[v] = 1;
     pending_.push_back(v);
   }
+
   bool pending() const { return !pending_.empty(); }
+
   bool flush();
   // Refused access at host `addr`, from the fault handler (async-signal-safe:
   // table reads and mmap only). True if the table allows more than laid;
   // grants the page (and a following run) and the access can be retried.
   bool fault(uintptr_t addr);
+
   bool contains(uintptr_t addr) const {
     return addr >= reinterpret_cast<uintptr_t>(base_) && addr - reinterpret_cast<uintptr_t>(base_) < RESERVE;
   }
+
   // DS_FASTMEM_VERIFY: checks nothing laid exceeds the table, and mapped
   // bytes match. Flushes first.
   bool verify(std::string* why);
@@ -102,15 +114,19 @@ public:
   struct Stats {
     u64 flushes = 0, map_calls = 0, pages_laid = 0, flush_ns = 0, grants = 0, volatile_refusals = 0;
   };
+
   const Stats& stats() const { return stats_; }
 
 private:
   GuestView(const HostArena& a, const PageTable& t) : arena_(a), table_(t) {}
+
   struct Laid {
     u32 off_plus1 = 0;
     u8 writable = 0;
+
     bool operator==(const Laid& o) const { return off_plus1 == o.off_plus1 && writable == o.writable; }
   };
+
   Laid desired(u32 v) const;
   bool lay_run(u32 v0, u32 n, const Laid& first);
   bool protect_run(u32 v0, u32 n, bool writable);

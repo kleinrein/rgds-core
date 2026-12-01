@@ -36,6 +36,7 @@ std::vector<DrmOut*> g_outs;
 std::mutex g_m;
 std::condition_variable g_cv;
 bool g_polling = false; // a thread is in poll() on the fd; the others wait on g_cv for what it reads
+
 u64 mono_ns() {
   timespec t{};
   clock_gettime(CLOCK_MONOTONIC, &t);
@@ -100,7 +101,9 @@ bool DrmOut::alloc_buf(Buf& b) {
         return true;
       },
       "drm");
-  if (b.fd < 0) return false;
+  if (b.fd < 0) {
+    return false;
+  }
   b.bytes = bytes;
   void* m = mmap(nullptr, b.bytes, PROT_READ | PROT_WRITE, MAP_SHARED, b.fd, 0);
   if (m == MAP_FAILED) {
@@ -122,14 +125,20 @@ void DrmOut::drop_buf(Buf& b) {
     gc.handle = b.handle;
     ioctl(fd_, drmu::IOCTL_GEM_CLOSE, &gc);
   }
-  if (b.px) munmap(b.px, b.bytes);
-  if (b.fd >= 0) ::close(b.fd);
+  if (b.px) {
+    munmap(b.px, b.bytes);
+  }
+  if (b.fd >= 0) {
+    ::close(b.fd);
+  }
   b = Buf{};
 }
 
 bool DrmOut::open(SDL_Window* win, int w, int h, int display_index) {
   fd_ = sdl_drm_fd(win);
-  if (fd_ < 0) return false;
+  if (fd_ < 0) {
+    return false;
+  }
   win_ = win;
   display_ = display_index;
   pw_ = w;
@@ -160,7 +169,9 @@ bool DrmOut::open(SDL_Window* win, int w, int h, int display_index) {
   for (u32 c : conns) {
     drmu::mode_get_connector gc = {};
     gc.connector_id = c;
-    if (ioctl(fd_, drmu::IOCTL_MODE_GETCONNECTOR, &gc) < 0) continue;
+    if (ioctl(fd_, drmu::IOCTL_MODE_GETCONNECTOR, &gc) < 0) {
+      continue;
+    }
     std::vector<drmu::mode_modeinfo> modes(gc.count_modes);
     std::vector<u32> cencs(gc.count_encoders);
     gc.modes_ptr = reinterpret_cast<uint64_t>(modes.data());
@@ -168,19 +179,26 @@ bool DrmOut::open(SDL_Window* win, int w, int h, int display_index) {
     gc.count_props = 0;
     gc.props_ptr = 0;
     gc.prop_values_ptr = 0;
-    if (ioctl(fd_, drmu::IOCTL_MODE_GETCONNECTOR, &gc) < 0) continue;
-    if (gc.connection != drmu::CONNECTOR_CONNECTED || gc.count_modes == 0) continue;
-    if (seen++ != display_index) continue;
+    if (ioctl(fd_, drmu::IOCTL_MODE_GETCONNECTOR, &gc) < 0) {
+      continue;
+    }
+    if (gc.connection != drmu::CONNECTOR_CONNECTED || gc.count_modes == 0) {
+      continue;
+    }
+    if (seen++ != display_index) {
+      continue;
+    }
 
     conn_ = c;
     // A page flip's framebuffer must cover the CRTC, so only a mode matching
     // the window's exact size works -- no windowed (sub-panel) use here.
-    for (const drmu::mode_modeinfo& m : modes)
+    for (const drmu::mode_modeinfo& m : modes) {
       if (m.hdisplay == pw_ && m.vdisplay == ph_) {
         mode = m;
         found = true;
         break;
       }
+    }
     if (!found) {
       std::fprintf(stderr, "drm: display %d has no %dx%d mode (panel is %ux%u); scanout needs a fullscreen window\n",
                    display_index, w, h, modes[0].hdisplay, modes[0].vdisplay);
@@ -193,25 +211,40 @@ bool DrmOut::open(SDL_Window* win, int w, int h, int display_index) {
     // may only use the second CRTC, DSI-2 only the first): SETCRTC EINVAL.
     auto taken = [](u32 id) {
       std::lock_guard<std::mutex> lk(g_m);
-      for (const DrmOut* o : g_outs)
-        if (o->crtc_ == id) return true;
+      for (const DrmOut* o : g_outs) {
+        if (o->crtc_ == id) {
+          return true;
+        }
+      }
       return false;
     };
     std::vector<u32> order; // the connector's current encoder first
-    if (gc.encoder_id) order.push_back(gc.encoder_id);
-    for (u32 e : cencs)
-      if (e != gc.encoder_id) order.push_back(e);
+    if (gc.encoder_id) {
+      order.push_back(gc.encoder_id);
+    }
+    for (u32 e : cencs) {
+      if (e != gc.encoder_id) {
+        order.push_back(e);
+      }
+    }
     for (u32 e : order) {
       drmu::mode_get_encoder ge = {};
       ge.encoder_id = e;
-      if (ioctl(fd_, drmu::IOCTL_MODE_GETENCODER, &ge) < 0) continue;
+      if (ioctl(fd_, drmu::IOCTL_MODE_GETENCODER, &ge) < 0) {
+        continue;
+      }
       if (ge.crtc_id && !taken(ge.crtc_id)) {
         crtc_ = ge.crtc_id;
         break;
       }
-      for (size_t i = 0; i < crtcs.size() && !crtc_; ++i)
-        if (((ge.possible_crtcs >> i) & 1u) && !taken(crtcs[i])) crtc_ = crtcs[i];
-      if (crtc_) break;
+      for (size_t i = 0; i < crtcs.size() && !crtc_; ++i) {
+        if (((ge.possible_crtcs >> i) & 1u) && !taken(crtcs[i])) {
+          crtc_ = crtcs[i];
+        }
+      }
+      if (crtc_) {
+        break;
+      }
     }
     break;
   }
@@ -220,8 +253,11 @@ bool DrmOut::open(SDL_Window* win, int w, int h, int display_index) {
     return false;
   }
   u32 crtc_index = 0;
-  for (size_t i = 0; i < crtcs.size(); ++i)
-    if (crtcs[i] == crtc_) crtc_index = static_cast<u32>(i);
+  for (size_t i = 0; i < crtcs.size(); ++i) {
+    if (crtcs[i] == crtc_) {
+      crtc_index = static_cast<u32>(i);
+    }
+  }
   static_assert(sizeof(mode_) >= sizeof(drmu::mode_modeinfo), "mode blob storage");
   std::memcpy(mode_, &mode, sizeof mode);
 
@@ -238,28 +274,33 @@ bool DrmOut::open(SDL_Window* win, int w, int h, int display_index) {
     h_ = ph_;
   }
 
-  for (int i = 0; i < nbufs_; ++i)
+  for (int i = 0; i < nbufs_; ++i) {
     if (!alloc_buf(bufs_[i])) {
       close();
       return false;
     }
+  }
   if (atomic_ && !atomic_modeset(true)) {
     // The plane will not take this scale (VOP2's Smart windows do not scale): the panel's size instead.
     std::fprintf(stderr, "drm: display %d: the plane refuses %dx%d onto %dx%d; panel-sized buffers\n", display_index,
                  w_, h_, pw_, ph_);
-    for (Buf& b : bufs_) drop_buf(b);
+    for (Buf& b : bufs_) {
+      drop_buf(b);
+    }
     atomic_ = false;
     sw_ = sh_ = 0;
     w_ = pw_;
     h_ = ph_;
-    for (int i = 0; i < nbufs_; ++i)
+    for (int i = 0; i < nbufs_; ++i) {
       if (!alloc_buf(bufs_[i])) {
         close();
         return false;
       }
+    }
   }
-  if (const char* m = std::getenv("DS_KMS_MARGIN_MS"); m && std::atof(m) >= 0.0)
+  if (const char* m = std::getenv("DS_KMS_MARGIN_MS"); m && std::atof(m) >= 0.0) {
     margin_ns_ = static_cast<u64>(std::atof(m) * 1e6);
+  }
 
   // A modeset, not a flip: SDL's KMSDRM only modesets on its first GL swap,
   // which never happens in scanline mode.
@@ -293,19 +334,26 @@ bool DrmOut::open(SDL_Window* win, int w, int h, int display_index) {
   }
   std::fprintf(stderr, "drm: display %d on connector %u crtc %u, %dx%d@%u%s\n", display_index, conn_, crtc_, pw_, ph_,
                mode.vrefresh, atomic_ ? " (atomic)" : "");
-  if (atomic_)
+  if (atomic_) {
     std::fprintf(stderr, "drm: display %d: plane %u scales %dx%d buffers onto the panel\n", display_index, plane_, w_,
                  h_);
+  }
   return true;
 }
 
 bool DrmOut::set_source(int w, int h) {
-  if (w < 0 || h < 0) return false;
-  if (w == sw_ && h == sh_) return fd_ < 0 || (w == 0 ? !scales() : scales());
+  if (w < 0 || h < 0) {
+    return false;
+  }
+  if (w == sw_ && h == sh_) {
+    return fd_ < 0 || (w == 0 ? !scales() : scales());
+  }
   const int prev_w = sw_, prev_h = sh_;
   sw_ = w;
   sh_ = h;
-  if (fd_ < 0) return true; // taken at open()
+  if (fd_ < 0) {
+    return true; // taken at open()
+  }
   const int d = display_;
   SDL_Window* win = win_;
   close();
@@ -324,18 +372,26 @@ u32 DrmOut::property(u32 object, u32 type, const char* name, u64* value) const {
   drmu::mode_obj_get_properties gp = {};
   gp.obj_id = object;
   gp.obj_type = type;
-  if (ioctl(fd_, drmu::IOCTL_MODE_OBJ_GETPROPERTIES, &gp) < 0 || !gp.count_props) return 0;
+  if (ioctl(fd_, drmu::IOCTL_MODE_OBJ_GETPROPERTIES, &gp) < 0 || !gp.count_props) {
+    return 0;
+  }
   std::vector<u32> ids(gp.count_props);
   std::vector<u64> values(gp.count_props);
   gp.props_ptr = reinterpret_cast<uint64_t>(ids.data());
   gp.prop_values_ptr = reinterpret_cast<uint64_t>(values.data());
-  if (ioctl(fd_, drmu::IOCTL_MODE_OBJ_GETPROPERTIES, &gp) < 0) return 0;
+  if (ioctl(fd_, drmu::IOCTL_MODE_OBJ_GETPROPERTIES, &gp) < 0) {
+    return 0;
+  }
   for (u32 i = 0; i < gp.count_props && i < ids.size(); ++i) {
     drmu::mode_get_property p = {};
     p.prop_id = ids[i];
-    if (ioctl(fd_, drmu::IOCTL_MODE_GETPROPERTY, &p) < 0) continue;
+    if (ioctl(fd_, drmu::IOCTL_MODE_GETPROPERTY, &p) < 0) {
+      continue;
+    }
     if (std::strncmp(p.name, name, sizeof p.name) == 0) {
-      if (value) *value = values[i];
+      if (value) {
+        *value = values[i];
+      }
       return ids[i];
     }
   }
@@ -353,22 +409,34 @@ bool DrmOut::atomic_setup(u32 crtc_index) {
     }
   }
   drmu::mode_get_plane_res pr = {};
-  if (ioctl(fd_, drmu::IOCTL_MODE_GETPLANERESOURCES, &pr) < 0 || !pr.count_planes) return false;
+  if (ioctl(fd_, drmu::IOCTL_MODE_GETPLANERESOURCES, &pr) < 0 || !pr.count_planes) {
+    return false;
+  }
   std::vector<u32> planes(pr.count_planes);
   pr.plane_id_ptr = reinterpret_cast<uint64_t>(planes.data());
-  if (ioctl(fd_, drmu::IOCTL_MODE_GETPLANERESOURCES, &pr) < 0) return false;
+  if (ioctl(fd_, drmu::IOCTL_MODE_GETPLANERESOURCES, &pr) < 0) {
+    return false;
+  }
   plane_ = 0;
   for (u32 id : planes) {
     drmu::mode_get_plane gp = {};
     gp.plane_id = id;
-    if (ioctl(fd_, drmu::IOCTL_MODE_GETPLANE, &gp) < 0) continue;
-    if (!((gp.possible_crtcs >> crtc_index) & 1u)) continue;
+    if (ioctl(fd_, drmu::IOCTL_MODE_GETPLANE, &gp) < 0) {
+      continue;
+    }
+    if (!((gp.possible_crtcs >> crtc_index) & 1u)) {
+      continue;
+    }
     u64 type = 0;
-    if (!property(id, drmu::OBJECT_PLANE, "type", &type) || type != drmu::PLANE_TYPE_PRIMARY) continue;
+    if (!property(id, drmu::OBJECT_PLANE, "type", &type) || type != drmu::PLANE_TYPE_PRIMARY) {
+      continue;
+    }
     plane_ = id;
     break;
   }
-  if (!plane_) return false;
+  if (!plane_) {
+    return false;
+  }
   Props& p = props_;
   p.fb_id = property(plane_, drmu::OBJECT_PLANE, "FB_ID");
   p.plane_crtc_id = property(plane_, drmu::OBJECT_PLANE, "CRTC_ID");
@@ -426,7 +494,9 @@ bool DrmOut::atomic_modeset(bool test_only) {
   a.props_ptr = reinterpret_cast<uint64_t>(ids);
   a.prop_values_ptr = reinterpret_cast<uint64_t>(values);
   if (ioctl(fd_, drmu::IOCTL_MODE_ATOMIC, &a) < 0) {
-    if (!test_only) std::perror("drm: ATOMIC modeset");
+    if (!test_only) {
+      std::perror("drm: ATOMIC modeset");
+    }
     return false;
   }
   return true;
@@ -454,18 +524,24 @@ bool DrmOut::atomic_flip(u32 fb) {
 
 void DrmOut::close() {
   std::unique_lock<std::mutex> lk(g_m);
-  if (fd_ >= 0 && (presented_ || dropped_ || queued_n_))
+  if (fd_ >= 0 && (presented_ || dropped_ || queued_n_)) {
     std::fprintf(
         stderr,
         "drm: display %d: %llu frames flipped at once, %llu queued behind a pending flip, %llu dropped at one (mailbox)\n",
         display_, static_cast<unsigned long long>(presented_), static_cast<unsigned long long>(queued_n_),
         static_cast<unsigned long long>(dropped_));
+  }
   presented_ = dropped_ = queued_n_ = 0;
   if (fd_ >= 0) {
     // Let an outstanding flip retire before its buffer is unmapped.
-    while (pending_ >= 0 && !dead_)
-      if (!pump(lk, fd_, true)) break;
-    for (Buf& b : bufs_) drop_buf(b);
+    while (pending_ >= 0 && !dead_) {
+      if (!pump(lk, fd_, true)) {
+        break;
+      }
+    }
+    for (Buf& b : bufs_) {
+      drop_buf(b);
+    }
     if (mode_blob_) {
       drmu::mode_destroy_blob db = {};
       db.blob_id = mode_blob_;
@@ -487,7 +563,9 @@ void DrmOut::close() {
 }
 
 void DrmOut::retire(u64 at_ns) {
-  if (pending_ < 0) return;
+  if (pending_ < 0) {
+    return;
+  }
   // Mailbox: a frame that has waited here longer than the margin has its
   // successor due before the next vblank (frames come one refresh apart),
   // so it goes and the successor is flipped straight onto that vblank;
@@ -504,7 +582,9 @@ void DrmOut::retire(u64 at_ns) {
         KmsFlips::Flip{flips_ + 1, at_ns, issue_ns_, pending_tag_ | (drop ? 4 : 0), pending_wait_ns_};
     ++flips_;
   }
-  if (on_screen_ >= 0) bufs_[on_screen_].busy = false;
+  if (on_screen_ >= 0) {
+    bufs_[on_screen_].busy = false;
+  }
   on_screen_ = pending_;
   pending_ = -1;
   if (queued_ >= 0) {
@@ -513,7 +593,9 @@ void DrmOut::retire(u64 at_ns) {
     if (drop) {
       bufs_[q].busy = false;
       ++dropped_;
-    } else if (!flip(q, queued_tag_, queued_ns_)) dead_ = true;
+    } else if (!flip(q, queued_tag_, queued_ns_)) {
+      dead_ = true;
+    }
   }
 }
 
@@ -548,15 +630,25 @@ bool DrmOut::flip(int i, int tag, u64 queued_at_ns) {
 }
 
 int DrmOut::recent(u64 after, KmsFlips::Flip* out, int max) const {
-  if (max <= 0) return 0;
+  if (max <= 0) {
+    return 0;
+  }
   std::lock_guard<std::mutex> lk(ring_m_);
   const u64 newest = flips_;
-  if (newest <= after) return 0;
+  if (newest <= after) {
+    return 0;
+  }
   u64 first = after + 1;
-  if (newest - first + 1 > static_cast<u64>(KmsFlips::RING)) first = newest - KmsFlips::RING + 1;
-  if (newest - first + 1 > static_cast<u64>(max)) first = newest - max + 1;
+  if (newest - first + 1 > static_cast<u64>(KmsFlips::RING)) {
+    first = newest - KmsFlips::RING + 1;
+  }
+  if (newest - first + 1 > static_cast<u64>(max)) {
+    first = newest - max + 1;
+  }
   int n = 0;
-  for (u64 q = first; q <= newest; ++q) out[n++] = ring_[(q - 1) % KmsFlips::RING];
+  for (u64 q = first; q <= newest; ++q) {
+    out[n++] = ring_[(q - 1) % KmsFlips::RING];
+  }
   return n;
 }
 
@@ -568,7 +660,9 @@ int DrmOut::recent(u64 after, KmsFlips::Flip* out, int max) const {
 // re-checks its state, so neither reads the other's event out from under it.
 bool DrmOut::pump(std::unique_lock<std::mutex>& lk, int fd, bool block) {
   if (g_polling) {
-    if (block) g_cv.wait_for(lk, std::chrono::seconds(1));
+    if (block) {
+      g_cv.wait_for(lk, std::chrono::seconds(1));
+    }
     return true;
   }
   g_polling = true;
@@ -581,26 +675,33 @@ bool DrmOut::pump(std::unique_lock<std::mutex>& lk, int fd, bool block) {
   lk.lock();
   g_polling = false;
   g_cv.notify_all();
-  if (r < 0) return err == EINTR;
+  if (r < 0) {
+    return err == EINTR;
+  }
   if (r == 0) {
-    if (!block) return true;
+    if (!block) {
+      return true;
+    }
     std::fprintf(stderr, "drm: no flip completion in 1s\n");
     return false;
   }
   for (ssize_t off = 0; off + static_cast<ssize_t>(sizeof(drmu::event)) <= n;) {
     drmu::event e;
     std::memcpy(&e, buf + off, sizeof e);
-    if (e.length < sizeof(drmu::event) || off + static_cast<ssize_t>(e.length) > n) break;
+    if (e.length < sizeof(drmu::event) || off + static_cast<ssize_t>(e.length) > n) {
+      break;
+    }
     if (e.type == drmu::EVENT_FLIP_COMPLETE && e.length >= sizeof(drmu::event_vblank)) {
       drmu::event_vblank v;
       std::memcpy(&v, buf + off, sizeof v);
       const u64 at =
           static_cast<u64>(v.tv_sec) * 1'000'000'000ull + static_cast<u64>(v.tv_usec) * 1000ull; // CLOCK_MONOTONIC
-      for (DrmOut* o : g_outs)
+      for (DrmOut* o : g_outs) {
         if (static_cast<uint64_t>(reinterpret_cast<uintptr_t>(o)) == v.user_data) {
           o->retire(at);
           break;
         }
+      }
     }
     off += static_cast<ssize_t>(e.length);
   }
@@ -608,7 +709,9 @@ bool DrmOut::pump(std::unique_lock<std::mutex>& lk, int fd, bool block) {
 }
 
 bool DrmOut::dmabuf_plane(int buf, DmabufPlane& out) const {
-  if (buf < 0 || buf >= nbufs_ || bufs_[buf].fd < 0) return false;
+  if (buf < 0 || buf >= nbufs_ || bufs_[buf].fd < 0) {
+    return false;
+  }
   out.fd = bufs_[buf].fd;
   out.offset = 0;
   out.stride_bytes = static_cast<u32>(w_) * 4;
@@ -620,16 +723,23 @@ bool DrmOut::dmabuf_plane(int buf, DmabufPlane& out) const {
 
 u32* DrmOut::begin_frame() {
   std::unique_lock<std::mutex> lk(g_m);
-  if (dead_ || fd_ < 0) return nullptr;
+  if (dead_ || fd_ < 0) {
+    return nullptr;
+  }
   pump(lk, fd_, false);
   for (;;) {
-    if (dead_) return nullptr;
-    for (int i = 0; i < nbufs_; ++i)
+    if (dead_) {
+      return nullptr;
+    }
+    for (int i = 0; i < nbufs_; ++i) {
       if (!bufs_[i].busy) {
         cur_ = i;
-        if (!gpu_writes_) dmaheap::sync_begin_write(bufs_[i].fd);
+        if (!gpu_writes_) {
+          dmaheap::sync_begin_write(bufs_[i].fd);
+        }
         return bufs_[i].px;
       }
+    }
     // All three taken: this wait is the vsync.
     if (pending_ < 0) {
       std::fprintf(stderr, "drm: no free buffer\n");
@@ -645,15 +755,23 @@ u32* DrmOut::begin_frame() {
 
 void DrmOut::end_frame() {
   std::unique_lock<std::mutex> lk(g_m);
-  if (dead_ || cur_ < 0) return;
+  if (dead_ || cur_ < 0) {
+    return;
+  }
   const int i = cur_;
   cur_ = -1;
-  if (!gpu_writes_) dmaheap::sync_end_write(bufs_[i].fd);
+  if (!gpu_writes_) {
+    dmaheap::sync_end_write(bufs_[i].fd);
+  }
   // A flip that completed since begin_frame() read the fd (the vblank fell
   // inside the frame's copy) is still marked pending; take its event first,
   // or the mailbox would drop a frame the panel is ready for.
-  if (pending_ >= 0) pump(lk, fd_, false);
-  if (dead_) return;
+  if (pending_ >= 0) {
+    pump(lk, fd_, false);
+  }
+  if (dead_) {
+    return;
+  }
   if (pending_ >= 0) {
     // One flip per CRTC at a time: queued, and retire() decides at the
     // pending flip's vblank (scanout.h: issue it for the vblank after, or
@@ -668,7 +786,9 @@ void DrmOut::end_frame() {
   }
   bufs_[i].busy = true;
   ++presented_;
-  if (!flip(i, tag_, 0)) dead_ = true;
+  if (!flip(i, tag_, 0)) {
+    dead_ = true;
+  }
 }
 
 // A queued flip only issues when the pending one retires, which is only
@@ -676,11 +796,12 @@ void DrmOut::end_frame() {
 // left stranded with no next frame to notice the retire.
 void DrmOut::flush() {
   std::unique_lock<std::mutex> lk(g_m);
-  while (queued_ >= 0 && pending_ >= 0 && !dead_)
+  while (queued_ >= 0 && pending_ >= 0 && !dead_) {
     if (!pump(lk, fd_, true)) {
       dead_ = true;
       return;
     }
+  }
 }
 
 } // namespace ds::sdl

@@ -37,7 +37,9 @@ void main(void) {
     for (;;) {
         while (REG16(0x04000006) >= 192) {}
         while (REG16(0x04000006) < 192) {}
-        if (++low == 0) ++high;
+        if (++low == 0) {
+            ++high;
+        }
         clock[4] = low;
         clock[5] = high;
         clock[6] = ~low;

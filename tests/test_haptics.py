@@ -9,6 +9,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 BINARY = ROOT / 'build/host/rgds-launcher'
+SOUND_PAGE = 34
 HAPTICS_PAGE = 41
 # Haptic indices (platform/haptics.hpp): the first seventeen follow MenuCue.
 OPEN, BACK, EDGE = 2, 3, 17
@@ -102,7 +103,7 @@ class VibrationUITests(unittest.TestCase):
         return json.loads((self.root / 'report').read_text())
 
     def test_on_by_default_and_strengths_step_and_persist(self):
-        r = self.run_ui('100 key Down\n200 key Left\n300 key Down\n400 key Down\n500 key Right\n')
+        r = self.run_ui('100 key Down\n200 key Left\n300 key Down\n400 key Down\n450 key Down\n500 key Right\n')
         self.assertEqual(r['page'], HAPTICS_PAGE)
         self.assertEqual((r['menu_haptics'], r['game_rumble']), (1, 1))
         self.assertEqual((r['haptic_strength'], r['rumble_strength']), (50, 90))
@@ -111,13 +112,13 @@ class VibrationUITests(unittest.TestCase):
             self.assertIn(line + '\n', saved)
 
     def test_switches_turn_off_and_a_switched_off_strength_does_not_move(self):
-        r = self.run_ui('100 key A\n200 key Down\n300 key Right\n400 key Down\n500 key A\n')
+        r = self.run_ui('100 key A\n200 key Down\n300 key Right\n400 key Down\n450 key Down\n500 key A\n')
         self.assertEqual((r['menu_haptics'], r['haptic_strength'], r['game_rumble']), (0, 60, 0))
         self.assertIn('menu_haptics=0\n', (self.root / 'ui.ini').read_text())
         self.assertIn('game_rumble=0\n', (self.root / 'ui.ini').read_text())
 
     def test_menu_cues_vibrate_with_sounds_off_and_not_with_haptics_off(self):
-        r = self.run_ui('100 key A\n300 key Escape\n', 'menu_sounds=0\n', ('--settings',))
+        r = self.run_ui('100 key A\n300 key Escape\n', 'menu_sounds=0\nbutton_haptics=1\n', ('--settings',))
         self.assertEqual(r['sound_plays'], 0)
         self.assertGreaterEqual(r['haptic_counts'][OPEN], 1)
         self.assertGreaterEqual(r['haptic_counts'][BACK], 1)
@@ -125,10 +126,24 @@ class VibrationUITests(unittest.TestCase):
         self.assertEqual(r['haptic_plays'], 0)
         self.assertGreater(r['sound_plays'], 0)
 
+    def test_button_presses_switch_keeps_touch_and_persists(self):
+        # Off by default (issue #3): buttons fall still, a touch still taps back.
+        r = self.run_ui('100 key Down\n200 key Down\n300 key A\n')
+        self.assertEqual(r['button_haptics'], 1)
+        self.assertIn('button_haptics=1\n', (self.root / 'ui.ini').read_text())
+        r = self.run_ui('100 key A\n300 key Escape\n', '', ('--settings',))
+        self.assertEqual(r['haptic_plays'], 0)
+        self.assertGreater(r['sound_plays'], 0)
+        r = self.run_ui('100 click 300 300\n', 'button_haptics=0\n', ('--settings', '--section', 'sound'))
+        self.assertNotEqual(r['page'], SOUND_PAGE)
+        self.assertGreaterEqual(r['haptic_counts'][OPEN], 1)
+        r = self.run_ui('100 key Up\n150 key-up Up\n', 'button_haptics=0\n')
+        self.assertEqual(r['haptic_counts'][EDGE], 0)
+
     def test_end_of_a_list_bumps_once_per_press_not_per_repeat(self):
-        r = self.run_ui('100 key Up\n150 key-up Up\n200 key Up\n250 key-up Up\n')
+        r = self.run_ui('100 key Up\n150 key-up Up\n200 key Up\n250 key-up Up\n', 'button_haptics=1\n')
         self.assertEqual(r['haptic_counts'][EDGE], 1)
-        r = self.run_ui('100 key Up\n150 key-up Up\n700 key Up\n750 key-up Up\n')
+        r = self.run_ui('100 key Up\n150 key-up Up\n700 key Up\n750 key-up Up\n', 'button_haptics=1\n')
         self.assertEqual(r['haptic_counts'][EDGE], 2)
 
     def test_sound_page_vibration_row_opens_the_page(self):

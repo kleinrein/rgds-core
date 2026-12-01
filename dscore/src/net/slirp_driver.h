@@ -43,7 +43,9 @@ public:
   static constexpr u32 kWiimmfiDns = 0xB23E2BD4; // 178.62.43.212
   static constexpr u32 kWiiLinkDns = 0x05A1380B; // 5.161.56.11
   void stop();
+
   bool ok() const { return slirp_ != nullptr; }
+
   const std::string& error() const { return err_; }
 
   void process(); // drives timers/sockets outside guest frame traffic; call once a frame
@@ -53,8 +55,11 @@ public:
   int recv(u8* data) override;
 
   unsigned frames_out() const { return frames_out_; }
+
   unsigned frames_in() const { return frames_in_; }
+
   unsigned frames_dropped() const { return frames_dropped_; } // rx queue was full
+
   unsigned dns_rewritten() const { return dns_rewritten_; }
 
   static constexpr u32 kVirtualDns = 0x0A000203; // 10.0.2.3, host order
@@ -87,11 +92,13 @@ private:
   Dns dns_ = Dns::Host;
   u32 dns_addr_ = 0;               // host order
   std::deque<std::vector<u8>> rx_; // frames from the stack waiting for the guest
+
   struct PollFd {
     int fd;
     short events;
     short revents;
   };
+
   std::vector<PollFd> pollfds_;
   unsigned frames_out_ = 0, frames_in_ = 0, frames_dropped_ = 0, dns_rewritten_ = 0;
   std::deque<Timer> timers_; // deque: slirp holds pointers to these

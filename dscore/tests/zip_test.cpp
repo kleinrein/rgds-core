@@ -61,11 +61,13 @@ std::vector<u8> make_rom(u32 game_code, u8 revision, size_t size = 0x400, u8 fil
 // Builds archives byte by byte, so a field can be made wrong on purpose.
 struct Zip {
   std::vector<u8> buf;
+
   struct Rec {
     std::string name;
     u16 method, flags;
     u32 crc, csize, usize, local;
   };
+
   // A wrong CRC on purpose, for the test that wants the check to fire.
   bool break_crc = false;
   std::vector<Rec> recs;
@@ -74,9 +76,13 @@ struct Zip {
     buf.push_back(u8(v));
     buf.push_back(u8(v >> 8));
   }
+
   void u32le(u32 v) {
-    for (int i = 0; i < 4; ++i) buf.push_back(u8(v >> (8 * i)));
+    for (int i = 0; i < 4; ++i) {
+      buf.push_back(u8(v >> (8 * i)));
+    }
   }
+
   void raw(const u8* p, size_t n) { buf.insert(buf.end(), p, p + n); }
 
   // DEFLATE's uncompressed block form: BFINAL|BTYPE=00, LEN, ~LEN, bytes.
@@ -152,7 +158,9 @@ struct Zip {
       raw(reinterpret_cast<const u8*>(r.name.data()), r.name.size());
     }
     const u32 cd_size = u32(buf.size()) - cd_off;
-    if (drop_eocd) return;
+    if (drop_eocd) {
+      return;
+    }
     u32le(0x06054B50);
     u16le(0);
     u16le(0);
@@ -166,6 +174,7 @@ struct Zip {
   bool extract(std::vector<u8>& out, std::string& err, std::string* chosen = nullptr) const {
     return cart::extract_rom(buf.data(), buf.size(), out, err, chosen);
   }
+
   // The DSi path's form: a CIA is an image too, once the caller has said it
   // knows what to do with the container.
   bool extract_cia(std::vector<u8>& out, std::string& err, std::string* chosen = nullptr,
@@ -429,7 +438,9 @@ void test_failures() {
   { // a deflate stream of pure noise
     Zip z;
     std::vector<u8> junk(500);
-    for (size_t i = 0; i < junk.size(); ++i) junk[i] = u8(i * 37 + 11);
+    for (size_t i = 0; i < junk.size(); ++i) {
+      junk[i] = u8(i * 37 + 11);
+    }
     z.add("game.nds", std::vector<u8>(0x400, 0), 8, 0, 0x400, &junk);
     z.finish();
     fails(z, "ended early");
@@ -447,7 +458,9 @@ void test_out_of_range() {
   const size_t eocd = bad.size() - 22;
   const u32 cd_off =
       u32(bad[eocd + 16]) | (u32(bad[eocd + 17]) << 8) | (u32(bad[eocd + 18]) << 16) | (u32(bad[eocd + 19]) << 24);
-  for (int i = 0; i < 4; ++i) bad[cd_off + 42 + size_t(i)] = 0xFF;
+  for (int i = 0; i < 4; ++i) {
+    bad[cd_off + 42 + size_t(i)] = 0xFF;
+  }
   std::vector<u8> out;
   std::string err;
   CHECK(!cart::extract_rom(bad.data(), bad.size(), out, err));
@@ -466,11 +479,15 @@ void test_out_of_range() {
 
   // And one whose compressed size claims more bytes than remain after it.
   bad = z.buf;
-  for (int i = 0; i < 4; ++i) bad[18 + size_t(i)] = 0xFF; // local csize
+  for (int i = 0; i < 4; ++i) {
+    bad[18 + size_t(i)] = 0xFF; // local csize
+  }
   const size_t eocd2 = bad.size() - 22;
   const u32 cd2 =
       u32(bad[eocd2 + 16]) | (u32(bad[eocd2 + 17]) << 8) | (u32(bad[eocd2 + 18]) << 16) | (u32(bad[eocd2 + 19]) << 24);
-  for (int i = 0; i < 4; ++i) bad[cd2 + 20 + size_t(i)] = 0xFE; // central csize, not zip64
+  for (int i = 0; i < 4; ++i) {
+    bad[cd2 + 20 + size_t(i)] = 0xFE; // central csize, not zip64
+  }
   out.clear();
   err.clear();
   CHECK(!cart::extract_rom(bad.data(), bad.size(), out, err));
@@ -509,10 +526,12 @@ static std::string write_temp_zip(const std::string& dir, const std::string& nam
   std::fclose(f);
   return path;
 }
+
 static bool exists(const std::string& p) {
   struct stat st{};
   return stat(p.c_str(), &st) == 0;
 }
+
 static long mtime_of(const std::string& p) {
   struct stat st{};
   return stat(p.c_str(), &st) == 0 ? long(st.st_mtime) : -1;
@@ -655,7 +674,9 @@ void test_cache() {
     CHECK(cart::open_zip(dir + "/c3.zip", o, err) && o.extracted); // needs room: c2 goes, c1 stays
     CHECK(exists(cache_dir + "/c1.nds") && !exists(cache_dir + "/c2.nds") && exists(cache_dir + "/c3.nds"));
     cart::clear_cache(cache_dir, "");
-    for (const char* n : {"c1.zip", "c2.zip", "c3.zip"}) unlink((dir + "/" + n).c_str());
+    for (const char* n : {"c1.zip", "c2.zip", "c3.zip"}) {
+      unlink((dir + "/" + n).c_str());
+    }
   }
   // Cancel: the extraction stops, fails as "cancelled", and leaves nothing.
   {

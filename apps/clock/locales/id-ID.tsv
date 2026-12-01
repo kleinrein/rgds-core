@@ -1,0 +1,242 @@
+# UTF-8 source	translation. One entry per line.
+AM	AM
+PM	PM
+in less than a minute	kurang dari semenit lagi
+in {0} days	{0} hari lagi
+in {0} h {1} min	{0} j {1} mnt lagi
+in {0} min	{0} mnt lagi
+Same time as here	Sama dengan waktu di sini
+{0} h behind	{0} jam lebih lambat
+{0} h ahead	{0} jam lebih cepat
+Once	Sekali
+Every day	Setiap hari
+Weekdays	Hari kerja
+Weekends	Akhir pekan
+Tomorrow	Besok
+Snoozed for 9 minutes	Ditunda 9 menit
+Eight cities is the most: remove one first	Maksimal delapan kota: hapus satu dulu
+{0} pinned	{0} disematkan
+Turn the dial to set a time	Putar kenop untuk mengatur waktu
+Pause and reset to set a new time	Jeda lalu setel ulang untuk mengatur waktu baru
+That is 99 laps: reset to start again	Sudah 99 putaran: setel ulang untuk mulai lagi
+Rings	Berbunyi
+Twelve alarms is the most: delete one first	Maksimal dua belas alarm: hapus satu dulu
+Alarm set	Alarm diatur
+rings	berbunyi
+Alarm deleted	Alarm dihapus
+Clock	Jam
+{day} {month} {year}	{day} {month} {year}
+Week {0}	Minggu ke-{0}
+Pages	Halaman
+Sun overhead	Matahari di atas
+N	U
+S	S
+E	T
+W	B
+World clock	Jam dunia
+Pin a city from the list below	Sematkan kota dari daftar di bawah
+Daylight	Siang
+Twilight	Senja
+Cities	Kota
+Region	Wilayah
+Pin	Sematkan
+Timer	Timer
+Ends at	Selesai pukul
+Time's up	Waktu habis
+Ready	Siap
+Turn the dial below	Putar kenop di bawah
+Turn	Putar
+Min/Sec	Mnt/dtk
+Stopwatch	Stopwatch
+Lap time	Waktu putaran
+Laps land here	Putaran muncul di sini
+Fastest	Tercepat
+Slowest	Terlambat
+Alarms	Alarm
+New alarm	Alarm baru
+Edit alarm	Ubah alarm
+Next alarm	Alarm berikutnya
+No alarms yet	Belum ada alarm
+All alarms are off	Semua alarm mati
+Snoozed	Ditunda
+Leave it on screen: the handheld cannot wake from sleep yet.	Biarkan tetap terbuka: perangkat belum bisa bangun dari tidur.
+Alarms ring only while Clock is open.	Alarm hanya berbunyi saat Jam terbuka.
+Repeat	Ulangi
+New	Baru
+On/off	Nyala/mati
+Alarm	Alarm
+Snooze	Tunda
++1 minute	+1 menit
+Your cities	Kotamu
+Pin a city	Sematkan kota
+No alarm set	Tidak ada alarm
+Set one on the Alarms page	Atur di halaman Alarm
+Timer ends at	Timer selesai pukul
+Timer paused	Timer dijeda
+Stopwatch running	Stopwatch berjalan
+No cities pinned yet	Belum ada kota yang disematkan
+Pick a region and tap + beside a city	Pilih wilayah lalu ketuk + di samping kota
+Pick a region to pin more cities, up to eight	Pilih wilayah untuk menyematkan kota lain, hingga delapan
+Eight cities pinned: tap a check to remove one	Delapan kota disematkan: ketuk centang untuk menghapus satu
+seconds	detik
+minutes	menit
+Running	Berjalan
+{0} lap	{0} putaran
+{0} laps	{0} putaran
+fastest {0}	tercepat {0}
+average {0}	rata-rata {0}
+Add an alarm, then turn the dial to its time	Tambahkan alarm, lalu putar kenop ke jamnya
+hours	jam
+Minute	Menit
+Hour	Jam
+{0} min	{0} mnt
+World	Dunia
+Mon	Sen
+Tue	Sel
+Wed	Rab
+Thu	Kam
+Fri	Jum
+Sat	Sab
+Sun	Min
+Pinned	Tersemat
+America	Amerika
+Oceania	Oseania
+Same time	Waktu sama
+Coordinated Universal Time	Waktu Universal Terkoordinasi
+# Countries (zone.tab/iso3166.tab names), from the system locale data
+Afghanistan	Afganistan
+Algeria	Aljazair
+Antarctica	Antarktika
+Antigua & Barbuda	Antigua dan Barbuda
+Bahamas	Bahama
+Belgium	Belgia
+Bosnia & Herzegovina	Bosnia dan Herzegovina
+Bouvet Island	Pulau Bouvet
+Brazil	Brasil
+Britain (UK)	Inggris Raya
+British Indian Ocean Territory	Kepulauan Chagos
+Cambodia	Kamboja
+Cameroon	Kamerun
+Canada	Kanada
+Cape Verde	Tanjung Verde
+Caribbean NL	Belanda Karibia
+Cayman Islands	Kepulauan Cayman
+Central African Rep.	Republik Afrika Tengah
+Chile	Cile
+China	Tiongkok daratan
+Christmas Island	Pulau Natal
+Cocos (Keeling) Islands	Kepulauan Cocos (Keeling)
+Colombia	Kolombia
+Comoros	Komoro
+Congo (Dem. Rep.)	Kongo - Kinshasa
+Congo (Rep.)	Kongo - Brazzaville
+Cook Islands	Kepulauan Cook
+Costa Rica	Kosta Rika
+Croatia	Kroasia
+Cuba	Kuba
+Cyprus	Siprus
+Czech Republic	Ceko
+Djibouti	Jibuti
+Dominica	Dominika
+Dominican Republic	Republik Dominika
+East Timor	Timor Leste
+Ecuador	Ekuador
+Egypt	Mesir
+Equatorial Guinea	Guinea Ekuatorial
+Eswatini (Swaziland)	eSwatini
+Ethiopia	Etiopia
+Falkland Islands	Kepulauan Falkland
+Faroe Islands	Kepulauan Faroe
+Finland	Finlandia
+France	Prancis
+French Guiana	Guyana Prancis
+French Polynesia	Polinesia Prancis
+French S. Terr.	Wilayah Selatan Prancis
+Germany	Jerman
+Greece	Yunani
+Heard Island & McDonald Islands	Pulau Heard dan Kepulauan McDonald
+Hungary	Hungaria
+Iceland	Islandia
+Iraq	Irak
+Ireland	Irlandia
+Isle of Man	Pulau Man
+Italy	Italia
+Jamaica	Jamaika
+Japan	Jepang
+Jordan	Yordania
+Korea (North)	Korea Utara
+Korea (South)	Korea Selatan
+Kyrgyzstan	Kirgizstan
+Lithuania	Lituania
+Luxembourg	Luksemburg
+Macau	Makau
+Madagascar	Madagaskar
+Maldives	Maladewa
+Marshall Islands	Kepulauan Marshall
+Martinique	Martinik
+Mexico	Meksiko
+Micronesia	Mikronesia
+Monaco	Monako
+Morocco	Maroko
+Mozambique	Mozambik
+Netherlands	Belanda
+New Caledonia	Kaledonia Baru
+New Zealand	Selandia Baru
+Nicaragua	Nikaragua
+Norfolk Island	Kepulauan Norfolk
+North Macedonia	Makedonia Utara
+Northern Mariana Islands	Kepulauan Mariana Utara
+Norway	Norwegia
+Palestine	Wilayah Palestina
+Papua New Guinea	Papua Nugini
+Philippines	Filipina
+Pitcairn	Kepulauan Pitcairn
+Poland	Polandia
+Puerto Rico	Puerto Riko
+Romania	Rumania
+Russia	Rusia
+Samoa (American)	Samoa Amerika
+Samoa (western)	Samoa
+Sao Tome & Principe	Sao Tome dan Principe
+Saudi Arabia	Arab Saudi
+Singapore	Singapura
+Solomon Islands	Kepulauan Solomon
+South Africa	Afrika Selatan
+South Georgia & the South Sandwich Islands	Georgia Selatan & Kep. Sandwich Selatan
+South Korea	Korea Selatan
+South Sudan	Sudan Selatan
+Spain	Spanyol
+St Barthelemy	Saint Barthélemy
+St Helena	Saint Helena
+St Kitts & Nevis	Saint Kitts dan Nevis
+St Lucia	Saint Lucia
+St Maarten (Dutch)	Sint Maarten
+St Martin (French)	Saint Martin
+St Pierre & Miquelon	Saint Pierre dan Miquelon
+St Vincent	Saint Vincent dan Grenadine
+Svalbard & Jan Mayen	Kepulauan Svalbard dan Jan Mayen
+Sweden	Swedia
+Switzerland	Swiss
+Syria	Suriah
+Trinidad & Tobago	Trinidad dan Tobago
+Turkey	Turki
+Turks & Caicos Is	Kepulauan Turks dan Caicos
+US minor outlying islands	Kepulauan Terluar AS
+Ukraine	Ukraina
+United Arab Emirates	Uni Emirat Arab
+United Kingdom	Inggris Raya
+United States	Amerika Serikat
+Vatican City	Vatikan
+Virgin Islands (UK)	Kepulauan Virgin Britania Raya
+Virgin Islands (US)	Kepulauan Virgin Amerika Serikat
+Wallis & Futuna	Kepulauan Wallis dan Futuna
+Western Sahara	Sahara Barat
+Yemen	Yaman
+Åland Islands	Kepulauan Aland
+AM/PM	AM/PM
+Laps	Putaran
+Missed alarm {0}	Alarm terlewat {0}
+Nightstand	Meja samping
+Tap to light up	Ketuk untuk menyalakan
+Timer ended at {0}	Timer berakhir pukul {0}
+{month} {day}, {year}	{month} {day}, {year}

@@ -29,38 +29,54 @@ struct BenchPort {
   static bool owns(u32 addr) { return addr >= BASE && addr < END; }
 
   u32 read(u32 addr) {
-    if (!handler) return 0;
+    if (!handler) {
+      return 0;
+    }
     switch (addr - BASE) {
-    case 0x00: return MAGIC;
+    case 0x00:
+      return MAGIC;
     case 0x04:
     case 0x08:
     case 0x0C:
-    case 0x10: return args[(addr - BASE - 4) / 4];
-    case 0x14: return result;
-    case 0x18: return index;
+    case 0x10:
+      return args[(addr - BASE - 4) / 4];
+    case 0x14:
+      return result;
+    case 0x18:
+      return index;
     case 0x1C: {
       const u32 value = buffer[index % BUFFER_WORDS];
       index = (index + 1) % BUFFER_WORDS;
       return value;
     }
-    default: return 0;
+    default:
+      return 0;
     }
   }
 
   void write(u32 addr, u32 value) {
-    if (!handler) return;
+    if (!handler) {
+      return;
+    }
     switch (addr - BASE) {
-    case 0x00: result = handler(value, args.data(), buffer); return;
+    case 0x00:
+      result = handler(value, args.data(), buffer);
+      return;
     case 0x04:
     case 0x08:
     case 0x0C:
-    case 0x10: args[(addr - BASE - 4) / 4] = value; return;
-    case 0x18: index = value % BUFFER_WORDS; return;
+    case 0x10:
+      args[(addr - BASE - 4) / 4] = value;
+      return;
+    case 0x18:
+      index = value % BUFFER_WORDS;
+      return;
     case 0x1C:
       buffer[index % BUFFER_WORDS] = value;
       index = (index + 1) % BUFFER_WORDS;
       return;
-    default: return;
+    default:
+      return;
     }
   }
 };

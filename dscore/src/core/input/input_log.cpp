@@ -20,7 +20,9 @@ constexpr size_t HEADER = 16, RECORD_V1 = 8, RECORD_V2 = 16, RECORD = 24;
 //       byte; nub axes unrotated -- see apply_analog)
 constexpr u32 ANALOG_OUT = 0x027FFDF0;
 
-s8 analog_byte(s16 v) { return static_cast<s8>(v / 256); }
+s8 analog_byte(s16 v) {
+  return static_cast<s8>(v / 256);
+}
 
 void apply_analog(NDS& nds, const Frame& f) {
   const s8 cx = analog_byte(f.cpad_x), cy = analog_byte(f.cpad_y);
@@ -59,23 +61,30 @@ void apply_analog(NDS& nds, const Frame& f) {
 } // namespace
 
 void clear_analog(NDS& nds) {
-  for (u32 a = ANALOG_OUT; a < ANALOG_OUT + 16; a += 4) nds.bus.dma_write32(Cpu::ARM9, a, 0);
+  for (u32 a = ANALOG_OUT; a < ANALOG_OUT + 16; a += 4) {
+    nds.bus.dma_write32(Cpu::ARM9, a, 0);
+  }
 }
 
 void apply(NDS& nds, const Frame& f, const s16* mic, size_t mic_count) {
   nds.io.set_buttons(f.buttons);
   nds.io.set_touch(f.x, f.y, f.down);
   nds.io.set_lid(f.lid);
-  if (nds.slot2 && nds.slot2->kind() == slot2::Kind::GuitarGrip)
+  if (nds.slot2 && nds.slot2->kind() == slot2::Kind::GuitarGrip) {
     static_cast<slot2::GuitarGrip*>(nds.slot2.get())->set_frets(f.frets);
-  if (nds.analog_patch) apply_analog(nds, f);
+  }
+  if (nds.analog_patch) {
+    apply_analog(nds, f);
+  }
   if (mic) {
     nds.io.set_mic(mic, mic_count);
     return;
   }
   // Widen the logged samples into the core's own buffer once per frame.
   static thread_local s16 widened[Frame::MIC_SAMPLES];
-  for (int i = 0; i < Frame::MIC_SAMPLES; ++i) widened[i] = static_cast<s16>(f.mic[i] * 256);
+  for (int i = 0; i < Frame::MIC_SAMPLES; ++i) {
+    widened[i] = static_cast<s16>(f.mic[i] * 256);
+  }
   nds.io.set_mic(widened, f.silent() ? 0 : Frame::MIC_SAMPLES);
 }
 
@@ -83,8 +92,11 @@ void decimate_mic(Frame& f, const s16* mic, size_t n) {
   for (int i = 0; i < Frame::MIC_SAMPLES; ++i) {
     const size_t a = n * i / Frame::MIC_SAMPLES, b = n * (i + 1) / Frame::MIC_SAMPLES;
     int peak = 0;
-    for (size_t k = a; k < b; ++k)
-      if (std::abs(int(mic[k])) > std::abs(peak)) peak = mic[k];
+    for (size_t k = a; k < b; ++k) {
+      if (std::abs(int(mic[k])) > std::abs(peak)) {
+        peak = mic[k];
+      }
+    }
     f.mic[i] = static_cast<s8>(peak >> 8);
   }
 }
@@ -92,7 +104,9 @@ void decimate_mic(Frame& f, const s16* mic, size_t n) {
 bool Log::open_write(const std::string& path) {
   close();
   f_ = std::fopen(path.c_str(), "wb");
-  if (!f_) return false;
+  if (!f_) {
+    return false;
+  }
   u8 h[HEADER] = {};
   std::memcpy(h, MAGIC, 4);
   std::memcpy(h + 4, &VERSION, 4);
@@ -106,7 +120,9 @@ bool Log::open_write(const std::string& path) {
 bool Log::open_read(const std::string& path) {
   close();
   f_ = std::fopen(path.c_str(), "rb");
-  if (!f_) return false;
+  if (!f_) {
+    return false;
+  }
   u8 h[HEADER];
   u32 ver = 0;
   if (std::fread(h, 1, HEADER, f_) != HEADER || std::memcmp(h, MAGIC, 4) != 0) {
@@ -132,7 +148,9 @@ bool Log::open_read(const std::string& path) {
 }
 
 void Log::close() {
-  if (!f_) return;
+  if (!f_) {
+    return;
+  }
   if (write_) { // patch the frame count and start into the header
     std::fseek(f_, 8, SEEK_SET);
     std::fwrite(&count_, 4, 1, f_);
@@ -144,7 +162,9 @@ void Log::close() {
 }
 
 bool Log::wind_to(u64 frame) {
-  if (frame < start_) return false;
+  if (frame < start_) {
+    return false;
+  }
   Frame f;
   for (u64 k = start_; k < frame && read(f); ++k) {}
   return true;
@@ -168,7 +188,9 @@ void Log::write(const Frame& f) {
 
 bool Log::read(Frame& f) {
   u8 r[RECORD] = {};
-  if (!f_ || std::fread(r, 1, record_, f_) != record_) return false;
+  if (!f_ || std::fread(r, 1, record_, f_) != record_) {
+    return false;
+  }
   f = Frame{};
   std::memcpy(&f.buttons, r, 2);
   f.x = r[2];

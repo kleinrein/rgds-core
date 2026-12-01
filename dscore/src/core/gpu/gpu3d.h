@@ -64,14 +64,19 @@ struct Polygon {
 template <typename T, u32 N> class Fifo {
 public:
   void clear() { rd_ = wr_ = n_ = 0; }
+
   bool empty() const { return n_ == 0; }
+
   bool full() const { return n_ == N; }
+
   u32 level() const { return n_; }
+
   void push(const T& v) {
     buf_[wr_] = v;
     wr_ = (wr_ + 1) % N;
     ++n_;
   }
+
   T pop() {
     T v = buf_[rd_];
     rd_ = (rd_ + 1) % N;
@@ -98,20 +103,32 @@ public:
     const u32 r = addr - 0x04000000;
     return (r >= 0x60 && r < 0x64) || (r >= 0x320 && r < 0x3C0) || (r >= 0x400 && r < 0x6A4);
   }
+
   u32 read(u32 addr, u32 width);
   void write(u32 addr, u32 width, u32 value);
+
   // DMA word to GXFIFO (bypasses bus/IO dispatch; same effect as write(0x04000400, 32)).
   void gxfifo_dma_write(u32 value) {
-    if (geometry_on_) gxfifo_write(value);
+    if (geometry_on_) {
+      gxfifo_write(value);
+    }
   }
+
   // CPU word store to 0x04000400-0x040005CB: GXFIFO for 0x400-0x43F, direct command port after.
   void gx_port_write(u32 addr, u32 value) {
     const u32 r = addr - 0x04000400;
-    if (!geometry_on_) return;
-    if (r < 0x40) gxfifo_write(value);
-    else log_port(static_cast<u8>((r & 0x1FC) >> 2), value);
+    if (!geometry_on_) {
+      return;
+    }
+    if (r < 0x40) {
+      gxfifo_write(value);
+    } else {
+      log_port(static_cast<u8>((r & 0x1FC) >> 2), value);
+    }
   }
+
   void gxfifo_dma_burst(const u8* src, u32 n);
+
   // Max words a burst can feed without risk of filling the FIFO.
   u32 fifo_burst_room() const {
     const u32 c = cmd_n_ + 8 < CMD_CAP ? (CMD_CAP - 8 - cmd_n_) >> 2 : 0;
@@ -123,34 +140,52 @@ public:
   void set_powcnt(u16 value);
 
   bool idle() const { return !geometry_on_ || flush_request_ || cmd_n_ == 0; }
+
   bool swap_pending() const { return flush_request_ != 0 || swap_wait_; }
 
   void vblank();       // VCount 192: latch registers, sort, swap buffers
   void render_frame(); // VCount 215: rasterise the latched frame
+
   // Force next frame to rasterise even if unchanged (frameskip left the picture stale).
   void note_raster_skipped() { render_stale_ = true; }
+
   u32 display_xpos() const { return render_xpos_; }
+
   Renderer3D::FrameRef frame_ref(bool allow_lag = true) const { return renderer_.frame_ref(allow_lag); }
+
   u64 last_raster_ns() const { return renderer_.last_band_sum_ns(); }
+
   const u32* line(const Renderer3D::FrameRef& f, u32 y);
   // Finish async raster; needed before touching texture VRAM (raster workers may still read it).
   void sync_raster();
+
   void debug_dump(FILE* f) { renderer_.debug_dump(f); }
+
   void set_render_xpos(u16 value, u16 mask);
 
   void check_fifo_irq();
+
   void check_fifo_irq_fast() {
-    if (gxstat_ >> 30) check_fifo_irq();
+    if (gxstat_ >> 30) {
+      check_fifo_irq();
+    }
   }
+
   void check_fifo_dma();
 
   u32 dispcnt() const { return dispcnt_; }
+
   const RenderState& render_state() const { return rstate_; }
+
   const Vertex& vertex(u32 idx) const { return vram_[idx]; }
+
   const Polygon* const* render_polygons() const { return render_polys_[raster_bank_].data(); }
+
   u32 render_polygon_count() const { return render_count_[raster_bank_]; }
+
   // No SWAP_BUFFERS/render-register change since last render: rasteriser may keep prior output.
   bool render_identical() const { return render_identical_; }
+
   u64 swap_count() const { return swaps_; }
 
 private:
@@ -185,15 +220,20 @@ private:
   u8 inflight_cmd_ = 0xFF;
   struct Sink; // GXFIFO sink; defined in the .cpp
   friend struct Sink;
+
   void log_commit(u8 cmd) {
     cmd_log_[cmd_n_++] = cmd;
     par_n_ += inflight_n_;
     inflight_n_ = 0;
     inflight_cmd_ = 0xFF;
   }
+
   void log_room() {
-    if (cmd_n_ + 8 >= CMD_CAP || par_n_ + 40 >= PAR_CAP) drain_all();
+    if (cmd_n_ + 8 >= CMD_CAP || par_n_ + 40 >= PAR_CAP) {
+      drain_all();
+    }
   }
+
   // Direct command port: one parameter of `cmd` per write.
   void log_port(u8 cmd, u32 value) {
     log_room();
@@ -207,7 +247,9 @@ private:
       inflight_n_ = 0;
     }
     par_log_[par_n_ + inflight_n_] = value;
-    if (++inflight_n_ >= np) log_commit(cmd);
+    if (++inflight_n_ >= np) {
+      log_commit(cmd);
+    }
   }
 
   // Packed-command parser state; a struct so a DMA burst can walk with a
@@ -215,6 +257,7 @@ private:
   struct GxParse {
     u32 num_cmds = 0, cur_cmd = 0, param_count = 0, total_params = 0;
   };
+
   GxParse parse_;
 
   // gxstat_ carries only the IRQ-mode bits (30-31); busy/FIFO-level/stack-test
@@ -270,9 +313,13 @@ private:
   // permutation of 0..3) instead of copying structs.
   Vertex temp_vtx_[4] = {};
   Vertex* vptr_[4] = {&temp_vtx_[0], &temp_vtx_[1], &temp_vtx_[2], &temp_vtx_[3]};
+
   void reset_vptr() {
-    for (int i = 0; i < 4; ++i) vptr_[i] = &temp_vtx_[i];
+    for (int i = 0; i < 4; ++i) {
+      vptr_[i] = &temp_vtx_[i];
+    }
   }
+
   u32 vertex_num_ = 0, vertex_in_poly_ = 0, consecutive_polys_ = 0;
   Polygon* last_strip_poly_ = nullptr;
   u32 num_opaque_ = 0;
@@ -288,11 +335,16 @@ private:
   u32 bank_ = 0, render_bank_ = 1, raster_bank_ = 1;
   u32 pending_bank_ = 1;
   std::mutex bank_mu_; // guards bank role changes across threads
+
   u32 next_write_bank() const {
-    for (u32 b = 0; b < BANKS; ++b)
-      if (b != render_bank_ && b != raster_bank_ && b != pending_bank_) return b;
+    for (u32 b = 0; b < BANKS; ++b) {
+      if (b != render_bank_ && b != raster_bank_ && b != pending_bank_) {
+        return b;
+      }
+    }
     return 0;
   }
+
   u32 num_vertices_ = 0, num_polygons_ = 0;
   // Sorted list per bank: a SWAP may finalise the next list while the previous one's raster runs.
   std::array<std::array<const Polygon*, PRAM_BANK>, BANKS> render_polys_{};
@@ -310,7 +362,9 @@ private:
   bool rendered_before_ = false;
 
   Vertex* cur_vram() { return &vram_[bank_ * VRAM_BANK]; }
+
   Polygon* cur_pram() { return &pram_[bank_ * PRAM_BANK]; }
+
   u32 vram_base() const { return bank_ * VRAM_BANK; }
 
   // Shared by the single-word port and the burst (same state machine, differing only in sink).

@@ -1,4 +1,80 @@
 # UTF-8 source\ttranslation. One entry per line.	
+and 1 more	і ще 1
+and {0} more	і ще {0}
+There are too many copies of {0} already.	Копій {0} уже забагато.
+Not enough room: {0} more is needed.	Недостатньо місця: потрібно ще {0}.
+A game from {0} is in your library	Гра від {0} вже в бібліотеці
+Games from {0} are in your library	Ігри від {0} вже в бібліотеці
+Videos from {0} are in your videos	Відео від {0} вже у ваших відео
+Books from {0} are in your books	Книги від {0} вже у ваших книгах
+{0} wants to send you something	{0} хоче вам щось надіслати
+Music from {0} is in your music	Музика від {0} вже у вашій музиці
+Everything from {0} has arrived	Усе від {0} отримано
+Others nearby see you as {0}	Інші поруч бачать вас як {0}
+Waiting for {0} to accept	Чекаємо, поки {0} прийме
+Making a link with {0}…	З’єднання з {0}…
+{0} were there already	Уже було: {0}
+{0} went out of reach.	{0} поза зоною досяжності.
+{0} is busy right now	{0} зараз зайнятий
+{0} wants to send you	{0} хоче надіслати вам
+Making a link to {0}…	З’єднання з {0}…
+{0} handhelds nearby	Консолей поруч: {0}
+{0} stopped sending.	{0} припинив надсилання.
+{0} did not connect.	{0} не під’єднався.
+Could not reach {0}.	Не вдалося зв’язатися з {0}.
+{0} said no thanks.	{0} відмовився.
+{0} did not answer.	{0} не відповів.
+Sent to {0}	Надіслано: {0}
+{0} videos	Відео: {0}
+{0} books	Книг: {0}
+From {0}	Від: {0}
+Took {0}	Час: {0}
+To {0}	Кому: {0}
+Turn it on to send and receive games. No Wi-Fi network needed.	Увімкніть, щоб надсилати й отримувати ігри. Мережа Wi-Fi не потрібна.
+Those games are for a system this handheld does not know.	Ці ігри для системи, якої ця консоль не знає.
+Ask your friend to open Beam in their Control Center.	Попросіть друга відкрити Beam у своєму Пункті керування.
+The link dropped. Send again to go on from here.	Зв’язок обірвався. Надішліть знову, щоб продовжити звідси.
+The two handhelds could not reach each other.	Дві консолі не змогли з’єднатися.
+The Wi-Fi radio is busy with something else.	Радіомодуль Wi-Fi зайнятий іншим.
+The other handheld could not keep the games.	Інша консоль не змогла зберегти ігри.
+Stopped. Send again to go on from here.	Зупинено. Надішліть знову, щоб продовжити звідси.
+Send games and more to an RG DS nearby	Надсилайте ігри та інше на RG DS поруч
+The other handheld did not connect.	Інша консоль не під’єдналася.
+Could not reach the other handheld.	Не вдалося зв’язатися з іншою консоллю.
+This handheld has no music folder	На цій консолі немає теки з музикою
+The Wi-Fi radio did not start.	Радіомодуль Wi-Fi не запустився.
+Pick something to send first.	Спершу виберіть, що надіслати.
+No games in the library yet	У бібліотеці поки немає ігор
+Could not read those games.	Не вдалося прочитати ці ігри.
+The card is not keeping up.	Карта не встигає.
+They already had all of it	Усе це вже було
+Bluetooth did not start.	Bluetooth не запустився.
+They went out of reach.	Поза зоною досяжності.
+They said no thanks.	Відмова.
+They did not answer.	Немає відповіді.
+Beam did not start.	Не вдалося запустити Beam.
+1 was there already	1 вже було
+About a minute left	Залишилося близько хвилини
+A few seconds left	Залишилося кілька секунд
+Pick what to send	Виберіть, що надіслати
+That did not work	Не вдалося
+Nothing to send.	Нічого надсилати.
+Took a moment	За мить
+Beam is off	Beam вимкнено
+Right here	Зовсім поруч
+No thanks	Ні, дякую
+Waiting…	Очікування…
+Looking…	Пошук…
+Stopped	Зупинено
+1 album	1 альбом
+1 video	1 відео
+Accept	Прийняти
+1 game	1 гра
+1 book	1 книга
+1 song	1 трек
+Beam	Beam
+Busy	Зайнятий
+OK	OK
 1 day	1 день
 1 person nearby	Поруч 1 людина
 1 player	1 гравець
@@ -489,6 +565,7 @@ Health	Здоров’я
 Heart containers	Посудини сердець
 Heart pieces	Частини сердець
 Hearts	Серця
+Magic	Магія
 High contrast	Високий контраст
 History starts with your next game	Історія почнеться з наступної гри
 Hold	Утримання
@@ -849,6 +926,9 @@ ROUNDED FONT UNAVAILABLE	ЗАОКРУГЛЕНИЙ ШРИФТ НЕДОСТУПН�
 Route	Маршрут
 Rumble Pak games on DS, rumble cartridges on Game Boy and Game Boy Advance.	Ігри з Rumble Pak на DS, картриджі з вібрацією на Game Boy і Game Boy Advance.
 Rumble strength	Сила вібрації
+Button presses	Натискання кнопок
+Buttons and touch both tap back. Turn this off to feel touch only.	Кнопки й дотики відповідають поштовхом. Вимкніть, щоб відчувати лише дотики.
+Only touch taps back. Buttons, the stick and the D-pad stay still.	Поштовхом відповідають лише дотики. Кнопки, стік і хрестовина не вібрують.
 Rupees	Рупії
 Sa	Сб
 Save	Зберегти
@@ -1245,14 +1325,14 @@ zFast + NDS Color	zFast + NDS Color
 {0} days ago	{0} дн. тому
 {0} found. Choose Done to go to your library.	Знайдено: {0}. Виберіть «Готово», щоб відкрити бібліотеку.
 {0} frames	Кадрів: {0}
+{0} matching game	Відповідних ігор: {0}
 {0} game	Ігор: {0}
+{0} matching games	Відповідних ігор: {0}
 {0} games	Ігор: {0}
 {0} joined	{0} приєднується
 {0} left	{0} виходить
 {0} match	Збігів: {0}
 {0} matches	Збігів: {0}
-{0} matching game	Відповідних ігор: {0}
-{0} matching games	Відповідних ігор: {0}
 {0} people nearby	Людей поруч: {0}
 {0} players	Гравців: {0}
 {0} settings	Налаштування: {0}
@@ -1605,11 +1685,11 @@ Search cheats	Пошук чітів
 Type a cheat name…	Введіть назву чіта…
 {0} cheat on	Увімкнено чітів: {0}
 {0} cheats on	Увімкнено чітів: {0}
+{0} matching cheat	Знайдено чітів: {0}
 {0} cheat	Чітів: {0}
+{0} matching cheats	Знайдено чітів: {0}
 {0} cheats	Чітів: {0}
 {0} on	Увімкнено: {0}
-{0} matching cheat	Знайдено чітів: {0}
-{0} matching cheats	Знайдено чітів: {0}
 Press a button or direction. Anbernic / Escape cancels.	Натисніть кнопку або напрямок. Anbernic / Escape скасовує.
 More…	Ще…
 Reading your library…	Читання бібліотеки…
@@ -1662,7 +1742,9 @@ RetroAchievements	RetroAchievements
 Account	Обліковий запис
 RetroAchievements account	Обліковий запис RetroAchievements
 Achievements	Досягнення
+{0} more achievements	Ще досягнень: {0}
 {0} achievements	Досягнення: {0}
+{0} resume points	Точки продовження: {0}
 {0} points	Бали: {0}
 1 point	1 бал
 Unlocked {0}	Отримано {0}
@@ -1867,7 +1949,6 @@ Keep the handheld on until this is done.	Не вимикайте пристрі�
 {0} save	Збереження: {0}
 {0} saves	Збереження: {0}
 {0} resume point	Точки продовження: {0}
-{0} resume points	Точки продовження: {0}
 {0} hours of play time	Час гри: {0} год
 {0} favourite	Обране: {0}
 {0} favourites	Обране: {0}
@@ -1886,18 +1967,7 @@ Not now	Не зараз
 Something could not be read or written. The old card was only read: try again.	Щось не вдалося прочитати або записати. Стару картку лише читали: спробуйте ще раз.
 Coming from the stock system?	Ви перейшли зі штатної системи?
 Your saves can come with you.	Ваші збереження можна перенести.
-Snake	Змійка
-Press A or a direction to start	Натисни A або напрямок, щоб почати
-Press A to carry on	Натисни A, щоб продовжити
-You win!	Перемога!
-New best!	Новий рекорд!
-Game over	Гру завершено
 Best	Рекорд
-Play again	Грати знову
-With walls	Зі стінами
-Classic screen	Класичний екран
-Walls	Стіни
-Swipe on either screen to steer	Проведи по будь-якому екрану, щоб повернути
 Slower	Повільніше
 Faster	Швидше
 Pause	Пауза
@@ -1916,7 +1986,6 @@ Played for {0}	Грали {0}
 {0} photos	Фото: {0}
 First time playing	Уперше
 First time since {0}	Уперше з: {0}
-{0} more achievements	Ще досягнень: {0}
 Earlier today	Сьогодні раніше
 Where you left off	На чому ви зупинилися
 Away for {0}	Не було {0}
@@ -2032,6 +2101,7 @@ Text	Текст
 Save data	Збереження
 File	Файл
 {0} file	Файл {0}
+{0} GB free	Вільно {0} ГБ
 {0} free	Вільно: {0}
 Sort by	Сортувати за
 Could not open it	Не вдалося відкрити
@@ -2164,3 +2234,90 @@ on Home	у головному меню
 Someone is in PictoChat Room {0}	Хтось у кімнаті PictoChat {0}
 1 friend here	Тут 1 друг
 {0} friends here	Друзів тут: {0}
+A short buzz for buttons and taps.	Коротка вібрація під час натискань і дотиків.
+Details	Докладніше
+Everything else, in Settings.	Усе інше — у Налаштуваннях.
+Friends' handhelds on the same Wi-Fi see you here.	Консолі друзів у тій самій мережі Wi-Fi бачать вас тут.
+How bright both screens are.	Наскільки яскраві обидва екрани.
+Menu sounds and menu music.	Звуки й музика меню.
+Reach the card's files from a computer on this Wi-Fi.	Файли картки з комп'ютера в цій мережі Wi-Fi.
+Save both screens to the Album.	Зберегти обидва екрани в Альбом.
+Silence every sound at once.	Вимкнути всі звуки одразу.
+Switch between the light and the dark look.	Перемкнути світле й темне оформлення.
+Tap the speaker to mute.	Торкніться динаміка, щоб вимкнути звук.
+Turn Wi-Fi and Bluetooth off together.	Вимкнути Wi-Fi і Bluetooth разом.
+What is playing. Tap the card to open Music.	Що грає. Торкніться картки, щоб відкрити Музику.
+Looking for another RG DS on this Wi-Fi…	Шукаємо іншу RG DS у цій мережі Wi-Fi…
+Join a Wi-Fi network first: both handhelds need to be on the same one.	Спершу підключіться до Wi-Fi: обидві консолі мають бути в одній мережі.
+{0} wants to be friends	{0} хоче дружити
+Befriend	Подружитися
+Yes, both show {0}	Так, на обох {0}
+{0} needs to say yes too	{0} теж має погодитися
+No other RG DS has answered yet. It needs to be awake, on the same Wi-Fi, with Nearby on: press Befriend there too.	Інша RG DS поки не відповіла. Вона має бути увімкнена, в тій самій мережі Wi-Fi і з увімкненим «Поруч»: натисніть «Подружитися» і на ній.
+More than one handheld is befriending at once. Try again with just the two of you.	Подружитися намагаються одразу кілька консолей. Спробуйте знову лише вдвох.
+The other handheld did not say yes in time.	Інша консоль не погодилася вчасно.
+No other RG DS answered. It needs to be awake, on the same Wi-Fi, with Nearby on.	Інша RG DS не відповіла. Вона має бути увімкнена, в тій самій мережі Wi-Fi і з увімкненим «Поруч».
+Turn on and befriend	Увімкнути й подружитися
+No friends nearby	Поруч немає друзів
+Apps	Застосунки
+Remove app	Видалити застосунок
+Remove this app? What it saved stays.	Видалити цей застосунок? Збережені ним дані залишаться.
+Visible to everyone	Видно всім
+Visible to friends	Видно друзям
+Not on Wi-Fi	Немає Wi-Fi
+Both screens show {0}	На обох екранах {0}
+Nearby is off	«Поруч» вимкнено
+Turn it on to see friends and befriend handhelds on the same Wi-Fi.	Увімкніть, щоб бачити друзів і дружити з консолями в тій самій мережі Wi-Fi.
+Join the same Wi-Fi network as the other handheld.	Підключіться до тієї самої мережі Wi-Fi, що й інша консоль.
+Looking for handhelds nearby…	Шукаємо консолі поруч…
+The other RG DS needs to be awake, on this Wi-Fi, with Nearby on.	Інша RG DS має бути увімкнена, у цій мережі Wi-Fi і з «Поруч».
+Waiting for a yes	Чекаємо на згоду
+Said not now	Відповіли «Не зараз»
+Not friends yet	Ще не друзі
+Ask again	Запитати знову
+{0} said not now	{0}: не зараз
+{0} did not answer	{0} не відповів(ла)
+{0} has not answered yet	{0} ще не відповів(ла)
+{0} wants to be friends. Open Nearby in the Control Center to answer.	{0} хоче дружити. Відкрийте «Поруч» у пункті керування, щоб відповісти.
+See friends and befriend handhelds on the same Wi-Fi.	Бачте друзів і дружіть із консолями в тій самій мережі Wi-Fi.
+Befriend another RG DS: open Nearby in the Control Center and pick it from the list.	Подружіться з іншою RG DS: відкрийте «Поруч» у пункті керування й виберіть її в списку.
+Same as menu	Як у меню
+Games with their own DS language keep it.	Ігри з власною мовою DS збережуть її.
+{0} is a different version here	{0}: тут інша версія
+{0} is not in your library	{0} немає у вашій бібліотеці
+Joining {0}…	Приєднуємося: {0}…
+Join {0}	Приєднатися: {0}
+Store	Крамниця
+Featured	Вибране
+Create	Творчість
+Watch & listen	Дивитися й слухати
+Look	Вигляд
+Installed	Встановлено
+Update all	Оновити все
+Uses the internet	Використовує інтернет
+From the author's GitHub	З GitHub автора
+1 update waiting	Чекає 1 оновлення
+{0} updates waiting	Чекають оновлення: {0}
+Apps made for both screens	Застосунки для обох екранів
+The store needs the internet the first time	Крамниці вперше потрібен інтернет
+Connect to Wi-Fi, then open the Store again.	Під'єднайтеся до Wi-Fi і знову відкрийте Крамницю.
+The store list could not be verified	Не вдалося перевірити список крамниці
+Nothing is installed from it until it can be checked again.	З нього нічого не встановлюється, доки його не можна знову перевірити.
+Nothing here yet	Тут поки нічого немає
+New apps arrive with the store's list.	Нові застосунки надходять зі списком крамниці.
+The store did not open	Крамниця не відкрилася
+Sections	Розділи
+Remove this app?	Видалити цей застосунок?
+Remove data too	Видалити й дані
+The app is not on the Apps shelf yet.	Застосунку ще немає на полиці «Застосунки».
+The Sound toy is on the Apps shelf now	Звукова іграшка тепер на полиці «Застосунки»
+{0} is on your Apps shelf.	{0} тепер на полиці «Застосунки».
+The app list is not available. Check Wi-Fi and try again.	Список застосунків недоступний. Перевірте Wi-Fi і спробуйте ще раз.
+The app list could not be verified. Try again later.	Не вдалося перевірити список застосунків. Спробуйте пізніше.
+Play together	Грати разом
+{0} wants to play	{0} хоче пограти
+Play with {0}	Грати з {0}
+{0} said yes	{0}: так
+{0} needs the game first	{0}: спершу потрібна гра
+No DS games to play	Немає ігор DS
+{0} wants to play. Open Nearby in the Control Center.	{0} хоче пограти. Відкрийте «Поруч» у пункті керування.

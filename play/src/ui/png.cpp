@@ -11,7 +11,9 @@
 namespace play {
 namespace {
 
-uint32_t be32(const uint8_t* p) { return uint32_t(p[0]) << 24 | uint32_t(p[1]) << 16 | uint32_t(p[2]) << 8 | p[3]; }
+uint32_t be32(const uint8_t* p) {
+    return uint32_t(p[0]) << 24 | uint32_t(p[1]) << 16 | uint32_t(p[2]) << 8 | p[3];
+}
 
 uint32_t le32(const uint8_t* p) {
     return uint32_t(p[0]) | uint32_t(p[1]) << 8 | uint32_t(p[2]) << 16 | uint32_t(p[3]) << 24;
@@ -19,9 +21,13 @@ uint32_t le32(const uint8_t* p) {
 
 // The 0-255 value under a colour mask (0: the channel is absent).
 int channel(uint32_t v, uint32_t mask) {
-    if (!mask) return -1;
+    if (!mask) {
+        return -1;
+    }
     int shift = 0;
-    while (!(mask >> shift & 1)) ++shift;
+    while (!(mask >> shift & 1)) {
+        ++shift;
+    }
     const uint32_t top = mask >> shift;
     return int(((v & mask) >> shift) * 255 / top);
 }
@@ -45,7 +51,9 @@ bool read_png(const std::string& path, std::vector<uint32_t>& pixels, int& width
     std::vector<uint8_t> compressed, palette, transparency;
     for (size_t at = 8; at + 12 <= data.size();) {
         uint32_t length = be32(&data[at]);
-        if (length > data.size() - at - 12) break;
+        if (length > data.size() - at - 12) {
+            break;
+        }
         const uint8_t* chunk = &data[at + 8];
         std::string tag(reinterpret_cast<const char*>(&data[at + 4]), 4);
         if (tag == "IHDR" && length >= 13) {
@@ -54,10 +62,15 @@ bool read_png(const std::string& path, std::vector<uint32_t>& pixels, int& width
             depth = chunk[8];
             type = chunk[9];
             interlace = chunk[12];
-        } else if (tag == "PLTE") palette.assign(chunk, chunk + length);
-        else if (tag == "tRNS") transparency.assign(chunk, chunk + length);
-        else if (tag == "IDAT") compressed.insert(compressed.end(), chunk, chunk + length);
-        else if (tag == "IEND") break;
+        } else if (tag == "PLTE") {
+            palette.assign(chunk, chunk + length);
+        } else if (tag == "tRNS") {
+            transparency.assign(chunk, chunk + length);
+        } else if (tag == "IDAT") {
+            compressed.insert(compressed.end(), chunk, chunk + length);
+        } else if (tag == "IEND") {
+            break;
+        }
         at += length + 12;
     }
     const int channels = type == 6 ? 4 : type == 2 ? 3 : type == 4 ? 2 : type == 0 || type == 3 ? 1 : 0;
@@ -104,15 +117,21 @@ bool read_png(const std::string& path, std::vector<uint32_t>& pixels, int& width
                 r = palette[i * 3];
                 g = palette[i * 3 + 1];
                 b = palette[i * 3 + 2];
-                if (i < transparency.size()) a = transparency[i];
+                if (i < transparency.size()) {
+                    a = transparency[i];
+                }
             } else if (channels <= 2) {
                 r = g = b = p[0];
-                if (channels == 2) a = p[1];
+                if (channels == 2) {
+                    a = p[1];
+                }
             } else {
                 r = p[0];
                 g = p[1];
                 b = p[2];
-                if (channels == 4) a = p[3];
+                if (channels == 4) {
+                    a = p[3];
+                }
             }
             pixels[size_t(y) * width + x] = r | g << 8 | b << 16 | a << 24;
         }

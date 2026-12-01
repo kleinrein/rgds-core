@@ -28,17 +28,23 @@ public:
   // Call once a frame with whether the console is asleep (nds.sleeping).
   // Returns true if state changed, stores it in `closed`.
   bool poll(bool& closed, bool asleep = false);
+
   bool has_switch() const { return fd_ >= 0; }
+
   // The host came back from suspend: start the synthetic pulse (if enabled).
   void resumed();
+
   bool pulsing() const { return pulse_ > 0; }
+
   void enable_pulse(bool on) { pulse_enabled_ = on; }
+
   // Whether a host suspend has passed since the last call, pulse or no pulse.
   bool take_host_resumed() {
     const bool was = host_resumed_;
     host_resumed_ = false;
     return was;
   }
+
   void set_switch(bool closed) { closed_ = closed; } // tests: no evdev switch to read
 
   static constexpr int kMinClosedFrames = 60;

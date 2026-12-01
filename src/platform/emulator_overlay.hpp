@@ -26,6 +26,7 @@ inline bool dscore_screens_swapped() {
     }();
     return swapped;
 }
+
 inline void* overlay_library() {
     static void* library = []() {
         const char* path = std::getenv("RGDS_SDL_LIBRARY");
@@ -33,21 +34,26 @@ inline void* overlay_library() {
     }();
     return library;
 }
+
 template <class T> T overlay_sdl(const char* name) {
     RGDS_PROFILE(sdl_lookups, 1);
     auto* library = overlay_library();
     return library ? reinterpret_cast<T>(dlsym(library, name)) : nullptr;
 }
+
 class EmulatorOverlay {
     std::mutex mutex;
     OverlayFrame frame;
+
     struct Textures {
         SDL_Texture* texture[2]{};
         bool straight[2]{};
         uint32_t version[2]{};
         std::vector<unsigned char> conversion;
     };
+
     std::map<SDL_Renderer*, Textures> textures;
+
     struct Gpu {
         unsigned int program = 0, texture[2]{}, buffer = 0;
         uint32_t version[2]{};
@@ -55,20 +61,24 @@ class EmulatorOverlay {
         bool vertices = false;
         std::array<void*, 39> functions{};
     };
+
     std::map<void*, Gpu> contexts;
     std::string capture_token;
     bool captured[2]{}, capture_active = false;
     unsigned long long capture_poll_at = 0;
     std::vector<unsigned char> composite;
     uint32_t composite_version = 0, menu_version = 0;
+
     // The rows and columns of each panel's pixels that carry any alpha, found
     // once per composition: a HUD alone covers a small box of the panel, and
     // the CPU blend (canvas) walks only that.
     struct Box {
         int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
     };
+
     Box boxes[2]{};
     uint32_t boxes_version = ~0u;
+
     const Box& box(int index) {
         if (boxes_version != composite_version) {
             boxes_version = composite_version;
@@ -79,12 +89,17 @@ class EmulatorOverlay {
                     for (int y = 0; y < 480; y++) {
                         const unsigned char* row = p + size_t(y) * 640 * 4;
                         int first = -1, last = -1;
-                        for (int x = 0; x < 640; x++)
+                        for (int x = 0; x < 640; x++) {
                             if (row[x * 4 + 3]) {
-                                if (first < 0) first = x;
+                                if (first < 0) {
+                                    first = x;
+                                }
                                 last = x;
                             }
-                        if (first < 0) continue;
+                        }
+                        if (first < 0) {
+                            continue;
+                        }
                         b.x0 = std::min(b.x0, first);
                         b.x1 = std::max(b.x1, last + 1);
                         b.y0 = std::min(b.y0, y);
@@ -96,11 +111,13 @@ class EmulatorOverlay {
         }
         return boxes[index];
     }
+
     bool menu_visible = false, hud_visible = false, fps_visible = false, ff_visible = false, ff_active = false;
     double fps_value = -1, drawn_fps = -1;
     bool fps_game = false;
     int volume_level = -1, drawn_volume = -1;
     unsigned long long volume_until = 0;
+
     // Engine notices (rgds_toast, RetroAchievements in DSCore): one at a time
     // on the lower panel, the rest waiting; none starts under the menu.
     struct Toast {
@@ -110,6 +127,7 @@ class EmulatorOverlay {
         unsigned ms = 0;                   // how long it stays; 0: by kind
         unsigned long long not_before = 0; // clock() before which it waits
     };
+
     std::deque<Toast> toasts;
     Toast toast_now;
     bool toast_on = false, toast_visible = false;
@@ -121,8 +139,11 @@ class EmulatorOverlay {
     int drawn_flash = -1;
     bool flash_visible = false;
     std::string flashed_token;
+
     int flash_level() {
-        if (!flash_start) return -1;
+        if (!flash_start) {
+            return -1;
+        }
         const auto age = clock() - flash_start;
         if (age >= flash_ms) {
             flash_start = 0;
@@ -131,11 +152,13 @@ class EmulatorOverlay {
         // Steps of 12 keep it to about a dozen compositions however fast the game presents.
         return (210 - int(age * 210 / flash_ms)) / 12 * 12;
     }
+
     static unsigned long long clock() {
         return std::chrono::duration_cast<std::chrono::milliseconds>(
                    std::chrono::steady_clock::now().time_since_epoch())
             .count();
     }
+
     // The play journal's cards (kind 3, the launcher's journal_screen.hpp tells the same story): "Where you left off"
     // once a resumed game is up, from RGDS_RESUME_NOTE ("header<TAB>detail", only for a launch that lands on the
     // automatic checkpoint, runtime/emulators.py), and "Welcome back" after the device slept two minutes or more.
@@ -143,25 +166,36 @@ class EmulatorOverlay {
     unsigned long long notes_started = 0, asleep_checked = 0;
     bool resume_noted = false;
     long long asleep_base = -1;
+
     static long long suspended_seconds() {
         // The boot clock runs on through a suspend and the monotonic one does not: their gap is time asleep.
 #ifdef CLOCK_BOOTTIME
         timespec boot{}, mono{};
-        if (clock_gettime(CLOCK_BOOTTIME, &boot) != 0 || clock_gettime(CLOCK_MONOTONIC, &mono) != 0) return -1;
+        if (clock_gettime(CLOCK_BOOTTIME, &boot) != 0 || clock_gettime(CLOCK_MONOTONIC, &mono) != 0) {
+            return -1;
+        }
         return (long long)boot.tv_sec - (long long)mono.tv_sec;
 #else
         return -1;
 #endif
     }
+
     static std::string away_span(long long seconds) {
         const long long hours = seconds / 3600, minutes = (seconds / 60) % 60, days = hours / 24;
-        if (days >= 2) return std::to_string(days) + "d";
-        if (hours) return std::to_string(hours) + "h" + (minutes ? " " + std::to_string(minutes) + "m" : "");
+        if (days >= 2) {
+            return std::to_string(days) + "d";
+        }
+        if (hours) {
+            return std::to_string(hours) + "h" + (minutes ? " " + std::to_string(minutes) + "m" : "");
+        }
         return std::to_string(std::max(1LL, minutes)) + "m";
     }
+
     void journal_notes() {
         const auto now = clock();
-        if (!notes_started) notes_started = now;
+        if (!notes_started) {
+            notes_started = now;
+        }
         const char* game = std::getenv("RGDS_GAME_TITLE");
         const std::string title = game ? game : "";
         if (!resume_noted && now - notes_started >= 1200) {
@@ -170,26 +204,37 @@ class EmulatorOverlay {
             if (note && *note && !title.empty()) {
                 const std::string text = note;
                 const auto tab = text.find('\t');
-                if (toasts.size() >= 6) toasts.pop_front();
+                if (toasts.size() >= 6) {
+                    toasts.pop_front();
+                }
                 toasts.push_back(Toast{3, 0, title, tab == std::string::npos ? std::string() : text.substr(tab + 1),
                                        text.substr(0, tab), 4500, 0});
             }
         }
-        if (now - asleep_checked < 1000) return;
+        if (now - asleep_checked < 1000) {
+            return;
+        }
         asleep_checked = now;
         const long long asleep = suspended_seconds();
-        if (asleep < 0) return;
+        if (asleep < 0) {
+            return;
+        }
         if (asleep_base >= 0 && asleep - asleep_base >= 120 && !title.empty()) {
             std::string away = hud::word("RGDS_HUD_AWAY", "Away for {0}");
             const auto at = away.find("{0}");
-            if (at != std::string::npos) away.replace(at, 3, away_span(asleep - asleep_base));
-            if (toasts.size() >= 6) toasts.pop_front();
+            if (at != std::string::npos) {
+                away.replace(at, 3, away_span(asleep - asleep_base));
+            }
+            if (toasts.size() >= 6) {
+                toasts.pop_front();
+            }
             // A moment after the wake, so the panels are lit before it starts.
             toasts.push_back(
                 Toast{3, 0, title, away, hud::word("RGDS_HUD_WELCOME_BACK", "Welcome back"), 4000, now + 700});
         }
         asleep_base = asleep;
     }
+
     bool ready(bool visible) {
         journal_notes();
         const char* path = std::getenv("RGDS_OVERLAY_FILE");
@@ -197,7 +242,9 @@ class EmulatorOverlay {
         bool hud = volume_level >= 0 && clock() < volume_until;
         bool fps = fps_value >= 0 && !menu;
         bool ff = ff_active && !menu;
-        if (toast_on && clock() >= toast_until) toast_on = false;
+        if (toast_on && clock() >= toast_until) {
+            toast_on = false;
+        }
         if (!toast_on && !menu && !toasts.empty() && clock() >= toasts.front().not_before) {
             toast_now = std::move(toasts.front());
             toasts.pop_front();
@@ -222,14 +269,24 @@ class EmulatorOverlay {
             if (hud || fps || ff || toast || flash) {
                 composite.resize(overlay_panel_bytes * (menu || toast || flash ? 2 : 1));
                 RGDS_PROFILE(composites, 1);
-                if (menu) std::memcpy(composite.data(), frame.panel(0), composite.size());
-                else std::fill(composite.begin(), composite.end(), flash ? (unsigned char)level : 0);
-                if (hud) draw_volume_hud(composite.data(), volume_level);
-                if (ff) draw_fast_forward_hud(composite.data());
-                if (fps) draw_fps_hud(composite.data(), fps_value, fps_game);
-                if (toast)
+                if (menu) {
+                    std::memcpy(composite.data(), frame.panel(0), composite.size());
+                } else {
+                    std::fill(composite.begin(), composite.end(), flash ? (unsigned char)level : 0);
+                }
+                if (hud) {
+                    draw_volume_hud(composite.data(), volume_level);
+                }
+                if (ff) {
+                    draw_fast_forward_hud(composite.data());
+                }
+                if (fps) {
+                    draw_fps_hud(composite.data(), fps_value, fps_game);
+                }
+                if (toast) {
                     hud::toast(composite.data() + overlay_panel_bytes, toast_now.kind, toast_now.title,
                                toast_now.detail, toast_now.points, toast_now.header);
+                }
             }
             menu_visible = menu;
             hud_visible = hud;
@@ -246,18 +303,24 @@ class EmulatorOverlay {
         }
         return true;
     }
+
     const unsigned char* pixels(int index) const {
         return (hud_visible || fps_visible || ff_visible || toast_visible || flash_visible)
                    ? composite.data() + index * overlay_panel_bytes
                    : frame.panel(index);
     }
+
     bool has_panel(int index) const {
         return menu_visible || flash_visible || ((hud_visible || fps_visible || ff_visible) && index == 0) ||
                (toast_visible && index == 1);
     }
+
     void acknowledge() {
-        if (menu_visible) frame.acknowledge();
+        if (menu_visible) {
+            frame.acknowledge();
+        }
     }
+
     int panel(SDL_Window* window) {
         static auto display = overlay_sdl<decltype(&SDL_GetWindowDisplayIndex)>("SDL_GetWindowDisplayIndex");
         static auto title = overlay_sdl<decltype(&SDL_GetWindowTitle)>("SDL_GetWindowTitle");
@@ -265,8 +328,9 @@ class EmulatorOverlay {
         // DSCore's windows go by display: 0 is the top panel on Weston and on
         // KMSDRM, where RGDS swaps the windows' contents (--screen bottom).
         // Without that swap (RG DS OS) each window shows what its title says.
-        if (name && std::strstr(name, "RG DS Core") && window && display)
+        if (name && std::strstr(name, "RG DS Core") && window && display) {
             return dscore_screens_swapped() ? (display(window) == 1 ? 1 : 0) : std::strstr(name, "Bottom") ? 1 : 0;
+        }
         return (window && display && display(window) == 1) ||
                        (name && (std::strstr(name, "Bottom") || std::strstr(name, "bottom")))
                    ? 1
@@ -279,14 +343,19 @@ public:
         static auto window = overlay_sdl<decltype(&SDL_RenderGetWindow)>("SDL_RenderGetWindow");
         return window ? panel(window(renderer)) : 0;
     }
+
     // The bridge's buzz for a screenshot's shutter; called with the overlay locked, from a present thread.
     void (*on_shutter)() = nullptr;
+
     // An engine's notice for the lower panel; at most a few wait their turn.
     void toast(int kind, std::string title, std::string detail, int points) {
         std::lock_guard<std::mutex> guard(mutex);
-        if (toasts.size() >= 6) toasts.pop_front();
+        if (toasts.size() >= 6) {
+            toasts.pop_front();
+        }
         toasts.push_back(Toast{kind, points, std::move(title), std::move(detail), {}, 0, 0});
     }
+
     // Leaving the game: a card on the lower panel ahead of any notice still waiting, up until the process goes, so
     // the seconds a big checkpoint takes to write (a Dreamcast's is ~37 MB) read as saving rather than a freeze.
     void busy(std::string header, std::string title, std::string detail) {
@@ -297,28 +366,38 @@ public:
         toast_until = ~0ull;
         ++toast_serial;
     }
+
     void fps(double value, bool game = false) {
         std::lock_guard<std::mutex> guard(mutex);
-        if (fps_game != game) drawn_fps = -1;
+        if (fps_game != game) {
+            drawn_fps = -1;
+        }
         fps_value = value;
         fps_game = game;
     }
+
     void fast_forward(bool active) {
         std::lock_guard<std::mutex> guard(mutex);
         ff_active = active;
     }
+
     void volume(int level) {
         std::lock_guard<std::mutex> guard(mutex);
         volume_level = std::clamp(level, 0, 100);
         volume_until = clock() + 1800;
     }
+
     // The launcher's capture request (RGDS_CONTROL_FILE.capture, one token
     // per request), polled at most every 100 ms before composition. True when
     // this call (before or after the HUD, per the token) should capture.
     bool capture_wanted(bool after_hud) {
-        if (after_hud && !capture_active) return false;
+        if (after_hud && !capture_active) {
+            return false;
+        }
         const char* control = std::getenv("RGDS_CONTROL_FILE");
-        if (!control) return false;
+        if (!control) {
+            return false;
+        }
         static const std::string request = std::string(control) + ".capture";
         auto time = clock();
         if (!after_hud && (!capture_poll_at || time - capture_poll_at >= 100)) {
@@ -334,13 +413,16 @@ public:
         }
         return capture_active && (capture_token.rfind("hud-", 0) == 0) == after_hud;
     }
+
     // A finished panel capture: published atomically; the request is
     // acknowledged (removed) once both panels, or the combined frame, are out.
     void publish_capture(SDL_Surface* bitmap, int index, bool combined) {
         static auto file = overlay_sdl<decltype(&SDL_RWFromFile)>("SDL_RWFromFile");
         static auto save = overlay_sdl<decltype(&SDL_SaveBMP_RW)>("SDL_SaveBMP_RW");
         const char* control = std::getenv("RGDS_CONTROL_FILE");
-        if (!control || !file || !save) return;
+        if (!control || !file || !save) {
+            return;
+        }
         std::string output = std::string(control) + (combined ? ".capture-combined.bmp"
                                                      : index  ? ".capture-bottom.bmp"
                                                               : ".capture-top.bmp");
@@ -348,55 +430,82 @@ public:
         if (stream && save(bitmap, stream, 1) == 0) {
             rename((output + ".pending").c_str(), output.c_str());
             captured[index] = true;
-            if (combined) captured[1] = true;
+            if (combined) {
+                captured[1] = true;
+            }
         }
         // A screenshot (not the menu's backdrop): the shutter shows on the first panel out, after its pixels are saved.
         if (captured[index] && capture_token.rfind("shot-", 0) == 0 && flashed_token != capture_token) {
             flashed_token = capture_token;
             flash_start = clock();
-            if (on_shutter) on_shutter();
+            if (on_shutter) {
+                on_shutter();
+            }
         }
         if (captured[0] && captured[1]) {
             unlink((std::string(control) + ".capture").c_str());
             capture_active = false;
         }
     }
+
     // Ordinary captures omit UI for save thumbnails. A diagnostic hud- token
     // captures after composition, allowing on-device verification of owned HUDs.
     void capture(SDL_Renderer* renderer, bool after_hud = false) {
         std::lock_guard<std::mutex> guard(mutex);
-        if (!capture_wanted(after_hud)) return;
+        if (!capture_wanted(after_hud)) {
+            return;
+        }
         static auto size = overlay_sdl<decltype(&SDL_GetRendererOutputSize)>("SDL_GetRendererOutputSize");
         static auto create = overlay_sdl<decltype(&SDL_CreateRGBSurfaceWithFormat)>("SDL_CreateRGBSurfaceWithFormat");
         static auto read = overlay_sdl<decltype(&SDL_RenderReadPixels)>("SDL_RenderReadPixels");
         static auto release = overlay_sdl<decltype(&SDL_FreeSurface)>("SDL_FreeSurface");
-        if (!size || !create || !read || !release) return;
+        if (!size || !create || !read || !release) {
+            return;
+        }
         int w = 0, h = 0;
-        if (size(renderer, &w, &h) != 0 || w <= 0 || h <= 0 || w * h > 4096 * 4096) return;
+        if (size(renderer, &w, &h) != 0 || w <= 0 || h <= 0 || w * h > 4096 * 4096) {
+            return;
+        }
         using Window = SDL_Window* (*)(SDL_Renderer*);
         static auto window = overlay_sdl<Window>("SDL_RenderGetWindow");
         bool combined = w >= h * 2 || h >= w * 3 / 2;
         int index = combined ? 0 : panel(window ? window(renderer) : nullptr);
-        if (captured[index]) return;
+        if (captured[index]) {
+            return;
+        }
         auto* bitmap = create(0, w, h, 32, SDL_PIXELFORMAT_RGBA32);
-        if (!bitmap) return;
-        if (read(renderer, nullptr, bitmap->format->format, bitmap->pixels, bitmap->pitch) == 0)
+        if (!bitmap) {
+            return;
+        }
+        if (read(renderer, nullptr, bitmap->format->format, bitmap->pixels, bitmap->pitch) == 0) {
             publish_capture(bitmap, index, combined);
+        }
         release(bitmap);
     }
+
     // The same capture from DSCore's direct present (rgds_present_canvas):
     // the frame as 0xAARRGGBB words, `pitch` words apart, panel `index`.
     void capture_canvas(const uint32_t* px, int w, int h, int pitch, int index, bool after_hud) {
         std::lock_guard<std::mutex> guard(mutex);
-        if (!capture_wanted(after_hud) || w <= 0 || h <= 0 || w * h > 4096 * 4096) return;
+        if (!capture_wanted(after_hud) || w <= 0 || h <= 0 || w * h > 4096 * 4096) {
+            return;
+        }
         bool combined = w >= h * 2 || h >= w * 3 / 2;
-        if (combined) index = 0;
-        if (captured[index]) return;
+        if (combined) {
+            index = 0;
+        }
+        if (captured[index]) {
+            return;
+        }
         static auto create = overlay_sdl<decltype(&SDL_CreateRGBSurfaceWithFormat)>("SDL_CreateRGBSurfaceWithFormat");
         static auto release = overlay_sdl<decltype(&SDL_FreeSurface)>("SDL_FreeSurface");
-        if (!create || !release) return;
+        if (!create || !release) {
+            return;
+        }
         auto* bitmap = create(0, w, h, 32, SDL_PIXELFORMAT_RGBA32);
-        if (!bitmap) return;
+        if (!bitmap) {
+            return;
+        }
         for (int y = 0; y < h; y++) {
             auto* out = static_cast<unsigned char*>(bitmap->pixels) + size_t(y) * bitmap->pitch;
             const uint32_t* in = px + size_t(y) * pitch;
@@ -411,10 +520,13 @@ public:
         publish_capture(bitmap, index, combined);
         release(bitmap);
     }
+
     void capture_gl(SDL_Window* window) {
         std::lock_guard<std::mutex> guard(mutex);
         const char* control = std::getenv("RGDS_CONTROL_FILE");
-        if (!control) return;
+        if (!control) {
+            return;
+        }
         auto time = clock();
         if (!capture_poll_at || time - capture_poll_at >= 100) {
             capture_poll_at = time;
@@ -426,39 +538,54 @@ public:
                 captured[0] = captured[1] = false;
             }
         }
-        if (!capture_active) return;
+        if (!capture_active) {
+            return;
+        }
         static auto proc = overlay_sdl<decltype(&SDL_GL_GetProcAddress)>("SDL_GL_GetProcAddress");
         static auto size = overlay_sdl<decltype(&SDL_GL_GetDrawableSize)>("SDL_GL_GetDrawableSize");
         static auto create = overlay_sdl<decltype(&SDL_CreateRGBSurfaceWithFormat)>("SDL_CreateRGBSurfaceWithFormat");
         static auto release = overlay_sdl<decltype(&SDL_FreeSurface)>("SDL_FreeSurface");
-        if (!proc || !size || !create || !release) return;
+        if (!proc || !size || !create || !release) {
+            return;
+        }
         using Read = void (*)(int, int, int, int, unsigned, unsigned, void*);
         using Get = void (*)(unsigned, int*);
         using Set = void (*)(unsigned, int);
         auto read = reinterpret_cast<Read>(proc("glReadPixels"));
         auto get = reinterpret_cast<Get>(proc("glGetIntegerv"));
         auto set = reinterpret_cast<Set>(proc("glPixelStorei"));
-        if (!read || !get || !set) return;
+        if (!read || !get || !set) {
+            return;
+        }
         int w = 0, h = 0;
         size(window, &w, &h);
-        if (w <= 0 || h <= 0 || w > 2560 || h > 1920) return;
+        if (w <= 0 || h <= 0 || w > 2560 || h > 1920) {
+            return;
+        }
         bool combined = w >= h * 2 || h >= w * 3 / 2;
         int index = combined ? 0 : panel(window);
-        if (captured[index]) return;
+        if (captured[index]) {
+            return;
+        }
         auto* bitmap = create(0, w, h, 32, SDL_PIXELFORMAT_RGBA32);
-        if (!bitmap) return;
+        if (!bitmap) {
+            return;
+        }
         int alignment = 4;
         get(0x0d05, &alignment);
         set(0x0d05, 4);
         read(0, 0, w, h, 0x1908, 0x1401, bitmap->pixels);
         set(0x0d05, alignment);
         auto* bytes = static_cast<unsigned char*>(bitmap->pixels);
-        for (int y = 0; y < h / 2; y++)
-            for (int x = 0; x < bitmap->pitch; x++)
+        for (int y = 0; y < h / 2; y++) {
+            for (int x = 0; x < bitmap->pitch; x++) {
                 std::swap(bytes[y * bitmap->pitch + x], bytes[(h - 1 - y) * bitmap->pitch + x]);
+            }
+        }
         publish_capture(bitmap, index, combined);
         release(bitmap);
     }
+
     // The overlay over DSCore's direct present: the finished frame of panel
     // `index` as 0xAARRGGBB words (`pitch` words apart) before it is copied to
     // the scanout buffer. The same composition as renderer()/gl(): a live
@@ -466,7 +593,9 @@ public:
     // pixels go over it (nearest-sampled when the frame is not 640x480).
     void canvas(uint32_t* px, int w, int h, int pitch, int index, bool visible) {
         std::lock_guard<std::mutex> guard(mutex);
-        if (w <= 0 || h <= 0 || !ready(visible) || !has_panel(index)) return;
+        if (w <= 0 || h <= 0 || !ready(visible) || !has_panel(index)) {
+            return;
+        }
         static const bool live_menu = [] {
             const char* v = std::getenv("RGDS_MENU_LIVE");
             return v && std::string(v) == "1";
@@ -493,7 +622,9 @@ public:
             for (int x = x_lo; x < x_hi; x++) {
                 const unsigned char* s = in + (w == 640 ? x : x * 640 / w) * 4;
                 const unsigned a = s[3];
-                if (!a) continue;
+                if (!a) {
+                    continue;
+                }
                 if (a == 255) {
                     row[x] = 0xFF000000u | (unsigned(s[0]) << 16) | (unsigned(s[1]) << 8) | s[2];
                     continue;
@@ -509,9 +640,12 @@ public:
         RGDS_PROFILE(draws, 1);
         acknowledge();
     }
+
     void renderer(SDL_Renderer* renderer, bool visible) {
         std::lock_guard<std::mutex> guard(mutex);
-        if (!ready(visible)) return;
+        if (!ready(visible)) {
+            return;
+        }
 #define FN(name) static auto name = overlay_sdl<decltype(&SDL_##name)>("SDL_" #name)
         FN(GetRendererOutputSize);
         FN(RenderGetLogicalSize);
@@ -536,19 +670,26 @@ public:
         if (!GetRendererOutputSize || !RenderGetLogicalSize || !RenderGetScale || !RenderGetViewport ||
             !RenderGetClipRect || !RenderIsClipEnabled || !RenderSetLogicalSize || !RenderSetScale ||
             !RenderSetViewport || !RenderSetClipRect || !GetRenderTarget || !SetRenderTarget || !CreateTexture ||
-            !UpdateTexture || !SetTextureBlendMode || !ComposeCustomBlendMode || !RenderCopy)
+            !UpdateTexture || !SetTextureBlendMode || !ComposeCustomBlendMode || !RenderCopy) {
             return;
+        }
         int w = 0, h = 0, lw = 0, lh = 0;
         float sx = 1, sy = 1;
         SDL_Rect viewport{}, clip{};
-        if (GetRendererOutputSize(renderer, &w, &h) != 0 || w <= 0 || h <= 0) return;
+        if (GetRendererOutputSize(renderer, &w, &h) != 0 || w <= 0 || h <= 0) {
+            return;
+        }
         using Window = SDL_Window* (*)(SDL_Renderer*);
         static auto window = overlay_sdl<Window>("SDL_RenderGetWindow");
         auto* output_window = window ? window(renderer) : nullptr;
         auto* target = GetRenderTarget(renderer);
         int single = !target && w < h * 2 && h < w * 3 / 2 ? panel(output_window) : -1;
-        auto required = [&](int index) { return has_panel(index) && (single < 0 || single == index); };
-        if (!required(0) && !required(1)) return;
+        auto required = [&](int index) {
+            return has_panel(index) && (single < 0 || single == index);
+        };
+        if (!required(0) && !required(1)) {
+            return;
+        }
         RenderGetLogicalSize(renderer, &lw, &lh);
         RenderGetScale(renderer, &sx, &sy);
         RenderGetViewport(renderer, &viewport);
@@ -559,7 +700,7 @@ public:
         static auto blend =
             ComposeCustomBlendMode(SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA, SDL_BLENDOPERATION_ADD,
                                    SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA, SDL_BLENDOPERATION_ADD);
-        for (int i = 0; i < 2; i++)
+        for (int i = 0; i < 2; i++) {
             if (required(i)) {
                 if (!cached.texture[i]) {
                     cached.texture[i] =
@@ -569,7 +710,9 @@ public:
                         SetTextureBlendMode(cached.texture[i], SDL_BLENDMODE_BLEND);
                     }
                 }
-                if (!cached.texture[i]) return;
+                if (!cached.texture[i]) {
+                    return;
+                }
                 if (cached.version[i] != composite_version) {
                     const unsigned char* data = pixels(i);
                     if (cached.straight[i]) {
@@ -577,27 +720,37 @@ public:
                         straight.assign(data, data + overlay_panel_bytes);
                         for (size_t n = 0; n < straight.size(); n += 4) {
                             unsigned alpha = straight[n + 3];
-                            if (alpha == 255) continue;
+                            if (alpha == 255) {
+                                continue;
+                            }
                             if (!alpha) {
                                 straight[n] = straight[n + 1] = straight[n + 2] = 0;
                                 continue;
                             }
-                            for (int c = 0; c < 3; c++)
+                            for (int c = 0; c < 3; c++) {
                                 straight[n + c] = std::min(255u, unsigned(straight[n + c]) * 255 / alpha);
+                            }
                         }
                         data = straight.data();
                     }
                     RGDS_PROFILE(texture_uploads, 1);
-                    if (UpdateTexture(cached.texture[i], nullptr, data, 640 * 4) != 0) return;
+                    if (UpdateTexture(cached.texture[i], nullptr, data, 640 * 4) != 0) {
+                        return;
+                    }
                     cached.version[i] = composite_version;
                 }
             }
-        if (SetRenderTarget(renderer, nullptr) != 0) return;
+        }
+        if (SetRenderTarget(renderer, nullptr) != 0) {
+            return;
+        }
         if (GetRendererOutputSize(renderer, &w, &h) != 0 || w <= 0 || h <= 0) {
             SetRenderTarget(renderer, target);
             return;
         }
-        if (RenderSetIntegerScale) RenderSetIntegerScale(renderer, SDL_FALSE);
+        if (RenderSetIntegerScale) {
+            RenderSetIntegerScale(renderer, SDL_FALSE);
+        }
         RenderSetLogicalSize(renderer, 0, 0);
         RenderSetScale(renderer, 1, 1);
         RenderSetViewport(renderer, nullptr);
@@ -630,19 +783,21 @@ public:
             }
         }
         if (w >= h * 2) {
-            for (int i = 0; i < 2; i++)
+            for (int i = 0; i < 2; i++) {
                 if (has_panel(i)) {
                     SDL_Rect box{i * w / 2, 0, w / 2, h};
                     RGDS_PROFILE(draws, 1);
                     ok = RenderCopy(renderer, cached.texture[i], nullptr, &box) == 0 && ok;
                 }
+            }
         } else if (h >= w * 3 / 2) {
-            for (int i = 0; i < 2; i++)
+            for (int i = 0; i < 2; i++) {
                 if (has_panel(i)) {
                     SDL_Rect box{0, i * h / 2, w, h / 2};
                     RGDS_PROFILE(draws, 1);
                     ok = RenderCopy(renderer, cached.texture[i], nullptr, &box) == 0 && ok;
                 }
+            }
         } else {
             int index = panel(output_window);
             if (has_panel(index)) {
@@ -652,30 +807,45 @@ public:
             }
         }
         SetRenderTarget(renderer, target);
-        if (RenderSetIntegerScale) RenderSetIntegerScale(renderer, integer ? SDL_TRUE : SDL_FALSE);
+        if (RenderSetIntegerScale) {
+            RenderSetIntegerScale(renderer, integer ? SDL_TRUE : SDL_FALSE);
+        }
         RenderSetLogicalSize(renderer, lw, lh);
         RenderSetScale(renderer, sx, sy);
         RenderSetViewport(renderer, &viewport);
         RenderSetClipRect(renderer, clipped ? &clip : nullptr);
-        if (ok) acknowledge();
+        if (ok) {
+            acknowledge();
+        }
     }
+
     void destroy(SDL_Renderer* renderer) {
         std::lock_guard<std::mutex> guard(mutex);
         auto found = textures.find(renderer);
-        if (found == textures.end()) return;
+        if (found == textures.end()) {
+            return;
+        }
         static auto release = overlay_sdl<decltype(&SDL_DestroyTexture)>("SDL_DestroyTexture");
-        if (release)
-            for (auto texture : found->second.texture)
-                if (texture) release(texture);
+        if (release) {
+            for (auto texture : found->second.texture) {
+                if (texture) {
+                    release(texture);
+                }
+            }
+        }
         textures.erase(found);
     }
+
     void destroy_gl(SDL_GLContext context) {
         std::lock_guard<std::mutex> guard(mutex);
         contexts.erase(context);
     }
+
     void gl(SDL_Window* window, bool visible) {
         std::lock_guard<std::mutex> guard(mutex);
-        if (!ready(visible)) return;
+        if (!ready(visible)) {
+            return;
+        }
         using U = unsigned int;
         using I = int;
         using B = unsigned char;
@@ -683,16 +853,26 @@ public:
         static auto proc = overlay_sdl<decltype(&SDL_GL_GetProcAddress)>("SDL_GL_GetProcAddress");
         static auto context = overlay_sdl<decltype(&SDL_GL_GetCurrentContext)>("SDL_GL_GetCurrentContext");
         static auto drawable = overlay_sdl<decltype(&SDL_GL_GetDrawableSize)>("SDL_GL_GetDrawableSize");
-        if (!proc || !context || !drawable) return;
+        if (!proc || !context || !drawable) {
+            return;
+        }
         int w = 0, h = 0;
         drawable(window, &w, &h);
-        if (w <= 0 || h <= 0) return;
+        if (w <= 0 || h <= 0) {
+            return;
+        }
         bool combined = w >= h * 2 || h >= w * 3 / 2;
         int single = combined ? -1 : panel(window);
-        auto required = [&](int index) { return has_panel(index) && (single < 0 || single == index); };
-        if (!required(0) && !required(1)) return;
+        auto required = [&](int index) {
+            return has_panel(index) && (single < 0 || single == index);
+        };
+        if (!required(0) && !required(1)) {
+            return;
+        }
         void* current = context();
-        if (!current) return;
+        if (!current) {
+            return;
+        }
         auto& gpu = contexts[current];
         size_t function = 0;
 #define GL(name, ret, args)                                                                                            \
@@ -702,7 +882,8 @@ public:
         entry_##name = proc("gl" #name);                                                                               \
     }                                                                                                                  \
     auto name = reinterpret_cast<ret(*) args>(entry_##name);                                                           \
-    if (!name) return
+    if (!name)                                                                                                         \
+    return
         GL(GetIntegerv, void, (U, I*));
         GL(GetBooleanv, void, (U, B*));
         GL(IsEnabled, B, (U));
@@ -762,8 +943,12 @@ public:
             };
             U vs = compile(0x8b31, vertex), fs = compile(0x8b30, fragment);
             if (!vs || !fs) {
-                if (vs) DeleteShader(vs);
-                if (fs) DeleteShader(fs);
+                if (vs) {
+                    DeleteShader(vs);
+                }
+                if (fs) {
+                    DeleteShader(fs);
+                }
                 return;
             }
             gpu.program = CreateProgram();
@@ -804,11 +989,15 @@ public:
         GetIntegerv(0x883d, &eq_alpha);
         const U modes[5] = {0x0be2, 0x0c11, 0x0b71, 0x0b90, 0x0b44};
         B enabled[5]{};
-        for (int i = 0; i < 5; i++) enabled[i] = IsEnabled(modes[i]);
+        for (int i = 0; i < 5; i++) {
+            enabled[i] = IsEnabled(modes[i]);
+        }
+
         struct Attribute {
             I size, type, normalized, stride, buffer, enabled;
             void* pointer;
         };
+
         Attribute attributes[2]{};
         for (U i = 0; i < 2; i++) {
             auto& a = attributes[i];
@@ -824,7 +1013,9 @@ public:
         UseProgram(gpu.program);
         Uniform1i(gpu.image, 0);
         Enable(0x0be2);
-        for (int i = 1; i < 5; i++) Disable(modes[i]);
+        for (int i = 1; i < 5; i++) {
+            Disable(modes[i]);
+        }
         ColorMask(1, 1, 1, 1);
         BlendEquationSeparate(0x8006, 0x8006);
         BlendFuncSeparate(1, 0x0303, 1, 0x0303);
@@ -839,7 +1030,7 @@ public:
         VertexAttribPointer(1, 2, 0x1406, 0, 4 * sizeof(float), reinterpret_cast<void*>(2 * sizeof(float)));
         EnableVertexAttribArray(0);
         EnableVertexAttribArray(1);
-        for (int i = 0; i < 2; i++)
+        for (int i = 0; i < 2; i++) {
             if (required(i) && gpu.version[i] != composite_version) {
                 BindTexture(0x0de1, gpu.texture[i]);
                 if (!gpu.version[i]) {
@@ -848,26 +1039,31 @@ public:
                     TexParameteri(0x0de1, 0x2802, 0x812f);
                     TexParameteri(0x0de1, 0x2803, 0x812f);
                     TexImage2D(0x0de1, 0, 0x1908, 640, 480, 0, 0x1908, 0x1401, pixels(i));
-                } else TexSubImage2D(0x0de1, 0, 0, 0, 640, 480, 0x1908, 0x1401, pixels(i));
+                } else {
+                    TexSubImage2D(0x0de1, 0, 0, 0, 640, 480, 0x1908, 0x1401, pixels(i));
+                }
                 RGDS_PROFILE(texture_uploads, 1);
                 gpu.version[i] = composite_version;
             }
+        }
         if (w >= h * 2) {
-            for (int i = 0; i < 2; i++)
+            for (int i = 0; i < 2; i++) {
                 if (has_panel(i)) {
                     Viewport(i * w / 2, 0, w / 2, h);
                     BindTexture(0x0de1, gpu.texture[i]);
                     DrawArrays(5, 0, 4);
                     RGDS_PROFILE(draws, 1);
                 }
+            }
         } else if (h >= w * 3 / 2) {
-            for (int i = 0; i < 2; i++)
+            for (int i = 0; i < 2; i++) {
                 if (has_panel(i)) {
                     Viewport(0, (1 - i) * h / 2, w, h / 2);
                     BindTexture(0x0de1, gpu.texture[i]);
                     DrawArrays(5, 0, 4);
                     RGDS_PROFILE(draws, 1);
                 }
+            }
         } else {
             int index = panel(window);
             if (has_panel(index)) {
@@ -881,8 +1077,11 @@ public:
             auto& a = attributes[i];
             BindBuffer(0x8892, a.buffer);
             VertexAttribPointer(i, a.size, a.type, a.normalized, a.stride, a.pointer);
-            if (a.enabled) EnableVertexAttribArray(i);
-            else DisableVertexAttribArray(i);
+            if (a.enabled) {
+                EnableVertexAttribArray(i);
+            } else {
+                DisableVertexAttribArray(i);
+            }
         }
         BindBuffer(0x8892, old_buffer);
         BindTexture(0x0de1, old_texture);
@@ -895,8 +1094,11 @@ public:
         BlendFuncSeparate(src_rgb, dst_rgb, src_alpha, dst_alpha);
         BlendEquationSeparate(eq_rgb, eq_alpha);
         for (int i = 0; i < 5; i++) {
-            if (enabled[i]) Enable(modes[i]);
-            else Disable(modes[i]);
+            if (enabled[i]) {
+                Enable(modes[i]);
+            } else {
+                Disable(modes[i]);
+            }
         }
         acknowledge();
     }

@@ -6,7 +6,9 @@
 // included once, after settings_screen.hpp.
 
 void App::open_game_info(Page back) {
-    if (model.games.empty()) return;
+    if (model.games.empty()) {
+        return;
+    }
     info_return = back;
     const auto folder = item_folder(model.selected);
     info_facts = load_game_facts(folder, preferences.language);
@@ -19,7 +21,9 @@ void App::open_game_info(Page back) {
 }
 
 void App::game_info_step_picture(int step) {
-    if (info_pictures.size() < 2) return;
+    if (info_pictures.size() < 2) {
+        return;
+    }
     const int count = int(info_pictures.size());
     info_picture = (info_picture + step + count) % count;
     cover_motion_at = s.GetTicks();
@@ -34,28 +38,60 @@ void App::game_info_scroll_by(int delta) {
 void App::game_info_key(int code) {
     if (code == 3) {
         back_to(info_return);
-        if (info_return == Page::GameOptions) settings.focus = game_options_base() - 3;
-    } else if (code == 8 || code == 9) game_info_scroll_by(code == 8 ? -50 : 50);
-    else if (code == 0 || code == 13) game_info_step_picture(-1);
-    else if (code == 1 || code == 14 || code == 2) game_info_step_picture(1);
+        if (info_return == Page::GameOptions) {
+            settings.focus = game_options_base() - 3;
+        }
+    } else if (code == 8 || code == 9) {
+        game_info_scroll_by(code == 8 ? -50 : 50);
+    } else if (code == 0 || code == 13) {
+        game_info_step_picture(-1);
+    } else if (code == 1 || code == 14 || code == 2) {
+        game_info_step_picture(1);
+    }
     dirty = true;
 }
 
+// An RPG Maker game is the folder holding its database (scan_system): removing it is removing that folder.
+static bool easyrpg_folder_game(const Game& game) {
+    return game.system == "easyrpg" && lower(game.path.extension().string()) == ".ldb";
+}
+
 bool App::game_removable() const {
-    if (kid_locked()) return false;
-    if (o.game_menu || model.games.empty() || model.selected >= model.games.size()) return false;
+    if (kid_locked()) {
+        return false;
+    }
+    if (o.game_menu || model.games.empty() || model.selected >= model.games.size()) {
+        return false;
+    }
     const Game& game = model.games[model.selected];
     const std::string ext = lower(game.path.extension().string());
     std::error_code ec;
+    if (game.system == "apps" || easyrpg_folder_game(game)) {
+        return !game.demo && !is_tool_entry(game.path) && fs::is_regular_file(game.path, ec);
+    }
     return !game.demo && !is_tool_entry(game.path) && ext != ".cue" && ext != ".m3u" && ext != ".sh" && ext != ".ini" &&
            fs::is_regular_file(game.path, ec);
 }
 
 void App::remove_game() {
-    if (!game_removable()) return;
+    if (!game_removable()) {
+        return;
+    }
     const Game game = model.games[model.selected];
     std::error_code ec;
-    fs::remove(game.path, ec);
+    if (game.system == "apps" || easyrpg_folder_game(game)) {
+        // An app is its whole folder (docs/APPS.md), and so is an EasyRPG game listed by its database (RPG_RT.ldb). It
+        // moves aside first, so a power cut mid-way leaves no half app listed (runtime/apps.py clears .removing-* at
+        // the next start). Its data folder in userdata stays.
+        const fs::path folder = game.path.parent_path();
+        const fs::path aside = folder.parent_path() / (".removing-" + folder.filename().string());
+        fs::rename(folder, aside, ec);
+        if (!ec) {
+            fs::remove_all(aside, ec);
+        }
+    } else {
+        fs::remove(game.path, ec);
+    }
     status = ec ? "Could not remove " + game.title : game.title + " removed";
     settings.page = Page::Library;
     rescan_games(false);
@@ -87,7 +123,9 @@ void App::game_info_top(SDL_Renderer* r, int y) {
         game_icon(r, model.selected, frame.x + frame.w / 2 - 56, frame.y + frame.h / 2 - 56, 112);
     } else {
         const auto& picture = info_pictures[size_t(selected)];
-        if (!media.ready(r, picture.path)) media.request(r, picture.path);
+        if (!media.ready(r, picture.path)) {
+            media.request(r, picture.path);
+        }
         SDL_Rect box = media.fitted_box(r, picture.path, frame);
         const double t =
             preferences.animations && cover_motion_at ? std::min(1.0, (s.GetTicks() - cover_motion_at) / 110.0) : 1.0;
@@ -102,7 +140,9 @@ void App::game_info_top(SDL_Renderer* r, int y) {
         const int top = y + 330;
         for (int i = 0; i < count; i++, x += size_w + gap) {
             const auto& picture = info_pictures[size_t(i)];
-            if (!media.ready(r, picture.path)) media.request(r, picture.path);
+            if (!media.ready(r, picture.path)) {
+                media.request(r, picture.path);
+            }
             const SDL_Rect slot{x, top, size_w, size_h};
             const bool current = i == selected;
             round_rect(r, x - 3, top - 3, size_w + 6, size_h + 6, 10, current ? "accent" : "line");
@@ -120,13 +160,17 @@ void App::game_info_top(SDL_Renderer* r, int y) {
     raw_wrapped(r, title, left, at, 26, width, 2);
     at += title_lines * 33 + 6;
     auto line = [&](const std::string& text, int size, const char* ink) {
-        if (text.empty()) return;
+        if (text.empty()) {
+            return;
+        }
         raw_label(r, text, left, at, size, ink, width);
         at += size + 9;
     };
     line(!info_facts.developer.empty() ? info_facts.developer : info_facts.publisher, 18, "ink");
-    if (!info_facts.developer.empty() && !info_facts.publisher.empty() && info_facts.publisher != info_facts.developer)
+    if (!info_facts.developer.empty() && !info_facts.publisher.empty() &&
+        info_facts.publisher != info_facts.developer) {
         line(locale.text("Publisher") + ": " + info_facts.publisher, 15, "muted");
+    }
     line(info_facts.release, 15, "muted");
     if (!info_facts.any()) {
         wrapped(r, "No game information yet.", left, at + 6, 18, width, 2);
@@ -136,14 +180,17 @@ void App::game_info_top(SDL_Renderer* r, int y) {
     at += 8;
     int x = left;
     auto chip = [&](const std::string& text, bool accent) {
-        if (text.empty()) return;
+        if (text.empty()) {
+            return;
+        }
         const int w = std::min(width, label_width(text, 14, false) + 26);
         if (x + w > left + width) {
             x = left;
             at += 38;
         }
-        if (accent) fill_round(r, x, at, w, 30, 15, theme.at("accent"));
-        else {
+        if (accent) {
+            fill_round(r, x, at, w, 30, 15, theme.at("accent"));
+        } else {
             round_rect(r, x, at, w, 30, 15, "line");
             round_rect(r, x + 1, at + 1, w - 2, 28, 14, "slot");
         }
@@ -155,13 +202,18 @@ void App::game_info_top(SDL_Renderer* r, int y) {
     for (size_t from = 0, n = 0; from <= info_facts.genre.size(); n++) {
         auto comma = info_facts.genre.find(", ", from);
         chip(info_facts.genre.substr(from, comma == std::string::npos ? std::string::npos : comma - from), n == 0);
-        if (comma == std::string::npos) break;
+        if (comma == std::string::npos) {
+            break;
+        }
         from = comma + 2;
     }
     chip(info_facts.rating, false);
-    if (!info_facts.players.empty() && info_facts.players != "0")
+    if (!info_facts.players.empty() && info_facts.players != "0") {
         chip(info_facts.players == "1" ? locale.text("1 player") : locale.text(info_facts.players + " players"), false);
-    if (info_facts.online) chip(locale.text("Online"), false);
+    }
+    if (info_facts.online) {
+        chip(locale.text("Online"), false);
+    }
     chip(info_facts.franchise, false);
 }
 
@@ -197,8 +249,9 @@ void App::game_info_bottom(SDL_Renderer* r, int y) {
         ui_icon(r, SettingsIcon::Info, 320, card_top + 90, 44, "muted");
         wrapped(r, "Turn on Game info in Settings > Library > Artwork sources, then fetch artwork.", 56, card_top + 138,
                 20, 528, 4);
-        if (cheevos_hint)
+        if (cheevos_hint) {
             wrapped(r, "Play the game once to see its achievements.", 56, card_top + card_height - 52, 16, 528, 2);
+        }
         return;
     }
     const int pixels = 18, stride = 26, inner_x = 44, inner_w = 520;
@@ -211,7 +264,9 @@ void App::game_info_bottom(SDL_Renderer* r, int y) {
     std::istringstream paragraphs(info_facts.synopsis);
     for (std::string paragraph; std::getline(paragraphs, paragraph);) {
         if (paragraph.find_first_not_of(" \t\r") == std::string::npos) {
-            if (!lines.empty() && !lines.back().empty()) lines.emplace_back();
+            if (!lines.empty() && !lines.back().empty()) {
+                lines.emplace_back();
+            }
             continue;
         }
         std::string line;
@@ -220,11 +275,17 @@ void App::game_info_bottom(SDL_Renderer* r, int y) {
             if (!line.empty() && measure(candidate) > inner_w) {
                 lines.push_back(line);
                 line = piece.text;
-            } else line = candidate;
+            } else {
+                line = candidate;
+            }
         }
-        if (!line.empty()) lines.push_back(line);
+        if (!line.empty()) {
+            lines.push_back(line);
+        }
     }
-    while (!lines.empty() && lines.back().empty()) lines.pop_back();
+    while (!lines.empty() && lines.back().empty()) {
+        lines.pop_back();
+    }
     const auto rows = info_facts.rows();
     const bool grid = lines.empty();
     const int grid_rows = int(rows.size() + 1) / 2, grid_h = grid_rows * 58;
@@ -249,15 +310,19 @@ void App::game_info_bottom(SDL_Renderer* r, int y) {
         at += grid_h;
     } else {
         for (const auto& line : lines) {
-            if (!line.empty() && at + stride > view_top - 4 && at < view_top + view_h)
+            if (!line.empty() && at + stride > view_top - 4 && at < view_top + view_h) {
                 raw_label(r, line, inner_x, at, pixels, "ink", inner_w);
+            }
             at += stride;
         }
     }
-    if (!info_facts.provider.empty() && at + 24 > view_top - 4 && at < view_top + view_h)
+    if (!info_facts.provider.empty() && at + 24 > view_top - 4 && at < view_top + view_h) {
         raw_label(r, locale.text("Source") + ": " + info_facts.provider, inner_x, at + 12, 14, "muted", inner_w);
+    }
     at = view_top - info_scroll + facts_h + (facts_h && cheevos_h ? 16 : 0);
-    if (cheevos_h) game_info_achievements(r, at, view_top, view_h, inner_x, inner_w);
+    if (cheevos_h) {
+        game_info_achievements(r, at, view_top, view_h, inner_x, inner_w);
+    }
     s.RenderSetClipRect(r, nullptr);
     if (info_scroll_max > 0) {
         const int thumb = std::max(40, view_h * view_h / content);
@@ -270,9 +335,13 @@ void App::game_info_bottom(SDL_Renderer* r, int y) {
 std::string App::achievement_date(long long when) const {
     std::time_t time = std::time_t(when);
     std::tm local{};
-    if (!when || !localtime_r(&time, &local)) return "";
+    if (!when || !localtime_r(&time, &local)) {
+        return "";
+    }
     std::string pattern = date_format_patterns.at(size_t(std::clamp(system_preferences.date_format, 0, 4)));
-    if (pattern.find("%Y") == std::string::npos) pattern += pattern.substr(2, 1) + "%Y";
+    if (pattern.find("%Y") == std::string::npos) {
+        pattern += pattern.substr(2, 1) + "%Y";
+    }
     char text[32];
     return std::strftime(text, sizeof text, pattern.c_str(), &local) ? text : "";
 }
@@ -282,25 +351,34 @@ std::string App::achievement_date(long long when) const {
 // dimmed with an empty ring. Badge pictures are PNGs and the launcher reads only BMPs, so none are drawn.
 void App::game_info_achievements(SDL_Renderer* r, int at, int view_top, int view_h, int inner_x, int inner_w) {
     const auto& cheevos = info_achievements;
-    auto visible = [&](int top, int height) { return top + height > view_top - 4 && top < view_top + view_h; };
-    if (visible(at, 30)) label(r, "Achievements", inner_x, at, 20, "ink", inner_w);
+    auto visible = [&](int top, int height) {
+        return top + height > view_top - 4 && top < view_top + view_h;
+    };
+    if (visible(at, 30)) {
+        label(r, "Achievements", inner_x, at, 20, "ink", inner_w);
+    }
     if (!cheevos.known || cheevos.total <= 0) {
-        if (visible(at + 32, 24))
+        if (visible(at + 32, 24)) {
             wrapped(r,
                     cheevos.known ? "RetroAchievements has no achievements for this game yet."
                                   : "Play the game once to see its achievements.",
                     inner_x, at + 32, 16, inner_w, 1);
+        }
         return;
     }
     const std::string summary =
         locale.text(std::to_string(cheevos.unlocked) + " / " + std::to_string(cheevos.total) + " achievements") +
         "  ·  " +
         locale.text(std::to_string(cheevos.points) + " / " + std::to_string(cheevos.points_total) + " points");
-    if (visible(at + 32, 24)) raw_label(r, summary, inner_x, at + 32, 16, "muted", inner_w);
+    if (visible(at + 32, 24)) {
+        raw_label(r, summary, inner_x, at + 32, 16, "muted", inner_w);
+    }
     if (visible(at + 58, 6)) {
         round_rect(r, inner_x, at + 58, inner_w, 6, 3, "slot");
         const int done = inner_w * std::clamp(cheevos.unlocked, 0, cheevos.total) / cheevos.total;
-        if (done > 0) round_rect(r, inner_x, at + 58, std::max(6, done), 6, 3, "accent");
+        if (done > 0) {
+            round_rect(r, inner_x, at + 58, std::max(6, done), 6, 3, "accent");
+        }
     }
     int row = at + 76;
     for (const auto& a : cheevos.list) {
@@ -320,10 +398,14 @@ void App::game_info_achievements(SDL_Renderer* r, int at, int view_top, int view
             raw_label(r, a.title, text_x, row, 18, a.unlocked ? "ink" : "muted", text_w - points_w - 12);
             raw_label(r, a.description, text_x, row + 25, 14, "muted", text_w);
             const std::string when = a.unlocked ? achievement_date(a.unlocked_at) : "";
-            if (!when.empty()) label(r, "Unlocked " + when, text_x, row + 46, 13, "accent", text_w);
-            else if (!a.unlocked && !a.progress.empty())
+            if (!when.empty()) {
+                label(r, "Unlocked " + when, text_x, row + 46, 13, "accent", text_w);
+            } else if (!a.unlocked && !a.progress.empty()) {
                 raw_label(r, a.progress, text_x, row + 46, 13, "muted", text_w);
-            if (&a != &cheevos.list.back()) round_rect(r, text_x, row + 66, text_w, 1, 0, "line");
+            }
+            if (&a != &cheevos.list.back()) {
+                round_rect(r, text_x, row + 66, text_w, 1, 0, "line");
+            }
         }
         row += 70;
     }

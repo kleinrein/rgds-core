@@ -12,7 +12,6 @@ COMPRESSED = re.compile(r'\btar\s+-?[a-zA-Z]*[zjJ][a-zA-Z]*\b')
 
 
 class BusyBoxTar(unittest.TestCase):
-
     def test_device_scripts_do_not_ask_tar_to_decompress(self):
         found = []
         for path in sorted(SCRIPTS.rglob('*')):

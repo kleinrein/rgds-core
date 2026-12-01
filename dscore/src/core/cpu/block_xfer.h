@@ -14,14 +14,20 @@ namespace ds::cpu {
 // or not the last one.  Thumb LDMIA keeps the loaded value on both.
 inline bool ldm_writeback_wins(bool arm9, bool thumb, u32 list, u32 rn) {
   const u32 bit = 1u << rn;
-  if (!(list & bit)) return true;
-  if (!arm9 || thumb) return false;
+  if (!(list & bit)) {
+    return true;
+  }
+  if (!arm9 || thumb) {
+    return false;
+  }
   return !(list & ~bit & 0xFFFF) || (list & ~((2u << rn) - 1) & 0xFFFF);
 }
 
 // STM with writeback storing its own base: the written-back value instead of
 // the original?  ARM7: yes unless the base is the first register stored.
 // ARM9: never, the original base is stored.
-inline bool stm_stores_new_base(bool arm9, bool first) { return !arm9 && !first; }
+inline bool stm_stores_new_base(bool arm9, bool first) {
+  return !arm9 && !first;
+}
 
 } // namespace ds::cpu

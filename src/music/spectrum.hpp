@@ -24,40 +24,53 @@ private:
     std::array<float, viz_bands + 1> edges{}; // in bins
 
     void transform() {
-        for (int i = 0; i < size; i++)
-            if (reversed[size_t(i)] > i) std::swap(bins[size_t(i)], bins[reversed[size_t(i)]]);
+        for (int i = 0; i < size; i++) {
+            if (reversed[size_t(i)] > i) {
+                std::swap(bins[size_t(i)], bins[reversed[size_t(i)]]);
+            }
+        }
         for (int span = 2; span <= size; span <<= 1) {
             const int half = span / 2, stride = size / span;
-            for (int start = 0; start < size; start += span)
+            for (int start = 0; start < size; start += span) {
                 for (int k = 0; k < half; k++) {
                     const auto t = twiddle[size_t(k * stride)] * bins[size_t(start + k + half)];
                     bins[size_t(start + k + half)] = bins[size_t(start + k)] - t;
                     bins[size_t(start + k)] += t;
                 }
+            }
         }
     }
 
 public:
     explicit Analyser(float sample_rate = 48000) {
         int bits = 0;
-        while ((1 << bits) < size) bits++;
+        while ((1 << bits) < size) {
+            bits++;
+        }
         for (int i = 0; i < size; i++) {
             window[size_t(i)] = .5f - .5f * std::cos(2 * 3.14159265f * float(i) / float(size - 1));
             int r = 0;
-            for (int b = 0; b < bits; b++)
-                if (i & (1 << b)) r |= 1 << (bits - 1 - b);
+            for (int b = 0; b < bits; b++) {
+                if (i & (1 << b)) {
+                    r |= 1 << (bits - 1 - b);
+                }
+            }
             reversed[size_t(i)] = uint16_t(r);
         }
-        for (int k = 0; k < size / 2; k++)
+        for (int k = 0; k < size / 2; k++) {
             twiddle[size_t(k)] = std::polar(1.f, -2 * 3.14159265f * float(k) / float(size));
+        }
         configure(sample_rate);
     }
+
     void configure(float sample_rate) {
         rate = sample_rate;
         // 40 Hz to 16 kHz in equal steps of pitch.
-        for (int i = 0; i <= viz_bands; i++)
+        for (int i = 0; i <= viz_bands; i++) {
             edges[size_t(i)] = 40 * std::pow(400.f, float(i) / float(viz_bands)) * float(size) / rate;
+        }
     }
+
     // `stereo` is `size` interleaved frames, the newest last. `seconds` is the time since the last call.
     void run(const float* stereo, float seconds, Viz& out) {
         float peak[2] = {}, square[2] = {};
@@ -90,8 +103,9 @@ public:
                 const float mix = std::clamp(centre - float(low), 0.f, 1.f);
                 level = std::abs(bins[size_t(low)]) * (1 - mix) + std::abs(bins[size_t(low) + 1]) * mix;
             } else {
-                for (int k = std::max(1, int(from)); k < std::min(size / 2, int(to) + 1); k++)
+                for (int k = std::max(1, int(from)); k < std::min(size / 2, int(to) + 1); k++) {
                     level = std::max(level, std::abs(bins[size_t(k)]));
+                }
             }
             // A full-scale sine reads size/4 through the window. Music slopes about 4.5 dB an octave down from the
             // bass, so the top is lifted to match what it sounds like; 60 dB of range fills the bar.
@@ -101,11 +115,16 @@ public:
             // Up at once, down at 2.4 bars a second: the classic analyser's fall.
             smooth[size_t(b)] = std::max(value, smooth[size_t(b)] - seconds * 2.4f);
             out.bands[b] = smooth[size_t(b)];
-            if (b < 8) bass += value / 8; // 40 to 85 Hz: the kick
+            if (b < 8) {
+                bass += value / 8; // 40 to 85 Hz: the kick
+            }
         }
         // A beat is the bass jumping over its own one-second average.
-        if (bass > bass_average * 1.35f + .08f && bass > .35f && beat < .35f) beat = 1;
-        else beat = std::max(0.f, beat - seconds * 5);
+        if (bass > bass_average * 1.35f + .08f && bass > .35f && beat < .35f) {
+            beat = 1;
+        } else {
+            beat = std::max(0.f, beat - seconds * 5);
+        }
         bass_average += (bass - bass_average) * std::min(1.f, seconds * 1.2f);
         out.bass = bass;
         out.beat = beat;
@@ -115,11 +134,15 @@ public:
         }
         out.serial.fetch_add(1, std::memory_order_release);
     }
+
     void rest(Viz& out, float seconds) { // nothing is playing: the bars fall to the floor
-        for (int b = 0; b < viz_bands; b++)
+        for (int b = 0; b < viz_bands; b++) {
             out.bands[b] = smooth[size_t(b)] = std::max(0.f, smooth[size_t(b)] - seconds * 2.4f);
+        }
         for (int c = 0; c < 2; c++) {
-            for (int i = 0; i < viz_wave; i++) out.wave[c][i] *= .8f;
+            for (int i = 0; i < viz_wave; i++) {
+                out.wave[c][i] *= .8f;
+            }
             out.peak[c] = out.rms[c] = 0;
         }
         out.bass = 0;

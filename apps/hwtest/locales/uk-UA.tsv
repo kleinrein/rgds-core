@@ -1,0 +1,189 @@
+# UTF-8 source	translation. One entry per line.
+{0} of {1}	{0} з {1}
+Every button works	Усі кнопки працюють
+Only the handheld's own pad reports {0}	{0} повідомляє лише вбудований геймпад пристрою
+Every square responds	Усі клітинки реагують
+Record something first	Спершу щось запишіть
+No sound output: {0}	Немає виведення звуку: {0}
+SDL cannot record here: {0}	SDL не може тут записувати: {0}
+no microphone	немає мікрофона
+Recording	Запис
+Could not save the report	Не вдалося зберегти звіт
+Report saved	Звіт збережено
+Starting over	Починаємо знову
+All buttons work	Усі кнопки працюють
+No stick on	Немає стіка на
+this computer	цьому комп’ютері
+go round	покрутіть
+keyboard	клавіатура
+Presses show here	Натискання з’являться тут
+first	перше
+Press every button on the list below	Натисніть кожну кнопку зі списку нижче
+Pages	Сторінки
+Every button is listened to: tap a tab to leave	Відстежуються всі кнопки: торкніться вкладки, щоб вийти
+Stick round	Стік по колу
+L3 click	Натискання L3
+handheld only	лише на пристрої
+The system's keys (not waited for)	Системні кнопки (не обов’язкові)
+seen	є
+Home closes this app, power sleeps, volume changes the level.	«Додому» закриває, живлення присипляє, гучність змінює рівень.
+{0} of {1} squares	{0} з {1} клітинок
+{0} covered	охоплено {0}
+{0} reports/s	{0} звітів/с
+jitter {0} px	тремтіння {0} px
+hold still for jitter	тримайте нерухомо для тремтіння
+{0} / {1} fingers	Пальців: {0} / {1}
+Draw on the lower screen	Малюйте на нижньому екрані
+Square test	Тест клітинок
+Paint every square	Зафарбуйте кожну клітинку
+Slide a finger over the whole screen	Проведіть пальцем по всьому екрану
+Draw here with one finger or more	Малюйте тут одним або кількома пальцями
+Squares	Клітинки
+Side by side: the two bars should stay in line	Поруч: обидві смуги мають іти врівень
+Over the hinge: no jump or pause in the gap	Через шарнір: без стрибків і пауз у зазорі
+X: other sweep   A, B or a tap: stop	X: інший прохід   A, B або дотик: стоп
+{0} on the lower screen	{0} на нижньому екрані
+Look for pixels that stay dark or lit, and for bands in the ramps.	Шукайте пікселі, що лишаються темними чи світлими, і смуги в градієнтах.
+Screen	Екран
+Sync	Синхр.
+Sync test	Тест синхронності
+across the hinge	через шарнір
+Show on	Показати на
+Sweep	Свіп
+Your recording	Ваш запис
+1 kHz tone	Тон 1 кГц
+Play a tone below	Увімкніть тон унизу
+Each side alone, then a sweep	Кожен бік окремо, потім свіп
+Microphone	Мікрофон
+silence	тиша
+loudest {0} dB	максимум {0} дБ
+off	вимк.
+Speak or blow while it listens	Говоріть або дмухайте, поки він слухає
+Recording...	Запис…
+No recording yet	Запису поки немає
+Play	Відтворити
+Recording: speak now	Запис: говоріть
+Listening: speak, clap or blow	Слухаю: говоріть, плескайте або дмухайте
+Playing: listen to each side	Відтворення: слухайте кожен бік
+Nothing is opened until you play or listen	Нічого не відкривається, доки ви не відтворите чи не слухатимете
+Sound is free again	Звук знову вільний
+{0}% strength	Сила {0}%
+Tap a pattern below to feel it	Торкніться візерунка нижче, щоб відчути його
+Rumble {0}%	Вібрація {0}%
+Felt through the motor at this strength, apart from the Menu haptics setting	Відчувається через мотор із цією силою, незалежно від налаштування відгуку меню
+No motor on this computer: the pattern is drawn, not felt	Немає мотора на цьому комп’ютері: візерунок лише малюється
+Held rumble, as games use it	Тривала вібрація, як в іграх
+Not on this computer	Немає на цьому комп’ютері
+No power supplies under {0}	Немає джерел живлення в {0}
+No battery among the power supplies	Серед джерел живлення немає батареї
+Not reported	Немає даних
+Chart above	Графік угорі
+Power supplies	Джерела живлення
+connected	підключено
+not connected	не підключено
+Lid	Кришка
+{0} problem	Проблем: {0}
+{0} problems	Проблем: {0}
+{0} of {1} work	Працює {0} з {1}
+Change	Змінити
+Save report	Зберегти звіт
+saved	збережено
+Buttons	Кнопки
+Screens	Екрани
+Sound	Звук
+Rumble	Вібрація
+Report	Звіт
+Buttons & stick	Кнопки та стік
+Sound & microphone	Звук і мікрофон
+Battery & lid	Батарея і кришка
+Black	Чорний
+Grey 50%	Сірий 50%
+Grey steps	Сходинки сірого
+Smooth ramp	Плавний градієнт
+Colour ramps	Кольорові градієнти
+Checker 1 pixel	Шахівниця 1 піксель
+Checker 16	Шахівниця 16
+Top	Верхній
+Bottom	Нижній
+Record 3 s	Запис 3 с
+Play back	Прослухати
+Listen	Слухати
+then play back	і прослухати
+louder	гучніше
+live meter	індикатор наживо
+Not checked	Не перевірено
+Works	Працює
+Problem	Проблема
+Up	Вгору
+Down	Вниз
+Stick	Стік
+Position	Положення
+Reach	Охоплення
+Roundness error	Похибка округлості
+Rests off centre	Зміщення в спокої
+Buttons from	Кнопки з
+Power button	Живлення
+Volume +	Гучність +
+Volume -	Гучність -
+Current	Струм
+Power	Потужність
+Temperature	Температура
+Charge	Заряд
+Handled by the system	Керується системою
+Closing it puts the handheld to sleep	Якщо закрити її, пристрій засне
+Not readable	Не читається
+Closed	Закрита
+Open	Відкрита
+Unfavourite	З обраного
+Mains	Мережа
+Wireless	Бездротове
+Discharging	Розряджається
+Not charging	Не заряджається
+Full	Заряджена
+Unknown	Невідомо
+{0} of {1} ticked	Позначено {0} з {1}
+stick reach {0}	охоплення стіка {0}
+{0} of {1} patterns shown	Показано візерунків: {0} з {1}
+left	лівий
+right	правий
+sweep	свіп
+Nothing played yet	Ще нічого не відтворювалося
+Played {0}	Відтворено: {0}
+Not listened to yet	Ще не слухали
+Loudest {0} dB	Максимум {0} дБ
+heard sound	звук чути
+nearly silent	майже тиша
+{0} played	Відтворено: {0}
+No microphone	Немає мікрофона
+Battery found, no charge reading	Акумулятор знайдено, заряд не читається
+Closing it puts the handheld to sleep; the system handles it	Якщо закрити, консоль засне; цим займається система
+Draw on either screen	Малюйте на будь-якому екрані
+Every square on the top screen responds	Усі клітинки верхнього екрана реагують
+Headphones plugged in: the sound goes to them	Навушники підключено: звук іде в них
+Headphones: not plugged in	Навушники: не підключено
+Headphones: the jack cannot be read	Навушники: роз'єм не читається
+Hear nothing? Turn the volume up with Volume +.	Нічого не чути? Додайте гучності кнопкою Гучність +.
+Listening stopped after 30 s	Прослуховування зупинено через 30 с
+Lower screen done	Нижній екран готовий
+No jack switch found	Датчик роз'єму не знайдено
+Not tested here	Тут не перевіряється
+Not tried yet	Ще не перевірено
+Now the lower screen	Тепер нижній екран
+Now the top screen	Тепер верхній екран
+Open the Battery page	Відкрийте сторінку «Акумулятор»
+Paint every square here too	Зафарбуйте й тут кожну клітинку
+Plug headphones in once	Підключіть навушники один раз
+Plugged in and out	Підключено й відключено
+Press again	Натисніть ще раз
+R3 click	Натискання R3
+Right stick round	Правий стік по колу
+Saved to {0}	Збережено в {0}
+Seen plugged in, not out yet	Підключення помічено, відключення ще ні
+This screen is a touchscreen as well	Цей екран теж сенсорний
+Top screen done	Верхній екран готовий
+Top screen: {0} covered	Верхній екран: охоплено {0}
+both	обидва
+clears every result	стирає всі результати
+right stick reach {0}	охоплення правого стіка {0}
+top {0} of {1}	верх {0} з {1}
+{0}% charged	заряд {0}%

@@ -9,6 +9,7 @@
 namespace ds {
 struct NDS;
 }
+
 namespace ds::spu {
 
 // Sound unit (ARM7 side, registers 0x04000400-0x0400051F). 16 channels
@@ -19,10 +20,12 @@ namespace ds::spu {
 class Spu {
 public:
   explicit Spu(NDS& nds) : nds_(nds) {}
+
   void reset();
   template <class S> void sync_state(S& s); // call after catch_up(); output ring not saved
 
   static bool owns_reg(u32 addr) { return addr >= 0x04000400 && addr < 0x04000520; }
+
   u32 read(u32 addr, u32 width);
   void write(u32 addr, u32 width, u32 value);
 
@@ -39,22 +42,30 @@ public:
       mix_at_ += mix_period_;
     }
   }
+
   // DSi SNDEXCNT (0x04004700, via Io::dsi_write): bit 15 I2S enable, 14 mute,
   // 13 selects 47.6 kHz output (only while disabled), bits 0-3 NITRO/DSP mix
   // ratio. DSi ignores SOUNDBIAS.
   void write_sndexcnt(u16 value, u16 mask);
+
   // Real mixer rate (not the nominal 32768 Hz): 67027964/2048 = 32728.5 Hz,
   // or 47605.1 Hz in DSi high-rate mode. Use for stream conversion.
   double output_rate_hz() const { return static_cast<double>(ARM9_CLOCK_HZ) / mix_period_; }
+
   void set_apply_bias(bool on) { apply_bias_ = on; }
+
   void catch_up();
 
   // Output ring (stereo frames). `take` copies up to `max_frames` into `dst`
   // (2 * frames s16) and returns the count.
   void silence(u64 cycles);
+
   size_t available() const { return (wr_ - rd_) & (RING_FRAMES - 1); }
+
   size_t take(s16* dst, size_t max_frames);
+
   void drain() { rd_ = wr_; }
+
   u64 ring_overruns() const { return overruns_; } // stat only, not saved
 
   // Nominal DS rate; actual is output_rate_hz(). For device/buffer sizing,
@@ -82,9 +93,12 @@ private:
     u8 adpcm_byte = 0;
     u32 fifo[8] = {};
     u32 fifo_rd = 0, fifo_wr = 0, fifo_off = 0, fifo_level = 0;
+
     u32 format() const { return (cnt >> 29) & 3; }
+
     u32 repeat() const { return (cnt >> 27) & 3; }
   };
+
   struct Capture {
     u8 cnt = 0;
     u32 dst = 0, len = 4;

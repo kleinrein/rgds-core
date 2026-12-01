@@ -589,6 +589,13 @@ class Services:
             systems.append(('bios', RGDS_OS_ROMS.parent / 'rgds/bios'))
             from portmaster import Folders, installed
             if installed(): systems.append(('ports', Folders().ports))
+            # Apps (docs/APPS.md): the folder is made here so an empty card still has an APPS share to copy into.
+            apps = RGDS_OS_ROMS.parent / 'apps'
+            try:
+                apps.mkdir(exist_ok=True)
+            except OSError:
+                pass
+            systems.append(('apps', apps))
             # The music player's songs (the session's --music-dir).
             music = RGDS_OS_ROMS.parent / 'music'
             Sharing(self.data, self.app).start(self.sharing_ip(), roots, guest=guest, systems=systems, music=music)
@@ -816,8 +823,9 @@ def main():
             "info", "scan", "connect", "wifi-on", "wifi-off", "sharing-on", "sharing-open", "sharing-off", "rollback",
             "clear-cache", "diagnostics", "poweroff", "reboot", "startup", "startup-info", "update-info",
             "update-check", "update-download", "update-apply", "update-discard", "update-auto", "library", "bt-on",
-            "bt-off", "bt-scan", "bt-pair", "bt-forget", "homebrew-browse", "homebrew-get", "usb-on", "usb-off",
-            "usb-drive", "storage", "import-scan", "import-apply", "import-games", "games-card-eject"
+            "bt-off", "bt-scan", "bt-pair", "bt-forget", "homebrew-browse", "homebrew-get", "store-browse", "store-get",
+            "store-remove", "store-check", "usb-on", "usb-off", "usb-drive", "storage", "import-scan", "import-apply",
+            "import-games", "games-card-eject"
         )
     )
     parser.add_argument("--app", required=True, type=Path)
@@ -846,6 +854,9 @@ def main():
         elif args.action.startswith("homebrew-"):
             from homebrew_store import HomebrewStore
             getattr(HomebrewStore(service), args.action[9:])(json.loads(sys.stdin.read(4096)))
+        elif args.action.startswith("store-"):
+            from app_store import AppStore
+            getattr(AppStore(service), args.action[6:])(json.loads(sys.stdin.read(4096) or "{}"))
         elif args.action in ("bt-pair", "bt-forget"):
             getattr(service.bluetooth, args.action[3:])(json.loads(sys.stdin.read(4096)))
         elif args.action.startswith("bt-"):

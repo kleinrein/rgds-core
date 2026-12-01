@@ -35,7 +35,14 @@ public:
   LanMp(const LanMp&) = delete;
   LanMp& operator=(const LanMp&) = delete;
 
-  enum class PlayerStatus : u32 { None = 0, Client, Host, Connecting, Disconnected };
+  enum class PlayerStatus : u32 {
+    None = 0,
+    Client,
+    Host,
+    Connecting,
+    Disconnected
+  };
+
   // melonDS's Player, byte for byte (travels in the player-list command).
   struct Player {
     s32 id = 0;
@@ -45,7 +52,9 @@ public:
     bool is_local = false;
     u32 ping = 0;
   };
+
   static_assert(sizeof(Player) == 52, "melonDS wire layout");
+
   struct Session { // one host seen by discovery
     u32 first_seen_ms = 0;
     u32 tick = 0;
@@ -54,8 +63,11 @@ public:
   };
 
   bool ok() const { return inited_; }
+
   bool active() const { return active_; }
+
   bool is_host() const { return is_host_; }
+
   const std::string& error() const { return err_; }
 
   bool start_discovery();
@@ -63,22 +75,33 @@ public:
   bool start_host(const std::string& player_name, int max_players);
   // Listen for beacons up to scan_ms; join the first heard, else host unless
   // host_fallback is false (menu GUEST: never silently becomes the host).
-  enum class Role { None, Host, Guest };
+  enum class Role {
+    None,
+    Host,
+    Guest
+  };
   Role start_auto(const std::string& player_name, int scan_ms = 2500, int max_players = 16, bool host_fallback = true);
+
   std::string peer_name() const { return peer_name_; } // the session joined by start_auto
+
   bool start_client(const std::string& player_name, const std::string& host);
   // start_client without the wait: begin_join sends the connect, step_join
   // services it for up to wait_ms and returns 1 joined, 0 still trying, -1
   // failed (the attempt is torn down; begin_join again to retry).
   bool begin_join(const std::string& player_name, const std::string& host);
   int step_join(int wait_ms);
+
   bool joining() const { return join_peer_ != nullptr; }
+
   void cancel_join();
   void end_session();
   std::map<u32, Session> sessions(); // keyed by host IPv4 (host order)
   std::vector<Player> players();
+
   int num_players() const { return num_players_; }
+
   int max_players() const { return max_players_; }
+
   int my_id() const { return me_.id; }
 
   // Two-console sessions (docs/NETPLAY_PLAN.md): each side sends the other its seat (the save, settings and
@@ -94,15 +117,22 @@ public:
   // Ends a scan_step() scan: joins the first session with room if any, ends
   // discovery either way. Non-blocking counterpart to start_auto; guest only, no host fallback.
   bool scan_join(const std::string& player_name);
+
   // Time the emulation thread has blocked in the MP reply/host-packet waits.
   unsigned wait_count() const { return wait_count_; }
+
   double wait_total_ms() const { return wait_total_ms_; }
+
   double wait_max_ms() const { return wait_max_ms_; }
+
   unsigned wait_timeouts() const { return wait_timeouts_; } // waits that ran the whole recv timeout
+
   // The bound on one reply/host-packet wait, in milliseconds (clamped to 5..250).
   static constexpr int kDefaultRecvTimeoutMs = 25;
   void set_recv_timeout_ms(int ms);
+
   int recv_timeout_ms() const { return recv_timeout_ms_; }
+
   u16 connected_mask() const { return connected_mask_; } // players whose radio is on, by id
 
   // MpTransport

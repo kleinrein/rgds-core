@@ -39,6 +39,7 @@
 #include "launcher/library_viewport.hpp"
 #include "launcher/media.hpp"
 #include "launcher/game_options.hpp"
+#include "launcher/pocket_native.hpp"
 #include "launcher/shader_preview.hpp"
 #include "launcher/library_cache.hpp"
 #include "launcher/profile_pictures.hpp"
@@ -48,7 +49,6 @@
 #include "launcher/manual_mark.hpp"
 #include "launcher/pictochat_app.hpp"
 #include "launcher/voice_toy_ui.hpp"
-#include "launcher/snake_ui.hpp"
 #include "launcher/toast.hpp"
 #include "launcher/control_center.hpp"
 #include "launcher/beam.hpp"
@@ -60,6 +60,7 @@
 #include "platform/volume_keys.hpp"
 #include "launcher/repeat.hpp"
 #include "launcher/draw_count.hpp"
+#include "launcher/render_target.hpp"
 #include "platform/overlay_frame.hpp"
 #include "platform/control_mapping.hpp"
 #include "platform/mainline_controls.hpp"
@@ -85,7 +86,10 @@
 
 using namespace rgds;
 static volatile sig_atomic_t stopping = 0;
-static void on_signal(int) { stopping = 1; }
+
+static void on_signal(int) {
+    stopping = 1;
+}
 
 // Opt-in startup evidence. Buffer milestones and write once after presentation;
 // logging must not add disk IO between SDL/window/font initialization stages.
@@ -95,32 +99,45 @@ struct LaunchProfile {
         uint64_t us;
         int panel;
     };
+
     std::array<Mark, 32> marks{};
     size_t count = 0;
     bool enabled = false, finished = false;
     uint64_t began = 0;
+
     static uint64_t clock() {
         timespec now{};
         clock_gettime(CLOCK_MONOTONIC, &now);
         return uint64_t(now.tv_sec) * 1000000 + now.tv_nsec / 1000;
     }
+
     void start() {
         const char* option = std::getenv("RGDS_LAUNCH_PROFILE");
         enabled = option && std::string(option) == "1";
-        if (enabled) began = clock();
+        if (enabled) {
+            began = clock();
+        }
     }
+
     void mark(const char* stage, int panel = -1) {
-        if (enabled && !finished && count < marks.size()) marks[count++] = {stage, clock() - began, panel};
+        if (enabled && !finished && count < marks.size()) {
+            marks[count++] = {stage, clock() - began, panel};
+        }
     }
+
     void finish(bool menu) {
-        if (!enabled || finished) return;
+        if (!enabled || finished) {
+            return;
+        }
         mark("first-present");
         finished = true;
         std::ostringstream output;
         output << "{\"type\":\"rgds-launch-profile\",\"pid\":" << getpid()
                << ",\"game_menu\":" << (menu ? "true" : "false") << ",\"milestones\":[";
         for (size_t i = 0; i < count; i++) {
-            if (i) output << ',';
+            if (i) {
+                output << ',';
+            }
             output << "{\"stage\":\"" << marks[i].stage << "\",\"elapsed_us\":" << marks[i].us
                    << ",\"panel\":" << marks[i].panel << '}';
         }
@@ -128,6 +145,7 @@ struct LaunchProfile {
         std::cerr << output.str();
     }
 };
+
 static LaunchProfile launch_profile;
 
 // Sleep until a child exits instead of waking the CPU every 10 ms while an
@@ -152,18 +170,25 @@ static void wait_child_exit(pid_t pid, int timeout_ms) {
 // UI reads may materialize an empty optional field. Missing and empty fields
 // render identically, so that must not turn an unchanged status file into a repaint.
 static bool same_fields(const std::map<std::string, std::string>& a, const std::map<std::string, std::string>& b) {
-    for (const auto& pair : a)
+    for (const auto& pair : a) {
         if (!pair.second.empty()) {
             auto found = b.find(pair.first);
-            if (found == b.end() || found->second != pair.second) return false;
+            if (found == b.end() || found->second != pair.second) {
+                return false;
+            }
         }
-    for (const auto& pair : b)
+    }
+    for (const auto& pair : b) {
         if (!pair.second.empty()) {
             auto found = a.find(pair.first);
-            if (found == a.end() || found->second != pair.second) return false;
+            if (found == a.end() || found->second != pair.second) {
+                return false;
+            }
         }
+    }
     return true;
 }
+
 static bool same_hardware(const SystemStatus& a, const SystemStatus& b) {
     return a.brightness == b.brightness && a.power == b.power && a.sleep == b.sleep && a.lid == b.lid &&
            a.charging == b.charging && a.external_power == b.external_power &&
@@ -174,6 +199,7 @@ static bool same_hardware(const SystemStatus& a, const SystemStatus& b) {
 struct Section {
     const char* title;
 };
+
 static const std::array<Section, 13> sections = {{{"Theme"},
                                                   {"Power"},
                                                   {"Library"},
@@ -209,16 +235,19 @@ struct Options {
     std::string game_core = "dsperate";
     fs::path executable;
 };
+
 struct Surface {
     SDL_Window* window = nullptr;
     SDL_Renderer* renderer = nullptr;
     Uint32 id = 0;
     SDL_Surface* bitmap = nullptr;
 };
+
 // Local wireless is held back from players until the two-console session plays a race through (2026-11-26: on the
 // handhelds the shown console and its hidden copy differ from the first frame; docs/NETPLAY_PLAN.md). Development
 // handhelds turn it on with the file dev/local-wireless in the data folder (read at start); without it Play together
-// has no such row and a stored "wireless" setting is ignored, here and in runtime/emulators.py.
+// has no such row and a stored "wireless" setting is ignored, here and in runtime/emulators.py. Since 1 Dec 2026 there
+// is no Local wireless row at all: Nearby's Play and Join start a session for one launch.
 bool g_local_wireless = false;
 
 class App {
@@ -230,10 +259,14 @@ class App {
     Uint32 edge_felt_at = 0;
     bool hold_felt = false, charge_seen = false, was_plugged = false;
     void configure_haptics();
+
     // A detent while a finger drags through a list, a carousel or a slider.
     void haptic_detent() {
-        if (!bench_off("haptics")) haptics.play(Haptic::Detent);
+        if (!bench_off("haptics")) {
+            haptics.play(Haptic::Detent);
+        }
     }
+
     Options o;
     Model model;
     bool session_initialized = false, library_ready = false, boot_displayed = false, boot_touch_candidate = false,
@@ -259,9 +292,11 @@ class App {
     std::string games_card_seen;
     void apply_games_card();
     void rescan_quietly();
+
     bool games_card_changed() const {
         return !o.games_card.empty() && games_card_text(o.games_card) != games_card_seen;
     }
+
     double games_card_used_fraction() const;
     std::string library_bytes;
     std::vector<Game> all_games;
@@ -274,17 +309,20 @@ class App {
     // carousel (as Home's and the cartridges'), its tiles the systems with games.
     bool systems_menu = false;
     size_t systems_selected = 0;
+
     struct SystemStats {
         size_t games = 0;
         uint64_t sessions = 0, seconds = 0;
         bool played_ready = false; // sessions and seconds read, once the card is shown
         size_t played_next = 0;    // next all_games index to read; the read is spread over frames
     };
+
     std::vector<SystemStats> system_stats;
     const SystemStats& system_stats_for(size_t index);
     int play_fit = 0, play_second = 0; // RG DS Play's view of the running game (play.ini)
     int play_scale = 1;                // Tanuki3DS's internal resolution (play.ini scale), at the next launch
     std::string play_frame = "off";
+
     // What a system's games share until a game says otherwise (userdata/system-defaults/<system>.ini): the same
     // choices as a game's play.ini, as indexes, plus the shader (-1: the system's own screen or the library's).
     struct SystemView {
@@ -292,6 +330,7 @@ class App {
         std::string frame = "off";
         int start = -1; // how its games start (start_screen.hpp): -1 as every system, 0 continue, 1 ask, 2 over
     };
+
     SystemView play_default;             // the running game's system
     std::string defaults_system = "gba"; // Library > System defaults: the system being edited
     bool shader_defaults = false;        // the shader picker is choosing that system's default
@@ -320,7 +359,13 @@ class App {
     bool touch_tail = false, options_ready = false, launching = false, launch_preview = false;
     unsigned launching_core = 0;
     int launch_drawn_head = -1;
-    enum class LaunchPhase { None, Waiting, Preparing, Exiting, Playing };
+    enum class LaunchPhase {
+        None,
+        Waiting,
+        Preparing,
+        Exiting,
+        Playing
+    };
     LaunchPhase launch_phase = LaunchPhase::None;
     pid_t launch_child = -1;
     int launch_channel = -1, launch_result = 0;
@@ -338,11 +383,16 @@ class App {
     PageDrag page_drag;
     SDL_Texture* gesture_canvas = nullptr;
     bool gesture_canvas_failed = false;
+
     // What the drawing adds to each list's clamped scroll: the rubber band, a bounce or a glide in progress.
     int list_shift() const { return int(std::lround(list_motion.stretch(list_scroll))); }
+
     int picker_shift() const { return int(std::lround(picker_motion.stretch(picker_scroll))); }
+
     int filter_shift() const { return int(std::lround(filter_motion.stretch(filter_scroll))); }
+
     int browser_shift() const { return int(std::lround(browser_motion.stretch(browser_list.scroll))); }
+
     bool kinetics_update(Uint32 now);
     // Library zoom (library_zoom.hpp): a finger on each screen pinches the library out to a wall of games.
     TouchDevice top_touch;
@@ -393,6 +443,7 @@ class App {
     SDL_Texture* systems_sprite(SDL_Renderer* r, size_t index, int size, double icon_share, int& budget);
     void systems_sprites_clear();
     void systems_sprites_warm(SDL_Renderer* r);
+
     // Each wall tile drawn once to a texture of its own and copied from then on (library_zoom_screen.hpp).
     struct ZoomSprite {
         SDL_Texture* texture = nullptr;
@@ -401,6 +452,7 @@ class App {
         Uint32 checked = 0;
         uint64_t used = 0;
     };
+
     std::unordered_map<std::string, ZoomSprite> zoom_sprites;
     uint64_t zoom_sprite_clock = 0;
     int zoom_pick(SDL_Renderer* r, size_t index, bool cover, bool& final);
@@ -417,6 +469,7 @@ class App {
     // so the frame before a transition is at hand without drawing anything twice (a texture belongs to one
     // renderer, and the panels may have one each).
     SDL_Texture *top_canvas = nullptr, *top_previous = nullptr;
+
     // A canvas for one panel's page. The upper panel's (`native`) is at the panel's own pixels: every upper frame is
     // drawn into one and copied to the panel (animated_top), so it must be as sharp as the panel; it is only redrawn
     // when the upper screen changes. The lower panel's, used during a view transition or a page drag, stay at the
@@ -433,6 +486,7 @@ class App {
                   height = width * 480 / 640;
         return s.CreateTexture(renderer, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, width, height);
     }
+
     bool top_previous_ready = false, top_canvas_failed = false;
     uint64_t top_animation_frames = 0, kinetic_frames = 0, gesture_frames = 0, sheet_frames = 0;
     uint64_t top_fade_reversals = 0; // the upper crossfade stepped backwards within one transition: never
@@ -448,13 +502,17 @@ class App {
     int element_origin_y = 0;
     Uint32 view_drawn_at = 0;
     uint64_t element_moves = 0, back_transitions = 0;
+
     // Animations page: four 72 px cards, and three 104 px choices in a card.
     static int motion_row(int index) { return 100 + index * 82; }
+
     static int motion_segment_x(int index) { return 270 + index * 112; }
+
     bool view_transitions_enabled() const {
         return preferences.animations && preferences.view_animations && !probe && !launching &&
                settings.page != Page::BootWarning;
     }
+
     void motion_input(int code);
     void move_element(uint32_t id, int& x, int& y, int width, int height, bool focused, int clip_top = 0,
                       int clip_bottom = 480, int clip_left = 0, int clip_right = 640);
@@ -468,7 +526,9 @@ class App {
     uint64_t push_animation_frames = 0;
     void clear_view_canvases();
     void start_view_motion(Uint32 now, ViewTravel route = ViewTravel::Forward);
+
     SDL_Renderer* bottom_renderer() { return surfaces.size() > 1 ? surfaces[1].renderer : surfaces[0].renderer; }
+
     uint64_t view_capture_frame = ~uint64_t(0);
     // The outgoing image for a Push transition, captured once per displayed
     // frame when an input arrives. Idle frames never render offscreen.
@@ -477,6 +537,7 @@ class App {
     std::tuple<int, bool, int, int, bool, std::string, int> last_view;
     uint64_t view_transitions = 0, view_animation_frames = 0;
     void sync_view_motion(Uint32 now);
+
     // PictoChat is a level of its own over the page it was opened from, so opening and closing it travels, and its
     // Lobby, Room and name entry are levels of that stack. So is the music player.
     // The music player's own pages are levels of the same stack: a library level, then the player, then the queue
@@ -485,18 +546,25 @@ class App {
         switch (mu.view) {
         case MusicUi::View::Browse:
             // Videos and Books: the folders opened; the sections themselves are side by side (sync_view_motion).
-            if (mu.section != 0) return int(std::min<size_t>(mu.shelves[mu.section == 2 ? 1 : 0].path.size(), 40));
+            if (mu.section != 0) {
+                return int(std::min<size_t>(mu.shelves[mu.section == 2 ? 1 : 0].path.size(), 40));
+            }
             return int(std::min<size_t>(std::max<size_t>(mu.levels.size(), 1) - 1, 40));
-        case MusicUi::View::Player: return 50;
-        case MusicUi::View::Queue: return 60;
-        case MusicUi::View::Equaliser: return 61;
+        case MusicUi::View::Player:
+            return 50;
+        case MusicUi::View::Queue:
+            return 60;
+        case MusicUi::View::Equaliser:
+            return 61;
         }
         return 0;
     }
+
     int view_page() const {
         return int(settings.page) + (chat_open ? 1000 + 100 * int(chat.view) : 0) +
-               (music_open ? 2000 + music_view_depth() : 0) + (vt.open ? 3000 : 0) + (sn.open ? 4000 : 0);
+               (music_open ? 2000 + music_view_depth() : 0) + (vt.open ? 3000 : 0);
     }
+
     struct SoundState {
         Page page;
         bool home, picker;
@@ -506,6 +574,7 @@ class App {
         bool favourite, launch;
         int bar; // Home's bottom-bar button under the D-pad, or -1
     };
+
     unsigned sound_toggles() const {
         return unsigned(preferences.dark) | (unsigned(preferences.pixel) << 1) |
                (unsigned(preferences.animations) << 2) | (unsigned(preferences.view_animations) << 3) |
@@ -513,6 +582,7 @@ class App {
                (unsigned(preferences.auto_save) << 6) | (unsigned(preferences.menu_sounds) << 7) |
                (unsigned(system_preferences.lid) << 8);
     }
+
     SoundState sound_state() const;
     unsigned sound_depth = 0;
     int sound_code = 2;
@@ -529,17 +599,23 @@ class App {
     bool emit_sound(MenuCue cue, int direction = 0);
     void sound_intent(MenuCue cue);
     void finish_sound_action();
+
     struct SoundAction {
         App& app;
+
         SoundAction(App& value, int code) : app(value) {
             if (!app.sound_depth++) {
                 app.sound_before = app.sound_state();
                 app.sound_code = code;
                 app.explicit_sound.reset();
-            } else if (code == 3) app.sound_code = 3;
+            } else if (code == 3) {
+                app.sound_code = 3;
+            }
         }
+
         ~SoundAction() { app.finish_sound_action(); }
     };
+
     void menu_sounds_action(int code);
     void haptics_action(int code);
     TouchDevice touchscreen;
@@ -586,32 +662,42 @@ class App {
     int detail_scroll = 0;
     std::string picker_title;
     std::vector<std::string> picker_options;
+    // Set after show_picker when the options are games: each row then shows its game's icon (Nearby's Play with).
+    std::vector<Game> picker_games;
     int picker_focus = 0, picker_selected = 0;
     int picker_scroll = 0, picker_grab = 0, picker_scroll_start = 0;
     bool picker_rail = false, picker_swipe = false;
     Uint32 picker_at = 0, picker_closed_at = 0;
     bool picker_was_open = false;
+
     // The sheet leaves with a short slide; input already belongs to the page.
     // Sheets follow the view Speed setting, like the page transitions.
     float sheet_in_ms() const { return float(280 * view_pace(preferences.view_speed)); }
+
     float sheet_out_ms() const { return float(240 * view_pace(preferences.view_speed)); }
+
     bool picker_closing() const {
         return preferences.animations && !picker_open && picker_closed_at &&
                float(s.GetTicks() - picker_closed_at) < sheet_out_ms();
     }
+
     // Closed since the last frame, or still sliding away.
     bool sheet_leaving() const {
         return (picker_was_open && !picker_open) || picker_closing() || (filter_was_open && !filter_sheet_open) ||
                filter_sheet_closing();
     }
+
     std::function<void(int)> picker_apply;
+
     struct ToggleMotion {
         bool value = false;
         float from = 0;
         Uint32 at = 0;
     };
+
     std::map<std::pair<int, std::string>, ToggleMotion> toggle_motion;
     Uint32 micro_until = 0;
+
     // A segmented control's lit pill glides to the new choice instead of
     // jumping (160 ms ease-out, as the switches), keyed by page and row like the switches.
     struct SegmentMotion {
@@ -619,7 +705,9 @@ class App {
         float from = 0;
         Uint32 at = 0;
     };
+
     std::map<std::pair<int, int>, SegmentMotion> segment_motion;
+
     float segment_position(int row, int value) {
         const auto now = s.GetTicks();
         auto& motion = segment_motion[{int(settings.page), row}];
@@ -628,8 +716,9 @@ class App {
             t = 1 - (1 - t) * (1 - t) * (1 - t);
             return motion.from + (float(motion.value) - motion.from) * t;
         };
-        if (motion.value < 0) motion = {value, float(value), now - 200};
-        else if (motion.value != value) {
+        if (motion.value < 0) {
+            motion = {value, float(value), now - 200};
+        } else if (motion.value != value) {
             motion.from = position();
             motion.value = value;
             motion.at = now;
@@ -663,8 +752,11 @@ class App {
     static constexpr int list_top = 96, list_height = 316, list_stride = 82;
     // Files lists like a desktop file manager: short rows packed edge to edge (files_screen.hpp).
     static constexpr int files_row_height = 38;
+
     int list_row_height() const { return settings.page == Page::Files ? files_row_height : 66; }
+
     int row_pitch() const { return settings.page == Page::Files ? files_row_height : list_stride; }
+
     // Sound and brightness: the slider's vertical span (touch and drawing agree). On Sound it is the first
     // row of the shared list, so it scrolls with it.
     std::pair<int, int> slider_band() const {
@@ -672,56 +764,97 @@ class App {
                    ? std::make_pair(list_top - list_scroll - list_shift(), list_top - list_scroll - list_shift() + 66)
                    : std::make_pair(163, 285);
     }
+
     bool slider_hit(int x, int y) const {
-        if (settings.page != Page::Display && settings.page != Page::Sound) return false;
+        if (settings.page != Page::Display && settings.page != Page::Sound) {
+            return false;
+        }
         const auto band = slider_band();
-        if (settings.page == Page::Sound && (y < list_top || y >= list_top + list_height)) return false;
+        if (settings.page == Page::Sound && (y < list_top || y >= list_top + list_height)) {
+            return false;
+        }
         return x >= 44 && x <= 596 && y >= band.first && y <= band.second;
     }
+
     // Sound is a shared list: row 0 is the volume slider itself (Left and Right only act there); under it
     // Mute (1), Test microphone (2), Sounds & music (3) and Vibration (4).
     // The launcher adds Play with the lid closed (5) and Sound toy (6).
     static constexpr int sound_track_x = 60, sound_track_width = 504;
+
     int sound_row_count() const { return o.game_menu || probe ? 5 : 7; }
+
     // Settings > Sound's last row: whether Home has the Sound toy.
     int sound_toy_row() const { return 6; }
+
     int list_count() const {
         switch (settings.page) {
-        case Page::Settings: return int(section_order.size());
-        case Page::Sound: return sound_row_count();
-        case Page::MenuSounds: return 5;
-        case Page::Haptics: return 5;
-        case Page::Cheats: return int(cheat_rows.size());
-        case Page::GameSwitcher: return int(switch_games.size()) + (home_switcher ? 0 : 1); // in a game: Game menu
-        case Page::Graphics: return 9;
-        case Page::Power: return int(power_rows.size());
-        case Page::LibraryOptions: return library_row_count();
-        case Page::Appearance: return 9;
-        case Page::DisplayOptions: return 3;
-        case Page::Scraper: return 7;
-        case Page::Achievements: return 2;
-        case Page::Album: return int(album.size());
-        case Page::Journal: return journal_count();
-        case Page::Files: return int(files_rows.size());
+        case Page::Settings:
+            return int(section_order.size());
+        case Page::Sound:
+            return sound_row_count();
+        case Page::MenuSounds:
+            return 5;
+        case Page::Haptics:
+            return 6;
+        case Page::Cheats:
+            return int(cheat_rows.size());
+        case Page::GameSwitcher:
+            return int(switch_games.size()) + (home_switcher ? 0 : 1); // in a game: Game menu
+        case Page::Graphics:
+            return 9;
+        case Page::Power:
+            return int(power_rows.size());
+        case Page::LibraryOptions:
+            return library_row_count();
+        case Page::Appearance:
+            return 9;
+        case Page::DisplayOptions:
+            return 3;
+        case Page::Scraper:
+            return 7;
+        case Page::Achievements:
+            return 2;
+        case Page::Album:
+            return int(album.size());
+        case Page::Journal:
+            return journal_count();
+        case Page::Files:
+            return int(files_rows.size());
         // Device information: a fifth row, the second card's, while one is in
-        case Page::DeviceInfo: return games_card ? 5 : 4;
-        case Page::System: return o.rgds_os ? 8 : 9; // last rows: Touch to continue, Run setup again
+        case Page::DeviceInfo:
+            return games_card ? 5 : 4;
+        case Page::System:
+            return o.rgds_os ? 8 : 9; // last rows: Touch to continue, Run setup again
         case Page::GameOptions:
             return game_remove_row() + (game_removable() ? 1 : 0) + (game_visibility_row() >= 0 ? 1 : 0);
-        case Page::ProfileEdit: return int(profile_edit_rows().size());
-        case Page::ProfileGames: return int(games_rows.size());
-        case Page::ProfileGameRules: return int(profiles.profiles().size());
-        case Page::GameArtwork: return 3;
-        case Page::Maintenance: return 8;
-        case Page::Network: return 10; // the last row opens Nearby
-        case Page::SaveGallery: return gallery_has_auto() ? 10 : 9; // row 10 is the auto-save
-        case Page::PortFiles: return 3;
-        case Page::DSControls: return 6;
-        case Page::PlayTogether: return play_together_rows();
-        case Page::Nearby: return nearby_rows();
-        case Page::EmulatorOptions: return 9;
-        case Page::ShaderPicker: return int(shader_choices.size());
-        case Page::Controls: return 27;
+        case Page::ProfileEdit:
+            return int(profile_edit_rows().size());
+        case Page::ProfileGames:
+            return int(games_rows.size());
+        case Page::ProfileGameRules:
+            return int(profiles.profiles().size());
+        case Page::GameArtwork:
+            return 3;
+        case Page::Maintenance:
+            return 8;
+        case Page::Network:
+            return 10; // the last row opens Nearby
+        case Page::SaveGallery:
+            return gallery_has_auto() ? 10 : 9; // row 10 is the auto-save
+        case Page::PortFiles:
+            return 3;
+        case Page::DSControls:
+            return 6;
+        case Page::PlayTogether:
+            return play_together_rows();
+        case Page::Nearby:
+            return nearby_rows();
+        case Page::EmulatorOptions:
+            return 9;
+        case Page::ShaderPicker:
+            return int(shader_choices.size());
+        case Page::Controls:
+            return 27;
         case Page::Wifi:
             return std::max(
                 0, std::atoi(device_status.count("network_count") ? device_status.at("network_count").c_str() : "0"));
@@ -729,15 +862,25 @@ class App {
             return std::max(0, std::atoi(device_status.count("bt_count") ? device_status.at("bt_count").c_str() : "0"));
         case Page::Homebrew:
             // rows only for the shelf on screen: a list still on its way from the previous shelf shows nothing
-            if (!device_status.count("hb_system") || device_status.at("hb_system") != homebrew_system) return 0;
+            if (!device_status.count("hb_system") || device_status.at("hb_system") != homebrew_system) {
+                return 0;
+            }
             return std::max(0, std::atoi(device_status.count("hb_count") ? device_status.at("hb_count").c_str() : "0"));
-        case Page::Timezone: return int(timezones.size());
-        case Page::PlayGraphics: return (play_colour_kind() ? 6 : 5) + (play_system() == "3ds" ? 1 : 0);
-        case Page::SystemDefaults: return defaults_colour_kind() ? 6 : 5;
-        case Page::StartingGames: return 2 + int(start_systems().size());
-        default: return 0;
+        case Page::Timezone:
+            return int(timezones.size());
+        case Page::PlayGraphics:
+            return (play_colour_kind() ? 6 : 5) + (play_system() == "3ds" ? 1 : 0);
+        case Page::SystemDefaults:
+            return defaults_colour_kind() ? 6 : 5;
+        case Page::StartingGames:
+            return 2 + int(start_systems().size());
+        case Page::Store:
+            return store_rows();
+        default:
+            return 0;
         }
     }
+
     // Settings > Library: "Scan for games" (row 10) and "Show all systems" (row 9) are shown first,
     // the others in their order below them. Rows 0 (Default emulator) and 6 (DraStic backend) are
     // retired: DSCore is the only DS engine.
@@ -749,35 +892,52 @@ class App {
         // it until they became Home apps (2026-11-24); their ids stay unused.
         // Starting games (2) holds Auto-save (3) since 2026-11-29: its id stays unused.
         static constexpr int rest[] = {5, 11, 4, 1, 2, 8, 13};
-        if (shown == 0) return 10;
-        if (shown == 1) return 9;
-        if (preferences.show_systems) return shown == 2 ? 12 : rest[std::clamp(shown - 3, 0, 6)];
+        if (shown == 0) {
+            return 10;
+        }
+        if (shown == 1) {
+            return 9;
+        }
+        if (preferences.show_systems) {
+            return shown == 2 ? 12 : rest[std::clamp(shown - 3, 0, 6)];
+        }
         return rest[std::clamp(shown - 2, 0, 6)];
     }
+
     int library_row_count() const { return preferences.show_systems ? 10 : 9; }
+
     // With Games opens all games: the one system the filter sheet narrowed the list to, or empty for every game.
     std::string browse_system;
+
     // The first collection's name: the system being browsed, or every game.
     std::string all_view_name() const {
-        if (games_all_view()) return browse_system.empty() ? "All games" : std::string(system_info(browse_system).name);
+        if (games_all_view()) {
+            return browse_system.empty() ? "All games" : std::string(system_info(browse_system).name);
+        }
         return preferences.show_systems ? std::string(system_info(shown_system).name) : "All games";
     }
+
     // Games straight to every game, sorted by title; the Systems step stays a tile away in the filter sheet.
     bool games_all_view() const { return preferences.show_systems && preferences.all_games; }
+
     int list_selected() const {
         return settings.page == Page::Settings ? section_row(settings.section) : settings.focus;
     }
+
     // Back: the row you left `target` from, kept within its current list.
     static constexpr SDL_Rect rail_left_bounds() { return {0, 409, RailGeometry::left, 71}; }
+
     static constexpr SDL_Rect rail_right_bounds() {
         return {RailGeometry::left + RailGeometry::width, 409, 640 - RailGeometry::left - RailGeometry::width, 71};
     }
+
     void back_to(Page target) {
         settings.page = target;
         int row = settings.recall(target);
         int count = list_count();
         settings.focus = count > 0 ? std::clamp(row, 0, count - 1) : row;
     }
+
     // Group captions (docs/SETTINGS_PLAN.md): the caption drawn above `row` on the current page, "" for a plain gap
     // between groups, nullptr when the row carries on the group above. Captions are not rows: focus never lands on
     // them, and row numbers (focus, remembered rows, tests) are the same as without them.
@@ -795,34 +955,53 @@ class App {
             const int id = power_rows[size_t(std::clamp(row, 0, int(power_rows.size()) - 1))];
             return row == 0 ? "Battery" : id == 2 ? "Sleep" : id == 4 ? "" : nullptr;
         }
-        case Page::System: return row == 0 ? "Language & region" : row == 5 ? "Device" : nullptr;
-        case Page::Album: return album_group(row);
-        case Page::Journal: return journal_group(row);
-        default: return nullptr;
+        case Page::System:
+            return row == 0 ? "Language & region" : row == 5 ? "Device" : nullptr;
+        case Page::Album:
+            return album_group(row);
+        case Page::Journal:
+            return journal_group(row);
+        case Page::Store:
+            return store_group(row);
+        default:
+            return nullptr;
         }
     }
+
     static constexpr int group_caption = 30, group_gap = 14;
+
     // A row's card top inside the list's content, captions included (index * list_stride on an ungrouped page).
     int row_top(int row) const {
         int top = row * row_pitch();
-        for (int i = 0; i <= row; i++)
-            if (const char* group = list_group(i)) top += *group ? group_caption : group_gap;
+        for (int i = 0; i <= row; i++) {
+            if (const char* group = list_group(i)) {
+                top += *group ? group_caption : group_gap;
+            }
+        }
         return top;
     }
+
     // The row whose card holds content offset `local`, or -1 for a gap or a caption.
     int row_at(int local) const {
         for (int i = 0, count = list_count(); i < count; i++) {
             const int top = row_top(i);
-            if (local < top) return -1;
-            if (local < top + list_row_height()) return i;
+            if (local < top) {
+                return -1;
+            }
+            if (local < top + list_row_height()) {
+                return i;
+            }
         }
         return -1;
     }
+
     int list_content() const {
         const int count = list_count();
         return count > 0 ? row_top(count - 1) + list_row_height() : 0;
     }
+
     int list_max_scroll() const { return std::max(0, list_content() - list_height); }
+
     void sync_list() {
         if (settings.page != list_page) {
             list_page = settings.page;
@@ -837,14 +1016,21 @@ class App {
             const char* group = list_group(focus);
             int bottom = row_top(focus) + list_row_height(),
                 top = row_top(focus) - (group && *group ? group_caption : 0);
-            if (top < list_scroll) list_scroll = top;
-            if (bottom > list_scroll + list_height) list_scroll = bottom - list_height;
+            if (top < list_scroll) {
+                list_scroll = top;
+            }
+            if (bottom > list_scroll + list_height) {
+                list_scroll = bottom - list_height;
+            }
             list_scroll = std::clamp(list_scroll, 0, list_max_scroll());
             // Moved by a key: the rows glide there instead of jumping.
-            if (list_scroll != before) list_motion.glide(s.GetTicks(), before, list_scroll, preferences.animations);
+            if (list_scroll != before) {
+                list_motion.glide(s.GetTicks(), before, list_scroll, preferences.animations);
+            }
         }
         list_scroll = std::clamp(list_scroll, 0, list_max_scroll());
     }
+
     void scroll_to(int y) {
         int content = list_content();
         int thumb =
@@ -854,62 +1040,96 @@ class App {
                                  0, list_max_scroll());
         dirty = true;
     }
+
     // Home tiles: Settings, Games, Favourites, Recents, then the console's PictoChat and, when Settings > Sound >
     // Music player is on, Music. The two optional tiles take the places after Recents in that order, so a profile
     // without PictoChat has Music in its place (music_tile). The DSi column adds the last played game.
-    // The Album (2026-11-24, out of Settings > Library) follows Music, and the Sound toy (voice_toy_screen.hpp) comes
-    // last. (Files left Library for the Settings root instead: Home stays for everyday things.) The last played game is past every positional tile; the state file keeps the old numbers (see
+    // The Album (2026-11-24, out of Settings > Library) follows Music, and the Store (store_screen.hpp) comes last, in
+    // the place the Sound toy had until it moved onto the Apps shelf (2026-11-30). (Files left Library for the Settings root instead: Home stays for everyday things.) The last played game is past every positional tile; the state file keeps the old numbers (see
     // save_state).
     static constexpr size_t home_count = 10, pictochat_tile = 4, last_played_tile = 9;
+
     size_t album_tile() const { return 4 + (pictochat_hidden() ? 0 : 1) + (app_slot() ? 1 : 0); }
-    size_t toy_tile() const { return album_tile() + 1; }
-    size_t home_shown() const { return toy_tile() + (sound_toy_available() ? 1 : 0); }
+
+    size_t store_tile() const { return album_tile() + 1; }
+
+    size_t home_shown() const { return store_tile() + (store_available() ? 1 : 0); }
+
     bool album_at(size_t tile) const { return tile == album_tile(); }
-    bool toy_at(size_t tile) const { return sound_toy_available() && tile == toy_tile(); }
-    // The tiles after Recents, in order: PictoChat, Music, Album, Sound toy (those this profile has).
+
+    bool store_at(size_t tile) const { return store_available() && tile == store_tile(); }
+
+    // The tiles after Recents, in order: PictoChat, Music, Album, Store (those this profile has).
     std::vector<size_t> home_apps() const {
         std::vector<size_t> apps;
-        if (!pictochat_hidden()) apps.push_back(pictochat_tile);
-        if (app_slot()) apps.push_back(music_tile());
+        if (!pictochat_hidden()) {
+            apps.push_back(pictochat_tile);
+        }
+        if (app_slot()) {
+            apps.push_back(music_tile());
+        }
         apps.push_back(album_tile());
-        if (sound_toy_available()) apps.push_back(toy_tile());
+        if (store_available()) {
+            apps.push_back(store_tile());
+        }
         return apps;
     }
+
     size_t home_tiles() const { return preferences.home_layout == 1 ? home_count : home_shown(); }
+
     // A Kid profile without PictoChat has no tile for it; the carousel ends at Recents, the column widens Recents.
     bool pictochat_hidden() const;
+
     size_t music_tile() const { return pictochat_hidden() ? 4 : 5; }
+
     bool pictochat_at(size_t tile) const { return tile == pictochat_tile && !pictochat_hidden(); }
+
     bool music_at(size_t tile) const { return music_available() && !media_available() && tile == music_tile(); }
+
     // RG DS Media (media_launch.hpp) takes Music's place when it is installed: one tile, with Videos, Books and Music
     // inside (its Music tab comes back here to the music player).
     bool media_available() const;
+
     bool media_at(size_t tile) const { return media_available() && tile == music_tile(); }
+
     bool app_slot() const { return music_available() || media_available(); }
+
     size_t home_fit(size_t index) const {
-        if (index < home_shown()) return index;
-        if (preferences.home_layout == 1) return index == last_played_tile ? index : 3;
+        if (index < home_shown()) {
+            return index;
+        }
+        if (preferences.home_layout == 1) {
+            return index == last_played_tile ? index : 3;
+        }
         return home_shown() - 1;
     }
+
     size_t navigation_count() const {
         return home_menu ? home_tiles() : systems_menu ? listed_systems.size() : model.games.size();
     }
+
     // The library's layout; the Systems step is the carousel, or its own grid (systems_grid.hpp) drawn over it.
     int browse_layout() const { return systems_menu ? 0 : preferences.layout; }
+
     void home_layout_changed() {
         home_selected = home_fit(home_selected);
         carousel.reset(navigation_selected());
         cancel_navigation();
     }
+
     size_t navigation_selected() const {
         return home_menu ? home_selected : systems_menu ? systems_selected : model.selected;
     }
+
     void select_navigation(size_t index, bool animate = true) {
         if (systems_menu) {
             systems_selected = std::min<size_t>(index, listed_systems.size() - 1);
             selected_at = s.GetTicks();
-            if (animate && preferences.animations) carousel.select(systems_selected, selected_at);
-            else carousel.reset(systems_selected);
+            if (animate && preferences.animations) {
+                carousel.select(systems_selected, selected_at);
+            } else {
+                carousel.reset(systems_selected);
+            }
             dirty = true;
             return;
         }
@@ -920,10 +1140,14 @@ class App {
         home_selected = home_fit(index);
         home_bar_focus = -1;
         selected_at = s.GetTicks();
-        if (animate && preferences.animations) carousel.select(home_selected, selected_at);
-        else carousel.reset(home_selected);
+        if (animate && preferences.animations) {
+            carousel.select(home_selected, selected_at);
+        } else {
+            carousel.reset(home_selected);
+        }
         dirty = true;
     }
+
     // Pages where a held Left/Right (keys, d-pad, stick, L/R) repeats: the
     // Home rail, sliders and the shader carousel.
     bool horizontal_hold_page() const {
@@ -931,6 +1155,7 @@ class App {
                settings.page == Page::ShaderPicker || settings.page == Page::Timezone ||
                settings.page == Page::Photo; // held Left/Right keeps the drawing cursor or the strip moving
     }
+
     void cancel_navigation() {
         dirty = true;
         touch_tail = false;
@@ -949,6 +1174,7 @@ class App {
         rail_press = {};
         hold.clear();
     }
+
     void load_library(std::vector<Game> games);
     void stop_library_scan();
     void begin_library_scan();
@@ -977,28 +1203,36 @@ class App {
     void choose_system(size_t index);
     // A system's tile: a cartridge and its badge, drawn in the space a game's icon takes.
     void system_icon(SDL_Renderer* r, size_t index, int x, int y, int size);
+
     // RG DS Play's view of the running game, as the runtime stores it beside game.ini.
     fs::path play_view_path() { return player_item_folder(0) / "play.ini"; }
+
     void load_play_view();
     // What RG DS Play can draw around the game, by their play.ini names: its own styles for the game's system
     // (play/src/ui/frame_styles.hpp), then the owner's picture frames, userdata/frames/<system>/<name>.png.
     std::string play_system() const;
     fs::path play_frames_folder();
     std::vector<std::string> play_frame_choices(std::string system = {}) const;
+
     fs::path system_defaults_path(const std::string& system) const {
         return o.player / "system-defaults" / (system + ".ini");
     }
+
     SystemView system_view(const std::string& system) const;
     void save_system_view(const std::string& system, const SystemView& view);
     int default_shader(
         const std::string& system) const; // what Default draws: the system's choice, its screen, or the library's
+
     int shader_current() const {
         return shader_defaults   ? system_view(defaults_system).filter
                : shader_per_game ? game_preferences.filter
                                  : preferences.filter;
     }
+
     std::vector<std::string> default_systems() const;
+
     int defaults_colour_kind() const { return defaults_system == "gb" ? 1 : defaults_system == "gbc" ? 2 : 0; }
+
     void system_defaults_action(int code);
     void open_system_defaults();
     void open_system_default_shader();
@@ -1021,22 +1255,34 @@ class App {
     std::map<std::string, std::string> port_status;
     int port_volume = 0;
     Uint32 port_poll_at = 0, port_volume_at = 0;
+
     bool port_game() const { return o.game_core == core_ids[portmaster_core]; }
+
     void port_poll(Uint32 now);
     void port_go_idle();
     void port_companion(SDL_Renderer* r, int y);
     // A port's second screen is the info screen RG DS Play shows (play/src/companion/dock.hpp):
     // the game switcher on a tap, Return home held, brightness, screen off.
-    enum class PortItem { None, GameMenu, Switcher, Home, Bright, Touch, Off };
+    enum class PortItem {
+        None,
+        GameMenu,
+        Switcher,
+        Home,
+        Bright,
+        Touch,
+        Off
+    };
     PortItem port_held = PortItem::None;
     Uint32 port_held_at = 0, port_touched_at = 0, port_began = 0, port_note_at = 0, port_bright_at = 0;
     bool port_fired = false, port_dragging = false, port_off = false;
     int port_bright = -1; // the second screen's brightness, shared with RG DS Play (-1 until read)
     std::string port_note;
+
     bool port_info_shown() const {
         return o.port_menu && port_idle && !port_manager() &&
                (!port_status.count("message") || port_status.at("message").empty());
     }
+
     static SDL_Rect port_box(PortItem item);
     int port_shown_brightness(Uint32 now) const;
     void port_info(SDL_Renderer* r, int y);
@@ -1062,7 +1308,9 @@ class App {
     int port_release_button = 0;
     void port_click(int button, Uint32 now);
     void port_release_click();
+
     static SDL_Rect port_exit_box() { return {488, 424, 140, 46}; }
+
     void port_set_touch_mode(bool on, bool remember = true);
     void port_touch_pointer(const TouchPoint& point, Uint32 now);
     void port_touch_tick(Uint32 now);
@@ -1071,13 +1319,31 @@ class App {
     // PortMaster itself (runtime/portmaster_files/entry/PortMaster.sh) is the tool ports come from: pinned
     // first in Ports, no game count or stats, and a two-choice sheet instead of the game menu.
     std::optional<Game> port_entry;
+
     static bool is_port_entry(const fs::path& path) {
         return path.filename() == "PortMaster.sh" && path.parent_path().filename() == "entry";
     }
+
+    // The Sound toy (voice_toy_screen.hpp) is built in, not an app: pinned first on the Apps shelf, opened in place.
+    std::optional<Game> toy_entry;
+
+    static bool is_toy_entry(const fs::path& path) {
+        return path.filename() == "sound-toy" && path.parent_path().filename() == "builtin";
+    }
+
+    // The one pinned entry of a shelf, if it has one: PortMaster in Ports, the Sound toy in Apps.
+    const std::optional<Game>& pinned_entry(const std::string& shelf) const {
+        static const std::optional<Game> none;
+        return shelf == "ports" ? port_entry : shelf == "apps" ? toy_entry : none;
+    }
+
     bool port_manager() const { return port_game() && is_port_entry(o.game_rom); }
+
     bool port_entry_shown() const { return !model.games.empty() && is_tool_entry(model.games[0].path); }
+
     // The games a library view lists: PortMaster's pinned entry is not one of them.
     size_t listed_games() const { return model.games.size() - (port_entry_shown() ? 1 : 0); }
+
     void port_manager_menu(SDL_Renderer* r, int y);
     // Add game files (port_files_screen.hpp): runtime/port_files.py serves a web page while the page is open.
     Game port_files_game;
@@ -1152,10 +1418,17 @@ class App {
     // (field 13) is asked for. Kept apart from ScreenScraper's username/password so the two never mix.
     std::string achievements_user, achievements_name;
     std::map<std::string, std::string> achievements_status;
+
     // The keyboard fields that hide what is typed: ScreenScraper's (1), Wi-Fi's (2) and RetroAchievements' (13).
     bool secret_field() const { return edit_field == 1 || edit_field == 2 || edit_field == 13 || edit_field == 18; }
+
     bool pointer_down = false;
-    enum class EdgeGesture { None, Bottom, Left, Right }; // Back answers from either side edge, as on phones
+    enum class EdgeGesture {
+        None,
+        Bottom,
+        Left,
+        Right
+    }; // Back answers from either side edge, as on phones
     EdgeGesture edge_gesture = EdgeGesture::None;
     void gesture_intro();
     Uint32 gesture_flash_at = 0;
@@ -1172,7 +1445,12 @@ class App {
     FingerSpeed home_finger;
     bool home_armed = false;
     double home_fling = 0;
-    enum class PointerSource { None, Mouse, SDL, Raw };
+    enum class PointerSource {
+        None,
+        Mouse,
+        SDL,
+        Raw
+    };
     PointerSource pointer_source = PointerSource::None;
     Uint32 raw_touch_at = 0, sdl_touch_at = 0;
     bool raw_touch_seen = false, sdl_touch_seen = false;
@@ -1212,27 +1490,138 @@ class App {
     void homebrew_step(int delta);                     // L / R: the previous or next shelf
     void homebrew_kick();
     void homebrew_choose();
+
     // a shelf is on its way: its rows are not here yet
     bool homebrew_loading() const {
         return settings.page == Page::Homebrew && list_count() == 0 &&
                (homebrew_queued || (worker > 0 && worker_action == "device.homebrew-browse"));
     }
+
     // Game info's X: the game file leaves the card (its saves stay); not for disc sets, ports or the demo
     bool game_removable() const;
     void remove_game();
+
     // Game options' rows up to DS controls; Remove game follows them when the game can be removed:
     // Favourite, Shader, Controls, Artwork, (DS: 3D resolution), Game info, Save gallery, DS controls.
     int game_options_base() const {
         return other_system_selected() ? 7 : 8; // other systems: DS controls reads Unavailable
     }
+
     // After the base rows: Play together (DS games), then Remove game and Visible to... when they apply.
     int game_play_row() const { return other_system_selected() ? -1 : game_options_base(); }
+
     int game_remove_row() const { return game_options_base() + (game_play_row() >= 0 ? 1 : 0); }
+
     fs::path homebrew_folder(const std::string& system) const;
     void homebrew_top(SDL_Renderer* r, int y);
     std::string homebrew_row_value(int i);
+
+    // ---- the app store (store_screen.hpp; runtime/app_store.py's st_ fields) ----
+    // Home's Store tile (where the Sound toy was), one list on the lower screen and the focused entry on the upper
+    // one. Hidden on Little kid profiles, and on Kid profiles unless the owner allows it. The list is every entry
+    // (app_store.py's "all"), grouped by category under list captions; L and R jump between the groups. (Until
+    // 2026-12-01 each category was a tab of its own: seven tabs for a handful of apps.)
+    static const char* store_group_name(const std::string& category) {
+        return category == "tools"          ? "Tools"
+               : category == "create"       ? "Create"
+               : category == "play"         ? "Play"
+               : category == "watch-listen" ? "Watch & listen"
+               : category == "connect"      ? "Connect"
+               : category == "look"         ? "Look"
+                                            : "Other";
+    }
+
+    const char* store_group(int row) const;
+    int store_groups() const;
+    bool store_queued = false;                   // the list waiting for the worker
+    std::string store_job, store_job_id;         // "get" or "remove" in flight, and its app's id
+    std::vector<std::string> store_update_queue; // Update all: the ids still to fetch, one after another
+    int store_update_count = 0;                  // st_updates, kept while other device jobs rewrite the status
+    bool store_checked = false;                  // the one background store-check after boot
+    std::optional<bool> toy_note_due;            // the one-time "Sound toy moved" toast (ui.ini toy_moved)
+
+    struct StoreFlight {
+        fs::path cover;
+        int row = -1;
+        Uint32 at = 0;
+        SDL_Rect from{};
+    } store_flight; // an installed app's cover crossing the hinge onto its row
+
+    static constexpr Uint32 store_flight_ms = 720;
+    SDL_Rect store_art_box{}; // where the upper screen drew the focused entry's picture
+    Uint32 store_frame_at = 0;
+    bool store_available() const;
+
+    std::string store_value(const std::string& key) const {
+        const auto found = device_status.find(key);
+        return found == device_status.end() ? std::string() : found->second;
+    }
+
+    std::string store_field(int entry, const char* key) const {
+        return store_value("st_" + std::to_string(entry) + "_" + key);
+    }
+
+    bool store_listed() const { return store_value("st_section") == "all"; }
+
+    bool store_blocked() const { return store_value("st_feed") == "untrusted" || store_value("st_feed") == "none"; }
+
+    bool store_update_all_row() const { return store_update_count > 0 && store_listed() && !store_blocked(); }
+
+    int store_entries() const {
+        return store_listed() && !store_blocked() ? std::max(0, std::atoi(store_value("st_count").c_str())) : 0;
+    }
+
+    int store_rows() const { return store_entries() + (store_update_all_row() && store_entries() > 0 ? 1 : 0); }
+
+    int store_entry(int row) const { return row - (store_rows() > store_entries() ? 1 : 0); } // -1: Update all
+
+    bool store_loading() const {
+        return settings.page == Page::Store && store_rows() == 0 &&
+               (store_queued || (worker > 0 && worker_action == "device.store-browse"));
+    }
+
+    bool store_downloading(int entry) const {
+        return worker > 0 && worker_action == "device.store-get" && entry >= 0 &&
+               store_value("st_get") == store_field(entry, "id") && !store_value("st_get").empty();
+    }
+
+    // No list to show because it is missing, unverified or did not arrive: the lower screen offers Try again.
+    bool store_retry() const {
+        const bool failed = worker <= 0 && worker_action == "device.store-browse" && store_value("state") == "error";
+        return store_rows() == 0 && !store_loading() && (store_blocked() || failed);
+    }
+
+    static constexpr SDL_Rect store_retry_box{200, 214, 240, 56};
+    int store_max_age() const;
+    void store_open();
+    void store_browse();
+    void store_kick();
+    void store_action(int code);
+    bool store_touch(int x, int y);
+    void store_choose();
+    void store_get(const std::string& id);
+    void store_remove();
+    // A calm card in place of the list or the entry: an icon (SettingsIcon, or the bag for -1), a title, a line.
+    void store_note(SDL_Renderer* r, SDL_Rect card, int icon, const std::string& title, const std::string& line);
+    bool store_launch(const std::string& id);
+    void store_tick(Uint32 now);
+    void store_top(SDL_Renderer* r, int y);
+    void store_bottom(SDL_Renderer* r, int y);
+    void store_footer(SDL_Renderer* r, int y);
+    void store_home_top(SDL_Renderer* r, int y);
+    void store_row(SDL_Renderer* r, int y, int row);
+    void store_glyph(SDL_Renderer* r, int cx, int cy, int size, Color ink);
+    void store_badge(SDL_Renderer* r, int right, int top, int size);
+    void store_flight_draw(SDL_Renderer* r, int y, int panel);
+
     // Tools listed among games (PortMaster in Ports): no counts, options or switcher place.
-    static bool is_tool_entry(const fs::path& path) { return is_port_entry(path); }
+    static bool is_tool_entry(const fs::path& path) { return is_port_entry(path) || is_toy_entry(path); }
+
+    bool game_is_app() const {
+        return !model.games.empty() && model.selected < model.games.size() &&
+               model.games[model.selected].system == "apps";
+    }
+
     void bluetooth_forget();
     std::string menu_input = "no input";
     void note_menu_input(const SDL_Event& e);
@@ -1240,7 +1629,11 @@ class App {
     std::map<std::string, std::string> slots, experience;
     // The slot page is opened for one purpose: saving, loading, or (from the
     // library) exporting. That purpose names the page and the A button.
-    enum class GalleryMode { Save, Load, Manage };
+    enum class GalleryMode {
+        Save,
+        Load,
+        Manage
+    };
     GalleryMode gallery_mode = GalleryMode::Manage;
     Page gallery_return = Page::GameOptions, ds_return = Page::GameOptions;
     int gallery_core = 1, discovery_filter = 0, resume_core = -1;
@@ -1248,6 +1641,7 @@ class App {
     // Library filters from the game information (game_facets.hpp), and the counts that fill their pickers.
     Facets discovery_facets;
     FacetIndex facet_index;
+
     // The Filter sheet (filter_sheet.hpp): tiles for the collection, browser layout and search, then chips for
     // played state and the facets, over the lower screen.
     struct FilterChip {
@@ -1260,38 +1654,48 @@ class App {
         bool selected = false, more = false;
         SDL_Rect box{};
     };
+
     struct FilterTitle {
         std::string text;
         int y;
     };
+
     // A slider's span (the library's own extent) and where its two handles are.
     struct FilterSlider {
         int low_bound = 0, high_bound = 0, low = 0, high = 0;
         const FacetIndex::Histogram* histogram = nullptr;
     };
+
     struct FilterLayout {
         std::vector<FilterChip> chips;
         std::vector<FilterTitle> titles;
         int height = 0;
         bool loading = false;
     };
+
     bool filter_sheet_open = false, filter_was_open = false, sheet_underlay = false;
     Uint32 filter_opened_at = 0, filter_closed_at = 0;
+
     bool filter_sheet_closing() const {
         return !filter_sheet_open && settings.page == Page::Library && filter_closed_at &&
                float(s.GetTicks() - filter_closed_at) < sheet_out_ms();
     }
+
     // How much of the sheet is up (0 below the panel, 1 in place), with the view Speed.
     double filter_sheet_shown(Uint32 now) const {
-        if (!preferences.animations) return filter_sheet_open ? 1 : 0;
+        if (!preferences.animations) {
+            return filter_sheet_open ? 1 : 0;
+        }
         const float t = filter_sheet_open ? std::min(1.f, (now - filter_opened_at) / sheet_in_ms())
                                           : 1.f - std::min(1.f, (now - filter_closed_at) / sheet_out_ms());
         return t * t * t * (t * (6 * t - 15) + 10);
     }
+
     bool filter_sheet_animating(Uint32 now) const {
         return preferences.animations && settings.page == Page::Library &&
                ((filter_sheet_open && float(now - filter_opened_at) < sheet_in_ms() + 10) || filter_sheet_closing());
     }
+
     int filter_focus = 0, filter_scroll = 0;
     bool filter_pin = false;     // opened on the filters: the first section stays on top while the counts load
     int filter_thumb = 0;        // which handle of the focused slider the arrow keys move
@@ -1330,7 +1734,9 @@ class App {
     Page search_return = Page::Library;
     Uint32 automatic_update_at = 0;
     bool resume_checked = false, resume_launch = false;
+
     fs::path gallery_root() { return player_item_folder(model.selected) / "slots" / core_ids[gallery_core]; }
+
     void save_experience(const std::string& key, int value) {
         std::ostringstream body;
         body << "{\"action\":\"settings\",\"" << key << "\":" << value << '}';
@@ -1338,6 +1744,7 @@ class App {
         experience[key] = std::to_string(value);
         dirty = true;
     }
+
     void open_gallery(GalleryMode mode = GalleryMode::Manage);
     void slot_worker(const std::string& action, int slot, const std::string& file = "", bool overwrite = false);
     // Checkpoint slots: the same three verbs on every slot. A does what the page
@@ -1350,10 +1757,13 @@ class App {
     // The automatic checkpoint, taken when a game is left, is the tenth row while loading from the game menu.
     // It is not a numbered slot: it cannot be saved over, deleted or exported.
     static constexpr int auto_slot = 9;
+
     bool gallery_has_auto() const {
         return o.game_menu && gallery_mode == GalleryMode::Load && slot_occupied(auto_slot);
     }
+
     bool slot_primary_enabled(int slot) const { return gallery_mode == GalleryMode::Save || slot_occupied(slot); }
+
     const char* slot_primary_name() const;
     const char* slot_hint(bool occupied) const;
     std::string slot_question(const char* verb, int slot) const;
@@ -1382,17 +1792,24 @@ class App {
     void close_home_switcher();
     // Starts a game from wherever the launcher is (Last played, the home switcher).
     void play_game(Game game);
+
     bool discovery_active() const { return !search_query.empty() || discovery_filter != 0 || discovery_facets.any(); }
+
     // Favourites or Recents with nothing in it yet (a new profile has played nothing): the bottom screen says why and
     // offers a way back to the games (or the Systems step).
     bool favourites_empty() const {
         return !home_menu && !systems_menu && (preferences.view == 1 || preferences.view == 2) && model.games.empty() &&
                library_ready && !collection_loading && !discovery_active() && !visibility_loading;
     }
+
     void browse_from_favourites() {
-        if (preferences.show_systems && !games_all_view()) open_systems();
-        else library_view(0);
+        if (preferences.show_systems && !games_all_view()) {
+            open_systems();
+        } else {
+            library_view(0);
+        }
     }
+
     std::string discovery_filter_name() const;
     // What the list is filtered by, apart from the search words: "Unplayed  ·  Puzzle  ·  2 players".
     std::string discovery_filters_text() const;
@@ -1400,12 +1817,15 @@ class App {
     void apply_discovery();
     void clear_discovery();
     void quick_search();
+
     static std::string trimmed_query(const std::string& value) {
         auto first = value.find_first_not_of(" \t\r\n"), last = value.find_last_not_of(" \t\r\n");
         return first == std::string::npos ? "" : value.substr(first, last - first + 1);
     }
+
     void search_changed();
     void poll_search_preview(Uint32 now);
+
     void open_ds_controls() {
         ds_settings = fields(player_item_folder(model.selected) / "ds-input.ini");
         ds_return = settings.page;
@@ -1413,22 +1833,27 @@ class App {
         settings.focus = 0;
         dirty = true;
     }
+
     std::map<std::string, std::string> ds_settings;
+
     bool ds_supported() {
         int core = o.game_menu                 ? active_engine()
                    : game_preferences.core < 0 ? int(preferences.core)
                                                : game_preferences.core;
         return core == 1 || core == 3 || core == 4;
     }
+
     void ds_controls_row(SDL_Renderer* r, int y, int i);
     void ds_controls_action();
     void ds_apply_in_game(const std::string& key);
+
     // Play together (game_settings.hpp): the session the engine reports through the bridge, and the page.
     struct NetPlayer {
         std::string name;
         int ping = 0;
         bool me = false;
     };
+
     std::map<std::string, std::string> net_session;
     std::vector<NetPlayer> net_players;
     Page play_together_return = Page::GameOptions;
@@ -1441,16 +1866,18 @@ class App {
     void play_together_action();
     void play_together_top(SDL_Renderer* r, int y);
     void leave_session();
-    std::vector<std::string> wireless_names() const;
-    int ds_wireless();
+    void show_online_picker();
     std::vector<std::string> online_names() const;
     int ds_online();
+
     void save_ds_setting(const std::string& key, int value) { save_ds_setting(key, std::to_string(value)); }
+
     void save_ds_setting(const std::string& key, const std::string& value);
     bool scan_stay = false; // a scan from Scan for games keeps the Library page open
     void rescan_games(bool stay = false);
     bool backup_requested = false; // Back up all saves was chosen; its outcome shows on the Library page
     void confirm_reset_state();
+
     // Cheats: the Action Replay codes DSCore loaded for this game, from the list
     // the bridge writes beside the control file (session/emulator.control.cheats)
     // when the menu opens and after each toggle. Databases run to hundreds or
@@ -1462,16 +1889,23 @@ class App {
         std::string name, description;
         int group = -1, state = 0;
     }; // state: -1 a note, 0 off, 1 on
+
     struct CheatGroup {
         std::string name;
         bool exclusive = false;
     };
+
     struct CheatRow {
         bool header;
         int index;
     }; // the groups overview: a group (-1 = codes outside any group); otherwise a code (into cheat_codes)
     // The tabs: All (with X's search as its filter), Groups (an overview, then one group) and On.
-    enum class CheatView { Groups, Group, All, On };
+    enum class CheatView {
+        Groups,
+        Group,
+        All,
+        On
+    };
     std::vector<CheatCode> cheat_codes;
     std::vector<CheatGroup> cheat_groups;
     std::vector<CheatRow> cheat_rows;
@@ -1484,10 +1918,14 @@ class App {
                          quick_tile_height = 60, quick_bottom_top = 360;
     int cheats_on() const;
     int cheats_in(int group, bool only_on = false) const;
+
     bool cheats_engine() const { return experimental_game() || (o.game_menu && o.game_core == "rgds-play"); }
+
     bool cheats_available() const { return cheats_engine() && !cheat_codes.empty(); }
+
     // Two or more groups get the overview; a flat database opens on its codes.
     bool cheat_overview() const { return cheat_group_order.size() > 1; }
+
     bool cheat_togglable(int row) const;
     std::string cheats_note() const;
     std::string cheat_group_name(int group) const;
@@ -1495,24 +1933,34 @@ class App {
     std::string cheats_title() const;
     // What the view holds, for the top screen.
     std::string cheats_context() const;
+
     static std::string lowered(std::string value) {
-        for (auto& c : value)
-            if (c >= 'A' && c <= 'Z') c = char(c + 32);
+        for (auto& c : value) {
+            if (c >= 'A' && c <= 'Z') {
+                c = char(c + 32);
+            }
+        }
         return value;
     }
+
     static bool cheat_matches(const CheatCode& code, const std::string& query) {
         return lowered(code.name).find(query) != std::string::npos ||
                lowered(code.description).find(query) != std::string::npos;
     }
+
     int cheat_match_count(const std::string& text) const;
     void build_cheat_rows();
     void show_cheat_view(CheatView view, int group = -1);
+
     void cheat_home_view() { show_cheat_view(cheat_overview() ? CheatView::Groups : CheatView::All); }
+
     // The tab strip: All, Groups (when the database has any) and On, in that order.
     std::vector<CheatView> cheat_tabs() const;
+
     static const char* cheat_tab_name(CheatView view) {
         return view == CheatView::All ? "All" : view == CheatView::On ? "On" : "Groups";
     }
+
     int cheat_tab() const;
     // Opening a tab leaves the search behind: the filter belongs to All while it is open.
     void cheat_tab_select(int index);
@@ -1533,31 +1981,40 @@ class App {
     // key (X and its label, or the query while one filters All), a 12 px gap,
     // then the tabs, 72 px each, ending where the search key begins.
     static constexpr int cheat_search_x = 500, cheat_search_w = 116, cheat_tab_w = 72;
+
     int cheat_tabs_left() const { return cheat_search_x - 12 - int(cheat_tabs().size()) * cheat_tab_w; }
+
     bool cheat_header_hit(int x, int y) const { return y >= 24 && y <= 77 && x >= cheat_tabs_left(); }
+
     // A tab strip: folder tabs with rounded tops standing on a rule, the open
     // one taller and in accent glass with the rule turning accent under it,
     // the others in panel glass a step lower. `rule` is the rule's own line.
     void tab_strip(SDL_Renderer* r, int x, int rule, int w, const std::vector<std::string>& names, int selected,
                    int pressed = -1);
     void cheat_header(SDL_Renderer* r, int y);
+
     // The Homebrew shelves' strip: 72 px tabs ending at the right margin, standing on the header's rule.
     int homebrew_tabs_left() const { return 616 - int(homebrew_shelves().size()) * 72; }
+
     bool homebrew_header_hit(int x, int y) const {
         return homebrew_shelves().size() > 1 && y >= 24 && y <= 77 && x >= homebrew_tabs_left() && x < 616;
     }
+
     void cheat_header_tap(int x);
     void cheat_row(SDL_Renderer* r, int y, int i);
     // The top screen: where you are, the focused group or code with its
     // description, the totals and the keys that move around.
     void cheats_top(SDL_Renderer* r, int y);
+
     // A legend bar: a sunken track split into equal cells, each an accent key badge and what the key does.
     template <class Keys> void key_bar(SDL_Renderer* r, int x, int y, int w, int h, const Keys& keys) {
         sunken_track(r, x, y, w, h, 13);
         const int cells = int(keys.size()), cell = (w - 8) / std::max(1, cells);
         for (int i = 0; i < cells; i++) {
             const int left = x + 4 + i * cell;
-            if (i) rect(r, left, y + 10, 1, h - 20, "line");
+            if (i) {
+                rect(r, left, y + 10, 1, h - 20, "line");
+            }
             const std::string key = keys[size_t(i)].key, value = locale.text(keys[size_t(i)].text);
             const int badge = key_group(nullptr, 0, 0, key),
                       text = std::min(cell - badge - 30, label_width(value, 16, false));
@@ -1566,18 +2023,28 @@ class App {
             raw_label(r, value, start + badge + 10, centred_label_y(value, 16, y + h / 2), 16, "ink", text + 4);
         }
     }
+
     // The top screen while typing a cheat search: the live match count and the first names.
     void cheat_search_top(SDL_Renderer* r, int y);
+
     // Return home normally takes a checkpoint first; Y on that tile leaves without one, and the last auto-save stays.
     bool can_return_without_saving() const { return preferences.auto_save && !port_game(); }
+
     void return_without_saving() {
-        if (settings.focus != 8 || menu_status["state"] == "busy" || !can_return_without_saving()) return;
+        if (settings.focus != 8 || menu_status["state"] == "busy" || !can_return_without_saving()) {
+            return;
+        }
         show_picker("Return home", {"Cancel", "Return without saving"}, 0, [this](int yes) {
-            if (yes) menu_request("quit-discard");
+            if (yes) {
+                menu_request("quit-discard");
+            }
         });
     }
+
     void quick_action() {
-        if (menu_status["state"] == "busy") return;
+        if (menu_status["state"] == "busy") {
+            return;
+        }
         if (port_game() && !port_tile(settings.focus)) {
             status = "Not available";
             emit_sound(MenuCue::Error);
@@ -1590,13 +2057,17 @@ class App {
             return;
         }
 
-        if (settings.focus == 0) menu_request("resume");
-        else if ((settings.focus == 1 || settings.focus == 2) && net_session_live()) {
-            if (settings.focus == 1) open_play_together(Page::QuickMenu);
-            else leave_session();
-        } else if (settings.focus == 1 || settings.focus == 2)
+        if (settings.focus == 0) {
+            menu_request("resume");
+        } else if ((settings.focus == 1 || settings.focus == 2) && net_session_live()) {
+            if (settings.focus == 1) {
+                open_play_together(Page::QuickMenu);
+            } else {
+                leave_session();
+            }
+        } else if (settings.focus == 1 || settings.focus == 2) {
             open_gallery(settings.focus == 1 ? GalleryMode::Save : GalleryMode::Load);
-        else if (settings.focus == 3) {
+        } else if (settings.focus == 3) {
             game_preferences = library_cache.reload_options(model.games[0]);
             if (active_engine() == play_core) {
                 load_play_view();
@@ -1611,43 +2082,56 @@ class App {
                 open_shader_picker(true);
                 shader_return = Page::QuickMenu;
             }
-        } else if (settings.focus == 4) open_emulator_options();
-        else if (settings.focus == 5) {
+        } else if (settings.focus == 4) {
+            open_emulator_options();
+        } else if (settings.focus == 5) {
             settings.section = 3;
             settings.page = Page::Sound;
             settings.focus = 0;
         } else if (settings.focus == 6) {
             settings.section = 10;
             settings.page = Page::Display;
-        } else if (settings.focus == 7) menu_request("restart");
-        else if (settings.focus == 9) open_controls(true, Page::QuickMenu);
-        else if (settings.focus == 10) {
+        } else if (settings.focus == 7) {
+            menu_request("restart");
+        } else if (settings.focus == 9) {
+            open_controls(true, Page::QuickMenu);
+        } else if (settings.focus == 10) {
             load_switcher();
             settings.page = Page::GameSwitcher;
             settings.focus = 0;
-        } else if (settings.focus == 11) open_cheats();
-        else if (settings.focus == 12) menu_request("screenshot");
-        else if (settings.focus == 14) {
-            if (manual_tile_shown()) menu_request(manual_reading_open() ? "manual:0" : "manual:1");
+        } else if (settings.focus == 11) {
+            open_cheats();
+        } else if (settings.focus == 12) {
+            menu_request("screenshot");
+        } else if (settings.focus == 14) {
+            if (manual_tile_shown()) {
+                menu_request(manual_reading_open() ? "manual:0" : "manual:1");
+            }
         } else if (settings.focus == 13) {
-            if (rewind_available()) open_rewind();
-            else {
+            if (rewind_available()) {
+                open_rewind();
+            } else {
                 status = "Not available";
                 emit_sound(MenuCue::Error);
             }
         } else if (menu_status["state"] == "error") {
             settings.page = Page::LeaveGame;
             settings.focus = 0;
-        } else menu_request("quit");
+        } else {
+            menu_request("quit");
+        }
         dirty = true;
     }
+
     // The game menu tiles a port can use: Resume, Sound, Brightness, Restart, Return home, Game switcher.
     static bool port_tile(int tile) {
         return tile == 0 || tile == 5 || tile == 6 || tile == 7 || tile == 8 || tile == 10;
     }
+
     int active_engine() const {
         return int(std::find(std::begin(core_ids), std::end(core_ids), o.game_core) - std::begin(core_ids));
     }
+
     void open_emulator_options() {
         game_preferences = library_cache.reload_options(model.games[0]);
         status.clear();
@@ -1655,16 +2139,22 @@ class App {
         settings.focus = 0;
         dirty = true;
     }
+
     std::string active_graphics_name() const {
         auto found = menu_status.find("active_scale");
-        if (found == menu_status.end()) return "Waiting for renderer";
+        if (found == menu_status.end()) {
+            return "Waiting for renderer";
+        }
         int scale = std::atoi(found->second.c_str());
-        if (scale == 25) return "2.5x Vulkan / 640 x 480";
+        if (scale == 25) {
+            return "2.5x Vulkan / 640 x 480";
+        }
         scale = std::clamp(scale, 1, 5);
         return scale == 1 ? "Native / software"
                           : std::to_string(scale) + "x Vulkan / " + std::to_string(scale * 256) + " x " +
                                 std::to_string(scale * 192);
     }
+
     void apply_experimental_graphics(const GameOptions& next) {
         if (!o.game_menu || o.preview) {
             apply_game_preferences(next, o.game_menu ? "Graphics applied (preview)." : "Graphics saved.");
@@ -1678,23 +2168,29 @@ class App {
         menu_request("graphics:" + std::to_string(next.rgds_scale) + ":" + std::to_string(next.rgds_smooth) + ":" +
                      std::to_string(std::max(0, next.frameskip)));
     }
+
     // Graphics > Whole pixels: DSCore's video.integer_scale off, under, over.
     static std::string integer_scale_name(int mode) {
         return mode == 1 ? "Fit (2x, borders)" : mode == 2 ? "Fill (3x, cropped)" : "Off";
     }
+
     static std::string filter2d_name(int mode) {
         return mode == 3 ? "Crisp" : mode == 4 ? "HD" : mode == 5 ? "HD soft" : "Off";
     }
+
     void apply_filter2d(int mode) {
         auto next = game_preferences;
         next.rgds_2d = mode;
         if (!o.game_menu || o.preview) {
             apply_game_preferences(next, o.game_menu ? "2D scaling applied (preview)." : "2D scaling saved.");
-            if (o.game_menu) menu_status["active_filter2d"] = std::to_string(mode);
+            if (o.game_menu) {
+                menu_status["active_filter2d"] = std::to_string(mode);
+            }
             return;
         }
         menu_request("filter2d:" + std::to_string(mode));
     }
+
     void apply_adaptive(bool on) {
         // In a game the engine switches live (adaptive:N); the runtime saves the
         // choice once it is applied. Outside, or in a preview, only save it.
@@ -1706,33 +2202,35 @@ class App {
         }
         menu_request(std::string("adaptive:") + (on ? "1" : "0"));
     }
+
     void graphics_action() {
-        if (settings.focus == 0) show_experimental_resolution_picker();
-        else if (settings.focus == 1)
+        if (settings.focus == 0) {
+            show_experimental_resolution_picker();
+        } else if (settings.focus == 1) {
             show_picker("3D edge smoothing", {"Sharp", "Smooth (3x and above)"}, game_preferences.rgds_smooth,
                         [this](int n) {
                             auto next = game_preferences;
                             next.rgds_smooth = n;
                             apply_experimental_graphics(next);
                         });
-        else if (settings.focus == 2)
+        } else if (settings.focus == 2) {
             show_picker("Heavy 3D scenes (2x and above)", {"Adaptive (holds 60 fps)", "Always sharp"},
                         game_preferences.rgds_adaptive ? 0 : 1, [this](int n) { apply_adaptive(n == 0); });
-        else if (settings.focus == 3)
+        } else if (settings.focus == 3) {
             show_picker("2D scaling", {filter2d_name(0), filter2d_name(3), filter2d_name(4), filter2d_name(5)},
                         game_preferences.rgds_2d ? game_preferences.rgds_2d - 2 : 0,
                         [this](int n) { apply_filter2d(n ? n + 2 : 0); });
-        else if (settings.focus == 4) {
+        } else if (settings.focus == 4) {
             open_shader_picker(true);
             shader_return = Page::Graphics;
-        } else if (settings.focus == 5)
+        } else if (settings.focus == 5) {
             show_picker("Frameskip", {"Off (smooth)", "1 frame", "2 frames", "3 frames"},
                         std::max(0, game_preferences.frameskip), [this](int n) {
                             auto next = game_preferences;
                             next.frameskip = n;
                             apply_experimental_graphics(next);
                         });
-        else if (settings.focus == 6)
+        } else if (settings.focus == 6) {
             show_picker("Whole pixels", {integer_scale_name(0), integer_scale_name(1), integer_scale_name(2)},
                         game_preferences.integer_scale, [this](int n) {
                             // DSCore places its screens at start: saved here, used from the next start.
@@ -1741,20 +2239,34 @@ class App {
                             apply_game_preferences(next, o.game_menu ? "Whole pixels saved. Save & restart to use it."
                                                                      : "Whole pixels saved.");
                         });
-        else if (settings.focus == 8) menu_request("restart");
+        } else if (settings.focus == 8) {
+            menu_request("restart");
+        }
         dirty = true;
     }
+
     // Game FPS, Fast-forward, Power profile, Threaded 3D, 3D resolution, Frameskip, Save & restart,
     // DS controls, Reset state.
     bool emulator_option_enabled(int row) {
         // RG DS Play: no DS to control.
-        if (active_engine() == play_core && row == list_count() - 2) return false;
-        if (row >= 6 && row < list_count()) return true;
-        if (row == 2) return hardware.power;
-        if (row == 3) return false; // DSCore threads its 3D itself
-        if (row == 4 || row == 5) return active_engine() == dscore_core;
+        if (active_engine() == play_core && row == list_count() - 2) {
+            return false;
+        }
+        if (row >= 6 && row < list_count()) {
+            return true;
+        }
+        if (row == 2) {
+            return hardware.power;
+        }
+        if (row == 3) {
+            return false; // DSCore threads its 3D itself
+        }
+        if (row == 4 || row == 5) {
+            return active_engine() == dscore_core;
+        }
         return row >= 0 && row < 2;
     }
+
     void change_emulator_option(int direction) {
         if (settings.focus == list_count() - 1) {
             confirm_reset_state();
@@ -1764,13 +2276,17 @@ class App {
             open_ds_controls();
             return;
         }
-        if (!emulator_option_enabled(settings.focus)) return;
+        if (!emulator_option_enabled(settings.focus)) {
+            return;
+        }
         int row = settings.focus - 1;
         if (row < 0) {
             if (o.preview) {
                 menu_status["fps"] = menu_status["fps"] == "1" ? "0" : "1";
                 dirty = true;
-            } else menu_request(menu_status["fps"] == "1" ? "fps:0" : "fps:1");
+            } else {
+                menu_request(menu_status["fps"] == "1" ? "fps:0" : "fps:1");
+            }
             return;
         }
         if (row == 0) {
@@ -1783,71 +2299,99 @@ class App {
         }
         auto next = game_preferences;
         if (row == 4) {
-            if (!direction) return;
+            if (!direction) {
+                return;
+            }
             next.frameskip = std::clamp((next.frameskip < 0 ? 0 : next.frameskip) + direction, 0, 3);
         } else if (row == 5) {
             menu_request("restart");
             return;
-        } else return;
-        if (experimental_game()) apply_experimental_graphics(next);
-        else apply_game_preferences(next, "Saved. Save & restart applies this change.");
+        } else {
+            return;
+        }
+        if (experimental_game()) {
+            apply_experimental_graphics(next);
+        } else {
+            apply_game_preferences(next, "Saved. Save & restart applies this change.");
+        }
     }
+
     void watch_menu(Uint32 now);
     void start_worker(const std::string& operation, const std::string& payload = "");
+
     // start_worker would run a device operation now: nothing is running, or only what it stops for one
     bool worker_yields() const {
         return worker <= 0 || worker_action == "device.info" || worker_action == "device.update-auto" ||
                worker_action == "index";
     }
+
     // Powering off or restarting cuts any other worker short, as the system's own shutdown would, except one that
     // writes the system itself.
     bool worker_stops_for_shutdown() const {
         return worker <= 0 || (worker_action != "device.update-apply" && worker_action != "device.rollback" &&
                                worker_action != "device.poweroff" && worker_action != "device.reboot");
     }
+
     void request_shutdown(const std::string& kind);
     void stop_worker();
     Uint32 worker_finished_at = 0;
     void poll_service(Uint32 now);
     void select_game(size_t index, bool animate = true);
     void navigate(int delta);
+
     // A held Left or Right steps one game at a time; from 2.4 s on its stride
     // doubles every 600 ms, so a card of thousands of games is crossed in a
     // few seconds. The run stops at either end instead of wrapping round.
     static int hold_stride(unsigned held, size_t count) {
-        if (held < 2400 || count < 24) return 1;
+        if (held < 2400 || count < 24) {
+            return 1;
+        }
         const int cap = int(std::clamp<size_t>(count / 40, 1, 128));
         return std::min(cap, 1 << std::min(7u, 1 + (held - 2400) / 600));
     }
+
     void hold_navigate(int direction, unsigned held);
     void library_view(int view);
     void poll_collection();
     void open_game_options();
     bool apply_game_preferences(const GameOptions& next, const char* message);
     void change_game_option(int delta, bool toggle = false);
+    // Game options > 3DS engine (a 3DS game, in the DS controls row): Tanuki3DS or the game's Pocket Native build.
+    bool engine_3ds_row() const;
+    std::string engine_3ds_name();
+    void show_engine_3ds_picker();
     std::string shader_name(int value);
+
     std::string inherited_label(const std::string& resolved) { return locale.text("Default") + " (" + resolved + ")"; }
+
     bool experimental_game() const;
     std::string experimental_resolution_name() const;
     void show_experimental_resolution_picker();
+
     void show_power_picker() {
         show_picker("Power mode", {power_names[0], power_names[1], power_names[2]}, system_preferences.power - 1,
                     [this](int n) { change_system(0, n + 1 - system_preferences.power); });
     }
+
     void open_shader_picker(bool per_game);
     // The system of the game a shader is picked for (Settings' default is the DS games').
     std::string shader_system = "nds";
     std::string picker_game_system();
+
     // A screen preset is made for one system: DS screens for DS games, GBA screens for GBA games, and so
     // on. Another system's game gets only the Original presets and its own screens: the other looks
     // were drawn for the DS picture (runtime/play_options.py keeps the same rule at launch).
     static bool shader_fits_system(int id, const std::string& system) {
         const int family = shader_family(id), own = shader_system_screens(system.c_str());
-        if (family == 0) return true;
-        if (system == "nds" || system == "3ds" || system == "psp")
+        if (family == 0) {
+            return true;
+        }
+        if (system == "nds" || system == "3ds" || system == "psp") {
             return std::string(shader_family_names[family]).find(" screens") == std::string::npos || family == own;
+        }
         return family == own;
     }
+
     void close_shader_picker();
     fs::path shader_preview_folder() const;
     int preview_shader() const;
@@ -1859,16 +2403,20 @@ class App {
     void shader_family_step(int direction);
     // A chip per group this carousel has (a system's screens are only offered for its own games).
     std::vector<int> shader_families_shown();
+
     static SDL_Rect shader_chip(int place) { return {24 + place * 99, 86, 95, 32}; }
+
     // Touch on the carousel or its rail. Taps elsewhere use the shared tap path.
     bool shader_pointer_down(int x, int y);
     fs::path controls_file(bool per_game);
+
     static std::string control_title(int source) {
         static const std::array<const char*, 17> labels = {
             "A",    "B",    "X",     "Y",  "L",  "R",          "Start",       "Select",    "Up",
             "Down", "Left", "Right", "L2", "R2", "Left stick", "Right stick", "Unassigned"};
         return source >= 0 && source < int(labels.size()) ? labels[source] : "Unassigned";
     }
+
     // Controls rows 19-26: what each stick direction presses in systems without a stick.
     static constexpr std::array<const char*, 8> stick_row_names = {
         "Left stick up",  "Left stick down",  "Left stick left",  "Left stick right",
@@ -1910,7 +2458,9 @@ class App {
     // Library > Starting games (start_screen.hpp)
     int start_choice = 0;  // the launch under way: 0 as the settings say, 1 continue its checkpoint, 2 start over
     int pending_start = 0; // the answer the start question gave, for the launch it asked about
+
     int global_start() const { return !preferences.auto_load ? 2 : preferences.ask_start ? 1 : 0; }
+
     int start_mode(const std::string& system) const;
     std::string start_name(int mode) const;
     std::vector<std::string> start_systems() const;
@@ -1932,6 +2482,7 @@ class App {
     bool save_artwork_match(const std::string& title);
     void review_artwork();
     void game_artwork_action();
+
     void open_achievements() {
         settings.section = 2;
         settings.library_rows = library_row_count();
@@ -1943,11 +2494,14 @@ class App {
         achievements_user = fields(o.data / "achievements/account.ini")["user"];
         dirty = true;
     }
+
     void achievements_action(int code);
+
     // Screenshots and the Album (album_screen.hpp).
     struct AlbumShot {
         std::string path, key, title, system, date;
     };
+
     std::vector<AlbumShot> album;
     pid_t album_child = -1;
     std::string album_task;
@@ -1997,15 +2551,18 @@ class App {
     void journal_recap_top(SDL_Renderer* r, int y);
     void journal_top(SDL_Renderer* r, int y);
     void journal_warm();
+
     struct LeftOff {
         bool shown = false;
         std::string title, when, detail;
         fs::path frame; // last-frame.bmp when it belongs to the checkpoint the game starts on
     };
+
     LeftOff left_off; // "Where you left off" for the game being launched (prepare_left_off)
     void prepare_left_off(const Game& game, const std::string& core);
     std::string left_off_note() const;
     void left_off_card(SDL_Renderer* r, int y);
+
     // Files (files_screen.hpp, runtime/files.py).
     struct FileRow {
         std::string name;
@@ -2013,20 +2570,38 @@ class App {
         uintmax_t size = 0;
         std::time_t mtime = 0;
     };
+
     struct FilesRoot {
         std::string name;
         fs::path path;
         std::string source, kind; // a network place's id in network/sources.ini ("+": none added yet)
         FilesRoot() = default;
+
         FilesRoot(std::string name, fs::path path, std::string source = "", std::string kind = "")
             : name(std::move(name)), path(std::move(path)), source(std::move(source)), kind(std::move(kind)) {}
     };
+
     // Adding a network place, one step at a time (files_setup_next).
     struct FilesSetup {
-        enum Step { None, Finding, Choosing, Host, User, Password, Key, Shares, Share, Path, Adding, Testing };
+        enum Step {
+            None,
+            Finding,
+            Choosing,
+            Host,
+            User,
+            Password,
+            Key,
+            Shares,
+            Share,
+            Path,
+            Adding,
+            Testing
+        };
+
         Step step = None;
         std::string kind, name, host, port, user, password, share, path, key, added;
     };
+
     FilesSetup files_setup;
     std::string files_remote, files_list_error, files_select_after, files_net_task, files_clip_source,
         files_transfer_serial;
@@ -2106,7 +2681,9 @@ class App {
     // Photo mode (photo_screen.hpp). A stitched screenshot is two pages, [0] its upper screen and [1] its lower one,
     // saved back as one stitched picture; a one-screen shot is page 0 only.
     std::array<photo::Editor, 2> photo_editors;
+
     photo::Editor& photo_editor() { return photo_editors[size_t(photo_page)]; }
+
     std::unique_ptr<play::Font> photo_font;
     // Textures per panel: slot 0 and 1 the pages, 2 the picture a lens, frame or undo fades away from.
     std::map<std::pair<SDL_Renderer*, int>, SDL_Texture*> photo_textures;
@@ -2132,12 +2709,14 @@ class App {
         photo_pop_page = 0;
     double photo_pop_x = 0, photo_pop_y = 0;
     std::vector<uint32_t> photo_fade_px;
+
     struct PhotoSpark {
         float x, y, vx, vy, gravity, size;
         Uint32 at, life;
         Color colour;
         int page;
     };
+
     std::vector<PhotoSpark> photo_sparks;
     void open_photo(bool lower = false);
     void photo_begin();
@@ -2171,36 +2750,49 @@ class App {
     std::map<std::pair<SDL_Renderer*, uint64_t>, SDL_Texture*> rewind_textures; // per moment and drawn size
     bool rewind_opening = false, rewind_open_ = false, rewind_discard = false;
     std::string rewind_final; // the request to send once the menu is free
+
     bool rewind_available() const {
         return rewind_tile_shown() && (experimental_game() || active_engine() == play_core);
     }
+
     // The game menu's Rewind tile: gone for a game that keeps no moments (Flash, ScummVM, Game & Watch:
     // play_options.NO_CHECKPOINTS), Resume and Screenshot then sharing the top row.
     bool rewind_tile_shown() const {
-        if (!o.game_menu || model.games.empty()) return true;
+        if (!o.game_menu || model.games.empty()) {
+            return true;
+        }
+        // a 3DS game on its Pocket Native build: no states at all (runtime/pocket_native.py)
+        if (const char* none = std::getenv("RGDS_NO_CHECKPOINTS"); none && std::string(none) == "1") {
+            return false;
+        }
         const std::string& system = model.games[0].system;
-        return system != "flash" && system != "scummvm" && system != "gw";
+        return system != "flash" && system != "scummvm" && system != "gw" && system != "easyrpg";
     }
+
     // The game menu's Save and Load checkpoint tiles: gone for the same games (they would only say the game has
     // none), a short note with an icon in their place (save_slots_note); a local-wireless session's tiles stay.
     bool save_tiles_shown() const { return rewind_tile_shown() || net_session_live(); }
+
     // What that note says under "No mid-game saves": what to do instead.
     std::string save_slots_note() const {
         const std::string system = model.games.empty() ? "" : model.games[0].system;
-        return system == "flash"     ? "Return home pauses it for later"
-               : system == "scummvm" ? "Save from the game's own menu"
-                                     : "Each game starts fresh";
+        return system == "flash"                        ? "Return home pauses it for later"
+               : system == "scummvm" || system == "3ds" || system == "easyrpg" ? "Save from the game's own menu"
+                                                        : "Each game starts fresh";
     }
+
     // The game menu's Manual tile (docs/MANUALS_PLAN.md, DS reading mode): a DS game DSCore plays that has a manual,
     // and always while its manual is open, so there is a way back. The bridge marks an open one beside the control file.
     bool manual_reading_open() const {
         std::error_code error;
         return fs::exists(o.data / "session/emulator.control.manual", error);
     }
+
     bool manual_tile_shown() {
         return o.game_menu && !model.games.empty() && active_engine() == dscore_core &&
                (manual_reading_open() || game_manual(0));
     }
+
     void open_rewind();
     void rewind_poll();
     void rewind_action(int code);
@@ -2226,14 +2818,18 @@ class App {
     void album_share_poll(Uint32 now);
     void album_share_top(SDL_Renderer* r, int y);
     void draw_qr(SDL_Renderer* r, const std::vector<std::string>& rows, int bx, int by, int box);
+
     void open_scraper() {
         settings.section = 2;
         settings.page = Page::Scraper;
         settings.focus = 0;
-        if (worker <= 0) start_worker("status");
+        if (worker <= 0) {
+            start_worker("status");
+        }
         service_loaded = true;
         dirty = true;
     }
+
     void begin_edit(int field);
     void finish_edit(bool commit);
     void move_edit_cursor(int direction);
@@ -2244,42 +2840,62 @@ class App {
     bool brightness_drag = false, volume_drag = false;
     int unmuted_volume = 25;
     Uint32 volume_toast = 0;
+
     struct Input {
         Uint32 time;
         SDL_Event event;
     };
+
     std::vector<Input> inputs;
     size_t next_input = 0;
     std::vector<Surface> surfaces;
     std::vector<SDL_Joystick*> joysticks;
     InputWake input_wake;
+
     // An idle menu sleeps until input arrives; only held controls, pending
     // hardware writes and timed UI keep a short cadence.
     int idle_wait_ms(Uint32 now) {
         // The port runner's menu requests arrive by file; the info screen's touches and fades want more.
-        if (o.port_menu && port_idle)
+        if (o.port_menu && port_idle) {
             return port_info_shown() && (pointer_down || port_held != PortItem::None || port_dragging ||
                                          now - port_touched_at < 17000 || now - port_note_at < 1800)
                        ? 16
                        : 60;
-        if (!input_wake.available()) return touchscreen.available() || volume_keys.available() ? 8 : 50;
+        }
+        if (!input_wake.available()) {
+            return touchscreen.available() || volume_keys.available() ? 8 : 50;
+        }
         if (hold.active() || volume_keys.holding() || power_key.holding() || pointer_down || carousel.dragging ||
-            volume_drag || brightness_drag || touch_tail)
+            volume_drag || brightness_drag || touch_tail) {
             return 8;
+        }
         int wait = 250;
-        if (!library_ready || settings.page == Page::Microphone) wait = 16;
-        if (system.volume_pending() || system.brightness_pending() || volume_unsaved || brightness_unsaved)
+        if (!library_ready || settings.page == Page::Microphone) {
+            wait = 16;
+        }
+        if (system.volume_pending() || system.brightness_pending() || volume_unsaved || brightness_unsaved) {
             wait = std::min(wait, 20);
-        if (worker > 0 || launching) wait = std::min(wait, 50);
-        if (artwork_busy() && preferences.animations) wait = std::min(wait, 55);
-        if (volume_toast) wait = std::min(wait, std::max(1, int(volume_toast - now)));
-        if (hardware.charging) wait = std::min(wait, int(420 - now % 420) + 1);
+        }
+        if (worker > 0 || launching) {
+            wait = std::min(wait, 50);
+        }
+        if (artwork_busy() && preferences.animations) {
+            wait = std::min(wait, 55);
+        }
+        if (volume_toast) {
+            wait = std::min(wait, std::max(1, int(volume_toast - now)));
+        }
+        if (hardware.charging) {
+            wait = std::min(wait, int(420 - now % 420) + 1);
+        }
         return wait;
     }
+
     bool wait_event(SDL_Event* event, int timeout) {
         return wait_ui_event(s, event, timeout,
                              !joysticks.empty() || touchscreen.available() || volume_keys.available(), &input_wake);
     }
+
     bool quit = false, probe, dirty = true, system_exit_ack = false;
     std::string status = "READY", last_input = "WAITING FOR INPUT";
     std::string top_name, bottom_name;
@@ -2300,6 +2916,9 @@ class App {
     DsBirthday ds_birthday() const;
     bool birthday_today() const;
     void save_ds_birthday(const Profile& profile, DsBirthday birthday);
+    int ds_language() const; // whoever is playing: the language a game without its own starts in
+    std::string ds_language_text(const Profile& profile) const;
+    void choose_ds_language(const Profile& profile);
     std::string birthday_text(DsBirthday birthday) const;
     std::string month_name(int month) const; // 1-12, in the menus' language
     void reload_themes();
@@ -2314,6 +2933,7 @@ class App {
     static constexpr SegmentNames mode_names{"Light", "Dark"}, typeface_names{"DS rounded", "Pixel classic"};
     SDL_Rect segment_bounds(int index, int option);
     void segment_row(SDL_Renderer* r, int y, int index, const std::string& title, bool second);
+
     // Inline choice rows: two or three options in a sliding segmented control instead of a picker sheet or a text
     // value that swaps on press. Spec, drawing, hit boxes, keys and touch all come from the same table so a new
     // choice is one entry in choice_spec() and one in choose_choice().
@@ -2321,15 +2941,18 @@ class App {
         std::vector<std::string> names;
         int value = 0;
     };
+
     std::optional<ChoiceSpec> choice_spec(Page page, int row);
     void choose_choice(Page page, int row, int option);
     bool step_choice(int code);
     SDL_Rect choice_bounds(int index, const std::vector<std::string>& names, int option);
     void choice_row(SDL_Renderer* r, int y, int index, const std::string& title, const ChoiceSpec& spec);
     void appearance_row(SDL_Renderer* r, int y, int i);
+
     static std::string accent_name(int index) {
         return index >= 0 && index < int(ds_colours.size()) ? ds_colours[size_t(index)].name : "Classic";
     }
+
     void accent_swatch(SDL_Renderer* r, int cx, int cy, int radius, Color fill);
     // Off, an open share that appears in Finder/Explorer like a NAS, or the
     // previous one-time password login. Both shares are advertised by name.
@@ -2346,13 +2969,21 @@ class App {
     void choose_colour(int index);
     void colours_action(int code);
     void colours_touch(int x, int y);
+
     // Pick whichever of white or near-black reads better on a raw DS colour.
     static Color tile_ink(Color fill) {
         const Color white{255, 255, 255}, ink{18, 24, 30};
         return contrast_ratio(white, fill) >= contrast_ratio(ink, fill) ? white : ink;
     }
     // ---- Profiles (profiles_screen.hpp)
-    enum class ProfileChoice { Kind, Picture, Colour, Age, Month, Day };
+    enum class ProfileChoice {
+        Kind,
+        Picture,
+        Colour,
+        Age,
+        Month,
+        Day
+    };
     int birthday_month_choice = 1; // the month picked before the day (ProfileChoice::Day)
     static constexpr int profile_row_switch = -1, profile_row_add = -2, profile_row_ask = -3;
     ProfileStore profiles;
@@ -2367,16 +2998,23 @@ class App {
     CatalogReader visibility_reader, games_reader;
     std::vector<Game> catalog_games; // before the rules; all_games is what this player sees
     std::vector<std::string> catalog_listed;
+
     struct GamesRow {
         int entry; // in games_entries, or -1 for a shelf's own row
         std::string shelf;
     };
+
     std::vector<CatalogReader::Entry> games_entries;
     std::vector<GamesRow> games_rows;
     std::string games_shelf, games_query, games_system; // the search and the one system the list is narrowed to
     int games_tab = 0, games_focus = 0;
     static constexpr std::array<int, 3> games_pill_x = {212, 332, 476}; // Search, System, Showing; ending at 616
-    enum class PinPurpose { Enter, Unlock, Set, Confirm };
+    enum class PinPurpose {
+        Enter,
+        Unlock,
+        Set,
+        Confirm
+    };
     PinPurpose pin_purpose = PinPurpose::Unlock;
     std::string pin_digits, pin_first, pin_expected, pin_message, pin_owner_id;
     int pin_profile = 0, pin_target_focus = 0;
@@ -2515,11 +3153,16 @@ class App {
     SDL_Rect profile_choice_box(int index) const;
     void profile_set_colour(const Profile& profile, int colour);
     void profile_change_look(const Profile& profile, const std::function<void(Preferences&)>& change);
+
     std::string language_name(const std::string& id) const {
-        for (const auto& item : locale.languages())
-            if (item.first == id) return item.second;
+        for (const auto& item : locale.languages()) {
+            if (item.first == id) {
+                return item.second;
+            }
+        }
         return "English (US)";
     }
+
     void profile_set_ds_name(const Profile& profile, const std::string& name);
     void choose_profile_option(int index);
     void profile_choose_action(int code);
@@ -2550,8 +3193,11 @@ class App {
     std::map<std::string, long> zone_offsets;
     long zone_offsets_bucket = -1;
     long zone_offset(const std::string& zone);
+
     static std::string offset_text(long seconds) {
-        if (!seconds) return "UTC";
+        if (!seconds) {
+            return "UTC";
+        }
         auto minutes = std::abs(seconds) / 60;
         std::string text = std::string("UTC") + (seconds < 0 ? "-" : "+") + std::to_string(minutes / 60);
         if (minutes % 60) {
@@ -2561,6 +3207,7 @@ class App {
         }
         return text;
     }
+
     std::string zone_time(const std::string& zone);
     std::string timezone_summary();
     std::string timezone_title();
@@ -2578,32 +3225,42 @@ class App {
     void flush_brightness();
     void change_system(int focus, int delta, bool cycle = false);
     void reset_after_sleep();
+
     void restore_sleep_audio() { configure_sounds(); }
+
     void sleep_now(bool lid = false);
     void watch_system(Uint32 now);
     void watch_theme(Uint32 now);
     void restore_state();
     void save_state();
+
     void color(SDL_Renderer* r, const std::string& key) {
         auto c = theme.at(key);
         s.SetRenderDrawColor(r, c.r, c.g, c.b, o.game_menu && key == "background" ? 56 : 255);
     }
+
     void rect(SDL_Renderer* r, int x, int y, int w, int h, const std::string& key, bool outline = false) {
         color(r, key);
         SDL_Rect box{x, y, w, h};
-        if (outline) s.RenderDrawRect(r, &box);
-        else s.RenderFillRect(r, &box);
+        if (outline) {
+            s.RenderDrawRect(r, &box);
+        } else {
+            s.RenderFillRect(r, &box);
+        }
     }
+
     Color blend(Color a, Color b, int amount) {
         return {static_cast<unsigned char>((a.r * (100 - amount) + b.r * amount) / 100),
                 static_cast<unsigned char>((a.g * (100 - amount) + b.g * amount) / 100),
                 static_cast<unsigned char>((a.b * (100 - amount) + b.b * amount) / 100)};
     }
+
     void tint_rect(SDL_Renderer* r, int x, int y, int w, int h, Color value) {
         s.SetRenderDrawColor(r, value.r, value.g, value.b, 255);
         SDL_Rect box{x, y, w, h};
         s.RenderFillRect(r, &box);
     }
+
     void sheen(SDL_Renderer* r, int x, int y, int w, int h, const std::string& key, int strength = 12);
     void horizontal_sheen(SDL_Renderer* r, int x, int y, int w, int h, const std::string& key, int strength = 12);
     void triangle(SDL_Renderer* r, int x, int y, int half, int height, const std::string& key, bool down = true);
@@ -2613,27 +3270,40 @@ class App {
     bool large_panels = false;
     fs::path sharp_asset(const std::string& relative);
     std::string wifi_asset();
+
     std::string sound_asset() { return hardware.volume && hardware.volume_percent == 0 ? "muted" : "sound"; }
+
     // Covers are being fetched: a small spinner and the count beside the
     // brand, on every screen, until the artwork worker reports it is done.
     bool artwork_busy() const;
+
     int loader_phase(Uint32 now) const { return preferences.animations ? int((now / 110) % 8) : 0; }
+
     void artwork_loader(SDL_Renderer* r, int y, int shift = 0);
     int drawn_loader_phase = -1;
+
     static int pixel_scale(int size) { return std::max(1, (size + 4) / 10); }
+
     // Classic-text width in 6-dot cells; kana and kanji take two.
     static int pixel_cells(const std::string& value, int limit = 1000) {
         int cells = 0;
-        for (auto cp : RoundedFont::codepoints(value, limit)) cells += pixel_wide(cp) ? 2 : 1;
+        for (auto cp : RoundedFont::codepoints(value, limit)) {
+            cells += pixel_wide(cp) ? 2 : 1;
+        }
         return cells;
     }
+
     int label_width(const std::string& source, int size, bool translate = true);
     std::string status_stamp();
     // The label y that puts this text's ink (capitals and digits) on `cy`.
     int centred_label_y(const std::string& value, int size, int cy);
+
     int status_label_y(const std::string& value, int size, int y) { return centred_label_y(value, size, y + 24); }
+
     void status_bar(SDL_Renderer* r, int y);
+
     int point_size(int size) { return size == 1 ? 16 : size == 2 ? 20 : size == 3 ? 28 : 36; }
+
     // Classic 5x7 text as filled squares: `fill` takes each dot's rectangle and
     // `wide` each kana or kanji cell (the caller draws those from the rounded
     // font). `y` is the line box's top, as for the rounded font.
@@ -2641,6 +3311,7 @@ class App {
     void pixel_dots(const std::string& value, int x, int y, int size, int max_chars, Fill&& fill, Wide&& wide) {
         pixel_text_dots<SDL_Rect>(value, x, y, size, max_chars, fill, wide);
     }
+
     void text(SDL_Renderer* r, std::string value, int x, int y, int size, const std::string& key, int max_chars = 80,
               bool translate = true);
     void centered(SDL_Renderer* r, const std::string& source, int y, int size, const std::string& key, int limit = 48);
@@ -2657,33 +3328,58 @@ class App {
     void category_icon(SDL_Renderer* r, size_t index, int x, int y, int size);
 
     void settings_footer(SDL_Renderer* r, int y);
+
     static const char* icon_asset(SettingsIcon symbol) {
         switch (symbol) {
-        case SettingsIcon::Play: return "play";
-        case SettingsIcon::Save: return "save";
-        case SettingsIcon::Load: return "load";
-        case SettingsIcon::Shader: return "shaders";
-        case SettingsIcon::Sun: return "brightness";
-        case SettingsIcon::Restart: return "restart";
-        case SettingsIcon::Home: return "home";
-        case SettingsIcon::Art: return "artwork";
-        case SettingsIcon::Library: return "library";
-        case SettingsIcon::Sliders: return "settings";
-        case SettingsIcon::Cartridge: return "games";
-        case SettingsIcon::Heart: return "favorites";
-        case SettingsIcon::Clock: return "recent";
-        case SettingsIcon::Display: return "display";
-        case SettingsIcon::Power: return "power";
-        case SettingsIcon::Volume: return "sound";
-        case SettingsIcon::Wifi: return "wifi";
-        case SettingsIcon::System: return "system";
-        case SettingsIcon::Controller: return "controls";
-        case SettingsIcon::Shutdown: return "shutdown";
-        case SettingsIcon::Chat: return "pictochat";
-        case SettingsIcon::Music: return "music";
-        default: return nullptr;
+        case SettingsIcon::Play:
+            return "play";
+        case SettingsIcon::Save:
+            return "save";
+        case SettingsIcon::Load:
+            return "load";
+        case SettingsIcon::Shader:
+            return "shaders";
+        case SettingsIcon::Sun:
+            return "brightness";
+        case SettingsIcon::Restart:
+            return "restart";
+        case SettingsIcon::Home:
+            return "home";
+        case SettingsIcon::Art:
+            return "artwork";
+        case SettingsIcon::Library:
+            return "library";
+        case SettingsIcon::Sliders:
+            return "settings";
+        case SettingsIcon::Cartridge:
+            return "games";
+        case SettingsIcon::Heart:
+            return "favorites";
+        case SettingsIcon::Clock:
+            return "recent";
+        case SettingsIcon::Display:
+            return "display";
+        case SettingsIcon::Power:
+            return "power";
+        case SettingsIcon::Volume:
+            return "sound";
+        case SettingsIcon::Wifi:
+            return "wifi";
+        case SettingsIcon::System:
+            return "system";
+        case SettingsIcon::Controller:
+            return "controls";
+        case SettingsIcon::Shutdown:
+            return "shutdown";
+        case SettingsIcon::Chat:
+            return "pictochat";
+        case SettingsIcon::Music:
+            return "music";
+        default:
+            return nullptr;
         }
     }
+
     void ui_icon(SDL_Renderer* r, SettingsIcon symbol, int x, int y, int size, const std::string& key);
     // Corner radii every screen shares: cards and tiles (lists, Home, the upper card, the carousel), the icon wells
     // inside them, and controls (buttons, rows inside a sheet). A card's outline ring adds its own width.
@@ -2709,24 +3405,40 @@ class App {
     std::vector<SDL_Rect> fill_rows;   // round_rect's and alpha_round's rows, reused
     std::vector<SDL_FRect> panel_rows; // the same in panel pixels on a larger panel (fill_round_on_panel)
     rgds::RoundCorners round_corners;  // their corners as discs there (panel_scale.hpp)
+
     // RGDS_FRAME_LOG=FILE: one line a second of where frame time goes (ms; average and worst), for the handheld.
     struct FrameLog {
         std::FILE* file = nullptr;
-        enum { Interval, Prepare, TopDraw, TopPresent, BottomDraw, BottomPresent, Work, Wait, Count };
+
+        enum {
+            Interval,
+            Prepare,
+            TopDraw,
+            TopPresent,
+            BottomDraw,
+            BottomPresent,
+            Work,
+            Wait,
+            Count
+        };
+
         double sum[Count]{}, peak[Count]{}, last = 0, began = 0, loop_top = 0, waited = 0;
         int frames = 0, top_frames = 0, touches = 0, top_touches = 0;
         long copies = 0, fills = 0, lines = 0, peak_draws = 0, uploads = 0, upload_px = 0,
              targets = 0; // draw_count.hpp
         int gaps[5]{};    // frame intervals: up to 18, 34, 50, 100 ms, longer
+
         static double clock() {
             return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch())
                 .count();
         }
+
         void add(int stage, double ms) {
             sum[stage] += ms;
             peak[stage] = std::max(peak[stage], ms);
         }
     } frame_log;
+
     // Explicit colours (DS colour tiles) reuse the themed drawing paths.
     void fill_round(SDL_Renderer* r, int x, int y, int w, int h, int radius, Color fill);
     void label_colour(SDL_Renderer* r, const std::string& value, int x, int y, int pixels, Color ink, int width);
@@ -2740,6 +3452,7 @@ class App {
     void ring(SDL_Renderer* r, int x, int y, int radius, const std::string& key);
     void icon(SDL_Renderer* r, int kind, int x, int y, const std::string& key);
     void gear(SDL_Renderer* r, int x, int y);
+
     void choose_browser_layout() {
         show_picker("Browser layout", {"Cartridges", "Covers", "List"}, preferences.layout, [this](int n) {
             preferences.layout = n;
@@ -2747,15 +3460,22 @@ class App {
             remember_appearance();
         });
     }
+
     void choose_library_view();
     void library_choice_icon(SDL_Renderer* r, int index, int x, int y, int size, const std::string& ink);
+
     static std::string initial_letter(const std::string& title) {
         auto first = title.find_first_not_of(" ");
-        if (first == std::string::npos) return "#";
+        if (first == std::string::npos) {
+            return "#";
+        }
         unsigned char c = title[first];
-        if (c >= 'a' && c <= 'z') c -= 32;
+        if (c >= 'a' && c <= 'z') {
+            c -= 32;
+        }
         return c >= 'A' && c <= 'Z' ? std::string(1, char(c)) : "#";
     }
+
     // The displayed title when it is already known; otherwise the file name's.
     // Opening the sheet never reads metadata for every cartridge on the card.
     std::string jump_title(size_t index);
@@ -2778,21 +3498,34 @@ class App {
     bool storage_scanning();
     std::string device_info_detail(int row);
     void eject_games_card();
+
     void open_device_detail() {
-        if (settings.focus == 2) open_storage();
-        else if (settings.focus == 4) eject_games_card();
-        else show_detail(device_info_name(settings.focus), device_info_detail(settings.focus));
+        if (settings.focus == 2) {
+            open_storage();
+        } else if (settings.focus == 4) {
+            eject_games_card();
+        } else {
+            show_detail(device_info_name(settings.focus), device_info_detail(settings.focus));
+        }
     }
+
     void show_detail(const std::string& title, const std::string& value);
+
     int detail_max_scroll() const { return std::max(0, int(detail_lines.size()) - 8); }
+
     void scroll_detail_rail(int y);
+
     int picker_visible() const { return std::min(8, int(picker_options.size())); }
+
     int picker_stride() const { return std::min(52, 322 / std::max(1, picker_visible())); }
+
     // Jump to letter is a grid; any other list too long for the sheet scrolls, with a scrollbar.
     bool picker_scrollable() const {
         return !picker_detail && picker_title != "Jump to letter" && int(picker_options.size()) > picker_visible();
     }
+
     int picker_height() const { return picker_visible() * picker_stride(); }
+
     int picker_max_scroll() const;
     int picker_thumb() const;
     int picker_thumb_offset() const;
@@ -2808,6 +3541,7 @@ class App {
     // One back control everywhere: Settings, the in-game menu and the library
     // header share its size, rim, shadow, arrow and pressed colours.
     static constexpr int back_size = 44;
+
     void back_button(SDL_Renderer* r, int x, int y, bool pressed) {
         round_rect(r, x, y + 3, back_size, back_size, 12, "slot");
         int top = y + (pressed ? 2 : 0);
@@ -2815,6 +3549,7 @@ class App {
         round_rect(r, x + 1, top + 1, back_size - 2, back_size - 2, 11, pressed ? "accent" : "panel");
         ui_icon(r, SettingsIcon::Back, x + back_size / 2, top + back_size / 2, 24, pressed ? "on_accent" : "accent");
     }
+
     void settings_header(SDL_Renderer* r, int y, const std::string& title, int width = 475, bool translate = true) {
         bool pressed = pointer_down && contact_x < 80 && contact_y < 78;
         back_button(r, 28, y + 20, pressed);
@@ -2822,8 +3557,10 @@ class App {
         rect(r, 24, y + 77, 592, 1, "line");
         rect(r, 24, y + 76, 44, 2, "accent");
     }
+
     void choice(SDL_Renderer* r, int x, int y, const std::string& title, bool selected, bool focused);
     void settings_top(SDL_Renderer* r, int y);
+
     // What the radio is doing right now, as a phone would show it: a green
     // card while connected, a spinner while connecting or scanning, a plain
     // note while off or idle, and the service's message when it failed.
@@ -2831,12 +3568,17 @@ class App {
         return worker > 0 && (worker_action == "device.connect" || worker_action == "device.scan" ||
                               worker_action == "device.wifi-on" || worker_action == "device.wifi-off");
     }
+
     void network_status_card(SDL_Renderer* r, int y);
+
     void search_icon(SDL_Renderer* r, int x, int y, int size, const std::string& ink) {
         ring(r, x - 2, y - 2, size / 3, ink);
         color(r, ink);
-        for (int w = 0; w < 2; w++) s.RenderDrawLine(r, x + size / 6, y + size / 6 + w, x + size / 2, y + size / 2 + w);
+        for (int w = 0; w < 2; w++) {
+            s.RenderDrawLine(r, x + size / 6, y + size / 6 + w, x + size / 2, y + size / 2 + w);
+        }
     }
+
     void keyboard_screen(SDL_Renderer* r, int y);
     void search_keyboard_top(SDL_Renderer* r, int y);
     void settings_bottom(SDL_Renderer* r, int y);
@@ -2844,13 +3586,19 @@ class App {
     // The clock as the user chose it: 24-hour, or 12-hour with AM/PM.
     std::string time_text(const std::tm& t) const;
     std::string clock();
+
     fs::path folder_for_game(const Game& game) { return library_cache.folder(game); }
+
     fs::path item_folder(size_t index) { return folder_for_game(model.games[index]); }
+
     // Beside item_folder (artwork, what is known about the game): what this player did with it.
     fs::path player_item_folder(size_t index) { return library_cache.player_folder(model.games[index]); }
+
     std::string game_title(size_t index);
     void warm_icon(SDL_Renderer* r, const Game& game);
+
     void warm_icon(SDL_Renderer* r, size_t index) { warm_icon(r, model.games[index]); }
+
     // The same icon, read and decoded by the loader thread; it appears on the
     // frame after it arrives, so browsing never waits on the card.
     void request_icon(SDL_Renderer* r, const Game& game);
@@ -2865,9 +3613,11 @@ class App {
     bool cover_art(SDL_Renderer* r, const fs::path& path, SDL_Rect box, bool selected);
     void wrapped(SDL_Renderer* r, const std::string& source, int x, int y, int pixels, int width, int rows = 3,
                  bool translate = true);
+
     fs::path asset_path(const std::string& name) const {
         return (o.app.empty() ? fs::path(".") : o.app) / "assets" / name;
     }
+
     // The tile is drawn from the bitmap rendered at the nearest size above.
     static const char* mark_asset(int size) {
         return size <= 24    ? "brand/mark-24.bmp"
@@ -2875,12 +3625,15 @@ class App {
                : size <= 120 ? "brand/mark-120.bmp"
                              : "brand/mark-144.bmp";
     }
+
     // Powering off or restarting: both screens fade to the background, the
     // mark sits on the upper one inside a turning ring, and nothing accepts
     // input until the system takes over. A failed request lifts the veil.
     Uint32 shutdown_at = 0;
     std::string shutdown_kind;
+
     bool shutting_down() const { return shutdown_at != 0; }
+
     void begin_shutdown(const std::string& kind) {
         shutdown_at = s.GetTicks();
         shutdown_kind = kind;
@@ -2889,17 +3642,21 @@ class App {
         micro_until = shutdown_at + 600;
         dirty = true;
     }
+
     void shutdown_overlay(SDL_Renderer* r, int y, bool upper);
     // The OS's indeterminate loader (the restart and power-off screen's): a quiet track, an accent arc going round
     void busy_ring(SDL_Renderer* r, int cx, int cy, int radius, int weight, int alpha = 255, bool track = true);
     void brand(SDL_Renderer* r, int x, int y, int size);
     bool boot_animating(Uint32) const;
+
     double boot_phase() const { return preferences.animations ? ((s.GetTicks() - boot_scene_at) % 2400) / 2400.0 : 0; }
+
     void boot_caption(SDL_Renderer* r, const std::string& value, int y, int pixels, const std::string& key);
     void boot_emblem(SDL_Renderer* r, int y);
     void boot_wordmark(SDL_Renderer* r, int y, int);
     void boot_scene(SDL_Renderer* r, int y);
     void boot_top(SDL_Renderer* r, int y);
+
     // Setup (welcome_screen.hpp). Items are found by id: a step's own from 0, the footer's from welcome_back.
     enum WelcomeStep {
         WelcomeLanguage,
@@ -2913,13 +3670,16 @@ class App {
         WelcomeGames,
         WelcomeDone
     };
+
     static constexpr int welcome_steps = 10, welcome_back = 100, welcome_next = 101, welcome_skip = 102,
                          welcome_mode = 20, welcome_layout = 0, welcome_ground = 10, welcome_motion = 20,
                          welcome_face = 30, welcome_clock = 10;
+
     struct WelcomeItem {
         int id;
         SDL_Rect box;
     };
+
     bool welcome_active = false, welcome_fresh = false, welcome_detour = false;
     bool welcome_import_focused = false; // the focus went to Bring them over once the scan found something
     bool welcome_import_pending = false; // the scan waits for the worker another job holds (the first library index)
@@ -3006,6 +3766,7 @@ class App {
     // tab with small corners, whose outer top corner sweeps down in a deep
     // quarter ellipse. `right` puts the sweep on the right (R). Blended at `alpha`.
     void shoulder_fill(SDL_Renderer* r, int x, int y, int w, int h, bool right, Color fill, int alpha = 255);
+
     // Every button tip looks the same: the key as an accent badge with the
     // glass highlight of a DSi key, then what it does. Face buttons are round;
     // L and R are drawn like the DSi draws its shoulders: a flat tab with a
@@ -3015,8 +3776,11 @@ class App {
     struct KeyHint {
         std::string key, text;
     };
+
     static constexpr int key_badge_size = 22;
+
     static bool shoulder_key(const std::string& key) { return key == "L" || key == "R" || key == "L2" || key == "R2"; }
+
     int key_badge_width(const std::string& key);
     int key_badge(SDL_Renderer* r, int x, int cy, const std::string& key, bool enabled = true, bool inverse = false);
     // A key group ("A", "Start", "L R"): its badges side by side.
@@ -3047,7 +3811,9 @@ class App {
     // a pill centred between the two halves. When a long translation leaves
     // no room for the pill, L and R keep their badges and drop their words.
     void cover_line(SDL_Renderer* r, int y, uint64_t seconds);
+
     std::string caption_plays(uint64_t sessions) const { return std::to_string(sessions); }
+
     std::string caption_time(uint64_t seconds) const;
     // Play count and time as icon + number (language-neutral); an unplayed game shows nothing.
     int caption_width(uint64_t seconds);
@@ -3063,15 +3829,19 @@ class App {
     // A film starting (media_launch.hpp): the lights go down instead of a game's loader.
     const MediaEntry* film_launching() const;
     void film_loading_overlay(SDL_Renderer* r, int y, bool lower, Uint32 now);
+
     struct LibraryHeader {
         SDL_Rect card, back, view, options, title, search, clear;
         int category_x, category_width;
         SDL_Rect zoom{0, 0, 0, 0}; // the zoom button at the title row's end (library_zoom_screen.hpp)
     };
+
     LibraryHeader library_header_layout();
+
     static bool point_in(SDL_Rect bounds, int x, int y) {
         return x >= bounds.x && x < bounds.x + bounds.w && y >= bounds.y && y < bounds.y + bounds.h;
     }
+
     bool library_control_active(LibraryPress control, SDL_Rect bounds) const;
     bool update_rail_feedback(Uint32 now);
     // ---- depth, shared by every control ----
@@ -3082,7 +3852,9 @@ class App {
     // button looks pushed in. No shadow: callers add one.
     void glossy_pill(SDL_Renderer* r, int x, int y, int w, int h, int radius, Color base, double press = 0,
                      bool sheen = true);
+
     Color shadow_colour() const { return preferences.dark ? Color{0, 0, 0} : Color{24, 40, 60}; }
+
     // A raised control: soft shadow, then the glass body, sunk 2 px when pressed.
     void raised_pill(SDL_Renderer* r, int x, int y, int w, int h, int radius, Color fill, double press = 0,
                      bool shadow = true, bool sheen = true);
@@ -3090,13 +3862,16 @@ class App {
     // optional round key badge ("B", "A") and a label that sinks while pressed.
     void footer_button(SDL_Renderer* r, int x, int y, int w, const std::string& text, const std::string& badge,
                        bool primary, bool pressed, Color* tint = nullptr);
+
     bool footer_pressed(bool left) const {
         return pointer_down && contact_y >= 424 && (left ? contact_x < 200 : contact_x >= 440);
     }
+
     // A secondary button: a raised panel pill, pressed in while held.
     void secondary_button(SDL_Renderer* r, int x, int y, int w, int h, int radius, bool pressed, bool lit = false) {
         raised_pill(r, x, y, w, h, radius, theme.at(lit ? "focus" : pressed ? "focus" : "panel"), pressed ? 1 : 0);
     }
+
     // A recessed track: a rim, the background inside and a shadow along its top.
     void sunken_track(SDL_Renderer* r, int x, int y, int w, int h, int radius) {
         round_rect(r, x, y, w, h, radius, "line");
@@ -3107,17 +3882,26 @@ class App {
     // ---- updates: from the Home banner to the finished install ----
     // What the owner can do about an update. One whose download stopped (a
     // pause, a restart, Wi-Fi gone) stays offered: its part file resumes.
-    enum class UpdateStage { None, Offered, Running, Paused, Ready };
+    enum class UpdateStage {
+        None,
+        Offered,
+        Running,
+        Paused,
+        Ready
+    };
     UpdateStage update_stage();
+
     std::string update_version() {
         const std::string offer = update_status["offer"];
         return offer.empty() ? update_status["version"] : offer;
     }
+
     static std::string megabytes(double bytes) {
         char text[32];
         std::snprintf(text, sizeof text, "%.1f", bytes / 1048576.0);
         return text;
     }
+
     // The current step's progress: bytes while downloading, then the checksum,
     // then the unpacking. The step row above the bar says which one it is, so
     // the percent always matches the megabytes beside it.
@@ -3130,31 +3914,39 @@ class App {
     int drawn_banner_frame = -1;
     bool glitter_was = false;
     void ease_update(Uint32 now);
+
     bool glitter_active() {
         return preferences.animations && settings.page == Page::Maintenance && !chat_open &&
                (update_stage() == UpdateStage::Running || update_stage() == UpdateStage::Ready);
     }
+
     // Home's banner sweeps a light across itself now and then: one 900 ms pass
     // every 6 s. Between passes it is a still frame and costs no redraws.
     static constexpr Uint32 banner_cycle = 6000, banner_sweep = 900;
+
     bool banner_shown() {
         return settings.page == Page::Library && home_menu && !chat_open && !o.game_menu &&
                update_stage() != UpdateStage::None;
     }
+
     int banner_frame(Uint32 now) {
         return preferences.animations && banner_shown() && now % banner_cycle < banner_sweep
                    ? int(now % banner_cycle / 33)
                    : -1;
     }
+
     Uint32 banner_wait(Uint32 now) { return banner_frame(now) >= 0 ? 33 : banner_cycle - now % banner_cycle; }
+
     static int round_inset(int row, int h, int radius) {
         double dy = row < radius ? radius - row - .5 : row >= h - radius ? row - (h - radius) + .5 : -1;
         return dy < 0 ? 0 : radius - int(std::sqrt(std::max(0.0, radius * radius - dy * dy)));
     }
+
     // A translucent span; callers switch the renderer to blend mode first.
     void blend_rect(SDL_Renderer* r, int x, int y, int w, int h, Color c, int alpha);
     // A DSi glint: a four-point star with soft arms and a white core.
     void sparkle(SDL_Renderer* r, int cx, int cy, int size, Color ink, int alpha);
+
     static uint32_t glint_hash(uint32_t v) {
         v ^= v >> 16;
         v *= 0x7feb352dU;
@@ -3163,6 +3955,7 @@ class App {
         v ^= v >> 16;
         return v;
     }
+
     // Glints that come and go: each lives for its own period at a spot picked
     // afresh every cycle inside `box`, growing and fading like the DSi's
     // sparkles. Still, every other glint holds at full size.
@@ -3181,7 +3974,11 @@ class App {
     void update_disc(SDL_Renderer* r, int cx, int cy, int size, UpdateStage stage);
     // The hotkey: a glass key with the Y badge, white on the accent glass or
     // accent on a panel, the way the footer's primary button carries its A.
-    enum class KeyLook { Accent, White, Panel };
+    enum class KeyLook {
+        Accent,
+        White,
+        Panel
+    };
     void hotkey_pill(SDL_Renderer* r, int x, int y, int w, int h, const std::string& text, KeyLook look,
                      bool pressed = false, const std::string& key = "Y", bool translate = true);
     std::string update_action_name(UpdateStage stage);
@@ -3204,7 +4001,9 @@ class App {
     void update_status_chip(SDL_Renderer* r, int y, int limit);
     // The root row's value: the release on offer, or the percent while it downloads.
     std::string update_badge();
+
     void tint_colour(SDL_Renderer* r, Color value) { s.SetRenderDrawColor(r, value.r, value.g, value.b, 255); }
+
     // The rail's own glass shelf: a soft vertical sheen over the slot colour.
     Color rail_shelf(int row);
     // The DSi's scroll bar, edge to edge along the bottom with no gaps: an
@@ -3223,11 +4022,13 @@ class App {
     void mark_library_press(int x, int y);
     void library_header_action(SDL_Renderer* r, int y, SDL_Rect bounds, const std::string& title,
                                const std::string& button, bool enabled = true);
+
     // ---- the DSi column: the last game on top, the categories as wide tiles ----
     struct HomeTile {
         SDL_Rect box;
         size_t index;
     };
+
     std::vector<HomeTile> home_column_tiles() const {
         // Every edge sits on a rule of the lower screen's 20 px grid (rules at 19-20, 39-40, ...).
         // Three rows of wide tiles (the last game; Games, Favourites; Recents, Settings), then the apps
@@ -3247,6 +4048,7 @@ class App {
         }
         return tiles;
     }
+
     static constexpr SDL_Rect home_bar_chip{108, 420, 164, 48}, home_bar_left{20, 420, 80, 48},
         home_bar_right{540, 420, 80, 48}, home_bar_mark{280, 420, 80, 48};
     // Up and down walk the rows, left and right the two tiles of a row.
@@ -3262,32 +4064,42 @@ class App {
     // The upper screen of the column: the DSi's clock and calendar.
     void home_column_top(SDL_Renderer* r, int y);
     void bottom(SDL_Renderer* r, int y);
+
     int display(const std::string& wanted, int fallback) {
         int count = s.GetNumVideoDisplays();
         for (int i = 0; i < count; i++) {
             const char* name = s.GetDisplayName(i);
-            if ((name && std::string(name).find(wanted) != std::string::npos) || wanted == std::to_string(i)) return i;
+            if ((name && std::string(name).find(wanted) != std::string::npos) || wanted == std::to_string(i)) {
+                return i;
+            }
         }
-        if (fallback >= count)
+        if (fallback >= count) {
             throw std::runtime_error(
                 "Two SDL displays required. Use --top-display/--bottom-display after capturing inventory.");
+        }
         return fallback;
     }
+
     Surface create(const char* title, int index, int h, bool device) {
         launch_profile.mark("window-start", int(surfaces.size()));
         Uint32 flags = device ? SDL_WINDOW_FULLSCREEN_DESKTOP : SDL_WINDOW_SHOWN;
         // A port's menu helper opens before the port, which then covers its top window (port_menu.hpp).
-        if (o.game_menu && !o.preview && !o.port_menu) flags |= SDL_WINDOW_ALWAYS_ON_TOP;
+        if (o.game_menu && !o.preview && !o.port_menu) {
+            flags |= SDL_WINDOW_ALWAYS_ON_TOP;
+        }
         // Nothing of the helper is seen on the top panel, so its top window is never shown there. Shown and
         // fullscreen, it would sit above windows a port maps maximized rather than fullscreen, such as the one
         // PortMaster's Weston runtime draws the game in (crusty).
-        if (o.port_menu && !o.preview && std::string(title) == "RG DS Core top") flags |= SDL_WINDOW_HIDDEN;
+        if (o.port_menu && !o.preview && std::string(title) == "RG DS Core top") {
+            flags |= SDL_WINDOW_HIDDEN;
+        }
         int width = 640, height = h;
         if (device) {
             SDL_Rect bounds{};
             if (s.GetDisplayBounds(index, &bounds) != 0 || bounds.w <= 0 || bounds.h <= 0 || bounds.w > 4096 ||
-                bounds.h > 4096)
+                bounds.h > 4096) {
                 throw std::runtime_error("Cannot determine native panel size");
+            }
             width = bounds.w;
             height = bounds.h;
             if (width > 640) {
@@ -3305,20 +4117,25 @@ class App {
         }
         auto* w = s.CreateWindow(title, SDL_WINDOWPOS_CENTERED_DISPLAY(index), SDL_WINDOWPOS_CENTERED_DISPLAY(index),
                                  width, height, flags);
-        if (!w) throw std::runtime_error(std::string("Window creation: ") + s.GetError());
+        if (!w) {
+            throw std::runtime_error(std::string("Window creation: ") + s.GetError());
+        }
         launch_profile.mark("window-created", int(surfaces.size()));
         auto* r = s.CreateRenderer(
             w, -1, SDL_RENDERER_ACCELERATED | ((!device || surfaces.empty()) ? SDL_RENDERER_PRESENTVSYNC : 0));
-        if (!r) r = s.CreateRenderer(w, -1, SDL_RENDERER_SOFTWARE);
+        if (!r) {
+            r = s.CreateRenderer(w, -1, SDL_RENDERER_SOFTWARE);
+        }
         if (!r) {
             s.DestroyWindow(w);
             throw std::runtime_error(std::string("Renderer creation: ") + s.GetError());
         }
         launch_profile.mark("renderer-created", int(surfaces.size()));
         SDL_RendererInfo info{};
-        if (s.GetRendererInfo(r, &info) == 0)
+        if (s.GetRendererInfo(r, &info) == 0) {
             std::cout << title << " renderer=" << (info.name ? info.name : "unknown") << " flags=" << info.flags
                       << std::endl;
+        }
         if (o.independent && device && std::string(s.GetCurrentVideoDriver()) == "wayland") {
             const char* role = std::string(title) == "RG DS Core top" ? "org.rgds.top" : "org.rgds.bottom";
             if (!rgds::wayland_role(w, role, s.handle)) {
@@ -3331,15 +4148,25 @@ class App {
         launch_profile.mark("renderer-ready", int(surfaces.size()));
         return {w, r, s.GetWindowID(w)};
     }
+
     void use_canvas_fills() {
-        for (const auto& surface : surfaces)
-            if (!surface.window && surface.bitmap) rgds::add_fill_canvas(s, surface.renderer, surface.bitmap);
+        for (const auto& surface : surfaces) {
+            if (!surface.window && surface.bitmap) {
+                rgds::add_fill_canvas(s, surface.renderer, surface.bitmap);
+            }
+        }
     }
+
     void open() {
-        if (o.independent && !o.game_menu) ui_trace.open(std::getenv("RGDS_UI_TRACE"));
+        if (o.independent && !o.game_menu) {
+            ui_trace.open(std::getenv("RGDS_UI_TRACE"));
+        }
+        rgds::render_target::install(s); // before draw_count's forwarder, which then wraps it
         if (const char* path = std::getenv("RGDS_FRAME_LOG"); path && *path && !frame_log.file) {
             frame_log.file = std::fopen(path, "a");
-            if (frame_log.file) rgds::draw_count::install(s);
+            if (frame_log.file) {
+                rgds::draw_count::install(s);
+            }
         }
         s.SetMainReady();
         s.SetHint("SDL_TOUCH_MOUSE_EVENTS", "0");
@@ -3347,22 +4174,32 @@ class App {
         embedded_menu = o.game_menu && !o.preview && std::getenv("RGDS_OVERLAY_FILE");
         s.SetHint("SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS", "1");
         launch_profile.mark("sdl-init-start");
-        if (s.Init((embedded_menu ? 0 : SDL_INIT_VIDEO) | SDL_INIT_JOYSTICK | SDL_INIT_EVENTS) != 0)
+        if (s.Init((embedded_menu ? 0 : SDL_INIT_VIDEO) | SDL_INIT_JOYSTICK | SDL_INIT_EVENTS) != 0) {
             throw std::runtime_error(s.GetError());
+        }
         launch_profile.mark("sdl-init-done");
         if (!o.preview) {
-            if (!std::getenv("RGDS_VOLUME_EXTERNAL")) volume_keys.open_devices();
+            if (!std::getenv("RGDS_VOLUME_EXTERNAL")) {
+                volume_keys.open_devices();
+            }
             // In a game the runner owns the key, as it owns the lid (runtime/game_menu.py).
-            if (!o.game_menu) power_key.open_device();
+            if (!o.game_menu) {
+                power_key.open_device();
+            }
             const char* input = std::getenv("RGDS_TOUCH_DEV");
             if (touchscreen.open_device(input ? input : "")) {
                 // Beside a port the panel is ours alone: a touch Weston saw would take the port's focus.
-                if (std::getenv("RGDS_TOUCH_GRAB") && !touchscreen.grab())
+                if (std::getenv("RGDS_TOUCH_GRAB") && !touchscreen.grab()) {
                     std::cerr << "Touch: could not take the panel from Weston" << std::endl;
+                }
                 std::cout << "Touch: " << touchscreen.path() << " (logical 640x480; calibrated evdev range)"
                           << std::endl;
-            } else std::cerr << "Direct touch unavailable; using SDL events" << std::endl;
-            if (!o.game_menu && !o.port_menu) open_top_touch();
+            } else {
+                std::cerr << "Direct touch unavailable; using SDL events" << std::endl;
+            }
+            if (!o.game_menu && !o.port_menu) {
+                open_top_touch();
+            }
             input_wake.open_all();
         }
         SDL_version version{};
@@ -3376,13 +4213,16 @@ class App {
                       << std::endl;
         }
         if (embedded_menu) {
-            if (!overlay.open(std::getenv("RGDS_OVERLAY_FILE"), true))
+            if (!overlay.open(std::getenv("RGDS_OVERLAY_FILE"), true)) {
                 throw std::runtime_error("Could not open shared menu frame");
+            }
             for (int i = 0; i < 2; i++) {
                 auto* bitmap = s.CreateRGBSurfaceWithFormat(0, 640, 480, 32, SDL_PIXELFORMAT_RGBA32);
                 auto* renderer = bitmap ? s.CreateSoftwareRenderer(bitmap) : nullptr;
                 if (!renderer) {
-                    if (bitmap) s.FreeSurface(bitmap);
+                    if (bitmap) {
+                        s.FreeSurface(bitmap);
+                    }
                     throw std::runtime_error("Could not create menu canvas");
                 }
                 surfaces.push_back({nullptr, renderer, 0, bitmap});
@@ -3392,15 +4232,18 @@ class App {
             surfaces.push_back(create("RG DS Core preview", 0, 960, false));
             top_name = "PREVIEW TOP";
             bottom_name = "PREVIEW BOTTOM";
-            if (!o.touch_recording.empty() && !touchscreen.open_replay(o.touch_recording.string()))
+            if (!o.touch_recording.empty() && !touchscreen.open_replay(o.touch_recording.string())) {
                 throw std::runtime_error("Cannot read Linux touch recording");
+            }
         } else if ((port_lease = o.port_menu && std::getenv("RGDS_PORT_LEASE"))) {
             // RG DS OS: the port holds the top panel's DRM lease and the helper the bottom one's, its only display
             // (runtime/drm_lease.py). The top screen is drawn off screen, where nothing reads it.
             auto* bitmap = s.CreateRGBSurfaceWithFormat(0, 640, 480, 32, SDL_PIXELFORMAT_RGBA32);
             auto* renderer = bitmap ? s.CreateSoftwareRenderer(bitmap) : nullptr;
             if (!renderer) {
-                if (bitmap) s.FreeSurface(bitmap);
+                if (bitmap) {
+                    s.FreeSurface(bitmap);
+                }
                 throw std::runtime_error("Could not create the top screen's canvas");
             }
             surfaces.push_back({nullptr, renderer, 0, bitmap});
@@ -3409,7 +4252,9 @@ class App {
             surfaces.push_back(create("RG DS Core bottom", 0, 480, true));
         } else {
             int t = display(o.top, 0), b = display(o.bottom, 1);
-            if (t == b) throw std::runtime_error("Top and bottom resolved to the same display.");
+            if (t == b) {
+                throw std::runtime_error("Top and bottom resolved to the same display.");
+            }
             top_name = s.GetDisplayName(t);
             bottom_name = s.GetDisplayName(b);
             surfaces.push_back(create("RG DS Core top", t, 480, true));
@@ -3419,10 +4264,12 @@ class App {
         // when the UI opens, like a player still holding A as the menu starts.
         const char* preview_held = o.preview ? std::getenv("RGDS_PREVIEW_HELD_BUTTONS") : nullptr;
         int preview_pad = -1;
-        if (preview_held)
+        if (preview_held) {
             if (auto attach = reinterpret_cast<decltype(&SDL_JoystickAttachVirtual)>(
-                    dlsym(s.handle, "SDL_JoystickAttachVirtual")))
+                    dlsym(s.handle, "SDL_JoystickAttachVirtual"))) {
                 preview_pad = attach(SDL_JOYSTICK_TYPE_GAMECONTROLLER, 0, 17, 1);
+            }
+        }
         for (int i = 0; i < s.NumJoysticks(); i++) {
             auto* j = s.JoystickOpen(i);
             if (j) {
@@ -3433,8 +4280,12 @@ class App {
                 if (o.mainline && name && (std::string(name) == "gpio-keys-control" || joypad)) {
                     auto instance =
                         reinterpret_cast<decltype(&SDL_JoystickInstanceID)>(dlsym(s.handle, "SDL_JoystickInstanceID"));
-                    if (instance) mainline_pads.insert(instance(j));
-                    if (instance && joypad) mainline_controls.joypads.insert(instance(j));
+                    if (instance) {
+                        mainline_pads.insert(instance(j));
+                    }
+                    if (instance && joypad) {
+                        mainline_controls.joypads.insert(instance(j));
+                    }
                 }
             }
         }
@@ -3446,14 +4297,19 @@ class App {
             auto press = reinterpret_cast<decltype(&SDL_JoystickSetVirtualButton)>(
                 dlsym(s.handle, "SDL_JoystickSetVirtualButton"));
             std::istringstream held(preview_held);
-            if (id && pad && press)
-                if (auto* joystick = pad(id(preview_pad)))
-                    for (int button; held >> button; held.ignore(1)) press(joystick, button, SDL_PRESSED);
+            if (id && pad && press) {
+                if (auto* joystick = pad(id(preview_pad))) {
+                    for (int button; held >> button; held.ignore(1)) {
+                        press(joystick, button, SDL_PRESSED);
+                    }
+                }
+            }
         }
         snapshot_boot_input();
         snapshot_menu_input();
         launch_profile.mark("input-ready");
     }
+
     void close() {
         media.stop();
         sounds.close();
@@ -3487,8 +4343,11 @@ class App {
         // next renderer, which often gets the same address, and draw into whatever texture took the freed slot:
         // after a game, the Music visualiser's frame overwrote the 24 px font atlas.
         const auto drop = [&](auto& cache) {
-            for (auto& entry : cache)
-                if (entry.second) s.DestroyTexture(entry.second);
+            for (auto& entry : cache) {
+                if (entry.second) {
+                    s.DestroyTexture(entry.second);
+                }
+            }
             cache.clear();
         };
         drop(arc_textures);
@@ -3497,24 +4356,28 @@ class App {
         drop(cc_symbols);
         settings_icon_textures_drop(s); // the line symbols' rasters (settings_visual.hpp)
         // Not view canvases: those are cleared on every frame while view transitions are off.
-        for (auto** texture : {&cc_page, &cc_layer})
+        for (auto** texture : {&cc_page, &cc_layer}) {
             if (*texture) {
                 s.DestroyTexture(*texture);
                 *texture = nullptr;
             }
+        }
         cc_page_ready = cc_layer_ready = false;
         cc_page_mark.clear();
         cc_layer_mark.clear();
         drop(music_display_textures);
         drop(vt.faces);
-        drop(sn.textures);
         drop(chat_cards);
         drop(chat_pads);
         drop(chat_sheets);
-        if (port_mirror_texture) s.DestroyTexture(port_mirror_texture);
+        if (port_mirror_texture) {
+            s.DestroyTexture(port_mirror_texture);
+        }
         port_mirror_texture = nullptr;
         port_mirror_shown = false;
-        for (auto* j : joysticks) s.JoystickClose(j);
+        for (auto* j : joysticks) {
+            s.JoystickClose(j);
+        }
         joysticks.clear();
         mainline_pads.clear();
         mainline_controls.directions.clear();
@@ -3522,17 +4385,24 @@ class App {
         overlay.close();
         for (auto p : surfaces) {
             s.DestroyRenderer(p.renderer);
-            if (p.window) s.DestroyWindow(p.window);
-            if (p.bitmap) s.FreeSurface(p.bitmap);
+            if (p.window) {
+                s.DestroyWindow(p.window);
+            }
+            if (p.bitmap) {
+                s.FreeSurface(p.bitmap);
+            }
         }
         surfaces.clear();
         s.Quit();
     }
+
     void save(SDL_Renderer* r, const fs::path& path) {
         int w = 0, h = 0;
         s.GetRendererOutputSize(r, &w, &h);
         auto* image = s.CreateRGBSurfaceWithFormat(0, w, h, 32, SDL_PIXELFORMAT_ARGB8888);
-        if (!image) throw std::runtime_error(s.GetError());
+        if (!image) {
+            throw std::runtime_error(s.GetError());
+        }
         if (s.RenderReadPixels(r, nullptr, image->format->format, image->pixels, image->pitch) != 0) {
             s.FreeSurface(image);
             throw std::runtime_error(s.GetError());
@@ -3545,20 +4415,31 @@ class App {
         }
         const int rc = s.SaveBMP_RW(image, file, 1);
         s.FreeSurface(image);
-        if (rc != 0) throw std::runtime_error("Screenshot failed");
+        if (rc != 0) {
+            throw std::runtime_error("Screenshot failed");
+        }
         fs::rename(pending, path);
     }
+
     void update_health(bool presented = false) {
-        if (o.game_menu || !library_ready || !session_initialized || settings.page == Page::BootWarning) return;
-        if (!update_health_sent && !presented) return;
+        if (o.game_menu || !library_ready || !session_initialized || settings.page == Page::BootWarning) {
+            return;
+        }
+        if (!update_health_sent && !presented) {
+            return;
+        }
         // SDL shuts down while an emulator owns the screens. Keep the startup
         // pulse on an independent clock so immediate play cannot mimic a hang.
         auto now = uint64_t(
             std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch())
                 .count());
-        if (update_health_sent && (now - update_health_at < 1000 || now - update_health_started > 30000)) return;
+        if (update_health_sent && (now - update_health_at < 1000 || now - update_health_started > 30000)) {
+            return;
+        }
         const char* token = std::getenv("RGDS_UPDATE_TOKEN");
-        if (!token) return;
+        if (!token) {
+            return;
+        }
         auto path = o.data / "session/update-health.json", pending = fs::path(path.string() + ".pending");
         std::ofstream file(pending);
         file << "{\"build\":" << std::quoted(o.app.filename().string()) << ",\"token\":" << std::quoted(token)
@@ -3568,47 +4449,61 @@ class App {
             std::error_code ec;
             fs::rename(pending, path, ec);
             if (!ec) {
-                if (!update_health_sent) update_health_started = now;
+                if (!update_health_sent) {
+                    update_health_started = now;
+                }
                 update_health_sent = true;
                 update_health_at = now;
             }
         }
     }
+
     void paint_bottom(SDL_Renderer* renderer, int y);
     void animated_bottom(SDL_Renderer* renderer, int y);
     void animated_page(SDL_Renderer* renderer, int y);
     void push_bottom(SDL_Renderer* renderer, int y);
     void animated_top(SDL_Renderer* renderer, int y);
     void draw(bool screenshot = false);
+
     void volume_feedback(SDL_Renderer* r, int y) {
-        if (!volume_toast || s.GetTicks() >= volume_toast || cc.shade.visible()) return; // the shade has its own slider
+        if (!volume_toast || s.GetTicks() >= volume_toast || cc.shade.visible()) {
+            return; // the shade has its own slider
+        }
         round_rect(r, 130, y + 60, 380, 62, 10, "focus");
         label(r, hardware.volume_percent == 0 ? "Muted" : "Volume", 151, y + 68, 20, "ink", 175);
         label(r, std::to_string(hardware.volume_percent) + "%", 421, y + 70, 20, "accent", 80);
         round_rect(r, 151, y + 106, 338, 5, 2, "slot");
         rect(r, 151, y + 106, std::max(1, hardware.volume_percent * 338 / 100), 5, "accent");
     }
+
     // `from_home` starts the selected game under Home instead of opening the
     // selected category.
     void launch(bool from_home = false);
+
     // ---- PictoChat: our own chat pad. Its rules and state live in launcher/pictochat_app.hpp;
     // this is its drawing and its hooks into the launcher's input. It uses the launcher's one keyboard,
     // and it needs no BIOS, firmware or file from Nintendo.
     struct ChatGlyphs : pictochat::GlyphSource {
         App& app;
         RoundedFont& font;
+
         ChatGlyphs(App& a, RoundedFont& f) : app(a), font(f) {}
+
         // Message text follows the Typeface setting: smooth is the rounded font,
         // pixel the launcher's 5x7 dots at 2x (12 px a letter, like 24 px rounded).
         static constexpr int pixel_size = 2;
+
         // A missing font file must not take the launcher down: the text is simply not drawn.
         void draw(const std::string& t, int x, int y, const std::function<void(int, int, uint8_t)>& put) override {
             if (app.preferences.pixel) {
                 app.pixel_dots(
                     t, x, y, pixel_size, 1000,
                     [&](const SDL_Rect& p) {
-                        for (int dy = 0; dy < p.h; dy++)
-                            for (int dx = 0; dx < p.w; dx++) put(p.x + dx, p.y + dy, 255);
+                        for (int dy = 0; dy < p.h; dy++) {
+                            for (int dx = 0; dx < p.w; dx++) {
+                                put(p.x + dx, p.y + dy, 255);
+                            }
+                        }
                     },
                     [&](unsigned c, int cell_x, int baseline_y) {
                         try {
@@ -3625,8 +4520,11 @@ class App {
                 font.rasterize(t, 24, x, y, put);
             } catch (const std::exception&) {}
         }
+
         int width(const std::string& t) override {
-            if (app.preferences.pixel) return pixel_cells(t) * pixel_size * 6;
+            if (app.preferences.pixel) {
+                return pixel_cells(t) * pixel_size * 6;
+            }
             try {
                 return int(std::lround(font.width(t, 24)));
             } catch (const std::exception&) {
@@ -3634,6 +4532,7 @@ class App {
             }
         }
     };
+
     pictochat::Chat chat;
     ChatGlyphs chat_glyphs{*this, rounded};
     bool chat_open = false;
@@ -3646,10 +4545,12 @@ class App {
     toast::Stack toasts;
     std::unordered_map<uint64_t, int> toast_widths;
     Uint32 toast_drawn_at = 0;
+
     struct NoticeSeen {
         std::string status, update, menu, controls;
         bool primed = false;
     } notice_seen;
+
     void toast(const std::string& source, toast::Severity severity, bool translate = true);
     void toast(const std::string& source); // the look follows the words (toast::infer)
     // A page's own notice: kept in service_notice too, for the pages and tests that read it.
@@ -3715,7 +4616,33 @@ class App {
     void nearby_wave(const std::string& key);
     void nearby_forget(const std::string& key);
     void nearby_join(const nearby::Person& p);
-    void nearby_befriend();
+    void nearby_befriend(); // the Control Center's Nearby sheet, from Settings
+    std::string nearby_game_id(const Game& game) const;
+    bool nearby_can_join(const nearby::Person& p) const;
+    bool nearby_open_to_join() const;
+    void nearby_join_game(const nearby::Person& p);
+    const Game* nearby_find_game(const std::string& id, const std::string& title, bool* other_version);
+    void nearby_start_together(const Game& game);
+    bool nearby_can_play(const nearby::Person& p) const;
+    void nearby_send_play(const std::string& key, const std::string& op, const std::string& game,
+                          const std::string& title);
+    void nearby_invite(const std::string& key);
+    void nearby_play_event(const nearby::Play& play, Uint32 now);
+    void nearby_answer_invite(bool yes);
+    void nearby_play_tick(Uint32 now);
+    int nearby_card() const;
+    void nearby_show_card();
+    SDL_Rect nearby_row_button(SDL_Rect box, int ry0, int which) const;
+    void nearby_sheet_opened();
+    void nearby_request_arrived(const std::string& key, bool away);
+    void nearby_found_changed();
+    void nearby_say(const std::string& key, bool yes);
+    int nearby_list_count() const;
+    const nearby::Found* nearby_found_row(int i) const;
+    void nearby_sheet_choose(int row);
+    void nearby_sheet_key(int code);
+    int nearby_sheet_hit(int x, int y);
+    void nearby_draw_sheet(SDL_Renderer* r, SDL_Rect box, bool live);
     std::vector<std::string> nearby_friend_order() const;
     int nearby_rows() const;
     std::vector<std::string> nearby_visibility_names() const;
@@ -3724,12 +4651,14 @@ class App {
     void nearby_top(SDL_Renderer* r, int y);
     void nearby_home_row(SDL_Renderer* r, int y, Uint32 now);
     bool nearby_animating(Uint32 now) const;
+
     struct CcTileLook {
         SettingsIcon icon = SettingsIcon::Spark;
         bool airplane = false; // drawn by cc_airplane_icon: there is no plane among the settings symbols
         std::string title;
         bool lit = false, enabled = true, busy = false;
     };
+
     bool cc_available() const;
     int cc_top() const;
     bool cc_wireless_locked() const;
@@ -3789,12 +4718,14 @@ class App {
     void cc_wide_tile(SDL_Renderer* r, int item, int top, bool pressed, bool focused);
     CcTileLook cc_item_look(int item); // a grid symbol's look: a toggle's, or Settings / Power
     void cc_grid_tile(SDL_Renderer* r, int item, int top, bool pressed, bool focused);
+
     // The About card (Sheet::About): a control's name, state, data (a level, friends' names) and what it is for.
     struct CcAbout {
         SettingsIcon icon = SettingsIcon::Info;
         bool airplane = false;
         std::string name, state, data, what;
     };
+
     CcAbout cc_about(int item);
     int cc_about_height();
     void cc_draw_about(SDL_Renderer* r, SDL_Rect box);
@@ -3841,49 +4772,11 @@ class App {
     // press or touch that brings the shade down began.
     Uint32 cc_page_first_input = 0, cc_seen_activity = 0, cc_gesture_at = 0;
     uint64_t cc_late_draws = 0; // canvases drawn as the shade set off after all, for the cache report
-    // ---- Snake (snake_screen.hpp): the easter egg, five quick taps on the battery on Home's upper screen.
-    SnakeUi sn;
-    bool snake_available() const;
-    void snake_load();
-    void snake_save();
-    void open_snake();
-    void close_snake();
-    void snake_pause(); // a game starts, the lid closes, the handheld goes to sleep
-    void snake_sound(int kind);
-    void snake_start();
-    void snake_turn(snake::Dir d);
-    void snake_go(); // A or Start: start, pause, carry on, play again
-    void snake_set(int speed, bool walls, bool classic);
-    bool snake_tick(Uint32 now);
-    int snake_wait(Uint32 now) const;
-    void snake_demo(Uint32 now); // the ready screen's snake that plays by itself
-    void snake_hold();
-    void snake_resume();
-    float snake_progress(Uint32 now) const; // how far the last step has got on screen
-    int snake_card_ms() const;
-    void snake_burst(float x, float y, int count, Color c, float speed, float size, Uint32 now);
-    SDL_Texture* snake_texture(SDL_Renderer* r, int kind, uint32_t key);
-    void snake_disc(SDL_Renderer* r, float x, float y, float radius, Color c, int alpha);
-    void snake_fill(SDL_Renderer* r, int x, int y, int w, int h, Color c, int alpha);
-    void snake_lit(SDL_Renderer* r, int x, int y, int w, int h, int alpha);
-    void snake_apple(SDL_Renderer* r, float x, float y, float k);
-    void snake_critter(SDL_Renderer* r, float x, float y, bool left, float k, int alpha, Uint32 now);
-    void snake_body(SDL_Renderer* r, int y, float ox, float oy, Uint32 now);
-    void snake_body_lcd(SDL_Renderer* r, int y, int ox, int oy, Uint32 now);
-    void snake_dots(SDL_Renderer* r, const std::string& text, int x, int y, int dot, Color ink);
-    int snake_digits(SDL_Renderer* r, const std::string& text, int x, int y, int dot, Color ink, int alpha = 255);
-    void snake_board(SDL_Renderer* r, int y);
-    void snake_top(SDL_Renderer* r, int y);
-    void snake_bottom(SDL_Renderer* r, int y);
-    void snake_action(int code);
-    void snake_hat(int value);
+    // ---- Snake: five quick taps on the battery on Home's upper screen open the Snake app (apps/snake), once the
+    // launcher's own easter egg (library_zoom_screen.hpp).
+    int snake_taps = 0;
+    Uint32 snake_tap_at = 0;
     bool snake_secret_tap(int kind, int x, int y, Uint32 now);
-    bool snake_swipe(int& ax, int& ay, int x, int y);
-    void snake_top_touch(int kind, int x, int y);
-    int snake_button_at(int x, int y);
-    void snake_press(int x, int y);
-    void snake_drag(int x, int y);
-    void snake_release(int x, int y);
     // ---- Sound toy (voice_toy_screen.hpp): record a word, hear it as a chipmunk, robot or monster, draw to bend it.
     VoiceToyUi vt;
     bool sound_toy_available() const; // the setting is on, and this is the launcher itself (not a game's menu)
@@ -4055,16 +4948,20 @@ class App {
     static constexpr int chat_cells[pictochat::ui_icon_count] = {26, 26, 24, 24, 28, 22, 22,
                                                                  20, 22, 52, 52, 52, 52, 30};
     static constexpr int chat_stamp_cell = 56, chat_tail = 16;
+
     static Color chat_ink(int index) {
         uint32_t c = pictochat::inks[size_t(index) % pictochat::ink_count];
         return {uint8_t(c & 255), uint8_t((c >> 8) & 255), uint8_t((c >> 16) & 255)};
     }
+
     static Color chat_hue(float degrees) {
         uint32_t c = pictochat::hue_colour(degrees);
         return {uint8_t(c & 255), uint8_t((c >> 8) & 255), uint8_t((c >> 16) & 255)};
     }
+
     // The colour that dresses the pad: yours, or the launcher's accent while you have not chosen one.
     Color chat_tint() const { return chat.colour_auto ? theme.at("accent") : ds_colours[size_t(chat.colour)].rgb; }
+
     int chat_accent_index() const;
     fs::path chat_helper_script() const;
     void chat_save_profile();
@@ -4074,12 +4971,17 @@ class App {
     SDL_Texture* chat_upload(SDL_Renderer* r, const std::vector<uint32_t>& pixels, int w, int h, bool blend);
     SDL_Texture* chat_card(SDL_Renderer* r, const pictochat::Entry& entry);
     SDL_Texture* chat_pad_texture(SDL_Renderer* r);
+
     static int chat_cell(int id) { return id < pictochat::ui_icon_count ? chat_cells[id] : chat_stamp_cell; }
+
     static int chat_sheet_left(int id) {
         int x = 0;
-        for (int i = 0; i < id; i++) x += chat_cell(i);
+        for (int i = 0; i < id; i++) {
+            x += chat_cell(i);
+        }
         return x;
     }
+
     // The icons and stamps are drawn once from their outlines as white shapes that take any colour.
     SDL_Texture* chat_sheet(SDL_Renderer* r);
     // id 0-12: interface icons; stamps are drawn with id = ui_icon_count + stamp.
@@ -4119,7 +5021,9 @@ class App {
     void chat_bottom(SDL_Renderer* r, int y);
     // ---- the room: upper screen ----
     static constexpr float chat_log_scale = .9f; // message cards on the upper screen
+
     static int chat_entry_height(const pictochat::Entry& e) { return e.notice.empty() ? 124 : 34; }
+
     // What the upper screen depends on. While the pad is being drawn on, or the lobby's brackets breathe,
     // the upper screen is skipped as long as this has not changed (and at least every 15 s, for the clock).
     std::string chat_top_seen;
@@ -4152,6 +5056,7 @@ class App {
     void start_media_runner(Uint32 now);
     void launch_media();                // the Media tile: rgds-media on both panels, as a game is started
     bool media_launch = false;          // the launch running is RG DS Media's
+    bool launching_app = false;         // an app (system apps): it opens at once, without a game's launch show
     mutable int media_found = -1;       // the program is installed (-1: not looked yet)
     mutable int media_index_found = -1; // ...and new enough for `--index` (the shelves in the launcher)
     void media_home_top(SDL_Renderer* r, int y);
@@ -4179,25 +5084,39 @@ public:
           rounded(s, o.app.empty() ? fs::path("assets/fonts") : o.app / "assets/fonts"), media(s), shader_preview(s),
           system(o.preview, o.app, o.data), probe(o.probe) {
         launch_profile.mark("sdl-library-loaded");
-        if (o.themes.empty()) o.themes = o.app.empty() ? fs::path("themes/default") : o.app / "themes/default";
-        if (!o.boot_startup)
+        if (o.themes.empty()) {
+            o.themes = o.app.empty() ? fs::path("themes/default") : o.app / "themes/default";
+        }
+        if (!o.boot_startup) {
             shaders = load_shaders(o.app.empty() ? fs::path("assets/shaders/catalog.tsv")
                                                  : o.app / "assets/shaders/catalog.tsv");
+        }
         launch_profile.mark("shaders-loaded");
-        if (o.preferences.empty())
+        if (o.preferences.empty()) {
             o.preferences = o.data.empty() ? fs::path("build/dev/preferences.ini") : o.data / "preferences.ini";
-        if (o.data.empty()) o.data = o.preferences.parent_path();
+        }
+        if (o.data.empty()) {
+            o.data = o.preferences.parent_path();
+        }
         g_local_wireless = fs::exists(o.data / "dev/local-wireless");
         library_cache.reset(o.data);
-        if (o.system_preferences.empty()) o.system_preferences = o.preferences.parent_path() / "system.ini";
+        if (o.system_preferences.empty()) {
+            o.system_preferences = o.preferences.parent_path() / "system.ini";
+        }
         // Set after system.ini, which is the handheld's: the look and language below are the player's.
         o.player = player_root(o.data);
         look_follows_player = o.preferences == o.data / "preferences.ini";
-        if (look_follows_player) o.preferences = o.player / "preferences.ini";
+        if (look_follows_player) {
+            o.preferences = o.player / "preferences.ini";
+        }
         profiles.load(o.data);
-        if (o.boot_startup && profiles.honour_pin_reset()) status = "The owner's PIN was removed.";
+        if (o.boot_startup && profiles.honour_pin_reset()) {
+            status = "The owner's PIN was removed.";
+        }
         welcome_active = o.first_run && o.boot_startup && !o.usb_drive_screen && welcome_needed();
-        if (welcome_active) o.boot_warning = false; // setup says what that screen says, once
+        if (welcome_active) {
+            o.boot_warning = false; // setup says what that screen says, once
+        }
         if (!o.boot_startup && (!o.game_menu || o.preview)) {
             refresh_system();
             system_preferences.brightness = hardware.brightness_percent;
@@ -4205,11 +5124,16 @@ public:
         }
         launch_profile.mark("system-probed");
         if (!o.boot_startup && !o.preview && !probe && !o.game_menu && hardware.volume &&
-            !system.set("volume", hardware.volume_percent))
+            !system.set("volume", hardware.volume_percent)) {
             status = "Could not apply volume";
+        }
         launch_profile.mark("volume-applied");
-        if (!o.boot_warning) load_system_configuration();
-        if (o.boot_startup && !o.preview && !o.usb_drive_screen) SystemControls::read_battery(hardware);
+        if (!o.boot_warning) {
+            load_system_configuration();
+        }
+        if (o.boot_startup && !o.preview && !o.usb_drive_screen) {
+            SystemControls::read_battery(hardware);
+        }
         launch_profile.mark("system-configuration-loaded");
         preferences.dark = dark_theme_file(o.theme);
         read_look();
@@ -4217,9 +5141,15 @@ public:
         locale.load(asset_path("locales"), preferences.language);
         rounded.prefer(preferences.language);
         launch_profile.mark("locale-loaded");
-        if (!o.mode.empty()) preferences.dark = o.mode == "dark";
-        if (!o.font.empty()) preferences.pixel = o.font == "pixel";
-        if (!o.boot_startup || !preferences.pixel) check_fonts(o.boot_startup || o.game_menu);
+        if (!o.mode.empty()) {
+            preferences.dark = o.mode == "dark";
+        }
+        if (!o.font.empty()) {
+            preferences.pixel = o.font == "pixel";
+        }
+        if (!o.boot_startup || !preferences.pixel) {
+            check_fonts(o.boot_startup || o.game_menu);
+        }
         launch_profile.mark("fonts-checked");
         try {
             reload_themes();
@@ -4234,28 +5164,35 @@ public:
         } else {
             launch_profile.mark("themes-loaded");
             session_initialized = true;
-            if (!o.game_menu) apply_games_card(); // the second card's folders, as begin_library_scan adds them
+            if (!o.game_menu) {
+                apply_games_card(); // the second card's folders, as begin_library_scan adds them
+            }
             const auto games = o.game_menu ? std::vector<Game>{} : scan(o.roots);
             launch_profile.mark("library-scanned", int(games.size()));
             load_library(games);
         }
         launch_profile.mark("configuration-ready");
     }
+
     ~App() {
         stop_microphone();
         stop_launch();
-        if (o.boot_ready_fd >= 0) ::close(o.boot_ready_fd);
+        if (o.boot_ready_fd >= 0) {
+            ::close(o.boot_ready_fd);
+        }
         stop_library_scan();
         stop_worker();
         std::fill(password.begin(), password.end(), '\0');
         close();
     }
+
     void finish_managed_menu(int result) {
 #ifdef __linux__
         const char* driver = s.GetCurrentVideoDriver();
         if (!o.game_menu || o.preview || embedded_menu || !std::getenv("RGDS_SYSTEM_MANAGED") || !driver ||
-            std::string(driver) != "wayland")
+            std::string(driver) != "wayland") {
             return;
+        }
         // The vendor EGL driver waits a full second per window for buffers
         // during destruction. This is a terminating, session-owned helper:
         // finish durable work and reap children, then let process exit close
@@ -4276,6 +5213,7 @@ public:
         (void)result;
 #endif
     }
+
     int run();
 };
 
@@ -4303,6 +5241,7 @@ public:
 #include "launcher/return_gestures.hpp"
 #include "launcher/network_menu.hpp"
 #include "launcher/homebrew_screen.hpp"
+#include "launcher/store_screen.hpp"
 #include "launcher/gallery_slots.hpp"
 #include "launcher/album_screen.hpp"
 #include "launcher/files_screen.hpp"
@@ -4328,7 +5267,6 @@ public:
 #include "launcher/music_screen.hpp"
 #include "launcher/media_shelf.hpp"
 #include "launcher/voice_toy_screen.hpp"
-#include "launcher/snake_screen.hpp"
 #include "launcher/toast_screen.hpp"
 #include "launcher/control_center_screen.hpp"
 #include "launcher/beam_screen.hpp"
@@ -4367,7 +5305,9 @@ static int self_test() {
     m.move(1);
     ok = ok && m.selected == 0;
     int offered = 0;
-    for (int i = 0; i < core_count; i++) offered += core_offered(i);
+    for (int i = 0; i < core_count; i++) {
+        offered += core_offered(i);
+    }
     for (int i = 0; i < offered; i++) {
         m.next_core();
         ok = ok && core_offered(int(m.core));
@@ -4379,8 +5319,9 @@ static int self_test() {
     // An arcade folder lists the sets a core here runs, by their titles: not a board's BIOS, not an unknown zip. A
     // vertical set (Galaga) gets the two-screens mark: it stands over both panels.
     fs::create_directories(root / "arcade");
-    for (const char* set : {"galaga", "punchout", "neogeo", "notaset"})
+    for (const char* set : {"galaga", "punchout", "neogeo", "notaset"}) {
         std::ofstream(root / "arcade" / (std::string(set) + ".zip")).put('x');
+    }
     const auto arcade = scan_system({root / "arcade"}, "arcade");
     ok = ok && arcade.size() == 2 && arcade[0].title == "Galaga (Namco rev. B)" && arcade[1].title == "Punch-Out!!" &&
          arcade_catalog().at("galaga").vertical() && arcade_catalog().at("neogeo").bios();
@@ -4391,6 +5332,9 @@ static int self_test() {
              system_for_path(r / "segacd/Game.cue") == "md" && system_for_path(r / "pcecd/Game.chd") == "pce" &&
              system_for_path(r / "msx/Game.rom") == "msx" && system_for_path(r / "cpc/Game.dsk") == "cpc" &&
              system_for_path(r / "amstrad/Game.sna") == "cpc" && system_for_path(r / "Game.cdt") == "cpc" &&
+             system_for_path(r / "easyrpg/Game/RPG_RT.ldb") == "easyrpg" &&
+             system_for_path(r / "RPG Maker/Game.zip") == "easyrpg" &&
+             system_for_path(r / "Game.easyrpg") == "easyrpg" &&
              system_for_path(r / "intellivision/Game.rom") == "intellivision" &&
              system_for_path(r / "pce/Game.zip") == "pce" && system_for_path(r / "zx/Game.dsk") == "zx" &&
              system_for_path(r / "nds/Game.zip") == "nds" && system_for_path(r / "pico8/Cart.p8.png") == "pico8" &&
@@ -4423,8 +5367,9 @@ static int self_test() {
     {
         const fs::path c = root / "card";
         for (const char* folder : {"Roms/NDS", "Roms/SFC", "Roms/MDCD", "Roms/PICO", "Roms/PS", "Roms/A2600",
-                                   "Roms/3DS", "Roms/Unknown", "Roms/.Trash"})
+                                   "Roms/3DS", "Roms/Unknown", "Roms/.Trash"}) {
             fs::create_directories(c / folder);
+        }
         std::ofstream(c / "Roms/MDCD/Game.cue") << "FILE \"Game.bin\" BINARY\n";
         std::ofstream(c / "Roms/MDCD/Game.bin").put('x');
         std::ofstream(c / "Roms/PICO/Cart.p8.png").put('x');
@@ -4453,7 +5398,9 @@ static int self_test() {
                                     't', 'a', 8,   0,   0, 0, 0,    0, 0,   0,   0x77, 0x77, 0x77, 0x77};
         auto track = decode_ima_adpcm(wav);
         bool rising = track.samples.size() == 9 && track.rate == 32000;
-        for (size_t i = 1; rising && i < track.samples.size(); i++) rising = track.samples[i] > track.samples[i - 1];
+        for (size_t i = 1; rising && i < track.samples.size(); i++) {
+            rising = track.samples[i] > track.samples[i - 1];
+        }
         ok = ok && rising && decode_ima_adpcm({'R', 'I', 'F', 'F'}).empty();
     }
     fs::remove_all(root);
@@ -4461,17 +5408,20 @@ static int self_test() {
               << std::endl;
     return ok ? 0 : 1;
 }
+
 int main(int argc, char** argv) {
     launch_profile.start();
     // A headless run (the tests, screenshots) has no business making noise on the developer's speakers.
-    if (const char* video = std::getenv("SDL_VIDEODRIVER"); video && std::string(video) == "dummy")
+    if (const char* video = std::getenv("SDL_VIDEODRIVER"); video && std::string(video) == "dummy") {
         setenv("SDL_AUDIODRIVER", "dummy", 0);
+    }
     try {
         if (argc > 1 && std::string(argv[1]) == "--scan-library") {
             std::vector<fs::path> roots;
             for (int i = 2; i < argc; i++) {
-                if (std::string(argv[i]) != "--rom-dir" || ++i >= argc)
+                if (std::string(argv[i]) != "--rom-dir" || ++i >= argc) {
                     throw std::runtime_error("Invalid library scan arguments");
+                }
                 roots.emplace_back(argv[i]);
             }
             for (const auto& game : scan(roots)) {
@@ -4484,7 +5434,9 @@ int main(int argc, char** argv) {
             return std::cout ? 0 : 1;
         }
         if (argc > 1 && std::string(argv[1]) == "--restore-controls") {
-            if (argc != 8) throw std::runtime_error("Invalid return-control arguments");
+            if (argc != 8) {
+                throw std::runtime_error("Invalid return-control arguments");
+            }
             setenv("RGDS_SYSTEM_MANAGED", "1", 1);
             SystemControls controls(false, fs::path(argv[2]), fs::path(argv[3]));
             const std::array<const char*, 4> names = {"volume", "brightness", "power", "lid"};
@@ -4494,8 +5446,9 @@ int main(int argc, char** argv) {
                 size_t end = 0;
                 std::string raw = argv[4 + i];
                 int value = std::stoi(raw, &end);
-                if (end != raw.size() || (value != -1 && (value < minimum[i] || value > maximum[i])))
+                if (end != raw.size() || (value != -1 && (value < minimum[i] || value > maximum[i]))) {
                     throw std::runtime_error("Invalid return-control value");
+                }
                 if (value >= 0 && !controls.set(names[i], value)) {
                     failures |= 1 << i;
                     std::cerr << "Could not restore " << names[i] << std::endl;
@@ -4504,80 +5457,141 @@ int main(int argc, char** argv) {
             return failures;
         }
         Options o;
-        if (const char* top = std::getenv("RGDS_TOP_DISPLAY")) o.top = top;
-        if (const char* bottom = std::getenv("RGDS_BOTTOM_DISPLAY")) o.bottom = bottom;
-        if (const char* platform = std::getenv("RGDS_SESSION_PLATFORM"))
+        if (const char* top = std::getenv("RGDS_TOP_DISPLAY")) {
+            o.top = top;
+        }
+        if (const char* bottom = std::getenv("RGDS_BOTTOM_DISPLAY")) {
+            o.bottom = bottom;
+        }
+        if (const char* platform = std::getenv("RGDS_SESSION_PLATFORM")) {
             o.independent = std::string(platform) == "independent";
-        if (const char* profile = std::getenv("RGDS_INPUT_PROFILE"))
+        }
+        if (const char* profile = std::getenv("RGDS_INPUT_PROFILE")) {
             o.mainline = o.independent && std::string(profile) == "mainline-rg-ds";
-        if (const char* os = std::getenv("RGDS_OS")) o.rgds_os = o.independent && std::string(os) == "1";
-        if (const char* card = std::getenv("RGDS_GAMES_CARD_STATE")) o.games_card = card; // games_card.hpp
+        }
+        if (const char* os = std::getenv("RGDS_OS")) {
+            o.rgds_os = o.independent && std::string(os) == "1";
+        }
+        if (const char* card = std::getenv("RGDS_GAMES_CARD_STATE")) {
+            o.games_card = card; // games_card.hpp
+        }
         o.executable = fs::absolute(argv[0]);
         for (int i = 1; i < argc; i++) {
             std::string arg = argv[i];
             auto value = [&]() {
-                if (++i >= argc) throw std::runtime_error("Missing value for " + arg);
+                if (++i >= argc) {
+                    throw std::runtime_error("Missing value for " + arg);
+                }
                 return std::string(argv[i]);
             };
-            if (arg == "--self-test") return self_test();
-            if (arg == "--preview") o.preview = true;
-            else if (arg == "--probe") o.probe = true;
-            else if (arg == "--game-menu") o.game_menu = true;
-            else if (arg == "--port-menu") o.game_menu = o.port_menu = true; // beside a PortMaster port
-            else if (arg == "--game-switcher") {
+            if (arg == "--self-test") {
+                return self_test();
+            }
+            if (arg == "--preview") {
+                o.preview = true;
+            } else if (arg == "--probe") {
+                o.probe = true;
+            } else if (arg == "--game-menu") {
+                o.game_menu = true;
+            } else if (arg == "--port-menu") {
+                o.game_menu = o.port_menu = true; // beside a PortMaster port
+            } else if (arg == "--game-switcher") {
                 o.game_switcher = true;
                 o.game_menu = true;
-            } else if (arg == "--game-core") o.game_core = value();
-            else if (arg == "--game-rom") o.game_rom = value();
-            else if (arg == "--game-system") o.game_system = value();
-            else if (arg == "--allow-launch") o.allow_launch = true;
-            else if (arg == "--watch-assets") o.watch_assets = true;
-            else if (arg == "--settings") o.settings = true;
-            else if (arg == "--home") o.home = true;
-            else if (arg == "--library") o.library = true;
-            else if (arg == "--boot-warning") o.boot_warning = true;
-            else if (arg == "--usb-drive-screen") o.usb_drive_screen = o.boot_warning = true;
+            } else if (arg == "--game-core") {
+                o.game_core = value();
+            } else if (arg == "--game-rom") {
+                o.game_rom = value();
+            } else if (arg == "--game-system") {
+                o.game_system = value();
+            } else if (arg == "--allow-launch") {
+                o.allow_launch = true;
+            } else if (arg == "--watch-assets") {
+                o.watch_assets = true;
+            } else if (arg == "--settings") {
+                o.settings = true;
+            } else if (arg == "--home") {
+                o.home = true;
+            } else if (arg == "--library") {
+                o.library = true;
+            } else if (arg == "--boot-warning") {
+                o.boot_warning = true;
+            } else if (arg == "--usb-drive-screen") {
+                o.usb_drive_screen = o.boot_warning = true;
+            }
             // RG DS OS: the data partition could not be mounted (usr/libexec/rgds/session)
-            else if (arg == "--card-problem") o.card_problem = o.boot_warning = true;
-            else if (arg == "--boot-startup") o.boot_startup = true;
-            else if (arg == "--first-run") o.first_run = true;
-            else if (arg == "--boot-ready-fd") {
+            else if (arg == "--card-problem") {
+                o.card_problem = o.boot_warning = true;
+            } else if (arg == "--boot-startup") {
+                o.boot_startup = true;
+            } else if (arg == "--first-run") {
+                o.first_run = true;
+            } else if (arg == "--boot-ready-fd") {
                 auto raw = value();
                 size_t end = 0;
                 o.boot_ready_fd = std::stoi(raw, &end);
-                if (end != raw.size() || o.boot_ready_fd < 3)
+                if (end != raw.size() || o.boot_ready_fd < 3) {
                     throw std::runtime_error("Invalid boot notification descriptor");
-            } else if (arg == "--cache-report") o.cache_report = value();
-            else if (arg == "--touch-recording") o.touch_recording = value();
-            else if (arg == "--section") o.section = value();
-            else if (arg == "--mode") o.mode = value();
-            else if (arg == "--font") o.font = value();
-            else if (arg == "--preferences") o.preferences = value();
-            else if (arg == "--system-preferences") o.system_preferences = value();
-            else if (arg == "--themes") o.themes = value();
-            else if (arg == "--input-script") o.input_script = value();
-            else if (arg == "--frames") o.frames = std::stoi(value());
-            else if (arg == "--seconds") o.seconds = std::stoi(value());
-            else if (arg == "--theme") o.theme = value();
-            else if (arg == "--screenshot") o.screenshot = value();
-            else if (arg == "--rom-dir") o.roots.emplace_back(value());
-            else if (arg == "--music-dir") o.music_dirs.emplace_back(value());
-            else if (arg == "--games-card") o.games_card = value();
-            else if (arg == "--system-dir") {
+                }
+            } else if (arg == "--cache-report") {
+                o.cache_report = value();
+            } else if (arg == "--touch-recording") {
+                o.touch_recording = value();
+            } else if (arg == "--section") {
+                o.section = value();
+            } else if (arg == "--mode") {
+                o.mode = value();
+            } else if (arg == "--font") {
+                o.font = value();
+            } else if (arg == "--preferences") {
+                o.preferences = value();
+            } else if (arg == "--system-preferences") {
+                o.system_preferences = value();
+            } else if (arg == "--themes") {
+                o.themes = value();
+            } else if (arg == "--input-script") {
+                o.input_script = value();
+            } else if (arg == "--frames") {
+                o.frames = std::stoi(value());
+            } else if (arg == "--seconds") {
+                o.seconds = std::stoi(value());
+            } else if (arg == "--theme") {
+                o.theme = value();
+            } else if (arg == "--screenshot") {
+                o.screenshot = value();
+            } else if (arg == "--rom-dir") {
+                o.roots.emplace_back(value());
+            } else if (arg == "--music-dir") {
+                o.music_dirs.emplace_back(value());
+            } else if (arg == "--games-card") {
+                o.games_card = value();
+            } else if (arg == "--system-dir") {
                 const std::string entry = value();
                 const auto eq = entry.find('=');
                 if (eq == std::string::npos || system_info(entry.substr(0, eq)).id != entry.substr(0, eq) ||
-                    entry.substr(0, eq) == "nds")
+                    entry.substr(0, eq) == "nds") {
                     throw std::runtime_error("--system-dir needs gba=, gbc= or gb= and a folder");
-                o.system_roots.emplace_back(entry.substr(0, eq), entry.substr(eq + 1));
+                }
+                std::string shelf = entry.substr(0, eq);
+                fs::path folder = entry.substr(eq + 1);
+                // A session from before the Apps system passes the apps folder as ports=…/apps.
+                const auto named = folder.filename().empty() ? folder.parent_path().filename() : folder.filename();
+                if (shelf == "ports" && lower(named.string()) == "apps") {
+                    shelf = "apps";
+                }
+                o.system_roots.emplace_back(shelf, folder);
             } else if (arg == "--app") {
                 o.app = value();
                 arcade_catalog_file() = o.app / "assets/arcade/sets.tsv";
-            } else if (arg == "--data") o.data = value();
-            else if (arg == "--state") o.state = value();
-            else if (arg == "--top-display") o.top = value();
-            else if (arg == "--bottom-display") o.bottom = value();
-            else if (arg == "--help") {
+            } else if (arg == "--data") {
+                o.data = value();
+            } else if (arg == "--state") {
+                o.state = value();
+            } else if (arg == "--top-display") {
+                o.top = value();
+            } else if (arg == "--bottom-display") {
+                o.bottom = value();
+            } else if (arg == "--help") {
                 std::cout
                     << "RGDS: --preview | --probe [--seconds 90] | --allow-launch --app DIR --data DIR\n"
                     << "--rom-dir DIR (repeatable), --theme FILE, --frames N, --screenshot FILE.bmp\n"
@@ -4594,30 +5608,45 @@ int main(int argc, char** argv) {
                     << "--input-script FILE (desktop-only timed key/tap events)\n"
                     << "--top-display NAME/INDEX --bottom-display NAME/INDEX\n";
                 return 0;
-            } else throw std::runtime_error("Unknown option: " + arg);
+            } else {
+                throw std::runtime_error("Unknown option: " + arg);
+            }
         }
-        if (o.probe && !o.seconds) o.seconds = 90;
-        if (!o.mode.empty() && o.mode != "light" && o.mode != "dark")
+        if (o.probe && !o.seconds) {
+            o.seconds = 90;
+        }
+        if (!o.mode.empty() && o.mode != "light" && o.mode != "dark") {
             throw std::runtime_error("Mode must be light or dark");
-        if (!o.font.empty() && o.font != "rounded" && o.font != "pixel")
+        }
+        if (!o.font.empty() && o.font != "rounded" && o.font != "pixel") {
             throw std::runtime_error("Font must be rounded or pixel");
-        if (!o.preview && !o.input_script.empty())
+        }
+        if (!o.preview && !o.input_script.empty()) {
             throw std::runtime_error("Input scripts are only available in desktop preview");
-        if (!o.preview && !o.touch_recording.empty())
+        }
+        if (!o.preview && !o.touch_recording.empty()) {
             throw std::runtime_error("Touch recordings are only available in desktop preview");
-        if (o.boot_warning) o.boot_startup = true;
+        }
+        if (o.boot_warning) {
+            o.boot_startup = true;
+        }
         if (o.boot_ready_fd >= 0) {
             int kind = 0;
             socklen_t length = sizeof(kind);
             if (!o.boot_startup || getsockopt(o.boot_ready_fd, SOL_SOCKET, SO_TYPE, &kind, &length) != 0 ||
-                kind != SOCK_STREAM)
+                kind != SOCK_STREAM) {
                 throw std::runtime_error("Boot notification needs a managed startup socket");
-            if (fcntl(o.boot_ready_fd, F_SETFD, FD_CLOEXEC) < 0 || fcntl(o.boot_ready_fd, F_SETFL, O_NONBLOCK) < 0)
+            }
+            if (fcntl(o.boot_ready_fd, F_SETFD, FD_CLOEXEC) < 0 || fcntl(o.boot_ready_fd, F_SETFL, O_NONBLOCK) < 0) {
                 throw std::runtime_error("Cannot configure boot notification socket");
+            }
         }
-        if (o.boot_startup && (o.probe || o.game_menu || o.settings))
+        if (o.boot_startup && (o.probe || o.game_menu || o.settings)) {
             throw std::runtime_error("Boot startup is a home startup option");
-        if (o.seconds < 0 || o.frames < 0) throw std::runtime_error("Frames and seconds must be nonnegative");
+        }
+        if (o.seconds < 0 || o.frames < 0) {
+            throw std::runtime_error("Frames and seconds must be nonnegative");
+        }
         std::signal(SIGTERM, on_signal);
         std::signal(SIGINT, on_signal);
         crash::install((o.data.empty() ? fs::path("build/dev") : o.data) / "logs",

@@ -77,42 +77,66 @@ struct Road {
     long path_count = 0; // the path's points the road was painted from (0: painted by driving)
     bool has_start = false;
     int start_x = 0, start_y = 0, start_dx = 0, start_dy = 0, start_w = 0; // the start line: where, which way, how wide
+
     static uint32_t pack(int x, int y) { return (uint32_t(uint16_t(x)) << 16) | uint16_t(y); }
+
     static int unpack_x(uint32_t c) { return int16_t(c >> 16); }
+
     static int unpack_y(uint32_t c) { return int16_t(c & 0xFFFF); }
+
     bool add(int x, int y) {
-        if (!cells.insert(pack(x, y)).second) return false;
+        if (!cells.insert(pack(x, y)).second) {
+            return false;
+        }
         lo_x = std::min(lo_x, x), hi_x = std::max(hi_x, x), lo_y = std::min(lo_y, y), hi_y = std::max(hi_y, y);
         return true;
     }
 };
 
-int floor_div(long v, int d) { return int(v >= 0 ? v / d : -((-v + d - 1) / d)); }
+int floor_div(long v, int d) {
+    return int(v >= 0 ? v / d : -((-v + d - 1) / d));
+}
 
-uint32_t big32(const uint8_t* p) { return uint32_t(p[0]) << 24 | uint32_t(p[1]) << 16 | uint32_t(p[2]) << 8 | p[3]; }
+uint32_t big32(const uint8_t* p) {
+    return uint32_t(p[0]) << 24 | uint32_t(p[1]) << 16 | uint32_t(p[2]) << 8 | p[3];
+}
 
 // A MIO0 block: a bit per step (1: a byte as it is, 0: a copy from what is already out), the copies' and the bytes'
 // tables at the offsets its header gives. Empty when the block is not one or runs off its end.
 std::vector<uint8_t> unpack_mio0(const std::vector<uint8_t>& in) {
-    if (in.size() < 16 || std::memcmp(in.data(), "MIO0", 4) != 0) return {};
+    if (in.size() < 16 || std::memcmp(in.data(), "MIO0", 4) != 0) {
+        return {};
+    }
     const size_t size = big32(&in[4]);
     size_t copies = big32(&in[8]), bytes = big32(&in[12]), step = 0;
-    if (size > 0x800000) return {};
+    if (size > 0x800000) {
+        return {};
+    }
     std::vector<uint8_t> out;
     out.reserve(size);
     while (out.size() < size) {
         const size_t flag = 16 + step / 8;
-        if (flag >= in.size()) return {};
+        if (flag >= in.size()) {
+            return {};
+        }
         if ((in[flag] >> (7 - step % 8)) & 1) {
-            if (bytes >= in.size()) return {};
+            if (bytes >= in.size()) {
+                return {};
+            }
             out.push_back(in[bytes++]);
         } else {
-            if (copies + 1 >= in.size()) return {};
+            if (copies + 1 >= in.size()) {
+                return {};
+            }
             const int word = in[copies] << 8 | in[copies + 1];
             copies += 2;
             const size_t back = size_t(word & 0xFFF) + 1;
-            if (back > out.size()) return {};
-            for (int n = (word >> 12) + 3; n > 0; --n) out.push_back(out[out.size() - back]);
+            if (back > out.size()) {
+                return {};
+            }
+            for (int n = (word >> 12) + 3; n > 0; --n) {
+                out.push_back(out[out.size() - back]);
+            }
         }
         ++step;
     }
@@ -124,6 +148,7 @@ std::vector<uint8_t> unpack_mio0(const std::vector<uint8_t>& in) {
 struct Face {
     int w = 0, h = 0;
     std::vector<uint32_t> px;
+
     bool empty() const { return px.empty(); }
 };
 
@@ -131,11 +156,15 @@ struct Face {
 void stamp(Canvas& out, const Face& face, int left, int top) {
     for (int y = 0; y < face.h; ++y) {
         const int oy = top + y;
-        if (oy < 0 || oy >= out.h()) continue;
+        if (oy < 0 || oy >= out.h()) {
+            continue;
+        }
         for (int x = 0; x < face.w; ++x) {
             const int ox = left + x;
             const uint32_t c = face.px[size_t(y) * face.w + x];
-            if (c >> 24 && ox >= 0 && ox < out.w()) out.fill_rect(ox, oy, 1, 1, Rgb::from_px(c));
+            if (c >> 24 && ox >= 0 && ox < out.w()) {
+                out.fill_rect(ox, oy, 1, 1, Rgb::from_px(c));
+            }
         }
     }
 }
@@ -145,17 +174,22 @@ Face shrunk(const Face& big, int w, int h) {
     Face small;
     small.w = w, small.h = h;
     small.px.assign(size_t(w) * h, 0);
-    for (int y = 0; y < h; ++y)
+    for (int y = 0; y < h; ++y) {
         for (int x = 0; x < w; ++x) {
             uint32_t r = 0, g = 0, b = 0, solid = 0, all = 0;
-            for (int v = y * big.h / h; v < std::max(y * big.h / h + 1, (y + 1) * big.h / h); ++v)
+            for (int v = y * big.h / h; v < std::max(y * big.h / h + 1, (y + 1) * big.h / h); ++v) {
                 for (int u = x * big.w / w; u < std::max(x * big.w / w + 1, (x + 1) * big.w / w); ++u, ++all) {
                     const uint32_t c = big.px[size_t(v) * big.w + u];
-                    if (c >> 24) r += c & 0xFF, g += (c >> 8) & 0xFF, b += (c >> 16) & 0xFF, ++solid;
+                    if (c >> 24) {
+                        r += c & 0xFF, g += (c >> 8) & 0xFF, b += (c >> 16) & 0xFF, ++solid;
+                    }
                 }
-            if (solid * 2 >= all && solid)
+            }
+            if (solid * 2 >= all && solid) {
                 small.px[size_t(y) * w + x] = 0xFF000000u | (r / solid) | ((g / solid) << 8) | ((b / solid) << 16);
+            }
         }
+    }
     return small;
 }
 
@@ -167,8 +201,9 @@ public:
             !view_expr(spec, "course", course_, false, error) || !view_expr(spec, "path", path_, false, error) ||
             !view_expr(spec, "path_count", path_count_, false, error) ||
             !view_expr(spec, "path_left", path_left_, false, error) ||
-            !view_expr(spec, "path_right", path_right_, false, error))
+            !view_expr(spec, "path_right", path_right_, false, error)) {
             return false;
+        }
         for (const auto& [key, value] : spec.values) {
             if (key == "when") {
                 std::string why;
@@ -255,45 +290,72 @@ public:
     }
 
     void update(Core& live, uint64_t frame) override {
-        if (frame % 2) return;
+        if (frame % 2) {
+            return;
+        }
         playing_ = on_.empty() || on_.match(live);
-        if (!playing_) return;
+        if (!playing_) {
+            return;
+        }
         const long course = course_.eval(live);
         Road& road = courses_[course];
-        if (!path_.empty() && frame % 30 == 0) read_path(live, road); // twice a second: a new course's comes soon
-        if (racer_count_ && frame % 4 == 0) read_racers(live);
+        if (!path_.empty() && frame % 30 == 0) {
+            read_path(live, road); // twice a second: a new course's comes soon
+        }
+        if (racer_count_ && frame % 4 == 0) {
+            read_racers(live);
+        }
         long x = x_.eval(live) + off_x_, y = y_.eval(live) + off_y_;
         // Unwrapped: the step from the last sample is the short way round.
         auto near = [](long& v, long& off, long last, long period) {
-            if (period <= 0) return;
-            for (; v - last > period / 2; v -= period) off -= period;
-            for (; v - last < -period / 2; v += period) off += period;
+            if (period <= 0) {
+                return;
+            }
+            for (; v - last > period / 2; v -= period) {
+                off -= period;
+            }
+            for (; v - last < -period / 2; v += period) {
+                off += period;
+            }
         };
-        if (sampled_ && course == course_now_) near(x, off_x_, px_, wrap_x_), near(y, off_y_, py_, wrap_y_);
+        if (sampled_ && course == course_now_) {
+            near(x, off_x_, px_, wrap_x_), near(y, off_y_, py_, wrap_y_);
+        }
         if (!sampled_ || course != course_now_ || std::abs(x - px_) + std::abs(y - py_) > 256) {
             // A jump: the wrap of the course already drawn that is nearest.
             x -= off_x_, y -= off_y_;
             long best = LONG_MAX, bx = 0, by = 0;
-            for (int i = -2; i <= 2; ++i)
+            for (int i = -2; i <= 2; ++i) {
                 for (int j = -2; j <= 2; ++j) {
                     const long ox = wrap_x_ * i, oy = wrap_y_ * j;
                     long d = road.cells.empty() ? std::abs(ox) + std::abs(oy) : LONG_MAX; // no course yet: as it comes
-                    for (uint32_t c : road.cells)
+                    for (uint32_t c : road.cells) {
                         d = std::min(d, std::abs(Road::unpack_x(c) * long(cell_) + cell_ / 2 - (x + ox)) +
                                             std::abs(Road::unpack_y(c) * long(cell_) + cell_ / 2 - (y + oy)));
-                    if (d < best) best = d, bx = ox, by = oy;
+                    }
+                    if (d < best) {
+                        best = d, bx = ox, by = oy;
+                    }
                 }
+            }
             off_x_ = bx, off_y_ = by;
             x += bx, y += by;
             // A few strokes nowhere near the rest: where the race was before it started.
-            if (best > 256 && road.strokes < 8 && !road.cells.empty()) road = Road{}, ++serial_;
+            if (best > 256 && road.strokes < 8 && !road.cells.empty()) {
+                road = Road{}, ++serial_;
+            }
             pen_down_ = false;
         }
-        if ((x >> 2) != (px_ >> 2) || (y >> 2) != (py_ >> 2) || course != course_now_) ++moves_;
-        if (course != course_now_) heading_x_ = heading_y_ = 0, hx_ = x, hy_ = y;
+        if ((x >> 2) != (px_ >> 2) || (y >> 2) != (py_ >> 2) || course != course_now_) {
+            ++moves_;
+        }
+        if (course != course_now_) {
+            heading_x_ = heading_y_ = 0, hx_ = x, hy_ = y;
+        }
         // Which way the machine points: where it is going, over the last stretch.
-        if (std::abs(x - hx_) + std::abs(y - hy_) > 40)
+        if (std::abs(x - hx_) + std::abs(y - hy_) > 40) {
             heading_x_ = int(x - hx_), heading_y_ = int(y - hy_), hx_ = x, hy_ = y;
+        }
         course_now_ = course;
         px_ = x, py_ = y;
         sampled_ = true;
@@ -304,13 +366,16 @@ public:
         } else if (!pen_down_) {
             pen_down_ = true, sx_ = x, sy_ = y; // painted once it moves: a lone blob where a race restarted is none
         } else if (std::abs(x - sx_) + std::abs(y - sy_) >= cell_) {
-            if (stroke(road, sx_, sy_, x, y)) ++serial_;
+            if (stroke(road, sx_, sy_, x, y)) {
+                ++serial_;
+            }
             ++road.strokes;
             sx_ = x, sy_ = y;
         }
         // The picture of the road is redrawn twice a second while it grows, not with every square.
-        if (serial_ != layer_serial_ && (frame >= layer_frame_ + 30 || frame < layer_frame_ || road.strokes < 2))
+        if (serial_ != layer_serial_ && (frame >= layer_frame_ + 30 || frame < layer_frame_ || road.strokes < 2)) {
             layer_serial_ = serial_, layer_frame_ = frame;
+        }
     }
 
     bool shown() const override { return playing_; }
@@ -334,17 +399,24 @@ public:
             layer_key_ = want;
         }
         std::memcpy(out.data(), layer_.data(), size_t(out.pixel_w()) * size_t(out.pixel_h()) * sizeof(uint32_t));
-        if (!drawn) return;
+        if (!drawn) {
+            return;
+        }
         const bool places = standings(&found->second);
         const int map_right = places ? column_x(out) - kit::gap : out.w();
         // The rivals, last place first so the leaders stay on top; the player over them all, below.
         std::vector<const Racer*> order;
-        for (size_t i = 0; i < racers_.size(); ++i)
-            if (racers_[i].there) order.push_back(&racers_[i]);
+        for (size_t i = 0; i < racers_.size(); ++i) {
+            if (racers_[i].there) {
+                order.push_back(&racers_[i]);
+            }
+        }
         std::stable_sort(order.begin(), order.end(),
                          [](const Racer* a, const Racer* b) { return a->place > b->place; });
         for (const Racer* racer : order) {
-            if (racer == &racers_[0]) continue;
+            if (racer == &racers_[0]) {
+                continue;
+            }
             const Face* face = face_of(*racer, true);
             const int half = face ? face->w / 2 + 1 : 8;
             const int mx = std::clamp(int(ox_ + (racer->x - wx0_) * s_), half + 2, map_right - half - 2);
@@ -357,7 +429,9 @@ public:
                 disc(out, mx, my, 6, look.ink);
             }
         }
-        if (places) draw_standings(out, look, font, order);
+        if (places) {
+            draw_standings(out, look, font, order);
+        }
         const Face* you = racers_.empty() || !racers_[0].there ? nullptr : face_of(racers_[0], false);
         if (you) {
             // The player's own face, larger, on a ring in the accent with the nose toward where it is going.
@@ -401,7 +475,9 @@ public:
         const int32_t size = cell_;
         bytes.append(reinterpret_cast<const char*>(&size), 4);
         for (const auto& [course, road] : courses_) {
-            if (road.cells.empty()) continue;
+            if (road.cells.empty()) {
+                continue;
+            }
             const int32_t head[2] = {int32_t(course), int32_t(road.cells.size())};
             bytes.append(reinterpret_cast<const char*>(head), sizeof head);
             for (uint32_t c : road.cells) {
@@ -414,23 +490,33 @@ public:
     }
 
     void load(const std::string& bytes) override {
-        if (bytes.size() < 5 || bytes.compare(0, 4, "RGTR") != 0) return;
+        if (bytes.size() < 5 || bytes.compare(0, 4, "RGTR") != 0) {
+            return;
+        }
         const int version = bytes[4];
-        if (version != 2 && version != 3) return;
+        if (version != 2 && version != 3) {
+            return;
+        }
         size_t at = 5;
         int32_t size = cell_;
         if (version == 3) {
-            if (bytes.size() < 9) return;
+            if (bytes.size() < 9) {
+                return;
+            }
             std::memcpy(&size, bytes.data() + 5, 4);
             at = 9;
-            if (size < 1) return;
+            if (size < 1) {
+                return;
+            }
         }
         while (at + 8 <= bytes.size()) {
             int32_t head[2];
             std::memcpy(head, bytes.data() + at, sizeof head);
             at += 8;
             const size_t n = size_t(std::max(0, head[1]));
-            if (at + n * sizeof(Point) > bytes.size()) break;
+            if (at + n * sizeof(Point) > bytes.size()) {
+                break;
+            }
             std::vector<Point> points(n);
             std::memcpy(points.data(), bytes.data() + at, n * sizeof(Point));
             at += n * sizeof(Point);
@@ -438,10 +524,12 @@ public:
             if (version == 3) {
                 // Squares of this size: as they are; of another (a profile's width changed): their middles repainted.
                 for (const Point& p : points) {
-                    if (size == cell_) road.add(p.x, p.y);
-                    else
+                    if (size == cell_) {
+                        road.add(p.x, p.y);
+                    } else {
                         road.add(floor_div(p.x * long(size) + size / 2, cell_),
                                  floor_div(p.y * long(size) + size / 2, cell_));
+                    }
                 }
             } else {
                 // Points a few lengths apart, one lap after another: painted as strokes where they follow on.
@@ -468,7 +556,9 @@ private:
     // Where the table says everyone is. A float that is no place (the table not filled in yet) hides that racer.
     void read_racers(Core& live) {
         racers_.resize(size_t(racer_count_));
-        if (!faces_read_) read_faces(live);
+        if (!faces_read_) {
+            read_faces(live);
+        }
         for (int i = 0; i < racer_count_; ++i) {
             const uint32_t at = racer_base_ + racer_step_ * uint32_t(i);
             Racer& r = racers_[size_t(i)];
@@ -476,8 +566,9 @@ private:
             const uint32_t fx = peek_address(live, at + racer_x_, 4), fy = peek_address(live, at + racer_y_, 4);
             float x, y;
             std::memcpy(&x, &fx, 4), std::memcpy(&y, &fy, 4);
-            if (!std::isfinite(x) || !std::isfinite(y) || std::abs(x) > 0x40000 || std::abs(y) > 0x40000)
+            if (!std::isfinite(x) || !std::isfinite(y) || std::abs(x) > 0x40000 || std::abs(y) > 0x40000) {
                 r.there = false;
+            }
             r.x = x, r.y = y;
             r.place = std::clamp(int(int16_t(peek_address(live, at + racer_rank_, 2))) + 1, 1, racer_count_);
             r.lap = std::clamp(int(int16_t(peek_address(live, at + racer_lap_, 2))) + 1, 1, laps_ ? laps_ : 99);
@@ -488,13 +579,19 @@ private:
     // The faces, once: unpacked from the ROM and turned into pixels, the block then let go.
     void read_faces(Core& live) {
         faces_read_ = true;
-        if (face_places_.empty()) return;
+        if (face_places_.empty()) {
+            return;
+        }
         std::vector<uint8_t> packed;
-        if (!live.read_rom(faces_at_, 0x80000, packed)) return;
+        if (!live.read_rom(faces_at_, 0x80000, packed)) {
+            return;
+        }
         const std::vector<uint8_t> block = unpack_mio0(packed);
         for (const auto& [kind, where] : face_places_) {
             const size_t palette = where.first, texture = where.second, texels = size_t(face_w_) * face_h_;
-            if (palette + 512 > block.size() || texture + texels > block.size()) continue;
+            if (palette + 512 > block.size() || texture + texels > block.size()) {
+                continue;
+            }
             Face face;
             face.w = face_w_, face.h = face_h_;
             face.px.resize(texels);
@@ -518,6 +615,7 @@ private:
 
     // A race's course (it has a path) and a table of racers: places to show. An arena has neither laps nor places.
     bool standings(const Road* road) const { return road && road->path_count && racer_count_; }
+
     static int column_x(const Canvas& out) { return out.w() - kit::gap - column_w; }
 
     // The player's lap, then everyone by place, clear of the dock's corner.
@@ -527,24 +625,33 @@ private:
         int y = kit::gap;
         if (racers_[0].there) {
             std::string lap = look.tr("Lap") + " " + std::to_string(racers_[0].lap);
-            if (laps_) lap += "/" + std::to_string(laps_);
+            if (laps_) {
+                lap += "/" + std::to_string(laps_);
+            }
             card(out, look, {x, y, column_w, 40});
             font.draw(out, x + 14, font.centred(kit::body, y + 20), lap, kit::body, look.ink);
             y += 40 + kit::gap / 2;
         }
-        if (worst_first.empty()) return;
+        if (worst_first.empty()) {
+            return;
+        }
         const int room = out.h() - look.reserve_h - kit::gap - y;
         const int row = std::min(44, room / int(worst_first.size()));
         for (auto it = worst_first.rbegin(); it != worst_first.rend(); ++it) {
             const Racer& racer = **it;
             const bool you = &racer == &racers_[0];
             const Box line{x, y, column_w, row - 4};
-            if (you) out.rounded_rect(line.x, line.y, line.w, line.h, kit::radius, look.accent);
-            else card(out, look, line);
+            if (you) {
+                out.rounded_rect(line.x, line.y, line.w, line.h, kit::radius, look.accent);
+            } else {
+                card(out, look, line);
+            }
             font.draw(out, line.x + 14, font.centred(kit::body, line.y + line.h / 2), std::to_string(racer.place),
                       kit::body, you ? look.on_accent : look.ink);
             const Face* face = face_of(racer, line.h < face_h_ + 2);
-            if (face) stamp(out, *face, line.x + line.w - face->w - 8, line.y + (line.h - face->h) / 2);
+            if (face) {
+                stamp(out, *face, line.x + line.w - face->w - 8, line.y + (line.h - face->h) / 2);
+            }
             y += row;
         }
     }
@@ -554,10 +661,14 @@ private:
     // While a course loads, memory still holds the last one's path: taken only once the player is on it.
     void read_path(Core& live, Road& road) {
         const long count = path_count_.eval(live);
-        if (count < 8 || count > 8192 || count == road.path_count) return;
+        if (count < 8 || count > 8192 || count == road.path_count) {
+            return;
+        }
         const long at = path_.eval(live), left = path_left_.empty() ? -1 : path_left_.eval(live),
                    right = path_right_.empty() ? -1 : path_right_.eval(live);
-        if (at <= 0) return;
+        if (at <= 0) {
+            return;
+        }
         auto point = [&](long base, long i, long& x, long& y) {
             const uint32_t a = uint32_t(base + i * path_stride_);
             x = int16_t(peek_address(live, a + uint32_t(path_dx_), 2));
@@ -577,17 +688,25 @@ private:
                 point(left, i, lx, ly);
                 point(right, i, rx, ry);
                 width = std::hypot(double(lx - rx), double(ly - ry));
-                if (width > width_ * 8) width = 0; // an edge that isn't one
+                if (width > width_ * 8) {
+                    width = 0; // an edge that isn't one
+                }
             }
             // A step much longer than its neighbours is a jump in the path (a shortcut's other end): not painted.
-            if (std::abs(x - px) + std::abs(y - py) < 512)
+            if (std::abs(x - px) + std::abs(y - py) < 512) {
                 stroke(fresh, px, py, x, y, std::max<double>(width, cell_ * 2));
-            if (i == 0)
+            }
+            if (i == 0) {
                 fresh.has_start = true, fresh.start_x = int(x), fresh.start_y = int(y), fresh.start_w = int(width);
-            if (i == 1) fresh.start_dx = int(x - fresh.start_x), fresh.start_dy = int(y - fresh.start_y);
+            }
+            if (i == 1) {
+                fresh.start_dx = int(x - fresh.start_x), fresh.start_dy = int(y - fresh.start_y);
+            }
             px = x, py = y;
         }
-        if (fresh.cells.empty() || nearest > std::max<long>(width_ * 6, 256)) return;
+        if (fresh.cells.empty() || nearest > std::max<long>(width_ * 6, 256)) {
+            return;
+        }
         fresh.path_count = count;
         fresh.strokes = INT_MAX / 2;
         road = std::move(fresh);
@@ -606,17 +725,22 @@ private:
             const double fx = (x0 + (x1 - x0) * double(i) / steps) / cell_,
                          fy = (y0 + (y1 - y0) * double(i) / steps) / cell_;
             const int cx = int(std::floor(fx)), cy = int(std::floor(fy));
-            for (int dy = -reach; dy <= reach; ++dy)
+            for (int dy = -reach; dy <= reach; ++dy) {
                 for (int dx = -reach; dx <= reach; ++dx) {
                     const double ddx = cx + dx + .5 - fx, ddy = cy + dy + .5 - fy;
-                    if (ddx * ddx + ddy * ddy <= r * r) grew |= road.add(cx + dx, cy + dy);
+                    if (ddx * ddx + ddy * ddy <= r * r) {
+                        grew |= road.add(cx + dx, cy + dy);
+                    }
                 }
+            }
         }
         return grew;
     }
 
     static uint64_t colour_key(const Look& look) {
-        auto rgb = [](Rgb c) { return uint64_t(c.r) << 16 | uint64_t(c.g) << 8 | c.b; };
+        auto rgb = [](Rgb c) {
+            return uint64_t(c.r) << 16 | uint64_t(c.g) << 8 | c.b;
+        };
         return (rgb(look.background) * 31 + rgb(look.panel)) * 31 + rgb(look.ink) * 7 + rgb(look.muted) +
                (look.grid ? 0x9E3779B9ull : 0);
     }
@@ -627,7 +751,9 @@ private:
         const std::string name = n != names_.end() ? n->second
                                  : name_.empty()   ? ""
                                                    : name_ + " " + std::to_string(course_now_ + 1);
-        if (!name.empty()) chip(out, look, font, kit::margin, kit::margin + 14, name, true);
+        if (!name.empty()) {
+            chip(out, look, font, kit::margin, kit::margin + 14, name, true);
+        }
         if (!road) {
             // Under the name, so a long translation still fits the row.
             chip(out, look, font, kit::margin, kit::margin + 14 + (name.empty() ? 0 : 44),
@@ -653,23 +779,33 @@ private:
         std::vector<float> field(size_t(gw) * gh, 0.f), tmp(field.size(), 0.f);
         for (uint32_t c : road->cells) {
             const int cx = Road::unpack_x(c) - road->lo_x + pad, cy = Road::unpack_y(c) - road->lo_y + pad;
-            for (int dy = -grow; dy <= grow; ++dy)
-                for (int dx = -grow; dx <= grow; ++dx)
-                    if (dx * dx + dy * dy <= grow * grow + grow) field[size_t(cy + dy) * gw + size_t(cx + dx)] = 1.f;
+            for (int dy = -grow; dy <= grow; ++dy) {
+                for (int dx = -grow; dx <= grow; ++dx) {
+                    if (dx * dx + dy * dy <= grow * grow + grow) {
+                        field[size_t(cy + dy) * gw + size_t(cx + dx)] = 1.f;
+                    }
+                }
+            }
         }
         for (int pass = 0; pass < 2; ++pass) {
-            for (int y = 0; y < gh; ++y)
+            for (int y = 0; y < gh; ++y) {
                 for (int x = 0; x < gw; ++x) {
                     float sum = 0;
-                    for (int d = -1; d <= 1; ++d) sum += field[size_t(y) * gw + size_t(std::clamp(x + d, 0, gw - 1))];
+                    for (int d = -1; d <= 1; ++d) {
+                        sum += field[size_t(y) * gw + size_t(std::clamp(x + d, 0, gw - 1))];
+                    }
                     tmp[size_t(y) * gw + x] = sum / 3;
                 }
-            for (int y = 0; y < gh; ++y)
+            }
+            for (int y = 0; y < gh; ++y) {
                 for (int x = 0; x < gw; ++x) {
                     float sum = 0;
-                    for (int d = -1; d <= 1; ++d) sum += tmp[size_t(std::clamp(y + d, 0, gh - 1)) * gw + x];
+                    for (int d = -1; d <= 1; ++d) {
+                        sum += tmp[size_t(std::clamp(y + d, 0, gh - 1)) * gw + x];
+                    }
                     field[size_t(y) * gw + x] = sum / 3;
                 }
+            }
         }
         // A kerb in the accent, the road a grey between panel and ink, its middle a shade lighter.
         const Rgb edge = mix(look.accent, look.ink, look.dark ? 40 : 70),
@@ -696,24 +832,34 @@ private:
         // A soft shadow a few pixels under the road, as the launcher lifts its cards.
         const Rgb shade = look.shadow();
         const double drop = 3 / cell_px;
-        for (int y = y0; y < y1; ++y)
+        for (int y = y0; y < y1; ++y) {
             for (int x = x0; x < x1; ++x) {
                 const double u = (x + .5 - ox_) / cell_px + pad - .5, v = (y + .5 - oy_) / cell_px + pad - .5;
                 const double below = sample(u, v - drop);
-                if (below > 0.1) out.fill_rect(x, y, 1, 1, shade, int((look.dark ? 90 : 46) * smooth(0.1, 0.4, below)));
+                if (below > 0.1) {
+                    out.fill_rect(x, y, 1, 1, shade, int((look.dark ? 90 : 46) * smooth(0.1, 0.4, below)));
+                }
             }
-        for (int y = y0; y < y1; ++y)
+        }
+        for (int y = y0; y < y1; ++y) {
             for (int x = x0; x < x1; ++x) {
                 const double u = (x + .5 - ox_) / cell_px + pad - .5, v = (y + .5 - oy_) / cell_px + pad - .5;
                 const double f = sample(u, v);
-                if (f < 0.17 - feather) continue;
+                if (f < 0.17 - feather) {
+                    continue;
+                }
                 const int a_edge = int(255 * smooth(0.17 - feather, 0.17 + feather, f));
                 const int a_road = int(255 * smooth(0.40 - feather, 0.40 + feather, f));
                 const int a_lane = int(255 * smooth(0.93 - feather / 2, 0.93 + feather / 2, f));
                 out.fill_rect(x, y, 1, 1, edge, a_edge);
-                if (a_road) out.fill_rect(x, y, 1, 1, tarmac, a_road);
-                if (a_lane) out.fill_rect(x, y, 1, 1, lane, a_lane / 2);
+                if (a_road) {
+                    out.fill_rect(x, y, 1, 1, tarmac, a_road);
+                }
+                if (a_lane) {
+                    out.fill_rect(x, y, 1, 1, lane, a_lane / 2);
+                }
             }
+        }
         // The start line: a chequered bar across the road where the path begins.
         const double len = std::hypot(double(road->start_dx), double(road->start_dy));
         if (road->has_start && len > 0) {
@@ -723,15 +869,20 @@ private:
             const double road_px = std::max((road->start_w > 0 ? road->start_w : width_) * s_, min_px);
             const double half = road_px / 2 + 3, sq = std::max(3.0, std::round(road_px / 5));
             const Rgb light{246, 248, 250}, dark{24, 28, 36};
-            for (int y = int(cy - half - 4); y <= int(cy + half + 4); ++y)
+            for (int y = int(cy - half - 4); y <= int(cy + half + 4); ++y) {
                 for (int x = int(cx - half - 4); x <= int(cx + half + 4); ++x) {
-                    if (x < 0 || y < 0 || x >= out.w() || y >= out.h()) continue;
+                    if (x < 0 || y < 0 || x >= out.w() || y >= out.h()) {
+                        continue;
+                    }
                     const double dx = x + .5 - cx, dy = y + .5 - cy;
                     const double along = dx * ux + dy * uy, across = -dx * uy + dy * ux;
-                    if (std::abs(across) > half || along < -sq || along >= sq) continue;
+                    if (std::abs(across) > half || along < -sq || along >= sq) {
+                        continue;
+                    }
                     const bool odd = (int(std::floor(across / sq)) + (along >= 0)) & 1;
                     out.fill_rect(x, y, 1, 1, odd ? dark : light);
                 }
+            }
         }
     }
 
@@ -769,7 +920,9 @@ private:
 
 std::unique_ptr<View> make_trace(const ViewSpec& spec, std::string& error) {
     auto view = std::make_unique<Trace>();
-    if (!view->parse(spec, error)) return nullptr;
+    if (!view->parse(spec, error)) {
+        return nullptr;
+    }
     return view;
 }
 

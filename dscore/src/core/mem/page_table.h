@@ -26,22 +26,32 @@ namespace ds::mem {
 // bytes it wrote. The recompiler installs the hook; without one it's a null
 // check.
 extern void (*code_write_hook)(u8* host, u32 len);
+
 inline void code_written(u8* host, u32 len) {
-  if (code_write_hook) code_write_hook(host, len);
+  if (code_write_hook) {
+    code_write_hook(host, len);
+  }
 }
+
 // Silent-store elimination: a value identical to what's already there is not
 // reported (whether a block actually covers the bytes is the hook's business).
 struct CodeStoreStats {
   u64 silent = 0, changed = 0;
 };
+
 extern CodeStoreStats code_store_stats; // census builds only; reported by DS_JIT_CHURN
+
 inline void store_code(u8* host, const void* v, u32 len) {
   if (std::memcmp(host, v, len) == 0) {
-    if (prof::census) ++code_store_stats.silent;
+    if (prof::census) {
+      ++code_store_stats.silent;
+    }
     return;
   }
   std::memcpy(host, v, len);
-  if (prof::census) ++code_store_stats.changed;
+  if (prof::census) {
+    ++code_store_stats.changed;
+  }
   code_written(host, len);
 }
 
@@ -56,15 +66,22 @@ constexpr u32 PAGE_COUNT = 1u << (32 - PAGE_SHIFT); // 2 Mi entries = 16 MiB of 
 // `owned` false: bytes belong to a HostArena (fastmem.h), freed all at once.
 struct PageBufFree {
   bool owned = true;
+
   void operator()(u8* p) const {
-    if (owned) std::free(p);
+    if (owned) {
+      std::free(p);
+    }
   }
 };
+
 using PageBuf = std::unique_ptr<u8[], PageBufFree>;
+
 inline PageBuf alloc_page_buf(size_t bytes) {
   const size_t n = (bytes + PAGE_SIZE - 1) & ~size_t{PAGE_SIZE - 1};
   u8* p = static_cast<u8*>(std::aligned_alloc(PAGE_SIZE, n));
-  if (!p) throw std::bad_alloc();
+  if (!p) {
+    throw std::bad_alloc();
+  }
   std::memset(p, 0, n);
   return PageBuf(p);
 }
@@ -123,14 +140,20 @@ public:
     const Entry base = e << 2;
     return base ? reinterpret_cast<u8*>(base + addr) : nullptr;
   }
+
   inline u8* write_ptr(u32 addr, bool* is_code) const {
     if (prof::census && prof::enabled) { // DSPERATE_CENSUS
       const u32 r = addr >> 24;
-      if (r == 5) prof::add(prof::C_W_PALETTE, 1);
-      else if (r == 7) prof::add(prof::C_W_OAM, 1);
+      if (r == 5) {
+        prof::add(prof::C_W_PALETTE, 1);
+      } else if (r == 7) {
+        prof::add(prof::C_W_OAM, 1);
+      }
     }
     Entry e = table_[addr >> PAGE_SHIFT];
-    if (e & TAG_SPECIAL) return nullptr;
+    if (e & TAG_SPECIAL) {
+      return nullptr;
+    }
     *is_code = (e & TAG_CODE) != 0;
     const Entry base = e << 2;
     return base ? reinterpret_cast<u8*>(base + addr) : nullptr;
@@ -150,7 +173,9 @@ public:
   void attach_view(GuestView* v);
 
   Entry entry(u32 addr) const { return table_[addr >> PAGE_SHIFT]; }
+
   Entry* raw() { return table_; }
+
   const Entry* raw() const { return table_; }
 
 private:

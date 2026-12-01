@@ -265,6 +265,8 @@ impl Filters {
                 &self.blur,
                 (0.0, 0.0),
             )),
+            // RGDS_FLASH_SHADOW=off (measuring): drop shadows left out, the source passed through.
+            Filter::DropShadowFilter(_) if std::env::var("RGDS_FLASH_SHADOW").as_deref() == Ok("off") => None,
             Filter::DropShadowFilter(filter) => Some(DropShadowFilter::apply(
                 descriptors,
                 texture_pool,

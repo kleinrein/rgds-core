@@ -19,13 +19,16 @@ static int failures = 0;
 static std::mt19937 rng(12345);
 
 template <typename T> static void fill(T* p, u32 n, u32 mask) {
-  for (u32 i = 0; i < n; ++i) p[i] = static_cast<T>(rng() & mask);
+  for (u32 i = 0; i < n; ++i) {
+    p[i] = static_cast<T>(rng() & mask);
+  }
 }
 
 struct Planes {
   alignas(16) Pixel px[256], top[256], second[256], out[256], col[256];
   alignas(16) u8 op[256], win[256], top_id[256], top_kind[256], top_alpha[256], second_id[256], attr[256], alpha[256];
   alignas(16) u32 line3d[256], dst[256];
+
   void randomise() {
     fill(px, 256, 0x1F3F3F3F);
     fill(top, 256, 0xFF3F3F3F);
@@ -43,11 +46,15 @@ struct Planes {
     fill(dst, 256, 0x3F3F3F);
     // OBJ alphas are EVA values (bitmap alpha + 1, at most 16); 3D alphas live in the top record.
     for (u32 i = 0; i < 256; ++i) {
-      if (rng() & 1) line3d[i] &= 0x00FFFFFF;
+      if (rng() & 1) {
+        line3d[i] &= 0x00FFFFFF;
+      }
       top_alpha[i] %= 17;
     }
     for (u32 i = 0; i < 256; ++i) {
-      if (!(rng() & 3)) top_kind[i] = K_NORMAL;
+      if (!(rng() & 3)) {
+        top_kind[i] = K_NORMAL;
+      }
     }
     // ids are one-hot on real lines.
     for (u32 i = 0; i < 256; ++i) {
@@ -114,7 +121,9 @@ static void test_resolve16() {
   static Pixel tabs[8][32768];
   const Pixel* tables[8];
   for (u32 t = 0; t < 8; ++t) {
-    for (u32 i = 0; i < 32768; ++i) tabs[t][i] = rng() & 0x3F3F3F;
+    for (u32 i = 0; i < 32768; ++i) {
+      tabs[t][i] = rng() & 0x3F3F3F;
+    }
     tables[t] = t == 6 ? kern::direct_table() : tabs[t];
   }
   alignas(16) u16 top[256];
@@ -134,11 +143,15 @@ static void test_resolve16() {
 
 static void test_resolve16_one() {
   static Pixel tab[32768];
-  for (u32 i = 0; i < 32768; ++i) tab[i] = rng() & 0x3F3F3F;
+  for (u32 i = 0; i < 32768; ++i) {
+    tab[i] = rng() & 0x3F3F3F;
+  }
   alignas(16) u16 v[256];
   alignas(16) Pixel oa[256], ob[256];
   for (u32 it = 0; it < 200; ++it) {
-    for (u32 i = 0; i < 256; ++i) v[i] = static_cast<u16>(rng());
+    for (u32 i = 0; i < 256; ++i) {
+      v[i] = static_cast<u16>(rng());
+    }
     kern::ref::resolve16_one(v, tab, oa);
     N::resolve16_one(v, tab, ob);
     CHECK_SAME("resolve16_one", oa, ob, sizeof oa);
@@ -152,7 +165,9 @@ static void test_resolve16_full() {
   static Pixel tabs[9][32768];
   const Pixel* tables[9];
   for (u32 t = 0; t < 9; ++t) {
-    for (u32 i = 0; i < 32768; ++i) tabs[t][i] = rng() & 0x3F3F3F;
+    for (u32 i = 0; i < 32768; ++i) {
+      tabs[t][i] = rng() & 0x3F3F3F;
+    }
     tables[t] = t == 6 ? kern::direct_table() : tabs[t];
   }
   alignas(16) u16 top[256], second[256];
@@ -186,7 +201,9 @@ static void test_resolve16_top() {
   static Pixel tabs[9][32768];
   const Pixel* tables[9];
   for (u32 t = 0; t < 9; ++t) {
-    for (u32 i = 0; i < 32768; ++i) tabs[t][i] = rng() & 0x3F3F3F;
+    for (u32 i = 0; i < 32768; ++i) {
+      tabs[t][i] = rng() & 0x3F3F3F;
+    }
     tables[t] = t == 6 ? kern::direct_table() : tabs[t];
   }
   alignas(16) u16 top[256];
@@ -252,10 +269,17 @@ static void test_rows16() {
     CHECK_SAME("text_row_256", va, vb, n * 16);
     alignas(16) u16 tiles[33];
     u8 ca[33], cb[33];
-    for (auto& x : tiles) x = static_cast<u16>(rng());
-    if (it % 3 == 0)
-      for (auto& x : tiles) x = tiles[0];
-    if (it % 7 == 0) tiles[32] ^= 0x400;
+    for (auto& x : tiles) {
+      x = static_cast<u16>(rng());
+    }
+    if (it % 3 == 0) {
+      for (auto& x : tiles) {
+        x = tiles[0];
+      }
+    }
+    if (it % 7 == 0) {
+      tiles[32] ^= 0x400;
+    }
     const bool ua = kern::ref::text_ctl(tiles, ca), ub = N::text_ctl(tiles, cb);
     if (ua != ub) {
       std::fprintf(stderr, "FAIL text_ctl uniform %d vs %d\n", ua, ub);
@@ -266,7 +290,9 @@ static void test_rows16() {
   alignas(16) u32 line[256];
   alignas(16) u16 la[256], lb[256];
   for (u32 it = 0; it < 100; ++it) {
-    for (auto& x : line) x = rng() & (rng() & 1 ? 0x1FFFFFFF : 0x00FFFFFF);
+    for (auto& x : line) {
+      x = rng() & (rng() & 1 ? 0x1FFFFFFF : 0x00FFFFFF);
+    }
     kern::ref::layer16_3d(line, la);
     N::layer16_3d(line, lb);
     CHECK_SAME("layer16_3d", la, lb, sizeof la);
@@ -280,7 +306,9 @@ static void test_obj_row16() {
   alignas(16) u8 aa[80], ab[80], la[80], lb[80];
   for (u32 it = 0; it < 300; ++it) {
     fill(idx, 80, 0xFF);
-    for (auto& c : col) c = static_cast<u16>(rng());
+    for (auto& c : col) {
+      c = static_cast<u16>(rng());
+    }
     for (u32 i = 0; i < 80; ++i) {
       pa[i] = pb[i] = static_cast<u16>(rng());
       aa[i] = ab[i] = static_cast<u8>(rng());
@@ -349,11 +377,19 @@ static void test_bmp_rows() {
   for (u32 it = 0; it < 300; ++it) {
     fill(idx, 512, 0xFF);
     fill(col, 512, 0xFFFF);
-    if (it % 4 == 0)
-      for (u32 i = 0; i < 512; ++i) idx[i] &= (rng() & 1) ? 0 : 0xFF; // sparse
-    if (it % 4 == 1) std::memset(idx, 0, sizeof idx);                 // empty
-    if (it % 4 == 2)
-      for (u32 i = 0; i < 512; ++i) col[i] &= 0x7FFF; // all transparent
+    if (it % 4 == 0) {
+      for (u32 i = 0; i < 512; ++i) {
+        idx[i] &= (rng() & 1) ? 0 : 0xFF; // sparse
+      }
+    }
+    if (it % 4 == 1) {
+      std::memset(idx, 0, sizeof idx); // empty
+    }
+    if (it % 4 == 2) {
+      for (u32 i = 0; i < 512; ++i) {
+        col[i] &= 0x7FFF; // all transparent
+      }
+    }
     fill(va, 528, 0xFFFF);
     std::memcpy(vb, va, sizeof va);
     const u32 n = rng() % 257, off = rng() % 16, src = rng() % 256;
@@ -402,10 +438,15 @@ static void test_capture() {
     // Records as the engines emit them (6-bit channels, alpha 0/0xFF or the
     // 3D line's 5-bit alpha), and every third round fully random bytes.
     for (auto& v : srca) {
-      if (it % 3 == 2) v = rng();
-      else v = (rng() & 0x3F3F3F) | ((it % 3 ? (rng() % 32) : (rng() & 1 ? 0xFFu : 0u)) << 24);
+      if (it % 3 == 2) {
+        v = rng();
+      } else {
+        v = (rng() & 0x3F3F3F) | ((it % 3 ? (rng() % 32) : (rng() & 1 ? 0xFFu : 0u)) << 24);
+      }
     }
-    for (auto& v : srcb) v = static_cast<u16>(rng());
+    for (auto& v : srcb) {
+      v = static_cast<u16>(rng());
+    }
     const u32 n = rng() & 1 ? 256 : 128;
     kern::ref::capture_a15(srca, n, da);
     N::capture_a15(srca, n, db);
@@ -426,21 +467,26 @@ static void test_scale_row() {
   for (u32 w : widths) {
     const u32 it = w; // CHECK_SAME reports it as the iteration
     std::vector<u16> xrun(257);
-    for (u32 i = 0; i <= 256; ++i) xrun[i] = static_cast<u16>((i * w + 255) / 256);
+    for (u32 i = 0; i <= 256; ++i) {
+      xrun[i] = static_cast<u16>((i * w + 255) / 256);
+    }
     std::vector<u32> da(w, 0xDEADBEEF), db(w, 0xDEADBEEF);
-    for (u32& v : src) v = rng();
+    for (u32& v : src) {
+      v = rng();
+    }
     kern::ref::scale_row(src, xrun.data(), da.data());
     N::scale_row(src, xrun.data(), db.data());
     CHECK_SAME("scale_row", da.data(), db.data(), w * sizeof(u32));
     // Every destination pixel written, and written with the source pixel the
     // frontend's dst_x -> src_x map picks -- the two must agree or the
     // scanline path lands pixels somewhere draw() would not.
-    for (u32 x = 0; x < w; ++x)
+    for (u32 x = 0; x < w; ++x) {
       if (da[x] != src[x * 256 / w]) {
         std::printf("scale_row w=%u x=%u map mismatch\n", w, x);
         ++failures;
         break;
       }
+    }
   }
 }
 
@@ -449,16 +495,20 @@ static void test_scale_row() {
 static void test_scale_row_grid() {
   static const u32 widths[] = {1, 100, 255, 256, 257, 320, 512, 640, 720, 721, 1280, 1440};
   alignas(16) u32 src[256];
-  for (u32 w : widths)
-    for (u32 f : {0u, 128u, 255u})
-      for (bool seam : {false, true})
-        for (u32 mr : {2u, (w + 255) / 256})
+  for (u32 w : widths) {
+    for (u32 f : {0u, 128u, 255u}) {
+      for (bool seam : {false, true}) {
+        for (u32 mr : {2u, (w + 255) / 256}) {
           for (u32 pitch : {1u, 2u}) {
             const u32 it = w * 8 + f / 64 * 2 + seam;
             std::vector<u16> xrun(257);
-            for (u32 i = 0; i <= 256; ++i) xrun[i] = static_cast<u16>((i * w + 255) / 256);
+            for (u32 i = 0; i <= 256; ++i) {
+              xrun[i] = static_cast<u16>((i * w + 255) / 256);
+            }
             std::vector<u32> da(w, 0xDEADBEEF), db(w, 0xDEADBEEF), plain(w);
-            for (u32& v : src) v = rng();
+            for (u32& v : src) {
+              v = rng();
+            }
             kern::ref::scale_row_grid(src, xrun.data(), f, mr, pitch, seam, da.data());
             N::scale_row_grid(src, xrun.data(), f, mr, pitch, seam, db.data());
             CHECK_SAME("scale_row_grid", da.data(), db.data(), w * sizeof(u32));
@@ -477,6 +527,10 @@ static void test_scale_row_grid() {
             }
             (void)it;
           }
+        }
+      }
+    }
+  }
 }
 
 // scale_row_straddle / blend_line_w against the reference, and blend_line_w
@@ -488,29 +542,38 @@ static void test_scale_row_straddle() {
   for (u32 wd : widths) {
     const u32 it = wd;
     std::vector<u16> xrun(257);
-    for (u32 i = 0; i <= 256; ++i) xrun[i] = static_cast<u16>((i * wd + 255) / 256);
+    for (u32 i = 0; i <= 256; ++i) {
+      xrun[i] = static_cast<u16>((i * wd + 255) / 256);
+    }
     for (u32 s = 0; s < 256; ++s) {
       const u32 b = (s + 1) * wd, f = b % 256;
       w[s] = (s + 1 < 256 && f && xrun[s + 1] > xrun[s]) ? static_cast<u8>(f * 256 / 256) : 0;
     }
     std::vector<u32> da(wd, 0xDEADBEEF), db(wd, 0xDEADBEEF);
-    for (u32& v : src) v = rng();
-    for (u32& v : seam) v = rng();
+    for (u32& v : src) {
+      v = rng();
+    }
+    for (u32& v : seam) {
+      v = rng();
+    }
     kern::ref::scale_row_straddle(src, seam, w, xrun.data(), da.data());
     N::scale_row_straddle(src, seam, w, xrun.data(), db.data());
     CHECK_SAME("scale_row_straddle", da.data(), db.data(), wd * sizeof(u32));
-    for (u32 s = 0; s < 256; ++s)
+    for (u32 s = 0; s < 256; ++s) {
       if (w[s] && xrun[s + 1] > xrun[s] && da[xrun[s + 1] - 1] != seam[s]) {
         std::printf("straddle w=%u s=%u\n", wd, s);
         ++failures;
         break;
       }
+    }
     alignas(16) u32 ba[256], bb[256];
-    for (u8& v : w) v = static_cast<u8>(rng());
+    for (u8& v : w) {
+      v = static_cast<u8>(rng());
+    }
     kern::ref::blend_line_w(src, seam, w, ba);
     N::blend_line_w(src, seam, w, bb);
     CHECK_SAME("blend_line_w", ba, bb, sizeof ba);
-    for (u32 i = 0; i < 256; ++i)
+    for (u32 i = 0; i < 256; ++i) {
       for (u32 sh : {0u, 8u, 16u, 24u}) {
         const u32 xa = (src[i] >> sh) & 255, ya = (seam[i] >> sh) & 255, f = w[i];
         if (((ba[i] >> sh) & 255) != ((xa * (256 - f) + ya * f + 128) >> 8)) {
@@ -520,6 +583,7 @@ static void test_scale_row_straddle() {
           break;
         }
       }
+    }
   }
 }
 
@@ -542,12 +606,14 @@ static void test_lerp() {
       sx[x] = static_cast<u16>(s);
       wx[x] = static_cast<u8>(f);
     }
-    for (u32& v : src) v = rng();
+    for (u32& v : src) {
+      v = rng();
+    }
     std::vector<u32> da(wd, 0xDEADBEEF), db(wd, 0xDEADBEEF);
     kern::ref::lerp_row_gather(src, sx.data(), wx.data(), wd, da.data());
     N::lerp_row_gather(src, sx.data(), wx.data(), wd, db.data());
     CHECK_SAME("lerp_row_gather", da.data(), db.data(), wd * sizeof(u32));
-    for (u32 x = 0; x < wd; ++x)
+    for (u32 x = 0; x < wd; ++x) {
       for (u32 sh : {0u, 8u, 16u, 24u}) {
         const u32 xa = (src[sx[x]] >> sh) & 255, ya = (src[sx[x] + 1] >> sh) & 255, f = wx[x];
         if (((da[x] >> sh) & 255) != ((xa * (256 - f) + ya * f + 128) >> 8)) {
@@ -557,13 +623,16 @@ static void test_lerp() {
           break;
         }
       }
-    for (u32 i = 0; i < wd; ++i) b[i] = rng();
+    }
+    for (u32 i = 0; i < wd; ++i) {
+      b[i] = rng();
+    }
     const u32 wy = rng() & 255;
     std::vector<u32> ra(wd, 0), rb(wd, 0);
     kern::ref::lerp_rows(da.data(), b, wy, wd, ra.data());
     N::lerp_rows(da.data(), b, wy, wd, rb.data());
     CHECK_SAME("lerp_rows", ra.data(), rb.data(), wd * sizeof(u32));
-    for (u32 i = 0; i < wd; ++i)
+    for (u32 i = 0; i < wd; ++i) {
       for (u32 sh : {0u, 8u, 16u, 24u}) {
         const u32 xa = (da[i] >> sh) & 255, ya = (b[i] >> sh) & 255;
         if (((ra[i] >> sh) & 255) != ((xa * (256 - wy) + ya * wy + 128) >> 8)) {
@@ -573,6 +642,7 @@ static void test_lerp() {
           break;
         }
       }
+    }
     (void)it;
   }
 }
@@ -597,18 +667,20 @@ static void test_scale_rows_cover() {
       }
       // And the row each destination row would be sampled from must be the
       // one draw() picks for it.
-      for (u32 y = y0; y < y1 && y < h; ++y)
+      for (u32 y = y0; y < y1 && y < h; ++y) {
         if (y * 192 / h != line) {
           std::printf("emit_scaled h=%u row=%u maps to %u not %u\n", h, y, y * 192 / h, line);
           ++failures;
         }
+      }
     }
-    for (u32 y = 0; y < h; ++y)
+    for (u32 y = 0; y < h; ++y) {
       if (hits[y] != 1) {
         std::printf("emit_scaled h=%u row %u written %u times\n", h, y, hits[y]);
         ++failures;
         break;
       }
+    }
   }
 }
 
@@ -622,8 +694,12 @@ static void test_span() {
     const s32 xv0 = static_cast<s32>(rng() % static_cast<u32>(xdiff));
     const u32 n = 1 + rng() % static_cast<u32>(xdiff - xv0);
     s32 w0 = static_cast<s32>(rng() & 0xFFFF), w1 = static_cast<s32>(rng() & 0xFFFF);
-    if (!(rng() & 3)) w1 = w0; // equal W
-    if (!(rng() & 7)) w0 = 0;  // degenerate
+    if (!(rng() & 3)) {
+      w1 = w0; // equal W
+    }
+    if (!(rng() & 7)) {
+      w0 = 0; // degenerate
+    }
     if (!(rng() & 15)) {
       w0 = static_cast<s32>(rng());
       w1 = static_cast<s32>(rng());
@@ -645,13 +721,17 @@ static void test_span() {
       y0 = static_cast<s32>(rng() & 0xFFFFFF);
       y1 = static_cast<s32>(rng() & 0xFFFFFF);
     } // depth
-    if (!(rng() & 7)) y1 = y0;
+    if (!(rng() & 7)) {
+      y1 = y0;
+    }
     // Colour and texture-coordinate magnitudes, as the renderer's endpoints are.
     s32 ys5bound0[5], ys5bound1[5];
     for (int k = 0; k < 5; ++k) {
       ys5bound0[k] = k < 3 ? static_cast<s32>(rng() & 0x1FF) : static_cast<s16>(rng());
       ys5bound1[k] = k < 3 ? static_cast<s32>(rng() & 0x1FF) : static_cast<s16>(rng());
-      if (!(rng() & 5)) ys5bound1[k] = ys5bound0[k];
+      if (!(rng() & 5)) {
+        ys5bound1[k] = ys5bound0[k];
+      }
     }
     kern::ref::span_attr_persp(y0, y1, fa, n, oa, ~0u);
     N::span_attr_persp(y0, y1, fa, n, ob, ~0u);
@@ -665,7 +745,9 @@ static void test_span() {
       for (int k = 0; k < 5; ++k) {
         ys0[k] = static_cast<s32>(rng() & 0xFFFFFF);
         ys1[k] = static_cast<s32>(rng() & 0xFFFFFF);
-        if (!(rng() & 5)) ys1[k] = ys0[k];
+        if (!(rng() & 5)) {
+          ys1[k] = ys0[k];
+        }
         if (!(rng() & 3)) {
           const s32 t = ys0[k];
           ys0[k] = ys1[k];
@@ -676,7 +758,9 @@ static void test_span() {
       }
       kern::ref::span_attrs5(ys0, ys1, fa, n, pa, ~0u);
       N::span_attrs5(ys0, ys1, fa, n, pb, ~0u);
-      for (int k = 0; k < 5; ++k) CHECK_SAME("span_attrs5", a5[k], b5[k], n * 4);
+      for (int k = 0; k < 5; ++k) {
+        CHECK_SAME("span_attrs5", a5[k], b5[k], n * 4);
+      }
       // The narrowing twin: colour to 6 bits, texture coordinates to s16.
       alignas(16) static u8 ra8[264], ga8[264], ba8[264], rb8[264], gb8[264], bb8[264];
       alignas(16) static s16 sa16[264], ta16[264], sb16[264], tb16[264];
@@ -702,12 +786,13 @@ static void test_span() {
       // gives for xv < xdiff is at most 256, and the kernels may take 256 as the bound instead of scanning.
       const u32 wm = std::max(static_cast<u32>(w0), static_cast<u32>(w1));
       if (static_cast<u64>(static_cast<u32>(xdiff)) * wm < (u64{1} << 24)) {
-        for (u32 i = 0; i < n; ++i)
+        for (u32 i = 0; i < n; ++i) {
           if (fa[i] > 256) {
             std::fprintf(stderr, "FAIL %s: fac_bound promise broken, fac %u (iteration %u)\n", __func__, fa[i], it);
             ++failures;
             break;
           }
+        }
         alignas(16) static u8 r1[264], g1[264], b1[264], r2[264], g2[264], b2[264];
         alignas(16) static s16 s1[264], t1[264], s2[264], t2[264];
         kern::ref::span_attrs5n(ys5bound0, ys5bound1, fa, n, r1, g1, b1, s1, t1, ~0u);
@@ -742,7 +827,9 @@ static void test_span() {
         // Colour magnitudes for r/g/b, texture-coordinate ones for s/t.
         ls0[k] = k < 3 ? static_cast<s32>(rng() & 0x1FF) : static_cast<s16>(rng());
         ls1[k] = k < 3 ? static_cast<s32>(rng() & 0x1FF) : static_cast<s16>(rng());
-        if (!(rng() & 5)) ls1[k] = ls0[k];
+        if (!(rng() & 5)) {
+          ls1[k] = ls0[k];
+        }
       }
       if (!(rng() & 3)) {
         ls1[0] = ls0[0];
@@ -756,7 +843,9 @@ static void test_span() {
       CHECK_SAME("span_attrs5n_lin b", lba, lbb, n);
       CHECK_SAME("span_attrs5n_lin s", lsa, lsb, n * 2);
       CHECK_SAME("span_attrs5n_lin t", lta, ltb, n * 2);
-      for (int k = 0; k < 5; ++k) kern::ref::span_attr_linear(ls0[k], ls1[k], xv0, n, xdiff, lin[k]);
+      for (int k = 0; k < 5; ++k) {
+        kern::ref::span_attr_linear(ls0[k], ls1[k], xv0, n, xdiff, lin[k]);
+      }
       for (u32 i = 0; i < n; ++i) {
         lrc[i] = static_cast<u8>((static_cast<u32>(lin[0][i]) >> 3) & 0xFF);
         lgc[i] = static_cast<u8>((static_cast<u32>(lin[1][i]) >> 3) & 0xFF);
@@ -798,9 +887,12 @@ static void test_depth_candidates() {
       dz[i] = rng() & 0xFFFFFF;
       if (i < 260) {
         z[i] = static_cast<s32>(dz[i]) + static_cast<s32>(rng() % 0x801) - 0x400;
-        if (!(rng() & 3)) z[i] = static_cast<s32>(rng() & 0xFFFFFF);
-      } else if (rng() & 1)
+        if (!(rng() & 3)) {
+          z[i] = static_cast<s32>(rng() & 0xFFFFFF);
+        }
+      } else if (rng() & 1) {
         dz[i] = static_cast<u32>(z[i - UNDER]) + (rng() % 0x801) - 0x400; // the lower pixel near z too
+      }
       da[i] = (rng() & 1 ? 0x10 : 0) | (rng() & 1 ? 0x00400000 : 0) | (rng() & 3 ? 0 : (rng() & 0xF));
     }
     std::memset(pa, 0xAA, sizeof pa);
@@ -815,16 +907,20 @@ static void test_depth_candidates() {
       ++failures;
     }
     CHECK_SAME("depth pass", pa, pb, n);
-    if (!under)
-      for (u32 i = 0; i < n; ++i)
+    if (!under) {
+      for (u32 i = 0; i < n; ++i) {
         if (pa[i] & 2) {
           std::fprintf(stderr, "FAIL depth_candidates names the under layer without AA (iteration %u)\n", it);
           ++failures;
           break;
         }
+      }
+    }
     // Shadow variant: a random stencil, both layers.
     alignas(16) u8 st[264];
-    for (u32 i = 0; i < 264; ++i) st[i] = static_cast<u8>(rng() & 3);
+    for (u32 i = 0; i < 264; ++i) {
+      st[i] = static_cast<u8>(rng() & 3);
+    }
     std::memset(pa, 0xAA, sizeof pa);
     std::memset(pb, 0xAA, sizeof pb);
     const u32 sa = kern::ref::depth_candidates_shadow(mode, z, dz, da, st, n, pa, uo),
@@ -849,12 +945,13 @@ static void test_span_z_const() {
     kern::ref::span_z_const(z, n, oa);
     N::span_z_const(z, n, ob);
     CHECK_SAME("span_z_const", oa, ob, n * 4);
-    for (u32 i = 0; i < n; ++i)
+    for (u32 i = 0; i < n; ++i) {
       if (oa[i] != z) {
         std::fprintf(stderr, "FAIL span_z_const value (iteration %u)\n", it);
         ++failures;
         break;
       }
+    }
   }
 }
 
@@ -880,7 +977,9 @@ static void test_clear_image_run() {
     for (u32 i = 0; i < n; ++i) {
       auto c6 = [](u32 c, u32 shift) {
         u32 v = (shift == 0 ? (c << 1) : (c >> shift)) & 0x3E;
-        if (v) ++v;
+        if (v) {
+          ++v;
+        }
         return v;
       }; // rgb15_to_666
       const u32 want_c =

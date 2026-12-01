@@ -187,7 +187,9 @@ void requests_and_answers(const std::string& script) {
   r = http->perform(get("https://retroachievements.org/big"), "");
   CHECK(r.status == 200);
   CHECK(r.body.size() == 256u * 4096u);
-  for (size_t i = 0; i < r.body.size(); ++i) CHECK(static_cast<unsigned char>(r.body[i]) == (i & 255));
+  for (size_t i = 0; i < r.body.size(); ++i) {
+    CHECK(static_cast<unsigned char>(r.body[i]) == (i & 255));
+  }
 
   // SAVE-PATH: the helper writes the file, the answer has no body.
   cheevos::Request s = get("https://media.retroachievements.org/Badge/1234.png");
@@ -298,7 +300,9 @@ std::vector<std::vector<std::string>> rows(const std::string& text) {
     for (;;) {
       const size_t tab = line.find('\t', at);
       cols.push_back(line.substr(at, tab == std::string::npos ? std::string::npos : tab - at));
-      if (tab == std::string::npos) break;
+      if (tab == std::string::npos) {
+        break;
+      }
       at = tab + 1;
     }
     out.push_back(std::move(cols));
@@ -309,7 +313,9 @@ std::vector<std::vector<std::string>> rows(const std::string& text) {
 template <class Done> bool pump(cheevos::Client& c, Done done) {
   for (int i = 0; i < 500; ++i) {
     c.idle();
-    if (done()) return true;
+    if (done()) {
+      return true;
+    }
     ::usleep(10000);
   }
   return false;
@@ -359,17 +365,24 @@ void a_session_writes_the_list() {
     CHECK(r[2][7] == "Desc 30");
     CHECK(r[4][2] == "1" && r[4][4] == "1700000000" && r[4][5] == "3.25");
     CHECK(r[3][2] == "0");
-    for (const char* b : {"00010", "00020", "00030"}) CHECK(read_file(badges + "/" + b + ".png") == "PNG");
+    for (const char* b : {"00010", "00020", "00030"}) {
+      CHECK(read_file(badges + "/" + b + ".png") == "PNG");
+    }
 
     // Earned in play: false first (a trigger never fires on its first look), then true.
-    for (int i = 0; i < 5; ++i) c.frame();
+    for (int i = 0; i < 5; ++i) {
+      c.frame();
+    }
     (void)c.take_messages();
     nds->bus.main_ram.get()[0x10] = 1;
     bool unlocked = false;
     for (int i = 0; i < 10 && !unlocked; ++i) {
       c.frame();
-      for (const cheevos::Message& m : c.take_messages())
-        if (m.kind == cheevos::Message::Kind::Unlock && m.text == "First" && m.points == 1) unlocked = true;
+      for (const cheevos::Message& m : c.take_messages()) {
+        if (m.kind == cheevos::Message::Kind::Unlock && m.text == "First" && m.points == 1) {
+          unlocked = true;
+        }
+      }
     }
     CHECK(unlocked);
     r = rows(read_file(list));
@@ -379,7 +392,9 @@ void a_session_writes_the_list() {
     c.shutdown();
   }
   CHECK(no_children_left());
-  for (const char* b : {"00010", "00020", "00030"}) ::unlink((badges + "/" + b + ".png").c_str());
+  for (const char* b : {"00010", "00020", "00030"}) {
+    ::unlink((badges + "/" + b + ".png").c_str());
+  }
   ::unlink(list.c_str());
   ::unlink(script.c_str());
 }

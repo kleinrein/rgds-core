@@ -18,7 +18,9 @@ namespace ds::cart {
 static constexpr u64 MAX_ROM = 512ull << 20; // a DS card tops out at 512 MB
 
 RomSource::~RomSource() {
-  if (map_) munmap(map_, map_len_);
+  if (map_) {
+    munmap(map_, map_len_);
+  }
 }
 
 const u8* RomSource::ff_page() {
@@ -32,7 +34,9 @@ const u8* RomSource::ff_page() {
 
 void RomSource::finish() {
   u32 m = PAGE;
-  while (m < size_) m <<= 1;
+  while (m < size_) {
+    m <<= 1;
+  }
   mask_ = m - 1;
   const u32 rem = size_ & (PAGE - 1);
   if (rem) {
@@ -59,7 +63,9 @@ RomSource::Preload g_preload = RomSource::Preload::Auto;
 bool on_network_fs(int fd) {
 #if defined(__linux__)
   struct statfs sf{};
-  if (fstatfs(fd, &sf) != 0) return false;
+  if (fstatfs(fd, &sf) != 0) {
+    return false;
+  }
   switch (static_cast<unsigned long>(sf.f_type)) {
   case 0x6969UL:
   case 0x517BUL:
@@ -69,8 +75,10 @@ bool on_network_fs(int fd) {
   case 0x01021997UL:
   case 0x5346414FUL:
   case 0x73757245UL:
-  case 0x564CUL: return true;
-  default: return false;
+  case 0x564CUL:
+    return true;
+  default:
+    return false;
   }
 #else
   (void)fd;
@@ -84,8 +92,11 @@ u64 mem_available() {
   if (std::FILE* f = std::fopen("/proc/meminfo", "r")) {
     char line[128];
     u64 kb = 0;
-    while (std::fgets(line, sizeof line, f))
-      if (std::sscanf(line, "MemAvailable: %llu kB", reinterpret_cast<unsigned long long*>(&kb)) == 1) break;
+    while (std::fgets(line, sizeof line, f)) {
+      if (std::sscanf(line, "MemAvailable: %llu kB", reinterpret_cast<unsigned long long*>(&kb)) == 1) {
+        break;
+      }
+    }
     std::fclose(f);
     return kb << 10;
   }
@@ -94,8 +105,13 @@ u64 mem_available() {
 }
 } // namespace
 
-void RomSource::set_preload(Preload p) { g_preload = p; }
-RomSource::Preload RomSource::preload() { return g_preload; }
+void RomSource::set_preload(Preload p) {
+  g_preload = p;
+}
+
+RomSource::Preload RomSource::preload() {
+  return g_preload;
+}
 
 std::unique_ptr<RomSource> RomSource::map_file(const std::string& path, u64 offset, u64 size, std::string& err) {
   err.clear();
@@ -116,7 +132,9 @@ std::unique_ptr<RomSource> RomSource::map_file(const std::string& path, u64 offs
     close(fd);
     return nullptr;
   }
-  if (size == 0) size = file - offset;
+  if (size == 0) {
+    size = file - offset;
+  }
   if (size > file - offset) {
     err = "range runs past the end of the file";
     close(fd);
@@ -142,25 +160,31 @@ std::unique_ptr<RomSource> RomSource::map_file(const std::string& path, u64 offs
   if (g_preload == Preload::Auto && on_network_fs(fd)) {
     const u64 avail = mem_available();
     populate = avail == 0 || avail >= len + (128ull << 20);
-    if (!populate)
+    if (!populate) {
       std::fprintf(stderr, "rom: on a network filesystem, but %llu MB free is too little to preload %llu MB\n",
                    (unsigned long long)(avail >> 20), (unsigned long long)(len >> 20));
+    }
   }
   int flags = MAP_PRIVATE;
 #if defined(MAP_POPULATE)
-  if (populate) flags |= MAP_POPULATE;
+  if (populate) {
+    flags |= MAP_POPULATE;
+  }
 #endif
   void* m = mmap(nullptr, len, PROT_READ, flags, fd, static_cast<off_t>(base));
 #if !defined(MAP_POPULATE)
   if (populate && m != MAP_FAILED) {
     volatile u8 sink = 0;
-    for (size_t i = 0; i < len; i += 4096) sink += static_cast<const u8*>(m)[i];
+    for (size_t i = 0; i < len; i += 4096) {
+      sink += static_cast<const u8*>(m)[i];
+    }
     (void)sink;
   }
 #endif
-  if (populate && m != MAP_FAILED)
+  if (populate && m != MAP_FAILED) {
     std::fprintf(stderr, "rom: preloaded %llu MB%s\n", (unsigned long long)((len + (1 << 20) - 1) >> 20),
                  g_preload == Preload::Auto ? " (network filesystem)" : "");
+  }
   close(fd);
   if (m == MAP_FAILED) {
     err = std::string("mmap: ") + std::strerror(errno);
@@ -178,8 +202,11 @@ std::unique_ptr<RomSource> RomSource::map_file(const std::string& path, u64 offs
 
 u8* RomSource::patch(u32 addr) {
   const u32 p = addr & mask_ & ~(PAGE - 1);
-  for (Patch& o : overlay_)
-    if (o.base == p) return o.bytes.data();
+  for (Patch& o : overlay_) {
+    if (o.base == p) {
+      return o.bytes.data();
+    }
+  }
   Patch o;
   o.base = p;
   o.bytes.assign(page(p), page(p) + PAGE);
@@ -204,7 +231,9 @@ u32 RomSource::read_unpatched(u32 addr, u8* dst, u32 n) const {
   // as unavailable rather than reading from the front of the image.
   const u32 start = addr & mask_;
   u32 have = 0;
-  if (start < size_) have = n < size_ - start ? n : size_ - start;
+  if (start < size_) {
+    have = n < size_ - start ? n : size_ - start;
+  }
 
   while (n) {
     const u8* pg = page_unpatched(addr & mask_ & ~(PAGE - 1));

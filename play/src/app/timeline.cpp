@@ -33,7 +33,9 @@ void Timeline::work() {
     std::unique_lock<std::mutex> guard(lock_);
     for (;;) {
         wake_.wait(guard, [this] { return stop_ || job_id_ != 0; });
-        if (stop_) return;
+        if (stop_) {
+            return;
+        }
         const uint32_t id = job_id_;
         std::vector<uint8_t> raw;
         raw.swap(job_raw_);
@@ -64,7 +66,9 @@ void Timeline::settle() {
 
 Thumb Timeline::make_thumb(const Picture& p, int max_w, int max_h) {
     Thumb t;
-    if (!p.px || p.w <= 0 || p.h <= 0) return t;
+    if (!p.px || p.w <= 0 || p.h <= 0) {
+        return t;
+    }
     // The game's own shape inside max_w x max_h.
     const double scale = std::min(double(max_w) / p.w, double(max_h) / p.h);
     t.w = std::max(1, int(p.w * scale));
@@ -90,15 +94,21 @@ Thumb Timeline::make_thumb(const Picture& p, int max_w, int max_h) {
 }
 
 uint32_t Timeline::take(Core& core, const Picture& picture, bool wait) {
-    if (!available_) return 0;
+    if (!available_) {
+        return 0;
+    }
     {
         std::unique_lock<std::mutex> guard(lock_);
         if (job_id_ != 0) {
-            if (!wait) return 0; // the worker is still on the last one: try again next frame
+            if (!wait) {
+                return 0; // the worker is still on the last one: try again next frame
+            }
             done_.wait(guard, [this] { return job_id_ == 0; });
         }
     }
-    if (core.still_loading()) return 0;
+    if (core.still_loading()) {
+        return 0;
+    }
     std::vector<uint8_t> raw;
     if (!core.save_state(raw) || raw.empty()) {
         // A core that can't save at all has no rewind; one that refuses now and then (a tape loading) tries again,
@@ -138,16 +148,24 @@ uint32_t Timeline::take(Core& core, const Picture& picture, bool wait) {
     wake_.notify_all();
     head_ = id;
     evict();
-    if (wait) settle();
+    if (wait) {
+        settle();
+    }
     return id;
 }
 
 void Timeline::after_frame(Core& core, const Picture& picture) {
     ++position_;
-    if (!available_) return;
+    if (!available_) {
+        return;
+    }
     evict();
-    if (position_ < due_) return;
-    if (take(core, picture, false)) due_ = position_ + step_;
+    if (position_ < due_) {
+        return;
+    }
+    if (take(core, picture, false)) {
+        due_ = position_ + step_;
+    }
 }
 
 uint32_t Timeline::mark(Core& core, const Picture& picture) {
@@ -157,7 +175,9 @@ uint32_t Timeline::mark(Core& core, const Picture& picture) {
         return head_;
     }
     const uint32_t id = take(core, picture, true);
-    if (id) due_ = position_ + step_;
+    if (id) {
+        due_ = position_ + step_;
+    }
     return id;
 }
 
@@ -200,15 +220,21 @@ void Timeline::evict() {
     // Deflated bytes only: the one on the worker counts once it is done (the next frame's check).
     while (packed_bytes_ > options_.budget && moments_.size() > 2) {
         auto victim = moments_.end();
-        for (auto it = moments_.begin(); it != moments_.end(); ++it)
+        for (auto it = moments_.begin(); it != moments_.end(); ++it) {
             if (it->first != head_ && it->first != protected_ && it->first != job_id_) {
                 victim = it; // the oldest: ids count up
                 break;
             }
-        if (victim == moments_.end()) return;
+        }
+        if (victim == moments_.end()) {
+            return;
+        }
         const uint32_t gone = victim->first, parent = victim->second->m.parent;
-        for (auto& [id, s] : moments_)
-            if (s->m.parent == gone) s->m.parent = parent;
+        for (auto& [id, s] : moments_) {
+            if (s->m.parent == gone) {
+                s->m.parent = parent;
+            }
+        }
         packed_bytes_ -= victim->second->packed.size() + victim->second->m.thumb.px.size() * 4;
         moments_.erase(victim);
     }
@@ -222,7 +248,9 @@ const Moment* Timeline::find(uint32_t id) const {
 std::vector<uint32_t> Timeline::ids() const {
     std::vector<uint32_t> out;
     out.reserve(moments_.size());
-    for (const auto& [id, s] : moments_) out.push_back(id);
+    for (const auto& [id, s] : moments_) {
+        out.push_back(id);
+    }
     return out;
 }
 

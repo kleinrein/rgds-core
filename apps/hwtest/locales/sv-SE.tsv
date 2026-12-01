@@ -1,0 +1,189 @@
+# UTF-8 source	translation. One entry per line.
+{0} of {1}	{0} av {1}
+Every button works	Alla knappar fungerar
+Only the handheld's own pad reports {0}	Bara enhetens egna kontroller rapporterar {0}
+Every square responds	Alla rutor reagerar
+Record something first	Spela in något först
+No sound output: {0}	Ingen ljudutgång: {0}
+SDL cannot record here: {0}	SDL kan inte spela in här: {0}
+no microphone	ingen mikrofon
+Recording	Spelar in
+Could not save the report	Det gick inte att spara rapporten
+Report saved	Rapporten har sparats
+Starting over	Börjar om
+All buttons work	Alla knappar fungerar
+No stick on	Ingen spak på
+this computer	den här datorn
+go round	snurra runt
+keyboard	tangentbord
+Presses show here	Tryck visas här
+first	första
+Press every button on the list below	Tryck på varje knapp i listan nedan
+Pages	Sidor
+Every button is listened to: tap a tab to leave	Alla knappar avlyssnas: tryck på en flik för att gå vidare
+Stick round	Spak runt
+L3 click	L3-klick
+handheld only	bara på enheten
+The system's keys (not waited for)	Systemets knappar (väntas inte på)
+seen	sedd
+Home closes this app, power sleeps, volume changes the level.	Hem stänger appen, av/på försätter i vila, volym ändrar nivån.
+{0} of {1} squares	{0} av {1} rutor
+{0} covered	{0} täckt
+{0} reports/s	{0} mätningar/s
+jitter {0} px	darrning {0} px
+hold still for jitter	håll still för darrning
+{0} / {1} fingers	{0} / {1} fingrar
+Draw on the lower screen	Rita på den nedre skärmen
+Square test	Rutttest
+Paint every square	Måla varje ruta
+Slide a finger over the whole screen	Dra ett finger över hela skärmen
+Draw here with one finger or more	Rita här med ett eller flera fingrar
+Squares	Rutor
+Side by side: the two bars should stay in line	Sida vid sida: de två staplarna ska hålla linje
+Over the hinge: no jump or pause in the gap	Över gångjärnet: inget hopp eller stopp i glappet
+X: other sweep   A, B or a tap: stop	X: annat svep   A, B eller ett tryck: stopp
+{0} on the lower screen	{0} på den nedre skärmen
+Look for pixels that stay dark or lit, and for bands in the ramps.	Leta efter pixlar som förblir mörka eller tända, och efter band i övergångarna.
+Screen	Skärm
+Sync	Synk
+Sync test	Synktest
+across the hinge	över gångjärnet
+Show on	Visa på
+Sweep	Svep
+Your recording	Din inspelning
+1 kHz tone	1 kHz-ton
+Play a tone below	Spela upp en ton nedan
+Each side alone, then a sweep	Varje sida för sig, sedan ett svep
+Microphone	Mikrofon
+silence	tyst
+loudest {0} dB	högst {0} dB
+off	av
+Speak or blow while it listens	Prata eller blås medan den lyssnar
+Recording...	Spelar in …
+No recording yet	Ingen inspelning än
+Play	Spela upp
+Recording: speak now	Spelar in: prata nu
+Listening: speak, clap or blow	Lyssnar: prata, klappa eller blås
+Playing: listen to each side	Spelar upp: lyssna på varje sida
+Nothing is opened until you play or listen	Inget öppnas förrän du spelar upp eller lyssnar
+Sound is free again	Ljudet är ledigt igen
+{0}% strength	{0} % styrka
+Tap a pattern below to feel it	Tryck på ett mönster nedan för att känna det
+Rumble {0}%	Vibration {0} %
+Felt through the motor at this strength, apart from the Menu haptics setting	Känns genom motorn med denna styrka, oberoende av inställningen för menyhaptik
+No motor on this computer: the pattern is drawn, not felt	Ingen motor i den här datorn: mönstret ritas men känns inte
+Held rumble, as games use it	Ihållande vibration, som spel använder den
+Not on this computer	Inte på den här datorn
+No power supplies under {0}	Inga strömkällor under {0}
+No battery among the power supplies	Inget batteri bland strömkällorna
+Not reported	Inte rapporterat
+Chart above	Diagram ovan
+Power supplies	Strömkällor
+connected	ansluten
+not connected	inte ansluten
+Lid	Lock
+{0} problem	{0} problem
+{0} problems	{0} problem
+{0} of {1} work	{0} av {1} fungerar
+Change	Ändra
+Save report	Spara rapport
+saved	sparad
+Buttons	Knappar
+Screens	Skärmar
+Sound	Ljud
+Rumble	Vibration
+Report	Rapport
+Buttons & stick	Knappar och spak
+Sound & microphone	Ljud och mikrofon
+Battery & lid	Batteri och lock
+Black	Svart
+Grey 50%	Grå 50 %
+Grey steps	Grå steg
+Smooth ramp	Jämn övergång
+Colour ramps	Färgövergångar
+Checker 1 pixel	Rutmönster 1 pixel
+Checker 16	Rutmönster 16
+Top	Övre
+Bottom	Nedre
+Record 3 s	Spela in 3 s
+Play back	Spela upp
+Listen	Lyssna
+then play back	och spela upp
+louder	högre
+live meter	live-mätare
+Not checked	Inte kontrollerat
+Works	Fungerar
+Problem	Problem
+Up	Upp
+Down	Ner
+Stick	Spak
+Position	Position
+Reach	Räckvidd
+Roundness error	Rundhetsfel
+Rests off centre	Vilar utanför mitten
+Buttons from	Knappar från
+Power button	Av/på
+Volume +	Volym +
+Volume -	Volym -
+Current	Ström
+Power	Effekt
+Temperature	Temperatur
+Charge	Laddning
+Handled by the system	Hanteras av systemet
+Closing it puts the handheld to sleep	Stänger du det går enheten i viloläge
+Not readable	Kan inte läsas
+Closed	Stängt
+Open	Öppet
+Unfavourite	Ta bort favorit
+Mains	Elnät
+Wireless	Trådlös
+Discharging	Laddas ur
+Not charging	Laddar inte
+Full	Full
+Unknown	Okänt
+{0} of {1} ticked	{0} av {1} avbockade
+stick reach {0}	spakens räckvidd {0}
+{0} of {1} patterns shown	{0} av {1} mönster visade
+left	vänster
+right	höger
+sweep	svep
+Nothing played yet	Inget uppspelat än
+Played {0}	Uppspelat: {0}
+Not listened to yet	Inte lyssnat än
+Loudest {0} dB	Högst {0} dB
+heard sound	hörde ljud
+nearly silent	nästan tyst
+{0} played	{0} uppspelade
+No microphone	Ingen mikrofon
+Battery found, no charge reading	Batteri hittat, ingen laddningsavläsning
+Closing it puts the handheld to sleep; the system handles it	Stängs det går handhållaren i viloläge; systemet sköter det
+Draw on either screen	Rita på vilken skärm som helst
+Every square on the top screen responds	Alla rutor på den övre skärmen reagerar
+Headphones plugged in: the sound goes to them	Hörlurar anslutna: ljudet går dit
+Headphones: not plugged in	Hörlurar: inte anslutna
+Headphones: the jack cannot be read	Hörlurar: uttaget kan inte läsas
+Hear nothing? Turn the volume up with Volume +.	Hör du inget? Höj med Volym +.
+Listening stopped after 30 s	Lyssnandet stoppades efter 30 s
+Lower screen done	Nedre skärmen klar
+No jack switch found	Ingen uttagsbrytare hittades
+Not tested here	Testas inte här
+Not tried yet	Inte provat än
+Now the lower screen	Nu den nedre skärmen
+Now the top screen	Nu den övre skärmen
+Open the Battery page	Öppna sidan Batteri
+Paint every square here too	Måla varje ruta här också
+Plug headphones in once	Anslut hörlurar en gång
+Plugged in and out	Anslutna och urkopplade
+Press again	Tryck igen
+R3 click	R3-klick
+Right stick round	Höger spak runt
+Saved to {0}	Sparad i {0}
+Seen plugged in, not out yet	Sedda anslutna, ännu inte urkopplade
+This screen is a touchscreen as well	Även den här skärmen är en pekskärm
+Top screen done	Övre skärmen klar
+Top screen: {0} covered	Övre skärmen: {0} täckt
+both	båda
+clears every result	rensar alla resultat
+right stick reach {0}	högra spakens räckvidd {0}
+top {0} of {1}	övre {0} av {1}
+{0}% charged	{0} % laddat

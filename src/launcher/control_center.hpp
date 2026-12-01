@@ -20,23 +20,29 @@ struct Shade {
     bool held = false, settling = false;
     // A little under critical damping: the shade lands with a hint of give, a closing one leaves without a bounce.
     static constexpr double zeta = .82, omega = .022; // rad/ms
+
     // Past the bottom the shade gets heavy: a few pixels of give, no more.
     static double rubber(double f) { return f <= 1 ? std::max(0.0, f) : 1 + (1 - std::exp(-(f - 1) * 3)) * .03; }
+
     // Opening on release, like the Home swipe: far enough down and not heading back up, or thrown down.
     static constexpr double reach = .30, flick = .45, cancel = -.25; // fraction of the panel; px/ms
+
     static bool opens(double fraction, double speed) {
         return (fraction >= reach && speed > cancel) || (fraction >= .04 && speed >= flick);
     }
+
     // Pushing an open shade back up: past a third, or thrown up.
     static bool closes(double fraction, double speed) {
         return (fraction <= 1 - reach && speed < -cancel) || (fraction <= .96 && speed <= -flick);
     }
+
     void hold(double fraction) {
         held = true;
         settling = false;
         shown = rubber(fraction);
         velocity = 0;
     }
+
     // speed in px/ms along the pull (positive down), over a panel `height` px tall
     void release(bool open, double speed, double height) {
         held = false;
@@ -44,23 +50,29 @@ struct Shade {
         velocity = std::clamp(speed / height, -.02, .02);
         settling = true;
     }
+
     void open() {
         target = 1;
         settling = !held;
     }
+
     void close() {
         held = false;
         target = 0;
         settling = true;
     }
+
     void snap(bool open) {
         held = settling = false;
         shown = target = open ? 1 : 0;
         velocity = 0;
     }
+
     // Advances the spring; true while it still moves.
     bool step(double dt) {
-        if (held || !settling) return held;
+        if (held || !settling) {
+            return held;
+        }
         dt = std::clamp(dt, 0.0, 50.0);
         // Semi-implicit Euler in 4 ms steps: stable at any frame rate.
         while (dt > 0) {
@@ -71,7 +83,9 @@ struct Shade {
             dt -= h;
         }
         // A closing shade never swings through the top edge and back into sight.
-        if (target == 0 && shown < 0) shown = velocity = 0;
+        if (target == 0 && shown < 0) {
+            shown = velocity = 0;
+        }
         if (std::abs(shown - target) < .001 && std::abs(velocity) < .00005) {
             shown = target;
             velocity = 0;
@@ -79,9 +93,13 @@ struct Shade {
         }
         return settling;
     }
+
     bool visible() const { return held || settling || shown > .0005; }
+
     bool moving() const { return held || settling; }
+
     bool down() const { return !held && !settling && shown >= .999; }
+
     // Where the panel's content sits: shown clamped to the panel, so a landing's give never opens a gap at the top.
     double position() const { return std::clamp(shown, 0.0, 1.0); }
 };
@@ -102,40 +120,63 @@ enum Item : int {
     Power,
     Count
 };
+
 constexpr int tiles = 10;
 
 // The symbol grid, two rows of six, as the eye scans it: what is switched most first. Settings and Power close it.
 constexpr std::array<int, 12> grid = {Tile0 + 0, Tile0 + 1, Tile0 + 2, Tile0 + 3, Tile0 + 6, Tile0 + 7,
                                       Tile0 + 4, Tile0 + 5, Tile0 + 8, Tile0 + 9, Settings,  Power};
+
 inline int grid_slot(int item) {
-    for (size_t i = 0; i < grid.size(); i++)
-        if (grid[i] == item) return int(i);
+    for (size_t i = 0; i < grid.size(); i++) {
+        if (grid[i] == item) {
+            return int(i);
+        }
+    }
     return -1;
 }
 
 struct Span {
     int row, from, to; // columns [from, to)
 };
+
 inline Span span(int item) {
-    if (item == Wifi) return {0, 0, 4};
-    if (item == Bluetooth) return {0, 4, 8};
-    if (item == Beam) return {0, 8, 12};
-    if (const int slot = grid_slot(item); slot >= 0) return {1 + slot / 6, slot % 6 * 2, slot % 6 * 2 + 2};
-    if (item == Brightness) return {3, 0, 12};
-    if (item == Volume) return {4, 0, 12};
+    if (item == Wifi) {
+        return {0, 0, 4};
+    }
+    if (item == Bluetooth) {
+        return {0, 4, 8};
+    }
+    if (item == Beam) {
+        return {0, 8, 12};
+    }
+    if (const int slot = grid_slot(item); slot >= 0) {
+        return {1 + slot / 6, slot % 6 * 2, slot % 6 * 2 + 2};
+    }
+    if (item == Brightness) {
+        return {3, 0, 12};
+    }
+    if (item == Volume) {
+        return {4, 0, 12};
+    }
     return {5, 0, 12}; // Music
 }
+
 constexpr int rows = 6;
 
 // The D-pad over the grid. `column` is the column the player last moved to, so going down through a wide slider
 // and back up lands where they came from. Left/Right on a slider or the music row is the caller's (it adjusts).
 struct Focus {
     int item = Wifi, column = 0;
+
     void to(int next) {
         item = std::clamp(next, 0, int(Count) - 1);
         const Span s = span(item);
-        if (column < s.from || column >= s.to) column = s.from;
+        if (column < s.from || column >= s.to) {
+            column = s.from;
+        }
     }
+
     // dx -1/1 or dy -1/1; true when the focus moved.
     bool move(int dx, int dy) {
         const Span here = span(item);
@@ -151,7 +192,9 @@ struct Focus {
             return false;
         }
         const int row = here.row + dy;
-        if (row < 0 || row >= rows) return false;
+        if (row < 0 || row >= rows) {
+            return false;
+        }
         for (int i = 0; i < Count; i++) {
             const Span s = span(i);
             if (s.row == row && column >= s.from && column < s.to) {
@@ -165,14 +208,26 @@ struct Focus {
 
 // The small sheets that open over the shade, all inside it: nothing takes the player to another page.
 // About: a small card naming a control, what it is doing and what it does, from a long press or X.
-enum class Sheet { None, Wifi, Bluetooth, PowerMode, Sharing, PowerMenu, Beam, About };
+enum class Sheet {
+    None,
+    Wifi,
+    Bluetooth,
+    PowerMode,
+    Sharing,
+    PowerMenu,
+    Beam,
+    About,
+    Nearby
+};
 
 // A press that is pending a second one (Restart, Power off): armed for a few seconds.
 struct Arm {
     int row = -1;
     uint32_t at = 0;
     static constexpr uint32_t window = 4000;
+
     bool armed(int which, uint32_t now) const { return row == which && now - at < window; }
+
     // True on the second press inside the window; the first arms it.
     bool press(int which, uint32_t now) {
         if (armed(which, now)) {
@@ -191,11 +246,13 @@ struct Lit {
     float from = 0;
     uint32_t at = 0;
     bool seen = false;
+
     float at_time(uint32_t now, bool animated) const {
         float t = animated ? std::min(1.f, float(now - at) / 160.f) : 1.f;
         t = 1 - (1 - t) * (1 - t) * (1 - t);
         return from + (float(value) - from) * t;
     }
+
     // Takes the new value; true when a slide began.
     bool set(bool lit, uint32_t now, bool animated) {
         if (!seen) {
@@ -205,7 +262,9 @@ struct Lit {
             at = now - 1000;
             return false;
         }
-        if (lit == value) return false;
+        if (lit == value) {
+            return false;
+        }
         from = at_time(now, animated);
         value = lit;
         at = now;
@@ -226,7 +285,16 @@ struct Ui {
     // page). Pull: the shade follows the finger. Press: on a control, acted on at the lift. Slider: a slider
     // follows the finger. Scroll: a sheet's list follows it. Outside: off a sheet, which closes it. Swallow: the
     // rest of a touch that already did its thing.
-    enum class Touch { None, Candidate, Pull, Press, Slider, Scroll, Outside, Swallow };
+    enum class Touch {
+        None,
+        Candidate,
+        Pull,
+        Press,
+        Slider,
+        Scroll,
+        Outside,
+        Swallow
+    };
     static constexpr uint32_t long_press = 450; // a press held this long shows what the control is and its choices
     Touch touch = Touch::None;
     bool from_top = false; // the pull began on the upper screen

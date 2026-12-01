@@ -11,6 +11,7 @@ struct AccentColour {
     const char* name;
     Color rgb;
 };
+
 inline constexpr std::array<AccentColour, 16> ds_colours = {{{"Grey", {97, 130, 154}},
                                                              {"Brown", {186, 73, 0}},
                                                              {"Red", {251, 0, 24}},
@@ -35,16 +36,19 @@ inline double relative_luminance(Color c) {
     };
     return 0.2126 * linear(c.r) + 0.7152 * linear(c.g) + 0.0722 * linear(c.b);
 }
+
 inline double contrast_ratio(Color a, Color b) {
     double x = relative_luminance(a) + 0.05, y = relative_luminance(b) + 0.05;
     return x > y ? x / y : y / x;
 }
+
 inline Color mix_colour(Color a, Color b, double amount) {
     auto channel = [&](unsigned char from, unsigned char to) {
         return static_cast<unsigned char>(std::lround(from + (to - from) * amount));
     };
     return {channel(a.r, b.r), channel(a.g, b.g), channel(a.b, b.b)};
 }
+
 // The accent also colours text (values, links, labels). Darken (light mode)
 // or lighten (dark mode) the hue only as far as needed for `ratio` against the
 // background, cards and the focused-row tint: 4.5:1 is WCAG AA for text.
@@ -55,9 +59,12 @@ inline Color readable_accent(Color base, const Theme& theme, bool dark, double r
                contrast_ratio(colour, theme.at("panel")) >= ratio;
     };
     Color accent = base;
-    for (int step = 0; step < 40 && !enough(accent); step++) accent = mix_colour(accent, toward, 0.05);
+    for (int step = 0; step < 40 && !enough(accent); step++) {
+        accent = mix_colour(accent, toward, 0.05);
+    }
     return accent;
 }
+
 // Focus tint and on-accent ink that keep both the accent and body text readable.
 inline void settle_accent(Theme& theme, bool dark, double ratio) {
     const Color white{255, 255, 255}, ink{18, 24, 30};
@@ -71,11 +78,15 @@ inline void settle_accent(Theme& theme, bool dark, double ratio) {
     }
     theme["focus"] = focus;
 }
+
 inline void apply_accent(Theme& theme, int index, bool dark) {
-    if (index < 0 || index >= int(ds_colours.size())) return;
+    if (index < 0 || index >= int(ds_colours.size())) {
+        return;
+    }
     theme["accent"] = readable_accent(ds_colours[size_t(index)].rgb, theme, dark);
     settle_accent(theme, dark, 4.5);
 }
+
 // High contrast: near-black/white text, strong component edges (3:1+) and
 // accents at 7:1 (WCAG AAA) on every surface.
 inline void apply_high_contrast(Theme& theme, bool dark) {

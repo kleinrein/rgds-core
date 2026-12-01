@@ -43,6 +43,7 @@ namespace ds {
 struct FastTiming {
   u32 d9s = 0, d9 = 4, d7 = 2, r9 = 3, r7 = 2;
 };
+
 constexpr FastTiming kTurboTiming{0, 1, 2, 2, 2};
 extern bool g_fast_timing;
 extern FastTiming g_fast;
@@ -58,8 +59,11 @@ const char* timing_name();
 inline bool fast_sp_based(u32 instr, bool thumb) {
   return thumb ? ((instr & 0xF000) == 0x9000 || (instr & 0xF600) == 0xB400) : ((instr >> 16) & 15) == 13;
 }
+
 inline u32 fast_data(const CpuContext& cpu, u32 instr, bool thumb) {
-  if (cpu.which != Cpu::ARM9) return g_fast.d7;
+  if (cpu.which != Cpu::ARM9) {
+    return g_fast.d7;
+  }
   return fast_sp_based(instr, thumb) ? g_fast.d9s : g_fast.d9;
 }
 

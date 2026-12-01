@@ -52,9 +52,11 @@ struct DispWindow {
   int x, y;
   unsigned width, height;
 };
+
 struct DispSize {
   unsigned width, height;
 };
+
 struct DispFbInfo {
   unsigned addr[3];
   DispSize size;
@@ -66,6 +68,7 @@ struct DispFbInfo {
   int pre_multiply;
   DispWindow src_win;
 };
+
 struct DispLayerInfo {
   unsigned mode;
   unsigned char pipe, zorder, alpha_mode, alpha_value;
@@ -76,6 +79,7 @@ struct DispLayerInfo {
   unsigned out_trd_mode;
   unsigned id;
 };
+
 static_assert(sizeof(DispLayerInfo) == 108, "disp_layer_info layout (verified against the A30 driver)");
 
 #if defined(__linux__)
@@ -83,6 +87,7 @@ long layer_ioctl(int fd, unsigned cmd, unsigned layer, void* info) {
   unsigned long args[4] = {0, layer, reinterpret_cast<unsigned long>(info), 0};
   return ioctl(fd, cmd, args);
 }
+
 u64 now_ns() {
   timespec t{};
   clock_gettime(CLOCK_MONOTONIC, &t);
@@ -104,6 +109,7 @@ inline void tr4(uint32x4_t r0, uint32x4_t r1, uint32x4_t r2, uint32x4_t r3, uint
   c2 = vcombine_u32(vget_high_u32(a.val[0]), vget_high_u32(b.val[0]));
   c3 = vcombine_u32(vget_high_u32(a.val[1]), vget_high_u32(b.val[1]));
 }
+
 void rot270(const u32* src, u32* dst, int stride) {
   for (int sy = 0; sy < H; sy += 16) {
     const u32* r = src + sy * W;
@@ -124,6 +130,7 @@ void rot270(const u32* src, u32* dst, int stride) {
     }
   }
 }
+
 void rot90(const u32* src, u32* dst, int stride) {
   for (int sy = 0; sy < H; sy += 16) {
     const u32* r = src + sy * W;
@@ -146,23 +153,35 @@ void rot90(const u32* src, u32* dst, int stride) {
 }
 #else
 void rot270(const u32* src, u32* dst, int stride) {
-  for (int py = 0; py < W; ++py)
-    for (int px = 0; px < H; ++px) dst[py * stride + px] = src[px * W + (W - 1 - py)];
+  for (int py = 0; py < W; ++py) {
+    for (int px = 0; px < H; ++px) {
+      dst[py * stride + px] = src[px * W + (W - 1 - py)];
+    }
+  }
 }
+
 void rot90(const u32* src, u32* dst, int stride) {
-  for (int py = 0; py < W; ++py)
-    for (int px = 0; px < H; ++px) dst[py * stride + px] = src[(H - 1 - px) * W + py];
+  for (int py = 0; py < W; ++py) {
+    for (int px = 0; px < H; ++px) {
+      dst[py * stride + px] = src[(H - 1 - px) * W + py];
+    }
+  }
 }
 #endif
 // 0 and 180 keep the DS orientation: whole-row copies.
 void rot0(const u32* src, u32* dst, int stride) {
-  for (int y = 0; y < H; ++y) std::memcpy(dst + y * stride, src + y * W, W * sizeof(u32));
+  for (int y = 0; y < H; ++y) {
+    std::memcpy(dst + y * stride, src + y * W, W * sizeof(u32));
+  }
 }
+
 void rot180(const u32* src, u32* dst, int stride) {
   for (int y = 0; y < H; ++y) {
     const u32* s = src + (H - 1 - y) * W;
     u32* d = dst + y * stride;
-    for (int x = 0; x < W; ++x) d[x] = s[W - 1 - x];
+    for (int x = 0; x < W; ++x) {
+      d[x] = s[W - 1 - x];
+    }
   }
 }
 
@@ -171,10 +190,14 @@ void rot180(const u32* src, u32* dst, int stride) {
 bool DispOut::available() {
 #if defined(__linux__)
   static int cached = -1;
-  if (cached >= 0) return cached != 0;
+  if (cached >= 0) {
+    return cached != 0;
+  }
   cached = 0;
   const int d = ::open("/dev/disp", O_RDWR | O_CLOEXEC);
-  if (d < 0) return false;
+  if (d < 0) {
+    return false;
+  }
   DispLayerInfo info{};
   const bool ok = layer_ioctl(d, CMD_LAYER_GET_INFO, 0, &info) == 0 && ::access("/dev/fb0", R_OK | W_OK) == 0;
   ::close(d);
@@ -187,7 +210,9 @@ bool DispOut::available() {
 
 bool DispOut::open(int rot, bool vsync) {
 #if defined(__linux__)
-  if (!available()) return false;
+  if (!available()) {
+    return false;
+  }
   if (rot != 0 && rot != 90 && rot != 180 && rot != 270) {
     std::fprintf(stderr, "disp: rotation %d not supported\n", rot);
     return false;
@@ -238,12 +263,15 @@ bool DispOut::open(int rot, bool vsync) {
   // The UI's layer (the one fb0 drives) goes off while ours carries the
   // composite; both come back on close().
   unsigned long hdl = 0;
-  if (ioctl(fb_, FBIOGET_LAYER_HDL_0, &hdl) == 0) ui_layer_ = static_cast<int>(hdl);
-  for (int l = 0; l < 4; ++l)
+  if (ioctl(fb_, FBIOGET_LAYER_HDL_0, &hdl) == 0) {
+    ui_layer_ = static_cast<int>(hdl);
+  }
+  for (int l = 0; l < 4; ++l) {
     if (l != ui_layer_) {
       layer_ = l;
       break;
     }
+  }
   grid_layer_ = -1;
   grid_enabled_ = false;
   grid_dirty_ = false;
@@ -256,42 +284,55 @@ bool DispOut::open(int rot, bool vsync) {
     grid_off_ = buf_bytes_ * BUFS;
     const size_t need = static_cast<size_t>(panel_w_) * panel_h_ * sizeof(u32);
     if (grid_off_ + need <= fix.smem_len) {
-      for (int l = 0; l < 4; ++l)
+      for (int l = 0; l < 4; ++l) {
         if (l != ui_layer_ && l != layer_) {
           grid_layer_ = l;
           break;
         }
+      }
       grid_dirty_ = true;
     }
-    if (grid_layer_ < 0) std::fprintf(stderr, "disp: no room or layer for the overlay; grid and menu layer off\n");
+    if (grid_layer_ < 0) {
+      std::fprintf(stderr, "disp: no room or layer for the overlay; grid and menu layer off\n");
+    }
   }
   {
     const bool turned = rot_ == 90 || rot_ == 270;
     ov_w_ = turned ? panel_h_ : panel_w_;
     ov_h_ = turned ? panel_w_ : panel_h_;
   }
-  for (auto& v : views_) v = ViewRect{};
-  for (auto& d : dims_) d = Dims{};
+  for (auto& v : views_) {
+    v = ViewRect{};
+  }
+  for (auto& d : dims_) {
+    d = Dims{};
+  }
   canvas_w_ = W;
   canvas_h_ = H;
   dirty_ = (1u << BUFS) - 1;
   const size_t n = buf_bytes_ / sizeof(u32);
   for (int b = 0; b < BUFS; ++b) {
     u32* p = buf_ptr(b);
-    for (size_t i = 0; i < n; ++i) p[i] = 0xFF000000u;
+    for (size_t i = 0; i < n; ++i) {
+      p[i] = 0xFF000000u;
+    }
   }
 
-  if (nearest_wanted_ && !open_frontend())
+  if (nearest_wanted_ && !open_frontend()) {
     std::fprintf(stderr, "disp: cannot reach the scaler's coefficient RAM; the driver's filter shows\n");
+  }
 
-  if (ui_layer_ >= 0)
+  if (ui_layer_ >= 0) {
     ui_was_enabled_ = layer_ioctl(disp_, CMD_LAYER_DISABLE, static_cast<unsigned>(ui_layer_), nullptr) == 0;
+  }
   cur_ = 0;
   next_ns_ = now_ns();
   displayed_ = 0;
   latched_ = queued_ = pending_ = -1;
   stop_ = false;
-  if (vsync_) thread_ = std::thread([this] { presenter(); });
+  if (vsync_) {
+    thread_ = std::thread([this] { presenter(); });
+  }
   return true;
 #else
   (void)rot;
@@ -311,17 +352,29 @@ void DispOut::close() {
     thread_.join();
   }
   if (disp_ >= 0) {
-    if (layer_ >= 0) layer_ioctl(disp_, CMD_LAYER_DISABLE, static_cast<unsigned>(layer_), nullptr);
-    if (grid_layer_ >= 0 && grid_enabled_)
+    if (layer_ >= 0) {
+      layer_ioctl(disp_, CMD_LAYER_DISABLE, static_cast<unsigned>(layer_), nullptr);
+    }
+    if (grid_layer_ >= 0 && grid_enabled_) {
       layer_ioctl(disp_, CMD_LAYER_DISABLE, static_cast<unsigned>(grid_layer_), nullptr);
-    if (ui_layer_ >= 0 && ui_was_enabled_)
+    }
+    if (ui_layer_ >= 0 && ui_was_enabled_) {
       layer_ioctl(disp_, CMD_LAYER_ENABLE, static_cast<unsigned>(ui_layer_), nullptr);
+    }
     ::close(disp_);
   }
-  if (map_) munmap(map_, map_len_);
-  if (fb_ >= 0) ::close(fb_);
-  if (fe_) munmap(const_cast<u32*>(fe_), FE_MAP);
-  if (mem_ >= 0) ::close(mem_);
+  if (map_) {
+    munmap(map_, map_len_);
+  }
+  if (fb_ >= 0) {
+    ::close(fb_);
+  }
+  if (fe_) {
+    munmap(const_cast<u32*>(fe_), FE_MAP);
+  }
+  if (mem_ >= 0) {
+    ::close(mem_);
+  }
 #endif
   disp_ = fb_ = mem_ = -1;
   map_ = nullptr;
@@ -335,8 +388,12 @@ void DispOut::close() {
 }
 
 void DispOut::set_canvas(int w, int h) {
-  if (w <= 0 || h <= 0 || static_cast<size_t>(w) * h > static_cast<size_t>(W) * H * VIEWS) return;
-  if (w == canvas_w_ && h == canvas_h_) return;
+  if (w <= 0 || h <= 0 || static_cast<size_t>(w) * h > static_cast<size_t>(W) * H * VIEWS) {
+    return;
+  }
+  if (w == canvas_w_ && h == canvas_h_) {
+    return;
+  }
   canvas_w_ = w;
   canvas_h_ = h;
   dirty_ = (1u << BUFS) - 1; // gaps between views must be black again
@@ -344,7 +401,9 @@ void DispOut::set_canvas(int w, int h) {
 }
 
 void DispOut::set_view(int i, int x, int y, int w, int h, bool shown) {
-  if (i < 0 || i >= VIEWS) return;
+  if (i < 0 || i >= VIEWS) {
+    return;
+  }
   const ViewRect& o = views_[i];
   // A moved/resized/hidden view leaves old pixels behind in every buffer
   // (set_canvas() alone wouldn't black them out on a same-size layout change).
@@ -356,8 +415,12 @@ void DispOut::set_view(int i, int x, int y, int w, int h, bool shown) {
 }
 
 void DispOut::set_divisor(int d) {
-  if (d < 1) d = 1;
-  if (d == div_) return;
+  if (d < 1) {
+    d = 1;
+  }
+  if (d == div_) {
+    return;
+  }
   div_ = d;
   dirty_ = (1u << BUFS) - 1;
   grid_dirty_ = true;
@@ -369,24 +432,34 @@ DispOut::Dims DispOut::comp_dims() const {
 }
 
 void DispOut::set_view_cell(int i, int cell) {
-  if (i < 0 || i >= VIEWS || cell < 1) return;
-  if (views_[i].cell != cell) grid_dirty_ = true;
+  if (i < 0 || i >= VIEWS || cell < 1) {
+    return;
+  }
+  if (views_[i].cell != cell) {
+    grid_dirty_ = true;
+  }
   views_[i].cell = cell;
 }
 
 double DispOut::fit_scale() const {
   const bool turned = rot_ == 90 || rot_ == 270;
   const Dims d{turned ? canvas_h_ : canvas_w_, turned ? canvas_w_ : canvas_h_}; // in DS pixels, whatever the divisor
-  if (d.w <= 0 || d.h <= 0) return 0.0;
+  if (d.w <= 0 || d.h <= 0) {
+    return 0.0;
+  }
   return snap(std::min(static_cast<double>(panel_w_) / d.w, static_cast<double>(panel_h_) / d.h));
 }
 
 // Snaps to whole panel pixels per DS pixel (Display::IntScale). `s` is a
 // DS-pixel factor; the composite's own factor is s times the divisor.
 double DispOut::snap(double s) const {
-  if (int_scale_ == 0 || s <= 0.0) return s;
+  if (int_scale_ == 0 || s <= 0.0) {
+    return s;
+  }
   const double f = std::floor(s + 1e-9);
-  if (s - f < 1e-9) return f;
+  if (s - f < 1e-9) {
+    return f;
+  }
   return int_scale_ == 1 ? std::max(1.0, f) : f + 1.0;
 }
 
@@ -448,7 +521,9 @@ void DispOut::comp_rect(const ViewRect& r0, int& cx, int& cy, int& cw, int& ch) 
 // (kern::scale_row_grid's rule), matching the scanline tiers. Composed in
 // cached memory and copied to fb0 in bulk (uncached stores are slow).
 void DispOut::draw_grid(Dims d) {
-  if (grid_layer_ < 0 || d.w <= 0 || d.h <= 0) return;
+  if (grid_layer_ < 0 || d.w <= 0 || d.h <= 0) {
+    return;
+  }
   const size_t n = static_cast<size_t>(panel_w_) * panel_h_;
   grid_stage_.assign(n, 0u);
   if (!grid_alpha_) {
@@ -462,17 +537,23 @@ void DispOut::draw_grid(Dims d) {
   auto seams = [&](int p0, int p1, int cells, u8* out) {
     // Panel range [p0, p1) shows `cells` composite pixels (or pairs).
     const int pw = p1 - p0;
-    if (pw <= 0 || cells <= 0) return;
+    if (pw <= 0 || cells <= 0) {
+      return;
+    }
     const int min_run = (pw + cells - 1) / cells;
     // At exactly 2x, every other cell gets a seam (Gpu::scale_screen_line matches).
     const int pitch = pw == 2 * cells ? 2 : 1;
     for (int c = 0; c < cells; c += pitch) {
       const int a = (c * pw + cells - 1) / cells, b = ((c + 1) * pw + cells - 1) / cells;
-      if (b - a >= min_run && p0 + a < p1) out[p0 + a] = 1;
+      if (b - a >= min_run && p0 + a < p1) {
+        out[p0 + a] = 1;
+      }
     }
   };
   for (const ViewRect& r : views_) {
-    if (!r.shown || r.w <= 0 || r.h <= 0) continue;
+    if (!r.shown || r.w <= 0 || r.h <= 0) {
+      continue;
+    }
     int cx, cy, cw, ch;
     comp_rect(r, cx, cy, cw, ch);
     // Composite x lands on the panel at f.x + (x - f.sx) * f.w / f.sw.
@@ -485,11 +566,14 @@ void DispOut::draw_grid(Dims d) {
     const int px0 = pxof(cx), px1 = pxof(cx + cw);
     const int py0 = pyof(cy), py1 = pyof(cy + ch);
     const int cell = (W % r.cell == 0 && H % r.cell == 0) ? r.cell : 1;
-    for (int y = std::max(0, py0); y < std::min(panel_h_, py1); ++y)
+    for (int y = std::max(0, py0); y < std::min(panel_h_, py1); ++y) {
       std::fill(grid_stage_.data() + static_cast<size_t>(y) * panel_w_ + std::max(0, px0),
                 grid_stage_.data() + static_cast<size_t>(y) * panel_w_ + std::min(panel_w_, px1), 0u);
+    }
     const bool turned = rot_ == 90 || rot_ == 270;
-    if (px1 - px0 < (turned ? H : W) || py1 - py0 < (turned ? W : H)) continue;
+    if (px1 - px0 < (turned ? H : W) || py1 - py0 < (turned ? W : H)) {
+      continue;
+    }
     const int nx = cw / cell, ny = ch / cell;
     std::fill(col_seam.begin(), col_seam.end(), 0);
     std::fill(row_seam.begin(), row_seam.end(), 0);
@@ -498,11 +582,16 @@ void DispOut::draw_grid(Dims d) {
     for (int y = std::max(0, py0); y < std::min(panel_h_, py1); ++y) {
       u32* row = grid_stage_.data() + static_cast<size_t>(y) * panel_w_;
       if (row_seam[y]) {
-        for (int x = std::max(0, px0); x < std::min(panel_w_, px1); ++x) row[x] = seam;
+        for (int x = std::max(0, px0); x < std::min(panel_w_, px1); ++x) {
+          row[x] = seam;
+        }
         continue;
       }
-      for (int x = std::max(0, px0); x < std::min(panel_w_, px1); ++x)
-        if (col_seam[x]) row[x] = seam;
+      for (int x = std::max(0, px0); x < std::min(panel_w_, px1); ++x) {
+        if (col_seam[x]) {
+          row[x] = seam;
+        }
+      }
     }
   }
   grid_dims_ = d;
@@ -510,10 +599,15 @@ void DispOut::draw_grid(Dims d) {
 }
 
 bool DispOut::overlay(u32*& px, int& pitch, int& w, int& h) {
-  if (!overlay_available() || ov_w_ <= 0 || ov_h_ <= 0) return false;
+  if (!overlay_available() || ov_w_ <= 0 || ov_h_ <= 0) {
+    return false;
+  }
   const size_t n = static_cast<size_t>(ov_w_) * ov_h_;
-  if (ov_stage_.size() != n) ov_stage_.assign(n, 0u);
-  else if (!ov_taken_) std::fill(ov_stage_.begin(), ov_stage_.end(), 0u);
+  if (ov_stage_.size() != n) {
+    ov_stage_.assign(n, 0u);
+  } else if (!ov_taken_) {
+    std::fill(ov_stage_.begin(), ov_stage_.end(), 0u);
+  }
   ov_taken_ = true;
   px = ov_stage_.data();
   pitch = ov_w_;
@@ -523,9 +617,15 @@ bool DispOut::overlay(u32*& px, int& pitch, int& w, int& h) {
 }
 
 void DispOut::overlay_changed(bool any) {
-  if (!overlay_available()) return;
-  if (!any && !ov_taken_ && !ov_active_) return; // nothing drawn, nothing showing
-  if (!any && !ov_stage_.empty()) std::fill(ov_stage_.begin(), ov_stage_.end(), 0u);
+  if (!overlay_available()) {
+    return;
+  }
+  if (!any && !ov_taken_ && !ov_active_) {
+    return; // nothing drawn, nothing showing
+  }
+  if (!any && !ov_stage_.empty()) {
+    std::fill(ov_stage_.begin(), ov_stage_.end(), 0u);
+  }
   ov_active_ = any;
   ov_taken_ = false;
   grid_dirty_ = true; // recompose before the next flip
@@ -534,16 +634,22 @@ void DispOut::overlay_changed(bool any) {
 // Skips the copy to fb0 (uncached) when unchanged, checked against a cached copy.
 void DispOut::compose_overlay() {
 #if defined(__linux__)
-  if (grid_layer_ < 0) return;
+  if (grid_layer_ < 0) {
+    return;
+  }
   const size_t n = static_cast<size_t>(panel_w_) * panel_h_;
-  if (grid_stage_.size() != n) return;
+  if (grid_stage_.size() != n) {
+    return;
+  }
   if (ov_active_ && ov_stage_.size() == static_cast<size_t>(ov_w_) * ov_h_) {
     // (x, y) on the surface -> the panel, the inverse of canvas_point's turn.
     for (int y = 0; y < ov_h_; ++y) {
       const u32* src = ov_stage_.data() + static_cast<size_t>(y) * ov_w_;
       for (int x = 0; x < ov_w_; ++x) {
         const u32 c = src[x];
-        if (!(c >> 24)) continue; // transparent: the picture shows
+        if (!(c >> 24)) {
+          continue; // transparent: the picture shows
+        }
         int px, py;
         switch (rot_) {
         case 270:
@@ -563,12 +669,15 @@ void DispOut::compose_overlay() {
           py = y;
           break;
         }
-        if (px >= 0 && px < panel_w_ && py >= 0 && py < panel_h_)
+        if (px >= 0 && px < panel_w_ && py >= 0 && py < panel_h_) {
           grid_stage_[static_cast<size_t>(py) * panel_w_ + px] = c;
+        }
       }
     }
   }
-  if (ov_sent_.size() == n && std::memcmp(ov_sent_.data(), grid_stage_.data(), n * sizeof(u32)) == 0) return;
+  if (ov_sent_.size() == n && std::memcmp(ov_sent_.data(), grid_stage_.data(), n * sizeof(u32)) == 0) {
+    return;
+  }
   std::memcpy(map_ + grid_off_, grid_stage_.data(), n * sizeof(u32));
   ov_sent_.assign(grid_stage_.begin(), grid_stage_.end());
 #endif
@@ -576,7 +685,9 @@ void DispOut::compose_overlay() {
 
 bool DispOut::set_grid_layer() {
 #if defined(__linux__)
-  if (grid_layer_ < 0) return false;
+  if (grid_layer_ < 0) {
+    return false;
+  }
   DispLayerInfo info{};
   info.mode = 0; // normal: 1:1, the panel's own pixels
   info.pipe = 0;
@@ -608,7 +719,9 @@ bool DispOut::set_grid_layer() {
 
 bool DispOut::set_layer(u32 addr, Dims d) {
 #if defined(__linux__)
-  if (d.w <= 0 || d.h <= 0) return false;
+  if (d.w <= 0 || d.h <= 0) {
+    return false;
+  }
   const Fit f = fit(d);
   DispLayerInfo info{};
   info.mode = LAYER_MODE_SCALER;
@@ -626,14 +739,18 @@ bool DispOut::set_layer(u32 addr, Dims d) {
     std::perror("disp: LAYER_SET_INFO");
     return false;
   }
-  if (fe_) write_coefs(); // over the driver's own table
+  if (fe_) {
+    write_coefs(); // over the driver's own table
+  }
   if (!layer_enabled_) {
     if (layer_ioctl(disp_, CMD_LAYER_ENABLE, static_cast<unsigned>(layer_), nullptr) != 0) {
       std::perror("disp: LAYER_ENABLE");
       return false;
     }
     layer_enabled_ = true;
-    if (grid_layer_ >= 0 && !grid_enabled_) set_grid_layer(); // over the composite, once it shows
+    if (grid_layer_ >= 0 && !grid_enabled_) {
+      set_grid_layer(); // over the composite, once it shows
+    }
   }
   return true;
 #else
@@ -643,12 +760,16 @@ bool DispOut::set_layer(u32 addr, Dims d) {
 #endif
 }
 
-void DispOut::flip(int buf) { set_layer(buf_addr(buf), dims_[buf]); }
+void DispOut::flip(int buf) {
+  set_layer(buf_addr(buf), dims_[buf]);
+}
 
 bool DispOut::open_frontend() {
 #if defined(__linux__)
   mem_ = ::open("/dev/mem", O_RDWR | O_SYNC | O_CLOEXEC);
-  if (mem_ < 0) return false;
+  if (mem_ < 0) {
+    return false;
+  }
   void* m = mmap(nullptr, FE_MAP, PROT_READ | PROT_WRITE, MAP_SHARED, mem_, FE_BASE);
   if (m == MAP_FAILED) {
     ::close(mem_);
@@ -675,9 +796,10 @@ void DispOut::write_coefs() {
   fe_[FE_FRM_CTRL] = fe_[FE_FRM_CTRL] | FE_COEF_ACCESS;
   int spin = 0;
   for (; spin < 100000 && !(fe_[FE_STATUS] & FE_COEF_ACCESS_OK); ++spin) {}
-  if (diag_ && spin == 100000)
+  if (diag_ && spin == 100000) {
     std::fprintf(stderr, "disp: coef access never granted (frm_ctrl %08x status %08x)\n", fe_[FE_FRM_CTRL],
                  fe_[FE_STATUS]);
+  }
   for (int i = 0; i < 32; ++i) {
     fe_[FE_CH0_HORZCOEF0 + i] = 0;
     fe_[FE_CH0_HORZCOEF1 + i] = 64u;
@@ -714,8 +836,12 @@ void DispOut::canvas_point(int compx, int compy, int& x, int& y) const {
 const u32* DispOut::under_pixel(int x, int y, int index, const u32* const fbs[VIEWS]) const {
   for (int v = index - 1; v >= 0; --v) {
     const ViewRect& u = views_[v];
-    if (!fbs[v] || !u.shown || u.w != W || u.h != H) continue;
-    if (x < u.x || x >= u.x + u.w || y < u.y || y >= u.y + u.h) continue;
+    if (!fbs[v] || !u.shown || u.w != W || u.h != H) {
+      continue;
+    }
+    if (x < u.x || x >= u.x + u.w || y < u.y || y >= u.y + u.h) {
+      continue;
+    }
     return fbs[v] + static_cast<size_t>(y - u.y) * W + (x - u.x);
   }
   return nullptr;
@@ -731,20 +857,32 @@ void DispOut::draw_view(u32* comp, int comp_w, const ViewRect& r0, const u32* fb
   const ViewRect r{r0.x / div_, r0.y / div_, r0.w / div_, r0.h / div_, r0.shown, r0.cell};
   if (r.w == W && r.h == H) {
     switch (rot_) {
-    case 270: rot270(fb, dst, comp_w); break;
-    case 90: rot90(fb, dst, comp_w); break;
-    case 180: rot180(fb, dst, comp_w); break;
-    default: rot0(fb, dst, comp_w); break;
+    case 270:
+      rot270(fb, dst, comp_w);
+      break;
+    case 90:
+      rot90(fb, dst, comp_w);
+      break;
+    case 180:
+      rot180(fb, dst, comp_w);
+      break;
+    default:
+      rot0(fb, dst, comp_w);
+      break;
     }
     return;
   }
-  if (r.w <= 0 || r.h <= 0 || r.w > W || r.h > H) return;
+  if (r.w <= 0 || r.h <= 0 || r.w > W || r.h > H) {
+    return;
+  }
   // Downscale, unrotated, into tmp_ (r.w x r.h). Power-of-two factors get a
   // NEON path: rounding halving adds per pass (a later pass reads tmp4_).
   tmp_.resize(static_cast<size_t>(r.w) * r.h);
 #if DS_DISP_NEON
   int halvings = 0;
-  for (int w = W, h = H; w > r.w && h > r.h && w == 2 * (w / 2) && h == 2 * (h / 2); w /= 2, h /= 2) ++halvings;
+  for (int w = W, h = H; w > r.w && h > r.h && w == 2 * (w / 2) && h == 2 * (h / 2); w /= 2, h /= 2) {
+    ++halvings;
+  }
   if (halvings > 0 && (W >> halvings) == r.w && (H >> halvings) == r.h) {
     const u32* src = fb;
     int sw = W, sh = H;
@@ -765,10 +903,11 @@ void DispOut::draw_view(u32* comp, int comp_w, const ViewRect& r0, const u32* fb
         for (; dx < ow; ++dx) {
           const u32 p00 = s0[dx * 2], p01 = s0[dx * 2 + 1], p10 = s1[dx * 2], p11 = s1[dx * 2 + 1];
           u32 v = 0xFF000000u;
-          for (int sh8 = 0; sh8 < 24; sh8 += 8)
+          for (int sh8 = 0; sh8 < 24; sh8 += 8) {
             v |= ((((p00 >> sh8) & 0xFF) + ((p01 >> sh8) & 0xFF) + ((p10 >> sh8) & 0xFF) + ((p11 >> sh8) & 0xFF) + 2) /
                   4)
                  << sh8;
+          }
           o[dx] = v;
         }
       }
@@ -783,7 +922,7 @@ void DispOut::draw_view(u32* comp, int comp_w, const ViewRect& r0, const u32* fb
       for (int dx = 0; dx < r.w; ++dx) {
         const int sx0 = dx * W / r.w, sx1 = std::max(sx0 + 1, (dx + 1) * W / r.w);
         unsigned rs = 0, gs = 0, bs = 0, n = 0;
-        for (int sy = sy0; sy < sy1; ++sy)
+        for (int sy = sy0; sy < sy1; ++sy) {
           for (int sx = sx0; sx < sx1; ++sx) {
             const u32 p = fb[sy * W + sx];
             rs += (p >> 16) & 0xFF;
@@ -791,12 +930,13 @@ void DispOut::draw_view(u32* comp, int comp_w, const ViewRect& r0, const u32* fb
             bs += p & 0xFF;
             ++n;
           }
+        }
         tmp_[static_cast<size_t>(dy) * r.w + dx] = 0xFF000000u | ((rs / n) << 16) | ((gs / n) << 8) | (bs / n);
       }
     }
   const int tw = turned ? r.h : r.w, th = turned ? r.w : r.h;
   tmp2_.resize(static_cast<size_t>(tw) * th);
-  for (int py = 0; py < th; ++py)
+  for (int py = 0; py < th; ++py) {
     for (int px = 0; px < tw; ++px) {
       int vx, vy;
       switch (rot_) {
@@ -819,13 +959,15 @@ void DispOut::draw_view(u32* comp, int comp_w, const ViewRect& r0, const u32* fb
       }
       tmp2_[static_cast<size_t>(py) * tw + px] = tmp_[static_cast<size_t>(vy) * r.w + vx];
     }
+  }
   // Blended over the view under it (drawn earlier) when the inset is
   // translucent, reading that view's own framebuffer rather than the
   // (uncached) composite; falls back to the composite where nothing is under.
   if (inset_alpha_ == 255 || div_ > 1) {
-    for (int py = 0; py < th; ++py)
+    for (int py = 0; py < th; ++py) {
       std::memcpy(dst + static_cast<size_t>(py) * comp_w, tmp2_.data() + static_cast<size_t>(py) * tw,
                   static_cast<size_t>(tw) * sizeof(u32));
+    }
     return;
   }
   tmp3_.resize(static_cast<size_t>(tw));
@@ -839,7 +981,9 @@ void DispOut::draw_view(u32* comp, int comp_w, const ViewRect& r0, const u32* fb
     const u32* u1 = under_pixel(x0 + sx * (tw - 1), y0 + sy * (tw - 1), index, fbs);
     if (u0 && u1 && (u1 - u0) == static_cast<std::ptrdiff_t>(sx + sy * static_cast<int>(W)) * (tw - 1)) {
       const std::ptrdiff_t step = sx + sy * static_cast<int>(W);
-      for (int px = 0; px < tw; ++px) tmp3_[static_cast<size_t>(px)] = u0[step * px];
+      for (int px = 0; px < tw; ++px) {
+        tmp3_[static_cast<size_t>(px)] = u0[step * px];
+      }
     } else {
       for (int px = 0; px < tw; ++px) {
         const u32* u = under_pixel(x0 + sx * px, y0 + sy * px, index, fbs);
@@ -854,7 +998,9 @@ void DispOut::draw_view(u32* comp, int comp_w, const ViewRect& r0, const u32* fb
 
 void DispOut::present(const u32* const fb[VIEWS]) {
 #if defined(__linux__)
-  if (!map_) return;
+  if (!map_) {
+    return;
+  }
   int buf;
   if (thread_.joinable()) {
     std::lock_guard<std::mutex> g(mu_);
@@ -864,32 +1010,45 @@ void DispOut::present(const u32* const fb[VIEWS]) {
     } // not yet flipped: take it back and overwrite it (the panel skips that frame)
     else {
       buf = 0;
-      while (buf == displayed_ || buf == latched_ || buf == queued_) ++buf;
+      while (buf == displayed_ || buf == latched_ || buf == queued_) {
+        ++buf;
+      }
     }
-  } else buf = cur_ = (cur_ + 1) % BUFS;
+  } else {
+    buf = cur_ = (cur_ + 1) % BUFS;
+  }
   const Dims d = comp_dims();
   u32* comp = buf_ptr(buf);
   if (dirty_ & (1u << buf)) {
     const size_t n = static_cast<size_t>(d.w) * d.h;
-    for (size_t i = 0; i < n; ++i) comp[i] = 0xFF000000u;
+    for (size_t i = 0; i < n; ++i) {
+      comp[i] = 0xFF000000u;
+    }
     dirty_ &= ~(1u << buf);
   }
-  for (int v = 0; v < VIEWS; ++v)
-    if (fb[v] && views_[v].shown) draw_view(comp, d.w, views_[v], fb[v], v, fb);
+  for (int v = 0; v < VIEWS; ++v) {
+    if (fb[v] && views_[v].shown) {
+      draw_view(comp, d.w, views_[v], fb[v], v, fb);
+    }
+  }
   dims_[buf] = d;
   // Redrawn in place; scanned out live, so a layout change may show one torn refresh.
   if (grid_layer_ >= 0 && (grid_dirty_ || d.w != grid_dims_.w || d.h != grid_dims_.h)) {
     draw_grid(d);
     compose_overlay();
   }
-  if (diag_) ++diag_posts_;
+  if (diag_) {
+    ++diag_posts_;
+  }
   if (thread_.joinable()) {
     {
       std::lock_guard<std::mutex> g(mu_);
       pending_ = buf;
     }
     cv_.notify_one();
-  } else flip(buf);
+  } else {
+    flip(buf);
+  }
 #else
   (void)fb;
 #endif
@@ -905,7 +1064,9 @@ void DispOut::presenter() {
   std::unique_lock<std::mutex> lk(mu_);
   for (;;) {
     cv_.wait(lk, [this] { return stop_ || pending_ >= 0; });
-    if (stop_) return;
+    if (stop_) {
+      return;
+    }
     queued_ = pending_;
     pending_ = -1;
     lk.unlock();
@@ -916,9 +1077,10 @@ void DispOut::presenter() {
     if (diag_) { // DS_DISP_DIAG: log stalls and frame rate
       const u64 t1 = now_ns();
       ++diag_flips_;
-      if (t0 - tw > 40000000ull || t1 - t0 > 8000000ull)
+      if (t0 - tw > 40000000ull || t1 - t0 > 8000000ull) {
         std::fprintf(stderr, "disp: STALL vsync wait %.1f ms, flip %.1f ms (flip #%llu, posts %llu)\n", (t0 - tw) / 1e6,
                      (t1 - t0) / 1e6, (unsigned long long)diag_flips_, (unsigned long long)diag_posts_);
+      }
       if (t1 - diag_mark_ > 5000000000ull) {
         std::fprintf(stderr, "disp: %llu flips, %llu posts in %.1f s; frm_ctrl %08x status %08x\n",
                      (unsigned long long)diag_flips_, (unsigned long long)diag_posts_, (t1 - diag_mark_) / 1e9,
@@ -930,14 +1092,19 @@ void DispOut::presenter() {
     if (timing_) { // DS_DISP_TIMING: swap time past the vsync return
       const u64 dt = now_ns() - t0;
       flip_ns_sum_ += dt;
-      if (dt > flip_ns_max_) flip_ns_max_ = dt;
+      if (dt > flip_ns_max_) {
+        flip_ns_max_ = dt;
+      }
       ++flip_n_;
-      if ((flip_n_ & 255) == 0)
+      if ((flip_n_ & 255) == 0) {
         std::fprintf(stderr, "disp: flip after vsync mean %.0f us, max %.0f us (%llu)\n",
                      flip_ns_sum_ / 1000.0 / flip_n_, flip_ns_max_ / 1000.0, static_cast<unsigned long long>(flip_n_));
+      }
     }
     lk.lock();
-    if (latched_ >= 0) displayed_ = latched_;
+    if (latched_ >= 0) {
+      displayed_ = latched_;
+    }
     latched_ = queued_;
     queued_ = -1;
   }
@@ -961,12 +1128,18 @@ void DispOut::wait_vsync() {
           std::fprintf(stderr, "disp: FBIOPAN_DISPLAY does not wait for vsync; pacing by the clock\n");
         }
       }
-      if (pan_blocks_) return;
-    } else pan_blocks_ = false;
+      if (pan_blocks_) {
+        return;
+      }
+    } else {
+      pan_blocks_ = false;
+    }
   }
   constexpr u64 PERIOD = 16666667ull;
   const u64 t = now_ns();
-  if (next_ns_ < t - PERIOD) next_ns_ = t;
+  if (next_ns_ < t - PERIOD) {
+    next_ns_ = t;
+  }
   next_ns_ += PERIOD;
   if (next_ns_ > t) {
     const u64 d = next_ns_ - t;

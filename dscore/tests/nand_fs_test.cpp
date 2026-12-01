@@ -106,7 +106,9 @@ static void test_fat12() {
   CHECK(!v.mkdir("/nope/deeper", &err));   // no parent
 
   std::vector<u8> data(5000);
-  for (size_t i = 0; i < data.size(); ++i) data[i] = static_cast<u8>(i * 7 + 3);
+  for (size_t i = 0; i < data.size(); ++i) {
+    data[i] = static_cast<u8>(i * 7 + 3);
+  }
   CHECK(v.write("/title/00030004/public.sav", data.data(), static_cast<u32>(data.size()), &err));
   CHECK(v.free_clusters() == free0 - 2 - 10); // two directory clusters, ten data clusters
 
@@ -158,7 +160,9 @@ static void test_fat12() {
 // table points and settings files whose hashes check.
 static void test_synthetic_nand() {
   std::vector<u8> srl(0x6000);
-  for (size_t i = 0; i < srl.size(); ++i) srl[i] = static_cast<u8>(i * 7);
+  for (size_t i = 0; i < srl.size(); ++i) {
+    srl[i] = static_cast<u8>(i * 7);
+  }
   const u32 lo = 0x4B535445, hi = 0x00030004; // "ETSK"
   std::memcpy(&srl[0x230], &lo, 4);
   std::memcpy(&srl[0x234], &hi, 4);
@@ -217,6 +221,7 @@ static void test_builtin_font() {
     u8 region_byte;
     const char* names[3];
   };
+
   const Layout layouts[] = {
       {1, 3, 0, 0, {"TBF1_l.NFTR", "TBF1_m.NFTR", "TBF1_s.NFTR"}},
       {4, 9, 3, 4, {"TBF1-cn_l.NFTR", "TBF1-cn_m.NFTR", "TBF1-cn_s.NFTR"}},
@@ -227,7 +232,9 @@ static void test_builtin_font() {
   for (const Layout& l : layouts) {
     const std::vector<u8> f = ds::io::builtin_dsi_font(l.region);
     CHECK(f.size() > 0x100000 / 5);
-    if (f.size() < 0xA0 + 9 * 0x40) continue;
+    if (f.size() < 0xA0 + 9 * 0x40) {
+      continue;
+    }
     CHECK(ds::io::is_builtin_font_signature(f.data()));
     CHECK(ds::io::font_table_region(f) == (l.region == 1 ? 0 : l.region));
     std::vector<u8> other(f.begin(), f.begin() + 0x80);
@@ -242,16 +249,22 @@ static void test_builtin_font() {
       const u8* e = &f[0xA0 + i * 0x40];
       const bool used = i >= l.first && i < l.first + 3;
       bool zero = true;
-      for (u32 k = 0; k < 0x40; ++k) zero = zero && e[k] == 0;
+      for (u32 k = 0; k < 0x40; ++k) {
+        zero = zero && e[k] == 0;
+      }
       CHECK(used != zero);
-      if (!used) continue;
+      if (!used) {
+        continue;
+      }
       CHECK(std::strcmp(reinterpret_cast<const char*>(e), l.names[i - l.first]) == 0);
       u32 csize, cstart, dsize;
       std::memcpy(&csize, e + 0x20, 4);
       std::memcpy(&cstart, e + 0x24, 4);
       std::memcpy(&dsize, e + 0x28, 4);
       CHECK(cstart % 16 == 0 && static_cast<u64>(cstart) + csize <= f.size() && dsize > csize);
-      if (static_cast<u64>(cstart) + csize > f.size() || csize < 8) continue;
+      if (static_cast<u64>(cstart) + csize > f.size() || csize < 8) {
+        continue;
+      }
       crypto::sha1(&f[cstart], csize, d);
       CHECK(std::memcmp(d, e + 0x2C, 20) == 0);
       // The backwards-LZ footer: the decompressed size is the stored one.
@@ -290,7 +303,9 @@ static void test_real_nand() {
   }
   const std::vector<u8> bios7i = slurp(b7path);
   CHECK(bios7i.size() == 0x10000);
-  if (bios7i.size() != 0x10000) return;
+  if (bios7i.size() != 0x10000) {
+    return;
+  }
 
   const char* copy = std::getenv("DS_TEST_DSI_NAND_COPY");
   io::NandImage nand;
@@ -319,7 +334,9 @@ static void test_real_nand() {
   int tickets = 0;
   if (fs.main().lookup("/ticket/00030004", tdir)) {
     for (const FatVolume::Entry& t : fs.main().list(tdir)) {
-      if (t.dir()) continue;
+      if (t.dir()) {
+        continue;
+      }
       std::vector<u8> tik;
       CHECK(fs.main().read(t, tik) && tik.size() == 0x2C4);
       CHECK(fs.es_decrypt(tik.data(), 0x2A4));
@@ -342,11 +359,15 @@ static void test_real_nand() {
   // Write through the session: a directory and a file of several clusters.
   const u32 free0 = fs.main().free_clusters();
   std::vector<u8> data(3 * fs.main().cluster_bytes() + 77);
-  for (size_t i = 0; i < data.size(); ++i) data[i] = static_cast<u8>(i ^ (i >> 9));
+  for (size_t i = 0; i < data.size(); ++i) {
+    data[i] = static_cast<u8>(i ^ (i >> 9));
+  }
   CHECK(fs.main().mkdir("/dsperate", &err));
   CHECK(fs.main().write("/dsperate/probe.bin", data.data(), static_cast<u32>(data.size()), &err));
   CHECK(fs.main().free_clusters() == free0 - 1 - 4);
-  if (!copy) CHECK(!nand.written_sectors().empty());
+  if (!copy) {
+    CHECK(!nand.written_sectors().empty());
+  }
 
   io::NandFs again;
   CHECK(again.mount(nand, bios7i.data(), &err));
@@ -364,9 +385,13 @@ static void test_real_nand() {
 static void test_persist() {
   const char* path = std::getenv("DS_TEST_DSI_NAND");
   const char* b7path = std::getenv("DS_TEST_DSI_BIOS7I");
-  if (!path || !b7path || std::getenv("DS_TEST_DSI_NAND_COPY")) return;
+  if (!path || !b7path || std::getenv("DS_TEST_DSI_NAND_COPY")) {
+    return;
+  }
   const std::vector<u8> bios7i = slurp(b7path);
-  if (bios7i.size() != 0x10000) return;
+  if (bios7i.size() != 0x10000) {
+    return;
+  }
   namespace fsys = std::filesystem;
   const fsys::path dir = fsys::temp_directory_path() / ("dsperate_persist_test_" + std::to_string(::getpid()));
   fsys::remove_all(dir);
@@ -374,7 +399,9 @@ static void test_persist() {
   const io::NandPersistPaths paths{dir.string(), (dir / "nand.ovr").string(), (dir / "photos").string()};
 
   std::vector<u8> save(16384);
-  for (size_t i = 0; i < save.size(); ++i) save[i] = static_cast<u8>(i * 13 + 5);
+  for (size_t i = 0; i < save.size(); ++i) {
+    save[i] = static_cast<u8>(i * 13 + 5);
+  }
   {
     std::ofstream f(dir / "KS3E.pub", std::ios::binary);
     f.write(reinterpret_cast<const char*>(save.data()), save.size());
@@ -442,7 +469,9 @@ static void test_nand_state() {
   };
   auto build = [&](io::NandImage& n, u8 base_fill) {
     n.create_in_memory(64 << 20, cid, 0x1234);
-    for (u64 s = 0; s < 4; ++s) n.poke(s * 512, 512, sector(base_fill).data());
+    for (u64 s = 0; s < 4; ++s) {
+      n.poke(s * 512, 512, sector(base_fill).data());
+    }
     n.mark_state_base();
   };
   io::NandImage nand;
@@ -507,7 +536,9 @@ static void test_nand_shortcuts() {
 
   const std::vector<ds::io::NandTitle> titles = ds::io::nand_dsiware_titles(nand, nullptr);
   CHECK(titles.size() == 1);
-  if (titles.size() != 1) return;
+  if (titles.size() != 1) {
+    return;
+  }
   CHECK(titles[0].title_lo == lo && titles[0].code == "KSTE" &&
         titles[0].name == "Test Title"); // the first line, made file-safe
   std::vector<u8> app, blobs;

@@ -8,7 +8,10 @@
 
 namespace play {
 
-enum class Fit { Integer, Fill };
+enum class Fit {
+    Integer,
+    Fill
+};
 
 // The game picture centred on the panel: the largest whole multiple, or as
 // large as fits (sharp: whole pixels, the fraction spread evenly).

@@ -25,6 +25,7 @@ namespace ds::io {
 class Wifi {
 public:
   explicit Wifi(NDS& nds) : nds_(nds) {}
+
   void reset();
 
   // The bus side. Io gates both on POWCNT2 bit 1.
@@ -42,23 +43,36 @@ public:
   // up later (a guest joining once the game is on the air) would never tell
   // its peers it is listening, so the host would never wait for its replies.
   void set_transport(MpTransport* mp) {
-    if (mp == mp_) return;
-    if (mp_ && on_) mp_->end();
+    if (mp == mp_) {
+      return;
+    }
+    if (mp_ && on_) {
+      mp_->end();
+    }
     mp_ = mp;
-    if (mp_ && on_) mp_->begin();
+    if (mp_ && on_) {
+      mp_->begin();
+    }
   }
+
   void set_net_driver(NetDriver* net) { net_ = net; }
+
   // Frames actually put on the air, not just radio power-on. Diagnostic
   // only; not in save state.
   u32 tx_frames() const { return tx_frames_; }
+
   MpTransport* transport() const { return mp_; }
 
   u32 host_syncs() const { return host_syncs_; } // times this console, as MP host, synced a client
+
   // In a local-wireless exchange now, as host (armed beacon slot) or client
   // (has an association). Distinguishes Download Play from a Slot-1 launch.
   bool mp_active() const { return is_mp_ || is_mp_client_; }
+
   void trace_frame(int frame);
+
   const u8* mac() const { return reinterpret_cast<const u8*>(&io_[W_MACAddr0 / 2]); }
+
   const u8* bssid() const { return reinterpret_cast<const u8*>(&io_[W_BSSID0 / 2]); }
 
   template <class S> void sync_state_regs(S& s);
@@ -207,6 +221,7 @@ private:
     s32 cur_phase_time = 0;
     u32 halfword_time_mask = 0;
   };
+
   std::array<TxSlot, 6> tx_slots_{};
   std::array<u8, 0x2000> tx_buffer_{};
   std::array<u8, 2048> rx_buffer_{};
@@ -238,6 +253,7 @@ private:
     std::array<u8, 2048> lan{};
     int client_status = 0; // 0 = none, 1 = authenticated, 2 = associated
   } ap_;
+
   void ap_reset();
   void ap_ms_timer();
   int ap_handle_management(const u8* data, int len);
@@ -246,7 +262,9 @@ private:
 
   // helpers
   u16& reg(u32 off) { return io_[off / 2]; }
+
   u16 reg(u32 off) const { return io_[off / 2]; }
+
   u16 read16_inner(u32 addr);
   u16 ram16(u32 a) const;
   void ram16(u32 a, u16 v);

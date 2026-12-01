@@ -4,6 +4,7 @@
 #include <cassert>
 #include <cstring>
 #include <cstdio>
+
 int main() {
     using namespace ds::bios;
     UserSettings u;

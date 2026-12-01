@@ -13,8 +13,12 @@ bool MicAlsa::open(u32 rate, const char* device) {
 #ifdef __linux__
   const char* dev = device && *device ? device : "plughw:0,0";
   lib_ = dlopen("libasound.so.2", RTLD_NOW);
-  if (!lib_) return false;
-  auto sym = [&](const char* n) { return dlsym(lib_, n); };
+  if (!lib_) {
+    return false;
+  }
+  auto sym = [&](const char* n) {
+    return dlsym(lib_, n);
+  };
   auto pcm_open = reinterpret_cast<int (*)(void**, const char*, int, int)>(sym("snd_pcm_open"));
   auto set_params =
       reinterpret_cast<int (*)(void*, int, int, unsigned, unsigned, int, unsigned)>(sym("snd_pcm_set_params"));
@@ -51,7 +55,9 @@ bool MicAlsa::open(u32 rate, const char* device) {
 
 void MicAlsa::close() {
 #ifdef __linux__
-  if (pcm_ && close_) close_(pcm_);
+  if (pcm_ && close_) {
+    close_(pcm_);
+  }
   pcm_ = nullptr;
   // not dlclose'd: SDL's ALSA backend may hold the same library
   lib_ = nullptr;
@@ -60,16 +66,24 @@ void MicAlsa::close() {
 
 void MicAlsa::capture(std::vector<s16>& out) {
   out.clear();
-  if (!pcm_) return;
+  if (!pcm_) {
+    return;
+  }
   s16 buf[1024];
   for (int rounds = 0; rounds < 8; ++rounds) { // cap ~0.25s; excess backlog is dropped
     long n = readi_(pcm_, buf, 1024);
-    if (n == -EAGAIN) break;
+    if (n == -EAGAIN) {
+      break;
+    }
     if (n < 0) {
-      if (recover_(pcm_, static_cast<int>(n), 1) < 0) break;
+      if (recover_(pcm_, static_cast<int>(n), 1) < 0) {
+        break;
+      }
       continue;
     }
-    if (n == 0) break;
+    if (n == 0) {
+      break;
+    }
     out.insert(out.end(), buf, buf + n);
   }
 }

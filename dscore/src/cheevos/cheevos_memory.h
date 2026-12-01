@@ -23,6 +23,7 @@ namespace ds::cheevos {
 class Memory {
 public:
   bool attach(NDS& nds, std::string& err);
+
   bool attached() const { return regions_[0].host != nullptr; }
 
   // Returns how many of `n` bytes were actually backed; unbacked bytes read
@@ -42,6 +43,7 @@ private:
     u8* host = nullptr;     // null = exists in map but unbacked (the DSi hole)
     u32 size = 0;
   };
+
   Region regions_[3];
   u32 max_address_ = 0;
 };

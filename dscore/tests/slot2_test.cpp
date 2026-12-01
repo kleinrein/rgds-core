@@ -26,8 +26,12 @@ std::vector<u8> make_rom(const char code[4], size_t size = 0x1000, const char* l
   std::memcpy(&rom[0xA0], "TESTGAME", 8);
   std::memcpy(&rom[0xAC], code, 4);
   rom[0xB2] = 0x96;
-  for (size_t i = 0x100; i < size; ++i) rom[i] = static_cast<u8>(i);
-  if (lib) std::memcpy(&rom[0x800], lib, std::strlen(lib));
+  for (size_t i = 0x100; i < size; ++i) {
+    rom[i] = static_cast<u8>(i);
+  }
+  if (lib) {
+    std::memcpy(&rom[0x800], lib, std::strlen(lib));
+  }
   return rom;
 }
 
@@ -142,7 +146,9 @@ int clocks_until_bit(GameCart& c) {
   for (int n = 0; n < 256; ++n) {
     c.rom_write16(0x080000C4, 0x0001);
     c.rom_write16(0x080000C4, 0x0000);
-    if (c.rom_read16(0x080000C4) & 8) return n;
+    if (c.rom_read16(0x080000C4) & 8) {
+      return n;
+    }
   }
   return -1;
 }
@@ -301,7 +307,9 @@ static void test_motion_pak() {
     CHECK(p.rom_read16(0x123456) == 0xFCFF && p.identity() != M(M::Model::Homebrew).identity());
     auto byte = [&] {
       u32 v = 0;
-      for (int i = 0; i < 4; ++i) v = v << 2 | p.sram_read8(0);
+      for (int i = 0; i < 4; ++i) {
+        v = v << 2 | p.sram_read8(0);
+      }
       return v;
     };
     p.set_motion({2 * g, 0, -g, 0});

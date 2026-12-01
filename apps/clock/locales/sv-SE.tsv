@@ -1,0 +1,253 @@
+# UTF-8 source	translation. One entry per line.
+AM	fm
+PM	em
+in less than a minute	om mindre än en minut
+in {0} days	om {0} dagar
+in {0} h {1} min	om {0} h {1} min
+in {0} min	om {0} min
+Same time as here	Samma tid som här
+{0} h behind	{0} h efter
+{0} h ahead	{0} h före
+Once	En gång
+Every day	Varje dag
+Weekdays	Vardagar
+Weekends	Helger
+Tomorrow	I morgon
+Snoozed for 9 minutes	Snooze i 9 minuter
+Eight cities is the most: remove one first	Högst åtta städer: ta bort en först
+{0} pinned	{0} fästes
+Turn the dial to set a time	Vrid ratten för att ställa in en tid
+Pause and reset to set a new time	Pausa och nollställ för att ställa in en ny tid
+That is 99 laps: reset to start again	Det är 99 varv: nollställ för att börja om
+Rings	Ringer
+Twelve alarms is the most: delete one first	Högst tolv alarm: radera ett först
+Alarm set	Alarm inställt
+rings	ringer
+Alarm deleted	Alarmet har raderats
+Clock	Klocka
+{day} {month} {year}	{day} {month} {year}
+Week {0}	Vecka {0}
+Pages	Sidor
+Sun overhead	Solen står över
+N	N
+S	S
+E	O
+W	V
+World clock	Världsklocka
+Pin a city from the list below	Fäst en stad från listan nedan
+Daylight	Dagsljus
+Twilight	Skymning
+Cities	Städer
+Region	Region
+Pin	Fäst
+Timer	Timer
+Ends at	Slutar kl.
+Time's up	Tiden är ute
+Ready	Redo
+Turn the dial below	Vrid ratten nedan
+Turn	Vrid
+Min/Sec	Min/sek
+Stopwatch	Tidtagarur
+Lap time	Varvtid
+Laps land here	Varven visas här
+Fastest	Snabbast
+Slowest	Långsammast
+Alarms	Alarm
+New alarm	Nytt alarm
+Edit alarm	Redigera alarm
+Next alarm	Nästa alarm
+No alarms yet	Inga alarm än
+All alarms are off	Alla alarm är av
+Snoozed	Snoozar
+Leave it on screen: the handheld cannot wake from sleep yet.	Låt den vara öppen: enheten kan inte vakna ur viloläge än.
+Alarms ring only while Clock is open.	Alarm ringer bara medan Klocka är öppen.
+Repeat	Upprepa
+New	Nytt
+On/off	På/av
+Alarm	Alarm
+Snooze	Snooza
++1 minute	+1 minut
+Your cities	Dina städer
+Pin a city	Fäst en stad
+No alarm set	Inget alarm inställt
+Set one on the Alarms page	Ställ in ett på sidan Alarm
+Timer ends at	Timern slutar kl.
+Timer paused	Timern är pausad
+Stopwatch running	Tidtagaruret går
+No cities pinned yet	Inga fästa städer än
+Pick a region and tap + beside a city	Välj en region och tryck på + vid en stad
+Pick a region to pin more cities, up to eight	Välj en region för att fästa fler städer, upp till åtta
+Eight cities pinned: tap a check to remove one	Åtta städer fästa: tryck på en bock för att ta bort en
+seconds	sekunder
+minutes	minuter
+Running	Går
+{0} lap	{0} varv
+{0} laps	{0} varv
+fastest {0}	snabbast {0}
+average {0}	snitt {0}
+Add an alarm, then turn the dial to its time	Lägg till ett alarm och vrid ratten till tiden
+hours	timmar
+Minute	Minut
+Hour	Timme
+{0} min	{0} min
+World	Världen
+Mon	Mån
+Tue	Tis
+Wed	Ons
+Thu	Tor
+Fri	Fre
+Sat	Lör
+Sun	Sön
+Pinned	Fästa
+America	Amerika
+Oceania	Oceanien
+Same time	Samma tid
+Coordinated Universal Time	Koordinerad universell tid
+# Countries (zone.tab/iso3166.tab names), from the system locale data
+Albania	Albanien
+Algeria	Algeriet
+Antarctica	Antarktis
+Antigua & Barbuda	Antigua och Barbuda
+Armenia	Armenien
+Australia	Australien
+Austria	Österrike
+Azerbaijan	Azerbajdzjan
+Belgium	Belgien
+Bosnia & Herzegovina	Bosnien och Hercegovina
+Bouvet Island	Bouvetön
+Brazil	Brasilien
+Britain (UK)	Storbritannien
+British Indian Ocean Territory	Chagosöarna
+Bulgaria	Bulgarien
+Cambodia	Kambodja
+Cameroon	Kamerun
+Canada	Kanada
+Cape Verde	Kap Verde
+Caribbean NL	Karibiska Nederländerna
+Cayman Islands	Caymanöarna
+Central African Rep.	Centralafrikanska republiken
+Chad	Tchad
+China	Kina, fastlandet
+Christmas Island	Julön
+Cocos (Keeling) Islands	Kokosöarna
+Comoros	Komorerna
+Congo (Dem. Rep.)	Kongo-Kinshasa
+Congo (Rep.)	Kongo-Brazzaville
+Cook Islands	Cooköarna
+Croatia	Kroatien
+Cuba	Kuba
+Cyprus	Cypern
+Czech Republic	Tjeckien
+Denmark	Danmark
+Dominican Republic	Dominikanska republiken
+East Timor	Östtimor
+Egypt	Egypten
+Equatorial Guinea	Ekvatorialguinea
+Estonia	Estland
+Eswatini (Swaziland)	Eswatini
+Ethiopia	Etiopien
+Falkland Islands	Falklandsöarna
+Faroe Islands	Färöarna
+France	Frankrike
+French Guiana	Franska Guyana
+French Polynesia	Franska Polynesien
+French S. Terr.	Franska sydterritorierna
+Georgia	Georgien
+Germany	Tyskland
+Greece	Grekland
+Greenland	Grönland
+Heard Island & McDonald Islands	Heardön och McDonaldöarna
+Hong Kong	Hongkong
+Hungary	Ungern
+Iceland	Island
+India	Indien
+Indonesia	Indonesien
+Iraq	Irak
+Ireland	Irland
+Italy	Italien
+Jordan	Jordanien
+Kazakhstan	Kazakstan
+Korea (North)	Nordkorea
+Korea (South)	Sydkorea
+Kyrgyzstan	Kirgizistan
+Latvia	Lettland
+Lebanon	Libanon
+Libya	Libyen
+Lithuania	Litauen
+Luxembourg	Luxemburg
+Madagascar	Madagaskar
+Maldives	Maldiverna
+Marshall Islands	Marshallöarna
+Mauritania	Mauretanien
+Mexico	Mexiko
+Micronesia	Mikronesien
+Moldova	Moldavien
+Mongolia	Mongoliet
+Morocco	Marocko
+Mozambique	Moçambique
+Netherlands	Nederländerna
+New Caledonia	Nya Kaledonien
+New Zealand	Nya Zeeland
+Norfolk Island	Norfolkön
+North Macedonia	Nordmakedonien
+Northern Mariana Islands	Nordmarianerna
+Norway	Norge
+Palestine	Palestinska territorierna
+Papua New Guinea	Papua Nya Guinea
+Philippines	Filippinerna
+Pitcairn	Pitcairnöarna
+Poland	Polen
+Romania	Rumänien
+Russia	Ryssland
+Samoa (American)	Amerikanska Samoa
+Samoa (western)	Samoa
+Sao Tome & Principe	São Tomé och Príncipe
+Saudi Arabia	Saudiarabien
+Serbia	Serbien
+Seychelles	Seychellerna
+Slovakia	Slovakien
+Slovenia	Slovenien
+Solomon Islands	Salomonöarna
+South Africa	Sydafrika
+South Georgia & the South Sandwich Islands	Sydgeorgien och Sydsandwichöarna
+South Korea	Sydkorea
+South Sudan	Sydsudan
+Spain	Spanien
+St Barthelemy	S:t Barthélemy
+St Helena	S:t Helena
+St Kitts & Nevis	S:t Kitts och Nevis
+St Lucia	S:t Lucia
+St Maarten (Dutch)	Sint Maarten
+St Martin (French)	Saint-Martin
+St Pierre & Miquelon	S:t Pierre och Miquelon
+St Vincent	S:t Vincent och Grenadinerna
+Suriname	Surinam
+Svalbard & Jan Mayen	Svalbard och Jan Mayen
+Sweden	Sverige
+Switzerland	Schweiz
+Syria	Syrien
+Tajikistan	Tadzjikistan
+Tokelau	Tokelauöarna
+Trinidad & Tobago	Trinidad och Tobago
+Tunisia	Tunisien
+Turkey	Turkiet
+Turks & Caicos Is	Turks- och Caicosöarna
+US minor outlying islands	USA:s yttre öar
+Ukraine	Ukraina
+United Arab Emirates	Förenade Arabemiraten
+United Kingdom	Storbritannien
+United States	USA
+Vatican City	Vatikanstaten
+Virgin Islands (UK)	Brittiska Jungfruöarna
+Virgin Islands (US)	Amerikanska Jungfruöarna
+Wallis & Futuna	Wallis- och Futunaöarna
+Western Sahara	Västsahara
+Yemen	Jemen
+Åland Islands	Åland
+AM/PM	FM/EM
+Laps	Varv
+Missed alarm {0}	Missat alarm {0}
+Nightstand	Nattduksbord
+Tap to light up	Tryck för att tända
+Timer ended at {0}	Timern tog slut {0}
+{month} {day}, {year}	{month} {day}, {year}

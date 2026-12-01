@@ -108,6 +108,17 @@ def lease_shims(app):
     return str(Path(app) / 'runtime/portmaster_files/kms/$LIB/librgds-drm-lease.so')
 
 
+def two_screen_app(rom):
+    """An app whose app.ini asks for both screens, on RG DS OS (the only place both can be leased to it)."""
+    import apps
+    if not apps.is_app(rom): return False
+    from linux_platform import rgds_os
+    try:
+        return rgds_os() and apps.manifest(Path(rom).parent).get('screens') == 'both'
+    except OSError:
+        return False
+
+
 def enter_port():
     """preexec_fn of the port's bash: its own session, mount namespace and cgroup leaf."""
     os.setsid()
@@ -198,6 +209,9 @@ class PortMenu(GameMenu):
         self.keys = KeyGrab()
         self.user_stopped = False
         self.manager = self.rom.match('*/entry/PortMaster.sh')  # PortMaster itself, not a port
+        # A two-screen app (docs/APPS.md, screens=both) has both panels and no helper: Home closes it (stop_port),
+        # and the app saves as it goes. A lease cannot be handed back for a menu and taken again mid-run.
+        self.two_screens = two_screen_app(self.rom)
         for path in (self.state_file, self.port_status):
             path.unlink(missing_ok=True)
         mount_cgroups()
@@ -237,7 +251,7 @@ class PortMenu(GameMenu):
         """The port's half of the leases (RG DS OS): each of its processes asks the runner for a lease of the top
         panel when it opens the card (drm_lease.PanelLeases.serve). Returns the descriptors the port inherits: none."""
         if self.leases is None: return ()
-        self.leases.environment(env, 'top')
+        self.leases.environment(env, 'both' if self.two_screens else 'top')
         env['LD_PRELOAD'] = ' '.join(p for p in (lease_shims(self.app), env.get('LD_PRELOAD', '')) if p)
         return ()
 
@@ -250,6 +264,14 @@ class PortMenu(GameMenu):
         self.ready.unlink(missing_ok=True)
         self.write_state('idle')
         from linux_platform import rgds_os
+        if self.two_screens:
+            if not rgds_os(): return False  # elsewhere the app gets the top screen only (apps.launch_plan)
+            from drm_lease import PanelLeases
+            try:
+                self.leases = PanelLeases(top='DSI-2', bottom='DSI-1', together=True)
+            except OSError as error:
+                print('RGDS app: no panel lease (%s); it opens the card itself' % error, file=sys.stderr, flush=True)
+            return False
         if rgds_os():
             from drm_lease import PanelLeases
             try:

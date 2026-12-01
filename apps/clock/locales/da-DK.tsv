@@ -1,0 +1,242 @@
+# UTF-8 source	translation. One entry per line.
+AM	AM
+PM	PM
+in less than a minute	om under et minut
+in {0} days	om {0} dage
+in {0} h {1} min	om {0} t {1} min
+in {0} min	om {0} min
+Same time as here	Samme tid som her
+{0} h behind	{0} t bagud
+{0} h ahead	{0} t foran
+Once	Én gang
+Every day	Hver dag
+Weekdays	Hverdage
+Weekends	Weekender
+Tomorrow	I morgen
+Snoozed for 9 minutes	Udsat i 9 minutter
+Eight cities is the most: remove one first	Højst otte byer: fjern en først
+{0} pinned	{0} er fastgjort
+Turn the dial to set a time	Drej skiven for at indstille en tid
+Pause and reset to set a new time	Sæt på pause og nulstil for at indstille en ny tid
+That is 99 laps: reset to start again	Det er 99 omgange: nulstil for at starte forfra
+Rings	Ringer
+Twelve alarms is the most: delete one first	Højst tolv alarmer: slet en først
+Alarm set	Alarm indstillet
+rings	ringer
+Alarm deleted	Alarm slettet
+Clock	Ur
+{day} {month} {year}	{day}. {month} {year}
+Week {0}	Uge {0}
+Pages	Sider
+Sun overhead	Solen står over
+N	N
+S	S
+E	Ø
+W	V
+World clock	Verdensur
+Pin a city from the list below	Fastgør en by fra listen nedenfor
+Daylight	Dagslys
+Twilight	Tusmørke
+Cities	Byer
+Region	Region
+Pin	Fastgør
+Timer	Timer
+Ends at	Slutter kl.
+Time's up	Tiden er gået
+Ready	Klar
+Turn the dial below	Drej skiven nedenfor
+Turn	Drej
+Min/Sec	Min/sek
+Stopwatch	Stopur
+Lap time	Omgangstid
+Laps land here	Omgange vises her
+Fastest	Hurtigst
+Slowest	Langsomst
+Alarms	Alarmer
+New alarm	Ny alarm
+Edit alarm	Redigér alarm
+Next alarm	Næste alarm
+No alarms yet	Ingen alarmer endnu
+All alarms are off	Alle alarmer er slået fra
+Snoozed	Udsat
+Leave it on screen: the handheld cannot wake from sleep yet.	Lad det stå fremme: konsollen kan ikke vågne fra dvale endnu.
+Alarms ring only while Clock is open.	Alarmer ringer kun, mens Ur er åben.
+Repeat	Gentag
+New	Ny
+On/off	Til/fra
+Alarm	Alarm
+Snooze	Udsæt
++1 minute	+1 minut
+Your cities	Dine byer
+Pin a city	Fastgør en by
+No alarm set	Ingen alarm indstillet
+Set one on the Alarms page	Indstil en på siden Alarmer
+Timer ends at	Timeren slutter kl.
+Timer paused	Timeren er sat på pause
+Stopwatch running	Stopuret kører
+No cities pinned yet	Ingen byer fastgjort endnu
+Pick a region and tap + beside a city	Vælg en region, og tryk på + ved en by
+Pick a region to pin more cities, up to eight	Vælg en region for at fastgøre flere byer, op til otte
+Eight cities pinned: tap a check to remove one	Otte byer fastgjort: tryk på et flueben for at fjerne en
+seconds	sekunder
+minutes	minutter
+Running	Kører
+{0} lap	{0} omgang
+{0} laps	{0} omgange
+fastest {0}	hurtigst {0}
+average {0}	gennemsnit {0}
+Add an alarm, then turn the dial to its time	Tilføj en alarm, og drej skiven til tidspunktet
+hours	timer
+Minute	Minut
+Hour	Time
+{0} min	{0} min
+World	Verden
+Mon	Man
+Tue	Tir
+Wed	Ons
+Thu	Tor
+Fri	Fre
+Sat	Lør
+Sun	Søn
+Pinned	Fastgjorte
+America	Amerika
+Oceania	Oceanien
+Same time	Samme tid
+Coordinated Universal Time	Koordineret universaltid
+# Countries (zone.tab/iso3166.tab names), from the system locale data
+Albania	Albanien
+Algeria	Algeriet
+Antarctica	Antarktis
+Antigua & Barbuda	Antigua og Barbuda
+Armenia	Armenien
+Australia	Australien
+Austria	Østrig
+Azerbaijan	Aserbajdsjan
+Belgium	Belgien
+Bosnia & Herzegovina	Bosnien-Hercegovina
+Bouvet Island	Bouvetøen
+Brazil	Brasilien
+Britain (UK)	Storbritannien
+British Indian Ocean Territory	Chagosøerne
+Bulgaria	Bulgarien
+Cambodia	Cambodja
+Cameroon	Cameroun
+Cape Verde	Kap Verde
+Caribbean NL	De tidligere Nederlandske Antiller
+Cayman Islands	Caymanøerne
+Central African Rep.	Den Centralafrikanske Republik
+Chad	Tchad
+China	Kina, fastlandet
+Christmas Island	Juleøen
+Cocos (Keeling) Islands	Cocosøerne
+Comoros	Comorerne
+Congo (Dem. Rep.)	Congo-Kinshasa
+Congo (Rep.)	Congo-Brazzaville
+Cook Islands	Cookøerne
+Croatia	Kroatien
+Cyprus	Cypern
+Czech Republic	Tjekkiet
+Denmark	Danmark
+Dominican Republic	Den Dominikanske Republik
+East Timor	Timor-Leste
+Egypt	Egypten
+Equatorial Guinea	Ækvatorialguinea
+Estonia	Estland
+Eswatini (Swaziland)	Eswatini
+Ethiopia	Etiopien
+Falkland Islands	Falklandsøerne
+Faroe Islands	Færøerne
+France	Frankrig
+French Guiana	Fransk Guyana
+French Polynesia	Fransk Polynesien
+French S. Terr.	De Franske Besiddelser i Det Sydlige Indiske Ocean og Antarktis
+Georgia	Georgien
+Germany	Tyskland
+Greece	Grækenland
+Greenland	Grønland
+Heard Island & McDonald Islands	Heard Island og McDonald Islands
+Hong Kong	Hongkong
+Hungary	Ungarn
+Iceland	Island
+India	Indien
+Indonesia	Indonesien
+Iraq	Irak
+Ireland	Irland
+Italy	Italien
+Kazakhstan	Kasakhstan
+Korea (North)	Nordkorea
+Korea (South)	Sydkorea
+Kyrgyzstan	Kirgisistan
+Latvia	Letland
+Lebanon	Libanon
+Libya	Libyen
+Lithuania	Litauen
+Macau	Macao
+Madagascar	Madagaskar
+Maldives	Maldiverne
+Marshall Islands	Marshalløerne
+Mauritania	Mauretanien
+Micronesia	Mikronesien
+Mongolia	Mongoliet
+Morocco	Marokko
+Netherlands	Nederlandene
+New Caledonia	Ny Kaledonien
+North Macedonia	Nordmakedonien
+Northern Mariana Islands	Nordmarianerne
+Norway	Norge
+Palestine	De palæstinensiske områder
+Papua New Guinea	Papua Ny Guinea
+Philippines	Filippinerne
+Poland	Polen
+Romania	Rumænien
+Russia	Rusland
+Samoa (American)	Amerikansk Samoa
+Samoa (western)	Samoa
+Sao Tome & Principe	São Tomé og Príncipe
+Saudi Arabia	Saudi-Arabien
+Serbia	Serbien
+Seychelles	Seychellerne
+Slovakia	Slovakiet
+Slovenia	Slovenien
+Solomon Islands	Salomonøerne
+South Africa	Sydafrika
+South Georgia & the South Sandwich Islands	South Georgia og De Sydlige Sandwichøer
+South Korea	Sydkorea
+South Sudan	Sydsudan
+Spain	Spanien
+St Barthelemy	Saint Barthélemy
+St Helena	St. Helena
+St Kitts & Nevis	Saint Kitts og Nevis
+St Lucia	Saint Lucia
+St Maarten (Dutch)	Sint Maarten
+St Martin (French)	Saint Martin
+St Pierre & Miquelon	Saint Pierre og Miquelon
+St Vincent	Saint Vincent og Grenadinerne
+Suriname	Surinam
+Svalbard & Jan Mayen	Svalbard og Jan Mayen
+Sweden	Sverige
+Switzerland	Schweiz
+Syria	Syrien
+Tajikistan	Tadsjikistan
+Trinidad & Tobago	Trinidad og Tobago
+Tunisia	Tunesien
+Turkey	Tyrkiet
+Turks & Caicos Is	Turks- og Caicosøerne
+US minor outlying islands	Amerikanske oversøiske øer
+United Arab Emirates	De Forenede Arabiske Emirater
+United Kingdom	Storbritannien
+United States	USA
+Uzbekistan	Usbekistan
+Vatican City	Vatikanstaten
+Virgin Islands (UK)	De Britiske Jomfruøer
+Virgin Islands (US)	De Amerikanske Jomfruøer
+Wallis & Futuna	Wallis og Futuna
+Western Sahara	Vestsahara
+Åland Islands	Åland
+AM/PM	AM/PM
+Laps	Omgange
+Missed alarm {0}	Overset alarm {0}
+Nightstand	Natbord
+Tap to light up	Tryk for at tænde
+Timer ended at {0}	Timeren sluttede {0}
+{month} {day}, {year}	{month} {day}, {year}

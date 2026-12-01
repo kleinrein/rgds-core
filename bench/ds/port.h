@@ -3,6 +3,7 @@
 #include "hw.h"
 #define PORT(off) REG32(0x04FFFB00 + (off))
 #define PORT_MAGIC 0x50424752u
+
 enum {
     CMD_INFO = 1,
     CMD_BEGIN = 2,
@@ -14,7 +15,13 @@ enum {
     CMD_SHOT = 9,
     CMD_NOW = 10
 };
-enum { RUN_PACED, RUN_FF, RUN_UNCAPPED };
+
+enum {
+    RUN_PACED,
+    RUN_FF,
+    RUN_UNCAPPED
+};
+
 enum {
     F_FRAMES,
     F_PRESENTS,
@@ -41,7 +48,11 @@ enum {
     F_LOCKED,
     F_COUNT
 };
-static inline int port_present(void) { return PORT(0) == PORT_MAGIC; }
+
+static inline int port_present(void) {
+    return PORT(0) == PORT_MAGIC;
+}
+
 static inline u32 port_cmd(u32 cmd, u32 a, u32 b, u32 c) {
     PORT(4) = a;
     PORT(8) = b;
@@ -49,6 +60,15 @@ static inline u32 port_cmd(u32 cmd, u32 a, u32 b, u32 c) {
     PORT(0) = cmd;
     return PORT(0x14);
 }
-static inline void port_seek(u32 i) { PORT(0x18) = i; }
-static inline u32 port_get(void) { return PORT(0x1C); }
-static inline void port_put(u32 v) { PORT(0x1C) = v; }
+
+static inline void port_seek(u32 i) {
+    PORT(0x18) = i;
+}
+
+static inline u32 port_get(void) {
+    return PORT(0x1C);
+}
+
+static inline void port_put(u32 v) {
+    PORT(0x1C) = v;
+}

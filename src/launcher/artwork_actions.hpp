@@ -3,7 +3,9 @@
 // Members of App in main.cpp; included once, right after the class.
 
 void App::open_game_artwork(Page back) {
-    if (model.games.empty()) return;
+    if (model.games.empty()) {
+        return;
+    }
     artwork_return = back;
     artwork_match = fields(item_folder(model.selected) / "artwork.ini")["match_title"];
     artwork_result = fields(item_folder(model.selected) / "artwork-status.ini");
@@ -24,7 +26,9 @@ bool App::save_artwork_match(const std::string& title) {
         std::replace(clean.begin(), clean.end(), '\r', ' ');
         file << "schema=1\nmatch_title=" << clean << '\n';
         file.close();
-        if (!file) throw std::runtime_error("Could not save matching title.");
+        if (!file) {
+            throw std::runtime_error("Could not save matching title.");
+        }
         fs::rename(pending, path);
         artwork_match = clean;
         return true;
@@ -61,7 +65,9 @@ void App::game_artwork_action() {
         if (settings.focus == 1) {
             std::ofstream(o.data / "scraper/cancel").put('\n');
             notify("Stopping after this request.");
-        } else notify("Stop fetching before editing the match.");
+        } else {
+            notify("Stop fetching before editing the match.");
+        }
         dirty = true;
         return;
     }
@@ -70,12 +76,15 @@ void App::game_artwork_action() {
         return;
     }
     if (settings.focus == 2) {
-        if (save_artwork_match("")) notify("Using the ROM's game code and filename.");
+        if (save_artwork_match("")) {
+            notify("Using the ROM's game code and filename.");
+        }
         dirty = true;
         return;
     }
-    if (worker > 0 && (worker_action == "index" || worker_action == "device.info" || worker_action == "status"))
+    if (worker > 0 && (worker_action == "index" || worker_action == "device.info" || worker_action == "status")) {
         stop_worker();
+    }
     if (model.games[model.selected].demo) {
         notify("Add your DS games to fetch their artwork.");
         dirty = true;

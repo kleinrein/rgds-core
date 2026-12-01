@@ -58,34 +58,49 @@ public:
   void write_src(Cpu cpu, int ch, u32 v);
   void write_dst(Cpu cpu, int ch, u32 v);
   void write_cnt(Cpu cpu, int ch, u32 v);
+
   u32 read_cnt(Cpu cpu, int ch) const { return channel(cpu, ch).cnt; }
+
   u32 read_src(Cpu cpu, int ch) const { return channel(cpu, ch).src; }
+
   u32 read_dst(Cpu cpu, int ch) const { return channel(cpu, ch).dst; }
 
   // Trigger / cancel channels waiting on a start condition. On a DSi the
   // same condition also reaches the NDMA channels (Ndma), in their numbering.
   void check(Cpu cpu, u32 mode);
   void stop(Cpu cpu, u32 mode);
+
   bool any_running(Cpu cpu) const { return running_mask_[cpu == Cpu::ARM9 ? 0 : 1] != 0; }
+
   bool in_mode(Cpu cpu, u32 mode) const;
+
   // NDMA glue: its running state occupies bit 4 of the per-CPU mask so the
   // scheduler's test stays one load.
   void set_ndma_running(Cpu cpu, bool on) {
     u8& m = running_mask_[cpu == Cpu::ARM9 ? 0 : 1];
-    if (on) m |= 0x10;
-    else m &= static_cast<u8>(~0x10);
+    if (on) {
+      m |= 0x10;
+    } else {
+      m &= static_cast<u8>(~0x10);
+    }
   }
+
   void update_armed() { update_cart_armed(); }
+
   static u32 ndma_mode(u32 mode);
+
   void set_clock9_shift(u32 s) {
     shift9_ = s;
     track_progress_ = s > 1;
   } // DSi: report progress to Scheduler::now() (see dma_progress)
+
   u32 run_base_ = 0; // budget used by earlier channels in this Dma::run (progress base)
   bool track_progress_ = false;
+
   // Cached `in_mode(cart)` for either CPU: the cart transfer path asks per
   // word and per catch-up, and an eight-channel scan there was too costly.
   bool cart_armed() const { return cart_armed_; }
+
   // An enabled ARM9 channel in GXFIFO start mode exists: the geometry engine
   // asks after every command it retires, so the answer is kept, not searched.
   bool gx_armed() const { return gx_armed_; }
@@ -103,15 +118,23 @@ private:
   bool gx_armed_ = false;
   NDS& nds_;
   u8 running_mask_[2] = {}; // per CPU, bit n = channel n running (any_running is one load)
+
   void set_running(Channel& c, u32 v) {
     c.running = v;
     u8& m = running_mask_[c.cpu == Cpu::ARM9 ? 0 : 1];
-    if (v) m |= static_cast<u8>(1u << c.num);
-    else m &= static_cast<u8>(~(1u << c.num));
+    if (v) {
+      m |= static_cast<u8>(1u << c.num);
+    } else {
+      m &= static_cast<u8>(~(1u << c.num));
+    }
   }
+
   std::array<Channel, 8> ch_;
+
   Channel& channel(Cpu cpu, int n) { return ch_[static_cast<int>(cpu) * 4 + n]; }
+
   const Channel& channel(Cpu cpu, int n) const { return ch_[static_cast<int>(cpu) * 4 + n]; }
+
   void start(Channel& c);
   u32 run_channel(Channel& c, u32 budget);
   u32 run_channel_impl(Channel& c, u32 budget);

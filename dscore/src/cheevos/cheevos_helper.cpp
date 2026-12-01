@@ -46,17 +46,25 @@ bool is_file(const std::string& path) {
 }
 
 std::string find_program(const std::string& name) {
-  if (name.find('/') != std::string::npos) return ::access(name.c_str(), X_OK) == 0 ? name : std::string();
+  if (name.find('/') != std::string::npos) {
+    return ::access(name.c_str(), X_OK) == 0 ? name : std::string();
+  }
   const char* path = std::getenv("PATH");
   std::string dirs = path && *path ? path : "/usr/local/bin:/usr/bin:/bin";
   size_t at = 0;
   while (at <= dirs.size()) {
     size_t end = dirs.find(':', at);
-    if (end == std::string::npos) end = dirs.size();
+    if (end == std::string::npos) {
+      end = dirs.size();
+    }
     std::string dir = dirs.substr(at, end - at);
-    if (dir.empty()) dir = ".";
+    if (dir.empty()) {
+      dir = ".";
+    }
     const std::string candidate = dir + "/" + name;
-    if (is_file(candidate) && ::access(candidate.c_str(), X_OK) == 0) return candidate;
+    if (is_file(candidate) && ::access(candidate.c_str(), X_OK) == 0) {
+      return candidate;
+    }
     at = end + 1;
   }
   return {};
@@ -64,7 +72,9 @@ std::string find_program(const std::string& name) {
 
 void set_cloexec(int fd) {
   const int flags = ::fcntl(fd, F_GETFD);
-  if (flags >= 0) ::fcntl(fd, F_SETFD, flags | FD_CLOEXEC);
+  if (flags >= 0) {
+    ::fcntl(fd, F_SETFD, flags | FD_CLOEXEC);
+  }
 }
 
 class HelperBackend final : public Backend {
@@ -72,6 +82,7 @@ public:
   HelperBackend(HelperOptions o, std::string python) : o_(std::move(o)), python_(std::move(python)) {
     name_ = "helper (" + o_.script + ")";
   }
+
   ~HelperBackend() override { stop(); }
 
   const char* name() const override { return name_.c_str(); }
@@ -84,7 +95,9 @@ public:
 
   Response perform(const Request& req, const char* user_agent) override {
     Response res;
-    if (user_agent && *user_agent && o_.user_agent.empty()) o_.user_agent = user_agent;
+    if (user_agent && *user_agent && o_.user_agent.empty()) {
+      o_.user_agent = user_agent;
+    }
     for (const std::string* f : {&req.url, &req.body, &req.content_type, &req.save_path}) {
       if (f->find_first_of("\t\r\n") != std::string::npos) {
         res.error = "request has a tab or a newline in it";
@@ -106,7 +119,9 @@ public:
         std::string err;
         if (!start(err)) {
           res.error = err;
-          if (++deaths_ >= 2) given_up_ = true;
+          if (++deaths_ >= 2) {
+            given_up_ = true;
+          }
           return res;
         }
       }
@@ -124,7 +139,9 @@ public:
         return r;
       }
       res = std::move(r);
-      if (!died) return res;
+      if (!died) {
+        return res;
+      }
       std::fprintf(stderr, "cheevos: the achievements helper stopped (%s)%s\n", res.error.c_str(),
                    deaths_ + 1 >= 2 ? "; not starting it again" : "; starting it again");
       if (++deaths_ >= 2) {
@@ -158,24 +175,36 @@ private:
     // threaded process, only async-signal-safe calls are allowed.
     std::vector<std::string> args = {python_, "-B", o_.script, "serve", "--badges", o_.badges};
     std::vector<char*> argv;
-    for (std::string& a : args) argv.push_back(a.data());
+    for (std::string& a : args) {
+      argv.push_back(a.data());
+    }
     argv.push_back(nullptr);
 
     std::vector<std::string> env;
     for (char** e = environ; e && *e; ++e) {
       // The RG DS bridge is preloaded into this engine; python must not load it.
-      if (!std::strncmp(*e, "LD_PRELOAD=", 11) || !std::strncmp(*e, "RGDS_RA_USER_AGENT=", 19)) continue;
+      if (!std::strncmp(*e, "LD_PRELOAD=", 11) || !std::strncmp(*e, "RGDS_RA_USER_AGENT=", 19)) {
+        continue;
+      }
       env.emplace_back(*e);
     }
-    if (!o_.user_agent.empty()) env.push_back("RGDS_RA_USER_AGENT=" + o_.user_agent);
+    if (!o_.user_agent.empty()) {
+      env.push_back("RGDS_RA_USER_AGENT=" + o_.user_agent);
+    }
     std::vector<char*> envp;
-    for (std::string& e : env) envp.push_back(e.data());
+    for (std::string& e : env) {
+      envp.push_back(e.data());
+    }
     envp.push_back(nullptr);
 
     struct rlimit rl{};
     int max_fd = 1024;
-    if (::getrlimit(RLIMIT_NOFILE, &rl) == 0 && rl.rlim_cur != RLIM_INFINITY) max_fd = static_cast<int>(rl.rlim_cur);
-    if (max_fd > 65536) max_fd = 65536;
+    if (::getrlimit(RLIMIT_NOFILE, &rl) == 0 && rl.rlim_cur != RLIM_INFINITY) {
+      max_fd = static_cast<int>(rl.rlim_cur);
+    }
+    if (max_fd > 65536) {
+      max_fd = 65536;
+    }
 
     const pid_t pid = ::fork();
     if (pid < 0) {
@@ -187,13 +216,17 @@ private:
     if (pid == 0) {
       ::dup2(sv[1], 0);
       ::dup2(sv[1], 1);
-      for (int fd = 3; fd < max_fd; ++fd) ::close(fd);
+      for (int fd = 3; fd < max_fd; ++fd) {
+        ::close(fd);
+      }
       sigset_t none;
       sigemptyset(&none);
       ::sigprocmask(SIG_SETMASK, &none, nullptr);
       struct sigaction dfl{};
       dfl.sa_handler = SIG_DFL;
-      for (int s : {SIGPIPE, SIGINT, SIGTERM, SIGHUP, SIGCHLD}) ::sigaction(s, &dfl, nullptr);
+      for (int s : {SIGPIPE, SIGINT, SIGTERM, SIGHUP, SIGCHLD}) {
+        ::sigaction(s, &dfl, nullptr);
+      }
       ::execve(argv[0], argv.data(), envp.data());
       ::_exit(127);
     }
@@ -208,7 +241,9 @@ private:
   // Waits for the child to leave on its own for up to `grace_ms`, then TERM,
   // then KILL. Always reaps it.
   void reap(int grace_ms) {
-    if (pid_ <= 0) return;
+    if (pid_ <= 0) {
+      return;
+    }
     int status = 0;
     const long long until = now_ms() + grace_ms;
     for (;;) {
@@ -217,7 +252,9 @@ private:
         pid_ = -1;
         return;
       }
-      if (now_ms() >= until) break;
+      if (now_ms() >= until) {
+        break;
+      }
       ::poll(nullptr, 0, 10);
     }
     ::kill(pid_, SIGTERM);
@@ -228,7 +265,9 @@ private:
         pid_ = -1;
         return;
       }
-      if (now_ms() >= term_until) break;
+      if (now_ms() >= term_until) {
+        break;
+      }
       ::poll(nullptr, 0, 10);
     }
     ::kill(pid_, SIGKILL);
@@ -237,7 +276,9 @@ private:
   }
 
   void close_fd() {
-    if (fd_ >= 0) ::close(fd_);
+    if (fd_ >= 0) {
+      ::close(fd_);
+    }
     fd_ = -1;
     inbuf_.clear();
   }
@@ -245,13 +286,17 @@ private:
   // After a broken or hung exchange: no grace.
   void kill_now() {
     close_fd();
-    if (pid_ > 0) ::kill(pid_, SIGKILL);
+    if (pid_ > 0) {
+      ::kill(pid_, SIGKILL);
+    }
     reap(0);
   }
 
   // Shutdown: EOF on its stdin lets it finish what it is doing and leave.
   void stop() {
-    if (fd_ >= 0) ::shutdown(fd_, SHUT_WR);
+    if (fd_ >= 0) {
+      ::shutdown(fd_, SHUT_WR);
+    }
     reap(1000);
     close_fd();
   }
@@ -262,16 +307,24 @@ private:
     for (;;) {
       long long cap = cap_.load();
       long long until = deadline;
-      if (cap != 0 && cap < until) until = cap;
+      if (cap != 0 && cap < until) {
+        until = cap;
+      }
       const long long left = until - now_ms();
-      if (left <= 0) return 0;
+      if (left <= 0) {
+        return 0;
+      }
       pollfd p{fd_, events, 0};
       const int r = ::poll(&p, 1, static_cast<int>(left < 100 ? left : 100));
       if (r < 0) {
-        if (errno == EINTR) continue;
+        if (errno == EINTR) {
+          continue;
+        }
         return -1;
       }
-      if (r > 0) return 1;
+      if (r > 0) {
+        return 1;
+      }
     }
   }
 
@@ -297,15 +350,21 @@ private:
     size_t sent = 0;
     while (sent < line.size()) {
       const int w = wait_for(POLLOUT, deadline);
-      if (w == 0) return timed_out();
-      if (w < 0) return broken(std::string("poll: ") + std::strerror(errno));
+      if (w == 0) {
+        return timed_out();
+      }
+      if (w < 0) {
+        return broken(std::string("poll: ") + std::strerror(errno));
+      }
 #ifdef MSG_NOSIGNAL
       const ssize_t n = ::send(fd_, line.data() + sent, line.size() - sent, MSG_NOSIGNAL);
 #else
       const ssize_t n = ::send(fd_, line.data() + sent, line.size() - sent, 0);
 #endif
       if (n < 0) {
-        if (errno == EINTR || errno == EAGAIN) continue;
+        if (errno == EINTR || errno == EAGAIN) {
+          continue;
+        }
         return broken(std::string("write: ") + std::strerror(errno));
       }
       sent += static_cast<size_t>(n);
@@ -316,11 +375,17 @@ private:
       char buf[16384];
       while (inbuf_.size() < want) {
         const int w = wait_for(POLLIN, deadline);
-        if (w <= 0) return w;
+        if (w <= 0) {
+          return w;
+        }
         const ssize_t n = ::recv(fd_, buf, sizeof buf, 0);
-        if (n == 0) return -2; // EOF: it has gone
+        if (n == 0) {
+          return -2; // EOF: it has gone
+        }
         if (n < 0) {
-          if (errno == EINTR || errno == EAGAIN) continue;
+          if (errno == EINTR || errno == EAGAIN) {
+            continue;
+          }
           return -1;
         }
         inbuf_.append(buf, static_cast<size_t>(n));
@@ -331,25 +396,42 @@ private:
     for (;;) {
       size_t nl;
       while ((nl = inbuf_.find('\n')) == std::string::npos) {
-        if (inbuf_.size() > MAX_HEADER) return broken("unreadable answer from the achievements helper");
+        if (inbuf_.size() > MAX_HEADER) {
+          return broken("unreadable answer from the achievements helper");
+        }
         const int r = fill(inbuf_.size() + 1);
-        if (r == 0) return timed_out();
-        if (r == -2) return broken("it exited");
-        if (r < 0) return broken(std::string("read: ") + std::strerror(errno));
+        if (r == 0) {
+          return timed_out();
+        }
+        if (r == -2) {
+          return broken("it exited");
+        }
+        if (r < 0) {
+          return broken(std::string("read: ") + std::strerror(errno));
+        }
       }
-      if (nl > MAX_HEADER) return broken("unreadable answer from the achievements helper");
+      if (nl > MAX_HEADER) {
+        return broken("unreadable answer from the achievements helper");
+      }
       const std::string header = inbuf_.substr(0, nl);
       inbuf_.erase(0, nl + 1);
       unsigned long long got_id = 0;
       int status = 0;
       unsigned long long length = 0;
       char tail = 0;
-      if (std::sscanf(header.c_str(), "%llu %d %llu%c", &got_id, &status, &length, &tail) != 3 || length > MAX_BODY)
+      if (std::sscanf(header.c_str(), "%llu %d %llu%c", &got_id, &status, &length, &tail) != 3 || length > MAX_BODY) {
         return broken("unreadable answer from the achievements helper");
+      }
       const int r = fill(static_cast<size_t>(length));
-      if (r == 0) return timed_out();
-      if (r == -2) return broken("it exited");
-      if (r < 0) return broken(std::string("read: ") + std::strerror(errno));
+      if (r == 0) {
+        return timed_out();
+      }
+      if (r == -2) {
+        return broken("it exited");
+      }
+      if (r < 0) {
+        return broken(std::string("read: ") + std::strerror(errno));
+      }
       if (got_id != id) {
         // Belongs to a request given up on earlier.
         inbuf_.erase(0, static_cast<size_t>(length));
@@ -358,7 +440,9 @@ private:
       res.status = status;
       res.body.assign(inbuf_, 0, static_cast<size_t>(length));
       inbuf_.erase(0, static_cast<size_t>(length));
-      if (status == 0) res.error = "RetroAchievements could not be reached";
+      if (status == 0) {
+        res.error = "RetroAchievements could not be reached";
+      }
       return true;
     }
   }

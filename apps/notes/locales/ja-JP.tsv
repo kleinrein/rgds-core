@@ -1,0 +1,31 @@
+# UTF-8 source	translation. One entry per line.
+The last line: R turns to a new page	最後の行です: R で新しいページへ
+This page is empty	このページは空です
+New page	新しいページ
+Page deleted	ページを削除しました
+Could not export the page	ページを書き出せませんでした
+Choose	選ぶ
+Turn page	ページをめくる
+Pages	ページ
+New line	改行
+Write here with your finger	ここに指で書けます
+Page {0} of {1}	ページ {0}/{1}
+Lined	罫線
+Dotted	ドット
+Plain	無地
+Press again to delete	もう一度押すと削除
+Delete page	ページを削除
+Move earlier	前へ移動
+Move later	後ろへ移動
+Export PNG	PNG で書き出す
+Export saves the page as a picture in	書き出すとページは画像として次の場所に保存されます
+Saved {0} in	{0} を保存しました:
+Redo	やり直す
+Tool	ツール
+Two fingers move the page	2本指でページを動かす
+Ink	インク
+Black	ブラック
+Blue	ブルー
+Red	レッド
+Green	グリーン
+A page could not be read; its file was kept as {0}	読み込めないページがありました。ファイルは {0} として残しています

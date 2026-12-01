@@ -29,7 +29,11 @@ constexpr u32 OFF_JC_PT = 0;                    // JitCpuHot::pt
 constexpr u32 OFF_JC_TIM = sizeof(void*);       // JitCpuHot::timing
 constexpr u32 OFF_JC_ARENA = 2 * sizeof(void*); // JitCpuHot::arena
 constexpr u32 OFF_JC_TABLE = 3 * sizeof(void*); // JitCpuHot::table
-inline constexpr u32 off_reg(u32 r) { return OFF_REGS + 4 * r; }
+
+inline constexpr u32 off_reg(u32 r) {
+  return OFF_REGS + 4 * r;
+}
+
 // USR r13/r14 bank slots for inline `LDM ^` / `STM ^`; must stay in ldr_w reach.
 constexpr u32 OFF_BANK_R13 = offsetof(CpuContext, bank_r13);
 constexpr u32 OFF_BANK_R14 = offsetof(CpuContext, bank_r14);
@@ -41,10 +45,21 @@ constexpr u32 ALERT_HALTED = 2;
 
 // ---- blocks -----------------------------------------------------------------------
 // Key = guest pc | Thumb in bit 0.
-inline constexpr u32 make_key(u32 pc, bool thumb) { return thumb ? (pc & ~1u) | 1u : (pc & ~3u); }
-inline constexpr u32 key_pc(u32 key) { return key & ~1u; }
-inline constexpr bool key_thumb(u32 key) { return key & 1; }
-inline constexpr u32 key_r15(u32 key) { return key_pc(key) + (key_thumb(key) ? 4 : 8); }
+inline constexpr u32 make_key(u32 pc, bool thumb) {
+  return thumb ? (pc & ~1u) | 1u : (pc & ~3u);
+}
+
+inline constexpr u32 key_pc(u32 key) {
+  return key & ~1u;
+}
+
+inline constexpr bool key_thumb(u32 key) {
+  return key & 1;
+}
+
+inline constexpr u32 key_r15(u32 key) {
+  return key_pc(key) + (key_thumb(key) ? 4 : 8);
+}
 
 // DS_JIT_DENSITY: one slot per translation (not per key).
 struct DensitySlot {
@@ -186,21 +201,26 @@ struct Runtime {
     u32 fault, patch, resume;
     u64 guest;
   };
+
   struct FmBlock {
     const u8* entry;
     u32 size;
     u32 first;
     u32 count;
   };
+
   std::vector<FmBlock> fm_blocks;
   std::vector<FmRel> fm_rels;
   std::unordered_set<u64> fm_slow; // fm_key()s
   u64 fm_slow_bits[1024] = {};     // hash prefilter for fm_slow
+
   static u32 fm_bit(u64 key) { return static_cast<u32>((key * 0x9E3779B97F4A7C15ull) >> 48); }
+
   bool fm_is_slow(u64 key) const {
     const u32 b = fm_bit(key);
     return (fm_slow_bits[b >> 6] >> (b & 63) & 1) && fm_slow.count(key);
   }
+
   u8* fm_guard = nullptr; // 32-bit: 64 MB PROT_NONE
   // Faults, drained into fm_slow on the emulation thread (handler can't allocate).
   u64 fm_ring[512] = {};
@@ -209,30 +229,37 @@ struct Runtime {
   std::vector<FmRel> fm_new;    // moved to fm_rels on block install
   std::deque<Block> block_pool; // deque: stable addresses
   size_t blocks_live = 0;       // since last reset; translate() resets at MAX_BLOCKS
+
   // host page -> blocks; span = lo | hi << 16 (page offsets) for store range tests.
   struct PageBlocks {
     std::vector<Block*> blocks;
     std::vector<u32> span;
+
     void add(Block* b, u32 lo, u32 hi) {
       blocks.push_back(b);
       span.push_back(lo | (hi << 16));
     }
+
     void remove_at(size_t k) {
       blocks[k] = blocks.back();
       blocks.pop_back();
       span[k] = span.back();
       span.pop_back();
     }
+
     bool remove(const Block* b) {
-      for (size_t k = 0; k < blocks.size(); ++k)
+      for (size_t k = 0; k < blocks.size(); ++k) {
         if (blocks[k] == b) {
           remove_at(k);
           return true;
         }
+      }
       return false;
     }
+
     bool empty() const { return blocks.empty(); }
   };
+
   std::unordered_map<const u8*, PageBlocks> code_pages;
   bool trace = false;
   bool strict = false;  // budget check after every instruction (interpreter lockstep)
@@ -248,7 +275,10 @@ struct Runtime {
 };
 
 Runtime& rt();
-inline u64 fm_key(bool arm9, u32 pc, bool thumb) { return (u64{arm9 ? 0u : 1u} << 33) | (u64{thumb} << 32) | pc; }
+
+inline u64 fm_key(bool arm9, u32 pc, bool thumb) {
+  return (u64{arm9 ? 0u : 1u} << 33) | (u64{thumb} << 32) | pc;
+}
 
 // Runtime services used by the translator.
 void invalidate_host_range(const u8* host_page, const u8* lo, const u8* hi);
@@ -257,6 +287,7 @@ void lut_insert(JitCpu& jc, Block* b);
 DensitySlot* density_new_slot();            // null unless DS_JIT_DENSITY
 Block* translate(JitCpu& jc, u32 key);      // null when the arena is full
 const u8* find_native(JitCpu& jc, u32 key); // translates on miss; null when arena is full
+
 // ---- backend (a64/, a32/) ----
 namespace backend {
 // Bytes the killed-block redirect overwrites; every block is at least this long.

@@ -1,0 +1,189 @@
+# UTF-8 source	translation. One entry per line.
+{0} of {1}	{0} sur {1}
+Every button works	Tous les boutons fonctionnent
+Only the handheld's own pad reports {0}	Seules les commandes de la console signalent {0}
+Every square responds	Chaque case répond
+Record something first	Enregistrez d’abord quelque chose
+No sound output: {0}	Aucune sortie son : {0}
+SDL cannot record here: {0}	SDL ne peut pas enregistrer ici : {0}
+no microphone	aucun micro
+Recording	Enregistrement
+Could not save the report	Impossible d’enregistrer le rapport
+Report saved	Rapport enregistré
+Starting over	On recommence
+All buttons work	Tous les boutons marchent
+No stick on	Pas de stick sur
+this computer	cet ordinateur
+go round	faites le tour
+keyboard	clavier
+Presses show here	Les appuis s’affichent ici
+first	premier
+Press every button on the list below	Appuyez sur chaque bouton de la liste ci-dessous
+Pages	Pages
+Every button is listened to: tap a tab to leave	Tous les boutons sont écoutés : touchez un onglet pour sortir
+Stick round	Stick en rond
+L3 click	Clic L3
+handheld only	console uniquement
+The system's keys (not waited for)	Les touches du système (non attendues)
+seen	vue
+Home closes this app, power sleeps, volume changes the level.	Accueil ferme l’app, marche/arrêt met en veille, volume règle le son.
+{0} of {1} squares	{0} cases sur {1}
+{0} covered	{0} couvert
+{0} reports/s	{0} relevés/s
+jitter {0} px	tremblement {0} px
+hold still for jitter	restez immobile pour le tremblement
+{0} / {1} fingers	{0} / {1} doigts
+Draw on the lower screen	Dessinez sur l’écran du bas
+Square test	Test des cases
+Paint every square	Coloriez chaque case
+Slide a finger over the whole screen	Faites glisser un doigt sur tout l’écran
+Draw here with one finger or more	Dessinez ici avec un ou plusieurs doigts
+Squares	Cases
+Side by side: the two bars should stay in line	Côte à côte : les deux barres doivent rester alignées
+Over the hinge: no jump or pause in the gap	Par-dessus la charnière : ni saut ni pause dans l’écart
+X: other sweep   A, B or a tap: stop	X : autre balayage   A, B ou une touche : arrêt
+{0} on the lower screen	{0} sur l’écran du bas
+Look for pixels that stay dark or lit, and for bands in the ramps.	Cherchez des pixels qui restent éteints ou allumés, et des bandes dans les dégradés.
+Screen	Écran
+Sync	Synchro
+Sync test	Test de synchro
+across the hinge	à travers la charnière
+Show on	Afficher sur
+Sweep	Balayage
+Your recording	Votre enregistrement
+1 kHz tone	Son à 1 kHz
+Play a tone below	Jouez un son ci-dessous
+Each side alone, then a sweep	Chaque côté seul, puis un balayage
+Microphone	Micro
+silence	silence
+loudest {0} dB	maximum {0} dB
+off	éteint
+Speak or blow while it listens	Parlez ou soufflez pendant l’écoute
+Recording...	Enregistrement…
+No recording yet	Aucun enregistrement pour l’instant
+Play	Lire
+Recording: speak now	Enregistrement : parlez maintenant
+Listening: speak, clap or blow	Écoute : parlez, applaudissez ou soufflez
+Playing: listen to each side	Lecture : écoutez chaque côté
+Nothing is opened until you play or listen	Rien n’est ouvert tant que vous ne jouez ni n’écoutez
+Sound is free again	Le son est de nouveau libre
+{0}% strength	Intensité {0} %
+Tap a pattern below to feel it	Touchez un motif ci-dessous pour le ressentir
+Rumble {0}%	Vibration {0} %
+Felt through the motor at this strength, apart from the Menu haptics setting	Ressenti via le moteur à cette intensité, hors réglage d’haptique du menu
+No motor on this computer: the pattern is drawn, not felt	Pas de moteur sur cet ordinateur : le motif est dessiné, pas ressenti
+Held rumble, as games use it	Vibration continue, comme dans les jeux
+Not on this computer	Pas sur cet ordinateur
+No power supplies under {0}	Aucune alimentation dans {0}
+No battery among the power supplies	Aucune batterie parmi les alimentations
+Not reported	Non communiqué
+Chart above	Graphique ci-dessus
+Power supplies	Alimentations
+connected	connecté
+not connected	non connecté
+Lid	Clapet
+{0} problem	{0} problème
+{0} problems	{0} problèmes
+{0} of {1} work	{0} sur {1} fonctionnent
+Change	Changer
+Save report	Enregistrer le rapport
+saved	enregistré
+Buttons	Boutons
+Screens	Écrans
+Sound	Son
+Rumble	Vibration
+Report	Rapport
+Buttons & stick	Boutons et stick
+Sound & microphone	Son et micro
+Battery & lid	Batterie et clapet
+Black	Noir
+Grey 50%	Gris 50 %
+Grey steps	Paliers de gris
+Smooth ramp	Dégradé lisse
+Colour ramps	Dégradés de couleur
+Checker 1 pixel	Damier 1 pixel
+Checker 16	Damier 16
+Top	Haut
+Bottom	Bas
+Record 3 s	Enregistrer 3 s
+Play back	Réécouter
+Listen	Écouter
+then play back	puis réécouter
+louder	plus fort
+live meter	vumètre en direct
+Not checked	Non vérifié
+Works	Fonctionne
+Problem	Problème
+Up	Haut
+Down	Bas
+Stick	Stick
+Position	Position
+Reach	Amplitude
+Roundness error	Erreur de rondeur
+Rests off centre	Repos décentré
+Buttons from	Boutons depuis
+Power button	Marche/arrêt
+Volume +	Volume +
+Volume -	Volume -
+Current	Courant
+Power	Puissance
+Temperature	Température
+Charge	Charge
+Handled by the system	Géré par le système
+Closing it puts the handheld to sleep	Le fermer met la console en veille
+Not readable	Illisible
+Closed	Fermé
+Open	Ouvert
+Unfavourite	Retirer favori
+Mains	Secteur
+Wireless	Sans fil
+Discharging	Décharge
+Not charging	Pas en charge
+Full	Pleine
+Unknown	Inconnu
+{0} of {1} ticked	{0} sur {1} cochés
+stick reach {0}	amplitude du stick {0}
+{0} of {1} patterns shown	{0} motifs sur {1} affichés
+left	gauche
+right	droite
+sweep	balayage
+Nothing played yet	Rien n’a encore été joué
+Played {0}	Joué : {0}
+Not listened to yet	Pas encore écouté
+Loudest {0} dB	Maximum {0} dB
+heard sound	son détecté
+nearly silent	presque silencieux
+{0} played	{0} joués
+No microphone	Aucun micro
+Battery found, no charge reading	Batterie trouvée, pas de niveau de charge
+Closing it puts the handheld to sleep; the system handles it	La fermer met la console en veille ; le système s’en occupe
+Draw on either screen	Dessinez sur l’un ou l’autre écran
+Every square on the top screen responds	Chaque case de l’écran du haut répond
+Headphones plugged in: the sound goes to them	Écouteurs branchés : le son y va
+Headphones: not plugged in	Écouteurs : non branchés
+Headphones: the jack cannot be read	Écouteurs : la prise ne peut pas être lue
+Hear nothing? Turn the volume up with Volume +.	Rien entendu ? Montez le son avec Volume +.
+Listening stopped after 30 s	Écoute arrêtée après 30 s
+Lower screen done	Écran du bas terminé
+No jack switch found	Aucun détecteur de prise trouvé
+Not tested here	Non testé ici
+Not tried yet	Pas encore essayé
+Now the lower screen	Maintenant l’écran du bas
+Now the top screen	Maintenant l’écran du haut
+Open the Battery page	Ouvrez la page Batterie
+Paint every square here too	Coloriez aussi chaque case ici
+Plug headphones in once	Branchez des écouteurs une fois
+Plugged in and out	Branchés et débranchés
+Press again	Appuyez encore
+R3 click	Clic R3
+Right stick round	Stick droit en rond
+Saved to {0}	Enregistré dans {0}
+Seen plugged in, not out yet	Vus branchés, pas encore débranchés
+This screen is a touchscreen as well	Cet écran est aussi tactile
+Top screen done	Écran du haut terminé
+Top screen: {0} covered	Écran du haut : {0} couvert
+both	les deux
+clears every result	efface tous les résultats
+right stick reach {0}	amplitude du stick droit {0}
+top {0} of {1}	haut {0} sur {1}
+{0}% charged	{0} % chargée

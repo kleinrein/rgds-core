@@ -12,7 +12,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 BINARY = Path(os.environ.get('RGDS_TEST_LAUNCHER', ROOT / 'build/host/rgds-launcher'))
 SETTINGS_PAGE = 1  # Page::Settings
-WIFI_SHEET, POWER_MODE_SHEET, POWER_MENU_SHEET = 1, 3, 5  # cc::Sheet
+WIFI_SHEET, POWER_MODE_SHEET, POWER_MENU_SHEET, ABOUT_SHEET = 1, 3, 5, 7  # cc::Sheet
 
 
 @unittest.skipUnless(shutil.which('clang++'), 'C++ compiler required')
@@ -97,7 +97,7 @@ class ControlCenterUITests(unittest.TestCase):
         self.assertEqual((cc['visible'], cc['late_draws']), (0, 0), cc)
         self.assertGreaterEqual(cc['page_draws'], 1, cc)
         # Light / Dark changes the page under it and the rows: a quick B draws both again as it leaves.
-        cc = self.run_ui('1300 key n\n1800 click 243 120\n1900 key b\n', seconds=3)
+        cc = self.run_ui('1300 key n\n1800 click 168 128\n1900 key b\n', seconds=3)
         self.assertEqual((cc['visible'], cc['dark'], cc['late_draws']), (0, 1, 2), cc)
 
     def test_a_short_pull_springs_back(self):
@@ -128,44 +128,55 @@ class ControlCenterUITests(unittest.TestCase):
         self.assertEqual(cc['visible'], 0, cc)
 
     def test_the_sliders_follow_the_finger_and_the_d_pad(self):
-        cc = self.run_ui('300 key n\n800 tap 100 266\n850 drag 300 266\n900 drag 500 266\n950 release\n')
-        self.assertEqual(cc['brightness'], 83, cc)
+        cc = self.run_ui('300 key n\n800 tap 100 268\n850 drag 300 268\n900 drag 500 268\n950 release\n')
+        self.assertEqual(cc['brightness'], 84, cc)
         # Down past Wi-Fi, two rows of toggles and Brightness to Volume, then two steps up.
         keys = ''.join(f'{600 + 100 * i} key Down\n' for i in range(4)) + '1100 key Right\n1200 key Right\n'
         cc = self.run_ui('300 key n\n' + keys)
         self.assertEqual((cc['volume'], cc['down']), (35, 1), cc)
 
     def test_toggles_act_in_place(self):
-        cc = self.run_ui('300 key n\n700 click 243 120\n')  # Light / Dark
+        cc = self.run_ui('300 key n\n700 click 168 128\n')  # Light / Dark
         self.assertEqual((cc['dark'], cc['down'], cc['page']), (1, 1, 0), cc)
-        cc = self.run_ui('300 key n\n700 click 395 198\n')  # Vibration
+        cc = self.run_ui('300 key n\n700 click 470 128\n')  # Vibration
         self.assertEqual(cc['haptics'], 0, cc)
 
     def test_power_mode_is_a_sheet_inside_the_shade(self):
-        cc = self.run_ui('300 key n\n700 click 395 120\n')
+        cc = self.run_ui('300 key n\n700 click 269 128\n')
         self.assertEqual((cc['sheet'], cc['page']), (POWER_MODE_SHEET, 0), cc)
-        cc = self.run_ui('300 key n\n700 click 395 120\n1100 click 395 270\n')  # Performance, the sheet's third row
+        cc = self.run_ui('300 key n\n700 click 269 128\n1100 click 269 291\n')  # Performance, the sheet's third row
         self.assertEqual((cc['power'], cc['sheet'], cc['down']), (3, 0, 1), cc)
 
     def test_wifi_lists_its_networks_inline(self):
-        cc = self.run_ui('300 key n\n700 click 190 48\n', seconds=3)
+        # A long press on Wi-Fi: its networks. A tap only switches it.
+        cc = self.run_ui('300 key n\n700 tap 118 52\n1300 release\n', seconds=3)
         self.assertEqual((cc['sheet'], cc['page'], cc['down']), (WIFI_SHEET, 0, 1), cc)
         # A tap beside the sheet closes the sheet, not the shade.
-        cc = self.run_ui('300 key n\n700 click 190 48\n1400 click 320 40\n', seconds=3)
+        cc = self.run_ui('300 key n\n700 tap 118 52\n1300 release\n1600 click 320 60\n', seconds=3)
         self.assertEqual((cc['sheet'], cc['down']), (0, 1), cc)
 
     def test_power_off_asks_for_a_second_press(self):
-        cc = self.run_ui('300 key n\n700 click 545 457\n1100 click 450 405\n')
+        cc = self.run_ui('300 key n\n700 click 571 200\n1100 click 466 363\n')
         self.assertEqual((cc['sheet'], cc['down']), (POWER_MENU_SHEET, 1), cc)
 
     def test_airplane_mode_turns_both_radios_off(self):
-        self.run_ui('300 key n\n1200 click 549 120\n', seconds=6)
+        self.run_ui('300 key n\n1200 click 370 128\n', seconds=6)
         status = (self.data / 'device/status.ini').read_text()
         self.assertIn('wifi=0', status)
         self.assertIn('bt=0', status)
 
+    def test_a_long_press_or_x_tells_what_a_control_is(self):
+        # Vibration held: its About card, and the lift does not switch it.
+        cc = self.run_ui('300 key n\n700 tap 470 128\n1300 release\n')
+        self.assertEqual((cc['sheet'], cc['haptics'], cc['down']), (ABOUT_SHEET, 1, 1), cc)
+        # From the D-pad: X on Mute (down from Wi-Fi), then B puts the card away and leaves the shade down.
+        cc = self.run_ui('300 key n\n700 key Down\n800 key x\n')
+        self.assertEqual(cc['sheet'], ABOUT_SHEET, cc)
+        cc = self.run_ui('300 key n\n700 key Down\n800 key x\n1200 key b\n')
+        self.assertEqual((cc['sheet'], cc['down']), (0, 1), cc)
+
     def test_settings_leaves_for_the_settings_page(self):
-        cc = self.run_ui('300 key n\n800 click 95 458\n')
+        cc = self.run_ui('300 key n\n800 click 470 200\n')
         self.assertEqual((cc['visible'], cc['page']), (0, SETTINGS_PAGE), cc)
 
 

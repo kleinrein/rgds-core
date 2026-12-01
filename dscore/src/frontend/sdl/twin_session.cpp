@@ -7,6 +7,7 @@
 #include "net/twin_mp.h"
 
 #include <algorithm>
+#include <cmath>
 #include <arpa/inet.h>
 #include <cerrno>
 #include <chrono>
@@ -36,7 +37,9 @@ using Seat = std::map<std::string, std::string>;
 
 std::string encode(const Seat& s) {
   std::string out;
-  auto put32 = [&](u32 v) { out.append(reinterpret_cast<const char*>(&v), 4); };
+  auto put32 = [&](u32 v) {
+    out.append(reinterpret_cast<const char*>(&v), 4);
+  };
   put32(kSeatVersion);
   for (const auto& [k, v] : s) {
     put32(static_cast<u32>(k.size()));
@@ -50,19 +53,27 @@ std::string encode(const Seat& s) {
 bool decode(const std::string& in, Seat& s) {
   size_t i = 0;
   auto get32 = [&](u32& v) {
-    if (i + 4 > in.size()) return false;
+    if (i + 4 > in.size()) {
+      return false;
+    }
     std::memcpy(&v, in.data() + i, 4);
     i += 4;
     return true;
   };
   u32 version;
-  if (!get32(version) || version != kSeatVersion) return false;
+  if (!get32(version) || version != kSeatVersion) {
+    return false;
+  }
   while (i < in.size()) {
     u32 kl, vl;
-    if (!get32(kl) || i + kl > in.size()) return false;
+    if (!get32(kl) || i + kl > in.size()) {
+      return false;
+    }
     std::string k = in.substr(i, kl);
     i += kl;
-    if (!get32(vl) || i + vl > in.size()) return false;
+    if (!get32(vl) || i + vl > in.size()) {
+      return false;
+    }
     s[k] = in.substr(i, vl);
     i += vl;
   }
@@ -71,7 +82,9 @@ bool decode(const std::string& in, Seat& s) {
 
 std::string slurp(const std::string& path) {
   std::ifstream f(path, std::ios::binary);
-  if (!f) return {};
+  if (!f) {
+    return {};
+  }
   std::ostringstream ss;
   ss << f.rdbuf();
   return ss.str();
@@ -82,7 +95,9 @@ bool spill(const std::string& path, const std::string& data) {
   return f && f.write(data.data(), static_cast<std::streamsize>(data.size()));
 }
 
-u8 bcd(int v) { return static_cast<u8>(((v / 10) % 10) << 4 | (v % 10)); }
+u8 bcd(int v) {
+  return static_cast<u8>(((v / 10) % 10) << 4 | (v % 10));
+}
 
 // This handheld's local time now, as the RTC's seven BCD bytes.
 void now_bcd(u8 out[7]) {
@@ -110,9 +125,16 @@ std::string hex(const u8* p, size_t n) {
 
 Seat seat_of(const TwinSession::Params& p) {
   Seat s;
+  // The file name is for display only; what must match is the cartridge: game code, header CRC and size.
   s["rom.name"] = std::filesystem::path(p.rom).filename().string();
   std::error_code ec;
   s["rom.size"] = std::to_string(std::filesystem::file_size(p.rom, ec));
+  u8 head[0x160] = {};
+  if (std::ifstream f(p.rom, std::ios::binary); f) {
+    f.read(reinterpret_cast<char*>(head), sizeof head);
+  }
+  s["rom.title"] = std::string(reinterpret_cast<const char*>(head), strnlen(reinterpret_cast<const char*>(head), 12));
+  s["rom.id"] = hex(head + 0x0C, 4) + "-" + hex(head + 0x15E, 2);
   s["save"] = slurp(p.save);
   s["fw_override"] = slurp(p.fw_override);
   s["user.nickname"] = p.user.nickname;
@@ -124,14 +146,68 @@ Seat seat_of(const TwinSession::Params& p) {
   s["timing"] = p.timing;
   s["idle_skip"] = p.idle_skip;
   s["jit"] = p.jit ? "1" : "0";
-  s["delay"] = std::to_string(p.delay);
+  s["slot2"] = p.rumble_pak ? "rumble" : "";
+  s["bios_id"] = std::to_string(p.bios_id);
+  s["firmware"] = slurp(p.firmware); // only a dump; the generated one is rebuilt from the user fields
   return s;
 }
+
+// DS_TWIN_WAITING_FILE exists while start() looks for or waits on the other handheld; the launcher shows "Join" by it.
+struct WaitingFile {
+  std::string path;
+
+  WaitingFile() {
+    if (const char* e = std::getenv("DS_TWIN_WAITING_FILE"); e && *e) {
+      path = e;
+      std::ofstream(path) << "1\n";
+      std::atexit([] { // an exit() during the wait
+        if (const char* p = std::getenv("DS_TWIN_WAITING_FILE")) {
+          std::remove(p);
+        }
+      });
+    }
+  }
+
+  ~WaitingFile() {
+    if (!path.empty()) {
+      std::remove(path.c_str());
+    }
+  }
+};
 } // namespace
 
+// Frames of input delay from the link: the smallest 1..4 whose time covers the worst of a few round trips (taken as
+// its 95th percentile) half way, with 50% on top and 6 ms for the two handhelds' frame loops. Inputs that still
+// come late stall both copies of the console, never desynchronise them.
+static int choose_delay(net::LanMp& lan, double& rtt_ms_out) {
+  constexpr int kPings = 16;
+  std::vector<double> rtt;
+  for (int i = 0; i < kPings; ++i) {
+    std::string pong;
+    u32 ip;
+    const auto t0 = std::chrono::steady_clock::now();
+    lan.send_seat("PING");
+    if (!lan.wait_seat(pong, ip, 500) || pong != "PONG") {
+      break;
+    }
+    rtt.push_back(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
+    usleep(20000); // spread over a second or so, as frames are
+  }
+  if (rtt.size() < 4) {
+    return 3; // no reading: the old fixed delay
+  }
+  rtt.erase(rtt.begin()); // the first carries the channel's start-up
+  std::sort(rtt.begin(), rtt.end());
+  const double p95 = rtt[std::min(rtt.size() - 1, static_cast<size_t>(rtt.size() * 0.95))];
+  rtt_ms_out = p95;
+  const double need_ms = p95 * 0.5 * 1.5 + 6.0;
+  return std::clamp(static_cast<int>(std::ceil(need_ms / (1000.0 / 59.83))), 1, 4);
+}
+
 std::unique_ptr<TwinSession> TwinSession::start(const Params& p, int scan_ms, int wait_ms, std::string& err) {
+  WaitingFile waiting;
   std::unique_ptr<TwinSession> t(new TwinSession);
-  t->delay_ = p.delay;
+  t->delay_ = p.delay > 0 ? p.delay : 3;
   Seat mine = seat_of(p), theirs;
   u32 peer_ip = 0;
   {
@@ -151,20 +227,32 @@ std::unique_ptr<TwinSession> TwinSession::start(const Params& p, int scan_ms, in
       const auto t0 = std::chrono::steady_clock::now();
       bool got = false;
       while (!got) {
+        if (p.cancel && p.cancel()) {
+          err = "cancelled";
+          return nullptr;
+        }
         const int left =
             wait_ms -
             static_cast<int>(
                 std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count());
-        if (left <= 0) break;
+        if (left <= 0) {
+          break;
+        }
         got = lan.wait_seat(blob, peer_ip, std::min(left, 1000));
-        if (got || !lan.rival_host()) continue;
+        if (got || !lan.rival_host()) {
+          continue;
+        }
         // Both handhelds started at once and both host: the one with the higher address joins the other.
         std::fprintf(stderr, "twin: the other handheld hosts too; joining it\n");
         lan.end_session();
         role = lan.start_auto(p.name, 3000, 2, false);
-        if (role == net::LanMp::Role::Guest) break;
+        if (role == net::LanMp::Role::Guest) {
+          break;
+        }
         role = lan.start_auto(p.name, 0, 2, true); // it went: host again
-        if (role == net::LanMp::Role::None) break;
+        if (role == net::LanMp::Role::None) {
+          break;
+        }
       }
       if (role == net::LanMp::Role::Host && (!got || !decode(blob, theirs))) {
         err = "nobody joined";
@@ -178,18 +266,38 @@ std::unique_ptr<TwinSession> TwinSession::start(const Params& p, int scan_ms, in
     t->host_ = role == net::LanMp::Role::Host;
     if (t->host_) {
       now_bcd(t->rtc_);
+      if (const char* at = std::getenv("DS_TWIN_RTC_AT"); at && std::strlen(at) == 14) { // tests: a fixed start
+        for (int k = 0; k < 7; ++k) {
+          t->rtc_[k] = static_cast<u8>(std::strtoul(std::string(at + 2 * k, 2).c_str(), nullptr, 16));
+        }
+      }
       mine["rtc"] = std::string(reinterpret_cast<const char*>(t->rtc_), 7);
+      // The input delay is the host's to choose, from the link as it measures it just now; the guest takes it.
+      t->delay_ = p.delay > 0 ? p.delay : choose_delay(lan, t->rtt_ms_);
+      mine["delay"] = std::to_string(t->delay_);
       lan.send_seat(encode(mine));
       std::string ok; // the guest says it has the seat before the session's channel goes
       u32 ip2;
-      if (!lan.wait_seat(ok, ip2, 3000)) std::fprintf(stderr, "twin: the guest did not confirm its seat\n");
+      if (!lan.wait_seat(ok, ip2, 3000)) {
+        std::fprintf(stderr, "twin: the guest did not confirm its seat\n");
+      }
     } else {
       lan.send_seat(encode(mine));
-      if (!lan.wait_seat(blob, peer_ip, wait_ms) || !decode(blob, theirs) || theirs["rtc"].size() != 7) {
+      bool got = false;
+      for (int left = wait_ms; !got && left > 0 && !(p.cancel && p.cancel()); left -= 500) {
+        got = lan.wait_seat(blob, peer_ip, std::min(left, 500));
+        if (got && blob.rfind("PING", 0) == 0) { // the host measuring the link: echo it at once
+          lan.send_seat("PONG");
+          got = false;
+          left += 500;
+        }
+      }
+      if (!got || !decode(blob, theirs) || theirs["rtc"].size() != 7) {
         err = "the host never sent its seat";
         return nullptr;
       }
       std::memcpy(t->rtc_, theirs["rtc"].data(), 7);
+      t->delay_ = std::clamp(std::atoi(theirs["delay"].c_str()), 1, 8);
       lan.send_seat("ok");
       lan.process(); // flush
       usleep(100000);
@@ -197,11 +305,15 @@ std::unique_ptr<TwinSession> TwinSession::start(const Params& p, int scan_ms, in
     t->peer_name_ = theirs["user.nickname"];
     lan.end_session();
   }
-  if (theirs["rom.name"] != mine["rom.name"] || theirs["rom.size"] != mine["rom.size"]) {
-    err = "the other handheld runs " + theirs["rom.name"] + ", not " + mine["rom.name"];
+  if (theirs["rom.id"] != mine["rom.id"] || theirs["rom.size"] != mine["rom.size"]) {
+    err = "the other handheld has a different version of " + mine["rom.title"];
     return nullptr;
   }
-  if (theirs["delay"] != mine["delay"] || theirs["jit"] != mine["jit"] || theirs["timing"] != mine["timing"]) {
+  if (theirs["bios_id"] != mine["bios_id"]) {
+    err = "the two handhelds run different BIOS files";
+    return nullptr;
+  }
+  if (theirs["jit"] != mine["jit"] || theirs["timing"] != mine["timing"]) {
     err = "the two handhelds' emulation settings differ";
     return nullptr;
   }
@@ -212,6 +324,8 @@ std::unique_ptr<TwinSession> TwinSession::start(const Params& p, int scan_ms, in
   const std::string block = t->tmp_ + "/link", peer_save = t->tmp_ + "/other.sav", peer_ovr = t->tmp_ + "/other.ovr";
   std::filesystem::remove(block);
   const bool have_save = !theirs["save"].empty() && spill(peer_save, theirs["save"]);
+  const std::string peer_fw = t->tmp_ + "/other.fw";
+  const bool have_fw = !theirs["firmware"].empty() && spill(peer_fw, theirs["firmware"]);
   const bool have_ovr = !theirs["fw_override"].empty() && spill(peer_ovr, theirs["fw_override"]);
 
   // The hidden console: the other player's, run as on their handheld.
@@ -232,7 +346,7 @@ std::unique_ptr<TwinSession> TwinSession::start(const Params& p, int scan_ms, in
                                    "--input-recv",
                                    std::to_string(their_port),
                                    "--input-delay",
-                                   theirs["delay"],
+                                   std::to_string(t->delay_),
                                    "--frameskip",
                                    "1000",
                                    "--mac-suffix",
@@ -249,10 +363,24 @@ std::unique_ptr<TwinSession> TwinSession::start(const Params& p, int scan_ms, in
                                    theirs["user.language"],
                                    "--rtc-at",
                                    hex(t->rtc_, 7)};
-  if (have_save) args.insert(args.end(), {"--save", peer_save});
-  if (have_ovr) args.insert(args.end(), {"--firmware-override", peer_ovr});
-  if (!theirs["timing"].empty()) args.insert(args.end(), {"--timing", theirs["timing"]});
-  if (theirs["jit"] == "0") args.push_back("--interp");
+  if (have_save) {
+    args.insert(args.end(), {"--save", peer_save});
+  }
+  if (have_ovr) {
+    args.insert(args.end(), {"--firmware-override", peer_ovr});
+  }
+  // The same BIOS pair as this engine (its id was checked against the other handheld's), the other player's
+  // firmware when it is a dump; always given, so nothing comes from the child's own defaults.
+  args.insert(args.end(), {"--bios9", p.bios9, "--bios7", p.bios7, "--firmware", have_fw ? peer_fw : ""});
+  if (theirs["slot2"] == "rumble") {
+    args.insert(args.end(), {"--slot2", "rumble"});
+  }
+  if (!theirs["timing"].empty()) {
+    args.insert(args.end(), {"--timing", theirs["timing"]});
+  }
+  if (theirs["jit"] == "0") {
+    args.push_back("--interp");
+  }
   const std::string idle = theirs["idle_skip"];
   const std::string log = t->tmp_ + "/hidden.log";
   t->hashes_ = std::fopen((t->tmp_ + "/visible.log").c_str(), "we");
@@ -264,7 +392,9 @@ std::unique_ptr<TwinSession> TwinSession::start(const Params& p, int scan_ms, in
       CPU_SET(p.child_core, &set);
       sched_setaffinity(0, sizeof set, &set);
     }
-    if (!idle.empty()) setenv("DS_IDLE_SKIP", idle.c_str(), 1);
+    if (!idle.empty()) {
+      setenv("DS_IDLE_SKIP", idle.c_str(), 1);
+    }
     const int fd = ::open(log.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
     if (fd >= 0) {
       dup2(fd, 1);
@@ -272,7 +402,9 @@ std::unique_ptr<TwinSession> TwinSession::start(const Params& p, int scan_ms, in
       close(fd);
     }
     std::vector<char*> argv;
-    for (auto& s : args) argv.push_back(s.data());
+    for (auto& s : args) {
+      argv.push_back(s.data());
+    }
     argv.push_back(nullptr);
     execv(argv[0], argv.data());
     std::fprintf(stderr, "twin: cannot run %s: %s\n", argv[0], std::strerror(errno));
@@ -289,6 +421,11 @@ std::unique_ptr<TwinSession> TwinSession::start(const Params& p, int scan_ms, in
     err = t->link_->error();
     return nullptr;
   }
+  // A hidden console that has ended must not keep this one waiting for its clock.
+  TwinSession* self = t.get();
+  const auto cancel = p.cancel;
+  t->link_->set_peer_alive([self, cancel] { return self->child_running() && !(cancel && cancel()); });
+  t->link_->set_patience_ms(std::getenv("DS_TWIN_PATIENCE_MS") ? std::atoi(std::getenv("DS_TWIN_PATIENCE_MS")) : 10000);
   t->inputs_ = net::InputLink::sender(std::string(in_addr) + ":" + std::to_string(my_port));
   if (!t->inputs_->ok()) {
     err = t->inputs_->error();
@@ -298,19 +435,25 @@ std::unique_ptr<TwinSession> TwinSession::start(const Params& p, int scan_ms, in
     t->pending_[static_cast<u32>(k)] = input::Frame{};
     t->inputs_->push(static_cast<u32>(k), input::Frame{});
   }
-  std::fprintf(stderr, "twin: %s %s at %s, %d frames of input delay\n", t->host_ ? "hosting" : "joined",
-               t->peer_name_.c_str(), in_addr, t->delay_);
+  std::fprintf(stderr, "twin: %s %s at %s, %d frames of input delay%s\n", t->host_ ? "hosting" : "joined",
+               t->peer_name_.c_str(), in_addr, t->delay_,
+               t->rtt_ms_ > 0 ? (" (link " + std::to_string(t->rtt_ms_).substr(0, 5) + " ms round trip, p95)").c_str()
+                              : "");
   return t;
 }
 
 TwinSession::~TwinSession() {
   link_.reset();   // says this console is gone, so the hidden one never waits for it
   inputs_.reset(); // and tells the other handheld, whose copy of this console then ends
-  if (hashes_) std::fclose(hashes_);
+  if (hashes_) {
+    std::fclose(hashes_);
+  }
   if (child_ > 0) {
     ::kill(child_, SIGTERM);
     int st;
-    for (int i = 0; i < 100 && waitpid(child_, &st, WNOHANG) == 0; ++i) usleep(10000);
+    for (int i = 0; i < 100 && waitpid(child_, &st, WNOHANG) == 0; ++i) {
+      usleep(10000);
+    }
     if (waitpid(child_, &st, WNOHANG) == 0) {
       ::kill(child_, SIGKILL);
       waitpid(child_, &st, 0);
@@ -343,12 +486,16 @@ input::Frame TwinSession::frame(const input::Frame& in) {
 }
 
 void TwinSession::after_frame(const u8* ram, size_t bytes) {
-  if (link_) link_->publish();
+  if (link_) {
+    link_->publish();
+  }
   net::log_ram_hash(frame_ - 1, ram, bytes, hashes_); // frame_ counts the frames begun; this is the one just run
 }
 
 bool TwinSession::child_running() {
-  if (child_ <= 0) return false;
+  if (child_ <= 0) {
+    return false;
+  }
   int st;
   if (waitpid(child_, &st, WNOHANG) == child_) {
     child_ = -1;

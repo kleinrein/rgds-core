@@ -87,6 +87,9 @@ SYSTEMS = {
     "arcade": (),
     # Flash games (Ruffle): a movie anywhere; a Flashpoint game pack is a .zip only in a Flash folder
     "flash": (".swf",),
+    # RPG Maker 2000/2003 games (EasyRPG): a game is a folder, given to the core as its database (RPG_RT.ldb), which no
+    # other system has; EasyRPG's own .easyrpg (a zipped game) anywhere. A plain .zip only in an EasyRPG folder.
+    "easyrpg": (".ldb", ".easyrpg"),
 }
 # Folders that name a system for files whose extension cannot (Mega Drive dumps are mostly plain .bin, which a
 # PlayStation data track also is): the games folders under /data/roms, with the names other frontends use.
@@ -102,6 +105,13 @@ FOLDER_SYSTEMS = {
     "dc": "dc",
     "dreamcast": "dc",
     "scummvm": "scummvm",
+    "easyrpg": "easyrpg",
+    "rpgmaker": "easyrpg",
+    "rpg maker": "easyrpg",
+    "rpg2000": "easyrpg",
+    "rpg2003": "easyrpg",
+    "rpgmaker2000": "easyrpg",
+    "rpgmaker2003": "easyrpg",
     "segacd": "segacd",
     "megacd": "segacd",
     "mega cd": "segacd",
@@ -237,7 +247,9 @@ FOLDER_EXTENSIONS = {
     "pico8": (".png",),
     "arcade": (".zip", ".7z"),
     # Flashpoint's game zips (content/<host>/...) and folders of a game's files zipped up
-    "flash": (".zip", ".spl")
+    "flash": (".zip", ".spl"),
+    # a game's folder zipped up (EasyRPG reads the zip itself)
+    "easyrpg": (".zip", ".ldb", ".easyrpg")
 }
 # The sets of Nintendo's two-monitor cabinets, by their MAME 0.78 names: they play through mame2003-plus, built with only
 # these boards (os/buildroot/package/libretro-mame2003-plus/two_monitors.py), whose frames play/profiles/arcade splits
@@ -303,7 +315,8 @@ LIBRETRO_CORES = {
     "gw": "gw",
     "scummvm": "scummvm",
     "arcade": "fbneo",  # but the two-monitor cabinets' sets: mame2003_plus (libretro_core)
-    "flash": "ruffle"
+    "flash": "ruffle",
+    "easyrpg": "easyrpg"
 }
 # A core's system folder when not the owner's BIOS folder: PPSSPP's assets come with the core and need no BIOS.
 LIBRETRO_SYSTEM_DIRS = {"psp": "/usr/share/libretro", "scummvm": "/usr/share/libretro"}
@@ -334,7 +347,8 @@ def provide_system_files(system, bios):
 MGBA_SYSTEMS = ("gba", "gbc", "gb")
 # Systems whose core cannot save its state (gw-libretro runs Lua): no checkpoints, their scores are their own saves.
 # Ruffle (Flash) has no save states: Flash games keep their own saves (SharedObjects).
-NO_CHECKPOINTS = ("gw", "scummvm", "flash")
+# EasyRPG has none either until its states are written as the game's own save (docs/EASYRPG_PLAN.md, phase 4).
+NO_CHECKPOINTS = ("gw", "scummvm", "flash", "easyrpg")
 
 
 def libretro_core(system, game=None):
@@ -354,7 +368,7 @@ SECONDS = (
 # A system's own screen when a game's shader is Default (assets/shaders/catalog.tsv): GBA screen
 # (its LCD's colour and pixel gaps), Game Boy screen (the dot matrix), Game Boy Color screen (its
 # faint grid). DS games use the default from Settings.
-SYSTEM_SHADERS = {"gba": 30, "gb": 31, "gbc": 32, "3ds": 0, "psp": 0, "gw": 0, "scummvm": 0}
+SYSTEM_SHADERS = {"gba": 30, "gb": 31, "gbc": 32, "3ds": 0, "psp": 0, "gw": 0, "scummvm": 0, "easyrpg": 0}
 # Shader groups made for one system's screen (the "... screens" families in
 # src/platform/shader_catalog.hpp): offered, and used, only for that system's games.
 DS_SCREENS = frozenset({4, 6, 8, 9, 11, 12, 14, 21, 22})
@@ -446,7 +460,7 @@ FRAMES = {
     "vectrex": "vectrex",
     "tv-grey": "nes,snes,md,segacd,pico,sms,sg,pce,pcecd,neo,psx,n64,saturn,dc,msx,cpc,zx,c64,atari7800",
     "tv-wood": "nes,sms,sg,atari,atari5200,coleco,intellivision,pico",
-    "monitor": "dos,msx,cpc,zx,c64,amiga,scummvm,flash",
+    "monitor": "dos,msx,cpc,zx,c64,amiga,scummvm,flash,easyrpg",
     "ctr-dark": "3ds",
     "ctr-cosmos": "3ds",
     "ctr-aqua": "3ds",
@@ -458,6 +472,7 @@ FRAMES = {
 
 
 def _system_of_name(name):
+    if Path(name).name.lower() == "app.ini": return "apps"  # an app's manifest (docs/APPS.md)
     suffix = Path(name).suffix.lower()
     if suffix == ".sh": return "ports"  # a PortMaster port's script
     return next((system for system, suffixes in SYSTEMS.items() if suffix in suffixes), None)
@@ -502,6 +517,7 @@ def system_of(rom):
     """'gba', 'gbc', 'gb', 'md', ..., or 'nds'. A .zip is the system of the game inside it; a .7z, whose names
     Python cannot read, and a zip of nothing known go by the system folder they are in."""
     rom = Path(rom)
+    if rom.name.lower() == "app.ini": return "apps"  # even inside a folder that takes any file (scummvm)
     system = _system_of_folder(rom, rom.name) or _system_of_name(rom.name)
     if system:
         return system
@@ -512,7 +528,7 @@ def system_of(rom):
                 sheets = (".m3u", ".cue", ".ccd", ".toc", ".chd")
                 for name in sorted(archive.namelist(), key=lambda name: Path(name).suffix.lower() not in sheets):
                     system = _system_of_folder(rom, name) or _system_of_name(name)
-                    if system:
+                    if system and system != "apps":  # a zipped app is installed (apps.py), not played
                         return system
         except (OSError, zipfile.BadZipFile):
             pass
@@ -581,11 +597,11 @@ def shader_for(rom, own, default, system_choice=-1):
 
 
 def engine_for(rom, chosen=None):
-    """The engine to run rom with: PortMaster for ports, RG DS Play for other systems, DSCore for DS games.
+    """The engine to run rom with: PortMaster for ports and apps, RG DS Play for other systems, DSCore for DS games.
 
     chosen (a stored engine choice) no longer matters: DSCore is the only DS engine."""
     system = system_of(rom)
-    return PORT_CORE if system == "ports" else PLAY_CORE if system != "nds" else DS_CORE
+    return PORT_CORE if system in ("ports", "apps") else PLAY_CORE if system != "nds" else DS_CORE
 
 
 def _path(data, rom):

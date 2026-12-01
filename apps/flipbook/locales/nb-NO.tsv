@@ -1,0 +1,58 @@
+# UTF-8 source	translation. One entry per line.
+{day} {month} {year}	{day}. {month} {year}
+Flipbook	Flippbok
+That flipbook could not be read	Den flippboken kunne ikke leses
+This flipbook is full ({0} frames)	Denne flippboken er full ({0} bilder)
+Frame deleted. B brings it back	Bildet er slettet. B henter det tilbake
+Nothing to undo	Ingenting å angre
+Export failed: is the card full?	Eksporten mislyktes: er kortet fullt?
+New flipbook: {0}	Ny flippbok: {0}
+Flipbook deleted	Flippboken er slettet
+New frame	Nytt bilde
+Play	Spill av
+Frames	Bilder
+Choose	Velg
+Flipbooks	Flippbøker
+New	Ny
+Frame	Bilde
+of {0}	av {0}
+fps	b/s
+Playing	Spilles av
+No flipbooks yet	Ingen flippbøker ennå
+Name this flipbook	Gi flippboken et navn
+Frame {0} of {1}	Bilde {0} av {1}
+{0} frame	{0} bilde
+{0} frames	{0} bilder
+Rename flipbook	Gi flippboken nytt navn
+Delete {0}?	Slette {0}?
+Its frames go for good.	Bildene forsvinner for godt.
+Exported GIFs stay.	Eksporterte GIF-er blir værende.
+New blank frame	Nytt tomt bilde
+Duplicate frame	Dupliser bilde
+Insert before	Sett inn foran
+Clear frame	Tøm bilde
+Delete frame	Slett bilde
+Ghosts: off	Spøkelser: av
+Ghosts: before	Spøkelser: før
+Ghosts: both	Spøkelser: begge
+A copies frame	A kopierer bildet
+A adds blank	A legger til tomt
+Export GIF	Eksporter GIF
+Jan	jan.
+Feb	feb.
+Mar	mar.
+Apr	apr.
+May	mai
+Jun	jun.
+Jul	jul.
+Aug	aug.
+Sep	sep.
+Oct	okt.
+Nov	nov.
+Dec	des.
+Export stopped	Eksport stoppet
+Loop {0}–{1}	Løkke {0}–{1}
+Saved to the Album	Lagret i albumet
+Saving to the Album	Lagrer i albumet
+The only frame stays: clear it instead	Det eneste bildet blir: tøm det i stedet
+{month} {day}, {year}	{month} {day}, {year}

@@ -25,12 +25,18 @@ const u16 Spu::ADPCM_TABLE[89] = {
 const s8 Spu::ADPCM_INDEX[8] = {-1, -1, -1, -1, 2, 4, 6, 8};
 
 // PSG square: duty d = (d+1)/8 of the period low.
-static s16 psg_sample(u32 duty, u32 phase) { return phase < 7 - duty ? -0x7FFF : 0x7FFF; }
+static s16 psg_sample(u32 duty, u32 phase) {
+  return phase < 7 - duty ? -0x7FFF : 0x7FFF;
+}
 
 void Spu::reset() {
   dbg_ = std::getenv("DS_DEBUG_SPU") != nullptr;
-  for (auto& c : ch_) c = Channel{};
-  for (auto& cp : cap_) cp = Capture{};
+  for (auto& c : ch_) {
+    c = Channel{};
+  }
+  for (auto& cp : cap_) {
+    cp = Capture{};
+  }
   cnt_ = 0;
   bias_ = 0;
   master_ = 0;
@@ -50,17 +56,22 @@ void Spu::set_cnt(Channel& c, u32 v) {
   const u32 old = c.cnt;
   c.cnt = v & 0xFF7F837F;
   c.volume = c.cnt & 0x7F;
-  if (c.volume == 127) c.volume = 128;
+  if (c.volume == 127) {
+    c.volume = 128;
+  }
   static const u8 shifts[4] = {4, 3, 2, 0};
   c.vol_shift = shifts[(c.cnt >> 8) & 3];
   c.pan = (c.cnt >> 16) & 0x7F;
-  if (c.pan == 127) c.pan = 128;
+  if (c.pan == 127) {
+    c.pan = 128;
+  }
   if ((v & 0x80000000u) && !(old & 0x80000000u)) {
     c.key_on = true;
-    if (dbg_)
+    if (dbg_) {
       std::fprintf(stderr, "[spu] mix %llu f%llu line %u keyon ch%d cnt %08x src %08x loop %u len %u timer %04x\n",
                    (unsigned long long)(mix_at_ / mix_period_), (unsigned long long)nds_.frame_count, nds_.gpu.line(),
                    int(&c - ch_.data()), c.cnt, c.src, c.loop, c.len, c.timer_reload);
+    }
   }
 }
 
@@ -71,7 +82,9 @@ void Spu::cap_set_cnt(Capture& cp, u8 v) {
     cp.fifo_rd = cp.fifo_wr = cp.fifo_off = cp.fifo_level = 0;
   }
   v &= 0x8F;
-  if (!(v & 0x80)) v &= ~0x01;
+  if (!(v & 0x80)) {
+    v &= ~0x01;
+  }
   cp.cnt = v;
   if ((v & 0x03) && !cap_warned_) {
     cap_warned_ = true;
@@ -84,28 +97,46 @@ u32 Spu::read(u32 addr, u32 width) {
   u32 v = 0;
   if (addr < 0x04000500) {
     const Channel& c = ch_[(addr >> 4) & 0xF];
-    if ((addr & 0xC) == 0) v = c.cnt; // everything else is write-only
+    if ((addr & 0xC) == 0) {
+      v = c.cnt; // everything else is write-only
+    }
   } else {
     switch (addr & ~3u) {
-    case 0x04000500: v = cnt_; break;
-    case 0x04000504: v = bias_; break;
-    case 0x04000508: v = cap_[0].cnt | (cap_[1].cnt << 8); break;
-    case 0x04000510: v = cap_[0].dst; break;
-    case 0x04000518: v = cap_[1].dst; break;
-    default: break;
+    case 0x04000500:
+      v = cnt_;
+      break;
+    case 0x04000504:
+      v = bias_;
+      break;
+    case 0x04000508:
+      v = cap_[0].cnt | (cap_[1].cnt << 8);
+      break;
+    case 0x04000510:
+      v = cap_[0].dst;
+      break;
+    case 0x04000518:
+      v = cap_[1].dst;
+      break;
+    default:
+      break;
     }
   }
   const u32 shift = (addr & 3) * 8;
-  if (width == 32) return v;
-  if (width == 16) return (v >> (shift & 16)) & 0xFFFF;
+  if (width == 32) {
+    return v;
+  }
+  if (width == 16) {
+    return (v >> (shift & 16)) & 0xFFFF;
+  }
   return (v >> shift) & 0xFF;
 }
 
 void Spu::write(u32 addr, u32 width, u32 value) {
   catch_up();
-  if (dbg_ && (addr >= 0x04000500 || (width == 32 && (addr & 0xC) == 0 && (value & 0x80000000u))))
+  if (dbg_ && (addr >= 0x04000500 || (width == 32 && (addr & 0xC) == 0 && (value & 0x80000000u)))) {
     std::fprintf(stderr, "[spu] mix %llu f%llu line %u w%u %08x = %08x\n", (unsigned long long)(mix_at_ / mix_period_),
                  (unsigned long long)nds_.frame_count, nds_.gpu.line(), width, addr, value);
+  }
   // Merge narrower writes into the 32-bit register image first; the side
   // effects below see the whole word.
   const u32 base = addr & ~3u;
@@ -116,21 +147,45 @@ void Spu::write(u32 addr, u32 width, u32 value) {
     if (base < 0x04000500) {
       const Channel& c = ch_[(base >> 4) & 0xF];
       switch (base & 0xC) {
-      case 0x0: cur = c.cnt; break;
-      case 0x4: cur = c.src; break;
-      case 0x8: cur = c.timer_reload | (c.loop >> 2 << 16); break;
-      default: cur = c.len >> 2; break;
+      case 0x0:
+        cur = c.cnt;
+        break;
+      case 0x4:
+        cur = c.src;
+        break;
+      case 0x8:
+        cur = c.timer_reload | (c.loop >> 2 << 16);
+        break;
+      default:
+        cur = c.len >> 2;
+        break;
       }
     } else {
       switch (base) {
-      case 0x04000500: cur = cnt_; break;
-      case 0x04000504: cur = bias_; break;
-      case 0x04000508: cur = cap_[0].cnt | (cap_[1].cnt << 8); break;
-      case 0x04000510: cur = cap_[0].dst; break;
-      case 0x04000514: cur = cap_[0].len >> 2; break;
-      case 0x04000518: cur = cap_[1].dst; break;
-      case 0x0400051C: cur = cap_[1].len >> 2; break;
-      default: cur = 0; break;
+      case 0x04000500:
+        cur = cnt_;
+        break;
+      case 0x04000504:
+        cur = bias_;
+        break;
+      case 0x04000508:
+        cur = cap_[0].cnt | (cap_[1].cnt << 8);
+        break;
+      case 0x04000510:
+        cur = cap_[0].dst;
+        break;
+      case 0x04000514:
+        cur = cap_[0].len >> 2;
+        break;
+      case 0x04000518:
+        cur = cap_[1].dst;
+        break;
+      case 0x0400051C:
+        cur = cap_[1].len >> 2;
+        break;
+      default:
+        cur = 0;
+        break;
       }
     }
     value = (cur & ~mask) | ((value << shift) & mask);
@@ -139,15 +194,25 @@ void Spu::write(u32 addr, u32 width, u32 value) {
     const u32 n = (base >> 4) & 0xF;
     Channel& c = ch_[n];
     switch (base & 0xC) {
-    case 0x0: set_cnt(c, value); break;
-    case 0x4: c.src = value & 0x07FFFFFC; break;
+    case 0x0:
+      set_cnt(c, value);
+      break;
+    case 0x4:
+      c.src = value & 0x07FFFFFC;
+      break;
     case 0x8:
       c.timer_reload = static_cast<u16>(value);
       c.loop = (value >> 16) << 2;
-      if (n == 1) cap_[0].timer_reload = c.timer_reload; // captures share the channel 1/3 timers
-      if (n == 3) cap_[1].timer_reload = c.timer_reload;
+      if (n == 1) {
+        cap_[0].timer_reload = c.timer_reload; // captures share the channel 1/3 timers
+      }
+      if (n == 3) {
+        cap_[1].timer_reload = c.timer_reload;
+      }
       break;
-    default: c.len = (value & 0x001FFFFF) << 2; break;
+    default:
+      c.len = (value & 0x001FFFFF) << 2;
+      break;
     }
     return;
   }
@@ -155,24 +220,37 @@ void Spu::write(u32 addr, u32 width, u32 value) {
   case 0x04000500:
     cnt_ = value & 0xBF7F;
     master_ = cnt_ & 0x7F;
-    if (master_ == 127) master_ = 128;
+    if (master_ == 127) {
+      master_ = 128;
+    }
     break;
-  case 0x04000504: bias_ = value & 0x3FF; break;
+  case 0x04000504:
+    bias_ = value & 0x3FF;
+    break;
   case 0x04000508:
     cap_set_cnt(cap_[0], value & 0xFF);
     cap_set_cnt(cap_[1], (value >> 8) & 0xFF);
     break;
-  case 0x04000510: cap_[0].dst = value & 0x07FFFFFC; break;
+  case 0x04000510:
+    cap_[0].dst = value & 0x07FFFFFC;
+    break;
   case 0x04000514:
     cap_[0].len = (value & 0xFFFF) << 2;
-    if (!cap_[0].len) cap_[0].len = 4;
+    if (!cap_[0].len) {
+      cap_[0].len = 4;
+    }
     break;
-  case 0x04000518: cap_[1].dst = value & 0x07FFFFFC; break;
+  case 0x04000518:
+    cap_[1].dst = value & 0x07FFFFFC;
+    break;
   case 0x0400051C:
     cap_[1].len = (value & 0xFFFF) << 2;
-    if (!cap_[1].len) cap_[1].len = 4;
+    if (!cap_[1].len) {
+      cap_[1].len = 4;
+    }
     break;
-  default: break;
+  default:
+    break;
   }
 }
 
@@ -182,11 +260,16 @@ void Spu::fifo_fill(Channel& c) {
   const u32 total = c.loop + c.len;
   if (c.fifo_off >= total) {
     const u32 rep = c.repeat();
-    if (rep & 1) c.fifo_off = c.loop;
-    else if (rep & 2) return; // one-shot: nothing more to fetch
+    if (rep & 1) {
+      c.fifo_off = c.loop;
+    } else if (rep & 2) {
+      return; // one-shot: nothing more to fetch
+    }
   }
   u32 burst = 16;
-  if (c.fifo_off + 16 > total) burst = total - c.fifo_off;
+  if (c.fifo_off + 16 > total) {
+    burst = total - c.fifo_off;
+  }
   const bool readable = (c.src + c.fifo_off) >= 0x00004000; // the SPU cannot read the ARM7 BIOS
   for (u32 i = 0; i < burst; i += 4) {
     c.fifo[c.fifo_wr] = readable ? nds_.bus.dma_read32(Cpu::ARM7, c.src + c.fifo_off) : 0;
@@ -199,15 +282,20 @@ void Spu::fifo_fill(Channel& c) {
 template <typename T> T Spu::fifo_read(Channel& c) {
   T v;
   const u8* const bytes = reinterpret_cast<const u8*>(c.fifo);
-  if (c.fifo_rd + sizeof(T) <= sizeof c.fifo) std::memcpy(&v, bytes + c.fifo_rd, sizeof(T));
-  else { // a read across the end wraps (a format changed mid-stream, or a state's position): never past the array
+  if (c.fifo_rd + sizeof(T) <= sizeof c.fifo) {
+    std::memcpy(&v, bytes + c.fifo_rd, sizeof(T));
+  } else { // a read across the end wraps (a format changed mid-stream, or a state's position): never past the array
     u8 b[sizeof(T)];
-    for (size_t i = 0; i < sizeof(T); ++i) b[i] = bytes[(c.fifo_rd + i) & 0x1F];
+    for (size_t i = 0; i < sizeof(T); ++i) {
+      b[i] = bytes[(c.fifo_rd + i) & 0x1F];
+    }
     std::memcpy(&v, b, sizeof(T));
   }
   c.fifo_rd = (c.fifo_rd + sizeof(T)) & 0x1F;
   c.fifo_level -= sizeof(T);
-  if (c.fifo_level <= 16) fifo_fill(c);
+  if (c.fifo_level <= 16) {
+    fifo_fill(c);
+  }
   return v;
 }
 
@@ -224,11 +312,14 @@ void Spu::start(Channel& c) {
 }
 
 void Spu::next_pcm8(Channel& c) {
-  if (++c.pos < 0) return;
+  if (++c.pos < 0) {
+    return;
+  }
   if (static_cast<u32>(c.pos) >= c.loop + c.len) {
     const u32 rep = c.repeat();
-    if (rep & 1) c.pos = static_cast<s32>(c.loop);
-    else if (rep & 2) {
+    if (rep & 1) {
+      c.pos = static_cast<s32>(c.loop);
+    } else if (rep & 2) {
       c.cur = 0;
       c.cnt &= ~0x80000000u;
       return;
@@ -238,11 +329,14 @@ void Spu::next_pcm8(Channel& c) {
 }
 
 void Spu::next_pcm16(Channel& c) {
-  if (++c.pos < 0) return;
+  if (++c.pos < 0) {
+    return;
+  }
   if (static_cast<u32>(c.pos << 1) >= c.loop + c.len) {
     const u32 rep = c.repeat();
-    if (rep & 1) c.pos = static_cast<s32>(c.loop >> 1);
-    else if (rep & 2) {
+    if (rep & 1) {
+      c.pos = static_cast<s32>(c.loop >> 1);
+    } else if (rep & 2) {
       c.cur = 0;
       c.cnt &= ~0x80000000u;
       return;
@@ -276,15 +370,27 @@ void Spu::next_adpcm(Channel& c) {
       return;
     }
   } else {
-    if (!(c.pos & 1)) c.adpcm_byte = fifo_read<u8>(c);
-    else c.adpcm_byte >>= 4;
+    if (!(c.pos & 1)) {
+      c.adpcm_byte = fifo_read<u8>(c);
+    } else {
+      c.adpcm_byte >>= 4;
+    }
     const u32 step = ADPCM_TABLE[c.adpcm_idx];
     u32 diff = step >> 3;
-    if (c.adpcm_byte & 1) diff += step >> 2;
-    if (c.adpcm_byte & 2) diff += step >> 1;
-    if (c.adpcm_byte & 4) diff += step;
-    if (c.adpcm_byte & 8) c.adpcm_val = std::max(c.adpcm_val - static_cast<s32>(diff), -0x7FFF);
-    else c.adpcm_val = std::min(c.adpcm_val + static_cast<s32>(diff), 0x7FFF);
+    if (c.adpcm_byte & 1) {
+      diff += step >> 2;
+    }
+    if (c.adpcm_byte & 2) {
+      diff += step >> 1;
+    }
+    if (c.adpcm_byte & 4) {
+      diff += step;
+    }
+    if (c.adpcm_byte & 8) {
+      c.adpcm_val = std::max(c.adpcm_val - static_cast<s32>(diff), -0x7FFF);
+    } else {
+      c.adpcm_val = std::min(c.adpcm_val + static_cast<s32>(diff), 0x7FFF);
+    }
     c.adpcm_idx = std::clamp(c.adpcm_idx + ADPCM_INDEX[c.adpcm_byte & 7], 0, 88);
     if (c.pos == static_cast<s32>(c.loop << 1)) {
       c.adpcm_val_loop = c.adpcm_val;
@@ -297,12 +403,18 @@ void Spu::next_adpcm(Channel& c) {
 // Advances one channel by `n` timer ticks and returns its volume-scaled
 // sample (16-bit sample << vol_shift * volume, i.e. up to 23 bits).
 s32 Spu::run_channel(Channel& c, u32 n) {
-  if (!(c.cnt & 0x80000000u)) return 0;
+  if (!(c.cnt & 0x80000000u)) {
+    return 0;
+  }
   const u32 fmt = c.format();
-  if (fmt == 3 && (&c - ch_.data()) < 8) return 0; // no PSG behind channels 0-7: the format is silent there
+  if (fmt == 3 && (&c - ch_.data()) < 8) {
+    return 0; // no PSG behind channels 0-7: the format is silent there
+  }
   const bool psg = fmt == 3 && (&c - ch_.data()) < 14;
   const bool noise = fmt == 3 && !psg;
-  if (fmt < 3 && c.loop + c.len < 16) return 0;
+  if (fmt < 3 && c.loop + c.len < 16) {
+    return 0;
+  }
   if (c.key_on) {
     start(c);
     c.key_on = false;
@@ -311,9 +423,15 @@ s32 Spu::run_channel(Channel& c, u32 n) {
   while (c.timer >> 16) {
     c.timer = c.timer_reload + (c.timer - 0x10000);
     switch (fmt) {
-    case 0: next_pcm8(c); break;
-    case 1: next_pcm16(c); break;
-    case 2: next_adpcm(c); break;
+    case 0:
+      next_pcm8(c);
+      break;
+    case 1:
+      next_pcm16(c);
+      break;
+    case 2:
+      next_adpcm(c);
+      break;
     default:
       if (noise) {
         if (c.noise & 1) {
@@ -329,7 +447,9 @@ s32 Spu::run_channel(Channel& c, u32 n) {
       }
       break;
     }
-    if (!(c.cnt & 0x80000000u)) break;
+    if (!(c.cnt & 0x80000000u)) {
+      break;
+    }
   }
   return static_cast<s32>(c.cur) * (1 << c.vol_shift) *
          c.volume; // (a shift of a negative value, written as the product it is)
@@ -352,15 +472,20 @@ void Spu::cap_flush(Capture& cp) {
 
 template <typename T> void Spu::cap_write(Capture& cp, T v) {
   u8* const bytes = reinterpret_cast<u8*>(cp.fifo);
-  if (cp.fifo_wr + sizeof(T) <= sizeof cp.fifo) std::memcpy(bytes + cp.fifo_wr, &v, sizeof(T));
-  else { // as fifo_read: the capture width changed mid-run
+  if (cp.fifo_wr + sizeof(T) <= sizeof cp.fifo) {
+    std::memcpy(bytes + cp.fifo_wr, &v, sizeof(T));
+  } else { // as fifo_read: the capture width changed mid-run
     u8 b[sizeof(T)];
     std::memcpy(b, &v, sizeof(T));
-    for (size_t i = 0; i < sizeof(T); ++i) bytes[(cp.fifo_wr + i) & 0xF] = b[i];
+    for (size_t i = 0; i < sizeof(T); ++i) {
+      bytes[(cp.fifo_wr + i) & 0xF] = b[i];
+    }
   }
   cp.fifo_wr = (cp.fifo_wr + sizeof(T)) & 0xF;
   cp.fifo_level += sizeof(T);
-  if (cp.fifo_level >= 16) cap_flush(cp);
+  if (cp.fifo_level >= 16) {
+    cap_flush(cp);
+  }
 }
 
 void Spu::cap_run(Capture& cp, s32 sample) {
@@ -376,7 +501,9 @@ void Spu::cap_run(Capture& cp, s32 sample) {
       cp.pos += 2;
     }
     if (cp.pos >= cp.len) {
-      if (cp.fifo_level >= 4) cap_flush(cp);
+      if (cp.fifo_level >= 4) {
+        cap_flush(cp);
+      }
       if (cp.cnt & 0x04) {
         cp.cnt &= 0x7F;
         return;
@@ -398,17 +525,23 @@ void Spu::ev_mix(NDS& nds, u32) {
   nds.sched.schedule(EventId::Spu, s.mix_at_ + (n - 1) * s.mix_period_, ev_mix);
 }
 
-void Spu::catch_up() { run_to(nds_.sched.now()); }
+void Spu::catch_up() {
+  run_to(nds_.sched.now());
+}
 
 void Spu::write_sndexcnt(u16 value, u16 mask) {
   u16& cur = nds_.io.dsi.sndexcnt;
   value = static_cast<u16>((value & mask) | (cur & ~mask));
-  if (cur & 0x8000) value = static_cast<u16>((value & ~0x2000) | (cur & 0x2000)); // I2S freq locked while enabled
+  if (cur & 0x8000) {
+    value = static_cast<u16>((value & ~0x2000) | (cur & 0x2000)); // I2S freq locked while enabled
+  }
   if ((cur ^ value) & 0x2000) {
     catch_up();
     mix_period_ = (value & 0x2000) ? MIX_PERIOD_47K : MIX_PERIOD;
     timer_step_ = mix_period_ / 4;
-    if (dbg_) std::fprintf(stderr, "[spu] SNDEXCNT: output %.1f Hz\n", output_rate_hz());
+    if (dbg_) {
+      std::fprintf(stderr, "[spu] SNDEXCNT: output %.1f Hz\n", output_rate_hz());
+    }
   }
   catch_up();
   cur = value & 0xE00F; // bits 15, 14 and 0-3 are applied per sample in mix()
@@ -455,23 +588,35 @@ void Spu::mix() {
     const s32 ch2 = run_channel(ch_[2], timer_step_), ch3 = run_channel(ch_[3], timer_step_);
     pan_out(ch_[0], ch0);
     pan_out(ch_[2], ch2);
-    if (!(cnt_ & 0x1000)) pan_out(ch_[1], ch1); // bit 12/13: channel 1/3 bypass the mixer
-    if (!(cnt_ & 0x2000)) pan_out(ch_[3], ch3);
+    if (!(cnt_ & 0x1000)) {
+      pan_out(ch_[1], ch1); // bit 12/13: channel 1/3 bypass the mixer
+    }
+    if (!(cnt_ & 0x2000)) {
+      pan_out(ch_[3], ch3);
+    }
     // Skip disabled channels before the call: run_channel(off) is exactly 0 anyway.
-    for (int i = 4; i < 16; ++i)
-      if (ch_[i].cnt & 0x80000000u) pan_out(ch_[i], run_channel(ch_[i], timer_step_));
+    for (int i = 4; i < 16; ++i) {
+      if (ch_[i].cnt & 0x80000000u) {
+        pan_out(ch_[i], run_channel(ch_[i], timer_step_));
+      }
+    }
 
     for (int k = 0; k < 2; ++k) {
-      if (!(cap_[k].cnt & 0x80)) continue;
+      if (!(cap_[k].cnt & 0x80)) {
+        continue;
+      }
       const s32 v = std::clamp((k ? right : left) >> 8, -0x8000, 0x7FFF);
       cap_run(cap_[k], v);
     }
 
     auto side = [&](u32 sel, s32 mixer, s32 p1, s32 p3) -> s32 {
       switch (sel) {
-      case 0: return mixer;
-      case 1: return static_cast<s32>((static_cast<s64>(ch1) * p1) >> 10);
-      case 2: return static_cast<s32>((static_cast<s64>(ch3) * p3) >> 10);
+      case 0:
+        return mixer;
+      case 1:
+        return static_cast<s32>((static_cast<s64>(ch1) * p1) >> 10);
+      case 2:
+        return static_cast<s32>((static_cast<s64>(ch3) * p3) >> 10);
       default:
         return static_cast<s32>((static_cast<s64>(ch1) * p1) >> 10) +
                static_cast<s32>((static_cast<s64>(ch3) * p3) >> 10);
@@ -517,13 +662,15 @@ void Spu::mix() {
 
 template <class S> void Spu::sync_state(S& s) {
   s.begin("SPU ");
-  for (Channel& c : ch_)
+  for (Channel& c : ch_) {
     s.fields(c.cnt, c.src, c.loop, c.len, c.timer_reload, c.timer, c.pos, c.cur, c.noise, c.volume, c.vol_shift, c.pan,
              c.key_on, c.adpcm_val, c.adpcm_idx, c.adpcm_val_loop, c.adpcm_idx_loop, c.adpcm_byte, c.fifo, c.fifo_rd,
              c.fifo_wr, c.fifo_off, c.fifo_level);
-  for (Capture& cp : cap_)
+  }
+  for (Capture& cp : cap_) {
     s.fields(cp.cnt, cp.dst, cp.len, cp.timer_reload, cp.timer, cp.pos, cp.fifo, cp.fifo_rd, cp.fifo_wr, cp.fifo_off,
              cp.fifo_level);
+  }
   s.fields(cnt_, bias_, master_, muted_, mix_at_, batch_);
   s.fields(mix_period_, apply_bias_); // appended: DS states leave the defaults
   s.end();
@@ -547,13 +694,16 @@ template <class S> void Spu::sync_state(S& s) {
     }
     batch_ = std::clamp<u32>(batch_, 1, 16);
   }
-  if constexpr (S::reading) timer_step_ = mix_period_ / 4;
+  if constexpr (S::reading) {
+    timer_step_ = mix_period_ / 4;
+  }
   if constexpr (S::reading) {
     rd_ = wr_ = 0;
     silence_cycles_ = 0;
     nds_.sched.rebind(EventId::Spu, ev_mix);
   }
 }
+
 template void Spu::sync_state<state::Writer>(state::Writer&);
 template void Spu::sync_state<state::Reader>(state::Reader&);
 

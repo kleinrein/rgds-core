@@ -75,7 +75,9 @@ public:
   bool open_memory(std::vector<u8> file, const std::string& label, std::string& err);
 
   const std::string& name() const { return name_; }
+
   bool has(u32 game_code) const;
+
   size_t game_count() const { return index_.size(); }
 
   // Usually one entry per game code, one per checksum for several revisions.
@@ -90,6 +92,7 @@ private:
   struct Entry {
     u32 game_code, checksum, offset;
   };
+
   std::vector<u8> file_;
   std::string name_;
   std::vector<Entry> index_;

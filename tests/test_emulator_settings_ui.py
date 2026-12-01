@@ -79,29 +79,16 @@ class EmulatorSettingsUiTests(unittest.TestCase):
         self.run_ui(keys + ['Backspace'], 'rgds-experimental', touch='850 key Escape\n')
         self.assertEqual(read_fields(path)['nickname'], 'NineCharsX')
 
-    def test_ds_local_wireless_picker_writes_the_mode(self):
-        path = self.game.parent / 'ds-input.ini'
-        write_fields(path, dict(nickname='Old'))
-        # DS controls > Play together (row 5) > Local wireless (row 0)
-        keys = self.row(7, 'A', *(['Down'] * 5), 'A', 'A')
-        report = self.run_ui(keys, 'rgds-experimental')
-        self.assertEqual(report['picker_title'], 'Local wireless')
-        self.assertEqual(report['picker_focus'], 0)
-        self.run_ui(keys + ['Right', 'A'], 'rgds-experimental')
-        self.assertEqual(read_fields(path), dict(nickname='Old', wireless='1'))
-        report = self.run_ui(keys, 'rgds-experimental')
-        self.assertEqual(report['picker_focus'], 1)
-
     def test_ds_online_play_picker_writes_the_service(self):
         path = self.game.parent / 'ds-input.ini'
-        write_fields(path, dict(nickname='Old'))
-        # DS controls > Play together (row 5) > Online play (row 1)
-        keys = self.row(7, 'A', *(['Down'] * 5), 'A', 'Down', 'A')
+        write_fields(path, dict(nickname='Old', wireless='1'))
+        # DS controls > Online play (row 5) opens its picker; Local wireless has no row since Nearby starts it
+        keys = self.row(7, 'A', *(['Down'] * 5), 'A')
         report = self.run_ui(keys, 'rgds-experimental')
         self.assertEqual(report['picker_title'], 'Online play')
         self.assertEqual(report['picker_focus'], 0)
         self.run_ui(keys + ['Right', 'Right', 'A'], 'rgds-experimental')
-        self.assertEqual(read_fields(path), dict(nickname='Old', online='2'))
+        self.assertEqual(read_fields(path), dict(nickname='Old', wireless='1', online='2'))
         report = self.run_ui(keys, 'rgds-experimental')
         self.assertEqual(report['picker_focus'], 2)
 

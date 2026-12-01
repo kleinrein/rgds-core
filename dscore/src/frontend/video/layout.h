@@ -19,8 +19,23 @@ struct Rect {
 // stack/row. DominantV/H: primary fitted to width/height, secondary
 // `dominant` times its size. With `dominant_auto`, the primary instead takes
 // the largest whole scale leaving the secondary >= `dominant_min`.
-enum class Mode : u8 { Vertical, Horizontal, Single, Pip, DominantV, DominantH, Count };
-enum class Corner : u8 { TopLeft, TopRight, BottomLeft, BottomRight, Count };
+enum class Mode : u8 {
+  Vertical,
+  Horizontal,
+  Single,
+  Pip,
+  DominantV,
+  DominantH,
+  Count
+};
+enum class Corner : u8 {
+  TopLeft,
+  TopRight,
+  BottomLeft,
+  BottomRight,
+  Count
+};
+
 struct Layout {
   Mode mode = Mode::Vertical;
   int primary = 0;
@@ -38,7 +53,11 @@ struct Layout {
 // keep their own ratio). Under: largest whole scale that fits, letterboxed.
 // Over: smallest that covers, cropped and centred (a stacked pair keeps its
 // shared edge).
-enum class IntScale : u8 { Off, Under, Over };
+enum class IntScale : u8 {
+  Off,
+  Under,
+  Over
+};
 
 // `direct`: drawn straight into the output at `rect`. Otherwise into a side
 // buffer (an inset, or a hidden screen), copied into place if `shown`.
@@ -48,6 +67,7 @@ struct View {
   bool direct;
   bool shown;
 };
+
 constexpr int SCREENS = 2;
 
 const char* mode_name(Mode m); // "vertical" ... "dominant_h"

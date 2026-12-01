@@ -54,6 +54,7 @@ struct Globals {
   u64 mod = MOD_LINEAR;       // what alloc_buf() declares
   bool usable = false;        // the tier may run at all
 };
+
 Globals g_;
 
 void on_global(void* data, wl_registry* reg, u32 name, const char* iface, u32 ver) {
@@ -74,23 +75,32 @@ void on_global(void* data, wl_registry* reg, u32 name, const char* iface, u32 ve
     wl_proxy_set_queue(reinterpret_cast<wl_proxy*>(g->comp), g->q);
   }
 }
+
 void on_global_remove(void*, wl_registry*, u32) {}
+
 const wl_registry_listener reg_listener = {on_global, on_global_remove};
 
 void on_dmabuf_format(void* data, zwp_linux_dmabuf_v1*, u32 format) {
   Globals* g = static_cast<Globals*>(data);
   g->any_format = true;
-  if (format == FMT_XRGB8888) g->xr24 = true;
+  if (format == FMT_XRGB8888) {
+    g->xr24 = true;
+  }
 }
 
 void on_dmabuf_modifier(void* data, zwp_linux_dmabuf_v1*, u32 format, u32 hi, u32 lo) {
   Globals* g = static_cast<Globals*>(data);
   g->any_modifier = true;
-  if (format != FMT_XRGB8888) return;
+  if (format != FMT_XRGB8888) {
+    return;
+  }
   g->xr24 = true;
   const u64 m = (static_cast<u64>(hi) << 32) | lo;
-  if (m == MOD_LINEAR) g->xr24_linear = true;
-  else if (m == MOD_INVALID) g->xr24_implicit = true;
+  if (m == MOD_LINEAR) {
+    g->xr24_linear = true;
+  } else if (m == MOD_INVALID) {
+    g->xr24_implicit = true;
+  }
 }
 
 const zwp_linux_dmabuf_v1_listener dmabuf_listener = {on_dmabuf_format, on_dmabuf_modifier};
@@ -105,12 +115,16 @@ bool pick_modifier(Globals* g) {
     // v3 table is authoritative: what is not in it will not import.
     if (g->xr24_linear) {
       g->mod = MOD_LINEAR;
-      if (verbose) std::fprintf(stderr, "dmabuf: XR24 linear\n");
+      if (verbose) {
+        std::fprintf(stderr, "dmabuf: XR24 linear\n");
+      }
       return true;
     }
     if (g->xr24_implicit) {
       g->mod = MOD_INVALID;
-      if (verbose) std::fprintf(stderr, "dmabuf: XR24 implicit layout (compositor offers no linear)\n");
+      if (verbose) {
+        std::fprintf(stderr, "dmabuf: XR24 implicit layout (compositor offers no linear)\n");
+      }
       return true;
     }
     std::fprintf(stderr, "dmabuf: compositor imports no XR24 layout we can produce%s\n",
@@ -123,17 +137,23 @@ bool pick_modifier(Globals* g) {
   }
   // Pre-v3 or nothing advertised: no table to consult; declare LINEAR.
   g->mod = MOD_LINEAR;
-  if (verbose) std::fprintf(stderr, "dmabuf: no modifier table; assuming XR24 linear\n");
+  if (verbose) {
+    std::fprintf(stderr, "dmabuf: no modifier table; assuming XR24 linear\n");
+  }
   return true;
 }
 
 // Bind the globals on first use; idempotent, failure sticky for the session.
 bool globals_init(wl_display* dpy) {
-  if (g_.tried) return g_.dpy == dpy && g_.dmabuf && g_.usable;
+  if (g_.tried) {
+    return g_.dpy == dpy && g_.dmabuf && g_.usable;
+  }
   g_.tried = true;
   g_.dpy = dpy;
   g_.q = wl_display_create_queue(dpy);
-  if (!g_.q) return false;
+  if (!g_.q) {
+    return false;
+  }
   g_.reg = wl_display_get_registry(dpy);
   // Move off SDL's default queue before any dispatch reaches SDL's handlers.
   wl_proxy_set_queue(reinterpret_cast<wl_proxy*>(g_.reg), g_.q);
@@ -152,7 +172,9 @@ bool globals_init(wl_display* dpy) {
 
 } // namespace
 
-void DmabufOut::on_release(void* data, wl_buffer*) { static_cast<Buf*>(data)->busy = false; }
+void DmabufOut::on_release(void* data, wl_buffer*) {
+  static_cast<Buf*>(data)->busy = false;
+}
 
 namespace {
 const wl_buffer_listener buf_listener = {DmabufOut::on_release};
@@ -165,12 +187,17 @@ struct Created {
   wl_buffer* wb = nullptr;
   bool done = false;
 };
+
 void on_created(void* d, zwp_linux_buffer_params_v1*, wl_buffer* wb) {
   auto* c = static_cast<Created*>(d);
   c->wb = wb;
   c->done = true;
 }
-void on_failed(void* d, zwp_linux_buffer_params_v1*) { static_cast<Created*>(d)->done = true; }
+
+void on_failed(void* d, zwp_linux_buffer_params_v1*) {
+  static_cast<Created*>(d)->done = true;
+}
+
 const zwp_linux_buffer_params_v1_listener params_listener = {on_created, on_failed};
 } // namespace
 
@@ -195,7 +222,9 @@ bool DmabufOut::alloc_buf(Buf& b) {
         return true;
       },
       "dmabuf");
-  if (b.fd < 0) return false;
+  if (b.fd < 0) {
+    return false;
+  }
   b.bytes = bytes;
   void* m = mmap(nullptr, b.bytes, PROT_READ | PROT_WRITE, MAP_SHARED, b.fd, 0);
   if (m == MAP_FAILED) {
@@ -209,9 +238,15 @@ bool DmabufOut::alloc_buf(Buf& b) {
 }
 
 void DmabufOut::drop_buf(Buf& b) {
-  if (b.wb) wl_buffer_destroy(b.wb);
-  if (b.px) munmap(b.px, b.bytes);
-  if (b.fd >= 0) ::close(b.fd);
+  if (b.wb) {
+    wl_buffer_destroy(b.wb);
+  }
+  if (b.px) {
+    munmap(b.px, b.bytes);
+  }
+  if (b.fd >= 0) {
+    ::close(b.fd);
+  }
   b = Buf{};
 }
 
@@ -248,19 +283,22 @@ bool DmabufOut::open(SDL_Window* win, int w, int h, int output_index) {
     }
     // Compositor answers with a configure carrying the output's size; the
     // caller's per-frame size check follows it.
-    if (auto* tl = static_cast<xdg_toplevel*>(wm.info.wl.xdg_toplevel))
+    if (auto* tl = static_cast<xdg_toplevel*>(wm.info.wl.xdg_toplevel)) {
       xdg_toplevel_set_fullscreen(tl, g_.outputs[output_index]);
-    else std::fprintf(stderr, "dmabuf: SDL exposes no xdg_toplevel; cannot target output %d\n", output_index);
+    } else {
+      std::fprintf(stderr, "dmabuf: SDL exposes no xdg_toplevel; cannot target output %d\n", output_index);
+    }
   }
 #else
   (void)output_index;
 #endif
 
-  for (int i = 0; i < nbufs_; ++i)
+  for (int i = 0; i < nbufs_; ++i) {
     if (!alloc_buf(bufs_[i])) {
       close();
       return false;
     }
+  }
   wl_display_roundtrip_queue(dpy_, q_); // surface any create_immed error now, not mid-game
 
   // Fullscreen+opaque are two of the three scanout conditions (third is the
@@ -276,7 +314,9 @@ bool DmabufOut::open(SDL_Window* win, int w, int h, int output_index) {
 
 void DmabufOut::close() {
   // Only per-instance objects die here; globals live for the connection.
-  for (Buf& b : bufs_) drop_buf(b);
+  for (Buf& b : bufs_) {
+    drop_buf(b);
+  }
   // Size 0: a sink whose reopen failed must not look usable at its new size.
   dpy_ = nullptr;
   surf_ = nullptr;
@@ -287,7 +327,9 @@ void DmabufOut::close() {
 }
 
 bool DmabufOut::dmabuf_plane(int buf, DmabufPlane& out) const {
-  if (buf < 0 || buf >= nbufs_ || bufs_[buf].fd < 0) return false;
+  if (buf < 0 || buf >= nbufs_ || bufs_[buf].fd < 0) {
+    return false;
+  }
   out.fd = bufs_[buf].fd;
   out.offset = 0;
   out.stride_bytes = static_cast<u32>(w_) * 4;
@@ -298,15 +340,20 @@ bool DmabufOut::dmabuf_plane(int buf, DmabufPlane& out) const {
 }
 
 u32* DmabufOut::begin_frame() {
-  if (dead_ || !dpy_) return nullptr;
+  if (dead_ || !dpy_) {
+    return nullptr;
+  }
   for (;;) {
     wl_display_dispatch_queue_pending(dpy_, q_);
-    for (int i = 0; i < nbufs_; ++i)
+    for (int i = 0; i < nbufs_; ++i) {
       if (!bufs_[i].busy) {
         cur_ = i;
-        if (!gpu_writes_) dmaheap::sync_begin_write(bufs_[i].fd);
+        if (!gpu_writes_) {
+          dmaheap::sync_begin_write(bufs_[i].fd);
+        }
         return bufs_[i].px;
       }
+    }
     // All buffers pending: wait for a release (vsync pacing).
     wl_display_flush(dpy_);
     if (wl_display_dispatch_queue(dpy_, q_) < 0) {
@@ -318,9 +365,13 @@ u32* DmabufOut::begin_frame() {
 }
 
 void DmabufOut::end_frame() {
-  if (dead_ || cur_ < 0) return;
+  if (dead_ || cur_ < 0) {
+    return;
+  }
   Buf& b = bufs_[cur_];
-  if (!gpu_writes_) dmaheap::sync_end_write(b.fd);
+  if (!gpu_writes_) {
+    dmaheap::sync_end_write(b.fd);
+  }
   b.busy = true;
   wl_surface_attach(surf_, b.wb, 0, 0);
   wl_surface_damage(surf_, 0, 0, w_, h_);

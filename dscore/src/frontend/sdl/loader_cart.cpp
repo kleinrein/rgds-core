@@ -17,7 +17,9 @@ u16 crc16(const u8* p, size_t n) {
   u16 v = 0xFFFF;
   for (size_t i = 0; i < n; ++i) {
     v ^= p[i];
-    for (int b = 0; b < 8; ++b) v = (v & 1) ? (v >> 1) ^ 0xA001 : v >> 1;
+    for (int b = 0; b < 8; ++b) {
+      v = (v & 1) ? (v >> 1) ^ 0xA001 : v >> 1;
+    }
   }
   return v;
 }
@@ -26,8 +28,11 @@ void w16(u8* p, u32 off, u16 v) {
   p[off] = u8(v);
   p[off + 1] = u8(v >> 8);
 }
+
 void w32(u8* p, u32 off, u32 v) {
-  for (int i = 0; i < 4; ++i) p[off + i] = u8(v >> (i * 8));
+  for (int i = 0; i < 4; ++i) {
+    p[off + i] = u8(v >> (i * 8));
+  }
 }
 
 // UTF-8 to UTF-16LE (banner slot encoding). Malformed input becomes U+FFFD.
@@ -73,7 +78,9 @@ std::vector<u16> utf16(const std::string& s) {
       continue;
     }
     i += size_t(extra) + 1;
-    if (cp > 0x10FFFF || (cp >= 0xD800 && cp < 0xE000)) cp = 0xFFFD;
+    if (cp > 0x10FFFF || (cp >= 0xD800 && cp < 0xE000)) {
+      cp = 0xFFFD;
+    }
     if (cp >= 0x10000) {
       cp -= 0x10000;
       out.push_back(u16(0xD800 + (cp >> 10)));
@@ -89,7 +96,9 @@ std::vector<u16> utf16(const std::string& s) {
 // just gives the header somewhere to point; `magic` distinguishes the two.
 void write_stub(u8* p, u32 magic) {
   const u32 words[] = {0xE59F0008, 0xE59F1008, 0xE5801000, 0xEAFFFFFE, 0x04FFFFF0, magic};
-  for (int i = 0; i < 6; ++i) w32(p, u32(i) * 4, words[i]);
+  for (int i = 0; i < 6; ++i) {
+    w32(p, u32(i) * 4, words[i]);
+  }
 }
 
 } // namespace
@@ -101,12 +110,19 @@ std::vector<u8> build_loader_cart(const std::string& title, const std::string& s
   u8* ban = rom.data() + kBannerOff;
   w16(ban, 0x00, 1); // version 1
   std::memcpy(ban + 0x20, kLoaderIconTiles, sizeof kLoaderIconTiles);
-  for (int i = 0; i < 16; ++i) w16(ban, u32(0x220 + i * 2), kLoaderIconPalette[i]);
+  for (int i = 0; i < 16; ++i) {
+    w16(ban, u32(0x220 + i * 2), kLoaderIconPalette[i]);
+  }
   // Six language slots of 0x100 bytes; firmware clips beyond three lines.
   std::vector<u16> text = utf16(subtitle.empty() ? title : title + "\n" + subtitle);
-  if (text.size() > 0x100 / 2 - 1) text.resize(0x100 / 2 - 1);
-  for (u32 lang = 0; lang < 6; ++lang)
-    for (size_t k = 0; k < text.size(); ++k) w16(ban, 0x240 + lang * 0x100 + u32(k) * 2, text[k]);
+  if (text.size() > 0x100 / 2 - 1) {
+    text.resize(0x100 / 2 - 1);
+  }
+  for (u32 lang = 0; lang < 6; ++lang) {
+    for (size_t k = 0; k < text.size(); ++k) {
+      w16(ban, 0x240 + lang * 0x100 + u32(k) * 2, text[k]);
+    }
+  }
   w16(ban, 0x02, crc16(ban + 0x20, 0x840 - 0x20));
 
   // ---- header ----
@@ -114,7 +130,9 @@ std::vector<u8> build_loader_cart(const std::string& title, const std::string& s
   // 12-byte game title (not the menu display, which is the banner above).
   for (u32 i = 0; i < 12 && i < title.size(); ++i) {
     const u8 c = u8(title[i]);
-    if (c == '\n') break;
+    if (c == '\n') {
+      break;
+    }
     h[i] = (c >= 'a' && c <= 'z') ? u8(c - 32) : (c < 0x80 ? c : u8('?'));
   }
   std::memcpy(h + 0x0C, "#DSP", 4); // game code

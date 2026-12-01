@@ -20,6 +20,7 @@ class GameShader {
     using I = int;
     using B = unsigned char;
     using P = std::ptrdiff_t;
+
     struct Program {
         U id = 0;
         I image = -1, size = -1, target = -1, source = -1, swap = -1, modulation = -1;
@@ -27,6 +28,7 @@ class GameShader {
         I hd_src = -1, hd_rect = -1, hd_px = -1, hd_swap = -1, hd_mask = -1, hd_rules = -1, hd_out = -1;
         I hd_edge = -1, hd_smooth = -1, hd_soft = -1;
     };
+
     // HD 2D (hd2d_shader.hpp): the rules and reconstruction passes and their render targets, per GL context.
     struct Hd {
         U rules = 0, reconstruct = 0, quad = 0, rules_texture = 0, rules_target = 0, image = 0, image_target = 0;
@@ -34,6 +36,7 @@ class GameShader {
         bool failed = false;
         bool said_drawing = false, said_failed = false; // one log line each
     };
+
     struct Gpu {
         std::array<void*, 64> functions{};
         std::map<std::array<int, 5>, Program> programs;
@@ -42,26 +45,35 @@ class GameShader {
         bool high_precision = false, precision_known = false, vertices_known = false;
         std::array<float, 16> vertices{};
     };
+
     std::mutex mutex;
     std::map<void*, Gpu> contexts;
     // HD: the rules texture DSCore computed on the CPU for each screen texture (rgds_hd_rules).
     std::mutex pairs_mutex;
     std::map<SDL_Texture*, SDL_Texture*> rules_for;
+
     // Presets that read the picture once can sample the reconstruction directly; the rest read it from an image.
     bool reads_once(int selected) {
         const auto& fragment = source(selected).second;
         size_t reads = 0;
-        for (size_t at = 0; (at = fragment.find("texture2D(u_texture", at)) != std::string::npos; ++at) ++reads;
+        for (size_t at = 0; (at = fragment.find("texture2D(u_texture", at)) != std::string::npos; ++at) {
+            ++reads;
+        }
         return reads <= 1;
     }
+
     std::map<int, std::pair<std::string, std::string>> sources;
+
     static std::string section(const std::string& text, const std::string& tag) {
         auto begin = text.find('<' + tag + '>');
-        if (begin == std::string::npos) return {};
+        if (begin == std::string::npos) {
+            return {};
+        }
         begin += tag.size() + 2;
         auto end = text.find("</" + tag + '>', begin);
         return end == std::string::npos ? std::string{} : text.substr(begin, end - begin);
     }
+
     const std::pair<std::string, std::string>& source(int selected) {
         if (selected == 0) { // HD with no filter: the reconstruction shown as it is
             static const std::pair<std::string, std::string> copy{
@@ -73,18 +85,22 @@ class GameShader {
             return copy;
         }
         auto found = sources.find(selected);
-        if (found != sources.end()) return found->second;
+        if (found != sources.end()) {
+            return found->second;
+        }
         std::pair<std::string, std::string> value;
         const char* folder = std::getenv("RGDS_SHADER_DIR");
         if (folder && selected > 0 && selected < shader_count) {
             std::ifstream file(std::string(folder) + '/' + shader_files[selected] + ".dsd");
             std::string text(std::istreambuf_iterator<char>(file), {});
             value = {section(text, "vertex"), section(text, "fragment")};
-            if (value.first.empty() || value.second.empty())
+            if (value.first.empty() || value.second.empty()) {
                 std::fprintf(stderr, "RGDS shader: missing or invalid preset %s\n", shader_files[selected]);
+            }
         }
         return sources.emplace(selected, std::move(value)).first->second;
     }
+
     // Original DraStic .dsd files depend on the engine's precision preamble.
     // GLES fragment shaders have no default float precision. Give BOTH stages
     // the same precision so their varyings and shared uniforms also link.
@@ -94,10 +110,13 @@ class GameShader {
         auto version = text.find("#version");
         if (version != std::string::npos) {
             auto newline = text.find('\n', version);
-            if (newline != std::string::npos) return text.substr(0, newline + 1) + prefix + text.substr(newline + 1);
+            if (newline != std::string::npos) {
+                return text.substr(0, newline + 1) + prefix + text.substr(newline + 1);
+            }
         }
         return prefix + text;
     }
+
     bool draw(SDL_Window* window, int selected, int texture_width, int texture_height, int position, int coordinate,
               U mode, int first, int count, const float* vertices, float target_width, float target_height,
               SDL_Texture* sdl_texture = nullptr, const SDL_Rect* clip = nullptr, bool clipped = false,
@@ -107,23 +126,30 @@ class GameShader {
         // HD runs only on the SDL path, which supplies the vertices; it may draw with no filter (selected 0).
         hd = hd && vertices && sdl_texture;
         if (selected < (hd ? 0 : 1) || selected >= shader_count || texture_width <= 0 || texture_height <= 0 ||
-            position < 0 || coordinate < 0 || position == coordinate)
+            position < 0 || coordinate < 0 || position == coordinate) {
             return false;
+        }
         static auto proc = overlay_sdl<decltype(&SDL_GL_GetProcAddress)>("SDL_GL_GetProcAddress");
         static auto context = overlay_sdl<decltype(&SDL_GL_GetCurrentContext)>("SDL_GL_GetCurrentContext");
         static auto drawable = overlay_sdl<decltype(&SDL_GL_GetDrawableSize)>("SDL_GL_GetDrawableSize");
         static auto bind_sdl = overlay_sdl<decltype(&SDL_GL_BindTexture)>("SDL_GL_BindTexture");
-        if (!proc || !context || (vertices && (!drawable || !bind_sdl))) return false;
+        if (!proc || !context || (vertices && (!drawable || !bind_sdl))) {
+            return false;
+        }
         auto* current = context();
-        if (!current) return false;
+        if (!current) {
+            return false;
+        }
         std::lock_guard<std::mutex> guard(mutex);
         auto& gpu = contexts[current];
         size_t function = 0;
 #define GL(name, ret, args)                                                                                            \
     auto& entry_##name = gpu.functions[function++];                                                                    \
-    if (!entry_##name) entry_##name = proc("gl" #name);                                                                \
+    if (!entry_##name)                                                                                                 \
+        entry_##name = proc("gl" #name);                                                                               \
     auto name = reinterpret_cast<ret(*) args>(entry_##name);                                                           \
-    if (!name) return false
+    if (!name)                                                                                                         \
+    return false
         GL(GetIntegerv, void, (U, I*));
         GL(GetBooleanv, void, (U, B*));
         GL(IsEnabled, B, (U));
@@ -179,7 +205,9 @@ class GameShader {
         if (!gpu.precision_known) {
             auto precision = reinterpret_cast<void (*)(U, U, I*, I*)>(proc("glGetShaderPrecisionFormat"));
             I range[2]{}, bits = 0;
-            if (precision) precision(0x8b30, 0x8df2, range, &bits);
+            if (precision) {
+                precision(0x8b30, 0x8df2, range, &bits);
+            }
             gpu.high_precision = bits > 0;
             gpu.precision_known = true;
         }
@@ -203,13 +231,14 @@ class GameShader {
                         prepared = shader_grid_defines(selected) + prepared;
                         // Another system's screen (RG DS Play): the presets' DS cell grid becomes its own.
                         const std::string ds_grid = "vec2(256.0,192.0)";
-                        if (grid_width > 0 && grid_height > 0)
+                        if (grid_width > 0 && grid_height > 0) {
                             for (size_t at = 0; (at = prepared.find(ds_grid, at)) != std::string::npos;) {
                                 const std::string grid =
                                     "vec2(" + std::to_string(grid_width) + ".0," + std::to_string(grid_height) + ".0)";
                                 prepared.replace(at, ds_grid.size(), grid);
                                 at += grid.size();
                             }
+                        }
                         const std::string sample = "texture2D(u_texture,";
                         size_t offset = 0;
                         while ((offset = prepared.find(sample, offset)) != std::string::npos) {
@@ -236,11 +265,12 @@ class GameShader {
                                       "\nvec4 rgds_sample(vec2 uv){return hd2d(uv);}\n"
                                 : "vec4 rgds_sample(vec2 uv){" + sample_body +
                                       "vec4 pixel=texture2D(u_texture,u_rgds_source.xy+uv*u_rgds_source.zw);return mix(pixel,pixel.bgra,u_rgds_swap); }\n";
-                        if (at != std::string::npos)
+                        if (at != std::string::npos) {
                             prepared.insert(
                                 at + declaration.size(),
                                 "\nuniform vec4 u_rgds_source;uniform float u_rgds_swap;uniform vec4 u_rgds_modulation;\n" +
                                     sampler);
+                        }
                     }
                     if (type == 0x8b30) {
                         auto main = prepared.find("void main()");
@@ -302,8 +332,12 @@ class GameShader {
                         DeleteProgram(id);
                     }
                 }
-                if (vs) DeleteShader(vs);
-                if (fs) DeleteShader(fs);
+                if (vs) {
+                    DeleteShader(vs);
+                }
+                if (fs) {
+                    DeleteShader(fs);
+                }
             }
             found = gpu.programs.emplace(key, program).first;
         }
@@ -320,20 +354,32 @@ class GameShader {
         // the framebuffer, program, buffer and attribute bindings; the caller restores them. A failure turns HD off
         // for this context and the frame is drawn the plain way.
         auto hd_target = [&](U& texture, U& framebuffer, int width, int height) -> bool {
-            if (!texture) GenTextures(1, &texture);
+            if (!texture) {
+                GenTextures(1, &texture);
+            }
             BindTexture(0x0de1, texture);
             TexImage2D(0x0de1, 0, 0x1908, width, height, 0, 0x1908, 0x1401, nullptr);
-            for (U name : {0x2801u, 0x2800u}) TexParameteri(0x0de1, name, 0x2600); // nearest
-            for (U name : {0x2802u, 0x2803u}) TexParameteri(0x0de1, name, 0x812f); // clamp to edge
-            if (!framebuffer) GenFramebuffers(1, &framebuffer);
+            for (U name : {0x2801u, 0x2800u}) {
+                TexParameteri(0x0de1, name, 0x2600); // nearest
+            }
+            for (U name : {0x2802u, 0x2803u}) {
+                TexParameteri(0x0de1, name, 0x812f); // clamp to edge
+            }
+            if (!framebuffer) {
+                GenFramebuffers(1, &framebuffer);
+            }
             BindFramebuffer(0x8d40, framebuffer);
             FramebufferTexture2D(0x8d40, 0x8ce0, 0x0de1, texture, 0);
             return CheckFramebufferStatus(0x8d40) == 0x8cd5;
         };
         auto hd_ready = [&]() -> bool {
             Hd& hd_state = gpu.hd;
-            if (hd_state.failed) return false;
-            if (hd_state.rules) return true;
+            if (hd_state.failed) {
+                return false;
+            }
+            if (hd_state.rules) {
+                return true;
+            }
             auto build = [&](const std::string& fragment) -> U {
                 auto compile = [&](U type, const std::string& body) -> U {
                     U shader = CreateShader(type);
@@ -369,8 +415,12 @@ class GameShader {
                         id = 0;
                     }
                 }
-                if (vs) DeleteShader(vs);
-                if (fs) DeleteShader(fs);
+                if (vs) {
+                    DeleteShader(vs);
+                }
+                if (fs) {
+                    DeleteShader(fs);
+                }
                 return id;
             };
             hd_state.rules = build(hd2d_rules);
@@ -407,7 +457,9 @@ class GameShader {
             DisableVertexAttribArray(1);
         };
         auto hd_rules_pass = [&](U source) -> bool {
-            if (!hd_ready()) return false;
+            if (!hd_ready()) {
+                return false;
+            }
             hd_quad();
             BindFramebuffer(0x8d40, gpu.hd.rules_target);
             Viewport(0, 0, 256, 192);
@@ -417,7 +469,9 @@ class GameShader {
         };
         auto hd_image_pass = [&](int out_w, int out_h, U source, U rules) -> bool {
             Hd& hd_state = gpu.hd;
-            if (!hd_ready() || out_w <= 0 || out_h <= 0 || out_w > 4096 || out_h > 4096) return false;
+            if (!hd_ready() || out_w <= 0 || out_h <= 0 || out_w > 4096 || out_h > 4096) {
+                return false;
+            }
             if (out_w != hd_state.width || out_h != hd_state.height) {
                 if (!hd_target(hd_state.image, hd_state.image_target, out_w, out_h)) {
                     hd_state.failed = true;
@@ -455,7 +509,9 @@ class GameShader {
             if (bind_sdl(hd_rules_texture, &rw, &rh) == 0 && rw == 1.f && rh == 1.f) {
                 GetIntegerv(0x8069, &bound);
                 cpu_rules = U(bound);
-                for (U name : {0x2801u, 0x2800u}) TexParameteri(0x0de1, name, 0x2600);
+                for (U name : {0x2801u, 0x2800u}) {
+                    TexParameteri(0x0de1, name, 0x2600);
+                }
             }
         }
         // SDL_GL_BindTexture flushes queued draws and selects the native game
@@ -478,13 +534,20 @@ class GameShader {
         GetTexParameteriv(0x0de1, 0x2801, &old_min);
         GetTexParameteriv(0x0de1, 0x2800, &old_mag);
         const I filter = shader_uses_target_size(selected) ? 0x2601 : 0x2600;
-        if (old_min != filter) TexParameteri(0x0de1, 0x2801, filter);
-        if (old_mag != filter) TexParameteri(0x0de1, 0x2800, filter);
+        if (old_min != filter) {
+            TexParameteri(0x0de1, 0x2801, filter);
+        }
+        if (old_mag != filter) {
+            TexParameteri(0x0de1, 0x2800, filter);
+        }
         UseProgram(program.id);
         Uniform1i(program.image, 0);
         Uniform4f(program.size, 1.f / texture_width, 1.f / texture_height, float(texture_width), float(texture_height));
-        if (hd) Uniform4f(program.source, 0, 0, 1, 1);
-        else Uniform4f(program.source, source_uv[0], source_uv[1], source_uv[2], source_uv[3]);
+        if (hd) {
+            Uniform4f(program.source, 0, 0, 1, 1);
+        } else {
+            Uniform4f(program.source, source_uv[0], source_uv[1], source_uv[2], source_uv[3]);
+        }
         Uniform1f(program.swap, swap_channels && !hd ? 1.f : 0.f);
         Uniform4f(program.modulation, modulation[0], modulation[1], modulation[2], modulation[3]);
         Uniform2f(program.target, target_width > 0 ? target_width : float(viewport[2]),
@@ -495,8 +558,11 @@ class GameShader {
             I old_buffer = 0, old_scissor[4]{}, blend[6]{};
             B mask[4]{};
             const U blend_names[] = {0x80c9, 0x80c8, 0x80cb, 0x80ca, 0x8009, 0x883d};
-            if (alpha_blend)
-                for (int i = 0; i < 6; i++) GetIntegerv(blend_names[i], &blend[i]);
+            if (alpha_blend) {
+                for (int i = 0; i < 6; i++) {
+                    GetIntegerv(blend_names[i], &blend[i]);
+                }
+            }
             GetIntegerv(0x8894, &old_buffer);
             GetIntegerv(0x0c10, old_scissor);
             GetBooleanv(0x0c23, mask);
@@ -506,10 +572,12 @@ class GameShader {
                 enabled[i] = IsEnabled(modes[i]);
                 Disable(modes[i]);
             }
+
             struct Attribute {
                 I size, type, normalized, stride, buffer, enabled;
                 void* pointer;
             };
+
             Attribute attributes[2]{};
             for (U i = 0; i < 2; i++) {
                 auto& a = attributes[i];
@@ -528,12 +596,16 @@ class GameShader {
                 I old_target = 0;
                 GetIntegerv(0x8ca6, &old_target);
                 U rules = cpu_rules;
-                if (!rules && hd_rules_pass(U(image))) rules = gpu.hd.rules_texture;
+                if (!rules && hd_rules_pass(U(image))) {
+                    rules = gpu.hd.rules_texture;
+                }
                 drawn = rules && (hd_mode == 1 || hd_image_pass(out_w, out_h, U(image), rules));
                 BindFramebuffer(0x8d40, U(old_target));
                 ActiveTexture(0x84c1);
                 GetIntegerv(0x8069, &old_unit1);
-                if (hd_mode == 1) BindTexture(0x0de1, rules);
+                if (hd_mode == 1) {
+                    BindTexture(0x0de1, rules);
+                }
                 ActiveTexture(0x84c0);
                 BindTexture(0x0de1, hd_mode == 2 ? gpu.hd.image : U(image));
                 UseProgram(program.id);
@@ -578,7 +650,9 @@ class GameShader {
             VertexAttribPointer(1, 2, 0x1406, 0, 4 * sizeof(float), reinterpret_cast<void*>(2 * sizeof(float)));
             EnableVertexAttribArray(0);
             EnableVertexAttribArray(1);
-            if (drawn) DrawArrays(5, 0, 4);
+            if (drawn) {
+                DrawArrays(5, 0, 4);
+            }
             if (hd && drawn && !gpu.hd.said_drawing) {
                 gpu.hd.said_drawing = true;
                 std::fprintf(stderr, "RGDS HD 2D: drawing %dx%d from %dx%d, %s, %s rules, filter %d\n",
@@ -599,8 +673,11 @@ class GameShader {
                 auto& a = attributes[i];
                 BindBuffer(0x8892, a.buffer);
                 VertexAttribPointer(i, a.size, a.type, a.normalized, a.stride, a.pointer);
-                if (a.enabled) EnableVertexAttribArray(i);
-                else DisableVertexAttribArray(i);
+                if (a.enabled) {
+                    EnableVertexAttribArray(i);
+                } else {
+                    DisableVertexAttribArray(i);
+                }
             }
             BindBuffer(0x8892, old_buffer);
             Viewport(viewport[0], viewport[1], viewport[2], viewport[3]);
@@ -611,13 +688,24 @@ class GameShader {
                 BlendEquationSeparate(blend[4], blend[5]);
             }
             for (int i = 0; i < 5; i++) {
-                if (enabled[i]) Enable(modes[i]);
-                else Disable(modes[i]);
+                if (enabled[i]) {
+                    Enable(modes[i]);
+                } else {
+                    Disable(modes[i]);
+                }
             }
-        } else DrawArrays(mode, first, count);
-        if (hd) BindTexture(0x0de1, U(image)); // the filters below belong to the SDL texture, not the HD image
-        if (old_min != filter) TexParameteri(0x0de1, 0x2801, old_min);
-        if (old_mag != filter) TexParameteri(0x0de1, 0x2800, old_mag);
+        } else {
+            DrawArrays(mode, first, count);
+        }
+        if (hd) {
+            BindTexture(0x0de1, U(image)); // the filters below belong to the SDL texture, not the HD image
+        }
+        if (old_min != filter) {
+            TexParameteri(0x0de1, 0x2801, old_min);
+        }
+        if (old_mag != filter) {
+            TexParameteri(0x0de1, 0x2800, old_mag);
+        }
         BindTexture(0x0de1, old_texture);
         ActiveTexture(old_active);
         UseProgram(old_program);
@@ -629,51 +717,82 @@ public:
     // `image` holds; null forgets the pair (the GPU then computes the rules).
     // HD smooth (rgds_2d=5) instead of HD: the strength hd2d_strength[1]; dscore's rules must match it.
     std::atomic<bool> hd_smooth{false};
+
     void pair_rules(SDL_Texture* image, SDL_Texture* rules) {
         std::lock_guard<std::mutex> guard(pairs_mutex);
-        if (rules) rules_for[image] = rules;
-        else rules_for.erase(image);
+        if (rules) {
+            rules_for[image] = rules;
+        } else {
+            rules_for.erase(image);
+        }
     }
+
     static bool ds_texture(int width, int height) {
         return width >= 256 && width <= 1024 && width % 256 == 0 && height == width * 3 / 4;
     }
+
     static bool screen_texture(int width, int height) {
         return ds_texture(width, height) || (height % 2 == 0 && ds_texture(width, height / 2)) ||
                (width % 2 == 0 && ds_texture(width / 2, height));
     }
+
     // RG DS Play's game screens: Game Boy Advance, and Game Boy / Game Boy Color.
     static bool handheld_texture(int width, int height) {
         return (width == 240 && height == 160) || (width == 160 && height == 144);
     }
+
     void destroy(SDL_GLContext context) {
         std::lock_guard<std::mutex> guard(mutex);
         auto found = contexts.find(context);
-        if (found == contexts.end()) return;
+        if (found == contexts.end()) {
+            return;
+        }
         static auto current = overlay_sdl<decltype(&SDL_GL_GetCurrentContext)>("SDL_GL_GetCurrentContext");
         static auto proc = overlay_sdl<decltype(&SDL_GL_GetProcAddress)>("SDL_GL_GetProcAddress");
         if (current && proc && current() == context) {
             auto programs = reinterpret_cast<void (*)(U)>(proc("glDeleteProgram"));
             auto buffers = reinterpret_cast<void (*)(I, const U*)>(proc("glDeleteBuffers"));
-            if (programs)
-                for (auto& program : found->second.programs)
-                    if (program.second.id) programs(program.second.id);
-            if (buffers && found->second.buffer) buffers(1, &found->second.buffer);
+            if (programs) {
+                for (auto& program : found->second.programs) {
+                    if (program.second.id) {
+                        programs(program.second.id);
+                    }
+                }
+            }
+            if (buffers && found->second.buffer) {
+                buffers(1, &found->second.buffer);
+            }
             const Hd& hd = found->second.hd;
             auto textures = reinterpret_cast<void (*)(I, const U*)>(proc("glDeleteTextures"));
             auto framebuffers = reinterpret_cast<void (*)(I, const U*)>(proc("glDeleteFramebuffers"));
-            if (programs)
-                for (U id : {hd.rules, hd.reconstruct})
-                    if (id) programs(id);
-            if (buffers && hd.quad) buffers(1, &hd.quad);
-            if (textures)
-                for (U id : {hd.rules_texture, hd.image})
-                    if (id) textures(1, &id);
-            if (framebuffers)
-                for (U id : {hd.rules_target, hd.image_target})
-                    if (id) framebuffers(1, &id);
+            if (programs) {
+                for (U id : {hd.rules, hd.reconstruct}) {
+                    if (id) {
+                        programs(id);
+                    }
+                }
+            }
+            if (buffers && hd.quad) {
+                buffers(1, &hd.quad);
+            }
+            if (textures) {
+                for (U id : {hd.rules_texture, hd.image}) {
+                    if (id) {
+                        textures(1, &id);
+                    }
+                }
+            }
+            if (framebuffers) {
+                for (U id : {hd.rules_target, hd.image_target}) {
+                    if (id) {
+                        framebuffers(1, &id);
+                    }
+                }
+            }
         }
         contexts.erase(found);
     }
+
     // NNDDSS's core native screen blit already supplies clip-space vertices.
     // Reuse its VBO/attributes and draw command, restoring its program/filter.
     bool native(int selected, int width, int height, int position, int coordinate, U mode, int first, int count,
@@ -681,6 +800,7 @@ public:
         return ds_texture(width, height) && draw(nullptr, selected, width, height, position, coordinate, mode, first,
                                                  count, nullptr, target_width, target_height);
     }
+
     bool sdl(SDL_Renderer* renderer, SDL_Texture* texture, int selected, const SDL_Rect* source, const SDL_Rect* target,
              double angle = 0, const SDL_Point* center = nullptr, SDL_RendererFlip flip = SDL_FLIP_NONE,
              const SDL_FPoint* exact_center = nullptr, bool enhanced = false, bool hd = false, bool handheld = false,
@@ -702,47 +822,62 @@ public:
         static auto get_alpha = overlay_sdl<decltype(&SDL_GetTextureAlphaMod)>("SDL_GetTextureAlphaMod");
         static auto get_blend = overlay_sdl<decltype(&SDL_GetTextureBlendMode)>("SDL_GetTextureBlendMode");
         if (!query || !window || !info || !get_target || !drawable || !scale || !viewport || !bind || !flush ||
-            !get_color || !get_alpha || !get_blend || get_target(renderer))
+            !get_color || !get_alpha || !get_blend || get_target(renderer)) {
             return false;
+        }
         Uint32 format = 0;
         int tw = 0, th = 0;
         if (query(texture, &format, nullptr, &tw, &th) != 0 ||
             !(screen_texture(tw, th) || (enhanced && tw == 640 && th == 480) ||
-              (handheld && handheld_texture(tw, th)) || (handheld && grid_width > 0 && grid_height > 0)))
+              (handheld && handheld_texture(tw, th)) || (handheld && grid_width > 0 && grid_height > 0))) {
             return false;
+        }
         SDL_RendererInfo driver{};
         if (info(renderer, &driver) != 0 || !driver.name ||
-            (std::strcmp(driver.name, "opengl") && std::strcmp(driver.name, "opengles2")))
+            (std::strcmp(driver.name, "opengl") && std::strcmp(driver.name, "opengles2"))) {
             return false;
+        }
         auto output = window(renderer);
-        if (!output) return false;
+        if (!output) {
+            return false;
+        }
         // BindTexture only flushes commands that reference THIS texture. A
         // queued RenderClear must run before the replacement shader draw too.
-        if (flush(renderer) != 0) return false;
+        if (flush(renderer) != 0) {
+            return false;
+        }
         float unused_w = 1, unused_h = 1;
-        if (bind(texture, &unused_w, &unused_h) != 0) return false;
+        if (bind(texture, &unused_w, &unused_h) != 0) {
+            return false;
+        }
         Uint8 red = 255, green = 255, blue = 255, alpha = 255;
         SDL_BlendMode blend_mode = SDL_BLENDMODE_NONE;
         if (get_color(texture, &red, &green, &blue) != 0 || get_alpha(texture, &alpha) != 0 ||
             get_blend(texture, &blend_mode) != 0 ||
-            (blend_mode != SDL_BLENDMODE_NONE && blend_mode != SDL_BLENDMODE_BLEND))
+            (blend_mode != SDL_BLENDMODE_NONE && blend_mode != SDL_BLENDMODE_BLEND)) {
             return false;
+        }
         const std::array<float, 4> modulation{red / 255.f, green / 255.f, blue / 255.f, alpha / 255.f};
         const bool swap_channels = !std::strcmp(driver.name, "opengles2") &&
                                    (format == SDL_PIXELFORMAT_BGRA32 || format == SDL_PIXELFORMAT_BGRX32);
         int w = 0, h = 0;
         drawable(output, &w, &h);
-        if (w <= 0 || h <= 0) return false;
+        if (w <= 0 || h <= 0) {
+            return false;
+        }
         float sx = 1, sy = 1;
         scale(renderer, &sx, &sy);
-        if (sx <= 0 || sy <= 0) return false;
+        if (sx <= 0 || sy <= 0) {
+            return false;
+        }
         SDL_Rect view{};
         viewport(renderer, &view);
         SDL_Rect src = source ? *source : SDL_Rect{0, 0, tw, th};
         SDL_Rect dst = target ? *target : SDL_Rect{0, 0, view.w, view.h};
         if (dst.w <= 0 || dst.h <= 0 || src.w <= 0 || src.h <= 0 || src.x < 0 || src.y < 0 || src.x + src.w > tw ||
-            src.y + src.h > th)
+            src.y + src.h > th) {
             return false;
+        }
         const bool other_system = handheld && (handheld_texture(src.w, src.h) || (grid_width > 0 && grid_height > 0));
         if (other_system && (grid_width <= 0 || grid_height <= 0)) {
             grid_width = src.w;
@@ -758,15 +893,21 @@ public:
                 left.h = dst.h / 2;
                 right.y += left.h;
                 right.h = dst.h - left.h;
-                if (flip & SDL_FLIP_VERTICAL) std::swap(left, right);
+                if (flip & SDL_FLIP_VERTICAL) {
+                    std::swap(left, right);
+                }
             } else if (ds_texture(src.w / 2, src.h) && src.w % 2 == 0) {
                 first.w = second.w = src.w / 2;
                 second.x += first.w;
                 left.w = dst.w / 2;
                 right.x += left.w;
                 right.w = dst.w - left.w;
-                if (flip & SDL_FLIP_HORIZONTAL) std::swap(left, right);
-            } else return false;
+                if (flip & SDL_FLIP_HORIZONTAL) {
+                    std::swap(left, right);
+                }
+            } else {
+                return false;
+            }
             const float cx = exact_center ? exact_center->x
                              : center     ? float(center->x)
                                           : dst.w * .5f,
@@ -788,8 +929,12 @@ public:
         float u0 = 0, u1 = 1, v0 = 0, v1 = 1;
         const std::array<float, 4> source_uv{float(src.x) / tw, float(src.y) / th, float(src.w) / tw,
                                              float(src.h) / th};
-        if (flip & SDL_FLIP_HORIZONTAL) std::swap(u0, u1);
-        if (flip & SDL_FLIP_VERTICAL) std::swap(v0, v1);
+        if (flip & SDL_FLIP_HORIZONTAL) {
+            std::swap(u0, u1);
+        }
+        if (flip & SDL_FLIP_VERTICAL) {
+            std::swap(v0, v1);
+        }
         std::array<float, 16> vertices{};
         const float x[] = {0, float(dst.w), 0, float(dst.w)}, y[] = {0, 0, float(dst.h), float(dst.h)},
                     u[] = {u0, u1, u0, u1}, v[] = {v0, v0, v1, v1};
@@ -820,7 +965,9 @@ public:
         if (hd) {
             std::lock_guard<std::mutex> guard(pairs_mutex);
             auto paired = rules_for.find(texture);
-            if (paired != rules_for.end()) rules = paired->second;
+            if (paired != rules_for.end()) {
+                rules = paired->second;
+            }
         }
         return draw(output, selected, src.w, src.h, 0, 1, 5, 0, 4, vertices.data(), dst.w * sx, dst.h * sy, texture,
                     &clip, true, source_uv, swap_channels, modulation, blend_mode == SDL_BLENDMODE_BLEND, hd,

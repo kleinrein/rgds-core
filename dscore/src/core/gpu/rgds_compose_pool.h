@@ -29,7 +29,9 @@ class ComposePool {
 public:
   using Job = void (*)(void* context, u32 job);
   ComposePool() = default;
+
   ~ComposePool() { stop(); }
+
   ComposePool(const ComposePool&) = delete;
   ComposePool& operator=(const ComposePool&) = delete;
 
@@ -44,20 +46,28 @@ public:
   }
 
   void start(Job job, void* context) {
-    if (!threads_.empty() || !configured()) return;
+    if (!threads_.empty() || !configured()) {
+      return;
+    }
     job_ = job;
     context_ = context;
     quit_.store(false, std::memory_order_relaxed);
-    for (u32 i = 0; i < configured(); ++i) threads_.emplace_back([this, i] { loop(i); });
+    for (u32 i = 0; i < configured(); ++i) {
+      threads_.emplace_back([this, i] { loop(i); });
+    }
   }
 
   void stop() {
-    if (threads_.empty()) return;
+    if (threads_.empty()) {
+      return;
+    }
     join();
     quit_.store(true, std::memory_order_seq_cst);
     { std::lock_guard<std::mutex> lock(m_); }
     cv_.notify_all();
-    for (auto& thread : threads_) thread.join();
+    for (auto& thread : threads_) {
+      thread.join();
+    }
     threads_.clear();
   }
 
@@ -68,9 +78,12 @@ public:
   // a futex wake per line sat on engine A's critical path, and composition
   // only has to finish by the line-0 join.
   static constexpr u64 kBatch = 16;
+
   void publish(u32 job, bool flush = false) {
     const u64 next = published_.load(std::memory_order_relaxed);
-    if (next - finished_.load(std::memory_order_acquire) >= queue_.size()) join(); // never expected: < 192 per frame
+    if (next - finished_.load(std::memory_order_acquire) >= queue_.size()) {
+      join(); // never expected: < 192 per frame
+    }
     queue_[next % queue_.size()] = job;
     published_.store(next + 1, std::memory_order_seq_cst);
     std::atomic_thread_fence(std::memory_order_seq_cst); // Dekker pair with the park in loop()
@@ -96,8 +109,11 @@ public:
 
   // Producer side: every published job has run when this returns.
   void join() {
-    while (finished_.load(std::memory_order_acquire) < published_.load(std::memory_order_acquire))
-      if (!help()) relax();
+    while (finished_.load(std::memory_order_acquire) < published_.load(std::memory_order_acquire)) {
+      if (!help()) {
+        relax();
+      }
+    }
   }
 
 private:
@@ -108,6 +124,7 @@ private:
     std::this_thread::yield();
 #endif
   }
+
   bool pending() const { return claimed_.load(std::memory_order_seq_cst) < published_.load(std::memory_order_seq_cst); }
 
   void loop(u32 index) {
@@ -120,16 +137,24 @@ private:
     pthread_setschedparam(pthread_self(), SCHED_OTHER, &normal);
 #endif
     for (;;) {
-      if (help()) continue;
+      if (help()) {
+        continue;
+      }
       // Engine A plans a line every few tens of microseconds while it draws.
-      for (int spin = 0; spin < 3000 && !pending() && !quit_.load(std::memory_order_relaxed); ++spin) relax();
-      if (pending()) continue;
+      for (int spin = 0; spin < 3000 && !pending() && !quit_.load(std::memory_order_relaxed); ++spin) {
+        relax();
+      }
+      if (pending()) {
+        continue;
+      }
       std::unique_lock<std::mutex> lock(m_);
       parked_.fetch_add(1, std::memory_order_seq_cst);
       std::atomic_thread_fence(std::memory_order_seq_cst);
       cv_.wait(lock, [this] { return quit_.load(std::memory_order_relaxed) || pending(); });
       parked_.fetch_sub(1, std::memory_order_seq_cst);
-      if (quit_.load(std::memory_order_relaxed)) return;
+      if (quit_.load(std::memory_order_relaxed)) {
+        return;
+      }
     }
   }
 

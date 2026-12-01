@@ -247,6 +247,42 @@ class BeamTest(Fixture):
         )
         self.assertFalse((self.b.roms / 'music').exists())
 
+    def test_films_and_books_go_to_their_folders(self):
+        videos, books = self.a.root / 'videos', self.a.root / 'books'
+        film = videos / 'Spirited Away (2001).mkv'
+        film.parent.mkdir(parents=True)
+        film.write_bytes(os.urandom(70_000))
+        (videos / 'Spirited Away (2001).en.srt').write_bytes(b'1\n00:00:01,000 --> 00:00:02,000\nHi\n')
+        (videos / 'Other Film.mkv').write_bytes(b'not this one')
+        series = videos / 'Bluey' / 'Season 1'
+        series.mkdir(parents=True)
+        for n in (1, 2):
+            (series / f'Bluey S01E0{n}.mp4').write_bytes(os.urandom(9_000 + n))
+        book = books / 'Tolkien' / 'The Hobbit.epub'
+        book.parent.mkdir(parents=True)
+        book.write_bytes(os.urandom(33_000))
+        items = [
+            dict(path=str(film), system='videos', title='Spirited Away'),
+            dict(path=str(series), system='videos', title='Season 1'),
+            dict(path=str(book), system='books', title='The Hobbit')
+        ]
+        asked, a, b = self.send(items)
+        self.assertEqual(asked['system'], 'videos')
+        self.assertEqual(
+            (
+                b['result_outcome'], b['result_count'], b['result_music'], b['result_videos'], b['result_books'],
+                b['result_media']
+            ), ('done', '3', '0', '2', '1', 'books,videos'), b
+        )
+        theirs = self.b.root / 'videos'
+        self.assertEqual((theirs / 'Spirited Away (2001).mkv').read_bytes(), film.read_bytes())
+        self.assertTrue((theirs / 'Spirited Away (2001).en.srt').is_file())
+        self.assertFalse((theirs / 'Other Film.mkv').exists())
+        self.assertEqual(
+            sorted(p.name for p in (theirs / 'Bluey/Season 1').iterdir()), ['Bluey S01E01.mp4', 'Bluey S01E02.mp4']
+        )
+        self.assertEqual((self.b.root / 'books/Tolkien/The Hobbit.epub').read_bytes(), book.read_bytes())
+
     def test_a_no_thanks(self):
         gba = self.game(self.a, 'gba/Metroid.gba', b'm' * 1000)
         _, a, _ = self.send([dict(path=str(gba), system='gba')], accept=False)

@@ -1,4 +1,80 @@
 # UTF-8 source\ttranslation. One entry per line.	
+and 1 more	ve 1 tane daha
+and {0} more	ve {0} tane daha
+There are too many copies of {0} already.	{0} için zaten çok fazla kopya var.
+Not enough room: {0} more is needed.	Yeterli yer yok: {0} daha gerekiyor.
+A game from {0} is in your library	{0} gönderdiği oyun kütüphanende
+Games from {0} are in your library	{0} gönderdiği oyunlar kütüphanende
+Videos from {0} are in your videos	{0} gönderdiği videolar videolarında
+Books from {0} are in your books	{0} gönderdiği kitaplar kitaplarında
+{0} wants to send you something	{0} sana bir şey göndermek istiyor
+Music from {0} is in your music	{0} gönderdiği müzik müziklerinde
+Everything from {0} has arrived	{0} gönderdiği her şey geldi
+Others nearby see you as {0}	Yakındakiler seni {0} olarak görür
+Waiting for {0} to accept	{0} kabul etsin diye bekleniyor
+Making a link with {0}…	{0} ile bağlantı kuruluyor…
+{0} were there already	{0} tanesi zaten vardı
+{0} went out of reach.	{0} menzil dışına çıktı.
+{0} is busy right now	{0} şu anda meşgul
+{0} wants to send you	{0} sana göndermek istiyor
+Making a link to {0}…	{0} ile bağlantı kuruluyor…
+{0} handhelds nearby	Yakında {0} konsol
+{0} stopped sending.	{0} göndermeyi durdurdu.
+{0} did not connect.	{0} bağlanmadı.
+Could not reach {0}.	{0} ile bağlantı kurulamadı.
+{0} said no thanks.	{0} reddetti.
+{0} did not answer.	{0} yanıt vermedi.
+Sent to {0}	{0} adlı kişiye gönderildi
+{0} videos	{0} video
+{0} books	{0} kitap
+From {0}	Gönderen: {0}
+Took {0}	Süre: {0}
+To {0}	Alıcı: {0}
+Turn it on to send and receive games. No Wi-Fi network needed.	Oyun göndermek ve almak için aç. Wi-Fi ağı gerekmez.
+Those games are for a system this handheld does not know.	Bu oyunlar bu konsolun tanımadığı bir sistem için.
+Ask your friend to open Beam in their Control Center.	Arkadaşından Kontrol Merkezi’nde Beam’i açmasını iste.
+The link dropped. Send again to go on from here.	Bağlantı koptu. Buradan devam etmek için yeniden gönder.
+The two handhelds could not reach each other.	İki konsol birbirine ulaşamadı.
+The Wi-Fi radio is busy with something else.	Wi-Fi radyosu başka bir işle meşgul.
+The other handheld could not keep the games.	Diğer konsol oyunları kaydedemedi.
+Stopped. Send again to go on from here.	Durduruldu. Buradan devam etmek için yeniden gönder.
+Send games and more to an RG DS nearby	Yakındaki bir RG DS’e oyun ve daha fazlasını gönder
+The other handheld did not connect.	Diğer konsol bağlanmadı.
+Could not reach the other handheld.	Diğer konsolla bağlantı kurulamadı.
+This handheld has no music folder	Bu konsolda müzik klasörü yok
+The Wi-Fi radio did not start.	Wi-Fi radyosu başlamadı.
+Pick something to send first.	Önce gönderilecek bir şey seç.
+No games in the library yet	Kütüphanede henüz oyun yok
+Could not read those games.	Bu oyunlar okunamadı.
+The card is not keeping up.	Kart yetişemiyor.
+They already had all of it	Hepsi zaten vardı
+Bluetooth did not start.	Bluetooth başlamadı.
+They went out of reach.	Menzil dışına çıktılar.
+They said no thanks.	Reddettiler.
+They did not answer.	Yanıt vermediler.
+Beam did not start.	Beam başlatılamadı.
+1 was there already	1 tanesi zaten vardı
+About a minute left	Yaklaşık bir dakika kaldı
+A few seconds left	Birkaç saniye kaldı
+Pick what to send	Göndereceklerini seç
+That did not work	Bu işe yaramadı
+Nothing to send.	Gönderilecek bir şey yok.
+Took a moment	Bir anda
+Beam is off	Beam kapalı
+Right here	Hemen yanında
+No thanks	Hayır, teşekkürler
+Waiting…	Bekleniyor…
+Looking…	Aranıyor…
+Stopped	Durduruldu
+1 album	1 albüm
+1 video	1 video
+Accept	Kabul et
+1 game	1 oyun
+1 book	1 kitap
+1 song	1 şarkı
+Beam	Beam
+Busy	Meşgul
+OK	Tamam
 1 day	1 gün
 1 person nearby	Yakında 1 kişi
 1 player	1 oyuncu
@@ -489,6 +565,7 @@ Health	Sağlık
 Heart containers	Kalp kapları
 Heart pieces	Kalp parçaları
 Hearts	Kalpler
+Magic	Büyü
 High contrast	Yüksek kontrast
 History starts with your next game	Geçmiş bir sonraki oyununla başlar
 Hold	Basılı tut
@@ -849,6 +926,9 @@ ROUNDED FONT UNAVAILABLE	YUVARLAK YAZI TİPİ KULLANILAMIYOR
 Route	Rota
 Rumble Pak games on DS, rumble cartridges on Game Boy and Game Boy Advance.	DS'te Rumble Pak oyunları, Game Boy ve Game Boy Advance'te titreşimli kartuşlar.
 Rumble strength	Titreşim gücü
+Button presses	Düğme basışları
+Buttons and touch both tap back. Turn this off to feel touch only.	Düğmeler ve dokunma titreşimle yanıt verir. Yalnızca dokunmayı hissetmek için kapatın.
+Only touch taps back. Buttons, the stick and the D-pad stay still.	Yalnızca dokunma titreşimle yanıt verir. Düğmeler, çubuk ve yön tuşları titremez.
 Rupees	Rupiler
 Sa	Ct
 Save	Kaydet
@@ -1245,14 +1325,14 @@ zFast + NDS Color	zFast + NDS Color
 {0} days ago	{0} gün önce
 {0} found. Choose Done to go to your library.	{0} bulundu. Kitaplığınıza gitmek için Bitti'yi seçin.
 {0} frames	{0} kare
+{0} matching game	{0} eşleşen oyun
 {0} game	{0} oyun
+{0} matching games	{0} eşleşen oyun
 {0} games	{0} oyun
 {0} joined	{0} katıldı
 {0} left	{0} ayrıldı
 {0} match	{0} eşleşme
 {0} matches	{0} eşleşme
-{0} matching game	{0} eşleşen oyun
-{0} matching games	{0} eşleşen oyun
 {0} people nearby	Yakında {0} kişi
 {0} players	{0} oyuncu
 {0} settings	{0} ayarları
@@ -1605,11 +1685,11 @@ Search cheats	Hile ara
 Type a cheat name…	Bir hile adı yazın…
 {0} cheat on	{0} hile açık
 {0} cheats on	{0} hile açık
+{0} matching cheat	{0} eşleşen hile
 {0} cheat	{0} hile
+{0} matching cheats	{0} eşleşen hile
 {0} cheats	{0} hile
 {0} on	{0} açık
-{0} matching cheat	{0} eşleşen hile
-{0} matching cheats	{0} eşleşen hile
 Press a button or direction. Anbernic / Escape cancels.	Bir düğmeye veya yöne basın. Anbernic / Escape iptal eder.
 More…	Daha fazla…
 Reading your library…	Kitaplığınız okunuyor…
@@ -1662,7 +1742,9 @@ RetroAchievements	RetroAchievements
 Account	Hesap
 RetroAchievements account	RetroAchievements hesabı
 Achievements	Başarımlar
+{0} more achievements	{0} başarım daha
 {0} achievements	{0} başarım
+{0} resume points	{0} devam noktası
 {0} points	{0} puan
 1 point	1 puan
 Unlocked {0}	Açıldı: {0}
@@ -1867,7 +1949,6 @@ Keep the handheld on until this is done.	Bitene kadar cihazı açık tut.
 {0} save	{0} kayıt
 {0} saves	{0} kayıt
 {0} resume point	{0} devam noktası
-{0} resume points	{0} devam noktası
 {0} hours of play time	{0} saat oyun süresi
 {0} favourite	{0} favori
 {0} favourites	{0} favori
@@ -1886,18 +1967,7 @@ Not now	Şimdi değil
 Something could not be read or written. The old card was only read: try again.	Bir şey okunamadı veya yazılamadı. Eski kart yalnızca okundu: yeniden dene.
 Coming from the stock system?	Orijinal sistemden mi geliyorsun?
 Your saves can come with you.	Kayıtların seninle gelebilir.
-Snake	Yılan
-Press A or a direction to start	Başlamak için A'ya ya da bir yöne bas
-Press A to carry on	Devam etmek için A'ya bas
-You win!	Kazandın!
-New best!	Yeni rekor!
-Game over	Oyun bitti
 Best	En iyi
-Play again	Yeniden oyna
-With walls	Duvarlı
-Classic screen	Klasik ekran
-Walls	Duvarlar
-Swipe on either screen to steer	Yön vermek için iki ekrandan birinde kaydır
 Slower	Daha yavaş
 Faster	Daha hızlı
 Pause	Duraklat
@@ -1916,7 +1986,6 @@ Played for {0}	{0} oynandı
 {0} photos	{0} fotoğraf
 First time playing	İlk kez
 First time since {0}	{0} ayından beri ilk kez
-{0} more achievements	{0} başarım daha
 Earlier today	Bugün daha önce
 Where you left off	Kaldığın yer
 Away for {0}	{0} uzaktaydın
@@ -2032,6 +2101,7 @@ Text	Metin
 Save data	Kayıt verisi
 File	Dosya
 {0} file	{0} dosyası
+{0} GB free	{0} GB boş
 {0} free	{0} boş
 Sort by	Sıralama ölçütü
 Could not open it	Açılamadı
@@ -2164,3 +2234,90 @@ on Home	Ana menüde
 Someone is in PictoChat Room {0}	PictoChat {0} odasında biri var
 1 friend here	Burada 1 arkadaş
 {0} friends here	Burada {0} arkadaş
+A short buzz for buttons and taps.	Düğmeler ve dokunuşlar için kısa bir titreşim.
+Details	Ayrıntılar
+Everything else, in Settings.	Diğer her şey Ayarlar'da.
+Friends' handhelds on the same Wi-Fi see you here.	Aynı Wi-Fi'deki arkadaşlarının cihazları seni burada görür.
+How bright both screens are.	İki ekranın ne kadar parlak olduğu.
+Menu sounds and menu music.	Menü sesleri ve menü müziği.
+Reach the card's files from a computer on this Wi-Fi.	Kartın dosyalarına bu Wi-Fi'deki bir bilgisayardan ulaş.
+Save both screens to the Album.	İki ekranı da Albüm'e kaydet.
+Silence every sound at once.	Tüm sesleri bir kerede kapat.
+Switch between the light and the dark look.	Açık ve koyu görünüm arasında geçiş yap.
+Tap the speaker to mute.	Sesi kapatmak için hoparlöre dokun.
+Turn Wi-Fi and Bluetooth off together.	Wi-Fi ve Bluetooth'u birlikte kapat.
+What is playing. Tap the card to open Music.	Çalan şey. Müzik'i açmak için karta dokun.
+Looking for another RG DS on this Wi-Fi…	Bu Wi-Fi'da başka bir RG DS aranıyor…
+Join a Wi-Fi network first: both handhelds need to be on the same one.	Önce bir Wi-Fi'a bağlan: iki cihaz da aynı ağda olmalı.
+{0} wants to be friends	{0} arkadaş olmak istiyor
+Befriend	Arkadaş ol
+Yes, both show {0}	Evet, ikisi de {0} gösteriyor
+{0} needs to say yes too	{0} da evet demeli
+No other RG DS has answered yet. It needs to be awake, on the same Wi-Fi, with Nearby on: press Befriend there too.	Henüz başka bir RG DS yanıt vermedi. Uyanık, aynı Wi-Fi'da ve Yakında açık olmalı: orada da Arkadaş ol'a bas.
+More than one handheld is befriending at once. Try again with just the two of you.	Birden fazla cihaz aynı anda arkadaş olmaya çalışıyor. Yalnızca ikiniz yeniden deneyin.
+The other handheld did not say yes in time.	Diğer cihaz zamanında evet demedi.
+No other RG DS answered. It needs to be awake, on the same Wi-Fi, with Nearby on.	Başka bir RG DS yanıt vermedi. Uyanık, aynı Wi-Fi'da ve Yakında açık olmalı.
+Turn on and befriend	Aç ve arkadaş ol
+No friends nearby	Yakında arkadaş yok
+Apps	Uygulamalar
+Remove app	Uygulamayı kaldır
+Remove this app? What it saved stays.	Bu uygulama kaldırılsın mı? Kaydettikleri kalır.
+Visible to everyone	Herkese görünür
+Visible to friends	Arkadaşlara görünür
+Not on Wi-Fi	Wi-Fi'de değil
+Both screens show {0}	İki ekranda da {0} yazıyor
+Nearby is off	Yakında kapalı
+Turn it on to see friends and befriend handhelds on the same Wi-Fi.	Arkadaşlarını görmek ve aynı Wi-Fi'deki konsollarla arkadaş olmak için aç.
+Join the same Wi-Fi network as the other handheld.	Diğer konsolla aynı Wi-Fi ağına bağlan.
+Looking for handhelds nearby…	Yakındaki konsollar aranıyor…
+The other RG DS needs to be awake, on this Wi-Fi, with Nearby on.	Diğer RG DS uyanık, bu Wi-Fi'de ve Yakında açık olmalı.
+Waiting for a yes	Evet bekleniyor
+Said not now	Şimdi değil dedi
+Not friends yet	Henüz arkadaş değil
+Ask again	Tekrar sor
+{0} said not now	{0} şimdi değil dedi
+{0} did not answer	{0} yanıt vermedi
+{0} has not answered yet	{0} henüz yanıt vermedi
+{0} wants to be friends. Open Nearby in the Control Center to answer.	{0} arkadaş olmak istiyor. Yanıtlamak için kontrol merkezinde Yakında'yı aç.
+See friends and befriend handhelds on the same Wi-Fi.	Arkadaşlarını gör ve aynı Wi-Fi'deki konsollarla arkadaş ol.
+Befriend another RG DS: open Nearby in the Control Center and pick it from the list.	Başka bir RG DS ile arkadaş ol: kontrol merkezinde Yakında'yı aç ve listeden seç.
+Same as menu	Menüyle aynı
+Games with their own DS language keep it.	Kendi DS dili olan oyunlar onu korur.
+{0} is a different version here	{0} burada farklı bir sürüm
+{0} is not in your library	{0} kitaplığında yok
+Joining {0}…	{0} katılınıyor…
+Join {0}	{0} oyununa katıl
+Store	Mağaza
+Featured	Öne çıkanlar
+Create	Oluştur
+Watch & listen	İzle ve dinle
+Look	Görünüm
+Installed	Yüklü
+Update all	Tümünü güncelle
+Uses the internet	İnternet kullanır
+From the author's GitHub	Geliştiricinin GitHub'ından
+1 update waiting	1 güncelleme bekliyor
+{0} updates waiting	{0} güncelleme bekliyor
+Apps made for both screens	İki ekran için yapılmış uygulamalar
+The store needs the internet the first time	Mağaza ilk seferde internete ihtiyaç duyar
+Connect to Wi-Fi, then open the Store again.	Wi-Fi'ye bağlanın, sonra Mağaza'yı yeniden açın.
+The store list could not be verified	Mağaza listesi doğrulanamadı
+Nothing is installed from it until it can be checked again.	Yeniden denetlenene kadar ondan hiçbir şey yüklenmez.
+Nothing here yet	Burada henüz bir şey yok
+New apps arrive with the store's list.	Yeni uygulamalar mağazanın listesiyle gelir.
+The store did not open	Mağaza açılmadı
+Sections	Bölümler
+Remove this app?	Bu uygulama kaldırılsın mı?
+Remove data too	Verileri de kaldır
+The app is not on the Apps shelf yet.	Uygulama henüz Uygulamalar rafında değil.
+The Sound toy is on the Apps shelf now	Ses oyuncağı artık Uygulamalar rafında
+{0} is on your Apps shelf.	{0} Uygulamalar rafınızda.
+The app list is not available. Check Wi-Fi and try again.	Uygulama listesi kullanılamıyor. Wi-Fi'yi denetleyip yeniden deneyin.
+The app list could not be verified. Try again later.	Uygulama listesi doğrulanamadı. Daha sonra yeniden deneyin.
+Play together	Birlikte oyna
+{0} wants to play	{0} oynamak istiyor
+Play with {0}	{0} ile oyna
+{0} said yes	{0} evet dedi
+{0} needs the game first	{0} önce oyuna sahip olmalı
+No DS games to play	Oynanacak DS oyunu yok
+{0} wants to play. Open Nearby in the Control Center.	{0} oynamak istiyor. Kontrol merkezinde Yakında'yı aç.

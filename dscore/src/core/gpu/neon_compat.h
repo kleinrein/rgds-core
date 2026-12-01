@@ -98,6 +98,7 @@ namespace ds::gpu::kern::compat {
   return vmaxvq_u8(v) == vminvq_u8(v);
 #endif
 }
+
 // Avoids a vector->scalar readback: two 64-bit loads, replicate first byte, compare.
 [[gnu::always_inline]] inline bool uniform_u8_mem(const u8* p) {
   u64 a, b;
@@ -271,8 +272,9 @@ template <int N> [[gnu::always_inline]] inline int32x4_t dup_laneq_s32(int32x4_t
   u32 n[4], d[4], q[4];
   vst1q_u32(n, num);
   vst1q_u32(d, den);
-  for (int i = 0; i < 4; ++i)
+  for (int i = 0; i < 4; ++i) {
     q[i] = static_cast<u32>(keep_scalar(static_cast<double>(n[i]) / static_cast<double>(d[i])));
+  }
   return vld1q_u32(q);
 #else
   const float64x2_t nlo = vcvtq_f64_u64(vmovl_u32(vget_low_u32(num))),

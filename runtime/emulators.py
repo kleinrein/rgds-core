@@ -47,6 +47,25 @@ def local_wireless(data):
 INTEGER_SCALES = ('off', 'under', 'over')
 
 
+def play_together_ticket(data, rom, take=True):
+    """A one-off two-console session for this launch, from Nearby's Play or Join (session/play-together.ini, written
+    by the launcher just before it starts the game): the setting is not kept, so the next launch plays alone. Fresh
+    for two minutes, for this ROM only; taken when used."""
+    ticket = Path(data) / 'session' / 'play-together.ini'
+    try:
+        fields = dict(line.split('=', 1) for line in ticket.read_text().splitlines() if '=' in line)
+        fresh = 0 <= time.time() - float(fields.get('at', '0')) < 120
+        same = Path(fields.get('rom', '')).resolve() == Path(rom).resolve()
+    except (OSError, ValueError):
+        return False
+    if take and same:
+        try:
+            ticket.unlink()
+        except OSError:
+            pass
+    return fresh and same
+
+
 def timezone_value(fields, now=None):
     """The TZ for system.ini's timezone and dst (0 automatic, 1 forced on, 2 forced off), as the launcher sets it."""
     zone = fields.get("timezone", "Europe/Oslo")
@@ -414,6 +433,31 @@ def ds_firmware_user(player):
     return user
 
 
+# The DS firmware's languages, in its own order (0-5).
+DS_LANGUAGES = ('ja', 'en', 'fr', 'de', 'it', 'es')
+
+
+def ds_profile_language(player):
+    """The DS language every game of this profile starts in (ds.ini language=0-5). Unset, or "menu", it follows the
+    profile's menu language (ui.ini language=, e.g. de-DE) where the DS has it, else English."""
+    chosen = read_fields(Path(player) / 'ds.ini').get('language', '')
+    if chosen.isdigit() and int(chosen) <= 5: return int(chosen)
+    menu = ''
+    try:
+        for line in (Path(player) / 'ui.ini').read_text(errors='replace').splitlines():
+            if line.startswith('language='): menu = line[9:].strip()  # appended lines: the last one holds
+    except OSError:
+        pass
+    code = menu.split('-')[0].lower()
+    return DS_LANGUAGES.index(code) if code in DS_LANGUAGES else 1
+
+
+def ds_game_language(player, ds_input):
+    """A game's own DS language (ds-input.ini language=0-5) wins over the profile's."""
+    own = ds_input.get('language', '')
+    return min(5, int(own)) if own.isdigit() else ds_profile_language(player)
+
+
 def rumble_setting(data):
     """Game rumble (Settings -> Sound -> Vibration) as RGDS_RUMBLE: its strength, "0" when off.
 
@@ -436,7 +480,7 @@ def base_environment():
             "RGDS_CONTROL_FILE", "RGDS_STATE_DIR", "RGDS_STATE_SLOT", "RGDS_AUTOSTATE_FILE", "RGDS_AUTOLOAD",
             "RGDS_NATIVE_AUTOLOAD", "RGDS_THREADED_3D", "RGDS_AUTOSAVE", "RGDS_SHARED_MENU", "RGDS_MENU_LIVE",
             "RGDS_MENU_EXTERNAL", "RGDS_OVERLAY_FILE", "RGDS_MANUAL_ROM", "RGDS_MANUAL_ART", "RGDS_MANUAL_FONTS",
-            "RGDS_MANUAL_PREFERENCES", "RGDS_MANUAL_SETTINGS"
+            "RGDS_MANUAL_PREFERENCES", "RGDS_MANUAL_SETTINGS", "RGDS_NO_CHECKPOINTS", "RGDS_ENGINE_3DS"
         ):
             env.pop(key, None)
     env["PATH"] = "/usr/sbin:/usr/bin:/sbin:/bin"
@@ -538,6 +582,10 @@ def launch_plan(core, app, data, rom, prepare=True, identity=None, fresh_start=F
     if core == 'rgds-play':
         from play_options import system_of
         if system_of(identity or rom) == '3ds':
+            # a game the owner built with Pocket Native plays that build (docs/POCKET_NATIVE_PLAN.md)
+            from pocket_native import native_plan
+            native = native_plan(data, rom, identity=identity, prepare=prepare, env=base_environment())
+            if native is not None: return native
             return tanuki_plan(data, rom, prepare=prepare, identity=identity, fresh_start=fresh_start, app=app)
     if core in RETIRED:
         # DraStic, DSperate, NNDDSS and melonDS are retired: DSCore plays every DS game.
@@ -586,6 +634,10 @@ def launch_plan(core, app, data, rom, prepare=True, identity=None, fresh_start=F
         except ValueError:
             scale = 1
         if scale not in RGDS_SCALES: scale = max(1, min(5, scale))
+        # A two-console session runs native: the hidden copy of this console draws in software, and the Vulkan
+        # renderer's 3D differs from it in what a game reads back (display capture), so the two would part.
+        if local_wireless(data) and play_together_ticket(data, rom, take=False):
+            scale = 1
         env['RGDS_3D_SMOOTH'] = str(tuning['rgds_smooth'])
         env['RGDS_2D_FILTER'] = str(tuning['rgds_2d'])
         env['RGDS_ACTIVE_SCALE'] = str(scale)
@@ -645,22 +697,30 @@ def launch_plan(core, app, data, rom, prepare=True, identity=None, fresh_start=F
         env['SDL_RENDER_VSYNC'] = '0'
 
     ds_input = read_fields(player / 'library' / game_key(identity or rom) / 'ds-input.ini')
-    try:
-        ds_language = int(ds_input.get('language', '1'))
-    except ValueError:
-        ds_language = 1
-    ds_language = max(0, min(5, ds_language))
+    ds_language = ds_game_language(player, ds_input)
     ds_microphone = ds_input.get('microphone', '1') != '0'
-    # Local wireless (Play together → Local wireless), one switch: on is DSCore's net.mode twin, each handheld
-    # running both consoles with only inputs between them (docs/NETPLAY_PLAN.md). Older builds' 1-4 read as on.
-    ds_wireless = 'twin' if local_wireless(data) and ds_input.get('wireless', '0') in ('1', '2', '3', '4') else 'off'
+    # Local wireless is DSCore's net.mode twin, each handheld running both consoles with only inputs between them
+    # (docs/NETPLAY_PLAN.md). Only a Nearby Play or Join starts one, through its one-launch ticket: the per-game
+    # Local wireless switch is gone (1 Dec 2026), and a game's old wireless=1 no longer waits for a partner.
+    together = local_wireless(data) and play_together_ticket(data, rom, take=prepare)
+    ds_wireless = 'twin' if together else 'off'
     # A Kid profile is on no one's network unless the owner said so.
     limits = read_fields(player / 'profile.ini')
     # Online play (DS controls → Online play): Nintendo WFC through a fan-run service, DSCore's net.mode = internet
     # with net.dns naming it. Exclusive with local wireless in the engine, so it wins when both are set.
     ds_online = {'1': 'wiimmfi', '2': 'wiilink'}.get(ds_input.get('online', '0'), '')
+    if ds_online and together: ds_online = ''  # a session someone asked for now wins over the game's setting
     if ds_online: ds_wireless = 'internet'
     if limits.get('restricted') == '1' and limits.get('wireless') != '1': ds_wireless, ds_online = 'off', ''
+    # While the engine looks for the other handheld it keeps this file; the launcher's Nearby reads it, so friends
+    # see Join only while a partner can still come.
+    twin_waiting = Path(data) / 'session' / 'twin-waiting'
+    if prepare:  # one left by an engine that ended mid-wait
+        try:
+            twin_waiting.unlink()
+        except OSError:
+            pass
+    if ds_wireless == 'twin': env['DS_TWIN_WAITING_FILE'] = str(twin_waiting)
     ds_nickname = ''.join(
         c for c in ds_input.get('nickname') or read_fields(player / 'ds.ini').get('nickname') or
         ('RG DS Core' if core == 'rgds-experimental' else 'DSperate') if c.isprintable()
@@ -969,6 +1029,8 @@ def launch_plan(core, app, data, rom, prepare=True, identity=None, fresh_start=F
         # DSCore ends each frame where VBlank begins, not at line 0: games read the buttons and the touchscreen in
         # VBlank, so the next poll lands just before that read and the frame handed over answers it, a refresh sooner
         # (NSMB pause menu at 2x, HD smooth: press to the answering flip 74 -> 52 ms, 30 October 2026). Same picture.
+        # In a two-console session both consoles cut every frame there, drawn or not (Gpu::set_edge_always), so the
+        # hidden copy that never draws ends its frames on the same line.
         env.setdefault('DS_FRAME_EDGE', 'vblank')
     plan = {"command": command, "cwd": str(cwd), "env": env}
     if display == 'kms' and selected_hooks.bridge:
@@ -1230,7 +1292,14 @@ def _run_once(core, app, data, rom, display_handoff=None, fresh_start=False, dis
             menu.attach(child)
         else:
             menu = GameMenu(
-                child, app, data, core, original_rom, plan["env"], inputs=inputs, park=held_game.holdable(core, original_rom)
+                child,
+                app,
+                data,
+                core,
+                original_rom,
+                plan["env"],
+                inputs=inputs,
+                park=held_game.holdable(core, original_rom)
             )
         inputs = None
         checkpoint_at = began

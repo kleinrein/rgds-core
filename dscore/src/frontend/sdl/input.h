@@ -13,6 +13,7 @@
 namespace ds {
 struct NDS;
 }
+
 namespace ds::sdl {
 
 class Display;
@@ -68,24 +69,34 @@ public:
   // gives each physical panel its SDL display and touch devices (a touch is a
   // case-insensitive substring of SDL's device name, or #N for SDL's Nth).
   // Panels, not DS screens: MAIN SCREEN decides which DS screen each shows.
-  enum class Panel : s8 { Unmapped = -1, Upper = 0, Lower = 1, None = 2 };
+  enum class Panel : s8 {
+    Unmapped = -1,
+    Upper = 0,
+    Lower = 1,
+    None = 2
+  };
+
   struct TouchRoute {
     std::string match;
     int index = -1;
     Panel panel = Panel::Lower;
   };
+
   static bool parse_dual_screens(const char* s, int& upper, int& lower, std::vector<TouchRoute>& routes,
                                  std::string& err);
+
   void set_touch_routes(std::vector<TouchRoute> r) {
     touch_routes_ = std::move(r);
     touch_cache_.clear();
   }
+
   void open_controllers();
   void close();
 
   // Feeds one SDL event; `display` maps window points onto the screens. In
   // dual-window mode `second` is the other window, routed by windowID.
   void handle(const SDL_Event& e, Display& display, Display* second = nullptr);
+
   // State for the coming frame. A press+release both arrived since the last
   // frame still counts as held this frame; the release lands on the next one.
   input::Frame frame() {
@@ -121,8 +132,10 @@ public:
     menu_fb_pressed_ = 0;
     return p;
   }
+
   // What is held right now, for the menu's key repeat (unlike the edges above).
   u32 menu_held() const { return buttons_ | stick_ | menu_fb_held_; }
+
   // While the menu is open only Pause and Quit hotkeys fire, so a hotkey that
   // shares a control with a DS button can't hide that button from the menu.
   // Closing it, what is still held -- the button that chose Resume, the
@@ -134,7 +147,9 @@ public:
       touch_held_back_ = touching_ || stylus_down_ != 0;
     }
     menu_open_ = on;
-    if (!on) menu_faces_ = 0;
+    if (!on) {
+      menu_faces_ = 0;
+    }
     if (on) {
       frets_ = frets_pressed_ = 0;
       strum_step_ = 0;
@@ -142,6 +157,7 @@ public:
       strum_held_ = 0;
     } // the menu has the controls now
   }
+
   // Pad face buttons pressed while the menu is open, by SDL position and
   // regardless of bindings: bit n = SDL_CONTROLLER_BUTTON n (south, east,
   // west, north). Controls-page actions that must not move when rebound.
@@ -150,33 +166,43 @@ public:
     menu_faces_ = 0;
     return f;
   }
+
   bool fast_forward_held() const { return ff_key_ || ff_pad_; }
 
   // A real lid switch (lid.h) drives set_lid() directly; the `lid` hotkey
   // toggles it. Closing sleeps the game, opening wakes it.
   void set_lid(bool closed) { lid_ = closed; }
+
   bool lid() const { return lid_; }
+
   // Fake mic for devices without one: `mic` held = noise at ~80% full scale.
   bool fake_mic() const { return mic_key_ || mic_pad_; }
+
   void fake_mic_frame(std::vector<s16>& out);
 
   // Pad-driven pen: moved by a stick's deflection (pad.stylus_axis) and by
   // the d-pad while pad.stylus_hold is held.
   void update_stylus();
   bool stylus_visible_binding() const; // some pad control drives the pen
+
   bool stylus_visible() const {
     return (stylus_axis_ != StylusAxis::None || stylus_chord_.kind != Bind::None) && pad_ != nullptr &&
            stylus_idle_ < stylus_hide_;
   } // hidden after stylus_hide idle frames
+
   int stylus_x() const { return static_cast<int>(stylus_fx_); }
+
   int stylus_y() const { return static_cast<int>(stylus_fy_); }
+
   int stylus_size() const { return stylus_size_; }
 
   bool quit() const { return quit_; }
+
   void request_quit() { quit_ = true; }
 
   // Rebinding, for the Controls page.
   bool has_pad() const { return pad_ != nullptr; }
+
   // The open controller's rumble motor, for the slot-2 Rumble Pak. On
   // ROCKNIX the handheld's own motor counts: InputPlumber's virtual pad
   // forwards its rumble to the pwm-vibrator. rumble() runs both motors at
@@ -188,6 +214,7 @@ public:
   bool pad_has_motion() const;
   bool pad_motion(slot2::Motion& m, const float* r);
   void rumble(int strength, u32 ms);
+
   // While the Guitar Grip is in slot 2, its four fret bindings (keys/pad
   // grip_green, grip_red, grip_yellow, grip_blue) work the frets instead of
   // whatever DS button shares the control.
@@ -203,6 +230,7 @@ public:
     strum_queued_ = false;
     strum_held_ = 0;
   }
+
   static const char* fret_name(int i); // "grip_green".. for the config keys
   static const char* strum_key_default();
   static const char* strum_pad_default(int slot);
@@ -212,8 +240,11 @@ public:
   // instead of fed to the game or matched against a hotkey. `pad` picks
   // which device is listened to.
   void begin_capture(bool pad);
+
   void cancel_capture() { capturing_ = false; }
+
   bool capturing() const { return capturing_; }
+
   // Name of what was pressed, once; taking it ends the capture.
   std::string take_capture();
   // Every binding that would shadow another, one line per clash. Empty when none.
@@ -237,22 +268,27 @@ public:
   // Captured stick axis as the stick it belongs to ("left"/"right"), or
   // nullptr if not a stick.
   static const char* stylus_axis_of(const std::string& captured);
+
   // Axis remapping (pad.axis_<name>): each SDL controller axis fed by one
   // physical axis, optionally inverted, for pads reporting a stick rotated,
   // mirrored or wrong. `i` indexes SDL_GameControllerAxis; value is
   // "[-]<sdl axis>" or "none".
   static int axis_remap_count() { return SDL_CONTROLLER_AXIS_MAX; }
+
   static std::string axis_remap_key(int i);
   static std::string axis_remap_default(int i);
+
   // Last axis a capture took, as the physical control pushed ("-righty"),
   // before the remap. Empty if the capture was not an axis.
   const std::string& captured_raw_axis() const { return captured_raw_axis_; }
+
   // A stick as it stands, -1..1, right and up positive (after the axis remap,
   // before any dead zone): what tilts a slot-2 motion accessory.
   void stick_position(bool right, float& x, float& y) const {
     x = (right ? raw_rx_ : raw_lx_) / 32767.f;
     y = -(right ? raw_ry_ : raw_ly_) / 32767.f;
   }
+
   static int action_count();
   static const char* key_hot_default(int i);
   static const char* pad_hot_default(int i);
@@ -260,6 +296,7 @@ public:
   // default; starts unset. DS buttons have none; the pen tap button does too
   // (pad.stylus_button.alt).
   static constexpr int HOT_SLOTS = 2;
+
   static const char* hot_suffix(int slot) { return slot == 1 ? ".alt" : ""; }
 
   // Event-level paths for the menu fallback/capture-escape, reached from handle().
@@ -271,12 +308,20 @@ private:
   // (a chord); the most specific matching binding wins.
   // ModAlone: a hotkey of just "mod", fired when the modifier is released with nothing pressed while it was held.
   struct Bind {
-    enum Kind : u8 { None, Key, PadButton, PadAxis, ModAlone } kind = None;
+    enum Kind : u8 {
+      None,
+      Key,
+      PadButton,
+      PadAxis,
+      ModAlone
+    } kind = None;
+
     int code = 0;
     bool neg = false;
     bool mod = false;
     int with = -1;
   };
+
   static Bind parse_key(const std::string& s);
   static Bind parse_pad(const std::string& s);
 
@@ -289,15 +334,18 @@ private:
       held_back_ &= ~(1u << b);
     }
   }
+
   void touch_at(int wx, int wy, Display& display);
   Panel touch_panel(SDL_TouchID id); // DS_DUAL_SCREENS route for a device, cached on first sight
   Display* finger_target(const SDL_TouchFingerEvent& f, Display& display, Display* second);
   void warn_collisions() const;                // bindings that shadow one another, at configure time
   bool reachable(int ds_button) const;         // is there a control for it on the hardware in hand?
   bool bound_and_present(int ds_button) const; // bound to a control this hardware has
+
   bool hotkey_live(Action a, bool down) const {
     return !down || !menu_open_ || a == Action::Pause || a == Action::Quit;
   }
+
   bool shadowed_in_menu(int ds_button) const;  // its control is the modifier or an unmodified Pause/Quit hotkey
   bool pad_control_free(int sdl_button) const; // nothing bound to it, so the menu fallback has it
   bool key_control_free(SDL_Keycode k) const;
@@ -320,11 +368,14 @@ private:
   // navigation. Bound controls keep their job; shipped defaults never trigger this.
   void menu_fallback_key(SDL_Keycode k, bool down);
   void menu_fallback_pad(const Bind& b, bool down);
+
   void menu_fallback(int ds_button, bool down) {
     if (down) {
       menu_fb_held_ |= 1u << ds_button;
       menu_fb_pressed_ |= 1u << ds_button;
-    } else menu_fb_held_ &= ~(1u << ds_button);
+    } else {
+      menu_fb_held_ &= ~(1u << ds_button);
+    }
   }
 
   u32 buttons_ = 0, pressed_ = 0, stick_ = 0; // held now; pressed since the last frame; stick as d-pad
@@ -354,17 +405,26 @@ private:
   int strum_step_ = 0; // frames of the stroke played so far, 0 idle
   bool strum_up_ = false, strum_queued_ = false;
   u8 strum_held_ = 0; // strum controls whose press was a strum (bit 0 key, 1-2 pad slots): their release is too
+
   void strum_press() {
-    if (strum_step_) strum_queued_ = true;
-    else strum_step_ = 1;
+    if (strum_step_) {
+      strum_queued_ = true;
+    } else {
+      strum_step_ = 1;
+    }
   }
+
   void strum_frame(input::Frame& f);
+
   void set_fret(int i, bool down) {
     if (down) {
       frets_ |= static_cast<u8>(1u << i);
       frets_pressed_ |= static_cast<u8>(1u << i);
-    } else frets_ &= static_cast<u8>(~(1u << i));
+    } else {
+      frets_ &= static_cast<u8>(~(1u << i));
+    }
   }
+
   bool key_mod_down_ = false, key_mod_used_ = false, pad_mod_down_ = false, pad_mod_used_ = false;
   int key_mod_alone_ = -1, pad_mod_alone_ = -1;                // the action bound to "mod" alone, or -1
   int pad_mod_button_ = -1;                                    // the DS button the pad modifier would otherwise be
@@ -374,10 +434,18 @@ private:
   // Analog patch channel (pad.analog): which stick(s) feed the CPAD patch.
   // Dual: left stick is the Circle Pad, right stick is the C-Stick/nub.
   // Auto: Dual on a pad with a right stick, else Left.
-  enum class AnalogMode : u8 { Off, Left, Right, Dual, Auto };
+  enum class AnalogMode : u8 {
+    Off,
+    Left,
+    Right,
+    Dual,
+    Auto
+  };
   static AnalogMode analog_mode_of(const std::string& s); // anything else is Off
   AnalogMode analog_mode() const;                         // Auto resolved against the open pad
+
   int trigger_threshold() const { return std::max(deadzone_, 24576); }
+
   AnalogMode analog_mode_ = AnalogMode::Auto;
   bool analog_patch_ = false;  // set_analog_patch
   int analog_deadzone_ = 6000; // radial, in SDL units; below stick_deadzone on purpose
@@ -387,7 +455,11 @@ private:
   Sint16 raw_lt_ = 0, raw_rt_ = 0;                           // post-remap trigger values
   void fill_analog(input::Frame& f) const;
 
-  enum class StylusAxis : u8 { None, Right, Left };
+  enum class StylusAxis : u8 {
+    None,
+    Right,
+    Left
+  };
   StylusAxis motion_stick_ = StylusAxis::None; // set_motion_stick
   // The patch has this stick (set_analog_patch); the modifier does not change it.
   bool analog_claims(StylusAxis s) const;

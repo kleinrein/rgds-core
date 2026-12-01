@@ -19,15 +19,23 @@ static double now_ms(void) {
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return ts.tv_sec * 1e3 + ts.tv_nsec / 1e6;
 }
+
 static unsigned long long rs = 88172645463325252ull;
+
 static unsigned rnd(void) {
     rs ^= rs << 13;
     rs ^= rs >> 7;
     rs ^= rs << 17;
     return (unsigned)(rs >> 16);
 }
-static float frnd(void) { return (rnd() & 0xffff) / 65535.0f; }
-static int pick(int n) { return rnd() % n; }
+
+static float frnd(void) {
+    return (rnd() & 0xffff) / 65535.0f;
+}
+
+static int pick(int n) {
+    return rnd() % n;
+}
 
 static const char* vsrc = "#version 330 core\n"
                           "layout(location=0) in vec2 a;\n"
@@ -57,7 +65,9 @@ static GLuint compile(GLenum type, const char* src, int* ok) {
 static GLuint link(GLuint vs, const char* fsrc, int uber) {
     int ok;
     GLuint fs = compile(GL_FRAGMENT_SHADER, fsrc, &ok);
-    if (!ok) return 0;
+    if (!ok) {
+        return 0;
+    }
     GLuint p = glCreateProgram();
     glAttachShader(p, vs);
     glAttachShader(p, fs);
@@ -80,9 +90,13 @@ static GLuint link(GLuint vs, const char* fsrc, int uber) {
     glUniform1i(glGetUniformLocation(p, "fogLut"), 5);
     glUniform1i(glGetUniformLocation(p, "proctexMapLut"), 6);
     glUniform1i(glGetUniformLocation(p, "proctexNoiseLut"), 7);
-    if (uber) glUniformBlockBinding(p, glGetUniformBlockIndex(p, "FragConfig"), 1);
+    if (uber) {
+        glUniformBlockBinding(p, glGetUniformBlockIndex(p, "FragConfig"), 1);
+    }
     GLuint bi = glGetUniformBlockIndex(p, "FragUniforms");
-    if (bi != GL_INVALID_INDEX) glUniformBlockBinding(p, bi, 2);
+    if (bi != GL_INVALID_INDEX) {
+        glUniformBlockBinding(p, bi, 2);
+    }
     glDeleteShader(fs);
     return p;
 }
@@ -165,7 +179,9 @@ static void randcfg(FragConfig* c) {
 
 static void randuni(FragUniforms* u) {
     float* f = (float*)u;
-    for (size_t i = 0; i < sizeof *u / 4; i++) f[i] = frnd();
+    for (size_t i = 0; i < sizeof *u / 4; i++) {
+        f[i] = frnd();
+    }
     for (int i = 0; i < 8; i++) {
         for (int k = 0; k < 3; k++) {
             u->light[i].vec[k] = frnd() * 4 - 2;
@@ -185,9 +201,14 @@ static GLuint tex(GLenum target, int unit, GLenum ifmt, GLenum fmt, int w, int h
     glActiveTexture(GL_TEXTURE0 + unit);
     glBindTexture(target, t);
     float* d = malloc(sizeof(float) * w * (h ? h : 1) * comps);
-    for (int i = 0; i < w * (h ? h : 1) * comps; i++) d[i] = frnd();
-    if (target == GL_TEXTURE_1D) glTexImage1D(target, 0, ifmt, w, 0, fmt, GL_FLOAT, d);
-    else glTexImage2D(target, 0, ifmt, w, h, 0, fmt, GL_FLOAT, d);
+    for (int i = 0; i < w * (h ? h : 1) * comps; i++) {
+        d[i] = frnd();
+    }
+    if (target == GL_TEXTURE_1D) {
+        glTexImage1D(target, 0, ifmt, w, 0, fmt, GL_FLOAT, d);
+    } else {
+        glTexImage2D(target, 0, ifmt, w, h, 0, fmt, GL_FLOAT, d);
+    }
     free(d);
     glTexParameteri(target, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     glTexParameteri(target, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
@@ -197,7 +218,9 @@ static GLuint tex(GLenum target, int unit, GLenum ifmt, GLenum fmt, int w, int h
 int main(int argc, char** argv) {
     int count = argc > 1 ? atoi(argv[1]) : 300;
     EGLDisplay d = eglGetPlatformDisplay(0x31DD, EGL_DEFAULT_DISPLAY, NULL);
-    if (!eglInitialize(d, NULL, NULL)) return puts("no egl"), 1;
+    if (!eglInitialize(d, NULL, NULL)) {
+        return puts("no egl"), 1;
+    }
     eglBindAPI(EGL_OPENGL_API);
     EGLint ca[] = {EGL_RENDERABLE_TYPE, EGL_OPENGL_BIT, EGL_NONE};
     EGLConfig cfg;
@@ -207,7 +230,9 @@ int main(int argc, char** argv) {
         EGL_CONTEXT_MAJOR_VERSION,           3,       EGL_CONTEXT_MINOR_VERSION, 3, EGL_CONTEXT_OPENGL_PROFILE_MASK,
         EGL_CONTEXT_OPENGL_CORE_PROFILE_BIT, EGL_NONE};
     EGLContext ctx = eglCreateContext(d, n ? cfg : NULL, EGL_NO_CONTEXT, xa);
-    if (!eglMakeCurrent(d, EGL_NO_SURFACE, EGL_NO_SURFACE, ctx)) return puts("no ctx"), 1;
+    if (!eglMakeCurrent(d, EGL_NO_SURFACE, EGL_NO_SURFACE, ctx)) {
+        return puts("no ctx"), 1;
+    }
     gladLoadGLLoader((GLADloadproc)eglGetProcAddress);
     printf("%s | %s\n", glGetString(GL_RENDERER), glGetString(GL_VERSION));
 
@@ -247,7 +272,9 @@ int main(int argc, char** argv) {
     char* usrc = shader_gen_uber_fs();
     double t0 = now_ms();
     GLuint uber = link(vs, usrc, 1);
-    if (!uber) return puts("uber shader failed"), 1;
+    if (!uber) {
+        return puts("uber shader failed"), 1;
+    }
     glFinish();
     printf("uber program link %.0f ms\n", now_ms() - t0);
     double exact_ms = 0, draw_ms[2] = {0, 0};
@@ -307,7 +334,9 @@ int main(int argc, char** argv) {
                 glClear(GL_COLOR_BUFFER_BIT);
                 glFinish();
                 t0 = now_ms();
-                for (int r = 0; r < 20; r++) glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+                for (int r = 0; r < 20; r++) {
+                    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+                }
                 glFinish();
                 cost_ms[k] += (now_ms() - t0) / 20;
             }
@@ -319,12 +348,20 @@ int main(int argc, char** argv) {
             int m = 0;
             for (int k = 0; k < 4; k++) {
                 int dd = abs(a[i * 4 + k] - b[i * 4 + k]);
-                if (dd > m) m = dd;
+                if (dd > m) {
+                    m = dd;
+                }
             }
-            if (m > maxd) maxd = m;
-            if (m > 2) diffpx++;
+            if (m > maxd) {
+                maxd = m;
+            }
+            if (m > 2) {
+                diffpx++;
+            }
         }
-        if (diffpx > worstn) worstn = diffpx;
+        if (diffpx > worstn) {
+            worstn = diffpx;
+        }
         if (diffpx > W * H / 100) {
             bad++;
             if (bad <= 8) {
@@ -351,6 +388,8 @@ int main(int argc, char** argv) {
            count, skipped, bad, worstn, W * H);
     printf("exact link %.0f ms each; draw+read exact %.2f ms, uber %.2f ms\n", exact_ms / count, draw_ms[0] / count,
            draw_ms[1] / count);
-    if (cost) printf("one 400x240 layer: exact %.2f ms, uber %.2f ms\n", cost_ms[0] / count, cost_ms[1] / count);
+    if (cost) {
+        printf("one 400x240 layer: exact %.2f ms, uber %.2f ms\n", cost_ms[0] / count, cost_ms[1] / count);
+    }
     return bad != 0;
 }

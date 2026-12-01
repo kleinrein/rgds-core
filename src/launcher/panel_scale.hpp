@@ -43,9 +43,13 @@ inline bool bench_off(const char* part) {
 
 // Panel pixels per layout pixel: 1 on the RG DS (and in any 640-wide target), 1.6 on the RG DS Plus.
 inline float panel_scale(Sdl& s, SDL_Renderer* r) {
-    if (!panel_native()) return 1;
+    if (!panel_native()) {
+        return 1;
+    }
     int w = 0, h = 0, lw = 0, lh = 0;
-    if (!s.RenderGetLogicalSize || s.GetRendererOutputSize(r, &w, &h) != 0) return 1;
+    if (!s.RenderGetLogicalSize || s.GetRendererOutputSize(r, &w, &h) != 0) {
+        return 1;
+    }
     s.RenderGetLogicalSize(r, &lw, &lh);
     return lw > 0 && w > lw ? float(w) / lw : 1;
 }
@@ -54,20 +58,25 @@ inline float panel_scale(Sdl& s, SDL_Renderer* r) {
 struct DotGrid {
     float k = 1;
     int x = 0, y = 0, unit = 1, cell = 1, px = 0, py = 0;
+
     DotGrid(Sdl& s, SDL_Renderer* r, int origin_x, int origin_y, int dot)
         : k(panel_part("dots") ? panel_scale(s, r) : 1), x(origin_x), y(origin_y), unit(std::max(1, dot)) {
         cell = std::max(1, int(std::lround(unit * k)));
         px = int(std::lround(x * k));
         py = int(std::lround(y * k));
     }
+
     // Worth the float path: the panel is larger than the layout and RenderFillRectF is there.
     bool active(Sdl& s) const { return k > 1.2f && s.RenderFillRectF; }
+
     static int units(int offset, int unit) { return offset >= 0 ? offset / unit : -((-offset + unit - 1) / unit); }
+
     SDL_FRect map(const SDL_Rect& p) const {
         const int cx = px + units(p.x - x, unit) * cell, cy = py + units(p.y - y, unit) * cell;
         const int cw = std::max(1, p.w / unit) * cell, ch = std::max(1, p.h / unit) * cell;
         return {cx / k, cy / k, cw / k, ch / k};
     }
+
     void fill(Sdl& s, SDL_Renderer* r, const SDL_Rect& p) const {
         if (!active(s)) {
             s.RenderFillRect(r, &p);
@@ -79,7 +88,9 @@ struct DotGrid {
 };
 
 // A rounded rectangle's corner rows inset (panel pixels from the edge) at row dy of a corner of radius rp.
-inline int round_inset(int rp, int dy) { return rp - int(std::sqrt(double(rp) * rp - (rp - dy - .5) * (rp - dy - .5))); }
+inline int round_inset(int rp, int dy) {
+    return rp - int(std::sqrt(double(rp) * rp - (rp - dy - .5) * (rp - dy - .5)));
+}
 
 // The four corners of a radius as one white disc (2rp x 2rp, alpha 255 inside, 0 outside, rows exactly as
 // round_inset), one texture per renderer and radius. A corner drawn from it is one quad, where drawing it as rows was
@@ -87,21 +98,28 @@ inline int round_inset(int rp, int dy) { return rp - int(std::sqrt(double(rp) * 
 // each of those thin rows crossed, about 20 ms a frame of Settings rows (RGDS_BENCH_OFF=rows, 2026-11-25).
 struct RoundCorners {
     std::map<std::pair<SDL_Renderer*, int>, SDL_Texture*> discs;
+
     SDL_Texture* disc(Sdl& s, SDL_Renderer* r, int rp) {
         auto& texture = discs[{r, rp}];
-        if (texture) return texture;
+        if (texture) {
+            return texture;
+        }
         const int side = rp * 2;
         std::vector<Uint32> pixels(size_t(side) * side, 0);
         for (int j = 0; j < side; j++) {
             const int inset = round_inset(rp, j < rp ? j : side - 1 - j);
-            for (int i = inset; i < side - inset; i++) pixels[size_t(j) * side + i] = 0xffffffffu;
+            for (int i = inset; i < side - inset; i++) {
+                pixels[size_t(j) * side + i] = 0xffffffffu;
+            }
         }
         texture = s.CreateTexture(r, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, side, side);
         if (texture && s.UpdateTexture(texture, nullptr, pixels.data(), side * 4) != 0) {
             s.DestroyTexture(texture);
             texture = nullptr;
         }
-        if (texture) s.SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
+        if (texture) {
+            s.SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
+        }
         return texture;
     }
 };
@@ -113,7 +131,9 @@ struct RoundCorners {
 inline bool fill_round_on_panel(Sdl& s, SDL_Renderer* r, int x, int y, int w, int h, int radius,
                                 std::vector<SDL_FRect>& rows, RoundCorners* corners = nullptr) {
     const float k = panel_scale(s, r);
-    if (k <= 1.2f || !s.RenderFillRectsF || w <= 0 || h <= 0 || !panel_part("rounds")) return false;
+    if (k <= 1.2f || !s.RenderFillRectsF || w <= 0 || h <= 0 || !panel_part("rounds")) {
+        return false;
+    }
     const int x0 = int(std::lround(x * k)), y0 = int(std::lround(y * k)), x1 = int(std::lround((x + w) * k)),
               y1 = int(std::lround((y + h) * k)), pw = x1 - x0, ph = y1 - y0;
     const int rp = std::clamp(int(std::lround(radius * k)), 0, std::min(pw, ph) / 2);
@@ -122,8 +142,9 @@ inline bool fill_round_on_panel(Sdl& s, SDL_Renderer* r, int x, int y, int w, in
     // translucent colour keeps the rows, the disc's outside would blend instead).
     SDL_BlendMode mode = SDL_BLENDMODE_NONE;
     Uint8 cr = 0, cg = 0, cb = 0, ca = 255;
-    if (corners && rp >= 2 && s.RenderCopyF && !bench_off("slivers") && s.GetRenderDrawColor(r, &cr, &cg, &cb, &ca) == 0 &&
-        s.GetRenderDrawBlendMode(r, &mode) == 0 && (mode == SDL_BLENDMODE_BLEND || ca == 255)) {
+    if (corners && rp >= 2 && s.RenderCopyF && !bench_off("slivers") &&
+        s.GetRenderDrawColor(r, &cr, &cg, &cb, &ca) == 0 && s.GetRenderDrawBlendMode(r, &mode) == 0 &&
+        (mode == SDL_BLENDMODE_BLEND || ca == 255)) {
         if (SDL_Texture* disc = corners->disc(s, r, rp)) {
             rows.push_back({(x0 + rp) / k, y0 / k, (pw - rp * 2) / k, rp / k});
             rows.push_back({(x0 + rp) / k, (y1 - rp) / k, (pw - rp * 2) / k, rp / k});
@@ -136,7 +157,9 @@ inline bool fill_round_on_panel(Sdl& s, SDL_Renderer* r, int x, int y, int w, in
                                         {(x1 - rp) / k, y0 / k, rp / k, rp / k},
                                         {x0 / k, (y1 - rp) / k, rp / k, rp / k},
                                         {(x1 - rp) / k, (y1 - rp) / k, rp / k, rp / k}};
-            for (int i = 0; i < 4; i++) s.RenderCopyF(r, disc, &quarter[i], &place[i]);
+            for (int i = 0; i < 4; i++) {
+                s.RenderCopyF(r, disc, &quarter[i], &place[i]);
+            }
             return true;
         }
     }

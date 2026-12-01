@@ -58,6 +58,7 @@ struct GpuPresent::Impl {
     int fd = -1;
     u32 stride = 0;
   };
+
   Buffer over[kSlots]; // frontend's overlay per slot (logical frame, pitch = lw)
   Buffer tab[kSlots];
   SDL_Rect over_dirty[kSlots] = {}; // drawn region per slot, cleared before next use
@@ -87,17 +88,29 @@ struct GpuPresent::Impl {
   bool ok() const { return pipe != VK_NULL_HANDLE; }
 
   u32 find_mem(u32 bits, VkMemoryPropertyFlags want) const {
-    for (u32 i = 0; i < memprops.memoryTypeCount; ++i)
-      if ((bits & (1u << i)) && (memprops.memoryTypes[i].propertyFlags & want) == want) return i;
-    for (u32 i = 0; i < memprops.memoryTypeCount; ++i)
-      if (bits & (1u << i)) return i;
+    for (u32 i = 0; i < memprops.memoryTypeCount; ++i) {
+      if ((bits & (1u << i)) && (memprops.memoryTypes[i].propertyFlags & want) == want) {
+        return i;
+      }
+    }
+    for (u32 i = 0; i < memprops.memoryTypeCount; ++i) {
+      if (bits & (1u << i)) {
+        return i;
+      }
+    }
     return ~0u;
   }
 
   void drop_import(Imported& b) {
-    if (b.view) a->vkDestroyImageView(vk->dev, b.view, nullptr);
-    if (b.img) a->vkDestroyImage(vk->dev, b.img, nullptr);
-    if (b.mem) a->vkFreeMemory(vk->dev, b.mem, nullptr);
+    if (b.view) {
+      a->vkDestroyImageView(vk->dev, b.view, nullptr);
+    }
+    if (b.img) {
+      a->vkDestroyImage(vk->dev, b.img, nullptr);
+    }
+    if (b.mem) {
+      a->vkFreeMemory(vk->dev, b.mem, nullptr);
+    }
     b.view = VK_NULL_HANDLE;
     b.img = VK_NULL_HANDLE;
     b.mem = VK_NULL_HANDLE;
@@ -134,7 +147,9 @@ struct GpuPresent::Impl {
     ii.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
     ii.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
     if (a->vkCreateImage(vk->dev, &ii, nullptr, &b.img) != VK_SUCCESS) {
-      if (why) *why = "vkCreateImage (imported) failed";
+      if (why) {
+        *why = "vkCreateImage (imported) failed";
+      }
       return false;
     }
     if (!mod) {
@@ -144,7 +159,9 @@ struct GpuPresent::Impl {
       VkSubresourceLayout got{};
       a->vkGetImageSubresourceLayout(vk->dev, b.img, &sr, &got);
       if (got.rowPitch != p.stride_bytes) {
-        if (why) *why = "LINEAR image pitch differs from the scanout pitch";
+        if (why) {
+          *why = "LINEAR image pitch differs from the scanout pitch";
+        }
         drop_import(b);
         return false;
       }
@@ -155,13 +172,17 @@ struct GpuPresent::Impl {
     fp.sType = VK_STRUCTURE_TYPE_MEMORY_FD_PROPERTIES_KHR;
     if (a->vkGetMemoryFdPropertiesKHR(vk->dev, VK_EXTERNAL_MEMORY_HANDLE_TYPE_DMA_BUF_BIT_EXT, p.fd, &fp) !=
         VK_SUCCESS) {
-      if (why) *why = "vkGetMemoryFdPropertiesKHR failed";
+      if (why) {
+        *why = "vkGetMemoryFdPropertiesKHR failed";
+      }
       drop_import(b);
       return false;
     }
     const u32 type = find_mem(fp.memoryTypeBits & mr.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
     if (type == ~0u) {
-      if (why) *why = "no memory type for the imported dma-buf";
+      if (why) {
+        *why = "no memory type for the imported dma-buf";
+      }
       drop_import(b);
       return false;
     }
@@ -181,12 +202,16 @@ struct GpuPresent::Impl {
     ai.memoryTypeIndex = type;
     if (a->vkAllocateMemory(vk->dev, &ai, nullptr, &b.mem) != VK_SUCCESS) {
       close(dfd);
-      if (why) *why = "vkAllocateMemory (import) failed";
+      if (why) {
+        *why = "vkAllocateMemory (import) failed";
+      }
       drop_import(b);
       return false;
     }
     if (a->vkBindImageMemory(vk->dev, b.img, b.mem, 0) != VK_SUCCESS) {
-      if (why) *why = "vkBindImageMemory failed";
+      if (why) {
+        *why = "vkBindImageMemory failed";
+      }
       drop_import(b);
       return false;
     }
@@ -197,7 +222,9 @@ struct GpuPresent::Impl {
     vi.format = fmt;
     vi.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
     if (a->vkCreateImageView(vk->dev, &vi, nullptr, &b.view) != VK_SUCCESS) {
-      if (why) *why = "vkCreateImageView failed";
+      if (why) {
+        *why = "vkCreateImageView failed";
+      }
       drop_import(b);
       return false;
     }
@@ -222,8 +249,11 @@ struct GpuPresent::Impl {
         w[i].dstBinding = i;
         w[i].descriptorCount = 1;
         w[i].descriptorType = i == 0 ? VK_DESCRIPTOR_TYPE_STORAGE_IMAGE : VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
-        if (i == 0) w[i].pImageInfo = &dii;
-        else w[i].pBufferInfo = bi[i];
+        if (i == 0) {
+          w[i].pImageInfo = &dii;
+        } else {
+          w[i].pBufferInfo = bi[i];
+        }
       }
       a->vkUpdateDescriptorSets(vk->dev, kBindings, w, 0, nullptr);
     }
@@ -231,27 +261,39 @@ struct GpuPresent::Impl {
   }
 
   bool import_all(ScanoutOut& out, std::string* why) {
-    for (int i = 0; i < nbufs; ++i) drop_import(bufs[i]);
+    for (int i = 0; i < nbufs; ++i) {
+      drop_import(bufs[i]);
+    }
     nbufs = 0;
     const int n = out.bufs();
     if (n <= 0 || n > kMaxBufs) {
-      if (why) *why = "tier buffer count out of range";
+      if (why) {
+        *why = "tier buffer count out of range";
+      }
       return false;
     }
     // Overlays follow the tier's size; must precede the descriptor writes below.
     {
       ScanoutOut::DmabufPlane p0;
       if (!out.dmabuf_plane(0, p0)) {
-        if (why) *why = "tier has no dma-buf";
+        if (why) {
+          *why = "tier has no dma-buf";
+        }
         return false;
       }
       const size_t need = sizeof(u32) * p0.width * p0.height;
       for (int s = 0; s < kSlots; ++s) {
-        if (over[s] && over[s].size >= need) continue;
-        if (over[s]) dev->free(over[s]);
+        if (over[s] && over[s].size >= need) {
+          continue;
+        }
+        if (over[s]) {
+          dev->free(over[s]);
+        }
         over[s] = dev->alloc(need, Access::CpuRead);
         if (!over[s]) {
-          if (why) *why = "overlay allocation failed";
+          if (why) {
+            *why = "overlay allocation failed";
+          }
           return false;
         }
         std::memset(over[s].ptr, 0, need);
@@ -262,7 +304,9 @@ struct GpuPresent::Impl {
     for (int i = 0; i < n; ++i) {
       ScanoutOut::DmabufPlane p;
       if (!out.dmabuf_plane(i, p)) {
-        if (why) *why = "tier has no dma-buf for its buffer";
+        if (why) {
+          *why = "tier has no dma-buf for its buffer";
+        }
         return false;
       }
       if (i == 0) {
@@ -271,22 +315,29 @@ struct GpuPresent::Impl {
       }
       bufs[i].fd = p.fd;
       bufs[i].stride = p.stride_bytes;
-      if (!import(p, bufs[i], why)) return false;
+      if (!import(p, bufs[i], why)) {
+        return false;
+      }
       ++nbufs;
     }
     return true;
   }
 
   void retire(ScanoutOut& out) {
-    if (pending_slot < 0) return;
+    if (pending_slot < 0) {
+      return;
+    }
     const auto t0 = std::chrono::steady_clock::now();
     const VkResult r = a->vkWaitForFences(vk->dev, 1, &fence[pending_slot], VK_TRUE, 100'000'000ull);
     const u64 ns = static_cast<u64>((std::chrono::steady_clock::now() - t0).count());
     wait_ns += ns;
     ++waits;
-    if (ns > 1'000'000) ++late;
-    if (r != VK_SUCCESS)
+    if (ns > 1'000'000) {
+      ++late;
+    }
+    if (r != VK_SUCCESS) {
       std::fprintf(stderr, "gpu present: fence wait failed (%d); the frame is shown as it is\n", static_cast<int>(r));
+    }
     fence_live[pending_slot] = false;
     out.end_frame();
     pending_slot = -1;
@@ -294,22 +345,49 @@ struct GpuPresent::Impl {
   }
 
   ~Impl() {
-    if (!vk) return;
+    if (!vk) {
+      return;
+    }
     a->vkDeviceWaitIdle(vk->dev);
-    for (int i = 0; i < nbufs; ++i) drop_import(bufs[i]);
-    for (int s = 0; s < kSlots; ++s)
-      if (fence[s]) a->vkDestroyFence(vk->dev, fence[s], nullptr);
-    if (cmdpool) a->vkDestroyCommandPool(vk->dev, cmdpool, nullptr);
-    if (pool) a->vkDestroyDescriptorPool(vk->dev, pool, nullptr);
-    if (pipe) a->vkDestroyPipeline(vk->dev, pipe, nullptr);
-    for (int s = 0; s < kSlots; ++s)
-      if (over[s]) dev->free(over[s]);
-    for (int s = 0; s < kSlots; ++s)
-      if (tab[s]) dev->free(tab[s]);
-    if (layout) a->vkDestroyPipelineLayout(vk->dev, layout, nullptr);
-    if (dsl) a->vkDestroyDescriptorSetLayout(vk->dev, dsl, nullptr);
-    if (mod) a->vkDestroyShaderModule(vk->dev, mod, nullptr);
-    if (src) dev->free(src);
+    for (int i = 0; i < nbufs; ++i) {
+      drop_import(bufs[i]);
+    }
+    for (int s = 0; s < kSlots; ++s) {
+      if (fence[s]) {
+        a->vkDestroyFence(vk->dev, fence[s], nullptr);
+      }
+    }
+    if (cmdpool) {
+      a->vkDestroyCommandPool(vk->dev, cmdpool, nullptr);
+    }
+    if (pool) {
+      a->vkDestroyDescriptorPool(vk->dev, pool, nullptr);
+    }
+    if (pipe) {
+      a->vkDestroyPipeline(vk->dev, pipe, nullptr);
+    }
+    for (int s = 0; s < kSlots; ++s) {
+      if (over[s]) {
+        dev->free(over[s]);
+      }
+    }
+    for (int s = 0; s < kSlots; ++s) {
+      if (tab[s]) {
+        dev->free(tab[s]);
+      }
+    }
+    if (layout) {
+      a->vkDestroyPipelineLayout(vk->dev, layout, nullptr);
+    }
+    if (dsl) {
+      a->vkDestroyDescriptorSetLayout(vk->dev, dsl, nullptr);
+    }
+    if (mod) {
+      a->vkDestroyShaderModule(vk->dev, mod, nullptr);
+    }
+    if (src) {
+      dev->free(src);
+    }
     if (frames) {
       const double k = 1.0 / (static_cast<double>(frames) * 1e6);
       std::fprintf(stderr,
@@ -322,16 +400,19 @@ struct GpuPresent::Impl {
           "gpu present: per frame -- retire %.3f ms (fence + end_frame), begin_frame %.3f, upload %.3f, record+submit %.3f\n",
           static_cast<double>(t_retire) * k, static_cast<double>(t_begin) * k, static_cast<double>(t_upload) * k,
           static_cast<double>(t_submit) * k);
-      if (now_n)
+      if (now_n) {
         std::fprintf(stderr, "gpu present: submit-to-signal %.3f ms mean (DS_PRESENT_WAITNOW)\n",
                      static_cast<double>(now_ns) / static_cast<double>(now_n) / 1e6);
+      }
     }
   }
 };
 
 std::unique_ptr<GpuPresent> GpuPresent::open(ScanoutOut& out, std::string* why) {
   auto fail = [&](const char* m) {
-    if (why) *why = m;
+    if (why) {
+      *why = m;
+    }
     return nullptr;
   };
   std::unique_ptr<GpuPresent> self(new GpuPresent());
@@ -339,19 +420,31 @@ std::unique_ptr<GpuPresent> GpuPresent::open(ScanoutOut& out, std::string* why) 
   Impl& d = *self->d_;
   // One Vulkan context for the process: both windows of a dual-window layout share it.
   d.dev = Device::shared(why);
-  if (!d.dev) return nullptr;
-  if (!d.dev->limits().dmabuf_import) return fail("driver has no dma-buf import");
+  if (!d.dev) {
+    return nullptr;
+  }
+  if (!d.dev->limits().dmabuf_import) {
+    return fail("driver has no dma-buf import");
+  }
   d.vk = d.dev->internal();
-  if (!d.vk || !d.vk->api) return fail("no Vulkan context");
+  if (!d.vk || !d.vk->api) {
+    return fail("no Vulkan context");
+  }
   d.a = d.vk->api;
-  if (!d.a->vkCreateImage || !d.a->vkGetMemoryFdPropertiesKHR) return fail("image entry points missing");
+  if (!d.a->vkCreateImage || !d.a->vkGetMemoryFdPropertiesKHR) {
+    return fail("image entry points missing");
+  }
   d.a->vkGetPhysicalDeviceMemoryProperties(d.vk->phys, &d.memprops);
 
   d.src = d.dev->alloc(sizeof(u32) * kSlotWords * kSlots, Access::CpuWrite);
-  if (!d.src) return fail("source buffer allocation failed");
+  if (!d.src) {
+    return fail("source buffer allocation failed");
+  }
   for (int s = 0; s < kSlots; ++s) {
     d.tab[s] = d.dev->alloc(sizeof(u32) * 128, Access::CpuWrite);
-    if (!d.tab[s]) return fail("grid table allocation failed");
+    if (!d.tab[s]) {
+      return fail("grid table allocation failed");
+    }
     std::memset(d.tab[s].ptr, 0, sizeof(u32) * 128);
   }
 
@@ -359,8 +452,9 @@ std::unique_ptr<GpuPresent> GpuPresent::open(ScanoutOut& out, std::string* why) 
   si.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO;
   si.codeSize = static_cast<size_t>(ds_present_spv_end - ds_present_spv_data);
   si.pCode = reinterpret_cast<const u32*>(ds_present_spv_data);
-  if (d.a->vkCreateShaderModule(d.vk->dev, &si, nullptr, &d.mod) != VK_SUCCESS)
+  if (d.a->vkCreateShaderModule(d.vk->dev, &si, nullptr, &d.mod) != VK_SUCCESS) {
     return fail("present.spv rejected by the driver");
+  }
 
   VkDescriptorSetLayoutBinding b[kBindings]{};
   for (u32 i = 0; i < kBindings; ++i) {
@@ -373,8 +467,9 @@ std::unique_ptr<GpuPresent> GpuPresent::open(ScanoutOut& out, std::string* why) 
   dl.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
   dl.bindingCount = kBindings;
   dl.pBindings = b;
-  if (d.a->vkCreateDescriptorSetLayout(d.vk->dev, &dl, nullptr, &d.dsl) != VK_SUCCESS)
+  if (d.a->vkCreateDescriptorSetLayout(d.vk->dev, &dl, nullptr, &d.dsl) != VK_SUCCESS) {
     return fail("descriptor set layout failed");
+  }
   VkPushConstantRange pcr{};
   pcr.stageFlags = VK_SHADER_STAGE_COMPUTE_BIT;
   pcr.size = sizeof(Push);
@@ -384,8 +479,9 @@ std::unique_ptr<GpuPresent> GpuPresent::open(ScanoutOut& out, std::string* why) 
   pl.pSetLayouts = &d.dsl;
   pl.pushConstantRangeCount = 1;
   pl.pPushConstantRanges = &pcr;
-  if (d.a->vkCreatePipelineLayout(d.vk->dev, &pl, nullptr, &d.layout) != VK_SUCCESS)
+  if (d.a->vkCreatePipelineLayout(d.vk->dev, &pl, nullptr, &d.layout) != VK_SUCCESS) {
     return fail("pipeline layout failed");
+  }
   VkComputePipelineCreateInfo cp{};
   cp.sType = VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO;
   cp.stage.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
@@ -393,8 +489,9 @@ std::unique_ptr<GpuPresent> GpuPresent::open(ScanoutOut& out, std::string* why) 
   cp.stage.module = d.mod;
   cp.stage.pName = "main";
   cp.layout = d.layout;
-  if (d.a->vkCreateComputePipelines(d.vk->dev, VK_NULL_HANDLE, 1, &cp, nullptr, &d.pipe) != VK_SUCCESS)
+  if (d.a->vkCreateComputePipelines(d.vk->dev, VK_NULL_HANDLE, 1, &cp, nullptr, &d.pipe) != VK_SUCCESS) {
     return fail("present pipeline failed to compile");
+  }
 
   VkDescriptorPoolSize ps[2] = {{VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, kMaxBufs * kSlots},
                                 {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, kMaxBufs * kSlots * (kBindings - 1)}};
@@ -403,46 +500,65 @@ std::unique_ptr<GpuPresent> GpuPresent::open(ScanoutOut& out, std::string* why) 
   dp.maxSets = kMaxBufs * kSlots;
   dp.poolSizeCount = 2;
   dp.pPoolSizes = ps;
-  if (d.a->vkCreateDescriptorPool(d.vk->dev, &dp, nullptr, &d.pool) != VK_SUCCESS)
+  if (d.a->vkCreateDescriptorPool(d.vk->dev, &dp, nullptr, &d.pool) != VK_SUCCESS) {
     return fail("descriptor pool failed");
+  }
   {
     VkDescriptorSetLayout layouts[kMaxBufs * kSlots];
-    for (auto& l : layouts) l = d.dsl;
+    for (auto& l : layouts) {
+      l = d.dsl;
+    }
     VkDescriptorSet sets[kMaxBufs * kSlots];
     VkDescriptorSetAllocateInfo da{};
     da.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
     da.descriptorPool = d.pool;
     da.descriptorSetCount = kMaxBufs * kSlots;
     da.pSetLayouts = layouts;
-    if (d.a->vkAllocateDescriptorSets(d.vk->dev, &da, sets) != VK_SUCCESS) return fail("descriptor sets failed");
-    for (int i = 0; i < kMaxBufs; ++i)
-      for (int s = 0; s < kSlots; ++s) d.bufs[i].set[s] = sets[i * kSlots + s];
+    if (d.a->vkAllocateDescriptorSets(d.vk->dev, &da, sets) != VK_SUCCESS) {
+      return fail("descriptor sets failed");
+    }
+    for (int i = 0; i < kMaxBufs; ++i) {
+      for (int s = 0; s < kSlots; ++s) {
+        d.bufs[i].set[s] = sets[i * kSlots + s];
+      }
+    }
   }
 
   VkCommandPoolCreateInfo cpi{};
   cpi.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
   cpi.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
   cpi.queueFamilyIndex = d.vk->qfam;
-  if (d.a->vkCreateCommandPool(d.vk->dev, &cpi, nullptr, &d.cmdpool) != VK_SUCCESS) return fail("command pool failed");
+  if (d.a->vkCreateCommandPool(d.vk->dev, &cpi, nullptr, &d.cmdpool) != VK_SUCCESS) {
+    return fail("command pool failed");
+  }
   VkCommandBufferAllocateInfo cba{};
   cba.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
   cba.commandPool = d.cmdpool;
   cba.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
   cba.commandBufferCount = kSlots;
-  if (d.a->vkAllocateCommandBuffers(d.vk->dev, &cba, d.cmd) != VK_SUCCESS) return fail("command buffers failed");
+  if (d.a->vkAllocateCommandBuffers(d.vk->dev, &cba, d.cmd) != VK_SUCCESS) {
+    return fail("command buffers failed");
+  }
   VkFenceCreateInfo fi{};
   fi.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
-  for (int s = 0; s < kSlots; ++s)
-    if (d.a->vkCreateFence(d.vk->dev, &fi, nullptr, &d.fence[s]) != VK_SUCCESS) return fail("fence creation failed");
+  for (int s = 0; s < kSlots; ++s) {
+    if (d.a->vkCreateFence(d.vk->dev, &fi, nullptr, &d.fence[s]) != VK_SUCCESS) {
+      return fail("fence creation failed");
+    }
+  }
 
-  if (!d.import_all(out, why)) return nullptr;
+  if (!d.import_all(out, why)) {
+    return nullptr;
+  }
   return self;
 }
 
 u32* GpuPresent::overlay(int lw, int lh) {
   Impl& d = *d_;
   const int slot = static_cast<int>(d.frame % kSlots);
-  if (!d.over[slot]) return nullptr;
+  if (!d.over[slot]) {
+    return nullptr;
+  }
   u32* px = static_cast<u32*>(d.over[slot].ptr);
   if (lw != d.over_lw || lh != d.over_lh) {
     // New geometry: every slot starts clean.
@@ -455,8 +571,9 @@ u32* GpuPresent::overlay(int lw, int lh) {
   } else {
     const SDL_Rect r = d.over_dirty[slot];
     const int x0 = std::max(0, r.x), y0 = std::max(0, r.y), x1 = std::min(lw, r.x + r.w), y1 = std::min(lh, r.y + r.h);
-    for (int y = y0; y < y1; ++y)
+    for (int y = y0; y < y1; ++y) {
       std::memset(px + static_cast<size_t>(y) * lw + x0, 0, static_cast<size_t>(x1 - x0) * sizeof(u32));
+    }
     d.over_dirty[slot] = SDL_Rect{0, 0, 0, 0};
   }
   return px;
@@ -464,7 +581,9 @@ u32* GpuPresent::overlay(int lw, int lh) {
 
 GpuPresent::~GpuPresent() = default;
 
-const std::string& GpuPresent::device_name() const { return d_->dev->name(); }
+const std::string& GpuPresent::device_name() const {
+  return d_->dev->name();
+}
 
 bool GpuPresent::reimport(ScanoutOut& out) {
   Impl& d = *d_;
@@ -473,12 +592,16 @@ bool GpuPresent::reimport(ScanoutOut& out) {
   d.pending_buf = -1;
   d.fence_live[0] = d.fence_live[1] = false;
   std::string why;
-  if (d.import_all(out, &why)) return true;
+  if (d.import_all(out, &why)) {
+    return true;
+  }
   std::fprintf(stderr, "gpu present: re-import after resize failed (%s)\n", why.c_str());
   return false;
 }
 
-void GpuPresent::flush(ScanoutOut& out) { d_->retire(out); }
+void GpuPresent::flush(ScanoutOut& out) {
+  d_->retire(out);
+}
 
 bool GpuPresent::present(ScanoutOut& out, const u32* const fb[2], const View* views, int nviews, int rot, int lw,
                          int lh, u8 inset_alpha, SDL_Rect drawn, u32 grid) {
@@ -486,13 +609,17 @@ bool GpuPresent::present(ScanoutOut& out, const u32* const fb[2], const View* vi
   const Api& a = *d.a;
   // The previous frame first: its fence, then its buffer to the tier. Only
   // then is a new buffer taken, so the tier's queue sees frames in order.
-  auto now = [] { return static_cast<u64>(std::chrono::steady_clock::now().time_since_epoch().count()); };
+  auto now = [] {
+    return static_cast<u64>(std::chrono::steady_clock::now().time_since_epoch().count());
+  };
   u64 t0 = now();
   d.retire(out);
   u64 t1 = now();
   d.t_retire += t1 - t0;
   u32* px = out.begin_frame();
-  if (!px) return false;
+  if (!px) {
+    return false;
+  }
   u64 t2 = now();
   d.t_begin += t2 - t1;
   const int buf = out.current();
@@ -507,7 +634,9 @@ bool GpuPresent::present(ScanoutOut& out, const u32* const fb[2], const View* vi
   }
 
   u32* dst = static_cast<u32*>(d.src.ptr) + static_cast<size_t>(slot) * kSlotWords;
-  for (int s = 0; s < 2; ++s) std::memcpy(dst + static_cast<size_t>(s) * kFrameWords, fb[s], sizeof(u32) * kFrameWords);
+  for (int s = 0; s < 2; ++s) {
+    std::memcpy(dst + static_cast<size_t>(s) * kFrameWords, fb[s], sizeof(u32) * kFrameWords);
+  }
   d.dev->flush(d.src, static_cast<size_t>(slot) * kSlotWords * sizeof(u32), kSlotWords * sizeof(u32));
   u64 t3 = now();
   d.t_upload += t3 - t2;
@@ -519,15 +648,21 @@ bool GpuPresent::present(ScanoutOut& out, const u32* const fb[2], const View* vi
     u32* t = static_cast<u32*>(d.tab[slot].ptr);
     std::memset(t, 0, sizeof(u32) * 128);
     for (int v = 0; v < std::min(nviews, 2); ++v) {
-      if (!views[v].grid) continue;
+      if (!views[v].grid) {
+        continue;
+      }
       const int dim[2] = {views[v].rect.w, views[v].rect.h}, srcn[2] = {256, 192};
       for (int axis = 0; axis < 2; ++axis) {
         const u32 n = static_cast<u32>(std::max(0, dim[axis])), sn = static_cast<u32>(srcn[axis]);
-        if (n == 0 || n > 1024) continue;
+        if (n == 0 || n > 1024) {
+          continue;
+        }
         const u32 min_run = std::max<u32>(2, (n + sn - 1) / sn), pitch = n == 2 * sn ? 2 : 1;
         for (u32 s = 0; s < sn; ++s) {
           const u32 x0 = (s * n + sn - 1) / sn, x1 = ((s + 1) * n + sn - 1) / sn;
-          if (x1 - x0 >= min_run && s % pitch == 0 && x0 < n) t[v * 64 + axis * 32 + (x0 >> 5)] |= 1u << (x0 & 31);
+          if (x1 - x0 >= min_run && s % pitch == 0 && x0 < n) {
+            t[v * 64 + axis * 32 + (x0 >> 5)] |= 1u << (x0 & 31);
+          }
         }
       }
     }
@@ -542,9 +677,10 @@ bool GpuPresent::present(ScanoutOut& out, const u32* const fb[2], const View* vi
   if (has_over) {
     d.over_dirty[slot] = drawn;
     const int y0 = std::max(0, drawn.y), y1 = std::min(lh, drawn.y + drawn.h);
-    if (y1 > y0)
+    if (y1 > y0) {
       d.dev->flush(d.over[slot], static_cast<size_t>(y0) * lw * sizeof(u32),
                    static_cast<size_t>(y1 - y0) * lw * sizeof(u32));
+    }
   }
   pc.b[0] = static_cast<u32>(rot);
   pc.b[1] = static_cast<u32>(nviews > 2 ? 2 : nviews);
@@ -628,17 +764,30 @@ bool GpuPresent::present(ScanoutOut& out, const u32* const fb[2], const View* vi
 
 namespace ds::sdl {
 struct GpuPresent::Impl {};
+
 std::unique_ptr<GpuPresent> GpuPresent::open(ScanoutOut&, std::string* why) {
-  if (why) *why = "built without Vulkan";
+  if (why) {
+    *why = "built without Vulkan";
+  }
   return nullptr;
 }
+
 GpuPresent::~GpuPresent() = default;
-bool GpuPresent::reimport(ScanoutOut&) { return false; }
+
+bool GpuPresent::reimport(ScanoutOut&) {
+  return false;
+}
+
 void GpuPresent::flush(ScanoutOut&) {}
+
 bool GpuPresent::present(ScanoutOut&, const u32* const*, const View*, int, int, int, int, u8, SDL_Rect, u32) {
   return false;
 }
-u32* GpuPresent::overlay(int, int) { return nullptr; }
+
+u32* GpuPresent::overlay(int, int) {
+  return nullptr;
+}
+
 const std::string& GpuPresent::device_name() const {
   static const std::string none;
   return none;

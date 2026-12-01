@@ -1,0 +1,58 @@
+# UTF-8 source	translation. One entry per line.
+{day} {month} {year}	{day}. {month} {year}
+Flipbook	Daumenkino
+That flipbook could not be read	Dieses Daumenkino ließ sich nicht lesen
+This flipbook is full ({0} frames)	Dieses Daumenkino ist voll ({0} Bilder)
+Frame deleted. B brings it back	Bild gelöscht. B holt es zurück
+Nothing to undo	Nichts rückgängig zu machen
+Export failed: is the card full?	Export fehlgeschlagen: Ist die Karte voll?
+New flipbook: {0}	Neues Daumenkino: {0}
+Flipbook deleted	Daumenkino gelöscht
+New frame	Neues Bild
+Play	Abspielen
+Frames	Bilder
+Choose	Auswählen
+Flipbooks	Daumenkinos
+New	Neu
+Frame	Bild
+of {0}	von {0}
+fps	B/s
+Playing	Wird abgespielt
+No flipbooks yet	Noch keine Daumenkinos
+Name this flipbook	Gib diesem Daumenkino einen Namen
+Frame {0} of {1}	Bild {0} von {1}
+{0} frame	{0} Bild
+{0} frames	{0} Bilder
+Rename flipbook	Daumenkino umbenennen
+Delete {0}?	{0} löschen?
+Its frames go for good.	Seine Bilder sind dann für immer weg.
+Exported GIFs stay.	Exportierte GIFs bleiben.
+New blank frame	Neues leeres Bild
+Duplicate frame	Bild duplizieren
+Insert before	Davor einfügen
+Clear frame	Bild leeren
+Delete frame	Bild löschen
+Ghosts: off	Geister: aus
+Ghosts: before	Geister: davor
+Ghosts: both	Geister: beide
+A copies frame	A kopiert das Bild
+A adds blank	A fügt leeres hinzu
+Export GIF	GIF exportieren
+Jan	Jan.
+Feb	Feb.
+Mar	März
+Apr	Apr.
+May	Mai
+Jun	Juni
+Jul	Juli
+Aug	Aug.
+Sep	Sept.
+Oct	Okt.
+Nov	Nov.
+Dec	Dez.
+Export stopped	Export gestoppt
+Loop {0}–{1}	Schleife {0}–{1}
+Saved to the Album	Im Album gespeichert
+Saving to the Album	Wird im Album gespeichert
+The only frame stays: clear it instead	Das einzige Bild bleibt: leere es stattdessen
+{month} {day}, {year}	{month} {day}, {year}

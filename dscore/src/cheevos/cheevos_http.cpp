@@ -34,6 +34,7 @@ enum CurlOpt : int {
   CURLOPT_TIMEOUT_MS = 155,        // LONG 155
   CURLOPT_CONNECTTIMEOUT_MS = 156, // LONG 156
 };
+
 constexpr int CURLINFO_RESPONSE_CODE = 0x200000 + 2; // CURLINFO_LONG + 2
 
 struct curl_slist;
@@ -98,6 +99,7 @@ public:
       }
     }
   }
+
   // Handle deliberately leaked, curl_global_cleanup deliberately not called:
   // tearing down process-wide curl/OpenSSL state at exit risks a crash.
   ~CurlBackend() override { (void)handle_; }
@@ -123,7 +125,9 @@ public:
     api_.easy_setopt(c, CURLOPT_NOSIGNAL, 1L);
     api_.easy_setopt(c, CURLOPT_CONNECTTIMEOUT_MS, 10000L);
     api_.easy_setopt(c, CURLOPT_TIMEOUT_MS, 30000L);
-    if (!ca_.empty()) api_.easy_setopt(c, CURLOPT_CAINFO, ca_.c_str());
+    if (!ca_.empty()) {
+      api_.easy_setopt(c, CURLOPT_CAINFO, ca_.c_str());
+    }
 
     curl_slist* headers = nullptr;
     if (!req.body.empty()) {
@@ -135,7 +139,9 @@ public:
         headers = api_.slist_append(headers, h.c_str());
       }
       headers = api_.slist_append(headers, "Expect:"); // suppress 100-continue stalls
-      if (headers) api_.easy_setopt(c, CURLOPT_HTTPHEADER, headers);
+      if (headers) {
+        api_.easy_setopt(c, CURLOPT_HTTPHEADER, headers);
+      }
     }
 
     const int rc = api_.easy_perform(c);
@@ -150,7 +156,9 @@ public:
       res.error = m ? m : ("curl error " + std::to_string(rc));
     }
 
-    if (headers) api_.slist_free_all(headers);
+    if (headers) {
+      api_.slist_free_all(headers);
+    }
     api_.easy_cleanup(c);
     return res;
   }
@@ -168,7 +176,9 @@ std::unique_ptr<Backend> make_curl_backend(std::string& err) {
 
   // DS_CHEEVOS_LIBCURL overrides the soname for a firmware that hides it from the loader.
   const char* explicit_path = std::getenv("DS_CHEEVOS_LIBCURL");
-  if (explicit_path && !*explicit_path) explicit_path = nullptr;
+  if (explicit_path && !*explicit_path) {
+    explicit_path = nullptr;
+  }
   const char* what = explicit_path ? explicit_path : "libcurl.so.4";
   void* h = dlopen(what, RTLD_NOW | RTLD_LOCAL);
   if (!h) {
@@ -178,10 +188,12 @@ std::unique_ptr<Backend> make_curl_backend(std::string& err) {
   }
 
   Api api{};
+
   struct Sym {
     const char* name;
     void** slot;
   };
+
   const Sym syms[] = {
       {"curl_global_init", reinterpret_cast<void**>(&api.global_init)},
       {"curl_easy_init", reinterpret_cast<void**>(&api.easy_init)},

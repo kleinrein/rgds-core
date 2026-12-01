@@ -10,15 +10,19 @@
 #endif
 
 namespace ds::i18n {
-inline const char* tr(const char* english) { return english; }
+inline const char* tr(const char* english) {
+  return english;
+}
+
 // "{1} AND {2}": the placeholders filled in order.
 inline std::string trf(const char* english, std::initializer_list<std::string> args) {
   std::string out = english;
   int n = 1;
   for (const std::string& a : args) {
     const std::string mark = "{" + std::to_string(n++) + "}";
-    for (size_t at = out.find(mark); at != std::string::npos; at = out.find(mark, at + a.size()))
+    for (size_t at = out.find(mark); at != std::string::npos; at = out.find(mark, at + a.size())) {
       out.replace(at, mark.size(), a);
+    }
   }
   return out;
 }

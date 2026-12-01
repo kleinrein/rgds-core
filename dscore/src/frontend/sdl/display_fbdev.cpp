@@ -41,10 +41,14 @@ bool is_argb8888(const fb_var_screeninfo& v) {
 
 bool FbdevOut::available() {
   static int cached = -1;
-  if (cached >= 0) return cached != 0;
+  if (cached >= 0) {
+    return cached != 0;
+  }
   cached = 0;
   const int fd = ::open(FB_PATH, O_RDWR | O_CLOEXEC);
-  if (fd < 0) return false;
+  if (fd < 0) {
+    return false;
+  }
   fb_var_screeninfo var{};
   const bool ok = ioctl(fd, FBIOGET_VSCREENINFO, &var) == 0 && var.xres > 0 && var.yres > 0 && is_argb8888(var);
   ::close(fd);
@@ -53,18 +57,25 @@ bool FbdevOut::available() {
 }
 
 void FbdevOut::fit_window(SDL_Window* win) const {
-  if (!win) return;
+  if (!win) {
+    return;
+  }
   // A fullscreen window ignores SDL_SetWindowSize; the headless driver's
   // fullscreen is a made-up desktop mode, not the panel.
-  if (SDL_GetWindowFlags(win) & (SDL_WINDOW_FULLSCREEN | SDL_WINDOW_FULLSCREEN_DESKTOP))
+  if (SDL_GetWindowFlags(win) & (SDL_WINDOW_FULLSCREEN | SDL_WINDOW_FULLSCREEN_DESKTOP)) {
     SDL_SetWindowFullscreen(win, 0);
+  }
   int w = 0, h = 0;
   SDL_GetWindowSize(win, &w, &h);
-  if (w != w_ || h != h_) SDL_SetWindowSize(win, w_, h_);
+  if (w != w_ || h != h_) {
+    SDL_SetWindowSize(win, w_, h_);
+  }
 }
 
 bool FbdevOut::open(SDL_Window* win, bool vsync) {
-  if (!available()) return false;
+  if (!available()) {
+    return false;
+  }
   fd_ = ::open(FB_PATH, O_RDWR | O_CLOEXEC);
   if (fd_ < 0) {
     std::perror("fbdev: open");
@@ -89,9 +100,10 @@ bool FbdevOut::open(SDL_Window* win, bool vsync) {
     want.xres_virtual = var_.xres;
     want.yoffset = 0;
     want.activate = FB_ACTIVATE_NOW;
-    if (ioctl(fd_, FBIOPUT_VSCREENINFO, &want) != 0)
+    if (ioctl(fd_, FBIOPUT_VSCREENINFO, &want) != 0) {
       std::fprintf(stderr, "fbdev: cannot grow the virtual height to %u lines (%s)\n", want.yres_virtual,
                    std::strerror(errno));
+    }
     if (ioctl(fd_, FBIOGET_VSCREENINFO, &var_) != 0) {
       std::perror("fbdev: FBIOGET_VSCREENINFO");
       close();
@@ -115,8 +127,12 @@ bool FbdevOut::open(SDL_Window* win, bool vsync) {
   stride_ = static_cast<int>(fix.line_length / 4);
   buf_bytes_ = static_cast<size_t>(fix.line_length) * var_.yres;
   bufs_ = static_cast<int>(var_.yres_virtual / var_.yres);
-  if (bufs_ > MAX_BUFS) bufs_ = MAX_BUFS;
-  while (bufs_ > 0 && buf_bytes_ * static_cast<size_t>(bufs_) > fix.smem_len) --bufs_;
+  if (bufs_ > MAX_BUFS) {
+    bufs_ = MAX_BUFS;
+  }
+  while (bufs_ > 0 && buf_bytes_ * static_cast<size_t>(bufs_) > fix.smem_len) {
+    --bufs_;
+  }
   if (bufs_ < 2) {
     std::fprintf(stderr, "fbdev: fb0 holds %d panel buffer(s); two are needed\n", bufs_);
     close();
@@ -136,10 +152,11 @@ bool FbdevOut::open(SDL_Window* win, bool vsync) {
 
   // Presenter thread always runs: FBIOPAN_DISPLAY blocks for the refresh, so
   // panning from end_frame() directly would stall emulation regardless.
-  if (!vsync)
+  if (!vsync) {
     std::fprintf(
         stderr,
         "fbdev: --no-vsync has no effect on this tier (the pan waits for the refresh; presenting from a thread)\n");
+  }
   vsync_ = true;
   cur_ = -1;
   dead_ = false;
@@ -157,7 +174,9 @@ bool FbdevOut::open(SDL_Window* win, bool vsync) {
 }
 
 bool FbdevOut::reopen(SDL_Window* win, int, int) {
-  if (fd_ < 0 || dead_) return false;
+  if (fd_ < 0 || dead_) {
+    return false;
+  }
   fit_window(win);
   return true;
 }
@@ -181,32 +200,49 @@ void FbdevOut::close() {
     munmap(map_, map_len_);
     map_ = nullptr;
   }
-  if (fd_ >= 0) ::close(fd_);
+  if (fd_ >= 0) {
+    ::close(fd_);
+  }
   fd_ = -1;
   cur_ = -1;
 }
 
 u32* FbdevOut::begin_frame() {
-  if (fd_ < 0 || dead_ || cur_ >= 0) return nullptr;
+  if (fd_ < 0 || dead_ || cur_ >= 0) {
+    return nullptr;
+  }
   int buf = 0;
   if (thread_.joinable()) {
     // Any buffer that's neither shown, latched, nor drawn-and-waiting.
     std::unique_lock<std::mutex> lk(mu_);
     cv_.wait(lk, [this] {
-      if (dead_) return true;
-      for (int b = 0; b < bufs_; ++b)
-        if (b != displayed_ && b != latched_ && b != pending_) return true;
+      if (dead_) {
+        return true;
+      }
+      for (int b = 0; b < bufs_; ++b) {
+        if (b != displayed_ && b != latched_ && b != pending_) {
+          return true;
+        }
+      }
       return false;
     });
-    if (dead_) return nullptr;
-    while (buf == displayed_ || buf == latched_ || buf == pending_) ++buf;
-  } else buf = (displayed_ + 1) % bufs_;
+    if (dead_) {
+      return nullptr;
+    }
+    while (buf == displayed_ || buf == latched_ || buf == pending_) {
+      ++buf;
+    }
+  } else {
+    buf = (displayed_ + 1) % bufs_;
+  }
   cur_ = buf;
   return buf_ptr(buf);
 }
 
 void FbdevOut::end_frame() {
-  if (cur_ < 0) return;
+  if (cur_ < 0) {
+    return;
+  }
   const int buf = cur_;
   cur_ = -1;
   if (thread_.joinable()) {
@@ -242,16 +278,22 @@ void FbdevOut::pan(int buf) {
 }
 
 void FbdevOut::wait_vsync() {
-  if (pan_blocks_) return; // the pan itself was the wait
+  if (pan_blocks_) {
+    return; // the pan itself was the wait
+  }
   if (waitforvsync_) {
     u32 zero = 0;
-    if (ioctl(fd_, FBIO_WAITFORVSYNC, &zero) == 0) return;
+    if (ioctl(fd_, FBIO_WAITFORVSYNC, &zero) == 0) {
+      return;
+    }
     waitforvsync_ = false;
     std::fprintf(stderr, "fbdev: FBIO_WAITFORVSYNC unsupported; pacing by the clock\n");
   }
   constexpr u64 PERIOD = 16666667ull;
   const u64 t = now_ns();
-  if (next_ns_ < t - PERIOD) next_ns_ = t;
+  if (next_ns_ < t - PERIOD) {
+    next_ns_ = t;
+  }
   next_ns_ += PERIOD;
   if (next_ns_ > t) {
     const u64 d = next_ns_ - t;
@@ -266,17 +308,23 @@ void FbdevOut::presenter() {
   std::unique_lock<std::mutex> lk(mu_);
   for (;;) {
     cv_.wait(lk, [this] { return stop_ || pending_ >= 0; });
-    if (stop_) return;
+    if (stop_) {
+      return;
+    }
     latched_ = pending_;
     pending_ = -1;
     lk.unlock();
     pan(latched_);
-    if (!dead_) wait_vsync();
+    if (!dead_) {
+      wait_vsync();
+    }
     lk.lock();
     displayed_ = latched_;
     latched_ = -1;
     cv_.notify_all();
-    if (dead_) return;
+    if (dead_) {
+      return;
+    }
   }
 }
 

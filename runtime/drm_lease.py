@@ -171,8 +171,11 @@ class Card:
 
 class PanelLeases:
     """The top and bottom panels leased apart. The helper inherits fds['bottom']; the port's processes ask the socket
-    for a lease of the top panel each (serve). close() ends them all."""
-    def __init__(self, top='DSI-2', bottom='DSI-1', socket_path=None):
+    for a lease of the top panel each (serve). close() ends them all.
+
+    together: a two-screen app (app.ini screens=both, docs/APPS.md) gets one lease of both panels from the socket, and
+    there is no helper and no bottom descriptor."""
+    def __init__(self, top='DSI-2', bottom='DSI-1', socket_path=None, together=False):
         self.card = Card()
         self.fds, self.objects, self.current = {}, {}, {}
         self.lock = threading.Lock()
@@ -189,8 +192,12 @@ class PanelLeases:
                 if crtc is None: raise OSError('no CRTC with a primary plane for ' + name)
                 taken.add(crtc)
                 self.objects[role] = [connector, crtc, planes[crtc]]
-            self.fds['bottom'] = self.lease('bottom')
-            self.serve('top')
+            if together:
+                self.objects['both'] = self.objects['top'] + self.objects['bottom']
+                self.serve('both')
+            else:
+                self.fds['bottom'] = self.lease('bottom')
+                self.serve('top')
         except OSError:
             self.close()
             raise
@@ -244,6 +251,10 @@ class PanelLeases:
         env['RGDS_DRM_CARD'] = self.card.path
         if role == 'bottom': env['RGDS_DRM_LEASE_FD'] = str(self.fds['bottom'])
         else: env['RGDS_DRM_LEASE_SOCKET'] = self.socket_path
+        if role == 'both':
+            # SDL's kmsdrm lists a lessee's connectors in id order: which of its two displays is the top panel.
+            top_first = self.objects['top'][0] < self.objects['bottom'][0]
+            env['RGDS_APP_TOP_DISPLAY'], env['RGDS_APP_BOTTOM_DISPLAY'] = ('0', '1') if top_first else ('1', '0')
         return env
 
     def close(self):

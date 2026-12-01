@@ -17,12 +17,20 @@ inline void raise_presenter_priority(const char* who) {
 #if defined(__linux__)
   int policy = 0;
   sched_param sp{};
-  if (pthread_getschedparam(pthread_self(), &policy, &sp) != 0) return;
-  if (policy != SCHED_RR && policy != SCHED_FIFO) return;
+  if (pthread_getschedparam(pthread_self(), &policy, &sp) != 0) {
+    return;
+  }
+  if (policy != SCHED_RR && policy != SCHED_FIFO) {
+    return;
+  }
   const int max = sched_get_priority_max(policy);
-  if (sp.sched_priority >= max) return;
+  if (sp.sched_priority >= max) {
+    return;
+  }
   sp.sched_priority += 1;
-  if (pthread_setschedparam(pthread_self(), policy, &sp) != 0) std::perror(who);
+  if (pthread_setschedparam(pthread_self(), policy, &sp) != 0) {
+    std::perror(who);
+  }
 #else
   (void)who;
 #endif

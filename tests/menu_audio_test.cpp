@@ -12,7 +12,9 @@ void* fill_owner = nullptr;
 int failures = 0;
 
 void check(bool ok, const char* what) {
-    if (ok) return;
+    if (ok) {
+        return;
+    }
     std::printf("FAIL: %s\n", what);
     failures++;
 }
@@ -20,8 +22,9 @@ void check(bool ok, const char* what) {
 // Runs the mixer until every voice has finished, as the real device would.
 void drain(rgds::MenuAudio& audio) {
     std::vector<float> block(4096 * 2);
-    for (int i = 0; i < 200 && audio.active(); i++)
+    for (int i = 0; i < 200 && audio.active(); i++) {
         fill(fill_owner, reinterpret_cast<Uint8*>(block.data()), int(block.size() * sizeof(float)));
+    }
 }
 
 // Polls with a fake clock (10 ms a step, really slept) until `done` or `steps` run out.
@@ -36,20 +39,31 @@ template <class Done> void poll_until(rgds::MenuAudio& audio, Done done, int ste
 
 int main() {
     Sdl s;
-    s.InitSubSystem = [](Uint32) { return 0; };
-    s.QuitSubSystem = [](Uint32) {};
-    s.ClearError = [] {};
-    s.GetTicks = [] { return clock_ms.load(); };
-    s.LockAudioDevice = [](SDL_AudioDeviceID) {};
-    s.UnlockAudioDevice = [](SDL_AudioDeviceID) {};
-    s.PauseAudioDevice = [](SDL_AudioDeviceID, int) {};
+    s.InitSubSystem = [](Uint32) {
+        return 0;
+    };
+    s.QuitSubSystem = [](Uint32) {
+    };
+    s.ClearError = [] {
+    };
+    s.GetTicks = [] {
+        return clock_ms.load();
+    };
+    s.LockAudioDevice = [](SDL_AudioDeviceID) {
+    };
+    s.UnlockAudioDevice = [](SDL_AudioDeviceID) {
+    };
+    s.PauseAudioDevice = [](SDL_AudioDeviceID, int) {
+    };
     s.OpenAudioDevice = [](const char*, int, const SDL_AudioSpec* want, SDL_AudioSpec* got, int) -> SDL_AudioDeviceID {
         *got = *want;
         fill = want->callback;
         fill_owner = want->userdata;
         return 7;
     };
-    s.CloseAudioDevice = [](SDL_AudioDeviceID) { std::this_thread::sleep_for(std::chrono::milliseconds(300)); };
+    s.CloseAudioDevice = [](SDL_AudioDeviceID) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(300));
+    };
 
     rgds::MenuAudio audio(s);
     audio.configure(true, 100, "assets/sounds");
@@ -74,6 +88,8 @@ int main() {
     check(audio.counts[size_t(rgds::MenuCue::Confirm)] == 1, "it is the cue that was pressed");
 
     audio.close();
-    if (failures) return 1;
+    if (failures) {
+        return 1;
+    }
     std::printf("menu audio: ok\n");
 }

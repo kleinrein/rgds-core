@@ -41,21 +41,30 @@ namespace music_shape {
 struct P {
     float x, y;
 };
+
 inline float box(P p, P centre, P half, float radius) {
     const float qx = std::fabs(p.x - centre.x) - half.x + radius, qy = std::fabs(p.y - centre.y) - half.y + radius;
     return std::hypot(std::max(qx, 0.f), std::max(qy, 0.f)) + std::min(std::max(qx, qy), 0.f) - radius;
 }
-inline float circle(P p, P centre, float radius) { return std::hypot(p.x - centre.x, p.y - centre.y) - radius; }
+
+inline float circle(P p, P centre, float radius) {
+    return std::hypot(p.x - centre.x, p.y - centre.y) - radius;
+}
+
 inline float segment(P p, P a, P b, float width) {
     const float ex = b.x - a.x, ey = b.y - a.y;
     const float t = std::clamp(((p.x - a.x) * ex + (p.y - a.y) * ey) / std::max(1e-6f, ex * ex + ey * ey), 0.f, 1.f);
     return std::hypot(p.x - (a.x + t * ex), p.y - (a.y + t * ey)) - width / 2;
 }
+
 inline float line(P p, std::initializer_list<P> points, float width) {
     float d = 1e9f;
-    for (auto a = points.begin(), b = a + 1; b != points.end(); a = b, ++b) d = std::min(d, segment(p, *a, *b, width));
+    for (auto a = points.begin(), b = a + 1; b != points.end(); a = b, ++b) {
+        d = std::min(d, segment(p, *a, *b, width));
+    }
     return d;
 }
+
 inline float triangle(P p, P a, P b, P c) {
     const P corners[3] = {a, b, c};
     float d = 1e9f;
@@ -69,6 +78,7 @@ inline float triangle(P p, P a, P b, P c) {
     }
     return positive || negative ? -d : d;
 }
+
 // A convex shape with four corners.
 inline float quad(P p, P a, P b, P c, P d4) {
     const P corners[4] = {a, b, c, d4};
@@ -83,10 +93,12 @@ inline float quad(P p, P a, P b, P c, P d4) {
     }
     return positive || negative ? -d : d;
 }
+
 inline float heart(P p) {
     return std::min({circle(p, {8.1f, 9.2f}, 4.7f), circle(p, {15.9f, 9.2f}, 4.7f),
                      triangle(p, {4.1f, 11.7f}, {19.9f, 11.7f}, {12, 20.6f})});
 }
+
 inline float loop(P p) {
     // A rounded track with a gap before each arrowhead.
     float d = std::fabs(box(p, {12, 12}, {8, 5}, 4.2f)) - 1;
@@ -102,8 +114,10 @@ inline float music_glyph_distance(MusicGlyph glyph, float x, float y) {
     using namespace music_shape;
     const P p{x, y};
     switch (glyph) {
-    case MusicGlyph::Play: return triangle(p, {8, 5.4f}, {8, 18.6f}, {19.4f, 12}) - .8f;
-    case MusicGlyph::Pause: return std::min(box(p, {8.4f, 12}, {2.3f, 6.8f}, 1), box(p, {15.6f, 12}, {2.3f, 6.8f}, 1));
+    case MusicGlyph::Play:
+        return triangle(p, {8, 5.4f}, {8, 18.6f}, {19.4f, 12}) - .8f;
+    case MusicGlyph::Pause:
+        return std::min(box(p, {8.4f, 12}, {2.3f, 6.8f}, 1), box(p, {15.6f, 12}, {2.3f, 6.8f}, 1));
     case MusicGlyph::Next:
         return std::min(triangle(p, {5.4f, 6.4f}, {5.4f, 17.6f}, {14.6f, 12}) - .7f,
                         box(p, {18, 12}, {1.5f, 6.3f}, .8f));
@@ -117,7 +131,8 @@ inline float music_glyph_distance(MusicGlyph glyph, float x, float y) {
         d = std::min(d, triangle(p, {18, 3.8f}, {22.2f, 7}, {18, 10.2f}));
         return std::min(d, triangle(p, {18, 13.8f}, {22.2f, 17}, {18, 20.2f}));
     }
-    case MusicGlyph::Repeat: return loop(p);
+    case MusicGlyph::Repeat:
+        return loop(p);
     case MusicGlyph::RepeatOne:
         return std::min(loop(p), line(p, {{10.9f, 10.6f}, {12.5f, 9.6f}, {12.5f, 14.6f}}, 1.5f));
     case MusicGlyph::Queue: {
@@ -138,11 +153,13 @@ inline float music_glyph_distance(MusicGlyph glyph, float x, float y) {
     case MusicGlyph::Bars: {
         float d = 1e9f;
         const float tall[4] = {8, 15, 11, 5.5f};
-        for (int i = 0; i < 4; i++)
+        for (int i = 0; i < 4; i++) {
             d = std::min(d, box(p, {4.8f + float(i) * 4.8f, 20 - tall[i] / 2}, {1.6f, tall[i] / 2}, .8f));
+        }
         return d;
     }
-    case MusicGlyph::Heart: return heart(p);
+    case MusicGlyph::Heart:
+        return heart(p);
     case MusicGlyph::HeartLine:
         // The heart with a smaller heart taken out of it.
         return std::max(heart(p), -heart({12 + (p.x - 12) / .68f, 12.6f + (p.y - 12.6f) / .68f}) * .68f);
@@ -200,7 +217,8 @@ inline float music_glyph_distance(MusicGlyph glyph, float x, float y) {
         }
         return d;
     }
-    default: return 1e9f;
+    default:
+        return 1e9f;
     }
 }
 
@@ -208,11 +226,12 @@ inline float music_glyph_distance(MusicGlyph glyph, float x, float y) {
 inline std::vector<uint8_t> music_glyph_coverage(MusicGlyph glyph, int size) {
     std::vector<uint8_t> out(size_t(size) * size_t(size));
     const float unit = 24.f / float(size);
-    for (int y = 0; y < size; y++)
+    for (int y = 0; y < size; y++) {
         for (int x = 0; x < size; x++) {
             const float d = music_glyph_distance(glyph, (float(x) + .5f) * unit, (float(y) + .5f) * unit) / unit;
             out[size_t(y) * size_t(size) + size_t(x)] = uint8_t(std::clamp(.5f - d, 0.f, 1.f) * 255 + .5f);
         }
+    }
     return out;
 }
 
@@ -220,7 +239,7 @@ inline std::vector<uint8_t> music_glyph_coverage(MusicGlyph glyph, int size) {
 // thin line that runs between cell middles still lands on one of them.
 inline std::string music_glyph_pixels(MusicGlyph glyph) {
     // Three sliders need their knobs to stand clear of their tracks, which the grid alone does not give them.
-    if (glyph == MusicGlyph::Equaliser)
+    if (glyph == MusicGlyph::Equaliser) {
         return "............"
                ".#....#...#."
                ".#...###..#."
@@ -233,16 +252,22 @@ inline std::string music_glyph_pixels(MusicGlyph glyph) {
                ".#....#...#."
                ".#....#...#."
                "............";
+    }
     std::string out(144, '.');
-    for (int y = 0; y < 12; y++)
+    for (int y = 0; y < 12; y++) {
         for (int x = 0; x < 12; x++) {
             int inside = 0;
-            for (int sy = 0; sy < 4; sy++)
-                for (int sx = 0; sx < 4; sx++)
+            for (int sy = 0; sy < 4; sy++) {
+                for (int sx = 0; sx < 4; sx++) {
                     inside += music_glyph_distance(glyph, float(x) * 2 + .25f + float(sx) * .5f,
                                                    float(y) * 2 + .25f + float(sy) * .5f) <= 0;
-            if (inside >= 6) out[size_t(y) * 12 + size_t(x)] = '#';
+                }
+            }
+            if (inside >= 6) {
+                out[size_t(y) * 12 + size_t(x)] = '#';
+            }
         }
+    }
     return out;
 }
 } // namespace rgds

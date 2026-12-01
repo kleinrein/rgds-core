@@ -11,9 +11,13 @@ void App::centered_wrapped(SDL_Renderer* r, const std::string& value, int y, int
         if (!line.empty() && label_width(next, pixels, false) > width) {
             lines.push_back(line);
             line = piece.text;
-        } else line = next;
+        } else {
+            line = next;
+        }
     }
-    if (!line.empty()) lines.push_back(line);
+    if (!line.empty()) {
+        lines.push_back(line);
+    }
     for (int i = 0; i < std::min<int>(rows, int(lines.size())); i++) {
         int w = std::min(width, label_width(lines[size_t(i)], pixels, false));
         raw_label(r, lines[size_t(i)], 320 - w / 2, y + i * (pixels + 8), pixels, key, width);
@@ -24,7 +28,9 @@ void App::alpha_round(SDL_Renderer* r, int x, int y, int w, int h, int radius, C
     radius = std::clamp(radius, 0, std::min(w, h) / 2);
     s.SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
     s.SetRenderDrawColor(r, fill.r, fill.g, fill.b, Uint8(std::clamp(alpha, 0, 255)));
-    if (fill_round_on_panel(s, r, x, y, w, h, radius, panel_rows, &round_corners)) return;
+    if (fill_round_on_panel(s, r, x, y, w, h, radius, panel_rows, &round_corners)) {
+        return;
+    }
     auto& rows = fill_rows; // one call for every row, as round_rect
     rows.clear();
     for (int dy = 0; dy < radius; dy++) {
@@ -92,15 +98,18 @@ int App::key_badge(SDL_Renderer* r, int x, int cy, const std::string& key, bool 
     if (shoulder_key(key)) {
         const bool right = key[0] == 'R';
         shoulder_fill(r, x, y, w, key_badge_size, right, fill);
-        if (enabled && !inverse)
+        if (enabled && !inverse) {
             shoulder_fill(r, x + (right ? 3 : 8), y + 2, w - 11, 6, right, Color{255, 255, 255}, 56);
+        }
         // The letter leans away from the deep curve, onto the flat part of the tab.
         const int text_x = x + (w - label_width(key, 14, false)) / 2 + (right ? -3 : 3);
         raw_label_colour(r, key, text_x, centred_label_y(key, 14, cy), 14, ink, w);
         return w;
     }
     fill_round(r, x, y, w, key_badge_size, key_badge_size / 2, fill);
-    if (enabled && !inverse) alpha_round(r, x + 4, y + 2, w - 8, 7, 3, Color{255, 255, 255}, 56);
+    if (enabled && !inverse) {
+        alpha_round(r, x + 4, y + 2, w - 8, 7, 3, Color{255, 255, 255}, 56);
+    }
     raw_label_colour(r, key, x + (w - label_width(key, 14, false)) / 2, centred_label_y(key, 14, cy), 14, ink, w);
     return w;
 }
@@ -109,7 +118,9 @@ int App::key_group(SDL_Renderer* r, int x, int cy, const std::string& keys, bool
     int w = 0;
     std::istringstream words(keys);
     for (std::string key; words >> key;) {
-        if (w) w += 4;
+        if (w) {
+            w += 4;
+        }
         w += r ? key_badge(r, x + w, cy, key, enabled, inverse) : key_badge_width(key);
     }
     return w;
@@ -117,15 +128,18 @@ int App::key_group(SDL_Renderer* r, int x, int cy, const std::string& keys, bool
 
 int App::key_hints_width(const std::vector<KeyHint>& hints, int size) {
     int w = 0;
-    for (auto& hint : hints)
+    for (auto& hint : hints) {
         w += (w ? 18 : 0) + key_group(nullptr, 0, 0, hint.key) +
              (hint.text.empty() ? 0 : 8 + label_width(hint.text, size));
+    }
     return w;
 }
 
 int App::key_hints(SDL_Renderer* r, int x, int cy, const std::vector<KeyHint>& hints, int align, int size, int limit,
                    const std::string& ink, bool inverse) {
-    while (size > 12 && key_hints_width(hints, size) > limit) size -= 2;
+    while (size > 12 && key_hints_width(hints, size) > limit) {
+        size -= 2;
+    }
     const int width = key_hints_width(hints, size);
     int at = align < 0 ? x : align == 0 ? x - width / 2 : x - width;
     for (auto& hint : hints) {
@@ -166,9 +180,15 @@ std::string App::system_row_name(int row) const {
     static const std::array<const char*, 8> names = {"Language",        "Timezone",         "Daylight saving",
                                                      "Date format",     "Time format",      "Device information",
                                                      "Return to stock", "Touch to continue"};
-    if (row == (o.rgds_os ? 7 : 8)) return "Run setup again";
-    if (row == 6 && o.rgds_os) return "Touch to continue";
-    if (row == 6 && o.independent) return "Restart menu";
+    if (row == (o.rgds_os ? 7 : 8)) {
+        return "Run setup again";
+    }
+    if (row == 6 && o.rgds_os) {
+        return "Touch to continue";
+    }
+    if (row == 6 && o.independent) {
+        return "Restart menu";
+    }
     return names[size_t(std::clamp(row, 0, 7))];
 }
 
@@ -176,7 +196,9 @@ void App::feedback_arc(SDL_Renderer* r, int x, int y, int radius, double start, 
                        int weight) {
     // A band from radius outwards, weight pixels wide, drawn anti-aliased in one piece: stacked one-pixel circles left
     // pinholes between them, so the rings never looked filled.
-    if (weight <= 0 || amount <= 0) return;
+    if (weight <= 0 || amount <= 0) {
+        return;
+    }
     smooth_arc(r, x, y, radius + weight / 2, weight, start, amount, ink, alpha, amount < 1);
 }
 
@@ -195,10 +217,14 @@ bool App::touch_animating(Uint32 now) const {
 
 void App::touch_feedback(SDL_Renderer* r, int y) {
     gesture_cues(r, y);
-    if (!preferences.touch_indicator || probe || launching || chat_open || (!pointer_down && !touch_tail)) return;
+    if (!preferences.touch_indicator || probe || launching || chat_open || (!pointer_down && !touch_tail)) {
+        return;
+    }
     auto now = s.GetTicks();
     double release = pointer_down ? 0 : std::min(1.0, (now - release_at) / 140.0);
-    if (release >= 1) return;
+    if (release >= 1) {
+        return;
+    }
     int radius = preferences.animations ? (pointer_down ? 18 + int(4 * std::max(0.0, 1.0 - (now - pointer_at) / 100.0))
                                                         : 18 + int(release * 6))
                                         : 18;
@@ -214,13 +240,17 @@ void App::touch_feedback(SDL_Renderer* r, int y) {
                      : progress >= 1        ? 1
                                             : 0,
                      theme.at("accent"), 255, 3);
-        if (progress >= 1) centered(r, "Release for options", y + 361, 1, "accent");
+        if (progress >= 1) {
+            centered(r, "Release for options", y + 361, 1, "accent");
+        }
     }
     s.RenderSetClipRect(r, nullptr);
 }
 
 double App::launch_opacity(Uint32 now) const {
-    if (!preferences.animations) return launch_phase == LaunchPhase::Exiting ? 0 : 1;
+    if (!preferences.animations) {
+        return launch_phase == LaunchPhase::Exiting ? 0 : 1;
+    }
     if (launch_phase == LaunchPhase::Exiting) {
         double t = std::min(1.0, (now - launch_exit_at) / 80.0);
         return launch_exit_opacity * (1 - t * t);
@@ -230,9 +260,13 @@ double App::launch_opacity(Uint32 now) const {
 }
 
 void App::loading_overlay(SDL_Renderer* r, int y, bool lower) {
-    if (!launching) return;
+    if (!launching) {
+        return;
+    }
     auto now = s.GetTicks();
-    if (film_launching()) return film_loading_overlay(r, y, lower, now);
+    if (film_launching()) {
+        return film_loading_overlay(r, y, lower, now);
+    }
     double opacity = launch_opacity(now);
     SDL_Rect panel{0, y, 640, 480};
     s.SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
@@ -254,7 +288,9 @@ void App::loading_overlay(SDL_Renderer* r, int y, bool lower) {
         }
     }
     // A resumed game: where it was left, on the upper panel while it starts (journal_screen.hpp).
-    if (!lower && left_off.shown && opacity > .5 && launch_phase != LaunchPhase::Exiting) left_off_card(r, y);
+    if (!lower && left_off.shown && opacity > .5 && launch_phase != LaunchPhase::Exiting) {
+        left_off_card(r, y);
+    }
     if (launch_phase == LaunchPhase::Exiting && launch_handoff) {
         // Clear the library into the theme's neutral colour for handoff.
         double t = preferences.animations ? std::min(1.0, (now - launch_exit_at) / 80.0) : 1;
@@ -269,7 +305,9 @@ void App::glossy_pill(SDL_Renderer* r, int x, int y, int w, int h, int radius, C
     const int lum = (base.r * 3 + base.g * 6 + base.b) / 10;
     // Pale bodies (white panels) need a visible rim; saturated ones a deeper one.
     fill_round(r, x, y, w, h, radius, blend(base, black, lum > 200 ? 16 : 26));
-    if (w <= 2 || h <= 2) return;
+    if (w <= 2 || h <= 2) {
+        return;
+    }
     fill_round(r, x + 1, y + 1, w - 2, h - 2, std::max(0, radius - 1), base);
     auto inset_at = [&](int row) {
         double dy = row < radius ? radius - row - .5 : row >= h - radius ? row - (h - radius) + .5 : -1;
@@ -278,23 +316,29 @@ void App::glossy_pill(SDL_Renderer* r, int x, int y, int w, int h, int radius, C
     const double lift = lum > 200 ? 0.0 : lum < 90 ? 10.0 : 30.0, deepen = lum > 200 ? 9.0 : 14.0;
     for (int row = 1; row < h - 1; row++) {
         int inset = inset_at(row) + 1;
-        if (w - 2 * inset <= 0) continue;
+        if (w - 2 * inset <= 0) {
+            continue;
+        }
         double t = double(row - 1) / std::max(1, h - 3);
-        if (press > 0) t = t + (1 - 2 * t) * press * .8;
+        if (press > 0) {
+            t = t + (1 - 2 * t) * press * .8;
+        }
         const Color c = t < .5 ? blend(base, white, int(std::lround(lift * (1 - 2 * t))))
                                : blend(base, black, int(std::lround(deepen * (2 * t - 1))));
         tint_rect(r, x + inset, y + row, w - 2 * inset, 1, c);
     }
     int inset = inset_at(1) + 2;
-    if (sheen && w - 2 * inset > 0 && h > 6)
+    if (sheen && w - 2 * inset > 0 && h > 6) {
         tint_rect(r, x + inset, y + 1, w - 2 * inset, 1, blend(base, white, int(55 * (1 - .7 * press))));
+    }
 }
 
 void App::raised_pill(SDL_Renderer* r, int x, int y, int w, int h, int radius, Color fill, double press, bool shadow,
                       bool sheen) {
     const int sink = int(std::lround(2 * press));
-    if (shadow)
+    if (shadow) {
         alpha_round(r, x, y + 3, w, h, radius, shadow_colour(), int((preferences.dark ? 70 : 28) * (1 - .5 * press)));
+    }
     glossy_pill(r, x, y + sink, w, h, radius, fill, press, sheen);
 }
 
@@ -323,9 +367,10 @@ void App::footer_button(SDL_Renderer* r, int x, int y, int w, const std::string&
                     s.RenderFillRect(r, &left);
                     s.RenderFillRect(r, &right);
                 }
-            } else
+            } else {
                 raw_label(r, badge, x + 13 + (22 - label_width(badge, 14, false)) / 2,
                           centred_label_y(badge, 14, y + 20 + sink), 14, "ink", 22);
+            }
             tx = x + 48;
         }
     }
@@ -337,7 +382,9 @@ void App::footer_button(SDL_Renderer* r, int x, int y, int w, const std::string&
 }
 
 void App::blend_rect(SDL_Renderer* r, int x, int y, int w, int h, Color c, int alpha) {
-    if (w <= 0 || h <= 0 || alpha <= 0) return;
+    if (w <= 0 || h <= 0 || alpha <= 0) {
+        return;
+    }
     s.SetRenderDrawColor(r, c.r, c.g, c.b, Uint8(std::min(alpha, 255)));
     SDL_Rect b{x, y, w, h};
     s.RenderFillRect(r, &b);
@@ -358,8 +405,9 @@ void App::hotkey_pill(SDL_Renderer* r, int x, int y, int w, int h, const std::st
     const std::string value = translate ? locale.text(text) : text;
     const int room = w - badge - 30;
     int size = h >= 44 ? 20 : 18;
-    while (size > 14 && label_width(value, size, false) > room)
+    while (size > 14 && label_width(value, size, false) > room) {
         size -= 2; // long translations step down before they clip
+    }
     const int tx = x + badge + 14 + std::max(0, (room - label_width(value, size, false)) / 2);
     raw_label_colour(r, value, tx, centred_label_y(value, size, y + h / 2 + sink), size, ink, room);
 }

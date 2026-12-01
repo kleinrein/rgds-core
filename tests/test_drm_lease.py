@@ -55,6 +55,37 @@ class DrmLeaseTests(unittest.TestCase):
             }
         )
 
+    def test_a_two_screen_app_is_told_which_display_is_the_top_panel(self):
+        # One lease of both panels (screens=both, docs/APPS.md); SDL lists the lessee's connectors in id order.
+        leases = drm_lease.PanelLeases.__new__(drm_lease.PanelLeases)
+        leases.fds, leases.socket_path = {}, '/run/rgds/drm-lease-1.sock'
+        leases.card = type('Card', (), {'path': '/dev/dri/card1'})()
+        leases.objects = {'top': [160, 70, 40], 'bottom': [150, 80, 50]}
+        env = leases.environment({}, 'both')
+        self.assertEqual(env['RGDS_DRM_LEASE_SOCKET'], '/run/rgds/drm-lease-1.sock')
+        self.assertEqual((env['RGDS_APP_TOP_DISPLAY'], env['RGDS_APP_BOTTOM_DISPLAY']), ('1', '0'))
+        leases.objects = {'top': [150, 70, 40], 'bottom': [160, 80, 50]}
+        env = leases.environment({}, 'both')
+        self.assertEqual((env['RGDS_APP_TOP_DISPLAY'], env['RGDS_APP_BOTTOM_DISPLAY']), ('0', '1'))
+
+    def test_two_screen_apps_are_only_those_asking_on_rgds_os(self):
+        import tempfile
+        from unittest import mock
+        import port_runner
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        folder = __import__('pathlib').Path(temp.name) / 'calc'
+        folder.mkdir()
+        (folder / 'app.ini').write_text('exec=calc\nscreens=both\n')
+        with mock.patch('linux_platform.rgds_os', return_value=True):
+            self.assertTrue(port_runner.two_screen_app(folder / 'app.ini'))
+            (folder / 'app.ini').write_text('exec=calc\n')
+            self.assertFalse(port_runner.two_screen_app(folder / 'app.ini'))
+            self.assertFalse(port_runner.two_screen_app(folder / 'port.sh'))
+        (folder / 'app.ini').write_text('exec=calc\nscreens=both\n')
+        with mock.patch('linux_platform.rgds_os', return_value=False):
+            self.assertFalse(port_runner.two_screen_app(folder / 'app.ini'))
+
     @unittest.skipUnless(sys.platform.startswith('linux'), 'SOCK_SEQPACKET Unix sockets')
     def test_each_request_gets_a_new_lease_and_revokes_the_last(self):
         import array

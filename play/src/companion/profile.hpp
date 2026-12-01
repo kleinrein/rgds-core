@@ -23,6 +23,7 @@ struct Ref {
     uint32_t address = 0;
     int size = 1;
     uint32_t mask = 0xFFFFFFFFu;
+
     uint32_t read(Core& core) const { return peek_address(core, address, size) & mask; }
 };
 
@@ -30,11 +31,20 @@ struct Ref {
 struct Condition {
     struct Term {
         Ref ref;
-        enum Op { Eq, Ne, In } op = Eq;
+
+        enum Op {
+            Eq,
+            Ne,
+            In
+        } op = Eq;
+
         std::vector<uint32_t> values; // Eq/Ne: any of; In: lo, hi
     };
+
     std::vector<Term> terms;
+
     bool empty() const { return terms.empty(); }
+
     bool match(Core& core) const;
     // What each term reads now ("mem16[04000008]=0700 ..."), for the log.
     std::string describe(Core& core) const;
@@ -47,6 +57,7 @@ struct PixelProbe {
 
 struct Rect {
     int x = 0, y = 0, w = 0, h = 0;
+
     bool empty() const { return w <= 0 || h <= 0; }
 };
 
@@ -79,6 +90,7 @@ struct HudMove {
     Rect from;        // a box of the HUD (HUD pixels)
     int x = 0, y = 0; // put back onto the game picture with its top left here
 };
+
 // A box of the HUD laid out on the second screen: drawn at the largest whole
 // scale that fits `to` (in a 640x480 panel's coordinates, scaled to the real
 // panel), centred in it. With `trim`, the box is first cut down to the part
@@ -87,6 +99,7 @@ struct HudPanel {
     Rect from, to;
     bool trim = false;
 };
+
 // [screens]: one picture holding what both panels show (a Game & Watch's scan of the whole machine). Each panel shows
 // its rectangle of the picture, which may reach past its edges (black there); a finger on the second screen is a
 // finger on that part of the picture.
@@ -95,11 +108,13 @@ struct ScreensSpec {
     // A panel's rectangle may name columns of the picture it keeps (the rest black): `top = x y w h from to`, half
     // of a machine that opens like a book, without the other half's edge beside it.
     int top_from = 0, top_to = 1 << 30, bottom_from = 0, bottom_to = 1 << 30;
+
     // `touch = x y w h BUTTONS`: a part of the picture (a machine's own button, on its scan) a finger presses.
     struct Zone {
         Rect box;
         uint32_t buttons = 0;
     };
+
     std::vector<Zone> touch;
     // `same = A B`: on a machine with one action button, either of the pad's is it.
     uint32_t same = 0;
@@ -117,8 +132,11 @@ struct ScreensSpec {
     // halves meet at the hinge. The rectangles follow the picture's size (no top or bottom), and hold while it is
     // taller than wide: a board's sideways test screen is shown whole above.
     bool tall = false;
+
     Rect top_rect(int w, int h) const { return tall ? tall_rect(w, h, true) : top; }
+
     Rect bottom_rect(int w, int h) const { return tall ? tall_rect(w, h, false) : bottom; }
+
     static Rect tall_rect(int w, int h, bool upper) {
         // Each half in a 4:3 box, the panels' own shape: as wide as the picture, or wider (black at the sides) for a
         // half too tall for a panel's width, so both panels show their half at the same scale.
@@ -247,7 +265,9 @@ public:
     // user's own profile wins over the shipped one.
     void load_directory(const std::string& directory, std::vector<std::string>& errors);
     const Profile* find(const std::string& system, const std::string& code) const;
+
     size_t size() const { return profiles_.size(); }
+
     // Every profile, keyed "system/code" (a profile with several codes appears once per code).
     const std::map<std::string, Profile>& all() const { return profiles_; }
 

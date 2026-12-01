@@ -30,8 +30,9 @@ class OTAUITests(unittest.TestCase):
         )
 
     def test_updates_are_reachable_and_unconfigured_is_explicit(self):
-        # Updates is a root row of its own (docs/SETTINGS_PLAN.md): eight rows below Theme, where Settings opens.
-        script = ''.join(f'{20 + i * 30} key Down\n{30 + i * 30} key-up Down\n' for i in range(8)) + '300 key A\n'
+        # Updates is a root row of its own (docs/SETTINGS_PLAN.md): nine rows below Theme, where Settings opens
+        # (Files joined the root above it on 2026-11-24).
+        script = ''.join(f'{20 + i * 30} key Down\n{30 + i * 30} key-up Down\n' for i in range(9)) + '330 key A\n'
         self.run_ui(script, ('--settings',))
         self.assertIn('17 9 0', (self.root / 'state').read_text())
         self.assertIn('state=unconfigured', (self.root / 'data/update/status.ini').read_text())
@@ -131,8 +132,10 @@ else:os.execv(sys.executable,[sys.executable,*sys.argv[1:]])
         self.assertFalse(self.actions.exists() and 'update-download' in self.actions.read_text())
 
     def test_updates_is_a_root_entry_below_system(self):
-        # Section ids stay stable; Updates (9) is listed between System (5) and Power off (8).
+        # Section ids stay stable; Updates (9) is listed between Files (12, below System 5) and Power off (8).
         (self.root / 'state').write_text('1 0 0 ""\n1 5 0\n')
+        self.run_ui('300 key Down\n340 key-up Down\n')
+        self.assertIn('1 12 0', (self.root / 'state').read_text())
         self.run_ui('300 key Down\n340 key-up Down\n')
         self.assertIn('1 9 0', (self.root / 'state').read_text())
         self.run_ui('300 key Down\n340 key-up Down\n')

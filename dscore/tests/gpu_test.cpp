@@ -36,7 +36,10 @@ static void write9(NDS& nds, u32 addr, u32 width, u32 v) {
   nds.bus.dma_write32(Cpu::ARM9, addr, v);
   (void)width;
 }
-static void w16(NDS& nds, u32 addr, u16 v) { nds.bus.dma_write16(Cpu::ARM9, addr, v); }
+
+static void w16(NDS& nds, u32 addr, u16 v) {
+  nds.bus.dma_write16(Cpu::ARM9, addr, v);
+}
 
 // Render `line` on engine A and return the composite (before master brightness).
 static const gpu::Pixel* render_a(NDS& nds, u32 line) {
@@ -57,7 +60,9 @@ static void test_vram_views() {
   NDS nds;
   u8 cnt[9] = {};
   u8* banks[9];
-  for (int i = 0; i < 9; ++i) banks[i] = nds.bus.vram_bank(i);
+  for (int i = 0; i < 9; ++i) {
+    banks[i] = nds.bus.vram_bank(i);
+  }
   gpu::VramMap m;
 
   // B -> BG-A slot 1, F -> BG-A at 0x10000 (mirrors at +0x8000), E -> OBJ-A, C -> LCDC.
@@ -112,7 +117,9 @@ static void test_text_bg_and_backdrop() {
   w16(nds, 0x05000002, 0x001F);                       // pal 0 idx 1: red
   w16(nds, 0x05000022, 0x03E0 | 0x8000);              // pal 1 idx 1: green (bit 15 -> low green bit)
   // Tile 1: left half index 1, right half index 0, every row.
-  for (u32 y = 0; y < 8; ++y) write9(nds, 0x06004020 + y * 4, 32, 0x00001111);
+  for (u32 y = 0; y < 8; ++y) {
+    write9(nds, 0x06004020 + y * 4, 32, 0x00001111);
+  }
   // Map: tile 1 pal 0 at (0,0); tile 1 pal 1 hflipped at (1,0).
   w16(nds, 0x06000000, 0x0001);
   w16(nds, 0x06000002, 0x0001 | (1 << 10) | (1 << 12));
@@ -146,7 +153,9 @@ static void test_sprites_and_window() {
   write9(nds, 0x04000000, 32, 0x00011010);            // mode 0, OBJ on, 1D mapping, display mode 1
   w16(nds, 0x05000000, 0x0000);                       // backdrop black
   w16(nds, 0x05000202, 0x7FFF);                       // OBJ pal 0 idx 1: white
-  for (u32 i = 0; i < 32; i += 4) write9(nds, 0x06400020 + i, 32, 0x11111111); // tile 1: solid index 1
+  for (u32 i = 0; i < 32; i += 4) {
+    write9(nds, 0x06400020 + i, 32, 0x11111111); // tile 1: solid index 1
+  }
   // Sprite 0: 8x8 at (10, 0), tile 1, priority 0.
   w16(nds, 0x07000000, 0x0000);
   w16(nds, 0x07000002, 10);
@@ -155,7 +164,9 @@ static void test_sprites_and_window() {
   w16(nds, 0x07000008, 0x0400);
   w16(nds, 0x0700000A, 30);
   w16(nds, 0x0700000C, 0x0001);
-  for (int n = 2; n < 128; ++n) w16(nds, 0x07000000 + n * 8, 0x0200); // the rest disabled
+  for (int n = 2; n < 128; ++n) {
+    w16(nds, 0x07000000 + n * 8, 0x0200); // the rest disabled
+  }
   const gpu::Pixel* out = render_a(nds, 3);
   CHECK_EQ(out[9] & 0xFFFFFF, 0u);
   CHECK_EQ(out[10] & 0xFFFFFF, rgb18(0x7FFF));
@@ -174,7 +185,9 @@ static void test_sprites_and_window() {
   w16(nds, 0x0400004A, 0x0000); // WINOUT: nothing
   write9(nds, 0x04000000, 32, 0x00011010 | (1 << 13));
   nds.gpu.engine[0].apply_pending();
-  for (u32 l = 0; l <= 3; ++l) nds.gpu.engine[0].update_windows(l); // the y1 edge at line 0 arms the window
+  for (u32 l = 0; l <= 3; ++l) {
+    nds.gpu.engine[0].update_windows(l); // the y1 edge at line 0 arms the window
+  }
   out = render_a(nds, 3);
   CHECK_EQ(out[10] & 0xFFFFFF, rgb18(0x7FFF));
   CHECK_EQ(out[30] & 0xFFFFFF, 0u); // outside window 0: OBJ hidden
@@ -213,13 +226,16 @@ static void test_register_access() {
 static void run_display_frame(NDS& nds, void (*mid)(NDS&, u32 line, bool hblank)) {
   nds.gpu.begin_frame(); // line 0 is entered without a scanline event, as run_frame does
   for (u32 l = 0; l < 263; ++l) {
-    if (l) nds.gpu.on_scanline_start();
+    if (l) {
+      nds.gpu.on_scanline_start();
+    }
     mid(nds, l, false);
     nds.gpu.on_hblank();
     mid(nds, l, true);
   }
   nds.gpu.quiesce(); // the batched frame is joined at line 0, which this loop never reaches
 }
+
 static void lazy_setup(NDS& nds) {
   nds.io.powcnt1 = 0x820F;
   nds.gpu.set_powcnt(0x820F);                         // both engines, A on top
@@ -228,21 +244,37 @@ static void lazy_setup(NDS& nds) {
   w16(nds, 0x04000008, 0x0004);                       // BG0CNT: 16 colour, tiles at 0x4000, map at 0
   w16(nds, 0x05000000, 0x7C00);                       // backdrop blue
   w16(nds, 0x05000002, 0x001F);                       // idx 1 red
-  for (u32 y = 0; y < 8; ++y) write9(nds, 0x06004020 + y * 4, 32, 0x11111111); // tile 1: solid idx 1
-  for (u32 ty = 0; ty < 24; ++ty)
+  for (u32 y = 0; y < 8; ++y) {
+    write9(nds, 0x06004020 + y * 4, 32, 0x11111111); // tile 1: solid idx 1
+  }
+  for (u32 ty = 0; ty < 24; ++ty) {
     w16(nds, 0x06000000 + ty * 64, 0x0001); // tile 1 at column 0 of every row; the rest tile 0 (empty)
+  }
 }
+
 static void lazy_mid(NDS& nds, u32 line, bool hblank) {
-  if (line == 50 && !hblank) w16(nds, 0x05000002, 0x03E0); // idx 1 green: from line 50
-  if (line == 80 && hblank) w16(nds, 0x05000000, 0x0000);  // backdrop black: from line 81
-  if (line == 110 && !hblank) w16(nds, 0x04000010, 4);     // scroll 4: tile 1 covers x 0..3 from line 110
-  if (line == 130 && !hblank)
+  if (line == 50 && !hblank) {
+    w16(nds, 0x05000002, 0x03E0); // idx 1 green: from line 50
+  }
+  if (line == 80 && hblank) {
+    w16(nds, 0x05000000, 0x0000); // backdrop black: from line 81
+  }
+  if (line == 110 && !hblank) {
+    w16(nds, 0x04000010, 4); // scroll 4: tile 1 covers x 0..3 from line 110
+  }
+  if (line == 130 && !hblank) {
     write9(nds, 0x06004020 + 2 * 4, 32,
            0x00000000); // tile row 2 cleared through the write trap: line 130 (130 & 7 = 2) sees it, 122 did not
-  if (line == 160 && hblank)
+  }
+  if (line == 160 && hblank) {
     nds.bus.dma_write16(Cpu::ARM9, 0x04000240, 0x0080); // bank A to LCDC: BG0 reads nothing from line 161
+  }
 }
-static u32 px(const NDS& nds, u32 line, u32 x) { return nds.gpu.framebuffer(0)[line * 256 + x] & 0xFFFFFF; }
+
+static u32 px(const NDS& nds, u32 line, u32 x) {
+  return nds.gpu.framebuffer(0)[line * 256 + x] & 0xFFFFFF;
+}
+
 static void test_lazy_journal() {
   NDS lazy, direct;
   lazy.gpu.set_lazy(true);
@@ -280,36 +312,42 @@ static void test_lazy_journal() {
 static u32 dim(u32 c, u32 f) {
   return (c & 0xFF000000u) | (((c & 0xFF00FFu) * f >> 8) & 0xFF00FFu) | (((c & 0xFF00u) * f >> 8) & 0xFF00u);
 }
+
 static void test_lcd_grid() {
   const u32 W = 640, H = 480, F = 128;
   NDS ref;
   lazy_setup(ref);
   run_display_frame(ref, lazy_mid);
   std::vector<u16> xrun(257);
-  for (u32 x = 0; x <= 256; ++x) xrun[x] = static_cast<u16>((x * W + 255) / 256);
+  for (u32 x = 0; x <= 256; ++x) {
+    xrun[x] = static_cast<u16>((x * W + 255) / 256);
+  }
   for (u32 grid : {256u, F}) {
     NDS n;
     lazy_setup(n);
     std::vector<u32> out[2] = {std::vector<u32>(W * H, 0xDEADBEEF), std::vector<u32>(W * H, 0xDEADBEEF)};
-    for (int i = 0; i < 2; ++i)
+    for (int i = 0; i < 2; ++i) {
       n.gpu.set_scale_target(i, gpu::Gpu::ScaleTarget{out[i].data(), W, H, xrun.data(), grid});
+    }
     run_display_frame(n, lazy_mid);
     int bad = 0;
     for (u32 line = 0; line < 192 && bad < 8; ++line) {
       const u32 y0 = (line * H + 191) / 192, y1 = ((line + 1) * H + 191) / 192;
       for (u32 sx = 0; sx < 256; ++sx) {
         const u32 want = ref.gpu.framebuffer(0)[line * 256 + sx];
-        for (u32 y = y0; y < y1; ++y)
+        for (u32 y = y0; y < y1; ++y) {
           for (u32 x = xrun[sx]; x < xrun[sx + 1]; ++x) {
             const bool seam =
                 grid < 256 && ((xrun[sx + 1] - xrun[sx] == 3 && x == xrun[sx]) || (y1 - y0 == 3 && y == y0));
             const u32 exp = seam ? dim(want, grid) : want;
             if (out[0][y * W + x] != exp) {
-              if (bad < 8)
+              if (bad < 8) {
                 std::fprintf(stderr, "grid %u: (%u,%u) = %08x, expected %08x\n", grid, x, y, out[0][y * W + x], exp);
+              }
               ++bad;
             }
           }
+        }
       }
     }
     CHECK_EQ(bad, 0);
@@ -321,13 +359,17 @@ static void test_lcd_grid() {
   {
     auto avg = [](u32 a, u32 b) {
       u32 r = 0;
-      for (u32 sh : {0u, 8u, 16u, 24u}) r |= (((((a >> sh) & 255) * 128 + ((b >> sh) & 255) * 128) + 128) >> 8) << sh;
+      for (u32 sh : {0u, 8u, 16u, 24u}) {
+        r |= (((((a >> sh) & 255) * 128 + ((b >> sh) & 255) * 128) + 128) >> 8) << sh;
+      }
       return r;
     };
     std::vector<u8> sw(256, 0);
     for (u32 s = 0; s + 1 < 256; ++s) {
       const u32 f = ((s + 1) * W) % 256;
-      if (f) sw[s] = static_cast<u8>(f * 256 / 256);
+      if (f) {
+        sw[s] = static_cast<u8>(f * 256 / 256);
+      }
     }
     NDS n;
     lazy_setup(n);
@@ -343,19 +385,24 @@ static void test_lcd_grid() {
       for (u32 sx = 0; sx < 256; ++sx) {
         const u32 c = fb[line * 256 + sx], r = fb[line * 256 + (sx + 1 < 256 ? sx + 1 : sx)];
         const bool scol = sw[sx] != 0;
-        for (u32 y = y0; y < y1; ++y)
+        for (u32 y = y0; y < y1; ++y) {
           for (u32 x = xrun[sx]; x < xrun[sx + 1]; ++x) {
             u32 exp;
             if (srow && y == y1 - 1) {
               const u32 dn = fb[(line + 1) * 256 + sx], dnr = fb[(line + 1) * 256 + (sx + 1 < 256 ? sx + 1 : sx)];
               const u32 m = avg(c, dn), mr = avg(r, dnr);
               exp = (scol && x + 1 == xrun[sx + 1]) ? avg(m, mr) : m;
-            } else exp = (scol && x + 1 == xrun[sx + 1]) ? avg(c, r) : c;
+            } else {
+              exp = (scol && x + 1 == xrun[sx + 1]) ? avg(c, r) : c;
+            }
             if (out[y * W + x] != exp) {
-              if (bad < 8) std::fprintf(stderr, "blend (%u,%u) = %08x, expected %08x\n", x, y, out[y * W + x], exp);
+              if (bad < 8) {
+                std::fprintf(stderr, "blend (%u,%u) = %08x, expected %08x\n", x, y, out[y * W + x], exp);
+              }
               ++bad;
             }
           }
+        }
       }
     }
     CHECK_EQ(bad, 0);
@@ -370,17 +417,22 @@ static void test_lcd_grid() {
   {
     auto lerp = [](u32 a, u32 b, u32 f) {
       u32 r = 0;
-      for (u32 sh : {0u, 8u, 16u, 24u})
+      for (u32 sh : {0u, 8u, 16u, 24u}) {
         r |= (((((a >> sh) & 255) * (256 - f) + ((b >> sh) & 255) * f) + 128) >> 8) << sh;
+      }
       return r;
     };
     auto table = [](u32 w, std::vector<u16>& xr, std::vector<u8>& sw) {
       xr.assign(257, 0);
       sw.assign(256, 0);
-      for (u32 x = 0; x <= 256; ++x) xr[x] = static_cast<u16>((x * w + 255) / 256);
+      for (u32 x = 0; x <= 256; ++x) {
+        xr[x] = static_cast<u16>((x * w + 255) / 256);
+      }
       for (u32 s = 0; s + 1 < 256; ++s) {
         const u32 f = ((s + 1) * w) % 256;
-        if (f && xr[s + 1] > xr[s]) sw[s] = static_cast<u8>(256 - f * 256 / 256);
+        if (f && xr[s + 1] > xr[s]) {
+          sw[s] = static_cast<u8>(256 - f * 256 / 256);
+        }
       }
     };
     const u32 red = 0xFFFF0000, blue = 0xFF0000FF;
@@ -406,7 +458,9 @@ static void test_lcd_grid() {
     n.gpu.set_scale_target(0, gpu::Gpu::ScaleTarget{small.data(), 213, 160, xr.data(), 256, 0, 0, 1, sw.data()});
     n.gpu.scale_image(0, img.data());
     size_t unwritten = 0;
-    for (u32 v : small) unwritten += v == 0xDEADBEEF;
+    for (u32 v : small) {
+      unwritten += v == 0xDEADBEEF;
+    }
     CHECK_EQ(unwritten, static_cast<size_t>(0));
     // ... and with a grid strength passed alongside blend (the frontend
     // always passes it), the small view is plain nearest, not gridded.
@@ -414,7 +468,9 @@ static void test_lcd_grid() {
     n.gpu.set_scale_target(0, gpu::Gpu::ScaleTarget{small.data(), 213, 160, xr.data(), 128, 0, 0, 1, sw.data()});
     n.gpu.scale_image(0, img.data());
     size_t dimmed = 0;
-    for (u32 v : small) dimmed += v != 0xFF00FF00 && v != red && v != blue;
+    for (u32 v : small) {
+      dimmed += v != 0xFF00FF00 && v != red && v != blue;
+    }
     CHECK_EQ(dimmed, static_cast<size_t>(0));
   }
   // Cell chunky at 2.5x with 4-px cells (160x120): each cell the 2D box of
@@ -425,7 +481,9 @@ static void test_lcd_grid() {
     CHECK(gpu::Gpu::build_cell_axis(256, 160, 4, m.x));
     CHECK(gpu::Gpu::build_cell_axis(192, 120, 4, m.y));
     std::vector<u16> xc(257);
-    for (u32 x = 0; x <= 256; ++x) xc[x] = static_cast<u16>(std::min<u32>(x, 160) * 4);
+    for (u32 x = 0; x <= 256; ++x) {
+      xc[x] = static_cast<u16>(std::min<u32>(x, 160) * 4);
+    }
     NDS n;
     lazy_setup(n);
     std::vector<u32> out(W * H, 0xDEADBEEF), other(W * H);
@@ -434,31 +492,42 @@ static void test_lcd_grid() {
     run_display_frame(n, lazy_mid);
     const u32* fb = ref.gpu.framebuffer(0);
     int bad = 0;
-    for (u32 j = 0; j < 120 && bad < 8; ++j)
+    for (u32 j = 0; j < 120 && bad < 8; ++j) {
       for (u32 i = 0; i < 160; ++i) {
         u32 acc[3] = {0, 0, 0};
-        for (u32 v = 0; v < m.y.n[j]; ++v)
+        for (u32 v = 0; v < m.y.n[j]; ++v) {
           for (u32 u = 0; u < m.x.n[i]; ++u) {
             const u32 c = fb[(m.y.first[j] + v) * 256 + m.x.first[i] + u],
                       wt = m.x.w[i * gpu::Gpu::CELL_TAPS + u] * m.y.w[j * gpu::Gpu::CELL_TAPS + v];
-            for (u32 ch = 0; ch < 3; ++ch) acc[ch] += ((c >> (8 * ch)) & 255) * wt;
+            for (u32 ch = 0; ch < 3; ++ch) {
+              acc[ch] += ((c >> (8 * ch)) & 255) * wt;
+            }
           }
+        }
         u32 want = 0xFF000000u;
-        for (u32 ch = 0; ch < 3; ++ch) want |= ((acc[ch] + 32768) >> 16) << (8 * ch);
-        for (u32 y = j * 4; y < j * 4 + 4; ++y)
+        for (u32 ch = 0; ch < 3; ++ch) {
+          want |= ((acc[ch] + 32768) >> 16) << (8 * ch);
+        }
+        for (u32 y = j * 4; y < j * 4 + 4; ++y) {
           for (u32 x = i * 4; x < i * 4 + 4; ++x) {
             const u32 exp = (x == i * 4 || y == j * 4) ? dim(want, F) : want;
             if (out[y * W + x] != exp) {
-              if (bad < 8) std::fprintf(stderr, "cells (%u,%u) = %08x, expected %08x\n", x, y, out[y * W + x], exp);
+              if (bad < 8) {
+                std::fprintf(stderr, "cells (%u,%u) = %08x, expected %08x\n", x, y, out[y * W + x], exp);
+              }
               ++bad;
             }
           }
+        }
       }
+    }
     CHECK_EQ(bad, 0);
     // Weights: every cell's taps sum to 256; a 4-px cell on 640 covers 1.6 pixels, so 2 or 3 taps.
     for (u32 i = 0; i < 160; ++i) {
       u32 sum = 0;
-      for (u32 u = 0; u < m.x.n[i]; ++u) sum += m.x.w[i * gpu::Gpu::CELL_TAPS + u];
+      for (u32 u = 0; u < m.x.n[i]; ++u) {
+        sum += m.x.w[i * gpu::Gpu::CELL_TAPS + u];
+      }
       CHECK_EQ(sum, 256u);
       CHECK(m.x.n[i] == 2 || m.x.n[i] == 3);
     }
@@ -468,14 +537,19 @@ static void test_lcd_grid() {
   // dominant (mean when all four differ).
   auto mean4 = [](u32 a, u32 b, u32 c, u32 d) {
     u32 r = 0;
-    for (u32 sh : {0u, 8u, 16u})
+    for (u32 sh : {0u, 8u, 16u}) {
       r |= ((((a >> sh) & 255) + ((b >> sh) & 255) + ((c >> sh) & 255) + ((d >> sh) & 255) + 2) >> 2) << sh;
+    }
     return 0xFF000000u | r;
   };
-  auto luma = [](u32 c) { return ((c >> 16) & 255) * 77 + ((c >> 8) & 255) * 150 + (c & 255) * 29; };
+  auto luma = [](u32 c) {
+    return ((c >> 16) & 255) * 77 + ((c >> 8) & 255) * 150 + (c & 255) * 29;
+  };
   for (u8 ck : {u8(1), u8(2), u8(3), u8(4), u8(5), u8(6)}) {
     std::vector<u16> xc = xrun;
-    for (u32 x = 1; x < 256; x += 2) xc[x] = xc[x + 1];
+    for (u32 x = 1; x < 256; x += 2) {
+      xc[x] = xc[x + 1];
+    }
     NDS n;
     lazy_setup(n);
     std::vector<u32> out(W * H, 0xDEADBEEF);
@@ -485,36 +559,50 @@ static void test_lcd_grid() {
     n.gpu.set_scale_target(1, gpu::Gpu::ScaleTarget{other.data(), W, H, xc.data(), F, ck, thr});
     run_display_frame(n, lazy_mid);
     int bad = 0;
-    for (u32 by = 0; by < 96 && bad < 8; ++by)
+    for (u32 by = 0; by < 96 && bad < 8; ++by) {
       for (u32 bx = 0; bx < 128; ++bx) {
         const u32* fb = ref.gpu.framebuffer(0);
         const u32 a = fb[(2 * by) * 256 + 2 * bx], b = fb[(2 * by) * 256 + 2 * bx + 1],
                   c = fb[(2 * by + 1) * 256 + 2 * bx], d = fb[(2 * by + 1) * 256 + 2 * bx + 1];
         u32 want = a;
-        if (ck == 2) want = mean4(a, b, c, d);
-        if (ck == 3)
+        if (ck == 2) {
+          want = mean4(a, b, c, d);
+        }
+        if (ck == 3) {
           want = (a == b || a == c || a == d) ? a : (b == c || b == d) ? b : (c == d) ? c : mean4(a, b, c, d);
+        }
         u32 lo = a, hi = a;
         for (u32 p : {b, c, d}) {
-          if (luma(p) < luma(lo)) lo = p;
-          if (luma(p) > luma(hi)) hi = p;
+          if (luma(p) < luma(lo)) {
+            lo = p;
+          }
+          if (luma(p) > luma(hi)) {
+            hi = p;
+          }
         }
-        if (ck == 4) want = lo;
-        if (ck == 5) want = hi;
+        if (ck == 4) {
+          want = lo;
+        }
+        if (ck == 5) {
+          want = hi;
+        }
         if (ck == 6) {
           const u32 m = (luma(a) + luma(b) + luma(c) + luma(d)) / 4, dl = m - luma(lo), dh = luma(hi) - m;
           want = (dl <= thr && dh <= thr) ? mean4(a, b, c, d) : dl > dh ? lo : dh > dl ? hi : mean4(a, b, c, d);
         }
-        for (u32 y = by * 5; y < by * 5 + 5; ++y)
+        for (u32 y = by * 5; y < by * 5 + 5; ++y) {
           for (u32 x = bx * 5; x < bx * 5 + 5; ++x) {
             const u32 exp = (x == bx * 5 || y == by * 5) ? dim(want, F) : want;
             if (out[y * W + x] != exp) {
-              if (bad < 8)
+              if (bad < 8) {
                 std::fprintf(stderr, "chunky %u (%u,%u) = %08x, expected %08x\n", ck, x, y, out[y * W + x], exp);
+              }
               ++bad;
             }
           }
+        }
       }
+    }
     CHECK_EQ(bad, 0);
   }
   // Seam geometry at 2.5x: runs of 2 and 3 alternate, never 1 (which would be left undimmed).
@@ -535,14 +623,18 @@ static void test_bilinear() {
   const u32* fb = ref.gpu.framebuffer(0);
   auto lerp = [](u32 a, u32 b, u32 f) {
     u32 r = 0;
-    for (u32 sh : {0u, 8u, 16u, 24u}) r |= ((((a >> sh) & 255) * (256 - f) + ((b >> sh) & 255) * f + 128) >> 8) << sh;
+    for (u32 sh : {0u, 8u, 16u, 24u}) {
+      r |= ((((a >> sh) & 255) * (256 - f) + ((b >> sh) & 255) * f + 128) >> 8) << sh;
+    }
     return r;
   };
   for (const auto& [W, H] :
        {std::pair<u32, u32>{640, 480}, std::pair<u32, u32>{721, 541}, std::pair<u32, u32>{256, 192}}) {
     std::vector<u16> xrun(257), sx(W);
     std::vector<u8> wx(W);
-    for (u32 x = 0; x <= 256; ++x) xrun[x] = static_cast<u16>((x * W + 255) / 256);
+    for (u32 x = 0; x <= 256; ++x) {
+      xrun[x] = static_cast<u16>((x * W + 255) / 256);
+    }
     for (u32 x = 0; x < W; ++x) {
       const s32 u = static_cast<s32>(((2 * x + 1) * 256 * 128) / W) - 128;
       u32 s = u <= 0 ? 0 : static_cast<u32>(u) >> 8, f = u <= 0 ? 0 : static_cast<u32>(u) & 255;
@@ -586,8 +678,9 @@ static void test_bilinear() {
         const u32 b = lerp(fb[l1 * 256 + sx[x]], fb[l1 * 256 + sx[x] + 1], wx[x]);
         const u32 exp = fy ? lerp(a, b, fy) : a;
         if (out[y * W + x] != exp) {
-          if (bad < 8)
+          if (bad < 8) {
             std::fprintf(stderr, "bilinear %ux%u (%u,%u) = %08x, expected %08x\n", W, H, x, y, out[y * W + x], exp);
+          }
           ++bad;
         }
       }
@@ -617,7 +710,9 @@ static void test_late_capture_after_raster_skip() {
     if (!skip) {
       expected.assign(v, v + 256 * 192 * 2);
       CHECK_EQ(unsigned(v[0]) | (unsigned(v[1]) << 8), 0x801Fu);
-    } else CHECK(std::memcmp(expected.data(), v, expected.size()) == 0);
+    } else {
+      CHECK(std::memcmp(expected.data(), v, expected.size()) == 0);
+    }
   }
 }
 
@@ -631,14 +726,18 @@ static void test_frameskip_draws_at_vblank_edge() {
     n.reset();
     n.gpu.set_frameskip_capture(false);
     n.gpu.set_frame_skip(false);
-    for (int i = 0; i < 20; ++i) n.run_frame();
+    for (int i = 0; i < 20; ++i) {
+      n.run_frame();
+    }
     CHECK(n.gpu.at_frame_edge());
     // The frontend's order: request, read what the frame about to run is, run.
     auto drawn = [&](int skips, int draws, int cycles) {
       int count = 0;
       for (int i = 0; i < (skips + draws) * cycles; ++i) {
         n.gpu.set_frame_skip(i % (skips + draws) < skips);
-        if (!n.gpu.will_skip_frame()) ++count;
+        if (!n.gpu.will_skip_frame()) {
+          ++count;
+        }
         n.run_frame();
       }
       return count;
@@ -646,7 +745,9 @@ static void test_frameskip_draws_at_vblank_edge() {
     CHECK(drawn(3, 1, 8) >= 7);  // fast forward on a game with one display phase
     CHECK(drawn(6, 2, 8) >= 14); // a two-frame phase: both frames of each block
     n.gpu.set_frame_skip(false);
-    for (int i = 0; i < 12; ++i) n.run_frame();
+    for (int i = 0; i < 12; ++i) {
+      n.run_frame();
+    }
     CHECK(!n.gpu.will_skip_frame()); // drawing again once the requests stop
   }
   unsetenv("DS_FRAME_EDGE");

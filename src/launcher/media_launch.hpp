@@ -1,11 +1,14 @@
 #pragma once
+#include "launcher/runtime_helper.hpp"
 // RG DS Media (play/src/media, docs/MEDIA_PLAN.md): Home's Media tile. It is started the way a game is: the
 // launcher's exit fade, then runtime/media.py takes both panels over the display-handoff socket, and the launcher
 // comes back when it leaves. Its Music tab leaves with 42, and finish_launch opens the music player.
 // Members of App in main.cpp; included once, right after the class.
 
 bool App::media_available() const {
-    if (o.game_menu || probe) return false;
+    if (o.game_menu || probe) {
+        return false;
+    }
     if (media_found < 0) {
         std::error_code ec;
         const char* override_path = std::getenv("RGDS_MEDIA_BINARY"); // a host build, for previews and tests
@@ -19,7 +22,9 @@ bool App::media_available() const {
 }
 
 void App::launch_media() {
-    if (launching || probe) return;
+    if (launching || probe) {
+        return;
+    }
     if (worker > 0 && (worker_action == "device.reboot" || worker_action == "device.poweroff" ||
                        worker_action == "device.update-apply")) {
         status = "Finishing the system request";
@@ -69,29 +74,32 @@ void App::start_media_runner(Uint32 now) {
     const int suppress = 1;
     setsockopt(channel[0], SOL_SOCKET, SO_NOSIGPIPE, &suppress, sizeof(suppress));
 #endif
-    std::vector<std::string> args = {"python3",
-                                     (o.app / "runtime/media.py").string(),
-                                     "launch",
-                                     "--app",
-                                     o.app.string(),
-                                     "--data",
-                                     o.data.string(),
-                                     "--display-handoff-fd",
-                                     std::to_string(channel[1])};
-    if (!media_launch_file.empty()) args.insert(args.end(), {"--open", media_launch_file});
+    // rgds-run media when the release has it (it hands anything it does not do to media.py), else media.py.
+    std::vector<std::string> args = runtime_helper(o.app, "media", "media.py");
+    args.insert(args.end(), {"launch", "--app", o.app.string(), "--data", o.data.string(), "--display-handoff-fd",
+                             std::to_string(channel[1])});
+    if (!media_launch_file.empty()) {
+        args.insert(args.end(), {"--open", media_launch_file});
+    }
     // An rgds-media of its own shelves (no --index) has its own Music tab, only where the music player is on.
     const bool music_tab = !media_indexes() && music_available();
     save_state();
     launch_child = fork();
     if (launch_child == 0) {
-        if (music_tab) setenv("RGDS_MEDIA_MUSIC_TAB", "1", 1);
+        if (music_tab) {
+            setenv("RGDS_MEDIA_MUSIC_TAB", "1", 1);
+        }
         // Where each film and book was left is the profile's; the look is the one the launcher draws.
         setenv("RGDS_MEDIA_STATE", (o.player / "media").c_str(), 1);
         setenv("RGDS_MEDIA_PREFERENCES", o.preferences.c_str(), 1);
         ::close(channel[0]);
-        if (fcntl(channel[1], F_SETFD, 0) < 0) _exit(127);
+        if (fcntl(channel[1], F_SETFD, 0) < 0) {
+            _exit(127);
+        }
         std::vector<char*> argv;
-        for (auto& a : args) argv.push_back(a.data());
+        for (auto& a : args) {
+            argv.push_back(a.data());
+        }
         argv.push_back(nullptr);
         execvp(argv[0], argv.data());
         _exit(127);
@@ -117,9 +125,14 @@ void App::media_home_top(SDL_Renderer* r, int y) {
 // ---- A film starting
 
 const MediaEntry* App::film_launching() const {
-    if (!launching || !media_launch || media_launch_file.empty()) return nullptr;
-    for (const auto& e : mu.entries)
-        if (e.path == media_launch_file) return e.kind == MediaEntry::Kind::Video ? &e : nullptr;
+    if (!launching || !media_launch || media_launch_file.empty()) {
+        return nullptr;
+    }
+    for (const auto& e : mu.entries) {
+        if (e.path == media_launch_file) {
+            return e.kind == MediaEntry::Kind::Video ? &e : nullptr;
+        }
+    }
     return nullptr;
 }
 
@@ -130,24 +143,34 @@ void App::film_loading_overlay(SDL_Renderer* r, int y, bool lower, Uint32 now) {
     const MediaEntry& e = *film_launching();
     const bool motion = preferences.animations;
     const double t = double(now - launch_at);
-    auto ease = [](double v) { return 1 - std::pow(1 - std::clamp(v, 0.0, 1.0), 3); };
+    auto ease = [](double v) {
+        return 1 - std::pow(1 - std::clamp(v, 0.0, 1.0), 3);
+    };
     const bool exiting = launch_phase == LaunchPhase::Exiting;
     // The dark: in over 380 ms; at the handoff all of it.
     double dark = motion ? ease(t / 380) : 1;
-    if (exiting && launch_handoff) dark = 1;
+    if (exiting && launch_handoff) {
+        dark = 1;
+    }
     // What sits in the dark: in after the dark has begun, out quickly at a cancelled launch.
     double shown = motion ? ease((t - 120) / 420) : 1;
-    if (exiting) shown *= launch_handoff ? 1 : launch_opacity(now);
+    if (exiting) {
+        shown *= launch_handoff ? 1 : launch_opacity(now);
+    }
     s.SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
     const double wash = exiting && !launch_handoff ? dark * launch_opacity(now) : dark;
     blend_rect(r, 0, y, 640, 480, Color{0, 0, 0}, int(255 * wash));
     const int alpha = int(255 * shown);
-    if (alpha <= 0) return;
+    if (alpha <= 0) {
+        return;
+    }
     if (!lower) {
         // The picture, drifting a touch closer while it waits (as a cinema's screen seems to).
         SDL_Rect box{120, y + 92, 400, 225};
         const bool picture = !e.picture.empty() && media.ready(r, e.picture);
-        if (picture) box = media.fitted_box(r, e.picture, box);
+        if (picture) {
+            box = media.fitted_box(r, e.picture, box);
+        }
         const double grow = motion ? .035 * ease(t / 2400) : 0;
         const int gw = int(std::lround(box.w * grow)), gh = int(std::lround(box.h * grow));
         box = {box.x - gw / 2, box.y - gh / 2, box.w + gw, box.h + gh};
@@ -177,7 +200,9 @@ void App::film_loading_overlay(SDL_Renderer* r, int y, bool lower, Uint32 now) {
             lx - 30 + (lw + 60) * (phase < .5 ? 2 * phase * phase : 1 - 2 * (1 - phase) * (1 - phase));
         for (int i = -30; i <= 30; i++) {
             const int x = int(centre) + i;
-            if (x < lx || x >= lx + lw) continue;
+            if (x < lx || x >= lx + lw) {
+                continue;
+            }
             const double fall = 1 - std::abs(i) / 30.0;
             blend_rect(r, x, ly, 1, 2, Color{255, 255, 255}, int(alpha * fall * fall * .9));
         }

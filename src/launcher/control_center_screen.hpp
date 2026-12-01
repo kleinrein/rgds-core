@@ -16,7 +16,19 @@ constexpr int cc_grid_x = 24, cc_grid_w = 592, cc_grid_gap = 12, cc_grid_h = 60,
 constexpr SDL_Rect cc_bright{24, 246, 592, 44}, cc_volume{24, 302, 592, 44}, cc_music{24, 362, 592, 72};
 constexpr SDL_Rect cc_list_box{24, 98, 592, 336};
 constexpr int cc_row_h = 50, cc_list_head = 60, cc_small_row = 46;
-enum CcTile { CcMute, CcTheme, CcPowerMode, CcAirplane, CcSharing, CcUsb, CcHaptics, CcSounds, CcNearby, CcShot };
+
+enum CcTile {
+    CcMute,
+    CcTheme,
+    CcPowerMode,
+    CcAirplane,
+    CcSharing,
+    CcUsb,
+    CcHaptics,
+    CcSounds,
+    CcNearby,
+    CcShot
+};
 
 SDL_Rect cc_grid_box(int slot) {
     const int col = slot % 6, step = cc_grid_w + cc_grid_gap;
@@ -34,8 +46,9 @@ double cc_ease(double t) {
 
 bool App::cc_available() const {
     if (o.game_menu || o.port_menu || probe || launching || !session_initialized || shutting_down() || mu.lid_dark ||
-        o.usb_drive_screen || welcome_active)
+        o.usb_drive_screen || welcome_active) {
         return false;
+    }
     switch (settings.page) {
     case Page::Welcome:
     case Page::BootWarning:
@@ -47,34 +60,52 @@ bool App::cc_available() const {
     case Page::Photo:  // Select is the photo's Screen key, and its touches are the photo's
     case Page::Rewind: // the rewind strip is dragged across the whole panel
         return false;
-    default: break;
+    default:
+        break;
     }
-    if (settings.page == Page::Controls && control_capture) return false;
-    if (sn.open && sn.state == SnakeUi::State::Playing) return false;  // a swipe from the top steers the snake
-    if (chat_open && chat.view == pictochat::View::Room) return false; // a stroke can start at the top edge
+    if (settings.page == Page::Controls && control_capture) {
+        return false;
+    }
+    if (chat_open && chat.view == pictochat::View::Room) {
+        return false; // a stroke can start at the top edge
+    }
     return true;
 }
 
-int App::cc_top() const { return -int(std::lround((1 - cc.shade.position()) * 480)); }
+int App::cc_top() const {
+    return -int(std::lround((1 - cc.shade.position()) * 480));
+}
 
-bool App::cc_wireless_locked() const { return kid_locked() && !active_profile().allow_wireless; }
+bool App::cc_wireless_locked() const {
+    return kid_locked() && !active_profile().allow_wireless;
+}
 
 void App::cc_open(bool animate) {
-    if (cc.shade.target > 0 && cc.shade.visible()) return;
-    if (!cc.shade.visible() && !cc_available()) return;
+    if (cc.shade.target > 0 && cc.shade.visible()) {
+        return;
+    }
+    if (!cc.shade.visible() && !cc_available()) {
+        return;
+    }
     const Uint32 now = s.GetTicks();
     if (!cc.shade.visible()) {
         cc.sheet = cc.closing = cc::Sheet::None;
         cc.arm = {};
         cc.music_part = 2;
-        if (!cc.keys) cc.focus.to(cc::Wifi);
+        if (!cc.keys) {
+            cc.focus.to(cc::Wifi);
+        }
         // Fresh connection details while it is down; a request already running keeps its place.
-        if (worker <= 0) start_worker("device.info");
+        if (worker <= 0) {
+            start_worker("device.info");
+        }
     }
     hold.clear();
     picker_open = false;
     cc.shade.open();
-    if (!animate || !preferences.animations) cc.shade.snap(true);
+    if (!animate || !preferences.animations) {
+        cc.shade.snap(true);
+    }
     cc.ticked = now;
     last_activity = now;
     sound_intent(MenuCue::Open);
@@ -82,7 +113,9 @@ void App::cc_open(bool animate) {
 }
 
 void App::cc_close(bool animate) {
-    if (!cc.shade.visible()) return;
+    if (!cc.shade.visible()) {
+        return;
+    }
     if (cc.sheet != cc::Sheet::None) {
         cc.closing = cc.sheet;
         cc.sheet_closed_at = s.GetTicks();
@@ -91,9 +124,13 @@ void App::cc_close(bool animate) {
     cc.touch = cc::Ui::Touch::None;
     brightness_drag = volume_drag = false;
     cc.shade.close();
-    if (!animate || !preferences.animations) cc.shade.snap(false);
+    if (!animate || !preferences.animations) {
+        cc.shade.snap(false);
+    }
     cc.ticked = s.GetTicks();
-    if (animate) sound_intent(MenuCue::Back);
+    if (animate) {
+        sound_intent(MenuCue::Back);
+    }
     dirty = true;
 }
 
@@ -104,7 +141,9 @@ bool App::cc_update(Uint32 now) {
         cc.ticked = now;
         return false;
     }
-    if (cc.shade.target > 0 && !cc.shade.held && !cc_available()) cc_close(false); // a game, sleep or setup came along
+    if (cc.shade.target > 0 && !cc.shade.held && !cc_available()) {
+        cc_close(false); // a game, sleep or setup came along
+    }
     const double dt = cc.ticked ? double(now - cc.ticked) : 16;
     cc.ticked = now;
     bool moving = cc.shade.step(dt);
@@ -128,8 +167,12 @@ bool App::cc_update(Uint32 now) {
         haptics.play(Haptic::Select);
         cc_details(cc.press);
     }
-    if (cc.touch == cc::Ui::Touch::Press && cc.pressed_at) moving = true; // a frame when the long press is due
-    if (preferences.animations && (now - cc.sheet_at < 220 || now - cc.sheet_closed_at < 200)) moving = true;
+    if (cc.touch == cc::Ui::Touch::Press && cc.pressed_at) {
+        moving = true; // a frame when the long press is due
+    }
+    if (preferences.animations && (now - cc.sheet_at < 220 || now - cc.sheet_closed_at < 200)) {
+        moving = true;
+    }
     // A pressed Restart or Power off goes back to its plain words when its window closes.
     if (cc.arm.row >= 0 && now - cc.arm.at >= cc::Arm::window) {
         cc.arm.row = -1;
@@ -139,9 +182,13 @@ bool App::cc_update(Uint32 now) {
 }
 
 // The whole lower panel is the shade: the page under it need not be drawn.
-bool App::cc_covers() const { return cc.shade.down() && cc.closing == cc::Sheet::None; }
+bool App::cc_covers() const {
+    return cc.shade.down() && cc.closing == cc::Sheet::None;
+}
 
-int App::cc_veil() const { return int(std::lround(255 * cc_ease(cc.shade.position() * 1.3))); }
+int App::cc_veil() const {
+    return int(std::lround(255 * cc_ease(cc.shade.position() * 1.3)));
+}
 
 // The page under the shade while it moves. It is drawn ahead into a canvas at the panel's pixels while nothing moves
 // (cc_resting), with the shade away or all the way down, and then only copied, the strip below the shade's edge:
@@ -159,18 +206,25 @@ std::string App::cc_page_signature() {
     std::string k = cc_layer_signature();
     k += std::to_string(int(settings.page)) + "," + std::to_string(home_menu) + "," + std::to_string(chat_open) + ",";
     k += status_stamp() + "," + std::to_string(model.games.size()) + ",";
-    if (music_ready && music.alive)
+    if (music_ready && music.alive) {
         k += std::to_string(music.current_track()) +
              (music.playing() ? "@" + std::to_string(music.now.position_ms / 1000) : std::string("-"));
-    if (artwork_busy()) k += std::to_string(s.GetTicks()); // covers still arriving: never the same twice
+    }
+    if (artwork_busy()) {
+        k += std::to_string(s.GetTicks()); // covers still arriving: never the same twice
+    }
     return k;
 }
 
 // The canvas still shows the page: nothing it was drawn from has changed (its fingerprint), nothing has moved on the
 // page since (cc_page_watch) and no one has pressed anything but what brings the shade down.
 bool App::cc_page_current() {
-    if (cc_page_mark.empty() || cc_page_failed) return false;
-    if (cc_page_first_input && !(cc.shade.visible() && cc_page_first_input + 20 >= cc_gesture_at)) return false;
+    if (cc_page_mark.empty() || cc_page_failed) {
+        return false;
+    }
+    if (cc_page_first_input && !(cc.shade.visible() && cc_page_first_input + 20 >= cc_gesture_at)) {
+        return false;
+    }
     return cc_page_mark == cc_page_signature();
 }
 
@@ -178,16 +232,22 @@ bool App::cc_page_current() {
 void App::cc_page_watch(bool moving) {
     if (last_activity != cc_seen_activity) {
         cc_seen_activity = last_activity;
-        if (!cc.shade.visible() && !cc_page_first_input) cc_page_first_input = std::max<Uint32>(1, last_activity);
+        if (!cc.shade.visible() && !cc_page_first_input) {
+            cc_page_first_input = std::max<Uint32>(1, last_activity);
+        }
     }
-    if (moving && !cc.shade.visible()) cc_page_mark.clear(); // something on the page moves: it is not that page now
+    if (moving && !cc.shade.visible()) {
+        cc_page_mark.clear(); // something on the page moves: it is not that page now
+    }
 }
 
 // The page as it is into its canvas (cc_page_held); false when the canvas could not be had.
 bool App::cc_page_render(SDL_Renderer* r) {
     cc_page_mark.clear();
     const std::string mark = cc_page_signature();
-    if (!cc_page) cc_page = panel_canvas(r, true);
+    if (!cc_page) {
+        cc_page = panel_canvas(r, true);
+    }
     if (!cc_page || s.SetRenderTarget(r, cc_page) != 0) {
         s.ClearError();
         cc_page_failed = true;
@@ -201,7 +261,9 @@ bool App::cc_page_render(SDL_Renderer* r) {
     s.RenderClear(r);
     animated_bottom(r, 0); // no transition or drag is running: the page as it is
     s.RenderSetClipRect(r, nullptr);
-    if (s.SetRenderTarget(r, nullptr) != 0) throw std::runtime_error("Could not restore the shade's page canvas");
+    if (s.SetRenderTarget(r, nullptr) != 0) {
+        throw std::runtime_error("Could not restore the shade's page canvas");
+    }
     s.RenderSetLogicalSize(r, 640, o.preview ? 960 : 480);
     cc_page_mark = mark;
     cc_page_first_input = 0;
@@ -216,7 +278,9 @@ void App::cc_page_under(SDL_Renderer* r, int y) {
     }
     // Only what shows below the shade (its rounded corners included) is copied.
     const int from = std::clamp(cc_top() + 480 - 28, 0, 480);
-    if (from >= 480) return;
+    if (from >= 480) {
+        return;
+    }
     SDL_Rect clip{0, y + from, 640, 480 - from}, whole{0, y, 640, 480};
     s.RenderSetClipRect(r, &clip);
     s.SetTextureBlendMode(cc_page, SDL_BLENDMODE_NONE);
@@ -230,7 +294,9 @@ void App::cc_page_under(SDL_Renderer* r, int y) {
 
 void App::cc_queue(const std::string& op, const std::string& payload) {
     // The same request twice in a row is one.
-    if (!cc.ops.empty() && cc.ops.back().first == op && cc.ops.back().second == payload) return;
+    if (!cc.ops.empty() && cc.ops.back().first == op && cc.ops.back().second == payload) {
+        return;
+    }
     cc.ops.emplace_back(op, payload);
     cc_pump();
     dirty = true;
@@ -241,47 +307,78 @@ void App::cc_pump() {
         cc.op.clear();
         dirty = true;
     }
-    if (cc.ops.empty() || !cc.op.empty()) return;
+    if (cc.ops.empty() || !cc.op.empty()) {
+        return;
+    }
     // The helper's background refreshes and the artwork index give way (start_worker stops them); anything else
     // the player asked for finishes first.
     if (worker > 0 && worker_action != "device.info" && worker_action != "device.update-auto" &&
-        worker_action != "index")
+        worker_action != "index") {
         return;
+    }
     auto [op, payload] = cc.ops.front();
     cc.ops.pop_front();
     start_worker(op, payload);
-    if (worker > 0 && worker_action == op) cc.op = op;
+    if (worker > 0 && worker_action == op) {
+        cc.op = op;
+    }
     dirty = true;
 }
 
 // A request of this kind waits or runs, from here or from Settings.
 bool App::cc_busy(const std::string& prefix) const {
-    if (worker > 0 && worker_action.rfind(prefix, 0) == 0) return true;
-    for (const auto& [op, payload] : cc.ops)
-        if (op.rfind(prefix, 0) == 0) return true;
+    if (worker > 0 && worker_action.rfind(prefix, 0) == 0) {
+        return true;
+    }
+    for (const auto& [op, payload] : cc.ops) {
+        if (op.rfind(prefix, 0) == 0) {
+            return true;
+        }
+    }
     return false;
 }
 
-bool App::cc_wifi_on() { return device_status["wifi"] == "1"; }
-bool App::cc_bt_on() { return device_status["bt"] == "1"; }
+bool App::cc_wifi_on() {
+    return device_status["wifi"] == "1";
+}
+
+bool App::cc_bt_on() {
+    return device_status["bt"] == "1";
+}
 
 void App::cc_toggle_wifi() {
-    if (cc_wireless_locked()) return notify("Not on this profile");
-    if (device_status["wifi_supported"] == "0") return notify("Wi-Fi service is unavailable.");
-    if (cc_busy("device.wifi-")) return;
+    if (cc_wireless_locked()) {
+        return notify("Not on this profile");
+    }
+    if (device_status["wifi_supported"] == "0") {
+        return notify("Wi-Fi service is unavailable.");
+    }
+    if (cc_busy("device.wifi-")) {
+        return;
+    }
     const bool on = cc_wifi_on();
     cc_queue(on ? "device.wifi-off" : "device.wifi-on");
-    if (!on && cc.sheet == cc::Sheet::Wifi) cc_queue("device.scan");
+    if (!on && cc.sheet == cc::Sheet::Wifi) {
+        cc_queue("device.scan");
+    }
     sound_intent(on ? MenuCue::Disable : MenuCue::Enable);
 }
 
 void App::cc_toggle_bt() {
-    if (cc_wireless_locked()) return notify("Not on this profile");
-    if (device_status["bt_supported"] == "0") return notify("Bluetooth is not available on this handheld.");
-    if (cc_busy("device.bt-on") || cc_busy("device.bt-off")) return;
+    if (cc_wireless_locked()) {
+        return notify("Not on this profile");
+    }
+    if (device_status["bt_supported"] == "0") {
+        return notify("Bluetooth is not available on this handheld.");
+    }
+    if (cc_busy("device.bt-on") || cc_busy("device.bt-off")) {
+        return;
+    }
     const bool on = cc_bt_on();
     cc_queue(on ? "device.bt-off" : "device.bt-on");
-    if (!on && cc.sheet == cc::Sheet::Bluetooth) cc_queue("device.bt-scan");
+    if (!on && cc.sheet == cc::Sheet::Bluetooth) {
+        cc_queue("device.bt-scan");
+    }
     sound_intent(on ? MenuCue::Disable : MenuCue::Enable);
 }
 
@@ -291,27 +388,40 @@ bool App::cc_airplane() {
 }
 
 void App::cc_toggle_airplane() {
-    if (cc_wireless_locked()) return notify("Not on this profile");
+    if (cc_wireless_locked()) {
+        return notify("Not on this profile");
+    }
     if (cc_airplane()) {
         cc_queue("device.wifi-on");
-        if (cc.airplane_bt && device_status["bt_supported"] != "0") cc_queue("device.bt-on");
+        if (cc.airplane_bt && device_status["bt_supported"] != "0") {
+            cc_queue("device.bt-on");
+        }
         cc.airplane_bt = false;
         sound_intent(MenuCue::Enable);
         return;
     }
     cc.airplane_wifi = cc_wifi_on();
     cc.airplane_bt = cc_bt_on();
-    if (cc_wifi_on()) cc_queue("device.wifi-off");
-    if (cc_bt_on()) cc_queue("device.bt-off");
+    if (cc_wifi_on()) {
+        cc_queue("device.wifi-off");
+    }
+    if (cc_bt_on()) {
+        cc_queue("device.bt-off");
+    }
     sound_intent(MenuCue::Disable);
 }
 
 void App::cc_set_brightness(int value) {
     value = std::clamp(value, 5, 100);
-    if (!hardware.brightness || value == system_preferences.brightness) return;
+    if (!hardware.brightness || value == system_preferences.brightness) {
+        return;
+    }
     system_preferences.brightness = value;
-    if (return_writes_pending()) return_brightness = value;
-    else system.request_brightness(value);
+    if (return_writes_pending()) {
+        return_brightness = value;
+    } else {
+        system.request_brightness(value);
+    }
     brightness_changed = s.GetTicks();
     brightness_unsaved = true;
     dirty = true;
@@ -319,7 +429,9 @@ void App::cc_set_brightness(int value) {
 
 void App::cc_set_volume(int value) {
     value = std::clamp(value, 0, 100);
-    if (value != hardware.volume_percent) change_volume(value);
+    if (value != hardware.volume_percent) {
+        change_volume(value);
+    }
 }
 
 // Leaves the shade for a page or an app: whatever app is open closes, as the Home gesture does.
@@ -328,7 +440,6 @@ void App::cc_leave_apps() {
     cancel_navigation();
     close_pictochat();
     close_voice_toy();
-    close_snake();
     picker_open = false;
 }
 
@@ -336,7 +447,9 @@ void App::cc_tile_press(int tile) {
     const Uint32 now = s.GetTicks();
     switch (tile) {
     case CcMute:
-        if (!hardware.volume) return notify("Volume control unavailable");
+        if (!hardware.volume) {
+            return notify("Volume control unavailable");
+        }
         toggle_mute();
         break;
     case CcTheme:
@@ -345,19 +458,30 @@ void App::cc_tile_press(int tile) {
         sound_intent(MenuCue::Confirm);
         break;
     case CcPowerMode:
-        if (!hardware.power) return notify("Control unavailable on this device");
+        if (!hardware.power) {
+            return notify("Control unavailable on this device");
+        }
         cc_open_sheet(cc::Sheet::PowerMode);
         break;
-    case CcAirplane: cc_toggle_airplane(); break;
+    case CcAirplane:
+        cc_toggle_airplane();
+        break;
     case CcSharing:
-        if (cc_wireless_locked()) return notify("Not on this profile");
+        if (cc_wireless_locked()) {
+            return notify("Not on this profile");
+        }
         cc_open_sheet(cc::Sheet::Sharing);
         break;
     case CcUsb:
-        if (cc_wireless_locked()) return notify("Not on this profile");
-        if (device_status["usb_supported"] == "0")
+        if (cc_wireless_locked()) {
+            return notify("Not on this profile");
+        }
+        if (device_status["usb_supported"] == "0") {
             return notify("USB data transfer is not available on this handheld.");
-        if (cc_busy("device.usb-")) return;
+        }
+        if (cc_busy("device.usb-")) {
+            return;
+        }
         cc_queue(device_status["usb"] == "1" ? "device.usb-off" : "device.usb-on");
         sound_intent(device_status["usb"] == "1" ? MenuCue::Disable : MenuCue::Enable);
         break;
@@ -365,27 +489,33 @@ void App::cc_tile_press(int tile) {
         preferences.menu_haptics = !preferences.menu_haptics;
         remember_appearance();
         configure_haptics();
-        if (preferences.menu_haptics && !probe) haptics.play(Haptic::Select, true);
+        if (preferences.menu_haptics && !probe) {
+            haptics.play(Haptic::Select, true);
+        }
         sound_intent(preferences.menu_haptics ? MenuCue::Enable : MenuCue::Disable);
         break;
     case CcSounds: {
         const bool on = !(preferences.menu_sounds || preferences.menu_music);
         preferences.menu_sounds = preferences.menu_music = on;
         remember_appearance();
-        if (on) sound_intent(MenuCue::Enable);
+        if (on) {
+            sound_intent(MenuCue::Enable);
+        }
         break;
     }
-    case CcNearby:
-        if (!nearby_allowed()) return notify("Not on this profile");
-        nearby_set_visibility(nearby_visibility() == nearby::Off ? nearby::Friends : nearby::Off);
-        sound_intent(nearby_visibility() == nearby::Off ? MenuCue::Disable : MenuCue::Enable);
+    case CcNearby: // who is around, and befriending: the switch is in the sheet
+        if (!nearby_allowed()) {
+            return notify("Not on this profile");
+        }
+        cc_open_sheet(cc::Sheet::Nearby);
         break;
     case CcShot:
         // Of the page, not of the shade: taken once the shade has gone (cc_update).
         cc_shot_pending = true;
         cc_close();
         break;
-    default: break;
+    default:
+        break;
     }
     (void)now;
     dirty = true;
@@ -461,10 +591,18 @@ App::CcTileLook App::cc_tile_look(int tile) {
 }
 
 SDL_Rect App::cc_item_box(int item) const {
-    if (item == cc::Wifi || item == cc::Bluetooth || item == cc::Beam) return cc_wide[item];
-    if (const int slot = cc::grid_slot(item); slot >= 0) return cc_grid_box(slot);
-    if (item == cc::Brightness) return cc_bright;
-    if (item == cc::Volume) return cc_volume;
+    if (item == cc::Wifi || item == cc::Bluetooth || item == cc::Beam) {
+        return cc_wide[item];
+    }
+    if (const int slot = cc::grid_slot(item); slot >= 0) {
+        return cc_grid_box(slot);
+    }
+    if (item == cc::Brightness) {
+        return cc_bright;
+    }
+    if (item == cc::Volume) {
+        return cc_volume;
+    }
     return cc_music;
 }
 
@@ -478,40 +616,61 @@ int App::cc_hit(int x, int y, int& part) {
         b.y -= 4;
         b.w += 8;
         b.h += 8;
-        if (!point_in(b, x, y)) continue;
+        if (!point_in(b, x, y)) {
+            continue;
+        }
         if (i == cc::Music && cc_music_loaded()) {
             const SDL_Rect m = cc_music;
-            if (x >= m.x + m.w - 172) part = x < m.x + m.w - 116 ? 1 : x < m.x + m.w - 60 ? 2 : 3;
+            if (x >= m.x + m.w - 172) {
+                part = x < m.x + m.w - 116 ? 1 : x < m.x + m.w - 60 ? 2 : 3;
+            }
         }
         return i;
     }
     return -1;
 }
 
-bool App::cc_music_loaded() const { return music_ready && music.alive && music.loaded(); }
+bool App::cc_music_loaded() const {
+    return music_ready && music.alive && music.loaded();
+}
 
 void App::cc_activate(int item, int part) {
     const Uint32 now = s.GetTicks();
     if (item == cc::Beam) {
         if (part == 1) {
-            if (cc_wireless_locked()) notify("Not on this profile");
-            else cc_open_sheet(cc::Sheet::Beam);
-        } else beam_tile_press();
+            if (cc_wireless_locked()) {
+                notify("Not on this profile");
+            } else {
+                cc_open_sheet(cc::Sheet::Beam);
+            }
+        } else {
+            beam_tile_press();
+        }
     } else if (item == cc::Wifi || item == cc::Bluetooth) {
-        if (part == 1) cc_open_sheet(item == cc::Wifi ? cc::Sheet::Wifi : cc::Sheet::Bluetooth);
-        else if (item == cc::Wifi) cc_toggle_wifi();
-        else cc_toggle_bt();
+        if (part == 1) {
+            cc_open_sheet(item == cc::Wifi ? cc::Sheet::Wifi : cc::Sheet::Bluetooth);
+        } else if (item == cc::Wifi) {
+            cc_toggle_wifi();
+        } else {
+            cc_toggle_bt();
+        }
     } else if (item >= cc::Tile0 && item <= cc::TileLast) {
         if (!cc_tile_look(item - cc::Tile0).enabled) {
             if (item - cc::Tile0 == CcAirplane || item - cc::Tile0 == CcSharing || item - cc::Tile0 == CcUsb) {
-                if (cc_wireless_locked()) notify("Not on this profile");
-                else cc_tile_press(item - cc::Tile0); // says why
-            } else cc_tile_press(item - cc::Tile0);
+                if (cc_wireless_locked()) {
+                    notify("Not on this profile");
+                } else {
+                    cc_tile_press(item - cc::Tile0); // says why
+                }
+            } else {
+                cc_tile_press(item - cc::Tile0);
+            }
             return;
         }
         cc_tile_press(item - cc::Tile0);
-    } else if (item == cc::Volume) toggle_mute();
-    else if (item == cc::Music) {
+    } else if (item == cc::Volume) {
+        toggle_mute();
+    } else if (item == cc::Music) {
         if (cc_music_loaded() && part >= 1) {
             music.send(part == 1 ? "prev" : part == 2 ? "toggle" : "next", now);
             haptics.play(Haptic::Select);
@@ -525,22 +684,36 @@ void App::cc_activate(int item, int part) {
         view_route = ViewTravel::Forward;
         settings.open(); // Back from it lands where the shade was pulled down
         sound_intent(MenuCue::Open);
-    } else if (item == cc::Power) cc_open_sheet(cc::Sheet::PowerMenu);
+    } else if (item == cc::Power) {
+        cc_open_sheet(cc::Sheet::PowerMenu);
+    }
     dirty = true;
 }
 
 // A long press or X: a control's choices where it has some (its list or sheet), otherwise a small card that names it,
 // says what it is doing and what it is for (Sheet::About).
 void App::cc_details(int item) {
-    if (item < 0) return;
+    if (item < 0) {
+        return;
+    }
     const bool locked = cc_wireless_locked();
-    if ((item == cc::Wifi || item == cc::Bluetooth || item == cc::Beam) && !locked)
+    if ((item == cc::Wifi || item == cc::Bluetooth || item == cc::Beam) && !locked) {
         return cc_open_sheet(item == cc::Wifi        ? cc::Sheet::Wifi
                              : item == cc::Bluetooth ? cc::Sheet::Bluetooth
                                                      : cc::Sheet::Beam);
-    if (item == cc::Tile0 + CcPowerMode && hardware.power) return cc_open_sheet(cc::Sheet::PowerMode);
-    if (item == cc::Tile0 + CcSharing && !locked) return cc_open_sheet(cc::Sheet::Sharing);
-    if (item == cc::Power) return cc_open_sheet(cc::Sheet::PowerMenu);
+    }
+    if (item == cc::Tile0 + CcPowerMode && hardware.power) {
+        return cc_open_sheet(cc::Sheet::PowerMode);
+    }
+    if (item == cc::Tile0 + CcSharing && !locked) {
+        return cc_open_sheet(cc::Sheet::Sharing);
+    }
+    if (item == cc::Tile0 + CcNearby && nearby_allowed()) {
+        return cc_open_sheet(cc::Sheet::Nearby);
+    }
+    if (item == cc::Power) {
+        return cc_open_sheet(cc::Sheet::PowerMenu);
+    }
     cc.about = item;
     cc_open_sheet(cc::Sheet::About);
 }
@@ -555,24 +728,38 @@ void App::cc_open_sheet(cc::Sheet sheet) {
     cc.sheet_scroll = 0;
     cc.arm = {};
     cc.sheet_focus = 0;
-    if (sheet == cc::Sheet::PowerMode) cc.sheet_focus = std::clamp(system_preferences.power - 1, 0, 2);
-    if (sheet == cc::Sheet::Sharing)
+    if (sheet == cc::Sheet::PowerMode) {
+        cc.sheet_focus = std::clamp(system_preferences.power - 1, 0, 2);
+    }
+    if (sheet == cc::Sheet::Sharing) {
         cc.sheet_focus = device_status["sharing"] != "1" ? 0 : device_status["sharing_mode"] == "open" ? 1 : 2;
+    }
     if (sheet == cc::Sheet::Wifi) {
         cc.sheet_focus = cc_list_count() ? 2 : 0;
-        if (cc_wifi_on() && !cc_wireless_locked()) cc_queue("device.scan");
+        if (cc_wifi_on() && !cc_wireless_locked()) {
+            cc_queue("device.scan");
+        }
     }
     if (sheet == cc::Sheet::Bluetooth) {
         cc.sheet_focus = cc_list_count() ? 2 : 0;
-        if (cc_bt_on() && !cc_wireless_locked()) cc_queue("device.bt-scan");
+        if (cc_bt_on() && !cc_wireless_locked()) {
+            cc_queue("device.bt-scan");
+        }
     }
-    if (sheet == cc::Sheet::Beam) beam_sheet_opened();
+    if (sheet == cc::Sheet::Beam) {
+        beam_sheet_opened();
+    }
+    if (sheet == cc::Sheet::Nearby) {
+        nearby_sheet_opened();
+    }
     sound_intent(MenuCue::Open);
     dirty = true;
 }
 
 void App::cc_close_sheet() {
-    if (cc.sheet == cc::Sheet::None) return;
+    if (cc.sheet == cc::Sheet::None) {
+        return;
+    }
     cc.closing = cc.sheet;
     cc.sheet_closed_at = s.GetTicks();
     cc.sheet = cc::Sheet::None;
@@ -582,15 +769,23 @@ void App::cc_close_sheet() {
 }
 
 bool App::cc_list_sheet(cc::Sheet sheet) const {
-    return sheet == cc::Sheet::Wifi || sheet == cc::Sheet::Bluetooth || sheet == cc::Sheet::Beam;
+    return sheet == cc::Sheet::Wifi || sheet == cc::Sheet::Bluetooth || sheet == cc::Sheet::Beam ||
+           sheet == cc::Sheet::Nearby;
 }
 
 int App::cc_list_count() {
-    if (cc.sheet == cc::Sheet::Beam) return beam_list_count();
-    if (cc.sheet == cc::Sheet::Wifi && cc_wifi_on())
+    if (cc.sheet == cc::Sheet::Beam) {
+        return beam_list_count();
+    }
+    if (cc.sheet == cc::Sheet::Nearby) {
+        return nearby_list_count();
+    }
+    if (cc.sheet == cc::Sheet::Wifi && cc_wifi_on()) {
         return std::max(0, std::atoi(device_status["network_count"].c_str()));
-    if (cc.sheet == cc::Sheet::Bluetooth && cc_bt_on())
+    }
+    if (cc.sheet == cc::Sheet::Bluetooth && cc_bt_on()) {
         return std::max(0, std::atoi(device_status["bt_count"].c_str()));
+    }
     return 0;
 }
 
@@ -598,36 +793,57 @@ int App::cc_list_count() {
 std::vector<std::pair<std::string, bool>> App::cc_sheet_rows(cc::Sheet sheet) {
     const Uint32 now = s.GetTicks();
     switch (sheet) {
-    case cc::Sheet::PowerMode: return {{power_names[0], true}, {power_names[1], true}, {power_names[2], true}};
-    case cc::Sheet::Sharing: return {{"Off", true}, {"Open on this Wi-Fi", true}, {"Password protected", true}};
+    case cc::Sheet::PowerMode:
+        return {{power_names[0], true}, {power_names[1], true}, {power_names[2], true}};
+    case cc::Sheet::Sharing:
+        return {{"Off", true}, {"Open on this Wi-Fi", true}, {"Password protected", true}};
     case cc::Sheet::PowerMenu:
         return {{"Sleep", hardware.sleep},
                 {cc.arm.armed(1, now) ? "Press again to restart" : "Restart", hardware.poweroff},
                 {cc.arm.armed(2, now) ? "Press again to power off" : "Power off", hardware.poweroff}};
-    default: return {};
+    default:
+        return {};
     }
 }
 
 // Where a sheet sits: lists cover the shade under Wi-Fi and Bluetooth; the small ones float beside their tile.
 SDL_Rect App::cc_sheet_box(cc::Sheet sheet) {
-    if (cc_list_sheet(sheet)) return cc_list_box;
+    if (cc_list_sheet(sheet)) {
+        return cc_list_box;
+    }
     const int w = sheet == cc::Sheet::About ? 340 : 300;
     int h = 16 + int(cc_sheet_rows(sheet).size()) * cc_small_row;
-    if (sheet == cc::Sheet::Sharing && device_status["sharing"] == "1") h += 78;
-    if (sheet == cc::Sheet::About) h = cc_about_height();
+    if (sheet == cc::Sheet::Sharing && device_status["sharing"] == "1") {
+        h += 78;
+    }
+    if (sheet == cc::Sheet::About) {
+        h = cc_about_height();
+    }
     // Under what opened it, or over it where the shade has no room below.
     const SDL_Rect from = cc_sheet_anchor(sheet);
     const int below = from.y + from.h + 10, above = from.y - 10 - h;
-    return {std::clamp(from.x + from.w / 2 - w / 2, 24, 616 - w), below + h <= 470 ? below : std::max(8, above), w,
-            h};
+    return {std::clamp(from.x + from.w / 2 - w / 2, 24, 616 - w), below + h <= 470 ? below : std::max(8, above), w, h};
 }
 
 SDL_Rect App::cc_sheet_anchor(cc::Sheet sheet) {
-    if (sheet == cc::Sheet::Wifi) return cc_wide[0];
-    if (sheet == cc::Sheet::Bluetooth) return cc_wide[1];
-    if (sheet == cc::Sheet::Beam) return cc_wide[2];
-    if (sheet == cc::Sheet::PowerMenu) return cc_item_box(cc::Power);
-    if (sheet == cc::Sheet::About) return cc_item_box(std::max(0, cc.about));
+    if (sheet == cc::Sheet::Wifi) {
+        return cc_wide[0];
+    }
+    if (sheet == cc::Sheet::Bluetooth) {
+        return cc_wide[1];
+    }
+    if (sheet == cc::Sheet::Beam) {
+        return cc_wide[2];
+    }
+    if (sheet == cc::Sheet::Nearby) {
+        return cc_item_box(cc::Tile0 + CcNearby);
+    }
+    if (sheet == cc::Sheet::PowerMenu) {
+        return cc_item_box(cc::Power);
+    }
+    if (sheet == cc::Sheet::About) {
+        return cc_item_box(std::max(0, cc.about));
+    }
     return cc_item_box(cc::Tile0 + (sheet == cc::Sheet::PowerMode ? CcPowerMode : CcSharing));
 }
 
@@ -640,8 +856,9 @@ App::CcAbout App::cc_about(int item) {
         about.icon = look.icon;
         about.airplane = look.airplane;
         about.name = look.title;
-        if (toggle && item - cc::Tile0 != CcTheme && item - cc::Tile0 != CcPowerMode && item - cc::Tile0 != CcShot)
+        if (toggle && item - cc::Tile0 != CcTheme && item - cc::Tile0 != CcPowerMode && item - cc::Tile0 != CcShot) {
             about.state = !look.enabled ? "Unavailable" : look.lit ? "On" : "Off";
+        }
     }
     switch (item) {
     case cc::Wifi:
@@ -652,26 +869,42 @@ App::CcAbout App::cc_about(int item) {
         about.state = "Not on this profile";
         about.what = "Ask a grown-up to turn it on.";
         break;
-    case cc::Tile0 + CcMute: about.what = "Silence every sound at once."; break;
-    case cc::Tile0 + CcTheme: about.what = "Switch between the light and the dark look."; break;
-    case cc::Tile0 + CcPowerMode: about.what = "Balance battery life and speed"; break;
-    case cc::Tile0 + CcAirplane: about.what = "Turn Wi-Fi and Bluetooth off together."; break;
-    case cc::Tile0 + CcSharing: about.what = "Reach the card's files from a computer on this Wi-Fi."; break;
-    case cc::Tile0 + CcUsb: about.what = "Files and SSH by cable; charging always works"; break;
-    case cc::Tile0 + CcHaptics: about.what = "A short buzz for buttons and taps."; break;
-    case cc::Tile0 + CcSounds: about.what = "Menu sounds and menu music."; break;
-    case cc::Tile0 + CcNearby: {
-        about.what = "Friends' handhelds on the same Wi-Fi see you here.";
-        const auto& here = nearby.status.here;
-        if (look_nearby_on()) {
-            std::string names;
-            for (size_t i = 0; i < here.size() && i < 4; i++) names += (i ? ", " : "") + nearby_name(here[i].key);
-            if (!names.empty()) about.data = names + (here.size() > 4 ? " …" : "");
+    case cc::Tile0 + CcMute:
+        about.what = "Silence every sound at once.";
+        break;
+    case cc::Tile0 + CcTheme:
+        about.what = "Switch between the light and the dark look.";
+        break;
+    case cc::Tile0 + CcPowerMode:
+        about.what = "Balance battery life and speed";
+        break;
+    case cc::Tile0 + CcAirplane:
+        about.what = "Turn Wi-Fi and Bluetooth off together.";
+        break;
+    case cc::Tile0 + CcSharing:
+        about.what = "Reach the card's files from a computer on this Wi-Fi.";
+        break;
+    case cc::Tile0 + CcUsb:
+        about.what = "Files and SSH by cable; charging always works";
+        break;
+    case cc::Tile0 + CcHaptics:
+        about.what = "A short buzz for buttons and taps.";
+        break;
+    case cc::Tile0 + CcSounds:
+        about.what = "Menu sounds and menu music.";
+        break;
+    case cc::Tile0 + CcNearby:
+        about.what = "See friends and befriend handhelds on the same Wi-Fi.";
+        if (!nearby_allowed()) {
+            about.state = "Not on this profile";
         }
         break;
-    }
-    case cc::Tile0 + CcShot: about.what = "Save both screens to the Album."; break;
-    case cc::Settings: about.what = "Everything else, in Settings."; break;
+    case cc::Tile0 + CcShot:
+        about.what = "Save both screens to the Album.";
+        break;
+    case cc::Settings:
+        about.what = "Everything else, in Settings.";
+        break;
     case cc::Brightness:
         about.icon = SettingsIcon::Sun;
         about.name = "Brightness";
@@ -682,7 +915,9 @@ App::CcAbout App::cc_about(int item) {
         about.icon = SettingsIcon::Volume;
         about.name = "Volume";
         about.data = hardware.volume_percent ? std::to_string(hardware.volume_percent) + "%" : std::string();
-        if (!hardware.volume_percent) about.state = "Muted";
+        if (!hardware.volume_percent) {
+            about.state = "Muted";
+        }
         about.what = "Tap the speaker to mute.";
         break;
     case cc::Music:
@@ -690,47 +925,63 @@ App::CcAbout App::cc_about(int item) {
         about.name = "Music";
         about.what = "What is playing. Tap the card to open Music.";
         break;
-    default: break;
+    default:
+        break;
     }
     return about;
 }
 
-bool App::look_nearby_on() const { return nearby_visibility() != nearby::Off; }
+bool App::look_nearby_on() const {
+    return nearby_visibility() != nearby::Off;
+}
 
-int App::cc_about_height() { return cc_about(cc.about).data.empty() ? 128 : 154; }
+int App::cc_about_height() {
+    return cc_about(cc.about).data.empty() ? 128 : 154;
+}
 
 // A small card over the shade: the control's symbol, name and state, and a line on what it is for.
 void App::cc_draw_about(SDL_Renderer* r, SDL_Rect box) {
     const auto about = cc_about(cc.about);
     const Color accent = theme.at("accent");
     fill_round(r, box.x + 16, box.y + 16, 44, 44, 22, theme.at("slot"));
-    if (about.airplane) cc_airplane_icon(r, box.x + 38, box.y + 38, 24, accent);
-    else cc_symbol(r, about.icon, box.x + 38, box.y + 38, 24, accent);
+    if (about.airplane) {
+        cc_airplane_icon(r, box.x + 38, box.y + 38, 24, accent);
+    } else {
+        cc_symbol(r, about.icon, box.x + 38, box.y + 38, 24, accent);
+    }
     const int tx = box.x + 74, room = box.w - 74 - 16;
     label(r, about.name, tx, box.y + 15, 20, "ink", room);
     std::string state = about.state.empty() ? std::string() : locale.text(about.state);
-    if (!about.data.empty() && cc.about != cc::Tile0 + CcNearby) state = about.data + (state.empty() ? "" : "  " + state);
-    if (!state.empty()) raw_label(r, state, tx, box.y + 41, 15, "muted", room);
-    int y = box.y + 72;
-    if (cc.about == cc::Tile0 + CcNearby && !about.data.empty()) {
-        raw_label(r, about.data, box.x + 16, y, 16, "accent", box.w - 32);
-        y += 26;
+    if (!about.data.empty()) {
+        state = about.data + (state.empty() ? "" : "  " + state);
     }
-    wrapped(r, about.what, box.x + 16, y, 15, box.w - 32, 2);
+    if (!state.empty()) {
+        raw_label(r, state, tx, box.y + 41, 15, "muted", room);
+    }
+    wrapped(r, about.what, box.x + 16, box.y + 72, 15, box.w - 32, 2);
 }
 
 void App::cc_sheet_choose(int row) {
     const Uint32 now = s.GetTicks();
+    if (cc.sheet == cc::Sheet::About) {
+        return; // a card to read
+    }
+    if (cc.sheet == cc::Sheet::Nearby) {
+        return nearby_sheet_choose(row);
+    }
     switch (cc.sheet) {
     case cc::Sheet::PowerMode:
-        if (row + 1 != system_preferences.power) change_system(0, row + 1 - system_preferences.power, false);
+        if (row + 1 != system_preferences.power) {
+            change_system(0, row + 1 - system_preferences.power, false);
+        }
         sound_intent(MenuCue::Confirm);
         cc_close_sheet();
         break;
     case cc::Sheet::Sharing: {
         const int current = device_status["sharing"] != "1" ? 0 : device_status["sharing_mode"] == "open" ? 1 : 2;
-        if (row != current && !cc_busy("device.sharing-"))
+        if (row != current && !cc_busy("device.sharing-")) {
             cc_queue(row == 0 ? "device.sharing-off" : row == 1 ? "device.sharing-open" : "device.sharing-on");
+        }
         sound_intent(MenuCue::Confirm);
         break; // stays up: the address and login appear in it once sharing is on
     }
@@ -748,19 +999,32 @@ void App::cc_sheet_choose(int row) {
         }
         break;
     case cc::Sheet::Wifi:
-        if (row == 0) cc_toggle_wifi();
-        else if (row == 1) {
-            if (cc_wifi_on()) cc_queue("device.scan");
-        } else cc_wifi_choose(row - 2);
+        if (row == 0) {
+            cc_toggle_wifi();
+        } else if (row == 1) {
+            if (cc_wifi_on()) {
+                cc_queue("device.scan");
+            }
+        } else {
+            cc_wifi_choose(row - 2);
+        }
         break;
     case cc::Sheet::Bluetooth:
-        if (row == 0) cc_toggle_bt();
-        else if (row == 1) {
-            if (cc_bt_on()) cc_queue("device.bt-scan");
-        } else cc_bt_choose(row - 2);
+        if (row == 0) {
+            cc_toggle_bt();
+        } else if (row == 1) {
+            if (cc_bt_on()) {
+                cc_queue("device.bt-scan");
+            }
+        } else {
+            cc_bt_choose(row - 2);
+        }
         break;
-    case cc::Sheet::Beam: beam_choose(row); break;
-    default: break;
+    case cc::Sheet::Beam:
+        beam_choose(row);
+        break;
+    default:
+        break;
     }
     dirty = true;
 }
@@ -768,16 +1032,26 @@ void App::cc_sheet_choose(int row) {
 void App::cc_wifi_choose(int i) {
     const auto prefix = "network_" + std::to_string(i) + "_";
     const std::string id = device_status[prefix + "id"];
-    if (id.empty()) return;
-    if (device_status[prefix + "connected"] == "1") return notify("Already connected.");
-    if (cc_busy("device.connect")) return notify("One moment.");
+    if (id.empty()) {
+        return;
+    }
+    if (device_status[prefix + "connected"] == "1") {
+        return notify("Already connected.");
+    }
+    if (cc_busy("device.connect")) {
+        return notify("One moment.");
+    }
     const std::string security = device_status[prefix + "security"];
-    if (security.find("802.1X") != std::string::npos) return notify("This network requires an enterprise profile.");
+    if (security.find("802.1X") != std::string::npos) {
+        return notify("This network requires an enterprise profile.");
+    }
     network_id = id;
     std::ostringstream payload;
-    if (device_status[prefix + "saved"] == "1") payload << "{\"network\":" << std::quoted(id) << ",\"use_saved\":true}";
-    else if (security.empty()) payload << "{\"network\":" << std::quoted(id) << ",\"password\":\"\"}";
-    else {
+    if (device_status[prefix + "saved"] == "1") {
+        payload << "{\"network\":" << std::quoted(id) << ",\"use_saved\":true}";
+    } else if (security.empty()) {
+        payload << "{\"network\":" << std::quoted(id) << ",\"password\":\"\"}";
+    } else {
         // A new secured network: its password on the launcher's keyboard, then back to this list.
         cc.edit_page = int(settings.page);
         cc.edit_focus = settings.focus;
@@ -792,7 +1066,9 @@ void App::cc_wifi_choose(int i) {
 
 // After the password: the page the shade was over, the shade down again and the Wi-Fi list in it.
 bool App::cc_after_password() {
-    if (cc.edit_page < 0) return false;
+    if (cc.edit_page < 0) {
+        return false;
+    }
     settings.page = Page(cc.edit_page);
     settings.focus = cc.edit_focus;
     cc.edit_page = -1;
@@ -807,9 +1083,15 @@ bool App::cc_after_password() {
 void App::cc_bt_choose(int i) {
     const auto prefix = "bt_" + std::to_string(i) + "_";
     const std::string address = device_status[prefix + "address"];
-    if (address.empty()) return;
-    if (device_status[prefix + "connected"] == "1") return notify("Already connected.");
-    if (cc_busy("device.bt-pair") || cc_busy("device.bt-forget")) return notify("One moment.");
+    if (address.empty()) {
+        return;
+    }
+    if (device_status[prefix + "connected"] == "1") {
+        return notify("Already connected.");
+    }
+    if (cc_busy("device.bt-pair") || cc_busy("device.bt-forget")) {
+        return notify("One moment.");
+    }
     bluetooth_address = address;
     std::ostringstream payload;
     payload << "{\"address\":" << std::quoted(address) << "}";
@@ -820,35 +1102,63 @@ void App::cc_bt_choose(int i) {
 // Keeps a list sheet's focused row in view.
 void App::cc_sheet_follow() {
     if (!cc_list_sheet(cc.sheet) || cc.sheet_focus < 2) {
-        if (cc.sheet_focus < 2) cc.sheet_scroll = 0;
+        if (cc.sheet_focus < 2) {
+            cc.sheet_scroll = 0;
+        }
         return;
     }
     const int view = cc_list_box.h - cc_list_head - 8, top = (cc.sheet_focus - 2) * cc_row_h;
-    if (top < cc.sheet_scroll) cc.sheet_scroll = top;
-    if (top + cc_row_h > cc.sheet_scroll + view) cc.sheet_scroll = top + cc_row_h - view;
+    if (top < cc.sheet_scroll) {
+        cc.sheet_scroll = top;
+    }
+    if (top + cc_row_h > cc.sheet_scroll + view) {
+        cc.sheet_scroll = top + cc_row_h - view;
+    }
     cc.sheet_scroll = std::clamp(cc.sheet_scroll, 0, std::max(0, cc_list_count() * cc_row_h - view));
 }
 
 void App::cc_sheet_key(int code) {
-    if (cc.sheet == cc::Sheet::Beam) return beam_key(code);
-    if (cc.sheet == cc::Sheet::About) { // a card to read: any of A, B and X put it away
-        if (code == 2 || code == 3 || code == 4 || code == 7 || code == 11) cc_close_sheet();
+    if (cc.sheet == cc::Sheet::Beam) {
+        return beam_key(code);
+    }
+    if (cc.sheet == cc::Sheet::Nearby) {
+        return nearby_sheet_key(code);
+    }
+    if (cc.sheet == cc::Sheet::About) { // a card to read: A, B and X put it away
+        if (code == 2 || code == 3 || code == 4 || code == 7 || code == 11) {
+            cc_close_sheet();
+        }
+        dirty = true;
         return;
     }
-    if (code == 3 || code == 7) return cc_close_sheet();
+    if (code == 3 || code == 7) {
+        return cc_close_sheet();
+    }
     const bool list = cc_list_sheet(cc.sheet);
     const int count = list ? 2 + cc_list_count() : int(cc_sheet_rows(cc.sheet).size());
-    if (code == 11 && list) return cc_sheet_choose(1);
-    if (code == 2 || code == 4) return cc_sheet_choose(cc.sheet_focus);
+    if (code == 11 && list) {
+        return cc_sheet_choose(1);
+    }
+    if (code == 2 || code == 4) {
+        return cc_sheet_choose(cc.sheet_focus);
+    }
     int f = cc.sheet_focus;
     if (list) {
         // The switch and the refresh button share the header row.
-        if (code == 0 || code == 13) f = f == 1 ? 0 : f;
-        else if (code == 1 || code == 14) f = f == 0 ? 1 : f;
-        else if (code == 8) f = f <= 1 ? f : f == 2 ? 0 : f - 1;
-        else if (code == 9) f = f <= 1 ? (count > 2 ? 2 : f) : std::min(count - 1, f + 1);
-    } else if (code == 8) f = std::max(0, f - 1);
-    else if (code == 9) f = std::min(count - 1, f + 1);
+        if (code == 0 || code == 13) {
+            f = f == 1 ? 0 : f;
+        } else if (code == 1 || code == 14) {
+            f = f == 0 ? 1 : f;
+        } else if (code == 8) {
+            f = f <= 1 ? f : f == 2 ? 0 : f - 1;
+        } else if (code == 9) {
+            f = f <= 1 ? (count > 2 ? 2 : f) : std::min(count - 1, f + 1);
+        }
+    } else if (code == 8) {
+        f = std::max(0, f - 1);
+    } else if (code == 9) {
+        f = std::min(count - 1, f + 1);
+    }
     if (f != cc.sheet_focus) {
         cc.sheet_focus = f;
         cc_sheet_follow();
@@ -861,10 +1171,14 @@ void App::cc_sheet_key(int code) {
 
 // The keys while the shade is down. True when the shade took the key.
 bool App::cc_key(int code) {
-    if (!cc.shade.visible()) return false;
+    if (!cc.shade.visible()) {
+        return false;
+    }
     cc.keys = true;
     dirty = true;
-    if (cc.shade.target == 0) return true; // leaving: nothing under it takes the key either
+    if (cc.shade.target == 0) {
+        return true; // leaving: nothing under it takes the key either
+    }
     if (cc.sheet != cc::Sheet::None) {
         cc_sheet_key(code);
         return true;
@@ -872,11 +1186,15 @@ bool App::cc_key(int code) {
     const int item = cc.focus.item;
     switch (code) {
     case 3:
-    case 7: cc_close(); break;
+    case 7:
+        cc_close();
+        break;
     case 8:
     case 9:
         if (cc.focus.move(0, code == 8 ? -1 : 1)) {
-            if (cc.focus.item == cc::Music) cc.music_part = cc_music_loaded() ? 2 : 0;
+            if (cc.focus.item == cc::Music) {
+                cc.music_part = cc_music_loaded() ? 2 : 0;
+            }
             sound_intent(MenuCue::Navigate);
         }
         break;
@@ -893,15 +1211,24 @@ bool App::cc_key(int code) {
             sound_intent(MenuCue::Adjust);
         } else if (item == cc::Music && cc_music_loaded()) {
             const int part = std::clamp(cc.music_part + dir, 0, 3);
-            if (part != cc.music_part) sound_intent(MenuCue::Navigate);
+            if (part != cc.music_part) {
+                sound_intent(MenuCue::Navigate);
+            }
             cc.music_part = part;
-        } else if (cc.focus.move(dir, 0)) sound_intent(MenuCue::Navigate);
+        } else if (cc.focus.move(dir, 0)) {
+            sound_intent(MenuCue::Navigate);
+        }
         break;
     }
     case 2:
-    case 4: cc_activate(item, item == cc::Music ? (cc_music_loaded() ? cc.music_part : 0) : 0); break;
-    case 11: cc_details(item); break; // X: what it is, as a long press shows it
-    default: break;
+    case 4:
+        cc_activate(item, item == cc::Music ? (cc_music_loaded() ? cc.music_part : 0) : 0);
+        break;
+    case 11:
+        cc_details(item);
+        break; // X: what it is, as a long press shows it
+    default:
+        break;
     }
     return true;
 }
@@ -914,11 +1241,16 @@ bool App::cc_input(const SDL_Event& e, bool menu_key) {
         // A keyboard's stand-in for Select (S stays Settings in the desktop preview).
         cc.keys = true;
         cc_gesture_at = s.GetTicks();
-        if (cc.shade.visible() && cc.shade.target > 0) cc_close();
-        else cc_open();
+        if (cc.shade.visible() && cc.shade.target > 0) {
+            cc_close();
+        } else {
+            cc_open();
+        }
         return true;
     }
-    if (!cc.shade.visible()) return false;
+    if (!cc.shade.visible()) {
+        return false;
+    }
     if (menu_key) {
         cc_close();
         return true;
@@ -936,17 +1268,25 @@ bool App::cc_input(const SDL_Event& e, bool menu_key) {
         case SDLK_x:
         case SDLK_s:
         case SDLK_VOLUMEUP:
-        case SDLK_VOLUMEDOWN: return false; // the usual way, into action()
-        case SDLK_LEFTBRACKET: action(13); return true;
-        case SDLK_RIGHTBRACKET: action(14); return true;
-        default: return true;
+        case SDLK_VOLUMEDOWN:
+            return false; // the usual way, into action()
+        case SDLK_LEFTBRACKET:
+            action(13);
+            return true;
+        case SDLK_RIGHTBRACKET:
+            action(14);
+            return true;
+        default:
+            return true;
         }
     }
     if (e.type == SDL_JOYBUTTONDOWN && (e.jbutton.button == 4 || e.jbutton.button == 5)) {
         action(e.jbutton.button == 4 ? 13 : 14);
         return true;
     }
-    if (e.type == SDL_MOUSEWHEEL) return true;
+    if (e.type == SDL_MOUSEWHEEL) {
+        return true;
+    }
     return false;
 }
 
@@ -957,7 +1297,9 @@ bool App::cc_select() {
         cc_close();
         return true;
     }
-    if (!cc_available()) return false;
+    if (!cc_available()) {
+        return false;
+    }
     cc.keys = true;
     cc_gesture_at = s.GetTicks();
     cc_open();
@@ -969,16 +1311,22 @@ bool App::cc_select() {
 // Every lower-screen touch passes here first (pointer_begin/move/end: kind 0, 1, 2). True when it is the shade's.
 bool App::cc_pointer(int kind, int x, int y) {
     using Touch = cc::Ui::Touch;
-    if (cc.passing) return false;
+    if (cc.passing) {
+        return false;
+    }
     const Uint32 now = s.GetTicks();
     if (kind == 3) {
         // The touch was taken away (the panel's driver cancelled it): a pull settles where it is nearest, a slider
         // lets go, and nothing is pressed.
-        if (cc.touch == Touch::None) return false;
+        if (cc.touch == Touch::None) {
+            return false;
+        }
         if (cc.touch == Touch::Pull) {
             const bool open = cc.shade.shown >= .5;
             cc.shade.release(open, 0, 480);
-            if (!preferences.animations) cc.shade.snap(open);
+            if (!preferences.animations) {
+                cc.shade.snap(open);
+            }
             cc.ticked = now;
         }
         brightness_drag = volume_drag = false;
@@ -995,7 +1343,9 @@ bool App::cc_pointer(int kind, int x, int y) {
         cc.down_y = y;
         if (!cc.shade.visible()) {
             // The top strip of the lower screen: the start of a pull, or a tap that goes to the page after all.
-            if (y >= 14 || !cc_available()) return false;
+            if (y >= 14 || !cc_available()) {
+                return false;
+            }
             cc.touch = Touch::Candidate;
             cc.from_top = false;
             cc_gesture_at = now;
@@ -1038,8 +1388,12 @@ bool App::cc_pointer(int kind, int x, int y) {
         cc.touch = Touch::Press;
         return true;
     }
-    if (cc.touch == Touch::None) return false;
-    if (kind == 1) cc.finger.add(now, y);
+    if (cc.touch == Touch::None) {
+        return false;
+    }
+    if (kind == 1) {
+        cc.finger.add(now, y);
+    }
     const int dx = x - cc.down_x, dy = y - cc.down_y;
     switch (cc.touch) {
     case Touch::Candidate:
@@ -1076,10 +1430,16 @@ bool App::cc_pointer(int kind, int x, int y) {
         const double speed = cc.finger.estimate(now);
         const bool open = cc.was_down ? !cc::Shade::closes(fraction, speed) : cc::Shade::opens(fraction, speed);
         cc.shade.release(open, speed, 480);
-        if (!preferences.animations) cc.shade.snap(open);
-        if (open && !cc.was_down) sound_intent(MenuCue::Open);
+        if (!preferences.animations) {
+            cc.shade.snap(open);
+        }
+        if (open && !cc.was_down) {
+            sound_intent(MenuCue::Open);
+        }
         if (!open) {
-            if (cc.was_down) sound_intent(MenuCue::Back);
+            if (cc.was_down) {
+                sound_intent(MenuCue::Back);
+            }
             cc.sheet = cc::Sheet::None;
         }
         cc.ticked = now;
@@ -1088,10 +1448,13 @@ bool App::cc_pointer(int kind, int x, int y) {
         return true;
     }
     case Touch::Slider:
-        if (kind == 1) cc_slide(cc.slider, x);
-        else {
+        if (kind == 1) {
+            cc_slide(cc.slider, x);
+        } else {
             brightness_drag = volume_drag = false;
-            if (cc.slider == cc::Brightness) brightness_changed = now; // saved a moment after the lift
+            if (cc.slider == cc::Brightness) {
+                brightness_changed = now; // saved a moment after the lift
+            }
             cc.touch = Touch::None;
             cc.slider = -1;
         }
@@ -1102,45 +1465,63 @@ bool App::cc_pointer(int kind, int x, int y) {
             // A list sheet scrolls under the finger; anywhere else a push up takes the shade back up with it.
             if (cc.sheet != cc::Sheet::None) {
                 if (cc_list_sheet(cc.sheet) && std::abs(dy) > 10 &&
-                    cc.down_y - cc_top() >= cc_list_box.y + cc_list_head)
+                    cc.down_y - cc_top() >= cc_list_box.y + cc_list_head) {
                     cc.touch = Touch::Scroll;
+                }
             } else if (dy < -12 && -dy > std::abs(dx)) {
                 cc.touch = Touch::Pull;
                 cc.was_down = true;
                 cc.shade.hold(1 + dy / 480.0);
             }
-            if (std::abs(dx) > 16 || std::abs(dy) > 16) cc.pressed_at = 0; // a drag is not a long press
-            if (cc.touch == Touch::Scroll) cc_scroll_to(cc.scroll_from - dy);
+            if (std::abs(dx) > 16 || std::abs(dy) > 16) {
+                cc.pressed_at = 0; // a drag is not a long press
+            }
+            if (cc.touch == Touch::Scroll) {
+                cc_scroll_to(cc.scroll_from - dy);
+            }
             dirty = true;
             return true;
         }
         cc.touch = Touch::None;
-        if (std::abs(dx) > 16 || std::abs(dy) > 16) return true; // a drag that went nowhere
+        if (std::abs(dx) > 16 || std::abs(dy) > 16) {
+            return true; // a drag that went nowhere
+        }
         if (cc.sheet != cc::Sheet::None) {
-            if (cc.press >= 0 && cc_sheet_hit(x, y - cc_top()) == cc.press) cc_sheet_choose(cc.press);
+            if (cc.press >= 0 && cc_sheet_hit(x, y - cc_top()) == cc.press) {
+                cc_sheet_choose(cc.press);
+            }
         } else if (cc.press >= 0) {
             int part = 0;
-            if (cc_hit(x, y - cc_top(), part) == cc.press)
+            if (cc_hit(x, y - cc_top(), part) == cc.press) {
                 cc_activate(cc.press, cc.press == cc::Music ? part : cc.part);
+            }
         }
         dirty = true;
         return true;
     case Touch::Scroll:
-        if (kind == 1) cc_scroll_to(cc.scroll_from - dy);
-        else cc.touch = Touch::None;
+        if (kind == 1) {
+            cc_scroll_to(cc.scroll_from - dy);
+        } else {
+            cc.touch = Touch::None;
+        }
         dirty = true;
         return true;
     case Touch::Outside:
         if (kind == 2) {
             cc.touch = Touch::None;
             if (std::abs(dx) < 16 && std::abs(dy) < 16) {
-                if (cc.sheet != cc::Sheet::None) cc_close_sheet();
-                else cc_close();
+                if (cc.sheet != cc::Sheet::None) {
+                    cc_close_sheet();
+                } else {
+                    cc_close();
+                }
             }
         }
         return true;
     default:
-        if (kind == 2) cc.touch = Touch::None;
+        if (kind == 2) {
+            cc.touch = Touch::None;
+        }
         return true;
     }
 }
@@ -1151,14 +1532,18 @@ void App::cc_scroll_to(int scroll) {
 }
 
 void App::cc_open_prepare() {
-    if (cc.shade.visible()) return;
+    if (cc.shade.visible()) {
+        return;
+    }
     cc.sheet = cc.closing = cc::Sheet::None;
     cc.arm = {};
     cc.music_part = 2;
     cc.focus.to(cc::Wifi);
     cc.keys = false;
     hold.clear();
-    if (worker <= 0) start_worker("device.info");
+    if (worker <= 0) {
+        start_worker("device.info");
+    }
     cc.ticked = s.GetTicks();
 }
 
@@ -1177,12 +1562,23 @@ void App::cc_slide(int item, int x) {
 // A sheet's row under (x, y) in shade coordinates: for the lists 0 the switch, 1 refresh, 2 on the networks or
 // devices; -1 for none.
 int App::cc_sheet_hit(int x, int y) {
-    if (cc.sheet == cc::Sheet::Beam) return beam_hit(x, y);
-    if (cc.sheet == cc::Sheet::About) return -1;
+    if (cc.sheet == cc::Sheet::Beam) {
+        return beam_hit(x, y);
+    }
+    if (cc.sheet == cc::Sheet::Nearby) {
+        return nearby_sheet_hit(x, y);
+    }
+    if (cc.sheet == cc::Sheet::About) {
+        return -1; // a card to read
+    }
     const SDL_Rect box = cc_sheet_box(cc.sheet);
-    if (!point_in(box, x, y)) return -1;
+    if (!point_in(box, x, y)) {
+        return -1;
+    }
     if (cc_list_sheet(cc.sheet)) {
-        if (y < box.y + cc_list_head) return x >= box.x + box.w - 64 ? 1 : x >= box.x + box.w - 200 ? 0 : -1;
+        if (y < box.y + cc_list_head) {
+            return x >= box.x + box.w - 64 ? 1 : x >= box.x + box.w - 200 ? 0 : -1;
+        }
         const int row = (y - box.y - cc_list_head + cc.sheet_scroll) / cc_row_h;
         return row >= 0 && row < cc_list_count() ? 2 + row : -1;
     }
@@ -1191,7 +1587,7 @@ int App::cc_sheet_hit(int x, int y) {
     return row >= 0 && row < int(rows.size()) && rows[size_t(row)].second ? row : -1;
 }
 
-// The upper screen's touches (from zoom_top_touch, before the pinch and the snake). A pull down from its status bar
+// The upper screen's touches (from zoom_top_touch, before the pinch and Snake's secret). A pull down from its status bar
 // brings the shade down too; while it is down a tap up there puts it away. True when the touch is the shade's.
 bool App::cc_top_touch(int kind, int x, int y, Uint32 now) {
     using Touch = cc::Ui::Touch;
@@ -1203,7 +1599,9 @@ bool App::cc_top_touch(int kind, int x, int y, Uint32 now) {
             cc.down_y = y;
         } else if (kind == 2 && cc.from_top && cc.touch == Touch::Swallow) {
             cc.touch = Touch::None;
-            if (std::abs(x - cc.down_x) < 20 && std::abs(y - cc.down_y) < 20 && cc.shade.target > 0) cc_close();
+            if (std::abs(x - cc.down_x) < 20 && std::abs(y - cc.down_y) < 20 && cc.shade.target > 0) {
+                cc_close();
+            }
         }
         return true;
     }
@@ -1219,7 +1617,9 @@ bool App::cc_top_touch(int kind, int x, int y, Uint32 now) {
         }
         return false; // the pinch and the snake's secret see the press too, until it is a pull
     }
-    if (!cc.from_top) return false;
+    if (!cc.from_top) {
+        return false;
+    }
     if (cc.touch == Touch::Candidate) {
         if (kind == 1 && y - cc.down_y > 12 && y - cc.down_y > std::abs(x - cc.down_x)) {
             cc.touch = Touch::Pull;
@@ -1231,10 +1631,14 @@ bool App::cc_top_touch(int kind, int x, int y, Uint32 now) {
             dirty = true;
             return true;
         }
-        if (kind >= 2) cc.touch = Touch::None;
+        if (kind >= 2) {
+            cc.touch = Touch::None;
+        }
         return false;
     }
-    if (cc.touch != Touch::Pull) return false;
+    if (cc.touch != Touch::Pull) {
+        return false;
+    }
     // The upper screen is a shorter run: 300 px brings it all the way down.
     const double fraction = (y - cc.down_y) / 300.0;
     if (kind == 1) {
@@ -1244,8 +1648,12 @@ bool App::cc_top_touch(int kind, int x, int y, Uint32 now) {
         const double speed = cc.finger.estimate(now) * 480 / 300;
         const bool open = kind == 2 && cc::Shade::opens(fraction, speed);
         cc.shade.release(open, speed, 480);
-        if (!preferences.animations) cc.shade.snap(open);
-        if (open) sound_intent(MenuCue::Open);
+        if (!preferences.animations) {
+            cc.shade.snap(open);
+        }
+        if (open) {
+            sound_intent(MenuCue::Open);
+        }
         cc.touch = Touch::None;
         cc.from_top = false;
         cc.ticked = now;
@@ -1280,8 +1688,12 @@ void App::cc_airplane_icon(SDL_Renderer* r, int cx, int cy, int size, Color ink)
 // Seen from above, nose to the right: a body, two swept wings and a small tail.
 void App::cc_plane(SDL_Renderer* r, int cx, int cy, int size, Color ink) {
     const double k = size / 24.0;
-    const auto X = [&](double v) { return cx + int(std::lround((v - 12) * k)); };
-    const auto Y = [&](double v) { return cy + int(std::lround((v - 12) * k)); };
+    const auto X = [&](double v) {
+        return cx + int(std::lround((v - 12) * k));
+    };
+    const auto Y = [&](double v) {
+        return cy + int(std::lround((v - 12) * k));
+    };
     // Plain fills only: this also paints into cc_painted's texture, where the panel-aware shapes would scale twice.
     s.SetRenderDrawColor(r, ink.r, ink.g, ink.b, 255);
     const SDL_Rect body{X(2.5), Y(10.6), std::max(3, int(std::lround(19.5 * k))),
@@ -1309,7 +1721,9 @@ void App::cc_plane(SDL_Renderer* r, int cx, int cy, int size, Color ink) {
 // A symbol in one colour, in either icon style: the rich style's pictures are full colour and cannot light up with
 // their tile.
 void App::cc_symbol(SDL_Renderer* r, SettingsIcon icon, int cx, int cy, int size, Color ink) {
-    if (!preferences.rich_icons && draw_pixel_icon(s, r, icon, cx, cy, size, ink)) return;
+    if (!preferences.rich_icons && draw_pixel_icon(s, r, icon, cx, cy, size, ink)) {
+        return;
+    }
     draw_settings_icon(s, r, icon, cx, cy, size, ink); // rastered at the panel's pixels already
 }
 
@@ -1338,7 +1752,9 @@ void App::cc_painted(SDL_Renderer* r, int id, int cx, int cy, int size, Color in
                 paint(soft, px / 2, px / 2, px, Color{255, 255, 255});
                 s.DestroyRenderer(soft);
                 texture = s.CreateTextureFromSurface(r, surface);
-                if (texture) s.SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
+                if (texture) {
+                    s.SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
+                }
             }
             s.FreeSurface(surface);
         }
@@ -1359,8 +1775,12 @@ void App::cc_painted(SDL_Renderer* r, int id, int cx, int cy, int size, Color in
 void App::cc_cover(SDL_Renderer* r, const std::string& key, SDL_Rect box, int source) {
     if (!key.empty()) {
         const fs::path file = music.folder / "art" / (key + "-" + std::to_string(source) + ".bmp");
-        if (!media.ready(r, file)) media.request(r, file);
-        if (media.draw(r, file, box, false, 255, true, control_radius)) return;
+        if (!media.ready(r, file)) {
+            media.request(r, file);
+        }
+        if (media.draw(r, file, box, false, 255, true, control_radius)) {
+            return;
+        }
     }
     fill_round(r, box.x, box.y, box.w, box.h, control_radius, theme.at("slot"));
     music_glyph(r, MusicGlyph::Note, box.x + box.w / 2, box.y + box.h / 2, preferences.rich_icons ? box.w / 2 : 24,
@@ -1389,17 +1809,20 @@ void App::cc_body(SDL_Renderer* r, SDL_Rect b, int radius, Color body, bool pres
     b.y += sink;
     fill_round(r, b.x, b.y, b.w, b.h, radius, blend(body, black, lum > 200 ? 14 : 24));
     fill_round(r, b.x + 1, b.y + 1, b.w - 2, b.h - 2, std::max(0, radius - 1), pressed ? blend(body, black, 6) : body);
-    if (b.h > 12) // glass along the top edge, as the toasts and the DSi's cards have
+    if (b.h > 12) { // glass along the top edge, as the toasts and the DSi's cards have
         alpha_round(r, b.x + radius / 2 + 2, b.y + 1, b.w - radius - 4, 1, 0, white,
                     pressed     ? 20
                     : lum > 200 ? 160
                                 : 70);
+    }
 }
 
 double App::cc_lit(int slot, bool lit) {
     const Uint32 now = s.GetTicks();
     auto& motion = cc.lit[size_t(std::clamp(slot, 0, int(cc.lit.size()) - 1))];
-    if (motion.set(lit, now, preferences.animations)) micro_until = std::max(micro_until, now + 170);
+    if (motion.set(lit, now, preferences.animations)) {
+        micro_until = std::max(micro_until, now + 170);
+    }
     return motion.at_time(now, preferences.animations);
 }
 
@@ -1423,52 +1846,70 @@ void App::cc_wide_tile(SDL_Renderer* r, int item, int top, bool pressed, bool fo
     fill_round(r, wx, wy, 38, 38, 19,
                lit > .5 ? blend(accent, Color{255, 255, 255}, preferences.dark ? 14 : 22) : theme.at("slot"));
     const Color symbol = enabled ? blend(accent, on_accent, amount) : muted;
-    if (wifi) cc_symbol(r, SettingsIcon::Wifi, wx + 19, wy + 19, 21, symbol);
-    else if (beam_tile) beam_glyph(r, wx + 21, wy + 19, 21, symbol);
-    else music_glyph(r, MusicGlyph::Bluetooth, wx + 19, wy + 19, 21, symbol);
+    if (wifi) {
+        cc_symbol(r, SettingsIcon::Wifi, wx + 19, wy + 19, 21, symbol);
+    } else if (beam_tile) {
+        beam_glyph(r, wx + 21, wy + 19, 21, symbol);
+    } else {
+        music_glyph(r, MusicGlyph::Bluetooth, wx + 19, wy + 19, 21, symbol);
+    }
     // Its name and what it is doing.
     std::string state;
     bool data = false;
     if (beam_tile) {
         state = beam_tile_state();
         data = true; // already in the player's language, or a name
-    } else if (!supported) state = "Unavailable";
-    else if (cc_wireless_locked()) state = "Not on this profile";
-    else if (busy) state = "Working…";
-    else if (wifi) {
-        if (!on) state = "Off";
-        else if (device_status["wifi_connected"] == "1" && !device_status["connection"].empty()) {
+    } else if (!supported) {
+        state = "Unavailable";
+    } else if (cc_wireless_locked()) {
+        state = "Not on this profile";
+    } else if (busy) {
+        state = "Working…";
+    } else if (wifi) {
+        if (!on) {
+            state = "Off";
+        } else if (device_status["wifi_connected"] == "1" && !device_status["connection"].empty()) {
             state = device_status["connection"];
             data = true;
-        } else state = !device_status["wifi_joining"].empty() ? "Connecting…" : "Not connected";
+        } else {
+            state = !device_status["wifi_joining"].empty() ? "Connecting…" : "Not connected";
+        }
     } else {
         state = on ? "On" : "Off";
         const int count = std::atoi(device_status["bt_count"].c_str());
-        for (int i = 0; on && i < count; i++)
+        for (int i = 0; on && i < count; i++) {
             if (device_status["bt_" + std::to_string(i) + "_connected"] == "1") {
                 state = device_status["bt_" + std::to_string(i) + "_name"];
                 data = true;
                 break;
             }
+        }
     }
     // What it is connected to, or on / off: its name is the symbol (and comes with a long press).
     const Color state_ink = enabled ? blend(ink, on_accent, amount) : muted;
     const int tx = b.x + 58, room = b.w - 58 - 12, size = 17;
     const int ty = centred_label_y(data ? state : locale.text(state), size, b.y + b.h / 2);
-    if (data) raw_label_colour(r, state, tx, ty, size, state_ink, room);
-    else label_colour(r, state, tx, ty, size, state_ink, room);
+    if (data) {
+        raw_label_colour(r, state, tx, ty, size, state_ink, room);
+    } else {
+        label_colour(r, state, tx, ty, size, state_ink, room);
+    }
     // Something waiting for an answer, or on its way: a small accent dot on the tile's corner.
     if (beam_tile && (beam.status.job == "asked" || beam.status.job == "moving")) {
         const Uint32 now = s.GetTicks();
         const double pulse = preferences.animations ? std::sin(now * .006) * .5 + .5 : 1;
         fill_round(r, b.x + b.w - 14, b.y + 6, 9, 9, 4, blend(accent, on_accent, int(pulse * 60)));
-        if (preferences.animations) micro_until = std::max(micro_until, now + 40);
+        if (preferences.animations) {
+            micro_until = std::max(micro_until, now + 40);
+        }
     }
 }
 
 // What a symbol in the grid shows: a toggle's look, or Settings and Power, which open something.
 App::CcTileLook App::cc_item_look(int item) {
-    if (item >= cc::Tile0 && item <= cc::TileLast) return cc_tile_look(item - cc::Tile0);
+    if (item >= cc::Tile0 && item <= cc::TileLast) {
+        return cc_tile_look(item - cc::Tile0);
+    }
     CcTileLook look;
     look.icon = item == cc::Settings ? SettingsIcon::System : SettingsIcon::Shutdown;
     look.title = item == cc::Settings ? "Settings" : "Power";
@@ -1493,8 +1934,11 @@ void App::cc_grid_tile(SDL_Renderer* r, int item, int top, bool pressed, bool fo
         symbol = blend(symbol, blend(theme.at("panel"), accent, amount), int(pulse * 55));
         micro_until = std::max(micro_until, s.GetTicks() + 40);
     }
-    if (look.airplane) cc_airplane_icon(r, cx, cy, size, symbol);
-    else cc_symbol(r, look.icon, cx, cy, size, symbol);
+    if (look.airplane) {
+        cc_airplane_icon(r, cx, cy, size, symbol);
+    } else {
+        cc_symbol(r, look.icon, cx, cy, size, symbol);
+    }
 }
 
 void App::cc_slider(SDL_Renderer* r, int item, int top, bool focused) {
@@ -1514,13 +1958,16 @@ void App::cc_slider(SDL_Renderer* r, int item, int top, bool focused) {
     const bool held = cc.touch == cc::Ui::Touch::Slider && cc.slider == item;
     cc_body(r, {b.x + 2, b.y + 2, fill, inner}, inner / 2, accent, held);
     // A grip at the end of the lit part.
-    if (fill > inner + 8)
+    if (fill > inner + 8) {
         fill_round(r, b.x + 2 + fill - 14, b.y + 14, 4, b.h - 28, 2, blend(accent, Color{255, 255, 255}, 45));
+    }
     const bool muted = !bright && value == 0;
-    if (bright) cc_symbol(r, SettingsIcon::Sun, b.x + 2 + inner / 2, b.y + b.h / 2, 22, theme.at("on_accent"));
-    else
+    if (bright) {
+        cc_symbol(r, SettingsIcon::Sun, b.x + 2 + inner / 2, b.y + b.h / 2, 22, theme.at("on_accent"));
+    } else {
         music_glyph(r, MusicGlyph::Speaker, b.x + 2 + inner / 2, b.y + b.h / 2, preferences.rich_icons ? 22 : 24,
                     theme.at("on_accent"), muted ? 120 : 255);
+    }
     if (muted) {
         // A stroke through the speaker.
         for (int i = -8; i <= 8; i++) {
@@ -1558,7 +2005,9 @@ void App::cc_music_card(SDL_Renderer* r, int top, bool pressed, int pressed_part
     cc_cover(r, art, {b.x + 8, b.y + 8, 60, 60}, 88);
     const std::string title = track >= 0 ? music.library.title(track) : MusicLibrary::stem(music.now.path);
     std::string artist = track >= 0 ? music.library.artist(track) : std::string();
-    if (artist.empty()) artist = locale.text("Unknown artist");
+    if (artist.empty()) {
+        artist = locale.text("Unknown artist");
+    }
     raw_label(r, title, b.x + 80, b.y + 12, 20, "ink", b.w - 80 - 184);
     raw_label(r, artist, b.x + 80, b.y + 40, preferences.pixel ? 16 : 15, "muted", b.w - 80 - 184);
     if (music.now.duration_ms > 0) {
@@ -1566,16 +2015,21 @@ void App::cc_music_card(SDL_Renderer* r, int top, bool pressed, int pressed_part
                   lit = int(std::lround(
                       span * std::clamp(double(music.now.position_ms) / double(music.now.duration_ms), 0.0, 1.0)));
         fill_round(r, b.x + 80, b.y + b.h - 10, span, 3, 1, theme.at("slot"));
-        if (lit > 2) fill_round(r, b.x + 80, b.y + b.h - 10, lit, 3, 1, accent);
+        if (lit > 2) {
+            fill_round(r, b.x + 80, b.y + b.h - 10, lit, 3, 1, accent);
+        }
     }
     const std::array<MusicGlyph, 3> glyphs = {MusicGlyph::Previous,
                                               music.playing() ? MusicGlyph::Pause : MusicGlyph::Play, MusicGlyph::Next};
     for (int i = 0; i < 3; i++) {
         const int cx = b.x + b.w - 144 + i * 56, cy = b.y + b.h / 2, size = i == 1 ? 48 : 42;
         const bool down = pressed && pressed_part == i + 1, ring_on = focused && cc.keys && cc.music_part == i + 1;
-        if (ring_on) round_rect(r, cx - size / 2 - 4, cy - size / 2 - 4, size + 8, size + 8, size / 2 + 4, "accent");
-        if (ring_on)
+        if (ring_on) {
+            round_rect(r, cx - size / 2 - 4, cy - size / 2 - 4, size + 8, size + 8, size / 2 + 4, "accent");
+        }
+        if (ring_on) {
             round_rect(r, cx - size / 2 - 1, cy - size / 2 - 1, size + 2, size + 2, size / 2 + 1, "background");
+        }
         raised_pill(r, cx - size / 2, cy - size / 2, size, size, size / 2, i == 1 ? accent : theme.at("panel"),
                     down ? 1 : 0);
         music_glyph(r, glyphs[size_t(i)], cx + (i == 1 && !music.playing() ? 1 : 0), cy, i == 1 ? 24 : 20,
@@ -1586,14 +2040,18 @@ void App::cc_music_card(SDL_Renderer* r, int top, bool pressed, int pressed_part
 void App::cc_draw_sheet(SDL_Renderer* r, cc::Sheet sheet, int top, double t) {
     const SDL_Rect to = cc_sheet_box(sheet), from = cc_sheet_anchor(sheet);
     const double e = cc_ease(t);
-    auto mix = [&](int a, int b) { return int(std::lround(a + (b - a) * e)); };
+    auto mix = [&](int a, int b) {
+        return int(std::lround(a + (b - a) * e));
+    };
     const SDL_Rect box{mix(from.x, to.x), mix(from.y, to.y) + top, mix(from.w, to.w), mix(from.h, to.h)};
     const bool list = cc_list_sheet(sheet);
     alpha_round(r, box.x - 2, box.y + 4, box.w + 4, box.h + 8, card_radius + 4, shadow_colour(),
                 int((preferences.dark ? 90 : 40) * e));
     round_rect(r, box.x - 1, box.y - 1, box.w + 2, box.h + 2, card_radius + 1, "line");
     round_rect(r, box.x, box.y, box.w, box.h, card_radius, "panel");
-    if (t < .55) return; // the words come once the card has grown
+    if (t < .55) {
+        return; // the words come once the card has grown
+    }
     SDL_Rect clip = box;
     s.RenderSetClipRect(r, &clip);
     const Uint32 now = s.GetTicks();
@@ -1601,6 +2059,11 @@ void App::cc_draw_sheet(SDL_Renderer* r, cc::Sheet sheet, int top, double t) {
     const bool pressing = live && cc.touch == cc::Ui::Touch::Press && pointer_down;
     if (sheet == cc::Sheet::Beam) {
         beam_draw_sheet(r, box, live);
+        s.RenderSetClipRect(r, nullptr);
+        return;
+    }
+    if (sheet == cc::Sheet::Nearby) {
+        nearby_draw_sheet(r, box, live);
         s.RenderSetClipRect(r, nullptr);
         return;
     }
@@ -1615,15 +2078,22 @@ void App::cc_draw_sheet(SDL_Renderer* r, cc::Sheet sheet, int top, double t) {
         const bool scanning = wifi ? cc_busy("device.scan") || cc_busy("device.wifi-on")
                                    : cc_busy("device.bt-scan") || cc_busy("device.bt-on");
         // The header: name, switch, refresh.
-        if (wifi) cc_symbol(r, SettingsIcon::Wifi, box.x + 30, box.y + 30, 24, theme.at("accent"));
-        else music_glyph(r, MusicGlyph::Bluetooth, box.x + 30, box.y + 30, 24, theme.at("accent"));
+        if (wifi) {
+            cc_symbol(r, SettingsIcon::Wifi, box.x + 30, box.y + 30, 24, theme.at("accent"));
+        } else {
+            music_glyph(r, MusicGlyph::Bluetooth, box.x + 30, box.y + 30, 24, theme.at("accent"));
+        }
         label(r, wifi ? "Wi-Fi" : "Bluetooth", box.x + 54, box.y + 16, 22, "ink", 220);
         const bool locked = cc_wireless_locked();
         const int sx = box.x + box.w - 64 - 56;
-        if (live && cc.keys && cc.sheet_focus == 0) round_rect(r, sx - 6, box.y + 12, 56, 40, 20, "focus");
+        if (live && cc.keys && cc.sheet_focus == 0) {
+            round_rect(r, sx - 6, box.y + 12, 56, 40, 20, "focus");
+        }
         draw_toggle(r, sx, box.y + 18, wifi ? "cc-wifi" : "cc-bt", on, !locked);
         const int rx = box.x + box.w - 34, ry = box.y + 32;
-        if (live && cc.keys && cc.sheet_focus == 1) round_rect(r, rx - 22, ry - 22, 44, 44, 22, "accent");
+        if (live && cc.keys && cc.sheet_focus == 1) {
+            round_rect(r, rx - 22, ry - 22, 44, 44, 22, "accent");
+        }
         raised_pill(r, rx - 18, ry - 18, 36, 36, 18, theme.at("panel"), pressing && cc.press == 1 ? 1 : 0);
         cc_symbol(r, SettingsIcon::Refresh, rx, ry, 18, on ? theme.at("accent") : theme.at("muted"));
         if (scanning && preferences.animations) {
@@ -1649,11 +2119,14 @@ void App::cc_draw_sheet(SDL_Renderer* r, cc::Sheet sheet, int top, double t) {
         }
         for (int i = 0; i < count; i++) {
             const int ry0 = box.y + cc_list_head + 4 + i * cc_row_h - cc.sheet_scroll;
-            if (ry0 + cc_row_h < rows_clip.y || ry0 > rows_clip.y + rows_clip.h) continue;
+            if (ry0 + cc_row_h < rows_clip.y || ry0 > rows_clip.y + rows_clip.h) {
+                continue;
+            }
             const bool focus = live && cc.keys && cc.sheet_focus == i + 2;
             const bool down = pressing && cc.press == i + 2;
-            if (focus || down)
+            if (focus || down) {
                 round_rect(r, box.x + 10, ry0, box.w - 20, cc_row_h - 6, control_radius, focus ? "focus" : "slot");
+            }
             const auto prefix = (wifi ? "network_" : "bt_") + std::to_string(i) + "_";
             const bool connected = device_status[prefix + "connected"] == "1";
             const bool joining =
@@ -1661,19 +2134,26 @@ void App::cc_draw_sheet(SDL_Renderer* r, cc::Sheet sheet, int top, double t) {
                 (wifi ? worker_action == "device.connect" && device_status[prefix + "id"] == network_id
                       : worker_action == "device.bt-pair" && device_status[prefix + "address"] == bluetooth_address);
             std::string value;
-            if (joining) value = locale.text(wifi ? "Connecting…" : "Working…");
-            else if (connected) value = locale.text("Connected");
-            else if (wifi)
+            if (joining) {
+                value = locale.text(wifi ? "Connecting…" : "Working…");
+            } else if (connected) {
+                value = locale.text("Connected");
+            } else if (wifi) {
                 value = (device_status[prefix + "saved"] == "1" ? locale.text("Saved") + " · " : std::string()) +
                         device_status[prefix + "signal"] + "%";
-            else if (device_status[prefix + "paired"] == "1") value = locale.text("Paired");
+            } else if (device_status[prefix + "paired"] == "1") {
+                value = locale.text("Paired");
+            }
             const int vw = label_width(value, 16, false);
             const int cy = ry0 + (cc_row_h - 6) / 2;
-            if (connected) check_mark(r, box.x + 30, cy, theme.at("accent"));
+            if (connected) {
+                check_mark(r, box.x + 30, cy, theme.at("accent"));
+            }
             const std::string name = device_status[prefix + (wifi ? "ssid" : "name")];
             raw_label(r, name, box.x + 50, centred_label_y(name, 18, cy), 18, "ink", box.w - 50 - vw - 60);
-            if (wifi && !device_status[prefix + "security"].empty() && !connected)
+            if (wifi && !device_status[prefix + "security"].empty() && !connected) {
                 cc_symbol(r, SettingsIcon::Key, box.x + box.w - vw - 40, cy, 14, theme.at("muted"));
+            }
             raw_label(r, value, box.x + box.w - 22 - vw, centred_label_y(value, 16, cy), 16,
                       connected ? "accent" : "muted", vw + 4);
         }
@@ -1696,11 +2176,12 @@ void App::cc_draw_sheet(SDL_Renderer* r, cc::Sheet sheet, int top, double t) {
             const int ry0 = box.y + 8 + i * cc_small_row, cy = ry0 + cc_small_row / 2;
             const bool focus = live && cc.keys && cc.sheet_focus == i, down = pressing && cc.press == i;
             const bool armed = sheet == cc::Sheet::PowerMenu && cc.arm.armed(i, now);
-            if (focus || down || armed)
+            if (focus || down || armed) {
                 round_rect(r, box.x + 8, ry0 + 2, box.w - 16, cc_small_row - 4, control_radius,
                            armed   ? "accent"
                            : focus ? "focus"
                                    : "slot");
+            }
             const Color ink = armed                    ? theme.at("on_accent")
                               : rows[size_t(i)].second ? theme.at("ink")
                                                        : theme.at("muted");
@@ -1709,7 +2190,9 @@ void App::cc_draw_sheet(SDL_Renderer* r, cc::Sheet sheet, int top, double t) {
                                           : i == 1 ? SettingsIcon::Restart
                                                    : SettingsIcon::Shutdown;
                 cc_symbol(r, icon, box.x + 30, cy, 18, armed ? theme.at("on_accent") : theme.at("accent"));
-            } else if (i == current) check_mark(r, box.x + 30, cy, theme.at("accent"));
+            } else if (i == current) {
+                check_mark(r, box.x + 30, cy, theme.at("accent"));
+            }
             const std::string words = locale.text(rows[size_t(i)].first);
             label_colour(r, rows[size_t(i)].first, box.x + 52, centred_label_y(words, 18, cy), 18, ink, box.w - 64);
             if (sharing_busy && i == cc.sheet_focus && preferences.animations) {
@@ -1724,9 +2207,9 @@ void App::cc_draw_sheet(SDL_Renderer* r, cc::Sheet sheet, int top, double t) {
             const int ty = box.y + 8 + int(rows.size()) * cc_small_row + 6;
             tint_rect(r, box.x + 16, ty - 4, box.w - 32, 1, theme.at("line"));
             raw_label(r, device_status["sharing_address"], box.x + 20, ty + 6, 16, "ink", box.w - 40);
-            if (device_status["sharing_mode"] == "open")
+            if (device_status["sharing_mode"] == "open") {
                 label(r, "No password needed: connect as Guest.", box.x + 20, ty + 32, 14, "muted", box.w - 40);
-            else {
+            } else {
                 auto login = fields(device_status["sharing_login"]);
                 raw_label(r, login["username"] + "  ·  " + login["password"], box.x + 20, ty + 32, 16, "muted",
                           box.w - 40);
@@ -1742,24 +2225,35 @@ void App::cc_rows(SDL_Renderer* r, int top, const std::array<int, 7>& lags, bool
                   int only) {
     // The rows' lowest pixel: wide tiles, the grid's two rows, the sliders, the music card.
     static constexpr std::array<int, 6> bottoms = {84, 158, 230, 290, 346, 434};
-    auto shows = [&](int row) { return top + lags[size_t(row)] + bottoms[size_t(row)] + 8 > clip_y; };
+    auto shows = [&](int row) {
+        return top + lags[size_t(row)] + bottoms[size_t(row)] + 8 > clip_y;
+    };
     // only: one item, or every item but the music card (CcAllButMusic)
-    auto wanted = [&](int item) { return only == -1 || only == item || (only == CcAllButMusic && item != cc::Music); };
-    for (int i = 0; i < 3 && shows(0); i++)
-        if (wanted(i)) cc_wide_tile(r, i, top + lags[0], pressing && cc.press == i, focus_on && cc.focus.item == i);
+    auto wanted = [&](int item) {
+        return only == -1 || only == item || (only == CcAllButMusic && item != cc::Music);
+    };
+    for (int i = 0; i < 3 && shows(0); i++) {
+        if (wanted(i)) {
+            cc_wide_tile(r, i, top + lags[0], pressing && cc.press == i, focus_on && cc.focus.item == i);
+        }
+    }
     for (int slot = 0; slot < int(cc::grid.size()); slot++) {
         const int item = cc::grid[size_t(slot)], row = 1 + slot / 6;
-        if (shows(row) && wanted(item))
+        if (shows(row) && wanted(item)) {
             cc_grid_tile(r, item, top + lags[size_t(row)], pressing && cc.press == item,
                          focus_on && cc.focus.item == item);
+        }
     }
-    if (shows(3) && wanted(cc::Brightness))
+    if (shows(3) && wanted(cc::Brightness)) {
         cc_slider(r, cc::Brightness, top + lags[3], focus_on && cc.focus.item == cc::Brightness);
-    if (shows(4) && wanted(cc::Volume))
+    }
+    if (shows(4) && wanted(cc::Volume)) {
         cc_slider(r, cc::Volume, top + lags[4], focus_on && cc.focus.item == cc::Volume);
-    if (shows(5) && wanted(cc::Music))
+    }
+    if (shows(5) && wanted(cc::Music)) {
         cc_music_card(r, top + lags[5], pressing && cc.press == cc::Music, cc.part,
                       focus_on && cc.focus.item == cc::Music);
+    }
 }
 
 // While it moves with nothing pressed or open over it, the rows are one layer drawn as it sets off and slid as strips:
@@ -1785,11 +2279,13 @@ std::string App::cc_layer_signature() {
     add(preferences.language);
     add(std::to_string(int(preferences.pixel) * 4 + int(preferences.rich_icons) * 2 + int(cc_wireless_locked())));
     for (const char* key : {"wifi_supported", "bt_supported", "wifi", "bt", "wifi_connected", "connection",
-                            "wifi_joining", "bt_count", "sharing", "usb", "usb_supported"})
+                            "wifi_joining", "bt_count", "sharing", "usb", "usb_supported"}) {
         add(device_status[key]);
-    for (int i = 0, n = std::min(16, std::atoi(device_status["bt_count"].c_str())); i < n; i++)
+    }
+    for (int i = 0, n = std::min(16, std::atoi(device_status["bt_count"].c_str())); i < n; i++) {
         add(device_status["bt_" + std::to_string(i) + "_connected"] +
             device_status["bt_" + std::to_string(i) + "_name"]);
+    }
     bool busy = cc_busy("device.wifi-") || cc_busy("device.connect") || cc_busy("device.bt-");
     add(beam_tile_state() + char('0' + beam_lit()));
     busy = busy || beam.status.job == "asked" || beam.status.job == "moving"; // its corner dot pulses
@@ -1799,12 +2295,15 @@ std::string App::cc_layer_signature() {
         busy = busy || look.busy;
     }
     const Uint32 now = s.GetTicks();
-    for (const auto& lit : cc.lit)
+    for (const auto& lit : cc.lit) {
         add(std::to_string(int(std::lround(lit.at_time(now, preferences.animations) * 100))));
+    }
     add(std::to_string(hardware.brightness) + "," + std::to_string(system_preferences.brightness) + "," +
         std::to_string(hardware.volume) + "," + std::to_string(hardware.volume_percent));
     add(cc_music_loaded() ? "music" : "");
-    if (busy) add(std::to_string(now)); // a busy tile pulses: never the same twice
+    if (busy) {
+        add(std::to_string(now)); // a busy tile pulses: never the same twice
+    }
     return k;
 }
 
@@ -1812,16 +2311,21 @@ std::string App::cc_layer_signature() {
 // without a frame anyone watches waiting for the GPU. Either the shade is away or it rests all the way down.
 bool App::cc_resting(Uint32 now) const {
     if (!preferences.animations || pointer_down || view_motion.running || page_drag.active() ||
-        now - last_activity < 500 || int32_t(now - micro_until) < 0)
+        now - last_activity < 500 || int32_t(now - micro_until) < 0) {
         return false;
-    if (!cc.shade.visible()) return cc_available();
+    }
+    if (!cc.shade.visible()) {
+        return cc_available();
+    }
     return cc_covers() && !cc.shade.moving() && cc.sheet == cc::Sheet::None && cc.closing == cc::Sheet::None &&
            cc.touch == cc::Ui::Touch::None && now - cc.sheet_closed_at >= 250;
 }
 
 // A frame is due to draw the shade's canvases ahead (the run loop asks only while nothing animates).
 bool App::cc_rest_due(Uint32 now) {
-    if (now - cc_rest_at < 500 || !cc_resting(now)) return false;
+    if (now - cc_rest_at < 500 || !cc_resting(now)) {
+        return false;
+    }
     return (!cc_layer_failed && cc_layer_mark != cc_layer_signature()) || (!cc_page_failed && !cc_page_current());
 }
 
@@ -1836,7 +2340,9 @@ void App::cc_prepare(SDL_Renderer* r) {
     if (cc_layered()) {
         if (!cc_layer_ready) {
             cc_layer_ready = !cc_layer_mark.empty() && cc_layer_mark == cc_layer_signature();
-            if (!cc_layer_ready) cc_late_draws += (cc_layer_ready = cc_layer_render(r));
+            if (!cc_layer_ready) {
+                cc_late_draws += (cc_layer_ready = cc_layer_render(r));
+            }
         }
     } else {
         cc_layer_ready = false;
@@ -1853,7 +2359,9 @@ void App::cc_prepare(SDL_Renderer* r) {
         }
     } else if (!cc_page_ready && !cc_page_failed) {
         cc_page_ready = cc_page_current();
-        if (!cc_page_ready) cc_late_draws += (cc_page_ready = cc_page_render(r));
+        if (!cc_page_ready) {
+            cc_late_draws += (cc_page_ready = cc_page_render(r));
+        }
     }
 }
 
@@ -1862,7 +2370,9 @@ void App::cc_prepare(SDL_Renderer* r) {
 bool App::cc_layer_render(SDL_Renderer* r) {
     cc_layer_mark.clear();
     const std::string mark = cc_layer_signature(); // what it draws, read before drawing it
-    if (!cc_layer) cc_layer = panel_canvas(r, true);
+    if (!cc_layer) {
+        cc_layer = panel_canvas(r, true);
+    }
     if (!cc_layer || s.SetRenderTarget(r, cc_layer) != 0) {
         s.ClearError();
         cc_layer_failed = true;
@@ -1879,7 +2389,9 @@ bool App::cc_layer_render(SDL_Renderer* r) {
     s.SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
     cc_rows(r, 0, {}, false, false, -1000, cc_music_loaded() ? CcAllButMusic : -1); // a song is drawn over it live
     s.RenderSetClipRect(r, nullptr);
-    if (s.SetRenderTarget(r, nullptr) != 0) throw std::runtime_error("Could not restore the shade's layer");
+    if (s.SetRenderTarget(r, nullptr) != 0) {
+        throw std::runtime_error("Could not restore the shade's layer");
+    }
     s.RenderSetLogicalSize(r, 640, o.preview ? 960 : 480);
     cc_layer_mark = mark;
     cc_layer_draws++;
@@ -1887,7 +2399,9 @@ bool App::cc_layer_render(SDL_Renderer* r) {
 }
 
 void App::cc_draw_bottom(SDL_Renderer* r, int y) {
-    if (!cc.shade.visible()) return;
+    if (!cc.shade.visible()) {
+        return;
+    }
     const Uint32 now = s.GetTicks();
     const double p = cc.shade.position();
     const int top = y + cc_top();
@@ -1895,11 +2409,14 @@ void App::cc_draw_bottom(SDL_Renderer* r, int y) {
     s.RenderSetClipRect(r, &panel);
     s.SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
     // The page under it dims as it comes down.
-    if (top + 480 < y + 480)
+    if (top + 480 < y + 480) {
         alpha_round(r, 0, std::max(y, top + 480 - 30), 640, y + 480 - std::max(y, top + 480 - 30), 0, shadow_colour(),
                     int((preferences.dark ? 190 : 150) * p));
+    }
     // The shade itself, its lower corners rounded, with a soft shadow under its edge.
-    if (p < .999) alpha_round(r, 0, top + 470, 640, 22, 22, shadow_colour(), int((preferences.dark ? 110 : 50) * p));
+    if (p < .999) {
+        alpha_round(r, 0, top + 470, 640, 22, 22, shadow_colour(), int((preferences.dark ? 110 : 50) * p));
+    }
     const Color background = theme.at("background"),
                 sheet = blend(background, theme.at("panel"), preferences.dark ? 30 : 45);
     fill_round(r, 0, top - 30, 640, 510, 26, sheet);
@@ -1907,7 +2424,9 @@ void App::cc_draw_bottom(SDL_Renderer* r, int y) {
     alpha_round(r, 40, top + 478, 560, 1, 0, Color{255, 255, 255}, preferences.dark ? 22 : 90);
     // The rows trail a little as it opens, so it unfolds from the top.
     std::array<int, 7> lags{};
-    for (int row = 0; row < 7; row++) lags[size_t(row)] = -int(std::lround((1 - p) * row * 4));
+    for (int row = 0; row < 7; row++) {
+        lags[size_t(row)] = -int(std::lround((1 - p) * row * 4));
+    }
     using Touch = cc::Ui::Touch;
     const bool sheet_up = cc.sheet != cc::Sheet::None;
     const bool pressing = cc.touch == Touch::Press && !sheet_up;
@@ -1928,27 +2447,37 @@ void App::cc_draw_bottom(SDL_Renderer* r, int y) {
         for (int row = 0; row < 6; row++) {
             const int from = int(std::lround(cuts[size_t(row)] * k)), to = int(std::lround(cuts[size_t(row) + 1] * k));
             const float origin = std::round((top + lags[size_t(row)]) * kd);
-            if ((origin + to * kd / k) / kd <= y) continue; // still above the panel
+            if ((origin + to * kd / k) / kd <= y) {
+                continue; // still above the panel
+            }
             const SDL_Rect source{0, from, lw, to - from};
             const SDL_FRect to_rect{0, (origin + from * kd / k) / kd, 640, (to - from) / k};
             s.RenderCopyF(r, cc_layer, &source, &to_rect);
         }
         // Over it, what the layer leaves out: the song as it plays now, the item the D-pad is on with its ring.
-        if (cc_music_loaded()) cc_rows(r, top, lags, pressing, focus_on, y, cc::Music);
+        if (cc_music_loaded()) {
+            cc_rows(r, top, lags, pressing, focus_on, y, cc::Music);
+        }
         const int focused = cc.focus.item;
-        if (focus_on && (focused != cc::Music || !cc_music_loaded()))
+        if (focus_on && (focused != cc::Music || !cc_music_loaded())) {
             cc_rows(r, top, lags, pressing, focus_on, y, focused);
-    } else cc_rows(r, top, lags, pressing, focus_on, y);
+        }
+    } else {
+        cc_rows(r, top, lags, pressing, focus_on, y);
+    }
     // The handle: what to take hold of to push it back up.
     fill_round(r, 296, top + lags[6] + 455, 48, 6, 3, theme.at("line"));
     // A sheet over it, growing out of what opened it; the shade under it dims.
     const cc::Sheet shown = cc.sheet != cc::Sheet::None ? cc.sheet : cc.closing;
     if (shown != cc::Sheet::None) {
         double t = 1;
-        if (cc.sheet != cc::Sheet::None) t = preferences.animations ? std::min(1.0, (now - cc.sheet_at) / 200.0) : 1;
-        else {
+        if (cc.sheet != cc::Sheet::None) {
+            t = preferences.animations ? std::min(1.0, (now - cc.sheet_at) / 200.0) : 1;
+        } else {
             t = preferences.animations ? 1 - std::min(1.0, (now - cc.sheet_closed_at) / 160.0) : 0;
-            if (t <= 0) cc.closing = cc::Sheet::None;
+            if (t <= 0) {
+                cc.closing = cc::Sheet::None;
+            }
         }
         if (t > 0) {
             s.RenderSetClipRect(r, &panel);
@@ -1963,7 +2492,9 @@ void App::cc_draw_bottom(SDL_Renderer* r, int y) {
 // The upper screen while the shade is down: the page under a veil, and a glance at the time, the battery, the
 // connections and the song.
 void App::cc_draw_top(SDL_Renderer* r, int y) {
-    if (!cc.shade.visible()) return;
+    if (!cc.shade.visible()) {
+        return;
+    }
     const double p = cc.shade.position(), q = cc_ease((p - .25) / .75);
     s.SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
     alpha_round(r, 0, y, 640, 480, 0, theme.at("background"), cc_veil());
@@ -1972,10 +2503,12 @@ void App::cc_draw_top(SDL_Renderer* r, int y) {
         return;
     }
     const int drop = -int(std::lround((1 - q) * 28));
-    const auto a = [&](int v) { return int(std::lround(v * q)); };
+    const auto a = [&](int v) {
+        return int(std::lround(v * q));
+    };
     rounded.opacity = a(255);
     const bool marks = q > .6; // the symbols, which do not fade, wait until the cards are mostly there
-    // The time and the day.
+    // The time and the day on the left, the battery on the right: what a glance up is for.
     const auto now_t = std::time(nullptr);
     const std::tm local = *std::localtime(&now_t);
     static const std::array<const char*, 7> weekdays = {"Sunday",   "Monday", "Tuesday", "Wednesday",
@@ -1983,78 +2516,149 @@ void App::cc_draw_top(SDL_Renderer* r, int y) {
     char date[32];
     std::strftime(date, sizeof(date), date_format_patterns.at(system_preferences.date_format), &local);
     const std::string clock = time_text(local), day = locale.text(weekdays[size_t(local.tm_wday)]) + "  " + date;
-    raw_label(r, clock, 320 - label_width(clock, 36, false) / 2, y + 34 + drop, 36, "ink", 400);
-    raw_label(r, day, 320 - label_width(day, 18, false) / 2, y + 84 + drop, 18, "muted", 560);
-    // Three cards: the battery, Wi-Fi, Bluetooth.
-    const int cw = 188, ch = 112, cy = y + 128 + drop, gap = 14;
-    auto card = [&](int i, auto&& symbol, const std::string& title, const std::string& value, bool value_data,
-                    const std::string& sub, bool sub_data) {
-        const int cx = 24 + i * (cw + gap);
-        alpha_round(r, cx, cy + 3, cw, ch, card_radius, shadow_colour(), a(preferences.dark ? 60 : 20));
-        alpha_round(r, cx, cy, cw, ch, card_radius, theme.at("panel"), a(250));
-        if (marks) symbol(cx + 26, cy + 26);
-        const int small = preferences.pixel ? 16 : 15;
-        label(r, title, cx + 46, cy + 16, small, "muted", cw - 56);
-        if (value_data) raw_label(r, value, cx + 16, cy + 46, 22, "ink", cw - 28);
-        else label(r, value, cx + 16, cy + 46, 22, "ink", cw - 28);
-        if (sub_data) raw_label(r, sub, cx + 16, cy + 80, small, "muted", cw - 28);
-        else label(r, sub, cx + 16, cy + 80, small, "muted", cw - 28);
+    raw_label(r, clock, 40, y + 30 + drop, 36, "ink", 300);
+    raw_label(r, day, 40, y + 80 + drop, 16, "muted", 320);
+    const Color accent = theme.at("accent"), line = theme.at("line");
+    if (hardware.battery >= 0) {
+        const std::string level = std::to_string(hardware.battery) + "%";
+        raw_label(r, level, 600 - label_width(level, 28, false), y + 32 + drop, 28, "ink", 160);
+        const int bw = 120, bx = 600 - bw, by = y + 74 + drop, lit = std::clamp(hardware.battery, 0, 100) * bw / 100;
+        alpha_round(r, bx, by, bw, 6, 3, theme.at("slot"), a(255));
+        if (lit > 4) {
+            alpha_round(r, bx, by, lit, 6, 3,
+                        hardware.battery <= 15 && !hardware.charging ? Color{239, 129, 75} : accent, a(255));
+        }
+        const std::string mode = locale.text(hardware.charging ? "Charging"
+                                             : hardware.power  ? power_name(system_preferences.power)
+                                                               : std::string());
+        raw_label(r, mode, 600 - label_width(mode, 14, false), y + 88 + drop, 14, "muted", 200);
+    }
+    // One quiet panel of what the handheld is connected to and has room for, a hairline between the rows.
+    const int px = 24, pw = 592, py = y + 126 + drop, rh = 46;
+    alpha_round(r, px, py, pw, rh * 4, card_radius, theme.at("panel"), a(preferences.dark ? 200 : 230));
+    auto row = [&](int i, auto&& symbol, const std::string& name, const std::string& value, bool data) {
+        const int ry = py + i * rh;
+        if (i) {
+            alpha_round(r, px + 48, ry, pw - 64, 1, 0, line, a(preferences.dark ? 90 : 160));
+        }
+        if (marks) {
+            symbol(px + 26, ry + rh / 2);
+        }
+        label(r, name, px + 48, centred_label_y(locale.text(name), 15, ry + rh / 2), 15, "muted", 120);
+        const std::string shown = data ? value : locale.text(value);
+        raw_label(r, shown, px + 172, centred_label_y(shown, 17, ry + rh / 2), 17, "ink", 250);
+        return ry + rh / 2; // its middle, for what trails at the right
     };
-    const std::string battery = hardware.battery >= 0 ? std::to_string(hardware.battery) + "%" : "—";
-    card(
-        0, [&](int x, int yy) { cc_symbol(r, SettingsIcon::Battery, x, yy, 20, theme.at("accent")); }, "Battery",
-        battery, true,
-        hardware.charging ? "Charging"
-        : hardware.power  ? power_name(system_preferences.power)
-                          : "",
-        false);
+    auto trailing = [&](const std::string& words, int cy, int right) {
+        raw_label(r, words, right - label_width(words, 14, false), centred_label_y(words, 14, cy), 14, "muted", 170);
+        return right - label_width(words, 14, false);
+    };
+    const int right = px + pw - 18;
+    // Wi-Fi: the network, its address and how strong it is.
     const bool wifi_up = device_status["wifi_connected"] == "1";
-    card(
-        1, [&](int x, int yy) { cc_symbol(r, SettingsIcon::Wifi, x, yy, 20, theme.at("accent")); }, "Wi-Fi",
+    int cy = row(
+        0, [&](int x, int yy) { cc_symbol(r, SettingsIcon::Wifi, x, yy, 18, accent); }, "Wi-Fi",
         wifi_up        ? device_status["connection"]
         : cc_wifi_on() ? "Not connected"
                        : "Off",
-        wifi_up, wifi_up ? device_status["ip"] : "", true);
-    std::string bt_value = cc_bt_on() ? "On" : "Off", bt_sub;
+        wifi_up);
+    if (wifi_up) {
+        const int signal = std::clamp(std::atoi(device_status["wifi_signal"].c_str()), 0, 100);
+        const int bars = signal >= 75 ? 4 : signal >= 50 ? 3 : signal >= 25 ? 2 : 1;
+        for (int b = 0; b < 4; b++) {
+            const int h = 4 + b * 3;
+            alpha_round(r, right - 4 * 6 + b * 6, cy + 7 - h, 4, h, 1, b < bars ? accent : theme.at("slot"), a(255));
+        }
+        trailing(device_status["ip"], cy, right - 34);
+    }
+    // Bluetooth: what is connected and how it sounds.
+    std::string bt_value = cc_bt_on() ? "On" : "Off", bt_codec;
     bool bt_data = false;
     const int bt_count = std::atoi(device_status["bt_count"].c_str());
-    for (int i = 0; cc_bt_on() && i < bt_count; i++)
+    for (int i = 0; cc_bt_on() && i < bt_count; i++) {
         if (device_status["bt_" + std::to_string(i) + "_connected"] == "1") {
             bt_value = device_status["bt_" + std::to_string(i) + "_name"];
-            bt_sub = device_status["bt_" + std::to_string(i) + "_codec"];
+            bt_codec = device_status["bt_" + std::to_string(i) + "_codec"];
             bt_data = true;
             break;
         }
-    if (device_status["bt_supported"] == "0") bt_value = "Unavailable";
-    card(
-        2, [&](int x, int yy) { music_glyph(r, MusicGlyph::Bluetooth, x, yy, 20, theme.at("accent")); }, "Bluetooth",
-        bt_value, bt_data, bt_sub, true);
-    // The song, when there is one.
-    const int my = y + 256 + drop, mh = 132;
-    alpha_round(r, 24, my + 3, 592, mh, card_radius, shadow_colour(), a(preferences.dark ? 60 : 20));
-    alpha_round(r, 24, my, 592, mh, card_radius, theme.at("panel"), a(250));
+    }
+    if (device_status["bt_supported"] == "0") {
+        bt_value = "Unavailable", bt_data = false;
+    }
+    cy = row(
+        1, [&](int x, int yy) { music_glyph(r, MusicGlyph::Bluetooth, x, yy, 18, accent); }, "Bluetooth", bt_value,
+        bt_data);
+    if (!bt_codec.empty()) {
+        trailing(bt_codec, cy, right);
+    }
+    // Nearby: the friends around, by name when it is one, with their colours.
+    const auto& here = nearby.status.here;
+    const bool near_on = nearby_allowed() && look_nearby_on();
+    const std::string near_value = !nearby_allowed()  ? "Not on this profile"
+                                   : !near_on         ? "Off"
+                                   : here.empty()     ? "No friends nearby"
+                                   : here.size() == 1 ? nearby_name(here[0].key)
+                                                      : locale.text(std::to_string(here.size()) + " friends here");
+    cy = row(
+        2, [&](int x, int yy) { cc_symbol(r, SettingsIcon::People, x, yy, 18, accent); }, "Nearby", near_value,
+        near_on && !here.empty());
+    for (size_t i = 0; near_on && i < here.size() && i < 6; i++) {
+        fill_round(r, right - 12 - int(i) * 16, cy - 6, 12, 12, 6,
+                   rgds::ds_colours[size_t(std::clamp(here[i].colour, 0, 15))].rgb);
+    }
+    // Storage: what is left on the card, and a bar of how full it is.
+    const double free_gb = std::atof(device_status["free_gb"].c_str()),
+                 total_gb = std::atof(device_status["total_gb"].c_str());
+    char room[32];
+    std::snprintf(room, sizeof(room), "%.1f GB free", free_gb);
+    cy = row(
+        3, [&](int x, int yy) { cc_symbol(r, SettingsIcon::Folder, x, yy, 18, accent); }, "Storage",
+        total_gb > 0 ? locale.text(room) : "—", true);
+    if (total_gb > 0) {
+        const int bw = 110, used = int(std::lround(bw * std::clamp(1 - free_gb / total_gb, 0.0, 1.0)));
+        alpha_round(r, right - bw, cy - 2, bw, 5, 2, theme.at("slot"), a(255));
+        if (used > 3) {
+            alpha_round(r, right - bw, cy - 2, used, 5, 2, accent, a(255));
+        }
+    }
+    // The song as a slim strip, or one quiet line when nothing plays.
+    const int my = py + rh * 4 + 12;
     if (cc_music_loaded()) {
+        const int mh = 64;
+        alpha_round(r, px, my, pw, mh, card_radius, theme.at("panel"), a(preferences.dark ? 200 : 230));
         const int track = music.current_track();
         const std::string art = track >= 0 ? music.library.tracks[size_t(track)].art : std::string();
-        if (marks) cc_cover(r, art, {38, my + 14, 104, 104}, 200);
+        if (marks) {
+            cc_cover(r, art, {px + 10, my + 8, 48, 48}, 88);
+        }
         const std::string title = track >= 0 ? music.library.title(track) : MusicLibrary::stem(music.now.path);
         std::string artist = track >= 0 ? music.library.artist(track) : std::string();
-        if (artist.empty()) artist = locale.text("Unknown artist");
-        raw_label(r, title, 160, my + 22, 24, "ink", 430);
-        raw_label(r, artist, 160, my + 58, 18, "muted", 430);
+        if (artist.empty()) {
+            artist = locale.text("Unknown artist");
+        }
+        raw_label(r, title, px + 72, my + 10, 17, "ink", pw - 72 - 60);
+        raw_label(r, artist, px + 72, my + 33, 14, "muted", pw - 72 - 60);
+        if (marks) {
+            music_glyph(r, music.playing() ? MusicGlyph::Pause : MusicGlyph::Play, right - 10, my + mh / 2 - 4, 18,
+                        accent);
+        }
         if (music.now.duration_ms > 0) {
-            const int span = 430,
+            const int span = pw - 72 - 18,
                       lit = int(std::lround(
                           span * std::clamp(double(music.now.position_ms) / double(music.now.duration_ms), 0.0, 1.0)));
-            alpha_round(r, 160, my + 102, span, 4, 2, theme.at("slot"), a(255));
-            if (lit > 2) alpha_round(r, 160, my + 102, lit, 4, 2, theme.at("accent"), a(255));
+            alpha_round(r, px + 72, my + mh - 9, span, 2, 1, theme.at("slot"), a(255));
+            if (lit > 2) {
+                alpha_round(r, px + 72, my + mh - 9, lit, 2, 1, accent, a(255));
+            }
         }
     } else {
-        if (marks)
-            music_glyph(r, MusicGlyph::Note, 70, my + mh / 2, preferences.rich_icons ? 36 : 36, theme.at("muted"));
-        label(r, "Nothing playing", 116, my + mh / 2 - 12, 20, "muted", 460);
+        if (marks) {
+            music_glyph(r, MusicGlyph::Note, px + 26, my + 18, 18, theme.at("muted"));
+        }
+        label(r, "Nothing playing", px + 48, centred_label_y(locale.text("Nothing playing"), 15, my + 18), 15, "muted",
+              400);
     }
-    // How to put it away.
     // How to put it away; with the D-pad, the name of the control it is on and the way to its details.
     if (marks && cc.keys && cc.sheet == cc::Sheet::None) {
         const auto about = cc_about(cc.focus.item);
@@ -2064,7 +2668,9 @@ void App::cc_draw_top(SDL_Renderer* r, int y) {
             raw_label(r, name, 320 - w / 2, y + 394 + drop / 2, 18, "ink", 560);
         }
         key_hints(r, 320, y + 438 + drop / 2, {{"SELECT", "Close"}, {"X", "Details"}, {"B", "Back"}}, 0, 16, 560);
-    } else if (marks) key_hints(r, 320, y + 438 + drop / 2, {{"SELECT", "Close"}, {"B", "Back"}}, 0, 16, 560);
+    } else if (marks) {
+        key_hints(r, 320, y + 438 + drop / 2, {{"SELECT", "Close"}, {"B", "Back"}}, 0, 16, 560);
+    }
     rounded.opacity = 255;
     s.SetRenderDrawBlendMode(r, o.game_menu ? SDL_BLENDMODE_BLEND : SDL_BLENDMODE_NONE);
 }

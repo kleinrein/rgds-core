@@ -15,7 +15,6 @@ import held_game  # noqa: E402
 
 class Alive:
     """process_identity for the tests: a pid is alive (identity 'x') until it is ended."""
-
     def __init__(self):
         self.ended = set()
 
@@ -33,7 +32,7 @@ class HeldGameTests(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.data = Path(temp.name)
         self.alive = Alive()
-        for target in ('held_game.process_identity', ):
+        for target in ('held_game.process_identity',):
             patcher = patch(target, side_effect=self.alive)
             patcher.start()
             self.addCleanup(patcher.stop)
@@ -80,7 +79,9 @@ class HeldGameTests(unittest.TestCase):
         overlay = shm / f'rgds-test-held-{os.getpid()}.frame'
         overlay.write_bytes(b'x')
         self.addCleanup(overlay.unlink, missing_ok=True)
-        held_game.record(self.data, Child(), 'rgds-play', '/roms/flash/a.swf', {'RGDS_OVERLAY_FILE': str(overlay)}, 'now')
+        held_game.record(
+            self.data, Child(), 'rgds-play', '/roms/flash/a.swf', {'RGDS_OVERLAY_FILE': str(overlay)}, 'now'
+        )
         self.alive.ended.add(4242)  # it went: the record is stale, and so are its files
         self.assertIsNone(held_game.find(self.data))
         self.assertFalse(overlay.exists())
@@ -108,7 +109,6 @@ class HeldGameTests(unittest.TestCase):
 
 class AttachHeldTests(unittest.TestCase):
     """emulators.attach_held: a FIFO that can't be made (exFAT, 2026-11-29) still brings the game back."""
-
     def test_no_fifo_still_unparks(self):
         import emulators
         temp = tempfile.TemporaryDirectory()

@@ -9,6 +9,7 @@ struct StorageKind {
     const char* key;
     const char* name;
 };
+
 // The bar's order. Index 7 (Free space) is not measured: it is the card's size less what the rest takes.
 constexpr std::array<StorageKind, 7> storage_kinds = {{{"games", "Games"},
                                                        {"saves", "Saves & states"},
@@ -21,11 +22,17 @@ constexpr int storage_free_row = 7, storage_cache_row = 4;
 
 std::string storage_bytes_text(double bytes) {
     char text[32];
-    if (bytes >= 1073741824.0 * 10) std::snprintf(text, sizeof text, "%.0f GB", bytes / 1073741824.0);
-    else if (bytes >= 1073741824.0) std::snprintf(text, sizeof text, "%.1f GB", bytes / 1073741824.0);
-    else if (bytes >= 1048576.0) std::snprintf(text, sizeof text, "%.0f MB", bytes / 1048576.0);
-    else if (bytes >= 1024.0) std::snprintf(text, sizeof text, "%.0f KB", bytes / 1024.0);
-    else std::snprintf(text, sizeof text, "0 MB");
+    if (bytes >= 1073741824.0 * 10) {
+        std::snprintf(text, sizeof text, "%.0f GB", bytes / 1073741824.0);
+    } else if (bytes >= 1073741824.0) {
+        std::snprintf(text, sizeof text, "%.1f GB", bytes / 1073741824.0);
+    } else if (bytes >= 1048576.0) {
+        std::snprintf(text, sizeof text, "%.0f MB", bytes / 1048576.0);
+    } else if (bytes >= 1024.0) {
+        std::snprintf(text, sizeof text, "%.0f KB", bytes / 1024.0);
+    } else {
+        std::snprintf(text, sizeof text, "0 MB");
+    }
     return text;
 }
 } // namespace
@@ -43,11 +50,15 @@ double App::storage_total_bytes() {
     try {
         total = std::stod(device_status["storage_total"]);
     } catch (...) {}
-    if (total <= 0) try {
+    if (total <= 0) {
+        try {
             total = std::stod(device_status["total_gb"]) * 1073741824.0;
         } catch (...) {}
+    }
     double used = 0;
-    for (int i = 0; i < 7; i++) used += storage_bytes(i);
+    for (int i = 0; i < 7; i++) {
+        used += storage_bytes(i);
+    }
     return std::max(total, used + 1.0);
 }
 
@@ -59,8 +70,12 @@ Color App::storage_colour(int row) {
                                                   {146, 154, 168},
                                                   {128, 108, 214},
                                                   {88, 164, 214}}};
-    if (row == 0) return theme.at("accent");
-    if (row == storage_free_row) return theme.at("line");
+    if (row == 0) {
+        return theme.at("accent");
+    }
+    if (row == storage_free_row) {
+        return theme.at("line");
+    }
     return palette.at(size_t(row));
 }
 
@@ -79,7 +94,9 @@ void App::open_storage() {
     picker_at = s.GetTicks();
     hold.clear();
     // Measured now, only while this sheet is up. A request already running (say the card's status) is left alone.
-    if (device_status["storage_state"] == "scanning") device_status["storage_state"] = "";
+    if (device_status["storage_state"] == "scanning") {
+        device_status["storage_state"] = "";
+    }
     start_worker("device.storage");
     dirty = true;
 }
@@ -92,11 +109,15 @@ SDL_Rect App::storage_row_rect(int row, int top) const {
 void App::storage_action(int code) {
     if (code == 3 || code == 7) {
         picker_open = false;
-    } else if (code == 0 || code == 8) storage_focus = (storage_focus + 7) % 8;
-    else if (code == 1 || code == 9) storage_focus = (storage_focus + 1) % 8;
-    else if (code == 2 || code == 4) {
+    } else if (code == 0 || code == 8) {
+        storage_focus = (storage_focus + 7) % 8;
+    } else if (code == 1 || code == 9) {
+        storage_focus = (storage_focus + 1) % 8;
+    } else if (code == 2 || code == 4) {
         picker_open = false;
-        if (storage_focus == storage_cache_row) confirm("clear-cache", Page::DeviceInfo);
+        if (storage_focus == storage_cache_row) {
+            confirm("clear-cache", Page::DeviceInfo);
+        }
     }
     dirty = true;
 }
@@ -106,7 +127,9 @@ void App::storage_touch(int x, int y) {
     for (int row = 0; row < 8; row++) {
         auto box = storage_row_rect(row, top);
         if (point_in(box, x, y)) {
-            if (storage_focus == row && row == storage_cache_row) storage_action(2);
+            if (storage_focus == row && row == storage_cache_row) {
+                storage_action(2);
+            }
             storage_focus = row;
             dirty = true;
             return;
@@ -135,16 +158,23 @@ double App::storage_advance(bool closing) {
     const double total = storage_total_bytes();
     std::array<double, 8> target{};
     double used = 0;
-    for (int i = 0; i < 7; i++) used += (target[size_t(i)] = storage_bytes(i));
+    for (int i = 0; i < 7; i++) {
+        used += (target[size_t(i)] = storage_bytes(i));
+    }
     target[storage_free_row] = std::max(0.0, total - used);
     const double dt = storage_frame_at ? std::min<Uint32>(100, now - storage_frame_at) / 1000.0 : 0;
     storage_frame_at = now;
     const double k = preferences.animations ? 1 - std::exp(-dt / 0.16) : 1;
     bool moving = false;
     for (size_t i = 0; i < 8; i++) {
-        if (dt > 0 || !preferences.animations) storage_shown[i] += (target[i] - storage_shown[i]) * k;
-        if (std::fabs(target[i] - storage_shown[i]) / total > 0.0005) moving = true;
-        else storage_shown[i] = target[i];
+        if (dt > 0 || !preferences.animations) {
+            storage_shown[i] += (target[i] - storage_shown[i]) * k;
+        }
+        if (std::fabs(target[i] - storage_shown[i]) / total > 0.0005) {
+            moving = true;
+        } else {
+            storage_shown[i] = target[i];
+        }
     }
     // On opening each kind sweeps in, one after another, then eases to what the scan has found so far.
     const double seconds = std::max(0.0, double(now - storage_opened_at)) / 1000.0;
@@ -157,8 +187,9 @@ double App::storage_advance(bool closing) {
     storage_drawn[storage_free_row] = std::max(0.0, total - drawn_used);
     storage_intro = seconds < 1.15;
     // Frames keep coming while anything moves, the sheen runs, or the card is still being read.
-    if ((moving || storage_intro || storage_scanning()) && preferences.animations && !closing)
+    if ((moving || storage_intro || storage_scanning()) && preferences.animations && !closing) {
         micro_until = std::max(micro_until, now + 40);
+    }
     return total;
 }
 
@@ -169,9 +200,13 @@ bool App::storage_scanning() {
 void App::render_storage(SDL_Renderer* r, int y, int top, bool closing) {
     const double total = storage_advance(closing);
     double used_shown = 0;
-    for (size_t i = 0; i < 7; i++) used_shown += storage_drawn[i];
+    for (size_t i = 0; i < 7; i++) {
+        used_shown += storage_drawn[i];
+    }
     const bool measured = device_status["storage_state"] == "done" || device_status["storage_state"] == "scanning";
-    if (storage_scanning()) raw_label(r, locale.text("Measuring…"), 150, top + 29, 16, "muted", 200);
+    if (storage_scanning()) {
+        raw_label(r, locale.text("Measuring…"), 150, top + 29, 16, "muted", 200);
+    }
 
     // The summary and the segmented bar; the ring and the focused kind's story are on the upper screen.
     raw_label(r, storage_bytes_text(used_shown), 48, top + 54, 28, "ink", 200);
@@ -187,16 +222,22 @@ void App::render_storage(SDL_Renderer* r, int y, int top, bool closing) {
     for (size_t i = 0; i < 7; i++) {
         at += storage_drawn[i];
         int value = int(std::lround(at / total * iw));
-        if (storage_drawn[i] > 0) value = std::max(value, previous + 3);
+        if (storage_drawn[i] > 0) {
+            value = std::max(value, previous + 3);
+        }
         edge[i] = previous = std::min(value, iw);
     }
-    for (int i = 6; i >= 0; i--)
-        if (edge[size_t(i)] > 0)
+    for (int i = 6; i >= 0; i--) {
+        if (edge[size_t(i)] > 0) {
             fill_round(r, ix, iy, std::max(edge[size_t(i)], 2), ih, std::min(ih / 2, edge[size_t(i)] / 2),
                        storage_colour(i));
-    for (int i = 0; i < 6; i++)
-        if (storage_drawn[size_t(i)] > 0 && edge[size_t(i)] < edge[6] && edge[size_t(i)] > 1)
+        }
+    }
+    for (int i = 0; i < 6; i++) {
+        if (storage_drawn[size_t(i)] > 0 && edge[size_t(i)] < edge[6] && edge[size_t(i)] > 1) {
             tint_rect(r, ix + edge[size_t(i)] - 1, iy, 2, ih, theme.at("panel"));
+        }
+    }
     // While the card is read, a soft sheen sweeps over what has been counted.
     if (storage_scanning() && preferences.animations && edge[6] > 8) {
         const int sweep = int(s.GetTicks() % 1400) * (edge[6] + 80) / 1400 - 60;
@@ -209,7 +250,9 @@ void App::render_storage(SDL_Renderer* r, int y, int top, bool closing) {
     // A short bar under the focused kind, in its own colour.
     const int from = storage_focus == 0 ? 0 : (storage_focus <= 6 ? edge[size_t(storage_focus - 1)] : edge[6]);
     const int to = storage_focus <= 6 ? edge[size_t(storage_focus)] : iw;
-    if (to > from) fill_round(r, ix + from, by + bh + 6, std::max(6, to - from), 5, 2, storage_colour(storage_focus));
+    if (to > from) {
+        fill_round(r, ix + from, by + bh + 6, std::max(6, to - from), 5, 2, storage_colour(storage_focus));
+    }
 
     for (int row = 0; row < 8; row++) {
         const auto box = storage_row_rect(row, top);
@@ -228,7 +271,9 @@ void App::render_storage(SDL_Renderer* r, int y, int top, bool closing) {
                   centred_label_y(value, 18, box.y + box.h / 2), 18, focused ? "accent" : "muted", 76);
     }
     s.RenderSetClipRect(r, nullptr);
-    if (closing) return;
+    if (closing) {
+        return;
+    }
     rect(r, 0, y + 424, 640, 56, "background");
     rect(r, 24, y + 424, 592, 1, "line");
     footer_button(r, 12, y + 432, 160, "Close", "B", false, footer_pressed(true));
@@ -240,32 +285,44 @@ void App::render_storage(SDL_Renderer* r, int y, int top, bool closing) {
 void App::storage_top(SDL_Renderer* r, int y) {
     const double total = storage_advance(!picker_open);
     double used_shown = 0;
-    for (size_t i = 0; i < 7; i++) used_shown += storage_drawn[i];
+    for (size_t i = 0; i < 7; i++) {
+        used_shown += storage_drawn[i];
+    }
     settings_card(r, 24, y + top_card_y, 592, top_card_h);
     label(r, "Storage", 48, y + top_card_y + 18, 24, "ink", 300);
-    if (storage_scanning()) raw_label(r, locale.text("Measuring…"), 380, y + top_card_y + 24, 16, "muted", 200);
+    if (storage_scanning()) {
+        raw_label(r, locale.text("Measuring…"), 380, y + top_card_y + 24, 16, "muted", 200);
+    }
 
     const int cx = 320, cy = y + top_card_y + 176, radius = 104, band = 32;
     smooth_arc(r, cx, cy, radius, band, 0, 1, theme.at("slot"), 255, false);
     const double gap = 3.0 / (2 * 3.14159265358979 * radius); // flat ends with a 3 px seam
     int drawn = 0;
-    for (size_t i = 0; i < 7; i++)
-        if (storage_drawn[i] > 0) drawn++;
+    for (size_t i = 0; i < 7; i++) {
+        if (storage_drawn[i] > 0) {
+            drawn++;
+        }
+    }
     double at = 0, focus_from = 0, focus_length = 0;
     for (size_t i = 0; i < 7; i++) {
         const double share = storage_drawn[i] / total;
-        if (share <= 0) continue;
+        if (share <= 0) {
+            continue;
+        }
         // Whole degrees: the arc is baked per size, so a smaller step would bake a new one every frame.
         const double length = std::round(std::max(share - (drawn > 1 ? gap : 0), .003) * 360) / 360;
         const double start = at + (drawn > 1 ? gap / 2 : 0);
         smooth_arc(r, cx, cy, radius, band, start, length, storage_colour(int(i)), 255, false);
-        if (int(i) == storage_focus) focus_from = start, focus_length = length;
+        if (int(i) == storage_focus) {
+            focus_from = start, focus_length = length;
+        }
         at += share;
     }
     // The focused kind's arc, marked on the outside in its own colour.
-    if (focus_length > 0)
+    if (focus_length > 0) {
         smooth_arc(r, cx, cy, radius + band / 2 + 8, 5, focus_from, focus_length, storage_colour(storage_focus), 255,
                    false);
+    }
     const std::string percent = std::to_string(int(std::lround(used_shown / total * 100))) + "%";
     raw_label(r, percent, cx - label_width(percent, 44, false) / 2, cy - 36, 44, "ink", 160);
     raw_label(r, locale.text("used"), cx - label_width(locale.text("used"), 18, false) / 2, cy + 18, 18, "muted", 100);

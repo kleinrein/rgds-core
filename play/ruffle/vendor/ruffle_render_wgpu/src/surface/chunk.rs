@@ -178,6 +178,53 @@ impl<'encoder> CommandRenderer<'encoder> {
         if self.needs_stencil {
             self.mask_state.apply_stencil_reference(render_pass);
         }
+        // RG DS (measuring): RGDS_FLASH_SKIPDRAW=texture|color|gradient|line|alphamask leaves that kind of draw out,
+        // and RGDS_FLASH_LOG=...,ruffle_render_wgpu=debug counts each kind every 20000 draws.
+        {
+            use std::sync::atomic::{AtomicU64, Ordering};
+            static COUNTS: [AtomicU64; 6] = [const { AtomicU64::new(0) }; 6];
+            static SKIP: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+            let kind = match command {
+                DrawCommand::RenderTexture { .. } => 0,
+                DrawCommand::DrawColor { .. } => 1,
+                DrawCommand::RenderGradient { .. } => 2,
+                DrawCommand::DrawLine { .. } => 3,
+                DrawCommand::RenderAlphaMask { .. } => 4,
+                DrawCommand::SetMask(_) => 5,
+            };
+            const NAMES: [&str; 6] = ["texture", "color", "gradient", "line", "alphamask", "mask"];
+            if tracing::enabled!(tracing::Level::DEBUG) {
+                static TRIS: [AtomicU64; 6] = [const { AtomicU64::new(0) }; 6];
+                let tris = match command {
+                    DrawCommand::RenderTexture { draw_offsets, .. }
+                    | DrawCommand::DrawColor { draw_offsets }
+                    | DrawCommand::RenderGradient { draw_offsets, .. }
+                    | DrawCommand::DrawLine { draw_offsets }
+                    | DrawCommand::RenderAlphaMask { draw_offsets, .. } => {
+                        u64::from(draw_offsets.indices.len() as u32 / 3)
+                            * u64::from(draw_offsets.instances.len().max(1) as u32)
+                    }
+                    DrawCommand::SetMask(_) => 0,
+                };
+                TRIS[kind].fetch_add(tris, Ordering::Relaxed);
+                if (COUNTS.iter().map(|c| c.load(Ordering::Relaxed)).sum::<u64>() + 1) % 20000 == 0 {
+                    let parts: Vec<String> =
+                        NAMES.iter().zip(&TRIS).map(|(n, c)| format!("{n} {}", c.load(Ordering::Relaxed))).collect();
+                    tracing::debug!("triangles: {}", parts.join(", "));
+                }
+                COUNTS[kind].fetch_add(1, Ordering::Relaxed);
+                let total: u64 = COUNTS.iter().map(|c| c.load(Ordering::Relaxed)).sum();
+                if total % 20000 == 0 {
+                    let parts: Vec<String> =
+                        NAMES.iter().zip(&COUNTS).map(|(n, c)| format!("{n} {}", c.load(Ordering::Relaxed))).collect();
+                    tracing::debug!("draws: {}", parts.join(", "));
+                }
+            }
+            let skip = SKIP.get_or_init(|| std::env::var("RGDS_FLASH_SKIPDRAW").unwrap_or_default());
+            if kind != 5 && skip.split(',').any(|k| k == NAMES[kind]) {
+                return;
+            }
+        }
 
         match command {
             DrawCommand::RenderTexture {

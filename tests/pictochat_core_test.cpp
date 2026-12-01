@@ -8,23 +8,35 @@
 using namespace rgds::pictochat;
 
 static std::mt19937 rng(12345);
-static int pick(int lo, int hi) { return std::uniform_int_distribution<int>(lo, hi)(rng); }
+
+static int pick(int lo, int hi) {
+    return std::uniform_int_distribution<int>(lo, hi)(rng);
+}
 
 // Boxes 10 px wide and 16 high per ASCII character: enough to exercise clipping.
 struct BoxGlyphs : GlyphSource {
     void draw(const std::string& t, int x, int y, const std::function<void(int, int, uint8_t)>& put) override {
         int pen = x;
         for (size_t i = 0; i < t.size(); i++) {
-            if ((t[i] & 0xc0) == 0x80) continue;
-            for (int dy = 0; dy < 16; dy++)
-                for (int dx = 0; dx < 8; dx++) put(pen + dx, y + dy, 200);
+            if ((t[i] & 0xc0) == 0x80) {
+                continue;
+            }
+            for (int dy = 0; dy < 16; dy++) {
+                for (int dx = 0; dx < 8; dx++) {
+                    put(pen + dx, y + dy, 200);
+                }
+            }
             pen += 10;
         }
     }
+
     int width(const std::string& t) override {
         int n = 0;
-        for (char c : t)
-            if ((c & 0xc0) != 0x80) n++;
+        for (char c : t) {
+            if ((c & 0xc0) != 0x80) {
+                n++;
+            }
+        }
         return n * 10;
     }
 };
@@ -43,13 +55,15 @@ static Op random_stroke() {
     }
     return op;
 }
+
 static std::vector<Op> random_message() {
     std::vector<Op> ops;
     int n = pick(1, 12);
     for (int i = 0; i < n; i++) {
         int kind = pick(0, 5);
-        if (kind <= 3) ops.push_back(random_stroke());
-        else if (kind == 4) {
+        if (kind <= 3) {
+            ops.push_back(random_stroke());
+        } else if (kind == 4) {
             Op t;
             t.kind = Kind::Text;
             t.colour = uint8_t(pick(0, ink_count - 1));
@@ -67,13 +81,17 @@ static std::vector<Op> random_message() {
     }
     return ops;
 }
+
 static bool same(const std::vector<Op>& a, const std::vector<Op>& b) {
-    if (a.size() != b.size()) return false;
+    if (a.size() != b.size()) {
+        return false;
+    }
     for (size_t i = 0; i < a.size(); i++) {
         const auto &x = a[i], &y = b[i];
         if (x.kind != y.kind || x.eraser != y.eraser || x.thick != y.thick || x.colour != y.colour ||
-            x.stamp != y.stamp || x.text != y.text || x.points != y.points)
+            x.stamp != y.stamp || x.text != y.text || x.points != y.points) {
             return false;
+        }
     }
     return true;
 }
@@ -83,7 +101,9 @@ int main() {
     for (int i = 0; i < 500; i++) {
         auto ops = random_message();
         auto bytes = encode(ops);
-        if (bytes.empty()) continue;
+        if (bytes.empty()) {
+            continue;
+        }
         std::vector<Op> back;
         assert(decode(bytes.data(), bytes.size(), back));
         assert(same(ops, back));
@@ -96,7 +116,9 @@ int main() {
         assert(!good.empty());
         std::vector<Op> out;
         assert(decode(good.data(), good.size(), out));
-        for (size_t n = 0; n < good.size(); n++) assert(!decode(good.data(), n, out)); // every truncation
+        for (size_t n = 0; n < good.size(); n++) {
+            assert(!decode(good.data(), n, out)); // every truncation
+        }
         auto longer = good;
         longer.push_back(0);
         assert(!decode(longer.data(), longer.size(), out)); // trailing byte
@@ -149,8 +171,12 @@ int main() {
         std::vector<Op> out;
         for (int i = 0; i < 150000; i++) {
             std::vector<uint8_t> bytes(pick(0, 64));
-            for (auto& b : bytes) b = uint8_t(pick(0, 255));
-            if (!bytes.empty() && pick(0, 1)) bytes[0] = 1;
+            for (auto& b : bytes) {
+                b = uint8_t(pick(0, 255));
+            }
+            if (!bytes.empty() && pick(0, 1)) {
+                bytes[0] = 1;
+            }
             if (decode(bytes.data(), bytes.size(), out)) {
                 accepted++;
                 auto again = encode(out);
@@ -162,9 +188,15 @@ int main() {
         }
         for (int i = 0; i < 60000; i++) {
             auto bytes = encode(random_message());
-            if (bytes.empty()) continue;
-            for (int k = pick(1, 4); k > 0; k--) bytes[size_t(pick(0, int(bytes.size()) - 1))] = uint8_t(pick(0, 255));
-            if (pick(0, 5) == 0) bytes.resize(size_t(pick(0, int(bytes.size()))));
+            if (bytes.empty()) {
+                continue;
+            }
+            for (int k = pick(1, 4); k > 0; k--) {
+                bytes[size_t(pick(0, int(bytes.size()) - 1))] = uint8_t(pick(0, 255));
+            }
+            if (pick(0, 5) == 0) {
+                bytes.resize(size_t(pick(0, int(bytes.size()))));
+            }
             if (decode(bytes.data(), bytes.size(), out)) {
                 accepted++;
                 auto again = encode(out);
@@ -186,12 +218,19 @@ int main() {
                 Rect dirty;
                 if (op.kind == Kind::Stroke) {
                     StrokePainter p(live, op);
-                    for (auto pt : op.points) dirty.add(p.add(pt));
-                } else dirty = paint(live, op, &glyphs);
-                for (int y = 0; y < canvas_h; y++)
-                    for (int x = 0; x < canvas_w; x++)
-                        if (before.at(x, y) != live.at(x, y))
+                    for (auto pt : op.points) {
+                        dirty.add(p.add(pt));
+                    }
+                } else {
+                    dirty = paint(live, op, &glyphs);
+                }
+                for (int y = 0; y < canvas_h; y++) {
+                    for (int x = 0; x < canvas_w; x++) {
+                        if (before.at(x, y) != live.at(x, y)) {
                             assert(x >= dirty.x0 && x < dirty.x1 && y >= dirty.y0 && y < dirty.y1);
+                        }
+                    }
+                }
             }
             assert(live.px == replay.px);
         }
@@ -227,9 +266,10 @@ int main() {
             wipe.thick = true;
             wipe.points = {{90, rule_row0}, {210, rule_row0}};
             paint(c2, wipe, nullptr);
-            for (int x = 60; x < 250; x++)
+            for (int x = 60; x < 250; x++) {
                 assert(c2.at(x, rule_row0) == rule && c2.at(x, rule_row0 - 3) == paper &&
                        c2.at(x, rule_row0 + 3) == paper);
+            }
         }
         // Erasing restores paper; a dot is drawn; rainbow changes along the path.
         Canvas d;
@@ -247,7 +287,9 @@ int main() {
         Canvas r;
         Op line;
         line.colour = rainbow;
-        for (int x = 10; x < 500; x += 2) line.points.push_back({int16_t(x), 50});
+        for (int x = 10; x < 500; x += 2) {
+            line.points.push_back({int16_t(x), 50});
+        }
         paint(r, line, nullptr);
         assert(r.at(20, 50) != r.at(200, 50) && r.at(200, 50) != r.at(400, 50));
         for (int id = 0; id < stamp_count; id++) {
@@ -259,14 +301,18 @@ int main() {
             paint(s, o, nullptr);
             Canvas blank;
             long ink = 0;
-            for (size_t i = 0; i < s.px.size(); i++) ink += s.px[i] != blank.px[i];
+            for (size_t i = 0; i < s.px.size(); i++) {
+                ink += s.px[i] != blank.px[i];
+            }
             assert(ink > 150 && ink < 1700);
         }
     }
     // 5. Simplifying keeps the endpoints and stays near the original path.
     {
         std::vector<Point> path;
-        for (int x = 0; x < 500; x++) path.push_back({int16_t(x), int16_t(50 + int(10 * std::sin(x * .05)))});
+        for (int x = 0; x < 500; x++) {
+            path.push_back({int16_t(x), int16_t(50 + int(10 * std::sin(x * .05)))});
+        }
         auto simple = simplify(path, .8f);
         assert(simple.front() == path.front() && simple.back() == path.back() && simple.size() < path.size() / 3);
         for (const auto& p : path) {
@@ -283,9 +329,10 @@ int main() {
         // A busy two-line scribble still fits in one packet's budget once simplified.
         Op scribble;
         scribble.points.reserve(2400);
-        for (int i = 0; i < 2400; i++)
+        for (int i = 0; i < 2400; i++) {
             scribble.points.push_back(
                 {int16_t(20 + int(250 * (1 + std::sin(i * .021)))), int16_t(56 + int(48 * std::sin(i * .13)))});
+        }
         scribble.points = simplify(scribble.points, .8f);
         auto bytes = encode({scribble});
         assert(!bytes.empty() && bytes.size() < max_payload);
@@ -295,8 +342,11 @@ int main() {
     // 6. Pictures (Album > Send in PictoChat): version 2, one a message, strict, and they draw in the pad's colours.
     {
         std::vector<uint32_t> photo(640 * 480);
-        for (int y = 0; y < 480; y++)
-            for (int x = 0; x < 640; x++) photo[size_t(y) * 640 + x] = pack(x * 255 / 640, y * 255 / 480, 120);
+        for (int y = 0; y < 480; y++) {
+            for (int x = 0; x < 640; x++) {
+                photo[size_t(y) * 640 + x] = pack(x * 255 / 640, y * 255 / 480, 120);
+            }
+        }
         Op picture = make_picture(photo.data(), 640, 480, 640, 2, 0);
         assert(picture.w == picture_w && picture.h == picture_h &&
                picture.pixels.size() == size_t(picture_w) * picture_h);
@@ -341,16 +391,19 @@ int main() {
         Canvas pad;
         auto dirty = paint(pad, picture, nullptr);
         assert(dirty.x0 == 2 && dirty.y0 == 0 && dirty.x1 == 2 + picture_w && dirty.y1 == picture_h);
-        for (int y = 0; y < picture_h; y++)
+        for (int y = 0; y < picture_h; y++) {
             for (int x = 0; x < picture_w; x++) {
                 const uint8_t i = picture.pixels[size_t(y) * picture_w + x];
                 assert(pad.at(2 + x, y) == (i < ink_count ? inks[i] : paper));
             }
+        }
         assert(pad.at(2 + picture_w + 1, 20) == Canvas::background(0, 20));
         // Fuzzed picture messages never crash the decoder.
         for (int round = 0; round < 3000; round++) {
             auto copy = bytes;
-            for (int k = 0; k < 3; k++) copy[size_t(pick(0, int(copy.size()) - 1))] = uint8_t(pick(0, 255));
+            for (int k = 0; k < 3; k++) {
+                copy[size_t(pick(0, int(copy.size()) - 1))] = uint8_t(pick(0, 255));
+            }
             decode(copy.data(), copy.size(), back);
         }
     }

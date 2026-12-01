@@ -80,7 +80,9 @@ struct VoiceSpec {
 inline VoiceSpec voice_spec(Voice voice) {
     VoiceSpec v;
     switch (voice) {
-    case Voice::Chipmunk: v.speed = 1.8; break;
+    case Voice::Chipmunk:
+        v.speed = 1.8;
+        break;
     case Voice::Robot:
         v.ring_hz = 50;
         v.ring_mix = .6f;
@@ -93,7 +95,9 @@ inline VoiceSpec voice_spec(Voice voice) {
         v.lowpass_hz = 1800;
         v.gain = .6f;
         break;
-    case Voice::Backwards: v.backwards = true; break;
+    case Voice::Backwards:
+        v.backwards = true;
+        break;
     case Voice::Echo:
         v.echo_seconds = .25f;
         v.echo_feedback = .45f;
@@ -174,7 +178,9 @@ inline VoiceSpec voice_spec(Voice voice) {
         v.vibrato_hz = 6;
         v.vibrato_octaves = .3f;
         break;
-    case Voice::Scratch: v.scratch = true; break;
+    case Voice::Scratch:
+        v.scratch = true;
+        break;
     case Voice::Whisper:
         v.whisper = true;
         v.room = .25f;
@@ -224,7 +230,8 @@ inline VoiceSpec voice_spec(Voice voice) {
         v.vibrato_octaves = .05f;
         v.room = .7f;
         break;
-    default: break;
+    default:
+        break;
     }
     return v;
 }
@@ -259,12 +266,16 @@ inline void paint(Bend& bend, int from, float from_value, int to, float to_value
     for (int c = from;; c += step) {
         const float t = float(c - from) / float(to - from);
         bend[size_t(c)] = from_value + (to_value - from_value) * t;
-        if (c == to) break;
+        if (c == to) {
+            break;
+        }
     }
 }
 
 // How fast the recording is read for a voice: above 1 is higher and quicker, below lower and slower.
-inline double voice_speed(Voice voice) { return voice_spec(voice).speed; }
+inline double voice_speed(Voice voice) {
+    return voice_spec(voice).speed;
+}
 
 // A fresh recording made ready to play. On the handheld the microphone sits next to the buttons, so a take starts and
 // ends with the click of X: those ends are dropped. Then the DC offset and rumble go, the quiet around the word is
@@ -272,10 +283,14 @@ inline double voice_speed(Voice voice) { return voice_spec(voice).speed; }
 // is brought to the same level every time, a soft limit catching anything sharper. Empty when nothing was said.
 inline std::vector<float> prepare(const std::vector<int16_t>& pcm) {
     const size_t head = rate * 3 / 20, tail_cut = rate / 5; // 150 ms after the press, 200 ms before the release
-    if (pcm.size() < min_samples + head + tail_cut) return {};
+    if (pcm.size() < min_samples + head + tail_cut) {
+        return {};
+    }
     const std::vector<int16_t> take(pcm.begin() + long(head), pcm.end() - long(tail_cut));
     double mean = 0;
-    for (int16_t v : take) mean += v;
+    for (int16_t v : take) {
+        mean += v;
+    }
     mean /= double(take.size());
     std::vector<float> out(take.size());
     // An 80 Hz high-pass after the offset: a handheld's microphone hears its own handling and the room's rumble.
@@ -291,7 +306,9 @@ inline std::vector<float> prepare(const std::vector<int16_t>& pcm) {
     std::vector<float> loudness(count);
     for (size_t w = 0; w < count; w++) {
         double sum = 0;
-        for (size_t i = w * window; i < (w + 1) * window; i++) sum += double(out[i]) * out[i];
+        for (size_t i = w * window; i < (w + 1) * window; i++) {
+            sum += double(out[i]) * out[i];
+        }
         loudness[w] = float(std::sqrt(sum / window));
     }
     std::vector<float> sorted = loudness;
@@ -308,23 +325,33 @@ inline std::vector<float> prepare(const std::vector<int16_t>& pcm) {
             last = std::max(last, std::min(count, w + 2));
         }
     }
-    if (first >= last || loudest < .004f) return {};
+    if (first >= last || loudest < .004f) {
+        return {};
+    }
     const size_t margin = rate / 12; // 80 ms of air either side
     const size_t from = first * window > margin ? first * window - margin : 0,
                  to = std::min(out.size(), last * window + margin);
     out = std::vector<float>(out.begin() + long(from), out.begin() + long(to));
-    if (out.size() < min_samples) return {};
+    if (out.size() < min_samples) {
+        return {};
+    }
     // The level from the voice's typical peak (the 99th percentile), so one click cannot set it; at most +36 dB.
     std::vector<float> magnitude(out.size());
-    for (size_t i = 0; i < out.size(); i++) magnitude[i] = std::abs(out[i]);
+    for (size_t i = 0; i < out.size(); i++) {
+        magnitude[i] = std::abs(out[i]);
+    }
     const size_t at = magnitude.size() * 99 / 100;
     std::nth_element(magnitude.begin(), magnitude.begin() + long(at), magnitude.end());
     const float gain = std::min(64.f, .6f / std::max(magnitude[at], .0001f));
     const size_t fade = rate / 200; // 5 ms, so the cut never clicks
     for (size_t i = 0; i < out.size(); i++) {
         float shape = 1;
-        if (i < fade) shape = float(i) / fade;
-        if (out.size() - i <= fade) shape = std::min(shape, float(out.size() - i - 1) / fade);
+        if (i < fade) {
+            shape = float(i) / fade;
+        }
+        if (out.size() - i <= fade) {
+            shape = std::min(shape, float(out.size() - i - 1) / fade);
+        }
         out[i] = std::tanh(out[i] * gain * 1.2f) / 1.2f * shape; // soft: anything past ~0.6 rounds off below 0.84
     }
     return out;
@@ -334,10 +361,12 @@ namespace detail {
 // A state-variable filter: low, band and high pass from one structure, stable at any setting below a sixth of the rate.
 struct Svf {
     float low = 0, band = 0, f = 0, q = 1;
+
     void set(float hz, int out_rate, float damping = 1.f) {
         f = 2 * std::sin(3.14159265f * std::min(hz, out_rate / 6.f) / out_rate);
         q = damping;
     }
+
     float run(float in) {
         low += f * band;
         const float high = in - low - q * band;
@@ -353,6 +382,7 @@ struct Shifter {
     size_t at = 0;
     double phase = 0, step = 0;
     double window = 1;
+
     void start(float semitones, int out_rate) {
         window = out_rate * .04;
         line.assign(size_t(window) + 8, 0.f);
@@ -360,6 +390,7 @@ struct Shifter {
         phase = 0;
         step = (1 - std::exp2(semitones / 12.0)) / window;
     }
+
     float run(float in) {
         line[at] = in;
         phase += step;
@@ -368,7 +399,9 @@ struct Shifter {
         for (double tap : {phase, phase + .5 >= 1 ? phase - .5 : phase + .5}) {
             const double delay = 2 + tap * window;
             double from = double(at) - delay;
-            while (from < 0) from += double(line.size());
+            while (from < 0) {
+                from += double(line.size());
+            }
             const size_t i = size_t(from) % line.size(), j = (i + 1) % line.size();
             const float frac = float(from - std::floor(from));
             const float s = float(std::sin(3.14159265358979 * tap));
@@ -387,16 +420,22 @@ struct Room {
     std::array<size_t, 2> pass_at{};
     std::array<float, 4> damp{};
     float feedback = .8f;
+
     void start(float size, int out_rate) {
         static constexpr std::array<int, 4> comb_ms = {29, 31, 34, 37};
         static constexpr std::array<int, 2> pass_ms = {5, 2};
-        for (size_t i = 0; i < combs.size(); i++) combs[i].assign(size_t(out_rate * comb_ms[i] / 1000), 0.f);
-        for (size_t i = 0; i < passes.size(); i++) passes[i].assign(size_t(out_rate * pass_ms[i] / 1000), 0.f);
+        for (size_t i = 0; i < combs.size(); i++) {
+            combs[i].assign(size_t(out_rate * comb_ms[i] / 1000), 0.f);
+        }
+        for (size_t i = 0; i < passes.size(); i++) {
+            passes[i].assign(size_t(out_rate * pass_ms[i] / 1000), 0.f);
+        }
         comb_at.fill(0);
         pass_at.fill(0);
         damp.fill(0);
         feedback = .7f + .17f * std::clamp(size, 0.f, 1.f);
     }
+
     float run(float in) {
         float out = 0;
         for (size_t i = 0; i < combs.size(); i++) {
@@ -443,12 +482,14 @@ class Player {
     uint32_t random = 0x2545F491;
     bool reading = false;
     float level_value = 0;
+
     float next_random() {
         random ^= random << 13;
         random ^= random >> 17;
         random ^= random << 5;
         return float(random & 0xffffff) / float(0xffffff);
     }
+
     void next_chunk(double size) {
         if (repeats > 0) {
             repeats--;
@@ -465,21 +506,28 @@ class Player {
 
 public:
     bool active() const { return source && (reading || tail || beep_left); }
+
     // How far through the recording playback is (0 to 1), for the playhead; backwards runs from 1 to 0.
     double progress() const {
-        if (!source || source->empty()) return 0;
+        if (!source || source->empty()) {
+            return 0;
+        }
         const double part = std::clamp(position / double(source->size()), 0.0, 1.0);
         return spec.backwards ? 1 - part : part;
     }
+
     // About how loud the last block was (0 to 1), for the talking face.
     float level() const { return level_value; }
+
     Voice current() const { return voice; }
+
     void stop() {
         source = nullptr;
         reading = false;
         tail = 0;
         level_value = 0;
     }
+
     void start(const std::vector<float>& pcm, Voice chosen, int output_rate) {
         source = &pcm;
         voice = chosen;
@@ -496,8 +544,12 @@ public:
         fade_in = 0;
         highpass = {};
         lowpass = {};
-        if (spec.highpass_hz > 0) highpass.set(spec.highpass_hz, out_rate, 1.2f);
-        if (spec.lowpass_hz > 0) lowpass.set(spec.lowpass_hz, out_rate, 1.2f);
+        if (spec.highpass_hz > 0) {
+            highpass.set(spec.highpass_hz, out_rate, 1.2f);
+        }
+        if (spec.lowpass_hz > 0) {
+            lowpass.set(spec.lowpass_hz, out_rate, 1.2f);
+        }
         static constexpr std::array<float, 4> bands = {400, 1000, 2200, 4500};
         for (size_t i = 0; i < bands.size(); i++) {
             analysis[i] = {};
@@ -506,10 +558,16 @@ public:
             synthesis[i].set(bands[i], out_rate, .5f);
         }
         envelope.fill(0);
-        for (size_t i = 0; i < shifters.size(); i++)
-            if (spec.shift[i] != 0) shifters[i].start(spec.shift[i], out_rate);
-            else shifters[i].line.clear();
-        if (spec.room > 0) room.start(spec.room, out_rate);
+        for (size_t i = 0; i < shifters.size(); i++) {
+            if (spec.shift[i] != 0) {
+                shifters[i].start(spec.shift[i], out_rate);
+            } else {
+                shifters[i].line.clear();
+            }
+        }
+        if (spec.room > 0) {
+            room.start(spec.room, out_rate);
+        }
         // A 110 Hz comb gives the robot its metal.
         comb.assign(spec.comb ? size_t(out_rate / 110) : 1, 0.f);
         comb_at = 0;
@@ -520,9 +578,12 @@ public:
         beep_left = 0;
         tail = 0;
     }
+
     // Adds (mixes) `frames` mono samples into `out`, scaled by `gain`. False once the sound has finished.
     bool render(float* out, size_t frames, const Bend& bend, float gain, size_t stride = 1, size_t channels = 1) {
-        if (!active()) return false;
+        if (!active()) {
+            return false;
+        }
         const std::vector<float>& pcm = *source;
         const double base = spec.speed * double(rate) / out_rate;
         const double size = double(pcm.size());
@@ -531,28 +592,39 @@ public:
         for (size_t i = 0; i < frames; i++) {
             float sample = 0;
             if (reading) {
-                if (spec.scratch && position >= chunk_end) next_chunk(size);
+                if (spec.scratch && position >= chunk_end) {
+                    next_chunk(size);
+                }
                 if (position >= size - 1) {
                     reading = false;
                     tail = tail_length;
-                    if (spec.beep) beep_left = size_t(out_rate) * 3 / 20;
+                    if (spec.beep) {
+                        beep_left = size_t(out_rate) * 3 / 20;
+                    }
                 } else {
                     const double at = spec.backwards ? size - 1 - position : position;
                     const size_t index = std::min(size_t(at), pcm.size() - 2);
                     const float fraction = float(at - double(index));
                     sample = pcm[index] + (pcm[index + 1] - pcm[index]) * fraction;
-                    if (fade_in) sample *= 1.f - float(fade_in--) / float(out_rate / 400 + 1);
+                    if (fade_in) {
+                        sample *= 1.f - float(fade_in--) / float(out_rate / 400 + 1);
+                    }
                     const double part = position / size;
                     double octaves = bend_at(bend, spec.backwards ? 1 - part : part);
                     if (spec.vibrato_hz > 0) {
                         octaves += spec.vibrato_octaves * std::sin(vibrato_phase);
                         vibrato_phase += two_pi * spec.vibrato_hz / out_rate;
-                        if (vibrato_phase > two_pi) vibrato_phase -= two_pi;
+                        if (vibrato_phase > two_pi) {
+                            vibrato_phase -= two_pi;
+                        }
                     }
                     position += base * (spec.scratch ? chunk_speed : 1) * std::exp2(octaves);
                 }
-            } else if (tail) tail--;
-            else if (!beep_left) break;
+            } else if (tail) {
+                tail--;
+            } else if (!beep_left) {
+                break;
+            }
             // The radio's "over" beep after the last word.
             if (beep_left) {
                 beep_left--;
@@ -573,17 +645,25 @@ public:
             }
             if (!shifters[0].line.empty()) {
                 float shifted = shifters[0].run(sample);
-                if (!shifters[1].line.empty()) shifted += shifters[1].run(sample);
+                if (!shifters[1].line.empty()) {
+                    shifted += shifters[1].run(sample);
+                }
                 sample = sample * spec.dry + shifted;
             }
             if (spec.ring_mix > 0) {
                 const float ring = float(std::sin(ring_phase));
                 ring_phase += two_pi * spec.ring_hz / out_rate;
-                if (ring_phase > two_pi) ring_phase -= two_pi;
+                if (ring_phase > two_pi) {
+                    ring_phase -= two_pi;
+                }
                 sample = sample * (1 - spec.ring_mix) + sample * ring * spec.ring_mix;
             }
-            if (spec.highpass_hz > 0) sample = highpass.run(sample);
-            if (spec.drive > 0) sample = std::tanh(sample * spec.drive) / std::tanh(spec.drive);
+            if (spec.highpass_hz > 0) {
+                sample = highpass.run(sample);
+            }
+            if (spec.drive > 0) {
+                sample = std::tanh(sample * spec.drive) / std::tanh(spec.drive);
+            }
             if (spec.lowpass_hz > 0) {
                 lowpass.run(sample);
                 sample = lowpass.low;
@@ -597,7 +677,9 @@ public:
                 sample = held;
             }
             if (spec.wobble > 0) {
-                if (next_random() < 8.f / out_rate) wobble_target = next_random();
+                if (next_random() < 8.f / out_rate) {
+                    wobble_target = next_random();
+                }
                 wobble += (wobble_target - wobble) * (20.f / out_rate);
                 sample *= 1 - spec.wobble * .6f * wobble;
             }
@@ -613,14 +695,20 @@ public:
                 delay_at = (delay_at + 1) % delay.size();
                 sample = sample * .8f + repeat * spec.echo_mix;
             }
-            if (spec.room > 0) sample += room.run(sample) * spec.room * .9f;
+            if (spec.room > 0) {
+                sample += room.run(sample) * spec.room * .9f;
+            }
             // A soft limit instead of a hard clip: loud voices round off rather than crackle.
             sample = std::tanh(sample * spec.gain * gain * 1.1f) * .92f;
             energy += double(sample) * sample;
-            for (size_t c = 0; c < channels; c++) out[i * stride + c] += sample;
+            for (size_t c = 0; c < channels; c++) {
+                out[i * stride + c] += sample;
+            }
         }
         level_value = frames ? float(std::min(1.0, std::sqrt(energy / double(frames)) * 3)) : 0;
-        if (!reading && !tail && !beep_left) source = nullptr;
+        if (!reading && !tail && !beep_left) {
+            source = nullptr;
+        }
         return active();
     }
 };
@@ -638,14 +726,18 @@ inline std::vector<float> render_all(const std::vector<float>& pcm, Voice voice,
         player.render(block.data(), block.size(), bend, 1);
         out.insert(out.end(), block.begin(), block.end());
     }
-    while (!out.empty() && out.back() == 0) out.pop_back();
+    while (!out.empty() && out.back() == 0) {
+        out.pop_back();
+    }
     return out;
 }
 
 // Fewer columns from more (the loudest of each group), for the small drawings.
 inline std::vector<float> fewer(const std::vector<float>& columns, int count) {
     std::vector<float> out(size_t(std::max(0, count)), 0.f);
-    if (columns.empty()) return out;
+    if (columns.empty()) {
+        return out;
+    }
     for (size_t i = 0; i < columns.size(); i++) {
         float& to = out[std::min(out.size() - 1, i * out.size() / columns.size())];
         to = std::max(to, columns[i]);
@@ -656,12 +748,16 @@ inline std::vector<float> fewer(const std::vector<float>& columns, int count) {
 // One column of the waveform drawing: the loudest point in each of `columns` slices of the sound (0 to 1).
 inline std::vector<float> peaks(const std::vector<float>& pcm, int columns) {
     std::vector<float> out(size_t(std::max(0, columns)), 0.f);
-    if (pcm.empty() || columns <= 0) return out;
+    if (pcm.empty() || columns <= 0) {
+        return out;
+    }
     for (int c = 0; c < columns; c++) {
         const size_t from = pcm.size() * size_t(c) / size_t(columns),
                      to = std::max(from + 1, pcm.size() * size_t(c + 1) / size_t(columns));
         float top = 0;
-        for (size_t i = from; i < to && i < pcm.size(); i++) top = std::max(top, std::abs(pcm[i]));
+        for (size_t i = from; i < to && i < pcm.size(); i++) {
+            top = std::max(top, std::abs(pcm[i]));
+        }
         out[size_t(c)] = std::min(1.f, top);
     }
     return out;
@@ -675,7 +771,9 @@ inline bool write_wav(const std::filesystem::path& path, const std::vector<float
     const auto temporary = path.string() + ".tmp";
     {
         std::ofstream file(temporary, std::ios::binary | std::ios::trunc);
-        if (!file) return false;
+        if (!file) {
+            return false;
+        }
         const uint32_t bytes = uint32_t(pcm.size() * 2);
         auto u32 = [&](uint32_t v) {
             const char b[4] = {char(v), char(v >> 8), char(v >> 16), char(v >> 24)};
@@ -704,7 +802,9 @@ inline bool write_wav(const std::filesystem::path& path, const std::vector<float
             data[i * 2 + 1] = char(v >> 8);
         }
         file.write(data.data(), std::streamsize(data.size()));
-        if (!file) return false;
+        if (!file) {
+            return false;
+        }
     }
     std::filesystem::rename(temporary, path, ec);
     return !ec;
@@ -718,24 +818,35 @@ inline std::vector<float> read_wav(const std::filesystem::path& path, int* sampl
         return uint32_t(uint8_t(bytes[at])) | uint32_t(uint8_t(bytes[at + 1])) << 8 |
                uint32_t(uint8_t(bytes[at + 2])) << 16 | uint32_t(uint8_t(bytes[at + 3])) << 24;
     };
-    auto u16 = [&](size_t at) { return uint16_t(uint8_t(bytes[at]) | uint8_t(bytes[at + 1]) << 8); };
-    if (bytes.size() < 44 || std::string(bytes.data(), 4) != "RIFF" || std::string(bytes.data() + 8, 4) != "WAVE")
+    auto u16 = [&](size_t at) {
+        return uint16_t(uint8_t(bytes[at]) | uint8_t(bytes[at + 1]) << 8);
+    };
+    if (bytes.size() < 44 || std::string(bytes.data(), 4) != "RIFF" || std::string(bytes.data() + 8, 4) != "WAVE") {
         return {};
+    }
     int found_rate = 0;
     bool pcm16_mono = false;
     for (size_t at = 12; at + 8 <= bytes.size();) {
         const std::string id(bytes.data() + at, 4);
         const uint32_t size = u32(at + 4);
         const size_t body = at + 8;
-        if (body + size > bytes.size()) break;
+        if (body + size > bytes.size()) {
+            break;
+        }
         if (id == "fmt " && size >= 16) {
             pcm16_mono = u16(body) == 1 && u16(body + 2) == 1 && u16(body + 14) == 16;
             found_rate = int(u32(body + 4));
         } else if (id == "data") {
-            if (!pcm16_mono || found_rate < 8000 || found_rate > 48000 || size > uint32_t(found_rate) * 120) return {};
+            if (!pcm16_mono || found_rate < 8000 || found_rate > 48000 || size > uint32_t(found_rate) * 120) {
+                return {};
+            }
             std::vector<float> out(size / 2);
-            for (size_t i = 0; i < out.size(); i++) out[i] = float(int16_t(u16(body + i * 2))) / 32768.f;
-            if (sample_rate) *sample_rate = found_rate;
+            for (size_t i = 0; i < out.size(); i++) {
+                out[i] = float(int16_t(u16(body + i * 2))) / 32768.f;
+            }
+            if (sample_rate) {
+                *sample_rate = found_rate;
+            }
             return out;
         }
         at = body + size + (size & 1);
@@ -769,7 +880,9 @@ inline SlotStyle parse_style(const std::string& text) {
         if (line.rfind("voice=", 0) == 0) {
             try {
                 const int v = std::stoi(line.substr(6));
-                if (v >= 0 && v < voice_count) style.voice = Voice(v);
+                if (v >= 0 && v < voice_count) {
+                    style.voice = Voice(v);
+                }
             } catch (const std::exception&) {}
         } else if (line.rfind("bend=", 0) == 0) {
             size_t from = 5;
@@ -777,7 +890,9 @@ inline SlotStyle parse_style(const std::string& text) {
                 const size_t comma = std::min(line.find(',', from), line.size());
                 try {
                     const float v = std::stof(line.substr(from, comma - from));
-                    if (std::isfinite(v)) style.bend[size_t(i)] = std::clamp(v, -bend_octaves, bend_octaves);
+                    if (std::isfinite(v)) {
+                        style.bend[size_t(i)] = std::clamp(v, -bend_octaves, bend_octaves);
+                    }
                 } catch (const std::exception&) {}
                 from = comma + 1;
             }

@@ -46,6 +46,7 @@ public:
     MapCapture& operator=(const MapCapture&) = delete;
 
     bool ready() const { return shadow_ != nullptr; }
+
     // Snapshots the live game and starts a capture if the worker is idle.
     bool request(Core& live);
     bool busy() const;

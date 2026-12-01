@@ -212,8 +212,8 @@ inline constexpr FrameStyleInfo frame_styles[] = {
      FrameKind::Tv, 0x9C9C9E, 0x7C7C80, 3, 0x0E1012, 0x3A3D42, 0x4A4A4E, "", 0x5A5A5E, 0xE0302A, 0},
     {"tv-wood", "nes,sms,sg,atari,atari5200,coleco,intellivision,pico", "Wood-grain TV", FrameKind::TvWood, 0x7A4E2A,
      0x4E2F17, 0, 0x0E1012, 0x3A3D42, 0x2A2A2C, "", 0xB9B4A8, 0xE0302A, 2},
-    {"monitor", "dos,msx,cpc,zx,c64,amiga,scummvm,flash", "PC monitor", FrameKind::Monitor, 0xDCD3BC, 0xC4BAA0, 3,
-     0x0E1012, 0x3A3D42, 0x6F6858, "", 0xCDC4AA, 0x4CD964, 0},
+    {"monitor", "dos,msx,cpc,zx,c64,amiga,scummvm,flash,easyrpg", "PC monitor", FrameKind::Monitor, 0xDCD3BC,
+     0xC4BAA0, 3, 0x0E1012, 0x3A3D42, 0x6F6858, "", 0xCDC4AA, 0x4CD964, 0},
     {"ctr-dark", "3ds", "3DS · Clean dark", FrameKind::Ctr, 0x15161A, 0x0F1013, 0, 0, 0, 0, "", 0, 0, 0},
     {"ctr-cosmos", "3ds", "3DS · Cosmos Black", FrameKind::Ctr, 0x34373D, 0x1E2024, 0, 0, 0, 0, "", 0, 0, 0},
     {"ctr-aqua", "3ds", "3DS · Aqua Blue", FrameKind::Ctr, 0x4FB6D6, 0x2F8FB0, 0, 0, 0, 0, "", 0, 0, 0},
@@ -227,27 +227,60 @@ inline constexpr int frame_style_count = int(sizeof(frame_styles) / sizeof(frame
 // Whether a style is offered for a system's games ("off" always is).
 constexpr bool frame_fits(const FrameStyleInfo& style, std::string_view system) {
     std::string_view list = style.system;
-    if (list.empty()) return true;
+    if (list.empty()) {
+        return true;
+    }
     while (!list.empty()) {
         const size_t comma = list.find(',');
-        if (list.substr(0, comma) == system) return true;
-        if (comma == std::string_view::npos) break;
+        if (list.substr(0, comma) == system) {
+            return true;
+        }
+        if (comma == std::string_view::npos) {
+            break;
+        }
         list.remove_prefix(comma + 1);
     }
     return false;
 }
 
 // Which machine's front a console frame draws, from its slug (None: the plain front in the style's colours).
-enum class Badge { None, Nes, Snes, Md, Sms, Psx, N64, Zx, C64 };
+enum class Badge {
+    None,
+    Nes,
+    Snes,
+    Md,
+    Sms,
+    Psx,
+    N64,
+    Zx,
+    C64
+};
+
 constexpr Badge badge_of(std::string_view slug) {
-    if (slug == "nes") return Badge::Nes;
-    if (slug == "snes") return Badge::Snes;
-    if (slug == "md") return Badge::Md;
-    if (slug == "sms") return Badge::Sms;
-    if (slug == "psx") return Badge::Psx;
-    if (slug == "n64") return Badge::N64;
-    if (slug == "zx") return Badge::Zx;
-    if (slug == "c64") return Badge::C64;
+    if (slug == "nes") {
+        return Badge::Nes;
+    }
+    if (slug == "snes") {
+        return Badge::Snes;
+    }
+    if (slug == "md") {
+        return Badge::Md;
+    }
+    if (slug == "sms") {
+        return Badge::Sms;
+    }
+    if (slug == "psx") {
+        return Badge::Psx;
+    }
+    if (slug == "n64") {
+        return Badge::N64;
+    }
+    if (slug == "zx") {
+        return Badge::Zx;
+    }
+    if (slug == "c64") {
+        return Badge::C64;
+    }
     return Badge::None;
 }
 

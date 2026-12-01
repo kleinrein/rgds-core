@@ -1,0 +1,189 @@
+# UTF-8 source	translation. One entry per line.
+{0} of {1}	{0} van {1}
+Every button works	Alle knoppen werken
+Only the handheld's own pad reports {0}	Alleen de eigen bediening van de handheld meldt {0}
+Every square responds	Elk vakje reageert
+Record something first	Neem eerst iets op
+No sound output: {0}	Geen geluidsuitvoer: {0}
+SDL cannot record here: {0}	SDL kan hier niet opnemen: {0}
+no microphone	geen microfoon
+Recording	Opnemen
+Could not save the report	Kan het rapport niet bewaren
+Report saved	Rapport bewaard
+Starting over	Opnieuw beginnen
+All buttons work	Alle knoppen werken
+No stick on	Geen stick op
+this computer	deze computer
+go round	draai rond
+keyboard	toetsenbord
+Presses show here	Drukken verschijnen hier
+first	eerste
+Press every button on the list below	Druk op elke knop in de lijst hieronder
+Pages	Pagina’s
+Every button is listened to: tap a tab to leave	Elke knop wordt gevolgd: tik op een tabblad om verder te gaan
+Stick round	Stick rond
+L3 click	L3-klik
+handheld only	alleen op de handheld
+The system's keys (not waited for)	De systeemknoppen (niet vereist)
+seen	gezien
+Home closes this app, power sleeps, volume changes the level.	Home sluit de app, aan/uit laat slapen, volume wijzigt het niveau.
+{0} of {1} squares	{0} van {1} vakjes
+{0} covered	{0} bedekt
+{0} reports/s	{0} metingen/s
+jitter {0} px	trilling {0} px
+hold still for jitter	houd stil voor trilling
+{0} / {1} fingers	{0} / {1} vingers
+Draw on the lower screen	Teken op het onderste scherm
+Square test	Vakjestest
+Paint every square	Kleur elk vakje
+Slide a finger over the whole screen	Veeg met een vinger over het hele scherm
+Draw here with one finger or more	Teken hier met een of meer vingers
+Squares	Vakjes
+Side by side: the two bars should stay in line	Naast elkaar: de twee balken moeten gelijk blijven
+Over the hinge: no jump or pause in the gap	Over het scharnier: geen sprong of pauze in de opening
+X: other sweep   A, B or a tap: stop	X: andere sweep   A, B of een tik: stop
+{0} on the lower screen	{0} op het onderste scherm
+Look for pixels that stay dark or lit, and for bands in the ramps.	Let op pixels die donker of aan blijven, en op banden in de verlopen.
+Screen	Scherm
+Sync	Sync
+Sync test	Synctest
+across the hinge	over het scharnier
+Show on	Tonen op
+Sweep	Sweep
+Your recording	Je opname
+1 kHz tone	Toon van 1 kHz
+Play a tone below	Speel hieronder een toon af
+Each side alone, then a sweep	Elke kant apart, dan een sweep
+Microphone	Microfoon
+silence	stilte
+loudest {0} dB	luidst {0} dB
+off	uit
+Speak or blow while it listens	Praat of blaas terwijl hij luistert
+Recording...	Opnemen…
+No recording yet	Nog geen opname
+Play	Afspelen
+Recording: speak now	Opnemen: spreek nu
+Listening: speak, clap or blow	Luistert: praat, klap of blaas
+Playing: listen to each side	Speelt af: luister naar elke kant
+Nothing is opened until you play or listen	Er wordt niets geopend tot je afspeelt of luistert
+Sound is free again	Het geluid is weer vrij
+{0}% strength	{0}% sterkte
+Tap a pattern below to feel it	Tik hieronder op een patroon om het te voelen
+Rumble {0}%	Trillen {0}%
+Felt through the motor at this strength, apart from the Menu haptics setting	Voelbaar via de motor met deze sterkte, los van de instelling voor menu-haptiek
+No motor on this computer: the pattern is drawn, not felt	Geen motor op deze computer: het patroon wordt getekend, niet gevoeld
+Held rumble, as games use it	Aanhoudend trillen, zoals games het gebruiken
+Not on this computer	Niet op deze computer
+No power supplies under {0}	Geen voedingen onder {0}
+No battery among the power supplies	Geen accu tussen de voedingen
+Not reported	Niet gemeld
+Chart above	Grafiek hierboven
+Power supplies	Voedingen
+connected	verbonden
+not connected	niet verbonden
+Lid	Klep
+{0} problem	{0} probleem
+{0} problems	{0} problemen
+{0} of {1} work	{0} van {1} werken
+Change	Wijzigen
+Save report	Rapport bewaren
+saved	bewaard
+Buttons	Knoppen
+Screens	Schermen
+Sound	Geluid
+Rumble	Trillen
+Report	Rapport
+Buttons & stick	Knoppen en stick
+Sound & microphone	Geluid en microfoon
+Battery & lid	Accu en klep
+Black	Zwart
+Grey 50%	Grijs 50%
+Grey steps	Grijstrappen
+Smooth ramp	Vloeiend verloop
+Colour ramps	Kleurverlopen
+Checker 1 pixel	Dambord 1 pixel
+Checker 16	Dambord 16
+Top	Boven
+Bottom	Onder
+Record 3 s	3 s opnemen
+Play back	Afspelen
+Listen	Luisteren
+then play back	dan afspelen
+louder	luider
+live meter	live-meter
+Not checked	Niet gecontroleerd
+Works	Werkt
+Problem	Probleem
+Up	Omhoog
+Down	Omlaag
+Stick	Stick
+Position	Positie
+Reach	Bereik
+Roundness error	Rondheidsfout
+Rests off centre	Rust uit het midden
+Buttons from	Knoppen van
+Power button	Aan/uit
+Volume +	Volume +
+Volume -	Volume -
+Current	Stroom
+Power	Vermogen
+Temperature	Temperatuur
+Charge	Lading
+Handled by the system	Geregeld door het systeem
+Closing it puts the handheld to sleep	Dichtklappen laat de handheld slapen
+Not readable	Niet leesbaar
+Closed	Dicht
+Open	Open
+Unfavourite	Favoriet weg
+Mains	Netstroom
+Wireless	Draadloos
+Discharging	Ontladen
+Not charging	Laadt niet op
+Full	Vol
+Unknown	Onbekend
+{0} of {1} ticked	{0} van {1} afgevinkt
+stick reach {0}	stickbereik {0}
+{0} of {1} patterns shown	{0} van {1} patronen getoond
+left	links
+right	rechts
+sweep	sweep
+Nothing played yet	Nog niets afgespeeld
+Played {0}	Afgespeeld: {0}
+Not listened to yet	Nog niet geluisterd
+Loudest {0} dB	Luidst {0} dB
+heard sound	geluid gehoord
+nearly silent	bijna stil
+{0} played	{0} afgespeeld
+No microphone	Geen microfoon
+Battery found, no charge reading	Batterij gevonden, geen laadstand
+Closing it puts the handheld to sleep; the system handles it	Dichtklappen zet de handheld in slaap; het systeem regelt dat
+Draw on either screen	Teken op een van beide schermen
+Every square on the top screen responds	Elk vakje op het bovenste scherm reageert
+Headphones plugged in: the sound goes to them	Koptelefoon ingeplugd: het geluid gaat daarheen
+Headphones: not plugged in	Koptelefoon: niet ingeplugd
+Headphones: the jack cannot be read	Koptelefoon: de aansluiting is niet te lezen
+Hear nothing? Turn the volume up with Volume +.	Hoor je niets? Zet het volume hoger met Volume +.
+Listening stopped after 30 s	Luisteren gestopt na 30 s
+Lower screen done	Onderste scherm klaar
+No jack switch found	Geen schakelaar in de aansluiting gevonden
+Not tested here	Hier niet getest
+Not tried yet	Nog niet geprobeerd
+Now the lower screen	Nu het onderste scherm
+Now the top screen	Nu het bovenste scherm
+Open the Battery page	Open de pagina Batterij
+Paint every square here too	Kleur ook hier elk vakje
+Plug headphones in once	Plug één keer een koptelefoon in
+Plugged in and out	In- en uitgeplugd
+Press again	Druk nog een keer
+R3 click	R3-klik
+Right stick round	Rechterstick rond
+Saved to {0}	Opgeslagen in {0}
+Seen plugged in, not out yet	Ingeplugd gezien, nog niet uitgeplugd
+This screen is a touchscreen as well	Ook dit scherm is een touchscreen
+Top screen done	Bovenste scherm klaar
+Top screen: {0} covered	Bovenste scherm: {0} bedekt
+both	beide
+clears every result	wist alle resultaten
+right stick reach {0}	bereik rechterstick {0}
+top {0} of {1}	boven {0} van {1}
+{0}% charged	{0}% opgeladen

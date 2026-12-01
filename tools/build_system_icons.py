@@ -62,7 +62,7 @@ CATALOG = [
     ('pico', 'Sega Pico', 'PICO', 'PICO'),
     ('vectrex', 'Vectrex', 'VECTREX', 'VECTREX'),
     ('wonderswan', 'WonderSwan', 'WS', 'WONDERSWAN,WS'),
-    ('rpgmaker', 'RPG Maker', 'RPG', 'RPGMAKER,EASYRPG'),
+    ('easyrpg', 'EasyRPG', 'RPG', 'EASYRPG,RPGMAKER'),
     ('flash', 'Flash', 'FLASH', 'FLASH,FLASHPOINT'),
 ]
 

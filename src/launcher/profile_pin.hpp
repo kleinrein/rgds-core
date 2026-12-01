@@ -24,15 +24,22 @@ inline std::array<uint8_t, 32> sha256(const std::string& message) {
                                  0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19};
     std::string data = message;
     data.push_back(char(0x80));
-    while (data.size() % 64 != 56) data.push_back('\0');
+    while (data.size() % 64 != 56) {
+        data.push_back('\0');
+    }
     const uint64_t bits = uint64_t(message.size()) * 8;
-    for (int i = 7; i >= 0; i--) data.push_back(char((bits >> (i * 8)) & 0xff));
-    const auto rotate = [](uint32_t x, int n) { return (x >> n) | (x << (32 - n)); };
+    for (int i = 7; i >= 0; i--) {
+        data.push_back(char((bits >> (i * 8)) & 0xff));
+    }
+    const auto rotate = [](uint32_t x, int n) {
+        return (x >> n) | (x << (32 - n));
+    };
     for (size_t chunk = 0; chunk < data.size(); chunk += 64) {
         std::array<uint32_t, 64> w{};
-        for (size_t i = 0; i < 16; i++)
+        for (size_t i = 0; i < 16; i++) {
             w[i] = uint32_t(uint8_t(data[chunk + i * 4])) << 24 | uint32_t(uint8_t(data[chunk + i * 4 + 1])) << 16 |
                    uint32_t(uint8_t(data[chunk + i * 4 + 2])) << 8 | uint32_t(uint8_t(data[chunk + i * 4 + 3]));
+        }
         for (size_t i = 16; i < 64; i++) {
             const uint32_t s0 = rotate(w[i - 15], 7) ^ rotate(w[i - 15], 18) ^ (w[i - 15] >> 3),
                            s1 = rotate(w[i - 2], 17) ^ rotate(w[i - 2], 19) ^ (w[i - 2] >> 10);
@@ -46,11 +53,16 @@ inline std::array<uint8_t, 32> sha256(const std::string& message) {
                            majority = (v[0] & v[1]) ^ (v[0] & v[2]) ^ (v[1] & v[2]), two = s0 + majority;
             v = {one + two, v[0], v[1], v[2], v[3] + one, v[4], v[5], v[6]};
         }
-        for (size_t i = 0; i < 8; i++) h[i] += v[i];
+        for (size_t i = 0; i < 8; i++) {
+            h[i] += v[i];
+        }
     }
     std::array<uint8_t, 32> out{};
-    for (size_t i = 0; i < 8; i++)
-        for (size_t j = 0; j < 4; j++) out[i * 4 + j] = uint8_t(h[i] >> (24 - j * 8));
+    for (size_t i = 0; i < 8; i++) {
+        for (size_t j = 0; j < 4; j++) {
+            out[i * 4 + j] = uint8_t(h[i] >> (24 - j * 8));
+        }
+    }
     return out;
 }
 
@@ -79,7 +91,9 @@ inline std::string pin_salt() {
     random.read(reinterpret_cast<char*>(bytes.data()), std::streamsize(bytes.size()));
     if (!random) { // never on a real system; a salt only has to differ
         const auto now = uint64_t(std::time(nullptr));
-        for (size_t i = 0; i < bytes.size(); i++) bytes[i] = uint8_t(now >> (i * 8));
+        for (size_t i = 0; i < bytes.size(); i++) {
+            bytes[i] = uint8_t(now >> (i * 8));
+        }
     }
     return pin_hex(bytes.data(), bytes.size());
 }
@@ -98,9 +112,13 @@ inline bool pin_matches(const std::string& stored, const std::string& pin) {
 
 // Five wrong tries wait 30 seconds, then doubling to five minutes.
 inline long pin_wait_after(int tries) {
-    if (tries < 5) return 0;
+    if (tries < 5) {
+        return 0;
+    }
     long wait = 30;
-    for (int i = 5; i < tries && wait < 300; i++) wait *= 2;
+    for (int i = 5; i < tries && wait < 300; i++) {
+        wait *= 2;
+    }
     return wait > 300 ? 300 : wait;
 }
 }

@@ -5,14 +5,19 @@
 
 static std::string homebrew_size(double bytes) {
     char text[32];
-    if (bytes >= 1048576) std::snprintf(text, sizeof text, "%.1f MB", bytes / 1048576.0);
-    else std::snprintf(text, sizeof text, "%d KB", std::max(1, int(bytes / 1024)));
+    if (bytes >= 1048576) {
+        std::snprintf(text, sizeof text, "%.1f MB", bytes / 1048576.0);
+    } else {
+        std::snprintf(text, sizeof text, "%d KB", std::max(1, int(bytes / 1024)));
+    }
     return text;
 }
 
 std::string App::homebrew_row_value(int i) {
     const auto prefix = "hb_" + std::to_string(i) + "_";
-    if (device_status[prefix + "installed"] == "1") return locale.text("In library");
+    if (device_status[prefix + "installed"] == "1") {
+        return locale.text("In library");
+    }
     const double size = std::atof(device_status[prefix + "size"].c_str());
     if (worker > 0 && worker_action == "device.homebrew-get" &&
         device_status["hb_get"] == device_status[prefix + "id"]) {
@@ -27,13 +32,17 @@ void App::homebrew_top(SDL_Renderer* r, int screen) {
     // The note when the shelf is empty is the settings pages' own card; otherwise the shelf's card with the content
     // centred in it (`y` is that content's origin).
     const int y = screen + 24;
-    if (count || homebrew_loading()) settings_card(r, 24, screen + top_card_y, 592, top_card_h);
+    if (count || homebrew_loading()) {
+        settings_card(r, 24, screen + top_card_y, 592, top_card_h);
+    }
     // L and R as in a game library: the shoulder tabs name the shelves either side
     const auto shelves = homebrew_shelves();
     if (shelves.size() > 1) {
         const auto at = std::find(shelves.begin(), shelves.end(), homebrew_system);
         const size_t i = at == shelves.end() ? 0 : size_t(at - shelves.begin()), n = shelves.size();
-        auto name = [](const std::string& id) { return id == "gba" ? "GBA" : id == "nes" ? "NES" : "DS"; };
+        auto name = [](const std::string& id) {
+            return id == "gba" ? "GBA" : id == "nes" ? "NES" : "DS";
+        };
         shoulder_tab(r, screen, false, "L", name(shelves[(i + n - 1) % n]));
         shoulder_tab(r, screen, true, "R", name(shelves[(i + 1) % n]));
     }
@@ -55,7 +64,9 @@ void App::homebrew_top(SDL_Renderer* r, int screen) {
     // The cover on the left (the system's cartridge until it arrives), as on the Game info page.
     const SDL_Rect frame{44, y + 76, 236, 300};
     if (!cover.empty() && fs::exists(cover)) {
-        if (!media.ready(r, cover)) media.request(r, cover);
+        if (!media.ready(r, cover)) {
+            media.request(r, cover);
+        }
         SDL_Rect box = media.fitted_box(r, cover, frame);
         alpha_round(r, box.x - 2, box.y + 4, box.w + 4, box.h + 4, 12, shadow_colour(), preferences.dark ? 70 : 28);
         round_rect(r, box.x - 4, box.y - 4, box.w + 8, box.h + 8, 12, "line");
@@ -81,14 +92,17 @@ void App::homebrew_top(SDL_Renderer* r, int screen) {
     at += 8;
     int x = left;
     auto chip = [&](const std::string& text, bool accent) {
-        if (text.empty()) return;
+        if (text.empty()) {
+            return;
+        }
         const int w = std::min(width, label_width(text, 14, false) + 26);
         if (x + w > left + width) {
             x = left;
             at += 38;
         }
-        if (accent) fill_round(r, x, at, w, 30, 15, theme.at("accent"));
-        else {
+        if (accent) {
+            fill_round(r, x, at, w, 30, 15, theme.at("accent"));
+        } else {
             round_rect(r, x, at, w, 30, 15, "line");
             round_rect(r, x + 1, at + 1, w - 2, 28, 14, "slot");
         }
@@ -97,7 +111,9 @@ void App::homebrew_top(SDL_Renderer* r, int screen) {
         x += w + 8;
     };
     std::string license = device_status[prefix + "license"];
-    if (license.rfind("GBA Jam 2026", 0) == 0) license = "GBA Jam 2026";
+    if (license.rfind("GBA Jam 2026", 0) == 0) {
+        license = "GBA Jam 2026";
+    }
     chip(shelf, true);
     chip(license, false);
     chip(homebrew_size(std::atof(device_status[prefix + "size"].c_str())), false);
@@ -122,6 +138,8 @@ void App::homebrew_top(SDL_Renderer* r, int screen) {
         // a failed download says why, in place of the description, until the next request
         const bool failed = worker <= 0 && worker_action == "device.homebrew-get" && device_status["state"] == "error";
         const std::string about = failed ? device_status["message"] : device_status[prefix + "about"];
-        if (!about.empty()) raw_wrapped(r, about, left, at, 16, width, 5);
+        if (!about.empty()) {
+            raw_wrapped(r, about, left, at, 16, width, 5);
+        }
     }
 }

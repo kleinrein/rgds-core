@@ -55,28 +55,51 @@ int main(int argc, char** argv) {
     bool async = false, bench = false, drive = false;
     for (int i = 1; i < argc; ++i) {
         std::string a = argv[i];
-        auto next = [&]() -> std::string { return i + 1 < argc ? argv[++i] : ""; };
-        if (a == "--rom") o.rom = next();
-        else if (a == "--data") o.data_root = next();
-        else if (a == "--profiles") o.profile_dirs.push_back(next());
-        else if (a == "--fonts") o.font_dir = next();
-        else if (a == "--art") o.art_dir = next();
-        else if (a == "--core") o.core_library = next(); // a libretro core (with --system), as rgds-play takes it
-        else if (a == "--system") o.system = next();
-        else if (a == "--system-dir") o.system_dir = next();
-        else if (a == "--preferences") o.preferences = next();
-        else if (a == "--palette") palette = next();
-        else if (a == "--save-source") o.save_sources.push_back(next());
-        else if (a == "--script") script = next();
-        else if (a == "--out") out_dir = next();
-        else if (a == "--hashes") hashes = next();
-        else if (a == "--state-hashes") state_hashes = next();
-        else if (a == "--no-companion") o.companion = false;
-        else if (a == "--async") async = true;
-        else if (a == "--drive") drive = true;
-        else if (a == "--bench") bench = true; // time each frame, drawing the companion when it changes, as the player
-        else if (a == "--panel") {
-            if (std::sscanf(next().c_str(), "%dx%d", &pw, &ph) != 2) return 2;
+        auto next = [&]() -> std::string {
+            return i + 1 < argc ? argv[++i] : "";
+        };
+        if (a == "--rom") {
+            o.rom = next();
+        } else if (a == "--data") {
+            o.data_root = next();
+        } else if (a == "--profiles") {
+            o.profile_dirs.push_back(next());
+        } else if (a == "--fonts") {
+            o.font_dir = next();
+        } else if (a == "--art") {
+            o.art_dir = next();
+        } else if (a == "--core") {
+            o.core_library = next(); // a libretro core (with --system), as rgds-play takes it
+        } else if (a == "--system") {
+            o.system = next();
+        } else if (a == "--system-dir") {
+            o.system_dir = next();
+        } else if (a == "--preferences") {
+            o.preferences = next();
+        } else if (a == "--palette") {
+            palette = next();
+        } else if (a == "--save-source") {
+            o.save_sources.push_back(next());
+        } else if (a == "--script") {
+            script = next();
+        } else if (a == "--out") {
+            out_dir = next();
+        } else if (a == "--hashes") {
+            hashes = next();
+        } else if (a == "--state-hashes") {
+            state_hashes = next();
+        } else if (a == "--no-companion") {
+            o.companion = false;
+        } else if (a == "--async") {
+            async = true;
+        } else if (a == "--drive") {
+            drive = true;
+        } else if (a == "--bench") {
+            bench = true; // time each frame, drawing the companion when it changes, as the player
+        } else if (a == "--panel") {
+            if (std::sscanf(next().c_str(), "%dx%d", &pw, &ph) != 2) {
+                return 2;
+            }
         } else {
             std::fprintf(stderr, "unknown argument %s\n", a.c_str());
             return 2;
@@ -100,19 +123,24 @@ int main(int argc, char** argv) {
             std::istringstream in(line);
             long frame;
             std::string what, arg;
-            if (!(in >> frame >> what) || what[0] == '#') continue;
+            if (!(in >> frame >> what) || what[0] == '#') {
+                continue;
+            }
             std::getline(in, arg); // the rest of the line: paths may hold spaces
             arg.erase(0, arg.find_first_not_of(" \t"));
             uint32_t buttons;
             if (what == "shot" || what == "capture" || what == "quit" || what == "status" || what == "hudshot" ||
-                what == "gameshot" || what == "state-save" || what == "state-load")
+                what == "gameshot" || what == "state-save" || what == "state-load") {
                 commands.insert({frame, {what, arg}});
-            else if (parse_buttons(what, buttons)) holds[frame] = buttons;
-            else {
+            } else if (parse_buttons(what, buttons)) {
+                holds[frame] = buttons;
+            } else {
                 std::fprintf(stderr, "bad script line: %s\n", line.c_str());
                 return 2;
             }
-            if (what == "quit") last = frame;
+            if (what == "quit") {
+                last = frame;
+            }
         }
     }
     Session s;
@@ -134,7 +162,9 @@ int main(int argc, char** argv) {
     Colour colour;
     if (!palette.empty()) {
         colour.set(s.core(), parse_palette(palette), 0);
-        if (s.companion()) s.companion()->set_colour(colour);
+        if (s.companion()) {
+            s.companion()->set_colour(colour);
+        }
     }
     uint32_t buttons = 0;
     std::vector<double> emulate_ms, draw_ms;
@@ -148,7 +178,9 @@ int main(int argc, char** argv) {
             draw_game(top, colour.apply(s.game()), Fit::Integer);
             s.render_companion(bottom, look);
             std::string path = out_dir + "/" + c.arg + ".bmp";
-            if (!write_bmp(path, top, &bottom)) std::fprintf(stderr, "cannot write %s\n", path.c_str());
+            if (!write_bmp(path, top, &bottom)) {
+                std::fprintf(stderr, "cannot write %s\n", path.c_str());
+            }
         } else if (c.what == "state-save" || c.what == "state-load") {
             // What the in-game menu's checkpoints do (F5 / F7 under RG DS Core).
             std::string why;
@@ -158,16 +190,22 @@ int main(int argc, char** argv) {
             // The core's whole picture at 1x, before any panel takes its part.
             const Picture game = s.core().picture();
             Canvas raw(game.w, game.h);
-            for (int y = 0; y < game.h; ++y)
-                for (int x = 0; x < game.w; ++x) raw.data()[y * game.w + x] = game.at(x, y) | 0xFF000000u;
+            for (int y = 0; y < game.h; ++y) {
+                for (int x = 0; x < game.w; ++x) {
+                    raw.data()[y * game.w + x] = game.at(x, y) | 0xFF000000u;
+                }
+            }
             write_bmp(out_dir + "/" + c.arg + ".bmp", raw);
         } else if (c.what == "hudshot") {
             // The raw HUD layer at 1x (the key colour where there is none).
             Picture hud = s.core().hud();
             if (hud.px) {
                 Canvas raw(hud.w, hud.h);
-                for (int y = 0; y < hud.h; ++y)
-                    for (int x = 0; x < hud.w; ++x) raw.data()[y * hud.w + x] = hud.at(x, y) | 0xFF000000u;
+                for (int y = 0; y < hud.h; ++y) {
+                    for (int x = 0; x < hud.w; ++x) {
+                        raw.data()[y * hud.w + x] = hud.at(x, y) | 0xFF000000u;
+                    }
+                }
                 write_bmp(out_dir + "/" + c.arg + ".bmp", raw);
             }
         } else if (c.what == "status" && s.companion()) {
@@ -188,7 +226,9 @@ int main(int argc, char** argv) {
                 long n = 0;
                 std::string keys;
                 in >> n >> keys;
-                if (!parse_buttons(keys, buttons)) buttons = 0;
+                if (!parse_buttons(keys, buttons)) {
+                    buttons = 0;
+                }
                 for (long i = 0; i < n; ++i, ++frame) {
                     s.frame(buttons);
                     if (s.companion()) {
@@ -196,13 +236,17 @@ int main(int argc, char** argv) {
                         s.companion()->set_time(uint64_t(frame + 1) * 1000 / 60);
                         // What the frontend would hand the runtime from the dock (here: say so).
                         const Dock::Action act = s.companion()->dock().take_action();
-                        if (act != Dock::Action::None)
+                        if (act != Dock::Action::None) {
                             std::printf("action %s\n", act == Dock::Action::GameMenu   ? "game-menu"
                                                        : act == Dock::Action::Switcher ? "switcher"
                                                                                        : "home");
+                        }
                     }
-                    if (s.companion())
-                        while (s.companion()->busy()) std::this_thread::sleep_for(std::chrono::microseconds(200));
+                    if (s.companion()) {
+                        while (s.companion()->busy()) {
+                            std::this_thread::sleep_for(std::chrono::microseconds(200));
+                        }
+                    }
                 }
                 std::printf("ok %ld\n", frame);
             } else if (what == "read") {
@@ -217,23 +261,25 @@ int main(int argc, char** argv) {
                 in >> address >> count;
                 uint32_t a = 0;
                 std::string hex;
-                if (parse_address(address, a))
+                if (parse_address(address, a)) {
                     for (long i = 0; i < count; ++i) {
                         const uint32_t at = (a & 0xFFFF0000u) | ((a + uint32_t(i)) & 0xFFFF);
                         char b[3];
                         std::snprintf(b, sizeof b, "%02x", peek_address(s.core(), at, 1) & 0xFF);
                         hex += b;
                     }
+                }
                 std::printf("%s\nok\n", hex.c_str());
             } else if (what == "dump") {
                 std::getline(in, arg);
                 arg.erase(0, arg.find_first_not_of(" \t"));
                 std::ofstream out(arg, std::ios::binary);
-                for (auto [base, size] : {std::pair<uint32_t, uint32_t>{0x02000000, 0x40000}, {0x03000000, 0x8000}})
+                for (auto [base, size] : {std::pair<uint32_t, uint32_t>{0x02000000, 0x40000}, {0x03000000, 0x8000}}) {
                     for (uint32_t a = 0; a < size; a += 4) {
                         uint32_t v = s.core().peek(base + a, 4);
                         out.write(reinterpret_cast<const char*>(&v), 4);
                     }
+                }
                 std::printf("ok\n");
             } else if (what == "state") {
                 // state save|load FILE : the whole machine to or from a file (to come back to a scene)
@@ -257,8 +303,9 @@ int main(int argc, char** argv) {
                 }
                 const int bank = (a & banked_flag) ? int((a >> 16) & 0xFF) : -1;
                 const uint32_t base = bank >= 0 ? a & 0xFFFF : a;
-                for (uint32_t i = 0; in >> byte; ++i)
+                for (uint32_t i = 0; in >> byte; ++i) {
                     s.core().poke8(base + i, bank, uint8_t(std::stoul(byte, nullptr, 16)));
+                }
                 std::printf("ok\n");
             } else if (what == "layers") {
                 // Which layers the live picture draws (bits 0-3 BG0-3, bit 4 sprites): to see what is where.
@@ -284,7 +331,9 @@ int main(int argc, char** argv) {
             } else if (what == "touch" || what == "tap") {
                 // touch down|move|up X Y, or tap X Y (down then up): a finger on the second screen
                 std::string kind = what == "tap" ? "down" : "";
-                if (what == "touch") in >> kind;
+                if (what == "touch") {
+                    in >> kind;
+                }
                 Touch t;
                 in >> t.x >> t.y;
                 t.kind = kind == "up" ? Touch::Up : kind == "move" ? Touch::Move : Touch::Down;
@@ -306,8 +355,9 @@ int main(int argc, char** argv) {
                 in >> x >> y;
                 s.core().set_sticks(int16_t(x), int16_t(y), 0, 0);
                 std::printf("ok\n");
-            } else if (what == "quit") break;
-            else {
+            } else if (what == "quit") {
+                break;
+            } else {
                 std::getline(in, arg);
                 arg.erase(0, arg.find_first_not_of(" \t"));
                 execute({what, arg}, frame);
@@ -320,14 +370,21 @@ int main(int argc, char** argv) {
     }
     for (long frame = 0; frame <= last; ++frame) {
         auto hold = holds.find(frame);
-        if (hold != holds.end()) buttons = hold->second;
+        if (hold != holds.end()) {
+            buttons = hold->second;
+        }
         auto range = commands.equal_range(frame);
         bool quit = false;
         for (auto it = range.first; it != range.second; ++it) {
-            if (it->second.what == "quit") quit = true;
-            else execute(it->second, frame);
+            if (it->second.what == "quit") {
+                quit = true;
+            } else {
+                execute(it->second, frame);
+            }
         }
-        if (quit) break;
+        if (quit) {
+            break;
+        }
         auto t0 = std::chrono::steady_clock::now();
         s.frame(buttons);
         if (bench) {
@@ -342,22 +399,33 @@ int main(int argc, char** argv) {
             emulate_ms.push_back(std::chrono::duration<double, std::milli>(t1 - t0).count());
             draw_ms.push_back(std::chrono::duration<double, std::milli>(t2 - t1).count());
         }
-        if (hash_out) std::fprintf(hash_out, "%ld %016llx\n", frame, (unsigned long long)picture_hash(s.game()));
+        if (hash_out) {
+            std::fprintf(hash_out, "%ld %016llx\n", frame, (unsigned long long)picture_hash(s.game()));
+        }
         if (state_out && s.core().save_state(state)) {
             uint64_t h = 1469598103934665603ull;
-            for (uint8_t b : state) h = (h ^ b) * 1099511628211ull;
+            for (uint8_t b : state) {
+                h = (h ^ b) * 1099511628211ull;
+            }
             std::fprintf(state_out, "%ld %016llx\n", frame, (unsigned long long)h);
         }
-        if (!async && s.companion())
-            while (s.companion()->busy()) std::this_thread::sleep_for(std::chrono::microseconds(200));
+        if (!async && s.companion()) {
+            while (s.companion()->busy()) {
+                std::this_thread::sleep_for(std::chrono::microseconds(200));
+            }
+        }
     }
     s.flush();
     auto report = [](const char* what, std::vector<double> v, size_t from) {
-        if (v.size() <= from) return;
+        if (v.size() <= from) {
+            return;
+        }
         v.erase(v.begin(), v.begin() + static_cast<long>(from));
         std::sort(v.begin(), v.end());
         double sum = 0;
-        for (double x : v) sum += x;
+        for (double x : v) {
+            sum += x;
+        }
         std::printf("bench %s: mean %.2f ms, p95 %.2f ms, max %.2f ms over %zu frames\n", what, sum / v.size(),
                     v[v.size() * 95 / 100], v.back(), v.size());
     };
@@ -368,8 +436,12 @@ int main(int argc, char** argv) {
         report("draw both panels", draw_ms, from);
         std::printf("bench companion drawn %ld times in %zu frames\n", companion_draws, draw_ms.size());
     }
-    if (hash_out) std::fclose(hash_out);
-    if (state_out) std::fclose(state_out);
+    if (hash_out) {
+        std::fclose(hash_out);
+    }
+    if (state_out) {
+        std::fclose(state_out);
+    }
     if (s.companion()) {
         auto st = s.companion()->status();
         std::printf("end frames=%llu map=%d serial=%u requests=%d failures=%d %s\n", (unsigned long long)s.frames(),

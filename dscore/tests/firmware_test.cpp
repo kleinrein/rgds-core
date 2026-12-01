@@ -20,7 +20,9 @@ using ds::u8;
 const char* kFw = "firmware_test.bin";
 const char* kOvr = "firmware_test.bin.ovr";
 
-u16 rd16(const u8* p) { return static_cast<u16>(p[0] | (p[1] << 8)); }
+u16 rd16(const u8* p) {
+  return static_cast<u16>(p[0] | (p[1] << 8));
+}
 
 // A generated image written to disk, so it loads as a dump rather than as the
 // synthetic firmware: the dirty-page tracking the sidecar needs is only kept
@@ -193,7 +195,9 @@ void test_generated_firmware_keeps_only_its_wifi_slots() {
   std::remove(kOvr);
   ds::bios::UserSettings in;
   in.nickname = "Kart";
-  auto slot0 = [](ds::NDS& nds) { return nds.firmware.data() + nds.user_settings_offset() - 0x400; };
+  auto slot0 = [](ds::NDS& nds) {
+    return nds.firmware.data() + nds.user_settings_offset() - 0x400;
+  };
   static const u8 wfc_id[6] = {0x12, 0x34, 0x56, 0x78, 0x9A, 0x03};
   {
     ds::NDS nds;
@@ -249,7 +253,9 @@ static void test_access_point_stamp() {
   bios::UserSettings user;
   std::vector<u8> fw = bios::generate_firmware_dsi(user, 1, 0x3E);
   const u32 base = (static_cast<u32>(fw[0x20] | (fw[0x21] << 8)) << 3) - 0x400;
-  auto slot = [&](int i) { return fw.data() + base + i * 0x100; };
+  auto slot = [&](int i) {
+    return fw.data() + base + i * 0x100;
+  };
   auto crc_ok = [&](int i) {
     const u8* a = slot(i);
     return bios::crc16(a, 0xFE, 0) == static_cast<u16>(a[0xFE] | (a[0xFF] << 8));
@@ -274,7 +280,9 @@ static void test_access_point_stamp() {
   CHECK(bios::stamp_access_point(fw) == 1);
   CHECK(fw == before);
   // Every slot holding another network: left alone.
-  for (int i = 0; i < 3; ++i) std::memcpy(slot(i), slot(0), 0x100);
+  for (int i = 0; i < 3; ++i) {
+    std::memcpy(slot(i), slot(0), 0x100);
+  }
   const std::vector<u8> full = fw;
   CHECK(bios::stamp_access_point(fw) == -1);
   CHECK(fw == full);

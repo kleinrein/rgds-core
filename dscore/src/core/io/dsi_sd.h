@@ -70,7 +70,9 @@ public:
   virtual ~BlockStorage() = default;
   virtual void read(u64 addr, u32 len, u8* out) = 0;
   virtual void write(u64 addr, u32 len, const u8* in) = 0;
+
   virtual void flush() {}
+
   virtual const u8* cid() const = 0; // 16-byte card ID the device reports
 };
 
@@ -91,44 +93,59 @@ public:
   // No file behind it: sectors read zero until written; writes held in memory like a dump's.
   void create_in_memory(u64 length, const u8 cid[16], u64 console_id);
   void close();
+
   bool valid() const { return file_ != nullptr || in_memory_; }
+
   bool in_memory() const { return in_memory_; }
+
   bool write_through() const { return write_through_; }
+
   // Sectors written this session and held in memory (empty under write_through).
   const std::unordered_map<u64, std::array<u8, 512>>& written_sectors() const { return written_; }
+
   // Before mark_baseline(), every written sector counts as changed; after, only writes since.
   void mark_baseline() {
     baseline_ = true;
     changed_.clear();
   }
+
   bool changed(u64 sector) const { return baseline_ ? changed_.count(sector) != 0 : written_.count(sector) != 0; }
+
   bool any_changed() const { return baseline_ ? !changed_.empty() : !written_.empty(); }
 
   // Save states carry sectors written since the state base, loading only onto that same base.
   // mark_state_base() fixes the base to the image's current contents; unmarked, the base is the
   // file (or nothing, in memory) and every written sector is carried.
   void mark_state_base();
+
   bool state_base_marked() const { return state_base_; }
+
   u64 state_identity() const { return state_id_; } // 0: no image
+
   struct StateDelta {
     u64 identity = 0;
     std::vector<u64> sectors; // ascending
     std::vector<u8> data;     // 512 bytes per sector
   };
+
   StateDelta state_delta() const;
   // Restores the base, then applies the delta's sectors over it. Caller must check identity
   // first. Counts as a write (`writes`).
   void apply_state_delta(const StateDelta& d);
 
   u64 console_id() const { return console_id_; }
+
   const u8* emmc_cid() const { return cid_; }
+
   u64 length() const { return length_; }
 
   // Raw sector access, as the guest sees it. `addr` is a byte offset.
   void read(u64 addr, u32 len, u8* out) override;
   void write(u64 addr, u32 len, const u8* in) override;
   void flush() override;
+
   const u8* cid() const override { return cid_; }
+
   // Same as read/write, for the emulator's own filesystem work: not counted, not logged.
   void peek(u64 addr, u32 len, u8* out);
   void poke(u64 addr, u32 len, const u8* in);
@@ -192,6 +209,7 @@ private:
     csr_ &= ~(0xFu << 9);
     csr_ |= state << 9;
   }
+
   u32 read_block(u64 addr);
   u32 write_block(u64 addr);
 
@@ -216,15 +234,21 @@ public:
   // (0x04004A00, Wi-Fi on port 0).
   SdHost(NDS& nds, u32 num);
   ~SdHost();
+
   NWifi* nwifi() { return wifi_.get(); }
+
   void set_card_irq(); // a device's IRQ line changed
+
   u32 num() const { return num_; }
 
   void reset();
   void attach_nand(NandImage* nand);
+
   bool has_nand() const { return storage_ != nullptr; }
+
   // `read_only` clears the writable bit and drops writes.
   void attach_sd(BlockStorage* card, bool read_only = false);
+
   bool has_sd() const { return card_ != nullptr; }
 
   u16 read(u32 addr);
@@ -257,26 +281,39 @@ private:
   void set_irq(u32 irq);
   void update_irq(u32 oldmask);
   void update_card_irq(u16 oldmask);
+
   SdDevice* device() { return (port_select_ & 1) ? port1() : port0(); }
-  SdDevice* port0();                                                 // SD card slot (host 0) / Wi-Fi (host 1)
+
+  SdDevice* port0(); // SD card slot (host 0) / Wi-Fi (host 1)
+
   SdDevice* port1() { return num_ == 0 ? storage_.get() : nullptr; } // the eMMC on host 0
+
   u32 irq2_main() const;
   u32 irq2_data1() const;
 
   template <typename T, u32 N> struct Fifo {
     T buf[N] = {};
     u32 read_pos = 0, write_pos = 0, level = 0;
+
     void clear() { read_pos = write_pos = level = 0; }
+
     bool empty() const { return level == 0; }
+
     bool full() const { return level == N; }
+
     void write(T v) {
-      if (level == N) return;
+      if (level == N) {
+        return;
+      }
       buf[write_pos] = v;
       write_pos = (write_pos + 1) % N;
       level++;
     }
+
     T read() {
-      if (!level) return T{};
+      if (!level) {
+        return T{};
+      }
       T v = buf[read_pos];
       read_pos = (read_pos + 1) % N;
       level--;

@@ -1,0 +1,189 @@
+# UTF-8 source	translation. One entry per line.
+{0} of {1}	{0} de {1}
+Every button works	Todos os botões funcionam
+Only the handheld's own pad reports {0}	Só os controles do próprio portátil informam {0}
+Every square responds	Todos os quadrados respondem
+Record something first	Grave algo primeiro
+No sound output: {0}	Sem saída de som: {0}
+SDL cannot record here: {0}	O SDL não consegue gravar aqui: {0}
+no microphone	sem microfone
+Recording	Gravando
+Could not save the report	Não foi possível salvar o relatório
+Report saved	Relatório salvo
+Starting over	Recomeçando
+All buttons work	Todos os botões funcionam
+No stick on	Sem analógico neste
+this computer	computador
+go round	gire em volta
+keyboard	teclado
+Presses show here	Os toques aparecem aqui
+first	primeiro
+Press every button on the list below	Pressione cada botão da lista abaixo
+Pages	Páginas
+Every button is listened to: tap a tab to leave	Todos os botões são ouvidos: toque numa aba para sair
+Stick round	Analógico em volta
+L3 click	Clique L3
+handheld only	só no portátil
+The system's keys (not waited for)	As teclas do sistema (não são aguardadas)
+seen	detectada
+Home closes this app, power sleeps, volume changes the level.	Início fecha o app, energia suspende, volume muda o nível.
+{0} of {1} squares	{0} de {1} quadrados
+{0} covered	{0} coberto
+{0} reports/s	{0} leituras/s
+jitter {0} px	tremor {0} px
+hold still for jitter	segure parado para medir o tremor
+{0} / {1} fingers	{0} / {1} dedos
+Draw on the lower screen	Desenhe na tela de baixo
+Square test	Teste de quadrados
+Paint every square	Pinte todos os quadrados
+Slide a finger over the whole screen	Deslize um dedo pela tela toda
+Draw here with one finger or more	Desenhe aqui com um ou mais dedos
+Squares	Quadrados
+Side by side: the two bars should stay in line	Lado a lado: as duas barras devem ficar alinhadas
+Over the hinge: no jump or pause in the gap	Sobre a dobradiça: sem saltos nem pausas no vão
+X: other sweep   A, B or a tap: stop	X: outra varredura   A, B ou toque: parar
+{0} on the lower screen	{0} na tela de baixo
+Look for pixels that stay dark or lit, and for bands in the ramps.	Procure pixels que ficam apagados ou acesos e faixas nos degradês.
+Screen	Tela
+Sync	Sincr.
+Sync test	Teste de sincronia
+across the hinge	através da dobradiça
+Show on	Mostrar em
+Sweep	Varredura
+Your recording	Sua gravação
+1 kHz tone	Tom de 1 kHz
+Play a tone below	Toque um som abaixo
+Each side alone, then a sweep	Cada lado sozinho, depois uma varredura
+Microphone	Microfone
+silence	silêncio
+loudest {0} dB	máximo {0} dB
+off	desligado
+Speak or blow while it listens	Fale ou sopre enquanto ele escuta
+Recording...	Gravando…
+No recording yet	Ainda não há gravação
+Play	Tocar
+Recording: speak now	Gravando: fale agora
+Listening: speak, clap or blow	Escutando: fale, bata palmas ou sopre
+Playing: listen to each side	Tocando: ouça cada lado
+Nothing is opened until you play or listen	Nada é aberto até você tocar ou escutar
+Sound is free again	O som está livre de novo
+{0}% strength	{0}% de intensidade
+Tap a pattern below to feel it	Toque num padrão abaixo para senti-lo
+Rumble {0}%	Vibração {0}%
+Felt through the motor at this strength, apart from the Menu haptics setting	Sentido pelo motor nesta intensidade, independente do ajuste de háptica do menu
+No motor on this computer: the pattern is drawn, not felt	Sem motor neste computador: o padrão é desenhado, não sentido
+Held rumble, as games use it	Vibração contínua, como os jogos usam
+Not on this computer	Não neste computador
+No power supplies under {0}	Nenhuma fonte de energia em {0}
+No battery among the power supplies	Nenhuma bateria entre as fontes de energia
+Not reported	Não informado
+Chart above	Gráfico acima
+Power supplies	Fontes de energia
+connected	conectado
+not connected	desconectado
+Lid	Tampa
+{0} problem	{0} problema
+{0} problems	{0} problemas
+{0} of {1} work	{0} de {1} funcionam
+Change	Mudar
+Save report	Salvar relatório
+saved	salvo
+Buttons	Botões
+Screens	Telas
+Sound	Som
+Rumble	Vibração
+Report	Relatório
+Buttons & stick	Botões e analógico
+Sound & microphone	Som e microfone
+Battery & lid	Bateria e tampa
+Black	Preto
+Grey 50%	Cinza 50%
+Grey steps	Degraus de cinza
+Smooth ramp	Degradê suave
+Colour ramps	Degradês de cor
+Checker 1 pixel	Xadrez 1 pixel
+Checker 16	Xadrez 16
+Top	Superior
+Bottom	Inferior
+Record 3 s	Gravar 3 s
+Play back	Reproduzir
+Listen	Escutar
+then play back	e depois reproduzir
+louder	mais alto
+live meter	medidor ao vivo
+Not checked	Não verificado
+Works	Funciona
+Problem	Problema
+Up	Cima
+Down	Baixo
+Stick	Analógico
+Position	Posição
+Reach	Alcance
+Roundness error	Erro de circularidade
+Rests off centre	Repouso fora do centro
+Buttons from	Botões de
+Power button	Liga/desliga
+Volume +	Volume +
+Volume -	Volume -
+Current	Corrente
+Power	Potência
+Temperature	Temperatura
+Charge	Carga
+Handled by the system	Gerenciado pelo sistema
+Closing it puts the handheld to sleep	Fechá-la põe o portátil para dormir
+Not readable	Ilegível
+Closed	Fechada
+Open	Aberta
+Unfavourite	Desfavoritar
+Mains	Tomada
+Wireless	Sem fio
+Discharging	Descarregando
+Not charging	Não está carregando
+Full	Completa
+Unknown	Desconhecido
+{0} of {1} ticked	{0} de {1} marcados
+stick reach {0}	alcance do analógico {0}
+{0} of {1} patterns shown	{0} de {1} padrões exibidos
+left	esquerdo
+right	direito
+sweep	varredura
+Nothing played yet	Nada tocado ainda
+Played {0}	Tocado: {0}
+Not listened to yet	Ainda não escutado
+Loudest {0} dB	Máximo {0} dB
+heard sound	som detectado
+nearly silent	quase silencioso
+{0} played	{0} tocados
+No microphone	Sem microfone
+Battery found, no charge reading	Bateria encontrada, sem leitura de carga
+Closing it puts the handheld to sleep; the system handles it	Fechar faz o portátil dormir; o sistema cuida disso
+Draw on either screen	Desenhe em qualquer uma das telas
+Every square on the top screen responds	Todos os quadrados da tela de cima respondem
+Headphones plugged in: the sound goes to them	Fones conectados: o som vai para eles
+Headphones: not plugged in	Fones: não conectados
+Headphones: the jack cannot be read	Fones: não dá para ler a entrada
+Hear nothing? Turn the volume up with Volume +.	Não ouve nada? Aumente o volume com Volume +.
+Listening stopped after 30 s	A escuta parou após 30 s
+Lower screen done	Tela de baixo concluída
+No jack switch found	Nenhum sensor da entrada encontrado
+Not tested here	Não testado aqui
+Not tried yet	Ainda não testado
+Now the lower screen	Agora a tela de baixo
+Now the top screen	Agora a tela de cima
+Open the Battery page	Abra a página Bateria
+Paint every square here too	Pinte todos os quadrados aqui também
+Plug headphones in once	Conecte fones uma vez
+Plugged in and out	Conectados e desconectados
+Press again	Aperte de novo
+R3 click	Clique R3
+Right stick round	Analógico direito em volta
+Saved to {0}	Salvo em {0}
+Seen plugged in, not out yet	Vistos conectados, ainda não desconectados
+This screen is a touchscreen as well	Esta tela também é sensível ao toque
+Top screen done	Tela de cima concluída
+Top screen: {0} covered	Tela de cima: {0} coberto
+both	ambos
+clears every result	apaga todos os resultados
+right stick reach {0}	alcance do analógico direito {0}
+top {0} of {1}	cima {0} de {1}
+{0}% charged	{0}% de carga

@@ -1,0 +1,189 @@
+# UTF-8 source	translation. One entry per line.
+{0} of {1}	{0}/{1}
+Every button works	所有按键都正常
+Only the handheld's own pad reports {0}	只有掌机自带的按键能报告 {0}
+Every square responds	每个方格都有反应
+Record something first	请先录点什么
+No sound output: {0}	没有声音输出：{0}
+SDL cannot record here: {0}	SDL 无法在此录音：{0}
+no microphone	没有麦克风
+Recording	录音中
+Could not save the report	无法保存报告
+Report saved	报告已保存
+Starting over	重新开始
+All buttons work	所有按键正常
+No stick on	这台电脑上
+this computer	没有摇杆
+go round	转一圈
+keyboard	键盘
+Presses show here	按键记录显示在这里
+first	首次
+Press every button on the list below	按下下方列表中的每个按键
+Pages	页面
+Every button is listened to: tap a tab to leave	正在监听所有按键：点按标签页即可离开
+Stick round	摇杆转一圈
+L3 click	L3 按下
+handheld only	仅限掌机
+The system's keys (not waited for)	系统按键（无需等待）
+seen	已检测
+Home closes this app, power sleeps, volume changes the level.	主页键关闭此应用，电源键进入睡眠，音量键调整音量。
+{0} of {1} squares	{0}/{1} 格
+{0} covered	已覆盖 {0}
+{0} reports/s	每秒 {0} 次
+jitter {0} px	抖动 {0} 像素
+hold still for jitter	保持不动以测抖动
+{0} / {1} fingers	{0} / {1} 根手指
+Draw on the lower screen	在下屏幕上画画
+Square test	方格测试
+Paint every square	涂满每个方格
+Slide a finger over the whole screen	用手指划过整个屏幕
+Draw here with one finger or more	用一根或多根手指在这里画
+Squares	方格
+Side by side: the two bars should stay in line	并排：两条竖条应保持对齐
+Over the hinge: no jump or pause in the gap	跨过铰链：间隙处不应跳动或停顿
+X: other sweep   A, B or a tap: stop	X：换一种扫描   A、B 或轻点：停止
+{0} on the lower screen	下屏幕显示：{0}
+Look for pixels that stay dark or lit, and for bands in the ramps.	留意始终暗着或亮着的像素，以及渐变中的色带。
+Screen	屏幕
+Sync	同步
+Sync test	同步测试
+across the hinge	跨越铰链
+Show on	显示在
+Sweep	扫频
+Your recording	你的录音
+1 kHz tone	1 kHz 音调
+Play a tone below	在下方播放一个音调
+Each side alone, then a sweep	先左右各自播放，再扫频
+Microphone	麦克风
+silence	静音
+loudest {0} dB	最大 {0} dB
+off	关闭
+Speak or blow while it listens	在监听时说话或吹气
+Recording...	录音中…
+No recording yet	还没有录音
+Play	播放
+Recording: speak now	录音中：请说话
+Listening: speak, clap or blow	监听中：说话、拍手或吹气
+Playing: listen to each side	播放中：分别听左右两侧
+Nothing is opened until you play or listen	在播放或监听前不会打开任何设备
+Sound is free again	音频设备已释放
+{0}% strength	强度 {0}%
+Tap a pattern below to feel it	点下方的模式来感受振动
+Rumble {0}%	振动 {0}%
+Felt through the motor at this strength, apart from the Menu haptics setting	以此强度通过马达感受，与菜单触感设置无关
+No motor on this computer: the pattern is drawn, not felt	这台电脑没有马达：模式只会画出来，不会振动
+Held rumble, as games use it	持续振动，与游戏中相同
+Not on this computer	这台电脑上没有
+No power supplies under {0}	{0} 下没有电源
+No battery among the power supplies	电源中没有电池
+Not reported	未报告
+Chart above	上方图表
+Power supplies	电源
+connected	已连接
+not connected	未连接
+Lid	翻盖
+{0} problem	{0} 个问题
+{0} problems	{0} 个问题
+{0} of {1} work	{0}/{1} 正常
+Change	更改
+Save report	保存报告
+saved	已保存
+Buttons	按键
+Screens	屏幕
+Sound	声音
+Rumble	振动
+Report	报告
+Buttons & stick	按键与摇杆
+Sound & microphone	声音与麦克风
+Battery & lid	电池与翻盖
+Black	黑
+Grey 50%	50% 灰
+Grey steps	灰阶
+Smooth ramp	平滑渐变
+Colour ramps	彩色渐变
+Checker 1 pixel	1 像素棋盘格
+Checker 16	16 像素棋盘格
+Top	上屏
+Bottom	下屏
+Record 3 s	录音 3 秒
+Play back	回放
+Listen	监听
+then play back	然后回放
+louder	更响
+live meter	实时电平
+Not checked	未检查
+Works	正常
+Problem	有问题
+Up	上
+Down	下
+Stick	摇杆
+Position	位置
+Reach	行程
+Roundness error	圆度误差
+Rests off centre	静止偏离中心
+Buttons from	按键来源
+Power button	电源键
+Volume +	音量 +
+Volume -	音量 -
+Current	电流
+Power	功率
+Temperature	温度
+Charge	电量
+Handled by the system	由系统处理
+Closing it puts the handheld to sleep	合上会让掌机进入睡眠
+Not readable	无法读取
+Closed	已合上
+Open	已打开
+Unfavourite	取消收藏
+Mains	交流电源
+Wireless	无线
+Discharging	放电中
+Not charging	未充电
+Full	已充满
+Unknown	未知
+{0} of {1} ticked	已勾选 {0}/{1}
+stick reach {0}	摇杆行程 {0}
+{0} of {1} patterns shown	已显示 {0}/{1} 种图案
+left	左
+right	右
+sweep	扫频
+Nothing played yet	还没有播放过
+Played {0}	已播放：{0}
+Not listened to yet	还没有监听过
+Loudest {0} dB	最大 {0} dB
+heard sound	检测到声音
+nearly silent	几乎无声
+{0} played	已播放 {0} 次
+No microphone	没有麦克风
+Battery found, no charge reading	已找到电池，无法读取电量
+Closing it puts the handheld to sleep; the system handles it	合上后掌机会休眠，由系统处理
+Draw on either screen	在任一屏幕上画
+Every square on the top screen responds	上屏的每个方格都有反应
+Headphones plugged in: the sound goes to them	已插入耳机：声音从耳机输出
+Headphones: not plugged in	耳机：未插入
+Headphones: the jack cannot be read	耳机：无法读取插孔
+Hear nothing? Turn the volume up with Volume +.	听不到？用音量 + 调高音量。
+Listening stopped after 30 s	30 秒后已停止聆听
+Lower screen done	下屏完成
+No jack switch found	未找到插孔开关
+Not tested here	此处不测试
+Not tried yet	尚未尝试
+Now the lower screen	现在是下屏
+Now the top screen	现在是上屏
+Open the Battery page	打开电池页面
+Paint every square here too	这里也涂满每个方格
+Plug headphones in once	插入一次耳机
+Plugged in and out	已插入并拔出
+Press again	再按一次
+R3 click	R3 按下
+Right stick round	右摇杆转一圈
+Saved to {0}	已保存到 {0}
+Seen plugged in, not out yet	已插入，尚未拔出
+This screen is a touchscreen as well	这个屏幕也是触摸屏
+Top screen done	上屏完成
+Top screen: {0} covered	上屏：已覆盖 {0}
+both	两侧
+clears every result	清除所有结果
+right stick reach {0}	右摇杆行程 {0}
+top {0} of {1}	上屏 {0}/{1}
+{0}% charged	已充电 {0}%

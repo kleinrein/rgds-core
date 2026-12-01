@@ -41,9 +41,13 @@ public:
   void close() override;
 
   int width() const override { return w_; }
+
   int height() const override { return h_; }
+
   int stride() const override { return stride_; }
+
   int bufs() const override { return bufs_; }
+
   int current() const override { return cur_; }
 
   u32* begin_frame() override;
@@ -54,6 +58,7 @@ private:
   void wait_vsync();
   void presenter();
   void fit_window(SDL_Window* win) const;
+
   u32* buf_ptr(int buf) const { return reinterpret_cast<u32*>(map_ + static_cast<size_t>(buf) * buf_bytes_); }
 
   int fd_ = -1;

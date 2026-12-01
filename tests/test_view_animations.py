@@ -372,9 +372,8 @@ class ViewAnimationUITests(unittest.TestCase):
         for style in ('spring', 'push', 'zoom'):
             with self.subTest(style=style):
                 self.enable(style=style)
-                (self.root / 'ui.ini').write_text(
-                    (self.root / 'ui.ini').read_text() + 'home_layout=carousel\nbackground=plain\n'
-                )
+                (self.root /
+                 'ui.ini').write_text((self.root / 'ui.ini').read_text() + 'home_layout=carousel\nbackground=plain\n')
                 report = self.run_ui('300 key A\n1200 key Escape\n', ('--home',), seconds=3)
                 self.assertEqual(report['view_transitions'], 2, style)
                 self.assertGreater(report['top_animation_frames'], 6, style)
@@ -403,9 +402,8 @@ class ViewAnimationUITests(unittest.TestCase):
 
     def test_home_gesture_drags_the_page_away(self):
         self.enable()
-        (self.root / 'ui.ini').write_text(
-            (self.root / 'ui.ini').read_text() + 'gestures=1\nhome_layout=carousel\nbackground=plain\n'
-        )
+        (self.root / 'ui.ini'
+         ).write_text((self.root / 'ui.ini').read_text() + 'gestures=1\nhome_layout=carousel\nbackground=plain\n')
         swipe = ''.join('%d drag 320 %d\n' % (700 + i * 16, 474 - i * 30) for i in range(1, 7))
         report = self.run_ui('100 key A\n700 tap 320 474\n' + swipe + '820 release\n', ('--home',), seconds=3)
         self.assertTrue(report['home_menu'])
@@ -418,9 +416,8 @@ class ViewAnimationUITests(unittest.TestCase):
         # left showed twice. The upper panel still crossfades on the same motion.
         for style in ('push', 'spring', 'zoom'):
             self.enable(style=style)
-            (self.root / 'ui.ini').write_text(
-                (self.root / 'ui.ini').read_text() + 'gestures=1\nhome_layout=carousel\nbackground=plain\n'
-            )
+            (self.root / 'ui.ini'
+             ).write_text((self.root / 'ui.ini').read_text() + 'gestures=1\nhome_layout=carousel\nbackground=plain\n')
             swipe = ''.join('%d drag 320 %d\n' % (900 + i * 16, 474 - i * 30) for i in range(1, 7))
             report = self.run_ui('900 tap 320 474\n' + swipe + '1020 release\n', ('--library',), seconds=3)
             self.assertTrue(report['home_menu'], style)
@@ -431,9 +428,8 @@ class ViewAnimationUITests(unittest.TestCase):
 
     def home_swipe(self, moves, release_at):
         self.enable()
-        (self.root / 'ui.ini').write_text(
-            (self.root / 'ui.ini').read_text() + 'gestures=1\nhome_layout=carousel\nbackground=plain\n'
-        )
+        (self.root / 'ui.ini'
+         ).write_text((self.root / 'ui.ini').read_text() + 'gestures=1\nhome_layout=carousel\nbackground=plain\n')
         drags = ''.join('%d drag %d %d\n' % move for move in moves)
         return self.run_ui('100 key A\n700 tap 320 474\n' + drags + '%d release\n' % release_at, ('--home',), seconds=3)
 

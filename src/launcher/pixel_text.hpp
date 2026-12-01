@@ -12,6 +12,7 @@ struct VietnamesePixelGlyph {
     unsigned base = 0;
     int shape = 0, tone = 0;
 };
+
 inline VietnamesePixelGlyph vietnamese_pixel_glyph(unsigned cp) {
     static constexpr std::array<VietnamesePixelGlyph, 45> vowels = {{
         {'A', 0, 5}, // Ạ ạ
@@ -60,21 +61,30 @@ inline VietnamesePixelGlyph vietnamese_pixel_glyph(unsigned cp) {
         {'Y', 0, 3}, // Ỷ ỷ
         {'Y', 0, 4}, // Ỹ ỹ
     }};
-    if (cp >= 0x1ea0 && cp <= 0x1ef9) return vowels[(cp - 0x1ea0) / 2];
+    if (cp >= 0x1ea0 && cp <= 0x1ef9) {
+        return vowels[(cp - 0x1ea0) / 2];
+    }
     switch (cp) {
     case 0x102:
-    case 0x103: return {'A', 2, 0};
+    case 0x103:
+        return {'A', 2, 0};
     case 0x110:
-    case 0x111: return {'D', 4, 0};
+    case 0x111:
+        return {'D', 4, 0};
     case 0x128:
-    case 0x129: return {'I', 0, 4};
+    case 0x129:
+        return {'I', 0, 4};
     case 0x168:
-    case 0x169: return {'U', 0, 4};
+    case 0x169:
+        return {'U', 0, 4};
     case 0x1a0:
-    case 0x1a1: return {'O', 3, 0};
+    case 0x1a1:
+        return {'O', 3, 0};
     case 0x1af:
-    case 0x1b0: return {'U', 3, 0};
-    default: return {};
+    case 0x1b0:
+        return {'U', 3, 0};
+    default:
+        return {};
     }
 }
 
@@ -86,58 +96,96 @@ struct ExtendedPixelGlyph {
     unsigned base = 0;
     int accent = 0;
 };
+
 inline ExtendedPixelGlyph extended_pixel_glyph(unsigned cp) {
-    if (cp >= 0x430 && cp <= 0x44f) cp -= 0x20;
-    else if (cp >= 0x450 && cp <= 0x45f) cp -= 0x50;
-    else if (cp == 0x491) cp = 0x490;
+    if (cp >= 0x430 && cp <= 0x44f) {
+        cp -= 0x20;
+    } else if (cp >= 0x450 && cp <= 0x45f) {
+        cp -= 0x50;
+    } else if (cp == 0x491) {
+        cp = 0x490;
+    }
     switch (cp) {
     case 0x104:
-    case 0x105: return {'A', 7};
+    case 0x105:
+        return {'A', 7};
     case 0x106:
-    case 0x107: return {'C', 2};
+    case 0x107:
+        return {'C', 2};
     case 0x118:
-    case 0x119: return {'E', 7};
+    case 0x119:
+        return {'E', 7};
     case 0x11e:
-    case 0x11f: return {'G', 9};
-    case 0x130: return {'I', 8};
-    case 0x131: return {'I', 0};
+    case 0x11f:
+        return {'G', 9};
+    case 0x130:
+        return {'I', 8};
+    case 0x131:
+        return {'I', 0};
     case 0x141:
-    case 0x142: return {'L', 10};
+    case 0x142:
+        return {'L', 10};
     case 0x143:
-    case 0x144: return {'N', 2};
+    case 0x144:
+        return {'N', 2};
     case 0x15a:
-    case 0x15b: return {'S', 2};
+    case 0x15b:
+        return {'S', 2};
     case 0x15e:
-    case 0x15f: return {'S', 6};
+    case 0x15f:
+        return {'S', 6};
     case 0x179:
-    case 0x17a: return {'Z', 2};
+    case 0x17a:
+        return {'Z', 2};
     case 0x17b:
-    case 0x17c: return {'Z', 8};
-    case 0x401: return {'E', 5}; // Ё
-    case 0x406: return {'I', 0}; // І
-    case 0x407: return {'I', 5}; // Ї
-    case 0x410: return {'A', 0};
-    case 0x412: return {'B', 0};
-    case 0x415: return {'E', 0};
-    case 0x419: return {0x418, 9}; // Й
-    case 0x41a: return {'K', 0};
-    case 0x41c: return {'M', 0};
-    case 0x41d: return {'H', 0};
-    case 0x41e: return {'O', 0};
-    case 0x420: return {'P', 0};
-    case 0x421: return {'C', 0};
-    case 0x422: return {'T', 0};
-    case 0x425: return {'X', 0};
-    default: return (cp >= 0x400 && cp <= 0x42f) || cp == 0x490 ? ExtendedPixelGlyph{cp, 0} : ExtendedPixelGlyph{};
+    case 0x17c:
+        return {'Z', 8};
+    case 0x401:
+        return {'E', 5}; // Ё
+    case 0x406:
+        return {'I', 0}; // І
+    case 0x407:
+        return {'I', 5}; // Ї
+    case 0x410:
+        return {'A', 0};
+    case 0x412:
+        return {'B', 0};
+    case 0x415:
+        return {'E', 0};
+    case 0x419:
+        return {0x418, 9}; // Й
+    case 0x41a:
+        return {'K', 0};
+    case 0x41c:
+        return {'M', 0};
+    case 0x41d:
+        return {'H', 0};
+    case 0x41e:
+        return {'O', 0};
+    case 0x420:
+        return {'P', 0};
+    case 0x421:
+        return {'C', 0};
+    case 0x422:
+        return {'T', 0};
+    case 0x425:
+        return {'X', 0};
+    default:
+        return (cp >= 0x400 && cp <= 0x42f) || cp == 0x490 ? ExtendedPixelGlyph{cp, 0} : ExtendedPixelGlyph{};
     }
 }
+
 // Kana, kanji and other CJK characters have no 5×7 form; the classic text draws
 // the rounded glyph in a two-cell box instead. Halfwidth katakana stay one cell.
-inline bool pixel_wide(unsigned cp) { return cp >= 0x2e80 && !(cp >= 0xff61 && cp <= 0xffdc); }
+inline bool pixel_wide(unsigned cp) {
+    return cp >= 0x2e80 && !(cp >= 0xff61 && cp <= 0xffdc);
+}
+
 inline std::string utf8_encode(unsigned cp) {
     std::string out;
-    if (cp < 0x80) out += static_cast<char>(cp);
-    else if (cp < 0x800) {
+    if (cp < 0x80) {
+        out += static_cast<char>(cp);
+    } else if (cp < 0x800) {
         out += static_cast<char>(0xc0 | (cp >> 6));
         out += static_cast<char>(0x80 | (cp & 0x3f));
     } else if (cp < 0x10000) {
@@ -152,11 +200,13 @@ inline std::string utf8_encode(unsigned cp) {
     }
     return out;
 }
+
 inline const std::array<unsigned char, 7>* cyrillic_pixel_bitmap(unsigned cp) {
     struct Entry {
         unsigned cp;
         std::array<unsigned char, 7> rows;
     };
+
     static constexpr std::array<Entry, 22> letters = {{
         {0x404, {14, 17, 16, 28, 16, 17, 14}}, // Є
         {0x411, {31, 16, 16, 30, 17, 17, 30}}, // Б
@@ -181,10 +231,14 @@ inline const std::array<unsigned char, 7>* cyrillic_pixel_bitmap(unsigned cp) {
         {0x42f, {15, 17, 17, 15, 5, 9, 17}},   // Я
         {0x490, {1, 31, 16, 16, 16, 16, 16}},  // Ґ
     }};
-    for (const auto& letter : letters)
-        if (letter.cp == cp) return &letter.rows;
+    for (const auto& letter : letters) {
+        if (letter.cp == cp) {
+            return &letter.rows;
+        }
+    }
     return nullptr;
 }
+
 // The classic 5x7 text: one row of five dots a byte (bit 4 the left dot).
 // Shared with RG DS Play's companion screen, so Pixel classic reads the same there.
 inline const std::map<char, std::array<unsigned char, 7>>& pixel_glyphs() {
@@ -270,7 +324,9 @@ inline std::vector<unsigned> pixel_codepoints(const std::string& value) {
             out.push_back('?');
             continue;
         }
-        if (extra) cp &= (1u << (6 - extra)) - 1;
+        if (extra) {
+            cp &= (1u << (6 - extra)) - 1;
+        }
         for (int n = 0; n < extra; n++) {
             if (i >= value.size() || (static_cast<unsigned char>(value[i]) & 0xc0) != 0x80) {
                 cp = '?';
@@ -282,6 +338,7 @@ inline std::vector<unsigned> pixel_codepoints(const std::string& value) {
     }
     return out;
 }
+
 // Classic 5x7 text as filled squares: `fill` takes each dot's Rect{x, y, w, h}
 // and `wide` each kana or kanji cell (the caller draws those from the rounded
 // font). `y` is the line box's top, as for the rounded font.
@@ -291,7 +348,9 @@ void pixel_text_dots(const std::string& value, int x, int y, int size, int max_c
     y += size * 3; // Match the rounded font's visible top, rather than its line-box top.
     int n = 0;
     for (unsigned c : pixel_codepoints(value)) {
-        if (++n > max_chars) break;
+        if (++n > max_chars) {
+            break;
+        }
         if (pixel_wide(c)) {
             wide(c, x, y);
             x += size * 12;
@@ -299,8 +358,12 @@ void pixel_text_dots(const std::string& value, int x, int y, int size, int max_c
         }
         unsigned accent = 0;
         auto vietnamese = vietnamese_pixel_glyph(c);
-        if (vietnamese.base) c = vietnamese.base;
-        if (c >= 0xe0 && c <= 0xfe && c != 0xf7) c -= 32;
+        if (vietnamese.base) {
+            c = vietnamese.base;
+        }
+        if (c >= 0xe0 && c <= 0xfe && c != 0xf7) {
+            c -= 32;
+        }
         auto extended = extended_pixel_glyph(c);
         if (extended.base) {
             c = extended.base;
@@ -356,12 +419,19 @@ void pixel_text_dots(const std::string& value, int x, int y, int size, int max_c
             accent = 2;
             c = 'Y';
             break;
-        case 0xa1: c = '!'; break;
-        case 0xbf: c = '?'; break;
-        default: break;
+        case 0xa1:
+            c = '!';
+            break;
+        case 0xbf:
+            c = '?';
+            break;
+        default:
+            break;
         }
         if (accent) {
-            auto dot = [&](int col, int row) { fill(Rect{x + col * size, y + row * size, size, size}); };
+            auto dot = [&](int col, int row) {
+                fill(Rect{x + col * size, y + row * size, size, size});
+            };
             if (accent == 1) {
                 dot(1, -2);
                 dot(2, -1);
@@ -398,7 +468,9 @@ void pixel_text_dots(const std::string& value, int x, int y, int size, int max_c
             }
         }
         if (vietnamese.base) {
-            auto dot = [&](int col, int row) { fill(Rect{x + col * size, y + row * size, size, size}); };
+            auto dot = [&](int col, int row) {
+                fill(Rect{x + col * size, y + row * size, size, size});
+            };
             if (vietnamese.shape == 1) {
                 dot(2, -2);
                 dot(1, -1);
@@ -411,7 +483,9 @@ void pixel_text_dots(const std::string& value, int x, int y, int size, int max_c
                 dot(4, -1);
                 dot(5, -2);
             } else if (vietnamese.shape == 4) {
-                for (int col = 0; col < 4; col++) dot(col, 3);
+                for (int col = 0; col < 4; col++) {
+                    dot(col, 3);
+                }
             }
             int lift = vietnamese.shape && vietnamese.shape != 4 ? -2 : 0;
             if (vietnamese.tone == 1) {
@@ -429,29 +503,43 @@ void pixel_text_dots(const std::string& value, int x, int y, int size, int max_c
                 dot(2, -2 + lift);
                 dot(2, -1 + lift);
                 dot(3, -1 + lift);
-            } else if (vietnamese.tone == 5) dot(2, 8);
+            } else if (vietnamese.tone == 5) {
+                dot(2, 8);
+            }
         }
-        if (c == 0xe6) c = 0xc6;
-        else if (c == 0xf8) c = 0xd8;
-        else if (c == 0xe5) c = 0xc5;
-        else if (c == 0xe9) c = 'E';
-        else if (c == 0x2019) c = '\'';
-        else if (c == 0x2026) c = '.';
-        else if (c == 0x2013 || c == 0x2014) c = '-';
-        else if (c == 0xab || c == 0xbb || (c >= 0x201c && c <= 0x201e)) c = '\'';
+        if (c == 0xe6) {
+            c = 0xc6;
+        } else if (c == 0xf8) {
+            c = 0xd8;
+        } else if (c == 0xe5) {
+            c = 0xc5;
+        } else if (c == 0xe9) {
+            c = 'E';
+        } else if (c == 0x2019) {
+            c = '\'';
+        } else if (c == 0x2026) {
+            c = '.';
+        } else if (c == 0x2013 || c == 0x2014) {
+            c = '-';
+        } else if (c == 0xab || c == 0xbb || (c >= 0x201c && c <= 0x201e)) {
+            c = '\'';
+        }
         const auto* bitmap = cyrillic_pixel_bitmap(c);
         if (!bitmap) {
             char ch = c >= 'a' && c <= 'z' ? static_cast<char>(c - 'a' + 'A') : static_cast<char>(c);
             auto it = glyphs.find(ch);
-            if (it == glyphs.end()) it = glyphs.find('?');
+            if (it == glyphs.end()) {
+                it = glyphs.find('?');
+            }
             bitmap = &it->second;
         }
-        for (int row = 0; row < 7; row++)
+        for (int row = 0; row < 7; row++) {
             for (int col = 0; col < 5; col++) {
                 if ((*bitmap)[row] & (1 << (4 - col))) {
                     fill(Rect{x + col * size, y + row * size, size, size});
                 }
             }
+        }
         x += size * 6;
     }
 }

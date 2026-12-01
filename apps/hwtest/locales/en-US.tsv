@@ -1,0 +1,189 @@
+# UTF-8 source	translation. One entry per line.
+{0} of {1}	{0} of {1}
+Every button works	Every button works
+Only the handheld's own pad reports {0}	Only the handheld's own pad reports {0}
+Every square responds	Every square responds
+Record something first	Record something first
+No sound output: {0}	No sound output: {0}
+SDL cannot record here: {0}	SDL cannot record here: {0}
+no microphone	no microphone
+Recording	Recording
+Could not save the report	Could not save the report
+Report saved	Report saved
+Starting over	Starting over
+All buttons work	All buttons work
+No stick on	No stick on
+this computer	this computer
+go round	go round
+keyboard	keyboard
+Presses show here	Presses show here
+first	first
+Press every button on the list below	Press every button on the list below
+Pages	Pages
+Every button is listened to: tap a tab to leave	Every button is listened to: tap a tab to leave
+Stick round	Stick round
+L3 click	L3 click
+handheld only	handheld only
+The system's keys (not waited for)	The system's keys (not waited for)
+seen	seen
+Home closes this app, power sleeps, volume changes the level.	Home closes this app, power sleeps, volume changes the level.
+{0} of {1} squares	{0} of {1} squares
+{0} covered	{0} covered
+{0} reports/s	{0} reports/s
+jitter {0} px	jitter {0} px
+hold still for jitter	hold still for jitter
+{0} / {1} fingers	{0} / {1} fingers
+Draw on the lower screen	Draw on the lower screen
+Square test	Square test
+Paint every square	Paint every square
+Slide a finger over the whole screen	Slide a finger over the whole screen
+Draw here with one finger or more	Draw here with one finger or more
+Squares	Squares
+Side by side: the two bars should stay in line	Side by side: the two bars should stay in line
+Over the hinge: no jump or pause in the gap	Over the hinge: no jump or pause in the gap
+X: other sweep   A, B or a tap: stop	X: other sweep   A, B or a tap: stop
+{0} on the lower screen	{0} on the lower screen
+Look for pixels that stay dark or lit, and for bands in the ramps.	Look for pixels that stay dark or lit, and for bands in the ramps.
+Screen	Screen
+Sync	Sync
+Sync test	Sync test
+across the hinge	across the hinge
+Show on	Show on
+Sweep	Sweep
+Your recording	Your recording
+1 kHz tone	1 kHz tone
+Play a tone below	Play a tone below
+Each side alone, then a sweep	Each side alone, then a sweep
+Microphone	Microphone
+silence	silence
+loudest {0} dB	loudest {0} dB
+off	off
+Speak or blow while it listens	Speak or blow while it listens
+Recording...	Recording...
+No recording yet	No recording yet
+Play	Play
+Recording: speak now	Recording: speak now
+Listening: speak, clap or blow	Listening: speak, clap or blow
+Playing: listen to each side	Playing: listen to each side
+Nothing is opened until you play or listen	Nothing is opened until you play or listen
+Sound is free again	Sound is free again
+{0}% strength	{0}% strength
+Tap a pattern below to feel it	Tap a pattern below to feel it
+Rumble {0}%	Rumble {0}%
+Felt through the motor at this strength, apart from the Menu haptics setting	Felt through the motor at this strength, apart from the Menu haptics setting
+No motor on this computer: the pattern is drawn, not felt	No motor on this computer: the pattern is drawn, not felt
+Held rumble, as games use it	Held rumble, as games use it
+Not on this computer	Not on this computer
+No power supplies under {0}	No power supplies under {0}
+No battery among the power supplies	No battery among the power supplies
+Not reported	Not reported
+Chart above	Chart above
+Power supplies	Power supplies
+connected	connected
+not connected	not connected
+Lid	Lid
+{0} problem	{0} problem
+{0} problems	{0} problems
+{0} of {1} work	{0} of {1} work
+Change	Change
+Save report	Save report
+saved	saved
+Buttons	Buttons
+Screens	Screens
+Sound	Sound
+Rumble	Rumble
+Report	Report
+Buttons & stick	Buttons & stick
+Sound & microphone	Sound & microphone
+Battery & lid	Battery & lid
+Black	Black
+Grey 50%	Gray 50%
+Grey steps	Gray steps
+Smooth ramp	Smooth ramp
+Colour ramps	Color ramps
+Checker 1 pixel	Checker 1 pixel
+Checker 16	Checker 16
+Top	Top
+Bottom	Bottom
+Record 3 s	Record 3 s
+Play back	Play back
+Listen	Listen
+then play back	then play back
+louder	louder
+live meter	live meter
+Not checked	Not checked
+Works	Works
+Problem	Problem
+Up	Up
+Down	Down
+Stick	Stick
+Position	Position
+Reach	Reach
+Roundness error	Roundness error
+Rests off centre	Rests off center
+Buttons from	Buttons from
+Power button	Power button
+Volume +	Volume +
+Volume -	Volume -
+Current	Current
+Power	Power
+Temperature	Temperature
+Charge	Charge
+Handled by the system	Handled by the system
+Closing it puts the handheld to sleep	Closing it puts the handheld to sleep
+Not readable	Not readable
+Closed	Closed
+Open	Open
+Unfavourite	Unfavorite
+Mains	Mains
+Wireless	Wireless
+Discharging	Discharging
+Not charging	Not charging
+Full	Full
+Unknown	Unknown
+{0} of {1} ticked	{0} of {1} ticked
+stick reach {0}	stick reach {0}
+{0} of {1} patterns shown	{0} of {1} patterns shown
+left	left
+right	right
+sweep	sweep
+Nothing played yet	Nothing played yet
+Played {0}	Played {0}
+Not listened to yet	Not listened to yet
+Loudest {0} dB	Loudest {0} dB
+heard sound	heard sound
+nearly silent	nearly silent
+{0} played	{0} played
+No microphone	No microphone
+Battery found, no charge reading	Battery found, no charge reading
+Closing it puts the handheld to sleep; the system handles it	Closing it puts the handheld to sleep; the system handles it
+Draw on either screen	Draw on either screen
+Every square on the top screen responds	Every square on the top screen responds
+Headphones plugged in: the sound goes to them	Headphones plugged in: the sound goes to them
+Headphones: not plugged in	Headphones: not plugged in
+Headphones: the jack cannot be read	Headphones: the jack cannot be read
+Hear nothing? Turn the volume up with Volume +.	Hear nothing? Turn the volume up with Volume +.
+Listening stopped after 30 s	Listening stopped after 30 s
+Lower screen done	Lower screen done
+No jack switch found	No jack switch found
+Not tested here	Not tested here
+Not tried yet	Not tried yet
+Now the lower screen	Now the lower screen
+Now the top screen	Now the top screen
+Open the Battery page	Open the Battery page
+Paint every square here too	Paint every square here too
+Plug headphones in once	Plug headphones in once
+Plugged in and out	Plugged in and out
+Press again	Press again
+R3 click	R3 click
+Right stick round	Right stick round
+Saved to {0}	Saved to {0}
+Seen plugged in, not out yet	Seen plugged in, not out yet
+This screen is a touchscreen as well	This screen is a touchscreen as well
+Top screen done	Top screen done
+Top screen: {0} covered	Top screen: {0} covered
+both	both
+clears every result	clears every result
+right stick reach {0}	right stick reach {0}
+top {0} of {1}	top {0} of {1}
+{0}% charged	{0}% charged

@@ -37,7 +37,14 @@ namespace rgds {
 // HD is not resampled here: the RG DS bridge reconstructs it on the GPU at the output's resolution, from the native
 // frames, or from the 2x-5x compose with the pixels 2D owns marked (Gpu::output_enhanced_a). HD smooth is HD with
 // every edge rebuilt and wider blends (rgds_hd2d_rules.hpp).
-enum class Filter2D : int { Native = 0, Sharp = 1, Smooth = 2, Crisp = 3, HD = 4, HDSmooth = 5 };
+enum class Filter2D : int {
+  Native = 0,
+  Sharp = 1,
+  Smooth = 2,
+  Crisp = 3,
+  HD = 4,
+  HDSmooth = 5
+};
 constexpr int kFilter2DModes = 6;
 
 class Filter2DPlan {
@@ -50,6 +57,7 @@ public:
     std::array<int16_t, 640> first{}, second{};
     std::array<uint16_t, 640> weight{};
   };
+
   // Smooth's horizontal weights, one per byte lane (w and 256 - w), for the vector blend.
   alignas(16) std::array<uint16_t, 640 * 4> lane_w{}, lane_iw{};
 
@@ -91,9 +99,13 @@ public:
       const unsigned wy = y.weight[py];
       const uint32_t* ra = wy == 256 ? nullptr : source(y.first[py]);
       const uint32_t* rb = wy == 0 ? nullptr : source(y.second[py]);
-      if (!rb || ra == rb) std::memcpy(dst, ra, sizeof(uint32_t) * dst_w);
-      else if (!ra) std::memcpy(dst, rb, sizeof(uint32_t) * dst_w);
-      else blend_rows(ra, rb, wy, dst);
+      if (!rb || ra == rb) {
+        std::memcpy(dst, ra, sizeof(uint32_t) * dst_w);
+      } else if (!ra) {
+        std::memcpy(dst, rb, sizeof(uint32_t) * dst_w);
+      } else {
+        blend_rows(ra, rb, wy, dst);
+      }
     }
   }
 
@@ -107,6 +119,7 @@ public:
            unsigned py, uint32_t* out) const {
     rows(above2, above, cur, below, line, py, py + 1, out, dst_w);
   }
+
   void row(const uint32_t* above, const uint32_t* cur, const uint32_t* below, unsigned line, unsigned py,
            uint32_t* out) const {
     rows(above, above, cur, below, line, py, py + 1, out, dst_w);
@@ -124,11 +137,17 @@ private:
   struct Light {
     std::array<uint16_t, 256> decode{};
     std::array<uint8_t, 4096> encode{};
+
     Light() {
-      for (unsigned i = 0; i < 256; ++i) decode[i] = uint16_t(std::lround(std::pow(i / 255.0, 2.2) * 4095.0));
-      for (unsigned i = 0; i < 4096; ++i) encode[i] = uint8_t(std::lround(std::pow(i / 4095.0, 1 / 2.2) * 255.0));
+      for (unsigned i = 0; i < 256; ++i) {
+        decode[i] = uint16_t(std::lround(std::pow(i / 255.0, 2.2) * 4095.0));
+      }
+      for (unsigned i = 0; i < 4096; ++i) {
+        encode[i] = uint8_t(std::lround(std::pow(i / 4095.0, 1 / 2.2) * 255.0));
+      }
     }
   };
+
   static const Light& light() {
     static const Light l;
     return l;
@@ -136,11 +155,14 @@ private:
 
   // Linear-light 50/50 blend (a Sharp seam at 2.5x).
   static uint32_t half_linear(uint32_t a, uint32_t b) {
-    if (a == b) return a;
+    if (a == b) {
+      return a;
+    }
     const Light& l = light();
     uint32_t out = 0xFF000000u;
-    for (unsigned shift : {0u, 8u, 16u})
+    for (unsigned shift : {0u, 8u, 16u}) {
       out |= uint32_t(l.encode[(l.decode[(a >> shift) & 255] + l.decode[(b >> shift) & 255]) >> 1]) << shift;
+    }
     return out;
   }
 
@@ -173,12 +195,16 @@ private:
     int plain[2] = {-1, -1}; // per native line (line-1, line): 1 when Scale2x changes nothing
     auto expanded = [&](unsigned e) -> const uint32_t* {
       const unsigned slot = e - 2 * (line - 1); // 0..3
-      if (row_of[slot]) return row_of[slot];
+      if (row_of[slot]) {
+        return row_of[slot];
+      }
       const unsigned k = slot >> 1; // 0: line-1, 1: line
       const uint32_t* above = l[k];
       const uint32_t* cur = l[k + 1];
       const uint32_t* below = l[k + 2];
-      if (plain[k] < 0) plain[k] = scale2x_untouched(above, cur, below) ? 1 : 0;
+      if (plain[k] < 0) {
+        plain[k] = scale2x_untouched(above, cur, below) ? 1 : 0;
+      }
       if (plain[k]) {
         const unsigned other = slot ^ 1;
         if (!row_of[other]) {
@@ -195,13 +221,18 @@ private:
     for (unsigned py = y0; py < y1; ++py) {
       uint32_t* dst = out + (py - y0) * stride;
       const unsigned j = py % 5, e = (py / 5) * 4;
-      if (j == 0) std::memcpy(dst, expanded(e), sizeof(uint32_t) * dst_w);
-      else if (j == 4) std::memcpy(dst, expanded(e + 3), sizeof(uint32_t) * dst_w);
-      else {
+      if (j == 0) {
+        std::memcpy(dst, expanded(e), sizeof(uint32_t) * dst_w);
+      } else if (j == 4) {
+        std::memcpy(dst, expanded(e + 3), sizeof(uint32_t) * dst_w);
+      } else {
         const uint32_t* a = expanded(e + j - 1);
         const uint32_t* b = expanded(e + j);
-        if (a == b) std::memcpy(dst, a, sizeof(uint32_t) * dst_w);
-        else blend_rows(a, b, j == 1 ? 192 : j == 2 ? 128 : 64, dst);
+        if (a == b) {
+          std::memcpy(dst, a, sizeof(uint32_t) * dst_w);
+        } else {
+          blend_rows(a, b, j == 1 ? 192 : j == 2 ? 128 : 64, dst);
+        }
       }
     }
   }
@@ -212,10 +243,16 @@ private:
   static bool scale2x_untouched(const uint32_t* above, const uint32_t* cur, const uint32_t* below) {
     for (unsigned i = 0; i < src_w; ++i) {
       const uint32_t p = cur[i], b = above[i], h = below[i];
-      if (b == h) continue;
+      if (b == h) {
+        continue;
+      }
       const uint32_t d = i ? cur[i - 1] : p, f = i + 1 < src_w ? cur[i + 1] : p;
-      if (d == f) continue;
-      if (d == b || b == f || d == h || h == f) return false;
+      if (d == f) {
+        continue;
+      }
+      if (d == b || b == f || d == h || h == f) {
+        return false;
+      }
     }
     return true;
   }
@@ -245,11 +282,19 @@ private:
       uint32_t ql = p, qr = p;
       if (b != h && d != f) {
         if (half == 0) {
-          if (d == b) ql = d;
-          if (b == f) qr = f;
+          if (d == b) {
+            ql = d;
+          }
+          if (b == f) {
+            qr = f;
+          }
         } else {
-          if (d == h) ql = d;
-          if (h == f) qr = f;
+          if (d == h) {
+            ql = d;
+          }
+          if (h == f) {
+            qr = f;
+          }
         }
       }
       q[2 * i] = ql;
@@ -268,11 +313,12 @@ private:
   explicit Filter2DPlan(Filter2D mode) : linear(mode != Filter2D::Smooth), crisp(mode == Filter2D::Crisp) {
     build(x, src_w, dst_w, mode);
     build(y, src_h, dst_h, mode);
-    for (unsigned p = 0; p < dst_w; ++p)
+    for (unsigned p = 0; p < dst_w; ++p) {
       for (unsigned c = 0; c < 4; ++c) {
         lane_w[4 * p + c] = x.weight[p];
         lane_iw[4 * p + c] = uint16_t(256 - x.weight[p]);
       }
+    }
     fives = linear && dst_w * 2 == src_w * 5;
     for (unsigned p = 0; fives && p < dst_w; ++p) {
       const unsigned k = p / 5, j = p % 5;
@@ -297,7 +343,9 @@ private:
         const int den = int(2 * dst);
         const int num = int((2 * p + 1) * src) - int(dst);
         i = num / den;
-        if (num % den < 0) --i;
+        if (num % den < 0) {
+          --i;
+        }
         w = (num - i * den) * 256 / den;
       }
       axis.first[p] = int16_t(std::clamp(i, 0, int(src) - 1));
@@ -326,10 +374,13 @@ private:
       a[p] = row[x.first[p]];
       b[p] = row[x.second[p]];
     }
-    for (unsigned p = 0; p < dst_w; p += 2)
+    for (unsigned p = 0; p < dst_w; p += 2) {
       vst1_u32(out + p, mix2(vld1_u32(a + p), vld1_u32(b + p), vld1q_u16(&lane_iw[4 * p]), vld1q_u16(&lane_w[4 * p])));
+    }
 #else
-    for (unsigned p = 0; p < dst_w; ++p) out[p] = mix(row[x.first[p]], row[x.second[p]], x.weight[p]);
+    for (unsigned p = 0; p < dst_w; ++p) {
+      out[p] = mix(row[x.first[p]], row[x.second[p]], x.weight[p]);
+    }
 #endif
   }
 
@@ -345,17 +396,25 @@ private:
   void blend_rows(const uint32_t* a, const uint32_t* b, unsigned w, uint32_t* out) const {
     if (linear) {
       if (w == 128) {
-        for (unsigned p = 0; p < dst_w; ++p) out[p] = half_linear(a[p], b[p]);
+        for (unsigned p = 0; p < dst_w; ++p) {
+          out[p] = half_linear(a[p], b[p]);
+        }
         return;
       }
-      for (unsigned p = 0; p < dst_w; ++p) out[p] = a[p] == b[p] ? a[p] : mix_linear(a[p], b[p], w);
+      for (unsigned p = 0; p < dst_w; ++p) {
+        out[p] = a[p] == b[p] ? a[p] : mix_linear(a[p], b[p], w);
+      }
       return;
     }
 #if defined(__ARM_NEON)
     const uint16x8_t vw = vdupq_n_u16(uint16_t(w)), viw = vdupq_n_u16(uint16_t(256 - w));
-    for (unsigned p = 0; p < dst_w; p += 2) vst1_u32(out + p, mix2(vld1_u32(a + p), vld1_u32(b + p), viw, vw));
+    for (unsigned p = 0; p < dst_w; p += 2) {
+      vst1_u32(out + p, mix2(vld1_u32(a + p), vld1_u32(b + p), viw, vw));
+    }
 #else
-    for (unsigned p = 0; p < dst_w; ++p) out[p] = mix(a[p], b[p], w);
+    for (unsigned p = 0; p < dst_w; ++p) {
+      out[p] = mix(a[p], b[p], w);
+    }
 #endif
   }
 };

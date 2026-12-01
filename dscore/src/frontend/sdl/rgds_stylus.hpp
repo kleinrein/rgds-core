@@ -13,21 +13,31 @@ class Stylus {
 
 public:
   bool down(int64_t device, int64_t finger) {
-    if (held_) return false;
+    if (held_) {
+      return false;
+    }
     held_ = true;
     device_ = device;
     finger_ = finger;
     return true;
   }
+
   bool owns(int64_t device, int64_t finger) const { return held_ && device == device_ && finger == finger_; }
+
   bool up(int64_t device, int64_t finger) {
-    if (!owns(device, finger)) return false;
+    if (!owns(device, finger)) {
+      return false;
+    }
     held_ = false;
     return true;
   }
+
   bool held() const { return held_; }
+
   static int pixel(float normalized, int extent) {
-    if (extent <= 0 || !std::isfinite(normalized)) return 0;
+    if (extent <= 0 || !std::isfinite(normalized)) {
+      return 0;
+    }
     return std::min(extent - 1, int(std::clamp(normalized, 0.0f, 1.0f) * extent));
   }
 };

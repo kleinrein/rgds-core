@@ -30,14 +30,19 @@ void VramMap::finish(VramView& v) {
 }
 
 void VramMap::rebase(u8* const banks[9]) {
-  for (int i = 0; i < 9; ++i) banks_[i] = banks[i];
+  for (int i = 0; i < 9; ++i) {
+    banks_[i] = banks[i];
+  }
   for (VramView* v :
-       {&abg, &aobj, &bbg, &bobj, &abg_extpal, &bbg_extpal, &aobj_extpal, &bobj_extpal, &texture, &texpal, &arm7})
+       {&abg, &aobj, &bbg, &bobj, &abg_extpal, &bbg_extpal, &aobj_extpal, &bobj_extpal, &texture, &texpal, &arm7}) {
     finish(*v);
+  }
 }
 
 void VramMap::rebuild(const u8 vramcnt[9], u8* const banks[9]) {
-  for (int i = 0; i < 9; ++i) banks_[i] = banks[i];
+  for (int i = 0; i < 9; ++i) {
+    banks_[i] = banks[i];
+  }
   auto clear = [](VramView& v, u32 size) {
     v.size = size;
     v.mask.fill(0);
@@ -59,52 +64,89 @@ void VramMap::rebuild(const u8 vramcnt[9], u8* const banks[9]) {
 
   for (int i = 0; i < 9; ++i) {
     const u8 cnt = vramcnt[i];
-    if (!(cnt & 0x80)) continue;
+    if (!(cnt & 0x80)) {
+      continue;
+    }
     const u32 mst = cnt & 7, ofs = (cnt >> 3) & 3;
     // Modes with no CPU mapping (see generation()); everything else counts as writable.
     const bool unmapped = (i <= 3 && (mst & (i <= 1 ? 3u : 7u)) == 3) || (i == 4 && (mst == 3 || mst == 4)) ||
                           ((i == 5 || i == 6) && mst >= 3 && mst <= 5) || (i == 7 && (mst & 3) == 2) ||
                           (i == 8 && (mst & 3) == 3);
-    if (!unmapped) writable_gen_[i] = gen_;
+    if (!unmapped) {
+      writable_gen_[i] = gen_;
+    }
     switch (i) {
     case 0:
     case 1: // A, B: 128 K
       switch (mst & 3) {
-      case 0: lcdc_mask |= 1u << i; break;
-      case 1: add(abg, ofs * 0x20000, 0x20000, i); break;
-      case 2: add(aobj, (ofs & 1) * 0x20000, 0x20000, i); break;
-      case 3: add(texture, ofs * 0x20000, 0x20000, i); break;
+      case 0:
+        lcdc_mask |= 1u << i;
+        break;
+      case 1:
+        add(abg, ofs * 0x20000, 0x20000, i);
+        break;
+      case 2:
+        add(aobj, (ofs & 1) * 0x20000, 0x20000, i);
+        break;
+      case 3:
+        add(texture, ofs * 0x20000, 0x20000, i);
+        break;
       }
       break;
     case 2:
     case 3: // C, D: 128 K
       switch (mst) {
-      case 0: lcdc_mask |= 1u << i; break;
-      case 1: add(abg, ofs * 0x20000, 0x20000, i); break;
-      case 2: add(arm7, (ofs & 1) * 0x20000, 0x20000, i); break;
-      case 3: add(texture, ofs * 0x20000, 0x20000, i); break;
-      case 4:
-        if (i == 2) add(bbg, 0, 0x20000, i);
-        else add(bobj, 0, 0x20000, i);
+      case 0:
+        lcdc_mask |= 1u << i;
         break;
-      default: break;
+      case 1:
+        add(abg, ofs * 0x20000, 0x20000, i);
+        break;
+      case 2:
+        add(arm7, (ofs & 1) * 0x20000, 0x20000, i);
+        break;
+      case 3:
+        add(texture, ofs * 0x20000, 0x20000, i);
+        break;
+      case 4:
+        if (i == 2) {
+          add(bbg, 0, 0x20000, i);
+        } else {
+          add(bobj, 0, 0x20000, i);
+        }
+        break;
+      default:
+        break;
       }
       break;
     case 4: // E: 64 K
       switch (mst) {
-      case 0: lcdc_mask |= 1u << i; break;
-      case 1: add(abg, 0, 0x10000, i); break;
-      case 2: add(aobj, 0, 0x10000, i); break;
-      case 3: add(texpal, 0, 0x10000, i); break;
-      case 4: add(abg_extpal, 0, 0x8000, i); break;
-      default: break;
+      case 0:
+        lcdc_mask |= 1u << i;
+        break;
+      case 1:
+        add(abg, 0, 0x10000, i);
+        break;
+      case 2:
+        add(aobj, 0, 0x10000, i);
+        break;
+      case 3:
+        add(texpal, 0, 0x10000, i);
+        break;
+      case 4:
+        add(abg_extpal, 0, 0x8000, i);
+        break;
+      default:
+        break;
       }
       break;
     case 5:
     case 6: { // F, G: 16 K
       const u32 o = (ofs & 1) * 0x4000 + (ofs & 2) * 0x8000;
       switch (mst) {
-      case 0: lcdc_mask |= 1u << i; break;
+      case 0:
+        lcdc_mask |= 1u << i;
+        break;
       case 1:
         add(abg, o, 0x4000, i);
         add(abg, o + 0x8000, 0x4000, i);
@@ -113,42 +155,61 @@ void VramMap::rebuild(const u8 vramcnt[9], u8* const banks[9]) {
         add(aobj, o, 0x4000, i);
         add(aobj, o + 0x8000, 0x4000, i);
         break;
-      case 3: add(texpal, o, 0x4000, i); break;
-      case 4: add(abg_extpal, (ofs & 1) * 0x4000, 0x4000, i); break;
-      case 5: add(aobj_extpal, 0, 0x2000, i); break;
-      default: break;
+      case 3:
+        add(texpal, o, 0x4000, i);
+        break;
+      case 4:
+        add(abg_extpal, (ofs & 1) * 0x4000, 0x4000, i);
+        break;
+      case 5:
+        add(aobj_extpal, 0, 0x2000, i);
+        break;
+      default:
+        break;
       }
       break;
     }
     case 7: // H: 32 K
       switch (mst & 3) {
-      case 0: lcdc_mask |= 1u << i; break;
+      case 0:
+        lcdc_mask |= 1u << i;
+        break;
       case 1:
         add(bbg, 0, 0x8000, i);
         add(bbg, 0x10000, 0x8000, i);
         break; // mirrors every 64 K
-      case 2: add(bbg_extpal, 0, 0x8000, i); break;
-      default: break;
+      case 2:
+        add(bbg_extpal, 0, 0x8000, i);
+        break;
+      default:
+        break;
       }
       break;
     case 8: // I: 16 K
       switch (mst & 3) {
-      case 0: lcdc_mask |= 1u << i; break;
+      case 0:
+        lcdc_mask |= 1u << i;
+        break;
       case 1:
         add(bbg, 0x8000, 0x4000, i);
         add(bbg, 0xC000, 0x4000, i);
         add(bbg, 0x18000, 0x4000, i);
         add(bbg, 0x1C000, 0x4000, i);
         break;
-      case 2: add(bobj, 0, 0x20000, i); break; // mirrors every 16 K
-      case 3: add(bobj_extpal, 0, 0x2000, i); break;
+      case 2:
+        add(bobj, 0, 0x20000, i);
+        break; // mirrors every 16 K
+      case 3:
+        add(bobj_extpal, 0, 0x2000, i);
+        break;
       }
       break;
     }
   }
   for (VramView* v :
-       {&abg, &aobj, &bbg, &bobj, &abg_extpal, &bbg_extpal, &aobj_extpal, &bobj_extpal, &texture, &texpal, &arm7})
+       {&abg, &aobj, &bbg, &bobj, &abg_extpal, &bbg_extpal, &aobj_extpal, &bobj_extpal, &texture, &texpal, &arm7}) {
     finish(*v);
+  }
 }
 
 u64 VramMap::block_signature(const VramView& v, u32 addr, u32 len, u32& banks) const {
@@ -191,11 +252,28 @@ template <typename T> static inline void all_write(const VramMap& m, const VramV
   }
 }
 
-u8 VramMap::read8(const VramView& v, u32 a) const { return or_read<u8>(*this, v, a); }
-u16 VramMap::read16(const VramView& v, u32 a) const { return or_read<u16>(*this, v, a & ~1u); }
-u32 VramMap::read32(const VramView& v, u32 a) const { return or_read<u32>(*this, v, a & ~3u); }
-void VramMap::write8(const VramView& v, u32 a, u8 val) const { all_write<u8>(*this, v, a, val); }
-void VramMap::write16(const VramView& v, u32 a, u16 val) const { all_write<u16>(*this, v, a & ~1u, val); }
-void VramMap::write32(const VramView& v, u32 a, u32 val) const { all_write<u32>(*this, v, a & ~3u, val); }
+u8 VramMap::read8(const VramView& v, u32 a) const {
+  return or_read<u8>(*this, v, a);
+}
+
+u16 VramMap::read16(const VramView& v, u32 a) const {
+  return or_read<u16>(*this, v, a & ~1u);
+}
+
+u32 VramMap::read32(const VramView& v, u32 a) const {
+  return or_read<u32>(*this, v, a & ~3u);
+}
+
+void VramMap::write8(const VramView& v, u32 a, u8 val) const {
+  all_write<u8>(*this, v, a, val);
+}
+
+void VramMap::write16(const VramView& v, u32 a, u16 val) const {
+  all_write<u16>(*this, v, a & ~1u, val);
+}
+
+void VramMap::write32(const VramView& v, u32 a, u32 val) const {
+  all_write<u32>(*this, v, a & ~3u, val);
+}
 
 } // namespace ds::gpu

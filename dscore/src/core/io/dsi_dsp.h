@@ -14,6 +14,7 @@
 namespace Teakra {
 class Teakra;
 }
+
 namespace melonDS {
 class DSPInterface;
 class DSi;
@@ -22,6 +23,7 @@ class DSi;
 namespace ds {
 
 struct NDS;
+
 namespace state {
 class Writer;
 class Reader;
@@ -32,6 +34,7 @@ public:
   explicit DsiDsp(NDS& nds);
   ~DsiDsp();
   void reset();
+
   // The core. For the three programs Nintendo's SDK gave games (AAC, G711,
   // graphics), known by the CRC of the program memory when it is started, it
   // is melonDS's high-level rewrite of that program (src/core/dsp/DSP_HLE):
@@ -40,7 +43,8 @@ public:
   // access and from a periodic event: exact, and far too slow for a handheld
   // (DS_DSP_LLE=1 uses it for everything).
   bool running_lle() const { return !hle_ && nds_started_; } // an unknown program is running on teakra
-  void irq_rep(int i);                                       // the HLE programs' replies and semaphore
+
+  void irq_rep(int i); // the HLE programs' replies and semaphore
   void irq_sem();
   static void event(NDS& nds, u32);       // EventId::DsiDsp
   void sample_clock(s16 out[2], s16 mic); // one I2S sample: the DSP's output, the microphone in
@@ -53,31 +57,46 @@ public:
   // Offsets from 0x04004300 (the page mirrors every 0x40 bytes).
   u8 read8(u32 addr);
   u16 read16(u32 addr);
+
   u32 read32(u32 addr) { return read16(addr & 0x3C); }
+
   void write8(u32 addr, u8 value);
   void write16(u32 addr, u16 value);
+
   void write32(u32 addr, u32 value) { write16(addr & 0x3C, static_cast<u16>(value)); }
 
 private:
   struct Fifo {
     u16 entries[16] = {};
     u32 occupied = 0, rd = 0, wr = 0;
+
     void clear() { occupied = rd = wr = 0; }
+
     bool empty() const { return occupied == 0; }
+
     bool full() const { return occupied >= 16; }
+
     void write(u16 v) {
-      if (full()) return;
+      if (full()) {
+        return;
+      }
       entries[wr] = v;
-      if (++wr >= 16) wr = 0;
+      if (++wr >= 16) {
+        wr = 0;
+      }
       ++occupied;
     }
+
     u16 read() {
       const u16 v = entries[rd];
-      if (++rd >= 16) rd = 0;
+      if (++rd >= 16) {
+        rd = 0;
+      }
       --occupied;
       return v;
     }
   };
+
   u16 psts() const;
   void pdata_write(u16 value);
   u16 pdata_dma_read();

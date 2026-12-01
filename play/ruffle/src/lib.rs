@@ -47,6 +47,7 @@ mod gl {
 mod keys;
 pub mod libretro;
 mod navigator;
+mod standin;
 mod storage;
 mod target;
 mod ui;
@@ -474,7 +475,11 @@ impl Game {
         }
 
         let executor = NullExecutor::new();
-        let navigator = navigator::PackNavigator::new(content.clone(), executor.spawner());
+        let navigator = navigator::PackNavigator::new(
+            content.clone(),
+            executor.spawner(),
+            standin::StandIns::new(save_root(path)),
+        );
         let mixer = AudioMixer::new(2, SAMPLE_RATE);
         let proxy = mixer.proxy();
         let shared = Arc::new(ui::Shared::default());
@@ -806,9 +811,12 @@ impl Game {
                 part(4)
             );
         }
-        // The stick's pointer is drawn over the last picture: moving it costs a copy (or a blit), not a render.
-        let pointer = (self.cursor_shown > 0 && self.shared.mouse_visible.load(Ordering::Relaxed))
-            .then_some((self.cursor.0 as i64, self.cursor.1 as i64));
+        // The stick's pointer is drawn over the last picture: moving it costs a copy (or a blit), not a render. When the
+        // player draws it (retro_rgds_pointer), not at all: a picture goes out only when the game drew one.
+        let pointer = (self.cursor_shown > 0
+            && self.shared.mouse_visible.load(Ordering::Relaxed)
+            && !POINTER_BY_PLAYER.load(Ordering::Relaxed))
+        .then_some((self.cursor.0 as i64, self.cursor.1 as i64));
         let present = drew || pointer != self.drawn_pointer;
         let mut on_player = false;
         if present {
@@ -1254,6 +1262,7 @@ pub extern "C" fn retro_load_game_special(_type: c_uint, _info: *const lr::GameI
 
 #[unsafe(no_mangle)]
 pub extern "C" fn retro_unload_game() {
+    POINTER_BY_PLAYER.store(false, Ordering::Relaxed);
     if let Ok(mut p) = PENDING.lock() {
         *p = None;
     }
@@ -1288,6 +1297,28 @@ pub extern "C" fn retro_rgds_wants_keyboard() -> i32 {
         .ok()
         .and_then(|g| g.0.as_ref().map(|g| g.shared.wants_keyboard.load(Ordering::Relaxed) as i32))
         .unwrap_or(0)
+}
+
+/// The player draws the pointer itself (retro_rgds_pointer has been asked).
+static POINTER_BY_PLAYER: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// RG DS hook: from now on the player draws the pointer, over the picture as it puts it on the panel, so moving it
+/// never sends the picture again (a whole blit behind the GPU's last drawing, 4 ms a frame on the handheld while a
+/// finger slides on the pad) and it shows where it is now, not where it was when the picture was made. Where it is
+/// in the picture's pixels (its tip), and whether it shows (it hides a while after it last moved, and when the game
+/// hides the mouse). The arrow is ARROW at 2 picture pixels a dot.
+#[unsafe(no_mangle)]
+pub extern "C" fn retro_rgds_pointer(x: *mut i32, y: *mut i32) -> bool {
+    POINTER_BY_PLAYER.store(true, Ordering::Relaxed);
+    let Ok(g) = GAME.lock() else { return false };
+    let Some(game) = g.0.as_ref() else { return false };
+    if !x.is_null() && !y.is_null() {
+        unsafe {
+            *x = game.cursor.0 as i32;
+            *y = game.cursor.1 as i32;
+        }
+    }
+    game.cursor_shown > 0 && game.shared.mouse_visible.load(Ordering::Relaxed)
 }
 
 /// RG DS hook: saves Flash's local saves (SharedObjects) now, before the player is stopped.

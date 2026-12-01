@@ -125,6 +125,8 @@ FOLDERS = {
     "gameandwatch": "gw",
     "gw": "gw",
     "scummvm": "scummvm",
+    "easyrpg": "easyrpg",
+    "rpgmaker": "easyrpg",
     "pico-8": "pico8",
     "pico8": "pico8",
     "dos": "dos",
@@ -320,6 +322,8 @@ class Game:
     def __init__(self, folder, rel, size, source=None, folders=FOLDERS, listed=True):
         self.folder, self.rel, self.size, self.source = folder, Path(rel), size, source
         self.ours = folders.get(folder.lower())
+        # An EasyRPG game: listed by its database (RPG_RT.ldb), copied as the whole folder holding it
+        self.whole_folder = False
         # False for a DS game known only from its save (stock DraStic's backup/): it has a save, not a place
         self.listed = listed
         # True on the second card RG DS OS plays from: the game is played where it is (Source live)
@@ -388,6 +392,9 @@ class Source:
         if folder is None: return []
         for system in list_dirs(folder):
             if not self.folders.get(system.lower()): continue
+            if self.folders.get(system.lower()) == "easyrpg":
+                games.extend(easyrpg_games(folder / system, system, self.folders))
+                continue
             for rel in walk_files(folder / system):
                 if rel.suffix.lower() in NOT_GAMES or rel.name.lower().endswith(".state.auto"): continue
                 if STATE_SUFFIX.search(rel.name): continue
@@ -686,6 +693,12 @@ class Plan:
             for game in copy:
                 target = game.destination(paths["roms"])
                 if target.exists(): continue
+                if game.whole_folder:
+                    copy_folder(game.source.parent, target.parent, move=self.source.place == "folder")
+                    result["games"] += 1
+                    step += game.size // (1 << 20)
+                    progress(step, total)
+                    continue
                 target.parent.mkdir(parents=True, exist_ok=True)
                 moved = False
                 if self.source.place == "folder":
@@ -712,6 +725,57 @@ def write_file(path, data, mtime=None):
         os.fsync(stream.fileno())
     os.replace(pending, path)
     if mtime: os.utime(path, (mtime, mtime))
+
+
+def easyrpg_games(shelf, system, folders):
+    """An EasyRPG shelf's games: each folder holding RPG_RT.ldb is one game (its pictures, maps and music with it,
+    .png and .txt included), and a zipped game (.zip, .easyrpg) is one file."""
+    games = []
+    def walk(folder, rel, depth):
+        try:
+            entries = sorted(folder.iterdir())
+        except OSError:
+            return
+        database = next((e for e in entries if e.name.lower() == "rpg_rt.ldb" and e.is_file()), None)
+        if database is not None and rel != Path("."):
+            size = 0
+            for member in folder.rglob("*"):
+                try:
+                    if member.is_file(): size += member.stat().st_size
+                except OSError:
+                    pass
+            game = Game(system, rel / database.name, size, database, folders=folders)
+            game.whole_folder = True
+            games.append(game)
+            return
+        for entry in entries:
+            if entry.name.startswith("."): continue
+            if entry.is_dir():
+                if depth > 0 and entry.name.lower() not in NOT_GAME_FOLDERS: walk(entry, rel / entry.name, depth - 1)
+            elif entry.is_file() and entry.suffix.lower() in (".zip", ".easyrpg"):
+                try:
+                    games.append(Game(system, rel / entry.name, entry.stat().st_size, entry, folders=folders))
+                except OSError:
+                    pass
+    walk(Path(shelf), Path("."), 3)
+    return games
+
+
+def copy_folder(source, target, move=False):
+    """A game's whole folder, put in place under its final name only once every file is there."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    if move:
+        try:
+            os.replace(source, target)
+            return
+        except OSError:
+            pass
+    pending = target.with_name(target.name + ".importing")
+    shutil.rmtree(pending, ignore_errors=True)
+    for member in sorted(Path(source).rglob("*")):
+        if member.is_file() and not member.name.startswith("._"):
+            copy_file(member, pending / member.relative_to(source))
+    os.replace(pending, target)
 
 
 def copy_file(source, target):

@@ -10,6 +10,7 @@
 namespace ds {
 struct NDS;
 }
+
 namespace ds::state {
 class Writer;
 class Reader;
@@ -30,6 +31,7 @@ struct Code {
   std::vector<u32> words; // an even number; an odd tail is ignored
 
   bool is_note() const { return words.empty(); }
+
   // The variant that adds the second stick and ZL/ZR (see NDS::analog_full).
   bool analog_nub() const { return analog && name.find("Nub") != std::string::npos; }
 };
@@ -47,6 +49,7 @@ struct AnalogRequest {
   bool extended = false; // one reads the extended layout
   const char* name = nullptr;
 };
+
 AnalogRequest analog_request(const std::vector<Code>& codes);
 
 enum class Stop : u8 {
@@ -64,6 +67,7 @@ public:
 
   void run(NDS& nds);
   Stop run_code(NDS& nds, const Code& code); // once, unjournaled
+
   // Nothing for run() to do, so the VBlank hook can skip it.
   bool idle() const { return codes.empty() && carried_.empty(); }
 
@@ -101,19 +105,23 @@ private:
   // Logged once per code, not once per frame, else a bad code buries the log.
   std::vector<u8> complained_;
   std::vector<char> was_enabled_;
+
   struct Original {
     u8 value = 0;                // before any code wrote the byte
     u8 wrote = 0;                // what the last write left there
     std::vector<size_t> writers; // indices into `codes`; nearly always one
   };
+
   void restore(NDS& nds, u32 addr, const Original& o);
   std::unordered_map<u32, Original> originals_;
+
   // Writers a loaded state names, by a hash of their words, until the next
   // run() matches them against the enabled codes.
   struct Carried {
     u32 id = 0;
     std::vector<u32> addrs;
   };
+
   std::vector<Carried> carried_;
 };
 

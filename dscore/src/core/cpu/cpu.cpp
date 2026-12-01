@@ -15,23 +15,34 @@ namespace ds {
 // DS_FAST="d9s,d9,d7,r9,r7" overrides the fast model's constants (tuning only).
 namespace {
 bool g_turbo = false;
+
 FastTiming fast_constants(bool turbo) {
   FastTiming f = turbo ? kTurboTiming : FastTiming{};
-  if (const char* e = std::getenv("DS_FAST")) std::sscanf(e, "%u,%u,%u,%u,%u", &f.d9s, &f.d9, &f.d7, &f.r9, &f.r7);
+  if (const char* e = std::getenv("DS_FAST")) {
+    std::sscanf(e, "%u,%u,%u,%u,%u", &f.d9s, &f.d9, &f.d7, &f.r9, &f.r7);
+  }
   return f;
 }
 }
+
 FastTiming g_fast = fast_constants(false);
 bool g_fast_timing = true;
+
 bool set_timing(const char* name) {
   const bool exact = !std::strcmp(name, "exact"), turbo = !std::strcmp(name, "turbo");
-  if (!exact && !turbo && std::strcmp(name, "fast") != 0) return false;
+  if (!exact && !turbo && std::strcmp(name, "fast") != 0) {
+    return false;
+  }
   g_fast_timing = !exact;
   g_turbo = turbo;
   g_fast = fast_constants(turbo);
   return true;
 }
-const char* timing_name() { return !g_fast_timing ? "exact" : g_turbo ? "turbo" : "fast"; }
+
+const char* timing_name() {
+  return !g_fast_timing ? "exact" : g_turbo ? "turbo" : "fast";
+}
+
 namespace {
 [[maybe_unused]] const bool g_timing_env = [] {
   const char* e = std::getenv("DS_TIMING");
@@ -43,12 +54,18 @@ namespace {
 // Bank index for each mode: {USR/SYS, FIQ, IRQ, SVC, ABT, UND}.
 int bank_of(u32 mode) {
   switch (mode & 0x1F) {
-  case 0x11: return 1;
-  case 0x12: return 2;
-  case 0x13: return 3;
-  case 0x17: return 4;
-  case 0x1B: return 5;
-  default: return 0; // USR, SYS
+  case 0x11:
+    return 1;
+  case 0x12:
+    return 2;
+  case 0x13:
+    return 3;
+  case 0x17:
+    return 4;
+  case 0x1B:
+    return 5;
+  default:
+    return 0; // USR, SYS
   }
 }
 } // namespace
@@ -84,14 +101,18 @@ void CpuContext::reset(Cpu w, NDS* n) {
 }
 
 u32 CpuContext::exception_base() const {
-  if (which == Cpu::ARM9) return (cp15_control & (1u << 13)) ? 0xFFFF0000u : 0x00000000u;
+  if (which == Cpu::ARM9) {
+    return (cp15_control & (1u << 13)) ? 0xFFFF0000u : 0x00000000u;
+  }
   return 0x00000000u;
 }
 
 void CpuContext::switch_mode(u32 new_mode) {
   const u32 old_mode = hot.cpsr & 0x1F;
   new_mode &= 0x1F;
-  if (old_mode == new_mode) return;
+  if (old_mode == new_mode) {
+    return;
+  }
   const int ob = bank_of(old_mode), nb = bank_of(new_mode);
   if (ob == nb) {
     hot.cpsr = (hot.cpsr & ~0x1Fu) | new_mode;
@@ -101,16 +122,24 @@ void CpuContext::switch_mode(u32 new_mode) {
   // Save outgoing bank.
   bank_r13[ob] = hot.regs[13];
   bank_r14[ob] = hot.regs[14];
-  if (ob != 0) bank_spsr[ob] = hot.spsr;
-  if (ob == 1) std::memcpy(bank_r8_r12[1], &hot.regs[8], 5 * sizeof(u32));
-  else if (nb == 1) std::memcpy(bank_r8_r12[0], &hot.regs[8], 5 * sizeof(u32));
+  if (ob != 0) {
+    bank_spsr[ob] = hot.spsr;
+  }
+  if (ob == 1) {
+    std::memcpy(bank_r8_r12[1], &hot.regs[8], 5 * sizeof(u32));
+  } else if (nb == 1) {
+    std::memcpy(bank_r8_r12[0], &hot.regs[8], 5 * sizeof(u32));
+  }
 
   // Load incoming bank.
   hot.regs[13] = bank_r13[nb];
   hot.regs[14] = bank_r14[nb];
   hot.spsr = (nb != 0) ? bank_spsr[nb] : 0;
-  if (nb == 1) std::memcpy(&hot.regs[8], bank_r8_r12[1], 5 * sizeof(u32));
-  else if (ob == 1) std::memcpy(&hot.regs[8], bank_r8_r12[0], 5 * sizeof(u32));
+  if (nb == 1) {
+    std::memcpy(&hot.regs[8], bank_r8_r12[1], 5 * sizeof(u32));
+  } else if (ob == 1) {
+    std::memcpy(&hot.regs[8], bank_r8_r12[0], 5 * sizeof(u32));
+  }
 
   hot.cpsr = (hot.cpsr & ~0x1Fu) | new_mode;
 }
@@ -126,14 +155,22 @@ void CpuContext::restore_cpsr() {
 }
 
 void CpuContext::update_tcm_windows() {
-  if (which != Cpu::ARM9) return;
+  if (which != Cpu::ARM9) {
+    return;
+  }
   if (cp15_control & (1u << 18)) {
     itcm_size = 512u << ((cp15_itcm >> 1) & 0x1F);
-    if (itcm_size < 0x8000) itcm_size = 0x8000;
-  } else itcm_size = 0;
+    if (itcm_size < 0x8000) {
+      itcm_size = 0x8000;
+    }
+  } else {
+    itcm_size = 0;
+  }
   if (cp15_control & (1u << 16)) {
     u32 size = 512u << ((cp15_dtcm >> 1) & 0x1F);
-    if (size < 0x4000) size = 0x4000;
+    if (size < 0x4000) {
+      size = 0x4000;
+    }
     dtcm_mask = ~(size - 1);
     dtcm_base = cp15_dtcm & dtcm_mask;
   } else {
@@ -145,11 +182,17 @@ void CpuContext::update_tcm_windows() {
 void CpuContext::jump(u32 addr, bool interwork) {
   jumped = true;
   if (interwork) {
-    if (addr & 1) hot.cpsr |= 0x20;
-    else hot.cpsr &= ~0x20u;
+    if (addr & 1) {
+      hot.cpsr |= 0x20;
+    } else {
+      hot.cpsr &= ~0x20u;
+    }
   }
-  if (thumb()) hot.regs[15] = (addr & ~1u) + 4;
-  else hot.regs[15] = (addr & ~3u) + 8;
+  if (thumb()) {
+    hot.regs[15] = (addr & ~1u) + 4;
+  } else {
+    hot.regs[15] = (addr & ~3u) + 8;
+  }
 
   // Pipeline refill cost; ARM9 leaves its last fetch's cost in code_cycles,
   // ARM7's code region follows the target.
@@ -158,7 +201,9 @@ void CpuContext::jump(u32 addr, bool interwork) {
   if (which == Cpu::ARM9) {
     code_cycles = code_after;
     branch_fetch = false;
-    if (nds->dsi) code_latch = timing9[(addr & ~1u) >> 12][0]; // see code_latch
+    if (nds->dsi) {
+      code_latch = timing9[(addr & ~1u) >> 12][0]; // see code_latch
+    }
   } else {
     code_cycles = (addr & ~1u) >> 15;
     code_region = addr >> 24;
@@ -216,7 +261,9 @@ void CpuContext::raise_exception(Exception e) {
   hot.cpsr &= ~0x20u; // ARM state
   hot.cpsr |= 0x80;   // mask IRQ
   // Architecture leaves F alone on IRQ entry; matches melonDS, FIQ unused on DS.
-  if (e == Exception::Fiq || e == Exception::Reset || e == Exception::Irq) hot.cpsr |= 0x40;
+  if (e == Exception::Fiq || e == Exception::Reset || e == Exception::Irq) {
+    hot.cpsr |= 0x40;
+  }
   jump(exception_base() + vector, false);
 }
 
@@ -235,7 +282,9 @@ void CpuContext::check_irq() {
     // codes write fixed values.
     if (which == Cpu::ARM7 && !nds->cheats.idle()) {
       const io::CpuIo& io7 = nds->io.cpu_io[static_cast<int>(Cpu::ARM7)];
-      if ((io7.if_ & io7.ie) & (1u << io::IRQ_VBLANK)) nds->cheats.run(*nds);
+      if ((io7.if_ & io7.ie) & (1u << io::IRQ_VBLANK)) {
+        nds->cheats.run(*nds);
+      }
     }
   }
 }
@@ -251,10 +300,13 @@ template <class S> void CpuContext::sync_state(S& s) {
            data_cycles, code_region, data_region, branch_fetch, budget_at_halt);
   s.fields(boot_stall, code_latch, irq_offline, irq_skip_once, defer_cost); // DSi; zero on a DS
   if constexpr (S::reading) {
-    if (which == Cpu::ARM7) code_cycles &= 0x1FFFF;
+    if (which == Cpu::ARM7) {
+      code_cycles &= 0x1FFFF;
+    }
   } // an ARM7 index into timing7 (pc >> 15)
   s.end();
 }
+
 template void CpuContext::sync_state<state::Writer>(state::Writer&);
 template void CpuContext::sync_state<state::Reader>(state::Reader&);
 

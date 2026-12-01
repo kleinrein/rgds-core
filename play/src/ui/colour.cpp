@@ -17,7 +17,9 @@ Rgb correct(Rgb in, bool dim) {
     const int r = in.r, g = in.g, b = in.b;
     int out[3] = {(13 * r + 2 * g + b) / 16, (3 * g + b) / 4, (3 * r + 2 * g + 11 * b) / 16};
     for (int& v : out) {
-        if (dim) v = int(std::lround(255.0 * std::pow(v / 255.0, 1.25)));
+        if (dim) {
+            v = int(std::lround(255.0 * std::pow(v / 255.0, 1.25)));
+        }
         v = std::clamp(v, 0, 255);
     }
     return {uint8_t(out[0]), uint8_t(out[1]), uint8_t(out[2])};
@@ -25,18 +27,37 @@ Rgb correct(Rgb in, bool dim) {
 
 } // namespace
 
-int palette_count() { return gb_palette_count; }
-int correction_count() { return gb_correction_count; }
-const char* palette_slug(int index) { return gb_palettes[std::clamp(index, 0, gb_palette_count - 1)].slug; }
-const char* correction_slug(int index) { return gb_corrections[std::clamp(index, 0, gb_correction_count - 1)].slug; }
+int palette_count() {
+    return gb_palette_count;
+}
+
+int correction_count() {
+    return gb_correction_count;
+}
+
+const char* palette_slug(int index) {
+    return gb_palettes[std::clamp(index, 0, gb_palette_count - 1)].slug;
+}
+
+const char* correction_slug(int index) {
+    return gb_corrections[std::clamp(index, 0, gb_correction_count - 1)].slug;
+}
+
 int parse_palette(const std::string& slug) {
-    for (int i = 0; i < palette_count(); ++i)
-        if (slug == gb_palettes[i].slug) return i;
+    for (int i = 0; i < palette_count(); ++i) {
+        if (slug == gb_palettes[i].slug) {
+            return i;
+        }
+    }
     return 0;
 }
+
 int parse_correction(const std::string& slug) {
-    for (int i = 0; i < correction_count(); ++i)
-        if (slug == gb_corrections[i].slug) return i;
+    for (int i = 0; i < correction_count(); ++i) {
+        if (slug == gb_corrections[i].slug) {
+            return i;
+        }
+    }
     return 0;
 }
 
@@ -55,20 +76,26 @@ void Colour::set(const std::string& system, bool colour_hardware, int palette, i
     const int screen = colour_game ? correction_ : system == "gb" && palette_ == gb_palette_gbc ? 0 : -1;
     if (system == "gb" && !colour_game && palette_ != gb_palette_gbc && palette_ != gb_palette_greys) {
         mode_ = Mode::Palette;
-        for (int i = 0; i < 4; ++i) shades_[i] = Rgb::hex(gb_palettes[palette_].shade[i]).px();
+        for (int i = 0; i < 4; ++i) {
+            shades_[i] = Rgb::hex(gb_palettes[palette_].shade[i]).px();
+        }
     } else if (screen >= 0 && screen != gb_correction_vivid) {
         mode_ = Mode::Correction;
         lut_.resize(32768);
         for (uint32_t key = 0; key < 32768; ++key) {
             // Back to eight bits the way a full-range five-bit channel expands (31 -> 255).
-            auto wide = [](uint32_t v) { return uint8_t((v << 3) | (v >> 2)); };
+            auto wide = [](uint32_t v) {
+                return uint8_t((v << 3) | (v >> 2));
+            };
             lut_[key] = correct({wide(key & 31), wide((key >> 5) & 31), wide(key >> 10)}, screen == 1).px();
         }
     }
 }
 
 Picture Colour::apply(const Picture& in) {
-    if (mode_ == Mode::None || !in.px || in.w <= 0 || in.h <= 0) return in;
+    if (mode_ == Mode::None || !in.px || in.w <= 0 || in.h <= 0) {
+        return in;
+    }
     out_.resize(static_cast<size_t>(in.w) * in.h);
     for (int y = 0; y < in.h; ++y) {
         const uint32_t* src = in.px + static_cast<size_t>(y) * in.stride;

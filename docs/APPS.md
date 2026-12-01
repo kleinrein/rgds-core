@@ -1,8 +1,8 @@
 # Apps
 
 An app is a program anyone can package for RG DS Core without a change on our side: a game port, a tool, a
-homebrew engine. It is one folder with an `app.ini` beside the program. The launcher lists apps on the **Ports**
-shelf next to PortMaster's ports. It starts them the same way (`runtime/port_runner.py`), so every app gets the same
+homebrew engine. It is one folder with an `app.ini` beside the program. The launcher lists apps on their own
+**Apps** shelf, with the built-in Sound toy pinned first. It starts them the way it starts PortMaster's ports (`runtime/port_runner.py`), so every app gets the same
 handling with no work from its author:
 
 - the whole process tree in one cgroup: Home freezes all of it, and Quit ends every process it started;
@@ -40,6 +40,11 @@ exec=hello.sh
 | `arch` | no | `aarch64` (default) or `armhf`. armhf uses PortMaster's 32-bit layer (below). |
 | `gl` | no | `gles` (default) or `gl4es` for desktop GL through PortMaster's gl4es (below). |
 | `min_core` | no | The oldest RG DS Core version it works with, such as `0.9.1`. |
+| `rating` | no | An age rating such as `PEGI 12` or `ESRB E`. Kid profiles see the app only when they are allowed apps and old enough. |
+| `category` | no | `tools`, `create`, `play`, `watch-listen`, `connect` or `look`. |
+| `screens` | no | `top` (default) or `both`. With `both`, on RG DS OS the app gets one DRM lease of both panels and touch on the lower one; `RGDS_APP_TOP_DISPLAY` and `RGDS_APP_BOTTOM_DISPLAY` say which SDL display is which. There is no info page or in-game menu then: Home closes the app (SIGTERM, then 3 s to save). Elsewhere it gets the top screen. |
+| `network` | no | `1` when the app uses the network, `0` when it does not. |
+| `included` | no | `1` for our own apps that come with the system (below). Others leave it out. |
 
 `check` reports any other key so a typo does not go unnoticed, but the app still starts: a key added by a later
 RG DS Core never stops an app from running on an older one. A UTF-8 BOM and spaces around `=` are ignored.
@@ -73,6 +78,19 @@ If they are not there yet, the app does not start. It asks the owner to open Por
   Absolute paths, `..` and symbolic links are refused. An older copy is replaced whole and its data folder is
   kept. If the power goes in the middle of that, the next start puts the older copy back.
 
+## Apps that come with the system
+
+Some of our own apps (`apps/<id>/` with `included=1` in `app.ini`, such as Snake) ship inside RG DS OS:
+
+- `tools/own_os_build.py` builds their device zips (`tools/build_apps.py`'s `stage_included`) and puts them in the
+  release as `apps-included/<id>.zip`, listed in its manifest like every other file.
+- At each start (the boot's artwork step, `runtime/portmaster.py artwork`, before waiting zips are unpacked)
+  `install_included` in `runtime/apps.py` installs each one whose app is not installed, or whose zip has a newer
+  `version` than the installed copy. A copy the Store installed that is as new or newer is left alone.
+- An included app the owner removes is written to `/data/apps/.removed-included` and never comes back by itself.
+  Installing it again (from the Store, or a zip in the apps folder) clears that.
+- In the Store an included app is an ordinary entry, so it can be updated from there like any other.
+
 ## For app authors
 
 ```bash
@@ -87,7 +105,11 @@ carry) is advice. `install ZIP`, `list` and
 
 ## Not done yet
 
-- Not tried on the handheld. The Mac tests cover the manifest, installs, covers, the launch plan, and the Ports
-  shelf listing an app. A real app has not been started on the device yet.
+The store, two-screen apps and an app kit are planned in [APP_STORE_PLAN.md](APP_STORE_PLAN.md).
+
+- Not tried on the handheld. The Mac tests cover the manifest, installs, covers, ratings, removal, the launch plan,
+  and the Apps shelf listing an app. A real app has not been started on the device yet.
 - A newly unpacked zip shows up on the shelf only after the next library scan, because installs run beside the boot.
-- There is no Remove entry for apps. Remove the folder over file sharing.
+- `category` and `network` are read but not used yet.
+- There is no Remove entry in the launcher yet. `python3 runtime/apps.py remove ID` removes an app and keeps its
+  data; `--data USERDATA --forget-data` removes its data and library entry too.

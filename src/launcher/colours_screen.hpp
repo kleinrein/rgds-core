@@ -47,34 +47,45 @@ void App::colours_action(int code) {
         return;
     }
     if (focus < 16) {
-        if (code == 0) focus = focus % 4 == 0 ? focus + 3 : focus - 1;
-        else if (code == 1) focus = focus % 4 == 3 ? focus - 3 : focus + 1;
-        else if (code == 8) focus = focus < 4 ? (focus < 2 ? 16 : 17) : focus - 4;
-        else if (code == 9) focus = focus >= 12 ? (focus % 4 < 2 ? 16 : 17) : focus + 4;
+        if (code == 0) {
+            focus = focus % 4 == 0 ? focus + 3 : focus - 1;
+        } else if (code == 1) {
+            focus = focus % 4 == 3 ? focus - 3 : focus + 1;
+        } else if (code == 8) {
+            focus = focus < 4 ? (focus < 2 ? 16 : 17) : focus - 4;
+        } else if (code == 9) {
+            focus = focus >= 12 ? (focus % 4 < 2 ? 16 : 17) : focus + 4;
+        }
     } else {
-        if (code == 0 || code == 1) focus = focus == 16 ? 17 : 16;
-        else if (code == 8) focus = focus == 16 ? 12 : 14;
-        else if (code == 9) focus = focus == 16 ? 0 : 2;
+        if (code == 0 || code == 1) {
+            focus = focus == 16 ? 17 : 16;
+        } else if (code == 8) {
+            focus = focus == 16 ? 12 : 14;
+        } else if (code == 9) {
+            focus = focus == 16 ? 0 : 2;
+        }
     }
     emit_sound(MenuCue::Navigate, code == 0 || code == 8 ? -1 : 1);
     dirty = true;
 }
 
 void App::colours_touch(int x, int y) {
-    for (int i = 0; i < 16; i++)
+    for (int i = 0; i < 16; i++) {
         if (point_in(colour_tile(i), x, y)) {
             settings.focus = i;
             choose_colour(i);
             dirty = true;
             return;
         }
-    for (int i : {16, 17})
+    }
+    for (int i : {16, 17}) {
         if (point_in(colour_option(i), x, y)) {
             settings.focus = i;
             choose_colour(i);
             dirty = true;
             return;
         }
+    }
 }
 
 void App::colours_screen(SDL_Renderer* r, int y) {
@@ -109,10 +120,14 @@ void App::colours_screen(SDL_Renderer* r, int y) {
         settings_card(r, box.x, box.y, box.w, box.h, focused);
         if (i == 16) {
             Theme classic = preferences.dark ? dark_theme : light_theme;
-            if (preferences.high_contrast) apply_high_contrast(classic, preferences.dark);
+            if (preferences.high_contrast) {
+                apply_high_contrast(classic, preferences.dark);
+            }
             accent_swatch(r, box.x + 28, box.y + 24, 11, classic.at("accent"));
             label(r, "Classic blue", box.x + 50, box.y + 12, 20, "ink", 170);
-            if (preferences.accent < 0) ui_icon(r, SettingsIcon::Check, box.x + box.w - 26, box.y + 24, 20, "accent");
+            if (preferences.accent < 0) {
+                ui_icon(r, SettingsIcon::Check, box.x + box.w - 26, box.y + 24, 20, "accent");
+            }
         } else {
             ui_icon(r, SettingsIcon::Sun, box.x + 26, box.y + 24, 22, "accent");
             label(r, "High contrast", box.x + 48, box.y + 13, 18, "ink", 130);

@@ -53,6 +53,7 @@ class MenuAudio {
         float left = 0, right = 0, last_left = 0, last_right = 0;
         unsigned attack = 0;
     };
+
     Sdl& s;
     SDL_AudioDeviceID device = 0;
     SDL_AudioSpec spec{};
@@ -96,6 +97,7 @@ class MenuAudio {
     float toy_gain = 1;
     std::atomic<bool> toy_sounding{false};
     std::atomic<float> toy_progress_value{0}, toy_level_value{0};
+
     void start_waiting_toy() {
         s.LockAudioDevice(device);
         toy_pcm.swap(toy_waiting);
@@ -111,6 +113,7 @@ class MenuAudio {
             paused = false;
         }
     }
+
     // Opening (and idling-out) the sink can stall for a long while inside ALSA's dmix; on the UI thread that froze
     // the menu and swallowed input. Both run on a helper while the loop keeps drawing; a cue asked for meanwhile
     // (opening or closing) waits in `pending` and plays once the sink is up, if that is within 600 ms. Handing the
@@ -120,6 +123,7 @@ class MenuAudio {
     int job = 0; // 0 none, 1 opening, 2 closing
     SDL_AudioDeviceID new_device = 0;
     SDL_AudioSpec new_spec{};
+
     struct PendingCue {
         MenuCue cue = MenuCue::Navigate;
         int direction = 0;
@@ -127,18 +131,31 @@ class MenuAudio {
         Uint32 at = 0;
         bool set = false;
     } pending;
+
     void set_music_target(float target) {
-        if (device) s.LockAudioDevice(device);
+        if (device) {
+            s.LockAudioDevice(device);
+        }
         music_target = target;
-        if (device) s.UnlockAudioDevice(device);
+        if (device) {
+            s.UnlockAudioDevice(device);
+        }
     }
+
     void join_loader() {
-        if (music_loader.joinable()) music_loader.join();
+        if (music_loader.joinable()) {
+            music_loader.join();
+        }
     }
+
     bool start_music() {
-        if (!music_on || music_muted || !track_ready.load(std::memory_order_acquire)) return false;
+        if (!music_on || music_muted || !track_ready.load(std::memory_order_acquire)) {
+            return false;
+        }
         if (!device && !open()) {
-            if (!job) error = "Menu audio is unavailable on this device.";
+            if (!job) {
+                error = "Menu audio is unavailable on this device.";
+            }
             return false;
         }
         s.LockAudioDevice(device);
@@ -152,15 +169,18 @@ class MenuAudio {
         music_started = true;
         return true;
     }
+
     float next_random() {
         random ^= random << 13;
         random ^= random >> 17;
         random ^= random << 5;
         return float(random & 65535) / 65535;
     }
+
     static void callback(void* self, Uint8* data, int bytes) {
         static_cast<MenuAudio*>(self)->mix(reinterpret_cast<float*>(data), size_t(bytes) / sizeof(float) / 2);
     }
+
     void mix(float* out, size_t frames) {
         bool active = false;
         for (size_t i = 0; i < frames; i++) {
@@ -169,10 +189,16 @@ class MenuAudio {
             tail_left *= .95f;
             tail_right *= .95f;
         }
-        if (std::abs(tail_left) < .00001f) tail_left = 0;
-        if (std::abs(tail_right) < .00001f) tail_right = 0;
+        if (std::abs(tail_left) < .00001f) {
+            tail_left = 0;
+        }
+        if (std::abs(tail_right) < .00001f) {
+            tail_right = 0;
+        }
         for (auto& voice : voices) {
-            if (!voice.clip) continue;
+            if (!voice.clip) {
+                continue;
+            }
             const auto& pcm = *voice.clip;
             for (size_t i = 0; i < frames; i++) {
                 auto at = size_t(voice.position);
@@ -200,9 +226,13 @@ class MenuAudio {
             // The loop seam is a short crossfade of the tail into the head, so the wrap never steps or clicks.
             const size_t size = pcm.size(), seam = std::min(size / 4, size_t(track.rate / 20));
             for (size_t i = 0; i < frames; i++) {
-                if (music_position >= size) music_position = music_position - size + seam;
+                if (music_position >= size) {
+                    music_position = music_position - size + seam;
+                }
                 auto at = size_t(music_position);
-                if (at + 1 >= size) at = size - 2;
+                if (at + 1 >= size) {
+                    at = size - 2;
+                }
                 const float fraction = float(music_position - at);
                 float sample = (pcm[at] + (pcm[at + 1] - pcm[at]) * fraction) / 32768.f;
                 if (seam > 0 && at >= size - seam) {
@@ -219,7 +249,9 @@ class MenuAudio {
                                 k = 1.f - std::exp(-6.2831853f * cutoff / float(spec.freq));
                     music_low += (sample - music_low) * k;
                     sample = music_low * (.82f + .18f * music_tone);
-                } else music_low = sample;
+                } else {
+                    music_low = sample;
+                }
                 const float v = sample * music_gain * .7f;
                 out[i * 2] += v;
                 out[i * 2 + 1] += v;
@@ -244,9 +276,12 @@ class MenuAudio {
             out[i * 2] *= master_gain;
             out[i * 2 + 1] *= master_gain;
         }
-        for (size_t i = 0; i < frames * 2; i++) out[i] = std::clamp(out[i], -.9f, .9f);
+        for (size_t i = 0; i < frames * 2; i++) {
+            out[i] = std::clamp(out[i], -.9f, .9f);
+        }
         sounding.store(active, std::memory_order_release);
     }
+
     void finish_open() {
         if (new_device) {
             device = new_device;
@@ -257,33 +292,55 @@ class MenuAudio {
             quiet_since = s.GetTicks();
             master_gain = master_target;
             opens++;
-            if (error == "Menu audio is unavailable on this device.") error.clear();
-            if (opened) opened();
-        } else failed = true;
+            if (error == "Menu audio is unavailable on this device.") {
+                error.clear();
+            }
+            if (opened) {
+                opened();
+            }
+        } else {
+            failed = true;
+        }
     }
+
     // Collects a finished helper job; `block` waits for a running one.
     void reap(bool block) {
-        if (!job || (!block && !job_done.load(std::memory_order_acquire))) return;
+        if (!job || (!block && !job_done.load(std::memory_order_acquire))) {
+            return;
+        }
         audio_worker.join();
         // Clear the job first: finish_open's `opened` hook can close the sink again (no DAC control to
         // restore), and that reap must not join this finished thread a second time.
         const int finished = job;
         job = 0;
-        if (finished == 1) finish_open();
+        if (finished == 1) {
+            finish_open();
+        }
     }
+
     bool opening() const { return job == 1; }
+
     // True when the sink is up. Otherwise it is being opened (see `opening`) or cannot be.
     bool open() {
-        if (device) return true;
+        if (device) {
+            return true;
+        }
         reap(false);
-        if (device) return true;
-        if (failed || (!loaded && !music_on && !toy_pending)) return false; // music and the toy need no cue bank
-        if (job) return false;
+        if (device) {
+            return true;
+        }
+        if (failed || (!loaded && !music_on && !toy_pending)) {
+            return false; // music and the toy need no cue bank
+        }
+        if (job) {
+            return false;
+        }
         job = 1;
         job_done.store(false, std::memory_order_release);
         audio_worker = std::thread([this] {
-            if (s.InitSubSystem(SDL_INIT_AUDIO) != 0) s.ClearError();
-            else {
+            if (s.InitSubSystem(SDL_INIT_AUDIO) != 0) {
+                s.ClearError();
+            } else {
                 // Match the 48 kHz dmix slave: a 32 kHz sink made ALSA resample every
                 // block, including silence. Clips are resampled by each voice's step.
                 SDL_AudioSpec want{};
@@ -303,6 +360,7 @@ class MenuAudio {
         });
         return false;
     }
+
     // Close the sink but keep the decoded bank and settings for the next cue.
     void release(bool later = false) {
         reap(!later);
@@ -313,7 +371,9 @@ class MenuAudio {
             device = 0;
             releases++;
         }
-        for (auto& v : voices) v = {};
+        for (auto& v : voices) {
+            v = {};
+        }
         tail_left = tail_right = 0;
         music_gain = music_target = 0;
         music_started = false;
@@ -323,12 +383,20 @@ class MenuAudio {
         sounding.store(false, std::memory_order_release);
         paused = true;
         initialized = false;
-        if (!closing && !quit) return;
+        if (!closing && !quit) {
+            return;
+        }
         auto close_sink = [this, closing, quit] {
-            if (closing) s.CloseAudioDevice(closing);
-            if (quit) s.QuitSubSystem(SDL_INIT_AUDIO);
+            if (closing) {
+                s.CloseAudioDevice(closing);
+            }
+            if (quit) {
+                s.QuitSubSystem(SDL_INIT_AUDIO);
+            }
         };
-        if (!later || job) return close_sink();
+        if (!later || job) {
+            return close_sink();
+        }
         job = 2;
         job_done.store(false, std::memory_order_release);
         audio_worker = std::thread([this, close_sink] {
@@ -344,12 +412,16 @@ public:
     Uint32 idle_close_ms = 3000;
     std::array<uint64_t, size_t(MenuCue::Count)> counts{};
     std::string error;
+
     explicit MenuAudio(Sdl& api) : s(api) {}
+
     ~MenuAudio() {
         close();
         join_loader();
     }
+
     MenuAudio(const MenuAudio&) = delete;
+
     // Menu music: `on` with a level above zero starts the loop (after the
     // one-time decode); off fades it out and the quiet sink closes as usual.
     // Cues keep working either way, and nothing is read while music is off.
@@ -357,7 +429,9 @@ public:
         music_volume = std::clamp(level, 0, 100);
         music_on = on && music_volume > 0 && !track_failed.load();
         if (!music_on) {
-            if (device) set_music_target(0);
+            if (device) {
+                set_music_target(0);
+            }
             music_started = false;
             return;
         }
@@ -368,49 +442,74 @@ public:
             failed = false;
             music_loader = std::thread([this] {
                 auto decoded = load_music(music_file);
-                if (decoded.empty()) track_failed.store(true);
-                else {
+                if (decoded.empty()) {
+                    track_failed.store(true);
+                } else {
                     track = std::move(decoded);
                     track_ready.store(true, std::memory_order_release);
                 }
                 track_loading.store(false);
             });
         }
-        if (device && music_started) set_music_target(music_volume / 100.f);
-        else start_music();
+        if (device && music_started) {
+            set_music_target(music_volume / 100.f);
+        } else {
+            start_music();
+        }
     }
+
     // Lets the track fade out before the sink is handed on (a launch).
     void fade_music() {
         music_on = false;
         music_started = false;
-        if (device) set_music_target(0);
+        if (device) {
+            set_music_target(0);
+        }
     }
+
     // System mute silences the music without forgetting that it is on.
     void mute_music(bool muted) {
-        if (muted == music_muted) return;
+        if (muted == music_muted) {
+            return;
+        }
         music_muted = muted;
         if (muted) {
-            if (device) set_music_target(0);
+            if (device) {
+                set_music_target(0);
+            }
             music_started = false;
         }
     }
+
     // The system volume level (0-100) as a software gain over a 12 dB range:
     // full at 100, about half at 50, silent at 0.
     static float master_for_level(int level) {
         level = std::clamp(level, 0, 100);
         return level == 0 ? 0.f : std::pow(10.f, -(100 - level) / 100.f * 12.f / 20.f);
     }
+
     void set_master(int level) {
         const float target = master_for_level(level);
-        if (target == master_target) return;
-        if (device) s.LockAudioDevice(device);
+        if (target == master_target) {
+            return;
+        }
+        if (device) {
+            s.LockAudioDevice(device);
+        }
         master_target = target;
-        if (device) s.UnlockAudioDevice(device);
+        if (device) {
+            s.UnlockAudioDevice(device);
+        }
     }
+
     float master() const { return master_target; }
+
     void set_music_tone(float tone) { music_tone_target.store(std::clamp(tone, 0.f, 1.f), std::memory_order_relaxed); }
+
     bool music_playing() const { return music_started && device; }
+
     size_t music_samples() const { return track_ready.load(std::memory_order_acquire) ? track.samples.size() : 0; }
+
     void configure(bool on, int level, const std::filesystem::path& folder) {
         bool changed = enabled != on;
         enabled = on;
@@ -430,16 +529,21 @@ public:
             s.UnlockAudioDevice(device);
         }
         if (!on || !volume) {
-            if (!music_on && !toy_playing()) close();
-            else if (device) {
+            if (!music_on && !toy_playing()) {
+                close();
+            } else if (device) {
                 s.LockAudioDevice(device);
-                for (auto& v : voices) v = {};
+                for (auto& v : voices) {
+                    v = {};
+                }
                 tail_left = tail_right = 0;
                 s.UnlockAudioDevice(device);
             }
             return;
         }
-        if (changed) failed = false;
+        if (changed) {
+            failed = false;
+        }
         if (!loaded) {
             for (size_t i = 0; i < clips.size(); i++) {
                 SDL_AudioSpec wav{};
@@ -448,14 +552,17 @@ public:
                 reads++;
                 auto path = folder / (std::string(menu_cue_files[i]) + ".wav");
                 auto* rw = s.RWFromFile(path.c_str(), "rb");
-                if (!rw) continue;
+                if (!rw) {
+                    continue;
+                }
                 if (s.LoadWAV_RW(rw, 1, &wav, &data, &bytes)) {
                     // The packaged bank is mono PCM16/32kHz, at most 2 seconds.
                     if (wav.freq == 32000 && wav.format == AUDIO_S16LSB && wav.channels == 1 && bytes >= 4 &&
                         bytes <= 128000 && bytes % 2 == 0) {
                         clips[i].resize(bytes / 2);
-                        for (size_t n = 0; n < clips[i].size(); n++)
+                        for (size_t n = 0; n < clips[i].size(); n++) {
                             clips[i][n] = int16_t(uint16_t(data[n * 2]) | uint16_t(data[n * 2 + 1]) << 8);
+                        }
                     }
                     s.FreeWAV(data);
                 }
@@ -468,22 +575,35 @@ public:
             error = "Menu sounds are unavailable.";
             return;
         }
-        if (std::any_of(clips.begin(), clips.end(), [](const auto& clip) { return clip.empty(); }))
+        if (std::any_of(clips.begin(), clips.end(), [](const auto& clip) { return clip.empty(); })) {
             error = "Some menu sounds are unavailable.";
-        if (failed) error = "Menu audio is unavailable on this device.";
+        }
+        if (failed) {
+            error = "Menu audio is unavailable on this device.";
+        }
     }
+
     bool play(MenuCue cue, Uint32 now, int direction = 0, float pan = 0) {
-        if (!enabled || !volume) return false;
+        if (!enabled || !volume) {
+            return false;
+        }
         auto index = size_t(cue);
-        if (index >= clips.size() || clips[index].empty()) return false;
+        if (index >= clips.size() || clips[index].empty()) {
+            return false;
+        }
         if (!device && !open()) {
             // Opening, or the idle close still running: the cue waits and plays once the sink is (re)opened.
-            if (job) pending = {cue, direction, pan, now, true};
-            else error = "Menu audio is unavailable on this device.";
+            if (job) {
+                pending = {cue, direction, pan, now, true};
+            } else {
+                error = "Menu audio is unavailable on this device.";
+            }
             return false;
         }
         bool small = cue == MenuCue::Navigate || cue == MenuCue::Adjust || cue == MenuCue::Type;
-        if (small && navigated && now - last_nav < 45) return false;
+        if (small && navigated && now - last_nav < 45) {
+            return false;
+        }
         float cadence = small && navigated && now - last_nav < 180 ? 1.025f : 1.f;
         if (small) {
             last_nav = now;
@@ -501,11 +621,14 @@ public:
         size_t slot = 0;
         if (!small) {
             slot = 1;
-            for (size_t i = 1; i < voices.size(); i++)
+            for (size_t i = 1; i < voices.size(); i++) {
                 if (!voices[i].clip) {
                     slot = i;
                     break;
-                } else if (voices[i].position > voices[slot].position) slot = i;
+                } else if (voices[i].position > voices[slot].position) {
+                    slot = i;
+                }
+            }
         }
         if (voices[slot].clip) {
             tail_left += voices[slot].last_left;
@@ -523,47 +646,72 @@ public:
         counts[index]++;
         return true;
     }
+
     void poll(Uint32 now) {
         reap(false);
         // A toy sound waiting for the sink: open it, or start it once it is open.
         if (toy_pending && !job) {
-            if (!device) open();
-            if (device && !job) start_waiting_toy();
-            else if (!device && !job) toy_pending = false; // the sink cannot open
+            if (!device) {
+                open();
+            }
+            if (device && !job) {
+                start_waiting_toy();
+            } else if (!device && !job) {
+                toy_pending = false; // the sink cannot open
+            }
         }
         // A cue that waited out the idle close opens the sink again.
         if (pending.set && !device && !job) {
             open();
-            if (!device && !job) pending.set = false; // the sink cannot open
+            if (!device && !job) {
+                pending.set = false; // the sink cannot open
+            }
         }
         if (pending.set && device) {
             const auto cue = pending;
             pending.set = false;
-            if (now - cue.at < 600) play(cue.cue, now, cue.direction, cue.pan);
+            if (now - cue.at < 600) {
+                play(cue.cue, now, cue.direction, cue.pan);
+            }
         }
         // The decode finished, or the sink was closed under the music: (re)start it.
-        if (music_on && !music_muted && !music_started && track_ready.load(std::memory_order_acquire)) start_music();
-        if (!device) return;
+        if (music_on && !music_muted && !music_started && track_ready.load(std::memory_order_acquire)) {
+            start_music();
+        }
+        if (!device) {
+            return;
+        }
         if (!paused && !sounding.load(std::memory_order_acquire)) {
             s.PauseAudioDevice(device, 1);
             paused = true;
             quiet_since = now;
         }
-        if (paused && idle_close_ms && now - quiet_since >= idle_close_ms) release(true);
+        if (paused && idle_close_ms && now - quiet_since >= idle_close_ms) {
+            release(true);
+        }
     }
+
     bool active() const { return sounding.load(std::memory_order_acquire); }
+
     // Usable when a cue is requested; the sink itself may be closed while quiet.
     bool available() const { return (enabled && volume && loaded && !failed) || (music_on && !failed); }
+
     bool open_now() const { return device != 0; }
+
     size_t bytes() const {
         size_t result = 0;
-        for (const auto& clip : clips) result += clip.size() * sizeof(int16_t);
+        for (const auto& clip : clips) {
+            result += clip.size() * sizeof(int16_t);
+        }
         return result;
     }
+
     void stop() {
         if (device) {
             s.LockAudioDevice(device);
-            for (auto& v : voices) v = {};
+            for (auto& v : voices) {
+                v = {};
+            }
             tail_left = tail_right = 0;
             music_gain = music_target = 0;
             toy.stop();
@@ -576,14 +724,18 @@ public:
         paused = true;
         music_started = false;
     }
+
     void close() {
         release();
         enabled = false;
     }
+
     // ---- the sound toy
     // Plays `pcm` (mono, voice_toy::rate) through `voice`, from the start, replacing what the toy was playing.
     void play_toy(const std::vector<float>& pcm, voice_toy::Voice voice, const voice_toy::Bend& bend, float gain = 1) {
-        if (pcm.size() < 2) return;
+        if (pcm.size() < 2) {
+            return;
+        }
         toy_waiting = pcm;
         toy_waiting_voice = voice;
         toy_waiting_bend = bend;
@@ -591,28 +743,43 @@ public:
         toy_pending = true;
         failed = false; // a sink that would not open last time may now
         reap(false);
-        if (!device && !job) open();
-        if (device && !job) start_waiting_toy();
+        if (!device && !job) {
+            open();
+        }
+        if (device && !job) {
+            start_waiting_toy();
+        }
     }
+
     // A new curve while the sound plays: heard from the next block on.
     void bend_toy(const voice_toy::Bend& bend) {
-        if (toy_pending) toy_waiting_bend = bend;
-        if (!device) return;
+        if (toy_pending) {
+            toy_waiting_bend = bend;
+        }
+        if (!device) {
+            return;
+        }
         s.LockAudioDevice(device);
         toy_bend = bend;
         s.UnlockAudioDevice(device);
     }
+
     void stop_toy() {
         toy_pending = false;
-        if (!device) return;
+        if (!device) {
+            return;
+        }
         s.LockAudioDevice(device);
         toy.stop();
         toy_sounding.store(false, std::memory_order_release);
         toy_level_value.store(0, std::memory_order_release);
         s.UnlockAudioDevice(device);
     }
+
     bool toy_playing() const { return toy_pending || toy_sounding.load(std::memory_order_acquire); }
+
     double toy_progress() const { return toy_progress_value.load(std::memory_order_acquire); }
+
     float toy_level() const { return toy_level_value.load(std::memory_order_acquire); }
 };
 }

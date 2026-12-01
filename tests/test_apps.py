@@ -1,4 +1,5 @@
-"""Apps (docs/APPS.md): app.ini checks, zip installs, covers and the launch plan, and the Ports shelf listing them."""
+"""Apps (docs/APPS.md): app.ini checks, zip installs, covers, removal and the launch plan, and the Apps shelf listing
+them."""
 import json
 import os
 from pathlib import Path
@@ -13,6 +14,9 @@ ROOT = Path(__file__).resolve().parents[1]
 BINARY = ROOT / 'build/host/rgds-launcher'
 sys.path.insert(0, str(ROOT / 'runtime'))
 import apps
+from fields import read_fields, write_fields
+from library import game_key
+import play_options
 import portmaster
 
 
@@ -183,8 +187,81 @@ class AppsTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             apps.launch_plan(ROOT, self.data, make_app(self.apps / 'arm', arch='armhf') / 'app.ini', {})
 
+    def test_new_keys_are_advice_only(self):
+        good = make_app(self.apps / 'good', rating='PEGI 12', category='watch-listen', screens='top', network='1')
+        self.assertEqual(apps.check(good), [])
+        self.assertEqual(apps.check(make_app(self.apps / 'esrb', rating='ESRB E')), [])
+        bad = make_app(self.apps / 'bad', rating='PEGI 99', category='games', screens='left', network='yes')
+        advice = apps.check(bad)
+        for key in ('rating=', 'category=', 'screens=', 'network='):
+            self.assertTrue(any(key in p for p in advice), key)
+        self.assertEqual(apps.blockers(bad), [])
+        # Both screens is a real choice now (RG DS OS leases both panels): nothing to advise.
+        self.assertEqual(apps.check(make_app(self.apps / 'both', screens='both')), [])
+
+    def test_artwork_writes_the_rating_and_keeps_other_info(self):
+        folder = make_app(self.apps / 'rated', rating='PEGI 7')
+        item = self.data / 'library' / game_key((folder / 'app.ini').resolve())
+        item.mkdir(parents=True)
+        write_fields(item / 'info.ini', {'publisher': 'Someone', 'rating': 'PEGI 3'})
+        make_app(self.apps / 'unrated')
+        apps.artwork(self.data, self.apps)
+        self.assertEqual(read_fields(item / 'info.ini'), {'publisher': 'Someone', 'rating': 'PEGI 7'})
+        unrated = self.data / 'library' / game_key((self.apps / 'unrated/app.ini').resolve())
+        self.assertFalse((unrated / 'info.ini').exists())
+        before = (item / 'info.ini').stat().st_mtime_ns
+        apps.artwork(self.data, self.apps)
+        self.assertEqual((item / 'info.ini').stat().st_mtime_ns, before)
+
+    def test_remove_keeps_or_forgets_data_and_refuses_a_bad_id(self):
+        for keep in (True, False):
+            with self.subTest(keep=keep):
+                folder = make_app(self.apps / 'hello')
+                item = self.data / 'library' / game_key((folder / 'app.ini').resolve())
+                item.mkdir(parents=True, exist_ok=True)
+                (item / 'stats.ini').write_text('seconds=5\n')
+                own = apps.data_folder(self.data, 'hello')
+                own.mkdir(parents=True, exist_ok=True)
+                self.assertEqual(apps.remove('hello', self.apps, self.data, keep_data=keep), 'hello')
+                self.assertEqual(list(self.apps.iterdir()), [])
+                self.assertEqual(own.is_dir(), keep)
+                self.assertEqual(item.is_dir(), keep)
+        for bad in ('../userdata', '.hidden', '', 'missing'):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                apps.remove(bad, self.apps, self.data)
+        # A remove cut short between its rename and its delete: the next start finishes it.
+        (self.apps / '.removing-gone').mkdir()
+        self.assertEqual(apps.install_pending(self.apps), [])
+        self.assertEqual(list(self.apps.iterdir()), [])
+
+    def test_remove_from_the_command_line(self):
+        make_app(self.apps / 'hello')
+        result = subprocess.run(
+            [
+                sys.executable,
+                str(ROOT / 'runtime/apps.py'), 'remove', 'hello', '--root',
+                str(self.apps), '--data',
+                str(self.data), '--forget-data'
+            ],
+            capture_output=True,
+            text=True,
+            timeout=30
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), 'Removed hello, and its data')
+        self.assertFalse((self.apps / 'hello').exists())
+
+    def test_an_app_ini_is_the_apps_system_run_by_the_port_core(self):
+        folder = make_app(self.apps / 'hello')
+        for rom in (folder / 'app.ini', folder / 'APP.INI', self.root / 'roms/scummvm/x/app.ini'):
+            with self.subTest(rom=rom):
+                self.assertEqual(play_options.system_of(rom), 'apps')
+                self.assertEqual(play_options.engine_for(rom), play_options.PORT_CORE)
+        self.assertEqual(play_options.system_of(folder / 'hello.sh'), 'ports')
+        self.assertEqual(play_options.engine_for(folder / 'hello.sh'), play_options.PORT_CORE)
+
     @unittest.skipUnless(BINARY.is_file(), 'build the host launcher first')
-    def test_ports_shelf_lists_apps_by_their_name(self):
+    def test_apps_shelf_lists_apps_by_their_name(self):
         make_app(self.apps / 'hello', name='Hello World')
         make_app(self.apps / '.hidden')
         (self.apps / 'loose').mkdir()
@@ -194,23 +271,110 @@ class AppsTest(unittest.TestCase):
         (self.data / 'ui.ini').parent.mkdir(parents=True)
         (self.data / 'ui.ini').write_text('schema=1\nhome_layout=carousel\nbackground=plain\nshow_systems=1\n')
         (self.root / 'nds').mkdir()
-        result = subprocess.run(
-            [
-                str(BINARY), '--preview', '--data',
-                str(self.data), '--rom-dir',
-                str(self.root / 'nds'), '--system-dir', 'ports=' + str(self.apps), '--seconds', '2', '--cache-report',
-                str(self.data / 'report.json')
-            ],
-            cwd=ROOT,
-            env=dict(os.environ, SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy'),
-            capture_output=True,
-            text=True,
-            timeout=30
-        )
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertEqual(
-            json.loads((self.data / 'report.json').read_text())['port_titles'], ['Hello World', 'Spaced Out']
-        )
+        # ports=<apps folder> is what older session scripts pass: the launcher reads it as the apps folder.
+        for system in ('ports', 'apps'):
+            with self.subTest(system=system):
+                report = self.data / ('report-%s.json' % system)
+                result = subprocess.run(
+                    [
+                        str(BINARY), '--preview', '--data',
+                        str(self.data), '--rom-dir',
+                        str(self.root / 'nds'), '--system-dir', system + '=' + str(self.apps), '--seconds', '2',
+                        '--cache-report',
+                        str(report)
+                    ],
+                    cwd=ROOT,
+                    env=dict(os.environ, SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy'),
+                    capture_output=True,
+                    text=True,
+                    timeout=30
+                )
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                listed = json.loads(report.read_text())
+                self.assertEqual(listed['app_titles'], ['Hello World', 'Spaced Out'])
+                self.assertEqual(listed['port_titles'], [])
+
+
+class IncludedAppsTest(unittest.TestCase):
+    """Apps that come with the system (included=1): zips in the release's apps-included/, installed at the start
+    when missing or older (apps.install_included), never brought back once the owner removed one."""
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.release = self.root / 'release'
+        self.apps = self.root / 'apps'
+        self.data = self.root / 'userdata'
+        (self.release / apps.INCLUDED).mkdir(parents=True)
+
+    def bundle(self, app_id, version, text='echo 1\n'):
+        path = self.release / apps.INCLUDED / (app_id + '.zip')
+        with zipfile.ZipFile(path, 'w') as archive:
+            archive.writestr(app_id + '/app.ini', 'name=%s\nexec=run.sh\nversion=%s\nincluded=1\n' % (app_id, version))
+            archive.writestr(app_id + '/run.sh', text)
+        return path
+
+    def test_missing_apps_are_installed_and_newer_ones_replace_older(self):
+        self.bundle('snake', '1.0.0')
+        self.bundle('other', '2.0')
+        self.assertEqual(apps.install_included(self.release, self.apps), ['other', 'snake'])
+        self.assertEqual(apps.manifest(self.apps / 'snake')['version'], '1.0.0')
+        # The same zips at the next start: nothing to do.
+        self.assertEqual(apps.install_included(self.release, self.apps), [])
+        # A system update ships a newer Snake: it replaces the older copy, and its data folder is not touched.
+        own = apps.data_folder(self.data, 'snake')
+        own.mkdir(parents=True)
+        (own / 'state.ini').write_text('best=42\n')
+        self.bundle('snake', '1.1.0', 'echo 2\n')
+        self.assertEqual(apps.install_included(self.release, self.apps), ['snake'])
+        self.assertEqual((self.apps / 'snake/run.sh').read_text(), 'echo 2\n')
+        self.assertEqual((own / 'state.ini').read_text(), 'best=42\n')
+
+    def test_a_newer_copy_from_the_store_is_kept(self):
+        self.bundle('snake', '1.0.0')
+        make_app(self.apps / 'snake', exec='hello.sh', version='1.2.0', included='1')
+        self.assertEqual(apps.install_included(self.release, self.apps), [])
+        self.assertEqual(apps.manifest(self.apps / 'snake')['version'], '1.2.0')
+
+    def test_an_app_the_owner_removed_stays_removed_until_installed_again(self):
+        self.bundle('snake', '1.0.0')
+        apps.install_included(self.release, self.apps)
+        apps.remove('snake', self.apps, self.data)
+        self.assertEqual(apps.removed_included(self.apps), {'snake'})
+        self.assertEqual(apps.install_included(self.release, self.apps), [])
+        self.assertFalse((self.apps / 'snake').exists())
+        # Not even when a newer one ships.
+        self.bundle('snake', '9.0')
+        self.assertEqual(apps.install_included(self.release, self.apps), [])
+        # Installed again from the Store (the same install a Store download goes through): the mark goes.
+        apps.install(self.release / apps.INCLUDED / 'snake.zip', self.apps)
+        self.assertEqual(apps.removed_included(self.apps), set())
+        self.assertFalse((self.apps / apps.REMOVED_INCLUDED).exists())
+
+    def test_removing_an_app_that_is_not_included_leaves_no_mark(self):
+        make_app(self.apps / 'hello')
+        apps.remove('hello', self.apps, self.data)
+        self.assertEqual(apps.removed_included(self.apps), set())
+
+    def test_a_broken_zip_is_reported_and_the_others_still_install(self):
+        (self.release / apps.INCLUDED / 'broken.zip').write_bytes(b'not a zip')
+        self.bundle('snake', '1.0.0')
+        self.assertEqual(apps.install_included(self.release, self.apps), ['snake'])
+
+    def test_no_included_folder_is_nothing_to_do(self):
+        self.assertEqual(apps.install_included(self.root / 'elsewhere', self.apps), [])
+        self.assertEqual(apps.check(make_app(self.root / 'x' / 'hello', included='1')), [])
+        self.assertIn('included= should be 0 or 1.', apps.check(make_app(self.root / 'y' / 'hello', included='yes')))
+
+    def test_the_boot_artwork_step_installs_them_before_waiting_zips(self):
+        self.bundle('snake', '1.0.0')
+        with mock.patch.object(apps, 'root', return_value=self.apps), \
+                mock.patch.object(portmaster, 'artwork', return_value=0), \
+                mock.patch.object(portmaster, 'notes'), \
+                mock.patch.object(sys, 'argv', ['portmaster.py', 'artwork', '--app', str(self.release), '--data',
+                                                str(self.data)]):
+            self.assertEqual(portmaster.main(), 0)
+        self.assertTrue((self.apps / 'snake/app.ini').is_file())
 
 
 if __name__ == '__main__':

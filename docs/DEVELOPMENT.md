@@ -197,6 +197,27 @@ put it away. Everything acts inside it; only Settings, a new network's password 
   a canvas (the zoom wall) sets it back. Symbols never switch targets: the line symbols are rastered on the CPU
   (`settings_icon_texture`) and the airplane is painted by SDL's software renderer (`cc_painted`); a target switch
   inside the upper panel's frame left the Plus's upper screen black around a corner while the shade was down.
+- **Symbols, not words (2026-11-29, owner):** the shade is Wi-Fi / Bluetooth / Beam tiles showing only their state,
+  a grid of twelve symbols in two rows of six (`cc::grid`: Mute, Light/Dark, Power mode, Airplane, Vibration,
+  Sounds / File sharing, USB, Nearby, Screenshot, Settings, Power), sliders with their level only and the music
+  card, at 24 px margins. A press held 450 ms (`cc::Ui::long_press`, `cc_update`) or X calls `cc_details`: a
+  control's list or sheet where it has choices (Wi-Fi, Bluetooth, Beam, Power mode, File sharing, Power), otherwise
+  the About card (`Sheet::About`, `cc_about`: name, state, a level or the friends nearby, what it is for). With the
+  D-pad the upper screen names the focused control. Screenshot closes the shade and takes the page once it is gone.
+- **The upper screen (2026-11-29):** while the shade is down, `cc_draw_top` shows the time and the day on the
+  left and the battery (level, a bar, power mode or Charging) on the right, then one quiet panel with hairline rows:
+  Wi-Fi (network, address, signal bars), Bluetooth (device, codec), Nearby (a friend's name or how many, their
+  colours) and Storage (`free_gb` / `total_gb` from the device helper, a bar), then a slim music strip or one quiet
+  "Nothing playing" line. Verify it on the handheld with `tools/scanout.c`: a capture-request draws a fresh frame and
+  looked right while the Plus's upper panel was frozen on an old one (a launcher hot-swapped under its session).
+- **Render targets on two renderers (2026-12-01):** a pull by touch (not Select) left the Plus's upper panel cycling
+  through old Home frames and now and then drew the lower one upside down. SDL 2.32's `GLES2_SetRenderTarget` binds
+  the framebuffer in whichever GL context is current, and `SDL_SetRenderTarget` only makes its renderer's context
+  current when it has queued draws to flush: the page canvas drawn late in `cc_prepare`, right after the upper panel
+  presented, bound the lower renderer's framebuffer in the upper one's context. `render_target.hpp` wraps
+  `s.SetRenderTarget` so the renderer's context is made current first (`SDL_GL_BindTexture` on one of its own
+  textures); `os/buildroot/patches/sdl2/0004-gles2-target-in-own-context.patch` fixes SDL itself (and
+  `RenderReadPixels`) in the next image. Any render-target switch outside a panel's own frame was exposed to this.
 - **Symbols (2026-11-29):** `draw_settings_icon` traces each symbol's lines (`trace_settings_icon`, 24-unit square)
   and rasters them once per renderer and pixel size with a 2-unit anti-aliased stroke, at the panel's own pixels,
   then copies them tinted onto whole panel pixels. The old stacked 1-pixel lines were 1 px wide up to 25 px and
@@ -500,7 +521,11 @@ is not in git, so keep that folder for every build handed to testers: a record f
 
 Python is laid out by yapf (`.style.yapf`), C and C++ by clang-format
 (`.clang-format`; `dscore/.clang-format` keeps DSCore's two-space indent). Both
-use a 120-column limit. `tools/format.py` installs the versions pinned in
+use a 120-column limit. The C/C++ layout is strict: every `if`, `else`, `for`,
+`while` and `do` body has braces and its own lines (no `if (!fd) return 0;`),
+each `case` gets its own line, and top-level definitions are separated by a
+blank line; one-line functions are kept only inside a class body. Write
+it however you like and let `make format` lay it out. `tools/format.py` installs the versions pinned in
 `requirements-format.txt` into `.cache/format-tools` on first use, so every
 machine formats alike, and only touches tracked or new files. Vendored and
 generated sources are listed in `.clang-format-ignore` and `.yapfignore`.
@@ -514,6 +539,31 @@ python3 tools/format.py --changed      # only files changed against HEAD
 
 Formatting a file under `dscore/` changes the fork's source hash, so rebuild
 the engines before packaging.
+
+## Linting
+
+`make lint` runs clang-tidy (`.clang-tidy`, version pinned in
+`requirements-format.txt`) over every C/C++ program we own: the launcher, the
+bridge, `rgds-run`, the music engine, RG DS Play and media, the app kit and
+`apps/`. DSCore is upstream's code and is not linted. Each `.cpp` is checked with
+the include paths its build uses, and a warning in a header is reported once.
+The whole tree takes under a minute.
+
+The checks aim at bugs (`bugprone-*`, `performance-*`, a few `misc`/`modernize`/
+`readability` ones), not taste; `.clang-tidy` lists what is left out and why.
+Warnings that already existed are in `tools/lint_baseline.tsv` (counted per
+file, check and message, no line numbers), so the lint fails only on new ones.
+After fixing some, `make lint-baseline` shrinks the file.
+
+```sh
+make lint                              # fail on warnings not in the baseline
+python3 tools/lint.py --changed        # only report files changed against HEAD
+python3 tools/lint.py --all src/       # every warning under src/, baselined too
+python3 tools/lint.py --deep           # add the clang static analyzer (slow)
+```
+
+CI (`.github/workflows/ci.yml`, job `style`) runs `tools/format.py --check` and
+`tools/lint.py` on every push to main and develop.
 
 ## Setup on a new card
 

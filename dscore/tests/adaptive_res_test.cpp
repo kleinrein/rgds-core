@@ -18,7 +18,9 @@ Event run(AdaptiveRes& a, double& now, int frames, unsigned over, double fast_ms
   for (int i = 0; i < frames; ++i, now += kFrame) {
     const bool slow = unsigned(i % 30) < over;
     const Event e = a.frame(now, slow ? slow_ms : fast_ms, kBudget, slow ? gpu_wait : 0);
-    if (e != Event::None) last = e;
+    if (e != Event::None) {
+      last = e;
+    }
   }
   return last;
 }
@@ -51,7 +53,9 @@ int main() {
     double expected = 2000;
     for (int round = 0; round < 7; ++round) {
       CHECK(run(a, now, 30, 6) == Event::Hold && a.hold_ms() == expected);
-      while (a.holding()) run(a, now, 1, 0, 9);
+      while (a.holding()) {
+        run(a, now, 1, 0, 9);
+      }
       expected = expected * 2 > 32000 ? 32000 : expected * 2;
     }
     CHECK(a.hold_ms() == 32000);
@@ -64,12 +68,16 @@ int main() {
     double now = 0;
     CHECK(run(a, now, 30, 30, 22, 22) == Event::Hold);
     Event end = Event::None;
-    while (a.holding()) end = run(a, now, 1, 30, 22, 22);
+    while (a.holding()) {
+      end = run(a, now, 1, 30, 22, 22);
+    }
     CHECK(end == Event::ReleaseNoGain);
     CHECK(run(a, now, 60 * 55, 30, 22, 22) == Event::None && !a.holding());
     CHECK(run(a, now, 60 * 6, 30, 22, 22) == Event::Hold && a.holding()); // the minute is over: it may try again
     end = Event::None;
-    while (a.holding()) end = run(a, now, 1, 30, 22, 22);
+    while (a.holding()) {
+      end = run(a, now, 1, 30, 22, 22);
+    }
     CHECK(end == Event::ReleaseNoGain); // no gain twice: five minutes now
     CHECK(run(a, now, 60 * 290, 30, 22, 22) == Event::None && !a.holding());
     CHECK(run(a, now, 60 * 11, 30, 22, 22) == Event::Hold && a.holding());
@@ -79,12 +87,16 @@ int main() {
     double now = 0;
     CHECK(run(a, now, 30, 6) == Event::Hold);
     Event end = Event::None;
-    while (a.holding()) end = run(a, now, 1, 0, 9);
+    while (a.holding()) {
+      end = run(a, now, 1, 0, 9);
+    }
     CHECK(end == Event::Release);
     CHECK(run(a, now, 9, 3) == Event::None && !a.holding());
     CHECK(run(a, now, 1, 0) == Event::Hold && a.hold_ms() == 4000);
     // Away from a return, the full window applies again: 3 slow frames in 30 are not enough.
-    while (a.holding()) run(a, now, 1, 0, 9);
+    while (a.holding()) {
+      run(a, now, 1, 0, 9);
+    }
     run(a, now, 10, 0);
     CHECK(run(a, now, 60 * 30, 3) == Event::None);
   }

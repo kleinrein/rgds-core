@@ -73,9 +73,15 @@ static void test_hw_matches_software() {
   };
   for (int n = 0; n < 200; ++n) {
     u8 key[16], iv[16], a[64], b[64];
-    for (u8& v : key) v = rnd();
-    for (u8& v : iv) v = n < 8 ? 0xFF : rnd(); // the first few carry through the whole counter
-    for (u8& v : a) v = rnd();
+    for (u8& v : key) {
+      v = rnd();
+    }
+    for (u8& v : iv) {
+      v = n < 8 ? 0xFF : rnd(); // the first few carry through the whole counter
+    }
+    for (u8& v : a) {
+      v = rnd();
+    }
     std::memcpy(b, a, sizeof a);
     const size_t len = 1 + n % 64;
     AES_ctx c1, c2;
@@ -113,7 +119,9 @@ static void test_scrambler() {
   static const u8 key_const[16] = {0xFF, 0xFE, 0xFB, 0x4E, 0x29, 0x59, 0x02, 0x58,
                                    0x2A, 0x68, 0x0F, 0x5F, 0x1A, 0x4F, 0x3E, 0x79};
   u8 zero[16] = {}, out[16], ref[16];
-  for (int i = 0; i < 16; ++i) ref[i] = key_const[15 - i];
+  for (int i = 0; i < 16; ++i) {
+    ref[i] = key_const[15 - i];
+  }
   DsiAes::rol16(ref, 42);
   DsiAes::derive_normal_key(zero, zero, out);
   CHECK_MEM(out, ref, 16);
@@ -121,18 +129,36 @@ static void test_scrambler() {
 
 // ---- the engine through its registers -------------------------------------------
 
-static void w32(NDS& nds, u32 a, u32 v) { nds.bus.dma_write32(Cpu::ARM7, a, v); }
-static u32 r32(NDS& nds, u32 a) { return nds.bus.dma_read32(Cpu::ARM7, a); }
-static void w8(NDS& nds, u32 a, u8 v) { nds.bus.dma_write8(Cpu::ARM7, a, v); }
-static void w16(NDS& nds, u32 a, u16 v) { nds.bus.dma_write16(Cpu::ARM7, a, v); }
+static void w32(NDS& nds, u32 a, u32 v) {
+  nds.bus.dma_write32(Cpu::ARM7, a, v);
+}
+
+static u32 r32(NDS& nds, u32 a) {
+  return nds.bus.dma_read32(Cpu::ARM7, a);
+}
+
+static void w8(NDS& nds, u32 a, u8 v) {
+  nds.bus.dma_write8(Cpu::ARM7, a, v);
+}
+
+static void w16(NDS& nds, u32 a, u16 v) {
+  nds.bus.dma_write16(Cpu::ARM7, a, v);
+}
+
 static u32 get32(const u8* p) {
   u32 v;
   std::memcpy(&v, p, 4);
   return v;
 }
-static void put32(u8* p, u32 v) { std::memcpy(p, &v, 4); }
+
+static void put32(u8* p, u32 v) {
+  std::memcpy(p, &v, 4);
+}
+
 static void bswap128(u8* d, const u8* s) {
-  for (int i = 0; i < 16; ++i) d[i] = s[15 - i];
+  for (int i = 0; i < 16; ++i) {
+    d[i] = s[15 - i];
+  }
 }
 
 enum : u32 {
@@ -145,6 +171,7 @@ enum : u32 {
   AES_KEY0 = 0x04004440,
   IF2 = 0x0400021C
 };
+
 enum : u32 {
   CNT_START = 1u << 31,
   CNT_IRQ = 1u << 30,
@@ -157,13 +184,21 @@ enum : u32 {
 };
 
 static void write_block(NDS& nds, u32 base, const u8* b) {
-  for (int k = 0; k < 4; ++k) w32(nds, base + k * 4, get32(b + k * 4));
+  for (int k = 0; k < 4; ++k) {
+    w32(nds, base + k * 4, get32(b + k * 4));
+  }
 }
+
 static void feed(NDS& nds, const u8* b) {
-  for (int k = 0; k < 4; ++k) w32(nds, AES_WRFIFO, get32(b + k * 4));
+  for (int k = 0; k < 4; ++k) {
+    w32(nds, AES_WRFIFO, get32(b + k * 4));
+  }
 }
+
 static void drain(NDS& nds, u8* b) {
-  for (int k = 0; k < 4; ++k) put32(b + k * 4, r32(nds, AES_RDFIFO));
+  for (int k = 0; k < 4; ++k) {
+    put32(b + k * 4, r32(nds, AES_RDFIFO));
+  }
 }
 
 static void test_engine_ctr(NDS& nds) {
@@ -217,7 +252,9 @@ static void test_engine_ctr(NDS& nds) {
 static void test_engine_ccm(NDS& nds) {
   u8 key_reg[16], nonce_reg[16] = {};
   bswap128(key_reg, NIST_KEY);
-  for (int i = 0; i < 12; ++i) nonce_reg[i] = static_cast<u8>(0xA0 + i);
+  for (int i = 0; i < 12; ++i) {
+    nonce_reg[i] = static_cast<u8>(0xA0 + i);
+  }
   u8 adata[16], pt[2][16];
   for (int i = 0; i < 16; ++i) {
     adata[i] = static_cast<u8>(i * 7);

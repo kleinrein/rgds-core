@@ -1,5 +1,6 @@
 #pragma once
 #include "hw.h"
+
 enum {
     SC_PACE,
     SC_ARM9,
@@ -16,10 +17,12 @@ enum {
     SC_SHOWCASE,
     SCENE_COUNT
 };
+
 typedef struct {
     void (*init)(void);
     void (*frame)(u32 n);
 } Scene;
+
 extern const Scene SCENES[SCENE_COUNT];
 extern volatile u32 g_wrong;
 void scenes_boot(void);

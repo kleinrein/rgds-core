@@ -10,43 +10,62 @@ namespace {
 constexpr const char* kNames[] = {"disp", "fbdev", "kms", "dmabuf", "surface", "renderer"};
 static_assert(sizeof(kNames) / sizeof(*kNames) == static_cast<size_t>(Sink::Count), "one name per sink");
 
-bool on(const std::string& v) { return v == "true" || v == "on"; }
-bool is_auto(const std::string& v) { return v.empty() || v == "auto"; }
+bool on(const std::string& v) {
+  return v == "true" || v == "on";
+}
+
+bool is_auto(const std::string& v) {
+  return v.empty() || v == "auto";
+}
 } // namespace
 
-const char* sink_name(Sink s) { return s < Sink::Count ? kNames[static_cast<size_t>(s)] : "auto"; }
+const char* sink_name(Sink s) {
+  return s < Sink::Count ? kNames[static_cast<size_t>(s)] : "auto";
+}
 
 bool parse_sink(const std::string& s, Sink& out) {
   if (is_auto(s)) {
     out = Sink::Count;
     return true;
   }
-  for (size_t i = 0; i < static_cast<size_t>(Sink::Count); ++i)
+  for (size_t i = 0; i < static_cast<size_t>(Sink::Count); ++i) {
     if (s == kNames[i]) {
       out = static_cast<Sink>(i);
       return true;
     }
+  }
   return false;
 }
 
 BootPlan plan_boot(const BootProbe& p) {
   BootPlan b;
   Sink want = Sink::Count;
-  if (!parse_sink(p.sink, want)) b.notes.push_back("video.sink: '" + p.sink + "' is not a sink; auto");
+  if (!parse_sink(p.sink, want)) {
+    b.notes.push_back("video.sink: '" + p.sink + "' is not a sink; auto");
+  }
   // The old per-tier switches still steer auto; an explicit sink overrides them.
-  if (!p.disp.empty()) b.notes.push_back("video.disp is deprecated; use video.sink = disp");
-  if (!p.fbdev.empty()) b.notes.push_back("video.fbdev is deprecated; use video.sink = fbdev");
+  if (!p.disp.empty()) {
+    b.notes.push_back("video.disp is deprecated; use video.sink = disp");
+  }
+  if (!p.fbdev.empty()) {
+    b.notes.push_back("video.fbdev is deprecated; use video.sink = fbdev");
+  }
   const bool explicit_sink = want != Sink::Count;
   const bool use_disp = explicit_sink ? want == Sink::Disp : on(p.disp);
   const bool disp_auto = !explicit_sink && is_auto(p.disp);
   const bool use_fbdev = explicit_sink ? want == Sink::Fbdev : on(p.fbdev);
   const bool fbdev_auto = !explicit_sink && is_auto(p.fbdev);
-  if (want != Sink::Disp && want != Sink::Fbdev) b.want = want;
+  if (want != Sink::Disp && want != Sink::Fbdev) {
+    b.want = want;
+  }
 
-  if ((use_disp || use_fbdev) && p.dual_window)
+  if ((use_disp || use_fbdev) && p.dual_window) {
     b.notes.push_back(std::string("video.sink: ") + (use_disp ? "disp" : "fbdev") +
                       " drives one panel; not with dual_window");
-  if (p.dual_window) return b;
+  }
+  if (p.dual_window) {
+    return b;
+  }
 
   // Display engine: auto wherever /dev/disp answers.
   if (use_disp || disp_auto) {
@@ -55,7 +74,9 @@ BootPlan plan_boot(const BootProbe& p) {
       b.headless_driver = true;
       return b;
     }
-    if (use_disp) b.notes.push_back("video.sink: /dev/disp not usable; using SDL");
+    if (use_disp) {
+      b.notes.push_back("video.sink: /dev/disp not usable; using SDL");
+    }
   }
 
   // fbdev: auto only where this is an fbdev box -- the launcher named the
@@ -80,7 +101,9 @@ BootPlan plan_boot(const BootProbe& p) {
       b.unset_videodriver = mali && !p.sdl_videodriver.empty();
       return b;
     }
-    if (use_fbdev) b.notes.push_back("video.sink: /dev/fb0 not usable; using SDL");
+    if (use_fbdev) {
+      b.notes.push_back("video.sink: /dev/fb0 not usable; using SDL");
+    }
   }
   return b;
 }
@@ -94,7 +117,9 @@ WindowPlan plan_window(const WindowProbe& p) {
 
   if (p.want != Sink::Count && p.want != Sink::Renderer) {
     // Explicit: that sink, and the renderer if it won't open.
-    if (!(dm_forbidden && (p.want == Sink::Kms || p.want == Sink::Dmabuf))) w.order.push_back(p.want);
+    if (!(dm_forbidden && (p.want == Sink::Kms || p.want == Sink::Dmabuf))) {
+      w.order.push_back(p.want);
+    }
   } else if (p.want == Sink::Count) {
     // Per-scanline scaling renders straight into the presented buffer, so it
     // is on wherever a zero-copy destination exists: Wayland's shm surface
@@ -105,19 +130,26 @@ WindowPlan plan_window(const WindowProbe& p) {
     if (scanline) {
       // KMSDRM first, before asking for a window surface: SDL_GetWindowSurface
       // there *succeeds* by quietly building a GLES renderer, the cost Kms avoids.
-      if (kms && !dm_forbidden) w.order.push_back(Sink::Kms);
-      if (wayland && !dm_forbidden) w.order.push_back(Sink::Dmabuf);
+      if (kms && !dm_forbidden) {
+        w.order.push_back(Sink::Kms);
+      }
+      if (wayland && !dm_forbidden) {
+        w.order.push_back(Sink::Dmabuf);
+      }
       // On KMSDRM that hidden renderer also swaps synchronously on the
       // emulation thread (~8 ms a frame on the RG DS), so when Kms is refused
       // the renderer tier, which presents on its own thread, is the better
       // fallback; only an explicit DS_SCANLINE_SCALE=1 still asks for the surface.
-      if (!kms || p.scanline_env == "1") w.order.push_back(Sink::Surface);
+      if (!kms || p.scanline_env == "1") {
+        w.order.push_back(Sink::Surface);
+      }
     }
   }
   w.order.push_back(Sink::Renderer);
-  if (w.required)
+  if (w.required) {
     w.required =
         std::any_of(w.order.begin(), w.order.end(), [](Sink s) { return s == Sink::Kms || s == Sink::Dmabuf; });
+  }
   return w;
 }
 

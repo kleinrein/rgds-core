@@ -86,20 +86,28 @@ public:
   void notify_cpu9(const CpuContext& cpu);
 
   const u8 (*cpu9() const)[8] { return reinterpret_cast<const u8(*)[8]>(cpu9_.get()); }
+
   const u8 (*cpu7() const)[4] { return reinterpret_cast<const u8(*)[4]>(bus7()); }
 
   const u8* cost7() const { return tim7_.get() + COST7_OFFSET; }
+
   // Slot for a code-fetch cost, or -1 if `nc` isn't a value the region table
   // produces (recompiler then keeps the inline model).
   int nc7_index(u32 nc) const {
-    for (u32 i = 0; i < NC7_SLOTS; ++i)
-      if (nc7_values_[i] == nc) return static_cast<int>(i);
+    for (u32 i = 0; i < NC7_SLOTS; ++i) {
+      if (nc7_values_[i] == nc) {
+        return static_cast<int>(i);
+      }
+    }
     return -1;
   }
+
   static u32 cost7_offset(bool code_main, bool cdi, u32 nc_idx, bool word) {
     return (code_main ? 16u : 0u) + (cdi ? 8u : 0u) + nc_idx * 2u + (word ? 1u : 0u);
   }
+
   u32 region(bool arm9, u32 addr) const { return arm9 ? regions9_[addr >> 14] : regions7_[addr >> 15]; }
+
   // CPU-side N32/S32 bus costs (with ARM9 non-sequential penalty); what the DSi's NDMA is priced from.
   void ndma_cost(bool arm9, u32 addr, u32& n32, u32& s32) const {
     if (arm9) {
@@ -112,6 +120,7 @@ public:
       s32 = t[3];
     }
   }
+
   void dma_cost(bool arm9, u32 addr, bool word, u32& n, u32& s) const {
     if (arm9) {
       const u8* t = &bus9_[(addr >> 14) * 8];
@@ -140,12 +149,19 @@ public:
   // depending on a flagged page, then calls retime_clear(). Flags are sticky
   // across the several update_cpu9 calls of one notify.
   static constexpr u8 RETIME_CODE = 1, RETIME_DATA = 2;
+
   u8 retime_flag(u32 page) const { return retime_flags_[page]; }
+
   bool retime_pending() const { return retime_overflow_ || !retime_list_.empty(); }
+
   void retime_clear() {
-    if (retime_overflow_) std::fill_n(retime_flags_.get(), 0x100000, u8{0});
-    else
-      for (u32 p : retime_list_) retime_flags_[p] = 0;
+    if (retime_overflow_) {
+      std::fill_n(retime_flags_.get(), 0x100000, u8{0});
+    } else {
+      for (u32 p : retime_list_) {
+        retime_flags_[p] = 0;
+      }
+    }
     retime_list_.clear();
     retime_overflow_ = false;
   }
@@ -159,15 +175,20 @@ private:
   std::unique_ptr<u8[]> regions9_; // 0x40000
   // [0, BUS7_BYTES) the raw ARM7 bus table, then the precomputed cost table.
   std::unique_ptr<u8[]> tim7_;
+
   u8* bus7() const { return tim7_.get(); }
+
   u8* cost7_rw() const { return tim7_.get() + COST7_OFFSET; }
+
   void build_cost7(); // full: rescan nc values, then all pages
   void build_cost7_range(u32 first_page, u32 last_page);
   u32 nc7_values_[NC7_SLOTS] = {};
   bool cost7_ready_ = false;       // set_region7 keeps the table current once this is true
   std::unique_ptr<u8[]> regions7_; // 0x20000
   std::unique_ptr<u8[]> cpu9_;     // [0, CPU9_BYTES) 8 bytes per page, then the refill table
+
   u8* refill9_rw() const { return cpu9_.get() + REFILL9_OFFSET; }
+
   void build_refill9(u32 first_page, u32 last_page); // [first, last), clamped
 };
 

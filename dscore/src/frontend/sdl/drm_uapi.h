@@ -73,6 +73,7 @@ struct gem_close {
 struct event {
   uint32_t type, length;
 };
+
 struct event_vblank {
   event base;
   uint64_t user_data;
@@ -84,31 +85,38 @@ struct mode_get_plane_res {
   uint64_t plane_id_ptr;
   uint32_t count_planes, pad;
 };
+
 struct mode_get_plane {
   uint32_t plane_id, crtc_id, fb_id, possible_crtcs, gamma_size, count_format_types;
   uint64_t format_type_ptr;
 };
+
 struct mode_obj_get_properties {
   uint64_t props_ptr, prop_values_ptr;
   uint32_t count_props, obj_id, obj_type, pad;
 };
+
 struct mode_get_property {
   uint64_t values_ptr, enum_blob_ptr;
   uint32_t prop_id, flags;
   char name[32];
   uint32_t count_values, count_enum_blobs;
 };
+
 struct mode_create_blob {
   uint64_t data;
   uint32_t length, blob_id;
 };
+
 struct mode_destroy_blob {
   uint32_t blob_id;
 };
+
 struct mode_atomic {
   uint32_t flags, count_objs;
   uint64_t objs_ptr, count_props_ptr, props_ptr, prop_values_ptr, reserved, user_data;
 };
+
 struct set_client_cap {
   uint64_t capability, value;
 };

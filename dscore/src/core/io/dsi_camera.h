@@ -20,24 +20,32 @@ namespace ds::io {
 class DsiCamera {
 public:
   static constexpr int W = 640, H = 480; // the sensor's own frame; games ask for it scaled
+
   explicit DsiCamera(u32 num) : num_(num), frame_(W * H / 2) { colour_bars(frame_.data()); }
+
   // The picture in front of the sensor: W x H, YUV 4:2:2, two pixels a word
   // (Y0 | U << 8 | Y1 << 16 | V << 24). Not machine state: a save state leaves it.
   void set_frame(const u32* yuyv) { std::copy(yuyv, yuyv + W * H / 2, frame_.begin()); }
+
   // A television test card's seven bars over a grey ramp, into a frame.
   static void colour_bars(u32* yuyv);
   // Any RGB picture (3 bytes a pixel) into a frame: scaled to fill it, the
   // overhang cut evenly, so nothing is stretched.
   static void frame_from_rgb(const u8* rgb, int w, int h, u32* yuyv);
   void reset();
+
   void release_reset() { reset_held_ = false; }
+
   bool activated() const;
   void start_transfer();
+
   bool transfer_done() const { return transfer_y_ >= frame_height_; }
+
   int transfer_scanline(u32* buffer, int maxlen, int& nlines); // lengths in words
 
   // I2C device.
   void acquire() { data_pos_ = 0; }
+
   u8 read(bool last);
   void write(u8 val, bool last);
 
@@ -64,8 +72,11 @@ private:
 class DsiCamModule {
 public:
   explicit DsiCamModule(NDS& nds) : nds_(nds), cam_{DsiCamera(0), DsiCamera(1)} {}
+
   void reset(); // schedules the first camera IRQ
+
   DsiCamera& camera(u32 i) { return cam_[i]; }
+
   // Both sensors look at the same still. Null: the colour bars again.
   void set_image(const u32* yuyv);
 
@@ -86,10 +97,13 @@ private:
     u32 data[512];
     u32 read_pos, write_pos;
   };
+
   void irq();
   void transfer_scanline(u32 line);
   void swap_pixel_buffers();
+
   bool transferring() const { return (cnt_ & (1u << 15)) || transferring_; }
+
   DsiCamera* active_camera();
 
   NDS& nds_;

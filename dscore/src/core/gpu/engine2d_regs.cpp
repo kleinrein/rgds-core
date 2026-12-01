@@ -63,23 +63,33 @@ void Engine2DRegs::reset() {
 
 u32 Engine2DRegs::read(u32 addr, u32 width) {
   const u32 r = addr & 0xFFF;
-  if (width == 32) return read(addr, 16) | (read(addr + 2, 16) << 16);
+  if (width == 32) {
+    return read(addr, 16) | (read(addr + 2, 16) << 16);
+  }
   if (width == 8) {
     const u32 v = read(addr & ~1u, 16);
     return (addr & 1) ? (v >> 8) & 0xFF : v & 0xFF;
   }
   switch (r) {
-  case 0x00: return g_dispcnt_ & 0xFFFF;
-  case 0x02: return g_dispcnt_ >> 16;
+  case 0x00:
+    return g_dispcnt_ & 0xFFFF;
+  case 0x02:
+    return g_dispcnt_ >> 16;
   case 0x08:
   case 0x0A:
   case 0x0C:
-  case 0x0E: return g_bgcnt_[(r - 8) / 2];
-  case 0x48: return g_wincnt_[0] | (g_wincnt_[1] << 8);
-  case 0x4A: return g_wincnt_[2] | (g_wincnt_[3] << 8);
-  case 0x50: return g_bldcnt_;
-  case 0x52: return g_bldalpha_;
-  default: return 0; // write-only registers read as zero
+  case 0x0E:
+    return g_bgcnt_[(r - 8) / 2];
+  case 0x48:
+    return g_wincnt_[0] | (g_wincnt_[1] << 8);
+  case 0x4A:
+    return g_wincnt_[2] | (g_wincnt_[3] << 8);
+  case 0x50:
+    return g_bldcnt_;
+  case 0x52:
+    return g_bldalpha_;
+  default:
+    return 0; // write-only registers read as zero
   }
 }
 
@@ -92,7 +102,9 @@ void Engine2DRegs::write(u32 addr, u32 width, u32 value) {
     if (r < 4) { // DISPCNT bytes
       const u32 shift = r * 8;
       g_dispcnt_ = (g_dispcnt_ & ~(0xFFu << shift)) | ((value & 0xFF) << shift);
-      if (num_) g_dispcnt_ &= 0xC0B1FFF7;
+      if (num_) {
+        g_dispcnt_ &= 0xC0B1FFF7;
+      }
       queue(J_REG, r, 8, value & 0xFF);
       return;
     }
@@ -101,11 +113,17 @@ void Engine2DRegs::write(u32 addr, u32 width, u32 value) {
     // merge with. BG0HOFS on engine A also scrolls the 3D layer, even when
     // the engine is powered down.
     if (r >= 0x10 && r < 0x40) {
-      if (g_enabled_ || (!num_ && r < 0x12)) queue(J_REG, r, 8, value & 0xFF);
+      if (g_enabled_ || (!num_ && r < 0x12)) {
+        queue(J_REG, r, 8, value & 0xFF);
+      }
       return;
     }
-    if (!g_enabled_) return;
-    if (r == 0x4E || r == 0x4F || r >= 0x55) return; // nothing there, and nothing to merge into its neighbour
+    if (!g_enabled_) {
+      return;
+    }
+    if (r == 0x4E || r == 0x4F || r >= 0x55) {
+      return; // nothing there, and nothing to merge into its neighbour
+    }
     switch (r) {
     case 0x40:
     case 0x41:
@@ -119,7 +137,9 @@ void Engine2DRegs::write(u32 addr, u32 width, u32 value) {
     case 0x4D:
     case 0x52:
     case 0x53:
-    case 0x54: queue(J_REG, r, 8, value & 0xFF); return;
+    case 0x54:
+      queue(J_REG, r, 8, value & 0xFF);
+      return;
     case 0x48:
     case 0x49:
     case 0x4A:
@@ -127,7 +147,8 @@ void Engine2DRegs::write(u32 addr, u32 width, u32 value) {
       g_wincnt_[r - 0x48] = static_cast<u8>(value);
       queue(J_REG, r, 8, value & 0xFF);
       return;
-    default: break;
+    default:
+      break;
     }
     const u32 cur = read(addr & ~1u, 16);
     const u16 merged = (addr & 1) ? static_cast<u16>((cur & 0x00FF) | (value << 8))
@@ -145,7 +166,9 @@ void Engine2DRegs::write(u32 addr, u32 width, u32 value) {
     case 0x2C:
     case 0x38:
     case 0x3C:
-      if (g_enabled_) queue(J_REG, r, 32, value);
+      if (g_enabled_) {
+        queue(J_REG, r, 32, value);
+      }
       return;
     default:
       write(addr, 16, value & 0xFFFF);
@@ -157,27 +180,36 @@ void Engine2DRegs::write(u32 addr, u32 width, u32 value) {
   switch (r) {
   case 0x00:
     g_dispcnt_ = (g_dispcnt_ & 0xFFFF0000) | value;
-    if (num_) g_dispcnt_ &= 0xC0B1FFF7;
+    if (num_) {
+      g_dispcnt_ &= 0xC0B1FFF7;
+    }
     queue(J_REG, r, 16, value);
     return;
   case 0x02:
     g_dispcnt_ = (g_dispcnt_ & 0x0000FFFF) | (value << 16);
-    if (num_) g_dispcnt_ &= 0xC0B1FFF7;
+    if (num_) {
+      g_dispcnt_ &= 0xC0B1FFF7;
+    }
     queue(J_REG, r, 16, value);
     return;
-  default: break;
+  default:
+    break;
   }
   // BG0HOFS on engine A scrolls the 3D layer even when powered down;
   // journaled and applied in display-line order like the rest.
   if (!g_enabled_) {
-    if (!num_ && r == 0x10) queue(J_REG, r, 16, value);
+    if (!num_ && r == 0x10) {
+      queue(J_REG, r, 16, value);
+    }
     return;
   }
   switch (r) {
   case 0x08:
   case 0x0A:
   case 0x0C:
-  case 0x0E: g_bgcnt_[(r - 8) / 2] = static_cast<u16>(value); break;
+  case 0x0E:
+    g_bgcnt_[(r - 8) / 2] = static_cast<u16>(value);
+    break;
   case 0x48:
     g_wincnt_[0] = value & 0xFF;
     g_wincnt_[1] = value >> 8;
@@ -186,10 +218,16 @@ void Engine2DRegs::write(u32 addr, u32 width, u32 value) {
     g_wincnt_[2] = value & 0xFF;
     g_wincnt_[3] = value >> 8;
     break;
-  case 0x50: g_bldcnt_ = value & 0x3FFF; break;
-  case 0x52: g_bldalpha_ = value & 0x1F1F; break;
+  case 0x50:
+    g_bldcnt_ = value & 0x3FFF;
+    break;
+  case 0x52:
+    g_bldalpha_ = value & 0x1F1F;
+    break;
   default:
-    if (r >= 0x56) return;
+    if (r >= 0x56) {
+      return;
+    }
     break; // nothing there: not worth a journal entry
   }
   queue(J_REG, r, 16, value);
@@ -199,11 +237,22 @@ void Engine2DRegs::powcnt_write(u16 value) {
   g_enabled_ = value & (num_ ? 1 << 9 : 1 << 1);
   queue(J_POWCNT, 0, 16, value);
 }
-void Engine2DRegs::master_bright_write(u16 value) { queue(J_MBRIGHT, 0, 16, value); }
-void Engine2DRegs::palette_written(u32 off, u32 width, u32 value) { queue(J_PAL, off, width, value); }
-void Engine2DRegs::oam_written(u32 off, u32 width, u32 value) { queue(J_OAM, off, width, value); }
 
-void Engine2DRegs::latch(Latch k, u32 line, bool reset) { queue(J_LATCH, k, 0, line | (reset ? 0x10000u : 0u)); }
+void Engine2DRegs::master_bright_write(u16 value) {
+  queue(J_MBRIGHT, 0, 16, value);
+}
+
+void Engine2DRegs::palette_written(u32 off, u32 width, u32 value) {
+  queue(J_PAL, off, width, value);
+}
+
+void Engine2DRegs::oam_written(u32 off, u32 width, u32 value) {
+  queue(J_OAM, off, width, value);
+}
+
+void Engine2DRegs::latch(Latch k, u32 line, bool reset) {
+  queue(J_LATCH, k, 0, line | (reset ? 0x10000u : 0u));
+}
 
 void Engine2DRegs::queue(u8 kind, u32 addr, u32 width, u32 value) {
   const u32 stamp = nds_.gpu.journal_stamp(num_);
@@ -242,6 +291,7 @@ void Engine2DRegs::replay_to(u32 stamp) {
     apply(e.kind, e.addr, e.width, e.value);
   }
 }
+
 void Engine2DRegs::frame_done() {
   // Nothing may be left: a stamp the render never reached would be a write
   // the frame silently lost.
@@ -255,7 +305,9 @@ void Engine2DRegs::frame_done() {
 
 void Engine2DRegs::apply(u8 kind, u32 addr, u32 width, u32 value) {
   switch (kind) {
-  case J_REG: apply_write(addr, width, value); return;
+  case J_REG:
+    apply_write(addr, width, value);
+    return;
   case J_PAL:
     std::memcpy(reinterpret_cast<u8*>(pal_.data()) + addr, &value, width / 8);
     ++pal_gen_;
@@ -271,23 +323,36 @@ void Engine2DRegs::apply(u8 kind, u32 addr, u32 width, u32 value) {
     ++oam_gen_;
     static constexpr u16 kGeom[4] = {0xC3FF, 0xC000, 0, 0}; // per halfword of an entry
     u32 changed = 0;
-    for (u32 b = 0; b < n; ++b)
+    for (u32 b = 0; b < n; ++b) {
       changed |= ((old ^ value) >> (b * 8)) & (kGeom[((addr + b) >> 1) & 3] >> (((addr + b) & 1) * 8)) & 0xFF;
-    if (changed) ++oam_geom_gen_;
+    }
+    if (changed) {
+      ++oam_geom_gen_;
+    }
     return;
   }
   case J_POWCNT:
     enabled_ = value & (num_ ? 1 << 9 : 1 << 1);
     screen_ = (value & (1 << 15)) ? num_ : 1 - num_; // bit 15: engine A on the top screen
     return;
-  case J_MBRIGHT: master_bright_ = static_cast<u16>(value); return;
+  case J_MBRIGHT:
+    master_bright_ = static_cast<u16>(value);
+    return;
   case J_LATCH: {
     const u32 line = value & 0xFFFF, reset = value & 0x10000;
     switch (static_cast<Latch>(addr)) {
-    case L_WINDOWS: update_windows(line); return;
-    case L_PREDRAW: pre_draw(line, reset != 0); return;
-    case L_POSTDRAW: post_draw(reset != 0); return;
-    case L_SPRITES: sprite_hook_(sprite_ctx_, line); return;
+    case L_WINDOWS:
+      update_windows(line);
+      return;
+    case L_PREDRAW:
+      pre_draw(line, reset != 0);
+      return;
+    case L_POSTDRAW:
+      post_draw(reset != 0);
+      return;
+    case L_SPRITES:
+      sprite_hook_(sprite_ctx_, line);
+      return;
     }
     return;
   }
@@ -302,15 +367,25 @@ void Engine2DRegs::apply_write(u32 addr, u32 width, u32 value) {
     if (r < 4) { // DISPCNT bytes
       const u32 shift = r * 8;
       dispcnt_ = (dispcnt_ & ~(0xFFu << shift)) | ((value & 0xFF) << shift);
-      if (num_) dispcnt_ &= 0xC0B1FFF7;
+      if (num_) {
+        dispcnt_ &= 0xC0B1FFF7;
+      }
       return;
     }
-    if (!num_ && r == 0x10) nds_.gpu3d.set_render_xpos(static_cast<u16>(value & 0xFF), 0x00FF);
-    if (!num_ && r == 0x11) nds_.gpu3d.set_render_xpos(static_cast<u16>(value << 8), 0xFF00);
-    if (!enabled_) return;
+    if (!num_ && r == 0x10) {
+      nds_.gpu3d.set_render_xpos(static_cast<u16>(value & 0xFF), 0x00FF);
+    }
+    if (!num_ && r == 0x11) {
+      nds_.gpu3d.set_render_xpos(static_cast<u16>(value << 8), 0xFF00);
+    }
+    if (!enabled_) {
+      return;
+    }
     if (r >= 0x10 && r < 0x40) { // one byte of a write-only register: the rest of it stays
       const u32 shift = (r & 1) * 8;
-      const auto put16 = [&](u32 old) { return (old & ~(0xFFu << shift)) | ((value & 0xFF) << shift); };
+      const auto put16 = [&](u32 old) {
+        return (old & ~(0xFFu << shift)) | ((value & 0xFF) << shift);
+      };
       if (r < 0x20) {
         u16& ofs = (r & 2) ? bgvofs_[(r - 0x10) / 4] : bghofs_[(r - 0x10) / 4];
         ofs = static_cast<u16>(put16(ofs) & 0x1FF);
@@ -329,18 +404,36 @@ void Engine2DRegs::apply_write(u32 addr, u32 width, u32 value) {
       return;
     }
     switch (r) {
-    case 0x40: win0_[1] = value; return;
-    case 0x41: win0_[0] = value; return;
-    case 0x42: win1_[1] = value; return;
-    case 0x43: win1_[0] = value; return;
-    case 0x44: win0_[3] = value; return;
-    case 0x45: win0_[2] = value; return;
-    case 0x46: win1_[3] = value; return;
-    case 0x47: win1_[2] = value; return;
+    case 0x40:
+      win0_[1] = value;
+      return;
+    case 0x41:
+      win0_[0] = value;
+      return;
+    case 0x42:
+      win1_[1] = value;
+      return;
+    case 0x43:
+      win1_[0] = value;
+      return;
+    case 0x44:
+      win0_[3] = value;
+      return;
+    case 0x45:
+      win0_[2] = value;
+      return;
+    case 0x46:
+      win1_[3] = value;
+      return;
+    case 0x47:
+      win1_[2] = value;
+      return;
     case 0x48:
     case 0x49:
     case 0x4A:
-    case 0x4B: wincnt_[r - 0x48] = value; return;
+    case 0x4B:
+      wincnt_[r - 0x48] = value;
+      return;
     case 0x4C:
       bg_mosaic_w_ = value & 0xF;
       bg_mosaic_h_ = value >> 4;
@@ -352,31 +445,42 @@ void Engine2DRegs::apply_write(u32 addr, u32 width, u32 value) {
     case 0x52:
       bldalpha_ = (bldalpha_ & 0x1F00) | (value & 0x1F);
       eva_ = value & 0x1F;
-      if (eva_ > 16) eva_ = 16;
+      if (eva_ > 16) {
+        eva_ = 16;
+      }
       return;
     case 0x53:
       bldalpha_ = (bldalpha_ & 0x001F) | ((value & 0x1F) << 8);
       evb_ = value & 0x1F;
-      if (evb_ > 16) evb_ = 16;
+      if (evb_ > 16) {
+        evb_ = 16;
+      }
       return;
     case 0x54:
       evy_ = value & 0x1F;
-      if (evy_ > 16) evy_ = 16;
+      if (evy_ > 16) {
+        evy_ = 16;
+      }
       return;
-    default: return;
+    default:
+      return;
     }
   }
   if (width == 32) {
     switch (r) {
     case 0x00:
       dispcnt_ = value;
-      if (num_) dispcnt_ &= 0xC0B1FFF7;
+      if (num_) {
+        dispcnt_ &= 0xC0B1FFF7;
+      }
       return;
     case 0x28:
     case 0x2C:
     case 0x38:
     case 0x3C:
-      if (!enabled_) return;
+      if (!enabled_) {
+        return;
+      }
       {
         const int i = r >= 0x38;
         s32 v = static_cast<s32>(value << 4) >> 4;
@@ -399,40 +503,71 @@ void Engine2DRegs::apply_write(u32 addr, u32 width, u32 value) {
   switch (r) {
   case 0x00:
     dispcnt_ = (dispcnt_ & 0xFFFF0000) | value;
-    if (num_) dispcnt_ &= 0xC0B1FFF7;
+    if (num_) {
+      dispcnt_ &= 0xC0B1FFF7;
+    }
     return;
   case 0x02:
     dispcnt_ = (dispcnt_ & 0x0000FFFF) | (value << 16);
-    if (num_) dispcnt_ &= 0xC0B1FFF7;
+    if (num_) {
+      dispcnt_ &= 0xC0B1FFF7;
+    }
     return;
-  default: break;
+  default:
+    break;
   }
   // The 3D layer's X scroll, engine powered or not (see write()).
-  if (!num_ && r == 0x10) nds_.gpu3d.set_render_xpos(static_cast<u16>(value), 0xFFFF);
+  if (!num_ && r == 0x10) {
+    nds_.gpu3d.set_render_xpos(static_cast<u16>(value), 0xFFFF);
+  }
   // Everything below is ignored while the engine is powered down (POWCNT1),
   // which is the behaviour the reference implementation models.
-  if (!enabled_) return;
+  if (!enabled_) {
+    return;
+  }
   switch (r) {
   case 0x08:
   case 0x0A:
   case 0x0C:
-  case 0x0E: bgcnt_[(r - 8) / 2] = value; return;
+  case 0x0E:
+    bgcnt_[(r - 8) / 2] = value;
+    return;
   case 0x10:
   case 0x14:
   case 0x18:
-  case 0x1C: bghofs_[(r - 0x10) / 4] = value & 0x1FF; return;
+  case 0x1C:
+    bghofs_[(r - 0x10) / 4] = value & 0x1FF;
+    return;
   case 0x12:
   case 0x16:
   case 0x1A:
-  case 0x1E: bgvofs_[(r - 0x12) / 4] = value & 0x1FF; return;
-  case 0x20: pa_[0] = static_cast<s16>(value); return;
-  case 0x22: pb_[0] = static_cast<s16>(value); return;
-  case 0x24: pc_[0] = static_cast<s16>(value); return;
-  case 0x26: pd_[0] = static_cast<s16>(value); return;
-  case 0x30: pa_[1] = static_cast<s16>(value); return;
-  case 0x32: pb_[1] = static_cast<s16>(value); return;
-  case 0x34: pc_[1] = static_cast<s16>(value); return;
-  case 0x36: pd_[1] = static_cast<s16>(value); return;
+  case 0x1E:
+    bgvofs_[(r - 0x12) / 4] = value & 0x1FF;
+    return;
+  case 0x20:
+    pa_[0] = static_cast<s16>(value);
+    return;
+  case 0x22:
+    pb_[0] = static_cast<s16>(value);
+    return;
+  case 0x24:
+    pc_[0] = static_cast<s16>(value);
+    return;
+  case 0x26:
+    pd_[0] = static_cast<s16>(value);
+    return;
+  case 0x30:
+    pa_[1] = static_cast<s16>(value);
+    return;
+  case 0x32:
+    pb_[1] = static_cast<s16>(value);
+    return;
+  case 0x34:
+    pc_[1] = static_cast<s16>(value);
+    return;
+  case 0x36:
+    pd_[1] = static_cast<s16>(value);
+    return;
   case 0x28:
   case 0x2A:
   case 0x2C:
@@ -446,9 +581,13 @@ void Engine2DRegs::apply_write(u32 addr, u32 width, u32 value) {
     s32& reload = ((r & 0xF) < 0xC) ? ref_x_reload_[i] : ref_y_reload_[i];
     if (r & 2) {
       u32 hi = value & 0x0FFF;
-      if (hi & 0x0800) hi |= 0xF000;
+      if (hi & 0x0800) {
+        hi |= 0xF000;
+      }
       ref = static_cast<s32>((static_cast<u32>(ref) & 0xFFFF) | (hi << 16));
-    } else ref = static_cast<s32>((static_cast<u32>(ref) & 0xFFFF0000) | value);
+    } else {
+      ref = static_cast<s32>((static_cast<u32>(ref) & 0xFFFF0000) | value);
+    }
     reload = ref;
     return;
   }
@@ -482,36 +621,55 @@ void Engine2DRegs::apply_write(u32 addr, u32 width, u32 value) {
     obj_mosaic_w_ = (value >> 8) & 0xF;
     obj_mosaic_h_ = value >> 12;
     return;
-  case 0x50: bldcnt_ = value & 0x3FFF; return;
+  case 0x50:
+    bldcnt_ = value & 0x3FFF;
+    return;
   case 0x52:
     bldalpha_ = value & 0x1F1F;
     eva_ = value & 0x1F;
-    if (eva_ > 16) eva_ = 16;
+    if (eva_ > 16) {
+      eva_ = 16;
+    }
     evb_ = (value >> 8) & 0x1F;
-    if (evb_ > 16) evb_ = 16;
+    if (evb_ > 16) {
+      evb_ = 16;
+    }
     return;
   case 0x54:
     evy_ = value & 0x1F;
-    if (evy_ > 16) evy_ = 16;
+    if (evy_ > 16) {
+      evy_ = 16;
+    }
     return;
-  default: return;
+  default:
+    return;
   }
 }
 
 // ---- per-line state ---------------------------------------------------------
 
 void Engine2DRegs::update_windows(u32 line) {
-  if (!enabled_) return;
+  if (!enabled_) {
+    return;
+  }
   // Vertical window edges are evaluated every line, windows enabled or not.
   const u8 y = line & 0xFF;
-  if (y == win0_[3]) win0_active_ &= ~1;
-  else if (y == win0_[2]) win0_active_ |= 1;
-  if (y == win1_[3]) win1_active_ &= ~1;
-  else if (y == win1_[2]) win1_active_ |= 1;
+  if (y == win0_[3]) {
+    win0_active_ &= ~1;
+  } else if (y == win0_[2]) {
+    win0_active_ |= 1;
+  }
+  if (y == win1_[3]) {
+    win1_active_ &= ~1;
+  } else if (y == win1_[2]) {
+    win1_active_ |= 1;
+  }
 }
 
 void Engine2DRegs::pre_draw(u32 line, bool frame_reset) {
-  if (!enabled_) return;
+  if (!enabled_) {
+    return;
+  }
   // Turning a layer on takes two lines (sprites: one); off/forced-blank is immediate.
   dispcnt_hist_[2] = dispcnt_hist_[1];
   dispcnt_hist_[1] = dispcnt_hist_[0];
@@ -520,7 +678,9 @@ void Engine2DRegs::pre_draw(u32 line, bool frame_reset) {
   obj_enable_ = ((dispcnt_hist_[1] & dispcnt_) >> 12) & 1;
   forced_blank_ = ((dispcnt_hist_[2] | dispcnt_) >> 7) & 1;
 
-  if (bg_mosaic_latch_) bg_mosaic_line_ = line;
+  if (bg_mosaic_latch_) {
+    bg_mosaic_line_ = line;
+  }
   for (int i = 0; i < 2; ++i) {
     if (!(bgcnt_[2 + i] & (1 << 6)) || bg_mosaic_latch_) {
       ref_x_int_[i] = ref_x_[i];
@@ -536,11 +696,15 @@ void Engine2DRegs::pre_draw(u32 line, bool frame_reset) {
       obj_mosaic_latch_ = false;
     }
   }
-  if (obj_mosaic_latch_) obj_mosaic_line_ = frame_reset ? 0 : (line + 1);
+  if (obj_mosaic_latch_) {
+    obj_mosaic_line_ = frame_reset ? 0 : (line + 1);
+  }
 }
 
 void Engine2DRegs::post_draw(bool frame_reset) {
-  if (!enabled_) return;
+  if (!enabled_) {
+    return;
+  }
   // BG mosaic height latches into an internal counter; OBJ mosaic compares live.
   if (frame_reset) {
     bg_mosaic_ymax_ = bg_mosaic_h_;
@@ -555,7 +719,9 @@ void Engine2DRegs::post_draw(bool frame_reset) {
     bg_mosaic_latch_ = false;
   }
   for (int i = 0; i < 2; ++i) {
-    if (!(layer_enable_ & (4 << i))) continue; // reference points only advance for enabled layers
+    if (!(layer_enable_ & (4 << i))) {
+      continue; // reference points only advance for enabled layers
+    }
     if (frame_reset) {
       ref_x_[i] = ref_x_reload_[i];
       ref_y_[i] = ref_y_reload_[i];
@@ -612,8 +778,12 @@ LineRegs Engine2DRegs::begin_line() {
   // A drawn line with a window enabled leaves its x state (inside at x = 255,
   // i.e. x2 < x1 wrapping) for the next line to start from.
   if (enabled_ && !forced_blank_) {
-    if (dispcnt_ & (1 << 14)) win1_active_ = static_cast<u8>((win1_active_ & 1) | (win1_[0] > win1_[1] ? 2 : 0));
-    if (dispcnt_ & (1 << 13)) win0_active_ = static_cast<u8>((win0_active_ & 1) | (win0_[0] > win0_[1] ? 2 : 0));
+    if (dispcnt_ & (1 << 14)) {
+      win1_active_ = static_cast<u8>((win1_active_ & 1) | (win1_[0] > win1_[1] ? 2 : 0));
+    }
+    if (dispcnt_ & (1 << 13)) {
+      win0_active_ = static_cast<u8>((win0_active_ & 1) | (win0_[0] > win0_[1] ? 2 : 0));
+    }
   }
   return r;
 }
@@ -634,8 +804,11 @@ template <class S> void Engine2DRegs::sync_fields(S& s) {
            obj_mosaic_h_, bldcnt_, bldalpha_, eva_, evb_, evy_, dispcnt_hist_, layer_enable_, obj_enable_,
            forced_blank_, win0_active_, win1_active_, bg_mosaic_y_, bg_mosaic_ymax_, obj_mosaic_y_, bg_mosaic_latch_,
            obj_mosaic_latch_, bg_mosaic_line_, obj_mosaic_line_);
-  if constexpr (S::reading) screen_ &= 1; // 0 = top, 1 = bottom: indexes the frame pages
+  if constexpr (S::reading) {
+    screen_ &= 1; // 0 = top, 1 = bottom: indexes the frame pages
+  }
 }
+
 template void Engine2DRegs::sync_fields<state::Writer>(state::Writer&);
 template void Engine2DRegs::sync_fields<state::Reader>(state::Reader&);
 

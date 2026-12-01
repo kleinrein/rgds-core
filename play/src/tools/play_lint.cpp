@@ -41,38 +41,61 @@ namespace {
 class FakeCore final : public Core {
 public:
     explicit FakeCore(std::string system) : system_(std::move(system)), pixels_(160 * 144, 0xFFA8A8A8u) {}
+
     uint8_t fill = 0;
     std::map<uint64_t, uint8_t> set; // (bank+1) << 32 | address
+
     const char* system() const override { return system_.c_str(); }
+
     std::string game_code() const override { return "LINT"; }
+
     std::string header_title() const override { return "LINT"; }
+
     double frame_rate() const override { return 60; }
+
     void run_frame(uint32_t) override {}
+
     Picture picture() const override { return {pixels_.data(), 160, 144, 160}; }
+
     bool save_state(std::vector<uint8_t>&) override { return false; }
+
     bool load_state(const std::vector<uint8_t>&) override { return false; }
+
     uint32_t peek(uint32_t address, int size) override { return peek_bank(address, -1, size); }
+
     uint32_t peek_bank(uint32_t address, int bank, int size) override {
         uint32_t v = 0;
-        for (int i = 0; i < size; ++i) v |= uint32_t(byte(address + uint32_t(i), bank)) << (8 * i);
+        for (int i = 0; i < size; ++i) {
+            v |= uint32_t(byte(address + uint32_t(i), bank)) << (8 * i);
+        }
         return v;
     }
+
     void poke8(uint32_t address, int bank, uint8_t value) override {
         set[(uint64_t(bank + 1) << 32) | address] = value;
     }
+
     size_t audio(int16_t*, size_t) override { return 0; }
+
     unsigned audio_rate() const override { return 32768; }
+
     std::vector<uint8_t> battery() const override { return {}; }
+
     uint64_t battery_revision() const override { return 0; }
+
     void set_layers(unsigned) override {}
+
     std::unique_ptr<Core> shadow() const override { return nullptr; }
 
 private:
     uint8_t byte(uint32_t address, int bank) const {
         auto it = set.find((uint64_t(bank + 1) << 32) | address);
-        if (it == set.end() && bank >= 0) it = set.find(address); // set without a bank: every bank
+        if (it == set.end() && bank >= 0) {
+            it = set.find(address); // set without a bank: every bank
+        }
         return it != set.end() ? it->second : fill;
     }
+
     std::string system_;
     std::vector<uint32_t> pixels_;
 };
@@ -81,12 +104,15 @@ private:
 void force(FakeCore& core, const Condition& c) {
     for (const auto& t : c.terms) {
         uint32_t v = t.values.empty() ? 0 : t.values[0];
-        if (t.op == Condition::Term::Ne) v = v + 1;
+        if (t.op == Condition::Term::Ne) {
+            v = v + 1;
+        }
         const uint32_t old = peek_address(core, t.ref.address, t.ref.size);
         v = (old & ~t.ref.mask) | (v & t.ref.mask);
         const int bank = t.ref.address & banked_flag ? int((t.ref.address >> 16) & 0xFF) : -1;
-        for (int i = 0; i < t.ref.size; ++i)
+        for (int i = 0; i < t.ref.size; ++i) {
             core.poke8((t.ref.address & 0xFFFF) + uint32_t(i), bank, uint8_t(v >> (8 * i)));
+        }
     }
 }
 
@@ -110,6 +136,7 @@ std::vector<LookCase> looks() {
 
 struct Problems {
     std::vector<std::string> lines;
+
     void add(const std::string& where, const std::string& rule, const std::string& what) {
         lines.push_back(where + ": " + rule + ": " + what);
     }
@@ -127,29 +154,37 @@ void check(const std::string& where, const Look& look, const std::vector<TextMar
     for (size_t i = 0; i < marks.size(); ++i) {
         const TextMark& m = marks[i];
         const std::string quoted = "'" + m.text + "'";
-        if (m.asked != m.size)
+        if (m.asked != m.size) {
             p.add(where, "size",
                   quoted + " asked for " + std::to_string(m.asked) + " px (drawn at " + std::to_string(m.size) + ")");
-        if (m.x < 8 || m.y < 4 || m.x + m.w > W - 8 || m.y + m.h > H - 4)
+        }
+        if (m.x < 8 || m.y < 4 || m.x + m.w > W - 8 || m.y + m.h > H - 4) {
             p.add(where, "edge",
                   quoted + " at " + std::to_string(m.x) + "," + std::to_string(m.y) + " (" + std::to_string(m.w) +
                       " wide)");
+        }
         const double c = contrast(m.ink, m.ground);
         if (c < (m.size >= 24 ? need_large : need_small)) {
             char ratio[16];
             std::snprintf(ratio, sizeof ratio, "%.2f", c);
             p.add(where, "contrast", quoted + " " + ratio + ":1");
         }
-        if (!corner.empty() && m.x + m.w > corner.x && m.y + m.h > corner.y)
+        if (!corner.empty() && m.x + m.w > corner.x && m.y + m.h > corner.y) {
             p.add(where, "corner", quoted + " in the dock's corner");
-        for (size_t j = i + 1; j < marks.size(); ++j)
-            if (intersects(m, marks[j])) p.add(where, "overlap", quoted + " and '" + marks[j].text + "'");
+        }
+        for (size_t j = i + 1; j < marks.size(); ++j) {
+            if (intersects(m, marks[j])) {
+                p.add(where, "overlap", quoted + " and '" + marks[j].text + "'");
+            }
+        }
     }
-    for (const auto& t : targets)
-        if (t.w < kit::touch || t.h < kit::touch)
+    for (const auto& t : targets) {
+        if (t.w < kit::touch || t.h < kit::touch) {
             p.add(where, "target",
                   std::to_string(t.w) + "x" + std::to_string(t.h) + " at " + std::to_string(t.x) + "," +
                       std::to_string(t.y));
+        }
+    }
 }
 
 } // namespace
@@ -159,12 +194,18 @@ int main(int argc, char** argv) {
     std::string fonts, shots, only;
     for (int i = 1; i < argc; ++i) {
         std::string a = argv[i];
-        auto next = [&]() -> std::string { return i + 1 < argc ? argv[++i] : ""; };
-        if (a == "--profiles") profile_dirs.push_back(next());
-        else if (a == "--fonts") fonts = next();
-        else if (a == "--shots") shots = next();
-        else if (a == "--only") only = next();
-        else {
+        auto next = [&]() -> std::string {
+            return i + 1 < argc ? argv[++i] : "";
+        };
+        if (a == "--profiles") {
+            profile_dirs.push_back(next());
+        } else if (a == "--fonts") {
+            fonts = next();
+        } else if (a == "--shots") {
+            shots = next();
+        } else if (a == "--only") {
+            only = next();
+        } else {
             std::fprintf(stderr, "usage: play-lint --profiles DIR... --fonts DIR [--shots DIR] [--only CODE]\n");
             return 2;
         }
@@ -188,7 +229,9 @@ int main(int argc, char** argv) {
     const Box button = corner_dock.box(Dock::Item::Button, 640, 480);
     const Box corner{button.x - kit::gap / 2, button.y - kit::gap / 2, 0, 0};
     auto shoot = [&](const std::string& name) {
-        if (!shots.empty()) write_bmp(shots + "/" + name + ".bmp", out);
+        if (!shots.empty()) {
+            write_bmp(shots + "/" + name + ".bmp", out);
+        }
     };
     auto run = [&](const std::string& where, const LookCase& lc, bool reserve, auto&& draw) {
         Look look = lc.look;
@@ -203,8 +246,11 @@ int main(int argc, char** argv) {
         ++screens;
         check(where + " [" + lc.name + "]", look, marks, targets, reserve ? corner : Box{}, out.w(), out.h(), problems);
         std::string file = where;
-        for (char& ch : file)
-            if (ch == '/' || ch == ' ' || ch == '[' || ch == ']') ch = '_';
+        for (char& ch : file) {
+            if (ch == '/' || ch == ' ' || ch == '[' || ch == ']') {
+                ch = '_';
+            }
+        }
         shoot(file + "_" + lc.name);
     };
 
@@ -265,10 +311,16 @@ int main(int argc, char** argv) {
         ProfileLibrary lib;
         std::vector<std::string> errors;
         lib.load_directory(dir, errors);
-        for (const auto& e : errors) problems.add(e, "profile", "does not parse");
+        for (const auto& e : errors) {
+            problems.add(e, "profile", "does not parse");
+        }
         for (const auto& [key, profile] : lib.all()) {
-            if (!only.empty() && profile.codes.front() != only) continue;
-            if (!seen.insert(profile.file).second) continue;
+            if (!only.empty() && profile.codes.front() != only) {
+                continue;
+            }
+            if (!seen.insert(profile.file).second) {
+                continue;
+            }
             const std::string name = profile.system + "/" + profile.codes.front();
             for (const auto& lc : looks()) {
                 // Before there is anything to show: the title card with the profile's note.
@@ -277,7 +329,7 @@ int main(int argc, char** argv) {
                     Companion c(core, nullptr, profile.title, system_display_name(profile.system));
                     run(name + " title", lc, true, [&](const Look& l, const Font& f) { c.render(out, l, f, words); });
                 }
-                for (const auto& spec : profile.views)
+                for (const auto& spec : profile.views) {
                     for (uint8_t fill : {uint8_t(0), uint8_t(0x99)}) {
                         FakeCore core(profile.system);
                         core.fill = fill;
@@ -288,37 +340,51 @@ int main(int argc, char** argv) {
                             problems.add(name, "view", error);
                             continue;
                         }
-                        for (uint64_t f = 0; f <= 60; f += 15) view->update(core, f);
-                        if (!view->shown()) continue;
+                        for (uint64_t f = 0; f <= 60; f += 15) {
+                            view->update(core, f);
+                        }
+                        if (!view->shown()) {
+                            continue;
+                        }
                         const std::string where =
                             name + " view" + (spec.name.empty() ? "" : "." + spec.name) + (fill ? " full" : " empty");
                         run(where, lc, true, [&](const Look& l, const Font& f) { view->draw(out, l, f, 0); });
                         // Each page of a board, through its tabs.
                         for (int page = 1; page < 4; ++page) {
-                            if (targets.size() < size_t(page + 1)) break;
+                            if (targets.size() < size_t(page + 1)) {
+                                break;
+                            }
                             const Box tab = targets[size_t(page)];
-                            if (!view->touch({Touch::Down, tab.x + tab.w / 2, tab.y + tab.h / 2})) break;
+                            if (!view->touch({Touch::Down, tab.x + tab.w / 2, tab.y + tab.h / 2})) {
+                                break;
+                            }
                             run(where + " page" + std::to_string(page + 1), lc, true,
                                 [&](const Look& l, const Font& f) { view->draw(out, l, f, 0); });
                         }
                     }
-                if (profile.has_party)
+                }
+                if (profile.has_party) {
                     for (uint8_t fill : {uint8_t(0x01), uint8_t(0x99)}) {
                         FakeCore core(profile.system);
                         core.fill = fill;
                         force(core, profile.party.on);
                         Party party(profile.party);
                         party.read(core);
-                        if (party.empty()) continue;
+                        if (party.empty()) {
+                            continue;
+                        }
                         run(name + " party" + (fill == 1 ? " small" : " full"), lc, true,
                             [&](const Look& l, const Font& f) { party.draw(out, l, f, 0); });
                     }
+                }
             }
         }
     }
     set_text_log(nullptr);
     set_target_log(nullptr);
-    for (const auto& line : problems.lines) std::printf("%s\n", line.c_str());
+    for (const auto& line : problems.lines) {
+        std::printf("%s\n", line.c_str());
+    }
     std::printf("play-lint: %d screens, %zu problems\n", screens, problems.lines.size());
     return problems.lines.empty() ? 0 : 1;
 }

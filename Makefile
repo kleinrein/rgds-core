@@ -6,11 +6,13 @@ THEME ?= themes/default/light.ini
 # gcc-pgo: GCC 13.3 + upstream PGO in the Lima ARM64 VM (~8% less emulation time); zig: host cross build
 ENGINE_COMPILER ?= gcc-pgo
 
-.PHONY: ssh preview settings game-menu dev build-host build-device build-rgds-experimental build-rgds-vulkan build-samba package image push quick-push release test shot format format-check
+.PHONY: ssh preview settings game-menu dev build-host build-device build-rgds-experimental build-rgds-vulkan build-samba package image push quick-push release test shot format format-check lint lint-baseline
 build-host:
 	$(PYTHON) tools/build.py host
+	$(PYTHON) tools/build_runtime.py host
 build-device:
 	$(PYTHON) tools/build.py device
+	$(PYTHON) tools/build_runtime.py device
 build-rgds-experimental:
 	$(PYTHON) tools/build_rgds_experimental.py --fetch --compiler $(ENGINE_COMPILER)
 build-rgds-vulkan: build-rgds-experimental
@@ -48,6 +50,11 @@ format:
 	$(PYTHON) tools/format.py
 format-check:
 	$(PYTHON) tools/format.py --check
+# clang-tidy (.clang-tidy) on our C/C++; fails only on warnings missing from tools/lint_baseline.tsv.
+lint:
+	$(PYTHON) tools/lint.py
+lint-baseline:
+	$(PYTHON) tools/lint.py --update-baseline
 # Parallel, one process per test class (tools/test.py); TEST_ARGS="-j 4 music" narrows it.
 test: build-host
 	$(PYTHON) tools/test.py $(TEST_ARGS)

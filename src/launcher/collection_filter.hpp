@@ -22,6 +22,7 @@ public:
 private:
     std::future<Result> worker;
     std::shared_ptr<std::atomic<bool>> cancelled;
+
     struct Request {
         fs::path data;
         std::vector<Game> games;
@@ -31,28 +32,39 @@ private:
         int filter;
         Facets facets;
     };
+
     std::optional<Request> queued;
     unsigned generation = 0;
 
 public:
     ~CollectionFilter() { cancel(); }
+
     void cancel() {
         ++generation;
-        if (cancelled) *cancelled = true;
+        if (cancelled) {
+            *cancelled = true;
+        }
         queued.reset();
     }
+
     void request(const fs::path& data, const std::vector<Game>& games, int view, const std::string& query = "",
                  int filter = 0, const Facets& facets = {}) {
         cancel();
         queued = Request{data, games, view, generation, query, filter, facets};
     }
+
     bool pending() const { return bool(queued) || worker.valid(); }
+
     std::optional<Result> poll() {
         std::optional<Result> result;
         if (worker.valid()) {
-            if (worker.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return {};
+            if (worker.wait_for(std::chrono::seconds(0)) != std::future_status::ready) {
+                return {};
+            }
             auto value = worker.get();
-            if (value.generation == generation) result = std::move(value);
+            if (value.generation == generation) {
+                result = std::move(value);
+            }
         }
         if (queued) {
             auto request = std::move(*queued);
@@ -65,47 +77,68 @@ public:
                 auto fold = [](std::string value) {
                     for (size_t i = 0; i < value.size(); i++) {
                         auto c = static_cast<unsigned char>(value[i]);
-                        if (c < 128) value[i] = char(std::tolower(c));
-                        else if (c == 0xc3 && i + 1 < value.size()) {
+                        if (c < 128) {
+                            value[i] = char(std::tolower(c));
+                        } else if (c == 0xc3 && i + 1 < value.size()) {
                             auto d = static_cast<unsigned char>(value[i + 1]);
-                            if (d >= 0x80 && d <= 0x9e && d != 0x97) value[++i] = char(d + 32);
+                            if (d >= 0x80 && d <= 0x9e && d != 0x97) {
+                                value[++i] = char(d + 32);
+                            }
                         }
                     }
                     return value;
                 };
                 auto query = fold(request.query);
                 for (auto& game : request.games) {
-                    if (*stop) return result;
+                    if (*stop) {
+                        return result;
+                    }
                     if (!query.empty()) {
                         auto& entry = cache.metadata(game);
                         auto title = game.title + " " + entry.info["title"] + " " + entry.info["artwork_title"] + " " +
                                      entry.banner["title"] + " " + entry.info["info_title"] + " " +
                                      entry.info["developer"] + " " + entry.info["publisher"];
-                        if (fold(title).find(query) == std::string::npos) continue;
+                        if (fold(title).find(query) == std::string::npos) {
+                            continue;
+                        }
                     }
-                    if (request.facets.any() && !facets_match(request.facets, facet_values(cache.metadata(game).info)))
+                    if (request.facets.any() &&
+                        !facets_match(request.facets, facet_values(cache.metadata(game).info))) {
                         continue;
+                    }
                     if (request.filter == 1 || request.filter == 2) {
                         auto stats = cache.stats(game);
                         bool played = stats.sessions || stats.seconds || !stats.last_played.empty();
-                        if (played != (request.filter == 2)) continue;
+                        if (played != (request.filter == 2)) {
+                            continue;
+                        }
                     }
                     if (request.filter == 3 &&
-                        fs::is_regular_file(request.data / "library" / game_key(game.path) / "box.bmp"))
+                        fs::is_regular_file(request.data / "library" / game_key(game.path) / "box.bmp")) {
                         continue;
-                    if (request.view == 0) result.games.push_back(std::move(game));
-                    else if (request.view == 1) {
-                        if (cache.options(game).favourite) result.games.push_back(std::move(game));
+                    }
+                    if (request.view == 0) {
+                        result.games.push_back(std::move(game));
+                    } else if (request.view == 1) {
+                        if (cache.options(game).favourite) {
+                            result.games.push_back(std::move(game));
+                        }
                     } else {
                         auto date = cache.stats(game).last_played;
-                        if (!date.empty()) recent.emplace_back(std::move(game), std::move(date));
+                        if (!date.empty()) {
+                            recent.emplace_back(std::move(game), std::move(date));
+                        }
                     }
                 }
                 if (request.view == 2) {
                     std::stable_sort(recent.begin(), recent.end(),
                                      [](const auto& a, const auto& b) { return a.second > b.second; });
-                    if (recent.size() > kRecentsLimit) recent.erase(recent.begin() + kRecentsLimit, recent.end());
-                    for (auto& entry : recent) result.games.push_back(std::move(entry.first));
+                    if (recent.size() > kRecentsLimit) {
+                        recent.erase(recent.begin() + kRecentsLimit, recent.end());
+                    }
+                    for (auto& entry : recent) {
+                        result.games.push_back(std::move(entry.first));
+                    }
                 }
                 return result;
             });

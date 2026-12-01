@@ -1,0 +1,58 @@
+# UTF-8 source	translation. One entry per line.
+{day} {month} {year}	{day} {month}, {year}
+Flipbook	Sách lật
+That flipbook could not be read	Không đọc được sách lật đó
+This flipbook is full ({0} frames)	Sách lật đã đầy ({0} khung hình)
+Frame deleted. B brings it back	Đã xóa khung hình. B để khôi phục
+Nothing to undo	Không có gì để hoàn tác
+Export failed: is the card full?	Xuất thất bại: thẻ nhớ đã đầy?
+New flipbook: {0}	Sách lật mới: {0}
+Flipbook deleted	Đã xóa sách lật
+New frame	Khung hình mới
+Play	Phát
+Frames	Khung hình
+Choose	Chọn
+Flipbooks	Sách lật
+New	Mới
+Frame	Khung hình
+of {0}	/ {0}
+fps	khung/giây
+Playing	Đang phát
+No flipbooks yet	Chưa có sách lật nào
+Name this flipbook	Đặt tên cho sách lật này
+Frame {0} of {1}	Khung hình {0}/{1}
+{0} frame	{0} khung hình
+{0} frames	{0} khung hình
+Rename flipbook	Đổi tên sách lật
+Delete {0}?	Xóa {0}?
+Its frames go for good.	Các khung hình sẽ mất vĩnh viễn.
+Exported GIFs stay.	Các GIF đã xuất vẫn còn.
+New blank frame	Khung hình trống mới
+Duplicate frame	Nhân đôi khung hình
+Insert before	Chèn phía trước
+Clear frame	Xóa nội dung khung
+Delete frame	Xóa khung hình
+Ghosts: off	Bóng mờ: tắt
+Ghosts: before	Bóng mờ: trước
+Ghosts: both	Bóng mờ: cả hai
+A copies frame	A sao chép khung
+A adds blank	A thêm khung trống
+Export GIF	Xuất GIF
+Jan	Th1
+Feb	Th2
+Mar	Th3
+Apr	Th4
+May	Th5
+Jun	Th6
+Jul	Th7
+Aug	Th8
+Sep	Th9
+Oct	Th10
+Nov	Th11
+Dec	Th12
+Export stopped	Đã dừng xuất
+Loop {0}–{1}	Vòng lặp {0}–{1}
+Saved to the Album	Đã lưu vào Album
+Saving to the Album	Đang lưu vào Album
+The only frame stays: clear it instead	Khung hình duy nhất được giữ: hãy xóa nội dung thay vào đó
+{month} {day}, {year}	{month} {day}, {year}

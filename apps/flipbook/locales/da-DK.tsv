@@ -1,0 +1,58 @@
+# UTF-8 source	translation. One entry per line.
+{day} {month} {year}	{day}. {month} {year}
+Flipbook	Flipbog
+That flipbook could not be read	Den flipbog kunne ikke læses
+This flipbook is full ({0} frames)	Denne flipbog er fuld ({0} billeder)
+Frame deleted. B brings it back	Billedet er slettet. B henter det tilbage
+Nothing to undo	Intet at fortryde
+Export failed: is the card full?	Eksporten mislykkedes: er kortet fuldt?
+New flipbook: {0}	Ny flipbog: {0}
+Flipbook deleted	Flipbogen er slettet
+New frame	Nyt billede
+Play	Afspil
+Frames	Billeder
+Choose	Vælg
+Flipbooks	Flipbøger
+New	Ny
+Frame	Billede
+of {0}	af {0}
+fps	b/s
+Playing	Afspiller
+No flipbooks yet	Ingen flipbøger endnu
+Name this flipbook	Giv flipbogen et navn
+Frame {0} of {1}	Billede {0} af {1}
+{0} frame	{0} billede
+{0} frames	{0} billeder
+Rename flipbook	Omdøb flipbog
+Delete {0}?	Slet {0}?
+Its frames go for good.	Billederne forsvinder for altid.
+Exported GIFs stay.	Eksporterede GIF’er bliver.
+New blank frame	Nyt tomt billede
+Duplicate frame	Kopiér billede
+Insert before	Indsæt før
+Clear frame	Ryd billede
+Delete frame	Slet billede
+Ghosts: off	Spøgelser: fra
+Ghosts: before	Spøgelser: før
+Ghosts: both	Spøgelser: begge
+A copies frame	A kopierer billedet
+A adds blank	A tilføjer tomt
+Export GIF	Eksportér GIF
+Jan	jan.
+Feb	feb.
+Mar	mar.
+Apr	apr.
+May	maj
+Jun	jun.
+Jul	jul.
+Aug	aug.
+Sep	sep.
+Oct	okt.
+Nov	nov.
+Dec	dec.
+Export stopped	Eksport stoppet
+Loop {0}–{1}	Løkke {0}–{1}
+Saved to the Album	Gemt i albummet
+Saving to the Album	Gemmer i albummet
+The only frame stays: clear it instead	Det eneste billede bliver: ryd det i stedet
+{month} {day}, {year}	{month} {day}, {year}

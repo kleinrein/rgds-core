@@ -16,11 +16,12 @@ PAGE_LIBRARY, PAGE_LIBRARY_OPTIONS, PAGE_QUICK_MENU, PAGE_GAME_OPTIONS = 0, 6, 1
 PAGE_PLAY_GRAPHICS, PAGE_SHADER_PICKER = 39, 20
 PLAY_CORE = 5
 
-
 # Twelve more systems for the grid tests, to make 25 with Homebrew.
-MORE_SYSTEMS = (('coleco', 'A.col'), ('intellivision', 'B.int'), ('msx', 'C.mx1'), ('atari', 'D.a26'),
-                ('atari7800', 'E.a78'), ('atari5200', 'F.a52'), ('ngp', 'G.ngp'), ('vb', 'H.vb'), ('amiga', 'I.adf'),
-                ('pico8', 'J.p8'), ('gw', 'K.mgw'), ('zx', 'L.tzx'))
+MORE_SYSTEMS = (
+    ('coleco', 'A.col'), ('intellivision', 'B.int'), ('msx', 'C.mx1'), ('atari', 'D.a26'), ('atari7800', 'E.a78'),
+    ('atari5200', 'F.a52'), ('ngp', 'G.ngp'), ('vb', 'H.vb'), ('amiga', 'I.adf'), ('pico8', 'J.p8'), ('gw', 'K.mgw'),
+    ('zx', 'L.tzx')
+)
 
 
 @unittest.skipUnless(BINARY.exists(), 'Build host launcher first')
@@ -125,9 +126,11 @@ class SystemsUITests(unittest.TestCase):
     def systems_grid_run(self, script, grid=0, screenshot=None, more=()):
         # Twelve systems with games and Homebrew, so the grid has more than one row.
         dirs = []
-        for system, name in tuple(more) + (('gb', 'Tetris.gb'), ('gbc', 'Wario.gbc'), ('nes', 'Zelda.nes'), ('snes', 'Mario.sfc'),
-                             ('md', 'Sonic.md'), ('n64', 'Kart.z64'), ('sms', 'Alex.sms'), ('pce', 'Bonk.pce'),
-                             ('lynx', 'Klax.lnx'), ('wonderswan', 'Gunpey.ws')):
+        for system, name in tuple(more) + (
+            ('gb', 'Tetris.gb'), ('gbc', 'Wario.gbc'), ('nes', 'Zelda.nes'), ('snes', 'Mario.sfc'), ('md', 'Sonic.md'),
+            ('n64', 'Kart.z64'), ('sms', 'Alex.sms'), ('pce', 'Bonk.pce'), ('lynx', 'Klax.lnx'),
+            ('wonderswan', 'Gunpey.ws')
+        ):
             folder = self.root / 'Roms' / system
             folder.mkdir(parents=True, exist_ok=True)
             (folder / name).write_bytes(bytes(0x8000))

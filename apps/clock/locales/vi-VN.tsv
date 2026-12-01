@@ -1,0 +1,212 @@
+# UTF-8 source	translation. One entry per line.
+AM	SA
+PM	CH
+in less than a minute	trong chưa đầy một phút
+in {0} days	trong {0} ngày
+in {0} h {1} min	trong {0} giờ {1} phút
+in {0} min	trong {0} phút
+Same time as here	Cùng giờ với ở đây
+{0} h behind	chậm {0} giờ
+{0} h ahead	nhanh {0} giờ
+Once	Một lần
+Every day	Hằng ngày
+Weekdays	Ngày thường
+Weekends	Cuối tuần
+Tomorrow	Ngày mai
+Snoozed for 9 minutes	Báo lại sau 9 phút
+Eight cities is the most: remove one first	Tối đa tám thành phố: hãy bỏ một cái trước
+{0} pinned	Đã ghim {0}
+Turn the dial to set a time	Xoay vòng xoay để đặt thời gian
+Pause and reset to set a new time	Tạm dừng và đặt lại để đặt thời gian mới
+That is 99 laps: reset to start again	Đã 99 vòng: hãy đặt lại để bắt đầu lại
+Rings	Sẽ reo
+Twelve alarms is the most: delete one first	Tối đa mười hai báo thức: hãy xóa một cái trước
+Alarm set	Đã đặt báo thức
+rings	sẽ reo
+Alarm deleted	Đã xóa báo thức
+Clock	Đồng hồ
+{day} {month} {year}	{day} {month}, {year}
+Week {0}	Tuần {0}
+Pages	Trang
+Sun overhead	Mặt trời trên đỉnh
+N	B
+S	N
+E	Đ
+W	T
+World clock	Đồng hồ thế giới
+Pin a city from the list below	Ghim một thành phố từ danh sách bên dưới
+Daylight	Ban ngày
+Twilight	Chạng vạng
+Cities	Thành phố
+Region	Khu vực
+Pin	Ghim
+Timer	Hẹn giờ
+Ends at	Kết thúc lúc
+Time's up	Hết giờ
+Ready	Sẵn sàng
+Turn the dial below	Xoay vòng xoay bên dưới
+Turn	Xoay
+Min/Sec	Phút/giây
+Stopwatch	Bấm giờ
+Lap time	Thời gian vòng
+Laps land here	Các vòng sẽ hiện ở đây
+Fastest	Nhanh nhất
+Slowest	Chậm nhất
+Alarms	Báo thức
+New alarm	Báo thức mới
+Edit alarm	Sửa báo thức
+Next alarm	Báo thức tiếp theo
+No alarms yet	Chưa có báo thức nào
+All alarms are off	Tất cả báo thức đang tắt
+Snoozed	Đang báo lại
+Leave it on screen: the handheld cannot wake from sleep yet.	Hãy để trên màn hình: máy chưa thể tự thức dậy khi đang ngủ.
+Alarms ring only while Clock is open.	Báo thức chỉ reo khi Đồng hồ đang mở.
+Repeat	Lặp lại
+New	Mới
+On/off	Bật/tắt
+Alarm	Báo thức
+Snooze	Báo lại
++1 minute	+1 phút
+Your cities	Thành phố của bạn
+Pin a city	Ghim một thành phố
+No alarm set	Chưa đặt báo thức
+Set one on the Alarms page	Đặt một cái ở trang Báo thức
+Timer ends at	Hẹn giờ kết thúc lúc
+Timer paused	Hẹn giờ đã tạm dừng
+Stopwatch running	Đang bấm giờ
+No cities pinned yet	Chưa ghim thành phố nào
+Pick a region and tap + beside a city	Chọn khu vực rồi chạm + cạnh một thành phố
+Pick a region to pin more cities, up to eight	Chọn khu vực để ghim thêm thành phố, tối đa tám
+Eight cities pinned: tap a check to remove one	Đã ghim tám thành phố: chạm dấu tích để bỏ một cái
+seconds	giây
+minutes	phút
+Running	Đang chạy
+{0} lap	{0} vòng
+{0} laps	{0} vòng
+fastest {0}	nhanh nhất {0}
+average {0}	trung bình {0}
+Add an alarm, then turn the dial to its time	Thêm báo thức rồi xoay vòng xoay đến giờ báo
+hours	giờ
+Minute	Phút
+Hour	Giờ
+{0} min	{0} phút
+World	Thế giới
+Mon	T2
+Tue	T3
+Wed	T4
+Thu	T5
+Fri	T6
+Sat	T7
+Sun	CN
+Pinned	Đã ghim
+America	Châu Mỹ
+Oceania	Châu Đại Dương
+Same time	Cùng giờ
+Coordinated Universal Time	Giờ phối hợp quốc tế
+# Countries (zone.tab/iso3166.tab names), from the system locale data
+Antarctica	Nam Cực
+Antigua & Barbuda	Antigua và Barbuda
+Australia	Úc
+Austria	Áo
+Belgium	Bỉ
+Bosnia & Herzegovina	Bosnia và Herzegovina
+Bouvet Island	Đảo Bouvet
+Britain (UK)	Vương quốc Anh
+British Indian Ocean Territory	Quần đảo Chagos
+Cambodia	Campuchia
+Caribbean NL	Ca-ri-bê Hà Lan
+Cayman Islands	Quần đảo Cayman
+Central African Rep.	Cộng hòa Trung Phi
+China	Trung Quốc đại lục
+Christmas Island	Đảo Giáng Sinh
+Cocos (Keeling) Islands	Quần đảo Cocos (Keeling)
+Congo (Dem. Rep.)	Congo - Kinshasa
+Congo (Rep.)	Congo - Brazzaville
+Cook Islands	Quần đảo Cook
+Cyprus	Síp
+Czech Republic	Séc
+Denmark	Đan Mạch
+Dominican Republic	Cộng hòa Dominica
+East Timor	Timor-Leste
+Egypt	Ai Cập
+Equatorial Guinea	Guinea Xích Đạo
+Eswatini (Swaziland)	Eswatini
+Falkland Islands	Quần đảo Falkland
+Faroe Islands	Quần đảo Faroe
+Finland	Phần Lan
+France	Pháp
+French Guiana	Guiana thuộc Pháp
+French Polynesia	Polynesia thuộc Pháp
+French S. Terr.	Lãnh thổ phía Nam Thuộc Pháp
+Germany	Đức
+Greece	Hy Lạp
+Heard Island & McDonald Islands	Quần đảo Heard và McDonald
+Hong Kong	Hồng Kông
+India	Ấn Độ
+Isle of Man	Đảo Man
+Japan	Nhật Bản
+Korea (North)	Triều Tiên
+Korea (South)	Hàn Quốc
+Laos	Lào
+Lebanon	Li-băng
+Lithuania	Litva
+Macau	Macao
+Marshall Islands	Quần đảo Marshall
+Mongolia	Mông Cổ
+Morocco	Ma-rốc
+Myanmar (Burma)	Myanmar (Miến Điện)
+Netherlands	Hà Lan
+Norfolk Island	Đảo Norfolk
+North Macedonia	Bắc Macedonia
+Northern Mariana Islands	Quần đảo Bắc Mariana
+Norway	Na Uy
+Palestine	Lãnh thổ Palestine
+Pitcairn	Quần đảo Pitcairn
+Poland	Ba Lan
+Portugal	Bồ Đào Nha
+Russia	Nga
+Samoa (American)	Samoa thuộc Mỹ
+Samoa (western)	Samoa
+Sao Tome & Principe	São Tomé và Príncipe
+Saudi Arabia	Ả Rập Xê-út
+Solomon Islands	Quần đảo Solomon
+South Africa	Nam Phi
+South Georgia & the South Sandwich Islands	Nam Georgia & Quần đảo Nam Sandwich
+South Korea	Hàn Quốc
+South Sudan	Nam Sudan
+Spain	Tây Ban Nha
+St Barthelemy	St. Barthélemy
+St Helena	St. Helena
+St Kitts & Nevis	St. Kitts và Nevis
+St Lucia	St. Lucia
+St Maarten (Dutch)	Sint Maarten
+St Martin (French)	St. Martin
+St Pierre & Miquelon	Saint Pierre và Miquelon
+St Vincent	St. Vincent và Grenadines
+Svalbard & Jan Mayen	Svalbard và Jan Mayen
+Sweden	Thụy Điển
+Switzerland	Thụy Sĩ
+Taiwan	Đài Loan
+Thailand	Thái Lan
+Trinidad & Tobago	Trinidad và Tobago
+Turkey	Thổ Nhĩ Kỳ
+Turks & Caicos Is	Quần đảo Turks và Caicos
+US minor outlying islands	Các tiểu đảo xa của Hoa Kỳ
+Ukraine	Ukraina
+United Arab Emirates	Các Tiểu Vương quốc Ả Rập Thống nhất
+United Kingdom	Vương quốc Anh
+United States	Hoa Kỳ
+Vatican City	Thành Vatican
+Vietnam	Việt Nam
+Virgin Islands (UK)	Quần đảo Virgin thuộc Anh
+Virgin Islands (US)	Quần đảo Virgin thuộc Hoa Kỳ
+Wallis & Futuna	Wallis và Futuna
+Western Sahara	Tây Sahara
+Åland Islands	Quần đảo Åland
+AM/PM	SA/CH
+Laps	Vòng
+Missed alarm {0}	Báo thức bị lỡ {0}
+Nightstand	Đồng hồ đầu giường
+Tap to light up	Chạm để sáng lên
+Timer ended at {0}	Hẹn giờ đã kết thúc lúc {0}
+{month} {day}, {year}	{month} {day}, {year}

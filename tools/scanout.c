@@ -22,32 +22,43 @@
 #include <unistd.h>
 
 static int fd;
+
 static int io(unsigned long req, void* arg) {
     int r;
-    do r = ioctl(fd, req, arg);
-    while (r == -1 && (errno == EINTR || errno == EAGAIN));
+    do {
+        r = ioctl(fd, req, arg);
+    } while (r == -1 && (errno == EINTR || errno == EAGAIN));
     return r;
 }
+
 static uint64_t prop(uint32_t obj, uint32_t type, const char* want) {
     struct drm_mode_obj_get_properties gp = {.obj_id = obj, .obj_type = type};
-    if (io(DRM_IOCTL_MODE_OBJ_GETPROPERTIES, &gp)) return ~0ull;
+    if (io(DRM_IOCTL_MODE_OBJ_GETPROPERTIES, &gp)) {
+        return ~0ull;
+    }
     uint32_t* ids = calloc(gp.count_props, 4);
     uint64_t* vals = calloc(gp.count_props, 8);
     gp.props_ptr = (uintptr_t)ids;
     gp.prop_values_ptr = (uintptr_t)vals;
     uint64_t out = ~0ull;
-    if (!io(DRM_IOCTL_MODE_OBJ_GETPROPERTIES, &gp))
+    if (!io(DRM_IOCTL_MODE_OBJ_GETPROPERTIES, &gp)) {
         for (uint32_t i = 0; i < gp.count_props; i++) {
             struct drm_mode_get_property p = {.prop_id = ids[i]};
-            if (!io(DRM_IOCTL_MODE_GETPROPERTY, &p) && !strcmp(p.name, want)) out = vals[i];
+            if (!io(DRM_IOCTL_MODE_GETPROPERTY, &p) && !strcmp(p.name, want)) {
+                out = vals[i];
+            }
         }
+    }
     free(ids);
     free(vals);
     return out;
 }
+
 static void bmp(const char* path, const uint8_t* px, int w, int h, int pitch) {
     FILE* f = fopen(path, "wb");
-    if (!f) return;
+    if (!f) {
+        return;
+    }
     uint32_t size = 54 + (uint32_t)w * h * 4;
     uint8_t hdr[54] = {'B', 'M'};
     memcpy(hdr + 2, &size, 4);
@@ -62,13 +73,18 @@ static void bmp(const char* path, const uint8_t* px, int w, int h, int pitch) {
     memcpy(hdr + 26, &planes, 2);
     memcpy(hdr + 28, &bits, 2);
     fwrite(hdr, 1, 54, f);
-    for (int y = 0; y < h; y++) fwrite(px + (size_t)y * pitch, 1, (size_t)w * 4, f);
+    for (int y = 0; y < h; y++) {
+        fwrite(px + (size_t)y * pitch, 1, (size_t)w * 4, f);
+    }
     fclose(f);
 }
+
 int main(int argc, char** argv) {
     const char* out = argc > 1 ? argv[1] : "/tmp/scanout";
     fd = open("/dev/dri/card0", O_RDWR | O_CLOEXEC);
-    if (fd < 0) fd = open("/dev/dri/card1", O_RDWR | O_CLOEXEC);
+    if (fd < 0) {
+        fd = open("/dev/dri/card1", O_RDWR | O_CLOEXEC);
+    }
     if (fd < 0) {
         perror("open");
         return 1;
@@ -82,7 +98,9 @@ int main(int argc, char** argv) {
     io(DRM_IOCTL_MODE_GETPLANERESOURCES, &res);
     for (uint32_t i = 0; i < res.count_planes; i++) {
         struct drm_mode_get_plane p = {.plane_id = planes[i]};
-        if (io(DRM_IOCTL_MODE_GETPLANE, &p) || !p.fb_id) continue;
+        if (io(DRM_IOCTL_MODE_GETPLANE, &p) || !p.fb_id) {
+            continue;
+        }
         struct drm_mode_fb_cmd2 fb = {.fb_id = p.fb_id};
         int got = io(DRM_IOCTL_MODE_GETFB2, &fb);
         uint64_t cx = prop(p.plane_id, DRM_MODE_OBJECT_PLANE, "CRTC_X"),
@@ -95,7 +113,9 @@ int main(int argc, char** argv) {
         printf("plane %u crtc %u fb %u %ux%u %s mod %llx pitch %u at %lld,%lld %lldx%lld zpos %lld%s\n", p.plane_id,
                p.crtc_id, p.fb_id, fb.width, fb.height, four, (unsigned long long)fb.modifier[0], fb.pitches[0],
                (long long)cx, (long long)cy, (long long)cw, (long long)ch, (long long)z, got ? " (no handle)" : "");
-        if (got || !fb.handles[0]) continue;
+        if (got || !fb.handles[0]) {
+            continue;
+        }
         if (fb.modifier[0] != 0 && fb.modifier[0] != DRM_FORMAT_MOD_INVALID && !(fb.flags & 0)) {
             if (fb.flags & DRM_MODE_FB_MODIFIERS) {
                 printf("  compressed/tiled, not dumped\n");
@@ -121,12 +141,13 @@ int main(int argc, char** argv) {
         }
         uint8_t* copy = malloc(size);
         memcpy(copy, map, size);
-        if (fb.pixel_format == DRM_FORMAT_XBGR8888 || fb.pixel_format == DRM_FORMAT_ABGR8888)
+        if (fb.pixel_format == DRM_FORMAT_XBGR8888 || fb.pixel_format == DRM_FORMAT_ABGR8888) {
             for (size_t k = fb.offsets[0]; k + 3 < size; k += 4) {
                 uint8_t t = copy[k];
                 copy[k] = copy[k + 2];
                 copy[k + 2] = t;
             }
+        }
         char path[256];
         snprintf(path, sizeof path, "%s-crtc%u-plane%u.bmp", out, p.crtc_id, p.plane_id);
         bmp(path, copy + fb.offsets[0], fb.width, fb.height, fb.pitches[0]);

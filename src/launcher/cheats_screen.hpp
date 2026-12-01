@@ -4,15 +4,21 @@
 
 int App::cheats_on() const {
     int n = 0;
-    for (auto& code : cheat_codes)
-        if (code.state == 1) ++n;
+    for (auto& code : cheat_codes) {
+        if (code.state == 1) {
+            ++n;
+        }
+    }
     return n;
 }
 
 int App::cheats_in(int group, bool only_on) const {
     int n = 0;
-    for (auto& code : cheat_codes)
-        if (code.group == group && (!only_on || code.state == 1)) ++n;
+    for (auto& code : cheat_codes) {
+        if (code.group == group && (!only_on || code.state == 1)) {
+            ++n;
+        }
+    }
     return n;
 }
 
@@ -22,9 +28,15 @@ bool App::cheat_togglable(int row) const {
 }
 
 std::string App::cheats_note() const {
-    if (kid_locked() && !active_profile().allow_cheats) return "Not on this profile";
-    if (!cheats_engine()) return "DSCore and Play only";
-    if (cheat_codes.empty()) return "None for this game";
+    if (kid_locked() && !active_profile().allow_cheats) {
+        return "Not on this profile";
+    }
+    if (!cheats_engine()) {
+        return "DSCore and Play only";
+    }
+    if (cheat_codes.empty()) {
+        return "None for this game";
+    }
     const int on = cheats_on();
     return on ? std::to_string(on) + (on == 1 ? " cheat on" : " cheats on") : "All off";
 }
@@ -49,15 +61,20 @@ std::string App::cheats_context() const {
 int App::cheat_match_count(const std::string& text) const {
     const auto query = lowered(trimmed_query(text));
     int n = 0;
-    for (auto& code : cheat_codes)
-        if (query.empty() || cheat_matches(code, query)) ++n;
+    for (auto& code : cheat_codes) {
+        if (query.empty() || cheat_matches(code, query)) {
+            ++n;
+        }
+    }
     return n;
 }
 
 void App::build_cheat_rows() {
     cheat_rows.clear();
     if (cheat_view == CheatView::Groups) {
-        for (int group : cheat_group_order) cheat_rows.push_back({true, group});
+        for (int group : cheat_group_order) {
+            cheat_rows.push_back({true, group});
+        }
     } else {
         const auto query = lowered(cheat_query);
         for (int i = 0; i < int(cheat_codes.size()); i++) {
@@ -65,17 +82,24 @@ void App::build_cheat_rows() {
             const bool keep = cheat_view == CheatView::Group ? code.group == cheat_group
                               : cheat_view == CheatView::On  ? code.state == 1
                                                              : query.empty() || cheat_matches(code, query);
-            if (keep) cheat_rows.push_back({false, i});
+            if (keep) {
+                cheat_rows.push_back({false, i});
+            }
         }
     }
-    if (settings.page == Page::Cheats)
+    if (settings.page == Page::Cheats) {
         settings.focus = std::clamp(settings.focus, 0, std::max(0, int(cheat_rows.size()) - 1));
+    }
 }
 
 void App::show_cheat_view(CheatView view, int group) {
-    if (cheat_view == CheatView::Groups && settings.page == Page::Cheats) cheat_groups_focus = settings.focus;
+    if (cheat_view == CheatView::Groups && settings.page == Page::Cheats) {
+        cheat_groups_focus = settings.focus;
+    }
     cheat_view = view;
-    if (view == CheatView::Group) cheat_group = group;
+    if (view == CheatView::Group) {
+        cheat_group = group;
+    }
     settings.focus = view == CheatView::Groups ? cheat_groups_focus : 0;
     build_cheat_rows();
     status.clear();
@@ -95,14 +119,18 @@ int App::cheat_tab() const {
 
 void App::cheat_tab_select(int index) {
     const auto tabs = cheat_tabs();
-    if (index < 0 || index >= int(tabs.size())) return;
+    if (index < 0 || index >= int(tabs.size())) {
+        return;
+    }
     cheat_query.clear();
     show_cheat_view(tabs[size_t(index)]);
 }
 
 void App::cheat_tab_step(int direction) {
     const int index = cheat_tab() + direction;
-    if (index >= 0 && index < int(cheat_tabs().size())) cheat_tab_select(index);
+    if (index >= 0 && index < int(cheat_tabs().size())) {
+        cheat_tab_select(index);
+    }
 }
 
 void App::load_cheats() {
@@ -134,13 +162,16 @@ void App::load_cheats() {
                 {value[key], value[key + "_description"], group >= 0 && group < groups ? group : -1, state});
         }
     }
-    for (auto& code : cheat_codes)
-        if (std::find(cheat_group_order.begin(), cheat_group_order.end(), code.group) == cheat_group_order.end())
+    for (auto& code : cheat_codes) {
+        if (std::find(cheat_group_order.begin(), cheat_group_order.end(), code.group) == cheat_group_order.end()) {
             cheat_group_order.push_back(code.group);
+        }
+    }
     // A toggle's answer reloads the list mid-page: keep the view, unless its group is gone.
     if (cheat_view == CheatView::Group &&
-        std::find(cheat_group_order.begin(), cheat_group_order.end(), cheat_group) == cheat_group_order.end())
+        std::find(cheat_group_order.begin(), cheat_group_order.end(), cheat_group) == cheat_group_order.end()) {
         cheat_view = cheat_overview() ? CheatView::Groups : CheatView::All;
+    }
     build_cheat_rows();
 }
 
@@ -167,7 +198,9 @@ void App::open_cheats() {
 }
 
 void App::cheat_move(int step) {
-    if (cheat_rows.empty()) return;
+    if (cheat_rows.empty()) {
+        return;
+    }
     settings.focus = std::clamp(settings.focus + step, 0, int(cheat_rows.size()) - 1);
 }
 
@@ -175,9 +208,13 @@ void App::cheat_side(int direction) {
     if (cheat_view == CheatView::Group) {
         const auto at = std::find(cheat_group_order.begin(), cheat_group_order.end(), cheat_group);
         const int index = int(at - cheat_group_order.begin()) + direction;
-        if (index < 0 || index >= int(cheat_group_order.size())) return;
+        if (index < 0 || index >= int(cheat_group_order.size())) {
+            return;
+        }
         show_cheat_view(CheatView::Group, cheat_group_order[size_t(index)]);
-    } else if (cheat_view != CheatView::Groups) cheat_move(direction * 8);
+    } else if (cheat_view != CheatView::Groups) {
+        cheat_move(direction * 8);
+    }
 }
 
 void App::cheat_back() {
@@ -195,24 +232,33 @@ void App::cheat_back() {
 }
 
 void App::cheat_action(int code) {
-    if (menu_status["state"] == "busy") return;
+    if (menu_status["state"] == "busy") {
+        return;
+    }
     if (code == 0 || code == 1) {
         cheat_side(code == 0 ? -1 : 1);
         return;
     }
     if (cheat_view == CheatView::Groups) {
-        if (settings.focus >= 0 && settings.focus < int(cheat_rows.size()))
+        if (settings.focus >= 0 && settings.focus < int(cheat_rows.size())) {
             show_cheat_view(CheatView::Group, cheat_rows[size_t(settings.focus)].index);
+        }
         return;
     }
-    if (!cheat_togglable(settings.focus)) return;
+    if (!cheat_togglable(settings.focus)) {
+        return;
+    }
     const int index = cheat_rows[size_t(settings.focus)].index;
     auto& cheat = cheat_codes[size_t(index)];
     const bool on = cheat.state != 1;
     if (o.preview) {
-        if (on && cheat.group >= 0 && cheat_groups[size_t(cheat.group)].exclusive)
-            for (auto& other : cheat_codes)
-                if (&other != &cheat && other.group == cheat.group) other.state = other.state < 0 ? -1 : 0;
+        if (on && cheat.group >= 0 && cheat_groups[size_t(cheat.group)].exclusive) {
+            for (auto& other : cheat_codes) {
+                if (&other != &cheat && other.group == cheat.group) {
+                    other.state = other.state < 0 ? -1 : 0;
+                }
+            }
+        }
         cheat.state = on ? 1 : 0;
         menu_status["message"] = on ? "Cheat enabled (preview)" : "Cheat disabled (preview)";
         sound_intent(on ? MenuCue::Enable : MenuCue::Disable);
@@ -238,7 +284,9 @@ void App::tab_strip(SDL_Renderer* r, int x, int rule, int w, const std::vector<s
             fill_round(r, left + 1, top + 1, w - 2, body - 2, radius - 1, theme.at("panel"));
         }
         s.RenderSetClipRect(r, nullptr);
-        if (open) rect(r, left, rule - 1, w, 2, "accent");
+        if (open) {
+            rect(r, left, rule - 1, w, 2, "accent");
+        }
         const std::string value = locale.text(names[size_t(i)]);
         const int width = std::min(w - 12, label_width(value, 16, false));
         raw_label(r, value, left + (w - width) / 2, centred_label_y(value, 16, (top + rule) / 2), 16,
@@ -248,7 +296,9 @@ void App::tab_strip(SDL_Renderer* r, int x, int rule, int w, const std::vector<s
 
 void App::cheat_header(SDL_Renderer* r, int y) {
     std::vector<std::string> names;
-    for (CheatView view : cheat_tabs()) names.push_back(cheat_tab_name(view));
+    for (CheatView view : cheat_tabs()) {
+        names.push_back(cheat_tab_name(view));
+    }
     const int left = cheat_tabs_left();
     const bool pressing = pointer_down && cheat_header_hit(contact_x, contact_y);
     const int pressed = pressing && contact_x < cheat_search_x ? (contact_x - left) / cheat_tab_w : -1;
@@ -259,8 +309,11 @@ void App::cheat_header(SDL_Renderer* r, int y) {
 }
 
 void App::cheat_header_tap(int x) {
-    if (x >= cheat_search_x) begin_edit(6);
-    else cheat_tab_select((x - cheat_tabs_left()) / cheat_tab_w);
+    if (x >= cheat_search_x) {
+        begin_edit(6);
+    } else {
+        cheat_tab_select((x - cheat_tabs_left()) / cheat_tab_w);
+    }
     dirty = true;
 }
 
@@ -287,8 +340,9 @@ void App::cheats_top(SDL_Renderer* r, int y) {
     const int total = int(cheat_codes.size()), on = cheats_on();
     const bool overview = cheat_view == CheatView::Groups;
     std::string context = cheats_context();
-    if (cheat_view == CheatView::Group && cheat_group >= 0 && cheat_groups[size_t(cheat_group)].exclusive)
+    if (cheat_view == CheatView::Group && cheat_group >= 0 && cheat_groups[size_t(cheat_group)].exclusive) {
         context += "  ·  " + locale.text("One at a time");
+    }
     raw_label(r, context, 46, y + 98, 18, "accent", 548);
     if (cheat_rows.empty()) {
         wrapped(r,
@@ -308,7 +362,9 @@ void App::cheats_top(SDL_Renderer* r, int y) {
             std::string names;
             int shown = 0;
             for (auto& code : cheat_codes) {
-                if (code.group != row.index) continue;
+                if (code.group != row.index) {
+                    continue;
+                }
                 if (shown++ >= 4) {
                     names += ", …";
                     break;
@@ -319,23 +375,28 @@ void App::cheats_top(SDL_Renderer* r, int y) {
         } else {
             const auto& code = cheat_codes[size_t(row.index)];
             raw_wrapped(r, code.name, 46, y + 124, 26, 548, 2);
-            if (!code.description.empty()) raw_wrapped(r, code.description, 46, y + 186, 18, 548, 2);
-            else
+            if (!code.description.empty()) {
+                raw_wrapped(r, code.description, 46, y + 186, 18, 548, 2);
+            } else {
                 label(r,
                       code.state < 0 ? "A note from the database; nothing to turn on."
                                      : "No description in the database.",
                       46, y + 186, 18, "muted", 548);
-            if (cheat_view != CheatView::Group)
+            }
+            if (cheat_view != CheatView::Group) {
                 raw_label(r, cheat_group_name(code.group), 46, y + 238, 16, "muted", 548);
+            }
         }
     }
     raw_label(r, locale.text("Cheats on") + ": " + std::to_string(on) + " / " + std::to_string(total), 46, y + 274, 16,
               "accent", 548);
+
     // The keys that move around, in one ruled bar; then the game and the engine's last answer.
     struct Key {
         const char* key;
         const char* text;
     };
+
     const bool filtering = cheat_view == CheatView::All && !cheat_query.empty();
     std::vector<Key> keys = overview ? std::vector<Key>{{"A", "Open"}, {"L R", "Tabs"}, {"X", "Search"}}
                             : cheat_view == CheatView::Group
@@ -343,12 +404,17 @@ void App::cheats_top(SDL_Renderer* r, int y) {
                             : filtering ? std::vector<Key>{{"X", "Edit search"}, {"L R", "Tabs"}, {"B", "Clear"}}
                                         : std::vector<Key>{{"A", "Toggle"}, {"L R", "Tabs"}, {"X", "Search"}};
     // A only when it does something here: an empty view or a note has nothing to open or toggle.
-    if (overview ? cheat_rows.empty() : !cheat_togglable(settings.focus))
+    if (overview ? cheat_rows.empty() : !cheat_togglable(settings.focus)) {
         keys.erase(std::remove_if(keys.begin(), keys.end(), [](const Key& key) { return std::string(key.key) == "A"; }),
                    keys.end());
+    }
     key_bar(r, 24, y + 326, 592, 44, keys);
-    if (!model.games.empty()) raw_label(r, game_title(0), 28, y + 388, 18, "muted", 584);
-    if (!menu_status["message"].empty()) wrapped(r, menu_status["message"], 32, y + 426, 16, 576, 2);
+    if (!model.games.empty()) {
+        raw_label(r, game_title(0), 28, y + 388, 18, "muted", 584);
+    }
+    if (!menu_status["message"].empty()) {
+        wrapped(r, menu_status["message"], 32, y + 426, 16, 576, 2);
+    }
 }
 
 void App::cheat_search_top(SDL_Renderer* r, int y) {
@@ -357,14 +423,19 @@ void App::cheat_search_top(SDL_Renderer* r, int y) {
     const auto query = lowered(trimmed_query(edit_buffer));
     std::vector<const CheatCode*> first;
     int n = 0;
-    for (auto& code : cheat_codes)
+    for (auto& code : cheat_codes) {
         if (query.empty() || cheat_matches(code, query)) {
-            if (first.size() < 4) first.push_back(&code);
+            if (first.size() < 4) {
+                first.push_back(&code);
+            }
             ++n;
         }
+    }
     label(r, locale.text(std::to_string(n) + (n == 1 ? " matching cheat" : " matching cheats")), 28, y + 185, 22,
           "accent", 580);
-    if (!n) wrapped(r, "Try a shorter word.", 28, y + 236, 22, 570, 2);
+    if (!n) {
+        wrapped(r, "Try a shorter word.", 28, y + 236, 22, 570, 2);
+    }
     for (size_t i = 0; i < first.size(); i++) {
         round_rect(r, 24, y + 228 + int(i) * 49, 592, 42, 9, "panel");
         raw_label(r, first[i]->name, 42, y + 237 + int(i) * 49, 20, "ink", 554);

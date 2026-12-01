@@ -1,0 +1,189 @@
+# UTF-8 source	translation. One entry per line.
+{0} of {1}	{0} dari {1}
+Every button works	Semua tombol berfungsi
+Only the handheld's own pad reports {0}	Hanya kontrol bawaan perangkat yang melaporkan {0}
+Every square responds	Semua kotak merespons
+Record something first	Rekam sesuatu dulu
+No sound output: {0}	Tidak ada keluaran suara: {0}
+SDL cannot record here: {0}	SDL tidak bisa merekam di sini: {0}
+no microphone	tidak ada mikrofon
+Recording	Merekam
+Could not save the report	Laporan tidak bisa disimpan
+Report saved	Laporan disimpan
+Starting over	Mulai dari awal
+All buttons work	Semua tombol berfungsi
+No stick on	Tidak ada stik di
+this computer	komputer ini
+go round	putar keliling
+keyboard	papan ketik
+Presses show here	Tekanan muncul di sini
+first	pertama
+Press every button on the list below	Tekan setiap tombol di daftar bawah
+Pages	Halaman
+Every button is listened to: tap a tab to leave	Semua tombol sedang didengarkan: ketuk tab untuk keluar
+Stick round	Putar stik
+L3 click	Klik L3
+handheld only	hanya di perangkat
+The system's keys (not waited for)	Tombol sistem (tidak ditunggu)
+seen	terdeteksi
+Home closes this app, power sleeps, volume changes the level.	Home menutup aplikasi, daya membuat tidur, volume mengubah level.
+{0} of {1} squares	{0} dari {1} kotak
+{0} covered	{0} tersentuh
+{0} reports/s	{0} laporan/dtk
+jitter {0} px	getaran {0} px
+hold still for jitter	tahan diam untuk getaran
+{0} / {1} fingers	{0} / {1} jari
+Draw on the lower screen	Gambar di layar bawah
+Square test	Uji kotak
+Paint every square	Warnai setiap kotak
+Slide a finger over the whole screen	Geser jari ke seluruh layar
+Draw here with one finger or more	Gambar di sini dengan satu jari atau lebih
+Squares	Kotak
+Side by side: the two bars should stay in line	Berdampingan: kedua batang harus tetap sejajar
+Over the hinge: no jump or pause in the gap	Melewati engsel: tanpa lompatan atau jeda di celah
+X: other sweep   A, B or a tap: stop	X: sapuan lain   A, B, atau ketuk: berhenti
+{0} on the lower screen	{0} di layar bawah
+Look for pixels that stay dark or lit, and for bands in the ramps.	Cari piksel yang tetap gelap atau menyala, dan pita pada gradasi.
+Screen	Layar
+Sync	Sinkron
+Sync test	Uji sinkron
+across the hinge	melintasi engsel
+Show on	Tampilkan di
+Sweep	Sapuan
+Your recording	Rekamanmu
+1 kHz tone	Nada 1 kHz
+Play a tone below	Putar nada di bawah
+Each side alone, then a sweep	Tiap sisi sendiri, lalu sapuan
+Microphone	Mikrofon
+silence	hening
+loudest {0} dB	paling keras {0} dB
+off	mati
+Speak or blow while it listens	Bicara atau tiup saat mendengarkan
+Recording...	Merekam…
+No recording yet	Belum ada rekaman
+Play	Putar
+Recording: speak now	Merekam: bicara sekarang
+Listening: speak, clap or blow	Mendengarkan: bicara, tepuk, atau tiup
+Playing: listen to each side	Memutar: dengarkan tiap sisi
+Nothing is opened until you play or listen	Tidak ada yang dibuka sampai kamu memutar atau mendengar
+Sound is free again	Suara sudah bebas lagi
+{0}% strength	Kekuatan {0}%
+Tap a pattern below to feel it	Ketuk pola di bawah untuk merasakannya
+Rumble {0}%	Getar {0}%
+Felt through the motor at this strength, apart from the Menu haptics setting	Terasa lewat motor dengan kekuatan ini, terpisah dari setelan haptik menu
+No motor on this computer: the pattern is drawn, not felt	Tidak ada motor di komputer ini: pola digambar, tidak terasa
+Held rumble, as games use it	Getar terus-menerus, seperti dipakai game
+Not on this computer	Tidak ada di komputer ini
+No power supplies under {0}	Tidak ada catu daya di {0}
+No battery among the power supplies	Tidak ada baterai di antara catu daya
+Not reported	Tidak dilaporkan
+Chart above	Grafik di atas
+Power supplies	Catu daya
+connected	terhubung
+not connected	tidak terhubung
+Lid	Tutup
+{0} problem	{0} masalah
+{0} problems	{0} masalah
+{0} of {1} work	{0} dari {1} berfungsi
+Change	Ubah
+Save report	Simpan laporan
+saved	disimpan
+Buttons	Tombol
+Screens	Layar
+Sound	Suara
+Rumble	Getar
+Report	Laporan
+Buttons & stick	Tombol & stik
+Sound & microphone	Suara & mikrofon
+Battery & lid	Baterai & tutup
+Black	Hitam
+Grey 50%	Abu-abu 50%
+Grey steps	Tangga abu-abu
+Smooth ramp	Gradasi halus
+Colour ramps	Gradasi warna
+Checker 1 pixel	Kotak-kotak 1 piksel
+Checker 16	Kotak-kotak 16
+Top	Atas
+Bottom	Bawah
+Record 3 s	Rekam 3 dtk
+Play back	Putar ulang
+Listen	Dengar
+then play back	lalu putar ulang
+louder	lebih keras
+live meter	meter langsung
+Not checked	Belum dicek
+Works	Berfungsi
+Problem	Masalah
+Up	Atas
+Down	Bawah
+Stick	Stik
+Position	Posisi
+Reach	Jangkauan
+Roundness error	Galat kebulatan
+Rests off centre	Diam di luar tengah
+Buttons from	Tombol dari
+Power button	Daya
+Volume +	Volume +
+Volume -	Volume -
+Current	Arus
+Power	Daya
+Temperature	Suhu
+Charge	Isi daya
+Handled by the system	Ditangani sistem
+Closing it puts the handheld to sleep	Menutupnya membuat perangkat tidur
+Not readable	Tidak terbaca
+Closed	Tertutup
+Open	Terbuka
+Unfavourite	Hapus favorit
+Mains	Listrik
+Wireless	Nirkabel
+Discharging	Mengosongkan
+Not charging	Tidak mengisi
+Full	Penuh
+Unknown	Tidak diketahui
+{0} of {1} ticked	{0} dari {1} dicentang
+stick reach {0}	jangkauan stik {0}
+{0} of {1} patterns shown	{0} dari {1} pola ditampilkan
+left	kiri
+right	kanan
+sweep	sapuan
+Nothing played yet	Belum ada yang diputar
+Played {0}	Diputar: {0}
+Not listened to yet	Belum didengarkan
+Loudest {0} dB	Paling keras {0} dB
+heard sound	suara terdengar
+nearly silent	hampir hening
+{0} played	{0} diputar
+No microphone	Tidak ada mikrofon
+Battery found, no charge reading	Baterai ditemukan, tanpa angka isi daya
+Closing it puts the handheld to sleep; the system handles it	Menutupnya membuat perangkat tidur; sistem yang mengurusnya
+Draw on either screen	Gambar di layar mana saja
+Every square on the top screen responds	Semua kotak di layar atas merespons
+Headphones plugged in: the sound goes to them	Headphone tercolok: suara keluar di sana
+Headphones: not plugged in	Headphone: tidak tercolok
+Headphones: the jack cannot be read	Headphone: colokan tidak bisa dibaca
+Hear nothing? Turn the volume up with Volume +.	Tidak terdengar? Naikkan volume dengan Volume +.
+Listening stopped after 30 s	Mendengarkan berhenti setelah 30 dtk
+Lower screen done	Layar bawah selesai
+No jack switch found	Sakelar colokan tidak ditemukan
+Not tested here	Tidak diuji di sini
+Not tried yet	Belum dicoba
+Now the lower screen	Sekarang layar bawah
+Now the top screen	Sekarang layar atas
+Open the Battery page	Buka halaman Baterai
+Paint every square here too	Warnai juga setiap kotak di sini
+Plug headphones in once	Colokkan headphone sekali
+Plugged in and out	Dicolok dan dicabut
+Press again	Tekan lagi
+R3 click	Klik R3
+Right stick round	Putar stik kanan
+Saved to {0}	Disimpan di {0}
+Seen plugged in, not out yet	Terlihat tercolok, belum dicabut
+This screen is a touchscreen as well	Layar ini juga layar sentuh
+Top screen done	Layar atas selesai
+Top screen: {0} covered	Layar atas: {0} tertutup
+both	keduanya
+clears every result	menghapus semua hasil
+right stick reach {0}	jangkauan stik kanan {0}
+top {0} of {1}	atas {0} dari {1}
+{0}% charged	{0}% terisi

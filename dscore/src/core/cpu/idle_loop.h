@@ -22,7 +22,12 @@ namespace ds::cpu {
 // RAM plus GXSTAT, requiring at least one GXSTAT load (swap-wait shape).
 // SpicntOnly: RAM and SPICNT (ARM7 SPI busy poll). All: RAM plus the
 // scheduled-event register set.
-enum class IdlePorts : u8 { RamOnly, GxstatOnly, SpicntOnly, All };
+enum class IdlePorts : u8 {
+  RamOnly,
+  GxstatOnly,
+  SpicntOnly,
+  All
+};
 
 bool in_idle_loop(CpuContext& cpu, IdlePorts ports = IdlePorts::All);
 
@@ -53,6 +58,7 @@ struct IdleLoopStats {
   u64 by_reason[13]; // indexed by IdleReject
   u64 check_differs; // DS_IDLE_CHECK=1: instructions the proof and the interpreter ran differently
 };
+
 const IdleLoopStats& idle_loop_stats();
 
 } // namespace ds::cpu

@@ -26,30 +26,44 @@ class HwcProbe {
 public:
   HwcProbe() {
     const char* e = std::getenv("DS_PROBE_HWC");
-    if (!e || !std::atoi(e)) return;
+    if (!e || !std::atoi(e)) {
+      return;
+    }
     gpu_ = std::make_unique<hwcpipe::gpu>(0);
     if (!*gpu_) {
       std::fprintf(stderr, "hwc: no Mali GPU at /dev/mali0\n");
       return;
     }
     hwcpipe::sampler_config cfg(*gpu_);
-    for (hwcpipe_counter c : db_.counters_for_gpu(*gpu_))
-      if (!cfg.add_counter(c)) counters_.push_back(c);
+    for (hwcpipe_counter c : db_.counters_for_gpu(*gpu_)) {
+      if (!cfg.add_counter(c)) {
+        counters_.push_back(c);
+      }
+    }
     sampler_ = std::make_unique<hwcpipe::sampler<>>(cfg);
     if (const std::error_code ec = sampler_->start_sampling()) {
       std::fprintf(stderr, "hwc: %s\n", ec.message().c_str());
       sampler_.reset();
     }
   }
+
   ~HwcProbe() {
-    if (sampler_) (void)sampler_->stop_sampling();
+    if (sampler_) {
+      (void)sampler_->stop_sampling();
+    }
   }
+
   // Around the timed loop: begin() resets the counts, end() reads them.
   void begin() {
-    if (sampler_) (void)sampler_->sample_now();
+    if (sampler_) {
+      (void)sampler_->sample_now();
+    }
   }
+
   void end(int frames) {
-    if (!sampler_) return;
+    if (!sampler_) {
+      return;
+    }
     if (const std::error_code ec = sampler_->sample_now()) {
       std::fprintf(stderr, "hwc: %s\n", ec.message().c_str());
       return;
@@ -58,10 +72,12 @@ public:
     for (hwcpipe_counter c : counters_) {
       hwcpipe::counter_sample s;
       hwcpipe::counter_metadata m{};
-      if (sampler_->get_counter_value(c, s) || db_.describe_counter(c, m)) continue;
-      if (s.type == hwcpipe::counter_sample::type::uint64)
+      if (sampler_->get_counter_value(c, s) || db_.describe_counter(c, m)) {
+        continue;
+      }
+      if (s.type == hwcpipe::counter_sample::type::uint64) {
         std::printf("  %-60s %16.1f %s\n", m.name, static_cast<double>(s.value.uint64) / frames, m.units);
-      else {
+      } else {
         // HWCPipe's derived counters: ratios (percent, per thread/pixel, averages) as they are, sums per frame.
         const std::string n = m.name, u = m.units;
         const bool ratio = u == "percent" || n.find(" per ") != std::string::npos || n.find("Average") == 0 ||
@@ -83,9 +99,13 @@ class HwcProbe {
 public:
   HwcProbe() {
     const char* e = std::getenv("DS_PROBE_HWC");
-    if (e && std::atoi(e)) std::fprintf(stderr, "hwc: not built (configure with DSPERATE_HWCPIPE_DIR)\n");
+    if (e && std::atoi(e)) {
+      std::fprintf(stderr, "hwc: not built (configure with DSPERATE_HWCPIPE_DIR)\n");
+    }
   }
+
   void begin() {}
+
   void end(int) {}
 };
 #endif

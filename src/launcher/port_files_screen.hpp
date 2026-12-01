@@ -7,9 +7,13 @@
 
 // A port whose port.json says it is not ready to run, until files arrive or the owner plays it anyway.
 bool App::port_needs_files(const Game& game) {
-    if (o.port_menu || game.system != "ports" || is_port_entry(game.path)) return false;
+    if (o.port_menu || game.system != "ports" || is_port_entry(game.path)) {
+        return false;
+    }
     const fs::path folder = folder_for_game(game);
-    if (fields(folder / "port.ini")["needs_files"] != "1") return false;
+    if (fields(folder / "port.ini")["needs_files"] != "1") {
+        return false;
+    }
     auto added = fields(folder / "port-files.ini");
     return std::atoi(added["files"].c_str()) <= 0 && added["skipped"] != "1";
 }
@@ -28,7 +32,9 @@ void App::port_files_open(const Game& game) {
 }
 
 void App::port_files_start() {
-    if (port_files_child > 0 || device_status["wifi_connected"] != "1") return;
+    if (port_files_child > 0 || device_status["wifi_connected"] != "1") {
+        return;
+    }
     const fs::path app = o.app.empty() ? fs::current_path() : o.app;
     std::error_code ec;
     fs::create_directories(o.data / "logs", ec);
@@ -58,19 +64,25 @@ void App::port_files_start() {
             ::close(none);
         }
         std::vector<char*> argv;
-        for (auto& arg : args) argv.push_back(arg.data());
+        for (auto& arg : args) {
+            argv.push_back(arg.data());
+        }
         argv.push_back(nullptr);
         execvp(argv[0], argv.data());
         _exit(127);
     }
-    if (child > 0) port_files_child = child;
+    if (child > 0) {
+        port_files_child = child;
+    }
 }
 
 void App::port_files_close() {
     if (port_files_child > 0) {
         if (waitpid(port_files_child, nullptr, WNOHANG) == 0) {
             kill(port_files_child, SIGTERM);
-            for (int i = 0; i < 100 && waitpid(port_files_child, nullptr, WNOHANG) == 0; i++) usleep(10000);
+            for (int i = 0; i < 100 && waitpid(port_files_child, nullptr, WNOHANG) == 0; i++) {
+                usleep(10000);
+            }
             if (waitpid(port_files_child, nullptr, WNOHANG) == 0) {
                 kill(port_files_child, SIGKILL);
                 waitpid(port_files_child, nullptr, 0);
@@ -84,12 +96,18 @@ void App::port_files_close() {
 
 void App::port_files_poll(Uint32 now) {
     if (settings.page != Page::PortFiles) {
-        if (port_files_child > 0) port_files_close();
+        if (port_files_child > 0) {
+            port_files_close();
+        }
         return;
     }
-    if (now - port_files_poll_at < 200) return;
+    if (now - port_files_poll_at < 200) {
+        return;
+    }
     port_files_poll_at = now;
-    if (port_files_child > 0 && waitpid(port_files_child, nullptr, WNOHANG) != 0) port_files_child = -1;
+    if (port_files_child > 0 && waitpid(port_files_child, nullptr, WNOHANG) != 0) {
+        port_files_child = -1;
+    }
     if (port_files_child <= 0) {
         port_files_start(); // Wi-Fi came on while the page was open
         if (port_files_child <= 0 && !port_files_status.empty()) {
@@ -99,13 +117,18 @@ void App::port_files_poll(Uint32 now) {
         }
     }
     auto status = fields(o.data / "session/port-files.ini");
-    if (status["token"] == port_files_token) return;
+    if (status["token"] == port_files_token) {
+        return;
+    }
     port_files_token = status["token"];
     port_files_status = std::move(status);
     port_files_qr.clear();
     std::ifstream rows(o.data / "session/port-files.qr");
-    for (std::string row; std::getline(rows, row);)
-        if (!row.empty()) port_files_qr.push_back(row);
+    for (std::string row; std::getline(rows, row);) {
+        if (!row.empty()) {
+            port_files_qr.push_back(row);
+        }
+    }
     dirty = true;
 }
 
@@ -122,12 +145,14 @@ void App::draw_qr(SDL_Renderer* r, const std::vector<std::string>& rows, int bx,
     s.RenderFillRect(r, &paper);
     const int scale = box / (size + 8), offset = (box - scale * size) / 2;
     s.SetRenderDrawColor(r, 0, 0, 0, 255);
-    for (int row = 0; row < size; row++)
-        for (int col = 0; col < size && col < int(rows[size_t(row)].size()); col++)
+    for (int row = 0; row < size; row++) {
+        for (int col = 0; col < size && col < int(rows[size_t(row)].size()); col++) {
             if (rows[size_t(row)][size_t(col)] == '1') {
                 SDL_Rect module{bx + offset + col * scale, by + offset + row * scale, scale, scale};
                 s.RenderFillRect(r, &module);
             }
+        }
+    }
 }
 
 // The top screen: the QR code for a phone, the address and code for a computer, and what is arriving.
@@ -143,8 +168,9 @@ void App::port_files_top(SDL_Renderer* r, int y) {
     if (device_status["wifi_connected"] != "1") {
         round_rect(r, bx, by, box, box, 16, "slot");
         ui_icon(r, SettingsIcon::Wifi, bx + box / 2, by + box / 2, 64, "muted");
-    } else if (size >= 21 && size <= 57) draw_qr(r, port_files_qr, bx, by, box);
-    else {
+    } else if (size >= 21 && size <= 57) {
+        draw_qr(r, port_files_qr, bx, by, box);
+    } else {
         round_rect(r, bx, by, box, box, 16, "slot");
         const std::string wait = locale.text("Starting…");
         const int ww = label_width(wait, 18, false);
@@ -161,9 +187,13 @@ void App::port_files_top(SDL_Renderer* r, int y) {
         label(r, "Scan with your phone", tx, y + 138, 16, "muted", tw);
         label(r, "Or open on a computer", tx, y + 172, 16, "muted", tw);
         const std::string named = at("named"), address = at("address");
-        auto bare = [](std::string link) { return link.rfind("http://", 0) == 0 ? link.substr(7) : link; };
+        auto bare = [](std::string link) {
+            return link.rfind("http://", 0) == 0 ? link.substr(7) : link;
+        };
         raw_label(r, bare(named.empty() ? address : named), tx, y + 194, 20, "ink", tw);
-        if (!named.empty() && !address.empty()) raw_label(r, bare(address), tx, y + 222, 16, "muted", tw);
+        if (!named.empty() && !address.empty()) {
+            raw_label(r, bare(address), tx, y + 222, 16, "muted", tw);
+        }
         label(r, "Code", tx, y + 254, 16, "muted", tw);
         raw_label(r, at("code"), tx, y + 274, 36, "accent", tw);
     }
@@ -177,7 +207,9 @@ void App::port_files_top(SDL_Renderer* r, int y) {
         raw_label(r, count, 600 - cw, bar - 26, 16, "muted", cw + 4);
         round_rect(r, 40, bar, 560, 14, 7, "slot");
         const int fill = total > 0 ? int(std::clamp(done * 560 / total, 0LL, 560LL)) : 0;
-        if (fill > 0) fill_round(r, 40, bar, std::max(fill, 14), 14, 7, theme.at("accent"));
+        if (fill > 0) {
+            fill_round(r, 40, bar, std::max(fill, 14), 14, 7, theme.at("accent"));
+        }
         raw_label(r, at("file"), 40, bar + 18, 14, "muted", 560);
     } else if (state == "received" || port_files_added() > 0) {
         ui_icon(r, SettingsIcon::Check, 52, y + 362, 22, "accent");
@@ -193,20 +225,24 @@ void App::port_files_top(SDL_Renderer* r, int y) {
 
 void App::port_files_row(SDL_Renderer* r, int y, int i) {
     const int added = port_files_added();
-    if (i == 0)
+    if (i == 0) {
         list_row(r, y, i, "Play",
                  added > 0 ? locale.text("Files added") + " · " + std::to_string(added)
                            : locale.text("Needs your files"));
-    else if (i == 1) list_row(r, y, i, "How to get the files", "");
-    else list_row(r, y, i, "Back", "");
+    } else if (i == 1) {
+        list_row(r, y, i, "How to get the files", "");
+    } else {
+        list_row(r, y, i, "Back", "");
+    }
 }
 
 void App::port_files_action(int code) {
     if (code == 3) {
         port_files_close();
         back_to(Page::Library);
-    } else if (code == 8 || code == 9) settings.focus = std::clamp(settings.focus + (code == 8 ? -1 : 1), 0, 2);
-    else if (code == 2 || code == 4) {
+    } else if (code == 8 || code == 9) {
+        settings.focus = std::clamp(settings.focus + (code == 8 ? -1 : 1), 0, 2);
+    } else if (code == 2 || code == 4) {
         if (settings.focus == 0) {
             // Played without files once: the port starts straight away from now on, as before.
             const fs::path record = folder_for_game(port_files_game) / "port-files.ini";
@@ -218,7 +254,9 @@ void App::port_files_action(int code) {
                 const fs::path pending = record.string() + ".pending";
                 {
                     std::ofstream out(pending);
-                    for (const auto& [key, value] : kept) out << key << '=' << value << '\n';
+                    for (const auto& [key, value] : kept) {
+                        out << key << '=' << value << '\n';
+                    }
                 }
                 fs::rename(pending, record, ec);
             }

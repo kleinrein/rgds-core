@@ -12,14 +12,19 @@ DerivePointerAlignment: false
 ReferenceAlignment: Pointer
 NamespaceIndentation: None
 FixNamespaceComments: false
-# The code leans on one-line guards and cases (`if (!fd) return 0;`); keep them.
-AllowShortIfStatementsOnASingleLine: AllIfsAndElse
-AllowShortLoopsOnASingleLine: true
-AllowShortCaseLabelsOnASingleLine: true
-AllowShortFunctionsOnASingleLine: All
-AllowShortLambdasOnASingleLine: All
+# Strict layout (2026-12-01): every if/else/for/while/do body gets braces and its
+# own lines, cases go on their own line, and top-level definitions are separated
+# by a blank line. One-line functions are kept only inside a class body, and
+# lambdas only as short call arguments.
+InsertBraces: true
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+AllowShortCaseLabelsOnASingleLine: false
+AllowShortFunctionsOnASingleLine: Inline
+AllowShortLambdasOnASingleLine: Inline
 AllowShortBlocksOnASingleLine: Empty
-AllowShortEnumsOnASingleLine: true
+AllowShortEnumsOnASingleLine: false
+SeparateDefinitionBlocks: Always
 BreakBeforeBraces: Attach
 # Some headers depend on include order (SDL, dlopen'd Wayland, ALSA); leave it.
 SortIncludes: Never
@@ -30,5 +35,9 @@ ReflowComments: IndentOnly
 BreakStringLiterals: false
 MaxEmptyLinesToKeep: 1
 KeepEmptyLines:
+  AtEndOfFile: false
   AtStartOfBlock: false
   AtStartOfFile: false
+InsertNewlineAtEOF: true
+LineEnding: LF
+RemoveSemicolon: true

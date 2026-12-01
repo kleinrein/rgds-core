@@ -14,6 +14,7 @@
 
 namespace ds::io {
 namespace fs = std::filesystem;
+
 namespace {
 
 void wr32(u8* p, u32 v) {
@@ -22,11 +23,17 @@ void wr32(u8* p, u32 v) {
   p[2] = static_cast<u8>(v >> 16);
   p[3] = static_cast<u8>(v >> 24);
 }
-u32 rd32(const u8* p) { return static_cast<u32>(p[0] | (p[1] << 8) | (p[2] << 16) | (static_cast<u32>(p[3]) << 24)); }
+
+u32 rd32(const u8* p) {
+  return static_cast<u32>(p[0] | (p[1] << 8) | (p[2] << 16) | (static_cast<u32>(p[3]) << 24));
+}
 
 std::string upper(std::string s) {
-  for (char& c : s)
-    if (c >= 'a' && c <= 'z') c = static_cast<char>(c - 'a' + 'A');
+  for (char& c : s) {
+    if (c >= 'a' && c <= 'z') {
+      c = static_cast<char>(c - 'a' + 'A');
+    }
+  }
   return s;
 }
 
@@ -39,7 +46,9 @@ struct HostStat {
 HostStat host_stat(const std::string& path) {
   struct stat st;
   HostStat h;
-  if (::stat(path.c_str(), &st) != 0) return h;
+  if (::stat(path.c_str(), &st) != 0) {
+    return h;
+  }
   h.ok = true;
   h.dir = S_ISDIR(st.st_mode);
   h.regular = S_ISREG(st.st_mode);
@@ -62,8 +71,12 @@ FatVolume::Stamp fat_stamp(s64 t) {
 #endif
   FatVolume::Stamp s;
   int year = lt.tm_year + 1900;
-  if (year < 1980) return {static_cast<u16>((1 << 5) | 1), 0};
-  if (year > 2107) year = 2107;
+  if (year < 1980) {
+    return {static_cast<u16>((1 << 5) | 1), 0};
+  }
+  if (year > 2107) {
+    year = 2107;
+  }
   s.date = static_cast<u16>(((year - 1980) << 9) | ((lt.tm_mon + 1) << 5) | lt.tm_mday);
   s.time = static_cast<u16>((lt.tm_hour << 11) | (lt.tm_min << 5) | (lt.tm_sec / 2));
   return s;
@@ -94,7 +107,9 @@ void log_access(bool write, u64 addr, u32 len) {
 
 } // namespace
 
-SdCard::~SdCard() { close(); }
+SdCard::~SdCard() {
+  close();
+}
 
 void SdCard::close() {
   host_in_.reset();
@@ -117,18 +132,26 @@ bool SdCard::open(const std::string& dir, Report* report, std::string* err) {
   Report& r = report ? *report : local;
   r = Report{};
   auto fail = [&](const std::string& m) {
-    if (err) *err = m;
+    if (err) {
+      *err = m;
+    }
     close();
     return false;
   };
   std::error_code ec;
   if (!fs::exists(dir, ec)) {
     fs::create_directories(dir, ec);
-    if (ec) return fail("cannot create " + dir + ": " + ec.message());
+    if (ec) {
+      return fail("cannot create " + dir + ": " + ec.message());
+    }
   }
-  if (!fs::is_directory(dir, ec)) return fail(dir + " is not a directory");
+  if (!fs::is_directory(dir, ec)) {
+    return fail(dir + " is not a directory");
+  }
   dir_ = fs::path(dir).lexically_normal().string();
-  while (dir_.size() > 1 && (dir_.back() == '/' || dir_.back() == '\\')) dir_.pop_back();
+  while (dir_.size() > 1 && (dir_.back() == '/' || dir_.back() == '\\')) {
+    dir_.pop_back();
+  }
 
   // Directory links are not followed (they can loop); file links are.
   struct Item {
@@ -137,13 +160,18 @@ bool SdCard::open(const std::string& dir, Report* report, std::string* err) {
     u64 size;
     s64 mtime, mtime_ns;
   };
+
   std::vector<Item> items;
   u64 content = 0;
   const fs::path root(dir_);
   fs::recursive_directory_iterator it(root, fs::directory_options::skip_permission_denied, ec), end;
-  if (ec) return fail("cannot read " + dir_ + ": " + ec.message());
+  if (ec) {
+    return fail("cannot read " + dir_ + ": " + ec.message());
+  }
   for (; it != end; it.increment(ec)) {
-    if (ec) return fail("reading " + dir_ + ": " + ec.message());
+    if (ec) {
+      return fail("reading " + dir_ + ": " + ec.message());
+    }
     const fs::path& p = it->path();
     const std::string rel = p.lexically_relative(root).generic_string();
     const HostStat h = host_stat(p.string());
@@ -166,8 +194,9 @@ bool SdCard::open(const std::string& dir, Report* report, std::string* err) {
   std::sort(items.begin(), items.end(), [](const Item& a, const Item& b) { return a.rel < b.rel; });
 
   length_ = card_size_for(content);
-  if (length_ > kMaxBytes)
+  if (length_ > kMaxBytes) {
     return fail(dir_ + " holds " + std::to_string(content >> 20) + " MB; a DSi SD card holds at most 32 GB");
+  }
   fat_bits_ = length_ >= (1ull << 30) ? 32 : 16;
   const u64 sectors = length_ / 512;
   const u64 part_sectors = sectors - kPartitionStart;
@@ -197,10 +226,13 @@ bool SdCard::open(const std::string& dir, Report* report, std::string* err) {
   spec.zeroed = true;
   const u64 base = kPartitionStart * 512;
   std::string why;
-  if (!FatVolume::format([this, base](u64 o, u32 n, const u8* in) { poke(base + o, n, in); }, spec, &why))
+  if (!FatVolume::format([this, base](u64 o, u32 n, const u8* in) { poke(base + o, n, in); }, spec, &why)) {
     return fail("formatting the card: " + why);
+  }
   FatVolume v;
-  if (!mount(v, &why)) return fail("mounting the new card: " + why);
+  if (!mount(v, &why)) {
+    return fail("mounting the new card: " + why);
+  }
   v.set_preserve_case(true);
   v.set_fresh(true);
 
@@ -209,15 +241,19 @@ bool SdCard::open(const std::string& dir, Report* report, std::string* err) {
     const size_t slash = items[i].rel.rfind('/');
     by_parent[slash == std::string::npos ? std::string() : items[i].rel.substr(0, slash)].push_back(i);
   }
+
   struct Pending {
     std::string rel;
     FatVolume::Entry entry;
   };
+
   std::vector<Pending> queue{{std::string(), v.root()}};
   for (size_t q = 0; q < queue.size(); ++q) {
     const Pending cur = queue[q];
     const auto children = by_parent.find(cur.rel);
-    if (children == by_parent.end()) continue;
+    if (children == by_parent.end()) {
+      continue;
+    }
     std::vector<FatVolume::NewEntry> news;
     std::vector<size_t> src;
     std::unordered_set<std::string> names;
@@ -241,8 +277,9 @@ bool SdCard::open(const std::string& dir, Report* report, std::string* err) {
       news.push_back(std::move(n));
       src.push_back(i);
     }
-    if (!v.populate(cur.entry, news, &why))
+    if (!v.populate(cur.entry, news, &why)) {
       return fail((cur.rel.empty() ? std::string("the folder's top level") : cur.rel) + ": " + why);
+    }
     for (size_t k = 0; k < news.size(); ++k) {
       const Item& h = items[src[k]];
       if (!news[k].ok) {
@@ -268,15 +305,18 @@ bool SdCard::mount(FatVolume& v, std::string* why) {
   u8 mbr[512];
   peek(0, 512, mbr);
   part_base_ = 0;
-  if (mbr[0x1FE] == 0x55 && mbr[0x1FF] == 0xAA && mbr[0x1BE + 4] != 0 && rd32(mbr + 0x1BE + 8) != 0)
+  if (mbr[0x1FE] == 0x55 && mbr[0x1FF] == 0xAA && mbr[0x1BE + 4] != 0 && rd32(mbr + 0x1BE + 8) != 0) {
     part_base_ = static_cast<u64>(rd32(mbr + 0x1BE + 8)) * 512;
+  }
   const u64 base = part_base_;
   return v.open([this, base](u64 o, u32 n, u8* out) { peek(base + o, n, out); },
                 [this, base](u64 o, u32 n, const u8* in) { poke(base + o, n, in); }, why);
 }
 
 void SdCard::map_file(const FatVolume& v, const std::string& host_rel, const FatVolume::Entry& e) {
-  if (!e.size || !e.cluster) return;
+  if (!e.size || !e.cluster) {
+    return;
+  }
   const u32 index = static_cast<u32>(files_.size());
   files_.push_back(dir_ + "/" + host_rel);
   const u32 cs = v.cluster_bytes();
@@ -284,14 +324,19 @@ void SdCard::map_file(const FatVolume& v, const std::string& host_rel, const Fat
   u64 file_off = 0;
   for (u64 o : v.extents(e)) {
     const u64 at = part_base_ + o;
-    if (extents_.size() > first && extents_.back().start + extents_.back().len == at) extents_.back().len += cs;
-    else extents_.push_back({at, cs, index, file_off});
+    if (extents_.size() > first && extents_.back().start + extents_.back().len == at) {
+      extents_.back().len += cs;
+    } else {
+      extents_.push_back({at, cs, index, file_off});
+    }
     file_off += cs;
   }
 }
 
 std::istream* SdCard::host_file(u32 index) {
-  if (host_in_ && open_index_ == index) return host_in_.get();
+  if (host_in_ && open_index_ == index) {
+    return host_in_.get();
+  }
   host_in_ = std::make_unique<std::ifstream>(files_[index], std::ios::binary);
   open_index_ = index;
   if (!*host_in_) {
@@ -305,7 +350,9 @@ std::istream* SdCard::host_file(u32 index) {
 const SdCard::Extent* SdCard::extent_at(u64 addr) const {
   auto it =
       std::upper_bound(extents_.begin(), extents_.end(), addr, [](u64 a, const Extent& e) { return a < e.start; });
-  if (it == extents_.begin()) return nullptr;
+  if (it == extents_.begin()) {
+    return nullptr;
+  }
   --it;
   return addr < it->start + it->len ? &*it : nullptr;
 }
@@ -313,9 +360,13 @@ const SdCard::Extent* SdCard::extent_at(u64 addr) const {
 void SdCard::read_backing(u64 addr, u8* out) {
   std::memset(out, 0, 512);
   const Extent* it = extent_at(addr);
-  if (!it) return;
+  if (!it) {
+    return;
+  }
   std::istream* f = host_file(it->file);
-  if (!f) return;
+  if (!f) {
+    return;
+  }
   f->clear();
   f->seekg(static_cast<std::streamoff>(it->file_off + (addr - it->start)));
   f->read(reinterpret_cast<char*>(out), 512); // short past the end of the file: the rest stays zero
@@ -323,8 +374,11 @@ void SdCard::read_backing(u64 addr, u8* out) {
 
 void SdCard::read_sector(u64 sector, u8* out) {
   const auto it = sectors_.find(sector);
-  if (it != sectors_.end()) std::memcpy(out, it->second.data(), 512);
-  else read_backing(sector * 512, out);
+  if (it != sectors_.end()) {
+    std::memcpy(out, it->second.data(), 512);
+  } else {
+    read_backing(sector * 512, out);
+  }
 }
 
 void SdCard::peek(u64 addr, u32 len, u8* out) {
@@ -342,7 +396,9 @@ void SdCard::poke(u64 addr, u32 len, const u8* in) {
     const u64 sec = s * 512;
     auto [it, fresh] = sectors_.try_emplace(s);
     // A write that covers only part of a sector keeps the rest of it.
-    if (fresh && (addr > sec || addr + len < sec + 512)) read_backing(sec, it->second.data());
+    if (fresh && (addr > sec || addr + len < sec + 512)) {
+      read_backing(sec, it->second.data());
+    }
     const u64 from = std::max(sec, addr), to = std::min(sec + 512, addr + len);
     std::memcpy(it->second.data() + (from - sec), in + (from - addr), static_cast<size_t>(to - from));
   }
@@ -361,9 +417,13 @@ void SdCard::read(u64 addr, u32 len, u8* out) {
 void SdCard::write(u64 addr, u32 len, const u8* in) {
   writes++;
   log_access(true, addr, len);
-  if (addr + len > length_) return;
+  if (addr + len > length_) {
+    return;
+  }
   poke(addr, len, in);
-  for (u64 s = addr / 512, end = (addr + len + 511) / 512; s < end; ++s) changed_.insert(s);
+  for (u64 s = addr / 512, end = (addr + len + 511) / 512; s < end; ++s) {
+    changed_.insert(s);
+  }
 }
 
 bool SdCard::host_unchanged(const Known& k) const {
@@ -373,7 +433,9 @@ bool SdCard::host_unchanged(const Known& k) const {
 
 SdCard::Report SdCard::sync() {
   Report r;
-  if (!valid() || changed_.empty()) return r;
+  if (!valid() || changed_.empty()) {
+    return r;
+  }
   FatVolume v;
   std::string why;
   if (!mount(v, &why)) {
@@ -386,14 +448,19 @@ SdCard::Report SdCard::sync() {
   std::unordered_set<u32> dirty; // clusters the guest wrote
   for (u64 s : changed_) {
     const u64 a = s * 512;
-    if (a >= data) dirty.insert(static_cast<u32>((a - data) / cs) + 2);
+    if (a >= data) {
+      dirty.insert(static_cast<u32>((a - data) / cs) + 2);
+    }
   }
-  auto cluster_of = [&](u64 volume_off) { return static_cast<u32>((part_base_ + volume_off - data) / cs) + 2; };
+  auto cluster_of = [&](u64 volume_off) {
+    return static_cast<u32>((part_base_ + volume_off - data) / cs) + 2;
+  };
 
   struct Node {
     std::string path, key;
     FatVolume::Entry e;
   }; // card's tree, parents before children
+
   std::vector<Node> nodes;
   {
     std::vector<Node> stack{{std::string(), std::string(), v.root()}};
@@ -402,13 +469,17 @@ SdCard::Report SdCard::sync() {
       const Node cur = stack.back();
       stack.pop_back();
       for (const FatVolume::Entry& e : v.list(cur.e)) {
-        if (e.name == "." || e.name == "..") continue;
+        if (e.name == "." || e.name == "..") {
+          continue;
+        }
         Node n;
         n.path = cur.path.empty() ? e.display_name() : cur.path + "/" + e.display_name();
         n.key = upper(n.path);
         n.e = e;
         nodes.push_back(n);
-        if (e.dir() && e.cluster && seen_dirs.insert(e.cluster).second) stack.push_back(n);
+        if (e.dir() && e.cluster && seen_dirs.insert(e.cluster).second) {
+          stack.push_back(n);
+        }
       }
     }
     std::sort(nodes.begin(), nodes.end(), [](const Node& a, const Node& b) { return a.path < b.path; });
@@ -416,14 +487,17 @@ SdCard::Report SdCard::sync() {
 
   // Copies a file's sectors out of whatever backs them; the card then keeps it in memory.
   auto keep_in_memory = [&](const FatVolume::Entry& e) {
-    for (u64 o : v.extents(e))
+    for (u64 o : v.extents(e)) {
       for (u32 s = 0; s < cs; s += 512) {
         const u64 sec = (part_base_ + o + s) / 512;
-        if (sectors_.count(sec)) continue;
+        if (sectors_.count(sec)) {
+          continue;
+        }
         u8 b[512];
         read_backing(sec * 512, b);
         std::memcpy(sectors_[sec].data(), b, 512);
       }
+    }
   };
 
   std::unordered_map<std::string, std::string> host_of{{std::string(), std::string()}};
@@ -462,16 +536,20 @@ SdCard::Report SdCard::sync() {
     }
 
     bool changed = !known || kit->second.size != n.e.size;
-    if (!changed)
-      for (u64 o : v.extents(n.e))
+    if (!changed) {
+      for (u64 o : v.extents(n.e)) {
         if (dirty.count(cluster_of(o))) {
           changed = true;
           break;
         }
+      }
+    }
     if (!changed) {
       // Stays where it is read from now: the host, or the card's memory after an earlier conflict.
       const std::vector<u64> ex = v.extents(n.e);
-      if (ex.empty() || is_backed(part_base_ + ex.front())) backed.emplace_back(host_rel, n.e);
+      if (ex.empty() || is_backed(part_base_ + ex.front())) {
+        backed.emplace_back(host_rel, n.e);
+      }
       continue;
     }
 
@@ -497,7 +575,9 @@ SdCard::Report SdCard::sync() {
             out.write(reinterpret_cast<const char*>(b), w);
             left -= w;
           }
-          if (!left) break;
+          if (!left) {
+            break;
+          }
         }
         out.flush();
         ok = left == 0 && static_cast<bool>(out);
@@ -522,15 +602,20 @@ SdCard::Report SdCard::sync() {
   }
 
   std::vector<std::string> gone; // guest-removed: files then directories, children before parents
-  for (const auto& [key, k] : known_)
-    if (!present.count(key)) gone.push_back(key);
+  for (const auto& [key, k] : known_) {
+    if (!present.count(key)) {
+      gone.push_back(key);
+    }
+  }
   std::sort(gone.rbegin(), gone.rend());
   for (const std::string& key : gone) {
     const Known k = known_[key];
     known_.erase(key);
     const std::string host = dir_ + "/" + k.host;
     if (k.dir) {
-      if (fs::is_directory(host, ec) && fs::is_empty(host, ec) && fs::remove(host, ec)) r.removed++;
+      if (fs::is_directory(host, ec) && fs::is_empty(host, ec) && fs::remove(host, ec)) {
+        r.removed++;
+      }
       ec.clear();
       continue;
     }
@@ -542,8 +627,11 @@ SdCard::Report SdCard::sync() {
       r.notes.push_back(k.host + ": removed on the card but changed on the host; kept");
       continue;
     }
-    if (fs::remove(host, ec)) r.removed++;
-    else r.notes.push_back(k.host + ": cannot be removed (" + ec.message() + ")");
+    if (fs::remove(host, ec)) {
+      r.removed++;
+    } else {
+      r.notes.push_back(k.host + ": cannot be removed (" + ec.message() + ")");
+    }
     ec.clear();
   }
 
@@ -554,8 +642,11 @@ SdCard::Report SdCard::sync() {
   files_.clear();
   for (const auto& [host_rel, e] : backed) {
     map_file(v, host_rel, e);
-    for (u64 o : v.extents(e))
-      for (u32 s = 0; s < cs; s += 512) sectors_.erase((part_base_ + o + s) / 512);
+    for (u64 o : v.extents(e)) {
+      for (u32 s = 0; s < cs; s += 512) {
+        sectors_.erase((part_base_ + o + s) / 512);
+      }
+    }
   }
   std::sort(extents_.begin(), extents_.end(), [](const Extent& a, const Extent& b) { return a.start < b.start; });
   changed_.clear();
@@ -564,15 +655,21 @@ SdCard::Report SdCard::sync() {
 
 SdCard::StateSnapshot SdCard::state_snapshot() const {
   StateSnapshot st;
-  if (!valid()) return st;
+  if (!valid()) {
+    return st;
+  }
   st.present = true;
   st.length = length_;
   st.part_base = part_base_;
   st.fat_bits = fat_bits_;
-  for (const auto& [sec, data] : sectors_) st.sectors.push_back(sec);
+  for (const auto& [sec, data] : sectors_) {
+    st.sectors.push_back(sec);
+  }
   std::sort(st.sectors.begin(), st.sectors.end());
   st.data.resize(st.sectors.size() * 512);
-  for (size_t i = 0; i < st.sectors.size(); ++i) std::memcpy(&st.data[i * 512], sectors_.at(st.sectors[i]).data(), 512);
+  for (size_t i = 0; i < st.sectors.size(); ++i) {
+    std::memcpy(&st.data[i * 512], sectors_.at(st.sectors[i]).data(), 512);
+  }
   st.changed.assign(changed_.begin(), changed_.end());
   std::sort(st.changed.begin(), st.changed.end());
   for (const Extent& e : extents_) {
@@ -581,7 +678,9 @@ SdCard::StateSnapshot SdCard::state_snapshot() const {
     st.ext_file.push_back(e.file);
     st.ext_file_off.push_back(e.file_off);
   }
-  for (const std::string& f : files_) st.files.push_back(f.substr(dir_.size() + 1));
+  for (const std::string& f : files_) {
+    st.files.push_back(f.substr(dir_.size() + 1));
+  }
   for (const auto& [key, k] : known_) { // std::map: in key order
     st.known_key.push_back(key);
     st.known_host.push_back(k.host);
@@ -595,26 +694,44 @@ SdCard::StateSnapshot SdCard::state_snapshot() const {
 
 bool SdCard::state_matches(const StateSnapshot& snap, std::string* why) const {
   auto no = [why](const std::string& m) {
-    if (why) *why = m;
+    if (why) {
+      *why = m;
+    }
     return false;
   };
-  if (!snap.present) return no("the state has no SD card");
-  if (!valid()) return no("this session has no SD card");
+  if (!snap.present) {
+    return no("the state has no SD card");
+  }
+  if (!valid()) {
+    return no("this session has no SD card");
+  }
   const size_t n = snap.known_key.size();
   if (snap.known_host.size() != n || snap.known_dir.size() != n || snap.known_size.size() != n ||
-      snap.known_mtime.size() != n || snap.known_mtime_ns.size() != n || snap.data.size() != snap.sectors.size() * 512)
+      snap.known_mtime.size() != n || snap.known_mtime_ns.size() != n ||
+      snap.data.size() != snap.sectors.size() * 512) {
     return no("the state's card record is damaged");
+  }
   std::unordered_map<std::string, size_t> by_host;
-  for (size_t i = 0; i < n; ++i)
-    if (!snap.known_dir[i]) by_host[snap.known_host[i]] = i;
-  for (u32 f : snap.ext_file)
-    if (f >= snap.files.size()) return no("the state's card record is damaged");
+  for (size_t i = 0; i < n; ++i) {
+    if (!snap.known_dir[i]) {
+      by_host[snap.known_host[i]] = i;
+    }
+  }
+  for (u32 f : snap.ext_file) {
+    if (f >= snap.files.size()) {
+      return no("the state's card record is damaged");
+    }
+  }
   for (const std::string& rel : snap.files) {
     const auto it = by_host.find(rel);
-    if (it == by_host.end()) return no(rel + " is not in the state's card record");
+    if (it == by_host.end()) {
+      return no(rel + " is not in the state's card record");
+    }
     const Known k{rel, false, snap.known_size[it->second], snap.known_mtime[it->second],
                   snap.known_mtime_ns[it->second]};
-    if (!host_unchanged(k)) return no(dir_ + "/" + rel + " has changed since the state was made");
+    if (!host_unchanged(k)) {
+      return no(dir_ + "/" + rel + " has changed since the state was made");
+    }
   }
   return true;
 }
@@ -626,25 +743,32 @@ void SdCard::apply_state_snapshot(const StateSnapshot& snap) {
   part_base_ = snap.part_base;
   fat_bits_ = snap.fat_bits;
   sectors_.clear();
-  for (size_t i = 0; i < snap.sectors.size(); ++i)
+  for (size_t i = 0; i < snap.sectors.size(); ++i) {
     std::memcpy(sectors_[snap.sectors[i]].data(), &snap.data[i * 512], 512);
+  }
   changed_.clear();
   changed_.insert(snap.changed.begin(), snap.changed.end());
   extents_.clear();
-  for (size_t i = 0; i < snap.ext_start.size(); ++i)
+  for (size_t i = 0; i < snap.ext_start.size(); ++i) {
     extents_.push_back({snap.ext_start[i], snap.ext_len[i], snap.ext_file[i], snap.ext_file_off[i]});
+  }
   files_.clear();
-  for (const std::string& rel : snap.files) files_.push_back(dir_ + "/" + rel);
+  for (const std::string& rel : snap.files) {
+    files_.push_back(dir_ + "/" + rel);
+  }
   known_.clear();
-  for (size_t i = 0; i < snap.known_key.size(); ++i)
+  for (size_t i = 0; i < snap.known_key.size(); ++i) {
     known_[snap.known_key[i]] = Known{snap.known_host[i], snap.known_dir[i] != 0, snap.known_size[i],
                                       snap.known_mtime[i], snap.known_mtime_ns[i]};
+  }
   writes++; // the frontend's cue to sync what the state's card had not yet carried out
 }
 
 bool SdCard::dump(const std::string& path) {
   std::ofstream out(path, std::ios::binary | std::ios::trunc);
-  if (!out) return false;
+  if (!out) {
+    return false;
+  }
   u8 b[512];
   for (u64 s = 0; s < length_ / 512; ++s) {
     read_sector(s, b);

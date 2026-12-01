@@ -18,8 +18,9 @@ int main() {
     // Parsing and writing.
     assert(DsBirthday::parse("03-14").month == 3 && DsBirthday::parse("03-14").day == 14);
     assert(DsBirthday::parse("03-14").text() == "03-14");
-    for (const char* bad : {"", "13-01", "00-10", "02-30", "04-31", "3-14x", "abc"})
+    for (const char* bad : {"", "13-01", "00-10", "02-30", "04-31", "3-14x", "abc"}) {
         assert(!DsBirthday::parse(bad).set());
+    }
     // The day itself, and a leap-day birthday on the 28th in other years.
     assert(DsBirthday::parse("03-14").today(day(2026, 3, 14)));
     assert(!DsBirthday::parse("03-14").today(day(2026, 3, 15)));
@@ -27,6 +28,14 @@ int main() {
     assert(DsBirthday::parse("02-29").today(day(2026, 2, 28)));
     assert(!DsBirthday::parse("02-29").today(day(2028, 2, 28)));
     assert(!DsBirthday{}.today(day(2026, 1, 1)));
+
+    // The DS language: a chosen one wins, else the menu's where the DS has it, else English.
+    assert(ds_profile_language("", "de-DE") == 3 && ds_profile_language("", "ja-JP") == 0);
+    assert(ds_profile_language("", "es-ES") == 5 && ds_profile_language("", "FR") == 2);
+    assert(ds_profile_language("", "nb-NO") == 1 && ds_profile_language("", "") == 1);
+    assert(ds_profile_language("4", "de-DE") == 4 && ds_profile_language("0", "") == 0);
+    assert(ds_profile_language("9", "it-IT") == 4 && ds_profile_language("menu", "pt-BR") == 1);
+    assert(ds_language_chosen("0") && ds_language_chosen("5") && !ds_language_chosen("") && !ds_language_chosen("6"));
 
     // The day's parts sum to one at every minute and never jump more than a little between minutes.
     DayLight last = day_light(0.0);
@@ -43,14 +52,17 @@ int main() {
     assert(day_light_music_tone(day_light(13.0)) == 1 && day_light_music_tone(day_light(2.0)) < .5f);
 
     // Text keeps AA contrast on every surface in every part of the day, with every favourite colour.
-    for (bool dark : {false, true})
-        for (int colour = -1; colour < 16; colour++)
+    for (bool dark : {false, true}) {
+        for (int colour = -1; colour < 16; colour++) {
             for (double hour : {7.0, 13.0, 19.0, 2.0}) {
                 Theme theme = dark ? default_dark_theme() : default_theme();
-                if (colour >= 0) apply_colour_wash(theme, ds_colours[size_t(colour)].rgb, dark);
+                if (colour >= 0) {
+                    apply_colour_wash(theme, ds_colours[size_t(colour)].rgb, dark);
+                }
                 apply_day_light(theme, day_light(hour), dark);
-                if (colour >= 0) apply_accent(theme, colour, dark);
-                else {
+                if (colour >= 0) {
+                    apply_accent(theme, colour, dark);
+                } else {
                     theme["accent"] = readable_accent(theme.at("accent"), theme, dark);
                     settle_accent(theme, dark, 4.5);
                 }
@@ -60,12 +72,16 @@ int main() {
                 }
                 assert(contrast_ratio(theme.at("muted"), theme.at("background")) >= 3.0);
             }
+        }
+    }
 
     // The chime: a few seconds, never clipping, and silent at the end.
     const auto chime = birthday_chime(16000);
     assert(chime.size() > 16000 * 3 && chime.size() < 16000 * 5);
     float peak = 0;
-    for (float v : chime) peak = std::max(peak, std::abs(v));
+    for (float v : chime) {
+        peak = std::max(peak, std::abs(v));
+    }
     assert(peak > .1f && peak < 1.f && std::abs(chime.back()) < 1e-3f);
     std::puts("ds profile: ok");
 }

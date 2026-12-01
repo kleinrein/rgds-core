@@ -28,8 +28,11 @@ constexpr int grid_top = header_h;
 struct Layout {
     int cols, tile_w, tile_h, pic_w, pic_h, gap;
 };
+
 Layout layout_for(bool books) {
-    if (books) return {4, 134, 226, 134, 190, 14};
+    if (books) {
+        return {4, 134, 226, 134, 190, 14};
+    }
     return {3, 186, 148, 186, 105, 13};
 }
 
@@ -45,6 +48,7 @@ public:
         tab_spring_.snap(shelf_);
         open_root();
     }
+
     const char* name() const override { return "library"; }
 
     void open_root() {
@@ -53,6 +57,7 @@ public:
     }
 
     const std::vector<std::string>& shelf_dirs() const { return shelf_ == 0 ? c.video_dirs : c.book_dirs; }
+
     bool books() const { return shelf_ == 1; }
 
     // The items of a folder; at the root, every folder of the shelf together.
@@ -73,8 +78,12 @@ public:
         std::stable_sort(items_.begin(), items_.end(), [&](const Item& a, const Item& b) {
             Place pa = c.places.get(a.key), pb = c.places.get(b.key);
             bool ca = pa.started() && !pa.finished(), cb = pb.started() && !pb.finished();
-            if (ca != cb) return ca;
-            if (ca && cb) return pa.when > pb.when;
+            if (ca != cb) {
+                return ca;
+            }
+            if (ca && cb) {
+                return pa.when > pb.when;
+            }
             return false;
         });
         tiles_.resize(items_.size());
@@ -98,27 +107,40 @@ public:
         int x0 = (PW - total) / 2;
         return {x0 + col * (l.tile_w + l.gap), grid_top + 12 + row * (l.tile_h + l.gap), l.tile_w, l.tile_h};
     }
+
     int content_h() const {
-        if (items_.empty()) return 0;
+        if (items_.empty()) {
+            return 0;
+        }
         Box last = tile_box(int(items_.size()) - 1);
         return last.y + last.h + 16 - grid_top;
     }
+
     int max_scroll() const { return std::max(0, content_h() - (PH - grid_top)); }
+
     double drawn_scroll() const { return motion_.dragging || motion_.active() ? motion_.position : double(scroll_); }
 
     void place_focus(bool snap) {
-        if (items_.empty()) return;
+        if (items_.empty()) {
+            return;
+        }
         Box b = tile_box(focus_);
         // Keep the focused tile in view with a row of air: the grid glides there.
         int top = b.y - grid_top - 12, bottom = b.y + b.h - PH + 16;
         int want = scroll_;
-        if (top < scroll_) want = std::max(0, top);
-        if (bottom > scroll_) want = std::min(max_scroll(), bottom);
+        if (top < scroll_) {
+            want = std::max(0, top);
+        }
+        if (bottom > scroll_) {
+            want = std::min(max_scroll(), bottom);
+        }
         if (want != scroll_) {
             motion_.glide(c.now, scroll_, want, c.animations() && !snap);
             scroll_ = want;
         }
-        auto set = [&](Spring& s, double v) { snap || !c.animations() ? s.snap(v) : void(s.target = v); };
+        auto set = [&](Spring& s, double v) {
+            snap || !c.animations() ? s.snap(v) : void(s.target = v);
+        };
         set(focus_x_, b.x), set(focus_y_, b.y), set(focus_w_, b.w), set(focus_h_, b.h);
         hero_stale_ = true;
         c.dirty = true;
@@ -131,22 +153,41 @@ public:
         const int n = int(items_.size());
         int f = focus_;
         switch (k) {
-        case KLeft: f = std::max(0, f - 1); break;
-        case KRight: f = std::min(n - 1, f + 1); break;
-        case KUp: f = f - l.cols >= 0 ? f - l.cols : f; break;
-        case KDown: f = f + l.cols < n ? f + l.cols : (f / l.cols < (n - 1) / l.cols ? n - 1 : f); break;
-        case KL: switch_shelf(0); return;
-        case KR: switch_shelf(shelf_ == 0 ? 1 : c.music_tab ? 2 : 1); return;
+        case KLeft:
+            f = std::max(0, f - 1);
+            break;
+        case KRight:
+            f = std::min(n - 1, f + 1);
+            break;
+        case KUp:
+            f = f - l.cols >= 0 ? f - l.cols : f;
+            break;
+        case KDown:
+            f = f + l.cols < n ? f + l.cols : (f / l.cols < (n - 1) / l.cols ? n - 1 : f);
+            break;
+        case KL:
+            switch_shelf(0);
+            return;
+        case KR:
+            switch_shelf(shelf_ == 0 ? 1 : c.music_tab ? 2 : 1);
+            return;
         case KA:
-            if (!repeat) activate(focus_);
+            if (!repeat) {
+                activate(focus_);
+            }
             return;
         case KB:
-            if (!repeat) back();
+            if (!repeat) {
+                back();
+            }
             return;
         case KStart:
-            if (!repeat) resume_latest();
+            if (!repeat) {
+                resume_latest();
+            }
             return;
-        default: return;
+        default:
+            return;
         }
         if (n && f != focus_) {
             focus_ = f;
@@ -162,7 +203,9 @@ public:
             press_tab_ = -1;
             if (t.y < header_h) {
                 press_tab_ = tab_at(t.x);
-                if (press_tab_ >= 0) c.ripples.start(t.x, t.y, 60, t.at);
+                if (press_tab_ >= 0) {
+                    c.ripples.start(t.x, t.y, 60, t.at);
+                }
                 header_stale_ = true;
                 return;
             }
@@ -175,16 +218,21 @@ public:
             }
         } else if (t.kind == TouchEvent::Move) {
             if (std::hypot(t.x - down_x_, t.y - down_y_) > 10) {
-                if (!moved_) c.ripples.release(t.at);
+                if (!moved_) {
+                    c.ripples.release(t.at);
+                }
                 moved_ = true;
                 pressed_ = -1;
             }
-            if (press_tab_ < 0 && motion_.dragging)
+            if (press_tab_ < 0 && motion_.dragging) {
                 scroll_ = motion_.drag(t.at, grab_ + (down_y_ - t.y), 0, max_scroll());
+            }
         } else {
             c.ripples.release(t.at);
             if (press_tab_ >= 0) {
-                if (!moved_ && tab_at(t.x) == press_tab_) switch_shelf(press_tab_);
+                if (!moved_ && tab_at(t.x) == press_tab_) {
+                    switch_shelf(press_tab_);
+                }
                 press_tab_ = -1;
                 header_stale_ = true;
             } else {
@@ -202,17 +250,28 @@ public:
 
     int hit(double x, double y) const {
         double sy = y + drawn_scroll();
-        for (int i = 0; i < int(items_.size()); ++i)
-            if (tile_box(i).contains(int(x), int(sy))) return i;
+        for (int i = 0; i < int(items_.size()); ++i) {
+            if (tile_box(i).contains(int(x), int(sy))) {
+                return i;
+            }
+        }
         return -1;
     }
+
     int tabs() const { return c.music_tab ? 3 : 2; }
+
     int tab_at(double x) const {
-        for (int i = 0; i < tabs(); ++i)
-            if (tab_box(i).contains(int(x), 20)) return i;
-        if (!path_.empty() && x < 140) return 9; // the back pill
+        for (int i = 0; i < tabs(); ++i) {
+            if (tab_box(i).contains(int(x), 20)) {
+                return i;
+            }
+        }
+        if (!path_.empty() && x < 140) {
+            return 9; // the back pill
+        }
         return -1;
     }
+
     Box tab_box(int i) const {
         const int w = c.music_tab ? 128 : 150, x0 = PW - margin - tabs() * w - (tabs() - 1) * 6;
         return {x0 + i * (w + 6), 10, w, 44};
@@ -228,13 +287,19 @@ public:
             c.quit();
             return;
         }
-        if (s == shelf_ && path_.empty()) return;
+        if (s == shelf_ && path_.empty()) {
+            return;
+        }
         shelf_ = s;
         tab_spring_.target = s;
-        if (!c.animations()) tab_spring_.snap(s);
+        if (!c.animations()) {
+            tab_spring_.snap(s);
+        }
         slide_.snap(s == 1 ? 1 : -1); // the new shelf comes in from its side
         slide_.target = 0;
-        if (!c.animations()) slide_.snap(0);
+        if (!c.animations()) {
+            slide_.snap(0);
+        }
         open_root();
     }
 
@@ -244,30 +309,42 @@ public:
             std::string left = path_.back();
             path_.pop_back();
             load(parent.empty() ? (shelf_dirs().empty() ? "" : shelf_dirs().front()) : parent, parent.empty());
-            for (int i = 0; i < int(items_.size()); ++i)
-                if (items_[size_t(i)].path == left) focus_ = i;
+            for (int i = 0; i < int(items_.size()); ++i) {
+                if (items_[size_t(i)].path == left) {
+                    focus_ = i;
+                }
+            }
             place_focus(true);
             slide_.snap(-1), slide_.target = 0;
-            if (!c.animations()) slide_.snap(0);
+            if (!c.animations()) {
+                slide_.snap(0);
+            }
             return;
         }
         c.quit();
     }
 
     void activate(int i) {
-        if (i < 0 || i >= int(items_.size())) return;
+        if (i < 0 || i >= int(items_.size())) {
+            return;
+        }
         const Item it = items_[size_t(i)]; // a copy: opening a folder replaces items_
         if (it.kind == Kind::Folder) {
             path_.push_back(it.path);
             load(it.path, false);
             slide_.snap(1), slide_.target = 0;
-            if (!c.animations()) slide_.snap(0);
+            if (!c.animations()) {
+                slide_.snap(0);
+            }
             return;
         }
         if (it.kind == Kind::Video) {
             std::vector<Item> films;
-            for (const auto& o : items_)
-                if (o.kind == Kind::Video) films.push_back(o);
+            for (const auto& o : items_) {
+                if (o.kind == Kind::Video) {
+                    films.push_back(o);
+                }
+            }
             // In file order, for "next episode".
             std::sort(films.begin(), films.end(),
                       [](const Item& a, const Item& b) { return play::natural_less(a.path, b.path); });
@@ -300,7 +377,9 @@ public:
             scroll_ = s;
             moving = true;
         }
-        for (Spring* sp : {&focus_x_, &focus_y_, &focus_w_, &focus_h_}) moving = sp->step(dt) || moving;
+        for (Spring* sp : {&focus_x_, &focus_y_, &focus_w_, &focus_h_}) {
+            moving = sp->step(dt) || moving;
+        }
         moving = tab_spring_.step(dt, .0030, .85) || moving;
         moving = slide_.step(dt, .0032, .9) || moving;
         if (hero_fade_ < 1) {
@@ -311,7 +390,9 @@ public:
         const double top = drawn_scroll() + grid_top - PH / 2.0, bottom = drawn_scroll() + PH * 1.5;
         for (int i = int(items_.size()) - 1; i >= 0; --i) {
             Box b = tile_box(i);
-            if (b.y + b.h < top || b.y > bottom || tiles_[size_t(i)].asked) continue;
+            if (b.y + b.h < top || b.y > bottom || tiles_[size_t(i)].asked) {
+                continue;
+            }
             tiles_[size_t(i)].asked = true;
             if (c.posters.cached(items_[size_t(i)], tiles_[size_t(i)].poster)) {
                 tiles_[size_t(i)].have_poster = true;
@@ -320,16 +401,22 @@ public:
                 c.posters.want(items_[size_t(i)]);
             }
         }
-        for (auto& [key, poster] : c.posters.take())
-            for (size_t i = 0; i < items_.size(); ++i)
+        for (auto& [key, poster] : c.posters.take()) {
+            for (size_t i = 0; i < items_.size(); ++i) {
                 if (items_[i].key == key) {
                     tiles_[i].poster = poster;
                     tiles_[i].have_poster = !poster.failed;
                     tiles_[i].tex.reset();
-                    if (int(i) == focus_) hero_stale_ = true;
+                    if (int(i) == focus_) {
+                        hero_stale_ = true;
+                    }
                     moving = true;
                 }
-        if (now - clock_at_ > 15000) clock_at_ = now, bar_stale_ = true, moving = true;
+            }
+        }
+        if (now - clock_at_ > 15000) {
+            clock_at_ = now, bar_stale_ = true, moving = true;
+        }
         return moving;
     }
 
@@ -354,10 +441,11 @@ public:
                 // At the panel's own pixels (1.6x on the RG DS Plus).
                 const int ow = cv.to_px(pw), oh = cv.to_px(ph);
                 std::vector<uint32_t> crop(size_t(sw) * sh), out(size_t(ow) * oh);
-                for (int y = 0; y < sh; ++y)
+                for (int y = 0; y < sh; ++y) {
                     std::copy(t.poster.px.begin() + (size_t(sy + y) * t.poster.w + sx),
                               t.poster.px.begin() + (size_t(sy + y) * t.poster.w + sx + sw),
                               crop.begin() + size_t(y) * sw);
+                }
                 resample(crop.data(), sw, sh, out.data(), ow, oh);
                 play::soft_round(cv, 1, 3, pw - 2, ph - 1, 10, c.look.shadow(), c.look.dark ? 110 : 45);
                 blit_rounded(cv, out.data(), ow, oh, 0, 0, 10);
@@ -399,8 +487,9 @@ public:
             // The title under the picture.
             const int ty = ph + 8;
             auto lines = wrap(c.font, it.name, 16, l.tile_w - 4, books() ? 1 : 2);
-            for (size_t k = 0; k < lines.size(); ++k)
+            for (size_t k = 0; k < lines.size(); ++k) {
                 c.font.draw(cv, 2, ty + 14 + int(k) * 19, lines[k], 16, k == 0 ? c.look.ink : c.look.muted);
+            }
             upload(r, t.tex, cv, true, true);
         }
         Box b = tile_box(i);
@@ -429,14 +518,17 @@ public:
             const double sc = drawn_scroll();
             for (int i = 0; i < int(items_.size()); ++i) {
                 Box b = tile_box(i);
-                if (b.y + b.h - sc < grid_top || b.y - sc > PH) continue;
+                if (b.y + b.h - sc < grid_top || b.y - sc > PH) {
+                    continue;
+                }
                 draw_tile(r, i);
             }
             // The focus corners glide from tile to tile (the picture part, as the launcher frames a cover).
             Layout l = layout_for(books());
-            if (!motion_.dragging && std::abs(slide_.value) < .3)
+            if (!motion_.dragging && std::abs(slide_.value) < .3) {
                 focus_corners(r, focus_x_.value + slide_.value * PW * .35, focus_y_.value - sc, focus_w_.value,
                               std::min(focus_h_.value, double(l.pic_h)), c.look.accent);
+            }
             SDL_RenderSetClipRect(r, nullptr);
             draw_scrollbar(r, sc);
         }
@@ -444,7 +536,9 @@ public:
     }
 
     void draw_scrollbar(SDL_Renderer* r, double sc) {
-        if (max_scroll() <= 0) return;
+        if (max_scroll() <= 0) {
+            return;
+        }
         const double view = PH - grid_top, total = content_h();
         double h = std::max(36.0, view * view / total);
         double y = grid_top + (view - h) * std::clamp(sc / max_scroll(), 0.0, 1.0);
@@ -466,9 +560,10 @@ public:
             std::string hint = books() ? c.tr("Copy PDF, EPUB, CBZ or folders of pages into the books folder.")
                                        : c.tr("Copy films and series into the videos folder.");
             auto lines = wrap(c.font, hint, 20, card.w - 48, 3);
-            for (size_t i = 0; i < lines.size(); ++i)
+            for (size_t i = 0; i < lines.size(); ++i) {
                 c.font.draw(cv, (PW - c.font.measure(lines[i], 20)) / 2, card.y + 160 + int(i) * 26, lines[i], 20,
                             c.look.muted);
+            }
             upload(r, empty_, cv, true);
         }
         draw(r, empty_, 0, grid_top);
@@ -481,7 +576,9 @@ public:
             std::fill(cv.data(), cv.data() + size_t(cv.pixel_w()) * cv.pixel_h(), 0x00000000u);
             // A strip of the panel colour, as the launcher's bars, fading into the grid below.
             cv.fill_rect(0, 0, PW, header_h - 8, c.look.panel, 235);
-            for (int i = 0; i < 8; ++i) cv.fill_rect(0, header_h - 8 + i, PW, 1, c.look.panel, 200 - i * 25);
+            for (int i = 0; i < 8; ++i) {
+                cv.fill_rect(0, header_h - 8 + i, PW, 1, c.look.panel, 200 - i * 25);
+            }
             if (!path_.empty()) {
                 Box b{margin - 8, 10, 120, 44};
                 play::raised(cv, c.look, b.x, b.y, b.w, b.h, 14, c.look.panel, press_tab_ == 9 ? 1 : 0);
@@ -492,7 +589,9 @@ public:
                 c.font.draw(cv, margin, c.font.centred(28, 32), c.tr("Media"), 28, c.look.ink);
             }
             // The segmented control: the lit half slides (drawn per frame below), the words stay.
-            for (int i = 0; i < tabs(); ++i) play::sunken(cv, c.look, tab_box(i), 14);
+            for (int i = 0; i < tabs(); ++i) {
+                play::sunken(cv, c.look, tab_box(i), 14);
+            }
             upload(r, header_, cv, true);
             header_stale_ = false;
         }
@@ -564,7 +663,9 @@ public:
             upload(r, blur_, small.data(), bw, bh, false, true);
             // How light the picture is: a pale cover needs a deeper shade behind white words.
             double sum = 0;
-            for (uint32_t p : small) sum += (p & 255) * .3 + ((p >> 8) & 255) * .59 + ((p >> 16) & 255) * .11;
+            for (uint32_t p : small) {
+                sum += (p & 255) * .3 + ((p >> 8) & 255) * .59 + ((p >> 16) & 255) * .11;
+            }
             const double lum = sum / std::max<size_t>(1, small.size());
             // Shade so the ground ends near 55 of 255 whatever the picture was.
             blur_shade_ = std::clamp(int(255 * (1 - 55.0 / std::max(55.0, lum))), 110, 225);
@@ -591,9 +692,10 @@ public:
             int sw = std::max(1, int(pw / s)), sh = std::max(1, int(ph / s));
             int sx = (t.poster.w - sw) / 2, sy = (t.poster.h - sh) / 2;
             std::vector<uint32_t> crop(size_t(sw) * sh);
-            for (int y = 0; y < sh; ++y)
+            for (int y = 0; y < sh; ++y) {
                 std::copy(t.poster.px.begin() + (size_t(sy + y) * t.poster.w + sx),
                           t.poster.px.begin() + (size_t(sy + y) * t.poster.w + sx + sw), crop.begin() + size_t(y) * sw);
+            }
             resample(crop.data(), sw, sh, big.data(), bw, bh);
             blit_rounded(cv, big.data(), bw, bh, px, py, 14);
         } else {
@@ -619,16 +721,26 @@ public:
         if (it.kind == Kind::Folder) {
             meta = std::to_string(it.children) + " " + c.tr(it.children == 1 ? "item" : "items");
         } else if (books()) {
-            if (length > 0) meta = std::to_string(int(length)) + " " + c.tr("pages");
+            if (length > 0) {
+                meta = std::to_string(int(length)) + " " + c.tr("pages");
+            }
             std::string ext = it.ext.empty() ? "" : it.ext.substr(1);
-            for (auto& ch : ext) ch = char(std::toupper(static_cast<unsigned char>(ch)));
-            if (!ext.empty()) meta += (meta.empty() ? "" : "  ·  ") + ext;
+            for (auto& ch : ext) {
+                ch = char(std::toupper(static_cast<unsigned char>(ch)));
+            }
+            if (!ext.empty()) {
+                meta += (meta.empty() ? "" : "  ·  ") + ext;
+            }
         } else {
-            if (length > 0) meta = clock_text(length);
+            if (length > 0) {
+                meta = clock_text(length);
+            }
             if (it.size >= 1000000) {
                 char sz[32];
                 std::snprintf(sz, sizeof sz, "%.1f GB", it.size / 1e9);
-                if (it.size < 1e9) std::snprintf(sz, sizeof sz, "%d MB", int(it.size / 1e6));
+                if (it.size < 1e9) {
+                    std::snprintf(sz, sizeof sz, "%d MB", int(it.size / 1e6));
+                }
                 meta += (meta.empty() ? "" : "  ·  ") + std::string(sz);
             }
         }
@@ -638,13 +750,15 @@ public:
         }
         if (place.started() && it.kind != Kind::Folder) {
             std::string where;
-            if (place.finished()) where = c.tr("Finished");
-            else if (books())
+            if (place.finished()) {
+                where = c.tr("Finished");
+            } else if (books()) {
                 where = c.tr("Page") + " " + std::to_string(int(place.position) + 1) +
                         (place.length > 0 ? " / " + std::to_string(int(place.length)) : "");
-            else
+            } else {
                 where = c.tr("Resume at") + " " + clock_text(place.position) + "  ·  " +
                         clock_text(std::max(0.0, place.length - place.position)) + " " + c.tr("left");
+            }
             c.font.draw(cv, tx, ty + 4, where, 20, white);
             ty += 18;
             int bw = std::min(tw, 360);
@@ -667,16 +781,26 @@ public:
     }
 
     void draw_upper(SDL_Renderer* r) override {
-        if (hero_stale_) make_hero(r);
+        if (hero_stale_) {
+            make_hero(r);
+        }
         // The ground: the picture's blur, darkened; without one, the theme's dark panel.
         fill(r, 0, 0, PW, PH, Rgb{12, 14, 20});
         const double f = ease_out(hero_fade_);
-        if (blur_prev_ && f < 1) draw(r, blur_prev_, -40, -30, PW + 80, PH + 60, int(255 * (1 - f)));
-        if (blur_) draw(r, blur_, -40, -30, PW + 80, PH + 60, int(255 * f));
+        if (blur_prev_ && f < 1) {
+            draw(r, blur_prev_, -40, -30, PW + 80, PH + 60, int(255 * (1 - f)));
+        }
+        if (blur_) {
+            draw(r, blur_, -40, -30, PW + 80, PH + 60, int(255 * f));
+        }
         fill(r, 0, 0, PW, PH, Rgb{6, 8, 12}, int(blur_shade_prev_ + (blur_shade_ - blur_shade_prev_) * f));
         // The hero glides up a little as it fades in.
-        if (hero_prev_ && f < 1) draw(r, hero_prev_, 0, 36 - 6 * f, int(255 * (1 - f)));
-        if (hero_) draw(r, hero_, 0, 36 + 10 * (1 - f), int(255 * f));
+        if (hero_prev_ && f < 1) {
+            draw(r, hero_prev_, 0, 36 - 6 * f, int(255 * (1 - f)));
+        }
+        if (hero_) {
+            draw(r, hero_, 0, 36 + 10 * (1 - f), int(255 * f));
+        }
         if (bar_stale_ || !bar_) {
             FontScale fs_(c.font, c.scale);
             Canvas bar(PW, 36, c.scale);
@@ -690,9 +814,12 @@ public:
     }
 
     void leave() override {}
+
     void resumed() override {
         // Back from a film or book: its place changed; its tile and the hero say so.
-        for (auto& t : tiles_) t.tex.reset();
+        for (auto& t : tiles_) {
+            t.tex.reset();
+        }
         hero_stale_ = true;
         bar_stale_ = true;
     }
@@ -717,6 +844,8 @@ private:
 
 } // namespace
 
-std::unique_ptr<Screen> make_library(Context& c, int shelf) { return std::make_unique<Library>(c, shelf); }
+std::unique_ptr<Screen> make_library(Context& c, int shelf) {
+    return std::make_unique<Library>(c, shelf);
+}
 
 } // namespace media

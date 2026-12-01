@@ -32,39 +32,61 @@ typedef struct {
     unsigned long long hash;
     char* src;
 } Src;
+
 static Src vs[4096], fs[16384];
 static int nvs, nfs;
+
 static struct {
     int v, f;
 } pairs[32768];
+
 static int npairs;
 
 static int find(Src* t, int n, unsigned long long h) {
-    for (int i = 0; i < n; i++)
-        if (t[i].hash == h) return i;
+    for (int i = 0; i < n; i++) {
+        if (t[i].hash == h) {
+            return i;
+        }
+    }
     return -1;
 }
 
 static bool load(const char* path) {
     FILE* fp = fopen(path, "rb");
-    if (!fp) return false;
+    if (!fp) {
+        return false;
+    }
     unsigned head[2];
-    if (fread(head, sizeof head, 1, fp) != 1 || head[0] != 0x314c5054) return false;
+    if (fread(head, sizeof head, 1, fp) != 1 || head[0] != 0x314c5054) {
+        return false;
+    }
     for (int type; (type = fgetc(fp)) != EOF;) {
         if (type == 'V' || type == 'F') {
             unsigned long long h;
             unsigned len;
-            if (fread(&h, 8, 1, fp) != 1 || fread(&len, 4, 1, fp) != 1 || len > 1 << 22) break;
+            if (fread(&h, 8, 1, fp) != 1 || fread(&len, 4, 1, fp) != 1 || len > 1 << 22) {
+                break;
+            }
             char* s = malloc(len + 1);
-            if (fread(s, 1, len, fp) != len) break;
+            if (fread(s, 1, len, fp) != len) {
+                break;
+            }
             s[len] = 0;
-            if (type == 'V' && nvs < 4096) vs[nvs++] = (Src){h, s};
-            if (type == 'F' && nfs < 16384) fs[nfs++] = (Src){h, s};
+            if (type == 'V' && nvs < 4096) {
+                vs[nvs++] = (Src){h, s};
+            }
+            if (type == 'F' && nfs < 16384) {
+                fs[nfs++] = (Src){h, s};
+            }
         } else if (type == 'P') {
             unsigned long long h[2];
-            if (fread(h, 16, 1, fp) != 1) break;
+            if (fread(h, 16, 1, fp) != 1) {
+                break;
+            }
             int v = find(vs, nvs, h[0]), f = find(fs, nfs, h[1]);
-            if (v >= 0 && f >= 0 && npairs < 32768) pairs[npairs].v = v, pairs[npairs++].f = f;
+            if (v >= 0 && f >= 0 && npairs < 32768) {
+                pairs[npairs].v = v, pairs[npairs++].f = f;
+            }
         } else {
             break;
         }
@@ -89,9 +111,13 @@ static GLuint shader(GLenum type, const char* src) {
 
 static GLuint link(GLuint a, GLuint b, bool separable) {
     GLuint p = glCreateProgram();
-    if (separable) pProgramParameteri(p, GL_PROGRAM_SEPARABLE, GL_TRUE);
+    if (separable) {
+        pProgramParameteri(p, GL_PROGRAM_SEPARABLE, GL_TRUE);
+    }
     glAttachShader(p, a);
-    if (b) glAttachShader(p, b);
+    if (b) {
+        glAttachShader(p, b);
+    }
     glLinkProgram(p);
     GLint ok;
     glGetProgramiv(p, GL_LINK_STATUS, &ok);
@@ -104,17 +130,24 @@ static GLuint link(GLuint a, GLuint b, bool separable) {
     const char* blocks[] = {"VertUniforms", "FragConfig", "FragUniforms", "FreecamUniforms"};
     for (int i = 0; i < 4; i++) {
         GLuint idx = glGetUniformBlockIndex(p, blocks[i]);
-        if (idx != GL_INVALID_INDEX) glUniformBlockBinding(p, idx, i);
+        if (idx != GL_INVALID_INDEX) {
+            glUniformBlockBinding(p, idx, i);
+        }
     }
     return p;
 }
 
 static unsigned char pix_a[4096][64 * 64 * 4];
+
 static void draw(void) {
     glDrawArrays(GL_TRIANGLES, 0, 3);
     glFinish();
 }
-static void grab(unsigned char* out) { glReadPixels(0, 0, 64, 64, GL_RGBA, GL_UNSIGNED_BYTE, out); }
+
+static void grab(unsigned char* out) {
+    glReadPixels(0, 0, 64, 64, GL_RGBA, GL_UNSIGNED_BYTE, out);
+}
+
 static void clear(void) {
     glClearColor(0.25f, 0.5f, 0.75f, 1);
     glClear(GL_COLOR_BUFFER_BIT);
@@ -122,11 +155,15 @@ static void clear(void) {
 
 int main(int argc, char** argv) {
     setvbuf(stdout, NULL, _IONBF, 0);
-    if (argc < 2 || !load(argv[1])) return puts("usage: sso_probe LIST [PAIRS]"), 1;
+    if (argc < 2 || !load(argv[1])) {
+        return puts("usage: sso_probe LIST [PAIRS]"), 1;
+    }
     int want = argc > 2 ? atoi(argv[2]) : 60;
 
     EGLDisplay d = eglGetPlatformDisplay(0x31DD, EGL_DEFAULT_DISPLAY, NULL);
-    if (!eglInitialize(d, NULL, NULL)) return puts("no egl"), 1;
+    if (!eglInitialize(d, NULL, NULL)) {
+        return puts("no egl"), 1;
+    }
     eglBindAPI(EGL_OPENGL_API);
     EGLint xa[] = {
         EGL_CONTEXT_MAJOR_VERSION,           3,       EGL_CONTEXT_MINOR_VERSION, 3, EGL_CONTEXT_OPENGL_PROFILE_MASK,
@@ -136,16 +173,21 @@ int main(int argc, char** argv) {
     EGLint ncfg = 0;
     eglChooseConfig(d, ca, &cfg, 1, &ncfg);
     EGLContext ctx = eglCreateContext(d, ncfg ? cfg : NULL, EGL_NO_CONTEXT, xa);
-    if (ctx == EGL_NO_CONTEXT) return puts("no context"), 1;
-    if (!eglMakeCurrent(d, EGL_NO_SURFACE, EGL_NO_SURFACE, ctx)) return puts("no ctx"), 1;
+    if (ctx == EGL_NO_CONTEXT) {
+        return puts("no context"), 1;
+    }
+    if (!eglMakeCurrent(d, EGL_NO_SURFACE, EGL_NO_SURFACE, ctx)) {
+        return puts("no ctx"), 1;
+    }
     gladLoadGLLoader((GLADloadproc)eglGetProcAddress);
     printf("%s | %s\n", glGetString(GL_RENDERER), glGetString(GL_VERSION));
     pProgramParameteri = (void*)eglGetProcAddress("glProgramParameteri");
     bool has_sso = false;
     GLint next = 0;
     glGetIntegerv(GL_NUM_EXTENSIONS, &next);
-    for (int i = 0; i < next; i++)
+    for (int i = 0; i < next; i++) {
         has_sso |= !strcmp((const char*)glGetStringi(GL_EXTENSIONS, i), "GL_ARB_separate_shader_objects");
+    }
     printf("GL_ARB_separate_shader_objects: %s\n", has_sso ? "yes" : "no");
     printf("list: %d vertex, %d fragment sources, %d pairs\n", nvs, nfs, npairs);
 
@@ -170,14 +212,20 @@ int main(int argc, char** argv) {
         }
         glBufferData(GL_UNIFORM_BUFFER, sizeof junk, junk, GL_STATIC_DRAW);
     }
-    for (int i = 0; i < 4; i++) glBindBufferBase(GL_UNIFORM_BUFFER, i, ubo);
+    for (int i = 0; i < 4; i++) {
+        glBindBufferBase(GL_UNIFORM_BUFFER, i, ubo);
+    }
 
     // pairs in list order, each fragment text once (as text sharing does), at most `want`
     int pick[4096], n = 0;
     for (int i = 0; i < npairs && n < want; i++) {
         bool seen = false;
-        for (int j = 0; j < n; j++) seen |= !strcmp(fs[pairs[pick[j]].f].src, fs[pairs[i].f].src);
-        if (!seen) pick[n++] = i;
+        for (int j = 0; j < n; j++) {
+            seen |= !strcmp(fs[pairs[pick[j]].f].src, fs[pairs[i].f].src);
+        }
+        if (!seen) {
+            pick[n++] = i;
+        }
     }
 
     // A: together, as the engine links today (vertex shader compiled again per pair)
@@ -193,14 +241,18 @@ int main(int argc, char** argv) {
         double t = now_ms() - t0;
         grab(pix_a[i]);
         a_total += t;
-        if (t > a_max) a_max = t;
+        if (t > a_max) {
+            a_max = t;
+        }
         glUseProgram(0);
         glDeleteProgram(p);
         glDeleteShader(v);
         glDeleteShader(f);
     }
     printf("together: %d programs, %.1f ms each, worst %.1f ms\n", n, a_total / n, a_max);
-    if (!has_sso) return 0;
+    if (!has_sso) {
+        return 0;
+    }
 
     // B: separate programs; a vertex program is built once and kept
     GLuint vprog[4096] = {0};
@@ -208,8 +260,9 @@ int main(int argc, char** argv) {
     pGenProgramPipelines = (void*)eglGetProcAddress("glGenProgramPipelines");
     pBindProgramPipeline = (void*)eglGetProcAddress("glBindProgramPipeline");
     pUseProgramStages = (void*)eglGetProcAddress("glUseProgramStages");
-    if (!pGenProgramPipelines || !pBindProgramPipeline || !pUseProgramStages || !pProgramParameteri)
+    if (!pGenProgramPipelines || !pBindProgramPipeline || !pUseProgramStages || !pProgramParameteri) {
         return puts("separate-program entry points missing"), 1;
+    }
     pGenProgramPipelines(1, &pipe);
     pBindProgramPipeline(pipe);
     double b_total = 0, b_max = 0, v_total = 0;
@@ -251,15 +304,26 @@ int main(int argc, char** argv) {
         for (int k = 0; k < 64 * 64 * 4; k++) {
             int d = abs(pix_a[i][k] - pix_b[k]);
             diff += d > 2;
-            if (d > maxd) maxd = d;
+            if (d > maxd) {
+                maxd = d;
+            }
         }
-        for (int k = 0; k < 64 * 64; k++)
+        for (int k = 0; k < 64 * 64; k++) {
             nonbg += pix_b[k * 4] != 64 || pix_b[k * 4 + 1] != 128 || pix_b[k * 4 + 2] != 191;
-        if (diff) mism++;
-        if (maxd > worst) worst = maxd;
-        if (nonbg) drawn++;
+        }
+        if (diff) {
+            mism++;
+        }
+        if (maxd > worst) {
+            worst = maxd;
+        }
+        if (nonbg) {
+            drawn++;
+        }
         b_total += t;
-        if (t > b_max) b_max = t;
+        if (t > b_max) {
+            b_max = t;
+        }
         pUseProgramStages(pipe, GL_FRAGMENT_SHADER_BIT, 0);
         glDeleteProgram(fp);
         glDeleteShader(f);
@@ -270,9 +334,13 @@ int main(int argc, char** argv) {
            worst);
     // a second draw with known stages: does the driver still build anything per pair?
     double c0 = now_ms();
-    for (int i = 0; i < n && i < 20; i++) draw();
+    for (int i = 0; i < n && i < 20; i++) {
+        draw();
+    }
     printf("plain draws after: %.2f ms each\n", (now_ms() - c0) / (n < 20 ? n : 20));
     GLenum err = glGetError();
-    if (err) printf("gl error 0x%x\n", err);
+    if (err) {
+        printf("gl error 0x%x\n", err);
+    }
     return 0;
 }

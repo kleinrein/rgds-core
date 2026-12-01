@@ -1,5 +1,6 @@
 //! Ruffle's network, answered from the game's own files. Nothing leaves the handheld: a file the pack lacks is a
-//! 404, a page the game opens (a sponsor's site, "more games") is ignored, and sockets never connect.
+//! 404, a page the game opens (a sponsor's site, "more games") is ignored, and sockets never connect. A call to a
+//! server a game saved to (gone now) is answered by its stand-in (standin.rs).
 
 use std::borrow::Cow;
 use std::sync::Arc;
@@ -16,15 +17,17 @@ use ruffle_core::socket::{ConnectionState, SocketAction, SocketHandle};
 use url::{ParseError, Url};
 
 use crate::content::Content;
+use crate::standin::StandIns;
 
 pub struct PackNavigator {
     content: Arc<Content>,
     spawner: NullSpawner,
+    stand_ins: StandIns,
 }
 
 impl PackNavigator {
-    pub fn new(content: Arc<Content>, spawner: NullSpawner) -> Self {
-        Self { content, spawner }
+    pub fn new(content: Arc<Content>, spawner: NullSpawner, stand_ins: StandIns) -> Self {
+        Self { content, spawner, stand_ins }
     }
 }
 
@@ -77,6 +80,10 @@ impl NavigatorBackend for PackNavigator {
             Ok(u) => u,
             Err(e) => return async_return(Err(create_specific_fetch_error("Invalid URL", &raw, e))),
         };
+        if let Some(body) = self.stand_ins.answer(&url, request.body().as_ref().map(|(b, _)| b.as_slice())) {
+            let response: Box<dyn SuccessResponse> = Box::new(PackResponse { url: url.to_string(), body: Some(body) });
+            return async_return(Ok(response));
+        }
         match self.content.read(&url) {
             Some(body) => {
                 let response: Box<dyn SuccessResponse> =

@@ -25,6 +25,7 @@
 #include "net/lan_mp.h"
 #include "net/slirp_driver.h"
 #include "net/twin_mp.h"
+#include "frontend/frame_hash.h"
 #include "frontend/sdl/twin_session.h"
 #endif
 #if DSPERATE_JIT
@@ -87,7 +88,10 @@ static std::atomic<int> g_rgds_adaptive{-1};
 
 #include <cstdint>
 static std::atomic<uint32_t> rgds_completed_frames{0};
-extern "C" uint32_t rgds_emulated_frames() { return rgds_completed_frames.load(std::memory_order_relaxed); }
+
+extern "C" uint32_t rgds_emulated_frames() {
+  return rgds_completed_frames.load(std::memory_order_relaxed);
+}
 
 // Nearest tag and short commit hash.
 extern const char* const kDsperateVersion;
@@ -101,9 +105,11 @@ bool verbose() {
   static const bool v = std::getenv("DS_VERBOSE") != nullptr;
   return v;
 }
+
 #define VLOG(...)                                                                                                      \
   do {                                                                                                                 \
-    if (verbose()) std::fprintf(stderr, __VA_ARGS__);                                                                  \
+    if (verbose())                                                                                                     \
+      std::fprintf(stderr, __VA_ARGS__);                                                                               \
   } while (0)
 
 using namespace ds;
@@ -268,41 +274,58 @@ std::string rom_dir_of(const std::string& rom) {
 std::string rom_stem(const std::string& rom) {
   const size_t dot = rom.find_last_of('.');
   const size_t slash = rom.find_last_of('/');
-  if (dot == std::string::npos || (slash != std::string::npos && dot < slash)) return rom;
+  if (dot == std::string::npos || (slash != std::string::npos && dot < slash)) {
+    return rom;
+  }
   return rom.substr(0, dot);
 }
+
 std::string base_name(const std::string& path) {
   const size_t slash = path.find_last_of('/');
   return slash == std::string::npos ? path : path.substr(slash + 1);
 }
+
 // Lower-cased extension, "" if none.
 std::string rom_ext(const std::string& rom) {
   const std::string stem = rom_stem(rom);
   std::string ext = rom.substr(stem.size());
-  for (char& c : ext) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+  for (char& c : ext) {
+    c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+  }
   return ext;
 }
 
 // A CIA, loose or inside a zip; read_dsiware unwraps it to the SRL the DSi slot takes.
 bool is_cia_container(const std::string& rom) {
   const std::string ext = rom_ext(rom);
-  if (ext == ".cia") return true;
+  if (ext == ".cia") {
+    return true;
+  }
   return ext == ".zip" && ds::io::zip_holds_cia(rom);
 }
 
 // Four-letter game code from a plain .nds header (offset 0x0C), read before
 // cfg setup. Zips aren't peeked; they fall back to filename config, merged by code later.
 bool peek_game_code(const std::string& rom, char out[4]) {
-  if (rom_ext(rom) != ".nds") return false;
+  if (rom_ext(rom) != ".nds") {
+    return false;
+  }
   FILE* f = std::fopen(rom.c_str(), "rb");
-  if (!f) return false;
+  if (!f) {
+    return false;
+  }
   char code[4] = {};
   const bool ok = std::fseek(f, 0x0C, SEEK_SET) == 0 && std::fread(code, 1, 4, f) == 4;
   std::fclose(f);
   // Must be four printable characters.
-  for (int i = 0; ok && i < 4; ++i)
-    if (code[i] < 0x20 || code[i] >= 0x7f) return false;
-  if (!ok) return false;
+  for (int i = 0; ok && i < 4; ++i) {
+    if (code[i] < 0x20 || code[i] >= 0x7f) {
+      return false;
+    }
+  }
+  if (!ok) {
+    return false;
+  }
   std::memcpy(out, code, 4);
   return true;
 }
@@ -315,25 +338,33 @@ std::string save_path(const std::string& rom, const std::string& dir) {
 bool aa_on(const std::string& v) {
   return v == "true" || v == "1" || v == "yes" || v == "on" || v == "accurate" || v == "enhanced" || v == "smooth";
 }
-void apply_aa(NDS& nds, bool on) { nds.gpu3d.renderer().set_aa(on); }
+
+void apply_aa(NDS& nds, bool on) {
+  nds.gpu3d.renderer().set_aa(on);
+}
 
 // False when the save file is there and could not be read: the game must not
 // start, or its first write would replace a save nobody has seen (upstream 12ac4c59).
 bool load_save(NDS& nds, const std::string& path) {
-  if (!nds.cart) return true;
+  if (!nds.cart) {
+    return true;
+  }
   FILE* f = std::fopen(path.c_str(), "rb");
   if (!f) {
     if (errno != ENOENT) {
       std::fprintf(stderr, "save: cannot open %s: %s\n", path.c_str(), std::strerror(errno));
       return false;
     }
-    if (!nds.cart->save_type_listed())
+    if (!nds.cart->save_type_listed()) {
       VLOG("save: game code not in the save list; the chip is detected on first use\n");
+    }
     return true;
   }
   std::vector<u8> data;
   u8 buf[65536];
-  for (size_t got; (got = std::fread(buf, 1, sizeof buf, f)) > 0;) data.insert(data.end(), buf, buf + got);
+  for (size_t got; (got = std::fread(buf, 1, sizeof buf, f)) > 0;) {
+    data.insert(data.end(), buf, buf + got);
+  }
   // A read cut short is not a save of another size: nothing is loaded, and no .bak is made from the part read.
   const bool read_error = std::ferror(f) != 0;
   std::fclose(f);
@@ -349,18 +380,21 @@ bool load_save(NDS& nds, const std::string& path) {
   // First write resizes to the chip's size, which would cut off/pad the
   // player's original: keep it as .bak.
   const std::string bak = path + ".bak";
-  if (r.chip_bytes)
+  if (r.chip_bytes) {
     std::fprintf(stderr, "save: %s is %zu bytes but the game's save chip holds %u; the original is kept as %s\n",
                  path.c_str(), data.size(), r.chip_bytes, bak.c_str());
-  else
+  } else {
     std::fprintf(stderr, "save: %s is %zu bytes, a size no save chip has; ignored, the original is kept as %s\n",
                  path.c_str(), data.size(), bak.c_str());
+  }
   if (FILE* e = std::fopen(bak.c_str(), "rb")) {
     std::fclose(e);
     return true;
   } // earlier original wins
   std::string err;
-  if (!ds::write_file_atomic(bak, data.data(), data.size(), err)) std::fprintf(stderr, "save: %s\n", err.c_str());
+  if (!ds::write_file_atomic(bak, data.data(), data.size(), err)) {
+    std::fprintf(stderr, "save: %s\n", err.c_str());
+  }
   return true;
 }
 
@@ -373,7 +407,9 @@ bool close_on_card(FILE* f) {
 }
 
 bool rename_on_card(const std::string& from, const std::string& to) {
-  if (std::rename(from.c_str(), to.c_str()) != 0) return false;
+  if (std::rename(from.c_str(), to.c_str()) != 0) {
+    return false;
+  }
   const size_t slash = to.find_last_of('/');
   const int dir = open(slash == std::string::npos ? "." : to.substr(0, slash).c_str(), O_RDONLY | O_DIRECTORY);
   if (dir >= 0) {
@@ -384,7 +420,9 @@ bool rename_on_card(const std::string& from, const std::string& to) {
 }
 
 void write_save(NDS& nds, const std::string& path) {
-  if (!nds.cart || nds.cart->sram().empty()) return;
+  if (!nds.cart || nds.cart->sram().empty()) {
+    return;
+  }
   // Write-then-rename: a power cut mid-write leaves the previous file.
   const std::string tmp = path + ".tmp";
   FILE* f = std::fopen(tmp.c_str(), "wb");
@@ -415,18 +453,24 @@ bool write_png(NDS& nds, const std::string& path, const ds::sdl::Display::Layout
   std::vector<u8> rgba(static_cast<size_t>(w) * h * 4, 0);
   for (int i = 0; i < Disp::SCREENS; ++i) {
     const Disp::View& v = views[i];
-    if (!v.shown || v.rect.w <= 0 || v.rect.h <= 0) continue;
+    if (!v.shown || v.rect.w <= 0 || v.rect.h <= 0) {
+      continue;
+    }
     const u32* fb = nds.gpu.framebuffer(v.screen);
     // Inset at its resting opacity (the touch ramp is live-only).
     const u32 alpha = v.direct ? 255 : static_cast<u32>(std::clamp(layout.pip_alpha, 0.0, 1.0) * 255.0 + 0.5);
     for (int y = 0; y < v.rect.h; ++y) {
       const int dy = v.rect.y + y;
-      if (dy < 0 || dy >= h) continue;
+      if (dy < 0 || dy >= h) {
+        continue;
+      }
       const int sy = static_cast<int>(static_cast<long>(y) * ds::SCREEN_H / v.rect.h);
       u8* dst = rgba.data() + (static_cast<size_t>(dy) * w + v.rect.x) * 4;
       for (int x = 0; x < v.rect.w; ++x) {
         const int dx = v.rect.x + x;
-        if (dx < 0 || dx >= w) continue;
+        if (dx < 0 || dx >= w) {
+          continue;
+        }
         const int sx = static_cast<int>(static_cast<long>(x) * ds::SCREEN_W / v.rect.w);
         u32 c = fb[sy * ds::SCREEN_W + sx]; // ARGB8888
         if (alpha < 255) {
@@ -452,7 +496,9 @@ bool write_png(NDS& nds, const std::string& path, const ds::sdl::Display::Layout
   const std::string tmp = path + ".tmp";
   FILE* f = std::fopen(tmp.c_str(), "wb");
   const bool ok = f && std::fwrite(png, 1, len, f) == len;
-  if (f) std::fclose(f);
+  if (f) {
+    std::fclose(f);
+  }
   std::free(png); // miniz allocates with plain malloc (MZ_MALLOC is not overridden)
   if (!ok || std::rename(tmp.c_str(), path.c_str()) != 0) {
     std::fprintf(stderr, "png: cannot write %s\n", path.c_str());
@@ -470,7 +516,9 @@ void screenshot(NDS& nds, const std::string& dir, const ds::sdl::Display::Layout
   std::strftime(stamp, sizeof stamp, "%Y%m%d-%H%M%S", std::localtime(&now));
   std::string code(nds.cart ? nds.cart->header().game_code : "NONE", 4);
   const std::string path = dir + "/" + code + "-" + stamp + ".png";
-  if (write_png(nds, path, layout)) std::fprintf(stderr, "screenshot: %s\n", path.c_str());
+  if (write_png(nds, path, layout)) {
+    std::fprintf(stderr, "screenshot: %s\n", path.c_str());
+  }
 }
 
 std::string state_path(NDS& nds, const std::string& dir, int slot) {
@@ -489,10 +537,14 @@ std::string auto_state_path(NDS& nds, const std::string& dir) {
 // Left in place: a SIGKILL can't overwrite it, a clean exit does anyway.
 std::string autoload_path(NDS& nds, const std::string& dir, bool enabled) {
   // Never for cart-less boot: auto_state_path() keys on "NONE".
-  if (!enabled || !nds.cart) return {};
+  if (!enabled || !nds.cart) {
+    return {};
+  }
   const std::string path = auto_state_path(nds, dir);
   FILE* f = std::fopen(path.c_str(), "rb");
-  if (!f) return {};
+  if (!f) {
+    return {};
+  }
   std::fclose(f);
   return path;
 }
@@ -511,15 +563,20 @@ void write_layout_chunk(ds::state::Writer& w, const ds::sdl::Display::Layout& l)
 
 bool read_layout_chunk(ds::state::Reader& r, ds::sdl::Display::Layout& l) {
   using Disp = ds::sdl::Display;
-  if (r.at_end() || !r.begin("VIEW")) return false;
+  if (r.at_end() || !r.begin("VIEW")) {
+    return false;
+  }
   u8 mode = 0, primary = 0, corner = 0;
   double pip = l.pip, dominant = l.dominant;
   r.fields(mode, primary, corner);
-  if (r.more()) r.fields(pip, dominant);
+  if (r.more()) {
+    r.fields(pip, dominant);
+  }
   r.end();
   if (!r.ok() || mode >= static_cast<u8>(Disp::Mode::Count) || primary > 1 ||
-      corner >= static_cast<u8>(Disp::Corner::Count))
+      corner >= static_cast<u8>(Disp::Corner::Count)) {
     return false;
+  }
   l.mode = static_cast<Disp::Mode>(mode);
   l.primary = primary;
   l.corner = static_cast<Disp::Corner>(corner);
@@ -536,6 +593,7 @@ struct CheevosStateHook {
   // False: nothing to carry, chunk not written.
   virtual bool save(u32& game_id, std::vector<u8>& blob) = 0;
 };
+
 CheevosStateHook* g_cheevos_state = nullptr;
 
 // A state loaded before cheevos sign-in/fetch completes is held here and
@@ -547,10 +605,14 @@ struct PendingCheevosState {
 } g_cheevos_pending;
 
 void write_cheevos_chunk(ds::state::Writer& w) {
-  if (!g_cheevos_state) return;
+  if (!g_cheevos_state) {
+    return;
+  }
   u32 game_id = 0;
   std::vector<u8> blob;
-  if (!g_cheevos_state->save(game_id, blob) || blob.empty()) return;
+  if (!g_cheevos_state->save(game_id, blob) || blob.empty()) {
+    return;
+  }
   w.begin("CHVO");
   w.put(game_id);
   w.vec(blob);
@@ -616,7 +678,9 @@ bool load_state_file(NDS& nds, const std::string& path, ds::sdl::Display::Layout
     std::fseek(f, 0, SEEK_SET);
     if (n > 0) {
       bytes.resize(static_cast<size_t>(n));
-      if (std::fread(bytes.data(), 1, bytes.size(), f) != bytes.size()) bytes.clear();
+      if (std::fread(bytes.data(), 1, bytes.size(), f) != bytes.size()) {
+        bytes.clear();
+      }
     }
     std::fclose(f);
   }
@@ -683,7 +747,9 @@ void Session::open(NDS& nds, const ds::sdl::Config& cfg, const std::string& rom,
   game_ini.clear();
   if (nds.cart) {
     game_ini = ds::sdl::Config::game_path_rom(rom_path);
-    if (game_ini.empty()) game_ini = ds::sdl::Config::game_path_code(nds.cart->header().game_code);
+    if (game_ini.empty()) {
+      game_ini = ds::sdl::Config::game_path_code(nds.cart->header().game_code);
+    }
   }
 
   // usrcheat.dat from paths.cheats, beside the ROM, or the config dir.
@@ -697,7 +763,9 @@ void Session::open(NDS& nds, const ds::sdl::Config& cfg, const std::string& rom,
       static const std::string tail = "usrcheat.dat";
       return s.size() >= tail.size() && s.compare(s.size() - tail.size(), tail.size(), tail) == 0;
     };
-    while (db.size() > 1 && (db.back() == '/' || db.back() == '\\')) db.pop_back();
+    while (db.size() > 1 && (db.back() == '/' || db.back() == '\\')) {
+      db.pop_back();
+    }
     if (!ends_with_db(db)) {
       std::string joined = db + "/usrcheat.dat";
       if (FILE* f = std::fopen(joined.c_str(), "rb")) {
@@ -720,7 +788,9 @@ void Session::open(NDS& nds, const ds::sdl::Config& cfg, const std::string& rom,
     // Header from the loaded cart, not the file at rom_path: a zipped game's
     // file starts with the archive header, so every lookup would miss.
     u8 header[512] = {};
-    if (nds.cart) nds.cart->rom_read(0, header, sizeof header);
+    if (nds.cart) {
+      nds.cart->rom_read(0, header, sizeof header);
+    }
     if (nds.cart && ds::cheat::load_for_header(db, header, cheats, err)) {
       VLOG("cheats: %s -- %zu codes in %zu groups\n", cheats.name.c_str(), cheats.codes.size(), cheats.groups.size());
       nds.cheats.codes = cheats.codes;
@@ -729,39 +799,56 @@ void Session::open(NDS& nds, const ds::sdl::Config& cfg, const std::string& rom,
     }
   }
   // Names, not indices: a database update renumbers; a stale name is dropped.
-  if (!cheats.codes.empty())
+  if (!cheats.codes.empty()) {
     cheats_on_path = states_dir + "/" + std::string(nds.cart ? nds.cart->header().game_code : "NONE", 4) + ".cheats";
+  }
 }
 
 void Session::load_enabled(NDS& nds) const {
-  if (cheats_on_path.empty()) return;
+  if (cheats_on_path.empty()) {
+    return;
+  }
   FILE* f = std::fopen(cheats_on_path.c_str(), "rb");
-  if (!f) return;
+  if (!f) {
+    return;
+  }
   char line[512];
   size_t on = 0;
   while (std::fgets(line, sizeof line, f)) {
     std::string want(line);
-    while (!want.empty() && (want.back() == '\n' || want.back() == '\r')) want.pop_back();
-    if (want.empty()) continue;
-    for (ds::cheat::Code& c : nds.cheats.codes)
+    while (!want.empty() && (want.back() == '\n' || want.back() == '\r')) {
+      want.pop_back();
+    }
+    if (want.empty()) {
+      continue;
+    }
+    for (ds::cheat::Code& c : nds.cheats.codes) {
       if (!c.is_note() && c.name == want) {
         c.enabled = true;
         ++on;
       }
+    }
   }
   std::fclose(f);
-  if (on) VLOG("cheats: %zu enabled from %s\n", on, cheats_on_path.c_str());
+  if (on) {
+    VLOG("cheats: %zu enabled from %s\n", on, cheats_on_path.c_str());
+  }
 }
 
 void Session::save_enabled(NDS& nds) const {
-  if (cheats_on_path.empty()) return;
+  if (cheats_on_path.empty()) {
+    return;
+  }
   FILE* f = std::fopen(cheats_on_path.c_str(), "wb");
   if (!f) {
     std::fprintf(stderr, "cheats: cannot write %s\n", cheats_on_path.c_str());
     return;
   }
-  for (const ds::cheat::Code& c : nds.cheats.codes)
-    if (c.enabled && !c.is_note()) std::fprintf(f, "%s\n", c.name.c_str());
+  for (const ds::cheat::Code& c : nds.cheats.codes) {
+    if (c.enabled && !c.is_note()) {
+      std::fprintf(f, "%s\n", c.name.c_str());
+    }
+  }
   std::fclose(f);
 }
 
@@ -773,20 +860,31 @@ struct CursorDst {
   u32 h;
   const u16* xrun;
 };
+
 void draw_cursor(const CursorDst& d, int cx, int cy, int size) {
   auto fill = [&](int x, int y, u32 colour) {
-    if (x < 0 || x > 255 || y < 0 || y > 191) return;
+    if (x < 0 || x > 255 || y < 0 || y > 191) {
+      return;
+    }
     const u32 w = d.xrun ? d.xrun[ds::SCREEN_W] : ds::SCREEN_W;
-    for (u32 yy = u32(y) * d.h / 192; yy < u32(y + 1) * d.h / 192; ++yy)
-      for (u32 xx = u32(x) * w / 256; xx < u32(x + 1) * w / 256; ++xx) d.px[yy * d.pitch + xx] = colour;
+    for (u32 yy = u32(y) * d.h / 192; yy < u32(y + 1) * d.h / 192; ++yy) {
+      for (u32 xx = u32(x) * w / 256; xx < u32(x + 1) * w / 256; ++xx) {
+        d.px[yy * d.pitch + xx] = colour;
+      }
+    }
   };
   // `size` scales the shape: arms `size` wide, 3*size long, size x size centre.
   auto box = [&](int x0, int y0, int w, int h, u32 colour) {
-    for (int y = y0; y < y0 + h; ++y)
-      for (int x = x0; x < x0 + w; ++x) fill(x, y, colour);
+    for (int y = y0; y < y0 + h; ++y) {
+      for (int x = x0; x < x0 + w; ++x) {
+        fill(x, y, colour);
+      }
+    }
   };
   const u32 outline = 0xFF14263B, line = 0xFF4EBBFF, centre = 0xFFE9F4FF;
-  if (size < 1) size = 1;
+  if (size < 1) {
+    size = 1;
+  }
   const int arm = 3 * size, half = size / 2; // the centre box spans [cx-half, cx-half+size)
   const int c0 = -half, c1 = -half + size;   // centre extent relative to cx/cy
   box(cx + c0 - arm - 1, cy + c0 - 1, 2 * arm + size + 2, size + 2, outline); // horizontal bar outline
@@ -798,7 +896,10 @@ void draw_cursor(const CursorDst& d, int cx, int cy, int size) {
 
 // A launcher's SIGTERM (or Ctrl-C) must still flush the battery save.
 volatile std::sig_atomic_t g_signalled = 0;
-void on_signal(int) { g_signalled = 1; }
+
+void on_signal(int) {
+  g_signalled = 1;
+}
 
 // [video] settings, re-read/re-applied from the pause menu, not just at boot.
 // parse_video() is pure (no SDL); open_displays() does the set_* calls that
@@ -835,7 +936,9 @@ bool parse_layout_cycle(const std::string& cyc, std::vector<ds::sdl::Display::Mo
   out.clear();
   for (size_t at = 0; at <= cyc.size();) {
     size_t end = cyc.find(',', at);
-    if (end == std::string::npos) end = cyc.size();
+    if (end == std::string::npos) {
+      end = cyc.size();
+    }
     std::string name = cyc.substr(at, end - at);
     name.erase(0, name.find_first_not_of(' '));
     name.erase(name.find_last_not_of(' ') + 1);
@@ -844,7 +947,9 @@ bool parse_layout_cycle(const std::string& cyc, std::vector<ds::sdl::Display::Mo
       std::fprintf(stderr, "unknown layout %s in layout_cycle\n", name.c_str());
       return false;
     }
-    if (!name.empty()) out.push_back(m);
+    if (!name.empty()) {
+      out.push_back(m);
+    }
     at = end + 1;
   }
   return true;
@@ -853,7 +958,9 @@ bool parse_layout_cycle(const std::string& cyc, std::vector<ds::sdl::Display::Mo
 bool parse_video(const ds::sdl::Config& cfg, VideoSetup& vs) {
   using Disp = ds::sdl::Display;
   vs.scale = cfg.num("video.scale", 2);
-  if (vs.scale < 1) vs.scale = 1;
+  if (vs.scale < 1) {
+    vs.scale = 1;
+  }
   vs.fullscreen = cfg.flag("video.fullscreen", false);
   vs.linear = cfg.flag("video.linear", false);
   vs.vsync = cfg.flag("video.vsync", true);
@@ -867,20 +974,25 @@ bool parse_video(const ds::sdl::Config& cfg, VideoSetup& vs) {
   vs.seam_blend = 0;
   {
     const std::string sm = cfg.str("video.seam", "dark");
-    if (sm == "blend") vs.seam_blend = 1;
-    else if (sm == "blend_linear") vs.seam_blend = 2;
-    else if (sm != "dark") {
+    if (sm == "blend") {
+      vs.seam_blend = 1;
+    } else if (sm == "blend_linear") {
+      vs.seam_blend = 2;
+    } else if (sm != "dark") {
       std::fprintf(stderr, "unknown seam %s (dark | blend | blend_linear)\n", sm.c_str());
       return false;
     }
-    if (vs.linear && (vs.grid_s > 0.0 || vs.seam_blend || cfg.str("video.chunky", "false") != "false"))
+    if (vs.linear && (vs.grid_s > 0.0 || vs.seam_blend || cfg.str("video.chunky", "false") != "false")) {
       std::fprintf(stderr, "video.linear takes precedence over lcd_grid, seam and chunky\n");
+    }
   }
   {
     const std::string c = cfg.str("video.chunky_cell", "auto");
-    if (c == "auto") vs.chunky_cell = -1;
-    else if (c == "pair" || c == "2x") vs.chunky_cell = 0;
-    else {
+    if (c == "auto") {
+      vs.chunky_cell = -1;
+    } else if (c == "pair" || c == "2x") {
+      vs.chunky_cell = 0;
+    } else {
       vs.chunky_cell = std::atoi(c.c_str());
       if (vs.chunky_cell < 2 || vs.chunky_cell > 64) {
         std::fprintf(stderr, "chunky_cell %s: auto | pair | 2..64\n", c.c_str());
@@ -892,13 +1004,19 @@ bool parse_video(const ds::sdl::Config& cfg, VideoSetup& vs) {
   vs.chunky = 0;
   {
     const std::string c = cfg.str("video.chunky", "false");
-    if (c == "tl") vs.chunky = 1;
-    else if (c == "mean" || c == "true" || c == "1" || c == "yes" || c == "on") vs.chunky = 2;
-    else if (c == "min") vs.chunky = 4;
-    else if (c == "max") vs.chunky = 5;
-    else if (c == "mode") vs.chunky = 3;
-    else if (c == "extreme") vs.chunky = 6;
-    else if (!(c == "false" || c == "0" || c == "no" || c == "off" || c.empty())) {
+    if (c == "tl") {
+      vs.chunky = 1;
+    } else if (c == "mean" || c == "true" || c == "1" || c == "yes" || c == "on") {
+      vs.chunky = 2;
+    } else if (c == "min") {
+      vs.chunky = 4;
+    } else if (c == "max") {
+      vs.chunky = 5;
+    } else if (c == "mode") {
+      vs.chunky = 3;
+    } else if (c == "extreme") {
+      vs.chunky = 6;
+    } else if (!(c == "false" || c == "0" || c == "no" || c == "off" || c.empty())) {
       std::fprintf(stderr, "unknown chunky %s (mean | extreme | mode | tl | min | max | false)\n", c.c_str());
       return false;
     }
@@ -912,9 +1030,11 @@ bool parse_video(const ds::sdl::Config& cfg, VideoSetup& vs) {
       std::fprintf(stderr, "unknown layout %s\n", l.c_str());
       return false;
     }
-    if (sc == "top") vs.layout.primary = 0;
-    else if (sc == "bottom") vs.layout.primary = 1;
-    else {
+    if (sc == "top") {
+      vs.layout.primary = 0;
+    } else if (sc == "bottom") {
+      vs.layout.primary = 1;
+    } else {
       std::fprintf(stderr, "unknown screen %s (top | bottom)\n", sc.c_str());
       return false;
     }
@@ -922,8 +1042,12 @@ bool parse_video(const ds::sdl::Config& cfg, VideoSetup& vs) {
       std::fprintf(stderr, "unknown pip_corner %s (tl | tr | bl | br)\n", co.c_str());
       return false;
     }
-    if (!parse_layout_cycle(cfg.str("video.layout_cycle", kDefaultLayoutCycle), vs.layout_cycle)) return false;
-    if (vs.layout_cycle.empty()) vs.layout_cycle.push_back(vs.layout.mode);
+    if (!parse_layout_cycle(cfg.str("video.layout_cycle", kDefaultLayoutCycle), vs.layout_cycle)) {
+      return false;
+    }
+    if (vs.layout_cycle.empty()) {
+      vs.layout_cycle.push_back(vs.layout.mode);
+    }
     vs.layout.pip = std::clamp(cfg.real("video.pip_scale", 1.0 / 3.0), 0.1, 0.9);
     vs.layout.pip_alpha = std::clamp(cfg.real("video.pip_alpha", 1.0), 0.0, 1.0);
     vs.layout.gap_auto = cfg.str("video.screen_gap", "0") == "auto"; // the pair pushed to the edges
@@ -951,7 +1075,9 @@ bool parse_video(const ds::sdl::Config& cfg, VideoSetup& vs) {
 // present, e.g. a dmabuf allocation failing on a CMA pool full of page cache,
 // takes the other down to scanline scaling with it. False if still mixed.
 bool sync_dual_modes(ds::sdl::Display& a, ds::sdl::Display& b) {
-  if (a.scaling() == b.scaling()) return true;
+  if (a.scaling() == b.scaling()) {
+    return true;
+  }
   (a.scaling() ? b : a).drop_gpu_present("dropped to match the other window");
   return a.scaling() == b.scaling();
 }
@@ -972,8 +1098,9 @@ bool open_displays(const VideoSetup& vs, ds::sdl::Display& display, ds::sdl::Dis
     display2.set_integer_scale(vs.int_scale);
     if (!display.open("RG DS Core", vs.scale, vs.fullscreen, vs.linear, vs.vsync, vs.layout, 0, vs.upper_display) ||
         !display2.open("RG DS Core (Bottom)", vs.scale, vs.fullscreen, vs.linear, vs.vsync, vs.layout, 1,
-                       vs.lower_display))
+                       vs.lower_display)) {
       return false;
+    }
     if (!sync_dual_modes(display, display2)) {
       std::fprintf(stderr, "dual-window: mixed display modes\n");
       return false;
@@ -987,7 +1114,9 @@ bool open_displays(const VideoSetup& vs, ds::sdl::Display& display, ds::sdl::Dis
   display.set_sinks(vs.panel_sink, vs.want_sink);
   display.set_integer_scale(vs.int_scale);
   display.set_grid_strength(vs.linear ? 0.0 : vs.grid_s);
-  if (!vs.linear) display.set_disp_grid(static_cast<u8>(((256 - vs.grid) * 255) / 256));
+  if (!vs.linear) {
+    display.set_disp_grid(static_cast<u8>(((256 - vs.grid) * 255) / 256));
+  }
   return display.open("RG DS Core", vs.scale, vs.fullscreen, vs.linear, vs.vsync, vs.layout);
 }
 
@@ -997,11 +1126,14 @@ bool open_displays(const VideoSetup& vs, ds::sdl::Display& display, ds::sdl::Dis
 // DS_STARTUP_TRACE=1 (or DS_HIRES_DEBUG): monotonic stamps of the startup stages.
 static void startup_stage(const char* what) {
   static const bool on = std::getenv("DS_STARTUP_TRACE") || std::getenv("DS_HIRES_DEBUG");
-  if (!on) return;
+  if (!on) {
+    return;
+  }
   timespec t{};
   clock_gettime(CLOCK_MONOTONIC, &t);
   std::fprintf(stderr, "startup: %s at %.1f ms\n", what, t.tv_sec * 1e3 + t.tv_nsec / 1e6);
 }
+
 static int run(int argc, char** argv) {
   startup_stage("run");
   const char* rom = nullptr;
@@ -1037,116 +1169,209 @@ static int run(int argc, char** argv) {
   // [M] doesn't swallow `--chunky game.nds` as its mode.
   const char* rom_word = nullptr;
   auto looks_like_rom = [](const char* w) {
-    if (w[0] == '-') return false;
+    if (w[0] == '-') {
+      return false;
+    }
     const std::string ext = rom_ext(w);
-    if (ext == ".nds" || ext == ".zip") return true;
+    if (ext == ".nds" || ext == ".zip") {
+      return true;
+    }
     struct stat st;
     return ::stat(w, &st) == 0 && S_ISREG(st.st_mode);
   };
-  for (int i = 1; i < argc && !rom_word; ++i)
-    if (looks_like_rom(argv[i])) rom_word = argv[i];
+  for (int i = 1; i < argc && !rom_word; ++i) {
+    if (looks_like_rom(argv[i])) {
+      rom_word = argv[i];
+    }
+  }
   // Command line is one more settings layer, applied after the files.
   ds::sdl::Config cli;
   for (int i = 1; i < argc; ++i) {
-    auto arg = [&](const char* name) { return !std::strcmp(argv[i], name) && i + 1 < argc; };
-    auto flag = [&](const char* name) { return !std::strcmp(argv[i], name); };
+    auto arg = [&](const char* name) {
+      return !std::strcmp(argv[i], name) && i + 1 < argc;
+    };
+    auto flag = [&](const char* name) {
+      return !std::strcmp(argv[i], name);
+    };
     // Next word unless it's another option or the game.
     auto optional = [&](const char* fallback) {
       return i + 1 < argc && argv[i + 1][0] != '-' && argv[i + 1] != rom_word ? argv[++i] : fallback;
     };
-    if (arg("--bios9")) cli.set("paths.bios9", argv[++i]);
-    else if (arg("--bios7")) cli.set("paths.bios7", argv[++i]);
-    else if (arg("--firmware")) cli.set("paths.firmware", argv[++i]);
-    else if (flag("--dsi-mode")) dsi_mode = true;
-    else if (flag("--dsi-enhanced")) cli.set("emu.dsi_enhanced", "true");
-    else if (flag("--no-dsi-enhanced")) cli.set("emu.dsi_enhanced", "false");
-    else if (flag("--ds-mode")) ds_mode = true;
-    else if (arg("--bios9i")) bios9i = argv[++i];
-    else if (arg("--bios7i")) bios7i = argv[++i];
-    else if (arg("--dsi-nand")) dsi_nand = argv[++i];
-    else if (arg("--dsi-tmd")) dsi_tmd = argv[++i];
-    else if (arg("--dsi-font")) dsi_font = argv[++i];
-    else if (arg("--dsi-sd")) dsi_sd = argv[++i];
-    else if (flag("--dsi-offline")) { /* This build is already offline. */ } else if (flag("--dsi-menu"))
+    if (arg("--bios9")) {
+      cli.set("paths.bios9", argv[++i]);
+    } else if (arg("--bios7")) {
+      cli.set("paths.bios7", argv[++i]);
+    } else if (arg("--firmware")) {
+      cli.set("paths.firmware", argv[++i]);
+    } else if (flag("--dsi-mode")) {
+      dsi_mode = true;
+    } else if (flag("--dsi-enhanced")) {
+      cli.set("emu.dsi_enhanced", "true");
+    } else if (flag("--no-dsi-enhanced")) {
+      cli.set("emu.dsi_enhanced", "false");
+    } else if (flag("--ds-mode")) {
+      ds_mode = true;
+    } else if (arg("--bios9i")) {
+      bios9i = argv[++i];
+    } else if (arg("--bios7i")) {
+      bios7i = argv[++i];
+    } else if (arg("--dsi-nand")) {
+      dsi_nand = argv[++i];
+    } else if (arg("--dsi-tmd")) {
+      dsi_tmd = argv[++i];
+    } else if (arg("--dsi-font")) {
+      dsi_font = argv[++i];
+    } else if (arg("--dsi-sd")) {
+      dsi_sd = argv[++i];
+    } else if (flag("--dsi-offline")) { /* This build is already offline. */
+    } else if (flag("--dsi-menu")) {
       dsi_menu = true;
-    else if (flag("--dsi-hide-installed")) dsi_hide_installed = true;
-    else if (arg("--config")) config_arg = argv[++i];
-    else if (arg("--write-config")) {
+    } else if (flag("--dsi-hide-installed")) {
+      dsi_hide_installed = true;
+    } else if (arg("--config")) {
+      config_arg = argv[++i];
+    } else if (arg("--write-config")) {
       ds::sdl::Config::write_default(argv[++i], true);
       return 0;
-    } else if (arg("--scale")) cli.set("video.scale", argv[++i]);
-    else if (flag("--dual-window")) cli.set("video.dual_window", "true");
-    else if (arg("--pacing")) cli.set("emu.pacing", argv[++i]);
-    else if (arg("--layout")) cli.set("video.layout", argv[++i]);
-    else if (arg("--screen")) cli.set("video.screen", argv[++i]);
-    else if (arg("--pip-alpha")) cli.set("video.pip_alpha", argv[++i]);
-    else if (arg("--screen-gap")) cli.set("video.screen_gap", argv[++i]);
-    else if (arg("--dominant-ratio")) cli.set("video.dominant_ratio", argv[++i]);
-    else if (arg("--dominant-threshold")) cli.set("video.dominant_threshold", argv[++i]);
-    else if (flag("--integer-scale")) cli.set("video.integer_scale", optional("under"));
-    else if (arg("--frames")) frame_limit = std::atol(argv[++i]);
-    else if (flag("--rtc-host")) rtc_host = true;
-    else if (arg("--lan-host")) lan_host = argv[++i];
-    else if (arg("--lan-join")) lan_join = argv[++i];
-    else if (arg("--lan-name")) {
+    } else if (arg("--scale")) {
+      cli.set("video.scale", argv[++i]);
+    } else if (flag("--dual-window")) {
+      cli.set("video.dual_window", "true");
+    } else if (arg("--pacing")) {
+      cli.set("emu.pacing", argv[++i]);
+    } else if (arg("--layout")) {
+      cli.set("video.layout", argv[++i]);
+    } else if (arg("--screen")) {
+      cli.set("video.screen", argv[++i]);
+    } else if (arg("--pip-alpha")) {
+      cli.set("video.pip_alpha", argv[++i]);
+    } else if (arg("--screen-gap")) {
+      cli.set("video.screen_gap", argv[++i]);
+    } else if (arg("--dominant-ratio")) {
+      cli.set("video.dominant_ratio", argv[++i]);
+    } else if (arg("--dominant-threshold")) {
+      cli.set("video.dominant_threshold", argv[++i]);
+    } else if (flag("--integer-scale")) {
+      cli.set("video.integer_scale", optional("under"));
+    } else if (arg("--frames")) {
+      frame_limit = std::atol(argv[++i]);
+    } else if (flag("--rtc-host")) {
+      rtc_host = true;
+    } else if (arg("--lan-host")) {
+      lan_host = argv[++i];
+    } else if (arg("--lan-join")) {
+      lan_join = argv[++i];
+    } else if (arg("--lan-name")) {
       lan_name = argv[++i];
       lan_name_set = true;
-    } else if (flag("--netplay")) netplay = true; // join a session heard on the LAN, else host one
-    else if (flag("--internet")) internet = true; // exclusive with local wireless
-    else if (arg("--dns")) dns_arg = argv[++i];
-    else if (flag("--clear-cache")) clear_cache = true;
-    else if (arg("--record")) record = argv[++i];
-    else if (arg("--replay")) replay = argv[++i];
-    else if (arg("--save")) save_arg = argv[++i];
-    else if (arg("--load-state")) load_state = argv[++i];
-    else if (arg("--autosave-png")) cli.set("emu.autosave_png", argv[++i]);
-    else if (flag("--autoload")) cli.set("emu.autoload", "true");
-    else if (flag("--no-autoload")) cli.set("emu.autoload", "false");
-    else if (arg("--stats-from")) stats_from = std::atol(argv[++i]);
-    else if (flag("--fullscreen")) cli.set("video.fullscreen", "true");
-    else if (flag("--linear")) cli.set("video.linear", "true");
-    else if (arg("--lcd-grid")) cli.set("video.lcd_grid", argv[++i]);
-    else if (flag("--chunky")) cli.set("video.chunky", optional("mean"));
-    else if (arg("--chunky-threshold")) cli.set("video.chunky_threshold", argv[++i]);
-    else if (arg("--chunky-cell")) cli.set("video.chunky_cell", argv[++i]);
-    else if (arg("--seam")) cli.set("video.seam", argv[++i]);
-    else if (arg("--sink")) cli.set("video.sink", argv[++i]);
-    else if (flag("--disp")) cli.set("video.sink", "disp");
-    else if (flag("--no-disp")) cli.set("video.disp", "false");
-    else if (flag("--fbdev")) cli.set("video.sink", "fbdev");
-    else if (flag("--no-fbdev")) cli.set("video.fbdev", "false");
-    else if (flag("--gpu-present")) cli.set("video.gpu_present", "true");
-    else if (flag("--no-gpu-present")) cli.set("video.gpu_present", "false");
-    else if (flag("--no-audio")) cli.set("audio.enabled", "false");
-    else if (arg("--volume")) cli.set("audio.volume", argv[++i]);
-    else if (arg("--audio-buffer")) cli.set("audio.buffer_size", argv[++i]);
-    else if (arg("--speed")) cli.set("emu.speed", argv[++i]);
-    else if (arg("--limiter")) cli.set("emu.limiter", argv[++i]);
-    else if (flag("--no-mic")) cli.set("audio.mic", "false");
-    else if (flag("--no-vsync")) cli.set("video.vsync", "false");
-    else if (flag("--interp")) cli.set("emu.jit", "false");
-    else if (arg("--timing")) cli.set("emu.timing", argv[++i]);
-    else if (arg("--frameskip")) cli.set("emu.frameskip", argv[++i]);
-    else if (arg("--frameskip-mode")) cli.set("emu.frameskip_mode", argv[++i]);
-    else if (flag("--frameskip-capture")) cli.set("emu.frameskip_capture", "true");
-    else if (flag("--no-frameskip-capture")) cli.set("emu.frameskip_capture", "false");
-    else if (flag("--aa")) cli.set("video.aa", "true");
-    else if (flag("--no-aa")) cli.set("video.aa", "false");
-    else if (flag("--gpu3d")) cli.set("video.gpu3d", "true");
-    else if (flag("--preload-rom")) cli.set("cart.preload", "true");
-    else if (flag("--no-preload-rom")) cli.set("cart.preload", "false");
-    else if (flag("--no-gpu3d")) cli.set("video.gpu3d", "false");
+    } else if (flag("--netplay")) {
+      netplay = true; // join a session heard on the LAN, else host one
+    } else if (flag("--internet")) {
+      internet = true; // exclusive with local wireless
+    } else if (arg("--dns")) {
+      dns_arg = argv[++i];
+    } else if (flag("--clear-cache")) {
+      clear_cache = true;
+    } else if (arg("--record")) {
+      record = argv[++i];
+    } else if (arg("--replay")) {
+      replay = argv[++i];
+    } else if (arg("--save")) {
+      save_arg = argv[++i];
+    } else if (arg("--load-state")) {
+      load_state = argv[++i];
+    } else if (arg("--autosave-png")) {
+      cli.set("emu.autosave_png", argv[++i]);
+    } else if (flag("--autoload")) {
+      cli.set("emu.autoload", "true");
+    } else if (flag("--no-autoload")) {
+      cli.set("emu.autoload", "false");
+    } else if (arg("--stats-from")) {
+      stats_from = std::atol(argv[++i]);
+    } else if (flag("--fullscreen")) {
+      cli.set("video.fullscreen", "true");
+    } else if (flag("--linear")) {
+      cli.set("video.linear", "true");
+    } else if (arg("--lcd-grid")) {
+      cli.set("video.lcd_grid", argv[++i]);
+    } else if (flag("--chunky")) {
+      cli.set("video.chunky", optional("mean"));
+    } else if (arg("--chunky-threshold")) {
+      cli.set("video.chunky_threshold", argv[++i]);
+    } else if (arg("--chunky-cell")) {
+      cli.set("video.chunky_cell", argv[++i]);
+    } else if (arg("--seam")) {
+      cli.set("video.seam", argv[++i]);
+    } else if (arg("--sink")) {
+      cli.set("video.sink", argv[++i]);
+    } else if (flag("--disp")) {
+      cli.set("video.sink", "disp");
+    } else if (flag("--no-disp")) {
+      cli.set("video.disp", "false");
+    } else if (flag("--fbdev")) {
+      cli.set("video.sink", "fbdev");
+    } else if (flag("--no-fbdev")) {
+      cli.set("video.fbdev", "false");
+    } else if (flag("--gpu-present")) {
+      cli.set("video.gpu_present", "true");
+    } else if (flag("--no-gpu-present")) {
+      cli.set("video.gpu_present", "false");
+    } else if (flag("--no-audio")) {
+      cli.set("audio.enabled", "false");
+    } else if (arg("--volume")) {
+      cli.set("audio.volume", argv[++i]);
+    } else if (arg("--audio-buffer")) {
+      cli.set("audio.buffer_size", argv[++i]);
+    } else if (arg("--speed")) {
+      cli.set("emu.speed", argv[++i]);
+    } else if (arg("--limiter")) {
+      cli.set("emu.limiter", argv[++i]);
+    } else if (flag("--no-mic")) {
+      cli.set("audio.mic", "false");
+    } else if (flag("--no-vsync")) {
+      cli.set("video.vsync", "false");
+    } else if (flag("--interp")) {
+      cli.set("emu.jit", "false");
+    } else if (arg("--timing")) {
+      cli.set("emu.timing", argv[++i]);
+    } else if (arg("--frameskip")) {
+      cli.set("emu.frameskip", argv[++i]);
+    } else if (arg("--frameskip-mode")) {
+      cli.set("emu.frameskip_mode", argv[++i]);
+    } else if (flag("--frameskip-capture")) {
+      cli.set("emu.frameskip_capture", "true");
+    } else if (flag("--no-frameskip-capture")) {
+      cli.set("emu.frameskip_capture", "false");
+    } else if (flag("--aa")) {
+      cli.set("video.aa", "true");
+    } else if (flag("--no-aa")) {
+      cli.set("video.aa", "false");
+    } else if (flag("--gpu3d")) {
+      cli.set("video.gpu3d", "true");
+    } else if (flag("--preload-rom")) {
+      cli.set("cart.preload", "true");
+    } else if (flag("--no-preload-rom")) {
+      cli.set("cart.preload", "false");
+    } else if (flag("--no-gpu3d")) {
+      cli.set("video.gpu3d", "false");
+    }
     // Taken even in a build without achievements, so the same command line starts any build.
-    else if (flag("--cheevos")) cli.set("cheevos.enabled", "true");
-    else if (flag("--no-cheevos")) cli.set("cheevos.enabled", "false");
-    else if (arg("--cheevos-token")) { // implies enabled; a later --no-cheevos still wins
+    else if (flag("--cheevos")) {
+      cli.set("cheevos.enabled", "true");
+    } else if (flag("--no-cheevos")) {
+      cli.set("cheevos.enabled", "false");
+    } else if (arg("--cheevos-token")) { // implies enabled; a later --no-cheevos still wins
       cli.set("cheevos.token_file", argv[++i]);
       cli.set("cheevos.enabled", "true");
-    } else if (arg("--cheevos-user")) cli.set("cheevos.username", argv[++i]);
-    else if (arg("--cheevos-helper")) cli.set("cheevos.helper", argv[++i]);
-    else if (arg("--cheevos-badges")) cli.set("cheevos.badges", argv[++i]);
-    else if (arg("--cheevos-list")) cli.set("cheevos.list", argv[++i]);
-    else if (flag("--version")) {
+    } else if (arg("--cheevos-user")) {
+      cli.set("cheevos.username", argv[++i]);
+    } else if (arg("--cheevos-helper")) {
+      cli.set("cheevos.helper", argv[++i]);
+    } else if (arg("--cheevos-badges")) {
+      cli.set("cheevos.badges", argv[++i]);
+    } else if (arg("--cheevos-list")) {
+      cli.set("cheevos.list", argv[++i]);
+    } else if (flag("--version")) {
       std::printf("RG DS Core %s (%s)\n", kDsperateVersion, kDsperateCommit);
       return 0;
     } else if (flag("--help")) {
@@ -1156,7 +1381,9 @@ static int run(int argc, char** argv) {
       std::fprintf(stderr, "unknown option %s\n", argv[i]);
       std::fputs(kUsage, stderr);
       return 2;
-    } else rom = argv[i];
+    } else {
+      rom = argv[i];
+    }
   }
   // BootMenuDSi.nds is --dsi-mode, the way BootMenu.nds is a firmware boot;
   // neither file has to exist. ROM is dropped, becoming the cartless DSi boot.
@@ -1170,10 +1397,14 @@ static int run(int argc, char** argv) {
   // would not start at all.
   const bool dsi_mode_asked = dsi_mode; // --dsi-mode itself, not implied by a DSiWare title
   const bool rom_shortcut = rom && ds::io::is_shortcut_name(rom);
-  if (!dsi_mode && rom && !dsi_nand && (rom_shortcut || ds::io::file_is_dsiware(rom))) dsi_mode = true;
+  if (!dsi_mode && rom && !dsi_nand && (rom_shortcut || ds::io::file_is_dsiware(rom))) {
+    dsi_mode = true;
+  }
   ds::sdl::Config cfg;
   const std::string global_ini = config_arg ? std::string(config_arg) : ds::sdl::Config::global_path();
-  if (!config_arg) ds::sdl::Config::write_default(global_ini);
+  if (!config_arg) {
+    ds::sdl::Config::write_default(global_ini);
+  }
   if (!cfg.load(global_ini) && config_arg) {
     std::fprintf(stderr, "cannot read %s\n", config_arg);
     return 2;
@@ -1205,25 +1436,35 @@ static int run(int argc, char** argv) {
     } else if (!dsi_mode && !dsi_nand && header && (unit & 2) && title_hi != 0x00030004 && !(ds_mode && unit == 2)) {
       ds::sdl::Config game = cfg; // the game's own files can turn it on for that game
       char code[4];
-      if (peek_game_code(rom, code)) game.load(ds::sdl::Config::game_path_code(code));
+      if (peek_game_code(rom, code)) {
+        game.load(ds::sdl::Config::game_path_code(code));
+      }
       game.load(ds::sdl::Config::game_path_rom(rom));
       const bool want = unit == 3 || (cli.has("emu.dsi_enhanced") ? cli.flag("emu.dsi_enhanced", false)
                                                                   : game.flag("emu.dsi_enhanced", false));
-      if (want && have_bios) dsi_mode = dsi_card = true;
-      else if (want)
+      if (want && have_bios) {
+        dsi_mode = dsi_card = true;
+      } else if (want) {
         std::fprintf(stderr,
                      unit == 3 ? "%s is a DSi-only card and needs the DSi BIOS pair: --bios9i/--bios7i, or "
                                  "paths.bios9i/paths.bios7i\n"
                                : "console: DS (emu.dsi_enhanced needs the DSi BIOS pair, paths.bios9i/paths.bios7i, "
                                  "to run %s as a DSi)\n",
                      rom);
-      if (want && !have_bios && unit == 3) return 2;
+      }
+      if (want && !have_bios && unit == 3) {
+        return 2;
+      }
     }
   }
   // paths.dsi_nand stands in for --dsi-nand only under --dsi-mode.
   const std::string dsi_nand_cfg = dsi_mode_asked && !dsi_nand ? cfg.str("paths.dsi_nand") : std::string();
-  if (!dsi_nand_cfg.empty()) dsi_nand = dsi_nand_cfg.c_str();
-  if (!dsi_hide_installed) dsi_hide_installed = cfg.flag("emu.dsi_hide_installed", false);
+  if (!dsi_nand_cfg.empty()) {
+    dsi_nand = dsi_nand_cfg.c_str();
+  }
+  if (!dsi_hide_installed) {
+    dsi_hide_installed = cfg.flag("emu.dsi_hide_installed", false);
+  }
   const std::string shortcut_nand = dsi_nand ? std::string(dsi_nand) : cfg.str("paths.dsi_nand");
   if (dsi_mode) {
     // A game named with a NAND is DSiWare, installed into the session's NAND.
@@ -1291,8 +1532,11 @@ static int run(int argc, char** argv) {
                           "cheevos.username",
                           "cheevos.helper",
                           "cheevos.badges",
-                          "cheevos.list"})
-      if (cli.has(k)) cfg.set(k, cli.str(k));
+                          "cheevos.list"}) {
+      if (cli.has(k)) {
+        cfg.set(k, cli.str(k));
+      }
+    }
   };
   apply_cli();
   const std::string bios9 = cfg.str("paths.bios9"), bios7 = cfg.str("paths.bios7");
@@ -1315,17 +1559,24 @@ static int run(int argc, char** argv) {
   // Every per-game path below is derived from this string.
   const bool boot_firmware = !rom || rom_stem(base_name(rom)) == "BootMenu";
   const std::string rom_path = rom ? std::string(rom) : ds::sdl::Config::dir() + "/BootMenu.nds";
-  if (boot_firmware) VLOG("no game: booting the firmware\n");
+  if (boot_firmware) {
+    VLOG("no game: booting the firmware\n");
+  }
 
   // Per-game files on top of the global one, CLI on top of both: title ID
   // first, then filename-keyed, so the filename wins. Rerun after the cart
   // loads to cover a zip (game code unreadable until unpacked).
   auto merge_game_config = [&](const char* code) {
     std::vector<std::string> paths;
-    if (code) paths.push_back(ds::sdl::Config::game_path_code(code));
+    if (code) {
+      paths.push_back(ds::sdl::Config::game_path_code(code));
+    }
     paths.push_back(ds::sdl::Config::game_path_rom(rom_path));
-    for (const std::string& p : paths)
-      if (!p.empty() && cfg.load(p)) VLOG("config: %s\n", p.c_str());
+    for (const std::string& p : paths) {
+      if (!p.empty() && cfg.load(p)) {
+        VLOG("config: %s\n", p.c_str());
+      }
+    }
     apply_cli();
   };
   if (!boot_firmware) {
@@ -1342,9 +1593,9 @@ static int run(int argc, char** argv) {
     if (rt == "rr" || rt == "fifo") {
       sched_param sp{};
       sp.sched_priority = prio;
-      if (sched_setscheduler(0, rt == "rr" ? SCHED_RR : SCHED_FIFO, &sp) != 0)
+      if (sched_setscheduler(0, rt == "rr" ? SCHED_RR : SCHED_FIFO, &sp) != 0) {
         VLOG("realtime scheduling (%s %d) not permitted: %s\n", rt.c_str(), prio, std::strerror(errno));
-      else {
+      } else {
         VLOG("realtime scheduling: %s %d\n", rt.c_str(), prio);
       }
     }
@@ -1352,14 +1603,18 @@ static int run(int argc, char** argv) {
   }
   // CPU timing model (core/cpu/timing_mode.h), fixed before anything runs or
   // the recompiler emits its stubs. DS_TIMING wins.
-  if (cfg.has("emu.timing") && !std::getenv("DS_TIMING") && !ds::set_timing(cfg.str("emu.timing").c_str()))
+  if (cfg.has("emu.timing") && !std::getenv("DS_TIMING") && !ds::set_timing(cfg.str("emu.timing").c_str())) {
     std::fprintf(stderr, "config: emu.timing = %s is not exact, fast or turbo; fast\n", cfg.str("emu.timing").c_str());
+  }
   // A DSi session runs on the exact model unless told otherwise: the fast one is tuned on DS games, and DSi system
   // software races it. It costs a DSiWare title 6-8% on an RK3566 (upstream b400fb94).
-  if (dsi_mode && !cfg.has("emu.timing") && !std::getenv("DS_TIMING")) ds::set_timing("exact");
+  if (dsi_mode && !cfg.has("emu.timing") && !std::getenv("DS_TIMING")) {
+    ds::set_timing("exact");
+  }
   VLOG("cpu timing: %s\n", ds::timing_name());
-  if (cfg.num("emu.host_cores", 0) > 0)
+  if (cfg.num("emu.host_cores", 0) > 0) {
     ds::set_host_cores(static_cast<ds::u32>(cfg.num("emu.host_cores", 0))); // DS_HOST_CORES still wins
+  }
   VLOG("host: %u cores\n", ds::host_cores());
   // Thread layout (host_cores.h): before any worker starts, so each places itself.
   {
@@ -1368,26 +1623,33 @@ static int run(int argc, char** argv) {
     ds::set_thread_layout(on);
     // Pinning takes four CPUs of this process's own mask (host_cores.cpp), whatever its parent narrowed it to.
     const unsigned allowed = ds::host_cores(), online = std::thread::hardware_concurrency();
-    if (on && allowed < 4 && online >= 4)
+    if (on && allowed < 4 && online >= 4) {
       std::fprintf(stderr, "thread layout: this process may use %u of %u CPUs, so nothing is pinned\n", allowed,
                    online);
+    }
     VLOG("thread layout: %s\n", on && allowed >= 4 ? "pinned" : "free");
   }
 
   NDS nds;
   // The DS Rumble Pak in slot 2 (slot2/slot2.h) when RG DS Core's Game rumble is on.
-  if (rgds::rumble_pak()) nds.slot2 = std::make_unique<ds::slot2::RumblePak>();
+  if (rgds::rumble_pak()) {
+    nds.slot2 = std::make_unique<ds::slot2::RumblePak>();
+  }
   {
     // The DSi cameras' still (upstream c9602bc1): emu.dsi_camera_image, a picture (JPEG, PNG or BMP) by path or by
     // name in paths.dsi_photos. None, or one that will not decode, is a test card's colour bars. No live camera.
     std::string path = cfg.str("emu.dsi_camera_image"), err;
     const std::string dir = cfg.str("paths.dsi_photos");
-    if (!path.empty() && path.find('/') == std::string::npos && !dir.empty()) path = dir + "/" + path;
-    if (!ds::frontend::set_camera_image(nds, path, err))
+    if (!path.empty() && path.find('/') == std::string::npos && !dir.empty()) {
+      path = dir + "/" + path;
+    }
+    if (!ds::frontend::set_camera_image(nds, path, err)) {
       std::fprintf(stderr, "camera: %s; showing the colour bars\n", err.c_str());
+    }
   }
-  if (cfg.has("emu.idle_skip") && !std::getenv("DS_IDLE_SKIP"))
+  if (cfg.has("emu.idle_skip") && !std::getenv("DS_IDLE_SKIP")) {
     nds.sched.set_idle_skip(cfg.str("emu.idle_skip").c_str()); // DS_IDLE_SKIP wins
+  }
   ds::bios::UserSettings user;
   user.nickname = cfg.str("user.nickname", user.nickname);
   user.message = cfg.str("user.message", user.message);
@@ -1397,18 +1659,26 @@ static int run(int argc, char** argv) {
   user.language = static_cast<ds::u8>(cfg.num("user.language", user.language));
   // net.mode: config only speaks when no --netplay/--lan-* flag already decided.
   std::string lan_name_str = lan_name;
-  if (!lan_name_set && !user.nickname.empty()) lan_name_str = user.nickname;
+  if (!lan_name_set && !user.nickname.empty()) {
+    lan_name_str = user.nickname;
+  }
   lan_name = lan_name_str.c_str();
   bool twin_mode = false;
   if (!lan_host && !lan_join && !netplay && !internet) {
     const std::string mode = cfg.str("net.mode", "off");
-    if (mode == "auto") netplay = true;
-    else if (mode == "twin") twin_mode = true; // two consoles a handheld, inputs only (twin_session.h)
-    else if (mode == "host") lan_host = lan_name;
-    else if (mode == "guest") lan_guest = true;
-    else if (mode == "internet") internet = true;
-    else if (mode != "off" && mode != "twin")
+    if (mode == "auto") {
+      netplay = true;
+    } else if (mode == "twin") {
+      twin_mode = true; // two consoles a handheld, inputs only (twin_session.h)
+    } else if (mode == "host") {
+      lan_host = lan_name;
+    } else if (mode == "guest") {
+      lan_guest = true;
+    } else if (mode == "internet") {
+      internet = true;
+    } else if (mode != "off" && mode != "twin") {
       std::fprintf(stderr, "net.mode: \"%s\" is not off, auto, twin, host, guest or internet\n", mode.c_str());
+    }
   }
   if (internet && (lan_host || lan_join || netplay || lan_guest)) {
     std::fprintf(stderr, "net: --internet is not local wireless; pick one\n");
@@ -1420,7 +1690,9 @@ static int run(int argc, char** argv) {
       std::fprintf(stderr, "bios: %s\n", err.c_str());
       return 1;
     }
-    if (!nds.firmware_synthetic) VLOG("firmware: %s\n", fw.c_str());
+    if (!nds.firmware_synthetic) {
+      VLOG("firmware: %s\n", fw.c_str());
+    }
     // A fixed MAC (dump's own, or generated 00:09:BF:11:22:33) collides
     // across instances and breaks PictoChat. Low 3 bytes generated once,
     // kept in config (the only part a DS lets differ; sent as `macadr` identity).
@@ -1429,8 +1701,9 @@ static int run(int argc, char** argv) {
       if (suffix > 0xFFFFFF) {
         std::random_device rd;
         suffix = rd() & 0xFFFFFF;
-        if (!ds::sdl::Config::store(global_ini, "net.mac_suffix", std::to_string(suffix)))
+        if (!ds::sdl::Config::store(global_ini, "net.mac_suffix", std::to_string(suffix))) {
           std::fprintf(stderr, "net: could not remember this console's MAC in %s\n", global_ini.c_str());
+        }
         cfg.set("net.mac_suffix", std::to_string(suffix));
       }
       nds.set_wifi_mac_suffix(suffix);
@@ -1444,29 +1717,39 @@ static int run(int argc, char** argv) {
   if (lan_host || lan_join || netplay || lan_guest) {
     lan = std::make_unique<ds::net::LanMp>();
     bool up = false;
-    if (!lan->ok()) std::fprintf(stderr, "lan: %s\n", lan->error().c_str());
-    else if (netplay || lan_guest) {
+    if (!lan->ok()) {
+      std::fprintf(stderr, "lan: %s\n", lan->error().c_str());
+    } else if (netplay || lan_guest) {
       const auto role = lan->start_auto(lan_name, 2500, 16, !lan_guest);
       up = role != ds::net::LanMp::Role::None;
-      if (up)
+      if (up) {
         std::fprintf(stderr, "netplay: %s\n",
                      role == ds::net::LanMp::Role::Host ? "no session heard, hosting"
                                                         : ("joined " + lan->peer_name()).c_str());
-      else std::fprintf(stderr, "lan: no session heard on the LAN; playing alone\n");
+      } else {
+        std::fprintf(stderr, "lan: no session heard on the LAN; playing alone\n");
+      }
     } else {
       up = lan_host ? lan->start_host(lan_host, 16) : lan->start_client(lan_name, lan_join);
-      if (!up) std::fprintf(stderr, "lan: %s; playing alone\n", lan->error().c_str());
+      if (!up) {
+        std::fprintf(stderr, "lan: %s; playing alone\n", lan->error().c_str());
+      }
     }
     if (up) {
       std::fprintf(stderr, "lan: %s, player %d\n", lan->is_host() ? "hosting" : "joined", lan->my_id());
       nds.io.wifi.set_transport(lan.get());
-    } else lan.reset();
+    } else {
+      lan.reset();
+    }
   }
+
   // The transport is unhooked before lan goes (declared after it, so destroyed first).
   struct TransportOff {
     decltype(nds)& n;
+
     ~TransportOff() { n.io.wifi.set_transport(nullptr); }
   } transport_off{nds};
+
   // Nintendo WFC through the emulated access point: the AP's Ethernet frames go to a user-mode TCP/IP
   // stack (net/slirp_driver.h), so a game's connections are ordinary sockets of this process -- no
   // privileges, any host link. Its DNS lookups go to a fan-run WFC service (net.dns), which answers
@@ -1491,17 +1774,24 @@ static int run(int argc, char** argv) {
       nds.io.set_net_driver(slirp.get());
     }
   }
+
   // Unhooked before slirp goes (declared after it, so destroyed first).
   struct NetDriverOff {
     decltype(nds)& n;
+
     ~NetDriverOff() { n.io.set_net_driver(nullptr); }
   } net_driver_off{nds};
+
   // RG DS: the game menu's Online play, live. The emulated AP beacons either way; only the stack behind it
   // changes, so a game sitting in its Nintendo WFC menu just connects. Local wireless keeps the radio.
   int online_mode = slirp ? (cfg.str("net.dns", "wiimmfi") == "wiilink" ? 2 : 1) : 0;
   rgds::online_handler = [&](int mode) {
-    if (lan) return false;
-    if (mode == online_mode) return true;
+    if (lan || twin_mode) {
+      return false; // the radio is the session's
+    }
+    if (mode == online_mode) {
+      return true;
+    }
     nds.io.set_net_driver(nullptr);
     slirp.reset();
     online_mode = 0;
@@ -1524,21 +1814,27 @@ static int run(int argc, char** argv) {
     std::fprintf(stderr, "internet: up, servers from %s (game menu)\n", where.c_str());
     return true;
   };
+
   // Cleared before slirp and lan go (declared after them, so destroyed first).
   struct OnlineOff {
     ~OnlineOff() { rgds::online_handler = nullptr; }
   } online_off;
 #else
-  if (lan_host || lan_join || netplay || lan_guest)
+  if (lan_host || lan_join || netplay || lan_guest) {
     std::fprintf(stderr, "lan: local wireless is not built into this engine; playing alone\n");
-  if (internet) std::fprintf(stderr, "internet: not built into this engine; playing offline\n");
+  }
+  if (internet) {
+    std::fprintf(stderr, "internet: not built into this engine; playing offline\n");
+  }
 #endif
-  if (!nds.bios_native)
+  if (!nds.bios_native) {
     std::fprintf(stderr, "bios: %s, using the built-in FreeBIOS (direct boot only; timing is not Nintendo's)\n",
                  bios9.empty() ? "no dumps given" : "dumps not found");
-  if (nds.firmware_synthetic)
+  }
+  if (nds.firmware_synthetic) {
     std::fprintf(stderr, "firmware: %s, using a generated one ([user] in %s)\n",
                  fw.empty() ? "no dump given" : "dump not found", global_ini.c_str());
+  }
   if (boot_firmware && !nds.can_boot_firmware()) {
     std::fprintf(stderr, "the DS menu needs real dumps: %s%s%s (--bios9/--bios7/--firmware or [paths] in %s)\n",
                  nds.bios_native ? "" : "bios9 and bios7", (!nds.bios_native && nds.firmware_synthetic) ? " and " : "",
@@ -1558,7 +1854,9 @@ static int run(int argc, char** argv) {
   // Opened once; a later DSiWare pick from the game list keeps it.
   const std::string dsi_sd_dir = dsi_sd ? std::string(dsi_sd) : cfg.str("paths.dsi_sd");
   auto open_dsi_sd = [&]() -> bool {
-    if (dsi_sd_dir.empty() || nds.dsi_sd.valid()) return true;
+    if (dsi_sd_dir.empty() || nds.dsi_sd.valid()) {
+      return true;
+    }
     ds::io::SdCard::Report r;
     std::string err;
     if (!nds.dsi_sd.open(dsi_sd_dir, &r, &err)) {
@@ -1567,7 +1865,9 @@ static int run(int argc, char** argv) {
     }
     VLOG("dsi sd: %s, %d files and %d folders on a %llu MB FAT%d card\n", dsi_sd_dir.c_str(), r.files, r.dirs,
          static_cast<unsigned long long>(nds.dsi_sd.length() >> 20), nds.dsi_sd.fat_bits());
-    for (const std::string& n : r.notes) std::fprintf(stderr, "dsi sd: %s\n", n.c_str());
+    for (const std::string& n : r.notes) {
+      std::fprintf(stderr, "dsi sd: %s\n", n.c_str());
+    }
     return true;
   };
   if (dsi_hle) {
@@ -1580,7 +1880,9 @@ static int run(int argc, char** argv) {
       std::fprintf(stderr, "dsi bios: %s or %s not found\n", dsi_bios9i.c_str(), dsi_bios7i.c_str());
       return 1;
     }
-    if (!open_dsi_sd()) return 1;
+    if (!open_dsi_sd()) {
+      return 1;
+    }
     if (rom_shortcut) {
       if (shortcut_nand.empty()) {
         std::fprintf(stderr, "%s is a NAND title shortcut and needs the NAND: --dsi-nand or paths.dsi_nand in %s\n",
@@ -1607,7 +1909,9 @@ static int run(int argc, char** argv) {
       std::fprintf(stderr, "dsi bios: %s or %s not found\n", dsi_bios9i.c_str(), dsi_bios7i.c_str());
       return 1;
     }
-    if (!open_dsi_sd()) return 1;
+    if (!open_dsi_sd()) {
+      return 1;
+    }
     nds.set_dsi(true);
     std::fprintf(stderr, "console: DSi, for a DSi-enhanced game card (EXPERIMENTAL)\n");
   } else if (dsi_mode) {
@@ -1620,7 +1924,9 @@ static int run(int argc, char** argv) {
       std::fprintf(stderr, "dsi bios: %s or %s not found\n", dsi_bios9i.c_str(), dsi_bios7i.c_str());
       return 1;
     }
-    if (!open_dsi_sd()) return 1;
+    if (!open_dsi_sd()) {
+      return 1;
+    }
     // Opened read-only: writes held in memory until pulled out as files.
     if (!nds.load_dsi_nand(dsi_nand, &err)) {
       std::fprintf(stderr, "dsi nand: %s\n", err.c_str());
@@ -1648,8 +1954,9 @@ static int run(int argc, char** argv) {
       if (cfg.flag("cheevos.enabled", false) && !dsi_menu) {
         const auto src = ds::cart::RomSource::from_memory(srl);
         std::string herr;
-        if (!src || !ds::cheevos::rom_hash(*src, dsi_title, dsi_title_cheevos_hash, herr, true))
+        if (!src || !ds::cheevos::rom_hash(*src, dsi_title, dsi_title_cheevos_hash, herr, true)) {
           std::fprintf(stderr, "cheevos: cannot identify %s: %s\n", dsi_title, herr.c_str());
+        }
       }
 #endif
       const u32 lo = static_cast<u32>(srl[0x230] | (srl[0x231] << 8) | (srl[0x232] << 16) | (srl[0x233] << 24));
@@ -1663,9 +1970,13 @@ static int run(int argc, char** argv) {
         ds::io::TmdFetch fetch;
         std::vector<std::string> tmd_log;
         const std::vector<ds::u8> tmd = ds::io::find_signed_tmd(srl, embedded, cache, beside, fetch, tmd_log);
-        for (const std::string& l : tmd_log) VLOG("dsi: %s\n", l.c_str());
+        for (const std::string& l : tmd_log) {
+          VLOG("dsi: %s\n", l.c_str());
+        }
         if (tmd.empty()) {
-          for (const std::string& l : tmd_log) std::fprintf(stderr, "dsi: %s\n", l.c_str());
+          for (const std::string& l : tmd_log) {
+            std::fprintf(stderr, "dsi: %s\n", l.c_str());
+          }
           std::fprintf(
               stderr, "dsi: no signed DSi TMD for %.4s; the launcher cannot start it without one (put it at %s%s)\n",
               reinterpret_cast<const char*>(&srl[0x0C]), beside.c_str(), fetch ? "" : ", or allow the download");
@@ -1673,7 +1984,9 @@ static int run(int argc, char** argv) {
         }
         const ds::io::TitleInstall r = ds::io::nand_install_title(nds.dsi_nand, nds.bus.bios7i.get(), srl, tmd);
         std::fprintf(stderr, "dsi: %.4s: %s\n", reinterpret_cast<const char*>(&srl[0x0C]), r.message.c_str());
-        if (r.result == ds::io::TitleInstall::Result::Failed) return 1;
+        if (r.result == ds::io::TitleInstall::Result::Failed) {
+          return 1;
+        }
         dsi_title_lo = r.title_lo;
       }
     }
@@ -1683,10 +1996,13 @@ static int run(int argc, char** argv) {
     nds.dsi_nand.mark_state_base();
     if (!replay) {
       const ds::io::NandPersistReport r = ds::io::nand_import(nds.dsi_nand, nds.bus.bios7i.get(), pp);
-      if (r.saves || r.system_files || r.photos)
+      if (r.saves || r.system_files || r.photos) {
         std::fprintf(stderr, "dsi: restored %d title saves, %d system files, %d photos\n", r.saves, r.system_files,
                      r.photos);
-      for (const std::string& n : r.notes) std::fprintf(stderr, "dsi: %s\n", n.c_str());
+      }
+      for (const std::string& n : r.notes) {
+        std::fprintf(stderr, "dsi: %s\n", n.c_str());
+      }
     }
     nds.set_dsi(true);
     nds.dsi_nand_boot = true; // reset() builds the DSi machine, setup_direct_boot() boots the NAND
@@ -1704,7 +2020,9 @@ static int run(int argc, char** argv) {
   if (!fw_override.empty()) {
     std::string err;
     if (!nds.load_firmware_override(fw_override, err)) {
-      if (err != "cannot open") std::fprintf(stderr, "firmware settings: %s: %s\n", fw_override.c_str(), err.c_str());
+      if (err != "cannot open") {
+        std::fprintf(stderr, "firmware settings: %s: %s\n", fw_override.c_str(), err.c_str());
+      }
     } else if (err.empty()) {
       VLOG("firmware settings: %s\n", fw_override.c_str()); // loaded cleanly
     } else {
@@ -1715,7 +2033,9 @@ static int run(int argc, char** argv) {
   ds::u32 fw_writes_saved = nds.fw_writes, fw_writes_seen = nds.fw_writes;
   ds::u64 fw_quiet_since = 0;
   VideoSetup vs;
-  if (!parse_video(cfg, vs)) return 2;
+  if (!parse_video(cfg, vs)) {
+    return 2;
+  }
   const u32& grid = vs.grid;
   const u8& seam_blend = vs.seam_blend;
   u8& chunky = vs.chunky;
@@ -1738,21 +2058,29 @@ static int run(int argc, char** argv) {
   // Display-engine tier owns the panel: dummy/offscreen video driver keeps
   // window/events/controllers but draws nothing. Decided before SDL_Init.
   auto go_headless = [](const char* tier) {
-    if (std::getenv("SDL_VIDEODRIVER")) return;
+    if (std::getenv("SDL_VIDEODRIVER")) {
+      return;
+    }
     const char* pick = nullptr;
     for (const char* want : {"dummy", "offscreen"}) {
-      for (int i = 0; i < SDL_GetNumVideoDrivers() && !pick; ++i)
-        if (!std::strcmp(SDL_GetVideoDriver(i), want)) pick = want;
-      if (pick) break;
+      for (int i = 0; i < SDL_GetNumVideoDrivers() && !pick; ++i) {
+        if (!std::strcmp(SDL_GetVideoDriver(i), want)) {
+          pick = want;
+        }
+      }
+      if (pick) {
+        break;
+      }
     }
     if (pick) {
       setenv("SDL_VIDEODRIVER", pick, 1);
       // A headless window never has focus, and SDL drops joystick events
       // without focus; let them through since the pad is the only input.
       SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
-    } else
+    } else {
       std::fprintf(stderr, "%s: this SDL2 has no headless video driver; its own driver will also open the panel\n",
                    tier);
+    }
   };
   // Where frames go (frontend/video/select.h). The panel-owning sinks are
   // decided here, before SDL_Init, since they point SDL at a headless driver.
@@ -1762,20 +2090,30 @@ static int run(int argc, char** argv) {
     probe.disp = cfg.str("video.disp");
     probe.fbdev = cfg.str("video.fbdev");
     probe.dual_window = dual_window;
-    if (const char* vd = std::getenv("SDL_VIDEODRIVER")) probe.sdl_videodriver = vd;
-    for (int i = 0; i < SDL_GetNumVideoDrivers(); ++i)
-      if (!std::strcmp(SDL_GetVideoDriver(i), "mali")) probe.sdl_has_mali = true;
+    if (const char* vd = std::getenv("SDL_VIDEODRIVER")) {
+      probe.sdl_videodriver = vd;
+    }
+    for (int i = 0; i < SDL_GetNumVideoDrivers(); ++i) {
+      if (!std::strcmp(SDL_GetVideoDriver(i), "mali")) {
+        probe.sdl_has_mali = true;
+      }
+    }
     probe.display_env = std::getenv("DISPLAY") || std::getenv("WAYLAND_DISPLAY");
     probe.has_dri = ::access("/dev/dri", F_OK) == 0;
     probe.disp_ok = !dual_window && ds::sdl::DispOut::available();
     probe.fb0_ok = !dual_window && ds::sdl::FbdevOut::available();
     const ds::frontend::BootPlan plan = ds::frontend::plan_boot(probe);
-    for (const std::string& n : plan.notes) std::fprintf(stderr, "%s\n", n.c_str());
+    for (const std::string& n : plan.notes) {
+      std::fprintf(stderr, "%s\n", n.c_str());
+    }
     vs.panel_sink = plan.panel;
     vs.want_sink = plan.want;
-    if (plan.unset_videodriver) unsetenv("SDL_VIDEODRIVER");
-    if (plan.headless_driver)
+    if (plan.unset_videodriver) {
+      unsetenv("SDL_VIDEODRIVER");
+    }
+    if (plan.headless_driver) {
       go_headless(plan.panel == ds::frontend::Sink::Disp ? "video.sink disp" : "video.sink fbdev");
+    }
   }
   if (vs.panel_sink == ds::frontend::Sink::Disp && chunky != 0 && chunky != 2) {
     std::fprintf(stderr,
@@ -1795,12 +2133,15 @@ static int run(int argc, char** argv) {
   }
 
   u32 init = SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER;
-  if (audio_on || mic_on) init |= SDL_INIT_AUDIO;
+  if (audio_on || mic_on) {
+    init |= SDL_INIT_AUDIO;
+  }
   // Prefer SDL's native pipewire backend over Pulse (more daemon/wakeup cost).
   const std::string audio_driver = cfg.str("audio.driver", "pipewire");
   const bool driver_forced = std::getenv("SDL_AUDIODRIVER") != nullptr;
-  if ((init & SDL_INIT_AUDIO) && !driver_forced && !audio_driver.empty())
+  if ((init & SDL_INIT_AUDIO) && !driver_forced && !audio_driver.empty()) {
     setenv("SDL_AUDIODRIVER", audio_driver.c_str(), 1);
+  }
 #ifdef SDL_HINT_GAMECONTROLLER_USE_BUTTON_LABELS
   // Pad a/b/x/y are positions (south/east/west/north) everywhere: bindings
   // and the menu's pips assume it. SDL2 otherwise uses labels on Nintendo pads.
@@ -1810,10 +2151,14 @@ static int run(int argc, char** argv) {
   if (SDL_Init(init) != 0) {
     if ((init & SDL_INIT_AUDIO) && !driver_forced && !audio_driver.empty()) {
       unsetenv("SDL_AUDIODRIVER");
-      if (SDL_Init(init) == 0) goto sdl_ready;
+      if (SDL_Init(init) == 0) {
+        goto sdl_ready;
+      }
     }
     std::fprintf(stderr, "SDL_Init: %s\n", SDL_GetError());
-    if (!(init & SDL_INIT_AUDIO) || SDL_Init(init & ~SDL_INIT_AUDIO) != 0) return 1;
+    if (!(init & SDL_INIT_AUDIO) || SDL_Init(init & ~SDL_INIT_AUDIO) != 0) {
+      return 1;
+    }
     audio_on = mic_on = false; // no audio subsystem: run silent
   }
 sdl_ready:
@@ -1888,7 +2233,9 @@ sdl_ready:
         done = display2.settle_step(bfb) && done;
         sync_dual_modes(display, display2);
       }
-      if (done || SDL_TICKS_PASSED(SDL_GetTicks(), until)) break;
+      if (done || SDL_TICKS_PASSED(SDL_GetTicks(), until)) {
+        break;
+      }
       SDL_Delay(8);
     }
   }
@@ -1897,13 +2244,17 @@ sdl_ready:
   auto apply_visibility = [&] {
     const Disp::Layout& l = display.current_layout();
     const bool single = !dual_window && l.mode == Disp::Mode::Single;
-    for (int s = 0; s < 2; ++s) nds.gpu.set_screen_visible(s, !single || s == l.primary);
+    for (int s = 0; s < 2; ++s) {
+      nds.gpu.set_screen_visible(s, !single || s == l.primary);
+    }
   };
   apply_visibility();
 
   ds::sdl::Audio audio;
   startup_stage("settled");
-  if (audio_on) audio.open(cfg.flag("audio.native_rate", true));
+  if (audio_on) {
+    audio.open(cfg.flag("audio.native_rate", true));
+  }
   startup_stage("audio open");
   audio.set_volume(cfg.num("audio.volume", 100));
   // buffer_size (ms) supersedes latency_frames; the old key is still read
@@ -1915,10 +2266,13 @@ sdl_ready:
     }
     audio.set_buffer_ms(std::atof(v.c_str()));
   };
-  if (const std::string v = cfg.str("audio.buffer_size"); !v.empty()) apply_audio_buffer(v);
-  else if (const int frames = cfg.num("audio.latency_frames", 0); frames > 0)
+  if (const std::string v = cfg.str("audio.buffer_size"); !v.empty()) {
+    apply_audio_buffer(v);
+  } else if (const int frames = cfg.num("audio.latency_frames", 0); frames > 0) {
     audio.set_buffer_ms(frames * ds::sdl::Audio::FRAME_MS);
-  else audio.set_buffer_auto();
+  } else {
+    audio.set_buffer_auto();
+  }
   // Not during a replay: the log carries the mic.
   ds::sdl::MicAlsa mic_alsa;
   // Opened lazily on first AUX read: on the handhelds the capture PCM
@@ -1926,10 +2280,13 @@ sdl_ready:
   // playback stuck. `rejected`: don't poke the same codec twice through SDL.
   bool mic_tried = !(mic_on && !replay);
   auto open_mic = [&] {
-    if (mic_tried) return;
+    if (mic_tried) {
+      return;
+    }
     mic_tried = true;
-    if (!mic_alsa.open(ds::spu::Spu::SAMPLE_RATE, cfg.str("audio.mic_dev").c_str()) && !mic_alsa.rejected())
+    if (!mic_alsa.open(ds::spu::Spu::SAMPLE_RATE, cfg.str("audio.mic_dev").c_str()) && !mic_alsa.rejected()) {
       audio.open_capture();
+    }
   };
 
   ds::sdl::Input input;
@@ -1952,13 +2309,21 @@ sdl_ready:
       std::ifstream f(rom_path, std::ios::binary);
       u8 magic[4] = {};
       f.read(reinterpret_cast<char*>(magic), 4);
-      if (f.gcount() == 4 && ds::cart::is_zip(magic, 4)) keep = ds::cart::zip_cache_path(rom_path);
+      if (f.gcount() == 4 && ds::cart::is_zip(magic, 4)) {
+        keep = ds::cart::zip_cache_path(rom_path);
+      }
     }
     u64 freed = 0;
     std::vector<std::string> dirs = {ds::cart::zip_cache_dir(rom_dir_of(rom_path))};
-    if (!nds.rom_cache_dir.empty()) dirs.push_back(nds.rom_cache_dir);
-    if (!cfg.str("paths.games").empty()) dirs.push_back(ds::cart::zip_cache_dir(cfg.str("paths.games")));
-    for (const std::string& d : dirs) freed += ds::cart::clear_cache(d, keep);
+    if (!nds.rom_cache_dir.empty()) {
+      dirs.push_back(nds.rom_cache_dir);
+    }
+    if (!cfg.str("paths.games").empty()) {
+      dirs.push_back(ds::cart::zip_cache_dir(cfg.str("paths.games")));
+    }
+    for (const std::string& d : dirs) {
+      freed += ds::cart::clear_cache(d, keep);
+    }
     std::fprintf(stderr, "cache: cleared %llu MB of unpacked games\n", static_cast<unsigned long long>(freed >> 20));
   }
   auto set_scale_targets = [&](const ds::sdl::Display::Target target[2], bool scaled) {
@@ -1999,8 +2364,12 @@ sdl_ready:
     });
     while (!done) {
       SDL_Event e;
-      while (SDL_PollEvent(&e)) input.handle(e, display, dual_window ? &display2 : nullptr);
-      if (input.quit() || g_signalled) cancel = true;
+      while (SDL_PollEvent(&e)) {
+        input.handle(e, display, dual_window ? &display2 : nullptr);
+      }
+      if (input.quit() || g_signalled) {
+        cancel = true;
+      }
       SDL_Delay(5);
     }
     worker.join();
@@ -2063,7 +2432,9 @@ sdl_ready:
       std::fprintf(stderr, "dsi: %s\n", err.c_str());
       return false;
     }
-    for (const std::string& m : made) std::fprintf(stderr, "dsi: %s\n", m.c_str());
+    for (const std::string& m : made) {
+      std::fprintf(stderr, "dsi: %s\n", m.c_str());
+    }
     return true;
   };
   if (dsi_hle && !prepare_dsiware()) {
@@ -2071,26 +2442,43 @@ sdl_ready:
     return 1;
   }
   // Firmware itself remains guest software; RGDS supplies the host library.
-  if (boot_firmware && std::filesystem::exists(rom_path)) nds.load_rom(rom_path);
+  if (boot_firmware && std::filesystem::exists(rom_path)) {
+    nds.load_rom(rom_path);
+  }
   // Merge again now the game code is known (first time for a zip).
   if (nds.cart) {
     merge_game_config(nds.cart->header().game_code);
     VLOG("game: %.12s [%.4s]\n", nds.cart->header().game_title, nds.cart->header().game_code);
-    if (!nds.rom_zip_entry.empty()) VLOG("zip: %s\n", nds.rom_zip_entry.c_str());
+    if (!nds.rom_zip_entry.empty()) {
+      VLOG("zip: %s\n", nds.rom_zip_entry.c_str());
+    }
   }
   Session session;
   session.open(nds, cfg, rom_path, save_arg);
 
   cfg.set("video.aa", aa_on(cfg.str("video.aa", "false")) ? "true" : "false");
   apply_aa(nds, aa_on(cfg.str("video.aa", "false")));
-  if (!boot_firmware || nds.dsi) nds.setup_direct_boot(); // on a DSi this is the NAND boot
-  if (nds.dsi && dsi_title_lo && !dsi_menu) nds.dsi_autoload(dsi_title_lo);
+  if (!boot_firmware || nds.dsi) {
+    nds.setup_direct_boot(); // on a DSi this is the NAND boot
+  }
+  if (nds.dsi && dsi_title_lo && !dsi_menu) {
+    nds.dsi_autoload(dsi_title_lo);
+  }
   // Off in the core by default for reproducibility. Not under --replay: a
   // game reading the date would replay differently each time.
 #if DSPERATE_NET
   // A two-console session starts here, before the clock and the first frame: both handhelds boot this console
   // from the same seat, so nothing of this run may come from elsewhere (no auto state, no cheats).
   std::unique_ptr<ds::sdl::TwinSession> twin;
+
+  // Its link is the radio's transport: unhook it before twin goes (declared after it, so destroyed first), or the
+  // transport_off above calls end() on a freed TwinMp when the radio is still on at quit (a segfault, 1 Dec 2026).
+  struct TwinTransportOff {
+    decltype(nds)& n;
+
+    ~TwinTransportOff() { n.io.wifi.set_transport(nullptr); }
+  } twin_transport_off{nds};
+
   if (twin_mode && !replay) {
     ds::sdl::TwinSession::Params tp;
     tp.rom = rom_path;
@@ -2099,33 +2487,55 @@ sdl_ready:
     tp.name = lan_name_str;
     tp.user = user;
     tp.mac_suffix = static_cast<u32>(cfg.num("net.mac_suffix", 0)) & 0xFFFFFF;
-    tp.timing = std::getenv("DS_TIMING") ? std::getenv("DS_TIMING") : cfg.str("emu.timing", "");
+    tp.timing = ds::timing_name(); // as resolved (DS_TIMING, config, DSi), not as asked for
     tp.idle_skip = std::getenv("DS_IDLE_SKIP") ? std::getenv("DS_IDLE_SKIP") : cfg.str("emu.idle_skip", "");
     tp.jit = jit;
-    tp.delay = static_cast<int>(cfg.num("net.input_delay", 3));
-    if (const char* b = std::getenv("DS_TWIN_BIN")) tp.child = b;
-    else {
+    tp.rumble_pak = nds.slot2 && nds.slot2->kind() == ds::slot2::Kind::RumblePak;
+    tp.bios_id = nds.bios_id;
+    tp.bios9 = bios9;
+    tp.bios7 = bios7;
+    tp.firmware = fw;
+    tp.delay = cfg.str("net.input_delay", "auto") == "auto" ? 0 : static_cast<int>(cfg.num("net.input_delay", 3));
+    if (const char* b = std::getenv("DS_TWIN_BIN")) {
+      tp.child = b;
+    } else {
       std::error_code ec;
       tp.child = (std::filesystem::read_symlink("/proc/self/exe", ec).parent_path() / "rgds-twin").string();
     }
-    tp.now = [&nds] { return nds.sched.now(); };
+    tp.now = [&nds] {
+      return nds.sched.now();
+    };
+    tp.cancel = [&input] {
+      return input.quit() || g_signalled;
+    };
     std::string err;
     twin = ds::sdl::TwinSession::start(tp, 2500, static_cast<int>(cfg.num("net.twin_wait_ms", 60000)), err);
-    if (!twin) std::fprintf(stderr, "twin: %s; playing alone\n", err.c_str());
-    else {
+    if (!twin) {
+      std::fprintf(stderr, "twin: %s; playing alone\n", err.c_str());
+    } else {
       nds.io.wifi.set_transport(twin->link());
-      for (ds::cheat::Code& c : nds.cheats.codes) c.enabled = false;
+      nds.gpu.set_edge_always(true); // as the hidden copy, which skips every frame it can
+      for (ds::cheat::Code& c : nds.cheats.codes) {
+        c.enabled = false;
+      }
     }
   }
-  if (twin) nds.io.start_rtc_clock_at(twin->rtc());
-  else
+  if (twin) {
+    nds.io.start_rtc_clock_at(twin->rtc());
+  } else
 #endif
-      if (!replay || rtc_host)
+      if (!replay || rtc_host) {
     nds.io.start_rtc_clock();
-  else VLOG("rtc: frozen for the replay\n");
-  if (replay && rtc_host) std::fprintf(stderr, "rtc: --rtc-host over a replay; this run is not reproducible\n");
+  } else {
+    VLOG("rtc: frozen for the replay\n");
+  }
+  if (replay && rtc_host) {
+    std::fprintf(stderr, "rtc: --rtc-host over a replay; this run is not reproducible\n");
+  }
 #if DSPERATE_JIT
-  if (jit && !ds::jit::attach(nds, true, true)) return 1;
+  if (jit && !ds::jit::attach(nds, true, true)) {
+    return 1;
+  }
   // The DS menu boots under per-instruction budget checks: block-granularity
   // overshoot can intermittently stop it booting. Dropped once a game
   // launches; not the DSi Menu, which runs fine without it.
@@ -2142,8 +2552,13 @@ sdl_ready:
     std::fprintf(stderr, "%s: the game's save cannot be read; not starting\n", session.sav.c_str());
     return 2;
   }
+  if (twin) {
+    ds::frontend::boot_line(nds, "visible");
+  }
   const bool save_readonly = replay != nullptr;
-  if (save_readonly) VLOG("save: read-only for the replay\n");
+  if (save_readonly) {
+    VLOG("save: read-only for the replay\n");
+  }
 
   ds::input::Log log;
   if (record && replay) {
@@ -2183,10 +2598,14 @@ sdl_ready:
     bool got_layout = false;
     // Unreadable --load-state fails the run; an unreadable auto state just boots normally.
     if (!load_state_file(nds, start_state, layout, got_layout)) {
-      if (load_state) return 1;
+      if (load_state) {
+        return 1;
+      }
     } else {
       startup_stage("state loaded");
-      if (!load_state) std::fprintf(stderr, "state: autoloaded %s\n", start_state);
+      if (!load_state) {
+        std::fprintf(stderr, "state: autoloaded %s\n", start_state);
+      }
       // The state's view replaces the config's, dual-window aside.
       if (got_layout && !dual_window) {
         display.set_layout(layout);
@@ -2199,7 +2618,9 @@ sdl_ready:
     }
   }
   ds::sdl::Lid lid;
-  if (!replay) lid.open();
+  if (!replay) {
+    lid.open();
+  }
   std::vector<s16> mic, mic_raw;
   // ADC sits well off zero; one-pole DC blocker, ~25 Hz at 32768 Hz.
   // audio.mic_gain scales what remains (default 0.25).
@@ -2226,10 +2647,12 @@ sdl_ready:
     const bool polls = ds::sdl::host_governor_polls(&gov);
     const bool busy = pacing == "busy" || (pacing != "sleep" && pacing != "off" && polls);
     pacer.set_busy_wait(busy);
-    if (busy)
+    if (busy) {
       VLOG("pacing: busy-wait to the deadline (governor %s%s)\n", polls ? gov.c_str() : ds::sdl::cpu_governor().c_str(),
            pacing == "busy" ? ", asked for" : ": it decides by polling load");
-    else VLOG("pacing: sleep to the deadline (governor %s)\n", ds::sdl::cpu_governor().c_str());
+    } else {
+      VLOG("pacing: sleep to the deadline (governor %s)\n", ds::sdl::cpu_governor().c_str());
+    }
   }
   // emu.rt_relief (default on): stay under the kernel's RT bandwidth cap
   // (sched_rt_runtime_us/period_us). The kernel's lump reclaim would show as
@@ -2237,9 +2660,13 @@ sdl_ready:
   if (cfg.flag("emu.rt_relief", true)) {
     const auto sysctl_num = [](const char* path) -> double {
       std::FILE* f = std::fopen(path, "r");
-      if (!f) return 0.0;
+      if (!f) {
+        return 0.0;
+      }
       double v = 0.0;
-      if (std::fscanf(f, "%lf", &v) != 1) v = 0.0;
+      if (std::fscanf(f, "%lf", &v) != 1) {
+        v = 0.0;
+      }
       std::fclose(f);
       return v;
     };
@@ -2249,11 +2676,13 @@ sdl_ready:
     sched_param sp{};
     const bool rt =
         pthread_getschedparam(pthread_self(), &policy, &sp) == 0 && (policy == SCHED_RR || policy == SCHED_FIFO);
-    if (!rt || std::getenv("DS_EMU_OTHER")) VLOG("rt relief: not needed, this thread is not real-time\n");
-    else if (runtime_us < 0 || period_us <= 0) VLOG("rt relief: not needed, the real-time class is uncapped\n");
-    else if (runtime_us >= period_us)
+    if (!rt || std::getenv("DS_EMU_OTHER")) {
+      VLOG("rt relief: not needed, this thread is not real-time\n");
+    } else if (runtime_us < 0 || period_us <= 0) {
+      VLOG("rt relief: not needed, the real-time class is uncapped\n");
+    } else if (runtime_us >= period_us) {
       VLOG("rt relief: not needed, the cap is not a cap (%.0f of %.0f us)\n", runtime_us, period_us);
-    else {
+    } else {
       pacer.set_rt_relief(runtime_us / period_us, period_us * 1000.0);
       VLOG(
           "rt relief: the real-time class is capped at %.1f %% of every %.0f ms; giving the rest back a frame at a time\n",
@@ -2328,8 +2757,9 @@ sdl_ready:
       }
       return true;
     }
-    if (mode != "free" && mode != "auto" && mode != "off")
+    if (mode != "free" && mode != "auto" && mode != "off") {
       std::fprintf(stderr, "pace: unknown mode %s; auto\n", mode.c_str());
+    }
     (void)kms;
     return false; // auto: free, until the lock measures better than the free pacer on the RG DS
   }();
@@ -2396,7 +2826,14 @@ sdl_ready:
   // runs during the frame before it (a display-capturing frame is never skipped).
   int fs_limit = cfg.num("emu.frameskip", 0); // the menu can change these
   bool fs_adaptive = cfg.str("emu.frameskip_mode", "adaptive") != "fixed";
-  const bool fs_capture = cfg.flag("emu.frameskip_capture", true);
+  // A two-console session skips only what is exact: the other handheld's copy of this console never skips a frame
+  // the game reads back, and a console that did would run differently from it.
+  bool fs_capture = cfg.flag("emu.frameskip_capture", true);
+#if DSPERATE_NET
+  if (twin) {
+    fs_capture = false;
+  }
+#endif
   nds.gpu.set_frameskip_capture(fs_capture);
   u64 fs_refused = 0; // skips the core would not take (capture / display FIFO)
   // Skipping runs in blocks of a whole display period: a game that renders
@@ -2424,7 +2861,9 @@ sdl_ready:
   std::vector<u32> cursor_enhanced_fb;
   std::vector<u32> cursor_fb(ds::SCREEN_W * ds::SCREEN_H); // bottom screen with the pen crosshair
   // Status UI belongs to RG DS; state hotkeys retain diagnostic logging.
-  auto show_slot = [](const std::string& text) { std::fprintf(stderr, "state: %s\n", text.c_str()); };
+  auto show_slot = [](const std::string& text) {
+    std::fprintf(stderr, "state: %s\n", text.c_str());
+  };
   int pip_touch_hold = std::max(0, cfg.num("video.pip_touch_hold", 60));
   constexpr int PIP_FADE_STEP = 24; // ~10 frames rest to opaque
   int pip_alpha = static_cast<int>(layout.pip_alpha * 255.0 + 0.5), pip_hold = 0;
@@ -2436,24 +2875,39 @@ sdl_ready:
     // A folder paths.dsi_games has since moved away from keeps its
     // shortcuts; only the currently-named folder is updated or cleared.
     const std::string dir = shortcuts_dir(cfg);
-    if (dir.empty()) return "NO SHORTCUT FOLDER";
+    if (dir.empty()) {
+      return "NO SHORTCUT FOLDER";
+    }
     ds::io::NandImage nand;
     std::vector<ds::u8> b7;
     if (on) {
-      if (shortcut_nand.empty() || !std::filesystem::exists(shortcut_nand)) return "NO DSI NAND (PATHS.DSI_NAND)";
-      if (!have_dsi_bios()) return "NO DSI BIOS";
-      if (!nand.open(shortcut_nand)) return "THE DSI NAND CANNOT BE READ";
+      if (shortcut_nand.empty() || !std::filesystem::exists(shortcut_nand)) {
+        return "NO DSI NAND (PATHS.DSI_NAND)";
+      }
+      if (!have_dsi_bios()) {
+        return "NO DSI BIOS";
+      }
+      if (!nand.open(shortcut_nand)) {
+        return "THE DSI NAND CANNOT BE READ";
+      }
       std::ifstream f(dsi_bios7i, std::ios::binary);
       b7.assign(std::istreambuf_iterator<char>(f), {});
-      if (b7.size() < 0x10000) return "THE DSI BIOS CANNOT BE READ";
+      if (b7.size() < 0x10000) {
+        return "THE DSI BIOS CANNOT BE READ";
+      }
     }
     const ds::io::ShortcutSync r = ds::io::sync_shortcuts(dir, on ? &nand : nullptr, on ? b7.data() : nullptr, on);
-    if (r.written || r.removed)
+    if (r.written || r.removed) {
       std::fprintf(stderr, "dsi shortcuts: %d written, %d removed in %s\n", r.written, r.removed, dir.c_str());
-    for (const std::string& n : r.notes) std::fprintf(stderr, "dsi shortcuts: %s\n", n.c_str());
+    }
+    for (const std::string& n : r.notes) {
+      std::fprintf(stderr, "dsi shortcuts: %s\n", n.c_str());
+    }
     return std::to_string(r.written) + " ADDED, " + std::to_string(r.removed) + " REMOVED";
   };
-  if (cfg.flag("emu.dsi_nand_shortcuts", false)) sync_nand_shortcuts(true);
+  if (cfg.flag("emu.dsi_nand_shortcuts", false)) {
+    sync_nand_shortcuts(true);
+  }
   // Same deferral, opposite reason: a screenshot wants the unadorned
   // picture, taken from fb_ after one deliberately unscaled frame.
   bool shot_pending = false;
@@ -2479,40 +2933,60 @@ sdl_ready:
                              : ds::io::NandPersistPaths{};
   // Earlier saves go back into the made-up NAND; that becomes the export baseline.
   auto import_dsiware_saves = [&] {
-    if (replay) return;
+    if (replay) {
+      return;
+    }
     const ds::io::NandPersistReport r = ds::io::nand_import(nds.dsi_nand, nds.bus.bios7i.get(), dsi_paths);
     nds.dsi_nand.mark_baseline();
-    if (r.saves || r.photos) std::fprintf(stderr, "dsi: restored %d title saves, %d photos\n", r.saves, r.photos);
-    for (const std::string& n : r.notes) std::fprintf(stderr, "dsi: %s\n", n.c_str());
+    if (r.saves || r.photos) {
+      std::fprintf(stderr, "dsi: restored %d title saves, %d photos\n", r.saves, r.photos);
+    }
+    for (const std::string& n : r.notes) {
+      std::fprintf(stderr, "dsi: %s\n", n.c_str());
+    }
   };
-  if (dsi_hle) import_dsiware_saves();
+  if (dsi_hle) {
+    import_dsiware_saves();
+  }
   u64 nand_writes_seen = nds.dsi_nand.writes, nand_quiet_since = 0, nand_exported = nds.dsi_nand.writes;
   auto flush_dsi = [&] {
-    if (!dsi_mode || save_readonly || nds.dsi_nand.writes == nand_exported) return;
+    if (!dsi_mode || save_readonly || nds.dsi_nand.writes == nand_exported) {
+      return;
+    }
     nand_exported = nds.dsi_nand.writes;
     const ds::io::NandPersistReport r = ds::io::nand_export(nds.dsi_nand, nds.bus.bios7i.get(), dsi_paths);
-    if (r.saves || r.system_files || r.photos)
+    if (r.saves || r.system_files || r.photos) {
       VLOG("dsi: saved %d title saves, %d system files, %d photos\n", r.saves, r.system_files, r.photos);
-    for (const std::string& n : r.notes) std::fprintf(stderr, "dsi: %s\n", n.c_str());
+    }
+    for (const std::string& n : r.notes) {
+      std::fprintf(stderr, "dsi: %s\n", n.c_str());
+    }
   };
   // SD card changes go back to its folder once writes are quiet for two seconds.
   u64 sd_writes_seen = nds.dsi_sd.writes, sd_quiet_since = 0, sd_synced = nds.dsi_sd.writes;
   auto flush_sd = [&] {
-    if (save_readonly || !nds.dsi_sd.valid() || nds.dsi_sd.writes == sd_synced) return;
+    if (save_readonly || !nds.dsi_sd.valid() || nds.dsi_sd.writes == sd_synced) {
+      return;
+    }
     sd_synced = nds.dsi_sd.writes;
     const ds::io::SdCard::Report r = nds.dsi_sd.sync();
-    if (r.files || r.dirs || r.removed)
+    if (r.files || r.dirs || r.removed) {
       VLOG("dsi sd: %d files written, %d folders made, %d removed in %s\n", r.files, r.dirs, r.removed,
            nds.dsi_sd.folder().c_str());
-    for (const std::string& n : r.notes) std::fprintf(stderr, "dsi sd: %s\n", n.c_str());
+    }
+    for (const std::string& n : r.notes) {
+      std::fprintf(stderr, "dsi sd: %s\n", n.c_str());
+    }
   };
   // Not after a DSiWare session: nothing a DSi title wrote belongs beside the DS firmware.
   auto flush_firmware = [&] {
-    if (fw_override.empty() || nds.dsi || nds.fw_writes == fw_writes_saved || !nds.firmware_override_dirty()) return;
+    if (fw_override.empty() || nds.dsi || nds.fw_writes == fw_writes_saved || !nds.firmware_override_dirty()) {
+      return;
+    }
     std::string err;
-    if (!nds.save_firmware_override(fw_override, err))
+    if (!nds.save_firmware_override(fw_override, err)) {
       std::fprintf(stderr, "firmware settings: cannot save %s: %s\n", fw_override.c_str(), err.c_str());
-    else {
+    } else {
       fw_writes_saved = nds.fw_writes;
       std::fprintf(stderr, "firmware settings: saved to %s\n", fw_override.c_str());
     }
@@ -2521,9 +2995,13 @@ sdl_ready:
   // game's saves first puts back the moment the menu opened at (set with the rewind hooks below).
   std::function<void()> rewind_guard;
   auto flush_save = [&] {
-    if (rewind_guard) rewind_guard();
+    if (rewind_guard) {
+      rewind_guard();
+    }
     flush_firmware();
-    if (!save_readonly && nds.cart && nds.cart->sram_dirty()) write_save(nds, session.sav);
+    if (!save_readonly && nds.cart && nds.cart->sram_dirty()) {
+      write_save(nds, session.sav);
+    }
     flush_dsi();
     flush_sd();
   };
@@ -2531,9 +3009,13 @@ sdl_ready:
   // frame; false after a scanline-tier frame written straight to the panel).
   bool fb_current = false;
   auto autosave_now = [&] {
-    if (rewind_guard) rewind_guard(); // never the resume point of a moment only previewed
+    if (rewind_guard) {
+      rewind_guard(); // never the resume point of a moment only previewed
+    }
     // net_live: quitting would otherwise leave a state resuming a dead conversation.
-    if (!autosave || save_readonly || log.writing() || net_live) return;
+    if (!autosave || save_readonly || log.writing() || net_live) {
+      return;
+    }
     // Thumbnail comes from fb_; run one more unscaled frame if stale.
     if (autosave_png && !fb_current) {
       ds::sdl::Display::Target none[2] = {};
@@ -2543,20 +3025,28 @@ sdl_ready:
     }
     // The .sav first: the launcher takes a resume point older than the .sav for out of date and starts the game fresh.
     flush_save();
-    if (!save_state_file(nds, auto_state_path(nds, session.states_dir), display.current_layout())) return;
-    if (!autosave_png) return;
+    if (!save_state_file(nds, auto_state_path(nds, session.states_dir), display.current_layout())) {
+      return;
+    }
+    if (!autosave_png) {
+      return;
+    }
     const bool beside = autosave_png_cfg == "true" || autosave_png_cfg == "1";
     std::string png = autosave_png_cfg;
     if (beside) {
       png = auto_state_path(nds, session.states_dir);
       png.replace(png.size() - 3, 3, "png");
     }
-    if (write_png(nds, png, display.current_layout())) std::fprintf(stderr, "state: thumbnail %s\n", png.c_str());
+    if (write_png(nds, png, display.current_layout())) {
+      std::fprintf(stderr, "state: thumbnail %s\n", png.c_str());
+    }
   };
   Disp::Layout loaded_layout = layout;
   bool got_layout = false; // from `layout`: a state carries no pip_alpha, the config's stays
   auto apply_loaded_layout = [&] {
-    if (!got_layout || dual_window) return;
+    if (!got_layout || dual_window) {
+      return;
+    }
     loaded_layout.gap = display.current_layout().gap;
     loaded_layout.gap_auto =
         display.current_layout().gap_auto; // not in a state either, and the menu may have moved it since
@@ -2564,7 +3054,9 @@ sdl_ready:
     apply_visibility();
   };
   auto log_sd_note = [&] {
-    if (!nds.sd_card_note.empty()) std::fprintf(stderr, "DS card: %s\n", nds.sd_card_note.c_str());
+    if (!nds.sd_card_note.empty()) {
+      std::fprintf(stderr, "DS card: %s\n", nds.sd_card_note.c_str());
+    }
   };
   log_sd_note();
   bool dsp_warned = false;
@@ -2617,7 +3109,9 @@ sdl_ready:
     const auto bench_temp = [] {
       u32 mc = 0;
       if (std::FILE* f = std::fopen("/sys/class/thermal/thermal_zone0/temp", "r")) {
-        if (std::fscanf(f, "%u", &mc) != 1) mc = 0;
+        if (std::fscanf(f, "%u", &mc) != 1) {
+          mc = 0;
+        }
         std::fclose(f);
       }
       return mc;
@@ -2660,7 +3154,9 @@ sdl_ready:
         return ds::sdl::BenchRecorder::FIELD_COUNT;
       }
       case 5: { // REQUEST: args scale, 2D filter, shader; the launcher's game menu applies them with a restart
-        if (bench_control.empty()) return 0;
+        if (bench_control.empty()) {
+          return 0;
+        }
         const std::string temporary = bench_control + ".bench.engine";
         if (std::FILE* f = std::fopen(temporary.c_str(), "w")) {
           std::fprintf(f, "%u %u %u\n", args[0], args[1], args[2]);
@@ -2671,7 +3167,9 @@ sdl_ready:
       }
       case 6: { // LOAD: the ROM's saved run, into the buffer; the words read
         std::FILE* f = std::fopen(blob.c_str(), "rb");
-        if (!f) return 0;
+        if (!f) {
+          return 0;
+        }
         const size_t words = std::fread(buf.data(), 4, buf.size(), f);
         std::fclose(f);
         return static_cast<u32>(words);
@@ -2680,7 +3178,9 @@ sdl_ready:
         ::mkdir(bench_dir.c_str(), 0755);
         const std::string temporary = blob + ".tmp";
         std::FILE* f = std::fopen(temporary.c_str(), "wb");
-        if (!f) return 0;
+        if (!f) {
+          return 0;
+        }
         const size_t words = std::min<size_t>(args[0], buf.size());
         const bool wrote = std::fwrite(buf.data(), 4, words, f) == words;
         std::fclose(f);
@@ -2689,19 +3189,26 @@ sdl_ready:
       case 8: { // LOG: args[0] bytes of text from the buffer, one line of the results log
         ::mkdir(bench_dir.c_str(), 0755);
         std::FILE* f = std::fopen((bench_dir + "/impeccable-ds.jsonl").c_str(), "a");
-        if (!f) return 0;
+        if (!f) {
+          return 0;
+        }
         // What produced the line, in front of the ROM's own fields: a score means nothing without its engine and release.
         static const std::string stamp = [] {
           unsigned long long hash = 1469598103934665603ull;
           if (std::FILE* exe = std::fopen("/proc/self/exe", "rb")) {
             static char chunk[65536];
-            for (size_t got; (got = std::fread(chunk, 1, sizeof chunk, exe)) > 0;)
-              for (size_t i = 0; i < got; ++i) hash = (hash ^ static_cast<unsigned char>(chunk[i])) * 1099511628211ull;
+            for (size_t got; (got = std::fread(chunk, 1, sizeof chunk, exe)) > 0;) {
+              for (size_t i = 0; i < got; ++i) {
+                hash = (hash ^ static_cast<unsigned char>(chunk[i])) * 1099511628211ull;
+              }
+            }
             std::fclose(exe);
           }
           char release[80] = "";
           if (std::FILE* active = std::fopen("/usr/share/rgds/active", "r")) {
-            if (std::fscanf(active, "%79[A-Za-z0-9._-]", release) != 1) release[0] = 0;
+            if (std::fscanf(active, "%79[A-Za-z0-9._-]", release) != 1) {
+              release[0] = 0;
+            }
             std::fclose(active);
           }
           char out[160];
@@ -2710,20 +3217,28 @@ sdl_ready:
         }();
         char when[32] = "";
         const std::time_t now = std::time(nullptr);
-        if (std::tm utc{}; gmtime_r(&now, &utc)) std::strftime(when, sizeof when, "%Y-%m-%dT%H:%M:%SZ", &utc);
+        if (std::tm utc{}; gmtime_r(&now, &utc)) {
+          std::strftime(when, sizeof when, "%Y-%m-%dT%H:%M:%SZ", &utc);
+        }
         const char* text = reinterpret_cast<const char*>(buf.data());
         const size_t bytes = std::min<size_t>(args[0], buf.size() * 4);
         if (bytes && text[0] == '{') {
           std::fprintf(f, "{\"at\":\"%s\",%s", when, stamp.c_str());
           std::fwrite(text + 1, 1, bytes - 1, f);
-        } else std::fwrite(text, 1, bytes, f);
+        } else {
+          std::fwrite(text, 1, bytes, f);
+        }
         std::fputc('\n', f);
         std::fclose(f);
         return 1;
       }
-      case 9: shot_pending = true; return 1;                 // SHOT: a screenshot of this frame, in smoke runs
-      case 10: return static_cast<u32>(mono_ns() / 1000000); // NOW: real time in milliseconds
-      default: return 0;
+      case 9:
+        shot_pending = true;
+        return 1; // SHOT: a screenshot of this frame, in smoke runs
+      case 10:
+        return static_cast<u32>(mono_ns() / 1000000); // NOW: real time in milliseconds
+      default:
+        return 0;
       }
     };
   }
@@ -2731,10 +3246,16 @@ sdl_ready:
   // toggled between frames on this thread (the ARM7 VBlank runs them), so
   // the engine never sees a half-applied change. Which codes are on is saved
   // beside the states at once, the way the engine's own hotkeys did.
-  rgds::cheat_count_handler = [&] { return int(nds.cheats.codes.size()); };
-  rgds::cheat_group_count_handler = [&] { return int(session.cheats.groups.size()); };
+  rgds::cheat_count_handler = [&] {
+    return int(nds.cheats.codes.size());
+  };
+  rgds::cheat_group_count_handler = [&] {
+    return int(session.cheats.groups.size());
+  };
   rgds::cheat_entry_handler = [&](int index, rgds::CheatEntry& entry) {
-    if (index < 0 || size_t(index) >= nds.cheats.codes.size()) return false;
+    if (index < 0 || size_t(index) >= nds.cheats.codes.size()) {
+      return false;
+    }
     const ds::cheat::Code& code = nds.cheats.codes[size_t(index)];
     entry.name = code.name.c_str();
     entry.description = code.description.c_str();
@@ -2743,24 +3264,31 @@ sdl_ready:
     return true;
   };
   rgds::cheat_group_handler = [&](int index, rgds::CheatGroup& group) {
-    if (index < 0 || size_t(index) >= session.cheats.groups.size()) return false;
+    if (index < 0 || size_t(index) >= session.cheats.groups.size()) {
+      return false;
+    }
     const ds::cheat::Group& source = session.cheats.groups[size_t(index)];
     group.name = source.name.c_str();
     group.exclusive = source.exclusive ? 1 : 0;
     return true;
   };
   rgds::cheat_set_handler = [&](int index, bool on) {
-    if (index < 0 || size_t(index) >= nds.cheats.codes.size()) return false;
+    if (index < 0 || size_t(index) >= nds.cheats.codes.size()) {
+      return false;
+    }
 #if DSPERATE_NET
-    if (twin && on) return false; // the other handheld's copy of this console has none
+    if (twin && on)
+      return false; // the other handheld's copy of this console has none
 #endif
     ds::cheat::Code& code = nds.cheats.codes[size_t(index)];
-    if (code.is_note()) return false;
+    if (code.is_note())
+      return false;
     // An exclusive group (the database's flag) keeps one code on at a time.
     if (on && code.group >= 0 && size_t(code.group) < session.cheats.groups.size() &&
         session.cheats.groups[size_t(code.group)].exclusive)
       for (ds::cheat::Code& other : nds.cheats.codes)
-        if (&other != &code && other.group == code.group) other.enabled = false;
+        if (&other != &code && other.group == code.group)
+          other.enabled = false;
     code.enabled = on;
     session.save_enabled(nds);
     std::fprintf(stderr, "RG DS cheat %s: %s\n", on ? "on" : "off", code.name.c_str());
@@ -2775,13 +3303,16 @@ sdl_ready:
     bool enhanced = false, flags[2] = {};
     std::vector<u32> px[2]; // copied once the hold starts
   } held;
+
   bool holding = false;
   Uint32 held_present_at = 0, held_sequence = 0, held_presents = 0;
   // RG DS manual reading (rgds_set_reading): 0 off, 1 the game runs, 2 it is held. reading_step: frames a held game
   // still runs, so a checkpoint load or a rewind shows the moment it went to.
   int reading = 0, reading_step = 0;
   rgds::reading_handler = [&](int mode) {
-    if (!dual_window) return false;
+    if (!dual_window) {
+      return false;
+    }
     if ((mode != 0) != (reading != 0)) {
       display.set_reading(mode ? ds::sdl::Display::Reading::Pair : ds::sdl::Display::Reading::Off);
       display2.set_reading(mode ? ds::sdl::Display::Reading::Blank : ds::sdl::Display::Reading::Off);
@@ -2797,23 +3328,32 @@ sdl_ready:
     held.w = w;
     held.h = h;
     held.enhanced = flags != nullptr;
-    for (int s = 0; s < 2; ++s) held.flags[s] = !flags || flags[s];
+    for (int s = 0; s < 2; ++s) {
+      held.flags[s] = !flags || flags[s];
+    }
   };
   const auto present_held = [&] {
-    if (!held.src[0] || display.disp()) return false;
+    if (!held.src[0] || display.disp()) {
+      return false;
+    }
     const u32* px[2] = {held.px[0].data(), held.px[1].data()};
     const bool* flags = held.enhanced ? held.flags : nullptr;
     ds::sdl::Display* const windows[2] = {&display, &display2};
     // On a scanout tier the held picture takes the direct present, where the
     // bridge's hook blends the menu over it (Display::draw_scanout_async).
-    if (display.scanout_direct() && (!dual_window || display2.scanout_direct()))
+    if (display.scanout_direct() && (!dual_window || display2.scanout_direct())) {
       return ds::sdl::Display::draw_scanout_async(windows, dual_window ? 2 : 1, px, held.w, held.h, flags);
-    if (!display.enhanced_present() || display.gpu_present()) return false;
+    }
+    if (!display.enhanced_present() || display.gpu_present()) {
+      return false;
+    }
     static const bool async = !std::getenv("DS_PRESENT_SYNC") &&
                               !(std::getenv("DS_RENDERER_SYNC") && std::atoi(std::getenv("DS_RENDERER_SYNC")) != 0);
     if (!async || !ds::sdl::Display::draw_renderer_async(windows, dual_window ? 2 : 1, px, held.w, held.h, flags)) {
       display.draw(px, held.w, held.h, flags);
-      if (dual_window) display2.draw(px, held.w, held.h, flags);
+      if (dual_window) {
+        display2.draw(px, held.w, held.h, flags);
+      }
     }
     return true;
   };
@@ -2831,7 +3371,9 @@ sdl_ready:
   u32 rewind_now = 0;
   bool rewind_backed_up = false; // this session's .sav.before-rewind is written (the save from before the first rewind)
   bool rewind_previewed = false; // never set now (no look loads anything); kept for the guard below
-  const auto rewind_allowed = [&] { return rewind.enabled() && !save_readonly && !log.writing() && !net_live; };
+  const auto rewind_allowed = [&] {
+    return rewind.enabled() && !save_readonly && !log.writing() && !net_live;
+  };
   // `out` comes in holding an evicted moment's buffer when there is one: written into in place, sized for the whole
   // state up front, so a take neither grows a vector field by field nor faults in fresh pages.
   size_t rewind_state_size = 0;
@@ -2839,9 +3381,13 @@ sdl_ready:
     ds::state::Writer w;
     w.data().swap(out);
     w.data().clear();
-    if (rewind_state_size) w.data().reserve(rewind_state_size + rewind_state_size / 32);
+    if (rewind_state_size) {
+      w.data().reserve(rewind_state_size + rewind_state_size / 32);
+    }
     std::string err;
-    if (!nds.save_state(w, err)) return false;
+    if (!nds.save_state(w, err)) {
+      return false;
+    }
     rewind_state_size = w.data().size();
     out.swap(w.data());
     return true;
@@ -2849,7 +3395,9 @@ sdl_ready:
   const ds::sdl::RewindRing::Load rewind_load = [&](const std::vector<u8>& in) {
     ds::state::Reader r(in.data(), in.size());
     std::string err;
-    if (nds.load_state(r, err)) return true;
+    if (nds.load_state(r, err)) {
+      return true;
+    }
     std::fprintf(stderr, "rewind: cannot load: %s\n", err.c_str());
     return false;
   };
@@ -2858,22 +3406,34 @@ sdl_ready:
     const u32* src[2] = {held.src[0], held.src[1]};
     int w[2] = {int(ds::SCREEN_W), int(ds::SCREEN_W)}, h[2] = {int(ds::SCREEN_H), int(ds::SCREEN_H)};
     for (int s = 0; s < 2; ++s) {
-      if (!src[s]) src[s] = nds.gpu.framebuffer(s);
-      else if (held.enhanced && held.flags[s]) w[s] = int(held.w), h[s] = int(held.h);
+      if (!src[s]) {
+        src[s] = nds.gpu.framebuffer(s);
+      } else if (held.enhanced && held.flags[s]) {
+        w[s] = int(held.w), h[s] = int(held.h);
+      }
     }
-    if (mark) return rewind.mark(rewind_save, src, w, h);
+    if (mark) {
+      return rewind.mark(rewind_save, src, w, h);
+    }
     rewind.after_frame(rewind_save, src, w, h);
     return 0;
   };
   rewind_guard = [&] {
-    if (!rewind_previewed || !rewind_now) return;
+    if (!rewind_previewed || !rewind_now) {
+      return;
+    }
     rewind_previewed = false;
     std::string err;
-    if (!rewind.jump(rewind_now, rewind_load, err)) std::fprintf(stderr, "rewind: back to now: %s\n", err.c_str());
-    else std::fprintf(stderr, "rewind: back to now before saving\n");
+    if (!rewind.jump(rewind_now, rewind_load, err)) {
+      std::fprintf(stderr, "rewind: back to now: %s\n", err.c_str());
+    } else {
+      std::fprintf(stderr, "rewind: back to now before saving\n");
+    }
   };
   rgds::rewind_open_handler = [&]() -> unsigned {
-    if (!rewind_allowed()) return 0;
+    if (!rewind_allowed()) {
+      return 0;
+    }
     rewind_guard();
     rewind_now = rewind_take(true);
     rewind.protect(rewind_now);
@@ -2881,11 +3441,17 @@ sdl_ready:
                  rewind.bytes() >> 10);
     return rewind_now;
   };
-  rgds::rewind_count_handler = [&] { return int(rewind.count()); };
-  rgds::rewind_rate_handler = [&] { return rewind.rate(); };
+  rgds::rewind_count_handler = [&] {
+    return int(rewind.count());
+  };
+  rgds::rewind_rate_handler = [&] {
+    return rewind.rate();
+  };
   rgds::rewind_moment_handler = [&](int index, rgds::RewindMoment& m) {
     ds::sdl::RewindRing::Info info;
-    if (index < 0 || !rewind.moment(size_t(index), info)) return false;
+    if (index < 0 || !rewind.moment(size_t(index), info)) {
+      return false;
+    }
     m.id = info.id;
     m.parent = info.parent;
     m.position = info.position;
@@ -2897,7 +3463,9 @@ sdl_ready:
   // A look is the moment's own picture (rgds_rewind_moment), drawn by the menu: nothing to load or run here.
   rgds::rewind_show_handler = nullptr;
   rgds::rewind_jump_handler = [&](unsigned id, bool play) {
-    if (!rewind_now) return false;
+    if (!rewind_now) {
+      return false;
+    }
     if (id == rewind_now) {
       // Back, or Play from the moment the menu opened at: the machine is still there (a look loads nothing), so
       // nothing is loaded. A load would flush the JIT, re-prime the renderer and mark the cartridge dirty for nothing.
@@ -2919,7 +3487,9 @@ sdl_ready:
         std::filesystem::copy_file(session.sav,
                                    session.sav + (rewind_backed_up ? ".before-rewind.last" : ".before-rewind"),
                                    std::filesystem::copy_options::overwrite_existing, failed);
-        if (!failed) rewind_backed_up = true;
+        if (!failed) {
+          rewind_backed_up = true;
+        }
         if (failed) {
           // No copy of the save (the card full, say): playing on would write over it, so the jump is refused.
           std::fprintf(stderr, "rewind: cannot keep %s.before-rewind: %s\n", session.sav.c_str(),
@@ -2938,7 +3508,9 @@ sdl_ready:
     audio.clear();
     pacer.reset();
     fs_debt_ms = 0;
-    if (play) flush_save();
+    if (play) {
+      flush_save();
+    }
     rewind.protect(0);
     std::fprintf(stderr, "rewind: %s moment %u\n", play ? "playing from" : "back to", id);
     rewind_now = 0;
@@ -2948,21 +3520,30 @@ sdl_ready:
   // RetroAchievements, Casual mode: off unless asked for (cheevos.enabled);
   // each failure is logged once and then ignored. Not for the firmware's menu.
   ds::sdl::CheevosSession cheevos;
+
   struct CheevosState final : CheevosStateHook {
     ds::cheevos::Client* c = nullptr;
+
     bool save(u32& game_id, std::vector<u8>& blob) override {
-      if (!c) return false;
+      if (!c) {
+        return false;
+      }
       game_id = c->game_id();
       return c->serialize_progress(blob);
     }
   } cheevos_state;
+
   // A state's achievement progress goes in once a set exists for it, before
   // rc_client_do_frame, so the runtime never evaluates stale progress. The
   // game id must match, or applying it is how a false unlock happens.
   auto cheevos_apply_state = [&] {
-    if (!g_cheevos_pending.waiting) return;
+    if (!g_cheevos_pending.waiting) {
+      return;
+    }
     ds::cheevos::Client& c = cheevos.client();
-    if (c.state() == ds::cheevos::State::LoadingGame || c.state() == ds::cheevos::State::SigningIn) return;
+    if (c.state() == ds::cheevos::State::LoadingGame || c.state() == ds::cheevos::State::SigningIn) {
+      return;
+    }
     if (c.state() != ds::cheevos::State::Playing) {
       g_cheevos_pending = {};
       return;
@@ -2970,7 +3551,9 @@ sdl_ready:
     const bool ok = !g_cheevos_pending.blob.empty() && g_cheevos_pending.game_id != 0 &&
                     g_cheevos_pending.game_id == c.game_id() &&
                     c.deserialize_progress(g_cheevos_pending.blob.data(), g_cheevos_pending.blob.size());
-    if (!ok) c.reset();
+    if (!ok) {
+      c.reset();
+    }
     VLOG("cheevos: state progress %s\n", ok ? "restored" : "reset (none carried, or it did not apply)");
     g_cheevos_pending = {};
   };
@@ -2981,36 +3564,48 @@ sdl_ready:
   }
 #endif
   while (!input.quit() && !g_signalled && (frame_limit == 0 || frames < static_cast<u64>(frame_limit))) {
-    if (frames == 120) ds::place_foreign_threads();
+    if (frames == 120) {
+      ds::place_foreign_threads();
+    }
     SDL_Event e;
     input.set_menu_open(false);
-    while (SDL_PollEvent(&e)) input.handle(e, display, dual_window ? &display2 : nullptr);
+    while (SDL_PollEvent(&e)) {
+      input.handle(e, display, dual_window ? &display2 : nullptr);
+    }
     for (ds::sdl::Action a : input.take_actions()) {
       using A = ds::sdl::Action;
       switch (a) {
-      case A::Pause: rgds::request_menu(); break;
+      case A::Pause:
+        rgds::request_menu();
+        break;
       case A::Fullscreen:
         display.toggle_fullscreen();
-        if (dual_window) display2.toggle_fullscreen();
+        if (dual_window) {
+          display2.toggle_fullscreen();
+        }
         break;
       case A::LayoutNext:
       case A::LayoutPrev: {
-        if (dual_window) break;
+        if (dual_window) {
+          break;
+        }
         Disp::Layout l = display.current_layout();
         const int n = static_cast<int>(layout_cycle.size());
         int at = 0;
-        for (int i = 0; i < n; ++i)
+        for (int i = 0; i < n; ++i) {
           if (layout_cycle[static_cast<size_t>(i)] == l.mode) {
             at = a == A::LayoutNext ? (i + 1) % n : (i + n - 1) % n;
             break;
           }
+        }
         l.mode = layout_cycle[static_cast<size_t>(at)];
         display.set_layout(l);
         apply_visibility();
 
         VLOG("layout: %s\n", Disp::mode_name(l.mode));
-        if (!session.game_ini.empty())
+        if (!session.game_ini.empty()) {
           ds::sdl::Config::store(session.game_ini, "video.layout", Disp::mode_name(l.mode));
+        }
         break;
       }
       case A::ScreenSwap: {
@@ -3019,8 +3614,9 @@ sdl_ready:
           display.set_only_screen(vs.layout.primary);
           display2.set_only_screen(1 - vs.layout.primary);
 
-          if (!session.game_ini.empty())
+          if (!session.game_ini.empty()) {
             ds::sdl::Config::store(session.game_ini, "video.screen", vs.layout.primary ? "bottom" : "top");
+          }
           break;
         }
         Disp::Layout l = display.current_layout();
@@ -3028,25 +3624,33 @@ sdl_ready:
         display.set_layout(l);
         apply_visibility();
 
-        if (!session.game_ini.empty())
+        if (!session.game_ini.empty()) {
           ds::sdl::Config::store(session.game_ini, "video.screen", l.primary ? "bottom" : "top");
+        }
         break;
       }
       case A::PipCornerNext: {
-        if (dual_window) break;
+        if (dual_window) {
+          break;
+        }
         Disp::Layout l = display.current_layout();
         l.corner = static_cast<Disp::Corner>((static_cast<int>(l.corner) + 1) % static_cast<int>(Disp::Corner::Count));
         display.set_layout(l);
 
-        if (!session.game_ini.empty())
+        if (!session.game_ini.empty()) {
           ds::sdl::Config::store(session.game_ini, "video.pip_corner", Disp::corner_name(l.corner));
+        }
         break;
       }
-      case A::Screenshot: shot_pending = true; break;
+      case A::Screenshot:
+        shot_pending = true;
+        break;
       case A::Lid:
         input.set_lid(!input.lid());
         VLOG("lid: %s\n", input.lid() ? "closed" : "open");
-        if (input.lid()) flush_save();
+        if (input.lid()) {
+          flush_save();
+        }
         break;
       case A::SlotNext:
         state_slot = (state_slot + 1) % 10;
@@ -3113,7 +3717,8 @@ sdl_ready:
         ff_toggle = !ff_toggle;
         VLOG("fast forward %s\n", ff_toggle ? "on" : "off");
         break;
-      default: break;
+      default:
+        break;
       }
     }
     const bool menu_held = rgds::menu_hold();
@@ -3125,13 +3730,17 @@ sdl_ready:
         for (int s = 0; s < 2; ++s) {
           const size_t n =
               held.flags[s] ? static_cast<size_t>(held.w) * held.h : static_cast<size_t>(ds::SCREEN_W) * ds::SCREEN_H;
-          if (held.src[s]) held.px[s].assign(held.src[s], held.src[s] + n);
+          if (held.src[s]) {
+            held.px[s].assign(held.src[s], held.src[s] + n);
+          }
         }
         held_present_at = now - 1000;
         held_presents = 0;
         // The held picture is no frame of the game's: its flips teach the lock nothing.
         display.set_present_tag(0);
-        if (dual_window) display2.set_present_tag(0);
+        if (dual_window) {
+          display2.set_present_tag(0);
+        }
         std::fprintf(stderr, "RG DS %s: game held\n", menu_held ? "menu" : "manual reading");
       }
       // Again when the menu publishes a new frame, else ~30 Hz for the HUD (~60 Hz while a manual is read, for
@@ -3140,7 +3749,9 @@ sdl_ready:
       if (sequence != held_sequence || now - held_present_at >= (menu_held ? 33u : 16u)) {
         held_sequence = sequence;
         held_present_at = now;
-        if (present_held()) ++held_presents;
+        if (present_held()) {
+          ++held_presents;
+        }
       }
 #if DSPERATE_CHEEVOS
       cheevos.idle(nds); // sign-in, the set and unlocks already sent keep moving
@@ -3155,7 +3766,9 @@ sdl_ready:
       rewind.protect(0);
       rewind_now = 0;
     }
-    if (reading_step > 0) --reading_step;
+    if (reading_step > 0) {
+      --reading_step;
+    }
     if (holding) {
       holding = false;
       audio.pause(false);
@@ -3168,25 +3781,38 @@ sdl_ready:
     input.update_stylus();
     ds::input::Frame in = input.frame();
     if (log.reading()) {
-      if (!log.read(in)) break; // the controls still quit; the log ends the run
+      if (!log.read(in)) {
+        break; // the controls still quit; the log ends the run
+      }
       ds::input::apply(nds, in);
     } else {
       bool closed;
       const bool lid_changed = lid.poll(closed, nds.io.sleeping);
       // The guest wakes to the host's time: emulated time stood still while the host slept. Under
       // DS_LID_PULSE=0 a suspend can leave the lid unchanged, so the resume itself reseeds the clock too.
-      if (lid.take_host_resumed() || (lid_changed && !closed)) nds.io.resync_rtc_clock();
+      if (lid.take_host_resumed() || (lid_changed && !closed)) {
+        nds.io.resync_rtc_clock();
+      }
       if (lid_changed) {
         input.set_lid(closed);
-        if (closed) flush_save();
+        if (closed) {
+          flush_save();
+        }
       }
       in.lid = input.lid();
-      if (input.fake_mic()) input.fake_mic_frame(mic);
-      else {
-        if (nds.io.mic_used()) open_mic();
-        if (mic_alsa.active()) mic_alsa.capture(mic_raw);
-        else if (audio.capturing()) mic_raw = audio.capture();
-        else mic_raw.clear();
+      if (input.fake_mic()) {
+        input.fake_mic_frame(mic);
+      } else {
+        if (nds.io.mic_used()) {
+          open_mic();
+        }
+        if (mic_alsa.active()) {
+          mic_alsa.capture(mic_raw);
+        } else if (audio.capturing()) {
+          mic_raw = audio.capture();
+        } else {
+          mic_raw.clear();
+        }
         for (s16& v : mic_raw) {
           dc += (v - dc) * 0.005;
           const double y = mic_band.apply((v - dc) * mic_gain);
@@ -3202,7 +3828,9 @@ sdl_ready:
         static double msq = 0;
         for (s16 v : mic) {
           msq += double(v) * v;
-          if (std::abs(int(v)) > mpeak) mpeak = std::abs(int(v));
+          if (std::abs(int(v)) > mpeak) {
+            mpeak = std::abs(int(v));
+          }
         }
         mtotal += static_cast<u32>(mic.size());
         if (++mframes == 60) {
@@ -3214,11 +3842,25 @@ sdl_ready:
         }
       }
       ds::input::decimate_mic(in, mic.data(), mic.size());
-      if (log.writing()) log.write(in);
+      if (log.writing()) {
+        log.write(in);
+      }
 #if DSPERATE_NET
       if (twin) {
         // What this frame applies was read `delay` frames ago and went to the other handheld then; the mic is
         // its eight samples, as the other copy has it.
+        // DS_TWIN_SCRIPT=F.dsin: a test drives the pad and touch from a replay file (tools/mkdsin.py) instead.
+        static ds::input::Log script;
+        static const bool scripted = std::getenv("DS_TWIN_SCRIPT") && script.open_read(std::getenv("DS_TWIN_SCRIPT"));
+        if (scripted) {
+          ds::input::Frame s;
+          if (!script.read(s)) {
+            s = ds::input::Frame{};
+          }
+          s.lid = in.lid;
+          std::memcpy(s.mic, in.mic, sizeof s.mic);
+          in = s;
+        }
         const ds::input::Frame applied = twin->frame(in);
         ds::input::apply(nds, applied);
       } else
@@ -3287,13 +3929,16 @@ sdl_ready:
     if (skipped) {
       ++fs_skipped;
       fs_drawn_run = 0;
-    } else ++fs_drawn_run;
+    } else {
+      ++fs_drawn_run;
+    }
     const bool fs_partial = fs_period > 1 && fs_drawn_run < fs_period;
     // Say why frameskip is doing nothing, once, rather than looking broken.
-    if (!skipped && fs_in_skip && ++fs_refused == 120 && !fs_capture)
+    if (!skipped && fs_in_skip && ++fs_refused == 120 && !fs_capture) {
       std::fprintf(stderr,
                    "frameskip: this game display-captures its frames, which cannot be skipped exactly;\n"
                    "           drop --no-frameskip-capture (or [emu] frameskip_capture = true) to skip them anyway\n");
+    }
     const bool present = shot_pending
                              ? !skipped
                              : (!skipped && !fs_partial &&
@@ -3304,8 +3949,11 @@ sdl_ready:
       const Disp::Layout& l = display.current_layout();
       const int rest = static_cast<int>(l.pip_alpha * 255.0 + 0.5);
       const bool inset_is_bottom = l.mode == Disp::Mode::Pip && l.primary == 0;
-      if (inset_is_bottom && (in.down || input.stylus_visible())) pip_hold = pip_touch_hold;
-      else if (pip_hold > 0) --pip_hold;
+      if (inset_is_bottom && (in.down || input.stylus_visible())) {
+        pip_hold = pip_touch_hold;
+      } else if (pip_hold > 0) {
+        --pip_hold;
+      }
       const int want = pip_hold > 0 && pip_touch_hold > 0 ? 255 : rest;
       pip_alpha += std::clamp(want - pip_alpha, -PIP_FADE_STEP, PIP_FADE_STEP);
       display.set_inset_alpha(static_cast<u8>(pip_alpha));
@@ -3314,7 +3962,9 @@ sdl_ready:
     bool scaled = false;
     const int present_tag = (frame_late_start ? 1 : 0) | pace_frame << ds::sdl::KmsFlips::TAG_FRAME_SHIFT;
     display.set_present_tag(present_tag);
-    if (dual_window) display2.set_present_tag(present_tag);
+    if (dual_window) {
+      display2.set_present_tag(present_tag);
+    }
     // RG DS direct present (Display::draw_scanout_async): on a scanout tier a
     // frame goes to the panel once it is finished -- the 2x-5x compose as it
     // is, a native frame scaled on the present thread -- so no scanline
@@ -3332,9 +3982,13 @@ sdl_ready:
     if (present && !shot_pending && !direct) {
       // Scanout tiers block here until a buffer is free (DS_FPS "wait").
       const Uint64 tw = SDL_GetPerformanceCounter();
-      if (dual_window) sync_dual_modes(display, display2);
+      if (dual_window) {
+        sync_dual_modes(display, display2);
+      }
       scaled = display.begin_frame(target);
-      if (dual_window) scaled = display2.begin_frame(target) && scaled;
+      if (dual_window) {
+        scaled = display2.begin_frame(target) && scaled;
+      }
       wait_ticks += SDL_GetPerformanceCounter() - tw;
     }
     set_scale_targets(target, scaled);
@@ -3348,11 +4002,16 @@ sdl_ready:
       if (static unsigned net_info_frame = 0; net_live && net_info_frame++ % 60 == 0) {
         std::string info = lan->is_host() ? "role=host\n" : "role=guest\n";
         for (const auto& p : lan->players()) {
-          if (p.status == ds::net::LanMp::PlayerStatus::None || p.status == ds::net::LanMp::PlayerStatus::Disconnected)
+          if (p.status == ds::net::LanMp::PlayerStatus::None ||
+              p.status == ds::net::LanMp::PlayerStatus::Disconnected) {
             continue;
+          }
           std::string name(p.name, strnlen(p.name, sizeof p.name));
-          for (char& ch : name)
-            if (ch == '\n' || ch == '\t' || ch == '\r') ch = ' ';
+          for (char& ch : name) {
+            if (ch == '\n' || ch == '\t' || ch == '\r') {
+              ch = ' ';
+            }
+          }
           info += "player=" + name + "\t" + std::to_string(p.is_local ? 0 : p.ping) + "\t" +
                   (p.id == lan->my_id() ? "1" : "0") + "\n";
         }
@@ -3367,9 +4026,10 @@ sdl_ready:
         static unsigned timeouts_last = lan->wait_timeouts();
         const auto t = std::chrono::steady_clock::now();
         const double secs = std::chrono::duration<double>(t - t_last).count();
-        if (stats_frame > 600 && secs > 0)
+        if (stats_frame > 600 && secs > 0) {
           std::fprintf(stderr, "lan: %.1f fps, %.2f ms a frame waiting, %u timeouts\n", 600 / secs,
                        (lan->wait_total_ms() - wait_last) / 600, lan->wait_timeouts() - timeouts_last);
+        }
         t_last = t;
         wait_last = lan->wait_total_ms();
         timeouts_last = lan->wait_timeouts();
@@ -3379,8 +4039,11 @@ sdl_ready:
       static unsigned twin_frame = 0;
       if (twin_frame % 60 == 0) { // the Play together page: this console and the other player's
         std::string other = twin->peer_name();
-        for (char& ch : other)
-          if (ch == '\n' || ch == '\t' || ch == '\r') ch = ' ';
+        for (char& ch : other) {
+          if (ch == '\n' || ch == '\t' || ch == '\r') {
+            ch = ' ';
+          }
+        }
         std::string info = std::string(twin->host() ? "role=host\n" : "role=guest\n") + "player=" + user.nickname +
                            "\t0\t1\nplayer=" + other + "\t0\t0\n";
         std::lock_guard<std::mutex> lock(rgds::net_info_mutex);
@@ -3393,18 +4056,31 @@ sdl_ready:
       if (++twin_frame % 600 == 0) {
         const auto t = std::chrono::steady_clock::now();
         const double secs = std::chrono::duration<double>(t - t_last).count();
-        if (twin_frame > 600 && secs > 0)
+        if (twin_frame > 600 && secs > 0) {
           std::fprintf(stderr, "twin: %.1f fps, %.2f ms a frame waiting for the hidden console%s\n", 600 / secs,
                        (twin->link()->wait_ms() - wait_last) / 600, twin->child_running() ? "" : " (it has stopped)");
+        }
         t_last = t;
         wait_last = twin->link()->wait_ms();
       }
     }
-    if (slirp) slirp->process();
+    if (slirp) {
+      slirp->process();
+    }
 #endif
+    static bool twin_gone_said = false;
     nds.run_frame();
+    if (ds::frontend::frame_hash_on()) {
+      ds::frontend::frame_hash_print(nds, static_cast<long>(nds.frame_count) - 1);
+    }
 #if DSPERATE_NET
-    if (twin) twin->after_frame(nds.bus.main_ram.get(), 4u << 20);
+    if (twin) {
+      twin->after_frame(nds.bus.main_ram.get(), 4u << 20);
+    }
+    if (twin && !twin_gone_said && (!twin->child_running() || twin->link()->peer_gone())) {
+      twin_gone_said = true;
+      std::fprintf(stderr, "twin: the other handheld's console has stopped; the game now plays on its own\n");
+    }
 #endif
     rgds_completed_frames.fetch_add(1, std::memory_order_relaxed);
     if (rewind_allowed()) {
@@ -3447,17 +4123,22 @@ sdl_ready:
         std::string err;
         if (fw_override.empty()) {
           // DSi mode: nothing is kept (see fw_override)
-        } else if (nds.firmware_override_dirty() && !nds.save_firmware_override(fw_override, err))
+        } else if (nds.firmware_override_dirty() && !nds.save_firmware_override(fw_override, err)) {
           std::fprintf(stderr, "firmware settings: cannot save %s: %s\n", fw_override.c_str(), err.c_str());
-        else if (nds.firmware_override_dirty())
+        } else if (nds.firmware_override_dirty()) {
           std::fprintf(stderr, "firmware settings: saved to %s\n", fw_override.c_str());
+        }
         std::fprintf(stderr, "power off: rebooting the firmware\n");
         autosave_now(); // the reset below discards the session
 #if DSPERATE_JIT
-        if (jit) ds::jit::flush_all();
+        if (jit) {
+          ds::jit::flush_all();
+        }
 #endif
-        nds.reset();                          // clears power_off, and re-seeds the clock
-        if (nds.dsi) nds.setup_direct_boot(); // the DSi boots from its NAND again
+        nds.reset(); // clears power_off, and re-seeds the clock
+        if (nds.dsi) {
+          nds.setup_direct_boot(); // the DSi boots from its NAND again
+        }
       } else {
         nds.power_off = false;
       }
@@ -3472,23 +4153,32 @@ sdl_ready:
       {
         const Disp::Layout& cl = display.current_layout();
         double ratio = 1.0;
-        if (!dual_window && cl.mode == Disp::Mode::Pip && cl.primary == 0) ratio = cl.pip;
-        else if (!dual_window && (cl.mode == Disp::Mode::DominantV || cl.mode == Disp::Mode::DominantH) &&
-                 cl.primary == 0)
+        if (!dual_window && cl.mode == Disp::Mode::Pip && cl.primary == 0) {
+          ratio = cl.pip;
+        } else if (!dual_window && (cl.mode == Disp::Mode::DominantV || cl.mode == Disp::Mode::DominantH) &&
+                   cl.primary == 0) {
           ratio = display.dominant_ratio();
-        if (ratio < 1.0) cursor_size *= std::clamp(static_cast<int>(1.0 / ratio + 0.5), 1, 4);
+        }
+        if (ratio < 1.0) {
+          cursor_size *= std::clamp(static_cast<int>(1.0 / ratio + 0.5), 1, 4);
+        }
       }
       if (scaled) {
         // Crosshair first, still in DS pixels. Must go down before
         // finish_views(): a PiP-inset bottom screen's target is a side
         // buffer finish_views() then copies into the canvas.
-        if (cursor)
+        if (cursor) {
           draw_cursor(CursorDst{target[1].px, target[1].pitch, target[1].h, target[1].xrun}, input.stylus_x(),
                       input.stylus_y(), cursor_size);
+        }
         display.finish_views();
-        if (dual_window) display2.finish_views();
+        if (dual_window) {
+          display2.finish_views();
+        }
         display.present();
-        if (dual_window) display2.present();
+        if (dual_window) {
+          display2.present();
+        }
       } else {
         const u32* fb[2] = {nds.gpu.framebuffer(0), nds.gpu.framebuffer(1)};
         if (cursor) {
@@ -3544,8 +4234,11 @@ sdl_ready:
           }
           const bool detail = enhanced[0] && enhanced[1] &&
                               (direct || (display.enhanced_present() && (!dual_window || display2.enhanced_present())));
-          if (detail) remember_present(enhanced, ds::gpu::Gpu::PRESENT_W, ds::gpu::Gpu::PRESENT_H, enhanced_screen);
-          else remember_present(fb, ds::SCREEN_W, ds::SCREEN_H, nullptr);
+          if (detail) {
+            remember_present(enhanced, ds::gpu::Gpu::PRESENT_W, ds::gpu::Gpu::PRESENT_H, enhanced_screen);
+          } else {
+            remember_present(fb, ds::SCREEN_W, ds::SCREEN_H, nullptr);
+          }
           if (direct) {
             // Each screen as the core finished it (the compose, or native), to the panel without a GPU job.
             if (!ds::sdl::Display::draw_scanout_async(windows, dual_window ? 2 : 1, enhanced, ds::gpu::Gpu::PRESENT_W,
@@ -3561,14 +4254,19 @@ sdl_ready:
                 !ds::sdl::Display::draw_renderer_async(windows, dual_window ? 2 : 1, enhanced, ds::gpu::Gpu::PRESENT_W,
                                                        ds::gpu::Gpu::PRESENT_H, enhanced_screen)) {
               display.draw(enhanced, ds::gpu::Gpu::PRESENT_W, ds::gpu::Gpu::PRESENT_H, enhanced_screen);
-              if (dual_window)
+              if (dual_window) {
                 display2.draw(enhanced, ds::gpu::Gpu::PRESENT_W, ds::gpu::Gpu::PRESENT_H, enhanced_screen);
+              }
             }
           } else if (!renderer_async || !ds::sdl::Display::draw_renderer_async(windows, dual_window ? 2 : 1, fb)) {
             display.draw(fb);
-            if (dual_window) display2.draw(fb);
+            if (dual_window) {
+              display2.draw(fb);
+            }
           }
-          if (drop_rt) sched_setscheduler(0, rt_pol, &rt_sp);
+          if (drop_rt) {
+            sched_setscheduler(0, rt_pol, &rt_sp);
+          }
         }
       }
     }
@@ -3588,7 +4286,9 @@ sdl_ready:
     const Uint64 t2 = SDL_GetPerformanceCounter();
     const u64 frame_done_ns = mono_ns(); // the frame is handed to the present thread (or drawn)
     const u64 lane_wait_ns = ds::sdl::Display::take_lane_wait_ns();
-    if (lane_wait_ns && pace_display) lock.queued(lane_wait_ns);
+    if (lane_wait_ns && pace_display) {
+      lock.queued(lane_wait_ns);
+    }
     emu_ticks += t1 - t0;
     draw_ticks += t2 - t1;
     draw_ticks_total += t2 - t1;
@@ -3629,8 +4329,9 @@ sdl_ready:
         std::snprintf(nm, sizeof nm, "/hitch-%05zu-%.1fms.png", work_ms.size() - 1, work_ms.back());
         ::mkdir(session.shots_dir.c_str(), 0755);
         const std::string path = session.shots_dir + nm;
-        if (write_png(nds, path, display.current_layout()))
+        if (write_png(nds, path, display.current_layout())) {
           std::fprintf(stderr, "hitch: frame %zu at %.1f ms -> %s\n", work_ms.size() - 1, work_ms.back(), path.c_str());
+        }
       }
     }
     // RG DS adaptive resolution (video.adaptive, DS_ADAPTIVE=0 off): at 2x-5x
@@ -3657,13 +4358,19 @@ sdl_ready:
       auto& r3d = nds.gpu3d.renderer();
       using Event = ds::sdl::AdaptiveRes::Event;
       const double now_ms = static_cast<double>(t2) * ticks_to_ms;
-      if (adaptive_on && adaptive_from_ms < 0 && r3d.hires_active()) adaptive_from_ms = now_ms + grace_ms;
+      if (adaptive_on && adaptive_from_ms < 0 && r3d.hires_active()) {
+        adaptive_from_ms = now_ms + grace_ms;
+      }
       const double gpu_wait =
           static_cast<double>(nds.gpu.take_hires_wait_ns()) / 1e6; // this frame's, taken every frame
       if (r3d.hires_active()) {
         hires_wait_sum_ms += gpu_wait;
-        if (gpu_wait > hires_wait_max_ms) hires_wait_max_ms = gpu_wait;
-        if (gpu_wait > 0.5) ++hires_wait_over;
+        if (gpu_wait > hires_wait_max_ms) {
+          hires_wait_max_ms = gpu_wait;
+        }
+        if (gpu_wait > 0.5) {
+          ++hires_wait_over;
+        }
         ++hires_wait_frames;
       }
       if (adaptive_on && r3d.hires_active() && !(fast && ff_speed <= 0) && now_ms >= adaptive_from_ms) {
@@ -3686,22 +4393,30 @@ sdl_ready:
           std::fprintf(stderr, "adaptive: native was no faster (%.1f vs %.1f ms); high resolution for 60 s\n",
                        adaptive.hold_avg(), adaptive.hires_avg());
           break;
-        case Event::None: break;
+        case Event::None:
+          break;
         }
-      } else if (adaptive.pause()) r3d.set_hires_hold(false);
+      } else if (adaptive.pause()) {
+        r3d.set_hires_hold(false);
+      }
     }
     if (fs_adaptive && fs_limit > 0) {
       // Only real-time play has a budget to fall behind: unthrottled fast forward always is.
       const double work = static_cast<double>(t2 - t0) * ticks_to_ms;
       fs_debt_ms += (fast && ff_speed <= 0) ? 0.0 : work - frame_budget_ms;
-      if (fs_debt_ms < 0) fs_debt_ms = 0;
+      if (fs_debt_ms < 0) {
+        fs_debt_ms = 0;
+      }
       const double cap = frame_budget_ms * (fs_limit + 1);
-      if (fs_debt_ms > cap) fs_debt_ms = cap; // a long stall must not buy a run of skips
+      if (fs_debt_ms > cap) {
+        fs_debt_ms = cap; // a long stall must not buy a run of skips
+      }
     }
     // Auto buffer size needs to know if the machine keeps up; fast forward
     // doesn't get a vote, since it's behind by design.
-    if (audio.active() && !(fast && ff_speed <= 0))
+    if (audio.active() && !(fast && ff_speed <= 0)) {
       audio.auto_tick(static_cast<double>(t2 - t0) * ticks_to_ms <= frame_budget_ms);
+    }
     // DS_AUDIO_QUEUE=<path>: one line a frame -- depth, rate-control ppm,
     // target depth, dry count, SPU output rate.
     if (audio.active()) {
@@ -3709,9 +4424,10 @@ sdl_ready:
         const char* p = std::getenv("DS_AUDIO_QUEUE");
         return p ? std::fopen(p, "w") : nullptr;
       }();
-      if (aq)
+      if (aq) {
         std::fprintf(aq, "%.3f %.0f %.2f %llu %.1f\n", audio.queued_frames(), audio.rate_trim_ppm(),
                      audio.target_frames(), static_cast<unsigned long long>(audio.stats().dry), audio.input_rate());
+      }
     }
     ds::prof::frame_mark(); // marks the emu slice: present isn't in a stage, lands in "untimed" of work_ms
 
@@ -3723,13 +4439,17 @@ sdl_ready:
     {
       const ds::sdl::Display* wins[2] = {&display, dual_window ? &display2 : nullptr};
       for (int w = 0; w < 2; ++w) {
-        if (!wins[w]) continue;
-        if (wins[w]->flips())
+        if (!wins[w]) {
+          continue;
+        }
+        if (wins[w]->flips()) {
           flips_n[w] =
               wins[w]->flips()->recent(wins[w]->flip_slot(), flip_seen[w], flips_new[w], ds::sdl::KmsFlips::RING);
-        else if (auto* drm = dynamic_cast<ds::sdl::DrmOut*>(wins[w]->scanout()))
+        } else if (auto* drm = dynamic_cast<ds::sdl::DrmOut*>(wins[w]->scanout())) {
           flips_n[w] = drm->recent(flip_seen[w], flips_new[w], ds::sdl::KmsFlips::RING);
-        else continue;
+        } else {
+          continue;
+        }
         for (int i = 0; i < flips_n[w]; ++i) {
           const u64 samples = lock.samples();
           lock.flip(w, flips_new[w][i].at_ns, flips_new[w][i].issue_ns, flips_new[w][i].wait_ns,
@@ -3744,9 +4464,11 @@ sdl_ready:
     }
     if (bench.active()) {
       bench.frame(frame_start_ns, frame_done_ns, present, skipped, nds.gpu3d.renderer().hires_active(), pace_locked);
-      for (int w = 0; w < 2; ++w)
-        for (int i = 0; i < flips_n[w]; ++i)
+      for (int w = 0; w < 2; ++w) {
+        for (int i = 0; i < flips_n[w]; ++i) {
           bench.flip(w, flips_new[w][i].at_ns, flips_new[w][i].issue_ns, flips_new[w][i].tag);
+        }
+      }
     }
     // base_scale is the limiter+emu.speed clock; fast forward floors it
     // rather than multiplying (ff_speed is a multiple of real time). 0 uncaps.
@@ -3759,11 +4481,14 @@ sdl_ready:
       // too). Past that the frames are too long for the lock to be worth its repeated ones.
       const double lead = lock.work_ns() + lock.band_ns();
       if (lead > lock.period_ns() * (pace_fits ? 2.0 : 1.8)) {
-        if (pace_fits)
+        if (pace_fits) {
           VLOG("pace: lead %.1f ms over the panel's %.1f ms; free until it shrinks\n", lead / 1e6,
                lock.period_ns() / 1e6);
+        }
         pace_fits = false;
-      } else pace_fits = true;
+      } else {
+        pace_fits = true;
+      }
       if (pace_locked && pace_frames - pace_valve_mark >= 120) {
         if (lock.late() - pace_valve_late >= 6) {
           pace_free_until = pace_frames + 600;
@@ -3791,8 +4516,9 @@ sdl_ready:
       }
     }
     frame_late_start = false;
-    if ((fast && ff_speed <= 0) || limiter_off) pacer.reset(); // unthrottled: do not bank the time it gains
-    else if (pace_locked) {
+    if ((fast && ff_speed <= 0) || limiter_off) {
+      pacer.reset(); // unthrottled: do not bank the time it gains
+    } else if (pace_locked) {
       audio.set_speed(frame_ns / lock.period_ns()); // follows the period estimate; the trim takes the rest
       // The lock's deadline is on CLOCK_MONOTONIC; the pacer counts SDL ticks: convert by the distance from now.
       const u64 now_m = mono_ns();
@@ -3802,7 +4528,9 @@ sdl_ready:
       const Uint64 deadline_t = ahead > 0.0 ? now_t + static_cast<Uint64>(ahead) : now_t;
       frame_late_start = pacer.wait_until(deadline_t) || ahead <= 0.0;
       ++pace_locked_frames;
-    } else pacer.wait(scale);
+    } else {
+      pacer.wait(scale);
+    }
     ++pace_frames;
     const u64 next_start_ns = mono_ns();
     // Free frames teach it the work too.
@@ -3826,18 +4554,23 @@ sdl_ready:
     if (static const char* cad_path = std::getenv("DS_CADENCE_LOG"); cad_path) {
       static std::FILE* cad = [&] {
         std::FILE* f = std::fopen(cad_path, "w");
-        if (f) std::fprintf(f, "# frame swaps polygons presented start_ns done_ns next_ns locked band_ns\n");
-        else std::fprintf(stderr, "DS_CADENCE_LOG: cannot write %s\n", cad_path);
+        if (f) {
+          std::fprintf(f, "# frame swaps polygons presented start_ns done_ns next_ns locked band_ns\n");
+        } else {
+          std::fprintf(stderr, "DS_CADENCE_LOG: cannot write %s\n", cad_path);
+        }
         return f;
       }();
       static u64 cad_prev = 0;
       if (cad) {
         using ull = unsigned long long;
-        for (int w = 0; w < 2; ++w)
-          for (int i = 0; i < flips_n[w]; ++i)
+        for (int w = 0; w < 2; ++w) {
+          for (int i = 0; i < flips_n[w]; ++i) {
             std::fprintf(cad, "f %d %llu %llu %llu %d %llu\n", w, static_cast<ull>(flips_new[w][i].seq),
                          static_cast<ull>(flips_new[w][i].at_ns), static_cast<ull>(flips_new[w][i].issue_ns),
                          flips_new[w][i].tag & 0xff, static_cast<ull>(flips_new[w][i].wait_ns));
+          }
+        }
         const u64 now = nds.gpu3d.swap_count();
         // DS_CADENCE_HASH=1: each screen's native picture as this frame left it, hashed at the end of the line, to
         // find the first frame that answers a press (os/device-bench/press_to_change.py).
@@ -3847,8 +4580,9 @@ sdl_ready:
           for (int s = 0; s < 2; ++s) {
             const u32* px = nds.gpu.framebuffer(s);
             h[s] = 1469598103934665603ull;
-            for (u32 i = 0; i < ds::SCREEN_W * ds::SCREEN_H; ++i)
+            for (u32 i = 0; i < ds::SCREEN_W * ds::SCREEN_H; ++i) {
               h[s] = (h[s] ^ (px[i] & 0xFFFFFFu)) * 1099511628211ull;
+            }
           }
           std::snprintf(hashes, sizeof hashes, " %016llx %016llx", static_cast<ull>(h[0]), static_cast<ull>(h[1]));
         }
@@ -3857,7 +4591,9 @@ sdl_ready:
                      static_cast<ull>(frame_start_ns), static_cast<ull>(frame_done_ns), static_cast<ull>(next_start_ns),
                      pace_locked ? 1 : 0, lock.band_ns(), hashes);
         cad_prev = now;
-        if (frames % 256 == 0) std::fflush(cad);
+        if (frames % 256 == 0) {
+          std::fflush(cad);
+        }
       }
     }
     frame_start_ns = next_start_ns;
@@ -3868,30 +4604,39 @@ sdl_ready:
               const char* v = std::getenv("DS_SHOT_AT");
               return v ? std::atol(v) : -1L;
             }();
-        shot_at >= 0 && frames == static_cast<u64>(shot_at))
+        shot_at >= 0 && frames == static_cast<u64>(shot_at)) {
       shot_pending = true;
+    }
     if (nds.cart && nds.cart->sram_dirty()) {
       if (nds.cart->sram_writes() != sram_writes_seen) {
         sram_writes_seen = nds.cart->sram_writes();
         sram_quiet_since = frames;
-      } else if (frames - sram_quiet_since >= 60) flush_save();
+      } else if (frames - sram_quiet_since >= 60) {
+        flush_save();
+      }
     }
     // A WFC game writes its user ID into the firmware on the first sign-in; keep it once the writes settle.
     if (nds.fw_writes != fw_writes_seen) {
       fw_writes_seen = nds.fw_writes;
       fw_quiet_since = frames;
-    } else if (nds.fw_writes != fw_writes_saved && frames - fw_quiet_since >= 60) flush_firmware();
+    } else if (nds.fw_writes != fw_writes_saved && frames - fw_quiet_since >= 60) {
+      flush_firmware();
+    }
     if (dsi_mode && nds.dsi_nand.writes != nand_exported) {
       if (nds.dsi_nand.writes != nand_writes_seen) {
         nand_writes_seen = nds.dsi_nand.writes;
         nand_quiet_since = frames;
-      } else if (frames - nand_quiet_since >= 120) flush_dsi();
+      } else if (frames - nand_quiet_since >= 120) {
+        flush_dsi();
+      }
     }
     if (nds.dsi_sd.writes != sd_synced) {
       if (nds.dsi_sd.writes != sd_writes_seen) {
         sd_writes_seen = nds.dsi_sd.writes;
         sd_quiet_since = frames;
-      } else if (frames - sd_quiet_since >= 120) flush_sd();
+      } else if (frames - sd_quiet_since >= 120) {
+        flush_sd();
+      }
     }
 
     if (show_fps && frames % 60 == 0) { // Diagnostic telemetry only; RG DS owns the counter.
@@ -3908,9 +4653,10 @@ sdl_ready:
             draw_ticks * to_ms, wait_ticks * to_ms, fps_pace_ticks * to_ms, pacer.spin_us(),
             wall_ms - (emu_ticks + draw_ticks + wait_ticks + fps_pace_ticks) * to_ms, audio.queued_frames(),
             audio.rate_trim_ppm(), audio.input_rate(), audio.rate());
-        if (fs_limit > 0)
+        if (fs_limit > 0) {
           std::fprintf(stderr, "  frameskip: %llu frames skipped (%s, limit %d)\n",
                        static_cast<unsigned long long>(fs_skipped), fs_adaptive ? "adaptive" : "fixed", fs_limit);
+        }
       }
       fps_mark = now;
       emu_ticks = draw_ticks = wait_ticks = fps_pace_ticks = 0;
@@ -3925,10 +4671,13 @@ sdl_ready:
 #endif
   discard_session_cache();
   flush_firmware();
-  if (fs_limit > 0)
+  if (fs_limit > 0) {
     VLOG("frameskip (%s, limit %d): %llu of %llu frames not drawn\n", fs_adaptive ? "adaptive" : "fixed", fs_limit,
          static_cast<unsigned long long>(fs_skipped), static_cast<unsigned long long>(frames));
-  if (log.writing()) std::fprintf(stderr, "recorded %u frames to %s\n", log.frames(), record);
+  }
+  if (log.writing()) {
+    std::fprintf(stderr, "recorded %u frames to %s\n", log.frames(), record);
+  }
   // Printed only on request, unlike the headless frontend which always
   // does (its whole job is measuring). DS_PROFILE implies it: the stage
   // breakdown needs the frame series it annotates.
@@ -3951,11 +4700,12 @@ sdl_ready:
   }
   // How long composing the high-resolution rows waited for the GPU's 3D image (Gpu::frame_hires), per frame: that
   // wait sits between the frame's display lines and the end of its emulation (15 November 2026).
-  if (hires_wait_frames)
+  if (hires_wait_frames) {
     std::fprintf(stderr, "hires wait: %.2f ms mean, %.2f ms max, %llu of %llu frames over 0.5 ms\n",
                  hires_wait_sum_ms / static_cast<double>(hires_wait_frames), hires_wait_max_ms,
                  static_cast<unsigned long long>(hires_wait_over), static_cast<unsigned long long>(hires_wait_frames));
-  if (pace_display && pace_frames)
+  }
+  if (pace_display && pace_frames) {
     std::fprintf(
         stderr,
         "pace: display-locked %llu of %llu frames (panel %.3f ms, %.2f Hz), start-to-swap %.2f ms mean %.2f ms used, band %.2f ms, %llu missed ticks, |lat - band| %.2f ms mean, valve tripped %llu times\n",
@@ -3964,6 +4714,7 @@ sdl_ready:
         lock.work_ns() / 1e6, lock.band_ns() / 1e6, static_cast<unsigned long long>(lock.late()),
         pace_err_n ? pace_err_abs / 1e6 / static_cast<double>(pace_err_n) : 0.0,
         static_cast<unsigned long long>(pace_valve_trips));
+  }
   if (std::getenv("DS_FRAME_STATS") || ds::prof::enabled) {
     // Emulation work only; excluded costs named on their own line. Under
     // DS_PROFILE the probes' own cost comes off first.
@@ -3974,12 +4725,13 @@ sdl_ready:
     // the present blocks and the tail pins to the refresh).
     ds::frame_report(work_ms, "work");
     ds::prof::frame_breakdown(frame_ms);
-    if (!frame_ms.empty())
+    if (!frame_ms.empty()) {
       std::fprintf(stderr, "  (emulation only; excluded: present %.1f ms, pacing %.1f ms total over %zu frames)\n",
                    static_cast<double>(draw_ticks_total) * ticks_to_ms, static_cast<double>(pace_ticks) * ticks_to_ms,
                    frame_ms.size());
-    for (int lane = 0; lane < ds::sdl::PresentThread::LANES; ++lane)
-      if (const auto ps = ds::sdl::PresentThread::get(lane).stats(); ps.jobs)
+    }
+    for (int lane = 0; lane < ds::sdl::PresentThread::LANES; ++lane) {
+      if (const auto ps = ds::sdl::PresentThread::get(lane).stats(); ps.jobs) {
         std::fprintf(
             stderr,
             "present thread%s: %llu frames, %.3f ms mean, %.3f ms max; the emulation thread waited on it %llu times, %.1f ms total, %llu over 0.5 ms\n",
@@ -3987,12 +4739,15 @@ sdl_ready:
             static_cast<double>(ps.job_ns) / 1e6 / static_cast<double>(ps.jobs),
             static_cast<double>(ps.job_max_ns) / 1e6, static_cast<unsigned long long>(ps.waits),
             static_cast<double>(ps.wait_ns) / 1e6, static_cast<unsigned long long>(ps.long_waits));
+      }
+    }
     ds::handoff::report(stderr);
   }
 #if DSPERATE_NET
-  if (lan)
+  if (lan) {
     std::fprintf(stderr, "lan: reply/host waits %u, total %.1f ms, max %.1f ms, timeouts %u\n", lan->wait_count(),
                  lan->wait_total_ms(), lan->wait_max_ms(), lan->wait_timeouts());
+  }
 #endif
   log.close();
   ds::prof::report();
@@ -4006,4 +4761,6 @@ sdl_ready:
   return 0;
 }
 
-int main(int argc, char** argv) { return run(argc, argv); }
+int main(int argc, char** argv) {
+  return run(argc, argv);
+}

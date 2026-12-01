@@ -45,11 +45,13 @@ public:
     ~Session();
     bool open(const SessionOptions& options, std::string& error);
     void frame(uint32_t buttons);
+
     // The game picture for the top panel (with the HUD split, the boxes the
     // profile puts back on it; a Game Boy HUD band off it unless `whole`).
     Picture game(bool whole = false) {
         return companion_ ? companion_->compose_game(core_->picture(), whole) : core_->picture();
     }
+
     void render_companion(Canvas& out, const Look& look) const;
     // Changes whenever render_companion() would draw something different.
     uint64_t visual_key() const;
@@ -59,21 +61,30 @@ public:
     // Rewind (docs/TIME_TRAVEL_PLAN.md): the game holds while the screen is open, and the top screen shows the
     // moment chosen. False with `why` (for the dock's note) when this game can't be rewound.
     bool open_rewind(std::string& why);
+
     bool rewinding() const { return rewind_.is_open(); }
+
     // Every loop while rewinding: the pad and the clock; loads the moment chosen, and plays from it or goes back
     // to now when asked. True when the second screen must be drawn again.
     bool rewind_input(uint32_t buttons, uint64_t ms, bool animations);
+
     Timeline& timeline() { return timeline_; }
+
     // The game menu's Rewind screen (the launcher draws it, the bridge calls these through rgds_rewind_*): a moment
     // now (0: none), a moment loaded for a look with its picture (one silent frame run; px null for a GPU game), and
     // playing from a moment or going back to now. While a look is in effect, saving puts back now first.
     uint32_t menu_rewind_open();
     bool menu_rewind_show(uint32_t id, Picture& shown);
     bool menu_rewind_jump(uint32_t id, bool play);
+
     RewindScreen& rewind_screen() { return rewind_; }
+
     size_t audio(int16_t* stereo, size_t max_frames) { return core_->audio(stereo, max_frames); }
+
     unsigned audio_rate() const { return core_->audio_rate(); }
+
     double frame_rate() const { return core_->frame_rate(); }
+
     // Writes any unsaved battery data and waits for it.
     void flush();
     // A save state (the whole machine) to a file, written whole and atomically,
@@ -87,21 +98,34 @@ public:
     // RetroAchievements for this game (app/achievements.hpp), once the launcher's sign-in is given: false with
     // `error` when the system has none or it cannot start. Evaluated after every frame from then on.
     bool start_achievements(const AchievementOptions& options, std::string& error);
+
     Achievements& achievements() { return achievements_; }
+
     bool set_cheat(size_t index, bool on);
 
     Core& core() { return *core_; }
+
     const std::string& title() const { return title_; }
+
     const SaveSlot& save() const { return save_; }
+
     const Font& font() const { return font_; }
+
     Font& font() { return font_; }
+
     // Theme & display as the launcher has it (the default look without preferences).
     const Look& look() const { return look_; }
+
     Look& look() { return look_; }
+
     const Words& words() const { return words_; }
+
     const Profile* profile() const { return profile_; }
+
     Companion* companion() { return companion_.get(); }
+
     const std::vector<std::string>& profile_errors() const { return profile_errors_; }
+
     uint64_t frames() const { return frames_; }
 
 private:

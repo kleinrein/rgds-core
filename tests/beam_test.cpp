@@ -64,7 +64,7 @@ int main() {
     CHECK(beam::eta_text(-1) == "" && beam::eta_text(4) == "A few seconds left");
     CHECK(beam::eta_text(70) == "About a minute left");
     CHECK(beam::eta_text(250) == "About 4 min left");
-    CHECK(beam::eta_text(3 * 3600 + 600) == "About 3 h 10 min left");
+    CHECK(beam::eta_text(3 * 3600 + 600) == "About 3 h left");
     CHECK(beam::clock_text(252) == "4:12" && beam::clock_text(3729) == "1:02:09");
     CHECK(beam::games_text("Golden Sun", 1) == "Golden Sun");
     CHECK(beam::games_text("Golden Sun", 3) == "Golden Sun and 2 more");
@@ -79,7 +79,9 @@ int main() {
         fs::create_directories(root / "Empty");
         auto put = [](const fs::path& p, size_t n) {
             std::FILE* f = std::fopen(p.c_str(), "wb");
-            for (size_t i = 0; i < n; i++) std::fputc('x', f);
+            for (size_t i = 0; i < n; i++) {
+                std::fputc('x', f);
+            }
             std::fclose(f);
         };
         put(root / "Joe Hisaishi/Spirited Away/01 One Summer Day.flac", 100);
@@ -101,7 +103,9 @@ int main() {
               list[2].songs == 2 && list[2].bytes == 157);
         fs::remove_all(root);
     }
-    if (failures) return 1;
+    if (failures) {
+        return 1;
+    }
     std::printf("beam: ok\n");
     return 0;
 }

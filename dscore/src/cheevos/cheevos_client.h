@@ -61,9 +61,11 @@ public:
   // Before start(): requests go to this helper process instead of libcurl
   // (RG DS OS has no libcurl). An empty script keeps libcurl.
   void set_helper(const HelperOptions& helper) { helper_ = helper; }
+
   // Before load_game(): badge pictures are kept in `dir` as <badge>.png
   // (unlocked art), fetched once each. Empty: none are fetched.
   void set_badges_dir(const std::string& dir) { badges_ = dir; }
+
   // The game's achievement list for RG DS's Game info page, rewritten
   // (temp + rename) when the set loads, after each unlock and once the badges
   // are in. Never written for a dump RetroAchievements does not know.
@@ -80,6 +82,7 @@ public:
   void set_encore(bool on);
   bool encore() const;
   const char* transport_name() const;
+
   const std::string& unavailable_reason() const { return unavailable_; }
 
   // Asynchronous; watch state() and take_messages().
@@ -94,6 +97,7 @@ public:
   void unload_game();
   std::string game_title() const;
   u32 game_id() const;
+
   const std::string& game_hash() const { return hash_; }
 
   // Call once per emulated frame, right after NDS::run_frame().
@@ -118,10 +122,12 @@ public:
     bool active = false;       // armed, can trigger now (both true in encore)
     bool unsupported = false;  // a condition reads memory we do not back
   };
+
   struct Summary {
     u32 total = 0, unlocked = 0, active = 0, unsupported = 0;
     u32 points = 0, points_earned = 0;
   };
+
   // Core achievements in the set's display order.
   std::vector<Achievement> achievements() const;
   Summary summary() const;
@@ -155,6 +161,7 @@ private:
     void* callback_data = nullptr;
     bool badge = false;
   };
+
   struct Completion {
     Response res;
     void* callback = nullptr;
@@ -189,8 +196,10 @@ private:
 struct Credentials {
   std::string username;
   std::string token;
+
   bool empty() const { return username.empty() || token.empty(); }
 };
+
 // `dir` is the config directory. A missing file yields empty credentials, not an error.
 bool load_credentials(const std::string& dir, Credentials& out, std::string& err);
 bool save_credentials(const std::string& dir, const Credentials& in, std::string& err);

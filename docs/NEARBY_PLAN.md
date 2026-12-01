@@ -372,3 +372,66 @@ Beam (AirDrop-style game sending, built in a separate session) uses the same rad
   label, e.g. `<pid> beam`), restores with `usr/libexec/rgds/net wifi`, and then removes the file. Everything else checks that file first.
 - The phase 0 probe advertised `03 03 12 ED`, which is UUID 0xED12 in little-endian, not 0x12ED. Nothing shipped
   with it.
+- A soft AP will be shared: Beam measured IBSS capped at about 4.5 MB/s (2.4 and 5 GHz, HT20 and HT40), against 10
+  MB/s in station mode on 5 GHz. Beam needs a 5 GHz AP first, and it writes the one hostapd/AP helper. Rooms (phase 2)
+  will use it to host a Room that stays up, with DHCP for its guests.
+
+## 13. Phase 1 as built (2026-11-29, host-tested; first handheld install by the Beam session the same night)
+
+Decisions: on by default with visibility Friends; signing in C through the image's OpenSSL (`libcrypto.so.3`, the
+same library the OTA check uses) via ctypes, so there is no new binary; names Nearby, Wave, Befriend.
+
+- **`runtime/nearby.py`**: the helper. One per profile, started by the launcher, LAN only (UDP 49330 broadcast; also
+  listens on 49320 to count PictoChat rooms). It reads `<profile>/nearby/key`, made on the first start, and
+  `friends.tsv`, then drops to nobody. Its commands and events are in its docstring.
+  - Presence every 3 s: a record (key, colour, doing, room, name, system, title) signed with Ed25519 and sealed with
+    the sender's presence secret, under an id that is new in every packet (HMAC of the secret and a nonce).
+    Friends resolve it by trying each friend's secret; strangers only count it, by address.
+  - Visibility Everyone adds a signed public packet with name and colour, never the game.
+  - Befriend by picking (protocol version 2, 2026-11-30): while someone's Nearby sheet is open their helper LOOKs,
+    a signed packet once a second with a one-time X25519 key. Every handheld with Nearby on answers straight back
+    with a one-time key of its own, so the looker lists who is there (FOUND). Picking one sends a CONFIRM sealed under
+    the two one-time keys' shared secret (signing key and presence secret inside); the picked handheld asks its player
+    (ASKED) and one yes there sends the same back, and both store the friend. Not now is a signed NO. Both screens
+    can show the same four digits from both one-time keys. Visible to Friends therefore means: strangers on the same
+    Wi-Fi who are looking see your name and colour, nothing else, and nothing reaches you until they pick you.
+    Version 1 (both press Befriend within 30 s, then both say yes) was replaced after the first handheld test: it
+    needed the button found on both handhelds at once and gave no choice of whom.
+  - Wave: sealed under the sender's secret, signed, addressed to one friend, at most one every 4 s per friend.
+- **`runtime/nearby_crypto.py`**: Ed25519, X25519 and HMAC-SHA256 encrypt-then-MAC, nothing hand-rolled beyond the
+  HMAC keystream.
+- **Launcher** (`nearby.hpp` model, `nearby_screen.hpp`):
+  - The Control Center's Nearby tile opens the Nearby sheet (a list sheet like Beam's): the on/off switch, friends
+    here with Wave, and every handheld that answered with Befriend. A request makes the other handheld's shade come
+    down with the Nearby sheet showing "Kari wants to be friends", the code, Not now and Befriend (during a game it
+    waits for the return home). Not answering in time, a no and a new friend each get a toast.
+  - Settings > Connectivity > Nearby: Visible to (Off / Friends / Everyone), Befriend a handheld (opens the sheet),
+    each friend with Wave, Join in PictoChat and Forget.
+  - A line on Home's upper screen ("● Kari · playing Mario Kart DS · 2 others nearby", or "Someone is in PictoChat
+    Room A").
+  - Waves buzz and toast; waves that arrive during a game come as one toast after it. The helper keeps telling
+    friends the game while it runs.
+  - The Control Center tile (row 2, column 3) and the upper screen's Nearby row are in `control_center_screen.hpp`;
+    the sheet itself is `nearby_draw_sheet()` and its neighbours in `nearby_screen.hpp`.
+- **Profiles**: each profile has its own identity, friends and visibility. A Kid profile follows its wireless
+  permission (no helper without it), is never visible to strangers, and befriends only after the owner's PIN.
+- **Tests**: `tests/test_nearby.py` covers the protocol, hostile bytes, the files, two helper processes and the model
+  under sanitizers. `tests/test_nearby_ui.py` runs the preview launcher beside a second helper.
+- **Join (phase 2, 2026-11-30):** a friend's presence carries their DS game's identity (header game code and
+  header CRC, `nearby::ds_game_id`, "AMCE-1A2B") and "together": local wireless is on and the engine is still looking
+  for the other handheld (it keeps `session/twin-waiting` for that minute, `DS_TWIN_WAITING_FILE` from
+  runtime/emulators.py). Then their row in the Nearby sheet says Join (and Settings > Nearby offers "Join <game>").
+  Join finds the same version in our library by header, whatever the file is called ("is a different version here",
+  "is not in your library" otherwise), turns local wireless on for it and starts it; the two-console session
+  (docs/NETPLAY_PLAN.md) does the rest. Like local wireless itself it shows only with `dev/local-wireless`.
+- **Play together (2026-11-30):** a friend's row in the Nearby sheet has Play (Join while their game waits for a
+  partner, Cancel while ours waits for them) and Wave. Play lists our DS games; the one picked goes as a sealed,
+  signed PLAY invite (helper kind 7: invite, yes, no, missing, cancel). Their Control Center comes down with the
+  game's cover: "Kari wants to play / Mario Kart DS", Not now / Play. Their Play starts it there and answers yes,
+  which starts it here; a game they lack is answered at once. Invites lapse after a minute. A session started by
+  Play or Join is for that launch only (`session/play-together.ini`, taken by runtime/emulators.py). Gated by
+  `dev/local-wireless` like the rest.
+- **2026-12-01:** Play and Join are now the only way into a session: the per-game Local wireless setting (Game
+  options > Play together) is gone and an old `wireless=1` is ignored; that row is Online play now. The Play with
+  list shows each game's DS icon. A game started by Play shows as open to join (it no longer needed the setting).
+- **Not yet:** BLE presence and proximity befriending (waits for one owner of LE scanning, §12).

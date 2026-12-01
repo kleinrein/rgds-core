@@ -39,14 +39,22 @@ public:
     // The same for core's game, and the core's own part: the Game Boy Color's colours for an
     // original Game Boy game when that is the palette.
     void set(Core& core, int palette, int correction);
+
     bool active() const { return mode_ != Mode::None; }
+
     int palette() const { return palette_; }
+
     int correction() const { return correction_; }
+
     // The picture to draw: `in` itself when nothing is chosen, else a coloured copy.
     Picture apply(const Picture& in);
 
 private:
-    enum class Mode { None, Palette, Correction };
+    enum class Mode {
+        None,
+        Palette,
+        Correction
+    };
     Mode mode_ = Mode::None;
     int palette_ = 0, correction_ = 0;
     uint32_t shades_[4] = {};

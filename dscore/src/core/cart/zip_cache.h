@@ -50,6 +50,7 @@ struct CacheEntry {
   u64 bytes = 0;
   long stamp = 0;
 };
+
 std::vector<CacheEntry> list_cache(const std::string& dir);
 
 // Removes images whose archive no longer exists, images with no tag, and

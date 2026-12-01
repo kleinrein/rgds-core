@@ -92,29 +92,40 @@ namespace {
 // The session runner stops engines with SIGTERM: leave the loop and write the
 // save like any other exit.
 std::atomic<bool> stop_requested{false};
-void request_stop(int) { stop_requested = true; }
+
+void request_stop(int) {
+    stop_requested = true;
+}
 
 // The frame the game was left on, as last-frame.bmp beside its automatic checkpoint (RGDS_AUTOSTATE_FILE): the
 // launcher's "Where you left off" card shows it as the game starts again. A 24-bit BMP of the core's own picture,
 // written aside and renamed. Engines that draw through GL hand no picture; runtime/emulators.py falls back then.
 void keep_last_frame(const Picture& game) {
     const char* state = std::getenv("RGDS_AUTOSTATE_FILE");
-    if (!state || !*state || !game.px || game.w <= 0 || game.h <= 0 || game.w > 4096 || game.h > 4096) return;
+    if (!state || !*state || !game.px || game.w <= 0 || game.h <= 0 || game.w > 4096 || game.h > 4096) {
+        return;
+    }
     // An all-black picture is no frame at all (a GPU core that could not be read back): the launcher then uses the
     // menu's capture or the checkpoint's own picture instead of a black card.
     bool lit = false;
-    for (int y = 0; y < game.h && !lit; y += 4)
-        for (int x = 0; x < game.w; x += 4)
+    for (int y = 0; y < game.h && !lit; y += 4) {
+        for (int x = 0; x < game.w; x += 4) {
             if (game.at(x, y) & 0x00ffffffu) {
                 lit = true;
                 break;
             }
-    if (!lit) return;
+        }
+    }
+    if (!lit) {
+        return;
+    }
     const std::filesystem::path target = std::filesystem::path(state).parent_path() / "last-frame.bmp";
     const int row = (game.w * 3 + 3) & ~3;
     std::vector<uint8_t> file(54 + size_t(row) * size_t(game.h), 0);
     auto put32 = [&](size_t at, uint32_t v) {
-        for (int i = 0; i < 4; ++i) file[at + i] = uint8_t(v >> (8 * i));
+        for (int i = 0; i < 4; ++i) {
+            file[at + i] = uint8_t(v >> (8 * i));
+        }
     };
     file[0] = 'B';
     file[1] = 'M';
@@ -137,14 +148,30 @@ void keep_last_frame(const Picture& game) {
     }
     const std::string pending = target.string() + ".pending";
     FILE* f = std::fopen(pending.c_str(), "wb");
-    if (!f) return;
+    if (!f) {
+        return;
+    }
     const bool written = std::fwrite(file.data(), 1, file.size(), f) == file.size();
-    if (std::fclose(f) == 0 && written) std::rename(pending.c_str(), target.c_str());
-    else std::remove(pending.c_str());
+    if (std::fclose(f) == 0 && written) {
+        std::rename(pending.c_str(), target.c_str());
+    } else {
+        std::remove(pending.c_str());
+    }
 }
 
-enum FitMode { FitSharp = 0, FitInteger = 1, FitSmooth = 2 };
-enum SecondMode { SecondCompanion = 0, SecondOff = 1, SecondSwap = 2, SecondInfo = 3, SecondKeyboard = 4 };
+enum FitMode {
+    FitSharp = 0,
+    FitInteger = 1,
+    FitSmooth = 2
+};
+
+enum SecondMode {
+    SecondCompanion = 0,
+    SecondOff = 1,
+    SecondSwap = 2,
+    SecondInfo = 3,
+    SecondKeyboard = 4
+};
 
 // Asked for by the bridge from its event hook (the main thread, between
 // frames); taken up at the top of the next loop.
@@ -172,27 +199,48 @@ struct Panel {
     SDL_Rect game_dest{};       // where the game was last drawn in it (a light gun aims through this)
     SDL_GLContext gl = nullptr; // the renderer's own GL context (none for a software renderer)
     bool owns_window = false;
-    TouchMarkTextures marks;     // the touch pad's lit finger (frontend/touch_marks.hpp)
+    TouchMarkTextures marks; // the touch pad's lit finger (frontend/touch_marks.hpp)
 };
-
 
 uint32_t keyboard_buttons(const Uint8* k) {
     uint32_t b = 0;
-    if (k[SDL_SCANCODE_X]) b |= A;
-    if (k[SDL_SCANCODE_Z]) b |= B;
-    if (k[SDL_SCANCODE_RSHIFT] || k[SDL_SCANCODE_BACKSPACE]) b |= Select;
-    if (k[SDL_SCANCODE_RETURN]) b |= Start;
-    if (k[SDL_SCANCODE_RIGHT]) b |= Right;
-    if (k[SDL_SCANCODE_LEFT]) b |= Left;
-    if (k[SDL_SCANCODE_UP]) b |= Up;
-    if (k[SDL_SCANCODE_DOWN]) b |= Down;
-    if (k[SDL_SCANCODE_S]) b |= R;
-    if (k[SDL_SCANCODE_A]) b |= L;
+    if (k[SDL_SCANCODE_X]) {
+        b |= A;
+    }
+    if (k[SDL_SCANCODE_Z]) {
+        b |= B;
+    }
+    if (k[SDL_SCANCODE_RSHIFT] || k[SDL_SCANCODE_BACKSPACE]) {
+        b |= Select;
+    }
+    if (k[SDL_SCANCODE_RETURN]) {
+        b |= Start;
+    }
+    if (k[SDL_SCANCODE_RIGHT]) {
+        b |= Right;
+    }
+    if (k[SDL_SCANCODE_LEFT]) {
+        b |= Left;
+    }
+    if (k[SDL_SCANCODE_UP]) {
+        b |= Up;
+    }
+    if (k[SDL_SCANCODE_DOWN]) {
+        b |= Down;
+    }
+    if (k[SDL_SCANCODE_S]) {
+        b |= R;
+    }
+    if (k[SDL_SCANCODE_A]) {
+        b |= L;
+    }
     return b;
 }
 
 uint32_t controller_buttons(SDL_GameController* c) {
-    if (!c) return 0;
+    if (!c) {
+        return 0;
+    }
     // By name: the runtime's mapping for the RG DS pad names the button
     // labelled A "a", as melonDS and DSCore read it.
     static const std::pair<SDL_GameControllerButton, uint32_t> map[] = {
@@ -210,11 +258,18 @@ uint32_t controller_buttons(SDL_GameController* c) {
         {SDL_CONTROLLER_BUTTON_Y, Y},
     };
     uint32_t b = 0;
-    for (const auto& [button, bit] : map)
-        if (SDL_GameControllerGetButton(c, button)) b |= bit;
+    for (const auto& [button, bit] : map) {
+        if (SDL_GameControllerGetButton(c, button)) {
+            b |= bit;
+        }
+    }
     // L2 and R2 are axes to SDL (N64's Z is on L2).
-    if (SDL_GameControllerGetAxis(c, SDL_CONTROLLER_AXIS_TRIGGERLEFT) > 16384) b |= L2;
-    if (SDL_GameControllerGetAxis(c, SDL_CONTROLLER_AXIS_TRIGGERRIGHT) > 16384) b |= R2;
+    if (SDL_GameControllerGetAxis(c, SDL_CONTROLLER_AXIS_TRIGGERLEFT) > 16384) {
+        b |= L2;
+    }
+    if (SDL_GameControllerGetAxis(c, SDL_CONTROLLER_AXIS_TRIGGERRIGHT) > 16384) {
+        b |= R2;
+    }
     return b;
 }
 
@@ -227,7 +282,9 @@ SDL_GLContext gpu_core_share =
 bool gpu_core_shared = false;
 
 bool gpu_core_begin(int major, int minor) {
-    if (!gpu_core_window) return false;
+    if (!gpu_core_window) {
+        return false;
+    }
     if (!gpu_core_context) {
         int profile = 0, old_major = 0, old_minor = 0;
         SDL_GL_GetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, &profile);
@@ -243,10 +300,13 @@ bool gpu_core_begin(int major, int minor) {
             gpu_core_context = SDL_GL_CreateContext(gpu_core_window);
             SDL_GL_SetAttribute(SDL_GL_SHARE_WITH_CURRENT_CONTEXT, 0);
             gpu_core_shared = gpu_core_context != nullptr;
-            if (!gpu_core_shared)
+            if (!gpu_core_shared) {
                 std::fprintf(stderr, "rgds-play: no context shared with the panel: %s\n", SDL_GetError());
+            }
         }
-        if (!gpu_core_context) gpu_core_context = SDL_GL_CreateContext(gpu_core_window);
+        if (!gpu_core_context) {
+            gpu_core_context = SDL_GL_CreateContext(gpu_core_window);
+        }
         SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, profile);
         SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, old_major);
         SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, old_minor);
@@ -262,28 +322,42 @@ bool gpu_core_begin(int major, int minor) {
     SDL_GL_MakeCurrent(gpu_core_window, nullptr);
     return SDL_GL_MakeCurrent(gpu_core_window, gpu_core_context) == 0;
 }
-void gpu_core_end() { SDL_GL_MakeCurrent(gpu_core_window, nullptr); }
-void* gpu_core_proc(const char* name) { return SDL_GL_GetProcAddress(name); }
+
+void gpu_core_end() {
+    SDL_GL_MakeCurrent(gpu_core_window, nullptr);
+}
+
+void* gpu_core_proc(const char* name) {
+    return SDL_GL_GetProcAddress(name);
+}
+
 const GlHost gpu_core_host{gpu_core_begin, gpu_core_end, gpu_core_proc};
 
 bool open_panel(Panel& p, int display, int w, int h, bool fullscreen, const char* title) {
     Uint32 flags = SDL_WINDOW_SHOWN | (fullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : SDL_WINDOW_RESIZABLE);
     p.window = SDL_CreateWindow(title, SDL_WINDOWPOS_CENTERED_DISPLAY(display), SDL_WINDOWPOS_CENTERED_DISPLAY(display),
                                 w, h, flags);
-    if (!p.window) return false;
+    if (!p.window) {
+        return false;
+    }
     p.renderer = SDL_CreateRenderer(p.window, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
-    if (!p.renderer) p.renderer = SDL_CreateRenderer(p.window, -1, 0);
+    if (!p.renderer) {
+        p.renderer = SDL_CreateRenderer(p.window, -1, 0);
+    }
     p.owns_window = true;
     SDL_RendererInfo info{};
-    if (p.renderer && SDL_GetRendererInfo(p.renderer, &info) == 0 && info.name && std::strstr(info.name, "opengl"))
+    if (p.renderer && SDL_GetRendererInfo(p.renderer, &info) == 0 && info.name && std::strstr(info.name, "opengl")) {
         p.gl = SDL_GL_GetCurrentContext(); // a new GL renderer leaves its context current
+    }
     return p.renderer != nullptr;
 }
 
 // A panel texture's name in GL, with the panel's context current; 0 when its renderer can't say.
 unsigned gl_texture_name(SDL_Texture* texture) {
     static const auto get = reinterpret_cast<void (*)(unsigned, int*)>(SDL_GL_GetProcAddress("glGetIntegerv"));
-    if (!get || !texture || SDL_GL_BindTexture(texture, nullptr, nullptr) != 0) return 0;
+    if (!get || !texture || SDL_GL_BindTexture(texture, nullptr, nullptr) != 0) {
+        return 0;
+    }
     int name = 0;
     get(0x8069, &name); // GL_TEXTURE_BINDING_2D
     SDL_GL_UnbindTexture(texture);
@@ -296,7 +370,9 @@ unsigned gl_texture_name(SDL_Texture* texture) {
 // panel kept its first picture for a whole race). Before touching a panel its
 // context is bound for real: released, then made current.
 void use_panel(const Panel& p) {
-    if (!p.gl) return;
+    if (!p.gl) {
+        return;
+    }
     SDL_GL_MakeCurrent(p.window, nullptr);
     SDL_GL_MakeCurrent(p.window, p.gl);
 }
@@ -308,13 +384,18 @@ bool set_panel_role(SDL_Window* window, const char* role) {
 #ifdef __linux__
     SDL_SysWMinfo info{};
     SDL_VERSION(&info.version);
-    if (!SDL_GetWindowWMInfo(window, &info) || info.subsystem != SDL_SYSWM_WAYLAND || !info.info.wl.xdg_toplevel)
+    if (!SDL_GetWindowWMInfo(window, &info) || info.subsystem != SDL_SYSWM_WAYLAND || !info.info.wl.xdg_toplevel) {
         return false;
+    }
     void* client = dlopen("libwayland-client.so.0", RTLD_NOW | RTLD_LOCAL);
-    if (!client) return false;
+    if (!client) {
+        return false;
+    }
     using Marshal = void (*)(void*, unsigned int, ...);
     auto marshal = reinterpret_cast<Marshal>(dlsym(client, "wl_proxy_marshal"));
-    if (marshal) marshal(info.info.wl.xdg_toplevel, 3, role); // xdg_toplevel.set_app_id
+    if (marshal) {
+        marshal(info.info.wl.xdg_toplevel, 3, role); // xdg_toplevel.set_app_id
+    }
     dlclose(client);
     return marshal != nullptr;
 #else
@@ -326,7 +407,9 @@ bool set_panel_role(SDL_Window* window, const char* role) {
 
 SDL_Rect fit_rect(const SDL_Rect& area, int w, int h, bool whole) {
     double s = std::min(double(area.w) / w, double(area.h) / h);
-    if (whole && s >= 1) s = std::floor(s);
+    if (whole && s >= 1) {
+        s = std::floor(s);
+    }
     int dw = int(w * s), dh = int(h * s);
     return {area.x + (area.w - dw) / 2, area.y + (area.h - dh) / 2, dw, dh};
 }
@@ -335,6 +418,7 @@ SDL_Rect fit_rect(const SDL_Rect& area, int w, int h, bool whole) {
 // size it is (rgds_play_screen, named once per texture): null where the bridge
 // has none, and a filter then shades only the game's whole picture.
 using NameScreen = void (*)(SDL_Texture*);
+
 NameScreen play_screen() {
 #ifdef __linux__
     static auto name = reinterpret_cast<NameScreen>(dlsym(RTLD_DEFAULT, "rgds_play_screen"));
@@ -349,19 +433,27 @@ NameScreen play_screen() {
 // The game's textures follow its picture's size: a Game Boy HUD band moving
 // to the second screen makes it shorter for as long as it is there.
 void make_game_textures(Panel& p, int gw, int gh) {
-    if (p.game) SDL_DestroyTexture(p.game);
-    if (p.sharp) SDL_DestroyTexture(p.sharp);
+    if (p.game) {
+        SDL_DestroyTexture(p.game);
+    }
+    if (p.sharp) {
+        SDL_DestroyTexture(p.sharp);
+    }
     p.sharp = nullptr;
     p.game_w = gw;
     p.game_h = gh;
     p.game = SDL_CreateTexture(p.renderer, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STREAMING, gw, gh);
     SDL_SetTextureScaleMode(p.game, SDL_ScaleModeNearest);
-    if (NameScreen name = play_screen(); name && p.game) name(p.game);
+    if (NameScreen name = play_screen(); name && p.game) {
+        name(p.game);
+    }
     if (SDL_RenderTargetSupported(p.renderer)) {
         SDL_Rect dest = fit_rect(p.area, gw, gh, false);
         int k = std::max(1, (dest.w + gw - 1) / gw); // 640 wide: 3x
         p.sharp = SDL_CreateTexture(p.renderer, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_TARGET, gw * k, gh * k);
-        if (p.sharp) SDL_SetTextureScaleMode(p.sharp, SDL_ScaleModeLinear);
+        if (p.sharp) {
+            SDL_SetTextureScaleMode(p.sharp, SDL_ScaleModeLinear);
+        }
     }
 }
 
@@ -389,7 +481,9 @@ void rumble(float level) {
     static int last = 0;
     const int percent = int(level * 100 + .5f);
     // Each frame while it runs (the bridge re-arms a short effect), once when it stops.
-    if (motor && (percent || last)) motor(percent);
+    if (motor && (percent || last)) {
+        motor(percent);
+    }
     last = percent;
 #else
     (void)level;
@@ -401,8 +495,10 @@ struct FrameChoice {
     std::string name = "off";
     int style = FrameOff;
     PictureFrame picture;
+
     bool active() const { return style != FrameOff || !picture.px.empty(); }
 };
+
 FrameChoice choose_frame(const std::string& name, const std::string& folder, const std::string& system) {
     FrameChoice f;
     int style = parse_frame(name, system);
@@ -412,17 +508,23 @@ FrameChoice choose_frame(const std::string& name, const std::string& folder, con
         return f;
     }
     std::string error;
-    if (!folder.empty() && load_picture_frame(folder + "/" + name + ".png", f.picture, error)) f.name = name;
-    else
+    if (!folder.empty() && load_picture_frame(folder + "/" + name + ".png", f.picture, error)) {
+        f.name = name;
+    } else {
         std::fprintf(stderr, "rgds-play: frame %s not used: %s\n", name.c_str(),
                      error.empty() ? "no frames folder" : error.c_str());
+    }
     return f;
 }
 
 // drawn: the core has put this frame in the panel's texture itself (Core::set_gl_target).
 void draw_game(Panel& p, const Picture& game, int fit, const FrameChoice& frame, const Font& font, bool drawn = false) {
-    if (game.w != p.game_w || game.h != p.game_h) make_game_textures(p, game.w, game.h);
-    if (!drawn) SDL_UpdateTexture(p.game, nullptr, game.px, game.stride * 4);
+    if (game.w != p.game_w || game.h != p.game_h) {
+        make_game_textures(p, game.w, game.h);
+    }
+    if (!drawn) {
+        SDL_UpdateTexture(p.game, nullptr, game.px, game.stride * 4);
+    }
     SDL_Rect dest = fit_rect(p.area, game.w, game.h, fit == FitInteger);
     bool sharp = fit == FitSharp, smooth = fit == FitSmooth;
     SDL_Texture* over = nullptr;
@@ -433,11 +535,15 @@ void draw_game(Panel& p, const Picture& game, int fit, const FrameChoice& frame,
         const std::string key = frame.name + "@" + std::to_string(game.w) + "x" + std::to_string(game.h);
         if (p.frame_key != key) {
             Canvas drawn(p.area.w, p.area.h);
-            if (picture) draw_picture_frame(drawn, frame.picture);
-            else draw_frame(drawn, layout, frame.style, font);
-            if (!p.frame)
+            if (picture) {
+                draw_picture_frame(drawn, frame.picture);
+            } else {
+                draw_frame(drawn, layout, frame.style, font);
+            }
+            if (!p.frame) {
                 p.frame = SDL_CreateTexture(p.renderer, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STATIC, p.area.w,
                                             p.area.h);
+            }
             if (p.frame) {
                 SDL_UpdateTexture(p.frame, nullptr, drawn.data(), p.area.w * 4);
                 SDL_SetTextureBlendMode(p.frame, picture ? SDL_BLENDMODE_BLEND : SDL_BLENDMODE_NONE);
@@ -446,8 +552,11 @@ void draw_game(Panel& p, const Picture& game, int fit, const FrameChoice& frame,
             p.frame_over = picture;
         }
         if (p.frame) {
-            if (p.frame_over) over = p.frame;
-            else SDL_RenderCopy(p.renderer, p.frame, nullptr, &p.area);
+            if (p.frame_over) {
+                over = p.frame;
+            } else {
+                SDL_RenderCopy(p.renderer, p.frame, nullptr, &p.area);
+            }
             dest = {p.area.x + layout.x, p.area.y + layout.y, layout.w, layout.h};
             sharp = !layout.whole;
             smooth = false;
@@ -462,13 +571,16 @@ void draw_game(Panel& p, const Picture& game, int fit, const FrameChoice& frame,
         SDL_SetTextureScaleMode(p.game, smooth ? SDL_ScaleModeLinear : SDL_ScaleModeNearest);
         SDL_RenderCopy(p.renderer, p.game, nullptr, &dest);
     }
-    if (over) SDL_RenderCopy(p.renderer, over, nullptr, &p.area);
+    if (over) {
+        SDL_RenderCopy(p.renderer, over, nullptr, &p.area);
+    }
     p.game_dest = dest;
 }
 
 int parse_fit(const std::string& s) {
     return s == "integer" ? FitInteger : s == "smooth" || s == "fill" ? FitSmooth : FitSharp;
 }
+
 int parse_second(const std::string& s) {
     return s == "off"        ? SecondOff
            : s == "swap"     ? SecondSwap
@@ -476,7 +588,11 @@ int parse_second(const std::string& s) {
            : s == "keyboard" ? SecondKeyboard
                              : SecondCompanion;
 }
-const char* fit_name(int f) { return f == FitInteger ? "whole pixels" : f == FitSmooth ? "smooth fill" : "sharp fill"; }
+
+const char* fit_name(int f) {
+    return f == FitInteger ? "whole pixels" : f == FitSmooth ? "smooth fill" : "sharp fill";
+}
+
 const char* second_name(int s) {
     return s == SecondOff        ? "off"
            : s == SecondSwap     ? "swapped"
@@ -489,15 +605,20 @@ const char* second_name(int s) {
 int read_brightness(const std::string& path) {
     std::ifstream f(path);
     std::string line;
-    while (std::getline(f, line))
-        if (line.rfind("brightness=", 0) == 0) return std::atoi(line.c_str() + 11);
+    while (std::getline(f, line)) {
+        if (line.rfind("brightness=", 0) == 0) {
+            return std::atoi(line.c_str() + 11);
+        }
+    }
     return 100;
 }
+
 void write_brightness(const std::string& path, int percent) {
     std::string error;
     const std::string text = "brightness=" + std::to_string(percent) + "\n";
-    if (!write_file_atomic(path, std::vector<uint8_t>(text.begin(), text.end()), error))
+    if (!write_file_atomic(path, std::vector<uint8_t>(text.begin(), text.end()), error)) {
         std::fprintf(stderr, "rgds-play: second screen brightness not kept: %s\n", error.c_str());
+    }
 }
 
 // The runtime's own triggers beside the control file, as the Anbernic button
@@ -505,7 +626,9 @@ void write_brightness(const std::string& path, int percent) {
 // the game switcher, ".home" saves and returns home (runtime/game_menu.py).
 bool ask_runtime(const char* trigger) {
     const char* control = std::getenv("RGDS_CONTROL_FILE");
-    if (!control || !*control) return false;
+    if (!control || !*control) {
+        return false;
+    }
     const std::string text = std::to_string(SDL_GetTicks()) + "\n";
     std::string error;
     return write_file_atomic(std::string(control) + trigger, std::vector<uint8_t>(text.begin(), text.end()), error);
@@ -521,7 +644,9 @@ std::map<uint64_t, uint32_t> read_inputs(const char* path) {
         uint64_t frame;
         std::string keys;
         uint32_t buttons;
-        if (in >> frame >> keys && parse_buttons(keys, buttons)) inputs[frame] = buttons;
+        if (in >> frame >> keys && parse_buttons(keys, buttons)) {
+            inputs[frame] = buttons;
+        }
     }
     return inputs;
 }
@@ -541,8 +666,9 @@ bool read_panel(const Panel& p, Canvas& out) {
 // a picture that cannot be read is logged and drawn as no frame).
 extern "C" __attribute__((visibility("default"))) int rgds_play_set_graphics(int fit, int second, const char* frame) {
     if (fit < 0 || fit > 2 || second < 0 || second > 4 || !frame || !*frame || std::strlen(frame) > 64 ||
-        std::strchr(frame, '/') || frame[0] == '.')
+        std::strchr(frame, '/') || frame[0] == '.') {
         return 0;
+    }
     {
         std::lock_guard<std::mutex> guard(wanted_frame_lock);
         wanted_frame = frame;
@@ -557,7 +683,9 @@ extern "C" __attribute__((visibility("default"))) int rgds_play_set_graphics(int
 // it; on 0 it takes them back and goes on where the game was. `log`: a path the log goes to from then on (a FIFO the
 // new supervisor reads), or null. rgds_play_parked says when the loop has done it.
 extern "C" __attribute__((visibility("default"))) int rgds_play_park(int on, const char* log) {
-    if (on != 0 && on != 1) return 0;
+    if (on != 0 && on != 1) {
+        return 0;
+    }
     {
         std::lock_guard<std::mutex> guard(wanted_frame_lock);
         wanted_park_log = log && *log == '/' ? log : "";
@@ -565,12 +693,16 @@ extern "C" __attribute__((visibility("default"))) int rgds_play_park(int on, con
     wanted_park = on;
     return 1;
 }
-extern "C" __attribute__((visibility("default"))) int rgds_play_parked() { return park_state.load(); }
+
+extern "C" __attribute__((visibility("default"))) int rgds_play_parked() {
+    return park_state.load();
+}
 
 // Called by the bridge when the in-game menu changes the colours (ui/colour.hpp).
 extern "C" __attribute__((visibility("default"))) int rgds_play_set_color(int palette, int correction) {
-    if (palette < 0 || palette >= play::palette_count() || correction < 0 || correction >= play::correction_count())
+    if (palette < 0 || palette >= play::palette_count() || correction < 0 || correction >= play::correction_count()) {
         return 0;
+    }
     wanted_colours = palette * 16 + correction;
     return 1;
 }
@@ -590,6 +722,7 @@ template <class F, class R> R rewind_safely(F&& f, R failed) {
     return failed;
 }
 } // namespace
+
 extern "C" __attribute__((visibility("default"))) unsigned rgds_rewind_open() {
     return rewind_safely(
         [] {
@@ -598,50 +731,83 @@ extern "C" __attribute__((visibility("default"))) unsigned rgds_rewind_open() {
         },
         0u);
 }
+
 extern "C" __attribute__((visibility("default"))) int rgds_rewind_count() {
     Session* s = cheat_session.load();
     return s ? int(s->timeline().size()) : 0;
 }
+
 extern "C" __attribute__((visibility("default"))) int rgds_rewind_moment(int index, unsigned* id, unsigned* parent,
                                                                          unsigned long long* position, int* w, int* h,
                                                                          const uint32_t** px) {
     return rewind_safely(
         [&] {
             Session* s = cheat_session.load();
-            if (!s || index < 0) return 0;
+            if (!s || index < 0) {
+                return 0;
+            }
             const auto ids = s->timeline().ids();
-            if (size_t(index) >= ids.size()) return 0;
+            if (size_t(index) >= ids.size()) {
+                return 0;
+            }
             const Moment* m = s->timeline().find(ids[size_t(index)]);
-            if (!m) return 0;
-            if (id) *id = m->id;
-            if (parent) *parent = m->parent;
-            if (position) *position = m->position;
-            if (w) *w = m->thumb.w;
-            if (h) *h = m->thumb.h;
-            if (px) *px = m->thumb.px.empty() ? nullptr : m->thumb.px.data();
+            if (!m) {
+                return 0;
+            }
+            if (id) {
+                *id = m->id;
+            }
+            if (parent) {
+                *parent = m->parent;
+            }
+            if (position) {
+                *position = m->position;
+            }
+            if (w) {
+                *w = m->thumb.w;
+            }
+            if (h) {
+                *h = m->thumb.h;
+            }
+            if (px) {
+                *px = m->thumb.px.empty() ? nullptr : m->thumb.px.data();
+            }
             return 1;
         },
         0);
 }
+
 extern "C" __attribute__((visibility("default"))) double rgds_rewind_rate() {
     Session* s = cheat_session.load();
     return s ? s->timeline().frame_rate() : 60.0;
 }
+
 extern "C" __attribute__((visibility("default"))) int rgds_rewind_show(unsigned id, int* screens, int* w, int* h,
                                                                        const uint32_t** px) {
     return rewind_safely(
         [&] {
             Session* s = cheat_session.load();
             Picture shown;
-            if (!s || !s->menu_rewind_show(id, shown) || !shown.px) return 0;
-            if (screens) *screens = 1;
-            if (w) *w = shown.w;
-            if (h) *h = shown.h;
-            if (px) *px = shown.px;
+            if (!s || !s->menu_rewind_show(id, shown) || !shown.px) {
+                return 0;
+            }
+            if (screens) {
+                *screens = 1;
+            }
+            if (w) {
+                *w = shown.w;
+            }
+            if (h) {
+                *h = shown.h;
+            }
+            if (px) {
+                *px = shown.px;
+            }
             return 1;
         },
         0);
 }
+
 extern "C" __attribute__((visibility("default"))) int rgds_rewind_jump(unsigned id, int play) {
     return rewind_safely(
         [&] {
@@ -657,22 +823,42 @@ extern "C" __attribute__((visibility("default"))) int rgds_cheat_count() {
     Session* s = cheat_session.load();
     return s ? int(s->cheats().codes().size()) : 0;
 }
-extern "C" __attribute__((visibility("default"))) int rgds_cheat_group_count() { return 0; }
-extern "C" __attribute__((visibility("default"))) int rgds_cheat_group(int, const char**, int*) { return 0; }
+
+extern "C" __attribute__((visibility("default"))) int rgds_cheat_group_count() {
+    return 0;
+}
+
+extern "C" __attribute__((visibility("default"))) int rgds_cheat_group(int, const char**, int*) {
+    return 0;
+}
+
 extern "C" __attribute__((visibility("default"))) int
 rgds_cheat_entry(int index, const char** name, const char** description, int* group, int* state) {
     Session* s = cheat_session.load();
-    if (!s || index < 0 || size_t(index) >= s->cheats().codes().size()) return 0;
+    if (!s || index < 0 || size_t(index) >= s->cheats().codes().size()) {
+        return 0;
+    }
     const play::CheatCode& c = s->cheats().codes()[size_t(index)];
-    if (name) *name = c.name.c_str();
-    if (description) *description = c.description.c_str();
-    if (group) *group = -1;
-    if (state) *state = c.on ? 1 : 0;
+    if (name) {
+        *name = c.name.c_str();
+    }
+    if (description) {
+        *description = c.description.c_str();
+    }
+    if (group) {
+        *group = -1;
+    }
+    if (state) {
+        *state = c.on ? 1 : 0;
+    }
     return 1;
 }
+
 extern "C" __attribute__((visibility("default"))) int rgds_set_cheat(int index, int on) {
     Session* s = cheat_session.load();
-    if (!s || index < 0 || on < 0 || on > 1) return 0;
+    if (!s || index < 0 || on < 0 || on > 1) {
+        return 0;
+    }
     return s->set_cheat(size_t(index), on != 0) ? 1 : 0;
 }
 
@@ -696,38 +882,66 @@ int main(int argc, char** argv) {
         return 0;
     }
     SessionOptions o;
-    if (const char* rewind = std::getenv("RGDS_PLAY_REWIND"); rewind && std::string(rewind) == "0") o.rewind = false;
+    if (const char* rewind = std::getenv("RGDS_PLAY_REWIND"); rewind && std::string(rewind) == "0") {
+        o.rewind = false;
+    }
     int fit = FitSharp, second = SecondCompanion;
     std::string frame_choice = "off", frames_folder, palette_choice = "default", colour_choice = "off";
     std::string achievements_account, achievements_helper, achievements_badges, achievements_list;
     for (int i = 1; i < argc; ++i) {
         std::string a = argv[i];
-        auto next = [&]() -> std::string { return i + 1 < argc ? argv[++i] : ""; };
-        if (a == "--rom") o.rom = next();
-        else if (a == "--data") o.data_root = next();
-        else if (a == "--profiles") o.profile_dirs.push_back(next());
-        else if (a == "--fonts") o.font_dir = next();
-        else if (a == "--preferences") o.preferences = next();
-        else if (a == "--core") o.core_library = next();
-        else if (a == "--system") o.system = next();
-        else if (a == "--system-dir") o.system_dir = next();
-        else if (a == "--art") o.art_dir = next();
-        else if (a == "--save-source") o.save_sources.push_back(next());
-        else if (a == "--no-save-import") o.import_saves = false;
-        else if (a == "--shared-cheats") o.shared_cheats = next();
-        else if (a == "--fit") fit = parse_fit(next());
-        else if (a == "--second") second = parse_second(next());
-        else if (a == "--frame") frame_choice = next();
-        else if (a == "--frames") frames_folder = next();
-        else if (a == "--palette") palette_choice = next();
-        else if (a == "--colour") colour_choice = next();
-        else if (a == "--swap") second = SecondSwap;
-        else if (a == "--no-companion") second = SecondOff;
-        else if (a == "--achievements") achievements_account = next();
-        else if (a == "--achievements-helper") achievements_helper = next();
-        else if (a == "--achievements-badges") achievements_badges = next();
-        else if (a == "--achievements-list") achievements_list = next();
-        else {
+        auto next = [&]() -> std::string {
+            return i + 1 < argc ? argv[++i] : "";
+        };
+        if (a == "--rom") {
+            o.rom = next();
+        } else if (a == "--data") {
+            o.data_root = next();
+        } else if (a == "--profiles") {
+            o.profile_dirs.push_back(next());
+        } else if (a == "--fonts") {
+            o.font_dir = next();
+        } else if (a == "--preferences") {
+            o.preferences = next();
+        } else if (a == "--core") {
+            o.core_library = next();
+        } else if (a == "--system") {
+            o.system = next();
+        } else if (a == "--system-dir") {
+            o.system_dir = next();
+        } else if (a == "--art") {
+            o.art_dir = next();
+        } else if (a == "--save-source") {
+            o.save_sources.push_back(next());
+        } else if (a == "--no-save-import") {
+            o.import_saves = false;
+        } else if (a == "--shared-cheats") {
+            o.shared_cheats = next();
+        } else if (a == "--fit") {
+            fit = parse_fit(next());
+        } else if (a == "--second") {
+            second = parse_second(next());
+        } else if (a == "--frame") {
+            frame_choice = next();
+        } else if (a == "--frames") {
+            frames_folder = next();
+        } else if (a == "--palette") {
+            palette_choice = next();
+        } else if (a == "--colour") {
+            colour_choice = next();
+        } else if (a == "--swap") {
+            second = SecondSwap;
+        } else if (a == "--no-companion") {
+            second = SecondOff;
+        } else if (a == "--achievements") {
+            achievements_account = next();
+        } else if (a == "--achievements-helper") {
+            achievements_helper = next();
+        } else if (a == "--achievements-badges") {
+            achievements_badges = next();
+        } else if (a == "--achievements-list") {
+            achievements_list = next();
+        } else {
             std::fprintf(stderr, "rgds-play: unknown argument %s\n", a.c_str());
             return 2;
         }
@@ -746,9 +960,12 @@ int main(int argc, char** argv) {
     // The log is a pipe the supervisor reads; a game parked behind Home outlives that supervisor.
     std::signal(SIGPIPE, SIG_IGN);
     Session session;
+
     struct CheatsClosed { // before the session goes, whichever way main returns
+
         ~CheatsClosed() { cheat_session = nullptr; }
     } cheats_closed;
+
     std::string error;
     set_gl_host(&gpu_core_host);
     if (!session.open(o, error)) {
@@ -772,21 +989,29 @@ int main(int argc, char** argv) {
     if (!achievements_account.empty()) {
         AchievementOptions ra;
         std::string why;
-        if (!read_achievement_account(achievements_account, ra.user, ra.token))
+        if (!read_achievement_account(achievements_account, ra.user, ra.token)) {
             why = "no sign-in in " + achievements_account;
-        else if (achievements_helper.empty()) why = "no --achievements-helper";
-        else {
+        } else if (achievements_helper.empty()) {
+            why = "no --achievements-helper";
+        } else {
             const char* python = std::getenv("RGDS_RA_PYTHON");
             ra.helper = {python && *python ? python : "python3", "-B", achievements_helper, "serve"};
-            if (!achievements_badges.empty()) ra.helper.insert(ra.helper.end(), {"--badges", achievements_badges});
-            else ra.helper.insert(ra.helper.end(), {"--badges", o.data_root + "/achievements/badges"});
+            if (!achievements_badges.empty()) {
+                ra.helper.insert(ra.helper.end(), {"--badges", achievements_badges});
+            } else {
+                ra.helper.insert(ra.helper.end(), {"--badges", o.data_root + "/achievements/badges"});
+            }
             ra.badges = achievements_badges.empty() ? o.data_root + "/achievements/badges" : achievements_badges;
             ra.list_path = achievements_list;
             const char* version = std::getenv("RGDS_VERSION");
-            if (version && *version) ra.client_version = version;
+            if (version && *version) {
+                ra.client_version = version;
+            }
             session.start_achievements(ra, why);
         }
-        if (!why.empty()) std::fprintf(stderr, "rgds-play: RetroAchievements off: %s\n", why.c_str());
+        if (!why.empty()) {
+            std::fprintf(stderr, "rgds-play: RetroAchievements off: %s\n", why.c_str());
+        }
     }
     std::fprintf(stderr, "rgds-play: %s %s \"%s\", companion profile: %s%s\n", session.core().system(),
                  session.core().game_code().c_str(), session.title().c_str(),
@@ -816,8 +1041,9 @@ int main(int argc, char** argv) {
             return 1;
         }
         if (wayland &&
-            !(set_panel_role(upper.window, "org.rgds.top") && set_panel_role(lower.window, "org.rgds.bottom")))
+            !(set_panel_role(upper.window, "org.rgds.top") && set_panel_role(lower.window, "org.rgds.bottom"))) {
             std::fprintf(stderr, "rgds-play: could not give the windows their panels\n");
+        }
         int w, h;
         SDL_GetRendererOutputSize(upper.renderer, &w, &h);
         upper.area = {0, 0, w, h};
@@ -841,14 +1067,17 @@ int main(int argc, char** argv) {
     // so it is the RG DS's size on the glass and as sharp as the panel. Its touches come in layout units.
     const int lw = 640, lh = 480;
     const float lk = std::min(float(pw) / lw, float(ph) / lh);
-    if (upper.gl) gpu_core_window = upper.window;
+    if (upper.gl) {
+        gpu_core_window = upper.window;
+    }
     // The PSP's, N64's, Dreamcast's and Flash's frames go straight into the game panel's texture (Mario Kart 64's
     // frame on the main thread: 7 ms read back, about 2 this way; a Flash picture 15-30 ms read back on the RG DS);
     // RGDS_PLAY_DIRECT=0 or 1 says so for any GPU core. The core's context shares the textures of the panel the game
     // starts on (set below, once the screens are settled); on the other one its frames are read back.
     const char* direct_env = std::getenv("RGDS_PLAY_DIRECT");
-    const bool gpu_direct = direct_env ? *direct_env == '1'
-                                       : o.system == "psp" || o.system == "n64" || o.system == "dc" || o.system == "flash";
+    const bool gpu_direct = direct_env
+                                ? *direct_env == '1'
+                                : o.system == "psp" || o.system == "n64" || o.system == "dc" || o.system == "flash";
     Panel* gpu_panel = &upper; // the panel whose texture the core's frames go into
     Picture first = session.game();
     use_panel(upper);
@@ -864,12 +1093,14 @@ int main(int argc, char** argv) {
     FrameChoice frame = choose_frame(frame_choice, frames_folder, session.core().system());
     Colour colour;
     colour.set(session.core(), parse_palette(palette_choice), parse_correction(colour_choice));
-    if (session.companion()) session.companion()->set_colour(colour);
+    if (session.companion()) {
+        session.companion()->set_colour(colour);
+    }
     // A light-gun game is played by touching it: it starts on the touch screen.
     // A light gun or a mouse game is played on the touch screen: it starts there, a finger aims or draws.
     // ScummVM and Flash games are played by touch too, but on the top screen (below).
     const bool lightgun = session.profile() ? session.profile()->lightgun || session.profile()->mouse
-                                            : o.system == "scummvm" || o.system == "flash";
+                                            : o.system == "scummvm" || o.system == "flash" || o.system == "easyrpg";
     // The keyboard first (ZX, C64): the companion, opened on the keyboard until the game's own view is switched back
     // to (a game remembers what it was left on, so that wins at the start; picking it in the menu overrides).
     // The Virtual Boy has that place on the Second screen picker for its 3D instead: the right eye on the second screen,
@@ -877,23 +1108,34 @@ int main(int argc, char** argv) {
     const bool stereo_game = o.system == "vb";
     bool keyboard_first = second == SecondKeyboard && !stereo_game;
     bool stereo = second == SecondKeyboard && stereo_game;
-    if (second == SecondKeyboard) second = SecondCompanion;
-    if (session.companion() && keyboard_first) session.companion()->set_keyboard_first(true, false);
+    if (second == SecondKeyboard) {
+        second = SecondCompanion;
+    }
+    if (session.companion() && keyboard_first) {
+        session.companion()->set_keyboard_first(true, false);
+    }
     // A Flash or ScummVM game stays on the top screen, the big picture, touched there; the touch pad and keyboard
     // below, with the dock's menu button, as every other system has it.
-    if (lightgun && second == SecondCompanion && o.system != "flash" && o.system != "scummvm") second = SecondSwap;
+    if (lightgun && second == SecondCompanion && o.system != "flash" && o.system != "scummvm" &&
+        o.system != "easyrpg") {
+        second = SecondSwap;
+    }
     // A tall game is one screen over both panels, the upper half above: swapped, its halves would stand upside down.
     // Its upper half is drawn as the lower one is, filling the panel with no frame (a frame or whole pixels would
     // size the halves apart, and they must meet at the hinge).
     const bool tall = session.companion() && session.companion()->tall_screen();
-    if (tall && second == SecondSwap) second = SecondCompanion;
+    if (tall && second == SecondSwap) {
+        second = SecondCompanion;
+    }
     const FrameChoice no_frame;
     // A game starting on the touch screen (swapped) shares the lower panel's textures instead.
     if (second == SecondSwap && lower.gl && lower.window) {
         gpu_panel = &lower;
         gpu_core_window = lower.window;
     }
-    if (gpu_panel->gl && gpu_direct) gpu_core_share = gpu_panel->gl;
+    if (gpu_panel->gl && gpu_direct) {
+        gpu_core_share = gpu_panel->gl;
+    }
     std::fprintf(stderr, "rgds-play: game screen %s, second screen %s, frame %s\n", fit_name(fit),
                  stereo ? "3d" : second_name(second), frame.name.c_str());
 
@@ -911,7 +1153,9 @@ int main(int argc, char** argv) {
         SDL_PauseAudioDevice(audio, 0);
         std::fprintf(stderr, "rgds-play: sound %d Hz, %d channels, %d-sample periods (game %u Hz)%s\n", have.freq,
                      have.channels, have.samples, stream_rate, stream ? "" : ", but no converter");
-    } else std::fprintf(stderr, "rgds-play: no sound: %s\n", SDL_GetError());
+    } else {
+        std::fprintf(stderr, "rgds-play: no sound: %s\n", SDL_GetError());
+    }
     const bool debug = std::getenv("RGDS_PLAY_DEBUG") != nullptr;
 #ifdef __linux__
     // RGDS_PLAY_CPU=N (RG DS OS): the main loop, which runs the core and draws, gets a core of its own at
@@ -920,10 +1164,14 @@ int main(int argc, char** argv) {
         cpu_set_t set;
         CPU_ZERO(&set);
         CPU_SET(std::atoi(pin), &set);
-        if (sched_setaffinity(0, sizeof set, &set) != 0) std::perror("rgds-play: sched_setaffinity");
+        if (sched_setaffinity(0, sizeof set, &set) != 0) {
+            std::perror("rgds-play: sched_setaffinity");
+        }
         sched_param sp{};
         sp.sched_priority = 5;
-        if (sched_setscheduler(0, SCHED_RR, &sp) != 0) std::perror("rgds-play: sched_setscheduler");
+        if (sched_setscheduler(0, SCHED_RR, &sp) != 0) {
+            std::perror("rgds-play: sched_setscheduler");
+        }
     }
 #endif
     int peak = 0;
@@ -943,11 +1191,15 @@ int main(int argc, char** argv) {
     // On its own on the RG DS the pad is read and grabbed directly. Under RG
     // DS Core it stays shared: the runtime watches it for Home.
     EvdevPad device_pad;
-    if (!bridged && device_pad.open())
+    if (!bridged && device_pad.open()) {
         std::fprintf(stderr, "rgds-play: buttons from %s (grabbed)\n", device_pad.path().c_str());
+    }
     SDL_GameController* pad = nullptr;
-    for (int i = 0; i < SDL_NumJoysticks() && !pad && !device_pad.active(); ++i)
-        if (SDL_IsGameController(i)) pad = SDL_GameControllerOpen(i);
+    for (int i = 0; i < SDL_NumJoysticks() && !pad && !device_pad.active(); ++i) {
+        if (SDL_IsGameController(i)) {
+            pad = SDL_GameControllerOpen(i);
+        }
+    }
     // The handheld's second key device reports some buttons as letters: with
     // the RG DS pad in use (grabbed, or the runtime's mapping), keys are ignored.
     const bool keyboard = !device_pad.active() && !bridged;
@@ -961,14 +1213,20 @@ int main(int argc, char** argv) {
     std::pair<std::filesystem::file_time_type, std::filesystem::file_time_type> controls_stamp{};
     Uint32 controls_checked = 0;
     auto reload_stick_controls = [&](bool force) {
-        if (!stick_as_buttons || (controls_global.empty() && controls_local.empty())) return;
+        if (!stick_as_buttons || (controls_global.empty() && controls_local.empty())) {
+            return;
+        }
         const Uint32 now = SDL_GetTicks();
-        if (!force && now - controls_checked < 1000) return;
+        if (!force && now - controls_checked < 1000) {
+            return;
+        }
         controls_checked = now;
         std::error_code ignored;
         const auto stamp = std::make_pair(std::filesystem::last_write_time(controls_global, ignored),
                                           std::filesystem::last_write_time(controls_local, ignored));
-        if (!force && stamp == controls_stamp) return;
+        if (!force && stamp == controls_stamp) {
+            return;
+        }
         controls_stamp = stamp;
         rgds::ControlMapping mapping;
         mapping.load(controls_global, controls_local);
@@ -978,15 +1236,16 @@ int main(int argc, char** argv) {
 
     Canvas companion(lw, lh, lk);
     std::vector<TouchMark> touch_marks;
-    const bool pointer_in_pixels = o.system == "flash" || o.system == "scummvm";
+    const bool pointer_in_pixels = o.system == "flash" || o.system == "scummvm" || o.system == "easyrpg";
     Look look = session.look();
     // A game's art on the second screen in the palette the top screen shows it in.
     auto shade_look = [&]() {
         const int p = colour.palette();
-        for (int i = 0; i < 4; ++i)
+        for (int i = 0; i < 4; ++i) {
             look.game_shades[i] =
                 rgb_to_px(std::strcmp(session.core().system(), "gb") == 0 && p > 0 ? gb_palettes[p].shade[i]
                                                                                    : gb_palettes[0].shade[i]);
+        }
     };
     shade_look();
     // The second screen's touches: under RG DS Core the bridge reads the
@@ -996,7 +1255,9 @@ int main(int argc, char** argv) {
     auto aim = [&](int x, int y, bool down) {
         const SDL_Rect& d = lower.game_dest;
         const Picture game = session.core().picture();
-        if (d.w <= 0 || d.h <= 0 || game.w <= 0 || game.h <= 0) return;
+        if (d.w <= 0 || d.h <= 0 || game.w <= 0 || game.h <= 0) {
+            return;
+        }
         const int wx = lower.area.x + x * lower.area.w / std::max(1, lw),
                   wy = lower.area.y + y * lower.area.h / std::max(1, lh);
         const bool inside = wx >= d.x && wy >= d.y && wx < d.x + d.w && wy < d.y + d.h;
@@ -1008,7 +1269,9 @@ int main(int argc, char** argv) {
     auto aim_top = [&](int x, int y, bool down) {
         const SDL_Rect& d = upper.game_dest;
         const Picture game = session.core().picture();
-        if (d.w <= 0 || d.h <= 0 || game.w <= 0 || game.h <= 0) return;
+        if (d.w <= 0 || d.h <= 0 || game.w <= 0 || game.h <= 0) {
+            return;
+        }
         const int wx = upper.area.x + x * upper.area.w / std::max(1, lw),
                   wy = upper.area.y + y * upper.area.h / std::max(1, lh);
         const bool inside = wx >= d.x && wy >= d.y && wx < d.x + d.w && wy < d.y + d.h;
@@ -1020,16 +1283,20 @@ int main(int argc, char** argv) {
     if ((session.companion() && session.companion()->top_is_touched()) || lightgun) {
         std::string device = std::getenv("RGDS_TOP_TOUCH_DEV") ? std::getenv("RGDS_TOP_TOUCH_DEV") : "";
         std::error_code error;
-        if (device.empty())
+        if (device.empty()) {
             for (const auto& entry : std::filesystem::directory_iterator("/sys/class/input", error)) {
                 const auto name = entry.path().filename().string();
                 std::error_code resolve_error;
                 if (name.rfind("event", 0) == 0 &&
                     std::filesystem::canonical(entry.path() / "device", resolve_error).string().find("fe5c0000") !=
-                        std::string::npos)
+                        std::string::npos) {
                     device = "/dev/input/" + name;
+                }
             }
-        if (!device.empty()) top_touch.open_device(device);
+        }
+        if (!device.empty()) {
+            top_touch.open_device(device);
+        }
     }
     // A pinch on the manual: every finger on the lower panel, read beside the bridge's one-finger stream (which
     // games and the rest of the second screen keep). Opened only for a game with a manual or a touch pad (a second
@@ -1078,7 +1345,9 @@ int main(int argc, char** argv) {
     std::vector<int16_t> samples(4096 * 2);
     bool running = true;
     auto quit = [&](const char* why) {
-        if (running) std::fprintf(stderr, "rgds-play: quit: %s\n", why);
+        if (running) {
+            std::fprintf(stderr, "rgds-play: quit: %s\n", why);
+        }
         running = false;
     };
     while (running && !stop_requested) {
@@ -1109,7 +1378,9 @@ int main(int argc, char** argv) {
             while (!stop_requested && want != 0) {
                 for (SDL_Event e; SDL_PollEvent(&e);) {}
                 want = wanted_park.exchange(-1);
-                if (want != 0) SDL_Delay(20);
+                if (want != 0) {
+                    SDL_Delay(20);
+                }
             }
             if (stop_requested) {
                 // Ended while parked (another game launched, a power off): the launcher has the panels; its saves
@@ -1123,20 +1394,24 @@ int main(int argc, char** argv) {
                 std::lock_guard<std::mutex> guard(wanted_frame_lock);
                 log.swap(wanted_park_log);
             }
-            if (!log.empty())
+            if (!log.empty()) {
                 if (int out = open(log.c_str(), O_WRONLY | O_NONBLOCK | O_CLOEXEC); out >= 0) {
                     fcntl(out, F_SETFL, fcntl(out, F_GETFL) & ~O_NONBLOCK);
                     dup2(out, STDOUT_FILENO);
                     dup2(out, STDERR_FILENO);
                     close(out);
                 }
+            }
             SDL_SetHint("SDL_KMSDRM_PARK", "0");
-            if (had_pad && device_pad.open())
+            if (had_pad && device_pad.open()) {
                 std::fprintf(stderr, "rgds-play: buttons from %s (grabbed)\n", device_pad.path().c_str());
+            }
             // What was pressed while parked belonged to the launcher.
             SDL_PumpEvents();
             SDL_FlushEvents(SDL_FIRSTEVENT, SDL_LASTEVENT);
-            if (audio && !held) SDL_PauseAudioDevice(audio, 0);
+            if (audio && !held) {
+                SDL_PauseAudioDevice(audio, 0);
+            }
             owed = 0;
             last = SDL_GetPerformanceCounter();
             drawn_key = ~0ull;
@@ -1151,19 +1426,26 @@ int main(int argc, char** argv) {
             r.swap(wanted_frame);
         }
         if (f >= 0 || s >= 0 || !r.empty()) {
-            if (f >= 0) fit = f;
+            if (f >= 0) {
+                fit = f;
+            }
             if (s >= 0) {
                 // Only choosing the keyboard, or leaving it, moves the switch: a bezel or fit change sends the
                 // unchanged second screen along and must leave what the owner flipped to alone.
                 const bool now_keyboard = s == SecondKeyboard && !stereo_game;
-                if (now_keyboard != keyboard_first && session.companion())
+                if (now_keyboard != keyboard_first && session.companion()) {
                     session.companion()->set_keyboard_first(now_keyboard, true);
+                }
                 keyboard_first = now_keyboard;
                 stereo = s == SecondKeyboard && stereo_game;
                 second = s == SecondKeyboard ? SecondCompanion : s;
-                if (tall && second == SecondSwap) second = SecondCompanion;
+                if (tall && second == SecondSwap) {
+                    second = SecondCompanion;
+                }
             }
-            if (!r.empty() && r != frame.name) frame = choose_frame(r, frames_folder, session.core().system());
+            if (!r.empty() && r != frame.name) {
+                frame = choose_frame(r, frames_folder, session.core().system());
+            }
             drawn_key = ~0ull;
             std::fprintf(stderr, "rgds-play: game screen %s, second screen %s, frame %s\n", fit_name(fit),
                          stereo ? "3d" : second_name(second), frame.name.c_str());
@@ -1171,14 +1453,18 @@ int main(int argc, char** argv) {
         if (int both = wanted_colours.exchange(-1); both >= 0) {
             const int pal = both / 16, col = both % 16;
             colour.set(session.core(), pal, col);
-            if (session.companion()) session.companion()->set_colour(colour);
+            if (session.companion()) {
+                session.companion()->set_colour(colour);
+            }
             shade_look();
             drawn_key = ~0ull;
             std::fprintf(stderr, "rgds-play: palette %s, colour %s\n", palette_slug(pal), correction_slug(col));
         }
         SDL_Event e;
         while (SDL_PollEvent(&e)) {
-            if (e.type == SDL_QUIT) quit(bridged ? "the menu returned home" : "the window was closed");
+            if (e.type == SDL_QUIT) {
+                quit(bridged ? "the menu returned home" : "the window was closed");
+            }
             if (e.type == SDL_KEYDOWN && !e.key.repeat) {
                 const auto key = e.key.keysym.scancode;
                 std::string why;
@@ -1186,7 +1472,9 @@ int main(int argc, char** argv) {
                     // The bridge waits for this file to change, then keeps it as the checkpoint. A tape still
                     // loading leaves nothing to resume: ".skip" tells it to keep the last one and go on.
                     bool ok = session.save_state_file(state_slot, why);
-                    if (!ok && session.core().still_loading()) std::ofstream(state_slot + ".skip").put('\n');
+                    if (!ok && session.core().still_loading()) {
+                        std::ofstream(state_slot + ".skip").put('\n');
+                    }
                     std::fprintf(stderr, "rgds-play: state %s%s\n",
                                  ok ? "saved to " : "not saved: ", ok ? state_slot.c_str() : why.c_str());
                 } else if (key == SDL_SCANCODE_F7 && !state_slot.empty()) {
@@ -1197,12 +1485,16 @@ int main(int argc, char** argv) {
                 } else if (key == SDL_SCANCODE_TAB) {
                     fast = !fast;
                     std::fprintf(stderr, "rgds-play: fast-forward %s\n", fast ? "on" : "off");
-                } else if (key == SDL_SCANCODE_ESCAPE && keyboard) quit("Escape");
+                } else if (key == SDL_SCANCODE_ESCAPE && keyboard) {
+                    quit("Escape");
+                }
             }
-            if (e.type == SDL_CONTROLLERBUTTONDOWN && e.cbutton.button == SDL_CONTROLLER_BUTTON_GUIDE && !bridged)
+            if (e.type == SDL_CONTROLLERBUTTONDOWN && e.cbutton.button == SDL_CONTROLLER_BUTTON_GUIDE && !bridged) {
                 quit("Home");
-            if (e.type == SDL_CONTROLLERDEVICEADDED && !pad && !device_pad.active())
+            }
+            if (e.type == SDL_CONTROLLERDEVICEADDED && !pad && !device_pad.active()) {
                 pad = SDL_GameControllerOpen(e.cdevice.which);
+            }
             // With the screens swapped a light-gun or mouse game is on the touch screen: a finger aims and fires, or
             // draws.
             if (lightgun && second == SecondSwap) {
@@ -1241,8 +1533,9 @@ int main(int argc, char** argv) {
                         session.touch(Touch{e.type == SDL_MOUSEBUTTONDOWN ? Touch::Down
                                             : e.type == SDL_MOUSEBUTTONUP ? Touch::Up
                                                                           : Touch::Move,
-                                            (mx - a.x) * lw / std::max(1, a.w), (my - a.y) * lh / std::max(1, a.h)}))
+                                            (mx - a.x) * lw / std::max(1, a.w), (my - a.y) * lh / std::max(1, a.h)})) {
                         drawn_key = ~0ull;
+                    }
                 }
                 continue;
             }
@@ -1261,7 +1554,9 @@ int main(int argc, char** argv) {
                 }
             }
             // The second screen is the touch screen while it shows the companion or the info screen.
-            if (!session.companion() || stereo || (second != SecondCompanion && second != SecondInfo)) continue;
+            if (!session.companion() || stereo || (second != SecondCompanion && second != SecondInfo)) {
+                continue;
+            }
             Touch t;
             bool have = false;
             if (e.type == SDL_FINGERDOWN || e.type == SDL_FINGERMOTION || e.type == SDL_FINGERUP) {
@@ -1291,48 +1586,68 @@ int main(int argc, char** argv) {
                 t.y = (my - lower.area.y) * lh / std::max(1, lower.area.h);
                 have = t.y >= 0 && t.y < lh;
             }
-            if (have && session.touch(t)) drawn_key = ~0ull;
+            if (have && session.touch(t)) {
+                drawn_key = ~0ull;
+            }
         }
-        for (const auto& point : top_touch.poll())
-            if (point.kind < 3 && lightgun && second != SecondSwap) aim_top(point.x, point.y, point.kind != 2);
+        for (const auto& point : top_touch.poll()) {
+            if (point.kind < 3 && lightgun && second != SecondSwap) {
+                aim_top(point.x, point.y, point.kind != 2);
+            }
             // The game on the touch screen below, the second screen (its keyboard, its touch pad) on the top one:
             // that is touched too.
             else if (point.kind < 3 && second == SecondSwap && session.companion() && !stereo) {
                 if (session.touch(Touch{point.kind == 0   ? Touch::Down
                                         : point.kind == 1 ? Touch::Move
                                                           : Touch::Up,
-                                        point.x, point.y}))
+                                        point.x, point.y})) {
                     drawn_key = ~0ull;
-            } else if (point.kind < 3 && session.companion())
+                }
+            } else if (point.kind < 3 && session.companion()) {
                 session.companion()->touch_top(Touch{point.kind == 0   ? Touch::Down
                                                      : point.kind == 1 ? Touch::Move
                                                                        : Touch::Up,
                                                      point.x, point.y});
+            }
+        }
         // ScummVM's Quit: home, as the player would ask for it.
         static bool quit_asked = false;
         if (session.core().finished() && !quit_asked) {
             quit_asked = true;
-            if (!bridged || !ask_runtime(".home")) quit("The game has quit");
+            if (!bridged || !ask_runtime(".home")) {
+                quit("The game has quit");
+            }
         }
-        if (panel_touch_open && lightgun && second == SecondSwap)
-            for (const auto& point : panel_touch.poll())
-                if (point.kind < 3) aim(point.x, point.y, point.kind != 2);
-        if (panel_touch_open && session.companion() && !stereo && (second == SecondCompanion || second == SecondInfo))
-            for (const auto& point : panel_touch.poll())
+        if (panel_touch_open && lightgun && second == SecondSwap) {
+            for (const auto& point : panel_touch.poll()) {
+                if (point.kind < 3) {
+                    aim(point.x, point.y, point.kind != 2);
+                }
+            }
+        }
+        if (panel_touch_open && session.companion() && !stereo && (second == SecondCompanion || second == SecondInfo)) {
+            for (const auto& point : panel_touch.poll()) {
                 if (point.kind < 3) {
                     Touch t{point.kind == 0   ? Touch::Down
                             : point.kind == 1 ? Touch::Move
                                               : Touch::Up,
                             point.x, point.y};
-                    if (session.touch(t)) drawn_key = ~0ull;
+                    if (session.touch(t)) {
+                        drawn_key = ~0ull;
+                    }
                 }
+            }
+        }
         if (pinch_touch.available()) {
             pinch_touch.poll(); // its one finger is the bridge's too: only the whole set is used here
             std::vector<std::pair<int, int>> down;
-            for (const auto& f : pinch_touch.fingers()) down.emplace_back(f.x, f.y);
+            for (const auto& f : pinch_touch.fingers()) {
+                down.emplace_back(f.x, f.y);
+            }
             if (session.companion() && !stereo && second == SecondCompanion && !session.rewinding() &&
-                session.companion()->fingers(down))
+                session.companion()->fingers(down)) {
                 drawn_key = ~0ull;
+            }
         }
         uint32_t buttons = (keyboard ? keyboard_buttons(SDL_GetKeyboardState(nullptr)) : 0) | controller_buttons(pad);
         if (pad && stick_as_buttons) {
@@ -1345,12 +1660,19 @@ int main(int argc, char** argv) {
         if (device_pad.active()) {
             bool home = false;
             buttons |= device_pad.poll(home);
-            if (home) quit("Home");
+            if (home) {
+                quit("Home");
+            }
         }
         if (!bridged && (buttons & (Select | Start)) == (Select | Start)) {
-            if (!quit_held_since) quit_held_since = SDL_GetTicks();
-            else if (SDL_GetTicks() - quit_held_since > 1000) quit("Select+Start held");
-        } else quit_held_since = 0;
+            if (!quit_held_since) {
+                quit_held_since = SDL_GetTicks();
+            } else if (SDL_GetTicks() - quit_held_since > 1000) {
+                quit("Select+Start held");
+            }
+        } else {
+            quit_held_since = 0;
+        }
 
         Uint64 now = SDL_GetPerformanceCounter();
         owed += double(now - last) / SDL_GetPerformanceFrequency() * (fast ? 3 : 1);
@@ -1358,41 +1680,57 @@ int main(int argc, char** argv) {
         // Keep the sound queue near its target by running a frame early or late.
         if (audio && !fast && pacing == 0) {
             Uint32 queued = SDL_GetQueuedAudioSize(audio);
-            if (queued < target_queue / 2) owed += frame_seconds * 0.05;
-            else if (queued > target_queue * 2) owed -= frame_seconds * 0.05;
+            if (queued < target_queue / 2) {
+                owed += frame_seconds * 0.05;
+            } else if (queued > target_queue * 2) {
+                owed -= frame_seconds * 0.05;
+            }
         }
         // After a stall (a pause or a lid sleep stops the process), don't race.
-        if (owed > frame_seconds * (fast ? 8 : 4)) owed = frame_seconds;
+        if (owed > frame_seconds * (fast ? 8 : 4)) {
+            owed = frame_seconds;
+        }
         // The Rewind screen holds the game the same way, and takes the pad.
-        if (session.rewinding() && session.rewind_input(buttons, SDL_GetTicks(), look.animations)) drawn_key = ~0ull;
+        if (session.rewinding() && session.rewind_input(buttons, SDL_GetTicks(), look.animations)) {
+            drawn_key = ~0ull;
+        }
         if (const bool hold = (!menu_block.empty() && access(menu_block.c_str(), F_OK) == 0) || session.rewinding();
             hold != held) {
             held = hold;
             if (audio) {
-                if (hold) SDL_ClearQueuedAudio(audio);
+                if (hold) {
+                    SDL_ClearQueuedAudio(audio);
+                }
                 SDL_PauseAudioDevice(audio, hold ? 1 : 0);
             }
             std::fprintf(stderr, "rgds-play: %s\n",
-                         !hold                ? "playing again"
+                         !hold                 ? "playing again"
                          : session.rewinding() ? "held for rewind"
                                                : "held under the menu");
         }
-        if (held) owed = 0;
+        if (held) {
+            owed = 0;
+        }
         // RetroAchievements: answers from the site, and rcheevos kept awake while the menu holds the game.
         session.achievements().pump();
         if (held && SDL_GetTicks() - achievements_idle_at > 500) {
             achievements_idle_at = SDL_GetTicks();
             session.achievements().idle();
         }
-        for (AchievementNotice n; session.achievements().take_notice(n);) toast.add(std::move(n));
-        if (pad)
+        for (AchievementNotice n; session.achievements().take_notice(n);) {
+            toast.add(std::move(n));
+        }
+        if (pad) {
             session.core().set_sticks(SDL_GameControllerGetAxis(pad, SDL_CONTROLLER_AXIS_LEFTX),
                                       SDL_GameControllerGetAxis(pad, SDL_CONTROLLER_AXIS_LEFTY),
                                       SDL_GameControllerGetAxis(pad, SDL_CONTROLLER_AXIS_RIGHTX),
                                       SDL_GameControllerGetAxis(pad, SDL_CONTROLLER_AXIS_RIGHTY));
+        }
         // PPSSPP keeps the game's time itself and a frame from it waits until the next is ready: holding it back here to
         // steer the sound queue only repeats a picture, one frame in twenty in OutRun 2006's 60 fps menus.
-        if (core_paced && !held && !fast) owed = frame_seconds;
+        if (core_paced && !held && !fast) {
+            owed = frame_seconds;
+        }
         while (owed >= frame_seconds) {
             uint32_t pressed = buttons;
             if (!inputs.empty()) {
@@ -1400,8 +1738,9 @@ int main(int argc, char** argv) {
                 pressed = it == inputs.begin() ? 0 : std::prev(it)->second;
             }
             // Off or the info screen: the game keeps its whole picture, HUD and all.
-            if (session.companion())
+            if (session.companion()) {
                 session.companion()->set_shown(!stereo && (second == SecondCompanion || second == SecondSwap));
+            }
             session.frame(pressed);
             rumble(std::max(session.core().rumble(), session.companion() ? session.companion()->machine_click() : 0.f));
             owed -= frame_seconds;
@@ -1413,8 +1752,11 @@ int main(int argc, char** argv) {
             }
             if (stream) {
                 size_t n = session.audio(samples.data(), samples.size() / 2);
-                if (debug)
-                    for (size_t i = 0; i < n * 2; ++i) peak = std::max(peak, std::abs(int(samples[i])));
+                if (debug) {
+                    for (size_t i = 0; i < n * 2; ++i) {
+                        peak = std::max(peak, std::abs(int(samples[i])));
+                    }
+                }
                 if (debug && session.frames() % 60 == 0) {
                     std::fprintf(stderr, "rgds-play: sound queue %u bytes, game %u Hz, peak %d, device %d\n",
                                  SDL_GetQueuedAudioSize(audio), stream_rate, peak,
@@ -1423,12 +1765,16 @@ int main(int argc, char** argv) {
                 }
                 // Nothing steers a self-paced game's queue, so what a stall leaves in it is dropped: sound on time.
                 const bool too_late = pacing != 0 && audio && SDL_GetQueuedAudioSize(audio) > target_queue * 3;
-                if (n && !fast && !too_late) SDL_AudioStreamPut(stream, samples.data(), int(n * 4));
+                if (n && !fast && !too_late) {
+                    SDL_AudioStreamPut(stream, samples.data(), int(n * 4));
+                }
                 int ready;
                 while ((ready = SDL_AudioStreamAvailable(stream)) > 0) {
                     std::vector<uint8_t> out(size_t(std::min(ready, 16384)));
                     int got = SDL_AudioStreamGet(stream, out.data(), int(out.size()));
-                    if (got <= 0) break;
+                    if (got <= 0) {
+                        break;
+                    }
                     SDL_QueueAudio(audio, out.data(), Uint32(got));
                 }
             } else {
@@ -1442,18 +1788,22 @@ int main(int argc, char** argv) {
             // A line per change, so a log shows when the second screen took the HUD and gave it back.
             auto st = session.companion()->status();
             int hud = st.hud_split ? 2 : st.showing_hud ? 1 : 0;
-            if (hud != logged_hud)
+            if (hud != logged_hud) {
                 std::fprintf(stderr, "rgds-play: frame %llu, HUD %s (%s)\n", (unsigned long long)session.frames(),
                              hud == 2   ? "on the second screen"
                              : hud == 1 ? "kept, split off"
                                         : "on the game screen",
                              session.companion()->hud_probes(session.core()).c_str());
+            }
             logged_hud = hud;
         }
-        if (quit_at && session.frames() >= quit_at) quit("RGDS_PLAY_QUIT_AT");
-        if (debug && session.frames() % 300 == 0 && upper.window != lower.window)
+        if (quit_at && session.frames() >= quit_at) {
+            quit("RGDS_PLAY_QUIT_AT");
+        }
+        if (debug && session.frames() % 300 == 0 && upper.window != lower.window) {
             std::fprintf(stderr, "rgds-play: game window on display %d, second window on display %d\n",
                          SDL_GetWindowDisplayIndex(upper.window), SDL_GetWindowDisplayIndex(lower.window));
+        }
 
         if (Companion* c = session.companion()) {
             Dock& dock = c->dock();
@@ -1462,25 +1812,37 @@ int main(int argc, char** argv) {
             dock.set_reachable(second != SecondSwap);
             switch (dock.take_action()) {
             case Dock::Action::GameMenu:
-                if (!bridged || !ask_runtime(".game-menu")) dock.report("Not available");
+                if (!bridged || !ask_runtime(".game-menu")) {
+                    dock.report("Not available");
+                }
                 break;
             case Dock::Action::Rewind: {
                 std::string why;
-                if (session.open_rewind(why)) drawn_key = ~0ull;
-                else dock.report(why);
+                if (session.open_rewind(why)) {
+                    drawn_key = ~0ull;
+                } else {
+                    dock.report(why);
+                }
                 break;
             }
             case Dock::Action::Switcher:
                 // On its own the player has no other games to switch to.
-                if (!bridged || !ask_runtime(".menu")) dock.report("Not available");
+                if (!bridged || !ask_runtime(".menu")) {
+                    dock.report("Not available");
+                }
                 break;
             case Dock::Action::Home:
                 // The runtime saves first, as the menu's Return home does; on its own the player saves on quitting.
-                if (!bridged || !ask_runtime(".home")) quit("Return home on the second screen");
+                if (!bridged || !ask_runtime(".home")) {
+                    quit("Return home on the second screen");
+                }
                 break;
-            case Dock::Action::None: break;
+            case Dock::Action::None:
+                break;
             }
-            if (dock.brightness_changed()) brightness_at = SDL_GetTicks() | 1;
+            if (dock.brightness_changed()) {
+                brightness_at = SDL_GetTicks() | 1;
+            }
             if (brightness_at && SDL_GetTicks() - brightness_at > 800) {
                 write_brightness(brightness_file, dock.brightness());
                 brightness_at = 0;
@@ -1494,10 +1856,10 @@ int main(int argc, char** argv) {
             session.companion()->touch_marks(touch_marks);
             const Picture shown_game = session.core().picture();
             const SDL_Rect& d = game_panel.game_dest;
-            if (pointer_in_pixels && d.w > 0 && d.h > 0 && shown_game.w > 0 && shown_game.h > 0)
-                session.companion()->set_pointer_scale(
-                    double(shown_game.w) * game_panel.area.w / (double(d.w) * lw),
-                    double(shown_game.h) * game_panel.area.h / (double(d.h) * lh));
+            if (pointer_in_pixels && d.w > 0 && d.h > 0 && shown_game.w > 0 && shown_game.h > 0) {
+                session.companion()->set_pointer_scale(double(shown_game.w) * game_panel.area.w / (double(d.w) * lw),
+                                                       double(shown_game.h) * game_panel.area.h / (double(d.h) * lh));
+            }
         }
         bool companion_new = false;
         if (second != SecondOff && !stereo &&
@@ -1512,12 +1874,16 @@ int main(int argc, char** argv) {
         Canvas shot_top, shot_bottom;
         // Each window in turn with its own context bound: cleared, drawn, read for a shot, presented.
         for (Panel* window : {&upper, &lower}) {
-            if (window == &lower && one_window) break;
+            if (window == &lower && one_window) {
+                break;
+            }
             use_panel(*window);
             SDL_SetRenderDrawColor(window->renderer, 0, 0, 0, 255);
             SDL_RenderClear(window->renderer);
             for (Panel* p : {&upper, &lower}) {
-                if (p != window && !one_window) continue;
+                if (p != window && !one_window) {
+                    continue;
+                }
                 if (p == &game_panel) {
                     const Picture shown = colour.apply(session.game(shader_live() && !play_screen()));
                     const bool on_top = p == gpu_panel && gpu_core_shared; // the panel the core's context shares
@@ -1526,6 +1892,10 @@ int main(int argc, char** argv) {
                               session.font(),
                               on_top && session.core().drew_gl_target() && shown.w == p->game_w &&
                                   shown.h == p->game_h);
+                    // The game's pointer, where it is now (Flash): drawn here, not into the game's picture.
+                    if (int px = 0, py = 0; !session.rewinding() && session.core().pointer(px, py)) {
+                        draw_game_pointer(p->renderer, p->marks, p->game_dest, shown.w, shown.h, px, py);
+                    }
                     if (gpu_core_shared) {
                         if (on_top && p->game != gl_target) {
                             gl_target = p->game;
@@ -1544,8 +1914,9 @@ int main(int argc, char** argv) {
                     // A tall game's lower half drawn as the upper one is (same scale, filter and colours), so the
                     // two meet at the hinge as one screen; only the dock's button is taken from the second screen.
                     draw_game(*p, colour.apply(half), fit == FitInteger ? FitSharp : fit, no_frame, session.font());
-                    if (companion_new)
+                    if (companion_new) {
                         SDL_UpdateTexture(p->companion, nullptr, companion.data(), companion.pixel_w() * 4);
+                    }
                     const Box b = session.companion()->tall_button(companion.w(), companion.h());
                     const float k = companion.scale();
                     const SDL_Rect from{int(b.x * k), int(b.y * k), int(b.w * k), int(b.h * k)},
@@ -1553,12 +1924,18 @@ int main(int argc, char** argv) {
                            b.w * p->area.w / companion.w(), b.h * p->area.h / companion.h()};
                     SDL_RenderCopy(p->renderer, p->companion, &from, &to);
                 } else if (second != SecondOff) {
-                    if (companion_new) SDL_UpdateTexture(p->companion, nullptr, companion.data(), companion.pixel_w() * 4);
+                    if (companion_new) {
+                        SDL_UpdateTexture(p->companion, nullptr, companion.data(), companion.pixel_w() * 4);
+                    }
                     SDL_RenderCopy(p->renderer, p->companion, nullptr, &p->area);
                     draw_touch_marks(p->renderer, p->marks, p->area, touch_marks, look, lw, lh);
                 }
-                if (p == &lower && toast.busy()) toast.draw(p->renderer, p->area, look, session.font(), SDL_GetTicks());
-                if (shooting) read_panel(*p, p == &upper ? shot_top : shot_bottom);
+                if (p == &lower && toast.busy()) {
+                    toast.draw(p->renderer, p->area, look, session.font(), SDL_GetTicks());
+                }
+                if (shooting) {
+                    read_panel(*p, p == &upper ? shot_top : shot_bottom);
+                }
             }
             SDL_RenderPresent(window->renderer);
         }
@@ -1567,8 +1944,9 @@ int main(int argc, char** argv) {
             next_shot = session.frames() + shot_every - session.frames() % shot_every;
         }
     }
-    if (stop_requested) std::fprintf(stderr, "rgds-play: quit: asked to stop (signal)\n");
-    else {
+    if (stop_requested) {
+        std::fprintf(stderr, "rgds-play: quit: asked to stop (signal)\n");
+    } else {
         session.core().read_back_latest(); // PSP, N64, Dreamcast, Flash: their frames went straight to the panel
         keep_last_frame(session.core().picture());
     }
@@ -1580,16 +1958,25 @@ int main(int argc, char** argv) {
         std::fflush(nullptr);
         _exit(0);
     }
-    if (audio) SDL_CloseAudioDevice(audio);
-    if (stream) SDL_FreeAudioStream(stream);
-    if (pad) SDL_GameControllerClose(pad);
+    if (audio) {
+        SDL_CloseAudioDevice(audio);
+    }
+    if (stream) {
+        SDL_FreeAudioStream(stream);
+    }
+    if (pad) {
+        SDL_GameControllerClose(pad);
+    }
     close_gpu_core(); // while its context can still be made current
-    if (gpu_core_context) SDL_GL_DeleteContext(gpu_core_context);
-    for (Panel* p : {&upper, &lower})
+    if (gpu_core_context) {
+        SDL_GL_DeleteContext(gpu_core_context);
+    }
+    for (Panel* p : {&upper, &lower}) {
         if (p->owns_window) {
             SDL_DestroyRenderer(p->renderer);
             SDL_DestroyWindow(p->window);
         }
+    }
     SDL_Quit();
     return 0;
 }

@@ -38,17 +38,22 @@ struct PartyMember {
 class Party {
 public:
     explicit Party(const PartySpec& spec) : spec_(spec) {}
+
     // Reads the team; true when it changed since the last read.
     bool read(Core& core);
+
     bool empty() const { return members_.empty(); }
+
     // Changes when the drawing would (the team, or the icons' step).
     uint64_t key(uint64_t frame) const { return key_ ^ ((frame / 16) & 1 ? 0x5bd1e995ull : 0); }
+
     void draw(Canvas& out, const Look& look, const Font& font, uint64_t frame) const;
 
 private:
     struct Icon {
         std::vector<uint32_t> px[2]; // 32x32, two steps; 0 = see-through
     };
+
     const Icon* icon(int species) const;
     bool read_pokemon3(Core& core, std::vector<PartyMember>& team, uint64_t& key);
     bool read_goldensun(Core& core, std::vector<PartyMember>& team, uint64_t& key);

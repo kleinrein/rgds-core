@@ -97,9 +97,13 @@ def client(host):
         time.sleep(0.02)
     if rtts:
         q = sorted(rtts)
-        out.update(rtt_p50=round(q[len(q) // 2], 2), rtt_p95=round(q[int(len(q) * .95)], 2),
-                   rtt_p99=round(q[int(len(q) * .99)], 2), rtt_max=round(q[-1], 2),
-                   rtt_jitter=round(statistics.pstdev(rtts), 2))
+        out.update(
+            rtt_p50=round(q[len(q) // 2], 2),
+            rtt_p95=round(q[int(len(q) * .95)], 2),
+            rtt_p99=round(q[int(len(q) * .99)], 2),
+            rtt_max=round(q[-1], 2),
+            rtt_jitter=round(statistics.pstdev(rtts), 2)
+        )
     out["udp_lost"] = lost
     # TCP throughput: 8 s
     try:

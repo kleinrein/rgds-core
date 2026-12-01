@@ -1,0 +1,260 @@
+# UTF-8 source	translation. One entry per line.
+AM	a.m.
+PM	p.m.
+in less than a minute	over minder dan een minuut
+in {0} days	over {0} dagen
+in {0} h {1} min	over {0} u {1} min
+in {0} min	over {0} min
+Same time as here	Zelfde tijd als hier
+{0} h behind	{0} u achter
+{0} h ahead	{0} u voor
+Once	Eenmalig
+Every day	Elke dag
+Weekdays	Werkdagen
+Weekends	Weekenden
+Tomorrow	Morgen
+Snoozed for 9 minutes	9 minuten gesnoozed
+Eight cities is the most: remove one first	Maximaal acht steden: verwijder er eerst een
+{0} pinned	{0} vastgezet
+Turn the dial to set a time	Draai aan de knop om een tijd in te stellen
+Pause and reset to set a new time	Pauzeer en zet terug om een nieuwe tijd in te stellen
+That is 99 laps: reset to start again	Dat zijn 99 rondes: zet terug om opnieuw te beginnen
+Rings	Gaat af
+Twelve alarms is the most: delete one first	Maximaal twaalf wekkers: verwijder er eerst een
+Alarm set	Wekker gezet
+rings	gaat af
+Alarm deleted	Wekker verwijderd
+Clock	Klok
+{day} {month} {year}	{day} {month} {year}
+Week {0}	Week {0}
+Pages	Pagina’s
+Sun overhead	Zon in het zenit
+N	N
+S	Z
+E	O
+W	W
+World clock	Wereldklok
+Pin a city from the list below	Zet een stad uit de lijst hieronder vast
+Daylight	Dag
+Twilight	Schemering
+Cities	Steden
+Region	Regio
+Pin	Vastzetten
+Timer	Timer
+Ends at	Eindigt om
+Time's up	De tijd is om
+Ready	Klaar
+Turn the dial below	Draai aan de knop hieronder
+Turn	Draaien
+Min/Sec	Min/sec
+Stopwatch	Stopwatch
+Lap time	Rondetijd
+Laps land here	Rondes verschijnen hier
+Fastest	Snelste
+Slowest	Langzaamste
+Alarms	Wekkers
+New alarm	Nieuwe wekker
+Edit alarm	Wekker bewerken
+Next alarm	Volgende wekker
+No alarms yet	Nog geen wekkers
+All alarms are off	Alle wekkers staan uit
+Snoozed	Gesnoozed
+Leave it on screen: the handheld cannot wake from sleep yet.	Laat hem openstaan: de handheld kan nog niet uit de slaapstand ontwaken.
+Alarms ring only while Clock is open.	Wekkers gaan alleen af terwijl Klok open is.
+Repeat	Herhalen
+New	Nieuw
+On/off	Aan/uit
+Alarm	Wekker
+Snooze	Snooze
++1 minute	+1 minuut
+Your cities	Je steden
+Pin a city	Zet een stad vast
+No alarm set	Geen wekker gezet
+Set one on the Alarms page	Zet er een op de pagina Wekkers
+Timer ends at	Timer eindigt om
+Timer paused	Timer gepauzeerd
+Stopwatch running	Stopwatch loopt
+No cities pinned yet	Nog geen steden vastgezet
+Pick a region and tap + beside a city	Kies een regio en tik op + naast een stad
+Pick a region to pin more cities, up to eight	Kies een regio om meer steden vast te zetten, tot acht
+Eight cities pinned: tap a check to remove one	Acht steden vastgezet: tik op een vinkje om er een te verwijderen
+seconds	seconden
+minutes	minuten
+Running	Loopt
+{0} lap	{0} ronde
+{0} laps	{0} rondes
+fastest {0}	snelste {0}
+average {0}	gemiddeld {0}
+Add an alarm, then turn the dial to its time	Voeg een wekker toe en draai de knop naar de tijd
+hours	uur
+Minute	Minuut
+Hour	Uur
+{0} min	{0} min
+World	Wereld
+Mon	Ma
+Tue	Di
+Wed	Wo
+Thu	Do
+Fri	Vr
+Sat	Za
+Sun	Zo
+Pinned	Vastgezet
+America	Amerika
+Oceania	Oceanië
+Same time	Zelfde tijd
+Coordinated Universal Time	Gecoördineerde wereldtijd
+# Countries (zone.tab/iso3166.tab names), from the system locale data
+Albania	Albanië
+Algeria	Algerije
+Antigua & Barbuda	Antigua en Barbuda
+Argentina	Argentinië
+Armenia	Armenië
+Australia	Australië
+Austria	Oostenrijk
+Azerbaijan	Azerbeidzjan
+Bahamas	Bahama’s
+Bahrain	Bahrein
+Belgium	België
+Bosnia & Herzegovina	Bosnië en Herzegovina
+Bouvet Island	Bouveteiland
+Brazil	Brazilië
+Britain (UK)	Verenigd Koninkrijk
+British Indian Ocean Territory	Chagosarchipel
+Bulgaria	Bulgarije
+Cambodia	Cambodja
+Cameroon	Kameroen
+Cape Verde	Kaapverdië
+Caribbean NL	Caribisch Nederland
+Cayman Islands	Kaaimaneilanden
+Central African Rep.	Centraal-Afrikaanse Republiek
+Chad	Tsjaad
+Chile	Chili
+China	China, vasteland
+Christmas Island	Christmaseiland
+Cocos (Keeling) Islands	Cocoseilanden
+Comoros	Comoren
+Congo (Dem. Rep.)	Congo-Kinshasa
+Congo (Rep.)	Congo-Brazzaville
+Cook Islands	Cookeilanden
+Croatia	Kroatië
+Czech Republic	Tsjechië
+Denmark	Denemarken
+Dominican Republic	Dominicaanse Republiek
+East Timor	Oost-Timor
+Egypt	Egypte
+Equatorial Guinea	Equatoriaal-Guinea
+Estonia	Estland
+Eswatini (Swaziland)	Eswatini
+Ethiopia	Ethiopië
+Falkland Islands	Falklandeilanden
+Faroe Islands	Faeröer
+France	Frankrijk
+French Guiana	Frans-Guyana
+French Polynesia	Frans-Polynesië
+French S. Terr.	Franse Gebieden in de zuidelijke Indische Oceaan
+Georgia	Georgië
+Germany	Duitsland
+Greece	Griekenland
+Greenland	Groenland
+Guinea	Guinee
+Guinea-Bissau	Guinee-Bissau
+Haiti	Haïti
+Heard Island & McDonald Islands	Heard en McDonaldeilanden
+Hong Kong	Hongkong
+Hungary	Hongarije
+Iceland	IJsland
+Indonesia	Indonesië
+Iraq	Irak
+Ireland	Ierland
+Israel	Israël
+Italy	Italië
+Jordan	Jordanië
+Kazakhstan	Kazachstan
+Kenya	Kenia
+Korea (North)	Noord-Korea
+Korea (South)	Zuid-Korea
+Kuwait	Koeweit
+Kyrgyzstan	Kirgizië
+Latvia	Letland
+Lebanon	Libanon
+Libya	Libië
+Lithuania	Litouwen
+Luxembourg	Luxemburg
+Madagascar	Madagaskar
+Malaysia	Maleisië
+Maldives	Maldiven
+Marshall Islands	Marshalleilanden
+Mauritania	Mauritanië
+Moldova	Moldavië
+Mongolia	Mongolië
+Morocco	Marokko
+Myanmar (Burma)	Myanmar (Birma)
+Namibia	Namibië
+Netherlands	Nederland
+New Caledonia	Nieuw-Caledonië
+New Zealand	Nieuw-Zeeland
+Norfolk Island	Norfolk
+North Macedonia	Noord-Macedonië
+Northern Mariana Islands	Noordelijke Marianen
+Norway	Noorwegen
+Palestine	Palestijnse gebieden
+Papua New Guinea	Papoea-Nieuw-Guinea
+Philippines	Filipijnen
+Pitcairn	Pitcairneilanden
+Poland	Polen
+Romania	Roemenië
+Russia	Rusland
+Samoa (American)	Amerikaans-Samoa
+Samoa (western)	Samoa
+Sao Tome & Principe	Sao Tomé en Principe
+Saudi Arabia	Saoedi-Arabië
+Serbia	Servië
+Seychelles	Seychellen
+Slovakia	Slowakije
+Slovenia	Slovenië
+Solomon Islands	Salomonseilanden
+Somalia	Somalië
+South Africa	Zuid-Afrika
+South Georgia & the South Sandwich Islands	Zuid-Georgia en Zuidelijke Sandwicheilanden
+South Korea	Zuid-Korea
+South Sudan	Zuid-Soedan
+Spain	Spanje
+St Barthelemy	Saint-Barthélemy
+St Helena	Sint-Helena
+St Kitts & Nevis	Saint Kitts en Nevis
+St Lucia	Saint Lucia
+St Maarten (Dutch)	Sint-Maarten
+St Martin (French)	Saint-Martin
+St Pierre & Miquelon	Saint-Pierre en Miquelon
+St Vincent	Saint Vincent en de Grenadines
+Sudan	Soedan
+Svalbard & Jan Mayen	Spitsbergen en Jan Mayen
+Sweden	Zweden
+Switzerland	Zwitserland
+Syria	Syrië
+Tajikistan	Tadzjikistan
+Trinidad & Tobago	Trinidad en Tobago
+Tunisia	Tunesië
+Turkey	Turkije
+Turks & Caicos Is	Turks- en Caicoseilanden
+US minor outlying islands	Kleine afgelegen eilanden van de Verenigde Staten
+Uganda	Oeganda
+Ukraine	Oekraïne
+United Arab Emirates	Verenigde Arabische Emiraten
+United Kingdom	Verenigd Koninkrijk
+United States	Verenigde Staten
+Uzbekistan	Oezbekistan
+Vatican City	Vaticaanstad
+Virgin Islands (UK)	Britse Maagdeneilanden
+Virgin Islands (US)	Amerikaanse Maagdeneilanden
+Wallis & Futuna	Wallis en Futuna
+Western Sahara	Westelijke Sahara
+Yemen	Jemen
+Åland Islands	Åland
+AM/PM	AM/PM
+Laps	Rondes
+Missed alarm {0}	Gemiste wekker {0}
+Nightstand	Nachtkastje
+Tap to light up	Tik om op te lichten
+Timer ended at {0}	Timer afgelopen om {0}
+{month} {day}, {year}	{month} {day}, {year}
