@@ -34,9 +34,13 @@ STICK = {
     "stick_right_right": "none"
 }
 STICK_TARGETS = (*LOGICAL, "none")
+# The buttons that drive the handheld instead of the game. Save and load checkpoint start unassigned; loading needs
+# the button held (StateButtons), so a stray press cannot throw away progress.
+ACTION_BUTTONS = ("fast_forward_button", "save_state_button", "load_state_button")
+LOAD_HOLD = .5
 # The handheld's triggers that a system's games use as their own buttons (the Dreamcast's and PlayStation's L2/R2,
-# the Amiga mouse's buttons, the N64's L shoulder). A fast-forward button among them goes to the game, and
-# fast-forwards with Menu held (Menu + R2).
+# the Amiga mouse's buttons, the N64's L shoulder). An action button among them goes to the game, and
+# acts with Menu held (Menu + R2 fast-forwards).
 GAME_TRIGGERS = {"dc": ("l2", "r2"), "psx": ("l2", "r2"), "amiga": ("l2", "r2"), "n64": ("l2",)}
 MODES = ("anbernic", "start+menu", "startthenmenu")
 ACTIONS = ("menu", "home")
@@ -91,6 +95,8 @@ def preset(name="default"):
         shortcut_action="home",
         fast_forward_button="r2",
         fast_forward_mode="hold",
+        save_state_button="none",
+        load_state_button="none",
         **{
             "bind_" + key: value
             for key, value in mapping.items()
@@ -114,11 +120,13 @@ def merge(profile, fields):
         if fields.get(key) in STICK_TARGETS: profile[key] = fields[key]
     if fields.get("shortcut") in MODES: profile["shortcut"] = fields["shortcut"]
     if fields.get("shortcut_action") in ACTIONS: profile["shortcut_action"] = fields["shortcut_action"]
-    if fields.get("fast_forward_button") in SOURCES: profile["fast_forward_button"] = fields["fast_forward_button"]
+    for action in ACTION_BUTTONS:
+        if fields.get(action) in SOURCES: profile[action] = fields[action]
     if fields.get("fast_forward_mode") in ("hold", "toggle"): profile["fast_forward_mode"] = fields["fast_forward_mode"]
-    if name in ("default", "ab-swap", "left-handed") and "fast_forward_button" not in fields:
-        if profile["fast_forward_button"] in [profile["bind_" + key] for key in LOGICAL]:
-            profile["fast_forward_button"] = "none"
+    if name in ("default", "ab-swap", "left-handed"):
+        for action in ACTION_BUTTONS:
+            if action not in fields and profile[action] in [profile["bind_" + key] for key in LOGICAL]:
+                profile[action] = "none"
     return profile
 
 
@@ -144,9 +152,10 @@ def save_profile(data, fields, rom=None):
         if key == "shortcut" and value not in MODES: raise ValueError("Unknown menu shortcut")
         if key == "shortcut_action" and value not in ACTIONS: raise ValueError("Unknown shortcut action")
         if key == "fast_forward_button" and value not in SOURCES: raise ValueError("Unknown fast-forward button")
+        if key in ACTION_BUTTONS and value not in SOURCES: raise ValueError("Unknown checkpoint button")
         if key == "fast_forward_mode" and value not in ("hold", "toggle"): raise ValueError("Unknown fast-forward mode")
     assigned = [profile["bind_" + logical] for logical in LOGICAL if profile["bind_" + logical] != "none"]
-    if profile["fast_forward_button"] != "none": assigned.append(profile["fast_forward_button"])
+    assigned += [profile[action] for action in ACTION_BUTTONS if profile[action] != "none"]
     if len(assigned) != len(set(assigned)): raise ValueError("Assign each physical button only once")
     global_path, local = paths(data, rom)
     if local: profile["inherit"] = str(fields.get("inherit", "0"))
@@ -159,22 +168,28 @@ def set_binding(data, logical, source, rom=None):
     profile = load_profile(data, rom)
     previous = profile["bind_" + logical]
     if source != "none":
-        if profile["fast_forward_button"] == source: profile["fast_forward_button"] = previous
+        for action in ACTION_BUTTONS:
+            if profile[action] == source: profile[action] = previous
         for other in LOGICAL:
             if other != logical and profile["bind_" + other] == source: profile["bind_" + other] = previous
     profile.update(preset="custom", **{"bind_" + logical: source})
     return save_profile(data, profile, rom)
 
 
-def set_fast_forward(data, source, rom=None):
-    if source not in SOURCES: raise ValueError("Unknown fast-forward button")
+def set_action(data, action, source, rom=None):
+    """Gives an action button a physical button, handing its old one to whatever held that button."""
+    if action not in ACTION_BUTTONS or source not in SOURCES: raise ValueError("Unknown button binding")
     profile = load_profile(data, rom)
-    previous = profile['fast_forward_button']
+    previous = profile[action]
     if source != 'none':
-        for key in LOGICAL:
-            if profile['bind_' + key] == source: profile['bind_' + key] = previous
-    profile.update(fast_forward_button=source, preset='custom')
+        for key in (*('bind_' + logical for logical in LOGICAL), *ACTION_BUTTONS):
+            if key != action and profile[key] == source: profile[key] = previous
+    profile.update({action: source, 'preset': 'custom'})
     return save_profile(data, profile, rom)
+
+
+def set_fast_forward(data, source, rom=None):
+    return set_action(data, 'fast_forward_button', source, rom)
 
 
 def fast_forward_chorded(profile, system):
@@ -224,6 +239,52 @@ class FastForwardButton:
             self.suppressed = True
             return 'fast-forward-off'
         return None
+
+
+def action_chorded(profile, system, source):
+    """True when `source` is one of the system's game triggers: it acts for the handheld only with Menu held."""
+    return source in GAME_TRIGGERS.get(system, ())
+
+
+class StateButtons:
+    """The checkpoint buttons: save acts on the press, load once the button has been held for LOAD_HOLD seconds."""
+    def __init__(self):
+        self.save = self.load = 'none'
+        self.held = set()
+        self.loading = {}
+
+    def configure(self, profile):
+        save, load = profile.get('save_state_button', 'none'), profile.get('load_state_button', 'none')
+        if (save, load) != (self.save, self.load): self.cancel()
+        self.save, self.load = save, load
+
+    def feed(self, source, down, now, device=0):
+        if source in (None, 'none') or source not in (self.save, self.load): return None
+        key = (source, device)
+        if not down:
+            self.held.discard(key)
+            self.loading.pop(key, None)
+            return None
+        if key in self.held: return None
+        self.held.add(key)
+        if source == self.save: return 'save-state'
+        self.loading[key] = now
+        return None
+
+    def poll(self, now):
+        if not any(now - began >= LOAD_HOLD for began in self.loading.values()): return None
+        self.loading.clear()
+        return 'load-state'
+
+    def release(self, device):
+        for key in [key for key in self.held if key[1] == device]:
+            self.held.discard(key)
+            self.loading.pop(key, None)
+
+    def cancel(self):
+        """A menu or sleep came in between: a load still being held never fires."""
+        self.held.clear()
+        self.loading.clear()
 
 
 class Shortcut:

@@ -1165,7 +1165,7 @@ void App::nearby_action() {
         options.push_back("Wave");
         what.push_back(0);
         if (here->doing == "chat") {
-            options.push_back("Join in PictoChat");
+            options.push_back("Join in Chat");
             what.push_back(1);
         }
     }
@@ -1267,7 +1267,7 @@ void App::nearby_home_row(SDL_Renderer* r, int y, Uint32 now) {
     }
     const int room = nearby::busy_room(s, chat_open ? chat.room : -1);
     if (s.here.empty() && room >= 0 && !chat_open) {
-        bits.push_back({locale.text("Someone is in PictoChat Room " + nearby::room_letter(room)), -1});
+        bits.push_back({locale.text("Someone is in Chat Room " + nearby::room_letter(room)), -1});
     }
     if (bits.empty()) {
         return;
@@ -1280,13 +1280,17 @@ void App::nearby_home_row(SDL_Renderer* r, int y, Uint32 now) {
     total -= gap;
     int x = 320 - std::min(total, 600) / 2;
     const int line_y = y + 410;
+    // The dot sits on the middle of the capitals, the name's first letter, whatever the words below the baseline do.
+    const auto caps = preferences.pixel ? std::pair<int, int>{pixel_scale(size) * 3, pixel_scale(size) * 10}
+                                        : rounded.ink_bounds("H", size);
+    const int dot_y = line_y + (caps.first + caps.second + 1) / 2 - dot / 2;
     for (const auto& b : bits) {
         if (x > 610) {
             break;
         }
         if (b.colour >= 0) {
             const Color ink = rgds::ds_colours[size_t(std::clamp(b.colour, 0, 15))].rgb;
-            fill_round(r, x, line_y + 3, dot, dot, dot / 2,
+            fill_round(r, x, dot_y, dot, dot, dot / 2,
                        blend(theme.at("background"), ink, int(std::lround(b.alpha * 100))));
             x += dot + 8;
         }

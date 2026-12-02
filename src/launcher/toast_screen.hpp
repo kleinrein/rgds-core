@@ -228,7 +228,7 @@ bool App::toast_touch(int x, int y) {
 // and the artwork service each write the reason to their status file. Tied to the finish, so the same error after
 // another try shows again. Called from poll_service once the files are read.
 void App::worker_finished_toast(Uint32 now) {
-    if (worker > 0 || worker_finished_at != now || worker_ok) {
+    if (worker > 0 || worker_finished_at != now || worker_ok || worker_quiet) {
         return;
     }
     std::string message;

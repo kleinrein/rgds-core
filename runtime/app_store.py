@@ -20,7 +20,8 @@ rated above it; an entry without a rating we know counts as unrated and is hidde
 Status fields (device/status.ini):
     st_feed (ok|cached|bundled|untrusted|none), st_section, st_count, st_updates,
     st_<n>_{id,name,author,license,size,version,installed,action,kind,category,network,screens,about,cover,shot,icon};
-    icon is an installed app's own picture (its Apps shelf cover), which the launcher shows when cover is empty;
+    icon is an installed app's own picture (its Apps shelf cover), or for one not installed the feed's icon PNG
+    (fetched and cropped like a shelf cover), which the launcher shows when cover is empty;
     while a download runs st_get (its id), st_received and st_size.
 Actions (payload JSON on stdin): store-browse {section, lang?, max_age?}, store-get {id, max_age?},
 store-remove {id, forget_data?}, store-check {}."""
@@ -360,7 +361,17 @@ class AppStore:
         try:
             from scraper import image_to_bmp
             folder.mkdir(parents=True, exist_ok=True)
-            image_to_bmp(fetch(url, IMAGE_LIMIT), path)
+            content = fetch(url, IMAGE_LIMIT)
+            # an icon is cropped to what it draws and keeps its transparency, as apps.artwork makes shelf covers
+            if name == 'icon' and content[:8] == b'\x89PNG\r\n\x1a\n':
+                from portmaster import icon_bmp
+                png = folder / 'icon.png'
+                png.write_bytes(content)
+                made = icon_bmp(png, path)
+                png.unlink(missing_ok=True)
+                if not made: image_to_bmp(content, path)
+            else:
+                image_to_bmp(content, path)
             source.write_text(url)
             return str(path)
         except Exception as error:  # an entry without a picture still installs
@@ -441,8 +452,12 @@ class AppStore:
         )
         for index, entry in enumerate(chosen):
             shots = entry.get('shots') if isinstance(entry.get('shots'), list) else []
-            for name, url in (('cover', entry.get('cover')), ('shot', shots[0] if shots else '')):
-                path = self.picture(entry, 'cover' if name == 'cover' else 'shot1', url)
+            pictures = [('cover', entry.get('cover')), ('shot', shots[0] if shots else '')]
+            # The feed's icon (a PNG beside feed.json in rgds-core-apps) for an app not installed yet; an installed
+            # one already shows its Apps shelf cover.
+            if not fields.get(f'st_{index}_icon'): pictures.append(('icon', entry.get('icon')))
+            for name, url in pictures:
+                path = self.picture(entry, 'shot1' if name == 'shot' else name, url)
                 if path:
                     fields[f'st_{index}_{name}'] = path
                     self.services.publish()

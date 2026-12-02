@@ -666,6 +666,15 @@ inline const OrderedFields& STICK() {
     return v;
 }
 
+// controls.ACTION_BUTTONS: the buttons that drive the handheld instead of the game.
+inline const std::vector<std::string>& ACTION_BUTTONS() {
+    static const std::vector<std::string> v = {"fast_forward_button", "save_state_button", "load_state_button"};
+    return v;
+}
+
+// controls.LOAD_HOLD: loading needs the button held, so a stray press cannot throw away progress.
+inline constexpr double load_hold = .5;
+
 inline std::vector<std::string> game_triggers(const std::string& system) {
     if (system == "dc" || system == "psx" || system == "amiga") {
         return {"l2", "r2"};
@@ -736,6 +745,8 @@ inline Dict control_preset(const std::string& name = "default") {
     d.set("shortcut_action", "home");
     d.set("fast_forward_button", "r2");
     d.set("fast_forward_mode", "hold");
+    d.set("save_state_button", "none");
+    d.set("load_state_button", "none");
     for (auto& l : LOGICAL()) {
         d.set("bind_" + l, mapping[l]);
     }
@@ -782,19 +793,23 @@ inline void control_merge(Dict& profile, const Fields& fields) {
     if (fields.count("shortcut_action") && contains(actions, get(fields, "shortcut_action"))) {
         profile.set("shortcut_action", get(fields, "shortcut_action"));
     }
-    if (fields.count("fast_forward_button") && contains(SOURCES(), get(fields, "fast_forward_button"))) {
-        profile.set("fast_forward_button", get(fields, "fast_forward_button"));
+    for (auto& action : ACTION_BUTTONS()) {
+        if (fields.count(action) && contains(SOURCES(), get(fields, action))) {
+            profile.set(action, get(fields, action));
+        }
     }
     if (get(fields, "fast_forward_mode") == "hold" || get(fields, "fast_forward_mode") == "toggle") {
         profile.set("fast_forward_mode", get(fields, "fast_forward_mode"));
     }
-    if (named && !fields.count("fast_forward_button")) {
+    if (named) {
         std::vector<std::string> bound;
         for (auto& l : LOGICAL()) {
             bound.push_back(profile.get("bind_" + l));
         }
-        if (contains(bound, profile.get("fast_forward_button"))) {
-            profile.set("fast_forward_button", "none");
+        for (auto& action : ACTION_BUTTONS()) {
+            if (!fields.count(action) && contains(bound, profile.get(action))) {
+                profile.set(action, "none");
+            }
         }
     }
 }
@@ -816,6 +831,74 @@ inline Dict load_control_profile(const fs::path& data, const std::optional<fs::p
 inline bool fast_forward_chorded(const Dict& profile, const std::string& system) {
     return contains(game_triggers(system), profile.get("fast_forward_button", "none"));
 }
+
+// controls.action_chorded
+inline bool action_chorded(const std::string& system, const std::string& source) {
+    return contains(game_triggers(system), source);
+}
+
+// controls.StateButtons: save acts on the press, load once the button has been held for load_hold seconds.
+struct StateButtons {
+    std::string save = "none", load = "none";
+    std::set<std::pair<std::string, int>> held;
+    std::map<std::pair<std::string, int>, double> loading;
+
+    void configure(const Dict& profile) {
+        auto s = profile.get("save_state_button", "none"), l = profile.get("load_state_button", "none");
+        if (s != save || l != load) {
+            cancel();
+        }
+        save = s;
+        load = l;
+    }
+
+    std::optional<std::string> feed(const std::optional<std::string>& from, bool down, double now, int device = 0) {
+        if (!from || *from == "none" || (*from != save && *from != load)) {
+            return std::nullopt;
+        }
+        auto key = std::make_pair(*from, device);
+        if (!down) {
+            held.erase(key);
+            loading.erase(key);
+            return std::nullopt;
+        }
+        if (!held.insert(key).second) {
+            return std::nullopt;
+        }
+        if (*from == save) {
+            return std::string("save-state");
+        }
+        loading[key] = now;
+        return std::nullopt;
+    }
+
+    std::optional<std::string> poll(double now) {
+        for (auto& [key, began] : loading) {
+            if (now - began >= load_hold) {
+                loading.clear();
+                return std::string("load-state");
+            }
+        }
+        return std::nullopt;
+    }
+
+    void release(int device) {
+        for (auto it = held.begin(); it != held.end();) {
+            if (it->second == device) {
+                loading.erase(*it);
+                it = held.erase(it);
+            } else {
+                ++it;
+            }
+        }
+    }
+
+    // A menu or sleep came in between: a load still being held never fires.
+    void cancel() {
+        held.clear();
+        loading.clear();
+    }
+};
 
 // controls.FastForwardButton: one action per press; hold mode releases on menu/profile changes.
 struct FastForwardButton {

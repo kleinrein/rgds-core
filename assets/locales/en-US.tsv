@@ -1341,11 +1341,11 @@ Let's get your handheld ready. It takes about a minute.	Let's get your handheld 
 Pick your colour	Pick your colour
 The menus take it on. You can change it whenever you like.	The menus take it on. You can change it whenever you like.
 What's your name?	What's your name?
-PictoChat shows it to people nearby, and DS games use it as the owner's name.	PictoChat shows it to people nearby, and DS games use it as the owner's name.
+Chat shows it to people nearby, and DS games use it as the owner's name.	Chat shows it to people nearby, and DS games use it as the owner's name.
 Is this the right time?	Is this the right time?
 You're connected	You're connected
 Connect to Wi-Fi	Connect to Wi-Fi
-For box art, updates and PictoChat. Everything else works without it.	For box art, updates and PictoChat. Everything else works without it.
+For box art, updates and Chat. Everything else works without it.	For box art, updates and Chat. Everything else works without it.
 You're all set!	You're all set!
 Play at a comfortable volume, and give your eyes and hands a break.	Play at a comfortable volume, and give your eyes and hands a break.
 In a game, the Anbernic button opens saves, cheats and settings.	In a game, the Anbernic button opens saves, cheats and settings.
@@ -1379,7 +1379,7 @@ Colour	Colour
 Age limit	Age limit
 Games with no rating	Games with no rating
 Homebrew	Homebrew
-PictoChat	PictoChat
+Chat	Chat
 Cheats	Cheats
 Local wireless	Local wireless
 Set a PIN	Set a PIN
@@ -1860,7 +1860,7 @@ Drawing cleared	Drawing cleared
 Nothing to clear	Nothing to clear
 Press Erase again to delete this sound	Press Erase again to delete this sound
 Sound erased	Sound erased
-Send in PictoChat	Send in PictoChat
+Send in Chat	Send in Chat
 Send to phone	Send to phone
 Connect to Wi-Fi to send pictures to a phone or computer.	Connect to Wi-Fi to send pictures to a phone or computer.
 Your picture is on the pad. Write or draw beside it, then send.	Your picture is on the pad. Write or draw beside it, then send.
@@ -2203,7 +2203,7 @@ More than one handheld	More than one handheld
 Looking for another RG DS	Looking for another RG DS
 Not nearby	Not nearby
 Wave	Wave
-Join in PictoChat	Join in PictoChat
+Join in Chat	Join in Chat
 Forget this friend	Forget this friend
 Keep	Keep
 Forget	Forget
@@ -2226,12 +2226,12 @@ You and {0} are friends now	You and {0} are friends now
 Friends waved while you played	Friends waved while you played
 playing {0}	playing {0}
 playing a game	playing a game
-in PictoChat Room {0}	in PictoChat Room {0}
+in Chat Room {0}	in Chat Room {0}
 away	away
 on Home	on Home
 1 other nearby	1 other nearby
 {0} others nearby	{0} others nearby
-Someone is in PictoChat Room {0}	Someone is in PictoChat Room {0}
+Someone is in Chat Room {0}	Someone is in Chat Room {0}
 1 friend here	1 friend here
 {0} friends here	{0} friends here
 A short buzz for buttons and taps.	A short buzz for buttons and taps.
@@ -2321,3 +2321,13 @@ Play with {0}	Play with {0}
 {0} needs the game first	{0} needs the game first
 No DS games to play	No DS games to play
 {0} wants to play. Open Nearby in the Control Center.	{0} wants to play. Open Nearby in the Control Center.
+Get apps	Get apps
+Save checkpoint button	Save checkpoint button
+Load checkpoint button	Load checkpoint button
+Press a button for saving	Press a button for saving
+Press a button for loading	Press a button for loading
+Saves the same checkpoint as the game menu, without opening it.	Saves the same checkpoint as the game menu, without opening it.
+While playing, hold the button for half a second to load.	While playing, hold the button for half a second to load.
+Could not load	Could not load
+No checkpoint yet	No checkpoint yet
+This game keeps no checkpoints	This game keeps no checkpoints

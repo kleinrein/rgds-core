@@ -1341,11 +1341,11 @@ Let's get your handheld ready. It takes about a minute.	Підготуймо к�
 Pick your colour	Виберіть свій колір
 The menus take it on. You can change it whenever you like.	Меню набудуть цього кольору. Його можна змінити будь-коли.
 What's your name?	Як вас звати?
-PictoChat shows it to people nearby, and DS games use it as the owner's name.	PictoChat показує ім'я людям поблизу, а ігри DS використовують його як ім'я власника.
+Chat shows it to people nearby, and DS games use it as the owner's name.	Чат показує ім'я людям поблизу, а ігри DS використовують його як ім'я власника.
 Is this the right time?	Час указано правильно?
 You're connected	Підключено
 Connect to Wi-Fi	Підключитися до Wi-Fi
-For box art, updates and PictoChat. Everything else works without it.	Для обкладинок, оновлень і PictoChat. Усе інше працює і без цього.
+For box art, updates and Chat. Everything else works without it.	Для обкладинок, оновлень і Чату. Усе інше працює і без цього.
 You're all set!	Усе готово!
 Play at a comfortable volume, and give your eyes and hands a break.	Грайте на комфортній гучності й давайте відпочинок очам і рукам.
 In a game, the Anbernic button opens saves, cheats and settings.	У грі кнопка Anbernic відкриває збереження, чити та налаштування.
@@ -1379,7 +1379,7 @@ Colour	Колір
 Age limit	Вікове обмеження
 Games with no rating	Ігри без рейтингу
 Homebrew	Homebrew
-PictoChat	PictoChat
+Chat	Чат
 Cheats	Чіти
 Local wireless	Локальний бездротовий зв'язок
 Set a PIN	Встановити PIN-код
@@ -1860,7 +1860,7 @@ Drawing cleared	Малюнок очищено
 Nothing to clear	Нічого очищати
 Press Erase again to delete this sound	Натисни «Стерти» ще раз, щоб видалити звук
 Sound erased	Звук стерто
-Send in PictoChat	Надіслати в PictoChat
+Send in Chat	Надіслати в Чат
 Send to phone	Надіслати на телефон
 Connect to Wi-Fi to send pictures to a phone or computer.	Підключіться до Wi-Fi, щоб надсилати зображення на телефон або комп'ютер.
 Your picture is on the pad. Write or draw beside it, then send.	Зображення на аркуші. Напишіть або намалюйте поруч і надішліть.
@@ -2203,7 +2203,7 @@ More than one handheld	Більше однієї консолі
 Looking for another RG DS	Шукаємо іншу RG DS
 Not nearby	Не поруч
 Wave	Помахати
-Join in PictoChat	Увійти в PictoChat
+Join in Chat	Увійти в Чат
 Forget this friend	Забути цього друга
 Keep	Залишити
 Forget	Забути
@@ -2226,12 +2226,12 @@ You and {0} are friends now	Ви і {0} тепер друзі
 Friends waved while you played	Друзі махали, поки ви грали
 playing {0}	грає в {0}
 playing a game	грає в гру
-in PictoChat Room {0}	у кімнаті PictoChat {0}
+in Chat Room {0}	у кімнаті Чату {0}
 away	не тут
 on Home	у головному меню
 1 other nearby	Ще 1 поруч
 {0} others nearby	Ще поруч: {0}
-Someone is in PictoChat Room {0}	Хтось у кімнаті PictoChat {0}
+Someone is in Chat Room {0}	Хтось у кімнаті Чату {0}
 1 friend here	Тут 1 друг
 {0} friends here	Друзів тут: {0}
 A short buzz for buttons and taps.	Коротка вібрація під час натискань і дотиків.
@@ -2321,3 +2321,13 @@ Play with {0}	Грати з {0}
 {0} needs the game first	{0}: спершу потрібна гра
 No DS games to play	Немає ігор DS
 {0} wants to play. Open Nearby in the Control Center.	{0} хоче пограти. Відкрийте «Поруч» у пункті керування.
+Get apps	Завантаження застосунків
+Save checkpoint button	Кнопка збереження
+Load checkpoint button	Кнопка завантаження
+Press a button for saving	Натисніть кнопку для збереження
+Press a button for loading	Натисніть кнопку для завантаження
+Saves the same checkpoint as the game menu, without opening it.	Створює те саме збереження, що й меню гри, не відкриваючи його.
+While playing, hold the button for half a second to load.	Під час гри утримуйте кнопку пів секунди, щоб завантажити.
+Could not load	Не вдалося завантажити
+No checkpoint yet	Збережень ще немає
+This game keeps no checkpoints	У цій грі немає збережень стану

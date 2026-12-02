@@ -1341,11 +1341,11 @@ Let's get your handheld ready. It takes about a minute.	Hãy chuẩn bị máy c
 Pick your colour	Chọn màu của bạn
 The menus take it on. You can change it whenever you like.	Các menu sẽ dùng màu này. Bạn có thể đổi bất cứ lúc nào.
 What's your name?	Tên bạn là gì?
-PictoChat shows it to people nearby, and DS games use it as the owner's name.	PictoChat hiển thị tên cho người ở gần, và game DS dùng nó làm tên chủ máy.
+Chat shows it to people nearby, and DS games use it as the owner's name.	Trò chuyện hiển thị tên cho người ở gần, và game DS dùng nó làm tên chủ máy.
 Is this the right time?	Giờ đã đúng chưa?
 You're connected	Bạn đã kết nối
 Connect to Wi-Fi	Kết nối Wi-Fi
-For box art, updates and PictoChat. Everything else works without it.	Dùng cho ảnh bìa, cập nhật và PictoChat. Mọi thứ khác vẫn chạy mà không cần.
+For box art, updates and Chat. Everything else works without it.	Dùng cho ảnh bìa, cập nhật và Trò chuyện. Mọi thứ khác vẫn chạy mà không cần.
 You're all set!	Đã xong!
 Play at a comfortable volume, and give your eyes and hands a break.	Hãy chơi với âm lượng vừa phải và cho mắt, tay được nghỉ ngơi.
 In a game, the Anbernic button opens saves, cheats and settings.	Trong game, nút Anbernic mở bản lưu, mã gian lận và cài đặt.
@@ -1379,7 +1379,7 @@ Colour	Màu
 Age limit	Giới hạn tuổi
 Games with no rating	Trò chơi chưa phân loại
 Homebrew	Homebrew
-PictoChat	PictoChat
+Chat	Trò chuyện
 Cheats	Mã gian lận
 Local wireless	Không dây cục bộ
 Set a PIN	Đặt mã PIN
@@ -1860,7 +1860,7 @@ Drawing cleared	Đã xóa hình vẽ
 Nothing to clear	Không có gì để xóa
 Press Erase again to delete this sound	Nhấn Xóa lần nữa để xóa âm thanh này
 Sound erased	Đã xóa âm thanh
-Send in PictoChat	Gửi qua PictoChat
+Send in Chat	Gửi qua Trò chuyện
 Send to phone	Gửi đến điện thoại
 Connect to Wi-Fi to send pictures to a phone or computer.	Kết nối Wi-Fi để gửi ảnh đến điện thoại hoặc máy tính.
 Your picture is on the pad. Write or draw beside it, then send.	Ảnh của bạn đã ở trên bảng. Viết hoặc vẽ bên cạnh rồi gửi.
@@ -2203,7 +2203,7 @@ More than one handheld	Nhiều hơn một máy
 Looking for another RG DS	Đang tìm RG DS khác
 Not nearby	Không ở gần
 Wave	Vẫy tay
-Join in PictoChat	Tham gia PictoChat
+Join in Chat	Tham gia Trò chuyện
 Forget this friend	Quên người bạn này
 Keep	Giữ lại
 Forget	Quên
@@ -2226,12 +2226,12 @@ You and {0} are friends now	Bạn và {0} giờ là bạn bè
 Friends waved while you played	Bạn bè đã vẫy tay khi bạn đang chơi
 playing {0}	đang chơi {0}
 playing a game	đang chơi game
-in PictoChat Room {0}	trong phòng PictoChat {0}
+in Chat Room {0}	trong phòng Trò chuyện {0}
 away	vắng mặt
 on Home	ở Màn hình chính
 1 other nearby	1 người khác ở gần
 {0} others nearby	{0} người khác ở gần
-Someone is in PictoChat Room {0}	Có người trong phòng PictoChat {0}
+Someone is in Chat Room {0}	Có người trong phòng Trò chuyện {0}
 1 friend here	1 bạn ở đây
 {0} friends here	{0} bạn ở đây
 A short buzz for buttons and taps.	Rung ngắn khi bấm nút và chạm.
@@ -2321,3 +2321,13 @@ Play with {0}	Chơi với {0}
 {0} needs the game first	{0} cần có trò chơi trước
 No DS games to play	Không có trò chơi DS nào
 {0} wants to play. Open Nearby in the Control Center.	{0} muốn chơi. Mở Gần đây trong trung tâm điều khiển.
+Get apps	Tải ứng dụng
+Save checkpoint button	Nút lưu trạng thái
+Load checkpoint button	Nút tải trạng thái
+Press a button for saving	Nhấn nút dùng để lưu
+Press a button for loading	Nhấn nút dùng để tải
+Saves the same checkpoint as the game menu, without opening it.	Lưu cùng trạng thái như menu trò chơi mà không cần mở menu.
+While playing, hold the button for half a second to load.	Khi đang chơi, giữ nút nửa giây để tải.
+Could not load	Không thể tải
+No checkpoint yet	Chưa có trạng thái
+This game keeps no checkpoints	Trò chơi này không lưu trạng thái

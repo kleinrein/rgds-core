@@ -448,7 +448,9 @@ class PortMenu(GameMenu):
             self.power_off_held()
             return
         key = self.inputs.poll()
-        if isinstance(key, str) and key.startswith('fast-forward-'): key = False
+        # PortMaster games have neither fast-forward nor checkpoints.
+        if isinstance(key, str) and (key.startswith('fast-forward-') or key in ('save-state', 'load-state')):
+            key = False
         # As for every game: the Anbernic button (or the info screen's Game switcher, .menu) opens the
         # switcher, the home shortcut (or the info screen's held Return home, .home) goes home, Home opens
         # the game menu and Home again resumes. PortMaster has only its two-choice sheet.

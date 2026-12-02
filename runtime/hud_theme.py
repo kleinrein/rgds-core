@@ -76,7 +76,14 @@ HUD_WORDS = {
     # The bridge's card while a game saves on its way home
     "Saving your progress\u2026": "RGDS_HUD_SAVING",
     "Returning home\u2026": "RGDS_HUD_RETURNING",
-    "Please keep your handheld on": "RGDS_HUD_KEEP_ON"
+    "Please keep your handheld on": "RGDS_HUD_KEEP_ON",
+    # The bridge's notes for the checkpoint buttons
+    "Checkpoint saved": "RGDS_HUD_CHECKPOINT_SAVED",
+    "Checkpoint loaded": "RGDS_HUD_CHECKPOINT_LOADED",
+    "Could not save": "RGDS_HUD_SAVE_FAILED",
+    "Could not load": "RGDS_HUD_LOAD_FAILED",
+    "No checkpoint yet": "RGDS_HUD_NO_CHECKPOINT",
+    "This game keeps no checkpoints": "RGDS_HUD_OWN_SAVES"
 }
 CJK_FAMILIES = {"ja": "ja", "zh": "zh", "ko": "ko"}
 

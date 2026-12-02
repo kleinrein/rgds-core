@@ -99,6 +99,57 @@ class ControlProfileTests(unittest.TestCase):
         self.assertIsNone(speed.feed('l2', False))
         self.assertEqual(speed.feed('l2', True), 'fast-forward-toggle')
 
+    def test_checkpoint_buttons_start_unassigned_and_swap_like_fast_forward(self):
+        profile = controls.load_profile(self.data)
+        self.assertEqual((profile['save_state_button'], profile['load_state_button']), ('none', 'none'))
+        self.assertEqual(profile['fast_forward_button'], 'r2')
+        controls.set_action(self.data, 'save_state_button', 'r2')
+        controls.set_action(self.data, 'load_state_button', 'l2')
+        profile = controls.load_profile(self.data)
+        self.assertEqual(
+            [profile[key] for key in controls.ACTION_BUTTONS], ['none', 'r2', 'l2']
+        )  # R2 moved from fast-forward to saving
+        controls.set_binding(self.data, 'a', 'l2')
+        profile = controls.load_profile(self.data)
+        self.assertEqual((profile['bind_a'], profile['load_state_button']), ('l2', 'a'))
+        with self.assertRaises(ValueError):
+            controls.save_profile(self.data, {'save_state_button': 'a', 'load_state_button': 'a'})
+
+    def test_save_acts_on_the_press_and_load_only_after_a_hold(self):
+        states = controls.StateButtons()
+        states.configure(dict(save_state_button='l2', load_state_button='r2'))
+        self.assertEqual(states.feed('l2', True, 10), 'save-state')
+        self.assertIsNone(states.feed('l2', True, 10.1))
+        states.feed('l2', False, 10.2)
+        self.assertIsNone(states.feed('r2', True, 20))
+        self.assertIsNone(states.poll(20.4))
+        states.feed('r2', False, 20.45)  # let go too soon
+        self.assertIsNone(states.poll(21))
+        states.feed('r2', True, 30)
+        self.assertEqual(states.poll(30.5), 'load-state')
+        self.assertIsNone(states.poll(31))  # once per hold
+        states.feed('r2', False, 31)
+        states.feed('r2', True, 40)
+        states.cancel()  # a menu came up in between
+        self.assertIsNone(states.poll(41))
+        self.assertIsNone(states.feed('a', True, 50))
+
+    def test_game_trigger_checkpoint_buttons_need_menu(self):
+        from game_menu import MenuInput
+        inputs = MenuInput.__new__(MenuInput)
+        inputs.profile = dict(save_state_button='l2', load_state_button='a')
+        inputs.shortcut, inputs.states, inputs.chorded = controls.Shortcut(), controls.StateButtons(), False
+        inputs.states.configure(inputs.profile)
+        inputs.system = 'psx'
+        self.assertFalse(inputs.state_gate('l2', True))  # the PlayStation's own L2
+        self.assertTrue(inputs.state_gate('a', True))
+        inputs.shortcut.feed('menu', True, 0)
+        self.assertTrue(inputs.state_gate('l2', True))
+        self.assertTrue(inputs.chorded)
+        inputs.system = 'gba'
+        inputs.shortcut.feed('menu', False, .1)
+        self.assertTrue(inputs.state_gate('l2', True))
+
     def test_game_trigger_fast_forward_needs_menu(self):
         from game_menu import MenuInput
         profile = controls.preset()

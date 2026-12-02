@@ -60,7 +60,7 @@ void App::store_badge(SDL_Renderer* r, int right, int top, int size) {
 // Home's upper screen on the Store tile.
 void App::store_home_top(SDL_Renderer* r, int y) {
     category_icon(r, home_selected, 272, y + 132, 96);
-    centered(r, "Store", y + 261, 2, "ink");
+    centered(r, "Apps", y + 261, 2, "ink");
     const std::string line = store_update_count == 1 ? locale.text("1 update waiting")
                              : store_update_count > 1
                                  ? locale.text(std::to_string(store_update_count) + " updates waiting")
@@ -817,7 +817,7 @@ void App::store_footer(SDL_Renderer* r, int y) {
 void App::store_bottom(SDL_Renderer* r, int y) {
     sync_list();
     const int rows = store_rows();
-    settings_header(r, y, "Store");
+    settings_header(r, y, "Apps");
     SDL_Rect clip{20, y + list_top, 575, list_height};
     s.RenderSetClipRect(r, &clip);
     for (int i = 0; i < rows; i++) {

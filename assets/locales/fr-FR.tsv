@@ -1341,11 +1341,11 @@ Let's get your handheld ready. It takes about a minute.	Préparons votre console
 Pick your colour	Choisissez votre couleur
 The menus take it on. You can change it whenever you like.	Les menus l'adoptent. Vous pouvez la changer quand vous voulez.
 What's your name?	Comment vous appelez-vous ?
-PictoChat shows it to people nearby, and DS games use it as the owner's name.	PictoChat l'affiche aux personnes à proximité et les jeux DS l'utilisent comme nom du propriétaire.
+Chat shows it to people nearby, and DS games use it as the owner's name.	Chat l'affiche aux personnes à proximité et les jeux DS l'utilisent comme nom du propriétaire.
 Is this the right time?	L'heure est-elle correcte ?
 You're connected	Vous êtes connecté
 Connect to Wi-Fi	Se connecter au Wi-Fi
-For box art, updates and PictoChat. Everything else works without it.	Pour les jaquettes, les mises à jour et PictoChat. Tout le reste fonctionne sans.
+For box art, updates and Chat. Everything else works without it.	Pour les jaquettes, les mises à jour et Chat. Tout le reste fonctionne sans.
 You're all set!	Tout est prêt !
 Play at a comfortable volume, and give your eyes and hands a break.	Jouez à un volume confortable et accordez une pause à vos yeux et à vos mains.
 In a game, the Anbernic button opens saves, cheats and settings.	En jeu, le bouton Anbernic ouvre les sauvegardes, les codes de triche et les réglages.
@@ -1379,7 +1379,7 @@ Colour	Couleur
 Age limit	Limite d'âge
 Games with no rating	Jeux sans classement
 Homebrew	Homebrew
-PictoChat	PictoChat
+Chat	Chat
 Cheats	Codes de triche
 Local wireless	Sans fil local
 Set a PIN	Définir un code PIN
@@ -1860,7 +1860,7 @@ Drawing cleared	Dessin effacé
 Nothing to clear	Rien à effacer
 Press Erase again to delete this sound	Appuie encore sur Effacer pour supprimer le son
 Sound erased	Son supprimé
-Send in PictoChat	Envoyer dans PictoChat
+Send in Chat	Envoyer dans Chat
 Send to phone	Envoyer au téléphone
 Connect to Wi-Fi to send pictures to a phone or computer.	Connectez-vous au Wi-Fi pour envoyer des images à un téléphone ou un ordinateur.
 Your picture is on the pad. Write or draw beside it, then send.	Votre image est sur le bloc. Écrivez ou dessinez à côté, puis envoyez.
@@ -2203,7 +2203,7 @@ More than one handheld	Plus d'une console
 Looking for another RG DS	Recherche d'une autre RG DS
 Not nearby	Pas à proximité
 Wave	Saluer
-Join in PictoChat	Rejoindre dans PictoChat
+Join in Chat	Rejoindre dans Chat
 Forget this friend	Oublier cet ami
 Keep	Garder
 Forget	Oublier
@@ -2226,12 +2226,12 @@ You and {0} are friends now	{0} et vous êtes amis
 Friends waved while you played	Des amis vous ont salué pendant que vous jouiez
 playing {0}	joue à {0}
 playing a game	joue à un jeu
-in PictoChat Room {0}	dans le salon PictoChat {0}
+in Chat Room {0}	dans le salon Chat {0}
 away	absent
 on Home	sur l'accueil
 1 other nearby	1 autre à proximité
 {0} others nearby	{0} autres à proximité
-Someone is in PictoChat Room {0}	Quelqu'un est dans le salon PictoChat {0}
+Someone is in Chat Room {0}	Quelqu'un est dans le salon Chat {0}
 1 friend here	1 ami ici
 {0} friends here	{0} amis ici
 A short buzz for buttons and taps.	Une brève vibration pour les boutons et les touchers.
@@ -2321,3 +2321,13 @@ Play with {0}	Jouer avec {0}
 {0} needs the game first	{0} doit d’abord avoir le jeu
 No DS games to play	Aucun jeu DS à lancer
 {0} wants to play. Open Nearby in the Control Center.	{0} veut jouer. Ouvrez À proximité dans le centre de contrôle.
+Get apps	Obtenir des apps
+Save checkpoint button	Bouton de sauvegarde
+Load checkpoint button	Bouton de chargement
+Press a button for saving	Appuyez sur un bouton pour sauvegarder
+Press a button for loading	Appuyez sur un bouton pour charger
+Saves the same checkpoint as the game menu, without opening it.	Crée la même sauvegarde que le menu de jeu, sans l’ouvrir.
+While playing, hold the button for half a second to load.	En jeu, maintenez le bouton une demi-seconde pour charger.
+Could not load	Échec du chargement
+No checkpoint yet	Pas encore de sauvegarde
+This game keeps no checkpoints	Ce jeu n’a pas de sauvegardes d’état

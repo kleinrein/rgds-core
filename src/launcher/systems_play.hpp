@@ -105,6 +105,13 @@ void App::refresh_other_systems() {
             }
             if (std::string(info.id) == "apps" && sound_toy_available()) {
                 toy_entry = Game{"Sound toy", o.app / "builtin" / "sound-toy", false, info.id};
+                // Built in, so no app.ini cover: seed its library cover from the shipped icon, once.
+                std::error_code ec;
+                const fs::path cover = folder_for_game(*toy_entry) / "box.bmp";
+                if (!fs::exists(cover, ec)) {
+                    fs::create_directories(cover.parent_path(), ec);
+                    fs::copy_file(asset_path("icons/sound-toy.bmp"), cover, ec);
+                }
             }
             if (std::string(info.id) == "homebrew") {
                 // last in the carousel, where any of its shelves has a folder to fill

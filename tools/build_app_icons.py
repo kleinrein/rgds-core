@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draw Home's app icons that have no generated artwork: assets/icons/{media,album,files}.bmp (128 x 128, alpha).
+"""Draw Home's app icons that have no generated artwork: assets/icons/{media,album,files,sound-toy}.bmp (128 x 128, alpha).
 
 Same family as the PictoChat and Music icons (whose primitives and painting they borrow): silver bodies with a
 graphite edge, medium-blue glass accents, restrained gloss, no text and no enclosing tile. Their simple-pixel
@@ -109,11 +109,33 @@ def media():
     return finish(canvas)
 
 
+def sound_toy():
+    """A silver microphone with a blue glass grille and a sound wave either side: record a word, bend it."""
+    px, py = grid()
+    canvas = np.zeros(px.shape + (4,))
+    head = rrect(px, py, 40, 12, 88, 76, 24)
+    stand = np.minimum(rrect(px, py, 58, 90, 70, 108, 3), rrect(px, py, 40, 106, 88, 118, 6))
+    arc = np.maximum(np.abs(np.hypot(px - 64, py - 60) - 34) - 4, 60 - py)
+    shade(canvas, np.minimum(np.minimum(head, stand), arc))
+    paint(canvas, cover(arc), '#55616d', '#2f3a45', py, 60, 94)
+    paint(canvas, cover(arc + 1.5), '#e9eef3', '#b3bec9', py, 60, 94)
+    paint(canvas, cover(stand), '#55616d', '#2f3a45', py, 90, 118)
+    paint(canvas, cover(stand + 2.5), '#e9eef3', '#b3bec9', py, 90, 118)
+    paint(canvas, cover(head), '#123f78', '#0d2f5c', py, 12, 76)
+    paint(canvas, cover(head + 3), '#55adf5', '#1f6fc9', py, 12, 76)
+    bars = np.full(px.shape, np.inf)
+    for y in range(26, 66, 11):
+        bars = np.minimum(bars, np.maximum(rrect(px, py, 40, y, 88, y + 3.5, 1.7), head + 5))
+    paint(canvas, cover(bars), '#0d2f5c', '#123f78', py, 26, 66)
+    gloss(canvas, cover(rrect(px, py, 46, 15, 70, 52, 12)) * np.clip((52 - py) / 30, 0, 1), .3)
+    return finish(canvas)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--png-dir', type=Path, help='also write enlarged previews on the light theme background')
     args = parser.parse_args()
-    for name, render in (('media', media), ('album', album), ('files', files)):
+    for name, render in (('media', media), ('album', album), ('files', files), ('sound-toy', sound_toy)):
         image = render()
         write_bmp(ICONS / f'{name}.bmp', image)
         print((ICONS / f'{name}.bmp').relative_to(ROOT))

@@ -549,6 +549,10 @@ void App::settings_top(SDL_Renderer* r, int y) {
                                         : "This system's own choice. Default follows When a game starts.";
     } else if (settings.page == Page::Controls && settings.focus == 0 && model.games.empty()) {
         message = "Per-game controls appear once a game is in your library.";
+    } else if (settings.page == Page::Controls && !control_capture && controls_action_of(settings.focus) == 1) {
+        message = "Saves the same checkpoint as the game menu, without opening it.";
+    } else if (settings.page == Page::Controls && !control_capture && controls_action_of(settings.focus) == 2) {
+        message = "While playing, hold the button for half a second to load."; 
     } else if (settings.page == Page::LibraryOptions) {
         if (backup_requested && worker_action == "device.library") {
             if (worker > 0) {
@@ -625,8 +629,11 @@ void App::settings_top(SDL_Renderer* r, int y) {
         network_status_card(r, y);
     }
     if (settings.page == Page::Controls && control_capture) {
-        const std::string prompt = "Press a button for " + (capture_logical == 12 ? std::string("fast-forward")
-                                                                                  : control_title(capture_logical));
+        const std::string prompt =
+            capture_logical == 13   ? std::string("Press a button for saving")
+            : capture_logical == 14 ? std::string("Press a button for loading")
+                                    : "Press a button for " + (capture_logical == 12 ? std::string("fast-forward")
+                                                                                     : control_title(capture_logical));
         label(r, prompt, 320 - label_width(prompt, 20) / 2, y + 328, 20, "ink", 584);
         key_hints(r, 320, y + 371, {{"Anbernic", "Cancel"}}, 0);
     }

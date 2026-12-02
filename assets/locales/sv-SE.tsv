@@ -1341,11 +1341,11 @@ Let's get your handheld ready. It takes about a minute.	Nu gör vi din handhåll
 Pick your colour	Välj din färg
 The menus take it on. You can change it whenever you like.	Menyerna får den färgen. Du kan ändra den när du vill.
 What's your name?	Vad heter du?
-PictoChat shows it to people nearby, and DS games use it as the owner's name.	PictoChat visar det för folk i närheten, och DS-spel använder det som ägarens namn.
+Chat shows it to people nearby, and DS games use it as the owner's name.	Chatt visar det för folk i närheten, och DS-spel använder det som ägarens namn.
 Is this the right time?	Stämmer klockan?
 You're connected	Du är ansluten
 Connect to Wi-Fi	Anslut till Wi-Fi
-For box art, updates and PictoChat. Everything else works without it.	För omslagsbilder, uppdateringar och PictoChat. Allt annat fungerar utan.
+For box art, updates and Chat. Everything else works without it.	För omslagsbilder, uppdateringar och Chatt. Allt annat fungerar utan.
 You're all set!	Allt är klart!
 Play at a comfortable volume, and give your eyes and hands a break.	Spela på behaglig volym och ge ögon och händer en paus.
 In a game, the Anbernic button opens saves, cheats and settings.	I ett spel öppnar Anbernic-knappen sparningar, fusk och inställningar.
@@ -1379,7 +1379,7 @@ Colour	Färg
 Age limit	Åldersgräns
 Games with no rating	Spel utan åldersmärkning
 Homebrew	Homebrew
-PictoChat	PictoChat
+Chat	Chatt
 Cheats	Fuskkoder
 Local wireless	Lokal trådlös
 Set a PIN	Välj en pinkod
@@ -1860,7 +1860,7 @@ Drawing cleared	Teckningen rensad
 Nothing to clear	Inget att rensa
 Press Erase again to delete this sound	Tryck på Radera igen för att ta bort ljudet
 Sound erased	Ljudet raderat
-Send in PictoChat	Skicka i PictoChat
+Send in Chat	Skicka i Chatt
 Send to phone	Skicka till telefon
 Connect to Wi-Fi to send pictures to a phone or computer.	Anslut till Wi-Fi för att skicka bilder till en telefon eller dator.
 Your picture is on the pad. Write or draw beside it, then send.	Din bild är på blocket. Skriv eller rita bredvid och skicka.
@@ -2203,7 +2203,7 @@ More than one handheld	Fler än en konsol
 Looking for another RG DS	Letar efter en annan RG DS
 Not nearby	Inte i närheten
 Wave	Vinka
-Join in PictoChat	Gå med i PictoChat
+Join in Chat	Gå med i Chatt
 Forget this friend	Glöm den här vännen
 Keep	Behåll
 Forget	Glöm
@@ -2226,12 +2226,12 @@ You and {0} are friends now	Du och {0} är vänner nu
 Friends waved while you played	Vänner vinkade medan du spelade
 playing {0}	spelar {0}
 playing a game	spelar ett spel
-in PictoChat Room {0}	i PictoChat rum {0}
+in Chat Room {0}	i Chatt-rum {0}
 away	borta
 on Home	på Hem
 1 other nearby	1 annan i närheten
 {0} others nearby	{0} andra i närheten
-Someone is in PictoChat Room {0}	Någon är i PictoChat rum {0}
+Someone is in Chat Room {0}	Någon är i Chatt-rum {0}
 1 friend here	1 vän här
 {0} friends here	{0} vänner här
 A short buzz for buttons and taps.	En kort vibration för knappar och tryck.
@@ -2321,3 +2321,13 @@ Play with {0}	Spela med {0}
 {0} needs the game first	{0} behöver spelet först
 No DS games to play	Inga DS-spel att spela
 {0} wants to play. Open Nearby in the Control Center.	{0} vill spela. Öppna I närheten i kontrollcenter.
+Get apps	Hämta appar
+Save checkpoint button	Knapp för att spara spelläge
+Load checkpoint button	Knapp för att läsa in spelläge
+Press a button for saving	Tryck på en knapp för att spara
+Press a button for loading	Tryck på en knapp för att läsa in
+Saves the same checkpoint as the game menu, without opening it.	Sparar samma spelläge som spelmenyn, utan att öppna den.
+While playing, hold the button for half a second to load.	Håll knappen en halv sekund under spelet för att läsa in.
+Could not load	Kunde inte läsa in
+No checkpoint yet	Inget spelläge ännu
+This game keeps no checkpoints	Det här spelet sparar inga spellägen

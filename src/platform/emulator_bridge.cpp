@@ -638,14 +638,16 @@ void shutter_buzz() {
 }
 
 // RGDS_GAME_TRIGGERS: the triggers the game's system uses as its own buttons (the Dreamcast's L2 and R2). A
-// fast-forward button among them stays the game's; the menu helper fast-forwards on Menu + that button.
+// fast-forward or checkpoint button among them stays the game's; the menu helper acts on Menu + that button.
 void load_controls() {
     control_mapping.load(controls_global, controls_local);
     auto triggers = "," + env("RGDS_GAME_TRIGGERS") + ",";
-    int source = control_mapping.fast_forward_source;
-    if ((source == 12 && triggers.find(",l2,") != std::string::npos) ||
-        (source == 13 && triggers.find(",r2,") != std::string::npos)) {
-        control_mapping.fast_forward_source = rgds::control_none;
+    for (int which = 0; which < control_mapping.action_count; which++) {
+        int& source = control_mapping.action_button(which);
+        if ((source == 12 && triggers.find(",l2,") != std::string::npos) ||
+            (source == 13 && triggers.find(",r2,") != std::string::npos)) {
+            source = rgds::control_none;
+        }
     }
 }
 
@@ -961,7 +963,7 @@ bool remap_event(SDL_Event& event) {
         (event.caxis.axis == SDL_CONTROLLER_AXIS_TRIGGERLEFT || event.caxis.axis == SDL_CONTROLLER_AXIS_TRIGGERRIGHT)) {
         int source = event.caxis.axis == SDL_CONTROLLER_AXIS_TRIGGERLEFT ? 12 : 13,
             logical = control_mapping.logical_for(source);
-        if (source == control_mapping.fast_forward_source) {
+        if (control_mapping.action_source(source)) {
             return false;
         }
         if (logical < 0) {
@@ -987,7 +989,7 @@ bool remap_event(SDL_Event& event) {
     if (joystick_button || controller_button_event) {
         int source =
             joystick_button ? rgds::joystick_source(event.jbutton.button) : controller_source(event.cbutton.button);
-        if (source == control_mapping.fast_forward_source) {
+        if (control_mapping.action_source(source)) {
             return false;
         }
         if (source == rgds::control_menu) {
@@ -1198,7 +1200,35 @@ std::map<std::string, Stamp> stamps() {
     return result;
 }
 
+// A checkpoint button's save or load runs without the menu, so the lower panel says how it went.
+std::string quick_token;
+
+void quick_note(const std::string& state) {
+    namespace hud = rgds::hud;
+    std::error_code error;
+    std::string words;
+    if (state == "saved") {
+        words = hud::word("RGDS_HUD_CHECKPOINT_SAVED", "Checkpoint saved");
+    } else if (state == "load-dispatched") {
+        words = hud::word("RGDS_HUD_CHECKPOINT_LOADED", "Checkpoint loaded");
+    } else if (state == "save-failed" || state == "save-timeout" || state == "save-net") {
+        words = hud::word("RGDS_HUD_SAVE_FAILED", "Could not save");
+    } else if (state == "load-failed") {
+        words = fs::is_regular_file(autostate, error) ? hud::word("RGDS_HUD_LOAD_FAILED", "Could not load")
+                                                      : hud::word("RGDS_HUD_NO_CHECKPOINT", "No checkpoint yet");
+    } else if (state == "quick-unavailable") {
+        words = hud::word("RGDS_HUD_OWN_SAVES", "This game keeps no checkpoints");
+    } else {
+        return; // "saving", "load-requested": still under way
+    }
+    quick_token.clear();
+    overlay_renderer.note(env("RGDS_GAME_TITLE"), words);
+}
+
 void answer(const char* state) {
+    if (!quick_token.empty() && token == quick_token) {
+        quick_note(state);
+    }
     if (!control.empty()) {
         std::string path = control + ".result", pending = path + ".tmp";
         std::ofstream file(pending);
@@ -1688,6 +1718,15 @@ void tick(bool graphics_safe = false) {
                     start_save(false);
                 } else if (command == "load") {
                     start_load();
+                } else if (command == "quick-save") {
+                    quick_token = id;
+                    start_save(false);
+                } else if (command == "quick-load") {
+                    quick_token = id;
+                    start_load();
+                } else if (command == "quick-none") {
+                    quick_token = id;
+                    answer("quick-unavailable");
                 } else if (command == "save-quit") {
                     start_save(true);
                 } else if (command == "quit") {

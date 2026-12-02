@@ -1328,7 +1328,8 @@ public:
             return;
         }
         auto key = inputs->poll();
-        if (key && starts_with(*key, "fast-forward-")) {
+        // PortMaster games have neither fast-forward nor checkpoints.
+        if (key && (starts_with(*key, "fast-forward-") || *key == "save-state" || *key == "load-state")) {
             key.reset();
         }
         // The Anbernic button (or the info screen's .menu) opens the switcher, the home shortcut (or .home) goes home,

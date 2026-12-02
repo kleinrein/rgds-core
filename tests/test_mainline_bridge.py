@@ -178,5 +178,9 @@ int main(int argc,char** argv){
  setenv("RGDS_GAME_TRIGGERS","l2,r2",1);load_controls();assert(control_mapping.fast_forward_source==rgds::control_none);
  setenv("RGDS_GAME_TRIGGERS","l2",1);load_controls();assert(control_mapping.fast_forward_source==13);
  unsetenv("RGDS_GAME_TRIGGERS");
+ // The checkpoint buttons are kept from the game like fast-forward, except on a system's own triggers.
+ load_controls();assert(control_mapping.save_state_source==rgds::control_none && control_mapping.load_state_source==rgds::control_none);
+ control_mapping.fast_forward_source=rgds::control_none;control_mapping.save_state_source=12;control_mapping.sources[0]=rgds::control_none;
+ physical.fill(0);physical[6]=1;while(SDL_PollEvent(&e)){}assert(SDL_JoystickGetButton(pad,10)==0);button(6);assert(SDL_PollEvent(&e)==0);
 }
 '''

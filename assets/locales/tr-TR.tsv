@@ -1341,11 +1341,11 @@ Let's get your handheld ready. It takes about a minute.	Cihazını hazırlayalı
 Pick your colour	Rengini seç
 The menus take it on. You can change it whenever you like.	Menüler bu rengi alır. İstediğin zaman değiştirebilirsin.
 What's your name?	Adın ne?
-PictoChat shows it to people nearby, and DS games use it as the owner's name.	PictoChat bunu yakındaki kişilere gösterir, DS oyunları da sahip adı olarak kullanır.
+Chat shows it to people nearby, and DS games use it as the owner's name.	Sohbet bunu yakındaki kişilere gösterir, DS oyunları da sahip adı olarak kullanır.
 Is this the right time?	Saat doğru mu?
 You're connected	Bağlandın
 Connect to Wi-Fi	Wi-Fi'ye bağlan
-For box art, updates and PictoChat. Everything else works without it.	Kapak görselleri, güncellemeler ve PictoChat için. Geri kalan her şey onsuz çalışır.
+For box art, updates and Chat. Everything else works without it.	Kapak görselleri, güncellemeler ve Sohbet için. Geri kalan her şey onsuz çalışır.
 You're all set!	Her şey hazır!
 Play at a comfortable volume, and give your eyes and hands a break.	Rahat bir ses düzeyinde oyna, gözlerini ve ellerini dinlendir.
 In a game, the Anbernic button opens saves, cheats and settings.	Oyundayken Anbernic düğmesi kayıtları, hileleri ve ayarları açar.
@@ -1379,7 +1379,7 @@ Colour	Renk
 Age limit	Yaş sınırı
 Games with no rating	Derecelendirmesiz oyunlar
 Homebrew	Homebrew
-PictoChat	PictoChat
+Chat	Sohbet
 Cheats	Hileler
 Local wireless	Yerel kablosuz
 Set a PIN	PIN belirle
@@ -1860,7 +1860,7 @@ Drawing cleared	Çizim temizlendi
 Nothing to clear	Temizlenecek bir şey yok
 Press Erase again to delete this sound	Sesi silmek için Sil'e yeniden bas
 Sound erased	Ses silindi
-Send in PictoChat	PictoChat'te gönder
+Send in Chat	Sohbet'te gönder
 Send to phone	Telefona gönder
 Connect to Wi-Fi to send pictures to a phone or computer.	Telefona veya bilgisayara resim göndermek için Wi-Fi'ye bağlanın.
 Your picture is on the pad. Write or draw beside it, then send.	Resmin defterde. Yanına yaz ya da çiz, sonra gönder.
@@ -2203,7 +2203,7 @@ More than one handheld	Birden fazla cihaz
 Looking for another RG DS	Başka bir RG DS aranıyor
 Not nearby	Yakında değil
 Wave	El salla
-Join in PictoChat	PictoChat'e katıl
+Join in Chat	Sohbet'e katıl
 Forget this friend	Bu arkadaşı unut
 Keep	Kalsın
 Forget	Unut
@@ -2226,12 +2226,12 @@ You and {0} are friends now	Sen ve {0} artık arkadaşsınız
 Friends waved while you played	Sen oynarken arkadaşların el salladı
 playing {0}	{0} oynuyor
 playing a game	bir oyun oynuyor
-in PictoChat Room {0}	PictoChat {0} odasında
+in Chat Room {0}	Sohbet {0} odasında
 away	uzakta
 on Home	Ana menüde
 1 other nearby	Yakında 1 kişi daha
 {0} others nearby	Yakında {0} kişi daha
-Someone is in PictoChat Room {0}	PictoChat {0} odasında biri var
+Someone is in Chat Room {0}	Sohbet {0} odasında biri var
 1 friend here	Burada 1 arkadaş
 {0} friends here	Burada {0} arkadaş
 A short buzz for buttons and taps.	Düğmeler ve dokunuşlar için kısa bir titreşim.
@@ -2321,3 +2321,13 @@ Play with {0}	{0} ile oyna
 {0} needs the game first	{0} önce oyuna sahip olmalı
 No DS games to play	Oynanacak DS oyunu yok
 {0} wants to play. Open Nearby in the Control Center.	{0} oynamak istiyor. Kontrol merkezinde Yakında'yı aç.
+Get apps	Uygulama indir
+Save checkpoint button	Kayıt noktası alma düğmesi
+Load checkpoint button	Kayıt noktası yükleme düğmesi
+Press a button for saving	Kaydetmek için bir düğmeye basın
+Press a button for loading	Yüklemek için bir düğmeye basın
+Saves the same checkpoint as the game menu, without opening it.	Oyun menüsünü açmadan aynı kayıt noktasını kaydeder.
+While playing, hold the button for half a second to load.	Oyun sırasında yüklemek için düğmeyi yarım saniye basılı tutun.
+Could not load	Yüklenemedi
+No checkpoint yet	Henüz kayıt noktası yok
+This game keeps no checkpoints	Bu oyunda kayıt noktası yok

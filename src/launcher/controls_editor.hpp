@@ -49,8 +49,10 @@ bool App::save_controls_editor() {
         std::ofstream file(pending);
         file << "schema=1\npreset=" << edited_controls.preset << "\nshortcut=" << edited_controls.shortcut
              << "\nshortcut_action=" << edited_controls.shortcut_action << '\n';
-        file << "fast_forward_button=" << physical_names[edited_controls.fast_forward_source]
-             << "\nfast_forward_mode=" << edited_controls.fast_forward_mode << '\n';
+        for (int which = 0; which < ControlMapping::action_count; which++) {
+            file << ControlMapping::action_keys[which] << '=' << physical_names[edited_controls.action_button(which)] << '\n';
+        }
+        file << "fast_forward_mode=" << edited_controls.fast_forward_mode << '\n';
         if (controls_per_game) {
             file << "inherit=" << controls_inherit << '\n';
         }
@@ -85,22 +87,19 @@ void App::capture_control(int source) {
     }
     auto previous = edited_controls;
     bool previous_inherit = controls_inherit;
-    int old = capture_logical == 12 ? edited_controls.fast_forward_source : edited_controls.sources[capture_logical];
+    // Targets 0-11 are the game's buttons, 12 on are the handheld's (fast-forward, save and load checkpoint).
+    auto target = [&](int index) -> int& {
+        return index >= 12 ? edited_controls.action_button(index - 12) : edited_controls.sources[index];
+    };
+    const int old = target(capture_logical);
     if (source != control_none) {
-        for (int logical = 0; logical < 12; logical++) {
-            if (logical != capture_logical && edited_controls.sources[logical] == source) {
-                edited_controls.sources[logical] = old;
+        for (int other = 0; other < 12 + ControlMapping::action_count; other++) {
+            if (other != capture_logical && target(other) == source) {
+                target(other) = old;
             }
         }
     }
-    if (capture_logical == 12) {
-        edited_controls.fast_forward_source = source;
-    } else {
-        if (source != control_none && edited_controls.fast_forward_source == source) {
-            edited_controls.fast_forward_source = old;
-        }
-        edited_controls.sources[capture_logical] = source;
-    }
+    target(capture_logical) = source;
     edited_controls.preset = "custom";
     controls_inherit = false;
     if (!save_controls_editor()) {
@@ -134,8 +133,14 @@ std::string App::controls_row_name(int row) {
     if (row == 18) {
         return "Fast-forward style";
     }
-    if (row >= 19) {
-        return stick_row_names[std::clamp(row - 19, 0, 7)];
+    if (row == 19) {
+        return "Save checkpoint button";
+    }
+    if (row == 20) {
+        return "Load checkpoint button";
+    }
+    if (row >= controls_stick_row) {
+        return stick_row_names[std::clamp(row - controls_stick_row, 0, 7)];
     }
     return "Button " + control_title(row - 4);
 }
@@ -162,15 +167,15 @@ std::string App::controls_row_value(int row) {
     if (row == 16) {
         return controls_per_game ? "Default" : "Reset";
     }
-    if (row == 17) {
-        return control_capture && capture_logical == 12 ? "Press a button…"
-                                                        : control_title(edited_controls.fast_forward_source);
+    if (const int which = controls_action_of(row); which >= 0) {
+        return control_capture && capture_logical == 12 + which ? "Press a button…"
+                                                                : control_title(edited_controls.action_button(which));
     }
     if (row == 18) {
         return edited_controls.fast_forward_mode == "hold" ? "Hold" : "Toggle";
     }
-    if (row >= 19) {
-        return control_title(edited_controls.stick[std::clamp(row - 19, 0, 7)]);
+    if (row >= controls_stick_row) {
+        return control_title(edited_controls.stick[std::clamp(row - controls_stick_row, 0, 7)]);
     }
     return control_capture && row == capture_logical + 4 ? "Press a button…"
                                                          : control_title(edited_controls.sources[row - 4]);
@@ -191,7 +196,7 @@ void App::controls_action(int code) {
         return;
     }
     if (code == 8 || code == 9) {
-        settings.focus = std::clamp(settings.focus + (code == 8 ? -1 : 1), 0, 26);
+        settings.focus = std::clamp(settings.focus + (code == 8 ? -1 : 1), 0, controls_rows - 1);
         dirty = true;
         return;
     }
@@ -210,15 +215,15 @@ void App::controls_action(int code) {
         dirty = true;
         return;
     }
-    if ((row >= 4 && row <= 15) || row == 17) {
-        int target = row == 17 ? 12 : row - 4;
+    if ((row >= 4 && row <= 15) || controls_action_of(row) >= 0) {
+        int target = row <= 15 ? row - 4 : 12 + controls_action_of(row);
         if (code == 2 || code == 4) {
             control_capture = true;
             capture_logical = target;
             capture_started = capture_clock = s.GetTicks();
             controls_notice = "Press a button or direction. Anbernic / Escape cancels.";
         } else {
-            int selected = target == 12 ? edited_controls.fast_forward_source : edited_controls.sources[target];
+            int selected = target >= 12 ? edited_controls.action_button(target - 12) : edited_controls.sources[target];
             int next = (selected + direction + 17) % 17;
             control_capture = true;
             capture_logical = target;
@@ -227,9 +232,9 @@ void App::controls_action(int code) {
         dirty = true;
         return;
     }
-    if (row >= 19 && row <= 26) {
+    if (row >= controls_stick_row && row < controls_rows) {
         // A stick direction steps through the twelve buttons and Unassigned (A steps forward, as Right does).
-        int& target = edited_controls.stick[row - 19];
+        int& target = edited_controls.stick[row - controls_stick_row];
         int index = target == control_none ? 12 : target;
         index = (index + direction + 13) % 13;
         target = index == 12 ? control_none : index;

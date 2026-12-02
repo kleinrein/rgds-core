@@ -1341,11 +1341,11 @@ Let's get your handheld ready. It takes about a minute.	La oss gjere handhaldkon
 Pick your colour	Vel fargen din
 The menus take it on. You can change it whenever you like.	Menyane får den fargen. Du kan endre han når du vil.
 What's your name?	Kva heiter du?
-PictoChat shows it to people nearby, and DS games use it as the owner's name.	PictoChat viser det til folk i nærleiken, og DS-spel brukar det som namnet til eigaren.
+Chat shows it to people nearby, and DS games use it as the owner's name.	Chat viser det til folk i nærleiken, og DS-spel brukar det som namnet til eigaren.
 Is this the right time?	Stemmer klokka?
 You're connected	Du er tilkopla
 Connect to Wi-Fi	Kopla til Wi-Fi
-For box art, updates and PictoChat. Everything else works without it.	For omslagsbilete, oppdateringar og PictoChat. Alt anna verkar utan.
+For box art, updates and Chat. Everything else works without it.	For omslagsbilete, oppdateringar og Chat. Alt anna verkar utan.
 You're all set!	No er du klar!
 Play at a comfortable volume, and give your eyes and hands a break.	Spel med behageleg lydstyrke, og gi auge og hender ei pause.
 In a game, the Anbernic button opens saves, cheats and settings.	I eit spel opnar Anbernic-knappen lagring, juksekodar og innstillingar.
@@ -1379,7 +1379,7 @@ Colour	Farge
 Age limit	Aldersgrense
 Games with no rating	Spel utan aldersmerking
 Homebrew	Homebrew
-PictoChat	PictoChat
+Chat	Chat
 Cheats	Juksekodar
 Local wireless	Lokal trådlaus
 Set a PIN	Vel ein PIN-kode
@@ -1860,7 +1860,7 @@ Drawing cleared	Teikninga er fjerna
 Nothing to clear	Ingenting å fjerne
 Press Erase again to delete this sound	Trykk Slett igjen for å fjerne lyden
 Sound erased	Lyden er sletta
-Send in PictoChat	Send i PictoChat
+Send in Chat	Send i Chat
 Send to phone	Send til telefon
 Connect to Wi-Fi to send pictures to a phone or computer.	Kopla til Wi-Fi for å senda bilete til ein telefon eller datamaskin.
 Your picture is on the pad. Write or draw beside it, then send.	Biletet ditt er på blokka. Skriv eller teikn ved sida av, og send.
@@ -2203,7 +2203,7 @@ More than one handheld	Meir enn éin konsoll
 Looking for another RG DS	Ser etter ein annan RG DS
 Not nearby	Ikkje i nærleiken
 Wave	Vink
-Join in PictoChat	Bli med i PictoChat
+Join in Chat	Bli med i Chat
 Forget this friend	Gløym denne venen
 Keep	Behald
 Forget	Gløym
@@ -2226,12 +2226,12 @@ You and {0} are friends now	Du og {0} er vener no
 Friends waved while you played	Vener vinka medan du spelte
 playing {0}	spelar {0}
 playing a game	spelar eit spel
-in PictoChat Room {0}	i PictoChat rom {0}
+in Chat Room {0}	i Chat-rom {0}
 away	borte
 on Home	på Heim
 1 other nearby	1 annan i nærleiken
 {0} others nearby	{0} andre i nærleiken
-Someone is in PictoChat Room {0}	Nokon er i PictoChat rom {0}
+Someone is in Chat Room {0}	Nokon er i Chat-rom {0}
 1 friend here	1 ven her
 {0} friends here	{0} vener her
 A short buzz for buttons and taps.	Ein kort vibrasjon for knappar og trykk.
@@ -2321,3 +2321,13 @@ Play with {0}	Spel med {0}
 {0} needs the game first	{0} må ha spelet først
 No DS games to play	Ingen DS-spel å spele
 {0} wants to play. Open Nearby in the Control Center.	{0} vil spele. Opna I nærleiken i kontrollsenteret.
+Get apps	Hent appar
+Save checkpoint button	Knapp for å lagre speltilstand
+Load checkpoint button	Knapp for å laste inn speltilstand
+Press a button for saving	Trykk på ein knapp for lagring
+Press a button for loading	Trykk på ein knapp for lasting
+Saves the same checkpoint as the game menu, without opening it.	Lagrar same speltilstand som spelmenyen, utan å opne han.
+While playing, hold the button for half a second to load.	Hald knappen i eit halvt sekund medan du spelar for å laste inn.
+Could not load	Kunne ikkje laste inn
+No checkpoint yet	Ingen speltilstand enno
+This game keeps no checkpoints	Dette spelet har ingen speltilstandar

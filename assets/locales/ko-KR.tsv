@@ -1341,11 +1341,11 @@ Let's get your handheld ready. It takes about a minute.	기기를 준비해 볼�
 Pick your colour	내 색상 고르기
 The menus take it on. You can change it whenever you like.	메뉴에 적용됩니다. 언제든 바꿀 수 있습니다.
 What's your name?	이름이 무엇인가요?
-PictoChat shows it to people nearby, and DS games use it as the owner's name.	PictoChat에서 주변 사람에게 표시되고 DS 게임에서는 소유자 이름으로 쓰입니다.
+Chat shows it to people nearby, and DS games use it as the owner's name.	채팅에서 주변 사람에게 표시되고 DS 게임에서는 소유자 이름으로 쓰입니다.
 Is this the right time?	시간이 맞나요?
 You're connected	연결되었습니다
 Connect to Wi-Fi	Wi-Fi 연결
-For box art, updates and PictoChat. Everything else works without it.	커버 아트, 업데이트, PictoChat에 쓰입니다. 나머지는 없어도 작동합니다.
+For box art, updates and Chat. Everything else works without it.	커버 아트, 업데이트, 채팅에 쓰입니다. 나머지는 없어도 작동합니다.
 You're all set!	모두 준비되었습니다!
 Play at a comfortable volume, and give your eyes and hands a break.	편안한 음량으로 즐기고 눈과 손을 쉬게 해 주세요.
 In a game, the Anbernic button opens saves, cheats and settings.	게임 중 Anbernic 버튼을 누르면 저장, 치트, 설정이 열립니다.
@@ -1379,7 +1379,7 @@ Colour	색상
 Age limit	연령 제한
 Games with no rating	등급 없는 게임
 Homebrew	Homebrew
-PictoChat	PictoChat
+Chat	채팅
 Cheats	치트
 Local wireless	로컬 무선
 Set a PIN	PIN 설정
@@ -1860,7 +1860,7 @@ Drawing cleared	그림을 지웠어요
 Nothing to clear	지울 것이 없어요
 Press Erase again to delete this sound	소리를 지우려면 지우기를 한 번 더 누르세요
 Sound erased	소리를 지웠어요
-Send in PictoChat	PictoChat으로 보내기
+Send in Chat	채팅으로 보내기
 Send to phone	휴대폰으로 보내기
 Connect to Wi-Fi to send pictures to a phone or computer.	휴대폰이나 컴퓨터로 그림을 보내려면 Wi-Fi에 연결하세요.
 Your picture is on the pad. Write or draw beside it, then send.	그림이 메모장에 있습니다. 옆에 쓰거나 그린 뒤 보내세요.
@@ -2203,7 +2203,7 @@ More than one handheld	기기가 두 대 이상
 Looking for another RG DS	다른 RG DS를 찾는 중
 Not nearby	주변에 없음
 Wave	손 흔들기
-Join in PictoChat	PictoChat에서 참가
+Join in Chat	채팅에서 참가
 Forget this friend	이 친구 삭제
 Keep	유지
 Forget	삭제
@@ -2226,12 +2226,12 @@ You and {0} are friends now	{0} 님과 친구가 되었습니다
 Friends waved while you played	플레이하는 동안 친구들이 손을 흔들었습니다
 playing {0}	{0} 플레이 중
 playing a game	게임 플레이 중
-in PictoChat Room {0}	PictoChat 방 {0}
+in Chat Room {0}	채팅 방 {0}
 away	자리 비움
 on Home	홈 화면
 1 other nearby	주변에 1명 더
 {0} others nearby	주변에 {0}명 더
-Someone is in PictoChat Room {0}	PictoChat 방 {0}에 누군가 있습니다
+Someone is in Chat Room {0}	채팅 방 {0}에 누군가 있습니다
 1 friend here	여기에 친구 1명
 {0} friends here	여기에 친구 {0}명
 A short buzz for buttons and taps.	버튼과 터치에 짧게 진동합니다.
@@ -2321,3 +2321,13 @@ Play with {0}	{0}님과 플레이
 {0} needs the game first	{0}님에게 먼저 게임이 필요합니다
 No DS games to play	플레이할 DS 게임이 없습니다
 {0} wants to play. Open Nearby in the Control Center.	{0}님이 함께 플레이하고 싶어 합니다. 제어 센터에서 주변을 여세요.
+Get apps	앱 받기
+Save checkpoint button	체크포인트 저장 버튼
+Load checkpoint button	체크포인트 불러오기 버튼
+Press a button for saving	저장에 쓸 버튼을 누르세요
+Press a button for loading	불러오기에 쓸 버튼을 누르세요
+Saves the same checkpoint as the game menu, without opening it.	게임 메뉴를 열지 않고 같은 체크포인트에 저장합니다.
+While playing, hold the button for half a second to load.	플레이 중 버튼을 0.5초 길게 누르면 불러옵니다.
+Could not load	불러올 수 없습니다
+No checkpoint yet	아직 체크포인트가 없습니다
+This game keeps no checkpoints	이 게임은 체크포인트를 쓰지 않습니다

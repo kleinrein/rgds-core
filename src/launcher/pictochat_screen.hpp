@@ -5,7 +5,7 @@
 
 void App::pictochat_top(SDL_Renderer* r, int y) {
     category_icon(r, pictochat_tile, 272, y + 104, 96);
-    centered(r, "PictoChat", y + 216, 2, "ink");
+    centered(r, "Chat", y + 216, 2, "ink");
     centered(r, "Draw and chat with nearby handhelds", y + 262, 1, "muted", 72);
     const bool on = device_status["wifi_connected"] == "1";
     const std::string chip = on ? "Wi-Fi connected" : "No Wi-Fi: you can still draw";
@@ -410,7 +410,7 @@ void App::chat_lobby_top(SDL_Renderer* r, int y) {
     using namespace pictochat;
     const Color tint = chat_tint();
     category_icon(r, pictochat_tile, 272, y + 66, 96);
-    centered(r, "PictoChat", y + 174, 2, "ink");
+    centered(r, "Chat", y + 174, 2, "ink");
     centered(r,
              !chat.status.empty()        ? chat.status
              : chat.view == View::Naming ? "Type your name"

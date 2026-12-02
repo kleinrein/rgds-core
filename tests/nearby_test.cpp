@@ -23,7 +23,7 @@ int main(int argc, char** argv) {
     CHECK(s.here.size() == 1 && s.here[0].name == "Kari" && s.here[0].arrived == 5);
     CHECK(nearby::doing_text(s.here[0]) == "playing Mario Kart DS");
     CHECK(nearby::apply(s, "HERE\t" + b + "\t9\tchat\t2\t\tKari\t", 9).empty());
-    CHECK(s.here.size() == 1 && nearby::doing_text(s.here[0]) == "in PictoChat Room C" && s.here[0].arrived == 5);
+    CHECK(s.here.size() == 1 && nearby::doing_text(s.here[0]) == "in Chat Room C" && s.here[0].arrived == 5);
     // Malformed lines change nothing.
     for (const char* bad : {"HERE\tzz\t9\tgame\t0\tnds\tKari\tX", "HERE\t", "OTHERS\tx", "ROOMS\t1\t2",
                             "FOUND\tzz\t1\t1234\t-\tEve", "FRIEND\t", "WAVED\tnot-a-key", ""}) {

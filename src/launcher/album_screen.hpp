@@ -404,7 +404,7 @@ void App::album_more() {
     }
     const auto shot = album[size_t(settings.focus)];
     std::vector<std::string> actions = {
-        "Photo mode", "View", "Use as the game's cover", "Send in PictoChat", "Send to phone", "Delete", "Screenshot"};
+        "Photo mode", "View", "Use as the game's cover", "Send in Chat", "Send to phone", "Delete", "Screenshot"};
     if (shot.key == "launcher") {
         actions.erase(actions.begin() + 2);
     }
@@ -420,7 +420,7 @@ void App::album_more() {
             album_screens();
         } else if (action == "Send to phone") {
             album_share_start();
-        } else if (action == "Send in PictoChat") {
+        } else if (action == "Send in Chat") {
             album_view_then_chat = true;
             album_view();
         } else {

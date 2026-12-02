@@ -1341,11 +1341,11 @@ Let's get your handheld ready. It takes about a minute.	Vamos preparar a tua con
 Pick your colour	Escolhe a tua cor
 The menus take it on. You can change it whenever you like.	Os menus usam esta cor. Podes mudá-la quando quiseres.
 What's your name?	Como te chamas?
-PictoChat shows it to people nearby, and DS games use it as the owner's name.	O PictoChat mostra-o às pessoas por perto e os jogos DS usam-no como nome do proprietário.
+Chat shows it to people nearby, and DS games use it as the owner's name.	O Chat mostra-o às pessoas por perto e os jogos DS usam-no como nome do proprietário.
 Is this the right time?	A hora está certa?
 You're connected	Estás ligado
 Connect to Wi-Fi	Ligar ao Wi-Fi
-For box art, updates and PictoChat. Everything else works without it.	Para capas, atualizações e PictoChat. Tudo o resto funciona sem isso.
+For box art, updates and Chat. Everything else works without it.	Para capas, atualizações e Chat. Tudo o resto funciona sem isso.
 You're all set!	Está tudo pronto!
 Play at a comfortable volume, and give your eyes and hands a break.	Joga com um volume confortável e dá uma pausa aos olhos e às mãos.
 In a game, the Anbernic button opens saves, cheats and settings.	Num jogo, o botão Anbernic abre gravações, batotas e definições.
@@ -1379,7 +1379,7 @@ Colour	Cor
 Age limit	Limite de idade
 Games with no rating	Jogos sem classificação
 Homebrew	Homebrew
-PictoChat	PictoChat
+Chat	Chat
 Cheats	Truques
 Local wireless	Sem fios local
 Set a PIN	Definir um PIN
@@ -1860,7 +1860,7 @@ Drawing cleared	Desenho apagado
 Nothing to clear	Nada para limpar
 Press Erase again to delete this sound	Carrega outra vez em Apagar para remover o som
 Sound erased	Som apagado
-Send in PictoChat	Enviar no PictoChat
+Send in Chat	Enviar no Chat
 Send to phone	Enviar para o telemóvel
 Connect to Wi-Fi to send pictures to a phone or computer.	Ligue-se ao Wi-Fi para enviar imagens para um telemóvel ou computador.
 Your picture is on the pad. Write or draw beside it, then send.	A sua imagem está no bloco. Escreva ou desenhe ao lado e envie.
@@ -2203,7 +2203,7 @@ More than one handheld	Mais do que uma consola
 Looking for another RG DS	À procura de outra RG DS
 Not nearby	Não está por perto
 Wave	Acenar
-Join in PictoChat	Entrar no PictoChat
+Join in Chat	Entrar no Chat
 Forget this friend	Esquecer este amigo
 Keep	Manter
 Forget	Esquecer
@@ -2226,12 +2226,12 @@ You and {0} are friends now	Você e {0} são agora amigos
 Friends waved while you played	Amigos acenaram enquanto jogava
 playing {0}	a jogar {0}
 playing a game	a jogar um jogo
-in PictoChat Room {0}	na sala {0} do PictoChat
+in Chat Room {0}	na sala {0} do Chat
 away	ausente
 on Home	no Início
 1 other nearby	1 outro por perto
 {0} others nearby	{0} outros por perto
-Someone is in PictoChat Room {0}	Alguém está na sala {0} do PictoChat
+Someone is in Chat Room {0}	Alguém está na sala {0} do Chat
 1 friend here	1 amigo aqui
 {0} friends here	{0} amigos aqui
 A short buzz for buttons and taps.	Uma vibração curta para botões e toques.
@@ -2321,3 +2321,13 @@ Play with {0}	Jogar com {0}
 {0} needs the game first	{0} precisa do jogo primeiro
 No DS games to play	Nenhum jogo DS para jogar
 {0} wants to play. Open Nearby in the Control Center.	{0} quer jogar. Abra Por perto no centro de controlo.
+Get apps	Obter apps
+Save checkpoint button	Botão para guardar estado
+Load checkpoint button	Botão para carregar estado
+Press a button for saving	Pressione um botão para guardar
+Press a button for loading	Pressione um botão para carregar
+Saves the same checkpoint as the game menu, without opening it.	Guarda o mesmo estado do menu do jogo, sem o abrir.
+While playing, hold the button for half a second to load.	Durante o jogo, mantenha o botão meio segundo para carregar.
+Could not load	Não foi possível carregar
+No checkpoint yet	Ainda não há estado guardado
+This game keeps no checkpoints	Este jogo não guarda estados

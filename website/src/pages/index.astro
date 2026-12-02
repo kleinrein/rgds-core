@@ -10,16 +10,25 @@ const title = 'CORE OS: a fast, free operating system for the Anbernic RG DS and
 const description = 'A fast, free Linux OS for the Anbernic RG DS and RG DS Plus. Boots into your library, plays on both screens and updates safely.';
 
 const secondScreen = [
+  { id: 'mk64', game: 'Mario Kart 64', panel: 'The whole course, every racer and the standings', alt: 'Mario Kart 64 on the top screen, the whole course with every racer’s face and the live standings on the bottom screen.' },
+  { id: 'smk', game: 'Super Mario Kart', panel: 'Course map and standings', alt: 'Super Mario Kart on the top screen, the course map with every kart and the standings on the bottom screen.' },
+  { id: 'sonic', game: 'Sonic the Hedgehog', panel: 'The act, drawn as you explore it', alt: 'Sonic the Hedgehog on the top screen, Green Hill Zone drawn on the bottom screen as Sonic explores it.' },
   { id: 'pokemon', game: 'Pokémon', panel: 'Live team and battle panel', alt: 'Pokémon on the top screen, the current team on the bottom screen.' },
   { id: 'sma4', game: 'Super Mario Advance 4', panel: 'Status board', alt: 'Super Mario Advance 4 on the top screen, world, lives, time, coins and score on the bottom screen.' },
   { id: 'circuit', game: 'Mario Kart: Super Circuit', panel: 'HUD and course map', alt: 'Mario Kart: Super Circuit on the top screen, the laps, top four and course map on the bottom screen.' },
-  { id: 'mk64', game: 'Mario Kart 64', panel: 'Whole course and your place', alt: 'Mario Kart 64 on the top screen, the whole course with your position on the bottom screen.' },
 ];
 
 const views = [
   { id: 'cartridges', name: 'Cartridges', alt: 'Library as a row of cartridge tiles, with the selected game’s cover on the top screen.' },
   { id: 'covers', name: 'Covers', alt: 'Library as a shelf of box covers.' },
   { id: 'list', name: 'List', alt: 'Library as a scrolling list of game titles.' },
+];
+
+const plus = [
+  { id: 'plus-cc', name: 'Control Center', text: 'Press Select for Wi-Fi, Bluetooth, Beam, brightness and more.', alt: 'RG DS Plus with the time, battery and connections on the top screen, and quick setting buttons and sliders on the bottom screen.' },
+  { id: 'plus-apps', name: 'Apps', text: 'Calculator, Clock, Notes and more, made for both screens.', alt: 'RG DS Plus with Calculator’s details on the top screen, and the list of apps on the bottom screen.' },
+  { id: 'plus-invite', name: 'Play together', text: 'See who is around and what they play. Invite them to a DS game, or Beam them games and music.', alt: 'RG DS Plus with an invite from a handheld nearby: Bob wants to play Mario Kart DS, with Not now and Play.' },
+  { id: 'plus-playtime', name: 'Playtime', text: 'Your week, your streak and your most played games.', alt: 'RG DS Plus with a ring of time played per system and a week of bars on the top screen, and the most played games on the bottom screen.' },
 ];
 
 const highlights = [
@@ -33,8 +42,9 @@ const highlights = [
 
 const extras = [
   { name: 'Play', items: ['RetroAchievements', 'Two-screen arcade', 'PortMaster games', 'Keyboards and keypads on screen', 'Manuals beside the game'] },
-  { name: 'Collect', items: ['Cover art and game info', 'Screenshots and photo mode', 'Play journal and monthly recap', 'Profiles, with kid modes', '30+ shaders and LCD filters', 'Themes and 23 languages'] },
-  { name: 'And more', items: ['Music, video, books and manga', 'Bluetooth with LDAC and aptX', 'Wi-Fi and USB-C file transfer', 'PictoChat-style Wi-Fi chat', 'Sharp menus on the RG DS Plus'] },
+  { name: 'Collect', items: ['Cover art and game info', 'Screenshots and photo mode', 'Play journal and monthly recap', 'Profiles, with kid modes', '30+ shaders and LCD filters', 'Themes and 23 languages', 'Sharp menus on the RG DS Plus'] },
+  { name: 'Apps', items: ['Calculator, Clock and Notes', 'Flipbook and Puzzle pack', 'Music, video, books and manga', 'Files, with network folders', 'Your own apps'] },
+  { name: 'Together', items: ['Play DS games with a handheld nearby', 'See who is around and what they play', 'Beam games, music and books, no router', 'Chat with drawings over Wi-Fi', 'Bluetooth with LDAC and aptX', 'Wi-Fi and USB-C file transfer'] },
 ];
 
 const systems = [
@@ -43,7 +53,7 @@ const systems = [
   ['pce', 'PC Engine'], ['wonderswan', 'WonderSwan'], ['ngp', 'Neo Geo Pocket'], ['arcade', 'Arcade'], ['psx', 'PlayStation'], ['psp', 'PlayStation Portable'], ['dc', 'Dreamcast'], ['n64', 'Nintendo 64'],
   ['vb', 'Virtual Boy'], ['atari', 'Atari 2600'], ['atari5200', 'Atari 5200'], ['atari7800', 'Atari 7800'], ['lynx', 'Atari Lynx'], ['coleco', 'ColecoVision'], ['intellivision', 'Intellivision'],
   ['zx', 'ZX Spectrum'], ['c64', 'Commodore 64'], ['cpc', 'Amstrad CPC'], ['msx', 'MSX'], ['amiga', 'Amiga'], ['dos', 'DOS'], ['pico8', 'PICO-8'], ['flash', 'Flash'],
-  ['gw', 'Game & Watch'], ['scummvm', 'ScummVM'], ['ports', 'Ports'],
+  ['gw', 'Game & Watch'], ['scummvm', 'ScummVM'], ['easyrpg', 'EasyRPG'], ['ports', 'Ports'],
 ];
 ---
 <!doctype html>
@@ -112,7 +122,7 @@ const systems = [
             <h2 id="second-title">Two screens, even for one-screen games.</h2>
             <p class="lead">The game plays on top. Maps, teams and HUDs move to the bottom.</p>
           </div>
-          <div class="shots four">
+          <div class="shots three">
             {secondScreen.map((s) => (
               <figure>
                 <img src={`${base}/shots/${s.id}.webp`} width="468" height="505" loading="lazy" alt={s.alt} />
@@ -135,6 +145,23 @@ const systems = [
               <figure>
                 <img src={`${base}/shots/${v.id}.webp`} width="468" height="505" loading="lazy" alt={v.alt} />
                 <figcaption><strong>{v.name}</strong></figcaption>
+              </figure>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section class="section" aria-labelledby="more-title">
+        <div class="wrap">
+          <div class="section-head">
+            <h2 id="more-title">More than games.</h2>
+            <p class="lead">Play with the handhelds around you, send them games, and keep your apps and play history one press away.</p>
+          </div>
+          <div class="shots four">
+            {plus.map((p) => (
+              <figure>
+                <img src={`${base}/shots/${p.id}.webp`} width="468" height="505" loading="lazy" alt={p.alt} />
+                <figcaption><strong>{p.name}</strong><span>{p.text}</span></figcaption>
               </figure>
             ))}
           </div>

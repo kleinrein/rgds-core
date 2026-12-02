@@ -774,13 +774,13 @@ void App::profile_edit_row(SDL_Renderer* r, int y, int i) {
         list_row(r, y, i, "Apps", profile->allow_apps ? "On" : "Off");
         break;
     case 23:
-        list_row(r, y, i, "Store", profile->allow_store ? "On" : "Off");
+        list_row(r, y, i, "Get apps", profile->allow_store ? "On" : "Off");
         break;
     case 10:
         list_row(r, y, i, "Homebrew", profile->allow_homebrew ? "On" : "Off");
         break;
     case 11:
-        list_row(r, y, i, "PictoChat", profile->allow_pictochat ? "On" : "Off");
+        list_row(r, y, i, "Chat", profile->allow_pictochat ? "On" : "Off");
         break;
     case 12:
         list_row(r, y, i, "Cheats", profile->allow_cheats ? "On" : "Off");

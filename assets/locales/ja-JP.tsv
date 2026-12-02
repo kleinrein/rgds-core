@@ -1341,11 +1341,11 @@ Let's get your handheld ready. It takes about a minute.	本体の準備をしま
 Pick your colour	好きな色を選ぶ
 The menus take it on. You can change it whenever you like.	メニューの色になります。いつでも変更できます。
 What's your name?	お名前は?
-PictoChat shows it to people nearby, and DS games use it as the owner's name.	PictoChatで近くの人に表示され、DSゲームでは持ち主の名前として使われます。
+Chat shows it to people nearby, and DS games use it as the owner's name.	チャットで近くの人に表示され、DSゲームでは持ち主の名前として使われます。
 Is this the right time?	時刻は合っていますか?
 You're connected	接続しました
 Connect to Wi-Fi	Wi-Fiに接続
-For box art, updates and PictoChat. Everything else works without it.	カバーアート、アップデート、PictoChatに使います。ほかの機能はなくても動きます。
+For box art, updates and Chat. Everything else works without it.	カバーアート、アップデート、チャットに使います。ほかの機能はなくても動きます。
 You're all set!	準備完了!
 Play at a comfortable volume, and give your eyes and hands a break.	快適な音量で遊び、目と手を休ませましょう。
 In a game, the Anbernic button opens saves, cheats and settings.	ゲーム中にAnbernicボタンを押すと、セーブ、チート、設定を開けます。
@@ -1379,7 +1379,7 @@ Colour	色
 Age limit	年齢制限
 Games with no rating	年齢区分のないゲーム
 Homebrew	Homebrew
-PictoChat	PictoChat
+Chat	チャット
 Cheats	チート
 Local wireless	ローカル通信
 Set a PIN	PINを設定
@@ -1860,7 +1860,7 @@ Drawing cleared	絵を消しました
 Nothing to clear	消すものがありません
 Press Erase again to delete this sound	もう一度「消去」を押すと音を消します
 Sound erased	音を消しました
-Send in PictoChat	PictoChatで送る
+Send in Chat	チャットで送る
 Send to phone	スマホに送る
 Connect to Wi-Fi to send pictures to a phone or computer.	スマホやパソコンに画像を送るには Wi-Fi に接続してください。
 Your picture is on the pad. Write or draw beside it, then send.	画像をメモに貼りました。横に書いたり描いたりして送信してください。
@@ -2203,7 +2203,7 @@ More than one handheld	本体が2台以上
 Looking for another RG DS	ほかのRG DSを探しています
 Not nearby	近くにいません
 Wave	手をふる
-Join in PictoChat	PictoChatで参加
+Join in Chat	チャットで参加
 Forget this friend	このフレンドを削除
 Keep	残す
 Forget	削除
@@ -2226,12 +2226,12 @@ You and {0} are friends now	{0}とフレンドになりました
 Friends waved while you played	遊んでいる間にフレンドが手をふりました
 playing {0}	{0}で遊んでいます
 playing a game	ゲームで遊んでいます
-in PictoChat Room {0}	PictoChatのルーム{0}
+in Chat Room {0}	チャットのルーム{0}
 away	不在
 on Home	ホーム
 1 other nearby	ほかに1人
 {0} others nearby	ほかに{0}人
-Someone is in PictoChat Room {0}	PictoChatのルーム{0}に人がいます
+Someone is in Chat Room {0}	チャットのルーム{0}に人がいます
 1 friend here	ここに1人
 {0} friends here	ここに{0}人
 A short buzz for buttons and taps.	ボタンやタッチで短く振動します。
@@ -2321,3 +2321,13 @@ Play with {0}	{0}と遊ぶ
 {0} needs the game first	{0}はまずゲームが必要です
 No DS games to play	遊べるDSゲームがありません
 {0} wants to play. Open Nearby in the Control Center.	{0}が遊びたがっています。コントロールセンターで近くの本体を開いてください。
+Get apps	アプリを入手
+Save checkpoint button	セーブボタン
+Load checkpoint button	ロードボタン
+Press a button for saving	セーブに使うボタンを押してください
+Press a button for loading	ロードに使うボタンを押してください
+Saves the same checkpoint as the game menu, without opening it.	ゲームメニューを開かずに、同じチェックポイントにセーブします。
+While playing, hold the button for half a second to load.	プレイ中にボタンを0.5秒長押しするとロードします。
+Could not load	読み込めませんでした
+No checkpoint yet	チェックポイントはまだありません
+This game keeps no checkpoints	このゲームはチェックポイントを使いません

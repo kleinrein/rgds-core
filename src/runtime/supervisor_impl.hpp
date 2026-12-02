@@ -99,6 +99,7 @@ public:
     sup::FastForwardButton speed;
     std::string system;
     bool speed_chord = false;
+    sup::StateButtons states;
     std::deque<std::string> actions;
 
 public:
@@ -106,7 +107,7 @@ public:
     // key event wakes it through fds() anyway.
     bool quiet(double now) const {
         return !r_held && !chorded && actions.empty() && !shortcut.start && !shortcut.menu && !shortcut.pending &&
-               speed.held.empty() && now - chord_at > 1 && now - chord_released > 1;
+               speed.held.empty() && states.loading.empty() && now - chord_at > 1 && now - chord_released > 1;
     }
 
     static constexpr int MENU_CODES[] = {102, 139, 158, 172, 316};
@@ -123,6 +124,7 @@ public:
         }
         shortcut = sup::Shortcut(profile.get("shortcut"), profile.get("shortcut_action"));
         speed.configure(profile);
+        states.configure(profile);
         if (rom) {
             system = sup::system_of(*rom);
         }
@@ -229,6 +231,7 @@ public:
                 profile = p;
                 push(speed.configure(p));
                 speed_chord = sup::fast_forward_chorded(p, system);
+                states.configure(p);
             }
         }
         for (int fd : sup::readable(descriptors)) {
@@ -238,6 +241,7 @@ public:
                     continue;
                 }
                 push(speed.feed(speed.source, false, fd));
+                states.release(fd);
                 descriptors.erase(std::remove(descriptors.begin(), descriptors.end(), fd), descriptors.end());
                 ::close(fd);
                 continue;
@@ -252,6 +256,7 @@ public:
                 }
                 if (e.type == 0 && e.code == 3) {
                     push(speed.feed(speed.source, false, fd));
+                    states.release(fd);
                 }
                 bool cal = calibrated.count(fd) && calibrated[fd];
                 bool main = mainline.count(fd) && mainline[fd];
@@ -259,14 +264,18 @@ public:
                     if (e.type == 3 && (e.code == 16 || e.code == 17)) {
                         for (auto source : e.code == 16 ? std::vector<std::string>{"left", "right"}
                                                         : std::vector<std::string>{"up", "down"}) {
-                            push(speed.feed(
-                                source,
-                                std::optional<std::string>(source) == sup::evdev_source(e.type, e.code, e.value), fd));
+                            const bool down =
+                                std::optional<std::string>(source) == sup::evdev_source(e.type, e.code, e.value);
+                            push(speed.feed(source, down, fd));
+                            push(states.feed(source, down, now, fd));
                         }
                     } else if (e.type == 1) {
                         auto source = sup::evdev_source(e.type, e.code, e.value, main);
                         if (speed_gate(source, e.value == 1, fd)) {
                             push(speed.feed(source, e.value == 1, fd));
+                        }
+                        if ((e.value == 0 || e.value == 1) && state_gate(source, e.value == 1)) {
+                            push(states.feed(source, e.value == 1, now, fd));
                         }
                     }
                 }
@@ -305,6 +314,7 @@ public:
             }
         }
         push(shortcut.poll(now));
+        push(states.poll(now));
         if (actions.empty()) {
             return std::nullopt;
         }
@@ -319,6 +329,22 @@ public:
         }
         if (!down) {
             return speed.held.count(device) > 0;
+        }
+        if (!shortcut.menu) {
+            return false;
+        }
+        shortcut.chord();
+        chorded = true;
+        return true;
+    }
+
+    // The same rule for the checkpoint buttons: on a game trigger they act only with Menu held.
+    bool state_gate(const std::optional<std::string>& source, bool down) {
+        if (!down || !source || (*source != states.save && *source != states.load)) {
+            return true;
+        }
+        if (!sup::action_chorded(system, *source)) {
+            return true;
         }
         if (!shortcut.menu) {
             return false;
@@ -343,6 +369,7 @@ public:
         actions.clear();
         shortcut = sup::Shortcut(profile.get("shortcut"), profile.get("shortcut_action"));
         speed.held.clear();
+        states.cancel();
         suppressed_keys.clear();
         for (int fd : descriptors) {
             while (true) {
@@ -383,6 +410,7 @@ public:
     struct Pending {
         std::string token, action;
         double began;
+        bool quick = false; // a checkpoint button's save or load: no menu, no pause
     };
 
     struct SlotOperation {
@@ -479,6 +507,8 @@ public:
     int view_request = 0;
     std::optional<SlotOperation> slot_operation;
     bool fast_forward = false, threaded = true, fps = false, launch_hires = false;
+    // A Home or menu press that arrived while a checkpoint button's save or load was still under way.
+    std::optional<std::string> held_key;
     fs::path speed_state;
     std::string active_scale, active_smooth, active_filter2d;
     std::unique_ptr<sup::GameClocks> clocks;
@@ -934,6 +964,7 @@ public:
             return;
         }
         view_request = 0;
+        inputs->states.cancel();
         auto stop = inputs->speed.pause();
         if (stop) {
             request_speed(*stop);
@@ -1374,6 +1405,39 @@ public:
                      false);
     }
 
+    // A checkpoint button while playing: the bridge saves or loads and says so on the lower screen. No menu.
+    void quick_state(const std::string& key) {
+        if (menu || pending || paused || child.poll()) {
+            return;
+        }
+        const std::string action = keeps_no_checkpoints() ? "quick-none"
+                                   : key == "save-state"  ? "quick-save"
+                                                          : "quick-load";
+        sequence++;
+        auto token = std::to_string(::getpid()) + "-" + std::to_string(sequence);
+        write_then_replace(sup::with_suffix(control, ".pending"), control, token + " " + action + "\n");
+        pending = Pending{token, action, sup::now(), true};
+        sup::say("RGDS menu: " + token + " " + action);
+    }
+
+    // True while the bridge still works on a checkpoint button: the game must keep running until it answers.
+    bool quick_waiting() {
+        if (!pending || !pending->quick) {
+            return false;
+        }
+        static const std::vector<std::string> over = {"saved",        "load-dispatched", "save-failed",
+                                                      "save-timeout", "save-net",        "load-failed",
+                                                      "quick-unavailable"};
+        auto result = read_fields(side(".result"));
+        const bool answered = get(result, "token") == pending->token && sup::contains(over, get(result, "state"));
+        // The bridge gives a save up after 7 s; a silent one must not hold Home for good.
+        if (answered || child.poll() || sup::now() - pending->began > 10) {
+            pending.reset();
+            return false;
+        }
+        return true;
+    }
+
     virtual void force_quit() {
         pending.reset();
         resume_engine();
@@ -1422,6 +1486,22 @@ public:
                 screenshot();
             }
             key.reset();
+        }
+        if (key == std::optional<std::string>("save-state") || key == std::optional<std::string>("load-state")) {
+            quick_state(*key);
+            key.reset();
+        }
+        if (quick_waiting()) {
+            // Opening the menu would stop the game in the middle of its save: the press waits, and the bridge's own
+            // trigger files stay where they are.
+            if (key && held_key != std::optional<std::string>("home")) {
+                held_key = key;
+            }
+            return;
+        }
+        if (held_key) {
+            key = held_key;
+            held_key.reset();
         }
         bool home = path_exists(home_trigger) || key == std::optional<std::string>("home");
         if (path_exists(home_trigger)) {

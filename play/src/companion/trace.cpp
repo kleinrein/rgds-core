@@ -623,6 +623,10 @@ private:
                         const std::vector<const Racer*>& worst_first) const {
         const int x = column_x(out);
         int y = kit::gap;
+        // Below the switch's corner at the top right (the manual, the board), when the column runs under it.
+        if (look.reserve_top_h && x + column_w > out.w() - look.reserve_top_w) {
+            y = std::max(y, look.reserve_top_h);
+        }
         if (racers_[0].there) {
             std::string lap = look.tr("Lap") + " " + std::to_string(racers_[0].lap);
             if (laps_) {

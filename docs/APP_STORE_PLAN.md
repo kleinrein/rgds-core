@@ -119,6 +119,8 @@ native without copying the launcher. Shipped in the SDK zip for other authors wi
 
 ## 6. The store screens
 
+On Home the store's tile and page are called **Apps** (owner, 2026-12-01: "Apps or something instead of Store"); the Kid profile row that allows it is **Get apps**, beside the existing **Apps** row.
+
 - **Upper screen**: the focused entry's screenshot (or cover), name, author, licence, size, "Uses the internet",
   "From the author's GitHub" for listed entries.
 - **Lower screen**: one list of everything, grouped by category under small captions (Tools, Create, Play,

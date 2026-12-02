@@ -1341,11 +1341,11 @@ Let's get your handheld ready. It takes about a minute.	让我们准备好你的
 Pick your colour	选择你的颜色
 The menus take it on. You can change it whenever you like.	菜单会使用这个颜色。可以随时更改。
 What's your name?	你叫什么名字?
-PictoChat shows it to people nearby, and DS games use it as the owner's name.	PictoChat 会向附近的人显示它,DS 游戏会将其用作机主名称。
+Chat shows it to people nearby, and DS games use it as the owner's name.	聊天会向附近的人显示它,DS 游戏会将其用作机主名称。
 Is this the right time?	时间正确吗?
 You're connected	已连接
 Connect to Wi-Fi	连接 Wi-Fi
-For box art, updates and PictoChat. Everything else works without it.	用于封面、更新和 PictoChat。其他功能无需联网。
+For box art, updates and Chat. Everything else works without it.	用于封面、更新和聊天。其他功能无需联网。
 You're all set!	全部就绪!
 Play at a comfortable volume, and give your eyes and hands a break.	请以舒适的音量游戏,并让眼睛和双手休息。
 In a game, the Anbernic button opens saves, cheats and settings.	在游戏中,按 Anbernic 键可打开存档、金手指和设置。
@@ -1379,7 +1379,7 @@ Colour	颜色
 Age limit	年龄限制
 Games with no rating	没有分级的游戏
 Homebrew	Homebrew
-PictoChat	PictoChat
+Chat	聊天
 Cheats	作弊码
 Local wireless	本地无线
 Set a PIN	设置 PIN
@@ -1860,7 +1860,7 @@ Drawing cleared	已清除涂画
 Nothing to clear	没有可清除的内容
 Press Erase again to delete this sound	再按一次删除即可删除此声音
 Sound erased	声音已删除
-Send in PictoChat	在 PictoChat 中发送
+Send in Chat	在聊天中发送
 Send to phone	发送到手机
 Connect to Wi-Fi to send pictures to a phone or computer.	连接 Wi-Fi 后即可将图片发送到手机或电脑。
 Your picture is on the pad. Write or draw beside it, then send.	图片已放在画板上。可在旁边写字或绘画，然后发送。
@@ -2203,7 +2203,7 @@ More than one handheld	不止一台掌机
 Looking for another RG DS	正在寻找另一台RG DS
 Not nearby	不在附近
 Wave	挥手
-Join in PictoChat	在PictoChat中加入
+Join in Chat	在聊天中加入
 Forget this friend	删除这位好友
 Keep	保留
 Forget	删除
@@ -2226,12 +2226,12 @@ You and {0} are friends now	你和{0}已成为好友
 Friends waved while you played	你玩游戏时有好友向你挥手
 playing {0}	正在玩{0}
 playing a game	正在玩游戏
-in PictoChat Room {0}	在PictoChat房间{0}
+in Chat Room {0}	在聊天房间{0}
 away	不在
 on Home	在主页
 1 other nearby	附近还有1人
 {0} others nearby	附近还有{0}人
-Someone is in PictoChat Room {0}	有人在PictoChat房间{0}
+Someone is in Chat Room {0}	有人在聊天房间{0}
 1 friend here	这里有1位好友
 {0} friends here	这里有{0}位好友
 A short buzz for buttons and taps.	按键和触摸时短暂振动。
@@ -2321,3 +2321,13 @@ Play with {0}	和 {0} 一起玩
 {0} needs the game first	{0} 需要先有这款游戏
 No DS games to play	没有可玩的 DS 游戏
 {0} wants to play. Open Nearby in the Control Center.	{0} 想一起玩。在控制中心打开附近。
+Get apps	获取应用
+Save checkpoint button	存档键
+Load checkpoint button	读档键
+Press a button for saving	请按下用于存档的按键
+Press a button for loading	请按下用于读档的按键
+Saves the same checkpoint as the game menu, without opening it.	无需打开游戏菜单，保存到同一个存档点。
+While playing, hold the button for half a second to load.	游戏中按住该键半秒即可读档。
+Could not load	无法读取
+No checkpoint yet	还没有存档点
+This game keeps no checkpoints	此游戏不使用存档点

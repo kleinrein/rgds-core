@@ -527,6 +527,26 @@ TEST(mapped_speed_does_not_open_a_menu_or_hold_a_command) {
     CHECK_EQ(get(fields(f.menu->side(".speed-request")), "action"), std::string("fast-forward-off"));
 }
 
+TEST(checkpoint_button_saves_without_a_menu_and_home_waits_for_it) {
+    Fixture f;
+    f.menu->close_menu();
+    f.menu->paused = false;
+    f.menu->core = "dsperate";
+    f.inputs->queued.push_back("save-state");
+    f.menu->poll();
+    CHECK(!f.menu->menu);
+    CHECK(f.menu->pending.has_value());
+    CHECK_EQ(f.menu->pending->action, std::string("quick-save"));
+    const auto token = f.menu->pending->token;
+    f.inputs->queued.push_back("home");
+    f.menu->poll();
+    CHECK(!f.menu->menu);
+    CHECK_EQ(f.menu->pending->action, std::string("quick-save"));
+    f.result("saved", token);
+    CHECK(f.menu->menu);
+    CHECK_EQ(f.menu->pending->action, std::string("save-quit"));
+}
+
 TEST(saved_acknowledgement_pauses_again_and_stale_ack_is_ignored) {
     Fixture f;
     f.request("save");
@@ -1368,6 +1388,29 @@ TEST(menu_input_fast_forward_button_on_calibrated_pad) {
     };
 }
 
+TEST(menu_input_checkpoint_buttons_save_on_press_and_load_on_hold) {
+    double clock = 50;
+    sup::monotonic_source() = [&] {
+        return clock;
+    };
+    Pad pad(false, true);
+    pad.inputs.states.save = "l2";
+    pad.inputs.states.load = "r2";
+    pad.key(304 + 10, 1); // l2
+    CHECK_EQ(pad.inputs.poll().value_or(""), std::string("save-state"));
+    pad.key(304 + 10, 0);
+    CHECK(!pad.inputs.poll());
+    pad.key(304 + 11, 1); // r2
+    CHECK(!pad.inputs.poll());
+    clock += .6;
+    CHECK_EQ(pad.inputs.poll().value_or(""), std::string("load-state"));
+    pad.key(304 + 11, 0);
+    CHECK(!pad.inputs.poll());
+    sup::monotonic_source() = [] {
+        return rgds::run::monotonic();
+    };
+}
+
 TEST(menu_input_profile_from_controls_files) {
     TempDir t;
     write_fields(
@@ -1383,6 +1426,8 @@ TEST(menu_input_profile_from_controls_files) {
     profile = sup::load_control_profile(t.path, std::nullopt);
     CHECK_EQ(profile.get("bind_a"), std::string("b"));
     CHECK_EQ(profile.get("fast_forward_button"), std::string("r2"));
+    CHECK_EQ(profile.get("save_state_button"), std::string("none"));
+    CHECK_EQ(profile.get("load_state_button"), std::string("none"));
 }
 
 TEST(system_of_follows_play_options) {

@@ -16,8 +16,8 @@ from emulator_profiles import RGDS_SCALES, policy
 from engines import CORES
 from shaders import supported
 from library import read_fields, write_fields, game_key
-from controls import load_profile, paths as control_paths, Shortcut, FastForwardButton, evdev_source, \
-    fast_forward_chorded
+from controls import load_profile, paths as control_paths, Shortcut, FastForwardButton, StateButtons, \
+    evdev_source, fast_forward_chorded, action_chorded
 from lid_sleep import LidSleep, PowerKey
 from idle_watch import IdleWatch, PanelDim, timers
 from linux_platform import rocknix_joypad
@@ -93,6 +93,8 @@ class MenuInput:
             from play_options import system_of
             self.system = system_of(rom)
         self.speed_chord = fast_forward_chorded(self.profile, self.system)
+        self.states = StateButtons()
+        self.states.configure(self.profile)
         self.actions = deque()
         self.calibrated = {}
         self.mainline = {}
@@ -138,6 +140,7 @@ class MenuInput:
                 change = self.speed.configure(profile)
                 if change: self.actions.append(change)
                 self.speed_chord = fast_forward_chorded(profile, self.system)
+                self.states.configure(profile)
         readable, _, _ = select.select(self.descriptors, [], [], 0)
         for fd in readable:
             try:
@@ -147,6 +150,7 @@ class MenuInput:
             except OSError:
                 change = self.speed.feed(self.speed.source, False, fd)
                 if change: self.actions.append(change)
+                self.states.release(fd)
                 self.descriptors.remove(fd)
                 os.close(fd)
                 continue
@@ -160,15 +164,22 @@ class MenuInput:
                 if kind == 0 and code == 3:
                     change = self.speed.feed(self.speed.source, False, fd)
                     if change: self.actions.append(change)
+                    self.states.release(fd)
                 if value in (0, 1, -1) and kind in (1, 3) and self.calibrated.get(fd):
                     if kind == 3 and code in (16, 17):
                         for source in (('left', 'right') if code == 16 else ('up', 'down')):
-                            change = self.speed.feed(source, source == evdev_source(kind, code, value), fd)
+                            down = source == evdev_source(kind, code, value)
+                            change = self.speed.feed(source, down, fd)
+                            if change: self.actions.append(change)
+                            change = self.states.feed(source, down, now, fd)
                             if change: self.actions.append(change)
                     elif kind == 1:
                         source = evdev_source(kind, code, value, mainline=self.mainline.get(fd, False))
                         if self.speed_gate(source, value == 1, fd):
                             change = self.speed.feed(source, value == 1, fd)
+                            if change: self.actions.append(change)
+                        if value in (0, 1) and self.state_gate(source, value == 1):
+                            change = self.states.feed(source, value == 1, now, fd)
                             if change: self.actions.append(change)
                 if kind == 1 and value in (0, 1):
                     button = menu_button_action(code, 312 in self.codes[fd]) if code in self.codes[fd] else None
@@ -194,6 +205,8 @@ class MenuInput:
                     if result: self.actions.append(result)
         action = self.shortcut.poll(now)
         if action: self.actions.append(action)
+        action = self.states.poll(now)
+        if action: self.actions.append(action)
         return self.actions.popleft() if self.actions else False
 
     def speed_gate(self, source, down, device):
@@ -201,6 +214,15 @@ class MenuInput:
         only with Menu held, and that Menu then opens nothing; a lone trigger stays the game's."""
         if not self.speed_chord or source != self.speed.source: return True
         if not down: return device in self.speed.held
+        if not self.shortcut.menu: return False
+        self.shortcut.chord()
+        self.chorded = True
+        return True
+
+    def state_gate(self, source, down):
+        """The same rule for the checkpoint buttons: on a game trigger they act only with Menu held."""
+        if not down or source not in (self.states.save, self.states.load): return True
+        if not action_chorded(self.profile, self.system, source): return True
         if not self.shortcut.menu: return False
         self.shortcut.chord()
         self.chorded = True
@@ -222,6 +244,7 @@ class MenuInput:
         self.actions.clear()
         self.shortcut = Shortcut(self.profile['shortcut'], self.profile['shortcut_action'])
         self.speed.held.clear()
+        self.states.cancel()
         self.suppressed_keys.clear()
         for fd in list(self.descriptors):
             try:
@@ -266,6 +289,8 @@ class GameMenu:
         self.reset_state = False
         self.slot_operation = None
         self.fast_forward = False
+        # A Home or menu press that arrived while a checkpoint button's save or load was still under way.
+        self.held_key = None
         self.threaded = environment.get("RGDS_THREADED_3D", "1") != "0"
         self.speed_state = Path(str(self.data / 'session/emulator.control') + '.speed-state')
         self.fps = environment.get('RGDS_FPS') == '1'
@@ -608,6 +633,7 @@ class GameMenu:
         if self.menu is not None or self.child.poll() is not None:
             return
         self.view_request = 0
+        if hasattr(self.inputs, 'states'): self.inputs.states.cancel()
         stop = self.inputs.speed.pause() if hasattr(self.inputs, 'speed') else None
         if stop: self.request_speed(stop)
         self.fast_forward = read_fields(self.speed_state).get('active', '0') == '1' and not stop
@@ -973,6 +999,32 @@ class GameMenu:
             durable=False
         )
 
+    def quick_state(self, key):
+        """A checkpoint button while playing: the bridge saves or loads and says so on the lower screen. No menu."""
+        if self.menu is not None or self.pending or self.paused or self.child.poll() is not None: return
+        action = 'quick-none' if self.keeps_no_checkpoints() else \
+            'quick-save' if key == 'save-state' else 'quick-load'
+        self.sequence += 1
+        token = f"{os.getpid()}-{self.sequence}"
+        pending = self.control.with_suffix(".pending")
+        pending.write_text(token + " " + action + "\n")
+        pending.replace(self.control)
+        self.pending = dict(token=token, action=action, began=time.monotonic(), quick=True)
+        print(f'RGDS menu: {token} {action}', flush=True)
+
+    def quick_waiting(self):
+        """True while the bridge still works on a checkpoint button: the game must keep running until it answers."""
+        if not self.pending or not self.pending.get('quick'): return False
+        result = read_fields(Path(str(self.control) + '.result'))
+        answered = result.get('token') == self.pending['token'] and result.get('state') in (
+            'saved', 'load-dispatched', 'save-failed', 'save-timeout', 'save-net', 'load-failed', 'quick-unavailable'
+        )
+        # The bridge gives a save up after 7 s; a silent one must not hold Home for good.
+        if answered or self.child.poll() is not None or time.monotonic() - self.pending['began'] > 10:
+            self.pending = None
+            return False
+        return True
+
     def force_quit(self):
         self.pending = None
         self.resume_engine()
@@ -1009,6 +1061,16 @@ class GameMenu:
         if key == 'screenshot':
             if not self.pending: self.screenshot()
             key = False
+        if key in ('save-state', 'load-state'):
+            self.quick_state(key)
+            key = False
+        if self.quick_waiting():
+            # Opening the menu would stop the game in the middle of its save: the press waits, and the bridge's own
+            # trigger files stay where they are.
+            if key and self.held_key != 'home': self.held_key = key
+            return
+        if self.held_key:
+            key, self.held_key = self.held_key, None
         home = self.home_trigger.exists() or key == 'home'
         if self.home_trigger.exists(): self.home_trigger.unlink(missing_ok=True)
         game_menu = self.game_menu_trigger.exists() or key == 'game-menu'

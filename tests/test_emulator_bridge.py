@@ -250,6 +250,21 @@ int main(int argc,char** argv){
    assert(rgds::complete_dsperate_state(slot.string()));
    return 0;
  }
+ if(argc==4 && std::string(argv[3])=="quick"){
+   // A checkpoint button's save: the menu's save, then a note once it is whole. Load: the same, or say there is none.
+   command("quick-1","quick-load");test_time=30;tick();
+   assert(!loading && quick_token.empty() && state().find("state=load-failed")!=std::string::npos);
+   command("quick-2","quick-save");test_time=60;tick();assert(saving && !quitting && quick_token=="quick-2");
+   test_time=300;tick();std::ofstream(root/"states/slot.dss")<<"quick checkpoint";
+   test_time=400;tick();test_time=1200;tick();
+   assert(!saving && quick_token.empty() && state().find("token=quick-2")!=std::string::npos && state().find("state=saved")!=std::string::npos);
+   command("quick-3","quick-load");test_time=1300;tick();assert(loading && quick_token=="quick-3");
+   test_time=2100;tick();assert(quick_token.empty() && state().find("state=load-dispatched")!=std::string::npos);
+   command("quick-4","quick-none");test_time=2200;tick();
+   assert(quick_token.empty() && state().find("state=quick-unavailable")!=std::string::npos);
+   for(auto& e:events)assert(e.type!=SDL_QUIT);
+   return 0;
+ }
  if(argc==4 && std::string(argv[3])=="play-slow"){
    // RG DS Play saves on the thread that ticks the bridge: a 50 MB PSP state holds every tick for seconds, then the
    // slot is renamed over whole. The first tick after that keeps it, however late, and the game quits.
@@ -398,6 +413,13 @@ int main(int argc,char** argv){
         with tempfile.TemporaryDirectory() as folder:
             result = subprocess.run(
                 [str(self.binary), folder, "rgds-play", "play-slow"], capture_output=True, text=True, timeout=5
+            )
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_checkpoint_buttons_save_and_load_during_play(self):
+        with tempfile.TemporaryDirectory() as folder:
+            result = subprocess.run(
+                [str(self.binary), folder, "rgds-play", "quick"], capture_output=True, text=True, timeout=5
             )
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 

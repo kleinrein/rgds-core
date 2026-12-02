@@ -7,9 +7,11 @@
 
 **Our own operating system for the Anbernic RG DS and RG DS Plus.** A lightweight Linux image that boots straight into a DSi-style library in a few seconds, plays DS, GBA, Game Boy, PSP and more, and sleeps when you close the lid.
 
-![Home screen, the Nintendo 64 shelf and a kart game's pause board, captured on an RG DS](docs/images/screens.png)
+![Home on an RG DS, the Control Center on an RG DS Plus, and Mario Kart 64 on an RG DS with the whole course, every racer and the standings on the bottom screen](docs/images/screens.png)
 
 > **Early release.** RG DS CORE OS 0.9.2 is the latest public image. The RG DS and the RG DS Plus are both fully supported, on the same card image. [What's new](https://github.com/kleinrein/rgds-core/releases/tag/v0.9.2)
+>
+> Coming in the next release: play together, Beam, Apps (Calculator, Clock and more), Control Center and EasyRPG.
 
 ## Features
 
@@ -25,6 +27,8 @@
 - Touch keyboards and keypads for computers and consoles, a touch mouse for DOS.
 - Arcade vertical games across both panels, two-monitor cabinets, Game & Watch, Virtual Boy in 3D.
 - Game manuals (PDF or CBZ) on the lower screen while you play, DS games too (not 3DS or Game & Watch). A ScreenScraper account downloads them.
+
+![Super Mario Kart with the course map and standings, Sonic the Hedgehog with the act drawn as you explore it, and Mario Kart 64 with the whole course, all on the bottom screen of an RG DS](docs/images/games.png)
 
 ### While you play
 
@@ -44,7 +48,7 @@
 | **Sony** | PlayStation, PSP |
 | **Atari** | 2600, 5200, 7800, Lynx |
 | **Computers** | DOS, Amiga, Commodore 64, ZX Spectrum, Amstrad CPC, MSX |
-| **Handhelds and more** | PC Engine and CD, WonderSwan and Color, Neo Geo Pocket and Color, ColecoVision, Intellivision, arcade, PICO-8, ScummVM, Flash (with Flashpoint packs) |
+| **Handhelds and more** | PC Engine and CD, WonderSwan and Color, Neo Geo Pocket and Color, ColecoVision, Intellivision, arcade, PICO-8, ScummVM, EasyRPG (RPG Maker 2000/2003), Flash (with Flashpoint packs) |
 
 Heavy 3DS, PSP and Dreamcast games may not run optimally.
 
@@ -62,19 +66,29 @@ Heavy 3DS, PSP and Dreamcast games may not run optimally.
 - Kid profiles with age limits and a PIN; Little kid is one screen of big pictures.
 - Play time, streaks, a play journal with a year recap, and "Where you left off".
 
+### Together
+
+- **Play together:** see which handhelds are around and what they are playing. Invite one to a DS game, or join theirs.
+- **[Beam](docs/BEAM.md):** send games, music, videos and books to an RG DS nearby, no router needed. Saves stay put.
+- **[Chat](docs/PICTOCHAT.md):** draw and write to other handhelds over Wi-Fi.
+
+<p align="center"><img alt="An invite on an RG DS Plus from a handheld nearby: Bob wants to play Mario Kart DS, with Not now and Play" src="docs/images/play-together.png" width="360"></p>
+
 ### Apps
 
-- **[PortMaster ports](https://portmaster.games/)**, with game files sent from your phone by QR code, and [your own apps](docs/APPS.md).
+- **Apps** on Home: Calculator, Clock, Flipbook, Notes, Puzzle pack and Hardware test, made for both screens.
+- **[Your own apps](docs/APPS.md):** a folder or zip, listed on the Apps shelf.
+- **[PortMaster ports](https://portmaster.games/)**, with game files sent from your phone by QR code.
 - **Media:** [music](docs/MUSIC.md) with equaliser and visualisers, videos with subtitles, and books, comics and manga.
 - **Files:** copy, move, zip and trash, plus SMB and SFTP network folders.
-- **Album:** photo mode, and send pictures to your phone or PictoChat.
-- **[PictoChat](docs/PICTOCHAT.md):** our own Wi-Fi chat between handhelds.
+- **Album:** photo mode, and send pictures to your phone or to Chat.
 - **[Sound toy](docs/SOUND_TOY.md):** change your voice and make it the startup sound.
-- A hidden game, if you find it.
+- **[Snake](docs/SNAKE.md)** comes built in, with a secret way to it.
 
 ### The system
 
 - First-boot setup that can bring saves over from another card.
+- Control Center: press Select or pull down from the top for Wi-Fi, Bluetooth, Beam, who is nearby and quick settings.
 - Quick boot, low memory use, true sleep on lid close, idle dimming and a sleep timer.
 - Power modes, battery health and a safe shutdown on low battery.
 - Wi-Fi, Bluetooth controllers and headphones (aptX, aptX HD, LDAC).
@@ -88,9 +102,11 @@ Heavy 3DS, PSP and Dreamcast games may not run optimally.
 - Carousel or column Home, touch gestures, animations, haptics, menu sounds and music.
 - 23 [languages](docs/I18N.md), time zones and daylight saving.
 
-![Cartridge, cover and list views](docs/images/library.png)
+![Home with the Apps tile, the Apps page with Calculator selected, and Playtime with a week of play and the most played games, captured on an RG DS Plus](docs/images/plus.png)
 
-![Systems on Home, with game counts and play time, and the storage overview in Device information](docs/images/systems.png)
+![A search for Mario across every system, shown as cartridges, covers and a list, on an RG DS](docs/images/library.png)
+
+![The systems page with Game Boy Advance's games and play time on an RG DS, and Home on an RG DS Plus](docs/images/systems.png)
 
 ![The music player with its visualiser on the upper screen, and the profile list with a Kid profile selected](docs/images/music-profiles.png)
 
@@ -128,6 +144,7 @@ Most systems need none. For the rest, copy your own files into `rgds/bios` (show
 | Intellivision (FreeIntv)                   | **Required**                         | `exec.bin`, `grom.bin`                      |                                                                                                 |
 | Dreamcast (Flycast)                        | Recommended                          | `dc/dc_boot.bin`, `dc/dc_flash.bin`         | Goes in a `dc` subfolder. Without it Flycast's built-in BIOS boots most games.                  |
 | Amiga (PUAE)                               | Recommended                          | A Kickstart ROM whose name starts with `kick` or `amiga-os-` (or contains `kickstart`) | Without one it starts on the free AROS. WHDLoad sets and many games need a real Kickstart. |
+| EasyRPG                                    | Some games                           | `rtp/2000`, `rtp/2003` (folders)                                                       | RPG Maker's Run-Time Package. Games that ship their own files need nothing.                |
 | MSX (blueMSX)                              | Disks and tapes: **required**        | The machine folders from RetroArch's blueMSX pack, copied into the folder | Cartridges run on the free C-BIOS the image supplies.                       |
 | Atari 7800 (ProSystem)                     | Optional                             | `7800 BIOS (U).rom`                         | Shows the Atari logo first.                                                                     |
 | Atari 5200 (a5200)                         | Optional                             | `5200.rom`                                  | Without it the free Altirra OS runs. A few games need the real one.                             |
@@ -155,7 +172,7 @@ DSperate itself builds on two emulators it learned from:
 - [mGBA](https://github.com/mgba-emu/mgba) for GBA, Game Boy and Game Boy Color in RG DS Play.
 - [Tanuki3DS](https://github.com/burhanr13/Tanuki3DS) for the Nintendo 3DS.
 - [Ruffle](https://github.com/ruffle-rs/ruffle) for Flash games, with packs from [Flashpoint Archive](https://flashpointarchive.org/).
-- The [libretro](https://www.libretro.com/) project and the authors of every core we ship: FCEUmm, Snes9x, PicoDrive, Beetle PCE Fast, Mupen64Plus-Next, PCSX ReARMed, PPSSPP, Flycast, Fuse, VICE, PUAE, DOSBox Pure, blueMSX, Caprice32, Stella 2014, ProSystem, a5200, Handy, Beetle VB, Beetle WonderSwan, Beetle NeoPop, Gearcoleco, FreeIntv, fake-08, gw-libretro, FinalBurn Neo, MAME 2003-Plus and ScummVM.
+- The [libretro](https://www.libretro.com/) project and the authors of every core we ship: FCEUmm, Snes9x, PicoDrive, Beetle PCE Fast, Mupen64Plus-Next, PCSX ReARMed, PPSSPP, Flycast, Fuse, VICE, PUAE, DOSBox Pure, blueMSX, Caprice32, Stella 2014, ProSystem, a5200, Handy, Beetle VB, Beetle WonderSwan, Beetle NeoPop, Gearcoleco, FreeIntv, fake-08, gw-libretro, FinalBurn Neo, MAME 2003-Plus, ScummVM and EasyRPG Player.
 
 **The system underneath**
 

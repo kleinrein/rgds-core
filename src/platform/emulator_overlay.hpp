@@ -130,7 +130,7 @@ class EmulatorOverlay {
 
     std::deque<Toast> toasts;
     Toast toast_now;
-    bool toast_on = false, toast_visible = false;
+    bool toast_on = false, toast_visible = false, note_showing = false;
     unsigned long long toast_until = 0;
     uint32_t toast_serial = 0, drawn_toast = ~0u;
     // A screenshot's shutter: both panels flash white and fade (shot- capture tokens).
@@ -244,6 +244,7 @@ class EmulatorOverlay {
         bool ff = ff_active && !menu;
         if (toast_on && clock() >= toast_until) {
             toast_on = false;
+            note_showing = false;
         }
         if (!toast_on && !menu && !toasts.empty() && clock() >= toasts.front().not_before) {
             toast_now = std::move(toasts.front());
@@ -363,7 +364,23 @@ public:
         toasts.clear();
         toast_now = Toast{3, 0, std::move(title), std::move(detail), std::move(header), 0, 0};
         toast_on = true;
+        note_showing = false;
         toast_until = ~0ull;
+        ++toast_serial;
+    }
+
+    // A checkpoint button's note on the lower panel: at once, since it answers a press. Another notice on show
+    // (an achievement) comes back after it.
+    void note(std::string header, std::string title) {
+        std::lock_guard<std::mutex> guard(mutex);
+        if (toast_on && !note_showing) {
+            toast_now.not_before = 0;
+            toasts.push_front(std::move(toast_now));
+        }
+        toast_now = Toast{3, 0, std::move(title), {}, std::move(header), 0, 0};
+        toast_on = true;
+        note_showing = true;
+        toast_until = clock() + 2000;
         ++toast_serial;
     }
 

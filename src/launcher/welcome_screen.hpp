@@ -682,7 +682,7 @@ void App::welcome_top(SDL_Renderer* r, int y) {
     }
     case WelcomeName: {
         welcome_top_heading(r, y, "What's your name?",
-                            "PictoChat shows it to people nearby, and DS games use it as the owner's name.");
+                            "Chat shows it to people nearby, and DS games use it as the owner's name.");
         const std::string name = ds_owner_name();
         round_rect(r, 120, y + 262, 400, 96, 16, "panel");
         const int width = label_width(name, 36, false);
@@ -712,7 +712,7 @@ void App::welcome_top(SDL_Renderer* r, int y) {
     case WelcomeWifi: {
         const bool connected = device_status["wifi_connected"] == "1";
         welcome_top_heading(r, y, connected ? "You're connected" : "Connect to Wi-Fi",
-                            "For box art, updates and PictoChat. Everything else works without it.");
+                            "For box art, updates and Chat. Everything else works without it.");
         ui_icon(r, SettingsIcon::Wifi, 320, y + 278, 72, connected ? "accent" : "muted");
         if (connected) {
             boot_caption(r, device_status["connection"], y + 340, 24, "ink");

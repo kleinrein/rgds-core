@@ -280,6 +280,7 @@ class App {
     std::string games_signature_seen; // what the games folders looked like at the last scan (see watch_games)
     Uint32 games_checked_at = 0;
     bool auto_scrape_pending = false; // watch_games found new games: fetch their artwork once the index step ends
+    bool worker_quiet = false;        // the running worker started by itself (auto artwork): its failure is not news
     fs::path games_keep_selected;     // the game to stay on after a scan that watch_games started
     std::string games_signature() const;
     void watch_games(Uint32 now);
@@ -854,7 +855,7 @@ class App {
         case Page::ShaderPicker:
             return int(shader_choices.size());
         case Page::Controls:
-            return 27;
+            return controls_rows;
         case Page::Wifi:
             return std::max(
                 0, std::atoi(device_status.count("network_count") ? device_status.at("network_count").c_str() : "0"));
@@ -2418,6 +2419,10 @@ class App {
     }
 
     // Controls rows 19-26: what each stick direction presses in systems without a stick.
+    // Controls rows: 17 fast-forward, 18 its style, 19 and 20 the checkpoint buttons, then the stick directions.
+    static constexpr int controls_stick_row = 21, controls_rows = controls_stick_row + 8;
+    // The handheld's button a row sets (0 fast-forward, 1 save, 2 load checkpoint), or -1.
+    static constexpr int controls_action_of(int row) { return row == 17 ? 0 : row == 19 ? 1 : row == 20 ? 2 : -1; }
     static constexpr std::array<const char*, 8> stick_row_names = {
         "Left stick up",  "Left stick down",  "Left stick left",  "Left stick right",
         "Right stick up", "Right stick down", "Right stick left", "Right stick right"};

@@ -303,7 +303,13 @@ inline Env hud_words(const fs::path& app, const fs::path& player) {
         {"Away for {0}", "RGDS_HUD_AWAY"},
         {"Saving your progress\xe2\x80\xa6", "RGDS_HUD_SAVING"},
         {"Returning home\xe2\x80\xa6", "RGDS_HUD_RETURNING"},
-        {"Please keep your handheld on", "RGDS_HUD_KEEP_ON"}};
+        {"Please keep your handheld on", "RGDS_HUD_KEEP_ON"},
+        {"Checkpoint saved", "RGDS_HUD_CHECKPOINT_SAVED"},
+        {"Checkpoint loaded", "RGDS_HUD_CHECKPOINT_LOADED"},
+        {"Could not save", "RGDS_HUD_SAVE_FAILED"},
+        {"Could not load", "RGDS_HUD_LOAD_FAILED"},
+        {"No checkpoint yet", "RGDS_HUD_NO_CHECKPOINT"},
+        {"This game keeps no checkpoints", "RGDS_HUD_OWN_SAVES"}};
     Env env;
     auto language = get(read_fields(player / "preferences.ini"), "language", "en-US");
     static const std::regex valid("[A-Za-z]{2,3}(-[A-Za-z0-9]{2,4})?");

@@ -76,11 +76,11 @@ void App::start_frame(SDL_Renderer* r, int x, int row, int tile, const std::stri
 
 std::string App::category_title(size_t index) {
     static const std::array<std::string, home_count> titles = {
-        "Settings", "Games", "Favourites", "Recents", "PictoChat", "Music", "Album", "Store", "", "Last played"};
+        "Settings", "Games", "Favourites", "Recents", "Chat", "Music", "Album", "Apps", "", "Last played"};
     if (index == last_played_tile) {
         return titles.back();
     }
-    return store_at(index)   ? "Store"
+    return store_at(index)   ? "Apps" // the app store, named Apps on Home (owner, 2026-12-01)
            : album_at(index) ? "Album"
            : media_at(index) ? "Media"
            : music_at(index) ? "Music"

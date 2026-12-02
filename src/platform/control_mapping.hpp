@@ -128,6 +128,20 @@ struct ControlMapping {
     std::string preset = "default", shortcut = "start+menu", shortcut_action = "home";
     int fast_forward_source = 13; // R2 fast-forwards unless a preset or the user says otherwise
     std::string fast_forward_mode = "hold";
+    // Checkpoint buttons: unassigned until the user picks them. Load needs the button held (the menu helper's rule).
+    int save_state_source = control_none, load_state_source = control_none;
+
+    // The buttons that drive the handheld instead of the game: 0 fast-forward, 1 save, 2 load checkpoint.
+    static constexpr int action_count = 3;
+    static constexpr std::array<const char*, action_count> action_keys{"fast_forward_button", "save_state_button",
+                                                                      "load_state_button"};
+    int& action_button(int which) {
+        return which == 1 ? save_state_source : which == 2 ? load_state_source : fast_forward_source;
+    }
+    bool action_source(int source) const {
+        return source != control_none &&
+               (source == fast_forward_source || source == save_state_source || source == load_state_source);
+    }
 
     void apply(const std::map<std::string, std::string>& fields) {
         auto schema = fields.find("schema");
@@ -177,17 +191,22 @@ struct ControlMapping {
         if (action == "menu" || action == "home") {
             shortcut_action = action;
         }
-        int speed = physical_index(value("fast_forward_button"));
-        if (speed >= 0) {
-            fast_forward_source = speed;
+        for (int which = 0; which < action_count; which++) {
+            int assigned = physical_index(value(action_keys[which]));
+            if (assigned >= 0) {
+                action_button(which) = assigned;
+            }
         }
         auto speed_mode = value("fast_forward_mode");
         if (speed_mode == "hold" || speed_mode == "toggle") {
             fast_forward_mode = speed_mode;
         }
-        if ((name == "default" || name == "ab-swap" || name == "left-handed") && !fields.count("fast_forward_button") &&
-            logical_for(fast_forward_source) >= 0) {
-            fast_forward_source = control_none;
+        if (name == "default" || name == "ab-swap" || name == "left-handed") {
+            for (int which = 0; which < action_count; which++) {
+                if (!fields.count(action_keys[which]) && logical_for(action_button(which)) >= 0) {
+                    action_button(which) = control_none;
+                }
+            }
         }
     }
 
@@ -211,9 +230,7 @@ struct ControlMapping {
 
     int source_for(int logical) const { return logical >= 0 && logical < 12 ? sources[logical] : logical; }
 
-    bool used(int source) const {
-        return logical_for(source) >= 0 || (source != control_none && source == fast_forward_source);
-    }
+    bool used(int source) const { return logical_for(source) >= 0 || action_source(source); }
 
     void remap_key_bits(unsigned char* bits, size_t length, bool start_visible = true, bool mainline = false) const {
         std::array<unsigned char, 128> physical{};
@@ -271,7 +288,7 @@ struct ControlMapping {
             } else {
                 value = value ? (logical == 8 || logical == 10 ? -1 : 1) : 0;
             }
-        } else if (mainline || source < 12 || source == fast_forward_source) {
+        } else if (mainline || source < 12 || action_source(source)) {
             type = 0;
             code = 0;
             value = 0;

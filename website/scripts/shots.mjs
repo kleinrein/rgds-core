@@ -15,13 +15,12 @@ const pub = join(site, 'public');
 // these names, so a strip of another size stops the build: check its order and captions, then
 // update the size here and the image sizes in index.astro.
 const strips = {
-  'second-screen.png': { width: 1920, height: 514, names: ['pokemon', 'sma4', 'circuit', 'mk64'] },
-  'library.png': { width: 1440, height: 514, names: ['cartridges', 'covers', 'list'] },
+  'second-screen.png': { width: 1920, height: 514, names: ['pokemon', 'sma4', 'circuit', null] },
 };
 // The systems index.astro lists, in its order.
 const systems = ['nds', '3ds', 'gba', 'gb', 'gbc', 'nes', 'snes', 'md', 'sms', 'pico', 'pce', 'wonderswan', 'ngp', 'arcade',
   'psx', 'psp', 'dc', 'n64', 'vb', 'atari', 'atari5200', 'atari7800', 'lynx', 'coleco', 'intellivision', 'zx', 'c64', 'cpc',
-  'msx', 'amiga', 'dos', 'pico8', 'flash', 'gw', 'scummvm', 'ports'];
+  'msx', 'amiga', 'dos', 'pico8', 'flash', 'gw', 'scummvm', 'easyrpg', 'ports'];
 const shot = (name) => join(pub, 'shots', `${name}.webp`);
 
 await mkdir(join(pub, 'shots'), { recursive: true });
@@ -46,7 +45,11 @@ for (const [file, { width: expectedWidth, height: expectedHeight, names }] of Ob
 }
 
 // Full-size handheld renders (1384x1471, backdrop around the device): trim to the handheld.
-const renders = { home: 'site-home.webp', systems: 'site-systems.webp' };
+const renders = {
+  home: 'site-home.webp', systems: 'site-systems.webp', mk64: 'site-mk64.webp', smk: 'site-smk.webp',
+  sonic: 'site-sonic.webp', cartridges: 'site-cartridges.webp', covers: 'site-covers.webp',
+  list: 'site-list.webp',
+};
 await Promise.all(Object.entries(renders).map(async ([name, file]) => {
   const path = join(repo, 'docs/images', file);
   const { width, height } = await sharp(path).metadata();
@@ -56,6 +59,25 @@ await Promise.all(Object.entries(renders).map(async ([name, file]) => {
   await sharp(path)
     .extract({ left: 104, top: 104, width: 1176, height: 1264 })
     .resize({ width: 1168 })
+    .webp({ quality: 88 })
+    .toFile(shot(name));
+}));
+
+// RG DS Plus renders (tools/device_shot.py --style plus, 2163x2332): trimmed to the handheld at the same
+// proportions as the RG DS ones, so both sit in the same grid.
+const plusRenders = {
+  'plus-cc': 'site-plus-cc.webp', 'plus-apps': 'site-plus-apps.webp', 'plus-playtime': 'site-plus-playtime.webp',
+  'plus-invite': 'site-plus-invite.webp',
+};
+await Promise.all(Object.entries(plusRenders).map(async ([name, file]) => {
+  const path = join(repo, 'docs/images', file);
+  const { width, height } = await sharp(path).metadata();
+  if (width !== 2163 || height !== 2332) {
+    throw new Error(`docs/images/${file} is ${width}x${height}, expected 2163x2332.`);
+  }
+  await sharp(path)
+    .extract({ left: 91, top: 104, width: 1981, height: 2130 })
+    .resize({ width: 936, height: 1010 })
     .webp({ quality: 88 })
     .toFile(shot(name));
 }));

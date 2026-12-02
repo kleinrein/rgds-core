@@ -474,6 +474,16 @@ class AppStoreTest(unittest.TestCase):
         self.store().remove(dict(id='calc'))
         self.assertEqual(f[f'st_{rows["calc"]}_icon'], '')
 
+    def test_an_app_not_installed_shows_the_feeds_icon(self):
+        # rgds-core-apps carries icons/<id>.png; the store crops it like a shelf cover, transparency kept
+        icon_url = (ROOT / 'apps/calculator/icon.png').as_uri()
+        self.write_feed(Path(self.temp.name) / 'online', [entry('paint', icon=icon_url)])
+        self.store().browse(dict(section='tools'))
+        f = self.services.fields
+        icon = Path(f['st_0_icon'])
+        self.assertEqual((icon.name, icon.read_bytes()[:2]), ('icon.bmp', b'BM'))
+        self.assertEqual(f['st_0_cover'], '')
+
     def test_browse_refuses_unknown_sections(self):
         with self.assertRaises(ValueError):
             self.store().browse(dict(section='games'))

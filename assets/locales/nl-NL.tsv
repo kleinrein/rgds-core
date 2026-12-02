@@ -1341,11 +1341,11 @@ Let's get your handheld ready. It takes about a minute.	We maken je handheld kla
 Pick your colour	Kies je kleur
 The menus take it on. You can change it whenever you like.	De menu's nemen hem over. Je kunt hem altijd wijzigen.
 What's your name?	Hoe heet je?
-PictoChat shows it to people nearby, and DS games use it as the owner's name.	PictoChat toont het aan mensen in de buurt en DS-games gebruiken het als naam van de eigenaar.
+Chat shows it to people nearby, and DS games use it as the owner's name.	Chat toont het aan mensen in de buurt en DS-games gebruiken het als naam van de eigenaar.
 Is this the right time?	Klopt de tijd?
 You're connected	Je bent verbonden
 Connect to Wi-Fi	Verbinden met wifi
-For box art, updates and PictoChat. Everything else works without it.	Voor hoesafbeeldingen, updates en PictoChat. Al het andere werkt ook zonder.
+For box art, updates and Chat. Everything else works without it.	Voor hoesafbeeldingen, updates en Chat. Al het andere werkt ook zonder.
 You're all set!	Alles is klaar!
 Play at a comfortable volume, and give your eyes and hands a break.	Speel op een prettig volume en gun je ogen en handen een pauze.
 In a game, the Anbernic button opens saves, cheats and settings.	In een game opent de Anbernic-knop opslag, cheats en instellingen.
@@ -1379,7 +1379,7 @@ Colour	Kleur
 Age limit	Leeftijdsgrens
 Games with no rating	Games zonder classificatie
 Homebrew	Homebrew
-PictoChat	PictoChat
+Chat	Chat
 Cheats	Cheats
 Local wireless	Lokaal draadloos
 Set a PIN	Pincode instellen
@@ -1860,7 +1860,7 @@ Drawing cleared	Tekening gewist
 Nothing to clear	Niets te wissen
 Press Erase again to delete this sound	Druk nogmaals op Wissen om het geluid te verwijderen
 Sound erased	Geluid verwijderd
-Send in PictoChat	Versturen in PictoChat
+Send in Chat	Versturen in Chat
 Send to phone	Naar telefoon sturen
 Connect to Wi-Fi to send pictures to a phone or computer.	Maak verbinding met wifi om afbeeldingen naar een telefoon of computer te sturen.
 Your picture is on the pad. Write or draw beside it, then send.	Je afbeelding staat op het blok. Schrijf of teken ernaast en verstuur.
@@ -2203,7 +2203,7 @@ More than one handheld	Meer dan één console
 Looking for another RG DS	Zoeken naar een andere RG DS
 Not nearby	Niet in de buurt
 Wave	Zwaaien
-Join in PictoChat	Meedoen in PictoChat
+Join in Chat	Meedoen in Chat
 Forget this friend	Deze vriend vergeten
 Keep	Houden
 Forget	Vergeten
@@ -2226,12 +2226,12 @@ You and {0} are friends now	Jij en {0} zijn nu vrienden
 Friends waved while you played	Vrienden zwaaiden terwijl je speelde
 playing {0}	speelt {0}
 playing a game	speelt een spel
-in PictoChat Room {0}	in PictoChat-kamer {0}
+in Chat Room {0}	in Chat-kamer {0}
 away	weg
 on Home	op Home
 1 other nearby	1 ander in de buurt
 {0} others nearby	{0} anderen in de buurt
-Someone is in PictoChat Room {0}	Iemand is in PictoChat-kamer {0}
+Someone is in Chat Room {0}	Iemand is in Chat-kamer {0}
 1 friend here	1 vriend hier
 {0} friends here	{0} vrienden hier
 A short buzz for buttons and taps.	Een korte tril bij knoppen en tikken.
@@ -2321,3 +2321,13 @@ Play with {0}	Spelen met {0}
 {0} needs the game first	{0} heeft het spel eerst nodig
 No DS games to play	Geen DS-games om te spelen
 {0} wants to play. Open Nearby in the Control Center.	{0} wil spelen. Open In de buurt in het bedieningspaneel.
+Get apps	Apps downloaden
+Save checkpoint button	Knop voor spelstand opslaan
+Load checkpoint button	Knop voor spelstand laden
+Press a button for saving	Druk op een knop om op te slaan
+Press a button for loading	Druk op een knop om te laden
+Saves the same checkpoint as the game menu, without opening it.	Slaat dezelfde spelstand op als het spelmenu, zonder het te openen.
+While playing, hold the button for half a second to load.	Houd de knop tijdens het spelen een halve seconde vast om te laden.
+Could not load	Laden mislukt
+No checkpoint yet	Nog geen spelstand
+This game keeps no checkpoints	Dit spel bewaart geen spelstanden

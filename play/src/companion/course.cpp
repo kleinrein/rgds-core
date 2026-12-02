@@ -364,6 +364,10 @@ private:
 
     void draw_standings(Canvas& out, const Look& look, const Font& font, const Box& b) const {
         int y = b.y;
+        // Below the switch's corner at the top right (the manual, the board), when the column runs under it.
+        if (look.reserve_top_h && b.x + b.w > out.w() - look.reserve_top_w) {
+            y = std::max(y, look.reserve_top_h);
+        }
         if (!lap_.empty() && lap_now_ > 0) {
             std::string lap = look.tr("Lap") + " " + std::to_string(std::min<long>(lap_now_, laps_ ? laps_ : lap_now_));
             if (laps_) {

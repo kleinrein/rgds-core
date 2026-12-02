@@ -1341,11 +1341,11 @@ Let's get your handheld ready. It takes about a minute.	Laitetaan laitteesi valm
 Pick your colour	Valitse värisi
 The menus take it on. You can change it whenever you like.	Valikot saavat sen värin. Voit vaihtaa sen milloin vain.
 What's your name?	Mikä sinun nimesi on?
-PictoChat shows it to people nearby, and DS games use it as the owner's name.	PictoChat näyttää sen lähellä oleville, ja DS-pelit käyttävät sitä omistajan nimenä.
+Chat shows it to people nearby, and DS games use it as the owner's name.	Chat näyttää sen lähellä oleville, ja DS-pelit käyttävät sitä omistajan nimenä.
 Is this the right time?	Onko aika oikein?
 You're connected	Yhteys on muodostettu
 Connect to Wi-Fi	Yhdistä Wi-Fi-verkkoon
-For box art, updates and PictoChat. Everything else works without it.	Kansikuvia, päivityksiä ja PictoChatia varten. Kaikki muu toimii ilmankin.
+For box art, updates and Chat. Everything else works without it.	Kansikuvia, päivityksiä ja Chatia varten. Kaikki muu toimii ilmankin.
 You're all set!	Kaikki valmista!
 Play at a comfortable volume, and give your eyes and hands a break.	Pelaa miellyttävällä äänenvoimakkuudella ja anna silmien ja käsien levätä.
 In a game, the Anbernic button opens saves, cheats and settings.	Pelissä Anbernic-painike avaa tallennukset, huijaukset ja asetukset.
@@ -1379,7 +1379,7 @@ Colour	Väri
 Age limit	Ikäraja
 Games with no rating	Ikärajattomat pelit
 Homebrew	Homebrew
-PictoChat	PictoChat
+Chat	Chat
 Cheats	Huijauskoodit
 Local wireless	Paikallinen langaton
 Set a PIN	Aseta PIN-koodi
@@ -1860,7 +1860,7 @@ Drawing cleared	Piirros tyhjennetty
 Nothing to clear	Ei mitään tyhjennettävää
 Press Erase again to delete this sound	Poista ääni painamalla Poista uudelleen
 Sound erased	Ääni poistettu
-Send in PictoChat	Lähetä PictoChatissa
+Send in Chat	Lähetä Chatissa
 Send to phone	Lähetä puhelimeen
 Connect to Wi-Fi to send pictures to a phone or computer.	Yhdistä Wi-Fiin, niin voit lähettää kuvia puhelimeen tai tietokoneeseen.
 Your picture is on the pad. Write or draw beside it, then send.	Kuvasi on lehtiössä. Kirjoita tai piirrä viereen ja lähetä.
@@ -2203,7 +2203,7 @@ More than one handheld	Useampi kuin yksi laite
 Looking for another RG DS	Etsitään toista RG DS:ää
 Not nearby	Ei lähellä
 Wave	Vilkuta
-Join in PictoChat	Liity PictoChatiin
+Join in Chat	Liity Chatiin
 Forget this friend	Unohda tämä ystävä
 Keep	Säilytä
 Forget	Unohda
@@ -2226,12 +2226,12 @@ You and {0} are friends now	Sinä ja {0} olette nyt ystäviä
 Friends waved while you played	Ystävät vilkuttivat, kun pelasit
 playing {0}	pelaa: {0}
 playing a game	pelaa peliä
-in PictoChat Room {0}	PictoChatin huoneessa {0}
+in Chat Room {0}	Chatin huoneessa {0}
 away	poissa
 on Home	Kotivalikossa
 1 other nearby	1 muu lähellä
 {0} others nearby	{0} muuta lähellä
-Someone is in PictoChat Room {0}	Joku on PictoChatin huoneessa {0}
+Someone is in Chat Room {0}	Joku on Chatin huoneessa {0}
 1 friend here	1 ystävä täällä
 {0} friends here	{0} ystävää täällä
 A short buzz for buttons and taps.	Lyhyt värinä painikkeista ja kosketuksista.
@@ -2321,3 +2321,13 @@ Play with {0}	Pelaa: {0}
 {0} needs the game first	{0} tarvitsee pelin ensin
 No DS games to play	Ei DS-pelejä pelattavaksi
 {0} wants to play. Open Nearby in the Control Center.	{0} haluaa pelata. Avaa Lähellä ohjauskeskuksesta.
+Get apps	Hae sovelluksia
+Save checkpoint button	Tallennuspainike
+Load checkpoint button	Latauspainike
+Press a button for saving	Paina tallennuspainiketta
+Press a button for loading	Paina latauspainiketta
+Saves the same checkpoint as the game menu, without opening it.	Tallentaa saman tilan kuin pelivalikko avaamatta sitä.
+While playing, hold the button for half a second to load.	Lataa pitämällä painiketta pelin aikana puoli sekuntia.
+Could not load	Lataus epäonnistui
+No checkpoint yet	Ei vielä tallennustilaa
+This game keeps no checkpoints	Tämä peli ei käytä tallennustiloja

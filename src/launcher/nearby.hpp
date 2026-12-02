@@ -284,7 +284,7 @@ inline std::string doing_text(const Person& p) {
         return p.title.empty() ? "playing a game" : "playing " + p.title;
     }
     if (p.doing == "chat") {
-        return "in PictoChat Room " + room_letter(p.room);
+        return "in Chat Room " + room_letter(p.room);
     }
     if (p.doing == "away") {
         return "away";

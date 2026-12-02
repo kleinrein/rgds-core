@@ -166,7 +166,7 @@ h3 { font-size: 1.0625rem; font-weight: 700; line-height: 1.35; }
 .highlights h3 { font-size: clamp(1.25rem, 2vw, 1.5rem); font-weight: 800; letter-spacing: -0.01em; line-height: 1.2; }
 .highlights p { color: var(--muted); }
 
-.extras { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2rem; margin-top: clamp(2.5rem, 5vw, 4rem); }
+.extras { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2rem; margin-top: clamp(2.5rem, 5vw, 4rem); }
 .extras h3 { margin-bottom: 0.5rem; }
 .extras li { padding-block: 0.5rem; border-top: 1px solid var(--line); color: var(--muted); }
 
@@ -216,7 +216,7 @@ h3 { font-size: 1.0625rem; font-weight: 700; line-height: 1.35; }
   .hero, .split { grid-template-columns: minmax(0, 1fr); }
   .hero-device { max-width: min(100%, 34rem); margin-inline: auto; }
   .split > :first-child { order: 1; max-width: min(100%, 34rem); margin-inline: auto; }
-  .facts, .shots.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .facts, .shots.four, .extras { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .systems { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 

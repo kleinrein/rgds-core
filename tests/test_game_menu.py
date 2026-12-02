@@ -374,6 +374,44 @@ class GameMenuTests(unittest.TestCase):
         request = read_fields(Path(str(self.menu.control) + '.speed-request'))
         self.assertEqual(request['action'], 'fast-forward-off')
 
+    def test_checkpoint_buttons_save_and_load_without_a_menu_or_a_pause(self):
+        self.menu.close_menu()
+        self.menu.paused = False
+        self.menu.core = 'dsperate'
+        keys = ['save-state']
+        self.menu.inputs.poll = lambda: keys.pop(0) if keys else False
+        signals = list(self.child.signals)
+        self.menu.poll()
+        self.assertIsNone(self.menu.menu)
+        self.assertEqual(self.menu.pending['action'], 'quick-save')
+        self.assertIn(' quick-save', self.menu.control.read_text())
+        token = self.menu.pending['token']
+        # Home pressed mid-save waits for the answer instead of stopping the game.
+        keys.append('home')
+        with patch.object(self.menu, 'open') as opened:
+            self.menu.poll()
+            opened.assert_not_called()
+            self.result('saving', token=token)
+            self.menu.poll()
+            self.assertIsNotNone(self.menu.pending)
+            self.result('saved', token=token, checkpoint=False)
+            self.menu.poll()
+            opened.assert_called_once()
+        self.assertEqual(self.menu.pending['action'], 'save-quit')
+        self.assertEqual(self.child.signals[len(signals):].count(signal.SIGSTOP), 0)
+
+    def test_checkpoint_button_load_and_a_silent_bridge(self):
+        self.menu.close_menu()
+        self.menu.paused = False
+        self.menu.core = 'dsperate'
+        keys = ['load-state']
+        self.menu.inputs.poll = lambda: keys.pop(0) if keys else False
+        self.menu.poll()
+        self.assertEqual(self.menu.pending['action'], 'quick-load')
+        self.clock += 11
+        self.menu.poll()
+        self.assertIsNone(self.menu.pending)
+
     def test_saved_acknowledgement_pauses_again_and_stale_ack_is_ignored(self):
         self.request("save")
         self.assertEqual(self.child.signals[-1], signal.SIGCONT)

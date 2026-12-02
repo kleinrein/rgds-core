@@ -211,6 +211,7 @@ void App::start_worker(const std::string& operation, const std::string& payload)
     }
     worker = child;
     worker_action = operation;
+    worker_quiet = false;
     worker_ok = false;
     if (busy_visible) {
         dirty = true;
@@ -307,6 +308,9 @@ void App::poll_service(Uint32 now) {
         auto_scrape_pending = false;
         if (worker_ok && preferences.auto_scrape) {
             start_worker("scrape");
+            // Nobody asked for it: right after a wake Wi-Fi is often still coming back, and "Could not reach
+            // ScreenScraper" for a fetch the player never started is noise. The next scan tries again.
+            worker_quiet = worker > 0 && worker_action == "scrape";
         }
     }
     // Status files change only through workers; poll quickly while one runs.
