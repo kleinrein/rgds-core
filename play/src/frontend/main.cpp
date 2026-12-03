@@ -910,9 +910,17 @@ int main(int argc, char** argv) {
     // queue stayed full (Crazy Taxi at 57 pictures a second, menus included). So for the Dreamcast frames are owed by
     // the clock alone and sound that arrives too late is dropped. Not one frame a pass as for the PSP: a pass that
     // missed a refresh has to run two (tried: 50 pictures a second in the drive instead of 57).
-    // RGDS_PLAY_PACED says so for any core: 0 steered by the sound queue, 1 one frame a pass, 2 by the clock alone.
+    // The PSP is paced by its own sound: a retro_run of the libretro PPSSPP core ends at the game's next flip, not at
+    // the next vblank, so a 30 fps game's run covers two vblanks of game time (more in a loading screen). PPSSPP's
+    // own limiter only defers its wait to FrameTiming::PostSubmit(), which only its standalone NativeFrame calls, so
+    // in libretro nothing waits: one run a pass made 30 fps games run at the pass rate (Tony Hawk's Underground 2
+    // Remix and Monster Hunter Portable 3rd at 40+ fps, game and sound too fast). The sound a run hands over is
+    // exactly the game time it covered, so each run spends that much of the clock.
+    // RGDS_PLAY_PACED says so for any core: 0 steered by the sound queue, 1 one frame a pass, 2 by the clock alone,
+    // 3 by the clock, each frame spending the game time its sound covers.
     const char* paced_env = std::getenv("RGDS_PLAY_PACED");
-    const int pacing = paced_env ? std::atoi(paced_env) : self_paced ? 1 : o.system == "dc" ? 2 : 0;
+    const int pacing = paced_env ? std::atoi(paced_env) : self_paced ? 3 : o.system == "dc" ? 2 : 0;
+    const bool sound_paced = pacing == 3;
     const bool core_paced = pacing == 1;
 
     // On its own on the RG DS the pad is read and grabbed directly. Under RG
@@ -1315,7 +1323,7 @@ int main(int argc, char** argv) {
                 session.companion()->set_shown(!stereo && (second == SecondCompanion || second == SecondSwap));
             session.frame(pressed);
             rumble(std::max(session.core().rumble(), session.companion() ? session.companion()->machine_click() : 0.f));
-            owed -= frame_seconds;
+            size_t sound_frames = 0; // what this frame handed over, for sound pacing
             // A game can change its sound resolution (and so its rate) while it runs.
             if (stream && session.audio_rate() != stream_rate) {
                 stream_rate = session.audio_rate();
@@ -1324,6 +1332,7 @@ int main(int argc, char** argv) {
             }
             if (stream) {
                 size_t n = session.audio(samples.data(), samples.size() / 2);
+                sound_frames = n;
                 if (debug)
                     for (size_t i = 0; i < n * 2; ++i) peak = std::max(peak, std::abs(int(samples[i])));
                 if (debug && session.frames() % 60 == 0) {
@@ -1345,8 +1354,14 @@ int main(int argc, char** argv) {
             } else {
                 // No sound device or converter: the core's sound still has to go somewhere, or a libretro core's
                 // buffer grows by ~11 MB a minute until the game runs out of memory.
-                while (session.audio(samples.data(), samples.size() / 2) > 0) {}
+                for (size_t n; (n = session.audio(samples.data(), samples.size() / 2)) > 0;) sound_frames += n;
             }
+            // A silent frame (or no sound at all) spends one frame of the clock. Fast-forward keeps one frame a frame,
+            // so it stays at its three times.
+            if (sound_paced && sound_frames && !fast)
+                owed -= double(sound_frames) / double(session.audio_rate());
+            else
+                owed -= frame_seconds;
         }
 
         if (session.companion()) {
