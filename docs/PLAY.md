@@ -173,7 +173,7 @@ A `[map.<name>]` section is a second screen captured instead of `[map]` while it
 
 Conditions are `memN[address] [& mask] == a | b`, `!= a`, or `in lo..hi`, joined with `and`; addresses and values are hex. A parse error names the file and line, and that profile is skipped; the game still plays.
 
-Shipped today:
+Shipped today (the player-facing list is [GAMES.md](GAMES.md); add a new profile there too):
 
 | Code | Game | State |
 | --- | --- | --- |

@@ -21,7 +21,7 @@
 
 ### Two screens
 
-- Maps, HUDs, teams and battle panels on the bottom screen. [Games](docs/PLAY.md)
+- Maps, HUDs, teams and battle panels on the bottom screen. [All dual-screen games](docs/GAMES.md)
 - Touch keyboards and keypads for computers and consoles, a touch mouse for DOS.
 - Arcade vertical games across both panels, two-monitor cabinets, Game & Watch, Virtual Boy in 3D.
 - Game manuals (PDF or CBZ) on the lower screen while you play, DS games too (not 3DS or Game & Watch). A ScreenScraper account downloads them.

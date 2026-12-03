@@ -6,6 +6,7 @@ Start with the [project README](../README.md).
 
 | Guide | What it covers |
 | --- | --- |
+| [Dual-screen games](GAMES.md) | Every game and system that uses both screens |
 | [Saves](SAVES.md) | Battery saves, checkpoints, import/export and backups |
 | [Cheats](CHEATS.md) | Action Replay codes in DSCore: the database, the menu and per-game memory |
 | [Artwork](SCREENSCRAPER.md) | Where covers come from and how matching works |
