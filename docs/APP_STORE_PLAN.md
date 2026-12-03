@@ -144,6 +144,7 @@ across the hinge as one motion (the kit has helpers for that). What each launch 
 | Notes | the page as a whole, the notebook's other pages as a strip | a magnified writing area that follows where you write | pages flip from one screen to the other |
 | Hardware test | what the device reports: live input state, touch traces, mic waveform, sensor readouts | where you press, touch, blow and speak | a touch on the bottom draws its point on a mirrored map above, to spot dead zones |
 | Flipbook | playback, onion skin of the frames around | the canvas | a finished frame slides up into the film strip |
+| Paintbox | the whole picture at full size, where the zoomed easel is, live previews of effects, drawings and paper | the easel, the tool rail, the options and the paints | Save to Album throws confetti across both screens |
 | Puzzle pack | the board as a whole, hints, timer | the area you play in, zoomed | solved lines rise into the overview |
 | ↳ Solitaire (Klondike) | foundations, stock and waste: where cards go | the tableau you drag cards in | a card sent home flies up to its foundation; the win cascade falls down through the hinge |
 | ↳ Sudoku | the whole grid, the chosen digit lit everywhere, timer | the box you are in, big, with pencil marks, and the digit pad | a finished row, column or box lifts and shines on the grid above |
@@ -162,6 +163,7 @@ across the hinge as one motion (the kit has helpers for that). What each launch 
 | Notes | ours | handwriting or typing; send a note through PictoChat |
 | Hardware test | ours | buttons, sticks, both touch screens, rumble, mic level, speakers, dead pixels, battery. For testers and support |
 | Flipbook | ours | draw below, play above, onion skin, save a GIF to the Album |
+| Paintbox | ours | brush, spray, a bucket that pours rainbows and patterns, shapes, stamps, mirror drawing, magic effects, colouring pages, painting on Album photos. Not in the signed feed yet |
 | Puzzle pack | ours | solitaire, sudoku, picture logic, mines |
 | Snake | ours, included | the launcher's easter egg moved into an app (2026-12-01): in the image, installed on first start, removable; the five taps on the battery open it |
 | Chess | ours | Stockfish (GPL) with our board; two handhelds over Nearby later |
@@ -289,9 +291,11 @@ store games, a PIN for Kid installs, search.
 **Phase 3 — The catalogue (ongoing).** The rest of the own apps, packs, listed entries with reviewed hashes.
 Started 2026-11-30, host-tested only: **Clock** (`apps/clock`: face, world map with day and night from Natural Earth
 110m (public domain), timer dial, stopwatch laps flying up, alarms that ring while it is open), **Notes**
-(`apps/notes`: the page above, a magnified writing window below, pages turning across the hinge, PNG export),
+(`apps/notes`: plain notes and checklists, the note on the top panel, the list or the keyboard below; redone 2026-12-03),
 **Flipbook** (`apps/flipbook`: canvas with onion skin below, playback and film strip above, own GIF and PNG
-encoders), and the kit's gaps closed (sound, capture, all buttons, multi-touch, every haptic, the cross-panel stage,
+encoders), **Paintbox** (`apps/paintbox`, 2026-12-03: paint below with the whole picture above, the photo desk's
+stamps and lenses, a scanline bucket that recolours a line's soft edge, drawings autosaved, Save to Album), and the
+kit's gaps closed (sound, capture, all buttons, multi-touch, every haptic, the cross-panel stage,
 the launcher's keyboard and list motion, `tr()`). Next: Puzzle pack, Chess, Internet radio, packs.
 
 **Phase 4 — Homebrew and games.** The homebrew shelves as the store's Games section (their feed then gains the

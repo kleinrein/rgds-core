@@ -19,10 +19,10 @@ class PackagingRecordTests(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
         names = (
-            "build/device/rgds-launcher", "build/device/librgdsbridge.so", "assets/emulator-profiles/dsperate.ini",
-            "runtime/inventory.sh", "THIRD_PARTY.md", "VERSION", "packaging/update_guard.py",
-            "packaging/update-trust.json", "README.md", "docs/DEVELOPMENT.md", "docs/SCREENSCRAPER.md",
-            "docs/PERFORMANCE.md"
+            "build/device/rgds-launcher", "build/device/rgds-run", "build/device/librgdsbridge.so",
+            "assets/emulator-profiles/dsperate.ini", "runtime/inventory.sh", "THIRD_PARTY.md", "VERSION",
+            "packaging/update_guard.py", "packaging/update-trust.json", "README.md", "docs/DEVELOPMENT.md",
+            "docs/SCREENSCRAPER.md", "docs/PERFORMANCE.md"
         )
         for name in names:
             path = self.root / name
@@ -37,6 +37,8 @@ class PackagingRecordTests(unittest.TestCase):
                 for name in ("rgds-launcher", "librgdsbridge.so")
             }
         )
+        self.runtime_record = dict(sha256=package.sha(self.root / "build/device/rgds-run"))
+        (self.root / "build/device/rgds-run.json").write_text(json.dumps(self.runtime_record))
         (self.root / "build/device/build.json").write_text(json.dumps(self.rgds_record))
         dist = self.root / "dist"
         dist.mkdir()
@@ -79,6 +81,7 @@ class PackagingRecordTests(unittest.TestCase):
         self.addCleanup(patch.stopall)
         patch.object(package, "ROOT", self.root).start()
         patch.object(package, "validate_rgds_build", return_value=self.rgds_record).start()
+        patch.object(package, "validate_runtime", return_value=self.runtime_record).start()
         patch.object(package, "validate_experimental", return_value=self.experimental_record).start()
         patch.object(package, 'validate_vulkan', return_value=self.vulkan_record).start()
         patch.object(package, "validate_play", return_value=self.play_record).start()

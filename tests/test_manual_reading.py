@@ -17,6 +17,7 @@ import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'runtime'))
+sys.path.insert(0, str(Path(__file__).resolve().parent / 'reference'))
 sys.path.insert(0, str(ROOT / 'tests'))
 sys.path.insert(0, str(ROOT))
 from game_menu import GameMenu
@@ -344,6 +345,17 @@ class ManualTileTests(unittest.TestCase):
 
     def test_a_manual_beside_the_game_and_a_tap(self):
         (self.root / 'game.pdf').write_bytes(scanned_pdf())
+        self.assertEqual(self.run_menu('200 tap 520 386\n260 release\n'), ['Manual request (preview): manual:1'])
+
+    def test_a_childs_tile_is_for_a_manual_in_the_childs_folder(self):
+        (self.library / 'manual.pdf').write_bytes(scanned_pdf())
+        kid = self.data / 'profiles/p1'
+        kid.mkdir(parents=True)
+        (self.data / 'profiles/active').write_text('p1\n')
+        self.assertEqual(self.run_menu('200 tap 520 386\n260 release\n'), [])
+        own = kid / 'library' / self.library.name
+        own.mkdir(parents=True)
+        (own / 'manual.pdf').write_bytes(scanned_pdf())
         self.assertEqual(self.run_menu('200 tap 520 386\n260 release\n'), ['Manual request (preview): manual:1'])
 
     def test_no_manual_no_tile(self):

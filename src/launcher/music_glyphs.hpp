@@ -34,6 +34,7 @@ enum class MusicGlyph {
     Expand,
     Film,
     Book,
+    Beam,
     Count
 };
 
@@ -207,6 +208,15 @@ inline float music_glyph_distance(MusicGlyph glyph, float x, float y) {
                         triangle(p, {9.8f, 9.2f}, {9.8f, 15.8f}, {15.6f, 12.5f}));
     case MusicGlyph::Book: // open, two pages either side of the spine
         return std::min(box(p, {6.9f, 12}, {4.7f, 7.4f}, 1.3f), box(p, {17.1f, 12}, {4.7f, 7.4f}, 1.3f));
+    case MusicGlyph::Beam: { // a point sending out two waves
+        float d = circle(p, {5, 12}, 2.4f);
+        for (const float radius : {7.4f, 13.2f}) {
+            const float reach = radius * .7071f;
+            d = std::min(d, std::max(std::fabs(circle(p, {5, 12}, radius)) - 1.15f, std::fabs(p.y - 12) - (p.x - 5)));
+            d = std::min({d, circle(p, {5 + reach, 12 - reach}, 1.15f), circle(p, {5 + reach, 12 + reach}, 1.15f)});
+        }
+        return d;
+    }
     case MusicGlyph::Expand: {
         float d = 1e9f;
         for (int corner = 0; corner < 4; corner++) {

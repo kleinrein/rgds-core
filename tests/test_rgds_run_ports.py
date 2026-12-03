@@ -220,23 +220,29 @@ class RgdsRunPortPlanTests(unittest.TestCase):
         self.same(self.port("renpy", attr={"runtime": ["renpy_8.1"]}))
         self.same(self.port("plain", files={"game": elf64_needing(b"libSDL2.so"), "x.so": b"\x7fELF"}))
 
-    def test_missing_compat_files_go_to_python(self):
+    def test_missing_compat_files_are_installed_and_the_port_starts_anyway(self):
+        # offline here: the install (runtime/portmaster.py compat, a child) fails, as it may for a player
         self.install_portmaster(compat=False)
         rom = self.port()
         shutil.rmtree(self.work, ignore_errors=True)
         shutil.copytree(self.template, self.work, symlinks=True)
+        tools = self.work / "tools"
+        tools.mkdir()
+        asked = self.work / "asked.txt"
+        (tools / "python3").write_text(f'#!/bin/sh\necho "$@" >> "{asked}"\nexit 1\n')
+        (tools / "python3").chmod(0o755)
         done = subprocess.run(
             [str(base.PROBE), "plan", "portmaster",
              str(self.app),
              str(self.data),
              str(rom), "1", "", "0"],
-            env=self.env,
+            env=dict(self.env, PATH=f"{tools}{os.pathsep}{self.env['PATH']}"),
             capture_output=True,
             text=True
         )
         result = json.loads([l for l in done.stdout.splitlines() if l.startswith("@@")][-1][2:])
-        self.assertEqual(result["error"], "Unsupported")
-        self.assertFalse((self.work / "portmaster/ports").exists() and any((self.work / "portmaster/home").glob("*")))
+        self.assertNotIn("error", result)
+        self.assertIn(f"runtime/portmaster.py compat --app {self.app}", asked.read_text())
 
     # ---- apps ----
 
@@ -263,6 +269,23 @@ class RgdsRunPortPlanTests(unittest.TestCase):
         self.same(rom, prepare=False)
         plan = self.same(rom, env={"PROBE_RGDS_OS": "1"})
         self.assertEqual(plan["env"]["RGDS_SCREENS"], "both")
+
+    def test_app_data_is_the_profiles_own_and_shared_data_is_split_once(self):
+        rom = self.make_app()
+        self.t("rgds/userdata/apps/tool/notes/n1.txt").write_text("written before profiles kept their own")
+        self.t("rgds/userdata/apps/tool/cache/big.bin").write_text("a cache")
+        self.t("rgds/userdata/profiles/p2/ds.ini").write_text("name=Kid\n")
+        self.t("rgds/userdata/profiles/p3/apps/tool/mine.txt").write_text("already its own")
+        self.t("rgds/userdata/profiles/index.ini").write_text("[p2]\nname=Kid\n[p3]\nname=Other\n")
+        self.t("rgds/userdata/profiles/active").write_text("p2\n")
+        plan = self.same(rom)
+        self.assertEqual(plan["env"]["RGDS_APP_DATA"], str(self.data / "profiles/p2/apps/tool"))
+        self.assertEqual(plan["env"]["RGDS_PLAYER_DATA"], str(self.data / "profiles/p2"))
+        self.assertEqual(plan["env"]["RGDS_DATA"], str(self.data))
+        self.t("rgds/userdata/apps/.per-profile").write_text("split already\n")
+        self.same(rom)  # once split, nothing is copied again
+        self.t("rgds/userdata/profiles/active").unlink()
+        self.same(rom, error="No profile is selected")
 
     def test_an_app_program_and_its_blockers(self):
         binary = self.make_app("bin", ini="exec=tool\n", files={"tool": "#!/bin/sh\n"})
@@ -367,7 +390,7 @@ class RgdsRunPortRunnerTests(unittest.TestCase):
     def env(self, **extra):
         env = dict(os.environ)
         env["PATH"] = str(self.f.bin) + os.pathsep + env.get("PATH", "")
-        for key in ("RGDS_FORCE_AUTOLOAD", "RGDS_START_FRESH", "RGDS_PYTHON_RUNNER", "RGDS_SESSION_PLATFORM"):
+        for key in ("RGDS_FORCE_AUTOLOAD", "RGDS_START_FRESH", "RGDS_SESSION_PLATFORM"):
             env.pop(key, None)
         env.update(
             RGDS_RUN_NO_FALLBACK="1",

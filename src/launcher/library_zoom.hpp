@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include "launcher/scroll_rail.hpp"
 
 namespace rgds {
 
@@ -159,6 +160,8 @@ struct ZoomWall {
     int x(size_t index) const { return left() + int(index % size_t(columns)) * stride(); }
 
     int y(size_t index, int scroll) const { return top + 4 + int(index / size_t(columns)) * stride() - scroll; }
+
+    ScrollRail rail(size_t count) const { return ScrollRail::of(top, height, height, maximum(count)); }
 
     // The scroll that puts this game's row in the middle of the wall.
     int centred(size_t index, size_t count) const {

@@ -197,6 +197,24 @@ class SnakeAppTests(unittest.TestCase):
         report = self.run_app('--frames', '5', '--still')
         self.assertEqual((report['level'], report['best']), ('3', '42'))
 
+    def test_another_profile_does_not_take_the_owners_scores(self):
+        userdata = self.root / 'userdata'
+        (userdata / 'profiles/p2').mkdir(parents=True)
+        (userdata / 'snake.ini').write_text('speed=3\nbest=42\n')
+        report = self.run_app('--frames', '5', '--still', env={'RGDS_PLAYER_DATA': str(userdata / 'profiles/p2')})
+        self.assertEqual(report['best'], '0')
+        # The owner (the player folder is userdata itself) still takes them over.
+        report = self.run_app(
+            '--frames',
+            '5',
+            '--still',
+            env={
+                'RGDS_PLAYER_DATA': str(userdata) + '/',
+                'RGDS_APP_DATA': str(self.root / 'own')
+            }
+        )
+        self.assertEqual(report['best'], '42')
+
     def test_every_word_is_translated(self):
         source = (ROOT / 'apps/snake/src/main.cpp').read_text()
         words = set(re.findall(r'\btr\("([^"]+)"\)', source))

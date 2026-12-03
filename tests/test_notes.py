@@ -1,8 +1,8 @@
-"""Notes (apps/notes): the host build run headless with the kit's scripts (--drag, --press, --tap, --frames, --shot):
-a stroke written in the magnified window lands on the page above, pages turn across the hinge and a new one is made
-past the last, undo/redo, the eraser, a typed text block, everything saved in page files and found again after a
-restart, a page exported as a PNG, the page sheet's new/delete, SIGTERM saving while idle, shots in light and dark,
-and the device zip passing apps.py check/install."""
+"""Notes (apps/notes): the host build run headless with the kit's scripts (--press, --tap, --top-tap, --touch-hold,
+--frames, --shot): a note typed on the keyboard is saved in its own file and found again, checklists continue on Enter
+and end on Enter in an empty item, Backspace takes an item's box away, a tap on the top panel ticks an item, an empty
+note is never kept, a held row's Delete moves the note to trash/, SELECT pins it first, an unreadable file is kept,
+SIGTERM saves while idle, shots in light and dark, and the device zip passing apps.py check/install."""
 import os
 from pathlib import Path
 import shutil
@@ -20,11 +20,9 @@ ROOT = Path(__file__).resolve().parents[1]
 HOST = ROOT / 'build/apps/host/notes/notes'
 ZIP = ROOT / 'build/apps/notes.zip'
 
-# The layout the app draws (apps/notes/src/main.cpp).
-TOP_K = 544 / 1600  # page units to top-panel layout units
-PAGE_X, PAGE_Y = 16, 12
-TOOLS_Y = 442
-TOOL_X = {'pen': 37, 'marker': 88, 'eraser': 139, 'text': 190}
+# The bottom panel while writing (apps/notes/src/main.cpp and the kit's keyboard, its keys from y 186).
+CHECKLIST = '240,128'
+KEY = {'h': '315,298', 'i': '387,253', 'enter': '590,297', 'backspace': '592,206'}
 
 
 def build(target):
@@ -74,15 +72,6 @@ def read_png(path):
     return width, height, rows
 
 
-def dark_pixels(rows, x0, y0, x1, y1, level=110):
-    """How many pixels in the box are ink-dark (light theme paper is near white)."""
-    count = 0
-    for y in range(max(0, y0), min(len(rows), y1)):
-        for x in range(max(0, x0), min(len(rows[0]), x1)):
-            if sum(rows[y][x]) / 3 < level: count += 1
-    return count
-
-
 @unittest.skipUnless(shutil.which('sdl2-config'), 'SDL2 headers are needed for the host build')
 class NotesApp(unittest.TestCase):
     @classmethod
@@ -94,7 +83,7 @@ class NotesApp(unittest.TestCase):
         self.root = Path(self.temp.name)
         self.data = self.root / 'data'
         self.env = dict(os.environ, SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy', RGDS_APP_DATA=str(self.data))
-        for name in ('RGDS_DATA', 'RGDS_APPKIT_THEME', 'RGDS_APPKIT_LANGUAGE'):
+        for name in ('RGDS_DATA', 'RGDS_PLAYER_DATA', 'RGDS_APPKIT_THEME', 'RGDS_APPKIT_LANGUAGE'):
             self.env.pop(name, None)
 
     def tearDown(self):
@@ -109,267 +98,161 @@ class NotesApp(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         return result
 
-    def dump(self):
-        out = self.run_app('--dump').stdout
-        info = {'pages': [], 'texts': [], 'strokes': []}
+    def notes(self):
+        """The notes as --dump lists them, in the list's order: [{id, pinned, title, text}]."""
+        out, found = self.run_app('--dump').stdout, []
         for line in out.splitlines():
-            if line.startswith('pages: '): info['count'] = int(line.split()[1])
-            elif line.startswith('current: '): info['current'] = int(line.split()[1])
-            elif line.startswith('page '):
-                words = line.split()
-                fields = dict(word.split('=') for word in words[4:])
-                info['pages'].append({'id': words[2], 'paper': words[3], **{k: int(v) for k, v in fields.items()}})
+            if line.startswith('note '):
+                words = line.split(' ', 4)
+                found.append({'id': words[1], 'pinned': words[2] == 'pinned=1', 'title': words[4][6:]})
             elif line.startswith('  text: '):
-                info['texts'].append(line[8:])
-            elif line.startswith('  stroke '):
-                info['strokes'].append(line.split()[1:])
-        return info
+                found[-1]['text'] = line[8:].replace('\\n', '\n')
+        return found
 
-    def stroke_box(self, stroke):
-        box = [word for word in stroke if word.startswith('box=')][0][4:]
-        (x0, y0), (x1, y1) = (tuple(int(v) for v in corner.split(',')) for corner in box.split('-'))
-        return x0, y0, x1, y1
+    def write(self, *keys):
+        """Taps on the writing toolbar and keyboard."""
+        out = []
+        for k in keys:
+            out += ['--tap', CHECKLIST if k == 'checklist' else KEY[k]]
+        return out
 
-    def test_stroke_lands_on_the_page_and_survives_a_restart(self):
-        # A stroke across the magnified window on the bottom panel...
-        self.run_app('--frames', '3', '--drag', '100,200,360,250,14', '--shot', str(self.root / 'one'))
-        info = self.dump()
-        self.assertEqual(info['count'], 1)
-        self.assertEqual(info['pages'][0]['strokes'], 1)
-        self.assertGreaterEqual(info['pages'][0]['points'], 10)
-        x0, y0, x1, y1 = self.stroke_box(info['strokes'][0])
-        # ...lands at half the finger's size on the page (the window is magnified twice).
-        self.assertAlmostEqual(x1 - x0, 130, delta=14)
-        self.assertAlmostEqual(y1 - y0, 25, delta=14)
-        # The top panel shows it small, where the page has it.
-        _, _, rows = read_png(self.root / 'one-top.png')
-        box = [
-            int(PAGE_X + x0 * TOP_K) - 2,
-            int(PAGE_Y + y0 * TOP_K) - 2,
-            int(PAGE_X + x1 * TOP_K) + 3,
-            int(PAGE_Y + y1 * TOP_K) + 3
-        ]
-        self.assertGreater(dark_pixels(rows, *box), 20)
-        self.assertEqual(dark_pixels(rows, 300, 250, 540, 400), 0)  # and nowhere else on the page
-        # The page has its own small file; the state is a few lines.
-        page_file = self.data / 'pages' / (info['pages'][0]['id'] + '.txt')
-        self.assertTrue(page_file.read_text().startswith('notes-page 1\npaper lined\ns p 0 '))
-        self.assertLess(len((self.data / 'state.ini').read_text()), 400)
+    def seed(self, name, text, pinned=0, modified=1000):
+        (self.data / 'notes').mkdir(parents=True, exist_ok=True)
+        (self.data / 'notes' /
+         (name + '.txt')).write_text('rgds-note 1\ncreated 1\nmodified %d\npinned %d\n\n%s' % (modified, pinned, text))
 
-        # R past the last page makes a new one and turns to it; L turns back.
-        self.run_app('--frames', '3', '--press', 'R', '--wait', '40')
-        info = self.dump()
-        self.assertEqual((info['count'], info['current']), (2, 2))
-        self.assertEqual(info['pages'][1]['strokes'], 0)
-        # An empty last page does not make another.
-        self.run_app('--frames', '3', '--press', 'R', '--wait', '40')
-        self.assertEqual(self.dump()['count'], 2)
-        self.run_app('--frames', '3', '--press', 'L', '--wait', '40')
-        self.assertEqual(self.dump()['current'], 1)
-
-        # A restart finds the stroke again, drawn in the same place.
-        self.run_app('--frames', '2', '--shot', str(self.root / 'two'))
-        again = self.dump()
-        self.assertEqual(again['strokes'][0], info['strokes'][0])
-        _, _, rows = read_png(self.root / 'two-top.png')
-        self.assertGreater(dark_pixels(rows, *box), 20)
-
-    def test_flip_is_one_motion_across_the_hinge(self):
-        self.run_app('--frames', '3', '--drag', '100,200,300,240,10')
-        # Half way through the turn the new page is on its way up from the bottom panel...
+    def test_a_typed_checklist_is_saved_and_found_again(self):
+        # Y: a new note; Checklist on, "hi", Enter (a new item), "h", Enter, Enter in the empty item (the list ends), "h"
         self.run_app(
-            '--frames', '3', '--press', 'R', '--wait', '40', '--shot-step', '14', '--shot', str(self.root / 'flip')
+            '--frames', '3', '--press', 'Y', *self.write('checklist', 'h', 'i', 'enter', 'h', 'enter', 'enter', 'h'),
+            '--press', 'START'
         )
-        _, _, bottom = read_png(self.root / 'flip-step-bottom.png')
-        _, _, top = read_png(self.root / 'flip-step-top.png')
-        paper = (255, 253, 247)
-        self.assertGreater(sum(row.count(paper) for row in bottom[:200]), 10000)  # the page, on the lower panel
-        # ...while the old page has slid up, off the top: its lower part is the panel's ground already.
-        self.assertLess(sum(row[:560].count(paper) for row in top[380:420]), 4000)
-        # And at the end it is in place on the top panel, the bottom back to the writing window.
-        _, _, top = read_png(self.root / 'flip-top.png')
-        self.assertGreater(sum(row.count(paper) for row in top[200:400]), 100000)
+        notes = self.notes()
+        self.assertEqual(len(notes), 1)
+        self.assertEqual(notes[0]['text'], '[ ] hi\n[ ] h\nh')
+        self.assertEqual(notes[0]['title'], 'hi')
+        files = list((self.data / 'notes').glob('*.txt'))
+        self.assertEqual(len(files), 1)
+        self.assertTrue(files[0].read_text().startswith('rgds-note 1\n'))
+        # Found again after a restart, and selected.
+        self.assertIn('selected=' + files[0].stem, (self.data / 'state.ini').read_text())
 
-    def test_undo_redo_and_eraser(self):
-        self.run_app('--frames', '3', '--drag', '100,150,260,170,8', '--drag', '100,250,260,270,8', '--press', 'B')
-        self.assertEqual(self.dump()['pages'][0]['strokes'], 1)
-        self.run_app('--frames', '3', '--drag', '100,320,200,330,8', '--press', 'B', '--press', 'X')
-        self.assertEqual(self.dump()['pages'][0]['strokes'], 2)
-        # The eraser takes the strokes it touches, as one undoable step.
-        eraser = '%d,%d' % (TOOL_X['eraser'], TOOLS_Y)
-        self.run_app('--frames', '3', '--tap', eraser, '--drag', '180,100,180,360,12', '--press', 'B')
-        self.assertEqual(self.dump()['pages'][0]['strokes'], 2)
-        self.run_app('--frames', '3', '--tap', eraser, '--drag', '180,100,180,360,12')
-        self.assertEqual(self.dump()['pages'][0]['strokes'], 0)
-
-    def test_marker_and_colours(self):
+    def test_backspace_at_an_items_start_takes_its_box_away(self):
         self.run_app(
-            '--frames', '3', '--tap', '%d,%d' % (TOOL_X['marker'], TOOLS_Y), '--tap', '336,442', '--drag',
-            '100,200,250,200,8'
+            '--frames', '3', '--press', 'Y', *self.write('checklist', 'h', 'backspace', 'backspace', 'h'), '--press',
+            'START'
         )
-        info = self.dump()
-        self.assertEqual(info['strokes'][0][:2], ['m', 'colour=2'])
+        self.assertEqual([n['text'] for n in self.notes()], ['h'])
 
-    def test_typed_text_block(self):
-        # SELECT opens the kit's keyboard on the bottom panel; A types the focused key, START is Done.
+    def test_an_empty_note_is_never_kept(self):
+        self.run_app('--frames', '3', '--press', 'Y', '--press', 'START', '--press', 'Y', '--press', 'B')
+        self.assertEqual(self.notes(), [])
+        self.assertEqual(list((self.data / 'notes').glob('*.txt')) if (self.data / 'notes').exists() else [], [])
+
+    def test_a_tap_on_the_top_panel_ticks_an_item(self):
+        self.seed('n1', 'Shopping\n[ ] Milk\n[x] Bread\n')
+        # The first item's box: left of the text, on the row under the title (56 + 42 + 10 + 15).
+        self.run_app('--frames', '3', '--top-tap', '55,123')
+        self.assertEqual(self.notes()[0]['text'], 'Shopping\n[x] Milk\n[x] Bread\n')
+        self.run_app('--frames', '3', '--top-tap', '55,153')
+        self.assertEqual(self.notes()[0]['text'], 'Shopping\n[x] Milk\n[ ] Bread\n')
+
+    def test_select_pins_a_note_first(self):
+        self.seed('n1', 'Newer', modified=2000)
+        self.seed('n2', 'Older', modified=1000)
+        self.run_app('--frames', '3', '--press', 'DOWN SELECT')
+        notes = self.notes()
+        self.assertEqual([(n['title'], n['pinned']) for n in notes], [('Older', True), ('Newer', False)])
+
+    def test_hold_and_delete_moves_the_note_to_trash(self):
+        self.seed('n1', 'Keep', modified=2000)
+        self.seed('n2', 'Throw away', modified=1000)
+        # The second row (76 + 64 + 32), held; then the sheet's Delete.
+        self.run_app('--frames', '3', '--touch-hold', '300,172,40', '--wait', '5', '--tap', '320,264')
+        self.assertEqual([n['title'] for n in self.notes()], ['Keep'])
+        trashed = list((self.data / 'trash').glob('n2-*.txt'))
+        self.assertEqual(len(trashed), 1)
+        self.assertIn('Throw away', trashed[0].read_text())
+
+    def test_l_moves_the_caret_out_of_a_checklist_item(self):
+        self.seed('n1', 'Title\n[ ] Milk')
+        # A: the caret at the end; four L reach the item's text start, the fifth leaves the item for the title's end.
+        self.run_app('--frames', '3', '--press', 'A L L L L L', *self.write('h'), '--press', 'START')
+        self.assertEqual(self.notes()[0]['text'], 'Titleh\n[ ] Milk')
+
+    def test_home_on_a_new_empty_note_keeps_nothing(self):
+        # --frames ends the way Home does: save, then quit, with the empty note still open.
+        self.run_app('--frames', '3', '--press', 'Y')
+        self.assertEqual(self.notes(), [])
+        self.assertEqual(list((self.data / 'notes').iterdir()) if (self.data / 'notes').exists() else [], [])
+
+    def test_a_ticked_empty_item_is_kept(self):
         self.run_app(
-            '--frames', '3', '--press', 'SELECT', '--press', 'A', '--press', 'RIGHT', '--press', 'A', '--shot-step',
-            '6', '--shot', str(self.root / 'typing'), '--press', 'START'
+            '--frames', '3', '--press', 'Y', *self.write('checklist'), '--top-tap', '55,71', '--press', 'START'
         )
-        info = self.dump()
-        self.assertEqual(info['pages'][0]['texts'], 1)
-        self.assertEqual(len(info['texts'][0]), 2)
-        typed = info['texts'][0]
-        # Typing, closed mid-word, is still kept.
-        self.run_app('--frames', '3', '--press', 'SELECT', '--press', 'A')
-        info = self.dump()
-        self.assertEqual(info['pages'][0]['texts'], 2)
-        self.assertIn(typed, info['texts'])
-        # B on the keyboard keeps what was typed too (B is Undo everywhere else in Notes; Undo takes it back). The
-        # window came back on the second block's line, so SELECT reopens that block and types at its end.
-        second = [text for text in info['texts'] if text != typed][0]
-        self.run_app('--frames', '3', '--press', 'SELECT', '--press', 'A', '--press', 'B')
-        info = self.dump()
-        self.assertEqual(info['pages'][0]['texts'], 2)
-        self.assertIn(second + second[-1], info['texts'])
-        # Undo (B again, the keys away) takes that edit back in one step.
-        self.run_app('--frames', '3', '--press', 'SELECT', '--press', 'A', '--press', 'B', '--press', 'B')
-        self.assertIn(second + second[-1], self.dump()['texts'])
+        self.assertEqual([n['text'] for n in self.notes()], ['[x] '])
 
-    def test_typed_text_wraps_at_the_page_edge(self):
-        # 90 letters in one word: the line breaks before the page's right edge instead of running off it.
-        self.run_app('--frames', '3', '--press', 'SELECT', '--press', ' '.join(['A'] * 90), '--press', 'START')
-        text = self.dump()['texts'][0]
-        lines = text.split('\\n')
-        self.assertGreater(len(lines), 1)
-        self.assertEqual(sum(len(line) for line in lines), 90)
-        self.assertLess(max(len(line) for line in lines), 60)
-
-    def test_select_reopens_the_block_on_its_line(self):
-        # Done moves the window to the next line; Up goes back to the typed one and SELECT reopens that block
-        # (typing at its end) instead of starting another over it.
-        self.run_app('--frames', '3', '--press', 'SELECT', '--press', 'A A', '--press', 'START', '--wait', '20')
+    def test_delete_right_after_an_edit_trashes_the_edit_and_leaves_no_copy_behind(self):
+        self.seed('n1', 'Keep', modified=2000)
+        self.seed('n2', 'Old', modified=1000)
+        (self.data / 'notes/n2.txt.bak').write_text('an older copy')
+        # Open the second note, type "h", Done (it is now the newest, the first row), then at once hold it and Delete.
         self.run_app(
-            '--frames', '3', '--press', 'UP', '--wait', '20', '--press', 'SELECT', '--press', 'A', '--press', 'START'
+            '--frames', '3', '--press', 'DOWN A', *self.write('h'), '--press', 'START', '--touch-hold', '300,108,40',
+            '--wait', '5', '--tap', '320,264'
         )
-        info = self.dump()
-        self.assertEqual(info['pages'][0]['texts'], 1)
-        self.assertEqual(len(info['texts'][0]), 3)
-        # On the next line SELECT starts a new block there.
-        self.run_app('--frames', '3', '--press', 'SELECT', '--press', 'A', '--press', 'START')
-        self.assertEqual(self.dump()['pages'][0]['texts'], 2)
+        self.assertEqual([n['title'] for n in self.notes()], ['Keep'])
+        trashed = list((self.data / 'trash').glob('n2-*.txt'))
+        self.assertEqual(len(trashed), 1)
+        self.assertTrue(trashed[0].read_text().endswith('Oldh'))
+        self.assertFalse((self.data / 'notes/n2.txt.bak').exists())
 
-    def test_closed_while_typing_keeps_the_window(self):
-        self.run_app('--frames', '3', '--wait', '5')
-        before = (self.data / 'state.ini').read_text()
-        wy = [line for line in before.splitlines() if line.startswith('wy=')][0]
-        # Closed with the keys up: the window saved is the writing one, not the short one above the keys.
-        self.run_app('--frames', '3', '--press', 'SELECT', '--press', 'A')
-        after = (self.data / 'state.ini').read_text()
-        self.assertIn(wy, after.splitlines())
+    def test_done_keeps_the_page_where_it_was(self):
+        self.seed('n1', 'Long\n' + '\n'.join('line %d' % i for i in range(40)))
+        before, after = self.root / 'before', self.root / 'after'
+        self.run_app('--frames', '3', '--shot', str(before))
+        self.run_app('--frames', '3', '--press', 'A', *self.write('h'), '--press', 'START', '--shot', str(after))
+        _, _, top = read_png(str(before) + '-top.png')
+        _, _, end = read_png(str(after) + '-top.png')
+        # The title's rows (y 56-98) show other text now: the page still shows the end, where the caret was.
+        self.assertNotEqual([r[40:300] for r in top[60:96]], [r[40:300] for r in end[60:96]])
 
-    def test_pad_picks_the_ink(self):
-        # The page sheet's Ink item (down, down, right) steps through the four inks.
-        self.run_app(
-            '--frames', '3', '--press', 'START', '--press', 'DOWN', '--press', 'DOWN', '--press', 'RIGHT', '--press',
-            'A', '--press', 'A', '--press', 'B', '--drag', '100,200,250,200,8'
-        )
-        self.assertEqual(self.dump()['strokes'][0][:2], ['p', 'colour=2'])
-
-    def test_new_page_from_an_empty_page_makes_none(self):
-        self.run_app('--frames', '3', '--press', 'START', '--press', 'A', '--wait', '40')
-        self.assertEqual(self.dump()['count'], 1)
-        self.run_app(
-            '--frames', '3', '--drag', '100,200,300,240,10', '--press', 'START', '--press', 'A', '--wait', '40'
-        )
-        self.assertEqual(self.dump()['count'], 2)
-        # Back on page 1, New page turns to the empty page after it rather than making another.
-        self.run_app(
-            '--frames', '3', '--press', 'L', '--wait', '40', '--press', 'START', '--press', 'A', '--wait', '40'
-        )
-        info = self.dump()
-        self.assertEqual((info['count'], info['current']), (2, 2))
-
-    def test_unreadable_page_file_is_kept(self):
-        self.run_app('--frames', '3', '--drag', '100,200,300,240,10')
-        self.run_app('--frames', '3', '--press', 'R', '--wait', '40', '--drag', '100,200,300,240,10')
-        info = self.dump()
-        bad = self.data / 'pages' / (info['pages'][0]['id'] + '.txt')
-        bad.write_text('not a page\n')
-        result = self.run_app('--frames', '3')
-        self.assertIn('could not be read', result.stderr)
-        self.assertEqual(self.dump()['count'], 1)
-        self.assertFalse(bad.exists())
-        self.assertEqual((self.data / 'pages' / (bad.name + '.bad')).read_text(), 'not a page\n')
-
-    def test_export_png(self):
-        self.run_app('--frames', '3', '--drag', '100,200,360,250,14')
-        # START opens the page sheet; Export is the last item, across the bottom row (down three times).
-        self.run_app(
-            '--frames', '3', '--press', 'START', '--press', 'DOWN', '--press', 'DOWN', '--press', 'DOWN', '--press',
-            'A', '--shot', str(self.root / 'sheet')
-        )
-        exports = sorted((self.data / 'exports').glob('notes-page-1-*.png'))
-        self.assertEqual(len(exports), 1)
-        width, height, rows = read_png(exports[0])
-        self.assertEqual((width, height), (1600, 1200))
-        self.assertGreater(dark_pixels(rows, 100, 0, 800, 400), 200)  # the stroke, full size
-        self.assertEqual(rows[1150][1500], (255, 253, 247))  # light paper, whatever the theme
-        self.assertLess(exports[0].stat().st_size, 400000)  # deflated, not stored
-
-    def test_page_sheet_new_move_delete(self):
-        self.run_app('--frames', '3', '--drag', '100,200,300,240,10')
-        self.run_app('--frames', '3', '--press', 'START', '--press', 'A', '--wait', '40')  # New page
-        info = self.dump()
-        self.assertEqual((info['count'], info['current']), (2, 2))
-        new_id = info['pages'][1]['id']
-        # Move it earlier: it becomes page 1.
-        self.run_app('--frames', '3', '--press', 'START', '--press', 'DOWN', '--press', 'A', '--press', 'B')
-        info = self.dump()
-        self.assertEqual((info['pages'][0]['id'], info['current']), (new_id, 1))
-        # Delete needs a second press.
-        self.run_app('--frames', '3', '--press', 'START', '--press', 'RIGHT', '--press', 'A', '--press', 'B')
-        self.assertEqual(self.dump()['count'], 2)
-        self.run_app('--frames', '3', '--press', 'START', '--press', 'RIGHT', '--press', 'A', '--press', 'A')
-        info = self.dump()
-        self.assertEqual(info['count'], 1)
-        self.assertFalse((self.data / 'pages' / (new_id + '.txt')).exists())
-        # Paper: lined, dotted, plain.
-        self.run_app(
-            '--frames', '3', '--press', 'START', '--press', 'DOWN', '--press', 'DOWN', '--press', 'A', '--press', 'B'
-        )
-        self.assertEqual(self.dump()['pages'][0]['paper'], 'dotted')
+    def test_unreadable_note_file_is_kept(self):
+        (self.data / 'notes').mkdir(parents=True)
+        (self.data / 'notes/n9.txt').write_text('not a note')
+        self.seed('n1', 'Fine')
+        self.run_app('--frames', '3')
+        self.assertEqual([n['title'] for n in self.notes()], ['Fine'])
+        self.assertEqual((self.data / 'notes/n9.txt.bad').read_text(), 'not a note')
 
     def test_sigterm_saves_while_idle(self):
-        self.run_app('--frames', '3', '--drag', '100,200,300,240,10')
+        self.seed('n1', 'Idle')
         env = dict(self.env)
         process = subprocess.Popen([str(HOST)], env=env, cwd=self.temp.name)
         try:
             time.sleep(1.5)
             # Idle: the app sleeps (a few kit wake-ups a second at most).
-            ticks = os.times()
             usage = subprocess.check_output(['ps', '-o', 'cputime=', '-p', str(process.pid)], text=True).strip()
             time.sleep(2)
             later = subprocess.check_output(['ps', '-o', 'cputime=', '-p', str(process.pid)], text=True).strip()
             seconds = lambda s: sum(float(part) * 60**i for i, part in enumerate(reversed(s.split(':'))))
-            self.assertLess(seconds(later) - seconds(usage), .2, (usage, later, ticks))
-            (self.data / 'state.ini').unlink()
+            self.assertLess(seconds(later) - seconds(usage), .2, (usage, later))
             process.send_signal(signal.SIGTERM)
             self.assertEqual(process.wait(timeout=10), 0)
         finally:
             if process.poll() is None: process.kill()
-        self.assertTrue((self.data / 'state.ini').exists())
-        self.assertEqual(self.dump()['pages'][0]['strokes'], 1)
+        self.assertIn('selected=n1', (self.data / 'state.ini').read_text())
 
     def test_shots_light_and_dark(self):
-        self.run_app('--frames', '3', '--drag', '100,200,360,250,14')
+        self.seed('n1', 'Shopping\n[ ] Milk\n')
         for theme in ('light', 'dark'):
-            with self.subTest(theme=theme):
-                shot = self.root / theme
-                self.run_app('--frames', '4', '--shot', str(shot), theme=theme)
-                for side in ('top', 'bottom'):
-                    width, height, _ = read_png('%s-%s.png' % (shot, side))
-                    self.assertEqual((width, height), (640, 480))
+            for script in ([], ['--press', 'A']):
+                with self.subTest(theme=theme, writing=bool(script)):
+                    shot = self.root / theme
+                    self.run_app('--frames', '4', *script, '--shot', str(shot), theme=theme)
+                    for side in ('top', 'bottom'):
+                        width, height, _ = read_png('%s-%s.png' % (shot, side))
+                        self.assertEqual((width, height), (640, 480))
 
 
 @unittest.skipUnless(shutil.which('zig') and shutil.which('sdl2-config'), 'zig is needed for the device build')
@@ -384,7 +267,7 @@ class NotesPackage(unittest.TestCase):
             manifest = archive.read('notes/app.ini').decode()
         for line in (
             'name=Notes', 'exec=notes', 'screens=both', 'rating=PEGI 3', 'category=create', 'network=0',
-            'author=RG DS Core', 'version=1.0.0'
+            'author=RG DS Core', 'version=1.1.0'
         ):
             self.assertIn(line, manifest)
         with tempfile.TemporaryDirectory() as root:

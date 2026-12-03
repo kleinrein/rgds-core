@@ -46,7 +46,12 @@ void App::dual_badge(SDL_Renderer* r, int cx, int cy, int size) {
 
 bool App::game_manual(size_t index) {
     const auto& game = model.games[index];
-    return !game.demo && manual_game(game.path, game.system, item_folder(index));
+    if (game.demo) {
+        return false;
+    }
+    // A DS game's reader gets this player's folder (runtime/emulators.py, RGDS_MANUAL_ART).
+    const bool ds = game.system == "nds" && system_for_path(game.path) == "nds";
+    return manual_game(game.path, game.system, ds ? player_item_folder(index) : item_folder(index));
 }
 
 void App::manual_badge(SDL_Renderer* r, int cx, int cy, int size) {

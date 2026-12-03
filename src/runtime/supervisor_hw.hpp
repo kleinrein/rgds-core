@@ -178,8 +178,7 @@ public:
     virtual bool sleep(bool lid, const fs::path& app) {
         // rgds-run system when the release has it (helpers_system.hpp), else the Python script: same arguments.
         const auto run = app / "bin/rgds-run";
-        const bool native =
-            is_file(run) && ::access(run.c_str(), X_OK) == 0 && getenv_opt("RGDS_PYTHON_HELPERS").value_or("") != "1";
+        const bool native = is_file(run) && ::access(run.c_str(), X_OK) == 0;
         auto child = native
                          ? Child::spawn({run.string(), "system", lid ? "sleep_lid" : "sleep", "--data", data.string()})
                          : Child::spawn({"python3", "-B", python_script(app, "system_controls.py"),

@@ -11,6 +11,7 @@ import emulators
 import library
 import save_guard
 from test_runtime import Fixture
+import game_runner  # tests/reference, on the path with test_runtime's
 
 DSIWARE, DS_UNIT, DSI_ONLY = 0x00030004, 2, 3
 
@@ -139,9 +140,9 @@ class DsiWareTests(Fixture):
 
     def test_a_refused_launch_leaves_its_words_for_the_launcher(self):
         rom = self.game('ware.dsi', srl())
-        argv = ['emulators.py', 'launch', '--app', str(self.app), '--data', str(self.data), '--rom', str(rom)]
+        argv = ['game_runner.py', 'launch', '--app', str(self.app), '--data', str(self.data), '--rom', str(rom)]
         with patch.object(sys, 'argv',
-                          argv), patch.object(emulators, 'run', side_effect=dsiware.Unreadable(dsiware.NEEDS_BIOS)):
-            self.assertEqual(emulators.main(), 1)
+                          argv), patch.object(game_runner, 'run', side_effect=dsiware.Unreadable(dsiware.NEEDS_BIOS)):
+            self.assertEqual(game_runner.main(), 1)
         message = self.data / 'emulators/rgds-play/launch-message.txt'
         self.assertEqual(message.read_text().strip(), dsiware.NEEDS_BIOS)

@@ -30,6 +30,7 @@ the loopback interface.
 import argparse
 import ctypes
 import ctypes.util
+import fcntl
 import hashlib
 import json
 import os
@@ -783,6 +784,7 @@ class Beam:
         self.stop_event = threading.Event()
         self.quit = False
         self.published_at = 0.0
+        self.starting = False  # the radio is coming up
         self.advert_sent = None
         self.declined_nonces = set()
 
@@ -1337,6 +1339,7 @@ class Beam:
         with self.lock:
             out = dict(pid=os.getpid(), me=self.name, ident=self.ident.hex(), serial=self.serial)
             out['visible'] = int(t < self.visible_until)
+            out['starting'] = int(self.starting)
             out['visible_left'] = max(0, int(self.visible_until - t))
             peers = sorted(
                 (p for p in self.peers.values() if t - p[1] < GONE_AFTER), key=lambda p: (-p[0].rssi, p[0].name)
@@ -1388,13 +1391,32 @@ class Beam:
     # -- the loop
 
     def serve(self):
+        # One at a time: a helper still putting its radio away finishes before this one touches it or the socket.
+        with open(self.run_folder / 'beam.lock', 'w') as lock:
+            deadline = now() + 15
+            while True:
+                try:
+                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    break
+                except OSError:
+                    if now() > deadline:
+                        self.log('another helper is still running')
+                        return 1
+                    time.sleep(.1)
+            return self._serve_commands()
+
+    def _serve_commands(self):
         self.socket_path.unlink(missing_ok=True)
         commands = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
         commands.bind(str(self.socket_path))
         os.chmod(self.socket_path, 0o600)
+        self.starting = True
+        self.publish(force=True)
         radio = self.air.start()
+        self.starting = False
         if not radio:
-            self.result = dict(outcome='failed', message='Bluetooth did not start.')
+            # (its own serial, so a second failure is not taken for one already seen)
+            self.result = dict(outcome='failed', message='Bluetooth did not start.', serial=f'start{os.getpid()}')
             self.publish(force=True)
             fields = read_fields(self.status_path)
             fields['pid'] = 0
@@ -1437,15 +1459,16 @@ class Beam:
                     self.advert_sent = key
                 self.publish()
                 if wanted is None and self.job is None:
-                    if now() - quiet_since > 3:
+                    if now() - quiet_since > 3 and not select.select([commands], [], [], 0)[0]:
                         break
                 else:
                     quiet_since = now()
         finally:
+            # Deaf before the radio goes: a command sent from here on starts the next helper instead of being lost.
+            self.socket_path.unlink(missing_ok=True)
+            commands.close()
             self.stop_event.set()
             self.air.stop()
-            commands.close()
-            self.socket_path.unlink(missing_ok=True)
             with self.lock:
                 self.visible_until = 0
                 self.peers = {}

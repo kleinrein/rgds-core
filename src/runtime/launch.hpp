@@ -13,7 +13,7 @@ struct LaunchArgs {
     int handoff_fd = -1;
 };
 
-// emulators.run: the session's exit code. Throws Unsupported before anything is touched when Python must do it.
+// emulators.run: the session's exit code.
 int run(const LaunchArgs& args);
 
 } // namespace rgds::run

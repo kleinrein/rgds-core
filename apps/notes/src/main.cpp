@@ -1,27 +1,27 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Notes for RG DS Core: a notebook of handwritten and typed pages across both panels.
+// Notes for RG DS Core: plain notes, the way a phone or a Mac keeps them.
 //
-// The top panel is the page as a whole, with the notebook's other pages as a strip beside it and a frame showing
-// where the writing window is. The bottom panel is that window, magnified twice: you write big with a finger and it
-// lands small and neat on the page above. The window moves on like a line of text: when the writing nears its
-// right edge it slides on after a short pause, A (or the return key) starts the next line, the D-pad (and the
-// stick, and two fingers where the kit reports them) moves it anywhere. L and R turn the page: the page rises from
-// the bottom panel through the hinge onto the top one (or drops back down), one motion.
+// The top panel is the note itself, a clean page: its title, its text, checklists you can tick with a finger (on
+// the RG DS's touch top panel). The bottom panel is the list of notes (pinned first, then the newest), and while
+// you write it is the keyboard with a small toolbar: Done, Checklist and caret arrows. What you type appears on the
+// page above, as on a laptop. Everything is saved as you go; an empty note is dropped when you leave it.
 //
-//   notes                        the app (rgds-appkit; --frames/--shot/--press/--tap as the kit documents)
-//   notes --dump                 no window: print the notebook in $RGDS_APP_DATA (pages, strokes, text)
+//   List:  D-pad choose, A open, Y new note, X options (pin, delete), SELECT pin, touch: tap opens, hold for options
+//   Write: the launcher's keyboard (B or START leaves), SELECT checklist, L/R move the caret, tap the page above
+//
+//   notes          the app (rgds-appkit; --frames/--shot/--press/--tap as the kit documents)
+//   notes --dump   no window: print the notes in $RGDS_APP_DATA
 #include "notebook.hpp"
-#include "render.hpp"
 
 #include "rgds/appkit.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <ctime>
 #include <filesystem>
-#include <map>
 #include <string>
 #include <vector>
 
@@ -32,50 +32,35 @@ using kit::Button;
 using kit::Canvas;
 using kit::Rgb;
 using kit::Screen;
-using notes::Item;
-using notes::Op;
-using notes::Page;
-using notes::Paper;
-using notes::View;
+using notes::Note;
 
 namespace {
 
-enum class Tool {
-    Pen,
-    Marker,
-    Eraser,
-    Text
-};
-constexpr int tool_count = 4;
-
 // ---- layout (640 x 480 on each panel) ----------------------------------------------------------------------------
-constexpr double zoom = 2.0;          // the writing window: bottom layout units per page unit
-const Box page_box{16, 12, 544, 408}; // the whole page on the top panel (4:3, as the page)
-constexpr double top_k = 544.0 / notes::page_w;
-const Box strip_box{572, 12, 56, 408}; // the notebook's pages, beside it
-constexpr int thumb_w = 56, thumb_h = 42, thumb_step = 52, strip_first = 44;
-constexpr int top_hints_cy = 440, top_hints_cy2 = 464; // two rows of key hints under the page
-const Box write_full{0, 0, 640, 396};                  // the writing window on the bottom panel
-const Box tool_track{12, 414, 204, 56};                // pen, marker, eraser, text
-constexpr int colour_x = 226, colour_w = 44;           // four ink swatches
-const Box undo_box{410, 418, 50, 48}, redo_box{466, 418, 50, 48}, newline_box{522, 418, 50, 48},
-    menu_box{578, 418, 50, 48};
-const Box flip_low{96, 30, 448, 336}; // where a page sits on the bottom panel as it flips (4:3)
-// The page sheet (START).
-const Box sheet_box{24, 20, 592, 440};
-// New page, Delete, Move earlier, Move later, Paper, Ink, then Export across the whole last row.
-constexpr int menu_items = 7;
+// Top: the page.
+constexpr int page_top = 56;          // the first row's top on the panel
+constexpr int page_bottom_list = 440; // the page's last visible row while the list shows (hints below)
+constexpr int page_bottom_edit = 476;
+// Bottom, the list.
+constexpr int list_top = 76, list_bottom = 436, row_h = 64, header_h = 34;
+const Box new_box{564, 12, 60, 52};
+// Bottom, the options sheet.
+const Box sheet_box{120, 92, 400, 300};
 
-Box menu_item(int i) {
-    if (i == menu_items - 1) {
-        return {48, 96 + 3 * 74, 544, 64};
-    }
-    return {48 + (i % 2) * 280, 96 + (i / 2) * 74, 264, 64};
+Box sheet_button(int i) {
+    return {sheet_box.x + 24, sheet_box.y + 74 + i * 70, sheet_box.w - 48, 56};
 }
 
-const Box sheet_close{536, 32, 64, 52};
+// Bottom, writing: the toolbar above the keyboard (its keys start at 186).
+const Box done_box{16, 100, 124, 56}, check_box{152, 100, 176, 56};
 
-std::string data_folder() {
+Box arrow_box(int i) { // up, down (the keyboard has its own left and right)
+    return {500 + i * 64, 100, 58, 56};
+}
+
+const Rgb danger{226, 78, 72};
+
+std::string env_data_folder() {
     if (const char* d = std::getenv("RGDS_APP_DATA"); d && *d) {
         return d;
     }
@@ -83,1564 +68,1124 @@ std::string data_folder() {
     return (fs::path(home ? home : ".") / ".rgds-apps" / "notes").string();
 }
 
-std::string place_name(const std::string& path);
+std::vector<Note> read_notes(const std::string& data, std::string* set_aside) {
+    std::vector<Note> out;
+    std::error_code ec;
+    const fs::path dir = fs::path(data) / "notes";
+    for (const auto& e : fs::directory_iterator(dir, ec)) {
+        if (e.path().extension() != ".txt") {
+            continue;
+        }
+        Note n;
+        n.id = e.path().stem().string();
+        std::string body;
+        if (!notes::read_file(e.path().string(), body)) {
+            continue;
+        }
+        if (!notes::parse(body, n)) {
+            // Not a note this app can read: kept beside the others under another name, never overwritten.
+            fs::path aside = e.path();
+            aside += ".bad";
+            fs::rename(e.path(), aside, ec);
+            if (set_aside) {
+                *set_aside = aside.filename().string();
+            }
+            continue;
+        }
+        out.push_back(std::move(n));
+    }
+    return out;
+}
 
-class Notes : public kit::App {
+void sort_notes(std::vector<Note>& v) {
+    std::stable_sort(v.begin(), v.end(), [](const Note& a, const Note& b) {
+        if (a.pinned != b.pinned) {
+            return a.pinned;
+        }
+        if (a.modified != b.modified) {
+            return a.modified > b.modified;
+        }
+        return a.id > b.id;
+    });
+}
+
+class NotesApp : public kit::App {
 public:
-    std::string data;
-
-    std::vector<Page> pages;
-    int cur = 0, next_id = 1;
-    Tool tool = Tool::Pen;
-    int colour = 0;
-
     void load(const kit::Store& s) override {
-        pages.clear();
-        for (const auto& id : s.list("pages")) {
-            std::string body;
-            Page p;
-            p.id = id;
-            if (!notes::read_file(page_path(id), body)) {
-                std::fprintf(stderr, "notes: page %s has no file (%s), left out\n", id.c_str(), page_path(id).c_str());
-                continue;
-            }
-            if (!notes::parse(body, p)) {
-                // Not a page this app can read: set aside beside the others (never overwritten), not lost.
-                std::error_code ec;
-                std::string aside = page_path(id) + ".bad";
-                for (int n = 2; fs::exists(aside, ec); n++) {
-                    aside = page_path(id) + "." + std::to_string(n) + ".bad";
-                }
-                fs::rename(page_path(id), aside, ec);
-                std::fprintf(stderr, "notes: page %s could not be read, kept as %s\n", id.c_str(), aside.c_str());
-                set_aside_ = fs::path(aside).filename().string();
-                continue;
-            }
-            pages.push_back(std::move(p));
-        }
-        next_id = int(std::max(1L, s.integer("next_id", 1)));
-        for (const auto& p : pages) {
-            if (p.id.size() > 1) {
-                next_id = std::max(next_id, std::atoi(p.id.c_str() + 1) + 1);
-            }
-        }
-        if (pages.empty()) {
-            pages.push_back(new_page(Paper(std::clamp(s.integer("paper", 0), 0L, 2L))));
-        }
-        cur = int(std::clamp(s.integer("page", 0), 0L, long(pages.size()) - 1));
-        tool = Tool(std::clamp(s.integer("tool", 0), 0L, 2L)); // never start in text
-        colour = int(std::clamp(s.integer("colour", 0), 0L, long(notes::colours - 1)));
-        auto& p = pages[size_t(cur)];
-        if (s.has("wx")) {
-            p.wx = s.number("wx"), p.wy = s.number("wy");
-        }
-        enter_page(false);
+        data_ = data_dir();
+        notes_ = read_notes(data_, &set_aside_);
+        sort_notes(notes_);
+        select_id(s.get("selected"));
+        list_follow(false);
     }
 
     void save(kit::Store& s) const override {
-        fs::create_directories(fs::path(data) / "pages");
-        std::vector<std::string> ids;
-        for (const auto& p : pages) {
-            ids.push_back(p.id);
-            if (p.dirty && notes::write_atomic(page_path(p.id), notes::serialise(p))) {
-                p.dirty = false;
+        std::error_code ec;
+        fs::create_directories(fs::path(data_) / "notes", ec);
+        for (const auto& n : notes_) {
+            if (!n.dirty) {
+                continue;
+            }
+            // A note with nothing written in is never kept (Home while a new note is still empty).
+            if (notes::blank(n.text)) {
+                remove_files(n.id);
+                n.dirty = false;
+            } else if (kit::write_durably(note_path(n.id), notes::serialise(n))) {
+                n.dirty = false;
             }
         }
-        for (const auto& id : dropped_) {
-            std::error_code ec;
-            fs::remove(page_path(id), ec);
+        if (!notes_.empty()) {
+            s.set("selected", notes_[size_t(sel_)].id);
         }
-        dropped_.clear();
-        s.set_list("pages", ids);
-        s.set("page", cur);
-        s.set("next_id", next_id);
-        s.set("tool", int(tool == Tool::Text ? Tool::Pen : tool));
-        s.set("colour", colour);
-        s.set("paper", int(pages[size_t(cur)].paper));
-        // While typing the window is the short one above the keys: keep where it was before they came up.
-        s.set("wx", keyboard_open_ ? saved_wx_ : twx_);
-        s.set("wy", keyboard_open_ ? saved_wy_ : twy_);
     }
 
-    void update(const kit::Input& real, double dt) override;
+    void update(const kit::Input& in, double dt) override;
     void draw_top(Canvas& c) override;
     void draw_bottom(Canvas& c) override;
 
 private:
-    // ---- the writing window (page units) ---------------------------------------------------------------------
-    double wx_ = 0, wy_ = 0, twx_ = 0, twy_ = 0;
-
-    Box write_box() const { return keyboard_open_ ? Box{0, 0, 640, kb_.bounds().y - 4} : write_full; }
-
-    double ww() const { return write_box().w / zoom; }
-
-    double wh() const { return write_box().h / zoom; }
-
-    // The window's y with this baseline two thirds down (room above for capitals, below for descenders).
-    double line_wy(double baseline) const { return baseline - .66 * wh(); }
-
-    int baseline_now() const { return notes::snap_baseline(twy_ + .66 * wh()); }
-
-    double clamp_x(double x) const { return std::clamp(x, 0.0, notes::page_w - ww()); }
-
-    double clamp_y(double y) const { return std::clamp(y, 0.0, notes::page_h - wh()); }
-
-    View bottom_view() const {
-        View v;
-        v.ox = wx_, v.oy = wy_, v.k = zoom, v.dx = write_box().x, v.dy = write_box().y;
-        return v;
-    }
-
-    View top_view() const {
-        View v;
-        v.k = top_k, v.dx = page_box.x, v.dy = page_box.y;
-        return v;
-    }
-
-    void move_window(double x, double y, bool instant = false) {
-        twx_ = clamp_x(x), twy_ = clamp_y(y);
-        if (instant || !animations()) {
-            wx_ = twx_, wy_ = twy_;
-        }
-        auto& p = pages[size_t(cur)];
-        p.wx = twx_, p.wy = twy_;
-        save_soon();
-        redraw();
-    }
-
-    void next_line() {
-        const int b = baseline_now() + notes::line_gap;
-        if (b > notes::last_line) {
-            haptic(Haptic::Edge);
-            toast(tr_("The last line: R turns to a new page"), 0);
-            return;
-        }
-        haptic(Haptic::Tick);
-        move_window(notes::margin_x - 40, line_wy(b));
-    }
-
-    // ---- pages -----------------------------------------------------------------------------------------------
-    std::string page_path(const std::string& id) const { return (fs::path(data) / "pages" / (id + ".txt")).string(); }
-
-    Page new_page(Paper paper) {
-        Page p;
-        p.id = "p" + std::to_string(next_id++);
-        p.paper = paper;
-        p.dirty = true;
-        return p;
-    }
-
-    Page& page() { return pages[size_t(cur)]; }
-
-    const Page& page() const { return pages[size_t(cur)]; }
-
-    // The window where it was on this page, or at the first line.
-    void enter_page(bool animate_it) {
-        auto& p = page();
-        const double x = p.wx >= 0 ? p.wx : notes::margin_x - 40;
-        const double y = p.wy >= 0 ? p.wy : line_wy(notes::first_line);
-        twx_ = clamp_x(x), twy_ = clamp_y(y);
-        if (!animate_it) {
-            wx_ = twx_, wy_ = twy_;
-        }
-        erase_hidden_.clear();
-        gen_++;
-    }
-
-    void flip(int dir);
-    void land_flip();
-
-    // ---- editing ---------------------------------------------------------------------------------------------
-    int gen_ = 0; // bumped on anything that changes how the page looks (caches key on it)
-    Item stroke_;
-    bool drawing_ = false, erasing_ = false, panning_ = false;
-    std::vector<bool> erase_hidden_;
-    double erase_x_ = -1, erase_y_ = -1;
-    double last_x_ = 0, last_y_ = 0, last_w_ = 0;
-    uint32_t last_ms_ = 0;
-    uint32_t advance_at_ = 0;
-    double pan_x_ = 0, pan_y_ = 0;
-
-    void commit(Op op) {
-        page().commit(std::move(op));
-        gen_++;
-        save_soon();
-        redraw();
-    }
-
-    void undo(bool back) {
-        if (back ? page().step_back() : page().step_forward()) {
-            haptic(Haptic::Back);
-            gen_++;
-            save_soon();
-            redraw();
-        } else {
-            haptic(Haptic::Edge);
-        }
-    }
-
-    void set_tool(Tool t) {
-        if (t == tool) {
-            return;
-        }
-        tool = t;
-        haptic(Haptic::Select);
-        save_soon();
-        redraw();
-    }
-
-    void pen_down(double x, double y, uint32_t ms);
-    void pen_move(double x, double y, uint32_t ms);
-    void pen_up();
-    void erase_at(double x, double y);
-    void erase_end();
-    void writing_touch(const kit::Input& in);
-    void maybe_advance();
-    void toolbar_tap(int x, int y);
-
-    // ---- typing ----------------------------------------------------------------------------------------------
-    kit::Keyboard kb_;
-    bool keyboard_open_ = false;
-    int edit_index_ = -1;   // the text block being typed (in the page's items while typing)
-    bool edit_new_ = false; // it was not on the page before
-    Item edit_before_;
-    double saved_wx_ = 0, saved_wy_ = 0; // the window before the keys came up
-    std::string prev_text_;              // the text and cursor before this step's key (undone when there's no room)
-    int prev_cursor_ = 0;
-    void type_here();
-    bool wrap_line();
-    void open_text(int index, double x, double baseline);
-    void close_text(bool keep);
-    void typing_input(const kit::Input& in);
-    void follow_caret();
-
-    std::string& edit_text() { return page().items[size_t(edit_index_)].text; }
-
-    // ---- the page sheet --------------------------------------------------------------------------------------
-    bool menu_ = false, delete_armed_ = false;
-    int menu_focus_ = 0;
-    std::string last_export_;
-    std::string set_aside_; // a page file that could not be read, set aside at load (said once)
-    void menu_input(const kit::Input& in);
-    void menu_action(int i);
-    std::string export_page();
-
-    // ---- motion ----------------------------------------------------------------------------------------------
-    bool flipping_ = false;
-    int flip_dir_ = 0;
-    uint32_t flip_t0_ = 0;
-    static constexpr double flip_seconds = .5;
-    double tool_anim_ = 0;
-    double press_[4] = {}; // undo, redo, new line, menu
-    bool show_focus_ = false;
-
-    // ---- caches ----------------------------------------------------------------------------------------------
-    notes::TextPainter text_;
-    Canvas top_layer_, old_layer_, fly_layer_, view_layer_;
-    int top_gen_ = -1, view_gen_ = -1;
-    bool top_dark_ = false, view_dark_ = false;
-    double view_x_ = -1, view_y_ = -1;
-    Box view_box_{};
-
-    struct Thumb {
-        int version = -1;
-        bool dark = false;
-        Canvas c;
+    enum class Mode {
+        List,
+        Write,
+        Sheet
     };
 
-    std::map<std::string, Thumb> thumbs_;
-    mutable std::vector<std::string> dropped_; // page files to remove at the next save
+    std::string data_;
+    std::vector<Note> notes_;
+    int sel_ = 0;
+    Mode mode_ = Mode::List;
+    bool show_focus_ = false;
+    std::string set_aside_;
 
-    std::string tr_(const std::string& s) const { return tr(s); }
+    // ---- notes -----------------------------------------------------------------------------------------------
+    std::string note_path(const std::string& id) const { return (fs::path(data_) / "notes" / (id + ".txt")).string(); }
 
-    // A translated template with {0} and {1} filled in.
-    std::string tr_(const std::string& s, const std::string& a, const std::string& b = "") const {
-        std::string out = tr(s);
-        for (const auto& [key, value] : {std::pair<std::string, std::string>{"{0}", a}, {"{1}", b}}) {
-            if (const size_t at = out.find(key); at != std::string::npos) {
-                out.replace(at, key.size(), value);
+    Note* current() { return notes_.empty() ? nullptr : &notes_[size_t(sel_)]; }
+
+    const Note* current() const { return notes_.empty() ? nullptr : &notes_[size_t(sel_)]; }
+
+    void select_id(const std::string& id, bool to_top = true) {
+        sel_ = 0;
+        for (size_t i = 0; i < notes_.size(); i++) {
+            if (notes_[i].id == id) {
+                sel_ = int(i);
             }
+        }
+        page_changed(to_top);
+    }
+
+    // The list in order again; the same note stays chosen, and its page where it was.
+    void resort() {
+        const std::string id = current() ? current()->id : "";
+        sort_notes(notes_);
+        select_id(id, false);
+        list_follow(false);
+    }
+
+    // A note's file and the previous copy kit::write_durably keeps beside it.
+    void remove_files(const std::string& id) const {
+        std::error_code ec;
+        fs::remove(note_path(id), ec);
+        fs::remove(note_path(id) + ".bak", ec);
+    }
+
+    void touched(Note& n) {
+        n.modified = std::time(nullptr);
+        n.dirty = true;
+        lay_rev_++;
+        save_soon();
+    }
+
+    std::string new_id() const {
+        const long long t = std::time(nullptr);
+        for (int k = 0;; k++) {
+            const std::string id = "n" + std::to_string(t) + (k ? "-" + std::to_string(k) : "");
+            std::error_code ec;
+            const bool taken = std::any_of(notes_.begin(), notes_.end(), [&](const Note& n) { return n.id == id; });
+            if (!taken && !fs::exists(note_path(id), ec)) {
+                return id;
+            }
+        }
+    }
+
+    void new_note() {
+        Note n;
+        n.id = new_id();
+        n.created = n.modified = std::time(nullptr);
+        n.dirty = true;
+        // At the top of the unpinned ones.
+        const auto at = std::find_if(notes_.begin(), notes_.end(), [](const Note& o) { return !o.pinned; });
+        sel_ = int(notes_.insert(at, std::move(n)) - notes_.begin());
+        page_changed(true);
+        list_follow(false);
+        open_writer(0);
+    }
+
+    // Moves the note's file to trash/ (kept, so a slip of the finger is never the end of a note).
+    bool delete_note(int i) {
+        if (i < 0 || i >= int(notes_.size())) {
+            return false;
+        }
+        const Note& n = notes_[size_t(i)];
+        // The trash copy is the note as it is now, edits not yet saved included.
+        if (!notes::blank(n.text)) {
+            std::error_code ec;
+            const fs::path trash = fs::path(data_) / "trash";
+            fs::create_directories(trash, ec);
+            const fs::path to = trash / (n.id + "-" + std::to_string(std::time(nullptr)) + ".txt");
+            if (!kit::write_durably(to.string(), notes::serialise(n))) {
+                haptic(Haptic::Error);
+                toast(tr("Could not delete the note"), 3);
+                return false;
+            }
+            fs::remove(to.string() + ".bak", ec);
+        }
+        remove_files(n.id);
+        notes_.erase(notes_.begin() + i);
+        sel_ = std::clamp(sel_, 0, std::max(0, int(notes_.size()) - 1));
+        page_changed(true);
+        list_follow(false);
+        save_soon();
+        return true;
+    }
+
+    // Leaves a note that was never written in (no file, no trash).
+    void drop_blank(int i) {
+        remove_files(notes_[size_t(i)].id);
+        notes_.erase(notes_.begin() + i);
+        sel_ = std::clamp(sel_, 0, std::max(0, int(notes_.size()) - 1));
+        page_changed(true);
+    }
+
+    void toggle_pin() {
+        Note* n = current();
+        if (!n) {
+            return;
+        }
+        n->pinned = !n->pinned;
+        n->dirty = true;
+        haptic(n->pinned ? Haptic::Favourite : Haptic::Unfavourite);
+        toast(tr(n->pinned ? "Pinned" : "Unpinned"), 0);
+        save_soon();
+        resort();
+        redraw();
+    }
+
+    // ---- the page (top panel) ----------------------------------------------------------------------------------
+    notes::Layout lay_;
+    int lay_rev_ = 0, lay_built_ = -1;
+    std::string lay_id_;
+    double scroll_ = 0, scroll_to_ = 0;
+    bool top_drag_ = false;
+    double top_drag_from_ = 0;
+
+    const std::string& page_text() const {
+        static const std::string none;
+        return current() ? current()->text : none;
+    }
+
+    int measure(const std::string& s, int size) const { return font().measure(s, size); }
+
+    const notes::Layout& layout() {
+        const std::string id = current() ? current()->id : "";
+        if (lay_built_ != lay_rev_ || lay_id_ != id) {
+            lay_ = notes::lay_out(page_text(), [this](const std::string& s, int size) { return measure(s, size); });
+            lay_built_ = lay_rev_, lay_id_ = id;
+        }
+        return lay_;
+    }
+
+    int page_visible() const { return (mode_ == Mode::Write ? page_bottom_edit : page_bottom_list) - page_top; }
+
+    double scroll_max() { return std::max(0, layout().height - page_visible() + 24); }
+
+    void page_changed(bool to_top) {
+        lay_rev_++;
+        if (to_top) {
+            scroll_ = scroll_to_ = 0;
+        }
+        redraw(Screen::Top);
+    }
+
+    // Scrolls the page so the caret shows.
+    void follow_caret() {
+        const auto& l = layout();
+        if (l.rows.empty()) {
+            return;
+        }
+        const auto& r = l.rows[size_t(notes::caret_row(l, size_t(kb_.cursor)))];
+        double to = scroll_to_;
+        if (r.y - to < 12) {
+            to = r.y - 12;
+        }
+        if (r.y + r.h - to > page_visible() - 12) {
+            to = r.y + r.h - page_visible() + 12;
+        }
+        scroll_to_ = std::clamp(to, 0.0, std::max(scroll_max(), to));
+        if (!animations()) {
+            scroll_ = scroll_to_;
+        }
+    }
+
+    // A tap on the page at (x, y) on the top panel: ticks a box, or (writing, or with `open`) puts the caret there.
+    void page_tap(int x, int y, bool open) {
+        Note* n = current();
+        if (!n) {
+            if (open) {
+                new_note();
+            }
+            return;
+        }
+        const auto& l = layout();
+        const double py = y - page_top + scroll_;
+        const notes::Row* row = nullptr;
+        for (const auto& r : l.rows) {
+            if (py >= r.y) {
+                row = &r;
+            }
+        }
+        if (row && row->check >= 0 && row->first && py < row->y + row->h && x < row->x - 4 && x > row->x - 48) {
+            toggle_tick(row->line);
+            return;
+        }
+        if (!open && mode_ != Mode::Write) {
+            return;
+        }
+        size_t pos = n->text.size();
+        if (row && py < l.height) {
+            pos =
+                notes::byte_at_x(n->text, *row, x, [this](const std::string& s, int size) { return measure(s, size); });
+        }
+        if (mode_ != Mode::Write) {
+            open_writer(int(pos));
+        } else {
+            kb_.cursor = int(pos);
+            tidy_caret(0);
+            follow_caret();
+            haptic(Haptic::Tick);
+            redraw();
+        }
+    }
+
+    void toggle_tick(size_t line) {
+        Note* n = current();
+        const int c = notes::check_at(n->text, line);
+        if (c < 0) {
+            return;
+        }
+        n->text[line + 1] = c ? ' ' : 'x';
+        if (mode_ == Mode::Write) {
+            kb_.text = n->text;
+        }
+        touched(*n);
+        haptic(c ? Haptic::Off : Haptic::On);
+        redraw();
+    }
+
+    // ---- writing (bottom panel: the keyboard) ------------------------------------------------------------------
+    kit::Keyboard kb_;
+    double press_[4] = {}; // done, checklist, up, down
+
+    void open_writer(int cursor) {
+        Note* n = current();
+        if (!n) {
+            return;
+        }
+        kb_ = kit::Keyboard{};
+        kb_.multiline = true;
+        kb_.text = n->text;
+        kb_.cursor = std::clamp(cursor, 0, int(n->text.size()));
+        mode_ = Mode::Write;
+        text_input(true);
+        tidy_caret(0);
+        follow_caret();
+        haptic(Haptic::Open);
+        redraw();
+    }
+
+    void close_writer() {
+        text_input(false);
+        mode_ = Mode::List;
+        haptic(Haptic::Back);
+        if (current() && notes::blank(current()->text)) {
+            drop_blank(sel_);
+        } else {
+            resort();
+        }
+        scroll_to_ = std::min(scroll_to_, scroll_max());
+        redraw();
+    }
+
+    // The caret never sits inside a checklist mark; `dir` is how it last moved (-1 left, 1 right, 0 placed).
+    void tidy_caret(int dir) {
+        const std::string& t = kb_.text;
+        const size_t pos = size_t(std::clamp(kb_.cursor, 0, int(t.size())));
+        const size_t b = notes::line_begin(t, pos);
+        if (notes::check_at(t, b) >= 0 && pos < b + notes::marker_len) {
+            kb_.cursor = int(dir < 0 && b > 0 && pos < b + notes::marker_len ? b - 1 : b + notes::marker_len);
+        }
+    }
+
+    // After the keyboard typed: checklists continue on Enter, end on Enter in an empty item, and Backspace at an
+    // item's start takes its box away.
+    void typed(const std::string& before, int before_cursor) {
+        std::string& t = kb_.text;
+        const size_t at = size_t(before_cursor);
+        if (t.size() == before.size() + 1 && at < t.size() && t[at] == '\n' && kb_.cursor == before_cursor + 1) {
+            const size_t b = notes::line_begin(before, at);
+            if (notes::check_at(before, b) >= 0) {
+                const size_t e = notes::line_end(before, at);
+                if (notes::trim(before.substr(b + notes::marker_len, e - b - notes::marker_len)).empty()) {
+                    t = before; // Enter in an empty item: the list ends here
+                    t.erase(b, notes::marker_len);
+                    kb_.cursor = int(b);
+                } else {
+                    t.insert(at + 1, "[ ] ");
+                    kb_.cursor += int(notes::marker_len);
+                }
+            }
+        } else if (t.size() + 1 == before.size() && kb_.cursor + 1 == before_cursor) {
+            const size_t b = notes::line_begin(before, at);
+            if (notes::check_at(before, b) >= 0 && at == b + notes::marker_len) {
+                t = before; // Backspace at an item's start: the box goes
+                t.erase(b, notes::marker_len);
+                kb_.cursor = int(b);
+            }
+        }
+        tidy_caret(0);
+        Note& n = *current();
+        n.text = t;
+        touched(n);
+        follow_caret();
+    }
+
+    void toggle_checklist() {
+        std::string& t = kb_.text;
+        const size_t b = notes::line_begin(t, size_t(kb_.cursor));
+        if (notes::check_at(t, b) >= 0) {
+            t.erase(b, notes::marker_len);
+            kb_.cursor = std::max(int(b), kb_.cursor - int(notes::marker_len));
+            haptic(Haptic::Off);
+        } else {
+            t.insert(b, "[ ] ");
+            kb_.cursor += int(notes::marker_len);
+            haptic(Haptic::On);
+        }
+        current()->text = t;
+        touched(*current());
+        follow_caret();
+        redraw();
+    }
+
+    // The caret a row up or down, keeping its place across.
+    void caret_vertical(int dir) {
+        const auto& l = layout();
+        if (l.rows.empty()) {
+            return;
+        }
+        const int r = notes::caret_row(l, size_t(kb_.cursor));
+        const int to = r + dir;
+        if (to < 0 || to >= int(l.rows.size())) {
+            kb_.cursor = dir < 0 ? 0 : int(kb_.text.size());
+            tidy_caret(0);
+            haptic(Haptic::Edge);
+        } else {
+            const auto& row = l.rows[size_t(r)];
+            const size_t from = std::max(size_t(kb_.cursor), row.begin);
+            const double x = row.x + measure(kb_.text.substr(row.begin, from - row.begin), row.size);
+            kb_.cursor = int(notes::byte_at_x(kb_.text, l.rows[size_t(to)], x,
+                                              [this](const std::string& s, int size) { return measure(s, size); }));
+            haptic(Haptic::Tick);
+        }
+        follow_caret();
+        redraw();
+    }
+
+    void write_input(const kit::Input& in);
+
+    // ---- the list (bottom panel) -------------------------------------------------------------------------------
+    kit::Scroller list_;
+    bool list_touch_ = false, held_ = false;
+    int press_row_ = -1;
+    uint32_t press_ms_ = 0;
+    double new_press_ = 0;
+
+    struct Entry {
+        int note = -1; // -1: a section heading
+        std::string heading;
+        int y = 0, h = 0; // in the list, from its top
+    };
+
+    std::vector<Entry> entries() const {
+        std::vector<Entry> out;
+        const bool any_pinned = !notes_.empty() && notes_[0].pinned;
+        int y = 0;
+        for (size_t i = 0; i < notes_.size(); i++) {
+            if (any_pinned && (i == 0 || notes_[i].pinned != notes_[i - 1].pinned)) {
+                out.push_back({-1, notes_[i].pinned ? "Pinned" : "Notes", y, header_h});
+                y += header_h;
+            }
+            out.push_back({int(i), "", y, row_h});
+            y += row_h;
         }
         return out;
     }
 
-    notes::RenderOptions render_options() const {
-        notes::RenderOptions o;
-        o.dark = look().dark;
-        o.hidden = erase_hidden_.empty() ? nullptr : &erase_hidden_;
-        o.caret_item = keyboard_open_ ? edit_index_ : -1;
-        o.caret_on = keyboard_open_;
-        o.caret_byte = kb_.cursor;
-        return o;
+    int list_height() const {
+        const auto e = entries();
+        return e.empty() ? 0 : e.back().y + e.back().h;
     }
 
-    void render_page(Canvas& layer, const Page& p, const View& v, const notes::RenderOptions& o) {
-        const Box all{0, 0, layer.w(), layer.h()};
-        notes::draw_paper(layer, p.paper, notes::inks(o.dark), v, all);
-        notes::draw_items(layer, font(), text_, p, v, o, all);
+    void list_follow(bool glide) {
+        const int view = list_bottom - list_top;
+        list_.max = std::max(0, list_height() - view + 8);
+        const auto all = entries();
+        for (size_t i = 0; i < all.size(); i++) {
+            if (all[i].note != sel_) {
+                continue;
+            }
+            // A section heading right above comes into view with its first note.
+            const int top = i > 0 && all[i - 1].note < 0 ? all[i - 1].y : all[i].y;
+            int to = list_.scroll;
+            if (top < to) {
+                to = top;
+            }
+            if (all[i].y + all[i].h > to + view) {
+                to = all[i].y + all[i].h - view + 8;
+            }
+            to = std::clamp(to, 0, list_.max);
+            if (glide) {
+                list_.to(to, now(), animations());
+            } else {
+                list_.stop();
+                list_.scroll = to;
+            }
+        }
     }
 
-    const Canvas& top_page(Canvas& like);
-    const Canvas& thumb(Canvas& like, const Page& p);
-    void draw_live(Canvas& c, const View& v);
-    void draw_toolbar(Canvas& c);
+    Box row_box(const Entry& e, double offset) const {
+        return {12, list_top + e.y - int(std::lround(offset)), 616, e.h};
+    }
+
+    int row_at(int x, int y) const {
+        for (const auto& e : entries()) {
+            if (e.note >= 0 && row_box(e, list_.offset()).contains(x, y) && y >= list_top && y < list_bottom) {
+                return e.note;
+            }
+        }
+        return -1;
+    }
+
+    void choose(int i) {
+        if (i == sel_ || i < 0 || i >= int(notes_.size())) {
+            return;
+        }
+        sel_ = i;
+        page_changed(true);
+        haptic(Haptic::Tick);
+        save_soon();
+        redraw();
+    }
+
+    void list_input(const kit::Input& in);
+
+    // ---- the options sheet ---------------------------------------------------------------------------------------
+    int sheet_focus_ = 0;
+
+    void open_sheet() {
+        if (!current()) {
+            return;
+        }
+        mode_ = Mode::Sheet;
+        sheet_focus_ = 0;
+        haptic(Haptic::Hold);
+        redraw(Screen::Bottom);
+    }
+
+    void sheet_action(int i) {
+        mode_ = Mode::List;
+        if (i == 0) {
+            toggle_pin();
+        } else if (i == 1) {
+            if (delete_note(sel_)) {
+                haptic(Haptic::Back);
+                toast(tr("Note deleted"), 0);
+            }
+        } else {
+            haptic(Haptic::Back);
+        }
+        redraw();
+    }
+
+    void sheet_input(const kit::Input& in);
+
+    // ---- words ---------------------------------------------------------------------------------------------------
+    std::string time_text(const std::tm& t) const {
+        char buf[32];
+        if (look().twelve_hour) {
+            std::snprintf(buf, sizeof buf, "%d:%02d %s", t.tm_hour % 12 ? t.tm_hour % 12 : 12, t.tm_min,
+                          t.tm_hour < 12 ? "AM" : "PM");
+        } else {
+            std::snprintf(buf, sizeof buf, "%02d:%02d", t.tm_hour, t.tm_min);
+        }
+        return buf;
+    }
+
+    static long local_day(std::time_t t) {
+        std::tm l{};
+        localtime_r(&t, &l);
+        return long(l.tm_year) * 400 + l.tm_yday;
+    }
+
+    std::string month_day(const std::tm& l, bool year) const {
+        static const std::array<const char*, 12> months = {"January",   "February", "March",    "April",
+                                                           "May",       "June",     "July",     "August",
+                                                           "September", "October",  "November", "December"};
+        std::string s = std::to_string(l.tm_mday) + " " + tr(months[size_t(l.tm_mon)]);
+        if (year) {
+            s += " " + std::to_string(l.tm_year + 1900);
+        }
+        return s;
+    }
+
+    // In the list: the time today, Yesterday, a weekday this week, else the date.
+    std::string short_date(long long when) const {
+        static const std::array<const char*, 7> weekdays = {"Sunday",   "Monday", "Tuesday", "Wednesday",
+                                                            "Thursday", "Friday", "Saturday"};
+        const std::time_t now_t = std::time(nullptr), t = std::time_t(when);
+        std::tm l{}, n{};
+        localtime_r(&t, &l);
+        localtime_r(&now_t, &n);
+        const long d = local_day(now_t) - local_day(t);
+        if (d == 0) {
+            return time_text(l);
+        }
+        if (d == 1) {
+            return tr("Yesterday");
+        }
+        if (d > 1 && d < 7) {
+            return tr(weekdays[size_t(l.tm_wday)]);
+        }
+        return month_day(l, l.tm_year != n.tm_year);
+    }
+
+    // Over the page: the whole date and the time.
+    std::string long_date(long long when) const {
+        const std::time_t t = std::time_t(when);
+        std::tm l{};
+        localtime_r(&t, &l);
+        return month_day(l, true) + ", " + time_text(l);
+    }
+
+    std::string tr_(const std::string& s, const std::string& a) const {
+        std::string out = tr(s);
+        if (const size_t at = out.find("{0}"); at != std::string::npos) {
+            out.replace(at, 3, a);
+        }
+        return out;
+    }
+
+    // ---- drawing ---------------------------------------------------------------------------------------------------
+    void draw_page(Canvas& c);
+    void draw_list(Canvas& c);
     void draw_sheet(Canvas& c);
-    void draw_glyph(Canvas& c, int which, int cx, int cy, Rgb ink) const;
+    void draw_writer(Canvas& c);
+    void draw_tool(Canvas& c, const Box& b, double press, bool accent, int glyph, const std::string& label);
 };
 
 // ---------------------------------------------------------------------------------------------------------------
 // Input.
 
-void Notes::update(const kit::Input& real, double dt) {
-    const kit::Input& in = real;
-    if (flipping_) { // the page is turning: input waits
-        animate();
-        redraw(Screen::Top);
-        return;
-    }
-    if (in.buttons_used) {
+void NotesApp::update(const kit::Input& in, double dt) {
+    if (in.buttons_used && !show_focus_) {
         show_focus_ = true;
-    }
-    if (in.touch.began) {
-        show_focus_ = false;
-    }
-
-    if (!set_aside_.empty()) {
-        toast(tr_("A page could not be read; its file was kept as {0}", set_aside_), 2);
-        set_aside_.clear();
-    }
-    if (menu_) {
-        menu_input(in);
-    } else if (keyboard_open_) {
-        typing_input(in);
-    } else {
-        if (in.pressed(Button::L)) {
-            flip(-1);
-        } else if (in.pressed(Button::R)) {
-            flip(1);
-        }
-        if (flipping_) {
-            return;
-        }
-        if (in.pressed(Button::B)) {
-            press_[0] = 1, undo(true);
-        }
-        if (in.pressed(Button::X)) {
-            press_[1] = 1, undo(false);
-        }
-        if (in.pressed(Button::Y)) {
-            set_tool(Tool((int(tool) + 1) % 3));
-        }
-        if (in.pressed(Button::A)) {
-            press_[2] = 1, next_line();
-        }
-        if (in.pressed(Button::Left)) {
-            move_window(twx_ - ww() / 3, twy_);
-        }
-        if (in.pressed(Button::Right)) {
-            move_window(twx_ + ww() / 3, twy_);
-        }
-        if (in.pressed(Button::Up)) {
-            move_window(twx_, line_wy(baseline_now() - notes::line_gap));
-        }
-        if (in.pressed(Button::Down)) {
-            move_window(twx_, line_wy(baseline_now() + notes::line_gap));
-        }
-        if (in.pressed(Button::Start)) {
-            press_[3] = 1;
-            menu_ = true, delete_armed_ = false, menu_focus_ = 0;
-            haptic(Haptic::Select);
-            redraw();
-        }
-        if (in.pressed(Button::Select)) {
-            type_here();
-        }
-        if (!menu_ && !keyboard_open_) {
-            writing_touch(in);
-        }
-        maybe_advance();
-    }
-
-    // Motion.
-    bool top = false, bottom = false;
-    if (wx_ != twx_ || wy_ != twy_) {
-        if (!animations()) {
-            wx_ = twx_, wy_ = twy_;
-        } else {
-            kit::approach(wx_, twx_, dt, .08, .3), kit::approach(wy_, twy_, dt, .08, .3);
-        }
-        top = bottom = true;
-    }
-    if (tool_anim_ != double(tool)) {
-        if (!animations()) {
-            tool_anim_ = double(tool);
-        } else {
-            kit::approach(tool_anim_, double(tool), dt, .06, .01);
-        }
-        bottom = true;
-    }
-    for (double& p : press_) {
-        if (p > 0) {
-            if (!animations()) {
-                p = 0;
-            } else {
-                kit::approach(p, 0, dt, .07, .02);
-            }
-            bottom = true;
-        }
-    }
-    if (drawing_ || erasing_ || panning_) {
-        animate(); // a frame a step while the finger writes
-    }
-    if (top) {
-        redraw(Screen::Top);
-    }
-    if (bottom) {
         redraw(Screen::Bottom);
     }
-    if (top || bottom) {
+    if (in.touch.began && show_focus_) {
+        show_focus_ = false;
+        redraw(Screen::Bottom);
+    }
+    if (!set_aside_.empty()) {
+        toast(tr_("A note could not be read; its file was kept as {0}", set_aside_), 2);
+        set_aside_.clear();
+    }
+
+    // The page above: a finger scrolls it, a tap ticks a box or puts the caret there.
+    const auto& tt = in.top_touch;
+    if (tt.began) {
+        top_drag_ = false;
+        top_drag_from_ = scroll_to_;
+    }
+    if (tt.down && tt.moved) {
+        top_drag_ = true;
+        scroll_to_ = scroll_ = std::clamp(top_drag_from_ - (tt.y - tt.start_y), 0.0, scroll_max());
+        redraw(Screen::Top);
+    }
+    if (tt.tap() && mode_ != Mode::Sheet) {
+        page_tap(tt.x, tt.y, mode_ == Mode::List);
+    }
+
+    switch (mode_) {
+    case Mode::List:
+        list_input(in);
+        break;
+    case Mode::Write:
+        write_input(in);
+        break;
+    case Mode::Sheet:
+        sheet_input(in);
+        break;
+    }
+
+    if (std::abs(scroll_ - scroll_to_) > .5) {
+        kit::approach(scroll_, scroll_to_, dt, .06);
         animate();
+        redraw(Screen::Top);
+    } else if (scroll_ != scroll_to_) {
+        scroll_ = scroll_to_;
+        redraw(Screen::Top);
+    }
+    bool pressing = false;
+    for (double& p : press_) {
+        if (p > 0) {
+            p = std::max(0.0, p - dt * 5);
+            pressing = true;
+        }
+    }
+    if (new_press_ > 0) {
+        new_press_ = std::max(0.0, new_press_ - dt * 5);
+        pressing = true;
+    }
+    if (pressing) {
+        animate();
+        redraw(Screen::Bottom);
     }
 }
 
-void Notes::writing_touch(const kit::Input& in) {
+void NotesApp::list_input(const kit::Input& in) {
+    const int n = int(notes_.size());
+    if (in.pressed(Button::Down) && n) {
+        if (sel_ + 1 < n) {
+            choose(sel_ + 1);
+        } else {
+            haptic(Haptic::Edge);
+        }
+        list_follow(true);
+    }
+    if (in.pressed(Button::Up) && n) {
+        if (sel_ > 0) {
+            choose(sel_ - 1);
+        } else {
+            haptic(Haptic::Edge);
+        }
+        list_follow(true);
+    }
+    if (in.pressed(Button::A) && n) {
+        open_writer(int(current()->text.size()));
+        return;
+    }
+    if (in.pressed(Button::Y)) {
+        new_note();
+        return;
+    }
+    if (in.pressed(Button::X) && n) {
+        open_sheet();
+        return;
+    }
+    if (in.pressed(Button::Select) && n) {
+        toggle_pin();
+    }
+    // A shoulder button scrolls the page above.
+    if (in.pressed(Button::L) || in.pressed(Button::R)) {
+        const double step = page_visible() * .8 * (in.pressed(Button::L) ? -1 : 1);
+        const double to = std::clamp(scroll_to_ + step, 0.0, scroll_max());
+        haptic(to == scroll_to_ ? Haptic::Edge : Haptic::Tick);
+        scroll_to_ = to;
+        if (!animations()) {
+            scroll_ = to;
+        }
+    }
+
+    // Touch: the + button, rows (tap opens, hold for options), the list drags and coasts.
     const auto& t = in.touch;
-    const Box wb = write_box();
-    const View v = bottom_view();
-    auto page_x = [&](double x) {
-        return (x - v.dx) / v.k + v.ox;
-    };
-    auto page_y = [&](double y) {
-        return (y - v.dy) / v.k + v.oy;
-    };
-
-    // Two fingers move the window (where the kit reports every finger).
-    if (in.fingers.size() >= 2) {
-        double cx = 0, cy = 0;
-        for (const auto& f : in.fingers) {
-            cx += f.x, cy += f.y;
-        }
-        cx /= double(in.fingers.size()), cy /= double(in.fingers.size());
-        if (drawing_) {
-            drawing_ = false, stroke_.pts.clear(); // the first finger's start was not writing
-        }
-        if (erasing_) {
-            erase_end();
-        }
-        if (panning_) {
-            move_window(twx_ - (cx - pan_x_) / zoom, twy_ - (cy - pan_y_) / zoom, true);
-        }
-        panning_ = true, pan_x_ = cx, pan_y_ = cy;
-        advance_at_ = 0;
-        return;
-    }
-    if (panning_) {
-        if (!t.down || t.ended) {
-            panning_ = false;
-        }
-        return;
-    }
-
     if (t.began) {
-        advance_at_ = 0;
-        if (wb.contains(t.start_x, t.start_y)) {
-            const double px = page_x(t.start_x), py = page_y(t.start_y);
-            if (tool == Tool::Pen || tool == Tool::Marker) {
-                pen_down(px, py, now());
-            } else if (tool == Tool::Eraser) {
-                erasing_ = true;
-                erase_hidden_.assign(page().items.size(), false);
-                erase_at(px, py);
+        held_ = false;
+        press_row_ = -1;
+        list_touch_ = t.start_y >= list_top && t.start_y < list_bottom;
+        if (list_touch_) {
+            press_row_ = row_at(t.start_x, t.start_y);
+            press_ms_ = now();
+            if (press_row_ >= 0) {
+                wake_in(480);
             }
+        }
+        if (new_box.contains(t.start_x, t.start_y)) {
+            new_press_ = 1;
         }
     }
-    // Every sample the kit has for this step (smooth curves on fast strokes); the step's last position otherwise.
-    if (drawing_ || erasing_) {
-        bool used = false;
-        for (const auto& s : in.touches) {
-            if (in.fingers.size() > 1 || s.phase == 0) {
-                continue;
-            }
-            used = true;
-            const double px = page_x(s.x), py = page_y(s.y);
-            if (drawing_) {
-                pen_move(px, py, s.ms ? s.ms : now());
-            } else {
-                erase_at(px, py);
-            }
+    if (list_touch_) {
+        list_.max = std::max(0, list_height() - (list_bottom - list_top) + 8);
+        if (list_.touch(in, now())) {
+            press_row_ = -1;
+            redraw(Screen::Bottom);
         }
-        if (!used && (t.down || t.ended)) {
-            const double px = page_x(t.x), py = page_y(t.y);
-            if (drawing_) {
-                pen_move(px, py, now());
-            } else {
-                erase_at(px, py);
-            }
+    }
+    if (t.down && !t.moved && press_row_ >= 0 && !held_ && now() - press_ms_ >= 460) {
+        held_ = true;
+        choose(press_row_);
+        open_sheet();
+        return;
+    }
+    if (t.tap() && !held_) {
+        if (new_box.contains(t.x, t.y)) {
+            new_note();
+            return;
+        }
+        if (list_touch_ && press_row_ >= 0 && press_row_ == row_at(t.x, t.y)) {
+            choose(press_row_);
+            open_writer(int(current()->text.size()));
+            return;
         }
     }
     if (t.ended) {
-        if (drawing_) {
-            pen_up();
-        } else if (erasing_) {
-            erase_end();
-        } else if (t.tap() && tool == Tool::Text && wb.contains(t.x, t.y)) {
-            const double px = page_x(t.x), py = page_y(t.y);
-            int hit = -1;
-            for (int i = int(page().items.size()) - 1; i >= 0 && hit < 0; i--) {
-                const Item& it = page().items[size_t(i)];
-                if (it.kind != 't') {
-                    continue;
-                }
-                float x0, y0, x1, y1;
-                it.bounds(x0, y0, x1, y1,
-                          [&](const std::string& s) { return text_.width(font(), s, notes::text_size); });
-                if (px >= x0 - 12 && px <= x1 + 12 && py >= y0 - 12 && py <= y1 + 12) {
-                    hit = i;
-                }
-            }
-            if (hit >= 0) {
-                open_text(hit, 0, 0);
-            } else {
-                open_text(-1, px, notes::snap_baseline(py + notes::line_gap * .3));
-            }
-        } else if (t.tap() && !wb.contains(t.start_x, t.start_y)) {
-            toolbar_tap(t.x, t.y);
-        }
+        list_touch_ = false;
+    }
+    if (list_.step(now())) {
+        animate();
+        redraw(Screen::Bottom);
     }
 }
 
-void Notes::pen_down(double x, double y, uint32_t ms) {
-    drawing_ = true;
-    stroke_ = Item{};
-    stroke_.tool = tool == Tool::Marker ? 'm' : 'p';
-    stroke_.colour = colour;
-    const double w = tool == Tool::Marker ? notes::marker_width : notes::pen_width * 1.05;
-    stroke_.pts.push_back({float(x), float(y), float(w)});
-    last_x_ = x, last_y_ = y, last_w_ = w, last_ms_ = ms;
-    redraw();
-}
-
-// A new point once the finger has gone a little way; the pen's width follows its speed (quick is thin, slow is
-// full), smoothed so it swells and thins rather than jumps.
-void Notes::pen_move(double x, double y, uint32_t ms) {
-    x = std::clamp(x, 0.0, double(notes::page_w)), y = std::clamp(y, 0.0, double(notes::page_h));
-    const double d = std::hypot(x - last_x_, y - last_y_);
-    if (d < 1.6) {
-        return;
-    }
-    double w = notes::marker_width;
-    if (stroke_.tool == 'p') {
-        const double secs = std::max(.004, (ms - last_ms_) / 1000.0);
-        const double speed = d / secs; // page units a second
-        const double want = notes::pen_width * std::clamp(1.3 - .7 * std::min(1.0, speed / 900), .62, 1.3);
-        w = last_w_ * .6 + want * .4;
-    }
-    stroke_.pts.push_back({float(x), float(y), float(w)});
-    last_x_ = x, last_y_ = y, last_w_ = w, last_ms_ = ms;
-    redraw();
-}
-
-void Notes::pen_up() {
-    drawing_ = false;
-    if (stroke_.pts.empty()) {
-        return;
-    }
-    notes::smooth(stroke_.pts);
-    if (stroke_.tool == 'p' && stroke_.pts.size() > 2) {
-        stroke_.pts.back().w *= .7f; // the pen lifts: a taper
-    }
-    Op op;
-    op.added.push_back({int(page().items.size()), stroke_});
-    float x0, y0, x1, y1;
-    stroke_.bounds(x0, y0, x1, y1, [](const std::string&) { return 0; });
-    stroke_.pts.clear();
-    commit(std::move(op));
-    // Writing near the window's right edge: after a short pause it slides on, like the next word on a line.
-    if (x1 > twx_ + ww() * .7) {
-        advance_at_ = now() + 450;
-        last_x_ = x1;
-        wake_in(460);
-    }
-}
-
-void Notes::maybe_advance() {
-    if (!advance_at_ || int32_t(now() - advance_at_) < 0 || drawing_) {
-        return;
-    }
-    advance_at_ = 0;
-    if (twx_ + ww() >= notes::page_w - 1) {
-        next_line(); // the end of the line: the next one
-    } else {
-        move_window(last_x_ - ww() * .25, twy_);
-    }
-}
-
-void Notes::erase_at(double x, double y) {
-    erase_x_ = x, erase_y_ = y;
-    const double r = 14;
-    auto& items = page().items;
-    if (erase_hidden_.size() != items.size()) {
-        erase_hidden_.resize(items.size(), false);
-    }
-    bool any = false;
-    for (size_t i = 0; i < items.size(); i++) {
-        if (erase_hidden_[i]) {
-            continue;
-        }
-        const Item& it = items[i];
-        bool hit = false;
-        if (it.kind == 's') {
-            hit = notes::stroke_hit(it, x, y, r);
-        } else {
-            float x0, y0, x1, y1;
-            it.bounds(x0, y0, x1, y1, [&](const std::string& s) { return text_.width(font(), s, notes::text_size); });
-            hit = x >= x0 - r && x <= x1 + r && y >= y0 - r && y <= y1 + r;
-        }
-        if (hit) {
-            erase_hidden_[i] = true, any = true;
-        }
-    }
-    if (any) {
+void NotesApp::sheet_input(const kit::Input& in) {
+    if (in.pressed(Button::Down) || in.pressed(Button::Up)) {
+        sheet_focus_ = std::clamp(sheet_focus_ + (in.pressed(Button::Down) ? 1 : -1), 0, 2);
         haptic(Haptic::Tick);
-        gen_++;
-    }
-    redraw();
-}
-
-void Notes::erase_end() {
-    erasing_ = false;
-    erase_x_ = erase_y_ = -1;
-    Op op;
-    for (size_t i = 0; i < erase_hidden_.size() && i < page().items.size(); i++) {
-        if (erase_hidden_[i]) {
-            op.removed.push_back({int(i), page().items[i]});
-        }
-    }
-    erase_hidden_.clear();
-    gen_++;
-    if (!op.removed.empty()) {
-        commit(std::move(op));
-    }
-    redraw();
-}
-
-void Notes::toolbar_tap(int x, int y) {
-    if (tool_track.contains(x, y)) {
-        set_tool(Tool(std::clamp((x - tool_track.x) * tool_count / tool_track.w, 0, tool_count - 1)));
-        return;
-    }
-    for (int i = 0; i < notes::colours; i++) {
-        if (Box{colour_x + i * colour_w, tool_track.y, colour_w, tool_track.h}.contains(x, y)) {
-            colour = i;
-            if (tool == Tool::Eraser) {
-                tool = Tool::Pen;
-            }
-            haptic(Haptic::Select);
-            save_soon();
-            redraw();
-            return;
-        }
-    }
-    auto grown = [](Box b) {
-        return Box{b.x - 3, b.y - 6, b.w + 6, b.h + 12};
-    };
-    if (grown(undo_box).contains(x, y)) {
-        press_[0] = 1, undo(true);
-    } else if (grown(redo_box).contains(x, y)) {
-        press_[1] = 1, undo(false);
-    } else if (grown(newline_box).contains(x, y)) {
-        press_[2] = 1, next_line();
-    } else if (grown(menu_box).contains(x, y)) {
-        press_[3] = 1;
-        menu_ = true, delete_armed_ = false, menu_focus_ = 0;
-        haptic(Haptic::Select);
-        redraw();
-    }
-}
-
-// ---------------------------------------------------------------------------------------------------------------
-// Turning pages across the hinge.
-
-void Notes::flip(int dir) {
-    if (drawing_) {
-        pen_up();
-    }
-    if (erasing_) {
-        erase_end();
-    }
-    int to = cur + dir;
-    if (to < 0) {
-        haptic(Haptic::Edge);
-        return;
-    }
-    if (to >= int(pages.size())) {
-        if (page().empty()) {
-            haptic(Haptic::Edge);
-            toast(tr_("This page is empty"), 0);
-            return;
-        }
-        pages.push_back(new_page(page().paper));
-        toast(tr_("New page"), 1);
-    }
-    advance_at_ = 0;
-    haptic(Haptic::Select);
-    // The page leaving, as the top panel shows it now.
-    Canvas probe;
-    probe.resize(1, 1, top_layer_.scale() > 0 ? top_layer_.scale() : 1);
-    if (top_layer_.w() == 0) {
-        top_page(probe);
-    }
-    old_layer_ = top_page(probe);
-    cur = to;
-    enter_page(false);
-    top_gen_ = -1;
-    const Canvas& fresh = top_page(probe);
-    fly_layer_ = dir > 0 ? fresh : old_layer_;
-    save_soon();
-    redraw();
-    if (!animations()) {
-        return;
-    }
-    flipping_ = true;
-    flip_dir_ = dir;
-    flip_t0_ = now();
-    kit::Flight f;
-    f.seconds = flip_seconds;
-    f.arc = 0;
-    if (dir > 0) { // forward: the new page rises from the bottom panel through the hinge onto the top
-        f.from_screen = Screen::Bottom, f.from = flip_low;
-        f.to_screen = Screen::Top, f.to = page_box;
-    } else { // back: the page drops through the hinge onto the bottom panel; the one before comes down from above
-        f.from_screen = Screen::Top, f.from = page_box;
-        f.to_screen = Screen::Bottom, f.to = flip_low;
-    }
-    f.draw = [this](Canvas& c, const Box& at, double) {
-        const auto& l = look();
-        play::soft_round(c, at.x + 2, at.y + 8, at.w, at.h, 6, l.shadow(), l.dark ? 120 : 60);
-        notes::blit_scaled(c, fly_layer_, at);
-    };
-    f.landed = [this] {
-        land_flip();
-    };
-    fly(f);
-}
-
-void Notes::land_flip() {
-    flipping_ = false;
-    haptic(Haptic::Tick);
-    redraw();
-}
-
-// ---------------------------------------------------------------------------------------------------------------
-// Typing.
-
-void Notes::open_text(int index, double x, double baseline) {
-    if (drawing_) {
-        pen_up();
-    }
-    auto& items = page().items;
-    if (index >= 0) {
-        edit_index_ = index;
-        edit_new_ = false;
-        edit_before_ = items[size_t(index)];
-    } else {
-        Item it;
-        it.kind = 't';
-        it.colour = colour;
-        it.x = float(std::clamp(x, 8.0, notes::page_w - 60.0));
-        it.y = float(baseline);
-        items.push_back(it);
-        edit_index_ = int(items.size()) - 1;
-        edit_new_ = true;
-    }
-    keyboard_open_ = true;
-    kb_.multiline = true;
-    kb_.set_text(items[size_t(edit_index_)].text);
-    kb_.top = 0;
-    kb_.top = 478 - kb_.bounds().h + 6; // the keys along the bottom edge, the page's line above them
-    text_input(true);
-    saved_wx_ = twx_, saved_wy_ = twy_;
-    prev_text_ = kb_.text, prev_cursor_ = kb_.cursor;
-    follow_caret();
-    wx_ = twx_, wy_ = twy_;
-    gen_++;
-    haptic(Haptic::Select);
-    redraw();
-}
-
-void Notes::follow_caret() {
-    const Item& it = page().items[size_t(edit_index_)];
-    const std::string before = it.text.substr(0, size_t(std::clamp(kb_.cursor, 0, int(it.text.size()))));
-    const size_t nl = before.rfind('\n');
-    const int line = int(std::count(before.begin(), before.end(), '\n'));
-    const double base = it.y + double(line) * notes::line_gap;
-    const double caret =
-        it.x + text_.width(font(), nl == std::string::npos ? before : before.substr(nl + 1), notes::text_size);
-    double x = twx_;
-    if (caret > x + ww() * .85) {
-        x = caret - ww() * .6;
-    }
-    if (caret < x + 24) {
-        x = std::max(double(it.x) - 24, caret - ww() * .3);
-    }
-    move_window(x, line_wy(base));
-}
-
-void Notes::close_text(bool keep) {
-    const int line = baseline_now(); // the line typed on, before the window grows back
-    keyboard_open_ = false;
-    text_input(false);
-    auto& items = page().items;
-    Item now_item = items[size_t(edit_index_)];
-    if (!keep) {
-        now_item = edit_new_ ? Item{} : edit_before_; // cancelled: as it was
-    }
-    // Back to how the page was, then the change as one undoable step.
-    if (edit_new_) {
-        items.erase(items.begin() + edit_index_);
-    } else {
-        items[size_t(edit_index_)] = edit_before_;
-    }
-    Op op;
-    const bool empty = now_item.text.find_first_not_of(" \n") == std::string::npos;
-    if (!edit_new_ && (empty || now_item.text != edit_before_.text)) {
-        op.removed.push_back({edit_index_, edit_before_});
-    }
-    if (!empty && (edit_new_ || now_item.text != edit_before_.text)) {
-        op.added.push_back({edit_index_, now_item});
-    }
-    edit_index_ = -1;
-    gen_++;
-    commit(std::move(op));
-    // The window back to its writing height: on the line under what was typed (as a typewriter does), or on the
-    // same line when nothing was kept or the page has no line left.
-    const int after = int(std::lround(now_item.y)) + int(now_item.lines().size()) * notes::line_gap;
-    if (keep && !empty && after <= notes::last_line) {
-        move_window(notes::margin_x - 40, line_wy(after), true);
-    } else {
-        move_window(twx_, line_wy(line), true);
-    }
-    haptic(Haptic::Back);
-}
-
-// SELECT: type on the window's line. A typed block already on it opens again with the cursor at its end; otherwise a
-// new one starts after whatever is written there.
-void Notes::type_here() {
-    const int base = baseline_now();
-    auto width = [&](const std::string& s) {
-        return text_.width(font(), s, notes::text_size);
-    };
-    const auto& items = page().items;
-    for (int i = int(items.size()) - 1; i >= 0; i--) {
-        const Item& it = items[size_t(i)];
-        if (it.kind != 't') {
-            continue;
-        }
-        const int lines = int(it.lines().size());
-        if (base >= int(std::lround(it.y)) && base <= int(std::lround(it.y)) + (lines - 1) * notes::line_gap) {
-            return open_text(i, 0, 0);
-        }
-    }
-    double x = std::max(twx_ + 16, notes::margin_x + 12.0);
-    for (const Item& it : items) {
-        float x0, y0, x1, y1;
-        it.bounds(x0, y0, x1, y1, width);
-        if (y1 > base - notes::text_size * .8 && y0 < base + notes::text_size * .25) {
-            x = std::max(x, double(x1) + 24);
-        }
-    }
-    if (x > notes::page_w - 200) { // the line is full: the next one
-        if (base + notes::line_gap > notes::last_line) {
-            haptic(Haptic::Edge);
-            toast(tr_("The last line: R turns to a new page"), 0);
-            return;
-        }
-        open_text(-1, notes::margin_x + 12.0, base + notes::line_gap);
-        return;
-    }
-    open_text(-1, x, base);
-}
-
-// The line the cursor is on reached the page's right edge: it breaks at its last space (or before the character
-// just typed), as a new line. False when there is nothing to break.
-bool Notes::wrap_line() {
-    const Item& it = page().items[size_t(edit_index_)];
-    std::string& text = kb_.text;
-    const int cursor = std::clamp(kb_.cursor, 0, int(text.size()));
-    const size_t line_start = cursor == 0 ? 0 : (text.rfind('\n', size_t(cursor - 1)) + 1);
-    size_t line_end = text.find('\n', size_t(cursor));
-    if (line_end == std::string::npos) {
-        line_end = text.size();
-    }
-    const std::string line = text.substr(line_start, line_end - line_start);
-    constexpr double right = notes::page_w - 40;
-    if (it.x + text_.width(font(), line, notes::text_size) <= right) {
-        return false;
-    }
-    // The last space before the cursor that leaves a part that fits.
-    for (size_t at = size_t(cursor); at > line_start; at--) {
-        if (text[at - 1] != ' ') {
-            continue;
-        }
-        if (it.x + text_.width(font(), text.substr(line_start, at - 1 - line_start), notes::text_size) > right) {
-            continue;
-        }
-        text[at - 1] = '\n';
-        return true;
-    }
-    // One long word: break before the character just typed (its first byte).
-    size_t at = size_t(cursor);
-    if (at > line_start) {
-        at--;
-    }
-    while (at > line_start && (static_cast<unsigned char>(text[at]) & 0xC0) == 0x80) {
-        at--;
-    }
-    if (at <= line_start) {
-        return false;
-    }
-    text.insert(at, "\n");
-    kb_.cursor = cursor + 1;
-    return true;
-}
-
-void Notes::typing_input(const kit::Input& in) {
-    const int r = kb_.update(in);
-    // Done and B both keep what was typed (it is one step Undo takes back): B is Undo everywhere else in Notes, so
-    // a paragraph is never thrown away by habit.
-    if (r == kit::Keyboard::Done || r == kit::Keyboard::Cancelled) {
-        edit_text() = kb_.text;
-        close_text(true);
-        return;
-    }
-    if (r == kit::Keyboard::Typed) {
-        // At the page's right edge the line wraps, as a new line would (the window follows).
-        wrap_line();
-        // A new line only while the page has room for it.
-        const Item& it = page().items[size_t(edit_index_)];
-        const int lines = 1 + int(std::count(kb_.text.begin(), kb_.text.end(), '\n'));
-        if (it.y + double(lines - 1) * notes::line_gap > notes::last_line) {
-            kb_.text = prev_text_, kb_.cursor = prev_cursor_;
-            haptic(Haptic::Edge);
-        } else {
-            haptic(Haptic::Key);
-        }
-        edit_text() = kb_.text;
-        page().dirty = true; // what is typed is kept even if the app is closed mid-word
-        save_soon();
-    }
-    prev_text_ = kb_.text, prev_cursor_ = kb_.cursor;
-    if (r != kit::Keyboard::None) {
-        gen_++;
-        follow_caret();
-        redraw();
-    }
-    // A tap on the page above the keys: done.
-    const auto& t = in.touch;
-    if (t.tap() && write_box().contains(t.x, t.y) && !kb_.hit(t.x, t.y)) {
-        edit_text() = kb_.text;
-        close_text(true);
-    }
-}
-
-// ---------------------------------------------------------------------------------------------------------------
-// The page sheet.
-
-void Notes::menu_input(const kit::Input& in) {
-    auto close = [&] {
-        menu_ = false;
-        haptic(Haptic::Back);
-        redraw();
-    };
-    if (in.pressed(Button::B) || in.pressed(Button::Start)) {
-        return close();
-    }
-    // Two columns, the last item across both.
-    const int last = menu_items - 1;
-    if (in.pressed(Button::Up)) {
-        menu_focus_ = menu_focus_ == last ? last - 2 : menu_focus_ < 2 ? last : menu_focus_ - 2, redraw(Screen::Bottom);
-    }
-    if (in.pressed(Button::Down)) {
-        menu_focus_ = menu_focus_ == last ? 0 : std::min(last, menu_focus_ + 2), redraw(Screen::Bottom);
-    }
-    if ((in.pressed(Button::Left) || in.pressed(Button::Right)) && menu_focus_ != last) {
-        menu_focus_ ^= 1, redraw(Screen::Bottom);
-    }
-    if (in.pressed(Button::Up) || in.pressed(Button::Down) || in.pressed(Button::Left) || in.pressed(Button::Right)) {
-        if (menu_focus_ != 1) {
-            delete_armed_ = false;
-        }
-        haptic(Haptic::Tick);
+        redraw(Screen::Bottom);
     }
     if (in.pressed(Button::A)) {
-        menu_action(menu_focus_);
+        return sheet_action(sheet_focus_);
     }
-    if (in.pressed(Button::L) || in.pressed(Button::R)) {
-        menu_ = false;
-        flip(in.pressed(Button::L) ? -1 : 1);
-        return;
+    if (in.pressed(Button::B) || in.pressed(Button::X)) {
+        return sheet_action(2);
     }
     const auto& t = in.touch;
-    if (t.tap()) {
-        if (sheet_close.contains(t.x, t.y) || !sheet_box.contains(t.x, t.y)) {
-            return close();
-        }
-        for (int i = 0; i < menu_items; i++) {
-            if (menu_item(i).contains(t.x, t.y)) {
-                show_focus_ = false;
-                menu_focus_ = i;
-                menu_action(i);
+    if (t.tap() && !held_) {
+        for (int i = 0; i < 3; i++) {
+            if (sheet_button(i).contains(t.x, t.y)) {
+                return sheet_action(i);
             }
         }
+        if (!sheet_box.contains(t.x, t.y)) {
+            return sheet_action(2);
+        }
+    }
+    if (t.ended) {
+        held_ = false; // the finger that opened the sheet has lifted
     }
 }
 
-void Notes::menu_action(int i) {
-    if (i != 1) {
-        delete_armed_ = false;
-    }
-    switch (i) {
-    case 0: { // a new page after this one (an empty page is a new page already)
-        const bool next_empty = cur + 1 < int(pages.size()) && pages[size_t(cur + 1)].empty();
-        if (page().empty() || next_empty) {
-            menu_ = false;
-            if (next_empty) {
-                flip(1);
-            } else {
-                haptic(Haptic::Edge);
-                toast(tr_("This page is empty"), 0);
+void NotesApp::write_input(const kit::Input& in) {
+    // The toolbar above the keys.
+    const auto& t = in.touch;
+    if (t.began) {
+        if (done_box.contains(t.start_x, t.start_y)) {
+            press_[0] = 1;
+        } else if (check_box.contains(t.start_x, t.start_y)) {
+            press_[1] = 1;
+        }
+        for (int i = 0; i < 2; i++) {
+            if (arrow_box(i).contains(t.start_x, t.start_y)) {
+                press_[2 + i] = 1;
             }
-            redraw();
-            return;
         }
-        pages.insert(pages.begin() + cur + 1, new_page(page().paper));
-        menu_ = false;
-        haptic(Haptic::Select);
-        toast(tr_("New page"), 1);
-        save_soon();
-        flip(1);
-        return;
     }
-    case 1: // delete: a second press confirms
-        if (!delete_armed_) {
-            delete_armed_ = true;
-            haptic(Haptic::Hold);
-            break;
+    if (t.tap()) {
+        if (done_box.contains(t.x, t.y)) {
+            return close_writer();
         }
-        delete_armed_ = false;
-        dropped_.push_back(page().id);
-        pages.erase(pages.begin() + cur);
-        if (pages.empty()) {
-            pages.push_back(new_page(Paper::Lined));
+        if (check_box.contains(t.x, t.y)) {
+            return toggle_checklist();
         }
-        cur = std::min(cur, int(pages.size()) - 1);
-        enter_page(false);
-        thumbs_.clear();
-        haptic(Haptic::Back);
-        toast(tr_("Page deleted"), 0);
-        save_soon();
-        break;
-    case 2:
-    case 3: { // move earlier / later
-        const int to = cur + (i == 2 ? -1 : 1);
-        if (to < 0 || to >= int(pages.size())) {
-            haptic(Haptic::Edge);
-            break;
+        for (int i = 0; i < 2; i++) {
+            if (arrow_box(i).contains(t.x, t.y)) {
+                return caret_vertical(i ? 1 : -1);
+            }
         }
-        std::swap(pages[size_t(cur)], pages[size_t(to)]);
-        cur = to;
-        haptic(Haptic::Select);
-        save_soon();
-        break;
     }
-    case 4: // paper
-        page().paper = Paper((int(page().paper) + 1) % 3);
-        page().dirty = true;
-        page().version++;
-        gen_++;
-        haptic(Haptic::Select);
-        save_soon();
-        break;
-    case 5: // the ink for the pen, the marker and typing
-        colour = (colour + 1) % notes::colours;
-        if (tool == Tool::Eraser) {
-            tool = Tool::Pen;
-        }
-        haptic(Haptic::Select);
-        save_soon();
-        break;
-    case 6: {
-        const std::string path = export_page();
-        if (path.empty()) {
-            toast(tr_("Could not export the page"), 3);
-            haptic(Haptic::Error);
-        } else {
-            last_export_ = path; // the sheet's footer says where (a toast would cover its title)
-            haptic(Haptic::Select);
-        }
-        break;
+    if (in.pressed(Button::Select)) {
+        return toggle_checklist();
     }
+
+    const std::string before = kb_.text;
+    const int before_cursor = kb_.cursor;
+    switch (kb_.update(in)) {
+    case kit::Keyboard::Done:
+    case kit::Keyboard::Cancelled:
+        return close_writer(); // saved as you go: leaving keeps everything
+    case kit::Keyboard::Typed:
+        haptic(Haptic::Key);
+        if (kb_.text != before) {
+            typed(before, before_cursor);
+        }
+        redraw();
+        break;
+    case kit::Keyboard::Moved:
+        if (kb_.cursor != before_cursor) {
+            tidy_caret(kb_.cursor < before_cursor ? -1 : 1);
+            follow_caret();
+            redraw(Screen::Top);
+        }
+        redraw(Screen::Bottom);
+        break;
     default:
         break;
     }
-    redraw();
-}
-
-// The page as a 1600 x 1200 PNG on light paper, in $RGDS_APP_DATA/exports/.
-std::string Notes::export_page() {
-    Canvas out(notes::page_w, notes::page_h);
-    View v;
-    notes::RenderOptions o;
-    o.dark = false;
-    render_page(out, page(), v, o);
-    std::error_code ec;
-    const fs::path dir = fs::path(data) / "exports";
-    fs::create_directories(dir, ec);
-    char stamp[32] = "";
-    const std::time_t t = std::time(nullptr);
-    std::tm tm{};
-    localtime_r(&t, &tm);
-    std::strftime(stamp, sizeof stamp, "%Y%m%d-%H%M%S", &tm);
-    std::string name = "notes-page-" + std::to_string(cur + 1) + "-" + stamp;
-    fs::path path = dir / (name + ".png");
-    for (int n = 2; fs::exists(path, ec); n++) {
-        path = dir / (name + "-" + std::to_string(n) + ".png");
-    }
-    return notes::PngWriter::write(path.string(), out) ? path.string() : "";
 }
 
 // ---------------------------------------------------------------------------------------------------------------
 // Drawing.
 
-const Canvas& Notes::top_page(Canvas& like) {
-    const bool dark = look().dark;
-    if (top_gen_ == gen_ && top_dark_ == dark && top_layer_.w() == page_box.w && top_layer_.scale() == like.scale()) {
-        return top_layer_;
-    }
-    top_layer_.resize_like(like, page_box.w, page_box.h);
-    View v;
-    v.k = top_k;
-    render_page(top_layer_, page(), v, render_options());
-    top_gen_ = gen_, top_dark_ = dark;
-    return top_layer_;
+void NotesApp::draw_top(Canvas& c) {
+    font().set_scale(c.scale());
+    c.fill(look().background);
+    draw_page(c);
 }
 
-const Canvas& Notes::thumb(Canvas& like, const Page& p) {
-    Thumb& t = thumbs_[p.id];
-    const bool dark = look().dark;
-    if (t.version == p.version && t.dark == dark && t.c.w() == thumb_w && t.c.scale() == like.scale() &&
-        !(keyboard_open_ && &p == &page())) {
-        return t.c;
-    }
-    t.c.resize_like(like, thumb_w, thumb_h);
-    View v;
-    v.k = double(thumb_w) / notes::page_w;
-    notes::RenderOptions o;
-    o.dark = dark;
-    render_page(t.c, p, v, o);
-    t.version = p.version, t.dark = dark;
-    return t.c;
-}
-
-void Notes::draw_live(Canvas& c, const View& v) {
-    if (!drawing_ || stroke_.pts.empty()) {
+void NotesApp::draw_page(Canvas& c) {
+    const kit::Look& L = look();
+    const Note* n = current();
+    if (!n) {
+        kit::text(c, font(), 320, 230, tr("No notes yet"), 24, L.ink, 0);
+        kit::text(c, font(), 320, 262, tr("Tap + or press Y to write one"), 16, L.muted, 0);
         return;
     }
-    const notes::Inks k = notes::inks(look().dark);
-    const Rgb col = stroke_.tool == 'm' ? play::mix(k.paper, k.ink[stroke_.colour], 96) : k.ink[stroke_.colour];
-    notes::draw_stroke(c, stroke_, v, col);
-}
-
-void Notes::draw_top(Canvas& c) {
-    const auto& l = look();
-    c.fill(l.background);
-    const Canvas& pg = top_page(c);
-
-    // The page (sliding off or in while it turns), with a soft shadow.
-    double dy = 0;
-    if (flipping_) {
-        const double t = std::clamp((now() - flip_t0_) / (flip_seconds * 1000), 0.0, 1.0);
-        const double travel = page_box.y + page_box.h + 24;
-        dy = flip_dir_ > 0 ? -kit::ease_in_out(t) * travel : -(1 - kit::ease_in_out(t)) * travel;
-    }
-    const int py = page_box.y + int(std::lround(dy));
-    const Canvas& shown = flipping_ && flip_dir_ > 0 ? old_layer_ : pg;
-    play::soft_round(c, page_box.x + 2, py + 6, page_box.w, page_box.h, 8, l.shadow(), l.dark ? 110 : 40);
-    c.paste(shown, page_box.x, py);
-    if (l.dark) { // dark paper on a dark ground: a hairline edge
-        c.fill_rect(page_box.x - 1, py - 1, page_box.w + 2, 1, l.line);
-        c.fill_rect(page_box.x - 1, py + page_box.h, page_box.w + 2, 1, l.line);
-        c.fill_rect(page_box.x - 1, py, 1, page_box.h, l.line);
-        c.fill_rect(page_box.x + page_box.w, py, 1, page_box.h, l.line);
-    }
-
-    if (!flipping_) {
-        // Where the writing window is: a frame on the page.
-        const View v = top_view();
-        const int x0 = int(std::lround(v.x(wx_))), y0 = int(std::lround(v.y(wy_)));
-        const int x1 = int(std::lround(v.x(wx_ + ww()))), y1 = int(std::lround(v.y(wy_ + wh())));
-        c.rounded_rect(x0, y0, x1 - x0, y1 - y0, 4, l.accent, 34);
-        c.fill_rect(x0, y0, x1 - x0, 2, l.accent);
-        c.fill_rect(x0, y1 - 2, x1 - x0, 2, l.accent);
-        c.fill_rect(x0, y0, 2, y1 - y0, l.accent);
-        c.fill_rect(x1 - 2, y0, 2, y1 - y0, l.accent);
-        draw_live(c, v);
-        if (erasing_ && erase_x_ >= 0) {
-            play::disc(c, int(v.x(erase_x_)), int(v.y(erase_y_)), 5, l.accent, 140);
+    const bool writing = mode_ == Mode::Write;
+    const int bottom = writing ? page_bottom_edit : page_bottom_list;
+    const auto& l = layout();
+    const std::string& s = n->text;
+    const int caret = writing ? notes::caret_row(l, size_t(kb_.cursor)) : -1;
+    for (size_t i = 0; i < l.rows.size(); i++) {
+        const auto& r = l.rows[i];
+        const int top = page_top + r.y - int(std::lround(scroll_));
+        if (top + r.h < page_top - 40 || top > bottom) {
+            continue;
+        }
+        const int base = top + (r.h - font().ascent(r.size)) / 2 + font().ascent(r.size) - 2;
+        const bool ticked = r.check == 1;
+        if (r.check >= 0 && r.first) {
+            const int cx = r.x - notes::check_indent / 2 - 2, cy = top + r.h / 2;
+            if (ticked) {
+                play::disc(c, cx, cy, 10, L.accent);
+                kit::line(c, cx - 5, cy, cx - 1.5, cy + 4, 2.2, L.on_accent);
+                kit::line(c, cx - 1.5, cy + 4, cx + 5, cy - 4, 2.2, L.on_accent);
+            } else {
+                play::ring(c, cx, cy, 10, 2, 1, L.muted);
+            }
+        }
+        const std::string part = s.substr(r.begin, r.end - r.begin);
+        const int w = kit::text(c, font(), r.x, base, part, r.size, ticked ? L.muted : L.ink);
+        if (ticked && w > 0) {
+            c.fill_rect(r.x, base - font().ascent(r.size) / 3 - 1, w, 2, L.muted);
+        }
+        if (int(i) == caret) {
+            const size_t at = std::max(size_t(kb_.cursor), r.begin);
+            const int x = r.x + measure(s.substr(r.begin, at - r.begin), r.size);
+            c.fill_rect(x, top + 5, 2, r.h - 10, L.accent);
         }
     }
-
-    // The notebook: every page as a thumbnail, this one lit.
-    const int n = int(pages.size());
-    const std::string count = std::to_string(cur + 1) + " / " + std::to_string(n);
-    kit::text(c, font(), strip_box.x + strip_box.w / 2, font().centred(16, strip_box.y + 14), count, 16, l.muted, 0);
-    const int fits = (strip_box.y + strip_box.h - strip_first) / thumb_step;
-    const int first = std::clamp(cur - fits / 2, 0, std::max(0, n - fits));
-    for (int i = first; i < std::min(n, first + fits); i++) {
-        const int y = strip_first + (i - first) * thumb_step;
-        const bool lit = i == cur;
-        if (lit) {
-            c.rounded_rect(strip_box.x - 3, y - 3, thumb_w + 6, thumb_h + 6, 6, l.accent);
-        } else {
-            c.rounded_rect(strip_box.x - 1, y - 1, thumb_w + 2, thumb_h + 2, 4, l.line);
-        }
-        c.paste(thumb(c, pages[size_t(i)]), strip_box.x, y);
-        if (flipping_ && lit) {
-            c.fill_rect(strip_box.x, y, thumb_w, thumb_h, l.accent, 60);
-        }
-    }
-    if (first > 0) {
-        c.fill_rect(strip_box.x + 20, strip_first - 8, 16, 3, l.muted, 160);
-    }
-    if (first + fits < n) {
-        c.fill_rect(strip_box.x + 20, strip_first + fits * thumb_step - 4, 16, 3, l.muted, 160);
+    if (s.empty()) {
+        kit::text(c, font(), notes::page_x + (writing ? 6 : 0), page_top + 30, tr("Title"), notes::title_size, L.muted,
+                  -1, 140);
     }
 
-    std::vector<kit::Hint> hints, more;
-    if (menu_) {
-        hints = {{"A", tr_("Choose")}, {"B", tr_("Close")}, {"L R", tr_("Turn page")}};
-    } else if (keyboard_open_) {
-        hints = {{"X", tr_("Delete")}, {"Y", tr_("Shift")}, {"B START", tr_("Done")}};
-    } else {
-        hints = {{"L R", tr_("Pages")}, {"B", tr_("Undo")}, {"X", tr_("Redo")}, {"Y", tr_("Tool")}};
-        more = {{"A", tr_("New line")}, {"SELECT", tr_("Type")}, {"START", tr_("Menu")}};
+    // The date over the page, on a band the text slides under.
+    c.fill_rect(0, 0, 640, page_top - 8, L.background);
+    for (int k = 0; k < 8; k++) {
+        c.fill_rect(0, page_top - 8 + k, 640, 1, L.background, 255 - k * 30);
     }
-    if (more.empty()) {
-        kit::key_hints(c, l, font(), 320, (top_hints_cy + top_hints_cy2) / 2, hints, 0, 16);
-    } else {
-        kit::key_hints(c, l, font(), 320, top_hints_cy, hints, 0, 16);
-        // The second row: the keys, then how the window moves without them.
-        const std::string fingers = tr_("Two fingers move the page");
-        const int gap = 24, w = kit::key_hints(c, l, font(), -1000, top_hints_cy2, more, -1, 16);
-        const int fw = font().measure(fingers, 16), x = 320 - (w + gap + fw) / 2;
-        kit::key_hints(c, l, font(), x, top_hints_cy2, more, -1, 16);
-        kit::text(c, font(), x + w + gap, font().centred(16, top_hints_cy2), fingers, 16, l.muted);
+    kit::text(c, font(), 320, 30, long_date(n->modified), 16, L.muted, 0);
+
+    // How far down the page is.
+    const double total = l.height + 24, visible = bottom - page_top;
+    if (total > visible) {
+        const double h = std::max(32.0, visible * visible / total);
+        const double y = page_top + (visible - h) * std::clamp(scroll_ / std::max(1.0, total - visible), 0.0, 1.0);
+        c.rounded_rect(630, int(y), 4, int(h), 2, L.muted, 110);
+    }
+
+    if (!writing) {
+        c.fill_rect(0, page_bottom_list, 640, 480 - page_bottom_list, L.background);
+        std::vector<kit::Hint> hints = {{"A", tr("Edit")}};
+        if (total > visible) {
+            hints.push_back({"L R", tr("Scroll")});
+        }
+        kit::key_hints(c, L, font(), 320, 460, hints);
     }
 }
 
-void Notes::draw_bottom(Canvas& c) {
-    const auto& l = look();
-    play::backdrop(c, l);
-    const Box wb = write_box();
-
-    if (!flipping_) {
-        // The magnified window onto the page, rendered again only when the page or the window changed.
-        const bool dark = l.dark;
-        if (view_gen_ != gen_ || view_dark_ != dark || view_x_ != wx_ || view_y_ != wy_ || view_box_.h != wb.h ||
-            view_layer_.scale() != c.scale()) {
-            view_layer_.resize_like(c, wb.w, wb.h);
-            View v;
-            v.ox = wx_, v.oy = wy_, v.k = zoom;
-            render_page(view_layer_, page(), v, render_options());
-            view_gen_ = gen_, view_dark_ = dark, view_x_ = wx_, view_y_ = wy_, view_box_ = wb;
-        }
-        c.paste(view_layer_, wb.x, wb.y);
-        const View v = bottom_view();
-        draw_live(c, v);
-        if (erasing_ && erase_x_ >= 0) {
-            const int ex = int(v.x(erase_x_)), ey = int(v.y(erase_y_));
-            play::disc(c, ex, ey, 30, l.accent, 60);
-            play::disc(c, ex, ey, 28, notes::inks(l.dark).paper, 120);
-        }
-        // An empty page says what it is for.
-        if (page().empty() && !drawing_ && !keyboard_open_) {
-            kit::text(c, font(), 320, 64, tr_("Write here with your finger"), 20, l.muted, 0, 200);
-            kit::text(c, font(), 320, 92, tr_("Two fingers move the page"), 16, l.muted, 0, 170);
-        }
-        // Where the window stands on the page: a thin rule along the bottom edge.
-        const double fx = wx_ / notes::page_w, fw = ww() / notes::page_w;
-        c.fill_rect(0, wb.y + wb.h - 3, 640, 3, l.line, 160);
-        c.fill_rect(int(fx * 640), wb.y + wb.h - 3, std::max(8, int(fw * 640)), 3, l.accent);
-        c.fill_rect(0, wb.y + wb.h, 640, 1, l.shadow(), l.dark ? 120 : 50);
+void NotesApp::draw_bottom(Canvas& c) {
+    font().set_scale(c.scale());
+    play::backdrop(c, look());
+    if (mode_ == Mode::Write) {
+        draw_writer(c);
+        return;
     }
-
-    if (keyboard_open_) {
-        c.fill_rect(0, wb.y + wb.h + 1, 640, 480 - wb.h - 1, l.background, 140);
-        kb_.draw(c, l, font());
-    } else {
-        draw_toolbar(c);
-    }
-    if (menu_) {
+    draw_list(c);
+    if (mode_ == Mode::Sheet) {
         draw_sheet(c);
     }
 }
 
-void Notes::draw_toolbar(Canvas& c) {
-    const auto& l = look();
-    // The tools: a sunken track, the pill on the one in hand.
-    const Box t = tool_track;
-    play::sunken(c, l, t, 16);
-    const int cell = t.w / tool_count;
-    const int pill_x = t.x + 3 + int(std::lround(tool_anim_ * cell));
-    play::raised(c, l, pill_x, t.y + 3, cell - 6, t.h - 6, 13, l.accent, 0, false);
-    for (int i = 0; i < tool_count; i++) {
-        const double lit = 1 - std::min(1.0, std::abs(tool_anim_ - i));
-        draw_glyph(c, i, t.x + cell * i + cell / 2, t.y + t.h / 2, play::mix(l.muted, l.on_accent, int(lit * 256)));
-    }
-    // The inks.
-    const notes::Inks k = notes::inks(l.dark);
-    for (int i = 0; i < notes::colours; i++) {
-        const int cx = colour_x + i * colour_w + colour_w / 2, cy = t.y + t.h / 2;
-        const bool on = i == colour && tool != Tool::Eraser;
-        if (on) {
-            play::disc(c, cx, cy, 20, l.accent);
+void NotesApp::draw_list(Canvas& c) {
+    const kit::Look& L = look();
+    const double off = list_.offset();
+    const auto all = entries();
+    for (const auto& e : all) {
+        const Box b = row_box(e, off);
+        if (b.y + b.h < list_top - 4 || b.y > list_bottom + 4) {
+            continue;
         }
-        play::disc(c, cx, cy, on ? 17 : 16, on ? l.background : l.line);
-        play::disc(c, cx, cy, 14, k.paper);
-        play::disc(c, cx, cy, on ? 11 : 10, k.ink[i], tool == Tool::Eraser ? 110 : 255);
-    }
-    if (show_focus_) { // the pad's keys, for whoever writes with buttons too
-        kit::key_badge(c, l, font(), t.x + t.w - 18, t.y - 4, "Y");
-    }
-    // Undo, redo, next line, the page sheet.
-    const Box boxes[4] = {undo_box, redo_box, newline_box, menu_box};
-    const bool enabled[4] = {!page().undo.empty(), !page().redo.empty(), true, true};
-    for (int i = 0; i < 4; i++) {
-        const Box& b = boxes[i];
-        play::raised(c, l, b.x, b.y, b.w, b.h, 14, l.panel, press_[i]);
-        const Rgb ink = enabled[i] ? l.ink : play::mix(l.panel, l.muted, 120);
-        draw_glyph(c, 4 + i, b.x + b.w / 2, b.y + b.h / 2 + int(std::lround(2 * press_[i])), ink);
-    }
-}
-
-void Notes::draw_sheet(Canvas& c) {
-    const auto& l = look();
-    c.fill_rect(0, 0, 640, 480, l.dark ? Rgb{0, 0, 0} : l.background, l.dark ? 150 : 170);
-    play::soft_round(c, sheet_box.x, sheet_box.y + 6, sheet_box.w, sheet_box.h, 18, l.shadow(), l.dark ? 120 : 50);
-    play::card(c, l, sheet_box, false, 18);
-    const std::string title = tr_("Page {0} of {1}", std::to_string(cur + 1), std::to_string(pages.size()));
-    kit::text(c, font(), sheet_box.x + 24, font().centred(28, 58), title, 28, l.ink);
-    // Close.
-    {
-        const Box b = sheet_close;
-        const int cx = b.x + b.w / 2, cy = b.y + b.h / 2;
-        play::disc(c, cx, cy, 20, play::mix(l.panel, l.line, 120));
-        kit::line(c, cx - 7, cy - 7, cx + 7, cy + 7, 2.6, l.ink);
-        kit::line(c, cx - 7, cy + 7, cx + 7, cy - 7, 2.6, l.ink);
-    }
-    const std::string paper = page().paper == Paper::Lined    ? tr_("Lined")
-                              : page().paper == Paper::Dotted ? tr_("Dotted")
-                                                              : tr_("Plain");
-    const char* ink_names[notes::colours] = {"Black", "Blue", "Red", "Green"};
-    const std::string labels[menu_items] = {tr_("New page"),
-                                            delete_armed_ ? tr_("Press again to delete") : tr_("Delete page"),
-                                            tr_("Move earlier"),
-                                            tr_("Move later"),
-                                            tr_("Paper") + ": " + paper,
-                                            tr_("Ink") + ": " + tr_(ink_names[colour]),
-                                            tr_("Export PNG")};
-    for (int i = 0; i < menu_items; i++) {
-        const Box b = menu_item(i);
-        const bool focus = show_focus_ && i == menu_focus_;
-        const bool disabled = (i == 2 && cur == 0) || (i == 3 && cur + 1 >= int(pages.size()));
-        Rgb fill = l.panel;
-        if (i == 1 && delete_armed_) {
-            fill = Rgb{214, 60, 64};
+        if (e.note < 0) {
+            kit::text(c, font(), 28, b.y + 25, tr(e.heading), 16, L.muted);
+            continue;
         }
-        if (focus) {
-            c.rounded_rect(b.x - 4, b.y - 4, b.w + 8, b.h + 8, 18, l.accent);
-            c.rounded_rect(b.x - 2, b.y - 2, b.w + 4, b.h + 4, 16, l.background);
-        }
-        play::raised(c, l, b.x, b.y, b.w, b.h, 14, fill);
-        const Rgb ink = disabled ? play::mix(fill, l.muted, 140) : kit::Look::ink_on(fill);
-        if (i == 5) { // the ink: a swatch of it
-            const notes::Inks k = notes::inks(l.dark);
-            play::disc(c, b.x + 34, b.y + b.h / 2, 14, l.line);
-            play::disc(c, b.x + 34, b.y + b.h / 2, 12, k.paper);
-            play::disc(c, b.x + 34, b.y + b.h / 2, 9, k.ink[colour]);
+        const Note& n = notes_[size_t(e.note)];
+        const bool chosen = e.note == sel_;
+        if (chosen) {
+            c.rounded_rect(b.x, b.y + 2, b.w, b.h - 4, 12, show_focus_ ? L.accent : L.focus);
         } else {
-            draw_glyph(c, i == 6 ? 13 : 8 + i, b.x + 34, b.y + b.h / 2, ink);
+            const auto next = std::find_if(all.begin(), all.end(), [&](const Entry& o) { return o.y == e.y + e.h; });
+            if (next != all.end() && next->note >= 0 && next->note != sel_) {
+                c.fill_rect(b.x + 16, b.y + b.h - 1, b.w - 32, 1, L.line);
+            }
         }
-        const std::string s = font().fit(labels[i], 20, b.w - 76);
-        kit::text(c, font(), b.x + 62, font().centred(20, b.y + b.h / 2), s, 20, ink);
+        const Rgb ink = chosen && show_focus_ ? L.on_accent : L.ink;
+        const Rgb muted = chosen && show_focus_ ? L.on_accent : L.muted;
+        std::string title = notes::title_of(n);
+        if (title.empty()) {
+            title = tr("New note");
+        }
+        kit::text(c, font(), b.x + 16, b.y + 28, font().fit(title, 20, b.w - 32), 20, ink);
+        const std::string date = short_date(n.modified);
+        const int dw = kit::text(c, font(), b.x + 16, b.y + 51, date, 16, ink, -1, 200);
+        const std::string preview = notes::preview_of(n);
+        if (!preview.empty()) {
+            kit::text(c, font(), b.x + 16 + dw + 12, b.y + 51, font().fit(preview, 16, b.w - 44 - dw), 16, muted);
+        }
     }
-    // Where exports go, as the Files app names it (Card is the card's root there; the USB connection reaches it too).
-    const std::string folder = place_name((fs::path(data) / "exports").string());
-    const std::string first = last_export_.empty() ? tr_("Export saves the page as a picture in")
-                                                   : tr_("Saved {0} in", fs::path(last_export_).filename().string());
-    kit::text(c, font(), sheet_box.x + 24, 414, font().fit(first, 16, sheet_box.w - 48), 16, l.muted);
-    kit::text(c, font(), sheet_box.x + 24, 438, font().fit(folder, 16, sheet_box.w - 48), 16, l.ink);
+    if (notes_.empty()) {
+        kit::text(c, font(), 320, 240, tr("No notes yet"), 24, L.ink, 0);
+        kit::text(c, font(), 320, 272, tr("Tap + or press Y to write one"), 16, L.muted, 0);
+    }
+
+    // The bar over the list and the hints under it, solid so rows slide beneath.
+    c.fill_rect(0, 0, 640, list_top, L.background);
+    c.fill_rect(0, list_top - 1, 640, 1, L.line);
+    kit::text(c, font(), 24, 48, tr("Notes"), 28, L.ink);
+    play::raised(c, L, new_box.x, new_box.y, new_box.w, new_box.h, 14, L.accent, new_press_);
+    const int cx = new_box.x + new_box.w / 2, cy = new_box.y + new_box.h / 2 + int(new_press_ * 2);
+    kit::line(c, cx - 10, cy, cx + 10, cy, 3, L.on_accent);
+    kit::line(c, cx, cy - 10, cx, cy + 10, 3, L.on_accent);
+    c.fill_rect(0, list_bottom, 640, 480 - list_bottom, L.background);
+    c.fill_rect(0, list_bottom, 640, 1, L.line);
+    if (notes_.empty()) {
+        kit::key_hints(c, L, font(), 320, 460, {{"Y", tr("New note")}});
+    } else {
+        const Note& n = notes_[size_t(sel_)];
+        kit::key_hints(c, L, font(), 320, 460,
+                       {{"A", tr("Open")},
+                        {"Y", tr("New note")},
+                        {"X", tr("Options")},
+                        {"SELECT", tr(n.pinned ? "Unpin" : "Pin")}});
+    }
+    if (list_.max > 0) {
+        const double visible = list_bottom - list_top, total = visible + list_.max;
+        const double h = std::max(28.0, visible * visible / total);
+        const double y = list_top + (visible - h) * std::clamp(off / list_.max, 0.0, 1.0);
+        c.rounded_rect(632, int(y), 4, int(h), 2, L.muted, 110);
+    }
 }
 
-// The app's little drawings: 0 pen, 1 marker, 2 eraser, 3 text, 4 undo, 5 redo, 6 next line, 7 pages,
-// 8 new page, 9 delete, 10 earlier, 11 later, 12 paper, 13 export.
-void Notes::draw_glyph(Canvas& c, int which, int cx, int cy, Rgb ink) const {
-    const double t = 2.4;
-    auto ln = [&](double x0, double y0, double x1, double y1, double w = 2.4) {
-        kit::line(c, cx + x0, cy + y0, cx + x1, cy + y1, w, ink);
-    };
-    auto arc = [&](double r, double a0, double a1, double w = 2.4) {
-        const int n = 14;
-        for (int i = 0; i < n; i++) {
-            const double u = a0 + (a1 - a0) * i / n, v = a0 + (a1 - a0) * (i + 1) / n;
-            ln(r * std::cos(u), r * std::sin(u), r * std::cos(v), r * std::sin(v), w);
-        }
-    };
-    switch (which) {
-    case 0: // a pen: a slim barrel and its nib
-        ln(-9, 9, 7, -7, 4.2);
-        ln(-9, 9, -12, 12, 2);
-        ln(7, -7, 10, -10, 4.2);
-        break;
-    case 1: // a marker: a fat barrel, a chisel tip, a highlighted streak
-        ln(-6, 6, 7, -7, 8);
-        ln(-8, 8, -11, 11, 4);
-        kit::line(c, cx - 14, cy + 14, cx - 2, cy + 14, 4, ink, 120);
-        break;
-    case 2: // an eraser: a tilted block with its band
-        ln(-10, 4, 2, -8, t);
-        ln(2, -8, 10, 0, t);
-        ln(10, 0, -2, 12, t);
-        ln(-2, 12, -10, 4, t);
-        ln(-4, -2, 4, 6, t);
-        ln(-12, 13, 12, 13, 1.6);
-        break;
-    case 3: // text
-        ln(-9, -9, 9, -9, 3);
-        ln(0, -9, 0, 10, 3);
-        ln(-4, 10, 4, 10, 2.4);
-        break;
-    case 4: // undo: an arrow curling back to the left
-        arc(8, -M_PI * .95, M_PI * .55);
-        ln(-8, -1, -12, -7);
-        ln(-8, -1, -2, -4);
-        break;
-    case 5: // redo
-        arc(8, M_PI * .45, M_PI * 1.95);
-        ln(8, -1, 12, -7);
-        ln(8, -1, 2, -4);
-        break;
-    case 6: // next line: a return arrow
-        ln(10, -10, 10, 4);
-        ln(10, 4, -10, 4);
-        ln(-10, 4, -4, -2);
-        ln(-10, 4, -4, 10);
-        break;
-    case 7: // the notebook: two pages
-        c.rounded_rect(cx - 7, cy - 12, 18, 22, 3, ink, 110);
-        c.rounded_rect(cx - 11, cy - 8, 18, 22, 3, ink);
-        break;
-    case 8: // new page
-        c.rounded_rect(cx - 11, cy - 14, 22, 28, 4, ink);
-        kit::line(c, cx - 5, cy, cx + 5, cy, 2.6, play::mix(ink, look().panel, 220));
-        kit::line(c, cx, cy - 5, cx, cy + 5, 2.6, play::mix(ink, look().panel, 220));
-        break;
-    case 9: // delete: a bin
-        ln(-10, -8, 10, -8);
-        ln(-4, -12, 4, -12);
-        ln(-7, -8, -5, 12);
-        ln(7, -8, 5, 12);
-        ln(-5, 12, 5, 12);
-        break;
-    case 10: // earlier
-        ln(6, -10, -4, 0, 3);
-        ln(-4, 0, 6, 10, 3);
-        break;
-    case 11: // later
-        ln(-6, -10, 4, 0, 3);
-        ln(4, 0, -6, 10, 3);
-        break;
-    case 12: // paper: ruled lines
-        for (int i = -1; i <= 1; i++) {
-            ln(-11, i * 8, 11, i * 8);
-        }
-        ln(-6, -13, -6, 13, 1.6);
-        break;
-    case 13: // export: a tray with an arrow up out of it
-        ln(0, 6, 0, -12);
-        ln(0, -12, -6, -6);
-        ln(0, -12, 6, -6);
-        ln(-11, 2, -11, 12);
-        ln(-11, 12, 11, 12);
-        ln(11, 12, 11, 2);
-        break;
-    default:
-        break;
+void NotesApp::draw_sheet(Canvas& c) {
+    const kit::Look& L = look();
+    c.fill_rect(0, 0, 640, 480, L.shadow(), 120);
+    play::card(c, L, sheet_box);
+    const Note& n = notes_[size_t(sel_)];
+    std::string title = notes::title_of(n);
+    if (title.empty()) {
+        title = tr("New note");
     }
+    kit::text(c, font(), 320, sheet_box.y + 46, font().fit(title, 24, sheet_box.w - 48), 24, L.ink, 0);
+    const std::string labels[3] = {tr(n.pinned ? "Unpin" : "Pin"), tr("Delete"), tr("Cancel")};
+    for (int i = 0; i < 3; i++) {
+        const Box b = sheet_button(i);
+        const bool focus = i == sheet_focus_ && show_focus_;
+        play::raised(c, L, b.x, b.y, b.w, b.h, 14, focus ? L.accent : L.panel);
+        const Rgb ink = focus ? L.on_accent : i == 1 ? danger : L.ink;
+        kit::text(c, font(), b.x + b.w / 2, font().centred(20, b.y + b.h / 2), labels[i], 20, ink, 0);
+    }
+}
+
+// A toolbar button: glyph 0 none, 1 a ticked box, 2-5 arrows left, up, down, right.
+void NotesApp::draw_tool(Canvas& c, const Box& b, double press, bool accent, int glyph, const std::string& label) {
+    const kit::Look& L = look();
+    play::raised(c, L, b.x, b.y, b.w, b.h, 14, accent ? L.accent : L.panel, press);
+    const Rgb ink = accent ? L.on_accent : L.ink;
+    const int cy = b.y + b.h / 2 + int(press * 2);
+    int tx = b.x + b.w / 2;
+    if (glyph == 1) {
+        const int gx = b.x + 28;
+        play::ring(c, gx, cy, 10, 2, 1, ink);
+        kit::line(c, gx - 5, cy, gx - 1.5, cy + 4, 2.2, ink);
+        kit::line(c, gx - 1.5, cy + 4, gx + 5, cy - 4, 2.2, ink);
+        tx = b.x + 48 + (b.w - 56) / 2;
+    } else if (glyph >= 2) {
+        const int cx = b.x + b.w / 2;
+        const double dx[4] = {-1, 0, 0, 1}, dy[4] = {0, -1, 1, 0};
+        const double ux = dx[glyph - 2], uy = dy[glyph - 2];
+        const double tipx = cx + ux * 6, tipy = cy + uy * 6;
+        kit::line(c, tipx, tipy, tipx - ux * 9 - uy * 9, tipy - uy * 9 + ux * 9, 3, ink);
+        kit::line(c, tipx, tipy, tipx - ux * 9 + uy * 9, tipy - uy * 9 - ux * 9, 3, ink);
+        return;
+    }
+    kit::text(c, font(), tx, font().centred(20, cy), label, 20, ink, 0);
+}
+
+void NotesApp::draw_writer(Canvas& c) {
+    const kit::Look& L = look();
+    const Note* n = current();
+    if (!n) {
+        return;
+    }
+    std::string title = notes::title_of(*n);
+    if (title.empty()) {
+        title = tr("New note");
+    }
+    kit::text(c, font(), 24, 40, font().fit(title, 24, 592), 24, L.ink);
+    kit::text(c, font(), 24, 70, tr_("Edited {0}", short_date(n->modified)), 16, L.muted);
+    draw_tool(c, done_box, press_[0], true, 0, tr("Done"));
+    draw_tool(c, check_box, press_[1], false, 1, tr("Checklist"));
+    for (int i = 0; i < 2; i++) {
+        draw_tool(c, arrow_box(i), press_[2 + i], false, 3 + i, "");
+    }
+    kb_.draw(c, L, font());
 }
 
 // ---------------------------------------------------------------------------------------------------------------
 
-// A folder as the Files app shows it: "Files › Card › userdata › apps › notes › exports" on the handheld (Files'
-// Card place is /data), the plain path elsewhere.
-std::string place_name(const std::string& path) {
-    const std::string card = "/data/";
-    if (path.rfind(card, 0) != 0) {
-        return path;
-    }
-    std::string out = kit::tr("Files") + " › " + kit::tr("Card");
-    std::string rest = path.substr(card.size());
-    for (size_t at = 0; at <= rest.size();) {
-        const size_t slash = rest.find('/', at);
-        const std::string part = rest.substr(at, slash == std::string::npos ? std::string::npos : slash - at);
-        if (!part.empty()) {
-            out += " › " + part;
-        }
-        if (slash == std::string::npos) {
-            break;
-        }
-        at = slash + 1;
-    }
-    return out;
-}
-
 int dump() {
-    Notes app;
-    app.data = data_folder();
-    kit::Store s;
-    if (!s.read((fs::path(app.data) / "state.ini").string())) {
-        std::printf("no state\n");
-        return 1;
-    }
-    // load() without the kit: no window, no look (nothing here draws).
-    std::vector<Page> pages;
-    for (const auto& id : s.list("pages")) {
-        std::string body;
-        Page p;
-        p.id = id;
-        if (notes::read_file((fs::path(app.data) / "pages" / (id + ".txt")).string(), body) && notes::parse(body, p)) {
-            pages.push_back(std::move(p));
+    const auto all = read_notes(env_data_folder(), nullptr);
+    std::vector<Note> v = all;
+    sort_notes(v);
+    std::printf("notes: %zu\n", v.size());
+    for (const auto& n : v) {
+        std::printf("note %s pinned=%d modified=%lld title=%s\n", n.id.c_str(), n.pinned ? 1 : 0, n.modified,
+                    notes::title_of(n).c_str());
+        std::string body = n.text;
+        for (size_t at = 0; (at = body.find('\n', at)) != std::string::npos; at += 2) {
+            body.replace(at, 1, "\\n");
         }
-    }
-    std::printf("pages: %zu\ncurrent: %ld\n", pages.size(), s.integer("page", 0) + 1);
-    for (size_t i = 0; i < pages.size(); i++) {
-        const Page& p = pages[i];
-        size_t points = 0;
-        for (const auto& it : p.items) {
-            points += it.pts.size();
-        }
-        std::printf("page %zu %s %s strokes=%d texts=%d points=%zu\n", i + 1, p.id.c_str(), notes::paper_name(p.paper),
-                    p.strokes(), p.texts(), points);
-        for (const auto& it : p.items) {
-            if (it.kind == 't') {
-                std::printf("  text: %s\n", notes::escape_text(it.text).c_str());
-            } else {
-                float x0, y0, x1, y1;
-                it.bounds(x0, y0, x1, y1, [](const std::string&) { return 0; });
-                std::printf("  stroke %c colour=%d points=%zu box=%d,%d-%d,%d\n", it.tool, it.colour, it.pts.size(),
-                            int(x0), int(y0), int(x1), int(y1));
-            }
-        }
+        std::printf("  text: %s\n", body.c_str());
     }
     return 0;
 }
@@ -1648,18 +1193,14 @@ int dump() {
 } // namespace
 
 int main(int argc, char** argv) {
-    std::vector<char*> args;
-    Notes app;
-    app.data = data_folder();
-    for (int i = 0; i < argc; i++) {
-        const std::string a = argv[i];
-        if (a == "--dump") {
+    for (int i = 1; i < argc; i++) {
+        if (std::string(argv[i]) == "--dump") {
             return dump();
         }
-        args.push_back(argv[i]);
     }
+    NotesApp app;
     kit::Options options;
     options.title = "Notes";
     options.id = "notes";
-    return kit::run(app, options, int(args.size()), args.data());
+    return kit::run(app, options, argc, argv);
 }

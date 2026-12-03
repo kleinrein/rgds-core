@@ -1,31 +1,16 @@
 # UTF-8 source	translation. One entry per line.
-The last line: R turns to a new page	Siste linje: R blar til en ny side
-This page is empty	Denne siden er tom
-New page	Ny side
-Page deleted	Siden er slettet
-Could not export the page	Kunne ikke eksportere siden
-Choose	Velg
-Turn page	Bla om
-Pages	Sider
-New line	Ny linje
-Write here with your finger	Skriv her med fingeren
-Page {0} of {1}	Side {0} av {1}
-Lined	Linjert
-Dotted	Prikket
-Plain	Blankt
-Press again to delete	Trykk igjen for å slette
-Delete page	Slett side
-Move earlier	Flytt fram
-Move later	Flytt bakover
-Export PNG	Eksporter PNG
-Export saves the page as a picture in	Eksport lagrer siden som et bilde i
-Saved {0} in	Lagret {0} i
-Redo	Gjør om
-Tool	Verktøy
-Two fingers move the page	To fingre flytter siden
-Ink	Blekk
-Black	Svart
-Blue	Blå
-Red	Rød
-Green	Grønn
-A page could not be read; its file was kept as {0}	En side kunne ikke leses; filen er tatt vare på som {0}
+Notes	Notater
+New note	Nytt notat
+No notes yet	Ingen notater ennå
+Tap + or press Y to write one	Trykk på + eller Y for å skrive et
+Pinned	Festet
+Unpinned	Ikke lenger festet
+Pin	Fest
+Unpin	Løsne
+Checklist	Sjekkliste
+Note deleted	Notat slettet
+Edited {0}	Endret {0}
+Title	Tittel
+Scroll	Bla
+A note could not be read; its file was kept as {0}	Et notat kunne ikke leses; filen ble beholdt som {0}
+Could not delete the note	Notatet kunne ikke slettes

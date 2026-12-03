@@ -2,7 +2,7 @@
 
 An app is a program anyone can package for RG DS Core without a change on our side: a game port, a tool, a
 homebrew engine. It is one folder with an `app.ini` beside the program. The launcher lists apps on their own
-**Apps** shelf, with the built-in Sound toy pinned first. It starts them the way it starts PortMaster's ports (`runtime/port_runner.py`), so every app gets the same
+**Apps** shelf, with the built-in Sound toy pinned first. It starts them the way it starts PortMaster's ports (`src/runtime/launch_ports.hpp`), so every app gets the same
 handling with no work from its author:
 
 - the whole process tree in one cgroup: Home freezes all of it, and Quit ends every process it started;
@@ -54,7 +54,9 @@ RG DS Core never stops an app from running on an older one. A UTF-8 BOM and spac
 | Variable | Value |
 |---|---|
 | `RGDS_APP_DIR` | the app's folder (also the working directory) |
-| `RGDS_APP_DATA`, `HOME` | `/data/rgds/userdata/apps/<id>`, kept when the app is updated or reinstalled |
+| `RGDS_APP_DATA`, `HOME` | the active profile's `apps/<id>`: `/data/rgds/userdata/apps/<id>` for the owner, `userdata/profiles/<profile>/apps/<id>` for anyone else; kept when the app is updated or reinstalled |
+| `RGDS_DATA` | RG DS Core's userdata (device settings such as `system.ini`) |
+| `RGDS_PLAYER_DATA` | the active profile's folder (its `preferences.ini`: look and language); `RGDS_DATA` itself for the owner |
 | `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_CACHE_HOME` | `config`, `share` and `cache` inside it |
 | `RGDS_APP_ID` | the folder name |
 | `RGDS_PANEL_WIDTH`, `RGDS_PANEL_HEIGHT` | the top panel: 640x480 on the RG DS, 1024x768 on the Plus |
@@ -63,6 +65,10 @@ RG DS Core never stops an app from running on an older one. A UTF-8 BOM and spac
 | `SDL_AUDIODRIVER` | `alsa` |
 
 Write everything into `$RGDS_APP_DATA`, never into the app's own folder: an update replaces that folder.
+Each profile has its own `$RGDS_APP_DATA`, so a child's notes or scores never mix with the owner's. When it is
+unclear which profile is playing the app does not start. Uninstalling with its data removes every profile's copy.
+Before 2026-12-03 every profile used the owner's folder: the first app start after that update gives each profile
+that existed then a copy of it (caches left out) and writes `userdata/apps/.per-profile`, so it happens once.
 `/data` is exFAT, so Unix permissions and symlinks are not available.
 
 `arch=armhf` and `gl=gl4es` use the libraries PortMaster's compat layer installs (`runtime/portmaster_compat.py`).

@@ -114,7 +114,7 @@ a row with a letter tag on the first game of each letter. Every tile travels bet
 layout and its place on the wall, unfolding outward from the focused game, so the zoom follows the fingers 1:1;
 on release it snaps to the nearest level (220 ms, small overshoot) with a haptic detent and the Open/Back sounds.
 On a wall: the D-pad moves over the grid, L/R page, B zooms in a level, A plays, a drag or flick scrolls, a tap
-picks a game (it pops) and a tap on the picked one zooms into it. Keys and taps act at once, even mid-settle.
+picks a game (it pops) and a tap on the picked one starts it, as A does. Keys and taps act at once, even mid-settle.
 Pure state is `src/launcher/library_zoom.hpp` (`CrossPinch`, `LibraryZoom`, `ZoomWall`); drawing and input are
 `library_zoom_screen.hpp`. The launcher opens the top panel's own touch screen for this (the Goodix on
 `fe5c0000`, or `RGDS_TOP_TOUCH_DEV`, `none` turns it off); in `--preview` the window's upper half stands in for it,
@@ -389,7 +389,8 @@ Touch and transitions got physics (`src/launcher/kinetics.hpp`, driven each fram
   while pressed). New controls go through them; a flat `round_rect` button is a bug.
 - **The vertical rail** (`draw_scrollbar`) matches the horizontal one: a recessed groove
   with a pip per page over a shelf, a glossy thumb with an engraved grip that widens
-  while held. The list layout, pickers and detail sheets all use it.
+  while held. Every list uses it, and every one drags: `ScrollRail` (`scroll_rail.hpp`) has the thumb's size, grab and
+  seek for the walls, the Control Center's list sheets, the media shelf, Game info and the detail sheet.
 - **Games screen.** The collection dropdown and search field are gone: the header's first
   row shows the collection (or the active search), the count and a search glyph, and a
   tap on it opens search; a tap on the title row opens the view sheet. Y / X hints sit in

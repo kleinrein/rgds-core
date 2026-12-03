@@ -222,15 +222,11 @@ def stage(release, no_3ds=False):
     shutil.copy2(launcher, app / 'bin/rgds-launcher')
     shutil.copy2(ROOT / 'build/device/librgdsbridge.so', app / 'emulators/hooks/librgdsbridge.so')
     (app / 'bin/rgds-launcher').chmod(0o755)
-    # rgds-run (docs/CPP_RUNTIME_PLAN.md) replaces runtime/emulators.py for the launches it knows; opt-in until it has
-    # been played on the handheld. Without it the release's own copy (if any) is dropped, so the image runs the script.
-    if os.environ.get('RGDS_SHIP_RGDS_RUN') == '1':
-        if __package__: from .build_runtime import build as build_runtime
-        else: from build_runtime import build as build_runtime
-        shutil.copy2(build_runtime('device'), app / 'bin/rgds-run')
-        (app / 'bin/rgds-run').chmod(0o755)
-    else:
-        (app / 'bin/rgds-run').unlink(missing_ok=True)
+    # rgds-run starts and watches games (docs/CPP_RUNTIME_PLAN.md): without it nothing starts.
+    if __package__: from .build_runtime import build as build_runtime
+    else: from build_runtime import build as build_runtime
+    shutil.copy2(build_runtime('device'), app / 'bin/rgds-run')
+    (app / 'bin/rgds-run').chmod(0o755)
     # PanVK with the panfrost kernel backend (tools/build_panvk_rgds_os.py) for DSCore's 2x-5x renderer: the
     # release's own driver only knows the stock kernel's kbase. Installed as /usr/lib/rgds-panvk.
     driver = ROOT / 'build/panvk-rgds-os/libvulkan_panfrost.so'

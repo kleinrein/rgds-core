@@ -161,11 +161,6 @@ struct Outcome {
     std::optional<SwitchGame> next;
 };
 
-// Thrown (as Unsupported) only before the display is handed over or anything of the game's is written.
-struct NotHere : Unsupported {
-    using Unsupported::Unsupported;
-};
-
 inline Outcome run_once(std::string core, const fs::path& app, const fs::path& data, const fs::path& rom_in,
                         int handoff, bool fresh_start, direct_display::DirectDisplay& display) {
     make_dirs(data);
@@ -187,7 +182,6 @@ inline Outcome run_once(std::string core, const fs::path& app, const fs::path& d
     long long accumulated = totals.first, sessions = totals.second;
     std::optional<double> began;
     auto started = utc_iso_now();
-    bool committed = false;
     Plan plan;
     std::string failure; // the runtime error engine_log.finish records
 
@@ -286,7 +280,6 @@ inline Outcome run_once(std::string core, const fs::path& app, const fs::path& d
         inputs = std::make_unique<MenuInput>(data, original_rom);
         plan.env["RGDS_MENU_EXTERNAL"] = inputs->has_descriptors() ? "1" : "0";
         check_interrupt();
-        committed = true;
         release_launcher_display(handoff);
         {
             auto wanted = plan.display.empty() ? std::string("wayland") : plan.display;
@@ -450,13 +443,6 @@ inline Outcome run_once(std::string core, const fs::path& app, const fs::path& d
             stop_proc(*child, 5);
         }
         outcome = Outcome{143, std::nullopt};
-    } catch (const Unsupported& why) {
-        failure = why.what();
-        cleanup();
-        if (committed) {
-            throw LaunchError(why.what());
-        }
-        throw NotHere(why.what());
     } catch (const std::exception& error) {
         failure = error.what();
         cleanup();
@@ -474,39 +460,6 @@ inline void set_env(const char* key, const std::optional<std::string>& value) {
     }
 }
 
-// The rest of a session in runtime/emulators.py, when a switch or restart reaches a game this build does not run.
-// The display is already free (no handoff), and a switch resumes its checkpoint.
-[[noreturn]] inline void continue_in_python(const fs::path& app, const fs::path& data, const std::string& core,
-                                            const fs::path& rom, bool switching, bool fresh_start,
-                                            const std::string& why) {
-    std::cerr << "rgds-run: " << why << "; runtime/emulators.py continues the session" << std::endl;
-    if (getenv_opt("RGDS_RUN_NO_FALLBACK").value_or("") == "1") {
-        std::exit(3);
-    }
-    if (switching) {
-        ::setenv("RGDS_FORCE_AUTOLOAD", "1", 1);
-    }
-    if (fresh_start) {
-        ::setenv("RGDS_START_FRESH", "1", 1);
-    }
-    std::vector<std::string> args = {"python3",     (app / "runtime/emulators.py").string(),
-                                     "launch",      "--app",
-                                     app.string(),  "--data",
-                                     data.string(), "--core",
-                                     core,          "--rom",
-                                     rom.string()};
-    std::vector<char*> argv;
-    for (auto& a : args) {
-        argv.push_back(a.data());
-    }
-    argv.push_back(nullptr);
-    std::cout.flush();
-    std::cerr.flush();
-    ::execvp("python3", argv.data());
-    std::cerr << "rgds-run: python3: " << std::strerror(errno) << std::endl;
-    std::_Exit(127);
-}
-
 inline int run_games(std::string core, const fs::path& app, const fs::path& data, fs::path rom, int handoff,
                      direct_display::DirectDisplay& display) {
     // The launcher's Starting games said From the start: this launch only, so a restart or a switch inside the
@@ -514,7 +467,7 @@ inline int run_games(std::string core, const fs::path& app, const fs::path& data
     auto start_fresh = getenv_opt("RGDS_START_FRESH");
     ::unsetenv("RGDS_START_FRESH");
     bool fresh_start = start_fresh.value_or("") == "1";
-    bool switching = false, first = true;
+    bool switching = false;
     while (true) {
         auto previous_autoload = getenv_opt("RGDS_FORCE_AUTOLOAD");
         Outcome result;
@@ -523,19 +476,11 @@ inline int run_games(std::string core, const fs::path& app, const fs::path& data
                 ::setenv("RGDS_FORCE_AUTOLOAD", "1", 1);
             }
             result = run_once(core, app, data, rom, handoff, fresh_start, display);
-        } catch (const NotHere& why) {
-            set_env("RGDS_FORCE_AUTOLOAD", previous_autoload);
-            if (first) {
-                set_env("RGDS_START_FRESH", start_fresh); // the whole launch goes to Python as it came
-                throw;
-            }
-            continue_in_python(app, data, core, rom, switching, fresh_start, why.what());
         } catch (...) {
             set_env("RGDS_FORCE_AUTOLOAD", previous_autoload);
             throw;
         }
         set_env("RGDS_FORCE_AUTOLOAD", previous_autoload);
-        first = false;
         handoff = -1;
         if (result.next) {
             core = result.next->core;
@@ -582,9 +527,6 @@ inline int run(const LaunchArgs& args) {
         int code = launch_detail::run_games(args.core, args.app, args.data, args.rom, args.handoff_fd, display);
         display.restore();
         return code;
-    } catch (const launch_detail::NotHere&) {
-        display.restore();
-        throw;
     } catch (...) {
         try {
             display.restore();

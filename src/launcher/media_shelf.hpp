@@ -396,6 +396,11 @@ int App::media_max_scroll() {
     return std::max(0, last.y + last.h + 4 - media_layout::grid_bottom);
 }
 
+ScrollRail App::media_rail() {
+    const int view = media_layout::grid_bottom - media_layout::grid_top;
+    return ScrollRail::of(media_layout::grid_top, view, view, media_max_scroll(), 54);
+}
+
 void App::media_place_focus(bool snap) {
     MediaShelf& shelf = media_shelf();
     if (shelf.items.empty()) {
@@ -874,12 +879,9 @@ void App::media_bottom(SDL_Renderer* r, int y) {
             media_corners(r, f.x, f.y + y - scroll, f.w, g.pic_h);
         }
         s.RenderSetClipRect(r, nullptr);
-        const int view = grid_bottom - grid_top, maximum = media_max_scroll();
-        if (maximum > 0) {
-            const int content = view + maximum, thumb = std::max(54, view * view / content);
-            draw_scrollbar(r, 626, y + grid_top, view, thumb,
-                           std::clamp(shelf.scroll, 0, maximum) * (view - thumb) / maximum,
-                           mu.touch == MusicUi::Touch::Rail, false);
+        if (const auto rail = media_rail(); rail.shown()) {
+            draw_scrollbar(r, wall_rail_x, y + rail.top, rail.height, rail.thumb, rail.offset(shelf.scroll),
+                           mu.touch == MusicUi::Touch::Rail, false, wall_rail_w);
         }
     }
     music_mini(r, y);

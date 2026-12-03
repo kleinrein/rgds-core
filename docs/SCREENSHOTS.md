@@ -10,7 +10,7 @@
 
 | Where | How |
 |---|---|
-| Any game under the bridge | `game_menu.py` writes a `shot-…` token to `emulator.control.capture`. The overlay saves each panel as it is presented: SDL renderer, DSCore's direct canvas, or the GL swap for GPU engines (`capture_gl`). Captures are taken before the HUD, so menus, toasts and the flash never appear in them. |
+| Any game under the bridge | rgds-run writes a `shot-…` token to `emulator.control.capture`. The overlay saves each panel as it is presented: SDL renderer, DSCore's direct canvas, or the GL swap for GPU engines (`capture_gl`). Captures are taken before the HUD, so menus, toasts and the flash never appear in them. |
 | Game menu tile | Saves the frame the menu captured when it opened, which is the game behind the menu. |
 | Launcher | The same path as `session/capture-request`, drawn into `session/launcher-shot-{top,bottom}.bmp`. |
 

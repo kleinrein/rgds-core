@@ -49,12 +49,19 @@ def fingerprint(files):
 
 
 def tree_files(tree=None):
-    """Digest every file a build compiles: the tree without its notes, Finder litter and generated SPIR-V."""
+    """Digest every file a build compiles: the tree without its notes, build output, test scenes, Finder litter and
+    generated SPIR-V."""
     tree = Path(tree or TREE)
     if tree.is_symlink() or not tree.is_dir():
         raise ValueError('DSCore source tree is missing: ' + str(tree))
     files = {}
     for folder, folders, names in os.walk(tree):
+        # git ignores the first two; scenes hold recorded games' saves and states, which no build reads and which must
+        # not go out with the published source (they did in 0.9.2)
+        folders[:] = [
+            n for n in folders if n != '__pycache__' and
+            (Path(folder) != tree or n not in ('build', 'scenes') and not n.startswith('build-'))
+        ]
         for entry in (*folders, *names):
             if (Path(folder) / entry).is_symlink():
                 raise ValueError('DSCore source must not contain symlinks: ' + str(Path(folder) / entry))

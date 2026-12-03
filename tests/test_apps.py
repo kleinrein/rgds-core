@@ -176,6 +176,62 @@ class AppsTest(unittest.TestCase):
         self.assertTrue(env['LD_LIBRARY_PATH'].startswith(str(folder / 'lib')))
         self.assertEqual(env['SDL_GAMECONTROLLERCONFIG'], portmaster.RGDS_OS_PAD)
 
+    def test_profiles_that_shared_app_data_each_keep_a_copy_once(self):
+        folder = make_app(self.apps / 'hello')
+        shared = self.data / 'apps/hello'
+        (shared / 'cache').mkdir(parents=True)
+        (shared / 'book.txt').write_text('made by the kid before profiles had their own')
+        (shared / 'cache/big.bin').write_text('a cache')
+        kid, own_copy = self.data / 'profiles/p2', self.data / 'profiles/p3/apps/hello'
+        kid.mkdir(parents=True)
+        own_copy.mkdir(parents=True)
+        (own_copy / 'mine.txt').write_text('already its own')
+        (self.data / 'profiles/active').write_text('owner\n')
+        with mock.patch('linux_platform.rgds_os', return_value=True), \
+                mock.patch.object(portmaster, 'panel_size', return_value=(640, 480)):
+            apps.launch_plan(ROOT, self.data, folder / 'app.ini', {})
+            self.assertEqual((kid / 'apps/hello/book.txt').read_text(), 'made by the kid before profiles had their own')
+            self.assertFalse((kid / 'apps/hello/cache').exists())
+            self.assertEqual(sorted(p.name for p in own_copy.iterdir()), ['mine.txt'])  # never overwritten
+            self.assertTrue((self.data / 'apps' / apps.SPLIT_MARKER).is_file())
+            self.assertEqual([p.name for p in (kid / 'apps').iterdir()], ['hello'])  # no temporary folder left
+            # Once only: what the owner writes later, and a profile made later, get nothing of the owner's.
+            (shared / 'diary.txt').write_text('private')
+            later = self.data / 'profiles/p4'
+            later.mkdir()
+            (self.data / 'profiles/active').write_text('p4\n')
+            env = apps.launch_plan(ROOT, self.data, folder / 'app.ini', {})['env']
+            self.assertEqual(sorted(p.name for p in Path(env['RGDS_APP_DATA']).iterdir()), ['cache', 'config', 'share'])
+            self.assertFalse((kid / 'apps/hello/diary.txt').exists())
+
+    def test_each_profile_has_its_own_app_data_and_look(self):
+        folder = make_app(self.apps / 'hello')
+        child = self.data / 'profiles/p2'
+        child.mkdir(parents=True)
+        (self.data / 'profiles/index.ini').write_text('[p2]\nname=Kid\n')
+        (self.data / 'profiles/active').write_text('p2\n')
+        with mock.patch('linux_platform.rgds_os', return_value=True), \
+                mock.patch.object(portmaster, 'panel_size', return_value=(640, 480)):
+            env = apps.launch_plan(ROOT, self.data, folder / 'app.ini', {})['env']
+            self.assertEqual(env['RGDS_APP_DATA'], str(child / 'apps/hello'))
+            self.assertEqual(env['HOME'], str(child / 'apps/hello'))
+            self.assertEqual(env['RGDS_PLAYER_DATA'], str(child))
+            self.assertEqual(env['RGDS_DATA'], str(self.data))  # device settings stay the device's
+            self.assertFalse((self.data / 'apps/hello').exists())  # nothing written into the owner's
+            # The owner: the same folders as before profiles existed.
+            (self.data / 'profiles/active').write_text('owner\n')
+            env = apps.launch_plan(ROOT, self.data, folder / 'app.ini', {})['env']
+            self.assertEqual(env['RGDS_APP_DATA'], str(self.data / 'apps/hello'))
+            self.assertEqual(env['RGDS_PLAYER_DATA'], str(self.data))
+            # Unclear which profile is playing: the app does not start rather than write into someone else's.
+            (self.data / 'profiles/active').unlink()
+            with self.assertRaises(Exception):
+                apps.launch_plan(ROOT, self.data, folder / 'app.ini', {})
+        # Forgetting the data on uninstall forgets every profile's.
+        apps.remove('hello', self.apps, self.data, keep_data=False)
+        self.assertFalse((child / 'apps/hello').exists())
+        self.assertFalse((self.data / 'apps/hello').exists())
+
     def test_portmaster_launch_plan_hands_apps_over_without_portmaster_installed(self):
         folder = make_app(self.apps / 'hello')
         with mock.patch('linux_platform.rgds_os', return_value=True), \

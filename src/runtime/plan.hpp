@@ -5,11 +5,11 @@
 
 namespace rgds::run {
 
-// emulators.resolve_rom for the cores rgds-run plays. Throws Unsupported for what it leaves to Python.
+// emulators.resolve_rom for the cores rgds-run plays. Throws Unsupported for an archive it cannot read.
 fs::path resolve_rom(const fs::path& rom, const fs::path& data, const std::string& core);
 
 // emulators.launch_plan. identity: the ROM the launcher named (empty = rom). Throws LaunchError (ValueError),
-// ProfileError, OsError, or Unsupported (the launch goes to runtime/emulators.py unchanged).
+// ProfileError, OsError, or Unsupported.
 Plan launch_plan(const std::string& core, const fs::path& app, const fs::path& data, const fs::path& rom, bool prepare,
                  const fs::path& identity = {}, bool fresh_start = false);
 

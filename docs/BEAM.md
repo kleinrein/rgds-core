@@ -57,6 +57,10 @@ the bottleneck. A dropped link keeps the part copy in `beam/incoming/`; sending 
   `FakeAir`/`FakeLink` for tests, `Beam` (the state machine and the stream).
   - Commands: JSON datagrams on `<run>/beam.sock` (`visible`, `hide`, `send`, `accept`, `decline`, `cancel`, `clear`,
     `quit`). State: `session/beam.ini`, rewritten at most every 150 ms. Log: `logs/beam.log`.
+  - One at a time (`<run>/beam.lock`): a new helper waits for the last one to put its radio away. It says `starting=1`
+    while its own radio comes up, and takes its socket away before the radio on the way out, so a command sent then
+    starts the next helper instead of being lost. The launcher keeps a command until a helper has it, starts another
+    helper when the last one left, and calls it a failure only after 25 s or three helpers that gave up.
   - It leaves by itself once it is neither visible nor moving anything, and powers Bluetooth down again if it was the
     one that brought it up.
 - `src/launcher/beam.hpp`: the model (status parsing, words for sizes, speeds and time left, which view shows).
@@ -70,7 +74,7 @@ the bottleneck. A dropped link keeps the part copy in `beam/incoming/`; sending 
 ## The sheet
 
 - **Tile**: tap turns Beam on (and opens the sheet) or off; the chevron or X opens the sheet. Its line says "Off",
-  "Looking…", a name, "3 nearby", "Waiting…", "From Kari" or a percentage; a dot pulses on its corner while a request
+  "Starting…", "Looking…", a name, "3 nearby", "Waiting…", "From Kari" or a percentage; a dot pulses on its corner while a request
   waits or games move.
 - **People**: everyone nearby with their DS colour, model and "Right here" when the signal says they are next to you.
   Nobody yet: a slow ripple around your own badge and "Ask your friend to open Beam in their Control Center."

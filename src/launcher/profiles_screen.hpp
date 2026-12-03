@@ -47,6 +47,7 @@ void App::apply_profile() {
         theme = preferences.dark ? default_dark_theme() : default_theme();
     }
     library_cache.reset(o.data);
+    forget_manuals(); // a DS game's are the player's
     chat.load_profile(o.player / "pictochat.ini", preferences.accent);
     if (library_ready) {
         refresh_other_systems(); // whether other systems are shown is the player's choice

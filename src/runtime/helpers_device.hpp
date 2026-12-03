@@ -1,6 +1,7 @@
 #pragma once
 // rgds-run device: runtime/device_services.py's local operations (the ones the launcher runs without the player
-// asking for network work). Ported: info, startup-info, clear-cache, storage, usb-on, usb-off, bt-on, bt-off.
+// asking for network work). Ported: info, startup-info, clear-cache, storage, usb-on, usb-off, bt-on, bt-off, and
+// update-auto's early answers (update_auto below).
 // Everything else, and any handheld with NetworkManager (stock firmware), runs device_services.py.
 //
 // What it publishes (device/status.ini) is what Python publishes, key for key and in the same order: the launcher
@@ -1370,10 +1371,166 @@ public:
     }
 };
 
+// ---- update-auto: the launcher's minute check (os_update.OsUpdater.auto) ------------------------------------------
+// The launcher starts it every 60 s at Home. Almost always it ends at one of auto()'s early returns (switched off, a
+// game running, an update already pending, or checked less than 6 h ago), which Python reached only after ~0.5-1 s
+// of imports. Those answers are given here, with nothing written but data/update (Updater.__init__ makes it). Whatever
+// would do work or raise (a trial to commit, a check that is due, an unreadable record, another firmware) goes to
+// device_services.py before anything is written, so the network, the trial and the error handling stay Python's.
+namespace update_auto {
+
+// update_guard.read: {} for a missing file, the object otherwise; anything Python would raise on hands over.
+inline Json record(const fs::path& path) {
+    if (!path_exists(path)) {
+        return Json(Json::Object{});
+    }
+    auto text = read_file(path);
+    if (!text) {
+        throw Fallback("unreadable " + path.string());
+    }
+    try {
+        auto value = json_parse(*text);
+        if (value.is_object()) {
+            return value;
+        }
+    } catch (const std::exception&) {}
+    throw Fallback("invalid " + path.string());
+}
+
+inline bool empty(const Json& value) {
+    return value.is_object() && value.object().empty();
+}
+
+// Python truthiness of a JSON value (config.get('feed'), config.get('keys')).
+inline bool truthy(const Json* value) {
+    if (!value || value->is_null()) {
+        return false;
+    }
+    if (value->is_bool()) {
+        return value->boolean();
+    }
+    if (value->is_number()) {
+        return value->number() != 0;
+    }
+    if (value->is_string()) {
+        return !value->str().empty();
+    }
+    if (value->is_array()) {
+        return !value->array().empty();
+    }
+    return !value->object().empty();
+}
+
+// Updater.load_guard on RG DS OS: the image's update_guard.py, a regular file.
+inline void guard(const fs::path& app) {
+    auto path = app / "os/update_guard.py";
+    std::error_code ec;
+    if (!is_file(path) || fs::is_symlink(fs::symlink_status(path, ec))) {
+        throw Fallback("no update guard");
+    }
+}
+
+// OsUpdater.config: the owner's trust file in state/, else the image's. {} when neither exists.
+inline Json config(const fs::path& app, const fs::path& root) {
+    auto owner = root / "state/update-trust.json";
+    auto path = is_file(owner) ? owner : app / "os/update-trust.json";
+    auto value = record(path);
+    if (empty(value) && !path_exists(path)) {
+        return value;
+    }
+    auto schema = value.find("schema");
+    if (!schema || !schema->is_int() || schema->integer() != 1) {
+        throw Fallback("update configuration");
+    }
+    auto feed = value.find("feed");
+    if (truthy(feed) && !feed->is_string()) {
+        throw Fallback("feed is not text");
+    }
+    return value;
+}
+
+// ota.https_url, for the plain form only (scheme written in lower case, a host, no user, no fragment).
+inline void https(const std::string& url) {
+    if (url.size() > 4096 || !starts_with(url, "https://") || url.find('#') != std::string::npos) {
+        throw Fallback("feed address");
+    }
+    auto end = url.find_first_of("/?", 8);
+    auto netloc = url.substr(8, end == std::string::npos ? std::string::npos : end - 8);
+    auto host = netloc.substr(0, netloc.find(':'));
+    if (host.empty() || netloc.find_first_of("@[]\\") != std::string::npos) {
+        throw Fallback("feed address");
+    }
+}
+
+// True: OsUpdater.auto would return without doing anything. Throws Fallback for everything else.
+inline bool idle(const fs::path& app, const fs::path& data, bool preview, long long now) {
+    if (!os_is_rgds()) {
+        throw Fallback("update-auto: not RG DS OS");
+    }
+    const auto root = data.parent_path();
+    make_dirs(data / "update");
+    // commit_trial: a trial boot to commit, or its pending record, is Python's
+    auto trial = sys("/usr/libexec/rgds/trial");
+    if (is_file(trial)) {
+        Ran ran;
+        try {
+            ran = run_capture({trial.string(), "status"});
+        } catch (const std::exception&) {
+            throw Fallback("trial status");
+        }
+        if (starts_with(strip(ran.out), "trial")) {
+            throw Fallback("trial to commit");
+        }
+        guard(app);
+        auto pending = record(root / "state/update-pending.json");
+        auto phase = pending.find("phase");
+        if (phase && phase->is_string() && phase->str() == "trial") {
+            throw Fallback("trial record");
+        }
+    }
+    auto mode = read_fields(data / "experience.ini");
+    auto it = mode.find("auto_update");
+    if ((it == mode.end() ? std::string("1") : it->second) == "0" || preview) {
+        return true;
+    }
+    auto settings = config(app, root);
+    if (!truthy(settings.find("feed"))) {
+        return true;
+    }
+    try {
+        if (core_running(data)) {
+            return true;
+        }
+    } catch (const ValueError&) {
+        throw Fallback("core record");
+    }
+    // setup()
+    if (!truthy(settings.find("keys"))) {
+        throw Fallback("no keys");
+    }
+    https(settings.find("feed")->str());
+    guard(app);
+    if (!empty(record(root / "state/update-pending.json"))) {
+        return true;
+    }
+    auto last = record(root / "state/update-auto.json");
+    auto checked = last.find("checked");
+    if (checked && !checked->is_int()) {
+        throw Fallback("checked is not a number");
+    }
+    long long since = now - (checked ? checked->integer() : 0);
+    if (since >= 0 && since < 6 * 3600) {
+        return true;
+    }
+    throw Fallback("check due");
+}
+
+} // namespace update_auto
+
 // Which actions are answered here; the rest run device_services.py.
 inline bool ported(const std::string& action) {
-    static const std::vector<std::string> list = {"info",   "startup-info", "clear-cache", "storage",
-                                                  "usb-on", "usb-off",      "bt-on",       "bt-off"};
+    static const std::vector<std::string> list = {"info",    "startup-info", "clear-cache", "storage",    "usb-on",
+                                                  "usb-off", "bt-on",        "bt-off",      "update-auto"};
     return std::find(list.begin(), list.end(), action) != list.end();
 }
 
@@ -1427,6 +1584,16 @@ inline int main(int argc, char** argv) {
     ::signal(SIGTERM, on_cancel);
     ::signal(SIGINT, on_cancel);
     Services service(*app, *data, preview);
+    // decided before anything is published: a Fallback here hands the whole request to Python
+    if (action == "update-auto") {
+        update_auto::idle(*app, *data, preview, (long long)::time(nullptr));
+        if (cancelled_flag()) {
+            service.publish({{"state", "cancelled"}, {"message", "Request cancelled."}});
+            return 130;
+        }
+        service.publish({{"state", "ready"}, {"message", ""}});
+        return 0;
+    }
     auto fail = [&](const std::string& message) {
         try {
             service.publish({{"state", "error"}, {"message", message}});

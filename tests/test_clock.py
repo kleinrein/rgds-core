@@ -376,7 +376,7 @@ class ClockDevice(unittest.TestCase):
             self.assertTrue({'clock/app.ini', 'clock/clock', 'clock/icon.png'} <= names, names)
             manifest = z.read('clock/app.ini').decode()
         for line in (
-            'name=Clock', 'exec=clock', 'screens=both', 'rating=PEGI 3', 'category=tools', 'network=0', 'version=1.0.0'
+            'name=Clock', 'exec=clock', 'screens=both', 'rating=PEGI 3', 'category=tools', 'network=0', 'version=1.0.1'
         ):
             self.assertIn(line, manifest)
 

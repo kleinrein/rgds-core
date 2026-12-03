@@ -1425,9 +1425,8 @@ public:
         if (!pending || !pending->quick) {
             return false;
         }
-        static const std::vector<std::string> over = {"saved",        "load-dispatched", "save-failed",
-                                                      "save-timeout", "save-net",        "load-failed",
-                                                      "quick-unavailable"};
+        static const std::vector<std::string> over = {"saved",    "load-dispatched", "save-failed",      "save-timeout",
+                                                      "save-net", "load-failed",     "quick-unavailable"};
         auto result = read_fields(side(".result"));
         const bool answered = get(result, "token") == pending->token && sup::contains(over, get(result, "state"));
         // The bridge gives a save up after 7 s; a silent one must not hold Home for good.

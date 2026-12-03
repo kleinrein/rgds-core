@@ -134,10 +134,12 @@ struct ControlMapping {
     // The buttons that drive the handheld instead of the game: 0 fast-forward, 1 save, 2 load checkpoint.
     static constexpr int action_count = 3;
     static constexpr std::array<const char*, action_count> action_keys{"fast_forward_button", "save_state_button",
-                                                                      "load_state_button"};
+                                                                       "load_state_button"};
+
     int& action_button(int which) {
         return which == 1 ? save_state_source : which == 2 ? load_state_source : fast_forward_source;
     }
+
     bool action_source(int source) const {
         return source != control_none &&
                (source == fast_forward_source || source == save_state_source || source == load_state_source);

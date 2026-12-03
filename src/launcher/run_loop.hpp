@@ -708,6 +708,9 @@ int App::run() {
         report << "{\"picker_detail\":" << picker_detail << ",\"detail_lines\":" << detail_lines.size()
                << ",\"detail_scroll\":" << detail_scroll << ",\"picker_open\":" << picker_open
                << ",\"picker_focus\":" << picker_focus << ",\"picker_scroll\":" << picker_scroll
+               << ",\"wall_scroll\":" << zoom_scroll[size_t(std::max(0, zoom.target))]
+               << ",\"systems_scroll\":" << systems_grid_scroll << ",\"info_scroll\":" << info_scroll
+               << ",\"sheet_scroll\":" << cc.sheet_scroll << ",\"media_scroll\":" << media_shelf().scroll
                << ",\"list_scroll\":" << list_scroll << ",\"status_stamp\":" << std::quoted(drawn_status_stamp) << ',';
         report << "\"shown_games\":" << model.games.size() << ",\"menu_music\":" << preferences.menu_music
                << ",\"music_volume\":" << preferences.music_volume << ",\"music_reads\":" << sounds.music_reads

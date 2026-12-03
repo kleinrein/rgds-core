@@ -1963,6 +1963,13 @@ void App::music_press(int x, int y) {
         if (y < media_layout::grid_top || y >= media_layout::grid_bottom) {
             return;
         }
+        if (const auto rail = media_rail(); x >= wall_rail_x - 2 && rail.hit(y)) {
+            mu.motion.stop();
+            mu.touch = Touch::Rail;
+            mu.rail_grab = rail.grab(y, music_scroll());
+            music_drag(x, y);
+            return;
+        }
         mu.touch = Touch::List;
         mu.touch_row = media_hit(x, y);
         mu.scroll_at_press = music_scroll();
@@ -2026,6 +2033,10 @@ void App::music_drag(int x, int y) {
         }
         break;
     case Touch::Rail: {
+        if (media_shelf_open()) {
+            music_scroll() = media_rail().seek(y, mu.rail_grab);
+            break;
+        }
         const int maximum = music_max_scroll(), content = music_rows() * stride - (stride - row_height),
                   thumb = std::max(54, rows_height * rows_height / std::max(1, content));
         music_scroll() = std::clamp(

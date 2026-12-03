@@ -283,7 +283,7 @@ struct Ui {
     bool keys = false;           // the focus ring shows: a key was pressed since the last touch
     // The touch in hand. Candidate: a press in the top strip that is not yet a pull (a tap there still goes to the
     // page). Pull: the shade follows the finger. Press: on a control, acted on at the lift. Slider: a slider
-    // follows the finger. Scroll: a sheet's list follows it. Outside: off a sheet, which closes it. Swallow: the
+    // follows the finger. Scroll: a sheet's list follows it. Rail: it holds the list's scrollbar. Outside: off a sheet, which closes it. Swallow: the
     // rest of a touch that already did its thing.
     enum class Touch {
         None,
@@ -292,6 +292,7 @@ struct Ui {
         Press,
         Slider,
         Scroll,
+        Rail,
         Outside,
         Swallow
     };
@@ -300,7 +301,7 @@ struct Ui {
     bool from_top = false; // the pull began on the upper screen
     bool was_down = false; // the pull began with the shade down (pushing it back up)
     bool passing = false;  // replaying a top-strip tap to the page underneath
-    int down_x = 0, down_y = 0, press = -1, part = 0, scroll_from = 0, slider = -1;
+    int down_x = 0, down_y = 0, press = -1, part = 0, scroll_from = 0, rail_grab = 0, slider = -1;
     uint32_t pressed_at = 0; // when the press in hand began (its long press)
     int about = -1;          // the item the About card describes (Sheet::About)
     rgds::FingerSpeed finger;

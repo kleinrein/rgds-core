@@ -14,6 +14,8 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "runtime"))
+sys.path.insert(0, str(Path(__file__).resolve().parent / 'reference'))
+import game_runner
 import activate
 import emulators
 
@@ -117,8 +119,8 @@ class EmulatorTests(Fixture):
             self.assertEqual(automatic.read_bytes(), b'keep checkpoint')
 
     def test_fresh_restart_is_one_shot_and_keeps_current_engine(self):
-        with patch.object(emulators, '_run_once', side_effect=[77, 75, 0]) as launch:
-            self.assertEqual(emulators.run('melonds', self.app, self.data, self.root / 'game.nds'), 0)
+        with patch.object(game_runner, '_run_once', side_effect=[77, 75, 0]) as launch:
+            self.assertEqual(game_runner.run('melonds', self.app, self.data, self.root / 'game.nds'), 0)
         calls = launch.call_args_list
         self.assertEqual([c.kwargs['fresh_start'] for c in calls], [False, True, False])
         self.assertEqual(calls[1].args[0], 'melonds')
@@ -154,11 +156,11 @@ class EmulatorTests(Fixture):
         self.binary("rgds-experimental")
         rom = self.root / "game.nds"
         rom.write_bytes(b'\0' * 12 + b'ABCD' + bytes(496))
-        with patch.object(emulators, "VolumeWatch") as watch, \
+        with patch.object(game_runner, "VolumeWatch") as watch, \
              patch.object(emulators.subprocess, "Popen") as spawn:
             watch.return_value.start.side_effect = ValueError("Mixer unavailable")
             with self.assertRaisesRegex(ValueError, "Mixer unavailable"):
-                emulators.run("rgds-experimental", self.app, self.data, rom)
+                game_runner.run("rgds-experimental", self.app, self.data, rom)
             spawn.assert_not_called()
             watch.return_value.close.assert_called_once()
         self.assertFalse((self.data / "session/core.json").exists())
@@ -242,9 +244,9 @@ class EmulatorTests(Fixture):
         )
         rom = self.root / "A game; $(echo nope).nds"
         rom.write_bytes(b'\0' * 12 + b'ABCD' + bytes(496))
-        with patch.object(emulators, "VolumeWatch") as volume:
+        with patch.object(game_runner, "VolumeWatch") as volume:
             volume.return_value.descriptors = []
-            result = emulators.run("rgds-experimental", self.app.resolve(), self.data.resolve(), rom)
+            result = game_runner.run("rgds-experimental", self.app.resolve(), self.data.resolve(), rom)
         self.assertEqual(result, 0)
         home = self.data / "emulators/rgds-experimental/home"
         self.assertEqual((home / "result.txt").read_text().split("\n")[0], str(rom.resolve()))
@@ -268,9 +270,9 @@ class EmulatorTests(Fixture):
         binary.write_text('#!/bin/sh\nprintf "missing runtime dependency\\n" >&2\nexit 17\n')
         rom = self.root / 'game.nds'
         rom.write_bytes(b'\0' * 12 + b'ABCD' + bytes(496))
-        with patch.object(emulators, 'VolumeWatch') as volume:
+        with patch.object(game_runner, 'VolumeWatch') as volume:
             volume.return_value.descriptors = []
-            self.assertEqual(emulators.run('rgds-experimental', self.app, self.data, rom), 17)
+            self.assertEqual(game_runner.run('rgds-experimental', self.app, self.data, rom), 17)
         output = (self.data / 'logs/rgds-experimental.log').read_text()
         self.assertIn('missing runtime dependency', output)
         self.assertIn('Exit code: 17', output)

@@ -539,7 +539,7 @@ App::CcTileLook App::cc_tile_look(int tile) {
     case CcPowerMode:
         look.icon = system_preferences.power == 1   ? SettingsIcon::Battery
                     : system_preferences.power == 3 ? SettingsIcon::Fast
-                                                    : SettingsIcon::Power;
+                                                    : SettingsIcon::Sliders;
         look.title = hardware.power ? power_name(system_preferences.power) : "Power mode";
         look.lit = hardware.power && system_preferences.power != 2;
         look.enabled = hardware.power;
@@ -1368,6 +1368,13 @@ bool App::cc_pointer(int kind, int x, int y) {
                 cc.touch = Touch::Outside;
                 return true;
             }
+            if (const auto rail = cc_rail(); x >= box.x + box.w - 44 && rail.hit(ly) && !beam.menu) {
+                cc.touch = Touch::Rail;
+                cc.press = -1;
+                cc.rail_grab = rail.grab(ly, cc.sheet_scroll);
+                cc.sheet_scroll = rail.seek(ly, cc.rail_grab);
+                return true;
+            }
             cc.touch = Touch::Press;
             cc.press = cc_sheet_hit(x, ly);
             cc.scroll_from = cc.sheet_scroll;
@@ -1506,6 +1513,14 @@ bool App::cc_pointer(int kind, int x, int y) {
         }
         dirty = true;
         return true;
+    case Touch::Rail:
+        if (kind == 1) {
+            cc.sheet_scroll = cc_rail().seek(y - cc_top(), cc.rail_grab);
+        } else {
+            cc.touch = Touch::None;
+        }
+        dirty = true;
+        return true;
     case Touch::Outside:
         if (kind == 2) {
             cc.touch = Touch::None;
@@ -1524,6 +1539,17 @@ bool App::cc_pointer(int kind, int x, int y) {
         }
         return true;
     }
+}
+
+// A list sheet's scrollbar, in shade coordinates: the launcher's own, at the rows' right. Beam's rows and head are
+// the same heights (beam_row, beam_head).
+ScrollRail App::cc_rail() {
+    if (!cc_list_sheet(cc.sheet) || (cc.sheet == cc::Sheet::Nearby && nearby_card())) {
+        return {};
+    }
+    const int view = cc_list_box.h - cc_list_head - 8;
+    return ScrollRail::of(cc_list_box.y + cc_list_head + 4, cc_list_box.h - cc_list_head - 14, view,
+                          cc_list_count() * cc_row_h - view);
 }
 
 void App::cc_scroll_to(int scroll) {
@@ -1849,7 +1875,7 @@ void App::cc_wide_tile(SDL_Renderer* r, int item, int top, bool pressed, bool fo
     if (wifi) {
         cc_symbol(r, SettingsIcon::Wifi, wx + 19, wy + 19, 21, symbol);
     } else if (beam_tile) {
-        beam_glyph(r, wx + 21, wy + 19, 21, symbol);
+        beam_glyph(r, wx + 19, wy + 19, 23, symbol);
     } else {
         music_glyph(r, MusicGlyph::Bluetooth, wx + 19, wy + 19, 21, symbol);
     }
@@ -2117,6 +2143,9 @@ void App::cc_draw_sheet(SDL_Renderer* r, cc::Sheet sheet, int top, double t) {
             raw_label(r, words, box.x + box.w / 2 - std::min(box.w - 40, label_width(words, 18, false)) / 2,
                       box.y + cc_list_head + 70, 18, "muted", box.w - 40);
         }
+        // The rows end short of the scrollbar, which shows when they do not fit.
+        const auto bar = count ? cc_rail() : ScrollRail{};
+        const int right = box.x + box.w - (bar.shown() ? 34 : 0);
         for (int i = 0; i < count; i++) {
             const int ry0 = box.y + cc_list_head + 4 + i * cc_row_h - cc.sheet_scroll;
             if (ry0 + cc_row_h < rows_clip.y || ry0 > rows_clip.y + rows_clip.h) {
@@ -2125,7 +2154,8 @@ void App::cc_draw_sheet(SDL_Renderer* r, cc::Sheet sheet, int top, double t) {
             const bool focus = live && cc.keys && cc.sheet_focus == i + 2;
             const bool down = pressing && cc.press == i + 2;
             if (focus || down) {
-                round_rect(r, box.x + 10, ry0, box.w - 20, cc_row_h - 6, control_radius, focus ? "focus" : "slot");
+                round_rect(r, box.x + 10, ry0, right - box.x - 20, cc_row_h - 6, control_radius,
+                           focus ? "focus" : "slot");
             }
             const auto prefix = (wifi ? "network_" : "bt_") + std::to_string(i) + "_";
             const bool connected = device_status[prefix + "connected"] == "1";
@@ -2150,19 +2180,16 @@ void App::cc_draw_sheet(SDL_Renderer* r, cc::Sheet sheet, int top, double t) {
                 check_mark(r, box.x + 30, cy, theme.at("accent"));
             }
             const std::string name = device_status[prefix + (wifi ? "ssid" : "name")];
-            raw_label(r, name, box.x + 50, centred_label_y(name, 18, cy), 18, "ink", box.w - 50 - vw - 60);
+            raw_label(r, name, box.x + 50, centred_label_y(name, 18, cy), 18, "ink", right - box.x - 50 - vw - 60);
             if (wifi && !device_status[prefix + "security"].empty() && !connected) {
-                cc_symbol(r, SettingsIcon::Key, box.x + box.w - vw - 40, cy, 14, theme.at("muted"));
+                cc_symbol(r, SettingsIcon::Key, right - vw - 40, cy, 14, theme.at("muted"));
             }
-            raw_label(r, value, box.x + box.w - 22 - vw, centred_label_y(value, 16, cy), 16,
-                      connected ? "accent" : "muted", vw + 4);
+            raw_label(r, value, right - 22 - vw, centred_label_y(value, 16, cy), 16, connected ? "accent" : "muted",
+                      vw + 4);
         }
-        // How far down the list is, when it does not fit.
-        const int view = box.h - cc_list_head - 8, total = count * cc_row_h;
-        if (total > view) {
-            const int bar = std::max(30, view * view / total),
-                      at = (view - bar) * cc.sheet_scroll / std::max(1, total - view);
-            fill_round(r, box.x + box.w - 7, box.y + cc_list_head + 2 + at, 4, bar, 2, theme.at("line"));
+        if (bar.shown()) {
+            draw_scrollbar(r, box.x + box.w - 40, box.y + cc_list_head + 4, bar.height, bar.thumb,
+                           bar.offset(cc.sheet_scroll), cc.touch == cc::Ui::Touch::Rail, false, 30);
         }
     } else {
         const auto rows = cc_sheet_rows(sheet);

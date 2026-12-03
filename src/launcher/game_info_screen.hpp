@@ -15,6 +15,7 @@ void App::open_game_info(Page back) {
     info_pictures = gallery_pictures(folder);
     info_achievements = load_game_achievements(player_item_folder(model.selected));
     info_picture = info_scroll = info_scroll_max = 0;
+    info_bar = {};
     settings.page = Page::GameInfo;
     settings.focus = 0;
     dirty = true;
@@ -298,6 +299,7 @@ void App::game_info_bottom(SDL_Renderer* r, int y) {
     const int view_top = card_top + 14, view_h = card_height - 28;
     info_scroll_max = std::max(0, content - view_h);
     info_scroll = std::clamp(info_scroll, 0, info_scroll_max);
+    info_bar = ScrollRail::of(view_top - y, view_h, view_h, info_scroll_max);
     SDL_Rect clip{26, card_top + 6, 574, card_height - 12};
     s.RenderSetClipRect(r, &clip);
     int at = view_top - info_scroll;
@@ -325,9 +327,7 @@ void App::game_info_bottom(SDL_Renderer* r, int y) {
     }
     s.RenderSetClipRect(r, nullptr);
     if (info_scroll_max > 0) {
-        const int thumb = std::max(40, view_h * view_h / content);
-        draw_scrollbar(r, 584, view_top, view_h, thumb, info_scroll * (view_h - thumb) / info_scroll_max, false, false,
-                       24);
+        draw_scrollbar(r, 584, view_top, view_h, info_bar.thumb, info_bar.offset(info_scroll), info_rail, false, 24);
     }
 }
 

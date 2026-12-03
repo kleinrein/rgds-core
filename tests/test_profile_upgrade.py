@@ -183,7 +183,15 @@ class UpgradeTests(unittest.TestCase):
                 added = set(new[name]) - set(old[name])
                 removed = set(old[name]) - set(new[name])
                 # The bridge now reads ui.ini through its own variable; volume.ini stays where it was.
-                self.assertEqual(added, {'RGDS_UI_FILE=' + str(self.data / 'ui.ini')})
+                expected = {'RGDS_UI_FILE=' + str(self.data / 'ui.ini')}
+                if name.endswith('.nds'):
+                    # DS reading mode finds the game's manual and its own settings; none of them is a save.
+                    expected |= {
+                        'RGDS_MANUAL_ART=' + str(self.data / 'library' / game_key(self.roms / name)),
+                        'RGDS_MANUAL_PREFERENCES=' + str(self.data / 'preferences.ini'),
+                        'RGDS_MANUAL_SETTINGS=' + str(self.data / 'manual.ini')
+                    }
+                self.assertEqual(added, expected)
                 self.assertEqual(removed, set())
 
     def release_runtime(self):

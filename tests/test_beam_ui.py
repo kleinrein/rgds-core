@@ -1,6 +1,7 @@
 """Beam in the preview launcher's Control Center, against a second helper ("Kari") on the fake radio: the tile turns
 it on and opens the sheet, Kari shows up, games are picked and sent; and the other way, Kari's request brings the
 shade down by itself and A accepts it. The report's beam block says which view shows."""
+import fcntl
 import json
 import os
 from pathlib import Path
@@ -144,6 +145,35 @@ class BeamUITests(unittest.TestCase):
         self.assertEqual(
             (self.kari_roms / 'nds/Golden Sun DS.nds').read_bytes(), (self.roms / 'Golden Sun DS.nds').read_bytes()
         )
+
+    def test_the_list_of_games_has_a_scrollbar_to_drag(self):
+        for i in range(20):
+            (self.roms / f'Game {i:02}.nds').write_bytes(b'fixture')
+        x, y = BEAM_TILE
+        script = f'300 key n\n800 click {x} {y}\n3000 click 320 {FIRST_ROW_Y}\n'
+        script += '3800 tap 594 180\n3900 drag 594 260\n4000 drag 594 470\n4200 release\n'
+        report = self.run_ui(script, 5)
+        self.assertEqual(report['beam']['view'], GAMES, report['beam'])
+        self.assertEqual(report['sheet_scroll'], 20 * 50 - 268)
+        self.assertEqual(report['beam']['picked'], 0)  # the bar, not the row beside it
+
+    def test_reopened_while_the_last_helper_leaves_it_starts_without_an_error(self):
+        # A helper that keeps the lock for a while, as one putting the radio away does.
+        (self.data / 'beam').mkdir()
+        lock = open(self.data / 'beam/beam.lock', 'w')
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        threading.Timer(7, lock.close).start()
+        x, y = BEAM_TILE
+        beam = self.run_ui(f'300 key n\n800 click {x} {y}\n', 13)['beam']
+        self.assertEqual((beam['visible'], beam['peers']), (1, 1), beam)
+
+    def test_a_status_left_by_a_lost_power_is_not_how_it_is(self):
+        (self.data / 'session').mkdir()
+        (self.data / 'session/beam.ini').write_text('pid=99999\nvisible=1\nresult_outcome=failed\nresult_message=Old\n')
+        x, y = BEAM_TILE
+        self.assertEqual(self.run_ui('300 key n\n', 2)['beam']['visible'], 0)
+        beam = self.run_ui(f'300 key n\n800 click {x} {y}\n', 5)['beam']
+        self.assertEqual((beam['view'], beam['visible']), (PEOPLE, 1), beam)
 
     def test_a_request_brings_the_shade_down_and_a_accepts(self):
         source = self.kari_roms / 'gba/Metroid Fusion.gba'

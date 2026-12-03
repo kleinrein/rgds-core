@@ -19,7 +19,10 @@ int main() {
                                             {"peer_0_plus", "1"},   {"peer_0_colour", "4"}, {"peer_1_id", "bb"},
                                             {"peer_1_name", "Ola"}, {"peer_1_busy", "1"},   {"peer_1_colour", "99"}};
     beam::Status s = beam::parse(f);
-    CHECK(s.alive && s.visible && s.me == "Andreas");
+    CHECK(s.alive && s.visible && !s.starting && s.me == "Andreas");
+    f["starting"] = "1";
+    CHECK(beam::parse(f).starting);
+    f.erase("starting");
     CHECK(s.peers.size() == 2 && s.peers[0].name == "Kari" && s.peers[0].plus && s.peers[0].colour == 4);
     CHECK(s.peers[1].busy && s.peers[1].colour == 15); // clamped
     CHECK(beam::view_for(s, View::People, "") == View::People);

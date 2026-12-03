@@ -620,7 +620,7 @@ def open_portmaster(app, folders=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
-    parser.add_argument('action', choices=('status', 'install', 'ensure', 'open', 'artwork'))
+    parser.add_argument('action', choices=('status', 'install', 'compat', 'ensure', 'open', 'artwork'))
     parser.add_argument('--app', type=Path, default=Path(__file__).resolve().parents[1])
     parser.add_argument('--data', type=Path, help='with artwork: RG DS Core\'s userdata folder')
     args = parser.parse_args()
@@ -643,6 +643,9 @@ def main():
         return 0
     if args.action == 'install':
         install(args.app, folders, Status(os.environ.get('RGDS_PORT_STATUS')))
+        return 0
+    if args.action == 'compat':  # rgds-run, before a port starts with them missing or out of date
+        compat(folders, Status(os.environ.get('RGDS_PORT_STATUS')))
         return 0
     if args.action == 'ensure':
         print('wrote' if ensure(args.app, folders) else 'unchanged')

@@ -11,6 +11,8 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 BINARY = ROOT / 'build/host/rgds-launcher'
 sys.path.insert(0, str(ROOT / 'runtime'))
+sys.path.insert(0, str(Path(__file__).resolve().parent / 'reference'))
+import game_runner
 import emulators
 from library import game_key, read_fields, write_fields
 
@@ -360,8 +362,8 @@ class EmulatorSettingsUiTests(unittest.TestCase):
         for selection in (-1, 0, 1, 3, 4):
             with self.subTest(selection=selection):
                 write_fields(self.game, dict(core=selection))
-                with patch.object(emulators, '_run_once', side_effect=[75, 0]) as run:
-                    self.assertEqual(emulators.run('rgds-experimental', ROOT, self.root, self.rom), 0)
+                with patch.object(game_runner, '_run_once', side_effect=[75, 0]) as run:
+                    self.assertEqual(game_runner.run('rgds-experimental', ROOT, self.root, self.rom), 0)
                 self.assertEqual([call.args[0] for call in run.call_args_list], ['rgds-experimental'] * 2)
 
 

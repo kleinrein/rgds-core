@@ -24,7 +24,7 @@ struct Peer {
 
 // The helper's state file, read.
 struct Status {
-    bool alive = false, visible = false;
+    bool alive = false, visible = false, starting = false; // starting: its radio is coming up
     int visible_left = 0;
     std::string me, serial;
     std::vector<Peer> peers;
@@ -65,6 +65,7 @@ inline Status parse(const std::map<std::string, std::string>& f) {
     Status s;
     s.alive = number(f, "pid") > 0;
     s.visible = s.alive && number(f, "visible") == 1;
+    s.starting = s.alive && number(f, "starting") == 1;
     s.visible_left = number(f, "visible_left");
     s.me = text(f, "me");
     s.serial = text(f, "serial");
@@ -378,12 +379,13 @@ struct Ui {
     std::vector<size_t> order; // all_games indexes, as the games view lists them
     std::map<std::string, uint64_t> sizes;
     int focus = 0, scroll = 0;
-    std::string acknowledged;         // the ending already seen (outcome + serial + message)
-    std::string incoming_seen;        // the request the shade already opened itself for
-    std::string library_serial;       // the helper's serial when the library last looked
-    uint32_t visible_asked = 0;       // when the launcher last asked it to stay visible
-    std::vector<std::string> pending; // commands waiting for a helper that is starting
-    uint32_t pending_at = 0;
+    std::string acknowledged;                // the ending already seen (outcome + serial + message)
+    std::string incoming_seen;               // the request the shade already opened itself for
+    std::string library_serial;              // the helper's serial when the library last looked
+    uint32_t visible_asked = 0;              // when the launcher last asked it to stay visible
+    std::vector<std::string> pending;        // commands waiting for a helper that is starting
+    uint32_t pending_at = 0, started_at = 0; // when the first was asked, and when a helper was last started
+    int starts = 0;                          // helpers started for the commands waiting now
     // The animations' own state: when each person was first seen (their row springs in), the bubble's fill as
     // drawn (it eases toward the real fraction between polls), the bead stream's phase, and the "gulp" a finished
     // game gives the bubble.

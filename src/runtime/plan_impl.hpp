@@ -713,9 +713,33 @@ inline void seed_tanuki(const fs::path& owner_home, const fs::path& home) {
     }
 }
 
+// emulators.check_3ds_file: refuse a 3DS game whose copy to the card was cut short. Tanuki3DS answers one with a game
+// list of its own, which the handheld's buttons cannot leave.
+inline void check_3ds_file(const fs::path& rom) {
+    auto head = read_head(rom, 0x200);
+    if (!head) {
+        return; // a missing card has its own words
+    }
+    auto size = std::uint64_t(size_of(rom));
+    auto units = [&](size_t at) {
+        return at + 4 <= head->size() ? std::uint64_t(le(*head, at, 4)) * 0x200 : 0;
+    };
+    auto magic = [&](size_t at, const char* want) {
+        return head->size() >= at + 4 && !head->compare(at, 4, want);
+    };
+    auto suffix = lower(S(rom.extension()));
+    bool whole = suffix == ".cci" || suffix == ".3ds" ? magic(0x100, "NCSD") && units(0x120) + units(0x124) <= size
+                 : suffix == ".cxi"                   ? magic(0x100, "NCCH") && units(0x104) <= size
+                                                      : magic(0, "3DSX");
+    if (!whole) {
+        throw LaunchError("This 3DS game file is damaged or incomplete: copy it to the card again");
+    }
+}
+
 // emulators.tanuki_plan: 3DS games on Tanuki3DS (SDL3, not on the bridge; it speaks the shared menu's files itself).
 inline Plan tanuki_plan(const fs::path& app, const fs::path& data, const fs::path& rom, bool prepare,
                         const fs::path& identity_in, bool fresh_start) {
+    check_3ds_file(rom);
     std::optional<fs::path> engine;
     for (auto folder : {fs::path("/data/rgds/engines/tanuki3ds"), fs::path("/usr/share/rgds/engines/tanuki3ds")}) {
         if (is_file(folder / "run.sh")) {
@@ -1373,9 +1397,10 @@ inline Plan launch_plan(const std::string& core, const fs::path& app, const fs::
         }
         env["RGDS_STATE_SLOT"] = S(state_dir / slot_name);
         if (core == DS_CORE) {
-            // DS reading mode: the bridge finds the manual where the launcher's book badge does
+            // DS reading mode: the bridge finds the manual where the launcher's book badge does, and keeps
+            // the page in this player's library folder
             env["RGDS_MANUAL_ROM"] = S(identity);
-            env["RGDS_MANUAL_ART"] = S(data / "library" / key);
+            env["RGDS_MANUAL_ART"] = S(player / "library" / key);
             env["RGDS_MANUAL_FONTS"] = S(app / "assets/fonts");
             env["RGDS_MANUAL_PREFERENCES"] = S(player / "preferences.ini");
             env["RGDS_MANUAL_SETTINGS"] = S(player / "manual.ini");

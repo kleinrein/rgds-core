@@ -1,4 +1,5 @@
 """Library zoom: a finger on each screen pinches the library out to a wall of games (library_zoom.hpp)."""
+import json
 import os
 from pathlib import Path
 import shutil
@@ -107,7 +108,8 @@ class ZoomUITests(unittest.TestCase):
                 str(self.roms), "--input-script",
                 str(path), "--seconds",
                 str(seconds), "--screenshot",
-                str(self.root / "screen.bmp")
+                str(self.root / "screen.bmp"), "--cache-report",
+                str(self.root / "report.json")
             ],
             cwd=ROOT,
             env=dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy"),
@@ -116,6 +118,7 @@ class ZoomUITests(unittest.TestCase):
             timeout=15
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        return json.loads((self.root / "report.json").read_text())
 
     def selected(self):
         return int(self.state.read_text().split()[1])
@@ -140,12 +143,20 @@ class ZoomUITests(unittest.TestCase):
         self.assertEqual(self.selected(), 0)
         self.assertNotIn("library_zoom=", (self.root / "ui.ini").read_text())
 
-    def test_a_tap_picks_and_a_second_tap_zooms_into_the_game(self):
-        self.run_ui(PINCH + "2200 click 271 292\n")
-        self.assertEqual(self.selected(), 8)
-        self.run_ui(PINCH + "2200 click 271 292\n2500 click 271 292\n2900 key Right\n")
-        self.assertEqual(self.selected(), 9)
-        self.assertFalse((self.root / "data/session/core.json").exists())
+    def test_a_tap_picks_and_a_second_tap_starts_the_game(self):
+        report = self.run_ui(PINCH + "2200 click 271 292\n")
+        self.assertEqual((self.selected(), report["launching_core"]), (8, 0))
+        report = self.run_ui(PINCH + "2200 click 271 292\n2500 click 271 292\n")
+        self.assertEqual((self.selected(), report["launching_core"]), (8, 4))
+
+    def test_the_scrollbar_follows_a_finger(self):
+        # The wall's button, then its bar dragged to the end, past it and back.
+        wall = "1500 click 598 99\n2200 tap 626 170\n2300 drag 626 300\n2400 drag 626 500\n"
+        report = self.run_ui(wall + "2500 release\n")
+        self.assertEqual(report["wall_scroll"], 8 * 98 - 10 - 328 + 8)
+        self.assertEqual(self.selected(), 0)  # it scrolls, it does not pick
+        report = self.run_ui(wall + "2500 drag 626 100\n2600 release\n")
+        self.assertEqual(report["wall_scroll"], 0)
 
     def test_one_finger_on_the_lower_screen_is_unchanged(self):
         self.run_ui("1300 finger-down 0.5 0.70 1\n1340 finger-move 0.3 0.70 1\n1380 finger-up 0.3 0.70 1\n")

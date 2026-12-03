@@ -92,6 +92,9 @@ Once the owner has signed off the rgds-run device checklist (lid sleep, held gam
 1. Delete the Python launch and supervise paths rgds-run replaced (`emulators.py launch`, `game_menu.py` supervision, `nearby.py` daemon) and `RGDS_PYTHON_RUNNER`. Keep Python only where it is still the sole implementation (OTA, scraping, PortMaster tooling, Beam until ported).
 2. Move the Python tests that covered those paths onto `rgds-run plan --json` / `supervise --script`.
 
+Done 2026-12-02: rgds-run ships in every build and the Python runner does not (it moved to `tests/reference/`). Left:
+port the save, sleep and switcher tests that only exist against it, then delete it, and the Python launch plans.
+
 Done when: one implementation of launch planning and supervision is left.
 
 ## Phase 3: one systems table

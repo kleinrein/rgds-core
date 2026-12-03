@@ -191,7 +191,7 @@ bool App::zoom_bottom_touch(int kind, int x, int y, Uint32 now) {
     return consumed;
 }
 
-// A touch on the wall: a drag scrolls it, a tap picks a game, a tap on the picked one zooms into it.
+// A touch on the wall: a drag scrolls it, a tap picks a game, a tap on the picked one starts it.
 bool App::zoom_pointer(int kind, int x, int y) {
     const Uint32 now = s.GetTicks();
     if (kind == 0) {
@@ -209,14 +209,22 @@ bool App::zoom_pointer(int kind, int x, int y) {
             return false;
         }
         zoom_finger = true;
-        zoom_dragged = false;
+        zoom_dragged = zoom_rail = false;
         zoom_down_x = contact_x = down_x = x;
         zoom_down_y = contact_y = down_y = y;
         pointer_down = true;
         pointer_at = now;
         if (zoom.live()) {
             zoom_down_scroll = zoom_scroll[size_t(zoom.target)];
-            zoom_motion.begin(now, zoom_down_scroll);
+            const auto rail = ZoomWall::at(zoom.target).rail(model.games.size());
+            if (x >= wall_rail_x - 2 && rail.hit(y)) {
+                zoom_rail = zoom_dragged = true;
+                zoom_motion.stop();
+                zoom_grab = rail.grab(y, zoom_down_scroll);
+                zoom_scroll[size_t(zoom.target)] = rail.seek(y, zoom_grab);
+            } else {
+                zoom_motion.begin(now, zoom_down_scroll);
+            }
         }
         dirty = true;
         return true;
@@ -233,7 +241,10 @@ bool App::zoom_pointer(int kind, int x, int y) {
         zoom_dragged = true;
     }
     if (kind == 1) {
-        if (zoom.live() && zoom_dragged && zoom_motion.dragging) {
+        if (zoom.live() && zoom_rail) {
+            scroll = wall.rail(count).seek(y, zoom_grab);
+            dirty = true;
+        } else if (zoom.live() && zoom_dragged && zoom_motion.dragging) {
             scroll = zoom_motion.drag(now, zoom_down_scroll - (y - zoom_down_y), 0, wall.maximum(count));
             dirty = true;
         }
@@ -245,6 +256,9 @@ bool App::zoom_pointer(int kind, int x, int y) {
     dirty = true;
     if (!zoom.live()) {
         return true;
+    }
+    if (zoom_rail) {
+        return true; // the thumb placed the wall; nothing to release
     }
     if (zoom_dragged) {
         zoom_motion.release(now, 0, wall.maximum(count));
@@ -259,7 +273,7 @@ bool App::zoom_pointer(int kind, int x, int y) {
         return true;
     }
     if (size_t(index) == model.selected) {
-        zoom_go(0, now);
+        launch(); // as A does
     } else {
         sound_intent(MenuCue::Navigate);
         haptics.play(Haptic::Select);
@@ -838,12 +852,10 @@ bool App::zoom_render(SDL_Renderer* r, int y, bool prepass) {
     if (clamped >= 1 && !zoom.animating) { // once a settle is over, as on the Systems step
         const int level = int(std::lround(clamped));
         const auto wall = ZoomWall::at(level);
-        const int maximum = wall.maximum(count);
-        if (maximum > 0) {
-            const int h = ZoomWall::height, content = h + maximum, thumb = std::max(40, h * h / std::max(h, content)),
-                      offset = std::clamp(zoom_scroll[size_t(level)] + (level == resting ? shift : 0), 0, maximum) *
-                               (h - thumb) / maximum;
-            draw_scrollbar(r, 612, y + ZoomWall::top, h, thumb, offset, zoom_finger && zoom_dragged, false, 28);
+        if (const auto rail = wall.rail(count); rail.shown()) {
+            draw_scrollbar(r, wall_rail_x, y + rail.top, rail.height, rail.thumb,
+                           rail.offset(zoom_scroll[size_t(level)] + (level == resting ? shift : 0)),
+                           zoom_finger && zoom_dragged, false, wall_rail_w);
         }
     }
     return true;

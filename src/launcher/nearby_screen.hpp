@@ -836,7 +836,9 @@ int App::nearby_sheet_hit(int x, int y) {
     }
     if (row < int(nearby.status.here.size()) && nearby_can_play(nearby.status.here[size_t(row)])) {
         const int ry0 = box.y + cc_list_head + 4 + row * cc_row_h - cc.sheet_scroll;
-        SDL_Rect wave = nearby_row_button(box, ry0, 1);
+        SDL_Rect rows = box;
+        rows.w -= cc_rail().shown() ? 34 : 0;
+        SDL_Rect wave = nearby_row_button(rows, ry0, 1);
         wave.x -= 4, wave.w += 8;
         if (x >= wave.x && x < wave.x + wave.w) {
             return nearby_wave_hit + 2 + row;
@@ -983,6 +985,10 @@ void App::nearby_draw_sheet(SDL_Renderer* r, SDL_Rect box, bool live) {
         s.RenderSetClipRect(r, &box);
         return;
     }
+    // The rows end short of the scrollbar, which shows when they do not fit.
+    const auto bar = cc.sheet == cc::Sheet::Nearby ? cc_rail() : ScrollRail{};
+    SDL_Rect rows = box;
+    rows.w -= bar.shown() ? 34 : 0;
     const int friends = int(st.here.size());
     for (int i = 0; i < count; i++) {
         const int ry0 = box.y + cc_list_head + 4 + i * cc_row_h - cc.sheet_scroll + lift;
@@ -993,7 +999,7 @@ void App::nearby_draw_sheet(SDL_Renderer* r, SDL_Rect box, bool live) {
         const bool down = pressing && cc.press == i + 2;
         const int cy = ry0 + (cc_row_h - 6) / 2;
         if (focus || down) {
-            round_rect(r, box.x + 10, ry0, box.w - 20, cc_row_h - 6, control_radius, focus ? "focus" : "slot");
+            round_rect(r, box.x + 10, ry0, rows.w - 20, cc_row_h - 6, control_radius, focus ? "focus" : "slot");
         }
         std::string name, line, go;
         int colour = 0;
@@ -1025,7 +1031,7 @@ void App::nearby_draw_sheet(SDL_Renderer* r, SDL_Rect box, bool live) {
                                         : nearby_can_join(p)      ? locale.text("Join")
                                                                   : locale.text("Play");
             for (int b = 0; b < 2; b++) {
-                const SDL_Rect bt = nearby_row_button(box, ry0, b);
+                const SDL_Rect bt = nearby_row_button(rows, ry0, b);
                 const bool keyed = focus && nearby.row_button == b;
                 if (keyed) {
                     round_rect(r, bt.x - 3, bt.y - 3, bt.w + 6, bt.h + 6, bt.h / 2 + 3, "accent");
@@ -1046,18 +1052,19 @@ void App::nearby_draw_sheet(SDL_Renderer* r, SDL_Rect box, bool live) {
             go.clear();
         }
         beam_avatar(r, box.x + 38, cy, 18, name, colour, false);
-        const int room = box.w - 66 - (buttons ? 230 : 150);
+        const int room = rows.w - 66 - (buttons ? 230 : 150);
         raw_label(r, name, box.x + 66, centred_label_y(name, 18, cy - 9), 18, "ink", room);
         raw_label(r, line, box.x + 66, centred_label_y(line, 13, cy + 11), 13, "muted", room);
         if (buttons) {
         } else if (!go.empty()) {
             const int gw = label_width(go, 15, false);
-            raw_label(r, go, box.x + box.w - 48 - gw, centred_label_y(go, 15, cy), 15, "accent", gw + 4);
-            cc_symbol(r, i < friends ? SettingsIcon::Heart : SettingsIcon::Chevron, box.x + box.w - 32, cy, 14, accent);
+            raw_label(r, go, box.x + rows.w - 48 - gw, centred_label_y(go, 15, cy), 15, "accent", gw + 4);
+            cc_symbol(r, i < friends ? SettingsIcon::Heart : SettingsIcon::Chevron, box.x + rows.w - 32, cy, 14,
+                      accent);
         } else {
             for (int d = 0; d < 3; d++) { // three dots taking turns while we wait
                 const double phase = animate ? std::sin(now * .008 - d * .9) * .5 + .5 : .6;
-                fill_round(r, box.x + box.w - 64 + d * 12, cy - 3 - int(phase * 4), 6, 6, 3,
+                fill_round(r, box.x + rows.w - 64 + d * 12, cy - 3 - int(phase * 4), 6, 6, 3,
                            blend(theme.at("line"), accent, int(phase * 100)));
             }
             if (animate) {
@@ -1065,11 +1072,9 @@ void App::nearby_draw_sheet(SDL_Renderer* r, SDL_Rect box, bool live) {
             }
         }
     }
-    const int view = box.h - cc_list_head - 8, total = count * cc_row_h;
-    if (total > view) {
-        const int bar = std::max(30, view * view / total),
-                  at = (view - bar) * cc.sheet_scroll / std::max(1, total - view);
-        fill_round(r, box.x + box.w - 7, box.y + cc_list_head + 2 + at, 4, bar, 2, theme.at("line"));
+    if (bar.shown()) {
+        draw_scrollbar(r, box.x + box.w - 40, box.y + cc_list_head + 4, bar.height, bar.thumb,
+                       bar.offset(cc.sheet_scroll), cc.touch == cc::Ui::Touch::Rail, false, 30);
     }
     s.RenderSetClipRect(r, &box);
 }

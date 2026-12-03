@@ -1,31 +1,16 @@
 # UTF-8 source	translation. One entry per line.
-The last line: R turns to a new page	Sista raden: R bläddrar till en ny sida
-This page is empty	Den här sidan är tom
-New page	Ny sida
-Page deleted	Sidan har raderats
-Could not export the page	Det gick inte att exportera sidan
-Choose	Välj
-Turn page	Bläddra
-Pages	Sidor
-New line	Ny rad
-Write here with your finger	Skriv här med fingret
-Page {0} of {1}	Sida {0} av {1}
-Lined	Linjerat
-Dotted	Prickat
-Plain	Olinjerat
-Press again to delete	Tryck igen för att radera
-Delete page	Radera sida
-Move earlier	Flytta framåt
-Move later	Flytta bakåt
-Export PNG	Exportera PNG
-Export saves the page as a picture in	Export sparar sidan som en bild i
-Saved {0} in	Sparade {0} i
-Redo	Gör om
-Tool	Verktyg
-Two fingers move the page	Två fingrar flyttar sidan
-Ink	Bläck
-Black	Svart
-Blue	Blå
-Red	Röd
-Green	Grön
-A page could not be read; its file was kept as {0}	En sida kunde inte läsas; filen sparades som {0}
+Notes	Anteckningar
+New note	Ny anteckning
+No notes yet	Inga anteckningar än
+Tap + or press Y to write one	Tryck på + eller Y för att skriva en
+Pinned	Fästa
+Unpinned	Inte längre fäst
+Pin	Fäst
+Unpin	Lossa
+Checklist	Checklista
+Note deleted	Anteckning raderad
+Edited {0}	Ändrad {0}
+Title	Rubrik
+Scroll	Bläddra
+A note could not be read; its file was kept as {0}	En anteckning kunde inte läsas; filen sparades som {0}
+Could not delete the note	Anteckningen kunde inte raderas

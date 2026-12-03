@@ -388,7 +388,7 @@ class AppStoreTest(unittest.TestCase):
         feed = app_store.authentic((ROOT / 'assets/store/feed.json').read_bytes(), keys)
         self.assertEqual(
             {e['id']
-             for e in feed['entries']}, {'calculator', 'clock', 'flipbook', 'hwtest', 'notes', 'puzzles', 'snake'}
+             for e in feed['entries']}, {'calculator', 'clock', 'flipbook', 'hwtest', 'notes', 'paintbox', 'puzzles', 'snake'}
         )
 
     def test_file_urls_refused_outside_tests(self):

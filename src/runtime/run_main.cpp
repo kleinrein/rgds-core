@@ -4,9 +4,7 @@
 //   rgds-run plan   --app APP --data DATA --core CORE --rom ROM [--json] [--prepare] [--fresh] [--identity PATH]
 //   rgds-run catalog --app APP
 //
-// The same arguments, environment, files and exit codes as `python3 runtime/emulators.py`, which it replaces. What
-// this build does not do yet (it throws Unsupported before touching anything) goes to that script unchanged, and so
-// does everything when RGDS_PYTHON_RUNNER=1 or DATA/dev/python-runner exists: a way back on a handheld in seconds.
+// What the launcher starts every game, app and port with. A launch it cannot do (an unusual archive) is refused.
 #include "common.hpp"
 #include "launch.hpp"
 #include "plan.hpp"
@@ -91,33 +89,12 @@ Args parse(int argc, char** argv) {
     return a;
 }
 
-// Hand the whole command to runtime/emulators.py, the same process (so the launcher's pid, fds and environment hold).
-[[noreturn]] void python(const Args& a, char** argv, const std::string& why) {
-    if (!why.empty()) {
-        std::cerr << "rgds-run: " << why << "; runtime/emulators.py runs this one" << std::endl;
-    }
-    auto script = (a.launch.app / "runtime/emulators.py").string();
-    std::vector<std::string> args = {"python3", script};
-    for (int i = 1; argv[i]; i++) {
-        args.push_back(argv[i]);
-    }
-    std::vector<char*> cargv;
-    for (auto& s : args) {
-        cargv.push_back(s.data());
-    }
-    cargv.push_back(nullptr);
-    std::cout.flush();
-    std::cerr.flush();
-    ::execvp("python3", cargv.data());
-    std::cerr << "rgds-run: python3: " << std::strerror(errno) << std::endl;
-    std::_Exit(127);
-}
-
-// dsiware.Unreadable's words, which the launcher shows instead of "LAUNCH ERROR 1".
-bool dsiware_refusal(const std::string& message) {
+// dsiware.Unreadable's and emulators.BadGameFile's words, which the launcher shows instead of "LAUNCH ERROR 1".
+bool player_refusal(const std::string& message) {
     return message == "DSiWare needs the DS and DSi BIOS files in the BIOS folder" ||
            message == "This .cia is encrypted: copy the decrypted DSiWare file instead" ||
-           message == "This .cia is not a DSiWare file";
+           message == "This .cia is not a DSiWare file" ||
+           message == "This 3DS game file is damaged or incomplete: copy it to the card again";
 }
 
 // emulators.launch_message: src/launcher/game_launch.hpp reads this file.
@@ -127,10 +104,6 @@ void launch_message(const fs::path& data, const std::string& message) {
         make_dirs(target.parent_path());
         std::ofstream(target, std::ios::trunc) << message.substr(0, 90) << "\n";
     } catch (const std::exception&) {}
-}
-
-bool python_requested(const Args& a) {
-    return getenv_opt("RGDS_PYTHON_RUNNER").value_or("") == "1" || path_exists(a.launch.data / "dev/python-runner");
 }
 
 int catalog(const Args& a) {
@@ -179,9 +152,6 @@ int main(int argc, char** argv) {
         return *r;
     }
     auto a = parse(argc, argv);
-    if (a.action == "launch" && python_requested(a)) {
-        python(a, argv, "");
-    }
     try {
         if (a.action == "catalog") {
             return catalog(a);
@@ -197,18 +167,14 @@ int main(int argc, char** argv) {
         launch.data = resolve(launch.data);
         return run(launch);
     } catch (const Unsupported& why) {
-        // Tests ask for no hand-over (RGDS_RUN_NO_FALLBACK=1), to know which implementation ran.
-        if ((a.action == "plan" && a.json) || getenv_opt("RGDS_RUN_NO_FALLBACK").value_or("") == "1") {
-            std::cerr << "rgds-run: unsupported: " << why.what() << std::endl;
-            return 3;
-        }
-        python(a, argv, why.what());
+        std::cerr << "RGDS emulator: " << why.what() << std::endl;
+        return a.action == "plan" && a.json ? 3 : 1;
     } catch (const OsError& error) {
         std::cerr << "RGDS emulator: " << error.what() << std::endl;
         return error.code == EROFS ? 78 : 1;
     } catch (const LaunchError& error) {
         std::cerr << "RGDS emulator: " << error.what() << std::endl;
-        if (a.action == "launch" && dsiware_refusal(error.what())) {
+        if (a.action == "launch" && player_refusal(error.what())) {
             launch_message(a.launch.data, error.what());
         }
         return 1;

@@ -6,6 +6,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'runtime'))
+sys.path.insert(0, str(Path(__file__).resolve().parent / 'reference'))
 import drm_lease
 import port_runner
 

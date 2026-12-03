@@ -12,6 +12,19 @@ ROOT = Path(__file__).resolve().parents[1]
 BINARY = ROOT / 'build/host/rgds-launcher'
 
 
+def runner(app):
+    """A bin/rgds-run whose launches are runtime/launch.py (the caller's) and whose helpers are the scripts."""
+    (app / 'bin').mkdir()
+    program = app / 'bin/rgds-run'
+    program.write_text(
+        '#!/bin/sh\nR="$(dirname "$0")/../runtime"; what=$1\n'
+        'case $what in launch) exec python3 "$R/launch.py" "$@" ;; system) S=system_controls.py ;;'
+        ' device) S=device_services.py ;; *) exit 1 ;; esac\nshift\nexec python3 -B "$R/$S" "$@"\n'
+    )
+    program.chmod(0o755)
+    return app / 'runtime'
+
+
 @unittest.skipUnless(
     shutil.which('clang++') and shutil.which('sdl2-config') and BINARY.exists(), 'Host SDL/C++ required'
 )
@@ -109,7 +122,7 @@ else:
  trace(a.command+'-end');busy.unlink();raise SystemExit(1 if failed else 0)
 '''
             )
-            (runtime / 'emulators.py').write_text(
+            (runner(app) / 'launch.py').write_text(
                 '''import sys,time,socket,os,json
 from pathlib import Path
 data=Path(sys.argv[sys.argv.index('--data')+1])
@@ -231,7 +244,7 @@ with (data/'launches').open('a') as f:f.write('launch\\n')
             (app / 'themes').symlink_to(ROOT / 'themes', target_is_directory=True)
             (runtime / 'system_controls.py'
              ).write_text('print("brightness_supported=0\\nvolume_supported=0\\nbattery=82\\ncharging=0")\n')
-            (runtime / 'emulators.py').write_text(
+            (runner(app) / 'launch.py').write_text(
                 '''import sys,time,signal
 from pathlib import Path
 data=Path(sys.argv[sys.argv.index('--data')+1])

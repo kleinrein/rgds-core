@@ -303,14 +303,26 @@ def digest(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
+# Build output inside the source folders, never part of the source: play/ruffle/target alone reached 3.7 GB and made
+# the 0.9.3 source archive 1.5 GB (2026-12-02).
+NOT_SOURCE = {"__pycache__", "target", ".DS_Store"}
+
+
+def source_files(folder):
+    """The folder's own files, without entering build output."""
+    found = []
+    for parent, folders, names in os.walk(folder):
+        folders[:] = [n for n in folders if n not in NOT_SOURCE]
+        found += [Path(parent) / n for n in names if n not in NOT_SOURCE]
+    return sorted(p for p in found if p.is_file())
+
+
 def archive_source(output):
     """Corresponding source: RG DS Play as built and the pinned mGBA tree (MPL-2.0)."""
     entries = []
     for name in PAYLOAD_SOURCES:
         path = ROOT / name
-        files = [path] if path.is_file() else sorted(
-            p for p in path.rglob("*") if p.is_file() and "__pycache__" not in p.parts
-        )
+        files = [path] if path.is_file() else source_files(path)
         entries += [("rgds/" + f.relative_to(ROOT).as_posix(), f) for f in files]
     listed = subprocess.run(["git", "-C", MGBA_SOURCE, "ls-files", "-z"], capture_output=True, check=True).stdout
     entries += [

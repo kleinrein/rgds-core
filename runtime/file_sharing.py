@@ -13,6 +13,7 @@ import shutil
 import signal
 import socket
 import subprocess
+import struct
 import sys
 import time
 
@@ -46,6 +47,48 @@ USB_ADDRESS = '10.55.0.1'
 
 def usb_address():
     return USB_ADDRESS if USB_INTERFACE.exists() else ''
+
+
+INET6_TABLE = Path('/proc/net/if_inet6')
+SIOCGIFADDR = 0x8915
+
+
+def interface_of(ip):
+    """Name of the network interface that holds the IPv4 address ip, or ''."""
+    try:
+        names = sorted(path.name for path in Path('/sys/class/net').iterdir())
+    except OSError:
+        return ''
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+        for name in names:
+            try:
+                answer = fcntl.ioctl(probe.fileno(), SIOCGIFADDR, struct.pack('256s', name.encode()[:15]))
+            except OSError:
+                continue
+            if socket.inet_ntoa(answer[20:24]) == ip:
+                return name
+    return ''
+
+
+def ipv6_addresses(ip, table=INET6_TABLE):
+    """Global IPv6 addresses beside ip on its interface.
+
+    Bonjour hands clients these too, and macOS tries IPv6 first: a Samba bound to the IPv4 address only refused
+    them, and Finder said "Connection failed" (2026-12-03). Link-local addresses are left out (they need a scope).
+    """
+    name = interface_of(ip) if ip else ''
+    if not name:
+        return []
+    try:
+        rows = table.read_text().splitlines()
+    except OSError:
+        return []
+    found = []
+    for row in rows:
+        fields = row.split()
+        if len(fields) == 6 and fields[5] == name and fields[3] == '00' and len(fields[0]) == 32:
+            found.append(str(ipaddress.IPv6Address(bytes.fromhex(fields[0]))))
+    return found
 
 
 def process_state(pid):
@@ -212,7 +255,7 @@ class Sharing:
         return value
 
     def configure(self, ip, roots, username, guest=False, systems=(), music=None):
-        interfaces = ' '.join(dict.fromkeys(filter(None, (ip, usb_address()))))
+        interfaces = ' '.join(dict.fromkeys(filter(None, (ip, *ipv6_addresses(ip), usb_address()))))
         lines = [
             '[global]', 'server role = standalone server', 'security = user',
             'map to guest = ' + ('Bad User' if guest else 'Never'), 'server min protocol = SMB2', 'smb ports = 445',
@@ -228,6 +271,13 @@ class Sharing:
             folder.mkdir(exist_ok=True, mode=0o700)
             lines.append(key + ' = ' + self.config_path(folder))
         lines.append('passdb backend = tdbsam:' + self.config_path(self.folder / 'private-dir/passdb.tdb'))
+        # Finder signs in with the Mac's own user name first. Left unknown, open mode turns that into a guest session,
+        # which has no key to sign with, and macOS drops it as "Connection failed" (2026-12-03, smbfs: "No session key
+        # for signing"). Every name but guest is the share owner instead: the wrong password is a plain login failure
+        # that brings up Finder's Connect As with Guest, and the shown password works under any user name.
+        users = self.folder / 'users.map'
+        users.write_text('!guest = guest\n' + username + ' = *\n')
+        lines.append('username map = ' + self.config_path(users))
         shares = []
         seen = set()
         counts = {}

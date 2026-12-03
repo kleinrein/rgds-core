@@ -483,12 +483,12 @@ public:
         auto record = read_at(uint64_t(eocd), 22);
         uint64_t count = u16(record, 10), cd_size = u32(record, 12), cd_offset = u32(record, 16);
         if (count == 0xffff || cd_size == 0xffffffff || cd_offset == 0xffffffff) {
-            throw Unsupported("ZIP64 archives are left to Python");
+            throw Unsupported("ZIP64 archives are not supported");
         }
         if (eocd >= 20) {
             auto locator = read_at(uint64_t(eocd - 20), 4);
             if (locator == std::string("PK\x06\x07", 4)) {
-                throw Unsupported("ZIP64 archives are left to Python");
+                throw Unsupported("ZIP64 archives are not supported");
             }
         }
         long long concat = eocd - (long long)(cd_offset + cd_size);
@@ -520,7 +520,7 @@ public:
             }
             e.filename = e.flags & 0x800 ? raw : cp437_to_utf8(raw);
             if (e.compress_size == 0xffffffff || e.file_size == 0xffffffff || u32(cd, at + 42) == 0xffffffff) {
-                throw Unsupported("ZIP64 members are left to Python");
+                throw Unsupported("ZIP64 members are not supported");
             }
             entries.push_back(e);
             at += 46 + n + m + k;
@@ -538,7 +538,7 @@ public:
     // ZipFile.open(member) streamed to sink in pieces; checks the CRC like zipfile does.
     void extract(const ZipEntry& e, const std::function<void(const char*, size_t)>& sink) const {
         if (e.flags & 1) {
-            throw Unsupported("encrypted ZIP members are left to Python");
+            throw Unsupported("encrypted ZIP members are not supported");
         }
         auto local = read_at(e.header_offset, 30);
         if (local.size() < 30 || local.compare(0, 4, "PK\x03\x04") != 0) {
@@ -610,7 +610,7 @@ public:
             }
             z.end(&s);
         } else {
-            throw Unsupported("ZIP compression method " + std::to_string(e.method) + " is left to Python");
+            throw Unsupported("ZIP compression method " + std::to_string(e.method) + " is not supported");
         }
         if (produced != e.file_size || crc != e.crc) {
             throw BadZip("Bad CRC-32 for file '" + e.filename + "'");

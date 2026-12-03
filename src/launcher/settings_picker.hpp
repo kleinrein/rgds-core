@@ -295,8 +295,13 @@ void App::show_detail(const std::string& title, const std::string& value) {
     dirty = true;
 }
 
+// The long text sheet's bar, in whole lines (eight show), where the sheet rests (picker_top).
+ScrollRail App::detail_bar() const {
+    return ScrollRail::of(164, 224, 8, detail_max_scroll(), 36);
+}
+
 void App::scroll_detail_rail(int y) {
-    detail_scroll = std::clamp((y - 164) * detail_max_scroll() / 224, 0, detail_max_scroll());
+    detail_scroll = detail_bar().seek(y, detail_grab);
     dirty = true;
 }
 
@@ -516,9 +521,8 @@ void App::render_picker_body(SDL_Renderer* r, int y) {
             label(r, detail_lines[i], 48, top + 68 + (i - detail_scroll) * 28, 20, "ink", 516);
         }
         if (detail_max_scroll() > 0) {
-            int thumb = std::max(36, 224 * 8 / int(detail_lines.size()));
-            draw_scrollbar(r, 582, top + 68, 224, thumb, detail_scroll * (224 - thumb) / detail_max_scroll(),
-                           detail_rail, false, 30);
+            const auto bar = detail_bar();
+            draw_scrollbar(r, 582, top + 68, bar.height, bar.thumb, bar.offset(detail_scroll), detail_rail, false, 30);
         }
         s.RenderSetClipRect(r, nullptr);
         if (closing) {

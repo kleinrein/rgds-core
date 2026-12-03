@@ -1,31 +1,16 @@
 # UTF-8 source	translation. One entry per line.
-The last line: R turns to a new page	Dòng cuối: R lật sang trang mới
-This page is empty	Trang này trống
-New page	Trang mới
-Page deleted	Đã xóa trang
-Could not export the page	Không xuất được trang
-Choose	Chọn
-Turn page	Lật trang
-Pages	Trang
-New line	Dòng mới
-Write here with your finger	Viết ở đây bằng ngón tay
-Page {0} of {1}	Trang {0}/{1}
-Lined	Kẻ dòng
-Dotted	Chấm
-Plain	Trơn
-Press again to delete	Nhấn lần nữa để xóa
-Delete page	Xóa trang
-Move earlier	Chuyển lên trước
-Move later	Chuyển ra sau
-Export PNG	Xuất PNG
-Export saves the page as a picture in	Xuất sẽ lưu trang thành ảnh trong
-Saved {0} in	Đã lưu {0} trong
-Redo	Làm lại
-Tool	Công cụ
-Two fingers move the page	Hai ngón tay di chuyển trang
-Ink	Mực
-Black	Đen
-Blue	Xanh dương
-Red	Đỏ
-Green	Xanh lá
-A page could not be read; its file was kept as {0}	Không đọc được một trang; tệp được giữ lại là {0}
+Notes	Ghi chú
+New note	Ghi chú mới
+No notes yet	Chưa có ghi chú nào
+Tap + or press Y to write one	Chạm + hoặc nhấn Y để viết
+Pinned	Đã ghim
+Unpinned	Đã bỏ ghim
+Pin	Ghim
+Unpin	Bỏ ghim
+Checklist	Danh sách kiểm
+Note deleted	Đã xóa ghi chú
+Edited {0}	Đã sửa {0}
+Title	Tiêu đề
+Scroll	Cuộn
+A note could not be read; its file was kept as {0}	Không đọc được một ghi chú; tệp của nó được giữ lại là {0}
+Could not delete the note	Không thể xóa ghi chú

@@ -1,31 +1,16 @@
 # UTF-8 source	translation. One entry per line.
-The last line: R turns to a new page	Ostatnia linia: R przewraca na nową stronę
-This page is empty	Ta strona jest pusta
-New page	Nowa strona
-Page deleted	Strona usunięta
-Could not export the page	Nie udało się wyeksportować strony
-Choose	Wybierz
-Turn page	Przewróć stronę
-Pages	Strony
-New line	Nowa linia
-Write here with your finger	Pisz tutaj palcem
-Page {0} of {1}	Strona {0} z {1}
-Lined	W linie
-Dotted	W kropki
-Plain	Gładki
-Press again to delete	Naciśnij ponownie, by usunąć
-Delete page	Usuń stronę
-Move earlier	Przesuń wcześniej
-Move later	Przesuń później
-Export PNG	Eksportuj PNG
-Export saves the page as a picture in	Eksport zapisuje stronę jako obraz w
-Saved {0} in	Zapisano {0} w
-Redo	Ponów
-Tool	Narzędzie
-Two fingers move the page	Dwa palce przesuwają stronę
-Ink	Atrament
-Black	Czarny
-Blue	Niebieski
-Red	Czerwony
-Green	Zielony
-A page could not be read; its file was kept as {0}	Nie udało się odczytać strony; jej plik zachowano jako {0}
+Notes	Notatki
+New note	Nowa notatka
+No notes yet	Brak notatek
+Tap + or press Y to write one	Dotknij + lub naciśnij Y, aby napisać
+Pinned	Przypięte
+Unpinned	Odpięto
+Pin	Przypnij
+Unpin	Odepnij
+Checklist	Lista kontrolna
+Note deleted	Usunięto notatkę
+Edited {0}	Edytowano {0}
+Title	Tytuł
+Scroll	Przewiń
+A note could not be read; its file was kept as {0}	Nie udało się odczytać notatki; jej plik zachowano jako {0}
+Could not delete the note	Nie udało się usunąć notatki

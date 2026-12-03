@@ -106,9 +106,8 @@ def _package():
     if header[:6] != b"\x7fELF\x02\x01" or struct.unpack_from("<H", header, 18)[0] != 183:
         raise ValueError("The device launcher must be an AArch64 ELF, not a desktop binary.")
     rgds_build = validate_rgds_build(binary.parent)
-    # rgds-run (tools/build_runtime.py): starts and watches games in place of runtime/emulators.py. Opt-in until it
-    # has been played on the handheld (docs/CPP_RUNTIME_PLAN.md): RGDS_SHIP_RGDS_RUN=1.
-    runtime_build = validate_runtime(binary.parent) if os.environ.get("RGDS_SHIP_RGDS_RUN") == "1" else None
+    # rgds-run (tools/build_runtime.py): starts and watches games; without it nothing starts.
+    runtime_build = validate_runtime(binary.parent)
     experimental_source = ROOT / "build/engines/rgds-experimental"
     experimental_build = validate_experimental(experimental_source)
     vulkan_source = ROOT / "build/engines/rgds-vulkan"
@@ -136,11 +135,10 @@ def _package():
     put(ROOT / "build/device/librgdsbridge.so", app / "emulators/hooks/librgdsbridge.so")
     put(binary.parent / "build.json", app / "build/rgds.json")
     checked_record(app / "build/rgds.json", rgds_build)
-    if runtime_build:
-        put(binary.parent / "rgds-run", app / "bin/rgds-run")
-        put(binary.parent / "rgds-run.json", app / "build/rgds-run.json")
-        checked_record(app / "build/rgds-run.json", runtime_build)
-        if sha(app / "bin/rgds-run") != runtime_build["sha256"]: raise ValueError("rgds-run changed while packaging")
+    put(binary.parent / "rgds-run", app / "bin/rgds-run")
+    put(binary.parent / "rgds-run.json", app / "build/rgds-run.json")
+    checked_record(app / "build/rgds-run.json", runtime_build)
+    if sha(app / "bin/rgds-run") != runtime_build["sha256"]: raise ValueError("rgds-run changed while packaging")
     for folder in ("runtime", "themes", "assets"):
         for source in sorted((ROOT / folder).rglob("*")):
             if source.is_file(

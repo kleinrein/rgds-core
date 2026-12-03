@@ -552,7 +552,7 @@ void App::settings_top(SDL_Renderer* r, int y) {
     } else if (settings.page == Page::Controls && !control_capture && controls_action_of(settings.focus) == 1) {
         message = "Saves the same checkpoint as the game menu, without opening it.";
     } else if (settings.page == Page::Controls && !control_capture && controls_action_of(settings.focus) == 2) {
-        message = "While playing, hold the button for half a second to load."; 
+        message = "While playing, hold the button for half a second to load.";
     } else if (settings.page == Page::LibraryOptions) {
         if (backup_requested && worker_action == "device.library") {
             if (worker > 0) {

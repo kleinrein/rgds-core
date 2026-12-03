@@ -731,6 +731,7 @@ def easyrpg_games(shelf, system, folders):
     """An EasyRPG shelf's games: each folder holding RPG_RT.ldb is one game (its pictures, maps and music with it,
     .png and .txt included), and a zipped game (.zip, .easyrpg) is one file."""
     games = []
+
     def walk(folder, rel, depth):
         try:
             entries = sorted(folder.iterdir())
@@ -757,6 +758,7 @@ def easyrpg_games(shelf, system, folders):
                     games.append(Game(system, rel / entry.name, entry.stat().st_size, entry, folders=folders))
                 except OSError:
                     pass
+
     walk(Path(shelf), Path("."), 3)
     return games
 

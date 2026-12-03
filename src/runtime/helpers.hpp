@@ -4,6 +4,7 @@
 // ported, an argument this parser does not know, a system this code does not cover) runs the Python script itself,
 // in this same process, with the same arguments, so the launcher never has to know which one answered.
 //
+//   rgds-run artwork index --data DATA --rom-dir DIR...            runtime/scraper.py (index only)
 //   rgds-run device <action> --app APP --data DATA [--preview]     runtime/device_services.py
 //   rgds-run files --data DATA [--status S] [--confirmed] <command> runtime/files.py
 //   rgds-run microphone --data DATA [--record]                     runtime/microphone_test.py
@@ -24,6 +25,9 @@ namespace rgds::run::helpers {
 
 // The Python script a helper name stands for.
 inline std::optional<std::string> script_of(const std::string& name) {
+    if (name == "artwork") {
+        return "scraper.py";
+    }
     if (name == "device") {
         return "device_services.py";
     }
@@ -398,6 +402,7 @@ inline std::string fixed1(double x) {
 
 } // namespace rgds::run::helpers
 
+#include "helpers_artwork.hpp"
 #include "helpers_device.hpp"
 #include "helpers_files.hpp"
 #include "helpers_microphone.hpp"
@@ -411,11 +416,11 @@ inline std::optional<int> main(int argc, char** argv) {
     if (argc < 2 || !script_of(argv[1])) {
         return std::nullopt;
     }
-    if (getenv_opt("RGDS_PYTHON_HELPERS").value_or("") == "1") {
-        python(argc, argv);
-    }
     std::string name = argv[1];
     try {
+        if (name == "artwork") {
+            return artwork::main(argc, argv);
+        }
         if (name == "device") {
             return device::main(argc, argv);
         }
@@ -431,7 +436,10 @@ inline std::optional<int> main(int argc, char** argv) {
         if (name == "system") {
             return system::main(argc, argv);
         }
-    } catch (const Fallback&) {
+    } catch (const Fallback& reason) {
+        if (getenv_opt("RGDS_HELPERS_NO_PYTHON").value_or("") == "1") {
+            std::cerr << "rgds-run: " << name << ": " << reason.what() << std::endl; // what the tests are told
+        }
         python(argc, argv);
     }
     return std::nullopt;

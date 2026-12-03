@@ -8,7 +8,7 @@
 # Like a console, a sleeping handheld looks after its battery: the RTC wakes it every CHECK seconds (6 h, opt-in for now) with the
 # panels dark. If nobody opened it, it checks the battery and goes back to sleep, unless the charge is at LOW % or
 # it has slept for LIMIT seconds (3 days) away from a charger: then it wakes for good with poweroff-requested in
-# /run/rgds, and RG DS Core saves the running game, quits it and powers off (runtime/game_menu.py, the launcher's
+# /run/rgds, and RG DS Core saves the running game, quits it and powers off (rgds-run, the launcher's
 # watch_system). Paths can be overridden for tests (tests/test_os_scripts.py); RG DS Core's helper environment
 # never passes RGDS_* variables.
 RUN=${RGDS_RUN:-/run/rgds}

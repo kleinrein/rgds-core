@@ -9,9 +9,7 @@
 
 ![Home on an RG DS, the Control Center on an RG DS Plus, and Mario Kart 64 on an RG DS with the whole course, every racer and the standings on the bottom screen](docs/images/screens.png)
 
-> **Early release.** RG DS CORE OS 0.9.2 is the latest public image. The RG DS and the RG DS Plus are both fully supported, on the same card image. [What's new](https://github.com/kleinrein/rgds-core/releases/tag/v0.9.2)
->
-> Coming in the next release: play together, Beam, Apps (Calculator, Clock and more), Control Center and EasyRPG.
+> **Early release.** RG DS CORE OS 0.9.3 is the latest public image. The RG DS and the RG DS Plus are both fully supported, on the same card image. [What's new](https://github.com/kleinrein/rgds-core/releases/tag/v0.9.3)
 
 ## Features
 
@@ -76,7 +74,7 @@ Heavy 3DS, PSP and Dreamcast games may not run optimally.
 
 ### Apps
 
-- **Apps** on Home: Calculator, Clock, Flipbook, Notes, Puzzle pack and Hardware test, made for both screens.
+- **Apps** on Home: Calculator, Clock, Flipbook, Notes, Paintbox, Puzzle pack and Hardware test, made for both screens.
 - **[Your own apps](docs/APPS.md):** a folder or zip, listed on the Apps shelf.
 - **[PortMaster ports](https://portmaster.games/)**, with game files sent from your phone by QR code.
 - **Media:** [music](docs/MUSIC.md) with equaliser and visualisers, videos with subtitles, and books, comics and manga.

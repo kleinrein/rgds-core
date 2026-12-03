@@ -11,6 +11,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'runtime'))
+sys.path.insert(0, str(Path(__file__).resolve().parent / 'reference'))
 
 
 @unittest.skipUnless(shutil.which('clang++') and shutil.which('sdl2-config'), 'C++ compiler and SDL2 required')
@@ -39,7 +40,7 @@ class JournalBuilderTests(unittest.TestCase):
 
 class ResumeNoteTests(unittest.TestCase):
     def test_note_only_when_the_game_resumes(self):
-        from emulators import keep_resume_note
+        from game_runner import keep_resume_note
         note = {'RGDS_RESUME_NOTE': 'Where you left off\tMetroid II\t2 days ago'}
         plan = {'command': ['engine', 'game.gb'], 'env': dict(note, RGDS_NATIVE_AUTOLOAD='1')}
         keep_resume_note(plan)
@@ -52,7 +53,7 @@ class ResumeNoteTests(unittest.TestCase):
         self.assertNotIn('RGDS_RESUME_NOTE', plan['env'])
 
     def test_last_frame_is_kept_only_from_this_session(self):
-        from emulators import keep_last_frame
+        from game_runner import keep_last_frame
         from library import game_key
         with tempfile.TemporaryDirectory() as tmp:
             data = Path(tmp)
@@ -71,7 +72,7 @@ class ResumeNoteTests(unittest.TestCase):
 
     def test_engine_frame_wins_and_ds_checkpoint_stands_in(self):
         import os
-        from emulators import keep_last_frame
+        from game_runner import keep_last_frame
         from library import game_key
         with tempfile.TemporaryDirectory() as tmp:
             data = Path(tmp)

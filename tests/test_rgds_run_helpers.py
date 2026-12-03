@@ -53,7 +53,7 @@ file_sharing.boot_id = lambda: moved("/proc/sys/kernel/random/boot_id").read_tex
 audio.CAPTURE_CONF = moved(audio.CAPTURE_CONF)
 audio.capture_device.__defaults__ = (audio.CAPTURE_CONF,)
 audio.microphone_levels.__defaults__ = (audio.CAPTURE_CONF, audio.microphone_levels.__defaults__[1])
-os_update.BOOT, os_update.RUN = moved(os_update.BOOT), moved(os_update.RUN)
+os_update.BOOT, os_update.RUN, os_update.TRIAL = moved(os_update.BOOT), moved(os_update.RUN), moved(os_update.TRIAL)
 os_update.OsUpdater.__init__.__defaults__ = (False, None, os_update.BOOT, os_update.RUN, os_update.TRIAL)
 import device_services
 device_services.Path = lambda *parts: moved(Path(*parts)) if len(parts) == 1 else Path(*parts)
@@ -585,6 +585,152 @@ class HelpersTest(unittest.TestCase):
         (self.mic_root / "run/rgds/audio-capture.conf").unlink()
         py, cc = self.microphone_pair([], b"\0\0" * 4000)
         self.assertEqual(py.stdout, cc.stdout)
+
+    # -- update-auto (the launcher's minute check) --
+    def update_case(self, folder, mode="1", trust=True, checked=None, pending=None, trial=None, rgds=True, auto=None):
+        root = self.handheld(folder, wifi=False, bt=False, usb=False, slot=False)
+        if not rgds: (root / "etc/os-release").write_text('NAME="Other"\nID=other\n')
+        (folder / "data").mkdir(exist_ok=True)
+        (folder / "data/experience.ini").write_text("auto_update=%s\n" % mode)
+        state = folder / "state"
+        state.mkdir()
+        if trust:
+            (state / "update-trust.json"
+             ).write_text('{"schema": 1, "feed": "https://example.invalid/stable.json", "keys": {"k": "00"}}')
+        if checked is not None: (state / "update-auto.json").write_text('{"checked": %d}' % checked)
+        if auto is not None: (state / "update-auto.json").write_text(auto)
+        if pending is not None: (state / "update-pending.json").write_text(pending)
+        if trial is not None: fake(root / "usr/libexec/rgds", "trial", "echo '%s'\n" % trial)
+        return root
+
+    def test_device_update_auto_early_answers(self):
+        (self.app / "os").mkdir()
+        shutil.copy(ROOT / "packaging/update_guard.py", self.app / "os/update_guard.py")
+        now = int(time.time())
+        cases = {
+            "off": dict(mode="0"),
+            "unconfigured": dict(trust=False),
+            "checked lately": dict(checked=now - 60),
+            "pending": dict(checked=0, pending='{"phase": "staged", "version": "1.0"}'),
+            "trial done": dict(checked=now - 60, trial="committed a"),
+        }
+        for name, case in cases.items():
+            with self.subTest(case=name):
+                roots = {}
+
+                def sysroot(folder):
+                    roots[folder.name] = self.update_case(folder, **case)
+                    return roots[folder.name]
+
+                a, b, py, cc = self.device_pair("update-auto", sysroot=sysroot, keep_status="state=busy\nwifi=1\n")
+                self.assertEqual(cc.returncode, 0, cc.stderr)
+                self.assertSameStatus(a, b)
+                self.assertEqual(self.status(b), "state=ready\nwifi=1\nmessage=\n")
+                self.assertEqual(tree(a / "state"), tree(b / "state"))
+                self.assertTrue((b / "data/update").is_dir())
+                shutil.rmtree(a)
+                shutil.rmtree(b)
+
+    def test_device_update_auto_hands_work_to_python(self):
+        (self.app / "os").mkdir()
+        shutil.copy(ROOT / "packaging/update_guard.py", self.app / "os/update_guard.py")
+        cases = {
+            "check due": dict(checked=0),
+            "trial to commit": dict(checked=int(time.time()), trial="trial b"),
+            "trial record": dict(checked=int(time.time()), trial="committed a", pending='{"phase": "trial"}'),
+            "unreadable record": dict(auto="[]"),
+            "other firmware": dict(rgds=False),
+        }
+        for name, case in cases.items():
+            with self.subTest(case=name):
+                folder = self.work / "fallback"
+                shutil.rmtree(folder, ignore_errors=True)
+                folder.mkdir()
+                (folder / "data/device").mkdir(parents=True)
+                root = self.update_case(folder, **case)
+                cc = self.native(
+                    "device",
+                    ["update-auto", "--app", str(self.app), "--data",
+                     str(folder / "data")], root
+                )
+                self.assertEqual(cc.returncode, 99, cc.stderr)  # handed to device_services.py, nothing published
+                self.assertFalse((folder / "data/device/status.ini").exists())
+                shutil.rmtree(folder)
+
+    # -- artwork index (scraper.py index) --
+    @staticmethod
+    def ds_game(path, code=b"ABCD", banner=True, title="Hello\nWorld"):
+        header = bytearray(0x200)
+        header[12:16] = code
+        if banner: header[0x68:0x6c] = (0x200).to_bytes(4, "little")
+        data = bytearray(0x440)
+        data[0x20:0x220] = bytes((i * 37 + len(title)) & 0xff for i in range(0x200))
+        for i in range(16):
+            data[0x220 + i * 2:0x222 + i * 2] = ((i * 2113 + 7) & 0x7fff).to_bytes(2, "little")
+        text = title.encode("utf-16le") + b"\x00\xd8A\x00" + "\U0001F3AE".encode("utf-16le")
+        data[0x340:0x340 + len(text)] = text
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(bytes(header) + bytes(data))
+
+    def artwork_roms(self):
+        roms = self.work / "roms"
+        self.ds_game(roms / "Game.nds")
+        self.ds_game(roms / "deep/sub/Other.DSI", code=b"\xffX\x00Z", title="Æ ø\rå")
+        self.ds_game(roms / "nobanner.nds", banner=False)
+        (roms / "tiny.srl").write_bytes(b"short")
+        (roms / "packed.7z").write_bytes(b"7z junk")
+        (roms / "readme.txt").write_text("not a game")
+        (roms / "link.nds").symlink_to(roms / "Game.nds")
+        return roms
+
+    def artwork_pair(self, roms, python=False):
+        a, b = self.work / "art-py", self.work / "art-cc"
+        for folder in (a, b):
+            shutil.rmtree(folder, ignore_errors=True)
+            (folder / "data").mkdir(parents=True)
+        py = self.python("scraper.py", ["index", "--data", str(a / "data"), "--rom-dir", str(roms)])
+        cc = self.native(
+            "artwork",
+            ["index", "--data", str(b / "data"), "--provider", "auto", "--rom-dir",
+             str(roms)],
+            python=python
+        )
+        self.assertEqual((py.returncode, cc.returncode), (0, 0), (py.stderr, cc.stderr))
+        return a, b
+
+    def test_artwork_index(self):
+        roms = self.artwork_roms()
+        a, b = self.artwork_pair(roms)
+        self.assertEqual(tree(a), tree(b))
+        markers = sorted((b / "data/library").glob("*/banner.ini"))
+        self.assertEqual(len(markers), 2)
+        titles = [m.read_text().splitlines()[0] for m in markers]
+        self.assertIn("title=Hello World\ufffdA\U0001F3AE", titles)  # newline to a space, a lone surrogate replaced
+        # indexed already: nothing changes, and a changed game is indexed again
+        before = tree(b)
+        again = self.native("artwork", ["index", "--data", str(b / "data"), "--rom-dir", str(roms)])
+        self.assertEqual(again.returncode, 0, again.stderr)
+        self.assertEqual(tree(b), before)
+        self.ds_game(roms / "Game.nds", title="Changed")
+        a, b = self.artwork_pair(roms)
+        self.assertEqual(tree(a), tree(b))
+
+    def test_artwork_zip_and_other_commands_run_python(self):
+        roms = self.artwork_roms()
+        import zipfile
+        with zipfile.ZipFile(roms / "zipped.zip", "w") as archive:
+            self.ds_game(self.work / "inner.nds", title="Zipped")
+            archive.write(self.work / "inner.nds", "inner.nds")
+        data = self.work / "art-x/data"
+        data.mkdir(parents=True)
+        cc = self.native("artwork", ["index", "--data", str(data), "--rom-dir", str(roms)])
+        self.assertEqual(cc.returncode, 99, cc.stderr)
+        self.assertFalse((data / "library").exists())  # nothing written before the hand-over
+        a, b = self.artwork_pair(roms, python=True)
+        self.assertEqual(tree(a), tree(b))
+        self.assertEqual(len(list((b / "data/library").glob("*/banner.ini"))), 3)
+        status = self.native("artwork", ["status", "--data", str(data)])
+        self.assertEqual(status.returncode, 99)
 
     def test_unknown_helper_and_python_switch(self):
         result = self.native(

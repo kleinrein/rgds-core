@@ -85,13 +85,20 @@ bool App::systems_grid_pointer(int kind, int x, int y) {
             return false; // the edges keep their gestures
         }
         systems_grid_finger = true;
-        systems_grid_dragged = false;
+        systems_grid_dragged = systems_grid_rail = false;
         systems_grid_down_x = contact_x = down_x = x;
         systems_grid_down_y = contact_y = down_y = y;
         pointer_down = true;
         pointer_at = now;
         systems_grid_down_scroll = systems_grid_scroll;
-        systems_grid_motion.begin(now, systems_grid_scroll);
+        if (const auto rail = systems_wall().rail(count); x >= wall_rail_x - 2 && rail.hit(y)) {
+            systems_grid_rail = systems_grid_dragged = true;
+            systems_grid_motion.stop();
+            systems_grid_grab = rail.grab(y, systems_grid_scroll);
+            systems_grid_scroll = rail.seek(y, systems_grid_grab);
+        } else {
+            systems_grid_motion.begin(now, systems_grid_scroll);
+        }
         dirty = true;
         return true;
     }
@@ -105,7 +112,10 @@ bool App::systems_grid_pointer(int kind, int x, int y) {
         systems_grid_dragged = true;
     }
     if (kind == 1) {
-        if (systems_grid_dragged && systems_grid_motion.dragging) {
+        if (systems_grid_rail) {
+            systems_grid_scroll = wall.rail(count).seek(y, systems_grid_grab);
+            dirty = true;
+        } else if (systems_grid_dragged && systems_grid_motion.dragging) {
             systems_grid_scroll = systems_grid_motion.drag(now, systems_grid_down_scroll - (y - systems_grid_down_y), 0,
                                                            wall.maximum(count));
             dirty = true;
@@ -116,6 +126,9 @@ bool App::systems_grid_pointer(int kind, int x, int y) {
     pointer_down = false;
     pointer_source = PointerSource::None;
     dirty = true;
+    if (systems_grid_rail) {
+        return true;
+    }
     if (systems_grid_dragged) {
         systems_grid_motion.release(now, 0, wall.maximum(count));
         return true;
@@ -363,11 +376,9 @@ bool App::systems_grid_render(SDL_Renderer* r, int y, bool prepass) {
     tile(systems_selected); // the selected one last, over its neighbours
     s.RenderSetClipRect(r, nullptr);
     // A grid taller than the screen has a scrollbar, as the games' wall does.
-    if (const int maximum = wall.maximum(count); level > 0 && !morph && maximum > 0) { // once the glide is over
-        const int h = ZoomWall::height, content = h + maximum, thumb = std::max(40, h * h / std::max(h, content)),
-                  offset = std::clamp(scroll, 0, maximum) * (h - thumb) / maximum;
-        draw_scrollbar(r, 612, y + ZoomWall::top, h, thumb, offset, systems_grid_finger && systems_grid_dragged, false,
-                       28);
+    if (const auto rail = wall.rail(count); level > 0 && !morph && rail.shown()) { // once the glide is over
+        draw_scrollbar(r, wall_rail_x, y + rail.top, rail.height, rail.thumb, rail.offset(scroll),
+                       systems_grid_finger && systems_grid_dragged, false, wall_rail_w);
     }
     return true;
 }

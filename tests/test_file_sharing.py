@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'runtime'))
 from device_services import Services
 from fields import read_fields
+import file_sharing
 from file_sharing import Sharing, serve
 from records import write_record
 
@@ -50,6 +51,17 @@ class FileSharingTests(unittest.TestCase):
         self.assertNotIn('guest ok = yes', text)
         self.assertIn('veto files = /._*/.DS_Store/', text)
 
+    def test_any_user_name_but_guest_signs_in_as_the_share_owner(self):
+        # macOS drops a named login that Samba turned into a guest session (no signing key): "Connection failed".
+        games = self.root / 'Roms/NDS'
+        games.mkdir(parents=True)
+        self.sharing.folder.mkdir(parents=True)
+        for guest in (True, False):
+            config, _shares = self.sharing.configure('192.168.1.42', [games], 'root', guest=guest)
+            users = self.sharing.folder / 'users.map'
+            self.assertIn('username map = ' + str(users.resolve()), config.read_text())
+            self.assertEqual(users.read_text().splitlines(), ['!guest = guest', 'root = *'])
+
     def test_samba_also_listens_on_the_usb_cable(self):
         games = self.root / 'games'
         games.mkdir()
@@ -59,6 +71,28 @@ class FileSharingTests(unittest.TestCase):
             self.assertIn('interfaces = 192.168.1.42 10.55.0.1\n', config.read_text())
             config, _shares = self.sharing.configure('10.55.0.1', [games], 'root')
             self.assertIn('interfaces = 10.55.0.1\n', config.read_text())
+
+    def test_samba_also_listens_on_the_global_ipv6_addresses_bonjour_gives_out(self):
+        table = self.root / 'if_inet6'
+        table.write_text(
+            'fe800000000000000ecdd0fffe2c03e2 05 40 20 80    wlan0\n'
+            '00000000000000000000000000000001 01 80 10 80       lo\n'
+            'fda73e4d54be4dd80ecdd0fffe2c03e2 05 40 00 00    wlan0\n'
+            '20010db8000000000000000000000001 07 40 00 00     eth1\n'
+        )
+        with patch('file_sharing.interface_of', return_value='wlan0'):
+            self.assertEqual(
+                file_sharing.ipv6_addresses('192.168.68.103', table), ['fda7:3e4d:54be:4dd8:ecd:d0ff:fe2c:3e2']
+            )
+        with patch('file_sharing.interface_of', return_value=''):
+            self.assertEqual(file_sharing.ipv6_addresses('192.168.68.103', table), [])
+        games = self.root / 'games'
+        games.mkdir()
+        self.sharing.folder.mkdir(parents=True)
+        with patch('file_sharing.ipv6_addresses', return_value=['fda7::1']), \
+                patch('file_sharing.USB_INTERFACE', self.root / 'no-usb'):
+            config, _shares = self.sharing.configure('192.168.68.103', [games], 'root')
+        self.assertIn('interfaces = 192.168.68.103 fda7::1\n', config.read_text())
 
     def test_bonjour_service_is_advertised_only_while_sharing(self):
         service = self.root / 'etc/avahi/services/rgds-smb.service'

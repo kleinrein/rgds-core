@@ -1,31 +1,16 @@
 # UTF-8 source	translation. One entry per line.
-The last line: R turns to a new page	Baris terakhir: R membuka halaman baru
-This page is empty	Halaman ini kosong
-New page	Halaman baru
-Page deleted	Halaman dihapus
-Could not export the page	Halaman tidak bisa diekspor
-Choose	Pilih
-Turn page	Balik halaman
-Pages	Halaman
-New line	Baris baru
-Write here with your finger	Tulis di sini dengan jarimu
-Page {0} of {1}	Halaman {0} dari {1}
-Lined	Bergaris
-Dotted	Bertitik
-Plain	Polos
-Press again to delete	Tekan lagi untuk menghapus
-Delete page	Hapus halaman
-Move earlier	Pindah ke depan
-Move later	Pindah ke belakang
-Export PNG	Ekspor PNG
-Export saves the page as a picture in	Ekspor menyimpan halaman sebagai gambar di
-Saved {0} in	{0} disimpan di
-Redo	Ulangi
-Tool	Alat
-Two fingers move the page	Dua jari menggeser halaman
-Ink	Tinta
-Black	Hitam
-Blue	Biru
-Red	Merah
-Green	Hijau
-A page could not be read; its file was kept as {0}	Satu halaman tidak bisa dibaca; filenya disimpan sebagai {0}
+Notes	Catatan
+New note	Catatan baru
+No notes yet	Belum ada catatan
+Tap + or press Y to write one	Ketuk + atau tekan Y untuk menulis
+Pinned	Disematkan
+Unpinned	Tidak lagi disematkan
+Pin	Sematkan
+Unpin	Lepas sematan
+Checklist	Daftar periksa
+Note deleted	Catatan dihapus
+Edited {0}	Diubah {0}
+Title	Judul
+Scroll	Gulir
+A note could not be read; its file was kept as {0}	Sebuah catatan tidak dapat dibaca; berkasnya disimpan sebagai {0}
+Could not delete the note	Catatan tidak dapat dihapus

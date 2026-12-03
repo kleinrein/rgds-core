@@ -212,7 +212,9 @@ bool Session::open(const SessionOptions& o, std::string& error) {
     }
     // An EasyRPG game too: every game's database is RPG_RT.ldb (a zipped game is named as the game).
     std::string rom_extension = std::filesystem::path(o.rom).extension().string();
-    for (char& c : rom_extension) c = char(std::tolower(static_cast<unsigned char>(c)));
+    for (char& c : rom_extension) {
+        c = char(std::tolower(static_cast<unsigned char>(c)));
+    }
     if (std::string(core_->system()) == "easyrpg" && !profile_ && rom_extension == ".ldb") {
         title_ = clean_title(std::filesystem::path(o.rom).parent_path().filename().string());
     }

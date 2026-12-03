@@ -1,31 +1,16 @@
 # UTF-8 source	translation. One entry per line.
-The last line: R turns to a new page	Última linha: R vira para uma página nova
-This page is empty	Esta página está vazia
-New page	Nova página
-Page deleted	Página eliminada
-Could not export the page	Não foi possível exportar a página
-Choose	Escolher
-Turn page	Virar página
-Pages	Páginas
-New line	Nova linha
-Write here with your finger	Escreva aqui com o dedo
-Page {0} of {1}	Página {0} de {1}
-Lined	Pautado
-Dotted	Pontilhado
-Plain	Liso
-Press again to delete	Prima novamente para eliminar
-Delete page	Eliminar página
-Move earlier	Mover para trás
-Move later	Mover para a frente
-Export PNG	Exportar PNG
-Export saves the page as a picture in	A exportação guarda a página como imagem em
-Saved {0} in	{0} guardado em
-Redo	Refazer
-Tool	Ferramenta
-Two fingers move the page	Dois dedos movem a página
-Ink	Tinta
-Black	Preto
-Blue	Azul
-Red	Vermelho
-Green	Verde
-A page could not be read; its file was kept as {0}	Não foi possível ler uma página; o ficheiro foi guardado como {0}
+Notes	Notas
+New note	Nova nota
+No notes yet	Ainda não há notas
+Tap + or press Y to write one	Toque em + ou prima Y para escrever uma
+Pinned	Afixadas
+Unpinned	Desafixada
+Pin	Afixar
+Unpin	Desafixar
+Checklist	Lista de verificação
+Note deleted	Nota eliminada
+Edited {0}	Editada {0}
+Title	Título
+Scroll	Deslocar
+A note could not be read; its file was kept as {0}	Não foi possível ler uma nota; o ficheiro foi mantido como {0}
+Could not delete the note	Não foi possível eliminar a nota

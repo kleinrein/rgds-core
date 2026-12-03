@@ -68,7 +68,8 @@ sys.exit(98)
                 '''import os, pathlib, sys
 from unittest.mock import patch
 sys.path.insert(0, os.environ["TEST_RUNTIME"])
-import emulators
+sys.path.insert(0, os.environ["TEST_REFERENCE"])
+import emulators, game_runner
 from game_menu import GameMenu
 from library import game_key, write_fields
 data=pathlib.Path(os.environ["TEST_DATA"]);app=pathlib.Path(os.environ["TEST_APP"]);rom=pathlib.Path(os.environ["TEST_ROM"])
@@ -93,8 +94,8 @@ class Session(GameMenu):
         super().close_menu()
         if os.environ["TEST_SCENARIO"]=="close-error":raise OSError("Simulated recovery write failure")
 plan=dict(command=[sys.executable,os.environ["TEST_ENGINE"]],cwd=str(app),env=os.environ.copy())
-with patch.object(emulators,"launch_plan",return_value=plan),patch.object(emulators,"VolumeWatch"),patch.object(emulators,"GameMenu",Session):
-    try:result=emulators.run(core,app,data,rom)
+with patch.object(emulators,"launch_plan",return_value=plan),patch.object(game_runner,"VolumeWatch"),patch.object(game_runner,"GameMenu",Session):
+    try:result=game_runner.run(core,app,data,rom)
     except OSError:
         if os.environ["TEST_SCENARIO"] not in ("menu-error","close-error"):raise
         assert Session.instance.child.poll() is not None
@@ -105,6 +106,7 @@ with patch.object(emulators,"launch_plan",return_value=plan),patch.object(emulat
             environment = dict(
                 os.environ,
                 TEST_RUNTIME=str(ROOT / "runtime"),
+                TEST_REFERENCE=str(ROOT / "tests/reference"),
                 TEST_CORE=core,
                 TEST_SCENARIO=scenario,
                 TEST_ENGINE=str(engine),

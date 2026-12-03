@@ -1104,7 +1104,7 @@ inline void srl_span(Srl& srl, uint64_t size) {
 inline std::optional<Srl> open_srl(const fs::path& path) {
     auto suffix = py_suffix_lower(path);
     if (suffix == ".zip") {
-        throw Unsupported("DSiWare checks inside a .zip are left to Python");
+        throw Unsupported("DSiWare checks inside a .zip are not supported");
     }
     if (!contains(DSI_SUFFIXES, suffix)) {
         return std::nullopt;

@@ -41,6 +41,16 @@ class SourceTreeTests(unittest.TestCase):
         self.assertNotIn('FORK.md', fork.tree_files(self.tree))
         self.assertIn('src/new.cpp', fork.tree_files(self.tree))
 
+    def test_build_output_and_recorded_scenes_are_not_source(self):
+        before = fork.source_hash(self.tree)
+        for name in (
+            'build/mac/lib.a', 'build-gcc/lib.a', 'scenes/game.dss', 'scenes/game.sav', 'tools/__pycache__/a.pyc'
+        ):
+            self.write(name, 'x')
+        self.assertEqual(fork.source_hash(self.tree), before)
+        self.write('src/build/c.cpp', 'int c;')
+        self.assertIn('src/build/c.cpp', fork.tree_files(self.tree))
+
     def test_links_are_not_source(self):
         (self.tree / 'src/link.cpp').symlink_to(self.tree / 'src/a.cpp')
         with self.assertRaisesRegex(ValueError, 'symlinks'):

@@ -29,10 +29,12 @@ FILES = ('rootfs.squashfs', KERNEL, *DTBS, 'extlinux.conf', 'u-boot-rockchip.bin
 
 
 def ssh(host, command, check=True, **kwargs):
+    # Keepalives: a handheld that drops off Wi-Fi mid-push (a short sleep) left the read-back sha256 waiting on a
+    # dead connection for 40 minutes on 2026-12-03; now a silent link fails the push within about 30 seconds.
     return subprocess.run(
         [
             'ssh', '-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=no', '-o', 'UserKnownHostsFile=/dev/null', '-o',
-            'LogLevel=ERROR', 'root@' + host, command
+            'LogLevel=ERROR', '-o', 'ServerAliveInterval=10', '-o', 'ServerAliveCountMax=3', 'root@' + host, command
         ],
         check=check,
         **kwargs

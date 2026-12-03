@@ -344,13 +344,15 @@ def backup_all(data, players=None):
             tanuki = player / 'emulators/rgds-play/3ds/.local/share/Tanuki3DS/3ds'
             roots += [tanuki / 'savedata', tanuki / 'extdata', tanuki / 'sdmc']
             roots += list((player / 'emulators/rgds-play').glob('*.mcd'))
+            # What each app keeps for this player (notes, scores, settings: apps.data_folder), its cache left out.
+            roots.append(player / 'apps')
             for root in roots:
                 if root.exists():
                     for path in [root] if root.is_file() else root.rglob('*'):
                         if path.is_file() and not path.is_symlink() and (
                             root != player / 'library' or path.suffix in ('.dss', '.sav', '.dsv', '.json')
                             or '/slots/' in str(path)
-                        ):
+                        ) and (root != player / 'apps' or path.relative_to(root).parts[1:2] != ('cache',)):
                             selected.append(path)
         if sum(p.stat().st_size for p in selected) > shutil.disk_usage(data).free - 16 * 1024 * 1024:
             raise ValueError('Not enough space for a save backup.')

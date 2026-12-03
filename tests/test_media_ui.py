@@ -103,6 +103,19 @@ class MediaLevelTests(unittest.TestCase):
         self.assertEqual(report['music_open'], 0)
         self.assertGreaterEqual(report['back_transitions'], 2)
 
+    def test_a_long_shelf_has_a_scrollbar_to_drag(self):
+        books = self.root / 'shelves/books'
+        for i in range(24):
+            shutil.copy(books / 'Manual.pdf', books / f'Book {i:02}.pdf')
+        self.state.mkdir(parents=True)
+        (self.state / 'launcher.ini').write_text('section=2\n')
+        bar = keys(100, 'A') + '4000 tap 626 110\n4100 drag 626 250\n4200 drag 626 470\n'
+        report = self.run_ui(bar + '4400 release\n', seconds=6)
+        self.assertEqual((report['media_shelf_items'], report['music_open']), (25, 1))
+        self.assertGreater(report['media_scroll'], 1000)
+        report = self.run_ui(bar + '4300 drag 626 60\n4400 release\n', seconds=6)
+        self.assertEqual(report['media_scroll'], 0)
+
     def test_an_older_rgds_media_opens_the_old_way(self):
         # One without --index (a launcher ahead of its rgds-media): the tile starts it instead of the shelves.
         old = self.root / 'old-rgds-media'

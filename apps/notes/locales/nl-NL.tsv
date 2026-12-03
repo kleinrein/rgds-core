@@ -1,31 +1,16 @@
 # UTF-8 source	translation. One entry per line.
-The last line: R turns to a new page	Laatste regel: R slaat een nieuwe pagina om
-This page is empty	Deze pagina is leeg
-New page	Nieuwe pagina
-Page deleted	Pagina verwijderd
-Could not export the page	Kan de pagina niet exporteren
-Choose	Kiezen
-Turn page	Bladeren
-Pages	Pagina’s
-New line	Nieuwe regel
-Write here with your finger	Schrijf hier met je vinger
-Page {0} of {1}	Pagina {0} van {1}
-Lined	Gelinieerd
-Dotted	Gestippeld
-Plain	Blanco
-Press again to delete	Druk nogmaals om te verwijderen
-Delete page	Pagina verwijderen
-Move earlier	Naar voren
-Move later	Naar achteren
-Export PNG	PNG exporteren
-Export saves the page as a picture in	Exporteren bewaart de pagina als afbeelding in
-Saved {0} in	{0} bewaard in
-Redo	Opnieuw
-Tool	Gereedschap
-Two fingers move the page	Twee vingers verschuiven de pagina
-Ink	Inkt
-Black	Zwart
-Blue	Blauw
-Red	Rood
-Green	Groen
-A page could not be read; its file was kept as {0}	Een pagina kon niet worden gelezen; het bestand is bewaard als {0}
+Notes	Notities
+New note	Nieuwe notitie
+No notes yet	Nog geen notities
+Tap + or press Y to write one	Tik op + of druk op Y om er een te schrijven
+Pinned	Vastgezet
+Unpinned	Niet meer vastgezet
+Pin	Vastzetten
+Unpin	Losmaken
+Checklist	Checklist
+Note deleted	Notitie verwijderd
+Edited {0}	Bewerkt {0}
+Title	Titel
+Scroll	Scrollen
+A note could not be read; its file was kept as {0}	Een notitie kon niet worden gelezen; het bestand is bewaard als {0}
+Could not delete the note	De notitie kon niet worden verwijderd

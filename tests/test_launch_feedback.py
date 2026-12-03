@@ -12,7 +12,8 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'runtime'))
-from emulators import release_launcher_display
+sys.path.insert(0, str(Path(__file__).resolve().parent / 'reference'))
+from game_runner import release_launcher_display
 
 BINARY = ROOT / 'build/host/rgds-launcher'
 

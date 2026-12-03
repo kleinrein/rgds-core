@@ -6,7 +6,7 @@ An app is a folder in the apps folder (/data/apps on RG DS OS) with an app.ini b
     /data/apps/hello/hello.sh     started with bash (any other exec is run as it is)
     /data/apps/hello/icon.png     its library cover (or cover.png, screenshot.png)
 
-The launcher lists apps on their own Apps shelf and starts them as it starts a port (runtime/port_runner.py): one
+The launcher lists apps on their own Apps shelf and starts them as it starts a port (src/runtime/launch_ports.hpp): one
 cgroup for the whole process tree, the top panel's DRM lease on RG DS OS, the bottom screen's info page, and the same
 Home menu, game switcher and quit. A zip dropped into the apps folder is installed at the next start (install_pending).
 Apps that come with the system (app.ini included=1) are zips in the release's apps-included/ folder, installed at
@@ -401,7 +401,9 @@ def remove(app_id, apps_root=None, data=None, keep_data=True):
     folder.rename(doomed)
     shutil.rmtree(doomed)  # exFAT keeps no permissions that could stop a plain rmtree
     if not keep_data and data is not None:
-        for leftover in (data_folder(data, app_id), Path(data) / 'library' / key):
+        from profiles import player_roots
+        leftovers = [data_folder(player, app_id) for player in player_roots(data)] + [Path(data) / 'library' / key]
+        for leftover in leftovers:
             if leftover.is_dir(): shutil.rmtree(leftover)
     return app_id
 
@@ -410,8 +412,44 @@ def remove(app_id, apps_root=None, data=None, keep_data=True):
 
 
 def data_folder(data, app_id):
-    """Where an app keeps what it writes: in RG DS Core's userdata, so an update of the app never removes it."""
+    """Where an app keeps what it writes: in the player's folder (userdata for the owner, profiles/<id> for anyone
+    else), so an update of the app never removes it and each profile has its own notes, scores and settings."""
     return Path(data) / 'apps' / app_id
+
+
+SPLIT_MARKER = '.per-profile'
+
+
+def split_shared_data(data):
+    """Once, when app data became each profile's own (2026-12-03). Until then every profile used the owner's
+    apps/<id>, so each profile that exists now gets a copy of what is there (caches left out) and finds its things
+    again. Profiles made later start empty: nothing the owner writes from now on reaches them."""
+    from profiles import PROFILE_ID, device_root
+    device = device_root(data)
+    shared = Path(device) / 'apps'
+    marker = shared / SPLIT_MARKER
+    if marker.exists(): return
+    folder = Path(device) / 'profiles'
+    apps_there = sorted(d for d in shared.iterdir()
+                        if d.is_dir() and not d.name.startswith('.')) if shared.is_dir() else []
+    profiles = sorted(p for p in folder.iterdir()
+                      if p.is_dir() and PROFILE_ID.fullmatch(p.name)) if folder.is_dir() else []
+    for profile in profiles:
+        for source in apps_there:
+            target = profile / 'apps' / source.name
+            if target.exists(): continue
+            # Copied under a temporary name and renamed: a power cut never leaves half a folder taken for the whole.
+            temp = target.with_name('.' + source.name + '.copying')
+            if temp.exists(): shutil.rmtree(temp)
+            shutil.copytree(
+                source,
+                temp,
+                ignore=lambda d, names: ['cache'] if Path(d) == source else [],
+                copy_function=shutil.copyfile  # exFAT keeps no permissions to copy
+            )
+            temp.rename(target)
+    shared.mkdir(parents=True, exist_ok=True)
+    marker.write_text('Each profile keeps its own app data since this was written.\n', encoding='utf-8')
 
 
 def launch_plan(app, data, rom, env, prepare=True):
@@ -421,8 +459,11 @@ def launch_plan(app, data, rom, env, prepare=True):
     problems = blockers(folder, app)
     if problems: raise ValueError(problems[0])
     program = _inside(folder, fields['exec'])
-    own = data_folder(data, fields['id'])
+    from profiles import player_root
+    player = player_root(data)  # ProfileError when the active profile is unclear: nothing starts
+    own = data_folder(player, fields['id'])
     if prepare:
+        split_shared_data(data)
         for name in ('', 'config', 'share', 'cache'):
             (own / name).mkdir(parents=True, exist_ok=True)
     from portmaster import Folders, pad, panel_size
@@ -445,8 +486,10 @@ def launch_plan(app, data, rom, env, prepare=True):
         SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS='1',
         PYTHONDONTWRITEBYTECODE='1'
     )
-    # The launcher's userdata, for the app kit to read ui.ini (light or dark, language).
+    # The launcher's userdata (device settings: system.ini, the profiles), and the active profile's folder, whose
+    # preferences.ini holds that player's look and language (the same folder for the owner).
     env['RGDS_DATA'] = str(data)
+    env['RGDS_PLAYER_DATA'] = str(player)
     env['RGDS_SCREENS'] = 'both' if fields.get('screens') == 'both' and rgds_os() else 'top'
     if rgds_os():
         # The DRM lease (port_runner.PortMenu.port_leases) is the only display the app's SDL sees: the top panel, or

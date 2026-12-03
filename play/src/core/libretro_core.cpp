@@ -1295,8 +1295,7 @@ public:
 
     // DOS's and Flash's mouse from the second screen's touch pad (core.hpp).
     bool move_pad_mouse(int dx, int dy, bool left, bool right) override {
-        if (!loaded_ ||
-            (system_ != "dos" && system_ != "flash" && system_ != "scummvm" && system_ != "easyrpg")) {
+        if (!loaded_ || (system_ != "dos" && system_ != "flash" && system_ != "scummvm" && system_ != "easyrpg")) {
             return false;
         }
         pad_pending_x_ += dx, pad_pending_y_ += dy;

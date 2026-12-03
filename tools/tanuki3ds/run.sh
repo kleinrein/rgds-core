@@ -13,4 +13,7 @@ export SDL_VIDEO_DRIVER=kmsdrm MESA_SHADER_CACHE_DIR=/data/rgds/cache/mesa-spike
 export SPIKE_SKIP=3
 # Smash: the ahead-of-time JIT list crashed it and garbled fighters (2026-11-15); compile while playing
 case "$1" in *"Super Smash Bros"*) export SPIKE_NOJITLIST=1 ;; esac
+# Scribblenauts: its cinematics' video planes are rewritten by the CPU with no cache flush, so the
+# textures are compared byte for byte at each command list (2026-12-03)
+case "$1" in *[Ss]cribblenauts*) export SPIKE_HASHTEX=1 ;; esac
 exec "$H/ctremu" "$@"

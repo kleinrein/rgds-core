@@ -7,6 +7,7 @@ import test_game_menu as menus
 from game_menu import SwitchGame, MenuInput, ANBERNIC_MENU_CODES, menu_button_action
 from library import game_key, write_fields
 import emulators
+import game_runner
 
 
 class GameSwitcherTests(unittest.TestCase):
@@ -148,8 +149,8 @@ class GameSwitcherTests(unittest.TestCase):
             return SwitchGame('melonds', self.next_game) if len(calls) == 1 else 0
 
         with patch.dict(os.environ,
-                        {'RGDS_FORCE_AUTOLOAD': '0'}), patch.object(emulators, '_run_once', side_effect=once):
-            self.assertEqual(emulators.run('drastic', self.menu.app, self.menu.data, self.menu.rom, 'handoff'), 0)
+                        {'RGDS_FORCE_AUTOLOAD': '0'}), patch.object(game_runner, '_run_once', side_effect=once):
+            self.assertEqual(game_runner.run('drastic', self.menu.app, self.menu.data, self.menu.rom, 'handoff'), 0)
             self.assertEqual(os.environ['RGDS_FORCE_AUTOLOAD'], '0')
         self.assertEqual(calls, [('drastic', self.menu.rom, 'handoff', '0'), ('melonds', self.next_game, None, '1')])
 

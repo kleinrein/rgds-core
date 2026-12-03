@@ -4,6 +4,8 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'runtime'))
+sys.path.insert(0, str(Path(__file__).resolve().parent / 'reference'))
+import game_runner
 import save_guard
 from library import game_key
 from save_guard import DS, TANUKI, copies, import_old_ds_save, protect, restore
@@ -162,7 +164,7 @@ class SaveGuardTests(unittest.TestCase):
 
 class SourceRuleTests(unittest.TestCase):
     def test_launch_copies_saves_before_the_engine_starts(self):
-        source = (ROOT / 'runtime/emulators.py').read_text()
+        source = (ROOT / 'tests/reference/game_runner.py').read_text()
         self.assertLess(
             source.index('protect(player, core, rom, original_rom, build=app.name)'), source.index('subprocess.Popen')
         )
@@ -194,10 +196,10 @@ class SourceRuleTests(unittest.TestCase):
         import emulators
         from types import SimpleNamespace as Log
         plan = {'command': ['engine', '--load-state', 'auto.dss']}
-        self.assertTrue(emulators.refused_resume(1, plan, Log(state_refused=1)))
-        self.assertFalse(emulators.refused_resume(1, plan, Log(state_refused=0)))
-        self.assertFalse(emulators.refused_resume(0, plan, Log(state_refused=1)))
-        self.assertFalse(emulators.refused_resume(1, {'command': ['engine']}, Log(state_refused=1)))
+        self.assertTrue(game_runner.refused_resume(1, plan, Log(state_refused=1)))
+        self.assertFalse(game_runner.refused_resume(1, plan, Log(state_refused=0)))
+        self.assertFalse(game_runner.refused_resume(0, plan, Log(state_refused=1)))
+        self.assertFalse(game_runner.refused_resume(1, {'command': ['engine']}, Log(state_refused=1)))
 
 
 if __name__ == '__main__':

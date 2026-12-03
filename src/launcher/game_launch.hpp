@@ -266,8 +266,7 @@ void App::start_launch_runner(Uint32 now) {
     const int suppress = 1;
     setsockopt(channel[0], SOL_SOCKET, SO_NOSIGPIPE, &suppress, sizeof(suppress));
 #endif
-    std::vector<std::string> args = {"python3",
-                                     (o.app / "runtime/emulators.py").string(),
+    std::vector<std::string> args = {(o.app / "bin/rgds-run").string(), // src/runtime, docs/CPP_RUNTIME_PLAN.md
                                      "launch",
                                      "--app",
                                      o.app.string(),
@@ -279,13 +278,6 @@ void App::start_launch_runner(Uint32 now) {
                                      model.games[model.selected].path.string(),
                                      "--display-handoff-fd",
                                      std::to_string(channel[1])};
-    // rgds-run (src/runtime, docs/CPP_RUNTIME_PLAN.md) takes the same arguments and hands to the script what it
-    // does not run itself; a release without it keeps the script.
-    const auto runner = o.app / "bin/rgds-run";
-    if (::access(runner.c_str(), X_OK) == 0) {
-        args.erase(args.begin());
-        args[0] = runner.string();
-    }
     save_state();
     // For the bridge's cards (journal_screen.hpp): the game's name, and the resume note when there is one.
     const std::string game_title = left_off.shown ? left_off.title : library_title(model.games[model.selected].title),

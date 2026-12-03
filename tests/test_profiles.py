@@ -15,6 +15,8 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'runtime'))
+sys.path.insert(0, str(Path(__file__).resolve().parent / 'reference'))
+import game_runner
 import controls
 import emulators
 from library import game_key, playtime, read_fields, record_playtime, write_fields
@@ -73,7 +75,8 @@ class Tree(unittest.TestCase):
 
     def rom(self, name='Game.gba'):
         path = self.roms / name
-        path.write_bytes(bytes(12) + b'ABCD' + bytes(0x200))
+        # a DS header's game code, and a 3DS card's magic
+        path.write_bytes(bytes(12) + b'ABCD' + bytes(0xf0) + b'NCSD' + bytes(0x100))
         return path
 
     def binary(self, core):
@@ -211,6 +214,17 @@ class PlanTests(Tree):
         self.assertIn('saves = ' + str(kid / 'emulators/rgds-experimental/saves'), config)
         self.assertIn('states = ' + str(kid / 'emulators/rgds-experimental/states'), config)
         self.assertFalse((self.data / 'emulators/rgds-experimental/config.ini').exists())
+
+    def test_a_childs_ds_manual_folder_is_the_childs_and_the_owners_stays(self):
+        rom = self.rom('Game.nds')
+        key = game_key(rom)
+
+        def art():
+            return self.plan('Game.nds', 'rgds-experimental')['env']['RGDS_MANUAL_ART']
+
+        self.assertEqual(art(), str(self.data / 'library' / key))
+        kid = self.add_profile()
+        self.assertEqual(art(), str(kid / 'library' / key))
 
     def test_a_games_own_name_is_that_players(self):
         kid = self.add_profile()
@@ -406,6 +420,11 @@ class SaveToolTests(Tree):
             state.parent.mkdir(parents=True)
             state.write_bytes(text)
             (root / 'library/key/box.bmp').write_bytes(b'art is not a save')
+            note = root / 'apps/notes/notes/n1.txt'
+            note.parent.mkdir(parents=True)
+            note.write_bytes(text)
+            (root / 'apps/notes/cache').mkdir()
+            (root / 'apps/notes/cache/thumb.bin').write_bytes(b'a cache is not a save')
         with zipfile.ZipFile(backup_all(self.data)) as archive:
             names = set(archive.namelist())
             self.assertEqual(archive.read('emulators/rgds-experimental/saves/Game.sav'), b'owner')
@@ -414,12 +433,17 @@ class SaveToolTests(Tree):
             self.assertEqual(archive.read('profiles/p1/library/key/auto-rgds-play.dss'), b'kid')
             self.assertEqual(archive.read('profiles/p1/emulators/rgds-play/PSP/SAVEDATA/GAME/x.bin'), b'kid')
             self.assertEqual(json.loads(archive.read('backup.json'))['schema'], 1)
+            # Apps' data is the player's too: each profile's own, the caches left out.
+            self.assertEqual(archive.read('apps/notes/notes/n1.txt'), b'owner')
+            self.assertEqual(archive.read('profiles/p1/apps/notes/notes/n1.txt'), b'kid')
         self.assertNotIn('profiles/p1/library/key/box.bmp', names)
+        self.assertNotIn('apps/notes/cache/thumb.bin', names)
+        self.assertNotIn('profiles/p1/apps/notes/cache/thumb.bin', names)
 
 
 class Session:
     """The in-game menu, without its helper or windows."""
-    def __init__(self, child, app, data, core, rom, environment, inputs=None):
+    def __init__(self, child, app, data, core, rom, environment, inputs=None, park=False):
         self.child, self.restart = child, False
 
     def poll(self):
@@ -450,14 +474,14 @@ class LaunchTests(Tree):
         self.binary('rgds-play')
         menu_input = MagicMock(descriptors=[])
         real = emulators.tanuki_plan
-        with patch.object(emulators, 'GameMenu', Session), patch.object(emulators, 'VolumeWatch'), \
-                patch.object(emulators, 'MenuInput', return_value=menu_input), \
-                patch.object(emulators, 'release_launcher_display'), \
+        with patch.object(game_runner, 'GameMenu', Session), patch.object(game_runner, 'VolumeWatch'), \
+                patch.object(game_runner, 'MenuInput', return_value=menu_input), \
+                patch.object(game_runner, 'release_launcher_display'), \
                 patch.object(play_options, 'libretro_core', return_value=self.root / 'core.so'), \
                 patch.object(emulators, 'tanuki_plan', lambda *a, **k: real(*a, engine=engine, **k)), \
                 patch.dict(os.environ, MARK=mark):
             try:
-                result = emulators._run_once(core, self.app, self.data, rom)
+                result = game_runner._run_once(core, self.app, self.data, rom)
             finally:
                 signal.signal(signal.SIGTERM, handler)
         self.assertEqual(result, 0)
@@ -511,7 +535,7 @@ class LaunchTests(Tree):
         (self.roms / 'Game.sav').write_bytes(b'beside')
         with patch.object(emulators, 'launch_plan', side_effect=ValueError('stop here')):
             with self.assertRaises(ValueError):
-                emulators._run_once('rgds-experimental', self.app, self.data, rom)
+                game_runner._run_once('rgds-experimental', self.app, self.data, rom)
         self.assertFalse((kid / 'emulators/rgds-experimental/saves/Game.sav').exists())
 
     def test_no_game_starts_while_the_active_profile_is_unclear(self):
@@ -520,7 +544,7 @@ class LaunchTests(Tree):
         rom = self.rom()
         self.binary('rgds-play')
         with self.assertRaises(ProfileError):
-            emulators._run_once('rgds-play', self.app, self.data, rom)
+            game_runner._run_once('rgds-play', self.app, self.data, rom)
         self.assertEqual(hashes(self.data), {})
 
     def test_a_plan_that_breaks_the_rule_starts_nothing(self):
@@ -532,7 +556,7 @@ class LaunchTests(Tree):
         }}  # yapf: disable
         with patch.object(emulators, 'launch_plan', return_value=bad):
             with self.assertRaises(ProfileError):
-                emulators._run_once('rgds-play', self.app, self.data, rom)
+                game_runner._run_once('rgds-play', self.app, self.data, rom)
         self.assertFalse((self.root / 'started').exists())
 
 

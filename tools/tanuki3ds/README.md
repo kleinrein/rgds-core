@@ -91,6 +91,25 @@ Test and measurement switches: `SPIKE_PROF_WORKER=1` or `SPIKE_PROF_GL=1` with `
   Installed 2026-11-06 14:20 UTC; pt26 kept as `ctremu.installed-1106-pt26`. `rom-run.sh` on the handheld runs any
   game on the copy.
 
+- 2026-12-03, Scribblenauts Unlimited booted to a blank title, a frozen intro and a level with only its sky
+  (no ground, no Maxwell), with the image engine and with every `SPIKE_*` change off. Three fixes in the fork,
+  built in the VM as `~/3ds-spike/tanuki-scrib` (from `tanuki-dkc`, the image's 6b2dfadb), md5 9f734070, copy in
+  `.cache/scrib/ctremu.fix4`; not installed, not in an image:
+  - depth clears (`gpu_gl_clear_fb`): the fill pattern repeats through memory, so a 16-bit fill of 0xffff on a
+    D24S8 buffer is depth 1.0 and stencil 0xff. Tanuki read it as depth 0xffff/2^24 (0.004), so nothing behind it
+    passed the depth test: every mesh was missing, only the untested quads (sky, text) showed. Now decoded by fill
+    width and depth format;
+  - display transfers into memory that is not a screen (`gpu_display_transfer_fb`, `GW_TRANSFER_FB`): were
+    dropped; now a GPU blit (scaled, flipped, alpha opaque for RGB formats) into a framebuffer at the
+    destination, so render to texture or a later transfer from there finds it. Guest memory is not written;
+  - `SPIKE_HASHTEX=1` (set by `run.sh` for Scribblenauts): the intro is a video whose Y/U/V planes the CPU
+    rewrites with no cache flush, so it froze on its first picture with `HashTextures = false` (our
+    `ctremu.ini`). The override is applied after `save_config`, so the shared ini keeps its value.
+  File reads into linear or video memory now also mark textures there stale (`fs_read_into`). Checked on the
+  RG DS with a copy of userdata: title, menu, the whole intro and Edwin's Farm at 60 fps (renderer ~5 ms);
+  Mario Kart 7 race same speed and picture as 6b2dfadb, 3D Land and NSMB2 boot normally. Tracing builds:
+  `.cache/scrib/mktrace.py` (`SPIKE_DRAWLOG=<frame>` lists draws, textures and transfers for two frames).
+
 - 2026-11-06, Super Smash Bros. stops on an NFC error: the engine had no `nfc:u`, so the stub answered the
   event requests without handles. `src/services/nfc.c` is a reader with no amiibo in range (state, both events,
   communication status; tag reads answer 0xc8a17600). The game's own log showed the calls: 0x03, 0x04, 0x06, 0x0f, 0x12.

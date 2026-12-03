@@ -164,6 +164,14 @@ class SystemsUITests(unittest.TestCase):
         report = self.systems_grid_run('100 key A\n300 key Down\n', grid=2, more=MORE_SYSTEMS)
         self.assertEqual(report['systems_selected'], 7)
 
+    def test_the_systems_grids_scrollbar_follows_a_finger(self):
+        bar = '100 key A\n400 tap 626 170\n500 drag 626 300\n600 drag 626 500\n'
+        report = self.systems_grid_run(bar + '700 release\n', grid=1, more=MORE_SYSTEMS)
+        self.assertEqual(report['systems_scroll'], 5 * 98 - 10 - 328 + 8)
+        self.assertTrue(report['systems_menu'])  # it opens nothing
+        report = self.systems_grid_run(bar + '700 drag 626 100\n800 release\n', grid=1, more=MORE_SYSTEMS)
+        self.assertEqual(report['systems_scroll'], 0)
+
     def test_the_systems_grid_moves_in_rows_and_a_tap_opens(self):
         report = self.systems_grid_run('100 key A\n300 key Down\n400 key Right\n', grid=1)
         self.assertTrue(report['systems_grid'])

@@ -72,8 +72,8 @@ void App::finish_edit(bool commit) {
             // The name in Chat, Nearby and DS games follows a rename while it is still the old name: one set
             // apart on purpose (DS name) stays.
             const auto chat_name = profile_fields(profile->root / "pictochat.ini")["name"];
-            const bool follows = chat_name.empty() || chat_name == profile->name ||
-                                 chat_name == profile_ds_name(profile->name);
+            const bool follows =
+                chat_name.empty() || chat_name == profile->name || chat_name == profile_ds_name(profile->name);
             changed.name = name;
             if (!profiles.save(changed)) {
                 status = "Could not save all settings. Check storage.";

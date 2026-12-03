@@ -185,7 +185,7 @@ The public surface is plain values, simple structs, virtuals and `std::function`
 SDL is loaded at run time (`RGDS_SDL_LIBRARY` overrides the path), so a device build needs only SDL's headers.
 Fonts come from `RGDS_FONT_DIR`, `$RGDS_APP/assets/fonts` (the launcher passes `RGDS_APP`), `fonts/` beside the
 program, or an `assets/fonts` above it (a build inside this repository); without them the Pixel classic dots are
-used. The look comes from `$RGDS_DATA/preferences.ini` and `ui.ini`, light when there is none;
+used. The look and language come from the active profile's `preferences.ini` (`$RGDS_PLAYER_DATA`, else `$RGDS_DATA`), light when there is none;
 `RGDS_APPKIT_THEME=dark|light` forces one for previews.
 
 Run options every kit app understands:

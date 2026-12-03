@@ -8,6 +8,7 @@ import unittest
 from unittest.mock import patch
 
 from test_runtime import Fixture
+import game_runner  # tests/reference, on the path with test_runtime's
 import direct_display
 import emulators
 from emulator_profiles import game_options
@@ -251,12 +252,12 @@ class DirectDisplayLifecycleTests(Fixture):
             def restore(self):
                 restored.append(True)
         with patch('direct_display.DirectDisplay', Display), \
-                patch.object(emulators, '_run_once', side_effect=OSError('engine failed')):
+                patch.object(game_runner, '_run_once', side_effect=OSError('engine failed')):
             with self.assertRaises(OSError):
-                emulators.run(ENGINE, self.app, self.data, self.root / 'game.nds')
+                game_runner.run(ENGINE, self.app, self.data, self.root / 'game.nds')
         self.assertEqual(restored, [True])
-        with patch('direct_display.DirectDisplay', Display), patch.object(emulators, '_run_once', return_value=0):
-            self.assertEqual(emulators.run(ENGINE, self.app, self.data, self.root / 'game.nds'), 0)
+        with patch('direct_display.DirectDisplay', Display), patch.object(game_runner, '_run_once', return_value=0):
+            self.assertEqual(game_runner.run(ENGINE, self.app, self.data, self.root / 'game.nds'), 0)
         self.assertEqual(restored, [True, True])
 
 

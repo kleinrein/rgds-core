@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "runtime"))
+sys.path.insert(0, str(Path(__file__).resolve().parent / 'reference'))
 import screenshots  # noqa: E402
 from controls import Shortcut  # noqa: E402
 from game_menu import GameMenu  # noqa: E402

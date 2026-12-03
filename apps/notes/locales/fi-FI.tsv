@@ -1,31 +1,16 @@
 # UTF-8 source	translation. One entry per line.
-The last line: R turns to a new page	Viimeinen rivi: R kääntää uuden sivun
-This page is empty	Tämä sivu on tyhjä
-New page	Uusi sivu
-Page deleted	Sivu poistettu
-Could not export the page	Sivua ei voitu viedä
-Choose	Valitse
-Turn page	Käännä sivua
-Pages	Sivut
-New line	Uusi rivi
-Write here with your finger	Kirjoita tähän sormella
-Page {0} of {1}	Sivu {0}/{1}
-Lined	Viivoitettu
-Dotted	Pisteytetty
-Plain	Tyhjä
-Press again to delete	Poista painamalla uudelleen
-Delete page	Poista sivu
-Move earlier	Siirrä aiemmaksi
-Move later	Siirrä myöhemmäksi
-Export PNG	Vie PNG
-Export saves the page as a picture in	Vienti tallentaa sivun kuvana kansioon
-Saved {0} in	{0} tallennettu kansioon
-Redo	Tee uudelleen
-Tool	Työkalu
-Two fingers move the page	Kaksi sormea siirtää sivua
-Ink	Muste
-Black	Musta
-Blue	Sininen
-Red	Punainen
-Green	Vihreä
-A page could not be read; its file was kept as {0}	Sivua ei voitu lukea; sen tiedosto säilytettiin nimellä {0}
+Notes	Muistiinpanot
+New note	Uusi muistiinpano
+No notes yet	Ei vielä muistiinpanoja
+Tap + or press Y to write one	Napauta + tai paina Y kirjoittaaksesi
+Pinned	Kiinnitetyt
+Unpinned	Kiinnitys poistettu
+Pin	Kiinnitä
+Unpin	Poista kiinnitys
+Checklist	Tarkistuslista
+Note deleted	Muistiinpano poistettu
+Edited {0}	Muokattu {0}
+Title	Otsikko
+Scroll	Vieritä
+A note could not be read; its file was kept as {0}	Muistiinpanoa ei voitu lukea; sen tiedosto säilytettiin nimellä {0}
+Could not delete the note	Muistiinpanoa ei voitu poistaa

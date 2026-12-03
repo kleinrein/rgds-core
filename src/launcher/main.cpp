@@ -37,6 +37,7 @@
 #include "platform/crash_record.hpp"
 #include "platform/net_probe.hpp"
 #include "launcher/library_viewport.hpp"
+#include "launcher/scroll_rail.hpp"
 #include "launcher/media.hpp"
 #include "launcher/game_options.hpp"
 #include "launcher/pocket_native.hpp"
@@ -402,7 +403,8 @@ class App {
     ScrollMotion zoom_motion;
     std::array<int, LibraryZoom::deepest + 1> zoom_scroll{};
     size_t zoom_revealed = SIZE_MAX;
-    bool zoom_owned = false, zoom_finger = false, zoom_dragged = false;
+    bool zoom_owned = false, zoom_finger = false, zoom_dragged = false, zoom_rail = false;
+    int zoom_grab = 0; // where the finger holds the wall's scrollbar
     int zoom_down_x = 0, zoom_down_y = 0, zoom_down_scroll = 0;
     void open_top_touch();
     bool zoom_allowed();
@@ -426,7 +428,9 @@ class App {
     ScrollMotion systems_grid_motion;
     int systems_grid_scroll = 0, systems_grid_down_x = 0, systems_grid_down_y = 0, systems_grid_down_scroll = 0;
     size_t systems_grid_revealed = SIZE_MAX;
-    bool systems_grid_finger = false, systems_grid_dragged = false;
+    bool systems_grid_finger = false, systems_grid_dragged = false, systems_grid_rail = false;
+    int systems_grid_grab = 0;
+    static constexpr int wall_rail_x = 612, wall_rail_w = 28;
     int systems_grid_from = 0, systems_grid_from_scroll = 0, systems_grid_pinch_base = 0;
     Uint32 systems_grid_changed_at = 0;
     bool systems_grid() const;
@@ -1167,7 +1171,7 @@ class App {
         browser_list.moving = false;
         scroll_drag = false;
         picker_rail = picker_swipe = false;
-        detail_drag = detail_rail = false;
+        detail_drag = detail_rail = info_rail = false;
         list_touch = list_swipe = tap_pending = false;
         browser_list_touch = browser_rail = false;
         shader_drag = false;
@@ -2421,8 +2425,10 @@ class App {
     // Controls rows 19-26: what each stick direction presses in systems without a stick.
     // Controls rows: 17 fast-forward, 18 its style, 19 and 20 the checkpoint buttons, then the stick directions.
     static constexpr int controls_stick_row = 21, controls_rows = controls_stick_row + 8;
+
     // The handheld's button a row sets (0 fast-forward, 1 save, 2 load checkpoint), or -1.
     static constexpr int controls_action_of(int row) { return row == 17 ? 0 : row == 19 ? 1 : row == 20 ? 2 : -1; }
+
     static constexpr std::array<const char*, 8> stick_row_names = {
         "Left stick up",  "Left stick down",  "Left stick left",  "Left stick right",
         "Right stick up", "Right stick down", "Right stick left", "Right stick right"};
@@ -2441,7 +2447,9 @@ class App {
     GameFacts info_facts;
     GameAchievements info_achievements; // <player>/library/<game>/achievements.tsv, written by rgds-play
     std::vector<GalleryPicture> info_pictures;
-    int info_picture = 0, info_scroll = 0, info_scroll_max = 0;
+    int info_picture = 0, info_scroll = 0, info_scroll_max = 0, info_grab = 0;
+    ScrollRail info_bar; // as last drawn
+    bool info_rail = false;
     Page info_return = Page::GameArtwork;
     void open_game_info(Page back);
     void game_info_key(int code);
@@ -2781,9 +2789,9 @@ class App {
     // What that note says under "No mid-game saves": what to do instead.
     std::string save_slots_note() const {
         const std::string system = model.games.empty() ? "" : model.games[0].system;
-        return system == "flash"                        ? "Return home pauses it for later"
+        return system == "flash"                                               ? "Return home pauses it for later"
                : system == "scummvm" || system == "3ds" || system == "easyrpg" ? "Save from the game's own menu"
-                                                        : "Each game starts fresh";
+                                                                               : "Each game starts fresh";
     }
 
     // The game menu's Manual tile (docs/MANUALS_PLAN.md, DS reading mode): a DS game DSCore plays that has a manual,
@@ -3518,6 +3526,8 @@ class App {
 
     int detail_max_scroll() const { return std::max(0, int(detail_lines.size()) - 8); }
 
+    ScrollRail detail_bar() const;
+    int detail_grab = 0;
     void scroll_detail_rail(int y);
 
     int picker_visible() const { return std::min(8, int(picker_options.size())); }
@@ -4577,6 +4587,7 @@ class App {
     fs::path beam_run_folder() const;
     fs::path beam_games_root() const;
     bool beam_running();
+    bool beam_starting();
     void beam_start();
     bool beam_say(const std::string& json);
     void beam_command(const std::string& json);
@@ -4707,6 +4718,7 @@ class App {
     bool cc_select();
     bool cc_pointer(int kind, int x, int y);
     void cc_scroll_to(int scroll);
+    ScrollRail cc_rail();
     void cc_open_prepare();
     void cc_slide(int item, int x);
     int cc_sheet_hit(int x, int y);
@@ -4909,6 +4921,7 @@ class App {
     MediaGrid media_grid() const;
     SDL_Rect media_tile_box(int i) const;
     int media_max_scroll();
+    ScrollRail media_rail();
     void media_place_focus(bool snap);
     void media_move(int dx, int dy);
     int media_hit(int x, int y);

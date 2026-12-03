@@ -1528,7 +1528,7 @@ void App::pointer_begin(int x, int y) {
     pointer_down = true;
     scroll_drag = false;
     picker_rail = picker_swipe = false;
-    detail_drag = detail_rail = false;
+    detail_drag = detail_rail = info_rail = false;
     list_touch = list_swipe = tap_pending = false;
     down_x = x;
     down_y = y;
@@ -1661,11 +1661,18 @@ void App::pointer_begin(int x, int y) {
     }
     if (picker_open && picker_detail && !picker_storage && y >= 164 && y < 398) {
         detail_drag = true;
-        detail_rail = x >= 588;
+        detail_rail = x >= 578 && detail_max_scroll() > 0;
         gesture_scroll = detail_scroll;
         if (detail_rail) {
+            detail_grab = detail_bar().grab(y, detail_scroll);
             scroll_detail_rail(y);
         }
+        return;
+    }
+    if (!probe && settings.page == Page::GameInfo && !picker_open && x >= 580 && info_bar.hit(y)) {
+        info_rail = true;
+        info_grab = info_bar.grab(y, info_scroll);
+        info_scroll = info_bar.seek(y, info_grab);
         return;
     }
     if (!probe && settings.page == Page::ShaderPicker && shader_pointer_down(x, y)) {
@@ -1802,6 +1809,11 @@ void App::pointer_move(int x, int y) {
             selected_at = s.GetTicks();
             haptic_detent();
         }
+        dirty = true;
+        return;
+    }
+    if (info_rail) {
+        info_scroll = info_bar.seek(y, info_grab);
         dirty = true;
         return;
     }
@@ -2087,7 +2099,7 @@ void App::pointer_end(int x, int y) {
     pointer_source = PointerSource::None;
     scroll_drag = false;
     picker_rail = picker_swipe = false;
-    detail_drag = detail_rail = false;
+    detail_drag = detail_rail = info_rail = false;
     brightness_drag = false;
     volume_drag = false;
     filter_touch = false;

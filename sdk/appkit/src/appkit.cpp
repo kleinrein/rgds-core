@@ -2229,11 +2229,13 @@ int Runtime::run(int argc, char** argv) {
 
     // The look: the owner's theme, accent, typeface, icons and animations; light when nothing is readable.
     // preferences.ini is read once (play::load_look's fields, as it sets them, from the same Preferences).
+    // The look and language are the active profile's (RGDS_PLAYER_DATA, 2026-12-03); system.ini is the device's.
     const std::string userdata = env("RGDS_DATA");
+    const std::string player = env("RGDS_PLAYER_DATA").empty() ? userdata : env("RGDS_PLAYER_DATA");
     rgds::Preferences prefs;
     if (!userdata.empty()) {
         try {
-            prefs = rgds::load_preferences(fs::path(userdata) / "preferences.ini");
+            prefs = rgds::load_preferences(fs::path(player) / "preferences.ini");
         } catch (const std::exception& e) {
             std::fprintf(stderr, "appkit: appearance: %s, the defaults instead\n", e.what());
         }

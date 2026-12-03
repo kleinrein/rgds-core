@@ -1,6 +1,6 @@
-"""rgds-run launch against runtime/emulators.py launch, end to end on the same fixtures (docs/CPP_RUNTIME_PLAN.md).
+"""rgds-run launch against tests/reference/game_runner.py (the Python runner it replaced), end to end on the same fixtures (docs/CPP_RUNTIME_PLAN.md).
 
-Each case builds a fake engine and a data folder, runs `python3 runtime/emulators.py launch` on it, puts the fixture
+Each case builds a fake engine and a data folder, runs `python3 tests/reference/game_runner.py launch` on it, puts the fixture
 back exactly as it was, runs `build/host/rgds-run launch` with the same arguments, and compares what each left behind:
 exit codes, engine logs, playtime, save history (the owner's saves), last frames, quick resume and the engine's
 environment. rgds-run runs with RGDS_RUN_NO_FALLBACK=1, so a launch it would hand to Python exits 3 and the case is
@@ -130,13 +130,13 @@ class RgdsRunLaunchTests(unittest.TestCase):
         env = dict(os.environ)
         env["PATH"] = str(self.f.bin) + os.pathsep + env.get("PATH", "")
         env["RGDS_RUN_NO_FALLBACK"] = "1"
-        for key in ("RGDS_FORCE_AUTOLOAD", "RGDS_START_FRESH", "RGDS_PYTHON_RUNNER", "RGDS_SESSION_PLATFORM"):
+        for key in ("RGDS_FORCE_AUTOLOAD", "RGDS_START_FRESH", "RGDS_SESSION_PLATFORM"):
             env.pop(key, None)
         env.update(extra)
         return env
 
     def command(self, which, rom, core="rgds-experimental", extra=()):
-        program = [sys.executable, str(ROOT / "runtime/emulators.py")] if which == "python" else [str(RUNNER)]
+        program = [sys.executable, str(ROOT / "tests/reference/game_runner.py")] if which == "python" else [str(RUNNER)]
         return program + [
             "launch", "--app",
             str(self.f.app), "--data",
@@ -351,12 +351,6 @@ class RgdsRunLaunchTests(unittest.TestCase):
         py, cpp = self.both(rom, compare=False)
         self.assertEqual(py[0], cpp[0])
         self.assertEqual(py[2].strip().splitlines()[-1], cpp[2].strip().splitlines()[-1])
-
-    def test_python_runner_switch_hands_everything_to_the_script(self):
-        self.f.engine('exit 0\n')
-        rom = ds_rom(self.f.root / "game.nds")
-        code, out, err = self.run_one("rgds-run", rom, env=self.env(RGDS_PYTHON_RUNNER="1"))
-        self.assertEqual(code, 0, err)
 
     def test_ports_are_refused_alike_without_portmaster(self):
         # Ports run in rgds-run since phase 2 (tests/test_rgds_run_ports.py); a port with no PortMaster installed is

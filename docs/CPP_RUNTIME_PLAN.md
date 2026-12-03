@@ -1,8 +1,11 @@
 # Moving the Python runtime to C++
 
-Status 2026-12-01 (evening): **all five phases are written, pass on the Mac and the main paths are checked on the RG
-DS** (table under [Measured on the handheld with rgds-run](#measured-on-the-handheld-with-rgds-run)); release builds
-still leave `bin/rgds-run` out unless `RGDS_SHIP_RGDS_RUN=1`. See [Where it stands](#where-it-stands).
+Status 2026-12-02: **`rgds-run` is the runtime.** Every package and image carries it (the build fails without it), the
+launcher starts nothing else, and the switches back to Python (`RGDS_SHIP_RGDS_RUN`, `RGDS_PYTHON_RUNNER`,
+`RGDS_PYTHON_HELPERS`, `RGDS_PYTHON_MEDIA`, `userdata/dev/python-runner`) are gone. The Python runner (`game_menu.py`,
+`port_runner.py`, the run half of `emulators.py`) is not shipped: it lives in `tests/reference/`, where the tests compare
+`rgds-run` with it. `runtime/emulators.py` keeps the launch plans (the same comparison) and the checks other scripts use.
+Lid sleep and wake in a game by hand is still to be confirmed. The rest of this file is the record of the port.
 The plan below is kept as written. Numbers measured on the RG DS
 (RK3568, 4x Cortex-A55 at 1.99 GHz, governor `performance`, Python 3.14.5, read-only squashfs root) running image
 `0.9.2-713b2f466abf-os2aba3fe7`, launcher idle at Home, load about 0.3, with a throwaway data folder in `/tmp` (the
@@ -264,9 +267,8 @@ its Python script's arguments, and anything it does not do yet execs that script
 | 4 | `rgds-run device`, `files`, `microphone` | `info`, `startup-info`, storage, clear-cache, USB, Bluetooth on/off; Files commands and peeks; mic levels/recording | network/update/store/import device actions, archive extract, image peeks |
 | 5 | `rgds-run nearby`, `headphones` | Nearby (wire-compatible with the Python helper), the headphone watcher (`usr/libexec/rgds/headphones` is now a wrapper; the script is `headphones.py`) | — |
 
-The launcher runs `bin/rgds-run` when it is in the release, else Python (`src/launcher/runtime_helper.hpp`,
-`game_launch.hpp`). `RGDS_PYTHON_RUNNER=1` or `userdata/dev/python-runner` sends launches back to Python;
-`RGDS_PYTHON_HELPERS=1` the helpers; `RGDS_PYTHON_MEDIA=1` the media runner.
+The launcher starts games with `bin/rgds-run` (`src/launcher/game_launch.hpp`); a preview on the Mac without one runs
+the helpers' scripts (`runtime_helper.hpp`).
 
 Tests (Mac, each compares Python and C++ on identical fixtures where Python can run there):
 `tests/test_rgds_run_{plan,supervisor,launch,ports,helpers,media,screenshots,nearby}.py`, all passing.
@@ -330,3 +332,15 @@ image built with `RGDS_SHIP_RGDS_RUN=1`, and saying when that flag becomes the d
 - `rgds-run audio sync|set` (runtime/audio.py's CLI) for `usr/libexec/rgds/audio` after a route change and for the
   bridge's fallback volume sync; `rgds-run lid-state` for `usr/libexec/rgds/power`'s lid check. Both scripts and the
   bridge keep Python where a release has no `rgds-run`.
+- 2026-12-03, the last Python the launcher started on a timer or at every boot:
+  - `rgds-run device update-auto` (`helpers_device.hpp`, `update_auto`). The launcher starts this check every 60 s
+    at Home. It gives `OsUpdater.auto`'s early answers itself: switched off, preview, no feed, a game running, an
+    update pending, or checked less than 6 h ago. Before writing anything, it hands the request to
+    `device_services.py` when a check is due, when there is a trial to commit or a trial record, when a record is
+    unreadable, or when the handheld is not on RG DS OS. Python used to import `ota` and `emulators` (~0.5-1 s) only
+    to return.
+  - `rgds-run artwork index` (`helpers_artwork.hpp`) for `scraper.py index`: DS banner icons and titles after boot
+    and library scans, byte for byte as `library.index_banner`. Loose `.nds/.dsi/.srl/.cia` files are indexed here;
+    a `.zip` that needs indexing, and every other scraper command, go to `scraper.py`.
+  - Both compared with Python in `tests/test_rgds_run_helpers.py` (`update_auto`, `artwork`). Not yet measured or run
+    on a handheld.

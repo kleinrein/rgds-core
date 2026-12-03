@@ -496,6 +496,16 @@ class RgdsRunPlanTests(unittest.TestCase):
             "roms/3ds/Mario.3ds", b"\0" * 0x100 + b"NCSD" + b"\0" * 4 + b"\x00\x07\x03\0\0\0\x04\0" + b"\0" * 0xf0
         )
         self.plan(core="rgds-play", rom=rom)
+        # a copy to the card that was cut short: nothing starts (Tanuki3DS would show a game list of its own)
+        whole = rom.read_bytes()[:0x120] + struct.pack("<II", 1, 2) + bytes(0xd8)
+        broken = "damaged or incomplete"
+        for name, content, error in (
+            ("Empty.cci", b"", broken), ("Short.cci", whole + bytes(0x3ff), broken),
+            ("Trimmed.cci", whole + bytes(0x400), "No emulator"), ("Other.3ds", bytes(0x400), broken),
+            ("Short.cxi", bytes(0x100) + b"NCCH" + struct.pack("<I", 2) + bytes(0xf8),
+             broken), ("Home.3dsx", b"3DSX" + bytes(0x40), "No emulator"), ("Home2.3dsx", b"", broken)
+        ):
+            self.plan(core="rgds-play", rom=self.play_rom("roms/3ds/" + name, content), error=error)
         self.fields(f"rgds/userdata/library/{key(rom)}/game.ini", engine_3ds=1)
         self.plan(core="rgds-play", rom=rom, error="no Pocket Native build")
         self.t("roms/3ds/pocket-native/games/0004000000030700/title.so").write_bytes(b"so")

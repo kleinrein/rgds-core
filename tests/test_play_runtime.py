@@ -10,6 +10,8 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "runtime"))
+sys.path.insert(0, str(Path(__file__).resolve().parent / 'reference'))
+import game_runner
 import emulators
 from game_menu import GameMenu
 from library import game_key, read_fields, write_fields
@@ -640,11 +642,11 @@ class PlayRuntimeTests(unittest.TestCase):
 
     def test_a_restart_keeps_other_systems_in_rgds_play(self):
         write_fields(self.data / "preferences.ini", dict(schema=1, core=4))
-        with patch.object(emulators, "_run_once", side_effect=[75, 0]) as launch:
-            self.assertEqual(emulators.run("rgds-play", self.app, self.data, self.gba), 0)
+        with patch.object(game_runner, "_run_once", side_effect=[75, 0]) as launch:
+            self.assertEqual(game_runner.run("rgds-play", self.app, self.data, self.gba), 0)
         self.assertEqual([c.args[0] for c in launch.call_args_list], ["rgds-play", "rgds-play"])
-        with patch.object(emulators, "_run_once", side_effect=[75, 0]) as launch:
-            emulators.run("melonds", self.app, self.data, self.nds)
+        with patch.object(game_runner, "_run_once", side_effect=[75, 0]) as launch:
+            game_runner.run("melonds", self.app, self.data, self.nds)
         self.assertEqual(launch.call_args_list[1].args[0], "rgds-experimental")
 
 

@@ -9,6 +9,8 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'runtime'))
+sys.path.insert(0, str(Path(__file__).resolve().parent / 'reference'))
+import game_runner
 
 import held_game  # noqa: E402
 
@@ -135,7 +137,7 @@ class AttachHeldTests(unittest.TestCase):
         with patch('held_game.process_identity', side_effect=alive), \
              patch('held_game.os.mkfifo', side_effect=PermissionError(1, 'Operation not permitted')), \
              patch('held_game.os.kill', side_effect=kill):
-            process = emulators.attach_held(dict(pid=4242, start='x'), data, Log())
+            process = game_runner.attach_held(dict(pid=4242, start='x'), data, Log())
         self.assertIsNotNone(process)
         self.assertEqual(sent, [signal.SIGCONT, 'unpark'])
         self.assertIsNone(Log.started)

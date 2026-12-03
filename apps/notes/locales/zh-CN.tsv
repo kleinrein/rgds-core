@@ -1,31 +1,16 @@
 # UTF-8 source	translation. One entry per line.
-The last line: R turns to a new page	最后一行：按 R 翻到新的一页
-This page is empty	这一页是空的
-New page	新页面
-Page deleted	已删除页面
-Could not export the page	无法导出此页
-Choose	选择
-Turn page	翻页
-Pages	页面
-New line	换行
-Write here with your finger	用手指在这里书写
-Page {0} of {1}	第 {0} 页，共 {1} 页
-Lined	横线
-Dotted	点阵
-Plain	空白
-Press again to delete	再按一次即可删除
-Delete page	删除此页
-Move earlier	前移
-Move later	后移
-Export PNG	导出 PNG
-Export saves the page as a picture in	导出会把此页存为图片，位置：
-Saved {0} in	已保存 {0}，位置：
-Redo	重做
-Tool	工具
-Two fingers move the page	双指移动页面
-Ink	墨水
-Black	黑色
-Blue	蓝色
-Red	红色
-Green	绿色
-A page could not be read; its file was kept as {0}	有一页无法读取，其文件已保留为 {0}
+Notes	备忘录
+New note	新备忘录
+No notes yet	还没有备忘录
+Tap + or press Y to write one	轻点 + 或按 Y 写一条
+Pinned	已置顶
+Unpinned	已取消置顶
+Pin	置顶
+Unpin	取消置顶
+Checklist	清单
+Note deleted	备忘录已删除
+Edited {0}	编辑于 {0}
+Title	标题
+Scroll	滚动
+A note could not be read; its file was kept as {0}	有一条备忘录无法读取；其文件已保留为 {0}
+Could not delete the note	无法删除备忘录

@@ -792,6 +792,17 @@ private:
         if (!data || !*data) {
             return;
         }
+        // snake.ini was the owner's: another profile starts with its own scores (RGDS_PLAYER_DATA, 2026-12-03).
+        const auto trimmed = [](std::string p) {
+            while (p.size() > 1 && p.back() == '/') {
+                p.pop_back();
+            }
+            return p;
+        };
+        if (const char* player = std::getenv("RGDS_PLAYER_DATA");
+            player && *player && trimmed(player) != trimmed(data)) {
+            return;
+        }
         const auto old = read_ini(std::string(data) + "/snake.ini");
         if (old.empty()) {
             return;

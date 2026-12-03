@@ -1,31 +1,16 @@
 # UTF-8 source	translation. One entry per line.
-The last line: R turns to a new page	Letzte Zeile: R blättert auf eine neue Seite
-This page is empty	Diese Seite ist leer
-New page	Neue Seite
-Page deleted	Seite gelöscht
-Could not export the page	Die Seite konnte nicht exportiert werden
-Choose	Auswählen
-Turn page	Blättern
-Pages	Seiten
-New line	Neue Zeile
-Write here with your finger	Schreib hier mit dem Finger
-Page {0} of {1}	Seite {0} von {1}
-Lined	Liniert
-Dotted	Gepunktet
-Plain	Blanko
-Press again to delete	Zum Löschen erneut drücken
-Delete page	Seite löschen
-Move earlier	Nach vorn
-Move later	Nach hinten
-Export PNG	PNG exportieren
-Export saves the page as a picture in	Der Export speichert die Seite als Bild in
-Saved {0} in	{0} gespeichert in
-Redo	Wiederholen
-Tool	Werkzeug
-Two fingers move the page	Zwei Finger verschieben die Seite
-Ink	Tinte
-Black	Schwarz
-Blue	Blau
-Red	Rot
-Green	Grün
-A page could not be read; its file was kept as {0}	Eine Seite war nicht lesbar; die Datei bleibt als {0} erhalten
+Notes	Notizen
+New note	Neue Notiz
+No notes yet	Noch keine Notizen
+Tap + or press Y to write one	Tippe auf + oder drücke Y, um eine zu schreiben
+Pinned	Angeheftet
+Unpinned	Nicht mehr angeheftet
+Pin	Anheften
+Unpin	Loslösen
+Checklist	Checkliste
+Note deleted	Notiz gelöscht
+Edited {0}	Bearbeitet {0}
+Title	Titel
+Scroll	Blättern
+A note could not be read; its file was kept as {0}	Eine Notiz war nicht lesbar; ihre Datei wurde als {0} behalten
+Could not delete the note	Die Notiz konnte nicht gelöscht werden

@@ -1,9 +1,8 @@
 #pragma once
 // The portmaster engine's launch plans (docs/CPP_RUNTIME_PLAN.md, phase 2): runtime/portmaster.py launch_plan with
 // Folders, ensure and the port environment, runtime/portmaster_compat.py's launch-time parts (current, the armhf
-// layer, gl4es) and runtime/apps.py's launch_plan for apps. Installing PortMaster or its compatibility files stays in
-// Python: a launch that needs either hands the whole launch to runtime/emulators.py (Unsupported) before anything of
-// the port's is written.
+// layer, gl4es) and runtime/apps.py's launch_plan for apps. Installing PortMaster or its compatibility files is network
+// work done by runtime/portmaster.py, as a child.
 // Included from plan_impl.hpp inside namespace rgds::run, after base_environment and the pads.
 
 namespace ports {
@@ -291,6 +290,20 @@ inline std::string manifest_hash(const fs::path& app) {
 inline bool current(const fs::path& app, const fs::path& root) {
     auto record = read_fields(folder(root) / "compat.ini");
     return get(record, "manifest", "\x01") == manifest_hash(app) && is_dir(folder(root) / "bin");
+}
+
+// portmaster.compat: an install or update of the compatibility files (network work, in runtime/portmaster.py). Ports
+// still start when it fails, some of them without what they need.
+inline void install(const fs::path& app, const fs::path& status) {
+    auto env = current_environment();
+    env["RGDS_PORT_STATUS"] = S(status);
+    SpawnOptions options;
+    options.env = &env;
+    try {
+        Child::spawn({"python3", "-B", S(app / "runtime/portmaster.py"), "compat", "--app", S(app)}, options).wait();
+    } catch (const OsError& error) {
+        std::cerr << "PortMaster compat: " << error.what() << std::endl;
+    }
 }
 
 inline const std::string ARMHF_INTERP = "/lib/ld-linux-armhf.so.3";
@@ -839,6 +852,61 @@ inline fs::path data_folder(const fs::path& data, const std::string& id) {
     return data / "apps" / id;
 }
 
+// apps.split_shared_data: once, when app data became each profile's own (2026-12-03). Until then every profile used
+// the owner's apps/<id>, so each profile that exists now gets a copy of what is there (caches left out). Profiles
+// made later start empty: nothing the owner writes from now on reaches them.
+inline void split_shared_data(const fs::path& data) {
+    const auto device = device_root(data);
+    const auto shared = device / "apps";
+    const auto marker = shared / ".per-profile";
+    if (path_exists(marker)) {
+        return;
+    }
+    std::error_code ec;
+    std::vector<fs::path> apps_there, profiles;
+    for (const auto& e : fs::directory_iterator(shared, ec)) {
+        if (e.is_directory(ec) && e.path().filename().string().rfind('.', 0) != 0) {
+            apps_there.push_back(e.path());
+        }
+    }
+    ec.clear();
+    for (const auto& e : fs::directory_iterator(device / "profiles", ec)) {
+        if (e.is_directory(ec) && profile_id(e.path().filename().string())) {
+            profiles.push_back(e.path());
+        }
+    }
+    std::sort(apps_there.begin(), apps_there.end());
+    std::sort(profiles.begin(), profiles.end());
+    for (const auto& profile : profiles) {
+        for (const auto& source : apps_there) {
+            const auto target = profile / "apps" / source.filename();
+            if (path_exists(target)) {
+                continue;
+            }
+            // Copied under a temporary name and renamed: a power cut never leaves half a folder taken for the whole.
+            const auto temp = target.parent_path() / ("." + source.filename().string() + ".copying");
+            fs::remove_all(temp, ec);
+            make_dirs(temp);
+            for (auto it = fs::recursive_directory_iterator(source); it != fs::recursive_directory_iterator(); ++it) {
+                const auto rel = it->path().lexically_relative(source);
+                if (it.depth() == 0 && rel == "cache") {
+                    it.disable_recursion_pending();
+                    continue;
+                }
+                if (it->is_directory()) {
+                    make_dirs(temp / rel);
+                } else if (it->is_regular_file()) {
+                    // exFAT keeps no permissions to copy
+                    fs::copy_file(it->path(), temp / rel, fs::copy_options::overwrite_existing);
+                }
+            }
+            fs::rename(temp, target);
+        }
+    }
+    make_dirs(shared);
+    atomic_write(marker, "Each profile keeps its own app data since this was written.\n");
+}
+
 // apps.launch_plan: an app's program, in the environment docs/APPS.md promises.
 inline Plan launch_plan(const fs::path& app, const fs::path& data, const fs::path& rom, Env env, bool prepare) {
     auto folder = py_parent(rom);
@@ -848,8 +916,10 @@ inline Plan launch_plan(const fs::path& app, const fs::path& data, const fs::pat
         throw LaunchError(problems[0]);
     }
     auto program = *inside(folder, fields["exec"]);
-    auto own = data_folder(data, fields["id"]);
+    const auto player = player_root(data); // ProfileError when the active profile is unclear: nothing starts
+    auto own = data_folder(player, fields["id"]);
     if (prepare) {
+        split_shared_data(data);
         for (auto name : {"", "config", "share", "cache"}) {
             make_dirs(std::string(name).empty() ? own : own / name);
         }
@@ -870,8 +940,10 @@ inline Plan launch_plan(const fs::path& app, const fs::path& data, const fs::pat
     env["SDL_GAMECONTROLLERCONFIG"] = pad();
     env["SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS"] = "1";
     env["PYTHONDONTWRITEBYTECODE"] = "1";
-    // The launcher's userdata, for the app kit to read ui.ini (light or dark, language).
+    // The launcher's userdata (device settings: system.ini, the profiles), and the active profile's folder, whose
+    // preferences.ini holds that player's look and language (the same folder for the owner).
     env["RGDS_DATA"] = S(data);
+    env["RGDS_PLAYER_DATA"] = S(player);
     env["RGDS_SCREENS"] = get(fields, "screens") == "both" && rgds_os() ? "both" : "top";
     if (rgds_os()) {
         // The DRM lease (port_runner.PortMenu.port_leases) is the only display the app's SDL sees.
@@ -939,9 +1011,8 @@ inline Plan launch_plan(const fs::path& app, const fs::path& data, const fs::pat
     std::optional<fs::path> folder;
     bool entry = is_entry(app, rom);
     if (prepare && !entry && py_suffix_lower(rom) == ".sh" && installed(f)) {
-        // portmaster.compat: an install or update of the compatibility files is network work, done in Python.
         if (!compat::current(app, f.root)) {
-            throw Unsupported("PortMaster's compatibility files need installing");
+            compat::install(app, status_path);
         }
         unlink_missing_ok(status_path); // the companion shows the info screen, not a finished step
         folder = port_folder(rom, f);

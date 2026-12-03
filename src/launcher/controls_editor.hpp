@@ -50,7 +50,8 @@ bool App::save_controls_editor() {
         file << "schema=1\npreset=" << edited_controls.preset << "\nshortcut=" << edited_controls.shortcut
              << "\nshortcut_action=" << edited_controls.shortcut_action << '\n';
         for (int which = 0; which < ControlMapping::action_count; which++) {
-            file << ControlMapping::action_keys[which] << '=' << physical_names[edited_controls.action_button(which)] << '\n';
+            file << ControlMapping::action_keys[which] << '=' << physical_names[edited_controls.action_button(which)]
+                 << '\n';
         }
         file << "fast_forward_mode=" << edited_controls.fast_forward_mode << '\n';
         if (controls_per_game) {

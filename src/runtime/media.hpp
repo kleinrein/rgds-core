@@ -470,11 +470,9 @@ inline int main(int argc, char** argv) {
 
 // rgds-run media …: media.py's own arguments; what this does not take runs media.py in this process.
 inline int dispatch(int argc, char** argv) {
-    if (getenv_opt("RGDS_PYTHON_MEDIA").value_or("") != "1") {
-        try {
-            return main(argc, argv);
-        } catch (const Fallback&) {}
-    }
+    try {
+        return main(argc, argv);
+    } catch (const Fallback&) {}
     if (getenv_opt("RGDS_HELPERS_NO_PYTHON").value_or("") == "1") {
         std::cerr << "rgds-run: media would run Python here" << std::endl;
         std::_Exit(99);

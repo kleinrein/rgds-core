@@ -40,10 +40,10 @@ class AllCpusTests(unittest.TestCase):
 
     def test_the_launch_uses_it_around_the_engine_only(self):
         # RG DS Play's pinned main loop keeps its other threads on the session's CPUs; the menu helper starts after.
-        source = (Path(__file__).resolve().parents[1] / "runtime/emulators.py").read_text()
+        source = (Path(__file__).resolve().parents[1] / "tests/reference/game_runner.py").read_text()
         guard = source.index("with all_cpus('RGDS_PLAY_CPU' not in plan['env']):")
         self.assertLess(guard, source.index("child = subprocess.Popen(", guard))
-        self.assertLess(source.index("child = subprocess.Popen(", guard), source.index("menu = GameMenu(child", guard))
+        self.assertLess(source.index("child = subprocess.Popen(", guard), source.index("menu = GameMenu(", guard))
 
 
 class SystemCommandTests(unittest.TestCase):

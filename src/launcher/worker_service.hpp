@@ -130,6 +130,9 @@ void App::start_worker(const std::string& operation, const std::string& payload)
     // rgds-run answers the device operations it has ported and runs device_services.py for the rest
     if (device) {
         args = runtime_helper(o.app.empty() ? fs::current_path() : o.app, "device", "device_services.py");
+    } else if (operation == "index") {
+        // the banner index after boot and library scans: rgds-run's, which hands a .zip to scraper.py
+        args = runtime_helper(o.app.empty() ? fs::current_path() : o.app, "artwork", "scraper.py");
     }
     args.insert(args.end(), {device         ? operation.substr(7)
                              : achievements ? operation.substr(13)

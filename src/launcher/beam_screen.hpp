@@ -111,6 +111,11 @@ bool App::beam_running() {
     return beam.child > 0 || beam.status.alive;
 }
 
+// Asked for and not there yet: the helper is starting, or its radio is (seconds, when Bluetooth was off).
+bool App::beam_starting() {
+    return !beam.pending.empty() || beam.status.starting;
+}
+
 // Starts the helper if it is not running; it leaves by itself once Beam is neither visible nor moving anything.
 void App::beam_start() {
     if (beam.child > 0 && waitpid(beam.child, nullptr, WNOHANG) == 0) {
@@ -200,9 +205,12 @@ void App::beam_command(const std::string& json) {
         return;
     }
     if (beam.pending.empty()) {
-        beam.pending_at = s.GetTicks();
+        beam.pending_at = beam.started_at = s.GetTicks();
+        beam.starts = 1;
     }
-    beam.pending.push_back(json);
+    if (std::find(beam.pending.begin(), beam.pending.end(), json) == beam.pending.end()) {
+        beam.pending.push_back(json);
+    }
     beam_start();
     beam.polled_at = 0;
 }
@@ -217,8 +225,11 @@ void App::beam_visible(bool on) {
         std::ostringstream json;
         json << "{\"cmd\":\"visible\",\"minutes\":10,\"name\":" << std::quoted(name) << "}";
         beam_command(json.str());
-    } else if (beam_running()) {
-        beam_say("{\"cmd\":\"hide\"}");
+    } else {
+        beam.pending.clear(); // a helper still starting that is asked for nothing leaves by itself
+        if (beam_running()) {
+            beam_say("{\"cmd\":\"hide\"}");
+        }
     }
     beam.polled_at = 0;
     dirty = true;
@@ -230,22 +241,41 @@ void App::beam_poll(Uint32 now) {
         beam.pending.erase(beam.pending.begin());
         beam.polled_at = 0;
     }
-    if (!beam.pending.empty() && now - beam.pending_at > 4000) {
-        beam.pending.clear();
-        notify("Beam did not start.", toast::Severity::Error);
+    if (!beam.pending.empty()) {
+        // The helper asked for may have been one on its way out (it takes a moment to put the radio away): once it
+        // has gone a new one takes the commands. Only a helper that will not come up is an error.
+        const bool gone = beam.child <= 0 || waitpid(beam.child, nullptr, WNOHANG) != 0;
+        if (gone) {
+            beam.child = -1;
+        }
+        if (now - beam.pending_at > 25000 || (gone && beam.starts >= 3 && now - beam.started_at > 1000)) {
+            beam.pending.clear();
+            notify("Beam did not start.", toast::Severity::Error);
+        } else if (gone && now - beam.started_at > 500) {
+            beam.started_at = now;
+            beam.starts++;
+            beam_start();
+        }
+        dirty = true;
     }
     const bool open = cc.sheet == cc::Sheet::Beam && cc.shade.visible();
     const bool busy = !beam.status.job.empty();
     const Uint32 every = open || busy ? 120 : 1000;
-    if (!beam_running() && beam.child <= 0 && beam.status.outcome.empty() && !open) {
+    // (the first look is for a helper an earlier menu left running)
+    if (beam.polled_at && !beam_running() && beam.child <= 0 && beam.status.outcome.empty() && !open) {
         return;
     }
-    if (now - beam.polled_at < every) {
+    if (beam.polled_at && now - beam.polled_at < every) {
         return;
     }
-    beam.polled_at = now;
+    beam.polled_at = std::max<Uint32>(1, now);
     const auto before = beam.status;
-    beam.status = beam::parse(fields(o.data / "session/beam.ini"));
+    auto said = fields(o.data / "session/beam.ini");
+    std::error_code ec;
+    if (!fs::exists(beam_run_folder() / "beam.sock", ec)) {
+        said["pid"] = "0"; // the power went while it ran: what it wrote last is not how it is
+    }
+    beam.status = beam::parse(said);
     if (beam.child > 0 && waitpid(beam.child, nullptr, WNOHANG) == beam.child) {
         beam.child = -1;
     }
@@ -322,7 +352,7 @@ void App::beam_poll(Uint32 now) {
         }
     }
     if (before.peers.size() != st.peers.size() || before.job != st.job || before.done != st.done ||
-        before.outcome != st.outcome || before.visible != st.visible) {
+        before.outcome != st.outcome || before.visible != st.visible || before.starting != st.starting) {
         dirty = true;
     }
 }
@@ -346,7 +376,7 @@ std::string App::beam_tile_state() {
         return std::to_string(int(st.fraction() * 100)) + "%";
     }
     if (!st.visible) {
-        return locale.text("Off");
+        return locale.text(beam_starting() ? "Starting…" : "Off");
     }
     if (!st.peers.empty()) {
         return st.peers.size() == 1 ? st.peers[0].name
@@ -356,14 +386,14 @@ std::string App::beam_tile_state() {
 }
 
 bool App::beam_lit() {
-    return beam.status.visible || !beam.status.job.empty();
+    return beam.status.visible || beam_starting() || !beam.status.job.empty();
 }
 
 void App::beam_tile_press() {
     if (cc_wireless_locked()) {
         return notify("Not on this profile");
     }
-    if (!beam.status.job.empty()) {
+    if (!beam.status.job.empty() || beam_starting()) {
         return cc_open_sheet(cc::Sheet::Beam);
     }
     const bool on = !beam.status.visible;
@@ -377,6 +407,11 @@ void App::beam_tile_press() {
 void App::beam_sheet_opened() {
     beam.chosen = beam::View::People;
     beam.view_at = s.GetTicks();
+    if (!beam.status.alive) { // how an earlier one ended is not news: only what happens from here on is
+        const auto old = beam::parse(fields(o.data / "session/beam.ini"));
+        beam.acknowledged = old.outcome + old.result_serial + old.message;
+        beam.status.outcome.clear();
+    }
     if (!cc_wireless_locked() && beam.status.job.empty()) {
         beam_visible(true);
     }
@@ -608,7 +643,7 @@ void App::beam_choose(int row) {
     switch (beam.shown) {
     case beam::View::People:
         if (row == 0) {
-            const bool on = !st.visible;
+            const bool on = !st.visible && !beam_starting();
             beam_visible(on);
             sound_intent(on ? MenuCue::Enable : MenuCue::Disable);
         } else if (row >= 2 && row - 2 < int(st.peers.size())) {
@@ -809,19 +844,7 @@ int App::beam_hit(int x, int y) {
 
 // Beam's symbol: a dot sending two arcs out to the right.
 void App::beam_glyph(SDL_Renderer* r, int cx, int cy, int size, Color ink) {
-    const float k = size / 24.f;
-    fill_round(r, cx - int(8 * k) - int(3 * k), cy - int(3 * k), int(6 * k), int(6 * k), int(3 * k), ink);
-    // Each arc as a run of small round dots, so it stays smooth at the RG DS Plus's scale too.
-    const int dot = std::max(2, int(std::lround(2.6f * k)));
-    for (int arc = 0; arc < 2; arc++) {
-        const float radius = (7 + arc * 6) * k;
-        for (int i = -42; i <= 42; i += 6) {
-            const float a = float(i) * 3.14159f / 180.f;
-            const int x = int(std::lround(cx - 8 * k + std::cos(a) * radius)),
-                      y = int(std::lround(cy + std::sin(a) * radius));
-            fill_round(r, x - dot / 2, y - dot / 2, dot, dot, dot / 2, ink);
-        }
-    }
+    music_glyph(r, MusicGlyph::Beam, cx, cy, size, ink);
 }
 
 // A person's round badge: their DS colour and the first letter of their name.
@@ -902,6 +925,8 @@ void App::beam_draw_sheet(SDL_Renderer* r, SDL_Rect box, bool live) {
             std::string sub;
             if (cc_wireless_locked()) {
                 sub = locale.text("Not on this profile");
+            } else if (!st.visible && beam_starting()) {
+                sub = locale.text("Starting…");
             } else if (!st.visible) {
                 sub = locale.text("Send games and more to an RG DS nearby");
             } else {
@@ -912,7 +937,7 @@ void App::beam_draw_sheet(SDL_Renderer* r, SDL_Rect box, bool live) {
             if (live && cc.keys && cc.sheet_focus == 0) {
                 round_rect(r, sx - 6, box.y + 12, 56, 40, 20, "focus");
             }
-            draw_toggle(r, sx, box.y + 18, "cc-beam", st.visible, !cc_wireless_locked());
+            draw_toggle(r, sx, box.y + 18, "cc-beam", st.visible || beam_starting(), !cc_wireless_locked());
         } else {
             // Back, who to, and Send.
             const bool focus_back = live && cc.keys && cc.sheet_focus == 0;
@@ -971,7 +996,7 @@ void App::beam_draw_sheet(SDL_Renderer* r, SDL_Rect box, bool live) {
             const int colour = preferences.accent >= 0 && preferences.accent < 16 ? preferences.accent : 11;
             const Color mine = rgds::ds_colours[size_t(colour)].rgb;
             int radius = 26;
-            if (st.visible && animate) {
+            if ((st.visible || beam_starting()) && animate) {
                 for (int ring = 0; ring < 3; ring++) {
                     const double t = std::fmod(now / 2800.0 + ring / 3.0, 1.0);
                     const double spread = 1 - std::pow(1 - t, 2.4); // quick out, slow to settle
@@ -992,9 +1017,9 @@ void App::beam_draw_sheet(SDL_Renderer* r, SDL_Rect box, bool live) {
             }
             beam_avatar(r, cx, cy, radius, st.me.empty() ? ds_owner_name() : st.me, colour, false);
             const std::string lead = cc_wireless_locked() ? locale.text("Not on this profile")
-                                     : !st.visible        ? locale.text("Beam is off")
+                                     : !st.visible        ? locale.text(beam_starting() ? "Starting…" : "Beam is off")
                                                           : locale.text("Looking for handhelds nearby…");
-            const std::string hint = cc_wireless_locked() ? ""
+            const std::string hint = cc_wireless_locked() || (!st.visible && beam_starting()) ? ""
                                      : !st.visible
                                          ? locale.text("Turn it on to send and receive games. No Wi-Fi network needed.")
                                          : locale.text("Ask your friend to open Beam in their Control Center.");
@@ -1014,6 +1039,7 @@ void App::beam_draw_sheet(SDL_Renderer* r, SDL_Rect box, bool live) {
             raw_label(r, none, box.x + box.w / 2 - std::min(box.w - 80, label_width(none, 18, false)) / 2,
                       box.y + beam_head + 70 - lift, 18, "muted", box.w - 80);
         }
+        const int rows_w = box.w - (count * beam_row > box.h - beam_head - 8 ? 34 : 0); // short of the scrollbar
         for (int i = 0; i < count; i++) {
             const int ry0 = box.y + beam_head + 4 + i * beam_row - cc.sheet_scroll + lift;
             if (ry0 + beam_row < rows_clip.y || ry0 > rows_clip.y + rows_clip.h) {
@@ -1036,25 +1062,25 @@ void App::beam_draw_sheet(SDL_Renderer* r, SDL_Rect box, bool live) {
                 }
                 const int dx = int(std::lround(slide * 26));
                 if (focus || down) {
-                    round_rect(r, box.x + 10, ry0, box.w - 20, beam_row - 6, control_radius, focus ? "focus" : "slot");
+                    round_rect(r, box.x + 10, ry0, rows_w - 20, beam_row - 6, control_radius, focus ? "focus" : "slot");
                 }
                 const int badge = int(std::lround(18 * pop));
                 if (badge >= 3) {
                     beam_avatar(r, box.x + 38, cy, badge, peer.name, peer.colour, peer.plus && pop > .9);
                 }
                 raw_label(r, peer.name, box.x + 66 + dx, centred_label_y(peer.name, 18, cy - 9), 18,
-                          peer.busy ? "muted" : "ink", box.w - 66 - 140);
+                          peer.busy ? "muted" : "ink", rows_w - 66 - 140);
                 const std::string model = peer.plus ? "RG DS Plus" : "RG DS";
                 const std::string where = peer.busy   ? locale.text("Busy")
                                           : peer.near ? locale.text("Right here")
                                                       : locale.text("Nearby");
                 raw_label(r, model + " · " + where, box.x + 66 + dx, centred_label_y(model, 13, cy + 11), 13, "muted",
-                          box.w - 66 - 140);
+                          rows_w - 66 - 140);
                 if (!peer.busy) {
                     const std::string go = locale.text("Send");
                     const int gw = label_width(go, 15, false);
-                    raw_label(r, go, box.x + box.w - 48 - gw + dx, centred_label_y(go, 15, cy), 15, "accent", gw + 4);
-                    cc_symbol(r, SettingsIcon::Chevron, box.x + box.w - 32 + dx, cy, 14, accent);
+                    raw_label(r, go, box.x + rows_w - 48 - gw + dx, centred_label_y(go, 15, cy), 15, "accent", gw + 4);
+                    cc_symbol(r, SettingsIcon::Chevron, box.x + rows_w - 32 + dx, cy, 14, accent);
                 }
             } else {
                 // A row to pick: a tick, the thing's picture or symbol, its name (and who made it), its size.
@@ -1113,12 +1139,9 @@ void App::beam_draw_sheet(SDL_Renderer* r, SDL_Rect box, bool live) {
             }
         }
         // The launcher's own scrollbar (as Settings and every list have it), when the rows do not fit.
-        const int view = box.h - beam_head - 8, total = count * beam_row;
-        if (total > view) {
-            const int height = box.h - beam_head - 14, thumb = std::max(40, height * view / total);
-            draw_scrollbar(r, box.x + box.w - 40, box.y + beam_head + 4, height, thumb,
-                           (height - thumb) * cc.sheet_scroll / std::max(1, total - view),
-                           cc.touch == cc::Ui::Touch::Scroll, false, 30);
+        if (const auto bar = cc.sheet == cc::Sheet::Beam ? cc_rail() : ScrollRail{}; bar.shown()) {
+            draw_scrollbar(r, box.x + box.w - 40, box.y + beam_head + 4, bar.height, bar.thumb,
+                           bar.offset(cc.sheet_scroll), cc.touch == cc::Ui::Touch::Rail, false, 30);
         }
         s.RenderSetClipRect(r, &box);
         if (games && (beam.menu || (animate && int32_t(now - beam.menu_at) < 180))) {

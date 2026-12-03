@@ -82,6 +82,16 @@ class GameInfoUiTests(LauncherFixture):
         write_fields(self.data / 'ui.ini', dict(schema=1, game_info=0, extra_pictures=3))
         self.assertEqual(self.run_ui(OPEN_INFO)['page'], GAME_INFO)
 
+    def test_the_scrollbar_of_a_long_text_follows_a_finger(self):
+        write_fields(self.item / 'info.ini', dict(info_version=1, info_title='Puzzle Quest', synopsis_languages='EN'))
+        (self.item / 'synopsis.EN.txt').write_text('Match gems. Win the day. ' * 80)
+        bar = ['tap 596 130', 'drag 596 250', 'drag 596 460']
+        down = self.run_ui(OPEN_INFO, touches=bar + ['release'])
+        self.assertEqual(down['page'], GAME_INFO)
+        self.assertGreater(down['info_scroll'], 300)
+        up = self.run_ui(OPEN_INFO, touches=bar + ['drag 596 60', 'release'])
+        self.assertEqual(up['info_scroll'], 0)
+
     def test_artwork_sources_can_switch_game_info_off_and_it_is_remembered(self):
         keys = [
             'Down', 'Down', 'Down', 'A', 'Down', 'Down', 'Down', 'A'
