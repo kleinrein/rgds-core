@@ -194,7 +194,7 @@ class EmulatorSettingsUiTests(unittest.TestCase):
         self.assertNotIn('integer_scale', read_fields(self.game))
 
     def test_unsupported_controls_do_not_open_pickers_or_write_preferences(self):
-        # DSCore threads its 3D itself; RG DS Play has no 3D resolution or frameskip.
+        # DSCore threads its 3D itself; RG DS Play has no 3D resolution, and frameskip only for PSP games.
         for core, row in [('rgds-experimental', 3), ('rgds-play', 3), ('rgds-play', 4), ('rgds-play', 5)]:
             with self.subTest(core=core, row=row):
                 report = self.run_ui(self.row(row, 'A', 'Right', 'Left'), core)

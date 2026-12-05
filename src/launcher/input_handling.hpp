@@ -354,7 +354,7 @@ void App::action(int code) {
             } else if (code == 11) {
                 open_emulator_options();
             } else if (code == 12) {
-                return_without_saving();
+                return_home_key();
             } else if (code == 8 || code == 9) {
                 // The top row: Resume, Rewind (13), Screenshot (12) over the grid's columns.
                 std::array<int, 15> up = {0, 0, 13, 12, 1, 2, 3, 4, 5, 6, 7, 9, 12, 13, 9},

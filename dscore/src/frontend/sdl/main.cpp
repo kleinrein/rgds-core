@@ -798,6 +798,42 @@ void Session::open(NDS& nds, const ds::sdl::Config& cfg, const std::string& rom,
       std::fprintf(stderr, "cheats: %s\n", err.c_str());
     }
   }
+  // Analog controls (CPAD) patches: paths.analog_cheats, else usrcheat-analog.dat beside the ROM or in the config
+  // dir, else the built-in database; "none" (or pad.analog = off) leaves them out. They join the list above, so the
+  // Cheats menu turns them on like any code (refresh_analog then hands the sticks to the patch).
+  std::string analog_db = cfg.str("paths.analog_cheats");
+  if (analog_db.empty()) {
+    for (const std::string& candidate :
+         {rom_dir + "/usrcheat-analog.dat", ds::sdl::Config::dir() + "/usrcheat-analog.dat"}) {
+      if (FILE* f = std::fopen(candidate.c_str(), "rb")) {
+        std::fclose(f);
+        analog_db = candidate;
+        break;
+      }
+    }
+  }
+  if (nds.cart && analog_db != "none" && ds::sdl::Input::analog_wanted(cfg)) {
+    u8 header[512] = {};
+    nds.cart->rom_read(0, header, sizeof header);
+    const u32 checksum = ds::cheat::header_checksum(header);
+    ds::cheat::GameCheats analog;
+    std::string err;
+    if (ds::cheat::load_analog_for_header(analog_db, header, analog, err) && analog.checksum == checksum) {
+      if (cheats.codes.empty()) {
+        cheats = std::move(analog); // no usrcheat.dat entry: the analog codes are the game's whole list
+      } else {
+        ds::cheat::merge_analog(cheats, std::move(analog), checksum);
+      }
+      size_t found = 0;
+      for (const ds::cheat::Code& c : cheats.codes) {
+        found += c.analog ? 1 : 0;
+      }
+      VLOG("cheats: analog controls -- %zu codes\n", found);
+      nds.cheats.codes = cheats.codes;
+    } else if (!err.empty()) {
+      std::fprintf(stderr, "cheats: analog: %s\n", err.c_str());
+    }
+  }
   // Names, not indices: a database update renumbers; a stale name is dropped.
   if (!cheats.codes.empty()) {
     cheats_on_path = states_dir + "/" + std::string(nds.cart ? nds.cart->header().game_code : "NONE", 4) + ".cheats";
@@ -810,6 +846,19 @@ void Session::load_enabled(NDS& nds) const {
   }
   FILE* f = std::fopen(cheats_on_path.c_str(), "rb");
   if (!f) {
+    // Never chosen for this game: Metroid Prime Hunters starts with its twin-stick scheme on (left stick walks,
+    // right stick aims, ZR the visor), since aiming by touch alone is impractical on a handheld. The touch screen
+    // still works for the visors and Morph Ball, and turning the code off in Cheats writes the file, so the
+    // owner's choice sticks.
+    if (nds.cart && std::string(nds.cart->header().game_code, 3) == "AMH") {
+      for (ds::cheat::Code& c : nds.cheats.codes) {
+        if (c.analog && c.analog_nub() && c.name.find("(upstream)") != std::string::npos) {
+          c.enabled = true;
+          VLOG("cheats: %s on by default\n", c.name.c_str());
+          break;
+        }
+      }
+    }
     return;
   }
   char line[512];
@@ -830,6 +879,8 @@ void Session::load_enabled(NDS& nds) const {
     }
   }
   std::fclose(f);
+  // Two schemes of one exclusive group (Metroid's) install over the same addresses: the first stays on.
+  ds::cheat::enforce_exclusive(nds.cheats.codes, cheats.groups);
   if (on) {
     VLOG("cheats: %zu enabled from %s\n", on, cheats_on_path.c_str());
   }
@@ -2868,6 +2919,37 @@ sdl_ready:
   constexpr int PIP_FADE_STEP = 24; // ~10 frames rest to opaque
   int pip_alpha = static_cast<int>(layout.pip_alpha * 255.0 + 0.5), pip_hold = 0;
   session.load_enabled(nds);
+#if DSPERATE_NET
+  if (twin) { // both handhelds run one console: no cheats, not even a default control scheme, or they drift apart
+    for (ds::cheat::Code& c : nds.cheats.codes) {
+      c.enabled = false;
+    }
+  }
+#endif
+  // The enabled codes decide the analog channel: while a CPAD patch is on, input::apply writes the sticks to the
+  // patch's mailbox every frame, and the sticks pad.analog feeds are the patch's (the pen lets go of the right one
+  // unless pad.stylus_hold is held; the touch screen itself is untouched). Run at start and on every cheat change.
+  auto refresh_analog = [&] {
+    const ds::cheat::AnalogRequest want = ds::cheat::analog_request(nds.cheats.codes);
+    const bool on = want.schemes > 0 && ds::sdl::Input::analog_wanted(cfg);
+    if (want.schemes > 1) {
+      std::fprintf(stderr, "analog: %d control schemes are on; they will fight\n", want.schemes);
+    }
+    const std::string layout = cfg.str("pad.analog_layout", "auto");
+    nds.analog_layout = layout == "extended" || (layout != "packed" && want.extended) ? NDS::AnalogLayout::Extended
+                                                                                       : NDS::AnalogLayout::Packed;
+    nds.analog_full = on && want.nub;
+    if (nds.analog_patch && !on) {
+      ds::input::clear_analog(nds); // the hook is being undone: leave no stick data behind
+    }
+    if (on != nds.analog_patch || on) {
+      std::fprintf(stderr, "analog: %s%s%s\n", on ? "on, " : "off", on ? want.name : "",
+                   on ? (nds.analog_full ? " (two sticks)" : " (one stick)") : "");
+    }
+    nds.analog_patch = on;
+    input.set_analog_patch(on);
+  };
+  refresh_analog();
   // DSI NAND LINKS: a .dspr.nds shortcut file per DSiWare title on
   // paths.dsi_nand while on, none while off. Refreshed at every start and
   // when the row is toggled. Reads its own NAND copy; session's untouched.
@@ -3292,6 +3374,9 @@ sdl_ready:
     code.enabled = on;
     session.save_enabled(nds);
     std::fprintf(stderr, "RG DS cheat %s: %s\n", on ? "on" : "off", code.name.c_str());
+    if (code.analog) {
+      refresh_analog(); // a control scheme: the sticks go to it, or come back
+    }
     return true;
   };
   // RG DS live menu (rgds::menu_hold): no frames run while it is up, and the

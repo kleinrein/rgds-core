@@ -3,7 +3,7 @@
 //
 //   rgds-play --rom GAME --data DIR [--profiles DIR]... [--fonts DIR]
 //             [--save-source DIR]... [--fit sharp|integer|smooth] [--second companion|off|swap|info|keyboard]
-//             [--frame NAME] [--frames DIR] [--palette NAME] [--colour NAME] [--art DIR]
+//             [--frame NAME] [--frames DIR] [--palette NAME] [--colour NAME] [--art DIR] [--frameskip N]
 //
 // --fit sharp (the default) fills the panel's width: the game is scaled up by
 // a whole number on the GPU without smoothing, then down to the panel with
@@ -24,6 +24,10 @@
 // --palette: the handheld an original Game Boy game is shown on (dmg, pocket,
 // light, color, greys); --colour: how a Game Boy Color game's screen shows its
 // colours (gbc, gbc-dim, vivid). See ui/colour.hpp.
+// --frameskip: the game menu's Frameskip (Emulator) for a PSP game: 0 draws every frame, 1-3 may leave up to that
+// many undrawn when the game falls behind. Left out, PPSSPP keeps the player's own choice (1, automatic).
+// A self-paced core (the PSP) is held to the game's own frame rate by the clock as well as by the panel's refresh;
+// RGDS_PLAY_FRAME_LIMIT=0 lets it run unlimited, as before.
 //
 // Under RG DS Core (RGDS_CORE set, the bridge preloaded) the shared in-game
 // menu owns Home and the pad stays shared: F5 saves the machine to
@@ -63,6 +67,7 @@
 #include <SDL2/SDL_syswm.h>
 #include <dlfcn.h>
 #include <fcntl.h>
+#include <time.h>
 #include <unistd.h>
 #ifdef __linux__
 #include <sched.h>
@@ -887,6 +892,7 @@ int main(int argc, char** argv) {
     }
     int fit = FitSharp, second = SecondCompanion;
     std::string frame_choice = "off", frames_folder, palette_choice = "default", colour_choice = "off";
+    int frameskip = -1; // -1: the core's own default
     std::string achievements_account, achievements_helper, achievements_badges, achievements_list;
     for (int i = 1; i < argc; ++i) {
         std::string a = argv[i];
@@ -929,6 +935,8 @@ int main(int argc, char** argv) {
             palette_choice = next();
         } else if (a == "--colour") {
             colour_choice = next();
+        } else if (a == "--frameskip") {
+            frameskip = std::clamp(std::atoi(next().c_str()), -1, 3);
         } else if (a == "--swap") {
             second = SecondSwap;
         } else if (a == "--no-companion") {
@@ -949,6 +957,15 @@ int main(int argc, char** argv) {
     if (o.rom.empty() || o.data_root.empty()) {
         std::fprintf(stderr, "usage: rgds-play --rom GAME --data DIR [--profiles DIR] [--fonts DIR]\n");
         return 2;
+    }
+    // The game menu's Frameskip, for PPSSPP: put before any options the environment gives, so those still win.
+    if (o.system == "psp" && frameskip >= 0) {
+        std::string options = "ppsspp_frameskip=" + std::to_string(frameskip) +
+                              ";ppsspp_auto_frameskip=" + (frameskip > 0 ? "enabled" : "disabled");
+        if (const char* extra = std::getenv("RGDS_PLAY_CORE_OPTIONS"); extra && *extra) {
+            options += std::string(";") + extra;
+        }
+        setenv("RGDS_PLAY_CORE_OPTIONS", options.c_str(), 1);
     }
     const char* core_env = std::getenv("RGDS_CORE");
     const bool bridged = core_env && *core_env; // RG DS Core runs us, with its shared menu
@@ -1187,6 +1204,9 @@ int main(int argc, char** argv) {
     const char* paced_env = std::getenv("RGDS_PLAY_PACED");
     const int pacing = paced_env ? std::atoi(paced_env) : self_paced ? 1 : o.system == "dc" ? 2 : 0;
     const bool core_paced = pacing == 1;
+    const char* limit_env = std::getenv("RGDS_PLAY_FRAME_LIMIT");
+    const bool frame_limit = !limit_env || std::atoi(limit_env) != 0;
+    double limit_at = 0; // when the next self-paced frame may start, in seconds of the performance counter
 
     // On its own on the RG DS the pad is read and grabbed directly. Under RG
     // DS Core it stays shared: the runtime watches it for Home.
@@ -1729,7 +1749,26 @@ int main(int argc, char** argv) {
         // PPSSPP keeps the game's time itself and a frame from it waits until the next is ready: holding it back here to
         // steer the sound queue only repeats a picture, one frame in twenty in OutRun 2006's 60 fps menus.
         if (core_paced && !held && !fast) {
+            // The frame limit: one frame a pass relies on the present waiting for the panel's refresh, and when it
+            // does not (the bridge's own present, a skipped picture that is never presented) PPSSPP ran as fast as
+            // the handheld could. So a frame never starts before the game's own clock says it may: the refresh still
+            // paces it when the present waits (a pass is then a whole frame), and the clock does when it does not.
+            if (frame_limit) {
+                const double frequency = double(SDL_GetPerformanceFrequency());
+                const double clock = double(SDL_GetPerformanceCounter()) / frequency;
+                if (limit_at <= 0 || clock - limit_at > frame_seconds * 2) {
+                    limit_at = clock; // the first frame, or the game fell behind: carry on from now, never race
+                }
+                // up to 2 ms early, so a pass the refresh already timed never sleeps past the next refresh
+                if (const double wait = limit_at - clock - 0.002; wait > 0) {
+                    timespec pause{0, long(std::min(wait, 0.25) * 1e9)};
+                    nanosleep(&pause, nullptr);
+                }
+                limit_at += frame_seconds;
+            }
             owed = frame_seconds;
+        } else if (core_paced) {
+            limit_at = 0; // held or fast-forward: start again from the clock afterwards
         }
         while (owed >= frame_seconds) {
             uint32_t pressed = buttons;
