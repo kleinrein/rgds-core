@@ -2032,15 +2032,27 @@ class App {
     // The top screen while typing a cheat search: the live match count and the first names.
     void cheat_search_top(SDL_Renderer* r, int y);
 
-    // Return home normally takes a checkpoint first; Y on that tile leaves without one, and the last auto-save stays.
+    // Return home normally takes a checkpoint first; with auto-save on, Y also offers to leave without one (the last
+    // auto-save stays).
     bool can_return_without_saving() const { return preferences.auto_save && !port_game(); }
 
-    void return_without_saving() {
-        if (settings.focus != 8 || menu_status["state"] == "busy" || !can_return_without_saving()) {
+    // Y is Return home's own button, like B for Resume and X for Emulator: it works from any tile, not only once
+    // Return home is focused (the tile wears the Y badge). A picker confirms, so a stray press never ends the game.
+    void return_home_key() {
+        if (menu_status["state"] == "busy") {
             return;
         }
-        show_picker("Return home", {"Cancel", "Return without saving"}, 0, [this](int yes) {
-            if (yes) {
+        settings.focus = 8;
+        dirty = true;
+        std::vector<std::string> options{"Cancel", "Return home"};
+        if (can_return_without_saving()) {
+            options.push_back("Return without saving");
+        }
+        show_picker("Return home", options, 1, [this](int choice) {
+            if (choice == 1) {
+                settings.focus = 8;
+                quick_action(); // as the tile itself: a checkpoint first, or the Leave game page after an error
+            } else if (choice == 2) {
                 menu_request("quit-discard");
             }
         });
