@@ -2278,6 +2278,9 @@ class App {
         if (row == 3) {
             return false; // DSCore threads its 3D itself
         }
+        if (row == 5 && active_engine() == play_core) {
+            return play_system() == "psp"; // PPSSPP's frameskip, passed by the runtime as --frameskip
+        }
         if (row == 4 || row == 5) {
             return active_engine() == dscore_core;
         }

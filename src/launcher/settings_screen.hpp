@@ -1340,7 +1340,8 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
                     engine == dscore_core ? "Automatic" : "Engine managed",
                     experimental_game() ? experimental_resolution_name() : "Native",
                     game_preferences.frameskip > 0 ? std::to_string(game_preferences.frameskip) + " frames"
-                                                   : "Off (smooth)",
+                    : game_preferences.frameskip < 0 && engine == play_core ? "Automatic" // PPSSPP's own default
+                                                                             : "Off (smooth)",
                     ""};
                 list_row(r, y, i, names[i], enabled || i == 3 ? values[i] : "Unavailable", enabled);
             }
