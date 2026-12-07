@@ -32,6 +32,17 @@ as settings):
 - the sound device opened at the mixer's 48 kHz, and a soft limiter instead of a hard clamp;
 - a clean exit that skips teardown after flushing stdio (the teardown crashed under the renderer thread);
 - each 3DS screen on its own panel, the RG DS's buttons and touchscreen read from evdev;
+- the Circle Pad Pro and the New 3DS C-stick (2026-12-07, fork `src/services/ir.c`; built in the VM as
+  `tanuki-cpp-1207/build/ctremu`, md5 02ccc6ce, not installed, not run with a game yet): the right stick is the second
+  stick and L2/R2 are ZL/ZR. `ir:USER` answers RequireConnection for the Circle Pad Pro (device 1) as connected,
+  replies to its calibration read and sends its poll packets into the game's receive buffer (Resident Evil
+  Revelations, Metal Gear Solid 3D, Monster Hunter 3 Ultimate); `ir:rst` is new and fills the C-stick/ZL/ZR ring for
+  games built with a later SDK. The protocol follows Citra/Azahar (`ir_user.cpp`, `extra_hid.cpp`, `ir_rst.cpp`); unlike
+  them the pad's R also goes into the Circle Pad Pro's R bit. Games that use neither see nothing new; with SDL's own
+  gamepad (not on the handheld) the right stick stays the D-pad and the triggers L/R until a game takes them.
+  Packets go once a frame (one per poll interval when that is longer). `SPIKE_NOCPP=1` leaves the Circle Pad Pro
+  unplugged; a `SPIKE_INPUT` script takes `ZL`, `ZR`, `CUP`/`CDOWN`/`CLEFT`/`CRIGHT`. Save states: the new objects and fields
+  are appended (an older state gets ir:rst's page allocated again on load); not state-checked on the handheld;
 - a steady 60 Hz clock, with the sound queue held by a small resampling ratio;
 - shader programs built on a helper thread in a shared context; a draw that needs an unbuilt one waits for it, because skipping such draws made backgrounds disappear;
 - all JIT blocks side by side in one mapping, instead of a 16 KB mapping per block;
