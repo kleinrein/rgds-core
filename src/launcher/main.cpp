@@ -2033,15 +2033,30 @@ class App {
     // The top screen while typing a cheat search: the live match count and the first names.
     void cheat_search_top(SDL_Renderer* r, int y);
 
-    // Return home normally takes a checkpoint first; Y on that tile leaves without one, and the last auto-save stays.
+    // Return home normally takes a checkpoint first; with auto-save on, Y also offers to leave without one (the last
+    // auto-save stays).
     bool can_return_without_saving() const { return preferences.auto_save && !port_game(); }
 
-    void return_without_saving() {
-        if (settings.focus != 8 || menu_status["state"] == "busy" || !can_return_without_saving()) {
+    // Y is Return home's own button, like B for Resume and X for Emulator: it works from any tile, not only once
+    // Return home is focused (the tile wears the Y badge). A picker confirms, so a stray press never ends the game.
+    void return_home_key() {
+        if (menu_status["state"] == "busy") {
             return;
         }
-        show_picker("Return home", {"Cancel", "Return without saving"}, 0, [this](int yes) {
-            if (yes) {
+        settings.focus = 8;
+        dirty = true;
+        std::vector<std::string> options{"Cancel", "Return home"};
+        if (can_return_without_saving()) {
+            options.push_back("Return without saving");
+        }
+        show_picker("Return home", options, 1, [this](int choice) {
+            if (menu_status["state"] == "busy") {
+                return; // a save or state action started while the picker was up
+            }
+            if (choice == 1) {
+                settings.focus = 8;
+                quick_action(); // as the tile itself: a checkpoint first, or the Leave game page after an error
+            } else if (choice == 2) {
                 menu_request("quit-discard");
             }
         });
@@ -2251,6 +2266,9 @@ class App {
         dirty = true;
     }
 
+    // RG DS Play's Frameskip for a PSP game: -1 (Automatic) keeps PPSSPP's own default.
+    bool psp_frameskip() const { return active_engine() == play_core && play_system() == "psp"; }
+
     // Game FPS, Fast-forward, Power profile, Threaded 3D, 3D resolution, Frameskip, Save & restart,
     // DS controls, Reset state.
     bool emulator_option_enabled(int row) {
@@ -2266,6 +2284,9 @@ class App {
         }
         if (row == 3) {
             return false; // DSCore threads its 3D itself
+        }
+        if (row == 5 && active_engine() == play_core) {
+            return psp_frameskip(); // PPSSPP's frameskip, passed by the runtime as --frameskip
         }
         if (row == 4 || row == 5) {
             return active_engine() == dscore_core;
@@ -2308,7 +2329,9 @@ class App {
             if (!direction) {
                 return;
             }
-            next.frameskip = std::clamp((next.frameskip < 0 ? 0 : next.frameskip) + direction, 0, 3);
+            // a PSP game also has -1, Automatic (PPSSPP's own default); DSCore starts from Off
+            const int lowest = psp_frameskip() ? -1 : 0;
+            next.frameskip = std::clamp(std::max(lowest, next.frameskip) + direction, lowest, 3);
         } else if (row == 5) {
             menu_request("restart");
             return;

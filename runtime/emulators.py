@@ -965,6 +965,13 @@ def launch_plan(core, app, data, rom, prepare=True, identity=None, fresh_start=F
             command += ["--profiles", str(binary.parent / "profiles" / system)]
         command += ["--fit", shown["fit"], "--second", shown["second"], "--frame", shown["frame"]]
         command += ["--palette", shown["palette"], "--colour", shown["colour"]]
+        # The game menu's Frameskip (Emulator) for a PSP game; -1 (never chosen) keeps the player's own default.
+        # (system_of again: the profiles loop above reuses the name.)
+        if system_of(identity or rom) == "psp":
+            game_ini = player / 'library' / game_key(identity or rom) / 'game.ini'
+            skip = read_fields(game_ini).get('frameskip', '-1').strip()
+            if skip in ("0", "1", "2", "3"):
+                command += ["--frameskip", skip]
         command += ["--frames", str(frames_folder(data, rom))]
         # The game's box art from the library, for the second screen's info controls.
         command += ["--art", str(data / "library" / game_key(identity or rom))]

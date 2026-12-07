@@ -20,6 +20,22 @@ A game is matched by its game code and header checksum. When the database has
 no entry for it, or the game runs with another engine, the Cheats bar stays
 muted and says why.
 
+## Analog controls (twin-stick DS games)
+
+DSCore carries shocoman's analog controls patches (codes named `CPAD …`, see
+[the technique notes](../dscore/docs/techniques/07-3ds-circle-pad-cheats.md)) for about 200 DS games. They join
+the game's list on the Cheats page, even when no `usrcheat.dat` has the game. While one is on, the left stick
+moves and, in the `[with Nub stick, ZL and ZR]` versions, the right stick turns the camera or aims and L2 / R2 act
+as ZL / ZR. The right stick then stops moving the pen; the touch screen works as always.
+
+- **Metroid Prime Hunters** starts with `CPAD [with Nub stick, ZL and ZR] (upstream)` on: left stick to walk,
+  right stick to look and aim, R2 to change visor, and the touch screen still picks visors, weapons and the Morph
+  Ball. The other scheme in the same group (without "(upstream)") also frees the D-pad for weapons (up Beam, down
+  Missile, left and right the special weapons) and puts the Scan Visor on Select and Morph Ball on X. Only one can
+  be on; turn it off in Cheats and the game is back to touch aiming, and that choice is kept.
+- A patch is matched to the exact ROM revision; a game the database does not list has none.
+- A two-handheld (twin) session starts with every cheat off, control schemes included.
+
 ## Other systems (RG DS Play)
 
 GBA, Game Boy, Game Boy Color, NES, SNES, Mega Drive, N64 and the other systems RG DS Play runs have the same
