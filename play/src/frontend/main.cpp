@@ -1207,6 +1207,7 @@ int main(int argc, char** argv) {
     const char* limit_env = std::getenv("RGDS_PLAY_FRAME_LIMIT");
     const bool frame_limit = !limit_env || std::atoi(limit_env) != 0;
     double limit_at = 0; // when the next self-paced frame may start, in seconds of the performance counter
+    double pass_at = 0;  // when the last self-paced frame started, same clock
 
     // On its own on the RG DS the pad is read and grabbed directly. Under RG
     // DS Core it stays shared: the runtime watches it for Home.
@@ -1756,19 +1757,23 @@ int main(int argc, char** argv) {
             if (frame_limit) {
                 const double frequency = double(SDL_GetPerformanceFrequency());
                 const double clock = double(SDL_GetPerformanceCounter()) / frequency;
-                if (limit_at <= 0 || clock - limit_at > frame_seconds * 2) {
-                    limit_at = clock; // the first frame, or the game fell behind: carry on from now, never race
+                // A pass that already took about a whole frame was timed by the refresh: follow the panel, not the
+                // clock, or a panel a little faster than the game drifts ahead until a sleep misses a refresh.
+                const bool refresh_paced = pass_at > 0 && clock - pass_at >= frame_seconds - 0.002;
+                if (limit_at <= 0 || refresh_paced || clock - limit_at > frame_seconds * 2) {
+                    limit_at = clock; // the first frame, the refresh's pace, or the game fell behind: from now
                 }
                 // up to 2 ms early, so a pass the refresh already timed never sleeps past the next refresh
                 if (const double wait = limit_at - clock - 0.002; wait > 0) {
                     timespec pause{0, long(std::min(wait, 0.25) * 1e9)};
                     nanosleep(&pause, nullptr);
                 }
+                pass_at = double(SDL_GetPerformanceCounter()) / frequency;
                 limit_at += frame_seconds;
             }
             owed = frame_seconds;
         } else if (core_paced) {
-            limit_at = 0; // held or fast-forward: start again from the clock afterwards
+            limit_at = pass_at = 0; // held or fast-forward: start again from the clock afterwards
         }
         while (owed >= frame_seconds) {
             uint32_t pressed = buttons;

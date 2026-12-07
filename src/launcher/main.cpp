@@ -2049,6 +2049,9 @@ class App {
             options.push_back("Return without saving");
         }
         show_picker("Return home", options, 1, [this](int choice) {
+            if (menu_status["state"] == "busy") {
+                return; // a save or state action started while the picker was up
+            }
             if (choice == 1) {
                 settings.focus = 8;
                 quick_action(); // as the tile itself: a checkpoint first, or the Leave game page after an error
@@ -2262,6 +2265,9 @@ class App {
         dirty = true;
     }
 
+    // RG DS Play's Frameskip for a PSP game: -1 (Automatic) keeps PPSSPP's own default.
+    bool psp_frameskip() const { return active_engine() == play_core && play_system() == "psp"; }
+
     // Game FPS, Fast-forward, Power profile, Threaded 3D, 3D resolution, Frameskip, Save & restart,
     // DS controls, Reset state.
     bool emulator_option_enabled(int row) {
@@ -2279,7 +2285,7 @@ class App {
             return false; // DSCore threads its 3D itself
         }
         if (row == 5 && active_engine() == play_core) {
-            return play_system() == "psp"; // PPSSPP's frameskip, passed by the runtime as --frameskip
+            return psp_frameskip(); // PPSSPP's frameskip, passed by the runtime as --frameskip
         }
         if (row == 4 || row == 5) {
             return active_engine() == dscore_core;
@@ -2322,7 +2328,9 @@ class App {
             if (!direction) {
                 return;
             }
-            next.frameskip = std::clamp((next.frameskip < 0 ? 0 : next.frameskip) + direction, 0, 3);
+            // a PSP game also has -1, Automatic (PPSSPP's own default); DSCore starts from Off
+            const int lowest = psp_frameskip() ? -1 : 0;
+            next.frameskip = std::clamp(std::max(lowest, next.frameskip) + direction, lowest, 3);
         } else if (row == 5) {
             menu_request("restart");
             return;

@@ -171,6 +171,11 @@ bool App::open_setting_picker() {
                             }
                         });
         }
+    } else if (settings.page == Page::EmulatorOptions && row == 5 && psp_frameskip()) {
+        // -1 is Automatic, PPSSPP's own default; the first choice
+        show_picker("Frameskip", {"Automatic", "Off", "1 frame", "2 frames", "3 frames"},
+                    std::max(-1, game_preferences.frameskip) + 1,
+                    [this](int n) { change_emulator_option(n - 1 - std::max(-1, game_preferences.frameskip)); });
     } else if (settings.page == Page::EmulatorOptions && row == 5) {
         show_picker("Frameskip", {"Off", "1 frame", "2 frames", "3 frames"}, std::max(0, game_preferences.frameskip),
                     [this](int n) { change_emulator_option(n - std::max(0, game_preferences.frameskip)); });
