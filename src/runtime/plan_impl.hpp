@@ -1349,6 +1349,14 @@ inline Plan launch_plan(const std::string& core, const fs::path& app, const fs::
               std::string("--frames"), S(frames_folder(data, rom)), std::string("--art"), S(data / "library" / key)}) {
             command.push_back(part);
         }
+        // the game menu's Frameskip (Emulator) for a PSP game; -1 (never chosen) keeps the player's own default
+        if (system == "psp") {
+            auto skip = parse_int(strip(get(read_fields(player / "library" / key / "game.ini"), "frameskip", "-1")));
+            if (skip && *skip >= 0 && *skip <= 3) {
+                command.push_back("--frameskip");
+                command.push_back(std::to_string(*skip));
+            }
+        }
         if (auto signed_in = achievements_signed_in(app, data, player)) {
             for (auto part :
                  {std::string("--achievements"), S(signed_in->account), std::string("--achievements-helper"),

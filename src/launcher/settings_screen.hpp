@@ -1340,7 +1340,8 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
                     engine == dscore_core ? "Automatic" : "Engine managed",
                     experimental_game() ? experimental_resolution_name() : "Native",
                     game_preferences.frameskip > 0 ? std::to_string(game_preferences.frameskip) + " frames"
-                                                   : "Off (smooth)",
+                    : game_preferences.frameskip < 0 && engine == play_core ? "Automatic" // PPSSPP's own default
+                                                                             : "Off (smooth)",
                     ""};
                 list_row(r, y, i, names[i], enabled || i == 3 ? values[i] : "Unavailable", enabled);
             }
@@ -1476,8 +1477,8 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
                  focused = settings.focus == i;
             move_element(uint32_t(i), x, row, width, height, focused);
             settings_card(r, x, row, width, height, focused);
-            // Tiles with their own button wear it in the corner: B resumes, X opens the emulator.
-            const std::string hotkey = i == 0 ? "B" : i == 4 ? "X" : i == 8 && can_return_without_saving() ? "Y" : "";
+            // Tiles with their own button wear it in the corner: B resumes, X opens the emulator, Y returns home.
+            const std::string hotkey = i == 0 ? "B" : i == 4 ? "X" : i == 8 ? "Y" : "";
             if (!hotkey.empty()) {
                 key_badge(r, x + width - 10 - key_badge_width(hotkey), wide ? row + 26 : row + 17, hotkey, enabled);
             }
