@@ -376,3 +376,35 @@ class RgdsRunLaunchTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@unittest.skipUnless(sys.platform in ("darwin", "linux"), "POSIX only")
+class UnreadableZipTests(unittest.TestCase):
+    """A zip the C++ reader cannot open (bzip2 here) once went to Python; now the player is told what to do."""
+    @classmethod
+    def setUpClass(cls):
+        build_runner()
+
+    def test_a_bzip2_zip_leaves_a_readable_refusal(self):
+        import zipfile
+        with tempfile.TemporaryDirectory() as temp:
+            data = Path(temp) / "data"
+            rom = data / "roms/nds/game.zip"
+            rom.parent.mkdir(parents=True)
+            with zipfile.ZipFile(rom, "w", zipfile.ZIP_BZIP2) as archive:
+                archive.writestr("game.nds", b"\0" * 4096)
+            result = subprocess.run(
+                [str(RUNNER), "launch", "--app",
+                 str(ROOT), "--data", str(data), "--rom",
+                 str(rom)],
+                capture_output=True,
+                text=True,
+                timeout=60,
+                env=dict(os.environ, RGDS_RUN_NO_FALLBACK="1")
+            )
+            self.assertEqual(result.returncode, 1, result.stderr)
+            message = data / "emulators/rgds-play/launch-message.txt"
+            self.assertEqual(
+                message.read_text().strip(),
+                "This zip file cannot be read: unzip the game and copy it to the card again"
+            )

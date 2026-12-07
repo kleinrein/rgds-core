@@ -1,0 +1,52 @@
+# UTF-8 source	translation. One entry per line.
+This handheld	Cette console
+That address has characters ssh cannot use	Cette adresse contient des caractères que ssh ne peut pas utiliser
+Make a key first	Créez d'abord une clé
+Adding your key	Ajout de votre clé
+Shell closed	Shell fermé
+Connection closed	Connexion fermée
+Small text	Petit texte
+Medium text	Texte moyen
+Large text	Grand texte
+Type the host's address	Saisissez l'adresse de l'hôte
+The port is a number from 1 to 65535	Le port est un nombre de 1 à 65535
+Host removed	Hôte supprimé
+Could not make a key	Impossible de créer une clé
+Could not save the key	Impossible d'enregistrer la clé
+New key made	Nouvelle clé créée
+Terminal	Terminal
+No key yet.	Pas encore de clé.
+With a key you sign in without typing a password.	Avec une clé, vous vous connectez sans taper de mot de passe.
+This is the public half: it is safe to share.	Ceci est la moitié publique : vous pouvez la partager sans risque.
+New host	Nouvel hôte
+Add a host	Ajouter un hôte
+Your key is ready: add it to a host to sign in without a password.	Votre clé est prête : ajoutez-la à un hôte pour vous connecter sans mot de passe.
+Sign in with the host's password, or make a key with Y.	Connectez-vous avec le mot de passe de l'hôte, ou créez une clé avec Y.
+In a session	Pendant une session
+Your key	Votre clé
+A shell on RG DS	Un shell sur la RG DS
+A computer, a server, a Raspberry Pi...	Un ordinateur, un serveur, un Raspberry Pi...
+Edit host	Modifier l'hôte
+Delete?	Supprimer ?
+Add my key	Ajouter ma clé
+Change	Changer
+Make a key	Créer une clé
+Replace the key?	Remplacer la clé ?
+Make a new key	Créer une nouvelle clé
+Close?	Fermer ?
+Connect again	Se reconnecter
+Hosts	Hôtes
+Address	Adresse
+User name	Nom d'utilisateur
+Port	Port
+Anything you like: Home server	Ce que vous voulez : Serveur maison
+pi.local, 192.168.1.20 or example.com	pi.local, 192.168.1.20 ou example.com
+The account on that computer	Le compte sur cet ordinateur
+22 unless the host says otherwise	22 sauf indication contraire de l'hôte
+Optional	Facultatif
+Needed	Obligatoire
+Your user name there	Votre nom d'utilisateur là-bas
+An SSH key lets this handheld sign in to your computers without a password.	Une clé SSH permet à cette console de se connecter à vos ordinateurs sans mot de passe.
+Open a host, then Add my key: you type its password once, and never again.	Ouvrez un hôte, puis Ajouter ma clé : vous tapez son mot de passe une fois, et plus jamais.
+The secret half never leaves the handheld.	La moitié secrète ne quitte jamais la console.
+Scroll back	Remonter

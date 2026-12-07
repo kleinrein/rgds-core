@@ -1,0 +1,52 @@
+# UTF-8 source	translation. One entry per line.
+This handheld	Эта консоль
+That address has characters ssh cannot use	В адресе есть символы, которые ssh не может использовать
+Make a key first	Сначала создайте ключ
+Adding your key	Добавление вашего ключа
+Shell closed	Оболочка закрыта
+Connection closed	Соединение закрыто
+Small text	Мелкий текст
+Medium text	Средний текст
+Large text	Крупный текст
+Type the host's address	Введите адрес хоста
+The port is a number from 1 to 65535	Порт — число от 1 до 65535
+Host removed	Хост удалён
+Could not make a key	Не удалось создать ключ
+Could not save the key	Не удалось сохранить ключ
+New key made	Создан новый ключ
+Terminal	Терминал
+No key yet.	Ключа пока нет.
+With a key you sign in without typing a password.	С ключом вы входите без ввода пароля.
+This is the public half: it is safe to share.	Это открытая часть: ею можно спокойно делиться.
+New host	Новый хост
+Add a host	Добавить хост
+Your key is ready: add it to a host to sign in without a password.	Ключ готов: добавьте его на хост, чтобы входить без пароля.
+Sign in with the host's password, or make a key with Y.	Войдите с паролем хоста или создайте ключ кнопкой Y.
+In a session	Во время сеанса
+Your key	Ваш ключ
+A shell on RG DS	Оболочка на RG DS
+A computer, a server, a Raspberry Pi...	Компьютер, сервер, Raspberry Pi...
+Edit host	Изменить хост
+Delete?	Удалить?
+Add my key	Добавить мой ключ
+Change	Изменить
+Make a key	Создать ключ
+Replace the key?	Заменить ключ?
+Make a new key	Создать новый ключ
+Close?	Закрыть?
+Connect again	Подключиться снова
+Hosts	Хосты
+Address	Адрес
+User name	Имя пользователя
+Port	Порт
+Anything you like: Home server	Любое: Домашний сервер
+pi.local, 192.168.1.20 or example.com	pi.local, 192.168.1.20 или example.com
+The account on that computer	Учётная запись на том компьютере
+22 unless the host says otherwise	22, если хост не требует другого
+Optional	Необязательно
+Needed	Обязательно
+Your user name there	Ваше имя пользователя там
+An SSH key lets this handheld sign in to your computers without a password.	SSH-ключ позволяет этой консоли входить на ваши компьютеры без пароля.
+Open a host, then Add my key: you type its password once, and never again.	Откройте хост и выберите «Добавить мой ключ»: вы введёте пароль один раз — и больше никогда.
+The secret half never leaves the handheld.	Секретная часть никогда не покидает консоль.
+Scroll back	Прокрутить назад

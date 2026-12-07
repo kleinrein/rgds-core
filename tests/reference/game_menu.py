@@ -504,7 +504,7 @@ class GameMenu:
             Path(str(self.control) + suffix).unlink(missing_ok=True)
         Path(str(self.control) + '.capture').write_text(f'shot-{os.getpid()}-{time.monotonic_ns()}\n')
         # GPU engines answer within a frame or two; a panel that never presents (a one-window port) is left out.
-        self.shot_deadline = time.monotonic() + .5
+        self.shot_deadline = time.monotonic() + 1.0
         return True
 
     def screenshot_paused(self):
@@ -607,6 +607,7 @@ class GameMenu:
             self.block.touch()
             Path(str(self.control) + '.capture').write_text(f'menu-{os.getpid()}-{time.monotonic_ns()}\n')
             self.snapshot_deadline = time.monotonic() + (.25 if self.live else .18)
+            self.snapshot_top_at = None
             return
         self.open_ready()
 
@@ -615,9 +616,18 @@ class GameMenu:
             return
         sources = [Path(str(self.control) + suffix) for suffix in ('.capture-top.bmp', '.capture-combined.bmp')]
         source = next((path for path in sources if path.is_file()), None)
-        if source is None and time.monotonic() < self.snapshot_deadline and self.child.poll() is None:
+        # Both panels, for the menu's Screenshot tile; the lower one gets 50 ms after the upper one (one-window engines).
+        now = time.monotonic()
+        if source is not None and getattr(self, 'snapshot_top_at', None) is None:
+            self.snapshot_top_at = now
+        whole = source is not None and (
+            source == sources[1] or Path(str(self.control) + '.capture-bottom.bmp').is_file()
+            or now - self.snapshot_top_at >= .05
+        )
+        if not whole and now < self.snapshot_deadline and self.child.poll() is None:
             return
         self.snapshot_deadline = None
+        self.snapshot_top_at = None
         Path(str(self.control) + '.capture').unlink(missing_ok=True)
         if self.open_stages is not None:
             self.open_stages['captured' if source is not None else 'capture_missed'] = time.monotonic()

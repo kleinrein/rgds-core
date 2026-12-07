@@ -202,6 +202,37 @@ class RunnerTests(unittest.TestCase):
             self.menu.poll()
         opened.assert_not_called()
 
+    def test_the_menu_waits_for_the_lower_panel_so_its_screenshot_row_saves_both(self):
+        # Stopping at the upper panel paused the game before the lower one presented: the row saved one screen.
+        with patch('game_menu.subprocess.Popen', return_value=Process()) as spawn:
+            self.menu.open()
+            self.assertTrue(self.capture.read_text().startswith('menu-'))
+            sdl_bmp(str(self.menu.control) + '.capture-top.bmp', 32, 24, (9, 9, 9))
+            self.clock += .02
+            self.menu.poll_snapshot()
+            spawn.assert_not_called()
+            self.assertTrue(self.capture.exists())
+            sdl_bmp(str(self.menu.control) + '.capture-bottom.bmp', 32, 24, (8, 8, 8))
+            self.menu.poll_snapshot()
+            spawn.assert_called_once()
+            self.assertIsNone(self.menu.snapshot_deadline)
+        write_fields(self.menu.request, dict(token='8', action='screenshot'))
+        with patch('sleep_sounds.play'):
+            self.menu.poll()
+            self.finish()
+        [png] = (self.root / 'data/screenshots' / game_key(self.rom)).glob('*.png')
+        self.assertEqual(screenshots.decode_png(png.read_bytes()).height, 48)
+
+    def test_a_one_window_engine_opens_the_menu_50_ms_after_its_only_panel(self):
+        with patch('game_menu.subprocess.Popen', return_value=Process()) as spawn:
+            self.menu.open()
+            sdl_bmp(str(self.menu.control) + '.capture-top.bmp', 32, 24, (9, 9, 9))
+            self.menu.poll_snapshot()
+            spawn.assert_not_called()
+            self.clock += .06
+            self.menu.poll_snapshot()
+            spawn.assert_called_once()
+
     def test_the_game_menus_screenshot_row_saves_the_paused_frame(self):
         sdl_bmp(str(self.menu.control) + '.capture-top.bmp', 32, 24, (9, 9, 9))
         write_fields(self.menu.request, dict(token='7', action='screenshot'))

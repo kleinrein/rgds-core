@@ -479,6 +479,11 @@ public:
     void animate();
     // Step again in about `ms` (a clock that ticks, a long press) without spinning meanwhile.
     void wake_in(int ms);
+    // 2026-12-07: wake the idle kit when `fd` (a pipe, a socket, a pseudo-terminal) has something to read, so update()
+    // can drain it at once instead of polling with wake_in(). The kit only waits on it, never reads it. unwatch_fd
+    // before closing it. On a Mac (or without the handheld's input descriptors) the kit looks every 8 ms instead.
+    void watch_fd(int fd);
+    void unwatch_fd(int fd);
     // Save within two seconds (debounced), so a power cut loses little.
     void save_soon();
     void quit();

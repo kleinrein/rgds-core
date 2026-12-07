@@ -1,0 +1,52 @@
+# UTF-8 source	translation. One entry per line.
+This handheld	Perangkat ini
+That address has characters ssh cannot use	Alamat berisi karakter yang tidak bisa dipakai ssh
+Make a key first	Buat kunci dulu
+Adding your key	Menambahkan kunci Anda
+Shell closed	Shell ditutup
+Connection closed	Koneksi ditutup
+Small text	Teks kecil
+Medium text	Teks sedang
+Large text	Teks besar
+Type the host's address	Ketik alamat host
+The port is a number from 1 to 65535	Port adalah angka 1 sampai 65535
+Host removed	Host dihapus
+Could not make a key	Tidak bisa membuat kunci
+Could not save the key	Tidak bisa menyimpan kunci
+New key made	Kunci baru dibuat
+Terminal	Terminal
+No key yet.	Belum ada kunci.
+With a key you sign in without typing a password.	Dengan kunci, Anda masuk tanpa mengetik kata sandi.
+This is the public half: it is safe to share.	Ini bagian publik: aman untuk dibagikan.
+New host	Host baru
+Add a host	Tambah host
+Your key is ready: add it to a host to sign in without a password.	Kunci Anda siap: tambahkan ke host untuk masuk tanpa kata sandi.
+Sign in with the host's password, or make a key with Y.	Masuk dengan kata sandi host, atau buat kunci dengan Y.
+In a session	Dalam sesi
+Your key	Kunci Anda
+A shell on RG DS	Shell di RG DS
+A computer, a server, a Raspberry Pi...	Komputer, server, Raspberry Pi...
+Edit host	Ubah host
+Delete?	Hapus?
+Add my key	Tambah kunci saya
+Change	Ubah
+Make a key	Buat kunci
+Replace the key?	Ganti kunci?
+Make a new key	Buat kunci baru
+Close?	Tutup?
+Connect again	Sambungkan lagi
+Hosts	Host
+Address	Alamat
+User name	Nama pengguna
+Port	Port
+Anything you like: Home server	Apa saja: Server rumah
+pi.local, 192.168.1.20 or example.com	pi.local, 192.168.1.20 atau example.com
+The account on that computer	Akun di komputer itu
+22 unless the host says otherwise	22 kecuali host bilang lain
+Optional	Opsional
+Needed	Wajib
+Your user name there	Nama pengguna Anda di sana
+An SSH key lets this handheld sign in to your computers without a password.	Kunci SSH membuat perangkat ini bisa masuk ke komputer Anda tanpa kata sandi.
+Open a host, then Add my key: you type its password once, and never again.	Buka host lalu pilih Tambah kunci saya: Anda mengetik kata sandinya sekali, dan tidak pernah lagi.
+The secret half never leaves the handheld.	Bagian rahasia tidak pernah keluar dari perangkat.
+Scroll back	Gulir ke belakang

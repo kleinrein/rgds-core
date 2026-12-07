@@ -1049,12 +1049,33 @@ TEST(screenshot_without_a_frame_saves_nothing) {
     f.inputs->queued.push_back("screenshot");
     f.menu->poll();
     f.clock += .6;
+    f.menu->poll(); // a panel gets a whole second (the bridge polls every 100 ms; a busy game drops frames)
+    CHECK(f.menu->shot_deadline.has_value());
+    f.clock += .5;
     std::ostringstream captured;
     auto* old = std::cerr.rdbuf(captured.rdbuf());
     f.menu->poll();
     std::cerr.rdbuf(old);
     CHECK(contains(captured.str(), "no frame arrived"));
     CHECK(f.menu->jobs.empty());
+}
+
+// A w x 2, 24-bit capture as the bridge writes it.
+static std::string capture_bmp(uint32_t w) {
+    std::string bmp = "BM";
+    std::string pixels(((w * 3 + 3) & ~3u) * 2, '\x7f');
+    sup::put32(bmp, uint32_t(54 + pixels.size()));
+    sup::put32(bmp, 0);
+    sup::put32(bmp, 54);
+    sup::put32(bmp, 40);
+    sup::put32(bmp, w);
+    sup::put32(bmp, 2);
+    sup::put16(bmp, 1);
+    sup::put16(bmp, 24);
+    for (int i = 0; i < 6; i++) {
+        sup::put32(bmp, 0);
+    }
+    return bmp + pixels;
 }
 
 TEST(menu_opening_captures_the_backdrop_within_its_deadline) {
@@ -1065,26 +1086,54 @@ TEST(menu_opening_captures_the_backdrop_within_its_deadline) {
     CHECK(f.menu->snapshot_deadline.has_value());
     CHECK(starts_with(text(f.menu->side(".capture")), "menu-"));
     CHECK(path_exists(f.menu->block));
-    // A 4x2 (two panels side by side) 24-bit capture: the left half is the top panel.
-    std::string bmp = "BM";
-    std::string pixels(16 * 2, '\x7f');
-    sup::put32(bmp, uint32_t(54 + pixels.size()));
-    sup::put32(bmp, 0);
-    sup::put32(bmp, 54);
-    sup::put32(bmp, 40);
-    sup::put32(bmp, 4);
-    sup::put32(bmp, 2);
-    sup::put16(bmp, 1);
-    sup::put16(bmp, 24);
-    for (int i = 0; i < 6; i++) {
-        sup::put32(bmp, 0);
-    }
-    write(f.menu->side(".capture-top.bmp"), bmp + pixels);
+    // A 4x2 (two panels side by side) 24-bit capture in the top file: the left half is the top panel. No lower
+    // panel follows (a one-window engine): the menu waits 50 ms for it and no longer.
+    write(f.menu->side(".capture-top.bmp"), capture_bmp(4));
+    f.menu->poll();
+    CHECK(!f.menu->menu);
+    f.clock += .06;
     f.menu->poll();
     CHECK(f.menu->menu != nullptr);
     auto backdrop = text(f.menu->folder / "menu-background.bmp");
     CHECK(starts_with(backdrop, "BM"));
     CHECK_EQ(sup::le32(backdrop, 18), 2u);
+}
+
+// The Game menu's Screenshot tile saves the capture taken as the menu opened. That capture stopped at the upper panel
+// and the game was paused before the lower one presented, so the tile saved one screen (2026-12-06).
+TEST(menu_opening_waits_for_the_lower_panel_so_the_screenshot_tile_saves_both) {
+    Fixture f(false, "rgds-experimental", {{"RGDS_CONTROL_FILE", "set"}});
+    f.inputs->queued.push_back("game-menu");
+    f.menu->poll();
+    write(f.menu->side(".capture-top.bmp"), capture_bmp(2));
+    f.clock += .02;
+    f.menu->poll();
+    CHECK(!f.menu->menu); // the game still runs: the lower panel is on its way
+    CHECK(path_exists(f.menu->side(".capture")));
+    write(f.menu->side(".capture-bottom.bmp"), capture_bmp(2));
+    f.clock += .02;
+    f.menu->poll();
+    CHECK(f.menu->menu != nullptr);
+    CHECK(!f.menu->snapshot_deadline);
+    CHECK(!path_exists(f.menu->side(".capture")));
+    write(f.menu->ready, std::to_string(f.menu->ui->pid));
+    f.request("screenshot");
+    CHECK_EQ(f.menu->jobs.size(), size_t(1));
+    CHECK(path_exists(f.menu->folder / "screenshot-top.bmp"));
+    CHECK(path_exists(f.menu->folder / "screenshot-bottom.bmp"));
+}
+
+TEST(menu_opening_does_not_wait_past_its_deadline_for_a_lower_panel) {
+    Fixture f(false, "rgds-experimental", {{"RGDS_CONTROL_FILE", "set"}});
+    f.inputs->queued.push_back("game-menu");
+    f.menu->poll();
+    f.clock += .17;
+    write(f.menu->side(".capture-top.bmp"), capture_bmp(2));
+    f.menu->poll();
+    CHECK(!f.menu->menu); // the upper panel came late: its grace is cut by the deadline
+    f.clock += .02;
+    f.menu->poll();
+    CHECK(f.menu->menu != nullptr);
 }
 
 TEST(bench_request_saves_the_settings_and_restarts_same_engine) {

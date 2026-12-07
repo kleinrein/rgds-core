@@ -1,0 +1,52 @@
+# UTF-8 source	translation. One entry per line.
+This handheld	Denne håndholdte
+That address has characters ssh cannot use	Adressen har tegn, som ssh ikke kan bruge
+Make a key first	Lav en nøgle først
+Adding your key	Tilføjer din nøgle
+Shell closed	Skallen er lukket
+Connection closed	Forbindelsen er lukket
+Small text	Lille tekst
+Medium text	Mellem tekst
+Large text	Stor tekst
+Type the host's address	Skriv værtens adresse
+The port is a number from 1 to 65535	Porten er et tal fra 1 til 65535
+Host removed	Værten er fjernet
+Could not make a key	Kunne ikke lave en nøgle
+Could not save the key	Kunne ikke gemme nøglen
+New key made	Ny nøgle lavet
+Terminal	Terminal
+No key yet.	Ingen nøgle endnu.
+With a key you sign in without typing a password.	Med en nøgle logger du ind uden at skrive en adgangskode.
+This is the public half: it is safe to share.	Dette er den offentlige halvdel: den er sikker at dele.
+New host	Ny vært
+Add a host	Tilføj en vært
+Your key is ready: add it to a host to sign in without a password.	Din nøgle er klar: tilføj den til en vært for at logge ind uden adgangskode.
+Sign in with the host's password, or make a key with Y.	Log ind med værtens adgangskode, eller lav en nøgle med Y.
+In a session	I en session
+Your key	Din nøgle
+A shell on RG DS	En skal på RG DS
+A computer, a server, a Raspberry Pi...	En computer, en server, en Raspberry Pi...
+Edit host	Rediger vært
+Delete?	Slet?
+Add my key	Tilføj min nøgle
+Change	Skift
+Make a key	Lav en nøgle
+Replace the key?	Erstat nøglen?
+Make a new key	Lav en ny nøgle
+Close?	Luk?
+Connect again	Forbind igen
+Hosts	Værter
+Address	Adresse
+User name	Brugernavn
+Port	Port
+Anything you like: Home server	Hvad du vil: Hjemmeserver
+pi.local, 192.168.1.20 or example.com	pi.local, 192.168.1.20 eller example.com
+The account on that computer	Kontoen på den computer
+22 unless the host says otherwise	22, medmindre værten siger andet
+Optional	Valgfri
+Needed	Påkrævet
+Your user name there	Dit brugernavn der
+An SSH key lets this handheld sign in to your computers without a password.	En SSH-nøgle lader denne håndholdte logge ind på dine computere uden adgangskode.
+Open a host, then Add my key: you type its password once, and never again.	Åbn en vært og vælg Tilføj min nøgle: du skriver adgangskoden én gang, og aldrig igen.
+The secret half never leaves the handheld.	Den hemmelige halvdel forlader aldrig den håndholdte.
+Scroll back	Rul tilbage

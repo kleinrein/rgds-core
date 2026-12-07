@@ -267,8 +267,9 @@ its Python script's arguments, and anything it does not do yet execs that script
 | 4 | `rgds-run device`, `files`, `microphone` | `info`, `startup-info`, storage, clear-cache, USB, Bluetooth on/off; Files commands and peeks; mic levels/recording | network/update/store/import device actions, archive extract, image peeks |
 | 5 | `rgds-run nearby`, `headphones` | Nearby (wire-compatible with the Python helper), the headphone watcher (`usr/libexec/rgds/headphones` is now a wrapper; the script is `headphones.py`) | — |
 
-The launcher starts games with `bin/rgds-run` (`src/launcher/game_launch.hpp`); a preview on the Mac without one runs
-the helpers' scripts (`runtime_helper.hpp`).
+The launcher starts games with `bin/rgds-run` (`src/launcher/game_launch.hpp`), or in a repo checkout (the Mac preview)
+with `build/host/rgds-run` from `make build-host`; without either a launch says so instead of starting. The helpers
+run their scripts when there is no rgds-run (`runtime_helper.hpp`).
 
 Tests (Mac, each compares Python and C++ on identical fixtures where Python can run there):
 `tests/test_rgds_run_{plan,supervisor,launch,ports,helpers,media,screenshots,nearby}.py`, all passing.

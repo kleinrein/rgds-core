@@ -357,10 +357,11 @@ inline std::string lease_shims(const fs::path& app) {
     return S(app / "runtime/portmaster_files/kms/$LIB/librgds-drm-lease.so");
 }
 
-// An app whose app.ini asks for both screens, on RG DS OS (the only place both can be leased to it).
+// An app whose app.ini asks for both screens, or a Pocket Native kit's game launcher (its engine draws the 3DS's two
+// screens on the two panels), on RG DS OS (the only place both can be leased to it).
 inline bool two_screen_app(const fs::path& rom) {
     if (!ports::apps::is_app(rom)) {
-        return false;
+        return rgds_os() && !ports::pocket_kit_title(rom).empty();
     }
     return rgds_os() && get(ports::apps::manifest(py_parent(rom)), "screens") == "both";
 }

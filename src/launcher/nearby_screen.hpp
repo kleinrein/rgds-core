@@ -859,7 +859,7 @@ void App::nearby_draw_sheet(SDL_Renderer* r, SDL_Rect box, bool live) {
     }
     const int lift = int(std::lround((1 - rise) * 14));
     // The header: the symbol, the name, who sees us, and the switch.
-    cc_symbol(r, SettingsIcon::People, box.x + 30, box.y + 30, 24, accent);
+    cc_glyph(r, CcGlyph::Nearby, box.x + 30, box.y + 30, 24, accent);
     label(r, "Nearby", box.x + 54, box.y + 9, 22, "ink", 200);
     const std::string sub = !nearby_allowed()                         ? locale.text("Not on this profile")
                             : !on                                     ? locale.text("Off")

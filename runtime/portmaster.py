@@ -97,6 +97,27 @@ def installed(folders=None):
     return (folders.control / 'harbourmaster').is_file() and (folders.control / 'version').is_file()
 
 
+def pocket_kit_title(script):
+    """A game launcher the Pocket Native kit writes beside its `pocket-native` folder,
+    `exec "$(dirname "$0")/pocket-native/run.sh" <title id>`, with that game's build there: its title id, else ''.
+    Such a port needs nothing from PortMaster, and its engine draws on both panels (docs/POCKET_NATIVE_PLAN.md)."""
+    import re
+    script = Path(script)
+    try:
+        if script.suffix.lower() != '.sh' or script.stat().st_size > 4096:
+            return ''
+        text = script.read_text(errors='replace')
+    except OSError:
+        return ''
+    found = re.search(r'pocket-native/run\.sh"?[ \t]+"?([0-9A-Fa-f]{16})\b', text)
+    if not found:
+        return ''
+    kit = script.parent / 'pocket-native'
+    if not (kit / 'run.sh').is_file() or not (kit / 'games' / found[1] / 'title.so').is_file():
+        return ''
+    return found[1]
+
+
 def version(folders=None):
     folders = folders or Folders()
     try:
@@ -372,7 +393,9 @@ def launch_plan(app, data, rom, env, prepare=True, folders=None):
     import apps
     if apps.is_app(rom): return apps.launch_plan(app, data, rom, env, prepare=prepare)
     status_path = Path(data) / 'session/port-status.ini'
-    if prepare and not is_entry(app, rom) and rom.suffix.lower() == '.sh' and installed(folders):
+    # a Pocket Native kit's launcher runs the kit's own engine: no PortMaster files, no compatibility layer
+    kit = not is_entry(app, rom) and bool(pocket_kit_title(rom))
+    if prepare and not is_entry(app, rom) and not kit and rom.suffix.lower() == '.sh' and installed(folders):
         compat(folders, Status(status_path))
         status_path.unlink(missing_ok=True)  # the companion shows the info screen, not a finished step
         folder = port_folder(rom, folders)
@@ -398,7 +421,7 @@ def launch_plan(app, data, rom, env, prepare=True, folders=None):
         return {'command': command, 'cwd': str(app), 'env': env, 'port': 'PortMaster'}
     if rom.suffix.lower() != '.sh':
         raise ValueError('A port is started from its .sh script.')
-    if prepare:
+    if prepare and not kit:
         if not installed(folders):
             raise ValueError('PortMaster is not installed. Open PortMaster in Ports first.')
         ensure(app, folders)

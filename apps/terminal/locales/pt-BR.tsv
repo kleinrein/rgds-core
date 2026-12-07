@@ -1,0 +1,52 @@
+# UTF-8 source	translation. One entry per line.
+This handheld	Este portátil
+That address has characters ssh cannot use	O endereço tem caracteres que o ssh não pode usar
+Make a key first	Crie uma chave primeiro
+Adding your key	Adicionando sua chave
+Shell closed	Shell fechado
+Connection closed	Conexão encerrada
+Small text	Texto pequeno
+Medium text	Texto médio
+Large text	Texto grande
+Type the host's address	Digite o endereço do host
+The port is a number from 1 to 65535	A porta é um número de 1 a 65535
+Host removed	Host removido
+Could not make a key	Não foi possível criar uma chave
+Could not save the key	Não foi possível salvar a chave
+New key made	Nova chave criada
+Terminal	Terminal
+No key yet.	Ainda sem chave.
+With a key you sign in without typing a password.	Com uma chave você entra sem digitar senha.
+This is the public half: it is safe to share.	Esta é a metade pública: é seguro compartilhá-la.
+New host	Novo host
+Add a host	Adicionar um host
+Your key is ready: add it to a host to sign in without a password.	Sua chave está pronta: adicione-a a um host para entrar sem senha.
+Sign in with the host's password, or make a key with Y.	Entre com a senha do host ou crie uma chave com Y.
+In a session	Em uma sessão
+Your key	Sua chave
+A shell on RG DS	Um shell no RG DS
+A computer, a server, a Raspberry Pi...	Um computador, um servidor, um Raspberry Pi...
+Edit host	Editar host
+Delete?	Excluir?
+Add my key	Adicionar minha chave
+Change	Alterar
+Make a key	Criar uma chave
+Replace the key?	Substituir a chave?
+Make a new key	Criar uma nova chave
+Close?	Fechar?
+Connect again	Conectar de novo
+Hosts	Hosts
+Address	Endereço
+User name	Nome de usuário
+Port	Porta
+Anything you like: Home server	O que quiser: Servidor de casa
+pi.local, 192.168.1.20 or example.com	pi.local, 192.168.1.20 ou example.com
+The account on that computer	A conta naquele computador
+22 unless the host says otherwise	22, a menos que o host diga outra
+Optional	Opcional
+Needed	Obrigatório
+Your user name there	Seu nome de usuário lá
+An SSH key lets this handheld sign in to your computers without a password.	Uma chave SSH permite que este portátil entre nos seus computadores sem senha.
+Open a host, then Add my key: you type its password once, and never again.	Abra um host e escolha Adicionar minha chave: você digita a senha uma vez, e nunca mais.
+The secret half never leaves the handheld.	A metade secreta nunca sai do portátil.
+Scroll back	Rolar para trás

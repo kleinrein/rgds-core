@@ -249,6 +249,22 @@ void App::start_launch_runner(Uint32 now) {
                                                   << game.path.string() << '\n'
                                                   << game.system << '\n';
     }
+    // A release has bin/rgds-run; a repo checkout (the Mac preview) has it in build/host once `make build-host` ran.
+    // Without either nothing can start a game: said in words, not LAUNCH ERROR 127.
+    fs::path runner = o.app / "bin/rgds-run";
+    if (std::error_code ec; !fs::exists(runner, ec)) {
+        runner = o.app / "build/host/rgds-run";
+    }
+    if (std::error_code ec; !fs::exists(runner, ec)) {
+        std::cerr << "No rgds-run in " << (o.app / "bin").string() << " or " << (o.app / "build/host").string()
+                  << ": run make build-host" << std::endl;
+        std::error_code ignored;
+        fs::create_directories(o.player / "emulators/rgds-play", ignored);
+        std::ofstream(o.player / "emulators/rgds-play/launch-message.txt") << "No rgds-run: run make build-host\n";
+        launch_result = 127;
+        begin_launch_exit(false, now);
+        return;
+    }
     int channel[2];
     if (socketpair(AF_UNIX, SOCK_STREAM, 0, channel) < 0) {
         launch_result = 127;
@@ -266,7 +282,7 @@ void App::start_launch_runner(Uint32 now) {
     const int suppress = 1;
     setsockopt(channel[0], SOL_SOCKET, SO_NOSIGPIPE, &suppress, sizeof(suppress));
 #endif
-    std::vector<std::string> args = {(o.app / "bin/rgds-run").string(), // src/runtime, docs/CPP_RUNTIME_PLAN.md
+    std::vector<std::string> args = {runner.string(), // src/runtime, docs/CPP_RUNTIME_PLAN.md
                                      "launch",
                                      "--app",
                                      o.app.string(),

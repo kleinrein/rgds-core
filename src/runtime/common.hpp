@@ -59,7 +59,8 @@ struct OsError : std::runtime_error {
     OsError(int code, const std::string& what) : std::runtime_error(what), code(code) {}
 };
 
-// Something this build of rgds-run does not do yet: the caller hands the launch to runtime/emulators.py unchanged.
+// Something this build of rgds-run does not do (a zip format it cannot read): the launch is refused, with words for the
+// player where run_main.cpp has them.
 struct Unsupported : std::runtime_error {
     using std::runtime_error::runtime_error;
 };

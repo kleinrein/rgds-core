@@ -1,5 +1,12 @@
 # rgds-appkit
 
+## What's new (2026-12-07)
+
+- **Descriptors wake the app**: `watch_fd(fd)` / `unwatch_fd(fd)`. An idle app sleeps until input, a timer, or a
+  watched pipe, socket or pseudo-terminal has something to read; `update()` then drains it. The kit only waits on it.
+  On the handheld it is polled with the input devices (`InputWake::extra` in `src/platform/event_wait.hpp`); on a Mac
+  the kit looks every 8 ms while one is watched. First user: the Terminal app.
+
 ## What's new (2026-12-01)
 
 Additive again: old code builds and behaves as before, apart from the fixes.

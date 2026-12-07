@@ -1,0 +1,52 @@
+# UTF-8 source	translation. One entry per line.
+This handheld	Bu el konsolu
+That address has characters ssh cannot use	Adreste ssh'nin kullanamayacağı karakterler var
+Make a key first	Önce bir anahtar oluşturun
+Adding your key	Anahtarınız ekleniyor
+Shell closed	Kabuk kapandı
+Connection closed	Bağlantı kapandı
+Small text	Küçük yazı
+Medium text	Orta yazı
+Large text	Büyük yazı
+Type the host's address	Sunucunun adresini yazın
+The port is a number from 1 to 65535	Port 1 ile 65535 arasında bir sayıdır
+Host removed	Sunucu kaldırıldı
+Could not make a key	Anahtar oluşturulamadı
+Could not save the key	Anahtar kaydedilemedi
+New key made	Yeni anahtar oluşturuldu
+Terminal	Terminal
+No key yet.	Henüz anahtar yok.
+With a key you sign in without typing a password.	Anahtarla parola yazmadan giriş yaparsınız.
+This is the public half: it is safe to share.	Bu ortak yarısıdır: paylaşmak güvenlidir.
+New host	Yeni sunucu
+Add a host	Sunucu ekle
+Your key is ready: add it to a host to sign in without a password.	Anahtarınız hazır: parolasız giriş için bir sunucuya ekleyin.
+Sign in with the host's password, or make a key with Y.	Sunucunun parolasıyla girin ya da Y ile bir anahtar oluşturun.
+In a session	Oturumda
+Your key	Anahtarınız
+A shell on RG DS	RG DS'te bir kabuk
+A computer, a server, a Raspberry Pi...	Bir bilgisayar, bir sunucu, bir Raspberry Pi...
+Edit host	Sunucuyu düzenle
+Delete?	Silinsin mi?
+Add my key	Anahtarımı ekle
+Change	Değiştir
+Make a key	Anahtar oluştur
+Replace the key?	Anahtar değiştirilsin mi?
+Make a new key	Yeni anahtar oluştur
+Close?	Kapatılsın mı?
+Connect again	Yeniden bağlan
+Hosts	Sunucular
+Address	Adres
+User name	Kullanıcı adı
+Port	Port
+Anything you like: Home server	İstediğiniz bir ad: Ev sunucusu
+pi.local, 192.168.1.20 or example.com	pi.local, 192.168.1.20 veya example.com
+The account on that computer	O bilgisayardaki hesap
+22 unless the host says otherwise	Sunucu başka demedikçe 22
+Optional	İsteğe bağlı
+Needed	Gerekli
+Your user name there	Oradaki kullanıcı adınız
+An SSH key lets this handheld sign in to your computers without a password.	SSH anahtarı, bu el konsolunun bilgisayarlarınıza parolasız girmesini sağlar.
+Open a host, then Add my key: you type its password once, and never again.	Bir sunucu açıp Anahtarımı ekle'yi seçin: parolasını bir kez yazarsınız, bir daha asla.
+The secret half never leaves the handheld.	Gizli yarısı el konsolundan asla çıkmaz.
+Scroll back	Geri kaydır

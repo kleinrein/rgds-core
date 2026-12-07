@@ -2116,6 +2116,7 @@ DSiWare needs the DS and DSi BIOS files in the BIOS folder	DSiWare için BIOS kl
 This .cia is encrypted: copy the decrypted DSiWare file instead	Bu .cia şifreli: bunun yerine şifresi çözülmüş DSiWare dosyasını kopyalayın
 This .cia is not a DSiWare file	Bu .cia bir DSiWare dosyası değil
 This 3DS game file is damaged or incomplete: copy it to the card again	Bu 3DS oyun dosyası bozuk veya eksik: karta yeniden kopyala
+This zip file cannot be read: unzip the game and copy it to the card again	Bu zip dosyası okunamıyor: oyunu zipten çıkar ve karta yeniden kopyala
 Little kid	Küçük çocuk
 Big pictures, one tap to play. No menus.	Büyük resimler, oynamak için tek dokunuş. Menü yok.
 For the smallest players: just their games, as big pictures. One tap plays, and there are no menus or settings to get lost in.	En küçük oyuncular için: yalnızca kendi oyunları, büyük resimler olarak. Tek dokunuş oyunu başlatır; kaybolacak menü ya da ayar yoktur.

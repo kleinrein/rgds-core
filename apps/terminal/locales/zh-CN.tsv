@@ -1,0 +1,52 @@
+# UTF-8 source	translation. One entry per line.
+This handheld	这台掌机
+That address has characters ssh cannot use	地址中含有 ssh 无法使用的字符
+Make a key first	请先生成密钥
+Adding your key	正在添加你的密钥
+Shell closed	Shell 已关闭
+Connection closed	连接已关闭
+Small text	小字
+Medium text	中字
+Large text	大字
+Type the host's address	输入主机地址
+The port is a number from 1 to 65535	端口是 1 到 65535 之间的数字
+Host removed	已移除主机
+Could not make a key	无法生成密钥
+Could not save the key	无法保存密钥
+New key made	已生成新密钥
+Terminal	终端
+No key yet.	还没有密钥。
+With a key you sign in without typing a password.	有了密钥，无需输入密码即可登录。
+This is the public half: it is safe to share.	这是公开的一半，可以放心分享。
+New host	新主机
+Add a host	添加主机
+Your key is ready: add it to a host to sign in without a password.	密钥已就绪：把它添加到主机上，即可免密码登录。
+Sign in with the host's password, or make a key with Y.	使用主机的密码登录，或按 Y 生成密钥。
+In a session	会话中
+Your key	你的密钥
+A shell on RG DS	RG DS 上的 Shell
+A computer, a server, a Raspberry Pi...	电脑、服务器、树莓派……
+Edit host	编辑主机
+Delete?	删除？
+Add my key	添加我的密钥
+Change	更改
+Make a key	生成密钥
+Replace the key?	替换密钥？
+Make a new key	生成新密钥
+Close?	关闭？
+Connect again	重新连接
+Hosts	主机
+Address	地址
+User name	用户名
+Port	端口
+Anything you like: Home server	随意：家里的服务器
+pi.local, 192.168.1.20 or example.com	pi.local、192.168.1.20 或 example.com
+The account on that computer	那台电脑上的账户
+22 unless the host says otherwise	除非主机另有说明，否则为 22
+Optional	可选
+Needed	必填
+Your user name there	你在那里的用户名
+An SSH key lets this handheld sign in to your computers without a password.	有了 SSH 密钥，这台掌机无需密码即可登录你的电脑。
+Open a host, then Add my key: you type its password once, and never again.	打开一台主机并选择“添加我的密钥”：只需输入一次它的密码，以后再也不用。
+The secret half never leaves the handheld.	秘密的一半永远不会离开掌机。
+Scroll back	向上回滚

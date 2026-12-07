@@ -400,8 +400,8 @@ void App::draw(bool screenshot) {
         auto* pixels = embedded_menu ? overlay.begin() : nullptr;
         for (int i = 0; i < 2; i++) {
             auto* renderer = surfaces[i].renderer;
-            if (i == 0 && chat_open && (chat.drawing || chat.view == pictochat::View::Lobby) && !view_motion.running &&
-                !cc.shade.visible() && chat_top_signature() == chat_top_seen) {
+            if (i == 0 && !screenshot && chat_open && (chat.drawing || chat.view == pictochat::View::Lobby) &&
+                !view_motion.running && !cc.shade.visible() && chat_top_signature() == chat_top_seen) {
                 continue;
             }
             // The lower panel is presented every frame even when the music player's page is still: on the handheld a

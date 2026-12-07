@@ -1,0 +1,52 @@
+# UTF-8 source	translation. One entry per line.
+This handheld	Deze handheld
+That address has characters ssh cannot use	Het adres bevat tekens die ssh niet kan gebruiken
+Make a key first	Maak eerst een sleutel
+Adding your key	Je sleutel wordt toegevoegd
+Shell closed	Shell gesloten
+Connection closed	Verbinding gesloten
+Small text	Kleine tekst
+Medium text	Middelgrote tekst
+Large text	Grote tekst
+Type the host's address	Typ het adres van de host
+The port is a number from 1 to 65535	De poort is een getal van 1 tot 65535
+Host removed	Host verwijderd
+Could not make a key	Kon geen sleutel maken
+Could not save the key	Kon de sleutel niet bewaren
+New key made	Nieuwe sleutel gemaakt
+Terminal	Terminal
+No key yet.	Nog geen sleutel.
+With a key you sign in without typing a password.	Met een sleutel log je in zonder een wachtwoord te typen.
+This is the public half: it is safe to share.	Dit is de openbare helft: die kun je veilig delen.
+New host	Nieuwe host
+Add a host	Host toevoegen
+Your key is ready: add it to a host to sign in without a password.	Je sleutel is klaar: voeg hem toe aan een host om zonder wachtwoord in te loggen.
+Sign in with the host's password, or make a key with Y.	Log in met het wachtwoord van de host, of maak een sleutel met Y.
+In a session	In een sessie
+Your key	Je sleutel
+A shell on RG DS	Een shell op de RG DS
+A computer, a server, a Raspberry Pi...	Een computer, een server, een Raspberry Pi...
+Edit host	Host bewerken
+Delete?	Verwijderen?
+Add my key	Mijn sleutel toevoegen
+Change	Wijzigen
+Make a key	Sleutel maken
+Replace the key?	Sleutel vervangen?
+Make a new key	Nieuwe sleutel maken
+Close?	Sluiten?
+Connect again	Opnieuw verbinden
+Hosts	Hosts
+Address	Adres
+User name	Gebruikersnaam
+Port	Poort
+Anything you like: Home server	Wat je wilt: Thuisserver
+pi.local, 192.168.1.20 or example.com	pi.local, 192.168.1.20 of example.com
+The account on that computer	Het account op die computer
+22 unless the host says otherwise	22, tenzij de host iets anders zegt
+Optional	Optioneel
+Needed	Verplicht
+Your user name there	Je gebruikersnaam daar
+An SSH key lets this handheld sign in to your computers without a password.	Met een SSH-sleutel logt deze handheld zonder wachtwoord in op je computers.
+Open a host, then Add my key: you type its password once, and never again.	Open een host en kies Mijn sleutel toevoegen: je typt het wachtwoord één keer, en daarna nooit meer.
+The secret half never leaves the handheld.	De geheime helft verlaat de handheld nooit.
+Scroll back	Terugscrollen

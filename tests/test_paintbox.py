@@ -173,7 +173,7 @@ class PaintboxApp(unittest.TestCase):
         rows = self.picture()
         x, y = pic(60, 200)
         self.assertTrue(near(rows[y][x], RED))
-        self.assertTrue(near(rows[y][W - x], RED))  # mirrored across the middle
+        self.assertTrue(near(rows[y][W - 1 - x], RED))  # mirrored across the middle
         self.run_app('--frames', '3', '--script', 'sym 0; stamp 0; size 2; stamp-at 248,188; save')
         x, y = pic(248, 188)
         stamp = {
@@ -196,6 +196,15 @@ class PaintboxApp(unittest.TestCase):
         self.assertTrue(near(rows[y][W - 1 - x], BLACK, 30))
         self.run_app('--frames', '3', '--script', 'clear; save')
         self.assertTrue(all(c == WHITE for row in self.picture()[::20] for c in row[::20]))
+
+    def test_effects_preview_the_picture_as_it_is_now(self):
+        # Negative chosen once (then undone), effects opened again (Negative previewed on blank paper) and left, a
+        # line drawn, effects opened and Negative applied: the line is in the result, not the old preview's sheet.
+        script = 'new 0; effect 8; undo; effects; ink 0; size 4; stroke 20,100 20,300; effects; effect 8; save'
+        self.run_app('--frames', '3', '--script', script)
+        rows = self.picture()
+        self.assertEqual(self.at(rows, 300, 200), (0, 0, 0))
+        self.assertTrue(near(self.at(rows, 20, 200), WHITE, 40))  # the ink (34, 28, 28) turned over
 
     def test_colouring_pages_are_kept_at_once(self):
         self.run_app('--frames', '3', '--script', 'new 4')

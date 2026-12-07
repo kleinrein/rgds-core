@@ -52,6 +52,7 @@
 #include "launcher/voice_toy_ui.hpp"
 #include "launcher/toast.hpp"
 #include "launcher/control_center.hpp"
+#include "launcher/cc_glyphs.hpp"
 #include "launcher/beam.hpp"
 #include "launcher/nearby.hpp"
 #include "launcher/music_ui.hpp"
@@ -4669,8 +4670,7 @@ class App {
     bool nearby_animating(Uint32 now) const;
 
     struct CcTileLook {
-        SettingsIcon icon = SettingsIcon::Spark;
-        bool airplane = false; // drawn by cc_airplane_icon: there is no plane among the settings symbols
+        CcGlyph glyph = CcGlyph::Gear; // the shade's own symbols (cc_glyphs.hpp)
         std::string title;
         bool lit = false, enabled = true, busy = false;
     };
@@ -4723,11 +4723,9 @@ class App {
     void cc_slide(int item, int x);
     int cc_sheet_hit(int x, int y);
     bool cc_top_touch(int kind, int x, int y, Uint32 now);
-    void cc_airplane_icon(SDL_Renderer* r, int cx, int cy, int size, Color ink);
+    void cc_glyph(SDL_Renderer* r, CcGlyph glyph, int cx, int cy, int size, Color ink, int alpha = 255);
     void cc_symbol(SDL_Renderer* r, SettingsIcon icon, int cx, int cy, int size, Color ink);
-    template <class Paint> void cc_painted(SDL_Renderer* r, int id, int cx, int cy, int size, Color ink, Paint&& paint);
-    std::map<std::tuple<SDL_Renderer*, int, int>, SDL_Texture*> cc_symbols; // cc_painted's, at panel pixels
-    void cc_plane(SDL_Renderer* r, int cx, int cy, int size, Color ink);
+    std::map<std::tuple<SDL_Renderer*, int, int>, SDL_Texture*> cc_symbols; // cc_glyph's, at panel pixels
     void cc_body(SDL_Renderer* r, SDL_Rect b, int radius, Color body, bool pressed);
     void cc_cover(SDL_Renderer* r, const std::string& key, SDL_Rect box, int source);
     void cc_card(SDL_Renderer* r, SDL_Rect b, double lit, bool pressed, bool focused, bool enabled, int radius);
@@ -4738,8 +4736,7 @@ class App {
 
     // The About card (Sheet::About): a control's name, state, data (a level, friends' names) and what it is for.
     struct CcAbout {
-        SettingsIcon icon = SettingsIcon::Info;
-        bool airplane = false;
+        CcGlyph glyph = CcGlyph::Gear;
         std::string name, state, data, what;
     };
 

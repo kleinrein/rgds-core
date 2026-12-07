@@ -31,7 +31,7 @@ Not in scope: paid apps, accounts, ratings or reviews by users, a web store fron
 | Finding | Where | Consequence |
 | --- | --- | --- |
 | An `app.ini` is filed under the Ports system | `src/launcher/model.hpp:287` (`system_for_path`) | A new `apps` system in `systems()` (`model.hpp:103`), its own scan of `/data/apps` |
-| Ports launch through the PortMaster core id | `src/launcher/game_launch.hpp:61` | `apps` launches the same way (`runtime/port_runner.py`): one cgroup, Home freeze, Quit ends the tree |
+| Ports launch through the PortMaster core id | `src/launcher/game_launch.hpp:61` | `apps` launches the same way (`src/runtime/launch_ports.hpp`): one cgroup, Home freeze, Quit ends the tree |
 | Kid rules know only `allow_ports` | `src/launcher/profile_visibility.hpp:27` | `allow_apps` beside it, plus a per-app `rating` so an approved calculator is not hidden with the ports |
 | Manuals skip ports; playtime has a colour per system | `manual_mark.hpp:32`, `playtime_screen.hpp:27` | `apps` added to both lists |
 | On RG DS OS an app gets **only the top panel**; the bottom shows our info page | `docs/APPS.md` | Most planned apps need touch on the lower screen: a two-screen mode comes first (section 5) |
@@ -167,6 +167,7 @@ across the hinge as one motion (the kit has helpers for that). What each launch 
 | Puzzle pack | ours | solitaire, sudoku, picture logic, mines |
 | Snake | ours, included | the launcher's easter egg moved into an app (2026-12-01): in the image, installed on first start, removable; the five taps on the battery open it |
 | Chess | ours | Stockfish (GPL) with our board; two handhelds over Nearby later |
+| Terminal | ours | `apps/terminal` (2026-12-07): the system's OpenSSH `ssh` or bash on a pseudo-terminal, our own xterm screen (`vt.hpp`) in JetBrains Mono (OFL, baked by `make_font.py`), hosts list, Add my key, a shell keyboard below. PEGI 18 (a root shell). Self-tests and ssh run on the Plus; the panels not tried yet |
 | Internet radio | ours | radio-browser.info, played by the music engine |
 | Free books | pack | Project Gutenberg / Standard Ebooks picks and Pepper&Carrot for the Media books reader |
 | Themes, bezels, startup sounds, shaders | pack | our own art |

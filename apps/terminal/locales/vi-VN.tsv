@@ -1,0 +1,52 @@
+# UTF-8 source	translation. One entry per line.
+This handheld	Máy cầm tay này
+That address has characters ssh cannot use	Địa chỉ có ký tự mà ssh không dùng được
+Make a key first	Hãy tạo khóa trước
+Adding your key	Đang thêm khóa của bạn
+Shell closed	Shell đã đóng
+Connection closed	Kết nối đã đóng
+Small text	Chữ nhỏ
+Medium text	Chữ vừa
+Large text	Chữ lớn
+Type the host's address	Nhập địa chỉ máy chủ
+The port is a number from 1 to 65535	Cổng là một số từ 1 đến 65535
+Host removed	Đã xóa máy chủ
+Could not make a key	Không tạo được khóa
+Could not save the key	Không lưu được khóa
+New key made	Đã tạo khóa mới
+Terminal	Terminal
+No key yet.	Chưa có khóa.
+With a key you sign in without typing a password.	Có khóa, bạn đăng nhập mà không cần gõ mật khẩu.
+This is the public half: it is safe to share.	Đây là nửa công khai: chia sẻ an toàn.
+New host	Máy chủ mới
+Add a host	Thêm máy chủ
+Your key is ready: add it to a host to sign in without a password.	Khóa đã sẵn sàng: thêm vào một máy chủ để đăng nhập không cần mật khẩu.
+Sign in with the host's password, or make a key with Y.	Đăng nhập bằng mật khẩu của máy chủ, hoặc tạo khóa bằng Y.
+In a session	Trong phiên
+Your key	Khóa của bạn
+A shell on RG DS	Shell trên RG DS
+A computer, a server, a Raspberry Pi...	Máy tính, máy chủ, Raspberry Pi...
+Edit host	Sửa máy chủ
+Delete?	Xóa?
+Add my key	Thêm khóa của tôi
+Change	Đổi
+Make a key	Tạo khóa
+Replace the key?	Thay khóa?
+Make a new key	Tạo khóa mới
+Close?	Đóng?
+Connect again	Kết nối lại
+Hosts	Máy chủ
+Address	Địa chỉ
+User name	Tên người dùng
+Port	Cổng
+Anything you like: Home server	Tùy bạn: Máy chủ ở nhà
+pi.local, 192.168.1.20 or example.com	pi.local, 192.168.1.20 hoặc example.com
+The account on that computer	Tài khoản trên máy đó
+22 unless the host says otherwise	22 trừ khi máy chủ nói khác
+Optional	Không bắt buộc
+Needed	Bắt buộc
+Your user name there	Tên người dùng của bạn ở đó
+An SSH key lets this handheld sign in to your computers without a password.	Khóa SSH cho phép máy cầm tay này đăng nhập vào máy tính của bạn mà không cần mật khẩu.
+Open a host, then Add my key: you type its password once, and never again.	Mở một máy chủ rồi chọn Thêm khóa của tôi: bạn gõ mật khẩu một lần, rồi không bao giờ nữa.
+The secret half never leaves the handheld.	Nửa bí mật không bao giờ rời khỏi máy cầm tay.
+Scroll back	Cuộn lại

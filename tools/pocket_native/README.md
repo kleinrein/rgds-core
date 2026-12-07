@@ -4,7 +4,7 @@
 (MIT, Rust, a Zakuro fork), `~/dev/pocket-native-rgds`, branch `rgds`. The plan, the launch rules and the
 measurements are in [docs/POCKET_NATIVE_PLAN.md](../../docs/POCKET_NATIVE_PLAN.md).
 
-What the fork adds to upstream 0.6.5: `frontend/src/rgds.rs`, the shared game menu's files (control file, `.blocked`
+What the fork adds to upstream 0.6.6 (tag v0.6.6, 2026-12-03): `frontend/src/rgds.rs`, the shared game menu's files (control file, `.blocked`
 hold with the menu's picture from `RGDS_OVERLAY_FILE` over both panels, `.capture` pictures, quit). Nothing else:
 KMS on both panels, our pad (`retrogame_joypad`, read as Anbernic's RK3566 numbering) and both Goodix touch screens
 already work on RG DS OS with the system Mesa (Panfrost, GLES 3.1).

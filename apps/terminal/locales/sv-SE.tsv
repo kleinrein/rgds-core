@@ -1,0 +1,52 @@
+# UTF-8 source	translation. One entry per line.
+This handheld	Den här handhållna
+That address has characters ssh cannot use	Adressen har tecken som ssh inte kan använda
+Make a key first	Skapa en nyckel först
+Adding your key	Lägger till din nyckel
+Shell closed	Skalet stängdes
+Connection closed	Anslutningen stängdes
+Small text	Liten text
+Medium text	Mellanstor text
+Large text	Stor text
+Type the host's address	Skriv värdens adress
+The port is a number from 1 to 65535	Porten är ett tal från 1 till 65535
+Host removed	Värden borttagen
+Could not make a key	Kunde inte skapa en nyckel
+Could not save the key	Kunde inte spara nyckeln
+New key made	Ny nyckel skapad
+Terminal	Terminal
+No key yet.	Ingen nyckel än.
+With a key you sign in without typing a password.	Med en nyckel loggar du in utan att skriva ett lösenord.
+This is the public half: it is safe to share.	Det här är den publika halvan: den är säker att dela.
+New host	Ny värd
+Add a host	Lägg till en värd
+Your key is ready: add it to a host to sign in without a password.	Din nyckel är klar: lägg till den på en värd för att logga in utan lösenord.
+Sign in with the host's password, or make a key with Y.	Logga in med värdens lösenord, eller skapa en nyckel med Y.
+In a session	I en session
+Your key	Din nyckel
+A shell on RG DS	Ett skal på RG DS
+A computer, a server, a Raspberry Pi...	En dator, en server, en Raspberry Pi...
+Edit host	Redigera värd
+Delete?	Ta bort?
+Add my key	Lägg till min nyckel
+Change	Ändra
+Make a key	Skapa en nyckel
+Replace the key?	Ersätta nyckeln?
+Make a new key	Skapa en ny nyckel
+Close?	Stänga?
+Connect again	Anslut igen
+Hosts	Värdar
+Address	Adress
+User name	Användarnamn
+Port	Port
+Anything you like: Home server	Vad du vill: Hemserver
+pi.local, 192.168.1.20 or example.com	pi.local, 192.168.1.20 eller example.com
+The account on that computer	Kontot på den datorn
+22 unless the host says otherwise	22 om inte värden säger annat
+Optional	Valfritt
+Needed	Krävs
+Your user name there	Ditt användarnamn där
+An SSH key lets this handheld sign in to your computers without a password.	En SSH-nyckel låter den här handhållna logga in på dina datorer utan lösenord.
+Open a host, then Add my key: you type its password once, and never again.	Öppna en värd och välj Lägg till min nyckel: du skriver lösenordet en gång, och aldrig mer.
+The secret half never leaves the handheld.	Den hemliga halvan lämnar aldrig den handhållna.
+Scroll back	Rulla tillbaka

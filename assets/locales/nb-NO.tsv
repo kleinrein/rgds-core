@@ -2116,6 +2116,7 @@ DSiWare needs the DS and DSi BIOS files in the BIOS folder	DSiWare trenger BIOS-
 This .cia is encrypted: copy the decrypted DSiWare file instead	Denne .cia-filen er kryptert: kopier den dekrypterte DSiWare-filen i stedet
 This .cia is not a DSiWare file	Denne .cia-filen er ikke en DSiWare-fil
 This 3DS game file is damaged or incomplete: copy it to the card again	Denne 3DS-spillfilen er skadet eller ufullstendig: kopier den til kortet på nytt
+This zip file cannot be read: unzip the game and copy it to the card again	Denne zip-filen kan ikke leses: pakk ut spillet og kopier det til kortet på nytt
 Little kid	Lite barn
 Big pictures, one tap to play. No menus.	Store bilder, ett trykk for å spille. Ingen menyer.
 For the smallest players: just their games, as big pictures. One tap plays, and there are no menus or settings to get lost in.	For de minste: bare spillene deres, som store bilder. Ett trykk starter, og det er ingen menyer eller innstillinger å gå seg vill i.

@@ -1,0 +1,52 @@
+# UTF-8 source	translation. One entry per line.
+This handheld	Esta consola
+That address has characters ssh cannot use	O endereço tem caracteres que o ssh não pode usar
+Make a key first	Crie primeiro uma chave
+Adding your key	A adicionar a sua chave
+Shell closed	Shell fechada
+Connection closed	Ligação fechada
+Small text	Texto pequeno
+Medium text	Texto médio
+Large text	Texto grande
+Type the host's address	Escreva o endereço do anfitrião
+The port is a number from 1 to 65535	A porta é um número de 1 a 65535
+Host removed	Anfitrião removido
+Could not make a key	Não foi possível criar uma chave
+Could not save the key	Não foi possível guardar a chave
+New key made	Nova chave criada
+Terminal	Terminal
+No key yet.	Ainda sem chave.
+With a key you sign in without typing a password.	Com uma chave entra sem escrever uma palavra-passe.
+This is the public half: it is safe to share.	Esta é a metade pública: pode partilhá-la em segurança.
+New host	Novo anfitrião
+Add a host	Adicionar um anfitrião
+Your key is ready: add it to a host to sign in without a password.	A sua chave está pronta: adicione-a a um anfitrião para entrar sem palavra-passe.
+Sign in with the host's password, or make a key with Y.	Entre com a palavra-passe do anfitrião, ou crie uma chave com Y.
+In a session	Numa sessão
+Your key	A sua chave
+A shell on RG DS	Uma shell na RG DS
+A computer, a server, a Raspberry Pi...	Um computador, um servidor, um Raspberry Pi...
+Edit host	Editar anfitrião
+Delete?	Eliminar?
+Add my key	Adicionar a minha chave
+Change	Alterar
+Make a key	Criar uma chave
+Replace the key?	Substituir a chave?
+Make a new key	Criar uma nova chave
+Close?	Fechar?
+Connect again	Ligar novamente
+Hosts	Anfitriões
+Address	Endereço
+User name	Nome de utilizador
+Port	Porta
+Anything you like: Home server	O que quiser: Servidor de casa
+pi.local, 192.168.1.20 or example.com	pi.local, 192.168.1.20 ou example.com
+The account on that computer	A conta nesse computador
+22 unless the host says otherwise	22, salvo indicação do anfitrião
+Optional	Opcional
+Needed	Obrigatório
+Your user name there	O seu nome de utilizador lá
+An SSH key lets this handheld sign in to your computers without a password.	Uma chave SSH permite que esta consola entre nos seus computadores sem palavra-passe.
+Open a host, then Add my key: you type its password once, and never again.	Abra um anfitrião e escolha Adicionar a minha chave: escreve a palavra-passe uma vez, e nunca mais.
+The secret half never leaves the handheld.	A metade secreta nunca sai da consola.
+Scroll back	Recuar

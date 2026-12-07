@@ -1,0 +1,52 @@
+# UTF-8 source	translation. One entry per line.
+This handheld	This handheld
+That address has characters ssh cannot use	That address has characters ssh cannot use
+Make a key first	Make a key first
+Adding your key	Adding your key
+Shell closed	Shell closed
+Connection closed	Connection closed
+Small text	Small text
+Medium text	Medium text
+Large text	Large text
+Type the host's address	Type the host's address
+The port is a number from 1 to 65535	The port is a number from 1 to 65535
+Host removed	Host removed
+Could not make a key	Could not make a key
+Could not save the key	Could not save the key
+New key made	New key made
+Terminal	Terminal
+No key yet.	No key yet.
+With a key you sign in without typing a password.	With a key you sign in without typing a password.
+This is the public half: it is safe to share.	This is the public half: it is safe to share.
+New host	New host
+Add a host	Add a host
+Your key is ready: add it to a host to sign in without a password.	Your key is ready: add it to a host to sign in without a password.
+Sign in with the host's password, or make a key with Y.	Sign in with the host's password, or make a key with Y.
+In a session	In a session
+Your key	Your key
+A shell on RG DS	A shell on RG DS
+A computer, a server, a Raspberry Pi...	A computer, a server, a Raspberry Pi...
+Edit host	Edit host
+Delete?	Delete?
+Add my key	Add my key
+Change	Change
+Make a key	Make a key
+Replace the key?	Replace the key?
+Make a new key	Make a new key
+Close?	Close?
+Connect again	Connect again
+Hosts	Hosts
+Address	Address
+User name	User name
+Port	Port
+Anything you like: Home server	Anything you like: Home server
+pi.local, 192.168.1.20 or example.com	pi.local, 192.168.1.20 or example.com
+The account on that computer	The account on that computer
+22 unless the host says otherwise	22 unless the host says otherwise
+Optional	Optional
+Needed	Needed
+Your user name there	Your user name there
+An SSH key lets this handheld sign in to your computers without a password.	An SSH key lets this handheld sign in to your computers without a password.
+Open a host, then Add my key: you type its password once, and never again.	Open a host, then Add my key: you type its password once, and never again.
+The secret half never leaves the handheld.	The secret half never leaves the handheld.
+Scroll back	Scroll back

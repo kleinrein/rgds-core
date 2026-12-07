@@ -186,6 +186,21 @@ class RgdsRunPortPlanTests(unittest.TestCase):
         other.write_text("x")
         self.same(self.work / "portmaster/ports/readme.txt", error="A port is started from its .sh script")
 
+    def test_a_pocket_native_kit_launcher_needs_no_portmaster(self):
+        # the kit's output copied into ports as it is: <Game>.sh beside pocket-native/ with the game's build
+        title = "0004000000030700"
+        self.t("portmaster/ports/Mario Kart 7.sh"
+               ).write_text(f'#!/bin/bash\nexec "$(dirname "$0")/pocket-native/run.sh" {title}\n')
+        self.t("portmaster/ports/pocket-native/run.sh").write_text("#!/bin/bash\n")
+        build = self.t(f"portmaster/ports/pocket-native/games/{title}/title.so")
+        build.write_bytes(b"\x7fELF")
+        rom = self.work / "portmaster/ports/Mario Kart 7.sh"
+        plan = self.same(rom)
+        self.assertEqual(plan["command"], ["bash", str(rom)])
+        # without its build it is any other port again
+        build.unlink()
+        self.same(rom, error="PortMaster is not installed")
+
     def test_armhf_ports_get_the_loader_and_their_programs_patched(self):
         self.install_portmaster()
         self.t("portmaster/rgds/armhf/ld-linux-armhf.so.3").write_bytes(b"loader" * 300)
@@ -276,9 +291,11 @@ class RgdsRunPortPlanTests(unittest.TestCase):
         self.t("rgds/userdata/apps/tool/cache/big.bin").write_text("a cache")
         self.t("rgds/userdata/profiles/p2/ds.ini").write_text("name=Kid\n")
         self.t("rgds/userdata/profiles/p3/apps/tool/mine.txt").write_text("already its own")
-        self.t("rgds/userdata/profiles/index.ini").write_text("[p2]\nname=Kid\n[p3]\nname=Other\n")
+        self.t("rgds/userdata/profiles/p4/profile.ini").write_text("name=Kid\nrestricted=1\n")
+        self.t("rgds/userdata/profiles/index.ini").write_text("[p2]\nname=Kid\n[p3]\nname=Other\n[p4]\nname=Kid\n")
         self.t("rgds/userdata/profiles/active").write_text("p2\n")
         plan = self.same(rom)
+        self.assertFalse(self.t("rgds/userdata/profiles/p4/apps/tool").exists())  # a Kid gets none of the owner's
         self.assertEqual(plan["env"]["RGDS_APP_DATA"], str(self.data / "profiles/p2/apps/tool"))
         self.assertEqual(plan["env"]["RGDS_PLAYER_DATA"], str(self.data / "profiles/p2"))
         self.assertEqual(plan["env"]["RGDS_DATA"], str(self.data))

@@ -65,19 +65,27 @@ public:
 
     bool available() const { return !fds.empty(); }
 
-    // Sleep until any input device reports an event or the timeout expires.
+    // Other descriptors that end the wait when readable (an app's pseudo-terminal, rgds-appkit's watch_fd). They are
+    // only polled, never read: their owner drains them.
+    std::vector<int> extra;
+
+    // Sleep until any input device reports an event, an `extra` descriptor is readable or the timeout expires.
     void wait(int timeout) {
 #ifdef __linux__
         std::vector<pollfd> set;
-        set.reserve(fds.size());
+        set.reserve(fds.size() + extra.size());
         for (int fd : fds) {
+            set.push_back({fd, POLLIN, 0});
+        }
+        for (int fd : extra) {
             set.push_back({fd, POLLIN, 0});
         }
         if (::poll(set.data(), set.size(), std::max(timeout, 0)) <= 0) {
             return;
         }
         input_event events[32];
-        for (const auto& item : set) {
+        for (size_t i = 0; i < fds.size(); i++) {
+            const auto& item = set[i];
             if (item.revents & POLLIN) {
                 while (::read(item.fd, events, sizeof(events)) > 0) {}
             }

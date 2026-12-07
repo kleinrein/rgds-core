@@ -267,8 +267,9 @@ def _package():
                 info = zipfile.ZipInfo(str(source.relative_to(scratch / "card")), (2026, 10, 5, 0, 0, 0))
                 info.compress_type = zipfile.ZIP_DEFLATED
                 executable = source.suffix == ".sh" or source.name in (
-                    "rgds-launcher", "rgds-run", "rgds-experimental", "rgds-experimental-vulkan", "rgds-play", "smbd",
-                    "smbpasswd", "smbclient", "samba-dcerpcd", "rpcd_classic", "rpcd_winreg", "rpcd_lsad"
+                    "rgds-launcher", "rgds-run", "rgds-experimental", "rgds-experimental-vulkan", "rgds-twin",
+                    "rgds-play", "smbd", "smbpasswd", "smbclient", "samba-dcerpcd", "rpcd_classic", "rpcd_winreg",
+                    "rpcd_lsad"
                 )
                 info.external_attr = (0o100755 if executable else 0o100644) << 16
                 output.writestr(info, source.read_bytes())

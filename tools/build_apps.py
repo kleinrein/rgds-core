@@ -134,6 +134,9 @@ def build_app(folder, target, includes):
     # The app's own translations (tr() in the kit): apps/<id>/locales/<language>.tsv.
     if (folder / 'locales').is_dir():
         shutil.copytree(folder / 'locales', staged / 'locales', dirs_exist_ok=True)
+    # Files the program reads beside itself (the Terminal's baked fonts): apps/<id>/assets/.
+    if (folder / 'assets').is_dir():
+        shutil.copytree(folder / 'assets', staged / 'assets', dirs_exist_ok=True)
     check = subprocess.run(
         [sys.executable, str(ROOT / 'runtime/apps.py'), 'check',
          str(staged)], cwd=ROOT, capture_output=True, text=True

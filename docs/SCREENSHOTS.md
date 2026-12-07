@@ -11,10 +11,10 @@
 | Where | How |
 |---|---|
 | Any game under the bridge | rgds-run writes a `shot-…` token to `emulator.control.capture`. The overlay saves each panel as it is presented: SDL renderer, DSCore's direct canvas, or the GL swap for GPU engines (`capture_gl`). Captures are taken before the HUD, so menus, toasts and the flash never appear in them. |
-| Game menu tile | Saves the frame the menu captured when it opened, which is the game behind the menu. |
+| Game menu tile | Saves the frame the menu captured when it opened, which is the game behind the menu. The menu waits for both panels before it pauses the game (the lower one gets 50 ms after the upper one), so the tile saves both screens. Until 2026-12-06 it stopped at the upper panel and the tile saved only that one. |
 | Launcher | The same path as `session/capture-request`, drawn into `session/launcher-shot-{top,bottom}.bmp`. |
 
-A panel that never presents within 0.5 s is left out, for example a one-window engine. In that case only the panel that did present is saved.
+A panel that never presents within 1 s is left out, for example a one-window engine. In that case only the panel that did present is saved.
 
 ## Feedback
 
@@ -36,6 +36,11 @@ A panel that never presents within 0.5 s is left out, for example a one-window e
 - The game key is `library.game_key(rom)`. Pictures taken in the menus use the key `launcher`.
 - Saving needs only the standard library: a BMP reader, PNG output through zlib, and nearest-neighbour scaling.
 - The launcher runs the script for every change: `save`, `index`, `delete`, `view`, `cover` and `screens`. One copy of the code owns the format.
+
+## Getting pictures off the handheld
+
+- **File sharing** (its Control Center tile) has a **Screenshots** share: the playing profile's `screenshots/` folder, one folder per game. Pictures removed or copied in there show up in the Album the next time it opens.
+- **Send to phone** (Album > Y) serves the album to a phone or computer on the same network, with a QR code. See below.
 
 ## Album page (Home > Album; Settings > Library until 2026-11-24)
 

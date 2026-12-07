@@ -1460,7 +1460,24 @@ class Beam:
                 self.publish()
                 if wanted is None and self.job is None:
                     if now() - quiet_since > 3 and not select.select([commands], [], [], 0)[0]:
-                        break
+                        # Deaf first, then one last look: a command that came in between the look above and the
+                        # unlink was taken by the launcher as sent, and is served here instead of closed unread.
+                        self.socket_path.unlink(missing_ok=True)
+                        late = []
+                        while True:
+                            try:
+                                late.append(commands.recv(1 << 16, socket.MSG_DONTWAIT))
+                            except BlockingIOError:
+                                break
+                        if not late:
+                            break
+                        commands.close()
+                        commands = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+                        commands.bind(str(self.socket_path))
+                        os.chmod(self.socket_path, 0o600)
+                        for message in late:
+                            self.handle(message)
+                        quiet_since = now()
                 else:
                     quiet_since = now()
         finally:

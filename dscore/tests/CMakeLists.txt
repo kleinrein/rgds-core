@@ -201,6 +201,13 @@ if(DSPERATE_NET)
   add_test(NAME slirp_driver COMMAND test_slirp_driver)
 endif()
 
+# Local wireless: which of two handhelds that both host gives way (the USB network's address must not decide).
+if(TARGET dsperate_net)
+  add_executable(test_lan_rival lan_rival_test.cpp)
+  target_link_libraries(test_lan_rival PRIVATE dsperate_net)
+  add_test(NAME lan_rival COMMAND test_lan_rival)
+endif()
+
 add_executable(test_nand_fs nand_fs_test.cpp)
 target_link_libraries(test_nand_fs PRIVATE dsperate_core)
 add_test(NAME nand_fs COMMAND test_nand_fs)

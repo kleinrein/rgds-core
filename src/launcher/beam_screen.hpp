@@ -226,7 +226,12 @@ void App::beam_visible(bool on) {
         json << "{\"cmd\":\"visible\",\"minutes\":10,\"name\":" << std::quoted(name) << "}";
         beam_command(json.str());
     } else {
-        beam.pending.clear(); // a helper still starting that is asked for nothing leaves by itself
+        // Only the asks to be seen are taken back: a send or an accept still waiting for the helper is kept. A
+        // helper still starting that is then asked for nothing leaves by itself.
+        beam.pending.erase(
+            std::remove_if(beam.pending.begin(), beam.pending.end(),
+                           [](const std::string& c) { return c.find("\"cmd\":\"visible\"") != std::string::npos; }),
+            beam.pending.end());
         if (beam_running()) {
             beam_say("{\"cmd\":\"hide\"}");
         }

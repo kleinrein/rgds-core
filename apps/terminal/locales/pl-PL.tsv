@@ -1,0 +1,52 @@
+# UTF-8 source	translation. One entry per line.
+This handheld	Ta konsola
+That address has characters ssh cannot use	Adres zawiera znaki, których ssh nie może użyć
+Make a key first	Najpierw utwórz klucz
+Adding your key	Dodawanie klucza
+Shell closed	Powłoka zamknięta
+Connection closed	Połączenie zamknięte
+Small text	Mały tekst
+Medium text	Średni tekst
+Large text	Duży tekst
+Type the host's address	Wpisz adres hosta
+The port is a number from 1 to 65535	Port to liczba od 1 do 65535
+Host removed	Host usunięty
+Could not make a key	Nie udało się utworzyć klucza
+Could not save the key	Nie udało się zapisać klucza
+New key made	Utworzono nowy klucz
+Terminal	Terminal
+No key yet.	Brak klucza.
+With a key you sign in without typing a password.	Z kluczem logujesz się bez wpisywania hasła.
+This is the public half: it is safe to share.	To jest część publiczna: można ją bezpiecznie udostępniać.
+New host	Nowy host
+Add a host	Dodaj host
+Your key is ready: add it to a host to sign in without a password.	Twój klucz jest gotowy: dodaj go do hosta, aby logować się bez hasła.
+Sign in with the host's password, or make a key with Y.	Zaloguj się hasłem hosta albo utwórz klucz przyciskiem Y.
+In a session	W sesji
+Your key	Twój klucz
+A shell on RG DS	Powłoka na RG DS
+A computer, a server, a Raspberry Pi...	Komputer, serwer, Raspberry Pi...
+Edit host	Edytuj host
+Delete?	Usunąć?
+Add my key	Dodaj mój klucz
+Change	Zmień
+Make a key	Utwórz klucz
+Replace the key?	Zastąpić klucz?
+Make a new key	Utwórz nowy klucz
+Close?	Zamknąć?
+Connect again	Połącz ponownie
+Hosts	Hosty
+Address	Adres
+User name	Nazwa użytkownika
+Port	Port
+Anything you like: Home server	Dowolna: Serwer domowy
+pi.local, 192.168.1.20 or example.com	pi.local, 192.168.1.20 lub example.com
+The account on that computer	Konto na tamtym komputerze
+22 unless the host says otherwise	22, chyba że host podaje inny
+Optional	Opcjonalne
+Needed	Wymagane
+Your user name there	Twoja nazwa użytkownika tam
+An SSH key lets this handheld sign in to your computers without a password.	Klucz SSH pozwala tej konsoli logować się na twoje komputery bez hasła.
+Open a host, then Add my key: you type its password once, and never again.	Otwórz host i wybierz Dodaj mój klucz: wpiszesz jego hasło raz i nigdy więcej.
+The secret half never leaves the handheld.	Tajna część nigdy nie opuszcza konsoli.
+Scroll back	Przewiń wstecz

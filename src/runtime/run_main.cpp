@@ -97,6 +97,15 @@ bool player_refusal(const std::string& message) {
            message == "This 3DS game file is damaged or incomplete: copy it to the card again";
 }
 
+// A .zip the C++ reader cannot open (ZIP64, bzip2/LZMA members, encryption, DSiWare inside a zip). Python's zipfile
+// once took these as a fallback; that path is gone, so the player is told what to do instead of LAUNCH ERROR 1.
+constexpr const char* zip_refusal = "This zip file cannot be read: unzip the game and copy it to the card again";
+
+bool zip_unsupported(const std::string& message) {
+    return message.find("ZIP") != std::string::npos || message.find(".zip") != std::string::npos ||
+           message == "no zlib to inflate this archive";
+}
+
 // emulators.launch_message: src/launcher/game_launch.hpp reads this file.
 void launch_message(const fs::path& data, const std::string& message) {
     try {
@@ -168,6 +177,9 @@ int main(int argc, char** argv) {
         return run(launch);
     } catch (const Unsupported& why) {
         std::cerr << "RGDS emulator: " << why.what() << std::endl;
+        if (a.action == "launch" && zip_unsupported(why.what())) {
+            launch_message(a.launch.data, zip_refusal);
+        }
         return a.action == "plan" && a.json ? 3 : 1;
     } catch (const OsError& error) {
         std::cerr << "RGDS emulator: " << error.what() << std::endl;

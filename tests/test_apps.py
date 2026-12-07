@@ -2,6 +2,7 @@
 them."""
 import json
 import os
+import shutil
 from pathlib import Path
 import subprocess
 import sys
@@ -203,6 +204,48 @@ class AppsTest(unittest.TestCase):
             env = apps.launch_plan(ROOT, self.data, folder / 'app.ini', {})['env']
             self.assertEqual(sorted(p.name for p in Path(env['RGDS_APP_DATA']).iterdir()), ['cache', 'config', 'share'])
             self.assertFalse((kid / 'apps/hello/diary.txt').exists())
+
+    def test_a_copy_that_fails_never_stops_the_app_and_is_tried_again(self):
+        folder = make_app(self.apps / 'hello')
+        shared = self.data / 'apps/hello'
+        shared.mkdir(parents=True)
+        (shared / 'book.txt').write_text('notes')
+        kid = self.data / 'profiles/p2'
+        kid.mkdir(parents=True)
+        (self.data / 'profiles/active').write_text('owner\n')
+        real_copy = shutil.copyfile
+
+        def full_card(src, dst, *args, **kwargs):
+            raise OSError(28, 'No space left on device')
+
+        with mock.patch('linux_platform.rgds_os', return_value=True), \
+                mock.patch.object(portmaster, 'panel_size', return_value=(640, 480)):
+            with mock.patch('shutil.copyfile', full_card):
+                apps.launch_plan(ROOT, self.data, folder / 'app.ini', {})  # starts all the same
+            self.assertFalse((self.data / 'apps' / apps.SPLIT_MARKER).exists())
+            self.assertEqual(list((kid / 'apps').iterdir()), [])  # no half copy left
+            self.assertIs(shutil.copyfile, real_copy)
+            apps.launch_plan(ROOT, self.data, folder / 'app.ini', {})
+            self.assertEqual((kid / 'apps/hello/book.txt').read_text(), 'notes')
+            self.assertTrue((self.data / 'apps' / apps.SPLIT_MARKER).is_file())
+
+    def test_a_kid_profile_gets_no_copy_of_the_owners_app_data(self):
+        folder = make_app(self.apps / 'hello')
+        shared = self.data / 'apps/hello'
+        shared.mkdir(parents=True)
+        (shared / 'diary.txt').write_text('the owner\'s')
+        kid = self.data / 'profiles/p2'
+        kid.mkdir(parents=True)
+        (kid / 'profile.ini').write_text('name=Kid\nrestricted=1\n')
+        other = self.data / 'profiles/p3'
+        other.mkdir(parents=True)
+        (self.data / 'profiles/active').write_text('owner\n')
+        with mock.patch('linux_platform.rgds_os', return_value=True), \
+                mock.patch.object(portmaster, 'panel_size', return_value=(640, 480)):
+            apps.launch_plan(ROOT, self.data, folder / 'app.ini', {})
+        self.assertFalse((kid / 'apps/hello').exists())
+        self.assertEqual((other / 'apps/hello/diary.txt').read_text(), 'the owner\'s')
+        self.assertTrue((self.data / 'apps' / apps.SPLIT_MARKER).is_file())
 
     def test_each_profile_has_its_own_app_data_and_look(self):
         folder = make_app(self.apps / 'hello')

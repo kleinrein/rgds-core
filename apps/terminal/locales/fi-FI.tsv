@@ -1,0 +1,52 @@
+# UTF-8 source	translation. One entry per line.
+This handheld	Tämä käsikonsoli
+That address has characters ssh cannot use	Osoitteessa on merkkejä, joita ssh ei voi käyttää
+Make a key first	Tee ensin avain
+Adding your key	Lisätään avaintasi
+Shell closed	Komentotulkki suljettiin
+Connection closed	Yhteys suljettiin
+Small text	Pieni teksti
+Medium text	Keskikokoinen teksti
+Large text	Suuri teksti
+Type the host's address	Kirjoita palvelimen osoite
+The port is a number from 1 to 65535	Portti on luku väliltä 1–65535
+Host removed	Palvelin poistettu
+Could not make a key	Avaimen tekeminen ei onnistunut
+Could not save the key	Avaimen tallennus ei onnistunut
+New key made	Uusi avain tehty
+Terminal	Pääte
+No key yet.	Ei vielä avainta.
+With a key you sign in without typing a password.	Avaimella kirjaudut sisään kirjoittamatta salasanaa.
+This is the public half: it is safe to share.	Tämä on julkinen puolisko: sen voi jakaa turvallisesti.
+New host	Uusi palvelin
+Add a host	Lisää palvelin
+Your key is ready: add it to a host to sign in without a password.	Avaimesi on valmis: lisää se palvelimelle, niin kirjaudut ilman salasanaa.
+Sign in with the host's password, or make a key with Y.	Kirjaudu palvelimen salasanalla tai tee avain Y:llä.
+In a session	Istunnossa
+Your key	Avaimesi
+A shell on RG DS	Komentotulkki RG DS:llä
+A computer, a server, a Raspberry Pi...	Tietokone, palvelin, Raspberry Pi...
+Edit host	Muokkaa palvelinta
+Delete?	Poistetaanko?
+Add my key	Lisää avaimeni
+Change	Muuta
+Make a key	Tee avain
+Replace the key?	Korvataanko avain?
+Make a new key	Tee uusi avain
+Close?	Suljetaanko?
+Connect again	Yhdistä uudelleen
+Hosts	Palvelimet
+Address	Osoite
+User name	Käyttäjänimi
+Port	Portti
+Anything you like: Home server	Mitä haluat: Kotipalvelin
+pi.local, 192.168.1.20 or example.com	pi.local, 192.168.1.20 tai example.com
+The account on that computer	Tili kyseisellä koneella
+22 unless the host says otherwise	22, ellei palvelin sano muuta
+Optional	Valinnainen
+Needed	Pakollinen
+Your user name there	Käyttäjänimesi siellä
+An SSH key lets this handheld sign in to your computers without a password.	SSH-avaimella tämä käsikonsoli kirjautuu tietokoneillesi ilman salasanaa.
+Open a host, then Add my key: you type its password once, and never again.	Avaa palvelin ja valitse Lisää avaimeni: kirjoitat salasanan kerran, etkä enää koskaan.
+The secret half never leaves the handheld.	Salainen puolisko ei koskaan lähde käsikonsolilta.
+Scroll back	Vieritä taaksepäin

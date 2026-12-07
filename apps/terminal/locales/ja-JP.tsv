@@ -1,0 +1,52 @@
+# UTF-8 source	translation. One entry per line.
+This handheld	この本体
+That address has characters ssh cannot use	アドレスに ssh で使えない文字があります
+Make a key first	先に鍵を作ってください
+Adding your key	鍵を追加しています
+Shell closed	シェルを閉じました
+Connection closed	接続を閉じました
+Small text	小さい文字
+Medium text	中くらいの文字
+Large text	大きい文字
+Type the host's address	ホストのアドレスを入力してください
+The port is a number from 1 to 65535	ポートは 1 から 65535 の数字です
+Host removed	ホストを削除しました
+Could not make a key	鍵を作れませんでした
+Could not save the key	鍵を保存できませんでした
+New key made	新しい鍵を作りました
+Terminal	ターミナル
+No key yet.	まだ鍵がありません。
+With a key you sign in without typing a password.	鍵があればパスワードを入力せずにログインできます。
+This is the public half: it is safe to share.	これは公開鍵です。共有しても安全です。
+New host	新しいホスト
+Add a host	ホストを追加
+Your key is ready: add it to a host to sign in without a password.	鍵の準備ができました。ホストに追加するとパスワードなしでログインできます。
+Sign in with the host's password, or make a key with Y.	ホストのパスワードでログインするか、Y で鍵を作ってください。
+In a session	セッション中
+Your key	あなたの鍵
+A shell on RG DS	RG DS のシェル
+A computer, a server, a Raspberry Pi...	パソコン、サーバー、Raspberry Pi…
+Edit host	ホストを編集
+Delete?	削除しますか?
+Add my key	自分の鍵を追加
+Change	変更
+Make a key	鍵を作る
+Replace the key?	鍵を置き換えますか?
+Make a new key	新しい鍵を作る
+Close?	閉じますか?
+Connect again	もう一度接続
+Hosts	ホスト
+Address	アドレス
+User name	ユーザー名
+Port	ポート
+Anything you like: Home server	お好きな名前: 自宅サーバー
+pi.local, 192.168.1.20 or example.com	pi.local、192.168.1.20、example.com など
+The account on that computer	そのパソコンのアカウント
+22 unless the host says otherwise	ホストの指定がなければ 22
+Optional	任意
+Needed	必須
+Your user name there	そこでのユーザー名
+An SSH key lets this handheld sign in to your computers without a password.	SSH 鍵があれば、この本体はパスワードなしでパソコンにログインできます。
+Open a host, then Add my key: you type its password once, and never again.	ホストを開いて「自分の鍵を追加」を選ぶと、パスワードの入力は一度だけで済みます。
+The secret half never leaves the handheld.	秘密鍵は本体から出ていきません。
+Scroll back	さかのぼる

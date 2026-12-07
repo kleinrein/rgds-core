@@ -524,6 +524,7 @@ public:
     fs::path folder, control, request, status, ready, trigger, home_trigger, game_menu_trigger, block;
     std::unique_ptr<sup::Proc> menu;
     std::optional<double> snapshot_deadline, shot_deadline;
+    std::optional<double> snapshot_top_at; // when the menu's capture had its upper panel; the lower gets a grace
     std::unique_ptr<sup::Proc> shot_worker;
 
     struct ShotJob {
@@ -763,7 +764,9 @@ public:
         }
         write_text(side(".capture"),
                    "shot-" + std::to_string(::getpid()) + "-" + std::to_string(monotonic_ns()) + "\n");
-        shot_deadline = sup::now() + .5;
+        // A panel presents within a frame or two, but the bridge polls the request only every 100 ms and a busy
+        // game can drop frames: a whole second before a panel is given up (the save is off the loop anyway).
+        shot_deadline = sup::now() + 1.0;
         return true;
     }
 
@@ -928,6 +931,7 @@ public:
             write_text(side(".capture"),
                        "menu-" + std::to_string(::getpid()) + "-" + std::to_string(monotonic_ns()) + "\n");
             snapshot_deadline = sup::now() + (live ? .25 : .18);
+            snapshot_top_at.reset();
             return;
         }
         open_ready();
@@ -937,16 +941,26 @@ public:
         if (!snapshot_deadline) {
             return;
         }
+        // The menu's Screenshot tile saves this capture, so both panels are waited for: stopping at the upper one
+        // paused the game before the lower one presented, and the tile saved one screen (2026-12-06). A lower panel
+        // that is not out 50 ms after the upper one (a one-window engine) is not waited for any longer.
         std::optional<fs::path> source;
         for (auto suffix : {".capture-top.bmp", ".capture-combined.bmp"}) {
             if (!source && is_file(side(suffix))) {
                 source = side(suffix);
             }
         }
-        if (!source && sup::now() < *snapshot_deadline && !child.poll()) {
+        const double now = sup::now();
+        if (source && !snapshot_top_at) {
+            snapshot_top_at = now;
+        }
+        const bool whole = source && (*source == side(".capture-combined.bmp") ||
+                                      is_file(side(".capture-bottom.bmp")) || now - *snapshot_top_at >= .05);
+        if (!whole && now < *snapshot_deadline && !child.poll()) {
             return;
         }
         snapshot_deadline.reset();
+        snapshot_top_at.reset();
         unlink_missing_ok(side(".capture"));
         if (open_stages) {
             (*open_stages)[source ? "captured" : "capture_missed"] = sup::now();

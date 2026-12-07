@@ -7,6 +7,7 @@ import io
 import json
 import os
 from pathlib import Path
+import shlex
 import shutil
 import subprocess
 import sys
@@ -38,9 +39,13 @@ OPTIONS = {
     # RetroAchievements (Casual): RG DS OS has no libcurl, so the runtime passes --cheevos-helper
     # (runtime/achievements.py serve) and the requests go through python's ssl; 2026-11-19
     'DSPERATE_CHEEVOS': 'ON',
-    'DSPERATE_NET': 'ON'  # local wireless between handhelds (ENet); 2026-10-30
+    'DSPERATE_NET': 'ON',  # local wireless between handhelds (ENet); 2026-10-30
+    # rgds-twin: the hidden second console of a Play together session, run by the engine beside it
+    # (dscore/src/frontend/sdl/twin_session.cpp); 0.9.3 shipped without it, 2026-12-06
+    'DSPERATE_HEADLESS': 'ON'
 }
-FILES = {'rgds-experimental', 'LICENSE', 'NOTICE.txt', 'source.tar.gz'}
+FILES = {'rgds-experimental', 'rgds-twin', 'LICENSE', 'NOTICE.txt', 'source.tar.gz'}
+TWIN_TARGET, TWIN_BUILT = 'dsperate-headless', 'src/frontend/headless/dsperate-headless'
 GCC_OPTIONS = base.gcc.gcc_options(OPTIONS)
 
 
@@ -187,7 +192,16 @@ def build(args):
     gcc_build = getattr(args, 'compiler', 'zig') == base.gcc.COMPILER
     if gcc_build:
         # The Lima VM links against its own SDL2 development files: no link SDK needed.
-        return publish(source, files, args, *base.gcc.build(source, 'rgds-experimental', GCC_OPTIONS))
+        binary, record = base.gcc.build(source, 'rgds-experimental', GCC_OPTIONS)
+        # the same configured tree in the VM, so both programs come from one compile of the source
+        twin = binary.with_name('rgds-twin')
+        twin.unlink(missing_ok=True)
+        base.gcc.vm(
+            f'set -euo pipefail; cd $HOME/rgds-gcc/rgds-experimental && '
+            f'cmake --build build --target {TWIN_TARGET} -j4 > twin.log 2>&1 || {{ tail -40 twin.log; exit 1; }}; '
+            f'strip -o {shlex.quote(str(twin))} build/{TWIN_BUILT}'
+        )
+        return publish(source, files, args, binary, record, twin)
     sdk = base.sdl_sdk(getattr(args, 'fetch', False), args.jobs)
     tool = {name: base.find_tool(name) for name in ('zig', 'cmake', 'ninja')}
     env = base.cross_environment('zig-rgds-experimental')
@@ -200,11 +214,13 @@ def build(args):
             'CMAKE_PREFIX_PATH': str(sdk)
         }, env
     )
-    base.run([tool['cmake'], '--build', build_dir, '--target', 'dsperate', '--parallel', args.jobs], env=env)
-    return publish(source, files, args, build_dir / 'src/frontend/sdl/dsperate', None)
+    base.run(
+        [tool['cmake'], '--build', build_dir, '--target', 'dsperate', TWIN_TARGET, '--parallel', args.jobs], env=env
+    )
+    return publish(source, files, args, build_dir / 'src/frontend/sdl/dsperate', None, build_dir / TWIN_BUILT)
 
 
-def publish(source, files, args, binary, gcc_record):
+def publish(source, files, args, binary, gcc_record, twin):
     actual = {p.relative_to(source).as_posix(): base.digest(p) for p in source.rglob('*') if p.is_file()}
     if actual != files: raise ValueError('Experimental source changed during compilation')
     if source_hash() != fingerprint(files): raise ValueError('dscore/ was edited during the build; build again')
@@ -213,6 +229,7 @@ def publish(source, files, args, binary, gcc_record):
     pending = Path(tempfile.mkdtemp(prefix='.rgds-experimental-', dir=output.parent))
     try:
         shutil.copy2(binary, pending / 'rgds-experimental')
+        shutil.copy2(twin, pending / 'rgds-twin')
         shutil.copy2(source / 'LICENSE', pending / 'LICENSE')
         (pending / 'NOTICE.txt').write_text(
             'RG DS Experimental 1: modified DSperate, GPL-3.0-or-later.\n'

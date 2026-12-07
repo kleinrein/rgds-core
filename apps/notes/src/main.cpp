@@ -17,6 +17,7 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -68,33 +69,155 @@ std::string env_data_folder() {
     return (fs::path(home ? home : ".") / ".rgds-apps" / "notes").string();
 }
 
-std::vector<Note> read_notes(const std::string& data, std::string* set_aside) {
+bool read_note(const fs::path& path, Note& n) {
+    std::string body;
+    return notes::read_file(path.string(), body) && notes::parse(body, n);
+}
+
+// A name beside `path` that holds no file yet (an older .bad is never replaced).
+fs::path free_name(const fs::path& path, const std::string& suffix) {
+    std::error_code ec;
+    for (int k = 0;; k++) {
+        fs::path p = path;
+        p += k ? "." + std::to_string(k) + suffix : suffix;
+        if (!fs::exists(p, ec)) {
+            return p;
+        }
+    }
+}
+
+// `tidy` false (--dump): nothing on the card is renamed or written.
+std::vector<Note> read_notes(const std::string& data, std::string* set_aside, bool tidy = true) {
     std::vector<Note> out;
     std::error_code ec;
     const fs::path dir = fs::path(data) / "notes";
     for (const auto& e : fs::directory_iterator(dir, ec)) {
-        if (e.path().extension() != ".txt") {
+        const std::string name = e.path().filename().string();
+        const bool bak = name.size() > 8 && name.compare(name.size() - 8, 8, ".txt.bak") == 0;
+        if (e.path().extension() != ".txt" && !bak) {
             continue;
+        }
+        const fs::path main = bak ? dir / name.substr(0, name.size() - 4) : e.path();
+        const fs::path backup = fs::path(main.string() + ".bak");
+        if (bak && fs::exists(main, ec)) {
+            continue; // read with its note below
         }
         Note n;
-        n.id = e.path().stem().string();
-        std::string body;
-        if (!notes::read_file(e.path().string(), body)) {
+        n.id = main.stem().string();
+        if (!bak && read_note(main, n)) {
+            out.push_back(std::move(n));
             continue;
         }
-        if (!notes::parse(body, n)) {
+        // A power cut between kit::write_durably's two renames leaves only the .bak; an empty or damaged note
+        // file has its previous copy there too. Read from it, and written back at the next save.
+        n = Note{};
+        n.id = main.stem().string();
+        const bool recovered = fs::is_regular_file(backup, ec) && read_note(backup, n);
+        if (!bak) {
             // Not a note this app can read: kept beside the others under another name, never overwritten.
-            fs::path aside = e.path();
-            aside += ".bad";
-            fs::rename(e.path(), aside, ec);
-            if (set_aside) {
-                *set_aside = aside.filename().string();
+            std::error_code size_ec;
+            if (tidy && !(recovered && fs::file_size(main, size_ec) == 0)) {
+                const fs::path aside = free_name(main, ".bad");
+                fs::rename(main, aside, ec);
+                if (set_aside && !recovered) {
+                    *set_aside = aside.filename().string();
+                }
             }
-            continue;
         }
-        out.push_back(std::move(n));
+        if (recovered) {
+            n.dirty = tidy;
+            out.push_back(std::move(n));
+        }
     }
     return out;
+}
+
+// Notes 1.0 kept a notebook of handwritten and typed pages in pages/<id>.txt ("notes-page 1"). Each page's typed
+// text becomes a note, its blocks top to bottom; the folder is then renamed pages-1.0 (handwriting kept on the
+// card, never shown again). Returns how many notes were made.
+int import_pages(const std::string& data, std::vector<Note>& into) {
+    std::error_code ec;
+    const fs::path dir = fs::path(data) / "pages";
+    if (!fs::is_directory(dir, ec)) {
+        return 0;
+    }
+    std::vector<fs::path> files;
+    for (const auto& e : fs::directory_iterator(dir, ec)) {
+        if (e.path().extension() == ".txt") {
+            files.push_back(e.path());
+        }
+    }
+    std::sort(files.begin(), files.end());
+    fs::create_directories(fs::path(data) / "notes", ec);
+    int made = 0;
+    bool all_written = true;
+    for (const auto& f : files) {
+        std::string body;
+        if (!notes::read_file(f.string(), body) || body.rfind("notes-page ", 0) != 0) {
+            continue;
+        }
+
+        struct Block {
+            int y, x;
+            std::string text;
+        };
+
+        std::vector<Block> blocks;
+        for (size_t at = 0; at < body.size();) {
+            const size_t end = notes::line_end(body, at);
+            std::string line = body.substr(at, end - at);
+            at = end + 1;
+            if (!line.empty() && line.back() == '\r') {
+                line.pop_back();
+            }
+            int colour = 0, x = 0, y = 0, n = 0;
+            if (line.rfind("t ", 0) != 0 || std::sscanf(line.c_str() + 2, "%d %d %d %n", &colour, &x, &y, &n) < 3) {
+                continue;
+            }
+            std::string text;
+            const std::string raw = line.substr(2 + size_t(n));
+            for (size_t i = 0; i < raw.size(); i++) {
+                if (raw[i] == '\\' && i + 1 < raw.size()) {
+                    text += raw[i + 1] == 'n' ? '\n' : raw[i + 1];
+                    i++;
+                } else {
+                    text += raw[i];
+                }
+            }
+            blocks.push_back({y, x, std::move(text)});
+        }
+        std::stable_sort(blocks.begin(), blocks.end(),
+                         [](const Block& a, const Block& b) { return a.y != b.y ? a.y < b.y : a.x < b.x; });
+        Note note;
+        for (const auto& b : blocks) {
+            note.text += (note.text.empty() ? "" : "\n") + b.text;
+        }
+        if (notes::blank(note.text)) {
+            continue; // handwriting only
+        }
+        note.id = "p" + f.stem().string();
+        const fs::path to = fs::path(data) / "notes" / (note.id + ".txt");
+        if (fs::exists(to, ec)) {
+            continue; // made by an earlier run that stopped before the rename
+        }
+        const auto when = fs::last_write_time(f, ec);
+        const long long t =
+            ec ? std::time(nullptr)
+               : std::chrono::duration_cast<std::chrono::seconds>(
+                     (when - fs::file_time_type::clock::now() + std::chrono::system_clock::now()).time_since_epoch())
+                     .count();
+        note.created = note.modified = t;
+        if (kit::write_durably(to.string(), notes::serialise(note))) {
+            into.push_back(std::move(note));
+            made++;
+        } else {
+            all_written = false;
+        }
+    }
+    if (all_written) {
+        fs::rename(dir, free_name(fs::path(data) / "pages-1.0", ""), ec);
+    }
+    return made;
 }
 
 void sort_notes(std::vector<Note>& v) {
@@ -114,6 +237,7 @@ public:
     void load(const kit::Store& s) override {
         data_ = data_dir();
         notes_ = read_notes(data_, &set_aside_);
+        import_pages(data_, notes_);
         sort_notes(notes_);
         select_id(s.get("selected"));
         list_follow(false);
@@ -126,9 +250,9 @@ public:
             if (!n.dirty) {
                 continue;
             }
-            // A note with nothing written in is never kept (Home while a new note is still empty).
+            // A note with nothing written in is not written (Home while a new note is still empty). A note that
+            // was cleared keeps its last file until it is left, when drop_blank puts it in the trash.
             if (notes::blank(n.text)) {
-                remove_files(n.id);
                 n.dirty = false;
             } else if (kit::write_durably(note_path(n.id), notes::serialise(n))) {
                 n.dirty = false;
@@ -249,9 +373,21 @@ private:
         return true;
     }
 
-    // Leaves a note that was never written in (no file, no trash).
+    // Leaves a note with nothing written in: one never saved just goes; one that had text (cleared by hand) goes
+    // to trash/ as it last was, like Delete.
     void drop_blank(int i) {
-        remove_files(notes_[size_t(i)].id);
+        const std::string id = notes_[size_t(i)].id;
+        std::error_code ec;
+        for (const auto& from : {note_path(id), note_path(id) + ".bak"}) {
+            Note old;
+            if (fs::is_regular_file(from, ec) && read_note(from, old) && !notes::blank(old.text)) {
+                const fs::path trash = fs::path(data_) / "trash";
+                fs::create_directories(trash, ec);
+                fs::rename(from, trash / (id + "-" + std::to_string(std::time(nullptr)) + ".txt"), ec);
+                break;
+            }
+        }
+        remove_files(id);
         notes_.erase(notes_.begin() + i);
         sel_ = std::clamp(sel_, 0, std::max(0, int(notes_.size()) - 1));
         page_changed(true);
@@ -1174,7 +1310,7 @@ void NotesApp::draw_writer(Canvas& c) {
 // ---------------------------------------------------------------------------------------------------------------
 
 int dump() {
-    const auto all = read_notes(env_data_folder(), nullptr);
+    const auto all = read_notes(env_data_folder(), nullptr, false);
     std::vector<Note> v = all;
     sort_notes(v);
     std::printf("notes: %zu\n", v.size());

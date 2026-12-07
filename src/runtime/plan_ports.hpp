@@ -117,6 +117,30 @@ inline bool installed(const Folders& f) {
     return is_file(f.control / "harbourmaster") && is_file(f.control / "version");
 }
 
+// portmaster.pocket_kit_title: a game launcher the Pocket Native kit writes beside its `pocket-native` folder,
+// `exec "$(dirname "$0")/pocket-native/run.sh" <title id>`, with that game's build there: its title id, else empty.
+// Such a port needs nothing from PortMaster, and its engine draws on both panels (docs/POCKET_NATIVE_PLAN.md).
+inline std::string pocket_kit_title(const fs::path& script) {
+    if (py_suffix_lower(script) != ".sh" || size_of(script) > 4096) {
+        return "";
+    }
+    auto text = read_text(script);
+    if (!text) {
+        return "";
+    }
+    static const std::regex launcher(R"(pocket-native/run\.sh"?[ \t]+"?([0-9A-Fa-f]{16})\b)");
+    std::smatch found;
+    if (!std::regex_search(*text, found, launcher)) {
+        return "";
+    }
+    const std::string title = found[1].str();
+    const auto kit = py_parent(script) / "pocket-native";
+    if (!is_file(kit / "run.sh") || !is_file(kit / "games" / title / "title.so")) {
+        return "";
+    }
+    return title;
+}
+
 inline std::string version(const Folders& f) {
     auto text = read_text(f.control / "version");
     return text ? strip(*text) : "";
@@ -854,7 +878,8 @@ inline fs::path data_folder(const fs::path& data, const std::string& id) {
 
 // apps.split_shared_data: once, when app data became each profile's own (2026-12-03). Until then every profile used
 // the owner's apps/<id>, so each profile that exists now gets a copy of what is there (caches left out). Profiles
-// made later start empty: nothing the owner writes from now on reaches them.
+// made later start empty: nothing the owner writes from now on reaches them. A Kid profile (restricted=1 in its
+// profile.ini) gets nothing: the owner's notes and drawings are not a child's to read.
 inline void split_shared_data(const fs::path& data) {
     const auto device = device_root(data);
     const auto shared = device / "apps";
@@ -871,12 +896,14 @@ inline void split_shared_data(const fs::path& data) {
     }
     ec.clear();
     for (const auto& e : fs::directory_iterator(device / "profiles", ec)) {
-        if (e.is_directory(ec) && profile_id(e.path().filename().string())) {
+        if (e.is_directory(ec) && profile_id(e.path().filename().string()) &&
+            get(read_fields(e.path() / "profile.ini"), "restricted") != "1") {
             profiles.push_back(e.path());
         }
     }
     std::sort(apps_there.begin(), apps_there.end());
     std::sort(profiles.begin(), profiles.end());
+    bool complete = true;
     for (const auto& profile : profiles) {
         for (const auto& source : apps_there) {
             const auto target = profile / "apps" / source.filename();
@@ -885,23 +912,37 @@ inline void split_shared_data(const fs::path& data) {
             }
             // Copied under a temporary name and renamed: a power cut never leaves half a folder taken for the whole.
             const auto temp = target.parent_path() / ("." + source.filename().string() + ".copying");
-            fs::remove_all(temp, ec);
-            make_dirs(temp);
-            for (auto it = fs::recursive_directory_iterator(source); it != fs::recursive_directory_iterator(); ++it) {
-                const auto rel = it->path().lexically_relative(source);
-                if (it.depth() == 0 && rel == "cache") {
-                    it.disable_recursion_pending();
-                    continue;
+            // A copy that fails (a full card, an unreadable file) never stops the app starting: the owner's folder is
+            // left as it was, and the copy is tried again at the next launch (no marker until every one is in).
+            try {
+                fs::remove_all(temp, ec);
+                make_dirs(temp);
+                const auto follow = fs::directory_options::follow_directory_symlink; // as shutil.copytree
+                for (auto it = fs::recursive_directory_iterator(source, follow);
+                     it != fs::recursive_directory_iterator(); ++it) {
+                    const auto rel = it->path().lexically_relative(source);
+                    if (it.depth() == 0 && rel == "cache") {
+                        it.disable_recursion_pending();
+                        continue;
+                    }
+                    if (it->is_directory()) {
+                        make_dirs(temp / rel);
+                    } else if (it->is_regular_file()) {
+                        // exFAT keeps no permissions to copy
+                        fs::copy_file(it->path(), temp / rel, fs::copy_options::overwrite_existing);
+                    }
                 }
-                if (it->is_directory()) {
-                    make_dirs(temp / rel);
-                } else if (it->is_regular_file()) {
-                    // exFAT keeps no permissions to copy
-                    fs::copy_file(it->path(), temp / rel, fs::copy_options::overwrite_existing);
-                }
+                fs::rename(temp, target);
+            } catch (const std::exception& error) {
+                std::cerr << "RGDS apps: could not copy " << source.string() << " to " << target.string() << ": "
+                          << error.what() << std::endl;
+                fs::remove_all(temp, ec);
+                complete = false;
             }
-            fs::rename(temp, target);
         }
+    }
+    if (!complete) {
+        return;
     }
     make_dirs(shared);
     atomic_write(marker, "Each profile keeps its own app data since this was written.\n");
@@ -1010,7 +1051,9 @@ inline Plan launch_plan(const fs::path& app, const fs::path& data, const fs::pat
     auto status_path = data / "session/port-status.ini";
     std::optional<fs::path> folder;
     bool entry = is_entry(app, rom);
-    if (prepare && !entry && py_suffix_lower(rom) == ".sh" && installed(f)) {
+    // a Pocket Native kit's launcher runs the kit's own engine: no PortMaster files, no compatibility layer
+    const bool kit = !entry && !pocket_kit_title(rom).empty();
+    if (prepare && !entry && !kit && py_suffix_lower(rom) == ".sh" && installed(f)) {
         if (!compat::current(app, f.root)) {
             compat::install(app, status_path);
         }
@@ -1042,7 +1085,7 @@ inline Plan launch_plan(const fs::path& app, const fs::path& data, const fs::pat
     if (py_suffix_lower(rom) != ".sh") {
         throw LaunchError("A port is started from its .sh script.");
     }
-    if (prepare) {
+    if (prepare && !kit) {
         if (!installed(f)) {
             throw LaunchError("PortMaster is not installed. Open PortMaster in Ports first.");
         }

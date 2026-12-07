@@ -185,12 +185,12 @@ void LanMp::end_discovery() {
   }
 }
 
-void LanMp::process_discovery() {
+void LanMp::process_discovery(u32 interval_ms) {
   if (discovery_fd_ < 0) {
     return;
   }
   const u32 tick = ms_now();
-  if (tick - discovery_last_ms_ < 1000) {
+  if (tick - discovery_last_ms_ < interval_ms) {
     return;
   }
   discovery_last_ms_ = tick;
@@ -895,7 +895,7 @@ bool LanMp::wait_seat(std::string& blob, u32& peer_ip, int timeout_ms) {
     if (!host_ || static_cast<int>(ms_now() - start) >= timeout_ms) {
       return false;
     }
-    process_discovery(); // a waiting host keeps announcing itself, or nobody finds it
+    process_discovery(250); // a waiting host keeps announcing itself, or nobody finds it
     ENetEvent ev;
     if (enet_host_service(host_, &ev, 10) <= 0) {
       continue;
@@ -921,14 +921,18 @@ bool LanMp::rival_host() {
     return false;
   }
   poll_discovery(ms_now());
-  u32 lowest_mine = 0xffffffffu;
+  // This handheld's addresses with their netmasks. The other host is compared with our address on its network:
+  // the lowest of all ours would be the USB network's 10.55.0.1 on every RG DS, lower than any Wi-Fi address, so
+  // neither handheld would ever give way and both would wait out the session's minute as hosts.
+  std::vector<std::pair<u32, u32>> nets;
   ifaddrs* ifs = nullptr;
   if (getifaddrs(&ifs) == 0) {
     for (ifaddrs* i = ifs; i; i = i->ifa_next) {
       if (i->ifa_addr && i->ifa_addr->sa_family == AF_INET) {
         const u32 a = ntohl(reinterpret_cast<sockaddr_in*>(i->ifa_addr)->sin_addr.s_addr);
+        const u32 m = i->ifa_netmask ? ntohl(reinterpret_cast<sockaddr_in*>(i->ifa_netmask)->sin_addr.s_addr) : 0;
         if ((a >> 24) != 127) {
-          lowest_mine = std::min(lowest_mine, a);
+          nets.emplace_back(a, m);
         }
         mine_.insert(a);
       }
@@ -937,11 +941,25 @@ bool LanMp::rival_host() {
   }
   std::lock_guard<std::mutex> l(sessions_mutex_);
   for (const auto& [ip, s] : sessions_) {
-    if (!mine_.count(ip) && ip < lowest_mine && s.num_players < s.max_players) {
+    if (mine_.count(ip) || s.num_players >= s.max_players) {
+      continue;
+    }
+    if (rival_wins(ip, nets)) {
       return true;
     }
   }
   return false;
+}
+
+bool LanMp::rival_wins(u32 rival, const std::vector<std::pair<u32, u32>>& mine) {
+  u32 lowest = 0xffffffffu, same_net = 0;
+  for (const auto& [a, m] : mine) {
+    lowest = std::min(lowest, a);
+    if (m && (a & m) == (rival & m) && (!same_net || a < same_net)) {
+      same_net = a;
+    }
+  }
+  return rival < (same_net ? same_net : lowest);
 }
 
 // ---- MpTransport -------------------------------------------------------------

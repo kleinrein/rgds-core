@@ -94,6 +94,25 @@ class FileSharingTests(unittest.TestCase):
             config, _shares = self.sharing.configure('192.168.68.103', [games], 'root')
         self.assertIn('interfaces = 192.168.68.103 fda7::1\n', config.read_text())
 
+    def test_ipv6_peers_are_let_in_only_from_the_local_network(self):
+        table = self.root / 'if_inet6'
+        table.write_text(
+            '20010db8000100020000000000000005 05 40 00 00    wlan0\n'
+            'fda73e4d54be4dd80ecdd0fffe2c03e2 05 40 00 00    wlan0\n'
+            '20010db8000000000000000000000001 07 40 00 00     eth1\n'
+        )
+        with patch('file_sharing.interface_of', return_value='wlan0'):
+            allowed = file_sharing.allowed_hosts('192.168.68.103', table).split()
+        self.assertEqual(allowed, ['0.0.0.0/0', '::1', 'fc00::/7', '2001:db8:1:2::/64', 'fda7:3e4d:54be:4dd8::/64'])
+        self.assertNotIn('::/0', allowed)
+        games = self.root / 'games'
+        games.mkdir()
+        self.sharing.folder.mkdir(parents=True)
+        with patch('file_sharing.interface_of', return_value=''), \
+                patch('file_sharing.USB_INTERFACE', self.root / 'no-usb'):
+            config, _shares = self.sharing.configure('192.168.68.103', [games], 'root')
+        self.assertIn('hosts allow = 0.0.0.0/0 ::1 fc00::/7\n', config.read_text())
+
     def test_bonjour_service_is_advertised_only_while_sharing(self):
         service = self.root / 'etc/avahi/services/rgds-smb.service'
         self.sharing.avahi_service = service
@@ -177,7 +196,7 @@ class FileSharingTests(unittest.TestCase):
                 '192.168.1.42', [games, games, alias, self.root / 'missing'], 'root'
             )
         content = config.read_text()
-        self.assertEqual(shares, 'Games, Imports, Exports')
+        self.assertEqual(shares, 'Games, Screenshots, Imports, Exports')
         self.assertIn('path = ' + str(games.resolve()), content)
         self.assertIn('interfaces = 192.168.1.42\nbind interfaces only = yes', content)
         self.assertIn('server min protocol = SMB2', content)
@@ -199,7 +218,7 @@ class FileSharingTests(unittest.TestCase):
                 systems=[('gba', gba), ('gba', self.root / 'missing'), ('gbc', gbc), ('gb', self.root / 'Roms/GB')]
             )
             content = _config.read_text()
-        self.assertEqual(shares, 'DS, GBA, GBC, Imports, Exports')
+        self.assertEqual(shares, 'DS, GBA, GBC, Screenshots, Imports, Exports')
         self.assertIn('[GBA]\npath = ' + str(gba.resolve()), content)
         self.assertIn('[GBC]\npath = ' + str(gbc.resolve()), content)
         self.assertNotIn('[GB]', content)
@@ -216,7 +235,7 @@ class FileSharingTests(unittest.TestCase):
                 systems=[('md', md), ('md', genesis), ('md', segacd), ('pce', pce), ('pce', pcecd)]
             )
             content = config.read_text()
-        self.assertEqual(shares, 'DS, MD, GENESIS, SEGACD, PCE, PCECD, Imports, Exports')
+        self.assertEqual(shares, 'DS, MD, GENESIS, SEGACD, PCE, PCECD, Screenshots, Imports, Exports')
         self.assertIn('[SEGACD]\npath = ' + str(segacd.resolve()), content)
 
     def test_the_music_players_folder_is_shared_from_where_the_session_keeps_it(self):
@@ -230,10 +249,22 @@ class FileSharingTests(unittest.TestCase):
             content = config.read_text()
         self.assertTrue(music.is_dir())
         # RG DS Media's folders beside it, made the same way.
-        self.assertEqual(shares, 'Games, Music, Videos, Books, Imports, Exports')
+        self.assertEqual(shares, 'Games, Music, Videos, Books, Screenshots, Imports, Exports')
         self.assertIn('[Music]\npath = ' + str(music.resolve()), content)
         self.assertIn('[Videos]\npath = ' + str((music.parent / 'videos').resolve()), content)
         self.assertTrue((music.parent / 'books').is_dir())
+
+    def test_the_album_is_shared_so_pictures_can_be_copied_off(self):
+        # Screenshots were out of reach over the network: the owner copied them into a games folder to get them to
+        # a phone (2026-12-06). The share is the playing profile's album, made before the first picture.
+        ds = self.root / 'roms/nds'
+        ds.mkdir(parents=True)
+        with self.sharing.locked():
+            config, _shares = self.sharing.configure('192.168.1.42', [ds], 'root')
+            content = config.read_text()
+        album = self.data / 'screenshots'
+        self.assertTrue(album.is_dir())
+        self.assertIn('[Screenshots]\npath = ' + str(album.resolve()), content)
 
     def test_configuration_rejects_expansion_and_newline_paths_and_symlinked_transfers(self):
         for name in ('%U', 'games\n[secret]'):

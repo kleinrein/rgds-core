@@ -1,6 +1,6 @@
 # Pocket Native on the RG DS
 
-[Pocket Native](https://github.com/whovian64/pocket-native) (MIT, Rust, 0.6.5) is a fork of Zakuro that plays 3DS
+[Pocket Native](https://github.com/whovian64/pocket-native) (MIT, Rust, 0.6.6) is a fork of Zakuro that plays 3DS
 games recompiled ahead of time to ARM64: the owner rebuilds each game from their own dump with Pocket Native's kit
 (Windows/Linux PC) or its Android app, and the handheld runs the result (`title.so`) inside a small engine with the
 3DS's services, a GLES 3.1 renderer and a handheld frontend. We ship the engine and integrate it into the 3DS shelf;
@@ -38,14 +38,14 @@ Also found: `roms/3ds/pocket-native/games/<title id>/` and `roms/3ds/games/<titl
 (a game in a subfolder). A build is matched by title id: a card's media id at 0x108 (NCSD) or a program's id at
 0x118 (NCCH). The kit's own copy of the game (`games/<id>/game.3ds`, 0.7 GB for MK7) is never used and may be
 deleted; the shelf skips every build folder, so it is never listed twice. The kit's launcher scripts (`*.sh`) and
-its `pocket-native` program in that folder are ignored: our engine runs the build. Any kit 0.6.5 build works; a
+its `pocket-native` program in that folder are ignored: our engine runs the build. Any kit 0.6.6 build works; a
 build from a different kit version may not match our engine (recompiler ABI), rebuild it with the matching kit.
 
 ## What is built
 
 | Part | Files |
 |---|---|
-| Engine fork, branch `rgds` (upstream 0.6.5 + one module) | `~/dev/pocket-native-rgds/frontend/src/rgds.rs`, hook in `frontend/src/lib.rs` |
+| Engine fork, branch `rgds` (upstream 0.6.6 + one module) | `~/dev/pocket-native-rgds/frontend/src/rgds.rs`, hook in `frontend/src/lib.rs` |
 | Build and stage | `tools/pocket_native/build.sh`, `stage_engine.py`, `power.sh`, `README.md` |
 | Image | `tools/own_os_build.py` `stage_pocket_native`: `/usr/share/rgds/engines/pocket-native` when staged (optional) |
 | Launch plan | `runtime/pocket_native.py`; `emulators.launch_plan` tries it for 3DS games before Tanuki3DS |
@@ -120,7 +120,7 @@ On 2026-11-20 the same Tanuki run peaked at 68.1 C, so today's room was warmer f
   (Pocket Native has its own layouts).
 - **Playtime, Recents, Home, switcher, power modes** come from the launch path unchanged (emulators.py records them
   for any engine); seen in the launch-path run, not yet in the owner's hands.
-- **Kit version coupling**: a build must come from the kit version our engine is built from (0.6.5). An engine update
+- **Kit version coupling**: a build must come from the kit version our engine is built from (0.6.6 since 2026-12-06). An engine update
   means the owner rebuilds games (the kit's Rebuild all games, from its kept copies). No version check yet: a check of
   the library's `RECOMP_ABI` against the engine's would give a clear message instead of a crash.
 - **RG DS Plus**: not run. The panels are 1024x768; Pocket Native lays out for that size (listed upstream for

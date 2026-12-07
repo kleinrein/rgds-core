@@ -526,63 +526,64 @@ App::CcTileLook App::cc_tile_look(int tile) {
     const bool wireless = !cc_wireless_locked();
     switch (tile) {
     case CcMute:
-        look.icon = SettingsIcon::Volume;
         look.lit = hardware.volume && hardware.volume_percent == 0;
+        look.glyph = look.lit ? CcGlyph::BellOff : CcGlyph::Bell;
         look.title = look.lit ? "Muted" : "Mute";
         look.enabled = hardware.volume;
         break;
     case CcTheme:
-        look.icon = SettingsIcon::Contrast;
+        look.glyph = CcGlyph::Moon;
         look.title = preferences.dark ? "Dark" : "Light";
         look.lit = preferences.dark;
         break;
     case CcPowerMode:
-        look.icon = system_preferences.power == 1   ? SettingsIcon::Battery
-                    : system_preferences.power == 3 ? SettingsIcon::Fast
-                                                    : SettingsIcon::Sliders;
+        // One gauge: its needle and lit arc say which mode.
+        look.glyph = system_preferences.power == 1   ? CcGlyph::GaugeSaver
+                     : system_preferences.power == 3 ? CcGlyph::GaugePerform
+                                                     : CcGlyph::GaugeBalanced;
         look.title = hardware.power ? power_name(system_preferences.power) : "Power mode";
         look.lit = hardware.power && system_preferences.power != 2;
         look.enabled = hardware.power;
         break;
     case CcAirplane:
-        look.airplane = true;
+        look.glyph = CcGlyph::Airplane;
         look.title = "Airplane mode";
         look.lit = cc_airplane();
         look.enabled = wireless && device_status["wifi_supported"] != "0";
         look.busy = cc_busy("device.wifi-") || cc_busy("device.bt-on") || cc_busy("device.bt-off");
         break;
     case CcSharing:
-        look.icon = SettingsIcon::Folder;
+        look.glyph = CcGlyph::Sharing;
         look.title = "File sharing";
         look.lit = device_status["sharing"] == "1";
         look.enabled = wireless;
         look.busy = cc_busy("device.sharing-");
         break;
     case CcUsb:
-        look.icon = SettingsIcon::Load;
+        look.glyph = CcGlyph::Usb;
         look.title = "USB transfer";
         look.lit = device_status["usb"] == "1";
         look.enabled = wireless && device_status["usb_supported"] != "0";
         look.busy = cc_busy("device.usb-");
         break;
     case CcHaptics:
-        look.icon = SettingsIcon::Vibrate;
+        look.glyph = CcGlyph::Haptics;
         look.title = "Vibration";
         look.lit = preferences.menu_haptics;
         break;
     case CcNearby: {
-        look.icon = SettingsIcon::People;
+        look.glyph = CcGlyph::Nearby;
         look.title = "Nearby";
         look.lit = nearby_visibility() != nearby::Off;
         look.enabled = nearby_allowed();
         break;
     }
     case CcShot:
-        look.icon = SettingsIcon::Camera;
+        look.glyph = CcGlyph::Screenshot;
         look.title = "Screenshot";
         break;
     default:
-        look.icon = SettingsIcon::Spark;
+        look.glyph = CcGlyph::Sounds;
         look.title = "Sounds & music";
         look.lit = preferences.menu_sounds || preferences.menu_music;
         break;
@@ -853,8 +854,7 @@ App::CcAbout App::cc_about(int item) {
     const bool toggle = item >= cc::Tile0 && item <= cc::TileLast;
     if (toggle || item == cc::Settings || item == cc::Power) {
         const auto look = cc_item_look(item);
-        about.icon = look.icon;
-        about.airplane = look.airplane;
+        about.glyph = look.glyph;
         about.name = look.title;
         if (toggle && item - cc::Tile0 != CcTheme && item - cc::Tile0 != CcPowerMode && item - cc::Tile0 != CcShot) {
             about.state = !look.enabled ? "Unavailable" : look.lit ? "On" : "Off";
@@ -865,7 +865,7 @@ App::CcAbout App::cc_about(int item) {
     case cc::Bluetooth:
     case cc::Beam:
         about.name = item == cc::Wifi ? "Wi-Fi" : item == cc::Bluetooth ? "Bluetooth" : "Beam";
-        about.icon = SettingsIcon::Wifi;
+        about.glyph = item == cc::Wifi ? CcGlyph::Wifi : item == cc::Bluetooth ? CcGlyph::Bluetooth : CcGlyph::Beam;
         about.state = "Not on this profile";
         about.what = "Ask a grown-up to turn it on.";
         break;
@@ -906,13 +906,13 @@ App::CcAbout App::cc_about(int item) {
         about.what = "Everything else, in Settings.";
         break;
     case cc::Brightness:
-        about.icon = SettingsIcon::Sun;
+        about.glyph = CcGlyph::Sun;
         about.name = "Brightness";
         about.data = std::to_string(system_preferences.brightness) + "%";
         about.what = "How bright both screens are.";
         break;
     case cc::Volume:
-        about.icon = SettingsIcon::Volume;
+        about.glyph = CcGlyph::Speaker;
         about.name = "Volume";
         about.data = hardware.volume_percent ? std::to_string(hardware.volume_percent) + "%" : std::string();
         if (!hardware.volume_percent) {
@@ -921,7 +921,7 @@ App::CcAbout App::cc_about(int item) {
         about.what = "Tap the speaker to mute.";
         break;
     case cc::Music:
-        about.icon = SettingsIcon::Music;
+        about.glyph = CcGlyph::Note;
         about.name = "Music";
         about.what = "What is playing. Tap the card to open Music.";
         break;
@@ -944,11 +944,7 @@ void App::cc_draw_about(SDL_Renderer* r, SDL_Rect box) {
     const auto about = cc_about(cc.about);
     const Color accent = theme.at("accent");
     fill_round(r, box.x + 16, box.y + 16, 44, 44, 22, theme.at("slot"));
-    if (about.airplane) {
-        cc_airplane_icon(r, box.x + 38, box.y + 38, 24, accent);
-    } else {
-        cc_symbol(r, about.icon, box.x + 38, box.y + 38, 24, accent);
-    }
+    cc_glyph(r, about.glyph, box.x + 38, box.y + 38, 24, accent);
     const int tx = box.x + 74, room = box.w - 74 - 16;
     label(r, about.name, tx, box.y + 15, 20, "ink", room);
     std::string state = about.state.empty() ? std::string() : locale.text(about.state);
@@ -1690,58 +1686,48 @@ bool App::cc_top_touch(int kind, int x, int y, Uint32 now) {
 
 // ---- drawing
 
-void App::cc_airplane_icon(SDL_Renderer* r, int cx, int cy, int size, Color ink) {
+// One of the shade's own symbols (cc_glyphs.hpp) in one colour. Pixel style: its 12 x 12 grid at whole-pixel scales.
+// Rich: its shape's coverage painted once at the panel's own pixels (1.6 times on the RG DS Plus) and copied onto
+// whole panel pixels, so the RG DS and the Plus both get crisp edges and nothing is resampled.
+void App::cc_glyph(SDL_Renderer* r, CcGlyph glyph, int cx, int cy, int size, Color ink, int alpha) {
     if (!preferences.rich_icons) {
-        static constexpr std::string_view plane = "....##......"
-                                                  "....###....."
-                                                  ".....###...."
-                                                  "#.....###..."
-                                                  "##########.."
-                                                  "###########."
-                                                  "##########.."
-                                                  "#.....###..."
-                                                  ".....###...."
-                                                  "....###....."
-                                                  "....##......"
-                                                  "............";
-        draw_pixel_glyph(s, r, plane, cx, cy, size, ink);
+        static std::array<std::string, size_t(CcGlyph::Count)> grids;
+        std::string& grid = grids[size_t(glyph)];
+        if (grid.empty()) {
+            grid = cc_glyph_grid(glyph);
+        }
+        draw_pixel_glyph(s, r, grid, cx, cy, size,
+                         alpha < 255 ? blend(theme.at("panel"), ink, alpha * 100 / 255) : ink);
         return;
     }
-    cc_painted(r, 1000, cx, cy, size, ink,
-               [&](SDL_Renderer* t, int x, int y, int px, Color c) { cc_plane(t, x, y, px, c); });
-}
-
-// Seen from above, nose to the right: a body, two swept wings and a small tail.
-void App::cc_plane(SDL_Renderer* r, int cx, int cy, int size, Color ink) {
-    const double k = size / 24.0;
-    const auto X = [&](double v) {
-        return cx + int(std::lround((v - 12) * k));
-    };
-    const auto Y = [&](double v) {
-        return cy + int(std::lround((v - 12) * k));
-    };
-    // Plain fills only: this also paints into cc_painted's texture, where the panel-aware shapes would scale twice.
-    s.SetRenderDrawColor(r, ink.r, ink.g, ink.b, 255);
-    const SDL_Rect body{X(2.5), Y(10.6), std::max(3, int(std::lround(19.5 * k))),
-                        std::max(2, int(std::lround(2.8 * k)))};
-    s.RenderFillRect(r, &body);
-    const SDL_Rect nose{body.x + body.w, body.y + 1, std::max(1, int(std::lround(1.2 * k))), std::max(1, body.h - 2)};
-    s.RenderFillRect(r, &nose);
-    // A wing: rows from the body out to its tip, each shorter and further back.
-    auto wing = [&](double root_x, double root_w, double tip_x, double tip_w, double from_y, double to_y) {
-        const int a = Y(from_y), b = Y(to_y), step = a < b ? 1 : -1;
-        const int n = std::abs(b - a);
-        for (int i = 0; i <= n; i++) {
-            const double t = n ? double(i) / n : 0;
-            const double left = root_x + (tip_x - root_x) * t, width = root_w + (tip_w - root_w) * t;
-            SDL_Rect row{X(left), a + i * step, std::max(1, int(std::lround(width * k))), 1};
-            s.RenderFillRect(r, &row);
+    const float k = panel_scale(s, r);
+    const int px = std::clamp(int(std::lround(size * k)), 4, 256);
+    const auto key = std::make_tuple(r, 3000 + int(glyph), px);
+    auto found = cc_symbols.find(key);
+    if (found == cc_symbols.end()) {
+        const std::vector<uint8_t> coverage = cc_glyph_coverage(glyph, px);
+        std::vector<uint32_t> pixels(coverage.size());
+        for (size_t i = 0; i < coverage.size(); i++) {
+            pixels[i] = uint32_t(coverage[i]) << 24 | 0xffffff;
         }
-    };
-    wing(9, 7, 6.5, 3.2, 10.6, 2.5);
-    wing(9, 7, 6.5, 3.2, 13.4, 21.5);
-    wing(3, 3.5, 2, 2.2, 10.6, 6.5);
-    wing(3, 3.5, 2, 2.2, 13.4, 17.5);
+        SDL_Texture* texture = s.CreateTexture(r, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC, px, px);
+        if (texture && s.UpdateTexture(texture, nullptr, pixels.data(), px * 4) != 0) {
+            s.DestroyTexture(texture);
+            texture = nullptr;
+        }
+        if (texture) {
+            s.SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
+        }
+        found = cc_symbols.emplace(key, texture).first;
+    }
+    if (!found->second) {
+        return;
+    }
+    s.SetTextureColorMod(found->second, ink.r, ink.g, ink.b);
+    s.SetTextureAlphaMod(found->second, Uint8(std::clamp(alpha, 0, 255)));
+    const float left = std::round(cx * k - px / 2.f) / k, top = std::round(cy * k - px / 2.f) / k;
+    const SDL_FRect to{left, top, px / k, px / k};
+    s.RenderCopyF(r, found->second, nullptr, &to);
 }
 
 // A symbol in one colour, in either icon style: the rich style's pictures are full colour and cannot light up with
@@ -1751,50 +1737,6 @@ void App::cc_symbol(SDL_Renderer* r, SettingsIcon icon, int cx, int cy, int size
         return;
     }
     draw_settings_icon(s, r, icon, cx, cy, size, ink); // rastered at the panel's pixels already
-}
-
-// A symbol drawn with plain fills (the airplane), on a larger panel (the RG DS Plus): painted once at the panel's own
-// pixels into a surface by SDL's software renderer and uploaded, then copied in its colour. Fills through SDL's 1.6
-// scale came out uneven. It used to be a render-target texture: a target switch in the middle of the upper panel's
-// frame left that renderer drawing into a corner of the screen, black around it, while the shade was down on the
-// Plus (2026-11-29). At 1x it is drawn directly.
-template <class Paint>
-void App::cc_painted(SDL_Renderer* r, int id, int cx, int cy, int size, Color ink, Paint&& paint) {
-    const float k = panel_scale(s, r);
-    if (k < 1.2f) {
-        paint(r, cx, cy, size, ink);
-        return;
-    }
-    const int px = std::clamp(int(std::lround(size * k)), size, 256);
-    const auto key = std::make_tuple(r, id, px);
-    auto found = cc_symbols.find(key);
-    if (found == cc_symbols.end()) {
-        SDL_Texture* texture = nullptr;
-        if (SDL_Surface* surface = s.CreateRGBSurfaceWithFormat(0, px, px, 32, SDL_PIXELFORMAT_ARGB8888)) {
-            if (SDL_Renderer* soft = s.CreateSoftwareRenderer(surface)) {
-                s.SetRenderDrawBlendMode(soft, SDL_BLENDMODE_NONE);
-                s.SetRenderDrawColor(soft, 255, 255, 255, 0);
-                s.RenderClear(soft);
-                paint(soft, px / 2, px / 2, px, Color{255, 255, 255});
-                s.DestroyRenderer(soft);
-                texture = s.CreateTextureFromSurface(r, surface);
-                if (texture) {
-                    s.SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
-                }
-            }
-            s.FreeSurface(surface);
-        }
-        found = cc_symbols.emplace(key, texture).first;
-    }
-    if (!found->second) {
-        paint(r, cx, cy, size, ink); // no software renderer here: the plain way
-        return;
-    }
-    s.SetTextureColorMod(found->second, ink.r, ink.g, ink.b);
-    s.SetTextureAlphaMod(found->second, 255);
-    const float left = std::round(cx * k - px / 2.f) / k, top = std::round(cy * k - px / 2.f) / k;
-    const SDL_FRect to{left, top, px / k, px / k};
-    s.RenderCopyF(r, found->second, nullptr, &to);
 }
 
 // A song's cover in a box of any size, from one of the sizes the music engine keeps (44, 88, 200).
@@ -1872,13 +1814,11 @@ void App::cc_wide_tile(SDL_Renderer* r, int item, int top, bool pressed, bool fo
     fill_round(r, wx, wy, 38, 38, 19,
                lit > .5 ? blend(accent, Color{255, 255, 255}, preferences.dark ? 14 : 22) : theme.at("slot"));
     const Color symbol = enabled ? blend(accent, on_accent, amount) : muted;
-    if (wifi) {
-        cc_symbol(r, SettingsIcon::Wifi, wx + 19, wy + 19, 21, symbol);
-    } else if (beam_tile) {
-        beam_glyph(r, wx + 19, wy + 19, 23, symbol);
-    } else {
-        music_glyph(r, MusicGlyph::Bluetooth, wx + 19, wy + 19, 21, symbol);
-    }
+    cc_glyph(r,
+             wifi        ? CcGlyph::Wifi
+             : beam_tile ? CcGlyph::Beam
+                         : CcGlyph::Bluetooth,
+             wx + 19, wy + 19, beam_tile ? 23 : 22, symbol);
     // Its name and what it is doing.
     std::string state;
     bool data = false;
@@ -1937,7 +1877,7 @@ App::CcTileLook App::cc_item_look(int item) {
         return cc_tile_look(item - cc::Tile0);
     }
     CcTileLook look;
-    look.icon = item == cc::Settings ? SettingsIcon::System : SettingsIcon::Shutdown;
+    look.glyph = item == cc::Settings ? CcGlyph::Gear : CcGlyph::Power;
     look.title = item == cc::Settings ? "Settings" : "Power";
     return look;
 }
@@ -1953,18 +1893,14 @@ void App::cc_grid_tile(SDL_Renderer* r, int item, int top, bool pressed, bool fo
     const int amount = int(std::lround(lit * 100));
     const Color accent = theme.at("accent"), on_accent = theme.at("on_accent"), muted = theme.at("muted");
     Color symbol = look.enabled ? blend(accent, on_accent, amount) : muted;
-    const int cx = b.x + b.w / 2, cy = b.y + b.h / 2, size = 26;
+    const int cx = b.x + b.w / 2, cy = b.y + b.h / 2, size = 28;
     if (look.busy && preferences.animations) {
         // Working: the symbol breathes.
         const double pulse = .5 + .5 * std::sin(s.GetTicks() * .012);
         symbol = blend(symbol, blend(theme.at("panel"), accent, amount), int(pulse * 55));
         micro_until = std::max(micro_until, s.GetTicks() + 40);
     }
-    if (look.airplane) {
-        cc_airplane_icon(r, cx, cy, size, symbol);
-    } else {
-        cc_symbol(r, look.icon, cx, cy, size, symbol);
-    }
+    cc_glyph(r, look.glyph, cx, cy, size, symbol);
 }
 
 void App::cc_slider(SDL_Renderer* r, int item, int top, bool focused) {
@@ -1989,7 +1925,7 @@ void App::cc_slider(SDL_Renderer* r, int item, int top, bool focused) {
     }
     const bool muted = !bright && value == 0;
     if (bright) {
-        cc_symbol(r, SettingsIcon::Sun, b.x + 2 + inner / 2, b.y + b.h / 2, 22, theme.at("on_accent"));
+        cc_glyph(r, CcGlyph::Sun, b.x + 2 + inner / 2, b.y + b.h / 2, 22, theme.at("on_accent"));
     } else {
         music_glyph(r, MusicGlyph::Speaker, b.x + 2 + inner / 2, b.y + b.h / 2, preferences.rich_icons ? 22 : 24,
                     theme.at("on_accent"), muted ? 120 : 255);
@@ -2104,11 +2040,7 @@ void App::cc_draw_sheet(SDL_Renderer* r, cc::Sheet sheet, int top, double t) {
         const bool scanning = wifi ? cc_busy("device.scan") || cc_busy("device.wifi-on")
                                    : cc_busy("device.bt-scan") || cc_busy("device.bt-on");
         // The header: name, switch, refresh.
-        if (wifi) {
-            cc_symbol(r, SettingsIcon::Wifi, box.x + 30, box.y + 30, 24, theme.at("accent"));
-        } else {
-            music_glyph(r, MusicGlyph::Bluetooth, box.x + 30, box.y + 30, 24, theme.at("accent"));
-        }
+        cc_glyph(r, wifi ? CcGlyph::Wifi : CcGlyph::Bluetooth, box.x + 30, box.y + 30, 24, theme.at("accent"));
         label(r, wifi ? "Wi-Fi" : "Bluetooth", box.x + 54, box.y + 16, 22, "ink", 220);
         const bool locked = cc_wireless_locked();
         const int sx = box.x + box.w - 64 - 56;
@@ -2213,10 +2145,8 @@ void App::cc_draw_sheet(SDL_Renderer* r, cc::Sheet sheet, int top, double t) {
                               : rows[size_t(i)].second ? theme.at("ink")
                                                        : theme.at("muted");
             if (sheet == cc::Sheet::PowerMenu) {
-                const SettingsIcon icon = i == 0   ? SettingsIcon::Sleep
-                                          : i == 1 ? SettingsIcon::Restart
-                                                   : SettingsIcon::Shutdown;
-                cc_symbol(r, icon, box.x + 30, cy, 18, armed ? theme.at("on_accent") : theme.at("accent"));
+                const CcGlyph glyph = i == 0 ? CcGlyph::Sleep : i == 1 ? CcGlyph::Restart : CcGlyph::Power;
+                cc_glyph(r, glyph, box.x + 30, cy, 20, armed ? theme.at("on_accent") : theme.at("accent"));
             } else if (i == current) {
                 check_mark(r, box.x + 30, cy, theme.at("accent"));
             }
@@ -2584,7 +2514,7 @@ void App::cc_draw_top(SDL_Renderer* r, int y) {
     // Wi-Fi: the network, its address and how strong it is.
     const bool wifi_up = device_status["wifi_connected"] == "1";
     int cy = row(
-        0, [&](int x, int yy) { cc_symbol(r, SettingsIcon::Wifi, x, yy, 18, accent); }, "Wi-Fi",
+        0, [&](int x, int yy) { cc_glyph(r, CcGlyph::Wifi, x, yy, 18, accent); }, "Wi-Fi",
         wifi_up        ? device_status["connection"]
         : cc_wifi_on() ? "Not connected"
                        : "Off",
@@ -2614,8 +2544,7 @@ void App::cc_draw_top(SDL_Renderer* r, int y) {
         bt_value = "Unavailable", bt_data = false;
     }
     cy = row(
-        1, [&](int x, int yy) { music_glyph(r, MusicGlyph::Bluetooth, x, yy, 18, accent); }, "Bluetooth", bt_value,
-        bt_data);
+        1, [&](int x, int yy) { cc_glyph(r, CcGlyph::Bluetooth, x, yy, 18, accent); }, "Bluetooth", bt_value, bt_data);
     if (!bt_codec.empty()) {
         trailing(bt_codec, cy, right);
     }
@@ -2628,7 +2557,7 @@ void App::cc_draw_top(SDL_Renderer* r, int y) {
                                    : here.size() == 1 ? nearby_name(here[0].key)
                                                       : locale.text(std::to_string(here.size()) + " friends here");
     cy = row(
-        2, [&](int x, int yy) { cc_symbol(r, SettingsIcon::People, x, yy, 18, accent); }, "Nearby", near_value,
+        2, [&](int x, int yy) { cc_glyph(r, CcGlyph::Nearby, x, yy, 18, accent); }, "Nearby", near_value,
         near_on && !here.empty());
     for (size_t i = 0; near_on && i < here.size() && i < 6; i++) {
         fill_round(r, right - 12 - int(i) * 16, cy - 6, 12, 12, 6,
@@ -2640,7 +2569,7 @@ void App::cc_draw_top(SDL_Renderer* r, int y) {
     char room[32];
     std::snprintf(room, sizeof(room), "%.1f GB free", free_gb);
     cy = row(
-        3, [&](int x, int yy) { cc_symbol(r, SettingsIcon::Folder, x, yy, 18, accent); }, "Storage",
+        3, [&](int x, int yy) { cc_glyph(r, CcGlyph::Storage, x, yy, 18, accent); }, "Storage",
         total_gb > 0 ? locale.text(room) : "—", true);
     if (total_gb > 0) {
         const int bw = 110, used = int(std::lround(bw * std::clamp(1 - free_gb / total_gb, 0.0, 1.0)));

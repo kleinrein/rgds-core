@@ -19,6 +19,7 @@
 #include <queue>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 struct _ENetHost;
@@ -112,6 +113,9 @@ public:
   // While hosting: true when another host is beaconing from a lower address than any of ours. Two handhelds
   // started at once both host; the higher one gives way and joins (two-console sessions).
   bool rival_host();
+  // Whether a host at `rival` should be joined rather than waited for: it has the lower address, compared with ours
+  // on its network (address, netmask pairs), else with our lowest. Static for tests.
+  static bool rival_wins(u32 rival, const std::vector<std::pair<u32, u32>>& mine);
   void process();   // once per frame
   void scan_step(); // discovery-only scan; call between start_discovery()/end_discovery()
   // Ends a scan_step() scan: joins the first session with room if any, ends
@@ -148,7 +152,9 @@ public:
   u16 recv_replies(u8* data, u64 timestamp, u16 aidmask) override;
 
 private:
-  void process_discovery();
+  // A host announces itself every interval_ms (a session in play once a second; a host waiting for the other
+  // handheld more often, so a joiner whose short scan meets lost broadcasts still hears one).
+  void process_discovery(u32 interval_ms = 1000);
   u32 first_with_room(std::string* name); // the first session heard with a free slot
   void poll_discovery(u32 tick);          // read every beacon waiting on the socket
   int slot_of(const Player* p) const;

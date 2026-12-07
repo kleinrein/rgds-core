@@ -118,8 +118,15 @@ inline std::vector<uint8_t> encode_bmp(const Pixels& px, int w, int h) {
 // Any picture stb_image reads (PNG, BMP, JPEG, GIF's first frame), opaque, in our byte order.
 inline bool decode(const std::vector<uint8_t>& bytes, Pixels& out, int& w, int& h) {
     int comps = 0;
+    // The size first, before stb allocates: a picture past 4096x4096 pixels (a 12 MP phone photo fits) would take
+    // over 128 MB here, decoded and converted, on a handheld that also holds the game's memory.
+    constexpr long long most = 4096LL * 4096;
+    if (!stbi_info_from_memory(bytes.data(), int(bytes.size()), &w, &h, &comps) || w <= 0 || h <= 0 || w > 8192 ||
+        h > 8192 || (long long)w * h > most) {
+        return false;
+    }
     stbi_uc* data = stbi_load_from_memory(bytes.data(), int(bytes.size()), &w, &h, &comps, 4);
-    if (!data || w <= 0 || h <= 0 || w > 8192 || h > 8192) {
+    if (!data || w <= 0 || h <= 0 || w > 8192 || h > 8192 || (long long)w * h > most) {
         if (data) {
             stbi_image_free(data);
         }
@@ -141,6 +148,10 @@ inline bool decode(const std::vector<uint8_t>& bytes, Pixels& out, int& w, int& 
 // what is under it (smaller) or blends its neighbours (larger).
 inline Pixels fit_fill(const Pixels& src, int sw, int sh, int w, int h) {
     Pixels out(size_t(w) * size_t(h));
+    if (sw <= 0 || sh <= 0 || src.size() < size_t(sw) * size_t(sh)) {
+        std::fill(out.begin(), out.end(), 0xFFFFFFFFu); // nothing to scale: blank paper
+        return out;
+    }
     const double scale = std::max(double(w) / sw, double(h) / sh);
     const double ox = (sw - w / scale) / 2, oy = (sh - h / scale) / 2;
     for (int y = 0; y < h; y++) {
@@ -373,9 +384,11 @@ inline std::vector<Photo> list_photos(const fs::path& root, size_t limit = 240) 
     return out;
 }
 
-// Whether a picture holds both screens (the upper above the lower, as the Album keeps them).
+// Whether a picture holds both screens (the upper above the lower, as the Album keeps them): two 4:3 panels, so
+// half again as tall as wide (640x960, 1024x1536 on the Plus). A portrait shot (a vertical arcade game's 224x288) or
+// a square picture is one picture, not two halves.
 inline bool stacked(int w, int h) {
-    return h >= w;
+    return w >= 4 && h >= 4 && std::abs(2 * h - 3 * w) <= w / 25;
 }
 
 // A photo as a fresh picture: one screen of a two-screen shot (`lower` picks which), filling 640x480.

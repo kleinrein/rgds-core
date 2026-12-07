@@ -615,8 +615,11 @@ public:
         // The last pour lands before the picture is written (Home can come mid-splash).
         const_cast<Paintbox*>(this)->finish_fill();
         finish_job();
-        if (dirty_ && !painting_) {
-            gal_.save(id_, pic_, paper_, modified_);
+        if (autosave_result_.exchange(0) == 2) {
+            dirty_ = true; // the last autosave did not reach the card
+        }
+        // A stroke still under the finger (Home or power off mid-line) is in pic_ already: it is kept as it is.
+        if ((dirty_ || painting_) && gal_.save(id_, pic_, paper_, modified_)) {
             dirty_ = false;
         }
         s.set("drawing", id_);
@@ -794,7 +797,8 @@ private:
     // ---- the writer: drawings and Album copies are encoded off the UI thread ----------------------------------
     mutable std::thread worker_;
     std::atomic<bool> working_{false};
-    std::atomic<int> album_result_{0}; // 1 saved, 2 failed
+    std::atomic<int> album_result_{0};            // 1 saved, 2 failed
+    mutable std::atomic<int> autosave_result_{0}; // the same, for the drawing's own autosave
 
     void start_job(std::function<void()> job) {
         finish_job();
@@ -818,6 +822,13 @@ private:
         }
         if (worker_.joinable()) {
             worker_.join();
+        }
+        if (const int r = autosave_result_.exchange(0)) {
+            if (r == 2) {
+                save_failed(); // dirty_ again: the next autosave (or Home) writes it
+            } else {
+                save_failed_ = false;
+            }
         }
         if (const int r = album_result_.exchange(0)) {
             toast(tr(r == 1 ? "Saved to the Album" : "Could not save to the Album"), r == 1 ? 1 : 3);
@@ -1030,10 +1041,31 @@ private:
     void save_now() {
         finish_fill();
         finish_job();
-        if (dirty_) {
-            gal_.save(id_, pic_, paper_, modified_);
-            dirty_ = false;
+        if (autosave_result_.exchange(0) == 2) {
+            dirty_ = true;
         }
+        if (dirty_) {
+            if (gal_.save(id_, pic_, paper_, modified_)) {
+                dirty_ = false;
+                save_failed_ = false;
+            } else {
+                save_failed();
+            }
+        }
+    }
+
+    // A full or read-only card: said once, and tried again a while later (the changes stay unsaved, not dropped).
+    bool save_failed_ = false;
+
+    void save_failed() {
+        dirty_ = true;
+        dirty_at_ = now() + 8000;
+        if (!save_failed_) {
+            save_failed_ = true;
+            haptic(Haptic::Error);
+            toast(tr("Could not save the drawing"), 3);
+        }
+        wake_in(400);
     }
 
     void reset_view() {
@@ -1047,6 +1079,7 @@ private:
 
     // A new sheet. Plain paper is written once something is drawn on it; a colouring page (or a photo) at once.
     void fresh(pb::Paper paper, uint32_t seed, bool sound = true) {
+        gal_thumbs_.erase(id_); // the drawing being left may have changed since its tile was made
         id_ = gal_.new_id();
         paper_ = paper;
         pb::make_paper(pic_, paper, seed);
@@ -1069,6 +1102,7 @@ private:
             }
             return false;
         }
+        gal_thumbs_.erase(id_); // the drawing being left may have changed since its tile was made
         id_ = id;
         pic_ = std::move(px);
         paper_ = paper;
@@ -1093,10 +1127,13 @@ private:
             return;
         }
         dirty_ = false;
+        autosave_result_ = 0;
         start_job([this, px = pic_, id = id_, paper = paper_, when = modified_] {
-            if (!gal_.save(id, px, paper, when)) {
+            const bool ok = gal_.save(id, px, paper, when);
+            if (!ok) {
                 std::fprintf(stderr, "paintbox: could not write drawing %s\n", id.c_str());
             }
+            autosave_result_ = ok ? 1 : 2;
         });
     }
 
@@ -2014,7 +2051,8 @@ private:
             do_redo();
         }
         if (in.pressed(Button::Y)) {
-            set_tool(Tool((int(tool_) + 1) % (tool_count - 1))); // the picker is a tap away, not in the cycle
+            // The picker is a tap away, not in the cycle: from it, Y goes back to the first tool.
+            set_tool(tool_ == Tool::Picker ? Tool::Brush : Tool((int(tool_) + 1) % (tool_count - 1)));
         }
         if (in.pressed(Button::L) || in.pressed(Button::R)) {
             const int d = in.pressed(Button::R) ? 1 : -1;
@@ -2194,6 +2232,7 @@ private:
     void open_effects() {
         finish_fill();
         mode_ = Mode::Effects;
+        fx_preview_of_ = -1; // the picture may have changed since the last preview (or be another drawing)
         fx_thumbs_.assign(pb::effect_count, {});
         select_effect(fx_sel_);
         haptic(Haptic::Open);
@@ -2554,10 +2593,10 @@ private:
 
     void load_photo_preview() {
         std::vector<uint8_t> bytes;
-        pb::Pixels px;
-        int w = 0, h = 0;
-        ph_stacked_ =
-            pb::read_file(photos_[size_t(ph_sel_)].path, bytes) && pb::decode(bytes, px, w, h) && pb::stacked(w, h);
+        int w = 0, h = 0, comps = 0;
+        // Its size is enough here (load_photo decodes it once, below).
+        ph_stacked_ = pb::read_file(photos_[size_t(ph_sel_)].path, bytes) &&
+                      stbi_info_from_memory(bytes.data(), int(bytes.size()), &w, &h, &comps) && pb::stacked(w, h);
         if (!pb::load_photo(photos_[size_t(ph_sel_)].path, ph_lower_, ph_preview_)) {
             ph_preview_.clear();
         }

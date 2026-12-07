@@ -225,6 +225,53 @@ class NotesApp(unittest.TestCase):
         self.assertEqual([n['title'] for n in self.notes()], ['Fine'])
         self.assertEqual((self.data / 'notes/n9.txt.bad').read_text(), 'not a note')
 
+    def test_a_note_with_only_its_previous_copy_is_read_from_it(self):
+        # A power cut between write_durably's two renames: no n1.txt, only n1.txt.bak (and the unfinished .tmp).
+        self.seed('n1', 'Saved before')
+        (self.data / 'notes/n1.txt').rename(self.data / 'notes/n1.txt.bak')
+        (self.data / 'notes/n1.txt.tmp').write_text('rgds-note 1\ncreated 1\nmodi')
+        self.assertEqual([n['title'] for n in self.notes()], ['Saved before'])
+        self.run_app('--frames', '3')
+        self.assertIn('Saved before', (self.data / 'notes/n1.txt').read_text())
+
+    def test_an_empty_note_file_is_read_from_its_previous_copy(self):
+        self.seed('n1', 'Older text')
+        (self.data / 'notes/n1.txt').rename(self.data / 'notes/n1.txt.bak')
+        (self.data / 'notes/n1.txt').write_text('')
+        self.run_app('--frames', '3')
+        self.assertEqual([n['title'] for n in self.notes()], ['Older text'])
+        self.assertFalse(list((self.data / 'notes').glob('*.bad')))
+
+    def test_clearing_a_note_by_hand_puts_it_in_the_trash(self):
+        self.seed('n1', 'hi')
+        # A: the caret at the end; Backspace twice, then Done with nothing left.
+        self.run_app('--frames', '3', '--press', 'A', *self.write('backspace', 'backspace'), '--press', 'START')
+        self.assertEqual(self.notes(), [])
+        trashed = list((self.data / 'trash').glob('n1-*.txt'))
+        self.assertEqual(len(trashed), 1)
+        self.assertTrue(trashed[0].read_text().endswith('hi'))
+
+    def test_home_on_a_cleared_note_keeps_its_last_text(self):
+        self.seed('n1', 'hi')
+        # --frames ends the way Home does: the note is still open, and empty.
+        self.run_app('--frames', '3', '--press', 'A', *self.write('backspace', 'backspace'))
+        self.assertEqual([n['text'] for n in self.notes()], ['hi'])
+
+    def test_typed_text_from_notes_1_0_pages_becomes_notes(self):
+        pages = self.data / 'pages'
+        pages.mkdir(parents=True)
+        (pages / '3.txt').write_text(
+            'notes-page 1\npaper lined\nt 0 120 400 Second line\ns p 0 10,10,45 2,2,45\n'
+            't 1 120 240 Shopping\\nMilk \\\\ bread\n'
+        )
+        (pages / '4.txt').write_text('notes-page 1\npaper plain\ns p 0 10,10,45 2,2,45\n')
+        self.run_app('--frames', '3')
+        self.assertEqual([n['text'] for n in self.notes()], ['Shopping\nMilk \\ bread\nSecond line'])
+        self.assertFalse(pages.exists())
+        self.assertTrue((self.data / 'pages-1.0/4.txt').exists())
+        self.run_app('--frames', '3')
+        self.assertEqual(len(self.notes()), 1)
+
     def test_sigterm_saves_while_idle(self):
         self.seed('n1', 'Idle')
         env = dict(self.env)
@@ -242,6 +289,25 @@ class NotesApp(unittest.TestCase):
         finally:
             if process.poll() is None: process.kill()
         self.assertIn('selected=n1', (self.data / 'state.ini').read_text())
+
+    def test_sigterm_keeps_an_edit(self):
+        self.seed('n1', 'Idle')
+        # Writing when the signal comes: the edit is in the note's file after it, not lost with the process.
+        # (scripted input runs only with --frames: a count far past the 1.5 s keeps it running until the signal)
+        process = subprocess.Popen(
+            [str(HOST), '--frames', '1000000', '--press', 'A', *self.write('h')],
+            env=dict(self.env),
+            cwd=self.temp.name
+        )
+        try:
+            time.sleep(1.5)
+            (self.data / 'state.ini').unlink(missing_ok=True)
+            process.send_signal(signal.SIGTERM)
+            self.assertEqual(process.wait(timeout=10), 0)
+        finally:
+            if process.poll() is None: process.kill()
+        self.assertTrue((self.data / 'state.ini').exists())
+        self.assertEqual([n['text'] for n in self.notes()], ['Idleh'])
 
     def test_shots_light_and_dark(self):
         self.seed('n1', 'Shopping\n[ ] Milk\n')

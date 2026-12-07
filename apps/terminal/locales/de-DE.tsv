@@ -1,0 +1,52 @@
+# UTF-8 source	translation. One entry per line.
+This handheld	Dieses Handheld
+That address has characters ssh cannot use	Die Adresse enthält Zeichen, die ssh nicht verwenden kann
+Make a key first	Erstelle zuerst einen Schlüssel
+Adding your key	Dein Schlüssel wird hinzugefügt
+Shell closed	Shell geschlossen
+Connection closed	Verbindung geschlossen
+Small text	Kleine Schrift
+Medium text	Mittlere Schrift
+Large text	Große Schrift
+Type the host's address	Gib die Adresse des Hosts ein
+The port is a number from 1 to 65535	Der Port ist eine Zahl von 1 bis 65535
+Host removed	Host entfernt
+Could not make a key	Schlüssel konnte nicht erstellt werden
+Could not save the key	Schlüssel konnte nicht gespeichert werden
+New key made	Neuer Schlüssel erstellt
+Terminal	Terminal
+No key yet.	Noch kein Schlüssel.
+With a key you sign in without typing a password.	Mit einem Schlüssel meldest du dich ohne Passwort an.
+This is the public half: it is safe to share.	Das ist die öffentliche Hälfte: Du kannst sie bedenkenlos teilen.
+New host	Neuer Host
+Add a host	Host hinzufügen
+Your key is ready: add it to a host to sign in without a password.	Dein Schlüssel ist bereit: Füge ihn einem Host hinzu, um dich ohne Passwort anzumelden.
+Sign in with the host's password, or make a key with Y.	Melde dich mit dem Passwort des Hosts an oder erstelle mit Y einen Schlüssel.
+In a session	In einer Sitzung
+Your key	Dein Schlüssel
+A shell on RG DS	Eine Shell auf dem RG DS
+A computer, a server, a Raspberry Pi...	Ein Computer, ein Server, ein Raspberry Pi ...
+Edit host	Host bearbeiten
+Delete?	Löschen?
+Add my key	Meinen Schlüssel hinzufügen
+Change	Ändern
+Make a key	Schlüssel erstellen
+Replace the key?	Schlüssel ersetzen?
+Make a new key	Neuen Schlüssel erstellen
+Close?	Schließen?
+Connect again	Erneut verbinden
+Hosts	Hosts
+Address	Adresse
+User name	Benutzername
+Port	Port
+Anything you like: Home server	Was du willst: Heimserver
+pi.local, 192.168.1.20 or example.com	pi.local, 192.168.1.20 oder example.com
+The account on that computer	Das Konto auf diesem Computer
+22 unless the host says otherwise	22, sofern der Host nichts anderes sagt
+Optional	Optional
+Needed	Erforderlich
+Your user name there	Dein Benutzername dort
+An SSH key lets this handheld sign in to your computers without a password.	Mit einem SSH-Schlüssel meldet sich dieses Handheld ohne Passwort an deinen Computern an.
+Open a host, then Add my key: you type its password once, and never again.	Öffne einen Host und wähle Meinen Schlüssel hinzufügen: Du gibst sein Passwort einmal ein, und nie wieder.
+The secret half never leaves the handheld.	Die geheime Hälfte verlässt das Handheld nie.
+Scroll back	Zurückblättern

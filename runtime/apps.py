@@ -423,7 +423,8 @@ SPLIT_MARKER = '.per-profile'
 def split_shared_data(data):
     """Once, when app data became each profile's own (2026-12-03). Until then every profile used the owner's
     apps/<id>, so each profile that exists now gets a copy of what is there (caches left out) and finds its things
-    again. Profiles made later start empty: nothing the owner writes from now on reaches them."""
+    again. Profiles made later start empty: nothing the owner writes from now on reaches them. A Kid profile
+    (restricted=1 in its profile.ini) gets nothing: the owner's notes and drawings are not a child's to read."""
     from profiles import PROFILE_ID, device_root
     device = device_root(data)
     shared = Path(device) / 'apps'
@@ -432,22 +433,33 @@ def split_shared_data(data):
     folder = Path(device) / 'profiles'
     apps_there = sorted(d for d in shared.iterdir()
                         if d.is_dir() and not d.name.startswith('.')) if shared.is_dir() else []
-    profiles = sorted(p for p in folder.iterdir()
-                      if p.is_dir() and PROFILE_ID.fullmatch(p.name)) if folder.is_dir() else []
+    profiles = sorted(
+        p for p in folder.iterdir()
+        if p.is_dir() and PROFILE_ID.fullmatch(p.name) and read_fields(p / 'profile.ini').get('restricted') != '1'
+    ) if folder.is_dir() else []
+    complete = True
     for profile in profiles:
         for source in apps_there:
             target = profile / 'apps' / source.name
             if target.exists(): continue
             # Copied under a temporary name and renamed: a power cut never leaves half a folder taken for the whole.
             temp = target.with_name('.' + source.name + '.copying')
-            if temp.exists(): shutil.rmtree(temp)
-            shutil.copytree(
-                source,
-                temp,
-                ignore=lambda d, names: ['cache'] if Path(d) == source else [],
-                copy_function=shutil.copyfile  # exFAT keeps no permissions to copy
-            )
-            temp.rename(target)
+            # A copy that fails (a full card, an unreadable file) never stops the app starting: tried again at the
+            # next launch, the marker written only once every copy is in.
+            try:
+                if temp.exists(): shutil.rmtree(temp)
+                shutil.copytree(
+                    source,
+                    temp,
+                    ignore=lambda d, names, source=source: ['cache'] if Path(d) == source else [],
+                    copy_function=shutil.copyfile  # exFAT keeps no permissions to copy
+                )
+                temp.rename(target)
+            except (OSError, shutil.Error) as error:
+                print('RGDS apps: could not copy %s to %s: %s' % (source, target, error), file=sys.stderr)
+                shutil.rmtree(temp, ignore_errors=True)
+                complete = False
+    if not complete: return
     shared.mkdir(parents=True, exist_ok=True)
     marker.write_text('Each profile keeps its own app data since this was written.\n', encoding='utf-8')
 

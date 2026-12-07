@@ -1150,6 +1150,7 @@ public:
     Font font;
     bool dirty_top = true, dirty_bottom = true, animate_ = false, quit_ = false;
     int wake_ms = -1;
+    std::vector<int> watched_fds; // App::watch_fd (2026-12-07)
     uint32_t save_due = 0;
     bool save_pending = false;
     toast::Stack toasts;
@@ -2387,6 +2388,10 @@ int Runtime::run(int argc, char** argv) {
             if (haptics.open_now()) {
                 timeout = std::min(timeout, 4100); // the motor's device let go after 4 s
             }
+            if (!watched_fds.empty() && !polled) {
+                timeout = std::min(timeout, 8); // SDL's own wait cannot watch a descriptor: look again soon
+            }
+            wake_.extra = watched_fds;
             const uint32_t asleep = now();
             if (rgds::wait_ui_event(sdl_, &e, timeout, device_, wake_.available() ? &wake_ : nullptr)) {
                 handle(e, in);
@@ -2617,6 +2622,18 @@ void App::animate() {
 
 void App::wake_in(int ms) {
     kit_->wake_ms = kit_->wake_ms < 0 ? std::max(0, ms) : std::min(kit_->wake_ms, ms);
+}
+
+void App::watch_fd(int fd) {
+    auto& fds = kit_->watched_fds;
+    if (fd >= 0 && std::find(fds.begin(), fds.end(), fd) == fds.end()) {
+        fds.push_back(fd);
+    }
+}
+
+void App::unwatch_fd(int fd) {
+    auto& fds = kit_->watched_fds;
+    fds.erase(std::remove(fds.begin(), fds.end(), fd), fds.end());
 }
 
 void App::save_soon() {

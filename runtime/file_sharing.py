@@ -18,6 +18,7 @@ import sys
 import time
 
 from fields import read_fields, write_fields
+from profiles import look_root
 from records import process_identity, read_record, write_record
 
 # Bonjour advertisement through the firmware's running avahi-daemon, so the
@@ -70,12 +71,8 @@ def interface_of(ip):
     return ''
 
 
-def ipv6_addresses(ip, table=INET6_TABLE):
-    """Global IPv6 addresses beside ip on its interface.
-
-    Bonjour hands clients these too, and macOS tries IPv6 first: a Samba bound to the IPv4 address only refused
-    them, and Finder said "Connection failed" (2026-12-03). Link-local addresses are left out (they need a scope).
-    """
+def ipv6_interfaces(ip, table=INET6_TABLE):
+    """Global IPv6 interface addresses (address/prefix) beside ip on its interface."""
     name = interface_of(ip) if ip else ''
     if not name:
         return []
@@ -87,8 +84,37 @@ def ipv6_addresses(ip, table=INET6_TABLE):
     for row in rows:
         fields = row.split()
         if len(fields) == 6 and fields[5] == name and fields[3] == '00' and len(fields[0]) == 32:
-            found.append(str(ipaddress.IPv6Address(bytes.fromhex(fields[0]))))
+            try:
+                found.append(
+                    ipaddress.IPv6Interface((ipaddress.IPv6Address(bytes.fromhex(fields[0])), int(fields[2], 16)))
+                )
+            except ValueError:
+                continue
     return found
+
+
+def ipv6_addresses(ip, table=INET6_TABLE):
+    """Global IPv6 addresses beside ip on its interface.
+
+    Bonjour hands clients these too, and macOS tries IPv6 first: a Samba bound to the IPv4 address only refused
+    them, and Finder said "Connection failed" (2026-12-03). Link-local addresses are left out (they need a scope).
+    """
+    return [str(found.ip) for found in ipv6_interfaces(ip, table)]
+
+
+def allowed_hosts(ip, table=INET6_TABLE):
+    """Samba's hosts allow: any IPv4 peer (as before IPv6 was served), IPv6 only from the local network.
+
+    A global IPv6 address has no NAT in front of it; on a router that lets incoming IPv6 through, open mode (guest,
+    files as root) would be reachable from the internet. Only the prefixes on the handheld's own link, unique local
+    addresses and loopback are let in.
+    """
+    nets = ['0.0.0.0/0', '::1', 'fc00::/7']
+    for found in ipv6_interfaces(ip, table):
+        # A prefix wider than a site's (/48) is not the local link: only the address's own /64 is let in then.
+        wide = found.network.prefixlen < 48
+        nets.append(str(ipaddress.IPv6Network((found.ip, 64), strict=False) if wide else found.network))
+    return ' '.join(dict.fromkeys(nets))
 
 
 def process_state(pid):
@@ -260,9 +286,10 @@ class Sharing:
             '[global]', 'server role = standalone server', 'security = user',
             'map to guest = ' + ('Bad User' if guest else 'Never'), 'server min protocol = SMB2', 'smb ports = 445',
             'server string = ' + SERVICE_NAME, 'veto files = ' + MAC_CLUTTER, 'delete veto files = yes',
-            'interfaces = ' + interfaces, 'bind interfaces only = yes', 'disable netbios = yes', 'load printers = no',
-            'printing = bsd', 'printcap name = /dev/null', 'unix extensions = no', 'wide links = no',
-            'follow symlinks = no', 'rpc start on demand helpers = no', 'nt acl support = no', 'ea support = no'
+            'interfaces = ' + interfaces, 'bind interfaces only = yes', 'hosts allow = ' + allowed_hosts(ip),
+            'disable netbios = yes', 'load printers = no', 'printing = bsd', 'printcap name = /dev/null',
+            'unix extensions = no', 'wide links = no', 'follow symlinks = no', 'rpc start on demand helpers = no',
+            'nt acl support = no', 'ea support = no'
         ]
         for key in (
             'private dir', 'state directory', 'cache directory', 'lock directory', 'pid directory', 'ncalrpc dir'
@@ -323,6 +350,15 @@ class Sharing:
                     pass
                 add(name, folder)
         add('Music', self.data.parent / 'music')
+        # The Album (docs/SCREENSHOTS.md): the playing profile's pictures, one folder per game. Made here so the
+        # share is there before the first picture; the Album re-reads the folder when it opens, so pictures removed
+        # or copied in over the network show up there too.
+        album = look_root(self.data) / 'screenshots'
+        try:
+            album.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            pass
+        add('Screenshots', album)
         for name in ('Imports', 'Exports'):
             root = self.data / name.lower()
             if root.is_symlink():

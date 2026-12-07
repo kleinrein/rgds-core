@@ -23,7 +23,7 @@ Start with the [project README](../README.md).
 | [Development](DEVELOPMENT.md) | Toolchains, the host preview and the device loop |
 | [DSCore graphics](RGDS_VULKAN.md) | How DSCore renders 2×–5× 3D on the Mali-G52 |
 | [Performance](PERFORMANCE.md) | How frame rates are measured and the latest results |
-| [RG DS Play](PLAY.md) | The player for other systems and its companion screen (a spike, not shipped) |
+| [RG DS Play](PLAY.md) | The player for other systems and its companion screen |
 | [Companion screen rules](COMPANION.md) | How the second screen looks, takes touches and is checked (the lint) |
 | [Raster rules test](RASTER_RULES.md) | A test ROM that holds the GPU raster against the CPU raster, rule by rule |
 | [Releases and updates](OTA.md) | Publishing on GitHub, signing and automatic rollback |
