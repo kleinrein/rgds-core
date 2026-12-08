@@ -958,7 +958,7 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
                 list_row(r, y, i, names[id], enabled[id] ? values[id] : "Unavailable", enabled[id]);
             } else if (settings.page == Page::LibraryOptions) {
                 // Rows 0 and 6 are retired; library_row never shows them.
-                const std::array<std::string, 16> names = {"",
+                const std::array<std::string, 17> names = {"",
                                                            "Artwork sources",
                                                            "Starting games",
                                                            "",
@@ -973,8 +973,9 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
                                                            "Games opens",
                                                            "RetroAchievements",
                                                            "Album",
-                                                           "Files"};
-                const std::array<std::string, 16> values = {
+                                                           "Files",
+                                                           "Rewind"};
+                const std::array<std::string, 17> values = {
                     "",
                     "",
                     start_name(global_start()),
@@ -996,10 +997,11 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
                     : achievements_user.empty() ? "Not signed in"
                                                 : achievements_user,
                     "",
-                    ""};
+                    "",
+                    preferences.rewind ? "On" : "Off"};
                 // RetroAchievements, Album and Files open their pages: no switch.
                 const int id = library_row(i);
-                list_row(r, y, i, names[size_t(id)], values[size_t(id)], true, nullptr, id < 13 && id != 2);
+                list_row(r, y, i, names[size_t(id)], values[size_t(id)], true, nullptr, (id < 13 && id != 2) || id == 16);
             } else if (settings.page == Page::PlayGraphics) {
                 const bool palette = play_colour_kind() == 1;
                 const int id = play_graphics_row(i);

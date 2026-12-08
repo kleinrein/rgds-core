@@ -17,6 +17,8 @@ class ReleasePolishTests(unittest.TestCase):
     pixel = staticmethod(helpers.VisualOptionsTests.pixel)
 
     def test_every_main_game_menu_action_has_a_rich_icon(self):
+        with (self.root / 'ui.ini').open('a') as ui:
+            ui.write('rewind=1\n')  # Rewind on (off by default since 2026-12-07): all ten actions
         data = self.run_ui(extra=('--game-menu', '--game-core', 'dsperate', '--game-rom', '/tmp/Mario.nds'))
         for i in range(10):
             x = 60 if i == 0 else 120 + ((i - 1) % 3) * 200

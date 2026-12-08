@@ -454,6 +454,12 @@ def rumble_setting(data):
     return str(strength if ui.get('game_rumble', '1') != '0' else 0)
 
 
+def rewind_setting(player):
+    """Settings -> Library -> Rewind (ui.ini rewind=1): off unless the player turned it on. A DS moment copies the
+    whole machine on the emulation thread every 2 s, a late frame and an audio crackle in heavy games."""
+    return read_fields(player / 'ui.ini').get('rewind') == '1'
+
+
 def base_environment():
     env = os.environ.copy()
     env.pop('RGDS_STATE_ATOMIC_REPLACE', None)
@@ -755,6 +761,7 @@ def launch_plan(core, app, data, rom, prepare=True, identity=None, fresh_start=F
                                                                        'performance.ini').get('fps') == '1' else '0'
     env['RGDS_SHADER_DIR'] = str(app / 'emulators/shaders')
     env['RGDS_RUMBLE'] = rumble_setting(player)
+    if not rewind_setting(player): env.setdefault('DS_REWIND', '0')  # an explicit DS_REWIND (benchmarks) wins
     global_controls, game_controls = control_paths(data, identity or rom)
     env['RGDS_CONTROLS_GLOBAL'] = str(global_controls)
     env['RGDS_CONTROLS_FILE'] = str(game_controls)
@@ -937,6 +944,7 @@ def launch_plan(core, app, data, rom, prepare=True, identity=None, fresh_start=F
         # RG DS OS's ROCKNIX pad too, sticks included (the N64's control stick and C buttons)
         from portmaster import RGDS_OS_PAD
         env["SDL_GAMECONTROLLERCONFIG"] += "\n" + RGDS_OS_PAD
+        if not rewind_setting(player): env.setdefault('RGDS_PLAY_REWIND', '0')  # Library > Rewind is off
         shown = view(player, identity or rom)
         command += ["--rom", str(rom), "--data", str(root), "--fonts", str(app / "assets/fonts")]
         # A save beside the game is the owner's: another profile's first start of it is a new game.

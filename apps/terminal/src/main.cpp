@@ -903,23 +903,26 @@ private:
         return nullptr;
     }
 
-    Box strip_button(int i) const { // from the right: 0 close, 1 text size
-        const int w = i == 0 ? 116 : 64;
-        int x = 634 - 116;
-        if (i == 1) {
-            x -= 8 + w;
+    Box strip_button(int i) const { // from the right: 0 close, 1 bigger text, 2 smaller text
+        if (i == 0) {
+            return Box{634 - 116, 6, 116, 48};
         }
-        return Box{x, 6, w, 48};
+        return Box{634 - 116 - i * (64 + 8), 6, 64, 48};
     }
 
     Box ended_button(int i) const { return Box{i == 0 ? 60 : 340, 300, 240, 72}; }
 
-    void cycle_text_size() {
-        text_size_ = (text_size_ + 1) % 3;
+    // delta +1 bigger, -1 smaller; 0 cycles (START). At either end the button only bumps.
+    void change_text_size(int delta) {
+        const int next = delta == 0 ? (text_size_ + 1) % 3 : std::clamp(text_size_ + delta, 0, 2);
+        if (next == text_size_) {
+            haptic(Haptic::Edge);
+            return;
+        }
+        text_size_ = next;
         relayout();
         save_soon();
         haptic(Haptic::Select);
-        toast(text_size_ == 0 ? tr("Small text") : text_size_ == 1 ? tr("Medium text") : tr("Large text"));
     }
 
     void leave_session() {
@@ -972,7 +975,7 @@ private:
                 return;
             }
             if (in.pressed(kit::Button::Start)) {
-                cycle_text_size();
+                change_text_size(0);
             }
             return;
         }
@@ -1001,7 +1004,7 @@ private:
             redraw(kit::Screen::Bottom);
         }
         if (in.pressed(kit::Button::Start)) {
-            cycle_text_size();
+            change_text_size(0);
         }
 
         // The strip's buttons and the keys: every finger that comes down presses its key (fast typing rolls over).
@@ -1023,7 +1026,11 @@ private:
                     continue;
                 }
                 if (strip_button(1).contains(x, y)) {
-                    cycle_text_size();
+                    change_text_size(1);
+                    continue;
+                }
+                if (strip_button(2).contains(x, y)) {
+                    change_text_size(-1);
                     continue;
                 }
                 if (const TermKey* k = key_at(x, y)) {
@@ -1127,7 +1134,7 @@ private:
             return;
         }
         if (in.pressed(kit::Button::Start)) {
-            cycle_text_size();
+            change_text_size(0);
         }
         bool dragging = false;
         if (in.touch.down || in.touch.ended) {
@@ -1872,11 +1879,18 @@ private:
         play::backdrop(c, L);
         // The strip: what this is, text size, close.
         std::string title = screen_.title().empty() ? session_title_ : screen_.title();
-        const Box close = strip_button(0), size = strip_button(1);
+        const Box close = strip_button(0), bigger = strip_button(1), smaller = strip_button(2);
         play::icon(c, L, kind_ == Kind::Local ? play::Icon::Controller : play::Icon::Map, 30, 30, 20, L.accent);
-        kit::text(c, font(), 50, font().centred(20, 30), font().fit(title, 20, size.x - 62), 20, L.ink);
-        play::raised(c, L, size.x, size.y, size.w, size.h, 12, L.panel);
-        kit::text(c, font(), size.x + size.w / 2, font().centred(20, size.y + size.h / 2), "Aa", 20, L.ink, 0);
+        kit::text(c, font(), 50, font().centred(20, 30), font().fit(title, 20, smaller.x - 62), 20, L.ink);
+        // A small A and a big A; the one that can go no further is faded.
+        for (int i = 0; i < 2; i++) {
+            const Box b = i == 0 ? smaller : bigger;
+            const bool at_end = i == 0 ? text_size_ == 0 : text_size_ == 2;
+            const int size = i == 0 ? 16 : 28;
+            play::raised(c, L, b.x, b.y, b.w, b.h, 12, L.panel);
+            kit::text(c, font(), b.x + b.w / 2, font().centred(size, b.y + b.h / 2), "A", size,
+                      at_end ? play::mix(L.ink, L.panel, 150) : L.ink, 0);
+        }
         Rgb cfill = confirm_ == 1 ? Rgb{214, 64, 64} : L.panel;
         play::raised(c, L, close.x, close.y, close.w, close.h, 12, cfill);
         kit::text(c, font(), close.x + close.w / 2, font().centred(16, close.y + close.h / 2),

@@ -450,6 +450,11 @@ inline std::string rumble_setting(const fs::path& player) {
     return std::to_string(get(ui, "game_rumble", "1") != "0" ? strength : 0);
 }
 
+// emulators.rewind_setting (player root): Settings > Library > Rewind, off unless the player turned it on. A DS
+// moment is the whole machine copied on the emulation thread every 2 s (8-17 ms on the handheld, December 2026): a
+// late frame and an audio crackle every 2 s in heavy games like Mario Kart DS, so it is opt-in.
+inline bool rewind_setting(const fs::path& player) { return get(read_fields(player / "ui.ini"), "rewind") == "1"; }
+
 // emulators.base_environment: each engine gets its own preload and HOME; never another engine's hook.
 inline Env base_environment() {
     auto env = current_environment();
@@ -1126,6 +1131,9 @@ inline Plan launch_plan(const std::string& core, const fs::path& app, const fs::
         env_get(env, "RGDS_FPS") == "1" || get(read_fields(data / "performance.ini"), "fps") == "1" ? "1" : "0";
     env["RGDS_SHADER_DIR"] = S(app / "emulators/shaders");
     env["RGDS_RUMBLE"] = rumble_setting(player);
+    if (!rewind_setting(player) && !env_has(env, "DS_REWIND")) {
+        env["DS_REWIND"] = "0"; // an explicit DS_REWIND (benchmark runs) wins
+    }
     env["RGDS_CONTROLS_GLOBAL"] = S(device_root(data) / "controls.ini");
     env["RGDS_CONTROLS_FILE"] = S(player_root(data) / "library" / key / "controls.ini");
     // the triggers this system's games use: the bridge hands a fast-forward button among them to the game
@@ -1300,6 +1308,9 @@ inline Plan launch_plan(const std::string& core, const fs::path& app, const fs::
         env["SDL_RENDER_DRIVER"] = "opengles2";
         // RG DS OS's ROCKNIX pad too, sticks included
         env["SDL_GAMECONTROLLERCONFIG"] = STOCK_PAD + "\n" + RGDS_OS_PAD;
+        if (!rewind_setting(player) && !env_has(env, "RGDS_PLAY_REWIND")) {
+            env["RGDS_PLAY_REWIND"] = "0"; // Settings > Library > Rewind is off: no moments taken
+        }
         auto shown = view(player, identity);
         for (auto part : {std::string("--rom"), S(rom), std::string("--data"), S(root), std::string("--fonts"),
                           S(app / "assets/fonts")}) {

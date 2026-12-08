@@ -1,6 +1,7 @@
 #pragma once
 // emulators.run / _run_games / _run_once: one game session, from the activity marker to the cleanup, and the
 // switches and restarts inside it. The same order of steps, files, messages and exit codes as the Python.
+#include "display_recover.hpp"
 #include "launch_ports.hpp"
 
 #include <poll.h>
@@ -151,6 +152,69 @@ public:
     }
 };
 
+// Balanced's game boost (helpers_system.hpp power()): while an upscaled DS game runs, Balanced keeps the GPU at its
+// top clock and lets the CPU reach its top one. simple_ondemand left the Mali at 400 MHz in Mario Kart DS 2x (the GPU
+// is busy in short bursts the emulation waits on), and 1608 MHz held the emulation thread at its cap (docs/
+// PERFORMANCE.md "Balanced game boost, 7 December"). The marker is what power() reads, so a mode changed from the game
+// menu keeps the boost; the other modes ignore it. A reboot or a new session clears a marker a crash left.
+class PowerBoost {
+    fs::path app, data;
+    bool on = false;
+
+    void apply() const {
+        // Only Balanced changes; a missing or old (0) power line is Balanced too.
+        auto fields = read_fields(data / "system.ini");
+        auto found = fields.find("power");
+        auto mode = found == fields.end() ? std::optional<long long>(2) : parse_int(found->second);
+        if (!mode || (*mode != 0 && *mode != 2)) {
+            return;
+        }
+        try {
+            auto child = Child::spawn({(app / "bin/rgds-run").string(), "system", "power", "2", "--data", data.string()});
+            if (child.wait().value_or(1) != 0) {
+                std::cerr << "Power boost: the power helper failed" << std::endl;
+            }
+        } catch (const std::exception& error) {
+            std::cerr << "Power boost: " << error.what() << std::endl;
+        }
+    }
+
+public:
+    static fs::path marker(const fs::path& data) { return data / "session/power-boost"; }
+
+    // DS at 2x and up draws its 3D on the GPU (plan_impl.hpp sets DS_GPU3D with RGDS_VK_SCALE).
+    static bool wanted(const Plan& plan) {
+        return env_get(plan.env, "DS_GPU3D") == "1" && parse_int(env_get(plan.env, "RGDS_VK_SCALE")).value_or(1) > 1;
+    }
+
+    PowerBoost(fs::path app_, fs::path data_, bool wanted_) : app(std::move(app_)), data(std::move(data_)) {
+        if (!wanted_ || !rgds_os() || !is_file(app / "bin/rgds-run")) {
+            return;
+        }
+        try {
+            atomic_write(marker(data), "1\n", false);
+            on = true;
+        } catch (const std::exception& error) {
+            std::cerr << "Power boost: " << error.what() << std::endl;
+            return;
+        }
+        apply();
+    }
+
+    ~PowerBoost() {
+        if (!on) {
+            return;
+        }
+        try {
+            unlink_missing_ok(marker(data));
+        } catch (const std::exception&) {}
+        apply();
+    }
+
+    PowerBoost(const PowerBoost&) = delete;
+    PowerBoost& operator=(const PowerBoost&) = delete;
+};
+
 inline void unlink_or_throw(const fs::path& p) {
     unlink_missing_ok(p);
 }
@@ -184,8 +248,10 @@ inline Outcome run_once(std::string core, const fs::path& app, const fs::path& d
     auto started = utc_iso_now();
     Plan plan;
     std::string failure; // the runtime error engine_log.finish records
+    std::unique_ptr<PowerBoost> boost;
 
     auto cleanup = [&] {
+        boost.reset(); // Balanced's own clocks again, before the launcher draws (a held game keeps no boost)
         if (inputs) {
             inputs->close();
         }
@@ -205,6 +271,15 @@ inline Outcome run_once(std::string core, const fs::path& app, const fs::path& d
             engine_log.finish(child ? child->poll() : std::nullopt, failure);
         } catch (const std::exception& error) {
             std::cerr << "Could not save engine diagnostics: " << error.what() << std::endl;
+        }
+        // The engine is gone and the launcher has not taken the panels back: a display controller stuck by the handback
+        // is put right here, before the launcher draws onto a black panel (display_recover.hpp). A held game keeps them.
+        if (!parked && rgds_os()) {
+            try {
+                display::recover(false);
+            } catch (const std::exception& error) {
+                std::cerr << "Display check: " << error.what() << std::endl;
+            }
         }
         try {
             volume.close();
@@ -253,6 +328,7 @@ inline Outcome run_once(std::string core, const fs::path& app, const fs::path& d
         save_guard::protect(player, core, rom, original_rom, app.filename().string());
         plan = launch_plan(core, app, data, rom, true, original_rom, fresh_start);
         check_plan(plan, data, player, core);
+        boost = std::make_unique<PowerBoost>(app, data, PowerBoost::wanted(plan));
         engine_log.command = plan.command;
         engine_log.cwd = plan.cwd;
         auto overlay =

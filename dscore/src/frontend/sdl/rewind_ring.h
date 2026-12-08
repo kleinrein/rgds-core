@@ -15,6 +15,7 @@
 #include "core/types.h"
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -22,8 +23,15 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <string>
+#include <thread>
 #include <vector>
+
+#if defined(__linux__)
+#include <pthread.h>
+#include <sched.h>
+#endif
 
 namespace ds::sdl {
 
@@ -44,9 +52,22 @@ public:
   RewindRing() = default;
 
   ~RewindRing() {
+    if (prep_.joinable()) {
+      prep_.join();
+    }
     if (taken_) {
       std::fprintf(stderr, "rewind: %llu moments taken, %.2f ms mean, %.2f ms max on the emulation thread\n",
                    static_cast<unsigned long long>(taken_), take_ms_ / static_cast<double>(taken_), take_max_ms_);
+      if (wait_n_) {
+        std::fprintf(stderr, "rewind:   %.2f ms mean of it waiting for GPU work\n", wait_ms_ / static_cast<double>(wait_n_));
+      }
+      static const char* const kind[3] = {"reused", "prepared", "new"};
+      for (int k = 0; k < 3; ++k) {
+        if (by_n_[k]) {
+          std::fprintf(stderr, "rewind:   %llu into a %s buffer, %.2f ms mean\n",
+                       static_cast<unsigned long long>(by_n_[k]), kind[k], by_ms_[k] / static_cast<double>(by_n_[k]));
+        }
+      }
     }
   }
 
@@ -132,7 +153,13 @@ public:
 
   size_t bytes() const { return kept_; }
 
-  void settle() {} // nothing runs in the background any more
+  // Part of a take's time spent waiting rather than copying, for the report at exit.
+  void note_wait(double ms) {
+    wait_ms_ += ms;
+    ++wait_n_;
+  }
+
+  void settle() {} // only prepare_next() runs beside the emulation thread, and nothing waits on it
 
 private:
   struct Stored {
@@ -166,7 +193,8 @@ private:
   u32 take(const Save& save, const u32* const screen[2], const int w[2], const int h[2]) {
     const auto t0 = std::chrono::steady_clock::now();
     auto stored = std::make_unique<Stored>();
-    stored->state.swap(spare_); // the last evicted moment's buffer, written into again
+    const int source = spare_.capacity() ? 0 : take_prepared() ? 1 : 2;
+    stored->state.swap(spare_); // the last evicted moment's buffer, or one prepare_next() faulted in
     if (!save(stored->state) || stored->state.empty()) {
       spare_.swap(stored->state);
       return 0;
@@ -180,10 +208,15 @@ private:
     moments_[id] = std::move(stored);
     head_ = id;
     evict();
+    if (!spare_.capacity()) {
+      prepare_next(moments_[id]->state.capacity()); // still filling: nothing evicted for the next take to reuse
+    }
     const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
     ++taken_;
     take_ms_ += ms;
     take_max_ms_ = std::max(take_max_ms_, ms);
+    ++by_n_[source];
+    by_ms_[source] += ms;
     return id;
   }
 
@@ -213,6 +246,53 @@ private:
     }
   }
 
+  // While the ring fills, every take wrote into new memory and faulted in its ~6 MB on the emulation thread: about
+  // 5 ms of the ~20 a take cost (Mario Kart DS 2x on the handheld, 7 December 2026). A helper born SCHED_IDLE
+  // allocates and touches the next buffer between takes instead. It must leave the process's SCHED_RR (main.cpp sets
+  // it before any thread exists), or it takes turns with the present and audio threads, as the deflate worker did.
+  void prepare_next(size_t bytes) {
+    if (prep_.joinable()) {
+      if (!prep_done_.load(std::memory_order_acquire)) {
+        return; // the last one is still faulting: the next take allocates as before
+      }
+      prep_.join();
+    }
+    prep_done_.store(false, std::memory_order_relaxed);
+    prep_ = std::thread([this, bytes] {
+#if defined(__linux__)
+      sched_param idle{};
+      pthread_setschedparam(pthread_self(), SCHED_IDLE, &idle);
+#endif
+      std::vector<u8> buffer;
+      try {
+        buffer.resize(bytes); // touches every page
+        buffer.clear();       // keeps them: a vector keeps its capacity
+      } catch (const std::exception&) {
+        buffer = std::vector<u8>();
+      }
+      {
+        std::lock_guard<std::mutex> lock(prep_m_);
+        prepared_.swap(buffer);
+      }
+      prep_done_.store(true, std::memory_order_release);
+    });
+  }
+
+  // A buffer the helper finished becomes the spare; never waits for one still being made.
+  bool take_prepared() {
+    if (spare_.capacity() || !prep_done_.load(std::memory_order_acquire)) {
+      return false;
+    }
+    std::lock_guard<std::mutex> lock(prep_m_);
+    spare_.swap(prepared_);
+    return spare_.capacity() != 0;
+  }
+
+  std::thread prep_;
+  std::mutex prep_m_;
+  std::vector<u8> prepared_;
+  std::atomic<bool> prep_done_{false};
+
   double rate_ = 60;
   u64 step_ = 0, position_ = 0, due_ = 0;
   size_t budget_ = 0, kept_ = 0;
@@ -221,6 +301,10 @@ private:
   std::vector<u8> spare_; // one evicted state's buffer, kept for the next take (outside the budget: one state)
   u64 taken_ = 0;
   double take_ms_ = 0, take_max_ms_ = 0;
+  u64 by_n_[3] = {}; // by where the take's buffer came from: an evicted moment, prepare_next(), or a new allocation
+  double by_ms_[3] = {};
+  double wait_ms_ = 0;
+  u64 wait_n_ = 0;
 };
 
 } // namespace ds::sdl

@@ -30,6 +30,8 @@ class EmulatorSettingsUiTests(unittest.TestCase):
         self.game = self.root / 'library' / game_key(self.rom) / 'game.ini'
         write_fields(self.game, dict(schema=1, core=0, filter=4, favourite=1, threaded_3d=1, hires_3d=0, frameskip=0))
         self.original = self.game.read_bytes()
+        # Rewind on (off by default since 2026-12-07), so the game menu has the tile the key paths count
+        (self.root / 'ui.ini').write_text('schema=1\nrewind=1\n')
 
     def run_ui(self, keys, core='rgds-experimental', library=False, touch='', game_library=False):
         script = self.root / 'input'
@@ -62,6 +64,13 @@ class EmulatorSettingsUiTests(unittest.TestCase):
     @staticmethod
     def row(index, *keys):
         return ['X', *(['Down'] * index), *keys]
+
+    def test_save_and_load_stay_with_rewind_off(self):
+        # Rewind off (the default) hides only the Rewind tile: Down from Resume is still Save (focus 1), not the row below.
+        (self.root / 'ui.ini').write_text('schema=1\n')
+        self.assertEqual(self.run_ui(['Down'])['profile_focus'], 1)
+        (self.root / 'ui.ini').write_text('schema=1\nrewind=1\n')
+        self.assertEqual(self.run_ui(['Down'])['profile_focus'], 1)
 
     def test_ds_nickname_edit_preserves_other_ds_settings(self):
         path = self.game.parent / 'ds-input.ini'

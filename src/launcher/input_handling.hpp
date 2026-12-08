@@ -684,6 +684,9 @@ void App::action(int code) {
                 summary_ready = false;
                 library_summary.request(o.data, all_games);
                 library_view(0);
+            } else if (row == 16 && (code == 0 || code == 1 || code == 2)) {
+                preferences.rewind = code == 2 ? !preferences.rewind : code == 1; // the next game started
+                remember_appearance();
             } else if (row == 12 && (code == 0 || code == 1 || code == 2)) {
                 preferences.all_games = code == 2 ? !preferences.all_games : code == 1;
                 browse_system.clear();

@@ -713,6 +713,64 @@ Vulkan is to be worth anything. Fewer passes is not in our hands: the game
 switches targets. A steady 30 is already there with fixed skip 1 (every window at 33 ms), and 60 everywhere needs
 the GL thread under 16.7 ms with margin, about a third off it.
 
+### Balanced game boost, 7 December
+
+Testers reported stutter in Mario Kart DS at 2x. Balanced, the default mode, capped the CPU at 1608 MHz and left the GPU to
+`simple_ondemand` between 400 and 800 MHz. The Mali works in short bursts that the frame waits on, so the governor never
+saw enough load to ramp up: it sat at 400 MHz for whole runs, and the compose waited on the 3D image. Now, while an
+upscaled DS game runs (`DS_GPU3D=1`, scale above 1), the runner writes `session/power-boost` and reapplies Balanced
+(`PowerBoost` in `src/runtime/launch_impl.hpp`). `power()` in `src/runtime/helpers_system.hpp` then holds the GPU at
+800 MHz and lets the CPU reach 1992 MHz under `schedutil`, keeping Balanced's own 70/75 °C trips. A mode changed from the
+game menu keeps the boost; Saver and Performance ignore the marker. The game's end, or Home with the game held, takes it
+away, and `session-start` clears a marker that a crash left behind.
+
+Measured on the RG DS Plus (image 0.9.3.1), Mario Kart DS 2x with DS Classic, from the owner's resume point on a data
+copy. Each run replays 80 s of no input (`--replay`, which fixes the DS clock so every run draws the same frames), with
+`DS_ADAPTIVE=0` and a 50 °C start. Hitches are panel flips more than 25 ms apart, read from `DS_CADENCE_LOG`. The clocks
+were set by hand to what each mode writes:
+
+| Clocks | fps shown | Hitches in 70 s |
+| --- | ---: | ---: |
+| Balanced as it was | 58.96 / 59.20 | 73 / 56 |
+| GPU held at 800 only | 59.17 / 59.00 | 58 / 70 |
+| CPU up to 1992 only | 59.58 / 59.31 | 29 / 48 |
+| Boost (both) | 59.52 / 59.54 | 33 / 32 |
+| Performance | 59.52 / 59.41 | 33 / 41 |
+
+This scene is limited by the CPU. In the attract runs before it (no replay, so a different scene each launch), holding the
+GPU at 800 MHz alone cut emulation frames over budget from 22.6 % to 8.0 %, and "hires wait" over 0.5 ms from 638 to
+36 frames. The boost covers both. The battery cost was not measured: the Plus was on USB, so its current is net of the
+charger.
+
+Where the rest goes, from `DS_PROFILE=1` at full clocks. The remaining hitches all fall in heavy 3D stretches (1,200 to
+1,500 polygons), where a frame takes 17 to 18 ms even at 1992/800 MHz. In a typical 13.6 ms frame, the emulation thread
+waits 5.7 ms at the VBlank cut for engine A's last batch and the compose (`JOIN0`; `rgds_prof.so` shows it as
+`sched_yield` in `LineWorker::wait`), while one compose helper is parked 64 % of the time: the wait is a serial tail, not
+too much work. Rewind also takes 15 to 20 ms on the emulation thread every 2 s (14.7 ms with buffers reused,
+`DS_REWIND_MB=16`, so most of it is the serializer and not the page faults), which is one or two repeated frames each time.
+Harness: `os/device-bench/boost_trial.sh` (arms balanced, gpuonly, cpuonly, boost, perf), `mkrun.py` (a launch script from `rgds-run plan --json`), `flips.py`, `hitchmap.py`.
+
+### Rewind moments: opt-in and half the cost, 7 December
+
+A tester saw Mario Kart DS drop frames every couple of seconds with an audio crackle, at 1x as well as 2x. That is
+the rewind ring: every 2 s DSCore copies the whole machine (about 6 MB) on the emulation thread. Plus, MKDS 2x, 75 s,
+a moment every 0.5 s for more samples:
+
+| Budget | Shipped engine | New engine |
+| --- | ---: | ---: |
+| 300 MB (ring filling) | 17.1 ms mean, 36 max | 8.9 ms mean, 25 max |
+| 16 MB (buffers reused) | 15.4 ms mean, 37 max | 8.3 ms mean, 19 max |
+
+- `state::Writer::put` writes an array of plain numbers as one copy (`put_n`, as the Reader already read it): the
+  same bytes, checked against per-element writing. Most of the gain.
+- While the ring fills, a helper born `SCHED_IDLE` allocates and touches the next buffer (`prepare_next`): those takes
+  ran 4.5 ms. It must leave SCHED_RR, which every DSCore thread inherits.
+- No time goes to waiting for the GPU (`save_wait_ms`, 0.00 ms): it is all copying. The exit line breaks it down.
+
+8 ms on top of a 17-18 ms heavy 3D frame still misses one, so rewind is now opt-in: Settings > Library > Rewind
+(ui.ini `rewind=1`). Off, the plan passes `DS_REWIND=0` to DSCore and `RGDS_PLAY_REWIND=0` to Play, and the game menu
+has no Rewind tile. An explicit `DS_REWIND` in the environment (benchmark runs) still wins.
+
 ## What made DSCore fast
 
 - **3D on the GPU.** Polygons are rasterized by Vulkan on the Mali-G52 at the

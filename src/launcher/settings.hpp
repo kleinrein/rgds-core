@@ -96,6 +96,7 @@ struct Preferences {
     int library_zoom = 0;      // Library: the zoom level it was left at, 0-2 (ui.ini; library_zoom.hpp)
     int systems_grid = 0;   // Library: the Systems step as 0 carousel, 1 grid, 2 small grid (ui.ini; systems_grid.hpp)
     bool all_games = false; // with other systems on, Games opens every game in one list instead of the Systems step
+    bool rewind = false; // Library > Rewind: games keep moments for the game menu's Rewind (ui.ini; off: DS stutters)
     bool menu_music = true;
     int music_volume = 40;
     // Settings > Sound > Music player: off until asked for; on, Home has a Music tile (music_screen.hpp).
@@ -1006,6 +1007,8 @@ inline void load_ui_preferences(const fs::path& ui, Preferences& result) {
             result.time_of_day = line.back() == '1';
         } else if (line == "all_games=0" || line == "all_games=1") {
             result.all_games = line.back() == '1';
+        } else if (line == "rewind=0" || line == "rewind=1") {
+            result.rewind = line.back() == '1';
         } else if (line == "menu_music=0" || line == "menu_music=1") {
             result.menu_music = line.back() == '1';
         } else if (line.rfind("music_volume=", 0) == 0) {
@@ -1196,6 +1199,7 @@ inline void save_preferences(const fs::path& path, Preferences p) {
         extra << "time_of_day=0\n";
     }
     extra << "all_games=" << p.all_games << '\n';
+    extra << "rewind=" << p.rewind << '\n';
     extra.close();
     if (!extra) {
         throw std::runtime_error("Cannot save UI preferences");

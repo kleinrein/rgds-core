@@ -896,8 +896,8 @@ class App {
     int library_row(int shown) const {
         // RetroAchievements (13) comes last, in a group of its own. Album (14) and Files (15) were the two rows after
         // it until they became Home apps (2026-11-24); their ids stay unused.
-        // Starting games (2) holds Auto-save (3) since 2026-11-29: its id stays unused.
-        static constexpr int rest[] = {5, 11, 4, 1, 2, 8, 13};
+        // Starting games (2) holds Auto-save (3) since 2026-11-29: its id stays unused. Rewind (16) since 2026-12-07.
+        static constexpr int rest[] = {5, 11, 4, 1, 2, 16, 8, 13};
         if (shown == 0) {
             return 10;
         }
@@ -905,12 +905,12 @@ class App {
             return 9;
         }
         if (preferences.show_systems) {
-            return shown == 2 ? 12 : rest[std::clamp(shown - 3, 0, 6)];
+            return shown == 2 ? 12 : rest[std::clamp(shown - 3, 0, 7)];
         }
-        return rest[std::clamp(shown - 2, 0, 6)];
+        return rest[std::clamp(shown - 2, 0, 7)];
     }
 
-    int library_row_count() const { return preferences.show_systems ? 10 : 9; }
+    int library_row_count() const { return preferences.show_systems ? 11 : 10; }
 
     // With Games opens all games: the one system the filter sheet narrowed the list to, or empty for every game.
     std::string browse_system;
@@ -2798,6 +2798,15 @@ class App {
         if (!o.game_menu || model.games.empty()) {
             return true;
         }
+        // Settings > Library > Rewind is off: the engine keeps no moments (Save and Load stay: checkpoints_shown)
+        return preferences.rewind && checkpoints_shown();
+    }
+
+    // Games that keep mid-game checkpoints at all: Save, Load and (with Settings > Library > Rewind on) Rewind.
+    bool checkpoints_shown() const {
+        if (!o.game_menu || model.games.empty()) {
+            return true;
+        }
         // a 3DS game on its Pocket Native build: no states at all (runtime/pocket_native.py)
         if (const char* none = std::getenv("RGDS_NO_CHECKPOINTS"); none && std::string(none) == "1") {
             return false;
@@ -2808,7 +2817,7 @@ class App {
 
     // The game menu's Save and Load checkpoint tiles: gone for the same games (they would only say the game has
     // none), a short note with an icon in their place (save_slots_note); a local-wireless session's tiles stay.
-    bool save_tiles_shown() const { return rewind_tile_shown() || net_session_live(); }
+    bool save_tiles_shown() const { return checkpoints_shown() || net_session_live(); }
 
     // What that note says under "No mid-game saves": what to do instead.
     std::string save_slots_note() const {
@@ -3267,6 +3276,12 @@ class App {
 
     void sleep_now(bool lid = false);
     void watch_system(Uint32 now);
+    // A display controller stuck after an IOMMU read fault (one panel black, ~155,000 VOP interrupts a second):
+    // checked every 2 s; two bad samples close the windows, run `rgds-run display-recover` and open them again.
+    void watch_display(Uint32 now);
+    Uint32 display_poll = 0;
+    unsigned long long display_irqs = 0;
+    int display_storms = 0;
     void watch_theme(Uint32 now);
     void restore_state();
     void save_state();

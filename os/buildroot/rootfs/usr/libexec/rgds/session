@@ -92,6 +92,9 @@ CTR=; for e in /data/rgds/engines/tanuki3ds /usr/share/rgds/engines/tanuki3ds; d
 # environment, which a launcher from before 2026-11-24 ignores, rather than as an option it would refuse.
 export RGDS_GAMES_CARD_STATE=/run/rgds/games-card.ini
 export RGDS_READY_FILE=/run/rgds/launcher-ready
+# A display controller left stuck by whoever had the panels last (a killed game: ~155,000 VOP interrupts a second,
+# one panel black until a reboot) is switched off here so the launcher's mode set starts clean. Quiet when healthy.
+$APP/bin/rgds-run display-recover >> $LOG 2>&1
 rm -f $RGDS_READY_FILE
 ( sleep 60; kill -0 $$ 2>/dev/null && [ -f $RGDS_READY_FILE ] && /usr/libexec/rgds/trial commit ) >> /run/rgds/messages 2>&1 &
 $PIN $APP/bin/rgds-launcher --app $APP --data /data/rgds/userdata --top-display 0 --bottom-display 1 \

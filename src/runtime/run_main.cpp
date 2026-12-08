@@ -13,6 +13,7 @@
 #include "helpers.hpp"
 #include "nearby.hpp"
 #include "media.hpp"
+#include "display_recover.hpp"
 
 using namespace rgds::run;
 
@@ -153,6 +154,9 @@ int main(int argc, char** argv) {
     }
     if (argc > 1 && std::string(argv[1]) == "audio") {
         return rgds::run::daemons::audio(argc, argv);
+    }
+    if (argc > 1 && std::string(argv[1]) == "display-recover") {
+        return rgds::run::display::main(argc, argv);
     }
     if (argc > 1 && std::string(argv[1]) == "lid-state") {
         return rgds::run::daemons::lid_state(argc, argv);

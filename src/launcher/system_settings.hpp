@@ -604,6 +604,62 @@ void App::sleep_now(bool lid) {
     }
 }
 
+void App::watch_display(Uint32 now) {
+    if (!o.rgds_os || o.preview || o.game_menu || launching || now - display_poll < 2000) {
+        return;
+    }
+    std::ifstream in("/proc/interrupts");
+    std::string line;
+    unsigned long long count = 0;
+    bool found = false;
+    while (std::getline(in, line)) {
+        if (line.find(".vop") == std::string::npos) {
+            continue;
+        }
+        std::istringstream fields(line);
+        std::string field;
+        fields >> field; // "30:"
+        while (fields >> field && std::isdigit(static_cast<unsigned char>(field[0]))) {
+            count += std::stoull(field);
+        }
+        found = true;
+        break;
+    }
+    const Uint32 elapsed = now - display_poll;
+    const bool sampled = display_poll != 0 && display_irqs != 0;
+    display_poll = now;
+    if (!found) {
+        return;
+    }
+    const double rate = sampled ? double(count - display_irqs) * 1000.0 / elapsed : 0;
+    display_irqs = count;
+    display_storms = rate > 5000 ? display_storms + 1 : 0;
+    if (display_storms < 2) {
+        return;
+    }
+    display_storms = 0;
+    std::cerr << "display: " << static_cast<long long>(rate)
+              << " VOP interrupts a second: closing the windows to reset the panels" << std::endl;
+    fs::path runner = o.app / "bin/rgds-run";
+    close();
+    const pid_t child = fork();
+    if (child == 0) {
+        execl(runner.c_str(), runner.c_str(), "display-recover", static_cast<char*>(nullptr));
+        _exit(127);
+    }
+    if (child > 0) {
+        int status = 0;
+        while (waitpid(child, &status, 0) < 0 && errno == EINTR) {
+        }
+    }
+    open();
+    configure_sounds();
+    last_activity = s.GetTicks();
+    display_poll = s.GetTicks();
+    display_irqs = 0;
+    dirty = true;
+}
+
 void App::watch_system(Uint32 now) {
     if (!return_writes_pending() && now - system_poll >= 10000 && now - system_retry >= 500) {
         system_retry = now;
@@ -631,6 +687,7 @@ void App::watch_system(Uint32 now) {
     if (o.preview || probe || o.game_menu) {
         return;
     }
+    watch_display(now);
     // RG DS OS woke from a long sleep (or with an empty battery) only to power off (usr/libexec/rgds/power); a game
     // that was asleep has saved and quit by now (runtime/game_menu.py)
     if (hardware.poweroff && shutdown_at == 0 && worker_stops_for_shutdown() && now - bt_sink_poll >= 1000) {

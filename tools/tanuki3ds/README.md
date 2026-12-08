@@ -30,6 +30,15 @@ as settings):
 - JIT blocks that save nothing: `jit_enter` keeps the cpu, guest memory and the exit address in x27-x29 while guest code runs;
 - Mesa's glthread on, for a third core (`map_unsynchronized_thread_safe` forced in Panfrost);
 - the sound device opened at the mixer's 48 kHz, and a soft limiter instead of a hard clamp;
+- the DSP mixer after Citra/Azahar's HLE (2026-12-08, fork `src/audio/dsp.c`): each channel's resampler keeps its
+  position and last samples from one 160-sample frame to the next (it stretched each frame on its own and dropped the
+  rate's fraction, a seam every 4.9 ms: on a Mario Kart 7 recording the sample-to-sample jump at the frame edge was
+  30% above the rest, now level), gains ramp across a frame when they change, the rear channels and both aux buses
+  reach the output (an aux bus the game enables for its own effects goes through the intermediate samples), the
+  simple and biquad source filters run, PCM8 is scaled to 16 bits (was 256 times too quiet), and a looping ADPCM
+  buffer restarts from its queued history. None of it is in save states. The sound queue's goal (60 ms) rises by
+  30 ms after the queue nearly runs dry (a load stalls the main thread 45-90 ms) up to 150 ms, filled by running the
+  missing frames at once rather than by slower playback, and falls back once the game is steady (`aqt` in the stats);
 - a clean exit that skips teardown after flushing stdio (the teardown crashed under the renderer thread);
 - each 3DS screen on its own panel, the RG DS's buttons and touchscreen read from evdev;
 - the Circle Pad Pro and the New 3DS C-stick (2026-12-07, fork `src/services/ir.c`; built in the VM as

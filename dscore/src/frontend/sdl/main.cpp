@@ -3473,6 +3473,7 @@ sdl_ready:
     if (!nds.save_state(w, err)) {
       return false;
     }
+    rewind.note_wait(nds.save_wait_ms);
     rewind_state_size = w.data().size();
     out.swap(w.data());
     return true;

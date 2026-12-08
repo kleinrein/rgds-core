@@ -21,6 +21,9 @@ class PlayGraphicsUiTests(unittest.TestCase):
         self.data = self.root / 'data'
         self.data.mkdir()
         (self.data / 'ui.ini').write_text('schema=1\nlayout=1\nanimations=0\nbackground=plain\n')
+        # Rewind on (off by default since 2026-12-07): the full game menu the key paths count. ui.ini is read beside
+        # --preferences.
+        (self.root / 'ui.ini').write_text('schema=1\nrewind=1\n')
         self.rom = self.root / 'mk7.cci'
         self.rom.write_bytes(b'')
         self.state = self.root / 'state'

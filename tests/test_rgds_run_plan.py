@@ -437,6 +437,17 @@ class RgdsRunPlanTests(unittest.TestCase):
             self.plan(core="rgds-play", rom=rom, prepare=False)
             self.plan(core="rgds-play", rom=rom)
 
+    def test_rewind_is_opt_in(self):
+        # Settings > Library > Rewind: off unless ui.ini says rewind=1; an explicit DS_REWIND (benchmarks) wins
+        gba = self.play_rom("roms/gba/Zelda.gba")
+        plan = self.plan()
+        self.assertEqual(plan["env"]["DS_REWIND"], "0")
+        self.assertEqual(self.plan(core="rgds-play", rom=gba)["env"]["RGDS_PLAY_REWIND"], "0")
+        self.assertEqual(self.plan(env={"DS_REWIND": "1"})["env"]["DS_REWIND"], "1")
+        self.t("rgds/userdata/ui.ini").write_text("rewind=1\n")
+        self.assertNotIn("DS_REWIND", self.plan()["env"])
+        self.assertNotIn("RGDS_PLAY_REWIND", self.plan(core="rgds-play", rom=gba)["env"])
+
     def test_play_views_filters_and_defaults(self):
         rom = self.play_rom("roms/gba/Zelda.gba")
         self.fields(

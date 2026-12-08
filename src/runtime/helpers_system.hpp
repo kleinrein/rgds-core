@@ -440,6 +440,18 @@ inline const std::map<int, PowerMode>& POWER_MODES() {
 
 constexpr int BALANCED = 2;
 
+// Balanced while an upscaled DS game runs (launch_impl.hpp PowerBoost writes the marker): GPU held at its top clock,
+// CPU free to reach its top one. Mario Kart DS 2x, DS Classic, on the Plus (docs/PERFORMANCE.md "Balanced game boost,
+// 7 December"): simple_ondemand kept the Mali at 400 MHz, so the compose waited on the 3D image; trips stay Balanced's.
+inline const PowerMode& BALANCED_BOOST() {
+    static const PowerMode mode = {1104000, 1992000, 800000000, 800000000, false, std::nullopt};
+    return mode;
+}
+
+inline fs::path power_boost_marker(const fs::path& data) {
+    return data / "session/power-boost";
+}
+
 inline long long clock_step(const std::vector<long long>& frequencies, long long wanted) {
     long long best = 0;
     bool found = false;
@@ -765,7 +777,8 @@ public:
         if (std::none_of(clock_list.begin(), clock_list.end(), [](auto& c) { return c.cpu_policy; })) {
             throw LaunchError("Power profiles unavailable");
         }
-        const auto& profile = found->second;
+        const auto& profile =
+            mode == BALANCED && is_file(power_boost_marker(data)) ? BALANCED_BOOST() : found->second;
         std::vector<std::pair<fs::path, std::string>> writes;
         for (auto& c : clock_list) {
             long long floor = c.cpu_policy ? profile.cpu_floor : profile.gpu_floor;
@@ -1011,6 +1024,8 @@ public:
                 failed.emplace_back(name + "_failed", "1");
             }
         };
+        // A new session has no game running: a boost marker left by a crashed runner goes.
+        attempt("power-boost", [&] { unlink_missing_ok(power_boost_marker(data)); });
         attempt("volume", [&] { volume(std::nullopt); });
         if (!backlights().empty()) {
             attempt("brightness", [&] { brightness(brightness_value); });

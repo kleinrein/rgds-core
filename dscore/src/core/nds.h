@@ -188,6 +188,7 @@ struct NDS {
   // machine as it was (when it cannot, `err` says to reset). `err` gets the
   // reason on failure. Loading never marks a save file as needing a write.
   bool save_state(state::Writer& w, std::string& err);
+  double save_wait_ms = 0; // the last save_state()'s wait for GPU work to finish (rewind reports it)
   bool load_state(state::Reader& r, std::string& err);
   bool load_state_into(state::Reader& r, std::string& err, state::Writer* undo, bool& began); // load_state's body
   // Set by a DSi load_state without the state's SD card (folder changed, or

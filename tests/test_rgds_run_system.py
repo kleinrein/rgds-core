@@ -281,6 +281,43 @@ class SystemControlParity(unittest.TestCase):
             self.run_both(["power", mode, "--data", "{data}"])
         self.run_both(["power", "2", "--data", "{data}"], clocks=False)
 
+    def test_balanced_game_boost(self):
+        # rgds-run only (the Python runner is a test oracle without it): the marker launch_impl.hpp PowerBoost writes
+        # holds the GPU at its top clock and lets the CPU reach 1992 MHz in Balanced; the other modes ignore it, and
+        # a new session clears a marker a crash left behind.
+        base = self.root / "boost"
+        sysfs, data = self.build(base)
+        env = dict(
+            {k: v for k, v in os.environ.items() if not k.startswith("RGDS_")},
+            RGDS_SYSTEM_SYSFS=str(sysfs),
+            RGDS_SYSTEM_FAKE_VOLUME=str(base / "volume.log"),
+            RGDS_HELPERS_LINUX="1",
+            RGDS_HELPERS_NO_PYTHON="1"
+        )
+
+        def power(mode):
+            subprocess.run([str(RUN), "system", "power", mode, "--data", str(data)], env=env, check=True)
+            cpu = sysfs / "devices/system/cpu/cpufreq/policy0"
+            gpu = sysfs / "class/devfreq/fde60000.gpu"
+            return tuple(
+                p.read_text().strip()
+                for p in (cpu / "scaling_max_freq", gpu / "min_freq", gpu / "max_freq", cpu / "scaling_governor")
+            )
+
+        marker = data / "session/power-boost"
+        self.assertEqual(power("2"), ("1608000", "400000000", "800000000", "schedutil"))
+        marker.parent.mkdir(parents=True, exist_ok=True)
+        marker.write_text("1\n")
+        self.assertEqual(power("2"), ("1992000", "800000000", "800000000", "schedutil"))
+        self.assertEqual(power("1"), ("1416000", "300000000", "600000000", "schedutil"))
+        self.assertEqual(power("2"), ("1992000", "800000000", "800000000", "schedutil"))
+        subprocess.run([str(RUN), "system", "session-start", "60", "--data", str(data)],
+                       env=env,
+                       check=True,
+                       capture_output=True)
+        self.assertFalse(marker.exists())
+        self.assertEqual(power("2"), ("1608000", "400000000", "800000000", "schedutil"))
+
     def test_performance_then_balanced_puts_the_trips_back(self):
         def setup(base, sysfs, data):
             python = base.name == "python"

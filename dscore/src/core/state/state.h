@@ -45,15 +45,24 @@ public:
     if constexpr (std::is_arithmetic_v<T> || std::is_enum_v<T>) {
       blob(&v, sizeof v);
     } else if constexpr (std::is_array_v<T>) {
-      for (const auto& e : v) {
-        put(e);
-      }
+      put_n(v, std::extent_v<T>);
     } else if constexpr (is_std_array<T>::value) {
-      for (const auto& e : v) {
-        put(e);
-      }
+      put_n(v.data(), v.size());
     } else {
       static_assert(sizeof(T) == 0, "sync_state: list the struct's fields, not the struct");
+    }
+  }
+
+  // An array of scalars is one copy, the same bytes as put() per element (Reader::put_n reads it the same way). A
+  // rewind moment writes thousands of vertex and polygon records, and an insert per element was about a quarter of
+  // its cost on the emulation thread (Mario Kart DS on the handheld, 7 December 2026).
+  template <class E> void put_n(const E* e, size_t n) {
+    if constexpr (std::is_arithmetic_v<E> || std::is_enum_v<E>) {
+      blob(e, n * sizeof(E));
+    } else {
+      for (size_t i = 0; i < n; ++i) {
+        put(e[i]);
+      }
     }
   }
 

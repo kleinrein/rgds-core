@@ -13,6 +13,7 @@
 #include "core/cart/zip_cache.h"
 
 #include <array>
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -848,8 +849,10 @@ bool NDS::save_state(state::Writer& w, std::string& err) {
     return false;
   }
   // Quiesce: nothing here changes what the guest observes.
+  const auto wait0 = std::chrono::steady_clock::now();
   gpu.quiesce();
   gpu3d.sync_raster();
+  save_wait_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - wait0).count();
   spu.catch_up();
   io.cart_catch_up();
 
