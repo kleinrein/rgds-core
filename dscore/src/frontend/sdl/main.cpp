@@ -2215,7 +2215,24 @@ static int run(int argc, char** argv) {
 sdl_ready:
 
   ds::sdl::Display display;
-  ds::sdl::Display display2;                            // dual-window: the lower panel's window
+  ds::sdl::Display display2; // dual-window: the lower panel's window
+
+  // RG DS: the direct present's copy of an enhanced panel runs on the core's copier (Gpu::snapshot_start), not here
+  // on the emulation thread. Unset again before the core goes; close() below has drained the present threads.
+  struct GpuFrameCopier final : ds::sdl::Display::FrameCopier {
+    ds::gpu::Gpu& gpu;
+
+    explicit GpuFrameCopier(ds::gpu::Gpu& g) : gpu(g) { ds::sdl::Display::set_frame_copier(this); }
+
+    ~GpuFrameCopier() override { ds::sdl::Display::set_frame_copier(nullptr); }
+
+    u64 start(u32* const dst[2], const u32* const src[2], const u32 words[2]) override {
+      return gpu.snapshot_start(dst, src, words);
+    }
+
+    void wait(u64 ticket) override { gpu.snapshot_wait(ticket); }
+  } frame_copier(nds.gpu);
+
   std::vector<ds::sdl::Input::TouchRoute> touch_routes; // DS_DUAL_SCREENS
   if (dual_window) {
     if (SDL_GetNumVideoDisplays() < 2) {
@@ -2937,7 +2954,7 @@ sdl_ready:
     }
     const std::string layout = cfg.str("pad.analog_layout", "auto");
     nds.analog_layout = layout == "extended" || (layout != "packed" && want.extended) ? NDS::AnalogLayout::Extended
-                                                                                       : NDS::AnalogLayout::Packed;
+                                                                                      : NDS::AnalogLayout::Packed;
     nds.analog_full = on && want.nub;
     if (nds.analog_patch && !on) {
       ds::input::clear_analog(nds); // the hook is being undone: leave no stick data behind

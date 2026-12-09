@@ -6,7 +6,8 @@
 //
 // Test seams (never set on a handheld): RGDS_RUN_TEST_CGROUPS=<folder> plays the cgroup2 root with a plain folder
 // (nothing is mounted or unshared; freezing and killing go by signals); RGDS_RUN_TEST_IDENTITY=kill reads a process's
-// identity as "is it alive" where there is no /proc (macOS).
+// identity as "is it alive" where there is no /proc (macOS); RGDS_RUN_TEST_TWO_SCREENS=1 (with the cgroup seam) runs a
+// Pocket Native kit launcher as on RG DS OS, with no helper.
 #include "launch_parts.hpp"
 
 #include <array>
@@ -1005,6 +1006,8 @@ public:
     long long state_token = 0;
     port_runner::KeyGrab keys;
     bool user_stopped = false, manager = false, two_screens = false, attached = false;
+    // A Pocket Native kit's game: its engine has its own menu on Menu and Back, so only the home shortcut closes it.
+    bool own_menu = false;
 
     PortMenu(const fs::path& app_, const fs::path& data_, const std::string& core_, const fs::path& rom_,
              const Env& environment_, std::unique_ptr<MenuInput> inputs_)
@@ -1020,7 +1023,9 @@ private:
         // PortMaster itself (its entry), not a port.
         manager = sup::py_name(rom.string()) == "PortMaster.sh" && sup::folder_name(rom.parent_path()) == "entry";
         // A two-screen app has both panels and no helper: Home closes it (stop_port), and the app saves as it goes.
-        two_screens = port_runner::two_screen_app(rom);
+        own_menu = !ports::apps::is_app(rom) && !ports::pocket_kit_title(rom).empty();
+        two_screens = port_runner::two_screen_app(rom) || (own_menu && port_runner::test_cgroups() &&
+                                                           env_get(environment, "RGDS_RUN_TEST_TWO_SCREENS") == "1");
         for (auto& path : {state_file, port_status}) {
             unlink_missing_ok(path);
         }
@@ -1350,7 +1355,11 @@ public:
         if (!wanted.empty() && !child.poll() && sup::now() - last_toggle >= .3) {
             last_toggle = sup::now();
             if (!companion) {
-                stop_port(); // no helper to show a menu in (RG DS OS without panel leases): home
+                // No helper to show a menu in (a two-screen app, or RG DS OS without panel leases): home. A kit game
+                // keeps every key but the home shortcut for its own menu, whose Quit comes home.
+                if (!own_menu || wanted == "home") {
+                    stop_port();
+                }
             } else if (wanted == "home") {
                 if (!menu) {
                     open_ready_port(false);

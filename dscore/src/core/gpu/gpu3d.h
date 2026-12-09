@@ -204,6 +204,18 @@ private:
   std::unique_ptr<u8[]> cmd_log_ = std::unique_ptr<u8[]>(new u8[CMD_CAP]());
   std::unique_ptr<u32[]> par_log_ = std::unique_ptr<u32[]>(new u32[PAR_CAP + PAR_SLACK]());
   u32 cmd_n_ = 0, par_n_ = 0;
+  // RG DS: commands of the log already run in place (exec_cmd_ of them, their parameters ending at exec_par_), by
+  // the worker or a catch-up. cmd_n_ and par_n_ keep counting the whole log until drain_all empties it, so
+  // everything that reads them (idle(), fifo_burst_room()) sees what it did without the worker. While gxw_busy_
+  // only the worker touches exec_* and the geometry state; the emulation thread waits (gx_wait) before it does.
+  u32 exec_cmd_ = 0, exec_par_ = 0, gxw_target_ = 0, gxw_kicked_ = 0;
+  bool gxw_swap_ = false; // the worker stopped at a SWAP_BUFFERS: the rest waits for drain_all
+  int gxw_mode_ = -1;     // -1 not read yet, 0 off, else on
+  bool gxw_quit_ = false;
+  std::atomic<bool> gxw_busy_{false};
+  std::mutex gxw_m_;
+  std::condition_variable gxw_cv_;
+  std::thread gxw_;
   bool swapped_ = false; // a SWAP_BUFFERS finalised a list since the last VBlank
   // SWAP_BUFFERS issued since last VBlank; already executed, but GXSTAT bit 27
   // reads busy until swap_busy_until_ (ARM9 cycles), modelling the ~325-cycle
@@ -369,7 +381,12 @@ private:
 
   // Shared by the single-word port and the burst (same state machine, differing only in sink).
   template <class S> [[gnu::always_inline]] static inline void gxfifo_word(u32 value, GxParse& p, S& sink);
-  void drain_all();          // replay everything queued, now
+  void drain_all(); // replay everything queued, now
+  // RG DS: the geometry worker (gpu3d.cpp, "Geometry worker").
+  void gx_kick();     // the emulation thread, after logging: hand the log so far to the worker
+  void gx_wait();     // the worker is idle
+  void gx_catch_up(); // gx_wait, then run what is logged up to the next SWAP_BUFFERS here
+  void gx_worker_main();
   void finalise_list();      // SWAP command: sort polygon list, detect repeat of previous
   void normalise_temp_vtx(); // put temp_vtx_ back in position order, reset vptr_ to identity
   void gxfifo_write(u32 value);

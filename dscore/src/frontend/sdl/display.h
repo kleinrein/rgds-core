@@ -116,6 +116,17 @@ public:
   static bool draw_scanout_async(Display* const ds[], int n, const u32* const fb[SCREENS], u32 width = SCREEN_W,
                                  u32 height = SCREEN_H, const bool* enhanced = nullptr);
 
+  // RG DS: who copies a frame's screens for draw_scanout_async's present thread. start() copies words[s] words from
+  // src[s] into dst[s] (a null src skips the screen), possibly on another thread, and returns a ticket; the present
+  // thread calls wait(ticket) before it reads dst. Unset: the copy is a memcpy on the calling thread.
+  struct FrameCopier {
+    virtual ~FrameCopier() = default;
+    virtual u64 start(u32* const dst[SCREENS], const u32* const src[SCREENS], const u32 words[SCREENS]) = 0;
+    virtual void wait(u64 ticket) = 0;
+  };
+
+  static void set_frame_copier(FrameCopier* c) { copier_ = c; }
+
   // How long the draw_*_async calls since the last take waited for a present thread still busy with an earlier
   // frame, ns.
   static u64 take_lane_wait_ns() {
@@ -408,6 +419,7 @@ private:
   u32 texture_width_[SCREENS] = {SCREEN_W, SCREEN_W}, texture_height_[SCREENS] = {SCREEN_H, SCREEN_H};
   SDL_Texture* tex_[SCREENS] = {nullptr, nullptr};
   inline static const u32* hd_rules_next_[SCREENS] = {nullptr, nullptr}; // set_hd_rules()
+  inline static FrameCopier* copier_ = nullptr;                          // set_frame_copier()
   inline static u64 lane_wait_ns_ = 0;                                   // take_lane_wait_ns()
   const u32* hd_rules_in_flight_[SCREENS] = {nullptr, nullptr};          // the frame draw_renderer() draws
   SDL_Texture* rules_tex_[SCREENS] = {nullptr, nullptr};
@@ -460,9 +472,12 @@ private:
   void draw_gpu(const u32* const fb[SCREENS]);
   void draw_renderer(const u32* const fb[SCREENS], u32 width, u32 height,
                      const bool* enhanced); // draw() without sync()
-  void
-  draw_scanout(const u32* const fb[SCREENS], u32 width, u32 height, const bool* sized,
-               int tag); // on the present thread; sized[s]: screen s is width x height; tag: the frame's present tag
+  // On the present thread; sized[s]: screen s is width x height; tag: the frame's present tag. own: fb is this
+  // window's private copy of the frame, which it may draw on (draw_scanout_async's stage, when no other window
+  // reads it).
+  void draw_scanout(u32* const fb[SCREENS], u32 width, u32 height, const bool* sized, int tag, bool own);
+  void compose_canvas(const u32* const fb[SCREENS], u32 width, u32 height, const bool* sized, int lw, int lh);
+  void present_frame(u32* frame, int lw, int lh, int tag); // the bridge's hook on `frame`, then the tier's buffer
   u64 direct_frames_ = 0, direct_compose_ns_ = 0, direct_hook_ns_ = 0, direct_begin_ns_ = 0,
       direct_copy_ns_ = 0;                // DS_PRESENT_PROFILE
   std::vector<u32> canvas_, scratch_row_; // the logical frame the direct present composes, and a row of it

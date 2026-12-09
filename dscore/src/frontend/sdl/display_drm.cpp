@@ -804,4 +804,24 @@ void DrmOut::flush() {
   }
 }
 
+// RG DS: a queued frame was only issued when the pending flip's completion was next read, which is the next frame's
+// begin_frame(): with that frame more than a refresh away (a heavy stretch, or the pacer idling to re-phase after one)
+// the queued frame missed the vblank it was ready for and the panel repeated the frame before it, then often again a
+// few frames later (MKDS's line-up, 9 December 2026, at every scale). Here the present thread waits for that
+// completion and issues the queued flip at once, for the next vblank. Not dropped: the frame the mailbox would drop it
+// for does not exist yet.
+void DrmOut::issue_queued() {
+  std::unique_lock<std::mutex> lk(g_m);
+  if (queued_ < 0 || pending_ < 0) {
+    return;
+  }
+  queued_may_drop_ = false;
+  while (queued_ >= 0 && pending_ >= 0 && !dead_) {
+    if (!pump(lk, fd_, true)) {
+      dead_ = true;
+      return;
+    }
+  }
+}
+
 } // namespace ds::sdl

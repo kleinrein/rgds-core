@@ -14,6 +14,7 @@
 #include "rgds_filter2d.hpp"
 #include "rgds_hd2d_rules.hpp"
 #include "rgds_compose_pool.h"
+#include "rgds_panel_snapshot.h"
 #include "core/profile.h"
 
 #include <array>
@@ -135,6 +136,13 @@ public:
   const u32* enhanced_framebuffer(int screen) const {
     return enhanced_[screen].empty() ? nullptr : enhanced_[screen].data();
   }
+
+  // RG DS: the present's copy of this frame's screens (words[s] words from src[s] into dst[s]; a null src skips the
+  // screen). An enhanced panel is copied on a helper thread while the next frame starts (rgds_panel_snapshot.h); any
+  // other source is copied here. Call between frames; snapshot_wait(ticket) before reading dst.
+  u64 snapshot_start(u32* const dst[2], const u32* const src[2], const u32 words[2]);
+
+  void snapshot_wait(u64 ticket) { snap_.wait(ticket); }
 
   const u32* framebuffer(int screen) const { return fb_[screen].data(); } // 0 = top, 1 = bottom
 
@@ -304,6 +312,18 @@ private:
   // Frames the line-0 edge outlasts a skip request: longer than a draw block (one display period at most).
   static constexpr u8 SKIP_EDGE_HOLD = PHASE_MAX + 1;
   u8 skip_edge_hold_ = 0;
+  // RG DS: adaptive frame edge (DS_EDGE_ADAPT, default on). A VBlank-cut frame joins engine A's batch and the
+  // enhanced compose at line 192, so they no longer overlap VBlank; when frames keep missing the 60 Hz budget, cut at
+  // line 0 for a while instead (a frame more latency, the overlap back), then try VBlank again, backing off on repeats.
+  void note_vblank_cut();
+  bool edge_adapt_ = true;
+  u32 load_edge_hold_ = 0;   // frames left cutting at line 0
+  u32 load_edge_span_ = 180; // the next hold's length (doubles on a repeat, back to 180 after a good stretch)
+  u32 load_edge_good_ = 0;   // VBlank cuts in a row within budget
+  u32 load_miss_bits_ = 0;   // the last VBlank cuts, newest in bit 0: 1 = over budget
+  u64 last_vblank_cut_ns_ = 0;
+  u32 light_run_ = 0; // line-0 frames in a row whose emulation ran under 12 ms (a VBlank cut would fit)
+  void note_line0_cut();
   u32 phase_sig_[PHASE_HISTORY] = {};
   u32 phase_seen_ = 0;
   u8 phase_period_ = 1;
@@ -530,6 +550,7 @@ private:
   u32 snapshot_run_ = 0; // consecutive snapshotted lines ending at snapshot_row_ (Crisp reads two above)
   std::atomic<bool> enhanced_screen_[2] = {}; // set by compose helpers; read after the line-0 join
   std::vector<u32> enhanced_[2];
+  PanelSnapshot snap_{PRESENT_H, PRESENT_W}; // after enhanced_: its copier stops before the panels go
   void output_enhanced(int e, u32 line, const u32* native);
   void output_enhanced_a(Engine2D& en, u32 line, const u32* native);
   // Dual-screen 3D: engine A alternates screens each frame and engine B shows

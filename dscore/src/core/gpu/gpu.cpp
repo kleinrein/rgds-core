@@ -108,12 +108,21 @@ void Gpu::reset() {
     vblank_edge_ = edge && !std::strcmp(edge, "vblank");
     cut_at_vblank_ = false;
     skip_edge_hold_ = 0;
+    const char* adapt = std::getenv("DS_EDGE_ADAPT");
+    edge_adapt_ = !adapt || std::atoi(adapt) != 0;
+    load_edge_hold_ = 0;
+    load_edge_span_ = 180;
+    load_edge_good_ = 0;
+    load_miss_bits_ = 0;
+    last_vblank_cut_ns_ = 0;
+    light_run_ = 0;
   }
   if (hd_mode()) {
     hd_start();
   }
   const char* scale = std::getenv("RGDS_VK_SCALE");
   compose_.join();
+  snap_.wait_all();
   if (scale && std::atoi(scale) > 1) {
     for (auto& image : enhanced_) {
       image.assign(PRESENT_W * PRESENT_H, 0xFF000000);
@@ -681,6 +690,59 @@ void Gpu::disarm_trap() {
   trap_armed_ = false;
 }
 
+// A line-0 cut: is there room for the VBlank join? Counts light frames for the hold's end (note_vblank_cut).
+void Gpu::note_line0_cut() {
+  const u64 run = nds_.frame_run_ns;
+  if (!run || !load_edge_hold_) {
+    light_run_ = 0;
+    return;
+  }
+  const u64 now = static_cast<u64>(
+      std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch())
+          .count());
+  light_run_ = now > run && now - run < 12'000'000u ? light_run_ + 1 : 0;
+}
+
+// A VBlank cut: judge the interval since the previous one. Paced at 60 Hz, a frame within budget arrives ~16.7 ms
+// after the last; 3 late ones among the last 20 mean the VBlank join no longer fits, so cut at line 0 for a hold.
+void Gpu::note_vblank_cut() {
+  if (!edge_adapt_ || edge_always_) {
+    return;
+  }
+  const u64 now = static_cast<u64>(
+      std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch())
+          .count());
+  const u64 last = last_vblank_cut_ns_;
+  last_vblank_cut_ns_ = now;
+  if (!last) {
+    return;
+  }
+  // Late, or about to be: emulation busy past 15.5 ms of the 16.7 ms budget counts as a miss too, so the switch
+  // usually comes before any frame is dropped.
+  const u64 run = nds_.frame_run_ns;
+  const bool miss = now - last > 17'600'000u || (run && now > run && now - run > 15'500'000u);
+  load_miss_bits_ = (load_miss_bits_ << 1) | (miss ? 1u : 0u);
+  if (__builtin_popcount(load_miss_bits_ & 0xFFFFFu) >= 3) {
+    load_edge_hold_ = load_edge_span_;
+    light_run_ = 0;
+    if (std::getenv("DS_EDGE_LOG")) {
+      std::fprintf(stderr, "[edge] frame %llu: VBlank cuts over budget, line 0 for at least %u frames\n",
+                   static_cast<unsigned long long>(nds_.frame_count), load_edge_hold_);
+    }
+    load_edge_span_ = std::min<u32>(load_edge_span_ * 2, 3600);
+    load_miss_bits_ = 0;
+    load_edge_good_ = 0;
+    last_vblank_cut_ns_ = 0;
+    return;
+  }
+  if (miss) {
+    load_edge_good_ = 0;
+  } else if (++load_edge_good_ >= 1200) {
+    load_edge_span_ = 180; // 20 s within budget: a later stretch of misses starts from a short hold again
+    load_edge_good_ = 0;
+  }
+}
+
 void Gpu::catch_up(u32 mask) {
   const u32 f = frontier();
   if (f == 0) {
@@ -936,6 +998,7 @@ void Gpu::on_scanline_start() {
     }
     if (!cut_at_vblank_) {
       nds_.frame_ready = true;
+      note_line0_cut();
     }
     cut_at_vblank_ = false;
   } else if (line_ == 192) {
@@ -951,7 +1014,14 @@ void Gpu::on_scanline_start() {
     } else if (skip_edge_hold_) {
       --skip_edge_hold_;
     }
-    if (vblank_edge_ && (edge_always_ || (!skip_req_ && !skip_edge_hold_)) && frame_begun_) {
+    // The hold runs out only after a second of light line-0 frames: retried in a heavy scene, the VBlank cut
+    // would only miss again (the join adds ~4 ms at 3x).
+    if (load_edge_hold_ && (load_edge_hold_ > 1 || light_run_ >= 60)) {
+      if (!--load_edge_hold_ && std::getenv("DS_EDGE_LOG")) {
+        std::fprintf(stderr, "[edge] frame %llu: VBlank again\n", static_cast<unsigned long long>(nds_.frame_count));
+      }
+    }
+    if (vblank_edge_ && (edge_always_ || (!skip_req_ && !skip_edge_hold_ && !load_edge_hold_)) && frame_begun_) {
       prof::Scope j(prof::JOIN0);
       join_worker(JoinSite::Line0);
       if (pending_row_ >= 0) {
@@ -960,6 +1030,9 @@ void Gpu::on_scanline_start() {
       compose_.join();
       cut_at_vblank_ = true;
       nds_.frame_ready = true;
+      note_vblank_cut();
+    } else {
+      last_vblank_cut_ns_ = 0; // the next VBlank cut follows a line-0 frame: no interval to judge
     }
     if (probe_enabled_) {
       async_probe_check(false);
@@ -1591,6 +1664,22 @@ void Gpu::output_engine(int e, u32 line) {
 // Compose only the panel's samples (640x480) from the larger 3D target.
 // This bounds CPU blending work even at 5x, while all native DS readbacks
 // remain on the independent native raster. 2D art retains its original grid.
+u64 Gpu::snapshot_start(u32* const dst[2], const u32* const src[2], const u32 words[2]) {
+  static const bool sync = std::getenv("DS_PRESENT_SNAPSHOT") && std::atoi(std::getenv("DS_PRESENT_SNAPSHOT")) == 0;
+  const u32* async[2] = {};
+  for (int s = 0; s < 2; ++s) {
+    if (!src[s]) {
+      continue;
+    }
+    if (!sync && !enhanced_[s].empty() && src[s] == enhanced_[s].data() && words[s] == PRESENT_W * PRESENT_H) {
+      async[s] = src[s];
+    } else {
+      std::memcpy(dst[s], src[s], sizeof(u32) * words[s]);
+    }
+  }
+  return snap_.start(dst, async);
+}
+
 bool Gpu::set_presentation(int scale, bool smooth, std::string* why) {
   if (!rgds::valid_scale(scale)) {
     return false;
@@ -1786,6 +1875,7 @@ void Gpu::reuse_enhanced_b(int screen, u32 line, const u32* native) {
   u32* image = enhanced_[screen].data();
   const u32* previous = a_native_[screen].data() + line * SCREEN_W;
   const u32 y0 = line * PRESENT_H / SCREEN_H, y1 = (line + 1) * PRESENT_H / SCREEN_H;
+  snap_.gate(screen, y1);
   auto near = [](u32 a, u32 b) {
     const int dr = int((a >> 16) & 255) - int((b >> 16) & 255), dg = int((a >> 8) & 255) - int((b >> 8) & 255),
               db = int(a & 255) - int(b & 255);
@@ -1833,7 +1923,7 @@ const u32* Gpu::frame_hires() {
   if (!hires_resolved_.load(std::memory_order_relaxed)) {
     const double t0 = g_hd.on ? hd_now() : 0;
     const auto w0 = std::chrono::steady_clock::now();
-    hires_ptr_ = nds_.gpu3d.renderer().hires_for(ref3d_);
+    hires_ptr_ = nds_.gpu3d.renderer().hires_for(ref3d_, true);
     hires_wait_ns_.fetch_add(
         static_cast<u64>(
             std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - w0).count()),
@@ -1870,6 +1960,7 @@ void Gpu::output_enhanced_a(Engine2D& en, u32 line, const u32* native) {
     if (g_hd.on) {
       ++g_hd.plain;
     }
+    snap_.gate(en.screen(), y1);
     native_rows(image, y0, y1, native);
     if (marks) {
       mark_rows(image, y0, y1, nullptr);
@@ -1983,7 +2074,8 @@ void Gpu::compose_job(void* self, u32 job) {
 // Compose one native line's panel rows from its snapshot. Thread-safe: reads
 // the snapshot and the latched 3D frame, writes only rows y0..y1-1.
 void Gpu::compose_row(const EnhancedRow& job, Engine2D* verify) {
-  if (job.plain) { // no 3D plan for this line: resample the native line only
+  snap_.gate(job.screen, job.y1); // the previous frame's copy for the present must have read these rows
+  if (job.plain) {                // no 3D plan for this line: resample the native line only
     enhanced_screen_[job.screen].store(true, std::memory_order_relaxed);
     filtered_rows(job);
     return;
@@ -2790,6 +2882,7 @@ void Gpu::expand_colours(u32* dst) {
 void Gpu::quiesce() {
   join_worker();
   compose_.join();
+  snap_.wait_all();
   engine[0].apply_pending();
   engine[1].apply_pending();
 }
@@ -2797,6 +2890,7 @@ void Gpu::quiesce() {
 void Gpu::prepare_load() {
   join_worker();
   compose_.join();
+  snap_.wait_all();
   release_read_trap();
   disarm_trap();
   lazy_frame_ = false;

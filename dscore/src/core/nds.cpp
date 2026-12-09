@@ -714,6 +714,9 @@ void NDS::run_frame() {
     gpu.begin_frame(); // first frame after reset/direct boot starts at line 0 without a line-0 event
   }
   frame_ready = false;
+  frame_run_ns = static_cast<u64>(
+      std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch())
+          .count());
   sched.run_until_frame(); // one entry into the slice loop per frame, not per event
   if (io.sleeping) {
     gpu.quiesce(); // STOP can return before the line-0 worker join
@@ -738,6 +741,7 @@ bool NDS::run_frame_slice(u64 cycles) {
       gpu.begin_frame();
     }
     frame_ready = false;
+    frame_run_ns = 0; // sliced: the frame spans several calls, its busy time unknown
     frame_in_slices = true;
   }
   sched.run_until_or_frame(sched.now() + cycles);

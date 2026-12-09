@@ -132,6 +132,7 @@ enum Pipe : u32 {
   P_TRANS_OPQ,
   P_TRANS_B_ND,
   P_TRANS_B_DW_ND,
+  P_MASK_FAST, // RG DS: P_MASK without a fragment stage, for runs that cannot fail the alpha test
   P_COUNT
 }; // _ND: pass B without discard (RG DS, DS_LEAN_NODISCARD)
 }
@@ -1057,6 +1058,11 @@ std::unique_ptr<Lean> Lean::create(Device& dev, bool msaa, std::string* why, u32
     const VkSpecializationInfo spec{1, &sme, sizeof halfpx, &halfpx};
     st[1].pSpecializationInfo = &spec;
     const bool stencil_only = kind == P_MASK_CLEAR || kind == P_SHADOW_PREP;
+    // RG DS: a mask polygon keeps its own alpha (shadow mode is a decal), so where none of a run's polygons can fail
+    // the alpha test (DS_PF_NO_ATEST) its fragment stage decides nothing: depth and stencil only, no shading. Mask
+    // volumes set their bit where the depth test FAILS, so the full stage ran for every covered pixel (measured: the
+    // MKDS line-up's kart shadows were ~2.5 ms of GPU a frame at 3x).
+    const bool no_fs = stencil_only || kind == P_MASK_FAST;
     VkPipelineVertexInputStateCreateInfo vin{};
     vin.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
     VkPipelineInputAssemblyStateCreateInfo ia{};
@@ -1123,6 +1129,7 @@ std::unique_ptr<Lean> Lean::create(Device& dev, bool msaa, std::string* why, u32
       so.writeMask = S_DRAWN | S_T | S_CODE;
       break;
     case P_MASK: // shadow mask: where the depth test fails the mask bit is set; nothing else changes
+    case P_MASK_FAST:
       so.depthFailOp = VK_STENCIL_OP_REPLACE;
       so.writeMask = S_MASK;
       so.reference = S_MASK;
@@ -1150,8 +1157,8 @@ std::unique_ptr<Lean> Lean::create(Device& dev, bool msaa, std::string* why, u32
     dss.front = so;
     dss.back = so;
     VkPipelineColorBlendAttachmentState cba[2]{};
-    cba[0].colorWriteMask = (kind == P_MASK || stencil_only) ? 0u : 0xFu;
-    cba[1].colorWriteMask = (kind == P_MASK || stencil_only) ? 0u : 0x1u;
+    cba[0].colorWriteMask = (kind == P_MASK || no_fs) ? 0u : 0xFu;
+    cba[1].colorWriteMask = (kind == P_MASK || no_fs) ? 0u : 0x1u;
     const bool blend = kind == P_TRANS_B || kind == P_TRANS_B_DW || kind == P_SHADOW || nd;
     if (blend) {
       cba[0].blendEnable = VK_TRUE;
@@ -1181,7 +1188,7 @@ std::unique_ptr<Lean> Lean::create(Device& dev, bool msaa, std::string* why, u32
     dys.pDynamicStates = &dyn;
     VkGraphicsPipelineCreateInfo gpi{};
     gpi.sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO;
-    gpi.stageCount = stencil_only ? 1 : 2;
+    gpi.stageCount = no_fs ? 1 : 2;
     gpi.pStages = st;
     gpi.pVertexInputState = &vin;
     gpi.pInputAssemblyState = &ia;
@@ -1384,6 +1391,43 @@ bool Lean::submit(u32 npoly, u32 nvert, u32 ntexels, const GpuFrame& fin) {
     direct = !((f.clear_attr & 0x8000u) && ((f.clear_color >> 24) & 0x1F));
     for (u32 k = 0; k < npoly && direct; ++k) {
       direct = !(gp[k].attr & 0x8000u);
+    }
+    // RG DS: fog that cannot show. A fogged pixel's depth is a fogged layer's (the flag survives only where every layer
+    // has it, or the fogged rear plane), so it is no deeper than the deepest fogged vertex: if every density entry the
+    // table can be read at up to that depth is 0, fog changes no pixel (density 0 leaves colour and alpha as they are)
+    // and the frame goes direct. Mario Kart DS's races fog only the far distance, so the whole Flower Cup line-up took
+    // the resolve path for nothing: ~16% more GPU time a frame, and its late frames at 3x (9 December 2026).
+    // DS_FOG_INERT=0: off.
+    static const bool inert_check = !std::getenv("DS_FOG_INERT") || std::atoi(std::getenv("DS_FOG_INERT")) != 0;
+    if (!direct && inert_check) {
+      u32 zmax = 0;
+      if ((f.clear_attr & 0x8000u) && ((f.clear_color >> 24) & 0x1F)) {
+        zmax = f.clear_depth;
+      }
+      for (u32 k = 0; k < npoly; ++k) {
+        if (gp[k].attr & 0x8000u) {
+          const GpuVert* v = gv + gp[k].first_vert;
+          for (u32 i = 0; i < gp[k].nverts; ++i) {
+            zmax = std::max(zmax, static_cast<u32>(std::clamp<s32>(v[i].z, 0, 0xFFFFFF)));
+          }
+        }
+      }
+      const GpuPost& ps = d.host_post;
+      u32 hi = 32; // the last entry a pixel up to zmax can read (fog_density() in lean_resolve.frag)
+      if (zmax < ps.fog_offset) {
+        hi = 0;
+      } else {
+        const u64 z = static_cast<u64>((zmax - ps.fog_offset) >> 2) << (ps.fog_shift & 31u);
+        if (z <= 0xFFFFFFFFull) { // the shader's 32-bit shift wraps beyond this: then any entry
+          hi = std::min<u32>(static_cast<u32>(z >> 17) + 1, 32);
+        }
+      }
+      bool zero = true;
+      for (u32 i = 0; i <= hi && zero; ++i) {
+        zero = ps.density[i] == 0;
+      }
+      direct = zero;
+      d.st.fog_inert += zero;
     }
   }
   if (std::getenv("DS_LEAN_LIST") && std::atoi(std::getenv("DS_LEAN_LIST")) != 0) { // id histogram per kind (debug)
@@ -1627,7 +1671,12 @@ bool Lean::submit(u32 npoly, u32 nvert, u32 ntexels, const GpuFrame& fin) {
         ++draws;
       }
       any_mask = true;
-      use(pipes[P_MASK]);
+      static const bool mask_fast = !std::getenv("DS_LEAN_MASKFS"); // DS_LEAN_MASKFS=1: always the full stage (debug)
+      bool fast = mask_fast;
+      for (u32 k = i; k < j && fast; ++k) {
+        fast = (gp[k].flags & DS_PF_NO_ATEST) != 0;
+      }
+      use(pipes[fast ? P_MASK_FAST : P_MASK]);
       a.vkCmdSetStencilReference(cb, VK_STENCIL_FACE_FRONT_AND_BACK, S_MASK);
       draw(i, n);
     } else if (shadow) {

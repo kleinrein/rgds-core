@@ -83,6 +83,7 @@ public:
   void end_frame()
       override; // flip now, or queue behind (or drop at, see set_drop_if_pending) the pending flip; does not wait
   void flush() override; // wait until no flip is queued behind a pending one
+  void issue_queued() override;
 
   // This panel's completed flips after number `after` (KmsFlips::Flip: the
   // DRM event's CLOCK_MONOTONIC stamp, when the flip was issued, the frame's

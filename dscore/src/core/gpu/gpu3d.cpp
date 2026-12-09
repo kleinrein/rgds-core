@@ -448,6 +448,14 @@ template <bool attribs> int clip_polygon(Vertex* v, int nverts, int clipstart, b
 } // namespace
 
 Gpu3D::~Gpu3D() {
+  if (gxw_.joinable()) {
+    {
+      std::lock_guard<std::mutex> lk(gxw_m_);
+      gxw_quit_ = true;
+    }
+    gxw_cv_.notify_all();
+    gxw_.join();
+  }
   renderer_.sync_all();
 }
 
@@ -461,6 +469,9 @@ void Gpu3D::reset_render_state() {
 }
 
 void Gpu3D::reset() {
+  gx_wait();
+  exec_cmd_ = exec_par_ = gxw_target_ = gxw_kicked_ = 0;
+  gxw_swap_ = false;
   stack_err_ = 0;
   box_result_ = 0;
   cmd_n_ = par_n_ = inflight_n_ = 0;
@@ -538,6 +549,7 @@ void Gpu3D::reset() {
 }
 
 void Gpu3D::set_powcnt(u16 value) {
+  gx_catch_up();
   geometry_on_ = value & (1 << 3);
   rendering_on_ = value & (1 << 2);
   render_on_.store(rendering_on_, std::memory_order_relaxed);
@@ -591,10 +603,11 @@ void Gpu3D::drain_all() {
     return;
   }
   DS_PROF(GX_RUN);
-  // One pass: a command's parameters are already contiguous.
+  gx_wait();
+  // One pass: a command's parameters are already contiguous. The worker's part has run.
   const u8* const c = cmd_log_.get();
   const u32* const q = par_log_.get();
-  u32 pi = 0;
+  u32 pi = exec_par_;
   // DS_PROFILE: which commands the lists are made of (gx_cmd_census).
   static u64* const hist = prof::heavy ? gx_cmd_census() : nullptr;
   if (hist) {
@@ -602,11 +615,13 @@ void Gpu3D::drain_all() {
       ++hist[c[i]];
     }
   }
-  for (u32 i = 0; i < cmd_n_; ++i) {
+  for (u32 i = exec_cmd_; i < cmd_n_; ++i) {
     const u8 k = c[i];
     exec_single(k, q + pi);
     pi += CMD_PARAMS[k];
   }
+  exec_cmd_ = exec_par_ = gxw_target_ = gxw_kicked_ = 0;
+  gxw_swap_ = false;
   if (inflight_n_) {
     std::memmove(par_log_.get(), par_log_.get() + par_n_, inflight_n_ * 4);
   }
@@ -616,6 +631,105 @@ void Gpu3D::drain_all() {
   // would re-arm GXFIFO DMA at a different point in the guest's polling loop.
   check_fifo_dma();
   check_fifo_irq_fast();
+}
+
+// ---- Geometry worker (RG DS) -------------------------------------------------
+//
+// Mario Kart DS's races log ~24,000 commands a frame, and drain_all replayed them all at VBlank on the emulation
+// thread: 2.6 ms of every frame, which the frame its characters appear (the game's ARM9 busy all frame) could not
+// spare at 3x (9 December 2026). The worker runs the log while the guest is still writing it, on another core.
+//
+// The result does not depend on how far it got. Running a command reads and writes the geometry state and its
+// parameters, nothing else, except SWAP_BUFFERS (swap_wait_, finalise_list, the renderer): the worker stops before
+// one, and it runs in drain_all as before. Everything else that reads or writes the geometry state from outside
+// first runs the log up to there itself (gx_catch_up: register writes, POWCNT1) or all of it (drain_all: reads,
+// VBlank, save states, a full log). So each command runs against the same state whichever thread runs it. That
+// order, a register write after the commands logged before it, is the hardware's; without the worker a write
+// still lands before them (they wait for the next drain), so the two can differ where a game writes the matrix
+// stack reset or DISP3DCNT's error flags with commands still queued. DS_GX_WORKER=0: off.
+void Gpu3D::gx_worker_main() {
+  // The second band core: with the GPU drawing 3D the band workers are idle, and the GPU job thread there is done
+  // early in the frame. On the present threads' core (Aux) panel flips were missed more (9 December 2026).
+  place_current_thread(ThreadRole::Band, 1);
+  std::unique_lock<std::mutex> lk(gxw_m_);
+  for (;;) {
+    gxw_cv_.wait(lk, [this] { return gxw_busy_.load(std::memory_order_relaxed) || gxw_quit_; });
+    if (gxw_quit_) {
+      return;
+    }
+    u32 i = exec_cmd_, pi = exec_par_;
+    const u32 end = gxw_target_;
+    lk.unlock();
+    const u8* const c = cmd_log_.get();
+    const u32* const q = par_log_.get();
+    while (i < end && c[i] != 0x50) { // SWAP_BUFFERS stays on the emulation thread
+      exec_single(c[i], q + pi);
+      pi += CMD_PARAMS[c[i]];
+      ++i;
+    }
+    lk.lock();
+    exec_cmd_ = i;
+    exec_par_ = pi;
+    gxw_swap_ = i < end;
+    gxw_busy_.store(false, std::memory_order_relaxed);
+    gxw_cv_.notify_all();
+  }
+}
+
+void Gpu3D::gx_kick() {
+  constexpr u32 kBatch = 1024;
+  if (cmd_n_ - gxw_kicked_ < kBatch || !geometry_on_ || gxw_busy_.load(std::memory_order_relaxed)) {
+    return;
+  }
+  if (gxw_mode_ < 0) {
+    const char* e = std::getenv("DS_GX_WORKER");
+    gxw_mode_ = e ? std::atoi(e) : 1;
+  }
+  if (!gxw_mode_) {
+    gxw_kicked_ = CMD_CAP; // never again (drain_all resets it)
+    return;
+  }
+  if (!gxw_.joinable()) {
+    gxw_ = std::thread([this] { gx_worker_main(); });
+  }
+  {
+    std::lock_guard<std::mutex> lk(gxw_m_);
+    if (gxw_swap_) {
+      gxw_kicked_ = CMD_CAP; // the rest of this log waits for drain_all
+      return;
+    }
+    gxw_target_ = gxw_kicked_ = cmd_n_;
+    gxw_busy_.store(true, std::memory_order_relaxed);
+  }
+  gxw_cv_.notify_one();
+}
+
+void Gpu3D::gx_wait() {
+  if (!gxw_busy_.load(std::memory_order_acquire) && !gxw_.joinable()) {
+    return;
+  }
+  std::unique_lock<std::mutex> lk(gxw_m_);
+  gxw_cv_.wait(lk, [this] { return !gxw_busy_.load(std::memory_order_relaxed); });
+}
+
+void Gpu3D::gx_catch_up() {
+  if (exec_cmd_ == cmd_n_ && !gxw_busy_.load(std::memory_order_relaxed)) {
+    return;
+  }
+  gx_wait();
+  if (!geometry_on_ || !gxw_.joinable()) {
+    return; // without the worker nothing has run early: the old order stands
+  }
+  const u8* const c = cmd_log_.get();
+  const u32* const q = par_log_.get();
+  u32 i = exec_cmd_, pi = exec_par_;
+  while (i < cmd_n_ && c[i] != 0x50) {
+    exec_single(c[i], q + pi);
+    pi += CMD_PARAMS[c[i]];
+    ++i;
+  }
+  exec_cmd_ = i;
+  exec_par_ = pi;
 }
 
 void Gpu3D::check_fifo_irq() {
@@ -758,6 +872,7 @@ void Gpu3D::gxfifo_dma_burst(const u8* src, u32 n) {
   cmd_n_ = sink.cn;
   par_n_ = sink.pn;
   inflight_n_ = sink.inf;
+  gx_kick();
 }
 
 // ---- command execution --------------------------------------------------------
@@ -2044,8 +2159,10 @@ void Gpu3D::write(u32 addr, u32 width, u32 value) {
     } else {
       log_port(static_cast<u8>((r & 0x1FC) >> 2), value);
     }
+    gx_kick();
     return;
   }
+  gx_catch_up(); // the commands logged before this write run before it
   if (!rendering_on_ && r >= 0x320 && r < 0x400) {
     return;
   }
@@ -2269,6 +2386,11 @@ template <class S> void sync_polygon(S& s, Polygon& p) {
 } // namespace
 
 template <class S> void Gpu3D::sync_state(S& s) {
+  gx_wait();
+  if constexpr (S::reading) {
+    exec_cmd_ = exec_par_ = gxw_target_ = gxw_kicked_ = 0;
+    gxw_swap_ = false;
+  }
   if constexpr (!S::reading) {
     drain_all(); // the log does not travel; it is replayed out first
   }

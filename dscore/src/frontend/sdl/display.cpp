@@ -1097,12 +1097,27 @@ bool Display::draw_scanout_async(Display* const ds[], int n, const u32* const fb
       }
     }
     std::vector<u32>* const st = ls.px[next];
+    u32* dst[SCREENS] = {};
+    const u32* src[SCREENS] = {};
     for (int s = 0; s < SCREENS; ++s) {
       if (!shown[s]) {
         continue;
       }
       st[s].resize(sizes[s]);
-      std::memcpy(st[s].data(), fb[s], static_cast<size_t>(sizes[s]) * sizeof(u32));
+      dst[s] = st[s].data();
+      src[s] = fb[s];
+    }
+    // RG DS: the core's copier takes an enhanced panel's copy off this (the emulation) thread; the present thread
+    // waits for it below before drawing.
+    u64 ticket = 0;
+    if (copier_) {
+      ticket = copier_->start(dst, src, sizes);
+    } else {
+      for (int s = 0; s < SCREENS; ++s) {
+        if (src[s]) {
+          std::memcpy(dst[s], src[s], static_cast<size_t>(sizes[s]) * sizeof(u32));
+        }
+      }
     }
     // The tag for the mailbox: bit 0 this frame started late, bit 1 the one
     // before did (the pacer's catch-up after a long frame spans two).
@@ -1111,13 +1126,18 @@ bool Display::draw_scanout_async(Display* const ds[], int n, const u32* const fb
       tags[k] = owners[k]->present_tag_ | (owners[k]->prev_tag_ & 1 ? 2 : 0);
       owners[k]->prev_tag_ = owners[k]->present_tag_;
     }
-    ls.job[next] = pt.post([st, width, height, s0 = sized[0], s1 = sized[1], owners, m, t0 = tags[0], t1 = tags[1]] {
-      const u32* const sfb[SCREENS] = {st[0].data(), st[1].data()};
-      const bool on[SCREENS] = {s0, s1};
-      for (int k = 0; k < m; ++k) {
-        owners[k]->draw_scanout(sfb, width, height, on, k ? t1 : t0);
-      }
-    });
+    FrameCopier* const copier = copier_;
+    ls.job[next] = pt.post(
+        [st, width, height, s0 = sized[0], s1 = sized[1], owners, m, t0 = tags[0], t1 = tags[1], copier, ticket] {
+          if (copier) {
+            copier->wait(ticket);
+          }
+          u32* const sfb[SCREENS] = {st[0].data(), st[1].data()};
+          const bool on[SCREENS] = {s0, s1};
+          for (int k = 0; k < m; ++k) {
+            owners[k]->draw_scanout(sfb, width, height, on, k ? t1 : t0, m == 1);
+          }
+        });
     for (int k = 0; k < m; ++k) {
       owners[k]->job_ = ls.job[next];
     }
@@ -1128,7 +1148,7 @@ bool Display::draw_scanout_async(Display* const ds[], int n, const u32* const fb
 // The present thread's half of draw_scanout_async: the views onto the canvas
 // (an enhanced screen copied, a native one scaled by the scanline tables, an
 // inset blended at its alpha), the bridge's hook, the tier's buffer, the flip.
-void Display::draw_scanout(const u32* const fb[SCREENS], u32 width, u32 height, const bool* sized, int tag) {
+void Display::draw_scanout(u32* const fb[SCREENS], u32 width, u32 height, const bool* sized, int tag, bool own) {
   if (!out_ || !scaled_) {
     return;
   }
@@ -1153,6 +1173,37 @@ void Display::draw_scanout(const u32* const fb[SCREENS], u32 width, u32 height, 
   if (lw <= 0 || lh <= 0) {
     return;
   }
+  // RG DS: one view, an enhanced screen exactly the canvas's size (the RG DS panel at 2x-5x, where the tier scales):
+  // the canvas would be a copy of the frame's own private copy, so that copy stands in for it. The memory bus is
+  // what a frame waits on at 3x and up, and this is one 1.2 MB copy fewer a frame (DS_SCANOUT_CANVAS=1: always the
+  // canvas).
+  static const bool always_canvas = std::getenv("DS_SCANOUT_CANVAS") && std::atoi(std::getenv("DS_SCANOUT_CANVAS"));
+  u32* frame = canvas_.data();
+  bool in_place = false;
+  if (own && !always_canvas && nviews_ == 1 && reading_ == Reading::Off) {
+    const View& v = views_[0];
+    const int s = v.screen;
+    in_place = v.shown && sized[s] && static_cast<int>(width) == lw && static_cast<int>(height) == lh &&
+               v.rect.x == 0 && v.rect.y == 0 && v.rect.w == lw && v.rect.h == lh && (v.direct || inset_alpha_ >= 255);
+    if (in_place) {
+      frame = fb[s];
+      canvas_sig_ = ~0ull; // the canvas is stale now: rebuilt when it is next used
+    }
+  }
+  if (!in_place) {
+    compose_canvas(fb, width, height, sized, lw, lh);
+    frame = canvas_.data();
+  }
+  if (profile) {
+    ++direct_frames_;
+    direct_compose_ns_ += static_cast<u64>((now() - tp0).count());
+  }
+  present_frame(frame, lw, lh, tag);
+}
+
+// The views onto the canvas: an enhanced screen copied, a native one scaled by the scanline tables, an inset blended
+// at its alpha.
+void Display::compose_canvas(const u32* const fb[SCREENS], u32 width, u32 height, const bool* sized, int lw, int lh) {
   // The canvas starts black, and again whenever the views move.
   u64 sig = static_cast<u64>(nviews_) * 31 + static_cast<u64>(lw) * 7 + static_cast<u64>(lh);
   for (int i = 0; i < nviews_; ++i) {
@@ -1270,13 +1321,19 @@ void Display::draw_scanout(const u32* const fb[SCREENS], u32 width, u32 height, 
       }
     }
   }
-  // The RG DS bridge: its overlay, the launcher's capture and the frame
-  // telemetry, on the finished frame.
+}
+
+// The RG DS bridge's hook (its overlay, the launcher's capture and the frame telemetry) on the finished frame, then
+// into the tier's buffer -- turned where the panel is -- and on its way.
+void Display::present_frame(u32* frame, int lw, int lh, int tag) {
+  static const bool profile = std::getenv("DS_PRESENT_PROFILE") != nullptr;
+  const auto now = [&] {
+    return profile ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
+  };
   const auto tp1 = now();
   if (const rgds::PresentHook hook = rgds::present_hook()) {
-    hook(display_shown_, canvas_.data(), lw, lh, lw);
+    hook(display_shown_, frame, lw, lh, lw);
   }
-  // Into the tier's buffer -- turned where the panel is -- and on its way.
   // begin_frame() blocks only while the panel is two frames behind.
   const auto tp2 = now();
   u32* px = out_->begin_frame();
@@ -1291,17 +1348,17 @@ void Display::draw_scanout(const u32* const fb[SCREENS], u32 width, u32 height, 
   const int dp = out_->stride();
   switch (rot_) {
   case 90:
-    rot90(canvas_.data(), lw, lh, px, dp);
+    rot90(frame, lw, lh, px, dp);
     break;
   case 180:
-    rot180(canvas_.data(), lw, lh, px, dp);
+    rot180(frame, lw, lh, px, dp);
     break;
   case 270:
-    rot270(canvas_.data(), lw, lh, px, dp);
+    rot270(frame, lw, lh, px, dp);
     break;
   default:
     for (int y = 0; y < lh; ++y) {
-      std::memcpy(px + static_cast<size_t>(y) * dp, canvas_.data() + static_cast<size_t>(y) * lw,
+      std::memcpy(px + static_cast<size_t>(y) * dp, frame + static_cast<size_t>(y) * lw,
                   static_cast<size_t>(lw) * sizeof(u32));
     }
   }
@@ -1319,10 +1376,12 @@ void Display::draw_scanout(const u32* const fb[SCREENS], u32 width, u32 height, 
   out_->set_drop_if_pending(drop_env == 1 || (drop_env != 0 && (tag & 3) == 0));
   out_->set_present_tag(tag & ~2); // the flip's record (KmsFlips::Flip::tag): this frame started late, and which it is
   out_->end_frame();
+  static const bool prompt = !std::getenv("DS_KMS_PROMPT") || std::atoi(std::getenv("DS_KMS_PROMPT")) != 0;
+  if (prompt) {
+    out_->issue_queued(); // DS_KMS_PROMPT=0: a queued frame waits for the next frame's present, as before
+  }
   if (profile) {
     const auto tp4 = std::chrono::steady_clock::now();
-    ++direct_frames_;
-    direct_compose_ns_ += static_cast<u64>((tp1 - tp0).count());
     direct_hook_ns_ += static_cast<u64>((tp2 - tp1).count());
     direct_begin_ns_ += static_cast<u64>((tp3 - tp2).count());
     direct_copy_ns_ += static_cast<u64>((tp4 - tp3).count());

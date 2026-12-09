@@ -33,6 +33,7 @@
 #include "core/types.h"
 
 #include <cmath>
+#include <cstdlib>
 
 namespace ds::sdl {
 
@@ -186,8 +187,28 @@ public:
       }
     } else {
       relax();
+      // RG DS: a frame that landed a whole tick (or more) before the tick it aimed at. That target came from a work
+      // estimate a heavy stretch had inflated (frames back to back; MKDS's line-up at 3x, 9 December 2026), and every
+      // target since was stepped on from it: kept, the next frame with time to spare idles a whole refresh waiting
+      // for a tick one too far, and that refresh repeats a frame. Pull the target, and those of the frames started
+      // since (so their own flips do not correct it again), back by the ticks it was early. Panel 0 only: both
+      // panels flip the same frame. DS_PACE_EARLY=0: off.
+      static const bool early_fix = !std::getenv("DS_PACE_EARLY") || std::atoi(std::getenv("DS_PACE_EARLY")) != 0;
+      const double early = expected - at;
+      if (early_fix && panel == 0 && early > period * 0.5) {
+        const double shift = std::floor(early / period + 0.5) * period;
+        for (Start& c : ring_) {
+          if (c.start >= e->start && c.target > static_cast<u64>(shift)) {
+            c.target -= static_cast<u64>(shift);
+          }
+        }
+        target_ -= shift;
+        ++early_;
+      }
     }
   }
+
+  u64 early_fixes() const { return early_; } // targets pulled back after a frame landed early (diagnostics)
 
   // The next frame's deadline, ns on the flips' clock: the earliest panel's
   // tick for it, less the learned work and the band. 0 when not locked.
@@ -413,7 +434,7 @@ private:
   double target_ = 0.0; // the tick (panel 0's grid) the frame now starting aims at
   int engaging_ = 0;    // frames still to start before the first target can be trusted
   double last_lat_ = 0.0;
-  u64 late_ = 0, samples_ = 0;
+  u64 late_ = 0, samples_ = 0, early_ = 0;
 };
 
 } // namespace ds::sdl

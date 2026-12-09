@@ -269,6 +269,7 @@ struct NDS {
 
   u64 frame_count = 0;
   bool frame_ready = false;
+  u64 frame_run_ns = 0;         // RG DS: steady-clock time this frame's emulation started (Gpu's adaptive frame edge)
   bool frame_in_slices = false; // run_frame_slice has begun a frame not yet complete
   // ARM7 pulled the power line down (PMIC reg 0 bit 6): console switched
   // itself off. Cleared by reset(); what it means is the frontend's call (SDL saves settings and reboots).

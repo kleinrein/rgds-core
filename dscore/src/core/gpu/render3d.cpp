@@ -566,9 +566,15 @@ void Renderer3D::gpu_job_start() {
         return;
       }
       const u32 np = j->np, nv = j->nv, ntex = j->ntex;
-      const vk::GpuFrame f = j->f;
+      vk::GpuFrame f = j->f;
       const u64 seq = j->seq;
+      const Gpu3D* const gx = j->gx;
+      const Polygon* const* const polys = j->polys;
+      const u32 npoly = j->npoly;
       lk.unlock();
+      if (gx) {
+        gpu_pack(*gx, polys, npoly, f);
+      }
       const bool ok = lean_->submit(np, nv, ntex, f);
       const u64 generation = ok ? lean_->submitted() : 0;
       lk.lock();
@@ -581,10 +587,14 @@ void Renderer3D::gpu_job_start() {
   });
 }
 
-void Renderer3D::gpu_job_post(u32 np, u32 nv, u32 ntex, const vk::GpuFrame& f) {
+void Renderer3D::gpu_job_post(u32 np, u32 nv, u32 ntex, const vk::GpuFrame& f, const Gpu3D* gx,
+                              const Polygon* const* polys, u32 npoly) {
   GpuJob* j = gpu_job_.get();
   {
     std::lock_guard<std::mutex> lk(j->m);
+    j->gx = gx;
+    j->polys = polys;
+    j->npoly = npoly;
     j->np = np;
     j->nv = nv;
     j->ntex = ntex;
@@ -595,7 +605,7 @@ void Renderer3D::gpu_job_post(u32 np, u32 nv, u32 ntex, const vk::GpuFrame& f) {
   j->cv.notify_all();
 }
 
-const u32* Renderer3D::hires_for(const FrameRef& f) {
+const u32* Renderer3D::hires_for(const FrameRef& f, bool allow_lag) {
   if (!f.gpu || !f.gpu_seq || !lean_) {
     return nullptr;
   }
@@ -603,15 +613,34 @@ const u32* Renderer3D::hires_for(const FrameRef& f) {
   if (!j) {
     return nullptr;
   }
+  // DS_3D_LAG (default on, 0 = off; RG DS): the compositor takes the previous frame's 3D, which the GPU has had a whole frame to finish,
+  // so the emulation thread no longer waits for this frame's job: GPU and CPU time overlap instead of adding up, at
+  // the price of the 3D layer showing one frame after the 2D one. The exact image stays for everything that reads
+  // the 3D back (derive_lines, captures): they call without allow_lag.
+  // Only at 3x and above by default: that frame is input delay on everything 3D, and below 3x it bought nothing
+  // (Mario Kart DS's line-up, 9 December 2026: 2x 3 late frames in 14 s with it and without; 3x 5 with it, 76
+  // without). DS_3D_LAG=1: at every scale; =0: never.
+  static const int lag_env = std::getenv("DS_3D_LAG") ? std::atoi(std::getenv("DS_3D_LAG")) : -1;
+  const bool lag_3d = lag_env >= 0 ? lag_env != 0 : (f.scale >= 3 && f.scale != rgds::kPanelScale);
   u64 generation = 0;
   {
     std::unique_lock<std::mutex> lk(j->m);
-    j->cv.wait(lk, [&] { return j->seq_done >= f.gpu_seq || j->quit; });
-    const GpuJob::Done& d = j->done[f.gpu_seq % 8];
-    if (d.seq != f.gpu_seq || !d.ok) {
-      return nullptr;
+    if (allow_lag && lag_3d && f.gpu_seq > 1) {
+      const u64 prev = f.gpu_seq - 1;
+      j->cv.wait(lk, [&] { return j->seq_done >= prev || j->quit; });
+      const GpuJob::Done& d = j->done[prev % 8];
+      if (d.seq == prev && d.ok) {
+        generation = d.generation;
+      }
     }
-    generation = d.generation;
+    if (!generation) {
+      j->cv.wait(lk, [&] { return j->seq_done >= f.gpu_seq || j->quit; });
+      const GpuJob::Done& d = j->done[f.gpu_seq % 8];
+      if (d.seq != f.gpu_seq || !d.ok) {
+        return nullptr;
+      }
+      generation = d.generation;
+    }
   }
   return lean_->ready(generation);
 }
@@ -3934,6 +3963,11 @@ void Renderer3D::render(const Gpu3D& gx) {
   // From here to band dispatch (identical-frame check, texcache validation,
   // resolve) is R3D_PREP; band dispatch accounts separately.
   const u64 t_prep0 = prof::enabled ? prof::now_ns() : 0;
+  static const bool log_prep = std::getenv("DS_PREP_LOG") != nullptr;
+  const u64 log_t0 = log_prep ? static_cast<u64>(std::chrono::duration_cast<std::chrono::nanoseconds>(
+                                                     std::chrono::steady_clock::now().time_since_epoch())
+                                                     .count())
+                              : 0;
 
   struct PrepEnd {
     u64 t0;
@@ -4000,20 +4034,35 @@ void Renderer3D::render(const Gpu3D& gx) {
   const u32 npoly = gx.render_polygon_count();
   poly_texels_.assign(npoly, nullptr);
   u32 live = 0;
+  // RG DS: consecutive polygons mostly share a texture; within a frame the same TEXIMAGE_PARAM and palette give
+  // the same answer (the cache validates an entry once a frame), so the last one is remembered.
+  u32 memo_tp = 0, memo_pal = 0;
+  bool memo_ok = false;
+  const u32* memo_texels = nullptr;
   for (u32 i = 0; i < npoly; ++i) {
     const Polygon& p = *polys[i];
     if (p.degenerate) {
       continue;
     }
     ++live;
+    if (memo_ok && p.texparam == memo_tp && p.texpal == memo_pal) {
+      poly_texels_[i] = memo_texels;
+      continue;
+    }
     Shade sh;
+    const u32* texels = nullptr;
     // texture_fields: does the sampler need the decoded cache here (no when
     // direct VRAM pointers suffice)?
     if (texture_fields(sh, p)) {
       const TextureCache::Ref r = texcache_.lookup_ref(*vm_, sh.fmt, sh.base, static_cast<u32>(sh.width),
                                                        static_cast<u32>(sh.height), sh.texpal, sh.alpha0);
-      poly_texels_[i] = r.texels;
+      texels = r.texels;
     }
+    poly_texels_[i] = texels;
+    memo_tp = p.texparam;
+    memo_pal = p.texpal;
+    memo_texels = texels;
+    memo_ok = true;
   }
   texels_in_ = &poly_texels_;
   if (gpu_dump_path_ && nds_.frame_count == gpu_dump_frame_) {
@@ -4022,6 +4071,19 @@ void Renderer3D::render(const Gpu3D& gx) {
   // Native raster remains the guest-visible reference (capture, states and
   // readback). The enhanced image is display-only, running alongside it.
   gpu_frame_ = gpu_on_ && !hires_hold_ && gpu_submit(gx, polys, npoly);
+  {
+    // DS_PREP_LOG=1: frames whose texture prep and GPU submit took over 1.5 ms on the emulation thread.
+    if (log_prep) {
+      const u64 t = static_cast<u64>(
+          std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch())
+              .count());
+      if (log_t0 && t - log_t0 > 1'500'000u) {
+        std::fprintf(stderr, "[prep] frame %llu: %.2f ms, %u decodes\n",
+                     static_cast<unsigned long long>(nds_.frame_count), (t - log_t0) / 1e6,
+                     texcache_.decodes_this_frame());
+      }
+    }
+  }
   if (prof::enabled && !prep_done) {
     prof::add_timed(prof::R3D_PREP, prof::now_ns() - t_prep0);
     prep_done = true;
@@ -4510,11 +4572,11 @@ struct GpuTrace {
     const vk::Lean::Stats st = lean.stats(true);
     std::fprintf(
         stderr,
-        "gpu3d trace: build %.2f ms/frame, submit %.2f (slot wait %.2f, prep %.2f, record %.2f, queue %.2f), compositor wait %.2f (max %.2f), waits %u/%u, refused %u; newest %u lagged %u stalled %u nolag %u; gpu %.2f ms (%u timed); latency %.2f ms (%u exact); read gap %.2f ms; %.0f draws/frame; direct %u\n",
+        "gpu3d trace: build %.2f ms/frame, submit %.2f (slot wait %.2f, prep %.2f, record %.2f, queue %.2f), compositor wait %.2f (max %.2f), waits %u/%u, refused %u; newest %u lagged %u stalled %u nolag %u; gpu %.2f ms (%u timed); latency %.2f ms (%u exact); read gap %.2f ms; %.0f draws/frame; direct %u (fog inert %u)\n",
         build_ms / frames, submit_ms / frames, st.slot_wait_ms / frames, st.prep_ms / frames, st.record_ms / frames,
         st.queue_ms / frames, wait_ms / frames, wait_max, waited, frames, refused, st.newest, st.lagged, st.stalled,
         st.nolag, st.timed ? st.gpu_ms / st.timed : 0.0, st.timed, st.lat_n ? st.lat_ms / st.lat_n : 0.0, st.lat_n,
-        st.gap_n ? st.gap_ms / st.gap_n : 0.0, static_cast<double>(draws) / frames, st.direct);
+        st.gap_n ? st.gap_ms / st.gap_n : 0.0, static_cast<double>(draws) / frames, st.direct, st.fog_inert);
     build_ms = submit_ms = wait_ms = wait_max = 0;
     frames = waited = refused = draws = 0;
   }
@@ -4548,19 +4610,38 @@ bool Renderer3D::gpu_submit(const Gpu3D& gx, const Polygon* const* polys, u32 np
     }
   } done{t0, *lean_};
 
-  gpu_job_wait(); // the previous submit is done with the staging buffers (long since: it takes ~1 ms)
-  GpuPoly* const gp = lean_->poly_buffer();
-  GpuVert* const gv = lean_->vert_buffer();
+  {
+    // DS_JOBWAIT_LOG=1: the emulation thread's waits for the previous GPU job over 0.5 ms (pipelines built on
+    // first use, a slow driver submit).
+    static const bool log_wait = std::getenv("DS_JOBWAIT_LOG") != nullptr;
+    const auto w0 = log_wait ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
+    gpu_job_wait(); // the previous submit is done with the staging buffers (long since: it takes ~1 ms)
+    if (log_wait) {
+      const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - w0).count();
+      if (ms > 0.5) {
+        std::fprintf(stderr, "[jobwait] frame %llu: %.2f ms\n", static_cast<unsigned long long>(nds_.frame_count), ms);
+      }
+    }
+  }
   u32 texcap = 0;
   u32* const tex = lean_->texel_buffer(&texcap);
   GpuPost* const ps = lean_->post_buffer();
-  const bool alpha_all_fail = rs_->alpha_ref >= 31;
+  // RG DS: only the texture cache's part runs here (it is not thread-safe, and the atlas and arena are this
+  // thread's): one GpuTex per drawn polygon. The job thread packs the polygons and vertices from them
+  // (gpu_pack): the raster bank they live in stays put until the next render(), which waits for the job first.
+  if (gpu_tex_.size() < npoly) {
+    gpu_tex_.resize(npoly);
+  }
   // An arena that fills (re-decoded textures append) starts over once and
   // this frame re-uploads what it needs: refusing it would show one native
   // frame among enhanced ones, a visible flash.
   bool arena_restarted = false;
 restart:
-  u32 np = 0, nv = 0, nrows = 0, first_ordered = ~0u, opaque_rows = 0;
+  u32 np = 0, nv = 0;
+  // The last polygon's texture fields: the next one with the same TEXIMAGE_PARAM and palette shares them.
+  u32 memo_tp = 0, memo_pal = 0;
+  bool memo_ok = false;
+  GpuTex memo{};
   for (u32 i = 0; i < npoly; ++i) {
     const Polygon& p = *polys[i];
     if (p.degenerate) {
@@ -4570,47 +4651,15 @@ restart:
       ++g_rgds_refuse[1];
       return false;
     }
-    if (first_ordered == ~0u && (alpha_all_fail || p.translucent || p.shadow_mask || p.shadow)) {
-      first_ordered = np;
-      opaque_rows = nrows;
-    }
-    GpuPoly& o = gp[np];
-    o = GpuPoly{};
-    o.first_vert = nv;
-    o.nverts = p.nverts;
-    o.attr = p.attr;
-    o.texparam = p.texparam;
-    o.ytop = p.ytop;
-    o.ybot = p.ybot;
-    o.vtop = p.vtop;
-    o.vbot = p.vbot;
-    o.flags = (p.translucent ? DS_PF_TRANSLUCENT : 0u) | (p.wbuffer ? DS_PF_WBUFFER : 0u) |
-              (p.facing ? DS_PF_FRONTFACING : 0u) | (p.shadow_mask ? DS_PF_SHADOW_MASK : 0u) |
-              (p.shadow ? DS_PF_SHADOW : 0u);
-    s32 xmin = 0x7FFFFFFF, xmax = -0x7FFFFFFF;
-    for (u32 j = 0; j < p.nverts; ++j) {
-      const Vertex& v = gx.vertex(p.vtx[j]);
-      GpuVert& d = gv[nv + j];
-      d.sx = v.sx;
-      d.sy = v.sy;
-      d.z = p.z[j];
-      d.w = p.w[j];
-      d.r = v.fcol[0];
-      d.g = v.fcol[1];
-      d.b = v.fcol[2];
-      d.s = v.tex[0];
-      d.t = v.tex[1];
-      d.pad_[0] = d.pad_[1] = d.pad_[2] = 0;
-      xmin = std::min(xmin, d.sx);
-      xmax = std::max(xmax, d.sx);
-    }
-    o.xmin = xmin;
-    o.xmax = xmax;
+    GpuTex& t = gpu_tex_[np];
     nv += p.nverts;
-    const s32 ry0 = p.ytop < 0 ? 0 : p.ytop, ry1 = p.ybot > 191 ? 191 : p.ybot;
-    nrows += ry1 >= ry0 ? static_cast<u32>(ry1 - ry0) + 1 : 0;
+    if (memo_ok && p.texparam == memo_tp && p.texpal == memo_pal) {
+      t = memo;
+      ++np;
+      continue;
+    }
+    t = GpuTex{};
     const u32 fmt = (p.texparam >> 26) & 7;
-    u32 ta_min = 31; // the texture's lowest alpha (31: untextured)
     if ((dispcnt_ & 1) && fmt != 0) {
       Shade sh;
       texture_fields(sh, p);
@@ -4620,7 +4669,7 @@ restart:
         ++g_rgds_refuse[2];
         return false;
       }
-      ta_min = r.min_alpha;
+      t.ta_min = r.min_alpha;
       GpuResident& res = gpu_resident_[r.id];
       if (res.words != r.words || res.version != r.version) {
         // RG DS: staged in the arena, placed in the 2D atlas, with the texels
@@ -4659,34 +4708,23 @@ restart:
         res.version = r.version;
         gpu_arena_top_ += r.words;
       }
-      o.tex_offset = res.off;
-      o.tex_w = static_cast<u32>(sh.width);
-      o.tex_h = static_cast<u32>(sh.height);
-      o.flags |= DS_PF_TEXTURED;
+      t.off = res.off;
+      t.w = static_cast<u16>(sh.width);
+      t.h = static_cast<u16>(sh.height);
+      t.flags = DS_PF_TEXTURED;
       const bool may_alpha = (p.texparam & (1u << 29)) || fmt == 5 || fmt == 7 || fmt == 1 || fmt == 6;
       if (may_alpha && r.transparent) {
-        o.flags |= DS_PF_TEX_ALPHA;
+        t.flags |= DS_PF_TEX_ALPHA;
       }
       if (!r.opaque) {
-        o.flags |= DS_PF_TEX_NO31;
+        t.flags |= DS_PF_TEX_NO31;
       }
     }
-    {
-      // RG DS: can any pixel fail the alpha test? Decal (and no texture) keeps the
-      // polygon alpha; modulate gives ((ta + 1)(pa + 1) - 1) >> 5, lowest at the
-      // texture's lowest alpha. The blend pass of a run that cannot needs no discard.
-      const u32 pa = (p.attr >> 16) & 0x1Fu, aref = rs_->alpha_ref;
-      const bool modulated = (o.flags & DS_PF_TEXTURED) && !((p.attr >> 4) & 1u);
-      const bool may_fail = modulated ? (ta_min + 1) * (pa + 1) <= 32 * (aref + 1) : pa <= aref;
-      if (!may_fail) {
-        o.flags |= DS_PF_NO_ATEST;
-      }
-    }
+    memo_tp = p.texparam;
+    memo_pal = p.texpal;
+    memo = t;
+    memo_ok = true;
     ++np;
-  }
-  if (first_ordered == ~0u) {
-    first_ordered = np;
-    opaque_rows = nrows;
   }
   *ps = GpuPost{};
   ps->fog_color = rs_->fog_color;
@@ -4706,9 +4744,6 @@ restart:
   f.scale = 1;
   f.dispcnt = dispcnt_;
   f.alpha_ref = rs_->alpha_ref;
-  f.first_ordered = first_ordered;
-  f.opaque_rows = opaque_rows;
-  f.nrows = nrows;
   for (u32 i = 0; i < npoly; ++i) {
     if (!polys[i]->degenerate) {
       if (polys[i]->wbuffer) {
@@ -4748,7 +4783,7 @@ restart:
     return false;
   }
   const double t1 = g_gpu_trace.on ? now_ms() : 0;
-  gpu_job_post(np, nv, gpu_arena_top_, f);
+  gpu_job_post(np, nv, gpu_arena_top_, f, &gx, polys, npoly);
   ++g_rgds_refuse[0];
   done.ok = true;
   if (g_gpu_trace.on) {
@@ -4758,6 +4793,87 @@ restart:
     g_gpu_trace.submit_ms += t2 - t1;
   } // draws: the frame before's
   return done.ok;
+}
+
+// RG DS: the job thread's half of gpu_submit: polygons and vertices into the staging buffers, with the texture
+// fields gpu_submit resolved (gpu_tex_, one per drawn polygon), and the frame's ordering fields.
+void Renderer3D::gpu_pack(const Gpu3D& gx, const Polygon* const* polys, u32 npoly, vk::GpuFrame& f) {
+  using namespace ds::gpu::vk;
+  GpuPoly* const gp = lean_->poly_buffer();
+  GpuVert* const gv = lean_->vert_buffer();
+  const u32 aref = f.alpha_ref;
+  const bool alpha_all_fail = aref >= 31;
+  u32 np = 0, nv = 0, nrows = 0, first_ordered = ~0u, opaque_rows = 0;
+  for (u32 i = 0; i < npoly; ++i) {
+    const Polygon& p = *polys[i];
+    if (p.degenerate) {
+      continue;
+    }
+    if (first_ordered == ~0u && (alpha_all_fail || p.translucent || p.shadow_mask || p.shadow)) {
+      first_ordered = np;
+      opaque_rows = nrows;
+    }
+    const GpuTex& t = gpu_tex_[np];
+    GpuPoly& o = gp[np];
+    o = GpuPoly{};
+    o.first_vert = nv;
+    o.nverts = p.nverts;
+    o.attr = p.attr;
+    o.texparam = p.texparam;
+    o.ytop = p.ytop;
+    o.ybot = p.ybot;
+    o.vtop = p.vtop;
+    o.vbot = p.vbot;
+    o.flags = (p.translucent ? DS_PF_TRANSLUCENT : 0u) | (p.wbuffer ? DS_PF_WBUFFER : 0u) |
+              (p.facing ? DS_PF_FRONTFACING : 0u) | (p.shadow_mask ? DS_PF_SHADOW_MASK : 0u) |
+              (p.shadow ? DS_PF_SHADOW : 0u) | t.flags;
+    if (t.flags & DS_PF_TEXTURED) {
+      o.tex_offset = t.off;
+      o.tex_w = t.w;
+      o.tex_h = t.h;
+    }
+    s32 xmin = 0x7FFFFFFF, xmax = -0x7FFFFFFF;
+    for (u32 j = 0; j < p.nverts; ++j) {
+      const Vertex& v = gx.vertex(p.vtx[j]);
+      GpuVert& d = gv[nv + j];
+      d.sx = v.sx;
+      d.sy = v.sy;
+      d.z = p.z[j];
+      d.w = p.w[j];
+      d.r = v.fcol[0];
+      d.g = v.fcol[1];
+      d.b = v.fcol[2];
+      d.s = v.tex[0];
+      d.t = v.tex[1];
+      d.pad_[0] = d.pad_[1] = d.pad_[2] = 0;
+      xmin = std::min(xmin, d.sx);
+      xmax = std::max(xmax, d.sx);
+    }
+    o.xmin = xmin;
+    o.xmax = xmax;
+    nv += p.nverts;
+    const s32 ry0 = p.ytop < 0 ? 0 : p.ytop, ry1 = p.ybot > 191 ? 191 : p.ybot;
+    nrows += ry1 >= ry0 ? static_cast<u32>(ry1 - ry0) + 1 : 0;
+    {
+      // RG DS: can any pixel fail the alpha test? Decal (and no texture) keeps the
+      // polygon alpha; modulate gives ((ta + 1)(pa + 1) - 1) >> 5, lowest at the
+      // texture's lowest alpha. The blend pass of a run that cannot needs no discard.
+      const u32 pa = (p.attr >> 16) & 0x1Fu;
+      const bool modulated = (o.flags & DS_PF_TEXTURED) && !((p.attr >> 4) & 1u);
+      const bool may_fail = modulated ? (t.ta_min + 1) * (pa + 1) <= 32 * (aref + 1) : pa <= aref;
+      if (!may_fail) {
+        o.flags |= DS_PF_NO_ATEST;
+      }
+    }
+    ++np;
+  }
+  if (first_ordered == ~0u) {
+    first_ordered = np;
+    opaque_rows = nrows;
+  }
+  f.first_ordered = first_ordered;
+  f.opaque_rows = opaque_rows;
+  f.nrows = nrows;
 }
 
 // Wait only for the band that owns display line `y` of frame `f`: bands are
@@ -4792,6 +4908,7 @@ void Renderer3D::sync_line(const FrameRef& f, s32 y) {
 // that changes what workers are reading (Bus::update_vram is the only way
 // texture VRAM/banking can move).
 void Renderer3D::sync_all() {
+  gpu_job_wait(); // RG DS: the GPU job packs from the raster bank, which the caller may be about to release
   // Unconditional, not just while bins are outstanding: a worker can still be
   // inside the job after pending_bands_ clears (marks its last bin from in
   // there). Waiting on an idle pool costs one uncontended lock.

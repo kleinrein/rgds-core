@@ -620,6 +620,17 @@ void frame_breakdown(const std::vector<double>& frame_ms) {
                  static_cast<double>(frame_series[md].cyc) / 1120380.0,
                  static_cast<unsigned long long>(frame_series[md].slices));
   }
+  // DS_PROFILE_FRAME=N: frame N's every stage, to compare one spike across runs (a scale, a setting).
+  if (const char* e = std::getenv("DS_PROFILE_FRAME"); e && static_cast<size_t>(std::atoll(e)) < n) {
+    const size_t i = static_cast<size_t>(std::atoll(e));
+    std::fprintf(stderr, "[frames] frame #%zu %.3f ms:", i, frame_ms[i]);
+    for (u32 s = 0; s < COUNT; ++s) {
+      if (frame_series[i].ns[s] >= 50000) {
+        std::fprintf(stderr, " %s %.3f;", names[s], frame_series[i].ns[s] / 1e6);
+      }
+    }
+    std::fputc('\n', stderr);
+  }
   std::fprintf(stderr, "[frames] worst %zu frames:\n", worst_n);
   for (size_t k = 0; k < worst_n; ++k) {
     const size_t i = order[n - 1 - k];

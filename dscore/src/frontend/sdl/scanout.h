@@ -58,6 +58,10 @@ public:
   // its work to the next begin_frame() (DrmOut queues a flip). No-op elsewhere.
   virtual void flush() {}
 
+  // RG DS: a frame queued behind a pending flip goes out at that flip's vblank, from here (the present thread),
+  // instead of when the next frame's present happens to look; it is kept, not dropped, as nothing newer exists yet.
+  virtual void issue_queued() {}
+
   // dma-buf behind buffer `buf`, for a GPU present stage that imports and
   // writes the tier's buffers directly (no sync ioctl needed on read). Fd
   // stays owned by the tier; importer dup()s it. False if the tier has no dma-buf (fbdev).

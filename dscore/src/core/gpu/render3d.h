@@ -476,7 +476,8 @@ public:
   void sync_line(const FrameRef& f, s32 y); // any thread; each call waits for one band at most (native raster only)
   // RG DS: the enhanced record of frame `f`, waiting for exactly its GPU job
   // and fence (never a later frame's). Any thread; null on a CPU frame.
-  const u32* hires_for(const FrameRef& f);
+  // allow_lag (compose only, DS_3D_LAG): the previous frame's finished 3D when this frame's job is still running.
+  const u32* hires_for(const FrameRef& f, bool allow_lag = false);
   void sync_all();
 
   u64 last_band_sum_ns() const {
@@ -531,6 +532,9 @@ private:
     bool pending = false, quit = false, ok = false;
     u32 np = 0, nv = 0, ntex = 0;
     vk::GpuFrame f{};
+    const Gpu3D* gx = nullptr; // RG DS: packed on the job thread (gpu_pack) from this raster bank
+    const Polygon* const* polys = nullptr;
+    u32 npoly = 0;
     // RG DS: each posted job's sequence number and, once submitted, its
     // result and Lean generation, kept for the frames still being composed.
     u64 seq = 0, seq_done = 0;
@@ -544,7 +548,17 @@ private:
 
   std::unique_ptr<GpuJob> gpu_job_;
   void gpu_job_start();
-  void gpu_job_post(u32 np, u32 nv, u32 ntex, const vk::GpuFrame& f);
+  void gpu_job_post(u32 np, u32 nv, u32 ntex, const vk::GpuFrame& f, const Gpu3D* gx = nullptr,
+                    const Polygon* const* polys = nullptr, u32 npoly = 0);
+
+  // RG DS: one drawn polygon's texture fields, resolved on the emulation thread for the job thread's pack.
+  struct GpuTex {
+    u32 off = 0, flags = 0, ta_min = 31;
+    u16 w = 0, h = 0;
+  };
+
+  std::vector<GpuTex> gpu_tex_;
+  void gpu_pack(const Gpu3D& gx, const Polygon* const* polys, u32 npoly, vk::GpuFrame& f);
   bool gpu_job_wait(); // the last posted submit's result (true: on the GPU)
   u32 gpu_scale_ = 1;
   bool gpu_on_ = false;

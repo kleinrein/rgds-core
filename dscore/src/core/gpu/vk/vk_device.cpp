@@ -144,6 +144,13 @@ std::unique_ptr<Device> Device::create(std::string* why) {
   std::unique_ptr<Device> self(new Device());
   Impl& d = *self->d_;
 
+  // RG DS: PanVK (JM) takes each draw's varyings from 64 KiB slabs, and an allocation bigger than that (a run of a
+  // few hundred DS polygons) gets a buffer of its own from the kernel at every draw, freed again at the command
+  // buffer's reset. Mario Kart DS's line-up spent 2.5-3.7 ms a frame recording 55 draws that way, and 0.5 ms more
+  // in the reset; with 4 MiB slabs it is 0.7 ms (9 December 2026). That time is in series with the GPU's frame,
+  // so it showed as late frames at 3x. The driver reads it when a command buffer is made; the user's value wins.
+  setenv("PANVK_VARYING_SLAB_KB", "4096", 0);
+
   d.lib = dlopen("libvulkan.so.1", RTLD_NOW);
   if (!d.lib) {
     d.lib = dlopen("libvulkan.so", RTLD_NOW);

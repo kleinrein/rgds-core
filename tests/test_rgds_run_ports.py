@@ -535,6 +535,35 @@ class RgdsRunPortRunnerTests(unittest.TestCase):
         self.assertIn("RGDS port menu: t1 quit", out)
         self.finished_cleanly()
 
+    def test_a_pocket_native_kit_game_keeps_menu_and_back_for_its_own_menu(self):
+        # its engine opens its own menu on Menu and Back: only the home shortcut closes it (RG DS OS, no helper)
+        title = "0004000000030700"
+        kit = self.pm / "ports/pocket-native"
+        (kit / f"games/{title}").mkdir(parents=True)
+        (kit / f"games/{title}/title.so").write_bytes(b"\x7fELF")
+        (kit / "run.sh").write_text("#!/bin/bash\nexec sleep 30\n")
+        (kit / "run.sh").chmod(0o755)
+        rom = self.pm / "ports/Game.sh"
+        rom.write_text(f'#!/bin/bash\nexec "$(dirname "$0")/pocket-native/run.sh" {title}\n')
+        seen = {}
+
+        def during(process):
+            procs = self.cgroups / "rgds-port/cgroup.procs"
+            self.wait_for(lambda: procs.is_file() and procs.read_text().strip())
+            seen["port"] = int(procs.read_text().split()[0])
+            for name in ("game-menu", "menu"):
+                self.session("emulator.control." + name).write_text("")
+                self.wait_for(lambda: not self.session("emulator.control." + name).exists())
+                time.sleep(.4)
+                self.assertTrue(self.alive(seen["port"]), name)
+            self.session("emulator.control.home").write_text("")
+
+        code, out, err = self.launch(rom, during=during, env=self.env(RGDS_RUN_TEST_TWO_SCREENS="1"))
+        self.assertEqual(code, 0, err)
+        self.assertFalse(self.alive(seen["port"]))
+        self.assertFalse(self.session("companion-args").exists(), "a kit game has no helper")
+        self.finished_cleanly()
+
     def test_an_unknown_request_is_answered_and_resume_thaws(self):
         rom = self.port("exec sleep 30\n")
 
