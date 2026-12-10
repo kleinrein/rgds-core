@@ -63,6 +63,7 @@ private:
     std::vector<PartyMember> members_;
     uint64_t key_ = 0;
     Core* core_ = nullptr;
+    bool plain_ = false; // a CFRU hack's unencrypted party: no icons from the FireRed tables
     mutable std::map<int, Icon> icons_;
 };
 
