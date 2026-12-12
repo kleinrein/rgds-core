@@ -149,6 +149,14 @@ bool Party::read_pokemon3(Core& core, std::vector<PartyMember>& team, uint64_t& 
         const uint32_t personality = u32(0), crypt = personality ^ u32(4);
         const int growth = growth_slot[personality % 24];
         m.species = int((u32(0x20 + growth * 12) ^ crypt) & 0xFFFF);
+        // CFRU hacks on FireRed (Pokémon Unbound among them) keep the four blocks
+        // unencrypted, growth first, and leave the checksum at 0: read those as
+        // they are. Their species list is not FireRed's, so they show no icons.
+        const bool plain = (raw[0x1C] | raw[0x1D]) == 0 && (m.species <= 0 || m.species > 1000);
+        if (plain) {
+            m.species = int(u32(0x20) & 0xFFFF);
+            plain_ = true;
+        }
         m.egg = (raw[0x13] & 0x04) != 0;
         m.name = m.egg ? "Egg" : pokemon3_text(raw + 8, 10);
         m.level = raw[0x54];
@@ -161,7 +169,7 @@ bool Party::read_pokemon3(Core& core, std::vector<PartyMember>& team, uint64_t& 
                    : (s & 0x20) ? "FRZ"
                    : (s & 0x40) ? "PAR"
                                 : "";
-        if (m.species <= 0 || m.species > 1000 || m.max_hp > 999 || m.hp > m.max_hp) {
+        if (m.species <= 0 || m.species > (plain ? 2047 : 1000) || m.max_hp > 999 || m.hp > m.max_hp) {
             return false; // mid-write
         }
         for (uint64_t v : {uint64_t(m.species), uint64_t(m.level), uint64_t(m.hp), uint64_t(m.max_hp), uint64_t(s),
@@ -185,7 +193,7 @@ const Party::Icon* Party::icon(int species) const {
         }
         return ic.px[0].empty() ? nullptr : &ic;
     }
-    if (!core_ || !spec_.icons || !spec_.icon_palette_index || !spec_.icon_palettes) {
+    if (!core_ || plain_ || !spec_.icons || !spec_.icon_palette_index || !spec_.icon_palettes) {
         return nullptr;
     }
     const uint32_t gfx = core_->peek(spec_.icons + uint32_t(species) * 4, 4);

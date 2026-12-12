@@ -6,6 +6,7 @@
 #include "companion/companion.hpp"
 #include "companion/map_capture.hpp"
 #include "companion/mode7.hpp"
+#include "companion/party.hpp"
 #include "companion/party_gb.hpp"
 #include "companion/profile.hpp"
 #include "core/libretro/libretro.h"
@@ -572,6 +573,30 @@ void test_game_boy() {
     mem.bytes[banked(1, 0xDCDF + 35)] = 99; // more than its maximum: mid-write
     CHECK(!read_pokemon_gb(mem, t, team, key));
     CHECK(pokemon12_text(std::vector<uint8_t>{0x80, 0xA1, 0xF7, 0xE7, 0x50, 0x80}.data(), 6, 1) == "Ab1!");
+
+    // Generation 3, a CFRU hack (Pokémon Unbound): blocks unencrypted, growth
+    // first, checksum 0. Metang (399 in its list), level 27, 72/79 HP.
+    {
+        GbMemory gba;
+        gba.put(0x02024029, {1});
+        std::vector<uint8_t> metang(100, 0);
+        metang[0] = 0x6D, metang[1] = 0xB8, metang[2] = 0x0E, metang[3] = 0x0F; // personality, any
+        metang[4] = 0x12, metang[5] = 0x34;                                     // trainer id: no use without encryption
+        metang[8] = 0xC7, metang[9] = 0xD9, metang[10] = 0xE8, metang[11] = 0xFF; // "Met"
+        metang[0x20] = 399 & 0xFF, metang[0x21] = 399 >> 8;
+        metang[0x54] = 27, metang[0x56] = 72, metang[0x58] = 79;
+        for (int i = 0; i < 100; ++i) {
+            gba.bytes[0x02024284 + uint32_t(i)] = metang[size_t(i)];
+        }
+        PartySpec spec;
+        spec.format = "pokemon3";
+        spec.count = 0x02024029;
+        spec.slots = 0x02024284;
+        Party party(spec);
+        CHECK(party.read(gba) && !party.empty());
+        gba.bytes[0x02024284 + 0x1C] = 1; // a checksum: FireRed's encrypted layout, here garbage
+        CHECK(!party.read(gba) || party.empty());
+    }
 
     // Final Fantasy Legend: the first and third places filled.
     GbMemory ffl;
