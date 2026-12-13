@@ -17,7 +17,30 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 HOST = ROOT / 'build/apps/host/hwtest/hwtest'
 ZIP = ROOT / 'build/apps/hwtest.zip'
-PAGES = ('Buttons', 'Touch', 'Screens', 'Sound', 'Rumble', 'Battery', 'Report')
+PAGES = ('Buttons', 'Calibrate', 'Touch', 'Screens', 'Sound', 'Rumble', 'Battery', 'Report')
+
+FAKE_PAD = r'''
+import os, pathlib, signal, sys, time
+run, cal = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
+def status(text):
+    (run / 'pad-calibration').write_text(text + '\n')
+def on(sig, frame):
+    with open(run / 'log', 'a') as f:
+        f.write(signal.Signals(sig).name + '\n')
+    if sig == signal.SIGUSR1:
+        status('recording')
+    elif sig == signal.SIGUSR2:
+        cal.write_text('left=600 800 700 760\n')
+        status('saved left')
+    else:
+        status('loaded left' if cal.exists() else 'loaded none')
+for s in (signal.SIGUSR1, signal.SIGUSR2, signal.SIGHUP):
+    signal.signal(s, on)
+status('loaded none')
+(run / 'pad-ready').write_text('%d\n' % os.getpid())
+while True:
+    time.sleep(1)
+'''
 
 
 def build(target):
@@ -32,7 +55,7 @@ def build(target):
 
 def tab(page):
     """The centre of a page's tab on the bottom panel (tabs along y 10-54, x 16-624)."""
-    return '%d,32' % (16 + 608 * (2 * page + 1) // 14)
+    return '%d,32' % (16 + 608 * (2 * page + 1) // (2 * len(PAGES)))
 
 
 @unittest.skipUnless(shutil.which('sdl2-config'), 'SDL2 headers are needed for the host build')
@@ -95,12 +118,13 @@ class HardwareTestApp(unittest.TestCase):
         self.fake_battery()
         actions = {
             0: ['--press', 'A B UP L'],
-            1: ['--tap', '100,120', '--tap', '320,240', '--press', 'Y', '--tap', '40,40', '--press', 'Y X'],
-            2: ['--press', 'A A Y B Y X X', '--tap', '300,300'],
-            3: ['--tap', '100,130', '--tap', '250,130', '--tap', '120,270', '--press', 'B'],
-            4: ['--tap', '400,200', '--tap', '540,88', '--tap', '120,430', '--press', 'B'],
-            5: ['--tap', '240,116', '--press', 'RIGHT A'],
-            6: ['--tap', '530,90', '--press', 'START'],
+            1: ['--press', 'A', '--wait', '60'],
+            2: ['--tap', '100,120', '--tap', '320,240', '--press', 'Y', '--tap', '40,40', '--press', 'Y X'],
+            3: ['--press', 'A A Y B Y X X', '--tap', '300,300'],
+            4: ['--tap', '100,130', '--tap', '250,130', '--tap', '120,270', '--press', 'B'],
+            5: ['--tap', '400,200', '--tap', '540,88', '--tap', '120,430', '--press', 'B'],
+            6: ['--tap', '240,116', '--press', 'RIGHT A'],
+            7: ['--tap', '530,90', '--press', 'START'],
         }
         for page, extra in actions.items():
             with self.subTest(page=PAGES[page]):
@@ -147,29 +171,29 @@ class HardwareTestApp(unittest.TestCase):
             for col in range(8):
                 taps += ['--tap', '%d,%d' % (col * 80 + 40, row * 80 + 40)]
                 top += ['--top-tap', '%d,%d' % (col * 80 + 40, row * 80 + 40)]
-        self.run_app('--page', '1', '--frames', '4', '--press', 'Y', *taps)
+        self.run_app('--page', '2', '--frames', '4', '--press', 'Y', *taps)
         state = self.state()
         self.assertEqual(state['grid'], '1' * 48)
         self.assertEqual(state['grid_done'], '1')
         # The lower panel alone is not the whole test where the top panel is a touchscreen too (the RG DS; here
         # the simulator's top window).
         self.assertIn('Touch: Not checked (48 of 48 squares, top 0 of 48)', self.report())
-        self.run_app('--page', '1', '--frames', '4', '--press', 'Y', *top)
+        self.run_app('--page', '2', '--frames', '4', '--press', 'Y', *top)
         state = self.state()
         self.assertEqual(state['top_grid'], '1' * 48)
         self.assertEqual(state['grid'], '1' * 48)  # kept: only the panel not done starts over
         self.assertIn('Touch: Works (48 of 48 squares, top 48 of 48)', self.report())
         # On the Report page: Screens marked as a problem with a tap, then saved with START.
-        self.run_app('--page', '6', '--frames', '4', '--tap', '530,170', '--tap', '530,170', '--press', 'START')
+        self.run_app('--page', '7', '--frames', '4', '--tap', '530,170', '--tap', '530,170', '--press', 'START')
         self.assertIn('Screens: Problem', self.report())
         # Round again: Not checked, then back to the automatic verdict (Touch: Works by itself).
-        self.run_app('--page', '6', '--frames', '4', '--tap', '530,126', '--tap', '530,126', '--tap', '530,126')
+        self.run_app('--page', '7', '--frames', '4', '--tap', '530,126', '--tap', '530,126', '--tap', '530,126')
         self.assertIn('Touch: Works', self.report())
         self.assertEqual(self.state()['verdict.1'], '-1')
 
     def test_top_panel_touches_stay_on_the_top_panel(self):
         # Touches on the top panel never paint the lower panel's squares or map.
-        self.run_app('--page', '1', '--frames', '4', '--press', 'Y', '--top-drag', '20,20,620,460,30')
+        self.run_app('--page', '2', '--frames', '4', '--press', 'Y', '--top-drag', '20,20,620,460,30')
         state = self.state()
         self.assertEqual(state['grid'], '0' * 48)
         self.assertGreater(state['top_grid'].count('1'), 6)  # a fast diagonal still paints every square it crossed
@@ -186,42 +210,90 @@ class HardwareTestApp(unittest.TestCase):
         self.run_app('--frames', '4', '--press', 'A B')
         self.assertEqual(self.state()['ticked'][:2], '11')
         restart = '516,446'
-        self.run_app('--page', '6', '--frames', '4', '--tap', restart)
+        self.run_app('--page', '7', '--frames', '4', '--tap', restart)
         self.assertEqual(self.state()['ticked'][:2], '11')
-        self.run_app('--page', '6', '--frames', '4', '--tap', restart, '--tap', restart)
+        self.run_app('--page', '7', '--frames', '4', '--tap', restart, '--tap', restart)
         self.assertEqual(self.state()['ticked'][:2], '00')
 
     def test_speakers_both_and_the_jack(self):
         self.env['RGDS_HWTEST_JACK'] = 'in'
-        self.run_app('--page', '3', '--frames', '6', '--tap', '400,130', '--press', 'B')
+        self.run_app('--page', '4', '--frames', '6', '--tap', '400,130', '--press', 'B')
         self.env['RGDS_HWTEST_JACK'] = 'out'
-        self.run_app('--page', '3', '--frames', '4')
+        self.run_app('--page', '4', '--frames', '4')
         report = self.report()
         self.assertIn('Speakers: Not checked (Played both)', report)
         self.assertIn('Headphones: Works (Plugged in and out)', report)
 
     def test_state_survives_an_emptied_file(self):
         # A power cut can leave state.ini empty: the copy kept as state.ini.bak is read instead.
-        self.run_app('--page', '3', '--frames', '2')
-        self.run_app('--page', '3', '--frames', '2')
+        self.run_app('--page', '4', '--frames', '2')
+        self.run_app('--page', '4', '--frames', '2')
         (self.data / 'state.ini').write_text('')
         self.run_app('--frames', '2')
-        self.assertEqual(self.state()['page'], '3')
+        self.assertEqual(self.state()['page'], '4')
 
     def test_report_device_model_and_no_battery(self):
         model = self.root / 'model'
         model.write_bytes(b'Anbernic RG DS\0')
         self.env['RGDS_HWTEST_MODEL'] = str(model)
-        self.run_app('--page', '5', '--frames', '3', '--shot', str(self.root / 'battery'))
+        self.run_app('--page', '6', '--frames', '3', '--shot', str(self.root / 'battery'))
         report = self.report()
         self.assertIn('Device: Anbernic RG DS\n', report)
         self.assertIn('no power supplies under', report)
+
+    def fake_pad_service(self):
+        """A stand-in for rgds-pad's calibration signals: logs each one and answers as the service does."""
+        run, cal = self.root / 'run', self.root / 'pad.ini'
+        run.mkdir()
+        script = self.root / 'fake_pad.py'
+        script.write_text(FAKE_PAD)
+        process = subprocess.Popen([sys.executable, str(script), str(run), str(cal)])
+        self.addCleanup(process.wait)
+        self.addCleanup(process.kill)
+        for _ in range(100):
+            if (run / 'pad-ready').exists():
+                break
+            time.sleep(.05)
+        self.env['RGDS_PAD_RUN'] = str(run)
+        self.env['RGDS_PAD_CALIBRATION'] = str(cal)
+        log = lambda: (run / 'log').read_text().split() if (run / 'log').exists() else []
+        return cal, log
+
+    def test_calibration_records_and_saves(self):
+        cal, log = self.fake_pad_service()
+        calibrate, default = '169,410', '471,410'
+        # Calibrate: the sticks rest (60 steps of 16 ms), the service records, A saves.
+        shot = self.root / 'calibrate'
+        self.run_app(
+            '--page', '1', '--frames', '4', '--tap', calibrate, '--wait', '70', '--shot-step', '80', '--press', 'A',
+            '--wait', '20', '--shot', str(shot)
+        )
+        self.assert_shots(shot)
+        self.assertEqual(log(), ['SIGUSR1', 'SIGUSR2'])
+        self.assertTrue(cal.exists())
+        # B, or leaving the page, ends a recording without saving.
+        self.run_app('--page', '1', '--frames', '4', '--tap', calibrate, '--wait', '70', '--press', 'B')
+        self.assertEqual(log()[2:], ['SIGUSR1', 'SIGHUP'])
+        self.run_app('--page', '1', '--frames', '4', '--tap', calibrate, '--wait', '70', '--press', 'R')
+        self.assertEqual(log()[4:], ['SIGUSR1', 'SIGHUP'])
+        self.assertEqual(self.state()['page'], '2')
+        # Default feel: the file goes and the service reads again.
+        self.run_app('--page', '1', '--frames', '4', '--tap', default)
+        self.assertFalse(cal.exists())
+        self.assertEqual(log()[6:], ['SIGHUP'])
+
+    def test_calibration_without_the_service(self):
+        self.env['RGDS_PAD_RUN'] = str(self.root / 'nothing')
+        shot = self.root / 'none'
+        self.run_app('--page', '1', '--frames', '4', '--tap', '169,410', '--wait', '70', '--shot', str(shot))
+        self.assert_shots(shot)
+        self.assertEqual(self.state()['page'], '1')
 
     def test_sigterm_saves_and_idles(self):
         self.fake_battery()
         before = resource.getrusage(resource.RUSAGE_CHILDREN)
         process = subprocess.Popen(
-            [str(HOST), '--page', '6'],
+            [str(HOST), '--page', '7'],
             env=self.env,
             cwd=self.temp.name,
             stdout=subprocess.DEVNULL,
@@ -239,7 +311,7 @@ class HardwareTestApp(unittest.TestCase):
         # Start-up (fonts, SDL) plus three idle seconds: an idle page must not spin.
         self.assertLess(cpu, 1.5)
         self.assertIn('76%', self.report())
-        self.assertEqual(self.state()['page'], '6')
+        self.assertEqual(self.state()['page'], '7')
 
 
 @unittest.skipUnless(shutil.which('zig') and shutil.which('sdl2-config'), 'zig is needed for the device build')

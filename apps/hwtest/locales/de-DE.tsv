@@ -187,3 +187,20 @@ clears every result	löscht alle Ergebnisse
 right stick reach {0}	Reichweite rechter Stick {0}
 top {0} of {1}	oben {0} von {1}
 {0}% charged	{0} % geladen
+Calibrate	Kalibrieren
+Stick calibration	Stick-Kalibrierung
+Calibrate the sticks	Sticks kalibrieren
+Default feel	Standardverhalten
+Default feel back	Standardverhalten wiederhergestellt
+Let go of the sticks	Sticks loslassen
+Turn each stick slowly round the edge, two or three times	Jeden Stick langsam am Rand entlang drehen, zwei- oder dreimal
+Calibrated	Kalibriert
+Not calibrated	Nicht kalibriert
+Saved: the stick now reaches full all round	Gespeichert: Der Stick erreicht jetzt rundum den Vollausschlag
+Nothing saved: turn the stick all the way round	Nichts gespeichert: Den Stick einmal ganz herum drehen
+Could not save the calibration	Kalibrierung konnte nicht gespeichert werden
+Calibration needs RG DS OS's pad service	Die Kalibrierung braucht den Controller-Dienst von RG DS OS
+No answer from the pad service	Keine Antwort vom Controller-Dienst
+Measures how far the stick goes each way, so it reaches full all round	Misst, wie weit der Stick in jede Richtung reicht, damit er rundum den Vollausschlag erreicht
+Saving	Speichern
+Took too long: start again	Hat zu lange gedauert: neu beginnen

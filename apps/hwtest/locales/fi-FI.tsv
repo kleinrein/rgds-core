@@ -187,3 +187,20 @@ clears every result	poistaa kaikki tulokset
 right stick reach {0}	oikean tikun ulottuvuus {0}
 top {0} of {1}	yläruutu {0}/{1}
 {0}% charged	{0} % ladattu
+Calibrate	Kalibroi
+Stick calibration	Tikun kalibrointi
+Calibrate the sticks	Kalibroi tikut
+Default feel	Oletustuntuma
+Default feel back	Oletustuntuma palautettu
+Let go of the sticks	Päästä tikuista irti
+Turn each stick slowly round the edge, two or three times	Kierrä kutakin tikkua hitaasti reunaa pitkin kaksi tai kolme kertaa
+Calibrated	Kalibroitu
+Not calibrated	Ei kalibroitu
+Saved: the stick now reaches full all round	Tallennettu: tikku yltää nyt täyteen joka suuntaan
+Nothing saved: turn the stick all the way round	Mitään ei tallennettu: kierrä tikku kokonaan ympäri
+Could not save the calibration	Kalibrointia ei voitu tallentaa
+Calibration needs RG DS OS's pad service	Kalibrointi tarvitsee RG DS OS:n ohjainpalvelun
+No answer from the pad service	Ohjainpalvelu ei vastaa
+Measures how far the stick goes each way, so it reaches full all round	Mittaa, kuinka pitkälle tikku yltää joka suuntaan, jotta se yltää täyteen kaikkialla
+Saving	Tallennetaan
+Took too long: start again	Kesti liian kauan: aloita alusta

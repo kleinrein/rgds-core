@@ -69,6 +69,8 @@ mkdir -p /data/rgds/userdata /data/rgds/logs /data/rgds/cache/mesa /data/rgds/ss
 # the 3DS folder where the engine is (emulators.tanuki_engine: in the image since 0.9.1, or on the data partition)
 for e in /data/rgds/engines/tanuki3ds /usr/share/rgds/engines/tanuki3ds; do [ -f $e/run.sh ] && mkdir -p /data/roms/3ds; done
 mark "rcS: data ready"
+# the pad reads its stick calibration (/data/rgds/userdata/pad.ini, saved by the hardware test) now that /data is there
+[ -f /run/rgds/pad-ready ] && kill -HUP "$(cat /run/rgds/pad-ready)" 2>/dev/null
 # a games card in the RG DS Plus's second slot, read-write at /media/tf2 beside /data/roms (usr/libexec/rgds/games-card):
 # one already in is mounted before RG DS Core lists the games, and the slot is watched for one put in or pulled out
 [ -b "$DISK" ] && /usr/libexec/rgds/games-card boot 2>> /run/rgds/messages

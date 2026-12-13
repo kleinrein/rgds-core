@@ -187,3 +187,20 @@ clears every result	wist alle resultaten
 right stick reach {0}	bereik rechterstick {0}
 top {0} of {1}	boven {0} van {1}
 {0}% charged	{0}% opgeladen
+Calibrate	Kalibreren
+Stick calibration	Stick kalibreren
+Calibrate the sticks	Sticks kalibreren
+Default feel	Standaardgevoel
+Default feel back	Standaardgevoel terug
+Let go of the sticks	Laat de sticks los
+Turn each stick slowly round the edge, two or three times	Draai elke stick langzaam langs de rand, twee of drie keer
+Calibrated	Gekalibreerd
+Not calibrated	Niet gekalibreerd
+Saved: the stick now reaches full all round	Opgeslagen: de stick haalt nu rondom het maximum
+Nothing saved: turn the stick all the way round	Niets opgeslagen: draai de stick helemaal rond
+Could not save the calibration	Kalibratie kon niet worden opgeslagen
+Calibration needs RG DS OS's pad service	Kalibreren heeft de controllerdienst van RG DS OS nodig
+No answer from the pad service	Geen antwoord van de controllerdienst
+Measures how far the stick goes each way, so it reaches full all round	Meet hoe ver de stick in elke richting gaat, zodat hij rondom het maximum haalt
+Saving	Opslaan
+Took too long: start again	Duurde te lang: begin opnieuw

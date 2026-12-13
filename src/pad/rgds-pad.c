@@ -13,6 +13,16 @@
  * Exit status 3: nothing to do (no mainline buttons and sticks, or a kernel joypad already there, as on the RG DS
  * Plus, whose tree still uses ROCKNIX's driver). rcS then stops restarting it. It writes /run/rgds/pad-ready once the
  * pad exists.
+ *
+ * Stick calibration (issue #8; the hardware test app drives it, rgds_pad_axes.h has the arithmetic), by signal to the
+ * pid in /run/rgds/pad-ready:
+ *   SIGUSR1  record: take the rest position again, then report the sticks as they are (no deadzone or gain) and keep
+ *            how far each direction goes. Given up after two minutes.
+ *   SIGUSR2  save what was recorded to the calibration file (RGDS_PAD_CALIBRATION, /data/rgds/userdata/pad.ini) and
+ *            use it. A stick whose four directions did not all move keeps what it had (a missing right stick).
+ *   SIGHUP   read the file again (rcS sends it once /data is mounted; deleting the file and sending it resets), which
+ *            also ends a recording without saving.
+ * Each writes its outcome to /run/rgds/pad-calibration: "recording", "saved left right", "unchanged", "loaded ...".
  */
 #define _GNU_SOURCE
 #include <dirent.h>
@@ -27,6 +37,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <sys/ioctl.h>
 #include <sys/stat.h>
 #include <sys/sysmacros.h>
@@ -39,6 +50,9 @@
 /* on /dev (devtmpfs), not /run, which is mounted nodev; nothing scans this folder for controllers */
 #define NODES "/dev/rgds-pad"
 #define READY "/run/rgds/pad-ready"
+#define CAL_FILE "/data/rgds/userdata/pad.ini"
+#define CAL_STATUS "/run/rgds/pad-calibration"
+#define RECORD_SECONDS 120
 #define BITS(n) (((n) + 8 * sizeof(long) - 1) / (8 * sizeof(long)))
 #define TEST(bit, array) ((array[(bit) / (8 * sizeof(long))] >> ((bit) % (8 * sizeof(long)))) & 1)
 
@@ -55,13 +69,20 @@ struct source {
 
 static struct source keys = {.name = "gpio-keys-control", .fd = -1}, sticks = {.name = "adc-joystick", .fd = -1},
                      motor = {.name = "pwm-vibrator", .fd = -1};
-static volatile sig_atomic_t stopping;
+static volatile sig_atomic_t stopping, want_reload, want_record, want_save;
 static int debug;
 
 /* The four mux states as adc-joystick reports them, and the pad axis each becomes: rgds_pad_axes.h. */
 static const int* channel_code = rgds_pad_state_code;
 static struct rgds_pad_axis axis[4];
 static int raw[4];
+
+/* The two sticks' calibrations (0 right, 1 left, as rgds_pad_stick_states), and a recording under way: the lowest and
+ * highest value seen on each stick's two axes. */
+static struct rgds_pad_cal stick_cal[2];
+static int recording;
+static time_t recording_since;
+static int rec_min[2][2], rec_max[2][2];
 
 static int ff_map[FF_MAX_EFFECTS > 64 ? 64 : FF_MAX_EFFECTS];
 
@@ -358,16 +379,148 @@ static void set_held(unsigned long* held, int code, int down) {
     }
 }
 
+static int clamp_max(int v) {
+    return v > RGDS_PAD_MAX ? RGDS_PAD_MAX : v < -RGDS_PAD_MAX ? -RGDS_PAD_MAX : v;
+}
+
 static void report_sticks(int pad) {
     for (int p = 0; p < 2; p++) {
         int a = rgds_pad_stick_states[p][0], b = rgds_pad_stick_states[p][1];
-        if (!rgds_pad_stick(&axis[a], raw[a], &axis[b], raw[b])) {
+        if (recording) {
+            if (!rgds_pad_stick_raw(&axis[a], raw[a], &axis[b], raw[b])) {
+                continue;
+            }
+            int v[2] = {axis[a].value, axis[b].value};
+            for (int i = 0; i < 2; i++) {
+                rec_min[p][i] = v[i] < rec_min[p][i] ? v[i] : rec_min[p][i];
+                rec_max[p][i] = v[i] > rec_max[p][i] ? v[i] : rec_max[p][i];
+            }
+            axis[a].value = clamp_max(axis[a].value);
+            axis[b].value = clamp_max(axis[b].value);
+        } else if (!rgds_pad_stick_cal(&axis[a], raw[a], &axis[b], raw[b], &stick_cal[p])) {
             continue;
         }
         emit(pad, EV_ABS, axis[a].code, rgds_pad_report(&axis[a]));
         emit(pad, EV_ABS, axis[b].code, rgds_pad_report(&axis[b]));
     }
     emit(pad, EV_SYN, SYN_REPORT, 0);
+}
+
+/* ---- Calibration ---- */
+
+static const char* cal_path(void) {
+    const char* p = getenv("RGDS_PAD_CALIBRATION");
+    return p && *p ? p : CAL_FILE;
+}
+
+static void cal_status(const char* text) {
+    FILE* f = fopen(CAL_STATUS ".tmp", "w");
+    if (!f) {
+        return;
+    }
+    fprintf(f, "%s\n", text);
+    fclose(f);
+    rename(CAL_STATUS ".tmp", CAL_STATUS);
+}
+
+static void load_calibration(void) {
+    char line[256], status[64] = "loaded";
+    FILE* f;
+    rgds_pad_cal_reset(&stick_cal[0]);
+    rgds_pad_cal_reset(&stick_cal[1]);
+    recording = 0;
+    if ((f = fopen(cal_path(), "r"))) {
+        while (fgets(line, sizeof line, f)) {
+            rgds_pad_cal_line(line, stick_cal);
+        }
+        fclose(f);
+    }
+    strcat(status, stick_cal[1].valid ? " left" : "");
+    strcat(status, stick_cal[0].valid ? " right" : "");
+    strcat(status, !stick_cal[0].valid && !stick_cal[1].valid ? " none" : "");
+    cal_status(status);
+}
+
+static void start_recording(void) {
+    /* the sticks are let go now (the app asks first): the rest position again, from the latest readings */
+    for (int i = 0; i < 4; i++) {
+        if (raw[i]) {
+            axis[i].cal = raw[i] * RGDS_PAD_SCALE;
+        }
+    }
+    memset(rec_min, 0, sizeof rec_min);
+    memset(rec_max, 0, sizeof rec_max);
+    recording = 1;
+    recording_since = time(NULL);
+    cal_status("recording");
+}
+
+static void save_calibration(void) {
+    char status[64] = "saved", tmp[PATH_MAX];
+    int changed = 0;
+    FILE* f;
+    if (!recording) {
+        cal_status("unchanged");
+        return;
+    }
+    recording = 0;
+    for (int p = 1; p >= 0; p--) {
+        struct rgds_pad_cal c = stick_cal[p];
+        if (rgds_pad_cal_from_range(&c, rec_min[p], rec_max[p])) {
+            stick_cal[p] = c;
+            strcat(status, p ? " left" : " right");
+            changed = 1;
+        }
+    }
+    if (!changed) {
+        cal_status("unchanged");
+        return;
+    }
+    snprintf(tmp, sizeof tmp, "%s.tmp", cal_path());
+    if (!(f = fopen(tmp, "w"))) {
+        cal_status("failed");
+        return;
+    }
+    fprintf(f, "# Stick calibration, saved by the hardware test (rgds-pad). Delete this file for the default feel.\n");
+    for (int p = 1; p >= 0; p--) {
+        const struct rgds_pad_cal* c = &stick_cal[p];
+        if (c->valid) {
+            fprintf(f, "%s=%d %d %d %d\n", p ? "left" : "right", c->lo[0], c->hi[0], c->lo[1], c->hi[1]);
+        }
+    }
+    fprintf(f, "deadzone_inner=%d\ndeadzone_outer=%d\n", stick_cal[1].inner, stick_cal[1].outer);
+    fflush(f);
+    fsync(fileno(f));
+    if (fclose(f) != 0 || rename(tmp, cal_path()) != 0) {
+        unlink(tmp);
+        cal_status("failed");
+        return;
+    }
+    cal_status(status);
+}
+
+/* What the signals asked for, between two reads of the controls. */
+static void calibration_requests(int pad) {
+    if (want_reload) {
+        want_reload = 0;
+        load_calibration();
+        report_sticks(pad);
+    }
+    if (want_record) {
+        want_record = 0;
+        start_recording();
+        report_sticks(pad);
+    }
+    if (want_save) {
+        want_save = 0;
+        save_calibration();
+        report_sticks(pad);
+    }
+    if (recording && time(NULL) - recording_since > RECORD_SECONDS) {
+        load_calibration();
+        cal_status("timed out");
+        report_sticks(pad);
+    }
 }
 
 static int channel_of(int code) {
@@ -448,8 +601,15 @@ static void ff_erase(int pad, int request) {
 }
 
 static void on_signal(int sig) {
-    (void)sig;
-    stopping = 1;
+    if (sig == SIGHUP) {
+        want_reload = 1;
+    } else if (sig == SIGUSR1) {
+        want_record = 1;
+    } else if (sig == SIGUSR2) {
+        want_save = 1;
+    } else {
+        stopping = 1;
+    }
 }
 
 /* Off the emulation core (CPU 3, docs/OWN_OS_PLAN.md) and ahead of ordinary work, so a press is passed on at once. */
@@ -492,6 +652,7 @@ int main(void) {
     ioctl(keys.fd, EVIOCGRAB, 1);
     ioctl(sticks.fd, EVIOCGRAB, 1);
     calibrate();
+    load_calibration();
     pad = create_pad();
     if (pad < 0) {
         perror("rgds-pad: uinput");
@@ -510,6 +671,18 @@ int main(void) {
     sa.sa_handler = on_signal;
     sigaction(SIGTERM, &sa, NULL);
     sigaction(SIGINT, &sa, NULL);
+    sigaction(SIGHUP, &sa, NULL);
+    sigaction(SIGUSR1, &sa, NULL);
+    sigaction(SIGUSR2, &sa, NULL);
+    /* held back except while waiting in ppoll, so a request between two waits is never missed */
+    sigset_t requests, waiting;
+    sigemptyset(&requests);
+    sigaddset(&requests, SIGTERM);
+    sigaddset(&requests, SIGINT);
+    sigaddset(&requests, SIGHUP);
+    sigaddset(&requests, SIGUSR1);
+    sigaddset(&requests, SIGUSR2);
+    sigprocmask(SIG_BLOCK, &requests, &waiting);
     signal(SIGPIPE, SIG_IGN);
     {
         FILE* f = fopen(READY, "w");
@@ -522,7 +695,9 @@ int main(void) {
     struct pollfd fds[3] = {{keys.fd, POLLIN, 0}, {sticks.fd, POLLIN, 0}, {pad, POLLIN, 0}};
     struct input_event ev;
     while (!stopping) {
-        if (poll(fds, 3, -1) < 0) {
+        calibration_requests(pad);
+        struct timespec second = {1, 0};
+        if (ppoll(fds, 3, recording ? &second : NULL, &waiting) < 0) {
             if (errno == EINTR) {
                 continue;
             }

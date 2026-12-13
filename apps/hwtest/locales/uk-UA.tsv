@@ -187,3 +187,20 @@ clears every result	стирає всі результати
 right stick reach {0}	охоплення правого стіка {0}
 top {0} of {1}	верх {0} з {1}
 {0}% charged	заряд {0}%
+Calibrate	Калібрування
+Stick calibration	Калібрування стіка
+Calibrate the sticks	Відкалібрувати стіки
+Default feel	Стандартне налаштування
+Default feel back	Стандартне налаштування відновлено
+Let go of the sticks	Відпустіть стіки
+Turn each stick slowly round the edge, two or three times	Повільно проведіть кожен стік по краю два-три рази
+Calibrated	Відкалібровано
+Not calibrated	Не відкалібровано
+Saved: the stick now reaches full all round	Збережено: тепер стік досягає максимуму по всьому колу
+Nothing saved: turn the stick all the way round	Нічого не збережено: проведіть стік по всьому колу
+Could not save the calibration	Не вдалося зберегти калібрування
+Calibration needs RG DS OS's pad service	Для калібрування потрібна служба геймпада RG DS OS
+No answer from the pad service	Служба геймпада не відповідає
+Measures how far the stick goes each way, so it reaches full all round	Вимірює, наскільки стік відхиляється в кожен бік, щоб він досягав максимуму по всьому колу
+Saving	Збереження
+Took too long: start again	Надто довго: почніть знову

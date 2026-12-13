@@ -187,3 +187,20 @@ clears every result	rensar alla resultat
 right stick reach {0}	högra spakens räckvidd {0}
 top {0} of {1}	övre {0} av {1}
 {0}% charged	{0} % laddat
+Calibrate	Kalibrera
+Stick calibration	Spakkalibrering
+Calibrate the sticks	Kalibrera spakarna
+Default feel	Standardkänsla
+Default feel back	Standardkänslan återställd
+Let go of the sticks	Släpp spakarna
+Turn each stick slowly round the edge, two or three times	Vrid varje spak långsamt längs kanten, två eller tre gånger
+Calibrated	Kalibrerad
+Not calibrated	Inte kalibrerad
+Saved: the stick now reaches full all round	Sparat: spaken når nu fullt utslag hela varvet
+Nothing saved: turn the stick all the way round	Inget sparat: vrid spaken ett helt varv
+Could not save the calibration	Kalibreringen kunde inte sparas
+Calibration needs RG DS OS's pad service	Kalibrering kräver handkontrolltjänsten i RG DS OS
+No answer from the pad service	Inget svar från handkontrolltjänsten
+Measures how far the stick goes each way, so it reaches full all round	Mäter hur långt spaken når åt varje håll så att den når fullt utslag hela varvet
+Saving	Sparar
+Took too long: start again	Det tog för lång tid: börja om

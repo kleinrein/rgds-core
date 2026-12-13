@@ -187,3 +187,20 @@ clears every result	tüm sonuçları siler
 right stick reach {0}	sağ çubuk erimi {0}
 top {0} of {1}	üst {0}/{1}
 {0}% charged	%{0} şarjlı
+Calibrate	Kalibre et
+Stick calibration	Çubuk kalibrasyonu
+Calibrate the sticks	Çubukları kalibre et
+Default feel	Varsayılan his
+Default feel back	Varsayılan his geri geldi
+Let go of the sticks	Çubukları bırakın
+Turn each stick slowly round the edge, two or three times	Her çubuğu kenar boyunca yavaşça iki üç kez çevirin
+Calibrated	Kalibre edildi
+Not calibrated	Kalibre edilmedi
+Saved: the stick now reaches full all round	Kaydedildi: çubuk artık her yönde tam sona ulaşıyor
+Nothing saved: turn the stick all the way round	Hiçbir şey kaydedilmedi: çubuğu tam tur çevirin
+Could not save the calibration	Kalibrasyon kaydedilemedi
+Calibration needs RG DS OS's pad service	Kalibrasyon için RG DS OS kumanda hizmeti gerekir
+No answer from the pad service	Kumanda hizmetinden yanıt yok
+Measures how far the stick goes each way, so it reaches full all round	Çubuğun her yöne ne kadar gittiğini ölçer, böylece her yönde tam sona ulaşır
+Saving	Kaydediliyor
+Took too long: start again	Çok uzun sürdü: yeniden başlayın

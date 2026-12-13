@@ -10,6 +10,9 @@
 #ifndef RGDS_PAD_AXES_H
 #define RGDS_PAD_AXES_H
 
+#include <stdio.h>
+#include <string.h>
+
 /* The RG DS's settings, from its device tree for ROCKNIX's driver (button-adc-scale, -deadzone, abs_*-tuning). */
 #define RGDS_PAD_SCALE 2
 #define RGDS_PAD_MAX (1800 / 2 * RGDS_PAD_SCALE) /* ADC_MAX_VOLTAGE / 2, times the scale */
@@ -105,6 +108,137 @@ static inline int rgds_pad_stick(struct rgds_pad_axis* x, int raw_x, struct rgds
 
 static inline int rgds_pad_report(const struct rgds_pad_axis* a) {
     return a->invert ? -a->value : a->value;
+}
+
+/* ---- Calibration (issue #8) -------------------------------------------------------------------------------------
+ *
+ * The driver's arithmetic above assumes every stick travels the same way in all four directions: a 250 % gain,
+ * clamped per axis. A stick that travels less one way never reaches full there, and one that travels more is cut
+ * square at its corners. A calibration measures how far this stick actually goes each way (the extents, in the same
+ * units as raw * scale - rest), and then each direction is scaled by its own extent, a radial deadzone at the centre
+ * and at the rim is applied, and the result is clamped as a circle. With no calibration the driver's arithmetic is
+ * kept unchanged.
+ *
+ * Saved by rgds-pad as text, one stick a line, its two axes in the order of rgds_pad_stick_states:
+ *   left=<a min> <a max> <b min> <b max>
+ *   right=...
+ *   deadzone_inner=8      (percent of the travel, at the centre)
+ *   deadzone_outer=6      (percent of the travel, at the rim: full output before the very edge) */
+#define RGDS_PAD_CAL_MIN_EXTENT 300  /* less than this a direction did not move: not a calibration */
+#define RGDS_PAD_CAL_MAX_EXTENT 2100 /* more than the ADC can give: not a reading */
+#define RGDS_PAD_CAL_INNER 8
+#define RGDS_PAD_CAL_OUTER 6
+
+struct rgds_pad_cal {
+    int valid;
+    int lo[2], hi[2]; /* per axis (a, b): how far it went below and above the rest position, both positive */
+    int inner, outer; /* deadzones, percent */
+};
+
+static inline void rgds_pad_cal_reset(struct rgds_pad_cal* c) {
+    c->valid = 0;
+    c->lo[0] = c->lo[1] = c->hi[0] = c->hi[1] = 0;
+    c->inner = RGDS_PAD_CAL_INNER;
+    c->outer = RGDS_PAD_CAL_OUTER;
+}
+
+static inline int rgds_pad_cal_extent_ok(int e) {
+    return e >= RGDS_PAD_CAL_MIN_EXTENT && e <= RGDS_PAD_CAL_MAX_EXTENT;
+}
+
+/* Extents from what a recording saw (the lowest and highest value of each axis): 1 if every direction moved enough. */
+static inline int rgds_pad_cal_from_range(struct rgds_pad_cal* c, const int min[2], const int max[2]) {
+    for (int i = 0; i < 2; i++) {
+        if (!rgds_pad_cal_extent_ok(-min[i]) || !rgds_pad_cal_extent_ok(max[i])) {
+            return 0;
+        }
+    }
+    for (int i = 0; i < 2; i++) {
+        c->lo[i] = -min[i];
+        c->hi[i] = max[i];
+    }
+    c->valid = 1;
+    return 1;
+}
+
+static inline int rgds_pad_clamp_percent(int v, int lo, int hi) {
+    return v < lo ? lo : v > hi ? hi : v;
+}
+
+/* One line of the saved file into the two sticks (0 the right one, 1 the left, as rgds_pad_stick_states). Unknown or
+ * broken lines are ignored, so a stick with a bad line keeps the driver's arithmetic. */
+static inline void rgds_pad_cal_line(const char* line, struct rgds_pad_cal cal[2]) {
+    int v[4], n;
+    struct rgds_pad_cal c;
+    if (sscanf(line, "deadzone_inner=%d", &n) == 1) {
+        cal[0].inner = cal[1].inner = rgds_pad_clamp_percent(n, 0, 40);
+        return;
+    }
+    if (sscanf(line, "deadzone_outer=%d", &n) == 1) {
+        cal[0].outer = cal[1].outer = rgds_pad_clamp_percent(n, 0, 40);
+        return;
+    }
+    int stick = strncmp(line, "left=", 5) == 0 ? 1 : strncmp(line, "right=", 6) == 0 ? 0 : -1;
+    if (stick < 0 || sscanf(strchr(line, '=') + 1, "%d %d %d %d", &v[0], &v[1], &v[2], &v[3]) != 4) {
+        return;
+    }
+    rgds_pad_cal_reset(&c);
+    {
+        const int min[2] = {-v[0], -v[2]}, max[2] = {v[1], v[3]};
+        if (rgds_pad_cal_from_range(&c, min, max)) {
+            for (int i = 0; i < 2; i++) {
+                cal[stick].lo[i] = c.lo[i];
+                cal[stick].hi[i] = c.hi[i];
+            }
+            cal[stick].valid = 1;
+        }
+    }
+}
+
+/* One stick with its calibration: each direction over its own extent (in thousandths), the deadzones, a round
+ * clamp. Same contract as rgds_pad_stick. */
+static inline int rgds_pad_stick_cal(struct rgds_pad_axis* x, int raw_x, struct rgds_pad_axis* y, int raw_y,
+                                     const struct rgds_pad_cal* c) {
+    long long nx, ny, mag, inner, span, m;
+    int vx, vy;
+    if (!c->valid) {
+        return rgds_pad_stick(x, raw_x, y, raw_y);
+    }
+    if (raw_x == 0 || raw_y == 0) {
+        return 0;
+    }
+    vx = raw_x * RGDS_PAD_SCALE - x->cal;
+    vy = raw_y * RGDS_PAD_SCALE - y->cal;
+    nx = (long long)vx * 1000 / (vx < 0 ? c->lo[0] : c->hi[0]);
+    ny = (long long)vy * 1000 / (vy < 0 ? c->lo[1] : c->hi[1]);
+    mag = rgds_pad_isqrt((long)(nx * nx + ny * ny));
+    inner = c->inner * 10LL;
+    span = 1000 - inner - c->outer * 10LL;
+    if (span < 100) {
+        span = 100;
+    }
+    if (mag <= inner) {
+        x->value = y->value = 0;
+        return 1;
+    }
+    m = (mag - inner) * 1000 / span;
+    if (m > 1000) {
+        m = 1000;
+    }
+    x->value = (int)(nx * m * RGDS_PAD_MAX / (mag * 1000));
+    y->value = (int)(ny * m * RGDS_PAD_MAX / (mag * 1000));
+    return 1;
+}
+
+/* While a calibration is recorded: the stick as it is, centred and scaled but with no deadzone or gain, so the
+ * extents can be read off it (and the hardware test can draw the real travel). */
+static inline int rgds_pad_stick_raw(struct rgds_pad_axis* x, int raw_x, struct rgds_pad_axis* y, int raw_y) {
+    if (raw_x == 0 || raw_y == 0) {
+        return 0;
+    }
+    x->value = raw_x * RGDS_PAD_SCALE - x->cal;
+    y->value = raw_y * RGDS_PAD_SCALE - y->cal;
+    return 1;
 }
 
 #endif

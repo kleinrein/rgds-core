@@ -187,3 +187,20 @@ clears every result	sletter alle resultater
 right stick reach {0}	højre sticks rækkevidde {0}
 top {0} of {1}	øverst {0} af {1}
 {0}% charged	{0}% opladet
+Calibrate	Kalibrér
+Stick calibration	Stick-kalibrering
+Calibrate the sticks	Kalibrér sticks
+Default feel	Standardfølelse
+Default feel back	Standardfølelse gendannet
+Let go of the sticks	Slip sticks
+Turn each stick slowly round the edge, two or three times	Drej hver stick langsomt rundt langs kanten, to eller tre gange
+Calibrated	Kalibreret
+Not calibrated	Ikke kalibreret
+Saved: the stick now reaches full all round	Gemt: sticken når nu helt ud hele vejen rundt
+Nothing saved: turn the stick all the way round	Intet gemt: drej sticken hele vejen rundt
+Could not save the calibration	Kalibreringen kunne ikke gemmes
+Calibration needs RG DS OS's pad service	Kalibrering kræver RG DS OS' controllertjeneste
+No answer from the pad service	Intet svar fra controllertjenesten
+Measures how far the stick goes each way, so it reaches full all round	Måler hvor langt sticken når i hver retning, så den når helt ud hele vejen rundt
+Saving	Gemmer
+Took too long: start again	Det tog for lang tid: start forfra

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Hardware test for RG DS Core: for testers and support. The bottom panel is where you press, touch, speak and tap;
-// the top panel shows what the handheld reported. Seven pages, switched with L/R or the tabs along the bottom:
+// the top panel shows what the handheld reported. Eight pages, switched with L/R or the tabs along the bottom:
 //
 //   Buttons   the controls drawn lighting up, the stick's reach and roundness, a log; below, a checklist to finish
+//   Calibrate the sticks measured all round by RG DS OS's pad service (rgds-pad), saved so each direction reaches full
 //   Touch     draw below, the same strokes at full size above with a coverage map, the touch rate and jitter
 //   Screens   solid colours, ramps and checkerboards on either panel or both, and a sync sweep across the hinge
 //   Sound     left/right speaker tones and a sweep; the microphone's level, waveform, a recording played back
@@ -16,6 +17,8 @@
 
 #include "platform/haptics.hpp"
 #include "rgds/appkit.hpp"
+
+#include <signal.h>
 
 #include <algorithm>
 #include <array>
@@ -41,6 +44,7 @@ constexpr const char* version = "1.0.0";
 
 enum Page {
     Buttons,
+    Calibrate,
     Touch,
     Screens,
     Sound,
@@ -50,9 +54,10 @@ enum Page {
     page_count
 };
 
-const char* tab_names[page_count] = {"Buttons", "Touch", "Screens", "Sound", "Rumble", "Battery", "Report"};
-const char* page_titles[page_count] = {"Buttons & stick", "Touch",         "Screens", "Sound & microphone",
-                                       "Rumble",          "Battery & lid", "Report"};
+const char* tab_names[page_count] = {"Buttons", "Calibrate", "Touch",   "Screens",
+                                     "Sound",   "Rumble",    "Battery", "Report"};
+const char* page_titles[page_count] = {"Buttons & stick", "Stick calibration", "Touch", "Screens", "Sound & microphone",
+                                       "Rumble",          "Battery & lid",     "Report"};
 
 const Rgb good{38, 166, 91}, warn{230, 145, 20}, bad{214, 58, 58};
 
@@ -155,6 +160,56 @@ Box stamp_box() {
 }
 
 constexpr int stick_bins = 72;
+
+// ---- Calibrate --------------------------------------------------------------------------------------------------
+
+// RG DS OS's pad service (src/pad/rgds-pad.c) measures and keeps the calibration; this page asks it by signal to the
+// pid in pad-ready: SIGUSR1 record, SIGUSR2 save, SIGHUP read the file again (and so cancel, or reset once the file is
+// gone). Its answer is the first line of pad-calibration. RGDS_PAD_RUN and RGDS_PAD_CALIBRATION move both, for tests.
+std::string pad_run(const char* name) {
+    const char* dir = std::getenv("RGDS_PAD_RUN");
+    return std::string(dir && *dir ? dir : "/run/rgds") + "/" + name;
+}
+
+std::string pad_calibration_file() {
+    const char* p = std::getenv("RGDS_PAD_CALIBRATION");
+    return p && *p ? p : "/data/rgds/userdata/pad.ini";
+}
+
+int pad_pid() {
+    std::ifstream f(pad_run("pad-ready"));
+    int pid = 0;
+    if (!(f >> pid) || pid <= 0 || ::kill(pid, 0) != 0) {
+        return 0;
+    }
+    return pid;
+}
+
+bool pad_signal(int sig) {
+    const int pid = pad_pid();
+    return pid > 0 && ::kill(pid, sig) == 0;
+}
+
+std::string pad_status() {
+    std::ifstream f(pad_run("pad-calibration"));
+    std::string line;
+    std::getline(f, line);
+    return line;
+}
+
+enum CalStep {
+    CalIdle,
+    CalLetGo,  // waiting for both sticks to rest
+    CalTurn,   // the service records; the sticks go round
+    CalSaving, // asked to save, waiting for its answer
+};
+
+constexpr int cal_bins = 36;
+
+Box cal_box(int i) { // the two buttons along the foot of the lower panel
+    const int w = (592 - 12) / 2;
+    return {24 + i * (w + 12), 380, w, 60};
+}
 
 struct Press {
     int item = 0;
@@ -496,6 +551,15 @@ private:
     bool sampled_ = false;
     int series_ = 0;
 
+    // Calibrate.
+    int cal_step_ = CalIdle;
+    uint32_t cal_at_ = 0; // when the step began (or the sticks were last moving, while letting go)
+    std::array<double, cal_bins> cal_reach_[2]{};
+    double cal_peak_[2] = {}, cal_x_[2] = {}, cal_y_[2] = {};
+    std::string cal_note_;
+    bool cal_service_ = false, cal_saved_ = false;
+    uint32_t cal_looked_ = 0;
+
     // Report.
     int manual_[check_count] = {-1, -1, -1, -1, -1, -1, -1, -1};
     std::string saved_path_;
@@ -540,6 +604,9 @@ private:
         if (page == Sound) {
             jack_read_at_ = 0; // read the jack now
         }
+        if (page == Calibrate) {
+            cal_look();
+        }
         if (page == Report) {
             report_scroll_ = 0;
             read_jack();
@@ -564,15 +631,18 @@ private:
         if (page == Touch) {
             grid_mode_ = false;
         }
+        if (page == Calibrate) {
+            cal_cancel();
+        }
     }
 
     // What moves on its own, and on which panel (2026-12-01: only that panel is drawn again each frame).
     bool live_page() const {
         return (page_ == Sound && (playing_ >= 0 || mic_)) || (page_ == Screens && sync_) ||
-               (page_ == Rumble && (haptic_ >= 0 || level_ >= 0));
+               (page_ == Calibrate && cal_step_ != CalIdle) || (page_ == Rumble && (haptic_ >= 0 || level_ >= 0));
     }
 
-    bool live_both() const { return page_ == Screens && sync_; }
+    bool live_both() const { return (page_ == Screens && sync_) || (page_ == Calibrate && cal_step_ == CalTurn); }
 
     std::vector<Control> controls() const {
         std::vector<Control> cs;
@@ -601,6 +671,13 @@ private:
         case Battery:
             for (int i = 0; i < 4; i++) {
                 cs.push_back({series_box(i), i});
+            }
+            break;
+        case Calibrate:
+            if (cal_step_ == CalIdle && cal_service_) {
+                cs = {{cal_box(0), 0}, {cal_box(1), 1}};
+            } else if (cal_step_ == CalLetGo || cal_step_ == CalTurn) {
+                cs = {{cal_box(0), 2}, {cal_box(1), 3}};
             }
             break;
         case Report:
@@ -716,6 +793,38 @@ private:
     void update_rumble(const kit::Input& in);
     void update_battery(const kit::Input& in);
     void update_report(const kit::Input& in);
+    void update_calibrate(const kit::Input& in);
+
+    // Calibrate: whether the service is there, and ending a recording that is not to be saved.
+    void cal_look() {
+        cal_service_ = pad_pid() > 0;
+        const std::string st = pad_status();
+        cal_saved_ = st.rfind("loaded", 0) == 0 ? st != "loaded none" : std::filesystem::exists(pad_calibration_file());
+        cal_looked_ = now();
+    }
+
+    void cal_cancel() {
+        if (cal_step_ == CalTurn || cal_step_ == CalSaving) {
+            pad_signal(SIGHUP);
+        }
+        cal_step_ = CalIdle;
+    }
+
+    // A new feel: the reach and roundness are measured again (on this page and on Buttons).
+    void cal_fresh_sticks() {
+        for (auto& st : sticks_) {
+            st.reach.fill(0), st.trail.clear(), st.range = st.round = st.rest = -1;
+        }
+        save_soon();
+    }
+
+    int cal_covered(int k) const {
+        int n = 0;
+        for (double r : cal_reach_[k]) {
+            n += cal_peak_[k] > .05 && r >= .75 * cal_peak_[k];
+        }
+        return n;
+    }
 
     void press_item(int i, bool down, uint32_t t);
 
@@ -856,6 +965,14 @@ private:
     void bottom_battery(Canvas& c) const;
     void top_report(Canvas& c) const;
     void bottom_report(Canvas& c) const;
+    void top_calibrate(Canvas& c) const;
+    void bottom_calibrate(Canvas& c) const;
+
+public:
+    ~HwTest() override {
+        // Home or a crash while recording: the service would wait two minutes before it gave up.
+        cal_cancel();
+    }
 };
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -888,6 +1005,9 @@ void HwTest::update(const kit::Input& in, double dt) {
         switch (page_) {
         case Buttons:
             update_buttons(in);
+            break;
+        case Calibrate:
+            update_calibrate(in);
             break;
         case Touch:
             update_touch(in);
@@ -1679,6 +1799,103 @@ void HwTest::update_battery(const kit::Input& in) {
     wake_in(int(1000 - std::min<uint32_t>(1000, t - sampled_at_)));
 }
 
+// ---- Calibrate --------------------------------------------------------------------------------------------------
+
+void HwTest::update_calibrate(const kit::Input& in) {
+    const uint32_t t = now();
+    if (const int id = tapped_control(in); id >= 0) {
+        focus_on(id), activate(id);
+    }
+    const double xs[2] = {in.stick_x, in.right_x}, ys[2] = {in.stick_y, in.right_y};
+    switch (cal_step_) {
+    case CalIdle:
+        pad_focus(in);
+        if (t - cal_looked_ > 1000) {
+            const bool was = cal_service_, saved = cal_saved_;
+            cal_look();
+            if (was != cal_service_ || saved != cal_saved_) {
+                redraw();
+            }
+        }
+        // Try the stick here: its reach and roundness with the feel in use.
+        if (has_pad_) {
+            bool changed = false;
+            update_stick(sticks_[0], in.stick_x, in.stick_y, t, iStick, changed);
+            update_stick(sticks_[1], in.right_x, in.right_y, t, iRStick, changed);
+            if (changed) {
+                redraw(Screen::Top);
+            }
+        }
+        wake_in(1000);
+        return;
+    case CalLetGo:
+        // Both sticks at rest for most of a second, then the service takes its centre from them and records.
+        if (std::hypot(xs[0], ys[0]) > .2 || std::hypot(xs[1], ys[1]) > .2) {
+            cal_at_ = t;
+        }
+        if (t - cal_at_ > 800) {
+            if (pad_signal(SIGUSR1)) {
+                cal_step_ = CalTurn;
+                cal_at_ = t;
+                haptic(Haptic::Key);
+            } else {
+                cal_step_ = CalIdle;
+                cal_note_ = "No answer from the pad service";
+            }
+            redraw();
+        }
+        break;
+    case CalTurn:
+        // What the service reports now is the stick as it is: drawn, and how far it went all round.
+        for (int k = 0; k < 2; k++) {
+            const double r = std::hypot(xs[k], ys[k]);
+            cal_x_[k] = xs[k], cal_y_[k] = ys[k];
+            if (r > .02) {
+                const int bin = int(std::floor((std::atan2(ys[k], xs[k]) + M_PI) / (2 * M_PI) * cal_bins)) % cal_bins;
+                cal_reach_[k][size_t(bin)] = std::max(cal_reach_[k][size_t(bin)], r);
+                cal_peak_[k] = std::max(cal_peak_[k], r);
+            }
+        }
+        if (t - cal_at_ > 110000) { // the service gives up at two minutes
+            cal_cancel();
+            cal_note_ = "Took too long: start again";
+        }
+        break;
+    case CalSaving: {
+        const std::string st = pad_status();
+        if (st.rfind("saved", 0) == 0) {
+            cal_step_ = CalIdle;
+            cal_saved_ = true;
+            cal_note_ = "Saved: the stick now reaches full all round";
+            cal_fresh_sticks();
+            haptic(Haptic::Select);
+        } else if (st == "unchanged") {
+            cal_step_ = CalIdle;
+            cal_note_ = "Nothing saved: turn the stick all the way round";
+        } else if (st == "failed") {
+            cal_step_ = CalIdle;
+            cal_note_ = "Could not save the calibration";
+        } else if (t - cal_at_ > 3000) {
+            cal_step_ = CalIdle;
+            pad_signal(SIGHUP);
+            cal_note_ = "No answer from the pad service";
+        }
+        if (cal_step_ == CalIdle) {
+            redraw();
+        }
+        break;
+    }
+    default:
+        break;
+    }
+    // While it measures: A saves, B stops (the stick also moves the focus, so it is not used here).
+    if (cal_step_ == CalTurn && in.pressed(Button::A)) {
+        activate(3);
+    } else if ((cal_step_ == CalLetGo || cal_step_ == CalTurn) && in.pressed(Button::B)) {
+        activate(2);
+    }
+}
+
 // ---- Report -----------------------------------------------------------------------------------------------------
 
 void HwTest::update_report(const kit::Input& in) {
@@ -1777,6 +1994,38 @@ void HwTest::activate(int id) {
     case Battery:
         series_ = id;
         haptic(Haptic::Tick);
+        redraw();
+        break;
+    case Calibrate:
+        cal_note_.clear();
+        if (id == 0) { // Calibrate the sticks: first they rest, for the service's new centre
+            for (int k = 0; k < 2; k++) {
+                cal_reach_[k].fill(0);
+                cal_peak_[k] = 0;
+            }
+            cal_step_ = CalLetGo;
+            cal_at_ = now();
+            haptic(Haptic::Select);
+        } else if (id == 1) { // Default feel: no file, read again
+            std::error_code ec;
+            std::filesystem::remove(pad_calibration_file(), ec);
+            if (pad_signal(SIGHUP)) {
+                cal_note_ = "Default feel back";
+            }
+            cal_saved_ = false;
+            haptic(Haptic::Back);
+        } else if (id == 2) { // Cancel
+            cal_cancel();
+            haptic(Haptic::Back);
+        } else if (id == 3 && cal_step_ == CalTurn) { // Save
+            pad_signal(SIGUSR2);
+            cal_step_ = CalSaving;
+            cal_at_ = now();
+            haptic(Haptic::Select);
+        }
+        if (id == 1) {
+            cal_fresh_sticks();
+        }
         redraw();
         break;
     case Report:
@@ -2230,6 +2479,9 @@ void HwTest::draw_top(Canvas& c) {
     case Buttons:
         top_buttons(c);
         break;
+    case Calibrate:
+        top_calibrate(c);
+        break;
     case Touch:
         top_touch(c);
         break;
@@ -2258,6 +2510,9 @@ void HwTest::draw_bottom(Canvas& c) {
     switch (page_) {
     case Buttons:
         bottom_buttons(c);
+        break;
+    case Calibrate:
+        bottom_calibrate(c);
         break;
     case Touch:
         bottom_touch(c);
@@ -3293,6 +3548,96 @@ void HwTest::bottom_battery(Canvas& c) const {
     kit::text(c, font(), lid.x + lid.w - 16, font().centred(20, lid.y + 24), tr(state), 20,
               lid_.readable ? l.accent : l.muted, 1);
     kit::text(c, font(), lid.x + 16, font().centred(16, lid.y + 52), font().fit(tr(more), 16, lid.w - 32), 16, l.muted);
+}
+
+// ---- Calibrate --------------------------------------------------------------------------------------------------
+
+void HwTest::top_calibrate(Canvas& c) const {
+    const auto& l = look();
+    header(c, tr(cal_saved_ ? "Calibrated" : "Not calibrated"), cal_saved_);
+    const int cx = 210, cy = 250, r = 150;
+    if (cal_step_ != CalTurn) {
+        // The feel in use: the same gate and figures as the Buttons page.
+        draw_stick(c, cx, cy, r);
+        int y = 150;
+        auto row = [&](const std::string& k, const std::string& v) {
+            kit::text(c, font(), 400, font().centred(16, y), tr(k), 16, l.muted);
+            kit::text(c, font(), 616, font().centred(16, y), v, 16, l.ink, 1);
+            y += 26;
+        };
+        if (has_pad_) {
+            auto both = [&](auto value) {
+                return value(sticks_[0]) + "  /  " + value(sticks_[1]);
+            };
+            row("Reach", both([&](const Stick& st) { return st.range >= 0 ? percent(st.range) : tr("go round"); }));
+            row("Roundness error",
+                both([&](const Stick& st) { return st.round >= 0 ? percent(st.round) : std::string("-"); }));
+            row("Rests off centre",
+                both([&](const Stick& st) { return st.rest >= 0 ? percent(st.rest) : std::string("-"); }));
+        }
+    } else {
+        // Recording: the stick's real travel, scaled to the furthest it went, and how much of the way round is done.
+        play::disc(c, cx, cy, r + 10, l.panel);
+        for (int k = 0; k < 96; k++) {
+            const double a0 = k * 2 * M_PI / 96, a1 = (k + 1) * 2 * M_PI / 96;
+            kit::line(c, cx + r * std::cos(a0), cy + r * std::sin(a0), cx + r * std::cos(a1), cy + r * std::sin(a1),
+                      1.4, l.line);
+        }
+        int y = 150;
+        for (int k = 0; k < 2; k++) {
+            const Rgb ink = k ? good : l.accent;
+            const double peak = std::max(cal_peak_[k], .05);
+            std::vector<double> xs, ys;
+            for (int i = 0; i <= cal_bins; i++) {
+                const int b = i % cal_bins;
+                const double a = (b + .5) / cal_bins * 2 * M_PI - M_PI, rr = cal_reach_[k][size_t(b)] / peak;
+                xs.push_back(rr > 0 ? cx + rr * r * std::cos(a) : NAN);
+                ys.push_back(rr > 0 ? cy + rr * r * std::sin(a) : NAN);
+            }
+            kit::polyline(c, xs, ys, 2.4, ink);
+            const int px = cx + int(std::lround(std::clamp(cal_x_[k] / peak, -1.2, 1.2) * r));
+            const int py = cy + int(std::lround(std::clamp(cal_y_[k] / peak, -1.2, 1.2) * r));
+            play::disc(c, px, py, 8, l.panel);
+            play::disc(c, px, py, 6, ink);
+            kit::text(c, font(), 400, font().centred(16, y), tr(k ? "Right stick" : "Left stick"), 16, l.muted);
+            kit::text(c, font(), 616, font().centred(16, y), percent(double(cal_covered(k)) / cal_bins), 16, ink, 1);
+            y += 26;
+        }
+    }
+    hints(c, cal_step_ == CalTurn ? std::vector<kit::Hint>{{"A", tr("Save")}, {"B", tr("Cancel")}}
+                                  : std::vector<kit::Hint>{{"L R", tr("Pages")}});
+}
+
+void HwTest::bottom_calibrate(Canvas& c) const {
+    const Box b{24, 72, 592, 290};
+    switch (cal_step_) {
+    case CalLetGo:
+        note(c, b, tr("Let go of the sticks"), "");
+        break;
+    case CalTurn:
+        note(c, b, tr("Stick calibration"), tr("Turn each stick slowly round the edge, two or three times"));
+        break;
+    case CalSaving:
+        note(c, b, tr("Saving"), "");
+        break;
+    default:
+        if (!cal_service_) {
+            note(c, b, tr("Stick calibration"), tr("Calibration needs RG DS OS's pad service"));
+        } else if (!cal_note_.empty()) {
+            note(c, b, tr(cal_saved_ ? "Calibrated" : "Stick calibration"), tr(cal_note_));
+        } else {
+            note(c, b, tr("Stick calibration"),
+                 tr("Measures how far the stick goes each way, so it reaches full all round"));
+        }
+        break;
+    }
+    if (cal_step_ == CalIdle && cal_service_) {
+        tile(c, cal_box(0), tr("Calibrate the sticks"), true, focused(0));
+        tile(c, cal_box(1), tr("Default feel"), false, focused(1));
+    } else if (cal_step_ == CalLetGo || cal_step_ == CalTurn) {
+        tile(c, cal_box(0), tr("Cancel"), false, focused(2));
+        tile(c, cal_box(1), tr("Save"), cal_step_ == CalTurn && cal_covered(0) >= cal_bins * 9 / 10, focused(3));
+    }
 }
 
 // ---- Report -----------------------------------------------------------------------------------------------------

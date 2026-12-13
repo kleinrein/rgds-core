@@ -187,3 +187,20 @@ clears every result	모든 결과를 지웁니다
 right stick reach {0}	오른쪽 스틱 도달 범위 {0}
 top {0} of {1}	위 {0}/{1}
 {0}% charged	{0}% 충전됨
+Calibrate	보정
+Stick calibration	스틱 보정
+Calibrate the sticks	스틱 보정하기
+Default feel	기본 감도
+Default feel back	기본 감도로 되돌렸습니다
+Let go of the sticks	스틱에서 손을 떼세요
+Turn each stick slowly round the edge, two or three times	각 스틱을 가장자리를 따라 천천히 두세 바퀴 돌리세요
+Calibrated	보정됨
+Not calibrated	보정 안 됨
+Saved: the stick now reaches full all round	저장됨: 이제 스틱이 모든 방향에서 끝까지 닿습니다
+Nothing saved: turn the stick all the way round	저장된 것 없음: 스틱을 한 바퀴 끝까지 돌리세요
+Could not save the calibration	보정을 저장할 수 없습니다
+Calibration needs RG DS OS's pad service	보정에는 RG DS OS 패드 서비스가 필요합니다
+No answer from the pad service	패드 서비스가 응답하지 않습니다
+Measures how far the stick goes each way, so it reaches full all round	스틱이 방향마다 얼마나 움직이는지 재서 모든 방향에서 끝까지 닿게 합니다
+Saving	저장 중
+Took too long: start again	시간이 너무 걸렸습니다: 다시 시작하세요

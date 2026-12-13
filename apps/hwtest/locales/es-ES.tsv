@@ -187,3 +187,20 @@ clears every result	borra todos los resultados
 right stick reach {0}	alcance del stick derecho {0}
 top {0} of {1}	superior {0} de {1}
 {0}% charged	{0} % de carga
+Calibrate	Calibrar
+Stick calibration	Calibración del stick
+Calibrate the sticks	Calibrar los sticks
+Default feel	Respuesta original
+Default feel back	Respuesta original restaurada
+Let go of the sticks	Suelta los sticks
+Turn each stick slowly round the edge, two or three times	Gira cada stick despacio por el borde, dos o tres veces
+Calibrated	Calibrado
+Not calibrated	Sin calibrar
+Saved: the stick now reaches full all round	Guardado: el stick ya llega al máximo en todo el giro
+Nothing saved: turn the stick all the way round	No se guardó nada: gira el stick por todo el borde
+Could not save the calibration	No se pudo guardar la calibración
+Calibration needs RG DS OS's pad service	La calibración necesita el servicio de mando de RG DS OS
+No answer from the pad service	Sin respuesta del servicio de mando
+Measures how far the stick goes each way, so it reaches full all round	Mide cuánto llega el stick en cada dirección para que alcance el máximo en todo el giro
+Saving	Guardando
+Took too long: start again	Ha tardado demasiado: empieza de nuevo

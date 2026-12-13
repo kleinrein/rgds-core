@@ -187,3 +187,20 @@ clears every result	efface tous les résultats
 right stick reach {0}	amplitude du stick droit {0}
 top {0} of {1}	haut {0} sur {1}
 {0}% charged	{0} % chargée
+Calibrate	Calibrer
+Stick calibration	Calibrage du stick
+Calibrate the sticks	Calibrer les sticks
+Default feel	Réglage d'origine
+Default feel back	Réglage d'origine rétabli
+Let go of the sticks	Lâchez les sticks
+Turn each stick slowly round the edge, two or three times	Faites tourner chaque stick lentement contre le bord, deux ou trois fois
+Calibrated	Calibré
+Not calibrated	Non calibré
+Saved: the stick now reaches full all round	Enregistré : le stick atteint maintenant le maximum sur tout le tour
+Nothing saved: turn the stick all the way round	Rien d'enregistré : faites faire au stick un tour complet
+Could not save the calibration	Impossible d'enregistrer le calibrage
+Calibration needs RG DS OS's pad service	Le calibrage nécessite le service de manette de RG DS OS
+No answer from the pad service	Pas de réponse du service de manette
+Measures how far the stick goes each way, so it reaches full all round	Mesure jusqu'où le stick va dans chaque direction, pour atteindre le maximum sur tout le tour
+Saving	Enregistrement
+Took too long: start again	Trop long : recommencez

@@ -187,3 +187,20 @@ clears every result	すべての結果を消去します
 right stick reach {0}	右スティック可動域 {0}
 top {0} of {1}	上 {0}/{1}
 {0}% charged	{0}% 充電
+Calibrate	キャリブレーション
+Stick calibration	スティックのキャリブレーション
+Calibrate the sticks	スティックを調整
+Default feel	標準の操作感
+Default feel back	標準の操作感に戻しました
+Let go of the sticks	スティックから手を離してください
+Turn each stick slowly round the edge, two or three times	各スティックを縁に沿ってゆっくり2〜3周回してください
+Calibrated	調整済み
+Not calibrated	未調整
+Saved: the stick now reaches full all round	保存しました：スティックが全方向で最大まで届きます
+Nothing saved: turn the stick all the way round	保存されませんでした：スティックを一周回してください
+Could not save the calibration	キャリブレーションを保存できませんでした
+Calibration needs RG DS OS's pad service	キャリブレーションには RG DS OS のパッドサービスが必要です
+No answer from the pad service	パッドサービスから応答がありません
+Measures how far the stick goes each way, so it reaches full all round	スティックが各方向にどこまで動くかを測り、全方向で最大まで届くようにします
+Saving	保存中
+Took too long: start again	時間切れです：やり直してください

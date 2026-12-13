@@ -63,6 +63,32 @@ int main(int argc, char **argv) {
 }
 '''
 
+CAL_HARNESS = r'''
+#include <stdio.h>
+#include <string.h>
+#include "rgds_pad_axes.h"
+/* Calibration lines first (up to a line "-"), printed back as the two sticks; then readings for the left stick:
+ * raw_a raw_b rest_a rest_b -> a b. */
+int main(void) {
+	struct rgds_pad_cal cal[2];
+	char line[256];
+	rgds_pad_cal_reset(&cal[0]);
+	rgds_pad_cal_reset(&cal[1]);
+	while (fgets(line, sizeof line, stdin) && strcmp(line, "-\n"))
+		rgds_pad_cal_line(line, cal);
+	for (int s = 0; s < 2; s++)
+		printf("%d %d %d %d %d %d %d\n", cal[s].valid, cal[s].lo[0], cal[s].hi[0], cal[s].lo[1], cal[s].hi[1],
+		       cal[s].inner, cal[s].outer);
+	int rx, ry, cx, cy;
+	while (scanf("%d %d %d %d", &rx, &ry, &cx, &cy) == 4) {
+		struct rgds_pad_axis x = {0, 0, cx, 111}, y = {1, 1, cy, 222};
+		if (rgds_pad_stick_cal(&x, rx, &y, ry, &cal[1])) printf("%d %d\n", x.value, y.value);
+		else printf("skip\n");
+	}
+	return 0;
+}
+'''
+
 
 @unittest.skipIf(shutil.which('cc') is None, 'no C compiler')
 class PadSticksTest(unittest.TestCase):
@@ -147,6 +173,86 @@ class PadSticksTest(unittest.TestCase):
 
     def test_a_failed_read_keeps_the_last_values(self):
         self.assertEqual(self.run_cases([(0, 700, 1024, 1024), (700, 0, 1024, 1024)]), ['skip 111 222'] * 2)
+
+
+@unittest.skipIf(shutil.which('cc') is None, 'no C compiler')
+class PadCalibrationTest(unittest.TestCase):
+    """A saved calibration (issue #8): each direction scaled by how far the stick really goes, round at the rim."""
+    REST = 512 * SCALE
+    LEFT = 'left=600 800 700 760\n'  # a goes 600 below rest and 800 above, b 700 and 760
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        src = Path(cls.tmp.name, 'cal.c')
+        src.write_text(CAL_HARNESS)
+        cls.binary = Path(cls.tmp.name, 'cal')
+        subprocess.run(
+            ['cc', '-std=c99', '-Wall', '-Werror', '-I',
+             str(HEADER.parent),
+             str(src), '-o',
+             str(cls.binary)],
+            check=True
+        )
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def run_cal(self, config, offsets=()):
+        """config lines, then (da, db) offsets from rest in scaled units (even): the sticks and each reading."""
+        text = config + '-\n' + ''.join(
+            '%d %d %d %d\n' % ((self.REST + da) // SCALE, (self.REST + db) // SCALE, self.REST, self.REST)
+            for da, db in offsets
+        )
+        lines = subprocess.run([str(self.binary)], input=text, capture_output=True, text=True,
+                               check=True).stdout.splitlines()
+        sticks = [list(map(int, line.split())) for line in lines[:2]]
+        return sticks, [tuple(map(int, line.split())) if line != 'skip' else None for line in lines[2:]]
+
+    def test_the_file_is_read(self):
+        sticks, _ = self.run_cal(self.LEFT + 'right=400 420 410 430\ndeadzone_inner=5\ndeadzone_outer=99\n')
+        self.assertEqual(sticks[1], [1, 600, 800, 700, 760, 5, 40])
+        self.assertEqual(sticks[0], [1, 400, 420, 410, 430, 5, 40])
+
+    def test_bad_lines_leave_a_stick_uncalibrated(self):
+        sticks, _ = self.run_cal('left=600 800 700\nright=100 800 700 760\nleft=x\n')
+        self.assertEqual([s[0] for s in sticks], [0, 0])
+        self.assertEqual(sticks[1][5:], [8, 6], 'the default deadzones')
+
+    def test_without_a_calibration_the_driver_arithmetic_is_kept(self):
+        offsets = [(0, 0), (40, 0), (300, -200), (700, 700), (-1000, 30)]
+        _, got = self.run_cal('', offsets)
+        for (da, db), value in zip(offsets, got):
+            self.assertEqual(value, driver((self.REST + da) // SCALE, (self.REST + db) // SCALE, self.REST, self.REST))
+
+    def test_every_direction_reaches_full_at_its_own_extent(self):
+        _, got = self.run_cal(self.LEFT, [(-600, 0), (800, 0), (0, -700), (0, 760), (-570, 0), (760, 0)])
+        self.assertEqual(got[:4], [(-MAX, 0), (MAX, 0), (0, -MAX), (0, MAX)])
+        # inside the outer deadzone (from 94 % on) is full too
+        self.assertEqual(got[4:], [(-MAX, 0), (MAX, 0)])
+
+    def test_the_rim_is_round_not_square(self):
+        # the corners of the gate (a circle of each direction's extent): full, as a circle, never past it
+        corners = [(-424, -494), (566, -494), (-424, 538), (566, 538)]
+        _, got = self.run_cal(self.LEFT, corners + [(-700, -800), (900, 900)])
+        for i, (a, b) in enumerate(got):
+            self.assertLessEqual(isqrt(a * a + b * b), MAX)
+            self.assertGreaterEqual(isqrt(a * a + b * b), MAX - 4)
+            if i < len(corners):
+                self.assertLess(abs(abs(a) - abs(b)), 20, 'a diagonal stays a diagonal')
+
+    def test_the_centre_deadzone_and_half_way(self):
+        _, got = self.run_cal(self.LEFT, [(0, 0), (40, 0), (0, -54), (400, 0)])
+        self.assertEqual(got[:3], [(0, 0), (0, 0), (0, 0)])
+        # half the travel past an 8 % deadzone, over the 86 % between the deadzones
+        self.assertAlmostEqual(got[3][0], MAX * (500 - 80) / 860, delta=2)
+        self.assertEqual(got[3][1], 0)
+
+    def test_a_failed_read_is_skipped(self):
+        text = self.LEFT + '-\n0 500 1024 1024\n'
+        out = subprocess.run([str(self.binary)], input=text, capture_output=True, text=True, check=True).stdout
+        self.assertEqual(out.splitlines()[2], 'skip')
 
 
 if __name__ == '__main__':

@@ -187,3 +187,20 @@ clears every result	apaga todos os resultados
 right stick reach {0}	alcance do manípulo direito {0}
 top {0} of {1}	cima {0} de {1}
 {0}% charged	{0}% de carga
+Calibrate	Calibrar
+Stick calibration	Calibração do manípulo
+Calibrate the sticks	Calibrar os manípulos
+Default feel	Resposta predefinida
+Default feel back	Resposta predefinida reposta
+Let go of the sticks	Largue os manípulos
+Turn each stick slowly round the edge, two or three times	Rode cada manípulo devagar pela borda, duas ou três vezes
+Calibrated	Calibrado
+Not calibrated	Não calibrado
+Saved: the stick now reaches full all round	Guardado: o manípulo chega agora ao máximo em toda a volta
+Nothing saved: turn the stick all the way round	Nada guardado: rode o manípulo a volta toda
+Could not save the calibration	Não foi possível guardar a calibração
+Calibration needs RG DS OS's pad service	A calibração precisa do serviço de comando do RG DS OS
+No answer from the pad service	Sem resposta do serviço de comando
+Measures how far the stick goes each way, so it reaches full all round	Mede até onde o manípulo vai em cada direção, para chegar ao máximo em toda a volta
+Saving	A guardar
+Took too long: start again	Demorou demasiado: comece de novo

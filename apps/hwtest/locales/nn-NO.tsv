@@ -187,3 +187,20 @@ clears every result	slettar alle resultata
 right stick reach {0}	rekkjevidda til høgre spak {0}
 top {0} of {1}	øvst {0} av {1}
 {0}% charged	{0} % lada
+Calibrate	Kalibrer
+Stick calibration	Spakkalibrering
+Calibrate the sticks	Kalibrer spakane
+Default feel	Standardkjensle
+Default feel back	Standardkjensla er tilbake
+Let go of the sticks	Slepp spakane
+Turn each stick slowly round the edge, two or three times	Drei kvar spak sakte rundt langs kanten, to eller tre gonger
+Calibrated	Kalibrert
+Not calibrated	Ikkje kalibrert
+Saved: the stick now reaches full all round	Lagra: spaken når no fullt utslag heile vegen rundt
+Nothing saved: turn the stick all the way round	Ingenting lagra: drei spaken heile vegen rundt
+Could not save the calibration	Kunne ikkje lagre kalibreringa
+Calibration needs RG DS OS's pad service	Kalibrering krev kontrolltenesta i RG DS OS
+No answer from the pad service	Inkje svar frå kontrolltenesta
+Measures how far the stick goes each way, so it reaches full all round	Måler kor langt spaken når i kvar retning, så han når fullt utslag heile vegen rundt
+Saving	Lagrar
+Took too long: start again	Det tok for lang tid: start på nytt

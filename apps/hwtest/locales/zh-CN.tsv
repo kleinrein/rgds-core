@@ -187,3 +187,20 @@ clears every result	清除所有结果
 right stick reach {0}	右摇杆行程 {0}
 top {0} of {1}	上屏 {0}/{1}
 {0}% charged	已充电 {0}%
+Calibrate	校准
+Stick calibration	摇杆校准
+Calibrate the sticks	校准摇杆
+Default feel	默认手感
+Default feel back	已恢复默认手感
+Let go of the sticks	请松开摇杆
+Turn each stick slowly round the edge, two or three times	沿边缘慢慢转动每个摇杆两到三圈
+Calibrated	已校准
+Not calibrated	未校准
+Saved: the stick now reaches full all round	已保存：摇杆现在在各个方向都能推到底
+Nothing saved: turn the stick all the way round	未保存：请把摇杆完整转一圈
+Could not save the calibration	无法保存校准
+Calibration needs RG DS OS's pad service	校准需要 RG DS OS 的手柄服务
+No answer from the pad service	手柄服务没有响应
+Measures how far the stick goes each way, so it reaches full all round	测量摇杆在每个方向能推多远，让它在各个方向都能推到底
+Saving	正在保存
+Took too long: start again	用时过长：请重新开始
