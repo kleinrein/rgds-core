@@ -148,10 +148,10 @@ struct GpuPost {
   uint fog_offset;
   uint fog_shift;
   uint pad0_;
-  uint density[34]; // RenderState::fog_density, 34 entries: index 32 is the last, 33 its repeat
+  uint density[34];    // RenderState::fog_density, 34 entries: index 32 is the last, 33 its repeat
   uint fog_rb, fog_ga; // single-sample resolve: two 16-bit lanes per word
-  uint edge[8];  // RenderState::edge, 15-bit colours indexed by polygon id >> 3
-  uint toon[32]; // RenderState::toon, 15-bit colours indexed by the vertex red >> 1
+  uint edge[8];        // RenderState::edge, 15-bit colours indexed by polygon id >> 3
+  uint toon[32];       // RenderState::toon, 15-bit colours indexed by the vertex red >> 1
 };
 
 // The binning pass's output: a polygon list per tile, plus a counter.
