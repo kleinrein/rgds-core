@@ -227,6 +227,10 @@ void App::prepare_render_assets() {
     if (!model.games[model.selected].demo) {
         library_cache.options(model.games[model.selected]);
     }
+    // The off-screen walls also need favourite flags. Warm their sprites before either panel starts drawing.
+    if (!zoom.pinching && !zoom.animating && zoom_allowed() && !surfaces.empty()) {
+        zoom_sprites_warm(surfaces.back().renderer);
+    }
     zoom_prepare(); // the zoomed-out wall's titles and hearts (library_zoom_screen.hpp)
     for (size_t panel = 0; panel < surfaces.size(); panel++) {
         auto* renderer = surfaces[panel].renderer;

@@ -188,7 +188,7 @@ class PlayRuntimeTests(unittest.TestCase):
             self.assertEqual(emulators.resolve_rom(rom, self.root), unpacked)
         command = run.call_args[0][0]
         self.assertEqual(command[1:3], ["--unpack", str(rom.resolve())])
-        self.assertEqual(command[-1], ".nds,.dsi")
+        self.assertEqual(command[-1], ".nds,.dsi,.srl,.cia")
         failed = type(
             "Failed", (), {
                 "returncode": 1,
@@ -792,7 +792,7 @@ class PlayMenuTests(unittest.TestCase):
     def test_frame_names_and_systems_match_the_players_list(self):
         # play/src/ui/frame_styles.hpp is the one list the player and the launcher read; the runtime repeats it.
         header = (Path(__file__).resolve().parents[1] / "play/src/ui/frame_styles.hpp").read_text()
-        styles = re.findall(r'^    \{"([a-z0-9-]+)", "([a-z0-9,]*)", "[^"]+", FrameKind::', header, re.M)
+        styles = re.findall(r'^    \{"([a-z0-9-]+)", "([a-z0-9,]*)", "[^"]+",\s*FrameKind::', header, re.M)
         self.assertEqual(dict(styles), play_options.FRAMES)
         self.assertEqual([slug for slug, _ in styles], list(play_options.FRAMES))
 

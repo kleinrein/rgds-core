@@ -315,7 +315,13 @@ void main(void) {
     /* DISP3DCNT: textures, alpha test, alpha blending, fog (shift 0). */
     REG16(0x04000060) = 0x008D;
     REG16(0x04000340) = 10; /* alpha test reference */
-    REG32(0x04000350) = 0;  /* rear plane: black, alpha 0, id 0 */
+#ifdef COVERED_REAR
+    /* A nonzero alpha initializes every stencil sample as drawn. Use a
+       coloured, partially transparent backdrop to expose incorrect blending. */
+    REG32(0x04000350) = (17u << 16) | 0x4807u;
+#else
+    REG32(0x04000350) = 0; /* rear plane: black, alpha 0, id 0 */
+#endif
     REG16(0x04000354) = 0x7fff;
     REG32(0x04000358) = (31u << 10) | (31u << 16); /* fog colour blue, alpha 31 */
     REG16(0x0400035c) = 0;

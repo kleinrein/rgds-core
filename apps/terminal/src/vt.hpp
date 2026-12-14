@@ -635,7 +635,7 @@ private:
             Cell tail = cell;
             tail.cp = ' ';
             tail.width = 0;
-            l[size_t(cx_ + 1)] = tail;
+            l[size_t(cx_) + 1] = tail;
         }
         cx_ += w;
         if (cx_ >= cols_) {
@@ -653,7 +653,7 @@ private:
             l[size_t(x - 1)] = blank();
         }
         if (l[size_t(x)].width == 2 && x + 1 < cols_) {
-            l[size_t(x + 1)] = blank();
+            l[size_t(x) + 1] = blank();
         }
     }
 

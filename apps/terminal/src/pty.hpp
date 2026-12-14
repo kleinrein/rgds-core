@@ -246,7 +246,9 @@ public:
             }
             std::string dir = path.substr(start, end - start);
             if (!dir.empty()) {
-                std::string full = dir + "/" + name;
+                std::string full = dir;
+                full += '/';
+                full += name;
                 struct stat st{};
                 if (stat(full.c_str(), &st) == 0 && S_ISREG(st.st_mode) && access(full.c_str(), X_OK) == 0) {
                     return full;

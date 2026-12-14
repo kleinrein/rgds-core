@@ -44,6 +44,7 @@ class LauncherReturnTests(unittest.TestCase):
 static int sessions=0;static Uint32 session_started=0;
 extern "C" int SDL_Init(Uint32 flags){sessions++;auto fn=reinterpret_cast<decltype(&SDL_Init)>(dlsym(RTLD_NEXT,"SDL_Init"));int result=fn(flags);session_started=SDL_GetTicks();return result;}
 extern "C" void SDL_Quit(){const char* root=std::getenv("RGDS_TEST_RETURN_DATA");if(sessions==1 && root)std::ofstream(std::string(root)+"/display-closed").put('1');auto fn=reinterpret_cast<decltype(&SDL_Quit)>(dlsym(RTLD_NEXT,"SDL_Quit"));fn();}
+extern "C" int SDL_NumJoysticks(){return 0;}
 extern "C" int SDL_GetNumVideoDisplays(){return 2;}
 extern "C" const char* SDL_GetDisplayName(int index){return index?"DSI-2":"DSI-1";}
 extern "C" int SDL_GetDisplayBounds(int index,SDL_Rect* rect){*rect={0,index*480,640,480};return 0;}
@@ -65,8 +66,10 @@ extern "C" int SDL_WaitEventTimeout(SDL_Event* event,int){
  const bool failed=std::getenv("RGDS_TEST_FAILED_RETURN");
  const int times[]={300,320,700,900,920};if(next==5 || now<Uint32(times[next]))return 0;
  // Wait for the asynchronous status helper to actually start before exiting.
- // A fixed900ms cutoff can kill its freshly forked Python process under load.
- if(next>=3){const char* root=std::getenv("RGDS_TEST_RETURN_DATA");if(root && !std::ifstream(std::string(root)+"/return-status-start"))return 0;}
+ // A fixed 900ms cutoff can kill its freshly forked Python process under load.
+ // Retry only after the writes have completed, then let the retry reach the runner before Escape.
+ if(failed && next>=3 && !std::ifstream(std::string(std::getenv("RGDS_TEST_RETURN_DATA"))+"/retried-launch"))return 0;
+ if(next>=3 || (failed && next==2)){const char* root=std::getenv("RGDS_TEST_RETURN_DATA");if(root && !std::ifstream(std::string(root)+"/return-status-start"))return 0;}
  *event={};event->type=next==1?SDL_KEYUP:SDL_KEYDOWN;
  bool change=std::getenv("RGDS_TEST_CHANGE_RETURN");event->key.keysym.sym=next<2?(change?SDLK_VOLUMEUP:SDLK_RIGHT):next==2?(failed?SDLK_a:SDLK_r):SDLK_ESCAPE;next++;return 1;
 }

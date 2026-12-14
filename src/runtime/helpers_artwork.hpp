@@ -11,8 +11,6 @@
 
 namespace rgds::run::helpers::artwork {
 
-inline const std::vector<std::string> GAME_SUFFIXES = {".nds", ".dsi", ".srl", ".cia", ".zip", ".7z"};
-
 // PurePosixPath ordering: by parts
 inline std::vector<std::string> path_parts(const fs::path& p) {
     std::vector<std::string> parts;
@@ -39,7 +37,8 @@ inline std::vector<fs::path> games(const std::vector<fs::path>& roots) {
             if (fs::is_symlink(fs::symlink_status(path, link_ec)) || !is_file(path)) {
                 continue;
             }
-            if (!contains(GAME_SUFFIXES, py_suffix_lower(path))) {
+            static const std::vector<std::string> suffixes = {".nds", ".dsi", ".srl", ".cia", ".zip", ".7z"};
+            if (!contains(suffixes, py_suffix_lower(path))) {
                 continue;
             }
             auto real = resolve(path);
@@ -151,8 +150,8 @@ inline std::string icon_bmp(const std::string& banner) {
     pixels.reserve(32 * 32 * 4);
     for (int y = 0; y < 32; y++) {
         for (int x = 0; x < 32; x++) {
-            int tile = (y / 8) * 4 + x / 8;
-            uint8_t byte = uint8_t(banner[size_t(0x20 + tile * 32 + (y % 8) * 4 + (x % 8) / 2)]);
+            size_t tile = size_t(y / 8) * 4 + x / 8;
+            uint8_t byte = uint8_t(banner[0x20 + tile * 32 + (y % 8) * 4 + (x % 8) / 2]);
             int index = x % 2 ? byte >> 4 : byte & 15;
             uint16_t rgb = palette[index];
             pixels += char(((rgb >> 10) & 31) * 255 / 31);

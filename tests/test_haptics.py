@@ -147,7 +147,10 @@ class VibrationUITests(unittest.TestCase):
         self.assertEqual(r['haptic_counts'][EDGE], 2)
 
     def test_sound_page_vibration_row_opens_the_page(self):
-        r = self.run_ui('100 click 300 381\n', entry=('--settings', '--section', 'sound'))
+        r = self.run_ui(
+            '100 key Down\n200 key Down\n300 key Down\n400 key Down\n700 click 300 375\n',
+            entry=('--settings', '--section', 'sound')
+        )
         self.assertEqual(r['page'], HAPTICS_PAGE)
         r = self.run_ui(
             '100 key Down\n200 key Down\n300 key Down\n400 key Down\n500 key A\n',

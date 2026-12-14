@@ -108,6 +108,7 @@ class ScraperTests(unittest.TestCase):
             lookup.assert_not_called()
         self.assertEqual(library.read_fields(data / "scraper/status.ini")["state"], "cancelled")
 
+    @patch.dict(os.environ, SCREENSCRAPER_DEVID="", SCREENSCRAPER_DEVPASSWORD="")
     def test_missing_project_configuration_does_not_store_player_password(self):
         with self.assertRaisesRegex(scraper.ScraperError, "not configured"):
             scraper.credentials(self.root, {"ssid": "player", "sspassword": "secret"})

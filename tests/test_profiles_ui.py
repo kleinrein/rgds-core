@@ -361,7 +361,7 @@ class ManageTests(Base):
     def test_removing_keeps_the_saves_and_backs_up_none_unless_asked(self):
         folder = self.add()
         # The page's last row, then Confirm's second choice
-        report = self.run_ui(self.edit_page() + ['Down'] * 19 + ['a', 'Right', 'a'], settings=True, seconds=5, gap=90)
+        report = self.run_ui(self.edit_page() + ['Down'] * 20 + ['a', 'Right', 'a'], settings=True, seconds=5, gap=90)
         self.assertEqual(report['page'], PROFILES)
         self.assertFalse(folder.exists())
         self.assertEqual(len(list((self.data / 'profiles/.removed').iterdir())), 1)
@@ -374,7 +374,7 @@ class ManageTests(Base):
         save.write_bytes(b'the child\'s')
         # The page's last row, X for Back up first, then Confirm's second choice
         report = self.run_ui(
-            self.edit_page() + ['Down'] * 19 + ['a', 'x', 'Right', 'a'], settings=True, seconds=5, gap=90
+            self.edit_page() + ['Down'] * 20 + ['a', 'x', 'Right', 'a'], settings=True, seconds=5, gap=90
         )
         self.assertEqual(report['page'], PROFILES)
         self.assertFalse(folder.exists())
@@ -389,7 +389,7 @@ class ManageTests(Base):
 
     def test_the_one_playing_cannot_be_removed(self):
         folder = self.add(active=True)
-        report = self.run_ui(self.edit_page() + ['Down'] * 19 + ['a'], settings=True, seconds=4, gap=90)
+        report = self.run_ui(self.edit_page() + ['Down'] * 20 + ['a'], settings=True, seconds=4, gap=90)
         self.assertEqual(report['page'], EDIT)
         self.assertTrue(folder.exists())
 

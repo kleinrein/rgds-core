@@ -172,7 +172,8 @@ class ViewAnimationUITests(unittest.TestCase):
 
     def test_rapid_navigation_does_not_queue_or_block_input(self):
         self.enable()
-        report = self.run_ui('100 key A\n140 key Escape\n180 key A\n220 key Escape\n')
+        # Let the initial page render before reversing mid-transition.
+        report = self.run_ui('400 key A\n480 key Escape\n560 key A\n640 key Escape\n')
         self.assertEqual(report['page'], 1)
         self.assertEqual(report['view_transitions'], 4)
         self.assert_settled(report)
@@ -269,7 +270,8 @@ class ViewAnimationUITests(unittest.TestCase):
 
     def test_push_rapid_reversal_and_game_menu_back(self):
         self.enable(style='push')
-        report = self.run_ui('100 key A\n140 key Escape\n180 key A\n220 key Escape\n')
+        # Let the initial page render before reversing mid-transition.
+        report = self.run_ui('400 key A\n480 key Escape\n560 key A\n640 key Escape\n')
         self.assertEqual(report['page'], 1)
         self.assertEqual(report['view_transitions'], 4)
         self.assertGreater(report['push_animation_frames'], 0)

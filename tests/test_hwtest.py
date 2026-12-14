@@ -50,6 +50,8 @@ class HardwareTestApp(unittest.TestCase):
             os.environ,
             SDL_VIDEODRIVER='dummy',
             SDL_AUDIODRIVER='dummy',
+            # Only the scripted buttons belong in the twelve-button checklist.
+            SDL_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT='0xffff/0xffff',
             RGDS_APP_DATA=str(self.data),
             RGDS_HWTEST_POWER=str(self.power)
         )

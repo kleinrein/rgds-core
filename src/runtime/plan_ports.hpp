@@ -133,7 +133,7 @@ inline std::string pocket_kit_title(const fs::path& script) {
     if (!std::regex_search(*text, found, launcher)) {
         return "";
     }
-    const std::string title = found[1].str();
+    std::string title = found[1].str();
     const auto kit = py_parent(script) / "pocket-native";
     if (!is_file(kit / "run.sh") || !is_file(kit / "games" / title / "title.so")) {
         return "";

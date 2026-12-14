@@ -1,4 +1,5 @@
 import json, shlex, sys
+
 p = json.load(sys.stdin)
 cmd = [a for a in p["command"] if a != "--no-autoload"]
 env = p["env"]

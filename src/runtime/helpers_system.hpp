@@ -777,8 +777,7 @@ public:
         if (std::none_of(clock_list.begin(), clock_list.end(), [](auto& c) { return c.cpu_policy; })) {
             throw LaunchError("Power profiles unavailable");
         }
-        const auto& profile =
-            mode == BALANCED && is_file(power_boost_marker(data)) ? BALANCED_BOOST() : found->second;
+        const auto& profile = mode == BALANCED && is_file(power_boost_marker(data)) ? BALANCED_BOOST() : found->second;
         std::vector<std::pair<fs::path, std::string>> writes;
         for (auto& c : clock_list) {
             long long floor = c.cpu_policy ? profile.cpu_floor : profile.gpu_floor;

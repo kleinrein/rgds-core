@@ -27,7 +27,7 @@ public:
             return false;
         }
         auto u16 = [&](size_t at) {
-            return int(d[at] | (d[at + 1] << 8));
+            return d[at] | (d[at + 1] << 8);
         };
         auto u32 = [&](size_t at) {
             return uint32_t(d[at]) | (uint32_t(d[at + 1]) << 8) | (uint32_t(d[at + 2]) << 16) |

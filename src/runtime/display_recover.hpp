@@ -72,11 +72,13 @@ inline bool switch_off_crtcs(std::string& why) {
         uint64_t fb_ptr, crtc_ptr, connector_ptr, encoder_ptr;
         uint32_t fbs, crtcs, connectors, encoders, min_w, max_w, min_h, max_h;
     };
+
     struct ModeCrtc {
         uint64_t connectors_ptr;
         uint32_t connectors, crtc_id, fb_id, x, y, gamma_size, mode_valid;
         uint8_t mode[68];
     };
+
     static_assert(sizeof(CardRes) == 64 && sizeof(ModeCrtc) == 104, "DRM uapi layout");
     constexpr unsigned long SET_MASTER = 0x641e, GET_RESOURCES = 0xC04064A0, SET_CRTC = 0xC06864A2;
     int fd = ::open("/dev/dri/card0", O_RDWR | O_CLOEXEC);

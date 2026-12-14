@@ -41,12 +41,12 @@ public:
     std::string timing;    // emu.timing as this engine runs it ("" = the core's default)
     std::string idle_skip; // emu.idle_skip ("" = default)
     bool jit = true;
-    bool rumble_pak = false;      // the DS Rumble Pak in slot 2 (the hidden copy needs the same accessory)
-    u64 bios_id = 0;              // NDS::bios_id: the BIOS pair as loaded
-    std::string bios9, bios7;     // the files behind it ("" = the built-in one)
-    std::string firmware;         // the firmware dump's path, "" for the generated one
-    int delay = 0;                // frames of input delay; 0 = the host picks it from the measured link
-    std::string child;            // the headless binary that runs the hidden console
+    bool rumble_pak = false;  // the DS Rumble Pak in slot 2 (the hidden copy needs the same accessory)
+    u64 bios_id = 0;          // NDS::bios_id: the BIOS pair as loaded
+    std::string bios9, bios7; // the files behind it ("" = the built-in one)
+    std::string firmware;     // the firmware dump's path, "" for the generated one
+    int delay = 0;            // frames of input delay; 0 = the host picks it from the measured link
+    std::string child;        // the headless binary that runs the hidden console
     // The hidden console starts on this core alone, so that it sizes itself for one, and after kWidenFrame frames
     // floats over cores 0..child_core: held to one it shared it with half the 3D renderer and a race ran under
     // 50 fps. -1 leaves it where it starts.

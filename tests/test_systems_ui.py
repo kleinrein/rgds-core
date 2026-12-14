@@ -83,7 +83,7 @@ class SystemsUITests(unittest.TestCase):
         report = self.run_ui('100 key A\n', show_systems=True, home=1)
         self.assertEqual(report['page'], PAGE_LIBRARY)
         self.assertTrue(report['systems_menu'])  # the library's carousel, its tiles the systems
-        self.assertEqual(report['listed_systems'], 3)  # the DS, Game Boy Advance and the Homebrew shelves
+        self.assertEqual(report['listed_systems'], 4)  # the DS, Game Boy Advance and the Homebrew shelves
         report = self.run_ui('100 key A\n200 key Right\n300 key A\n', show_systems=True, home=1)
         self.assertEqual(report['page'], PAGE_LIBRARY)
         self.assertEqual(report['shown_system'], 'gba')

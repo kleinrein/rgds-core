@@ -8,11 +8,16 @@ Checks that a change to DSCore's GPU raster keeps the DS rendering rules. A test
 
 ```bash
 python3 tools/raster_rules.py all --engine /path/to/dsperate-headless
+python3 tools/raster_rules.py all --engine /path/to/dsperate-headless --covered-rear --out build/raster-rules/covered
 python3 tools/raster_rules.py all --engine ... --gpu-env DS_LEAN_NODISCARD=1 --out build/raster-rules/run-nd1
 ```
 
 - `--engine` is a Linux `dsperate-headless` built with `DSPERATE_VULKAN=ON`; it runs in the Lima VM (`--local` runs it directly).
-- Building the ROM needs only the Homebrew LLVM cross compiler.
+- Building the ROM needs the Homebrew LLVM cross compiler. Comparing frames needs NumPy.
+- Run both backgrounds when changing translucent passes. The default rear plane has alpha 0, so the first translucent
+  layer can write an empty pixel. With `--covered-rear`, a coloured rear plane with alpha 17 sets the drawn bit on
+  every sample. The renderer can skip the empty-pixel pass, and the first layer must blend with the rear plane.
+  Use the same flag for `build` and `run` if running those steps separately.
 - `--gpu-env` passes engine switches to the GPU run only, so a candidate change is held against the unchanged CPU raster.
 - Output is in `build/raster-rules/run/` (or `--out`): `cpu.raw`, `gpu/*-h.raw` and `cpu.png`, `gpu.png`, `diff.png` (red: rule, blue: rounding, yellow: edge).
 - Exit status is 1 if any cell fails.
@@ -38,7 +43,7 @@ The ROM (`tests/fixtures/raster_rules/arm9.c`) draws static, axis-aligned flat q
 | (2,2) | Toon shading |
 | (3,2) | Decal blend of A5I3 over vertex colour |
 | (0,3) | Repeat and flip wrap on an opaque cut-out |
-| (1,3) | Translucent over the empty rear plane |
+| (1,3) | Translucent over the rear plane, empty or covered |
 | (2,3) | Opaque overlap order, cut-out submitted last |
 | (3,3) | Alpha-31 A3I5: opaque texels take a later same-ID polygon |
 

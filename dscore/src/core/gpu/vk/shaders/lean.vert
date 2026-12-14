@@ -15,10 +15,8 @@ layout(location = 0) out vec3 v_rgb;                 // 9-bit vertex colour, per
 layout(location = 1) out vec2 v_st;                  // texture coordinates in texels (12.4 / 16), perspective-correct
 // RG DS: everything the fragment stage needs about its polygon, decoded once
 // per vertex (the fragment stage is the cost at 2x-5x; its ALU is the limit).
-// Per texture axis: clamp bounds (wide open when repeating), the flip bit
-// (the size when mirroring, else 0) and size - 1.
-layout(location = 2) flat out ivec4 v_ts;
-layout(location = 3) flat out ivec4 v_tt;
+// The mirror bit per axis (zero unless repeating and flipped), then size - 1.
+layout(location = 2) flat out ivec4 v_wrap;
 layout(location = 4) flat out ivec4 v_tm;            // atlas corner x, y; blend mode; textured
 layout(location = 5) flat out vec4 v_stb;            // texcoord range s min, t min, s max, t max (texels)
 layout(location = 6) flat out vec2 v_af;             // polygon alpha, fog bit
@@ -28,21 +26,25 @@ void main() {
   uint tri = uint(gl_VertexIndex) / 3u, k = uint(gl_VertexIndex) % 3u;
   if (tri + 2u >= p.nverts) {
     gl_Position = vec4(2.0, 2.0, 0.0, 1.0);
-    v_rgb = vec3(0); v_st = vec2(0); v_ts = ivec4(0); v_tt = ivec4(0); v_tm = ivec4(0); v_stb = vec4(0); v_af = vec2(0);
+    v_rgb = vec3(0); v_st = vec2(0); v_wrap = ivec4(0); v_tm = ivec4(0); v_stb = vec4(0); v_af = vec2(0);
     return;
   }
   bool textured = (p.flags & DS_PF_TEXTURED) != 0u && (pc.f.flags & DS_FF_DEBUG_NOTEX) == 0u;
-  int tw = int(p.tex_w), th = int(p.tex_h), open = 0x40000000;
+  int tw = int(p.tex_w), th = int(p.tex_h);
   bool rep_s = (p.texparam & 0x10000u) != 0u, rep_t = (p.texparam & 0x20000u) != 0u;
   bool flp_s = (p.texparam & 0x40000u) != 0u, flp_t = (p.texparam & 0x80000u) != 0u;
-  v_ts = ivec4(rep_s ? -open : 0, rep_s ? open : tw - 1, rep_s && flp_s ? tw : 0, tw - 1);
-  v_tt = ivec4(rep_t ? -open : 0, rep_t ? open : th - 1, rep_t && flp_t ? th : 0, th - 1);
+  v_wrap = ivec4(rep_s && flp_s ? tw : 0, rep_t && flp_t ? th : 0, tw - 1, th - 1);
   v_tm = ivec4(int(p.tex_offset & 0xFFFFu), int(p.tex_offset >> 16), int((p.attr >> 4) & 3u), textured ? 1 : 0);
   // The polygon's own texcoord range (Lean::submit packs it into row_base /
   // pad_ as 16-bit pairs, +32768): the fragment stage clamps to it, so an
   // edge pixel's extrapolated corner never reads a texel past the polygon.
   v_stb = vec4(float(int(p.row_base & 0xFFFFu) - 32768), float(int(p.pad_ & 0xFFFFu) - 32768),
                float(int(p.row_base >> 16) - 32768), float(int(p.pad_ >> 16) - 32768)) / 16.0;
+  // Fold non-repeating texture limits into the polygon clamp. Quantizing
+  // floor(st + bias) is monotone and fixes 0 and size - 1, so clamping both
+  // endpoints here also covers polygons wholly outside the texture.
+  if (textured && !rep_s) v_stb.xz = clamp(v_stb.xz, 0.0, float(tw - 1));
+  if (textured && !rep_t) v_stb.yw = clamp(v_stb.yw, 0.0, float(th - 1));
   v_af = vec2(float((p.attr >> 16) & 0x1Fu), ((pc.f.dispcnt & 128u) != 0u && (p.attr & 0x8000u) != 0u) ? 1.0 : 0.0);
   uint vi = k == 0u ? 0u : tri + k;
   GpuVert vt = verts[p.first_vert + vi];

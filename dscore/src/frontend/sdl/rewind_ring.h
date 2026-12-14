@@ -58,7 +58,8 @@ public:
       std::fprintf(stderr, "rewind: %llu moments taken, %.2f ms mean, %.2f ms max on the emulation thread\n",
                    static_cast<unsigned long long>(taken_), take_ms_ / static_cast<double>(taken_), take_max_ms_);
       if (wait_n_) {
-        std::fprintf(stderr, "rewind:   %.2f ms mean of it waiting for GPU work\n", wait_ms_ / static_cast<double>(wait_n_));
+        std::fprintf(stderr, "rewind:   %.2f ms mean of it waiting for GPU work\n",
+                     wait_ms_ / static_cast<double>(wait_n_));
       }
       static const char* const kind[3] = {"reused", "prepared", "new"};
       for (int k = 0; k < 3; ++k) {

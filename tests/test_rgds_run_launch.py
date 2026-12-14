@@ -187,6 +187,28 @@ class RgdsRunLaunchTests(unittest.TestCase):
 
     # ---- cases ---------------------------------------------------------------------------------------------------
 
+    def test_failed_play_link_skips_twin_search_in_both_profiles(self):
+        rom = ds_rom(self.f.root / "game.nds")
+        self.f.engine('test -z "$DS_TWIN_WAITING_FILE" && test -z "$RGDS_PLAY_LINK"\n')
+        session = self.f.data / "session"
+        session.mkdir()
+        (session / "play-together.ini").write_text(f"rom={rom}\nat={time.time()}\nfriend={'ab' * 32}\n")
+        root = self.f.data / "emulators/rgds-experimental"
+        game = root / "home/.config/dsperate/games/ABCD.ini"
+        game.parent.mkdir(parents=True)
+        game.write_text("[net]\nmode = twin\n")
+        # A helper that refuses the link, without touching the host radio.
+        (self.f.app / "runtime").unlink()
+        (self.f.app / "runtime").mkdir()
+        (self.f.app / "runtime/play_link.py"
+         ).write_text("import sys, pathlib\npathlib.Path(sys.argv[-1]).write_text('no busy\\n')\nsys.exit(1)\n")
+        code, out, err = self.run_one("rgds-run", rom)
+        self.assertEqual(code, 0, err)
+        self.assertIn("Play link: no busy", out)
+        for path in (root / "config.ini", game):
+            self.assertIn("mode = off", path.read_text())
+            self.assertNotIn("mode = twin", path.read_text())
+
     def test_plain_launch_leaves_the_same_files(self):
         self.f.engine('echo "engine ran $*"\nexit 0\n')
         rom = ds_rom(self.f.root / "game.nds")

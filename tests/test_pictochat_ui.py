@@ -58,6 +58,9 @@ class PictoChatUiTests(unittest.TestCase):
         )  # the carousel home with the PictoChat tile
         (folder / 'keys').write_text(script)
         env = dict(os.environ, SDL_VIDEODRIVER='dummy')
+        # Other launcher tests can enter the same room during a parallel run.
+        if port is None and not arguments:
+            port, peer = free_port(), free_port()
         if port:
             env['RGDS_PICTOCHAT_ARGS'] = '--port %d --bind 127.0.0.1 --targets 127.0.0.1:%d' % (port, peer)
         if arguments:
@@ -186,13 +189,16 @@ class PictoChatUiTests(unittest.TestCase):
             ]  # the glossy thumb, in the pad's colour
             return min(rows) if rows else None
 
-        _, newest = self.run_one('Anna', 2, OPEN + sends, 3.6)
-        # L (button 4) steps to older messages; R (button 5) steps back.
+        # Compare settled positions independent of frame pacing.
+        def scroll(name, keys, seconds):
+            return self.run_one(name, 2, OPEN + sends + keys, seconds, ui='animations=0\n')[1]
+
+        newest = scroll('Anna', '', 3.6)
+        # L (button 4) steps to older messages. R (button 5) steps back.
         step = '3000 joy-down 4\n3040 joy-up 4\n'
-        _, one = self.run_one('Bea', 2, OPEN + sends + step, 4.2)
-        _, back = self.run_one('Cleo', 2, OPEN + sends + step + '3500 joy-down 5\n3540 joy-up 5\n', 4.6)
-        # Held, it repeats until the oldest message.
-        _, held = self.run_one('Dani', 2, OPEN + sends + '3000 joy-down 4\n4300 joy-up 4\n', 5.2)
+        one = scroll('Bea', step, 4.2)
+        back = scroll('Cleo', step + '3500 joy-down 5\n3540 joy-up 5\n', 4.6)
+        held = scroll('Dani', '3000 joy-down 4\n4300 joy-up 4\n', 5.2)
         self.assertLess(thumb_top(one), thumb_top(newest) - 6, 'L scrolls back')
         self.assertEqual(thumb_top(back), thumb_top(newest), 'R returns to the newest message')
         self.assertLess(thumb_top(held), thumb_top(one) - 6, 'holding L keeps scrolling')

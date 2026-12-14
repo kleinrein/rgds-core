@@ -183,7 +183,7 @@ class ChatTypefaceTests(unittest.TestCase):
         (folder / 'pictochat.ini').write_text('name=Anna\ncolour=2\n')
         (folder / 'state').write_text('1 0 0 ""\nhome 4\n')
         (folder / 'preferences.ini').write_text(f'schema=1\nmode=light\nfont={font}\n')
-        (folder / 'ui.ini').write_text('schema=1\nhome_layout=carousel\nbackground=plain\n')
+        (folder / 'ui.ini').write_text('schema=1\nhome_layout=carousel\nbackground=plain\nanimations=0\n')
         (folder / 'keys').write_text(chat_ui.OPEN + '700 text Hello world 123\n' + chat_ui.tap(*chat_ui.SEND, 900))
         bmp = folder / 'screen.bmp'
         result = subprocess.run(

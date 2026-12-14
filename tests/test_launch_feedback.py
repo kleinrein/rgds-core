@@ -136,16 +136,17 @@ class FeedbackUITests(unittest.TestCase):
         outside = self.crop(visible, 10, 885, 620, 60)
         self.assertGreater(len(set(outside)), 8)
         self.assertNotEqual(self.crop(base, 106, 577, 428, 290), self.crop(visible, 106, 577, 428, 290))
-        returned, counts, _ = self.exercise('100 key A\n', seconds=2)
+        # Wait for the preview result toast to leave before comparing the entire panel.
+        returned, counts, _ = self.exercise('100 key A\n', seconds=6)
         self.assertEqual(self.crop(base, 0, 480, 640, 480), self.crop(returned, 0, 480, 640, 480))
-        self.assertLess(counts['frames'], 85)
+        self.assertLess(counts['frames'], 150)  # includes the result toast entering and leaving
         self.assertEqual(counts['render_file_reads'], 0)
 
     def test_reduced_motion_loading_and_cancel(self):
         baseline, _, _ = self.exercise(animations=False)
         loading, counts, _ = self.exercise('600 key A\n', animations=False, mode='dark')
         self.assertLessEqual(counts['frames'], 5)
-        cancelled, _, _ = self.exercise('100 key A\n300 key B\n', animations=False)
+        cancelled, _, _ = self.exercise('100 key A\n300 key B\n', animations=False, seconds=5)
         self.assertNotEqual(self.crop(baseline, 0, 480, 640, 480), self.crop(loading, 0, 480, 640, 480))
         self.assertEqual(self.crop(baseline, 0, 480, 640, 480), self.crop(cancelled, 0, 480, 640, 480))
 

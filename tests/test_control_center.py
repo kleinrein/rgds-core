@@ -159,7 +159,22 @@ class ControlCenterUITests(unittest.TestCase):
         cc = self.run_ui('300 key n\n700 click 571 200\n1100 click 466 363\n')
         self.assertEqual((cc['sheet'], cc['down']), (POWER_MENU_SHEET, 1), cc)
 
+    def radios(self, wifi, bt):
+        device = self.data / 'device'
+        device.mkdir()
+        status = device / 'status.ini'
+        status.write_text(f'state=ready\nwifi_supported=1\nwifi={wifi}\nwifi_radio={wifi}\nbt_supported=1\nbt={bt}\n')
+        return status
+
+    def test_airplane_mode_restores_bluetooth_without_enabling_wifi(self):
+        status = self.radios(0, 1)
+        cc = self.run_ui('300 key n\n1200 click 370 128\n4200 click 370 128\n', seconds=8)
+        self.assertEqual(cc['queued'], 0)
+        self.assertIn('wifi=0', status.read_text())
+        self.assertIn('bt=1', status.read_text())
+
     def test_airplane_mode_turns_both_radios_off(self):
+        self.radios(1, 1)
         self.run_ui('300 key n\n1200 click 370 128\n', seconds=6)
         status = (self.data / 'device/status.ini').read_text()
         self.assertIn('wifi=0', status)

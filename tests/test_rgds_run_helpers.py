@@ -5,6 +5,7 @@ status files, written files, exit codes, output. System files live under a test 
 C++; the Python modules' constants patched to the same root), and system commands are fakes on PATH.
 """
 import os
+import re
 from pathlib import Path
 import shutil
 import signal
@@ -196,6 +197,13 @@ class HelpersTest(unittest.TestCase):
         left, right = self.status(a), self.status(b)
         for old, new in replace:
             right = right.replace(old, new) if right else right
+        # The two processes sample live free space at different times during parallel builds.
+        if left and right and "free_gb=" in left:
+            field = re.compile(r"^free_gb=(\d+\.\d)$", re.MULTILINE)
+            for status in (left, right):
+                self.assertRegex(status, field)
+                self.assertAlmostEqual(float(field.search(status)[1]), shutil.disk_usage(a).free / 1024**3, delta=1)
+            left, right = field.sub("free_gb=LIVE", left), field.sub("free_gb=LIVE", right)
         self.assertEqual(left, right)
 
     def test_device_preview_info_and_simple_operations(self):

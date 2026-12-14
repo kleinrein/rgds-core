@@ -649,8 +649,7 @@ void App::watch_display(Uint32 now) {
     }
     if (child > 0) {
         int status = 0;
-        while (waitpid(child, &status, 0) < 0 && errno == EINTR) {
-        }
+        while (waitpid(child, &status, 0) < 0 && errno == EINTR) {}
     }
     open();
     configure_sounds();

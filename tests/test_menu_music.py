@@ -63,17 +63,17 @@ class MenuMusicUITests(unittest.TestCase):
     def test_music_is_on_by_default(self):
         r = self.run_ui('100 key Right\n')
         self.assertEqual((r['menu_music'], r['music_reads'], r['music_volume']), (1, 1, 40))
-        self.assertTrue(r['music_playing'])
+        self.assertTrue(r['menu_music_playing'])
 
     def test_music_off_reads_nothing_and_opens_no_sink(self):
         r = self.run_ui('100 key Right\n', 'menu_music=0\nmenu_sounds=0\n')
-        self.assertEqual((r['menu_music'], r['music_reads'], r['music_playing'], r['sound_opens']), (0, 0, 0, 0))
+        self.assertEqual((r['menu_music'], r['music_reads'], r['menu_music_playing'], r['sound_opens']), (0, 0, 0, 0))
 
     def test_music_on_decodes_once_and_plays_without_the_cue_bank(self):
         r = self.run_ui('100 key Right\n400 key Left\n', 'menu_music=1\nmenu_sounds=0\nmusic_volume=40\n')
         self.assertEqual(r['music_reads'], 1)
         self.assertGreater(r['music_samples'], 32000 * 20)
-        self.assertTrue(r['music_playing'])
+        self.assertTrue(r['menu_music_playing'])
         self.assertTrue(r['sound_open_now'])
         self.assertEqual(r['sound_reads'], 0, 'cues stay off; only the track is read')
 

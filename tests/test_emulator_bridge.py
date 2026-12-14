@@ -338,11 +338,12 @@ int main(int argc,char** argv){
  assert(state().find("state=fast-forward-off")!=std::string::npos);
  assert(!fast_forward);
  command("quit-1","quit");test_time=2600;tick();assert(state().find("state=saving")!=std::string::npos);
+ test_time=2800;tick();assert(saving && !save_inject_at); // the save starts after the busy card
  test_time=10000;tick();assert(state().find("state=save-timeout")!=std::string::npos);assert(!quitting);
  autosave=false; // Shader/restart saves are mandatory even when home autosaves are disabled.
  command("retry","save-quit");test_time=10100;tick();assert(state().find("token=retry")!=std::string::npos);assert(saving);
  std::ofstream(root/"states/slot.dss")<<"checkpoint before exit";
- test_time=10200;tick();test_time=10900;tick();assert(state().find("state=saved")!=std::string::npos);
+ test_time=10300;tick();test_time=10900;tick();assert(state().find("state=saved")!=std::string::npos);
  std::ifstream latest(root/"auto.dss");assert(std::string(std::istreambuf_iterator<char>(latest),{})=="checkpoint before exit");
  bool saw_quit=false;for(int i=0;i<32 && SDL_PollEvent(&event);i++)if(event.type==SDL_QUIT)saw_quit=true;
  assert(saw_quit); // A real quit event follows the completed checkpoint for every core.

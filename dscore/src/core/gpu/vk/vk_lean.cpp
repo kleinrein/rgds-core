@@ -133,6 +133,9 @@ enum Pipe : u32 {
   P_TRANS_B_ND,
   P_TRANS_B_DW_ND,
   P_MASK_FAST, // RG DS: P_MASK without a fragment stage, for runs that cannot fail the alpha test
+  P_SHADOW_EARLY,
+  P_MOD_OPAQUE,
+  P_MOD_EARLY,
   P_COUNT
 }; // _ND: pass B without discard (RG DS, DS_LEAN_NODISCARD)
 }
@@ -1035,6 +1038,16 @@ std::unique_ptr<Lean> Lean::create(Device& dev, bool msaa, std::string* why, u32
 
   // Pipelines: one vertex/fragment pair, the DS rules in depth, stencil and blend state.
   auto pipeline = [&](bool wbuf, bool eq, u32 kind, bool direct, VkPipeline* out) {
+    // Mode 0 uses the original depth, stencil and blend state. Specialize
+    // only its fragment shader, keeping mixed runs on the general pipeline.
+    const bool early_shadow = kind == P_SHADOW_EARLY;
+    if (early_shadow) {
+      kind = P_SHADOW;
+    }
+    const bool modulate = kind == P_MOD_OPAQUE || kind == P_MOD_EARLY;
+    if (modulate) {
+      kind = kind == P_MOD_EARLY ? P_OPAQUE_EARLY : P_OPAQUE;
+    }
     VkPipelineShaderStageCreateInfo st[2]{};
     st[0].sType = st[1].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
     // The mask clear is a full-screen triangle; it and the shadow prep touch the stencil only (no fragment stage).
@@ -1045,17 +1058,18 @@ std::unique_ptr<Lean> Lean::create(Device& dev, bool msaa, std::string* why, u32
     const bool trans_pass =
         kind == P_TRANS_A || kind == P_TRANS_B || kind == P_TRANS_A_DW || kind == P_TRANS_B_DW || nd;
     st[1].stage = VK_SHADER_STAGE_FRAGMENT_BIT;
-    st[1].module = kind == P_OPAQUE_EARLY ? (direct ? d.mod_frag_early_d : d.mod_frag_early)
+    st[1].module = early_shadow ? d.mod_frag_early
+                   : kind == P_OPAQUE_EARLY ? (direct ? d.mod_frag_early_d : d.mod_frag_early)
                    : kind == P_TRANS_OPQ  ? (direct ? d.mod_frag_opq_d : d.mod_frag_opq)
                    : nd                   ? (direct ? d.mod_frag_trans_nd_d : d.mod_frag_trans_nd)
                    : trans_pass           ? (direct ? d.mod_frag_trans_d : d.mod_frag_trans)
                    : direct               ? (kind == P_SHADOW ? d.mod_frag_shadow_d : d.mod_frag_d)
                                           : d.mod_frag;
     st[1].pName = "main";
-    // Specialization constant 0 (lean.frag): DS_HALFPX, with the viewport offset below.
-    const VkSpecializationMapEntry sme{0, 0, sizeof(u32)};
-    const u32 halfpx = d.halfpx ? 1u : 0u;
-    const VkSpecializationInfo spec{1, &sme, sizeof halfpx, &halfpx};
+    // lean.frag constants 0 and 1 are DS_HALFPX and DS_MODULATE.
+    const VkSpecializationMapEntry sme[] = {{0, 0, sizeof(u32)}, {1, sizeof(u32), sizeof(u32)}};
+    const u32 options[] = {d.halfpx ? 1u : 0u, modulate ? 1u : 0u};
+    const VkSpecializationInfo spec{2, sme, sizeof options, options};
     st[1].pSpecializationInfo = &spec;
     const bool stencil_only = kind == P_MASK_CLEAR || kind == P_SHADOW_PREP;
     // RG DS: a mask polygon keeps its own alpha (shadow mode is a decal), so where none of a run's polygons can fail
@@ -1208,7 +1222,7 @@ std::unique_ptr<Lean> Lean::create(Device& dev, bool msaa, std::string* why, u32
     for (u32 eq = 0; eq < 2; ++eq) {
       for (u32 k = 0; k < P_COUNT; ++k) {
         if (!pipeline(wb != 0, eq != 0, k, false, &d.pipe[wb][eq][k]) ||
-            (d.direct && !pipeline(wb != 0, eq != 0, k, true, &d.pipe_d[wb][eq][k]))) {
+            (d.direct && k != P_SHADOW_EARLY && !pipeline(wb != 0, eq != 0, k, true, &d.pipe_d[wb][eq][k]))) {
           return fail("graphics pipeline");
         }
       }
@@ -1339,7 +1353,20 @@ bool Lean::submit(u32 npoly, u32 nvert, u32 ntexels, const GpuFrame& fin) {
   }
   std::memcpy(d.verts[slot].ptr, d.host_verts.data(), sizeof(GpuVert) * nvert);
   d.dev->flush(d.verts[slot], 0, sizeof(GpuVert) * nvert);
-  std::memcpy(d.post[slot].ptr, &d.host_post, sizeof(GpuPost));
+  // Keep the original table for the host's inert-fog test. The single-sample
+  // resolve reads adjacent densities in one load, as an intercept and slope.
+  GpuPost post = d.host_post;
+  if (!d.msaa) {
+    const u32 fc = post.fog_color;
+    auto six = [](u32 x) { return (x & 31u) ? ((x & 31u) * 2u + 1u) : 0u; };
+    post.fog_rb = six(fc) | (six(fc >> 10) << 16);
+    post.fog_ga = six(fc >> 5) | (fc & 0x1F0000u);
+    for (u32 i = 0; i <= 32; ++i) {
+      const u32 a = post.density[i], b = post.density[i + 1];
+      post.density[i] = (a << 17) | ((b - a) & 0xFFFFu);
+    }
+  }
+  std::memcpy(d.post[slot].ptr, &post, sizeof(GpuPost));
   d.dev->flush(d.post[slot], 0, sizeof(GpuPost));
 
   GpuFrame f = fin;
@@ -1553,6 +1580,9 @@ bool Lean::submit(u32 npoly, u32 nvert, u32 ntexels, const GpuFrame& fin) {
       k = j;
     }
   };
+  // A nonempty rear plane sets S_DRAWN on every sample. All stencil
+  // operations either preserve or set this bit, so pass A can never pass.
+  const bool covered = (cv[1].depthStencil.stencil & S_DRAWN) != 0;
   auto& pipe_set = direct ? d.pipe_d : d.pipe;
 
   // Opaque prefix: order is free (a depth test decides), so it is redrawn
@@ -1596,16 +1626,27 @@ bool Lean::submit(u32 npoly, u32 nvert, u32 ntexels, const GpuFrame& fin) {
     auto sorted = [&](u32 k) -> const GpuPoly& {
       return gp[d.key[k].second];
     };
+    // Full polygon alpha passes a modulated texture's alpha through unchanged.
+    // Exclude wireframes and fractional-alpha texture formats. For a binary
+    // texture an early run has no holes, and the late test discards every hole.
+    auto opaque_modulation = [](const GpuPoly& p) {
+      const u32 fmt = (p.texparam >> 26) & 7;
+      return (p.attr & 0x1F0030u) == 0x1F0000u && fmt != 1 && fmt != 6;
+    };
     for (u32 k = 0; k < first_ordered;) {
       const u32 c = code_of(sorted(k));
       const bool early = k < n_early, eq = (sorted(k).attr & 0x4000u) != 0;
       u32 j = k + 1;
+      // Keep the existing order and draw boundaries, including depth ties.
+      bool modulate = !(f.flags & DS_FF_DEBUG_FLAT) && opaque_modulation(sorted(k));
       while (j < first_ordered && code_of(sorted(j)) == c && (j < n_early) == early &&
              ((sorted(j).attr & 0x4000u) != 0) == eq) {
+        modulate &= opaque_modulation(sorted(j));
         ++j;
       }
       if (!(skip & (early ? 1u : 2u))) {
-        use(pipe_set[wbuf][eq][early ? P_OPAQUE_EARLY : P_OPAQUE]);
+        const Pipe kind = modulate ? (early ? P_MOD_EARLY : P_MOD_OPAQUE) : (early ? P_OPAQUE_EARLY : P_OPAQUE);
+        use(pipe_set[wbuf][eq][kind]);
         a.vkCmdSetStencilReference(cb, VK_STENCIL_FACE_FRONT_AND_BACK, S_DRAWN | c);
         draw(k, j - k);
       }
@@ -1686,7 +1727,13 @@ bool Lean::submit(u32 npoly, u32 nvert, u32 ntexels, const GpuFrame& fin) {
         a.vkCmdSetStencilReference(cb, VK_STENCIL_FACE_FRONT_AND_BACK, c);
         draw(i, n);
       }
-      use(pipes[P_SHADOW]);
+      // With no possible discard the stencil can reject masked-out fragments
+      // before shading. Direct blending needs a dual-source shader instead.
+      bool early_shadow = !direct;
+      for (u32 k = i; k < j && early_shadow; ++k) {
+        early_shadow = (gp[k].flags & DS_PF_NO_ATEST) != 0;
+      }
+      use(pipes[early_shadow ? P_SHADOW_EARLY : P_SHADOW]);
       a.vkCmdSetStencilReference(cb, VK_STENCIL_FACE_FRONT_AND_BACK, S_T | c);
       draw(i, n);
     } else if (trans) {
@@ -1709,7 +1756,7 @@ bool Lean::submit(u32 npoly, u32 nvert, u32 ntexels, const GpuFrame& fin) {
         a.vkCmdSetStencilReference(cb, VK_STENCIL_FACE_FRONT_AND_BACK, S_DRAWN | c);
         draw(i, n);
       }
-      if (!d.nostencil) {
+      if (!d.nostencil && !covered) {
         use(pipes[dw ? P_TRANS_A_DW : P_TRANS_A]);
         a.vkCmdSetStencilReference(cb, VK_STENCIL_FACE_FRONT_AND_BACK, S_DRAWN | S_T | c);
         draw(i, n);

@@ -63,7 +63,7 @@ def units():
         '-I' + str(cache / 'rcheevos-source/src'), '-Iplay/src/core/libretro', '-DRC_CLIENT_SUPPORTS_HASH'
     ]
     # mGBA's generated headers and defines, from the last host build of RG DS Play (tools/build_play.py host).
-    mgba = ROOT / 'build/play/mgba-host'
+    mgba = ROOT / 'build/play/host/mgba'
     if (mgba / 'build.ninja').is_file():
         lines = (mgba / 'build.ninja').read_text().splitlines()
         defines = next((line for line in lines if line.startswith('  DEFINES = ')), '')

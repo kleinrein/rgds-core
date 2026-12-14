@@ -97,6 +97,34 @@ At 2x, HD smooth with DS Classic runs at 59.9.
 - The 3D fragment shader is the GPU's limit, about 6 cycles a pixel on the Mali-G52. Translucent polygons are the
   largest share of a heavy scene.
 
+### Mario Kart DS starting grid, 14 December 2026
+
+The RG DS OS replay starts from the copied AMCE line-up state at frame 13,343 and holds A. To reproduce the input,
+run `python3 dscore/tools/mkdsin.py race.rec 19000 k13343:1:5000`. The player seeks past the saved frames.
+Both GCC 13.3 PGO builds used the same launch plan, an 800 MHz GPU floor, fixed scale, filters off, no rewind and
+no adaptive fallback. Count emulated frames starting in seconds 1 through 13 (12 seconds total) in `DS_CADENCE_LOG`.
+These are short race samples. The parked kart and Blooper ink measurements above cover different scenes.
+
+| Device | Scale | Before (fps) | After (fps) |
+| --- | ---: | ---: | ---: |
+| RG DS | 3x | 59.83 | 59.92 |
+| RG DS Plus | 3x | 59.67 | 59.67 |
+| RG DS | 4x | 43.08 / 43.08 | 51.17 / 50.83 |
+| RG DS Plus | 4x | 45.17 / 44.92 | 56.42 / 55.67 |
+
+The second 4x pair reversed the build order. Starting temperatures were 55–56 °C except for the first optimized
+Plus run at 51 °C. At 3x both builds were already near the display limit.
+
+The opaque shader specializes a draw only when all its polygons use modulation. Mixed draws retain the general
+shader and the original order. Non-repeating textures clamp the polygon's coordinate limits at the vertex stage,
+which removes a second clamp per fragment. The separate empty-pixel pass can be skipped on a covered rear plane.
+This last optimization did not apply to the sampled grid, which cleared to alpha zero.
+
+For the accuracy check, compare separate runs with `DS_HIRES_DUMP=120:12` and `DS_HIRES_DUMP=430:12`.
+All 24 frames at 3x on the standard unit and 24 at 4x on the Plus matched the baseline byte for byte, including
+the full 3D buffer and both screens before and after enhancement. Both [raster rules](RASTER_RULES.md) backgrounds
+passed all 16 cells under lavapipe with the usual edge and rounding allowances.
+
 ### Filter and HD costs
 
 | Item | Cost on the RG DS |

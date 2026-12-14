@@ -36,6 +36,7 @@ class MenuUiTests(unittest.TestCase):
         source.write_text(
             r'''
 #include <SDL.h>
+extern "C" int SDL_NumJoysticks(){return 0;}
 extern "C" int SDL_PollEvent(SDL_Event*){return 0;}
 extern "C" int SDL_WaitEventTimeout(SDL_Event* e,int){
  static Uint32 began=SDL_GetTicks();static int next=0;

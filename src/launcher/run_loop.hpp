@@ -724,13 +724,14 @@ int App::run() {
                << ",\"list_scroll\":" << list_scroll << ",\"status_stamp\":" << std::quoted(drawn_status_stamp) << ',';
         report << "\"shown_games\":" << model.games.size() << ",\"menu_music\":" << preferences.menu_music
                << ",\"music_volume\":" << preferences.music_volume << ",\"music_reads\":" << sounds.music_reads
-               << ",\"music_playing\":" << sounds.music_playing() << ",\"music_samples\":" << sounds.music_samples()
-               << ",\"menu_sounds\":" << preferences.menu_sounds << ",\"sound_volume\":" << preferences.sound_volume
-               << ",\"sound_master\":" << sounds.master() << ",\"home_bar_focus\":" << home_bar_focus
-               << ",\"sound_plays\":" << sounds.plays << ",\"sound_opens\":" << sounds.opens
-               << ",\"sound_releases\":" << sounds.releases << ",\"sound_open_now\":" << sounds.open_now()
-               << ",\"sound_reads\":" << sounds.reads << ",\"sound_bytes\":" << sounds.bytes()
-               << ",\"sound_active\":" << sounds.active() << ",\"sound_counts\":[";
+               << ",\"menu_music_playing\":" << sounds.music_playing()
+               << ",\"music_samples\":" << sounds.music_samples() << ",\"menu_sounds\":" << preferences.menu_sounds
+               << ",\"sound_volume\":" << preferences.sound_volume << ",\"sound_master\":" << sounds.master()
+               << ",\"home_bar_focus\":" << home_bar_focus << ",\"sound_plays\":" << sounds.plays
+               << ",\"sound_opens\":" << sounds.opens << ",\"sound_releases\":" << sounds.releases
+               << ",\"sound_open_now\":" << sounds.open_now() << ",\"sound_reads\":" << sounds.reads
+               << ",\"sound_bytes\":" << sounds.bytes() << ",\"sound_active\":" << sounds.active()
+               << ",\"sound_counts\":[";
         for (size_t i = 0; i < sounds.counts.size(); i++) {
             if (i) {
                 report << ',';

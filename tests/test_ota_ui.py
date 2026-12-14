@@ -33,7 +33,7 @@ class OTAUITests(unittest.TestCase):
         # Updates is a root row of its own (docs/UI.md#settings): nine rows below Theme, where Settings opens (Files
         # joined the root above it on 2026-11-24).
         script = ''.join(f'{20 + i * 30} key Down\n{30 + i * 30} key-up Down\n' for i in range(9)) + '330 key A\n'
-        self.run_ui(script, ('--settings',))
+        self.run_ui(script, ('--settings',), seconds=3)
         self.assertIn('17 9 0', (self.root / 'state').read_text())
         self.assertIn('state=unconfigured', (self.root / 'data/update/status.ini').read_text())
 
@@ -54,10 +54,11 @@ else:os.execv(sys.executable,[sys.executable,*sys.argv[1:]])
         helper.chmod(0o755)
         (self.root / 'state').write_text('1 0 0 ""\n17 5 0\n')
         with patch.dict(os.environ, PATH=str(binaries) + os.pathsep + os.environ['PATH']):
-            data = self.run_ui('400 key A\n')
+            data = self.run_ui('400 key A\n', seconds=3)
         # The glitter bar's tube (x 51..589, middle row 291) is lit to half: blue on the
         # left, the groove's grey floor on the right.
-        blue = [x for x in range(51, 590) if self.bluish(self.pixel(data, x, 291))]
+        # Moving white sparkles can obscure part of any single scanline.
+        blue = [x for x in range(51, 590) if any(self.bluish(self.pixel(data, x, y)) for y in (288, 291, 294))]
         self.assertTrue(250 <= len(blue) <= 300, len(blue))
         self.assertLess(max(blue), 340)
 

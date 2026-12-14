@@ -1,6 +1,7 @@
 """RG DS OS shell helpers (os/buildroot/rootfs/usr/libexec/rgds) run against fake tools and files."""
 import os
 from pathlib import Path
+import select
 import subprocess
 import tempfile
 import time
@@ -457,6 +458,25 @@ class BatteryWatchTest(unittest.TestCase):
                 (d / 'charger/online').write_text(online + '\n')
                 (d / 'now').write_text(f'{now}\n')
 
+            # Step the watcher between complete snapshots. A new charge paired with
+            # the previous timestamp would trigger the charge-rate cap.
+            tool(d / 'bin', 'sleep', 'echo ready; read -r tick\n')
+
+            def start_watch():
+                return subprocess.Popen(
+                    ['sh', str(LIBEXEC / 'battery-watch')],
+                    env=env,
+                    stdin=subprocess.PIPE,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.DEVNULL
+                )
+
+            def tick():
+                process.stdin.write(b'tick\n')
+                process.stdin.flush()
+                self.assertTrue(select.select([process.stdout], [], [], 5)[0])
+                self.assertEqual(process.stdout.readline(), b'ready\n')
+
             for name, value in (
                 ('capacity', 60), ('current_avg', -480000), ('voltage_avg', 3800000), ('charge_full', 4000000)
             ):
@@ -478,33 +498,25 @@ class BatteryWatchTest(unittest.TestCase):
             def rows():
                 return [line.split('\t') for line in history.read_text().splitlines()] if history.exists() else []
 
-            def until(count):
-                deadline = time.monotonic() + 5
-                while len(rows()) < count and time.monotonic() < deadline:
-                    time.sleep(.02)
-                self.assertEqual(len(rows()), count)
-
-            def settle():
-                time.sleep(.4)  # several readings
-
-            process = subprocess.Popen(['sh', str(LIBEXEC / 'battery-watch')], env=env, stderr=subprocess.DEVNULL)
+            process = start_watch()
             try:
-                until(1)
+                self.assertEqual(process.stdout.readline(), b'ready\n')
+                tick()
                 gauge(1010, 2390000)
-                settle()
+                tick()
                 self.assertEqual(len(rows()), 1)  # held: under five minutes since the last row
                 gauge(5000, 2380000)  # a wall-clock jump: the handheld slept
-                until(3)
+                tick()
+                self.assertEqual(len(rows()), 3)
                 gauge(5010, 2380000, 'Charging', '1')
-                until(4)
-                # five minutes on the charger, read every minute: one row at the end, 30 mA a minute put in
+                tick()
+                self.assertEqual(len(rows()), 4)
                 for step in range(1, 6):
                     gauge(5010 + 60 * step, 2380000 + 30000 * step, 'Charging', '1')
-                    settle()
-                until(5)
+                    tick()
+                self.assertEqual(len(rows()), 5)
             finally:
-                process.kill()
-                process.wait()
+                process.communicate(timeout=5)
             got = rows()
             self.assertEqual(
                 [(r[0], r[2], r[5], r[6], r[7]) for r in got], [
@@ -517,12 +529,13 @@ class BatteryWatchTest(unittest.TestCase):
             self.assertEqual(got[-1][8], '150000')
             # a restart carries the count on
             gauge(9000, 2530000, 'Charging', '1')
-            process = subprocess.Popen(['sh', str(LIBEXEC / 'battery-watch')], env=env, stderr=subprocess.DEVNULL)
+            process = start_watch()
             try:
-                until(6)
+                self.assertEqual(process.stdout.readline(), b'ready\n')
+                tick()
+                self.assertEqual(len(rows()), 6)
             finally:
-                process.kill()
-                process.wait()
+                process.communicate(timeout=5)
             self.assertEqual((rows()[-1][7], rows()[-1][8]), ('b', '150000'))
 
 

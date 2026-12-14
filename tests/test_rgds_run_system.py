@@ -208,7 +208,12 @@ class SystemControlParity(unittest.TestCase):
 
     @staticmethod
     def clean(text):
-        return re.sub(r"\d+\.\d+", "N", text)
+        return re.sub(r"\d+\.\d+", "N", SystemControlParity.command_message(text))
+
+    @staticmethod
+    def command_message(text):
+        # Python 3.15 removed the extra quotes around argv in CalledProcessError.
+        return re.sub(r"Command (\[.*?\]) returned non-zero", r"Command '\1' returned non-zero", text)
 
     def snapshot(self, base):
         files = {}
@@ -236,7 +241,7 @@ class SystemControlParity(unittest.TestCase):
                 text = text.replace(str(base), "BASE")
             elif name == "system-hardware.json":
                 text = json.dumps(json.loads(text), sort_keys=True)
-            files[relative] = text
+            files[relative] = self.command_message(text)
         return files
 
     # ---- the cases ----
@@ -288,7 +293,10 @@ class SystemControlParity(unittest.TestCase):
         base = self.root / "boost"
         sysfs, data = self.build(base)
         env = dict(
-            {k: v for k, v in os.environ.items() if not k.startswith("RGDS_")},
+            {
+                k: v
+                for k, v in os.environ.items() if not k.startswith("RGDS_")
+            },
             RGDS_SYSTEM_SYSFS=str(sysfs),
             RGDS_SYSTEM_FAKE_VOLUME=str(base / "volume.log"),
             RGDS_HELPERS_LINUX="1",
@@ -311,10 +319,10 @@ class SystemControlParity(unittest.TestCase):
         self.assertEqual(power("2"), ("1992000", "800000000", "800000000", "schedutil"))
         self.assertEqual(power("1"), ("1416000", "300000000", "600000000", "schedutil"))
         self.assertEqual(power("2"), ("1992000", "800000000", "800000000", "schedutil"))
-        subprocess.run([str(RUN), "system", "session-start", "60", "--data", str(data)],
-                       env=env,
-                       check=True,
-                       capture_output=True)
+        subprocess.run(
+            [str(RUN), "system", "session-start", "60", "--data",
+             str(data)], env=env, check=True, capture_output=True
+        )
         self.assertFalse(marker.exists())
         self.assertEqual(power("2"), ("1608000", "400000000", "800000000", "schedutil"))
 
@@ -485,7 +493,7 @@ esac
                 done = subprocess.run(command, env=env, capture_output=True, text=True, timeout=30)
                 left = sorted(p.name for p in runtime.iterdir()) if runtime.is_dir() else None
                 args = (runtime / "helper-args").read_text() if (runtime / "helper-args").exists() else None
-                outcomes.append((done.returncode, done.stdout.replace(str(helper), "HELPER"), left, args))
+                outcomes.append((done.returncode, self.clean(done.stdout.replace(str(helper), "HELPER")), left, args))
             self.assertEqual(outcomes[1], outcomes[0], mode)
             expected = {
                 "ack": ("returned", ["helper-args", "suspend-state"], "suspend\n"),

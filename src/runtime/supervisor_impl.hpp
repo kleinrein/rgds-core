@@ -1508,7 +1508,7 @@ public:
             // Opening the menu would stop the game in the middle of its save: the press waits, and the bridge's own
             // trigger files stay where they are.
             if (key && held_key != std::optional<std::string>("home")) {
-                held_key = key;
+                held_key = std::move(key);
             }
             return;
         }

@@ -1,5 +1,7 @@
 import sys
-rows = []; flips = []
+
+rows = []
+flips = []
 for line in open(sys.argv[1]):
     p = line.split()
     if not p or p[0] == "#": continue
@@ -7,7 +9,8 @@ for line in open(sys.argv[1]):
         if p[1] == "0": flips.append(int(p[3]))
     elif len(p) >= 7:
         rows.append((int(p[0]), int(p[2]), int(p[4]), int(p[5]), int(p[6])))
-flips = sorted(set(flips)); t0 = rows[0][2]
+flips = sorted(set(flips))
+t0 = rows[0][2]
 for a, b in zip(flips, flips[1:]):
     if (b - a) / 1e6 > 25 and (a - t0) / 1e9 > 10:
         # the frame whose work ended just before b

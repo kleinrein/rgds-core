@@ -70,7 +70,7 @@ class LiveThemeTests(unittest.TestCase):
             prefs = root / "preferences.ini"
             prefs.write_text("schema=1\nmode=dark\nfont=rounded\n")
             (root / "ui.ini").write_text(
-                "schema=1\nhome_layout=carousel\nbackground=plain\n"
+                "schema=1\nhome_layout=carousel\nbackground=plain\ntime_of_day=0\n"
             )  # the theme colour is read off a plain background
             bmp = root / "screen.bmp"
             command = [
@@ -110,7 +110,7 @@ class LiveThemeTests(unittest.TestCase):
             theme.write_text("schema=1\nbackground=112233\n")
             state.write_text('1 2 1 ""\n')
             (root / "ui.ini").write_text(
-                "schema=1\nhome_layout=carousel\nbackground=plain\n"
+                "schema=1\nhome_layout=carousel\nbackground=plain\ntime_of_day=0\n"
             )  # the theme colour is read off a plain background
             command = [
                 str(ROOT / "build/host/rgds-launcher"), "--preview", "--library", "--watch-assets", "--theme",

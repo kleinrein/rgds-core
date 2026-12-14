@@ -4348,6 +4348,10 @@ class App {
         }
         apply_stick_calibration(); // before the sticks are first read
         for (int i = 0; i < s.NumJoysticks(); i++) {
+            // A scripted headless preview must not mix a connected controller's live events into the fixture.
+            if (o.preview && !o.input_script.empty() && i != preview_pad) {
+                continue;
+            }
             auto* j = s.JoystickOpen(i);
             if (j) {
                 joysticks.push_back(j);

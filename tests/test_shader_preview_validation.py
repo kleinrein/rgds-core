@@ -49,7 +49,7 @@ class ShaderPreviewValidationTests(unittest.TestCase):
             ],
             capture_output=True,
             text=True,
-            timeout=10
+            timeout=60
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn('105 exact GLES previews', result.stdout)

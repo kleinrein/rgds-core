@@ -137,16 +137,16 @@ class ExperimentalLaunchTests(Fixture):
             emulators.launch_plan(ENGINE, self.app, self.data, rom)
         self.assertEqual(resume.call_args.args[-1], ENGINE)
 
-    def test_local_wireless_setting_becomes_dscore_net_mode(self):
+    def test_legacy_wireless_setting_cannot_start_a_session(self):
         rom = self.prepare()
         emulators.launch_plan(ENGINE, self.app, self.data, rom)
         config = self.data / 'emulators' / ENGINE / 'config.ini'
         self.assertIn('[net]', config.read_text())
         self.assertIn('mode = off', config.read_text())
-        for value, mode in (('1', 'auto'), ('2', 'host'), ('3', 'guest'), ('9', 'off')):
+        for value in ('1', '2', '3', '9'):
             write_fields(self.data / 'library' / game_key(rom) / 'ds-input.ini', dict(wireless=value))
             emulators.launch_plan(ENGINE, self.app, self.data, rom)
-            self.assertIn('mode = ' + mode, config.read_text())
+            self.assertIn('mode = off', config.read_text())
 
     def test_online_play_becomes_dscore_internet_mode_with_its_service(self):
         rom = self.prepare()
@@ -154,8 +154,8 @@ class ExperimentalLaunchTests(Fixture):
         ini = self.data / 'library' / game_key(rom) / 'ds-input.ini'
         for fields, mode, dns in (
             (dict(online='1'), 'internet', 'wiimmfi'), (dict(online='2'), 'internet', 'wiilink'),
-            (dict(online='1', wireless='1'), 'internet',
-             'wiimmfi'), (dict(online='0', wireless='2'), 'host', 'wiimmfi'), (dict(online='7'), 'off', 'wiimmfi')
+            (dict(online='1', wireless='1'), 'internet', 'wiimmfi'), (dict(online='0', wireless='2'), 'off',
+                                                                      'wiimmfi'), (dict(online='7'), 'off', 'wiimmfi')
         ):
             write_fields(ini, fields)
             emulators.launch_plan(ENGINE, self.app, self.data, rom)

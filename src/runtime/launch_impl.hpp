@@ -224,6 +224,7 @@ inline void unlink_or_throw(const fs::path& p) {
 // back when this goes. A link that fails leaves the game to start anyway; the engine then plays alone.
 class PlayLink {
     std::optional<Child> helper;
+    bool connected = false;
 
 public:
     PlayLink(const fs::path& app, const fs::path& data, const std::string& folder, const std::string& friend_key) {
@@ -236,11 +237,22 @@ public:
             return;
         }
         double deadline = monotonic() + 30;
-        while (!read_text(ready) && !helper->poll() && monotonic() < deadline) {
+        while (monotonic() < deadline) {
+            auto reply = read_text(ready);
+            if (reply && !reply->empty()) {
+                connected = *reply == "up\n" && !helper->poll();
+                std::cout << "Play link: " << *reply << std::flush;
+                return;
+            }
+            if (helper->poll()) {
+                break;
+            }
             sleep_seconds(0.1);
         }
-        std::cout << "Play link: " << read_text(ready).value_or("no answer\n") << std::flush;
+        std::cerr << "Play link: no answer" << std::endl;
     }
+
+    bool up() const { return connected; }
 
     PlayLink(const PlayLink&) = delete;
     PlayLink& operator=(const PlayLink&) = delete;
@@ -393,6 +405,15 @@ inline Outcome run_once(std::string core, const fs::path& app, const fs::path& d
         check_interrupt();
         if (auto friend_key = env_get(plan.env, "RGDS_PLAY_LINK"); !friend_key.empty()) {
             link = std::make_unique<PlayLink>(app, data, env_get(plan.env, "RGDS_PLAY_LINK_FOLDER"), friend_key);
+            if (!link->up()) {
+                link.reset();
+                // DSCore reads both the global and per-game profiles before its peer search.
+                auto root = player / "emulators" / core;
+                apply_ds_profile(root / "home", root / "config.ini", rom, {{"net", {{"mode", "off"}}}});
+                plan.env.erase("DS_TWIN_WAITING_FILE");
+                plan.env.erase("RGDS_PLAY_LINK");
+                plan.env.erase("RGDS_PLAY_LINK_FOLDER");
+            }
         }
         check_interrupt();
         release_launcher_display(handoff);

@@ -389,7 +389,7 @@ class AppStoreTest(unittest.TestCase):
         self.assertEqual(
             {e['id']
              for e in feed['entries']},
-            {'calculator', 'clock', 'flipbook', 'hwtest', 'notes', 'paintbox', 'puzzles', 'snake'}
+            {'calculator', 'clock', 'flipbook', 'hwtest', 'notes', 'paintbox', 'puzzles', 'snake', 'terminal'}
         )
 
     def test_file_urls_refused_outside_tests(self):

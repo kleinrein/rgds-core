@@ -20,8 +20,7 @@ layout(std430, binding = 3) readonly buffer Post { GpuPost ps; };
 layout(push_constant) uniform PC { GpuFrame f; } pc;
 layout(location = 0) in vec3 v_rgb;
 layout(location = 1) in vec2 v_st;
-layout(location = 2) flat in ivec4 v_ts;
-layout(location = 3) flat in ivec4 v_tt;
+layout(location = 2) flat in ivec4 v_wrap;
 layout(location = 4) flat in ivec4 v_tm;
 layout(location = 5) flat in vec4 v_stb;
 layout(location = 6) flat in vec2 v_af;
@@ -47,6 +46,8 @@ layout(early_fragment_tests) in;
 // RG DS (measured, DS_LEAN_HALFPX): the viewport sits half a pixel on, so
 // plain centre interpolation already reads the DS corner sample.
 layout(constant_id = 0) const bool DS_HALFPX = false;
+// Mode 0 with polygon alpha 31 and binary texture alpha. Surviving pixels are opaque.
+layout(constant_id = 1) const bool DS_MODULATE = false;
 
 // The fragment's colour, its alpha byte being what the blend multiplies by (below).
 void emit(vec3 c, float a, float ab) {
@@ -68,7 +69,7 @@ vec3 toon6(uint c) {
 }
 
 void main() {
-  if ((pc.f.flags & DS_FF_DEBUG_FLAT) != 0u) { emit(vec3(31.0), 31.0, 248.0); return; }
+  if (!DS_MODULATE && (pc.f.flags & DS_FF_DEBUG_FLAT) != 0u) { emit(vec3(31.0), 31.0, 248.0); return; }
   // The DS evaluates a pixel at its top-left corner; with vertices on pixel
   // corners that is half a pixel before the centre, so attributes are read
   // there. On an edge pixel the corner can lie outside the polygon and the
@@ -82,8 +83,8 @@ void main() {
 #endif
   vec3 v = floor(round(rgb) * 0.125);   // 9-bit colour to 6 bits (>> 3)
   float vr = v.r;                 // toon and highlight both index by the vertex red
-  int mode = v_tm.z;
-  float pa = v_af.x;
+  int mode = DS_MODULATE ? 0 : v_tm.z;
+  float pa = DS_MODULATE ? 31.0 : v_af.x;
   bool highlight = (pc.f.dispcnt & 2u) != 0u;
   // Mode 2 = toon or highlight (DISP3DCNT bit 1). Toon replaces the vertex
   // colour from the 32-entry table; highlight greys to its red and ADDS the
@@ -94,17 +95,15 @@ void main() {
   if (v_tm.w != 0) {
     // Texcoords truncate as the DS 12.4 >> 4 does; +0.01 (in 12.4 units) absorbs float error.
     ivec2 s = ivec2(floor(st + 0.01 / 16.0));
-    // Clamp (bounds 0..size-1), or repeat (bounds open, size-1 mask), mirrored
-    // on odd repeats where flipping: (size-1) - x is x ^ (size-1) for powers of two.
-    ivec2 wm = ivec2(v_ts.w, v_tt.w);
-    ivec2 cl = clamp(s, ivec2(v_ts.x, v_tt.x), ivec2(v_ts.y, v_tt.y));
-    ivec2 tc = (cl & wm) ^ (wm & -ivec2(notEqual(cl & ivec2(v_ts.z, v_tt.z), ivec2(0))));
+    // Non-repeating axes already have their texture limits in v_stb.
+    // Mirrored repeats invert the low bits of the coordinate on odd tiles.
+    ivec2 tc = (s ^ -ivec2(notEqual(s & v_wrap.xy, ivec2(0)))) & v_wrap.zw;
     vec4 t = vec4(texelFetch(texel_atlas, v_tm.xy + tc, 0));
     if ((mode & 1) != 0) {   // decal (and shadow)
       c = t.a == 0.0 ? v : t.a == 31.0 ? t.rgb : floor((t.rgb * t.a + v * (31.0 - t.a)) * (1.0 / 32.0));
     } else {                 // modulate (and toon / highlight)
       c = floor(((t.rgb + 1.0) * (v + 1.0) - 1.0) * (1.0 / 64.0));
-      a = floor(((t.a + 1.0) * (pa + 1.0) - 1.0) * (1.0 / 32.0));
+      a = DS_MODULATE ? t.a : floor(((t.a + 1.0) * (pa + 1.0) - 1.0) * (1.0 / 32.0));
     }
   }
   if (mode == 2 && highlight) c = min(c + toon6(ps.toon[uint(vr) >> 1]), vec3(63.0));
@@ -131,6 +130,7 @@ void main() {
 #elif DS_ALPHA_SEL == 2 && !defined(DS_NODISCARD)
   if (a == 31.0) discard;
 #endif
+  if (DS_MODULATE) { emit(c, 31.0, 255.0); return; }
   // Alpha byte: 0 stays 0 (undrawn), else (a + 1) * 8: the blend's SRC_ALPHA is (a + 1) / 32 to within 1/256.
   float ab = a == 0.0 ? 0.0 : min(255.0, (a + 1.0) * 8.0);
 #if defined(DS_DIRECT) && defined(DS_EARLY)

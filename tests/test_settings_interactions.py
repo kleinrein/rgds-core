@@ -55,10 +55,9 @@ class SettingsInteractionTests(unittest.TestCase):
             with self.subTest(section=section):
                 first = self.root / 'first.bmp'
                 last = self.root / 'last.bmp'
-                # Library's first rows (Scan, Systems, Artwork sources) have their own notes: start on Auto-load
-                # and stay among the rows without one (through Browser layout).
-                start = '30 key Down\n40 key Down\n50 key Down\n' if section == 'library' else ''
-                moves = 3 if section == 'library' else 4
+                # Browser layout and Default shader use the same tip. System defaults between them has its own.
+                start = '30 key Down\n40 key Down\n' if section == 'library' else ''
+                moves = 2 if section == 'library' else 4
                 self.run_ui(start, section, animations=False, screenshot=first)
                 self.run_ui(
                     start + ''.join(f'{100 + 50 * n} key Down\n' for n in range(moves)),

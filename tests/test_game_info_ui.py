@@ -94,7 +94,7 @@ class GameInfoUiTests(LauncherFixture):
 
     def test_artwork_sources_can_switch_game_info_off_and_it_is_remembered(self):
         keys = [
-            'Down', 'Down', 'Down', 'A', 'Down', 'Down', 'Down', 'A'
+            'Down', 'Down', 'Down', 'Down', 'Down', 'A', 'Down', 'Down', 'Down', 'A'
         ]  # Scan, Systems, System defaults, then Artwork sources
         self.run_ui(keys, '--settings', '--section', 'library')
         self.assertIn('game_info=0\n', (self.data / 'ui.ini').read_text())
@@ -102,7 +102,7 @@ class GameInfoUiTests(LauncherFixture):
 
     def test_auto_fetch_new_games_toggle_is_remembered(self):
         keys = [
-            'Down', 'Down', 'Down', 'A', 'Down', 'Down', 'Down', 'Down', 'Down', 'A'
+            'Down', 'Down', 'Down', 'Down', 'Down', 'A', 'Down', 'Down', 'Down', 'Down', 'Down', 'A'
         ]  # ... Artwork sources, then Auto-fetch new games
         self.run_ui(keys, '--settings', '--section', 'library')
         self.assertIn('auto_scrape=1\n', (self.data / 'ui.ini').read_text())

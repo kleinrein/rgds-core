@@ -139,7 +139,7 @@ PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=tests:runtime python3 -m unittest test_game
 
 - `tools/test.py` runs one process per test class with `SDL_AUDIODRIVER=dummy`. Failure logs go to `build/test-logs/`.
 - UI tests drive real SDL input with temporary data and skip without the host launcher.
-- `--ci` leaves out the lists at the top of `tools/test.py`: slow modules, ones needing the shader pack, and `KNOWN_RED`. Don't add to `KNOWN_RED` without a reason, and remove entries quickly.
+- `--ci --built` runs all modules except the slow PortMaster assembly test and, when the shader pack is absent, the modules that require it.
 - `test_shader_pixels` needs a real EGL/GLES (Mesa or the Android emulator's SwiftShader).
 - `tools/benchmark_runtime_idle.py --output build/runtime-overhead.json` measures runtime overhead on the host.
 - The GPU renderer has its own [raster rules test](RASTER_RULES.md).

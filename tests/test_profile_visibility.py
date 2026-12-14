@@ -15,7 +15,7 @@ from library import game_key
 
 BINARY = ROOT / 'build/host/rgds-launcher'
 LIBRARY, CONFIRM, CHOOSE, GAMES, RULES, EDIT = 0, 18, 51, 52, 53, 50
-TO_PROFILES = ['Down'] * 10 + ['a']
+TO_PROFILES = ['Up', 'a']
 RATED = {'Young': 'PEGI 3', 'Teen': 'ESRB T', 'Grown': 'PEGI 18', 'Board': 'PEGI'}
 UNRATED = ('Board', 'Plain')
 ALL = ('Young', 'Teen', 'Grown', 'Board', 'Plain')
@@ -186,14 +186,14 @@ class RouteTests(Base):
         self.add_system('gba', 'Rated.gba', 'Plain.gba')
         self.add_system('snes', 'Plain.sfc')
         (self.data / 'ui.ini').write_text('show_systems=1\n')
-        self.assertEqual(self.run_ui(systems=('gba', 'snes'))['listed_systems'], 4)  # DS, GBA, SNES and Homebrew
+        self.assertEqual(self.run_ui(systems=('gba', 'snes'))['listed_systems'], 5)  # DS, GBA, SNES and Homebrew
         folder = self.kid(age=7)
         (folder / 'ui.ini').write_text('show_systems=1\n')
-        self.assertEqual(self.run_ui(systems=('gba', 'snes'))['listed_systems'], 1)  # DS stays, the way home
+        self.assertEqual(self.run_ui(systems=('gba', 'snes'))['listed_systems'], 2)  # DS stays, the way home
         key = game_key((self.root / 'roms/gba/Plain.gba').resolve())
         (folder / 'visibility.ini').write_text(key + '=show\n')
         report = self.run_ui(systems=('gba', 'snes'))
-        self.assertEqual((report['listed_systems'], report['all_games']), (2, 2))
+        self.assertEqual((report['listed_systems'], report['all_games']), (3, 2))
 
     def test_ports_need_a_permission_on_a_kid_profile_and_no_rating_lets_them_in(self):
         self.add_system('ports', 'Game.sh')
@@ -202,7 +202,7 @@ class RouteTests(Base):
         folder = self.kid(age=-1)
         (folder / 'ui.ini').write_text('show_systems=1\n')
         report = self.run_ui(systems=('ports',))
-        self.assertEqual((report['all_games'], report['listed_systems']), (5, 1))
+        self.assertEqual((report['all_games'], report['listed_systems']), (5, 2))
         key = game_key((self.root / 'roms/ports/Game.sh').resolve())
         (folder / 'visibility.ini').write_text(key + '=show\n')
         self.assertEqual(self.run_ui(systems=('ports',))['all_games'], 5)
@@ -220,8 +220,8 @@ class PageTests(Base):
         return TO_PROFILES + ['Down', 'Down', 'a']
 
     def to_games(self):
-        # Who it's for, Name, DS name, Picture, Colour, Language, Age limit, Games with no rating, Games
-        return self.to_kid() + ['Down'] * 8 + ['a']
+        # Who it's for, Name, DS name, Birthday, DS language, Picture, Colour, Language, Age limit, Games with no rating, Games
+        return self.to_kid() + ['Down'] * 10 + ['a']
 
     def visibility(self, folder):
         return read_fields(folder / 'visibility.ini')
@@ -295,7 +295,7 @@ class PageTests(Base):
         self.kid(age=7, active=False)
         self.add_system('gba', 'Other.gba')
         report = self.run_ui(
-            self.to_games() + ['y', 'Down', 'Down', 'a'], flags=('--settings',), seconds=5, gap=90, systems=('gba',)
+            self.to_games() + ['y', 'Down', 'Down', 'a'], flags=('--settings',), seconds=5, gap=150, systems=('gba',)
         )
         self.assertEqual((report['page'], report['games_system'], report['games_rows']), (GAMES, 'gba', 2))
 
@@ -307,22 +307,22 @@ class PageTests(Base):
 
     def test_the_age_limit_and_the_switches_are_saved(self):
         folder = self.kid(age=7, active=False)
-        report = self.run_ui(self.to_kid() + ['Down'] * 6 + ['a', 'Right', 'a'], flags=('--settings',))
+        report = self.run_ui(self.to_kid() + ['Down'] * 8 + ['a', 'Right', 'a'], flags=('--settings',))
         self.assertEqual(report['page'], EDIT)
         self.assertEqual(read_fields(folder / 'profile.ini')['age'], '8')
-        self.run_ui(self.to_kid() + ['Down'] * 7 + ['a'], flags=('--settings',))
+        self.run_ui(self.to_kid() + ['Down'] * 9 + ['a'], flags=('--settings',))
         self.assertEqual(read_fields(folder / 'profile.ini')['unrated'], 'show')
         # ... Games, Games opens, then Ports and Homebrew
-        self.run_ui(self.to_kid() + ['Down'] * 10 + ['a'], flags=('--settings',), gap=90)
+        self.run_ui(self.to_kid() + ['Down'] * 12 + ['a'], flags=('--settings',), gap=90)
         self.assertEqual(read_fields(folder / 'profile.ini')['ports'], '1')
-        self.run_ui(self.to_kid() + ['Down'] * 11 + ['a'], flags=('--settings',), gap=90)
+        self.run_ui(self.to_kid() + ['Down'] * 15 + ['a'], flags=('--settings',), gap=90)
         self.assertEqual(read_fields(folder / 'profile.ini')['homebrew'], '1')
 
     def test_only_picked_and_no_limit_are_the_last_two_ages(self):
         folder = self.kid(age=16, active=False)  # the grid's last age, row 3 column 2
-        self.run_ui(self.to_kid() + ['Down'] * 6 + ['a', 'Right', 'a'], flags=('--settings',))
+        self.run_ui(self.to_kid() + ['Down'] * 8 + ['a', 'Right', 'a'], flags=('--settings',))
         self.assertEqual(read_fields(folder / 'profile.ini')['age'], '-2')
-        self.run_ui(self.to_kid() + ['Down'] * 6 + ['a', 'Right', 'a'], flags=('--settings',))
+        self.run_ui(self.to_kid() + ['Down'] * 8 + ['a', 'Right', 'a'], flags=('--settings',))
         self.assertEqual(read_fields(folder / 'profile.ini')['age'], '-1')
 
     def test_turning_a_kid_into_an_adult_and_back_starts_safe(self):
@@ -339,7 +339,7 @@ class PageTests(Base):
         folder = self.kid(age=7)
         # Settings > Profiles > Ola's page: to 13, and back out to the games.
         report = self.run_ui(
-            self.to_kid()[:-2] + ['Down', 'a'] + ['Down'] * 6 +
+            self.to_kid()[:-2] + ['Down', 'a'] + ['Down'] * 8 +
             ['a', 'Right', 'Right', 'Right', 'Right', 'Right', 'Right', 'a'] + ['Escape', 'Escape', 'Escape'],
             flags=('--settings',),
             seconds=5,
@@ -356,14 +356,17 @@ class SourceTests(unittest.TestCase):
         source = (ROOT / 'src/launcher/settings_screen.hpp').read_text()
         for page in ('ProfileGames', 'ProfileGameRules'):
             self.assertIn('settings.page == Page::' + page + ' ', source)
-        self.assertIn('settings.page == Page::ProfileEdit && edited_profile()) title =', source)
+        self.assertRegex(
+            source,
+            r'settings.page == Page::ProfileEdit && edited_profile\(\)\)\s*\{?\s*title = edited_profile\(\)->name'
+        )
 
 
 @unittest.skipUnless(BINARY.exists(), 'Build host launcher first')
 class GameOptionsTests(Base):
     def test_one_person_can_hide_a_game_and_bring_it_back(self):
         # Options on the first game (Board), to the last row: other rows differ with the system, the end does not.
-        report = self.run_ui(['x'] + ['Down'] * 9 + ['a', 'Escape'], seconds=4, gap=90)
+        report = self.run_ui(['x'] + ['Down'] * 10 + ['a', 'Escape'], seconds=4, gap=90)
         saved = read_fields(self.data / 'visibility.ini')
         self.assertEqual(saved[self.keys['Board']], 'hide')
         self.assertEqual(report['all_games'], 4)
@@ -371,9 +374,9 @@ class GameOptionsTests(Base):
 
     def test_with_profiles_the_row_says_who_sees_it(self):
         folder = self.kid(age=7, active=False)
-        report = self.run_ui(['x'] + ['Down'] * 9 + ['a'], seconds=4, gap=90)
+        report = self.run_ui(['x'] + ['Down'] * 10 + ['a'], seconds=4, gap=90)
         self.assertEqual(report['page'], RULES)
-        report = self.run_ui(['x'] + ['Down'] * 9 + ['a', 'Down', 'a'], seconds=4, gap=90)
+        report = self.run_ui(['x'] + ['Down'] * 10 + ['a', 'Down', 'a'], seconds=4, gap=90)
         self.assertEqual(report['page'], RULES)
         self.assertEqual(read_fields(folder / 'visibility.ini')[self.keys['Board']], 'show')
         self.assertFalse((self.data / 'visibility.ini').exists())
@@ -381,7 +384,7 @@ class GameOptionsTests(Base):
 
     def test_a_kid_has_no_such_row(self):
         self.kid(age=-1)
-        report = self.run_ui(['x'] + ['Down'] * 9 + ['a'], seconds=4, gap=90)
+        report = self.run_ui(['x'] + ['Down'] * 10 + ['a'], seconds=4, gap=90)
         self.assertNotEqual(report['page'], RULES)
         self.assertFalse((self.data / 'profiles/p1/visibility.ini').exists())
 
@@ -395,7 +398,7 @@ class GameOptionsTests(Base):
         self.assertEqual(report['launching'], 0)
         self.assertEqual(report['status'], 'This game is not available on this profile')
         # From the same list, its options bring it back.
-        report = self.run_ui(to_filter + ['x'] + ['Down'] * 9 + ['a', 'Escape'], seconds=5, gap=110)
+        report = self.run_ui(to_filter + ['x'] + ['Down'] * 10 + ['a', 'Escape'], seconds=5, gap=110)
         self.assertNotIn(self.keys['Plain'], read_fields(self.data / 'visibility.ini'))
         self.assertEqual(report['all_games'], 5)
 

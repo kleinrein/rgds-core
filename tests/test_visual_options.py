@@ -22,7 +22,7 @@ class VisualOptionsTests(unittest.TestCase):
             'schema=1\nhome_layout=carousel\nbackground=plain\n'
         )  # the carousel rail over a plain background
 
-    def run_ui(self, script='', extra=()):
+    def run_ui(self, script='', extra=(), seconds=1):
         path = self.root / 'input.txt'
         path.write_text(script)
         bmp = self.root / 'screen.bmp'
@@ -32,7 +32,8 @@ class VisualOptionsTests(unittest.TestCase):
                 str(self.root / 'data'), '--preferences',
                 str(self.prefs), '--state',
                 str(self.root / 'state'), '--input-script',
-                str(path), '--seconds', '1', '--screenshot',
+                str(path), '--seconds',
+                str(seconds), '--screenshot',
                 str(bmp), *extra
             ],
             cwd=ROOT,
@@ -76,8 +77,8 @@ class VisualOptionsTests(unittest.TestCase):
         self.assertIn('icon_style=pixel', (self.root / 'ui.ini').read_text())
 
     def test_language_is_first_and_sorted_italian_is_touch_reachable(self):
-        # English, then the native names sorted: Italiano is the eighth row, 48 px apart
-        self.run_ui('20 key A\n40 key-up A\n200 click 180 348\n', ('--settings', '--section', 'system'))
+        # English, then the native names sorted: Italiano is the eighth row, 40 px apart
+        self.run_ui('20 key A\n40 key-up A\n200 click 180 392\n', ('--settings', '--section', 'system'))
         self.assertIn('language=it-IT', (self.root / 'ui.ini').read_text())
 
     def test_touch_can_scroll_to_the_last_languages_and_back_to_english(self):

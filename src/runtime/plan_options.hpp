@@ -932,26 +932,8 @@ inline IniUpdates ds_input_profile() {
 }
 
 // emulator_profiles.dsperate_input_profile: pins RG DS Core's input aliases after the engine's per-game layers.
-inline void dsperate_input_profile(const fs::path& home, const fs::path& config, const fs::path& rom,
-                                   const IniUpdates& extra, bool pen_stick) {
-    auto profile = ds_input_profile();
-    for (auto& [k, v] : profile[1].second) {
-        if (k == "stylus_axis") {
-            v = pen_stick ? "right" : "none";
-        }
-    }
-    for (auto& [name, section] : extra) {
-        bool replaced = false;
-        for (auto& [n, s] : profile) {
-            if (n == name) {
-                s = section;
-                replaced = true;
-            }
-        }
-        if (!replaced) {
-            profile.emplace_back(name, section);
-        }
-    }
+inline void apply_ds_profile(const fs::path& home, const fs::path& config, const fs::path& rom,
+                             const IniUpdates& profile) {
     section_config(config, profile);
     auto native = home / ".config/dsperate/games";
     std::set<std::string> paths = {S(native / (py_stem(rom) + ".ini"))};
@@ -972,6 +954,29 @@ inline void dsperate_input_profile(const fs::path& home, const fs::path& config,
             section_config(path, profile);
         }
     }
+}
+
+inline void dsperate_input_profile(const fs::path& home, const fs::path& config, const fs::path& rom,
+                                   const IniUpdates& extra, bool pen_stick) {
+    auto profile = ds_input_profile();
+    for (auto& [k, v] : profile[1].second) {
+        if (k == "stylus_axis") {
+            v = pen_stick ? "right" : "none";
+        }
+    }
+    for (auto& [name, section] : extra) {
+        bool replaced = false;
+        for (auto& [n, s] : profile) {
+            if (n == name) {
+                s = section;
+                replaced = true;
+            }
+        }
+        if (!replaced) {
+            profile.emplace_back(name, section);
+        }
+    }
+    apply_ds_profile(home, config, rom, profile);
 }
 
 // ---- controls.py (the stick bindings a plan reads) ---------------------------------------------------------------

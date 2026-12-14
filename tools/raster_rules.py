@@ -24,12 +24,16 @@ CELLS = [  # (column, row): name
     ((0, 0), 'marker'), ((1, 0), 'same id over alpha-0 texels'), ((2, 0), 'other id over alpha-0 texels'), ((3, 0), 'depth-write cut-out'),
     ((0, 1), 'cut-out without depth write'), ((1, 1), 'depth-equal decal'), ((2, 1), 'shadow over id 0 / own id'), ((3, 1), 'alpha test, same id over it'),
     ((0, 2), 'alpha-31 A5I3, same id over opaque texels'), ((1, 2), 'fog by depth'), ((2, 2), 'toon shading'), ((3, 2), 'decal blend'),
-    ((0, 3), 'repeat + flip wrap, opaque cut-out'), ((1, 3), 'translucent over empty rear plane'), ((2, 3), 'opaque overlap order'), ((3, 3), 'alpha-31 A3I5, same id over opaque texels'),
+    ((0, 3), 'repeat + flip wrap, opaque cut-out'), ((1, 3), 'translucent over rear plane'), ((2, 3), 'opaque overlap order'), ((3, 3), 'alpha-31 A3I5, same id over opaque texels'),
 ]
 MASK = 0x1F3F3F3F  # RGB666 + 5-bit alpha of a 3D layer record word
 
 
-def build():
+def rom_path(covered):
+    return OUT / ('raster-rules-covered.nds' if covered else 'raster-rules.nds')
+
+
+def build(covered=False):
     OUT.mkdir(parents=True, exist_ok=True)
     llvm = Path(os.environ.get('LLVM_BIN', '/opt/homebrew/opt/llvm/bin'))
     (OUT / 'start.s').write_text(
@@ -40,6 +44,7 @@ def build():
     )
     flags = ['-target', 'arm-none-eabi', '-mcpu=arm946e-s', '-marm', '-O2', '-ffreestanding', '-fno-builtin', '-Wall']
     subprocess.run([llvm / 'clang', *flags, '-c', OUT / 'start.s', '-o', OUT / 'start.o'], check=True)
+    if covered: flags.append('-DCOVERED_REAR')
     subprocess.run(
         [llvm / 'clang', *flags, '-c', ROOT / 'tests/fixtures/raster_rules/arm9.c', '-o', OUT / 'main.o'], check=True
     )
@@ -79,16 +84,16 @@ def build():
 
     struct.pack_into('<H', image, 0x15c, crc(image[0xc0:0x15c]))
     struct.pack_into('<H', image, 0x15e, crc(image[:0x15e]))
-    rom = OUT / 'raster-rules.nds'
+    rom = rom_path(covered)
     rom.write_bytes(image)
     print(rom)
     return rom
 
 
-def run(engine, out, gpu_env, local, frame=20):
+def run(engine, out, gpu_env, local, frame=20, covered=False):
     out = Path(out).resolve()
     out.mkdir(parents=True, exist_ok=True)
-    rom = OUT / 'raster-rules.nds'
+    rom = rom_path(covered)
     gpu_dir = out / 'gpu'
     gpu_dir.mkdir(exist_ok=True)
     for f in gpu_dir.glob('*.raw'):
@@ -215,6 +220,7 @@ def main():
         metavar='KEY=VALUE',
         help='run/all: engine environment for the GPU run (e.g. DS_LEAN_NODISCARD=1)'
     )
+    p.add_argument('--covered-rear', action='store_true', help='build/run/all: use a rear plane with alpha 17')
     p.add_argument('--local', action='store_true', help='run/all: run the engine here instead of in the Lima VM')
     p.add_argument('--frame', type=int, default=20, help='run/all: the frame to dump (the scene is static)')
     p.add_argument(
@@ -226,10 +232,10 @@ def main():
     )
     a = p.parse_args()
     ok = True
-    if a.command in ('build', 'all'): build()
+    if a.command in ('build', 'all'): build(a.covered_rear)
     if a.command in ('run', 'all'):
         if not a.engine: p.error('--engine is required')
-        run(Path(a.engine).resolve(), a.out, a.gpu_env, a.local, a.frame)
+        run(Path(a.engine).resolve(), a.out, a.gpu_env, a.local, a.frame, a.covered_rear)
     if a.command == 'compare': ok = compare(a.dir or a.out, a.tolerance)
     if a.command == 'all': ok = compare(a.out, a.tolerance)
     sys.exit(0 if ok else 1)

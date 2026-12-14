@@ -120,28 +120,60 @@ std::string read_file(const std::string& path) {
     return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
 }
 
-std::string shell_quote(const std::string& s) {
-    std::string out = "'";
-    for (char c : s) {
-        if (c == '\'') {
-            out += "'\\''";
-        } else {
-            out += c;
+// Both key operations have fixed arguments. Keep file names and the host comment as individual arguments.
+bool keygen(std::vector<std::string> args, std::string* output = nullptr) {
+    std::vector<char*> argv;
+    argv.reserve(args.size() + 1);
+    for (auto& arg : args) {
+        argv.push_back(arg.data());
+    }
+    argv.push_back(nullptr);
+    int fds[2];
+    if (pipe(fds) < 0) {
+        return false;
+    }
+    const pid_t pid = fork();
+    if (pid == 0) {
+        close(fds[0]);
+        const int null = open("/dev/null", O_RDWR);
+        if (null < 0 || dup2(null, STDIN_FILENO) < 0 || dup2(null, STDERR_FILENO) < 0 ||
+            dup2(fds[1], STDOUT_FILENO) < 0) {
+            _exit(127);
+        }
+        if (null > STDERR_FILENO) {
+            close(null);
+        }
+        if (fds[1] > STDERR_FILENO) {
+            close(fds[1]);
+        }
+        execvp(argv[0], argv.data());
+        _exit(127);
+    }
+    close(fds[1]);
+    if (pid < 0) {
+        close(fds[0]);
+        return false;
+    }
+    char buf[512];
+    ssize_t n;
+    while ((n = read(fds[0], buf, sizeof(buf))) != 0) {
+        if (n < 0) {
+            if (errno == EINTR) {
+                continue;
+            }
+            break;
+        }
+        if (output) {
+            output->append(buf, size_t(n));
         }
     }
-    return out + "'";
-}
-
-std::string run_capture(const std::string& command) {
-    std::string out;
-    if (FILE* p = popen(command.c_str(), "r")) {
-        char buf[512];
-        while (size_t n = fread(buf, 1, sizeof(buf), p)) {
-            out.append(buf, n);
-        }
-        pclose(p);
-    }
-    return out;
+    close(fds[0]);
+    int status = 0;
+    pid_t done;
+    do {
+        done = waitpid(pid, &status, 0);
+    } while (done < 0 && errno == EINTR);
+    return done == pid && WIFEXITED(status) && WEXITSTATUS(status) == 0;
 }
 
 std::string program_dir(const char* argv0) {
@@ -258,6 +290,7 @@ constexpr int kb_top = 62, kb_rows = 6;
 
 std::vector<TermKey> letters(const std::string& lower, const std::string& upper) {
     std::vector<TermKey> row;
+    row.reserve(lower.size());
     for (size_t i = 0; i < lower.size(); i++) {
         row.push_back(ch(std::string(1, lower[i]), std::string(1, upper[i])));
     }
@@ -380,6 +413,7 @@ public:
 
     void save(kit::Store& s) const override {
         std::vector<std::string> lines;
+        lines.reserve(hosts_.size());
         for (const auto& h : hosts_) {
             lines.push_back(h.encode());
         }
@@ -734,7 +768,7 @@ private:
                     "Key added.'",
                     key_path() + ".pub"};
                 wrapped.insert(wrapped.end(), argv.begin(), argv.end());
-                argv = wrapped;
+                argv = std::move(wrapped);
                 session_title_ = tr("Adding your key") + ": " + h.title();
             }
         }
@@ -1137,10 +1171,8 @@ private:
             change_text_size(0);
         }
         bool dragging = false;
-        if (in.touch.down || in.touch.ended) {
-            if (in.touch.start_y >= list_top && in.touch.start_y < list_bottom) {
-                dragging = list_.touch(in, now());
-            }
+        if ((in.touch.down || in.touch.ended) && in.touch.start_y >= list_top && in.touch.start_y < list_bottom) {
+            dragging = list_.touch(in, now());
         }
         if (in.touch.tap()) {
             const int x = in.touch.x, y = in.touch.y;
@@ -1376,7 +1408,7 @@ private:
         confirm_ = 0;
         fingerprint_.clear();
         if (have_key()) {
-            fingerprint_ = run_capture("ssh-keygen -lf " + shell_quote(key_path() + ".pub") + " 2>/dev/null");
+            keygen({"ssh-keygen", "-lf", key_path() + ".pub"}, &fingerprint_);
             while (!fingerprint_.empty() && (fingerprint_.back() == '\n' || fingerprint_.back() == '\r')) {
                 fingerprint_.pop_back();
             }
@@ -1408,9 +1440,8 @@ private:
         char host[128] = "rgds";
         gethostname(host, sizeof(host) - 1);
         const std::string comment = std::string("terminal@") + host;
-        const std::string cmd = "ssh-keygen -q -t ed25519 -N '' -C " + shell_quote(comment) + " -f " +
-                                shell_quote(fresh) + " </dev/null >/dev/null 2>&1";
-        if (std::system(cmd.c_str()) != 0 || !fs::exists(fresh + ".pub", ec)) {
+        if (!keygen({"ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", comment, "-f", fresh}) ||
+            !fs::exists(fresh + ".pub", ec)) {
             toast(tr("Could not make a key"), 3);
             return;
         }
@@ -1779,7 +1810,11 @@ private:
             std::istringstream words(text);
             std::string w;
             while (words >> w) {
-                std::string trial = lineout.empty() ? w : lineout + " " + w;
+                std::string trial = lineout;
+                if (!trial.empty()) {
+                    trial += ' ';
+                }
+                trial += w;
                 if (font().measure(trial, 20) > card.w - 40) {
                     kit::text(c, font(), card.x + 20, y, lineout, 20, L.ink);
                     y += 28;

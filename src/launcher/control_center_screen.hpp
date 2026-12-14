@@ -392,7 +392,11 @@ void App::cc_toggle_airplane() {
         return notify("Not on this profile");
     }
     if (cc_airplane()) {
-        cc_queue("device.wifi-on");
+        // When both radios started off there is no previous state to restore.
+        if (cc.airplane_wifi || !cc.airplane_bt) {
+            cc_queue("device.wifi-on");
+        }
+        cc.airplane_wifi = false;
         if (cc.airplane_bt && device_status["bt_supported"] != "0") {
             cc_queue("device.bt-on");
         }

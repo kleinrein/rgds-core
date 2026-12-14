@@ -269,7 +269,7 @@ inline std::vector<uint8_t> cc_glyph_coverage(CcGlyph glyph, int size) {
                     sum += std::clamp(.5f - d * 2, 0.f, 1.f);
                 }
             }
-            out[size_t(y) * size_t(size) + size_t(x)] = uint8_t(sum / 4 * 255 + .5f);
+            out[size_t(y) * size_t(size) + size_t(x)] = uint8_t(std::lround(sum / 4 * 255));
         }
     }
     return out;

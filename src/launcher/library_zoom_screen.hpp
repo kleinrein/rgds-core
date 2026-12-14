@@ -687,9 +687,6 @@ void App::zoom_prepare() {
 // The wall, or the morph between two levels. False at level 0, where the library draws itself.
 bool App::zoom_render(SDL_Renderer* r, int y, bool prepass) {
     const size_t count = model.games.size();
-    if (prepass && !zoom.pinching && !zoom.animating && zoom_allowed()) {
-        zoom_sprites_warm(r);
-    }
     if (!zoom.shown() || home_menu || systems_menu || !count || zoom.level <= .0005) {
         if (zoom.shown() && !zoom.pinching && !zoom.animating && zoom.target == 0) {
             zoom.reset();

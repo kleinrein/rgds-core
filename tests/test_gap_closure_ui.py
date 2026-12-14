@@ -101,8 +101,8 @@ class GapClosureUiTests(unittest.TestCase):
         self.assertEqual(r['render_file_reads'], 0)
 
     def test_automatic_download_setting_is_persisted(self):
-        # Updates is the root row under System since the settings regroup: back out of System, one Down, A.
-        self.run_ui(['B', 'Down', 'A'] + ['Down'] * 6 + ['A', 'Down', 'A'], mode='system')
+        # Updates is the root row under System since the settings regroup: back out of System, past Files to Updates.
+        self.run_ui(['B', 'Down', 'Down', 'A'] + ['Down'] * 6 + ['A', 'Down', 'A'], mode='system')
         self.assertEqual(read_fields(self.data / 'experience.ini')['auto_update'], '2')
 
     def test_export_import_picker_has_no_duplicate_and_lists_archive(self):

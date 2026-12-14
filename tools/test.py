@@ -45,37 +45,6 @@ LAUNCHER = ROOT / "build/host/rgds-launcher"
 NEEDS_SHADERS = ["shader_pixels", "shader_preview_validation"]
 # Over a minute: assembles the whole compat layer
 SLOW = ["portmaster"]
-# Modules known to fail, left out by --ci. Emptied 2026-12-01 (docs/DEVELOPMENT.md#tests): keep it empty; a module
-# listed here should name its reason and come out again within days.
-KNOWN_RED = [
-    # Exposed 2026-12-01 when CI started building the launcher: these UI modules had been skipping, and drifted (moved
-    # rows, new settings, profile work in progress). Triage in docs/DEVELOPMENT.md#tests.
-    "achievements_ui",
-    "cover_browser",
-    "cpu_governor",
-    "emulator_bridge",
-    "game_info_ui",
-    "gap_closure_ui",
-    "haptics",
-    "launch_feedback",
-    "launcher_return",
-    "menu_music",
-    "menu_sounds",
-    "play",
-    "play_runtime",
-    "profile_lock",
-    "profile_upgrade",
-    "profile_visibility",
-    "profiles",
-    "profiles_ui",
-    "rgds_experimental",
-    "scraper",
-    "settings",
-    "settings_interactions",
-    "systems_ui",
-    "visual_options"
-]
-
 # A class that hangs is killed after this long and reported as an error.
 UNIT_TIMEOUT = 900
 
@@ -163,6 +132,8 @@ def environment(tmp: Path) -> dict[str, str]:
     env = dict(os.environ)
     env["PYTHONPATH"] = os.pathsep.join(filter(None, [str(TESTS), str(ROOT / "runtime"), env.get("PYTHONPATH")]))
     env["SDL_AUDIODRIVER"] = "dummy"
+    # Keep palette and music fixtures independent of the hour on the build host.
+    env["RGDS_CLOCK"] = "2026-06-15 12:00"
     env["TMPDIR"] = str(tmp)
     env["TEMP"] = env["TMP"] = str(tmp)
     env["PYTHONDONTWRITEBYTECODE"] = "1"
@@ -218,13 +189,15 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("filters", nargs="*", help="run only modules whose name contains one of these")
     parser.add_argument("-j", "--jobs", type=int, default=min(8, os.cpu_count() or 1), help="worker processes")
-    parser.add_argument("--ci", action="store_true", help="leave out the needs-build, slow and known-red modules")
+    parser.add_argument(
+        "--ci", action="store_true", help="leave out slow modules and unavailable build or shader fixtures"
+    )
     parser.add_argument("--no-build", action="store_true", help="leave out the modules that need build/host")
     parser.add_argument(
         "--built", action="store_true", help="with --ci: build/host/rgds-launcher is built, keep the UI modules"
     )
     parser.add_argument("--no-slow", action="store_true", help="leave out the slow modules")
-    parser.add_argument("--no-known-red", action="store_true", help="leave out the known-red modules")
+    parser.add_argument("--no-known-red", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--exclude", action="append", default=[], help="module name (without test_) to leave out")
     parser.add_argument("-v", "--verbose", action="store_true", help="unittest -v in each worker (shows in logs)")
     parser.add_argument("--list", action="store_true", help="print the planned units and exit")
@@ -240,8 +213,6 @@ def main() -> int:
         exclude += NEEDS_SHADERS
     if args.ci or args.no_slow:
         exclude += SLOW
-    if args.ci or args.no_known_red:
-        exclude += KNOWN_RED
 
     try:
         times = json.loads(TIMES.read_text())

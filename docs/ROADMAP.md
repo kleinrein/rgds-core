@@ -59,7 +59,7 @@ Open work, carried over from the old plan files. An item here is not a promise, 
 
 ## Code
 
-- Clear `KNOWN_RED` in `tools/test.py`; run `play-lint` on CI.
+- Run `play-lint` on CI.
 - Port the remaining save, sleep and switcher tests, then delete `tests/reference/` and the Python launch plans.
 - One shared SHA-256, `system_of` and fields reader; one systems table for launcher, runtime, Play and Python.
 - Split the launcher into translation units and the largest files; share objects in `build_play.py`.
