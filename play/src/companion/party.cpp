@@ -132,6 +132,7 @@ bool Party::read_pokemon3(Core& core, std::vector<PartyMember>& team, uint64_t& 
     if (count > 6) {
         count = 0; // not loaded yet
     }
+    bool any_plain = false;
     for (int i = 0; i < count; ++i) {
         const uint32_t base = spec_.slots + uint32_t(i) * 100;
         uint8_t raw[100];
@@ -152,10 +153,11 @@ bool Party::read_pokemon3(Core& core, std::vector<PartyMember>& team, uint64_t& 
         // CFRU hacks on FireRed (Pokémon Unbound among them) keep the four blocks
         // unencrypted, growth first, and leave the checksum at 0: read those as
         // they are. Their species list is not FireRed's, so they show no icons.
-        const bool plain = (raw[0x1C] | raw[0x1D]) == 0 && (m.species <= 0 || m.species > 1000);
+        const int as_is = int(u32(0x20) & 0xFFFF);
+        const bool plain = (raw[0x1C] | raw[0x1D]) == 0 && as_is > 0 && as_is <= 2047;
         if (plain) {
-            m.species = int(u32(0x20) & 0xFFFF);
-            plain_ = true;
+            m.species = as_is;
+            any_plain = true;
         }
         m.egg = (raw[0x13] & 0x04) != 0;
         m.name = m.egg ? "Egg" : pokemon3_text(raw + 8, 10);
@@ -178,6 +180,7 @@ bool Party::read_pokemon3(Core& core, std::vector<PartyMember>& team, uint64_t& 
         }
         team.push_back(std::move(m));
     }
+    plain_ = any_plain;
     return true;
 }
 
@@ -267,7 +270,7 @@ void Party::draw(Canvas& out, const Look& look, const Font& font, uint64_t frame
         // The icon at a whole scale on a slot, stepping like the game's own party screen.
         const int scale = std::max(1, std::min(2, (ch - 20) / 32)), box = 32 * scale + 8;
         int tx = x + 16;
-        if (spec_.icons) {
+        if (spec_.icons && !plain_) {
             const int bx = x + 12, by = y + (ch - box) / 2;
             out.rounded_rect(bx, by, box, box, 12, look.slot);
             if (const Icon* ic = icon(p.species)) {

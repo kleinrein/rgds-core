@@ -1,8 +1,8 @@
 #pragma once
-// The launcher's small helpers in rgds-run (docs/CPP_RUNTIME_PLAN.md, phase 4): `rgds-run <name> <the Python
-// script's own arguments>`. What is ported here answers without an interpreter; anything else (an operation not
-// ported, an argument this parser does not know, a system this code does not cover) runs the Python script itself,
-// in this same process, with the same arguments, so the launcher never has to know which one answered.
+// The launcher's small helpers in rgds-run (docs/ARCHITECTURE.md#game-runner): `rgds-run <name> <the Python script's
+// own arguments>`. What is ported here answers without an interpreter; anything else (an operation not ported, an
+// argument this parser does not know, a system this code does not cover) runs the Python script itself, in this same
+// process, with the same arguments, so the launcher never has to know which one answered.
 //
 //   rgds-run artwork index --data DATA --rom-dir DIR...            runtime/scraper.py (index only)
 //   rgds-run device <action> --app APP --data DATA [--preview]     runtime/device_services.py

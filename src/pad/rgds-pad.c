@@ -1,4 +1,4 @@
-/* rgds-pad: the RG DS's buttons, sticks and rumble as one game pad (docs/OWN_BSP_PLAN.md, Phase C step 2).
+/* rgds-pad: the RG DS's buttons, sticks and rumble as one game pad (docs/BOARD.md#input-pad).
  *
  * RG DS OS's kernel runs the mainline input drivers, which describe the controls as separate devices:
  * gpio-keys-control (the buttons), adc-joystick (the four stick channels behind the analog mux, raw) and
@@ -9,6 +9,9 @@
  * sees the controls twice. It opens them through its own device nodes made from sysfs (in /dev/rgds-pad), so a
  * restart still finds them,
  * and puts their /dev/input nodes back when it is stopped.
+ *
+ * The owner's stick calibration (rgds_stick_cal.h) is applied to what is reported. The launcher writes it to
+ * /run/rgds/stick-calibration; a change there takes effect within a quarter of a second.
  *
  * Exit status 3: nothing to do (no mainline buttons and sticks, or a kernel joypad already there, as on the RG DS
  * Plus, whose tree still uses ROCKNIX's driver). rcS then stops restarting it. It writes /run/rgds/pad-ready once the
@@ -33,12 +36,14 @@
 #include <unistd.h>
 
 #include "rgds_pad_axes.h"
+#include "rgds_stick_cal.h"
 
 #define NAME "retrogame_joypad"
 #define PHYS "rocknix-singleadc-joypad/input0"
 /* on /dev (devtmpfs), not /run, which is mounted nodev; nothing scans this folder for controllers */
 #define NODES "/dev/rgds-pad"
 #define READY "/run/rgds/pad-ready"
+#define CALIBRATION "/run/rgds/stick-calibration"
 #define BITS(n) (((n) + 8 * sizeof(long) - 1) / (8 * sizeof(long)))
 #define TEST(bit, array) ((array[(bit) / (8 * sizeof(long))] >> ((bit) % (8 * sizeof(long)))) & 1)
 
@@ -62,6 +67,7 @@ static int debug;
 static const int* channel_code = rgds_pad_state_code;
 static struct rgds_pad_axis axis[4];
 static int raw[4];
+static struct rgds_stick_cal cal;
 
 static int ff_map[FF_MAX_EFFECTS > 64 ? 64 : FF_MAX_EFFECTS];
 
@@ -358,14 +364,44 @@ static void set_held(unsigned long* held, int code, int down) {
     }
 }
 
+/* The calibration file, read again when it has been replaced: 1 when what applies changed. A missing or unreadable
+ * file means no calibration. */
+static int load_calibration(void) {
+    static struct timespec seen;
+    static ino_t inode;
+    struct stat st;
+    struct rgds_stick_cal next;
+    char line[256];
+    if (stat(CALIBRATION, &st)) {
+        memset(&st, 0, sizeof st);
+    }
+    if (st.st_ino == inode && st.st_mtim.tv_sec == seen.tv_sec && st.st_mtim.tv_nsec == seen.tv_nsec) {
+        return 0;
+    }
+    inode = st.st_ino;
+    seen = st.st_mtim;
+    rgds_stick_cal_reset(&next);
+    if (inode && read_line(CALIBRATION, line, sizeof line) == 0 && !rgds_stick_cal_parse(line, &next)) {
+        say("ignoring a bad %s", CALIBRATION);
+    }
+    cal = next;
+    return 1;
+}
+
 static void report_sticks(int pad) {
+    /* rgds_pad_stick_states: the right stick first, then the left */
     for (int p = 0; p < 2; p++) {
         int a = rgds_pad_stick_states[p][0], b = rgds_pad_stick_states[p][1];
         if (!rgds_pad_stick(&axis[a], raw[a], &axis[b], raw[b])) {
             continue;
         }
-        emit(pad, EV_ABS, axis[a].code, rgds_pad_report(&axis[a]));
-        emit(pad, EV_ABS, axis[b].code, rgds_pad_report(&axis[b]));
+        const struct rgds_pad_axis* x =
+            axis[a].code == RGDS_PAD_ABS_X || axis[a].code == RGDS_PAD_ABS_RX ? &axis[a] : &axis[b];
+        const struct rgds_pad_axis* y = x == &axis[a] ? &axis[b] : &axis[a];
+        int vx = rgds_pad_report(x), vy = rgds_pad_report(y);
+        rgds_stick_cal_apply(&cal, x->code == RGDS_PAD_ABS_X ? 0 : 1, &vx, &vy);
+        emit(pad, EV_ABS, x->code, vx);
+        emit(pad, EV_ABS, y->code, vy);
     }
     emit(pad, EV_SYN, SYN_REPORT, 0);
 }
@@ -452,7 +488,8 @@ static void on_signal(int sig) {
     stopping = 1;
 }
 
-/* Off the emulation core (CPU 3, docs/OWN_OS_PLAN.md) and ahead of ordinary work, so a press is passed on at once. */
+/* Off the emulation core (CPU 3, docs/OS.md#cpu-and-gpu-layout) and ahead of ordinary work, so a press is passed on at
+   once. */
 static void placement(void) {
     cpu_set_t cpus;
     struct sched_param param = {10};
@@ -503,6 +540,8 @@ int main(void) {
     name_pad_js();
     memset(held, 0, sizeof held);
     sync_keys(pad, held);
+    rgds_stick_cal_reset(&cal);
+    load_calibration();
     report_sticks(pad);
     placement();
 
@@ -522,11 +561,14 @@ int main(void) {
     struct pollfd fds[3] = {{keys.fd, POLLIN, 0}, {sticks.fd, POLLIN, 0}, {pad, POLLIN, 0}};
     struct input_event ev;
     while (!stopping) {
-        if (poll(fds, 3, -1) < 0) {
+        if (poll(fds, 3, 250) < 0) {
             if (errno == EINTR) {
                 continue;
             }
             break;
+        }
+        if (load_calibration()) {
+            report_sticks(pad);
         }
         if (fds[0].revents & (POLLERR | POLLHUP) || fds[1].revents & (POLLERR | POLLHUP)) {
             break;

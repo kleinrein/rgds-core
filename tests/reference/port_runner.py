@@ -1,4 +1,4 @@
-"""The in-game menu for a PortMaster port (docs/PORTMASTER_PLAN.md, sections 7 and 8).
+"""The in-game menu for a PortMaster port (docs/PORTS.md#runner, docs/PORTS.md#panels).
 
 A port is a script with a tree of processes (bash, the game, gptokeyb), not one
 engine with our bridge inside it, so the menu works from outside:

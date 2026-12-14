@@ -1,8 +1,8 @@
 #pragma once
-// Pictures for rgds-run: runtime/screenshots.py's Picture, BMP and PNG code (docs/CPP_RUNTIME_PLAN.md, phase 4).
-// SDL's 24/32-bit BMPs in, our 24-bit top-down BMPs and 8-bit RGB PNGs out; nearest-neighbour scaling so a game's
-// pixels stay sharp. zlib is loaded when first needed (the build links none), as plan_util.hpp's ZIP reader does;
-// with the same zlib and level the PNGs come out byte for byte as Python's zlib.compress writes them.
+// Pictures for rgds-run: runtime/screenshots.py's Picture, BMP and PNG code (docs/ARCHITECTURE.md#game-runner). SDL's
+// 24/32-bit BMPs in, our 24-bit top-down BMPs and 8-bit RGB PNGs out; nearest-neighbour scaling so a game's pixels stay
+// sharp. zlib is loaded when first needed (the build links none), as plan_util.hpp's ZIP reader does; with the same
+// zlib and level the PNGs come out byte for byte as Python's zlib.compress writes them.
 #include "common.hpp"
 #include "plan_util.hpp"
 

@@ -70,7 +70,7 @@ void App::restore_state() {
             return;
         }
     }
-    if (file && page == int(Page::Controls) && focus >= 0 && focus < controls_rows) {
+    if (file && page == int(Page::Controls) && focus >= 0 && focus <= controls_rows) {
         std::string marker, tail;
         int per_game = 0, parent = int(o.game_menu ? Page::QuickMenu : Page::Settings), saved_parent = parent;
         file >> marker >> per_game;
@@ -98,7 +98,7 @@ void App::restore_state() {
                   : page == int(Page::Achievements)   ? 1
                   : page == int(Page::Appearance)     ? 8
                   : page == int(Page::DisplayOptions) ? 2
-                  : page == int(Page::System)         ? (o.rgds_os ? 7 : 8) - 1
+                  : page == int(Page::System)         ? (o.rgds_os ? 9 : 10) - 1
                   : page == int(Page::Wifi)      ? std::max(0, std::atoi(device_status["network_count"].c_str()) - 1)
                   : page == int(Page::Bluetooth) ? std::max(0, std::atoi(device_status["bt_count"].c_str()) - 1)
                   : page == int(Page::Homebrew)  ? std::max(0, std::atoi(device_status["hb_count"].c_str()) - 1)

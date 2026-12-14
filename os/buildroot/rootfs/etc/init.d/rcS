@@ -14,10 +14,10 @@ mount -t tmpfs -o mode=0755,nosuid,nodev tmpfs /run
 mount -t tmpfs -o mode=1777,nosuid,nodev tmpfs /tmp
 mount -t tmpfs -o mode=0700 tmpfs /root
 mkdir -p /run/rgds /var/log
-# the buttons, sticks and rumble as one game pad (src/pad/rgds-pad.c, docs/OWN_BSP_PLAN.md Phase C): mainline's input
+# the buttons, sticks and rumble as one game pad (src/pad/rgds-pad.c, docs/BOARD.md#device-trees): mainline's input
 # drivers merged under the joypad identity everything above the kernel expects, ready before anything opens a
-# controller. Restarted if it ever stops; exit 3 means there is nothing to merge (a tree with a kernel joypad, as on
-# the RG DS Plus), and then it is left alone.
+# controller. Restarted if it ever stops; exit 3 means there is nothing to merge (a tree with a kernel joypad, as on the
+# RG DS Plus), and then it is left alone.
 ( while :; do /usr/bin/rgds-pad 2>> /run/rgds/messages; [ $? = 3 ] && { : > /run/rgds/pad-none; break; }; sleep 1; done ) &
 i=0
 while [ ! -f /run/rgds/pad-ready ] && [ ! -f /run/rgds/pad-none ] && [ $i -lt 40 ]; do sleep 0.025; i=$((i + 1)); done

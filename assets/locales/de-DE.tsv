@@ -2333,3 +2333,18 @@ While playing, hold the button for half a second to load.	Zum Laden die Taste im
 Could not load	Laden fehlgeschlagen
 No checkpoint yet	Noch kein Spielstand
 This game keeps no checkpoints	Dieses Spiel hat keine Spielstände
+Stick calibration	Stick-Kalibrierung
+Calibrate sticks	Sticks kalibrieren
+Inner deadzone	Innere Totzone
+Outer deadzone	Äußere Totzone
+Reset to defaults	Auf Standard zurücksetzen
+Let go of both sticks, then press A	Beide Sticks loslassen, dann A drücken
+Move both sticks all the way round, then press A	Beide Sticks ganz herumbewegen, dann A drücken
+Move the sticks to see what games get	Sticks bewegen, um zu sehen, was Spiele erhalten
+Let go of both sticks first	Bitte zuerst beide Sticks loslassen
+Move each stick further in every direction	Jeden Stick in alle Richtungen weiter bewegen
+Calibration saved	Kalibrierung gespeichert
+Defaults restored	Standardwerte wiederhergestellt
+Could not save calibration	Kalibrierung konnte nicht gespeichert werden
+Needs the latest system update	Benötigt das neueste Systemupdate
+Full range and deadzones for both sticks	Voller Ausschlag und Totzonen für beide Sticks

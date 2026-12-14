@@ -1,6 +1,6 @@
 #pragma once
-// `rgds-run screenshots`: runtime/screenshots.py (the Album on disk; docs/CPP_RUNTIME_PLAN.md, phase 4), included
-// from helpers.hpp, plus one command of its own for the in-game supervisor:
+// `rgds-run screenshots`: runtime/screenshots.py (the Album on disk; docs/ARCHITECTURE.md#game-runner), included from
+// helpers.hpp, plus one command of its own for the in-game supervisor:
 //
 //   rgds-run screenshots save|index|delete|view|cover|screens --data DATA [...]    as screenshots.py
 //   rgds-run screenshots game-shot DATA TOP BOTTOM COMBINED ROM CORE MENU          game_menu.save_shot's job

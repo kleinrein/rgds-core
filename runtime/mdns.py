@@ -1,4 +1,4 @@
-"""Find file servers on the local network by Bonjour/mDNS, in plain Python (docs/NETWORK_PLAN.md section 2).
+"""Find file servers on the local network by Bonjour/mDNS, in plain Python (docs/NETWORK.md#network-places).
 
 One legacy unicast query (from an ordinary port, so responders answer us directly) asks 224.0.0.251:5353 for
 _smb._tcp, _sftp-ssh._tcp and _ssh._tcp; whatever answers within the wait is returned with its name, host name,

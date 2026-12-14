@@ -1,7 +1,7 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-// Moments of a game's past as a tree (docs/TIME_TRAVEL_PLAN.md), as the Rewind screen reads them: the player's own
-// timeline (app/timeline.hpp), or a list an engine handed over through the RG DS bridge (MomentList, below), which
-// is how the launcher's game menu shows a DS game's moments with the same screen.
+// SPDX-License-Identifier: GPL-3.0-or-later Moments of a game's past as a tree (docs/REWIND.md#how-it-works), as the
+// Rewind screen reads them: the player's own timeline (app/timeline.hpp), or a list an engine handed over through the
+// RG DS bridge (MomentList, below), which is how the launcher's game menu shows a DS game's moments with the same
+// screen.
 //
 // The bridge's files: the list beside the runtime's control file, the pictures where the list says (RAM, /run/rgds,
 // on RG DS OS: tens of MB that the card never needs to see; beside the list elsewhere):

@@ -16,6 +16,8 @@
 #include <linux/of.h>
 #include <linux/pwm.h>
 #include "rocknix-joypad.h"
+/* src/pad/rgds_stick_cal.h, copied here by external.mk */
+#include "rgds_stick_cal.h"
 
 #include <linux/kthread.h>
 #include <linux/tty.h>
@@ -193,6 +195,9 @@ struct joypad {
 	int bt_adc_deadzone;
 
 	struct mutex lock;
+
+	/* the owner's stick calibration (stick_calibration in sysfs), under lock */
+	struct rgds_stick_cal cal;
 
 	/* pwm device for rumble*/
 	struct input_dev *input;
@@ -384,6 +389,47 @@ static struct attribute_group joypad_rumble_attr_group = {
 };
 
 /*----------------------------------------------------------------------------*/
+/*
+ * /sys/devices/platform/rocknix-singleadc-joypad/stick_calibration [rw]
+ * 14 numbers, see rgds_stick_cal.h.
+ */
+static ssize_t stick_calibration_show(struct device *dev, struct device_attribute *attr, char *buf)
+{
+	struct joypad *joypad = dev_get_drvdata(dev);
+	struct rgds_stick_cal c;
+
+	mutex_lock(&joypad->lock);
+	c = joypad->cal;
+	mutex_unlock(&joypad->lock);
+	return sysfs_emit(buf, "%d %d %d %d %d %d %d %d %d %d %d %d %d %d\n", c.inner, c.outer,
+			  c.axis[0].center, c.axis[0].neg, c.axis[0].pos, c.axis[1].center, c.axis[1].neg,
+			  c.axis[1].pos, c.axis[2].center, c.axis[2].neg, c.axis[2].pos, c.axis[3].center,
+			  c.axis[3].neg, c.axis[3].pos);
+}
+
+static ssize_t stick_calibration_store(struct device *dev, struct device_attribute *attr,
+				       const char *buf, size_t count)
+{
+	struct joypad *joypad = dev_get_drvdata(dev);
+	struct rgds_stick_cal c;
+
+	if (!rgds_stick_cal_parse(buf, &c))
+		return -EINVAL;
+	mutex_lock(&joypad->lock);
+	joypad->cal = c;
+	mutex_unlock(&joypad->lock);
+	return count;
+}
+
+static DEVICE_ATTR_RW(stick_calibration);
+
+static struct attribute *joypad_stick_attrs[] = {
+	&dev_attr_stick_calibration.attr,
+	NULL,
+};
+ATTRIBUTE_GROUPS(joypad_stick);
+
+/*----------------------------------------------------------------------------*/
 static void joypad_gpio_check(struct input_polled_dev *poll_dev)
 {
 	struct joypad *joypad = poll_dev->private;
@@ -402,6 +448,25 @@ static void joypad_gpio_check(struct input_polled_dev *poll_dev)
 		}
 	}
 	input_sync(poll_dev->input);
+}
+
+/*----------------------------------------------------------------------------*/
+/* One stick's two axes as reported, calibrated. The pair may come in either order (the right stick's is RY, RX). */
+static void joypad_report_stick(struct joypad *joypad, struct input_dev *input,
+				const struct bt_adc *a, const struct bt_adc *b)
+{
+	bool a_is_x = a->report_type == ABS_X || a->report_type == ABS_RX;
+	const struct bt_adc *x = a_is_x ? a : b;
+	const struct bt_adc *y = a_is_x ? b : a;
+	int vx = x->invert ? -x->value : x->value;
+	int vy = y->invert ? -y->value : y->value;
+
+	mutex_lock(&joypad->lock);
+	rgds_stick_cal_apply(&joypad->cal, x->report_type == ABS_X ? 0 : 1, &vx, &vy);
+	mutex_unlock(&joypad->lock);
+
+	input_report_abs(input, x->report_type, vx);
+	input_report_abs(input, y->report_type, vy);
 }
 
 /*----------------------------------------------------------------------------*/
@@ -465,12 +530,7 @@ static void joypad_adc_check(struct input_polled_dev *poll_dev)
 		adcy->value = adcy->value > adcy->max ? adcy->max : adcy->value;
 		adcy->value = adcy->value < adcy->min ? adcy->min : adcy->value;
 
-		input_report_abs(poll_dev->input,
-			adcx->report_type,
-			adcx->invert ? adcx->value * (-1) : adcx->value);
-		input_report_abs(poll_dev->input,
-			adcy->report_type,
-			adcy->invert ? adcy->value * (-1) : adcy->value);
+		joypad_report_stick(joypad, poll_dev->input, adcx, adcy);
 	}
 	input_sync(poll_dev->input);
 }
@@ -1378,6 +1438,7 @@ static int joypad_probe(struct platform_device *pdev)
 	}
 
 	mutex_init(&joypad->lock);
+	rgds_stick_cal_reset(&joypad->cal);
 	platform_set_drvdata(pdev, joypad);
 
 	/* poll input device setup */
@@ -1433,6 +1494,7 @@ static struct platform_driver joypad_driver = {
 		.name = DRV_NAME,
 		.pm = &joypad_pm_ops,
 		.of_match_table = of_match_ptr(joypad_of_match),
+		.dev_groups = joypad_stick_groups,
 	},
 };
 

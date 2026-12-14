@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // DSperate - Nintendo DS emulator. Copyright (C) 2026 DSperate contributors.
 //
-// Local wireless between two consoles on one machine, decided by game time alone (docs/NETPLAY_PLAN.md).
+// Local wireless between two consoles on one machine, decided by game time alone (docs/NETWORK.md#two-console-netplay).
 //
 // The two consoles are two processes (the JIT runtime is one per process) that booted together, so their
 // scheduler clocks are one timeline. They share a file-backed block: a message ring each way and each side's

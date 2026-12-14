@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build RG DS OS's SD card image (os/buildroot, docs/OWN_OS_PLAN.md) in the ARM64 Lima builder.
+"""Build RG DS OS's SD card image (os/buildroot, docs/OS.md#build-and-push) in the ARM64 Lima builder.
 
 On the Mac it stages RG DS Core for the image in build/os-stage/rgds-core/app: a release package's app folder (its
 emulators and the Samba bundle for file sharing), with the repository's runtime, themes and assets and the current device
@@ -76,7 +76,7 @@ POCKET_NATIVE = ROOT / 'build/engines/pocket-native'
 
 
 def stage_pocket_native(stage_dir):
-    """Pocket Native (docs/POCKET_NATIVE_PLAN.md) for /usr/share/rgds/engines/pocket-native, when
+    """Pocket Native (docs/3DS.md#pocket-native) for /usr/share/rgds/engines/pocket-native, when
     tools/pocket_native/stage_engine.py staged it: exactly its engine.json's files. Optional: without it 3DS games
     play on Tanuki3DS only."""
     record = POCKET_NATIVE / 'engine.json'
@@ -217,12 +217,12 @@ def stage(release, no_3ds=False):
     (app / 'os').mkdir(exist_ok=True)
     shutil.copy2(ROOT / 'packaging/update_guard.py', app / 'os/update_guard.py')
     shutil.copy2(ROOT / 'packaging/update-trust.json', app / 'os/update-trust.json')
-    # the app store's own keys (runtime/app_store.py, docs/STORE_PLAN.md 3.2), never the OTA ones
+    # the app store's own keys (runtime/app_store.py, docs/STORE.md#keys-and-trust), never the OTA ones
     shutil.copy2(ROOT / 'packaging/store-trust.json', app / 'os/store-trust.json')
     shutil.copy2(launcher, app / 'bin/rgds-launcher')
     shutil.copy2(ROOT / 'build/device/librgdsbridge.so', app / 'emulators/hooks/librgdsbridge.so')
     (app / 'bin/rgds-launcher').chmod(0o755)
-    # rgds-run starts and watches games (docs/CPP_RUNTIME_PLAN.md): without it nothing starts.
+    # rgds-run starts and watches games (docs/ARCHITECTURE.md#game-runner): without it nothing starts.
     if __package__: from .build_runtime import build as build_runtime
     else: from build_runtime import build as build_runtime
     shutil.copy2(build_runtime('device'), app / 'bin/rgds-run')
@@ -290,6 +290,9 @@ def native(args):
             # a changed kernel fragment (board/rgds/linux-*.fragment): Buildroot only merges them when the kernel
             # is configured, so an existing kernel build would keep the old settings without this
             run('make', '-C', out, f'-j{args.jobs}', 'linux-reconfigure', env=env)
+        elif kernel_sources_changed(out):
+            # Buildroot does not build a built kernel again, so an edited driver would not reach the image
+            run('make', '-C', out, f'-j{args.jobs}', 'linux-rebuild', env=env)
     run('make', '-C', out, f'-j{args.jobs}', *args.targets, env=env)
     if args.targets:
         return
@@ -324,6 +327,19 @@ def native(args):
         shutil.copy2(out / 'images' / name, target / name)
     (target / 'build-id').write_text(build + '\n')  # what own_os_push.py and own_os_release.py call this build
     if not args.slot_only: run('sha256sum', *(target / image.name for image in images))
+
+
+def kernel_sources_changed(out):
+    """Whether the joypad driver or its calibration header differ from the copies the built kernel was made from."""
+    sources = (ROOT / 'os/buildroot/board/rgds/kernel/rocknix-singleadc-joypad.c', ROOT / 'src/pad/rgds_stick_cal.h')
+    for tree in out.glob('build/linux-*/drivers/input/joystick'):
+        if not (tree / sources[0].name).is_file():
+            continue
+        for source in sources:
+            copy = tree / source.name
+            if not copy.is_file() or copy.read_bytes() != source.read_bytes():
+                return True
+    return False
 
 
 def kernel_fragments(text):

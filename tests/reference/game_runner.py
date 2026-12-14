@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""The Python game runner rgds-run replaced (src/runtime, docs/CPP_RUNTIME_PLAN.md). It is not shipped: the tests
-compare rgds-run with it, and hold the save, sleep and switch rules both must follow."""
+"""The Python game runner rgds-run replaced (src/runtime, docs/ARCHITECTURE.md#game-runner). It is not shipped: the
+tests compare rgds-run with it, and hold the save, sleep and switch rules both must follow."""
 import argparse
 from datetime import datetime, timezone
 import errno

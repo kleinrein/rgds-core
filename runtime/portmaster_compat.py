@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The compat layer PortMaster ports need on the stock RG DS card (docs/PORTMASTER_PLAN.md).
+"""The compat layer PortMaster ports need on the stock RG DS card (docs/PORTS.md#how-it-works).
 
 Ports are built for Ubuntu-style handheld systems. On this card they miss a few
 shared libraries (libjpeg.so.8, libzstd.so.1...) and GNU tools where the card

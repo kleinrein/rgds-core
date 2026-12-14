@@ -2,9 +2,9 @@
 #
 # SPDX-License-Identifier: MIT
 #
-# RG DS Core's control.txt for PortMaster (docs/PORTMASTER_PLAN.md), modelled on
-# PortMaster's spruce variant. runtime/portmaster.py writes it after every
-# PortMaster install or update; upstream's own copy is kept as control.upstream.txt.
+# RG DS Core's control.txt for PortMaster (docs/PORTS.md#how-it-works), modelled on PortMaster's spruce variant.
+# runtime/portmaster.py writes it after every PortMaster install or update; upstream's own copy is kept as
+# control.upstream.txt.
 
 CUR_TTY=/dev/null
 

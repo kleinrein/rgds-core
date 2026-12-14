@@ -2333,3 +2333,18 @@ While playing, hold the button for half a second to load.	Oyun sırasında yükl
 Could not load	Yüklenemedi
 No checkpoint yet	Henüz kayıt noktası yok
 This game keeps no checkpoints	Bu oyunda kayıt noktası yok
+Stick calibration	Analog çubuk kalibrasyonu
+Calibrate sticks	Çubukları kalibre et
+Inner deadzone	İç ölü bölge
+Outer deadzone	Dış ölü bölge
+Reset to defaults	Varsayılanlara dön
+Let go of both sticks, then press A	İki çubuğu da bırakın, sonra A'ya basın
+Move both sticks all the way round, then press A	İki çubuğu da sonuna kadar çevirin, sonra A'ya basın
+Move the sticks to see what games get	Oyunların ne aldığını görmek için çubukları oynatın
+Let go of both sticks first	Önce iki çubuğu da bırakın
+Move each stick further in every direction	Her çubuğu her yöne daha fazla itin
+Calibration saved	Kalibrasyon kaydedildi
+Defaults restored	Varsayılanlar geri yüklendi
+Could not save calibration	Kalibrasyon kaydedilemedi
+Needs the latest system update	En son sistem güncellemesi gerekiyor
+Full range and deadzones for both sticks	İki çubuk için tam hareket ve ölü bölgeler

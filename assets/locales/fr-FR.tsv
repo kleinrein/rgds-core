@@ -2333,3 +2333,18 @@ While playing, hold the button for half a second to load.	En jeu, maintenez le b
 Could not load	Échec du chargement
 No checkpoint yet	Pas encore de sauvegarde
 This game keeps no checkpoints	Ce jeu n’a pas de sauvegardes d’état
+Stick calibration	Calibrage des sticks
+Calibrate sticks	Calibrer les sticks
+Inner deadzone	Zone morte intérieure
+Outer deadzone	Zone morte extérieure
+Reset to defaults	Rétablir les réglages par défaut
+Let go of both sticks, then press A	Relâchez les deux sticks, puis appuyez sur A
+Move both sticks all the way round, then press A	Faites tourner les deux sticks à fond, puis appuyez sur A
+Move the sticks to see what games get	Bougez les sticks pour voir ce que reçoivent les jeux
+Let go of both sticks first	Relâchez d'abord les deux sticks
+Move each stick further in every direction	Poussez chaque stick plus loin dans toutes les directions
+Calibration saved	Calibrage enregistré
+Defaults restored	Réglages par défaut rétablis
+Could not save calibration	Impossible d'enregistrer le calibrage
+Needs the latest system update	Nécessite la dernière mise à jour système
+Full range and deadzones for both sticks	Course complète et zones mortes des deux sticks

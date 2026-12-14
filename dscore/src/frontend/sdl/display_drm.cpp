@@ -356,12 +356,16 @@ bool DrmOut::set_source(int w, int h) {
   }
   const int d = display_;
   SDL_Window* win = win_;
+  // close() forgets the panel's size, which open() matches a mode against: kept here. Reading pw_/ph_ after it
+  // reopened at 0x0, which no panel has, and lost the screen for good (the RG DS Plus's upper panel at 2x and up on
+  // the direct present, where the 640x480 frame is not the 1024x768 panel's size; 13 December 2026).
+  const int pw = pw_, ph = ph_;
   close();
-  if (!open(win, pw_, ph_, d)) {
+  if (!open(win, pw, ph, d)) {
     // Back to what worked.
     sw_ = prev_w;
     sh_ = prev_h;
-    return open(win, pw_, ph_, d) && false;
+    return open(win, pw, ph, d) && false;
   }
   return w == 0 ? !scales() : scales();
 }

@@ -346,8 +346,8 @@ def provide_system_files(system, bios):
 
 MGBA_SYSTEMS = ("gba", "gbc", "gb")
 # Systems whose core cannot save its state (gw-libretro runs Lua): no checkpoints, their scores are their own saves.
-# Ruffle (Flash) has no save states: Flash games keep their own saves (SharedObjects).
-# EasyRPG has none either until its states are written as the game's own save (docs/EASYRPG_PLAN.md, phase 4).
+# Ruffle (Flash) has no save states: Flash games keep their own saves (SharedObjects). EasyRPG has none either until its
+# states are written as the game's own save (docs/PLAY_CORES.md#easyrpg).
 NO_CHECKPOINTS = ("gw", "scummvm", "flash", "easyrpg")
 
 

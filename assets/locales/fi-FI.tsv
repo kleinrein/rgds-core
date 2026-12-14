@@ -2333,3 +2333,18 @@ While playing, hold the button for half a second to load.	Lataa pitämällä pai
 Could not load	Lataus epäonnistui
 No checkpoint yet	Ei vielä tallennustilaa
 This game keeps no checkpoints	Tämä peli ei käytä tallennustiloja
+Stick calibration	Sauvojen kalibrointi
+Calibrate sticks	Kalibroi sauvat
+Inner deadzone	Sisempi kuollut alue
+Outer deadzone	Ulompi kuollut alue
+Reset to defaults	Palauta oletukset
+Let go of both sticks, then press A	Päästä irti molemmista sauvoista ja paina A
+Move both sticks all the way round, then press A	Pyöritä molemmat sauvat äärirajoillaan ja paina A
+Move the sticks to see what games get	Liikuta sauvoja nähdäksesi, mitä pelit saavat
+Let go of both sticks first	Päästä ensin irti molemmista sauvoista
+Move each stick further in every direction	Vie kumpaakin sauvaa pidemmälle joka suuntaan
+Calibration saved	Kalibrointi tallennettu
+Defaults restored	Oletukset palautettu
+Could not save calibration	Kalibrointia ei voitu tallentaa
+Needs the latest system update	Vaatii uusimman järjestelmäpäivityksen
+Full range and deadzones for both sticks	Molempien sauvojen täysi liikerata ja kuolleet alueet

@@ -94,6 +94,15 @@ int App::run() {
                 input.event.jbutton.button = Uint8(button);
                 input.event.jbutton.which = 0;
                 input.event.jbutton.state = type == "joy-down" ? SDL_PRESSED : SDL_RELEASED;
+            } else if (type == "joy-axis") {
+                int axis = 0, value = 0;
+                if (!(record >> axis >> value) || axis < 0 || axis > 3 || value < -32768 || value > 32767) {
+                    throw std::runtime_error("Joystick axis missing");
+                }
+                input.event.type = SDL_JOYAXISMOTION;
+                input.event.jaxis.which = 0;
+                input.event.jaxis.axis = Uint8(axis);
+                input.event.jaxis.value = Sint16(value);
             } else if (type == "joy-hat") {
                 int value = 0;
                 if (!(record >> value) || value < 0 || value > 15) {
@@ -326,6 +335,7 @@ int App::run() {
             dirty = true;
         }
         day_light_tick(now);
+        stick_tick();
         // Battery health follows the gauge while it is open (battery-watch writes a row every 5 minutes).
         if (settings.page == Page::BatteryHealth && now - battery_read_at >= 30000) {
             battery_refresh();

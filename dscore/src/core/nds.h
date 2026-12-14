@@ -260,11 +260,12 @@ struct NDS {
     Extended
   };
   AnalogLayout analog_layout = AnalogLayout::Packed;
-  // The enabled CPAD code is the "with Nub stick, ZL and ZR" variant: the
-  // second word (nub + ZL/ZR) is live. Without it that word stays zero,
-  // exactly as the plain 3DS patch leaves it -- the ARM9 hook is the same
-  // in both variants and would otherwise turn the camera on data the
-  // player never asked it to have.
+  // The second word (nub + ZL/ZR) is live: the enabled CPAD code is the
+  // "with Nub stick, ZL and ZR" variant, or the game has only one scheme.
+  // For the plain one of a pair that word stays zero, exactly as the plain
+  // 3DS patch leaves it -- the ARM9 hook is the same in both variants and
+  // would otherwise turn the camera on data the player never asked it to
+  // have.
   bool analog_full = false;
 
   u64 frame_count = 0;

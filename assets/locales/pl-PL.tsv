@@ -2333,3 +2333,18 @@ While playing, hold the button for half a second to load.	Podczas gry przytrzyma
 Could not load	Nie udało się wczytać
 No checkpoint yet	Brak punktu zapisu
 This game keeps no checkpoints	Ta gra nie ma punktów zapisu
+Stick calibration	Kalibracja gałek
+Calibrate sticks	Skalibruj gałki
+Inner deadzone	Wewnętrzna strefa martwa
+Outer deadzone	Zewnętrzna strefa martwa
+Reset to defaults	Przywróć domyślne
+Let go of both sticks, then press A	Puść obie gałki i naciśnij A
+Move both sticks all the way round, then press A	Obróć obie gałki do oporu i naciśnij A
+Move the sticks to see what games get	Rusz gałkami, aby zobaczyć, co dostają gry
+Let go of both sticks first	Najpierw puść obie gałki
+Move each stick further in every direction	Wychyl każdą gałkę dalej we wszystkich kierunkach
+Calibration saved	Zapisano kalibrację
+Defaults restored	Przywrócono domyślne
+Could not save calibration	Nie udało się zapisać kalibracji
+Needs the latest system update	Wymaga najnowszej aktualizacji systemu
+Full range and deadzones for both sticks	Pełny zakres i strefy martwe obu gałek

@@ -2,7 +2,7 @@
  * it on any computer.
  *
  * It is the arithmetic of ROCKNIX's rocknix-singleadc-joypad driver, which the RG DS ran until the mainline input
- * drivers (docs/OWN_BSP_PLAN.md, Phase C step 2), so the sticks feel the same: each raw ADC reading times the scale,
+ * drivers (docs/BOARD.md#input-pad), so the sticks feel the same: each raw ADC reading times the scale,
  * minus the same at the moment the pad was opened (the rest position); a scaled radial deadzone per stick; a gain
  * ("tuning", in percent) per direction; clamping to +-max; and an inversion per axis. Integer maths throughout, in
  * the same order as the driver, so the values match it to the unit.

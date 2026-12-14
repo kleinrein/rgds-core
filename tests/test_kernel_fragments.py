@@ -1,7 +1,7 @@
 """The kernel fragments rgds_os_defconfig names must reach the built kernel (tools/own_os_build.py
 kernel_config_drift): Buildroot merges them only when the kernel is configured, so an existing kernel build keeps
 the old settings, and Kconfig itself can override a line (DW HDMI, selected by Rockchip's DRM, did on 2026-11-20).
-docs/OWN_BSP_PLAN.md, Phase D."""
+docs/BOARD.md#kernel-config."""
 import sys, tempfile, unittest
 from pathlib import Path
 

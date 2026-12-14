@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build rgds-run, the C++ runtime that starts and watches games (docs/CPP_RUNTIME_PLAN.md).
+"""Build rgds-run, the C++ runtime that starts and watches games (docs/ARCHITECTURE.md#game-runner).
 
   python3 tools/build_runtime.py host     # build/host/rgds-run, for the tests
   python3 tools/build_runtime.py device   # build/device/rgds-run, AArch64 / glibc 2.17 like the launcher

@@ -1,9 +1,7 @@
 #pragma once
-// Whether a game has a scanned manual RG DS Play shows on its second screen
-// (play/src/reader/manual.cpp, find_manuals, docs/MANUALS_PLAN.md): <rom
-// stem>.pdf, .cbz or a .manual folder beside the ROM (a zipped ROM by its zip's
-// name), or manual.pdf, manual.cbz or a
-// manual folder in the game's library folder. Keep the two in step.
+// Whether a game has a scanned manual RG DS Play shows on its second screen (play/src/reader/manual.cpp, find_manuals,
+// docs/MANUALS.md#how-it-works): <rom stem>.pdf, .cbz or a .manual folder beside the ROM (a zipped ROM by its zip's
+// name), or manual.pdf, manual.cbz or a manual folder in the game's library folder. Keep the two in step.
 #include <filesystem>
 #include <map>
 #include <string>

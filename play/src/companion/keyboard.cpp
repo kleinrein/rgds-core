@@ -635,8 +635,8 @@ const std::vector<Rows>& scummvm_pc() {
 
 // EasyRPG's: the PC's, its touch pad page holding RPG Maker's own keys beside the mouse's buttons: Enter is Decision,
 // Esc Cancel (the menu), Shift Shift (a dash in many games, held while the finger stays). The PC's keys behind ABC
-// carry the numbers and the keypad's signs that RPG Maker 2003's key input reads. EasyRPG opens on it; most games
-// never read the mouse, and are played with the buttons (docs/EASYRPG_PLAN.md).
+// carry the numbers and the keypad's signs that RPG Maker 2003's key input reads. EasyRPG opens on it; most games never
+// read the mouse, and are played with the buttons (docs/PLAY_CORES.md#easyrpg).
 const std::vector<Rows>& easyrpg_pc() {
     static const std::vector<Rows> pages = [] {
         std::vector<Rows> p = pc();

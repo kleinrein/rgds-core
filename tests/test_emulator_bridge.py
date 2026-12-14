@@ -55,7 +55,11 @@ SDL_Surface* fake_surface(Uint32,int w,int h,int,Uint32 format){auto* s=new SDL_
 void fake_free_surface(SDL_Surface* s){if(!s)return;free(s->pixels);delete s->format;delete s;}
 SDL_RWops* fake_rw(const char* path,const char* mode){return reinterpret_cast<SDL_RWops*>(fopen(path,mode));}
 int fake_save_bmp(SDL_Surface* s,SDL_RWops* rw,int){auto* f=reinterpret_cast<FILE*>(rw);fwrite(s->pixels,1,size_t(s->pitch)*s->h,f);fclose(f);return 0;}
+// DSCore's own screen filters on its direct present (screen_filter.cpp): DS Classic and DS Lite, and Off.
+int screen_filter_id=-1;
+int fake_screen_filter(int id){if(id!=0&&id!=21&&id!=22)return 0;screen_filter_id=id;return 1;}
 extern "C" void* dlsym(void*,const char* name){
+ if(!std::strcmp(name,"rgds_set_screen_filter"))return reinterpret_cast<void*>(&fake_screen_filter);
  if(!std::strcmp(name,"rgds_set_graphics"))return reinterpret_cast<void*>(&fake_graphics);
  if(!std::strcmp(name,"SDL_CreateRGBSurfaceWithFormat"))return reinterpret_cast<void*>(&fake_surface);
  if(!std::strcmp(name,"SDL_FreeSurface"))return reinterpret_cast<void*>(&fake_free_surface);
@@ -218,8 +222,11 @@ int main(int argc,char** argv){
    assert(direct_present && live_shader==0);
    command("shader-direct","shader:3");test_time+=30;tick();
    assert(state().find("shader-restart-required")!=std::string::npos && live_shader==0 && !shader_waiting);
+   // One DSCore draws itself is applied at once, by the engine, with no GL pass.
+   command("shader-direct-cpu","shader:21");test_time+=30;tick();
+   assert(state().find("shader-applied")!=std::string::npos && live_shader==0 && !shader_waiting && screen_filter_id==21);
    command("shader-direct-off","shader:0");test_time+=30;tick();
-   assert(state().find("shader-applied")!=std::string::npos && live_shader==0 && !shader_waiting);
+   assert(state().find("shader-applied")!=std::string::npos && live_shader==0 && !shader_waiting && screen_filter_id==0);
    return 0;
  }
  if(argc==4 && core=="dsperate"){

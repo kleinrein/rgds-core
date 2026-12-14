@@ -1,9 +1,9 @@
 #pragma once
-// The portmaster engine's launch plans (docs/CPP_RUNTIME_PLAN.md, phase 2): runtime/portmaster.py launch_plan with
-// Folders, ensure and the port environment, runtime/portmaster_compat.py's launch-time parts (current, the armhf
-// layer, gl4es) and runtime/apps.py's launch_plan for apps. Installing PortMaster or its compatibility files is network
-// work done by runtime/portmaster.py, as a child.
-// Included from plan_impl.hpp inside namespace rgds::run, after base_environment and the pads.
+// The portmaster engine's launch plans (docs/ARCHITECTURE.md#game-runner): runtime/portmaster.py launch_plan with
+// Folders, ensure and the port environment, runtime/portmaster_compat.py's launch-time parts (current, the armhf layer,
+// gl4es) and runtime/apps.py's launch_plan for apps. Installing PortMaster or its compatibility files is network work
+// done by runtime/portmaster.py, as a child. Included from plan_impl.hpp inside namespace rgds::run, after
+// base_environment and the pads.
 
 namespace ports {
 
@@ -117,9 +117,9 @@ inline bool installed(const Folders& f) {
     return is_file(f.control / "harbourmaster") && is_file(f.control / "version");
 }
 
-// portmaster.pocket_kit_title: a game launcher the Pocket Native kit writes beside its `pocket-native` folder,
-// `exec "$(dirname "$0")/pocket-native/run.sh" <title id>`, with that game's build there: its title id, else empty.
-// Such a port needs nothing from PortMaster, and its engine draws on both panels (docs/POCKET_NATIVE_PLAN.md).
+// portmaster.pocket_kit_title: a game launcher the Pocket Native kit writes beside its `pocket-native` folder, `exec
+// "$(dirname "$0")/pocket-native/run.sh" <title id>`, with that game's build there: its title id, else empty. Such a
+// port needs nothing from PortMaster, and its engine draws on both panels (docs/3DS.md#pocket-native).
 inline std::string pocket_kit_title(const fs::path& script) {
     if (py_suffix_lower(script) != ".sh" || size_of(script) > 4096) {
         return "";

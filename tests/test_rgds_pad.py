@@ -1,6 +1,6 @@
 """The merged pad's sticks (src/pad/rgds_pad_axes.h, used by rgds-pad) must report what ROCKNIX's
 rocknix-singleadc-joypad driver reported for the same ADC readings, so the RG DS's sticks feel the same after the
-move to mainline's input drivers (docs/OWN_BSP_PLAN.md, Phase C step 2). The header is compiled here with the host's
+move to mainline's input drivers (docs/BOARD.md#input-pad). The header is compiled here with the host's
 C compiler and checked against a separate Python port of the driver's arithmetic (joypad_adc_check)."""
 import itertools, re, shutil, subprocess, tempfile, unittest
 from pathlib import Path

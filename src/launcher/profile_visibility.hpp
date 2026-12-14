@@ -7,8 +7,8 @@
 #include <optional>
 
 namespace rgds {
-// Which games a player sees (docs/PROFILES_PLAN.md, section 5). Whose rules they are is the store's business; this
-// only knows the rules. In order: forced hidden, forced shown, no age limit, rated, unrated.
+// Which games a player sees (docs/PROFILES.md#age-rule). Whose rules they are is the store's business; this only knows
+// the rules. In order: forced hidden, forced shown, no age limit, rated, unrated.
 inline constexpr int no_age_limit = -1, only_picked_games = -2;
 
 struct VisibilityRules {

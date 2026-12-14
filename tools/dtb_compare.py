@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare two device tree blobs by meaning, not by bytes (docs/OWN_BSP_PLAN.md, Phase C).
+"""Compare two device tree blobs by meaning, not by bytes (docs/BOARD.md#device-trees).
 
 Phandle numbers change whenever two trees differ at all, so a plain dtc decompile shows every clock, pin and supply
 as different. This reads each .dtb, resolves every phandle reference to the path of the node it points at, using the

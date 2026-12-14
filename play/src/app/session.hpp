@@ -58,7 +58,7 @@ public:
     // A finger on the second screen: the Rewind screen's while it is open, else the companion's.
     bool touch(const Touch& t);
 
-    // Rewind (docs/TIME_TRAVEL_PLAN.md): the game holds while the screen is open, and the top screen shows the
+    // Rewind (docs/REWIND.md#how-it-works): the game holds while the screen is open, and the top screen shows the
     // moment chosen. False with `why` (for the dock's note) when this game can't be rewound.
     bool open_rewind(std::string& why);
 

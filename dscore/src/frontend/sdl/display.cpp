@@ -495,10 +495,12 @@ void Display::close() {
   if (direct_frames_) {
     const double k = 1.0 / (static_cast<double>(direct_frames_) * 1e6);
     std::fprintf(
-        stderr, "direct present (%s): %llu frames, compose %.3f ms mean, hook %.3f, buffer wait %.3f, copy+flip %.3f\n",
+        stderr,
+        "direct present (%s): %llu frames, compose %.3f ms mean, hook %.3f, buffer wait %.3f, copy %.3f, flip %.3f\n",
         win_ ? SDL_GetWindowTitle(win_) : "?", static_cast<unsigned long long>(direct_frames_),
         static_cast<double>(direct_compose_ns_) * k, static_cast<double>(direct_hook_ns_) * k,
-        static_cast<double>(direct_begin_ns_) * k, static_cast<double>(direct_copy_ns_) * k);
+        static_cast<double>(direct_begin_ns_) * k, static_cast<double>(direct_copy_ns_) * k,
+        static_cast<double>(direct_flip_ns_) * k);
     direct_frames_ = 0;
   }
   if (prof_frames_) {
@@ -1186,6 +1188,7 @@ void Display::draw_scanout(u32* const fb[SCREENS], u32 width, u32 height, const 
     in_place = v.shown && sized[s] && static_cast<int>(width) == lw && static_cast<int>(height) == lh &&
                v.rect.x == 0 && v.rect.y == 0 && v.rect.w == lw && v.rect.h == lh && (v.direct || inset_alpha_ >= 255);
     if (in_place) {
+      view_coloured_[0] = view_coloured_[1] = false;
       frame = fb[s];
       canvas_sig_ = ~0ull; // the canvas is stale now: rebuilt when it is next used
     }
@@ -1218,6 +1221,7 @@ void Display::compose_canvas(const u32* const fb[SCREENS], u32 width, u32 height
     canvas_.assign(static_cast<size_t>(lw) * lh, 0xFF000000u);
     canvas_sig_ = sig;
   }
+  view_coloured_[0] = view_coloured_[1] = false;
   for (int i = 0; i < nviews_; ++i) {
     const View& v = views_[i];
     if (!v.shown || v.rect.w <= 0 || v.rect.h <= 0) {
@@ -1246,6 +1250,9 @@ void Display::compose_canvas(const u32* const fb[SCREENS], u32 width, u32 height
       // inset's to its left edge; each source line fills its run of rows.
       const u16* xr = xrun_[s].data();
       const u32 rw = xr[SCREEN_W];
+      const bool coloured = ScreenFilter::selected() != 0;
+      view_coloured_[i] = coloured;
+      filter_line_.resize(SCREEN_W);
       const size_t skip = v.direct ? 0 : static_cast<size_t>(x_lo);
       if (rw <= skip) {
         continue;
@@ -1259,7 +1266,13 @@ void Display::compose_canvas(const u32* const fb[SCREENS], u32 width, u32 height
         if (ya >= yb) {
           continue;
         }
-        gpu::kern::active::scale_row(fb[s] + static_cast<size_t>(line) * SCREEN_W, xr, scratch_row_.data());
+        const u32* line_px = fb[s] + static_cast<size_t>(line) * SCREEN_W;
+        // A screen filter's colour on the DS's own pixels, before they are scaled up (screen_filter.h): a
+        // fraction of the panel's pixels; filter_frame() lays the pattern on afterwards.
+        if (coloured && ScreenFilter::colour_row(filter_line_.data(), line_px, static_cast<int>(SCREEN_W))) {
+          line_px = filter_line_.data();
+        }
+        gpu::kern::active::scale_row(line_px, xr, scratch_row_.data());
         for (int y = ya; y < yb; ++y) {
           put(y, scratch_row_.data() + skip, nx);
         }
@@ -1357,9 +1370,11 @@ void Display::present_frame(u32* frame, int lw, int lh, int tag) {
     rot270(frame, lw, lh, px, dp);
     break;
   default:
-    for (int y = 0; y < lh; ++y) {
-      std::memcpy(px + static_cast<size_t>(y) * dp, frame + static_cast<size_t>(y) * lw,
-                  static_cast<size_t>(lw) * sizeof(u32));
+    if (!filter_frame(px, dp, frame, lw, lh)) {
+      for (int y = 0; y < lh; ++y) {
+        std::memcpy(px + static_cast<size_t>(y) * dp, frame + static_cast<size_t>(y) * lw,
+                    static_cast<size_t>(lw) * sizeof(u32));
+      }
     }
   }
   // Mailbox (scanout.h): a frame that started on time, after one that did,
@@ -1373,6 +1388,7 @@ void Display::present_frame(u32* frame, int lw, int lh, int tag) {
     const char* e = std::getenv("DS_KMS_DROP");
     return e ? std::atoi(e) : -1;
   }();
+  const auto tp3b = now();
   out_->set_drop_if_pending(drop_env == 1 || (drop_env != 0 && (tag & 3) == 0));
   out_->set_present_tag(tag & ~2); // the flip's record (KmsFlips::Flip::tag): this frame started late, and which it is
   out_->end_frame();
@@ -1384,8 +1400,62 @@ void Display::present_frame(u32* frame, int lw, int lh, int tag) {
     const auto tp4 = std::chrono::steady_clock::now();
     direct_hook_ns_ += static_cast<u64>((tp2 - tp1).count());
     direct_begin_ns_ += static_cast<u64>((tp3 - tp2).count());
-    direct_copy_ns_ += static_cast<u64>((tp4 - tp3).count());
+    direct_copy_ns_ += static_cast<u64>((tp3b - tp3).count());
+    direct_flip_ns_ += static_cast<u64>((tp4 - tp3b).count());
   }
+}
+
+// RG DS: the selected screen filter (screen_filter.h) in the copy into the panel's buffer, view by view; false, having
+// written nothing, when no filter is on. Outside the views the frame is copied as it is.
+bool Display::filter_frame(u32* px, int dp, const u32* frame, int lw, int lh) {
+  if (!ScreenFilter::selected()) {
+    return false;
+  }
+  int n = 0;
+  frontend::Rect r[SCREENS];
+  bool coloured[SCREENS] = {};
+  for (int i = 0; i < nviews_; ++i) {
+    const View& v = views_[i];
+    // Clipped to the frame; an inset blended over the other view is left plain where it overlaps.
+    const int x0 = std::max(0, v.rect.x), y0 = std::max(0, v.rect.y);
+    const int x1 = std::min(lw, v.rect.x + v.rect.w), y1 = std::min(lh, v.rect.y + v.rect.h);
+    if (v.shown && x1 > x0 && y1 > y0 && (v.direct || inset_alpha_ >= 255)) {
+      coloured[n] = view_coloured_[i];
+      r[n++] = {x0, y0, x1 - x0, y1 - y0};
+    }
+  }
+  if (!n) {
+    return false;
+  }
+  const bool whole = n == 1 && r[0].x == 0 && r[0].y == 0 && r[0].w == lw && r[0].h == lh;
+  if (!whole) {
+    for (int y = 0; y < lh; ++y) {
+      std::memcpy(px + static_cast<size_t>(y) * dp, frame + static_cast<size_t>(y) * lw,
+                  static_cast<size_t>(lw) * sizeof(u32));
+    }
+  }
+  for (int i = 0; i < n; ++i) {
+    // The pattern follows the whole view, not its clipped part; views hang over the panel only when overscaled.
+    filter_.draw(px, dp, frame, lw, r[i].x, r[i].y, r[i].w, r[i].h, coloured[i]);
+  }
+  // DS_FILTER_DUMP=<path>: the 300th filtered frame of each panel as written, <path>-<display>.ppm (checks only).
+  static const char* dump = std::getenv("DS_FILTER_DUMP");
+  if (dump && ++filter_frames_ == 300) {
+    const std::string path = std::string(dump) + "-" + std::to_string(display_shown_) + ".ppm";
+    if (FILE* f = std::fopen(path.c_str(), "wb")) {
+      std::fprintf(f, "P6 %d %d 255\n", lw, lh);
+      std::vector<u8> row(static_cast<size_t>(lw) * 3);
+      for (int y = 0; y < lh; ++y) {
+        for (int x = 0; x < lw; ++x) {
+          const u32 v = px[static_cast<size_t>(y) * dp + x];
+          row[size_t(x) * 3] = u8(v >> 16), row[size_t(x) * 3 + 1] = u8(v >> 8), row[size_t(x) * 3 + 2] = u8(v);
+        }
+        std::fwrite(row.data(), 1, row.size(), f);
+      }
+      std::fclose(f);
+    }
+  }
+  return true;
 }
 
 void Display::draw_renderer(const u32* const fb[SCREENS], u32 width, u32 height, const bool* enhanced) {

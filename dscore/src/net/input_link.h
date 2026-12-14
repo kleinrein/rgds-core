@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // DSperate - Nintendo DS emulator. Copyright (C) 2026 DSperate contributors.
 //
-// One console's inputs between the two handhelds of a two-console session (docs/NETPLAY_PLAN.md). Each console
-// runs on both handhelds: on its player's, it reads the pad and sends what it applies (sender); on the other's it
-// applies exactly that (receiver). The sender applies a pad reading D frames later than it was read, so the
-// receiver gets frame n's input while it is still D frames away.
+// One console's inputs between the two handhelds of a two-console session (docs/NETWORK.md#two-console-netplay). Each
+// console runs on both handhelds: on its player's, it reads the pad and sends what it applies (sender); on the other's
+// it applies exactly that (receiver). The sender applies a pad reading D frames later than it was read, so the receiver
+// gets frame n's input while it is still D frames away.
 //
 // UDP. Each packet repeats the last kRepeat frames, so a lost packet costs nothing; a receiver still missing a
 // frame after kAskMs asks the sender to send again from it.

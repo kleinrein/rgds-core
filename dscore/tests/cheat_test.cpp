@@ -775,10 +775,13 @@ void test_analog_request() {
   CHECK(cheat::analog_request(codes).schemes == 0); // an ordinary cheat is no request
   codes[2].enabled = true;
   cheat::AnalogRequest r = cheat::analog_request(codes);
-  CHECK(r.schemes == 1 && r.extended && !r.nub);
+  CHECK(r.schemes == 1 && r.extended && !r.nub); // the plain one of a pair
   codes[1].enabled = true;
   r = cheat::analog_request(codes);
   CHECK(r.schemes == 2 && r.nub);
+  codes.erase(codes.begin() + 1); // a game with one scheme: it gets both sticks
+  r = cheat::analog_request(codes);
+  CHECK(r.schemes == 1 && r.nub);
 }
 
 // Only analog codes are journaled. Anything else writes game data, which the

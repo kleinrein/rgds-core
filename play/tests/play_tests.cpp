@@ -21,6 +21,7 @@
 #include "ui/colour.hpp"
 #include "ui/gb_palettes.hpp"
 
+#include <algorithm>
 #include <array>
 #include <filesystem>
 #include <cstdio>
@@ -596,6 +597,52 @@ void test_game_boy() {
         CHECK(party.read(gba) && !party.empty());
         gba.bytes[0x02024284 + 0x1C] = 1; // a checksum: FireRed's encrypted layout, here garbage
         CHECK(!party.read(gba) || party.empty());
+    }
+
+    // A FireRed team keeps its icons after a read that caught the slot still
+    // empty (all zero, so checksum 0) with the count already set.
+    {
+        GbMemory gba;
+        gba.put(0x02024029, {1});
+        // Personality and trainer id 0: the blocks read as stored, growth first,
+        // and the checksum is the species.
+        auto member = [&](uint8_t species) {
+            for (uint32_t i = 0; i < 100; ++i) {
+                gba.bytes[0x02024284 + i] = 0;
+            }
+            gba.put(0x02024284 + 0x1C, {species});
+            gba.put(0x02024284 + 0x20, {species});
+            gba.put(0x02024284 + 0x56, {20}); // HP 20/20: a fainted icon is drawn faded
+            gba.put(0x02024284 + 0x58, {20});
+        };
+        // Species 1's icon, one red all over, and the palette table's tags.
+        gba.put(0x083D3810 + 4, {0x00, 0x00, 0x00, 0x09});
+        for (uint32_t i = 0; i < 1024; ++i) {
+            gba.bytes[0x09000000 + i] = 0x11;
+        }
+        gba.put(0x083D40A8, {0x00, 0x00, 0x00, 0x0A, 0xC0, 0xDA, 0x00, 0x00});
+        gba.put(0x083D40B0, {0x00, 0x00, 0x00, 0x0A, 0xC1, 0xDA});
+        gba.put(0x0A000002, {0x1F, 0x00});
+        PartySpec spec;
+        spec.format = "pokemon3";
+        spec.count = 0x02024029;
+        spec.slots = 0x02024284;
+        spec.icons = 0x083D3810;
+        spec.icon_palette_index = 0x083D3EF0;
+        spec.icon_palettes = 0x083D40A8;
+        Party party(spec);
+        member(1);
+        CHECK(party.read(gba) && !party.empty());
+        member(0);
+        party.read(gba);
+        member(1);
+        party.read(gba);
+        Canvas out(640, 480);
+        Look look;
+        Font font;
+        party.draw(out, look, font, 0);
+        uint32_t* end = out.data() + out.pixel_w() * out.pixel_h();
+        CHECK(std::find(out.data(), end, 0xFF0000FFu) != end);
     }
 
     // Final Fantasy Legend: the first and third places filled.

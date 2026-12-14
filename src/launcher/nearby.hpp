@@ -1,7 +1,7 @@
 #pragma once
-// Nearby in the launcher, without SDL (tests/nearby_test.cpp): what runtime/nearby.py says, read into one struct,
-// the friends file the launcher keeps for it, and the words for what a friend is doing. The helper process is
-// pictochat::Helper; the drawing, keys and touches are nearby_screen.hpp. docs/NEARBY_PLAN.md has the whole story.
+// Nearby in the launcher, without SDL (tests/nearby_test.cpp): what runtime/nearby.py says, read into one struct, the
+// friends file the launcher keeps for it, and the words for what a friend is doing. The helper process is
+// pictochat::Helper; the drawing, keys and touches are nearby_screen.hpp. docs/NETWORK.md#nearby has the whole story.
 #include <algorithm>
 #include <array>
 #include <cstdint>

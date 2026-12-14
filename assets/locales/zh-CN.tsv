@@ -2333,3 +2333,18 @@ While playing, hold the button for half a second to load.	游戏中按住该键�
 Could not load	无法读取
 No checkpoint yet	还没有存档点
 This game keeps no checkpoints	此游戏不使用存档点
+Stick calibration	摇杆校准
+Calibrate sticks	校准摇杆
+Inner deadzone	内侧死区
+Outer deadzone	外侧死区
+Reset to defaults	恢复默认设置
+Let go of both sticks, then press A	松开两个摇杆，然后按 A
+Move both sticks all the way round, then press A	将两个摇杆推到底转一圈，然后按 A
+Move the sticks to see what games get	移动摇杆，查看游戏接收到的数值
+Let go of both sticks first	请先松开两个摇杆
+Move each stick further in every direction	请将每个摇杆向各个方向推得更远
+Calibration saved	校准已保存
+Defaults restored	已恢复默认设置
+Could not save calibration	无法保存校准
+Needs the latest system update	需要最新的系统更新
+Full range and deadzones for both sticks	两个摇杆的完整行程与死区

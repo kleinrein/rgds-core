@@ -102,6 +102,14 @@ std::atomic<bool> shader_waiting{false};
 // it. A filter chosen now is saved and takes effect on the next launch,
 // which the launcher plans with the renderer sink.
 std::atomic<bool> direct_present{false};
+
+// DSCore's own screen filters on its direct present (dscore/src/frontend/sdl/screen_filter.cpp): true when the engine
+// took filter `id` (0, Off, included) and draws it from the next frame; false where it cannot, or is not DSCore.
+bool engine_screen_filter(int id) {
+    static auto set = reinterpret_cast<int (*)(int)>(dlsym(RTLD_DEFAULT, "rgds_set_screen_filter"));
+    return set && set(id) == 1;
+}
+
 // DS reading mode (manual_reading.hpp): opened, closed and touched on the event thread; the present threads only
 // read manual_shown and paint the lower panel.
 rgds::ManualReading manual_reading;
@@ -399,7 +407,7 @@ bool sync_volume() {
     }
     environment.push_back(nullptr);
     // rgds-run beside the helper's release (<app>/runtime/audio.py -> <app>/bin/rgds-run) does the same without an
-    // interpreter (docs/CPP_RUNTIME_PLAN.md); a release without it keeps the Python helper.
+    // interpreter (docs/ARCHITECTURE.md#game-runner); a release without it keeps the Python helper.
     std::string native = helper;
     const auto slash = native.rfind('/');
     native = slash == std::string::npos ? std::string() : native.substr(0, slash);
@@ -1504,8 +1512,8 @@ void write_net() {
     rename(pending.c_str(), path.c_str());
 }
 
-// Rewind (docs/TIME_TRAVEL_PLAN.md): the engine's moments (rgds_rewind_* in DSCore and RG DS Play) written beside the
-// control file for the game menu's Rewind screen, in play/src/app/moments.hpp's format. All between frames, here.
+// Rewind (docs/REWIND.md#how-it-works): the engine's moments (rgds_rewind_* in DSCore and RG DS Play) written beside
+// the control file for the game menu's Rewind screen, in play/src/app/moments.hpp's format. All between frames, here.
 void write_file_atomic_bytes(const std::string& path, const std::string& bytes) {
     const std::string pending = path + ".pending";
     {
@@ -1870,6 +1878,11 @@ void tick(bool graphics_safe = false) {
                     int selected = int(value);
                     if (end == command.c_str() + 7 || !end || *end || value < 0 || value >= rgds::shader_count) {
                         answer("shader-failed");
+                    } else if (direct_present && engine_screen_filter(selected)) {
+                        // DSCore draws this one itself on its direct present (screen_filter.h), from the next frame
+                        live_shader = 0;
+                        shader_waiting = false;
+                        answer("shader-applied");
                     } else if (selected > 0 && direct_present) {
                         answer("shader-restart-required");
                     } else if (selected >= 0 && selected < rgds::shader_count) {
@@ -2255,7 +2268,9 @@ extern "C" void rgds_present_canvas(int display, uint32_t* pixels, int w, int h,
         return;
     }
     if (!direct_present.exchange(true) && (live_shader || hd_live)) {
-        if (live_shader) {
+        if (live_shader && engine_screen_filter(live_shader)) {
+            live_shader = 0; // DSCore draws it in this present (screen_filter.h)
+        } else if (live_shader) {
             std::fprintf(stderr, "RGDS: shader %d needs the renderer; the direct present shows original pixels\n",
                          live_shader.load());
         }

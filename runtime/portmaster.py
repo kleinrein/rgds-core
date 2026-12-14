@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PortMaster ports in RG DS Core (docs/PORTMASTER_PLAN.md).
+"""PortMaster ports in RG DS Core (docs/PORTS.md#how-it-works).
 
 PortMaster is upstream's and updates itself; RG DS Core installs its latest
 release on first use and never edits its files. What we add are files
@@ -100,7 +100,7 @@ def installed(folders=None):
 def pocket_kit_title(script):
     """A game launcher the Pocket Native kit writes beside its `pocket-native` folder,
     `exec "$(dirname "$0")/pocket-native/run.sh" <title id>`, with that game's build there: its title id, else ''.
-    Such a port needs nothing from PortMaster, and its engine draws on both panels (docs/POCKET_NATIVE_PLAN.md)."""
+    Such a port needs nothing from PortMaster, and its engine draws on both panels (docs/3DS.md#pocket-native)."""
     import re
     script = Path(script)
     try:

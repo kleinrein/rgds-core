@@ -2333,3 +2333,18 @@ While playing, hold the button for half a second to load.	Во время игр
 Could not load	Не удалось загрузить
 No checkpoint yet	Сохранений ещё нет
 This game keeps no checkpoints	В этой игре нет сохранений состояния
+Stick calibration	Калибровка стиков
+Calibrate sticks	Откалибровать стики
+Inner deadzone	Внутренняя мёртвая зона
+Outer deadzone	Внешняя мёртвая зона
+Reset to defaults	Сбросить по умолчанию
+Let go of both sticks, then press A	Отпустите оба стика и нажмите A
+Move both sticks all the way round, then press A	Прокрутите оба стика до упора и нажмите A
+Move the sticks to see what games get	Двигайте стики, чтобы увидеть, что получают игры
+Let go of both sticks first	Сначала отпустите оба стика
+Move each stick further in every direction	Отклоняйте каждый стик дальше во все стороны
+Calibration saved	Калибровка сохранена
+Defaults restored	Настройки по умолчанию восстановлены
+Could not save calibration	Не удалось сохранить калибровку
+Needs the latest system update	Нужно последнее обновление системы
+Full range and deadzones for both sticks	Полный ход и мёртвые зоны обоих стиков

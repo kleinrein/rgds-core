@@ -52,6 +52,12 @@ inline bool shader_supported(const fs::path& app, const std::string& core, long 
     return known_core(core) && choice >= 0 && choice < (long long)shader_catalog(app).size();
 }
 
+// Screen filters DSCore works out itself on its direct present (dscore/src/frontend/sdl/screen_filter.cpp): no GL pass,
+// so no renderer sink. DS Classic and DS Lite; keep in step with ScreenFilter::supported().
+inline bool dscore_cpu_filter(long long choice) {
+    return choice == 21 || choice == 22;
+}
+
 // ---- play_options.py ---------------------------------------------------------------------------------------------
 
 inline const std::string PLAY_CORE = "rgds-play", PORT_CORE = "portmaster", DS_CORE = "rgds-experimental";

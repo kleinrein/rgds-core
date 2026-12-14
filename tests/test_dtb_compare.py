@@ -1,5 +1,5 @@
 """tools/dtb_compare.py tells device trees apart by meaning: the same tree with its phandles numbered differently is
-the same, a changed value or node is not (docs/OWN_BSP_PLAN.md, Phase C, where it proves each step)."""
+the same, a changed value or node is not (docs/BOARD.md#device-trees, where it proves each step)."""
 import struct, sys, tempfile, unittest
 from pathlib import Path
 

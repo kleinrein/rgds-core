@@ -1,4 +1,4 @@
-"""Add game files: the QR code, the upload server on the handheld and the launcher page (docs/PORTMASTER_PLAN.md)."""
+"""Add game files: the QR code, the upload server on the handheld and the launcher page (docs/PORTS.md#how-it-works)."""
 import http.client
 import json
 import os

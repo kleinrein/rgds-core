@@ -19,6 +19,7 @@
 #include "launcher/keyboard.hpp"
 #include "launcher/library_summary.hpp"
 #include "launcher/battery_health.hpp"
+#include "launcher/stick_calibration.hpp"
 #include "launcher/settings_visual.hpp"
 #include "launcher/pixel_icons.hpp"
 #include "launcher/font.hpp"
@@ -244,13 +245,6 @@ struct Surface {
     Uint32 id = 0;
     SDL_Surface* bitmap = nullptr;
 };
-
-// Local wireless is held back from players until the two-console session plays a race through (2026-11-26: on the
-// handhelds the shown console and its hidden copy differ from the first frame; docs/NETPLAY_PLAN.md). Development
-// handhelds turn it on with the file dev/local-wireless in the data folder (read at start); without it Play together
-// has no such row and a stored "wireless" setting is ignored, here and in runtime/emulators.py. Since 1 Dec 2026 there
-// is no Local wireless row at all: Nearby's Play and Join start a session for one launch.
-bool g_local_wireless = false;
 
 class App {
     Sdl s;
@@ -831,6 +825,8 @@ class App {
             return games_card ? 5 : 4;
         case Page::System:
             return o.rgds_os ? 8 : 9; // last rows: Touch to continue, Run setup again
+        case Page::StickCalibration:
+            return sticks.step != StickCalibration::Idle ? 2 : 4;
         case Page::GameOptions:
             return game_remove_row() + (game_removable() ? 1 : 0) + (game_visibility_row() >= 0 ? 1 : 0);
         case Page::ProfileEdit:
@@ -860,7 +856,7 @@ class App {
         case Page::ShaderPicker:
             return int(shader_choices.size());
         case Page::Controls:
-            return controls_rows;
+            return controls_count();
         case Page::Wifi:
             return std::max(
                 0, std::atoi(device_status.count("network_count") ? device_status.at("network_count").c_str() : "0"));
@@ -887,12 +883,11 @@ class App {
         }
     }
 
-    // Settings > Library: "Scan for games" (row 10) and "Show all systems" (row 9) are shown first,
-    // the others in their order below them. Rows 0 (Default emulator) and 6 (DraStic backend) are
-    // retired: DSCore is the only DS engine.
+    // Settings > Library: "Scan for games" (row 10) and "Show all systems" (row 9) are shown first, the others in their
+    // order below them. Rows 0 (Default emulator) and 6 (DraStic backend) are retired: DSCore is the only DS engine.
     // Settings > Library, as shown: Scan, Systems, then Games opens (12) while other systems are on, then the rest.
-    // Since the 2026-11-11 regroup (docs/SETTINGS_PLAN.md) the rest run Browser layout, then the per-system rows
-    // (System defaults, Default shader, Artwork sources), then saves (Auto-load, Auto-save, Back up all saves).
+    // Since the 2026-11-11 regroup (docs/UI.md#settings) the rest run Browser layout, then the per-system rows (System
+    // defaults, Default shader, Artwork sources), then saves (Auto-load, Auto-save, Back up all saves).
     int library_row(int shown) const {
         // RetroAchievements (13) comes last, in a group of its own. Album (14) and Files (15) were the two rows after
         // it until they became Home apps (2026-11-24); their ids stay unused.
@@ -944,7 +939,7 @@ class App {
         settings.focus = count > 0 ? std::clamp(row, 0, count - 1) : row;
     }
 
-    // Group captions (docs/SETTINGS_PLAN.md): the caption drawn above `row` on the current page, "" for a plain gap
+    // Group captions (docs/UI.md#settings): the caption drawn above `row` on the current page, "" for a plain gap
     // between groups, nullptr when the row carries on the group above. Captions are not rows: focus never lands on
     // them, and row numbers (focus, remembered rows, tests) are the same as without them.
     const char* list_group(int row) const {
@@ -2450,6 +2445,21 @@ class App {
     // Controls rows: 17 fast-forward, 18 its style, 19 and 20 the checkpoint buttons, then the stick directions.
     static constexpr int controls_stick_row = 21, controls_rows = controls_stick_row + 8;
 
+    // Stick calibration belongs to the handheld: a row of the all-games list, not of one game's or the game menu's. It
+    // is shown fifth, ahead of the buttons; the rows after it keep their numbers.
+    static constexpr int controls_calibration_row = controls_rows, controls_calibration_place = 4;
+
+    bool controls_has_calibration() const { return !o.game_menu && !controls_per_game; }
+
+    int controls_count() const { return controls_rows + int(controls_has_calibration()); }
+
+    int controls_row_at(int place) const {
+        if (!controls_has_calibration() || place < controls_calibration_place) {
+            return place;
+        }
+        return place == controls_calibration_place ? controls_calibration_row : place - 1;
+    }
+
     // The handheld's button a row sets (0 fast-forward, 1 save, 2 load checkpoint), or -1.
     static constexpr int controls_action_of(int row) { return row == 17 ? 0 : row == 19 ? 1 : row == 20 ? 2 : -1; }
 
@@ -2507,6 +2517,17 @@ class App {
     std::string battery_status_line();
     void battery_top(SDL_Renderer* r, int y);
     void battery_bottom(SDL_Renderer* r, int y);
+    StickCalibration sticks;
+    fs::path stick_file() const;
+    void open_stick_calibration();
+    void read_sticks();
+    void apply_stick_calibration();
+    void stick_tick();
+    void store_sticks(const rgds_stick_cal& next, int chosen, const char* done);
+    void stick_action(int code);
+    void stick_row(SDL_Renderer* r, int y, int i);
+    SettingsIcon stick_row_icon(int i) const;
+    void stick_top(SDL_Renderer* r, int y);
     std::string playtime_days(int days);
     // An anti-aliased ring piece (start/amount in turns, clockwise from the top), cached as a texture.
     void smooth_arc(SDL_Renderer* r, int cx, int cy, int radius, int thickness, double start, double amount, Color ink,
@@ -2827,8 +2848,9 @@ class App {
                                                                                : "Each game starts fresh";
     }
 
-    // The game menu's Manual tile (docs/MANUALS_PLAN.md, DS reading mode): a DS game DSCore plays that has a manual,
-    // and always while its manual is open, so there is a way back. The bridge marks an open one beside the control file.
+    // The game menu's Manual tile (docs/MANUALS.md#how-it-works, DS reading mode): a DS game DSCore plays that has a
+    // manual, and always while its manual is open, so there is a way back. The bridge marks an open one beside the
+    // control file.
     bool manual_reading_open() const {
         std::error_code error;
         return fs::exists(o.data / "session/emulator.control.manual", error);
@@ -3440,7 +3462,7 @@ class App {
     void list_row(SDL_Renderer* r, int y, int index, const std::string& title, const std::string& value = "",
                   bool enabled = true, const Color* swatch = nullptr, bool switches = true,
                   const std::string& note = "", double bar = -1);
-    // The root's second line for a section: what is set inside it, read at a glance (docs/SETTINGS_PLAN.md).
+    // The root's second line for a section: what is set inside it, read at a glance (docs/UI.md#settings).
     std::string section_summary(int section);
     void draw_toggle(SDL_Renderer* r, int x, int y, const std::string& name, bool value, bool enabled = true);
     void list_scrollbar(SDL_Renderer* r, int y);
@@ -4324,6 +4346,7 @@ class App {
                 preview_pad = attach(SDL_JOYSTICK_TYPE_GAMECONTROLLER, 0, 17, 1);
             }
         }
+        apply_stick_calibration(); // before the sticks are first read
         for (int i = 0; i < s.NumJoysticks(); i++) {
             auto* j = s.JoystickOpen(i);
             if (j) {
@@ -4429,6 +4452,9 @@ class App {
         }
         port_mirror_texture = nullptr;
         port_mirror_shown = false;
+        if (sticks.step != StickCalibration::Idle) {
+            sticks.cancel(o.preview); // closing in the middle of measuring: the saved calibration goes back
+        }
         for (auto* j : joysticks) {
             s.JoystickClose(j);
         }
@@ -4653,7 +4679,7 @@ class App {
                      bool primary, bool live);
     void beam_draw_sheet(SDL_Renderer* r, SDL_Rect box, bool live);
     // Nearby: friends' RG DS on the same Wi-Fi, Wave, befriending (nearby_screen.hpp, runtime/nearby.py,
-    // docs/NEARBY_PLAN.md). One helper per profile, on unless the profile says Off.
+    // docs/NETWORK.md#nearby). One helper per profile, on unless the profile says Off.
     nearby::Ui nearby;
     pictochat::Helper nearby_helper;
     fs::path nearby_helper_script() const;
@@ -4677,7 +4703,7 @@ class App {
     bool nearby_open_to_join() const;
     void nearby_join_game(const nearby::Person& p);
     const Game* nearby_find_game(const std::string& id, const std::string& title, bool* other_version);
-    void nearby_start_together(const Game& game);
+    void nearby_start_together(const Game& game, const std::string& friend_key = {});
     bool nearby_can_play(const nearby::Person& p) const;
     void nearby_send_play(const std::string& key, const std::string& op, const std::string& game,
                           const std::string& title);
@@ -5151,7 +5177,6 @@ public:
         if (o.data.empty()) {
             o.data = o.preferences.parent_path();
         }
-        g_local_wireless = fs::exists(o.data / "dev/local-wireless");
         library_cache.reset(o.data);
         if (o.system_preferences.empty()) {
             o.system_preferences = o.preferences.parent_path() / "system.ini";
@@ -5338,6 +5363,7 @@ public:
 #include "launcher/playtime_screen.hpp"
 #include "launcher/journal_screen.hpp"
 #include "launcher/battery_screen.hpp"
+#include "launcher/stick_screen.hpp"
 #include "launcher/start_screen.hpp"
 #include "launcher/filter_sheet.hpp"
 #include "launcher/library_zoom_screen.hpp"

@@ -2333,3 +2333,18 @@ While playing, hold the button for half a second to load.	プレイ中にボタ�
 Could not load	読み込めませんでした
 No checkpoint yet	チェックポイントはまだありません
 This game keeps no checkpoints	このゲームはチェックポイントを使いません
+Stick calibration	スティックの調整
+Calibrate sticks	スティックを調整
+Inner deadzone	内側のデッドゾーン
+Outer deadzone	外側のデッドゾーン
+Reset to defaults	初期設定に戻す
+Let go of both sticks, then press A	両方のスティックから指を離して、Aを押してください
+Move both sticks all the way round, then press A	両方のスティックをいっぱいまで回して、Aを押してください
+Move the sticks to see what games get	スティックを動かすと、ゲームに届く値が表示されます
+Let go of both sticks first	先に両方のスティックから指を離してください
+Move each stick further in every direction	各スティックを全方向にもっと大きく倒してください
+Calibration saved	調整を保存しました
+Defaults restored	初期設定に戻しました
+Could not save calibration	調整を保存できませんでした
+Needs the latest system update	最新のシステム更新が必要です
+Full range and deadzones for both sticks	両スティックの可動範囲とデッドゾーン

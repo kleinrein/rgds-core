@@ -1,4 +1,5 @@
-"""rgds-run launch against tests/reference/game_runner.py (the Python runner it replaced), end to end on the same fixtures (docs/CPP_RUNTIME_PLAN.md).
+"""rgds-run launch against tests/reference/game_runner.py (the Python runner it replaced), end to end on the same
+fixtures (docs/ARCHITECTURE.md#game-runner).
 
 Each case builds a fake engine and a data folder, runs `python3 tests/reference/game_runner.py launch` on it, puts the fixture
 back exactly as it was, runs `build/host/rgds-run launch` with the same arguments, and compares what each left behind:

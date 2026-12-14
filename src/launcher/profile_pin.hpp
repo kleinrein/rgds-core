@@ -7,9 +7,9 @@
 #include <string>
 
 namespace rgds {
-// A PIN keeps a child out of a profile and out of the settings. It cannot keep out someone with the card and a computer,
-// who can read everything on it (docs/PROFILES_PLAN.md, section 6). Hashed so it cannot be read in a text editor; four
-// digits can be tried offline, so this is no more than that.
+// A PIN keeps a child out of a profile and out of the settings. It cannot keep out someone with the card and a
+// computer, who can read everything on it (docs/PROFILES.md#the-lock). Hashed so it cannot be read in a text editor;
+// four digits can be tried offline, so this is no more than that.
 inline std::array<uint8_t, 32> sha256(const std::string& message) {
     static constexpr std::array<uint32_t, 64> k = {
         0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,

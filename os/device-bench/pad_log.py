@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Record what the RG DS's controls report, for comparing two input setups (docs/OWN_BSP_PLAN.md, Phase C step 2).
+"""Record what the RG DS's controls report, for comparing two input setups (docs/BOARD.md#input-pad).
 
   pad_log.py SECONDS NAME [NAME...] [--rumble] [--start-on-press] [--json OUT]
 

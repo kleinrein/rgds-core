@@ -2333,3 +2333,18 @@ While playing, hold the button for half a second to load.	Durante el juego, mant
 Could not load	No se pudo cargar
 No checkpoint yet	Aún no hay partida
 This game keeps no checkpoints	Este juego no guarda estados
+Stick calibration	Calibración de sticks
+Calibrate sticks	Calibrar los sticks
+Inner deadzone	Zona muerta interior
+Outer deadzone	Zona muerta exterior
+Reset to defaults	Restablecer valores
+Let go of both sticks, then press A	Suelta los dos sticks y pulsa A
+Move both sticks all the way round, then press A	Gira los dos sticks hasta el borde y pulsa A
+Move the sticks to see what games get	Mueve los sticks para ver lo que reciben los juegos
+Let go of both sticks first	Primero suelta los dos sticks
+Move each stick further in every direction	Lleva cada stick más lejos en todas las direcciones
+Calibration saved	Calibración guardada
+Defaults restored	Valores restablecidos
+Could not save calibration	No se pudo guardar la calibración
+Needs the latest system update	Requiere la última actualización del sistema
+Full range and deadzones for both sticks	Recorrido completo y zonas muertas de los sticks

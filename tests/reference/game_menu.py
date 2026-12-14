@@ -933,7 +933,7 @@ class GameMenu:
                 self.publish('error', 'Invalid cheat request.')
                 return
         if action.startswith('rewind-'):
-            # Rewind (docs/TIME_TRAVEL_PLAN.md): rewind-open lists the engine's moments beside the control file;
+            # Rewind (docs/REWIND.md#how-it-works): rewind-open lists the engine's moments beside the control file;
             # rewind-show:<id> loads one for a look, rewind-play:<id> plays from it, rewind-back:<id> returns to now.
             pieces = action.split(':')
             if self.core not in ('rgds-experimental', 'rgds-play'):
@@ -948,8 +948,8 @@ class GameMenu:
                 self.publish('error', 'Invalid rewind request.')
                 return
         if action.startswith('manual:'):
-            # manual:<0|1>: DS reading mode (docs/MANUALS_PLAN.md). Both DS screens go to the upper panel and the
-            # game's manual to the lower one, or back.
+            # manual:<0|1>: DS reading mode (docs/MANUALS.md#how-it-works). Both DS screens go to the upper panel and
+            # the game's manual to the lower one, or back.
             if self.core != 'rgds-experimental' or action not in ('manual:0', 'manual:1'):
                 self.publish('error', 'Manuals open here when a DS game runs with DSCore.')
                 return

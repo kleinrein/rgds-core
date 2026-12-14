@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Second-card helper for the own-OS work (docs/OWN_OS_PLAN.md), macOS only.
+"""Second-card helper for the own-OS work (docs/OS.md#card-layout), macOS only.
 
   disks                      list external disks and whether flash would accept them
   flash IMAGE[.gz] DISK      write an image to a spare microSD card (asks for sudo)

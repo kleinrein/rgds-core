@@ -45,9 +45,9 @@ CONFIG_SPL_SPI=n
 CONFIG_SPL_SPI_LOAD=n
 CONFIG_ROCKCHIP_SPI_IMAGE=n
 CONFIG_ROCKCHIP_SFC=n
-# the card (mmc1 in this U-Boot's device tree) scanned first, the eMMC not brought up before it; the plain scan
-# stays as the fallback should the label ever not resolve. (A boot splash from U-Boot was built and dropped: it cost
-# 0.45 s for ~2 s of logo before the kernel resets the panels; board/rgds/shelved/uboot-splash, docs/OWN_OS_PLAN.md.)
+# the card (mmc1 in this U-Boot's device tree) scanned first, the eMMC not brought up before it; the plain scan stays as
+# the fallback should the label ever not resolve. (A boot splash from U-Boot was built and dropped: it cost 0.45 s for
+# ~2 s of logo before the kernel resets the panels; board/rgds/shelved/uboot-splash, docs/BOARD.md#dead-ends.)
 CONFIG_BOOTCOMMAND="bootflow scan -lb mmc1 || bootflow scan -lb"
 # only the SD card is a boot target: the RG DS's eMMC holds the factory Android and is never touched
 CONFIG_ENV_IS_NOWHERE=y

@@ -1,8 +1,7 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-// DS reading mode (docs/MANUALS_PLAN.md, phase 4): while DSCore shows both DS screens on the upper panel
-// (rgds_set_reading), the bridge draws the game's scanned manual on the lower one with RG DS Play's reader
-// (play/src/reader) and gives it the lower panel's touches. Two buttons at the top right: pause (hold the game while
-// reading; kept in `settings`, off until chosen) and close.
+// SPDX-License-Identifier: GPL-3.0-or-later DS reading mode (docs/MANUALS.md#how-it-works): while DSCore shows both DS
+// screens on the upper panel (rgds_set_reading), the bridge draws the game's scanned manual on the lower one with RG DS
+// Play's reader (play/src/reader) and gives it the lower panel's touches. Two buttons at the top right: pause (hold the
+// game while reading; kept in `settings`, off until chosen) and close.
 //
 // Touches arrive on the engine's event thread and the finished picture is asked for by its present threads, so the
 // reader lives on a thread of its own, at normal priority: nothing is decoded or drawn on a thread the game needs.

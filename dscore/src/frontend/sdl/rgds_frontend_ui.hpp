@@ -138,10 +138,10 @@ inline std::function<bool(int, CheatEntry&)> cheat_entry_handler;
 inline std::function<bool(int, CheatGroup&)> cheat_group_handler;
 inline std::function<bool(int, bool)> cheat_set_handler;
 
-// Rewind (docs/TIME_TRAVEL_PLAN.md in RG DS Core): the moments the engine keeps, listed for RG DS's game menu, which
+// Rewind (docs/REWIND.md#how-it-works in RG DS Core): the moments the engine keeps, listed for RG DS's game menu, which
 // draws the Rewind screen. open marks a moment now and returns its id (0: none, e.g. during a replay or a network
-// session); show loads a moment and runs one silent frame, handing back its screens (bytes R, G, B, X; screens * w *
-// h pixels) for the menu to show; jump plays from a moment (play) or returns to now (the menu's Back), and ends the
+// session); show loads a moment and runs one silent frame, handing back its screens (bytes R, G, B, X; screens * w * h
+// pixels) for the menu to show; jump plays from a moment (play) or returns to now (the menu's Back), and ends the
 // previews. All on the emulation thread, between frames.
 struct RewindMoment {
   unsigned id = 0, parent = 0;
@@ -156,8 +156,8 @@ inline std::function<bool(int, RewindMoment&)> rewind_moment_handler;
 inline std::function<double()> rewind_rate_handler;
 inline std::function<bool(unsigned, int&, int&, int&, const uint32_t*&)> rewind_show_handler;
 inline std::function<bool(unsigned, bool)> rewind_jump_handler;
-// Manual reading (docs/MANUALS_PLAN.md in RG DS Core): 0 off; 1 both DS screens on the upper panel with the game
-// running, the lower panel left black for RG DS's reader; 2 the same with the game held.
+// Manual reading (docs/MANUALS.md#how-it-works in RG DS Core): 0 off; 1 both DS screens on the upper panel with the
+// game running, the lower panel left black for RG DS's reader; 2 the same with the game held.
 inline std::function<bool(int)> reading_handler;
 
 inline bool request_menu() {

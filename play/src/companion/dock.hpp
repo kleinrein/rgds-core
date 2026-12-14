@@ -1,10 +1,8 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-// The second screen's own controls, low-key and always at hand by touch:
-// the game's name and how long this session has run, the clock, the game menu,
-// rewind (docs/TIME_TRAVEL_PLAN.md) and the game switcher (a tap), Return home (held for a moment, so it never
-// happens by a careless tap; the game saves first as from the menu), the screen's
-// brightness, and turning the screen off (a touch brings it back). The same
-// screen as a port's second screen (src/launcher/port_menu.hpp).
+// SPDX-License-Identifier: GPL-3.0-or-later The second screen's own controls, low-key and always at hand by touch: the
+// game's name and how long this session has run, the clock, the game menu, rewind (docs/REWIND.md#how-it-works) and the
+// game switcher (a tap), Return home (held for a moment, so it never happens by a careless tap; the game saves first as
+// from the menu), the screen's brightness, and turning the screen off (a touch brings it back). The same screen as a
+// port's second screen (src/launcher/port_menu.hpp).
 //
 // Two ways to show it:
 //   - over the companion: a small round button in the corner, faint once left

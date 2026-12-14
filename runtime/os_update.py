@@ -1,4 +1,4 @@
-"""RG DS OS updates: a signed image written to the slot that is not running (docs/OTA.md, "RG DS OS").
+"""RG DS OS updates: a signed image written to the slot that is not running (docs/OTA.md#what-an-update-does).
 
 The feed, the download and its signature are ota.py's; what differs is what an update is. A release is a zip holding
 <build>/rootfs.squashfs, Image.lz4, both handhelds' device trees, extlinux.conf (both LABEL blocks) and manifest.json

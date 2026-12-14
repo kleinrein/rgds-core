@@ -14,8 +14,8 @@ LIBRETRO_EASYRPG_LICENSE_FILES = COPYING
 LIBRETRO_EASYRPG_SUPPORTS_IN_SOURCE_BUILD = NO
 LIBRETRO_EASYRPG_DEPENDENCIES = liblcf fmt pixman libpng zlib freetype harfbuzz mpg123 libvorbis speexdsp
 
-# MIDI through EasyRPG's own FmMidi synth (no soundfont yet: docs/EASYRPG_PLAN.md); MP3, Ogg Vorbis and WAV (its own
-# decoder) cover the games' other music and sounds. Opus, MOD, lzh archives and JSON (Maniac Patch's string tools)
+# MIDI through EasyRPG's own FmMidi synth (no soundfont yet: docs/PLAY_CORES.md#easyrpg); MP3, Ogg Vorbis and WAV (its
+# own decoder) cover the games' other music and sounds. Opus, MOD, lzh archives and JSON (Maniac Patch's string tools)
 # are rare and left out for now.
 LIBRETRO_EASYRPG_CONF_OPTS = -DPLAYER_TARGET_PLATFORM=libretro -DBUILD_SHARED_LIBS=ON \
 	-DPLAYER_WITH_MPG123=ON -DPLAYER_WITH_OGGVORBIS=ON -DPLAYER_WITH_SPEEXDSP=ON \

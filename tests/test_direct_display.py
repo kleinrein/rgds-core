@@ -130,6 +130,19 @@ class DirectDisplayPlanTests(Fixture):
         config.read(self.data / 'emulators' / ENGINE / 'config.ini')
         self.assertEqual(config['video']['sink'], 'auto')
 
+    def test_a_filter_dscore_draws_keeps_the_direct_present(self):
+        # DS Classic and DS Lite are worked out by DSCore in its direct present's copy (screen_filter.cpp): through
+        # the renderer, DS Classic took Mario Kart DS at 3x from 60 to 43-53 fps on the RG DS Plus.
+        rom = self.prepare()
+        for shader in ('21', '22'):
+            write_fields(self.data / 'library' / game_key(rom) / 'game.ini', dict(rgds_direct=1, filter=shader))
+            plan = self.plan(rom)
+            self.assertEqual(plan['env']['RGDS_SHADER'], shader)
+            self.assertNotIn('DS_DIRECT_PRESENT', plan['env'])
+            config = configparser.ConfigParser()
+            config.read(self.data / 'emulators' / ENGINE / 'config.ini')
+            self.assertEqual(config['video']['sink'], 'auto')
+
     def test_hd_2d_keeps_the_renderer_sink_on_kms(self):
         # HD 2D (and HD smooth) is a GPU pass in the same bridge draw, with or without a filter.
         rom = self.prepare()

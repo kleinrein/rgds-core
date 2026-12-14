@@ -1,4 +1,4 @@
-"""DS reading mode (docs/MANUALS_PLAN.md, phase 4): the bridge's reader on the lower panel and the hand-over of its
+"""DS reading mode (docs/MANUALS.md#how-it-works): the bridge's reader on the lower panel and the hand-over of its
 touches, the game menu's request, and its Manual tile."""
 import io
 import json

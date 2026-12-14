@@ -1,6 +1,6 @@
 #pragma once
-// Profiles: Who's playing?, Settings > Profiles and a profile's own page (docs/PROFILES_PLAN.md).
-// Members of App in main.cpp; included once, right after the class.
+// Profiles: Who's playing?, Settings > Profiles and a profile's own page (docs/PROFILES.md). Members of App in
+// main.cpp; included once, right after the class.
 
 // What belongs to the player, read again for whoever is now playing: the same steps as coming back from a game.
 void App::read_look() {

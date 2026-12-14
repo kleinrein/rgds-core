@@ -45,11 +45,11 @@ LAUNCHER = ROOT / "build/host/rgds-launcher"
 NEEDS_SHADERS = ["shader_pixels", "shader_preview_validation"]
 # Over a minute: assembles the whole compat layer
 SLOW = ["portmaster"]
-# Modules known to fail, left out by --ci. Emptied 2026-12-01 (docs/CLEANUP_PLAN.md phase 0): keep it empty; a
-# module listed here should name its reason and come out again within days.
+# Modules known to fail, left out by --ci. Emptied 2026-12-01 (docs/DEVELOPMENT.md#tests): keep it empty; a module
+# listed here should name its reason and come out again within days.
 KNOWN_RED = [
-    # Exposed 2026-12-01 when CI started building the launcher: these UI modules had been skipping, and drifted
-    # (moved rows, new settings, profile work in progress). Triage in docs/CLEANUP_PLAN.md phase 0.
+    # Exposed 2026-12-01 when CI started building the launcher: these UI modules had been skipping, and drifted (moved
+    # rows, new settings, profile work in progress). Triage in docs/DEVELOPMENT.md#tests.
     "achievements_ui",
     "cover_browser",
     "cpu_governor",

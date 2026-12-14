@@ -272,7 +272,7 @@ class SettingsTests(unittest.TestCase):
             "20 tap 614 130\n60 drag 614 410\n100 release\n140 click 160 200\n180 click 72 452\n220 click 550 452\n",
             extra=("--settings",)
         )
-        # At the end of the grouped root (docs/SETTINGS_PLAN.md) the first whole row is Files (section 12, Page::Files = 58).
+        # At the end of the grouped root (docs/UI.md#settings) the first whole row is Files (Page::Files = 58).
         self.assertIn("\n58 12 ", self.state.read_text(), self.state.read_text())
         self.assertFalse(self.system_prefs.exists())
 

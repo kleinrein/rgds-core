@@ -1,4 +1,4 @@
-// rgds-run: starts a game, an app or a port and watches it until it ends (docs/CPP_RUNTIME_PLAN.md).
+// rgds-run: starts a game, an app or a port and watches it until it ends (docs/ARCHITECTURE.md#game-runner).
 //
 //   rgds-run launch --app APP --data DATA --core CORE --rom ROM [--display-handoff-fd N]
 //   rgds-run plan   --app APP --data DATA --core CORE --rom ROM [--json] [--prepare] [--fresh] [--identity PATH]

@@ -1,4 +1,4 @@
-"""DRM leases for the two panels on RG DS OS, which has no compositor (docs/PORTMASTER_PLAN.md).
+"""DRM leases for the two panels on RG DS OS, which has no compositor (docs/PORTS.md#how-it-works).
 
 A port and its menu helper both need a panel of their own at the same time: the port the top one, the helper the
 bottom one (its info screen, and the menu while the port is frozen). Only one process can be DRM master, so the

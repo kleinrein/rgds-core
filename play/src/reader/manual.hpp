@@ -1,10 +1,8 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-// A game's scanned manual on the second screen (docs/MANUALS_PLAN.md): one
-// more screen behind the companion's switch. Pages are read and decoded on a
-// thread of their own, the one shown first and its neighbours next, so the
-// game's frame never waits for a JPEG. A two-page spread is shown a half at a
-// time. One finger: swipe or tap an edge to turn, drag to pan when zoomed,
-// double tap to cycle fit page, fit width and the scan's own pixels.
+// SPDX-License-Identifier: GPL-3.0-or-later A game's scanned manual on the second screen
+// (docs/MANUALS.md#how-it-works): one more screen behind the companion's switch. Pages are read and decoded on a thread
+// of their own, the one shown first and its neighbours next, so the game's frame never waits for a JPEG. A two-page
+// spread is shown a half at a time. One finger: swipe or tap an edge to turn, drag to pan when zoomed, double tap to
+// cycle fit page, fit width and the scan's own pixels.
 #pragma once
 #include "companion/view.hpp"
 

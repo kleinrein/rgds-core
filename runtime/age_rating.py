@@ -1,6 +1,6 @@
 """From a game's rating to the age it is for. launcher/age_rating.hpp holds the same table, and a test keeps them equal."""
-# "Everyone" is every age: an owner's decision (docs/PROFILES_PLAN.md, section 12). Anything else, a board without a
-# value included, is no rating: GameTDB lists thousands of those.
+# "Everyone" is every age: an owner's decision (docs/PROFILES.md#age-rule). Anything else, a board without a value
+# included, is no rating: GameTDB lists thousands of those.
 BOARDS = {
     'ESRB': {
         'EC': 3,

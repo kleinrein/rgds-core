@@ -13,7 +13,7 @@ draw. Without the variable, or for unmapped memory, the stock path runs unchange
 PANVK_VARYING_SLAB_KB (default 64): varying pool slab size; direct draws allocate varyings per draw,
 and 1024 keeps a 400-draw frame in one or two BOs (submit 1.0 -> 0.43 ms).
 
-Measured in docs/TANUKI_VULKAN_PLAN.md (tools/tanuki3ds/vkspike).
+Measured in docs/3DS.md#vulkan (tools/tanuki3ds/vkspike).
 
 --- a/src/panfrost/vulkan/panvk_buffer.h
 +++ b/src/panfrost/vulkan/panvk_buffer.h

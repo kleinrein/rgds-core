@@ -266,6 +266,10 @@ void App::action(int code) {
     if (settings.page == Page::BatteryHealth && code != 3 && code != 5 && code != 6) {
         return; // read-only: B goes back
     }
+    if (settings.page == Page::StickCalibration && code != 5 && code != 6 && code != 7) { // Menu still goes Home
+        stick_action(code);
+        return;
+    }
     if (settings.page == Page::Statistics && code == 2) {
         open_journal(); // Playtime's footer button
         return;
@@ -2280,6 +2284,17 @@ void App::event(SDL_Event e) {
         (o.preview || mainline_pads.count(e.jbutton.which)) && !mainline_controls.normalize(e)) {
         return;
     }
+    // Where the built-in sticks are, always: the calibration page opens on the truth. Other pads are not measured.
+    if (e.type == SDL_JOYAXISMOTION &&
+        (mainline_controls.joypads.empty() || mainline_controls.joypads.count(e.jaxis.which))) {
+        sticks.move(e.jaxis.axis, e.jaxis.value);
+        if (settings.page == Page::StickCalibration) {
+            dirty = true;
+            if (std::abs(int(e.jaxis.value)) > 8000) {
+                last_activity = s.GetTicks(); // turning the sticks is using the screen: it does not dim or sleep
+            }
+        }
+    }
     capture_view_for_input(e);
     if (o.game_menu) {
         note_menu_input(e);
@@ -2789,6 +2804,9 @@ void App::handle_input(const SDL_Event& e) {
             action(9);
         }
     } else if (e.type == SDL_JOYAXISMOTION) {
+        if (settings.page == Page::StickCalibration) {
+            return; // the sticks are what is being looked at; the D-pad moves here
+        }
         if (e.jaxis.axis == 0) {
             if (std::abs(int(e.jaxis.value)) < 10000) {
                 hold.release(3000);

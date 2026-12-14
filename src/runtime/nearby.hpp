@@ -1,5 +1,5 @@
 #pragma once
-// Nearby: RG DSes on the same network noticing each other (docs/NEARBY_PLAN.md), a port of runtime/nearby.py.
+// Nearby: RG DSes on the same network noticing each other (docs/NETWORK.md#nearby), a port of runtime/nearby.py.
 //
 //   rgds-run nearby --folder DIR [--port 49330] [--pictochat-port 49320] [--targets host:port,...] [--bind 0.0.0.0]
 //

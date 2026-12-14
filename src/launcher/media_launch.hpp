@@ -1,9 +1,9 @@
 #pragma once
 #include "launcher/runtime_helper.hpp"
-// RG DS Media (play/src/media, docs/MEDIA_PLAN.md): Home's Media tile. It is started the way a game is: the
-// launcher's exit fade, then runtime/media.py takes both panels over the display-handoff socket, and the launcher
-// comes back when it leaves. Its Music tab leaves with 42, and finish_launch opens the music player.
-// Members of App in main.cpp; included once, right after the class.
+// RG DS Media (play/src/media, docs/MEDIA.md): Home's Media tile. It is started the way a game is: the launcher's exit
+// fade, then runtime/media.py takes both panels over the display-handoff socket, and the launcher comes back when it
+// leaves. Its Music tab leaves with 42, and finish_launch opens the music player. Members of App in main.cpp; included
+// once, right after the class.
 
 bool App::media_available() const {
     if (o.game_menu || probe) {

@@ -1,5 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-// The rewind timeline and its screen (docs/TIME_TRAVEL_PLAN.md).
+// SPDX-License-Identifier: GPL-3.0-or-later The rewind timeline and its screen (docs/REWIND.md#how-it-works).
 //   play-timeline-tests [ROM DATA_DIR [SHOT.bmp]]
 // With a ROM (tests/test_timeline.py builds the test cartridge), a real session is rewound too, and the Rewind
 // screen is written to SHOT.bmp for a look.

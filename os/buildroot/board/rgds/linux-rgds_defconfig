@@ -1,7 +1,7 @@
-# RG DS OS's own kernel configuration (Linux 7.2.7, arm64): `make savedefconfig` of the kernel that ran on the RG DS
-# and RG DS Plus on 2026-11-20 (ROCKNIX's RG DS config + linux-rgds.fragment + linux-board.fragment), so it lists
-# only what differs from Kconfig's defaults. Replaced linux-rocknix.config (7771 lines) on 2026-11-23; olddefconfig
-# of this file gives back that kernel's .config byte for byte (docs/OWN_BSP_PLAN.md, Phase D).
+# RG DS OS's own kernel configuration (Linux 7.2.7, arm64): `make savedefconfig` of the kernel that ran on the RG DS and
+# RG DS Plus on 2026-11-20 (ROCKNIX's RG DS config + linux-rgds.fragment + linux-board.fragment), so it lists only what
+# differs from Kconfig's defaults. Replaced linux-rocknix.config (7771 lines) on 2026-11-23; olddefconfig of this file
+# gives back that kernel's .config byte for byte (docs/BOARD.md#kernel-config).
 #
 # Change settings in the fragments, one line and a reason each: Buildroot merges them over this file, and
 # tools/own_os_build.py checks that every fragment line reached the built kernel. Regenerate this file only to fold

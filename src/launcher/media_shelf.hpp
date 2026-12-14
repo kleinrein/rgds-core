@@ -1,9 +1,9 @@
 #pragma once
-// Media: Music, Videos and Books as one app (docs/MEDIA_PLAN.md). The music player's level grows two more sections
-// when RG DS Media is installed: the section pills along the top of the lower screen pick Music, Videos or Books
-// (L2/R2, or a tap), and the last one is remembered. Videos and Books are drawn here, in the launcher, so moving
-// between the three is instant: a poster grid below, the picked film or book large over a blur of itself above.
-// Only playing a film or reading a book hands the panels to rgds-media (media_launch.hpp), the way a game starts.
+// Media: Music, Videos and Books as one app (docs/MEDIA.md). The music player's level grows two more sections when RG
+// DS Media is installed: the section pills along the top of the lower screen pick Music, Videos or Books (L2/R2, or a
+// tap), and the last one is remembered. Videos and Books are drawn here, in the launcher, so moving between the three
+// is instant: a poster grid below, the picked film or book large over a blur of itself above. Only playing a film or
+// reading a book hands the panels to rgds-media (media_launch.hpp), the way a game starts.
 //
 // What is on the card comes from `rgds-media --index` (play/src/media/library.cpp): it lists the shelves at once
 // and then makes the posters (BMPs the picture loader reads) in the background, rewriting index.tsv as it goes.

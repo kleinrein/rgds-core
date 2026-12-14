@@ -1,6 +1,6 @@
 #pragma once
-// Pocket Native builds beside the 3DS games (runtime/pocket_native.py, docs/POCKET_NATIVE_PLAN.md): whether a 3DS
-// game has one, which the Game options page's 3DS engine row says. The runtime decides at launch; keep both alike.
+// Pocket Native builds beside the 3DS games (runtime/pocket_native.py, docs/3DS.md#pocket-native): whether a 3DS game
+// has one, which the Game options page's 3DS engine row says. The runtime decides at launch; keep both alike.
 #include <array>
 #include <cstdint>
 #include <cstdio>

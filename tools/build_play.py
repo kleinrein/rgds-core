@@ -97,8 +97,8 @@ PROGRAMS = {
     "play-tests": ("../tests/play_tests.cpp", False),
     "play-achievement-tests": ("../tests/achievement_tests.cpp", False),  # RetroAchievements against a fake site
     "play-lint": ("tools/play_lint.cpp", False),  # the companion rules (docs/COMPANION.md)
-    "play-reader-tests": ("../tests/reader_tests.cpp", False),  # scanned manuals (docs/MANUALS_PLAN.md)
-    "play-timeline-tests": ("../tests/timeline_tests.cpp", False),  # rewind (docs/TIME_TRAVEL_PLAN.md)
+    "play-reader-tests": ("../tests/reader_tests.cpp", False),  # scanned manuals (docs/MANUALS.md#how-it-works)
+    "play-timeline-tests": ("../tests/timeline_tests.cpp", False),  # rewind (docs/REWIND.md#how-it-works)
 }
 
 

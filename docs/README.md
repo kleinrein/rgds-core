@@ -1,33 +1,47 @@
 # Documentation
 
-Start with the [project README](../README.md).
+New here? Start with the [project README](../README.md) to install.
 
-## Using RG DS Core
+## Playing
 
 | Guide | What it covers |
 | --- | --- |
-| [Dual-screen games](GAMES.md) | Every game and system that uses both screens |
-| [Saves](SAVES.md) | Battery saves, checkpoints, import/export and backups |
-| [Cheats](CHEATS.md) | Action Replay codes in DSCore: the database, the menu and per-game memory |
-| [Artwork](SCREENSCRAPER.md) | Where covers come from and how matching works |
-| [PictoChat](PICTOCHAT.md) | The home-screen chat pad: rooms, drawing, Wi-Fi, security and tests |
-| [Beam](BEAM.md) | Games to another RG DS nearby from the Control Center: Bluetooth to find, an ad-hoc Wi-Fi link to move, no router |
-| [Menu sounds](MENU_SOUNDS.md) | The optional sound palette |
-| [Music](MUSIC.md) | The optional music player: formats, screens, visualisers, equaliser, Bluetooth and the lid |
-| [Sound toy](SOUND_TOY.md) | Record your voice, change it into a chipmunk, robot or monster, draw to bend it, and the startup sound |
+| [Systems](SYSTEMS.md) | Folders, file types and tips per system |
+| [Dual-screen games](GAMES.md) | Games that use both screens |
+| [Saves](SAVES.md) | Saves, checkpoints, backups |
+| [Rewind](REWIND.md) | Going back in time |
+| [Cheats](CHEATS.md) | Cheat codes and analog patches |
+| [Manuals](MANUALS.md) | Game manuals on the second screen |
+| [Screenshots](SCREENSHOTS.md) | Capture, album, sharing |
+| [Artwork](SCREENSCRAPER.md) | Covers, game info, manual downloads |
+| [Profiles](PROFILES.md) | Players, Kid profiles, PIN |
+
+## Apps and sharing
+
+| Guide | What it covers |
+| --- | --- |
+| [Music](MUSIC.md) · [Videos and books](MEDIA.md) | The media players |
+| [PortMaster ports](PORTS.md) | Installing and running ports |
+| [Beam](BEAM.md) | Sending games and media to a handheld nearby |
+| [Network](NETWORK.md) | Network places, Nearby, netplay |
+| [PictoChat](PICTOCHAT.md) | Drawing chat |
+| [Sound toy](SOUND_TOY.md) · [Menu sounds](MENU_SOUNDS.md) · [Snake](SNAKE.md) | The extras |
 
 ## Developing
 
-| Guide | What it covers |
+| Doc | What it covers |
 | --- | --- |
-| [Development](DEVELOPMENT.md) | Toolchains, the host preview and the device loop |
-| [DSCore graphics](RGDS_VULKAN.md) | How DSCore renders 2×–5× 3D on the Mali-G52 |
-| [Performance](PERFORMANCE.md) | How frame rates are measured and the latest results |
-| [RG DS Play](PLAY.md) | The player for other systems and its companion screen |
-| [Companion screen rules](COMPANION.md) | How the second screen looks, takes touches and is checked (the lint) |
-| [Raster rules test](RASTER_RULES.md) | A test ROM that holds the GPU raster against the CPU raster, rule by rule |
-| [Releases and updates](OTA.md) | Publishing on GitHub, signing and automatic rollback |
-| [Localization](I18N.md) | Adding or updating a language |
-| [Third-party components](../THIRD_PARTY.md) | Sources, notices and licenses |
+| [Development](DEVELOPMENT.md) | Setup, preview, device loop, tests |
+| [Architecture](ARCHITECTURE.md) | Repo layout and how the parts talk |
+| [CORE OS](OS.md) · [Board](BOARD.md) | Image, boot, power; kernel, U-Boot, device trees |
+| [Releases and updates](OTA.md) | Publishing, signing, rollback |
+| [RG DS Play](PLAY.md) | The player for systems other than DS |
+| [Core notes](PLAY_CORES.md) | Per-core patches and hooks |
+| [Companion profiles](PLAY_PROFILES.md) · [Companion screen rules](COMPANION.md) | Building second screens |
+| [DSCore graphics](RGDS_VULKAN.md) · [3DS](3DS.md) | The engines |
+| [Performance](PERFORMANCE.md) · [Impeccable](IMPECCABLE.md) · [Raster rules](RASTER_RULES.md) | Measuring and testing |
+| [Interface rules](UI.md) · [Localization](I18N.md) | UI conventions and languages |
+| [Apps](APPS.md) · [App store](STORE.md) | The app format and feed |
+| [Roadmap](ROADMAP.md) | Open work |
 
-Older reports and benchmarks, and the stock-firmware install guides, are in the git history.
+[Third-party components](../THIRD_PARTY.md). Old plans and reports are in the git history.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Update a running RG DS OS handheld in place over SSH, through its A/B slots (docs/OWN_OS_PLAN.md).
+"""Update a running RG DS OS handheld in place over SSH, through its A/B slots (docs/OS.md#build-and-push).
 
 The new root filesystem goes to the slot that is not running, its kernel and device tree to that slot's folder on
 the boot partition, and extlinux.conf's DEFAULT moves to it. The data partition (games, saves, settings) is not

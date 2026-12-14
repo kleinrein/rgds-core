@@ -2452,7 +2452,10 @@ void HwTest::top_buttons(Canvas& c) const {
         };
         const Stick& moved = sticks_[last_stick_];
         row(last_stick_ ? "Right stick" : "Left stick", fixed(moved.x, 2) + "  " + fixed(moved.y, 2));
-        row("Reach", both([&](const Stick& st) { return st.range >= 0 ? percent(st.range) : tr("go round"); }));
+        // "go round / go round" ran into the label: said once while neither has been.
+        row("Reach", sticks_[0].range < 0 && sticks_[1].range < 0 ? tr("go round") : both([&](const Stick& st) {
+                return st.range >= 0 ? percent(st.range) : tr("go round");
+            }));
         row("Roundness error",
             both([&](const Stick& st) { return st.round >= 0 ? percent(st.round) : std::string("-"); }));
         row("Rests off centre",

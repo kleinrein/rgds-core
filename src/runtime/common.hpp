@@ -1,6 +1,6 @@
 #pragma once
-// rgds-run's foundation (docs/CPP_RUNTIME_PLAN.md): the small pieces every part of the runtime shares, each a port of
-// the Python function named beside it so the two read and write the same files the same way while both exist.
+// rgds-run's foundation (docs/ARCHITECTURE.md#game-runner): the small pieces every part of the runtime shares, each a
+// port of the Python function named beside it so the two read and write the same files the same way while both exist.
 // POSIX only (Linux on the handheld, macOS for the host tests); no SDL, no third-party libraries.
 #include <algorithm>
 #include <cerrno>

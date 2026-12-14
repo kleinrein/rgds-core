@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build, sign and verify the app store's feed (docs/APP_STORE_PLAN.md section 3; runtime/app_store.py reads it).
+"""Build, sign and verify the app store's feed (docs/STORE.md#feed; runtime/app_store.py reads it).
 
     python3 tools/app_feed.py build [--zips build/apps] [--extras extras.json] [--out feed.json]
     python3 tools/app_feed.py init [--key ~/.config/rgds/store-key.pem] [--key-id store-2026]
@@ -12,7 +12,8 @@ points url at the GitHub release asset of the `rgds-core-apps` repository: <id>-
 YAML when PyYAML is installed) adds what app.ini does not carry, per id: license, cover, shots, about in other
 languages, boards, min_core, kind, added, url; and at its top a `featured` list of ids.
 
-init makes the store's own Ed25519 key (never the OTA key; docs/STORE_PLAN.md 3.2) at ~/.config/rgds/store-key.pem,
+init makes the store's own Ed25519 key (never the OTA key; docs/STORE.md#keys-and-trust) at
+~/.config/rgds/store-key.pem,
 mode 0600, refusing to overwrite one, and pins its public key in packaging/store-trust.json, which the RG DS OS
 image carries as app/os/store-trust.json. The owner runs it once, then commits store-trust.json.
 

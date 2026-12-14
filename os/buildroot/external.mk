@@ -1,10 +1,10 @@
 include $(sort $(wildcard $(BR2_EXTERNAL_RGDS_PATH)/package/*/*.mk))
 
 # The RG DS hardware layer comes from BananaLinux (MIT, LICENSE.BananaLinux), which takes it from ROCKNIX
-# (board/rgds/ROCKNIX pins the commits): the generic DSI panel driver both panels use, the ADC joypad driver, the
-# RG DS Plus's device tree, and ROCKNIX's kernel patches applied as ROCKNIX applies them. The RG DS's own device tree
-# is mainline's (dts/rk3568-anbernic-rg-ds-mainline.dtsi) with RG DS OS's differences on top (docs/OWN_BSP_PLAN.md),
-# (patch -p1 with fuzz: a few only fit that way, and Buildroot's own patch step refuses fuzz).
+# (board/rgds/ROCKNIX pins the commits): the generic DSI panel driver both panels use, the ADC joypad driver, the RG DS
+# Plus's device tree, and ROCKNIX's kernel patches applied as ROCKNIX applies them. The RG DS's own device tree is
+# mainline's (dts/rk3568-anbernic-rg-ds-mainline.dtsi) with RG DS OS's differences on top (docs/BOARD.md), (patch -p1
+# with fuzz: a few only fit that way, and Buildroot's own patch step refuses fuzz).
 RGDS_BOARD = $(BR2_EXTERNAL_RGDS_PATH)/board/rgds
 define RGDS_LINUX_ROCKNIX_PATCHES
 	for p in $(sort $(wildcard $(RGDS_BOARD)/linux-patches/*.patch)); do \
@@ -18,6 +18,7 @@ define RGDS_LINUX_DRIVERS
 	grep -q panel-generic-dsi.o $(LINUX_DIR)/drivers/gpu/drm/panel/Makefile || \
 		echo 'obj-$$(CONFIG_DRM_MIPI_DSI) += panel-generic-dsi.o' >> $(LINUX_DIR)/drivers/gpu/drm/panel/Makefile
 	cp $(RGDS_BOARD)/kernel/rocknix-singleadc-joypad.c $(RGDS_BOARD)/kernel/rocknix-joypad.h $(LINUX_DIR)/drivers/input/joystick/
+	cp $(BR2_EXTERNAL_RGDS_PATH)/../../src/pad/rgds_stick_cal.h $(LINUX_DIR)/drivers/input/joystick/
 	grep -q rocknix-singleadc-joypad.o $(LINUX_DIR)/drivers/input/joystick/Makefile || \
 		echo 'obj-$$(CONFIG_INPUT_JOYSTICK) += rocknix-singleadc-joypad.o' >> $(LINUX_DIR)/drivers/input/joystick/Makefile
 	cp $(RGDS_BOARD)/dts/*.dts $(RGDS_BOARD)/dts/*.dtsi $(LINUX_DIR)/arch/arm64/boot/dts/rockchip/
@@ -39,6 +40,7 @@ LINUX_POST_PATCH_HOOKS += RGDS_LINUX_DRIVERS
 define RGDS_LINUX_DRIVER_SOURCES
 	cp $(RGDS_BOARD)/kernel/panel-generic-dsi.c $(LINUX_DIR)/drivers/gpu/drm/panel/
 	cp $(RGDS_BOARD)/kernel/rocknix-singleadc-joypad.c $(RGDS_BOARD)/kernel/rocknix-joypad.h $(LINUX_DIR)/drivers/input/joystick/
+	cp $(BR2_EXTERNAL_RGDS_PATH)/../../src/pad/rgds_stick_cal.h $(LINUX_DIR)/drivers/input/joystick/
 	cp $(RGDS_BOARD)/boot-logo.ppm $(LINUX_DIR)/drivers/video/logo/logo_linux_clut224.ppm
 	mkdir -p $(LINUX_DIR)/firmware
 	cp $(RGDS_BOARD)/firmware/regulatory.db $(RGDS_BOARD)/firmware/regulatory.db.p7s $(LINUX_DIR)/firmware/
@@ -46,9 +48,9 @@ define RGDS_LINUX_DRIVER_SOURCES
 	$(RGDS_LINUX_DTS_REFRESH)
 endef
 LINUX_PRE_BUILD_HOOKS += RGDS_LINUX_DRIVER_SOURCES
-# True sleep (docs/OWN_OS_PLAN.md "True sleep"): the driver that hands BL31 the sleep mode and wake sources for the
-# "mem" state from the device tree's rockchip-suspend node (the vendor kernel's rockchip_pm_config, cut down), with
-# the vendor's dt-bindings header the node uses. Built in: nothing of the suspend path is a module.
+# True sleep (docs/BOARD.md#deep-sleep): the driver that hands BL31 the sleep mode and wake sources for the "mem" state
+# from the device tree's rockchip-suspend node (the vendor kernel's rockchip_pm_config, cut down), with the vendor's
+# dt-bindings header the node uses. Built in: nothing of the suspend path is a module.
 define RGDS_LINUX_SLEEP_CONFIG
 	cp $(RGDS_BOARD)/kernel/rockchip_pm_config.c $(LINUX_DIR)/drivers/soc/rockchip/
 	grep -q rockchip_pm_config.o $(LINUX_DIR)/drivers/soc/rockchip/Makefile || \

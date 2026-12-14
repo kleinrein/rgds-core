@@ -3,7 +3,7 @@
 Each case builds a release, a userdata folder and games in a temporary directory, then runs the same call twice on
 identical copies at the same path (game keys hash the path): once in Python, once in C++. The plan (command, cwd,
 every environment variable, the display hand-over) and every file the call left under the tree must be the same.
-docs/CPP_RUNTIME_PLAN.md says why; a difference is a bug in the C++ unless the Python is plainly wrong.
+docs/ARCHITECTURE.md#game-runner says why; a difference is a bug in the C++ unless the Python is plainly wrong.
 """
 import hashlib
 import json
@@ -322,9 +322,8 @@ class RgdsRunPlanTests(unittest.TestCase):
         self.plan(error="active profile is missing")
 
     def test_ds_local_wireless_and_play_together(self):
-        self.t("rgds/userdata/dev/local-wireless").write_text("")
         self.fields(f"rgds/userdata/library/{key(self.rom)}/game.ini", rgds_scale=2)
-        self.fields("rgds/userdata/session/play-together.ini", at=time.time(), rom=self.rom)
+        self.fields("rgds/userdata/session/play-together.ini", at=time.time(), rom=self.rom, friend="ab" * 32)
         self.plan(prepare=False)
         self.plan()
         self.fields("rgds/userdata/session/play-together.ini", at=time.time() - 500, rom=self.rom)

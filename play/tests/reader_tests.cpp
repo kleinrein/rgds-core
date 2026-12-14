@@ -1,8 +1,6 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-// Scanned manuals on the second screen (docs/MANUALS_PLAN.md): the page
-// sources (folder, CBZ, a PDF built here), the reader's page turns and
-// spreads, the page kept per manual, and the companion's switch with a
-// manual behind it.
+// SPDX-License-Identifier: GPL-3.0-or-later Scanned manuals on the second screen (docs/MANUALS.md#how-it-works): the
+// page sources (folder, CBZ, a PDF built here), the reader's page turns and spreads, the page kept per manual, and the
+// companion's switch with a manual behind it.
 #include "companion/companion.hpp"
 #include "reader/manual.hpp"
 #include "reader/pages.hpp"

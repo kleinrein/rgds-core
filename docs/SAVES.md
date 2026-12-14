@@ -1,142 +1,99 @@
-# Saves and changing emulators
+# Saves and checkpoints
 
-RGDS preserves each engine's saves under userdata across application updates and
-when switching away and back. **Changing engines does not transfer progress.**
-There is no automatic shared-save or conversion feature yet.
+Saves live under `userdata/` and survive application updates.
 
-## Two different kinds of save
+[Two kinds of save](#two-kinds-of-save) · [Checkpoints and starting](#checkpoints-and-starting) ·
+[Save gallery and backup](#save-gallery-importexport-and-backup) · [Resume after power off](#resume-after-power-off) ·
+[Locations](#locations) · [Importing by hand](#before-attempting-a-manual-import) · [How it works](#how-it-works)
 
-- **In-game/battery save:** progress saved using the game's own Save command.
-  Compatible raw DS cartridge saves can potentially move between engines, but
-  wrappers, save-chip sizes and naming differ. A file extension alone is not
-  proof of compatibility. RGDS has not validated a cross-engine import matrix.
-- **Checkpoint/save state:** a snapshot of one engine's CPU, memory and devices.
-  RGDS checkpoints belong to the engine that made them. A `.dss` from an
-  older engine must not be loaded into DSCore just because the suffix matches.
-  Even engine upgrades can change snapshot compatibility.
+## Two kinds of save
 
-Library > Starting games controls checkpoint behaviour: *When a game starts*
-(Continue, Ask each time, From the start) for every system, each system's own
-choice under it (`system-defaults/<system>.ini` `start=continue|ask|over`), and
-*Save when you leave* (auto-save). Ask each time puts "Continue where you left
-off / Start over" up as a game with a checkpoint starts; the launcher passes the
-answer to the runner (`RGDS_FORCE_AUTOLOAD=1` or `RGDS_START_FRESH=1`).
-`preferences.ini` keeps `auto_load=0|1` as before, plus `start=ask`. Continue
-using the game's normal Save command as well. Menu save acknowledgement verifies that a
-state file was produced and copied, not that every game's battery save works.
-Hardware restoration checks remain pending for the current candidate.
+- **In-game (battery) save:** what the game's own Save command writes. Raw DS cartridge saves can sometimes move
+  between emulators, but wrappers, sizes and names differ, so an extension alone proves nothing.
+- **Checkpoint (save state):** a snapshot of one emulator's memory. It belongs to the emulator that made it, and even
+  an update to that emulator can break it. Never load another emulator's `.dss`.
+
+**Changing emulators does not transfer progress**, and there is no conversion feature. Keep using the game's own Save
+command as well: a successful menu save proves a state file was written, not that the game's battery save works.
+
+## Checkpoints and starting
+
+**Settings → Library → Starting games** has two settings:
+
+- **When a game starts:** Continue, Ask each time, or From the start. Each system can choose its own
+  (`system-defaults/<system>.ini`, `start=continue|ask|over`).
+- **Save when you leave:** auto-save on Return home.
 
 ## Save gallery, import/export and backup
 
-Open **Game menu → Save checkpoint** or **Load checkpoint** while playing, or
-**Game options → Save gallery** from the library. There are nine slots per game
-and emulator. A captured top-screen preview and timestamp identify each slot.
-Engines without capture support show a save symbol.
+Open **Game menu → Save checkpoint** or **Load checkpoint** while playing, or **Game options → Save gallery** from the
+library. Each game and emulator has nine slots with a preview and timestamp.
 
-Every slot answers the same three buttons, and the footer names them:
+| Button | Does |
+| --- | --- |
+| **A** | The page's action: *Save here*, *Load*, or (library) *Export*. Replacing or loading asks first |
+| **X** | Delete the slot, after asking |
+| **Y** | In game: Export slot, Undo last slot change, Undo last load. Library: Import into this slot, Undo, Import help |
 
-- **A** does what the page was opened for: *Save here* on the Save checkpoint
-  page, *Load* on the Load checkpoint page, *Export* in the library gallery.
-  Replacing or loading an occupied slot asks first, with Cancel selected. Slots
-  the page cannot use, such as empty slots when loading, are dimmed.
-- **X** deletes the focused slot after asking. Deleting removes the slot entry
-  only; the checkpoint object is kept, so Undo restores it.
-- **Y** opens the rare actions for that slot. In game: *Export slot*, *Undo last
-  slot change* and *Undo last load*. In the library: *Import into this slot*,
-  *Undo last slot change* and *Import help*.
+- **Undo last slot change** reverses the latest save, replace or delete.
+- **Undo last load** restores the progress you had before loading.
 
-**Undo last slot change** swaps back the most recent save, replace or delete.
-**Undo last load** restores the checkpoint captured immediately before loading
-another slot. The engine must acknowledge a fresh save before loading can
-proceed; a failed capture changes no slot. Only the most recent slot change and
-load are retained as undo points.
-Immutable checkpoint objects are verified by SHA-256 before use, and catalog
-publication is atomic. Old objects are retained; no automatic pruning deletes
-save history in this preview.
+**Export** writes a `.rgdssave.zip` to `userdata/exports/`. To import it elsewhere, copy it to that installation's
+`userdata/imports/`, open the game's gallery and choose **Y → Import into this slot**. The import checks the ROM hash,
+emulator and checksum, and refuses another emulator's state.
 
-**Export** writes a `.rgdssave.zip` to `userdata/exports/`. Copy it to another
-installation's `userdata/imports/`, open that game's gallery in the library and
-choose **Y → Import into this slot**. The importer verifies the complete ROM hash, engine identity and state
-checksum; unsafe archive paths and oversized archives are rejected. It refuses
-cross-engine imports. Engine versions can still have incompatible state formats.
-
-**Settings → Library → Back up all saves** creates a ZIP in `userdata/exports/`
-while no game is running. It contains slot history, canonical checkpoints and
-known native save/state directories, plus a SHA-256 inventory. It excludes games,
-BIOS and network credentials. Copy the archive off the card for a separate backup.
-Whole-backup restore is currently a manual offline operation; portable slot
-restore is available through the Import into this slot action. Neither path converts battery
-saves between engines.
+**Settings → Library → Back up all saves** (with no game running) makes a ZIP in `userdata/exports/` with slot history,
+checkpoints, native saves of every profile and a SHA-256 list. It leaves out games, BIOS and network passwords. Copy it
+off the card. There is no whole-backup restore; unpack it by hand.
 
 ## Resume after power off
 
-Enable **Settings → System → Startup → Resume after power off**. Return home with
-a successful save, then use RG DS Core's Power off action. A verified ticket names
-the last cleanly saved game, its engine, ROM hash and checkpoint hash. On the next
-direct boot it is consumed before one launch attempt. Failed attempts cannot repeat
-on every boot, and an OTA trial opens the launcher first to complete its health check.
-Starting another game invalidates the old candidate. Stock shutdown, forced power
-loss and an unsuccessful save do not manufacture a new resume checkpoint.
+Turn on **Settings → System → Startup → Resume after power off**, return home with a successful save, then power off
+from RG DS Core. The next start opens that game once.
+
+A failed attempt is not repeated, starting another game cancels it, and an update's first boot opens the launcher
+instead. A crash or forced power loss creates no resume ticket.
 
 ## Locations
 
-All paths below are relative to the installation's writable `userdata/` folder,
-which may be on internal storage or the game card. They are outside versioned
-application releases.
+All paths are under `userdata/`. Another profile has the same paths under `userdata/profiles/<id>/` and starts empty
+([PROFILES.md](PROFILES.md)). Ports keep saves in their own folders, and loose C64/ZX disk images are written in place;
+both are shared by all profiles.
 
-The owner's saves are in `userdata/` itself. Anyone else's profile has the same
-paths under `userdata/profiles/<id>/`, starting empty: a save beside a game is
-not imported into it. Ports keep their saves in their own folders, and a game
-that writes to a loose disk image writes to that one file, so these two are
-shared by every profile. **Back up all saves** includes every profile. See
-[PROFILES.md](PROFILES.md).
+| Save | Where |
+| --- | --- |
+| DS in-game | `emulators/rgds-experimental/saves/<ROM basename>.sav` |
+| DS native states | `emulators/rgds-experimental/states/` (by game code) |
+| DSiWare | `.../saves/<GAMECODE>.pub` and `.prv`, photos in `saves/dsi-photos`, SD card in `.../dsi-sd/` |
+| GBA, GB and other RG DS Play systems | `emulators/rgds-play/saves/<system>/`, states in `emulators/rgds-play/states/` |
+| PS1 memory cards | `emulators/rgds-play/*.mcd` |
+| PSP | `emulators/rgds-play/PSP/SAVEDATA/`, states in `PSP/PPSSPP_STATE/` |
+| 3DS | `emulators/rgds-play/3ds/.local/share/Tanuki3DS/3ds/{savedata,extdata,sdmc}` |
+| Auto-save checkpoint | `library/<game key>/auto-<engine>.dss` |
+| Gallery slots | `library/<game key>/slots/` |
+| Copies taken before each launch | `save-history/` |
+| Resume-after-power-off ticket | `resume/` |
 
-| Engine | Native in-game saves | Native states |
-| --- | --- | --- |
-| DSCore | `emulators/rgds-experimental/saves/<ROM basename>.sav` | `emulators/rgds-experimental/states/`, using the DS game code |
-| DSCore, DSiWare | `emulators/rgds-experimental/saves/<GAMECODE>.pub` and `.prv` (the title's NAND saves; photos in `saves/dsi-photos`), SD card in `emulators/rgds-experimental/dsi-sd/` | as above |
-
-DraStic, DSperate and melonDS are retired. Their folders (`emulators/drastic`,
-`emulators/dsperate`, `emulators/melonds`) are left as they are and still go
-into Back up all saves, but no game starts in them; copy a battery save across
-by hand (see below) to keep that progress in DSCore.
-
-RGDS stores its independent checkpoint as
-`library/<game key>/auto-<engine>.dss`. When automatic loading replaces an
-existing native manual slot, the previous different contents are retained under
-`library/<game key>/manual-state-backups/<engine>/`.
-
-DSCore also has its own native automatic state, `<GAMECODE>.auto.dss`.
-When Auto-load is enabled, RGDS selects the newer matching canonical or native
-automatic checkpoint and loads that exact file before gameplay; canonical
-wins equal timestamps. A newer native `.sav` prevents either checkpoint from
-rolling back in-game progress. Auto-load disabled bypasses both automatic
-paths. Loading does not replace a native automatic state or manual slot.
-Before selection, a bounded v4 DSST header check compares the stored game code
-and the core's ROM identity (header plus image size). A newer native state for
-another ROM revision cannot override the matching per-game checkpoint. Files
-with an unsupported/truncated header or mismatched identity remain preserved;
-when neither candidate matches, RGDS starts the game normally. This is an
-identity check, not a replacement for the emulator's full state validation.
-
-The RGDS game key currently depends on the original game path (the ZIP path for
-an archived game). Renaming or moving games can change that identity. Some
-native engines use only a basename/game code, so equal filenames or different
-revisions are another reason not to merge save folders blindly.
+Retired DS emulators (DraStic, DSperate, melonDS) keep their folders under `emulators/`. No game starts in them, but
+they are included in backups.
 
 ## Before attempting a manual import
 
-1. Make a normal in-game save, exit cleanly and back up the whole source and
-   destination save folders. Never edit files while either game is running.
-2. Use the same game/region/revision and verify the destination's expected raw
-   save format and size. Import into a copy; preserve both original histories.
-   Do not simply rename an unknown `.dsv` or a checkpoint to `.sav`.
-3. Disable Auto-load for the first destination boot. An old checkpoint can
-   restore older cartridge memory and undo an otherwise valid battery import.
-4. Check progress in the game's own Load/Continue screen, save again, exit and
-   relaunch before treating the transfer as successful.
+1. Save in the game, exit, and back up both the source and destination save folders. Never edit files while a game runs.
+2. Use the same game, region and revision, and check the raw save format and size. Do not just rename a `.dsv` or a
+   state to `.sav`.
+3. Turn auto-load off for the first start, or an old checkpoint can undo the imported save.
+4. Check progress in the game's own Load screen, save, exit and start again.
 
-A future importer should identify ROM content, validate each engine's format,
-back up both sides, reject conflicts and publish atomically. It must be tested
-with actual saved progress before automatic sharing becomes an option.
+## How it works
 
+- **Auto-load** picks the newer of RG DS Core's checkpoint and DSCore's own `<GAMECODE>.auto.dss` (the former wins a
+  tie). A newer in-game `.sav` beats both, so progress is never rolled back.
+- A native state is only used when its header matches this ROM (game code, header and size). Unmatched files are kept
+  and the game starts normally.
+- The **game key** comes from the game's path (the ZIP's path for archives). Renaming or moving a game changes it.
+- Replaced native manual slots are kept in `library/<game key>/manual-state-backups/<engine>/`.
+- Slot objects are immutable, checked by SHA-256 and never pruned.
+- **Copies before launch** (`runtime/save_guard.py`): the last 10 distinct in-game saves and 2 resume points per game,
+  plus those found by each of the last 4 updates. `save_guard.py DATA` lists them; `save_guard.py DATA restore C` puts
+  one back.

@@ -1,4 +1,4 @@
-RG DS OS: light both panels with the boot logo from U-Boot (docs/OWN_OS_PLAN.md, "U-Boot splash").
+RG DS OS: light both panels with the boot logo from U-Boot (docs/BOARD.md#dead-ends).
 
 A minimal RK3566/RK3568 VOP2 driver (VP0 -> MIPI0 -> dsi0, the bottom screen; VP1 -> MIPI1 -> dsi1, the top
 screen; an Esmart window each over one frame buffer), a driver for ROCKNIX's generic-dsi panels (panel_description

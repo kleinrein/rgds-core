@@ -9,7 +9,7 @@ Two radios, each for what it is good at:
 - The Wi-Fi radio carries the games: on an accept both handhelds leave whatever network they were on and form their
   own ad-hoc (IBSS) cell, its name, channel, cell address and IP addresses all worked out from the knock's nonce, so
   nothing else has to be said. The cell has a fixed cell address on both sides, so they meet at once instead of
-  merging. Measured at 46 Mbit/s between two handhelds (docs/NEARBY_PLAN.md section 11). Afterwards the Wi-Fi goes
+  merging. Measured at 46 Mbit/s between two handhelds (docs/NETWORK.md#shared-radio-rules). Afterwards the Wi-Fi goes
   back to what it was: on and joined to its network, on, or off with the chip powered down.
 
 The bytes: one TCP stream, the receiver connecting to the sender. The sender lists every file with its size, the
@@ -53,7 +53,7 @@ from library import game_key
 
 VERSION = 1
 UUID16 = 0x12ED  # in the advert's UUID list (what the kernel filters on) and its service data; shared with Nearby
-KIND = 0x01  # the service data's first byte: 0x01 Beam, 0x02 Nearby presence (docs/NEARBY_PLAN.md)
+KIND = 0x01  # the service data's first byte: 0x01 Beam, 0x02 Nearby presence (docs/NETWORK.md#nearby)
 COMPANY = 0xFFFF  # the test company id, for the title in the scan response
 PORT = 7071
 MAGIC = b'RGDSBEAM1'

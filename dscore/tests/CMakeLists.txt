@@ -276,3 +276,7 @@ endif()
 
 # The frontend's translations: the .po reader, locale names, user catalogs,
 # and every built-in po/*.po loading cleanly.
+
+add_executable(test_screen_filter screen_filter_test.cpp ${CMAKE_SOURCE_DIR}/src/frontend/sdl/screen_filter.cpp)
+target_include_directories(test_screen_filter PRIVATE ${CMAKE_SOURCE_DIR}/src)
+add_test(NAME screen_filter COMMAND test_screen_filter)

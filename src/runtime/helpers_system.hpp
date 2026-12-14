@@ -1,11 +1,11 @@
 #pragma once
 // rgds-run system <command> [value] --data DATA [--menu-wake] [--menu-close] [--power N] [--lid N]
 //
-// runtime/system_controls.py in rgds-run (docs/CPP_RUNTIME_PLAN.md): the launcher starts it for every volume and
-// brightness step at Home, the status at boot, a power mode and lid sleep; the game supervisor for the suspend in a
+// runtime/system_controls.py in rgds-run (docs/ARCHITECTURE.md#game-runner): the launcher starts it for every volume
+// and brightness step at Home, the status at boot, a power mode and lid sleep; the game supervisor for the suspend in a
 // game. The same output (key=value lines), files (the recovery journal, logs/lid-sleep.ini, logs/sleep-timing.ini,
-// logs/sleep-journal.jsonl), commands and exit codes (2: a cancelled sleep; 1: "System control: ..." on stderr).
-// Every persistent hardware change is journalled before it is written, so the session guardian can put stock back.
+// logs/sleep-journal.jsonl), commands and exit codes (2: a cancelled sleep; 1: "System control: ..." on stderr). Every
+// persistent hardware change is journalled before it is written, so the session guardian can put stock back.
 //
 // Test seams (never set on a handheld; each stands for a patch the Python tests make): RGDS_SYSTEM_SYSFS (Hardware's
 // sysfs argument), RGDS_SYSTEM_SUSPEND_HELPER (Hardware.suspend_helper), RGDS_SYSTEM_FAKE_VOLUME (audio.Volume),
@@ -441,8 +441,8 @@ inline const std::map<int, PowerMode>& POWER_MODES() {
 constexpr int BALANCED = 2;
 
 // Balanced while an upscaled DS game runs (launch_impl.hpp PowerBoost writes the marker): GPU held at its top clock,
-// CPU free to reach its top one. Mario Kart DS 2x, DS Classic, on the Plus (docs/PERFORMANCE.md "Balanced game boost,
-// 7 December"): simple_ondemand kept the Mali at 400 MHz, so the compose waited on the 3D image; trips stay Balanced's.
+// CPU free to reach its top one. Mario Kart DS 2x, DS Classic, on the Plus (docs/PERFORMANCE.md#balanced-game-boost):
+// simple_ondemand kept the Mali at 400 MHz, so the compose waited on the 3D image; trips stay Balanced's.
 inline const PowerMode& BALANCED_BOOST() {
     static const PowerMode mode = {1104000, 1992000, 800000000, 800000000, false, std::nullopt};
     return mode;

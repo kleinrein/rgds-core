@@ -11,6 +11,7 @@
 #include "display_drm.h" // complete types for the unique_ptr
 #include "display_fbdev.h"
 #include "display_wl.h"
+#include "screen_filter.h"
 
 #include <SDL2/SDL.h>
 
@@ -478,8 +479,14 @@ private:
   void draw_scanout(u32* const fb[SCREENS], u32 width, u32 height, const bool* sized, int tag, bool own);
   void compose_canvas(const u32* const fb[SCREENS], u32 width, u32 height, const bool* sized, int lw, int lh);
   void present_frame(u32* frame, int lw, int lh, int tag); // the bridge's hook on `frame`, then the tier's buffer
+  bool filter_frame(u32* px, int dp, const u32* frame, int lw, int lh); // screen_filter.h's copy, or false
+  ScreenFilter filter_;                                                 // the present thread's (present_frame)
+  u64 filter_frames_ = 0;                                               // DS_FILTER_DUMP's count
+  bool view_coloured_[SCREENS] = {}; // compose_canvas(): the view's native rows already have the filter's colour
+  std::vector<u32> filter_line_;     // one native row through the filter's colour
   u64 direct_frames_ = 0, direct_compose_ns_ = 0, direct_hook_ns_ = 0, direct_begin_ns_ = 0,
-      direct_copy_ns_ = 0;                // DS_PRESENT_PROFILE
+      direct_copy_ns_ = 0,                // DS_PRESENT_PROFILE
+      direct_flip_ns_ = 0;                // DS_PRESENT_PROFILE: end_frame + issue
   std::vector<u32> canvas_, scratch_row_; // the logical frame the direct present composes, and a row of it
   std::vector<u16> scratch_map_, scratch_weight_;
   u64 canvas_sig_ = 0;           // the views the canvas was last cleared for

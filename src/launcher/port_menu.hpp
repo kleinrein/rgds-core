@@ -1,10 +1,8 @@
 #pragma once
-// PortMaster ports (docs/PORTMASTER_PLAN.md): rgds-launcher --port-menu, the menu
-// helper that stays up beside a port. It maps its windows before the port starts,
-// so the port is the newest window and keeps keyboard focus on the stock Weston,
-// which never hands focus back once a window closes. The port covers the top
-// window; the bottom one is the companion until runtime/port_runner.py writes
-// session/port-menu.state = menu, and then it is the game menu.
+// PortMaster ports (docs/PORTS.md#how-it-works): rgds-launcher --port-menu, the menu helper that stays up beside a
+// port. It maps its windows before the port starts, so the port is the newest window and keeps keyboard focus on the
+// stock Weston, which never hands focus back once a window closes. The port covers the top window; the bottom one is
+// the companion until runtime/port_runner.py writes session/port-menu.state = menu, and then it is the game menu.
 // Members of App in main.cpp; included once, right after the class.
 
 void App::port_poll(Uint32 now) {

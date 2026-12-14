@@ -1,7 +1,7 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-// The Rewind screen (docs/TIME_TRAVEL_PLAN.md): the timeline's moments as a row of cards, the newest on the right,
-// laid out and drawn as the launcher's own pages are (a header with the back arrow, settings cards, the footer's
-// Back and A buttons), so it is at home beside the game menu, the Save gallery and the Album.
+// SPDX-License-Identifier: GPL-3.0-or-later The Rewind screen (docs/REWIND.md#how-it-works): the timeline's moments as
+// a row of cards, the newest on the right, laid out and drawn as the launcher's own pages are (a header with the back
+// arrow, settings cards, the footer's Back and A buttons), so it is at home beside the game menu, the Save gallery and
+// the Album.
 //
 // The row moves on a spring: a flick coasts and settles on a card, the ends give a little. Dragging, flicking and
 // tapping a card only look; A or Play from here plays. Where a moment has more than one future, the

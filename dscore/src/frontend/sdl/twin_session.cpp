@@ -384,6 +384,7 @@ std::unique_ptr<TwinSession> TwinSession::start(const Params& p, int scan_ms, in
   const std::string idle = theirs["idle_skip"];
   const std::string log = t->tmp_ + "/hidden.log";
   t->hashes_ = std::fopen((t->tmp_ + "/visible.log").c_str(), "we");
+  t->child_core_ = p.child_core;
   t->child_ = fork();
   if (t->child_ == 0) {
     if (p.child_core >= 0) {
@@ -468,6 +469,19 @@ TwinSession::~TwinSession() {
   }
 }
 
+// Sets every thread of the hidden console to cores 0..last.
+static void widen_cores(pid_t child, int last) {
+  cpu_set_t set;
+  CPU_ZERO(&set);
+  for (int core = 0; core <= last; ++core) {
+    CPU_SET(core, &set);
+  }
+  std::error_code ec;
+  for (const auto& task : std::filesystem::directory_iterator("/proc/" + std::to_string(child) + "/task", ec)) {
+    sched_setaffinity(static_cast<pid_t>(std::atoi(task.path().filename().c_str())), sizeof set, &set);
+  }
+}
+
 input::Frame TwinSession::frame(const input::Frame& in) {
   // What InputLink carries, and nothing else: both copies of this console must apply the same.
   input::Frame pad;
@@ -478,6 +492,9 @@ input::Frame TwinSession::frame(const input::Frame& in) {
   pad.lid = in.lid;
   std::memcpy(pad.mic, in.mic, sizeof pad.mic);
   const u32 n = frame_++;
+  if (n == kWidenFrame && child_ > 0 && child_core_ >= 0) {
+    widen_cores(child_, child_core_);
+  }
   pending_[n + static_cast<u32>(delay_)] = pad;
   inputs_->push(n + static_cast<u32>(delay_), pad);
   const input::Frame out = pending_[n];

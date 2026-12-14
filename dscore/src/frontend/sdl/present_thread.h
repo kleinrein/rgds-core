@@ -12,6 +12,7 @@
 // flips are tracked (kms_flips.h): a swap there waits for that panel's
 // previous flip, and the two panels' waits then overlap instead of adding up.
 #pragma once
+#include "frontend/sdl/screen_filter.h"
 #include "core/host_cores.h"
 #include "core/types.h"
 
@@ -102,6 +103,8 @@ public:
 private:
   explicit PresentThread(int lane) : lane_(lane) {}
 
+  bool split_placed_ = false; // the loop's: on engine A's core for a screen filter
+
   void loop() {
     name_current_thread(lane_ ? "present1" : "present");
     place_current_thread(ThreadRole::Aux);
@@ -123,6 +126,24 @@ private:
       std::function<void()> job = std::move(jobs_.front());
       jobs_.pop_front();
       lk.unlock();
+      // RG DS: with a screen filter (screen_filter.h) each present works the filter out for its panel, and the two
+      // together no longer fit the aux core beside the interrupts it takes (Mario Kart DS at 3x on the RG DS Plus,
+      // 13 December 2026: CPU0 84% busy, CPU1 and CPU2 about 35%). The second lane moves to engine A's core then, at
+      // normal priority; without a filter it stays where it was measured. DS_PRESENT_SPLIT=0 keeps it on aux.
+      if (lane_) {
+        static const bool split = !std::getenv("DS_PRESENT_SPLIT") || std::atoi(std::getenv("DS_PRESENT_SPLIT")) != 0;
+        const bool want = split && ScreenFilter::selected() != 0;
+        if (want != split_placed_) {
+          split_placed_ = want;
+          place_current_thread(want ? ThreadRole::EngineA : ThreadRole::Aux);
+#if defined(__linux__)
+          if (!std::getenv("DS_PRESENT_RT")) {
+            sched_param z{};
+            pthread_setschedparam(pthread_self(), SCHED_OTHER, &z);
+          }
+#endif
+        }
+      }
       const auto t0 = std::chrono::steady_clock::now();
       job();
       const u64 ns = static_cast<u64>((std::chrono::steady_clock::now() - t0).count());

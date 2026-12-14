@@ -341,7 +341,7 @@ class Sharing:
             except OSError:
                 pass
             add('Music', music)
-            # RG DS Media's films and books live beside the songs (docs/MEDIA_PLAN.md: /data/videos, /data/books).
+            # RG DS Media's films and books live beside the songs (docs/MEDIA.md: /data/videos, /data/books).
             for name in ('Videos', 'Books'):
                 folder = Path(music).parent / name.lower()
                 try:

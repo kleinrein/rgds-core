@@ -1,5 +1,5 @@
 """Profiles: whose files a launch uses, and that a game in one profile never touches another's saves (phase 1 of
-docs/PROFILES_PLAN.md). The stand-in engines write where the launch plan tells them to, as the real ones do."""
+docs/PROFILES.md). The stand-in engines write where the launch plan tells them to, as the real ones do."""
 import hashlib
 import json
 import os

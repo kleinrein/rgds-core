@@ -1,4 +1,4 @@
-"""Places the handheld can read files from: local folders and SMB shares (docs/NETWORK_PLAN.md section 2).
+"""Places the handheld can read files from: local folders and SMB shares (docs/NETWORK.md#network-places).
 
 Every backend answers the same four questions: what is in a folder (list), what is one file (stat), copy a file
 into a local partial file, resuming from whatever is already there (fetch), and which shares a server offers

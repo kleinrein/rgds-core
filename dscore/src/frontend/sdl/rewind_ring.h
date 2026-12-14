@@ -1,10 +1,9 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-// RG DS rewind (docs/TIME_TRAVEL_PLAN.md in RG DS Core): the game's recent past as a tree of moments. Every few
-// seconds of play the whole machine is taken (on the emulation thread, where run_frame returns) and kept as it is,
-// with a small picture of both screens, the top over the bottom, as a DS stands. A jump back makes the next moment a
-// child of the one jumped to, so the future that was left stays as a branch. Past the memory budget the oldest
-// moments go and their children hang from their parent. RG DS's game menu draws the screen (rgds_rewind_* in
-// rgds_frontend_ui.hpp); this only keeps the moments.
+// SPDX-License-Identifier: GPL-3.0-or-later RG DS rewind (docs/REWIND.md#how-it-works in RG DS Core): the game's recent
+// past as a tree of moments. Every few seconds of play the whole machine is taken (on the emulation thread, where
+// run_frame returns) and kept as it is, with a small picture of both screens, the top over the bottom, as a DS stands.
+// A jump back makes the next moment a child of the one jumped to, so the future that was left stays as a branch. Past
+// the memory budget the oldest moments go and their children hang from their parent. RG DS's game menu draws the screen
+// (rgds_rewind_* in rgds_frontend_ui.hpp); this only keeps the moments.
 //
 // Nothing is compressed. Moments used to be deflated on a worker thread, which was born real-time (main.cpp turns the
 // whole process SCHED_RR before any thread exists) and spent ~0.4 s of a core on every ~6 MB state, taking turns with

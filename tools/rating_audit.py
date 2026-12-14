@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""How many games in a real library have an age rating? Reads only (docs/PROFILES_PLAN.md, phase 0).
+"""How many games in a real library have an age rating? Reads only (docs/PROFILES.md#age-rule).
 
     tools/rating_audit.py --device root@rgds.local        what the handheld has saved in each game's info.ini
     tools/rating_audit.py --roms DIR [--roms gba=DIR]     what the catalogs hold for these files, with the plan's fixes

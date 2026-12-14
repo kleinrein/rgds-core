@@ -1,4 +1,5 @@
-"""Network places in Files (docs/NETWORK_PLAN.md phase 3), driven by keys: browsing a place, Add to library through
+"""Network places in Files (docs/NETWORK.md#files-and-network-places), driven by keys: browsing a place, Add to library
+through
 the transfer queue, and adding an SFTP place step by step against a real sshd."""
 import getpass
 import os

@@ -1,8 +1,8 @@
 #pragma once
-// Nearby in the launcher: the helper's life (runtime/nearby.py, one per profile, always on unless the profile
-// says Off), the Home row on the upper screen, Settings > Connectivity > Nearby, Wave, Join and the befriend
-// window. The state without SDL is nearby.hpp; docs/NEARBY_PLAN.md has the whole story.
-// Members of App in main.cpp; included once, right after the class.
+// Nearby in the launcher: the helper's life (runtime/nearby.py, one per profile, always on unless the profile says
+// Off), the Home row on the upper screen, Settings > Connectivity > Nearby, Wave, Join and the befriend window. The
+// state without SDL is nearby.hpp; docs/NETWORK.md#nearby has the whole story. Members of App in main.cpp; included
+// once, right after the class.
 
 fs::path App::nearby_helper_script() const {
     if (!o.app.empty()) {
@@ -316,9 +316,6 @@ void App::nearby_forget(const std::string& key) {
 // Our game is open to join while its engine still looks for the other handheld (it keeps session/twin-waiting for
 // that minute, runtime/emulators.py); only a two-console launch (Nearby's Play or Join) makes that file.
 bool App::nearby_open_to_join() const {
-    if (!g_local_wireless) {
-        return false;
-    }
     std::error_code ec;
     return fs::exists(o.data / "session/twin-waiting", ec);
 }
@@ -337,7 +334,7 @@ std::string App::nearby_game_id(const Game& game) const {
 // Join a friend's game: they play a DS game with local wireless on, so both handhelds will find each other once
 // ours starts with it on too.
 bool App::nearby_can_join(const nearby::Person& p) const {
-    return g_local_wireless && p.doing == "game" && p.system == "nds" && p.together && !p.game.empty() && !launching;
+    return p.doing == "game" && p.system == "nds" && p.together && !p.game.empty() && !launching;
 }
 
 // The game a friend means, found by header whatever the file is called; null (and `other_version` when this
@@ -367,13 +364,14 @@ const Game* App::nearby_find_game(const std::string& id, const std::string& titl
 
 // Starts a game in a two-console session for this launch only (runtime/emulators.py takes the ticket): the game's
 // own Local wireless setting is left as it was, so the next launch plays alone.
-void App::nearby_start_together(const Game& game) {
+void App::nearby_start_together(const Game& game, const std::string& friend_key) {
     if (!game_allowed(game)) {
         return notify("This game is not available on this profile");
     }
     std::error_code ec;
     fs::create_directories(o.data / "session", ec);
-    const std::string ticket = "rom=" + game.path.string() + "\nat=" + std::to_string(std::time(nullptr)) + "\n";
+    const std::string ticket = "rom=" + game.path.string() + "\nat=" + std::to_string(std::time(nullptr)) + "\n" +
+                               (friend_key.empty() ? std::string() : "friend=" + friend_key + "\n");
     if (!profile_write(o.data / "session/play-together.ini", ticket)) {
         return notify("Could not save DS settings.");
     }
@@ -401,7 +399,7 @@ void App::nearby_join_game(const nearby::Person& p) {
 // down with it ("Ola wants to play Mario Kart DS": Not now / Play). Their Play starts the game there and answers
 // yes, which starts it here: both look for each other and meet in a two-console session.
 bool App::nearby_can_play(const nearby::Person& p) const {
-    return g_local_wireless && nearby_allowed() && nearby_friend(p.key) && !launching;
+    return nearby_allowed() && nearby_friend(p.key) && !launching;
 }
 
 void App::nearby_send_play(const std::string& key, const std::string& op, const std::string& game,
@@ -491,7 +489,7 @@ void App::nearby_play_event(const nearby::Play& play_in, Uint32 now) {
             const Game* game = nearby_find_game(asked.game, asked.title, nullptr);
             if (game && !launching) {
                 toast(name + " said yes", toast::Severity::Success);
-                nearby_start_together(*game);
+                nearby_start_together(*game, play.key);
             }
         } else if (play.op == "missing") {
             toast(name + " needs the game first", toast::Severity::Warning);
@@ -521,7 +519,7 @@ void App::nearby_answer_invite(bool yes) {
         return;
     }
     nearby_send_play(invite.key, "yes", invite.game, invite.title);
-    nearby_start_together(*game);
+    nearby_start_together(*game, invite.key);
 }
 
 // Invites lapse after a minute: ours with a word, theirs quietly.

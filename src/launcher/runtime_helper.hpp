@@ -1,6 +1,6 @@
 #pragma once
-// Which program answers a runtime helper (docs/CPP_RUNTIME_PLAN.md, phase 4): the release's bin/rgds-run when it has
-// one (`rgds-run <helper> <the script's arguments>`; it hands anything it does not do to the script itself), else the
+// Which program answers a runtime helper (docs/ARCHITECTURE.md#game-runner): the release's bin/rgds-run when it has one
+// (`rgds-run <helper> <the script's arguments>`; it hands anything it does not do to the script itself), else the
 // Python script as before. The arguments after these first words are the same either way.
 #include <filesystem>
 #include <string>

@@ -76,6 +76,7 @@ enum class Page {
     StartingGames, // Library > Starting games: continue, ask or start over, for every system and each one (start_screen.hpp)
     Nearby,        // Connectivity > Nearby: who may see you, befriending, your friends nearby (nearby_screen.hpp)
     Store,         // Home > Store: apps from our signed feed, by section (store_screen.hpp, runtime/app_store.py)
+    StickCalibration, // Controls > Stick calibration: range and deadzones for both sticks (stick_screen.hpp)
 };
 
 struct Preferences {
@@ -663,15 +664,15 @@ inline std::string game_sleep_name(int index) {
 // Since the 2026-11-11 regroup: Battery (Power mode, Battery percentage), Sleep (lid, menu idle, dim, game sleep), then
 // the actions with Power off last. Battery health (9, 2026-11-25) opens its own page, last under Battery.
 inline constexpr std::array<int, 10> power_rows = {0, 3, 9, 2, 1, 7, 8, 4, 6, 5};
-// The root list's order. Section ids stay stable (saved state and tests use
-// them). Since the 2026-11-11 regroup (docs/SETTINGS_PLAN.md): Profiles; Look & sound (Theme, Display, Sound); Games
-// (Library, Controls); Device (Connectivity, Power, System, Files, Updates); then Power off on its own. Statistics (7)
-// is Home's Playtime and no longer listed here. Files (12) came up from Settings > Library's last row on 2026-11-24.
+// The root list's order. Section ids stay stable (saved state and tests use them). Since the 2026-11-11 regroup
+// (docs/UI.md#settings): Profiles; Look & sound (Theme, Display, Sound); Games (Library, Controls); Device
+// (Connectivity, Power, System, Files, Updates); then Power off on its own. Statistics (7) is Home's Playtime and no
+// longer listed here. Files (12) came up from Settings > Library's last row on 2026-11-24.
 inline constexpr std::array<int, 12> section_order = {11, 0, 10, 3, 2, 6, 4, 1, 5, 12, 9, 8};
 
 // Theme and Display share the appearance code: the row ids are the original combined list's.
 inline int appearance_row_id(Page page, int index) {
-    // Theme is how the menus look and move; Display is the panel and touch (docs/SETTINGS_PLAN.md).
+    // Theme is how the menus look and move; Display is the panel and touch (docs/UI.md#settings).
     static constexpr std::array<int, 9> theme = {0, 1, 2, 3, 4, 9, 8, 6, 11};
     static constexpr std::array<int, 3> display = {5, 7, 10};
     return page == Page::DisplayOptions ? display.at(size_t(index)) : theme.at(size_t(index));
@@ -758,6 +759,9 @@ struct Settings {
             page = Page::Settings;
             section = 12;
             focus = 0;
+        } else if (page == Page::StickCalibration) {
+            page = Page::Controls;
+            focus = recall(Page::Controls);
         } else if (page == Page::BatteryHealth) {
             page = Page::Power;
             focus = 2; // Battery health

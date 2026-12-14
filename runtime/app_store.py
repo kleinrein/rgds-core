@@ -1,9 +1,9 @@
-"""The app store (docs/APP_STORE_PLAN.md, phase 2): our signed feed of apps, listed programs and packs, installed
+"""The app store (docs/STORE.md#feed): our signed feed of apps, listed programs and packs, installed
 with runtime/apps.py.
 
 The feed is feed.json, published from the `rgds-core-apps` repository (FEED_URL), in the envelope the OTA feed uses
 (runtime/ota.py, tools/publish_update.py): {"key_id", "signed": base64 of the exact JSON bytes, "signature": base64
-Ed25519 over those bytes}. The store has its own key, never the OTA one (docs/STORE_PLAN.md 3.2): the key ids come
+Ed25519 over those bytes}. The store has its own key, never the OTA one (docs/STORE.md#keys-and-trust): the key ids come
 from store-trust.json only (state/ wins, for testing; then the image's os/ copy; then packaging/), and without one
 every feed is untrusted. The signed JSON carries schema 1, target rgds-os, sequence (publish time, never lower than
 the cached feed's: a lower one, or the same one with other bytes, is a rollback and refused), issued and expires.

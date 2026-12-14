@@ -1,4 +1,4 @@
-"""Keys for Nearby (docs/NEARBY_PLAN.md): Ed25519 signatures and X25519 key agreement through the OpenSSL EVP API
+"""Keys for Nearby (docs/NETWORK.md#nearby): Ed25519 signatures and X25519 key agreement through the OpenSSL EVP API
 that is already in the image, so the work runs in C and no cryptography is written here. HMAC-SHA256 from the
 standard library covers the rest (rotating ids and sealing a friend's presence).
 

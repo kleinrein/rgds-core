@@ -1,6 +1,5 @@
-#!/bin/sh
-# Headphone routing on RG DS OS (headphones.py says how): rgds-run's watcher when the release has it, one small
-# native process instead of an interpreter for as long as the handheld is on (docs/CPP_RUNTIME_PLAN.md, phase 5).
+# !/bin/sh Headphone routing on RG DS OS (headphones.py says how): rgds-run's watcher when the release has it, one small
+# native process instead of an interpreter for as long as the handheld is on (docs/ARCHITECTURE.md#game-runner).
 RUN=/usr/share/rgds/releases/$(cat /usr/share/rgds/active 2>/dev/null)/bin/rgds-run
 [ -x "$RUN" ] && exec "$RUN" headphones
 exec python3 /usr/libexec/rgds/headphones.py

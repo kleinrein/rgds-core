@@ -1,10 +1,10 @@
 #pragma once
-// The app store (docs/APP_STORE_PLAN.md sections 4, 6 and 7): Home's Store tile in the Sound toy's old place, and the
-// store's two screens. The lower screen is the instrument: one list, grouped by category under captions (L and R jump
-// between the groups), with Install, Update and Open. The upper screen shows the focused entry big: its picture, who made it, its licence and what it
-// needs. When an install finishes, the entry's picture leaves the upper screen and lands on its row below, one
-// motion across the hinge. Data comes from runtime/app_store.py's st_ fields.
-// Members of App in main.cpp; included once, right after the class.
+// The app store (docs/STORE.md#on-the-handheld): Home's Store tile in the Sound toy's old place, and the store's two
+// screens. The lower screen is the instrument: one list, grouped by category under captions (L and R jump between the
+// groups), with Install, Update and Open. The upper screen shows the focused entry big: its picture, who made it, its
+// licence and what it needs. When an install finishes, the entry's picture leaves the upper screen and lands on its row
+// below, one motion across the hinge. Data comes from runtime/app_store.py's st_ fields. Members of App in main.cpp;
+// included once, right after the class.
 
 // ---- the tile ----
 
@@ -278,7 +278,7 @@ void App::store_action(int code) {
     } else if (code == 11) {
         store_remove();
     } else if (code == 12) {
-        // TODO(store search): Y opens a search with the on-screen keyboard (docs/APP_STORE_PLAN.md section 6).
+        // TODO(store search): Y opens a search with the on-screen keyboard (docs/STORE.md#on-the-handheld).
     }
     dirty = true;
 }

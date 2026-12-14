@@ -1,4 +1,4 @@
-"""Wi-Fi on RG DS OS: wpa_supplicant without NetworkManager (os/buildroot, docs/OWN_OS_PLAN.md).
+"""Wi-Fi on RG DS OS: wpa_supplicant without NetworkManager (os/buildroot, docs/OS.md#wi-fi-and-ssh).
 
 The settings page talks to wpa_supplicant's control socket, like wpa_cli does, so a password only ever travels
 over that socket and never through argv or a log. Networks are saved by wpa_supplicant itself into

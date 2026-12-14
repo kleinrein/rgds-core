@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""The file manager's hands (docs/NETWORK_PLAN.md section 3): copy, move, delete to the trash, rename, new folder,
-extract a zip, and a preview of one file for the upper screen.
+"""The file manager's hands (docs/NETWORK.md#files-and-network-places): copy, move, delete to the trash, rename, new
+folder, extract a zip, and a preview of one file for the upper screen.
 
 The launcher lists folders itself and runs this for anything that changes the card, one command at a time, reading
 its progress from a status file. The rules about what needs a second "are you sure" live here only: a command that

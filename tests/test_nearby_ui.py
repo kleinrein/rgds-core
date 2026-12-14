@@ -164,12 +164,10 @@ class NearbyUITests(unittest.TestCase):
         kari.command("STATUS\tgame\tnds\tMario Kart DS\tAMCE-1A2B\t1")
         # n opens the shade, the Nearby tile opens the sheet; Kari is its first row, with Join.
         launcher = self.launch(port, kari_port, "300 key n\n800 click 270 200\n4500 key Down\n4800 key Return\n", 9)
-        self.started_together(launcher)
+        self.started_together(launcher, linked=False)
 
     def friend_with_mario_kart(self):
-        """Friends already (setUp), local wireless allowed, and Mario Kart DS in our library under another file name."""
-        (self.data / "dev").mkdir(parents=True, exist_ok=True)
-        (self.data / "dev/local-wireless").write_text("")
+        """Friends already (setUp), and Mario Kart DS in our library under another file name."""
         header = bytearray(0x200)
         header[0:12] = b"MARIOKARTDS\0"
         header[0x0C:0x10] = b"AMCE"
@@ -182,13 +180,14 @@ class NearbyUITests(unittest.TestCase):
         kari.command("ME\t9\t1\tKari")
         return kari, port, kari_port
 
-    def started_together(self, launcher):
+    def started_together(self, launcher, linked=True):
         output, _ = launcher.communicate(timeout=80)
         self.assertEqual(launcher.returncode, 0, output)
         report = json.loads((self.root / "report.json").read_text())
         self.assertEqual((report["status"], report["first_game"]), ("PREVIEW: DSCore SELECTED", "Mario Kart DS (USA)"))
         ticket = (self.data / "session/play-together.ini").read_text()
         self.assertIn("Mario Kart DS (USA).nds", ticket)  # this launch only: no lasting setting
+        self.assertEqual("\nfriend=" in ticket, linked, ticket)  # an invite has a direct link, a Join does not
         self.assertFalse([p for p in self.data.rglob("ds-input.ini") if "wireless=1" in p.read_text()])
 
     def test_kari_asks_us_to_play_and_one_press_starts_it(self):

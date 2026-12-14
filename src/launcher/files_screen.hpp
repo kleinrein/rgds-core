@@ -1,10 +1,10 @@
 #pragma once
 #include "launcher/runtime_helper.hpp"
-// Files (Settings > Files, docs/NETWORK_PLAN.md section 3): the card's folders on the lower screen, what the
+// Files (Settings > Files, docs/NETWORK.md#files-and-network-places): the card's folders on the lower screen, what the
 // selected thing is on the upper one. The launcher lists folders itself; every change to the card goes through
-// runtime/files.py, one command at a time, which also owns the "are you sure" rules for saves and the system folder
-// (it stops with state=confirm and the page asks, then runs the same command again with --confirmed).
-// Members of App in main.cpp; included once, right after the class.
+// runtime/files.py, one command at a time, which also owns the "are you sure" rules for saves and the system folder (it
+// stops with state=confirm and the page asks, then runs the same command again with --confirmed). Members of App in
+// main.cpp; included once, right after the class.
 
 // L and R step through these. RGDS_FILES_ROOTS="Name=/path;Name=/path" replaces them (host previews and tests).
 void App::files_setup_roots() {

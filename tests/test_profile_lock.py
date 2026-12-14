@@ -303,7 +303,7 @@ class SettingPinTests(Base):
 
 @unittest.skipUnless(BINARY.exists(), 'Build host launcher first')
 class LockTests(Base):
-    # The grouped root (docs/SETTINGS_PLAN.md), counted from Theme where Settings opens: Profiles (-1, above it), Theme,
+    # The grouped root (docs/UI.md#settings), counted from Theme where Settings opens: Profiles (-1, above it), Theme,
     # Display, Sound, Library, Controls, Connectivity, Power, System, Updates, Power off. Statistics is Home's Playtime.
     def row(self, index):
         return (['Up'] * -index if index < 0 else ['Down'] * index) + ['a']
@@ -481,8 +481,6 @@ class WirelessTests(unittest.TestCase):
 
     def ticket(self):
         """Nearby's Play or Join for this game (the only start of local wireless since 1 Dec 2026)."""
-        (self.data / 'dev').mkdir(exist_ok=True)
-        (self.data / 'dev/local-wireless').write_text('')
         (self.data / 'session').mkdir(exist_ok=True)
         (self.data / 'session/play-together.ini').write_text(f'rom={self.rom}\nat={time.time()}\n')
 
@@ -498,8 +496,6 @@ class WirelessTests(unittest.TestCase):
         self.assertIn('mode = twin', self.mode())
 
     def test_a_games_old_wireless_setting_starts_no_session(self):
-        (self.data / 'dev').mkdir(exist_ok=True)
-        (self.data / 'dev/local-wireless').write_text('')
         (self.kid / 'profile.ini').write_text('restricted=0\n')
         self.assertIn('mode = off', self.mode())
 

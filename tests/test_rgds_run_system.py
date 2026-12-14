@@ -1,4 +1,4 @@
-"""rgds-run system against runtime/system_controls.py (docs/CPP_RUNTIME_PLAN.md).
+"""rgds-run system against runtime/system_controls.py (docs/ARCHITECTURE.md#game-runner).
 
 Each case builds the same fake sysfs and userdata twice, runs the Python script (patched the way
 tests/test_system_controls.py patches it: the sysfs root, the suspend helper, audio.Volume, the sleep cues and the

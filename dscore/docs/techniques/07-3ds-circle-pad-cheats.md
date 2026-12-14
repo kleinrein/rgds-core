@@ -380,10 +380,12 @@ the hook cannot tell where its data came from, so data that should not exist
 turned the camera anyway. With the plain variant's flags, the test read back
 `0x5A5A04` (a rotated nub at full `+X`, ZL set) instead of zero.
 
-So `refresh_analog` sets `NDS::analog_full` only when an enabled CPAD cheat's
-name contains "Nub", and `apply_analog()` writes `+4` as zero while it is clear.
-`test_analog_apply` asserts both halves. Games for which upstream offers only
-one variant are unaffected.
+So where a game has a "Nub" variant, `refresh_analog` sets `NDS::analog_full`
+only when an enabled CPAD cheat's name contains "Nub", and `apply_analog()`
+writes `+4` as zero while it is clear. A game with only one scheme has no plain
+variant to protect, and its name says nothing: Dementium II's and Call of Duty:
+Black Ops' only code is named `CPAD` and reads the second stick. Those are
+always fed in full. `test_analog_request` and `test_analog_apply` assert this.
 
 **shocoman's 3DS-NDS Key Remapper codes do not carry over.**
 
@@ -580,7 +582,7 @@ asserts the counts, so it will name what changed.
   them. The SDL frontend replays under the live `pad.analog` settings; headless
   enables the channel from `--cheat`.
 - **Recognised by name.** A code counts as analog when its name starts with
-  `CPAD`, and as the nub variant when its name contains `Nub`. ds-emu-dac
+  `CPAD`, and as a nub variant when its name contains `Nub` (§6). ds-emu-dac
   canonicalises both spellings upstream uses, and every real code in the
   built-in database passes the first test (`test_builtin_analog`). A hand-made
   code under another name would run as an ordinary cheat: not journaled, so

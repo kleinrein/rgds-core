@@ -289,6 +289,7 @@ void App::list_row(SDL_Renderer* r, int y, int index, const std::string& title, 
                 : settings.page == Page::ProfileGames     ? SettingsIcon::Cartridge
                 : settings.page == Page::ProfileGameRules ? SettingsIcon::Heart
                 : settings.page == Page::Files            ? files_row_icon(index)
+                : settings.page == Page::StickCalibration ? stick_row_icon(index)
                                                           : settings_icon_for(title),
                 60 + dx, row + 33, 25, enabled ? (focused ? "on_accent" : "accent") : "muted");
     }

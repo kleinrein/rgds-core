@@ -14,11 +14,6 @@ namespace rgds::run {
 
 // ---- small helpers from emulators.py -----------------------------------------------------------------------------
 
-// emulators.local_wireless: only a development handheld with dev/local-wireless starts a two-console session.
-inline bool local_wireless(const fs::path& data) {
-    return path_exists(data / "dev" / "local-wireless");
-}
-
 // emulators.play_together_ticket: Nearby's one-off two-console session for this ROM, fresh for two minutes.
 inline bool play_together_ticket(const fs::path& data, const fs::path& rom, bool take = true) {
     auto ticket = data / "session" / "play-together.ini";
@@ -44,6 +39,13 @@ inline bool play_together_ticket(const fs::path& data, const fs::path& rom, bool
         unlink_quiet(ticket);
     }
     return fresh && same;
+}
+
+// emulators.play_together_friend: the friend's Nearby key in the ticket, for the direct link; "" if none (a Join).
+inline std::string play_together_friend(const fs::path& data) {
+    auto friend_key = get(read_fields(data / "session" / "play-together.ini"), "friend");
+    bool hex = friend_key.size() == 64 && friend_key.find_first_not_of("0123456789abcdef") == std::string::npos;
+    return hex ? friend_key : std::string();
 }
 
 // emulators.aarch64_binary: stock ARM32 binaries never get the AArch64 bridge.
@@ -453,7 +455,9 @@ inline std::string rumble_setting(const fs::path& player) {
 // emulators.rewind_setting (player root): Settings > Library > Rewind, off unless the player turned it on. A DS
 // moment is the whole machine copied on the emulation thread every 2 s (8-17 ms on the handheld, December 2026): a
 // late frame and an audio crackle every 2 s in heavy games like Mario Kart DS, so it is opt-in.
-inline bool rewind_setting(const fs::path& player) { return get(read_fields(player / "ui.ini"), "rewind") == "1"; }
+inline bool rewind_setting(const fs::path& player) {
+    return get(read_fields(player / "ui.ini"), "rewind") == "1";
+}
 
 // emulators.base_environment: each engine gets its own preload and HOME; never another engine's hook.
 inline Env base_environment() {
@@ -965,7 +969,7 @@ inline Plan launch_plan(const std::string& core, const fs::path& app, const fs::
     }
     auto identity = identity_in.empty() ? rom : identity_in;
     if (core == PLAY_CORE && system_of(identity) == "3ds") {
-        // a game the owner built with Pocket Native plays that build (docs/POCKET_NATIVE_PLAN.md)
+        // a game the owner built with Pocket Native plays that build (docs/3DS.md#pocket-native)
         if (auto native = native_plan(data, rom, identity_in, prepare, base_environment())) {
             return *native;
         }
@@ -1020,7 +1024,7 @@ inline Plan launch_plan(const std::string& core, const fs::path& app, const fs::
             scale = std::max(1LL, std::min(5LL, scale));
         }
         // a two-console session runs native: the hidden copy draws in software and must not part from this one
-        if (local_wireless(data) && play_together_ticket(data, rom, false)) {
+        if (play_together_ticket(data, rom, false)) {
             scale = 1;
         }
         env["RGDS_3D_SMOOTH"] = std::to_string(tuning.rgds_smooth);
@@ -1072,9 +1076,11 @@ inline Plan launch_plan(const std::string& core, const fs::path& app, const fs::
     auto ds_input = read_fields(player / "library" / key / "ds-input.ini");
     auto ds_language = ds_game_language(player, ds_input);
     bool ds_microphone = get(ds_input, "microphone", "1") != "0";
-    // local wireless: DSCore's net.mode twin, each handheld running both consoles (docs/NETPLAY_PLAN.md); only a
-    // Nearby Play or Join starts one (its ticket), a game's old wireless=1 no longer does (1 Dec 2026)
-    bool together = local_wireless(data) && play_together_ticket(data, rom, prepare);
+    // local wireless: DSCore's net.mode twin, each handheld running both consoles
+    // (docs/NETWORK.md#two-console-netplay); only a Nearby Play or Join starts one (its ticket), a game's old
+    // wireless=1 no longer does (1 Dec 2026)
+    auto friend_key = play_together_friend(data);
+    bool together = play_together_ticket(data, rom, prepare);
     std::string ds_wireless = together ? "twin" : "off";
     // a Kid profile is on no one's network unless the owner said so
     auto limits = read_fields(player / "profile.ini");
@@ -1098,6 +1104,10 @@ inline Plan launch_plan(const std::string& core, const fs::path& app, const fs::
     }
     if (ds_wireless == "twin") {
         env["DS_TWIN_WAITING_FILE"] = S(twin_waiting);
+    }
+    if (ds_wireless == "twin" && !friend_key.empty()) {
+        env["RGDS_PLAY_LINK"] = friend_key;
+        env["RGDS_PLAY_LINK_FOLDER"] = S(player / "nearby");
     }
     auto nickname_source = get(ds_input, "nickname");
     if (nickname_source.empty()) {
@@ -1471,9 +1481,11 @@ inline Plan launch_plan(const std::string& core, const fs::path& app, const fs::
         if (rgds_os() && !env_has(plan.env, "DS_PACE")) {
             plan.env["DS_PACE"] = "display";
         }
-        // a screen filter or HD 2D is a GPU pass in the renderer's draw: it keeps the renderer sink on KMS
-        bool gpu_pass = filter_choice != 0 || env_get(plan.env, "RGDS_2D_FILTER") == "4" ||
-                        env_get(plan.env, "RGDS_2D_FILTER") == "5";
+        // a screen filter or HD 2D is a GPU pass in the renderer's draw: it keeps the renderer sink on KMS. Not a
+        // filter DSCore draws on its direct present: through the renderer, DS Classic took Mario Kart DS at 3x from
+        // 60 to 43-53 fps on the RG DS Plus (13 Dec 2026)
+        bool gpu_pass = (filter_choice != 0 && !dscore_cpu_filter(filter_choice)) ||
+                        env_get(plan.env, "RGDS_2D_FILTER") == "4" || env_get(plan.env, "RGDS_2D_FILTER") == "5";
         if (prepare) {
             auto sink = getenv_opt("DS_RGDS_SINK").value_or("");
             if (sink.empty()) {

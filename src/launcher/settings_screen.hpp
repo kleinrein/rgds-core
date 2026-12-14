@@ -174,6 +174,9 @@ void App::settings_top(SDL_Renderer* r, int y) {
     case Page::BatteryHealth:
         battery_top(r, y);
         return;
+    case Page::StickCalibration:
+        stick_top(r, y);
+        return;
     case Page::Profiles:
         profiles_top(r, y);
         return;
@@ -549,9 +552,11 @@ void App::settings_top(SDL_Renderer* r, int y) {
                                         : "This system's own choice. Default follows When a game starts.";
     } else if (settings.page == Page::Controls && settings.focus == 0 && model.games.empty()) {
         message = "Per-game controls appear once a game is in your library.";
-    } else if (settings.page == Page::Controls && !control_capture && controls_action_of(settings.focus) == 1) {
+    } else if (settings.page == Page::Controls && !control_capture &&
+               controls_action_of(controls_row_at(settings.focus)) == 1) {
         message = "Saves the same checkpoint as the game menu, without opening it.";
-    } else if (settings.page == Page::Controls && !control_capture && controls_action_of(settings.focus) == 2) {
+    } else if (settings.page == Page::Controls && !control_capture &&
+               controls_action_of(controls_row_at(settings.focus)) == 2) {
         message = "While playing, hold the button for half a second to load.";
     } else if (settings.page == Page::LibraryOptions) {
         if (backup_requested && worker_action == "device.library") {
@@ -856,13 +861,14 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
                             : settings.page == Page::ShaderPicker    ? "Shaders"
                             : settings.page == Page::EmulatorOptions ? "Emulator settings"
                             : (settings.page == Page::Scraper || settings.page == Page::GameArtwork) ? "Artwork"
-                            : settings.page == Page::Achievements ? "RetroAchievements"
-                            : settings.page == Page::Album        ? "Album"
-                            : settings.page == Page::Journal      ? "Journal"
-                            : settings.page == Page::Files        ? "Files"
-                            : settings.page == Page::DeviceInfo   ? "Device information"
-                            : settings.page == Page::Controls     ? "Controls"
-                                                                  : "Updates & recovery";
+                            : settings.page == Page::Achievements     ? "RetroAchievements"
+                            : settings.page == Page::Album            ? "Album"
+                            : settings.page == Page::Journal          ? "Journal"
+                            : settings.page == Page::Files            ? "Files"
+                            : settings.page == Page::DeviceInfo       ? "Device information"
+                            : settings.page == Page::Controls         ? "Controls"
+                            : settings.page == Page::StickCalibration ? "Stick calibration"
+                                                                      : "Updates & recovery";
         if (settings.page == Page::Timezone) {
             title = timezone_title();
         }
@@ -1001,7 +1007,8 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
                     preferences.rewind ? "On" : "Off"};
                 // RetroAchievements, Album and Files open their pages: no switch.
                 const int id = library_row(i);
-                list_row(r, y, i, names[size_t(id)], values[size_t(id)], true, nullptr, (id < 13 && id != 2) || id == 16);
+                list_row(r, y, i, names[size_t(id)], values[size_t(id)], true, nullptr,
+                         (id < 13 && id != 2) || id == 16);
             } else if (settings.page == Page::PlayGraphics) {
                 const bool palette = play_colour_kind() == 1;
                 const int id = play_graphics_row(i);
@@ -1095,6 +1102,8 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
                 list_row(r, y, i, names[size_t(i)], values[size_t(i)]);
             } else if (settings.page == Page::Controls) {
                 list_row(r, y, i, controls_row_name(i), controls_row_value(i));
+            } else if (settings.page == Page::StickCalibration) {
+                stick_row(r, y, i);
             } else if (settings.page == Page::Sound) {
                 if (i == 0) {
                     volume_row(r, y);
@@ -1343,7 +1352,7 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
                     experimental_game() ? experimental_resolution_name() : "Native",
                     game_preferences.frameskip > 0 ? std::to_string(game_preferences.frameskip) + " frames"
                     : game_preferences.frameskip < 0 && engine == play_core ? "Automatic" // PPSSPP's own default
-                                                                             : "Off (smooth)",
+                                                                            : "Off (smooth)",
                     ""};
                 list_row(r, y, i, names[i], enabled || i == 3 ? values[i] : "Unavailable", enabled);
             }
@@ -1698,6 +1707,9 @@ std::string App::settings_tip(Page page) {
         }
         if (settings.focus == 6 && o.independent) {
             return "Restart the RGDS menu.";
+        }
+        if (settings.focus == (o.rgds_os ? 8 : 9)) {
+            return "Full range and deadzones for both sticks";
         }
         if (settings.focus == (o.rgds_os ? 7 : 8)) {
             return ""; // Run setup again says it all

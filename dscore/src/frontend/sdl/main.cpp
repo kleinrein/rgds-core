@@ -3194,6 +3194,15 @@ sdl_ready:
     std::fprintf(stderr, "RG DS heavy 3D scenes: %s\n", on ? "adaptive" : "always sharp");
     return true;
   };
+  // RG DS: the launcher's screen filter (RGDS_SHADER). One this engine draws itself goes in the direct present's copy
+  // (screen_filter.h); any other is the bridge's GL pass, on the renderer the launcher then chose.
+  const char* direct_env = std::getenv("DS_DIRECT_PRESENT");
+  if (const char* e = std::getenv("RGDS_SHADER"); e && *e && !(direct_env && !std::strcmp(direct_env, "0"))) {
+    const int id = std::atoi(e);
+    if (id > 0 && ds::sdl::ScreenFilter::select(id)) {
+      std::fprintf(stderr, "screen filter %d: drawn in the direct present\n", id);
+    }
+  }
   // RG DS: the Impeccable benchmark ROM (bench/ds, core/io/bench_port.h). Only that cart gets the port.
   ds::sdl::BenchRecorder bench;
   const int bench_user_skip = ff_skip, bench_user_speed = ff_speed;

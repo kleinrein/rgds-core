@@ -87,6 +87,9 @@ inline SettingsIcon settings_icon_for(const std::string& title) {
     if (title == "Updates") {
         return SettingsIcon::Load;
     }
+    if (title == "Stick calibration") {
+        return SettingsIcon::Controller;
+    }
     if (title == "Run setup again") {
         return SettingsIcon::Refresh;
     }

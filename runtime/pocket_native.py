@@ -1,4 +1,4 @@
-"""Pocket Native: 3DS games recompiled ahead of time to ARM64 (docs/POCKET_NATIVE_PLAN.md).
+"""Pocket Native: 3DS games recompiled ahead of time to ARM64 (docs/3DS.md#pocket-native).
 
 The 3DS shelf keeps Tanuki3DS as its engine. A game the owner has built with Pocket Native's kit (on a PC, or its
 Android app, from their own dump) plays that build instead, unless the game's options say Tanuki3DS. A build is the

@@ -2,7 +2,7 @@
 
 3DS games recompiled ahead of time to ARM64: our fork of [Pocket Native](https://github.com/whovian64/pocket-native)
 (MIT, Rust, a Zakuro fork), `~/dev/pocket-native-rgds`, branch `rgds`. The plan, the launch rules and the
-measurements are in [docs/POCKET_NATIVE_PLAN.md](../../docs/POCKET_NATIVE_PLAN.md).
+measurements are in [docs/3DS.md#pocket-native](../../docs/3DS.md#pocket-native).
 
 What the fork adds to upstream 0.6.6 (tag v0.6.6, 2026-12-03): `frontend/src/rgds.rs`, the shared game menu's files (control file, `.blocked`
 hold with the menu's picture from `RGDS_OVERLAY_FILE` over both panels, `.capture` pictures, quit). Nothing else:

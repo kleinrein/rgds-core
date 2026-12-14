@@ -1,5 +1,5 @@
-# Dreamcast spike on RG DS OS (docs/DREAMCAST_PLAN.md "Spike"): one game through this checkout's runtime and player,
-# with Flycast from the spike folder, on a userdata of its own (never the owner's /data/rgds/userdata).
+# Dreamcast spike on RG DS OS (docs/PLAY_CORES.md#dreamcast): one game through this checkout's runtime and player, with
+# Flycast from the spike folder, on a userdata of its own (never the owner's /data/rgds/userdata).
 #
 #   sh session_hold.sh on
 #   python3 dc_spike.py ROM SECONDS [FRESH=1] [VAR=VALUE ...]   (VAR=VALUE goes into the player's environment,

@@ -30,8 +30,8 @@ class OTAUITests(unittest.TestCase):
         )
 
     def test_updates_are_reachable_and_unconfigured_is_explicit(self):
-        # Updates is a root row of its own (docs/SETTINGS_PLAN.md): nine rows below Theme, where Settings opens
-        # (Files joined the root above it on 2026-11-24).
+        # Updates is a root row of its own (docs/UI.md#settings): nine rows below Theme, where Settings opens (Files
+        # joined the root above it on 2026-11-24).
         script = ''.join(f'{20 + i * 30} key Down\n{30 + i * 30} key-up Down\n' for i in range(9)) + '330 key A\n'
         self.run_ui(script, ('--settings',))
         self.assertIn('17 9 0', (self.root / 'state').read_text())

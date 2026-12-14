@@ -1,4 +1,4 @@
-"""RG DS Media: films and books (play/src/media, docs/MEDIA_PLAN.md), started from Home's Media tile.
+"""RG DS Media: films and books (play/src/media, docs/MEDIA.md), started from Home's Media tile.
 
 The launcher hands over both panels the way it does for a game (the display-handoff socket: 'R' when this side is
 ready, 'C' once the launcher has let go), then rgds-media runs until Back or Home leaves it, and the launcher

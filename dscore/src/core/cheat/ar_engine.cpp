@@ -54,12 +54,15 @@ bool reads_extended_analog(const Code& c) {
 
 AnalogRequest analog_request(const std::vector<Code>& codes) {
   AnalogRequest r;
+  // Only a Nub variant beside it makes a code the one-stick kind. Where a game ships a single scheme, its name
+  // says nothing: Dementium II's and Black Ops' plain "CPAD" hooks read the second stick.
+  const bool has_variants = std::any_of(codes.begin(), codes.end(), [](const Code& c) { return c.analog_nub(); });
   for (const Code& c : codes) {
     if (!c.enabled || !c.analog) {
       continue;
     }
     ++r.schemes;
-    r.nub = r.nub || c.analog_nub();
+    r.nub = r.nub || !has_variants || c.analog_nub();
     r.extended = r.extended || reads_extended_analog(c);
     r.name = c.name.c_str();
   }

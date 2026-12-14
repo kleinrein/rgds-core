@@ -90,7 +90,7 @@ folder's `SOURCES.md` lists every archive with its SHA-256.
 
 ## RG DS OS hardware layer (BananaLinux, ROCKNIX)
 
-`os/buildroot/` (RG DS OS, [docs/OWN_OS_PLAN.md](docs/OWN_OS_PLAN.md)) reuses BananaLinux's RG DS board layer from
+`os/buildroot/` (RG DS OS, [docs/OS.md#build-and-push](docs/OS.md#build-and-push)) reuses BananaLinux's RG DS board layer from
 [JorreFog/BananaLinux](https://github.com/JorreFog/BananaLinux) at `58380c28ae149db7d648da3565712d80bcdefef1`, under
 its MIT licence (`os/buildroot/LICENSE.BananaLinux`). That covers `board/rgds/{dts,dts-patches,kernel,linux-patches,
 uboot-patches,rkbin}` and the kernel configuration (`board/rgds/linux-rgds_defconfig` is a `savedefconfig` of

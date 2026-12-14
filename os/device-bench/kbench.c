@@ -1,4 +1,4 @@
-/* Kernel costs a game pays, for comparing two kernels or command lines on the RG DS (docs/OWN_BSP_PLAN.md, Phase D:
+/* Kernel costs a game pays, for comparing two kernels or command lines on the RG DS (docs/BOARD.md#kernel-config:
  * ROCKNIX's debug and hardening defaults).
  *
  *   kbench [SECONDS_PER_TEST]   (default 2)

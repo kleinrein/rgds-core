@@ -56,7 +56,7 @@ class ControlsSettingsUITests(unittest.TestCase):
         return json.loads(self.report.read_text()), result.stdout
 
     def to_a(self):
-        return ''.join(f'{40+index*40} key Down\n' for index in range(4)) + '220 key A\n'
+        return ''.join(f'{40+index*40} key Down\n' for index in range(5)) + '250 key A\n'
 
     def test_capture_physical_b_swaps_a_b_and_persists_without_changing_launcher_navigation(self):
         report, _ = self.run_ui(self.to_a() + '300 joy-down 1\n320 joy-up 1\n400 key Escape\n')
@@ -81,12 +81,12 @@ class ControlsSettingsUITests(unittest.TestCase):
         report, _ = self.run_ui(self.to_a() + '300 key Escape\n')
         self.assertFalse((self.data / 'controls.ini').exists())
         self.assertEqual(report['page'], 25)
-        self.assertIn('25 6 4\n', self.state.read_text())
+        self.assertIn('25 6 5\n', self.state.read_text())
         self.assertEqual(report['render_file_reads'], 0)
         self.assertEqual(report['render_stamp_checks'], 0)
 
     def test_fast_forward_button_capture_and_hold_toggle_persist(self):
-        self.state.write_text('1 0 1 ""\n25 6 17\ncontrols 0 1\n')
+        self.state.write_text('1 0 1 ""\n25 6 18\ncontrols 0 1\n')
         self.run_ui('50 key A\n150 joy-down 10\n170 joy-up 10\n', restore=True)
         fields = self.fields(self.data / 'controls.ini')
         self.assertEqual((fields['fast_forward_button'], fields['fast_forward_mode']), ('l2', 'hold'))
@@ -94,24 +94,24 @@ class ControlsSettingsUITests(unittest.TestCase):
         self.assertEqual(self.fields(self.data / 'controls.ini')['fast_forward_mode'], 'toggle')
 
     def test_checkpoint_buttons_start_unassigned_and_take_their_button_from_fast_forward(self):
-        self.state.write_text('1 0 1 ""\n25 6 19\ncontrols 0 1\n')
+        self.state.write_text('1 0 1 ""\n25 6 20\ncontrols 0 1\n')
         self.run_ui('50 key A\n150 joy-down 11\n170 joy-up 11\n', restore=True)  # save checkpoint on R2
         fields = self.fields(self.data / 'controls.ini')
         self.assertEqual((fields['save_state_button'], fields['fast_forward_button']), ('r2', 'none'))
         self.assertEqual(fields['load_state_button'], 'none')
-        self.state.write_text('1 0 1 ""\n25 6 20\ncontrols 0 1\n')
+        self.state.write_text('1 0 1 ""\n25 6 21\ncontrols 0 1\n')
         self.run_ui('50 key A\n150 joy-down 10\n170 joy-up 10\n', restore=True)  # load checkpoint on L2
         fields = self.fields(self.data / 'controls.ini')
         self.assertEqual((fields['save_state_button'], fields['load_state_button']), ('r2', 'l2'))
         self.assertEqual(fields['bind_a'], 'a')
 
     def test_stick_rows_step_through_buttons_and_persist(self):
-        self.state.write_text('1 0 1 ""\n25 6 21\ncontrols 0 1\n')
+        self.state.write_text('1 0 1 ""\n25 6 22\ncontrols 0 1\n')
         self.run_ui('50 key Right\n', restore=True)
         fields = self.fields(self.data / 'controls.ini')
         self.assertEqual((fields['stick_left_up'], fields['stick_left_down']), ('down', 'down'))
         self.assertEqual(fields['stick_right_up'], 'none')
-        self.state.write_text('1 0 1 ""\n25 6 25\ncontrols 0 1\n')
+        self.state.write_text('1 0 1 ""\n25 6 26\ncontrols 0 1\n')
         self.run_ui('50 key Right\n100 key Down\n150 key Left\n', restore=True)
         fields = self.fields(self.data / 'controls.ini')
         self.assertEqual((fields['stick_right_up'], fields['stick_right_down']), ('a', 'right'))
@@ -158,7 +158,7 @@ class ControlsSettingsUITests(unittest.TestCase):
         self.state.unlink()
         self.run_ui('40 key Down\n80 key A\n120 key Right\n160 key A\n')
         self.assertEqual(self.fields(self.data / 'controls.ini')['preset'], 'ab-swap')
-        self.run_ui(''.join(f'{40+index*25} key Down\n' for index in range(16)) + '500 key A\n')
+        self.run_ui(''.join(f'{40+index*25} key Down\n' for index in range(17)) + '500 key A\n')
         fields = self.fields(self.data / 'controls.ini')
         self.assertEqual(fields['preset'], 'default')
         self.assertEqual(fields['bind_a'], 'a')

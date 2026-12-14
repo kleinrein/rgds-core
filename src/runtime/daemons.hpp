@@ -1,5 +1,5 @@
 #pragma once
-// Long-running helpers of RG DS OS, in rgds-run instead of an interpreter each (docs/CPP_RUNTIME_PLAN.md, phase 5).
+// Long-running helpers of RG DS OS, in rgds-run instead of an interpreter each (docs/ARCHITECTURE.md#game-runner).
 //
 //   rgds-run headphones   os/buildroot/rootfs/usr/libexec/rgds/headphones.py: the speakers follow the jack.
 //   rgds-run audio sync|set [PERCENT] --data DATA   runtime/audio.py's CLI (the saved volume onto the card that plays)

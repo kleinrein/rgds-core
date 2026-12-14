@@ -1,9 +1,9 @@
 #pragma once
-// Game menu > Rewind (docs/TIME_TRAVEL_PLAN.md): the running game's moments, for every engine the bridge can ask
-// (DSCore and RG DS Play export rgds_rewind_*). A page like the others: the Save gallery's card on the top screen
-// (the moment's picture, how long ago, what to do), a row of cards on the lower one, and the footer's Back and A.
-// play::RewindScreen (play/src/companion/rewind.hpp) keeps the row's layout, motion, touch and pad, so RG DS Play's
-// own Rewind screen behaves the same.
+// Game menu > Rewind (docs/REWIND.md#how-it-works): the running game's moments, for every engine the bridge can ask
+// (DSCore and RG DS Play export rgds_rewind_*). A page like the others: the Save gallery's card on the top screen (the
+// moment's picture, how long ago, what to do), a row of cards on the lower one, and the footer's Back and A.
+// play::RewindScreen (play/src/companion/rewind.hpp) keeps the row's layout, motion, touch and pad, so RG DS Play's own
+// Rewind screen behaves the same.
 //
 // The engine lists its moments once (rewind-open), each with its picture, which becomes a texture the first time its
 // card shows: scrolling only moves textures. Nothing is asked of the engine while browsing (a look loads nothing);

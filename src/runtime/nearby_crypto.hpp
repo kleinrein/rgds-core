@@ -1,5 +1,5 @@
 #pragma once
-// Keys for Nearby (docs/NEARBY_PLAN.md), a port of runtime/nearby_crypto.py: Ed25519 signatures and X25519 key
+// Keys for Nearby (docs/NETWORK.md#nearby), a port of runtime/nearby_crypto.py: Ed25519 signatures and X25519 key
 // agreement through the OpenSSL EVP API already in the image (loaded with dlopen, as the Python helper loads it with
 // ctypes), HMAC-SHA256 here (the standard library's part in Python) for rotating ids and sealing a friend's presence.
 // Everything returns nullopt or false on a failure instead of throwing, so a peer's bad bytes never end the helper.

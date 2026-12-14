@@ -152,11 +152,11 @@ public:
     }
 };
 
-// Balanced's game boost (helpers_system.hpp power()): while an upscaled DS game runs, Balanced keeps the GPU at its
-// top clock and lets the CPU reach its top one. simple_ondemand left the Mali at 400 MHz in Mario Kart DS 2x (the GPU
-// is busy in short bursts the emulation waits on), and 1608 MHz held the emulation thread at its cap (docs/
-// PERFORMANCE.md "Balanced game boost, 7 December"). The marker is what power() reads, so a mode changed from the game
-// menu keeps the boost; the other modes ignore it. A reboot or a new session clears a marker a crash left.
+// Balanced's game boost (helpers_system.hpp power()): while an upscaled DS game runs, Balanced keeps the GPU at its top
+// clock and lets the CPU reach its top one. simple_ondemand left the Mali at 400 MHz in Mario Kart DS 2x (the GPU is
+// busy in short bursts the emulation waits on), and 1608 MHz held the emulation thread at its cap
+// (docs/PERFORMANCE.md#balanced-game-boost). The marker is what power() reads, so a mode changed from the game menu
+// keeps the boost; the other modes ignore it. A reboot or a new session clears a marker a crash left.
 class PowerBoost {
     fs::path app, data;
     bool on = false;
@@ -170,7 +170,8 @@ class PowerBoost {
             return;
         }
         try {
-            auto child = Child::spawn({(app / "bin/rgds-run").string(), "system", "power", "2", "--data", data.string()});
+            auto child =
+                Child::spawn({(app / "bin/rgds-run").string(), "system", "power", "2", "--data", data.string()});
             if (child.wait().value_or(1) != 0) {
                 std::cerr << "Power boost: the power helper failed" << std::endl;
             }
@@ -219,6 +220,38 @@ inline void unlink_or_throw(const fs::path& p) {
     unlink_missing_ok(p);
 }
 
+// The direct link to a friend for a two-console session (runtime/play_link.py): up before the engine starts, Wi-Fi
+// back when this goes. A link that fails leaves the game to start anyway; the engine then plays alone.
+class PlayLink {
+    std::optional<Child> helper;
+
+public:
+    PlayLink(const fs::path& app, const fs::path& data, const std::string& folder, const std::string& friend_key) {
+        auto ready = data / "session/play-link.ready";
+        unlink_quiet(ready);
+        try {
+            helper = Child::spawn({"python3", "-B", S(app / "runtime/play_link.py"), folder, friend_key, S(ready)});
+        } catch (const std::exception& error) {
+            std::cerr << "Play link: " << error.what() << std::endl;
+            return;
+        }
+        double deadline = monotonic() + 30;
+        while (!read_text(ready) && !helper->poll() && monotonic() < deadline) {
+            sleep_seconds(0.1);
+        }
+        std::cout << "Play link: " << read_text(ready).value_or("no answer\n") << std::flush;
+    }
+
+    PlayLink(const PlayLink&) = delete;
+    PlayLink& operator=(const PlayLink&) = delete;
+
+    ~PlayLink() {
+        if (helper) {
+            helper->stop(40); // restoring Wi-Fi can take a while
+        }
+    }
+};
+
 // What _run_once returns: an exit code, or the game the switcher chose.
 struct Outcome {
     int code = 0;
@@ -249,8 +282,10 @@ inline Outcome run_once(std::string core, const fs::path& app, const fs::path& d
     Plan plan;
     std::string failure; // the runtime error engine_log.finish records
     std::unique_ptr<PowerBoost> boost;
+    std::unique_ptr<PlayLink> link;
 
     auto cleanup = [&] {
+        link.reset();
         boost.reset(); // Balanced's own clocks again, before the launcher draws (a held game keeps no boost)
         if (inputs) {
             inputs->close();
@@ -355,6 +390,10 @@ inline Outcome run_once(std::string core, const fs::path& app, const fs::path& d
         plan.env["RGDS_VOLUME_KEYS"] = volume.has_descriptors() ? "1" : "0";
         inputs = std::make_unique<MenuInput>(data, original_rom);
         plan.env["RGDS_MENU_EXTERNAL"] = inputs->has_descriptors() ? "1" : "0";
+        check_interrupt();
+        if (auto friend_key = env_get(plan.env, "RGDS_PLAY_LINK"); !friend_key.empty()) {
+            link = std::make_unique<PlayLink>(app, data, env_get(plan.env, "RGDS_PLAY_LINK_FOLDER"), friend_key);
+        }
         check_interrupt();
         release_launcher_display(handoff);
         {

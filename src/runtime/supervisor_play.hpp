@@ -1,7 +1,7 @@
 #pragma once
-// What the supervisor asks of runtime/play_options.py, controls.py, emulator_profiles.py and shaders.py.
-// TWINS: the plan port (plan_*.hpp) has its own play_options/emulator_profiles; these copies live in rgds::run::sup
-// until the two are merged into one header (docs/CPP_RUNTIME_PLAN.md, phase 4).
+// What the supervisor asks of runtime/play_options.py, controls.py, emulator_profiles.py and shaders.py. TWINS: the
+// plan port (plan_*.hpp) has its own play_options/emulator_profiles; these copies live in rgds::run::sup until the two
+// are merged into one header (docs/ARCHITECTURE.md#game-runner).
 #include "supervisor_util.hpp"
 
 namespace rgds::run::sup {

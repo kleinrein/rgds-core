@@ -2333,3 +2333,18 @@ While playing, hold the button for half a second to load.	Durante o jogo, manten
 Could not load	Não foi possível carregar
 No checkpoint yet	Ainda não há estado guardado
 This game keeps no checkpoints	Este jogo não guarda estados
+Stick calibration	Calibração dos analógicos
+Calibrate sticks	Calibrar analógicos
+Inner deadzone	Zona morta interior
+Outer deadzone	Zona morta exterior
+Reset to defaults	Repor predefinições
+Let go of both sticks, then press A	Largue os dois analógicos e prima A
+Move both sticks all the way round, then press A	Rode os dois analógicos até ao limite e prima A
+Move the sticks to see what games get	Mova os analógicos para ver o que os jogos recebem
+Let go of both sticks first	Primeiro largue os dois analógicos
+Move each stick further in every direction	Leve cada analógico mais longe em todas as direções
+Calibration saved	Calibração guardada
+Defaults restored	Predefinições repostas
+Could not save calibration	Não foi possível guardar a calibração
+Needs the latest system update	Requer a atualização de sistema mais recente
+Full range and deadzones for both sticks	Curso total e zonas mortas dos dois analógicos

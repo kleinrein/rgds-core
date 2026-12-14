@@ -1,4 +1,4 @@
-"""Whose files: the device root (userdata) and the active profile's player root (docs/PROFILES_PLAN.md).
+"""Whose files: the device root (userdata) and the active profile's player root (docs/PROFILES.md#two-roots).
 
 The owner's player root is userdata itself, the same paths as before profiles existed, so nothing ever moves and a build
 that knows nothing of profiles reads the owner's saves as they are. Anyone else's is userdata/profiles/<id>.

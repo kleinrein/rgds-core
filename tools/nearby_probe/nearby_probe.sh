@@ -1,6 +1,6 @@
-#!/bin/sh
-# Nearby phase 0 probes (docs/NEARBY_PLAN.md section 11). Copied to /run/rgds/probe with hostapd, hostapd_cli, btmgmt and
-# link_test.py. Every Wi-Fi step restores the normal Wi-Fi (usr/libexec/rgds/net wifi) when it ends, on error too.
+# !/bin/sh Nearby phase 0 probes (docs/NETWORK.md#shared-radio-rules). Copied to /run/rgds/probe with hostapd,
+# hostapd_cli, btmgmt and link_test.py. Every Wi-Fi step restores the normal Wi-Fi (usr/libexec/rgds/net wifi) when it
+# ends, on error too.
 #   nearby_probe.sh power LABEL SECS      mean battery current (mA) over SECS
 #   nearby_probe.sh ble-on | ble-off | ble-info
 #   nearby_probe.sh ble-adv SECS          advertise a test service for SECS

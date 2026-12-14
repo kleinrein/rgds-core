@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Publish our store apps to the rgds-core-apps repository (docs/APP_STORE_PLAN.md section 3).
+"""Publish our store apps to the rgds-core-apps repository (docs/STORE.md#publishing).
 
     python3 tools/app_release.py prepare [--repo ~/dev/rgds-apps]   # zips, signed feed.json, icons, README
     python3 tools/app_release.py publish [--repo ~/dev/rgds-apps]   # one GitHub release per new app version

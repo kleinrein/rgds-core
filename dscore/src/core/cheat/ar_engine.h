@@ -32,7 +32,7 @@ struct Code {
 
   bool is_note() const { return words.empty(); }
 
-  // The variant that adds the second stick and ZL/ZR (see NDS::analog_full).
+  // Named as the variant that adds the second stick and ZL/ZR; analog_request decides what is fed.
   bool analog_nub() const { return analog && name.find("Nub") != std::string::npos; }
 };
 
@@ -45,7 +45,7 @@ bool reads_extended_analog(const Code& c);
 // What the enabled codes ask of the analog channel.
 struct AnalogRequest {
   int schemes = 0;       // enabled analog codes; more than one will fight
-  bool nub = false;      // one is the second-stick variant
+  bool nub = false;      // one takes the second stick and ZL/ZR (NDS::analog_full)
   bool extended = false; // one reads the extended layout
   const char* name = nullptr;
 };

@@ -1,4 +1,4 @@
-"""The app store's launcher side (docs/APP_STORE_PLAN.md sections 4 and 6): Home's Store tile in the Sound toy's place,
+"""The app store's launcher side (docs/STORE.md#on-the-handheld): Home's Store tile in the Sound toy's place,
 the Kid profile switch, the Store page's rows and the cards for a missing or unverified list. The device helper is a
 stand-in that writes a fixed status file, as runtime/app_store.py would."""
 import json

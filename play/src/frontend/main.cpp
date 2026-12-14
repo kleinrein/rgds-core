@@ -712,7 +712,7 @@ extern "C" __attribute__((visibility("default"))) int rgds_play_set_color(int pa
     return 1;
 }
 
-// Rewind, called by the bridge as for DSCore's (rgds_rewind_* in its frontend, docs/TIME_TRAVEL_PLAN.md): the game
+// Rewind, called by the bridge as for DSCore's (rgds_rewind_* in its frontend, docs/REWIND.md#how-it-works): the game
 // menu's Rewind screen lists the session's moments, has one loaded for a look, then plays from one or goes back.
 namespace {
 // Nothing thrown gets out to the bridge (out of memory, say): the menu hears "no" and the game goes on.

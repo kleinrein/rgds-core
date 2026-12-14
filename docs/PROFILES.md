@@ -1,82 +1,157 @@
 # Profiles
 
-Share the handheld without sharing saves. Everyone who plays gets their own in-game saves, resume points, save slots,
-favourites, recents, playtime, look and DS name.
+Share the handheld without sharing saves. Everyone who plays gets their own saves, favourites, recents, playtime,
+look, language and DS name.
 
-With one person nothing changes: no extra screen, and every file stays where it was. Add a profile in **Settings →
-Profiles**. Once there are two, **Who's playing?** opens at startup (you can turn that off), and a chip on Home's bottom bar
-changes who is playing. On Home's carousel layout, use **Settings → Profiles → Change who's playing**.
+[Adding profiles](#adding-profiles) · [Profile types](#adult-kid-and-little-kid) ·
+[What a Kid sees](#what-a-kid-profile-sees) · [PIN](#the-pin) · [Removing](#removing-a-profile) ·
+[Shared](#shared-between-profiles) · [How it works](#how-it-works)
+
+## Adding profiles
+
+Add one in **Settings → Profiles** (up to six). With one person nothing changes: no extra screen, and no file moves.
+
+Once there are two, **Who's playing?** opens at startup (you can turn that off), and a chip on Home's bottom bar changes
+who is playing. On Home's carousel layout use **Settings → Profiles → Change who's playing**.
 
 ## Adult, Kid and Little kid
 
-An **Adult** profile has its own saves and look, with the settings open. Managing profiles needs the owner's PIN.
+| | Owner | Adult | Kid | Little kid |
+| --- | --- | --- | --- | --- |
+| Who | The first player; cannot be removed | A second adult or older child | A child | The smallest players |
+| Settings | Open, plus managing profiles | Open; managing profiles needs the owner's PIN | Partly locked | No menus at all |
+| Age limit | None | None unless set | 7 at first | 3 at first |
+| Games with no rating | Shown | Shown | Hidden | Hidden |
 
-A **Kid** profile shows only games that fit its age, and needs the owner's PIN for anything that changes the handheld:
-Power, Library, Connectivity, System, Updates, Controls and managing profiles. Theme, Display, Sound and Statistics stay
-open. Ports, Homebrew shelves, PictoChat, cheats and local wireless are off, each with a switch on the profile's page; with
-PictoChat off its tile leaves Home. A Kid profile wears a **Kids** mark on **Who's playing?**.
+**Kid.** Only games that fit the age are shown. Theme, Display, Sound, Statistics, Profiles (switching) and Power off
+stay open; everything else in Settings asks for the owner's PIN. Ports, Apps, Get apps, Homebrew, chat, cheats and
+local wireless are off, each with a switch on the profile's page.
 
-A **Little kid** profile is a Kid profile for the smallest players, with no menus at all. Its whole launcher is one
-screen: every game it may play, from every system, as big pictures, six to a page and always in the same order (by
-name). The chosen game shows large on the upper screen with its name. A tap on a picture, or A, plays it. The pages
-follow the finger: drag one a quarter of the way, or flick it, and it goes; a little nudge drops back. The D-pad, L/R
-and the arrow buttons turn them too, round and round. There is no Home, no settings, no search and no game switcher,
-and no button leads anywhere else: any other screen (a key, a restored state, a game ending) comes back to this one,
-and starting a game shows no "Settings saved". A grown-up **holds the small picture at the bottom for a second** (a
-ring fills) for **Who's playing?**, then the owner's PIN. A new Little kid profile starts at age 3 with unrated games
-hidden, so approve its games as for a Kid.
+**Little kid.** The whole launcher is one screen: every game it may play, as big pictures, six to a page, in name order.
 
-In a game, DS or any system RG DS Play runs, the Menu button opens just two big buttons over the paused game:
-**Play** (back to the game; B, Select and Menu do the same) and **Home** (leaves it as Return home does, saving as the
-profile's auto-save says, back to the wall of games). There is no switcher, cheats, checkpoints or settings. A grown-up
-**holds the small key in the corner for a second** for the whole game menu: the owner's PIN first, or straight there
-when the owner has none.
+- Tap a picture, or press A, to play. Drag or flick the pages, or use the D-pad, L/R or the arrows.
+- In a game, Menu shows two buttons: **Play** (also B, Select or Menu) and **Home**, which leaves as Return home does.
+- A grown-up leaves by holding the small picture at the bottom for a second, then entering the owner's PIN.
+- In a game, holding the small corner key for a second opens the full game menu, after the PIN.
 
 ## What a Kid profile sees
 
-Choose an age from 3 to 16, **No limit**, or **Only games I pick**. Ratings come from the same public catalogs as game
-information, so run **Library → Fetch missing artwork** while online. "Everyone" counts as every age.
+Choose an age from 3 to 16, **No limit**, or **Only games I pick**. Ratings come with game information, so run
+**Library → Fetch missing artwork** while online.
 
-**Many games have no rating at all**, including plenty of children's games, every PSP game and nearly every PS1 game. Those
-stay hidden on a Kid profile until you allow them: creating a Kid profile ends on its **No rating** list.
+**Many games have no rating**, including plenty of children's games, every PSP game and nearly every PS1 game. They stay
+hidden until you allow them, so creating a Kid profile ends on its **No rating** list.
 
-A profile's **Games** page lists every game with a box: ticked is shown on that profile. A ticks or unticks one game, and
-the box on a system's heading ticks every game listed under it (after asking) or unticks them all. A heading never ticks a
-game rated above the age: tick that one by itself if you want it. A game you tick or untick stays where it is until you
-change a filter. Three buttons narrow the list: **Search** (X), one **System** (Y), and **Showing** (L and R: all, shown,
-hidden, no rating). B clears a search. A choice you make always beats the age.
+A profile's **Games** page lists every game with a box; ticked means shown.
 
-Any profile can hide a game from itself: **Game options → Hide this game**, or **Visible to…** once there are several
-profiles. The filter sheet's **Hidden games** lists them, to bring them back.
+- A ticks one game. A system heading ticks everything listed under it (after asking), but never a game rated above
+  the age.
+- **Search** (X), **System** (Y) and **Showing** (L/R: all, shown, hidden, no rating) narrow the list. B clears a search.
+- A choice you make always beats the age.
 
-Each profile also has its own **Language** on its page: menus switch to it whenever that profile is playing.
+Any profile can hide a game from itself with **Game options → Hide this game**, or **Visible to…** with several
+profiles. The filter sheet's **Hidden games** brings them back.
 
 ## The PIN
 
-On the PIN pad, A or a tap types the lit key, **X** deletes one digit, and **B** deletes one more, or leaves once the
-dots are empty. A wrong PIN shakes the dots before they clear.
+A four-digit PIN keeps a child out of the settings and other profiles. Set the owner's on the owner's page under
+**Settings → Profiles**; without it a Kid profile is filtered but **not locked**, and its page says so.
 
-Set the owner's PIN on the owner's page under **Settings → Profiles**. Without it a Kid profile is filtered but not locked,
-and its page says so. Any profile can also have a PIN of its own. A child cannot enter a grown-up's profile just because
-that one has no PIN: the owner's stands guard.
+- Any profile can have its own PIN. A profile without one is still guarded by the owner's PIN against a Kid.
+- On the PIN pad, **X** deletes a digit; **B** deletes one, or leaves when the pad is empty.
+- After five wrong tries you wait 30 seconds, doubling up to 5 minutes, even across restarts.
+- **Forgot it?** On a computer, create an empty file named `reset-pin` in the card's `rgds` folder. The next start
+  removes the owner's PIN.
 
-**Forgot it?** On a computer, create an empty file named `reset-pin` in the card's `rgds` folder. The next start removes the
-owner's PIN.
-
-**What a PIN does not do.** It stops a child using the handheld. It does not stop someone with the card and a computer,
-because the card can be read by anything: saves are not encrypted, and a four-digit PIN can be worked out from its stored
-form.
+The PIN stops a child using the handheld. It does not stop someone with the card and a computer: saves are not
+encrypted, and a four-digit PIN can be worked out from its stored form.
 
 ## Removing a profile
 
-**Remove this profile** makes a backup in `userdata/exports`, then moves the profile's folder to `userdata/profiles/.removed`.
-Nothing is deleted, and **Back up all saves** still includes it. **Erase removed profiles**, on the owner's page, deletes
-those folders for good, and asks first.
+**Remove this profile** makes a backup in `userdata/exports`, which can take a minute, then moves the folder to
+`userdata/profiles/.removed`. **Back up all saves** still includes it. **Erase removed profiles**, on the owner's page,
+deletes those folders for good after asking.
 
 ## Shared between profiles
 
-Two things cannot be separated: **Ports** keep their saves in their own folders, and a game that writes to a **loose C64 or ZX
-disk image** writes to that one file. Controls, volume, Wi-Fi and updates belong to the handheld, not to a profile.
+- **Ports** keep their saves in their own folders.
+- A game that writes to a **loose C64 or ZX disk image** writes to that one file.
+- Controls, volume, Wi-Fi and updates belong to the handheld.
 
-For where the files live, see [SAVES.md](SAVES.md). The design and what was measured are in
-[PROFILES_PLAN.md](PROFILES_PLAN.md).
+Where each save lives: [SAVES.md](SAVES.md#locations).
+
+## How it works
+
+### Two roots
+
+The **device root** is `userdata/`. The **player root** is `userdata/` itself for the owner, and
+`userdata/profiles/<id>/` for anyone else. The owner's paths are the same as without profiles, so nothing migrates and
+an older build still reads the owner's saves.
+
+The data partition is exFAT (no symlinks or permissions), so separation is only in the paths.
+
+```
+userdata/profiles/
+  index.ini            ask at boot; the owner's name, picture and PIN
+  active               id of the current profile
+  pin-state.ini        wrong tries and the wait
+  p1/
+    profile.ini        name, picture, restricted, simple, age, unrated, permissions, PIN
+    visibility.ini     game key = hide | show (only differences from the age rule)
+    preferences.ini ui.ini ds.ini pictochat.ini
+    library/<key>/     the player's files only
+    emulators/ save-history/ resume/ nearby/
+```
+
+| Device root, one copy | Player root, one per profile |
+| --- | --- |
+| `session/ device/ update/ scraper/ logs/ cache/ support/ setup.ini frames/ imports/ exports/` | `preferences.ini ui.ini ds.ini pictochat.ini` |
+| `system.ini volume.ini boot.ini experience.ini performance.ini controls.ini` | `system-defaults/`, `cache/disks/`, `resume/`, `save-history/` |
+| `library/<key>/`: artwork, `info.ini`, `synopsis.*`, port files | `library/<key>/`: `game.ini stats.ini sessions.tsv play.ini ds-input.ini controls.ini slots/ auto-*.dss* manual-state-backups/` |
+| `usrcheat.dat`, `panvk.json`, Play's `cheats/` | `emulators/rgds-experimental/{saves,states,home,config.ini}`, `emulators/rgds-play/` |
+
+- Only the launcher writes `active`, never while a game runs.
+- `runtime/profiles.py` and `launcher/profile_store.hpp` hold the same rules. Profile ids (`p1`) never change.
+- If profiles exist but `active` is missing or unknown, nothing launches; it never falls back to the owner.
+- A game with no save imports an older one from beside the ROM for the owner only.
+- A new profile's 3DS games get copies of the owner's shader and JIT `.list` files and `dspfirm.cdc`, which keep them
+  at speed.
+- A DS game sees the profile's DS name (10 characters), birthday, language and colour. A game's own DS nickname wins.
+- A new profile starts with a copy of the owner's look and **Games opens all games** on.
+
+### Age rule
+
+Checked in this order:
+
+1. Hidden by hand: hidden. 2. Shown by hand: visible. 3. No age limit: visible.
+4. Rated: visible if the minimum age is at most the profile's age. 5. Unrated: the profile's setting.
+
+Ports and Homebrew go by permission only; Apps go by permission first, then the rating in `app.ini`.
+
+| Age | ESRB | PEGI | USK | CERO | GRB / CSRR |
+| --- | --- | --- | --- | --- | --- |
+| 3 | EC, E, KA | 3 (4: age 4) | 0 | A | ALL |
+| 6 / 7 | | 6, 7 | 6 | | 6 (CSRR) |
+| 10 | E10+ | | | | |
+| 12 / 13 | T (13) | 12 | 12 | B (12) | 12 |
+| 15 / 16 | | 16 | 16 | C (15) | 15 |
+| 17 / 18 | M (17), AO (18) | 18 | 18 | D (17), Z (18) | 18 |
+
+`NOT RATED`, a board with no value and anything else count as unrated. A DS or 3DS game with no rating of its own
+takes the strictest rating of the same game's other regions. The table is in `launcher/age_rating.hpp` and
+`runtime/age_rating.py`; a test keeps them equal.
+
+While ratings are still being read, a profile with an age limit shows no games rather than all of them. A game is
+checked again at launch.
+
+### The lock
+
+`enforce_lock` runs before each frame and asks for the PIN on any page not on the Kid's open list, so a new page or
+shortcut is closed by default. In a running game there is no PIN pad: what is off stays off. Network file sharing left
+on is turned off on a Kid profile.
+
+The PIN is stored salted and hashed (2000 rounds of SHA-256).
+
+Tests: `tests/test_profiles*.py`, `tests/test_profile_lock.py`, `tests/test_profile_visibility.py` and
+`tests/test_profile_upgrade.py`. Not yet checked on a handheld: an OTA update from a build without profiles, and a
+power cut while profile files are written.

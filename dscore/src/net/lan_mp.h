@@ -105,8 +105,8 @@ public:
 
   int my_id() const { return me_.id; }
 
-  // Two-console sessions (docs/NETPLAY_PLAN.md): each side sends the other its seat (the save, settings and
-  // firmware its console needs) over the session's reliable channel. wait_seat services the session until the
+  // Two-console sessions (docs/NETWORK.md#two-console-netplay): each side sends the other its seat (the save, settings
+  // and firmware its console needs) over the session's reliable channel. wait_seat services the session until the
   // other's seat has come, and says where from (IPv4, network order).
   void send_seat(const std::string& blob);
   bool wait_seat(std::string& blob, u32& peer_ip, int timeout_ms);

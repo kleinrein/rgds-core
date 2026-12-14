@@ -9,7 +9,7 @@ only needs making again when the numbers matter:
 
     python3 tools/build_ruffle.py --headless --pgo-generate /data/rgds/flash-core/pgo
     # on the handheld, with build/ruffle/flash-headless: a HappyWheels level (5400 frames), a Bloons level (2400),
-    # Swords and Sandals' title (900); docs/PLAY.md "Flash" has the scripted taps
+    # Swords and Sandals' title (900); docs/PLAY_CORES.md#flash has the scripted taps
     llvm-profdata merge --sparse -o play/ruffle/pgo/flash.profdata *.profraw     # rustup's llvm-tools, same toolchain
     python3 tools/build_ruffle.py --headless
 

@@ -1,8 +1,8 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-// The game's recent past as a tree of moments (docs/TIME_TRAVEL_PLAN.md). Once a second of play the whole machine
-// is taken (on the game thread) and deflated (on a worker), with a small picture of the screen. Each moment knows the
-// one before it; a jump back makes the next moment a child of the one jumped to, so the future that was left stays
-// as a branch. Past the memory budget the oldest moments go, and their children hang from their parent instead.
+// SPDX-License-Identifier: GPL-3.0-or-later The game's recent past as a tree of moments (docs/REWIND.md#how-it-works).
+// Once a second of play the whole machine is taken (on the game thread) and deflated (on a worker), with a small
+// picture of the screen. Each moment knows the one before it; a jump back makes the next moment a child of the one
+// jumped to, so the future that was left stays as a branch. Past the memory budget the oldest moments go, and their
+// children hang from their parent instead.
 #pragma once
 #include "app/moments.hpp"
 #include "core/core.hpp"

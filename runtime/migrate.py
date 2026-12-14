@@ -19,7 +19,7 @@ saves_RA/Roms/<system>/, its states in states_RA/Roms/<system>/, standalone emul
 DraStic keeps its DS saves in /mnt/vendor/deep/drastic*/backup/*.dsv on an ext4 partition of the system card (a card
 in a reader shows that partition on its own: its root holds deep/); RG DS Flasher reads it at flash time into
 vendor/deep/... in its bundle. The stock menu keeps no play time. Its states stay behind (which core made them is
-not known). Folder layout from setup guides and the RG DS's own card (docs/PORTMASTER_PLAN.md), not yet from a stock
+not known). Folder layout from setup guides and the RG DS's own card (docs/PORTS.md#how-it-works), not yet from a stock
 card's saves.
 ROCKNIX: an ext4 STORAGE partition with roms/<folder> holding the saves beside the games and EmulationStation's
 gamelist.xml (playcount, gametime, lastplayed); states in roms/savestates/<folder>. Not checked on a real ROCKNIX

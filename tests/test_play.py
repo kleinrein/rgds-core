@@ -293,7 +293,7 @@ class PlayEndToEnd(unittest.TestCase):
 
 @unittest.skipUnless(READER.exists(), 'Build RG DS Play first: tools/build_play.py host')
 class ManualReader(unittest.TestCase):
-    """Scanned manuals on the second screen (docs/MANUALS_PLAN.md): PDF/CBZ/folder pages, turns, the switch."""
+    """Scanned manuals on the second screen (docs/MANUALS.md#how-it-works): PDF/CBZ/folder pages, turns, the switch."""
     def test_reader_unit(self):
         result = subprocess.run([str(READER)], capture_output=True, text=True, timeout=120)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)

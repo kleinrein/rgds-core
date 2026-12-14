@@ -29,14 +29,6 @@ from controls import paths as control_paths, load_profile as control_profile
 
 from engines import CORES, DSPERATE_CORES, RETIRED
 
-
-def local_wireless(data):
-    """Local wireless is held back from players until the two-console session plays a race through (2026-11-26,
-    docs/NETPLAY_PLAN.md): only a development handheld with dev/local-wireless in its data folder starts one. The
-    launcher hides the setting the same way (g_local_wireless)."""
-    return (Path(data) / 'dev' / 'local-wireless').exists()
-
-
 # DSCore's video.integer_scale for game.ini integer_scale 0, 1 and 2 (Graphics > Whole pixels).
 INTEGER_SCALES = ('off', 'under', 'over')
 
@@ -58,6 +50,12 @@ def play_together_ticket(data, rom, take=True):
         except OSError:
             pass
     return fresh and same
+
+
+def play_together_friend(data):
+    """The friend's Nearby key in the ticket, for the direct link (runtime/play_link.py); '' if none (a Join)."""
+    friend = read_fields(Path(data) / 'session' / 'play-together.ini').get('friend', '')
+    return friend if len(friend) == 64 and set(friend) <= set('0123456789abcdef') else ''
 
 
 def timezone_value(fields, now=None):
@@ -597,13 +595,18 @@ def tanuki_plan(data, rom, prepare=True, engine=None, identity=None, fresh_start
     return {'command': ['nice', '-n', '-5', 'sh', str(engine / 'run.sh'), str(rom)], 'cwd': str(home), 'env': env}
 
 
+# Screen filters DSCore works out itself on its direct present (no GL pass): keep in step with
+# ScreenFilter::supported() and dscore_cpu_filter() in src/runtime/plan_options.hpp.
+DSCORE_CPU_FILTERS = (21, 22)
+
+
 def launch_plan(core, app, data, rom, prepare=True, identity=None, fresh_start=False):
     if core not in CORES:
         raise ValueError("Unknown emulator: " + core)
     if core == 'rgds-play':
         from play_options import system_of
         if system_of(identity or rom) == '3ds':
-            # a game the owner built with Pocket Native plays that build (docs/POCKET_NATIVE_PLAN.md)
+            # a game the owner built with Pocket Native plays that build (docs/3DS.md#pocket-native)
             from pocket_native import native_plan
             native = native_plan(data, rom, identity=identity, prepare=prepare, env=base_environment())
             if native is not None: return native
@@ -657,7 +660,7 @@ def launch_plan(core, app, data, rom, prepare=True, identity=None, fresh_start=F
         if scale not in RGDS_SCALES: scale = max(1, min(5, scale))
         # A two-console session runs native: the hidden copy of this console draws in software, and the Vulkan
         # renderer's 3D differs from it in what a game reads back (display capture), so the two would part.
-        if local_wireless(data) and play_together_ticket(data, rom, take=False):
+        if play_together_ticket(data, rom, take=False):
             scale = 1
         env['RGDS_3D_SMOOTH'] = str(tuning['rgds_smooth'])
         env['RGDS_2D_FILTER'] = str(tuning['rgds_2d'])
@@ -721,9 +724,10 @@ def launch_plan(core, app, data, rom, prepare=True, identity=None, fresh_start=F
     ds_language = ds_game_language(player, ds_input)
     ds_microphone = ds_input.get('microphone', '1') != '0'
     # Local wireless is DSCore's net.mode twin, each handheld running both consoles with only inputs between them
-    # (docs/NETPLAY_PLAN.md). Only a Nearby Play or Join starts one, through its one-launch ticket: the per-game
-    # Local wireless switch is gone (1 Dec 2026), and a game's old wireless=1 no longer waits for a partner.
-    together = local_wireless(data) and play_together_ticket(data, rom, take=prepare)
+    # (docs/NETWORK.md#two-console-netplay). Only a Nearby Play or Join starts one, through its one-launch ticket: the
+    # per-game Local wireless switch is gone (1 Dec 2026), and a game's old wireless=1 no longer waits for a partner.
+    friend = play_together_friend(data)
+    together = play_together_ticket(data, rom, take=prepare)
     ds_wireless = 'twin' if together else 'off'
     # A Kid profile is on no one's network unless the owner said so.
     limits = read_fields(player / 'profile.ini')
@@ -742,6 +746,9 @@ def launch_plan(core, app, data, rom, prepare=True, identity=None, fresh_start=F
         except OSError:
             pass
     if ds_wireless == 'twin': env['DS_TWIN_WAITING_FILE'] = str(twin_waiting)
+    if ds_wireless == 'twin' and friend:
+        env['RGDS_PLAY_LINK'] = friend
+        env['RGDS_PLAY_LINK_FOLDER'] = str(player / 'nearby')
     ds_nickname = ''.join(
         c for c in ds_input.get('nickname') or read_fields(player / 'ds.ini').get('nickname') or
         ('RG DS Core' if core == 'rgds-experimental' else 'DSperate') if c.isprintable()
@@ -1023,9 +1030,9 @@ def launch_plan(core, app, data, rom, prepare=True, identity=None, fresh_start=F
             slot_name = code + ".0.dss"
         env["RGDS_STATE_SLOT"] = str(state_dir / slot_name)
         if core == "rgds-experimental":
-            # DS reading mode (docs/MANUALS_PLAN.md): the bridge finds the game's manual where the launcher's book
-            # badge does, beside the game or in this player's library folder (it keeps the page there), and reads it on
-            # the lower panel.
+            # DS reading mode (docs/MANUALS.md#how-it-works): the bridge finds the game's manual where the launcher's
+            # book badge does, beside the game or in this player's library folder (it keeps the page there), and reads
+            # it on the lower panel.
             env.update(
                 RGDS_MANUAL_ROM=str(identity or rom),
                 RGDS_MANUAL_ART=str(player / "library" / game_key(identity or rom)),
@@ -1082,7 +1089,7 @@ def launch_plan(core, app, data, rom, prepare=True, identity=None, fresh_start=F
         if rgds_os():
             # RG DS OS's panels keep a clean 60.00 Hz grid, so DSCore's display phase lock (video.pace) pays off there:
             # press-to-flip in Mario Kart 2x fell from 37 to 25 ms on the renderer sink and from 38 to 20 ms on the
-            # direct one (docs/OWN_OS_PLAN.md). Stock's grid wanders and keeps DSCore's own default, free pacing.
+            # direct one (docs/OS.md#display). Stock's grid wanders and keeps DSCore's own default, free pacing.
             env.setdefault('DS_PACE', 'display')
         # Direct KMS scanout for DSCore: its frames (the 2x compose included)
         # are copied into dma-buf buffers and page-flipped, with no GL job in
@@ -1094,7 +1101,10 @@ def launch_plan(core, app, data, rom, prepare=True, identity=None, fresh_start=F
         # draw (its SDL_RenderCopy hook); the direct present has no GPU
         # stage, so a chosen filter keeps the renderer sink on KMS. HD 2D
         # (rgds_2d=4, HD smooth 5) is a GPU pass in the same draw.
-        gpu_pass = bool(filter_choice) or env.get('RGDS_2D_FILTER') in ('4', '5')
+        # not DS Classic or DS Lite: DSCore draws those itself on its direct present (screen_filter.cpp); through the
+        # renderer, DS Classic took Mario Kart DS at 3x from 60 to 43-53 fps on the RG DS Plus (13 Dec 2026)
+        gpu_pass = (bool(filter_choice) and int(filter_choice) not in DSCORE_CPU_FILTERS) or \
+            env.get('RGDS_2D_FILTER') in ('4', '5')
         if core in DSPERATE_CORES and prepare:
             sink = os.environ.get('DS_RGDS_SINK') or ('renderer' if gpu_pass else 'auto')
             section_config(config, {"video": {"sink": sink, "gpu_present": "false"}})

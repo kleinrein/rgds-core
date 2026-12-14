@@ -10,7 +10,7 @@ config BR2_PACKAGE_RGDS_MEDIA
 	select BR2_PACKAGE_SDL2
 	select BR2_PACKAGE_ZLIB
 	help
-	  RG DS Media (play/src/media, docs/MEDIA_PLAN.md): films and books on both screens, /usr/bin/rgds-media,
+	  RG DS Media (play/src/media, docs/MEDIA.md): films and books on both screens, /usr/bin/rgds-media,
 	  started from Home's Media tile by runtime/media.py. FFmpeg plays the films (libass draws their
 	  subtitles), MuPDF opens PDF, EPUB, CBZ and the rest. Built against the image's own libraries, as the music
 	  engine is.

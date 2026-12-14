@@ -1,8 +1,8 @@
-# RG DS / RG DS Plus board trim (docs/OWN_BSP_PLAN.md, Phase D), first written over ROCKNIX's handheld config.
-# Off: built-in code for hardware neither board has, or kernel features nothing in RG DS OS uses. Every line here
-# shrinks the kernel the U-Boot has to read (14.1 MB LZ4, ~1.5 s on 2026-11-20) and the initcalls it has to run.
-# RG DS OS has no udev/mdev: a driver built as a module only loads when something calls modprobe, so devices people
-# plug in (USB/Bluetooth pads, USB-C audio) stay built in, and the existing modules are left as they are.
+# RG DS / RG DS Plus board trim (docs/BOARD.md#kernel-config), first written over ROCKNIX's handheld config. Off:
+# built-in code for hardware neither board has, or kernel features nothing in RG DS OS uses. Every line here shrinks the
+# kernel the U-Boot has to read (14.1 MB LZ4, ~1.5 s on 2026-11-20) and the initcalls it has to run. RG DS OS has no
+# udev/mdev: a driver built as a module only loads when something calls modprobe, so devices people plug in
+# (USB/Bluetooth pads, USB-C audio) stay built in, and the existing modules are left as they are.
 
 # filesystems: the cards are vfat/exfat, the system squashfs, data ext4/exfat; no network filesystems. Every squashfs
 # decompressor stays: PortMaster loop-mounts the runtime images it downloads, whatever they were packed with.
@@ -105,8 +105,8 @@ CONFIG_ARM64_POE=n
 CONFIG_NO_HZ_FULL=y
 CONFIG_RCU_NOCB_CPU=y
 
-# ROCKNIX's debug checks: no safety on a shipped handheld, only slower kernel paths (a cross-CPU wakeup 6.5 % slower,
-# no measurable game time; docs/OWN_BSP_PLAN.md "ROCKNIX's debug defaults on trial", 2026-11-23)
+# ROCKNIX's debug checks: no safety on a shipped handheld, only slower kernel paths (a cross-CPU wakeup 6.5 % slower, no
+# measurable game time; docs/BOARD.md#kernel-config, 2026-11-23)
 CONFIG_DEBUG_SPINLOCK=n
 CONFIG_SCHEDSTATS=n
 CONFIG_DEBUG_DEVRES=n

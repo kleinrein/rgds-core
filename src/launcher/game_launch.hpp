@@ -282,7 +282,7 @@ void App::start_launch_runner(Uint32 now) {
     const int suppress = 1;
     setsockopt(channel[0], SOL_SOCKET, SO_NOSIGPIPE, &suppress, sizeof(suppress));
 #endif
-    std::vector<std::string> args = {runner.string(), // src/runtime, docs/CPP_RUNTIME_PLAN.md
+    std::vector<std::string> args = {runner.string(), // src/runtime, docs/ARCHITECTURE.md#game-runner
                                      "launch",
                                      "--app",
                                      o.app.string(),

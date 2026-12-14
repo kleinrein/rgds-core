@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: MIT
 #
-## RG DS Core (docs/PORTMASTER_PLAN.md): the stock RG DS card reports CFW_NAME=Buildroot.
+## RG DS Core (docs/PORTS.md#how-it-works): the stock RG DS card reports CFW_NAME=Buildroot.
 ## Written by runtime/portmaster.py after every PortMaster install or update.
 
 # Use for Godot 2

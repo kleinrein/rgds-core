@@ -1,4 +1,4 @@
-"""Rewind (docs/TIME_TRAVEL_PLAN.md): the timeline's own tests, then a real session on the test cartridge."""
+"""Rewind (docs/REWIND.md#how-it-works): the timeline's own tests, then a real session on the test cartridge."""
 import importlib.util
 import subprocess
 import tempfile

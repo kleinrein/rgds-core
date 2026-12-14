@@ -1,4 +1,4 @@
-"""rgds-run's PortMaster ports and apps (docs/CPP_RUNTIME_PLAN.md, phase 2) against the Python.
+"""rgds-run's PortMaster ports and apps (docs/ARCHITECTURE.md#game-runner) against the Python.
 
 Plans: src/runtime/plan_ports.hpp against runtime/portmaster.py / apps.py, fixture by fixture, on identical copies of
 the same tree (the harness of tests/test_rgds_run_plan.py): the plan and every file left under the tree must match.

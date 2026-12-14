@@ -1,4 +1,4 @@
-"""PortMaster ports in the runtime (docs/PORTMASTER_PLAN.md): our files in PortMaster's folder,
+"""PortMaster ports in the runtime (docs/PORTS.md#how-it-works): our files in PortMaster's folder,
 what a port script sees when it sources our control.txt, launch plans, and the engine a port gets."""
 import io
 import os

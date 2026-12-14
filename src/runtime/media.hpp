@@ -1,8 +1,8 @@
 #pragma once
-// `rgds-run media`: runtime/media.py (docs/CPP_RUNTIME_PLAN.md, phase 3). RG DS Media (play/src/media) from Home's
-// Media tile: the launcher hands both panels over as for a game (the display-handoff socket: 'R' when this side is
-// ready, 'C' once the launcher has let go), rgds-media runs until Back or Home leaves it, and the launcher comes back.
-// The volume keys keep working (the supervisor's VolumeWatch); rgds-media's touch sliders ask for levels through
+// `rgds-run media`: runtime/media.py (docs/ARCHITECTURE.md#game-runner). RG DS Media (play/src/media) from Home's Media
+// tile: the launcher hands both panels over as for a game (the display-handoff socket: 'R' when this side is ready, 'C'
+// once the launcher has let go), rgds-media runs until Back or Home leaves it, and the launcher comes back. The volume
+// keys keep working (the supervisor's VolumeWatch); rgds-media's touch sliders ask for levels through
 // RGDS_MEDIA_CONTROL and read what is set from RGDS_MEDIA_LEVELS (MediaControls below).
 //
 //   rgds-run media launch --app APP --data USERDATA [--open FILE] [--display-handoff-fd N]

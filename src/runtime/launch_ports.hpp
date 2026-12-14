@@ -1,8 +1,8 @@
 #pragma once
-// A PortMaster port or an app on the runner (docs/CPP_RUNTIME_PLAN.md, phase 2): runtime/port_runner.py (the cgroup
+// A PortMaster port or an app on the runner (docs/ARCHITECTURE.md#game-runner): runtime/port_runner.py (the cgroup
 // leaf, the private mount namespace and its binds, the evdev drain, the key grab, PortMenu) and runtime/drm_lease.py
-// (the panels' DRM leases on RG DS OS). Also a game held behind Home taken back (emulators.attach_held,
-// held_game.Held, log_fifo): a process that is not this runner's child, supervised by its /proc identity.
+// (the panels' DRM leases on RG DS OS). Also a game held behind Home taken back (emulators.attach_held, held_game.Held,
+// log_fifo): a process that is not this runner's child, supervised by its /proc identity.
 //
 // Test seams (never set on a handheld): RGDS_RUN_TEST_CGROUPS=<folder> plays the cgroup2 root with a plain folder
 // (nothing is mounted or unshared; freezing and killing go by signals); RGDS_RUN_TEST_IDENTITY=kill reads a process's

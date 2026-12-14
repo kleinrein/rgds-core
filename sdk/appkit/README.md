@@ -179,7 +179,7 @@ int main(int argc, char** argv) {
   `text` (aligned), `ease_out`, `ease_in_out`, `approach`.
 
 The public surface is plain values, simple structs, virtuals and `std::function` callbacks, so a scripting layer
-(the Lua runtime planned in docs/APP_STORE_PLAN.md) can bind it one to one.
+(the Lua runtime planned in docs/ROADMAP.md) can bind it one to one.
 
 ## Where it runs
 

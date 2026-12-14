@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // DSperate - Nintendo DS emulator. Copyright (C) 2026 DSperate contributors.
 //
-// A two-console session (docs/NETPLAY_PLAN.md, net.mode = twin): this handheld runs its own console, shown, and the
-// other player's, hidden, as a headless child process (`rgds-twin`). The two talk local wireless through TwinMp;
-// only each console's inputs cross the network (InputLink), D frames ahead, so the other handheld's copy of this
-// console computes exactly what this one does.
+// A two-console session (docs/NETWORK.md#two-console-netplay, net.mode = twin): this handheld runs its own console,
+// shown, and the other player's, hidden, as a headless child process (`rgds-twin`). The two talk local wireless through
+// TwinMp; only each console's inputs cross the network (InputLink), D frames ahead, so the other handheld's copy of
+// this console computes exactly what this one does.
 //
 // Start: the handhelds meet over LanMp (discovery and its reliable channel), and each sends the other its seat:
 // what its console needs to boot identically on both (save, firmware user, MAC suffix, emulation settings). The
@@ -47,7 +47,10 @@ public:
     std::string firmware;         // the firmware dump's path, "" for the generated one
     int delay = 0;                // frames of input delay; 0 = the host picks it from the measured link
     std::string child;            // the headless binary that runs the hidden console
-    int child_core = 2;           // the hidden console's core (-1: anywhere)
+    // The hidden console starts on this core alone, so that it sizes itself for one, and after kWidenFrame frames
+    // floats over cores 0..child_core: held to one it shared it with half the 3D renderer and a race ran under
+    // 50 fps. -1 leaves it where it starts.
+    int child_core = 2;
     std::function<u64()> now;     // this console's scheduler clock
     std::function<bool()> cancel; // true when the player quits during the wait
   };
@@ -87,6 +90,8 @@ private:
   double rtt_ms_ = 0; // the link's round trip (p95) the host measured, 0 when it did not
   u8 rtc_[7] = {};
   pid_t child_ = -1;
+  int child_core_ = -1;
+  static constexpr u32 kWidenFrame = 120;
   std::string tmp_; // the session's files (twin block, the other's save and sidecar, the two consoles' logs)
   std::FILE* hashes_ = nullptr; // visible.log: this console's [twin-hash] lines, beside the hidden one's
 };

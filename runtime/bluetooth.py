@@ -1,9 +1,10 @@
 """Bluetooth for the settings Connectivity page on RG DS OS: bluez through bluetoothctl, the radio through
-/usr/libexec/rgds/bt (docs/OWN_OS_PLAN.md, "Battery, headphones and Bluetooth").
+/usr/libexec/rgds/bt (docs/OS.md#bluetooth).
 
 Status fields (device/status.ini, read by the launcher): bt_supported, bt (the adapter is up), bt_count and
 bt_<n>_{address,name,paired,connected}, plus bt_<n>_codec for a connected headset (the A2DP codec bluez-alsa
-picked with it: SBC, aptX, aptX HD or LDAC; docs/OWN_OS_PLAN.md "Bluetooth codecs"). Scanning lists what is in range and what is paired; choosing a device
+picked with it: SBC, aptX, aptX HD or LDAC; docs/OS.md#bluetooth). Scanning lists what is in range and what is paired;
+choosing a device
 pairs, trusts and connects it (a game controller is then a joystick like any other); forgetting removes it.
 Pairings persist through `bt save` (a tar on the data partition: bluez's folders carry colons, which exFAT
 refuses)."""

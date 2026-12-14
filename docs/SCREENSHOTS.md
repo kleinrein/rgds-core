@@ -1,149 +1,91 @@
-# Screenshots and the Album
+# Screenshots, Album and Photo mode
+
+[Taking a picture](#taking-a-picture) · [Album](#album) · [Photo mode](#photo-mode) ·
+[Getting pictures off](#getting-pictures-off-the-handheld) · [How it works](#how-it-works)
 
 ## Taking a picture
 
-- **In a game:** press **Menu + R** (either order), or choose **Screenshot** in the Game menu. The Screenshot tile sits beside Resume.
-- **In the launcher:** press **Menu + R**, or Print Screen on a keyboard.
-- A Menu press that is still held now waits for R, for up to 0.6 s. A lone Menu opens the switcher when you let go. A quick tap behaves as before. The same rule is in `controls.Shortcut` and in the bridge's `ControlShortcut`, so neither path opens the switcher early. The game runner also drops the bridge's late Menu press when R joined it (`MenuInput.chord_holds_menu`).
+- **In a game:** press **Menu + R** (either order), or choose **Screenshot** in the Game menu.
+- **In the launcher:** **Menu + R**, or Print Screen on a keyboard.
 
-## How a picture is taken
+A held Menu waits up to 0.6 s for R; a quick tap of Menu works as usual. The screens flash, the handheld buzzes and a
+shutter clicks (following effects volume and mute). The HUD, menus and toasts are never in the picture.
 
-| Where | How |
-|---|---|
-| Any game under the bridge | rgds-run writes a `shot-…` token to `emulator.control.capture`. The overlay saves each panel as it is presented: SDL renderer, DSCore's direct canvas, or the GL swap for GPU engines (`capture_gl`). Captures are taken before the HUD, so menus, toasts and the flash never appear in them. |
-| Game menu tile | Saves the frame the menu captured when it opened, which is the game behind the menu. The menu waits for both panels before it pauses the game (the lower one gets 50 ms after the upper one), so the tile saves both screens. Until 2026-12-06 it stopped at the upper panel and the tile saved only that one. |
-| Launcher | The same path as `session/capture-request`, drawn into `session/launcher-shot-{top,bottom}.bmp`. |
+## Album
 
-A panel that never presents within 1 s is left out, for example a one-window engine. In that case only the panel that did present is saved.
+Open **Album** from Home. Pictures are grouped by game, newest first; the upper screen previews the selected one.
 
-## Feedback
+| Button | Does |
+| --- | --- |
+| **A** | Full size, each screen on its panel. L/R or D-pad for the next picture |
+| **X** | Delete, after asking |
+| **Y** | Photo mode, View, Use as the game's cover, Send in PictoChat, Send to phone, Delete, Screenshot (which screens to save) |
 
-- **Flash:** a white flash fades over 240 ms on both panels. In a game, the overlay draws it (`flash_level`) on the first panel saved. In the launcher, `shutter_overlay` draws it.
-- **Buzz:** the `Save` haptic pattern, at the player's menu haptics strength.
-- **Click:** `assets/sounds/shutter.wav`, made by `tools/build_shutter_sound.py`. In a game it is played by `sleep_sounds.play(data, 'shutter')`, which respects the effects volume and mute. The Game menu tile and the launcher play the menu's own Save cue instead.
+**Use as the game's cover** uses the upper screen. The first cover it replaces is kept as `box.before-screenshot.bmp`.
 
-## The album on disk (`runtime/screenshots.py`)
+## Photo mode
 
-```
-<player root>/screenshots/
-  settings.ini              screens=both|top|bottom (Album > Y > Screenshot)
-  album.tsv                 path, game key, title, system, YYYYMMDD; newest first; the launcher reads this
-  <game key>/album.ini      title, system, rom
-  <game key>/<YYYYMMDD-HHMMSS>[-n].png         both screens stacked (upper on top), or one screen
-  <game key>/<YYYYMMDD-HHMMSS>[-n].thumb.bmp   160 px wide, for the list
-```
+Press A on a picture you are viewing, or **Y → Photo mode**. The lower screen is the desk; the upper one shows the
+photo as it will be saved. Saving makes a new picture and keeps the original.
 
-- The game key is `library.game_key(rom)`. Pictures taken in the menus use the key `launcher`.
-- Saving needs only the standard library: a BMP reader, PNG output through zlib, and nearest-neighbour scaling.
-- The launcher runs the script for every change: `save`, `index`, `delete`, `view`, `cover` and `screens`. One copy of the code owns the format.
+| Tool | Gives |
+| --- | --- |
+| Pen | 8 inks, rainbow and eraser in 3 sizes; **Clear** wipes strokes and stamps on that screen |
+| Stamps | 12 pixel stamps in 3 sizes |
+| Frames | Instant photo, Film strip, Postage stamp, Rounded card, Hearts, Stars, and console frames (not PSP) |
+| Lenses | Normal, Sepia, Black & white, Pop, Mosaic, Mirror, Kaleidoscope, Fisheye, Old photo |
+| Date | An orange film-camera date of the shot, in your date format |
+
+A two-screen picture is edited one screen at a time (**Select**, or the Upper/Lower switch). Lenses and frames dress
+both; the date goes on the lower one.
+
+| Button | Does |
+| --- | --- |
+| L/R | Change tool |
+| Left/Right on the strip | Choose ink, size, stamp, frame or lens |
+| Up or A | Go onto the picture: D-pad moves, A puts the pen down/up or places a stamp, B returns |
+| Y / X | Next ink, stamp, frame or lens / undo (8 steps) |
+| Start | Save |
+| B on the strip | Leave (asks if you made changes) |
+
+Turning Animations off (Settings → Motion) also stops Photo mode's motion.
 
 ## Getting pictures off the handheld
 
-- **File sharing** (its Control Center tile) has a **Screenshots** share: the playing profile's `screenshots/` folder, one folder per game. Pictures removed or copied in there show up in the Album the next time it opens.
-- **Send to phone** (Album > Y) serves the album to a phone or computer on the same network, with a QR code. See below.
+- **File sharing:** the **Screenshots** share holds the playing profile's pictures, one folder per game. Changes made
+  there appear in the Album next time.
+- **Send to phone:** the upper screen shows a QR code, address and 4-digit code. On the same network, scan the code (or
+  open the address and type the code), then view or save pictures, or **Download all** as a zip. It stops when you
+  leave, or after 30 idle minutes.
+- **Send in PictoChat:** the upper screen of the picture is shrunk to 128x96 in the chat's inks and waits on the pad
+  until you join a room.
 
-## Album page (Home > Album; Settings > Library until 2026-11-24)
+## How it works
 
-- Pictures are grouped by game, newest game first. A gap separates the days within a game. The upper screen previews the selected picture.
-- **A** opens the picture full size, with its upper and lower screens on their own panels. L/R or the D-pad moves between pictures, and B goes back.
-- **X** deletes the picture, after you confirm.
-- **Y** opens a menu: Photo mode, View, Use as the game's cover, Send in PictoChat, Send to phone, Delete, and Screenshot (which screens to save).
-- **Use as the game's cover** writes the picture's upper screen to `<data>/library/<key>/box.bmp`. The first cover it replaces is kept as `box.before-screenshot.bmp`.
+`runtime/screenshots.py` (ported as `rgds-run screenshots`) owns the format; the launcher runs it for `save`, `index`,
+`delete`, `view`, `cover` and `screens`.
 
-## Photo mode (Album: A on a picture you are viewing, or Y > Photo mode)
+```
+<player root>/screenshots/
+  settings.ini              screens=both|top|bottom
+  album.tsv                 path, game key, title, system, YYYYMMDD; newest first
+  <game key>/album.ini      title, system, rom
+  <game key>/<YYYYMMDD-HHMMSS>[-n].png         both screens stacked, or one
+  <game key>/<YYYYMMDD-HHMMSS>[-n].thumb.bmp   160 px wide
+```
 
-Photo mode is inspired by the camera apps of the DS era. Everything in it is drawn by our own code: `src/launcher/photo_mode.hpp` holds the pictures and `photo_screen.hpp` the page.
+- The game key is `library.game_key(rom)`; launcher pictures use `launcher`.
+- In a game, rgds-run writes a `shot-…` token to `emulator.control.capture` and the overlay saves each panel as it is
+  presented (SDL renderer, DSCore direct canvas or GL swap). A panel not presented within 1 s is left out.
+- The Game menu tile saves the frame captured when the menu opened. Launcher shots use `session/capture-request`.
+- Photo mode is `src/launcher/photo_mode.hpp` and `photo_screen.hpp`.
+- Send to phone is `runtime/album_share.py` with `runtime/album_files/album.html`; it is read-only and serves album PNGs
+  only.
+- A PictoChat picture is `Kind::Picture` (4): position, size, two pixels a byte, at most one per message (about 6 KiB
+  of 8 KiB). Such a message is format version 2; the decoder rejects ink indices above 8 and a non-zero spare nibble.
 
-**The two screens**
-- The **lower screen** is the desk. The picture sits at 0.7 scale, with a tool rail on the right and the strip for the current tool below it.
-- The **upper screen** shows the finished photo exactly as it will be saved.
+Tests: `tests/test_screenshots.py`, `tests/test_photo_mode.py`, `tests/test_album_share.py`,
+`tests/pictochat_core_test.cpp`.
 
-**Stitched photos (both screens)**
-- A screenshot of both screens is edited as two pages, and saved back as one stitched picture (`save --top --bottom --screens both`).
-- The desk shows one screen at a time. Switch with **Select**, the **Upper/Lower** switch in the footer, or Up/Down while a frame, lens or the date is in hand.
-- The upper screen shows the whole stitched photo at half size. The screen on the desk is lit and the other is dimmed.
-- Lenses and frames dress both screens. The date goes in the lower screen's corner, at the end of the picture. Pen strokes and stamps stay on the screen you draw them on.
-- The footer of a stitched photo holds Back, Undo, the switch and Save. The key hints move to the upper screen.
-
-**Motion** (all of it is off with Settings > Motion > Animations off)
-- The desk springs up as the page opens, the tools slide in one after another, and the strip and footer rise.
-- The highlight glides along the rail, and a tool's options slide in from the side it came from.
-- A lens, frame, the date, Undo or Clear all cross-fades from the old picture.
-- A stamp lands big and settles, with a burst of sparkles in its own colour. The rainbow pen sheds glitter and the eraser sheds dust. While the D-pad pen is down, the cursor breathes.
-- The desk slides between the two screens.
-- **Save** prints the photo: a white-bordered print shrinks, tilts and drops off the desk under the shutter flash, and then the Album opens on it.
-
-**What you can add**
-
-| Tool | What it does |
-|---|---|
-| Pen | 8 inks, a rainbow ink (its colour turns along the stroke) and an eraser, in 3 sizes. **Clear** at the end of the strip wipes every stroke and stamp on that screen, and Undo brings them back. Draw by touch, or move the cursor with the D-pad: A puts the pen down and lifts it again. |
-| Stamps | 12 original 12x12 pixel stamps in 3 sizes. Tap to place, or press A at the cursor. |
-| Frames | Our own: Instant photo, Film strip, Postage stamp, Rounded card, Hearts and Stars. Then every console frame the player draws, via `play::draw_frame`. The PSP's is left out, because it frames a wide picture and a 4:3 photo gets only a sliver of colour. |
-| Lenses | Normal, Sepia, Black & white, Pop, Mosaic, Mirror, Kaleidoscope, Fisheye and Old photo. |
-| Date | An orange seven-segment date in the corner, like a film camera's. It uses the shot's own day, in the order of System > Date format. |
-
-**How it is drawn**
-- Everything is composed on the CPU in order: lens, frame, ink layer, date. The lens and frame are composed again only when they change, so a stroke redraws just the ink and the date.
-- Undo keeps the last 8 ink states.
-
-**Keys** (every tool can be used without touching the screen)
-- **L/R:** change tool.
-- **On the strip** (where the page opens): Left/Right move a highlight along the inks, the sizes and Clear, or the stamps and sizes. The highlight picks what it lands on, except Clear, which waits for A. On frames, lenses and the date, Left/Right step them. Up or **A** goes onto the picture.
-- **On the picture:** an accent edge goes round the desk. The D-pad moves the cursor, and holding it keeps it moving. **A** puts the pen down and lifts it again, drawing as the cursor moves, or places a stamp. **B** goes back to the strip.
-- **Y:** next ink, stamp, frame or lens. **X:** undo. **Select:** the other screen of a stitched photo (Down on the strip does the same).
-- **Start**, or the Save button: save.
-- **B on the strip:** leave. If you made changes, it asks first: Keep editing, Leave without saving, or Save.
-- The hints in the footer (or on the upper screen for a stitched photo) say what A and B do at that moment. A touch hides the highlight until the next button press.
-
-**Saving**
-- A save is a new picture in the same game's album, written with `screenshots.py save`: one screen for a one-screen picture, both screens stitched for a stitched one. The screenshot it came from is kept.
-- The shutter flash and the Save cue play.
-
-**Building it**
-- The launcher compiles the player's `ui/canvas.cpp` and `ui/frame.cpp` in through `photo_play_sources.hpp`.
-- `tools/build.py` adds `-Iplay/src` and puts `play/src/ui` in the launcher's source snapshot.
-- Picture frames (the owner's PNGs) are not offered, because the launcher has no PNG decoder.
-
-**Tests:** `tests/test_photo_mode.py`.
-
-## Send to phone (Album > Y > Send to phone)
-
-`runtime/album_share.py` serves a page while the sheet is open. The page is `runtime/album_files/album.html`.
-
-**On the handheld**
-- The upper screen shows the QR code, the address and a 4-digit code, the same way as the port files page.
-- The QR link carries the code, so a phone that scans it is paired straight away.
-- A computer opens the address and types the code once.
-
-**On the phone or computer**
-- The pictures are listed by game, newest first.
-- Each picture can be viewed full size or saved. A saved file is named after the game and the time it was taken.
-- "Download all" sends one zip, with a folder per game. The zip is streamed as it is built.
-
-**What the page can do**
-- It only reads, and only album PNGs. Any other path gets a 404.
-- Pairing, the status file and the idle stop come from `port_files.py`. The launcher reads `session/album-share.ini` and `session/album-share.qr`.
-
-**When it stops:** on Done or B, when you leave the Album, when the launcher goes away, or after 30 minutes idle.
-
-**Tests:** `tests/test_album_share.py`.
-
-## Send in PictoChat (Album > Y > Send in PictoChat)
-
-**What you see**
-- The picture's upper screen becomes a pad picture with `pictochat::make_picture`.
-- It is shrunk to fit 128x96 (area average), then error-diffused onto the 8 inks plus the paper.
-- It waits as `Chat::pending_picture` and goes on the pad when you join a room. Text starts to its right, and you can write or draw beside it before sending.
-
-**The message format**
-- Pictures are `Kind::Picture` (4): the position, the width and height, then two pixels a byte.
-- A message may hold at most one picture, about 6 KiB of the 8 KiB budget.
-- A message with a picture is format version 2. Ordinary messages stay version 1, which older handhelds still read.
-- The decoder accepts a picture only in version 2 and only once. It refuses ink indices above 8 and a spare nibble that isn't zero.
-
-**Tests:** case 6 in `tests/pictochat_core_test.cpp`.
-
-## Not built yet
-
-- Device checks. None of this has run on the handheld yet. Engines that do not present through SDL_GL_SwapWindow, such as Tanuki's Vulkan present or PPSSPP's shared texture, may need their own read-back.
+Not yet verified on the handheld: Send to phone and Send in PictoChat. Engines that do not present through
+`SDL_GL_SwapWindow` (Tanuki's Vulkan, PPSSPP's shared texture) may need their own read-back.

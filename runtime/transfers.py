@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""One queue for every copy from a source into the handheld (docs/NETWORK_PLAN.md section 2).
+"""One queue for every copy from a source into the handheld (docs/NETWORK.md#network-places).
 
 A job is a file or a whole folder (a disc set, a DOS or ScummVM game) on a source from net_sources. It is copied
 into network/incoming/<job>/ as .part files that resume where they stopped, its size is checked, and then it is

@@ -100,12 +100,12 @@ BOARDS = ("PEGI", "ESRB", "USK", "CERO")
 STOPPING = (401, 403, 430, 431)
 FAILURE_LIMIT = 5
 PICTURE_MEDIA = {"snap": ("ss", "snap.bmp"), "title": ("sstitle", "title.bmp")}
-# The largest manual measured was 16.5 MB (docs/MANUALS_PLAN.md 9a); well beyond that is not worth the card.
+# The largest manual measured was 16.5 MB (docs/MANUALS.md#limits); well beyond that is not worth the card.
 MANUAL_LIMIT = 64 * 1024**2
 # Manuals download by themselves, so they never take the last of the card, where the saves live too.
 MANUAL_FREE_RESERVE = 1024**3
 # No manual is fetched for these, whose games cannot show one, and nothing is remembered, so a build that reads them
-# fetches theirs. DS is fetched ahead of its reading mode (the owner's choice, docs/MANUALS_PLAN.md).
+# fetches theirs. DS is fetched ahead of its reading mode (the owner's choice, docs/MANUALS.md#how-it-works).
 NO_MANUALS = ("3ds", "gw")
 
 

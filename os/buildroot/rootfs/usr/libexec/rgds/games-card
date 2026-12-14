@@ -1,9 +1,8 @@
-#!/bin/sh
-# The games card: an exFAT or FAT32 card in the RG DS Plus's second slot (TF2), mounted read-write at /media/tf2 as
-# a second games library beside /data/roms (docs/DEVELOPMENT.md "Games card"). While /run/rgds/games-card.ini is
-# there, RG DS Core lists the card's roms/<system> folders and the stock firmware's Roms/<SYS> ones with its own
-# (src/launcher/games_card.hpp); saves, states, play time and favourites stay in userdata on the system card, so
-# pulling the card out loses nothing and its games come back with it.
+# !/bin/sh The games card: an exFAT or FAT32 card in the RG DS Plus's second slot (TF2), mounted read-write at
+# /media/tf2 as a second games library beside /data/roms (docs/ARCHITECTURE.md#second-card). While
+# /run/rgds/games-card.ini is there, RG DS Core lists the card's roms/<system> folders and the stock firmware's
+# Roms/<SYS> ones with its own (src/launcher/games_card.hpp); saves, states, play time and favourites stay in userdata
+# on the system card, so pulling the card out loses nothing and its games come back with it.
 #
 # Never the card RG DS OS booted from (/run/rgds/disk, from rcS), never a disk with a partition mounted elsewhere, and
 # never the eMMC (an MMC, not an SD). With the boot card unknown nothing is mounted. The largest exFAT or FAT

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: (GPL-2.0+ OR MIT)
 /*
- * Anbernic RG DS for RG DS OS (docs/OWN_BSP_PLAN.md, Phase C).
+ * Anbernic RG DS for RG DS OS (docs/BOARD.md#device-trees).
  *
  * The board is Linux's own tree, rk3568-anbernic-rg-ds-mainline.dtsi: mainline v7.2.7's
  * rk3568-anbernic-rg-ds.dts, unchanged. This file holds only what RG DS OS runs differently, one section per
@@ -17,7 +17,7 @@
 /*
  * Buttons, sticks and rumble: mainline's drivers (gpio-keys, adc-joystick behind the analog mux, pwm-vibrator), merged
  * into one pad with ROCKNIX's joypad identity by rgds-pad (src/pad, started by rcS), which everything above the kernel
- * expects (docs/OWN_BSP_PLAN.md, Phase C step 2). For that:
+ * expects (docs/BOARD.md#input-pad). For that:
  *  - the F key stays BTN_MODE (mainline makes it KEY_HOME) and the Anbernic Home key KEY_HOME (mainline: BTN_MODE),
  *    the codes RG DS Core, the bridge and the game menus have always seen; Home at ROCKNIX's threshold;
  *  - adc-joystick reports the four mux channels as they are (channel N, uninverted, no fuzz or flat), every 5 ms as
@@ -204,7 +204,7 @@
 /*
  * Display clocks: each video port on its own PLL at 126.4 MHz (VOP0 on HPLL, VOP1 on VPLL) instead of both on VPLL
  * at 292.5 MHz. Two panels sharing one PLL whose rate neither can divide exactly is the likely cause of the blanking
- * on touch seen with the mainline tree under Armbian (docs/OWN_OS_PLAN.md, hypotheses).
+ * on touch seen with the mainline tree under Armbian (docs/BOARD.md#panels-and-clocks).
  */
 &cru {
 	assigned-clocks = <&pmucru CLK_RTC_32K>, <&cru PLL_GPLL>,

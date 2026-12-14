@@ -3,7 +3,7 @@
 Built and run on the handheld, then dropped by the owner to keep the boot fast. Not applied by Buildroot: the
 patch is outside `uboot-patches/`. Measured: the splash cost 464 ms in U-Boot (kernel jump at 3.73 s instead of
 3.07 s) for about 2 s of emblem on both screens, which then went dark when the kernel reset the panels, until
-the kernel logo. Details and what a handover would need: docs/OWN_OS_PLAN.md, "U-Boot splash (2026-10-28)".
+the kernel logo. Details and what a handover would need: docs/BOARD.md#dead-ends.
 
 To try it again:
 - move `004-rgds-boot-splash.patch` back to `board/rgds/uboot-patches/`;

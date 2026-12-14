@@ -32,7 +32,7 @@ build-samba:
 	$(PYTHON) tools/build_samba.py --fetch
 package: build-device build-rgds-vulkan build-samba
 	$(PYTHON) tools/package.py
-# RG DS OS: the card image (Buildroot in the Lima VM, docs/OWN_OS_PLAN.md), a push of it to the handheld's other
+# RG DS OS: the card image (Buildroot in the Lima VM, docs/OS.md#build-and-push), a push of it to the handheld's other
 # slot over SSH, and the release folder (card image, signed OTA package and feed; uploads nothing)
 image: package
 	$(PYTHON) tools/own_os_build.py

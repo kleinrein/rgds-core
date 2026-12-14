@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Nearby: RG DSes on the same network noticing each other (docs/NEARBY_PLAN.md, phase 1).
+"""Nearby: RG DSes on the same network noticing each other (docs/NETWORK.md#nearby).
 
 The launcher runs as root and must not parse packets from a network, so this helper does, as pictochat_net.py
 does: it binds its sockets, reads its keys, drops root, and from then on hands the launcher only checked,
@@ -62,7 +62,7 @@ MAGIC = b"RGNB"
 VERSION = 2  # 2: befriending by picking (LOOK/answer/YES), not by two people pressing at once
 PRESENCE, PUBLIC, BUMP, CONFIRM, WAVE, NO, PLAY = 1, 2, 3, 4, 5, 6, 7
 PLAY_OPS = ("invite", "yes", "no", "missing", "cancel")
-PORT = 49330  # docs/NEARBY_PLAN.md section 12: Nearby has 49330-49339
+PORT = 49330  # docs/NETWORK.md#shared-radio-rules: Nearby has 49330-49339
 PICTOCHAT_PORT = pictochat_net.PORT
 MAX_DATAGRAM = 700
 NAME_BYTES = 24

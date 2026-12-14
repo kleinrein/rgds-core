@@ -112,7 +112,11 @@ void App::capture_control(int source) {
     dirty = true;
 }
 
-std::string App::controls_row_name(int row) {
+std::string App::controls_row_name(int place) {
+    const int row = controls_row_at(place);
+    if (row == controls_calibration_row) {
+        return "Stick calibration";
+    }
     if (row == 0) {
         return "Profile";
     }
@@ -146,7 +150,11 @@ std::string App::controls_row_name(int row) {
     return "Button " + control_title(row - 4);
 }
 
-std::string App::controls_row_value(int row) {
+std::string App::controls_row_value(int place) {
+    const int row = controls_row_at(place);
+    if (row == controls_calibration_row) {
+        return "";
+    }
     if (row == 0) {
         return controls_per_game ? "This game" : "All games";
     }
@@ -197,14 +205,20 @@ void App::controls_action(int code) {
         return;
     }
     if (code == 8 || code == 9) {
-        settings.focus = std::clamp(settings.focus + (code == 8 ? -1 : 1), 0, controls_rows - 1);
+        settings.focus = std::clamp(settings.focus + (code == 8 ? -1 : 1), 0, controls_count() - 1);
         dirty = true;
         return;
     }
     if (code != 0 && code != 1 && code != 2 && code != 4) {
         return;
     }
-    int row = settings.focus, direction = code == 0 ? -1 : 1;
+    int row = controls_row_at(settings.focus), direction = code == 0 ? -1 : 1;
+    if (row == controls_calibration_row) {
+        if (code == 2 || code == 4) {
+            open_stick_calibration();
+        }
+        return;
+    }
     auto previous = edited_controls;
     bool old_inherit = controls_inherit;
     if (row == 0) {

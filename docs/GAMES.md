@@ -1,6 +1,8 @@
 # Dual-screen games
 
-Every game and system that uses both screens in RG DS CORE OS.
+Every game and system that uses both screens in RG DS CORE OS. You bring your own games.
+
+**✅** checked with the game · **🧪** made for the game, not yet checked with it
 
 | Go to | What is there |
 | --- | --- |
@@ -15,17 +17,13 @@ Every game and system that uses both screens in RG DS CORE OS.
 | [Game & Watch and LCD games](#game--watch-and-lcd-games) | 59 machines |
 | [Whole systems](#whole-systems) | Virtual Boy, Dreamcast, keyboards, keypads and touch |
 
-**✅** checked with the game · **🧪** made for the game, not yet checked with it
-
-Looking for one game? Press Ctrl+F (⌘F on a Mac).
-
 ## Nintendo DS and 3DS
 
 All DS games use both screens as they were made to. DSiWare is experimental. 3DS runs too, though heavy games may not run optimally.
 
 ## Retro games with a second screen
 
-The game plays on top, and the bottom screen shows what is listed here. Turn on **Settings → Library → Systems → All systems** to see these systems. You bring your own games. Another region or revision of a game may not be recognised.
+The game plays on top and the bottom screen shows what is listed. Turn on **Settings → Library → Systems → All systems** to see these systems ([folders and controls](SYSTEMS.md)). Another region or revision may not be recognised.
 
 ### Game Boy and Game Boy Color
 
@@ -120,7 +118,7 @@ The game plays on top, and the bottom screen shows what is listed here. Turn on 
 
 ### Two-monitor cabinets
 
-One monitor on each screen. **🧪** not yet checked with real sets.
+One monitor on each screen. 🧪 Not yet checked with real sets.
 
 | Game | Set |
 | --- | --- |
@@ -177,8 +175,8 @@ These work with every game on the system.
 | Sega Pico | Storybook and drawing pad |
 | Any other game | Info screen with menu, game switcher and brightness, or the game swapped to the bottom |
 
-Game manuals (PDF or CBZ) can also be read on the second screen while you play, except for 3DS and Game & Watch.
+[Game manuals](MANUALS.md) (PDF or CBZ) can also be read on the second screen while you play, except for 3DS and Game & Watch.
 
 ---
 
-Want to add a game? A second screen is a small text profile: see [RG DS Play, Profiles](PLAY.md#profiles).
+Want to add a game? A second screen is a small text file: see [writing companion profiles](PLAY_PROFILES.md).

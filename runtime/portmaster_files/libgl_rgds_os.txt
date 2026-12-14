@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: MIT
 #
-## RG DS Core (docs/PORTMASTER_PLAN.md): gl4es on RG DS OS, written as "libgl_RG DS OS.txt" by runtime/portmaster.py.
+## RG DS Core (docs/PORTS.md#how-it-works): gl4es on RG DS OS, written as "libgl_RG DS OS.txt" by runtime/portmaster.py.
 ## PortMaster's default turns on gl4es's own GBM surface (LIBGL_FB=4) when /dev/dri/card0 exists; with Panfrost and no
 ## compositor gl4es then finds no EGL config and draws nothing. Through the context SDL makes it draws, so no LIBGL_FB.
 ## Run from the port's own folder, as the default file is.

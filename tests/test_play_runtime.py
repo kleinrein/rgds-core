@@ -446,7 +446,7 @@ class PlayRuntimeTests(unittest.TestCase):
         self.assertEqual(play_options.system_of(loose), "easyrpg")
         self.assertEqual(play_options.engine_for(game), play_options.PLAY_CORE)
         self.assertEqual(play_options.LIBRETRO_CORES["easyrpg"], "easyrpg")
-        # No states yet (docs/EASYRPG_PLAN.md, phase 4): the games' own saves only.
+        # No states yet (docs/PLAY_CORES.md#easyrpg): the games' own saves only.
         self.assertIn("easyrpg", play_options.NO_CHECKPOINTS)
         self.assertIn("easyrpg", play_options.FRAMES["monitor"].split(","))
 
