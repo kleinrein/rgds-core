@@ -125,6 +125,27 @@ All 24 frames at 3x on the standard unit and 24 at 4x on the Plus matched the ba
 the full 3D buffer and both screens before and after enhancement. Both [raster rules](RASTER_RULES.md) backgrounds
 passed all 16 cells under lavapipe with the usual edge and rounding allowances.
 
+### Follow-up on the Plus at fixed 4x
+
+The next build averaged **58.83 and 58.58 fps** over the same 12-second window. The previous build ran between
+those trials at 55.58 fps. The top panel missed 15 and 17 refreshes respectively, down from 53 (flip intervals
+above 25 ms). Adaptive resolution stayed off. The renderer produced 1024×768 images throughout. A separate
+run with the CPU governor set to `performance` at the same frequency limits reached 58.75 fps.
+
+In a 2,400-frame run, seconds 1–40 averaged 58.92 emulated fps and 58.90 / 58.85 flips per second. Both panels
+held 60 from seconds 25–40. The first five seconds averaged 56 emulated fps. Holding A without steering leaves
+much less geometry in view later in this replay, so these results do not establish 60 fps for a full lap.
+
+- The mode 0 fast path now requires full polygon alpha and binary texture alpha. The texture supplies the alpha
+  test result directly, and surviving pixels are opaque.
+- On frames with a resolve pass, shadows that cannot fail the alpha test can use early depth and stencil tests.
+- The single-sample fog pass uploads each density interval as a starting value and signed slope. It blends two
+  channels per 32-bit word with integer arithmetic.
+
+The new build matched the previous one byte for byte in both 12-frame windows at 4x, including both screens and
+the 3D buffer. The two raster-rule backgrounds also matched, as did additional runs with descending fog density,
+alternating minimum and maximum densities, and alpha-only fog.
+
 ### Filter and HD costs
 
 | Item | Cost on the RG DS |
