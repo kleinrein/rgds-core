@@ -135,6 +135,7 @@ h1 span { color: var(--world); }
 .eyebrow { font-size: .82rem; font-weight: 900; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
 .hero .eyebrow { color: var(--world); }
 .showcase { position: relative; isolation: isolate; text-align: center; }
+.showcase::before, .showcase::after { pointer-events: none; }
 .showcase::before {
   content: "";
   position: absolute;
