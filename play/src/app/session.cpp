@@ -88,6 +88,9 @@ std::string system_display_name(const std::string& system) {
     if (system == "gb") {
         return "GAME BOY";
     }
+    if (system == "mkxpz") {
+        return "RPG MAKER XP / VX / VX ACE";
+    }
     // The launcher's own names for the rest (its Systems page), in the same capitals.
     for (const auto& known : rgds::stock_systems()) {
         if (system == known.id) {

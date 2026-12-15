@@ -1,0 +1,123 @@
+# screen layout icon bar heading opacity pitch enterX enterY bend
+
+# library
+Library ticket library top center 96 78 86 0 -16
+LibraryOptions ticket library top center 96 78 68 6 -22
+SystemDefaults ticket library top center 96 78 -52 -8 14
+StartingGames ticket play top center 96 78 68 6 -22
+Homebrew ticket globe top center 96 78 -52 -8 14
+RomSetup ticket library top center 96 78 -52 -8 14
+Discover ticket library top center 96 78 -52 -8 14
+Systems ticket grid top center 96 78 86 0 -16
+
+# settings
+Settings ticket settings top center 96 78 0 48 -10
+Placeholder ticket settings top center 96 78 -52 -8 14
+Confirm ticket settings top center 96 78 0 -54 0
+Timezone ticket clock top center 96 78 -52 -8 14
+System ticket settings top center 96 78 -52 -8 14
+DeviceInfo ticket display top center 96 78 -52 -8 14
+Maintenance ticket update top center 96 78 -52 -8 14
+Startup ticket play top center 96 78 -52 -8 14
+BootWarning ticket shutdown top center 96 78 -52 -8 14
+Welcome ticket globe top center 96 78 -52 -8 14
+
+# display
+Display ticket sun top center 96 78 -52 -8 14
+DisplayOptions ticket display top center 96 78 68 6 -22
+Colours ticket palette top center 96 78 -52 -8 14
+Motion ticket motion top center 96 78 -52 -8 14
+Appearance ticket palette top center 96 78 -52 -8 14
+
+# power
+Power ticket power top center 96 78 -52 -8 14
+BatteryHealth ticket power top center 96 78 -52 -8 14
+
+# sound
+Sound ticket sound top center 96 78 -68 8 18
+MenuSounds ticket music top center 96 78 -68 8 18
+Haptics ticket motion top center 96 78 -68 8 18
+Microphone ticket sound top center 96 78 -52 -8 14
+
+# control
+Controls ticket games top center 96 78 68 6 -22
+DSControls ticket games top center 96 78 -52 -8 14
+StickCalibration ticket games top center 96 78 -52 -8 14
+
+# network
+Network ticket wifi top center 96 78 68 6 -22
+Wifi ticket wifi top center 96 78 -52 -8 14
+Bluetooth ticket wifi top center 96 78 -52 -8 14
+PlayTogether ticket wifi top center 96 78 -52 -8 14
+Nearby ticket wifi top center 96 78 -52 -8 14
+
+# profiles
+Profiles ticket profile top center 96 78 -52 -8 14
+ProfilePicker ticket profile top center 96 78 0 48 -10
+ProfileEdit ticket profile top center 96 78 -52 -8 14
+ProfileChoose ticket palette top center 96 78 68 6 -22
+ProfileGames ticket profile top center 96 78 -52 -8 14
+ProfileGameRules ticket profile top center 96 78 -52 -8 14
+PinPad ticket profile top center 96 78 0 -54 0
+KidHome ticket heart top center 96 78 68 6 -22
+
+# game
+QuickMenu ticket games top center 96 78 0 48 -10
+LeaveGame ticket shutdown top center 96 78 0 -54 0
+GameOptions ticket games top center 96 78 -52 -8 14
+GameSwitcher ticket games top center 96 78 86 0 -16
+Rewind ticket motion top center 96 78 86 0 -16
+Cheats ticket game top center 96 78 -52 -8 14
+GameInfo ticket game top center 96 78 -52 -8 14
+SaveGallery ticket files top center 96 78 68 6 -22
+EmulatorOptions ticket settings top center 96 78 -52 -8 14
+Graphics ticket display top center 96 78 68 6 -22
+PlayGraphics ticket display top center 96 78 -52 -8 14
+ShaderPicker ticket display top center 96 78 -52 -8 14
+ApplyShader ticket display top center 96 78 0 -54 0
+KidMenu ticket games top center 96 78 68 6 -22
+
+# album
+Album ticket album top center 96 78 -52 -8 14
+Photo ticket wallpaper top center 96 78 -52 -8 14
+GameArtwork ticket wallpaper top center 96 78 -52 -8 14
+Scraper ticket update top center 96 78 -52 -8 14
+AlbumViewer ticket album top center 96 78 68 6 -22
+
+# files
+Files ticket files top center 96 78 68 6 -22
+PortFiles ticket files top center 96 78 -52 -8 14
+
+# journal
+Journal ticket clock top center 96 78 68 6 -22
+Statistics ticket clock top center 96 78 -52 -8 14
+Achievements ticket heart top center 96 78 -52 -8 14
+
+# apps
+Store ticket apps top center 96 78 68 6 -22
+
+# keyboard
+Keyboard ticket type top center 96 78 0 -54 0
+
+# chat
+ChatLobby ticket chat top center 96 78 0 48 -10
+ChatRoom ticket chat top center 96 78 -52 -8 14
+ChatNaming ticket type top center 96 78 -52 -8 14
+
+# voice
+Voice ticket sound top center 96 78 -68 8 18
+
+# music
+Music ticket music top center 96 78 -68 8 18
+
+# home
+Home ticket globe top center 96 78 0 48 -10
+
+# videos
+Videos ticket play top center 96 78 -52 -8 14
+
+# books
+Books ticket library top center 96 78 -52 -8 14
+
+# activity
+Activity ticket heart top center 96 78 68 6 -22

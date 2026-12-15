@@ -90,6 +90,7 @@ SYSTEMS = {
     # RPG Maker 2000/2003 games (EasyRPG): a game is a folder, given to the core as its database (RPG_RT.ldb), which no
     # other system has; EasyRPG's own .easyrpg (a zipped game) anywhere. A plain .zip only in an EasyRPG folder.
     "easyrpg": (".ldb", ".easyrpg"),
+    "mkxpz": (".mkxpz",),
 }
 # Folders that name a system for files whose extension cannot (Mega Drive dumps are mostly plain .bin, which a
 # PlayStation data track also is): the games folders under /data/roms, with the names other frontends use.
@@ -106,6 +107,7 @@ FOLDER_SYSTEMS = {
     "dreamcast": "dc",
     "scummvm": "scummvm",
     "easyrpg": "easyrpg",
+    "mkxpz": "mkxpz",
     "rpgmaker": "easyrpg",
     "rpg maker": "easyrpg",
     "rpg2000": "easyrpg",
@@ -249,7 +251,8 @@ FOLDER_EXTENSIONS = {
     # Flashpoint's game zips (content/<host>/...) and folders of a game's files zipped up
     "flash": (".zip", ".spl"),
     # a game's folder zipped up (EasyRPG reads the zip itself)
-    "easyrpg": (".zip", ".ldb", ".easyrpg")
+    "easyrpg": (".zip", ".ldb", ".easyrpg"),
+    "mkxpz": (".zip", ".7z", ".mkxpz"),
 }
 # The sets of Nintendo's two-monitor cabinets, by their MAME 0.78 names: they play through mame2003-plus, built with only
 # these boards (os/buildroot/package/libretro-mame2003-plus/two_monitors.py), whose frames play/profiles/arcade splits
@@ -316,7 +319,8 @@ LIBRETRO_CORES = {
     "scummvm": "scummvm",
     "arcade": "fbneo",  # but the two-monitor cabinets' sets: mame2003_plus (libretro_core)
     "flash": "ruffle",
-    "easyrpg": "easyrpg"
+    "easyrpg": "easyrpg",
+    "mkxpz": "mkxp-z",
 }
 # A core's system folder when not the owner's BIOS folder: PPSSPP's assets come with the core and need no BIOS.
 LIBRETRO_SYSTEM_DIRS = {"psp": "/usr/share/libretro", "scummvm": "/usr/share/libretro"}
@@ -348,7 +352,7 @@ MGBA_SYSTEMS = ("gba", "gbc", "gb")
 # Systems whose core cannot save its state (gw-libretro runs Lua): no checkpoints, their scores are their own saves.
 # Ruffle (Flash) has no save states: Flash games keep their own saves (SharedObjects). EasyRPG has none either until its
 # states are written as the game's own save (docs/PLAY_CORES.md#easyrpg).
-NO_CHECKPOINTS = ("gw", "scummvm", "flash", "easyrpg")
+NO_CHECKPOINTS = ("gw", "scummvm", "flash", "easyrpg", "mkxpz")
 
 
 def libretro_core(system, game=None):
@@ -357,6 +361,10 @@ def libretro_core(system, game=None):
     name = LIBRETRO_CORES.get(system)
     if system == "arcade" and game is not None and Path(game).stem.lower() in ARCADE_SETS: name = "mame2003_plus"
     if not name: return None
+    if system == "mkxpz":
+        prototype = Path("/data/rgds/engines/mkxp-z") / (name + "_libretro.so")
+        if prototype.is_file():
+            return prototype
     path = LIBRETRO_DIR / (name + "_libretro.so")
     return path if path.is_file() else None
 
@@ -368,7 +376,7 @@ SECONDS = (
 # A system's own screen when a game's shader is Default (assets/shaders/catalog.tsv): GBA screen
 # (its LCD's colour and pixel gaps), Game Boy screen (the dot matrix), Game Boy Color screen (its
 # faint grid). DS games use the default from Settings.
-SYSTEM_SHADERS = {"gba": 30, "gb": 31, "gbc": 32, "3ds": 0, "psp": 0, "gw": 0, "scummvm": 0, "easyrpg": 0}
+SYSTEM_SHADERS = {"gba": 30, "gb": 31, "gbc": 32, "3ds": 0, "psp": 0, "gw": 0, "scummvm": 0, "easyrpg": 0, "mkxpz": 0}
 # Shader groups made for one system's screen (the "... screens" families in
 # src/platform/shader_catalog.hpp): offered, and used, only for that system's games.
 DS_SCREENS = frozenset({4, 6, 8, 9, 11, 12, 14, 21, 22})

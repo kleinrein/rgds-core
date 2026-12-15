@@ -29,6 +29,11 @@ class SourceTreeTests(unittest.TestCase):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text)
 
+    def test_pgo_keeps_vector_filters_without_retuning_the_core(self):
+        options = fork.base.gcc.gcc_options(fork.OPTIONS)
+        self.assertEqual(options['DSPERATE_TUNE'], '')
+        self.assertEqual(options['DSPERATE_RGDS_FP16'], 'ON')
+
     def test_fingerprint_covers_source_but_not_notes_litter_or_generated_spirv(self):
         before = fork.source_hash(self.tree)
         self.write('FORK.md', NOTES + 'More notes.\n')

@@ -600,7 +600,13 @@ SDL_Rect App::cc_item_box(int item) const {
         return cc_wide[item];
     }
     if (const int slot = cc::grid_slot(item); slot >= 0) {
-        return cc_grid_box(slot);
+        auto box = cc_grid_box(slot);
+        if (world_visible()) {
+            const int inset = world().glass ? (box.w - box.h) / 2 : 0;
+            box.x += inset;
+            box.w -= 2 * inset;
+        }
+        return box;
     }
     if (item == cc::Brightness) {
         return cc_bright;
@@ -1276,9 +1282,18 @@ bool App::cc_input(const SDL_Event& e, bool menu_key) {
         case SDLK_RIGHTBRACKET:
             action(14);
             return true;
+        case SDLK_y:
+            if (!e.key.repeat && cc.sheet == cc::Sheet::Nearby) {
+                action(12);
+            }
+            return true;
         default:
             return true;
         }
+    }
+    if (e.type == SDL_JOYBUTTONDOWN && e.jbutton.button == 2 && cc.sheet == cc::Sheet::Nearby) {
+        action(12);
+        return true;
     }
     if (e.type == SDL_JOYBUTTONDOWN && (e.jbutton.button == 4 || e.jbutton.button == 5)) {
         action(e.jbutton.button == 4 ? 13 : 14);
@@ -1544,7 +1559,7 @@ bool App::cc_pointer(int kind, int x, int y) {
 // A list sheet's scrollbar, in shade coordinates: the launcher's own, at the rows' right. Beam's rows and head are
 // the same heights (beam_row, beam_head).
 ScrollRail App::cc_rail() {
-    if (!cc_list_sheet(cc.sheet) || (cc.sheet == cc::Sheet::Nearby && nearby_card())) {
+    if (!cc_list_sheet(cc.sheet) || (cc.sheet == cc::Sheet::Nearby && (nearby_card() || !nearby.stamp_key.empty()))) {
         return {};
     }
     const int view = cc_list_box.h - cc_list_head - 8;
@@ -1775,6 +1790,10 @@ void App::cc_card(SDL_Renderer* r, SDL_Rect b, double lit, bool pressed, bool fo
 // A flat body with a rim and a lit top edge: three fills, where a row-by-row
 // gradient is a draw per row on the handheld's GPU and bands at the RG DS Plus's 1.6 scale.
 void App::cc_body(SDL_Renderer* r, SDL_Rect b, int radius, Color body, bool pressed) {
+    if (world_visible() && b.w >= 32 && b.h >= 18) {
+        b.y += pressed ? 2 : 0;
+        return world_controls(r, b, body, pressed);
+    }
     const Color white{255, 255, 255}, black{0, 0, 0};
     const int lum = (body.r * 3 + body.g * 6 + body.b) / 10;
     const int sink = pressed ? 2 : 0;
@@ -1893,7 +1912,7 @@ void App::cc_grid_tile(SDL_Renderer* r, int item, int top, bool pressed, bool fo
     const auto look = cc_item_look(item);
     const bool toggle = item >= cc::Tile0 && item <= cc::TileLast;
     const double lit = toggle ? cc_lit(item, look.lit && look.enabled) : 0;
-    cc_card(r, b, lit, pressed, focused, look.enabled, card_radius);
+    cc_card(r, b, lit, pressed, focused, look.enabled, world_visible() && world().glass ? b.h / 2 : card_radius);
     const int amount = int(std::lround(lit * 100));
     const Color accent = theme.at("accent"), on_accent = theme.at("on_accent"), muted = theme.at("muted");
     Color symbol = look.enabled ? blend(accent, on_accent, amount) : muted;
@@ -1924,7 +1943,11 @@ void App::cc_slider(SDL_Renderer* r, int item, int top, bool focused) {
     const bool held = cc.touch == cc::Ui::Touch::Slider && cc.slider == item;
     cc_body(r, {b.x + 2, b.y + 2, fill, inner}, inner / 2, accent, held);
     // A grip at the end of the lit part.
-    if (fill > inner + 8) {
+    if (world_visible() && !world().glass) {
+        for (int x = inner + 6; x < fill - 6; x += 12) {
+            rect(r, b.x + x, b.y + 6, 2, b.h - 12, "slot");
+        }
+    } else if (fill > inner + 8) {
         fill_round(r, b.x + 2 + fill - 14, b.y + 14, 4, b.h - 28, 2, blend(accent, Color{255, 255, 255}, 45));
     }
     const bool muted = !bright && value == 0;
@@ -2381,12 +2404,16 @@ void App::cc_draw_bottom(SDL_Renderer* r, int y) {
     const Color background = theme.at("background"),
                 sheet = blend(background, theme.at("panel"), preferences.dark ? 30 : 45);
     fill_round(r, 0, top - 30, 640, 510, 26, sheet);
+    if (world_visible() && preferences.background && !o.game_menu) {
+        media.draw(r, world().base, {0, top, 640, 480}, false, 82, true);
+    }
     // a glassy line along the bottom edge
     alpha_round(r, 40, top + 478, 560, 1, 0, Color{255, 255, 255}, preferences.dark ? 22 : 90);
     // The rows trail a little as it opens, so it unfolds from the top.
     std::array<int, 7> lags{};
     for (int row = 0; row < 7; row++) {
-        lags[size_t(row)] = -int(std::lround((1 - p) * row * 4));
+        const int trail = world_visible() ? (world().tide ? row * 7 : (row % 2) * 14) : row * 4;
+        lags[size_t(row)] = -int(std::lround((1 - p) * trail));
     }
     using Touch = cc::Ui::Touch;
     const bool sheet_up = cc.sheet != cc::Sheet::None;
@@ -2460,6 +2487,11 @@ void App::cc_draw_top(SDL_Renderer* r, int y) {
     s.SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
     alpha_round(r, 0, y, 640, 480, 0, theme.at("background"), cc_veil());
     if (q <= .02) {
+        s.SetRenderDrawBlendMode(r, o.game_menu ? SDL_BLENDMODE_BLEND : SDL_BLENDMODE_NONE);
+        return;
+    }
+    if (cc.sheet == cc::Sheet::Nearby && !nearby.stamp_key.empty() && !nearby_card() && q > .95) {
+        nearby_postcard(r, y);
         s.SetRenderDrawBlendMode(r, o.game_menu ? SDL_BLENDMODE_BLEND : SDL_BLENDMODE_NONE);
         return;
     }

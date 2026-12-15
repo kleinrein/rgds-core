@@ -38,6 +38,34 @@ template <class Done> void poll_until(rgds::MenuAudio& audio, Done done, int ste
 } // namespace
 
 int main() {
+    // The sample clock must advance even if the UI skips frames. Exercise callbacks
+    // that straddle a step boundary, a full bar and a different device sample rate.
+    rgds::WorldBeats beats;
+    beats.prepare();
+    for (int rate : {32000, 48000}) {
+        for (int tempo : {75, 120, 150}) {
+            beats.stop();
+            beats.set({1, 2, 4, 8}, tempo, 55);
+            const int period = rate * 30 / tempo;
+            std::vector<float> out((period * 8 + 1) * 2);
+            beats.mix(out.data(), period - 1, rate);
+            check(beats.step() == 0, "first step");
+            beats.mix(out.data() + (period - 1) * 2, 2, rate);
+            check(beats.step() == 1, "step crossed within callback");
+            beats.mix(out.data() + (period + 1) * 2, period * 7, rate);
+            check(beats.step() == 0, "wrapped after eight steps");
+            for (int i = 0; i < 8; ++i) {
+                auto start = out.begin() + i * 2 * period;
+                const bool audible = std::any_of(start, start + 2 * period, [](float sample) {
+                    return std::abs(sample) > .001f;
+                });
+                check(audible == (i < 4), "only programmed beats are audible");
+            }
+            beats.stop();
+            check(!beats.mix(out.data(), 20, rate), "stopping silences the pattern");
+        }
+    }
+
     Sdl s;
     s.InitSubSystem = [](Uint32) {
         return 0;

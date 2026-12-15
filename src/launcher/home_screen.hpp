@@ -13,6 +13,10 @@ void App::home_bar_settle() {
 
 void App::home_bar_activate(int button) {
     home_bar_focus = -1;
+    if (button == 4 && world_visible()) {
+        toy_start();
+        return;
+    }
     if (button == 3) {
         open_profile_picker(false);
         return;
@@ -44,6 +48,9 @@ bool App::home_column_move(int code) {
             if (update_stage() != UpdateStage::None) {
                 buttons.push_back(1);
             }
+            if (world_visible()) {
+                buttons.push_back(4);
+            }
             buttons.push_back(2);
             auto at = std::find(buttons.begin(), buttons.end(), home_bar_focus);
             if (at == buttons.end()) {
@@ -61,8 +68,13 @@ bool App::home_column_move(int code) {
     // the column you last moved sideways into while it still lies inside this tile, else to this tile's centre.
     std::array<std::vector<SDL_Rect>, 4> boxes;
     std::array<std::vector<size_t>, 4> rows;
+    int last_row = -1, previous_y = -1;
     for (const auto& tile : home_column_tiles()) {
-        const size_t at = size_t(std::clamp((tile.box.y - 20) / 100, 0, 3));
+        if (tile.box.y != previous_y) {
+            ++last_row;
+            previous_y = tile.box.y;
+        }
+        const size_t at = size_t(last_row);
         rows[at].push_back(tile.index);
         boxes[at].push_back(tile.box);
     }
@@ -75,14 +87,14 @@ bool App::home_column_move(int code) {
             break;
         }
     }
-    if (code == 9 && row == 3) {
+    if (code == 9 && row == last_row) {
         home_bar_focus = 0;
         dirty = true;
         return true;
     }
     const SDL_Rect here = boxes[size_t(row)][size_t(column)];
     if (code == 8 || code == 9) {
-        const int target = std::clamp(row + (code == 8 ? -1 : 1), 0, 3);
+        const int target = std::clamp(row + (code == 8 ? -1 : 1), 0, last_row);
         const auto& line = boxes[size_t(target)];
         int best = 0;
         if (home_column_memory >= here.x && home_column_memory < here.x + here.w) {
@@ -116,7 +128,7 @@ bool App::home_column_move(int code) {
         column = std::clamp(column + (code == 0 ? -1 : 1), 0, int(rows[size_t(row)].size()) - 1);
         // Only a place in the app dock is worth keeping; in the two-tile rows the side says it all.
         const auto& b = boxes[size_t(row)][size_t(column)];
-        home_column_memory = row == 3 ? b.x + b.w / 2 : -1;
+        home_column_memory = row == last_row || world_visible() ? b.x + b.w / 2 : -1;
     } else {
         return false;
     }
@@ -135,6 +147,9 @@ void App::home_column_touch(int x, int y) {
     if (profiles.enabled() && point_in(home_bar_chip, x, y)) {
         return home_bar_activate(3);
     }
+    if (world_visible() && point_in(world_play_button, x, y)) {
+        return home_bar_activate(4);
+    }
     if (point_in(home_bar_left, x, y)) {
         return home_bar_activate(0);
     }
@@ -148,6 +163,10 @@ void App::home_column_touch(int x, int y) {
 
 void App::home_column_bottom(SDL_Renderer* r, int y) {
     for (const auto& tile : home_column_tiles()) {
+        if (world_visible()) {
+            world_tile(r, y, tile);
+            continue;
+        }
         const SDL_Rect b = tile.box;
         const bool selected = home_selected == tile.index && home_bar_focus < 0;
         int bx = b.x, by = y + b.y;
@@ -202,13 +221,42 @@ void App::home_column_bottom(SDL_Renderer* r, int y) {
     for (int i = 0; i < 2; i++) {
         const SDL_Rect b = i ? home_bar_right : home_bar_left;
         const bool pressed = pointer_down && point_in(b, contact_x, contact_y) && point_in(b, down_x, down_y);
-        raised_pill(r, b.x, y + b.y, b.w, b.h, control_radius, theme.at(pressed ? "focus" : "panel"), pressed ? 1 : 0,
-                    true, false);
+        const bool ocean = world_visible() && world().glass;
+        if (world_visible() && world().finish != World::Finish::Standard) {
+            world_case(r, {b.x, y + b.y, b.w, b.h}, pressed, false);
+        } else if (ocean) {
+            world_gel(r, {b.x, y + b.y, b.w, b.h}, pressed);
+        } else {
+            raised_pill(r, b.x, y + b.y, b.w, b.h, control_radius, theme.at(pressed ? "focus" : "panel"),
+                        pressed ? 1 : 0, true, false);
+        }
         ui_icon(r, i ? SettingsIcon::Clock : SettingsIcon::Sun, b.x + b.w / 2, y + b.y + b.h / 2 + (pressed ? 2 : 0),
-                26, "accent");
+                ocean ? 42 : 26, "accent");
         if (home_bar_focus == (i ? 2 : 0)) {
             chat_brackets(r, b.x, y + b.y, b.w, b.h, theme.at("accent"), 4);
         }
+    }
+    if (world_visible()) {
+        const auto b = world_play_button;
+        const bool active = home_bar_focus == 4 || (pointer_down && point_in(b, contact_x, contact_y));
+        const auto name = world().activity_name();
+        const bool gel = world().glass && world().finish == World::Finish::Standard;
+        if (gel) {
+            world_gel(r, {b.x, y + b.y, b.w, b.h}, active);
+        } else {
+            world_case(r, {b.x, y + b.y, b.w, b.h}, active, false);
+        }
+        const Color ink = gel ? (active ? Color{255, 255, 255} : Color{9, 51, 100}) : theme.at("ink");
+        if (world().reef && world().finish == World::Finish::Terminal) {
+            raw_label(r, ">_", b.x + 14, y + 430, 19, "accent", 34);
+        } else if (world().reef) {
+            world_fish(r, b.x + 28, y + 444, 27, 1, true);
+        } else {
+            for (int i = 0; i < 4; ++i) {
+                rect(r, b.x + 16 + i * 6, y + 452 - (i * 7 % 15 + 7), 4, i * 7 % 15 + 7, "accent");
+            }
+        }
+        raw_label_colour(r, name, b.x + 51, centred_label_y(name, 17, y + 444), 17, ink, 94);
     }
     if (profiles.enabled()) {
         // Who's playing: their picture and name, and the way to change it.
@@ -227,7 +275,9 @@ void App::home_column_bottom(SDL_Renderer* r, int y) {
     if (home_bar_focus == 1 && update_stage() != UpdateStage::None) {
         chat_brackets(r, home_bar_mark.x, y + home_bar_mark.y, home_bar_mark.w, home_bar_mark.h, theme.at("accent"), 4);
     }
-    brand(r, 296, y + 420, 48);
+    if (!world_visible() || !world_icon(r, "globe", 289, y + 413, 62)) {
+        brand(r, 296, y + 420, 48);
+    }
     // An update waiting: a small accent glass badge on the mark, like a DSi notice.
     if (update_stage() != UpdateStage::None) {
         const int bx = 332, by = y + 413;
@@ -241,6 +291,23 @@ void App::home_column_bottom(SDL_Renderer* r, int y) {
 }
 
 void App::home_column_top(SDL_Renderer* r, int y) {
+    if (world_stage() && media.ready(r, world().scene)) {
+        if (banner_shown()) {
+            update_banner(r, y + 402);
+        } else if (!library_ready) {
+            world_caption(r, y, locale.text("Preparing your cartridges…"));
+        } else if (!nearby_home_row(r, y, s.GetTicks())) {
+            auto title = locale.text(category_title(home_selected));
+            if (home_selected == last_played_tile && summary_ready && summary.groups[0].last_game) {
+                title = summary.groups[0].last_title;
+            }
+            world_caption(r, y,
+                          home_bar_focus == 4  ? (world().activity_name())
+                          : home_bar_focus < 0 ? title
+                                               : time_text(clock_now()));
+        }
+        return;
+    }
     const auto now = std::time(nullptr);
     const std::tm t = *std::localtime(&now);
     // Two square cards of 272 px on the upper screen's 16 px grid: x 32 and 336, y 112..384.

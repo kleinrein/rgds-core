@@ -1,5 +1,5 @@
 #pragma once
-// Settings > Controls > Stick calibration (Page::StickCalibration): both sticks live above, and below the two-step
+// Settings > Controls > Stick calibration (Page::StickCalibration): live input above, and below the two-step
 // calibration, the deadzones and reset. The logic is stick_calibration.hpp's. Members of App in main.cpp; included
 // once, after the class.
 
@@ -20,7 +20,7 @@ void App::read_sticks() {
         if (!mainline_controls.joypads.empty() && !mainline_controls.joypads.count(instance(joystick))) {
             continue;
         }
-        for (int i = 0; i < std::min(axes(joystick), 4); i++) {
+        for (int i = 0; i < std::min(axes(joystick), sticks.axis_count); i++) {
             sticks.move(i, axis(joystick, i));
         }
     }
@@ -81,14 +81,18 @@ void App::stick_action(int code) {
                 return;
             }
             read_sticks();
-            sticks.notice = sticks.take_centre() ? "" : "Let go of both sticks first";
+            sticks.notice.clear();
+            if (!sticks.take_centre()) {
+                sticks.notice = sticks.single() ? "Let go of the stick first" : "Let go of both sticks first";
+            }
         } else if (confirm) {
             rgds_stick_cal next;
             if (sticks.measured(next)) {
                 sticks.step = StickCalibration::Idle;
                 store_sticks(next, sticks.chosen, "Calibration saved");
             } else {
-                sticks.notice = "Move each stick further in every direction";
+                sticks.notice = sticks.single() ? "Move the stick further in every direction"
+                                                : "Move each stick further in every direction";
             }
         }
         return;
@@ -133,7 +137,7 @@ void App::stick_row(SDL_Renderer* r, int y, int i) {
     }
     static const std::array<const char*, 4> names = {"Calibrate sticks", "Inner deadzone", "Outer deadzone",
                                                      "Reset to defaults"};
-    list_row(r, y, i, names[size_t(i)],
+    list_row(r, y, i, i == 0 && sticks.single() ? "Calibrate stick" : names[size_t(i)],
              i == 1   ? std::to_string(sticks.saved.inner) + "%"
              : i == 2 ? std::to_string(sticks.saved.outer) + "%"
                       : "");
@@ -141,39 +145,71 @@ void App::stick_row(SDL_Renderer* r, int y, int i) {
 
 void App::stick_top(SDL_Renderer* r, int y) {
     settings_card(r, 24, y + top_card_y, 592, top_card_h);
-    const std::string line = !sticks.notice.empty()                    ? sticks.notice
-                             : sticks.step == StickCalibration::Centre ? "Let go of both sticks, then press A"
-                             : sticks.step == StickCalibration::Sweep
-                                 ? "Move both sticks all the way round, then press A"
-                                 : "Move the sticks to see what games get";
-    centered_wrapped(r, locale.text(line), y + 82, 18, 552, 2, "ink");
+    const bool single = sticks.single();
+    std::string line = sticks.notice;
+    if (sticks.step == StickCalibration::Sweep && sticks.swept()) {
+        line = "A  ·  " + locale.text(settings.focus == 0 ? "Save" : "Cancel");
+    } else if (!line.empty()) {
+        line = locale.text(line);
+    } else if (sticks.step == StickCalibration::Centre) {
+        line = locale.text(single ? "Let go of the stick, then press A" : "Let go of both sticks, then press A");
+    } else if (sticks.step == StickCalibration::Sweep) {
+        line = locale.text(single ? "Move the stick all the way round, then press A"
+                                  : "Move both sticks all the way round, then press A");
+    } else {
+        line = locale.text(single ? "Move the stick to see what games get" : "Move the sticks to see what games get");
+    }
+    centered_wrapped(r, line, y + 82, 18, 552, 2, "ink");
 
     constexpr int radius = 92, cy = 250;
     const Color ring = theme.at("line"), accent = theme.at("accent");
-    for (int stick = 0; stick < 2; stick++) {
-        const int cx = stick ? 468 : 172;
+    for (int stick = 0; stick < sticks.axis_count / 2; stick++) {
+        const int cx = single ? 320 : stick ? 468 : 172;
         const size_t ax = size_t(stick) * 2, ay = ax + 1;
         auto px = [&](int v) {
             return v * radius / RGDS_STICK_MAX;
         };
-        label(r, stick ? "Right stick" : "Left stick", cx - 80, y + 134, 16, "muted", 200);
-        fill_round(r, cx - radius, y + cy - radius, radius * 2, radius * 2, radius, theme.at("slot"));
+        const auto name = locale.text(stick ? "Right stick" : "Left stick");
+        raw_label(r, name, cx - label_width(name, 16, false) / 2, y + 130, 16, "muted", 200);
+        const bool scope = world_visible() && !world().glass;
+        fill_round(r, cx - radius, y + cy - radius, radius * 2, radius * 2, scope ? 8 : radius, theme.at("slot"));
+        if (scope) {
+            for (int i = -3; i <= 3; ++i) {
+                tint_rect(r, cx + i * 23, y + cy - radius, 1, radius * 2, ring);
+                tint_rect(r, cx - radius, y + cy + i * 23, radius * 2, 1, ring);
+            }
+        } else if (world_visible()) {
+            smooth_arc(r, cx, y + cy, radius - 3, 3, 0, 1, ring);
+            smooth_arc(r, cx, y + cy, radius / 2, 1, 0, 1, ring);
+        }
         tint_rect(r, cx - radius, y + cy, radius * 2, 1, ring);
         tint_rect(r, cx, y + cy - radius, 1, radius * 2, ring);
         if (sticks.step == StickCalibration::Idle && sticks.saved.inner > 0) {
             const int dead = radius * sticks.saved.inner / 100;
             smooth_arc(r, cx, y + cy, dead, 2, 0, 1, ring);
         }
-        if (sticks.step == StickCalibration::Sweep) { // how far it has been so far
-            const int left = cx + px(sticks.low[ax]), right = cx + px(sticks.high[ax]),
-                      top = y + cy + px(sticks.low[ay]), bottom = y + cy + px(sticks.high[ay]);
-            tint_rect(r, left, top, right - left + 1, 2, accent);
-            tint_rect(r, left, bottom, right - left + 1, 2, accent);
-            tint_rect(r, left, top, 2, bottom - top + 1, accent);
-            tint_rect(r, right, top, 2, bottom - top + 1, accent);
+        if (sticks.step == StickCalibration::Sweep) {
+            // Mark the four directions as they reach the same threshold used by Save.
+            auto mark = [&](int dx, int dy, int travel) {
+                const bool reached = travel >= StickCalibration::min_reach;
+                const int x = cx + dx * radius, yy = y + cy + dy * radius;
+                if (reached) {
+                    fill_round(r, x - 6, yy - 6, 12, 12, 6, accent);
+                } else {
+                    smooth_arc(r, x, yy, 6, 2, 0, 1, theme.at("muted"));
+                }
+            };
+            mark(-1, 0, -sticks.low[ax]);
+            mark(1, 0, sticks.high[ax]);
+            mark(0, -1, -sticks.low[ay]);
+            mark(0, 1, sticks.high[ay]);
         }
         const int vx = sticks.live[ax], vy = sticks.live[ay];
-        fill_round(r, cx + px(vx) - 9, y + cy + px(vy) - 9, 18, 18, 9, accent);
+        if (world_visible() && !scope) {
+            world_orb(r, cx + px(vx) - 12, y + cy + px(vy) - 12, 24, false);
+        } else {
+            fill_round(r, cx + px(vx) - 9, y + cy + px(vy) - 9, 18, 18, scope ? 3 : 9, accent);
+        }
         char values[48];
         std::snprintf(values, sizeof values, "X %.2f   Y %.2f", vx / double(RGDS_STICK_MAX),
                       vy / double(RGDS_STICK_MAX));

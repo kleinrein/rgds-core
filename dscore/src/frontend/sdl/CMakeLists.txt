@@ -1,6 +1,18 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 add_executable(dsperate main.cpp config.cpp display.cpp audio.cpp input.cpp pad_faces.cpp lid.cpp motion.cpp mic_alsa.cpp dmaheap.cpp
   display_drm.cpp display_disp.cpp display_fbdev.cpp kms_flips.cpp screen_filter.cpp)
+# The RG DS and Plus support vector FP16. The PGO core must keep its original
+# tuning, but the SDL filter needs FP16 even in that build. Apply to the whole
+# frontend because ScreenFilter's storage depends on the feature macro.
+option(DSPERATE_RGDS_FP16 "Enable RG DS vector screen filters" OFF)
+if(DSPERATE_RGDS_FP16)
+  if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    # Zig uses Clang but parses -march itself before handing it to the frontend.
+    target_compile_options(dsperate PRIVATE "SHELL:-Xclang -target-feature -Xclang +fullfp16")
+  else()
+    target_compile_options(dsperate PRIVATE -march=armv8.2-a+fp16)
+  endif()
+endif()
 # Required on older glibc toolchains where pthread symbols are not in libc.
 set(THREADS_PREFER_PTHREAD_FLAG ON)
 find_package(Threads REQUIRED)

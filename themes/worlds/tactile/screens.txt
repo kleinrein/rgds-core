@@ -1,0 +1,123 @@
+# screen layout icon bar heading opacity pitch enterX enterY bend
+
+# library
+Library ledger library top center 54 84 6 -51 12
+LibraryOptions ticket library top center 54 86 6 -52 12
+SystemDefaults ticket library top center 54 88 6 -53 12
+StartingGames ticket play top center 54 84 6 -54 12
+Homebrew ticket globe top center 54 86 6 -55 12
+RomSetup ticket library top center 54 88 6 -56 12
+Discover ticket library top center 54 84 6 -57 12
+Systems ticket grid top center 54 86 6 -58 12
+
+# settings
+Settings ledger settings top center 54 86 6 -61 12
+Placeholder ticket settings top center 54 88 6 -62 12
+Confirm ticket settings top center 54 84 6 -63 12
+Timezone ticket clock top center 54 86 6 -64 12
+System ledger settings top center 54 88 6 -65 12
+DeviceInfo ticket display top center 54 84 6 -66 12
+Maintenance ticket update top center 54 86 6 -67 12
+Startup ticket play top center 54 88 6 -68 12
+BootWarning ticket shutdown top center 54 84 6 -69 12
+Welcome ledger globe top center 54 86 6 -70 12
+
+# display
+Display ledger sun top center 54 86 6 -73 12
+DisplayOptions ticket display top center 54 88 6 -74 12
+Colours ledger palette top center 54 84 6 -75 12
+Motion ledger motion top center 54 86 6 -76 12
+Appearance ledger palette top center 54 88 6 -77 12
+
+# power
+Power ledger power top center 54 88 6 -48 12
+BatteryHealth ticket power top center 54 84 6 -49 12
+
+# sound
+Sound ledger sound top center 54 84 6 -52 12
+MenuSounds ticket music top center 54 86 6 -53 12
+Haptics ticket motion top center 54 88 6 -54 12
+Microphone ledger microphone top center 54 84 6 -55 12
+
+# control
+Controls ticket controls top center 54 84 6 -58 12
+DSControls ticket controls top center 54 86 6 -59 12
+StickCalibration ticket games top center 54 88 6 -60 12
+
+# network
+Network ticket wifi top center 54 88 6 -63 12
+Wifi ticket wifi top center 54 84 6 -64 12
+Bluetooth ticket wifi top center 54 86 6 -65 12
+PlayTogether ticket wifi top center 54 88 6 -66 12
+Nearby ticket wifi top center 54 84 6 -67 12
+
+# profiles
+Profiles ledger profile top center 54 84 6 -70 12
+ProfilePicker ledger profile top center 54 86 6 -71 12
+ProfileEdit ticket profile top center 54 88 6 -72 12
+ProfileChoose ticket palette top center 54 84 6 -73 12
+ProfileGames ticket profile top center 54 86 6 -74 12
+ProfileGameRules ticket profile top center 54 88 6 -75 12
+PinPad ledger profile top center 54 84 6 -76 12
+KidHome ledger heart top center 54 86 6 -77 12
+
+# game
+QuickMenu island games top center 54 86 6 -48 12
+LeaveGame ticket shutdown top center 54 88 6 -49 12
+GameOptions ticket games top center 54 84 6 -50 12
+GameSwitcher ledger games top center 54 86 6 -51 12
+Rewind ledger motion top center 54 88 6 -52 12
+Cheats ticket game top center 54 84 6 -53 12
+GameInfo ticket game top center 54 86 6 -54 12
+SaveGallery ticket files top center 54 88 6 -55 12
+EmulatorOptions ticket settings top center 54 84 6 -56 12
+Graphics ticket display top center 54 86 6 -57 12
+PlayGraphics ticket display top center 54 88 6 -58 12
+ShaderPicker ledger display top center 54 84 6 -59 12
+ApplyShader ledger display top center 54 86 6 -60 12
+KidMenu ledger games top center 54 88 6 -61 12
+
+# album
+Album ledger album top center 54 88 6 -64 12
+Photo ticket wallpaper top center 54 84 6 -65 12
+GameArtwork ledger wallpaper top center 54 86 6 -66 12
+Scraper ticket update top center 54 88 6 -67 12
+AlbumViewer ticket album top center 54 84 6 -68 12
+
+# files
+Files ticket files top center 54 84 6 -71 12
+PortFiles ticket files top center 54 86 6 -72 12
+
+# journal
+Journal ticket clock top center 54 86 6 -75 12
+Statistics ledger clock top center 54 88 6 -76 12
+Achievements ledger heart top center 54 84 6 -77 12
+
+# apps
+Store ledger apps top center 54 84 6 -48 12
+
+# keyboard
+Keyboard ticket type top center 54 84 6 -51 12
+
+# chat
+ChatLobby ledger chat top center 54 84 6 -54 12
+ChatRoom ticket chat top center 54 86 6 -55 12
+ChatNaming ticket type top center 54 88 6 -56 12
+
+# voice
+Voice ledger sound top center 54 88 6 -59 12
+
+# music
+Music ledger music top center 54 88 6 -62 12
+
+# home
+Home ledger globe top center 54 88 6 -65 12
+
+# videos
+Videos ticket play top center 54 88 6 -68 12
+
+# books
+Books ticket library top center 54 88 6 -71 12
+
+# activity
+Activity ledger heart top center 54 88 6 -74 12

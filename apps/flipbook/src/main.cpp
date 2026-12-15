@@ -517,11 +517,6 @@ fb::fs::path album_folder(const std::string& app_data) {
 // The frame menu's buttons.
 constexpr int menu_cols = 3, menu_rows = 4, menu_items = menu_cols * menu_rows;
 
-Box menu_item_box(int i) {
-    const int col = i % menu_cols, row = i / menu_cols, w = 186, h = 80;
-    return {32 + col * (w + 9), 82 + row * (h + 14), w, h};
-}
-
 constexpr int lib_row_h = 84, lib_top = 60, lib_view = 344;
 
 Box lib_row(int i, double scroll) {
@@ -679,6 +674,14 @@ struct ExportJob {
 // =================================================================================================================
 
 class Flipbook : public kit::App {
+    Box menu_item_box(int i) const {
+        const int col = i % menu_cols, row = i / menu_cols, w = 186, h = 80;
+        const int y = 82 + row * (h + 14);
+        return world_box({32 + col * (w + 9), y, w, h},
+                         {32 + col * (w + 9), y + (col == 1 ? -6 : 4), w, h},
+                         {30 + col * 195, y - 3, 190, h + 6});
+    }
+
 public:
     std::string script;
 

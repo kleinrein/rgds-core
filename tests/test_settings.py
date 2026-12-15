@@ -65,10 +65,10 @@ class SettingsTests(unittest.TestCase):
         result = self.run_preview(
             """20 key S
 60 key Return
+75 key Down
+85 key Down
 100 key Right
 140 key Down
-150 key Down
-160 key Down
 180 key Right
 220 key Escape
 260 key Down
@@ -88,7 +88,7 @@ class SettingsTests(unittest.TestCase):
         result = self.run_preview(
             """20 key S
 60 click 240 240
-100 click 520 129
+100 click 520 293
 140 click 500 375
 180 click 350 375
 220 click 72 452
@@ -188,7 +188,7 @@ class SettingsTests(unittest.TestCase):
 
     def test_animation_switch_is_saved_without_changing_the_default_theme(self):
         self.run_preview(
-            "".join(f"{20+i*20} key Down\n" for i in range(6)) + "140 key A\n200 key A\n",
+            "".join(f"{20+i*20} key Down\n" for i in range(7)) + "160 key A\n200 key A\n",
             extra=("--settings", "--section", "theme")
         )
         self.assertIn("animations=0", (self.root / "ui.ini").read_text())

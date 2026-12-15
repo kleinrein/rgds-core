@@ -1106,7 +1106,9 @@ private:
     int rows_count() const { return int(hosts_.size()) + 2; } // the handheld, the hosts, "Add a host"
 
     Box row_box(int i) const {
-        return Box{24, list_top + i * row_h - int(std::lround(list_.offset())), 592, row_h - 10};
+        const int y = list_top + i * row_h - int(std::lround(list_.offset()));
+        return world_box({24, y, 592, row_h - 10}, {i % 2 ? 40 : 24, y, 576, row_h - 10},
+                         {32, y, 584, row_h - 6});
     }
 
     Box edit_box(int i) const {

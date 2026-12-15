@@ -1052,8 +1052,15 @@ bool Display::draw_scanout_async(Display* const ds[], int n, const u32* const fb
       continue;
     }
     d.direct_lost_ = false;
-    d.build_scale();
+    // Derive the scanline runs from the new view. On the Plus a return
+    // from enhanced to native otherwise fills only 640 of 1024 columns.
     d.layout();
+    d.build_scale();
+    if (verbose() && d.reading_ == Reading::Off) {
+      const View& view = d.views_[0];
+      std::fprintf(stderr, "video: display %d canvas %dx%d, view %dx%d, scaled row %u pixels\n", d.display_shown_,
+                   d.scaled_w_, d.scaled_h_, view.rect.w, view.rect.h, unsigned(d.xrun_[view.screen][SCREEN_W]));
+    }
   }
 
   struct LaneStage {

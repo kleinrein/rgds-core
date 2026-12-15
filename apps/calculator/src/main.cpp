@@ -82,14 +82,6 @@ const Key& key_at(int page, int r, int c) {
     return page && c < 3 ? science[r][c] : basic[r][page ? c - 3 : c];
 }
 
-Box key_box(int page, int r, int c) {
-    const int cols = columns(page), gx = page ? 8 : 12, gy = 10;
-    const double kw = (pad_w - gx * (cols - 1)) / double(cols), kh = (pad_h - gy * (rows - 1)) / double(rows);
-    const int x0 = pad_x + int(std::lround(c * (kw + gx))), x1 = pad_x + int(std::lround(c * (kw + gx) + kw));
-    const int y0 = pad_y + int(std::lround(r * (kh + gy))), y1 = pad_y + int(std::lround(r * (kh + gy) + kh));
-    return {x0, y0, x1 - x0, y1 - y0};
-}
-
 Box tab_track() {
     return {160, 12, 320, 42};
 }
@@ -128,6 +120,16 @@ calc::Line tape_line(const std::string& s) {
 }
 
 class Calculator : public kit::App {
+    Box key_box(int page, int r, int c) const {
+        const int cols = columns(page), gx = page ? 8 : 12, gy = 10;
+        const double kw = (pad_w - gx * (cols - 1)) / double(cols), kh = (pad_h - gy * (rows - 1)) / double(rows);
+        const int x0 = pad_x + int(std::lround(c * (kw + gx))), x1 = pad_x + int(std::lround(c * (kw + gx) + kw));
+        const int y0 = pad_y + int(std::lround(r * (kh + gy))), y1 = pad_y + int(std::lround(r * (kh + gy) + kh));
+        const int w = x1 - x0, h = y1 - y0;
+        const int shift = page ? 0 : (r % 2 ? 6 : -6);
+        return world_box({x0, y0, w, h}, {x0 + shift, y0, w, h}, {x0 - 2, y0 - 2, w + 4, h + 4});
+    }
+
 public:
     calc::Machine m;
     std::string start_keys; // --keys

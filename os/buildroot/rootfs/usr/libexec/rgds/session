@@ -88,6 +88,11 @@ PIN=; command -v taskset > /dev/null && PIN="taskset -c 0-2"
 # 3DS games only where the engine is (emulators.tanuki_engine): in the image since 0.9.1, or a development build on the
 # data partition; an image built without it (own_os_build.py --no-3ds) shows no 3DS games that could not start
 CTR=; for e in /data/rgds/engines/tanuki3ds /usr/share/rgds/engines/tanuki3ds; do [ -f $e/run.sh ] && CTR=--system-dir\ 3ds=/data/roms/3ds; done
+# The experimental mkxp-z core can be installed on the data partition.
+MKXPZ=
+for core in /data/rgds/engines/mkxp-z/mkxp-z_libretro.so /usr/lib/libretro/mkxp-z_libretro.so; do
+    [ ! -f "$core" ] || MKXPZ=--system-dir\ mkxpz=/data/roms/mkxpz
+done
 # the second card's state (usr/libexec/rgds/games-card): its games join the library while it is in. Passed in the
 # environment, which a launcher from before 2026-11-24 ignores, rather than as an option it would refuse.
 export RGDS_GAMES_CARD_STATE=/run/rgds/games-card.ini
@@ -106,7 +111,7 @@ $PIN $APP/bin/rgds-launcher --app $APP --data /data/rgds/userdata --top-display 
     --system-dir pce=/data/roms/pcecd --system-dir atari=/data/roms/atari --system-dir amiga=/data/roms/amiga \
     --system-dir atari7800=/data/roms/atari7800 --system-dir atari5200=/data/roms/atari5200 --system-dir lynx=/data/roms/lynx \
     --system-dir wonderswan=/data/roms/wonderswan --system-dir ngp=/data/roms/ngp \
-    --system-dir dos=/data/roms/dos --system-dir flash=/data/roms/flash --system-dir easyrpg=/data/roms/easyrpg \
+    --system-dir dos=/data/roms/dos --system-dir flash=/data/roms/flash --system-dir easyrpg=/data/roms/easyrpg $MKXPZ \
     --system-dir pico8=/data/roms/pico8 --system-dir vb=/data/roms/vb \
     --system-dir sms=/data/roms/sms --system-dir psx=/data/roms/psx --system-dir n64=/data/roms/n64 --system-dir zx=/data/roms/zx --system-dir c64=/data/roms/c64 $CTR --system-dir psp=/data/roms/psp --system-dir dc=/data/roms/dc --system-dir gw=/data/roms/gw --system-dir arcade=/data/roms/arcade --system-dir scummvm=/data/roms/scummvm --system-dir ports=$APP/runtime/portmaster_files/entry --music-dir /data/music \
     --system-dir ports=/data/portmaster/ports --system-dir apps=/data/apps >> $LOG 2>&1

@@ -1,0 +1,123 @@
+# screen layout icon bar heading opacity pitch enterX enterY bend
+
+# library
+Library ticket library top left 100 76 -79 0 0
+LibraryOptions ledger library top left 100 78 -80 0 0
+SystemDefaults ledger library top left 100 80 -81 0 0
+StartingGames ledger play top left 100 76 -82 0 0
+Homebrew ledger globe top left 100 78 -83 0 0
+RomSetup ledger library top left 100 80 -84 0 0
+Discover ledger library top left 100 76 -85 0 0
+Systems ledger grid top left 100 78 -86 0 0
+
+# settings
+Settings ticket settings top left 100 78 -89 0 0
+Placeholder ledger settings top left 100 80 -90 0 0
+Confirm ledger settings top left 100 76 -91 0 0
+Timezone ledger clock top left 100 78 -92 0 0
+System ticket settings top left 100 80 -93 0 0
+DeviceInfo ledger display top left 100 76 -94 0 0
+Maintenance ledger update top left 100 78 -95 0 0
+Startup ledger play top left 100 80 -76 0 0
+BootWarning ledger shutdown top left 100 76 -77 0 0
+Welcome ticket globe top left 100 78 -78 0 0
+
+# display
+Display ticket sun top left 100 78 -81 0 0
+DisplayOptions ledger display top left 100 80 -82 0 0
+Colours ticket palette top left 100 76 -83 0 0
+Motion ticket motion top left 100 78 -84 0 0
+Appearance ticket palette top left 100 80 -85 0 0
+
+# power
+Power ticket power top left 100 80 -88 0 0
+BatteryHealth ledger power top left 100 76 -89 0 0
+
+# sound
+Sound ticket sound top left 100 76 -92 0 0
+MenuSounds ledger music top left 100 78 -93 0 0
+Haptics ledger motion top left 100 80 -94 0 0
+Microphone ticket sound top left 100 76 -95 0 0
+
+# control
+Controls ledger games top left 100 76 -78 0 0
+DSControls ledger games top left 100 78 -79 0 0
+StickCalibration ledger games top left 100 80 -80 0 0
+
+# network
+Network ledger wifi top left 100 80 -83 0 0
+Wifi ledger wifi top left 100 76 -84 0 0
+Bluetooth ledger wifi top left 100 78 -85 0 0
+PlayTogether ledger wifi top left 100 80 -86 0 0
+Nearby ledger wifi top left 100 76 -87 0 0
+
+# profiles
+Profiles ticket profile top left 100 76 -90 0 0
+ProfilePicker ticket profile top left 100 78 -91 0 0
+ProfileEdit ledger profile top left 100 80 -92 0 0
+ProfileChoose ledger palette top left 100 76 -93 0 0
+ProfileGames ledger profile top left 100 78 -94 0 0
+ProfileGameRules ledger profile top left 100 80 -95 0 0
+PinPad ticket profile top left 100 76 -76 0 0
+KidHome ticket heart top left 100 78 -77 0 0
+
+# game
+QuickMenu ledger games top left 100 78 -80 0 0
+LeaveGame ledger shutdown top left 100 80 -81 0 0
+GameOptions ledger games top left 100 76 -82 0 0
+GameSwitcher ticket games top left 100 78 -83 0 0
+Rewind ticket motion top left 100 80 -84 0 0
+Cheats ledger game top left 100 76 -85 0 0
+GameInfo ledger game top left 100 78 -86 0 0
+SaveGallery ledger files top left 100 80 -87 0 0
+EmulatorOptions ledger settings top left 100 76 -88 0 0
+Graphics ledger display top left 100 78 -89 0 0
+PlayGraphics ledger display top left 100 80 -90 0 0
+ShaderPicker ticket display top left 100 76 -91 0 0
+ApplyShader ticket display top left 100 78 -92 0 0
+KidMenu ticket games top left 100 80 -93 0 0
+
+# album
+Album ticket album top left 100 80 -76 0 0
+Photo ledger wallpaper top left 100 76 -77 0 0
+GameArtwork ticket wallpaper top left 100 78 -78 0 0
+Scraper ledger update top left 100 80 -79 0 0
+AlbumViewer ledger album top left 100 76 -80 0 0
+
+# files
+Files ledger files top left 100 76 -83 0 0
+PortFiles ledger files top left 100 78 -84 0 0
+
+# journal
+Journal ledger clock top left 100 78 -87 0 0
+Statistics ticket clock top left 100 80 -88 0 0
+Achievements ticket heart top left 100 76 -89 0 0
+
+# apps
+Store ticket apps top left 100 76 -92 0 0
+
+# keyboard
+Keyboard ledger type top left 100 76 -95 0 0
+
+# chat
+ChatLobby ticket chat top left 100 76 -78 0 0
+ChatRoom ledger chat top left 100 78 -79 0 0
+ChatNaming ledger type top left 100 80 -80 0 0
+
+# voice
+Voice ticket sound top left 100 80 -83 0 0
+
+# music
+Music ticket music top left 100 80 -86 0 0
+
+# home
+Home ticket globe top left 100 80 -89 0 0
+
+# videos
+Videos ledger play top left 100 80 -92 0 0
+
+# books
+Books ledger library top left 100 80 -95 0 0
+
+# activity
+Activity ticket heart top left 100 80 -78 0 0

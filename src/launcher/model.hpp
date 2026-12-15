@@ -56,8 +56,8 @@ struct SystemInfo {
     std::initializer_list<const char*> folder_extensions = {};
 };
 
-inline const std::array<SystemInfo, 39>& systems() {
-    static const std::array<SystemInfo, 39> list = {{
+inline const std::array<SystemInfo, 40>& systems() {
+    static const std::array<SystemInfo, 40> list = {{
         {"nds", "Nintendo DS", "DS", {".nds", ".dsi", ".srl", ".cia"}}, // .srl and .cia: DSiWare (runtime/dsiware.py)
         {"gba", "Game Boy Advance", "GBA", {".gba"}},
         {"gbc", "Game Boy Color", "GBC", {".gbc"}},
@@ -115,6 +115,7 @@ inline const std::array<SystemInfo, 39>& systems() {
         {"flash", "Flash", "FLASH", {".swf"}, {".zip", ".spl"}},
         // EasyRPG: RPG Maker 2000/2003 games, each a folder holding RPG_RT.ldb (scan_system), or a zipped one
         {"easyrpg", "EasyRPG", "RPG", {".ldb", ".easyrpg"}, {".zip"}},
+        {"mkxpz", "RPG Maker XP / VX / VX Ace", "RPG", {".mkxpz"}},
         {"ports", "Ports", "PORT", {".sh"}}, // PortMaster ports: the scripts in its ports folder
         // Apps (docs/APPS.md): a folder with an app.ini each, started like a port; the Sound toy is pinned first
         {"apps", "Apps", "APP", {}},
@@ -294,6 +295,7 @@ inline const GamesFolder* games_folder(const std::string& name) {
         {"gameandwatch", "gw", ""},
         {"scummvm", "scummvm", ""},
         {"easyrpg", "easyrpg", ""},
+        {"mkxpz", "mkxpz", ""},
         {"rpgmaker", "easyrpg", ""},
         {"rpg maker", "easyrpg", ""},
         {"rpg2000", "easyrpg", ""},
@@ -566,9 +568,15 @@ inline const std::map<std::string, ArcadeSet>& arcade_catalog() {
     return sets;
 }
 
+// Tanuki3DS opens sdmc:/ relative to this profile's virtual SD card (runtime/plan_impl.hpp).
+inline fs::path tanuki_homebrew_folder(const fs::path& player) {
+    return player / "emulators/rgds-play/3ds/.local/share/Tanuki3DS/3ds/sdmc/3ds";
+}
+
 // Games of one other system (RG DS Play): its extensions, and .zip and .7z archives
 // in its own folders. Not recursive into another system's folder.
-inline std::vector<Game> scan_system(const std::vector<fs::path>& roots, const std::string& system) {
+inline std::vector<Game> scan_system(const std::vector<fs::path>& roots, const std::string& system,
+                                     const fs::path& player = {}) {
     const auto& info = system_info(system);
     // A port's own folder holds more scripts and archives: only the top level's scripts are ports.
     const bool ports = std::string(info.id) == "ports";
@@ -689,8 +697,16 @@ inline std::vector<Game> scan_system(const std::vector<fs::path>& roots, const s
                   [](const Game& a, const Game& b) { return lower(a.title) < lower(b.title); });
         return games;
     }
+    auto folders = roots;
+    fs::path homebrew;
+    // A configured 3DS shelf also lists apps installed on the player's virtual SD card.
+    if (system == "3ds" && !roots.empty() && !player.empty()) {
+        homebrew = tanuki_homebrew_folder(player);
+        folders.push_back(homebrew);
+    }
     std::map<std::string, Game> unique;
-    for (const auto& root : roots) {
+    for (const auto& root : folders) {
+        const bool homebrew_only = !homebrew.empty() && root == homebrew;
         std::error_code ec;
         if (!fs::is_directory(root, ec)) {
             continue;
@@ -700,7 +716,7 @@ inline std::vector<Game> scan_system(const std::vector<fs::path>& roots, const s
             auto entry = *it;
             // A Pocket Native build beside the 3DS games (runtime/pocket_native.py) carries the kit's copy of the
             // game, game.3ds: the game on the shelf is the one listed, not its copy.
-            const bool native_build = std::string(info.id) == "3ds" && entry.is_directory(ec) &&
+            const bool native_build = system == "3ds" && !homebrew_only && entry.is_directory(ec) &&
                                       (lower(entry.path().filename().string()) == "pocket native" ||
                                        lower(entry.path().filename().string()) == "pocket-native" ||
                                        fs::is_regular_file(entry.path() / "title.so", ec));
@@ -719,11 +735,12 @@ inline std::vector<Game> scan_system(const std::vector<fs::path>& roots, const s
                 }
             } else if (!apps && entry.is_regular_file(ec)) {
                 const auto ext = lower(entry.path().extension().string());
-                bool wanted = is_archive(entry.path()) && !ports;
-                // An extension the system shares counts here when no other system's folder claims the file.
-                wanted = wanted || listed(info.extensions, ext) || listed(info.folder_extensions, ext);
-                if (wanted && !is_archive(entry.path()) && system_for_path(entry.path()) != info.id) {
-                    wanted = false;
+                bool wanted = ext == ".3dsx";
+                if (!homebrew_only) {
+                    const bool archive = is_archive(entry.path());
+                    wanted = (archive && !ports) || listed(info.extensions, ext) || listed(info.folder_extensions, ext);
+                    // An extension the system shares counts here when no other system's folder claims the file.
+                    wanted = wanted && (archive || system_for_path(entry.path()) == info.id);
                 }
                 // A Mega-CD folder's games are its discs: a track no sheet lists is not a Mega Drive cartridge.
                 if (wanted && play_subsystem(entry.path(), info.id) == "segacd" && ext == ".bin") {

@@ -9,14 +9,20 @@ void App::motion_input(int code) {
                  : code == 0 ? ViewTravel::Left
                  : code == 1 ? ViewTravel::Right
                              : ViewTravel::Forward;
-    if (view_transitions_enabled() && preferences.view_style == ViewStyle::Spring) {
+    if (world_visible() && view_motion.running && view_motion.world_duration) {
+        // The very next command acts on the destination, including Back during entry.
+        if (world_destination_ready) std::swap(view_canvas, view_previous);
+        world_destination_ready = false;
+        view_motion.stop();
+    }
+    if (view_transitions_enabled() && !world_visible() && preferences.view_style == ViewStyle::Spring) {
         view_motion.interact(s.GetTicks(), motion_touch ? contact_x : 320, motion_touch ? contact_y : 240);
     }
 }
 
 void App::move_element(uint32_t id, int& x, int& y, int width, int height, bool focused, int clip_top, int clip_bottom,
                        int clip_left, int clip_right) {
-    if (!drawing_elements || !view_transitions_enabled() || layered(preferences.view_style) ||
+    if (world_visible() || !drawing_elements || !view_transitions_enabled() || layered(preferences.view_style) ||
         view_motion_from_gesture) {
         return;
     }
@@ -41,6 +47,7 @@ void App::clear_view_canvases() {
             *texture = nullptr;
         }
     }
+    world_destination_ready = false;
     view_snapshot_ready = view_previous_ready = top_previous_ready = false;
     page_drag.reset();
 }
@@ -51,6 +58,29 @@ void App::start_view_motion(Uint32 now, ViewTravel route) {
     if (layered(preferences.view_style) && !view_previous_ready) {
         view_motion.stop();
         return;
+    }
+    const auto& screen = world_screen();
+    view_motion.enter_x = world_visible() ? screen.enter_x : 0;
+    view_motion.enter_y = world_visible() ? screen.enter_y : 0;
+    view_motion.bend = world_visible() ? screen.bend : 0;
+    view_motion.world_duration = 0;
+    if (world_slide()) {
+        using F = World::Finish;
+        const auto finish = world().finish;
+        view_motion.world_duration = finish == F::Terminal ? 150 : finish == F::Leather ? 245 :
+                                     finish == F::Neon ? 210 : world().tide ? 235 : 185;
+        // Keep text at native scale. The page vector defines a short, reversible approach.
+        view_motion.enter_x /= 2;
+        view_motion.enter_y /= 2;
+        view_motion.bend /= 2;
+        if (finish == F::Leather) {
+            view_motion.enter_x = 96;
+            view_motion.enter_y = view_motion.bend = 0;
+        } else if (finish == F::Standard && world().tide) {
+            view_motion.enter_y = 36;
+            view_motion.enter_x /= 3;
+        }
+        world_destination_ready = false;
     }
     view_motion.start(now, route, preferences.view_style);
 }
@@ -126,13 +156,19 @@ void App::sync_view_motion(Uint32 now) {
     } else if (!view_seen) {
         view_levels = {level};
     }
+    if (world_visible() && (revealing || settings.page == Page::PinPad ||
+                            (view_seen && std::get<0>(last_view) == int(Page::PinPad)))) {
+        view_previous_ready = top_previous_ready = world_destination_ready = false;
+        view_motion.stop();
+        enabled = false;
+    }
     const bool same_page = settings.page == Page::Library && std::get<0>(last_view) == int(Page::Library) &&
                            home_menu == std::get<1>(last_view) && systems_menu == std::get<4>(last_view);
     // A choice on the view sheet changes the page under the sheet, and the
     // sheet's own slide away is the whole transition. A crossfade as well
     // would keep the old frame, sheet and all, over the closing sheet until
     // the fade ran out.
-    if (view_seen && key != last_view && enabled && !(same_page && (picker_open || sheet_leaving()))) {
+    if (view_seen && key != last_view && enabled && !revealing && !(same_page && (picker_open || sheet_leaving()))) {
         // Any other layout or collection change stays in place: a quick
         // crossfade, never a sideways slide of the whole screen.
         if (same_page) {

@@ -182,28 +182,35 @@ void App::render_shader_preview(SDL_Renderer* r, int y) {
         raised_pill(r, 616 - w, y + 94, w, 30, 15, theme.at("accent"));
         raw_label(r, text, 616 - w + 14, centred_label_y(text, 14, y + 109), 14, "on_accent", w - 20);
     }
-    round_rect(r, 24, y + 137, 378, 282, 14, "line");
-    round_rect(r, 26, y + 139, 374, 278, 12, "panel");
-    SDL_Rect frame{30, y + 143, 366, 274};
+    const bool ledger = world_visible() && !world_tiles_vertical();
+    const int picture = ledger ? 214 : 0, zoom = ledger ? -392 : 0;
+    if (world_visible()) {
+        world_case(r, {24 + picture, y + 137, 378, 282}, true, ledger);
+        world_case(r, {416 + zoom, y + 137, 200, 160}, false, false);
+    } else {
+        round_rect(r, 24, y + 137, 378, 282, 14, "line");
+        round_rect(r, 26, y + 139, 374, 278, 12, "panel");
+        round_rect(r, 416, y + 137, 200, 160, 12, "line");
+        round_rect(r, 418, y + 139, 196, 156, 10, "panel");
+    }
+    SDL_Rect frame{30 + picture, y + 143, 366, 274};
     bool ready = shader_preview.draw(r, shader_preview_folder(), shader_preview_scene, selected, frame,
                                      shader_preview_mode, shader_preview_split);
     if (!ready) {
-        wrapped(r, "Preview unavailable", 58, y + 251, 24, 314, 2);
-        label(r, "Your shader choice is still available.", 42, y + 302, 16, "muted", 340);
+        wrapped(r, "Preview unavailable", 58 + picture, y + 251, 24, 314, 2);
+        label(r, "Your shader choice is still available.", 42 + picture, y + 302, 16, "muted", 340);
     }
-    round_rect(r, 416, y + 137, 200, 160, 12, "line");
-    round_rect(r, 418, y + 139, 196, 156, 10, "panel");
-    SDL_Rect detail{422, y + 145, 188, 141};
+    SDL_Rect detail{422 + zoom, y + 145, 188, 141};
     shader_preview.detail(r, shader_preview_folder(), shader_preview_scene, selected, detail, shader_preview_mode,
                           shader_preview_split);
-    label(r, "Magnified detail", 420, y + 308, 16, "muted", 188);
-    label(r, ShaderPreview::scene_name(shader_preview_scene), 420, y + 334, 20, "ink", 188);
+    label(r, "Magnified detail", 420 + zoom, y + 308, 16, "muted", 188);
+    label(r, ShaderPreview::scene_name(shader_preview_scene), 420 + zoom, y + 334, 20, "ink", 188);
     label(r,
           shader_preview_mode == ShaderPreviewMode::Split      ? "Before / after"
           : shader_preview_mode == ShaderPreviewMode::Original ? "Original pixels"
                                                                : "With shader",
-          420, y + 365, 16, "accent", 188);
-    key_hints(r, 420, y + 403, {{"X", "Scene"}, {"Y", "Compare"}}, -1, 16, 192);
+          420 + zoom, y + 365, 16, "accent", 188);
+    key_hints(r, 420 + zoom, y + 403, {{"X", "Scene"}, {"Y", "Compare"}}, -1, 16, 192);
     if (ready && shader_preview_mode == ShaderPreviewMode::Split) {
         int x = frame.x + int(frame.w * shader_preview_split);
         rect(r, x, y + 143, 2, 274, "on_accent");
@@ -238,7 +245,9 @@ void App::render_shader_carousel(SDL_Renderer* r, int y) {
         const auto chip = shader_chip(int(place));
         const bool on = f == family, pressed = pointer_down && !shader_drag && point_in(chip, down_x, down_y) &&
                                                point_in(chip, contact_x, contact_y);
-        if (on) {
+        if (world_visible()) {
+            world_controls(r, {chip.x, y + chip.y, chip.w, chip.h}, theme.at(on ? "accent" : "panel"), pressed);
+        } else if (on) {
             raised_pill(r, chip.x, y + chip.y, chip.w, chip.h, 16, theme.at("accent"), pressed ? 1 : 0);
         } else {
             secondary_button(r, chip.x, y + chip.y, chip.w, chip.h, 16, pressed);

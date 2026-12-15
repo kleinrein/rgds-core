@@ -574,7 +574,11 @@ void App::welcome_chip(SDL_Renderer* r, int y, int id, const std::string& text, 
     if (focused) {
         welcome_focus_ring(r, {x, top, box.w, box.h}, 10);
     }
-    raised_pill(r, x, top, box.w, box.h, 10, theme.at(selected ? "accent" : "panel"), pressed ? 1 : 0);
+    if (world_visible()) {
+        world_controls(r, {x, top, box.w, box.h}, theme.at(selected ? "accent" : "panel"), pressed);
+    } else {
+        raised_pill(r, x, top, box.w, box.h, 10, theme.at(selected ? "accent" : "panel"), pressed ? 1 : 0);
+    }
     const std::string value = translate ? locale.text(text) : text;
     // A long name takes the smaller size rather than losing its end.
     const int size = label_width(value, 20, false) > box.w - 12 ? 16 : 20,

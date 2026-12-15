@@ -19,6 +19,27 @@ struct StickCalibration {
         Sweep
     };
 
+    // The Plus driver advertises RX/RY too, even though only the left stick is fitted.
+    static int device_axes() {
+        if (const char* model = std::getenv("RGDS_DEVICE_MODEL")) {
+            if (std::string(model) == "rg-ds-plus") {
+                return 2;
+            }
+        }
+        // The native OS launcher can start without a model in its environment.
+        std::ifstream tree("/proc/device-tree/compatible", std::ios::binary);
+        std::string compatible;
+        while (std::getline(tree, compatible, '\0')) {
+            if (compatible == "anbernic,rg-ds-plus") {
+                return 2;
+            }
+        }
+        return 4;
+    }
+
+    const int axis_count = device_axes();
+    bool single() const { return axis_count == 2; }
+
     Step step = Idle;
     rgds_stick_cal saved{}; // what is stored, and applied outside the two steps
     // The inner deadzone picked on its row. saved.inner can be more, to cover a resting offset (measured()); the next
@@ -45,7 +66,7 @@ struct StickCalibration {
     }
 
     void move(int axis, int sdl) {
-        if (axis < 0 || axis >= 4) {
+        if (axis < 0 || axis >= axis_count) {
             return;
         }
         live[size_t(axis)] = units(sdl);
@@ -147,13 +168,22 @@ struct StickCalibration {
 
     // The centre step: false while a stick is clearly being held over.
     bool take_centre() {
-        for (size_t i = 0; i < 4; i += 2) {
+        for (size_t i = 0; i < size_t(axis_count); i += 2) {
             if (rgds_stick_isqrt(live[i] * live[i] + live[i + 1] * live[i + 1]) > max_rest) {
                 return false;
             }
         }
         centre = low = high = live;
         step = Sweep;
+        return true;
+    }
+
+    bool swept() const {
+        for (int i = 0; i < axis_count; ++i) {
+            if (-low[i] < min_reach || high[i] < min_reach) {
+                return false;
+            }
+        }
         return true;
     }
 
@@ -164,17 +194,17 @@ struct StickCalibration {
     // same spot each time, so an offset subtracted here would be drift whenever it rests at zero again. An offset seen
     // on the centre step is covered by the inner deadzone instead, which reads 0 at either spot.
     bool measured(rgds_stick_cal& out) const {
-        out = saved;
+        if (!swept()) {
+            return false;
+        }
+        out = saved; // preserve unused axes in the shared four-axis file
         out.inner = chosen;
-        for (size_t i = 0; i < 4; i++) {
+        for (size_t i = 0; i < size_t(axis_count); i++) {
             const int neg = -low[i], pos = high[i];
-            if (neg < min_reach || pos < min_reach) {
-                return false;
-            }
             out.axis[i] = {0, std::clamp(neg * 97 / 100, RGDS_STICK_TRAVEL_MIN, RGDS_STICK_TRAVEL_MAX),
                            std::clamp(pos * 97 / 100, RGDS_STICK_TRAVEL_MIN, RGDS_STICK_TRAVEL_MAX)};
         }
-        for (size_t i = 0; i < 4; i += 2) {
+        for (size_t i = 0; i < size_t(axis_count); i += 2) {
             const int x = rgds_stick_stretch(&out.axis[i], centre[i]);
             const int y = rgds_stick_stretch(&out.axis[i + 1], centre[i + 1]);
             const int rest = rgds_stick_isqrt(x * x + y * y);

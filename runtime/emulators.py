@@ -930,6 +930,7 @@ def launch_plan(core, app, data, rom, prepare=True, identity=None, fresh_start=F
             ]
             env.update(signed_in["env"])
     elif core == "rgds-play":
+        env["RGDS_APP"] = str(app)
         # RG DS Play: every system but the DS. Its saves, states and backups
         # live under userdata/emulators/rgds-play; the view is per game (play.ini).
         from play_options import view, frames_folder

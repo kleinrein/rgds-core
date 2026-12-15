@@ -49,6 +49,7 @@ inline const std::vector<std::pair<std::string, std::vector<std::string>>>& SYST
         {"arcade", {}},
         {"flash", {".swf"}},
         {"easyrpg", {".ldb", ".easyrpg"}},
+        {"mkxpz", {".mkxpz"}},
     };
     return table;
 }
@@ -75,6 +76,7 @@ inline const std::map<std::string, std::string>& FOLDER_SYSTEMS() {
                                                              {"dreamcast", "dc"},
                                                              {"scummvm", "scummvm"},
                                                              {"easyrpg", "easyrpg"},
+                                                             {"mkxpz", "mkxpz"},
                                                              {"rpgmaker", "easyrpg"},
                                                              {"rpg maker", "easyrpg"},
                                                              {"rpg2000", "easyrpg"},
@@ -210,7 +212,8 @@ inline const std::map<std::string, std::vector<std::string>>& FOLDER_EXTENSIONS(
         {"pico8", {".png"}},
         {"arcade", {".zip", ".7z"}},
         {"flash", {".zip", ".spl"}},
-        {"easyrpg", {".zip", ".ldb", ".easyrpg"}}};
+        {"easyrpg", {".zip", ".ldb", ".easyrpg"}},
+        {"mkxpz", {".zip", ".7z", ".mkxpz"}}};
     return table;
 }
 
@@ -377,7 +380,7 @@ inline std::string system_of(const fs::path& rom) {
 }
 
 inline const std::vector<std::string>& NO_CHECKPOINTS() {
-    static const std::vector<std::string> v = {"gw", "scummvm", "flash", "easyrpg"};
+    static const std::vector<std::string> v = {"gw", "scummvm", "flash", "easyrpg", "mkxpz"};
     return v;
 }
 

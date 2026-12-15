@@ -71,7 +71,15 @@ void App::battery_top(SDL_Renderer* r, int y) {
     const Color panel = theme.at("panel"), accent = theme.at("accent");
 
     // The ring: the charge now, green on the charger or above 20 %.
-    const int rx = 152, ry = y + 176, radius = 84, band = 18;
+    const bool reverse = world_visible() && !world().glass;
+    const int rx = reverse ? 484 : 152, ry = y + 176, radius = 84, band = 18;
+    if (world_visible()) {
+        if (world().glass) {
+            world_orb(r, rx - 102, ry - 102, 204, false);
+        } else {
+            world_case(r, {rx - 103, ry - 103, 206, 198}, false, false);
+        }
+    }
     smooth_arc(r, rx, ry, radius, band, 0, 1, theme.at("slot"));
     if (g.present && g.level > 0) {
         smooth_arc(r, rx, ry, radius, band, 0, g.level / 100.0, battery_level_colour(g.level, g.plugged));
@@ -101,7 +109,7 @@ void App::battery_top(SDL_Renderer* r, int y) {
     }
 
     // The last 24 hours: the level at each half hour, coloured by what the handheld was doing.
-    const int left = 272, right = 592, chart_top = y + 114, chart_bottom = y + 250;
+    const int left = reverse ? 44 : 272, right = left + 320, chart_top = y + 114, chart_bottom = y + 250;
     label(r, "Last 24 hours", left, y + 78, 14, "muted", 220);
     const int height = chart_bottom - chart_top;
     for (int g2 = 0; g2 <= 2; g2++) {

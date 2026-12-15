@@ -35,6 +35,7 @@ EXTRAS = (
 OPTIONS = {
     **base.ENGINE_OPTIONS,
     'DSPERATE_VERSION': '3.0.0-rgds-experimental.1',
+    'DSPERATE_RGDS_FP16': 'ON',
     'DSPERATE_TUNE': '-mcpu=cortex_a55',
     # RetroAchievements (Casual): RG DS OS has no libcurl, so the runtime passes --cheevos-helper
     # (runtime/achievements.py serve) and the requests go through python's ssl; 2026-11-19

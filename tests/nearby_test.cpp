@@ -1,5 +1,6 @@
 // Nearby's launcher model (src/launcher/nearby.hpp): the helper's lines read strictly, the friends file, the words.
 #include "launcher/nearby.hpp"
+#include "platform/lid_sleep.hpp"
 #include <cstdio>
 #include <cstdlib>
 
@@ -15,6 +16,23 @@ static int failures = 0;
 int main(int argc, char** argv) {
     const std::string a(64, 'a'), b(64, 'b');
     nearby::Status s;
+    // Nothing holds the lid by default, including the confirmation page. No persisted or repeating walks.
+    nearby::Pocket walk;
+    CHECK(!walk.holds_lid(100));
+    walk.confirm = true;
+    CHECK(!walk.holds_lid(100));
+    walk.active = true;
+    walk.began = UINT32_MAX - 100;
+    CHECK(walk.holds_lid(100));
+    CHECK(!walk.holds_lid(10001)); // a failed radio startup cannot keep the handheld awake
+    walk.ready = true;
+    rgds::LidSleep lid;
+    const uint32_t end = walk.began + 900000;
+    CHECK(walk.holds_lid(end - 1));
+    CHECK(!walk.holds_lid(end));
+    CHECK(!lid.poll(true, true) && lid.poll(true, true)); // a lid still closed returns to normal sleep
+    walk.active = false;
+    CHECK(!walk.holds_lid(100));
     CHECK(nearby::apply(s, "READY\t" + a, 1).empty() && s.running && s.me == a);
     nearby::apply(s, "ONLINE\t10.0.0.2", 1);
     CHECK(s.online);
@@ -79,6 +97,27 @@ int main(int argc, char** argv) {
     CHECK(nearby::read_visibility(nearby::fs::path(dir) / "settings.ini") == nearby::Off);
     CHECK(nearby::read_visibility(nearby::fs::path(dir) / "missing.ini") == nearby::Friends);
     CHECK(nearby::room_letter(9) == "D");
+
+    // A friend's card survives a restart. Reconnects, a clock rollback and identity changes don't add stamps.
+    nearby::StampCard card;
+    CHECK(!nearby::collect(card, "2026-02-29"));
+    CHECK(!nearby::collect(card, "2026-12-1x"));
+    CHECK(nearby::collect(card, "2028-02-29"));
+    CHECK(!nearby::collect(card, "2028-02-29"));
+    CHECK(!nearby::collect(card, "2028-02-28"));
+    CHECK(nearby::collect(card, "2028-03-02"));
+    CHECK(card.days == 2);
+    card.game = "AMCE-1A2B";
+    const auto stamps = nearby::fs::path(dir) / "stamps.tsv";
+    {
+        std::ofstream out(stamps);
+        out << "junk\n" << b << "\t2028-01-01\t-1\tbad\n" << nearby::album_text({{a, card}, {b, card}});
+    }
+    const auto album = nearby::read_album(stamps, friends);
+    CHECK(album.size() == 1 && album.count(b) && album.at(b).days == 2 && album.at(b).game == "AMCE-1A2B");
+    CHECK(nearby::read_album(stamps, {}).empty());
+    CHECK(nearby::album_text(album).find(a) == std::string::npos);
+    CHECK(nearby::album_text(album).find("Kari") == std::string::npos);
 
     if (failures) {
         return 1;

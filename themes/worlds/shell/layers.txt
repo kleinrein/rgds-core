@@ -1,0 +1,8 @@
+# event shape rgb delay_ms duration_ms x y end_x end_y size end_size alpha end_alpha
+idle glow 8cd9d6 0 3800 161 203 173 203 17 28 80 0
+idle glow b7bce8 760 3400 475 217 463 217 21 32 75 0
+select spark 4abfb8 0 285 320 218 360 181 8 3 195 0
+select spark 756dbb 35 260 318 216 284 181 7 2 180 0
+launch glow 97dfd9 0 325 320 213 320 213 22 60 185 0
+unlock block 80c9ce 50 550 80 448 225 222 12 4 220 0
+unlock block 8b85cb 100 550 556 451 422 226 11 3 200 0

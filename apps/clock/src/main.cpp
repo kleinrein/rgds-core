@@ -1033,9 +1033,9 @@ private:
     // Clock: the city cards and the alarm card take you to their pages.
     Box city_card(int i) const { return {24 + (i % 2) * 302, 92 + (i / 2) * 116, 290, 104}; }
 
-    Box alarm_card() const { return {24, 330, 436, 88}; }
+    Box alarm_card() const { return world_box({24, 330, 436, 88}, {24, 330, 424, 88}, {180, 330, 436, 88}); }
 
-    Box night_button() const { return {472, 330, 144, 88}; }
+    Box night_button() const { return world_box({472, 330, 144, 88}, {460, 330, 156, 88}, {24, 330, 144, 88}); }
 
     // Four places for cities; with more pinned, the fourth says how many more there are.
     int city_cards() const { return pinned_.size() > 4 ? 3 : 4; }

@@ -556,6 +556,7 @@ void App::reset_after_sleep() {
 }
 
 void App::sleep_now(bool lid) {
+    pocket_stop();
     if (!hardware.sleep) {
         status = "Sleep unavailable on this device";
         dirty = true;
@@ -757,8 +758,8 @@ void App::watch_system(Uint32 now) {
     // Not while something is under way that a sleep would cut off: music playing, a helper (an update download, a
     // scrape, an import), a Files copy, a network folder task or the transfer queue, a page waiting for a phone
     // (a port's file upload, Send to phone), or Beam moving games. The minutes count from when it ended.
-    if (worker > 0 || files_child > 0 || files_queue_child > 0 || files_net_child > 0 || port_files_child > 0 ||
-        album_share_child > 0 || (music_available() && music_ready && music.playing()) ||
+    if (nearby.pocket.active || worker > 0 || files_child > 0 || files_queue_child > 0 || files_net_child > 0 ||
+        port_files_child > 0 || album_share_child > 0 || (music_available() && music_ready && music.playing()) ||
         !beam.status.job.empty()) { // Beam: a request waiting for its answer, or games on their way
         idle_busy_at = now;
     }

@@ -4,21 +4,25 @@
 // Members of App in main.cpp; included once, right after the class.
 
 void App::keyboard_screen(SDL_Renderer* r, int y) {
+    const bool romm = files_setup.kind == "romm";
     settings_header(r, y,
-                    edit_field == 8 || edit_field == 9    ? "Profile name"
-                    : edit_field == 10                    ? "DS name"
-                    : edit_field == 7                     ? "Your name"
-                    : edit_field == 5                     ? "DS nickname"
-                    : edit_field == 4 || edit_field == 11 ? "Search games"
-                    : edit_field == 6                     ? "Search cheats"
-                    : edit_field == 3                     ? "Matching title"
-                    : edit_field == 14                    ? "New name"
-                    : edit_field == 15                    ? "Folder name"
-                    : edit_field == 16                    ? "Server address"
-                    : edit_field == 17                    ? "User name (empty for guest)"
-                    : edit_field == 19                    ? "Folder on the server (empty for home)"
-                    : edit_field == 0 || edit_field == 12 ? "Username"
-                                                          : "Password");
+                    edit_field == 8 || edit_field == 9                     ? "Profile name"
+                    : edit_field == 10                                     ? "DS name"
+                    : edit_field == 7                                      ? "Your name"
+                    : edit_field == 5                                      ? "DS nickname"
+                    : edit_field == 4 || edit_field == 11                  ? "Search games"
+                    : edit_field == 6                                      ? "Search cheats"
+                    : edit_field == 3                                      ? "Matching title"
+                    : edit_field == 14                                     ? "New name"
+                    : edit_field == 15                                     ? "Folder name"
+                    : edit_field == 16 && romm                             ? "RomM URL (https://… or http://…)"
+                    : edit_field == 16                                     ? "Server address"
+                    : edit_field == 17 && romm                             ? "Username (empty for API token)"
+                    : edit_field == 18 && romm && files_setup.user.empty() ? "RomM API token (empty for guest)"
+                    : edit_field == 17                                     ? "User name (empty for guest)"
+                    : edit_field == 19                                     ? "Folder on the server (empty for home)"
+                    : edit_field == 0 || edit_field == 12                  ? "Username"
+                                                                           : "Password");
     round_rect(r, 20, y + 91, 600, 62, 12, "accent");
     round_rect(r, 22, y + 93, 596, 58, 10, "panel");
     const bool secret = secret_field(), hidden = secret && !secret_shown;
@@ -95,13 +99,28 @@ void App::search_keyboard_top(SDL_Renderer* r, int y) {
 
 std::vector<std::vector<KeyboardKey>> App::keyboard_rows() const {
     const bool room = chat_open && chat.view == pictochat::View::Room;
-    return keyboard_layout(key_layer,
+    auto rows = keyboard_layout(key_layer,
                            room ? KeyboardMode::Chat
                            : (edit_field == 4 || edit_field == 6 || edit_field == 11) && !chat_open
                                ? KeyboardMode::Search
                                : KeyboardMode::Edit,
                            key_caps, key_accents, room && key_stamps, room ? pictochat::layout::keyboard_top : 186,
                            room ? pictochat::layout::keyboard_scale : 1.f);
+    if (world_visible() && rows.size() == 5) {
+        // Stagger the glass keys. Paper uses tightly spaced keycaps on a plinth.
+        for (size_t i = 0; i < rows.size(); ++i) {
+            for (auto& key : rows[i]) {
+                auto& b = key.bounds;
+                if (world().glass) {
+                    b.x += i == 1 ? 5 : i == 3 ? -5 : 0;
+                } else {
+                    b.h += i == 4 ? 0 : 2;
+                    b.w += 1;
+                }
+            }
+        }
+    }
+    return rows;
 }
 
 void App::keyboard_clamp() {
@@ -141,15 +160,24 @@ void App::draw_keyboard(SDL_Renderer* r, int y, const std::vector<std::vector<Ke
                              (key.action == KeyAction::Accents && key_accents) ||
                              (key.action == KeyAction::Stamps && key_stamps) || armed;
             const bool down = key_down(b), filled = chosen || submit || lit;
-            const int sink = down ? 2 : 0;
-            round_rect(r, b.x, b.y + 2, b.w, b.h, 7, "line");
-            if (filled) {
-                fill_round(r, b.x, b.y + sink, b.w, b.h, 7, tint);
+            const int sink = down ? (world_visible() && !world().glass ? 3 : 2) : 0;
+            if (world_visible()) {
+                const auto base =
+                    filled ? tint
+                           : theme.at(down || (key.action != KeyAction::Character && key.action != KeyAction::Stamp)
+                                          ? "focus"
+                                          : "panel");
+                world_controls(r, {b.x, b.y + sink, b.w, b.h}, base, down);
             } else {
-                round_rect(r, b.x, b.y + sink, b.w, b.h, 7,
-                           down                                                                   ? "focus"
-                           : key.action == KeyAction::Character || key.action == KeyAction::Stamp ? "panel"
-                                                                                                  : "focus");
+                round_rect(r, b.x, b.y + 2, b.w, b.h, 7, "line");
+                if (filled) {
+                    fill_round(r, b.x, b.y + sink, b.w, b.h, 7, tint);
+                } else {
+                    round_rect(r, b.x, b.y + sink, b.w, b.h, 7,
+                               down                                                                   ? "focus"
+                               : key.action == KeyAction::Character || key.action == KeyAction::Stamp ? "panel"
+                                                                                                      : "focus");
+                }
             }
             const Color ink = filled ? on_tint : theme.at("ink");
             const std::string ink_key = filled ? "on_accent" : "ink";

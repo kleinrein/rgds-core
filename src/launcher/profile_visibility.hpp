@@ -94,11 +94,11 @@ public:
 
     bool pending() const { return worker.valid(); }
 
-    void request(const fs::path& data, std::vector<Game> games, Roots roots = {}) {
+    void request(const fs::path& data, std::vector<Game> games, Roots roots = {}, const fs::path& player = {}) {
         cancel();
         stop = std::make_shared<std::atomic<bool>>(false);
         worker = std::async(std::launch::async,
-                            [data, games = std::move(games), roots = std::move(roots), stop = stop]() mutable {
+                            [data, games = std::move(games), roots = std::move(roots), player, stop = stop]() mutable {
                                 for (const auto& info : systems()) {
                                     const std::string id = info.id;
                                     if (id == "nds" || id == "homebrew" || roots.empty()) {
@@ -110,7 +110,7 @@ public:
                                             folders.push_back(path);
                                         }
                                     }
-                                    auto found = scan_system(folders, id);
+                                    auto found = scan_system(folders, id, player);
                                     games.insert(games.end(), found.begin(), found.end());
                                 }
                                 std::vector<Entry> entries;

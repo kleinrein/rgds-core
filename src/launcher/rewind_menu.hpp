@@ -261,15 +261,20 @@ void App::rewind_top(SDL_Renderer* r, int y) {
         return;
     }
     const uint32_t chosen = rewind_screen.chosen();
-    rewind_picture(r, chosen, {40, y + 116, 320, 240});
-    raw_label(r, rewind_screen.label(chosen, rewind_words), 388, y + 134, 28, "ink", 208);
-    label(r, chosen == rewind_moments.now ? "Where you are" : "Earlier", 388, y + 185, 20, "accent", 208);
+    const bool ticket = world_visible() && !world_tiles_vertical();
+    const int x = ticket ? 278 : 40, text_x = ticket ? 48 : 388;
+    if (world_visible()) {
+        world_case(r, {x - 8, y + 108, 336, 256}, true, ticket);
+    }
+    rewind_picture(r, chosen, {x, y + 116, 320, 240});
+    raw_label(r, rewind_screen.label(chosen, rewind_words), text_x, y + 134, 28, "ink", 208);
+    label(r, chosen == rewind_moments.now ? "Where you are" : "Earlier", text_x, y + 185, 20, "accent", 208);
     if (const int n = rewind_screen.branch_count()) {
         raw_label(
             r, locale.text("Future") + " " + std::to_string(rewind_screen.branch_index() + 1) + "/" + std::to_string(n),
-            388, y + 231, 20, "ink", 208);
+            text_x, y + 231, 20, "ink", 208);
     }
-    wrapped(r, "Pick a moment, then play on from it. B goes back to where you are.", 388, y + 284, 16, 208, 5);
+    wrapped(r, "Pick a moment, then play on from it. B goes back to where you are.", text_x, y + 284, 16, 208, 5);
 }
 
 // The lower screen: header, the row of cards, the branch row, the footer.
@@ -304,7 +309,11 @@ void App::rewind_bottom(SDL_Renderer* r, int y) {
         const play::Moment* m = rewind_moments.find(line[i]);
         const play::Box pic = m ? Screen::fit(m->thumb, b) : b;
         const bool focused = i == rewind_screen.selected();
-        settings_card(r, pic.x - 6, y + pic.y - 6, pic.w + 12, pic.h + 12, focused);
+        if (world_visible() && !world().glass) {
+            world_case(r, {pic.x - 9, y + pic.y - 8, pic.w + 18, pic.h + 18}, focused, true);
+        } else {
+            settings_card(r, pic.x - 6, y + pic.y - 6, pic.w + 12, pic.h + 12, focused);
+        }
         rewind_picture(r, line[i], {b.x, y + b.y, b.w, b.h});
         const std::string text = rewind_screen.label(line[i], rewind_words);
         const int tw = std::min(b.w, label_width(text, 16, false));

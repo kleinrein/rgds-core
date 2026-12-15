@@ -86,6 +86,7 @@ void App::launch(bool from_home) {
         prepare_left_off(model.games[model.selected], core_ids[launching_core]);
     }
     sound_intent(MenuCue::Launch);
+    pocket_stop();
     launching = true;
     launch_at = s.GetTicks();
     feedback_frame_at = launch_at;

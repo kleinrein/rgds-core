@@ -10,6 +10,7 @@ polls, and the queue itself survives sleep, a dropped Wi-Fi and a reboot.
 import argparse
 from contextlib import contextmanager
 import fcntl
+import filecmp
 import json
 import os
 from pathlib import Path
@@ -176,6 +177,8 @@ def detect(staged):
     suffix = staged.suffix.lower()
     if suffix in DS_EXTENSIONS:
         return 'nds'
+    if suffix in ('.zip', '.7z') and staged.parent.name.lower() == 'nds':
+        return 'nds'  # A RomM platform or DS folder identifies the archive even when we cannot read its contents.
     found = system_of(staged)
     if found == 'ports':
         return None
@@ -210,7 +213,7 @@ def _same(staged, target):
     return staged.stat().st_size == target.stat().st_size
 
 
-def place(staged, to, roms, inbox):
+def place(staged, to, roms, inbox, compare_contents=False):
     """Move a finished copy to where it belongs; (final path, system or '')."""
     staged = Path(staged)
     if to == 'library':
@@ -220,7 +223,7 @@ def place(staged, to, roms, inbox):
         system, folder = '', Path(to)
     folder.mkdir(parents=True, exist_ok=True)
     target = folder / staged.name
-    if _same(staged, target):
+    if _same(staged, target) and (not compare_contents or filecmp.cmp(staged, target, shallow=False)):
         staged.unlink()
         return target, system or ''
     target = _free_name(target)
@@ -334,7 +337,16 @@ class Runner:
         watcher.start()
         try:
             staged = self.fetch(job)
-            final, system = place(staged, job['to'], self.roms, self.inbox)
+            romm = job['source'].startswith('romm-') and job['to'] == 'library'
+            final, system = place(staged, job['to'], self.roms, self.inbox, compare_contents=romm)
+            if romm and system:
+                import romm_sync
+                try:
+                    source = open_source(self.data, job['source'])
+                    romm_sync.installed(self.data, source, job['path'], final, system)
+                except (SourceError, ValueError, OSError) as error:
+                    # A missing cover must never turn a completed ROM into a failed transfer.
+                    print(f'RomM artwork: {error}', file=sys.stderr)
         finally:
             stop_event.set()
             watcher.join()

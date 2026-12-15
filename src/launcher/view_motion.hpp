@@ -91,6 +91,14 @@ struct ViewMotion {
     double origin_x = 320, origin_y = 240, energy = 1, flavour = 1;
     // Transition speed: every duration scales together (see view_pace).
     double pace = 1;
+    // A pack can specify the approach vector and curvature of a page. pose() also drives touch inversion.
+    int enter_x = 0, enter_y = 0, bend = 0;
+    uint32_t world_duration = 0;
+
+    double world_progress(uint32_t now) const {
+        const double t = std::clamp(double(int32_t(now - started)) / std::max(1u, span(world_duration)), 0., 1.);
+        return 1 - (1 - t) * (1 - t) * (1 + .6 * t);
+    }
 
     uint32_t span(uint32_t base) const { return uint32_t(std::lround(base * pace)); }
 
@@ -140,7 +148,8 @@ struct ViewMotion {
 
     bool update(uint32_t now) {
         bool repaint = active();
-        if (now - started >= span(layered(style) || travel == ViewTravel::Fade ? push_duration : duration)) {
+        if (now - started >= span(world_duration ? world_duration :
+                                  layered(style) || travel == ViewTravel::Fade ? push_duration : duration)) {
             running = false;
         }
         if (now - reacted >= span(reaction_duration)) {
@@ -161,6 +170,7 @@ struct ViewMotion {
         if (!running) {
             return 1;
         }
+        if (world_duration) return world_progress(now);
         const int32_t elapsed = int32_t(now - started);
         const double t = std::max(0, elapsed) / std::max(1.0, double(span(push_duration)));
         return travel == ViewTravel::Back ? ease_back(t) : ease(t); // in step with the lower panel
@@ -235,6 +245,12 @@ struct ViewMotion {
     }
 
     Pose pose(uint32_t now) const {
+        if (world_duration && running) {
+            const double p = world_progress(now);
+            if (travel == ViewTravel::Fade) return {};
+            const double sign = travel == ViewTravel::Back || travel == ViewTravel::Left ? -1 : 1;
+            return {sign * (enter_x + bend * p) * (1 - p), sign * enter_y * (1 - p), 1, 1, 0, 0};
+        }
         if (style == ViewStyle::Push) {
             return {push(now).incoming, 0, 1, 1, 0, 0};
         }
@@ -249,6 +265,12 @@ struct ViewMotion {
                wobble = envelope * std::sin(8 * t);
         bool back = travel == ViewTravel::Back, lateral = travel == ViewTravel::Left || travel == ViewTravel::Right;
         double sign = (back || travel == ViewTravel::Left) ? -1 : 1, force = energy * flavour;
+        if (enter_x || enter_y || bend) {
+            const double remaining = (1 - t) * (1 - t) * (1 - t);
+            const double arc = 4 * t * remaining, scale = 1 - .018 * remaining;
+            return {sign * (enter_x * remaining + bend * arc), sign * enter_y * remaining,
+                    scale, scale, 0, envelope};
+        }
         return {sign * (back ? 30 : 26) * spring * force,
                 (2 * wobble + (origin_y - 240) * .008 * spring) * force,
                 1 + (back      ? .018

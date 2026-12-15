@@ -13,11 +13,15 @@
 #include <sys/stat.h>
 #include <thread>
 #include <unistd.h>
+#ifdef __linux__
+#include <linux/futex.h>
+#include <sys/syscall.h>
+#endif
 
 namespace ds::net {
 
 namespace {
-constexpr u32 kMagic = 0x4E495754; // "TWIN"
+constexpr u32 kMagic = 0x32495754; // "TWI2": clocks with shared wakeups
 constexpr u32 kSlots = 512;
 constexpr u32 kMaxLen = 2048 + 64;
 constexpr u32 kDropped = 0xFFFFFFFFu; // a slot the reader has thrown away in place
@@ -63,9 +67,38 @@ struct TwinMp::Msg {
 };
 
 struct TwinMp::Block {
+  // The two processes write their own clocks at every radio tick. Keep them off one another's cache lines.
+  struct alignas(64) Progress {
+    std::atomic<u64> clock;
+    std::atomic<u64> goal;
+    std::atomic<u32> parked;
+    bool park_enabled;
+
+    void wake(u64 at) {
+#ifdef __linux__
+      // Paired with the waiter's final clock / tail check. Only wake at the requested tick, or for a packet.
+      if (parked.load(std::memory_order_seq_cst) && at >= goal.load(std::memory_order_relaxed) &&
+          parked.exchange(0, std::memory_order_relaxed)) {
+        ::syscall(SYS_futex, &parked, FUTEX_WAKE, 1, nullptr, nullptr, 0);
+      }
+#else
+      (void)at;
+#endif
+    }
+
+    void advance(u64 at) {
+      if (!park_enabled) {
+        clock.store(at, std::memory_order_release);
+        return;
+      }
+      clock.store(at, std::memory_order_seq_cst);
+      wake(at);
+    }
+  };
+
   std::atomic<u32> magic;
-  std::atomic<u32> gone[2];  // set by a side as it ends: the other must not wait for it
-  std::atomic<u64> clock[2]; // each side's promise: no message from it will carry an earlier `at`
+  std::atomic<u32> gone[2]; // set by a side as it ends: the other must not wait for it
+  Progress progress[2];     // each side's promise: no message from it will carry an earlier `at`
 
   struct Ring {
     std::atomic<u64> head; // next to read (the reader's)
@@ -117,8 +150,18 @@ TwinMp::TwinMp(const std::string& path, bool host, std::function<u64()> now, int
   }
   auto* b = static_cast<Block*>(p);
   if (host) {
+    // Opt in until wake latency and thermals have been compared in full races on both handhelds.
+    bool park = false;
+#ifdef __linux__
+    if (const char* e = std::getenv("DS_TWIN_PARK")) {
+      park = std::strcmp(e, "1") == 0;
+    }
+#endif
     for (int i = 0; i < 2; ++i) {
-      b->clock[i].store(0, std::memory_order_relaxed);
+      b->progress[i].park_enabled = park;
+      b->progress[i].clock.store(0, std::memory_order_relaxed);
+      b->progress[i].parked.store(0, std::memory_order_relaxed);
+      b->progress[i].goal.store(0, std::memory_order_relaxed);
       b->gone[i].store(0, std::memory_order_relaxed);
       b->ring[i].head.store(0, std::memory_order_relaxed);
       b->ring[i].tail.store(0, std::memory_order_relaxed);
@@ -154,10 +197,10 @@ struct TwinMp::Patience {
   u64 seen;
   std::chrono::steady_clock::time_point since = std::chrono::steady_clock::now();
 
-  Patience(TwinMp& mp, int o) : m(mp), other(o), seen(mp.shm_->clock[o].load(std::memory_order_relaxed)) {}
+  Patience(TwinMp& mp, int o) : m(mp), other(o), seen(mp.shm_->progress[o].clock.load(std::memory_order_relaxed)) {}
 
   bool spent() {
-    const u64 c = m.shm_->clock[other].load(std::memory_order_acquire);
+    const u64 c = m.shm_->progress[other].clock.load(std::memory_order_acquire);
     const auto now = std::chrono::steady_clock::now();
     if (c != seen) {
       seen = c;
@@ -171,14 +214,14 @@ void TwinMp::leave() {
   if (!shm_) {
     return;
   }
-  shm_->clock[me_].store(kGone, std::memory_order_release); // the other must not wait for a console that left
+  shm_->progress[me_].advance(kGone); // the other must not wait for a console that left
   shm_->gone[me_].store(1, std::memory_order_release);
 }
 
 void TwinMp::mark_peer_gone() {
   peer_gone_ = true;
   if (shm_) {
-    shm_->clock[1 - me_].store(kGone, std::memory_order_release);
+    shm_->progress[1 - me_].advance(kGone);
   }
 }
 
@@ -198,37 +241,63 @@ void TwinMp::publish() {
   }
   jitter();
   const u64 t = now_();
-  u64 cur = shm_->clock[me_].load(std::memory_order_relaxed);
+  u64 cur = shm_->progress[me_].clock.load(std::memory_order_relaxed);
   if (t > cur) {
-    shm_->clock[me_].store(t, std::memory_order_release);
+    shm_->progress[me_].advance(t);
   }
 }
 
-void TwinMp::wait_for(u64 t) {
+void TwinMp::wait_for(u64 t, bool or_packet) {
   const int other = 1 - me_;
-  if (shm_->clock[other].load(std::memory_order_acquire) >= t) {
+  auto& p = shm_->progress[other];
+  auto& r = shm_->ring[other];
+  auto ready = [&](std::memory_order order) {
+    return p.clock.load(order) >= t || (or_packet && r.head.load(std::memory_order_relaxed) != r.tail.load(order));
+  };
+  if (ready(std::memory_order_acquire)) {
     return;
   }
   ++waits_;
   const auto t0 = std::chrono::steady_clock::now();
-  auto next_check = t0 + std::chrono::milliseconds(20);
+  auto next_check = t0 + std::chrono::milliseconds(on_stall_ ? 8 : 20);
   Patience patience(*this, other);
-  for (unsigned spin = 0; shm_->clock[other].load(std::memory_order_acquire) < t; ++spin) {
+  for (unsigned spin = 0; !ready(std::memory_order_acquire); ++spin) {
     if (spin < 4000) {
       continue;
     }
-    // Spinning is for the short waits of play; a longer one (a menu open on the other side, it stopped) yields and
-    // then sleeps, so a console that is only paused costs nothing to wait for and a dead one is noticed.
-    if (spin < 40000) {
+    if (!p.park_enabled) {
+      if (spin < 40000) {
+        std::this_thread::yield();
+      } else {
+        ::usleep(500);
+      }
+    }
+#ifdef __linux__
+    else if (std::chrono::steady_clock::now() - t0 < std::chrono::microseconds(80)) {
       std::this_thread::yield();
     } else {
-      ::usleep(500);
+      // Give the CPU back to the renderer and the other console. The processes map the
+      // same file at different addresses, so this must be a shared futex. Recheck after advertising the wait:
+      // either we see the publication or the publisher sees parked. A wake before FUTEX_WAIT changes the word.
+      static_assert(sizeof(p.parked) == 4 && std::atomic<u32>::is_always_lock_free);
+      p.goal.store(t, std::memory_order_relaxed);
+      p.parked.store(1, std::memory_order_seq_cst);
+      if (!ready(std::memory_order_seq_cst)) {
+        const timespec timeout{0, 20000000}; // also check for a killed child or a quit every 20 ms
+        ::syscall(SYS_futex, &p.parked, FUTEX_WAIT, 1, &timeout, nullptr, 0);
+      }
+      p.parked.store(0, std::memory_order_relaxed);
     }
-    if (std::chrono::steady_clock::now() >= next_check) {
-      next_check += std::chrono::milliseconds(20);
+#endif
+    const auto now = std::chrono::steady_clock::now();
+    if (now >= next_check) {
+      next_check = now + std::chrono::milliseconds(20);
       if (peer_gone() || (alive_ && !alive_()) || patience.spent()) {
         mark_peer_gone();
         break;
+      }
+      if (on_stall_ && !ready(std::memory_order_acquire)) {
+        on_stall_();
       }
     }
   }
@@ -247,7 +316,7 @@ int TwinMp::send(u32 type, const u8* data, int len, u64 timestamp) {
   // already have run past that point: whether it has depends on the machine, not the games. So a message sent
   // inside the window (the ACK that follows the replies) goes out as the window ends. The promise is a function
   // of the game alone, so both copies of the session see it the same.
-  const u64 at = std::max(now_(), shm_->clock[me_].load(std::memory_order_relaxed));
+  const u64 at = std::max(now_(), shm_->progress[me_].clock.load(std::memory_order_relaxed));
   auto& r = shm_->ring[me_];
   const u64 tail = r.tail.load(std::memory_order_relaxed);
   while (tail - r.head.load(std::memory_order_acquire) >= kSlots) { // full: rare
@@ -269,7 +338,12 @@ int TwinMp::send(u32 type, const u8* data, int len, u64 timestamp) {
   if (m.len) {
     std::memcpy(m.data, data, m.len);
   }
-  r.tail.store(tail + 1, std::memory_order_release);
+  if (shm_->progress[me_].park_enabled) {
+    r.tail.store(tail + 1, std::memory_order_seq_cst);
+    shm_->progress[me_].wake(kGone); // a reply can arrive before the clock reaches the end of its window
+  } else {
+    r.tail.store(tail + 1, std::memory_order_release);
+  }
   jitter();
   return len;
 }
@@ -295,7 +369,7 @@ const TwinMp::Msg* TwinMp::front(u64 by) {
     if (by < kLead) {
       return nullptr;
     }
-    if (shm_->clock[1 - me_].load(std::memory_order_acquire) > by - kLead) {
+    if (shm_->progress[1 - me_].clock.load(std::memory_order_acquire) > by - kLead) {
       if (r.head.load(std::memory_order_relaxed) != r.tail.load(std::memory_order_acquire)) {
         continue;
       }
@@ -376,7 +450,7 @@ int TwinMp::send_cmd(const u8* data, int len, u64 timestamp) {
   if (peer_gone()) {
     return len;
   }
-  if (now >= kLead && shm_->clock[1 - me_].load(std::memory_order_acquire) <= now - kLead) {
+  if (now >= kLead && shm_->progress[1 - me_].clock.load(std::memory_order_acquire) <= now - kLead) {
     wait_for(now - kLead + 1);
   }
   auto& r = shm_->ring[1 - me_];
@@ -427,9 +501,9 @@ u16 TwinMp::recv_replies(u8* packets, u64 timestamp, u16 aidmask) {
   // judged as of `until + kLead`, and the window closes once the other's clock has passed that.
   const u64 until = now + static_cast<u64>(static_cast<double>(window_us) * kTicksPerUs);
   {
-    const u64 cur = shm_->clock[me_].load(std::memory_order_relaxed);
+    const u64 cur = shm_->progress[me_].clock.load(std::memory_order_relaxed);
     if (until > cur) {
-      shm_->clock[me_].store(until, std::memory_order_release);
+      shm_->progress[me_].advance(until);
     }
   }
   u16 ret = 0;
@@ -437,7 +511,7 @@ u16 TwinMp::recv_replies(u8* packets, u64 timestamp, u16 aidmask) {
   for (;;) {
     const u64 head = r.head.load(std::memory_order_relaxed);
     if (head == r.tail.load(std::memory_order_acquire)) {
-      if (shm_->clock[1 - me_].load(std::memory_order_acquire) >= until + kLead) { // the window closed...
+      if (shm_->progress[1 - me_].clock.load(std::memory_order_acquire) >= until + kLead) { // the window closed...
         if (head != r.tail.load(std::memory_order_acquire)) {
           continue; // ...unless a reply came meanwhile
         }
@@ -448,33 +522,8 @@ u16 TwinMp::recv_replies(u8* packets, u64 timestamp, u16 aidmask) {
         return ret;
       }
       // Wait for a message or the other's clock past the window, whichever comes first.
-      ++waits_;
-      const auto t0 = std::chrono::steady_clock::now();
-      auto next_check = t0 + std::chrono::milliseconds(20);
-      Patience patience(*this, 1 - me_);
-      bool left = false;
-      for (unsigned spin = 0; r.head.load(std::memory_order_relaxed) == r.tail.load(std::memory_order_acquire) &&
-                              shm_->clock[1 - me_].load(std::memory_order_acquire) < until + kLead;
-           ++spin) {
-        if (spin < 4000) {
-          continue;
-        }
-        if (spin < 40000) {
-          std::this_thread::yield();
-        } else {
-          ::usleep(500);
-        }
-        if (std::chrono::steady_clock::now() >= next_check) {
-          next_check += std::chrono::milliseconds(20);
-          if (peer_gone() || (alive_ && !alive_()) || patience.spent()) {
-            mark_peer_gone();
-            left = true;
-            break;
-          }
-        }
-      }
-      wait_ns_ += std::chrono::duration<double, std::nano>(std::chrono::steady_clock::now() - t0).count();
-      if (left) {
+      wait_for(until + kLead, true);
+      if (peer_gone_) {
         return ret;
       }
       continue;

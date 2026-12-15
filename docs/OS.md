@@ -121,6 +121,10 @@ Other systems run as libretro cores from `/usr/lib/libretro`, built as `os/build
 
 ## Power and sleep
 
+[Pocket encounters](NETWORK.md#pocket-encounters) is a one-time, opt-in 15-minute activity. It shares the
+music player's dark-screen lid handling while active. Power cancels the walk before suspend. No wake alarm,
+background scan during suspend or automatic restart is added.
+
 The launcher runs `reboot` and `poweroff` itself; `rcK` stops the launcher, network and cards. A short power press sleeps, a 2 s hold saves the game and powers off, and the press that wakes is ignored. Closing the lid sleeps.
 
 ### What a sleep does

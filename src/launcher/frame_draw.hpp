@@ -93,6 +93,53 @@ void App::draw_dragged_page(SDL_Renderer* renderer, int y) {
     gesture_frames++;
 }
 
+// Retain the last displayed lower page. On a route change the incoming page is painted once,
+// then both textures are composited until input or completion. No readback or input-time redraw.
+void App::world_bottom(SDL_Renderer* renderer, int y) {
+    const bool moving = view_motion.running && view_previous_ready;
+    SDL_Texture*& target = moving ? view_canvas : view_previous;
+    if (!moving || !world_destination_ready) {
+        if (!target) target = panel_canvas(renderer);
+        if (!target || s.SetRenderTarget(renderer, target) != 0) {
+            s.ClearError();
+            view_canvas_failed = true;
+            clear_view_canvases();
+            view_motion.stop();
+            paint_bottom(renderer, y);
+            return;
+        }
+        s.RenderSetLogicalSize(renderer, 640, 480);
+        s.RenderSetClipRect(renderer, nullptr);
+        const auto bg = theme.at("background");
+        s.SetRenderDrawColor(renderer, bg.r, bg.g, bg.b, 255);
+        s.RenderClear(renderer);
+        paint_bottom(renderer, 0);
+        s.RenderSetClipRect(renderer, nullptr);
+        if (s.SetRenderTarget(renderer, nullptr) != 0) throw std::runtime_error("Cannot restore world panel");
+        s.RenderSetLogicalSize(renderer, 640, o.preview ? 960 : 480);
+        world_destination_ready = moving;
+        view_previous_ready = true;
+        if (!moving) view_motion.stop();
+    }
+    const SDL_Rect clip{0, y, 640, 480};
+    s.RenderSetClipRect(renderer, &clip);
+    s.SetTextureBlendMode(view_previous, SDL_BLENDMODE_NONE);
+    s.SetTextureAlphaMod(view_previous, 255);
+    s.RenderCopy(renderer, view_previous, nullptr, &clip);
+    if (moving) {
+        view_drawn_at = s.GetTicks();
+        const auto pose = view_motion.pose(view_drawn_at);
+        const double p = view_motion.world_progress(view_drawn_at);
+        const SDL_Rect destination{int(std::lround(pose.x)), y + int(std::lround(pose.y)), 640, 480};
+        s.SetTextureBlendMode(view_canvas, SDL_BLENDMODE_BLEND);
+        s.SetTextureAlphaMod(view_canvas, Uint8(std::lround(255 * p)));
+        s.RenderCopy(renderer, view_canvas, nullptr, &destination);
+        s.SetTextureAlphaMod(view_canvas, 255);
+        ++view_animation_frames;
+    }
+    s.RenderSetClipRect(renderer, nullptr);
+}
+
 void App::animated_page(SDL_Renderer* renderer, int y) {
     if (view_motion_from_gesture) {
         // What is left of the motion once the card has gone: the page stays put, no slide or spring after it.
@@ -102,6 +149,10 @@ void App::animated_page(SDL_Renderer* renderer, int y) {
             return;
         }
         view_motion_from_gesture = false;
+    }
+    if (view_transitions_enabled() && world_slide() && !view_canvas_failed) {
+        world_bottom(renderer, y);
+        return;
     }
     if (view_transitions_enabled() && layered(preferences.view_style) && !view_canvas_failed) {
         push_bottom(renderer, y);
@@ -256,27 +307,31 @@ void App::animated_top(SDL_Renderer* renderer, int y) {
     if (top_canvas && top_previous_ready && top_fading && view_motion.running && view_motion.started != top_fade_at) {
         std::swap(top_canvas, top_previous);
     }
-    if (!top_canvas || s.SetRenderTarget(renderer, top_canvas) != 0) {
-        s.ClearError();
-        top_canvas_failed = true;
-        top_previous_ready = false;
-        top(renderer, y);
-        return;
+    const bool reuse = world_slide() && top_fading && top_previous_ready && view_motion.running &&
+                       top_fade_at == view_motion.started;
+    if (!reuse) {
+        if (!top_canvas || s.SetRenderTarget(renderer, top_canvas) != 0) {
+            s.ClearError();
+            top_canvas_failed = true;
+            top_previous_ready = false;
+            top(renderer, y);
+            return;
+        }
+        s.RenderSetLogicalSize(renderer, 640, 480);
+        s.RenderSetClipRect(renderer, nullptr);
+        s.SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
+        // The same background the panel itself is cleared to: a page that leaves it showing stays opaque in the fade.
+        const auto background = theme.at("background");
+        s.SetRenderDrawColor(renderer, background.r, background.g, background.b, o.game_menu ? 0 : 255);
+        s.RenderClear(renderer);
+        s.SetRenderDrawBlendMode(renderer, o.game_menu ? SDL_BLENDMODE_BLEND : SDL_BLENDMODE_NONE);
+        top(renderer, 0);
+        s.RenderSetClipRect(renderer, nullptr);
+        if (s.SetRenderTarget(renderer, nullptr) != 0) {
+            throw std::runtime_error("Could not restore upper canvas");
+        }
+        s.RenderSetLogicalSize(renderer, 640, o.preview ? 960 : 480);
     }
-    s.RenderSetLogicalSize(renderer, 640, 480);
-    s.RenderSetClipRect(renderer, nullptr);
-    s.SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
-    // The same background the panel itself is cleared to: a page that leaves it showing stays opaque in the fade.
-    const auto background = theme.at("background");
-    s.SetRenderDrawColor(renderer, background.r, background.g, background.b, o.game_menu ? 0 : 255);
-    s.RenderClear(renderer);
-    s.SetRenderDrawBlendMode(renderer, o.game_menu ? SDL_BLENDMODE_BLEND : SDL_BLENDMODE_NONE);
-    top(renderer, 0);
-    s.RenderSetClipRect(renderer, nullptr);
-    if (s.SetRenderTarget(renderer, nullptr) != 0) {
-        throw std::runtime_error("Could not restore upper canvas");
-    }
-    s.RenderSetLogicalSize(renderer, 640, o.preview ? 960 : 480);
     rect(renderer, 0, y, 640, 480, "background");
     SDL_Rect clip{0, y, 640, 480};
     s.RenderSetClipRect(renderer, &clip);
@@ -332,7 +387,18 @@ void App::draw(bool screenshot) {
         filter_closed_at = s.GetTicks();
     }
     filter_was_open = filter_sheet_open;
-    sync_view_motion(s.GetTicks());
+    const auto frame_now = s.GetTicks();
+    if (revealing) {
+        reveal_age = frame_now - reveal_at;
+        revealing = reveal_age < reveal_ms && world_visible() && preferences.animations && !launching &&
+                    settings.page != Page::PinPad && !cc.shade.visible();
+        // Invalidate the first clean frame too, so the last glints never remain on an idle upper panel.
+        top_seen.clear();
+        if (revealing) {
+            ++reveal_frames;
+        }
+    }
+    sync_view_motion(frame_now);
     const auto reads =
                    library_cache.counters.file_reads + media.counters.file_reads + shader_preview.counters.file_reads,
                checks = library_cache.counters.stamp_checks + media.counters.stamp_checks +
@@ -375,6 +441,10 @@ void App::draw(bool screenshot) {
             cc_page_under(surfaces[0].renderer, 480);
         }
         cc_draw_bottom(surfaces[0].renderer, 480);
+        if (revealing) {
+            reveal_panel(surfaces[0].renderer, 0, false);
+            reveal_panel(surfaces[0].renderer, 480, true);
+        }
         touch_feedback(surfaces[0].renderer, 480);
         draw_toasts(surfaces[0].renderer, 480);
         loading_overlay(surfaces[0].renderer, 0, false);
@@ -430,11 +500,17 @@ void App::draw(bool screenshot) {
             if (i == 0) {
                 animated_top(renderer, 0);
                 cc_draw_top(renderer, 0);
+                if (revealing) {
+                    reveal_panel(renderer, 0, false);
+                }
             } else {
                 if (!cc_covers()) {
                     cc_page_under(renderer, 0); // under the whole shade the page need not be drawn
                 }
                 cc_draw_bottom(renderer, 0);
+                if (revealing) {
+                    reveal_panel(renderer, 0, true);
+                }
                 touch_feedback(renderer, 0);
                 draw_toasts(renderer, 0);
             }

@@ -272,6 +272,65 @@ inline std::string today() {
     return out;
 }
 
+// A local stamp book. One row per saved friend, with no activity history, names or presence secrets.
+struct StampCard {
+    std::string day, game; // most recent encounter and last accepted DS invitation (header ID only)
+    int days = 0;
+};
+
+using Album = std::map<std::string, StampCard>;
+
+inline bool stamp_day(const std::string& day) {
+    if (day.size() != 10 || day[4] != '-' || day[7] != '-' ||
+        day.substr(0, 4).find_first_not_of("0123456789") != std::string::npos) {
+        return false;
+    }
+    const int year = std::atoi(day.c_str()), month = small(day.substr(5, 2), 1, 12);
+    if (month < 1 || year < 2000) {
+        return false;
+    }
+    const int lengths[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+    const bool leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+    return small(day.substr(8), 1, lengths[month - 1] + (month == 2 && leap)) > 0;
+}
+
+inline bool collect(StampCard& card, const std::string& day) {
+    if (!stamp_day(day) || day <= card.day) {
+        return false;
+    }
+    card.day = day;
+    card.days = std::min(99999, card.days + 1);
+    return true;
+}
+
+inline std::string album_text(const Album& album) {
+    std::string text;
+    for (const auto& [key, card] : album) {
+        text += key + "\t" + card.day + "\t" + std::to_string(card.days) + "\t" + card.game + "\n";
+    }
+    return text;
+}
+
+inline Album read_album(const fs::path& file, const std::vector<Friend>& friends) {
+    Album album;
+    std::ifstream in(file);
+    for (std::string line; std::getline(in, line) && album.size() < friends.size();) {
+        const auto f = split_tabs(line);
+        if (f.size() != 4 || !hex_key(f[0]) || !stamp_day(f[1]) || f[2].empty() || f[2].size() > 5 ||
+            f[2].find_first_not_of("0123456789") != std::string::npos || std::atoi(f[2].c_str()) == 0 ||
+            std::none_of(friends.begin(), friends.end(), [&](const Friend& who) { return who.key == f[0]; })) {
+            continue;
+        }
+        const auto& id = f[3];
+        const bool game =
+            id.size() == 9 && id[4] == '-' &&
+            id.substr(0, 4).find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789") == std::string::npos &&
+            id.substr(5).find_first_not_of("0123456789ABCDEF") == std::string::npos;
+        album.emplace(f[0], StampCard{f[1], game ? id : "", std::atoi(f[2].c_str())});
+    }
+    return album;
+}
+
 // ---- the words ----------------------------------------------------------------------------------------------
 inline std::string room_letter(int room) {
     return std::string(1, char('A' + std::clamp(room, 0, 3)));
@@ -345,9 +404,38 @@ inline int busy_room(const Status& s, int own_room) {
 }
 
 // What the launcher keeps between frames.
+struct Pocket {
+    static constexpr int duration = 15 * 60;
+    bool confirm = false, active = false, ready = false;
+    uint32_t began = 0, polled = 0;
+    int remaining = 0;
+    std::vector<std::string> met; // this walk only, never written to disk
+
+    int seconds_left(uint32_t now) const {
+        const auto elapsed = std::max(0, int32_t(now - began));
+        return std::max(0, duration - elapsed / 1000);
+    }
+
+    bool holds_lid(uint32_t now) const {
+        return active && seconds_left(now) > 0 && (ready || int32_t(now - began) < 10000);
+    }
+
+    std::string clock() const {
+        return std::to_string(remaining / 60) + (remaining % 60 < 10 ? ":0" : ":") + std::to_string(remaining % 60);
+    }
+
+    bool seen(const std::string& key) const { return std::find(met.begin(), met.end(), key) != met.end(); }
+};
+
 struct Ui {
+    Pocket pocket;
     Status status;
     std::vector<Friend> friends;
+    Album album;
+    bool album_dirty = false;
+    uint32_t checked_day = 0;
+    std::string stamp_key;            // open card, stable across presence changes
+    std::string fresh_stamp;          // first new stamp since opening the album
     fs::path folder;                  // the profile's Nearby folder the helper runs for
     int visibility = Friends;         // this profile's choice (nearby/settings.ini)
     std::string said_me, said_status; // the last ME and STATUS lines sent, so a change sends a new one

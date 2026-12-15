@@ -4,7 +4,13 @@
 
 std::map<fs::path, std::optional<std::string>> App::read_theme_source() {
     std::map<fs::path, std::optional<std::string>> result;
-    for (auto path : {o.themes / "light.ini", o.themes / "dark.ini", o.theme}) {
+    std::vector<fs::path> paths{o.themes / "light.ini", o.themes / "dark.ini", o.theme};
+    if (world_index) {
+        for (auto file : {"world.ini", "light.ini", "dark.ini", "layers.txt", "home.txt", "views.txt", "screens.txt"}) {
+            paths.push_back(world().root / file);
+        }
+    }
+    for (const auto& path : paths) {
         if (path.empty()) {
             continue;
         }
@@ -16,7 +22,20 @@ std::map<fs::path, std::optional<std::string>> App::read_theme_source() {
 }
 
 void App::select_theme() {
-    theme = preferences.dark ? dark_theme : light_theme;
+    world_index = 0;
+    for (size_t i = 1; i < worlds.size(); ++i) {
+        if (worlds[i].id == preferences.world) {
+            world_index = i;
+            break;
+        }
+    }
+    preferences.use_world_look(world_index != 0);
+    if (settings.page == Page::Appearance && settings.focus >= theme_rows()) settings.focus = 0;
+    if (world_index) {
+        theme = preferences.dark ? world().dark : world().light;
+    } else {
+        theme = preferences.dark ? dark_theme : light_theme;
+    }
     // The favourite colour on every surface, then the hour, then the accent settled against what they left.
     if (preferences.accent >= 0 && preferences.accent < int(ds_colours.size()) && !preferences.high_contrast) {
         apply_colour_wash(theme, ds_colours[size_t(preferences.accent)].rgb, preferences.dark);
@@ -46,6 +65,7 @@ void App::reload_themes() {
             light = std::move(custom);
         }
     }
+    worlds = discover_worlds(o.themes.parent_path() / "worlds");
     light_theme = std::move(light);
     dark_theme = std::move(dark);
     select_theme();
@@ -73,7 +93,7 @@ void App::remember_appearance(bool announce) {
 }
 
 SDL_Rect App::segment_bounds(int index, int option) {
-    const auto& names = index == 0 ? mode_names : typeface_names;
+    const auto& names = appearance_row_id(settings.page, index, world_index != 0) == 0 ? mode_names : typeface_names;
     int width = std::clamp(std::max(label_width(names[0], 18), label_width(names[1], 18)) + 34, 100, 150),
         left = 574 - 2 * width - 8;
     return {left + 4 + option * width, list_top + row_top(index) - list_scroll + 17, width, 32};
@@ -87,9 +107,9 @@ void App::segment_row(SDL_Renderer* r, int y, int index, const std::string& titl
     dx -= 24;
     settings_card(r, 24 + dx, row, 566, 66, focused);
     round_rect(r, 38 + dx, row + 11, 44, 44, well_radius, focused ? "accent" : "slot");
-    ui_icon(r, index == 0 ? (second ? SettingsIcon::Moon : SettingsIcon::Sun) : SettingsIcon::Type, 60 + dx, row + 33,
+    ui_icon(r, appearance_row_id(settings.page, index, world_index != 0) == 0 ? (second ? SettingsIcon::Moon : SettingsIcon::Sun) : SettingsIcon::Type, 60 + dx, row + 33,
             25, focused ? "on_accent" : "accent");
-    const auto& names = index == 0 ? mode_names : typeface_names;
+    const auto& names = appearance_row_id(settings.page, index, world_index != 0) == 0 ? mode_names : typeface_names;
     // From the drawn row, so the pill rides along with a flick, a bounce or a glide like the rest of the card.
     auto first = segment_bounds(index, 0);
     first.x += dx;
@@ -122,13 +142,13 @@ std::optional<App::ChoiceSpec> App::choice_spec(Page page, int row) {
     if (page != Page::Appearance && page != Page::DisplayOptions) {
         return std::nullopt;
     }
-    switch (appearance_row_id(page, row)) {
+    switch (appearance_row_id(page, row, world_index != 0)) {
     case 4:
         return ChoiceSpec{{"Simple pixel", "Rich"}, preferences.rich_icons ? 1 : 0};
     case 8:
         return ChoiceSpec{{"Carousel", "Column"}, preferences.home_layout};
     case 9:
-        return ChoiceSpec{{"Plain", "Grid"}, preferences.background};
+        return ChoiceSpec{{"Plain", world_index ? "Theme" : "Grid"}, preferences.background};
     default:
         return std::nullopt;
     }
@@ -144,7 +164,7 @@ void App::choose_choice(Page page, int row, int option) {
         dirty = true;
         return;
     }
-    switch (appearance_row_id(page, row)) {
+    switch (appearance_row_id(page, row, world_index != 0)) {
     case 4:
         preferences.rich_icons = option == 1;
         break;
@@ -213,7 +233,7 @@ void App::choice_row(SDL_Renderer* r, int y, int index, const std::string& title
 }
 
 void App::appearance_row(SDL_Renderer* r, int y, int i) {
-    switch (appearance_row_id(settings.page, i)) {
+    switch (appearance_row_id(settings.page, i, world_index != 0)) {
     case 0:
         segment_row(r, y, i, "Colour mode", preferences.dark);
         break;
@@ -253,6 +273,9 @@ void App::appearance_row(SDL_Renderer* r, int y, int i) {
     case 9:
         choice_row(r, y, i, "Background", *choice_spec(settings.page, i));
         break;
+    case 12:
+        list_row(r, y, i, "CORE Worlds", world().name, true, nullptr, false);
+        break;
     case 11:
         list_row(r, y, i, "Time of day", preferences.time_of_day ? "On" : "Off");
         break;
@@ -282,7 +305,7 @@ void App::show_sharing_picker() {
 }
 
 void App::choose_appearance(int choice) {
-    const int row = appearance_row_id(settings.page, settings.focus);
+    const int row = appearance_row_id(settings.page, settings.focus, world_index != 0);
     const bool step = choice != 2;
     switch (row) {
     case 0:
@@ -352,7 +375,7 @@ void App::choose_appearance(int choice) {
         break;
     case 9:
         if (!step) {
-            show_picker("Background", {"Plain", "Grid"}, preferences.background, [this](int n) {
+            show_picker("Background", {"Plain", world_index ? "Theme" : "Grid"}, preferences.background, [this](int n) {
                 preferences.background = n;
                 remember_appearance();
             });
@@ -366,6 +389,22 @@ void App::choose_appearance(int choice) {
             gesture_intro();
         }
         break;
+    case 12: {
+        if (!step) {
+            std::vector<std::string> names;
+            for (const auto& pack : worlds) {
+                names.push_back(pack.name);
+            }
+            show_picker("CORE Worlds", names, int(world_index), [this](int n) {
+                preferences.world = worlds.at(size_t(n)).id;
+                remember_appearance();
+            });
+            return;
+        }
+        const auto next = std::clamp(int(world_index) + (choice ? 1 : -1), 0, int(worlds.size()) - 1);
+        preferences.world = worlds[size_t(next)].id;
+        break;
+    }
     case 11:
         preferences.time_of_day = step ? choice == 1 : !preferences.time_of_day;
         emit_sound(preferences.time_of_day ? MenuCue::Enable : MenuCue::Disable);

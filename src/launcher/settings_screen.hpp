@@ -25,6 +25,7 @@ std::string App::section_summary(int section) {
                    ? join(active_profile().name, locale.text(std::to_string(profiles.profiles().size()) + " profiles"))
                    : locale.text("Just you");
     case 0:
+        if (world_index) return world().name;
         return join(locale.text(preferences.dark ? "Dark" : "Light"), locale.text(accent_name(preferences.accent)));
     case 10:
         return locale.text("Brightness") + " " + std::to_string(system_preferences.brightness) + "%";
@@ -88,6 +89,10 @@ void App::volume_row(SDL_Renderer* r, int y) {
                   row + (hardware.volume ? 7 : 10), hardware.volume ? 22 : 18, "accent", 200);
     }
     const int track = row + 46, position = sound_track_x + value * sound_track_width / 100 + dx;
+    if (world_visible()) {
+        world_level(r, sound_track_x + dx, track + 5, sound_track_width, position, volume_drag, hardware.volume);
+        return;
+    }
     sunken_track(r, sound_track_x - 4 + dx, track - 2, sound_track_width + 8, 14, 7);
     if (position - sound_track_x - dx > 8) {
         glossy_pill(r, sound_track_x + dx, track, std::max(10, position - sound_track_x - dx), 10, 5,
@@ -101,12 +106,16 @@ void App::volume_row(SDL_Renderer* r, int y) {
 
 void App::choice(SDL_Renderer* r, int x, int y, const std::string& title, bool selected, bool focused) {
     move_element(uint32_t(x + y), x, y, 280, 48, focused && selected);
-    alpha_round(r, x, y + 3, 280, 48, 12, shadow_colour(), preferences.dark ? 70 : 26);
-    round_rect(r, x, y, 280, 48, 12, focused ? "accent" : "line");
-    if (selected) {
-        raised_pill(r, x + 2, y + 2, 276, 44, 10, theme.at("accent"), 0, false);
+    if (world_visible()) {
+        world_controls(r, {x, y, 280, 48}, theme.at(selected ? "accent" : focused ? "focus" : "panel"), 0);
     } else {
-        round_rect(r, x + 2, y + 2, 276, 44, 10, "panel");
+        alpha_round(r, x, y + 3, 280, 48, 12, shadow_colour(), preferences.dark ? 70 : 26);
+        round_rect(r, x, y, 280, 48, 12, focused ? "accent" : "line");
+        if (selected) {
+            raised_pill(r, x + 2, y + 2, 276, 44, 10, theme.at("accent"), 0, false);
+        } else {
+            round_rect(r, x + 2, y + 2, 276, 44, 10, "panel");
+        }
     }
     ui_icon(r,
             title == "Cancel"     ? SettingsIcon::Back
@@ -122,6 +131,14 @@ void App::choice(SDL_Renderer* r, int x, int y, const std::string& title, bool s
 }
 
 void App::settings_top(SDL_Renderer* r, int y) {
+    if (world_gallery()) {
+        gallery_top(r, y);
+        return;
+    }
+    if (world_board() && world_stage() && media.ready(r, world().scene)) {
+        board_top(r, y);
+        return;
+    }
     if (picker_storage && settings.page == Page::DeviceInfo && (picker_open || picker_closing())) {
         storage_top(r, y);
         return;
@@ -611,6 +628,33 @@ void App::settings_top(SDL_Renderer* r, int y) {
     // keep the words at the top, over what they draw below.
     const bool network = page == Page::Network || page == Page::Wifi || page == Page::Bluetooth;
     const bool titled = o.game_menu && !model.games.empty(); // the game's name takes the card's lower part
+    if (world_visible() && !zone && !crowded && !o.game_menu && preferences.background &&
+        media.ready(r, world().scene)) {
+        const auto& pack = world();
+        media.draw(r, pack.scene, {0, y + 48, 640, 432}, false, 255, true);
+        const auto& screen = world_screen();
+        const auto heading = page == Page::System ? locale.text(system_row_name(settings.focus)) : locale.text(title);
+        if (screen.layout != ScreenLayout::Native) {
+            world_summary(r, y, symbol, heading, message);
+            return;
+        }
+        const int cx = pack.icon_x, cy = y + (pack.glass ? 174 : pack.icon_y);
+        const int size = pack.glass ? 126 : pack.icon_size;
+        if (pack.glass) {
+            world_orb(r, cx - size / 2, cy - size / 2, size, true);
+        } else {
+            round_rect(r, cx - size / 2 - 6, cy - size / 2 - 6, size + 12, size + 12, 6, "panel");
+        }
+        ui_icon(r, symbol, cx, cy, pack.glass ? 68 : size - 4, "accent");
+        if (message.empty()) {
+            world_caption(r, y, heading);
+        } else {
+            world_case(r, {24, y + 302, 592, 154}, false, false);
+            centered_wrapped(r, heading, y + 318, 24, 540, 1, "ink");
+            centered_wrapped(r, locale.text(message), y + 357, 20, 528, 3, "ink");
+        }
+        return;
+    }
     const int note_y = network ? y + 24 : crowded ? y + 8 : titled ? y + 72 : message.empty() ? y + 128 : y + 96;
     dsi_note(r, note_y, y, symbol,
              zone                   ? timezone_place(focused_zone)
@@ -766,6 +810,10 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
     }
     rect(r, 0, y, 640, 480, "background");
     pattern(r, y, 480, true);
+    if (world_board()) {
+        board_draw(r, y);
+        return;
+    }
     if (o.game_menu && menu_status["state"] == "busy") {
         feedback_arc(r, 320, y + 195, 30, preferences.animations ? (s.GetTicks() % 1600) / 1600.0 : 0, .72,
                      theme.at("accent"), 255, 3);
@@ -792,28 +840,27 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
         settings_header(r, y, "Game switcher");
         SDL_Rect clip{20, y + list_top, 575, list_height};
         s.RenderSetClipRect(r, &clip);
-        for (int i = 0; i < list_count(); i++) {
-            int row = y + list_top + i * list_stride - list_scroll - list_shift();
-            if (row + 66 < y + list_top || row > y + list_top + list_height) {
-                continue;
-            }
+        visible_rows(list_count(), [&](int i, int top, const char*) {
+            int row = y + list_top + top;
             if (i == int(switch_games.size())) {
                 list_row(r, y, i, "Game menu");
-                continue;
+                return;
             }
             int x = 24;
             bool selected = settings.focus == i;
             move_element(uint32_t(i), x, row, 566, 66, selected, list_top, list_top + list_height, 24, 590);
             settings_card(r, x, row, 566, 66, selected); // the same card as every other list
-            game_icon(r, switch_games[i], x + 14, row + 9, 48);
-            raw_label(r, library_title(switch_games[i].title), x + 76, row + 6, 22, "ink", 464);
+            const bool ticket = world_visible() && world_screen().layout == ScreenLayout::Ticket;
+            const int text_x = x + (ticket ? 20 : 76);
+            game_icon(r, switch_games[i], x + (ticket ? 504 : 14), row + 9, 48);
+            raw_label(r, library_title(switch_games[i].title), text_x, row + 6, 22, "ink", 464);
             // In a game the first is the one playing; from the launcher every row is a recent game, by system.
             label(r,
                   home_switcher ? std::string(system_info(switch_games[i].system).name)
                   : i == 0      ? "Resume"
                                 : "Switch game",
-                  x + 76, row + 38, 14, selected ? "accent" : "muted", 464);
-        }
+                  text_x, row + 38, 14, selected ? "accent" : "muted", 464);
+        });
         s.RenderSetClipRect(r, nullptr);
         list_scrollbar(r, y);
         return;
@@ -828,6 +875,13 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
     }
     sync_list();
     int count = list_count();
+    if (world_visible() && !count && settings.page == Page::Album) {
+        settings_header(r, y, "Album");
+        world_case(r, {64, y + 138, 512, 192}, false, false);
+        ui_icon(r, SettingsIcon::Art, 320, y + 198, 64, "accent");
+        centered_wrapped(r, locale.text("No screenshots yet"), y + 252, 22, 472, 2, "ink");
+        return;
+    }
     // Pages that keep their header and controls while their list is empty.
     if (count > 0 || settings.page == Page::Wifi || settings.page == Page::Bluetooth ||
         settings.page == Page::Homebrew || settings.page == Page::Cheats || settings.page == Page::ProfileGames ||
@@ -919,12 +973,8 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
         }
         SDL_Rect clip{20, y + list_top, 575, list_height};
         s.RenderSetClipRect(r, &clip);
-        for (int i = 0; i < count; i++) {
-            const int top = row_top(i) - list_scroll - list_shift();
-            if (top + 66 < -group_caption || top - group_caption > list_height) {
-                continue;
-            }
-            if (const char* group = list_group(i); group && *group) {
+        visible_rows(count, [&](int i, int top, const char* group) {
+            if (group && *group) {
                 label(r, group, 44, y + list_top + top - 25, 15, "muted", 520);
             }
             if (settings.page == Page::Settings) {
@@ -1356,7 +1406,7 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
                     ""};
                 list_row(r, y, i, names[i], enabled || i == 3 ? values[i] : "Unavailable", enabled);
             }
-        }
+        });
         s.RenderSetClipRect(r, nullptr);
         list_scrollbar(r, y);
         if (settings.page == Page::Wifi && !count) {
@@ -1411,40 +1461,10 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
             label(r, mode, 612 - width, y + 29, 18, "muted", width);
         }
         bool busy = menu_status["state"] == "busy";
-        // In a local-wireless session there are no checkpoints: those tiles are the session's (Play together).
-        const bool session = net_session_live();
-        const std::array<std::string, 15> names = {"Resume",
-                                                   session ? "Play together" : "Save checkpoint",
-                                                   session ? "Leave session" : "Load checkpoint",
-                                                   experimental_game() || active_engine() == play_core ? "Graphics"
-                                                                                                       : "Shaders",
-                                                   "Emulator",
-                                                   "Sound",
-                                                   "Brightness",
-                                                   session || !save_tiles_shown() ? "Restart game" : "Save & restart",
-                                                   "Return home",
-                                                   "Controls",
-                                                   "Game switcher",
-                                                   "Cheats",
-                                                   "Screenshot",
-                                                   "Rewind",
-                                                   manual_reading_open() ? "Close manual" : "Manual"};
-        static const std::string port_restart = "Restart port"; // ports have no checkpoint to save first
-        const std::array<SettingsIcon, 15> symbols = {SettingsIcon::Play,
-                                                      session ? SettingsIcon::Wifi : SettingsIcon::Save,
-                                                      session ? SettingsIcon::Back : SettingsIcon::Load,
-                                                      SettingsIcon::Shader,
-                                                      SettingsIcon::Sliders,
-                                                      SettingsIcon::Volume,
-                                                      SettingsIcon::Sun,
-                                                      SettingsIcon::Restart,
-                                                      SettingsIcon::Home,
-                                                      SettingsIcon::Controller,
-                                                      SettingsIcon::Library,
-                                                      SettingsIcon::Spark,
-                                                      SettingsIcon::Art,
-                                                      SettingsIcon::Clock,
-                                                      SettingsIcon::Book};
+        if (world_visible()) {
+            return world_quick_panel(r, y, true);
+        }
+        const auto [names, symbols] = quick_labels();
         // One rule for the page: wide tiles on the top and bottom rows, a 3x3 grid between them,
         // 16 px between tiles. Cheats stays muted outside DSCore or without a database entry.
         // The top row is Resume, Rewind (tile 13) and Screenshot (tile 12), over the grid's three columns.
@@ -1508,7 +1528,7 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
             } else {
                 ui_icon(r, symbols[i], x + width / 2, row + 19, 28, enabled ? "accent" : "muted");
                 int measured = std::min(width - 24, label_width(names[i], 16));
-                const std::string& name = port_game() && i == 7 ? port_restart : names[i];
+                const std::string& name = names[i];
                 measured = std::min(width - 24, label_width(name, 16));
                 label(r, name, x + (width - measured) / 2, row + 37, 16, enabled ? "ink" : "muted", width - 24);
             }
@@ -1627,8 +1647,14 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
             raw_label(r, shown, 584 - label_width(shown, available ? 26 : 18, false),
                       y + card_top + (available ? 5 : 10), available ? 26 : 18, "accent", 200);
         }
-        sunken_track(r, 54, y + track - 2, 532, 14, 7);
         int position = 56 + (value - 5) * 528 / 95;
+        if (world_visible()) {
+            world_level(r, 56, y + track + 5, 528, position, brightness_drag, available);
+            label(r, "5%", 56, y + track + 27, 14, "muted", 100);
+            label(r, "100%", 545, y + track + 27, 14, "muted", 60);
+            return;
+        }
+        sunken_track(r, 54, y + track - 2, 532, 14, 7);
         if (position - 56 > 8) {
             glossy_pill(r, 56, y + track, std::max(10, position - 56), 10, 5, theme.at("accent"));
         }
@@ -1707,9 +1733,6 @@ std::string App::settings_tip(Page page) {
         }
         if (settings.focus == 6 && o.independent) {
             return "Restart the RGDS menu.";
-        }
-        if (settings.focus == (o.rgds_os ? 8 : 9)) {
-            return "Full range and deadzones for both sticks";
         }
         if (settings.focus == (o.rgds_os ? 7 : 8)) {
             return ""; // Run setup again says it all

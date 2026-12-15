@@ -168,6 +168,7 @@ struct MusicUi {
     // Playing under a closed lid: the panels are dark and input is ignored until it opens.
     bool lid_dark = false;
     uint32_t lid_quiet_at = 0;
+    bool lid_walk_only = false;
     uint32_t polled_at = 0;
 
     // Media (media_shelf.hpp): 0 Music, 1 Videos, 2 Books, and what the two shelves show.

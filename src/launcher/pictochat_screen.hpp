@@ -310,9 +310,42 @@ void App::chat_lobby_bottom(SDL_Renderer* r, int y) {
     const Color tint = chat_tint();
     const Uint32 now = s.GetTicks();
     for (int i = 0; i < 4; i++) {
-        const auto box = layout::room(i);
+        const auto box = world_chat_room(i);
         const bool focus = pointer_down ? chat_down(box) : chat_focus == i;
         const int n = chat.people(i), cy = y + box.y + box.h / 2;
+        if (world_visible()) {
+            const bool glass = world().glass;
+            const int cx = box.x + box.w / 2, top = y + box.y;
+            world_case(r, {box.x, top, box.w, box.h}, focus, !glass);
+            if (glass) {
+                world_orb(r, box.x + 15, cy - 43, 86, focus);
+                chat_icon(r, 9 + i, box.x + 58, cy, tint);
+            } else {
+                chat_icon(r, 9 + i, cx, top + 89, tint);
+                for (int stripe = 0; stripe < 3; ++stripe) {
+                    rect(r, box.x + 14, top + 19 + stripe * 6, box.w - 28, 5,
+                         stripe == 0   ? "accent"
+                         : stripe == 1 ? "line"
+                                       : "slot");
+                }
+            }
+            const int tx = glass ? box.x + 112 : box.x + 19, ty = glass ? top + 22 : top + 144;
+            const auto title = locale.text("Chat Room") + " " + char('A' + i);
+            raw_label(r, title, tx, ty, glass ? 22 : 16, "ink", glass ? 175 : 106);
+            chat_icon(r, 8, tx + 16, ty + 57, chat.online ? tint : theme.at("line"));
+            raw_label(r, std::to_string(n) + "/16", tx + 42, ty + 44, 18, "muted", 76);
+            int k = 0;
+            for (int colour : chat.colours_in(i)) {
+                fill_round(r, tx + (k % 8) * 13, ty + 86 + (k / 8) * 13, 10, 10, 5, ds_colours[size_t(colour)].rgb);
+                if (++k == 16) {
+                    break;
+                }
+            }
+            if (focus) {
+                chat_brackets(r, box.x, top, box.w, box.h, tint, 4);
+            }
+            continue;
+        }
         alpha_round(r, box.x, y + box.y + 3, box.w, box.h, 14, shadow_colour(), preferences.dark ? 70 : 22);
         if (focus) {
             fill_round(r, box.x, y + box.y, box.w, box.h, 14, mix_colour(theme.at("panel"), tint, .16));
@@ -409,7 +442,19 @@ void App::chat_naming_bottom(SDL_Renderer* r, int y) {
 void App::chat_lobby_top(SDL_Renderer* r, int y) {
     using namespace pictochat;
     const Color tint = chat_tint();
-    category_icon(r, pictochat_tile, 272, y + 66, 96);
+    if (world_visible() && preferences.background) {
+        media.draw(r, world().scene, {0, y + 48, 640, 432}, false, 255, true);
+        const int size = world().glass ? 96 : world().icon_size;
+        const int x = world().glass ? 320 : world().icon_x, cy = world().glass ? 119 : world().icon_y;
+        if (!world().glass) {
+            round_rect(r, x - size / 2 - 4, y + cy - size / 2 - 4, size + 8, size + 8, 6, "panel");
+        }
+        category_icon(r, pictochat_tile, x - size / 2, y + cy - size / 2, size);
+        world_case(r, {world().glass ? 22 : 150, y + 174, world().glass ? 596 : 474, 80}, false, false);
+        world_case(r, {24, y + 256, 592, 202}, false, false);
+    } else {
+        category_icon(r, pictochat_tile, 272, y + 66, 96);
+    }
     centered(r, "Chat", y + 174, 2, "ink");
     centered(r,
              !chat.status.empty()        ? chat.status
@@ -596,6 +641,9 @@ static bool quiet_settings_top(Page page) {
 }
 
 std::string App::top_signature(Uint32 now) {
+    if (playing_world()) {
+        return {};
+    }
     if (cc.shade.visible()) {
         return {}; // the Control Center's glance: the clock, the song and the shade's own motion
     }
@@ -607,6 +655,11 @@ std::string App::top_signature(Uint32 now) {
     }
     std::ostringstream k;
     const auto accent = theme.at("accent"), background = theme.at("background");
+    if (world_visible() && preferences.animations && now - selected_at < 370) {
+        return {};
+    }
+    k << picker_focus << '|' << world_index << '|' << settings.section << '|' << home_bar_focus << '|' << world_frame << '|' << world_stage()
+      << '|';
     k << home_menu << '|' << home_selected << '|' << model.selected << '|' << model.games.size() << '|' << library_ready
       << collection_loading << summary_ready << summary.generation << picker_open << discovery_active() << '|'
       << status_stamp() << '|' << hardware.battery << hardware.charging
@@ -920,7 +973,7 @@ void App::chat_press(int x, int y) {
     chat_repeat_at = s.GetTicks();
     if (chat.view == View::Lobby) {
         for (int i = 0; i < 4; i++) {
-            if (layout::room(i).has(x, y)) {
+            if (world_chat_room(i).has(x, y)) {
                 chat_focus = i;
                 key_focus_visible = false;
                 chat_join(i);
@@ -1093,7 +1146,21 @@ void App::chat_action(int code) {
             return;
         }
         key_focus_visible = true;
-        if (code == 8) {
+        if (world_visible() && (code == 0 || code == 1 || code == 8 || code == 9)) {
+            const int columns = world().glass ? 2 : 4;
+            if (code == 8) {
+                chat_focus = std::max(0, chat_focus - columns);
+            }
+            if (code == 9) {
+                chat_focus = std::min(4, chat_focus + columns);
+            }
+            if (code == 0 && chat_focus % columns) {
+                --chat_focus;
+            }
+            if (code == 1 && chat_focus < 4 && chat_focus % columns != columns - 1) {
+                ++chat_focus;
+            }
+        } else if (code == 8) {
             chat_focus = std::max(0, chat_focus - 1);
         } else if (code == 9) {
             chat_focus = std::min(4, chat_focus + 1);

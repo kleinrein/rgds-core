@@ -1,0 +1,4 @@
+# y height max-width actions
+34 78 448 resume
+181 122 125 games favorites recent settings
+312 86 125 apps

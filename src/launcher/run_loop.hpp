@@ -433,7 +433,8 @@ int App::run() {
             dirty = true;
         }
         bool launch_transition = launching && preferences.animations &&
-                                 (now - launch_at < 110 || launch_phase == LaunchPhase::Exiting || film_launching());
+                                 (now - launch_at < (world_visible() ? 700u : 110u) ||
+                                  launch_phase == LaunchPhase::Exiting || film_launching());
         if (preferences.animations && homebrew_loading()) {
             dirty = true; // the loader turns
         }
@@ -452,7 +453,8 @@ int App::run() {
         bool rail_animating = update_rail_feedback(now);
         const bool kinetic = kinetics_update(now) || filter_sheet_animating(now);
         bool feedback_active =
-            view_active || rail_animating || kinetic ||
+            revealing || view_active || rail_animating || kinetic ||
+            (world_visible() && preferences.animations && !revealing && now - selected_at < 350u) ||
             (preferences.animations && (shutting_down() || profile_removing || profile_erasing)) ||
             (o.game_menu && menu_status["state"] == "busy" && preferences.animations) ||
             (preferences.animations &&
@@ -493,11 +495,11 @@ int App::run() {
             dirty = true;
         }
         const bool shader_moving = settings.page == Page::ShaderPicker && shader_carousel.update(now);
-        bool animated =
-            zoom_moving ||
-            (preferences.animations && (carousel.update(now) || shader_moving || list_animated ||
-                                        now - selected_at < 190 || (!view_active && now - page_at < 150))) ||
-            (settings.page == Page::ShaderPicker && shader_thumbs_pending);
+        bool animated = zoom_moving ||
+                        (preferences.animations && (carousel.update(now) || shader_moving || list_animated ||
+                                                    (!world_visible() && !revealing && now - selected_at < 190u) ||
+                                                    (!world_visible() && !revealing && !view_active && now - page_at < 150))) ||
+                        (settings.page == Page::ShaderPicker && shader_thumbs_pending);
         watch_notices();
         if (toasts_animating(now) || (!toasts.empty() && toasts.wait_ms(now) <= 1)) {
             animated = true;
@@ -535,6 +537,21 @@ int App::run() {
                 drawn_second = std::time(nullptr);
                 dirty = true;
             }
+        }
+        if (toy.open) {
+            toy_tick(now);
+        }
+        const bool ambient =
+            preferences.animations && !cc.shade.visible() && !sleep_audio_parked &&
+            ((world_gallery() && picker_focus) ||
+             (world_visible() && world().current && !o.game_menu && settings.page == Page::Library && !home_menu &&
+              !systems_menu && !picker_open && !launching && !music_open && !chat_open && !vt.open &&
+              !model.games.empty() && preferences.layout == 0) ||
+             (world_stage() && (world().particles || world().drift || world().orbit || !world().layers.empty()) &&
+              !picker_open));
+        if (ambient && !view_motion.running && now - world_frame >= 33) {
+            world_frame = now;
+            dirty = true;
         }
         enforce_lock(now);
         crash::context.page = int(settings.page);
@@ -674,6 +691,12 @@ int App::run() {
         if (o.game_menu && (!menu_pending_token.empty() || menu_status["state"] == "busy")) {
             wait_ms = std::min(wait_ms, 20);
         }
+        if (playing_world() && toy.playing && !cc.shade.visible() && !sleep_audio_parked) {
+            wait_ms = std::min(wait_ms, std::max(1, int(toy.next - now)));
+        }
+        if (ambient && !view_motion.running) {
+            wait_ms = std::min(wait_ms, std::max(1, 33 - int(now - world_frame)));
+        }
         if (chat_open) {
             wait_ms = std::min(wait_ms, 40);
         }
@@ -715,7 +738,13 @@ int App::run() {
         if (!report) {
             throw std::runtime_error("Cannot write cache report");
         }
-        report << "{\"picker_detail\":" << picker_detail << ",\"detail_lines\":" << detail_lines.size()
+        report << "{\"unlock_frames\":" << reveal_frames << ",\"unlock_active\":" << revealing
+               << ",\"world_id\":" << std::quoted(world().id)
+               << ",\"world_screen\":" << std::quoted(std::string(screen_names[world_screen_index()]))
+               << ",\"world_pitch\":" << row_pitch() << ",\"world_play\":" << playing_world() << ",\"world_cursor\":" << toy.cursor
+               << ",\"world_study\":" << toy.study << ",\"world_steps\":" << toy.notes[0]
+               << ",\"world_playing\":" << toy.playing << ",";
+        report << "\"picker_detail\":" << picker_detail << ",\"detail_lines\":" << detail_lines.size()
                << ",\"detail_scroll\":" << detail_scroll << ",\"picker_open\":" << picker_open
                << ",\"picker_focus\":" << picker_focus << ",\"picker_scroll\":" << picker_scroll
                << ",\"wall_scroll\":" << zoom_scroll[size_t(std::max(0, zoom.target))]
@@ -841,6 +870,8 @@ int App::run() {
                << ",\"here\":" << nearby.status.here.size() << ",\"others\":" << nearby.status.others
                << ",\"friends\":" << nearby.friends.size() << ",\"found\":" << std::quoted(found_text)
                << ",\"sheet\":" << (cc.sheet == cc::Sheet::Nearby) << ",\"looking\":" << nearby.looking
+               << ",\"album\":" << !nearby.stamp_key.empty() << ",\"cards\":" << nearby.album.size()
+               << ",\"pocket\":" << nearby.pocket.active << ",\"met\":" << nearby.pocket.met.size()
                << ",\"doing\":" << std::quoted(nearby.status.here.empty() ? std::string() : nearby.status.here[0].doing)
                << "},";
         // The Store (store_screen.hpp): its tile, section, rows and what A does on each row.

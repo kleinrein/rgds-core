@@ -162,7 +162,15 @@ void App::playtime_top(SDL_Renderer* r, int y) {
     const Color panel = theme.at("panel"), accent = theme.at("accent");
 
     // The ring: all time played, split by system.
-    const int rx = 152, ry = y + 176, radius = 84, band = 18;
+    const bool reverse = world_visible() && !world().glass;
+    const int rx = reverse ? 484 : 152, ry = y + 176, radius = 84, band = 18;
+    if (world_visible()) {
+        if (world().glass) {
+            world_orb(r, rx - 102, ry - 102, 204, false);
+        } else {
+            world_case(r, {rx - 103, ry - 103, 206, 198}, false, false);
+        }
+    }
     smooth_arc(r, rx, ry, radius, band, 0, 1, theme.at("slot"));
     if (summary_ready && group.seconds) {
         // Round caps reach half the band past each end; the gap keeps 3 px between pieces.
@@ -211,7 +219,7 @@ void App::playtime_top(SDL_Renderer* r, int y) {
     }
 
     // The last seven days, today on the right.
-    const int left = 272, right = 592, chart_top = y + 146, chart_bottom = y + 262;
+    const int left = reverse ? 44 : 272, right = left + 320, chart_top = y + 146, chart_bottom = y + 262;
     label(r, "Last 7 days", left, y + 78, 14, "muted", 200);
     const uint64_t week = activity.week(0), before = activity.week(1);
     const std::string total = summary_ready ? playtime_span(week) : "…";

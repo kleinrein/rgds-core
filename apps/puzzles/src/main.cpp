@@ -370,7 +370,10 @@ private:
     }
 
     // ---- the hub ---------------------------------------------------------------------------------------------
-    static Box card_box(int g) { return {16 + g % 2 * 312, 16 + g / 2 * 232, 296, 216}; }
+    Box card_box(int g) const {
+        const int x = 16 + g % 2 * 312, y = 16 + g / 2 * 232;
+        return world_box({x, y, 296, 216}, {x, y + (g % 2 ? 7 : -7), 296, 216}, {x - 4, y - 4, 304, 224});
+    }
 
     void hub(const kit::Input& in, double dt) {
         if (in.buttons_used) {

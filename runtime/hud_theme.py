@@ -2,7 +2,7 @@
 
 The bridge draws these itself, so it is handed the launcher's palette as
 RGDS_HUD_THEME=panel,ink,muted,accent,line (RRGGBB): the user's light or dark
-mode from themes/, recoloured by the favourite colour chosen in settings.
+mode from themes/. Classic also applies the user's favourite colour.
 """
 import re
 from pathlib import Path
@@ -44,9 +44,18 @@ def hud_theme(app, data):
     try:
         mode = "dark" if read_fields(Path(data) / "preferences.ini").get("mode") == "dark" else "light"
         theme = read_fields(Path(app) / "themes/default" / f"{mode}.ini")
-        colours = {key: _rgb(theme[key]) for key in KEYS + ("background",)}
         ui = read_fields(Path(data) / "ui.ini")
-        index = int(ui.get("accent", "-1"))
+        custom = False
+        world = ui.get("world", "")
+        if re.fullmatch(r"[a-z0-9_-]{1,48}", world):
+            folder = Path(app) / "themes/worlds" / world
+            if (folder / "scene.bmp").is_file() and read_fields(folder / "world.ini").get("schema") == "1":
+                palette = read_fields(folder / f"{mode}.ini")
+                if palette.get("schema") == "1":
+                    theme = palette
+                    custom = True
+        colours = {key: _rgb(theme[key]) for key in KEYS + ("background",)}
+        index = -1 if custom else int(ui.get("accent", "-1"))
         if 0 <= index < len(DS_COLOURS):
             toward = (255, 255, 255) if mode == "dark" else (0, 0, 0)
             accent = _rgb(DS_COLOURS[index])

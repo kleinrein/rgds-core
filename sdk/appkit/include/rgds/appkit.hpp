@@ -471,6 +471,11 @@ public:
 
     // Kit services, for use inside the callbacks.
     const Look& look() const;
+    // Use the same box in touch, drawing and any flight endpoints.
+    Box world_box(Box classic, Box glass, Box paper) const {
+        const auto material = look().material;
+        return material == Look::Material::Glass ? glass : material == Look::Material::Paper ? paper : classic;
+    }
     const Font& font() const;
     // Draw a panel again at the end of this step (both when none is named). Nothing is drawn otherwise.
     void redraw();

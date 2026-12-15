@@ -157,9 +157,35 @@ int App::key_hints(SDL_Renderer* r, int x, int cy, const std::vector<KeyHint>& h
 
 void App::dsi_note(SDL_Renderer* r, int y, int screen, SettingsIcon symbol, const std::string& title) {
     const int x = 24, top = screen + top_card_y, w = 592, h = top_card_h;
-    alpha_round(r, x, top + 3, w, h, 18, shadow_colour(), preferences.dark ? 60 : 20);
-    fill_round(r, x, top, w, h, 18, theme.at("accent"));
-    fill_round(r, x + 2, top + 2, w - 4, h - 4, 16, theme.at("panel"));
+    if (world_visible()) {
+        world_case(r, {x, top, w, h}, false, false);
+        const auto& screen_layout = world_screen();
+        if (screen_layout.layout == ScreenLayout::Cove || screen_layout.layout == ScreenLayout::Ticket) {
+            const bool right = screen_layout.layout == ScreenLayout::Ticket;
+            const int cx = right ? 544 : 96, cy = y + 130;
+            if (world().glass) {
+                world_orb(r, cx - 40, cy - 40, 80, false);
+            } else {
+                world_case(r, {cx - 40, cy - 40, 80, 80}, true, true);
+            }
+            if (!world_icon(r, screen_layout.icon, cx - 29, cy - 29, 58)) {
+                ui_icon(r, symbol, cx, cy, 40, "accent");
+            }
+            raw_label(r, title, right ? 56 : 154, centred_label_y(title, 26, cy), 26, "ink", 430);
+            return;
+        }
+        if (world().glass) {
+            world_orb(r, 288, y + 80, 64, false);
+        } else {
+            for (int i = 0; i < 12; ++i) {
+                round_rect(r, x + 28 + i * 48, top + 10, 9, 12, 4, "line");
+            }
+        }
+    } else {
+        alpha_round(r, x, top + 3, w, h, 18, shadow_colour(), preferences.dark ? 60 : 20);
+        fill_round(r, x, top, w, h, 18, theme.at("accent"));
+        fill_round(r, x + 2, top + 2, w - 4, h - 4, 16, theme.at("panel"));
+    }
     ui_icon(r, symbol, 320, y + 118, 40, "accent");
     centered_wrapped(r, title, y + 148, 24, 540, 1, "ink");
 }
@@ -274,7 +300,24 @@ void App::loading_overlay(SDL_Renderer* r, int y, bool lower) {
     double wash = launch_phase == LaunchPhase::Exiting && launch_handoff ? launch_exit_opacity : opacity;
     s.SetRenderDrawColor(r, background.r, background.g, background.b, Uint8((lower ? 224 : 172) * wash));
     s.RenderFillRect(r, &panel);
-    if (lower && opacity > 0) {
+    if (world_visible() && (lower || !left_off.shown)) {
+        world_layers(r, y, lower, true, opacity);
+    }
+    if (lower && opacity > 0 && world_visible()) {
+        const double phase = preferences.animations ? (now - launch_at) * .006 : 0;
+        const auto ink = theme.at("accent");
+        for (int i = 0; i < 8; ++i) {
+            if (world().tide) {
+                const double a = phase + i * .785398;
+                const int size = 6 + i;
+                alpha_round(r, 320 + int(34 * std::cos(a)) - size / 2, y + 240 + int(34 * std::sin(a)) - size / 2, size,
+                            size, size / 2, ink, int((72 + i * 24) * opacity));
+            } else {
+                const int rise = int(5 * std::max(0., std::sin(phase * 2 - i * .65))) * 3;
+                blend_rect(r, 260 + 15 * i, y + 234 - rise, 11, 12 + rise, ink, int(240 * opacity));
+            }
+        }
+    } else if (lower && opacity > 0) {
         // Eight small DS-style blocks: no card, labels, textures or artwork.
         static const std::array<std::pair<int, int>, 8> offsets = {
             {{0, -23}, {16, -16}, {23, 0}, {16, 16}, {0, 23}, {-16, 16}, {-23, 0}, {-16, -16}}};
@@ -300,6 +343,9 @@ void App::loading_overlay(SDL_Renderer* r, int y, bool lower) {
 }
 
 void App::glossy_pill(SDL_Renderer* r, int x, int y, int w, int h, int radius, Color base, double press, bool sheen) {
+    if (world_visible() && w >= 32 && h >= 18) {
+        return world_controls(r, {x, y, w, h}, base, press);
+    }
     radius = std::clamp(radius, 0, std::min(w, h) / 2);
     const Color white{255, 255, 255}, black{0, 0, 0};
     const int lum = (base.r * 3 + base.g * 6 + base.b) / 10;
@@ -346,7 +392,18 @@ void App::footer_button(SDL_Renderer* r, int x, int y, int w, const std::string&
                         bool primary, bool pressed, Color* tint) {
     const Color fill = primary ? (tint ? *tint : theme.at("accent")) : theme.at(pressed ? "focus" : "panel"),
                 ink = primary ? (tint ? tile_ink(*tint) : theme.at("on_accent")) : theme.at("ink");
-    raised_pill(r, x, y, w, 40, 12, fill, pressed ? 1 : 0);
+    if (world_visible() && !tint && world().finish != World::Finish::Standard) {
+        world_case(r, {x, y + (pressed ? 2 : 0), w, 40}, primary || pressed, false);
+        if (primary) fill_round(r, x + 2, y + 2 + (pressed ? 2 : 0), w - 4, 36, world().radius - 2, fill);
+    } else if (world_visible() && !tint && world().glass && !preferences.dark) {
+        world_gel(r, {x, y + (pressed ? 2 : 0), w, 40}, primary);
+    } else if (world_visible() && !world().glass) {
+        round_rect(r, x, y + 4, w, 40, 6, preferences.dark ? "line" : "ink");
+        fill_round(r, x, y + (pressed ? 2 : 0), w, 40, 6, fill);
+        alpha_round(r, x + 6, y + 3, w - 12, 2, 1, {255, 255, 255}, 96);
+    } else {
+        raised_pill(r, x, y, w, 40, 12, fill, pressed ? 1 : 0);
+    }
     const int sink = pressed ? 2 : 0;
     int tx = x + 18;
     if (!badge.empty()) {

@@ -2241,6 +2241,8 @@ int Runtime::run(int argc, char** argv) {
             std::fprintf(stderr, "appkit: appearance: %s, the defaults instead\n", e.what());
         }
         look = play::make_look(prefs.dark, prefs.accent, prefs.high_contrast);
+        play::apply_world(look, prefs.world);
+        prefs.use_world_look(look.material != play::Look::Material::Classic);
         look.grid = prefs.background == 1;
         look.pixel_text = prefs.pixel;
         look.rich_icons = prefs.rich_icons;

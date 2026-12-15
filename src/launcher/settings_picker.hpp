@@ -500,7 +500,8 @@ void App::render_picker_body(SDL_Renderer* r, int y) {
     float progress = !preferences.animations ? 1.f
                      : closing               ? 1.f - std::min(1.f, (now - picker_closed_at) / sheet_out_ms())
                                              : std::min(1.f, (now - picker_at) / sheet_in_ms());
-    const float ease = progress * progress * progress * (progress * (6 * progress - 15) + 10);
+    const float ease = world_visible() ? progress * (2.f - progress)
+                                       : progress * progress * progress * (progress * (6 * progress - 15) + 10);
     const int height = 414 - picker_top(); // the card at rest ends just above the footer
     int top = y + picker_top() + int(std::lround((height + 24) * (1 - ease)));
     s.SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
@@ -511,7 +512,13 @@ void App::render_picker_body(SDL_Renderer* r, int y) {
     SDL_Rect sheet_clip{0, y, 640, 424}; // the footer line stays in front of a moving sheet
     s.RenderSetClipRect(r, &sheet_clip);
     settings_card(r, 24, top, 592, height);
-    round_rect(r, 294, top + 8, 52, 4, 2, "line");
+    if (world_visible() && !world().glass) {
+        for (int x = 48; x < 600; x += 34) {
+            round_rect(r, x, top + 5, 10, 8, 2, "line");
+        }
+    } else {
+        round_rect(r, 294, top + 8, 52, 4, 2, "line");
+    }
     bool library_modal = picker_title == "Browser layout" || picker_title == "Jump to letter";
     if (library_modal) {
         library_choice_icon(r, picker_title == "Jump to letter" ? 6 : 0, 62, top + 38, 28, "accent");
@@ -585,7 +592,11 @@ void App::render_picker_body(SDL_Renderer* r, int y) {
             if (focused) {
                 alpha_round(r, 40 + dx, row + 3, width, stride - 6, 10, shadow_colour(), preferences.dark ? 70 : 24);
             }
-            round_rect(r, 40 + dx, row, width, stride - 6, 10, focused ? "focus" : "panel");
+            if (world_visible()) {
+                world_controls(r, {40 + dx, row, width, stride - 6}, theme.at(focused ? "focus" : "panel"), 0);
+            } else {
+                round_rect(r, 40 + dx, row, width, stride - 6, 10, focused ? "focus" : "panel");
+            }
             if (focused) {
                 round_rect(r, 40 + dx, row + (stride - 34) / 2, 4, 28, 2, "accent");
             }
@@ -614,8 +625,20 @@ void App::render_picker_body(SDL_Renderer* r, int y) {
                 request_icon(r, picker_games[size_t(i)]);
                 game_icon(r, picker_games[size_t(i)], 58 + dx, row + (stride - 6) / 2 - 16, 32);
             }
-            const int text_left = palette ? 148 : layout || swatch ? 98 : icon ? 102 : 58;
-            const int text_trim = palette ? 184 : layout || swatch ? 134 : icon ? 138 : 94;
+            if (world_gallery() && size_t(i) < worlds.size()) {
+                const auto& pack = worlds[size_t(i)];
+                const auto& palette_set =
+                    i ? (preferences.dark ? pack.dark : pack.light) : (preferences.dark ? dark_theme : light_theme);
+                for (int k = 0; k < 3; ++k) {
+                    alpha_round(r, 57 + dx + k * 14, row + (stride - 6) / 2 - 10, 13, 20, pack.glass ? 6 : 2,
+                                palette_set.at(k == 0   ? "accent"
+                                               : k == 1 ? "line"
+                                                        : "ink"),
+                                255);
+                }
+            }
+            const int text_left = world_gallery() ? 110 : palette ? 148 : layout || swatch ? 98 : icon ? 102 : 58;
+            const int text_trim = world_gallery() ? 146 : palette ? 184 : layout || swatch ? 134 : icon ? 138 : 94;
             label(r, picker_options[i], text_left + dx, row + (stride - 30) / 2, 22, "ink", width - text_trim);
             if (i == picker_selected) {
                 ui_icon(r, SettingsIcon::Check, 40 + width - 29 + dx, row + (stride - 6) / 2, 22, "accent");

@@ -450,7 +450,31 @@ void App::album_top(SDL_Renderer* r, int y) {
         }
         return;
     }
-    settings_card(r, 24, y + top_card_y, 592, top_card_h);
+    if (world_visible() && !album.empty()) {
+        const auto& shot = album[size_t(std::clamp(settings.focus, 0, int(album.size()) - 1))];
+        const bool glass = world().glass;
+        const int art = glass ? 20 : 272, info = glass ? 382 : 20;
+        world_case(r, {art, y + 75, 348, 358}, true, !glass);
+        if (!media.draw(r, album_thumb(shot), {art + 15, y + 94, 318, 308}, false, 255, false, world().radius / 2)) {
+            ui_icon(r, SettingsIcon::Art, art + 174, y + 248, 64, "muted");
+        }
+        world_case(r, {info, y + 97, 238, 314}, false, false);
+        raw_wrapped(r, locale.text(shot.title), info + 16, y + 119, 23, 206, 2);
+        label(r, album_date(shot), info + 16, y + 198, 18, "accent", 206);
+        raw_label(r, album_time(shot), info + 16, y + 228, 18, "muted", 206);
+        rect(r, info + 16, y + 267, 205, 2, "line");
+        raw_label(r, std::to_string(settings.focus + 1) + " / " + std::to_string(album.size()), info + 16, y + 277, 16,
+                  "ink", 206);
+        if (status != "READY") {
+            wrapped(r, status, info + 16, y + 310, 15, 206, 4);
+        }
+        return;
+    }
+    if (world_visible()) {
+        world_case(r, {24, y + 132, 592, 260}, false, false);
+    } else {
+        settings_card(r, 24, y + top_card_y, 592, top_card_h);
+    }
     if (album.empty()) {
         ui_icon(r, SettingsIcon::Art, 320, y + 180, 64, "muted");
         centered(r, "No screenshots yet", y + 236, 2, "ink");

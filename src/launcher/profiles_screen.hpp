@@ -113,11 +113,13 @@ void App::open_profile_picker(bool boot) {
 
 SDL_Rect App::profile_tile_box(int index) const {
     // Three to a row, each row centred: 128 px tiles, with the name below.
-    constexpr int cell = 176, tile = 128, row_height = 168;
+    const bool glass = world_visible() && world().glass;
+    const int cell = glass ? 192 : 176, tile = world_visible() ? (glass ? 112 : 120) : 128, row_height = 168;
     const int count = int(profiles.profiles().size()), rows = count > 3 ? 2 : 1;
     const int row = index / 3, in_row = row == 0 ? std::min(count, 3) : count - 3;
     const int left = 320 - in_row * cell / 2, top = rows == 1 ? 150 : 80;
-    return {left + (index % 3) * cell + (cell - tile) / 2, top + row * row_height, tile, tile};
+    const int lift = glass && in_row == 3 && index % 3 == 1 ? -12 : 0;
+    return {left + (index % 3) * cell + (cell - tile) / 2, top + row * row_height + lift, tile, tile};
 }
 
 void App::draw_profile_tile(SDL_Renderer* r, const Profile& profile, int x, int y, int size) {
@@ -221,7 +223,7 @@ void App::choose_profile(int index) {
     commit_profile(index);
 }
 
-void App::commit_profile(int index) {
+void App::commit_profile(int index, bool authenticated) {
     const auto& list = profiles.profiles();
     settings_unlocked = false;
     boot_lock = false;
@@ -232,7 +234,9 @@ void App::commit_profile(int index) {
         dirty = true;
         return;
     }
-    emit_sound(MenuCue::Confirm);
+    if (!authenticated) {
+        emit_sound(MenuCue::Confirm);
+    }
     if (changed) {
         apply_profile();
     }
@@ -250,6 +254,9 @@ void App::commit_profile(int index) {
     picker_at_boot = false;
     if (active_profile().simple) {
         open_kid_home(changed);
+    }
+    if (authenticated) {
+        reveal_after_pin();
     }
     selected_at = s.GetTicks();
     dirty = true;
@@ -291,13 +298,24 @@ void App::profile_picker_bottom(SDL_Renderer* r, int y) {
     // Not the settings header: at boot there is no back.
     const std::string title = locale.text("Who's playing?");
     const int title_width = label_width(title, 28, false);
-    raw_label(r, title, 320 - title_width / 2, y + 24, 28, "ink", 600);
+    if (world_visible()) {
+        pattern(r, y, 480, true);
+        const int left = world().glass ? 320 - std::min(title_width, 528) / 2 : 42;
+        world_case(r, {left - 18, y + 10, std::min(title_width, 528) + 36, 52}, false, false);
+        raw_label(r, title, left, y + 19, 28, "ink", 528);
+    } else {
+        raw_label(r, title, 320 - title_width / 2, y + 24, 28, "ink", 600);
+    }
     const auto& list = profiles.profiles();
     for (int i = 0; i < int(list.size()); i++) {
         const auto box = profile_tile_box(i);
         const bool pressed = pointer_down && point_in(box, contact_x, contact_y) && point_in(box, down_x, down_y);
+        if (world_visible()) {
+            const bool focused = settings.focus == i;
+            world_case(r, {box.x - 12, y + box.y - 8, box.w + 24, box.h + 56}, focused, !world().glass);
+        }
         draw_profile_tile(r, list[size_t(i)], box.x, y + box.y + (pressed ? 2 : 0), box.w);
-        if (settings.focus == i) {
+        if (settings.focus == i && !world_visible()) {
             chat_brackets(r, box.x - 2, y + box.y - 2, box.w + 4, box.h + 4, theme.at("accent"), 4);
         }
         if (!required_pin(i).empty()) {
@@ -306,9 +324,10 @@ void App::profile_picker_bottom(SDL_Renderer* r, int y) {
             ui_icon(r, SettingsIcon::Key, box.x + box.w - 18, y + box.y + 18, 16, "accent");
         }
         const std::string& name = list[size_t(i)].name;
-        const int width = std::min(168, label_width(name, 20, false));
+        const int cap = world_visible() ? box.w + 10 : 168;
+        const int width = std::min(cap, label_width(name, 20, false));
         // Low enough to clear the Kids mark on the tile's edge.
-        raw_label(r, name, box.x + box.w / 2 - width / 2, y + box.y + box.h + 22, 20, "ink", 168);
+        raw_label(r, name, box.x + box.w / 2 - width / 2, y + box.y + box.h + 22, 20, "ink", cap);
     }
     std::vector<KeyHint> hints = {{"A", "Play"}};
     if (!picker_at_boot && !profiles.active_unclear()) {
@@ -319,7 +338,15 @@ void App::profile_picker_bottom(SDL_Renderer* r, int y) {
 
 void App::profile_card_top(SDL_Renderer* r, int y, const Profile& profile) {
     const int top = y + top_card_y + (top_card_h - 240) / 2;
-    settings_card(r, 24, top, 592, 240);
+    if (world_visible()) {
+        if (preferences.background) {
+            media.draw(r, world().scene, {0, y + 48, 640, 432}, false, 255, true);
+        }
+        world_case(r, {24, top, 220, 240}, true, !world().glass);
+        world_case(r, {246, top, 370, 240}, false, false);
+    } else {
+        settings_card(r, 24, top, 592, 240);
+    }
     draw_profile_tile(r, profile, 48, top + 32, 176);
     raw_label(r, profile.name, 248, top + 34, 36, "ink", 344);
     std::string kind = locale.text(profile.owner()      ? "Owner"
@@ -1412,11 +1439,12 @@ void App::open_profile_games(int tab) {
     games_rows.clear();
     games_entries.clear();
     games_rules = VisibilityRules{};
-    if (const auto* profile = edited_profile()) {
+    const auto* profile = edited_profile();
+    if (profile) {
         games_rules = visibility_rules(*profile);
     }
-    // Every system's folders: this lists what any profile could see, even with other systems switched off here.
-    games_reader.request(o.data, ds_games, o.system_roots);
+    // Include the chosen profile's virtual 3DS SD card, even with other systems switched off here.
+    games_reader.request(o.data, ds_games, o.system_roots, profile ? profile->root : o.player);
     settings.page = Page::ProfileGames;
     settings.focus = 0;
     list_scroll = 0;
@@ -2161,14 +2189,14 @@ void App::pin_submit() {
     pin_digits.clear();
     std::error_code ec;
     fs::remove(o.data / "profiles/pin-state.ini", ec);
-    emit_sound(MenuCue::Confirm);
     if (pin_purpose == PinPurpose::Enter) {
-        commit_profile(pin_profile);
+        commit_profile(pin_profile, true);
         return;
     }
     settings_unlocked = true;
     settings.page = pin_target_page;
     settings.focus = pin_target_focus;
+    reveal_after_pin();
     if (pin_target_page == Page::Keyboard) {
         s.StartTextInput();
     }
@@ -2217,9 +2245,14 @@ void App::pin_press(int key) {
     dirty = true;
 }
 
-// 1 to 9 in three rows, then Cancel, 0 and Delete: round keys on a 128 x 80 grid, centred on the lower screen.
+// Drawing and touch share the keypad geometry, including the wider ticket keys.
 SDL_Rect App::pin_key_box(int key) const {
-    const int cx = 192 + (key % 3) * 128, cy = 124 + (key / 3) * 80;
+    const auto layout = world_visible() ? world_screen().layout : ScreenLayout::Native;
+    const int pitch = layout == ScreenLayout::Ticket ? 158 : layout == ScreenLayout::Island ? 100 : 128;
+    const int cx = 320 + (key % 3 - 1) * pitch, cy = 124 + (key / 3) * 80;
+    if (layout == ScreenLayout::Ticket) {
+        return {cx - 72, cy - 34, 144, 68};
+    }
     return {cx - pin_key_radius - 4, cy - pin_key_radius - 4, 2 * pin_key_radius + 8, 2 * pin_key_radius + 8};
 }
 
@@ -2316,11 +2349,16 @@ void App::pin_screen(SDL_Renderer* r, int y) {
             }
             continue;
         }
-        if (focused) {
-            smooth_arc(r, cx, cy, radius + 5, 3, 0, 1, accent);
+        if (world_visible() && world_screen().layout == ScreenLayout::Ticket) {
+            world_case(r, {box.x, y + box.y, box.w, box.h}, focused, true);
+            fill_round(r, box.x + 5, y + box.y + 5, box.w - 10, box.h - 10, 5, blend(panel, accent, lit));
+        } else {
+            if (focused) {
+                smooth_arc(r, cx, cy, radius + 5, 3, 0, 1, accent);
+            }
+            smooth_arc(r, cx, cy + 2, radius / 2, radius, 0, 1, shadow_colour(), preferences.dark ? 70 : 34);
+            smooth_arc(r, cx, cy, radius / 2, radius, 0, 1, blend(panel, accent, lit)); // a disc: a ring to its centre
         }
-        smooth_arc(r, cx, cy + 2, radius / 2, radius, 0, 1, shadow_colour(), preferences.dark ? 70 : 34);
-        smooth_arc(r, cx, cy, radius / 2, radius, 0, 1, blend(panel, accent, lit)); // a disc: a ring to its centre
         const Color ink = blend(theme.at("ink"), theme.at("on_accent"), lit),
                     soft = blend(theme.at("muted"), theme.at("on_accent"), lit);
         const std::string digit(1, char('0' + (key == 10 ? 0 : key + 1)));
@@ -2337,7 +2375,28 @@ void App::pin_screen(SDL_Renderer* r, int y) {
 
 void App::pin_top(SDL_Renderer* r, int y) {
     const int top = y + top_card_y + (top_card_h - 240) / 2;
-    settings_card(r, 24, top, 592, 240);
+    const bool themed = world_visible(), surf = themed && world().glass;
+    if (themed) {
+        if (preferences.background) {
+            media.draw(r, world().scene, {0, y + 48, 640, 432}, false, 255, true);
+        }
+        if (surf) {
+            world_case(r, {42, top, 556, 240}, false, false);
+            world_orb(r, 283, top - 56, 74, true);
+            ui_icon(r, SettingsIcon::Key, 320, top - 19, 40, "accent");
+        } else {
+            world_case(r, {24, top, 592, 240}, false, false);
+            world_case(r, {42, top + 22, 110, 126}, true, true);
+            ui_icon(r, SettingsIcon::Key, 97, top + 78, 56, "accent");
+            for (int i = 0; i < 10; ++i) {
+                rect(r, 166, top + 25 + 12 * i, 2, 6, "line");
+            }
+        }
+    } else {
+        settings_card(r, 24, top, 592, 240);
+    }
+    const int center = themed && !surf ? 384 : 320;
+    const int limit = themed ? (surf ? 512 : 394) : 544;
     const auto& list = profiles.profiles();
     const std::string name = pin_purpose == PinPurpose::Enter && pin_profile < int(list.size())
                                  ? list[size_t(pin_profile)].name
@@ -2349,12 +2408,12 @@ void App::pin_top(SDL_Renderer* r, int y) {
     } else {
         title = locale.text(pin_purpose == PinPurpose::Set ? "Choose a PIN" : "Enter it again");
     }
-    const int title_width = std::min(544, label_width(title, 28, false));
-    raw_label(r, title, 320 - title_width / 2, top + 28, 28, "accent", 544);
+    const int title_width = std::min(limit, label_width(title, 28, false));
+    raw_label(r, title, center - title_width / 2, top + 28, 28, "accent", limit);
     const std::string about = pin_purpose == PinPurpose::Unlock ? locale.text("This needs a grown-up.") : name;
-    const int about_width = std::min(544, label_width(about, 18, false));
+    const int about_width = std::min(limit, label_width(about, 18, false));
     if (pin_purpose == PinPurpose::Enter || pin_purpose == PinPurpose::Unlock) {
-        raw_label(r, about, 320 - about_width / 2, top + 72, 18, "muted", 544);
+        raw_label(r, about, center - about_width / 2, top + (themed ? 69 : 72), 18, "muted", limit);
     }
     // Four dots. The newest one pops as it fills; a wrong PIN shakes them, red, before they empty.
     const Uint32 now = s.GetTicks();
@@ -2367,14 +2426,35 @@ void App::pin_top(SDL_Renderer* r, int y) {
     const int filled = shaking ? pin_shake_dots : int(pin_digits.size());
     const Color wrong{214, 58, 58};
     for (int i = 0; i < 4; i++) {
-        const int cx = 320 - 63 + i * 42 + shift, cy = top + 122;
+        const int pitch = themed ? (surf ? 58 : 74) : 42;
+        const int cx = center + (2 * i - 3) * pitch / 2 + shift, cy = top + 122;
         int radius = 9;
         if (!shaking && i == filled - 1 && preferences.animations && now - pin_pop_at < pin_pop_ms) {
             const float t = float(now - pin_pop_at) / pin_pop_ms;
             radius = int(std::lround(9 + 4 * std::sin(t * 3.14159265))); // out and back
             micro_until = std::max(micro_until, pin_pop_at + pin_pop_ms + 20);
         }
-        if (i < filled) {
+        if (themed) {
+            const Color ink = shaking ? wrong : theme.at("accent");
+            if (surf) {
+                const int d = 2 * radius + 16;
+                fill_round(r, cx - d / 2, cy - d / 2, d, d, d / 2, i < filled ? ink : theme.at("line"));
+                if (i >= filled) {
+                    round_rect(r, cx - 14, cy - 14, 28, 28, 14, "slot");
+                }
+                round_rect(r, cx - 8, cy - 10, 12, 6, 3, "on_accent");
+            } else {
+                round_rect(r, cx - 30, cy - 17, 60, 34, 5, "line");
+                round_rect(r, cx - 28, cy - 15, 56, 30, 4, "slot");
+                if (i < filled) {
+                    const int h = 2 * radius + 4;
+                    fill_round(r, cx - 23, cy - h / 2, 46, h, 3, ink);
+                    for (int j = -1; j <= 1; ++j) {
+                        rect(r, cx + j * 6 - 1, cy - 6, 2, 12, "on_accent");
+                    }
+                }
+            }
+        } else if (i < filled) {
             smooth_arc(r, cx, cy, radius / 2, radius + radius % 2, 0, 1, shaking ? wrong : theme.at("accent"));
         } else {
             smooth_arc(r, cx, cy, 8, 2, 0, 1, theme.at("muted"));
@@ -2386,9 +2466,10 @@ void App::pin_top(SDL_Renderer* r, int y) {
                              : pin_purpose == PinPurpose::Set && new_profile_flow
                                  ? locale.text("Without one this profile is not locked. Cancel skips it.")
                                  : std::string();
-    const int width = std::min(544, label_width(line, 18, false));
+    const int line_width = surf ? 514 : 544;
+    const int width = std::min(line_width, label_width(line, 18, false));
     if (!line.empty()) {
-        raw_label(r, line, 320 - width / 2, top + 160, 18, shaking || !pin_message.empty() ? "ink" : "muted", 544);
+        raw_label(r, line, 320 - width / 2, top + 160, 18, shaking || !pin_message.empty() ? "ink" : "muted", line_width);
     }
     const bool lock = boot_lock && pin_purpose == PinPurpose::Enter;
     key_hints(r, 320, top + 212, {{"A", "Type"}, {"X", "Delete"}, {"B", lock ? "Switch profile" : "Cancel"}}, 0);

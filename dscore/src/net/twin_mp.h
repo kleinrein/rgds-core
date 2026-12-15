@@ -48,6 +48,9 @@ public:
 
   void set_peer_alive(std::function<bool()> alive) { alive_ = std::move(alive); }
 
+  // A sender can stall behind its hidden console while the remote handheld waits for a lost input.
+  void set_on_stall(std::function<void()> callback) { on_stall_ = std::move(callback); }
+
   // The frontend knows the other has left (its process ended): the same as the block saying so.
   void mark_peer_gone();
   // This side is ending: says so in the block (the destructor does too; a signal handler can call this).
@@ -83,7 +86,7 @@ public:
   // race frame cost 10.6 ms on the RG DS Plus, at 512 us 7.4 ms (the host console's own cost), 2 ms no better.
   static constexpr u64 kDefaultLead = 34318;
 
-  // Spins on the other's clock, for the log.
+  // Waits on the other console, for the log.
   unsigned long long waits() const { return waits_; }
 
   double wait_ms() const { return wait_ns_ / 1e6; }
@@ -96,12 +99,13 @@ private:
   // one can still come; null when there is none.
   const Msg* front(u64 by);
   void pop();
-  // Waits until the other's clock is at least `t`.
-  void wait_for(u64 t);
+  // A reply wait also ends when a message is queued.
+  void wait_for(u64 t, bool or_packet = false);
   int take(const Msg* m, u8* data, u64* timestamp);
 
   std::string err_;
   std::function<bool()> alive_;
+  std::function<void()> on_stall_;
   bool peer_gone_ = false;
   int patience_ms_ = 0;
   struct Patience;

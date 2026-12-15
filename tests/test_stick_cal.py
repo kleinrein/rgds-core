@@ -2,6 +2,7 @@
 launcher: compiled here with the host's C compiler. The launcher's screen is driven at the end."""
 import os
 import shutil
+import struct
 import subprocess
 import tempfile
 import unittest
@@ -117,11 +118,12 @@ class StickCalibrationScreen(unittest.TestCase):
         """The line of the stored file that the pad is given."""
         return self.saved.read_text().splitlines()[0]
 
-    def run_ui(self, script, seconds=3, device=False):
+    def run_ui(self, script, seconds=3, device=False, model='rg-ds'):
         path = self.root / 'input'
         # Settings > Controls, down to its fifth row, A.
         path.write_text(''.join(f'{100 + i * 60} key Down\n' for i in range(4)) + '800 key A\n' + script)
         env = dict(os.environ, SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy', RGDS_STICK_LIVE=str(self.live))
+        env['RGDS_DEVICE_MODEL'] = model
         if device:
             env.update(RGDS_SESSION_PLATFORM='independent', RGDS_INPUT_PROFILE='mainline-rg-ds', RGDS_OS='1')
         result = subprocess.run(
@@ -131,7 +133,7 @@ class StickCalibrationScreen(unittest.TestCase):
                 str(self.data), '--state',
                 str(self.root / 'state'), '--input-script',
                 str(path), '--seconds',
-                str(seconds), '--settings', '--section', 'controls'
+                str(seconds), '--settings', '--section', 'controls', '--screenshot', str(self.root / 'screen.bmp')
             ],
             cwd=ROOT,
             env=env,
@@ -142,11 +144,46 @@ class StickCalibrationScreen(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     # Calibrate, Next, then every axis to both ends; the left stick only reaches 0.8 to the left.
-    MOVES = (
+    LEFT_MOVES = (
         '1900 joy-axis 0 32767\n1950 joy-axis 0 -26214\n2000 joy-axis 1 32767\n2050 joy-axis 1 -32768\n'
+    )
+    MOVES = LEFT_MOVES + (
         '2100 joy-axis 2 32767\n2150 joy-axis 2 -32768\n2200 joy-axis 3 32767\n2250 joy-axis 3 -32768\n'
     )
     SWEEP = '1000 key A\n1700 key A\n' + MOVES
+
+    def test_preview_shows_only_the_fitted_sticks(self):
+        for model, expected in [('rg-ds-plus', [320]), ('rg-ds', [172, 468])]:
+            with self.subTest(model=model):
+                self.run_ui('', seconds=2, model=model)
+                bmp = (self.root / 'screen.bmp').read_bytes()
+                offset = struct.unpack_from('<I', bmp, 10)[0]
+                width, height = struct.unpack_from('<ii', bmp, 18)
+
+                # The resting dot at each gauge centre contrasts with the plain card.
+                def pixel(x):
+                    start = offset + ((height - 1 - 250) * width + x) * 4
+                    return bmp[start:start + 3]
+
+                self.assertEqual([x for x in (172, 320, 468) if pixel(x) != pixel(48)], expected)
+
+    def test_plus_uses_only_the_left_stick_even_with_phantom_axes(self):
+        # A held RX must neither block Next nor contribute to the resting deadzone.
+        self.run_ui(
+            '1000 key A\n1200 joy-axis 2 32767\n1700 key A\n' + self.LEFT_MOVES + '2500 key A\n',
+            device=True,
+            model='rg-ds-plus'
+        )
+        self.assertEqual(self.stored(), '0 0 0 1396 1746 0 1746 1746 0 1800 1800 0 1800 1800')
+        self.assertEqual(self.live.read_text(), self.stored() + '\n')
+
+    def test_original_still_requires_right_stick(self):
+        self.run_ui('1000 key A\n1700 key A\n' + self.LEFT_MOVES + '2500 key A\n', device=True)
+        self.assertFalse(self.saved.exists())
+
+    def test_plus_still_requires_all_four_directions(self):
+        self.run_ui(self.SWEEP.replace('2050 joy-axis 1 -32768\n', '') + '2500 key A\n', model='rg-ds-plus')
+        self.assertFalse(self.saved.exists())
 
     def test_calibrating_saves_and_applies_the_travel(self):
         self.run_ui(self.SWEEP + '2500 key A\n')

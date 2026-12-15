@@ -1476,8 +1476,19 @@ void Snake::draw_bottom(Canvas& c) {
     c.fill_rect(24, 77, 592, 1, l.line);
     c.fill_rect(24, 76, 44, 2, l.accent);
     // Score and best, in the dots of the old phones. The score counts what has dropped in from above.
-    play::card(c, l, Box{24, card_y, 592, card_h});
-    c.fill_rect(320, card_y + 16, 1, card_h - 32, l.line);
+    if (l.material == play::Look::Material::Glass) {
+        play::card(c, l, Box{24, card_y, 278, card_h}, true);
+        play::card(c, l, Box{320, card_y, 296, card_h});
+    } else {
+        play::card(c, l, Box{24, card_y, 592, card_h});
+        if (l.material == play::Look::Material::Paper) {
+            for (int y = card_y + 8; y < card_y + card_h - 6; y += 10) {
+                c.fill_rect(310, y, 2, 6, l.line);
+            }
+        } else {
+            c.fill_rect(320, card_y + 16, 1, card_h - 32, l.line);
+        }
+    }
     for (int side = 0; side < 2; side++) {
         const int x = side ? 344 : 48;
         kit::text(c, f, x, f.centred(16, card_y + 24), tr(side ? "Best" : "Score"), 16, l.muted);

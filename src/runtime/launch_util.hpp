@@ -252,7 +252,21 @@ inline std::optional<std::string> hud_theme(const fs::path& app, const fs::path&
     static const char* keys[] = {"panel", "ink", "muted", "accent", "line"};
     try {
         auto mode = get(read_fields(player / "preferences.ini"), "mode") == "dark" ? std::string("dark") : "light";
+        const auto ui = read_fields(player / "ui.ini");
         auto theme = read_fields(app / "themes/default" / (mode + ".ini"));
+        bool custom = false;
+        const auto id = get(ui, "world");
+        if (!id.empty() && id.size() <= 48 &&
+            id.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789-_") == std::string::npos) {
+            auto dir = app / "themes/worlds" / id;
+            if (get(read_fields(dir / "world.ini"), "schema") == "1" && fs::is_regular_file(dir / "scene.bmp")) {
+                auto palette = read_fields(dir / (mode + ".ini"));
+                if (get(palette, "schema") == "1") {
+                    theme = std::move(palette);
+                    custom = true;
+                }
+            }
+        }
         std::map<std::string, hud::Rgb> colours;
         for (auto key : {"panel", "ink", "muted", "accent", "line", "background"}) {
             if (!theme.count(key)) {
@@ -260,7 +274,7 @@ inline std::optional<std::string> hud_theme(const fs::path& app, const fs::path&
             }
             colours[key] = hud::rgb(theme[key]);
         }
-        auto index = parse_int(get(read_fields(player / "ui.ini"), "accent", "-1"));
+        auto index = parse_int(custom ? "-1" : get(ui, "accent", "-1"));
         if (!index) {
             return std::nullopt;
         }

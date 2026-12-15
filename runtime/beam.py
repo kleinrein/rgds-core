@@ -209,6 +209,8 @@ def _cut_utf8(text, limit):
 
 class FakeAir:
     """Adverts as files in one folder: every helper in a test writes its own and reads the others'."""
+    packet = Advert
+
     def __init__(self, folder, ident):
         self.folder = Path(folder)
         self.folder.mkdir(parents=True, exist_ok=True)
@@ -243,7 +245,7 @@ class FakeAir:
             if path == self.mine:
                 continue
             try:
-                found = Advert.parse(path.read_bytes(), -30)
+                found = self.packet.parse(path.read_bytes(), -30)
             except OSError:
                 continue
             if found:
@@ -257,6 +259,7 @@ class FakeAir:
 class Mgmt:
     """The kernel's Bluetooth management interface (AF_BLUETOOTH, HCI_CHANNEL_CONTROL), through libc: this Python is
     built without AF_BLUETOOTH. Works with or without bluetoothd."""
+    packet = Advert
     AF_BLUETOOTH, BTPROTO_HCI, HCI_CHANNEL_CONTROL, NONE = 31, 1, 3, 0xFFFF
     OP_INDEX_LIST, OP_INFO, OP_POWERED, OP_LE = 0x0003, 0x0004, 0x0005, 0x000D
     OP_STOP_DISCOVERY, OP_ADD_ADV, OP_REMOVE_ADV, OP_SERVICE_DISCOVERY = 0x0024, 0x003E, 0x003F, 0x003A
@@ -279,8 +282,10 @@ class Mgmt:
         self.advertising = False
         self.rescan = self.RESCAN  # shorter while an answer is awaited (Beam.serve)
 
-    def start(self):
+    def start(self, powered_only=False):
         if not Path('/sys/class/bluetooth/hci0').exists():
+            if powered_only:
+                return False
             for module in ('hci_uart', 'btrtl'):
                 subprocess.run(['modprobe', module], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             self.loaded = True
@@ -304,12 +309,14 @@ class Mgmt:
             status, reply = self.command(self.OP_INDEX_LIST, b'', index=self.NONE)
             if not status and len(reply) >= 4 and struct.unpack('<H', reply[:2])[0] > 0:
                 break
-            if now() > deadline:
+            if powered_only or now() > deadline:
                 return False
             time.sleep(.2)
         self.index = struct.unpack('<H', reply[2:4])[0]
         status, info = self.command(self.OP_INFO, b'')
         current = struct.unpack('<I', info[13:17])[0] if not status and len(info) >= 17 else 0
+        if powered_only:
+            return bool(current & 1 and current & (1 << 9))
         if not current & 1:
             self.command(self.OP_POWERED, b'\1')
             self.powered_by_us = True
@@ -335,7 +342,7 @@ class Mgmt:
         if code == self.EV_FOUND and len(body) >= 14:
             rssi = struct.unpack('<b', body[7:8])[0]
             eir_len = struct.unpack('<H', body[12:14])[0]
-            advert = Advert.parse(body[14:14 + eir_len], rssi)
+            advert = self.packet.parse(body[14:14 + eir_len], rssi)
             if advert:
                 self.found.append(advert)
         elif code == self.EV_DISCOVERING and len(body) >= 2 and not body[1]:
@@ -350,7 +357,9 @@ class Mgmt:
             event = self._event(deadline - now())
             if not event:
                 break
-            code, _, body = event
+            code, controller, body = event
+            if controller != index:
+                continue
             if code in (self.EV_COMPLETE, self.EV_STATUS) and len(body) >= 3 and struct.unpack('<H',
                                                                                                body[:2])[0] == opcode:
                 return body[2], body[3:]

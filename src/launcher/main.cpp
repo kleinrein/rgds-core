@@ -504,13 +504,14 @@ class App {
     uint64_t element_moves = 0, back_transitions = 0;
 
     // Animations page: four 72 px cards, and three 104 px choices in a card.
-    static int motion_row(int index) { return 100 + index * 82; }
+    int motion_pitch() const { return std::clamp(row_pitch(), 76, 84); }
+    int motion_row(int index) const { return 100 + index * motion_pitch(); }
 
     static int motion_segment_x(int index) { return 270 + index * 112; }
 
     bool view_transitions_enabled() const {
         return preferences.animations && preferences.view_animations && !probe && !launching &&
-               settings.page != Page::BootWarning;
+               settings.page != Page::BootWarning && (!world_visible() || (!revealing && settings.page != Page::PinPad));
     }
 
     void motion_input(int code);
@@ -521,6 +522,12 @@ class App {
     bool view_snapshot_ready = false, view_previous_ready = false;
     // The running view motion came from an edge gesture whose card is the transition: the lower panel stays still.
     bool view_motion_from_gesture = false;
+    bool world_destination_ready = false;
+    bool world_slide() const {
+        return world_visible() && preferences.view_style == ViewStyle::Spring && !embedded_menu &&
+               !o.game_menu && !o.port_menu && !revealing && settings.page != Page::PinPad;
+    }
+    void world_bottom(SDL_Renderer* renderer, int y);
     ViewStyle last_view_style = ViewStyle::Spring;
     std::vector<std::pair<int, int>> view_levels;
     uint64_t push_animation_frames = 0;
@@ -561,7 +568,7 @@ class App {
     }
 
     int view_page() const {
-        return int(settings.page) + (chat_open ? 1000 + 100 * int(chat.view) : 0) +
+        return int(settings.page) + (playing_world() ? 4000 : 0) + (chat_open ? 1000 + 100 * int(chat.view) : 0) +
                (music_open ? 2000 + music_view_depth() : 0) + (vt.open ? 3000 : 0);
     }
 
@@ -622,6 +629,102 @@ class App {
     VolumeKeys volume_keys;
     HoldRepeat hold;
     Theme theme;
+    std::vector<World> worlds{World{}};
+    static constexpr std::array<const char*, world_appearance.size()> appearance_symbols = {
+        "globe", "motion", "type"};
+    int theme_rows() const { return world_index ? int(world_appearance.size()) : 10; }
+    size_t world_index = 0;
+
+    struct WorldPlay {
+        bool open = false, playing = false, study = true, missed = false, won = false;
+        int cursor = 0, progress = 0, length = 3, step = 0, tempo = 120;
+        Uint32 next = 0, seed = 1;
+        std::array<int, 8> sequence{};
+        std::array<unsigned, 4> notes{0x11, 0x44, 0xAA, 0x80};
+    } toy;
+
+    static constexpr SDL_Rect world_play_button{370, 420, 150, 48};
+
+    bool playing_world() const {
+        return toy.open && world_visible() && home_menu && settings.page == Page::Library && !o.game_menu &&
+               !o.port_menu && !music_open && !chat_open && !vt.open && !launching && !picker_open;
+    }
+
+    pictochat::Box world_chat_room(int i) const;
+    void world_controls(SDL_Renderer* r, SDL_Rect b, Color base, double press);
+    using QuickLabels = std::pair<std::array<std::string, 15>, std::array<SettingsIcon, 15>>;
+    QuickLabels quick_labels();
+    std::vector<int> world_quick_items();
+    SDL_Rect world_quick_box(int slot, int count) const;
+    bool world_quick_move(int code);
+    void world_quick_panel(SDL_Renderer* r, int y, bool lower);
+    void toy_start();
+    void toy_round();
+    void toy_key(int code);
+    void toy_touch(int x, int y);
+    void toy_tick(Uint32 now);
+    void toy_panel(SDL_Renderer* r, int y, bool lower);
+    void world_fish(SDL_Renderer* r, int cx, int cy, int size, int tint, bool right);
+    SDL_Rect toy_pad(int i) const;
+    void toy_pearl(SDL_Renderer* r, int x, int y, int size, int n, bool focus);
+
+    bool world_gallery() const {
+        return picker_open && picker_title == "CORE Worlds" && !preferences.high_contrast && !o.game_menu &&
+               size_t(picker_focus) < worlds.size();
+    }
+
+    void gallery_top(SDL_Renderer* r, int y);
+    Uint32 world_frame = 0;
+
+    const World& world() const { return worlds[world_index]; }
+
+    bool world_visible() const { return world_index && !probe; }
+
+    bool world_stage() const;
+
+    bool world_board() const {
+        return world_visible() && !o.game_menu &&
+               (settings.page == Page::Settings || settings.page == Page::Appearance);
+    }
+
+    bool world_tiles_vertical() const {
+        const auto layout = world_screen().layout;
+        return layout == ScreenLayout::Native ? world().bubbles
+                                              : layout == ScreenLayout::Island || layout == ScreenLayout::Cove;
+    }
+
+    int board_columns() const { return settings.page == Page::Appearance ? 1 : !world_tiles_vertical() ? 2 : 4; }
+
+    int board_slot() const;
+
+    int board_count() const { return settings.page == Page::Settings ? int(section_order.size()) : theme_rows(); }
+
+    void board_focus(int slot);
+    bool board_move(int code);
+    SDL_Rect board_box(int slot) const;
+    void board_draw(SDL_Renderer* r, int y);
+    std::pair<std::string, std::string> board_item(int slot);
+    void board_top(SDL_Renderer* r, int y);
+    void world_game(SDL_Renderer* r, int y, const fs::path& box, const std::string& developer);
+    void world_summary(SDL_Renderer* r, int y, SettingsIcon symbol, const std::string& heading,
+                       const std::string& message);
+    void world_layers(SDL_Renderer* r, int y, bool lower, bool launch, double opacity, bool unlock = false);
+    static constexpr Uint32 reveal_ms = 720;
+    bool revealing = false;
+    Uint32 reveal_at = 0, reveal_age = 0;
+    int reveal_frames = 0;
+    void world_level(SDL_Renderer* r, int left, int cy, int width, int position, bool held, bool available);
+    void reveal_after_pin();
+    void end_reveal() {
+        if (revealing) {
+            revealing = false;
+            top_seen.clear();
+            dirty = true;
+        }
+    }
+    void reveal_panel(SDL_Renderer* r, int y, bool lower);
+    void world_background(SDL_Renderer* r, int y, int height, bool lower);
+    void world_caption(SDL_Renderer* r, int y, const std::string& title);
     Theme light_theme = default_theme(), dark_theme = default_dark_theme();
     RoundedFont rounded;
     Media media;
@@ -672,9 +775,9 @@ class App {
 
     // The sheet leaves with a short slide; input already belongs to the page.
     // Sheets follow the view Speed setting, like the page transitions.
-    float sheet_in_ms() const { return float(280 * view_pace(preferences.view_speed)); }
+    float sheet_in_ms() const { return float((world_visible() ? 210 : 280) * view_pace(preferences.view_speed)); }
 
-    float sheet_out_ms() const { return float(240 * view_pace(preferences.view_speed)); }
+    float sheet_out_ms() const { return float((world_visible() ? 175 : 240) * view_pace(preferences.view_speed)); }
 
     bool picker_closing() const {
         return preferences.animations && !picker_open && picker_closed_at &&
@@ -753,9 +856,20 @@ class App {
     // Files lists like a desktop file manager: short rows packed edge to edge (files_screen.hpp).
     static constexpr int files_row_height = 38;
 
-    int list_row_height() const { return settings.page == Page::Files ? files_row_height : 66; }
+    int file_height() const {
+        return world_visible() && world_screen().layout != ScreenLayout::Native
+                   ? world_screen().pitch - 28
+                   : files_row_height;
+    }
 
-    int row_pitch() const { return settings.page == Page::Files ? files_row_height : list_stride; }
+    int list_row_height() const { return settings.page == Page::Files ? file_height() : 66; }
+
+    int row_pitch() const {
+        if (settings.page == Page::Files) {
+            return file_height();
+        }
+        return world_visible() ? world_screen().pitch : list_stride;
+    }
 
     // Sound and brightness: the slider's vertical span (touch and drawing agree). On Sound it is the first
     // row of the shared list, so it scrolls with it.
@@ -807,7 +921,7 @@ class App {
         case Page::LibraryOptions:
             return library_row_count();
         case Page::Appearance:
-            return 9;
+            return theme_rows();
         case Page::DisplayOptions:
             return 3;
         case Page::Scraper:
@@ -971,9 +1085,27 @@ class App {
 
     static constexpr int group_caption = 30, group_gap = 14;
 
+    bool grouped_rows() const {
+        switch (settings.page) {
+        case Page::Settings:
+        case Page::LibraryOptions:
+        case Page::Power:
+        case Page::System:
+        case Page::Album:
+        case Page::Journal:
+        case Page::Store:
+            return true;
+        default:
+            return false;
+        }
+    }
+
     // A row's card top inside the list's content, captions included (index * list_stride on an ungrouped page).
     int row_top(int row) const {
         int top = row * row_pitch();
+        if (!grouped_rows()) {
+            return top;
+        }
         for (int i = 0; i <= row; i++) {
             if (const char* group = list_group(i)) {
                 top += *group ? group_caption : group_gap;
@@ -984,6 +1116,13 @@ class App {
 
     // The row whose card holds content offset `local`, or -1 for a gap or a caption.
     int row_at(int local) const {
+        if (local < 0) {
+            return -1;
+        }
+        if (!grouped_rows()) {
+            const int pitch = row_pitch();
+            return local % pitch < list_row_height() && local / pitch < list_count() ? local / pitch : -1;
+        }
         for (int i = 0, count = list_count(); i < count; i++) {
             const int top = row_top(i);
             if (local < top) {
@@ -994,6 +1133,24 @@ class App {
             }
         }
         return -1;
+    }
+
+    // Walk captions once, stop at the lower clip and skip straight to the first visible flat row.
+    template <typename Draw> void visible_rows(int count, Draw draw) const {
+        const int pitch = row_pitch(), scroll = list_scroll + list_shift();
+        const bool groups = grouped_rows();
+        const int height = list_row_height(), margin = groups ? group_caption : 0;
+        const int first = groups ? 0 : std::max(0, (scroll - height) / pitch);
+        int top = first * pitch - scroll;
+        for (int i = first; i < count && top <= list_height + margin; ++i, top += pitch) {
+            const char* group = groups ? list_group(i) : nullptr;
+            if (group) {
+                top += *group ? group_caption : group_gap;
+            }
+            if (top + height >= -margin && top <= list_height + margin) {
+                draw(i, top, group);
+            }
+        }
     }
 
     int list_content() const {
@@ -2627,6 +2784,7 @@ class App {
         bool dir = false;
         uintmax_t size = 0;
         std::time_t mtime = 0;
+        std::string download_path{}; // A server can identify a game independently of the name shown in Files.
     };
 
     struct FilesRoot {
@@ -2671,6 +2829,7 @@ class App {
     bool files_loading = false, files_net_waiting = false, files_queue_answered = false;
     Uint32 files_transfer_at = 0;
     bool files_remote_root() const;
+    bool files_romm_folders() const;
     fs::path files_root_named(const std::string& name) const;
     void files_open_root(int index);
     void files_remote_enter(const std::string& relative, const std::string& select = "");
@@ -2833,7 +2992,7 @@ class App {
             return false;
         }
         const std::string& system = model.games[0].system;
-        return system != "flash" && system != "scummvm" && system != "gw" && system != "easyrpg";
+        return system != "flash" && system != "scummvm" && system != "gw" && system != "easyrpg" && system != "mkxpz";
     }
 
     // The game menu's Save and Load checkpoint tiles: gone for the same games (they would only say the game has
@@ -2843,9 +3002,10 @@ class App {
     // What that note says under "No mid-game saves": what to do instead.
     std::string save_slots_note() const {
         const std::string system = model.games.empty() ? "" : model.games[0].system;
-        return system == "flash"                                               ? "Return home pauses it for later"
-               : system == "scummvm" || system == "3ds" || system == "easyrpg" ? "Save from the game's own menu"
-                                                                               : "Each game starts fresh";
+        return system == "flash" ? "Return home pauses it for later"
+               : system == "scummvm" || system == "3ds" || system == "easyrpg" || system == "mkxpz"
+                   ? "Save from the game's own menu"
+                   : "Each game starts fresh";
     }
 
     // The game menu's Manual tile (docs/MANUALS.md#how-it-works, DS reading mode): a DS game DSCore plays that has a
@@ -3149,7 +3309,7 @@ class App {
     void pin_screen(SDL_Renderer* r, int y);
     void pin_top(SDL_Renderer* r, int y);
     const std::string& required_pin(int index) const;
-    void commit_profile(int index);
+    void commit_profile(int index, bool authenticated = false);
     void apply_visibility();
     void keep_visible_systems();
     void poll_visibility();
@@ -3374,6 +3534,31 @@ class App {
 
     int status_label_y(const std::string& value, int size, int y) { return centred_label_y(value, size, y + 24); }
 
+    struct WorldArea {
+        const char* key;
+        const char* title;
+        const char* icon;
+    };
+
+    WorldArea world_area() const;
+    size_t world_screen_index() const {
+        constexpr size_t first = size_t(Page::StickCalibration) + 1;
+        static_assert(first + 11 == std::size(screen_names));
+        if (playing_world()) return first + 8;
+        if (chat_open) {
+            return first + (chat.view == pictochat::View::Lobby ? 2 : chat.view == pictochat::View::Room ? 3 : 10);
+        }
+        if (vt.open) return first + 7;
+        if (music_open) return first + (mu.section == 1 ? 5 : mu.section == 2 ? 6 : 4);
+        if (settings.page == Page::Library && (home_menu || systems_menu)) return first + (home_menu ? 0 : 1);
+        if (settings.page == Page::Album && album_viewing) return first + 9;
+        return size_t(settings.page) < first ? size_t(settings.page) : 0;
+    }
+
+    const WorldScreen& world_screen() const { return world().screens[world_screen_index()]; }
+    WorldView world_view() const;
+    void page_top(SDL_Renderer* r, int y);
+    bool defer_status = false;
     void status_bar(SDL_Renderer* r, int y);
 
     int point_size(int size) { return size == 1 ? 16 : size == 2 ? 20 : size == 3 ? 28 : 36; }
@@ -3593,7 +3778,10 @@ class App {
 
     int picker_visible() const { return std::min(8, int(picker_options.size())); }
 
-    int picker_stride() const { return std::min(52, 322 / std::max(1, picker_visible())); }
+    int picker_stride() const {
+        const int pitch = world_visible() ? (world().glass ? 58 : 48) : 52;
+        return std::min(pitch, 322 / std::max(1, picker_visible()));
+    }
 
     // Jump to letter is a grid; any other list too long for the sheet scrolls, with a scrollbar.
     bool picker_scrollable() const {
@@ -3628,7 +3816,53 @@ class App {
 
     void settings_header(SDL_Renderer* r, int y, const std::string& title, int width = 475, bool translate = true) {
         bool pressed = pointer_down && contact_x < 80 && contact_y < 78;
+        if (world_visible()) {
+            if (world().finish == World::Finish::Leather && !world().hide.empty()) {
+                media.draw(r, world().hide, {0, y, 640, 76}, false, 255, true);
+                blend_rect(r, 0, y + 75, 640, 3, {37, 12, 3}, 154);
+            } else if (world().glass) {
+                alpha_round(r, 0, y, 640, 76, 0, theme.at("panel"), 221);
+                alpha_round(r, 0, y, 640, 34, 0, {255, 255, 255}, preferences.dark ? 14 : 85);
+            } else {
+                rect(r, 0, y, 640, 77, "panel");
+                for (int i = 0; i < 38; ++i) {
+                    rect(r, 20 + i * 16, y + 70, 8, 2, "line");
+                }
+            }
+        }
         back_button(r, 28, y + 20, pressed);
+        if (world_visible() && width == 475) {
+            const auto name = translate ? locale.text(title) : title;
+            const int w = std::min(width - 36, label_width(name, 26, false));
+            const auto& screen = world_screen();
+            if (screen.layout != ScreenLayout::Native) {
+                // A small page-specific instrument in the clear end of the header. It reuses the focus clock.
+                const double pop = world_pop();
+                if (world().glass) {
+                    const int size = 42 + int(6 * pop);
+                    world_icon(r, screen.icon, 587 - size / 2, y + 39 - size / 2, size);
+                } else {
+                    const int direction = screen.bend < 0 ? -1 : 1;
+                    for (int i = 0; i < 5; ++i) {
+                        const int bar = (direction < 0 ? 4 - i : i);
+                        const int height = 5 + 3 * bar + int(pop * (18 - 3 * bar));
+                        rect(r, 570 + 9 * i, y + 48 - height, 6, height, bar == 4 ? "accent" : "line");
+                    }
+                }
+            }
+            if (world().finish == World::Finish::Leather && !world().hide.empty()) {
+                const int left = world_view().centered ? 320 - w / 2 : 98;
+                raw_label_colour(r, name, left, centred_label_y(name, 26, y + 41), 26, {44, 15, 5}, w);
+                raw_label_colour(r, name, left, centred_label_y(name, 26, y + 39), 26, {255, 244, 213}, w);
+            } else if (world_view().centered) {
+                world_gel(r, {320 - w / 2 - 24, y + 13, w + 48, 52}, true);
+                raw_label_colour(r, name, 320 - w / 2, centred_label_y(name, 26, y + 39), 26, {255, 255, 255}, w);
+            } else {
+                world_case(r, {88, y + 12, w + 40, 48}, false, false);
+                raw_label(r, name, 108, centred_label_y(name, 26, y + 36), 26, "ink", w);
+            }
+            return;
+        }
         label(r, title, 88, y + 25, 28, "ink", width, translate);
         rect(r, 24, y + 77, 592, 1, "line");
         rect(r, 24, y + 76, 44, 2, "accent");
@@ -4105,7 +4339,19 @@ class App {
         size_t index;
     };
 
+    std::vector<HomeTile> world_tiles() const;
+    void world_tile(SDL_Renderer* r, int y, const HomeTile& tile);
+    void world_case(SDL_Renderer* r, SDL_Rect b, bool selected, bool cartridge);
+    const char* world_section(int section) const;
+    bool world_icon(SDL_Renderer* r, const std::string& name, int x, int y, int size);
+    void world_gel(SDL_Renderer* r, SDL_Rect b, bool active);
+    void world_orb(SDL_Renderer* r, int x, int y, int size, bool selected);
+    double world_pop() const;
+
     std::vector<HomeTile> home_column_tiles() const {
+        if (world_visible()) {
+            return world_tiles();
+        }
         // Every edge sits on a rule of the lower screen's 20 px grid (rules at 19-20, 39-40, ...).
         // Three rows of wide tiles (the last game; Games, Favourites; Recents, Settings), then the apps
         // (PictoChat, Music or Media, Album, Sound toy: those shown) as one row of equal square-ish tiles,
@@ -4686,6 +4932,11 @@ class App {
     // docs/NETWORK.md#nearby). One helper per profile, on unless the profile says Off.
     nearby::Ui nearby;
     pictochat::Helper nearby_helper;
+    pictochat::Helper pocket_helper;
+    void pocket_start();
+    void pocket_stop();
+    void pocket_tick(Uint32 now);
+    std::string pocket_blocked() const;
     fs::path nearby_helper_script() const;
     bool nearby_allowed() const;
     int nearby_visibility() const;
@@ -4698,6 +4949,11 @@ class App {
     std::string nearby_name(const std::string& key) const;
     void nearby_handle(const std::string& line, Uint32 now);
     void nearby_back_home();
+    void nearby_collect(const std::string& key, const std::string& day);
+    void nearby_save_album();
+    void nearby_turn_card(int step);
+    void nearby_postcard(SDL_Renderer* r, int y);
+    void nearby_draw_album(SDL_Renderer* r, SDL_Rect box, bool live);
     void nearby_wave(const std::string& key);
     void nearby_forget(const std::string& key);
     void nearby_join(const nearby::Person& p);
@@ -4734,7 +4990,7 @@ class App {
     void nearby_row(SDL_Renderer* r, int y, int row);
     void nearby_action();
     void nearby_top(SDL_Renderer* r, int y);
-    void nearby_home_row(SDL_Renderer* r, int y, Uint32 now);
+    bool nearby_home_row(SDL_Renderer* r, int y, Uint32 now);
     bool nearby_animating(Uint32 now) const;
 
     struct CcTileLook {
@@ -5338,6 +5594,10 @@ public:
 #include "launcher/artwork_actions.hpp"
 #include "launcher/text_edit.hpp"
 #include "launcher/appearance.hpp"
+#include "launcher/world_scene.hpp"
+#include "launcher/world_unlock.hpp"
+#include "launcher/world_menu.hpp"
+#include "launcher/world_play.hpp"
 #include "launcher/ds_profile_ui.hpp"
 #include "launcher/system_settings.hpp"
 #include "launcher/state_persistence.hpp"
@@ -5408,6 +5668,20 @@ static int self_test() {
     const auto arcade = scan_system({root / "arcade"}, "arcade");
     ok = ok && arcade.size() == 2 && arcade[0].title == "Galaga (Namco rev. B)" && arcade[1].title == "Punch-Out!!" &&
          arcade_catalog().at("galaga").vertical() && arcade_catalog().at("neogeo").bios();
+    { // The 3DS shelf also finds installed homebrew for the selected profile.
+        const auto roms = root / "roms/3ds", player = root / "userdata";
+        const auto homebrew = tanuki_homebrew_folder(player) / "emerald3ds";
+        fs::create_directories(roms);
+        fs::create_directories(homebrew);
+        std::ofstream(roms / "Retail.cci").put('x');
+        for (const char* file : {"Emerald3DS.3dsx", "emerald3ds.pak", "resources.zip", "._Emerald3DS.3dsx"}) {
+            std::ofstream(homebrew / file).put('x');
+        }
+        const auto installed = scan_system({roms}, "3ds", player);
+        ok = ok && installed.size() == 2 && installed[0].path == fs::canonical(homebrew / "Emerald3DS.3dsx") &&
+             installed[1].path == fs::canonical(roms / "Retail.cci") &&
+             scan_system({roms}, "3ds", player / "profiles/p1").size() == 1 && scan_system({}, "3ds", player).empty();
+    }
     { // A file another system shares counts for a system only in its own folder; the player's system on a shared shelf.
         const fs::path r = "/data/roms";
         ok = ok && system_for_path(r / "psx/Game.cue") == "psx" && system_for_path(r / "Game.cue") == "psx" &&
@@ -5418,6 +5692,8 @@ static int self_test() {
              system_for_path(r / "easyrpg/Game/RPG_RT.ldb") == "easyrpg" &&
              system_for_path(r / "RPG Maker/Game.zip") == "easyrpg" &&
              system_for_path(r / "Game.easyrpg") == "easyrpg" &&
+             system_for_path(r / "Knight-Blade.mkxpz") == "mkxpz" &&
+             system_for_path(r / "mkxpz/Crysalis.zip") == "mkxpz" &&
              system_for_path(r / "intellivision/Game.rom") == "intellivision" &&
              system_for_path(r / "pce/Game.zip") == "pce" && system_for_path(r / "zx/Game.dsk") == "zx" &&
              system_for_path(r / "nds/Game.zip") == "nds" && system_for_path(r / "pico8/Cart.p8.png") == "pico8" &&

@@ -141,15 +141,6 @@ bool needs_pad(int i) {
     return i == iL2 || i == iR2 || i == iL3 || i == iStick || i == iR3 || i == iRStick;
 }
 
-Box item_box(int i) {
-    int slot = 0;
-    while (slot < item_count && item_order[slot] != i) {
-        slot++;
-    }
-    const int col = slot % 4, row = slot / 4, gx = 10, gy = 6, w = (592 - 3 * gx) / 4, h = 50;
-    return {24 + col * (w + gx), 64 + row * (h + gy), w, h};
-}
-
 Box stamp_box() {
     return {44, 372, 332, 56};
 }
@@ -290,6 +281,16 @@ struct Control {
 // ---------------------------------------------------------------------------------------------------------------
 
 class HwTest : public kit::App {
+    Box item_box(int i) const {
+        int slot = 0;
+        while (slot < item_count && item_order[slot] != i) {
+            slot++;
+        }
+        const int col = slot % 4, row = slot / 4, gx = 10, gy = 6, w = (592 - 3 * gx) / 4, h = 50;
+        const int x = 24 + col * (w + gx), y = 64 + row * (h + gy);
+        return world_box({x, y, w, h}, {x + (row % 2 ? 5 : -5), y, w, h}, {x - 2, y, w + 4, h});
+    }
+
 public:
     int start_page = -1;
 

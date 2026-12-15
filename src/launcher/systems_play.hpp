@@ -95,7 +95,7 @@ void App::refresh_other_systems() {
                     roots.push_back(path);
                 }
             }
-            auto games = scan_system(roots, info.id);
+            auto games = scan_system(roots, info.id, o.player);
             // PortMaster is not a game: it leaves the list (counts, Recents, the switcher) and is pinned in view_source.
             auto entry = std::find_if(games.begin(), games.end(), [](const Game& g) { return is_port_entry(g.path); });
             if (entry != games.end()) {

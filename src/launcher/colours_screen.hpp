@@ -10,6 +10,13 @@ void App::open_colours() {
 }
 
 SDL_Rect App::colour_tile(int index) const {
+    if (world_visible()) {
+        const bool glass = world().glass;
+        const int row = index / 4, col = index % 4;
+        const int left = glass ? (row % 2 ? 44 : 24) : 22;
+        return {left + col * (glass ? 146 : 150), colour_grid_y + row * colour_row_pitch,
+                glass ? 132 : 144, glass ? 54 : 56};
+    }
     return {colour_grid_x + (index % 4) * (colour_tile_w + colour_gap), colour_grid_y + (index / 4) * colour_row_pitch,
             colour_tile_w, colour_tile_h};
 }
@@ -100,8 +107,11 @@ void App::colours_screen(SDL_Renderer* r, int y) {
             round_rect(r, tile.x - 5, tile.y - 5, tile.w + 10, tile.h + 10, 16, "ink");
             round_rect(r, tile.x - 2, tile.y - 2, tile.w + 4, tile.h + 4, 13, "background");
         }
-        // The DSi's colour squares: the same shaded button as every control.
-        raised_pill(r, tile.x, tile.y, tile.w, tile.h, 12, fill);
+        if (world_visible()) {
+            world_controls(r, tile, fill, pointer_down && point_in(tile, contact_x, contact_y + y));
+        } else {
+            raised_pill(r, tile.x, tile.y, tile.w, tile.h, 12, fill);
+        }
         Color ink = tile_ink(fill);
         int width = label_width(ds_colours[size_t(i)].name, 16);
         label_colour(r, ds_colours[size_t(i)].name, tile.x + (tile.w - width) / 2,

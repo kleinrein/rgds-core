@@ -41,16 +41,34 @@ void backdrop(Canvas& out, const Look& look) {
     const Rgb bg = look.background, fg = look.line;
     // The same pattern each time, under views that redraw many times a second: a copy is a fifth of the drawing.
     thread_local Canvas kept;
+    thread_local auto material = Look::Material::Classic;
     thread_local uint64_t kept_key = 0;
     const uint64_t key =
         (uint64_t(bg.px()) << 32) ^ (uint64_t(fg.px()) << 2) ^ (look.grid ? 1 : 0) ^ (look.dark ? 2 : 0);
     if (kept.pixel_w() == out.pixel_w() && kept.pixel_h() == out.pixel_h() && kept.scale() == out.scale() &&
-        kept_key == key) {
+        material == look.material && kept_key == key) {
         std::copy(kept.data(), kept.data() + size_t(out.pixel_w()) * out.pixel_h(), out.data());
         return;
     }
     out.fill(bg);
-    if (look.grid) {
+    material = look.material;
+    if (look.grid && material == Look::Material::Glass) {
+        // Sunlit water, with a few rings along the margins. Baked only on a cache miss.
+        for (int y = 0; y < out.h(); ++y) {
+            out.fill_rect(0, y, out.w(), 1, blend(bg, fg, y * 38 / out.h()));
+        }
+        for (int i = 0; i < 16; ++i) {
+            const int d = 12 + (i * 19) % 49, x = i % 2 ? out.w() - d - i * 5 : i * 5;
+            const int y = (i * 77) % out.h();
+            out.rounded_rect(x, y, d, d, d / 2, {255, 255, 255}, look.dark ? 18 : 84);
+            out.rounded_rect(x + d / 4, y + 3, d / 3, 3, 1, {255, 255, 255}, 130);
+        }
+    } else if (look.grid && material == Look::Material::Paper) {
+        for (int y = 10; y < out.h(); y += 18) {
+            out.fill_rect(0, y, out.w(), 1, fg, 100);
+        }
+        out.fill_rect(26, 0, 2, out.h(), fg, 160);
+    } else if (look.grid) {
         // The DS touch screen: square tiles, 20 px a side, each rule with a
         // pale edge after it so the tiles read as pressed into the screen.
         const Rgb rule = blend(bg, fg, look.dark ? 30 : 34), edge = blend(bg, Rgb{255, 255, 255}, look.dark ? 4 : 55);
@@ -112,6 +130,17 @@ void glossy(Canvas& out, int x, int y, int w, int h, int r, Rgb base, double pre
 
 void raised(Canvas& out, const Look& look, int x, int y, int w, int h, int r, Rgb fill, double press, bool shadow,
             bool highlight) {
+    if (look.material == Look::Material::Paper && r >= 6) {
+        const int sink = int(std::lround(3 * press));
+        if (shadow) {
+            out.rounded_rect(x, y + 3, w, h, 5, look.line);
+        }
+        out.rounded_rect(x, y + sink, w, h, 5, fill);
+        return;
+    }
+    if (look.material == Look::Material::Glass && r >= 6) {
+        r = std::min({w / 2, h / 2, r + 7});
+    }
     const int sink = int(std::lround(2 * press));
     if (shadow) {
         soft_round(out, x, y + 3, w, h, r, look.shadow(), int((look.dark ? 70 : 28) * (1 - .5 * press)));
@@ -120,6 +149,9 @@ void raised(Canvas& out, const Look& look, int x, int y, int w, int h, int r, Rg
 }
 
 void card(Canvas& out, const Look& look, const Box& b, bool focused, int r) {
+    if (r >= 6 && look.material != Look::Material::Classic) {
+        r = look.material == Look::Material::Paper ? 6 : std::min({b.w / 2, b.h / 2, r + 8});
+    }
     out.rounded_rect(b.x, b.y + 3, b.w, b.h, r, look.slot);
     out.rounded_rect(b.x, b.y, b.w, b.h, r, focused ? look.accent : look.panel);
     if (focused) {

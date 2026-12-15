@@ -156,6 +156,10 @@ std::string App::games_signature() const {
     for (const auto& entry : o.system_roots) {
         walk(entry.second);
     }
+    if (!o.player.empty() && std::any_of(o.system_roots.begin(), o.system_roots.end(),
+                                         [](const auto& entry) { return entry.first == "3ds"; })) {
+        walk(tanuki_homebrew_folder(o.player));
+    }
     return result;
 }
 

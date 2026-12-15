@@ -250,6 +250,18 @@ class RgdsRunLaunchTests(unittest.TestCase):
         self.assertIn("RGDS_HUD_VOLUME=Lautstärke", environment)
         self.assertIn("RGDS_HUD_THEME=", environment)
 
+    def test_world_hud_uses_its_own_accent(self):
+        self.f.engine('printenv RGDS_HUD_THEME > "$HOME/theme.txt"\nexit 0\n')
+        pack = Path("themes/worlds/tactile")
+        for name in ("light.ini", "world.ini", "scene.bmp"):
+            (self.f.app / pack).mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ROOT / pack / name, self.f.app / pack / name)
+        (self.f.data / "ui.ini").write_text("schema=1\nworld=tactile\naccent=12\nhigh_contrast=1\n")
+        _, cpp = self.both(ds_rom(self.f.root / "game.nds"))
+        hud = cpp[3]["emulators/rgds-experimental/home/theme.txt"].decode()
+        colours = dict(line.split("=", 1) for line in (ROOT / pack / "light.ini").read_text().splitlines() if "=" in line)
+        self.assertEqual(hud.split(",")[3], colours["accent"])
+
     def test_save_history_is_the_same_and_shared_between_runners(self):
         self.f.engine('exit 0\n')
         rom = ds_rom(self.f.root / "game.nds")

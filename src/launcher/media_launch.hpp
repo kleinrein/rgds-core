@@ -46,6 +46,7 @@ void App::launch_media() {
     media_launch = true;
     launching_core = unsigned(play_core); // only named by a preview's status line
     sound_intent(MenuCue::Launch);
+    pocket_stop();
     launching = true;
     launch_at = s.GetTicks();
     feedback_frame_at = launch_at;

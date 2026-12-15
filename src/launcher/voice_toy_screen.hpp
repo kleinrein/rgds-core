@@ -617,11 +617,17 @@ void App::voice_top(SDL_Renderer* r, int y) {
     const int slot = vt.slot;
     const auto& style = vt.styles[size_t(slot)];
     const bool have = !vt.clips[size_t(slot)].empty(), playing = sounds.toy_playing();
-    settings_card(r, 24, y + 64, 592, 248);
+    const bool reverse = world_visible() && !world().glass;
+    if (world_visible()) {
+        world_case(r, {reverse ? 397 : 24, y + 64, 218, 248}, true, false);
+        world_case(r, {reverse ? 24 : 252, y + 64, 362, 248}, false, false);
+    } else {
+        settings_card(r, 24, y + 64, 592, 248);
+    }
     const int voice = int(style.voice);
     const float mouth = playing ? sounds.toy_level() : vt.recording ? .15f : 0.f;
-    voice_face(r, voice, 132, y + 186, 204, mouth);
-    const int tx = 248, tw = 352;
+    voice_face(r, voice, reverse ? 506 : 132, y + 186, 204, mouth);
+    const int tx = world_visible() ? (reverse ? 40 : 268) : 248, tw = world_visible() ? 328 : 352;
     label(r, voice_toy::voice_names[size_t(voice)], tx, y + 92, 36, "ink", tw);
     if (vt.recording) {
         const double seconds = double(vt.taking.size()) / voice_toy::rate;
@@ -768,6 +774,9 @@ void App::voice_bottom(SDL_Renderer* r, int y) {
     rect(r, 0, y, 640, 480, "background");
     pattern(r, y, 480, true);
     const bool held = pointer_down && vt.touch == VoiceToyUi::Touch::Button;
+    if (world_visible()) {
+        world_case(r, {10, y + 7, 620, 67}, false, false);
+    }
     back_button(r, 28, y + 20, held && vt.button == 0);
     label(r, "Sound toy", 88, y + 25, 28, "ink", startup.x - 100);
     rect(r, 24, y + 77, 592, 1, "line");

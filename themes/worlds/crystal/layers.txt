@@ -1,0 +1,27 @@
+# event shape rgb delay_ms duration_ms x y end_x end_y size end_size alpha end_alpha
+idle spark ffffff 0 3100 428 92 428 92 6 44 41 245
+idle spark e1ffff 1800 3600 541 124 541 124 3 21 42 255
+idle spark ffffff 1600 3500 126 255 126 255 3 18 30 228
+idle bubble d7ffff 0 9500 45 560 68 397 17 42 52 149
+idle bubble e8ffff 800 7400 605 679 584 435 32 17 57 224
+idle bubble ffffff 3400 6700 165 395 151 337 21 14 89 219
+select spark ffffff 0 340 320 201 412 142 28 4 255 0
+select spark ffffff 0 340 320 201 230 247 25 4 255 0
+select bubble ffffff 10 320 320 201 362 97 36 12 240 0
+select bubble ffffff 10 320 320 201 249 119 27 11 255 0
+launch bubble 33baf1 0 680 320 690 320 194 38 60 230 0
+launch bubble 42ced5 40 620 304 694 189 250 12 38 224 0
+launch bubble 3888fb 70 590 340 694 441 220 14 46 221 0
+# PIN success, two panels on one clock
+unlock spark e5ffff 0 440 54 860 90 674 32 5 249 0
+unlock bubble e5ffff 25 440 191 794 227 608 32 5 249 0
+unlock bubble e5ffff 50 440 328 728 364 542 32 5 249 0
+unlock spark e5ffff 75 440 465 662 501 476 32 5 249 0
+unlock bubble e5ffff 100 440 70 596 106 410 32 5 249 0
+unlock bubble e5ffff 125 440 207 530 243 344 32 5 249 0
+unlock spark e5ffff 150 440 344 464 380 278 32 5 249 0
+unlock bubble e5ffff 175 440 481 398 517 212 32 5 249 0
+unlock bubble e5ffff 200 440 86 332 122 146 32 5 249 0
+unlock spark e5ffff 225 440 223 266 259 80 32 5 249 0
+unlock bubble e5ffff 250 440 360 200 396 14 32 5 249 0
+unlock bubble e5ffff 275 440 497 134 533 12 32 5 249 0

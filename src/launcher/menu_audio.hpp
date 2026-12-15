@@ -1,4 +1,5 @@
 #pragma once
+#include "launcher/world_beats.hpp"
 #include "platform/sdl_dynamic.hpp"
 #include "launcher/menu_music.hpp"
 #include "launcher/voice_toy.hpp"
@@ -59,6 +60,8 @@ class MenuAudio {
     SDL_AudioSpec spec{};
     std::array<std::vector<int16_t>, size_t(MenuCue::Count)> clips;
     std::array<Voice, 4> voices{};
+    WorldBeats beats;
+    bool beat_active = false;
     std::atomic<bool> sounding{false};
     bool loaded = false, initialized = false, paused = true, failed = false, enabled = false;
     int volume = 55;
@@ -76,6 +79,7 @@ class MenuAudio {
     bool music_on = false, music_muted = false, music_started = false;
     int music_volume = 40;
     std::string music_file;
+    std::filesystem::path sound_pack;
     double music_position = 0;
     float music_gain = 0, music_target = 0;
     // The time of day (ds_profile.hpp): 1 plays the track as it is; lower rolls the treble off with a one-pole
@@ -269,6 +273,7 @@ class MenuAudio {
             toy_sounding.store(false, std::memory_order_release);
             toy_level_value.store(0, std::memory_order_release);
         }
+        active = beats.mix(out, frames, spec.freq) || active;
         // Down fast (a mute never lingers), up slowly (the amplifier is still settling after an unmute).
         const float master_down = 1.f / (spec.freq * .05f), master_up = 1.f / (spec.freq * .15f);
         for (size_t i = 0; i < frames; i++) {
@@ -363,6 +368,9 @@ class MenuAudio {
 
     // Close the sink but keep the decoded bank and settings for the next cue.
     void release(bool later = false) {
+        if (beat_active) {
+            stop_beats();
+        }
         reap(!later);
         pending.set = false;
         const auto closing = device;
@@ -425,7 +433,7 @@ public:
     // Menu music: `on` with a level above zero starts the loop (after the
     // one-time decode); off fades it out and the quiet sink closes as usual.
     // Cues keep working either way, and nothing is read while music is off.
-    void configure_music(bool on, int level, const std::filesystem::path& file) {
+    void configure_music(bool on, int level, const std::filesystem::path& file, std::filesystem::path fallback = {}) {
         music_volume = std::clamp(level, 0, 100);
         music_on = on && music_volume > 0 && !track_failed.load();
         if (!music_on) {
@@ -440,8 +448,11 @@ public:
             music_reads++;
             music_file = file.string();
             failed = false;
-            music_loader = std::thread([this] {
+            music_loader = std::thread([this, fallback] {
                 auto decoded = load_music(music_file);
+                if (decoded.empty() && !fallback.empty() && fallback != music_file) {
+                    decoded = load_music(fallback.string());
+                }
                 if (decoded.empty()) {
                     track_failed.store(true);
                 } else {
@@ -510,7 +521,20 @@ public:
 
     size_t music_samples() const { return track_ready.load(std::memory_order_acquire) ? track.samples.size() : 0; }
 
-    void configure(bool on, int level, const std::filesystem::path& folder) {
+    void configure(bool on, int level, const std::filesystem::path& folder, const std::filesystem::path& pack = {}) {
+        if (pack != sound_pack) {
+            // No callback may hold a clip pointer when we replace the bank.
+            stop();
+            pending.set = false;
+            join_loader();
+            track_ready = false;
+            track_failed = false;
+            music_position = 0;
+            track = {};
+            clips = {};
+            loaded = false;
+            sound_pack = pack;
+        }
         bool changed = enabled != on;
         enabled = on;
         int previous = volume;
@@ -529,6 +553,7 @@ public:
             s.UnlockAudioDevice(device);
         }
         if (!on || !volume) {
+            stop_beats();
             if (!music_on && !toy_playing()) {
                 close();
             } else if (device) {
@@ -546,25 +571,37 @@ public:
         }
         if (!loaded) {
             for (size_t i = 0; i < clips.size(); i++) {
-                SDL_AudioSpec wav{};
-                Uint8* data = nullptr;
-                Uint32 bytes = 0;
-                reads++;
-                auto path = folder / (std::string(menu_cue_files[i]) + ".wav");
-                auto* rw = s.RWFromFile(path.c_str(), "rb");
-                if (!rw) {
-                    continue;
-                }
-                if (s.LoadWAV_RW(rw, 1, &wav, &data, &bytes)) {
-                    // The packaged bank is mono PCM16/32kHz, at most 2 seconds.
-                    if (wav.freq == 32000 && wav.format == AUDIO_S16LSB && wav.channels == 1 && bytes >= 4 &&
-                        bytes <= 128000 && bytes % 2 == 0) {
-                        clips[i].resize(bytes / 2);
-                        for (size_t n = 0; n < clips[i].size(); n++) {
-                            clips[i][n] = int16_t(uint16_t(data[n * 2]) | uint16_t(data[n * 2 + 1]) << 8);
-                        }
+                const auto path = folder / (std::string(menu_cue_files[i]) + ".wav");
+                auto load_clip = [&](const std::filesystem::path& source) {
+                    SDL_AudioSpec wav{};
+                    Uint8* data = nullptr;
+                    Uint32 bytes = 0;
+                    reads++;
+                    auto* rw = s.RWFromFile(source.c_str(), "rb");
+                    if (!rw) {
+                        return;
                     }
-                    s.FreeWAV(data);
+                    if (s.LoadWAV_RW(rw, 1, &wav, &data, &bytes)) {
+                        // The packaged bank is mono PCM16/32kHz, at most 2 seconds.
+                        if (wav.freq == 32000 && wav.format == AUDIO_S16LSB && wav.channels == 1 && bytes >= 4 &&
+                            bytes <= 128000 && bytes % 2 == 0) {
+                            clips[i].resize(bytes / 2);
+                            for (size_t n = 0; n < clips[i].size(); n++) {
+                                clips[i][n] = int16_t(uint16_t(data[n * 2]) | uint16_t(data[n * 2 + 1]) << 8);
+                            }
+                        }
+                        s.FreeWAV(data);
+                    }
+                };
+                if (!sound_pack.empty()) {
+                    auto custom = sound_pack / "sounds" / path.filename();
+                    std::error_code ec;
+                    if (std::filesystem::file_size(custom, ec) <= 132096 && !ec) {
+                        load_clip(custom);
+                    }
+                }
+                if (clips[i].empty()) {
+                    load_clip(path);
                 }
             }
             loaded = true;
@@ -581,6 +618,40 @@ public:
         if (failed) {
             error = "Menu audio is unavailable on this device.";
         }
+    }
+
+    void stop_beats() {
+        if (!beat_active) {
+            return;
+        }
+        if (device) {
+            s.LockAudioDevice(device);
+        }
+        beats.stop();
+        beat_active = false;
+        if (device) {
+            s.UnlockAudioDevice(device);
+        }
+    }
+
+    int sync_beats(const std::array<unsigned, 4>& notes, int bpm) {
+        if (!enabled || !volume || (!device && !open())) {
+            stop_beats();
+            return -1;
+        }
+        if (!beat_active) {
+            beats.prepare();
+        }
+        s.LockAudioDevice(device);
+        beats.set(notes, bpm, volume);
+        beat_active = true;
+        sounding.store(true, std::memory_order_release);
+        s.UnlockAudioDevice(device);
+        if (paused) {
+            s.PauseAudioDevice(device, 0);
+            paused = false;
+        }
+        return beats.step();
     }
 
     bool play(MenuCue cue, Uint32 now, int direction = 0, float pan = 0) {
@@ -707,6 +778,7 @@ public:
     }
 
     void stop() {
+        stop_beats();
         if (device) {
             s.LockAudioDevice(device);
             for (auto& v : voices) {

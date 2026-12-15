@@ -111,6 +111,30 @@ class NetworkPlacesTests(unittest.TestCase):
         )
         self.assertEqual(sources(self.data), {})
 
+    def test_add_romm_and_download_from_a_platform(self):
+        from test_romm import serve
+        server = serve(self)
+        server.platform['slug'] = 'gba'
+        server.filename = server.items[0]['fs_name'] = 'Demo.gba'
+        server.save = b'romm-save'
+        # Network > Add network place > RomM. Empty username selects the token keyboard.
+        self.run_ui(
+            '300 key ]\n600 key ]\n1000 key Y\n1200 key A\n1500 key Down\n1600 key Down\n1700 key A\n'
+            f'2100 text {server.url}\n2400 key Return\n2800 key Return\n3200 text rmm_test\n3500 key Return\n'
+            '4900 key A\n5900 key Y\n6200 key A\n'
+            # Sync save > Sync both ways, starting on Cancel.
+            '7600 key Y\n7800 key Down\n7900 key Down\n8000 key Down\n8200 key A\n'
+            '8500 key Up\n8600 key Up\n8700 key Up\n8900 key A\n',
+            seconds=11
+        )
+        place, = sources(self.data).values()
+        self.assertEqual((place['type'], place['host']), ('romm', server.url))
+        self.assertEqual((self.games / 'gba' / server.filename).read_bytes(), server.content)
+        self.assertEqual((self.data / 'emulators/rgds-play/saves/gba/Demo.sav').read_bytes(), server.save)
+        self.assertTrue(all(auth == 'Bearer rmm_test' for _, auth, _ in server.requests))
+        for log in (self.data / 'logs').glob('*.log'):
+            self.assertNotIn('rmm_test', log.read_text())
+
     @unittest.skipUnless(Path(SSHD).exists() and SFTP_SERVER and shutil.which('sftp'), 'OpenSSH server not installed')
     def test_adding_an_sftp_place_with_the_handhelds_key(self):
         server = self.root / 'pi'

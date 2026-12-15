@@ -1,0 +1,123 @@
+# screen layout icon bar heading opacity pitch enterX enterY bend
+
+# library
+Library ledger library bottom left 72 80 86 0 -16
+LibraryOptions ticket library bottom left 96 78 68 6 -22
+SystemDefaults ledger library bottom left 72 80 -52 -8 14
+StartingGames ticket play bottom left 96 80 68 6 -22
+Homebrew ledger globe bottom left 72 80 -52 -8 14
+RomSetup ledger library bottom left 72 80 -52 -8 14
+Discover ledger library bottom left 72 80 -52 -8 14
+Systems ledger grid bottom left 72 80 86 0 -16
+
+# settings
+Settings ticket settings bottom left 72 80 0 48 -10
+Placeholder ledger settings bottom left 72 80 -52 -8 14
+Confirm ledger settings bottom left 56 80 0 -54 0
+Timezone ledger clock bottom left 56 72 -52 -8 14
+System ledger settings bottom left 96 78 -52 -8 14
+DeviceInfo ledger display bottom left 72 80 -52 -8 14
+Maintenance ledger update bottom left 72 80 -52 -8 14
+Startup ledger play bottom left 72 80 -52 -8 14
+BootWarning ledger shutdown bottom left 72 80 -52 -8 14
+Welcome ledger globe bottom left 72 80 -52 -8 14
+
+# display
+Display ledger sun bottom left 72 80 -52 -8 14
+DisplayOptions ticket display bottom left 96 78 68 6 -22
+Colours ledger palette bottom left 72 80 -52 -8 14
+Motion ledger motion bottom left 72 78 -52 -8 14
+Appearance ledger palette bottom left 72 80 -52 -8 14
+
+# power
+Power ledger power bottom left 125 78 -52 -8 14
+BatteryHealth ledger power bottom left 125 80 -52 -8 14
+
+# sound
+Sound ticket sound bottom left 96 80 -68 8 18
+MenuSounds ledger music bottom left 125 80 -68 8 18
+Haptics ledger motion bottom left 125 80 -68 8 18
+Microphone ledger sound bottom left 125 80 -52 -8 14
+
+# control
+Controls ticket games bottom left 96 78 68 6 -22
+DSControls ledger games bottom left 125 80 -52 -8 14
+StickCalibration ledger games bottom left 125 80 -52 -8 14
+
+# network
+Network ticket wifi top left 56 80 68 6 -22
+Wifi ledger wifi top left 56 72 -52 -8 14
+Bluetooth ledger wifi top left 56 72 -52 -8 14
+PlayTogether ledger wifi top left 72 80 -52 -8 14
+Nearby ledger wifi top left 56 72 -52 -8 14
+
+# profiles
+Profiles ledger profile bottom left 125 80 -52 -8 14
+ProfilePicker ticket profile bottom left 125 80 0 48 -10
+ProfileEdit ledger profile bottom left 96 80 -52 -8 14
+ProfileChoose ticket palette bottom left 125 80 68 6 -22
+ProfileGames ledger profile bottom left 125 72 -52 -8 14
+ProfileGameRules ledger profile bottom left 125 80 -52 -8 14
+PinPad ticket profile bottom left 125 80 0 -54 0
+KidHome ticket heart bottom left 125 80 68 6 -22
+
+# game
+QuickMenu ticket games top left 72 80 0 48 -10
+LeaveGame ticket shutdown top left 56 80 0 -54 0
+GameOptions ledger games top left 96 72 -52 -8 14
+GameSwitcher ticket games top left 72 72 86 0 -16
+Rewind ticket motion top left 72 72 86 0 -16
+Cheats ledger game top left 56 72 -52 -8 14
+GameInfo ledger game top left 56 80 -52 -8 14
+SaveGallery ticket files top left 72 72 68 6 -22
+EmulatorOptions ledger settings top left 72 80 -52 -8 14
+Graphics ticket display top left 72 80 68 6 -22
+PlayGraphics ledger display top left 72 80 -52 -8 14
+ShaderPicker ledger display top left 72 80 -52 -8 14
+ApplyShader ticket display top left 72 80 0 -54 0
+KidMenu ticket games top left 72 80 68 6 -22
+
+# album
+Album ledger album bottom center 125 80 -52 -8 14
+Photo ledger wallpaper bottom left 125 80 -52 -8 14
+GameArtwork ledger wallpaper bottom left 125 80 -52 -8 14
+Scraper ledger update bottom left 125 80 -52 -8 14
+AlbumViewer ticket album bottom left 125 80 68 6 -22
+
+# files
+Files ticket files bottom left 56 72 68 6 -22
+PortFiles ledger files bottom left 56 72 -52 -8 14
+
+# journal
+Journal ticket clock bottom center 96 72 68 6 -22
+Statistics ledger clock bottom center 125 80 -52 -8 14
+Achievements ledger heart bottom left 125 80 -52 -8 14
+
+# apps
+Store ticket apps bottom left 96 72 68 6 -22
+
+# keyboard
+Keyboard ledger type top left 56 80 0 -54 0
+
+# chat
+ChatLobby ticket chat bottom left 72 80 0 48 -10
+ChatRoom ledger chat bottom left 72 80 -52 -8 14
+ChatNaming ledger type bottom left 56 80 -52 -8 14
+
+# voice
+Voice ticket sound bottom left 72 80 -68 8 18
+
+# music
+Music ticket music bottom left 72 80 -68 8 18
+
+# home
+Home ticket globe bottom left 72 80 0 48 -10
+
+# videos
+Videos ledger play bottom left 72 80 -52 -8 14
+
+# books
+Books ledger library bottom left 72 80 -52 -8 14
+
+# activity
+Activity ticket heart bottom left 72 80 68 6 -22

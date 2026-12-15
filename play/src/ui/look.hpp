@@ -15,6 +15,8 @@ struct Look {
     Rgb background{12, 17, 26}, panel{23, 32, 46}, ink{233, 244, 255}, muted{145, 167, 190}, accent{78, 187, 255},
         line{45, 67, 90}, slot{17, 26, 39}, on_accent{7, 21, 36}, focus{26, 61, 89};
     bool dark = true, high_contrast = false;
+    enum class Material { Classic, Glass, Paper };
+    Material material = Material::Classic;
     bool grid = true;        // Background: Grid (the DS touch screen's tiles), else Plain
     bool pixel_text = false; // Typeface: Pixel classic
     bool rich_icons = true;  // Icon style: Rich, else Simple pixel
@@ -41,6 +43,8 @@ struct Look {
 
 // Theme & display as the launcher would draw it with these choices.
 Look make_look(bool dark, int accent, bool high_contrast);
+// A valid pack supplies its own accent and material.
+void apply_world(Look& look, const std::string& id);
 // userdata/preferences.ini and ui.ini; the defaults when they are missing.
 Look load_look(const std::string& preferences_file);
 

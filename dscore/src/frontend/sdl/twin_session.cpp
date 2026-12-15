@@ -347,8 +347,7 @@ std::unique_ptr<TwinSession> TwinSession::start(const Params& p, int scan_ms, in
                                    std::to_string(their_port),
                                    "--input-delay",
                                    std::to_string(t->delay_),
-                                   "--frameskip",
-                                   "1000",
+                                   "--no-display",
                                    "--mac-suffix",
                                    theirs["mac_suffix"],
                                    "--user-name",
@@ -432,6 +431,7 @@ std::unique_ptr<TwinSession> TwinSession::start(const Params& p, int scan_ms, in
     err = t->inputs_->error();
     return nullptr;
   }
+  t->link_->set_on_stall([self] { self->inputs_->resend_recent(); });
   for (int k = 0; k < t->delay_; ++k) {
     t->pending_[static_cast<u32>(k)] = input::Frame{};
     t->inputs_->push(static_cast<u32>(k), input::Frame{});

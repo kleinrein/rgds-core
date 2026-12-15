@@ -142,10 +142,8 @@ void InputLink::drain() {
     std::memcpy(&count, buf + 8, 4);
     if (!sender_ && magic == kBye) {
       bye_ = true;
-    } else if (sender_ && magic == kAsk) {
-      for (auto it = sent_.begin(); it != sent_.end() && it->first + 64 < first;) {
-        it = sent_.erase(it);
-      }
+    } else if (sender_ && magic == kAsk && first < next_) {
+      // Only push() retires old frames. A late or out-of-order ask must never discard another pending retry.
       send_from(first);
     } else if (!sender_ && magic == kFrames && count <= 64 && static_cast<size_t>(n) >= 12 + count * kRecord) {
       std::memcpy(peer_, &from, fl); // where asks go
@@ -166,12 +164,19 @@ void InputLink::push(u32 n, const input::Frame& f) {
   }
   sent_[n] = f;
   next_ = n + 1;
-  drain(); // asks
-  send_from(next_ > kRepeat ? next_ - kRepeat : 0);
+  resend_recent();
   // Keep enough to answer an ask from the last few seconds.
   while (!sent_.empty() && sent_.begin()->first + 600 < next_) {
     sent_.erase(sent_.begin());
   }
+}
+
+void InputLink::resend_recent() {
+  if (!sender_ || fd_ < 0 || !next_) {
+    return;
+  }
+  drain();
+  send_from(next_ > kRepeat ? next_ - kRepeat : 0);
 }
 
 bool InputLink::get(u32 n, input::Frame& f, int give_up_ms) {
@@ -184,14 +189,8 @@ bool InputLink::get(u32 n, input::Frame& f, int give_up_ms) {
     ++waits_;
     const auto t0 = std::chrono::steady_clock::now();
     auto last_ask = t0;
+    bool asked = false;
     for (;;) {
-      pollfd p{fd_, POLLIN, 0};
-      ::poll(&p, 1, 5);
-      drain();
-      it = got_.find(n);
-      if (it != got_.end()) {
-        break;
-      }
       if (bye_) {
         return false;
       }
@@ -199,7 +198,10 @@ bool InputLink::get(u32 n, input::Frame& f, int give_up_ms) {
       if (now - t0 > std::chrono::milliseconds(give_up_ms)) {
         return false;
       }
-      if (have_peer_ && now - last_ask > std::chrono::milliseconds(kAskMs)) {
+      // A later frame proves the sender has already sent n. Request the gap immediately, but keep
+      // the usual retry interval when the other handheld may just be running behind.
+      const bool gap = !got_.empty() && got_.rbegin()->first > n;
+      if (have_peer_ && ((!asked && gap) || now - last_ask > std::chrono::milliseconds(kAskMs))) {
         u8 buf[12];
         const u32 zero = 0;
         std::memcpy(buf, &kAsk, 4);
@@ -207,6 +209,14 @@ bool InputLink::get(u32 n, input::Frame& f, int give_up_ms) {
         std::memcpy(buf + 8, &zero, 4);
         ::sendto(fd_, buf, sizeof buf, 0, reinterpret_cast<sockaddr*>(peer_), peer_len_);
         last_ask = now;
+        asked = true;
+      }
+      pollfd p{fd_, POLLIN, 0};
+      ::poll(&p, 1, 5);
+      drain();
+      it = got_.find(n);
+      if (it != got_.end()) {
+        break;
       }
     }
     wait_ns_ += std::chrono::duration<double, std::nano>(std::chrono::steady_clock::now() - t0).count();

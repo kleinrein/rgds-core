@@ -36,9 +36,9 @@ Open work, carried over from the old plan files. An item here is not a promise, 
 
 - DS local wireless: measure a race over the direct link (60 to 47 fps last time, over a router); try one game per
   handheld on that link; more than two players; GB link cable.
-- Nearby: BLE presence, passes and visitors, hosted Rooms.
+- Nearby: measure Pocket encounters range, closed-lid drain and return to deep sleep on both boards. Hosted Rooms.
 - Beam: send from the game menu, optional saves, lower speed overhead.
-- Network: phone setup page for places, uploads, LocalSend, RomM and save sync, Tailscale.
+- Network: phone setup page for places, uploads, LocalSend, RomM folder-based games and automatic save sync, Tailscale.
 
 ## Features
 
@@ -74,5 +74,5 @@ Open work, carried over from the old plan files. An item here is not a promise, 
 - Runtime: `update-auto` and `artwork index`.
 - Systems: arcade (FBNeo, tall screen, two-monitor), DOS, Atari, WonderSwan, Neo Geo Pocket, Circle Pad Pro on 3DS.
 - Companions: Pokémon Gold and Silver, and the 🧪 games in [GAMES.md](GAMES.md).
-- Network and extras: SMB/SFTP, Beam (Wi-Fi off, lid close), DS reading mode, screenshots, Snake.
+- Network and extras: SMB/SFTP, RomM, Beam (Wi-Fi off, lid close), DS reading mode, screenshots, Snake.
 - Updating from a release without profiles.

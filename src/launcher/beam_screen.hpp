@@ -118,6 +118,7 @@ bool App::beam_starting() {
 
 // Starts the helper if it is not running; it leaves by itself once Beam is neither visible nor moving anything.
 void App::beam_start() {
+    pocket_stop();
     if (beam.child > 0 && waitpid(beam.child, nullptr, WNOHANG) == 0) {
         return;
     }

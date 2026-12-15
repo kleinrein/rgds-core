@@ -557,7 +557,11 @@ void App::store_top(SDL_Renderer* r, int y) {
     }
 
     // The picture on the left: the screenshot, else the cover, else an installed app's icon, else the bag on a slot.
-    const SDL_Rect frame{44, card_y + 20, 336, 252};
+    const bool reverse = world_visible() && !world().glass;
+    const SDL_Rect frame{reverse ? 260 : 44, card_y + 20, 336, 252};
+    if (world_visible()) {
+        world_case(r, {frame.x - 9, frame.y - 9, 354, 270}, true, false);
+    }
     std::error_code ec;
     std::string picture = store_field(entry, "shot");
     if (picture.empty() || !fs::exists(picture, ec)) {
@@ -591,12 +595,14 @@ void App::store_top(SDL_Renderer* r, int y) {
         store_art_box = {frame.x, frame.y - y, frame.w, frame.h};
     } else {
         round_rect(r, frame.x, frame.y, frame.w, frame.h, 14, "slot");
-        store_glyph(r, frame.x + frame.w / 2, frame.y + frame.h / 2, 72, theme.at("muted"));
+        if (!world_visible() || !world_icon(r, "apps", frame.x + 92, frame.y + 50, 152)) {
+            store_glyph(r, frame.x + frame.w / 2, frame.y + frame.h / 2, world_visible() ? 116 : 72, theme.at("muted"));
+        }
         store_art_box = {frame.x, frame.y - y, frame.w, frame.h};
     }
 
     // The right column: the name, who made it, version and size, then what it is and what it needs as chips.
-    const int left = 400, width = 200;
+    const int left = reverse ? 40 : 400, width = 200;
     int at = card_y + 22;
     const std::string name = store_field(entry, "name"), author = store_field(entry, "author");
     raw_wrapped(r, name, left, at, 26, width, 2);
@@ -817,20 +823,18 @@ void App::store_footer(SDL_Renderer* r, int y) {
 void App::store_bottom(SDL_Renderer* r, int y) {
     sync_list();
     const int rows = store_rows();
+    if (world_visible()) {
+        pattern(r, y, 480, true);
+    }
     settings_header(r, y, "Apps");
     SDL_Rect clip{20, y + list_top, 575, list_height};
     s.RenderSetClipRect(r, &clip);
-    for (int i = 0; i < rows; i++) {
-        const int top = row_top(i) - list_scroll - list_shift();
-        if (top + 66 < -group_caption || top - group_caption > list_height) {
-            continue;
-        }
-        // the group's caption, as the settings pages draw theirs
-        if (const char* group = store_group(i); group && *group) {
+    visible_rows(rows, [&](int i, int top, const char* group) {
+        if (group && *group) {
             label(r, group, 44, y + list_top + top - 25, 15, "muted", 520);
         }
         store_row(r, y, i);
-    }
+    });
     s.RenderSetClipRect(r, nullptr);
     if (rows) {
         list_scrollbar(r, y);

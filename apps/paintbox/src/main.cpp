@@ -134,11 +134,6 @@ Box action_box(int i, int count) {
 }
 
 // The menu's buttons: three by three on a card.
-Box menu_item_box(int i) {
-    const int col = i % 3, row = i / 3, w = 186, h = 96;
-    return {32 + col * (w + 9), 96 + row * (h + 14), w, h};
-}
-
 constexpr int menu_items = 9;
 
 // The effects' tiles: three by three, a picture and its name.
@@ -573,6 +568,14 @@ struct Confetto {
 // =================================================================================================================
 
 class Paintbox : public kit::App {
+    Box menu_item_box(int i) const {
+        const int col = i % 3, row = i / 3, w = 186, h = 96;
+        const int y = 96 + row * (h + 14);
+        return world_box({32 + col * (w + 9), y, w, h},
+                         {32 + col * (w + 9), y + (col == 1 ? -6 : 4), w, h},
+                         {30 + col * 195, y - 3, 190, h + 6});
+    }
+
 public:
     std::string script;
 

@@ -4,6 +4,22 @@
 // Members of App in main.cpp; included once, right after the class.
 
 void App::top(SDL_Renderer* r, int y) {
+    // Only the non-touch panel moves. Full-screen content owns every pixel.
+    defer_status = world_visible() && !o.game_menu && !o.port_menu && !launching &&
+                   !(o.boot_startup && !library_ready) && settings.page != Page::BootWarning &&
+                   settings.page != Page::Welcome && settings.page != Page::Photo && settings.page != Page::KidHome &&
+                   !(settings.page == Page::Album && album_viewing) && world_view().bottom;
+    page_top(r, y - (defer_status ? 48 : 0));
+    if (defer_status) {
+        defer_status = false;
+        status_bar(r, y + 432);
+    }
+}
+
+void App::page_top(SDL_Renderer* r, int y) {
+    if (playing_world()) {
+        return toy_panel(r, y, false);
+    }
     if (o.port_menu) {
         return; // under the port, which covers this panel
     }
@@ -49,6 +65,10 @@ void App::top(SDL_Renderer* r, int y) {
         rect(r, 0, y, 640, 480, "background");
         media.draw(r, o.data / "session/menu-background.bmp", {0, y + 48, 640, 432}, false, 70);
         status_bar(r, y);
+        if (world_visible() && settings.page == Page::QuickMenu && menu_status["state"] != "busy") {
+            world_quick_panel(r, y, false);
+            return;
+        }
         if (settings.page != Page::LeaveGame) {
             if (settings.page == Page::Keyboard && edit_field == 6) {
                 cheat_search_top(r, y);
@@ -57,6 +77,14 @@ void App::top(SDL_Renderer* r, int y) {
             settings_top(r, y);
             if (settings.page != Page::ShaderPicker && settings.page != Page::SaveGallery &&
                 settings.page != Page::Cheats && !model.games.empty()) {
+                if (world_visible() && world_screen().layout != ScreenLayout::Native) {
+                    const int top = y + top_card_y + top_card_h - 100;
+                    const bool right = world_screen().layout == ScreenLayout::Ticket;
+                    world_case(r, {40, top, 560, 76}, false, right);
+                    game_icon(r, model.games[0], right ? 536 : 56, top + 14, 48);
+                    raw_wrapped(r, game_title(0), right ? 60 : 120, top + 10, 22, 458, 2);
+                    return;
+                }
                 // Inside the card, 24 px up from its lower edge
                 round_rect(r, 40, y + top_card_y + top_card_h - 24 - 76, 560, 76, 14, "panel");
                 raw_wrapped(r, game_title(0), 60, y + top_card_y + top_card_h - 24 - 60, 24, 520, 2);
@@ -110,6 +138,14 @@ void App::top(SDL_Renderer* r, int y) {
         // As Home's collections: the system and its three numbers, centred in the card.
         round_rect(r, 22, y + 82, 596, 320, card_radius + 2, "line");
         round_rect(r, 24, y + 84, 592, 316, card_radius, "panel");
+        if (world_visible()) {
+            world_case(r, {20, y + 78, 600, 332}, false, false);
+            if (world().glass) {
+                world_orb(r, 255, y + 88, 130, true);
+            } else {
+                world_case(r, {249, y + 89, 142, 130}, true, true);
+            }
+        }
         system_icon(r, systems_selected, 264, y + 100, 112);
         centered(r, system_info(listed_systems[systems_selected]).name, y + 228, 2, "ink");
         if (listed_systems[systems_selected] == "homebrew") {
@@ -192,6 +228,10 @@ void App::top(SDL_Renderer* r, int y) {
     stage_manual = game_manual(model.selected);
     stage_aged = cover_age_note(library_cache.stats(model.games[model.selected]).last_played);
     stage_crowned = game_most_played(model.selected);
+    if (world_visible()) {
+        world_game(r, y, item / "box.bmp", info["developer"]);
+        return;
+    }
     if (!cover_stage(r, y, item / "box.bmp")) {
         icon_stage(r, y, info["developer"]);
     }
@@ -199,6 +239,9 @@ void App::top(SDL_Renderer* r, int y) {
 }
 
 void App::bottom(SDL_Renderer* r, int y) {
+    if (playing_world()) {
+        return toy_panel(r, y, true);
+    }
     if (chat_open) {
         chat_bottom(r, y);
         return;
@@ -316,11 +359,15 @@ void App::bottom(SDL_Renderer* r, int y) {
     }
     auto header = library_header_layout();
     auto card = header.card;
-    round_rect(r, card.x, y + card.y + 3, card.w, card.h, 14, "slot");
-    round_rect(r, card.x, y + card.y, card.w, card.h, 14, "line");
-    round_rect(r, card.x + 1, y + card.y + 1, card.w - 2, card.h - 2, 13, "panel");
-    triangle(r, 320, y + 128, 17, 19, "line");
-    triangle(r, 320, y + 126, 15, 19, "panel");
+    if (world_visible()) {
+        world_case(r, {card.x, y + card.y, card.w, card.h}, false, false);
+    } else {
+        round_rect(r, card.x, y + card.y + 3, card.w, card.h, 14, "slot");
+        round_rect(r, card.x, y + card.y, card.w, card.h, 14, "line");
+        round_rect(r, card.x + 1, y + card.y + 1, card.w - 2, card.h - 2, 13, "panel");
+        triangle(r, 320, y + 128, 17, 19, "line");
+        triangle(r, 320, y + 126, 15, 19, "panel");
+    }
     if (home_menu) {
         centered(r, category_title(home_selected), y + 56, 3, "ink");
     } else if (systems_menu) {
@@ -377,7 +424,17 @@ void App::bottom(SDL_Renderer* r, int y) {
             round_rect(r, title.x - 8, y + title.y - 5, title.w + 16, title.h + 10, 8, "focus");
         }
         if (!model.games.empty()) {
-            raw_label(r, game_title(model.selected), header.title.x, y + header.title.y, 20, "ink", header.title.w);
+            if (world_visible()) {
+                const auto name = locale.text(browse_layout() == 2   ? "List"
+                                              : browse_layout() == 1 ? "Covers"
+                                                                     : "Cartridges");
+                raw_label(r,
+                          name + "   ·   " + std::to_string(model.selected + 1) + " / " +
+                              std::to_string(model.games.size()),
+                          header.title.x, y + header.title.y, 20, "ink", header.title.w);
+            } else {
+                raw_label(r, game_title(model.selected), header.title.x, y + header.title.y, 20, "ink", header.title.w);
+            }
         }
         if (header.zoom.w) {
             zoom_button(r, y, header.zoom);
@@ -435,12 +492,17 @@ void App::bottom(SDL_Renderer* r, int y) {
                          LibraryViewport::top + LibraryViewport::height, 24, 592);
             dx -= 24;
             int inset = pressed ? 1 : 0;
-            round_rect(r, 24 + dx + inset, row + inset, 568 - 2 * inset, 48 - 2 * inset, 7,
-                       selected  ? "focus"
-                       : pressed ? "line"
-                                 : "panel");
-            if (selected || pressed) {
-                rect(r, 24 + dx, row + 8, 4, 32, "accent");
+            if (world_visible()) {
+                world_case(r, {24 + dx + inset, row + inset, 568 - 2 * inset, 48 - 2 * inset}, pressed || selected,
+                           false);
+            } else {
+                round_rect(r, 24 + dx + inset, row + inset, 568 - 2 * inset, 48 - 2 * inset, 7,
+                           selected  ? "focus"
+                           : pressed ? "line"
+                                     : "panel");
+                if (selected || pressed) {
+                    rect(r, 24 + dx, row + 8, 4, 32, "accent");
+                }
             }
             game_icon(r, size_t(index), 38 + dx, row + 6, 36);
             raw_label(r, game_title(size_t(index)), 88 + dx, row + 10, 20, "ink",
@@ -520,22 +582,84 @@ void App::bottom(SDL_Renderer* r, int y) {
                                : 0,
                     row = y + 196 - lift;
                 if (index < 0 || index >= int(count)) {
+                    if (world_visible()) {
+                        continue;
+                    }
                     round_rect(r, x, row, tile_size, tile_size, card_radius, "line");
                     round_rect(r, x + 2, row + 2, tile_size - 4, tile_size - 4, card_radius - 2, "background");
                     continue;
                 }
                 move_element(uint32_t(index), x, row, tile_size, tile_size, selected, LibraryViewport::top,
                              LibraryViewport::top + LibraryViewport::height);
-                if (selected) {
-                    start_frame(r, x, row, tile_size,
-                                home_menu || systems_menu || is_tool_entry(model.games[size_t(index)].path) ? "OPEN"
-                                                                                                            : "PLAY");
+                if (world_visible()) {
+                    const bool ocean = world().current;
+                    const double depth = std::min(1.0, std::abs(distance));
+                    const double pop = selected ? world_pop() : 0;
+                    const int cx = x + 64;
+                    const int bob = preferences.animations ? int(5 * std::sin(world_frame * .002 + index * 2.0)) : 0;
+                    const int cy = row + 64 + (ocean ? int(54 * depth) + bob : int(36 * depth)) - int(14 * pop);
+                    int glyph = 72;
+                    if (ocean) {
+                        const int diameter = 156 - int(62 * depth) + int(10 * pop);
+                        glyph = diameter * 3 / 5;
+                        world_orb(r, cx - diameter / 2, cy - diameter / 2, diameter, selected);
+                        if (selected) {
+                            for (int j = 0; j < 3; ++j) {
+                                int d = 10 + 5 * j;
+                                int bx = cx + diameter / 2 + 7 + j * 7, by = cy - 18 - j * 24 + bob;
+                                alpha_round(r, bx, by, d, d, d / 2, {231, 255, 255}, 174);
+                                alpha_round(r, bx + 2, by + 2, d - 4, d - 4, d / 2 - 2, {0, 144, 230}, 160);
+                            }
+                        }
+                    } else {
+                        const int h = selected ? 170 : 148;
+                        world_case(r, {cx - 62, cy - h / 2, 124, h}, selected, true);
+                        glyph = selected ? 72 : 58;
+                        for (int stripe = 0; stripe < 3; ++stripe) {
+                            rect(r, cx - 48, cy - h / 2 + 19 + stripe * 5, 96, 4,
+                                 stripe == 0   ? "accent"
+                                 : stripe == 1 ? "line"
+                                               : "slot");
+                        }
+                        const auto number = std::to_string(index + 1);
+                        raw_label(r, number, cx - 40, cy + h / 2 - 49, 15, "muted", 80);
+                    }
+                    if (home_menu) {
+                        category_icon(r, size_t(index), cx - glyph / 2, cy - glyph / 2, glyph);
+                    } else if (systems_menu) {
+                        system_icon(r, size_t(index), cx - glyph / 2, cy - glyph / 2, glyph);
+                    } else {
+                        game_icon(r, size_t(index), cx - glyph / 2, cy - glyph / 2, glyph);
+                        if (game_loved(size_t(index))) {
+                            favourite_badge(r, cx + 44, cy - 45, 24);
+                        }
+                    }
+                    if (selected) {
+                        const bool open = home_menu || systems_menu || is_tool_entry(model.games[size_t(index)].path);
+                        const auto action = locale.text(open ? "OPEN" : "PLAY");
+                        const int w = std::min(126, label_width(action, 18, false));
+                        if (ocean) {
+                            world_gel(r, {cx - w / 2 - 20, y + 356, w + 40, 38}, true);
+                        } else {
+                            round_rect(r, cx - w / 2 - 20, y + 356, w + 40, 38, world().radius, "accent");
+                        }
+                        raw_label_colour(r, action, cx - w / 2, centred_label_y(action, 18, y + 375), 18,
+                                         ocean ? Color{255, 255, 255} : theme.at("on_accent"), w);
+                    }
+                    continue;
+                } else {
+                    if (selected) {
+                        start_frame(r, x, row, tile_size,
+                                    home_menu || systems_menu || is_tool_entry(model.games[size_t(index)].path)
+                                        ? "OPEN"
+                                        : "PLAY");
+                    }
+                    round_rect(r, x, row + 4, tile_size, tile_size, card_radius, "line");
+                    round_rect(r, x, row, tile_size, tile_size, card_radius, "line");
+                    round_rect(r, x + 2, row + 2, tile_size - 4, tile_size - 4, card_radius - 2, "panel");
+                    rect(r, x + 14, row + 7, tile_size - 28, 1, "background"); // the sheen and lip clear the corners
+                    rect(r, x + 14, row + tile_size - 6, tile_size - 28, 1, "slot");
                 }
-                round_rect(r, x, row + 4, tile_size, tile_size, card_radius, "line");
-                round_rect(r, x, row, tile_size, tile_size, card_radius, "line");
-                round_rect(r, x + 2, row + 2, tile_size - 4, tile_size - 4, card_radius - 2, "panel");
-                rect(r, x + 14, row + 7, tile_size - 28, 1, "background"); // the sheen and lip clear the corners
-                rect(r, x + 14, row + tile_size - 6, tile_size - 28, 1, "slot");
                 if (home_menu) {
                     category_icon(r, size_t(index), x + (tile_size - icon_size) / 2, row + (tile_size - icon_size) / 2,
                                   icon_size);

@@ -2,6 +2,7 @@
 plays a game, and the launcher's report shows her nearby, doing that; Kari's wave reaches the launcher, and the
 launcher's helper hears it. Befriending both ways: picked by Kari (the request card), and picking her from the
 Control Center's Nearby sheet."""
+import datetime
 import json
 import os
 from pathlib import Path
@@ -11,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 BINARY = Path(os.environ.get("RGDS_TEST_LAUNCHER", ROOT / "build/host/rgds-launcher"))
@@ -180,14 +182,17 @@ class NearbyUITests(unittest.TestCase):
         kari.command("ME\t9\t1\tKari")
         return kari, port, kari_port
 
-    def started_together(self, launcher, linked=True):
+    def started_together(self, launcher, linked=True, first_game="Mario Kart DS (USA)"):
         output, _ = launcher.communicate(timeout=80)
         self.assertEqual(launcher.returncode, 0, output)
         report = json.loads((self.root / "report.json").read_text())
-        self.assertEqual((report["status"], report["first_game"]), ("PREVIEW: DSCore SELECTED", "Mario Kart DS (USA)"))
+        self.assertEqual((report["status"], report["first_game"]), ("PREVIEW: DSCore SELECTED", first_game))
         ticket = (self.data / "session/play-together.ini").read_text()
         self.assertIn("Mario Kart DS (USA).nds", ticket)  # this launch only: no lasting setting
         self.assertEqual("\nfriend=" in ticket, linked, ticket)  # an invite has a direct link, a Join does not
+        if linked:
+            card = (self.data / "nearby/stamps.tsv").read_text().split("\t")
+            self.assertEqual((card[0], card[3].strip()), (self.kari.hex(), "AMCE-1A2B"))
         self.assertFalse([p for p in self.data.rglob("ds-input.ini") if "wireless=1" in p.read_text()])
 
     def test_kari_asks_us_to_play_and_one_press_starts_it(self):
@@ -207,6 +212,95 @@ class NearbyUITests(unittest.TestCase):
             kari.wait_for("PLAY\t", 12), "PLAY\t%s\tmissing\tASME-0001\tSuper Mario 64 DS" % self.mine.hex()
         )
         launcher.communicate(timeout=80)
+
+    def test_stamp_on_arrival_and_open_album_with_x(self):
+        kari, port, kari_port = self.friend_with_mario_kart()
+        launcher = self.launch(port, kari_port, "300 key n\n800 click 270 200\n4000 key x\n", 6)
+        kari.wait_for("HERE\t" + self.mine.hex(), 12)
+        report = self.finish(launcher)
+        self.assertEqual((report["album"], report["cards"], report["looking"]), (1, 1, 0), report)
+        stamps = (self.data / "nearby/stamps.tsv").read_text()
+        self.assertEqual(stamps, f"{self.kari.hex()}\t{datetime.date.today()}\t1\t\n")
+
+    def test_pocket_confirmation_alone_never_starts_a_walk(self):
+        air = self.root / "air"
+        with patch.dict(os.environ, RGDS_PREVIEW_BLUETOOTH="1", RGDS_POCKET_AIR=str(air)):
+            launcher = self.launch(
+                free_port(), free_port(), "300 key n\n800 click 270 200\n1700 key x\n2100 key y\n", 4
+            )
+        report = self.finish(launcher)
+        self.assertEqual((report["album"], report["pocket"], report["met"]), (1, 0, 0))
+        self.assertFalse(air.exists())
+
+    def test_bluetooth_walk_without_wifi_then_stop_and_reopen(self):
+        air = self.root / "air"
+        kari = subprocess.Popen(
+            [
+                sys.executable, "-B",
+                str(ROOT / "runtime/pocket.py"), "--folder",
+                str(self.root / "kari"), "--run",
+                str(self.root / "kari-run"), "--preview-air",
+                str(air)
+            ],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            text=True
+        )
+        open_album = "300 key n\n800 click 270 200\n1700 key x\n"
+        try:
+            with patch.dict(os.environ, RGDS_PREVIEW_BLUETOOTH="1", RGDS_POCKET_AIR=str(air)):
+                launcher = self.launch(
+                    free_port(), free_port(), open_album + "2100 click 354 126\n2600 key Return\n12600 key y\n", 14
+                )
+            report = self.finish(launcher)
+        finally:
+            said, _ = kari.communicate("QUIT\n", timeout=5)
+        self.assertIn("MET\t" + self.mine.hex(), said.splitlines())
+        self.assertEqual((report["here"], report["pocket"], report["met"], report["cards"]), (0, 0, 1, 1), report)
+        self.assertEqual(list(air.glob("*.adv")), [])
+        stamps = self.data / "nearby/stamps.tsv"
+        self.assertEqual(stamps.read_text(), f"{self.kari.hex()}\t{datetime.date.today()}\t1\t\n")
+        with patch.dict(os.environ, RGDS_PREVIEW_BLUETOOTH="1", RGDS_POCKET_AIR=str(air)):
+            report = self.finish(self.launch(free_port(), free_port(), open_album, 3))
+        self.assertEqual((report["pocket"], report["met"], report["cards"]), (0, 0, 1))
+
+    def test_nearby_off_keeps_existing_card_private_and_unmodified(self):
+        (self.data / "nearby/settings.ini").write_text("visibility=0\n")
+        stamps = self.data / "nearby/stamps.tsv"
+        previous = f"{self.kari.hex()}\t2025-01-01\t2\tAMCE-1A2B\n"
+        stamps.write_text(previous)
+        kari, port, kari_port = self.friend_with_mario_kart()
+        launcher = self.launch(port, kari_port, "300 key n\n800 click 270 200\n1600 key x\n", 3)
+        report = self.finish(launcher)
+        self.assertEqual((report["running"], report["visibility"], report["album"]), (0, 0, 0), report)
+        self.assertEqual(stamps.read_text(), previous)
+
+    def test_looking_for_new_friends_does_not_create_stamp_cards(self):
+        kari, port, kari_port = self.strangers()
+        launcher = self.launch(port, kari_port, "300 key n\n800 click 270 200\n3500 key x\n", 6)
+        kari.command("LOOK")
+        kari.wait_for("FOUND\t" + self.mine.hex(), 12)
+        output, _ = launcher.communicate(timeout=80)
+        self.assertEqual(launcher.returncode, 0, output)
+        report = json.loads((self.root / "report.json").read_text())["nearby"]
+        self.assertEqual((report["friends"], report["album"], report["cards"]), (0, 0, 0), report)
+        self.assertFalse((self.data / "nearby/stamps.tsv").exists())
+
+    def test_rematch_from_stamp_card_invites_only_the_chosen_game(self):
+        kari, port, kari_port = self.friend_with_mario_kart()
+        header = bytearray(0x200)
+        header[0x0c:0x10] = b"ASME"
+        (self.root / "roms/A different game.nds").write_bytes(header)
+        stamps = self.data / "nearby/stamps.tsv"
+        yesterday = datetime.date.today() - datetime.timedelta(days=1)
+        stamps.write_text(f"{self.kari.hex()}\t{yesterday}\t3\tAMCE-1A2B\n")
+        launcher = self.launch(
+            port, kari_port, "300 key n\n800 click 270 200\n4000 click 420 126\n4600 key Return\n5400 key Return\n", 8
+        )
+        self.assertEqual(kari.wait_for("PLAY\t", 15), f"PLAY\t{self.mine.hex()}\tinvite\tAMCE-1A2B\tMario Kart DS")
+        kari.command(f"PLAY\t{self.mine.hex()}\tyes\tAMCE-1A2B\tMario Kart DS")
+        self.started_together(launcher, first_game="A different game")
+        self.assertEqual(stamps.read_text(), f"{self.kari.hex()}\t{datetime.date.today()}\t4\tAMCE-1A2B\n")
 
     def test_we_ask_kari_from_her_row_and_her_yes_starts_it(self):
         kari, port, kari_port = self.friend_with_mario_kart()

@@ -143,7 +143,17 @@ void App::draw_toasts(SDL_Renderer* r, int y) {
         alpha_round(r, box.x - 3, box.y + 2, box.w + 6, box.h + 10, 20, shadow, a(dark ? 50 : 22));
         alpha_round(r, box.x - 1, box.y + 3, box.w + 2, box.h + 3, 18, shadow, a(dark ? 70 : 34));
         alpha_round(r, box.x - 1, box.y - 1, box.w + 2, box.h + 2, 17, blend(line_colour, hue, 55), a(255));
-        alpha_round(r, box.x, box.y, box.w, box.h, 16, blend(panel, hue, dark ? 14 : 7), a(252));
+        alpha_round(r, box.x, box.y, box.w, box.h, world_visible() ? world().radius : 16,
+                    blend(panel, hue, dark ? 14 : 7), a(252));
+        if (world_visible()) {
+            if (world().glass) {
+                alpha_round(r, box.x + 7, box.y + 3, box.w - 14, box.h / 3, box.h / 6, white, a(34));
+            } else {
+                for (int x = box.x + 15; x < box.x + box.w - 14; x += 14) {
+                    alpha_round(r, x, box.y + box.h - 6, 8, 2, 0, hue, a(146));
+                }
+            }
+        }
         // Glass along the top edge, as the DSi's cards have.
         alpha_round(r, box.x + 6, box.y + 1, box.w - 12, 1, 0, white, a(dark ? 26 : 120));
 

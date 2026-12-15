@@ -48,10 +48,6 @@ const Box new_box{564, 12, 60, 52};
 // Bottom, the options sheet.
 const Box sheet_box{120, 92, 400, 300};
 
-Box sheet_button(int i) {
-    return {sheet_box.x + 24, sheet_box.y + 74 + i * 70, sheet_box.w - 48, 56};
-}
-
 // Bottom, writing: the toolbar above the keyboard (its keys start at 186).
 const Box done_box{16, 100, 124, 56}, check_box{152, 100, 176, 56};
 
@@ -233,6 +229,11 @@ void sort_notes(std::vector<Note>& v) {
 }
 
 class NotesApp : public kit::App {
+    Box sheet_button(int i) const {
+        const int y = sheet_box.y + 74 + i * 70;
+        return world_box({144, y, 352, 56}, {160 + (i == 1 ? -10 : 10), y, 320, 56}, {132, y - 3, 376, 62});
+    }
+
 public:
     void load(const kit::Store& s) override {
         data_ = data_dir();

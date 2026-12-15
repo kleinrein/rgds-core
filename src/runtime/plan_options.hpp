@@ -109,6 +109,7 @@ inline const std::vector<std::pair<std::string, Strings>>& SYSTEMS() {
         {"arcade", {}},
         {"flash", {".swf"}},
         {"easyrpg", {".ldb", ".easyrpg"}},
+        {"mkxpz", {".mkxpz"}},
     };
     return systems;
 }
@@ -135,6 +136,7 @@ inline const std::map<std::string, std::string>& FOLDER_SYSTEMS() {
                                                                {"dreamcast", "dc"},
                                                                {"scummvm", "scummvm"},
                                                                {"easyrpg", "easyrpg"},
+                                                               {"mkxpz", "mkxpz"},
                                                                {"rpgmaker", "easyrpg"},
                                                                {"rpg maker", "easyrpg"},
                                                                {"rpg2000", "easyrpg"},
@@ -273,7 +275,8 @@ inline const std::map<std::string, Strings>& FOLDER_EXTENSIONS() {
         {"pico8", {".png"}},
         {"arcade", {".zip", ".7z"}},
         {"flash", {".zip", ".spl"}},
-        {"easyrpg", {".zip", ".ldb", ".easyrpg"}}};
+        {"easyrpg", {".zip", ".ldb", ".easyrpg"}},
+        {"mkxpz", {".zip", ".7z", ".mkxpz"}}};
     return e;
 }
 
@@ -315,7 +318,8 @@ inline const std::map<std::string, std::string>& LIBRETRO_CORES() {
                                                          {"scummvm", "scummvm"},
                                                          {"arcade", "fbneo"},
                                                          {"flash", "ruffle"},
-                                                         {"easyrpg", "easyrpg"}};
+                                                         {"easyrpg", "easyrpg"},
+                                                         {"mkxpz", "mkxp-z"}};
     return c;
 }
 
@@ -328,8 +332,9 @@ inline const Strings FITS = {"sharp", "integer", "smooth"};
 inline const Strings SECONDS = {"companion", "off", "swap", "info", "keyboard"};
 inline const Strings PALETTES = {"dmg", "pocket", "light", "color", "greys"};
 inline const Strings CORRECTIONS = {"gbc", "gbc-dim", "vivid"};
-inline const std::map<std::string, long long> SYSTEM_SHADERS = {
-    {"gba", 30}, {"gb", 31}, {"gbc", 32}, {"3ds", 0}, {"psp", 0}, {"gw", 0}, {"scummvm", 0}, {"easyrpg", 0}};
+inline const std::map<std::string, long long> SYSTEM_SHADERS = {{"gba", 30},    {"gb", 31},     {"gbc", 32},
+                                                                {"3ds", 0},     {"psp", 0},     {"gw", 0},
+                                                                {"scummvm", 0}, {"easyrpg", 0}, {"mkxpz", 0}};
 
 inline const std::map<std::string, std::set<long long>>& SCREENS() {
     static const std::map<std::string, std::set<long long>> s = {
@@ -658,6 +663,12 @@ inline std::optional<fs::path> libretro_core(const std::string& system, const fs
     }
     if (name.empty()) {
         return std::nullopt;
+    }
+    if (system == "mkxpz") {
+        auto prototype = fs::path("/data/rgds/engines/mkxp-z") / (name + "_libretro.so");
+        if (is_file(prototype)) {
+            return prototype;
+        }
     }
     auto path = LIBRETRO_DIR / (name + "_libretro.so");
     return is_file(path) ? std::optional<fs::path>(path) : std::nullopt;

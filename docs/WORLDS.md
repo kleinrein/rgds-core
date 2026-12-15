@@ -1,0 +1,140 @@
+# CORE Worlds
+
+Open **Settings → Theme → CORE Worlds**. CORE Worlds is the first option in every theme. Press A to open the gallery, move to preview the scene and palette on the upper panel, then press A to save or B to return. The preview keeps the current soundtrack playing. Enable menu music in Sound to hear the selected loop.
+
+Each pack controls Home, icons, backgrounds and colours. The Theme page keeps CORE Worlds, Animations and Typeface. Switch back to Classic to restore its layout, icons, accent, time-of-day and High contrast settings or change colour mode. The profile stores a directory ID in `ui.ini`. A missing pack falls back to CORE Classic.
+
+## More worlds
+
+| Pack | Home and activity | Post-PIN animation |
+| --- | --- | --- |
+| Zero Trace · `zerotrace` | Phosphor-green terminal with a scanning globe, a spectrum display and a memory game called Hex Echo. Memorize A–F, press A, then enter the sequence. | Columns of bits clear across both panels. |
+| Violet Rush · `violet` | Neon city with passing traffic, floating tiles and a Night Mix sequencer with segmented meters. | Twin neon lines sweep away from the hinge. |
+| Tactile · `tactile` | Leather writing desk with brass fittings, walnut shelves, glossy icons and Music Box with round switches and faders. | Brass-edged covers slide apart. |
+| Retro Pearl · `shell` | Frosted LCD grids, a silver cartridge strip, original pixel-art icons, and Beat Box. Its ElevenLabs bell loop plays on Home when menu music is enabled, with short matching controls and lid cues. | Two panels fold away from the hinge. |
+
+Each pack has an original 48-second instrumental and nine feedback sounds. Night Mix and Music Box use the Beat Box controls below. Hex Echo uses the Reef Echo rules.
+
+## Play on the Home dock
+
+Use Column home layout and tap the button beside the clock. With a controller, move down onto the dock, use Left or Right to highlight the activity, then press A. Press B to return home. A world can choose either activity independently of its controls and wallpaper.
+
+**Reef Echo** shows three numbered pearls on the upper display. Memorize them and press A or Ready to hide them. Select the matching pearls in order by touch or with the D-pad and A. An incorrect answer lets you study the same pattern again. Six rounds build to eight pearls. No response is timed.
+
+**Beat Box** gives you four rows of eight steps. Tap a step or press A to toggle it. X starts or stops the loop. Y cycles through 75 to 150 BPM. Each column is an eighth note. The CRT shows the active channels and the bars track the pattern. The loop uses the menu sound setting. Menu music fades out in Beat Box and returns on exit. Patterns are held in memory for this launcher session.
+
+## Build a pack
+
+Copy [Crystal](../themes/worlds/crystal) or [Pocket Room](../themes/worlds/room) into a new directory under `themes/worlds`. Use 1–48 lowercase ASCII letters, digits, underscores or hyphens for its ID. Change the name in `world.ini` and restart the launcher. Invalid manifests and invalid layouts are skipped. The packs contain data only.
+
+| File | Role |
+| --- | --- |
+| world.ini | Schema 1, name, materials, motion, layout styles, focus coordinates and particle settings |
+| light.ini, dark.ini | The standard launcher palettes |
+| scene.bmp, base.bmp | Upper artwork below the status strip and lower artwork. Target 640 × 432 and 640 × 480 proportions |
+| icons/*.bmp | Transparent 128 × 128 icons. See Tactile for the extended set |
+| hide.bmp, paper.bmp | Optional leather header and paper card textures. Use Tactile as a sizing reference |
+| screens.txt | Optional per-screen layouts, spacing, icons and transition paths |
+| views.txt | Optional layout settings for each area of the launcher |
+| home.txt | Optional touch layout and navigation order |
+| layers.txt | Optional two-screen animation tracks |
+| menu.wav | Optional menu loop. The bundled worlds use mono 32 kHz IMA ADPCM |
+| sounds/*.wav | Optional feedback clips. Use mono 16-bit PCM at 32 kHz. Missing cues use the standard set |
+
+Choose home style `orbit` or `shelf`, library `current` or `rack`, settings `bubbles` or `drawers`, material `glass` or `paper`, and motion `tide` or `snap`. Set `icon_x`, `icon_y`, `icon_size` and `float` to position the active item inside the upper artwork. Check both ends of its travel. The loader in [worlds.hpp](../src/launcher/worlds.hpp) defines all limits.
+
+### Create and preview a world
+
+Build the host launcher once. The following commands create a copy of Crystal, render two pages, then render the full preview set in dark mode.
+
+```sh
+python3 tools/build.py host
+python3 tools/world.py new tidepool --base crystal
+python3 tools/world.py preview tidepool --page controls --page sound
+python3 tools/world.py preview tidepool --dark
+```
+
+Use `--base room` to start with paper controls. Any installed pack can be used as a base. Set the optional `finish` field in `world.ini` to `terminal`, `neon` or `leather` to style the launcher controls and Home scene. For the bundled geometry use shelf rows with terminal and orbit rows with neon or leather. The material still supplies the base widget geometry and the app and game palette conventions. The tool refuses to overwrite an existing pack. It uses an isolated profile and writes both panels into each BMP in `build/worlds/tidepool/light` or `dark`. A preview fails if the launcher falls back to Classic. The preview set covers direct launcher entries. Use interactive preview for game menus, content-dependent views and motion.
+
+### Screen layouts and motion
+
+Copy a row from [Crystal](../themes/worlds/crystal/screens.txt) or [Pocket Room](../themes/worlds/room/screens.txt). Change one field at a time. For example, this pair keeps four columns in Settings and gives the in-game menu two columns.
+
+```text
+# screen layout icon bar heading opacity pitch enterX enterY bend
+Settings island settings top center 72 82 0 -46 18
+QuickMenu ticket games top left 72 80 68 6 -22
+```
+
+| Field | Effect |
+| --- | --- |
+| Screen | Case-sensitive ID. Omitted screens inherit the area in `views.txt` and native geometry. The bundled packs list all IDs, including reserved legacy pages. |
+| Layout | `island` centers the subject, `cove` anchors it to a floating tray, `ledger` uses a bound note and `ticket` separates the subject with a perforation. These compositions apply to standard summary panels. Cove and ledger stack list values under their labels. |
+| Icon | Filename stem in `icons`, up to 48 lowercase letters, digits, underscores or hyphens. BMPs are limited to 256 KiB each. Missing art uses built-in symbols on summary panels. |
+| Bar and heading | `top` or `bottom` for the upper status bar, `left` or `center` for standard titles. Full-screen media and overlays keep their own bounds. |
+| Opacity | 0–160 for secondary wallpaper. Stage and full-art views have their own opacity. |
+| Pitch | 72–96 pixels between standard list rows. Files uses pitch minus 28. Motion clamps to 76–84. The renderer, scrolling and touch share these dimensions. |
+| Entry X, Y and bend | Spring starts up to 120 pixels from center on each axis. Bend sets a horizontal curve from −48 to 48. Back reverses direction. Three zeros restore the standard spring. |
+
+For the Settings board and QuickMenu, island and cove use four columns. Ledger and ticket use two. Theme selection has its own two-column layout. Specialized widgets use the fields they support. A screen row does not reposition every individual control. The file is limited to 16 KiB. Unknown screen names, duplicate rows and out-of-range values invalidate the pack.
+
+To see page movement, turn on interface animations and view transitions and choose Spring. Push and Zoom keep the user's transition style. Try tapping a moving row, reversing direction and switching animations off. The launcher resolves screen settings at load time and indexes them directly during drawing.
+
+### Standalone apps and RG DS Play
+
+Rebuild bundled apps with `python3 tools/build_apps.py host` for preview or `python3 tools/build_apps.py device` for distribution. AppKit and Play read the selected world from the profile at startup using the installation in `RGDS_APP`. They share palettes, backgrounds and control materials. CORE Classic uses the profile's High contrast setting. Existing binaries need a rebuild to use these changes.
+
+AppKit authors can use `world_box(classic, glass, paper)` inside an app to pick geometry for a control. Call the same helper for drawing, taps and animation destinations. See Calculator's `key_box` and Clock's `night_button`. AppKit does not interpret launcher screen IDs. External games and apps that supply their own rendering remain independent.
+
+### Area defaults
+
+Set `activity=reef` or `activity=beats` in the manifest. The optional `views.txt` groups launcher pages into areas. See [Crystal](../themes/worlds/crystal/views.txt) and [Pocket Room](../themes/worlds/room/views.txt) for all area IDs. Each row specifies the area, upper status strip position, standard heading alignment and wallpaper opacity for secondary pages.
+
+```
+settings bottom left 72
+apps top center 125
+```
+
+The status strip can sit at the top or bottom of the non-touch panel. The whole content area moves with it. Full-screen images, boot and in-game overlays retain their own coordinates. Standard headings support left or center. Headers with tools reserve space for their buttons. Opacity ranges from 0 through 160. Home, activity scenes and artwork views have their own backgrounds. App-specific structures such as the Chat grid and music player are implemented by the launcher.
+
+The reef uses four transparent fish sprites in `icons/fish0.bmp` through `fish3.bmp`, with matching left-facing sprites in `left0.bmp` through `left3.bmp`. The renderer uses simple shapes if sprites are absent.
+
+### Home rows
+
+Each line gives the top Y coordinate, height, maximum width per tile and ordered actions. The same rectangles drive hit testing and D-pad movement. Crystal uses this layout.
+
+```
+8 126 150 games resume favorites
+140 124 150 recent settings
+270 126 150 apps
+```
+
+Use all six actions exactly once in up to four non-overlapping rows within the first 400 pixels. Give apps its own row so it can adapt to profile restrictions. Shelf also needs a separate resume row at least 220 pixels wide. Orbit rows require 124 pixels of height. Shelf needs 74 for resume, 122 for cartridges and 86 for apps.
+
+### Post-PIN reveal
+
+Run `python3 tools/world.py unlock crystal` or `python3 tools/world.py unlock room --dark` for a four-second demonstration. The preview writes a disposable profile in a temporary directory, enters its sample PIN and opens Home. It leaves your player profiles untouched.
+
+In `world.ini`, choose `unlock=surf` for the wave and fish or `unlock=shutters` for folding paper. Other options are `decode`, `horizon` and `folio`. Omit this setting or choose `none` for the standard transition. The destination profile supplies the theme. Successful PIN entry also triggers the effect when opening a protected setting. PIN creation, mistakes, cancellation, ordinary wake and unprotected profile selection skip it.
+
+The reveal lasts up to 720 ms over the live destination. Input dismisses it and continues to the page. Turning off interface animations skips the visual effect. Menu sound settings govern the cue. Crystal and Pocket Room use variations of their open and confirm sounds in `sounds/lid-open.wav`, shared with wake.
+
+Add `unlock` tracks to `layers.txt` for sparkles, bubbles, glows or blocks. The delay plus duration must fit within 720 ms. All tracks share the pack’s 32-track limit. For example, this bubble rises from the lower panel toward the upper one.
+
+```
+unlock bubble e5ffff 40 560 220 625 266 363 28 4 230 0
+```
+
+### Motion
+
+The stage spans 640 × 960 pixels. The hinge falls at Y 480. Each track interpolates position, size and opacity. Use up to 32 lines with the following fields.
+
+```
+# event shape RGB delay_ms duration_ms x y end_x end_y size end_size alpha end_alpha
+idle bubble d7ffff 0 9500 45 560 68 397 17 42 52 149
+select spark ffffff 0 340 320 201 412 142 28 4 255 0
+```
+
+Idle loops use delay as a phase offset. Select tracks must finish within 350 ms. Launch tracks play during the launch transition. Shapes are glow, spark, block and bubble. Test with animations disabled as well.
+
+Run `python3 tools/build.py host` and `python3 -m unittest tests.test_worlds` to exercise the loader, profile, audio, navigation and preview paths. Check a physical handheld for frame pacing, hinge alignment and speaker levels before release.

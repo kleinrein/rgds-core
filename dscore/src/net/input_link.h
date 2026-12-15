@@ -6,8 +6,7 @@
 // it applies exactly that (receiver). The sender applies a pad reading D frames later than it was read, so the receiver
 // gets frame n's input while it is still D frames away.
 //
-// UDP. Each packet repeats the last kRepeat frames, so a lost packet costs nothing; a receiver still missing a
-// frame after kAskMs asks the sender to send again from it.
+// UDP. Each packet repeats the last kRepeat frames. Request a known gap immediately, otherwise retry after kAskMs.
 #pragma once
 
 #include "core/input/input_log.h"
@@ -34,6 +33,8 @@ public:
 
   // Sender: frame n's input (n counts up from 0, one call per frame).
   void push(u32 n, const input::Frame& f);
+  // Service resend requests and repeat the latest packet even when emulation can't reach the next push().
+  void resend_recent();
   // Receiver: frame n's input, waiting for it (up to `give_up_ms`); false if it never came, or at once once the
   // sender has said it left. The wait is long: a player with the menu open sends nothing until they close it.
   bool get(u32 n, input::Frame& f, int give_up_ms = 15 * 60 * 1000);
@@ -55,7 +56,7 @@ private:
   int fd_ = -1;
   bool sender_ = false;
   std::string err_;
-  // Sender: what was pushed, by frame (frames below the receiver's ask are kept until it asks no more).
+  // Sender: what was pushed, by frame, for the last 600 frames.
   std::map<u32, input::Frame> sent_;
   u32 next_ = 0; // frames pushed so far
   // Receiver: what came, by frame, and where replies to an ask go.

@@ -6,6 +6,8 @@ Rules for launcher screens (`src/launcher/`). Check layout ideas in the [preview
 
 ## Look
 
+[CORE Worlds](WORLDS.md) defines pack-specific layouts, controls and motion. The visual defaults below describe CORE Classic.
+
 - The style follows the DSi menu. Light and dark palettes come from `themes/default/*.ini`; dark is charcoal and cyan.
 - Draw buttons, toggles, segments, sliders and footers with `glossy_pill`, `raised_pill`, `sunken_track`, `footer_button` and `secondary_button`. A flat `round_rect` button is a bug.
 - A button has a darker rim, one vertical shade and a bright top line; a press reverses the shade and sinks it 2 px. No gloss bands or bitmap UI.

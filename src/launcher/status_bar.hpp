@@ -68,7 +68,9 @@ void App::battery_icon(SDL_Renderer* r, int y, int x) {
 }
 
 fs::path App::status_asset(const std::string& name) {
-    return sharp_asset(std::string("status/") + (preferences.dark ? "dark-" : "light-") + name + ".bmp");
+    const bool light_symbols = preferences.dark ||
+        (world_visible() && (world().finish == World::Finish::Terminal || world().finish == World::Finish::Neon));
+    return sharp_asset(std::string("status/") + (light_symbols ? "dark-" : "light-") + name + ".bmp");
 }
 
 // The @2x file beside a small picture (status/light-sound@2x.bmp), on panels larger than the layout, when it exists.
@@ -185,7 +187,24 @@ void App::music_badge(SDL_Renderer* r, int y, int right) {
 }
 
 void App::status_bar(SDL_Renderer* r, int y) {
+    if (defer_status) {
+        return;
+    }
     sheen(r, 0, y, 640, 48, "background", 24);
+    if (world_visible() && !world().glass) {
+        rect(r, 0, y, 640, 48, "panel");
+        rect(r, 0, y, 640, 3, "ink");
+        for (int i = 0; i < 40; i++) {
+            rect(r, 6 + i * 16, y + 43, 8, 2, "line");
+        }
+    }
+    if (world_visible() && world().finish == World::Finish::Neon) {
+        rect(r, 0, y + 46, 640, 2, "accent");
+    } else if (world_visible() && world().glass) {
+        alpha_round(r, 0, y, 640, 23, 0, {255, 255, 255}, preferences.dark ? 22 : 106);
+        alpha_round(r, 0, y + 42, 640, 5, 0, {35, 188, 247}, 46);
+        rect(r, 0, y + 47, 640, 1, "line");
+    }
     // Wi-Fi only shows while connected; the symbols after it close the gap.
     const bool wifi_on = device_status["wifi_connected"] == "1";
     const int slot = wifi_on ? 0 : 34;
@@ -211,7 +230,23 @@ void App::status_bar(SDL_Renderer* r, int y) {
     const int shift = (bluetooth_on ? 28 : 0) - slot;
     // Rendered at its drawn size; its capitals match the clock's (14 px),
     // centred on the bar's text line (y + 24) like the labels.
-    if (!preferences.rich_icons) {
+    if (world_visible()) {
+        const auto area = world_area();
+        const auto text = playing_world()                   ? std::string(world().activity_name())
+                          : area.key == std::string("home") ? world().name
+                                                            : locale.text(area.title);
+        const int x = 84 + shift;
+        if (world().glass) {
+            world_gel(r, {x, y + 6, 132, 36}, true);
+            const auto& screen = world_screen();
+            const bool icon = world_icon(r, screen.icon.empty() ? area.icon : screen.icon, x + 4, y + 9, 30);
+            raw_label_colour(r, text, x + (icon ? 38 : 12), centred_label_y(text, 15, y + 24), 15, {255, 255, 255},
+                             icon ? 88 : 112);
+        } else {
+            rect(r, x, y + 12, 4, 24, "accent");
+            raw_label(r, text, x + 11, centred_label_y(text, 17, y + 24), 17, "ink", 120);
+        }
+    } else if (!preferences.rich_icons) {
         // The simple pixel style sets the name in its own dots, not from the rendered wordmark.
         const int dot = pixel_scale(20);
         color(r, "ink");

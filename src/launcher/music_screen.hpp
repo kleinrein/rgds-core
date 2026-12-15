@@ -751,12 +751,15 @@ void App::music_pause() {
 
 bool App::music_lid_hold(std::optional<bool> closed, Uint32 now) {
     const bool shut = closed && *closed;
-    if (shut && preferences.music_lid && music_available() && music_ready && music.playing()) {
+    const bool song = shut && preferences.music_lid && music_available() && music_ready && music.playing();
+    if (shut && (nearby.pocket.holds_lid(now) || song)) {
         if (!mu.lid_dark) {
             system.undim_panels();
             system.dim_panels(0);
             mu.lid_dark = true;
         }
+        // A walk on its own needs no extra headset grace period when the timer runs out.
+        mu.lid_walk_only = !song;
         mu.lid_quiet_at = 0;
         last_activity = now; // not idle: the idle sleep stays away too
         return true;
@@ -764,7 +767,7 @@ bool App::music_lid_hold(std::optional<bool> closed, Uint32 now) {
     if (!mu.lid_dark) {
         return false;
     }
-    if (shut) {
+    if (shut && !mu.lid_walk_only) {
         // Paused, or the queue ran out, with the lid still shut: wait half a minute for a headset's Play button,
         // then let the lid do what a closed lid does.
         if (!mu.lid_quiet_at) {
@@ -1100,6 +1103,22 @@ void App::music_top(SDL_Renderer* r, int y) {
     if (!music.loaded() && media_sections() && mu.view == MusicUi::View::Browse && !music_level().rows.empty()) {
         return music_hero(r, y);
     }
+    if (world_visible() && !music.loaded() && library.tracks.empty() && !(music.alive && music.now.scanning)) {
+        if (preferences.background) {
+            media.draw(r, world().scene, {0, y + 48, 640, 432}, false, 255, true);
+        }
+        const int size = world().glass ? 132 : world().icon_size;
+        const int cx = world().icon_x, cy = y + world().icon_y;
+        if (!world().glass) {
+            round_rect(r, cx - size / 2 - 6, cy - size / 2 - 6, size + 12, size + 12, 6, "panel");
+        }
+        if (!world_icon(r, "music", cx - size / 2, cy - size / 2, size)) {
+            music_glyph(r, MusicGlyph::Note, cx, cy, size, theme.at("accent"));
+        }
+        world_caption(r, y, locale.text("Music"));
+        music_shoulders(r, y);
+        return;
+    }
     if (!music.loaded()) {
         // Nothing playing yet: what there is to play, or how to get music onto the card.
         round_rect(r, 22, y + 82, 596, 320, card_radius + 2, "line");
@@ -1145,6 +1164,21 @@ void App::music_top(SDL_Renderer* r, int y) {
         raw_label_colour(r, clock, 596 - label_width(clock, 16, false), y + 380, 16, Color{214, 220, 228}, 180);
         return;
     }
+    if (world_visible() && !shaping) {
+        const bool glass = world().glass;
+        const int cover = glass ? 24 : 404, scope = glass ? 250 : 24;
+        world_case(r, {cover, y + 66, 212, 226}, true, !glass);
+        music_art(r, art, {cover + 14, y + 83, 184, 184}, world().radius, MusicGlyph::Note);
+        music_display(r, scope, y + 66, 366, 226, false);
+        world_case(r, {24, y + 306, 592, 112}, false, false);
+        raw_label(r, title, 44, y + 318, 23, "ink", 550);
+        raw_label(r, album.empty() ? artist : artist + "  ·  " + album, 44, y + 348, 16, "accent", 400);
+        raw_label(r, music_format_line(), 450, y + 348, 14, "muted", 145);
+        raw_label(r, music_time(position), 44, y + 379, 14, "muted", 74);
+        music_progress(r, 124, y + 383, 388, position, music.now.duration_ms, false);
+        raw_label(r, music_time(music.now.duration_ms), 524, y + 379, 14, "muted", 80);
+        return;
+    }
     music_display(r, 24, y + 64, 592, 244, shaping);
     // What is playing, under the display and over the shoulder tabs.
     const int card = y + 318;
@@ -1187,6 +1221,9 @@ void App::music_home_top(SDL_Renderer* r, int y) {
 void App::music_header(SDL_Renderer* r, int y, const std::string& title, bool translate, int width) {
     const bool pressed =
         pointer_down && mu.touch == MusicUi::Touch::Button && mu.touch_button == 0 && contact_x < 84 && contact_y < 78;
+    if (world_visible()) {
+        return settings_header(r, y, title, width, translate);
+    }
     back_button(r, 28, y + 20, pressed);
     label(r, title, 88, y + 25, 28, "ink", width, translate);
     rect(r, 24, y + 77, 592, 1, "line");
@@ -1364,6 +1401,9 @@ void App::music_browse(SDL_Renderer* r, int y) {
     if (level.rows.empty()) {
         // An empty library says how to fill it; an empty list says so.
         const bool nothing = music.library.tracks.empty();
+        if (world_visible()) {
+            world_case(r, {44, y + 124, 552, 248}, false, false);
+        }
         music_glyph(r, nothing ? MusicGlyph::Note : MusicGlyph::List, 320, y + 190, preferences.rich_icons ? 64 : 60,
                     theme.at("muted"));
         if (nothing && music.alive && music.now.scanning) {

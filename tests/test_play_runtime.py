@@ -450,6 +450,13 @@ class PlayRuntimeTests(unittest.TestCase):
         self.assertIn("easyrpg", play_options.NO_CHECKPOINTS)
         self.assertIn("easyrpg", play_options.FRAMES["monitor"].split(","))
 
+    def test_mkxpz_game_archives(self):
+        self.assertEqual(play_options.system_of(self.root / "Knight-Blade.mkxpz"), "mkxpz")
+        self.assertEqual(play_options.system_of(self.root / "roms/mkxpz/Crysalis.zip"), "mkxpz")
+        self.assertEqual(play_options.system_of(self.root / "roms/easyrpg/Game.zip"), "easyrpg")
+        self.assertEqual(play_options.LIBRETRO_CORES["mkxpz"], "mkxp-z")
+        self.assertIn("mkxpz", play_options.NO_CHECKPOINTS)
+
     def test_pico8_carts_and_their_pictures(self):
         roms = self.root / "roms"
         self.assertEqual(play_options.system_of(self.root / "celeste.p8"), "pico8")

@@ -49,6 +49,8 @@ Folders are under `/data/roms` (the card's games partition). `.zip` and `.7z` ar
 
 Cards laid out for stock firmware (`FC`, `SFC`, `PS`, `MDCD`, ...) are recognised too. Heavy 3DS, PSP and Dreamcast games may not run well.
 
+3DS homebrew with companion files can be installed together on [Tanuki3DS's virtual SD card](3DS.md#homebrew-with-sd-card-files).
+
 ## Screen options
 
 The game menu's **Graphics** page sets these; Settings → Library → System defaults sets them for a whole system.

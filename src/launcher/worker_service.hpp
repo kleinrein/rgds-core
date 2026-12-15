@@ -104,6 +104,9 @@ void App::watch_menu(Uint32 now) {
 }
 
 void App::start_worker(const std::string& operation, const std::string& payload) {
+    if (operation.rfind("device.bt-", 0) == 0) {
+        pocket_stop();
+    }
     if (worker > 0 && (worker_action == "device.info" || worker_action == "device.update-auto") &&
         operation != "device.info") {
         stop_worker();

@@ -1087,14 +1087,14 @@ int main(int argc, char** argv) {
     if (upper.gl) {
         gpu_core_window = upper.window;
     }
-    // The PSP's, N64's, Dreamcast's and Flash's frames go straight into the game panel's texture (Mario Kart 64's
+    // The PSP's, N64's, Dreamcast's, Flash's and mkxp-z's frames go straight into the game panel's texture (Mario Kart 64's
     // frame on the main thread: 7 ms read back, about 2 this way; a Flash picture 15-30 ms read back on the RG DS);
     // RGDS_PLAY_DIRECT=0 or 1 says so for any GPU core. The core's context shares the textures of the panel the game
     // starts on (set below, once the screens are settled); on the other one its frames are read back.
     const char* direct_env = std::getenv("RGDS_PLAY_DIRECT");
-    const bool gpu_direct = direct_env
-                                ? *direct_env == '1'
-                                : o.system == "psp" || o.system == "n64" || o.system == "dc" || o.system == "flash";
+    const bool gpu_direct = direct_env ? *direct_env == '1'
+                                       : o.system == "psp" || o.system == "n64" || o.system == "dc" ||
+                                             o.system == "flash" || o.system == "mkxpz";
     Panel* gpu_panel = &upper; // the panel whose texture the core's frames go into
     Picture first = session.game();
     use_panel(upper);

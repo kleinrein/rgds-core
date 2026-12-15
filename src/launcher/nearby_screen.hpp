@@ -93,23 +93,63 @@ void App::nearby_stop() {
     nearby.said_status.clear();
 }
 
+void App::nearby_collect(const std::string& key, const std::string& day) {
+    if (nearby_visibility() == nearby::Off || !nearby_friend(key) || !nearby::stamp_day(day)) {
+        return;
+    }
+    if (nearby::collect(nearby.album[key], day)) {
+        nearby.album_dirty = true;
+        if (nearby.fresh_stamp.empty() && nearby.stamp_key != key) {
+            nearby.fresh_stamp = key;
+        }
+        dirty = true;
+    }
+}
+
+void App::nearby_save_album() {
+    if (!nearby.album_dirty || nearby.folder.empty()) {
+        return;
+    }
+    nearby.album_dirty = false;
+    if (!profile_write(nearby.folder / "stamps.tsv", nearby::album_text(nearby.album))) {
+        notify("Could not save all settings. Check storage.");
+    }
+}
+
+#include "launcher/nearby_pocket.hpp"
+
 void App::nearby_sync(Uint32 now) {
     // The profile's folder: a switch of profile is a new identity, friends and visibility.
     const fs::path folder = o.player.empty() ? fs::path() : o.player / "nearby";
     if (folder != nearby.folder) {
+        pocket_stop();
+        nearby_save_album();
         nearby_stop();
+        nearby = nearby::Ui{}; // no old invitations, names, waves or stamp cards follow a profile switch
         nearby.folder = folder;
         nearby.visibility = folder.empty() ? nearby::Off : nearby::read_visibility(folder / "settings.ini");
         nearby.friends = folder.empty() ? std::vector<nearby::Friend>{} : nearby::read_friends(folder / "friends.tsv");
-        nearby.starts = 0;
+        if (!nearby.friends.empty()) {
+            nearby.album = nearby::read_album(folder / "stamps.tsv", nearby.friends);
+        }
     }
     const bool want = nearby_visibility() != nearby::Off;
     if (!want) {
+        pocket_stop();
+        nearby.pocket.met.clear();
+        nearby.fresh_stamp.clear();
+        nearby.stamp_key.clear();
+        nearby.invites.clear();
+        nearby.asked = {};
         if (nearby_helper.running()) {
             nearby_stop();
             dirty = true;
         }
         return;
+    }
+    pocket_tick(now);
+    if (!launching) {
+        nearby_save_album(); // BLE can meet a friend even when Wi-Fi isn't available.
     }
     if (!nearby_helper.running()) {
         if (nearby.starts >= 3 && now - nearby.rested_at < 60000) {
@@ -146,12 +186,23 @@ void App::nearby_sync(Uint32 now) {
             nearby_handle(line, now);
         }
     }
+    if (!nearby.status.here.empty() && now - nearby.checked_day >= 60000) {
+        nearby.checked_day = now;
+        const auto day = nearby::today();
+        for (const auto& p : nearby.status.here) {
+            nearby_collect(p.key, day);
+        }
+    }
+    if (!launching) {
+        nearby_save_album(); // no card writes on the game's critical path
+    }
     if (!nearby_helper.running()) {
         return;
     }
     nearby_play_tick(now);
     // Looking for handhelds to befriend while the Nearby sheet is open (the helper's LOOK lasts a minute).
-    const bool sheet = cc.sheet == cc::Sheet::Nearby && cc.shade.visible() && nearby.status.running;
+    const bool sheet =
+        cc.sheet == cc::Sheet::Nearby && cc.shade.visible() && nearby.status.running && nearby.stamp_key.empty();
     if (sheet && (!nearby.looking || now - nearby.looked_at > 20000)) {
         nearby_helper.write_line("LOOK");
         nearby.looking = true;
@@ -225,6 +276,7 @@ void App::nearby_handle(const std::string& line, Uint32 now) {
     }
     const bool away = launching && launch_phase == LaunchPhase::Playing;
     if (event.rfind("arrived ", 0) == 0) {
+        nearby_collect(event.substr(8), nearby::today());
         if (!away && preferences.menu_haptics) {
             haptics.play(Haptic::Tick);
         }
@@ -253,6 +305,7 @@ void App::nearby_handle(const std::string& line, Uint32 now) {
                 notify("Could not save all settings. Check storage.");
             }
         }
+        nearby_collect(made.key, nearby::today());
         haptics.play(Haptic::Favourite);
         emit_sound(MenuCue::Enable);
         toast("You and " + made.name + " are friends now", toast::Severity::Success);
@@ -298,6 +351,25 @@ void App::nearby_wave(const std::string& key) {
 }
 
 void App::nearby_forget(const std::string& key) {
+    pocket_stop();
+    auto& met = nearby.pocket.met;
+    met.erase(std::remove(met.begin(), met.end(), key), met.end());
+    if (nearby.album.erase(key)) {
+        nearby.album_dirty = true;
+        nearby_save_album();
+    }
+    if (nearby.fresh_stamp == key) {
+        nearby.fresh_stamp.clear();
+    }
+    if (nearby.stamp_key == key) {
+        nearby.stamp_key.clear();
+    }
+    if (nearby.asked.key == key) {
+        nearby.asked = {};
+    }
+    nearby.invites.erase(std::remove_if(nearby.invites.begin(), nearby.invites.end(),
+                                        [&](const nearby::Play& invite) { return invite.key == key; }),
+                         nearby.invites.end());
     nearby.friends.erase(std::remove_if(nearby.friends.begin(), nearby.friends.end(),
                                         [&](const nearby::Friend& f) { return f.key == key; }),
                          nearby.friends.end());
@@ -375,6 +447,15 @@ void App::nearby_start_together(const Game& game, const std::string& friend_key)
     if (!profile_write(o.data / "session/play-together.ini", ticket)) {
         return notify("Could not save DS settings.");
     }
+    if (!friend_key.empty()) {
+        nearby_collect(friend_key, nearby::today());
+        auto card = nearby.album.find(friend_key);
+        if (card != nearby.album.end()) {
+            card->second.game = nearby_game_id(game);
+            nearby.album_dirty = true;
+            nearby_save_album();
+        }
+    }
     haptics.play(Haptic::Launch);
     if (cc.shade.visible()) {
         cc_close(false);
@@ -434,9 +515,20 @@ void App::nearby_invite(const std::string& key) {
     }
     std::sort(games.begin(), games.end(),
               [](const Game& a, const Game& b) { return library_title(a.title) < library_title(b.title); });
+    // Keep the previous invitation at the top of the picker, still requiring both people's consent.
+    bool again = false;
+    const auto card = nearby.album.find(key);
+    if (card != nearby.album.end() && !card->second.game.empty()) {
+        const auto it = std::find_if(games.begin(), games.end(),
+                                     [&](const Game& g) { return nearby_game_id(g) == card->second.game; });
+        if (it != games.end()) {
+            std::rotate(games.begin(), it, std::next(it));
+            again = true;
+        }
+    }
     std::vector<std::string> names;
     for (const auto& g : games) {
-        names.push_back(library_title(g.title));
+        names.push_back((again && names.empty() ? locale.text("Play again") + " · " : "") + library_title(g.title));
     }
     const std::string name = nearby_name(key);
     if (cc.shade.visible()) {
@@ -446,7 +538,13 @@ void App::nearby_invite(const std::string& key) {
         if (n < 0 || size_t(n) >= games.size()) {
             return;
         }
+        if (!nearby_friend(key) || !nearby::find(nearby.status, key) || nearby_visibility() == nearby::Off) {
+            return notify("Not nearby");
+        }
         const Game& g = games[size_t(n)];
+        if (!nearby.asked.key.empty()) {
+            nearby_send_play(nearby.asked.key, "cancel", nearby.asked.game, nearby.asked.title);
+        }
         nearby.asked = {key, "invite", nearby_game_id(g), library_title(g.title), s.GetTicks()};
         nearby_send_play(key, "invite", nearby.asked.game, nearby.asked.title);
         haptics.play(Haptic::Select);
@@ -456,13 +554,21 @@ void App::nearby_invite(const std::string& key) {
 }
 
 void App::nearby_play_event(const nearby::Play& play_in, Uint32 now) {
+    if (!nearby_friend(play_in.key) || nearby_visibility() == nearby::Off) {
+        return;
+    }
     nearby::Play play = play_in;
     play.at = now;
     const std::string name = nearby_name(play.key);
     const bool away = launching && launch_phase == LaunchPhase::Playing;
     if (play.op == "invite") {
         // A game we do not have: they hear so at once, and we get a word.
-        if (!nearby_find_game(play.game, play.title, nullptr)) {
+        const Game* match = nearby_find_game(play.game, play.title, nullptr);
+        if (match && !game_allowed(*match)) {
+            nearby_send_play(play.key, "no", play.game, play.title);
+            return;
+        }
+        if (!match) {
             nearby_send_play(play.key, "missing", play.game, play.title);
             if (!away) {
                 toast(play.title + " is not in your library", toast::Severity::Info);
@@ -518,6 +624,10 @@ void App::nearby_answer_invite(bool yes) {
         nearby_send_play(invite.key, "missing", invite.game, invite.title);
         return;
     }
+    if (!nearby_friend(invite.key) || !game_allowed(*game) || launching) {
+        nearby_send_play(invite.key, "no", invite.game, invite.title);
+        return;
+    }
     nearby_send_play(invite.key, "yes", invite.game, invite.title);
     nearby_start_together(*game, invite.key);
 }
@@ -552,6 +662,8 @@ int App::nearby_card() const {
 
 // Our Control Center comes down with the card in it (or a word, where it cannot).
 void App::nearby_show_card() {
+    nearby.pocket.confirm = false;
+    nearby.stamp_key.clear();
     haptics.play(Haptic::Notify);
     if (!cc_available()) {
         if (!nearby.invites.empty()) {
@@ -607,6 +719,8 @@ void App::nearby_befriend() {
 }
 
 void App::nearby_sheet_opened() {
+    nearby.pocket.confirm = false;
+    nearby.stamp_key.clear();
     nearby.view_at = s.GetTicks();
     cc.sheet_focus = nearby_card() ? 1 : nearby_list_count() ? 2 : 0;
     nearby.row_button = 0;
@@ -718,6 +832,8 @@ const nearby::Found* App::nearby_found_row(int i) const {
     return nullptr;
 }
 
+#include "launcher/nearby_album.hpp"
+
 // Rows as cc_sheet_hit counts them: 0 the switch, 2 on the people (a friend's Wave is nearby_wave_hit + row); on the
 // card 0 Not now, 1 Play or Befriend.
 constexpr int nearby_wave_hit = 300000;
@@ -731,6 +847,49 @@ void App::nearby_sheet_choose(int row) {
             nearby_answer_invite(row == 1);
         } else {
             nearby_say(nearby::request(nearby.status)->key, row == 1);
+        }
+        return;
+    }
+    if (row == nearby_book) {
+        if (nearby.stamp_key.empty()) {
+            nearby_turn_card(0);
+        } else {
+            nearby.stamp_key.clear();
+            nearby_sheet_opened();
+            cc_sheet_follow();
+            sound_intent(MenuCue::Back);
+            dirty = true;
+        }
+        return;
+    }
+    if (!nearby.stamp_key.empty()) {
+        auto& walk = nearby.pocket;
+        if (row == nearby_walk) {
+            if (walk.active) {
+                pocket_stop();
+            } else {
+                walk.confirm = !walk.confirm;
+            }
+            dirty = true;
+            return;
+        }
+        if (walk.confirm) {
+            if (row == nearby_begin) {
+                pocket_start();
+            }
+            return;
+        }
+        if (row == nearby_prev || row == nearby_next) {
+            nearby_turn_card(row == nearby_prev ? -1 : 1);
+        } else if (row == nearby_play) {
+            if (auto* p = nearby::find(nearby.status, nearby.stamp_key); p && nearby_can_play(*p)) {
+                const auto person = *p;
+                if (nearby_can_join(person) && nearby.asked.key != person.key) {
+                    nearby_join_game(person);
+                } else {
+                    nearby_invite(person.key);
+                }
+            }
         }
         return;
     }
@@ -766,6 +925,30 @@ void App::nearby_sheet_choose(int row) {
 }
 
 void App::nearby_sheet_key(int code) {
+    if (!nearby_card() && !nearby.stamp_key.empty()) {
+        if (code == 12) {
+            return nearby_sheet_choose(nearby_walk);
+        }
+        if (nearby.pocket.confirm) {
+            if (code == 3 || code == 7 || code == 11) {
+                nearby_sheet_choose(nearby_walk);
+            } else if (code == 2 || code == 4) {
+                nearby_sheet_choose(nearby_begin);
+            }
+            return;
+        }
+        if (code == 3 || code == 7 || code == 11) {
+            nearby_sheet_choose(nearby_book);
+        } else if (code == 0 || code == 13 || code == 1 || code == 14) {
+            nearby_turn_card(code == 0 || code == 13 ? -1 : 1);
+        } else if (code == 2 || code == 4) {
+            nearby_sheet_choose(nearby_play);
+        }
+        return;
+    }
+    if (!nearby_card() && code == 11) {
+        return nearby_sheet_choose(nearby_book);
+    }
     if (code == 3 || code == 7) {
         return cc_close_sheet(); // B puts the sheet away; it never answers by itself
     }
@@ -818,8 +1001,27 @@ int App::nearby_sheet_hit(int x, int y) {
     if (!point_in(box, x, y)) {
         return -1;
     }
+    if (!nearby_card() && !nearby.stamp_key.empty()) {
+        if (nearby.pocket.confirm) {
+            return y < box.y + box.h - 62 ? -1 : x < box.x + box.w / 2 ? nearby_walk : nearby_begin;
+        }
+        if (y < box.y + 52 && x >= box.x + 178 && x < box.x + box.w - 90) {
+            return nearby_walk;
+        }
+        if (y >= box.y + box.h - 62) {
+            return x < box.x + box.w / 2 ? nearby_book : nearby_play;
+        }
+        if (nearby.friends.size() > 1 && y >= box.y + 55 && y <= box.y + 139) {
+            return x < box.x + 74 ? nearby_prev : x >= box.x + box.w - 74 ? nearby_next : -1;
+        }
+        return -1;
+    }
+    if (!nearby_card() && y < box.y + cc_list_head && x >= box.x + box.w - 316 && x < box.x + box.w - 140 &&
+        !nearby.friends.empty() && nearby_visibility() != nearby::Off) {
+        return nearby_book;
+    }
     if (y < box.y + cc_list_head) {
-        return x >= box.x + box.w - 140 ? 0 : -1;
+        return !nearby_card() && x >= box.x + box.w - 140 ? 0 : -1;
     }
     if (nearby_card()) {
         const int by = box.y + box.h - 56;
@@ -856,6 +1058,9 @@ void App::nearby_draw_sheet(SDL_Renderer* r, SDL_Rect box, bool live) {
         micro_until = std::max(micro_until, now + 40);
     }
     const int lift = int(std::lround((1 - rise) * 14));
+    if (!nearby_card() && !nearby.stamp_key.empty()) {
+        return nearby_draw_album(r, box, live);
+    }
     // The header: the symbol, the name, who sees us, and the switch.
     cc_glyph(r, CcGlyph::Nearby, box.x + 30, box.y + 30, 24, accent);
     label(r, "Nearby", box.x + 54, box.y + 9, 22, "ink", 200);
@@ -864,7 +1069,19 @@ void App::nearby_draw_sheet(SDL_Renderer* r, SDL_Rect box, bool live) {
                             : st.running && !st.online                ? locale.text("Not on Wi-Fi")
                             : nearby_visibility() == nearby::Everyone ? locale.text("Visible to everyone")
                                                                       : locale.text("Visible to friends");
-    raw_label(r, sub, box.x + 54, box.y + 36, 14, "muted", box.w - 54 - 150);
+    const bool book = on && !nearby.friends.empty() && !nearby_card();
+    raw_label(r, sub, box.x + 54, box.y + 36, 14, "muted", box.w - 54 - (book ? 316 : 150));
+    if (book) {
+        const int bx = box.x + box.w - 310;
+        secondary_button(r, bx, box.y + 11, 164, 36, 18, pressing && cc.press == nearby_book);
+        fill_round(r, bx + 10, box.y + 18, 22, 22, 11, accent);
+        raw_label_colour(r, "X", bx + 21 - label_width("X", 14, false) / 2, centred_label_y("X", 14, box.y + 29), 14,
+                         theme.at("on_accent"), 22);
+        label(r, "Stamps", bx + 42, box.y + 18, 16, "ink", 102);
+        if (!nearby.fresh_stamp.empty()) {
+            fill_round(r, bx + 143, box.y + 24, 10, 10, 5, accent);
+        }
+    }
     const int sx = box.x + box.w - 76;
     if (live && cc.keys && cc.sheet_focus == 0) {
         round_rect(r, sx - 6, box.y + 12, 56, 40, 20, "focus");
@@ -1239,10 +1456,10 @@ void App::nearby_top(SDL_Renderer* r, int y) {
 // ---- Home: one quiet line under the clock and calendar ----------------------------------------------------------
 // "● Ola · playing Mario Kart DS   ● Kari · in PictoChat Room B   2 others nearby", or "Someone is in PictoChat
 // Room A" when only strangers chat. Nothing at all when nobody is around.
-void App::nearby_home_row(SDL_Renderer* r, int y, Uint32 now) {
+bool App::nearby_home_row(SDL_Renderer* r, int y, Uint32 now) {
     const auto& s = nearby.status;
-    if (!s.running || nearby_visibility() == nearby::Off) {
-        return;
+    if (nearby_visibility() == nearby::Off) {
+        return false;
     }
 
     struct Bit {
@@ -1252,6 +1469,14 @@ void App::nearby_home_row(SDL_Renderer* r, int y, Uint32 now) {
     };
 
     std::vector<Bit> bits;
+    if (nearby.pocket.active) {
+        bits.push_back({locale.text("Pocket encounters") + "  " + nearby.pocket.clock(), preferences.accent});
+    }
+    if (!nearby.fresh_stamp.empty() && nearby.pocket.seen(nearby.fresh_stamp)) {
+        bits.push_back(
+            {locale.text("Met on this walk") + "  " + std::to_string(nearby.pocket.met.size()), preferences.accent});
+    }
+    const int walk_bits = int(bits.size());
     for (const auto& p : s.here) {
         if (bits.size() >= 2) {
             break;
@@ -1260,7 +1485,7 @@ void App::nearby_home_row(SDL_Renderer* r, int y, Uint32 now) {
         bits.push_back({p.name + " · " + locale.text(nearby::doing_text(p)), p.colour,
                         preferences.animations ? std::clamp(age / 400.0, 0.0, 1.0) : 1.0});
     }
-    const int more = int(s.here.size()) - int(bits.size());
+    const int more = int(s.here.size()) - (int(bits.size()) - walk_bits);
     if (more > 0) {
         bits.push_back({locale.text("+" + std::to_string(more) + " more"), -1});
     }
@@ -1273,7 +1498,10 @@ void App::nearby_home_row(SDL_Renderer* r, int y, Uint32 now) {
         bits.push_back({locale.text("Someone is in Chat Room " + nearby::room_letter(room)), -1});
     }
     if (bits.empty()) {
-        return;
+        return false;
+    }
+    if (world_stage()) {
+        alpha_round(r, 12, y + 395, 616, 62, world().radius, theme.at("panel"), 242);
     }
     constexpr int size = 16, gap = 28, dot = 12;
     int total = 0;
@@ -1304,6 +1532,7 @@ void App::nearby_home_row(SDL_Renderer* r, int y, Uint32 now) {
             w);
         x += w + gap;
     }
+    return true;
 }
 
 bool App::nearby_animating(Uint32 now) const {

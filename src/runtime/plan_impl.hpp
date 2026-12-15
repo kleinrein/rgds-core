@@ -1303,6 +1303,7 @@ inline Plan launch_plan(const std::string& core, const fs::path& app, const fs::
         }
     } else if (core == PLAY_CORE) {
         // RG DS Play: every system but the DS; saves and states under userdata/emulators/rgds-play
+        env["RGDS_APP"] = S(app);
         if (rgds_os()) {
             display = "kms"; // the bridge draws the menu over the player's own frames
         }

@@ -44,9 +44,9 @@
 | **DS games** | 2x-5x 3D (heavy games can glitch or slow down), fast-forward, low input latency, microphone, Rumble Pak, DSiWare (experimental). [Engine](dscore/README.md) |
 | **Two screens** | Maps, HUDs and teams on the bottom screen, touch keyboards and keypads, game manuals while you play. [Games](docs/GAMES.md) · [Manuals](docs/MANUALS.md) |
 | **While you play** | One menu, checkpoints, rewind, auto-save and resume, [cheats](docs/CHEATS.md), [RetroAchievements](https://retroachievements.org/), 30+ shaders, bezels, [screenshots](docs/SCREENSHOTS.md). [Saves](docs/SAVES.md) |
-| **Library** | Covers, list or cartridges, pinch to zoom out, search and filters, [artwork](docs/SCREENSCRAPER.md), free homebrew shelves |
+| **Library** | Covers, list or cartridges, pinch to zoom out, search and filters, [artwork](docs/SCREENSCRAPER.md), [RomM games, covers and save sync](docs/NETWORK.md#romm), free homebrew shelves |
 | **Players** | [Profiles](docs/PROFILES.md) with their own saves and look, kid profiles with a PIN, play time and a year recap |
-| **Together** | Play DS games with a handheld nearby, [Beam](docs/BEAM.md) games across without a router, [chat](docs/PICTOCHAT.md) by drawing |
+| **Together** | Collect [friendship stamps](docs/NETWORK.md#nearby), invite a friend to a DS rematch, [Beam](docs/BEAM.md) games across without a router, [chat](docs/PICTOCHAT.md) by drawing |
 | **Apps** | Calculator, Clock, Notes, Paintbox and more, [your own apps](docs/APPS.md), [PortMaster ports](docs/PORTS.md), [music](docs/MUSIC.md), [video and books](docs/MEDIA.md), file manager, [Sound toy](docs/SOUND_TOY.md), [Snake](docs/SNAKE.md) |
 | **System** | True sleep, power modes, Wi-Fi and Bluetooth audio (aptX, LDAC), USB drive, SSH, signed [updates](docs/OTA.md) with rollback |
 | **Look** | Light and dark, 16 DS colours, high contrast, rounded or pixel style, 23 [languages](docs/I18N.md) |

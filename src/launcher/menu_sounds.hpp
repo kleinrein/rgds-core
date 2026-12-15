@@ -40,12 +40,14 @@ void App::configure_sounds() {
     const bool song = music_ready && music.playing();
     sounds.configure(preferences.menu_sounds && !probe && !sleep_audio_parked && settings.page != Page::Microphone &&
                          !song,
-                     preferences.sound_volume, asset_path("sounds"));
+                     preferences.sound_volume, asset_path("sounds"), world().root);
     // Music belongs to the home, library and settings; not to the in-game
     // menu, the microphone test, sleep or a launch in progress.
-    sounds.configure_music(preferences.menu_music && !probe && !o.game_menu && !sleep_audio_parked && !song &&
-                               settings.page != Page::Microphone && !launching && !vt.open,
-                           preferences.music_volume, asset_path("music") / "menu.wav");
+    sounds.configure_music(
+        preferences.menu_music && !(playing_world() && !world().reef) && !probe && !o.game_menu &&
+            !sleep_audio_parked && !song && settings.page != Page::Microphone && !launching && !vt.open,
+        preferences.music_volume, world().music.empty() ? asset_path("music") / "menu.wav" : world().music,
+        asset_path("music") / "menu.wav");
 }
 
 void App::restore_dac_level() {

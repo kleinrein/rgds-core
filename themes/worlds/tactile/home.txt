@@ -1,0 +1,3 @@
+6 124 136 games favorites recent settings
+139 124 144 apps
+271 124 220 resume

@@ -460,6 +460,7 @@ int main(int argc, char** argv) {
   const char* save_state_path = nullptr;
   int save_state_at = -1;
   const char* hide_screen = nullptr;
+  bool no_display = false;
   int frameskip =
       0; // --frameskip N: skip drawing N of every N+1 frames (fixed; the SDL frontend also has the adaptive mode)
   bool frameskip_capture = false;
@@ -731,6 +732,8 @@ int main(int argc, char** argv) {
     } else if (arg("--frameskip")) {
       frameskip = std::atoi(
           argv[++i]); // skip drawing N of every N+1 frames (Gpu::set_frame_skip); a dump of a skipped frame is stale
+    } else if (flag("--no-display")) {
+      no_display = true; // the hidden console has no viewer, even once per frameskip cycle
     } else if (flag("--frameskip-capture")) {
       frameskip_capture = true; // INEXACT: skip frames that display-capture too
     } else if (arg("--hide-screen")) {
@@ -779,6 +782,11 @@ int main(int argc, char** argv) {
   }
   if (hide_screen) {
     nds.gpu.set_screen_visible(!std::strcmp(hide_screen, "bottom") ? 1 : 0, false);
+  }
+  if (no_display) {
+    // Engine B never feeds display capture, whichever panel it drives. Keep engine A's capture and FIFO guards.
+    nds.gpu.set_screen_visible(0, false);
+    nds.gpu.set_screen_visible(1, false);
   }
   {
     std::string err;
@@ -1377,6 +1385,9 @@ int main(int argc, char** argv) {
     }
     std::fprintf(stderr, "input: %s, delay %d\n", input_send ? "sending" : "receiving", input_delay);
     if (input_send) {
+      if (twin_mp) {
+        twin_mp->set_on_stall([&input_link] { input_link->resend_recent(); });
+      }
       for (int k = 0; k < input_delay; ++k) {
         input_pending[static_cast<ds::u32>(k)] = ds::input::Frame{};
         input_link->push(static_cast<ds::u32>(k), ds::input::Frame{});
@@ -1427,6 +1438,8 @@ int main(int argc, char** argv) {
   if (twin_mp) {
     ds::frontend::boot_line(nds, "hidden");
   }
+  double last_input_wait = 0, last_twin_wait = 0;
+  unsigned last_input_count = 0;
 #endif
   for (int i = 0; i < frames || (frames == 0 && input_link); ++i) {
     if (pc_profile && i == stats_from) {
@@ -1569,7 +1582,9 @@ int main(int argc, char** argv) {
       }
     }
     // The 3D raster for frame i+1 runs during frame i, so this decides ahead.
-    if (frameskip > 0) {
+    if (no_display) {
+      nds.gpu.set_frame_skip(true);
+    } else if (frameskip > 0) {
       // Skip/draw in whole display periods (display_phase_period), as a fixed pattern.
       const int period = nds.gpu.display_phase_period();
       const int skip = frameskip * period;
@@ -1602,6 +1617,18 @@ int main(int argc, char** argv) {
     }
     if (input_link) {
       ds::net::log_ram_hash(static_cast<ds::u32>(i), nds.bus.main_ram.get(), 4u << 20);
+      // The launcher stops this child on exit. Report during play, alongside the visible engine's 600-frame log.
+      if (twin_mp && input_recv && (i + 1) % 600 == 0) {
+        const double inputs = input_link->wait_ms(), local = twin_mp->wait_ms();
+        std::fprintf(stderr,
+                     "twin: through frame %d, %.2f ms/frame waiting for input (%u waits), "
+                     "%.2f ms/frame waiting for the visible console\n",
+                     i, (inputs - last_input_wait) / 600, input_link->waits() - last_input_count,
+                     (local - last_twin_wait) / 600);
+        last_input_count = input_link->waits();
+        last_input_wait = inputs;
+        last_twin_wait = local;
+      }
     }
 #endif
     if (!write_state(i + 1)) {

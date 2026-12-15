@@ -28,6 +28,20 @@ int main(int argc,char**argv){
  std::ofstream(pref_path.parent_path()/"ui.ini")<<"schema=1\nview_animations=1\nview_transition_style=future-style\n";
  loaded=rgds::load_preferences(pref_path);assert(loaded.view_style==rgds::ViewStyle::Spring && loaded.view_animations);
  rgds::Preferences prefs;assert(!prefs.view_animations && prefs.animations);
+ rgds::ViewMotion panelMotion;
+ panelMotion.world_duration=220;panelMotion.enter_x=96;
+ for(auto route : {rgds::ViewTravel::Forward,rgds::ViewTravel::Back}){
+  panelMotion.start(100,route);
+  assert(panelMotion.pose(100).x==(route==rgds::ViewTravel::Forward?96:-96));
+  for(unsigned n=101;n<=320;n++){
+   assert(panelMotion.world_progress(n)>=panelMotion.world_progress(n-1));
+   auto p=panelMotion.pose(n);
+   assert(p.sx==1 && p.sy==1 && p.tilt==0);
+   auto hit=panelMotion.unproject(200+int(std::round(p.x)),240,n);
+   assert(std::abs(hit.first-200)<=1 && hit.second==240);
+  }
+  assert(panelMotion.world_progress(320)==1 && panelMotion.update(320) && !panelMotion.active());
+ }
  rgds::ViewMotion m;assert(!m.update(100));assert(m.pose(100).sx==1);
  m.start(100);bool overshoot=false;
  for(unsigned n=100;n<640;n++){
@@ -38,6 +52,19 @@ int main(int argc,char**argv){
   int x=int(std::round(320+p.x+dx*std::cos(angle)-dy*std::sin(angle)));
   int y=int(std::round(240+p.y+dx*std::sin(angle)+dy*std::cos(angle)));
   auto hit=m.unproject(x,y,n);assert(std::abs(hit.first-180)<=1 && std::abs(hit.second-220)<=1);
+ }
+ rgds::ViewMotion screen;
+ screen.enter_x = 84; screen.enter_y = -56; screen.bend = 36;
+ for (auto travel : {rgds::ViewTravel::Forward, rgds::ViewTravel::Back}) {
+  screen.start(100, travel);
+  assert(screen.pose(100).x == (travel == rgds::ViewTravel::Forward ? 84 : -84));
+  for (unsigned now = 100; now < 640; ++now) {
+   auto p = screen.pose(now);
+   auto hit = screen.unproject(int(std::round(320 + p.x - 140 * p.sx)),
+                               int(std::round(240 + p.y - 20 * p.sy)), now);
+   assert(std::abs(hit.first - 180) <= 1 && std::abs(hit.second - 220) <= 1);
+  }
+  assert(screen.pose(640).x == 0 && screen.pose(640).y == 0);
  }
  rgds::ViewMotion push;
  for(auto route:{rgds::ViewTravel::Forward,rgds::ViewTravel::Back,rgds::ViewTravel::Left,rgds::ViewTravel::Right}){

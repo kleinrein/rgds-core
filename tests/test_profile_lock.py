@@ -106,6 +106,37 @@ class EnteringTests(Base):
     def boot(self, events, seconds=4):
         return self.run_ui(events, flags=('--boot-startup',), seconds=seconds)
 
+    def test_world_reveal_requires_verified_pin_and_settles(self):
+        self.profiles(active='owner', ask=0)
+        for name in ('crystal', 'room', 'zerotrace', 'violet', 'tactile', 'shell'):
+            with self.subTest(world=name):
+                (self.data / 'ui.ini').write_text(f'schema=1\nworld={name}\nmenu_music=0\nanimations=1\n')
+                wrong = self.boot(pin_keys('1235'), seconds=2)
+                self.assertEqual((wrong['page'], wrong['unlock_frames']), (PIN, 0))
+                report = self.boot(pin_keys('1234'), seconds=3)
+                self.assertEqual((report['page'], report['world_id']), (LIBRARY, name))
+                self.assertGreater(report['unlock_frames'], 2)
+                self.assertFalse(report['unlock_active'])
+                self.assertEqual(report['render_file_reads'], 0)
+
+    def test_post_pin_reveal_respects_motion_and_first_input(self):
+        self.profiles(active='owner', ask=0)
+        (self.data / 'ui.ini').write_text('schema=1\nworld=crystal\nanimations=0\n')
+        report = self.boot(pin_keys('1234'), seconds=2)
+        self.assertEqual((report['page'], report['unlock_frames']), (LIBRARY, 0))
+        (self.data / 'ui.ini').write_text('schema=1\nworld=crystal\nanimations=1\nhigh_contrast=1\n')
+        report = self.boot(pin_keys('1234'), seconds=2)
+        self.assertGreater(report['unlock_frames'], 2)
+        report = self.boot(pin_keys('1234') + ['Right'], seconds=2)
+        self.assertEqual(report['home_selected'], 9)
+        self.assertFalse(report['unlock_active'])
+
+    def test_unprotected_profile_skips_pin_reveal(self):
+        folder = self.profiles(active='p1')
+        (folder / 'ui.ini').write_text('schema=1\nworld=room\nanimations=1\n')
+        report = self.boot(['a'], seconds=2)
+        self.assertEqual((report['profile'], report['page'], report['unlock_frames']), ('p1', LIBRARY, 0))
+
     def test_a_child_cannot_walk_into_the_owners_profile(self):
         self.profiles()
         report = self.boot(['Left', 'a'])

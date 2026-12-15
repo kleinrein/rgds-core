@@ -121,6 +121,28 @@ class CalculatorTest(unittest.TestCase):
         self.assertEqual(process.returncode, 0)
         self.assertIn('tape.0=6*7\t42', (self.data / 'state.ini').read_text())
 
+    def test_world_from_player_profile_takes_precedence_over_classic_contrast(self):
+        root = Path(self.temp.name)
+        player = root / 'player'
+        player.mkdir()
+        self.env.update(RGDS_APP=str(ROOT), RGDS_DATA=str(root), RGDS_PLAYER_DATA=str(player))
+
+        def draw(world, contrast=0):
+            (player / 'ui.ini').write_text(f'schema=1\nworld={world}\nhigh_contrast={contrast}\n')
+            result = self.run_app('--frames', '3', '--shot', str(root / 'screen'))
+            self.assertEqual(result.returncode, 0, result.stderr)
+            return (root / 'screen-bottom.png').read_bytes()
+
+        classic = draw('')
+        worlds = ('crystal', 'room', 'zerotrace', 'violet', 'tactile', 'shell')
+        screens = {draw(name) for name in worlds}
+        self.assertEqual(len(screens), len(worlds))
+        self.assertNotIn(classic, screens)
+        self.assertEqual(classic, draw('missing'))
+        self.assertEqual(draw('missing', 1), draw('', 1))
+        for name in worlds:
+            self.assertEqual(draw(name, 1), draw(name))
+
     def test_screenshots(self):
         shot = Path(self.temp.name) / 'shot'
         result = self.run_app('--keys', '1/(2+X', '--frames', '3', '--press', 'Y', '--shot', str(shot))

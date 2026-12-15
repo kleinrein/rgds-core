@@ -286,9 +286,9 @@ public:
         std::string rom_path = archive_path;
         const std::string archive_extension = lower_extension(archive_path);
         if ((archive_extension == ".zip" || archive_extension == ".7z") && system != "c64" && system != "scummvm" &&
-            system != "amiga" && system != "dos" && system != "arcade" && system != "flash" && system != "easyrpg") {
-            // VICE, PUAE, DOSBox Pure, MAME, Ruffle and EasyRPG open their own archives (a WHDLoad set, a disk set, a
-            // DOS game's folder, an arcade board's ROMs, a Flashpoint game's web files, an RPG Maker game's folder)
+            system != "amiga" && system != "dos" && system != "arcade" && system != "flash" && system != "easyrpg" &&
+            system != "mkxpz") {
+            // VICE, PUAE, DOSBox Pure, MAME, Ruffle, EasyRPG and mkxp-z open their own archives.
             // Each system's game files, as runtime/play_options.py's SYSTEMS and FOLDER_EXTENSIONS name them, the
             // file a core is given first (a disc's .m3u or .cue before its tracks).
             static const std::map<std::string, std::vector<std::string>> games = {
@@ -2247,6 +2247,10 @@ private:
             } else if (hw->context_type == RETRO_HW_CONTEXT_OPENGLES_VERSION) {
                 major = static_cast<int>(hw->version_major);
                 minor = static_cast<int>(hw->version_minor);
+                // mkxp-z probes from GLES 3.2 down before the player's window exists. Accept a version the RG DS can create.
+                if (system_ == "mkxpz" && (major > 3 || (major == 3 && minor > 1))) {
+                    return false;
+                }
             } else if (hw->context_type != RETRO_HW_CONTEXT_OPENGLES2) {
                 hw_refused_ = true;
                 return false;

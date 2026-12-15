@@ -34,6 +34,30 @@ Internals, the `SPIKE_*` switches and per-game fixes are in [tools/tanuki3ds/REA
 | `.local/share/Tanuki3DS/logs`, `crashes.log` | The newest 30 run logs, and crash addresses |
 | `/data/rgds/cache/mesa-spike` | Mesa's shader cache |
 
+### Homebrew with SD card files
+
+Use Tanuki3DS's virtual SD card as the SD card root when installing 3DS homebrew. On the RGDS games partition, the
+owner's virtual SD card is `rgds/userdata/emulators/rgds-play/3ds/.local/share/Tanuki3DS/3ds/sdmc/`. For another
+profile, insert `profiles/<id>/` after `userdata/`. Create the folders if needed. On macOS, press **Command-Shift-.**
+in Finder to show `.local`.
+
+For Emerald 3DS, point the builder at `sdmc/` or merge the generated `3ds/` folder into it. Use the builder from the
+same release as the game. [Emerald 3DS installation guide](https://github.com/ZallaxDev/emerald-3ds/blob/main/docs/INSTALLATION.md)
+
+```text
+sdmc/
+└── 3ds/
+    └── emerald3ds/
+        ├── Emerald3DS.3dsx
+        └── emerald3ds.pak
+```
+
+Tanuki3DS creates the `sdmc/3ds/dspfirm.cdc` placeholder for emulated audio when it starts.
+
+With **Settings → Library → Systems → All systems** enabled, the Nintendo 3DS shelf lists `.3dsx` files in this
+`sdmc/3ds/` folder alongside games in `roms/3ds/`. If you already have a launcher copy in `roms/3ds/`, you can remove
+that copy after confirming the new entry works.
+
 ### Build
 
 In the Lima VM (`rgds-image`), under `~/3ds-spike`. `limactl copy` keeps Mac file times, so touch copied files or

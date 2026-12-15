@@ -1,9 +1,11 @@
 #pragma once
 #include "launcher/model.hpp"
+#include "launcher/worlds.hpp"
 #include "launcher/shaders.hpp"
 #include "launcher/view_motion.hpp"
 #include <array>
 #include <charconv>
+#include <optional>
 
 namespace rgds {
 enum class Page {
@@ -80,6 +82,32 @@ enum class Page {
 };
 
 struct Preferences {
+    std::string world;
+    // A world owns its Home, palette and artwork. Save Classic's actual choices even when
+    // an unrelated setting (e.g. sound volume) is saved from inside a world.
+    struct ClassicLook {
+        int layout, background, accent;
+        bool rich, daylight, contrast;
+    };
+    std::optional<ClassicLook> classic_look;
+    void use_world_look(bool active) {
+        if (active && !classic_look) {
+            classic_look = ClassicLook{home_layout, background, accent, rich_icons, time_of_day, high_contrast};
+            home_layout = background = 1;
+            accent = -1;
+            rich_icons = true;
+            time_of_day = false;
+            high_contrast = false;
+        } else if (!active && classic_look) {
+            home_layout = classic_look->layout;
+            background = classic_look->background;
+            accent = classic_look->accent;
+            rich_icons = classic_look->rich;
+            time_of_day = classic_look->daylight;
+            high_contrast = classic_look->contrast;
+            classic_look.reset();
+        }
+    }
     bool dark = false, pixel = false, auto_load = true, auto_save = true, animations = true, view_animations = false,
          touch_indicator = true, rich_icons = true, menu_sounds = true, high_contrast = false;
     // How a game with a checkpoint starts, for every system that has no choice of its own (start_screen.hpp):
@@ -671,9 +699,12 @@ inline constexpr std::array<int, 10> power_rows = {0, 3, 9, 2, 1, 7, 8, 4, 6, 5}
 inline constexpr std::array<int, 12> section_order = {11, 0, 10, 3, 2, 6, 4, 1, 5, 12, 9, 8};
 
 // Theme and Display share the appearance code: the row ids are the original combined list's.
-inline int appearance_row_id(Page page, int index) {
+inline constexpr std::array<int, 3> world_appearance = {12, 6, 3};
+
+inline int appearance_row_id(Page page, int index, bool custom = false) {
     // Theme is how the menus look and move; Display is the panel and touch (docs/UI.md#settings).
-    static constexpr std::array<int, 9> theme = {0, 1, 2, 3, 4, 9, 8, 6, 11};
+    static constexpr std::array<int, 10> theme = {12, 1, 0, 3, 4, 9, 8, 6, 11, 2};
+    if (custom && page == Page::Appearance) return world_appearance.at(size_t(index));
     static constexpr std::array<int, 3> display = {5, 7, 10};
     return page == Page::DisplayOptions ? display.at(size_t(index)) : theme.at(size_t(index));
 }
@@ -784,7 +815,7 @@ struct Settings {
         if (page == Page::Settings) {
             section = section_order[size_t(std::clamp(section_row(section) + delta, 0, int(section_order.size()) - 1))];
         } else if (page == Page::Appearance) {
-            focus = std::clamp(focus + delta, 0, 8);
+            focus = std::clamp(focus + delta, 0, 9);
         } else if (page == Page::DisplayOptions) {
             focus = std::clamp(focus + delta, 0, 2);
         } else if (page == Page::LibraryOptions) {
@@ -941,7 +972,9 @@ inline void load_ui_preferences(const fs::path& ui, Preferences& result) {
     std::string line;
     std::ifstream extra(ui);
     while (std::getline(extra, line)) {
-        if (line == "animations=0" || line == "animations=1") {
+        if (line.rfind("world=", 0) == 0 && world_id(line.substr(6))) {
+            result.world = line.substr(6);
+        } else if (line == "animations=0" || line == "animations=1") {
             result.animations = line.back() == '1';
         } else if (line == "view_animations=0" || line == "view_animations=1") {
             result.view_animations = line.back() == '1';
@@ -1139,6 +1172,7 @@ inline Preferences load_preferences(const fs::path& path) {
 }
 
 inline void save_preferences(const fs::path& path, Preferences p) {
+    p.use_world_look(false);
     if (!path.parent_path().empty()) {
         fs::create_directories(path.parent_path());
     }
@@ -1165,6 +1199,9 @@ inline void save_preferences(const fs::path& path, Preferences p) {
           << "\ngame_info=" << p.game_info << "\nauto_scrape=" << p.auto_scrape << "\nachievements=" << p.achievements
           << "\nextra_pictures=" << p.extra_pictures << '\n';
     extra << "icon_style=" << (p.rich_icons ? "rich" : "pixel") << '\n';
+    if (world_id(p.world)) {
+        extra << "world=" << p.world << '\n';
+    }
     extra << "accent=" << p.accent << '\n';
     extra << "high_contrast=" << p.high_contrast << '\n';
     extra << "language=" << p.language << '\n';

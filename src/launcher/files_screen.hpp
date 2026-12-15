@@ -38,7 +38,8 @@ void App::files_setup_roots() {
     std::ifstream ini(o.data / "network/sources.ini");
     FilesRoot place;
     auto keep = [&]() {
-        if (!place.source.empty() && (place.kind == "smb" || place.kind == "sftp" || place.kind == "local")) {
+        if (!place.source.empty() &&
+            (place.kind == "smb" || place.kind == "sftp" || place.kind == "romm" || place.kind == "local")) {
             if (place.name.empty()) {
                 place.name = place.source;
             }
@@ -84,6 +85,12 @@ void App::files_setup_roots() {
 
 bool App::files_remote_root() const {
     return !files_roots.empty() && !files_roots[size_t(files_root)].source.empty();
+}
+
+// RomM platforms and page ranges are navigation, never whole folders to download.
+bool App::files_romm_folders() const {
+    return files_remote_root() && files_roots[size_t(files_root)].kind == "romm" && !files_rows.empty() &&
+           files_rows.front().dir;
 }
 
 fs::path App::files_root_named(const std::string& name) const {
@@ -323,17 +330,20 @@ std::vector<fs::path> App::files_selection() const {
 
 std::vector<std::string> App::files_remote_selection() const {
     std::vector<std::string> chosen;
-    const auto inside = [&](const std::string& name) {
-        return files_remote.empty() ? name : files_remote + "/" + name;
+    const auto inside = [&](const FileRow& row) {
+        if (!row.download_path.empty()) {
+            return row.download_path;
+        }
+        return files_remote.empty() ? row.name : files_remote + "/" + row.name;
     };
     for (const auto& row : files_rows) {
         if (files_marked.count(row.name)) {
-            chosen.push_back(inside(row.name));
+            chosen.push_back(inside(row));
         }
     }
     if (chosen.empty()) {
         if (const auto* row = files_focused()) {
-            chosen.push_back(inside(row->name));
+            chosen.push_back(inside(*row));
         }
     }
     return chosen;
@@ -454,6 +464,9 @@ void App::files_action(int code) {
         }
     } else if (code == 11) {
         if (const auto* row = files_focused()) {
+            if (files_romm_folders()) {
+                return;
+            }
             if (!files_marked.erase(row->name)) {
                 files_marked.insert(row->name);
             }
@@ -605,8 +618,11 @@ void App::files_remote_more() {
     const auto& root = files_roots[size_t(files_root)];
     const auto chosen = files_remote_selection();
     std::vector<std::string> actions;
-    if (root.source != "+" && !chosen.empty() && !files_loading) {
+    if (root.source != "+" && !chosen.empty() && !files_loading && !files_romm_folders()) {
         actions.insert(actions.end(), {"Add to library", "Download to Inbox", "Copy"});
+        if (root.kind == "romm" && chosen.size() == 1) {
+            actions.insert(actions.end(), {"Sync save", "Get RomM cover"});
+        }
         if (!files_marked.empty()) {
             actions.push_back("Clear marks");
         }
@@ -630,6 +646,27 @@ void App::files_remote_more() {
         const auto& action = actions.at(size_t(choice));
         if (action == "Add to library") {
             files_queue(source, chosen, "library");
+        } else if (action == "Get RomM cover") {
+            files_net_run({"romm", source, chosen.front(), "cover"}, "cover");
+        } else if (action == "Sync save") {
+            show_picker("Sync in-game save?", {"Sync both ways", "Use handheld save", "Use RomM save", "Cancel"}, 3,
+                        [this, source, path = chosen.front()](int choice) {
+                            if (choice == 3) {
+                                return;
+                            }
+                            const std::string mode = choice == 0 ? "sync" : choice == 1 ? "upload" : "download";
+                            auto run = [this, source, path, mode](int yes) {
+                                if (yes) {
+                                    files_net_run({"romm", source, path, mode}, "sync");
+                                }
+                            };
+                            if (choice == 0) {
+                                run(1);
+                            } else {
+                                show_picker(choice == 1 ? "Upload this save to RomM?" : "Replace the handheld save?",
+                                            {"Cancel", "Continue"}, 0, run);
+                            }
+                        });
         } else if (action == "Download to Inbox") {
             const auto inbox = files_root_named("Inbox");
             files_queue(source, chosen, inbox.empty() ? "library" : inbox.string());
@@ -665,8 +702,13 @@ void App::files_remote_more() {
 // Adding a place: what kind, which server (found on the network or typed), who signs in, then the share or folder.
 void App::files_setup_begin() {
     files_setup = FilesSetup{};
-    show_picker("Add network place", {"Windows, Mac or NAS (SMB)", "Linux or Raspberry Pi (SFTP)"}, 0,
+    show_picker("Add network place", {"Windows, Mac or NAS (SMB)", "Linux or Raspberry Pi (SFTP)", "RomM"}, 0,
                 [this](int choice) {
+                    if (choice == 2) {
+                        files_setup.kind = "romm";
+                        begin_edit(16);
+                        return;
+                    }
                     files_setup.kind = choice == 0 ? "smb" : "sftp";
                     files_setup.step = FilesSetup::Finding;
                     files_net_run({"discover"}, "discover");
@@ -680,7 +722,9 @@ void App::files_setup_next() {
         begin_edit(17);
         return; // who signs in
     case FilesSetup::User:
-        if (setup.kind == "smb") {
+        if (setup.kind == "romm") {
+            begin_edit(18);
+        } else if (setup.kind == "smb") {
             if (setup.user.empty()) {
                 setup.step = FilesSetup::Shares; // a guest: straight to the shares
                 files_net_run({"shares", "--host", setup.host}, "shares");
@@ -698,19 +742,22 @@ void App::files_setup_next() {
             });
         }
         return;
+    case FilesSetup::Key:
+        setup.step = FilesSetup::Password;
+        begin_edit(19);
+        return;
     case FilesSetup::Password:
         if (setup.kind == "smb") {
             setup.step = FilesSetup::Shares;
             files_net_run({"shares", "--host", setup.host, "--user", setup.user, "--password-stdin"}, "shares",
                           setup.password);
-        } else {
-            begin_edit(19);
+            return;
         }
-        return;
-    case FilesSetup::Key:
-        setup.step = FilesSetup::Password;
-        begin_edit(19);
-        return;
+        if (setup.kind == "sftp") {
+            begin_edit(19);
+            return;
+        }
+        [[fallthrough]]; // RomM has no share or folder to choose.
     case FilesSetup::Share:
     case FilesSetup::Path: {
         setup.step = FilesSetup::Adding;
@@ -750,7 +797,8 @@ void App::files_net_done() {
                 continue;
             }
             files_rows.push_back({cells[0], cells[1] == "1", uintmax_t(std::strtoull(cells[2].c_str(), nullptr, 10)),
-                                  std::time_t(std::strtoll(cells[3].c_str(), nullptr, 10))});
+                                  std::time_t(std::strtoll(cells[3].c_str(), nullptr, 10)),
+                                  cells.size() > 4 ? cells[4] : ""});
         }
         files_sort_rows();
         files_free = 0;
@@ -769,6 +817,14 @@ void App::files_net_done() {
         settings.focus = files_rows.empty() ? 0 : std::clamp(settings.focus, 0, int(files_rows.size()) - 1);
         if (!error.empty()) {
             emit_sound(MenuCue::Error);
+        }
+    } else if (task == "sync" || task == "cover") {
+        const bool ok = error.empty() && !rows.empty() && !rows[0].empty();
+        notify(ok ? rows[0][0] : error);
+        emit_sound(ok ? MenuCue::Save : MenuCue::Error);
+        if (ok && task == "cover") {
+            media.refresh();
+            files_library_changed = true;
         }
     } else if (task == "discover") {
         files_found.clear();
@@ -897,7 +953,16 @@ void App::files_edited(bool commit) {
         if (field == 16) {
             setup.host = name;
             const auto colon = name.rfind(':');
-            if (colon != std::string::npos && name.find(':') == colon) { // host:port, not an IPv6 address
+            if (setup.kind == "romm") {
+                if (name.find_first_of("@?#") != std::string::npos) {
+                    setup = FilesSetup{};
+                    status = "Enter the RomM URL without a login, query or fragment.";
+                    emit_sound(MenuCue::Error);
+                    return;
+                }
+                const auto scheme = name.find("://");
+                setup.name = "RomM · " + name.substr(scheme == std::string::npos ? 0 : scheme + 3);
+            } else if (colon != std::string::npos && name.find(':') == colon) { // host:port, not an IPv6 address
                 setup.host = name.substr(0, colon);
                 setup.port = name.substr(colon + 1);
             }
@@ -1001,7 +1066,9 @@ void App::files_poll(Uint32 now) {
         files_transfer_at = now;
         auto transfer = fields(o.data / "session/transfers.ini");
         if (transfer != files_transfer) {
-            if (!files_transfer_serial.empty() && transfer["serial"] != files_transfer_serial) {
+            // A first, small download can go straight from no status file to a completed job.
+            if (!transfer["serial"].empty() && transfer["serial"] != "0" &&
+                transfer["serial"] != files_transfer_serial) {
                 files_library_changed = true;
                 if (settings.page == Page::Files && !files_remote_root()) {
                     files_load();
@@ -1185,11 +1252,13 @@ void App::files_top(SDL_Renderer* r, int screen) {
         return;
     }
     if (files_net_child > 0 && files_net_task != "ls") {
-        const std::string doing = files_net_task == "discover" ? "Looking for servers…"
-                                  : files_net_task == "shares" ? "Asking for its shares…"
-                                  : files_net_task == "key"    ? "Making this handheld's key…"
-                                  : files_net_task == "remove" ? "Removing…"
-                                                               : "Checking the connection…";
+        const std::string doing = files_net_task == "sync"       ? "Syncing save…"
+                                  : files_net_task == "cover"    ? "Getting cover…"
+                                  : files_net_task == "discover" ? "Looking for servers…"
+                                  : files_net_task == "shares"   ? "Asking for its shares…"
+                                  : files_net_task == "key"      ? "Making this handheld's key…"
+                                  : files_net_task == "remove"   ? "Removing…"
+                                                                 : "Checking the connection…";
         busy_ring(r, 320, y + 150, 34, 5);
         centered(r, doing, y + 210, 2, "ink");
         return;
@@ -1203,7 +1272,7 @@ void App::files_top(SDL_Renderer* r, int screen) {
             ui_icon(r, SettingsIcon::Wifi, 320, y + 140, 64, "muted");
             centered(r, "No network places yet", y + 200, 2, "ink");
             wrapped(r,
-                    "Press Y to add a computer, NAS or Raspberry Pi. Games you copy from it go straight into your "
+                    "Press Y to add a computer, NAS or RomM server. Games you copy from it go straight into your "
                     "library.",
                     64, y + 240, 18, 512, 3);
         } else if (!files_list_error.empty()) {
@@ -1212,7 +1281,9 @@ void App::files_top(SDL_Renderer* r, int screen) {
             wrapped(r, "Y > Refresh tries again.", 64, y + 290, 16, 512, 1);
         } else {
             ui_icon(r, SettingsIcon::Folder, 320, y + 150, 64, "muted");
-            centered(r, "This folder is empty", y + 206, 2, "ink");
+            centered(
+                r, root.kind == "romm" && !files_remote.empty() ? "No single-file games here" : "This folder is empty",
+                y + 206, 2, "ink");
         }
         return;
     }
@@ -1552,12 +1623,16 @@ void App::files_path_bar(SDL_Renderer* r, int y) {
 void App::files_row(SDL_Renderer* r, int y, int i) {
     using namespace files_layout;
     const auto& row = files_rows[size_t(i)];
-    const int h = files_row_height, top = y + list_top + row_top(i) - list_scroll - list_shift();
+    const int h = file_height(), top = y + list_top + row_top(i) - list_scroll - list_shift();
     const bool focused = i == settings.focus, marked = files_marked.count(row.name) > 0;
     const int x = pane_x + 6, w = pane_r - pane_x - 12, cy = top + h / 2;
     // Striped like a desktop list; the selection is a solid bar, marked rows a tint of it.
     if (focused) {
-        round_rect(r, x, top + 1, w, h - 2, 8, "accent");
+        if (world_visible()) {
+            world_controls(r, {x, top + 1, w, h - 2}, theme.at("accent"), 0);
+        } else {
+            round_rect(r, x, top + 1, w, h - 2, 8, "accent");
+        }
     } else if (marked) {
         alpha_round(r, x, top + 1, w, h - 2, 8, theme.at("accent"), 46);
     } else if (i % 2) {
@@ -1616,13 +1691,7 @@ void App::files_bottom(SDL_Renderer* r, int y) {
     rect(r, pane_x + 10, y + list_top - 1, pane_r - pane_x - 20, 1, "line");
     SDL_Rect clip{pane_x, y + list_top, pane_r - pane_x, list_height - 4};
     s.RenderSetClipRect(r, &clip);
-    for (int i = 0; i < int(files_rows.size()); i++) {
-        const int top = row_top(i) - list_scroll - list_shift();
-        if (top + files_row_height < 0 || top > list_height) {
-            continue;
-        }
-        files_row(r, y, i);
-    }
+    visible_rows(int(files_rows.size()), [&](int i, int, const char*) { files_row(r, y, i); });
     s.RenderSetClipRect(r, nullptr);
     if (files_rows.empty()) {
         const int mid = (pane_x + pane_r) / 2, cy = y + list_top + 110;

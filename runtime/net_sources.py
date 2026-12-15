@@ -1,4 +1,4 @@
-"""Places the handheld can read files from: local folders and SMB shares (docs/NETWORK.md#network-places).
+"""Places the handheld can read files from: local, SMB, SFTP and RomM (docs/NETWORK.md#network-places).
 
 Every backend answers the same four questions: what is in a folder (list), what is one file (stat), copy a file
 into a local partial file, resuming from whatever is already there (fetch), and which shares a server offers
@@ -6,20 +6,26 @@ into a local partial file, resuming from whatever is already there (fetch), and 
 private/network.ini so the sources file can be shown, copied or shared without them.
 """
 from collections import namedtuple
+import base64
 import configparser
+from contextlib import contextmanager
+import http.client
+import json
 import os
 from pathlib import Path, PurePosixPath
 import re
 import secrets
 import shutil
+import ssl
 import subprocess
 import tempfile
 import time
+from urllib.parse import quote, urlencode, urlsplit
 
-from profiles import device_root
+from profiles import device_root, player_root, is_owner
 
-Entry = namedtuple('Entry', 'name is_dir size mtime')
-TYPES = ('local', 'smb', 'sftp')
+Entry = namedtuple('Entry', 'name is_dir size mtime download_path', defaults=('',))
+TYPES = ('local', 'smb', 'sftp', 'romm')
 CHUNK = 1 << 20
 
 
@@ -555,6 +561,246 @@ def _ls_time(text):
         return 0
 
 
+def romm_address(host):
+    try:
+        url = urlsplit(host if '://' in host else 'https://' + host)
+        if (
+            url.scheme in ('http', 'https') and url.hostname and url.username is None and not url.query
+            and not url.fragment and not re.search(r'[\s\\?#]', host) and host.isascii() and host.isprintable()
+            and url.port != 0
+        ):
+            return url
+    except ValueError:
+        pass
+    raise SourceError('Enter the RomM server URL without a login, query or fragment.')
+
+
+# RomM platform slugs that differ from the card folders. In particular, RomM's "pico" is PICO-8.
+ROMM_SYSTEMS = {
+    'acpc': 'cpc',
+    'g-and-w': 'gw',
+    'nintendo-dsi': 'nds',
+    'new-nintendo-3ds': '3ds',
+    'pico': 'pico8',
+    'psp-minis': 'psp',
+    'sega32': 'md',
+    'sega-pico': 'pico',
+    'sfam': 'snes',
+    'sg1000': 'sg',
+    'wonderswan-color': 'wonderswan',
+    'zxs': 'zx',
+    'neo-geo-pocket': 'ngp',
+    'neo-geo-pocket-color': 'ngp'
+}
+
+
+def romm_system(*slugs):
+    """Use the existing folder rules for ambiguous formats such as CHD, BIN and 7z."""
+    from play_options import FOLDER_SYSTEMS, SYSTEMS
+    for value in slugs:
+        slug = str(value or '').lower()
+        if slug in ROMM_SYSTEMS:
+            return ROMM_SYSTEMS[slug]
+        if slug == 'nds' or slug in SYSTEMS:
+            return slug
+        if slug in FOLDER_SYSTEMS:
+            return FOLDER_SYSTEMS[slug]
+    return '_'
+
+
+def romm_filename(name):
+    from files import check_name, Refused
+    try:
+        return (
+            isinstance(name, str) and check_name(name) == name and not name.startswith('.')
+            and len(name.encode()) <= 250
+        )  # leave room for .part
+    except (Refused, UnicodeError):
+        return False
+
+
+class RomMSource:
+    """Platforms are virtual folders. A selected row carries the ROM id, size, system and original
+    filename into the queue so even a resumed download needs no second scan of the catalogue."""
+    kind = 'romm'
+    GROUP = 500
+    PAGE = 100
+
+    def __init__(self, ident, host, user='', password='', name='', timeout=20):
+        self.id, self.name, self.timeout = ident, name or host, timeout
+        self.url = romm_address(host)
+        self.api = self.url.path.rstrip('/')
+        if not self.api.endswith('/api'):
+            self.api += '/api'
+        self.headers = {'Accept-Encoding': 'identity'}
+        if user:
+            credentials = base64.b64encode(f'{user}:{password}'.encode()).decode()
+            self.headers['Authorization'] = 'Basic ' + credentials
+        elif password:
+            if not password.isascii() or not password.isprintable():
+                raise SourceError('Check the RomM API token.')
+            self.headers['Authorization'] = 'Bearer ' + password
+
+    @contextmanager
+    def request(self, path, offset=0, *, body=None, content_type=None, asset=False):
+        # Connect only to the configured origin. Never forward credentials to a redirect or login page.
+        client = http.client.HTTPSConnection if self.url.scheme == 'https' else http.client.HTTPConnection
+        headers = dict(self.headers)
+        if offset:
+            headers['Range'] = f'bytes={offset}-'
+        conn = client(self.url.hostname, self.url.port, timeout=self.timeout)
+        try:
+            prefix = self.api[:-4] if asset else self.api
+            if body is not None:
+                headers['Content-Type'] = content_type
+            conn.request('POST' if body is not None else 'GET', prefix + path, body=body, headers=headers)
+            with conn.getresponse() as response:
+                code = response.status
+                if code in (401, 403):
+                    raise SourceError('RomM denied access. Check the login and read permissions.')
+                if code == 404:
+                    raise SourceError('RomM could not find that game or API. Check the server URL.')
+                if 300 <= code < 400:
+                    raise SourceError('RomM redirected the request. Enter its final server URL.')
+                if code == 409:
+                    raise SourceError('RomM save conflict. No save was replaced.')
+                if code not in ((200, 201, 204) if body is not None else (200, 206)):
+                    raise SourceError(f'RomM returned HTTP {code}.', code >= 500 or code in (408, 429))
+                if response.headers.get_content_type() == 'text/html':
+                    raise SourceError('Expected RomM but received a web page. Check the server URL.')
+                yield response
+        except ssl.SSLCertVerificationError:
+            raise SourceError('Could not verify the RomM server certificate.') from None
+        except (OSError, http.client.HTTPException, UnicodeError):
+            raise SourceError('Connection to RomM failed. Check Wi-Fi and the server URL.', True) from None
+        finally:
+            conn.close()
+
+    def json(self, path):
+        with self.request(path) as response:
+            try:
+                return json.loads(response.read(16 << 20))
+            except (ValueError, RecursionError):
+                raise SourceError('Could not read the RomM catalogue. Check the server URL.') from None
+
+    def _platforms(self):
+        rows = self.json('/platforms')
+        if not isinstance(rows, list):
+            raise SourceError('Expected a list of RomM platforms.')
+        platforms = {}
+        for row in rows:
+            if not isinstance(row, dict) or type(row.get('id')) is not int or row['id'] <= 0:
+                continue
+            label = row.get('display_name') or row.get('name') or row.get('slug') or row.get('fs_slug')
+            if not isinstance(label, str) or not label.isprintable():
+                continue
+            label = label.replace('/', ' - ').replace('\\', ' - ').strip()
+            if not label or label.startswith(('.', '-')):
+                label = 'Platform'
+            if label in platforms:
+                label += f' [{row["id"]}]'
+            platforms[label] = row
+        return platforms
+
+    def list(self, path=''):
+        platforms = self._platforms()
+        if not path:
+            return [Entry(label, True, 0, 0) for label in sorted(platforms, key=str.casefold)]
+        label, _, group = clean_path(path).partition('/')
+        platform = platforms.get(label)
+        if not platform or (group and not re.fullmatch(r'[0-9]{1,9} - [0-9]{1,9}', group)):
+            raise SourceError('That RomM platform or page is no longer available.')
+        offset = int(group.split()[0]) - 1 if group else 0
+        end = offset + self.GROUP
+        entries = {}
+        # Fetch small pages because each game can carry extensive metadata. On large shelves expose
+        # ranges as folders so the user can jump ahead and Files never truncates the result at 5000.
+        while offset < end:
+            query = urlencode(
+                dict(
+                    platform_ids=platform['id'],
+                    limit=min(self.PAGE, end - offset),
+                    offset=offset,
+                    group_by_meta_id='false',
+                    with_total='true',
+                    with_char_index='false',
+                    with_rom_id_index='false',
+                    order_by='fs_name'
+                )
+            )
+            page = self.json('/roms?' + query)
+            if (
+                not isinstance(page, dict) or not isinstance(page.get('items'), list)
+                or type(page.get('total')) is not int or not 0 <= page['total'] <= 10000000
+            ):
+                raise SourceError('Expected a page of RomM games.')
+            total = page['total']
+            if total > self.GROUP and not group:
+                width = len(str(total))
+                return [
+                    Entry(f'{start + 1:0{width}} - {min(start + self.GROUP, total)}', True, 0, 0)
+                    for start in range(0, total, self.GROUP)
+                ]
+            end = min(end, total)
+            items = page['items']
+            if not items:
+                break
+            for row in items:
+                if not isinstance(row, dict) or row.get('platform_id', platform['id']) != platform['id']:
+                    continue
+                name, size, ident = row.get('fs_name'), row.get('fs_size_bytes'), row.get('id')
+                if (
+                    not romm_filename(name) or type(ident) is not int or ident <= 0 or type(size) is not int
+                    or size <= 0 or row.get('missing_from_fs') or row.get('is_physical')
+                    or row.get('has_multiple_files') or row.get('has_nested_single_file')
+                    or row.get('has_simple_single_file') is False or row.get('multi') or row.get('fs_extension') == ''
+                ):
+                    continue
+                system = romm_system(platform.get('slug'), row.get('platform_slug'), platform.get('fs_slug'))
+                remote = f'{ident}/{size}/{system}/{name}'
+                display = name if name not in entries else f'{name} [{ident}]'
+                entries[display] = Entry(display, False, size, 0, remote)
+            offset += len(items)
+        return sorted(entries.values(), key=lambda entry: entry.name.casefold())
+
+    def stat(self, path):
+        match = re.fullmatch(r'([1-9][0-9]{0,18})/([1-9][0-9]{0,18})/([a-z0-9_]+)/([^/]+)', path)
+        if not match or not romm_filename(match[4]):
+            raise SourceError('Choose a game inside a RomM platform.')
+        return Entry(match[4], False, int(match[2]), 0, path)
+
+    def fetch(self, path, part, stop=lambda: False):
+        entry = self.stat(path)
+        ident = path.split('/', 1)[0]
+        part = Path(part)
+        offset = part.stat().st_size if part.exists() else 0
+        if offset == entry.size:
+            return
+        with self.request(f'/roms/{ident}/content/{quote(entry.name, safe="")}', offset) as response:
+            if response.status == 206:
+                expected = f'bytes {offset}-{entry.size - 1}/{entry.size}'
+                if response.getheader('Content-Range') != expected:
+                    raise SourceError('RomM returned an unexpected file range.')
+            else:
+                offset = 0  # A server without Range support sent the full file.
+            remaining = entry.size - offset
+            if response.length is not None and response.length != remaining:
+                raise SourceError('The game size changed. Refresh the RomM folder.')
+            with part.open('ab' if offset else 'wb') as writer:
+                while True:
+                    if stop():
+                        raise Cancelled()
+                    data = response.read(min(CHUNK, remaining + 1))
+                    if not data:
+                        if remaining:
+                            raise SourceError('The copy from RomM stopped.', True)
+                        return
+                    if len(data) > remaining:
+                        raise SourceError('RomM sent more data than expected.')
+                    writer.write(data)
+                    remaining -= len(data)
+
+
 def config_paths(data):
     root = device_root(data)
     return root / 'network/sources.ini', root / 'private/network.ini'
@@ -586,7 +832,8 @@ def _write(parser, path, private=False):
 FIELDS = {
     'local': ('name', 'root'),
     'smb': ('name', 'host', 'share', 'user', 'domain', 'path'),
-    'sftp': ('name', 'host', 'port', 'user', 'path')
+    'sftp': ('name', 'host', 'port', 'user', 'path'),
+    'romm': ('name', 'host', 'user', 'player')
 }
 
 
@@ -610,6 +857,10 @@ def add_source(data, kind, password=None, **fields):
         raise SourceError('An SFTP source needs a server.')
     if kind == 'local' and not fields.get('root'):
         raise SourceError('A folder source needs a folder.')
+    if kind == 'romm':
+        player = player_root(data)
+        fields['player'] = 'owner' if is_owner(player) else player.name
+        romm_address(fields.get('host') or '')  # reject credentials in a public URL before saving
     public_path, private_path = config_paths(data)
     public = _read(public_path)
     ident = kind + '-' + secrets.token_hex(3)
@@ -640,6 +891,10 @@ def open_source(data, ident, bundle=None, work=None):
     row = public[ident]
     if row.get('type') == 'local':
         return LocalSource(ident, row.get('root', ''), row.get('name', ''))
+    if row.get('type') == 'romm':
+        hidden = _read(private_path)
+        password = hidden[ident].get('password', '') if hidden.has_section(ident) else ''
+        return RomMSource(ident, row.get('host', ''), row.get('user', ''), password, row.get('name', ''))
     if row.get('type') == 'smb':
         hidden = _read(private_path)
         password = hidden[ident].get('password', '') if hidden.has_section(ident) else ''
@@ -707,6 +962,10 @@ def main(argv=None):
     parser.add_argument('--bundle', type=Path, help="the Samba bundle (default: the app's own)")
     commands = parser.add_subparsers(dest='command', required=True)
     commands.add_parser('sources')
+    sync = commands.add_parser('romm')
+    sync.add_argument('id')
+    sync.add_argument('path')
+    sync.add_argument('mode', choices=['cover', 'sync', 'upload', 'download'])
     listing = commands.add_parser('ls')
     listing.add_argument('id')
     listing.add_argument('path', nargs='?', default='')
@@ -735,7 +994,20 @@ def main(argv=None):
         elif args.command in ('ls', 'test'):
             source = open_source(args.data, args.id, bundle=bundle)
             entries = source.list(getattr(args, 'path', ''))
-            rows = [(e.name, int(e.is_dir), e.size, e.mtime) for e in entries]
+            rows = [
+                (e.name, int(e.is_dir), e.size, e.mtime, e.download_path) if e.download_path else
+                (e.name, int(e.is_dir), e.size, e.mtime) for e in entries
+            ]
+        elif args.command == 'romm':
+            import romm_sync
+            source = open_source(args.data, args.id)
+            if source.kind != 'romm':
+                raise SourceError('Choose a RomM place.')
+            player = player_root(args.data)
+            owner = sources(args.data)[args.id].get('player', 'owner')
+            if args.mode != 'cover' and owner != ('owner' if is_owner(player) else player.name):
+                raise SourceError('Add your own RomM place on this profile to sync saves.')
+            rows = [(romm_sync.run(args.data, player, source, args.path, args.mode),)]
         elif args.command == 'remove':
             remove_source(args.data, args.id)
             rows = []
@@ -755,7 +1027,7 @@ def main(argv=None):
             fields = {k: getattr(args, k) for k in ('name', 'host', 'share', 'user', 'domain', 'path', 'port', 'root')}
             ident = add_source(args.data, args.kind, password=password or None, **fields)
             rows = [(ident,)]
-    except SourceError as error:
+    except (SourceError, ValueError, OSError) as error:
         _publish(args.out, error=str(error))
         return 1
     _publish(args.out, rows)

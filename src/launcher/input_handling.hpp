@@ -4,6 +4,7 @@
 // Members of App in main.cpp; included once, right after the class.
 
 void App::action(int code) {
+    end_reveal();
     if (shutting_down() || mu.lid_dark) {
         return; // under a closed lid nothing is pressed on purpose
     }
@@ -20,6 +21,9 @@ void App::action(int code) {
     }
     if (cc_key(code)) {
         return; // the Control Center, while it is down, over whatever is under it
+    }
+    if (playing_world()) {
+        return toy_key(code);
     }
     if (chat_open) {
         chat_action(code);
@@ -118,6 +122,9 @@ void App::action(int code) {
         dirty = true;
         return;
     }
+    if (world_board() && board_move(code)) {
+        return;
+    }
     if ((code == 0 || code == 1 || code == 2 || code == 4) && step_choice(code)) {
         return;
     }
@@ -174,6 +181,7 @@ void App::action(int code) {
     if (settings.page == Page::Motion) {
         if (code == 3) {
             settings.back();
+            if (world_index) settings.focus = 1;
         } else if (code == 8 || code == 9) {
             settings.focus = std::clamp(settings.focus + (code == 8 ? -1 : 1), 0, 3);
         } else if (code == 0 || code == 1 || code == 2) {
@@ -353,6 +361,9 @@ void App::action(int code) {
             return;
         }
         if (settings.page == Page::QuickMenu) {
+            if (world_visible() && world_quick_move(code)) {
+                return;
+            }
             if (code == 3 || code == 7) {
                 menu_request("resume");
             } else if (code == 11) {
@@ -610,7 +621,7 @@ void App::action(int code) {
             settings.library_rows = library_row_count();
             settings.sound_rows = sound_row_count();
             settings.move(code == 8 ? -1 : 1);
-            if (settings.page == Page::Scraper) {
+            if (settings.page == Page::Scraper || settings.page == Page::Appearance) {
                 settings.focus = std::min(settings.focus, list_count() - 1);
             }
         } else if (settings.page == Page::Appearance || settings.page == Page::DisplayOptions) {
@@ -991,6 +1002,7 @@ void App::action(int code) {
     } else if (code == 6) {
         try {
             reload_themes();
+            configure_sounds();
             status = "THEME RELOADED";
             std::cout << "Theme reloaded: " << o.theme << std::endl;
         } catch (const std::exception& e) {
@@ -1090,6 +1102,16 @@ void App::touch(int x, int y) {
         }
         return;
     }
+    if (world_board()) {
+        for (int slot = 0; slot < board_count(); ++slot) {
+            if (point_in(board_box(slot), x, y)) {
+                board_focus(slot);
+                action(2);
+                break;
+            }
+        }
+        return;
+    }
     if (settings.page == Page::Controls && control_capture) {
         controls_action(3);
         return;
@@ -1146,7 +1168,9 @@ void App::touch(int x, int y) {
                     if (!open_setting_picker()) {
                         change_emulator_option(x < 420 ? -1 : 1);
                     }
-                } else if (settings.page == Page::Appearance && (index == 0 || index == 3) &&
+                } else if (settings.page == Page::Appearance &&
+                           (appearance_row_id(settings.page, index, world_index != 0) == 0 ||
+                            appearance_row_id(settings.page, index, world_index != 0) == 3) &&
                            x >= segment_bounds(index, 0).x - 4) {
                     choose_appearance(x >= segment_bounds(index, 1).x ? 1 : 0);
                 } else if (auto spec = choice_spec(settings.page, index);
@@ -1190,10 +1214,10 @@ void App::touch(int x, int y) {
         return;
     }
     if (settings.page == Page::Motion) {
-        if (x < 28 || x > 612 || y < motion_row(0) || y >= motion_row(4) || (y - motion_row(0)) % 82 >= 72) {
+        if (x < 28 || x > 612 || y < motion_row(0) || y >= motion_row(4) || (y - motion_row(0)) % motion_pitch() >= 72) {
             return;
         }
-        settings.focus = (y - motion_row(0)) / 82;
+        settings.focus = (y - motion_row(0)) / motion_pitch();
         if (settings.focus < 2) {
             action(2);
             return;
@@ -1229,6 +1253,17 @@ void App::touch(int x, int y) {
     if (settings.page == Page::QuickMenu) {
         if (hardware.power && x >= 400 && y < 78) { // the power mode in the header
             show_power_picker();
+            return;
+        }
+        if (world_visible()) {
+            const auto items = world_quick_items();
+            for (size_t i = 0; i < items.size(); ++i) {
+                if (point_in(world_quick_box(int(i), int(items.size())), x, y)) {
+                    settings.focus = items[i];
+                    quick_action();
+                    break;
+                }
+            }
             return;
         }
         if (x >= 28 && x <= 612) {
@@ -1377,6 +1412,7 @@ int App::cover_hit(int x, int y) {
 }
 
 void App::pointer_begin(int x, int y) {
+    end_reveal();
     if (mu.lid_dark) {
         return; // a closed lid can rest on the lower screen
     }
@@ -1404,6 +1440,14 @@ void App::pointer_begin(int x, int y) {
         contact_y = down_y = y;
         pointer_down = true; // the mouse's moves come only while a press is down
         pointer_at = s.GetTicks();
+        dirty = true;
+        return;
+    }
+    if (playing_world()) {
+        pointer_down = true;
+        pointer_at = last_activity = s.GetTicks();
+        down_x = contact_x = x;
+        down_y = contact_y = y;
         dirty = true;
         return;
     }
@@ -1513,6 +1557,10 @@ void App::pointer_begin(int x, int y) {
     view_touch_dy = point.second - y;
     x = point.first;
     y = point.second;
+    if (view_motion.running && world_destination_ready) {
+        std::swap(view_canvas, view_previous);
+        world_destination_ready = false;
+    }
     view_motion.stop();
     // A finger stops whatever was still coasting or settling; the page under a departing gesture keeps leaving.
     list_motion.stop();
@@ -1686,6 +1734,10 @@ void App::pointer_begin(int x, int y) {
         return;
     }
     if (!probe && settings.page != Page::Library) {
+        if (!picker_open && world_board()) {
+            tap_pending = true;
+            return;
+        }
         bool slider = !picker_open && slider_hit(x, y);
         bool rail = !picker_open && list_count() > 0 && x >= 596 && y >= list_top && y < list_top + list_height;
         if (!slider && !rail) {
@@ -1706,6 +1758,11 @@ void App::pointer_begin(int x, int y) {
 
 void App::pointer_move(int x, int y) {
     if (toast_held) {
+        return;
+    }
+    if (playing_world() && !cc.shade.visible()) {
+        contact_x = x;
+        contact_y = y;
         return;
     }
     if (cc_pointer(1, x, y)) {
@@ -1982,6 +2039,16 @@ void App::pointer_end(int x, int y) {
         pointer_source = PointerSource::None;
         release_at = s.GetTicks();
         dirty = true;
+        return;
+    }
+    if (playing_world()) {
+        const bool tap = pointer_down && std::abs(x - down_x) < 18 && std::abs(y - down_y) < 18;
+        pointer_down = false;
+        pointer_source = PointerSource::None;
+        dirty = true;
+        if (tap) {
+            toy_touch(x, y);
+        }
         return;
     }
     // A Home swipe goes (or springs back) as the finger lifts. When it goes, the app it closed no longer owns the

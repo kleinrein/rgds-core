@@ -191,6 +191,20 @@ The system directory must be writable (`easyrpg-player/config.ini` and log). The
 
 Checked on a Mac with EasyRPG's TestGames; not yet run on a handheld.
 
+## RPG Maker XP, VX and VX Ace prototype
+
+Build the mkxp-z Libretro core from `white-axe/mkxp-z` at `cef67ec40cf3440a9fa6bb17c552f0f8d9a543e8` on Linux with the RG DS OS Buildroot SDK. The build needs WASI SDK 30, Binaryen, Ruby, Universal Ctags, Meson 1.4 or newer, CMake, Ninja, and the upstream Libretro build prerequisites. [mkxp-z build instructions](https://github.com/white-axe/mkxp-z/blob/cef67ec40cf3440a9fa6bb17c552f0f8d9a543e8/libretro/README.md)
+
+```sh
+bash tools/build_mkxpz.sh /path/to/mkxp-z /path/to/buildroot/output/host /path/to/wasi-sdk /path/to/wasm-opt
+```
+
+With a matching upstream stage-one artifact already extracted inside the mkxp-z source tree, set `MKXPZ_STAGE1` to its path relative to that source tree to reuse it.
+
+On RG DS OS with the updated launcher and runtime, copy the resulting `mkxp-z_libretro.so` to `/data/rgds/engines/mkxp-z/` and put the games in `/data/roms/mkxpz`. Restart the launcher to register the shelf. Use one `.mkxpz` per game, made from a ZIP with `Game.ini` and the game files at its root. Store the files without compression to avoid slow seeks. Install any Run-Time Package the game needs under `/data/rgds/bios/mkxp-z/RTP`, for example `Standard` for XP or `RPGVXAce` for VX Ace. Use the game's own save menu. This build disables checkpoints and rewind.
+
+RG DS Play requests up to OpenGL ES 3.1 for this core and renders directly to the panel texture when possible. KNight-Blade (XP) and Crysalis (VX Ace) passed on-device boot checks with the RG DS OS build at `cef67ec`. Longer runs with the maintainer's ARM64 CI binary at `21950fe` reached KNight-Blade's outdoor scene and confirmed movement on Crysalis's opening map. [Upstream CI build](https://github.com/white-axe/mkxp-z/actions/runs/49155249636)
+
 ## Dreamcast
 
 Flycast pinned at `3a5267a` (`LIBRETRO=ON USE_GLES=ON USE_VULKAN=OFF USE_OPENMP=OFF`, `-mcpu=cortex-a55`). It needs GLES 3.0; per-pixel sorting needs more than the Mali-G52 has.

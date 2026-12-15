@@ -1,0 +1,4 @@
+# y height max-width actions
+8 126 150 games resume favorites
+140 124 150 recent settings
+270 126 150 apps

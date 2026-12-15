@@ -77,6 +77,37 @@ void App::request_icon(SDL_Renderer* r, const Game& game) {
 }
 
 void App::prepare_render_assets() {
+    if (world_gallery() && picker_focus && !surfaces.empty()) {
+        const auto& pack = worlds[size_t(picker_focus)];
+        media.warm(surfaces.front().renderer, pack.scene);
+        if (pack.icons.count("games")) {
+            media.warm(surfaces.front().renderer, pack.icons.at("games"));
+        }
+    }
+    if (world_visible() && world().finish == World::Finish::Leather) {
+        for (auto& panel : surfaces) {
+            if (!world().hide.empty()) media.warm(panel.renderer, world().hide);
+            if (!world().paper.empty()) media.warm(panel.renderer, world().paper);
+        }
+    }
+    if (world_visible() && preferences.rich_icons && (settings.page != Page::Library || home_menu)) {
+        for (auto& panel : surfaces) {
+            for (const auto& icon : world().icons) {
+                // Reef sprites only swim on the upper display, except for the dock's fish.
+                const bool fish = icon.first.rfind("fish", 0) == 0 || icon.first.rfind("left", 0) == 0;
+                if (fish && (&panel != &surfaces.front() || settings.page != Page::Library) && icon.first != "fish1")
+                    continue;
+                media.warm(panel.renderer, icon.second);
+            }
+        }
+    }
+    if (world_visible() && !o.game_menu && preferences.background && !surfaces.empty()) {
+        media.warm(surfaces.front().renderer, world().scene);
+        if (playing_world() && world().reef) {
+            media.warm(surfaces.front().renderer, world().base);
+        }
+        media.warm(surfaces.back().renderer, world().base);
+    }
     if (settings.page == Page::GameSwitcher) {
         for (auto& panel : surfaces) {
             for (auto& game : switch_games) {
@@ -292,6 +323,10 @@ void App::watch_library_assets(Uint32 now) {
 // draw, some 120 a panel). Lines of one colour never overlap each other, and the colours keep their order, rows
 // before columns, so every pixel ends up as before.
 void App::pattern(SDL_Renderer* r, int y, int height, bool lower) {
+    if (world_visible() && !o.game_menu && preferences.background == 1) {
+        world_background(r, y, height, lower);
+        return;
+    }
     auto bg = theme.at("background"), fg = theme.at("line");
     auto& lines = fill_rows;
     auto row_lines = [&](int from, int step, auto keep) {
