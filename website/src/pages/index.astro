@@ -9,6 +9,16 @@ const flasher = `${repo}/releases/latest/download/RG-DS-Flasher`;
 const title = 'CORE OS: a fast, free operating system for the Anbernic RG DS and RG DS Plus';
 const description = 'A fast, free Linux OS for the Anbernic RG DS and RG DS Plus. Boots into your library, plays on both screens and updates safely.';
 
+const worlds = [
+  { id: 'classic', name: 'CORE Classic', model: 'RG DS', scene: 'a clock, calendar and the original Home menu', color: '#62cfff' },
+  { id: 'crystal', name: 'Crystal', model: 'RG DS', scene: 'a sunlit coral reef', color: '#50dfff' },
+  { id: 'violet', name: 'Violet Rush', model: 'RG DS Plus', scene: 'a neon city at sunset', color: '#ff89e9' },
+  { id: 'room', name: 'Pocket Room', model: 'RG DS', scene: 'a sleeping cat beside a tiny TV', color: '#ffac74' },
+  { id: 'zerotrace', name: 'Zero Trace', model: 'RG DS', scene: 'a green terminal with a scanning globe', color: '#55ee98' },
+  { id: 'tactile', name: 'Tactile', model: 'RG DS Plus', scene: 'a leather desk and wooden shelves', color: '#ffc878' },
+  { id: 'shell', name: 'Retro Pearl', model: 'RG DS Plus', scene: 'a silver LCD grid with pixel icons', color: '#c2d9ff' },
+];
+
 const secondScreen = [
   { id: 'mk64', game: 'Mario Kart 64', panel: 'The whole course, every racer and the standings', alt: 'Mario Kart 64 on the top screen, the whole course with every racer’s face and the live standings on the bottom screen.' },
   { id: 'smk', game: 'Super Mario Kart', panel: 'Course map and standings', alt: 'Super Mario Kart on the top screen, the course map with every kart and the standings on the bottom screen.' },
@@ -27,14 +37,13 @@ const views = [
 const plus = [
   { id: 'plus-cc', name: 'Control Center', text: 'Press Select for Wi-Fi, Bluetooth, Beam, brightness and more.', alt: 'RG DS Plus with the time, battery and connections on the top screen, and quick setting buttons and sliders on the bottom screen.' },
   { id: 'plus-apps', name: 'Apps', text: 'Calculator, Clock, Notes and more, made for both screens.', alt: 'RG DS Plus with Calculator’s details on the top screen, and the list of apps on the bottom screen.' },
-  { id: 'plus-invite', name: 'Play together', text: 'See who is around and what they play. Invite them to a DS game, or Beam them games and music.', alt: 'RG DS Plus with an invite from a handheld nearby: Bob wants to play Mario Kart DS, with Not now and Play.' },
   { id: 'plus-playtime', name: 'Playtime', text: 'Your week, your streak and your most played games.', alt: 'RG DS Plus with a ring of time played per system and a week of bars on the top screen, and the most played games on the bottom screen.' },
 ];
 
 const highlights = [
-  { name: 'Rewind anything', text: 'Every system, DS included.' },
+  { name: 'Rewind', text: 'Take another shot at a tricky jump, even on DS.' },
   { name: 'DS 3D up to 5x', text: 'The heaviest games may slow or glitch.' },
-  { name: 'One game menu', text: 'Checkpoints and cheats, everywhere.' },
+  { name: 'One game menu', text: 'Checkpoints, cheats and filters in one place.' },
   { name: 'Shut the lid', text: 'It sleeps. Open it and carry on.' },
   { name: 'Safe updates', text: 'Over Wi-Fi, with automatic rollback.' },
   { name: 'Keep your saves', text: 'From stock, BananaOS or ROCKNIX.' },
@@ -42,9 +51,9 @@ const highlights = [
 
 const extras = [
   { name: 'Play', items: ['RetroAchievements', 'Two-screen arcade', 'PortMaster games', 'Keyboards and keypads on screen', 'Manuals beside the game'] },
-  { name: 'Collect', items: ['Cover art and game info', 'Screenshots and photo mode', 'Play journal and monthly recap', 'Profiles, with kid modes', '30+ shaders and LCD filters', 'Themes and 23 languages', 'Sharp menus on the RG DS Plus'] },
-  { name: 'Apps', items: ['Calculator, Clock and Notes', 'Flipbook and Puzzle pack', 'Music, video, books and manga', 'Files, with network folders', 'Your own apps'] },
-  { name: 'Together', items: ['Play DS games with a handheld nearby', 'See who is around and what they play', 'Beam games, music and books, no router', 'Chat with drawings over Wi-Fi', 'Bluetooth with LDAC and aptX', 'Wi-Fi and USB-C file transfer'] },
+  { name: 'Collect', items: ['Cover art and game info', 'Screenshots and photo mode', 'Play journal and year recap', 'Profiles, with kid modes', '30+ shaders and LCD filters', 'Themes and 23 languages', 'Sharp menus on the RG DS Plus'] },
+  { name: 'Apps', items: ['Calculator, Clock and Notes', 'Paintbox, Flipbook, Puzzles and Snake', 'Music, video, books and manga', 'Files, with network folders', 'Your own apps'] },
+  { name: 'Together', items: ['Nearby DS multiplayer and rematches', 'See who is around and what they play', 'Beam games, music and books, no router', 'Chat with drawings over Wi-Fi', 'Bluetooth with LDAC and aptX', 'Wi-Fi and USB-C file transfer'] },
 ];
 
 const systems = [
@@ -73,7 +82,7 @@ const systems = [
     <meta property="og:image" content={new URL(`${base}/og.png`, Astro.site)} />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Two RG DS handhelds running CORE OS: the home screen, and a racing game with its map on the bottom screen." />
+    <meta property="og:image:alt" content="CORE Classic on the RG DS and Violet Rush on the RG DS Plus." />
     <meta name="twitter:card" content="summary_large_image" />
   </head>
   <body>
@@ -84,6 +93,7 @@ const systems = [
         <a class="logo" href={`${base}/`}><img src={`${base}/favicon.svg`} alt="" width="32" height="32" /><span>CORE OS</span></a>
         <nav aria-label="Main">
           <ul>
+            <li><a href="#new">What’s new</a></li>
             <li><a href="#features">Features</a></li>
             <li><a href="#install">Install</a></li>
             <li><a href={repo}>GitHub</a></li>
@@ -96,31 +106,80 @@ const systems = [
       <div class="wrap">
         <section class="hero" aria-labelledby="hero-title">
           <div class="hero-text">
-            <h1 id="hero-title">The OS your RG&nbsp;DS should have shipped with.</h1>
-            <p class="lead">Boots straight into your library, plays on both screens and sleeps when you close the lid.</p>
+            <p class="eyebrow">Anbernic RG DS &amp; RG DS Plus</p>
+            <h1 id="hero-title">Two screens.<br/><span>Your world.</span></h1>
+            <p class="lead">A free, open source OS that boots straight into your games. Play across both screens and close the lid to sleep.</p>
             <div class="actions">
-              <a class="button primary" id="download" href="#install">Download</a>
-              <a class="button" href={repo}>View on GitHub</a>
+              <a class="button primary" id="download" href="#install">Download CORE OS</a>
+              <a class="button" href="#new">Explore 0.9.4 ↓</a>
             </div>
-            <p class="note">Free and open source.</p>
           </div>
-          <img class="hero-device" src={`${base}/shots/home.webp`} width="584" height="628" fetchpriority="high"
-            alt="RG DS showing a clock and calendar on the top screen, and the home menu with the last played game on the bottom screen." />
+          <figure class="showcase">
+            <div class="devices">
+              {worlds.map((w, i) => (
+                <img class="hero-device" hidden={i !== 0} src={`${base}/shots/${w.id}.webp`} width="1080" height="1168"
+                  fetchpriority={i === 0 ? 'high' : 'low'} alt={`${w.model} running ${w.name}, with ${w.scene} across the two screens.`} />
+              ))}
+            </div>
+            <figcaption>
+              <div class="picker" role="group" aria-label="Preview CORE Classic and CORE Worlds" hidden>
+                {worlds.map((w, i) => (
+                  <button type="button" aria-pressed={i === 0} aria-label={w.name} title={w.name}
+                    data-color={w.color} data-model={w.model}>
+                    <img src={`${base}/shots/${w.id}-icon.webp`} width="48" height="48" alt="" />
+                  </button>
+                ))}
+              </div>
+              <p aria-live="polite"><strong>{worlds[0].name}</strong> · <span>{worlds[0].model}</span></p>
+            </figcaption>
+          </figure>
         </section>
 
         <dl class="facts">
           <div><dt>Power to menu</dt><dd>7 s</dd></div>
-          <div><dt>Button to finished frame in menus</dt><dd>24 ms</dd></div>
-          <div><dt>Sharpest DS 3D</dt><dd>5x</dd></div>
-          <div><dt>Games with second-screen panels</dt><dd>50+</dd></div>
+          <div><dt>CORE Worlds</dt><dd>6</dd></div>
+          <div><dt>DS 3D resolution</dt><dd>5x</dd></div>
+          <div><dt>Retro games with live panels</dt><dd>62</dd></div>
         </dl>
       </div>
+
+      <section class="section news" id="new" aria-labelledby="new-title">
+        <div class="wrap">
+          <div class="section-head">
+            <p class="eyebrow">What’s new in 0.9.4</p>
+            <h2 id="new-title">A new Home for every player.</h2>
+            <p class="lead">Keep the original CORE Classic layout or pick one of six <a href={`${repo}/blob/main/docs/WORLDS.md`}>CORE Worlds</a> in Settings → Theme. Each profile keeps its own artwork, music and controls, from Home to the game menu and bundled apps.</p>
+          </div>
+          <div class="stories">
+            <article>
+              <img src={`${base}/shots/beats.webp`} width="1080" height="1152" loading="lazy" alt="Beat Box running in Pocket Room, with eight steps on the touch screen and a cat asleep above the meters." />
+              <h3>Make a beat between games</h3>
+              <p>Open Beat Box from the Home dock. Tap out a bass drum and snare, add keys and watch the loop play above. Switch to Crystal for Reef Echo, a memory game with numbered pearls.</p>
+            </article>
+            <article>
+              <img src={`${base}/shots/stamps.webp`} width="1080" height="1152" loading="lazy" alt="Jun and Mika’s friendship card with six pixel stamps in the Nearby album." />
+              <h3>Collect a stamp with a friend</h3>
+              <p>Earn a stamp each day you meet on Wi-Fi. Out for a walk? Both friends can start a 15-minute Bluetooth <a href={`${repo}/blob/main/docs/NETWORK.md#pocket-encounters`}>Pocket encounter</a>. Back on Wi-Fi, choose Play again for a DS rematch.</p>
+            </article>
+          </div>
+          <div class="updates">
+            <h3>Games and controls</h3>
+            <ul>
+              <li>DSCore does less work in demanding 3D scenes, including at higher Vulkan resolutions. DS multiplayer now requests missing inputs as soon as it spots a gap.</li>
+              <li>Calibrate both sticks on RG DS or the single stick on Plus. Adjust deadzones in Settings → System. Compatible twin-stick games like Dementium use the right stick and triggers.</li>
+              <li>Tanuki3DS compiles shaders in the background and finds more homebrew on the virtual SD card. Heavy 3DS games can still slow down.</li>
+              <li>Try RPG Maker XP, VX and VX Ace games with the experimental <a href={`${repo}/blob/main/docs/PLAY_CORES.md`}>mkxp-z core</a>. Install it separately and use in-game saves.</li>
+              <li>Airplane mode remembers your radio settings. Pocket Native games can use Menu and Back for their own menus.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
 
       <section class="section" aria-labelledby="second-title">
         <div class="wrap">
           <div class="section-head">
             <h2 id="second-title">Two screens, even for one-screen games.</h2>
-            <p class="lead">The game plays on top. Maps, teams and HUDs move to the bottom.</p>
+            <p class="lead">Follow the pack in Mario Kart 64 or watch a map unfold as you explore Green Hill Zone. Pokémon Unbound and supported FireRed hacks now show party names, levels, HP and status below the game.</p>
           </div>
           <div class="shots three">
             {secondScreen.map((s) => (
@@ -138,7 +197,7 @@ const systems = [
         <div class="wrap">
           <div class="section-head">
             <h2 id="library-title">A library worth browsing.</h2>
-            <p class="lead">Search, favourites, recents and play time, presented the way you prefer.</p>
+            <p class="lead">Pinch to zoom out, filter by system or jump straight to your favourites. Each profile keeps its own saves, recent games and play time.</p>
           </div>
           <div class="shots three">
             {views.map((v) => (
@@ -148,6 +207,10 @@ const systems = [
               </figure>
             ))}
           </div>
+          <div class="romm">
+            <h3>Bring your RomM library along</h3>
+            <p>Add your <a href={`${repo}/blob/main/docs/NETWORK.md#romm`}>RomM server</a> in Settings → Files → Network. Download games and covers for offline play. Press Y on a server game and choose Sync save to transfer supported .sav files manually. If both copies changed, you choose which to keep. CORE OS backs up the old save first.</p>
+          </div>
         </div>
       </section>
 
@@ -155,9 +218,9 @@ const systems = [
         <div class="wrap">
           <div class="section-head">
             <h2 id="more-title">More than games.</h2>
-            <p class="lead">Play with the handhelds around you, send them games, and keep your apps and play history one press away.</p>
+            <p class="lead">Check your week, jot down a note or open Control Center with Select. Here’s how CORE Classic looks on the Plus.</p>
           </div>
-          <div class="shots four">
+          <div class="shots three">
             {plus.map((p) => (
               <figure>
                 <img src={`${base}/shots/${p.id}.webp`} width="468" height="505" loading="lazy" alt={p.alt} />
@@ -172,10 +235,10 @@ const systems = [
         <div class="wrap">
           <div class="split">
             <img src={`${base}/shots/systems.webp`} width="584" height="628" loading="lazy"
-              alt="RG DS showing the Nintendo DS library stats on the top screen, and the system carousel on the bottom screen." />
+              alt="RG DS showing the Game Boy Advance library stats on the top screen and the system grid on the bottom screen." />
             <div>
               <div class="section-head">
-                <h2 id="features-title">Considered in every detail.</h2>
+                <h2 id="features-title">From power on to your next save.</h2>
               </div>
               <ul class="highlights" role="list">
                 {highlights.map((f) => (
@@ -211,10 +274,11 @@ const systems = [
       <section class="section install" id="install" aria-labelledby="install-title">
         <div class="wrap">
           <div class="section-head">
-            <h2 id="install-title">Ready in three steps.</h2>
+            <h2 id="install-title">Install CORE OS</h2>
+            <p class="lead">Already running CORE OS? Join Wi-Fi and open Settings → Updates. For a fresh install on either handheld, follow these three steps.</p>
           </div>
           <ol class="steps" role="list">
-            <li><h3>Flash a card</h3><p>Open RG DS Flasher, pick a microSD card of 8 GB or more and press Flash.</p></li>
+            <li><h3>Flash a card</h3><p>Open RG DS Flasher, pick a spare microSD card of at least 8 GB and press Flash. This erases the card.</p></li>
             <li><h3>Power on</h3><p>Put the card in your RG DS, or the first card slot of an RG DS Plus. The first boot sets up the rest of the card.</p></li>
             <li><h3>Add your games</h3><p>Join Wi-Fi, turn on file sharing in Settings and copy games into each system’s folder, like <code>roms/nds</code> or <code>roms/gba</code>.</p></li>
           </ol>
@@ -242,6 +306,24 @@ const systems = [
       </div>
     </footer>
 
+    <script>
+      const picker = document.querySelector<HTMLElement>('.picker')!;
+      const devices = document.querySelectorAll<HTMLImageElement>('.hero-device');
+      const buttons = picker.querySelectorAll('button');
+      const caption = document.querySelector('.showcase figcaption p')!;
+      buttons.forEach((button, index) => {
+        button.addEventListener('click', () => {
+          buttons.forEach((item, i) => {
+            item.setAttribute('aria-pressed', String(i === index));
+            devices[i].hidden = i !== index;
+          });
+          caption.querySelector('strong')!.textContent = button.title;
+          caption.querySelector('span')!.textContent = button.dataset.model!;
+          document.documentElement.style.setProperty('--world', button.dataset.color!);
+        });
+      });
+      picker.hidden = false;
+    </script>
     <script is:inline>
       // Points the main button at this computer's flasher and highlights it in the install section.
       // Without JS, or on a phone, the main button goes to the install section.

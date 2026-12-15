@@ -7,7 +7,7 @@ on:
       - website/**
       - docs/images/**
       - assets/brand/**
-      - assets/systems/pixel/**
+      - assets/systems/**
       - .github/workflows/website.yml
   workflow_dispatch:
 
@@ -30,7 +30,7 @@ jobs:
             website
             docs/images
             assets/brand
-            assets/systems/pixel
+            assets/systems
       - uses: actions/setup-node@v7
         with:
           node-version: 24

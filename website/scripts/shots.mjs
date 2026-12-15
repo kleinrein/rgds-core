@@ -23,6 +23,7 @@ const systems = ['nds', '3ds', 'gba', 'gb', 'gbc', 'nes', 'snes', 'md', 'sms', '
   'msx', 'amiga', 'dos', 'pico8', 'flash', 'gw', 'scummvm', 'easyrpg', 'ports'];
 const shot = (name) => join(pub, 'shots', `${name}.webp`);
 
+await rm(join(pub, 'shots'), { recursive: true, force: true });
 await mkdir(join(pub, 'shots'), { recursive: true });
 await rm(join(pub, 'systems'), { recursive: true, force: true });
 await mkdir(join(pub, 'systems'), { recursive: true });
@@ -46,7 +47,7 @@ for (const [file, { width: expectedWidth, height: expectedHeight, names }] of Ob
 
 // Full-size handheld renders (1384x1471, backdrop around the device): trim to the handheld.
 const renders = {
-  home: 'site-home.webp', systems: 'site-systems.webp', mk64: 'site-mk64.webp', smk: 'site-smk.webp',
+  systems: 'site-systems.webp', mk64: 'site-mk64.webp', smk: 'site-smk.webp',
   sonic: 'site-sonic.webp', cartridges: 'site-cartridges.webp', covers: 'site-covers.webp',
   list: 'site-list.webp',
 };
@@ -67,7 +68,6 @@ await Promise.all(Object.entries(renders).map(async ([name, file]) => {
 // proportions as the RG DS ones, so both sit in the same grid.
 const plusRenders = {
   'plus-cc': 'site-plus-cc.webp', 'plus-apps': 'site-plus-apps.webp', 'plus-playtime': 'site-plus-playtime.webp',
-  'plus-invite': 'site-plus-invite.webp',
 };
 await Promise.all(Object.entries(plusRenders).map(async ([name, file]) => {
   const path = join(repo, 'docs/images', file);
@@ -82,15 +82,29 @@ await Promise.all(Object.entries(plusRenders).map(async ([name, file]) => {
     .toFile(shot(name));
 }));
 
+// Transparent make shot renders, trimmed to the outer shadow.
+const worlds = ['classic', 'crystal', 'violet', 'room', 'shell', 'zerotrace', 'tactile'];
+await Promise.all([...worlds, 'beats', 'stamps'].map(async name => {
+  const source = sharp(join(repo, 'docs/images', `site-${name}.webp`));
+  await source.clone().resize(1080).webp({ quality: 89 }).toFile(shot(name));
+  if (worlds.includes(name)) {
+    const { width, height } = await source.metadata();
+    // A sample from the upper panel for the World picker.
+    const size = Math.round(width * 0.36);
+    await source.extract({ left: Math.round((width - size) / 2), top: Math.round(height * 0.085), width: size, height: size })
+      .resize(112).webp({ quality: 88 }).toFile(shot(name + '-icon'));
+  }
+}));
+
 // Link preview for social sites: 1200x630 PNG, which they all read.
-const [home, circuit] = await Promise.all(['home', 'circuit'].map((name) =>
+const [home, violet] = await Promise.all(['classic', 'violet'].map((name) =>
   sharp(shot(name)).resize({ height: 590 }).png().toBuffer({ resolveWithObject: true })));
 const gap = 36;
-const left = Math.round((1200 - home.info.width - circuit.info.width - gap) / 2);
+const left = Math.round((1200 - home.info.width - violet.info.width - gap) / 2);
 await sharp({ create: { width: 1200, height: 630, channels: 3, background: '#0c111a' } })
   .composite([
     { input: home.data, left, top: 20 },
-    { input: circuit.data, left: left + home.info.width + gap, top: 20 },
+    { input: violet.data, left: left + home.info.width + gap, top: 20 },
   ])
   .png({ palette: true })
   .toFile(join(pub, 'og.png'));
