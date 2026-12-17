@@ -99,13 +99,13 @@ void App::search_keyboard_top(SDL_Renderer* r, int y) {
 
 std::vector<std::vector<KeyboardKey>> App::keyboard_rows() const {
     const bool room = chat_open && chat.view == pictochat::View::Room;
-    auto rows = keyboard_layout(key_layer,
-                           room ? KeyboardMode::Chat
-                           : (edit_field == 4 || edit_field == 6 || edit_field == 11) && !chat_open
-                               ? KeyboardMode::Search
-                               : KeyboardMode::Edit,
-                           key_caps, key_accents, room && key_stamps, room ? pictochat::layout::keyboard_top : 186,
-                           room ? pictochat::layout::keyboard_scale : 1.f);
+    auto rows =
+        keyboard_layout(key_layer,
+                        room                                                                     ? KeyboardMode::Chat
+                        : (edit_field == 4 || edit_field == 6 || edit_field == 11) && !chat_open ? KeyboardMode::Search
+                                                                                                 : KeyboardMode::Edit,
+                        key_caps, key_accents, room && key_stamps, room ? pictochat::layout::keyboard_top : 186,
+                        room ? pictochat::layout::keyboard_scale : 1.f);
     if (world_visible() && rows.size() == 5) {
         // Stagger the glass keys. Paper uses tightly spaced keycaps on a plinth.
         for (size_t i = 0; i < rows.size(); ++i) {

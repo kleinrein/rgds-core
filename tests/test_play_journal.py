@@ -56,12 +56,15 @@ class PassportTests(unittest.TestCase):
                     subprocess.run(
                         [
                             str(ROOT / 'build/host/rgds-launcher'), '--preview', '--settings', '--section',
-                            'statistics', '--data', tmp, '--seconds', '1', '--input-script', str(script),
-                            '--cache-report', str(report)
+                            'statistics', '--data', tmp, '--seconds', '1', '--input-script',
+                            str(script), '--cache-report',
+                            str(report)
                         ],
                         cwd=ROOT,
                         env=dict(os.environ, SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy'),
-                        capture_output=True, check=True, timeout=15
+                        capture_output=True,
+                        check=True,
+                        timeout=15
                     )
                     self.assertEqual(json.loads(report.read_text())['world_screen'], expected)
 

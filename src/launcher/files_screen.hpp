@@ -161,7 +161,7 @@ void App::files_load(const std::string& select) {
             continue;
         }
         std::error_code entry_ec;
-        FileRow row{name, it->is_directory(entry_ec), 0, 0};
+        FileRow row{name, it->is_directory(entry_ec), 0, 0, {}};
         if (!row.dir) {
             row.size = it->file_size(entry_ec);
         }

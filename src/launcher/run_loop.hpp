@@ -183,15 +183,17 @@ int App::run() {
             }
             continue;
         }
-        while (next_input < inputs.size() && s.GetTicks() - began >= inputs[next_input].time) {
-            s.PushEvent(&inputs[next_input++].event);
-        }
         // Apply releases/back actions before held-button repeat or drawing.
         // A slow screenshot/frame must not repeat a key already released.
         ui_trace.mark(UiTrace::Events, rendered_frames, uint32_t(settings.page));
         SDL_Event queued{};
         while (s.PollEvent(&queued)) {
             event(queued);
+        }
+        // sdl2-compat cannot forward synthetic SDL_TEXTINPUT through SDL_PushEvent.
+        // Dispatch the whole script in order, including keys interleaved with text.
+        while (next_input < inputs.size() && s.GetTicks() - began >= inputs[next_input].time) {
+            event(inputs[next_input++].event);
         }
         ui_trace.mark(UiTrace::Loop, rendered_frames, uint32_t(settings.page));
         if (!o.cache_report.empty()) {
@@ -495,11 +497,12 @@ int App::run() {
             dirty = true;
         }
         const bool shader_moving = settings.page == Page::ShaderPicker && shader_carousel.update(now);
-        bool animated = zoom_moving ||
-                        (preferences.animations && (carousel.update(now) || shader_moving || list_animated ||
-                                                    (!world_visible() && !revealing && now - selected_at < 190u) ||
-                                                    (!world_visible() && !revealing && !view_active && now - page_at < 150))) ||
-                        (settings.page == Page::ShaderPicker && shader_thumbs_pending);
+        bool animated =
+            zoom_moving ||
+            (preferences.animations && (carousel.update(now) || shader_moving || list_animated ||
+                                        (!world_visible() && !revealing && now - selected_at < 190u) ||
+                                        (!world_visible() && !revealing && !view_active && now - page_at < 150))) ||
+            (settings.page == Page::ShaderPicker && shader_thumbs_pending);
         watch_notices();
         if (toasts_animating(now) || (!toasts.empty() && toasts.wait_ms(now) <= 1)) {
             animated = true;
@@ -547,9 +550,9 @@ int App::run() {
              (world_visible() && world().current && !o.game_menu && settings.page == Page::Library && !home_menu &&
               !systems_menu && !picker_open && !launching && !music_open && !chat_open && !vt.open &&
               !model.games.empty() && preferences.layout == 0) ||
-             (world_stage() && (world().finish != World::Finish::LCD || world_board() ||
-                                 (pearl_at && now - pearl_at < 230)) && (world().particles || world().drift || world().orbit || !world().layers.empty()) &&
-              !picker_open));
+             (world_stage() &&
+              (world().finish != World::Finish::LCD || world_board() || (pearl_at && now - pearl_at < 230)) &&
+              (world().particles || world().drift || world().orbit || !world().layers.empty()) && !picker_open));
         if (ambient && !view_motion.running && now - world_frame >= 33) {
             world_frame = now;
             dirty = true;
@@ -742,9 +745,9 @@ int App::run() {
         report << "{\"unlock_frames\":" << reveal_frames << ",\"unlock_active\":" << revealing
                << ",\"world_id\":" << std::quoted(world().id)
                << ",\"world_screen\":" << std::quoted(std::string(screen_names[world_screen_index()]))
-               << ",\"world_pitch\":" << row_pitch() << ",\"world_play\":" << playing_world() << ",\"world_cursor\":" << toy.cursor
-               << ",\"world_study\":" << toy.study << ",\"world_steps\":" << toy.notes[0]
-               << ",\"world_playing\":" << toy.playing << ",";
+               << ",\"world_pitch\":" << row_pitch() << ",\"world_play\":" << playing_world()
+               << ",\"world_cursor\":" << toy.cursor << ",\"world_study\":" << toy.study
+               << ",\"world_steps\":" << toy.notes[0] << ",\"world_playing\":" << toy.playing << ",";
         report << "\"picker_detail\":" << picker_detail << ",\"detail_lines\":" << detail_lines.size()
                << ",\"detail_scroll\":" << detail_scroll << ",\"picker_open\":" << picker_open
                << ",\"picker_focus\":" << picker_focus << ",\"picker_scroll\":" << picker_scroll

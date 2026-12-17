@@ -53,8 +53,7 @@ inline u32 panel_pixel(u32 c) {
 // Smooth 3D at zero scroll, with no master brightness or special effects.
 // An opaque 3D sample replaces its background even for Blend3D. Two DS
 // columns span five panel samples, repeating every 2 * Scale source texels.
-template <u32 Scale>
-inline void resolve_opaque(const u32* top, const u32* bottom, u32* dst) {
+template <u32 Scale> inline void resolve_opaque(const u32* top, const u32* bottom, u32* dst) {
   for (u32 x = 0; x < SCREEN_W; x += 2, dst += 5) {
     for (u32 p = 0; p < 5; ++p) {
       const u32 a = x * Scale + (4 * p + 1) * Scale / 10;

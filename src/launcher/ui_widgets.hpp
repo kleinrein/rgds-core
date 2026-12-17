@@ -422,8 +422,11 @@ void App::draw_toggle(SDL_Renderer* r, int x, int y, const std::string& name, bo
     auto& motion = found->second;
     // 160 ms ease-out: long enough to read as a slide on the handheld's 60 Hz panel, and the lit track fades in
     // with the knob instead of popping on the first frame.
-    const float duration = !world_visible() ? 160.f : world().finish == World::Finish::Terminal ? 95.f :
-                           world().finish == World::Finish::Leather ? 180.f : world().glass ? 165.f : 130.f;
+    const float duration = !world_visible()                            ? 160.f
+                           : world().finish == World::Finish::Terminal ? 95.f
+                           : world().finish == World::Finish::Leather  ? 180.f
+                           : world().glass                             ? 165.f
+                                                                       : 130.f;
     auto position = [&]() {
         float t = preferences.animations ? std::min(1.f, (now - motion.at) / duration) : 1.f;
         t = 1 - (1 - t) * (1 - t) * (1 - t);
@@ -450,7 +453,9 @@ void App::draw_toggle(SDL_Renderer* r, int x, int y, const std::string& name, bo
             alpha_round(r, knob, y + 4, 22, 22, 11, {61, 39, 13}, 152);
             alpha_round(r, knob, y + 2, 22, 22, 11, brass ? Color{245, 191, 105} : Color{255, 250, 199}, 255);
             alpha_round(r, knob + 4, y + 4, 14, 7, 3, {255, 255, 255}, 174);
-            if (brass) blend_rect(r, knob + 10, y + 7, 2, 12, {93, 53, 29}, 191);
+            if (brass) {
+                blend_rect(r, knob + 10, y + 7, 2, 12, {93, 53, 29}, 191);
+            }
         } else if (finish == F::Neon || finish == F::Frost) {
             round_rect(r, knob, y + 3, 22, 22, glass ? 11 : 5, "background");
             alpha_round(r, knob + 5, y + 8, 12, 12, glass ? 6 : 2, {121, 247, 255}, int(85 + 170 * lit));

@@ -658,8 +658,8 @@ std::string App::top_signature(Uint32 now) {
     if (world_visible() && preferences.animations && now - selected_at < 370) {
         return {};
     }
-    k << picker_focus << '|' << world_index << '|' << settings.section << '|' << home_bar_focus << '|' << world_frame << '|' << world_stage()
-      << '|';
+    k << picker_focus << '|' << world_index << '|' << settings.section << '|' << home_bar_focus << '|' << world_frame
+      << '|' << world_stage() << '|';
     k << home_menu << '|' << home_selected << '|' << model.selected << '|' << model.games.size() << '|' << library_ready
       << collection_loading << summary_ready << summary.generation << picker_open << discovery_active() << '|'
       << status_stamp() << '|' << hardware.battery << hardware.charging

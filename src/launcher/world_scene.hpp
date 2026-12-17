@@ -17,8 +17,9 @@ void App::world_background(SDL_Renderer* r, int y, int height, bool lower) {
                                   settings.page == Page::ProfilePicker || vt.open || (music_open && music.loaded())));
     // Blend straight onto the cleared panel. Folding the background veil into the bitmap alpha
     // saves a second full-panel blend on both screens.
-    const int opacity = stage || full ? 255 : library ? (lower ? 204 : 196)
-                                                   : (world_view().opacity * (lower ? 118 : 197) + 127) / 255;
+    const int opacity = stage || full ? 255
+                        : library     ? (lower ? 204 : 196)
+                                      : (world_view().opacity * (lower ? 118 : 197) + 127) / 255;
     if (!opacity || !media.draw(r, lower ? pack.base : pack.scene, {0, y, 640, height}, false, opacity, true)) {
         return;
     }
@@ -32,7 +33,9 @@ void App::world_background(SDL_Renderer* r, int y, int height, bool lower) {
         }
         return;
     }
-    if (pack.finish == World::Finish::LCD && !world_board()) return;
+    if (pack.finish == World::Finish::LCD && !world_board()) {
+        return;
+    }
     s.SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
     const double t = preferences.animations ? world_frame * .001 : 0;
     if (hero) {
@@ -90,7 +93,8 @@ void App::world_background(SDL_Renderer* r, int y, int height, bool lower) {
                        side < 0);
         }
     }
-    if (hero && pack.finish == F::Standard && !pack.reef && home_menu && settings.page == Page::Library && preferences.animations) {
+    if (hero && pack.finish == F::Standard && !pack.reef && home_menu && settings.page == Page::Library &&
+        preferences.animations) {
         // A drowsy companion. Choosing a cartridge interrupts its sleep.
         const double p = world_pop();
         if (p > .05) {
@@ -113,8 +117,9 @@ void App::world_background(SDL_Renderer* r, int y, int height, bool lower) {
         const int x = cx - size / 2, top = cy - size / 2;
         if (pack.finish != F::Standard) {
             if ((pack.finish != F::Leather && pack.finish != F::Orchard && pack.finish != F::Frost) ||
-                !preferences.rich_icons || pack.icons.empty())
+                !preferences.rich_icons || pack.icons.empty()) {
                 world_case(r, {x - 10, top - 10, size + 20, size + 20}, true, false);
+            }
         } else if (pack.glass && !pack.icons.empty() && preferences.rich_icons) {
             alpha_round(r, x - 6, top - 6, size + 12, size + 12, size / 2 + 6, {255, 255, 255}, 100);
             alpha_round(r, x - 2, top - 2, size + 4, size + 4, size / 2 + 2, {255, 255, 255}, 170);
@@ -148,14 +153,15 @@ void App::world_background(SDL_Renderer* r, int y, int height, bool lower) {
         }
     }
     // A wake traces the focused bubble up from its actual touch target, across the hinge.
-    if ((pack.tide || pack.finish == F::Terminal) && preferences.animations && settings.page == Page::Library && home_bar_focus < 0 && selected_at) {
+    if ((pack.tide || pack.finish == F::Terminal) && preferences.animations && settings.page == Page::Library &&
+        home_bar_focus < 0 && selected_at) {
         const auto age = s.GetTicks() - selected_at;
         if (age < 350) {
             for (const auto& tile : home_column_tiles()) {
                 if (tile.index != home_selected) {
                     continue;
                 }
-                const double origin = tile.box.x + tile.box.w / 2;
+                const double origin = tile.box.x + tile.box.w / 2.0;
                 for (int i = 0; i < 6; ++i) {
                     const double u = std::clamp((double(age) - i * 16) / 270., 0., 1.);
                     const double arc = std::sin(u * 3.14159);
@@ -175,7 +181,9 @@ void App::world_background(SDL_Renderer* r, int y, int height, bool lower) {
                         const auto hue = neon && i % 2 ? Color{74, 247, 255} : theme.at("accent");
                         const int w = neon ? d : 7;
                         blend_rect(r, px - w / 2, y + cy - 3, w, 6, hue, int(230 * arc));
-                        if (neon) blend_rect(r, px - w, y + cy - 1, 2 * w, 2, hue, int(145 * arc));
+                        if (neon) {
+                            blend_rect(r, px - w, y + cy - 1, 2 * w, 2, hue, int(145 * arc));
+                        }
                         continue;
                     }
                     alpha_round(r, x - d / 2, y + cy - d / 2, d, d, d / 2, {204, 255, 255}, int(134 * arc));
@@ -230,14 +238,28 @@ const char* App::world_control_icon(int row) const {
     case Page::Controls:
         if (row >= 0 && row < list_count()) {
             switch (controls_row_at(row)) {
-            case 0: key = "profile"; break;
-            case 1: key = "grid"; break;
-            case 2: key = "key"; break;
-            case 3: key = "play"; break;
-            case 16: key = "update"; break;
+            case 0:
+                key = "profile";
+                break;
+            case 1:
+                key = "grid";
+                break;
+            case 2:
+                key = "key";
+                break;
+            case 3:
+                key = "play";
+                break;
+            case 16:
+                key = "update";
+                break;
             case 17:
-            case 18: key = "motion"; break;
-            default: key = "controls"; break;
+            case 18:
+                key = "motion";
+                break;
+            default:
+                key = "controls";
+                break;
             }
         }
         break;
@@ -248,7 +270,9 @@ const char* App::world_control_icon(int row) const {
         key = row == 4 ? "play" : row >= 2 ? "music" : "sound";
         break;
     case Page::DisplayOptions:
-        if (row == 0) key = "sun";
+        if (row == 0) {
+            key = "sun";
+        }
         break;
     case Page::Motion:
         key = row == 3 ? "clock" : row == 2 ? "grid" : "motion";
@@ -257,16 +281,27 @@ const char* App::world_control_icon(int row) const {
         if (row >= 0 && row < int(power_rows.size())) {
             switch (power_rows[size_t(row)]) {
             case 1:
-            case 8: key = "clock"; break;
+            case 8:
+                key = "clock";
+                break;
             case 2:
-            case 4: key = "daylight"; break;
-            case 5: key = "shutdown"; break;
-            case 6: key = "update"; break;
-            case 7: key = "sun"; break;
+            case 4:
+                key = "daylight";
+                break;
+            case 5:
+                key = "shutdown";
+                break;
+            case 6:
+                key = "update";
+                break;
+            case 7:
+                key = "sun";
+                break;
             }
         }
         break;
-    default: break;
+    default:
+        break;
     }
     return key && world().icons.count(key) ? key : nullptr;
 }
@@ -337,10 +372,10 @@ void App::world_summary(SDL_Renderer* r, int y, SettingsIcon symbol, const std::
         // A clipped notebook with the page subject on the left and a ruled description on the right.
         const int top = y + 256;
         world_case(r, {28, top, 584, 194}, false, false);
-        if (world().finish == World::Finish::Leather ||
-            (world().finish == World::Finish::Standard && !world().glass)) {
-            for (int i = 0; i < 14; ++i)
+        if (world().finish == World::Finish::Leather || (world().finish == World::Finish::Standard && !world().glass)) {
+            for (int i = 0; i < 14; ++i) {
                 round_rect(r, 48 + i * 41, top - 6, 8, 17, 4, "muted");
+            }
         }
         badge(102, top + 98 - lift, 98);
         title(174, top + 46, 414);
@@ -370,9 +405,9 @@ void App::world_caption(SDL_Renderer* r, int y, const std::string& title) {
         const bool terminal = world().finish == World::Finish::Terminal;
         const auto text = terminal ? "> " + title + " _" : title;
         const int width = std::min(520, label_width(text, 26, false));
-        const int x = terminal ? 42 : world().finish == World::Finish::Frost
-                                           ? std::min(610 - width, world().icon_x - width / 2)
-                                           : 320 - width / 2;
+        const int x = terminal                                 ? 42
+                      : world().finish == World::Finish::Frost ? std::min(610 - width, world().icon_x - width / 2)
+                                                               : 320 - width / 2;
         world_case(r, {x - 20, y + 316, width + 40, 58}, true, false);
         raw_label(r, text, x, centred_label_y(text, 26, y + 345), 26, "ink", width);
         return;
@@ -381,7 +416,8 @@ void App::world_caption(SDL_Renderer* r, int y, const std::string& title) {
         const int w = std::clamp(label_width(title, 28, false) + 78, 178, 580);
         world_gel(r, {320 - w / 2, y + 332, w, 58}, true);
         const int width = std::min(w - 54, label_width(title, 28, false));
-        raw_label_colour(r, title, 320 - width / 2, centred_label_y(title, 28, y + 361), 28, world_gel_ink(true), width);
+        raw_label_colour(r, title, 320 - width / 2, centred_label_y(title, 28, y + 361), 28, world_gel_ink(true),
+                         width);
         return;
     }
     const int width = std::clamp(label_width(title, 22, false) + 48, 120, 560);
@@ -453,7 +489,9 @@ double App::world_pop() const {
         return 0;
     }
     const double t = std::min(1.0, (s.GetTicks() - selected_at) / 340.0);
-    if (view_motion.running) return 0;
+    if (view_motion.running) {
+        return 0;
+    }
     return (1 - t) * (1 - t) * t * 6.75;
 }
 
@@ -494,7 +532,9 @@ void App::world_case(SDL_Renderer* r, SDL_Rect b, bool selected, bool cartridge)
         round_rect(r, x, y, w, h, 5, edge);
         round_rect(r, x + 1, y + 1, w - 2, h - 2, 4, face);
         blend_rect(r, x + 4, y + 1, w - 8, 3, theme.at("ink"), selected ? 190 : 80);
-        if (selected) rect(r, x + 3, y + 6, 4, h - 12, "accent");
+        if (selected) {
+            rect(r, x + 3, y + 6, 4, h - 12, "accent");
+        }
         return;
     }
     if (world().finish == F::LCD) {
@@ -503,9 +543,11 @@ void App::world_case(SDL_Renderer* r, SDL_Rect b, bool selected, bool cartridge)
         round_rect(r, x + 2, y + 2, w - 4, h - 4, radius - 2, face);
         blend_rect(r, x + radius, y + 3, w - 2 * radius, 2, {255, 255, 255}, 136);
         if (selected && w >= 36 && h >= 36) {
-            for (int dx : {0, 1}) for (int dy : {0, 1}) {
-                rect(r, x + dx * (w - 15), y + dy * (h - 4), 15, 4, "accent");
-                rect(r, x + dx * (w - 4), y + dy * (h - 15), 4, 15, "accent");
+            for (int dx : {0, 1}) {
+                for (int dy : {0, 1}) {
+                    rect(r, x + dx * (w - 15), y + dy * (h - 4), 15, 4, "accent");
+                    rect(r, x + dx * (w - 4), y + dy * (h - 15), 4, 15, "accent");
+                }
             }
         }
         return;
@@ -514,15 +556,20 @@ void App::world_case(SDL_Renderer* r, SDL_Rect b, bool selected, bool cartridge)
         round_rect(r, x, y, w, h, 2, edge);
         round_rect(r, x + 1, y + 1, w - 2, h - 2, 1, face);
         if (selected) {
-            for (int cx : {x, x + w - 12})
-                for (int cy : {y, y + h - 3}) rect(r, cx, cy, 12, 3, "accent");
+            for (int cx : {x, x + w - 12}) {
+                for (int cy : {y, y + h - 3}) {
+                    rect(r, cx, cy, 12, 3, "accent");
+                }
+            }
             rect(r, x + 1, y + 1, 3, h - 2, "accent");
         }
         return;
     }
     if (world().finish == F::Neon) {
         alpha_round(r, x, y + 3, w, h, radius, {9, 0, 28}, 210);
-        if (selected) alpha_round(r, x - 3, y - 3, w + 6, h + 6, radius + 3, {255, 30, 171}, 132);
+        if (selected) {
+            alpha_round(r, x - 3, y - 3, w + 6, h + 6, radius + 3, {255, 30, 171}, 132);
+        }
         round_rect(r, x, y, w, h, radius, edge);
         alpha_round(r, x + 2, y + 2, w - 4, h - 4, radius - 2, theme.at(face), 249);
         blend_rect(r, x + radius, y, w - 2 * radius, 2, {92, 249, 255}, selected ? 254 : 130);
@@ -532,8 +579,9 @@ void App::world_case(SDL_Renderer* r, SDL_Rect b, bool selected, bool cartridge)
         alpha_round(r, x, y + 3, w, h, radius, {25, 10, 3}, 178);
         alpha_round(r, x, y, w, h, radius, selected ? Color{255, 201, 105} : Color{130, 85, 46}, 255);
         round_rect(r, x + 2, y + 2, w - 4, h - 4, radius - 2, face);
-        if (w > 104 && h >= 40 && !world().paper.empty() && !preferences.dark)
+        if (w > 104 && h >= 40 && !world().paper.empty() && !preferences.dark) {
             media.draw(r, world().paper, {x + 5, y + 5, w - 10, h - 10}, false, selected ? 65 : 214, true);
+        }
         alpha_round(r, x + 3, y + 2, w - 6, h / 2, radius - 3, {255, 246, 215}, preferences.dark ? 21 : 52);
         blend_rect(r, x + radius, y + 3, w - 2 * radius, 2, {255, 255, 241}, 160);
         blend_rect(r, x + radius, y + h - 5, w - 2 * radius, 3, {122, 62, 24}, 58);
@@ -588,7 +636,9 @@ void App::world_tile(SDL_Renderer* r, int y, const HomeTile& tile) {
     using F = World::Finish;
     const auto finish = world().finish;
     if (finish == F::LCD) {
-        if (b.x > 650 || b.x + b.w < -10) return;
+        if (b.x > 650 || b.x + b.w < -10) {
+            return;
+        }
         if (selected) {
             const int pad = 6 + int(3 * pop);
             alpha_round(r, b.x - pad, b.y - pad, 120 + 2 * pad, 120 + 2 * pad, 16, {22, 203, 233}, 255);
@@ -608,20 +658,22 @@ void App::world_tile(SDL_Renderer* r, int y, const HomeTile& tile) {
                 const int size = std::min(78, b.h - 36);
                 icon(cx - size / 2 + lift, b.y + (b.h - size - 22) / 2, size);
                 const int width = std::min(b.w - 20, label_width(title, 17, false));
-                raw_label(r, title, cx - width / 2 + lift, centred_label_y(title, 17, b.y + b.h - 19),
-                          17, selected ? "accent" : "ink", width);
+                raw_label(r, title, cx - width / 2 + lift, centred_label_y(title, 17, b.y + b.h - 19), 17,
+                          selected ? "accent" : "ink", width);
                 return;
             }
             const int size = std::min(70, b.h - 12);
             const int cy = b.y + b.h / 2;
             icon(b.x + 10, cy - size / 2, size);
             const int font = 21;
-            raw_label(r, title, b.x + size + 16, centred_label_y(title, font, cy), font,
-                      selected ? "accent" : "ink", b.w - size - 24);
+            raw_label(r, title, b.x + size + 16, centred_label_y(title, font, cy), font, selected ? "accent" : "ink",
+                      b.w - size - 24);
         } else {
             const int size = selected ? 94 : 82;
             const int top = std::max(y + 3, b.y + 48 - size / 2 - lift);
-            if (selected) alpha_round(r, cx - 50, top - 3, 100, 100, 50, theme.at("focus"), 218);
+            if (selected) {
+                alpha_round(r, cx - 50, top - 3, 100, 100, 50, theme.at("focus"), 218);
+            }
             icon(cx - size / 2, top, size);
             const int width = std::min(b.w - 24, label_width(title, 16, false));
             world_case(r, {cx - width / 2 - 10, b.y + 92, width + 20, 31}, selected, false);
@@ -637,20 +689,24 @@ void App::world_tile(SDL_Renderer* r, int y, const HomeTile& tile) {
             const int size = std::min(58, b.h - 38);
             if (b.w >= 210) {
                 icon(b.x + 21, cy - size / 2, size);
-                raw_label(r, selected ? "> " + title : title, b.x + 96 + lift,
-                          centred_label_y(title, 21, cy), 21, "ink", b.w - 118);
+                raw_label(r, selected ? "> " + title : title, b.x + 96 + lift, centred_label_y(title, 21, cy), 21,
+                          "ink", b.w - 118);
             } else {
                 icon(cx - size / 2, cy - size / 2 - 12, size);
                 const int w = std::min(b.w - 14, label_width(title, 16, false));
                 raw_label(r, title, cx - w / 2, b.y + b.h - 30, 16, "ink", w);
             }
-            if (selected) rect(r, b.x + 9, b.y + 8, 14 + lift * 3, 3, "accent");
+            if (selected) {
+                rect(r, b.x + 9, b.y + 8, 14 + lift * 3, 3, "accent");
+            }
         } else {
             const bool neon = finish == F::Neon;
             const int size = std::min(b.w - 22, b.h - 43) + lift;
-            const int top = cy - size / 2 - 15 + (neon && preferences.animations ? int(3 * std::sin(world_frame * .002 + id)) : 0);
-            if (neon || selected || !preferences.rich_icons)
+            const int top =
+                cy - size / 2 - 15 + (neon && preferences.animations ? int(3 * std::sin(world_frame * .002 + id)) : 0);
+            if (neon || selected || !preferences.rich_icons) {
                 world_case(r, {cx - size / 2 - 5, top - 5, size + 10, size + 10}, selected, false);
+            }
             icon(cx - size / 2, top, size);
             const int font = label_width(title, 17, false) > b.w - 14 ? 14 : 17;
             const int width = std::min(b.w - 14, label_width(title, font, false));
@@ -707,10 +763,8 @@ void App::world_tile(SDL_Renderer* r, int y, const HomeTile& tile) {
     icon(cx - size / 2, b.y + (cart ? 29 : 10), size);
     const int width = std::min(b.w - 22, label_width(title, 16, false));
     raw_label(r, title, cx - width / 2, centred_label_y(title, 16, b.y + (cart ? 89 : 64)), 16, "ink", b.w - 20);
-    if (selected) {
-        if (!resume) {
-            triangle(r, cx, b.y - 12, 8, 9, "panel");
-        }
+    if (selected && !resume) {
+        triangle(r, cx, b.y - 12, 8, 9, "panel");
     }
 }
 
@@ -768,7 +822,9 @@ void App::world_layers(SDL_Renderer* r, int y, bool lower, bool launch, double o
 }
 
 const char* App::world_section(int section) const {
-    if (section == 6 && world().icons.count("controls")) return "controls";
+    if (section == 6 && world().icons.count("controls")) {
+        return "controls";
+    }
     static constexpr std::array<const char*, 13> names = {"globe",    "power",   "library", "sound",    "wifi",
                                                           "settings", "games",   "clock",   "shutdown", "update",
                                                           "display",  "profile", "files"};
@@ -781,52 +837,95 @@ const char* App::world_symbol(SettingsIcon symbol) const {
     using I = SettingsIcon;
     auto pick = [&](std::initializer_list<const char*> names) -> const char* {
         for (const char* name : names) {
-            if (world().icons.count(name)) return name;
+            if (world().icons.count(name)) {
+                return name;
+            }
         }
         return nullptr;
     };
     switch (symbol) {
-    case I::Key: return pick({"key"});
-    case I::Spark: return pick({"motion"});
-    case I::Moon: return pick({"daylight"});
-    case I::Camera: return pick({"camera"});
-    case I::Contrast: return pick({"contrast"});
-    case I::Palette: return pick({"palette"});
-    case I::Type: return pick({"type"});
-    case I::Refresh: return pick({"update"});
-    case I::Book: return pick({"book", "library"});
-    case I::Library: return pick({"library", "games"});
-    case I::Controller: return pick({"controls", "games"});
-    case I::Shutdown: return pick({"shutdown", "power"});
-    case I::Clock: return pick({"clock"});
-    case I::Heart: return pick({"heart"});
-    case I::Music: return pick({"music"});
-    case I::Volume: return pick({"sound"});
-    case I::Power: return pick({"power"});
-    case I::Wifi: return pick({"wifi"});
-    case I::Sun: return pick({"sun"});
-    case I::Folder: return pick({"files"});
-    case I::Chat: return pick({"chat"});
-    case I::People: return pick({"profile"});
-    case I::Art: return pick({"album"});
-    case I::Play: return pick({"play"});
-    case I::Display: return pick({"display"});
-    case I::Cartridge: return pick({"games"});
-    case I::Sliders: return pick({"sliders", "settings"});
-    case I::System: return pick({"system", "settings"});
-    case I::Shader: return pick({"shader", "palette"});
-    case I::Save: return pick({"save"});
-    case I::Load: return pick({"load"});
-    case I::Restart: return pick({"restart"});
-    case I::Home: return pick({"home"});
-    case I::Battery: return pick({"battery", "power"});
-    case I::Sleep: return pick({"sleep", "daylight"});
-    case I::Vibrate: return pick({"vibrate"});
-    case I::Touch: return pick({"touch"});
-    case I::Info: return pick({"info"});
-    case I::Trash: return pick({"trash"});
-    case I::Fast: return pick({"fast"});
-    default: return nullptr;
+    case I::Key:
+        return pick({"key"});
+    case I::Spark:
+        return pick({"motion"});
+    case I::Moon:
+        return pick({"daylight"});
+    case I::Camera:
+        return pick({"camera"});
+    case I::Contrast:
+        return pick({"contrast"});
+    case I::Palette:
+        return pick({"palette"});
+    case I::Type:
+        return pick({"type"});
+    case I::Refresh:
+        return pick({"update"});
+    case I::Book:
+        return pick({"book", "library"});
+    case I::Library:
+        return pick({"library", "games"});
+    case I::Controller:
+        return pick({"controls", "games"});
+    case I::Shutdown:
+        return pick({"shutdown", "power"});
+    case I::Clock:
+        return pick({"clock"});
+    case I::Heart:
+        return pick({"heart"});
+    case I::Music:
+        return pick({"music"});
+    case I::Volume:
+        return pick({"sound"});
+    case I::Power:
+        return pick({"power"});
+    case I::Wifi:
+        return pick({"wifi"});
+    case I::Sun:
+        return pick({"sun"});
+    case I::Folder:
+        return pick({"files"});
+    case I::Chat:
+        return pick({"chat"});
+    case I::People:
+        return pick({"profile"});
+    case I::Art:
+        return pick({"album"});
+    case I::Play:
+        return pick({"play"});
+    case I::Display:
+        return pick({"display"});
+    case I::Cartridge:
+        return pick({"games"});
+    case I::Sliders:
+        return pick({"sliders", "settings"});
+    case I::System:
+        return pick({"system", "settings"});
+    case I::Shader:
+        return pick({"shader", "palette"});
+    case I::Save:
+        return pick({"save"});
+    case I::Load:
+        return pick({"load"});
+    case I::Restart:
+        return pick({"restart"});
+    case I::Home:
+        return pick({"home"});
+    case I::Battery:
+        return pick({"battery", "power"});
+    case I::Sleep:
+        return pick({"sleep", "daylight"});
+    case I::Vibrate:
+        return pick({"vibrate"});
+    case I::Touch:
+        return pick({"touch"});
+    case I::Info:
+        return pick({"info"});
+    case I::Trash:
+        return pick({"trash"});
+    case I::Fast:
+        return pick({"fast"});
+    default:
+        return nullptr;
     }
 }
 
@@ -869,7 +968,8 @@ void App::world_gel(SDL_Renderer* r, SDL_Rect b, bool active) {
         round_rect(r, x, y, w, h, rad, "accent");
         alpha_round(r, x + 2, y + 2, w - 4, h - 4, rad - 2,
                     active ? (world().finish == World::Finish::Neon ? Color{113, 27, 154} : Color{107, 55, 23})
-                           : (world().finish == World::Finish::Neon ? Color{232, 207, 255} : Color{255, 232, 192}), 255);
+                           : (world().finish == World::Finish::Neon ? Color{232, 207, 255} : Color{255, 232, 192}),
+                    255);
         alpha_round(r, x + 3, y + 2, w - 6, h / 2, rad - 2, {255, 255, 255}, 53);
         return;
     }

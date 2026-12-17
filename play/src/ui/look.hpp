@@ -15,7 +15,11 @@ struct Look {
     Rgb background{12, 17, 26}, panel{23, 32, 46}, ink{233, 244, 255}, muted{145, 167, 190}, accent{78, 187, 255},
         line{45, 67, 90}, slot{17, 26, 39}, on_accent{7, 21, 36}, focus{26, 61, 89};
     bool dark = true, high_contrast = false;
-    enum class Material { Classic, Glass, Paper };
+    enum class Material {
+        Classic,
+        Glass,
+        Paper
+    };
     Material material = Material::Classic;
     bool grid = true;        // Background: Grid (the DS touch screen's tiles), else Plain
     bool pixel_text = false; // Typeface: Pixel classic

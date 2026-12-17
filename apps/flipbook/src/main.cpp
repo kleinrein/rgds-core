@@ -677,8 +677,7 @@ class Flipbook : public kit::App {
     Box menu_item_box(int i) const {
         const int col = i % menu_cols, row = i / menu_cols, w = 186, h = 80;
         const int y = 82 + row * (h + 14);
-        return world_box({32 + col * (w + 9), y, w, h},
-                         {32 + col * (w + 9), y + (col == 1 ? -6 : 4), w, h},
+        return world_box({32 + col * (w + 9), y, w, h}, {32 + col * (w + 9), y + (col == 1 ? -6 : 4), w, h},
                          {30 + col * 195, y - 3, 190, h + 6});
     }
 

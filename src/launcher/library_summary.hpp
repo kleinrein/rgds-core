@@ -50,6 +50,7 @@ public:
         // Retain only this month's distinct dates. A launcher left open across midnight
         // must show a fresh challenge on the first, even before another game runs.
         std::vector<long> month_dates;
+
         uint64_t month_days(std::time_t now) const {
             std::tm t{};
             if (!localtime_r(&now, &t)) {
@@ -59,6 +60,7 @@ public:
             return std::count_if(month_dates.begin(), month_dates.end(),
                                  [&](long day) { return day > today - t.tm_mday && day <= today; });
         }
+
         bool early_start = false;
         std::vector<std::pair<std::string, uint64_t>> systems; // time by system id, most first
         JournalT<Game> journal; // sittings, unlocks and pictures by day (play_journal.hpp)

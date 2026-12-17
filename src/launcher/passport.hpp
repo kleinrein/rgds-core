@@ -10,6 +10,7 @@ struct PassportCursor {
     int stamp = 0, person = 0;
 
     int count(int people) const { return friends ? people : page_size; }
+
     int index(int people) const { return friends ? std::clamp(person, 0, std::max(0, people - 1)) : stamp; }
 
     void select(int next, int people) {

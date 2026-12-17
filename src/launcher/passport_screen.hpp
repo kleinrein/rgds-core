@@ -1,4 +1,5 @@
 #pragma once
+
 // A projection of the current profile's library and Nearby album. No second history to sync or erase.
 namespace {
 struct PassportStamp {
@@ -6,7 +7,13 @@ struct PassportStamp {
     const char* goal;
     SettingsIcon icon;
     uint64_t value, target;
-    enum Style { Count, Duration, Monthly } style = Count;
+
+    enum Style {
+        Count,
+        Duration,
+        Monthly
+    } style = Count;
+
     bool earned() const { return value >= target; }
 };
 
@@ -81,18 +88,19 @@ void App::passport_top(SDL_Renderer* r, int y) {
     }
     const int top = y + 100 - int(14 * std::sin(phase * 3.14159));
     constexpr const char* traveller[] = {
-        "  ##      ##  ", " #oo#    #oo# ", " #ooo####ooo# ", " #oooooooooo# ",
-        "#oooooooooooo#", "#ooo#oooo#ooo#", "#ooo#oooo#ooo#", "#oppowwwwoppo#",
-        "#oowww##wwwoo#", " #owwwwwwwwo# ", "  #aaaaaaaa#  ", "   ##    ##   ",
+        "  ##      ##  ", " #oo#    #oo# ", " #ooo####ooo# ", " #oooooooooo# ", "#oooooooooooo#", "#ooo#oooo#ooo#",
+        "#ooo#oooo#ooo#", "#oppowwwwoppo#", "#oowww##wwwoo#", " #owwwwwwwwo# ", "  #aaaaaaaa#  ", "   ##    ##   ",
     };
     fill_round(r, 528, y + 144, 52, 8, 4, theme.at("line"));
     for (int row = 0; row < 12; ++row) {
         for (int col = 0; col < 14; ++col) {
             const char dot = traveller[row][col];
             if (dot != ' ') {
-                const Color colour = dot == '#' ? Color{58, 48, 68} : dot == 'o' ? Color{255, 177, 80}
-                                     : dot == 'w' ? Color{255, 247, 219} : dot == 'p' ? Color{239, 105, 98}
-                                     : theme.at("accent");
+                const Color colour = dot == '#'   ? Color{58, 48, 68}
+                                     : dot == 'o' ? Color{255, 177, 80}
+                                     : dot == 'w' ? Color{255, 247, 219}
+                                     : dot == 'p' ? Color{239, 105, 98}
+                                                  : theme.at("accent");
                 tint_rect(r, 526 + col * 4, top + row * 4, 4, 4, colour);
             }
         }
@@ -136,8 +144,8 @@ void App::passport_top(SDL_Renderer* r, int y) {
     label(r, stamp.title, 48, y + 308, 26, "ink", 350);
     const bool hours = stamp.style == PassportStamp::Duration;
     const auto progress = stamp.earned() ? locale.text("Earned")
-                          : hours ? playtime_span(stamp.value) + " / " + playtime_span(stamp.target)
-                                  : std::to_string(stamp.value) + " / " + std::to_string(stamp.target);
+                          : hours        ? playtime_span(stamp.value) + " / " + playtime_span(stamp.target)
+                                         : std::to_string(stamp.value) + " / " + std::to_string(stamp.target);
     raw_label(r, progress, 590 - std::min(164, label_width(progress, 20, false)), y + 312, 20, "accent", 164);
     wrapped(r, stamp.goal, 48, y + 352, 20, 542, 2);
     if (stamp.style == PassportStamp::Monthly) {
@@ -169,8 +177,8 @@ void App::passport_bottom(SDL_Renderer* r, int y) {
     }
     if (passport.friends && count > 12) {
         secondary_button(r, 426, y + 14, 186, 48, 14, false);
-        raw_label(r, std::to_string(start / 12 + 1) + " / " + std::to_string((count + 11) / 12), 474, y + 24, 20,
-                  "ink", 100);
+        raw_label(r, std::to_string(start / 12 + 1) + " / " + std::to_string((count + 11) / 12), 474, y + 24, 20, "ink",
+                  100);
         ui_icon(r, SettingsIcon::Chevron, 580, y + 38, 22, "accent");
     }
     if (!count) {
@@ -179,7 +187,7 @@ void App::passport_bottom(SDL_Renderer* r, int y) {
     }
     const auto book = passport_book(summary, nearby.friends.size());
     constexpr Color hues[] = {{43, 149, 126}, {73, 125, 211}, {170, 91, 180}, {212, 128, 37},
-                              {69, 150, 89}, {103, 96, 201}, {203, 83, 111}, {37, 146, 178},
+                              {69, 150, 89},  {103, 96, 201}, {203, 83, 111}, {37, 146, 178},
                               {201, 137, 37}, {210, 86, 100}, {79, 120, 201}, {56, 158, 126}};
     for (int i = 0; i < 12 && start + i < count; ++i) {
         const int cx = 98 + i % 4 * 148, cy = y + 126 + i / 4 * 110;
@@ -190,7 +198,7 @@ void App::passport_bottom(SDL_Renderer* r, int y) {
         round_rect(r, cx - 68, cy - 36, 136, 99, 13, selected ? "focus" : "panel");
         std::string title;
         if (passport.friends) {
-            const auto& who = nearby.friends[size_t(start + i)];
+            const auto& who = nearby.friends[size_t(start) + size_t(i)];
             beam_avatar(r, cx, cy, 26, who.name, who.colour, false);
             title = who.name;
         } else {

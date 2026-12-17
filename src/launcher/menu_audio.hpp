@@ -433,7 +433,8 @@ public:
     // Menu music: `on` with a level above zero starts the loop (after the
     // one-time decode); off fades it out and the quiet sink closes as usual.
     // Cues keep working either way, and nothing is read while music is off.
-    void configure_music(bool on, int level, const std::filesystem::path& file, std::filesystem::path fallback = {}) {
+    void configure_music(bool on, int level, const std::filesystem::path& file,
+                         const std::filesystem::path& fallback = {}) {
         music_volume = std::clamp(level, 0, 100);
         music_on = on && music_volume > 0 && !track_failed.load();
         if (!music_on) {

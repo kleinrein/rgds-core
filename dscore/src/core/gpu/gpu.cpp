@@ -2128,9 +2128,9 @@ void Gpu::compose_row(const EnhancedRow& job, Engine2D* verify) {
   thread_local rgds::SamplePlan sample_plan;
   const bool filter = job.filter;
   sample_plan.update(job.scale, job.xpos, filter);
-  const bool simple = filter && !job.xpos && !verify && !(job.master & 0xC000) &&
-                      std::all_of(job.plan.op.begin(), job.plan.op.end(),
-                                  [](auto op) { return op <= Engine2D::Blend3D; });
+  const bool simple =
+      filter && !job.xpos && !verify && !(job.master & 0xC000) &&
+      std::all_of(job.plan.op.begin(), job.plan.op.end(), [](auto op) { return op <= Engine2D::Blend3D; });
   u32 previous_sy = ~0u;
   alignas(16) u32 samples[SCREEN_W], composed[SCREEN_W];
   for (u32 y = job.y0; y < job.y1; ++y) {

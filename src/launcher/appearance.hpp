@@ -6,7 +6,8 @@ std::map<fs::path, std::optional<std::string>> App::read_theme_source() {
     std::map<fs::path, std::optional<std::string>> result;
     std::vector<fs::path> paths{o.themes / "light.ini", o.themes / "dark.ini", o.theme};
     if (world_index) {
-        for (auto file : {"world.ini", "palette.ini", "light.ini", "layers.txt", "home.txt", "views.txt", "screens.txt"}) {
+        for (auto file :
+             {"world.ini", "palette.ini", "light.ini", "layers.txt", "home.txt", "views.txt", "screens.txt"}) {
             paths.push_back(world().root / file);
         }
     }
@@ -30,7 +31,9 @@ void App::select_theme() {
         }
     }
     preferences.use_world_look(world_index != 0, world_index && world().night);
-    if (settings.page == Page::Appearance && settings.focus >= theme_rows()) settings.focus = 0;
+    if (settings.page == Page::Appearance && settings.focus >= theme_rows()) {
+        settings.focus = 0;
+    }
     if (world_index) {
         theme = world().palette;
     } else {
@@ -107,8 +110,11 @@ void App::segment_row(SDL_Renderer* r, int y, int index, const std::string& titl
     dx -= 24;
     settings_card(r, 24 + dx, row, 566, 66, focused);
     round_rect(r, 38 + dx, row + 11, 44, 44, well_radius, focused ? "accent" : "slot");
-    ui_icon(r, appearance_row_id(settings.page, index, world_index != 0) == 0 ? (second ? SettingsIcon::Moon : SettingsIcon::Sun) : SettingsIcon::Type, 60 + dx, row + 33,
-            25, focused ? "on_accent" : "accent");
+    ui_icon(r,
+            appearance_row_id(settings.page, index, world_index != 0) == 0
+                ? (second ? SettingsIcon::Moon : SettingsIcon::Sun)
+                : SettingsIcon::Type,
+            60 + dx, row + 33, 25, focused ? "on_accent" : "accent");
     const auto& names = appearance_row_id(settings.page, index, world_index != 0) == 0 ? mode_names : typeface_names;
     // From the drawn row, so the pill rides along with a flick, a bounce or a glide like the rest of the card.
     auto first = segment_bounds(index, 0);
@@ -392,6 +398,7 @@ void App::choose_appearance(int choice) {
     case 12: {
         if (!step) {
             std::vector<std::string> names;
+            names.reserve(worlds.size());
             for (const auto& pack : worlds) {
                 names.push_back(pack.name);
             }

@@ -26,7 +26,9 @@ void App::reveal_panel(SDL_Renderer* r, int y, bool lower) {
         for (int i = 0; i < 24; ++i) {
             const int delay = ((i + origin / 20) * 7) % 13;
             const int edge = int(680 * ViewMotion::ease((t - delay * .017) * 1.30));
-            if (edge >= 640) continue;
+            if (edge >= 640) {
+                continue;
+            }
             blend_rect(r, edge, y + i * 20, 640 - edge, 20, {10, 41, 79}, 251);
             blend_rect(r, edge, y + i * 20, 7, 20, {148, 249, 252}, 232);
             blend_rect(r, edge - 40, y + i * 20 + 9, 77, 2, white, 167);
@@ -36,7 +38,9 @@ void App::reveal_panel(SDL_Renderer* r, int y, bool lower) {
         for (int i = 0; i < 16; ++i) {
             const double delay = std::abs(i - 7.5) * .023;
             const int h = int(510 * (1 - ViewMotion::ease((t - delay) * 1.24)));
-            if (h < 1) continue;
+            if (h < 1) {
+                continue;
+            }
             const int top = lower ? y + 480 - h : y;
             const int tip = lower ? top : top + h;
             blend_rect(r, 40 * i, top, 40, h, i % 2 ? Color{9, 98, 72} : Color{17, 132, 83}, 251);
@@ -46,10 +50,14 @@ void App::reveal_panel(SDL_Renderer* r, int y, bool lower) {
         // Staggered bit columns clear from the top of the upper display down through the hinge.
         for (int col = 0; col < 20; ++col) {
             const int cut = int(1040 * ViewMotion::ease((t - (col * 13 % 17) * .016) * 1.38)) - origin;
-            if (cut >= 510) continue;
+            if (cut >= 510) {
+                continue;
+            }
             const int x = 32 * col;
             blend_rect(r, x, y + std::max(cut, 0), 32, std::max(0, 480 - cut), {1, 10, 4}, 247);
-            if (cut < -40) continue;
+            if (cut < -40) {
+                continue;
+            }
             blend_rect(r, x, y + cut - 22, 30, 54, {0, 241, 67}, 102);
             blend_rect(r, x, y + cut, 30, 5, {161, 255, 159}, 255);
             for (int bit = 0; bit < 4; ++bit) {
@@ -78,8 +86,9 @@ void App::reveal_panel(SDL_Renderer* r, int y, bool lower) {
             blend_rect(r, edge - 15, y, 30, 480, {23, 9, 4}, 112);
             blend_rect(r, edge - 4, y, 8, 480, {202, 143, 69}, 255);
             blend_rect(r, edge - 2, y, 3, 480, {255, 236, 182}, 255);
-            for (int i = 0; i < 480; i += 14)
+            for (int i = 0; i < 480; i += 14) {
                 blend_rect(r, edge + (lower ? 22 : -24), y + i, 2, 9, {248, 201, 139}, 222);
+            }
         }
     } else if (world().unlock == U::Surf) {
         // One crest runs from the bottom edge to the sky. Narrow strips share their edges exactly.

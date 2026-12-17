@@ -40,7 +40,17 @@ jobs:
         # pack (lists in tools/test.py). --built fails if build/host/rgds-launcher is missing instead of skipping.
         env:
           SDL_AUDIODRIVER: dummy
-        run: python tools/test.py --ci --built
+        # The launch-plan parity tests check that sys.executable names Python 3.
+        run: python3 tools/test.py --ci --built
+      - name: Show failing test logs
+        if: failure()
+        run: |
+          for log in build/test-logs/*.log; do
+            [ -f "$log" ] || continue
+            echo "::group::$log"
+            tail -n 120 "$log"
+            echo "::endgroup::"
+          done
       - name: Flasher vet
         working-directory: flasher
         run: go vet ./...

@@ -4,7 +4,9 @@
 // Members of App in main.cpp; included once, right after the class.
 
 void App::top(SDL_Renderer* r, int y) {
-    if (!world_gallery()) return draw_top_panel(r, y);
+    if (!world_gallery()) {
+        return draw_top_panel(r, y);
+    }
 
     // Draw Home with Games focused, including the candidate's status bar placement.
     // Restore the live settings before the lower panel draws. No navigation or save.

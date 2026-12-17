@@ -203,8 +203,8 @@ void App::toy_panel(SDL_Renderer* r, int y, bool lower) {
     rect(r, 0, y, 640, 480, "background");
     const int offset = lower ? 0 : 48;
     if (preferences.background) {
-        media.draw(r, lower || (reef && !hex) ? world().base : world().scene, {0, y + offset, 640, 480 - offset}, false, 255,
-                   true);
+        media.draw(r, lower || (reef && !hex) ? world().base : world().scene, {0, y + offset, 640, 480 - offset}, false,
+                   255, true);
     }
     if (preferences.background) {
         world_layers(r, y, lower, false, 1);
@@ -213,15 +213,21 @@ void App::toy_panel(SDL_Renderer* r, int y, bool lower) {
     if (!lower) {
         status_bar(r, y);
         if (reef) {
-            if (!hex) for (int i = 0; i < 4; i++) {
-                double a = t * .65 + i * 1.5708;
-                world_fish(r, 320 + int(208 * std::sin(a)), y + 197 + int(48 * std::cos(a)), 45 + i * 3, i,
-                           std::cos(a) > 0);
+            if (!hex) {
+                for (int i = 0; i < 4; i++) {
+                    double a = t * .65 + i * 1.5708;
+                    world_fish(r, 320 + int(208 * std::sin(a)), y + 197 + int(48 * std::cos(a)), 45 + i * 3, i,
+                               std::cos(a) > 0);
+                }
             }
-            if (hex) world_case(r, {195, y + 77, 250, 50}, true, false);
-            else world_gel(r, {195, y + 77, 250, 50}, true);
+            if (hex) {
+                world_case(r, {195, y + 77, 250, 50}, true, false);
+            } else {
+                world_gel(r, {195, y + 77, 250, 50}, true);
+            }
             const std::string title =
-                toy.won ? (hex ? "Decoded!" : "Reef complete!") : std::string(world().activity_name()) + "   " + std::to_string(toy.length - 2) + " / 6";
+                toy.won ? (hex ? "Decoded!" : "Reef complete!")
+                        : std::string(world().activity_name()) + "   " + std::to_string(toy.length - 2) + " / 6";
             raw_label_colour(r, title, 320 - label_width(title, 22, false) / 2, y + 88, 22,
                              hex ? Color{255, 255, 255} : world_gel_ink(true), 246);
             for (int i = 0; i < toy.length; ++i) {
@@ -239,8 +245,9 @@ void App::toy_panel(SDL_Renderer* r, int y, bool lower) {
             centered_wrapped(r,
                              toy.won      ? "All six rounds complete!"
                              : toy.missed ? (hex ? "Retry the same code" : "Try again with the same pearls")
-                             : toy.study  ? (hex ? "Remember the code, then press A" : "Remember the pearls, then press A")
-                                          : "Repeat the pattern from left to right",
+                             : toy.study
+                                 ? (hex ? "Remember the code, then press A" : "Remember the pearls, then press A")
+                                 : "Repeat the pattern from left to right",
                              y + 391, 20, 524, 1, "ink");
         } else {
             world_case(r, {26, y + 323, 588, 128}, false, false);
@@ -255,8 +262,9 @@ void App::toy_panel(SDL_Renderer* r, int y, bool lower) {
                 const bool live = toy.playing && toy.step == i;
                 const int h = 6 + value * 5 + (live ? 20 : 0);
                 if (world().finish == World::Finish::Neon) {
-                    for (int k = 0; k < h; k += 8)
+                    for (int k = 0; k < h; k += 8) {
                         rect(r, x, y + 406 - k, 53, 6, live || k > 32 ? "accent" : "line");
+                    }
                 } else if (world().finish == World::Finish::Leather) {
                     rect(r, x + 24, y + 331, 5, 80, "line");
                     world_case(r, {x + 4, y + 401 - h, 44, 20}, live, false);

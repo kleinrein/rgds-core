@@ -127,8 +127,8 @@ bool App::home_column_move(int code) {
     } else if (code == 0 || code == 1) {
         const int count = int(rows[size_t(row)].size());
         const int next = column + (code == 0 ? -1 : 1);
-        column = world_visible() && world().finish == World::Finish::LCD
-                     ? (next + count) % count : std::clamp(next, 0, count - 1);
+        column = world_visible() && world().finish == World::Finish::LCD ? (next + count) % count
+                                                                         : std::clamp(next, 0, count - 1);
         // Only a place in the app dock is worth keeping; in the two-tile rows the side says it all.
         const auto& b = boxes[size_t(row)][size_t(column)];
         home_column_memory = row == last_row || world_visible() ? b.x + b.w / 2 : -1;
@@ -185,12 +185,14 @@ void App::home_column_bottom(SDL_Renderer* r, int y) {
     const auto tiles = home_column_tiles();
     if (world_visible() && world().finish == World::Finish::LCD) {
         const auto title = home_selected == last_played_tile && summary_ready && summary.groups[0].last_game
-                               ? summary.groups[0].last_title : locale.text(category_title(home_selected));
+                               ? summary.groups[0].last_title
+                               : locale.text(category_title(home_selected));
         world_case(r, {64, y + 23, 512, 83}, false, false);
         const int w = std::min(480, label_width(title, 26, false));
         raw_label(r, title, 320 - w / 2, centred_label_y(title, 26, y + 64), 26, "ink", w);
-        for (int i = 0; i < 13; ++i)
+        for (int i = 0; i < 13; ++i) {
             rect(r, 307 + i, y + 105 + i, 26 - i * 2, 1, "panel");
+        }
         for (size_t i = 0; i < tiles.size(); ++i) {
             const int x = 320 + (2 * int(i) + 1 - int(tiles.size())) * 13;
             round_rect(r, x - 10, y + 281, 20, 13, 3, tiles[i].index == home_selected ? "accent" : "line");
@@ -340,7 +342,7 @@ void App::home_column_top(SDL_Renderer* r, int y) {
                 title = summary.groups[0].last_title;
             }
             world_caption(r, y,
-                          home_bar_focus == 4  ? (world().activity_name())
+                          home_bar_focus == 4  ? world().activity_name()
                           : home_bar_focus < 0 ? title
                                                : time_text(clock_now()));
         }

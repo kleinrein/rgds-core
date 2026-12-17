@@ -96,14 +96,18 @@ class WorldPreview(unittest.TestCase):
         shutil.copytree(ROOT / 'themes/worlds/crystal', pack)
         self.ui.write_text('schema=1\nworld=demo\nanimations=0\n')
         (pack / 'screens.txt').write_text('QuickMenu ticket games top left 70 82 0 56 0\n')
-        report, _ = self.preview('--themes', str(root / 'default'), '--game-menu', '--game-core', 'dsperate',
-                                 script='400 key Down\n')
+        report, _ = self.preview(
+            '--themes', str(root / 'default'), '--game-menu', '--game-core', 'dsperate', script='400 key Down\n'
+        )
         self.assertEqual((report['world_screen'], report['profile_focus']), ('QuickMenu', 1))
 
     def test_switch_audio_and_persist(self):
         self.ui.write_text('schema=1\nanimations=0\nmenu_music=1\n')
         report, _ = self.preview(
-            '--settings', '--section', 'theme', script='500 key Right\n850 key A\n950 key Left\n1050 key Down\n1300 key A\n'
+            '--settings',
+            '--section',
+            'theme',
+            script='500 key Right\n850 key A\n950 key Left\n1050 key Down\n1300 key A\n'
         )
         self.assertIn('world=room\n', self.ui.read_text())
         self.assertEqual(report['music_reads'], 3)
@@ -147,9 +151,7 @@ class WorldPreview(unittest.TestCase):
             shutil.copytree(ROOT / 'themes/worlds/room', root / 'worlds' / name)
         (root / 'worlds/broken/layers.txt').write_text('idle glow ffffff 0 0 12 12 12 12 10 10 1 1\n')
         self.ui.write_text('schema=1\nworld=broken\nanimations=0\n')
-        self.preview(
-            '--themes', str(root / 'default'), '--settings', '--section', 'theme', script='600 key Right\n'
-        )
+        self.preview('--themes', str(root / 'default'), '--settings', '--section', 'theme', script='600 key Right\n')
         self.assertIn('world=room\n', self.ui.read_text())
 
     def test_gallery_first_and_world_settings_preserve_classic(self):
@@ -175,9 +177,7 @@ class WorldPreview(unittest.TestCase):
 
     def test_gallery_matches_home_without_applying(self):
         self.ui.write_text('schema=1\nanimations=0\nmenu_music=0\n')
-        report, preview = self.preview(
-            '--settings', '--section', 'theme', script='250 key A\n550 key Right\n'
-        )
+        report, preview = self.preview('--settings', '--section', 'theme', script='250 key A\n550 key Right\n')
         self.assertEqual(report['picker_focus'], 1)
         self.assertEqual(report['world_id'], '')
         self.assertEqual(report['world_screen'], 'Appearance')
@@ -199,8 +199,9 @@ class WorldPreview(unittest.TestCase):
         self.ui.write_text('schema=1\nanimations=0\n')
         opened = '250 key A\n'
         down = '400 key Down\n550 key Down\n700 key Down\n850 key Down\n'
-        for step in (down, '450 click 588 398\n', '450 tap 480 390\n520 drag 480 100\n650 release\n',
-                     '450 wheel 0 -6\n'):
+        for step in (
+            down, '450 click 588 398\n', '450 tap 480 390\n520 drag 480 100\n650 release\n', '450 wheel 0 -6\n'
+        ):
             with self.subTest(step=step):
                 report, _ = self.preview(*section, script=opened + step + '1100 click 160 345\n')
                 self.assertTrue(report['picker_open'])
@@ -216,7 +217,9 @@ class WorldPreview(unittest.TestCase):
         for pack in ('crystal', 'tactile', 'room', 'zerotrace', 'violet', 'shell', 'sunfruit', 'summit'):
             with self.subTest(pack=pack):
                 self.ui.write_text(f'schema=1\nworld={pack}\nanimations=1\nview_animations=1\nmenu_music=0\n')
-                report, _ = self.preview('--settings', script='280 key A\n720 key Escape\n1050 key A\n1170 key Escape\n')
+                report, _ = self.preview(
+                    '--settings', script='280 key A\n720 key Escape\n1050 key A\n1170 key Escape\n'
+                )
                 self.assertEqual(report['world_screen'], 'Settings')
                 self.assertGreaterEqual(report['view_transitions'], 4)
                 self.assertGreater(report['view_animation_frames'], 0)
@@ -329,8 +332,10 @@ class WorldPreview(unittest.TestCase):
 
     def test_game_menu_touch_opens_sound_in_either_layout(self):
         # The host preview has no manual or rewind entry. The sixth item after Resume is Sound.
-        for pack, x, y in [('crystal', 395, 202), ('room', 128, 244), ('zerotrace', 128, 244),
-                           ('violet', 395, 202), ('tactile', 395, 202)]:
+        for pack, x, y in [
+            ('crystal', 395, 202), ('room', 128, 244), ('zerotrace', 128, 244), ('violet', 395, 202),
+            ('tactile', 395, 202)
+        ]:
             self.ui.write_text(f'schema=1\nworld={pack}\nanimations=0\n')
             report, _ = self.preview('--game-menu', '--game-core', 'dsperate', script=f'400 click {x} {y}\n')
             self.assertEqual(report['page'], 11)  # Page::Sound

@@ -64,8 +64,9 @@ class PlayGraphicsUiTests(unittest.TestCase):
             with self.subTest(scale=value):
                 self.run_menu(
                     '200 key Down\n400 key Right\n600 key Right\n800 key A\n'
-                    '1100 key Down\n1300 key Down\n1500 key Down\n1700 key Down\n1900 key A\n'
-                    + ('2200 key Down\n2400 key A\n' if value else
-                       '2050 key Up\n2200 key Up\n2350 key Up\n2500 key Up\n2650 key Up\n2800 key Up\n2950 key Up\n3100 key Up\n3250 key A\n')
+                    '1100 key Down\n1300 key Down\n1500 key Down\n1700 key Down\n1900 key A\n' + (
+                        '2200 key Down\n2400 key A\n' if value else
+                        '2050 key Up\n2200 key Up\n2350 key Up\n2500 key Up\n2650 key Up\n2800 key Up\n2950 key Up\n3100 key Up\n3250 key A\n'
+                    )
                 )
                 self.assertEqual(self.play_ini().get('scale'), value)

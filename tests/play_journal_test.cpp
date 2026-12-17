@@ -107,9 +107,9 @@ static void summary_reads_files(const fs::path& data) {
     localtime_r(&now, &local);
     const int year = local.tm_year + 1900, month = local.tm_mon + 1;
     std::ofstream(folder / "sessions.tsv") << at(year, month, 0, 6, 59) << "\t60\n"
-                                          << at(year, month, local.tm_mday, 0, 0) << "\t60\n"
-                                          << now << "\t60\n"
-                                          << at(year, month, local.tm_mday + 1, 8, 0) << "\t60\n";
+                                           << at(year, month, local.tm_mday, 0, 0) << "\t60\n"
+                                           << now << "\t60\n"
+                                           << at(year, month, local.tm_mday + 1, 8, 0) << "\t60\n";
     summary.request(data, games);
     result.reset();
     for (int i = 0; i < 3000 && !result; i++) {

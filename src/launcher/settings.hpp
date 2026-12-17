@@ -79,18 +79,21 @@ enum class Page {
     Nearby,        // Connectivity > Nearby: who may see you, befriending, your friends nearby (nearby_screen.hpp)
     Store,         // Home > Store: apps from our signed feed, by section (store_screen.hpp, runtime/app_store.py)
     StickCalibration, // Controls > Stick calibration: range and deadzones for both sticks (stick_screen.hpp)
-    Passport, // Playtime > X: the active player's stamp book
+    Passport,         // Playtime > X: the active player's stamp book
 };
 
 struct Preferences {
     std::string world;
+
     // A world owns its Home, palette and artwork. Save Classic's actual choices even when
     // an unrelated setting (e.g. sound volume) is saved from inside a world.
     struct ClassicLook {
         int layout, background, accent;
         bool rich, daylight, contrast, dark;
     };
+
     std::optional<ClassicLook> classic_look;
+
     // night: the world's own palette mode, which stands in for the colour mode while it is on.
     void use_world_look(bool active, bool night = false) {
         if (active && !classic_look) {
@@ -114,6 +117,7 @@ struct Preferences {
             classic_look.reset();
         }
     }
+
     bool dark = false, pixel = false, auto_load = true, auto_save = true, animations = true, view_animations = false,
          touch_indicator = true, rich_icons = true, menu_sounds = true, high_contrast = false;
     // How a game with a checkpoint starts, for every system that has no choice of its own (start_screen.hpp):
@@ -710,7 +714,9 @@ inline constexpr std::array<int, 3> world_appearance = {12, 6, 3};
 inline int appearance_row_id(Page page, int index, bool custom = false) {
     // Theme is how the menus look and move; Display is the panel and touch (docs/UI.md#settings).
     static constexpr std::array<int, 10> theme = {12, 1, 0, 3, 4, 9, 8, 6, 11, 2};
-    if (custom && page == Page::Appearance) return world_appearance.at(size_t(index));
+    if (custom && page == Page::Appearance) {
+        return world_appearance.at(size_t(index));
+    }
     static constexpr std::array<int, 3> display = {5, 7, 10};
     return page == Page::DisplayOptions ? display.at(size_t(index)) : theme.at(size_t(index));
 }

@@ -101,25 +101,97 @@ struct WorldView {
 // Page numbers are persisted, so new launcher pages go at the end of the first block.
 // The coverage test checks the order against Page and the two built-in packs.
 inline constexpr std::string_view screen_names[] = {
-    "Library", "Settings", "Appearance", "Placeholder", "Power",
-    "Display", "LibraryOptions", "Scraper", "Keyboard", "System",
-    "Timezone", "Sound", "QuickMenu", "LeaveGame", "Network",
-    "Wifi", "DeviceInfo", "Maintenance", "Confirm", "GameOptions",
-    "ShaderPicker", "EmulatorOptions", "ApplyShader", "BootWarning", "Startup",
-    "Controls", "GameArtwork", "Statistics", "SaveGallery", "Discover",
-    "RomSetup", "DSControls", "Microphone", "Motion", "MenuSounds",
-    "Graphics", "GameSwitcher", "Colours", "Cheats", "PlayGraphics",
-    "GameInfo", "Haptics", "PortFiles", "DisplayOptions", "Bluetooth",
-    "Homebrew", "SystemDefaults", "Welcome", "ProfilePicker", "Profiles",
-    "ProfileEdit", "ProfileChoose", "ProfileGames", "ProfileGameRules", "PinPad",
-    "Achievements", "Album", "Photo", "Files", "Rewind",
-    "Journal", "KidHome", "KidMenu", "PlayTogether", "BatteryHealth",
-    "StartingGames", "Nearby", "Store", "StickCalibration", "Passport", "Home",
-    "Systems", "ChatLobby", "ChatRoom", "Music", "Videos",
-    "Books", "Voice", "Activity", "AlbumViewer", "ChatNaming",
+    "Library",
+    "Settings",
+    "Appearance",
+    "Placeholder",
+    "Power",
+    "Display",
+    "LibraryOptions",
+    "Scraper",
+    "Keyboard",
+    "System",
+    "Timezone",
+    "Sound",
+    "QuickMenu",
+    "LeaveGame",
+    "Network",
+    "Wifi",
+    "DeviceInfo",
+    "Maintenance",
+    "Confirm",
+    "GameOptions",
+    "ShaderPicker",
+    "EmulatorOptions",
+    "ApplyShader",
+    "BootWarning",
+    "Startup",
+    "Controls",
+    "GameArtwork",
+    "Statistics",
+    "SaveGallery",
+    "Discover",
+    "RomSetup",
+    "DSControls",
+    "Microphone",
+    "Motion",
+    "MenuSounds",
+    "Graphics",
+    "GameSwitcher",
+    "Colours",
+    "Cheats",
+    "PlayGraphics",
+    "GameInfo",
+    "Haptics",
+    "PortFiles",
+    "DisplayOptions",
+    "Bluetooth",
+    "Homebrew",
+    "SystemDefaults",
+    "Welcome",
+    "ProfilePicker",
+    "Profiles",
+    "ProfileEdit",
+    "ProfileChoose",
+    "ProfileGames",
+    "ProfileGameRules",
+    "PinPad",
+    "Achievements",
+    "Album",
+    "Photo",
+    "Files",
+    "Rewind",
+    "Journal",
+    "KidHome",
+    "KidMenu",
+    "PlayTogether",
+    "BatteryHealth",
+    "StartingGames",
+    "Nearby",
+    "Store",
+    "StickCalibration",
+    "Passport",
+    "Home",
+    "Systems",
+    "ChatLobby",
+    "ChatRoom",
+    "Music",
+    "Videos",
+    "Books",
+    "Voice",
+    "Activity",
+    "AlbumViewer",
+    "ChatNaming",
 };
 
-enum class ScreenLayout { Native, Cove, Island, Ledger, Ticket };
+enum class ScreenLayout {
+    Native,
+    Cove,
+    Island,
+    Ledger,
+    Ticket
+};
+
 struct WorldScreen {
     WorldView view;
     ScreenLayout layout = ScreenLayout::Native;
@@ -150,19 +222,19 @@ inline void load_screens(const fs::path& path, WorldScreens& screens) {
         const auto it = std::find(std::begin(screen_names), std::end(screen_names), key);
         WorldScreen item;
         if (it == std::end(screen_names) ||
-            !(in >> layout >> item.icon >> bar >> align >> item.view.opacity >> item.pitch >>
-              item.enter_x >> item.enter_y >> item.bend) ||
+            !(in >> layout >> item.icon >> bar >> align >> item.view.opacity >> item.pitch >> item.enter_x >>
+              item.enter_y >> item.bend) ||
             (in >> extra) || !world_id(item.icon) || (bar != "top" && bar != "bottom") ||
             (align != "center" && align != "left") || item.view.opacity < 0 || item.view.opacity > 160 ||
-            item.pitch < 72 || item.pitch > 96 || item.enter_x < -120 || item.enter_x > 120 ||
-            item.enter_y < -120 || item.enter_y > 120 || item.bend < -48 || item.bend > 48) {
+            item.pitch < 72 || item.pitch > 96 || item.enter_x < -120 || item.enter_x > 120 || item.enter_y < -120 ||
+            item.enter_y > 120 || item.bend < -48 || item.bend > 48) {
             throw std::runtime_error("Invalid screen " + key);
         }
-        item.layout = layout == "cove"   ? ScreenLayout::Cove
-                    : layout == "island" ? ScreenLayout::Island
-                    : layout == "ledger" ? ScreenLayout::Ledger
-                    : layout == "ticket" ? ScreenLayout::Ticket
-                                         : ScreenLayout::Native;
+        item.layout = layout == "cove"     ? ScreenLayout::Cove
+                      : layout == "island" ? ScreenLayout::Island
+                      : layout == "ledger" ? ScreenLayout::Ledger
+                      : layout == "ticket" ? ScreenLayout::Ticket
+                                           : ScreenLayout::Native;
         auto& target = screens[size_t(it - std::begin(screen_names))];
         if (item.layout == ScreenLayout::Native || target.layout != ScreenLayout::Native) {
             throw std::runtime_error("Unknown layout or duplicate screen " + key);
@@ -174,9 +246,26 @@ inline void load_screens(const fs::path& path, WorldScreens& screens) {
 }
 
 struct World {
-    enum class Finish { Standard, Terminal, Neon, Leather, LCD, Orchard, Frost };
+    enum class Finish {
+        Standard,
+        Terminal,
+        Neon,
+        Leather,
+        LCD,
+        Orchard,
+        Frost
+    };
     Finish finish = Finish::Standard;
-    enum class Unlock { None, Surf, Shutters, Decode, Horizon, Folio, Bloom, Blizzard };
+    enum class Unlock {
+        None,
+        Surf,
+        Shutters,
+        Decode,
+        Horizon,
+        Folio,
+        Bloom,
+        Blizzard
+    };
     Unlock unlock = Unlock::None;
     WorldScreens screens{};
     std::map<std::string, WorldView> views;
@@ -197,12 +286,24 @@ struct World {
     bool sparkles = false, centered = false;
 
     const char* activity_name() const {
-        if (!activity_title.empty()) return activity_title.c_str();
-        if (reef) return finish == Finish::Terminal ? "Hex Echo" : "Reef Echo";
-        if (finish == Finish::Neon) return "Night Mix";
-        if (finish == Finish::Leather) return "Music Box";
-        if (finish == Finish::Orchard) return "Sun Jam";
-        if (finish == Finish::Frost) return "Ice Bells";
+        if (!activity_title.empty()) {
+            return activity_title.c_str();
+        }
+        if (reef) {
+            return finish == Finish::Terminal ? "Hex Echo" : "Reef Echo";
+        }
+        if (finish == Finish::Neon) {
+            return "Night Mix";
+        }
+        if (finish == Finish::Leather) {
+            return "Music Box";
+        }
+        if (finish == Finish::Orchard) {
+            return "Sun Jam";
+        }
+        if (finish == Finish::Frost) {
+            return "Ice Bells";
+        }
         return "Beat Box";
     }
 };
@@ -211,13 +312,12 @@ inline World load_world(const fs::path& dir) {
     World w;
     w.root = dir;
     for (const char* name :
-         {"controls", "key", "camera", "microphone", "compass", "games",   "play",     "heart",   "clock",   "settings", "chat",   "music",   "album",    "apps",
-          "sun",     "sound",    "wifi",    "display", "power",    "files",  "profile", "update",   "globe",
-          "library", "shutdown", "palette", "type",    "daylight", "motion", "grid",    "contrast", "wallpaper",
+         {"controls", "key", "camera", "microphone", "compass", "games", "play", "heart", "clock", "settings", "chat",
+          "music", "album", "apps", "sun", "sound", "wifi", "display", "power", "files", "profile", "update", "globe",
+          "library", "shutdown", "palette", "type", "daylight", "motion", "grid", "contrast", "wallpaper",
           // Optional art for rows that otherwise share a fallback (see App::ui_icon).
-          "system",  "sliders",  "save",    "load",    "shader",   "restart", "home",   "battery",  "sleep",
-          "vibrate", "touch",    "info",    "trash",   "fast",     "book",
-          "fish0",   "fish1",    "fish2",   "fish3",   "left0",    "left1",  "left2",   "left3"}) {
+          "system", "sliders", "save", "load", "shader", "restart", "home", "battery", "sleep", "vibrate", "touch",
+          "info", "trash", "fast", "book", "fish0", "fish1", "fish2", "fish3", "left0", "left1", "left2", "left3"}) {
         const auto path = dir / "icons" / (std::string(name) + ".bmp");
         std::error_code ec;
         if (fs::file_size(path, ec) <= 256 * 1024 && !ec) {
@@ -230,10 +330,11 @@ inline World load_world(const fs::path& dir) {
     w.base = dir / "base.bmp";
     for (auto* skin : {&w.hide, &w.paper}) {
         auto path = dir / (skin == &w.hide ? "hide.bmp" : "paper.bmp");
-        if (fs::is_regular_file(path) && fs::file_size(path) <= 256 * 1024) *skin = path;
+        if (fs::is_regular_file(path) && fs::file_size(path) <= 256 * 1024) {
+            *skin = path;
+        }
     }
-    if (!fs::is_regular_file(w.base) || fs::file_size(w.base) > 3 * 1024 * 1024 ||
-        !world_id(w.id) ||
+    if (!fs::is_regular_file(w.base) || fs::file_size(w.base) > 3 * 1024 * 1024 || !world_id(w.id) ||
         !fs::is_regular_file(w.scene) || fs::file_size(w.scene) > 8 * 1024 * 1024 ||
         fs::file_size(dir / "world.ini") > 4096) {
         throw std::runtime_error("Invalid world assets");
@@ -265,8 +366,7 @@ inline World load_world(const fs::path& dir) {
     w.name = config.at("name");
     if (config.size() != 17 + config.count("finish") + config.count("library") + config.count("activity") +
                              config.count("unlock") + config.count("activity_name") ||
-        config.at("schema") != "1" ||
-        w.name.empty() || w.name.size() > 40 ||
+        config.at("schema") != "1" || w.name.empty() || w.name.size() > 40 ||
         (config.at("effect") != "sparkles" && config.at("effect") != "embers") ||
         (config.at("anchor") != "center" && config.at("anchor") != "left")) {
         throw std::runtime_error("Invalid world manifest");
@@ -289,15 +389,15 @@ inline World load_world(const fs::path& dir) {
     }
     if (config.count("finish")) {
         using F = World::Finish;
-        w.finish = std::map<std::string, F>{{"terminal", F::Terminal}, {"neon", F::Neon},
-                                            {"leather", F::Leather}, {"lcd", F::LCD},
-                                            {"orchard", F::Orchard}, {"frost", F::Frost}}.at(config.at("finish"));
+        w.finish = std::map<std::string, F>{{"terminal", F::Terminal}, {"neon", F::Neon},       {"leather", F::Leather},
+                                            {"lcd", F::LCD},           {"orchard", F::Orchard}, {"frost", F::Frost}}
+                       .at(config.at("finish"));
     }
     if (config.count("unlock")) {
         using U = World::Unlock;
-        w.unlock = std::map<std::string, U>{{"none", U::None}, {"surf", U::Surf}, {"shutters", U::Shutters},
-                                            {"decode", U::Decode}, {"horizon", U::Horizon}, {"folio", U::Folio},
-                                            {"bloom", U::Bloom}, {"blizzard", U::Blizzard}}
+        w.unlock = std::map<std::string, U>{{"none", U::None},     {"surf", U::Surf},        {"shutters", U::Shutters},
+                                            {"decode", U::Decode}, {"horizon", U::Horizon},  {"folio", U::Folio},
+                                            {"bloom", U::Bloom},   {"blizzard", U::Blizzard}}
                        .at(config.at("unlock"));
     }
     w.bubbles = choice("settings", "bubbles", "drawers");
@@ -403,8 +503,12 @@ inline World load_world(const fs::path& dir) {
     {
         std::ifstream file(palette);
         for (std::string line; std::getline(file, line);) {
-            if (!line.empty() && line.back() == '\r') line.pop_back();
-            if (line == "mode=dark") w.night = true;
+            if (!line.empty() && line.back() == '\r') {
+                line.pop_back();
+            }
+            if (line == "mode=dark") {
+                w.night = true;
+            }
         }
     }
     w.palette = load_theme(palette, w.night ? default_dark_theme() : default_theme());

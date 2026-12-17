@@ -11,7 +11,9 @@ void App::motion_input(int code) {
                              : ViewTravel::Forward;
     if (world_visible() && view_motion.running && view_motion.world_duration) {
         // The very next command acts on the destination, including Back during entry.
-        if (world_destination_ready) std::swap(view_canvas, view_previous);
+        if (world_destination_ready) {
+            std::swap(view_canvas, view_previous);
+        }
         world_destination_ready = false;
         view_motion.stop();
     }
@@ -67,13 +69,19 @@ void App::start_view_motion(Uint32 now, ViewTravel route) {
     if (world_slide()) {
         using F = World::Finish;
         const auto finish = world().finish;
-        view_motion.world_duration = finish == F::Terminal ? 150 : finish == F::Leather ? 245 :
-                                     finish == F::Neon ? 210 : world().tide ? 235 : 185;
+        view_motion.world_duration = finish == F::Terminal  ? 150
+                                     : finish == F::Leather ? 245
+                                     : finish == F::Neon    ? 210
+                                     : world().tide         ? 235
+                                                            : 185;
         // Short, reversible paths keep text at native scale. A brisk start suits
         // a switch or an LCD tab. Floating subjects settle over a longer arc.
-        view_motion.world_velocity = finish == F::Terminal ? 2.6 : finish == F::LCD ? 2.2 :
-                                     finish == F::Frost ? 1.9 : finish == F::Leather ? 1.25 :
-                                     world().tide ? 1.05 : 1.55;
+        view_motion.world_velocity = finish == F::Terminal  ? 2.6
+                                     : finish == F::LCD     ? 2.2
+                                     : finish == F::Frost   ? 1.9
+                                     : finish == F::Leather ? 1.25
+                                     : world().tide         ? 1.05
+                                                            : 1.55;
         view_motion.enter_x /= 2;
         view_motion.enter_y /= 2;
         view_motion.bend /= 2;
@@ -173,8 +181,8 @@ void App::sync_view_motion(Uint32 now) {
     } else if (!view_seen) {
         view_levels = {level};
     }
-    if (world_visible() && (revealing || settings.page == Page::PinPad ||
-                            (view_seen && std::get<0>(last_view) == int(Page::PinPad)))) {
+    if (world_visible() &&
+        (revealing || settings.page == Page::PinPad || (view_seen && std::get<0>(last_view) == int(Page::PinPad)))) {
         view_previous_ready = top_previous_ready = world_destination_ready = false;
         view_motion.stop();
         enabled = false;

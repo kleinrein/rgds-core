@@ -13,8 +13,10 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 WORLDS = ROOT / 'themes/worlds'
 LAUNCHER = ROOT / 'build/host/rgds-launcher'
-PAGES = ('home', 'settings', 'theme', 'display', 'motion', 'brightness', 'power', 'battery', 'sound', 'vibration',
-         'controls', 'connectivity', 'system', 'library', 'album', 'journal', 'files', 'achievements', 'updates')
+PAGES = (
+    'home', 'settings', 'theme', 'display', 'motion', 'brightness', 'power', 'battery', 'sound', 'vibration',
+    'controls', 'connectivity', 'system', 'library', 'album', 'journal', 'files', 'achievements', 'updates'
+)
 
 
 def pack_id(value):
@@ -51,10 +53,15 @@ def preview(name, pages):
             if page not in ('settings', 'home'):
                 entry += ['--section', page]
             run = subprocess.run(
-                [LAUNCHER, '--preview', '--data', data, '--frames', '8',
-                 '--cache-report', report, '--screenshot', shot, *entry],
-                cwd=ROOT, env=dict(os.environ, SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy'),
-                capture_output=True, text=True, timeout=20
+                [
+                    LAUNCHER, '--preview', '--data', data, '--frames', '8', '--cache-report', report, '--screenshot',
+                    shot, *entry
+                ],
+                cwd=ROOT,
+                env=dict(os.environ, SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy'),
+                capture_output=True,
+                text=True,
+                timeout=20
             )
             if run.returncode:
                 raise SystemExit(run.stderr or run.stdout or 'Preview failed')
@@ -82,18 +89,20 @@ def unlock_preview(name):
         digest = salt + ':1111'
         for _ in range(2000):
             digest = hashlib.sha256((digest + salt).encode()).hexdigest()
-        (profiles / 'index.ini').write_text(
-            f'schema=1\nowner_name=Preview\nask_at_boot=0\nowner_pin={salt}:{digest}\n'
-        )
+        (profiles / 'index.ini').write_text(f'schema=1\nowner_name=Preview\nask_at_boot=0\nowner_pin={salt}:{digest}\n')
         (data / 'setup.ini').write_text('done=1\n')
         (data / 'ui.ini').write_text(f'schema=1\nworld={name}\nmenu_music=0\nanimations=1\n')
         script = data / 'input.txt'
         script.write_text(''.join(f'{800 + i * 340} key A\n' for i in range(4)))
         report = data / 'report.json'
         subprocess.run(
-            [LAUNCHER, '--preview', '--boot-startup', '--data', data, '--input-script', script,
-             '--seconds', '4', '--cache-report', report],
-            cwd=ROOT, check=True, timeout=20
+            [
+                LAUNCHER, '--preview', '--boot-startup', '--data', data, '--input-script', script, '--seconds', '4',
+                '--cache-report', report
+            ],
+            cwd=ROOT,
+            check=True,
+            timeout=20
         )
         result = json.loads(report.read_text())
         if result['world_id'] != name or not result['unlock_frames']:
@@ -107,8 +116,7 @@ def main():
     new = commands.add_parser('new', help='copy a starter pack')
     new.add_argument('id', type=pack_id)
     bases = sorted(
-        p.name for p in WORLDS.iterdir()
-        if re.fullmatch('[a-z0-9_-]{1,48}', p.name) and (p / 'world.ini').is_file()
+        p.name for p in WORLDS.iterdir() if re.fullmatch('[a-z0-9_-]{1,48}', p.name) and (p / 'world.ini').is_file()
     )
     new.add_argument('--base', choices=bases, default='crystal')
     render = commands.add_parser('preview', help='verify the pack and write screenshots in build/worlds')

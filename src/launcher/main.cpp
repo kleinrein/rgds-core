@@ -507,13 +507,15 @@ class App {
 
     // Animations page: four 72 px cards, and three 104 px choices in a card.
     int motion_pitch() const { return std::clamp(row_pitch(), 76, 84); }
+
     int motion_row(int index) const { return 100 + index * motion_pitch(); }
 
     static int motion_segment_x(int index) { return 270 + index * 112; }
 
     bool view_transitions_enabled() const {
         return preferences.animations && preferences.view_animations && !probe && !launching &&
-               settings.page != Page::BootWarning && (!world_visible() || (!revealing && settings.page != Page::PinPad));
+               settings.page != Page::BootWarning &&
+               (!world_visible() || (!revealing && settings.page != Page::PinPad));
     }
 
     void motion_input(int code);
@@ -525,10 +527,12 @@ class App {
     // The running view motion came from an edge gesture whose card is the transition: the lower panel stays still.
     bool view_motion_from_gesture = false;
     bool world_destination_ready = false;
+
     bool world_slide() const {
-        return world_visible() && preferences.view_style == ViewStyle::Spring && !embedded_menu &&
-               !o.game_menu && !o.port_menu && !revealing && settings.page != Page::PinPad;
+        return world_visible() && preferences.view_style == ViewStyle::Spring && !embedded_menu && !o.game_menu &&
+               !o.port_menu && !revealing && settings.page != Page::PinPad;
     }
+
     void world_bottom(SDL_Renderer* renderer, int y);
     ViewStyle last_view_style = ViewStyle::Spring;
     std::vector<std::pair<int, int>> view_levels;
@@ -632,9 +636,10 @@ class App {
     HoldRepeat hold;
     Theme theme;
     std::vector<World> worlds{World{}};
-    static constexpr std::array<const char*, world_appearance.size()> appearance_symbols = {
-        "globe", "motion", "type"};
+    static constexpr std::array<const char*, world_appearance.size()> appearance_symbols = {"globe", "motion", "type"};
+
     int theme_rows() const { return world_index ? int(world_appearance.size()) : 10; }
+
     size_t world_index = 0;
 
     struct WorldPlay {
@@ -671,17 +676,19 @@ class App {
     void toy_pearl(SDL_Renderer* r, int x, int y, int size, int n, bool focus);
 
     bool gallery_sheet() const { return picker_title == "CORE Worlds"; }
+
     int gallery_first() const { return 2 * (picker_scroll / picker_stride()); }
+
     int gallery_end() const {
         const int rows = (picker_scroll + picker_height() + picker_stride() - 1) / picker_stride();
         return std::min(2 * rows, int(worlds.size()));
     }
+
     SDL_Rect gallery_card(int index, int top) const;
     void gallery_bottom(SDL_Renderer* r, int top);
 
     bool world_gallery() const {
-        return picker_open && gallery_sheet() && !probe && !o.game_menu &&
-               size_t(picker_focus) < worlds.size();
+        return picker_open && gallery_sheet() && !probe && !o.game_menu && size_t(picker_focus) < worlds.size();
     }
 
     void draw_top_panel(SDL_Renderer* r, int y);
@@ -705,8 +712,12 @@ class App {
     }
 
     int board_columns() const {
-        if (settings.page == Page::Appearance) return 1;
-        if (world().finish == World::Finish::LCD || world().finish == World::Finish::Leather) return 3;
+        if (settings.page == Page::Appearance) {
+            return 1;
+        }
+        if (world().finish == World::Finish::LCD || world().finish == World::Finish::Leather) {
+            return 3;
+        }
         return world_tiles_vertical() ? 4 : 2;
     }
 
@@ -730,6 +741,7 @@ class App {
     int reveal_frames = 0;
     void world_level(SDL_Renderer* r, int left, int cy, int width, int position, bool held, bool available);
     void reveal_after_pin();
+
     void end_reveal() {
         if (revealing) {
             revealing = false;
@@ -737,6 +749,7 @@ class App {
             dirty = true;
         }
     }
+
     void reveal_panel(SDL_Renderer* r, int y, bool lower);
     void world_background(SDL_Renderer* r, int y, int height, bool lower);
     void world_caption(SDL_Renderer* r, int y, const std::string& title);
@@ -872,9 +885,8 @@ class App {
     static constexpr int files_row_height = 38;
 
     int file_height() const {
-        return world_visible() && world_screen().layout != ScreenLayout::Native
-                   ? world_screen().pitch - 28
-                   : files_row_height;
+        return world_visible() && world_screen().layout != ScreenLayout::Native ? world_screen().pitch - 28
+                                                                                : files_row_height;
     }
 
     int list_row_height() const { return settings.page == Page::Files ? file_height() : 66; }
@@ -2810,7 +2822,7 @@ class App {
         bool dir = false;
         uintmax_t size = 0;
         std::time_t mtime = 0;
-        std::string download_path{}; // A server can identify a game independently of the name shown in Files.
+        std::string download_path; // A server can identify a game independently of the name shown in Files.
     };
 
     struct FilesRoot {
@@ -3567,21 +3579,33 @@ class App {
     };
 
     WorldArea world_area() const;
+
     size_t world_screen_index() const {
         constexpr size_t first = size_t(Page::Passport) + 1;
         static_assert(first + 11 == std::size(screen_names));
-        if (playing_world()) return first + 8;
+        if (playing_world()) {
+            return first + 8;
+        }
         if (chat_open) {
             return first + (chat.view == pictochat::View::Lobby ? 2 : chat.view == pictochat::View::Room ? 3 : 10);
         }
-        if (vt.open) return first + 7;
-        if (music_open) return first + (mu.section == 1 ? 5 : mu.section == 2 ? 6 : 4);
-        if (settings.page == Page::Library && (home_menu || systems_menu)) return first + (home_menu ? 0 : 1);
-        if (settings.page == Page::Album && album_viewing) return first + 9;
+        if (vt.open) {
+            return first + 7;
+        }
+        if (music_open) {
+            return first + (mu.section == 1 ? 5 : mu.section == 2 ? 6 : 4);
+        }
+        if (settings.page == Page::Library && (home_menu || systems_menu)) {
+            return first + (home_menu ? 0 : 1);
+        }
+        if (settings.page == Page::Album && album_viewing) {
+            return first + 9;
+        }
         return size_t(settings.page) < first ? size_t(settings.page) : 0;
     }
 
     const WorldScreen& world_screen() const { return world().screens[world_screen_index()]; }
+
     WorldView world_view() const;
     void page_top(SDL_Renderer* r, int y);
     bool defer_status = false;
@@ -3803,11 +3827,15 @@ class App {
     void scroll_detail_rail(int y);
 
     int picker_columns() const { return gallery_sheet() ? 2 : 1; }
+
     int picker_rows() const { return (int(picker_options.size()) + picker_columns() - 1) / picker_columns(); }
+
     int picker_visible() const { return gallery_sheet() ? 3 : std::min(8, picker_rows()); }
 
     int picker_stride() const {
-        if (gallery_sheet()) return 110;
+        if (gallery_sheet()) {
+            return 110;
+        }
         const int pitch = world_visible() ? (world().glass ? 58 : 48) : 52;
         return std::min(pitch, 322 / std::max(1, picker_visible()));
     }
@@ -5725,8 +5753,7 @@ static int self_test() {
              system_for_path(r / "amstrad/Game.sna") == "cpc" && system_for_path(r / "Game.cdt") == "cpc" &&
              system_for_path(r / "easyrpg/Game/RPG_RT.ldb") == "easyrpg" &&
              system_for_path(r / "RPG Maker/Game.zip") == "easyrpg" &&
-             system_for_path(r / "Game.easyrpg") == "easyrpg" &&
-             system_for_path(r / "Knight-Blade.mkxpz") == "mkxpz" &&
+             system_for_path(r / "Game.easyrpg") == "easyrpg" && system_for_path(r / "Knight-Blade.mkxpz") == "mkxpz" &&
              system_for_path(r / "mkxpz/Crysalis.zip") == "mkxpz" &&
              system_for_path(r / "intellivision/Game.rom") == "intellivision" &&
              system_for_path(r / "pce/Game.zip") == "pce" && system_for_path(r / "zx/Game.dsk") == "zx" &&
