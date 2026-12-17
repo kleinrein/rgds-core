@@ -1,6 +1,7 @@
 ---
 import '@fontsource-variable/nunito';
 import '../styles/site.css';
+import { worlds } from '../worlds.mjs';
 import icons from '../generated/system-icons.json'; // written by scripts/shots.mjs
 
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
@@ -8,16 +9,6 @@ const repo = 'https://github.com/kleinrein/rgds-core';
 const flasher = `${repo}/releases/latest/download/RG-DS-Flasher`;
 const title = 'CORE OS: a fast, free operating system for the Anbernic RG DS and RG DS Plus';
 const description = 'A fast, free Linux OS for the Anbernic RG DS and RG DS Plus. Boots into your library, plays on both screens and updates safely.';
-
-const worlds = [
-  { id: 'classic', name: 'CORE Classic', model: 'RG DS', scene: 'a clock, calendar and the original Home menu', color: '#62cfff' },
-  { id: 'crystal', name: 'Crystal', model: 'RG DS', scene: 'a sunlit coral reef', color: '#50dfff' },
-  { id: 'violet', name: 'Violet Rush', model: 'RG DS Plus', scene: 'a neon city at sunset', color: '#ff89e9' },
-  { id: 'room', name: 'Pocket Room', model: 'RG DS', scene: 'a sleeping cat beside a tiny TV', color: '#ffac74' },
-  { id: 'zerotrace', name: 'Zero Trace', model: 'RG DS', scene: 'a green terminal with a scanning globe', color: '#55ee98' },
-  { id: 'tactile', name: 'Tactile', model: 'RG DS Plus', scene: 'a leather desk and wooden shelves', color: '#ffc878' },
-  { id: 'shell', name: 'Retro Pearl', model: 'RG DS Plus', scene: 'a silver LCD grid with pixel icons', color: '#c2d9ff' },
-];
 
 const secondScreen = [
   { id: 'mk64', game: 'Mario Kart 64', panel: 'The whole course, every racer and the standings', alt: 'Mario Kart 64 on the top screen, the whole course with every racer’s face and the live standings on the bottom screen.' },
@@ -118,6 +109,7 @@ const systems = [
             <div class="devices">
               {worlds.map((w, i) => (
                 <img class="hero-device" hidden={i !== 0} src={`${base}/shots/${w.id}.webp`} width="1080" height="1168"
+                  data-settings={`${base}/shots/${w.id}-settings.webp`}
                   fetchpriority={i === 0 ? 'high' : 'low'} alt={`${w.model} running ${w.name}, with ${w.scene} across the two screens.`} />
               ))}
             </div>
@@ -130,6 +122,10 @@ const systems = [
                   </button>
                 ))}
               </div>
+              <div class="preview-mode" role="group" aria-label="Screen to preview" hidden>
+                <button type="button" aria-pressed="true">Home</button>
+                <button type="button" aria-pressed="false">Settings</button>
+              </div>
               <p aria-live="polite"><strong>{worlds[0].name}</strong> · <span>{worlds[0].model}</span></p>
             </figcaption>
           </figure>
@@ -137,7 +133,7 @@ const systems = [
 
         <dl class="facts">
           <div><dt>Power to menu</dt><dd>7 s</dd></div>
-          <div><dt>CORE Worlds</dt><dd>6</dd></div>
+          <div><dt>CORE Worlds</dt><dd>{worlds.length - 1}</dd></div>
           <div><dt>DS 3D resolution</dt><dd>5x</dd></div>
           <div><dt>Retro games with live panels</dt><dd>62</dd></div>
         </dl>
@@ -148,7 +144,7 @@ const systems = [
           <div class="section-head">
             <p class="eyebrow">What’s new in 0.9.4</p>
             <h2 id="new-title">A new Home for every player.</h2>
-            <p class="lead">Keep the original CORE Classic layout or pick one of six <a href={`${repo}/blob/main/docs/WORLDS.md`}>CORE Worlds</a> in Settings → Theme. Each profile keeps its own artwork, music and controls, from Home to the game menu and bundled apps.</p>
+            <p class="lead">Keep the original CORE Classic layout or pick one of {worlds.length - 1} <a href={`${repo}/blob/main/docs/WORLDS.md`}>CORE Worlds</a> in Settings → Theme. Browse a tropical orchard in Sunfruit, watch snow drift across Frostfjord or slide through pixel icons in Retro Pearl. Each profile remembers its own World.</p>
           </div>
           <div class="stories">
             <article>
@@ -168,6 +164,7 @@ const systems = [
               <li>DSCore does less work in demanding 3D scenes, including at higher Vulkan resolutions. DS multiplayer now requests missing inputs as soon as it spots a gap.</li>
               <li>Calibrate both sticks on RG DS or the single stick on Plus. Adjust deadzones in Settings → System. Compatible twin-stick games like Dementium use the right stick and triggers.</li>
               <li>Tanuki3DS compiles shaders in the background and finds more homebrew on the virtual SD card. Heavy 3DS games can still slow down.</li>
+              <li>Add <a href={`${repo}/blob/main/docs/SCREENSCRAPER.md#custom-covers`}>your own box art</a> on any system. For <code>Game.nds</code>, put <code>Game.png</code> in an <code>Imgs</code> folder beside the game.</li>
               <li>Try RPG Maker XP, VX and VX Ace games with the experimental <a href={`${repo}/blob/main/docs/PLAY_CORES.md`}>mkxp-z core</a>. Install it separately and use in-game saves.</li>
               <li>Airplane mode remembers your radio settings. Pocket Native games can use Menu and Back for their own menus.</li>
             </ul>
@@ -311,17 +308,35 @@ const systems = [
       const devices = document.querySelectorAll<HTMLImageElement>('.hero-device');
       const buttons = picker.querySelectorAll('button');
       const caption = document.querySelector('.showcase figcaption p')!;
-      buttons.forEach((button, index) => {
-        button.addEventListener('click', () => {
-          buttons.forEach((item, i) => {
-            item.setAttribute('aria-pressed', String(i === index));
-            devices[i].hidden = i !== index;
-          });
-          caption.querySelector('strong')!.textContent = button.title;
-          caption.querySelector('span')!.textContent = button.dataset.model!;
-          document.documentElement.style.setProperty('--world', button.dataset.color!);
+      const modes = document.querySelector<HTMLElement>('.preview-mode')!;
+      const screens = modes.querySelectorAll('button');
+      const home = Array.from(devices, image => ({ src: image.src, alt: image.alt }));
+      let current = 0;
+      let settings = false;
+      function show() {
+        const button = buttons[current];
+        const image = devices[current];
+        const src = settings ? image.dataset.settings! : home[current].src;
+        if (image.src !== new URL(src, document.baseURI).href) image.src = src;
+        image.alt = settings ? `${button.title} Settings on ${button.dataset.model}` : home[current].alt;
+        buttons.forEach((item, i) => {
+          item.setAttribute('aria-pressed', String(i === current));
+          devices[i].hidden = i !== current;
         });
-      });
+        screens.forEach((item, i) => item.setAttribute('aria-pressed', String(i === Number(settings))));
+        caption.querySelector('strong')!.textContent = button.title;
+        caption.querySelector('span')!.textContent = button.dataset.model!;
+        document.documentElement.style.setProperty('--world', button.dataset.color!);
+      }
+      buttons.forEach((button, index) => button.addEventListener('click', () => {
+        current = index;
+        show();
+      }));
+      screens.forEach((button, index) => button.addEventListener('click', () => {
+        settings = index === 1;
+        show();
+      }));
+      modes.hidden = false;
       picker.hidden = false;
     </script>
     <script is:inline>

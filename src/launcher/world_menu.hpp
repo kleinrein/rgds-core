@@ -40,7 +40,13 @@ SDL_Rect App::board_box(int slot) const {
         if (slot == 0) return {20, 80, 600, 101};
         return {28, 190 + (slot - 1) * 77, 584, 68};
     }
-    const int pitch = 336 / (board_count() / columns);
+    const int pitch = 336 / ((board_count() + columns - 1) / columns);
+    if (columns == 3) {
+        return {14 + 206 * col, 82 + row * pitch, 200, pitch - 8};
+    }
+    if (world().finish == World::Finish::Neon) {
+        return {6 + 152 * col + (row % 2) * 20, 82 + row * pitch, 152, pitch};
+    }
     if (columns == 4) {
         return {12 + 154 * col, 82 + row * pitch, 154, pitch};
     }
@@ -73,12 +79,13 @@ std::pair<std::string, std::string> App::board_item(int slot) {
 void App::board_top(SDL_Renderer* r, int y) {
     auto [name, value] = board_item(board_slot());
     const auto title = locale.text(name);
-    if (world().glass) {
+    if (world().glass || world().finish == World::Finish::LCD) {
         world_caption(r, y, title);
         if (!value.empty()) {
             const int width = std::min(526, label_width(value, 18, false));
             world_gel(r, {300 - width / 2, y + 399, width + 40, 38}, false);
-            raw_label_colour(r, value, 320 - width / 2, centred_label_y(value, 18, y + 418), 18, {9, 51, 100}, width);
+            raw_label_colour(r, value, 320 - width / 2, centred_label_y(value, 18, y + 418), 18, world_gel_ink(false),
+                             width);
         }
     } else {
         const int width =
@@ -119,16 +126,44 @@ void App::board_draw(SDL_Renderer* r, int y) {
             const int cy = b.y + b.h / 2;
             draw_icon(b.x + (gallery ? 58 : 38), cy, gallery ? 72 : 42);
             const int left = b.x + (gallery ? 114 : 78);
+            const bool preview = gallery && preferences.rich_icons && world().icons.count("games") &&
+                                 world().icons.count("music") && world().icons.count("clock");
+            if (preview) {
+                const int lift = focus ? int(6 * world_pop()) : 0;
+                int x = b.x + b.w - 216;
+                for (const char* key : {"games", "music", "clock"}) {
+                    world_icon(r, key, x, cy - 24 - lift, 48);
+                    x += 54;
+                }
+            }
+            const int gallery_width = preview ? 258 : 420;
             const auto value = board_item(slot).second;
             const int width = std::min(216, label_width(value, 18, false));
             raw_label(r, title, left, centred_label_y(title, gallery ? 25 : 20, cy - (gallery ? 14 : 0)),
-                      gallery ? 25 : 20, "ink", gallery ? 420 : b.w - 142 - width);
+                      gallery ? 25 : 20, "ink", gallery ? gallery_width : b.w - 142 - width);
             raw_label(r, value, gallery ? left : b.x + b.w - 54 - width,
-                      centred_label_y(value, 18, cy + (gallery ? 17 : 0)), 18, "muted", gallery ? 420 : width);
+                      centred_label_y(value, 18, cy + (gallery ? 17 : 0)), 18, "muted", gallery ? gallery_width : width);
             ui_icon(r, SettingsIcon::Chevron, b.x + b.w - 28, cy, 18, focus ? "accent" : "muted");
             continue;
         }
         const double pop = focus ? world_pop() : 0;
+        using F = World::Finish;
+        if (board_columns() == 3) {
+            const bool leather = world().finish == F::Leather;
+            const int cy = b.y + b.h / 2 + (pressed ? 2 : 0);
+            world_case(r, b, focus, false);
+            const int size = (leather ? 49 : 42) + int(5 * pop);
+            draw_icon(b.x + 36, cy, size);
+            const int font = label_width(title, 17, false) > 121 ? 14 : 17;
+            raw_label(r, title, b.x + 68, centred_label_y(title, font, cy), font, "ink", 121);
+            if (leather) {
+                for (int x = b.x + 18; x < b.x + b.w - 18; x += 12)
+                    blend_rect(r, x, b.y + b.h - 10, 7, 1, theme.at("muted"), 130);
+            } else if (focus) {
+                rect(r, b.x + 68, cy + 17, 26 + int(74 * pop), 3, "accent");
+            }
+            continue;
+        }
         if (root && ocean && world().finish != World::Finish::Standard) {
             const int cx = b.x + b.w / 2, cy = b.y + 40 + (pressed ? 3 : 0);
             const int side = focus ? 70 + int(pop * 5) : 64;
@@ -155,19 +190,36 @@ void App::board_draw(SDL_Renderer* r, int y) {
             const int font = label_width(title, 17, false) > 135 ? 14 : 17;
             const int w = std::min(136, label_width(title, font, false));
             int text_y = centred_label_y(title, font, b.y + 94);
-            alpha_round(r, cx - w / 2 - 8, b.y + 80, w + 16, 28, 14, {0, 30, 83}, focus ? 236 : 148);
-            raw_label_colour(r, title, cx - w / 2, text_y, font, focus ? Color{215, 255, 127} : Color{255, 255, 255},
-                             w);
+            if (focus) {
+                world_gel(r, {cx - w / 2 - 9, b.y + 80, w + 18, 28}, true);
+            } else {
+                alpha_round(r, cx - w / 2 - 8, b.y + 80, w + 16, 28, 14, {0, 30, 83}, 175);
+            }
+            raw_label_colour(r, title, cx - w / 2, text_y, font, {255, 255, 255}, w);
             continue;
         }
+        if (focus) b.x += int(4 * pop);
         const int cx = b.x + 28, cy = b.y + b.h / 2;
-        if (focus && !ocean) {
-            b.x += int(4 * pop);
-        }
         world_case(r, b, focus, false);
+        if (world().finish == F::Terminal) {
+            const auto number = std::to_string(slot + 1);
+            raw_label(r, slot < 9 ? "0" + number : number, b.x + 14, centred_label_y(number, 15, cy),
+                      15, focus ? "accent" : "muted", 28);
+            draw_icon(b.x + 62, cy, 26);
+            raw_label(r, title, b.x + 86, centred_label_y(title, 18, cy), 18, "ink", b.w - 118);
+            if (focus) rect(r, b.x + b.w - 24, cy + 7, 13, 3, "accent");
+            continue;
+        }
         draw_icon(cx, cy, 28);
-        raw_label(r, title, b.x + 54, centred_label_y(title, 18, cy), 18, "ink", b.w - 80);
-        ui_icon(r, SettingsIcon::Chevron, b.x + b.w - 19, cy, 15, focus ? "accent" : "muted");
+        raw_label(r, title, b.x + 54, centred_label_y(title, 18, cy), 18, "ink", b.w - 102);
+        if (world().finish == F::Standard && !world().glass) {
+            // Recessed drawer pull, with a lit brass lip on the open drawer.
+            round_rect(r, b.x + b.w - 43, cy - 6, 32, 12, 4, "line");
+            round_rect(r, b.x + b.w - 41, cy - 4, 28, 7, 3, focus ? "accent" : "muted");
+            rect(r, b.x + b.w - 37, cy - 3, 20, 2, "slot");
+        } else {
+            ui_icon(r, SettingsIcon::Chevron, b.x + b.w - 19, cy, 15, focus ? "accent" : "muted");
+        }
     }
 }
 
@@ -223,35 +275,6 @@ void App::world_game(SDL_Renderer* r, int y, const fs::path& box, const std::str
 }
 
 // Preview without changing the active palette, saved selection or audio player.
-void App::gallery_top(SDL_Renderer* r, int y) {
-    const auto& pack = worlds.at(size_t(picker_focus));
-    const auto& palette =
-        picker_focus ? (preferences.dark ? pack.dark : pack.light) : (preferences.dark ? dark_theme : light_theme);
-    const int radius = pack.radius;
-    alpha_round(r, 0, y + 48, 640, 432, 0, palette.at("background"), 255);
-    if (picker_focus && preferences.background) {
-        media.draw(r, pack.scene, {0, y + 48, 640, 432}, false, 255, true);
-    }
-    const int cx = picker_focus ? pack.icon_x : 320;
-    const int cy = y + (picker_focus ? pack.icon_y : 207) +
-                   (preferences.animations ? int(pack.drift * std::sin(world_frame * .0017)) : 0);
-    const int size = picker_focus ? pack.icon_size : 108;
-    const int x = cx - size / 2, top = cy - size / 2;
-    alpha_round(r, x - 5, top - 5, size + 10, size + 10, pack.glass ? size / 2 + 5 : radius, palette.at("panel"), 240);
-    if (!preferences.rich_icons || !pack.icons.count("games") ||
-        !media.draw(r, pack.icons.at("games"), {x, top, size, size})) {
-        ui_icon(r, SettingsIcon::Cartridge, cx, cy, size - 10, "accent");
-    }
-    const int left = pack.centered ? 132 : 24;
-    alpha_round(r, left, y + 348, 376, 106, radius, palette.at("accent"), 242);
-    alpha_round(r, left + 3, y + 351, 370, 100, radius - 2, palette.at("panel"), 255);
-    raw_label_colour(r, pack.name, left + 20, y + 365, 24, palette.at("ink"), 340);
-    for (int i = 0; i < 6; ++i) {
-        static const char* const keys[] = {"ink", "accent", "line", "slot", "focus", "background"};
-        alpha_round(r, left + 20 + i * 56, y + 413, 50, 19, std::min(9, radius), palette.at(keys[i]), 255);
-    }
-}
-
 // Controls retain their semantic fill (destructive, inactive, custom inks) and physical press travel.
 void App::world_controls(SDL_Renderer* r, SDL_Rect b, Color base, double press) {
     const auto [x, y, w, h] = b;
@@ -405,6 +428,7 @@ App::WorldArea App::world_area() const {
     case Page::PortFiles:
         return {"files", "Files", "files"};
     case Page::Journal:
+    case Page::Passport:
     case Page::Statistics:
     case Page::Achievements:
         return {"journal", "Playtime", "clock"};
@@ -614,5 +638,43 @@ void App::world_level(SDL_Renderer* r, int left, int cy, int width, int position
         }
         world_controls(r, {x - 10, cy - 12, 20, 24}, theme.at(ink), held);
         rect(r, x - 1, cy - 6, 2, 12, "on_accent");
+    }
+}
+
+SDL_Rect App::gallery_card(int index, int top) const {
+    const int width = picker_scrollable() ? 254 : 274;
+    const int row = index / 2 * picker_stride() - picker_scroll - picker_shift();
+    return {40 + index % 2 * (width + 12), top + 64 + row + 5, width, 100};
+}
+
+void App::gallery_bottom(SDL_Renderer* r, int top) {
+    for (int i = gallery_first(); i < gallery_end(); ++i) {
+        const auto& pack = worlds[size_t(i)];
+        // Classic shows the colour mode the user keeps for it.
+        const bool classic_dark = preferences.classic_look ? preferences.classic_look->dark : preferences.dark;
+        const auto& palette = i ? pack.palette : (classic_dark ? dark_theme : light_theme);
+        const auto [x, y, w, h] = gallery_card(i, top);
+        const bool focus = i == picker_focus;
+        const int edge = focus ? 4 : 1;
+        round_rect(r, x, y, w, h, 16, focus ? "accent" : "line");
+        round_rect(r, x + edge, y + edge, w - edge * 2, h - edge * 2, 16 - edge, focus ? "focus" : "panel");
+        const SDL_Rect art{x + 10, y + 13, w - 158, 74};
+        fill_round(r, art.x, art.y, art.w, art.h, 10, palette.at("background"));
+        if (i && preferences.background) media.draw_thumb(r, pack.scene, art, 10);
+        const int cx = art.x + art.w / 2, cy = y + 50;
+        alpha_round(r, cx - 24, cy - 24, 48, 48, pack.glass ? 24 : 10, palette.at("panel"), 230);
+        if (!preferences.rich_icons || !pack.icons.count("games") ||
+            !media.draw(r, pack.icons.at("games"), {cx - 21, cy - 21, 42, 42})) {
+            draw_settings_icon(s, r, SettingsIcon::Cartridge, cx, cy, 34, palette.at("accent"));
+        }
+        raw_label(r, pack.name, x + w - 140, centred_label_y(pack.name, 19, y + 34), 19, "ink", 128);
+        static constexpr const char* keys[] = {"accent", "ink", "line", "slot"};
+        for (int k = 0; k < 4; ++k) {
+            fill_round(r, x + w - 140 + k * 24, y + 58, 21, 18, 5, palette.at(keys[k]));
+        }
+        if (i == picker_selected) {
+            round_rect(r, x + w - 39, y + 54, 26, 26, 13, "accent");
+            check_mark(r, x + w - 26, y + 67, theme.at("on_accent"));
+        }
     }
 }

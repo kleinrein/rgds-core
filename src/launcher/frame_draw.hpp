@@ -132,7 +132,9 @@ void App::world_bottom(SDL_Renderer* renderer, int y) {
         const double p = view_motion.world_progress(view_drawn_at);
         const SDL_Rect destination{int(std::lround(pose.x)), y + int(std::lround(pose.y)), 640, 480};
         s.SetTextureBlendMode(view_canvas, SDL_BLENDMODE_BLEND);
-        s.SetTextureAlphaMod(view_canvas, Uint8(std::lround(255 * p)));
+        // Narrow the period where two pages of text are visible together.
+        const double opacity = ViewMotion::ease(std::min(1., p * 1.16));
+        s.SetTextureAlphaMod(view_canvas, Uint8(std::lround(255 * opacity)));
         s.RenderCopy(renderer, view_canvas, nullptr, &destination);
         s.SetTextureAlphaMod(view_canvas, 255);
         ++view_animation_frames;

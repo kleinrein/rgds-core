@@ -77,11 +77,23 @@ void App::request_icon(SDL_Renderer* r, const Game& game) {
 }
 
 void App::prepare_render_assets() {
+    if (picker_open && gallery_sheet() && !surfaces.empty()) {
+        auto* lower = surfaces.back().renderer;
+        for (int i = std::max(1, gallery_first()); i < gallery_end(); ++i) {
+            const auto& pack = worlds[size_t(i)];
+            if (preferences.background) media.request_thumb(lower, pack.scene);
+            if (preferences.rich_icons && pack.icons.count("games")) media.request(lower, pack.icons.at("games"));
+        }
+    }
     if (world_gallery() && picker_focus && !surfaces.empty()) {
         const auto& pack = worlds[size_t(picker_focus)];
-        media.warm(surfaces.front().renderer, pack.scene);
-        if (pack.icons.count("games")) {
-            media.warm(surfaces.front().renderer, pack.icons.at("games"));
+        auto* upper = surfaces.front().renderer;
+        media.warm(upper, pack.scene);
+        if (!pack.paper.empty()) media.warm(upper, pack.paper);
+        if (!pack.hide.empty()) media.warm(upper, pack.hide);
+        for (const auto& [key, path] : pack.icons) {
+            if (key == "games" || key.rfind("fish", 0) == 0 || key.rfind("left", 0) == 0)
+                media.warm(upper, path);
         }
     }
     if (world_visible() && world().finish == World::Finish::Leather) {
@@ -114,7 +126,8 @@ void App::prepare_render_assets() {
                 warm_icon(panel.renderer, game);
             }
             if (settings.focus < int(switch_games.size())) {
-                media.warm(panel.renderer, folder_for_game(switch_games[settings.focus]) / "box.bmp");
+                media.warm(panel.renderer, folder_for_game(switch_games[settings.focus]) / "box.bmp", false,
+                           &switch_games[settings.focus]);
             }
         }
     }
@@ -122,7 +135,7 @@ void App::prepare_render_assets() {
     // warm while on Home too; neighbours are prepared after presentation.
     if (!o.game_menu && settings.page == Page::Library && !model.games.empty()) {
         for (auto& panel : surfaces) {
-            media.warm(panel.renderer, item_folder(model.selected) / "box.bmp");
+            media.warm(panel.renderer, item_folder(model.selected) / "box.bmp", false, &model.games[model.selected]);
             warm_icon(panel.renderer, model.selected);
         }
     }
@@ -142,7 +155,8 @@ void App::prepare_render_assets() {
     album_warm();
     journal_warm();
     if (launching && left_off.shown && !left_off.frame.empty() && !surfaces.empty()) {
-        media.warm(surfaces.front().renderer, left_off.frame); // the upper panel's "Where you left off" frame
+        media.warm(surfaces.front().renderer, left_off.frame, false,
+                   &left_off.game); // the upper panel's "Where you left off" frame
     }
     files_warm();
     if (settings.page == Page::SaveGallery) {
@@ -268,7 +282,7 @@ void App::prepare_render_assets() {
         // The selected cartridge is prepared in place so its cover and
         // title never pop in; the visible neighbours and a wide window
         // beyond them load on the loader thread, nearest first.
-        media.warm(renderer, item_folder(model.selected) / "box.bmp");
+        media.warm(renderer, item_folder(model.selected) / "box.bmp", false, &model.games[model.selected]);
         warm_icon(renderer, model.selected);
         if (!o.preview && panel == 0) {
             continue;
@@ -299,7 +313,8 @@ void App::prepare_next_cover() {
             if (index < 0 || index >= int(model.games.size())) {
                 continue;
             }
-            media.request(surfaces.back().renderer, item_folder(size_t(index)) / "box.bmp", false, distance <= 2);
+            media.request(surfaces.back().renderer, item_folder(size_t(index)) / "box.bmp", false, distance <= 2,
+                          &model.games[size_t(index)]);
         }
     }
 }
@@ -440,7 +455,7 @@ void App::game_icon(SDL_Renderer* r, const Game& game, int x, int y, int size, s
         for (const char* picture : game_icon_pictures) {
             const auto path = folder_for_game(game) / picture;
             if (!media.ready(r, path)) {
-                media.request(r, path);
+                media.request(r, path, false, false, &game);
                 continue;
             }
             const SDL_Rect fitted =

@@ -1,8 +1,8 @@
 # CORE Worlds
 
-Open **Settings → Theme → CORE Worlds**. CORE Worlds is the first option in every theme. Press A to open the gallery, move to preview the scene and palette on the upper panel, then press A to save or B to return. The preview keeps the current soundtrack playing. Enable menu music in Sound to hear the selected loop.
+Open **Settings → Theme → CORE Worlds**. CORE Worlds is the first option in every theme. Press A to open the gallery. Move with the D-pad or tap a card to preview Home with Games selected on the upper panel. The checkmark stays on the saved theme. Swipe vertically, drag the scrollbar or press Up and Down to browse more themes. Press A or tap Apply to save, or press B to cancel. The preview keeps the current soundtrack playing. Enable menu music in Sound to hear the selected loop.
 
-Each pack controls Home, icons, backgrounds and colours. The Theme page keeps CORE Worlds, Animations and Typeface. Switch back to Classic to restore its layout, icons, accent, time-of-day and High contrast settings or change colour mode. The profile stores a directory ID in `ui.ini`. A missing pack falls back to CORE Classic.
+Each pack controls Home, icons, backgrounds and colours. The Theme page keeps CORE Worlds, Animations and Typeface. Each world has one palette, light or dark, so Colour mode and the Control Center's Light/Dark tile belong to Classic. Switch back to Classic to restore its layout, icons, accent, time-of-day, High contrast and colour mode. The profile stores a directory ID in `ui.ini`. A missing pack falls back to CORE Classic.
 
 ## More worlds
 
@@ -11,9 +11,11 @@ Each pack controls Home, icons, backgrounds and colours. The Theme page keeps CO
 | Zero Trace · `zerotrace` | Phosphor-green terminal with a scanning globe, a spectrum display and a memory game called Hex Echo. Memorize A–F, press A, then enter the sequence. | Columns of bits clear across both panels. |
 | Violet Rush · `violet` | Neon city with passing traffic, floating tiles and a Night Mix sequencer with segmented meters. | Twin neon lines sweep away from the hinge. |
 | Tactile · `tactile` | Leather writing desk with brass fittings, walnut shelves, glossy icons and Music Box with round switches and faders. | Brass-edged covers slide apart. |
-| Retro Pearl · `shell` | Frosted LCD grids, a silver cartridge strip, original pixel-art icons, and Beat Box. Its ElevenLabs bell loop plays on Home when menu music is enabled, with short matching controls and lid cues. | Two panels fold away from the hinge. |
+| Retro Pearl · `shell` | A live clock and monthly calendar sit above a sliding strip of original pixel-art tiles. Tap a side tile to center it. Tap it again or press Open to launch. Down moves to the dock. Its ElevenLabs bell loop plays on Home when menu music is enabled, with short matching controls and lid cues. | Two panels fold away from the hinge. |
+| Sunfruit · `sunfruit` | Tropical orchard with drifting butterflies, fruit charms and Sun Jam. | Golden tips lift the canopy away. |
+| Frostfjord · `summit` | A Nordic peak in the aurora, blowing snow, carved ice tiles and Ice Bells. | Wind sweeps away bands of ice. |
 
-Each pack has an original 48-second instrumental and nine feedback sounds. Night Mix and Music Box use the Beat Box controls below. Hex Echo uses the Reef Echo rules.
+Each pack has an original 48-second instrumental and nine feedback sounds. Night Mix, Music Box, Sun Jam and Ice Bells use the Beat Box controls below. Hex Echo uses the Reef Echo rules.
 
 ## Play on the Home dock
 
@@ -30,9 +32,9 @@ Copy [Crystal](../themes/worlds/crystal) or [Pocket Room](../themes/worlds/room)
 | File | Role |
 | --- | --- |
 | world.ini | Schema 1, name, materials, motion, layout styles, focus coordinates and particle settings |
-| light.ini, dark.ini | The standard launcher palettes |
+| palette.ini | The pack's only palette, in the standard launcher format. `mode=dark` or `mode=light` tells the launcher how to draw shadows, glass and the status symbols around it. Packs without it use their `light.ini` |
 | scene.bmp, base.bmp | Upper artwork below the status strip and lower artwork. Target 640 × 432 and 640 × 480 proportions |
-| icons/*.bmp | Transparent 128 × 128 icons. See Tactile for the extended set |
+| icons/*.bmp | Transparent 128 × 128 icons. See Tactile, Sunfruit or Frostfjord for the extended set. Optional `system`, `sliders`, `save`, `load`, `shader`, `restart`, `home`, `battery`, `sleep`, `vibrate`, `touch`, `info`, `trash`, `fast` and `book` give rows and game menu tiles their own art. Without them a row uses related art (`settings`, `palette`, `power`, `daylight`, `library`) or the built-in symbol |
 | hide.bmp, paper.bmp | Optional leather header and paper card textures. Use Tactile as a sizing reference |
 | screens.txt | Optional per-screen layouts, spacing, icons and transition paths |
 | views.txt | Optional layout settings for each area of the launcher |
@@ -45,16 +47,16 @@ Choose home style `orbit` or `shelf`, library `current` or `rack`, settings `bub
 
 ### Create and preview a world
 
-Build the host launcher once. The following commands create a copy of Crystal, render two pages, then render the full preview set in dark mode.
+Build the host launcher once. The following commands create a copy of Crystal, render two pages, then render the full preview set.
 
 ```sh
 python3 tools/build.py host
 python3 tools/world.py new tidepool --base crystal
 python3 tools/world.py preview tidepool --page controls --page sound
-python3 tools/world.py preview tidepool --dark
+python3 tools/world.py preview tidepool
 ```
 
-Use `--base room` to start with paper controls. Any installed pack can be used as a base. Set the optional `finish` field in `world.ini` to `terminal`, `neon` or `leather` to style the launcher controls and Home scene. For the bundled geometry use shelf rows with terminal and orbit rows with neon or leather. The material still supplies the base widget geometry and the app and game palette conventions. The tool refuses to overwrite an existing pack. It uses an isolated profile and writes both panels into each BMP in `build/worlds/tidepool/light` or `dark`. A preview fails if the launcher falls back to Classic. The preview set covers direct launcher entries. Use interactive preview for game menus, content-dependent views and motion.
+Use `--base room` to start with paper controls. Any installed pack can be used as a base. Set the optional `finish` field in `world.ini` to `terminal`, `neon`, `lcd`, `orchard`, `frost` or `leather` to style the launcher controls and Home scene. For the bundled geometry use shelf rows with terminal, LCD or frost and orbit rows with neon, leather or orchard. Orchard and frost take every control colour from the pack's palette: an active capsule uses `accent` with `on_accent` text, a resting one `panel` with `ink`, and shadows follow `line` and `background`. LCD replaces the Home rows with a single horizontal strip and uses the launcher clock and calendar. LCD and leather use three columns in Settings. Neon offsets alternating rows in its four-column layout. The material still supplies the base widget geometry and the app and game palette conventions. The tool refuses to overwrite an existing pack. It uses an isolated profile and writes both panels into each BMP in `build/worlds/tidepool`. A preview fails if the launcher falls back to Classic. The preview set covers direct launcher entries. Use interactive preview for game menus, content-dependent views and motion.
 
 ### Screen layouts and motion
 
@@ -88,7 +90,7 @@ AppKit authors can use `world_box(classic, glass, paper)` inside an app to pick 
 
 ### Area defaults
 
-Set `activity=reef` or `activity=beats` in the manifest. The optional `views.txt` groups launcher pages into areas. See [Crystal](../themes/worlds/crystal/views.txt) and [Pocket Room](../themes/worlds/room/views.txt) for all area IDs. Each row specifies the area, upper status strip position, standard heading alignment and wallpaper opacity for secondary pages.
+Set `activity=reef` or `activity=beats` in the manifest. The optional `activity_name` (1–24 characters) names it on the Home dock, the status strip and its own screen. Without it the finish picks a name, such as Night Mix or Beat Box. The optional `views.txt` groups launcher pages into areas. See [Crystal](../themes/worlds/crystal/views.txt) and [Pocket Room](../themes/worlds/room/views.txt) for all area IDs. Each row specifies the area, upper status strip position, standard heading alignment and wallpaper opacity for secondary pages.
 
 ```
 settings bottom left 72
@@ -113,9 +115,9 @@ Use all six actions exactly once in up to four non-overlapping rows within the f
 
 ### Post-PIN reveal
 
-Run `python3 tools/world.py unlock crystal` or `python3 tools/world.py unlock room --dark` for a four-second demonstration. The preview writes a disposable profile in a temporary directory, enters its sample PIN and opens Home. It leaves your player profiles untouched.
+Run `python3 tools/world.py unlock crystal` or `python3 tools/world.py unlock room` for a four-second demonstration. The preview writes a disposable profile in a temporary directory, enters its sample PIN and opens Home. It leaves your player profiles untouched.
 
-In `world.ini`, choose `unlock=surf` for the wave and fish or `unlock=shutters` for folding paper. Other options are `decode`, `horizon` and `folio`. Omit this setting or choose `none` for the standard transition. The destination profile supplies the theme. Successful PIN entry also triggers the effect when opening a protected setting. PIN creation, mistakes, cancellation, ordinary wake and unprotected profile selection skip it.
+In `world.ini`, choose `unlock=surf` for the wave and fish or `unlock=shutters` for folding paper. Other options are `decode`, `horizon`, `folio`, `bloom` and `blizzard`. Omit this setting or choose `none` for the standard transition. The destination profile supplies the theme. Successful PIN entry also triggers the effect when opening a protected setting. PIN creation, mistakes, cancellation, ordinary wake and unprotected profile selection skip it.
 
 The reveal lasts up to 720 ms over the live destination. Input dismisses it and continues to the page. Turning off interface animations skips the visual effect. Menu sound settings govern the cue. Crystal and Pocket Room use variations of their open and confirm sounds in `sounds/lid-open.wav`, shared with wake.
 

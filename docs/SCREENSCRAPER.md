@@ -3,9 +3,31 @@
 Fetch covers, descriptions, screenshots and manuals for your games. **Settings → Library → Artwork sources**, pick a
 source, then **Fetch missing artwork**. It runs in the background, can be stopped, and keeps what it downloaded.
 
-[Sources](#sources) · [Fixing misses](#unmatched-games-and-corrections) · [Game info](#game-information-and-extra-pictures) ·
+[Custom covers](#custom-covers) · [Sources](#sources) · [Fixing misses](#unmatched-games-and-corrections) · [Game info](#game-information-and-extra-pictures) ·
 [Filtering](#filtering-by-game-information) · [ScreenScraper](#screenscraper-optional-with-your-own-account) ·
 [Manuals](#manuals) · [How it works](#how-it-works)
+
+## Custom covers
+
+**CORE OS 0.9.4 and later** supports custom box art on every system. No account or internet connection is needed.
+
+1. Open the folder containing the ROM and create a folder named `Imgs` (capital I).
+2. Save your PNG inside `Imgs`. A 300×300 image works.
+3. Match the ROM filename exactly, including capitalization, spaces and region tags. Replace only the last extension
+   with `.png`. Use the filename on the card even if the library shows a different title.
+
+| Game | Cover |
+| --- | --- |
+| `roms/nds/Game.nds` | `roms/nds/Imgs/Game.png` |
+| `roms/gba/Favorites/Game (USA).zip` | `roms/gba/Favorites/Imgs/Game (USA).png` |
+| `roms/pico8/Cart.p8.png` | `roms/pico8/Imgs/Cart.p8.png` |
+
+For folder-based games such as ScummVM and unpacked EasyRPG games, use the game folder's name and put `Imgs`
+beside that folder. For example, `roms/scummvm/Game/` uses `roms/scummvm/Imgs/Game.png`.
+
+The library shows your PNG first and keeps the existing cover. **Fetch missing artwork** skips games with a matching
+PNG. If you fetch a new cover, download one from RomM or choose a screenshot, remove or rename the PNG to see the
+new cover. If the PNG won’t open, the library falls back to the existing cover or game icon.
 
 ## Sources
 

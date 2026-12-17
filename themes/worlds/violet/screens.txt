@@ -8,7 +8,7 @@ StartingGames island play bottom center 104 80 32 70 -42
 Homebrew island globe bottom center 104 82 32 71 -42
 RomSetup island library bottom center 104 84 32 72 -42
 Discover island library bottom center 104 80 32 73 -42
-Systems island grid bottom center 104 82 32 74 -42
+Systems island games bottom center 104 82 32 74 -42
 
 # settings
 Settings island settings top center 104 82 32 77 -42
@@ -91,6 +91,7 @@ PortFiles island files bottom center 104 82 32 68 -42
 # journal
 Journal island clock bottom center 104 82 32 71 -42
 Statistics cove clock bottom center 104 84 32 72 -42
+Passport cove clock bottom center 104 84 32 72 -42
 Achievements cove heart bottom center 104 80 32 73 -42
 
 # apps

@@ -42,6 +42,9 @@ void App::review_artwork() {
     std::vector<std::string> names;
     std::vector<size_t> targets;
     for (size_t i = 0; i < model.games.size(); i++) {
+        if (has_local_cover(model.games[i])) {
+            continue;
+        }
         auto result = fields(item_folder(i) / "artwork-status.ini");
         std::error_code ec;
         if (!fs::exists(item_folder(i) / "box.bmp", ec) || result["state"] == "error" || result["state"] == "missing") {

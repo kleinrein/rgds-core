@@ -69,16 +69,33 @@ void App::start_view_motion(Uint32 now, ViewTravel route) {
         const auto finish = world().finish;
         view_motion.world_duration = finish == F::Terminal ? 150 : finish == F::Leather ? 245 :
                                      finish == F::Neon ? 210 : world().tide ? 235 : 185;
-        // Keep text at native scale. The page vector defines a short, reversible approach.
+        // Short, reversible paths keep text at native scale. A brisk start suits
+        // a switch or an LCD tab. Floating subjects settle over a longer arc.
+        view_motion.world_velocity = finish == F::Terminal ? 2.6 : finish == F::LCD ? 2.2 :
+                                     finish == F::Frost ? 1.9 : finish == F::Leather ? 1.25 :
+                                     world().tide ? 1.05 : 1.55;
         view_motion.enter_x /= 2;
         view_motion.enter_y /= 2;
         view_motion.bend /= 2;
-        if (finish == F::Leather) {
-            view_motion.enter_x = 96;
+        if (finish == F::Orchard) {
+            view_motion.world_duration = 220;
+            view_motion.enter_y = 45;
+            view_motion.bend = 17;
+        } else if (finish == F::Frost) {
+            view_motion.world_duration = 175;
+            view_motion.enter_x = 62;
+            view_motion.enter_y = -18;
+            view_motion.bend = 0;
+        } else if (finish == F::Leather) {
+            view_motion.enter_x = 52;
             view_motion.enter_y = view_motion.bend = 0;
         } else if (finish == F::Standard && world().tide) {
             view_motion.enter_y = 36;
             view_motion.enter_x /= 3;
+        }
+        if (route == ViewTravel::Back) {
+            view_motion.world_duration = view_motion.world_duration * 9 / 10;
+            view_motion.world_velocity = std::max(1.8, view_motion.world_velocity);
         }
         world_destination_ready = false;
     }

@@ -40,6 +40,17 @@ extern "C" int SDL_NumJoysticks(){return 0;}
 extern "C" int SDL_PollEvent(SDL_Event*){return 0;}
 extern "C" int SDL_WaitEventTimeout(SDL_Event* e,int){
  static Uint32 began=SDL_GetTicks();static int next=0;
+ if(const char* device=SDL_getenv("RGDS_TEST_HOME_Y")){
+  SDL_Delay(10);
+  if(next==2 || SDL_GetTicks()-began<Uint32(next ? 650 : 300))return 0;
+  *e={};
+  if(*device=='p'){
+   e->type=SDL_JOYBUTTONDOWN;e->jbutton.button=next ? 0 : 2;
+  }else{
+   e->type=SDL_KEYDOWN;e->key.keysym.sym=next ? SDLK_a : SDLK_y;
+  }
+  ++next;return 1;
+ }
  const int times[]={100,150,200,260,320,650,720};
  const SDL_Keycode keys[]={SDLK_HOME,SDLK_HOME,SDLK_DOWN,SDLK_a,SDLK_a,SDLK_y,SDLK_a};
  SDL_Delay(10);if(next==7 || SDL_GetTicks()-began<Uint32(times[next]))return 0;
@@ -61,7 +72,7 @@ extern "C" int SDL_WaitEventTimeout(SDL_Event* e,int){
     def tearDownClass(cls):
         cls.temp.cleanup()
 
-    def exercise(self, acknowledge, sounds=False):
+    def exercise(self, acknowledge=False, sounds=False, home_y=None):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             data = root / 'data'
@@ -82,6 +93,8 @@ extern "C" int SDL_WaitEventTimeout(SDL_Event* e,int){
                 SDL_VIDEODRIVER='dummy',
                 SDL_AUDIODRIVER='dummy'
             )
+            if home_y:
+                env['RGDS_TEST_HOME_Y'] = home_y
             child = subprocess.Popen(
                 [
                     str(BINARY), '--cache-report',
@@ -119,6 +132,9 @@ extern "C" int SDL_WaitEventTimeout(SDL_Event* e,int){
                     child.kill()
                     child.wait()
             self.assertEqual(child.returncode, 0, output + errors)
+            if home_y:
+                self.assertEqual(read_fields(request).get('action'), 'quit')
+                return
             self.assertTrue(seen_save, 'Opening hardware presses must not immediately close the menu')
             if sounds:
                 counts = json.loads((root / 'report').read_text())['sound_counts']
@@ -126,6 +142,11 @@ extern "C" int SDL_WaitEventTimeout(SDL_Event* e,int){
                     counts[10], int(acknowledge), 'Save reward must follow the matching completed acknowledgement'
                 )
             self.assertEqual(read_fields(request)['action'], 'slot-undo' if acknowledge else 'slot-save:0')
+
+    def test_y_then_a_confirms_return_home(self):
+        for device in ('pad', 'keyboard'):
+            with self.subTest(device=device):
+                self.exercise(home_y=device)
 
     def test_old_status_cannot_unlock_a_save_or_allow_a_second_tap_to_replace_it(self):
         self.exercise(False)

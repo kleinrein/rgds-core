@@ -510,9 +510,10 @@ class PlayRuntimeTests(unittest.TestCase):
             self.assertEqual(settings.read_text(), "Volume = 90")
             # the internal resolution is per game, 1x unless the game's play.ini says otherwise
             self.assertEqual(plan["env"]["RGDS_3DS_SCALE"], "1")
-            play_options.save_scale(data, rom, 2)
-            self.assertEqual(emulators.tanuki_plan(data, rom, engine=engine)["env"]["RGDS_3DS_SCALE"], "2")
-            self.assertEqual(play_options.view(data, rom)["scale"], 2)
+            for scale in (1.25, 1.5, 1.75, 2, 2.25, 2.5, 2.75, 3):
+                play_options.save_scale(data, rom, scale)
+                self.assertEqual(emulators.tanuki_plan(data, rom, engine=engine)["env"]["RGDS_3DS_SCALE"], str(scale))
+                self.assertEqual(play_options.view(data, rom)["scale"], scale)
             play_options.save_scale(data, rom, 1)
             self.assertEqual(emulators.tanuki_plan(data, rom, engine=engine)["env"]["RGDS_3DS_SCALE"], "1")
             self.assertNotIn("scale", play_options.read_fields(play_options._path(data, rom)))

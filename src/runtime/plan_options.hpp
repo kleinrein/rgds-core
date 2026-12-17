@@ -1,4 +1,5 @@
 #pragma once
+#include "../platform/tanuki_scale.hpp"
 // What a launch plan reads besides the engine adapters: runtime/shaders.py, play_options.py, emulator_profiles.py,
 // controls.py (the stick bindings), dsiware.py, integration.py, achievements.py (the sign-in), audio.py (the
 // microphone), direct_display.available and activate.verify_engine. Each function names its Python original.
@@ -754,14 +755,14 @@ inline long long defaults_filter(const Fields& chosen) {
 // play_options.view: fit, second, frame, palette, colour, scale.
 struct View {
     std::string fit, second, frame, palette, colour;
-    int scale = 1;
+    std::string scale = "1";
 };
 
 inline View view(const fs::path& data, const fs::path& rom) {
     auto fields = read_fields(data / "library" / game_key(rom) / "play.ini");
     auto system = system_of(rom);
     auto defaults = system_defaults(data, system);
-    View v{"sharp", "companion", "off", PALETTES[0], CORRECTIONS[0], 1};
+    View v{"sharp", "companion", "off", PALETTES[0], CORRECTIONS[0], "1"};
     auto pick = [&](const Fields& from) {
         if (contains(FITS, get(from, "fit"))) {
             v.fit = get(from, "fit");
@@ -789,8 +790,7 @@ inline View view(const fs::path& data, const fs::path& rom) {
     }
     pick(own);
     auto scale = strip(get(fields, "scale"));
-    v.scale =
-        is_digits(scale) && scale.size() < 3 && (std::stoi(scale) >= 1 && std::stoi(scale) <= 3) ? std::stoi(scale) : 1;
+    v.scale = tanuki::valid_scale(scale) ? scale : "1";
     return v;
 }
 

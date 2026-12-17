@@ -1,0 +1,183 @@
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -432,6 +432,9 @@
+ 
+ if(SDL_SHARED)
+   add_library(SDL3-shared SHARED)
++  if(SDL_KMSDRM)
++    target_link_libraries(SDL3-shared PRIVATE drm)
++  endif()
+   add_library(SDL3::SDL3-shared ALIAS SDL3-shared)
+   SDL_AddCommonCompilerFlags(SDL3-shared)
+   if ("c_std_99" IN_LIST CMAKE_C_COMPILE_FEATURES)
+--- a/src/video/kmsdrm/SDL_kmsdrmopengles.c
++++ b/src/video/kmsdrm/SDL_kmsdrmopengles.c
+@@ -81,6 +81,112 @@
+     }
+ 
+     return true;
++}
++
++// RG DS Plus extension for SDL 3.2.24. Use the active primary plane only.
++// Geometry and FB_ID change together, without a modeset or a direct scanout
++// from an emulator texture. The EGL buffer stays owned until the flip event.
++#include <stdio.h>
++#include <xf86drm.h>
++#include <xf86drmMode.h>
++
++typedef struct {
++    uint32_t plane, prop[9];
++    int approved, current, panel;
++    bool stopped;
++} RGDSPlane;
++
++static void SDLCALL RGDS_FreePlane(void *userdata, void *ptr)
++{
++    (void)userdata;
++    SDL_free(ptr);
++}
++
++static RGDSPlane *RGDS_FindPlane(int fd, uint32_t crtc, SDL_PropertiesID props, int panel)
++{
++    static const char *const names[] = {"FB_ID","SRC_X","SRC_Y","SRC_W","SRC_H",
++                                         "CRTC_X","CRTC_Y","CRTC_W","CRTC_H"};
++    if (drmSetClientCap(fd, DRM_CLIENT_CAP_ATOMIC, 1)) return NULL;
++    drmModePlaneRes *list = drmModeGetPlaneResources(fd);
++    if (!list) return NULL;
++    RGDSPlane *found = NULL;
++    for (uint32_t i = 0; i < list->count_planes && !found; ++i) {
++        uint32_t id = list->planes[i];
++        drmModeObjectProperties *p = drmModeObjectGetProperties(fd, id, DRM_MODE_OBJECT_PLANE);
++        if (!p) continue;
++        RGDSPlane candidate = { .plane = id, .panel = panel };
++        bool primary = false, attached = false;
++        for (uint32_t j = 0; j < p->count_props; ++j) {
++            drmModePropertyRes *key = drmModeGetProperty(fd, p->props[j]);
++            if (!key) continue;
++            if (!SDL_strcmp(key->name, "type"))
++                primary = p->prop_values[j] == DRM_PLANE_TYPE_PRIMARY;
++            if (!SDL_strcmp(key->name, "CRTC_ID"))
++                attached = p->prop_values[j] == crtc;
++            for (int k = 0; k < 9; ++k)
++                if (!SDL_strcmp(key->name, names[k])) candidate.prop[k] = p->props[j];
++            drmModeFreeProperty(key);
++        }
++        drmModeFreeObjectProperties(p);
++        for (int k = 0; k < 9; ++k) if (!candidate.prop[k]) attached = false;
++        if (!primary || !attached) continue;
++        found = SDL_malloc(sizeof(*found));
++        if (found) {
++            *found = candidate;
++            if (!SDL_SetPointerPropertyWithCleanup(props, "rgds.plane", found, RGDS_FreePlane, NULL))
++                found = NULL;
++        }
++    }
++    drmModeFreePlaneResources(list);
++    return found;
++}
++
++static int RGDS_Submit(int fd, RGDSPlane *p, uint32_t fb, int q, bool test, bool *event)
++{
++    const bool top = p->panel == 1;
++    const int w = q ? (top ? 100 : 80) * q : 1024;
++    const int h = q ? 60 * q : 768;
++    const uint32_t values[] = {fb, 0, (uint32_t)((768 - h) / 2) << 16,
++        (uint32_t)w << 16, (uint32_t)h << 16, 0, (q && top) ? 77 : 0,
++        1024, (q && top) ? 614 : 768};
++    drmModeAtomicReq *req = drmModeAtomicAlloc();
++    if (!req) return -1;
++    int result = -1;
++    for (int k = 0; k < 9; ++k)
++        if (drmModeAtomicAddProperty(req, p->plane, p->prop[k], values[k]) < 0) goto done;
++    result = drmModeAtomicCommit(fd, req, test ? DRM_MODE_ATOMIC_TEST_ONLY :
++        DRM_MODE_ATOMIC_NONBLOCK | DRM_MODE_PAGE_FLIP_EVENT, event);
++done:
++    drmModeAtomicFree(req);
++    return result;
++}
++
++// The first frame after a size change uses the normal full panel. Only
++// advertise a crop to the application after a successful kernel test.
++static RGDSPlane *RGDS_Prepare(int fd, SDL_Window *window, SDL_DisplayData *display,
++                               struct gbm_bo *bo, uint32_t fb)
++{
++    SDL_PropertiesID props = SDL_GetWindowProperties(window);
++    int panel = (int)SDL_GetNumberProperty(props, "rgds.panel", 0);
++    if ((panel != 1 && panel != 2) || display->mode.hdisplay != 1024 ||
++        display->mode.vdisplay != 768) return NULL;
++    RGDSPlane *p = SDL_GetPointerProperty(props, "rgds.plane", NULL);
++    if (!p && !SDL_GetBooleanProperty(props,"rgds.probed",false)) {
++        SDL_SetBooleanProperty(props,"rgds.probed",true);
++        p = RGDS_FindPlane(fd, display->crtc->crtc_id, props, panel);
++        if (!p) fprintf(stderr,"RGDS no active primary for panel %d, keeping native output\n",panel);
++    }
++    int q = (int)SDL_GetNumberProperty(props,"rgds.request",0);
++    if (p && !p->stopped && q && q != p->approved) {
++        bool valid = q >= 4 && q <= 12 && KMSDRM_gbm_bo_get_height(bo) == 768 &&
++            (panel == 1 ? 100u : 80u) * q <= KMSDRM_gbm_bo_get_width(bo);
++        p->approved = valid && !RGDS_Submit(fd,p,fb,q,true,NULL) ? q : -q;
++        SDL_SetNumberProperty(props,"rgds.approved",p->approved);
++        fprintf(stderr,"RGDS test plane %u panel %d scale %d/4 %s\n",
++                p->plane,panel,q,p->approved == q ? "passed" : "fallback");
++        if (p->approved < 0) p->stopped = true;
++    }
++    return p;
+ }
+ 
+ bool KMSDRM_GLES_SwapWindow(SDL_VideoDevice *_this, SDL_Window *window)
+@@ -170,9 +276,29 @@
+             flip_flags |= DRM_MODE_PAGE_FLIP_ASYNC;
+         }
+ 
+-        ret = KMSDRM_drmModePageFlip(viddata->drm_fd, dispdata->crtc->crtc_id,
+-                                     fb_info->fb_id, flip_flags, &windata->waiting_for_flip);
+-
++        RGDSPlane *p = RGDS_Prepare(viddata->drm_fd,window,dispdata,windata->next_bo,fb_info->fb_id);
++        SDL_PropertiesID props = SDL_GetWindowProperties(window);
++        int crop = (int)SDL_GetNumberProperty(props,"rgds.crop",0);
++        if (p && (p->current || crop)) {
++            ret = crop && crop != p->approved ? -1 :
++                RGDS_Submit(viddata->drm_fd,p,fb_info->fb_id,crop,false,&windata->waiting_for_flip);
++            if (ret) {
++                // The old front buffer is still scanned out. Keep it locked.
++                KMSDRM_gbm_surface_release_buffer(windata->gs,windata->next_bo);
++                windata->next_bo = windata->bo;
++                windata->bo = NULL;
++                p->stopped = true;
++                SDL_SetNumberProperty(props,"rgds.approved",0);
++                fprintf(stderr,"RGDS commit failed panel %d errno %d\n",p->panel,errno);
++                return SDL_SetError("RGDS plane commit failed");
++            }
++            if (p->current != crop)
++                fprintf(stderr,"RGDS active plane %u panel %d scale %d/4\n",p->plane,p->panel,crop);
++            p->current = crop;
++        } else {
++            ret = KMSDRM_drmModePageFlip(viddata->drm_fd, dispdata->crtc->crtc_id,
++                                         fb_info->fb_id, flip_flags, &windata->waiting_for_flip);
++        }
+         if (ret == 0) {
+             windata->waiting_for_flip = true;
+         } else {
+--- a/src/video/kmsdrm/SDL_kmsdrmvideo.c
++++ b/src/video/kmsdrm/SDL_kmsdrmvideo.c
+@@ -1365,13 +1365,18 @@
+      */
+     KMSDRM_GetModeToSet(window, &dispdata->mode);
+ 
++    // RG DS Plus can keep a 3x top screen in a wider backing buffer.
++    // The panel mode and window geometry remain unchanged.
++    uint32_t pitch_width = dispdata->mode.hdisplay;
++    if (pitch_width == 1024 && dispdata->mode.vdisplay == 768 &&
++        SDL_GetHintBoolean("RGDS_WIDE_BUFFER",false)) pitch_width = 1200;
+     windata->gs = KMSDRM_gbm_surface_create(viddata->gbm_dev,
+-                                            dispdata->mode.hdisplay, dispdata->mode.vdisplay,
++                                            pitch_width, dispdata->mode.vdisplay,
+                                             surface_fmt, surface_flags);
+     if (!windata->gs && errno == ENOSYS) {
+         // Try again without the scanout flags, needed on NVIDIA drivers
+         windata->gs = KMSDRM_gbm_surface_create(viddata->gbm_dev,
+-                                                dispdata->mode.hdisplay, dispdata->mode.vdisplay,
++                                                pitch_width, dispdata->mode.vdisplay,
+                                                 surface_fmt, 0);
+     }
+     if (!windata->gs) {

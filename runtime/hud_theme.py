@@ -50,7 +50,8 @@ def hud_theme(app, data):
         if re.fullmatch(r"[a-z0-9_-]{1,48}", world):
             folder = Path(app) / "themes/worlds" / world
             if (folder / "scene.bmp").is_file() and read_fields(folder / "world.ini").get("schema") == "1":
-                palette = read_fields(folder / f"{mode}.ini")
+                # A world has one palette (palette.ini; light.ini in packs from before).
+                palette = read_fields(folder / ("palette.ini" if (folder / "palette.ini").is_file() else "light.ini"))
                 if palette.get("schema") == "1":
                     theme = palette
                     custom = True

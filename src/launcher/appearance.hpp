@@ -6,7 +6,7 @@ std::map<fs::path, std::optional<std::string>> App::read_theme_source() {
     std::map<fs::path, std::optional<std::string>> result;
     std::vector<fs::path> paths{o.themes / "light.ini", o.themes / "dark.ini", o.theme};
     if (world_index) {
-        for (auto file : {"world.ini", "light.ini", "dark.ini", "layers.txt", "home.txt", "views.txt", "screens.txt"}) {
+        for (auto file : {"world.ini", "palette.ini", "light.ini", "layers.txt", "home.txt", "views.txt", "screens.txt"}) {
             paths.push_back(world().root / file);
         }
     }
@@ -29,10 +29,10 @@ void App::select_theme() {
             break;
         }
     }
-    preferences.use_world_look(world_index != 0);
+    preferences.use_world_look(world_index != 0, world_index && world().night);
     if (settings.page == Page::Appearance && settings.focus >= theme_rows()) settings.focus = 0;
     if (world_index) {
-        theme = preferences.dark ? world().dark : world().light;
+        theme = world().palette;
     } else {
         theme = preferences.dark ? dark_theme : light_theme;
     }

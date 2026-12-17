@@ -30,7 +30,9 @@ int main(int argc,char**argv){
  rgds::Preferences prefs;assert(!prefs.view_animations && prefs.animations);
  rgds::ViewMotion panelMotion;
  panelMotion.world_duration=220;panelMotion.enter_x=96;
+ for(double velocity : {1.05,1.25,1.4,1.55,1.8,1.9,2.2,2.6})
  for(auto route : {rgds::ViewTravel::Forward,rgds::ViewTravel::Back}){
+  panelMotion.world_velocity=velocity;
   panelMotion.start(100,route);
   assert(panelMotion.pose(100).x==(route==rgds::ViewTravel::Forward?96:-96));
   for(unsigned n=101;n<=320;n++){

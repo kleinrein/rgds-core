@@ -49,7 +49,35 @@ panfrost_bo_cache_evict_stale_bos(""")
     a=s.index('panfrost_bo_cache_evict_all(struct panfrost_device *dev)')
     b=s.index('int\npanfrost_bo_mmap')
     s=s[:a]+s[a:b].replace('panfrost_bo_free(entry);','panfrost_bo_munmap(entry);\n         panfrost_bo_free(entry);')+s[b:]
-    open(p,'w').write(s)
+# Bound only idle buffers. The age limit alone retains multiple complete
+# framebuffer generations during a series of live resolution changes.
+if 'RGDS large BO limit' not in s:
+    anchor='   /* Add us to the bucket */'
+    sub(anchor, """   /* RGDS large BO limit. Each power-of-two bucket gets 12 MiB
+    * from 512 KiB up. Prefer recently returned storage. Small hot
+    * allocations stay on the original constant-time path. */
+   if (panfrost_bo_size(bo) >= 512 * 1024) {
+      const size_t limit = 12 * 1024 * 1024;
+      size_t bytes = panfrost_bo_size(bo);
+      if (bytes > limit) {
+         pthread_mutex_unlock(&dev->bo_cache.lock);
+         return false;
+      }
+      list_for_each_entry(struct panfrost_bo, entry, bucket, bucket_link)
+         bytes += panfrost_bo_size(entry);
+      list_for_each_entry_safe(struct panfrost_bo, entry, bucket, bucket_link) {
+         if (bytes <= limit)
+            break;
+         bytes -= panfrost_bo_size(entry);
+         list_del(&entry->bucket_link);
+         list_del(&entry->lru_link);
+         panfrost_bo_munmap(entry);
+         panfrost_bo_free(entry);
+      }
+   }
+
+""" + anchor)
+open(p,'w').write(s)
 print('patched')
 # glthread packs every draw from a buffer without the index range glDrawRangeElements* gives it, and
 # the driver thread then scans each draw's indices for the vertex range Panfrost's vertex job needs (a

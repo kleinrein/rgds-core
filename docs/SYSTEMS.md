@@ -10,6 +10,8 @@ Turn on **Settings → Library → Systems → All systems** to see systems othe
 
 Folders are under `/data/roms` (the card's games partition). `.zip` and `.7z` archives work when kept in the system's folder; elsewhere a `.zip` is taken as a DS game.
 
+For [custom box art](SCREENSCRAPER.md#custom-covers) in 0.9.4 and later, put an `Imgs` folder in the same directory as the game. For example, `gba/Game.gba` uses `gba/Imgs/Game.png`.
+
 | System | Folder | Files |
 | --- | --- | --- |
 | Nintendo DS, DSiWare | `nds` | `.nds` `.dsi` `.srl` `.cia` |
@@ -142,7 +144,7 @@ Bring your own MADrigal `.mgw` simulators. Each machine is laid out over both sc
 
 - Start and Select (and L, R) are Game A and Game B, L2 is Time, R2 is ACL.
 - There are no checkpoints or rewind; the simulators keep their own scores.
-- Covers come from **Find artwork**.
+- Use **Find artwork** or add a [custom PNG cover](SCREENSCRAPER.md#custom-covers).
 
 ## Arcade
 

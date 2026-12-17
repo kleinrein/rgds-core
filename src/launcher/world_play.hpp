@@ -222,7 +222,8 @@ void App::toy_panel(SDL_Renderer* r, int y, bool lower) {
             else world_gel(r, {195, y + 77, 250, 50}, true);
             const std::string title =
                 toy.won ? (hex ? "Decoded!" : "Reef complete!") : std::string(world().activity_name()) + "   " + std::to_string(toy.length - 2) + " / 6";
-            raw_label_colour(r, title, 320 - label_width(title, 22, false) / 2, y + 88, 22, {255, 255, 255}, 246);
+            raw_label_colour(r, title, 320 - label_width(title, 22, false) / 2, y + 88, 22,
+                             hex ? Color{255, 255, 255} : world_gel_ink(true), 246);
             for (int i = 0; i < toy.length; ++i) {
                 const int x = 320 + (2 * i - toy.length + 1) * 36;
                 if (toy.study || i < toy.progress) {

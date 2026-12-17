@@ -213,12 +213,12 @@ struct GalleryPicture {
     fs::path path;
 };
 
-inline std::vector<GalleryPicture> gallery_pictures(const fs::path& folder) {
+inline std::vector<GalleryPicture> gallery_pictures(const fs::path& folder, bool local = false) {
     std::vector<GalleryPicture> pictures;
     std::error_code ec;
     for (auto [name, file] :
          {std::pair{"Cover", "box.bmp"}, {"Title screen", "title.bmp"}, {"Screenshot", "snap.bmp"}}) {
-        if (fs::is_regular_file(folder / file, ec)) {
+        if ((local && std::string(file) == "box.bmp") || fs::is_regular_file(folder / file, ec)) {
             pictures.push_back({name, folder / file});
         }
     }

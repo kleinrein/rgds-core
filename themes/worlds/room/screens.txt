@@ -91,6 +91,7 @@ PortFiles ledger files bottom left 56 72 -52 -8 14
 # journal
 Journal ticket clock bottom center 96 72 68 6 -22
 Statistics ledger clock bottom center 125 80 -52 -8 14
+Passport ledger clock bottom center 125 80 -52 -8 14
 Achievements ledger heart bottom left 125 80 -52 -8 14
 
 # apps

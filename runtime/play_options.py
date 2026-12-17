@@ -637,9 +637,9 @@ def frame_known(data, rom, frame):
 # (Settings > Library > System defaults). The same keys as a game's play.ini, plus `filter` (a shader id).
 # A game's own play.ini holds a key only where the game differs from this.
 BUILT_IN = {"fit": "sharp", "second": "companion", "frame": "off", "palette": PALETTES[0], "colour": CORRECTIONS[0]}
-# Tanuki3DS's internal resolution, per game only: 2x fits NSMB2 and 3D Land (about 7 ms of GPU a frame with
-# little pixel work), not Mario Kart 7's races. It takes effect at the next launch, so it is saved, not applied.
-SCALES = (1, 2, 3)
+# Match the canonical values in src/platform/tanuki_scale.hpp.
+SCALES = (1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 2.75, 3)
+SCALE_VALUES = {str(value): value for value in SCALES}
 
 
 def defaults_path(data, system):
@@ -675,7 +675,7 @@ def view(data, rom):
     if fields.get("palette") in PALETTES: shown["palette"] = fields["palette"]
     if fields.get("colour") in CORRECTIONS: shown["colour"] = fields["colour"]
     scale = fields.get("scale", "").strip()
-    shown["scale"] = int(scale) if scale.isdigit() and int(scale) in SCALES else 1
+    shown["scale"] = SCALE_VALUES.get(scale, 1)
     return shown
 
 
@@ -686,7 +686,7 @@ def save_scale(data, rom, scale):
     fields = read_fields(path)
     fields["schema"] = 1
     if scale == 1: fields.pop("scale", None)
-    else: fields["scale"] = str(scale)
+    else: fields["scale"] = f"{scale:g}"
     path.parent.mkdir(parents=True, exist_ok=True)
     write_fields(path, fields)
 

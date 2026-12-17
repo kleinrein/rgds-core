@@ -1,0 +1,63 @@
+--- a/src/video/shadergen_fs.c
++++ b/src/video/shadergen_fs.c
+@@ -101,7 +101,8 @@
+ }
+ 
+ void write_lut_read(DynString* s, FragConfig* fcfg, int lutNum, char* name) {
+-    ds_printf(s, "texture(lightLuts, vec2(");
++    // Lighting tables have one level and linear filtering in both directions.
++    ds_printf(s, "textureLod(lightLuts, vec2(");
+     if (fcfg->llutAbs & BIT(4 * lutNum + 1)) {
+         // to ensure proper clamping we need to multiply by the size of the
+         // texture
+@@ -110,7 +111,7 @@
+     } else {
+         ds_printf(s, "abs(%s)", lutinput_str(fcfg->llutSel >> 4 * lutNum & 7));
+     }
+-    ds_printf(s, ", %s)).r", name);
++    ds_printf(s, ", %s), 0.0).r", name);
+     int scaleExp = (sbit(3))(fcfg->llutScale >> 4 * lutNum);
+     if (scaleExp != 0) {
+         float scale = powf(2, scaleExp);
+@@ -270,9 +271,9 @@
+         }
+         if (envLuts & BIT(LLUT_DA) && !(fcfg->lconfig1.distattn & BIT(i))) {
+             ds_printf(s,
+-                      "float A_%d = texture(lightLuts, vec2(\n"
++                      "float A_%d = textureLod(lightLuts, vec2(\n"
+                       "light[%d].attn_bias + light[%d].attn_scale * dist,\n"
+-                      "LUT_DA_BASE + %d)).r;\n",
++                      "LUT_DA_BASE + %d), 0.0).r;\n",
+                       i, i, i, i);
+             ds_printf(s, "cp_%d *= A_%d;\n", i, i);
+             ds_printf(s, "cs_%d *= A_%d;\n", i, i);
+--- a/src/video/renderer_gl.c
++++ b/src/video/renderer_gl.c
+@@ -1905,8 +1905,26 @@
+     int dstX1 = SCREEN_HEIGHT * render_scale();
+     int dstY1 = vflip ? 0 : SCREEN_WIDTH(screenid) * render_scale();
+ 
++    // The screen target is private. A complete replacement needs none of
++    // the preceding contents. Preserve partial transfers and scaled filtering.
++    bool exact = srcX1 == dstX1 && srcY1 - srcY0 == abs(dstY1 - dstY0);
++    if (panel_exchange && exact && srcY0 >= 0 && srcY1 <= fb->height * render_scale() &&
++        srcX1 <= fb->width * render_scale() && target && fb->fbo != target) {
++        static bool checked;
++        static PFNGLINVALIDATEFRAMEBUFFERPROC invalidate;
++        if (!checked) {
++            checked = true;
++            if (SDL_GL_ExtensionSupported("GL_ARB_invalidate_subdata"))
++                invalidate = (PFNGLINVALIDATEFRAMEBUFFERPROC)SDL_GL_GetProcAddress("glInvalidateFramebuffer");
++            fprintf(stderr, "Screen transfer discard %d\n", invalidate != NULL);
++        }
++        if (invalidate) {
++            const GLenum attachment = GL_COLOR_ATTACHMENT0;
++            invalidate(GL_DRAW_FRAMEBUFFER, 1, &attachment);
++        }
++    }
+     glBlitFramebuffer(srcX0, srcY0, srcX1, srcY1, dstX0, dstY0, dstX1, dstY1,
+-                      GL_COLOR_BUFFER_BIT, GL_LINEAR);
++                      GL_COLOR_BUFFER_BIT, exact ? GL_NEAREST : GL_LINEAR);
+ 
+     // make sure this gets rebound before next draw
+     glBindFramebuffer(GL_FRAMEBUFFER, gpu->curfb->fbo);

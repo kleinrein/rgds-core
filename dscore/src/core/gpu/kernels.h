@@ -14,22 +14,21 @@
 
 namespace ds::gpu::kern {
 
+// Four RGB666 samples plus rounding fit independently in each byte
+// (4 * 63 + 2 = 254). Discard the high byte containing summed alpha.
+inline u32 average_rgb666(u32 a, u32 b, u32 c, u32 d) {
+  return ((a + b + c + d + 0x020202u) >> 2) & 0x3F3F3Fu;
+}
+
 // Display-only four-sample resolve. DS alpha 0 means absent; present alpha
 // uses (a+1)/32. Average premultiplied colours so transparent edge texels
 // cannot produce dark fringes. Native guest pixels never use this filter.
 inline Pixel rgds_filter4(Pixel a, Pixel b, Pixel c, Pixel d) {
-  // Supersampling often lands inside one flat polygon or texture texel.
-  if (a == b && a == c && a == d) {
-    return (a >> 24) ? a : 0;
-  }
+  // Equal coverage needs no alpha weighting.
   const u32 aa = a >> 24, ab = b >> 24, ac = c >> 24, ad = d >> 24;
-  if (aa == ab && aa == ac && aa == ad) {
-    if (!aa) {
-      return 0;
-    }
-    const u32 rb = (((a & 0xFF00FF) + (b & 0xFF00FF) + (c & 0xFF00FF) + (d & 0xFF00FF) + 0x020002) >> 2) & 0xFF00FF;
-    const u32 g = (((a & 0xFF00) + (b & 0xFF00) + (c & 0xFF00) + (d & 0xFF00) + 0x0200) >> 2) & 0xFF00;
-    return (aa << 24) | rb | g;
+  if (((a ^ b) | (a ^ c) | (a ^ d)) < 0x01000000u) {
+    const u32 rgb = average_rgb666(a, b, c, d);
+    return aa ? (aa << 24) | rgb : 0;
   }
   const u32 wa = aa ? aa + 1 : 0, wb = ab ? ab + 1 : 0, wc = ac ? ac + 1 : 0, wd = ad ? ad + 1 : 0;
   const u32 total = wa + wb + wc + wd, coverage = (total + 2) / 4;
@@ -43,6 +42,64 @@ inline Pixel rgds_filter4(Pixel a, Pixel b, Pixel c, Pixel d) {
     out |= ((sum + total / 2) / total) << shift;
   }
   return out;
+}
+
+// Same RGB666 expansion and channel order as output_line with brightness off.
+inline u32 panel_pixel(u32 c) {
+  c &= 0x3F3F3Fu;
+  return __builtin_bswap32((c << 10) | (((c >> 4) & 0x030303u) << 8) | 255u);
+}
+
+// Smooth 3D at zero scroll, with no master brightness or special effects.
+// An opaque 3D sample replaces its background even for Blend3D. Two DS
+// columns span five panel samples, repeating every 2 * Scale source texels.
+template <u32 Scale>
+inline void resolve_opaque(const u32* top, const u32* bottom, u32* dst) {
+  for (u32 x = 0; x < SCREEN_W; x += 2, dst += 5) {
+    for (u32 p = 0; p < 5; ++p) {
+      const u32 a = x * Scale + (4 * p + 1) * Scale / 10;
+      const u32 b = x * Scale + (4 * p + 3) * Scale / 10;
+      dst[p] = panel_pixel(average_rgb666(top[a], top[b], bottom[a], bottom[b]));
+    }
+  }
+}
+
+inline bool opaque_panel_row(u32 scale, const Engine2D::EnhancedPlan& plan, const u32* top, const u32* bottom,
+                             u32* dst) {
+  if (scale < 3 || scale > 5) {
+    return false;
+  }
+  // All five alpha bits must be set at every texel. One uncovered texel
+  // sends the row through the general compositor before any output is written.
+  u32 coverage = ~0u;
+  for (u32 i = 0; i < SCREEN_W * scale; ++i) {
+    coverage &= top[i] & bottom[i];
+  }
+  if ((coverage >> 24) != 31) {
+    return false;
+  }
+  switch (scale) {
+  case 3:
+    resolve_opaque<3>(top, bottom, dst);
+    break;
+  case 4:
+    resolve_opaque<4>(top, bottom, dst);
+    break;
+  case 5:
+    resolve_opaque<5>(top, bottom, dst);
+    break;
+  }
+  for (u32 x = 0; x < SCREEN_W; ++x) {
+    if (plan.op[x] == Engine2D::Keep2D) {
+      const u32 pixel = panel_pixel(plan.constant[x]);
+      const u32 start = x * 5 / 2;
+      dst[start] = dst[start + 1] = pixel;
+      if (x & 1) {
+        dst[start + 2] = pixel;
+      }
+    }
+  }
+  return true;
 }
 
 // Direct colour (BGR555, bit 15 ignored) resolves by arithmetic, not table:

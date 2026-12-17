@@ -79,6 +79,7 @@ enum class Page {
     Nearby,        // Connectivity > Nearby: who may see you, befriending, your friends nearby (nearby_screen.hpp)
     Store,         // Home > Store: apps from our signed feed, by section (store_screen.hpp, runtime/app_store.py)
     StickCalibration, // Controls > Stick calibration: range and deadzones for both sticks (stick_screen.hpp)
+    Passport, // Playtime > X: the active player's stamp book
 };
 
 struct Preferences {
@@ -87,24 +88,29 @@ struct Preferences {
     // an unrelated setting (e.g. sound volume) is saved from inside a world.
     struct ClassicLook {
         int layout, background, accent;
-        bool rich, daylight, contrast;
+        bool rich, daylight, contrast, dark;
     };
     std::optional<ClassicLook> classic_look;
-    void use_world_look(bool active) {
+    // night: the world's own palette mode, which stands in for the colour mode while it is on.
+    void use_world_look(bool active, bool night = false) {
         if (active && !classic_look) {
-            classic_look = ClassicLook{home_layout, background, accent, rich_icons, time_of_day, high_contrast};
+            classic_look = ClassicLook{home_layout, background, accent, rich_icons, time_of_day, high_contrast, dark};
             home_layout = background = 1;
             accent = -1;
             rich_icons = true;
             time_of_day = false;
             high_contrast = false;
-        } else if (!active && classic_look) {
+        }
+        if (active) {
+            dark = night;
+        } else if (classic_look) {
             home_layout = classic_look->layout;
             background = classic_look->background;
             accent = classic_look->accent;
             rich_icons = classic_look->rich;
             time_of_day = classic_look->daylight;
             high_contrast = classic_look->contrast;
+            dark = classic_look->dark;
             classic_look.reset();
         }
     }

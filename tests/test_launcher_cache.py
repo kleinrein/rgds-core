@@ -10,9 +10,19 @@ import sys
 import tempfile
 import time
 import unittest
+import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
 BINARY = ROOT / "build/host/rgds-launcher"
+
+
+def red_png():
+    def chunk(tag, data):
+        return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data))
+
+    header = struct.pack(">IIBBBBB", 300, 300, 8, 2, 0, 0, 0)
+    pixels = (b"\0" + b"\xff\0\0" * 300) * 300
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(pixels)) + chunk(b"IEND", b""))
 
 
 @unittest.skipUnless(shutil.which("clang++") and shutil.which("sdl2-config"), "Requires host C++ and SDL headers")
@@ -40,7 +50,7 @@ void native(const fs::path& path,unsigned colour,const std::string& title){
  for(size_t i=0;i<title.size() && i<100;i++)bytes[0x540+i*2]=title[i];auto pending=path.string()+".pending";{std::ofstream file(pending,std::ios::binary);file.write(reinterpret_cast<const char*>(bytes.data()),bytes.size());}fs::rename(pending,path);
 }
 int main(int argc,char** argv){
- assert(argc==3);fs::path root=argv[1];std::string mode=argv[2];Game game{"Fixture",root/"fixture.nds",false};LibraryCache cache(root,8);auto folder=cache.folder(game);
+ assert(argc==3);fs::path root=fs::canonical(argv[1]);std::string mode=argv[2];Game game{"Fixture",root/"fixture.nds",false};LibraryCache cache(root,8);auto folder=cache.folder(game);
  if(mode=="metadata"){
   write(folder/"info.ini","title=Before\nyear=2026\n");write(folder/"banner.ini","title=Native title\n");write(folder/"stats.ini","seconds=125\nlast_played=2026-10-07\n");
   assert(cache.metadata(game).info["title"]=="Before");assert(cache.stats(game).seconds==125);
@@ -67,6 +77,51 @@ int main(int argc,char** argv){
   for(int i=0;i<count;i++)total+=cache.metadata(game).info["title"].size()+cache.metadata(game).banner["title"].size()+cache.stats(game).seconds;
   auto cached=std::chrono::duration_cast<std::chrono::microseconds>(Clock::now()-began).count();assert(total>0);assert(cache.counters.file_reads==reads && cache.counters.stamp_checks==checks);
   std::cout<<"{\"iterations\":"<<count<<",\"uncached_reads\":"<<count*3<<",\"warm_cache_reads\":0,\"warm_cache_stamp_checks\":0,\"uncached_us\":"<<uncached<<",\"cached_us\":"<<cached<<"}\n";
+ }else if(mode=="local"){
+  Sdl s;assert(s.Init(SDL_INIT_VIDEO)==0);
+  auto* canvas=s.CreateRGBSurfaceWithFormat(0,32,32,32,SDL_PIXELFORMAT_RGBA32);
+  auto* renderer=s.CreateSoftwareRenderer(canvas);assert(renderer);
+  {
+   Media media(s);
+   for(const auto& info:systems()){
+    std::string system=info.id;
+    if(system=="homebrew")continue; // a list of other systems' games
+    auto dir=root/system/"Nested";
+    auto ext=info.extensions.size()?*info.extensions.begin():".zip";
+    Game g{"Renamed",dir/(std::string("Game.v2")+ext),false,system};
+    if(system=="apps")g.path=dir/"Game.v2/app.ini";
+    if(system=="scummvm"){g.path=dir/"Game.v2/data/file";g.title="Game.v2";}
+    if(system=="easyrpg")g.path=dir/"Game.v2/RPG_RT.ldb";
+    auto png=dir/"Imgs/Game.v2.png", box=cache.folder(g)/"box.bmp";
+    assert(local_cover(g)==png);
+    fs::create_directories(png.parent_path());fs::create_directories(box.parent_path());
+    auto check=[&](int red){
+     assert(media.warm(renderer,box,false,&g));assert(media.draw(renderer,box,{0,0,32,32}));
+     std::array<unsigned char,32*32*4> pixels{};
+     assert(s.RenderReadPixels(renderer,nullptr,SDL_PIXELFORMAT_RGBA32,pixels.data(),32*4)==0);
+     assert(pixels[0]==red && pixels[1]==255-red);
+    };
+    assert(!media.warm(renderer,box,false,&g));
+    fs::copy_file(root/"fixture.png",png);assert(media.refresh());check(255);
+    media.request_thumb(renderer,box,&g);
+    for(int i=0;i<1000&&!media.thumb_known(renderer,box);i++){
+     media.adopt();std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    assert(media.thumb_ready(renderer,box));
+    bitmap(s,box,0,255);assert(media.refresh());check(255);
+    write(png,"broken");assert(media.refresh());check(0);
+    fs::remove(png);assert(media.refresh());check(0);
+   }
+   fs::remove_all(root/"scummvm/Nested");
+   assert(scan_system({root/"pico8"},"pico8").empty());
+   write(root/"pico8/Imgs/Cart.p8.png","cover");write(root/"pico8/Cart.p8.png","cart");
+   auto carts=scan_system({root/"pico8"},"pico8");assert(carts.size()==1);
+   assert(local_cover(carts.front())==root/"pico8/Imgs/Cart.p8.png");
+   write(root/"scummvm/Imgs/Game.png","cover");write(root/"scummvm/Game/data/file","game");
+   auto games=scan_system({root/"scummvm"},"scummvm");assert(games.size()==1);
+   assert(local_cover(games.front())==root/"scummvm/Imgs/Game.png");
+  }
+  s.DestroyRenderer(renderer);s.FreeSurface(canvas);s.Quit();
  }else if(mode=="bmp-budget"){
   Sdl s;assert(s.Init(SDL_INIT_VIDEO)==0);auto* canvas=s.CreateRGBSurfaceWithFormat(0,32,32,32,SDL_PIXELFORMAT_RGBA32);assert(canvas);auto* renderer=s.CreateSoftwareRenderer(canvas);assert(renderer);
   // The decode hook must never see a resource-exhausting header. Valid files
@@ -113,6 +168,8 @@ int main(int argc,char** argv){
         ]
         command = [
             "clang++", "-std=c++17", "-O2", "-Wall", "-Wextra", "-Werror", *flags, "-I" + str(ROOT / "src"),
+            "-I" + str(ROOT / "play/src"),
+            str(ROOT / "play/src/third_party/stb_image.cpp"),
             str(source), "-o",
             str(cls.binary)
         ]
@@ -126,6 +183,8 @@ int main(int argc,char** argv){
 
     def invoke(self, mode):
         with tempfile.TemporaryDirectory() as folder:
+            if mode == "local":
+                (Path(folder) / "fixture.png").write_bytes(red_png())
             result = subprocess.run(
                 [str(self.binary), folder, mode],
                 capture_output=True,
@@ -150,6 +209,9 @@ int main(int argc,char** argv){
         self.assertEqual(report["uncached_reads"], 15000)
         self.assertEqual(report["warm_cache_reads"], 0)
         self.assertEqual(report["warm_cache_stamp_checks"], 0)
+
+    def test_local_png_covers_and_thumbnail_fallback(self):
+        self.invoke("local")
 
     def test_media_refreshes_negative_entries_replacement_deletion_and_bounds(self):
         self.invoke("media")
@@ -257,7 +319,7 @@ class RedrawCacheTests(unittest.TestCase):
                 [
                     str(BINARY), "--preview", "--library", "--data",
                     str(root / "data"), "--rom-dir",
-                    str(roms), "--seconds", "8", "--screenshot",
+                    str(roms), "--seconds", "14", "--screenshot",
                     str(screenshot)
                 ],
                 cwd=ROOT,
@@ -297,6 +359,12 @@ class RedrawCacheTests(unittest.TestCase):
                 write_box(b"\x00\xff\x00")
                 wait_color(b"\x00\xff\x00")
                 write_box(b"\xff\x00\x00")
+                wait_color(b"\xff\x00\x00")
+                png = roms / "Imgs/fixture.png"
+                png.parent.mkdir()
+                png.write_bytes(red_png())
+                wait_color(b"\x00\x00\xff")
+                png.unlink()
                 wait_color(b"\xff\x00\x00")
                 (item / "box.bmp").unlink()
                 wait_color(b"\x00\x00\xff")

@@ -377,7 +377,7 @@ void App::load_play_view() {
     if (std::find(choices.begin(), choices.end(), values["frame"]) != choices.end()) {
         play_frame = values["frame"];
     }
-    play_scale = values["scale"] == "2" ? 2 : values["scale"] == "3" ? 3 : 1;
+    play_scale = tanuki::valid_scale(values["scale"]) ? values["scale"] : "1";
     play_palette = play_default.palette;
     play_correction = play_default.correction;
     for (int i = 0; i < play::gb_palette_count; i++) {
@@ -479,6 +479,7 @@ void App::apply_play_view(int fit, int second, const std::string& frame) {
         if (frame != play_default.frame) {
             out << "frame=" << frame << '\n';
         }
+        if (play_scale != "1") out << "scale=" << play_scale << '\n';
         if (play_palette != play_default.palette) {
             out << "palette=" << play::gb_palettes[play_palette].slug << '\n';
         }
@@ -564,27 +565,17 @@ int App::play_graphics_row(int shown) const {
     return shown < 4 || !play_colour_kind() ? (shown < 4 ? shown : 5) : shown == 4 ? 4 : 5;
 }
 
-// The row's value: the saved choice, and the running game's own scale when they differ, because the
-// engine sizes its framebuffers at start and the choice reaches it only at the next launch (the game
-// menu helper inherits the engine's RGDS_3DS_SCALE).
 std::string App::play_scale_label() const {
-    std::string label = std::to_string(play_scale) + "x";
-    const char* running = o.game_menu && !o.preview ? std::getenv("RGDS_3DS_SCALE") : nullptr;
-    if (running && std::string(running) != std::to_string(play_scale)) {
-        label += " (" + std::string(running) + "x " + locale.text("until restart") + ")";
-    }
-    return label;
+    return play_scale + "x";
 }
 
-void App::apply_play_scale(int scale) {
-    if (scale == play_scale) {
+void App::apply_play_scale(const std::string& scale) {
+    if (scale == play_scale || !tanuki::valid_scale(scale)) return;
+    if (o.game_menu && !o.preview) {
+        menu_request("play-scale:" + scale);
         return;
     }
     play_scale = scale;
-    if (o.game_menu && !o.preview) {
-        menu_request("play-scale:" + std::to_string(scale));
-        return;
-    }
     std::error_code ec;
     fs::create_directories(play_view_path().parent_path(), ec);
     auto pending = fs::path(play_view_path().string() + ".pending");
@@ -600,12 +591,11 @@ void App::apply_play_scale(int scale) {
         if (play_frame != play_default.frame) {
             out << "frame=" << play_frame << '\n';
         }
-        if (scale != 1) {
+        if (scale != "1") {
             out << "scale=" << scale << '\n';
         }
     }
     fs::rename(pending, play_view_path(), ec);
-    status = locale.text("Takes effect the next time the game starts.");
     dirty = true;
 }
 
@@ -683,10 +673,17 @@ void App::play_graphics_action() {
     case 5:
         save_play_default();
         break;
-    case 6:
-        show_picker("Internal resolution", {"1x", "2x", "3x"}, play_scale - 1,
-                    [this](int n) { apply_play_scale(std::clamp(n, 0, 2) + 1); });
+    case 6: {
+        std::vector<std::string> choices;
+        int selected = 0;
+        for (const auto& scale : tanuki::scales) {
+            if (scale == play_scale) selected = int(choices.size());
+            choices.push_back(scale + "x");
+        }
+        show_picker("Internal resolution", choices, selected,
+                    [this](int n) { apply_play_scale(tanuki::scales.at(size_t(n))); });
         break;
+    }
     default:
         // The same shader carousel as the DS engines: the bridge's pass draws GBA and Game Boy screens too.
         open_shader_picker(true);

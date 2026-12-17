@@ -58,7 +58,10 @@ int fake_save_bmp(SDL_Surface* s,SDL_RWops* rw,int){auto* f=reinterpret_cast<FIL
 // DSCore's own screen filters on its direct present (screen_filter.cpp): DS Classic and DS Lite, and Off.
 int screen_filter_id=-1;
 int fake_screen_filter(int id){if(id!=0&&id!=21&&id!=22)return 0;screen_filter_id=id;return 1;}
+int locked=0;
+int fake_speed_locked(){return locked;}
 extern "C" void* dlsym(void*,const char* name){
+ if(!std::strcmp(name,"rgds_speed_locked"))return reinterpret_cast<void*>(&fake_speed_locked);
  if(!std::strcmp(name,"rgds_set_screen_filter"))return reinterpret_cast<void*>(&fake_screen_filter);
  if(!std::strcmp(name,"rgds_set_graphics"))return reinterpret_cast<void*>(&fake_graphics);
  if(!std::strcmp(name,"SDL_CreateRGBSurfaceWithFormat"))return reinterpret_cast<void*>(&fake_surface);
@@ -391,6 +394,14 @@ int main(int argc,char** argv){
  speed("blocked-press","fast-forward-on");assert(!fast_forward && events.size()==4);
  unlink((control+".blocked").c_str());
  speed("toggle","fast-forward-toggle");assert(fast_forward && events.size()==6);
+ // An existing toggle is cleared by DSCore on association. The bridge must
+ // drop the badge without injecting another Tab, and reject both paths.
+ locked=1;test_time+=30;tick();assert(!fast_forward && events.size()==6);
+ speed("online-hold","fast-forward-on");assert(!fast_forward && events.size()==6);
+ command("online-toggle","fast-forward");test_time+=30;tick();
+ assert(state().find("state=fast-forward-unavailable")!=std::string::npos);
+ assert(!fast_forward && events.size()==6);
+ locked=0;speed("offline","fast-forward-on");assert(fast_forward && events.size()==8);
  return 0;
 }
 '''

@@ -46,20 +46,23 @@ public:
         std::vector<Entry> most_played;
         std::vector<Game> recent_games;
         Activity activity;
+        uint64_t photos = 0, unlocks = 0;
+        // Retain only this month's distinct dates. A launcher left open across midnight
+        // must show a fresh challenge on the first, even before another game runs.
+        std::vector<long> month_dates;
+        uint64_t month_days(std::time_t now) const {
+            std::tm t{};
+            if (!localtime_r(&now, &t)) {
+                return 0;
+            }
+            const long today = journal_local_day(t);
+            return std::count_if(month_dates.begin(), month_dates.end(),
+                                 [&](long day) { return day > today - t.tm_mday && day <= today; });
+        }
+        bool early_start = false;
         std::vector<std::pair<std::string, uint64_t>> systems; // time by system id, most first
         JournalT<Game> journal; // sittings, unlocks and pictures by day (play_journal.hpp)
     };
-
-    // Days since 1970-01-01 of a moment's local date.
-    static long local_day(std::time_t moment) {
-        std::tm t{};
-        if (!localtime_r(&moment, &t)) {
-            return 0;
-        }
-        const int y = t.tm_year + 1900 - (t.tm_mon < 2), era = (y >= 0 ? y : y - 399) / 400, yoe = y - era * 400,
-                  m = t.tm_mon + 1, doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + t.tm_mday - 1;
-        return long(era) * 146097 + long(yoe) * 365 + yoe / 4 - yoe / 100 + doy - 719468;
-    }
 
     // stats.ini's last_played: a UTC ISO time from the runtime ("2026-10-29T08:15:00+00:00").
     static std::optional<std::time_t> utc_moment(const std::string& text) {
@@ -125,11 +128,13 @@ public:
                 std::map<std::string, uint64_t> by_system;
                 std::set<long> played_days;
                 const std::time_t now = std::time(nullptr);
-                const long today = local_day(now);
+                const long today = journal_local_day(now);
+                long month_start;
                 {
                     std::tm t{};
                     localtime_r(&now, &t);
                     result.activity.weekday = t.tm_wday;
+                    month_start = today - t.tm_mday + 1;
                 }
                 auto& activity = result.activity;
                 // The Album's pictures by game folder, read once (screenshots.py writes album.tsv: path, key, ...).
@@ -198,11 +203,19 @@ public:
                         if (auto found = album.find(source.key); found != album.end()) {
                             source.shots = found->second;
                         }
+                        result.photos += source.shots.size();
+                        result.unlocks += source.unlocks.size();
                         for (const auto& row : source.sessions) {
                             const long long began = row.began, played = row.seconds;
+                            const auto start = std::time_t(began);
+                            std::tm local{};
+                            if (began > now || !localtime_r(&start, &local)) {
+                                continue;
+                            }
+                            result.early_start |= local.tm_hour < 7;
                             activity.logged++;
                             activity.longest = std::max(activity.longest, uint64_t(played));
-                            const long day = local_day(std::time_t(began));
+                            const long day = journal_local_day(local);
                             played_days.insert(day);
                             const long back = today - day;
                             if (back >= 0 && back < Activity::days) {
@@ -216,7 +229,7 @@ public:
                     if (stats.seconds || stats.sessions) {
                         Entry entry{library_title(game.title), stats.seconds, stats.sessions, game};
                         if (auto moment = utc_moment(stats.last_played)) {
-                            entry.days_ago = int(std::max(0L, today - local_day(*moment)));
+                            entry.days_ago = int(std::max(0L, today - journal_local_day(*moment)));
                         }
                         auto before = [](const Entry& a, const Entry& b) {
                             return a.seconds != b.seconds     ? a.seconds > b.seconds
@@ -268,6 +281,9 @@ public:
                 // Streaks: runs of consecutive days; the current one may end yesterday, today is not over.
                 long run = 0, previous = 0;
                 for (long day : played_days) {
+                    if (day >= month_start && day <= today) {
+                        result.month_dates.push_back(day);
+                    }
                     run = run && day == previous + 1 ? run + 1 : 1;
                     previous = day;
                     activity.best_streak = std::max(activity.best_streak, int(run));

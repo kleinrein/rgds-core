@@ -267,6 +267,14 @@ void App::action(int code) {
         store_action(code);
         return;
     }
+    if (settings.page == Page::Statistics && code == 11) {
+        open_passport();
+        return;
+    }
+    if (settings.page == Page::Passport && code != 5 && code != 6 && code != 7) {
+        passport_action(code);
+        return;
+    }
     if (settings.page == Page::Journal) {
         journal_action(code);
         return;
@@ -1080,6 +1088,14 @@ void App::touch(int x, int y) {
                 return;
             }
         }
+        return;
+    }
+    if ((settings.page == Page::Statistics || settings.page == Page::Passport) && y >= 424 && x >= 200 && x < 440) {
+        action(11);
+        return;
+    }
+    if (settings.page == Page::Passport && y < 424) {
+        passport_touch(x, y);
         return;
     }
     if (settings.page == Page::SaveGallery && y >= 424 && x >= 200 && x < 440) {
@@ -2679,6 +2695,11 @@ void App::handle_input(const SDL_Event& e) {
         }
         return;
     }
+    const bool y_shortcut = settings.page == Page::QuickMenu || settings.page == Page::Library ||
+                            settings.page == Page::ShaderPicker || settings.page == Page::SaveGallery ||
+                            settings.page == Page::Maintenance || settings.page == Page::ProfileGames ||
+                            settings.page == Page::Album || settings.page == Page::Photo ||
+                            settings.page == Page::Files || settings.page == Page::Store;
     if (e.type == SDL_KEYDOWN && !e.key.repeat) {
         if (!picker_open && horizontal_hold_page() &&
             (e.key.keysym.sym == SDLK_LEFT || e.key.keysym.sym == SDLK_RIGHT)) {
@@ -2749,16 +2770,13 @@ void App::handle_input(const SDL_Event& e) {
             action(11);
             break;
         case SDLK_y:
-            if (settings.page == Page::Library || settings.page == Page::ShaderPicker ||
-                settings.page == Page::SaveGallery || settings.page == Page::Maintenance ||
-                settings.page == Page::ProfileGames || settings.page == Page::Album || settings.page == Page::Photo ||
-                settings.page == Page::Files || settings.page == Page::Store) {
+            if (y_shortcut) {
                 action(12);
             }
             break;
         case SDLK_LEFTBRACKET:
             if (settings.page == Page::ShaderPicker || settings.page == Page::Cheats || music_open ||
-                settings.page == Page::Homebrew || settings.page == Page::Store ||
+                settings.page == Page::Homebrew || settings.page == Page::Store || settings.page == Page::Passport ||
                 settings.page == Page::ProfileGames || settings.page == Page::Photo || settings.page == Page::Files ||
                 settings.page == Page::Rewind || (settings.page == Page::Library && !home_menu)) {
                 action(13);
@@ -2766,7 +2784,7 @@ void App::handle_input(const SDL_Event& e) {
             break;
         case SDLK_RIGHTBRACKET:
             if (settings.page == Page::ShaderPicker || settings.page == Page::Cheats ||
-                settings.page == Page::Homebrew || settings.page == Page::Store ||
+                settings.page == Page::Homebrew || settings.page == Page::Store || settings.page == Page::Passport ||
                 settings.page == Page::ProfileGames || music_open || settings.page == Page::Photo ||
                 settings.page == Page::Files || settings.page == Page::Rewind ||
                 (settings.page == Page::Library && !home_menu)) {
@@ -2814,7 +2832,8 @@ void App::handle_input(const SDL_Event& e) {
 
         // The shoulders step shader families and the cheats tabs; elsewhere they stand in for Left/Right.
         if ((settings.page == Page::ShaderPicker || settings.page == Page::Cheats || settings.page == Page::Homebrew ||
-             settings.page == Page::Store || settings.page == Page::ProfileGames || settings.page == Page::Photo ||
+             settings.page == Page::Store || settings.page == Page::Passport || settings.page == Page::ProfileGames ||
+             settings.page == Page::Photo ||
              settings.page == Page::Files || settings.page == Page::Rewind ||
              (settings.page == Page::Keyboard && secret_field())) && // L: show the password
             (e.jbutton.button == 4 || e.jbutton.button == 5)) {
@@ -2845,12 +2864,8 @@ void App::handle_input(const SDL_Event& e) {
             action(7);
         } else if (e.jbutton.button == 3) {
             action(11);
-        } else if (e.jbutton.button == 2 && (settings.page == Page::Library || settings.page == Page::ShaderPicker ||
-                                             settings.page == Page::Keyboard || settings.page == Page::SaveGallery ||
-                                             settings.page == Page::Maintenance || settings.page == Page::Bluetooth ||
-                                             settings.page == Page::Homebrew || settings.page == Page::ProfileGames ||
-                                             settings.page == Page::Album || settings.page == Page::Photo ||
-                                             settings.page == Page::Files || settings.page == Page::Store)) {
+        } else if (e.jbutton.button == 2 && (y_shortcut || settings.page == Page::Keyboard ||
+                                             settings.page == Page::Bluetooth || settings.page == Page::Homebrew)) {
             action(12);
         }
     } else if (e.type == SDL_JOYHATMOTION) {

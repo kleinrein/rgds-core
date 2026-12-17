@@ -3,7 +3,7 @@
 Share the handheld without sharing saves. Everyone who plays gets their own saves, favourites, recents, playtime,
 look, language and DS name.
 
-[Adding profiles](#adding-profiles) · [Profile types](#adult-kid-and-little-kid) ·
+[Adding profiles](#adding-profiles) · [CORE Passport](#core-passport) · [Profile types](#adult-kid-and-little-kid) ·
 [What a Kid sees](#what-a-kid-profile-sees) · [PIN](#the-pin) · [Removing](#removing-a-profile) ·
 [Shared](#shared-between-profiles) · [How it works](#how-it-works)
 
@@ -13,6 +13,24 @@ Add one in **Settings → Profiles** (up to six). With one person nothing change
 
 Once there are two, **Who's playing?** opens at startup (you can turn that off), and a chip on Home's bottom bar changes
 who is playing. On Home's carousel layout use **Settings → Profiles → Change who's playing**.
+
+## CORE Passport
+
+On Home, open **Playtime** and press **X** or tap **Passport**. The top screen shows your profile picture,
+most played game, playtime, games played and recorded achievement unlocks. The little fox hops when you
+choose a stamp, unless animations are off.
+
+- Tap a stamp or use the D-pad to see how to earn it. Small bars show progress on unfinished stamps.
+  A check mark means you've earned it.
+- **This month** counts different local dates when you started a game. Each check marks one of seven days.
+  The count resets on the first of the month.
+- **X** switches between stamps and your [Nearby friends](NETWORK.md#nearby). Pick a friend to see when you
+  became friends, how many days you've met and your last encounter. Tap the page number or press **L / R** for more friends.
+  Switching between friends and stamps keeps your place in each.
+- **A** opens the play journal. **B** returns to the same card, then to Playtime.
+
+Passport works offline. Its 12 stamps reflect this profile's current library, session history, screenshots,
+unlocks and friends. Older activity counts too. Removing a game, photo or friend can change your stamps.
 
 ## Adult, Kid and Little kid
 

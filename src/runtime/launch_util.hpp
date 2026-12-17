@@ -260,7 +260,8 @@ inline std::optional<std::string> hud_theme(const fs::path& app, const fs::path&
             id.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789-_") == std::string::npos) {
             auto dir = app / "themes/worlds" / id;
             if (get(read_fields(dir / "world.ini"), "schema") == "1" && fs::is_regular_file(dir / "scene.bmp")) {
-                auto palette = read_fields(dir / (mode + ".ini"));
+                // A world has one palette (palette.ini; light.ini in packs from before).
+                auto palette = read_fields(dir / (fs::is_regular_file(dir / "palette.ini") ? "palette.ini" : "light.ini"));
                 if (get(palette, "schema") == "1") {
                     theme = std::move(palette);
                     custom = true;

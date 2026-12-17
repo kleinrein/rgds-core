@@ -174,7 +174,7 @@ def build(target):
     sources = source_snapshot()
     candidates = {}
     commands = {}
-    jobs = [(output, "src/launcher/main.cpp", ["-Iplay/src"])]
+    jobs = [(output, "src/launcher/main.cpp", ["-Iplay/src", "play/src/third_party/stb_image.cpp"])]
     if target == "device":
         jobs.append(
             (

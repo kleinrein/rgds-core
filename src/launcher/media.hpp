@@ -1,5 +1,6 @@
 #pragma once
 #include "launcher/model.hpp"
+#include "../../play/src/third_party/stb_image.h"
 #include "launcher/asset_cache.hpp"
 #include "launcher/bmp_budget.hpp"
 #include "launcher/panel_scale.hpp"
@@ -143,7 +144,45 @@ class Media {
 
     std::map<std::string, CachedBanner> banners;
 
+    // Keep box.bmp as the cache key and track both files, even for a cached miss.
+    struct LocalCover {
+        fs::path path;
+        AssetStamp stamp;
+    };
+
+    SDL_Surface* read_cover(LocalCover& cover) {
+        cover.stamp = asset_stamp(cover.path);
+        if (!cover.stamp.present || cover.stamp.size < 33 || cover.stamp.size > 32 * 1024 * 1024) {
+            return nullptr;
+        }
+        std::ifstream file(cover.path, std::ios::binary);
+        std::vector<unsigned char> bytes(cover.stamp.size);
+        if (!file.read(reinterpret_cast<char*>(bytes.data()), bytes.size()) ||
+            std::memcmp(bytes.data(), "\x89PNG\r\n\x1a\n", 8) != 0) {
+            return nullptr;
+        }
+        int w, h, channels;
+        if (!stbi_info_from_memory(bytes.data(), int(bytes.size()), &w, &h, &channels) || w <= 0 || h <= 0 ||
+            w > 4096 || h > 4096 || uint64_t(w) * h > byte_limit / 4) {
+            return nullptr;
+        }
+        auto* pixels = stbi_load_from_memory(bytes.data(), int(bytes.size()), &w, &h, &channels, 4);
+        if (!pixels) {
+            return nullptr;
+        }
+        auto* surface = s.CreateRGBSurfaceWithFormat(0, w, h, 32, SDL_PIXELFORMAT_RGBA32);
+        if (surface) {
+            for (int y = 0; y < h; ++y) {
+                std::memcpy(static_cast<unsigned char*>(surface->pixels) + y * surface->pitch, pixels + y * w * 4,
+                            w * 4);
+            }
+        }
+        stbi_image_free(pixels);
+        return surface;
+    }
+
     struct Image {
+        LocalCover local;
         SDL_Texture* texture = nullptr;
         int w = 0, h = 0;
         fs::path path;
@@ -340,6 +379,7 @@ class Media {
     // ---- background loading: one worker reads and decodes; textures are
     // created on the main thread when adopt() runs. ----
     struct Job {
+        LocalCover local;
         fs::path path;
         bool icon = false, thumb = false;
         std::vector<SDL_Renderer*> renderers;
@@ -358,7 +398,10 @@ class Media {
 
     void load_job(Job& job) {
         job.stamp = asset_stamp(job.path);
-        if (!job.stamp.present) {
+        if (!job.local.path.empty()) {
+            job.surface = read_cover(job.local);
+        }
+        if (!job.surface && !job.stamp.present) {
             return;
         }
         if (job.icon) {
@@ -374,7 +417,7 @@ class Media {
                     }
                 }
             }
-        } else if (job.stamp.size <= 32 * 1024 * 1024) {
+        } else if (!job.surface && job.stamp.size <= 32 * 1024 * 1024) {
             auto* file = s.RWFromFile(job.path.c_str(), "rb");
             if (file) {
                 if (bmp_within_budget(file, byte_limit)) {
@@ -383,11 +426,11 @@ class Media {
                     file->close(file);
                 }
             }
-            if (job.thumb && job.surface) {
-                SDL_Surface* small = shrink(s, job.surface);
-                s.FreeSurface(job.surface);
-                job.surface = small;
-            }
+        }
+        if (job.thumb && job.surface) {
+            SDL_Surface* small = shrink(s, job.surface);
+            s.FreeSurface(job.surface);
+            job.surface = small;
         }
     }
 
@@ -495,7 +538,7 @@ public:
 
     // Loading happens before rendering. Missing/invalid files are cached too;
     // refresh() allows newly created or replaced artwork to become visible.
-    bool warm(SDL_Renderer* r, const fs::path& path, bool icon = false) {
+    bool warm(SDL_Renderer* r, const fs::path& path, bool icon = false, const Game* game = nullptr) {
         counters.lookups++;
         auto key = std::make_pair(r, image_key(path, icon));
         auto found = images.find(key);
@@ -505,8 +548,12 @@ public:
             return found->second.texture != nullptr;
         }
         AssetStamp version = stamp(path);
-        SDL_Surface* surface = nullptr;
-        if (version.present) {
+        LocalCover local;
+        if (game && !icon && path.filename() == "box.bmp") {
+            local.path = local_cover(*game);
+        }
+        SDL_Surface* surface = local.path.empty() ? nullptr : read_cover(local);
+        if (!surface && version.present) {
             if (icon) {
                 auto& b = banner(path);
                 if (!b.pixels.empty()) {
@@ -535,6 +582,7 @@ public:
         if (surface) {
             s.FreeSurface(surface);
         }
+        image.local = std::move(local);
         bool ready = image.texture != nullptr;
         images.emplace(std::move(key), std::move(image));
         return ready;
@@ -542,8 +590,9 @@ public:
 
     // Queue a load for the worker; nothing happens for a path already cached
     // or already on its way. Several renderers can share one decode.
-    void request(SDL_Renderer* r, const fs::path& path, bool icon = false, bool urgent = false) {
-        request_job(r, path, icon, false, urgent);
+    void request(SDL_Renderer* r, const fs::path& path, bool icon = false, bool urgent = false,
+                 const Game* game = nullptr) {
+        request_job(r, path, icon, false, urgent, game);
     }
 
     // Loaded or known missing: nothing more to wait for.
@@ -552,7 +601,9 @@ public:
     }
 
     // A picture shrunk for a zoomed-out library wall (thumb_side), kept beside the full one.
-    void request_thumb(SDL_Renderer* r, const fs::path& path) { request_job(r, path, false, true, false); }
+    void request_thumb(SDL_Renderer* r, const fs::path& path, const Game* game = nullptr) {
+        request_job(r, path, false, true, false, game);
+    }
 
     bool thumb_ready(SDL_Renderer* r, const fs::path& path) const {
         auto found = images.find(std::make_pair(r, thumb_key(path)));
@@ -568,7 +619,7 @@ public:
         return draw_key(r, thumb_key(path), box, 255, false, radius);
     }
 
-    void request_job(SDL_Renderer* r, const fs::path& path, bool icon, bool thumb, bool urgent) {
+    void request_job(SDL_Renderer* r, const fs::path& path, bool icon, bool thumb, bool urgent, const Game* game) {
         auto key = job_key(path, icon, thumb);
         if (images.count(std::make_pair(r, key))) {
             return;
@@ -596,6 +647,9 @@ public:
         }
         Job job;
         job.path = path;
+        if (game && !icon && path.filename() == "box.bmp") {
+            job.local.path = local_cover(*game);
+        }
         job.icon = icon;
         job.thumb = thumb;
         job.renderers = {r};
@@ -634,7 +688,9 @@ public:
                 if (images.count(key)) {
                     continue;
                 }
-                images.emplace(std::move(key), adopt_surface(r, job.path, job.icon, job.stamp, job.surface));
+                auto image = adopt_surface(r, job.path, job.icon, job.stamp, job.surface);
+                image.local = job.local;
+                images.emplace(std::move(key), std::move(image));
                 changed = true;
             }
             if (job.surface) {
@@ -679,7 +735,9 @@ public:
             return found->second;
         };
         for (auto it = images.begin(); it != images.end();) {
-            if (version(it->second.path) != it->second.stamp) {
+            const auto& local = it->second.local;
+            if (version(it->second.path) != it->second.stamp ||
+                (!local.path.empty() && version(local.path) != local.stamp)) {
                 auto old = it++;
                 discard(old);
                 changed = true;

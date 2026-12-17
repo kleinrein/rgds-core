@@ -1,0 +1,91 @@
+--- a/src/main.c
++++ b/src/main.c
+@@ -455,7 +455,22 @@
+     }
+ }
+ 
++static bool plane_output;
++static int plane_scale(void) {
++    if (!plane_output || !rgds_bridge_plane_ok()) return 0;
++    const int q = (int)(render_scale() * 4);
++    if (q < 4 || q > 12) return 0;
++    bool ready = true;
++    for (int i = 0; i < 2; i++) {
++        SDL_PropertiesID p = SDL_GetWindowProperties(i ? g_window2 : g_window);
++        SDL_SetNumberProperty(p, "rgds.request", q);
++        if (SDL_GetNumberProperty(p, "rgds.approved", 0) != q) ready = false;
++    }
++    return ready ? q : 0;
++}
++
+ static void present_panels(const int sets[2], int w, int h) {
++    int q = plane_scale();
+     renderer_gl_set_filter(&ctremu.system.gpu.gl, rgds_bridge_filter());
+     static int order = -1;
+     if (order < 0) order = getenv("SPIKE_SWAP_BT") ? 1 : 0;
+@@ -465,6 +480,12 @@
+         Uint64 t0 = SDL_GetTicksNS();
+         SDL_GL_MakeCurrent(window, g_pt.ctx);
+         rgds_bridge_layout(panel, &ctremu.screens[SCREEN_TOP], &ctremu.screens[SCREEN_BOT]);
++        if (plane_output) SDL_SetNumberProperty(SDL_GetWindowProperties(window), "rgds.crop", q);
++        if (q) {
++            int height = 60 * q;
++            ctremu.screens[SCREEN_TOP] = panel ? (Rect){} : (Rect){0, (768-height)/2, 100*q, height};
++            ctremu.screens[SCREEN_BOT] = panel ? (Rect){0, (768-height)/2, 80*q, height} : (Rect){};
++        }
+         gpu_gl_present_draw(&ctremu.system.gpu.gl, sets, g_pt.vao, step == 0);
+         rgds_bridge_panel(panel);
+         spike_tag = panel ? "b" : "t";
+@@ -544,6 +565,7 @@
+         // a core context draws nothing without a vertex array: the game's frames bind this one, and before
+         // the first of them nothing has, so the card was dropped until the game's own picture came up
+         glBindVertexArray(g_pt.vao);
++        if (plane_output) SDL_SetNumberProperty(SDL_GetWindowProperties(window), "rgds.crop", 0);
+         rgds_bridge_preparing(panel, g_pt.prep_tick);
+         SDL_GL_SwapWindow(window);
+     }
+@@ -1477,8 +1499,15 @@
+             SDL_SetNumberProperty(p, SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, ph);
+             SDL_SetBooleanProperty(p, SDL_PROP_WINDOW_CREATE_OPENGL_BOOLEAN, true);
+             SDL_SetBooleanProperty(p, SDL_PROP_WINDOW_CREATE_FULLSCREEN_BOOLEAN, true);
++            if (!i) {
++                plane_output = pw == 1024 && ph == 768 &&
++                               SDL_GetHintBoolean("RGDS_PANEL_SCALE", true) &&
++                               !strcmp(SDL_GetCurrentVideoDriver(), "kmsdrm");
++                if (plane_output) SDL_SetHint("RGDS_WIDE_BUFFER", "1");
++            }
+             SDL_Window* w = SDL_CreateWindowWithProperties(p);
+             SDL_DestroyProperties(p);
++            if (w && plane_output) SDL_SetNumberProperty(SDL_GetWindowProperties(w),"rgds.panel",i+1);
+             if (i == 0) g_window = w;
+             else g_window2 = w;
+             fprintf(stderr, "spike window %d on display %u: %p\n", i, d, (void*) w);
+--- a/src/rgds_bridge.c
++++ b/src/rgds_bridge.c
+@@ -150,6 +150,16 @@
+     snprintf(g.lid, sizeof g.lid, "%s", lid ? frame : "");
+     atomic_fetch_add(&g.lid_change, 1);
+     return true;
++}
++
++// Compose overlays, rotated layouts, captures and custom shader effects
++// at panel resolution. A benchmark capture reads the original scanout input.
++bool rgds_bridge_plane_ok(void) {
++    return g.on && atomic_load(&g.fit) == 2 && !atomic_load(&g.second) &&
++           !atomic_load(&g.shader) && !atomic_load(&g.bar) && !g.lid[0] &&
++           !atomic_load(&g.show) && !atomic_load(&g.fps_on) &&
++           !ctremu.fastforward && SDL_GetTicksNS() >= atomic_load(&g.volume_until) &&
++           (!atomic_load(&g.capture_wanted) || getenv("TRACE_TOP"));
+ }
+ 
+ int rgds_bridge_filter() {
+--- a/src/rgds_bridge.h
++++ b/src/rgds_bridge.h
+@@ -20,6 +20,7 @@
+ void rgds_crash_note(const char* what, void* addr, void* pc, void* lr);
+ // The Graphics page's choices, on the renderer thread before a panel is drawn.
+ int rgds_bridge_filter();
++bool rgds_bridge_plane_ok(void);
+ void rgds_bridge_layout(int panel, Rect* top, Rect* bot);
+ // The panels' size in pixels (640x480 on the RG DS, 1024x768 on the RG DS Plus), once the windows exist.
+ void rgds_bridge_set_panel(int w, int h);

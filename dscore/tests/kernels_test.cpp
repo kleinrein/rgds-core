@@ -999,7 +999,78 @@ static void test_clear_image_run() {
   }
 }
 
+static void test_opaque_panel_row() {
+  std::mt19937 gen(456);
+  Engine2D::EnhancedPlan plan{};
+  u32 top[SCREEN_W * 5], bottom[SCREEN_W * 5], result[640];
+  for (u32 scale = 3; scale <= 5; ++scale) {
+    for (u32 trial = 0; trial < 64; ++trial) {
+      for (u32 x = 0; x < SCREEN_W; ++x) {
+        plan.op[x] = static_cast<Engine2D::EnhancedOp>(gen() % 3);
+        plan.constant[x] = gen() & 0xFF3F3F3F;
+      }
+      for (u32 x = 0; x < SCREEN_W * scale; ++x) {
+        top[x] = (gen() & 0x3F3F3F) | 0x1F000000;
+        bottom[x] = (gen() & 0x3F3F3F) | 0x1F000000;
+      }
+      if (!kern::opaque_panel_row(scale, plan, top, bottom, result)) {
+        ++failures;
+        return;
+      }
+      for (u32 p = 0; p < 640; ++p) {
+        const u32 x = (2 * p + 1) / 5;
+        const u32 a = (4 * p + 1) * scale / 10, b = (4 * p + 3) * scale / 10;
+        const u32 c = plan.op[x] == Engine2D::Keep2D ? plan.constant[x]
+                                                     : kern::rgds_filter4(top[a], top[b], bottom[a], bottom[b]);
+        u32 expected = 0xFF000000;
+        for (u32 shift = 0; shift <= 16; shift += 8) {
+          const u32 v = (c >> shift) & 63;
+          expected |= ((v << 2) | (v >> 4)) << (16 - shift);
+        }
+        if (result[p] != expected) {
+          std::fprintf(stderr, "FAIL opaque panel at %ux pixel %u\n", scale, p);
+          ++failures;
+          return;
+        }
+      }
+      bottom[gen() % (SCREEN_W * scale)] &= 0x1EFFFFFF;
+      if (kern::opaque_panel_row(scale, plan, top, bottom, result)) {
+        std::fprintf(stderr, "FAIL opaque panel accepted partial coverage\n");
+        ++failures;
+        return;
+      }
+    }
+  }
+}
+
+static void test_filter4_equal_coverage() {
+  std::mt19937 gen(123);
+  for (u32 alpha = 0; alpha < 32; ++alpha) {
+    for (u32 i = 0; i < 4096; ++i) {
+      Pixel taps[4];
+      for (auto& t : taps) {
+        t = (alpha << 24) | (i ? (gen() & 0x3F3F3F) : 0x3F3F3F);
+      }
+      Pixel expected = alpha << 24;
+      for (u32 shift = 0; alpha && shift < 24; shift += 8) {
+        u32 sum = 0;
+        for (Pixel t : taps) {
+          sum += (t >> shift) & 63;
+        }
+        expected |= ((sum + 2) / 4) << shift;
+      }
+      if (kern::rgds_filter4(taps[0], taps[1], taps[2], taps[3]) != expected) {
+        std::fprintf(stderr, "FAIL filter4 at alpha %u, iteration %u\n", alpha, i);
+        ++failures;
+        return;
+      }
+    }
+  }
+}
+
 int main() {
+  test_opaque_panel_row();
+  test_filter4_equal_coverage();
   test_depth_candidates();
   test_span_z_const();
   test_clear_image_run();

@@ -91,6 +91,7 @@ PortFiles cove files top left 56 76 -14 42 32
 # journal
 Journal cove clock top left 108 76 -14 42 32
 Statistics island clock top left 125 82 18 56 -24
+Passport island clock top left 125 82 18 56 -24
 Achievements island heart top center 125 82 18 56 -24
 
 # apps

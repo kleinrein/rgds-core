@@ -1305,19 +1305,9 @@ public:
                 return;
             }
         }
-        if (starts_with(action, "play-scale:")) {
-            auto value = action.substr(action.find(':') + 1);
-            if (core != "rgds-play" || !is_digits(value) || (value != "1" && value != "2" && value != "3")) {
-                publish("error", "Invalid resolution for this game.");
-                return;
-            }
-            try {
-                sup::save_scale(player, rom, std::stoi(value));
-            } catch (const OsError&) {
-                publish("error", "Settings storage is unavailable.");
-                return;
-            }
-            publish("paused", "Internal resolution saved. It takes effect the next time the game starts.");
+        if (starts_with(action, "play-scale:") &&
+            (core != "rgds-play" || !tanuki::valid_scale(action.substr(11)))) {
+            publish("error", "Invalid resolution for this game.");
             return;
         }
         if (starts_with(action, "cheat:")) {
@@ -1390,7 +1380,7 @@ public:
         };
         std::string message = switch_target                      ? "Saving before switching games…"
                               : starts_with(action, "threaded:") ? "Changing 3D threading…"
-                              : any_prefix({"graphics:", "play-graphics:", "play-color:", "filter2d:", "adaptive:"})
+                              : any_prefix({"graphics:", "play-graphics:", "play-scale:", "play-color:", "filter2d:", "adaptive:"})
                                   ? "Applying graphics…"
                               : starts_with(action, "shader:")     ? "Applying shader…"
                               : any_prefix({"rewind-", "manual:"}) ? ""
@@ -1891,8 +1881,12 @@ public:
         }
         if (state == "play-graphics-applied") {
             try {
-                auto p = split_max(action, ':', 3);
-                sup::save_view(player, rom, std::stoi(p[1]), std::stoi(p[2]), p[3]);
+                if (starts_with(action, "play-scale:")) {
+                    sup::save_scale(player, rom, action.substr(11));
+                } else {
+                    auto p = split_max(action, ':', 3);
+                    sup::save_view(player, rom, std::stoi(p[1]), std::stoi(p[2]), p[3]);
+                }
             } catch (const OsError&) {
                 state = "play-graphics-unsaved";
             }

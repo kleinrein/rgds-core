@@ -34,12 +34,12 @@ def create(name, source):
     print(dest)
 
 
-def preview(name, pages, dark):
+def preview(name, pages):
     if not LAUNCHER.exists():
         raise SystemExit('Build the launcher with python3 tools/build.py host first.')
     if not (WORLDS / name).is_dir():
         raise SystemExit(f'No pack named {name}')
-    output = ROOT / 'build/worlds' / name / ('dark' if dark else 'light')
+    output = ROOT / 'build/worlds' / name
     output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as temp:
         data = Path(temp)
@@ -51,7 +51,7 @@ def preview(name, pages, dark):
             if page not in ('settings', 'home'):
                 entry += ['--section', page]
             run = subprocess.run(
-                [LAUNCHER, '--preview', '--data', data, '--frames', '8', '--mode', 'dark' if dark else 'light',
+                [LAUNCHER, '--preview', '--data', data, '--frames', '8',
                  '--cache-report', report, '--screenshot', shot, *entry],
                 cwd=ROOT, env=dict(os.environ, SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy'),
                 capture_output=True, text=True, timeout=20
@@ -66,7 +66,7 @@ def preview(name, pages, dark):
             print(result['world_screen'], target)
 
 
-def unlock_preview(name, dark):
+def unlock_preview(name):
     """Drive a temporary profile through the normal boot PIN prompt and its destination."""
     if not LAUNCHER.exists():
         raise SystemExit('Build the launcher with python3 tools/build.py host first.')
@@ -92,7 +92,7 @@ def unlock_preview(name, dark):
         report = data / 'report.json'
         subprocess.run(
             [LAUNCHER, '--preview', '--boot-startup', '--data', data, '--input-script', script,
-             '--seconds', '4', '--cache-report', report, '--mode', 'dark' if dark else 'light'],
+             '--seconds', '4', '--cache-report', report],
             cwd=ROOT, check=True, timeout=20
         )
         result = json.loads(report.read_text())
@@ -114,17 +114,15 @@ def main():
     render = commands.add_parser('preview', help='verify the pack and write screenshots in build/worlds')
     render.add_argument('id', type=pack_id)
     render.add_argument('--page', action='append', choices=PAGES, help='repeat for multiple pages, defaults to all')
-    render.add_argument('--dark', action='store_true')
     unlock = commands.add_parser('unlock', help='watch the post-PIN reveal on a temporary profile')
     unlock.add_argument('id', type=pack_id)
-    unlock.add_argument('--dark', action='store_true')
     args = parser.parse_args()
     if args.action == 'new':
         create(args.id, args.base)
     elif args.action == 'unlock':
-        unlock_preview(args.id, args.dark)
+        unlock_preview(args.id)
     else:
-        preview(args.id, args.page, args.dark)
+        preview(args.id, args.page)
 
 
 if __name__ == '__main__':

@@ -66,7 +66,8 @@ void App::watch_menu(Uint32 now) {
                 load_cheats();
             }
             // RG DS Play's view: what the runtime stored once the player applied it.
-            if (menu_sound_action.rfind("play-graphics:", 0) == 0 || menu_sound_action.rfind("play-color:", 0) == 0) {
+            if (menu_sound_action.rfind("play-graphics:", 0) == 0 || menu_sound_action.rfind("play-color:", 0) == 0 ||
+                menu_sound_action.rfind("play-scale:", 0) == 0) {
                 load_play_view();
             }
             menu_sound_action.clear();

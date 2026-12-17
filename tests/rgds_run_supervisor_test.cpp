@@ -722,13 +722,24 @@ TEST(crossing_native_and_high_resolution_saves_and_restarts) {
              std::string("2"));
 }
 
-TEST(internal_resolution_is_saved_for_the_next_launch) {
+TEST(internal_resolution_is_live_and_saved_after_confirmation) {
     Fixture f(true, "rgds-play");
-    f.request("play-scale:2");
-    CHECK(!f.menu->pending);
-    CHECK_EQ(get(fields(sup::play_ini(f.menu->player, f.menu->rom)), "scale"), std::string("2"));
-    CHECK(contains(f.status("message"), "next time the game starts"));
-    f.request("play-scale:7", "2");
+    auto path = sup::play_ini(f.menu->player, f.menu->rom);
+    std::string previous;
+    for (const auto& value : tanuki::scales) {
+        auto action = "play-scale:" + value;
+        f.request(action, action);
+        CHECK(f.menu->pending && !f.menu->restart);
+        CHECK_EQ(f.menu->pending->action, action);
+        CHECK_EQ(get(fields(path), "scale"), previous);
+        f.result("play-graphics-applied");
+        previous = value == "1" ? "" : value;
+        CHECK_EQ(get(fields(path), "scale"), previous);
+    }
+    f.request("play-scale:1.5", "failed");
+    f.result("play-graphics-failed");
+    CHECK_EQ(get(fields(path), "scale"), previous);
+    f.request("play-scale:1.6", "invalid");
     CHECK(contains(f.status("message"), "Invalid resolution"));
 }
 

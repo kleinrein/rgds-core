@@ -4,6 +4,38 @@
 // Members of App in main.cpp; included once, right after the class.
 
 void App::top(SDL_Renderer* r, int y) {
+    if (!world_gallery()) return draw_top_panel(r, y);
+
+    // Draw Home with Games focused, including the candidate's status bar placement.
+    // Restore the live settings before the lower panel draws. No navigation or save.
+    auto saved_preferences = preferences;
+    auto saved_theme = std::move(theme);
+    const auto saved_daylight = day_light_applied;
+    const auto saved_world = world_index;
+    const auto saved_page = settings.page;
+    const auto saved_home = home_menu, saved_systems = systems_menu;
+    const auto saved_tile = home_selected;
+    const auto saved_bar = home_bar_focus;
+    settings.page = Page::Library;
+    home_menu = true;
+    systems_menu = false;
+    home_selected = 1;
+    home_bar_focus = -1;
+    preferences.world = worlds[size_t(picker_focus)].id;
+    select_theme();
+    draw_top_panel(r, y);
+    home_bar_focus = saved_bar;
+    home_selected = saved_tile;
+    systems_menu = saved_systems;
+    home_menu = saved_home;
+    settings.page = saved_page;
+    world_index = saved_world;
+    day_light_applied = saved_daylight;
+    theme = std::move(saved_theme);
+    preferences = std::move(saved_preferences);
+}
+
+void App::draw_top_panel(SDL_Renderer* r, int y) {
     // Only the non-touch panel moves. Full-screen content owns every pixel.
     defer_status = world_visible() && !o.game_menu && !o.port_menu && !launching &&
                    !(o.boot_startup && !library_ready) && settings.page != Page::BootWarning &&
@@ -644,7 +676,7 @@ void App::bottom(SDL_Renderer* r, int y) {
                             round_rect(r, cx - w / 2 - 20, y + 356, w + 40, 38, world().radius, "accent");
                         }
                         raw_label_colour(r, action, cx - w / 2, centred_label_y(action, 18, y + 375), 18,
-                                         ocean ? Color{255, 255, 255} : theme.at("on_accent"), w);
+                                         ocean ? world_gel_ink(true) : theme.at("on_accent"), w);
                     }
                     continue;
                 } else {

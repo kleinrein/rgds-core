@@ -130,11 +130,19 @@ void App::choice(SDL_Renderer* r, int x, int y, const std::string& title, bool s
     }
 }
 
+// The upper panel follows the control under the cursor. Keep the labels in
+// the same order as the lower panel, including the reordered power actions.
+static constexpr const char* power_titles[] = {
+    "Power mode", "Menu idle sleep", "Sleep on lid close", "Battery percentage", "Sleep now",
+    "Power off", "Restart", "Dim when idle", "Sleep timer in games", "Battery health"};
+static constexpr const char* audio_titles[] = {
+    "Menu effects", "Effects volume", "Menu music", "Music volume", "Preview sound"};
+static constexpr const char* haptic_titles[] = {
+    "Menu haptics", "Haptic strength", "Button presses", "Game rumble", "Rumble strength", "Try a pattern"};
+static constexpr const char* motion_titles[] = {
+    "Interface animations", "View transitions", "Transition style", "Speed"};
+
 void App::settings_top(SDL_Renderer* r, int y) {
-    if (world_gallery()) {
-        gallery_top(r, y);
-        return;
-    }
     if (world_board() && world_stage() && media.ready(r, world().scene)) {
         board_top(r, y);
         return;
@@ -167,8 +175,7 @@ void App::settings_top(SDL_Renderer* r, int y) {
         rewind_top(r, y);
         return;
     }
-    // Navigation belongs on the lower panel. Keep this identity independent
-    // of row focus and setting values so the upper panel stays quiet.
+    // Classic keeps its page identity independent of row focus.
     std::string title = "Settings";
     SettingsIcon symbol = SettingsIcon::System;
     Page page = settings.page == Page::Confirm ? confirm_return : settings.page;
@@ -310,6 +317,10 @@ void App::settings_top(SDL_Renderer* r, int y) {
     case Page::Nearby:
         title = "Nearby";
         symbol = SettingsIcon::Wifi;
+        break;
+    case Page::Passport:
+        title = "CORE Passport";
+        symbol = SettingsIcon::Book;
         break;
     case Page::Statistics:
         title = "Statistics";
@@ -458,6 +469,10 @@ void App::settings_top(SDL_Renderer* r, int y) {
         nearby_top(r, y);
         return;
     }
+    const bool wireless_locked = kid_locked() && !active_profile().allow_wireless;
+    const char* online_hint = wireless_locked
+                                  ? "Not on this profile"
+                                  : "Choose a service, then connect from the game's Nintendo WFC menu over Wi-Fi.";
     if (page == Page::DSControls) {
         round_rect(r, 24, y + top_card_y, 592, top_card_h, 12, "panel");
         ui_icon(r, SettingsIcon::Controller, 320, y + 148, 48, "accent");
@@ -466,12 +481,17 @@ void App::settings_top(SDL_Renderer* r, int y) {
             r,
             !ds_supported()
                 ? "Use the engine's native controls for microphone and DS settings."
-                : "Real microphone is enabled by default. Blow and lid actions return to the game for two seconds. Language changes apply after restarting. Play together holds local wireless and online play.",
+                : settings.focus == 5 ? online_hint
+                : "Real microphone is enabled by default. Blow and lid actions return to the game for two seconds. Language changes apply after restarting.",
             54, y + 264, 22, 532, 5);
         return;
     }
     if (page == Page::PortFiles) {
         port_files_top(r, y);
+        return;
+    }
+    if (page == Page::Passport) {
+        passport_top(r, y);
         return;
     }
     if (page == Page::Statistics) {
@@ -526,6 +546,12 @@ void App::settings_top(SDL_Renderer* r, int y) {
     std::string message;
     if (o.game_menu && menu_status["state"] == "busy") {
         message = menu_status["message"];
+    } else if (page == Page::GameOptions && game_play_row() >= 0 && ds_supported()) {
+        if (settings.focus == game_play_row()) {
+            message = online_hint;
+        } else if (settings.focus < game_play_row() && !wireless_locked && !picker_open) {
+            message = "For Nintendo WFC games, scroll down to Online play.";
+        }
     } else if (settings.page == Page::Graphics) {
         static const char* hints[] = {
             "True 3D resolution. 3x balances quality and speed; 5x is experimental.",
@@ -542,7 +568,10 @@ void App::settings_top(SDL_Renderer* r, int y) {
         if (settings.focus == list_count() - 1) {
             message = "Restart from the title screen. In-game saves and save slots are kept.";
         } else if (settings.focus == list_count() - 2) {
-            message = "Microphone, simulated blowing, lid and DS language.";
+            message = locale.text("Microphone, simulated blowing, lid and DS language.");
+            if (ds_supported() && !wireless_locked) {
+                message += " " + locale.text("Online play");
+            }
         } else if (settings.focus == 0) {
             message = "Counts emulated game frames. Changes immediately.";
         } else if (settings.focus == 1) {
@@ -631,9 +660,31 @@ void App::settings_top(SDL_Renderer* r, int y) {
     if (world_visible() && !zone && !crowded && !o.game_menu && preferences.background &&
         media.ready(r, world().scene)) {
         const auto& pack = world();
-        media.draw(r, pack.scene, {0, y + 48, 640, 432}, false, 255, true);
+        // Let the subject and its caption carry the contrast on detailed scenes.
+        const int strength = pack.finish == World::Finish::Terminal ? 122 :
+                             pack.finish == World::Finish::LCD ? 255 : 194;
+        media.draw(r, pack.scene, {0, y + 48, 640, 432}, false, strength, true);
         const auto& screen = world_screen();
-        const auto heading = page == Page::System ? locale.text(system_row_name(settings.focus)) : locale.text(title);
+        const int row = settings.focus;
+        if (settings.page == page && row >= 0 && row < list_count()) {
+            switch (page) {
+            case Page::Controls: title = controls_row_name(row); break;
+            case Page::Power: title = power_titles[power_rows[size_t(row)]]; break;
+            case Page::MenuSounds: title = audio_titles[row]; break;
+            case Page::Haptics: title = haptic_titles[row]; break;
+            case Page::DisplayOptions:
+                title = row == 0 ? "Screen brightness" : row == 1 ? "Touch indicator" : "Touch gestures";
+                break;
+            case Page::Sound:
+                title = row == 0 ? "Volume" : row == 1 ? (hardware.volume_percent ? "Mute" : "Unmute") :
+                        row == 2 ? "Test microphone" : row == 3 ? "Sounds & music" : row == 4 ? "Vibration" :
+                        row == sound_toy_row() ? "Sound toy" : "Play with the lid closed";
+                break;
+            default: break;
+            }
+        }
+        if (page == Page::Motion && row >= 0 && row < 4) title = motion_titles[row];
+        const auto heading = page == Page::System ? locale.text(system_row_name(row)) : locale.text(title);
         if (screen.layout != ScreenLayout::Native) {
             world_summary(r, y, symbol, heading, message);
             return;
@@ -827,6 +878,10 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
         game_info_bottom(r, y);
         return;
     }
+    if (settings.page == Page::Passport) {
+        passport_bottom(r, y);
+        return;
+    }
     if (settings.page == Page::Statistics) {
         playtime_bottom(r, y);
         return;
@@ -991,10 +1046,6 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
                 int value = shader_choices[i];
                 list_row(r, y, i, shader_name(value), shader_current() == value ? "Selected" : "");
             } else if (settings.page == Page::Power) {
-                // indexed by control id; power_rows gives the order on the page
-                const std::array<std::string, 10> names = {
-                    "Power mode", "Menu idle sleep", "Sleep on lid close", "Battery percentage",   "Sleep now",
-                    "Power off",  "Restart",         "Dim when idle",      "Sleep timer in games", "Battery health"};
                 const std::array<std::string, 10> values = {power_name(system_preferences.power),
                                                             idle_name(system_preferences.idle),
                                                             system_preferences.lid ? "On" : "Off",
@@ -1011,7 +1062,7 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
                                                       hardware.poweroff,     hardware.brightness, hardware.sleep,
                                                       hardware.battery >= 0};
                 const int id = power_rows[size_t(i)];
-                list_row(r, y, i, names[id], enabled[id] ? values[id] : "Unavailable", enabled[id]);
+                list_row(r, y, i, power_titles[id], enabled[id] ? values[id] : "Unavailable", enabled[id]);
             } else if (settings.page == Page::LibraryOptions) {
                 // Rows 0 and 6 are retired; library_row never shows them.
                 const std::array<std::string, 17> names = {"",
@@ -1172,18 +1223,14 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
                              i >= 3 ? (on ? "On" : "Off") : "", true, nullptr, false);
                 }
             } else if (settings.page == Page::MenuSounds) {
-                const std::array<std::string, 5> names = {"Menu effects", "Effects volume", "Menu music",
-                                                          "Music volume", "Preview sound"};
-                list_row(r, y, i, names[i],
+                list_row(r, y, i, audio_titles[i],
                          i == 0   ? (preferences.menu_sounds ? "On" : "Off")
                          : i == 1 ? std::to_string(preferences.sound_volume) + "%"
                          : i == 2 ? (preferences.menu_music ? "On" : "Off")
                          : i == 3 ? std::to_string(preferences.music_volume) + "%"
                                   : "");
             } else if (settings.page == Page::Haptics) {
-                const std::array<std::string, 6> names = {"Menu haptics", "Haptic strength", "Button presses",
-                                                          "Game rumble",  "Rumble strength", "Try a pattern"};
-                list_row(r, y, i, names[size_t(i)],
+                list_row(r, y, i, haptic_titles[i],
                          i == 0   ? (preferences.menu_haptics ? "On" : "Off")
                          : i == 1 ? std::to_string(preferences.haptic_strength) + "%"
                          : i == 2 ? (preferences.button_haptics ? "On" : "Off")
@@ -1582,7 +1629,7 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
     }
     if (settings.page == Page::Motion) {
         settings_header(r, y, "Animations");
-        const std::array<std::string, 2> names = {"Interface animations", "View transitions"};
+        const auto& names = motion_titles;
         const std::array<std::string, 2> hints = {"Small touches, scrolling and startup motion",
                                                   "Animate pages with the selected style"};
         for (int i = 0; i < 2; i++) {
@@ -1618,11 +1665,11 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
         const int style = preferences.view_style == ViewStyle::Push   ? 1
                           : preferences.view_style == ViewStyle::Zoom ? 2
                                                                       : 0;
-        segments(2, "Transition style", {"Spring", "Push", "Zoom"}, style,
+        segments(2, motion_titles[2], {"Spring", "Push", "Zoom"}, style,
                  style == 1   ? "Slide into pages; slide back to return"
                  : style == 2 ? "Pages zoom and fade in, like the DSi menu"
                               : "Springy menu changes with a colourful wobble");
-        segments(3, "Speed", {"Snappy", "Normal", "Relaxed"}, preferences.view_speed,
+        segments(3, motion_titles[3], {"Snappy", "Normal", "Relaxed"}, preferences.view_speed,
                  preferences.view_speed == 0   ? "Quick, crisp transitions"
                  : preferences.view_speed == 2 ? "Slow, unhurried, very smooth transitions"
                                                : "Balanced for everyday use");
@@ -1705,10 +1752,20 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
         choice(r, 332, y + 365, "Continue", settings.focus == 1, true);
         return;
     }
+    // An empty list keeps its own page's name, never the Settings section it was opened from.
+    const auto page = settings.page;
     settings_header(r, y,
-                    settings.page == Page::MenuSounds ? "Sounds & music"
-                    : settings.page == Page::Haptics  ? "Vibration"
-                                                      : sections[settings.section].title);
+                    page == Page::MenuSounds       ? std::string("Sounds & music")
+                    : page == Page::Haptics        ? std::string("Vibration")
+                    : page == Page::Journal        ? std::string("Journal")
+                    : page == Page::Album          ? std::string("Album")
+                    : page == Page::SaveGallery    ? gallery_title()
+                    : page == Page::Achievements   ? std::string("RetroAchievements")
+                    : page == Page::Nearby         ? std::string("Nearby")
+                    : page == Page::PlayTogether   ? std::string("Play together")
+                    : page == Page::StartingGames  ? std::string("Starting games")
+                    : page == Page::SystemDefaults ? std::string("System defaults")
+                                                   : std::string(sections[settings.section].title));
 }
 
 std::string App::settings_tip(Page page) {

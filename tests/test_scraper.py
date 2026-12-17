@@ -87,6 +87,19 @@ class ScraperTests(unittest.TestCase):
         self.assertEqual(path.parent.stat().st_mode & 0o777, 0o700)
         self.assertEqual(scraper.read_private(path)["ssid"], "player")
 
+    def test_manual_cover_is_not_a_pico8_cart_or_a_missing_cover(self):
+        root = self.root / "pico8"
+        (root / "Imgs").mkdir(parents=True)
+        rom = root / "Cart.p8.png"
+        rom.write_bytes(b"cart")
+        art = root / "Imgs/Cart.p8.png"
+        art.write_bytes(b"custom cover")
+        self.assertEqual(scraper.system_games(["pico8=" + str(root)]), [rom.resolve()])
+        with patch.object(scraper.Client, "game") as lookup:
+            scraper.scrape(self.root / "data", scraper.Client(self.auth), [rom])
+            lookup.assert_not_called()
+        self.assertEqual(art.read_bytes(), b"custom cover")
+
     def test_cached_art_is_not_downloaded_again(self):
         rom = self.root / "game.nds"
         rom.write_bytes(b"game")

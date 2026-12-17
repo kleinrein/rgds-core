@@ -3679,6 +3679,13 @@ sdl_ready:
     if (frames == 120) {
       ds::place_foreign_threads();
     }
+    // WFC handshakes and races use real-time deadlines. Clear a latched
+    // speed-up on association so it cannot restart after disconnecting.
+    const bool speed_locked = net_live || nds.io.wifi.online_associated();
+    rgds::speed_locked.store(speed_locked, std::memory_order_relaxed);
+    if (speed_locked) {
+      ff_toggle = false;
+    }
     SDL_Event e;
     input.set_menu_open(false);
     while (SDL_PollEvent(&e)) {
@@ -3822,7 +3829,7 @@ sdl_ready:
         }
         break;
       case A::FastForwardToggle:
-        if (net_live) {
+        if (speed_locked) {
           std::fprintf(stderr, "fast forward: not during a network session\n");
           break;
         }
@@ -3984,7 +3991,7 @@ sdl_ready:
     // panel-sized texture, so the scale cost lands inside run_frame()
     // rather than present; DS_FPS's emu/draw split shifts accordingly.
     bool fast = ff_toggle || input.fast_forward_held();
-    if (net_live && fast) {
+    if (speed_locked && fast) {
       static bool said = false;
       if (!said) {
         said = true;

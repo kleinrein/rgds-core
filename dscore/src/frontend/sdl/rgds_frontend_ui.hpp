@@ -4,6 +4,7 @@
 #include "core/gpu/rgds_sample_plan.hpp"
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
@@ -112,6 +113,8 @@ inline std::function<bool(int)> online_handler;
 // Local wireless: 1 while a session holds the radio (main.cpp's net_live). Save states wait then (nothing restores a
 // network session), so the bridge leaves without one rather than waiting out a save the engine will never write.
 inline int net_live = 0;
+// Separate from local session UI and save-state rules. Read by the bridge.
+inline std::atomic<bool> speed_locked{false};
 // The session as the game menu shows it: "role=host|guest" then one "player=<name>\t<ping ms>\t<1 if this console>"
 // line per console. main.cpp refreshes it about once a second from the emulation thread; the bridge reads a copy.
 inline std::mutex net_info_mutex;
@@ -238,6 +241,10 @@ extern "C" __attribute__((used, visibility("default"))) inline int rgds_set_onli
 // 1 while a local-wireless session is live (no save states then); 0 otherwise. Any thread.
 extern "C" __attribute__((used, visibility("default"))) inline int rgds_net_live() {
   return rgds::net_live;
+}
+
+extern "C" __attribute__((used, visibility("default"))) inline int rgds_speed_locked() {
+  return rgds::speed_locked.load(std::memory_order_relaxed);
 }
 
 // The session text above, copied into out (at most size - 1 bytes, always terminated); returns its full length.

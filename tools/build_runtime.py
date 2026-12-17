@@ -26,7 +26,7 @@ def digest(path):
 
 
 def source_snapshot():
-    paths = [ROOT / "tools/build_runtime.py"]
+    paths = [ROOT / "tools/build_runtime.py", ROOT / "src/platform/tanuki_scale.hpp"]
     paths += [path for path in (ROOT / "src/runtime").rglob("*") if path.suffix in (".cpp", ".hpp", ".h")]
     return {path.relative_to(ROOT).as_posix(): digest(path) for path in sorted(paths) if path.is_file()}
 

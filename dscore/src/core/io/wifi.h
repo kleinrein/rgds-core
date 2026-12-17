@@ -57,6 +57,9 @@ public:
 
   void set_net_driver(NetDriver* net) { net_ = net; }
 
+  // An enabled internet backend alone does not mean the game is online.
+  bool online_associated() const { return on_ && net_ && ap_.client_status == 2; }
+
   // Frames actually put on the air, not just radio power-on. Diagnostic
   // only; not in save state.
   u32 tx_frames() const { return tx_frames_; }

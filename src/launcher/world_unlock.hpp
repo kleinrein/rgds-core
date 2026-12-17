@@ -21,7 +21,28 @@ void App::reveal_panel(SDL_Renderer* r, int y, bool lower) {
     s.SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
     const Color white{255, 255, 255};
     using U = World::Unlock;
-    if (world().unlock == U::Decode) {
+    if (world().unlock == U::Blizzard) {
+        // Wind shears the ice into horizontal bands, crossing both panels.
+        for (int i = 0; i < 24; ++i) {
+            const int delay = ((i + origin / 20) * 7) % 13;
+            const int edge = int(680 * ViewMotion::ease((t - delay * .017) * 1.30));
+            if (edge >= 640) continue;
+            blend_rect(r, edge, y + i * 20, 640 - edge, 20, {10, 41, 79}, 251);
+            blend_rect(r, edge, y + i * 20, 7, 20, {148, 249, 252}, 232);
+            blend_rect(r, edge - 40, y + i * 20 + 9, 77, 2, white, 167);
+        }
+    } else if (world().unlock == U::Bloom) {
+        // A bright canopy parts in alternating tapered strips.
+        for (int i = 0; i < 16; ++i) {
+            const double delay = std::abs(i - 7.5) * .023;
+            const int h = int(510 * (1 - ViewMotion::ease((t - delay) * 1.24)));
+            if (h < 1) continue;
+            const int top = lower ? y + 480 - h : y;
+            const int tip = lower ? top : top + h;
+            blend_rect(r, 40 * i, top, 40, h, i % 2 ? Color{9, 98, 72} : Color{17, 132, 83}, 251);
+            alpha_round(r, 40 * i, tip - 20, 40, 40, 20, {255, 191, 52}, 248);
+        }
+    } else if (world().unlock == U::Decode) {
         // Staggered bit columns clear from the top of the upper display down through the hinge.
         for (int col = 0; col < 20; ++col) {
             const int cut = int(1040 * ViewMotion::ease((t - (col * 13 % 17) * .016) * 1.38)) - origin;

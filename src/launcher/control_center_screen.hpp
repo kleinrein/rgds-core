@@ -539,6 +539,7 @@ App::CcTileLook App::cc_tile_look(int tile) {
         look.glyph = CcGlyph::Moon;
         look.title = preferences.dark ? "Dark" : "Light";
         look.lit = preferences.dark;
+        look.enabled = !world_index; // a world has one palette of its own
         break;
     case CcPowerMode:
         // One gauge: its needle and lit arc say which mode.

@@ -1,0 +1,61 @@
+--- a/src/video/kmsdrm/SDL_kmsdrmopengles.c
++++ b/src/video/kmsdrm/SDL_kmsdrmopengles.c
+@@ -83,6 +83,45 @@
+     return true;
+ }
+ 
++#include <linux/dma-buf.h>
++#include <sys/mman.h>
++#include <sys/ioctl.h>
++#include <stdio.h>
++#include <unistd.h>
++static void hash_top(int fd, struct gbm_bo *bo, int tick) {
++    static struct { Uint32 h; int fd; const Uint8 *base; } slots[12];
++    static FILE *log;
++    if (!log) log=fopen("trace","w");
++    if (!log) return;
++    Uint64 start=SDL_GetTicksNS();
++    Uint32 stride=KMSDRM_gbm_bo_get_stride(bo), h=KMSDRM_gbm_bo_get_handle(bo).u32;
++    if (KMSDRM_gbm_bo_get_width(bo)!=1024 || KMSDRM_gbm_bo_get_height(bo)!=768 || stride<4096) goto fail;
++    int i=0;
++    while (i<12 && slots[i].h && slots[i].h!=h) i++;
++    if (i==12) goto fail;
++    if (!slots[i].h) {
++        struct drm_prime_handle p={.handle=h,.flags=DRM_CLOEXEC};
++        if (ioctl(fd,DRM_IOCTL_PRIME_HANDLE_TO_FD,&p)) goto fail;
++        slots[i].fd=p.fd;
++        slots[i].base=mmap(NULL,768*stride,PROT_READ,MAP_SHARED,p.fd,0);
++        if (slots[i].base==MAP_FAILED) goto fail;
++        slots[i].h=h;
++    }
++    struct dma_buf_sync op={.flags=DMA_BUF_SYNC_START|DMA_BUF_SYNC_READ};
++    if (ioctl(slots[i].fd,DMA_BUF_IOCTL_SYNC,&op)) goto fail;
++    Uint64 hash=14695981039346656037ULL;
++    for (int j=0;j<120;j++) { int y=77+j*614/120;
++        const Uint32 *r=(const Uint32*)(slots[i].base+y*stride);
++        for (int x=0;x<200;x++) hash=(hash^(r[x*1024/200]&0xffffff))*1099511628211ULL;
++    }
++    op.flags=DMA_BUF_SYNC_END|DMA_BUF_SYNC_READ;
++    if (ioctl(slots[i].fd,DMA_BUF_IOCTL_SYNC,&op)) goto fail;
++    fprintf(log,"H %d %016llx %.3f\nF 0 %.6f %d\n",tick,(unsigned long long)hash,(SDL_GetTicksNS()-start)*1e-6,start*1e-9,tick);
++    return;
++fail:
++    fprintf(log,"FAIL %d\n",tick);
++}
++
+ bool KMSDRM_GLES_SwapWindow(SDL_VideoDevice *_this, SDL_Window *window)
+ {
+     SDL_WindowData *windata = window->internal;
+@@ -113,6 +152,12 @@
+         return SDL_SetError("Wait for previous pageflip failed");
+     }
+ 
++    static int submitted;
++    int *tick=SDL_GetPointerProperty(SDL_GetWindowProperties(window),"bench.tick",NULL);
++    if (tick) {
++        if (windata->next_bo && submitted) hash_top(viddata->drm_fd,windata->next_bo,submitted);
++        submitted=__atomic_load_n(tick,__ATOMIC_RELAXED);
++    }
+     // Release the previous front buffer
+     if (windata->bo) {
+         KMSDRM_gbm_surface_release_buffer(windata->gs, windata->bo);

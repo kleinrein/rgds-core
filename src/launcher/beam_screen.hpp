@@ -1314,9 +1314,11 @@ void App::beam_draw_sheet(SDL_Renderer* r, SDL_Rect box, bool live) {
         }
         // The cover of the game on its way, bobbing over the top of the arc.
         fs::path cover;
+        const Game* source_game = nullptr;
         if (sending) {
             for (const auto& game : all_games) {
                 if (game.title == st.title_now && game.system == st.system_now) {
+                    source_game = &game;
                     cover = folder_for_game(game) / "box.bmp";
                     break;
                 }
@@ -1330,9 +1332,9 @@ void App::beam_draw_sheet(SDL_Renderer* r, SDL_Rect box, bool live) {
         bool drawn = false;
         if (!cover.empty()) {
             std::error_code ec;
-            if (fs::exists(cover, ec)) {
+            if (fs::exists(cover, ec) || (source_game && has_local_cover(*source_game))) {
                 if (!media.ready(r, cover)) {
-                    media.request(r, cover);
+                    media.request(r, cover, false, false, source_game);
                 }
                 drawn = media.draw(r, cover, art, false, 255, true, control_radius);
             }

@@ -480,6 +480,34 @@ inline std::string app_title(const fs::path& manifest) {
     return manifest.parent_path().filename().string();
 }
 
+// Use the on-card filename, independent of title corrections and arcade display names.
+inline fs::path local_cover(const Game& game) {
+    if (game.demo || game.path.empty()) {
+        return {};
+    }
+    auto path = game.path;
+    if (game.system == "scummvm") {
+        path = path.parent_path();
+        while (!path.empty() && path != path.parent_path() && path.filename() != game.title) {
+            path = path.parent_path();
+        }
+        if (path.filename() != game.title) {
+            return {};
+        }
+    } else if ((game.system == "apps" && lower(path.filename().string()) == "app.ini") ||
+               (game.system == "easyrpg" && lower(path.filename().string()) == "rpg_rt.ldb")) {
+        path = path.parent_path();
+    } else {
+        path.replace_extension();
+    }
+    return path.parent_path() / "Imgs" / (path.filename().string() + ".png");
+}
+
+inline bool has_local_cover(const Game& game) {
+    std::error_code ec;
+    return fs::is_regular_file(local_cover(game), ec);
+}
+
 inline std::vector<Game> scan(const std::vector<fs::path>& roots) {
     std::map<std::string, Game> unique;
     for (const auto& root : roots) {
@@ -591,7 +619,8 @@ inline std::vector<Game> scan_system(const std::vector<fs::path>& roots, const s
                 continue;
             }
             for (const auto& folder : fs::directory_iterator(root, fs::directory_options::skip_permission_denied, ec)) {
-                if (!folder.is_directory(ec) || folder.path().filename().string().rfind(".", 0) == 0) {
+                if (!folder.is_directory(ec) || folder.path().filename().string().rfind(".", 0) == 0 ||
+                    lower(folder.path().filename().string()) == "imgs") {
                     continue;
                 }
                 fs::path first;
@@ -720,7 +749,8 @@ inline std::vector<Game> scan_system(const std::vector<fs::path>& roots, const s
                                       (lower(entry.path().filename().string()) == "pocket native" ||
                                        lower(entry.path().filename().string()) == "pocket-native" ||
                                        fs::is_regular_file(entry.path() / "title.so", ec));
-            if (native_build) {
+            if (native_build ||
+                (system == "pico8" && entry.is_directory(ec) && lower(entry.path().filename().string()) == "imgs")) {
                 it.disable_recursion_pending();
             } else if (entry.is_symlink(ec) || ((ports || apps) && entry.is_directory(ec))) {
                 it.disable_recursion_pending();

@@ -659,6 +659,7 @@ void Gpu3D::gx_worker_main() {
     }
     u32 i = exec_cmd_, pi = exec_par_;
     const u32 end = gxw_target_;
+    gxw_target_ = 0; // claimed under gxw_m_: gx_wait must now wait for completion
     lk.unlock();
     const u8* const c = cmd_log_.get();
     const u32* const q = par_log_.get();
@@ -671,7 +672,7 @@ void Gpu3D::gx_worker_main() {
     exec_cmd_ = i;
     exec_par_ = pi;
     gxw_swap_ = i < end;
-    gxw_busy_.store(false, std::memory_order_relaxed);
+    gxw_busy_.store(false, std::memory_order_release);
     gxw_cv_.notify_all();
   }
 }
@@ -705,15 +706,24 @@ void Gpu3D::gx_kick() {
 }
 
 void Gpu3D::gx_wait() {
-  if (!gxw_busy_.load(std::memory_order_acquire) && !gxw_.joinable()) {
+  if (!gxw_busy_.load(std::memory_order_acquire)) {
     return;
   }
   std::unique_lock<std::mutex> lk(gxw_m_);
+  // The native raster can occupy the worker's core for most of a frame.
+  // If it hasn't started, leave the log for drain_all/gx_catch_up to run
+  // here. Neither cursor has moved, and the worker checks busy under this
+  // same lock before claiming a batch. Reset and state loads discard it.
+  if (gxw_target_) {
+    gxw_target_ = 0;
+    gxw_busy_.store(false, std::memory_order_release);
+    return;
+  }
   gxw_cv_.wait(lk, [this] { return !gxw_busy_.load(std::memory_order_relaxed); });
 }
 
 void Gpu3D::gx_catch_up() {
-  if (exec_cmd_ == cmd_n_ && !gxw_busy_.load(std::memory_order_relaxed)) {
+  if (!gxw_busy_.load(std::memory_order_acquire) && exec_cmd_ == cmd_n_) {
     return;
   }
   gx_wait();

@@ -1,6 +1,8 @@
 """The play journal and "Where you left off": the builder under sanitizers (tests/play_journal_test.cpp), and the
 runner keeping the resume note only for a launch that really resumes."""
 import time
+import json
+import os
 from pathlib import Path
 import shlex
 import shutil
@@ -36,6 +38,32 @@ class JournalBuilderTests(unittest.TestCase):
             run = subprocess.run([str(binary), str(data)], capture_output=True, text=True, timeout=60)
             self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
             self.assertIn('journal: ok', run.stdout)
+
+
+@unittest.skipUnless((ROOT / 'build/host/rgds-launcher').exists(), 'Build the host launcher first')
+class PassportTests(unittest.TestCase):
+    def test_playtime_passport_and_journal_navigation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            script = Path(tmp) / 'input.txt'
+            report = Path(tmp) / 'report.json'
+            for steps, expected in [
+                ('150 key X\n350 key Right\n500 key A\n700 key Escape\n', 'Passport'),
+                ('150 click 320 452\n350 click 540 350\n500 key X\n700 key Escape\n', 'Statistics'),
+                ('150 key A\n', 'Journal'),
+            ]:
+                with self.subTest(steps=steps):
+                    script.write_text(steps)
+                    subprocess.run(
+                        [
+                            str(ROOT / 'build/host/rgds-launcher'), '--preview', '--settings', '--section',
+                            'statistics', '--data', tmp, '--seconds', '1', '--input-script', str(script),
+                            '--cache-report', str(report)
+                        ],
+                        cwd=ROOT,
+                        env=dict(os.environ, SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy'),
+                        capture_output=True, check=True, timeout=15
+                    )
+                    self.assertEqual(json.loads(report.read_text())['world_screen'], expected)
 
 
 class ResumeNoteTests(unittest.TestCase):

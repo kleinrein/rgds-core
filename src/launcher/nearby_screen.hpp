@@ -1125,9 +1125,9 @@ void App::nearby_draw_sheet(SDL_Renderer* r, SDL_Rect box, bool live) {
                 const fs::path cover = folder_for_game(*game) / "box.bmp";
                 const SDL_Rect art{cx - 36, ay - 36, 72, 72};
                 std::error_code ec;
-                if (fs::exists(cover, ec)) {
+                if (fs::exists(cover, ec) || has_local_cover(*game)) {
                     if (!media.ready(r, cover)) {
-                        media.request(r, cover);
+                        media.request(r, cover, false, false, game);
                     }
                     alpha_round(r, art.x + 4, art.y + art.h + 2, art.w - 8, 6, 3, shadow_colour(), 30);
                     cover_drawn = media.draw(r, cover, art, false, 255, true, control_radius);

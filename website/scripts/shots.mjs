@@ -6,6 +6,7 @@ import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
+import { worlds as previews } from '../src/worlds.mjs';
 
 const site = join(dirname(fileURLToPath(import.meta.url)), '..');
 const repo = join(site, '..');
@@ -83,15 +84,19 @@ await Promise.all(Object.entries(plusRenders).map(async ([name, file]) => {
 }));
 
 // Transparent make shot renders, trimmed to the outer shadow.
-const worlds = ['classic', 'crystal', 'violet', 'room', 'shell', 'zerotrace', 'tactile'];
+const worlds = previews.map(({ id }) => id);
 await Promise.all([...worlds, 'beats', 'stamps'].map(async name => {
   const source = sharp(join(repo, 'docs/images', `site-${name}.webp`));
   await source.clone().resize(1080).webp({ quality: 89 }).toFile(shot(name));
   if (worlds.includes(name)) {
     const { width, height } = await source.metadata();
-    // A sample from the upper panel for the World picker.
-    const size = Math.round(width * 0.36);
-    await source.extract({ left: Math.round((width - size) / 2), top: Math.round(height * 0.085), width: size, height: size })
+    await sharp(join(repo, 'docs/images', `site-${name}-settings.webp`))
+      .resize(1080).webp({ quality: 89 }).toFile(shot(name + '-settings'));
+    // Pearl and Classic share a clock. Sample Pearl's pixel strip instead.
+    const pearl = name === 'shell';
+    const size = Math.round(width * (pearl ? 0.126 : 0.36));
+    const top = Math.round(pearl ? height * 0.697 - size / 2 : height * 0.085);
+    await source.extract({ left: Math.round((width - size) / 2), top, width: size, height: size })
       .resize(112).webp({ quality: 88 }).toFile(shot(name + '-icon'));
   }
 }));

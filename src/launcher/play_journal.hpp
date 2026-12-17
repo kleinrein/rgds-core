@@ -15,14 +15,15 @@
 
 namespace rgds {
 // Days since 1970-01-01 of a moment's local date.
-inline long journal_local_day(std::time_t moment) {
-    std::tm t{};
-    if (!localtime_r(&moment, &t)) {
-        return 0;
-    }
+inline long journal_local_day(const std::tm& t) {
     const int y = t.tm_year + 1900 - (t.tm_mon < 2), era = (y >= 0 ? y : y - 399) / 400, yoe = y - era * 400,
               m = t.tm_mon + 1, doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + t.tm_mday - 1;
     return long(era) * 146097 + long(yoe) * 365 + yoe / 4 - yoe / 100 + doy - 719468;
+}
+
+inline long journal_local_day(std::time_t moment) {
+    std::tm t{};
+    return localtime_r(&moment, &t) ? journal_local_day(t) : 0;
 }
 
 inline int journal_local_year(std::time_t moment) {

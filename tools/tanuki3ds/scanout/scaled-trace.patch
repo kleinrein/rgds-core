@@ -1,0 +1,32 @@
+--- a/src/main.c
++++ b/src/main.c
+@@ -135,7 +135,7 @@
+         }
+     }
+     while (spike_at < spike_lines && spike_script[spike_at].frame <= spike_frame) spike_at++;
+-    spike_frame++;
++    __atomic_add_fetch(&spike_frame, 1, __ATOMIC_RELAXED);
+     return spike_at ? spike_script[spike_at - 1].keys : "-";
+ }
+ static int spike_slow_frames;
+@@ -1500,15 +1500,17 @@
+             SDL_SetBooleanProperty(p, SDL_PROP_WINDOW_CREATE_OPENGL_BOOLEAN, true);
+             SDL_SetBooleanProperty(p, SDL_PROP_WINDOW_CREATE_FULLSCREEN_BOOLEAN, true);
+             if (!i) {
+-                plane_output = pw == 1024 && ph == 768 &&
+-                               SDL_GetHintBoolean("RGDS_PANEL_SCALE", true) &&
++                plane_output = pw == 1024 && ph == 768 && getenv("RGDS_PANEL_SCALE") &&
+                                !strcmp(SDL_GetCurrentVideoDriver(), "kmsdrm");
+                 if (plane_output) SDL_SetHint("RGDS_WIDE_BUFFER", "1");
+             }
+             SDL_Window* w = SDL_CreateWindowWithProperties(p);
+             SDL_DestroyProperties(p);
+             if (w && plane_output) SDL_SetNumberProperty(SDL_GetWindowProperties(w),"rgds.panel",i+1);
+-            if (i == 0) g_window = w;
++            if (i == 0) {
++                g_window = w;
++                if (getenv("TRACE_TOP")) SDL_SetPointerProperty(SDL_GetWindowProperties(w),"bench.tick",&spike_frame);
++            }
+             else g_window2 = w;
+             fprintf(stderr, "spike window %d on display %u: %p\n", i, d, (void*) w);
+         }

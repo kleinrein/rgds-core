@@ -909,20 +909,10 @@ class GameMenu:
                 self.publish('error', 'Invalid colour setting for this game.')
                 return
         if action.startswith('play-scale:'):
-            # play-scale:<n>: Tanuki3DS's internal resolution. Saved here, not sent to the engine: its framebuffers
-            # are sized at start, so it takes effect at the next launch.
-            from play_options import SCALES, save_scale
-            value = action.split(':', 1)[1]
-            if self.core != 'rgds-play' or not value.isdigit() or int(value) not in SCALES:
+            from play_options import SCALE_VALUES
+            if self.core != 'rgds-play' or action.split(':', 1)[1] not in SCALE_VALUES:
                 self.publish('error', 'Invalid resolution for this game.')
                 return
-            try:
-                save_scale(self.player, self.rom, int(value))
-            except OSError:
-                self.publish('error', 'Settings storage is unavailable.')
-                return
-            self.publish('paused', 'Internal resolution saved. It takes effect the next time the game starts.')
-            return
         if action.startswith('cheat:'):
             # cheat:<index>:<0|1>; DSCore and RG DS Play list their codes in emulator.control.cheats and toggle them live.
             pieces = action.split(':')
@@ -987,7 +977,7 @@ class GameMenu:
         self.publish(
             "busy", "Saving before switching games…" if self.switch_target else
             'Changing 3D threading…' if action.startswith('threaded:') else 'Applying graphics…' if action.startswith(
-                ('graphics:', 'play-graphics:', 'play-color:', 'filter2d:', 'adaptive:')
+                ('graphics:', 'play-graphics:', 'play-scale:', 'play-color:', 'filter2d:', 'adaptive:')
             ) else 'Applying shader…' if action.startswith('shader:') else '' if action.startswith(
                 ('rewind-', 'manual:')
             ) else 'Applying cheat…' if action.startswith('cheat:') else 'Turning online play off…' if action ==
@@ -1355,9 +1345,12 @@ class GameMenu:
                                 state = 'filter2d-unsaved'
                         if state == 'play-graphics-applied':
                             try:
-                                from play_options import save_view
-                                _, fit, second, frame = action.split(':', 3)
-                                save_view(self.player, self.rom, int(fit), int(second), frame)
+                                from play_options import SCALE_VALUES, save_scale, save_view
+                                if action.startswith('play-scale:'):
+                                    save_scale(self.player, self.rom, SCALE_VALUES[action.split(':')[1]])
+                                else:
+                                    _, fit, second, frame = action.split(':', 3)
+                                    save_view(self.player, self.rom, int(fit), int(second), frame)
                             except OSError:
                                 state = 'play-graphics-unsaved'
                         if state == 'play-color-applied':

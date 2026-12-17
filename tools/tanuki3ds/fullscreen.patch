@@ -1,0 +1,358 @@
+--- a/src/main.c
++++ b/src/main.c
+@@ -436,7 +436,7 @@
+     GLState* state = &ctremu.system.gpu.gl;
+     for (int panel = 0; panel < 2; panel++) {
+         rgds_bridge_layout(panel, &ctremu.screens[SCREEN_TOP], &ctremu.screens[SCREEN_BOT]);
+-        if (sets) gpu_gl_present_draw(state, sets, vao, panel == 0);
++        if (sets) gpu_gl_present_draw(state, sets, vao, panel == 0, false);
+         else render_gl_main(state);
+         spike_tag = panel ? "b" : "t";
+         spike_noquit = !panel;
+@@ -486,7 +486,7 @@
+             ctremu.screens[SCREEN_TOP] = panel ? (Rect){} : (Rect){0, (768-height)/2, 100*q, height};
+             ctremu.screens[SCREEN_BOT] = panel ? (Rect){0, (768-height)/2, 80*q, height} : (Rect){};
+         }
+-        gpu_gl_present_draw(&ctremu.system.gpu.gl, sets, g_pt.vao, step == 0);
++        gpu_gl_present_draw(&ctremu.system.gpu.gl, sets, g_pt.vao, step == 0, q != 0);
+         rgds_bridge_panel(panel);
+         spike_tag = panel ? "b" : "t";
+         spike_noquit = !step;
+--- a/src/video/renderer_gl.c
++++ b/src/video/renderer_gl.c
+@@ -358,13 +358,15 @@
+ 
+ static struct {
+     bool tried;
+-    GLuint fbo, nearest, prog[2];
++    GLuint fbo, nearest, prog[2], color_only, stencil_sampler;
+     GLint src[2];
+ } depth_pack;
+ 
+ void renderer_gl_destroy(GLState* state, GPU* gpu) {
+     glDeleteSamplers(1, &panel_sampler);
+     panel_sampler = 0;
++    glDeleteFramebuffers(1, &depth_pack.color_only);
++    glDeleteSamplers(1, &depth_pack.stencil_sampler);
+     glDeleteFramebuffers(1, &depth_pack.fbo);
+     for (int i = 0; i < 2; i++) glDeleteProgram(depth_pack.prog[i]);
+     glDeleteSamplers(1, &depth_pack.nearest);
+@@ -739,7 +741,7 @@
+ }
+ 
+ // present thread, in its own context: render_gl_main from the frame's sets
+-void gpu_gl_present_draw(GLState* state, const int sets[2], GLuint vao, bool wait) {
++void gpu_gl_present_draw(GLState* state, const int sets[2], GLuint vao, bool wait, bool cropped) {
+     // One producer fence per distinct slot. Both offscreen draws share the context.
+     if (wait) {
+         for (int i = 0; i < 2; i++) {
+@@ -758,8 +760,23 @@
+     glDisable(GL_STENCIL_TEST);
+     glDisable(GL_CULL_FACE);
+     glDisable(GL_SCISSOR_TEST);
+-    glClearColor(0, 0, 0, 0);
+-    glClear(GL_COLOR_BUFFER_BIT);
++    // A KMS crop displays exactly the area that the opaque draw fills.
++    // Do not store a full-panel clear outside that rectangle.
++    static bool checked;
++    static PFNGLINVALIDATEFRAMEBUFFERPROC discard;
++    if (cropped && !checked) {
++        checked = true;
++        if (SDL_GL_ExtensionSupported("GL_ARB_invalidate_subdata"))
++            discard = (PFNGLINVALIDATEFRAMEBUFFERPROC)SDL_GL_GetProcAddress("glInvalidateFramebuffer");
++        fprintf(stderr, "Cropped discard %d\n", discard != NULL);
++    }
++    if (cropped && discard) {
++        const GLenum color = GL_COLOR;
++        discard(GL_FRAMEBUFFER, 1, &color);
++    } else {
++        glClearColor(0, 0, 0, 0);
++        glClear(GL_COLOR_BUFFER_BIT);
++    }
+     glActiveTexture(GL_TEXTURE0);
+     if (gpu_gl_panel_ground && gpu_gl_panel_ground()) glUseProgram(state->main_program);
+     // A presenter must never walk the whole pool while the worker
+@@ -768,12 +785,14 @@
+         glGenSamplers(1, &panel_sampler);
+         g_pset_filter = -1;
+     }
+-    if (panel_exchange && g_pset_filter != ctremu.outputfilter) {
+-        g_pset_filter = ctremu.outputfilter;
++    // The panel handles the resize. The GPU only rotates the image.
++    int filter = cropped && panel_exchange ? FILTER_NEAREST : ctremu.outputfilter;
++    if (panel_exchange && g_pset_filter != filter) {
++        g_pset_filter = filter;
+         GLint f = g_pset_filter == FILTER_NEAREST ? GL_NEAREST : GL_LINEAR;
+         glSamplerParameteri(panel_sampler, GL_TEXTURE_MIN_FILTER, f);
+         glSamplerParameteri(panel_sampler, GL_TEXTURE_MAG_FILTER, f);
+-    } else if (!bench_panels && g_pset_filter != ctremu.outputfilter) {
++    } else if (!panel_exchange && !bench_panels && g_pset_filter != ctremu.outputfilter) {
+         g_pset_filter = ctremu.outputfilter;
+         GLint f = g_pset_filter == FILTER_NEAREST ? GL_NEAREST : GL_LINEAR;
+         for (int k = 0; k < slot_count(); k++) {
+@@ -3608,6 +3627,61 @@
+ 
+ static const GLuint indextypes[2] = {GL_UNSIGNED_BYTE, GL_UNSIGNED_SHORT};
+ 
++// Draw to color alone so sampling the current stencil cannot feed back
++// into an attached depth buffer. Only red is consumed, with nearest taps.
++static bool stencil_draw(GPU* gpu, int nverts) {
++    auto t = &gpu->regs.tex;
++    auto r = &gpu->regs.fb;
++    FBInfo* fb = gpu->curfb;
++    if (nverts != 6 || !getenv("SPIKE_STENCIL_ONLY") || getenv("SPIKE_PBO_DEPTH") ||
++        !ctremu.reinterpretTexture || ctremu.ubershader ||
++        !t->config.tex0enable || !t->config.tex1enable || !t->config.tex2enable ||
++        t->config.tex3enable || t->tex0.param.type || !fb->depth_paddr ||
++        t->tex0.addr << 3 != fb->depth_paddr || fb->depth_fmt != 3 ||
++        !fb->dirty || fb->shadowMap || !fb->depth_tex || !fb->color_tex ||
++        t->tex0_fmt || t->tex1_fmt || t->tex2_fmt || r->color_op.frag_mode == 3 ||
++        r->stencil_test.enable || (r->perms.depthbuf.write && r->color_mask.depth) ||
++        (r->color_mask.depthtest && compare_func[r->color_mask.depthfunc] != GL_ALWAYS) ||
++        !stencil_inputs_only(gpu)) return false;
++    TexUnitRegs* units[] = {&t->tex0, &t->tex1, &t->tex2};
++    for (int i = 0; i < 3; i++) {
++        auto u = units[i];
++        if (u->addr != t->tex0.addr || u->width != fb->width || u->height != fb->height ||
++            u->param.min_filter || u->param.mag_filter || u->lod.min || u->lod.max ||
++            u->param.wrap_s != 2 || u->param.wrap_t != 2) return false;
++    }
++    // Keep ambiguous guest framebuffer aliases on the ordinary cache path.
++    if (LRU_find(gpu->fbs, fb->depth_paddr)) return false;
++    for (int i = 0; i < FB_MAX; i++) {
++        FBInfo* other = &gpu->fbs.d[i];
++        if (other == fb) break;
++        if (other->depth_paddr == fb->depth_paddr && other->depth_fmt == 3) return false;
++    }
++    if (!depth_pack.stencil_sampler) {
++        if (!SDL_GL_ExtensionSupported("GL_ARB_stencil_texturing")) return false;
++        glGenSamplers(1, &depth_pack.stencil_sampler);
++        glSamplerParameteri(depth_pack.stencil_sampler, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
++        glSamplerParameteri(depth_pack.stencil_sampler, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
++        glGenFramebuffers(1, &depth_pack.color_only);
++    }
++    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, depth_pack.color_only);
++    glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, fb->color_tex, 0);
++    if (glCheckFramebufferStatus(GL_DRAW_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
++        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, fb->fbo);
++        return false;
++    }
++    gls_ActiveTexture(GL_TEXTURE0);
++    gls_BindTexture(GL_TEXTURE_2D, fb->depth_tex);
++    glTexParameteri(GL_TEXTURE_2D, GL_DEPTH_STENCIL_TEXTURE_MODE, GL_STENCIL_INDEX);
++    glBindSampler(0, depth_pack.stencil_sampler);
++    static bool logged;
++    if (!logged) {
++        fprintf(stderr, "Stencil taps active\n");
++        logged = true;
++    }
++    return true;
++}
++
+ void gpu_gl_draw(GPU* gpu, bool elements, bool immediate, DrawSnap* snap) {
+     g_draws++;
+     int nattrs = gpu->regs.geom.vsh_num_attr + 1;
+@@ -3676,22 +3750,25 @@
+ 
+     // textures
+     fcfg.texconfig.w = gpu->regs.tex.config.raw;
+-    if (gpu->regs.tex.config.tex0enable) {
+-        load_texture(gpu, &fcfg, 0, &gpu->regs.tex.tex0,
+-                     gpu->regs.tex.tex0_fmt);
+-        fcfg.tex0type = gpu->regs.tex.tex0.param.type;
+-        fcfg.shadowPerspective = !gpu->regs.tex.tex0_shadow.perspective;
+-        fbuf.shadowBias = (float) gpu->regs.tex.tex0_shadow.bias / BIT(23);
+-        fbuf.shadowMax = cvtf16(gpu->regs.fb.shadow.max);
+-        fbuf.shadowRamp = cvtf16(gpu->regs.fb.shadow.ramp);
+-    }
+-    if (gpu->regs.tex.config.tex1enable) {
+-        load_texture(gpu, &fcfg, 1, &gpu->regs.tex.tex1,
+-                     gpu->regs.tex.tex1_fmt);
+-    }
+-    if (gpu->regs.tex.config.tex2enable) {
+-        load_texture(gpu, &fcfg, 2, &gpu->regs.tex.tex2,
+-                     gpu->regs.tex.tex2_fmt);
++    bool stencil = stencil_draw(gpu, nverts);
++    if (!stencil) {
++        if (gpu->regs.tex.config.tex0enable) {
++            load_texture(gpu, &fcfg, 0, &gpu->regs.tex.tex0,
++                         gpu->regs.tex.tex0_fmt);
++            fcfg.tex0type = gpu->regs.tex.tex0.param.type;
++            fcfg.shadowPerspective = !gpu->regs.tex.tex0_shadow.perspective;
++            fbuf.shadowBias = (float) gpu->regs.tex.tex0_shadow.bias / BIT(23);
++            fbuf.shadowMax = cvtf16(gpu->regs.fb.shadow.max);
++            fbuf.shadowRamp = cvtf16(gpu->regs.fb.shadow.ramp);
++        }
++        if (gpu->regs.tex.config.tex1enable) {
++            load_texture(gpu, &fcfg, 1, &gpu->regs.tex.tex1,
++                         gpu->regs.tex.tex1_fmt);
++        }
++        if (gpu->regs.tex.config.tex2enable) {
++            load_texture(gpu, &fcfg, 2, &gpu->regs.tex.tex2,
++                         gpu->regs.tex.tex2_fmt);
++        }
+     }
+ 
+     if (gpu->regs.tex.config.tex3enable) {
+@@ -3984,9 +4061,10 @@
+     if (ctremu.ubershader) {
+         fsrc = g_pb.uber_fs;
+     } else {
+-        u64 hash = gpu_hash_fs(&fcfg);
++        u64 hash = stencil ? XXH3_64bits_withSeed(&fcfg, sizeof fcfg, 0x53544e43)
++                           : gpu_hash_fs(&fcfg);
+         fsrc = src_find(g_pb.fsrc, hash);
+-        if (!fsrc) fsrc = src_add(g_pb.fsrc, hash, shader_gen_fs(&fcfg), false);
++        if (!fsrc) fsrc = src_add(g_pb.fsrc, hash, shader_gen_fs(&fcfg, stencil), false);
+     }
+ 
+     // finally get the program. One that is still building is waited for: a draw
+@@ -4020,7 +4098,7 @@
+         // exact one), and a frame drawn wholly with it does not finish before the kernel's
+         // 500 ms job timeout. So it stands in for a new material or two in the middle of
+         // play; a burst of them (a track loading) waits for the exact programs as before.
+-        if (g_uber_on > 0 && fsrc != g_pb.uber_fs && g_pb.nhot <= 2 &&
++        if (!stencil && g_uber_on > 0 && fsrc != g_pb.uber_fs && g_pb.nhot <= 2 &&
+             !(fcfg.texconfig.tex0enable && fcfg.tex0type == 2)) {
+             ue = prog_find(vsrc, g_pb.uber_fs);
+             if (ue && atomic_load_explicit(&ue->state, memory_order_acquire) != 2) ue = nullptr;
+@@ -4185,6 +4263,12 @@
+         glDrawArrays(prim_mode[primMode], 0, nverts);
+     }
+ 
++    if (stencil) {
++        gls_ActiveTexture(GL_TEXTURE0);
++        glTexParameteri(GL_TEXTURE_2D, GL_DEPTH_STENCIL_TEXTURE_MODE, GL_DEPTH_COMPONENT);
++        glBindSampler(0, 0);
++        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, gpu->curfb->fbo);
++    }
+     if (gpu->curfb->shadowMap || (gpu->regs.fb.perms.depthbuf.write &&
+         (gpu->regs.fb.color_mask.depth || (gpu->regs.fb.stencil_test.enable &&
+          gpu->regs.fb.stencil_test.bufmask &&
+--- a/src/video/renderer_gl.h
++++ b/src/video/renderer_gl.h
+@@ -131,7 +131,7 @@
+ void gpu_gl_present_direct(bool on, int (*busy)(int* out));
+ void gpu_gl_bench_mode(bool exchange);
+ void gpu_gl_present_finish(GLState* state, int sets[2]);
+-void gpu_gl_present_draw(GLState* state, const int sets[2], GLuint vao, bool wait);
++void gpu_gl_present_draw(GLState* state, const int sets[2], GLuint vao, bool wait, bool cropped);
+ void gpu_gl_present_done(const int sets[2]);
+ extern u64 g_gpu_ns;
+ extern int g_gpu_n;
+--- a/src/video/shadergen_fs.c
++++ b/src/video/shadergen_fs.c
+@@ -1022,54 +1022,61 @@
+     return s.str;
+ }
+ 
+-char* shader_gen_fs(FragConfig* fcfg) {
++char* shader_gen_fs(FragConfig* fcfg, bool stencil) {
+     DynString s;
+     ds_init(&s, 8192);
+ 
+     ds_printf(&s, fs_header);
+ 
++    if (stencil) ds_printf(&s, "uniform usampler2D stencilSource;\n");
+     ds_printf(&s, "void main() {\n");
+-
+-    if (fcfg->texconfig.tex0enable) {
+-        switch (fcfg->tex0type) {
+-            case 0: // normal
+-                ds_printf(&s, "vec4 tex0c = texture(tex0, texcoord0);\n");
+-                break;
+-            case 2: // shadow map
+-                // shadow map sampling
+-                // texcoord0.uvw is the fragment position in light space
+-                // we read out the depth from the shadow map and compare
+-                // with texcoord0.w which is fragment depth in light space
+-                // to determine if it is in the shadow
+-                // previously we did this by hand but now are using
+-                // sampler2DShadow which does all this for us
+-                ds_printf(&s,
+-                          "vec4 tex0c = vec4("
+-                          "1 - texture(tex0shadow, vec3(texcoord0%s, "
+-                          "texcoordw-shadowBias)));\n",
+-                          fcfg->shadowPerspective ? "/texcoordw" : "");
+-                break;
+-            case 1: // cube
+-            case 4: // shadow cube
+-                lwarnonce("cube map texture");
+-                ds_printf(&s, "vec4 tex0c = vec4(1);\n");
+-                break;
+-            case 3: // projection
+-                ds_printf(&s, "vec4 tex0c = textureProj(tex0, vec3(texcoord0, "
+-                              "texcoordw));\n");
+-                break;
+-            default:
+-                lwarnonce("unknown texture type %d", fcfg->tex0type);
+-                ds_printf(&s, "vec4 tex0c = vec4(0);\n");
+-        }
+-    } else ds_printf(&s, "vec4 tex0c = vec4(0);\n");
+-    if (fcfg->texconfig.tex1enable) {
+-        ds_printf(&s, "vec4 tex1c = texture(tex1, texcoord1);\n");
+-    } else ds_printf(&s, "vec4 tex1c = vec4(0);\n");
+-    if (fcfg->texconfig.tex2enable) {
+-        ds_printf(&s, "vec4 tex2c = texture(tex2, texcoord%d);\n",
++    if (stencil) {
++        ds_printf(&s, "vec4 tex0c = vec4(float(textureLod(stencilSource,texcoord0,0.0).r)/255.0);\n"
++                      "vec4 tex1c = vec4(float(textureLod(stencilSource,texcoord1,0.0).r)/255.0);\n"
++                      "vec4 tex2c = vec4(float(textureLod(stencilSource,texcoord%d,0.0).r)/255.0);\n",
+                   fcfg->texconfig.tex2coord ? 1 : 2);
+-    } else ds_printf(&s, "vec4 tex2c = vec4(0);\n");
++    } else {
++        if (fcfg->texconfig.tex0enable) {
++            switch (fcfg->tex0type) {
++                case 0: // normal
++                    ds_printf(&s, "vec4 tex0c = texture(tex0, texcoord0);\n");
++                    break;
++                case 2: // shadow map
++                    // shadow map sampling
++                    // texcoord0.uvw is the fragment position in light space
++                    // we read out the depth from the shadow map and compare
++                    // with texcoord0.w which is fragment depth in light space
++                    // to determine if it is in the shadow
++                    // previously we did this by hand but now are using
++                    // sampler2DShadow which does all this for us
++                    ds_printf(&s,
++                              "vec4 tex0c = vec4("
++                              "1 - texture(tex0shadow, vec3(texcoord0%s, "
++                              "texcoordw-shadowBias)));\n",
++                              fcfg->shadowPerspective ? "/texcoordw" : "");
++                    break;
++                case 1: // cube
++                case 4: // shadow cube
++                    lwarnonce("cube map texture");
++                    ds_printf(&s, "vec4 tex0c = vec4(1);\n");
++                    break;
++                case 3: // projection
++                    ds_printf(&s, "vec4 tex0c = textureProj(tex0, vec3(texcoord0, "
++                                  "texcoordw));\n");
++                    break;
++                default:
++                    lwarnonce("unknown texture type %d", fcfg->tex0type);
++                    ds_printf(&s, "vec4 tex0c = vec4(0);\n");
++            }
++        } else ds_printf(&s, "vec4 tex0c = vec4(0);\n");
++        if (fcfg->texconfig.tex1enable) {
++            ds_printf(&s, "vec4 tex1c = texture(tex1, texcoord1);\n");
++        } else ds_printf(&s, "vec4 tex1c = vec4(0);\n");
++        if (fcfg->texconfig.tex2enable) {
++            ds_printf(&s, "vec4 tex2c = texture(tex2, texcoord%d);\n",
++                      fcfg->texconfig.tex2coord ? 1 : 2);
++        } else ds_printf(&s, "vec4 tex2c = vec4(0);\n");
++    }
+     if (fcfg->texconfig.tex3enable) {
+         write_proctex(&s, fcfg);
+     } else ds_printf(&s, "vec4 tex3c = vec4(0);\n");
+--- a/src/video/shadergen_fs.h
++++ b/src/video/shadergen_fs.h
+@@ -196,7 +196,7 @@
+     struct _FSHCacheEntry *next, *prev;
+ } FSHCacheEntry;
+ 
+-char* shader_gen_fs(FragConfig* fcfg);
++char* shader_gen_fs(FragConfig* fcfg, bool stencil);
+ // one shader for every configuration, which it reads from the FragConfig block
+ char* shader_gen_uber_fs(void);
+ // what the FragConfig block of that shader takes: the struct, padded to the

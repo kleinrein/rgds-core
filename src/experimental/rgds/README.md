@@ -70,12 +70,11 @@ or patch step is involved; upstream is only the pin recorded in FORK.md.
 
 ## Online play (Nintendo WFC)
 
-**DS controls → Online play** (Off, Wiimmfi, WiiLink WFC) puts a game on the
+**Game options → Online play** or **DS controls → Online play** (Off, Wiimmfi, WiiLink WFC) puts a game on the
 fan-run successors of Nintendo Wi-Fi Connection. The launcher writes
 `online=1|2` to the game's `ds-input.ini`; `runtime/emulators.py` turns that
 into `[net] mode = internet` and `dns = wiimmfi|wiilink` in DSCore's
-`config.ini`. Online play wins over Local wireless (the engine runs one or
-the other). A Kid profile gets neither unless the owner allowed wireless.
+`config.ini`. A Nearby session overrides the online setting for that launch. A Kid profile gets neither unless the owner allowed wireless.
 
 In the engine, the emulated access point (`io/wifi.cpp`, melonDS's WifiAP)
 hands the game's Ethernet frames to `net/slirp_driver.cpp`, a user-mode
@@ -98,8 +97,19 @@ that file gives the console a new WFC identity and friend codes.
 
 Verified on the Mac with the headless frontend and Mario Kart DS (2026-11-19):
 first-time WFC notices, sign-in to Wiimmfi, the Regional lobby's "Searching
-for opponents", and the user ID written and kept. Not yet verified on the
-handheld or in a race against real players.
+for opponents", and the user ID written and kept.
+
+On RG DS Plus (2026-12-16), Mario Kart DS reached a two-player Wiimmfi
+Worldwide race on Figure-8 Circuit, lap 3 and the next course vote. Two
+earlier searches ended in 86420. During the successful search, the game
+sent repeated NAT negotiation probes to one peer without a reply. A second
+peer answered and exchanged race packets. This worked with the original
+UDP port mapping. A successful login alone does not test peer connectivity.
+
+The SDL frontend locks fast-forward while the DS is associated with the
+emulated access point and has a network driver. The bridge reads
+`rgds_speed_locked` independently of `rgds_net_live` so this does not
+activate the local session menu or change the checkpoint policy.
 
 ## Rebuilding the corresponding-source archive
 

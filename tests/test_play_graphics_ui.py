@@ -43,7 +43,7 @@ class PlayGraphicsUiTests(unittest.TestCase):
                 str(self.root / 'prefs.ini'), '--state',
                 str(self.state), '--input-script',
                 str(inputs), '--screenshot',
-                str(self.root / 'screen.bmp'), '--seconds', '3'
+                str(self.root / 'screen.bmp'), '--seconds', '4'
             ],
             cwd=ROOT,
             env=dict(os.environ, SDL_VIDEODRIVER='dummy'),
@@ -57,21 +57,15 @@ class PlayGraphicsUiTests(unittest.TestCase):
     def play_ini(self):
         return read_fields(self.data / 'library' / game_key(self.rom) / 'play.ini')
 
-    def test_internal_resolution_row_saves_2x_for_the_next_launch(self):
-        # Quick menu: Resume is the wide tile, the grid below has Save, Load, Graphics in its first row.
-        # Graphics page for a 3DS game: Game screen, Second screen, Bezel, Shader, Internal resolution, Save as default.
-        self.run_menu(
-            '200 key Down\n400 key Right\n600 key Right\n800 key A\n'
-            '1100 key Down\n1300 key Down\n1500 key Down\n1700 key Down\n1900 key A\n'
-            '2200 key Down\n2400 key A\n'
-        )
-        self.assertEqual(self.play_ini().get('scale'), '2')
-
-    def test_internal_resolution_row_saves_3x_too(self):
-        self.run_menu(
-            '200 key Down\n400 key Right\n600 key Right\n800 key A\n'
-            '1100 key Down\n1300 key Down\n1500 key Down\n1700 key Down\n1900 key A\n'
-            '2200 key Down\n2400 key Down\n2600 key A\n'
-            '2900 key A\n3200 key A\n'
-        )
-        self.assertEqual(self.play_ini().get('scale'), '3')
+    def test_internal_resolution_choices(self):
+        # Enter Graphics and open the 3DS resolution picker. Each new menu
+        # starts on the previous saved choice. Return to 1x with eight upward steps.
+        for value in ('1.25', '1.5', '1.75', '2', '2.25', '2.5', '2.75', '3', None):
+            with self.subTest(scale=value):
+                self.run_menu(
+                    '200 key Down\n400 key Right\n600 key Right\n800 key A\n'
+                    '1100 key Down\n1300 key Down\n1500 key Down\n1700 key Down\n1900 key A\n'
+                    + ('2200 key Down\n2400 key A\n' if value else
+                       '2050 key Up\n2200 key Up\n2350 key Up\n2500 key Up\n2650 key Up\n2800 key Up\n2950 key Up\n3100 key Up\n3250 key A\n')
+                )
+                self.assertEqual(self.play_ini().get('scale'), value)

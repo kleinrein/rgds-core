@@ -146,6 +146,27 @@ The new build matched the previous one byte for byte in both 12-frame windows at
 the 3D buffer. The two raster-rule backgrounds also matched, as did additional runs with descending fog density,
 alternating minimum and maximum densities, and alpha-only fog.
 
+### Smooth 3D on the Plus, 17 December 2026
+
+The compositor averages four RGB666 samples with one packed sum when their alpha values match. At 3×–5× it
+can also write fully opaque rows directly in panel order, then restore the 2D overlay. Scroll, master brightness,
+partial coverage and more complex layer effects still take the general path.
+
+Both builds include the geometry handoff change below. This is a direct DSCore run from the AMCE Mario Kart
+state at frame 1,340 (`dscore/scenes/mkds.dss`), with no input, performance governor, 800 MHz GPU, dual KMS,
+smooth 3D on, fixed scale, rewind and frameskip off. Count frame starts in the eight seconds beginning at
+frame 120 of the run. Count gaps above 25 ms on panel 0 over matching frames 120–659 in `DS_CADENCE_LOG`.
+The mean elapsed time from frame start to presentation handoff includes waits.
+
+| Scale | Emulated fps before / after | Mean ms before / after | Panel gaps before / after |
+| --- | --- | --- | --- |
+| 3× | 58.25 / 59.63 | 16.05 / 14.02 | 14 / 4 |
+| 4× | 56.63 / 58.50 | 17.25 / 15.56 | 31 / 13 |
+| 5× | 53.63 / 56.38 | 18.50 / 16.78 | 62 / 32 |
+
+These are single short runs. At each scale the four frames from `DS_HIRES_DUMP=100:4` matched byte for byte
+across builds, including the 3D buffer, native and enhanced screens. The dumps precede the measurement window.
+
 ### Filter and HD costs
 
 | Item | Cost on the RG DS |
@@ -309,6 +330,8 @@ texture, as planned for [3DS](3DS.md#vulkan)); the Vulkan host is parked in `.ca
 
 ## What made DSCore fast
 
+- **Geometry handoff**. If the CPU needs geometry results before the worker starts its batch, the CPU runs the
+  pending commands itself. This avoids waiting behind the native 3D rasterizer on the worker's core.
 - **3D on the GPU** through Vulkan. The CPU rasterizer runs only when a game reads the 3D image back.
 - **Composition and presentation off the emulator thread**, on helper threads and a present thread
   ([how it works](RGDS_VULKAN.md#how-it-works)).
@@ -325,6 +348,23 @@ texture, as planned for [3DS](3DS.md#vulkan)); the Vulkan host is parked in `.ca
 - **Raised GPU and memory floors** during upscaled games, restored when the game ends.
 - **PGO**: the profile in `dscore/pgo/aarch64` was trained on the handheld with the Vulkan engine (3-4% at 2x). The
   device training scripts are not in the tree, and `dscore/tools/pgo_refresh.sh` is upstream's headless flow.
+
+### HeartGold geometry check on RG DS Plus, 17 December 2026
+
+The US HeartGold (IPKE) title animation alternates a new 3D list with a held one. The expensive frames can run
+over budget even when the panels average close to 60 Hz. These are frame work times, including the handoff to
+presentation, from a direct engine comparison against 0.9.4. The replay covers the title, without a battle or hack.
+
+| Resolution | Mean before / after | p99 before / after | Frames over 16.715 ms before / after |
+| --- | --- | --- | --- |
+| Native | 10.60 / 6.06 ms | 18.98 / 9.91 ms | 51 / 0 of 500 |
+| 3× | 9.74 / 8.77 ms | 15.65 / 9.77 ms | 3 / 0 of 500 |
+
+Generate the input with `python3 dscore/tools/mkdsin.py title.dsin 4200 k300:1:8 k480:1:8`. Use a fresh save,
+FreeBIOS, generated firmware, performance governor, dual KMS panels, audio on, no microphone, no filters,
+no frameskip and fixed scale. Set `DS_DIRECT_PRESENT=1 DS_PACE=display DS_REWIND=0 DS_FRAME_STATS=1` and pass
+`--replay title.dsin --frames 1050 --stats-from 550`. Compare the `work ms` and `work budget` lines. In a separate
+native run with `DS_CADENCE_LOG` and `DS_CADENCE_HASH=1`, both screen hashes matched for all 1,250 frames.
 
 ## Don't retry
 

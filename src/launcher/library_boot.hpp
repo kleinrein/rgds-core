@@ -71,6 +71,8 @@ void App::load_library(std::vector<Game> games) {
                 open_achievements();
             } else if (o.section == "album") {
                 open_album();
+            } else if (o.section == "passport") {
+                open_passport();
             } else if (o.section == "journal") {
                 open_journal();
             } else if (o.section == "files") {

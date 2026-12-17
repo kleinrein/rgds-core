@@ -20,12 +20,12 @@ class WorldAssets(unittest.TestCase):
         header = (ROOT / 'src/launcher/worlds.hpp').read_text()
         screens = re.findall(r'"(\w+)"', header.split('screen_names[] = {')[1].split('};')[0])
         self.assertEqual(screens[:len(pages)], pages)
-        for name in ('room', 'crystal', 'zerotrace', 'violet', 'tactile', 'shell'):
+        for name in ('room', 'crystal', 'zerotrace', 'violet', 'tactile', 'shell', 'sunfruit', 'summit'):
             lines = (ROOT / 'themes/worlds' / name / 'screens.txt').read_text().splitlines()
             self.assertCountEqual([line.split()[0] for line in lines if line and not line.startswith('#')], screens)
 
     def test_packs(self):
-        for name in ('room', 'crystal', 'zerotrace', 'violet', 'tactile', 'shell'):
+        for name in ('room', 'crystal', 'zerotrace', 'violet', 'tactile', 'shell', 'sunfruit', 'summit'):
             pack = ROOT / 'themes/worlds' / name
             self.assertLess((pack / 'scene.bmp').stat().st_size, 3 * 1024 * 1024)
             self.assertGreaterEqual(len(list((pack / 'sounds').glob('*.wav'))), 8)
@@ -103,7 +103,7 @@ class WorldPreview(unittest.TestCase):
     def test_switch_audio_and_persist(self):
         self.ui.write_text('schema=1\nanimations=0\nmenu_music=1\n')
         report, _ = self.preview(
-            '--settings', '--section', 'theme', script='500 key Right\n850 key A\n1050 key Down\n1300 key A\n'
+            '--settings', '--section', 'theme', script='500 key Right\n850 key A\n950 key Left\n1050 key Down\n1300 key A\n'
         )
         self.assertIn('world=room\n', self.ui.read_text())
         self.assertEqual(report['music_reads'], 3)
@@ -128,7 +128,7 @@ class WorldPreview(unittest.TestCase):
         self.assertNotEqual(draw('room'), draw('crystal'))
         contrast = draw('', 1)
         self.assertEqual(draw('missing', 1), contrast)
-        for pack in ('room', 'crystal', 'zerotrace', 'violet', 'tactile', 'shell'):
+        for pack in ('room', 'crystal', 'zerotrace', 'violet', 'tactile', 'shell', 'sunfruit', 'summit'):
             themed = draw(pack)
             self.assertEqual(draw(pack, 1), themed)
             self.assertNotEqual(themed, contrast)
@@ -169,12 +169,51 @@ class WorldPreview(unittest.TestCase):
         self.assertTrue(report['picker_open'])
         report, _ = self.preview(*section, script='300 key Down\n550 key Down\n800 key Down\n')
         self.assertEqual(report['profile_focus'], 2)
-        report, _ = self.preview(*section, script='300 key A\n550 key Up\n800 key A\n')
+        report, _ = self.preview(*section, script='300 key A\n550 key Left\n800 key A\n')
         self.assertEqual(report['world_id'], '')
         self.assertIn('high_contrast=1', self.ui.read_text())
 
+    def test_gallery_matches_home_without_applying(self):
+        self.ui.write_text('schema=1\nanimations=0\nmenu_music=0\n')
+        report, preview = self.preview(
+            '--settings', '--section', 'theme', script='250 key A\n550 key Right\n'
+        )
+        self.assertEqual(report['picker_focus'], 1)
+        self.assertEqual(report['world_id'], '')
+        self.assertEqual(report['world_screen'], 'Appearance')
+        self.assertEqual(report['render_file_reads'], 0)
+        self.assertNotIn('world=crystal', self.ui.read_text())
+        self.ui.write_text('schema=1\nworld=crystal\nanimations=0\nmenu_music=0\n')
+        _, home = self.preview('--home')
+        # BMP rows run bottom to top. Exclude the live status bar.
+        panel = slice(-432 * 640 * 4, -48 * 640 * 4)
+        self.assertTrue(preview[panel] == home[panel], 'The gallery should draw the same scene as Home')
+
+    def test_gallery_scroll_preview_and_apply(self):
+        # A partial last row, independent of which themes ship with the launcher.
+        root = self.data / 'themes'
+        shutil.copytree(ROOT / 'themes/default', root / 'default')
+        for i in range(8):
+            shutil.copytree(ROOT / 'themes/worlds/crystal', root / 'worlds' / f'pack{i}')
+        section = ('--themes', str(root / 'default'), '--settings', '--section', 'theme')
+        self.ui.write_text('schema=1\nanimations=0\n')
+        opened = '250 key A\n'
+        down = '400 key Down\n550 key Down\n700 key Down\n850 key Down\n'
+        for step in (down, '450 click 588 398\n', '450 tap 480 390\n520 drag 480 100\n650 release\n',
+                     '450 wheel 0 -6\n'):
+            with self.subTest(step=step):
+                report, _ = self.preview(*section, script=opened + step + '1100 click 160 345\n')
+                self.assertTrue(report['picker_open'])
+                self.assertGreater(report['picker_scroll'], 0)
+                self.assertEqual(report['picker_focus'], 8)
+                self.assertEqual(report['world_id'], '')
+                self.assertEqual(report['render_file_reads'], 0)
+        report, _ = self.preview(*section, script=opened + down + '1050 key Up\n1200 key Right\n1400 click 540 454\n')
+        self.assertFalse(report['picker_open'])
+        self.assertEqual(report['world_id'], 'pack6')
+
     def test_world_open_close_settles_and_keeps_textures_bounded(self):
-        for pack in ('crystal', 'tactile', 'room', 'zerotrace', 'violet'):
+        for pack in ('crystal', 'tactile', 'room', 'zerotrace', 'violet', 'shell', 'sunfruit', 'summit'):
             with self.subTest(pack=pack):
                 self.ui.write_text(f'schema=1\nworld={pack}\nanimations=1\nview_animations=1\nmenu_music=0\n')
                 report, _ = self.preview('--settings', script='280 key A\n720 key Escape\n1050 key A\n1170 key Escape\n')
@@ -185,13 +224,33 @@ class WorldPreview(unittest.TestCase):
                 self.assertEqual(report['render_file_reads'], 0)
                 self.assertLess(report['texture_bytes'], 9 * 1024 * 1024)
 
+    def test_pearl_strip_focus_and_open(self):
+        self.ui.write_text('schema=1\nworld=shell\nanimations=0\n')
+        report, _ = self.preview('--home', script='300 click 455 194\n')
+        self.assertEqual((report['world_screen'], report['home_selected']), ('Home', 9))
+        report, _ = self.preview('--home', script='300 key Right\n600 key Right\n')
+        self.assertEqual(report['home_selected'], 2)
+        report, _ = self.preview('--home', script='300 click 320 350\n')
+        self.assertNotEqual(report['world_screen'], 'Home')
+
+    def test_three_column_sound_tile_matches_dpad(self):
+        # From Theme, Down then Left reaches Sound at the start of row two.
+        for pack in ('shell', 'tactile'):
+            for script in ('250 key Down\n510 key Left\n810 key A\n', '300 click 110 201\n'):
+                with self.subTest(pack=pack, script=script):
+                    self.ui.write_text(f'schema=1\nworld={pack}\nanimations=0\n')
+                    report, _ = self.preview('--settings', script=script)
+                    self.assertEqual(report['world_id'], pack)
+                    self.assertEqual(report['world_screen'], 'Sound')
+                    self.assertEqual(report['view_animation_frames'], 0)
+
     def test_board_touch_and_picker_cancel(self):
-        for pack, x, index in [('crystal', 240, 1), ('room', 455, 2)]:
+        for pack, x, direction in [('crystal', 240, 'Left'), ('room', 455, 'Up')]:
             self.ui.write_text(f'schema=1\nworld={pack}\nanimations=0\nmenu_music=1\n')
-            events = f'200 click {x} 115\n500 click 144 110\n800 key Up\n'
+            events = f'200 click {x} 115\n500 click 144 110\n800 key {direction}\n'
             report, _ = self.preview('--settings', script=events)
             self.assertTrue(report['picker_open'])
-            self.assertEqual(report['picker_focus'], index - 1)
+            self.assertEqual(report['picker_focus'], 0)
             report, _ = self.preview('--settings', script=events + '1200 key Escape\n')
             self.assertFalse(report['picker_open'])
             self.assertEqual(report['music_reads'], 1)
@@ -213,7 +272,7 @@ class WorldPreview(unittest.TestCase):
         self.assertNotEqual(report['home_selected'], 3)
 
     def test_new_world_activities_and_menu_music(self):
-        for name in ('zerotrace', 'violet', 'tactile', 'shell'):
+        for name in ('zerotrace', 'violet', 'tactile', 'shell', 'sunfruit', 'summit'):
             with self.subTest(world=name):
                 self.ui.write_text(f'schema=1\nworld={name}\nanimations=0\nmenu_music=1\n')
                 report, _ = self.preview('--home')

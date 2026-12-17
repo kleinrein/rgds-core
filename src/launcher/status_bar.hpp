@@ -68,8 +68,13 @@ void App::battery_icon(SDL_Renderer* r, int y, int x) {
 }
 
 fs::path App::status_asset(const std::string& name) {
-    const bool light_symbols = preferences.dark ||
-        (world_visible() && (world().finish == World::Finish::Terminal || world().finish == World::Finish::Neon));
+    // In a world, follow the bar's own colour: a pack's light palette can be dark (Zero Trace) and its
+    // dark palette light.
+    bool light_symbols = preferences.dark;
+    if (world_visible()) {
+        const auto bar = theme.at(world().glass ? "background" : "panel");
+        light_symbols = bar.r * 299 + bar.g * 587 + bar.b * 114 < 128 * 1000;
+    }
     return sharp_asset(std::string("status/") + (light_symbols ? "dark-" : "light-") + name + ".bmp");
 }
 
@@ -240,7 +245,7 @@ void App::status_bar(SDL_Renderer* r, int y) {
             world_gel(r, {x, y + 6, 132, 36}, true);
             const auto& screen = world_screen();
             const bool icon = world_icon(r, screen.icon.empty() ? area.icon : screen.icon, x + 4, y + 9, 30);
-            raw_label_colour(r, text, x + (icon ? 38 : 12), centred_label_y(text, 15, y + 24), 15, {255, 255, 255},
+            raw_label_colour(r, text, x + (icon ? 38 : 12), centred_label_y(text, 15, y + 24), 15, world_gel_ink(true),
                              icon ? 88 : 112);
         } else {
             rect(r, x, y + 12, 4, 24, "accent");

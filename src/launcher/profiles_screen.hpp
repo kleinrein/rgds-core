@@ -1825,7 +1825,7 @@ void App::profile_games_top(SDL_Renderer* r, int y) {
         // The cover, or failing that the screenshot or title screen, as the library shows them.
         bool drawn = false;
         for (const char* picture : {"box.bmp", "snap.bmp", "title.bmp"}) {
-            if (media.warm(r, folder / picture)) {
+            if (media.warm(r, folder / picture, false, &entry.game)) {
                 cover_art(r, folder / picture, {48, top + 28, 180, 180}, false);
                 drawn = true;
                 break;
@@ -1957,6 +1957,7 @@ bool App::page_open_to_kid(Page page) const {
     case Page::MenuSounds:
     case Page::Haptics:
     case Page::Microphone:
+    case Page::Passport:
     case Page::Statistics:
     case Page::Profiles:
     case Page::ProfilePicker:

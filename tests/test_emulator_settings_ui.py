@@ -90,6 +90,17 @@ class EmulatorSettingsUiTests(unittest.TestCase):
         self.run_ui(keys + ['Backspace'], 'rgds-experimental', touch='850 key Escape\n')
         self.assertEqual(read_fields(path)['nickname'], 'NineCharsX')
 
+    def test_library_online_play_opens_directly_and_carries_into_ds_controls(self):
+        keys = self.row(8, 'A')
+        report = self.run_ui(keys, game_library=True)
+        self.assertEqual(report['picker_title'], 'Online play')
+        self.assertEqual(report['picker_focus'], 0)
+        self.run_ui(keys + ['Down', 'A'], game_library=True)
+        self.assertEqual(read_fields(self.game.parent / 'ds-input.ini')['online'], '1')
+        report = self.run_ui(self.row(7, 'A', *(['Down'] * 5), 'A'))
+        self.assertEqual(report['picker_title'], 'Online play')
+        self.assertEqual(report['picker_focus'], 1)
+
     def test_ds_online_play_picker_writes_the_service(self):
         path = self.game.parent / 'ds-input.ini'
         write_fields(path, dict(nickname='Old', wireless='1'))

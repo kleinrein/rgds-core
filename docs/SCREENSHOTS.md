@@ -22,6 +22,7 @@ Open **Album** from Home. Pictures are grouped by game, newest first; the upper 
 | **Y** | Photo mode, View, Use as the game's cover, Send in PictoChat, Send to phone, Delete, Screenshot (which screens to save) |
 
 **Use as the game's cover** uses the upper screen. The first cover it replaces is kept as `box.before-screenshot.bmp`.
+If a [custom PNG](SCREENSCRAPER.md#custom-covers) is in `Imgs`, rename or remove it to see the screenshot as the cover.
 
 ## Photo mode
 

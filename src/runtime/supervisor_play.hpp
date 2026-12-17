@@ -1,4 +1,5 @@
 #pragma once
+#include "../platform/tanuki_scale.hpp"
 // What the supervisor asks of runtime/play_options.py, controls.py, emulator_profiles.py and shaders.py. TWINS: the
 // plan port (plan_*.hpp) has its own play_options/emulator_profiles; these copies live in rgds::run::sup until the two
 // are merged into one header (docs/ARCHITECTURE.md#game-runner).
@@ -559,17 +560,17 @@ inline Dict view_defaults(const fs::path& data, const std::string& system) {
     return d;
 }
 
-inline void save_scale(const fs::path& data, const fs::path& rom, int scale) {
-    if (!contains(std::vector<std::string>{"1", "2", "3"}, std::to_string(scale))) {
+inline void save_scale(const fs::path& data, const fs::path& rom, const std::string& scale) {
+    if (!tanuki::valid_scale(scale)) {
         throw LaunchError("unknown scale");
     }
     auto path = play_ini(data, rom);
     auto fields = read_dict(path);
     fields.set("schema", "1");
-    if (scale == 1) {
+    if (scale == "1") {
         fields.erase("scale");
     } else {
-        fields.set("scale", std::to_string(scale));
+        fields.set("scale", scale);
     }
     make_dirs(path.parent_path());
     write_fields(path, fields.items);

@@ -365,6 +365,7 @@ def system_games(entries):
         suffixes = SYSTEMS[system] + FOLDER_EXTENSIONS.get(system, ()) + (".zip", ".7z")
         result.update(
             p.resolve() for p in root.rglob("*") if p.is_file() and not p.is_symlink() and p.suffix.lower() in suffixes
+            and not (system == "pico8" and p.parent.name.lower() == "imgs")
         )
     return sorted(result)
 
@@ -394,6 +395,18 @@ def known_unmatched(item, provider, override):
     except ValueError:
         return None
     return previous if 0 <= time.time() - checked < UNMATCHED_RETRY else None
+
+
+def local_cover(rom):
+    if rom.name.lower() in ("app.ini", "rpg_rt.ldb"):
+        game = rom.parent
+    else:
+        game = rom.with_suffix("")
+        for folder in rom.parents:
+            if folder.parent.name.lower() == "scummvm":
+                game = folder
+                break
+    return game.parent / "Imgs" / (game.name + ".png")
 
 
 def scrape(data, client, roms, force=False, extras=None):
@@ -431,13 +444,16 @@ def scrape(data, client, roms, force=False, extras=None):
                 "state": "cached",
                 "message": "Artwork already available."
             }
+            # Local covers stay beside the ROM. Explicit fetches still update the fallback and metadata.
+            local = local_cover(rom).is_file()
             upgrade = (
-                not force and hasattr(client, "artwork") and getattr(client, "provider", "auto") != "gametdb"
-                and low_resolution(item / "box.bmp") and read_fields(item / "info.ini").get("sharp_checked") != "1"
+                not local and not force and hasattr(client, "artwork")
+                and getattr(client, "provider", "auto") != "gametdb" and low_resolution(item / "box.bmp")
+                and read_fields(item / "info.ini").get("sharp_checked") != "1"
             )
             override = read_fields(item / "artwork.ini").get("match_title", "")
             provider = str(getattr(client, "provider", "auto"))
-            has_box = (item / "box.bmp").exists()
+            has_box = local or (item / "box.bmp").exists()
             unmatched = None if force or upgrade or has_box else known_unmatched(item, provider, override)
             if not force and not upgrade and has_box:
                 cached += 1

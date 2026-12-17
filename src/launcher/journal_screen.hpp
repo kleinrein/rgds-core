@@ -5,6 +5,7 @@
 // of the year comes first. Members of App in main.cpp; included once, after the class and playtime_screen.hpp.
 
 void App::open_journal() {
+    journal_from_passport = settings.page == Page::Passport;
     settings.remember(Page::Statistics, 0);
     settings.page = Page::Journal;
     settings.focus = 0;
@@ -163,7 +164,7 @@ int App::journal_day_step(int delta) const {
 void App::journal_action(int code) {
     const int count = journal_count();
     if (code == 3) {
-        settings.page = Page::Statistics;
+        settings.page = journal_from_passport ? Page::Passport : Page::Statistics;
         settings.focus = 0;
     } else if (!count) {
         return;
@@ -361,7 +362,7 @@ void App::journal_warm() {
     if (const auto* entry = journal_entry(settings.focus)) {
         const fs::path picture =
             !entry->photo.empty() ? fs::path(entry->photo) : folder_for_game(entry->game) / "box.bmp";
-        media.warm(surfaces.front().renderer, picture);
+        media.warm(surfaces.front().renderer, picture, false, &entry->game);
     } else if (journal_recap_row(settings.focus) && !summary.journal.recap->first_photo.empty()) {
         media.warm(surfaces.front().renderer, summary.journal.recap->first_photo);
     }
@@ -423,7 +424,9 @@ void App::prepare_left_off(const Game& game, const std::string& core) {
     }
     if (left_off.frame.empty()) {
         for (const char* name : {"snap.bmp", "title.bmp", "box.bmp"}) {
-            if (fs::is_regular_file(folder_for_game(game) / name, ec)) {
+            if (fs::is_regular_file(folder_for_game(game) / name, ec) ||
+                (std::string(name) == "box.bmp" && has_local_cover(game))) {
+                left_off.game = game;
                 left_off.frame = folder_for_game(game) / name;
                 break;
             }

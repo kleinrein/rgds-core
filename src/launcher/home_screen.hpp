@@ -125,20 +125,40 @@ bool App::home_column_move(int code) {
         row = target;
         column = best;
     } else if (code == 0 || code == 1) {
-        column = std::clamp(column + (code == 0 ? -1 : 1), 0, int(rows[size_t(row)].size()) - 1);
+        const int count = int(rows[size_t(row)].size());
+        const int next = column + (code == 0 ? -1 : 1);
+        column = world_visible() && world().finish == World::Finish::LCD
+                     ? (next + count) % count : std::clamp(next, 0, count - 1);
         // Only a place in the app dock is worth keeping; in the two-tile rows the side says it all.
         const auto& b = boxes[size_t(row)][size_t(column)];
         home_column_memory = row == last_row || world_visible() ? b.x + b.w / 2 : -1;
     } else {
         return false;
     }
+    if (world_visible() && world().finish == World::Finish::LCD && (code == 0 || code == 1) &&
+        home_selected != rows[size_t(row)][size_t(column)]) {
+        pearl_shift = code == 0 ? -136 : 136;
+        pearl_at = s.GetTicks();
+    }
     select_navigation(rows[size_t(row)][size_t(column)], false);
     return true;
 }
 
 void App::home_column_touch(int x, int y) {
+    const bool pearl = world_visible() && world().finish == World::Finish::LCD;
+    if (pearl && point_in({192, 315, 256, 69}, x, y)) {
+        home_bar_focus = -1;
+        open_category();
+        return;
+    }
     for (const auto& tile : home_column_tiles()) {
         if (point_in(tile.box, x, y)) {
+            if (pearl && tile.index != home_selected) {
+                pearl_shift = tile.box.x - 260;
+                pearl_at = s.GetTicks();
+                select_navigation(tile.index, false);
+                return;
+            }
             select_navigation(tile.index, false);
             open_category();
             return;
@@ -162,7 +182,25 @@ void App::home_column_touch(int x, int y) {
 }
 
 void App::home_column_bottom(SDL_Renderer* r, int y) {
-    for (const auto& tile : home_column_tiles()) {
+    const auto tiles = home_column_tiles();
+    if (world_visible() && world().finish == World::Finish::LCD) {
+        const auto title = home_selected == last_played_tile && summary_ready && summary.groups[0].last_game
+                               ? summary.groups[0].last_title : locale.text(category_title(home_selected));
+        world_case(r, {64, y + 23, 512, 83}, false, false);
+        const int w = std::min(480, label_width(title, 26, false));
+        raw_label(r, title, 320 - w / 2, centred_label_y(title, 26, y + 64), 26, "ink", w);
+        for (int i = 0; i < 13; ++i)
+            rect(r, 307 + i, y + 105 + i, 26 - i * 2, 1, "panel");
+        for (size_t i = 0; i < tiles.size(); ++i) {
+            const int x = 320 + (2 * int(i) + 1 - int(tiles.size())) * 13;
+            round_rect(r, x - 10, y + 281, 20, 13, 3, tiles[i].index == home_selected ? "accent" : "line");
+        }
+        world_case(r, {192, y + 315, 256, 69}, home_bar_focus < 0, false);
+        const auto action = locale.text("Open");
+        const int width = std::min(204, label_width(action, 24, false));
+        raw_label(r, action, 320 - width / 2, centred_label_y(action, 24, y + 349), 24, "accent", width);
+    }
+    for (const auto& tile : tiles) {
         if (world_visible()) {
             world_tile(r, y, tile);
             continue;
@@ -246,7 +284,7 @@ void App::home_column_bottom(SDL_Renderer* r, int y) {
         } else {
             world_case(r, {b.x, y + b.y, b.w, b.h}, active, false);
         }
-        const Color ink = gel ? (active ? Color{255, 255, 255} : Color{9, 51, 100}) : theme.at("ink");
+        const Color ink = gel ? world_gel_ink(active) : theme.at("ink");
         if (world().reef && world().finish == World::Finish::Terminal) {
             raw_label(r, ">_", b.x + 14, y + 430, 19, "accent", 34);
         } else if (world().reef) {
@@ -291,7 +329,7 @@ void App::home_column_bottom(SDL_Renderer* r, int y) {
 }
 
 void App::home_column_top(SDL_Renderer* r, int y) {
-    if (world_stage() && media.ready(r, world().scene)) {
+    if (world_stage() && world().finish != World::Finish::LCD && media.ready(r, world().scene)) {
         if (banner_shown()) {
             update_banner(r, y + 402);
         } else if (!library_ready) {

@@ -159,7 +159,10 @@ void App::settings_footer(SDL_Renderer* r, int y) {
         footer_button(r, 468, y + 432, 160, searching ? "Search" : "Done", "", true, a_pressed);
         return;
     }
-    if (settings.page == Page::Statistics) {
+    if (settings.page == Page::Statistics || settings.page == Page::Passport) {
+        const char* middle = settings.page == Page::Statistics ? "Passport" : passport.friends ? "Stamps" : "Friends";
+        footer_button(r, 210, y + 432, 220, middle, "X", false,
+                      pointer_down && contact_y >= 424 && contact_x >= 200 && contact_x < 440);
         footer_button(r, 468, y + 432, 160, "Journal", "A", true, a_pressed);
         return;
     }
@@ -275,35 +278,7 @@ void App::ui_icon(SDL_Renderer* r, SettingsIcon symbol, int x, int y, int size, 
         y -= int(std::round(3 * pop));
     }
     if (world_visible() && preferences.rich_icons && !world().icons.empty() && size >= 18) {
-        using I = SettingsIcon;
-        const char* name = symbol == I::Key ? "key"
-                           : symbol == I::Spark ? "motion"
-                           : symbol == I::Moon ? "daylight"
-                           : symbol == I::Camera ? "camera"
-                           : symbol == I::Contrast ? "contrast"
-                           : symbol == I::Palette ? "palette"
-                           : symbol == I::Type ? "type"
-                           : symbol == I::Refresh ? "update"
-                           : symbol == I::Book || symbol == I::Library ? "library"
-                           : symbol == I::Controller && world().icons.count("controls") ? "controls"
-                           : symbol == I::Shutdown && world().icons.count("shutdown") ? "shutdown"
-                           : symbol == I::Clock                                                          ? "clock"
-                           : symbol == I::Heart                                                        ? "heart"
-                           : symbol == I::Music                                                        ? "music"
-                           : symbol == I::Volume                                                       ? "sound"
-                           : symbol == I::Power || symbol == I::Shutdown                               ? "power"
-                           : symbol == I::Wifi                                                         ? "wifi"
-                           : symbol == I::Sun                                                          ? "sun"
-                           : symbol == I::Folder                                                       ? "files"
-                           : symbol == I::Chat                                                         ? "chat"
-                           : symbol == I::People                                                       ? "profile"
-                           : symbol == I::Art                                                          ? "album"
-                           : symbol == I::Play                                                         ? "play"
-                           : symbol == I::Display                                                      ? "display"
-                           : symbol == I::Cartridge || symbol == I::Controller || symbol == I::Library ? "games"
-                           : symbol == I::Sliders || symbol == I::System                               ? "settings"
-                                                                                                       : nullptr;
-        if (name && world_icon(r, name, x - size / 2, y - size / 2, size)) {
+        if (const char* name = world_symbol(symbol); name && world_icon(r, name, x - size / 2, y - size / 2, size)) {
             return;
         }
     }
@@ -322,7 +297,15 @@ void App::ui_icon(SDL_Renderer* r, SettingsIcon symbol, int x, int y, int size, 
 
 void App::settings_card(SDL_Renderer* r, int x, int y, int w, int h, bool focused) {
     if (world_visible()) {
-        world_case(r, {x, y, w, h}, focused, false);
+        // Reserve full material edges for the current action. A quiet opaque
+        // face also keeps text readable over a high-frequency wallpaper.
+        if (focused) {
+            world_case(r, {x, y, w, h}, true, false);
+        } else {
+            const int rad = std::min(world().radius, h / 2);
+            fill_round(r, x, y + 1, w, h, rad, blend(theme.at("panel"), theme.at("line"), 49));
+            round_rect(r, x, y, w, h, rad, "panel");
+        }
         return;
     }
     round_rect(r, x, y + 3, w, h, card_radius, "slot");
@@ -343,12 +326,10 @@ void App::list_row(SDL_Renderer* r, int y, int index, const std::string& title, 
         return;
     }
     settings_card(r, 24 + dx, row, 566, 66, focused);
-    if (world_visible() && world().glass) {
-        world_orb(r, 36 + dx, row + 9, 48, focused);
-    } else if (world_visible()) {
-        round_rect(r, 36 + dx, row + 8, 48, 50, 5, focused ? "accent" : "slot");
-        for (int i = 0; i < 3; ++i) {
-            rect(r, 48 + dx + i * 9, row + 52, 5, 2, focused ? "on_accent" : "line");
+    if (world_visible()) {
+        const bool compact = world().finish == World::Finish::Terminal || world().finish == World::Finish::LCD;
+        if (compact || !preferences.rich_icons || world().icons.empty()) {
+            round_rect(r, 39 + dx, row + 12, 42, 42, compact ? 4 : 12, "slot");
         }
     } else {
         round_rect(r, 38 + dx, row + 11, 44, 44, well_radius, focused && enabled ? "accent" : "slot");
@@ -357,7 +338,8 @@ void App::list_row(SDL_Renderer* r, int y, int index, const std::string& title, 
     // Files stays the plain one.
     const bool files_art = settings.page == Page::Settings && title == "Files" && preferences.rich_icons &&
                            media.draw(r, asset_path("icons/files.bmp"), {60 + dx - 13, row + 20, 26, 26}, false);
-    if (!files_art) {
+    const char* control = world_visible() ? world_control_icon(index) : nullptr;
+    if (!files_art && !(control && world_icon(r, control, 43 + dx, row + 16, 34))) {
         ui_icon(r,
                 settings.page == Page::SaveGallery        ? gallery_icon()
                 : settings.page == Page::ShaderPicker     ? SettingsIcon::Shader
@@ -368,8 +350,8 @@ void App::list_row(SDL_Renderer* r, int y, int index, const std::string& title, 
                 : settings.page == Page::Files            ? files_row_icon(index)
                 : settings.page == Page::StickCalibration ? stick_row_icon(index)
                                                           : settings_icon_for(title),
-                60 + dx, row + 33, world_visible() && world().glass ? 33 : 25,
-                enabled ? (focused && !(world_visible() && world().glass) ? "on_accent" : "accent") : "muted");
+                60 + dx, row + 33, world_visible() ? 34 : 25,
+                enabled ? (focused && !world_visible() ? "on_accent" : "accent") : "muted");
     }
     const bool toggle = switches && (value == "On" || value == "Off");
     const int dot = swatch ? 22 : 0;
@@ -440,8 +422,10 @@ void App::draw_toggle(SDL_Renderer* r, int x, int y, const std::string& name, bo
     auto& motion = found->second;
     // 160 ms ease-out: long enough to read as a slide on the handheld's 60 Hz panel, and the lit track fades in
     // with the knob instead of popping on the first frame.
+    const float duration = !world_visible() ? 160.f : world().finish == World::Finish::Terminal ? 95.f :
+                           world().finish == World::Finish::Leather ? 180.f : world().glass ? 165.f : 130.f;
     auto position = [&]() {
-        float t = preferences.animations ? std::min(1.f, (now - motion.at) / 160.f) : 1.f;
+        float t = preferences.animations ? std::min(1.f, (now - motion.at) / duration) : 1.f;
         t = 1 - (1 - t) * (1 - t) * (1 - t);
         return motion.from + (float(motion.value) - motion.from) * t;
     };
@@ -449,16 +433,28 @@ void App::draw_toggle(SDL_Renderer* r, int x, int y, const std::string& name, bo
         motion.from = position();
         motion.value = value;
         motion.at = now;
-        micro_until = std::max(micro_until, now + 170);
+        micro_until = std::max(micro_until, now + Uint32(duration) + 10);
     }
     const float lit = position();
     if (world_visible()) {
         const bool glass = world().glass;
-        const float slide = glass ? lit : std::clamp((lit - .3f) * 2.f, 0.f, 1.f);
+        const float slide = lit;
         const int knob = x + 3 + int(std::lround(slide * 16));
         const Color fill = blend(theme.at("line"), theme.at("accent"), int(slide * 100));
-        fill_round(r, x, y, 44, 28, glass ? 14 : 5, fill);
-        if (glass) {
+        using F = World::Finish;
+        const auto finish = world().finish;
+        const bool square = finish == F::Terminal || finish == F::LCD;
+        fill_round(r, x, y, 44, 28, glass ? 14 : square ? 3 : 6, fill);
+        if (finish == F::Leather || finish == F::Orchard) {
+            const bool brass = finish == F::Leather;
+            alpha_round(r, knob, y + 4, 22, 22, 11, {61, 39, 13}, 152);
+            alpha_round(r, knob, y + 2, 22, 22, 11, brass ? Color{245, 191, 105} : Color{255, 250, 199}, 255);
+            alpha_round(r, knob + 4, y + 4, 14, 7, 3, {255, 255, 255}, 174);
+            if (brass) blend_rect(r, knob + 10, y + 7, 2, 12, {93, 53, 29}, 191);
+        } else if (finish == F::Neon || finish == F::Frost) {
+            round_rect(r, knob, y + 3, 22, 22, glass ? 11 : 5, "background");
+            alpha_round(r, knob + 5, y + 8, 12, 12, glass ? 6 : 2, {121, 247, 255}, int(85 + 170 * lit));
+        } else if (glass) {
             alpha_round(r, x + 5, y + 2, 34, 10, 5, {255, 255, 255}, 82);
             round_rect(r, knob, y + 3, 22, 22, 11, "panel");
             round_rect(r, knob + 6, y + 9, 10, 10, 5, "slot");
@@ -487,15 +483,14 @@ void App::draw_toggle(SDL_Renderer* r, int x, int y, const std::string& name, bo
 
 void App::draw_scrollbar(SDL_Renderer* r, int x, int y, int height, int thumb, int offset, bool dragging, bool hover,
                          int width) {
-    (void)hover;
     const int cx = x + width / 2;
-    if (world_visible() && !world().glass && width >= 24 && thumb >= 16) {
-        round_rect(r, x, y, width, height, 5, "slot");
-        rect(r, cx - 2, y + 4, 4, height - 8, "line");
-        world_controls(r, {x + 4, y + offset, width - 8, thumb}, theme.at("accent"), dragging);
-        for (int j = -1; j <= 1; ++j) {
-            rect(r, cx - 6, y + offset + thumb / 2 + j * 5, 12, 2, "on_accent");
-        }
+    if (world_visible() && width >= 16 && thumb >= 16) {
+        // Keep the full touch target while shrinking the visual weight at rest.
+        const int half = dragging ? 8 : hover ? 6 : 4;
+        const int radius = world().glass ? half : 2;
+        round_rect(r, cx - 3, y, 6, height, 3, "slot");
+        fill_round(r, cx - half, y + offset, half * 2, thumb, radius,
+                   blend(theme.at("line"), theme.at("accent"), dragging ? 100 : 72));
         return;
     }
     round_rect(r, x, y, width, height, width / 2, "slot");

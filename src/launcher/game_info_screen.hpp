@@ -12,7 +12,7 @@ void App::open_game_info(Page back) {
     info_return = back;
     const auto folder = item_folder(model.selected);
     info_facts = load_game_facts(folder, preferences.language);
-    info_pictures = gallery_pictures(folder);
+    info_pictures = gallery_pictures(folder, has_local_cover(model.games[model.selected]));
     info_achievements = load_game_achievements(player_item_folder(model.selected));
     info_picture = info_scroll = info_scroll_max = 0;
     info_bar = {};
@@ -125,7 +125,7 @@ void App::game_info_top(SDL_Renderer* r, int y) {
     } else {
         const auto& picture = info_pictures[size_t(selected)];
         if (!media.ready(r, picture.path)) {
-            media.request(r, picture.path);
+            media.request(r, picture.path, false, false, &model.games[model.selected]);
         }
         SDL_Rect box = media.fitted_box(r, picture.path, frame);
         const double t =
@@ -142,7 +142,7 @@ void App::game_info_top(SDL_Renderer* r, int y) {
         for (int i = 0; i < count; i++, x += size_w + gap) {
             const auto& picture = info_pictures[size_t(i)];
             if (!media.ready(r, picture.path)) {
-                media.request(r, picture.path);
+                media.request(r, picture.path, false, false, &model.games[model.selected]);
             }
             const SDL_Rect slot{x, top, size_w, size_h};
             const bool current = i == selected;

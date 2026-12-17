@@ -1,6 +1,7 @@
 // The play journal (src/launcher/play_journal.hpp): sittings, unlocks and pictures stitched by time, the long-break
 // note, the year's recap, and LibrarySummary reading the real files. Built by tests/test_play_journal.py.
 #include "launcher/library_summary.hpp"
+#include "launcher/passport.hpp"
 #include <cassert>
 #include <cstdio>
 #include <sstream>
@@ -95,15 +96,62 @@ static void summary_reads_files(const fs::path& data) {
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
     assert(result && result->journal.entries.size() == 1);
+    assert(result->photos == 1 && result->unlocks == 1 && !result->early_start);
     const auto& entry = result->journal.entries[0];
     assert(entry.first && entry.seconds == 1500 && entry.unlocks.size() == 1 && entry.photos == 1);
     assert(entry.photo == (album / folder.filename() / "20261117-191000.thumb.bmp").string());
+
+    // Passport counts distinct local days, ignoring last month and future dates.
+    std::time_t now = std::time(nullptr);
+    std::tm local{};
+    localtime_r(&now, &local);
+    const int year = local.tm_year + 1900, month = local.tm_mon + 1;
+    std::ofstream(folder / "sessions.tsv") << at(year, month, 0, 6, 59) << "\t60\n"
+                                          << at(year, month, local.tm_mday, 0, 0) << "\t60\n"
+                                          << now << "\t60\n"
+                                          << at(year, month, local.tm_mday + 1, 8, 0) << "\t60\n";
+    summary.request(data, games);
+    result.reset();
+    for (int i = 0; i < 3000 && !result; i++) {
+        result = summary.poll();
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    assert(result && result->early_start && result->activity.logged == 3);
+    assert(result->month_days(now) == 1);
+    assert(result->month_days(at(year, month + 1, 1, 0, 0)) == 0);
+}
+
+static void passport_navigation() {
+    PassportCursor book;
+    book.select(3, 14);
+    book.move(8, 14);
+    assert(book.stamp == 3); // up at the first row
+    book.select(9, 14);
+    book.move(9, 14);
+    assert(book.stamp == 9); // down at the last row
+    book.move(11, 14);
+    assert(book.friends && book.index(14) == 0);
+    book.move(13, 14);
+    assert(book.index(14) == 12);
+    book.move(1, 14);
+    book.move(11, 14);
+    assert(!book.friends && book.index(14) == 9);
+    book.move(11, 14);
+    assert(book.index(14) == 13 && book.index(2) == 1 && book.index(0) == 0);
+    book.move(14, 14);
+    assert(book.index(14) == 0);
+    book.select(11, 14);
+    book.move(9, 14);
+    assert(book.index(14) == 13); // short last row
+    book.move(9, 0);
+    assert(book.count(0) == 0 && book.index(0) == 0);
 }
 
 int main(int argc, char** argv) {
     setenv("TZ", "Europe/Oslo", 1);
     tzset();
     stitching();
+    passport_navigation();
     if (argc > 1) {
         summary_reads_files(argv[1]);
     }

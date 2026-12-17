@@ -94,10 +94,13 @@ struct ViewMotion {
     // A pack can specify the approach vector and curvature of a page. pose() also drives touch inversion.
     int enter_x = 0, enter_y = 0, bend = 0;
     uint32_t world_duration = 0;
+    // Initial velocity of a cubic Hermite curve with zero velocity at rest.
+    // In [0, 3] the path is monotonic even on a dropped frame.
+    double world_velocity = 1.4;
 
     double world_progress(uint32_t now) const {
         const double t = std::clamp(double(int32_t(now - started)) / std::max(1u, span(world_duration)), 0., 1.);
-        return 1 - (1 - t) * (1 - t) * (1 + .6 * t);
+        return 1 - (1 - t) * (1 - t) * (1 + (2 - world_velocity) * t);
     }
 
     uint32_t span(uint32_t base) const { return uint32_t(std::lround(base * pace)); }

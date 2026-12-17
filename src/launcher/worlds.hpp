@@ -114,7 +114,7 @@ inline constexpr std::string_view screen_names[] = {
     "ProfileEdit", "ProfileChoose", "ProfileGames", "ProfileGameRules", "PinPad",
     "Achievements", "Album", "Photo", "Files", "Rewind",
     "Journal", "KidHome", "KidMenu", "PlayTogether", "BatteryHealth",
-    "StartingGames", "Nearby", "Store", "StickCalibration", "Home",
+    "StartingGames", "Nearby", "Store", "StickCalibration", "Passport", "Home",
     "Systems", "ChatLobby", "ChatRoom", "Music", "Videos",
     "Books", "Voice", "Activity", "AlbumViewer", "ChatNaming",
 };
@@ -174,9 +174,9 @@ inline void load_screens(const fs::path& path, WorldScreens& screens) {
 }
 
 struct World {
-    enum class Finish { Standard, Terminal, Neon, Leather };
+    enum class Finish { Standard, Terminal, Neon, Leather, LCD, Orchard, Frost };
     Finish finish = Finish::Standard;
-    enum class Unlock { None, Surf, Shutters, Decode, Horizon, Folio };
+    enum class Unlock { None, Surf, Shutters, Decode, Horizon, Folio, Bloom, Blizzard };
     Unlock unlock = Unlock::None;
     WorldScreens screens{};
     std::map<std::string, WorldView> views;
@@ -184,9 +184,12 @@ struct World {
     bool current = false, reef = false;
     std::vector<WorldLayer> layers;
     std::map<std::string, fs::path> icons;
-    std::string id, name = "CORE Classic";
+    std::string id, name = "CORE Classic", activity_title;
     fs::path root, scene, base, music, hide, paper;
-    Theme light, dark;
+    // One palette per world: its mode=dark or mode=light says how the launcher draws around it.
+    // The user's colour mode belongs to CORE Classic.
+    Theme palette;
+    bool night = false;
     int radius = 14, particles = 0, period = 15;
     int margin = 20, gap = 40;
     int icon_x = 0, icon_y = 0, icon_size = 0, drift = 0;
@@ -194,9 +197,12 @@ struct World {
     bool sparkles = false, centered = false;
 
     const char* activity_name() const {
+        if (!activity_title.empty()) return activity_title.c_str();
         if (reef) return finish == Finish::Terminal ? "Hex Echo" : "Reef Echo";
         if (finish == Finish::Neon) return "Night Mix";
         if (finish == Finish::Leather) return "Music Box";
+        if (finish == Finish::Orchard) return "Sun Jam";
+        if (finish == Finish::Frost) return "Ice Bells";
         return "Beat Box";
     }
 };
@@ -208,6 +214,9 @@ inline World load_world(const fs::path& dir) {
          {"controls", "key", "camera", "microphone", "compass", "games",   "play",     "heart",   "clock",   "settings", "chat",   "music",   "album",    "apps",
           "sun",     "sound",    "wifi",    "display", "power",    "files",  "profile", "update",   "globe",
           "library", "shutdown", "palette", "type",    "daylight", "motion", "grid",    "contrast", "wallpaper",
+          // Optional art for rows that otherwise share a fallback (see App::ui_icon).
+          "system",  "sliders",  "save",    "load",    "shader",   "restart", "home",   "battery",  "sleep",
+          "vibrate", "touch",    "info",    "trash",   "fast",     "book",
           "fish0",   "fish1",    "fish2",   "fish3",   "left0",    "left1",  "left2",   "left3"}) {
         const auto path = dir / "icons" / (std::string(name) + ".bmp");
         std::error_code ec;
@@ -224,7 +233,7 @@ inline World load_world(const fs::path& dir) {
         if (fs::is_regular_file(path) && fs::file_size(path) <= 256 * 1024) *skin = path;
     }
     if (!fs::is_regular_file(w.base) || fs::file_size(w.base) > 3 * 1024 * 1024 ||
-        fs::file_size(dir / "light.ini") > 4096 || fs::file_size(dir / "dark.ini") > 4096 || !world_id(w.id) ||
+        !world_id(w.id) ||
         !fs::is_regular_file(w.scene) || fs::file_size(w.scene) > 8 * 1024 * 1024 ||
         fs::file_size(dir / "world.ini") > 4096) {
         throw std::runtime_error("Invalid world assets");
@@ -254,7 +263,9 @@ inline World load_world(const fs::path& dir) {
         return n;
     };
     w.name = config.at("name");
-    if (config.size() != 17 + config.count("finish") + config.count("library") + config.count("activity") + config.count("unlock") || config.at("schema") != "1" ||
+    if (config.size() != 17 + config.count("finish") + config.count("library") + config.count("activity") +
+                             config.count("unlock") + config.count("activity_name") ||
+        config.at("schema") != "1" ||
         w.name.empty() || w.name.size() > 40 ||
         (config.at("effect") != "sparkles" && config.at("effect") != "embers") ||
         (config.at("anchor") != "center" && config.at("anchor") != "left")) {
@@ -267,15 +278,26 @@ inline World load_world(const fs::path& dir) {
         }
         return v == first;
     };
+    if (config.count("activity_name")) {
+        // Shown on the Home dock button, the status strip and the activity heading.
+        w.activity_title = config.at("activity_name");
+        if (w.activity_title.empty() || w.activity_title.size() > 24 ||
+            std::any_of(w.activity_title.begin(), w.activity_title.end(),
+                        [](unsigned char c) { return c < 32 || c == 127; })) {
+            throw std::runtime_error("activity_name");
+        }
+    }
     if (config.count("finish")) {
         using F = World::Finish;
         w.finish = std::map<std::string, F>{{"terminal", F::Terminal}, {"neon", F::Neon},
-                                            {"leather", F::Leather}}.at(config.at("finish"));
+                                            {"leather", F::Leather}, {"lcd", F::LCD},
+                                            {"orchard", F::Orchard}, {"frost", F::Frost}}.at(config.at("finish"));
     }
     if (config.count("unlock")) {
         using U = World::Unlock;
         w.unlock = std::map<std::string, U>{{"none", U::None}, {"surf", U::Surf}, {"shutters", U::Shutters},
-                                            {"decode", U::Decode}, {"horizon", U::Horizon}, {"folio", U::Folio}}
+                                            {"decode", U::Decode}, {"horizon", U::Horizon}, {"folio", U::Folio},
+                                            {"bloom", U::Bloom}, {"blizzard", U::Blizzard}}
                        .at(config.at("unlock"));
     }
     w.bubbles = choice("settings", "bubbles", "drawers");
@@ -373,8 +395,19 @@ inline World load_world(const fs::path& dir) {
             }
         }
     }
-    w.light = load_theme(dir / "light.ini");
-    w.dark = load_theme(dir / "dark.ini", default_dark_theme());
+    // palette.ini; a pack from before single palettes keeps its light.ini.
+    const auto palette = fs::is_regular_file(dir / "palette.ini") ? dir / "palette.ini" : dir / "light.ini";
+    if (!fs::is_regular_file(palette) || fs::file_size(palette) > 4096) {
+        throw std::runtime_error("Missing palette");
+    }
+    {
+        std::ifstream file(palette);
+        for (std::string line; std::getline(file, line);) {
+            if (!line.empty() && line.back() == '\r') line.pop_back();
+            if (line == "mode=dark") w.night = true;
+        }
+    }
+    w.palette = load_theme(palette, w.night ? default_dark_theme() : default_theme());
     if (fs::is_regular_file(dir / "menu.wav")) {
         w.music = dir / "menu.wav";
     }

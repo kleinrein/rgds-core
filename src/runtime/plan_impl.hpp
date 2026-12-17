@@ -816,7 +816,7 @@ inline Plan tanuki_plan(const fs::path& app, const fs::path& data, const fs::pat
     env["RGDS_3DS_VIEW"] = std::to_string(index_of(FITS, shown.fit)) + " " +
                            std::to_string(index_of(SECONDS, shown.second)) + " " + std::to_string(shader) + " " +
                            shown.frame;
-    env["RGDS_3DS_SCALE"] = std::to_string(shown.scale);
+    env["RGDS_3DS_SCALE"] = shown.scale;
     Plan plan;
     plan.command = {"nice", "-n", "-5", "sh", S(*engine / "run.sh"), S(rom)};
     plan.cwd = S(home);

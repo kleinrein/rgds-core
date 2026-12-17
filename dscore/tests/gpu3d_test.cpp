@@ -237,6 +237,26 @@ static void test_flat_quad() {
   CHECK_EQ(line[192] & 0x3F, 0u);
 }
 
+// A read forces a drain just as a batch becomes eligible for the worker.
+// Translation accumulates, so a skipped or twice-executed command is visible.
+static void test_geometry_handoff() {
+  NDS nds;
+  power_on(nds);
+  w32(nds, CMD(0x10), 1);
+  w32(nds, CMD(0x15), 0);
+  CHECK_EQ(r32(nds, 0x04000670), 0u);
+  u32 expected = 0;
+  for (u32 batch = 0; batch < 32; ++batch) {
+    for (u32 i = 0; i < 1024 + batch; ++i) {
+      w32(nds, CMD(0x1C), 1);
+      w32(nds, CMD(0x1C), 0);
+      w32(nds, CMD(0x1C), 0);
+      ++expected;
+    }
+    CHECK_EQ(r32(nds, 0x04000670), expected);
+  }
+}
+
 static void test_final_pass() {
   NDS nds;
   power_on(nds);
@@ -259,6 +279,7 @@ int main() {
   test_matrix_stack();
   test_mode2_matrix_cache();
   test_clip_follows_mode2();
+  test_geometry_handoff();
   test_flat_quad();
   test_final_pass();
   if (failures) {

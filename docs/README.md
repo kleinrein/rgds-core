@@ -13,7 +13,7 @@ New here? Start with the [project README](../README.md) to install.
 | [Cheats](CHEATS.md) | Cheat codes and analog patches |
 | [Manuals](MANUALS.md) | Game manuals on the second screen |
 | [Screenshots](SCREENSHOTS.md) | Capture, album, sharing |
-| [Artwork](SCREENSCRAPER.md) | Covers, game info, manual downloads |
+| [Artwork](SCREENSCRAPER.md) | [Custom PNG covers](SCREENSCRAPER.md#custom-covers), artwork downloads, game info and manuals |
 | [Profiles](PROFILES.md) | Players, Kid profiles, PIN |
 
 ## Apps and sharing

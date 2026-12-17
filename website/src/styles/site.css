@@ -158,7 +158,7 @@ main { overflow: clip; }
 .picker button {
   cursor: pointer;
   padding: 3px;
-  width: min(13%, 3.25rem);
+  width: min(10%, 3rem); min-width: 0;
   background: var(--background);
   border: 2px solid var(--line);
   border-radius: 50%;
@@ -166,6 +166,31 @@ main { overflow: clip; }
 .picker img { width: 100%; aspect-ratio: 1; border-radius: inherit; }
 .picker button:hover { border-color: var(--ink); }
 .picker button[aria-pressed="true"] { border-color: var(--world); }
+.preview-mode {
+  margin-top: .75rem;
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 2rem;
+  background: var(--background);
+}
+.preview-mode button {
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  font-size: .9rem;
+  font-weight: 750;
+  color: var(--ink);
+  padding: .3rem 1rem;
+  border: 0;
+  border-radius: 2rem;
+}
+.preview-mode button[aria-pressed="true"] { background: var(--world); color: #0c111a; }
+@media (prefers-reduced-motion: no-preference) {
+  .preview-mode button, .picker button { transition: border-color .16s, background-color .16s, color .16s; }
+  .hero-device:not([hidden]) { animation: reveal-device .22s ease-out; }
+  @keyframes reveal-device { from { opacity: .45; transform: translateY(4px); } }
+}
 .showcase p { margin-top: .55rem; font-size: .94rem; color: var(--muted); }
 .showcase strong { color: var(--ink); }
 

@@ -311,11 +311,11 @@ void App::scroll_detail_rail(int y) {
 }
 
 int App::picker_max_scroll() const {
-    return std::max(0, int(picker_options.size()) * picker_stride() - picker_height());
+    return std::max(0, picker_rows() * picker_stride() - picker_height());
 }
 
 int App::picker_thumb() const {
-    return std::max(54, picker_height() * picker_height() / std::max(1, int(picker_options.size()) * picker_stride()));
+    return std::max(54, picker_height() * picker_height() / std::max(1, picker_rows() * picker_stride()));
 }
 
 int App::picker_thumb_offset() const {
@@ -326,7 +326,7 @@ void App::reveal_picker_focus() {
     if (!picker_scrollable()) {
         return;
     }
-    int row = picker_focus * picker_stride();
+    int row = picker_focus / picker_columns() * picker_stride();
     if (row < picker_scroll) {
         picker_scroll = row;
     }
@@ -340,7 +340,9 @@ void App::scroll_picker(int position) {
     picker_scroll = std::clamp(position, 0, picker_max_scroll());
     int first = (picker_scroll + picker_stride() - 1) / picker_stride();
     int last = (picker_scroll + picker_height()) / picker_stride() - 1;
-    picker_focus = std::clamp(picker_focus, first, std::min(last, int(picker_options.size()) - 1));
+    const int cols = picker_columns();
+    const int row = std::clamp(picker_focus / cols, first, last);
+    picker_focus = std::min(row * cols + picker_focus % cols, int(picker_options.size()) - 1);
     dirty = true;
 }
 
@@ -358,6 +360,7 @@ int App::picker_first() const {
 }
 
 int App::picker_top() const {
+    if (gallery_sheet()) return 10;
     return picker_title == "Jump to letter" ? 32 : picker_detail ? 96 : 410 - picker_visible() * picker_stride() - 64;
 }
 
@@ -393,6 +396,16 @@ void App::picker_action(int code) {
         if (picker_options.empty() && code != 3 && code != 7) {
             return;
         }
+    }
+    if (gallery_sheet() && (code == 0 || code == 1 || code == 8 || code == 9)) {
+        picker_motion.stop();
+        const int row = picker_focus / 2;
+        const int next = std::clamp(row + (code == 8 ? -1 : code == 9 ? 1 : 0), 0, picker_rows() - 1);
+        const int column = code <= 1 ? code : picker_focus % 2;
+        picker_focus = std::min(next * 2 + column, int(picker_options.size()) - 1);
+        reveal_picker_focus();
+        dirty = true;
+        return;
     }
     if (picker_title == "Jump to letter" && (code == 8 || code == 9)) {
         picker_focus = std::clamp(picker_focus + (code == 8 ? -7 : 7), 0, int(picker_options.size()) - 1);
@@ -440,6 +453,18 @@ void App::picker_touch(int x, int y) {
         return;
     }
     if (picker_detail) {
+        return;
+    }
+    if (gallery_sheet()) {
+        if (y < picker_top() + 64 || y >= picker_top() + 64 + picker_height()) return;
+        for (int i = gallery_first(); i < gallery_end(); ++i) {
+            if (point_in(gallery_card(i, picker_top()), x, y)) {
+                picker_focus = i;
+                reveal_picker_focus();
+                dirty = true;
+                break;
+            }
+        }
         return;
     }
     if (picker_title == "Jump to letter") {
@@ -576,75 +601,10 @@ void App::render_picker_body(SDL_Renderer* r, int y) {
                 bottom > clip.y ? SDL_Rect{clip.x, clip.y, clip.w, bottom - clip.y} : SDL_Rect{0, y, 1, 1};
             s.RenderSetClipRect(r, &inside);
         }
-        int end =
-            std::min(int(picker_options.size()), picker_first() + picker_visible() + (picker_scrollable() ? 1 : 0));
-        for (int i = picker_first(); i < end; i++) {
-            int stride = picker_stride(),
-                row =
-                    top + 64 +
-                    (picker_scrollable() ? i * stride - picker_scroll - picker_shift() : (i - picker_first()) * stride),
-                dx = 40, width = picker_scrollable() ? 520 : 560;
-            bool focused = i == picker_focus;
-            if (!picker_scrollable()) {
-                move_element(uint32_t(i + 100), dx, row, width, stride - 6, focused, 0, 424);
-            }
-            dx -= 40;
-            if (focused) {
-                alpha_round(r, 40 + dx, row + 3, width, stride - 6, 10, shadow_colour(), preferences.dark ? 70 : 24);
-            }
-            if (world_visible()) {
-                world_controls(r, {40 + dx, row, width, stride - 6}, theme.at(focused ? "focus" : "panel"), 0);
-            } else {
-                round_rect(r, 40 + dx, row, width, stride - 6, 10, focused ? "focus" : "panel");
-            }
-            if (focused) {
-                round_rect(r, 40 + dx, row + (stride - 34) / 2, 4, 28, 2, "accent");
-            }
-            bool layout = picker_title == "Browser layout", swatch = picker_title == "Accent colour",
-                 palette = picker_title == "Screen colours" && play_colour_kind() == 1 && i < play::gb_palette_count;
-            if (layout) {
-                library_choice_icon(r, i + 3, 70 + dx, row + (stride - 6) / 2, 28, "accent");
-            }
-            if (swatch) {
-                Theme preview = preferences.dark ? dark_theme : light_theme;
-                apply_accent(preview, i - 1, preferences.dark);
-                accent_swatch(r, 74 + dx, row + (stride - 6) / 2, 12, preview.at("accent"));
-            }
-            if (palette) {
-                // The palette's four colours, lightest to darkest, as one outlined strip.
-                const int top_y = row + (stride - 6) / 2 - 9;
-                rect(r, 61 + dx, top_y - 1, 74, 20, "line");
-                for (int shade = 0; shade < 4; shade++) {
-                    const uint32_t c = play::gb_palettes[i].shade[shade];
-                    tint_rect(r, 62 + dx + shade * 18, top_y, 18, 18,
-                              Color{uint8_t(c >> 16), uint8_t(c >> 8), uint8_t(c)});
-                }
-            }
-            const bool icon = size_t(i) < picker_games.size();
-            if (icon) { // the DS banner icon at its own 32 pixels, as the library draws it
-                request_icon(r, picker_games[size_t(i)]);
-                game_icon(r, picker_games[size_t(i)], 58 + dx, row + (stride - 6) / 2 - 16, 32);
-            }
-            if (world_gallery() && size_t(i) < worlds.size()) {
-                const auto& pack = worlds[size_t(i)];
-                const auto& palette_set =
-                    i ? (preferences.dark ? pack.dark : pack.light) : (preferences.dark ? dark_theme : light_theme);
-                for (int k = 0; k < 3; ++k) {
-                    alpha_round(r, 57 + dx + k * 14, row + (stride - 6) / 2 - 10, 13, 20, pack.glass ? 6 : 2,
-                                palette_set.at(k == 0   ? "accent"
-                                               : k == 1 ? "line"
-                                                        : "ink"),
-                                255);
-                }
-            }
-            const int text_left = world_gallery() ? 110 : palette ? 148 : layout || swatch ? 98 : icon ? 102 : 58;
-            const int text_trim = world_gallery() ? 146 : palette ? 184 : layout || swatch ? 134 : icon ? 138 : 94;
-            label(r, picker_options[i], text_left + dx, row + (stride - 30) / 2, 22, "ink", width - text_trim);
-            if (i == picker_selected) {
-                ui_icon(r, SettingsIcon::Check, 40 + width - 29 + dx, row + (stride - 6) / 2, 22, "accent");
-            } else {
-                ring(r, 40 + width - 29 + dx, row + (stride - 6) / 2, 8, focused ? "accent" : "line");
-            }
+        if (gallery_sheet()) {
+            gallery_bottom(r, top);
+        } else {
+            render_picker_rows(r, top);
         }
         if (picker_scrollable()) {
             s.RenderSetClipRect(r, &sheet_clip);
@@ -663,10 +623,75 @@ void App::render_picker_body(SDL_Renderer* r, int y) {
     footer_button(r, 12, y + 432, 160, "Cancel", "B", false, footer_pressed(true));
     if (picker_title == "Jump to letter") {
         key_hints(r, 320, y + 452, {{"Y", "Search"}, {"X", "Filter"}}, 0, 16, 280);
+    } else if (gallery_sheet()) {
+        const auto& name = worlds.at(size_t(picker_focus)).name;
+        const int width = std::min(264, label_width(name, 18, false));
+        raw_label(r, name, 320 - width / 2, centred_label_y(name, 18, y + 452), 18, "ink", width);
     } else {
         label(r, "Choose an option", 202, y + 445, 16, "muted", 252);
     }
     footer_button(r, 468, y + 432, 160,
                   picker_title == "Jump to letter" ? (picker_options.empty() ? "Search" : "Jump") : "Apply", "A", true,
                   footer_pressed(false));
+}
+
+void App::render_picker_rows(SDL_Renderer* r, int top) {
+    int end =
+        std::min(int(picker_options.size()), picker_first() + picker_visible() + (picker_scrollable() ? 1 : 0));
+    for (int i = picker_first(); i < end; i++) {
+        int stride = picker_stride(),
+            row =
+                top + 64 +
+                (picker_scrollable() ? i * stride - picker_scroll - picker_shift() : (i - picker_first()) * stride),
+            dx = 40, width = picker_scrollable() ? 520 : 560;
+        bool focused = i == picker_focus;
+        if (!picker_scrollable()) {
+            move_element(uint32_t(i + 100), dx, row, width, stride - 6, focused, 0, 424);
+        }
+        dx -= 40;
+        if (focused) {
+            alpha_round(r, 40 + dx, row + 3, width, stride - 6, 10, shadow_colour(), preferences.dark ? 70 : 24);
+        }
+        if (world_visible()) {
+            world_controls(r, {40 + dx, row, width, stride - 6}, theme.at(focused ? "focus" : "panel"), 0);
+        } else {
+            round_rect(r, 40 + dx, row, width, stride - 6, 10, focused ? "focus" : "panel");
+        }
+        if (focused) {
+            round_rect(r, 40 + dx, row + (stride - 34) / 2, 4, 28, 2, "accent");
+        }
+        bool layout = picker_title == "Browser layout", swatch = picker_title == "Accent colour",
+             palette = picker_title == "Screen colours" && play_colour_kind() == 1 && i < play::gb_palette_count;
+        if (layout) {
+            library_choice_icon(r, i + 3, 70 + dx, row + (stride - 6) / 2, 28, "accent");
+        }
+        if (swatch) {
+            Theme preview = preferences.dark ? dark_theme : light_theme;
+            apply_accent(preview, i - 1, preferences.dark);
+            accent_swatch(r, 74 + dx, row + (stride - 6) / 2, 12, preview.at("accent"));
+        }
+        if (palette) {
+            // The palette's four colours, lightest to darkest, as one outlined strip.
+            const int top_y = row + (stride - 6) / 2 - 9;
+            rect(r, 61 + dx, top_y - 1, 74, 20, "line");
+            for (int shade = 0; shade < 4; shade++) {
+                const uint32_t c = play::gb_palettes[i].shade[shade];
+                tint_rect(r, 62 + dx + shade * 18, top_y, 18, 18,
+                          Color{uint8_t(c >> 16), uint8_t(c >> 8), uint8_t(c)});
+            }
+        }
+        const bool icon = size_t(i) < picker_games.size();
+        if (icon) { // the DS banner icon at its own 32 pixels, as the library draws it
+            request_icon(r, picker_games[size_t(i)]);
+            game_icon(r, picker_games[size_t(i)], 58 + dx, row + (stride - 6) / 2 - 16, 32);
+        }
+        const int text_left = palette ? 148 : layout || swatch ? 98 : icon ? 102 : 58;
+        const int text_trim = palette ? 184 : layout || swatch ? 134 : icon ? 138 : 94;
+        label(r, picker_options[i], text_left + dx, row + (stride - 30) / 2, 22, "ink", width - text_trim);
+        if (i == picker_selected) {
+            ui_icon(r, SettingsIcon::Check, 40 + width - 29 + dx, row + (stride - 6) / 2, 22, "accent");
+        } else {
+            ring(r, 40 + width - 29 + dx, row + (stride - 6) / 2, 8, focused ? "accent" : "line");
+        }
+    }
 }

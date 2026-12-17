@@ -18,7 +18,7 @@ void App::world_background(SDL_Renderer* r, int y, int height, bool lower) {
     // Blend straight onto the cleared panel. Folding the background veil into the bitmap alpha
     // saves a second full-panel blend on both screens.
     const int opacity = stage || full ? 255 : library ? (lower ? 204 : 196)
-                                                   : (world_view().opacity * (lower ? 187 : 197) + 127) / 255;
+                                                   : (world_view().opacity * (lower ? 118 : 197) + 127) / 255;
     if (!opacity || !media.draw(r, lower ? pack.base : pack.scene, {0, y, 640, height}, false, opacity, true)) {
         return;
     }
@@ -32,6 +32,7 @@ void App::world_background(SDL_Renderer* r, int y, int height, bool lower) {
         }
         return;
     }
+    if (pack.finish == World::Finish::LCD && !world_board()) return;
     s.SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
     const double t = preferences.animations ? world_frame * .001 : 0;
     if (hero) {
@@ -40,7 +41,21 @@ void App::world_background(SDL_Renderer* r, int y, int height, bool lower) {
     }
     world_layers(r, lower ? y : y - 48, lower, false, 1);
     using F = World::Finish;
-    if (hero && pack.finish == F::Terminal) {
+    if (hero && pack.finish == F::LCD) {
+        // Twin banks of LCD pixels swell outwards from the selected cartridge.
+        const double pulse = world_pop();
+        for (int side : {-1, 1}) {
+            for (int i = 0; i < 10; ++i) {
+                const int x = pack.icon_x + side * (94 + 19 * i) - 6;
+                const int cy = y + pack.icon_y - 48;
+                const int h = 1 + int((1 + std::cos(t * 2.5 - i * .72)) * (1.2 + pulse));
+                for (int j = -h; j <= h; ++j) {
+                    blend_rect(r, x, cy + 15 * j - 6, 12, 12, theme.at(i % 3 ? "accent" : "muted"),
+                               136 - 13 * std::abs(j) - 6 * i);
+                }
+            }
+        }
+    } else if (hero && pack.finish == F::Terminal) {
         const int scan = y + 14 + int(std::fmod(t * 85, 390.));
         blend_rect(r, 0, scan - 10, 640, 11, {22, 255, 93}, 22);
         blend_rect(r, 0, scan, 640, 1, {97, 255, 112}, 168);
@@ -91,11 +106,14 @@ void App::world_background(SDL_Renderer* r, int y, int height, bool lower) {
         }
     }
     if (hero && ((settings.page == Page::Library && home_bar_focus < 0) || world_board())) {
-        const int size = pack.icon_size;
+        // Keep pixel art at native scale. Glass expands and leather settles into its mount.
+        const double pulse = world_pop();
+        const int size = pack.icon_size + 2 * int(pulse * (pack.finish == F::Leather ? -4 : pack.glass ? 5 : 0));
         const int cx = pack.icon_x, cy = y - 48 + pack.icon_y + int(pack.drift * std::sin(t * 1.7));
         const int x = cx - size / 2, top = cy - size / 2;
         if (pack.finish != F::Standard) {
-            if (pack.finish != F::Leather || !preferences.rich_icons || pack.icons.empty())
+            if ((pack.finish != F::Leather && pack.finish != F::Orchard && pack.finish != F::Frost) ||
+                !preferences.rich_icons || pack.icons.empty())
                 world_case(r, {x - 10, top - 10, size + 20, size + 20}, true, false);
         } else if (pack.glass && !pack.icons.empty() && preferences.rich_icons) {
             alpha_round(r, x - 6, top - 6, size + 12, size + 12, size / 2 + 6, {255, 255, 255}, 100);
@@ -122,7 +140,7 @@ void App::world_background(SDL_Renderer* r, int y, int height, bool lower) {
             category_icon(r, home_selected, x, top, size);
         }
         s.SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
-        if (!pack.glass && pack.finish != F::Leather) {
+        if (!pack.glass && pack.finish != F::Leather && pack.finish != F::Frost) {
             for (int scan = 0; scan < size; scan += 3) {
                 blend_rect(r, x - 4, top + scan, size + 8, 1, theme.at("ink"), 32);
             }
@@ -130,7 +148,7 @@ void App::world_background(SDL_Renderer* r, int y, int height, bool lower) {
         }
     }
     // A wake traces the focused bubble up from its actual touch target, across the hinge.
-    if (pack.tide && preferences.animations && settings.page == Page::Library && home_bar_focus < 0 && selected_at) {
+    if ((pack.tide || pack.finish == F::Terminal) && preferences.animations && settings.page == Page::Library && home_bar_focus < 0 && selected_at) {
         const auto age = s.GetTicks() - selected_at;
         if (age < 350) {
             for (const auto& tile : home_column_tiles()) {
@@ -145,9 +163,19 @@ void App::world_background(SDL_Renderer* r, int y, int height, bool lower) {
                         continue;
                     }
                     const int x = int(origin + (pack.icon_x - origin) * u + (i % 2 ? -24 : 24) * arc);
-                    const int cy = int((480 + tile.box.y + 48) * (1 - u) + pack.icon_y * u) - (lower ? 480 : 48);
+                    const int start = 480 + tile.box.y + tile.box.h / 2;
+                    const int cy = int(start + (pack.icon_y - start) * u) - (lower ? 480 : 48);
                     const int d = int(arc * (21 - 2 * i)) + 3;
                     if (cy < d / 2 || cy + d / 2 >= height) {
+                        continue;
+                    }
+                    if (pack.finish == F::Neon || pack.finish == F::Terminal) {
+                        const bool neon = pack.finish == F::Neon;
+                        const int px = int(origin + (pack.icon_x - origin) * u);
+                        const auto hue = neon && i % 2 ? Color{74, 247, 255} : theme.at("accent");
+                        const int w = neon ? d : 7;
+                        blend_rect(r, px - w / 2, y + cy - 3, w, 6, hue, int(230 * arc));
+                        if (neon) blend_rect(r, px - w, y + cy - 1, 2 * w, 2, hue, int(145 * arc));
                         continue;
                     }
                     alpha_round(r, x - d / 2, y + cy - d / 2, d, d, d / 2, {204, 255, 255}, int(134 * arc));
@@ -160,13 +188,25 @@ void App::world_background(SDL_Renderer* r, int y, int height, bool lower) {
     for (int i = 0; i < pack.particles; ++i) {
         const double depth = .65 + (i * 17 % 11) * .055;
         const double phase = t * depth + i * 2.4;
-        const int row = int(912 * (1 - std::fmod(i * .618034 + t * depth / pack.period, 1.0))) - (lower ? 432 : 0);
+        const double path = std::fmod(i * .618034 + t * depth / pack.period, 1.0);
+        const int row = int(912 * (pack.finish == F::Frost ? path : 1 - path)) - (lower ? 432 : 0);
         if (row < 7 || row >= height - 7) {
             continue;
         }
         const int x = 30 + i * 233 % 580 + int(19 * std::sin(phase));
         const int a = int(125 + 115 * std::sin(2 * phase));
-        if (pack.sparkles && i % 3 == 0 && row > 16 && row < height - 16) {
+        if (pack.finish == F::Frost) {
+            const int wind = int(std::fmod(x + 640 - 280 * path, 640.));
+            const int d = 2 + i % 3;
+            blend_rect(r, wind, y + row, d, d, {220, 250, 255}, 121 + a / 2);
+            blend_rect(r, wind + d, y + row - 2, d, 2, {203, 244, 255}, 76);
+        } else if (pack.finish == F::Orchard) {
+            const int wing = 2 + int(6 * std::abs(std::sin(phase * 7)));
+            const Color petal = i % 2 ? Color{255, 222, 74} : Color{255, 117, 91};
+            alpha_round(r, x - wing, y + row - 4, wing, 7, 2, petal, 212);
+            alpha_round(r, x + 1, y + row - 4, wing, 7, 2, petal, 212);
+            blend_rect(r, x, y + row - 2, 2, 6, {96, 48, 12}, 210);
+        } else if (pack.sparkles && i % 3 == 0 && row > 16 && row < height - 16) {
             const int d = 8 + i % 11;
             alpha_round(r, x - d / 2, y + row - d / 2, d, d, d / 2, {217, 255, 255}, 40 + a / 4);
             alpha_round(r, x - d / 2 + 1, y + row - d / 2 + 1, d - 2, d - 2, d / 2 - 1, {0, 141, 231}, 88);
@@ -182,12 +222,63 @@ void App::world_background(SDL_Renderer* r, int y, int height, bool lower) {
     }
 }
 
+// Prefer the control's own artwork on both displays. Themes with smaller
+// icon sets fall through to their page artwork or the built-in symbol.
+const char* App::world_control_icon(int row) const {
+    const char* key = nullptr;
+    switch (settings.page) {
+    case Page::Controls:
+        if (row >= 0 && row < list_count()) {
+            switch (controls_row_at(row)) {
+            case 0: key = "profile"; break;
+            case 1: key = "grid"; break;
+            case 2: key = "key"; break;
+            case 3: key = "play"; break;
+            case 16: key = "update"; break;
+            case 17:
+            case 18: key = "motion"; break;
+            default: key = "controls"; break;
+            }
+        }
+        break;
+    case Page::Sound:
+        key = row == 2 ? "microphone" : row == 3 || row == 5 ? "music" : row == 4 ? "controls" : "sound";
+        break;
+    case Page::MenuSounds:
+        key = row == 4 ? "play" : row >= 2 ? "music" : "sound";
+        break;
+    case Page::DisplayOptions:
+        if (row == 0) key = "sun";
+        break;
+    case Page::Motion:
+        key = row == 3 ? "clock" : row == 2 ? "grid" : "motion";
+        break;
+    case Page::Power:
+        if (row >= 0 && row < int(power_rows.size())) {
+            switch (power_rows[size_t(row)]) {
+            case 1:
+            case 8: key = "clock"; break;
+            case 2:
+            case 4: key = "daylight"; break;
+            case 5: key = "shutdown"; break;
+            case 6: key = "update"; break;
+            case 7: key = "sun"; break;
+            }
+        }
+        break;
+    default: break;
+    }
+    return key && world().icons.count(key) ? key : nullptr;
+}
+
 // Four compositions for single-subject panels. Text stays stationary as the subject reacts to focus.
 void App::world_summary(SDL_Renderer* r, int y, SettingsIcon symbol, const std::string& heading,
                         const std::string& message) {
     const auto& screen = world_screen();
     const bool detail = !message.empty();
-    const int lift = int(12 * world_pop());
+    const auto* control = world_control_icon(settings.focus);
+    const char* artwork = control ? control : screen.icon.c_str();
+    const int lift = int(6 * world_pop());
     auto badge = [&](int cx, int cy, int size) {
         const int d = size * 3 / 4;
         if (world().glass) {
@@ -195,62 +286,78 @@ void App::world_summary(SDL_Renderer* r, int y, SettingsIcon symbol, const std::
         } else {
             world_case(r, {cx - size / 2, cy - size / 2, size, size}, true, true);
         }
-        if (!world_icon(r, screen.icon, cx - d / 2, cy - d / 2, d)) {
+        if (!world_icon(r, artwork, cx - d / 2, cy - d / 2, d)) {
             ui_icon(r, symbol, cx, cy, size / 2, "accent");
         }
     };
     auto title = [&](int x, int cy, int width) {
         raw_label(r, heading, x, centred_label_y(heading, 26, cy), 26, "ink", width);
     };
+    // Compact settings use the material's own caption rather than a full
+    // notebook or ticket with an empty description. Preserve long help text below.
+    if (!detail) {
+        using F = World::Finish;
+        const auto& pack = world();
+        const bool side = pack.finish == F::Frost || pack.finish == F::Terminal;
+        const bool desk = pack.finish == F::Leather;
+        const bool pocket = pack.finish == F::Standard && !pack.glass;
+        const int cx = side ? pack.icon_x : pocket ? 94 : 320;
+        const int cy = y + (pocket ? 258 : desk ? 214 : 186) - (pocket ? 0 : lift);
+        const int size = pocket ? 48 : desk ? 148 : 128;
+        if (!world_icon(r, artwork, cx - size / 2, cy - size / 2, size)) {
+            badge(cx, cy, size);
+        }
+        if (pocket) {
+            const int w = std::min(500, label_width(heading, 24, false));
+            world_case(r, {28, y + 348, w + 58, 70}, false, false);
+            raw_label(r, heading, 56, centred_label_y(heading, 24, y + 383), 24, "ink", w);
+        } else {
+            world_caption(r, y, heading);
+        }
+        return;
+    }
     switch (screen.layout) {
     case ScreenLayout::Cove: {
         // Leave a window on the reef above a floating information tray.
-        const int top = y + (detail ? 284 : 338);
-        world_case(r, {24, top, 592, detail ? 170 : 94}, false, false);
+        const int top = y + 284;
+        world_case(r, {24, top, 592, 170}, false, false);
         badge(104, top + 26 - lift, 114);
         title(178, top + 38, 414);
-        if (detail) {
-            centered_wrapped(r, locale.text(message), top + 78, 19, 544, 3, "ink");
-        }
+        // Beside the badge, under the title: the badge reaches top + 83 and would cut a centred first line.
+        wrapped(r, message, 178, top + 70, 19, 414, 4);
         break;
     }
     case ScreenLayout::Island:
         badge(320, y + 179 - lift, 148);
-        if (detail) {
-            world_case(r, {32, y + 282, 576, 172}, false, false);
-            centered_wrapped(r, heading, y + 302, 26, 530, 1, "ink");
-            centered_wrapped(r, locale.text(message), y + 350, 20, 524, 3, "ink");
-        } else {
-            world_caption(r, y, heading);
-        }
+        world_case(r, {32, y + 282, 576, 172}, false, false);
+        centered_wrapped(r, heading, y + 302, 26, 530, 1, "ink");
+        centered_wrapped(r, locale.text(message), y + 350, 20, 524, 3, "ink");
         break;
     case ScreenLayout::Ledger: {
         // A clipped notebook with the page subject on the left and a ruled description on the right.
-        const int top = y + (detail ? 256 : 314);
-        world_case(r, {28, top, 584, detail ? 194 : 134}, false, false);
-        for (int i = 0; i < 14; ++i) {
-            round_rect(r, 48 + i * 41, top - 6, 8, 17, 4, "muted");
+        const int top = y + 256;
+        world_case(r, {28, top, 584, 194}, false, false);
+        if (world().finish == World::Finish::Leather ||
+            (world().finish == World::Finish::Standard && !world().glass)) {
+            for (int i = 0; i < 14; ++i)
+                round_rect(r, 48 + i * 41, top - 6, 8, 17, 4, "muted");
         }
-        badge(102, top + (detail ? 98 : 68) - lift, 98);
-        title(174, top + (detail ? 46 : 68), 414);
-        if (detail) {
-            rect(r, 174, top + 71, 410, 2, "line");
-            wrapped(r, message, 174, top + 84, 18, 408, 4);
-        }
+        badge(102, top + 98 - lift, 98);
+        title(174, top + 46, 414);
+        rect(r, 174, top + 71, 410, 2, "line");
+        wrapped(r, message, 174, top + 84, 18, 408, 4);
         break;
     }
     case ScreenLayout::Ticket: {
-        const int top = y + (detail ? 248 : 338);
-        world_case(r, {22, top, 596, detail ? 208 : 104}, false, false);
+        const int top = y + 248;
+        world_case(r, {22, top, 596, 208}, false, false);
         for (int i = 0; i < 8; ++i) {
             rect(r, 508, top + 12 + i * 10, 2, 6, "line");
         }
         badge(562, top + 52 - lift, 72);
         title(50, top + 51, 436);
-        if (detail) {
-            rect(r, 46, top + 100, 548, 2, "line");
-            wrapped(r, message, 50, top + 116, 19, 540, 3);
-        }
+        rect(r, 46, top + 100, 548, 2, "line");
+        wrapped(r, message, 50, top + 116, 19, 540, 3);
         break;
     }
     case ScreenLayout::Native:
@@ -263,7 +370,9 @@ void App::world_caption(SDL_Renderer* r, int y, const std::string& title) {
         const bool terminal = world().finish == World::Finish::Terminal;
         const auto text = terminal ? "> " + title + " _" : title;
         const int width = std::min(520, label_width(text, 26, false));
-        const int x = terminal ? 42 : 320 - width / 2;
+        const int x = terminal ? 42 : world().finish == World::Finish::Frost
+                                           ? std::min(610 - width, world().icon_x - width / 2)
+                                           : 320 - width / 2;
         world_case(r, {x - 20, y + 316, width + 40, 58}, true, false);
         raw_label(r, text, x, centred_label_y(text, 26, y + 345), 26, "ink", width);
         return;
@@ -272,7 +381,7 @@ void App::world_caption(SDL_Renderer* r, int y, const std::string& title) {
         const int w = std::clamp(label_width(title, 28, false) + 78, 178, 580);
         world_gel(r, {320 - w / 2, y + 332, w, 58}, true);
         const int width = std::min(w - 54, label_width(title, 28, false));
-        raw_label_colour(r, title, 320 - width / 2, centred_label_y(title, 28, y + 361), 28, {255, 255, 255}, width);
+        raw_label_colour(r, title, 320 - width / 2, centred_label_y(title, 28, y + 361), 28, world_gel_ink(true), width);
         return;
     }
     const int width = std::clamp(label_width(title, 22, false) + 48, 120, 560);
@@ -300,6 +409,21 @@ std::vector<App::HomeTile> App::world_tiles() const {
         }
     };
     auto apps = home_apps();
+    if (pack.finish == World::Finish::LCD) {
+        std::vector<size_t> items{1, last_played_tile, 2, 3, 0};
+        items.insert(items.end(), apps.begin(), apps.end());
+        const auto at = std::find(items.begin(), items.end(), home_selected);
+        const int active = at == items.end() ? 0 : int(at - items.begin());
+        const double u = preferences.animations && pearl_at ? std::min(1., (s.GetTicks() - pearl_at) / 170.) : 1.;
+        const int slide = int(pearl_shift * (1 - u) * (1 - u) * (1 - u));
+        // Preserve logical order for the page dots and D-pad, wrapping only the visual distance.
+        const int count = int(items.size());
+        for (int i = 0; i < count; ++i) {
+            const int offset = (i - active + count + count / 2) % count - count / 2;
+            tiles.push_back({{260 + offset * 136 + slide, 134, 120, 120}, items[size_t(i)]});
+        }
+        return tiles;
+    }
     if (!pack.rows.empty()) {
         for (const auto& spec : pack.rows) {
             std::vector<size_t> ids;
@@ -357,6 +481,35 @@ void App::world_case(SDL_Renderer* r, SDL_Rect b, bool selected, bool cartridge)
     const auto edge = selected ? "accent" : "line";
     const auto face = selected ? "focus" : "panel";
     using F = World::Finish;
+    if (world().finish == F::Orchard) {
+        const int rad = std::min(22, radius);
+        alpha_round(r, x, y + 3, w, h, rad, blend(theme.at("line"), {0, 0, 0}, 55), 155);
+        round_rect(r, x, y, w, h, rad, edge);
+        round_rect(r, x + 2, y + 2, w - 4, h - 4, rad - 2, face);
+        blend_rect(r, x + rad, y + 3, w - 2 * rad, 3, {255, 255, 212}, 161);
+        return;
+    }
+    if (world().finish == F::Frost) {
+        alpha_round(r, x, y + 3, w, h, 5, blend(theme.at("background"), {0, 0, 0}, 50), 185);
+        round_rect(r, x, y, w, h, 5, edge);
+        round_rect(r, x + 1, y + 1, w - 2, h - 2, 4, face);
+        blend_rect(r, x + 4, y + 1, w - 8, 3, theme.at("ink"), selected ? 190 : 80);
+        if (selected) rect(r, x + 3, y + 6, 4, h - 12, "accent");
+        return;
+    }
+    if (world().finish == F::LCD) {
+        round_rect(r, x, y + 2, w, h, radius, "line");
+        round_rect(r, x, y, w, h, radius, edge);
+        round_rect(r, x + 2, y + 2, w - 4, h - 4, radius - 2, face);
+        blend_rect(r, x + radius, y + 3, w - 2 * radius, 2, {255, 255, 255}, 136);
+        if (selected && w >= 36 && h >= 36) {
+            for (int dx : {0, 1}) for (int dy : {0, 1}) {
+                rect(r, x + dx * (w - 15), y + dy * (h - 4), 15, 4, "accent");
+                rect(r, x + dx * (w - 4), y + dy * (h - 15), 4, 15, "accent");
+            }
+        }
+        return;
+    }
     if (world().finish == F::Terminal) {
         round_rect(r, x, y, w, h, 2, edge);
         round_rect(r, x + 1, y + 1, w - 2, h - 2, 1, face);
@@ -434,6 +587,48 @@ void App::world_tile(SDL_Renderer* r, int y, const HomeTile& tile) {
     };
     using F = World::Finish;
     const auto finish = world().finish;
+    if (finish == F::LCD) {
+        if (b.x > 650 || b.x + b.w < -10) return;
+        if (selected) {
+            const int pad = 6 + int(3 * pop);
+            alpha_round(r, b.x - pad, b.y - pad, 120 + 2 * pad, 120 + 2 * pad, 16, {22, 203, 233}, 255);
+        }
+        world_case(r, b, false, false);
+        const int size = selected ? 94 : 80;
+        icon(cx - size / 2, b.y + 60 - size / 2, size);
+        return;
+    }
+    if (finish == F::Frost || finish == F::Orchard) {
+        const bool ice = finish == F::Frost;
+        const int lift = selected && !pressed ? int(7 * pop) : 0;
+        if (ice) {
+            b.x += lift;
+            world_case(r, b, selected, false);
+            if (b.w < 200) {
+                const int size = std::min(78, b.h - 36);
+                icon(cx - size / 2 + lift, b.y + (b.h - size - 22) / 2, size);
+                const int width = std::min(b.w - 20, label_width(title, 17, false));
+                raw_label(r, title, cx - width / 2 + lift, centred_label_y(title, 17, b.y + b.h - 19),
+                          17, selected ? "accent" : "ink", width);
+                return;
+            }
+            const int size = std::min(70, b.h - 12);
+            const int cy = b.y + b.h / 2;
+            icon(b.x + 10, cy - size / 2, size);
+            const int font = 21;
+            raw_label(r, title, b.x + size + 16, centred_label_y(title, font, cy), font,
+                      selected ? "accent" : "ink", b.w - size - 24);
+        } else {
+            const int size = selected ? 94 : 82;
+            const int top = std::max(y + 3, b.y + 48 - size / 2 - lift);
+            if (selected) alpha_round(r, cx - 50, top - 3, 100, 100, 50, theme.at("focus"), 218);
+            icon(cx - size / 2, top, size);
+            const int width = std::min(b.w - 24, label_width(title, 16, false));
+            world_case(r, {cx - width / 2 - 10, b.y + 92, width + 20, 31}, selected, false);
+            raw_label(r, title, cx - width / 2, centred_label_y(title, 16, b.y + 107), 16, "ink", width);
+        }
+        return;
+    }
     if (finish != F::Standard) {
         const int lift = int(pop * 7);
         const int cy = b.y + b.h / 2;
@@ -487,7 +682,7 @@ void App::world_tile(SDL_Renderer* r, int y, const HomeTile& tile) {
         const int width = std::min(b.w + 4, label_width(title, 16, false) + 30);
         world_gel(r, {cx - width / 2, b.y + 94, width, 30}, selected);
         raw_label_colour(r, title, cx - (width - 30) / 2, centred_label_y(title, 16, b.y + 109), 16,
-                         selected ? Color{255, 255, 255} : Color{9, 51, 100}, width - 24);
+                         world_gel_ink(selected), width - 24);
         return;
     }
     const bool cart = !resume && id <= 3;
@@ -580,6 +775,61 @@ const char* App::world_section(int section) const {
     return names.at(size_t(section));
 }
 
+// The pack's art for a built-in symbol: its own file first, then shared art that still reads correctly.
+// nullptr leaves the symbol to the material's glyphs.
+const char* App::world_symbol(SettingsIcon symbol) const {
+    using I = SettingsIcon;
+    auto pick = [&](std::initializer_list<const char*> names) -> const char* {
+        for (const char* name : names) {
+            if (world().icons.count(name)) return name;
+        }
+        return nullptr;
+    };
+    switch (symbol) {
+    case I::Key: return pick({"key"});
+    case I::Spark: return pick({"motion"});
+    case I::Moon: return pick({"daylight"});
+    case I::Camera: return pick({"camera"});
+    case I::Contrast: return pick({"contrast"});
+    case I::Palette: return pick({"palette"});
+    case I::Type: return pick({"type"});
+    case I::Refresh: return pick({"update"});
+    case I::Book: return pick({"book", "library"});
+    case I::Library: return pick({"library", "games"});
+    case I::Controller: return pick({"controls", "games"});
+    case I::Shutdown: return pick({"shutdown", "power"});
+    case I::Clock: return pick({"clock"});
+    case I::Heart: return pick({"heart"});
+    case I::Music: return pick({"music"});
+    case I::Volume: return pick({"sound"});
+    case I::Power: return pick({"power"});
+    case I::Wifi: return pick({"wifi"});
+    case I::Sun: return pick({"sun"});
+    case I::Folder: return pick({"files"});
+    case I::Chat: return pick({"chat"});
+    case I::People: return pick({"profile"});
+    case I::Art: return pick({"album"});
+    case I::Play: return pick({"play"});
+    case I::Display: return pick({"display"});
+    case I::Cartridge: return pick({"games"});
+    case I::Sliders: return pick({"sliders", "settings"});
+    case I::System: return pick({"system", "settings"});
+    case I::Shader: return pick({"shader", "palette"});
+    case I::Save: return pick({"save"});
+    case I::Load: return pick({"load"});
+    case I::Restart: return pick({"restart"});
+    case I::Home: return pick({"home"});
+    case I::Battery: return pick({"battery", "power"});
+    case I::Sleep: return pick({"sleep", "daylight"});
+    case I::Vibrate: return pick({"vibrate"});
+    case I::Touch: return pick({"touch"});
+    case I::Info: return pick({"info"});
+    case I::Trash: return pick({"trash"});
+    case I::Fast: return pick({"fast"});
+    default: return nullptr;
+    }
+}
+
 bool App::world_icon(SDL_Renderer* r, const std::string& name, int x, int y, int size) {
     const auto& icons = world().icons;
     auto it = icons.find(name);
@@ -588,9 +838,31 @@ bool App::world_icon(SDL_Renderer* r, const std::string& name, int x, int y, int
            media.draw(r, it->second, {x, y, size, size}, false, 255, true);
 }
 
+// Text on a world_gel capsule.
+Color App::world_gel_ink(bool active) const {
+    if (world().finish == World::Finish::Orchard || world().finish == World::Finish::Frost) {
+        return theme.at(active ? "on_accent" : "ink");
+    }
+    return active ? Color{255, 255, 255} : Color{9, 51, 100};
+}
+
 // The highlight and the darker equator share the silhouette of the capsule.
 void App::world_gel(SDL_Renderer* r, SDL_Rect b, bool active) {
     const auto [x, y, w, h] = b;
+    if (world().finish == World::Finish::Orchard || world().finish == World::Finish::Frost) {
+        // Palette driven, like the footer's primary button: active is accent, resting is panel.
+        const int rad = std::min(world().radius, h / 2);
+        alpha_round(r, x, y, w, h, rad, theme.at(active ? "panel" : "accent"), 255);
+        alpha_round(r, x + 2, y + 2, w - 4, h - 4, rad - 2, theme.at(active ? "accent" : "panel"), 255);
+        return;
+    }
+    if (world().finish == World::Finish::LCD) {
+        round_rect(r, x, y, w, h, world().radius, "line");
+        alpha_round(r, x + 2, y + 2, w - 4, h - 4, world().radius - 2,
+                    active ? Color{0, 95, 120} : Color{231, 246, 252}, 255);
+        blend_rect(r, x + 9, y + 3, w - 18, 2, {255, 255, 255}, 104);
+        return;
+    }
     if (world().finish != World::Finish::Standard) {
         const int rad = std::min(world().radius, h / 2);
         alpha_round(r, x, y + 3, w, h, rad, {14, 5, 22}, 145);

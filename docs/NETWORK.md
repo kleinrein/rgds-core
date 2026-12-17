@@ -7,6 +7,7 @@ Copy files from a PC or home server, see friends' handhelds nearby, and play DS 
 
 | To | Use |
 | --- | --- |
+| Play a DS game over the internet | [Online play](#online-play) |
 | Send games to another RG DS without a router | [Beam](BEAM.md) |
 | Chat and draw | [PictoChat](PICTOCHAT.md) |
 | Copy files from a computer | File sharing or USB drive (see the [README](../README.md)) |
@@ -56,6 +57,7 @@ Downloads resume when the server supports byte ranges. Otherwise an interrupted 
 
 **Covers** arrive with library downloads when RomM has one and the game has no local cover. To replace an existing
 cover or retry a failed fetch, select one game on the RomM server and press **Y → Get RomM cover**.
+A [custom PNG in `Imgs`](SCREENSCRAPER.md#custom-covers) stays visible until you rename or remove it.
 
 #### Sync an in-game save
 
@@ -128,6 +130,27 @@ for Bluetooth devices, launching a game, changing profile, forgetting a friend o
 Only saved friends can earn stamps. The walk sends no name, game, location, signing key or friend list. A radio
 observer can still see Bluetooth activity. The list of friends met lasts in memory until the next walk, turning
 off Nearby, switching profiles or leaving the launcher. The normal stamp card persists.
+
+## Online play
+
+With [game information](SCREENSCRAPER.md#filtering-by-game-information) downloaded, press **Y** in the library
+and filter by **Online play** to find games marked as online-capable.
+
+1. Connect to Wi-Fi. In the library, highlight a DS game that supports Nintendo WFC.
+2. Press **X** for **Game options**, scroll down to **Online play** and choose **Wiimmfi** or **WiiLink WFC**.
+3. Start the game and connect from its **Nintendo WFC** menu. Both services are community-run. Game support varies.
+
+The choice is saved per game and profile. During play, open the game menu and press **X → DS controls → Online play**
+to change services or select **Off**. A change may restart the game. Kid profiles need wireless permission.
+
+Fast-forward is unavailable while the game is connected to the emulated access point.
+You can still use it offline with a service selected.
+
+**Mario Kart DS error 86420** can occur after sign-in when players cannot connect to each other.
+Return to **Nintendo WFC Match** and try **Worldwide** again. A different opponent may connect.
+You can keep your existing save and friend code.
+
+For local multiplayer, use [Nearby](#nearby). A Nearby session takes priority for that launch.
 
 ## Playing DS together
 

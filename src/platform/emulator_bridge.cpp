@@ -1263,12 +1263,24 @@ void inject(int action) {
     }
 }
 
+bool speed_locked() {
+    static auto locked = reinterpret_cast<int (*)()>(dlsym(RTLD_DEFAULT, "rgds_speed_locked"));
+    return locked && locked() != 0;
+}
+
 bool set_fast_forward(bool enabled) {
     if (core != "dsperate" && core != "rgds-play") {
         return false;
     }
+    const bool locked = speed_locked();
+    if (enabled && locked) {
+        return false;
+    }
     if (enabled != fast_forward) {
-        inject(4);
+        // DSCore clears its own toggle when joining a session. Only reset the HUD here.
+        if (!locked) {
+            inject(4);
+        }
         fast_forward = enabled;
     }
     // DSCore removed its own OSD, and RG DS Play never had one: the badge is ours for both.
@@ -1639,6 +1651,9 @@ void tick(bool graphics_safe = false) {
             events.push_back(e);
         }
         ds_lid_reopen = 0;
+    }
+    if (fast_forward && speed_locked()) {
+        set_fast_forward(false);
     }
     refresh_controls();
     input_blocked();

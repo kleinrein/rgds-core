@@ -114,7 +114,8 @@ public:
                         }
                     }
                     if (request.filter == 3 &&
-                        fs::is_regular_file(request.data / "library" / game_key(game.path) / "box.bmp")) {
+                        (has_local_cover(game) ||
+                         fs::is_regular_file(request.data / "library" / game_key(game.path) / "box.bmp"))) {
                         continue;
                     }
                     if (request.view == 0) {

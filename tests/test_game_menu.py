@@ -696,30 +696,28 @@ class GameMenuTests(unittest.TestCase):
         self.assertEqual(self.menu.pending['action'], 'graphics:25:0:0')
         self.assertFalse(self.menu.restart)
 
-    def test_internal_resolution_is_saved_for_the_next_launch_without_the_engine(self):
+    def test_internal_resolution_waits_for_engine_and_keeps_previous_on_error(self):
         from play_options import view
         self.menu.core = 'rgds-play'
-        self.menu.send('play-scale:2')
-        self.assertIsNone(self.menu.pending)  # nothing goes to the engine: its framebuffers are sized at start
-        self.assertEqual(view(self.menu.data, self.menu.rom)['scale'], 2)
-        self.assertEqual(read_fields(self.menu.status)['state'], 'paused')
-        self.assertIn('next time', read_fields(self.menu.status)['message'])
-        self.menu.send('play-scale:1')
+        previous = 1
+        for scale in (1.25, 1.5, 1.75, 2, 2.25, 2.5, 2.75, 3, 1):
+            action = f'play-scale:{scale}'
+            self.request(action, token=f'scale-{scale}')
+            self.assertEqual(self.menu.pending['action'], action)
+            self.assertEqual(view(self.menu.data, self.menu.rom)['scale'], previous)
+            self.assertFalse(self.menu.restart)
+            self.result('play-graphics-applied')
+            self.assertEqual(view(self.menu.data, self.menu.rom)['scale'], scale)
+            previous = scale
+        self.request('play-scale:2', token='failed')
+        self.result('play-graphics-failed')
         self.assertEqual(view(self.menu.data, self.menu.rom)['scale'], 1)
-        for command in ('play-scale:0', 'play-scale:9', 'play-scale:x'):
+        for command in ('play-scale:0', 'play-scale:9', 'play-scale:1.6', 'play-scale:1.5x'):
             self.menu.send(command)
             self.assertEqual(read_fields(self.menu.status)['state'], 'error')
         self.menu.core = 'drastic'
         self.menu.send('play-scale:2')
         self.assertEqual(read_fields(self.menu.status)['state'], 'error')
-
-    def test_internal_resolution_request_passes_the_menu_request_reader(self):
-        # The launcher's Graphics page writes game-menu.request; the reader lets only known actions through.
-        from play_options import view
-        self.menu.core = 'rgds-play'
-        self.request('play-scale:2', token='scale-1')
-        self.assertEqual(view(self.menu.data, self.menu.rom)['scale'], 2)
-        self.assertIn('next time', read_fields(self.menu.status)['message'])
 
     def test_live_graphics_rejects_malformed_and_other_engine_requests(self):
         for command in ('graphics:5:1:0', 'graphics:9:1:0', 'graphics:3:1', 'graphics:3:1:0:2'):

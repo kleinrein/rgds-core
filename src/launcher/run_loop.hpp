@@ -547,7 +547,8 @@ int App::run() {
              (world_visible() && world().current && !o.game_menu && settings.page == Page::Library && !home_menu &&
               !systems_menu && !picker_open && !launching && !music_open && !chat_open && !vt.open &&
               !model.games.empty() && preferences.layout == 0) ||
-             (world_stage() && (world().particles || world().drift || world().orbit || !world().layers.empty()) &&
+             (world_stage() && (world().finish != World::Finish::LCD || world_board() ||
+                                 (pearl_at && now - pearl_at < 230)) && (world().particles || world().drift || world().orbit || !world().layers.empty()) &&
               !picker_open));
         if (ambient && !view_motion.running && now - world_frame >= 33) {
             world_frame = now;

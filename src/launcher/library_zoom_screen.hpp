@@ -453,7 +453,7 @@ int App::zoom_pick(SDL_Renderer* r, size_t index, bool cover, bool& final) {
         if (media.thumb_known(r, path)) {
             return 0;
         }
-        media.request_thumb(r, path);
+        media.request_thumb(r, path, &game);
         return -1;
     };
     if (cover) {

@@ -53,7 +53,8 @@ void apply_world(Look& l, const std::string& id) {
     }
     try {
         const auto pack = rgds::load_world(std::filesystem::path(root) / "themes" / "worlds" / id);
-        palette(l, l.dark ? pack.dark : pack.light);
+        palette(l, pack.palette);
+        l.dark = pack.night;
         l.high_contrast = false;
         l.material = pack.glass ? Look::Material::Glass : Look::Material::Paper;
     } catch (const std::exception&) {
@@ -83,7 +84,7 @@ Look load_look(const std::string& preferences_file) {
     }
     Look l = make_look(p.dark, p.accent, p.high_contrast);
     apply_world(l, p.world);
-    p.use_world_look(l.material != Look::Material::Classic);
+    p.use_world_look(l.material != Look::Material::Classic, l.dark);
     l.grid = p.background == 1;
     l.pixel_text = p.pixel;
     l.rich_icons = p.rich_icons;

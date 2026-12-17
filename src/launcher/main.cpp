@@ -1,4 +1,5 @@
 #include "launcher/model.hpp"
+#include "platform/tanuki_scale.hpp"
 #include "launcher/games_card.hpp"
 #include "../../play/src/ui/frame_styles.hpp" // the frames per system (shared with the player)
 #include "../../play/src/ui/gb_palettes.hpp"  // the Game Boy palettes and corrections (shared with the player)
@@ -18,6 +19,7 @@
 #include "launcher/collection_filter.hpp"
 #include "launcher/keyboard.hpp"
 #include "launcher/library_summary.hpp"
+#include "launcher/passport.hpp"
 #include "launcher/battery_health.hpp"
 #include "launcher/stick_calibration.hpp"
 #include "launcher/settings_visual.hpp"
@@ -317,7 +319,7 @@ class App {
     std::vector<SystemStats> system_stats;
     const SystemStats& system_stats_for(size_t index);
     int play_fit = 0, play_second = 0; // RG DS Play's view of the running game (play.ini)
-    int play_scale = 1;                // Tanuki3DS's internal resolution (play.ini scale), at the next launch
+    std::string play_scale = "1";
     std::string play_frame = "off";
 
     // What a system's games share until a game says otherwise (userdata/system-defaults/<system>.ini): the same
@@ -668,12 +670,21 @@ class App {
     SDL_Rect toy_pad(int i) const;
     void toy_pearl(SDL_Renderer* r, int x, int y, int size, int n, bool focus);
 
+    bool gallery_sheet() const { return picker_title == "CORE Worlds"; }
+    int gallery_first() const { return 2 * (picker_scroll / picker_stride()); }
+    int gallery_end() const {
+        const int rows = (picker_scroll + picker_height() + picker_stride() - 1) / picker_stride();
+        return std::min(2 * rows, int(worlds.size()));
+    }
+    SDL_Rect gallery_card(int index, int top) const;
+    void gallery_bottom(SDL_Renderer* r, int top);
+
     bool world_gallery() const {
-        return picker_open && picker_title == "CORE Worlds" && !preferences.high_contrast && !o.game_menu &&
+        return picker_open && gallery_sheet() && !probe && !o.game_menu &&
                size_t(picker_focus) < worlds.size();
     }
 
-    void gallery_top(SDL_Renderer* r, int y);
+    void draw_top_panel(SDL_Renderer* r, int y);
     Uint32 world_frame = 0;
 
     const World& world() const { return worlds[world_index]; }
@@ -693,7 +704,11 @@ class App {
                                               : layout == ScreenLayout::Island || layout == ScreenLayout::Cove;
     }
 
-    int board_columns() const { return settings.page == Page::Appearance ? 1 : !world_tiles_vertical() ? 2 : 4; }
+    int board_columns() const {
+        if (settings.page == Page::Appearance) return 1;
+        if (world().finish == World::Finish::LCD || world().finish == World::Finish::Leather) return 3;
+        return world_tiles_vertical() ? 4 : 2;
+    }
 
     int board_slot() const;
 
@@ -1399,7 +1414,7 @@ class App {
     void save_play_default();
     std::string play_frame_label(const std::string& frame) const;
     void apply_play_view(int fit, int second, const std::string& frame);
-    void apply_play_scale(int scale);
+    void apply_play_scale(const std::string& scale);
     std::string play_scale_label() const;
     const char* play_fit_name(int fit) const;
     const char* play_second_name(int second, const std::string& system = {}) const;
@@ -1555,6 +1570,8 @@ class App {
     Uint32 bluetooth_poll = 0;
     bool font_ready = true, font_checked = false;
     void check_fonts(bool first_frame = false);
+    int pearl_shift = 0;
+    Uint32 pearl_at = 0;
     Uint32 selected_at = 0, page_at = 0, service_poll = 0, clock_poll = 0;
     Uint32 cover_motion_at = 0;   // Only a changed selection animates the top-screen cover.
     std::time_t drawn_second = 0; // the column's clock ticks once a second
@@ -2652,6 +2669,14 @@ class App {
     void game_info_achievements(SDL_Renderer* r, int at, int view_top, int view_h, int inner_x, int inner_w);
     std::string achievement_date(long long when) const;
     // The Playtime page (playtime_screen.hpp).
+    PassportCursor passport;
+    Uint32 passport_at = 0;
+    void passport_touch(int x, int y);
+    bool journal_from_passport = false;
+    void open_passport();
+    void passport_action(int code);
+    void passport_top(SDL_Renderer* r, int y);
+    void passport_bottom(SDL_Renderer* r, int y);
     void playtime_top(SDL_Renderer* r, int y);
     void playtime_bottom(SDL_Renderer* r, int y);
     // Settings > Power > Battery health (battery_screen.hpp); battery_refresh reads the gauge and the history.
@@ -2768,6 +2793,7 @@ class App {
     void journal_warm();
 
     struct LeftOff {
+        Game game;
         bool shown = false;
         std::string title, when, detail;
         fs::path frame; // last-frame.bmp when it belongs to the checkpoint the game starts on
@@ -3542,7 +3568,7 @@ class App {
 
     WorldArea world_area() const;
     size_t world_screen_index() const {
-        constexpr size_t first = size_t(Page::StickCalibration) + 1;
+        constexpr size_t first = size_t(Page::Passport) + 1;
         static_assert(first + 11 == std::size(screen_names));
         if (playing_world()) return first + 8;
         if (chat_open) {
@@ -3776,16 +3802,19 @@ class App {
     int detail_grab = 0;
     void scroll_detail_rail(int y);
 
-    int picker_visible() const { return std::min(8, int(picker_options.size())); }
+    int picker_columns() const { return gallery_sheet() ? 2 : 1; }
+    int picker_rows() const { return (int(picker_options.size()) + picker_columns() - 1) / picker_columns(); }
+    int picker_visible() const { return gallery_sheet() ? 3 : std::min(8, picker_rows()); }
 
     int picker_stride() const {
+        if (gallery_sheet()) return 110;
         const int pitch = world_visible() ? (world().glass ? 58 : 48) : 52;
         return std::min(pitch, 322 / std::max(1, picker_visible()));
     }
 
     // Jump to letter is a grid; any other list too long for the sheet scrolls, with a scrollbar.
     bool picker_scrollable() const {
-        return !picker_detail && picker_title != "Jump to letter" && int(picker_options.size()) > picker_visible();
+        return !picker_detail && picker_title != "Jump to letter" && picker_rows() > picker_visible();
     }
 
     int picker_height() const { return picker_visible() * picker_stride(); }
@@ -3801,6 +3830,7 @@ class App {
     void picker_action(int code);
     void picker_touch(int x, int y);
     void render_picker(SDL_Renderer* r, int y);
+    void render_picker_rows(SDL_Renderer* r, int top);
     void render_picker_body(SDL_Renderer* r, int y);
     // One back control everywhere: Settings, the in-game menu and the library
     // header share its size, rim, shadow, arrow and pressed colours.
@@ -3856,7 +3886,7 @@ class App {
                 raw_label_colour(r, name, left, centred_label_y(name, 26, y + 39), 26, {255, 244, 213}, w);
             } else if (world_view().centered) {
                 world_gel(r, {320 - w / 2 - 24, y + 13, w + 48, 52}, true);
-                raw_label_colour(r, name, 320 - w / 2, centred_label_y(name, 26, y + 39), 26, {255, 255, 255}, w);
+                raw_label_colour(r, name, 320 - w / 2, centred_label_y(name, 26, y + 39), 26, world_gel_ink(true), w);
             } else {
                 world_case(r, {88, y + 12, w + 40, 48}, false, false);
                 raw_label(r, name, 108, centred_label_y(name, 26, y + 36), 26, "ink", w);
@@ -4343,8 +4373,11 @@ class App {
     void world_tile(SDL_Renderer* r, int y, const HomeTile& tile);
     void world_case(SDL_Renderer* r, SDL_Rect b, bool selected, bool cartridge);
     const char* world_section(int section) const;
+    const char* world_control_icon(int row) const;
     bool world_icon(SDL_Renderer* r, const std::string& name, int x, int y, int size);
     void world_gel(SDL_Renderer* r, SDL_Rect b, bool active);
+    Color world_gel_ink(bool active) const;
+    const char* world_symbol(SettingsIcon symbol) const;
     void world_orb(SDL_Renderer* r, int x, int y, int size, bool selected);
     double world_pop() const;
 
@@ -5626,6 +5659,7 @@ public:
 #include "launcher/game_info_screen.hpp"
 #include "launcher/playtime_screen.hpp"
 #include "launcher/journal_screen.hpp"
+#include "launcher/passport_screen.hpp"
 #include "launcher/battery_screen.hpp"
 #include "launcher/stick_screen.hpp"
 #include "launcher/start_screen.hpp"
@@ -5960,7 +5994,7 @@ int main(int argc, char** argv) {
                     << "--boot-startup (direct startup with deferred scan and hardware work)\n"
                     << "--cache-report PATH (development asset-cache counters)\n"
                     << "--touch-recording FILE (preview Linux AArch64 evdev capture)\n"
-                    << "--settings [--section theme|brightness|power|battery|library|sound|connectivity|system|controls]\n"
+                    << "--settings [--section theme|brightness|power|battery|passport|library|sound|connectivity|system|controls]\n"
                     << "--game-menu --game-core rgds-experimental|rgds-play [--game-rom FILE] [--game-system ID]\n"
                     << "--mode light|dark --font rounded|pixel --preferences FILE --themes DIR\n"
                     << "--system-preferences FILE (power, brightness and menu sleep)\n"

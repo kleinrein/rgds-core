@@ -20,6 +20,8 @@
 3. Put the card in the handheld (first slot on the Plus) and power on. A short setup follows; every step can be skipped.
 4. Turn on file sharing in Settings, then copy games into `roms/nds`, `roms/gba` and so on, over Wi-Fi, USB-C or as a USB drive.
 
+**Custom box art (0.9.4+)** works on every system. For `roms/nds/Game.nds`, put your PNG at `roms/nds/Imgs/Game.png`. [More examples](docs/SCREENSCRAPER.md#custom-covers)
+
 <details>
 <summary>Flash by hand, or upgrade from v0.7.0</summary>
 
@@ -45,8 +47,8 @@
 | **Two screens** | Maps, HUDs and teams on the bottom screen, touch keyboards and keypads, game manuals while you play. [Games](docs/GAMES.md) · [Manuals](docs/MANUALS.md) |
 | **While you play** | One menu, checkpoints, rewind, auto-save and resume, [cheats](docs/CHEATS.md), [RetroAchievements](https://retroachievements.org/), 30+ shaders, bezels, [screenshots](docs/SCREENSHOTS.md). [Saves](docs/SAVES.md) |
 | **Library** | Covers, list or cartridges, pinch to zoom out, search and filters, [artwork](docs/SCREENSCRAPER.md), [RomM games, covers and save sync](docs/NETWORK.md#romm), free homebrew shelves |
-| **Players** | [Profiles](docs/PROFILES.md) with their own saves and look, kid profiles with a PIN, play time and a year recap |
-| **Together** | Collect [friendship stamps](docs/NETWORK.md#nearby), invite a friend to a DS rematch, [Beam](docs/BEAM.md) games across without a router, [chat](docs/PICTOCHAT.md) by drawing |
+| **Players** | [Profiles](docs/PROFILES.md) with their own saves and look, kid profiles with a PIN, [CORE Passport](docs/PROFILES.md#core-passport), playtime and a year recap |
+| **Together** | [Play DS games online](docs/NETWORK.md#online-play), collect [friendship stamps](docs/NETWORK.md#nearby), invite a friend to a DS rematch, [Beam](docs/BEAM.md) games across without a router, [chat](docs/PICTOCHAT.md) by drawing |
 | **Apps** | Calculator, Clock, Notes, Paintbox and more, [your own apps](docs/APPS.md), [PortMaster ports](docs/PORTS.md), [music](docs/MUSIC.md), [video and books](docs/MEDIA.md), file manager, [Sound toy](docs/SOUND_TOY.md), [Snake](docs/SNAKE.md) |
 | **System** | True sleep, power modes, Wi-Fi and Bluetooth audio (aptX, LDAC), USB drive, SSH, signed [updates](docs/OTA.md) with rollback |
 | **Look** | Light and dark, 16 DS colours, high contrast, rounded or pixel style, 23 [languages](docs/I18N.md) |

@@ -1,6 +1,7 @@
 #!/bin/sh
 # Builds our Tanuki3DS fork for aarch64 (desktop GL 3.3 core through SDL3) plus the SDL3 it links, under ~/3ds-spike.
 set -e
+PATCH_DIR=$(cd "$(dirname "$0")" && pwd)
 W=$HOME/3ds-spike
 mkdir -p "$W"
 cd "$W"
@@ -8,7 +9,7 @@ log() { echo "[$(date +%T)] $*"; }
 J=${J:-6}
 
 log apt
-sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q clang-19 lld-19 libfdk-aac-dev libopengl0 libxxhash-dev libcglm-dev libzstd-dev > apt.log 2>&1 || { tail apt.log; exit 1; }
+sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q clang-19 lld-19 libfdk-aac-dev libopengl0 libxxhash-dev libcglm-dev libzstd-dev libdrm-dev > apt.log 2>&1 || { tail apt.log; exit 1; }
 
 if [ ! -d SDL ]; then
   log clone SDL3
@@ -31,6 +32,10 @@ log "SDL $(git -C SDL describe --tags 2>/dev/null || git -C SDL rev-parse --shor
 
 # SDL3 with KMSDRM (the handheld has no compositor), installed into a private prefix.
 log build SDL3
+if ! git -C SDL apply --reverse --check "$PATCH_DIR/panel-scaling.patch" 2>/dev/null; then
+  git -C SDL apply --check "$PATCH_DIR/panel-scaling.patch"
+  git -C SDL apply "$PATCH_DIR/panel-scaling.patch"
+fi
 cmake -S SDL -B SDL/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=$W/sdl3 \
   -DSDL_KMSDRM=ON -DSDL_UNIX_CONSOLE_BUILD=ON -DSDL_X11=OFF -DSDL_WAYLAND=OFF -DSDL_PIPEWIRE=OFF -DSDL_PULSEAUDIO=OFF -DSDL_JACK=OFF \
   -DSDL_ALSA=ON -DSDL_VULKAN=OFF -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF > sdl-configure.log 2>&1 || { tail -30 sdl-configure.log; exit 1; }

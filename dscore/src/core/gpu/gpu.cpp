@@ -8,6 +8,7 @@
 #include "core/nds.h"
 #include "core/profile.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cmath>
 #include <cstring>
@@ -2127,6 +2128,9 @@ void Gpu::compose_row(const EnhancedRow& job, Engine2D* verify) {
   thread_local rgds::SamplePlan sample_plan;
   const bool filter = job.filter;
   sample_plan.update(job.scale, job.xpos, filter);
+  const bool simple = filter && !job.xpos && !verify && !(job.master & 0xC000) &&
+                      std::all_of(job.plan.op.begin(), job.plan.op.end(),
+                                  [](auto op) { return op <= Engine2D::Blend3D; });
   u32 previous_sy = ~0u;
   alignas(16) u32 samples[SCREEN_W], composed[SCREEN_W];
   for (u32 y = job.y0; y < job.y1; ++y) {
@@ -2145,6 +2149,9 @@ void Gpu::compose_row(const EnhancedRow& job, Engine2D* verify) {
       continue;
     }
     previous_sy = sy;
+    if (simple && kern::opaque_panel_row(job.scale, job.plan, row0, row1, dst)) {
+      continue;
+    }
     const u32* row = hires + sy * pitch;
     for (u32 phase = 0; phase < (PRESENT_W + SCREEN_W - 1) / SCREEN_W; ++phase) {
       // At 2x, the third panel pixel of odd DS columns samples exactly

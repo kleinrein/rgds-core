@@ -322,7 +322,7 @@ void App::kid_triangle(SDL_Renderer* r, int cx, int cy, int size, int direction,
 // One game's picture: its cover, or its cartridge for a game with none yet. Cards with a white rim, like stickers.
 void App::kid_cover(SDL_Renderer* r, const Game& game, SDL_Rect box, bool focused, bool urgent) {
     const auto path = folder_for_game(game) / "box.bmp";
-    media.request(r, path, false, urgent);
+    media.request(r, path, false, urgent, &game);
     const int radius = std::max(10, box.w / 9);
     const Color accent = theme.at("accent");
     if (focused) {

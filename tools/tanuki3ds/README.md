@@ -1,5 +1,9 @@
 # Tanuki3DS for the RG DS
 
+**Display warning, 16 December 2026.** Both Plus screens flashed during direct presentation tests.
+Do not enable `SPIKE_PRESENT_DIRECT` on a handheld. The updated fork restricts it to offscreen use.
+See the [Plus benchmarks](../../docs/3DS.md#rg-ds-plus-race-benchmark) and [sharp filter GPU test](test_sharp.c).
+
 The Nintendo 3DS engine: our fork [kleinrein/Tanuki3DS-rgds](https://github.com/kleinrein/Tanuki3DS-rgds), branch
 `rgds` (GPL-3.0), on [Tanuki3DS](https://github.com/burhanr13/Tanuki3DS) commit `879a1e7`, with SDL 3.2.24 and a
 patched Mesa 25.2.8. Since 0.9.1 it ships in the OS image as `/usr/share/rgds/engines/tanuki3ds` (read-only). 0.9.0
@@ -68,7 +72,7 @@ as settings):
   - the uber shader links on the Mali in about 1.0 s per vertex shader (once; the Mesa disk cache keeps it) and matches the exact shaders there too (`uber-gpu.sh` on the handheld runs `test_uber` on the render node, no panels: 150 of 150);
   - it is slow: one 400x240 layer costs 24 ms against 0.3 ms (`TEST_UBER_COST=1`), and a frame drawn wholly with it (`SPIKE_UBERONLY=1`) runs into the kernel's 500 ms GPU job timeout, with garbage pictures and page faults in dmesg. So `SPIKE_UBERONLY` is not a usable comparison mode, and the stand-in is only used while at most two programs are waiting (`g_pb.nhot <= 2`); a burst waits for the exact programs as before. Uber programs are built ahead of exact ones;
   - a scripted Mario Kart 7 race with every exact link made to take 250 ms (`SPIKE_NOPROGLIST=1 SPIKE_SLOWLINK=250`, 80 s): waiting for programs 2633 ms with `SPIKE_NOUBER=1` against 329 ms with the stand-in (the rest is the first uber link), windows with a gap over 100 ms 10 against 2, about 425 draws used the stand-in, no GPU timeouts;
-  - **the blinking on scripted runs was the direct present path** (display transfers writing straight into a present set): the top panel showed the bottom screen's picture for single frames about once a second, in the installed engine too (13 of 335 frames captured with `SPIKE_SHOT_EVERY=7`, 0 of 338 with the copy path; scan with brightness of the top captures). Not other launches fighting over the panels, as noted on 2026-11-04. The cause is not found. The copy path is the default from pt25 on (`SPIKE_PRESENT_DIRECT=1` for the old one); it costs about 0.9 ms of renderer time a frame in that race (99.5% of frames drawn against 99.9%);
+  - **the blinking on scripted runs was the direct present path** (display transfers writing straight into a present set): the top panel showed the bottom screen's picture for single frames about once a second, in the installed engine too (13 of 335 frames captured with `SPIKE_SHOT_EVERY=7`, 0 of 338 with the copy path; scan with brightness of the top captures). Not other launches fighting over the panels, as noted on 2026-11-04. The cause is not found. The copy path is the default from pt25 on (direct path now restricted to offscreen); it costs about 0.9 ms of renderer time a frame in that race (99.5% of frames drawn against 99.9%);
   - save-state check against the installed engine both ways: loaded, 60 fps, all chunks the same;
   - installed 2026-11-05 15:12 UTC on the owner's OK as `ctremu` (md5 9ec3a9e5); the engine before it is `ctremu.installed-1105-1512` (4a860b6b, pt21). It also carries the 3D Land present cadence (pt22b), not yet judged by eye; `SPIKE_NOCADENCE=1` turns that off;
 - lists per game in the game's home, `shaders/<rom>.list` (built ahead from the start of a run) and `jit/<rom>.list` (compiled ahead in spare frame time, once code with the same hash is in memory). Bump `PROGLIST_VERSION` in `renderer_gl.c` when the shader generators change;
@@ -79,7 +83,7 @@ as settings):
 - the vertex shader's float uniform FIFO replayed by a loop of its own on the renderer thread (most of a command list's words in Mario Kart 7 are uniform data, three or four per vec4, and each went through the 300-way register switch; `SPIKE_NOUNIFORMRUN=1` restores that), built 2026-11-04 as `ctremu.pt20`: a race at the same heat drew the same frames (99.7% against 99.8%) with the renderer thread at 46% of a core instead of 50%, so it is a small saving of heat, not frames; kept beside the installed engine, not installed;
 - vertex layouts the driver takes as they are: Panfrost has no vertex format for three 16-bit components, and wants each attribute and the stride aligned to the component size; for any other layout Mesa copies the draw's vertices into one it can use, on its driver thread, for every draw, and scans the indices for the vertex range first (together a quarter of that thread in Mario Kart 7, whose models use 16-bit positions). The main thread, which copies each draw's vertices out of guest memory anyway, now lays such buffers out as it copies (`gpu_vbo_layout` in `gpu.c`, the same rule on both threads): short3 becomes short4 with w = 1, as the PICA fills a missing component, and everything is aligned (`relaid` in the stats counts those draws);
 - waits that sleep: the renderer thread spun on `sched_yield` while waiting for commands and the main thread while waiting for presents, two cores busy with nothing, which heats the chip towards its 70 °C trip (the CPU then drops to 1.6 GHz). Each side now spins briefly and sleeps on a futex, woken only when it said it was asleep (`SPIKE_SPINWAIT=1` restores the spinning);
-- the internal resolution per game: `RGDS_3DS_SCALE=1..3` from the launcher (the game's `play.ini` `scale`, the Graphics page's "Internal resolution" row for 3DS games, saved by the menu's `play-scale:<n>` and taken at the next launch, as the framebuffers are sized at start; until 2026-11-03 afternoon the menu's request reader dropped that request unread, so the choice never reached `play.ini`, now covered by a test through the request file). Measured 2026-11-03 on the installed engine: 3D Land at 2x keeps its 30 fps (0 lost in a 150 s attract demo, renderer 8 ms a refresh) with visibly cleaner edges; NSMB2 at 2x loses a quarter of its frames (levels 83%, the map 62%, renderer 12-19 ms), so 2x is for 3D Land and other 30 fps games, not for NSMB2 or Mario Kart 7;
+- live per-game resolution through `play-scale:<factor>`. Accepted factors are `1`, `1.25`, `1.5`, `1.75`, `2`, `2.25`, `2.5`, `2.75` and `3`. The supervisor writes `play.ini` after `play-graphics-applied` and passes the saved value via `RGDS_3DS_SCALE` at startup. Update the launcher, supervisor and engine together. The engine drains presentation, resizes the guest and screen buffers, then resumes without restarting the guest. Fractional states store the scale in quarters in format 3. The updated reader also accepts format 2 and scales saved framebuffer colours into the active resolution. Older engines cannot read fractional states.
 - every run's numbers in `logs/<time>-<rom>.log` in the game's home (`.local/share/Tanuki3DS/logs`), the newest 30 kept, because the launcher's `rgds-play.log` holds only the tail of one run. The stats line ends with `texdiff N tiles N ms N new/stale/rehash a/b/c`: tile updates, and full rebuilds by reason.
 
 Super Mario 3D Land is a 30 fps game by design (the game itself hands over one new image per two refreshes; GameFAQs and Nintendo Life threads agree, and the engine's `guest` count shows 15 transfers per 30 refreshes even under fast-forward with the renderer idle), so 60 fps is not reachable without a game patch. What the engine can affect is how steady that 30 is: in levels the main thread takes 10-15 ms per refresh with single refreshes at 22-32 ms (log of 2026-11-04 12:15 local), the renderer only 7-9 ms, so the lever is CPU emulation, not drawing. `headless-3dl.sh SECS` in `/data/rgds/3ds-spike` profiles the main thread in a level on the userdata copy without the panels (SDL offscreen driver, EGL surfaceless; untested), from a copy of the owner's checkpoint; the samples land in `tanuki-run/h3-NAME.psamp` (the in-engine `SPIKE_PROF_MAIN` profiler crashes in its stack walker on JIT frames; `psamp` samples the program counter from outside). `headless-3dl.sh NAME SECS` with `BIN=ctremu.ptN` runs a staged build.
@@ -92,6 +96,46 @@ Measured 2026-11-04 12:20-12:23 UTC (land-off / land-on in tanuki-run): with the
 A new Mesa build empties the shader cache (`/data/rgds/cache/mesa-spike` is keyed by the driver), and the first launch of each game after it links every program again at about 270 ms each. A game's list is built in the background from the start of a run, one program at a time, so a level that needs many programs at once before the list has reached them waits for them: Super Mario 3D Land froze for 25 s on its first level load after the 2026-11-04 Mesa change (93 links, 15 s of waiting in one frame), Mario Kart 7 lost 1.7 s at its first race start. The second launch is fine. After a Mesa change, let each game sit on its title screen for a minute before playing, or warm the lists first; a warm step in the install script is the proper fix and not written yet.
 
 Build in the Lima VM (`rgds-image`), under `~/3ds-spike`. Files copied into the VM with `limactl copy` keep their Mac mtime, so a copied file older than its object is not rebuilt: touch what you copy, or `make -B`.
+
+Keep [panel-scaling.patch](panel-scaling.patch) beside the build script.
+It patches SDL 3.2.24 and links libdrm. For the matching engine use the
+updated local RGDS fork with `TANUKI_KEEP=1`. [panel-core.patch](panel-core.patch)
+records the incremental engine changes for the preceding local renderer.
+Check it with `git apply --check` before applying to an older tree.
+A fork without the window properties continues to use GPU scaling.
+
+[fragment-transfer.patch](fragment-transfer.patch) is the incremental
+renderer patch after the panel changes. The local fork already contains
+it. It samples level zero in the generated lighting and distance attenuation
+shaders. The light tables have a single level with linear filtering.
+If mipmaps or different minification filters are introduced, revisit this
+assumption. The renderer retains linear filtering on resizes. For a full
+one-to-one transfer to a private screen target, panel exchange can discard
+the previous contents when the driver supports ARB_invalidate_subdata.
+The stencil allocation experiment is excluded.
+
+[fullscreen.patch](fullscreen.patch) follows the fragment transfer patch.
+The local fork includes both. With `SPIKE_STENCIL_ONLY=1` the specialized
+fragment shader reads stencil directly on eligible unlit six-vertex
+draws. Three nearest, repeating, red-only samples must refer to the same
+full D24S8 attachment and pass the alias and depth-state checks. A separate
+color-only framebuffer keeps the sampled image out of the draw attachments.
+The shader normalizes unsigned stencil values and preserves the three UVs.
+It has a separate cache key and waits for its exact shader. After the draw
+the worker restores the depth aspect, sampler and draw framebuffer.
+Unsupported cases retain the old path. The shader uses stencil texturing
+on the renderer thread. Keep `SPIKE_PRESENT_DIRECT` unset.
+
+For an approved KMS crop, the presenter can invalidate the old color buffer
+and overwrite the complete visible rectangle. Only the one-to-one rotation
+uses nearest sampling here. The display controller still filters the resize.
+Uncropped output, including Sharp fill, retains normal clearing and filtering.
+
+For the Ultra Sun tests use Smooth fill and the hardware scaler setup
+below with `SPIKE_PANEL_EXCHANGE=1 SPIKE_STENCIL_ONLY=1 SPIKE_SAMPLE_COLOR=1 SPIKE_SIMPLE_STATE=1`.
+The uninstrumented test uses the regular SDL and core, without `TRACE_TOP`.
+Its worker presentation counts include repeats and cannot establish
+distinct FPS.
 
     sh build-tanuki.sh   # SDL3 and the fork's rgds branch (TANUKI_REF=<branch or commit> for another, TANUKI_KEEP=1 to build the clone as it is)
     sh build-mesa.sh     # Mesa with Panfrost's buffer cache patched
@@ -142,3 +186,289 @@ Test and measurement switches: `SPIKE_PROF_WORKER=1` or `SPIKE_PROF_GL=1` with `
   60.00 fps, no window under 57; state check against pt27 loads and runs both ways (SVCS +1 byte, OBJS +30 bytes:
   the NFC state and events; 12 other chunks same). Installed 2026-11-06 14:55 UTC, pt27 kept as
   `ctremu.installed-1106-pt27`. `/tmp/sum.py` on the handheld is gone (reboot).
+
+## Silent offscreen benchmark
+
+Use a build with `SPIKE_CORE_BENCH` from the local fork. Run it in a disposable copy of
+the game profile with the engine's Mesa library paths set, a compatible checkpoint at
+`race.dss` and absolute paths in `ENGINE` and `ROM`. Keep the launcher running.
+
+```sh
+printf '0 A\n' > route
+unset SPIKE_SKIP SPIKE_QUIT_AT SPIKE_NOWORKER SPIKE_SKIPDRAW SPIKE_TINYSCISSOR
+unset SPIKE_PRESENT_DIRECT SPIKE_SHOTS SPIKE_SHOT_EVERY
+unset SPIKE_BENCH_PANELS SPIKE_BENCH_STACKED SPIKE_BENCH_HASH
+export SDL_VIDEO_DRIVER=offscreen SDL_AUDIO_DRIVER=dummy EGL_PLATFORM=surfaceless
+export SPIKE_NOGUI=1 SPIKE_PANELS=1 SPIKE_PIN=1 SPIKE_NOASYNC=1 SPIKE_CORE_BENCH=840
+export RGDS_AUTOSAVE=0 RGDS_NATIVE_AUTOLOAD=1 RGDS_AUTOSTATE_FILE="$PWD/race.dss"
+export RGDS_CONTROL_FILE="$PWD/control" SPIKE_INPUT="$PWD/route" RGDS_3DS_VIEW="0 0 0 off"
+export RGDS_3DS_SCALE=2 mesa_glthread=true
+timeout -k 3 130 nice -n 5 "$ENGINE" "$ROM" > run.log 2>&1
+```
+
+Check for a successful state load ending in `ms: 1`, dummy audio and a clean exit.
+Use `python3 tools/tanuki3ds/benchmark.py run.log` from the repo with the copied log.
+The fork forces offscreen video and dummy audio, suppresses audio queuing and bypasses
+the frame limiter. The panels flag selects the handheld filter settings. Keep the
+same route, cache and checkpoint across runs.
+
+For pixel comparisons set `SPIKE_SHOTS` to a fresh directory and `SPIKE_SHOT_EVERY=240`.
+Those runs emit `CORE_CAPTURE` instead of timing data. Compare the four BMPs at ticks
+240, 480, 720 and 960 across configurations.
+
+### Dual-screen offscreen replay on the Plus
+
+Keep the offscreen settings above and set `SPIKE_BENCH_PANELS` to one of the values below.
+The benchmark produces two 1024×768 offscreen images per pair and drains the GPU
+at the timing boundaries. It flushes after each draw.
+All modes exclude display swaps, refresh waits and scanout. Leave direct presentation
+unset. Use the same fixed filter throughout a replay.
+
+| Value | Work per rendered guest frame |
+| --- | --- |
+| `copy` | Copy both completed images into the presentation buffers, fence them, then draw both layouts. |
+| `exchange` | Exchange completed texture and framebuffer pairs with the next slot, retaining the fences. Restore missing pixels from the previous slot on partial updates. |
+| `inline` | Draw both layouts from the renderer's own textures, without the handoff. |
+| `shared-copy` | Copy into presentation buffers and consume them on a separate thread with a shared GL context. |
+| `shared-exchange` | Exchange only updated textures and framebuffers. Keep each screen's latest slot until its next update. Draw both layouts on the separate thread. |
+
+Both exchange modes keep independent slots for the two source images. A partial
+transfer restores pixels from the last slot for that screen. An unchanged screen
+still gets drawn. For a before-and-after test, use `shared-exchange` with both
+binaries and compare all panel hashes. On failure the tool reports the first
+difference and the total number of mismatches for each screen.
+
+Leave the variable unset to run the original combined-window test. Use a matching checkpoint,
+the default two-screen fit and a separate log per run. For example, after the environment setup above,
+
+```sh
+for run in shared-exchange1 shared-copy1 shared-copy2 shared-exchange2; do
+    SPIKE_BENCH_PANELS=${run%?} timeout -k 3 130 nice -n 5 "$ENGINE" "$ROM" > "$run.log" 2>&1 || exit 1
+done
+```
+
+For a sustained-rate check, use `SPIKE_BENCH_WINDOWS=1` with a measured duration
+divisible by 60, for example `SPIKE_CORE_BENCH=1200`. Both contexts drain at
+each boundary, adding synchronization overhead. The CSV includes the number
+of 60-tick intervals completed in one second or less and the slowest interval.
+Use separate logs for live scale commands and timing runs. A change during the
+replay invalidates a fixed-scale result.
+
+Summarize the logs with `benchmark.py`. Check the layout column, the successful state load and
+the rendered count before comparing rates. For capture runs, use a different empty directory
+per mode and compare both files at each tick, for example `240t.bmp` and `240b.bmp`.
+The shared modes block instead of replacing queued frames. The consumer waits for each
+distinct producer fence before drawing and the producer waits before reusing a slot.
+Each timing boundary drains both contexts and checks the number of completed pairs.
+The shared offscreen test cannot confirm physical display stability.
+
+For a complete pixel comparison on a 60 Hz game, leave the screenshot variables unset.
+This reads back both 1024×768 RGBA images on every tick, including the warm-up. It
+serializes frames and can take several minutes. Use the stderr logs for this check.
+
+```sh
+for mode in shared-copy shared-exchange; do
+    SPIKE_BENCH_HASH=1 SPIKE_BENCH_PANELS=$mode timeout -k 3 300 nice -n 5 \
+        "$ENGINE" "$ROM" > "$mode.hash.log" 2>&1 || exit 1
+done
+python3 tools/tanuki3ds/benchmark.py --compare-hashes shared-copy.hash.log shared-exchange.hash.log
+```
+
+The comparison checks that both XXH3 hashes occur in order for every tick and rejects
+incomplete runs. It can detect a difference between the paths. A defect common to both
+paths or a race hidden by synchronous readback can still escape detection.
+
+### Matched 2× boot interval
+
+The [libretro probe](test_libretro.c) runs Peel v0.2.0's fixed-scale Azahar core
+directly in a surfaceless EGL context. It requests GLES 3, supplies a single 800×960
+RGBA8 framebuffer, discards audio and never opens a display. Use a private profile
+and the corresponding release's bundled Mesa libraries. Compile on ARM64 Linux
+with the matching libretro header, EGL and GLES development headers. For example,
+from a directory with the release core and libraries,
+
+```sh
+clang-19 -O2 -Wall -Wextra -I"$LIBRETRO_INCLUDE" "$REPO/tools/tanuki3ds/test_libretro.c" \
+  -L. -Wl,-rpath-link,. -l:azahar_libretro.so -l:libEGL.so.1 -l:libGLESv2.so.2 -o probe
+```
+
+Create empty `save` and `system` directories in a scratch profile. Copy the release's
+`core-options.cfg`, change `citra_resolution_factor` to `"2"` and set
+`citra_screen_upscaling` to `"off"`. Use the core and Mesa tuning exports from
+`run-peel` with the video clock governor on, async shaders set to 2, GL threading
+enabled and `PEEL_GL_FRAMESKIP` unset. Point `LD_LIBRARY_PATH` to the private
+runtime and `HOME`, `XDG_CONFIG_HOME` and `MESA_SHADER_CACHE_DIR` to the scratch
+profile and its cache. Run `nice -n 5 ./probe "$ROM" > peel.log 2>&1` there.
+Check the exit status, the GPU name, the count of 1,200 hardware frame callbacks
+and the final bottom-up image in `last.rgba`. This bypasses the release frontend.
+
+For Tanuki use the same ROM and the offscreen environment above. Unset
+`RGDS_NATIVE_AUTOLOAD`, `SPIKE_BENCH_PANELS`, `SPIKE_BENCH_HASH`, `SPIKE_SHOTS`
+and `SPIKE_SHOT_EVERY`. Use `SPIKE_BENCH_STACKED=1`, `SPIKE_CORE_BENCH=1200`,
+`RGDS_3DS_SCALE=2` and the [boot input schedule](../../docs/3DS.md#reproducing-the-route)
+as `SPIKE_INPUT`. The probe supplies that A-button schedule internally. The two
+tests drain the GPU at ticks 3,600 and 4,800. Exclude allocation failures and
+incomplete runs. Compare stderr logs with `benchmark.py tanuki.log peel.log`.
+The rate measures the selected interval only. Report the driver settings and
+cache history with it. Neither test measures physical refresh or input latency.
+
+### Ultra Sun at 2× on the Plus
+
+Use the stacked offscreen setup above with a fresh profile for every run and
+the European Ultra Sun CCI (00040000001B5000). Set `SPIKE_BENCH_WINDOWS=1`
+for both engines. Use `./probe "$ROM" --ultra-sun` for Peel and keep Tanuki's
+original A schedule. The probe holds A from tick 2,745 instead of 2,700 so
+the two initial setup sequences reach the same dialogue with Kukui holding
+a Poké Ball. Verify the scene again after any core or input changes.
+
+Use `python3 tools/tanuki3ds/benchmark.py --half-rate tanuki.log peel.log`.
+The flag requires exactly 600 Tanuki draws per 1,200 stacked ticks. Peel
+reports 1,200 callbacks. Compare elapsed time over the same emulated interval.
+A callback may repeat an image. To compare Tanuki images separately, unset
+`SPIKE_BENCH_WINDOWS`, set `SPIKE_SHOTS` to an empty directory and set
+`SPIKE_SHOT_EVERY=301` to sample odd draw ticks. Exclude capture runs from
+timing. On builds with GPU depth packing, `SPIKE_PBO_DEPTH=1` selects the
+original depth readback for comparison.
+
+### Ultra Sun outdoor walk on the Plus
+
+Start a separate game and save facing the front door from the road beside the
+fence. Use the same unmodified in-game `main` file in both private profiles.
+Keep the game's archive settings intact. In the Tanuki test profile the
+`.formatinfo` fields were one file, one directory and duplication enabled.
+They correspond to the Peel save's archive metadata. Never copy these files
+over a player's existing save.
+
+Generate both scripts from a single sequence. Tanuki's `SL`, `SR`, `SU` and
+`SD` inputs move the Circle Pad at full deflection. Its existing `CLEFT` and
+related inputs still address the C-stick.
+
+```sh
+python3 tools/tanuki3ds/ultra_sun_route.py /tmp/sun-walk
+# Tanuki environment in the private profile
+export SPIKE_INPUT=/tmp/sun-walk/tanuki.keys SDL_AUDIO_DRIVER=dummy
+# Peel environment in its own profile
+export PEEL_KEYS=@/tmp/sun-walk/peel.keys PEEL_NOAUDIO=1 PEEL_FRAMES=9600 PEEL_SEG=60
+python3 tools/tanuki3ds/benchmark.py --frames 2220 9420 peel.log tanuki2.log tanuki3.log
+```
+
+Run one engine at a time with exclusive access to both displays. Stop Tanuki
+through the control channel after 9,600 ticks. Keep automatic skipping on,
+use the regular dual-panel path and verify both scenes. Frame-counter timing
+can move the character a little between engines. Checkpoints near 2,250,
+2,550, 4,620, 7,650 and 9,220 should show a moving character outside the house.
+Exclude load screens, dialogue and menus. The last two minutes of guest time
+are rounded to whole windows by the parser. The percentage below 30 counts
+elapsed time in reporting windows averaging fewer than 30 completed pairs/s.
+It cannot verify unique frames or individual frame times.
+
+### Repeated live resolution changes
+
+The normal presentation path has one pair in use, one queued and one being
+written. The exchange benchmark can pin two independent textures per pair
+and needs five slots. Save the most recent images across a resize and skip
+copies of scratch slots. The depth fallback allocates pixel buffer storage
+on first use. Rebuild the bundled Mesa with `build-mesa.sh` as well. Its
+Panfrost idle buffer cache limits each size bucket at or above 512 KiB to
+12 MiB. An age limit alone kept several resolutions resident.
+
+Use a private copy of the Mario Kart 7 state with the launcher running, the
+shared-exchange benchmark and dummy audio. Start at 2× and apply 1.25×, 1.5×,
+1.75×, 2×, 2.25×, 2.5×, 2.75×, 3×, 1× and 2.5×. Allow 300 ms after each
+acknowledgement. Repeat with Mesa threading on and off for 1,120 measured
+ticks each. Require ten acknowledgements per run, a clean exit and at least
+105,000 KiB of MemAvailable at each half-second sample.
+
+### Counting distinct images on the Plus
+
+Use [the same outdoor walk](#ultra-sun-outdoor-walk-on-the-plus). These
+patches are for private diagnostic builds only. Run each in a fresh directory
+with one exclusive display owner. The sampler assumes a single game launch,
+a fixed linear XRGB scanout pool, the default fit and 1024×768 panels. It
+keeps read-only mappings until the diagnostic process exits. Do not ship
+the test SDL library or reuse the process across games or display changes.
+
+- For Peel 0.2.0 set `PEEL_TRACE` to an absolute output filename and
+  `PEEL_CONTENT_TRACE=2` for scanout hashes. Mode 1 reads a render target
+  before display and cannot be used for this comparison. Verify 800×960
+  geometry, fixed 2× and no FPS overlay.
+- For the Plus hardware scaler, start with the patched SDL and matching engine
+  above. In private copies apply [scaled-sdl.patch](scanout/scaled-sdl.patch)
+  and [scaled-trace.patch](scanout/scaled-trace.patch) respectively. Set
+  `RGDS_PANEL_SCALE=1`, Smooth fill, normal lower screen, no frame, shader
+  or overlay. Check both plane test messages and read the active source
+  and destination rectangles. The hash samples the source crop before
+  display filtering. The diagnostic library and core stay out of bundles.
+- For the original GPU path only, in a separate SDL 3.2.24 source tree apply [sdl.patch](scanout/sdl.patch).
+  Build the KMSDRM shared library. Apply [trace.patch](scanout/trace.patch)
+  in a private Tanuki tree to mark the top window and count scripted inputs.
+  In the updated fork set `SPIKE_PANEL_EXCHANGE=1` for the experimental
+  texture handoff. Unset it for the copy control. The new path still writes
+  private screen textures and exchanges complete texture/FBO pairs at
+  handoff. The presenter uses its own sampler for filter changes. This is
+  separate from direct transfers, which stay disabled on physical panels.
+- Load the diagnostic SDL only for the test process. Set `TRACE_TOP=1` and
+  `RGDS_FPS=0`. Confirm the mapped library and inspect the output file
+  `trace` for alternating H and F records. Do not enable direct presentation.
+- Use one trace per run. Keep the five route checkpoints and verify movement.
+  The sample excludes the starting tick and includes the end tick.
+
+```sh
+python3 tools/tanuki3ds/compare_scanout.py --frames 2220 9420 peel/trace tanuki/trace
+```
+
+Peel samples the 800×480 top image every fourth pixel on each axis from
+its flip callback. SDL reads the previous confirmed front buffer before
+the next swap, sampling 200×120 points from the 1024×614 game rectangle.
+An F record carries a timestamp and the associated guest tick. SDL uses
+a zero placeholder for the sequence number. Both hash RGB in row order
+using 64-bit FNV-1a, one packed pixel per step. Compare fingerprints
+within each run only. Neither hashes nor absolute timestamps are comparable
+across the two output sizes. A pixel change between sample points can be
+missed. The measurement itself costs several milliseconds per flip.
+
+`distinct_hz` counts different fingerprints over the window. In looping
+or static scenes use `change_hz` as well. A return to a previously seen
+image counts as a change. Timing runs without this probe remain useful for
+checking observer overhead.
+
+### Stencil-only texture reads on the Plus
+
+For the Ultra Sun outdoor comparison, enable `SPIKE_PANEL_EXCHANGE=1`
+and `SPIKE_STENCIL_ONLY=1` alongside the scanout probe above. Keep
+`SPIKE_PRESENT_DIRECT` unset. The test counts compact conversions in
+the log starting at `Stencil-only pass 1`, then once every 500 passes.
+
+When a full current D24S8 surface is reinterpreted as RGBA8, red holds
+stencil. With fragment lighting disabled and all texture operands selecting
+red or its complement, Tanuki can draw the stencil aspect directly to R8.
+It must rebuild the full packed texture if another draw needs depth bytes.
+The screen presenter waits on the producer fences on the first panel, since
+both panel draws run consecutively on one GL context. The completion fence
+for reuse still follows both draws.
+
+The outdoor test exercises only one game and scene. Before enabling the
+compact path by default, check mixed-channel reads of the same surface,
+lighting changes, texture eviction and save-state restoration against the
+full conversion path. Compare identical guest frames for pixel correctness.
+
+### Framebuffer sampling and fullscreen effects
+
+Start from the stencil configuration above. Enable `SPIKE_SAMPLE_COLOR=1`
+to sample a dirty color attachment directly when it matches the entire
+requested texture and is separate from the draw target. The source stays
+dirty so a later read that needs a snapshot can take one. Shadow and
+depth reads, subrectangles and feedback to the active target use the
+existing paths. Look for `Borrowed color` in the renderer log.
+
+Enable `SPIKE_SIMPLE_STATE=1` to bypass identity blending, copy logic
+operations and depth tests that always pass with no writes or stencil
+test. The three fullscreen filter draws in the Ultra Sun walk still run.
+Both flags are experimental. Test feedback, sampler changes and repeated
+resolution switches before enabling them generally.
+
+Keep the normal `SPIKE_SKIP=3` for the initial comparison. The separate
+2× scheduling experiment sets `SPIKE_SKIP=4` in a **private copy** of
+the engine launch script. It sets this variable internally, so exporting
+it before launch alone has no effect. An extra pending guest tick may
+increase input latency. Leave direct presentation disabled on the Plus.
