@@ -70,8 +70,15 @@ class IdleWatchTest(unittest.TestCase):
             panels.restore()
             self.assertEqual(node.read_text(), '1000')
             panels.dim(25, fade=2.0)
-            time.sleep(0.3)
-            middle = int(node.read_text())
+            # The fixture is a regular file, briefly empty during each fade write.
+            deadline = time.monotonic() + 1.5
+            middle = 1000
+            while time.monotonic() < deadline:
+                sample = node.read_text()
+                if sample and int(sample) < 1000:
+                    middle = int(sample)
+                    break
+                time.sleep(0.01)
             self.assertTrue(250 < middle < 1000, middle)
             panels.restore()  # input mid-fade: lit at once, and the fade writes nothing after
             time.sleep(0.1)
