@@ -1,0 +1,45 @@
+From: Raphael Fuchter
+Subject: [PATCH] power: supply: rk817-charger: cap the boot soc on battery with the ocv table
+
+The ocv bound only raises a counter that boots too low. The other way
+round goes uncorrected: an RG DS left in s2idle for 4.8 days ran flat,
+came back with the counter and the saved soc both near full, and read 92%
+with the pack at 3.67 V (about 12% by the table) until a full charge.
+
+  boot: counter 3780388 uAh, saved soc 94734, fcc 4000 mAh, battery 3669140 uV, off_cnt 0
+
+On battery the terminal voltage sits below the open circuit voltage, so
+the table read at that voltage is a floor; read 100 mV higher (1.25 A
+through the pack's 80 mOhm, more than the boot draws) it is a ceiling.
+Cap the boot soc there when not plugged in. A healthy reading is left
+alone: 90% at 4.18 V allows up to 98%. Under charge nothing changes.
+
+---
+--- a/drivers/power/supply/rk817_charger.c
++++ b/drivers/power/supply/rk817_charger.c
+@@ -951,6 +951,25 @@ rk817_read_or_set_full_charge_on_boot(struct rk817_charger *charger,
+ 			dev_info(charger->dev,
+ 				 "columb counter invalid, keeping saved soc\n");
+ 		}
++
++		/*
++		 * On battery the table is also a ceiling once the load's
++		 * drop is allowed for: 100 mV covers 1.25 A through the
++		 * pack's 80 mOhm, more than the boot draws. A pack run flat
++		 * in a sleep comes back with the counter and the save both
++		 * near full while the voltage says otherwise; without this
++		 * it reads ~90% at 3.67 V until a full charge.
++		 */
++		if (!charger->plugged_in) {
++			table_soc = power_supply_batinfo_ocv2cap(bat_info,
++						bat_uv + 100000, 20) * 1000;
++			if (table_soc >= 0 && charger->soc > table_soc) {
++				dev_info(charger->dev,
++					 "soc %d above what %d uV allows, using %d\n",
++					 charger->soc, bat_uv, table_soc);
++				charger->soc = table_soc;
++			}
++		}
+ 	}
+ 
+ 	/*
