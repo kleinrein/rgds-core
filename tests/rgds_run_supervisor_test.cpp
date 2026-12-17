@@ -726,7 +726,7 @@ TEST(internal_resolution_is_live_and_saved_after_confirmation) {
     Fixture f(true, "rgds-play");
     auto path = sup::play_ini(f.menu->player, f.menu->rom);
     std::string previous;
-    for (const auto& value : tanuki::scales) {
+    for (const std::string value : tanuki::scales) {
         auto action = "play-scale:" + value;
         f.request(action, action);
         CHECK(f.menu->pending && !f.menu->restart);
