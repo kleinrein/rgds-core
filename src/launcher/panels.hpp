@@ -4,7 +4,9 @@
 // Members of App in main.cpp; included once, right after the class.
 
 void App::top(SDL_Renderer* r, int y) {
-    if (!world_gallery()) return draw_top_panel(r, y);
+    if (!world_gallery()) {
+        return draw_top_panel(r, y);
+    }
 
     // Draw Home with Games focused, including the candidate's status bar placement.
     // Restore the live settings before the lower panel draws. No navigation or save.
@@ -579,8 +581,9 @@ void App::bottom(SDL_Renderer* r, int y) {
             bool selected = index == int(selection);
             move_element(uint32_t(index), x, row, size, size, selected, LibraryViewport::top,
                          LibraryViewport::top + LibraryViewport::height);
-            if (world_visible() && world().library_view != World::MenuView::Grid)
+            if (world_visible() && world().library_view != World::MenuView::Grid) {
                 detail_surface(r, {x - 5, row - 5, size + 10, size + 10}, selected, world().library_view);
+            }
             if (auto path = item_folder(size_t(index)) / "box.bmp";
                 !cover_art(r, path, {x, row, size, size}, selected)) {
                 game_icon(r, size_t(index), x + (size - 64) / 2, row + 20, 64);

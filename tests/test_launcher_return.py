@@ -57,9 +57,11 @@ extern "C" int SDL_WaitEventTimeout(SDL_Event* event,int){
   if(first++==10){*event={};event->type=SDL_KEYDOWN;event->key.keysym.sym=SDLK_a;return 1;}
   const char* root=std::getenv("RGDS_TEST_RETURN_DATA");
   if(root && std::getenv("RGDS_TEST_CANCEL_LAUNCH")){
-   static bool cancelled=false;static Uint32 cancel_at=0;static int step=0;
-   if(!cancelled && std::ifstream(std::string(root)+"/preparing")){cancelled=true;cancel_at=now;*event={};event->type=SDL_KEYDOWN;event->key.keysym.sym=SDLK_b;return 1;}
-   if(cancelled && std::ifstream(std::string(root)+"/cancelled") && now-cancel_at>=300 && step<4){*event={};event->type=step==1?SDL_KEYUP:SDL_KEYDOWN;event->key.keysym.sym=step<2?SDLK_RIGHT:SDLK_ESCAPE;step++;return 1;}
+   static bool cancelled=false;static Uint32 acknowledged_at=0;static int step=0;
+   if(!cancelled && std::ifstream(std::string(root)+"/preparing")){cancelled=true;*event={};event->type=SDL_KEYDOWN;event->key.keysym.sym=SDLK_b;return 1;}
+   // Allow the exit fade to run after the helper acknowledges SIGTERM, even on a busy runner.
+   if(cancelled && !acknowledged_at && std::ifstream(std::string(root)+"/cancelled"))acknowledged_at=now;
+   if(acknowledged_at && now-acknowledged_at>=300 && step<4){*event={};event->type=step==1?SDL_KEYUP:SDL_KEYDOWN;event->key.keysym.sym=step<2?SDLK_RIGHT:SDLK_ESCAPE;step++;return 1;}
   }
   return 0;
  }

@@ -1305,8 +1305,7 @@ public:
                 return;
             }
         }
-        if (starts_with(action, "play-scale:") &&
-            (core != "rgds-play" || !tanuki::valid_scale(action.substr(11)))) {
+        if (starts_with(action, "play-scale:") && (core != "rgds-play" || !tanuki::valid_scale(action.substr(11)))) {
             publish("error", "Invalid resolution for this game.");
             return;
         }
@@ -1378,22 +1377,23 @@ public:
             }
             return false;
         };
-        std::string message = switch_target                      ? "Saving before switching games…"
-                              : starts_with(action, "threaded:") ? "Changing 3D threading…"
-                              : any_prefix({"graphics:", "play-graphics:", "play-scale:", "play-color:", "filter2d:", "adaptive:"})
-                                  ? "Applying graphics…"
-                              : starts_with(action, "shader:")     ? "Applying shader…"
-                              : any_prefix({"rewind-", "manual:"}) ? ""
-                              : starts_with(action, "cheat:")      ? "Applying cheat…"
-                              : action == "online:0"               ? "Turning online play off…"
-                              : starts_with(action, "online:")     ? "Going online…"
-                              : action == "save-quit"
-                                  ? (restart ? "Saving checkpoint before restarting…" : "Saving before returning home…")
-                              : action == "fast-forward"                       ? "Changing speed…"
-                              : action == "quit" && sup::policy(player).second ? "Saving before returning home…"
-                              : (action == "quit" || action == "quit-discard" || action == "park") ? "Returning home…"
-                              : action == "save" ? "Saving checkpoint…"
-                                                 : "Loading checkpoint…";
+        std::string message =
+            switch_target                      ? "Saving before switching games…"
+            : starts_with(action, "threaded:") ? "Changing 3D threading…"
+            : any_prefix({"graphics:", "play-graphics:", "play-scale:", "play-color:", "filter2d:", "adaptive:"})
+                ? "Applying graphics…"
+            : starts_with(action, "shader:")     ? "Applying shader…"
+            : any_prefix({"rewind-", "manual:"}) ? ""
+            : starts_with(action, "cheat:")      ? "Applying cheat…"
+            : action == "online:0"               ? "Turning online play off…"
+            : starts_with(action, "online:")     ? "Going online…"
+            : action == "save-quit"
+                ? (restart ? "Saving checkpoint before restarting…" : "Saving before returning home…")
+            : action == "fast-forward"                                           ? "Changing speed…"
+            : action == "quit" && sup::policy(player).second                     ? "Saving before returning home…"
+            : (action == "quit" || action == "quit-discard" || action == "park") ? "Returning home…"
+            : action == "save"                                                   ? "Saving checkpoint…"
+                                                                                 : "Loading checkpoint…";
         publish("busy", message);
         resume_engine();
     }

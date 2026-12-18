@@ -259,7 +259,9 @@ class RgdsRunLaunchTests(unittest.TestCase):
         (self.f.data / "ui.ini").write_text("schema=1\nworld=tactile\naccent=12\nhigh_contrast=1\n")
         _, cpp = self.both(ds_rom(self.f.root / "game.nds"))
         hud = cpp[3]["emulators/rgds-experimental/home/theme.txt"].decode()
-        colours = dict(line.split("=", 1) for line in (ROOT / pack / "palette.ini").read_text().splitlines() if "=" in line)
+        colours = dict(
+            line.split("=", 1) for line in (ROOT / pack / "palette.ini").read_text().splitlines() if "=" in line
+        )
         self.assertEqual(hud.split(",")[3], colours["accent"])
 
     def test_save_history_is_the_same_and_shared_between_runners(self):

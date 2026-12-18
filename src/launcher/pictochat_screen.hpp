@@ -649,12 +649,12 @@ std::string App::top_signature(Uint32 now) {
     }
     // The Quick Menu's upper panel describes the focused action. Touch ripples,
     // button presses and lower-panel hints can reuse its software bitmap.
-    if (embedded_menu && settings.page == Page::QuickMenu && !picker_open && !launching &&
-        !shutting_down() && menu_status["state"] != "busy" && now - top_drawn_at < 1000) {
+    if (embedded_menu && settings.page == Page::QuickMenu && !picker_open && !launching && !shutting_down() &&
+        menu_status["state"] != "busy" && now - top_drawn_at < 1000) {
         std::ostringstream key;
-        key << "quick|" << settings.focus << '|' << menu_status["state"] << '|' << menu_status["message"]
-            << '|' << status << '|' << status_stamp() << '|' << hardware.battery << hardware.charging
-            << '|' << hardware.volume_percent << '|' << wifi_asset() << '|' << cheats_note();
+        key << "quick|" << settings.focus << '|' << menu_status["state"] << '|' << menu_status["message"] << '|'
+            << status << '|' << status_stamp() << '|' << hardware.battery << hardware.charging << '|'
+            << hardware.volume_percent << '|' << wifi_asset() << '|' << cheats_note();
         return key.str();
     }
     const bool quiet_settings = quiet_settings_top(settings.page);
@@ -668,8 +668,8 @@ std::string App::top_signature(Uint32 now) {
     if (world_visible() && preferences.animations && now - selected_at < 370) {
         return {};
     }
-    k << picker_focus << '|' << world_index << '|' << settings.section << '|' << home_bar_focus << '|' << world_frame << '|' << world_stage()
-      << '|';
+    k << picker_focus << '|' << world_index << '|' << settings.section << '|' << home_bar_focus << '|' << world_frame
+      << '|' << world_stage() << '|';
     k << home_menu << '|' << home_selected << '|' << model.selected << '|' << model.games.size() << '|' << library_ready
       << collection_loading << summary_ready << summary.generation << picker_open << discovery_active() << '|'
       << status_stamp() << '|' << hardware.battery << hardware.charging

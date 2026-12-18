@@ -225,7 +225,8 @@ void App::cover_line(SDL_Renderer* r, int y, uint64_t seconds) {
     // The systems carousel has no filter sheet to open: no Y there.
     const std::vector<KeyHint> view{{"Y", "Filter"}}, options{{"X", "Options"}};
     const bool faces = tips && notice.empty(), view_shown = faces && !systems_menu;
-    const int middle = notice.empty() ? (world_visible() ? 0 : caption_width(seconds)) : std::min(400, label_width(notice, 16)),
+    const int middle = notice.empty() ? (world_visible() ? 0 : caption_width(seconds))
+                                      : std::min(400, label_width(notice, 16)),
               view_w = view_shown ? key_hints_width(view, 14) : 0, options_w = faces ? key_hints_width(options, 14) : 0;
     bool words = true;
     const auto shoulder = [&](const std::string& key, const std::string& text) {

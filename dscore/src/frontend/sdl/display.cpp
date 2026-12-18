@@ -1167,28 +1167,28 @@ bool Display::draw_scanout_async(Display* const ds[], int n, const u32* const fb
       owners[k]->prev_tag_ = owners[k]->present_tag_;
     }
     FrameCopier* const copier = copier_;
-    ls.job[next] = pt.post(
-        [st, width, height, s0 = sized[0], s1 = sized[1], owners, m, t0 = tags[0], t1 = tags[1], copier, ticket, filled] {
-          if (copier) {
-            copier->wait(ticket);
-          }
-          if (filled) {
-            Display& d = *owners[0];
-            // Complete the acquired buffer on its lane, even if settings
-            // changed while the snapshot worker was running.
-            if (static const bool profile = std::getenv("DS_PRESENT_PROFILE") != nullptr; profile) {
-              ++d.direct_frames_;
-            }
-            d.canvas_sig_ = ~0ull;
-            d.present_frame(filled, width, height, t0, -1, true);
-            return;
-          }
-          u32* const sfb[SCREENS] = {st[0].data(), st[1].data()};
-          const bool on[SCREENS] = {s0, s1};
-          for (int k = 0; k < m; ++k) {
-            owners[k]->draw_scanout(sfb, width, height, on, k ? t1 : t0, m == 1);
-          }
-        });
+    ls.job[next] = pt.post([st, width, height, s0 = sized[0], s1 = sized[1], owners, m, t0 = tags[0], t1 = tags[1],
+                            copier, ticket, filled] {
+      if (copier) {
+        copier->wait(ticket);
+      }
+      if (filled) {
+        Display& d = *owners[0];
+        // Complete the acquired buffer on its lane, even if settings
+        // changed while the snapshot worker was running.
+        if (static const bool profile = std::getenv("DS_PRESENT_PROFILE") != nullptr; profile) {
+          ++d.direct_frames_;
+        }
+        d.canvas_sig_ = ~0ull;
+        d.present_frame(filled, width, height, t0, -1, true);
+        return;
+      }
+      u32* const sfb[SCREENS] = {st[0].data(), st[1].data()};
+      const bool on[SCREENS] = {s0, s1};
+      for (int k = 0; k < m; ++k) {
+        owners[k]->draw_scanout(sfb, width, height, on, k ? t1 : t0, m == 1);
+      }
+    });
     for (int k = 0; k < m; ++k) {
       owners[k]->job_ = ls.job[next];
     }

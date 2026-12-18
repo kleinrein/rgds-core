@@ -99,6 +99,7 @@ public:
 
 private:
   u32* acquire_free();
+
   struct Buf {
     int fd = -1; // dma-heap buffer
     u32* px = nullptr;

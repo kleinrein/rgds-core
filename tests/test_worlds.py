@@ -12,9 +12,10 @@ import wave
 ROOT = Path(__file__).resolve().parents[1]
 BINARY = ROOT / 'build/host/rgds-launcher'
 
-
 EXTRA_WORLDS = ('film', 'post', 'pit', 'koi', 'stars', 'pals', 'royal', 'yuzu')
-BUNDLED = ('room', 'crystal', 'zerotrace', 'violet', 'tactile', 'shell', 'sunfruit', 'summit', 'express', 'sideb') + EXTRA_WORLDS
+BUNDLED = (
+    'room', 'crystal', 'zerotrace', 'violet', 'tactile', 'shell', 'sunfruit', 'summit', 'express', 'sideb'
+) + EXTRA_WORLDS
 
 
 class WorldAssets(unittest.TestCase):
@@ -107,8 +108,9 @@ class WorldPreview(unittest.TestCase):
         shutil.copytree(ROOT / 'themes/worlds/crystal', pack)
         self.ui.write_text('schema=1\nworld=demo\nanimations=0\n')
         (pack / 'screens.txt').write_text('QuickMenu ticket games top left 70 82 0 56 0\n')
-        report, _ = self.preview('--themes', str(root / 'default'), '--game-menu', '--game-core', 'dsperate',
-                                 script='400 key Down\n')
+        report, _ = self.preview(
+            '--themes', str(root / 'default'), '--game-menu', '--game-core', 'dsperate', script='400 key Down\n'
+        )
         self.assertEqual((report['world_screen'], report['profile_focus']), ('QuickMenu', 1))
 
     def test_grids_follow_the_library_style(self):
@@ -129,7 +131,8 @@ class WorldPreview(unittest.TestCase):
         def tiles(bmp):
             # A 24-bit or 32-bit bottom-up BMP, two panels tall: the lower panel's first two rows of tiles.
             start, width = int.from_bytes(bmp[10:14], 'little'), int.from_bytes(bmp[18:22], 'little')
-            height, depth = abs(int.from_bytes(bmp[22:26], 'little', signed=True)), int.from_bytes(bmp[28:30], 'little') // 8
+            height, depth = abs(int.from_bytes(bmp[22:26], 'little',
+                                               signed=True)), int.from_bytes(bmp[28:30], 'little') // 8
             stride = (width * depth + 3) // 4 * 4
             return b''.join(bmp[start + (height - 1 - y) * stride:][:stride] for y in range(630, 820))
 
@@ -139,7 +142,8 @@ class WorldPreview(unittest.TestCase):
         ):
             looks = set()
             for style in ('reef', 'timetable', 'contact', 'cabinet'):
-                (pack / 'world.ini').write_text(re.sub('^library_view=.*$', f'library_view={style}', manifest, flags=re.M))
+                (pack /
+                 'world.ini').write_text(re.sub('^library_view=.*$', f'library_view={style}', manifest, flags=re.M))
                 self.ui.write_text(f'schema=1\nworld=demo\nanimations=0\n{prefs}\n')
                 report, bmp = self.preview(*options, page, script=script)
                 self.assertEqual(report['world_id'], 'demo')
@@ -157,7 +161,10 @@ class WorldPreview(unittest.TestCase):
     def test_switch_audio_and_persist(self):
         self.ui.write_text('schema=1\nanimations=0\nmenu_music=1\n')
         report, _ = self.preview(
-            *self.gallery_options(), '--section', 'theme', script='500 key Right\n850 key A\n950 key Left\n1050 key Down\n1300 key A\n'
+            *self.gallery_options(),
+            '--section',
+            'theme',
+            script='500 key Right\n850 key A\n950 key Left\n1050 key Down\n1300 key A\n'
         )
         self.assertIn('world=room\n', self.ui.read_text())
         self.assertEqual(report['music_reads'], 3)
@@ -201,9 +208,7 @@ class WorldPreview(unittest.TestCase):
             shutil.copytree(ROOT / 'themes/worlds/room', root / 'worlds' / name)
         (root / 'worlds/broken/layers.txt').write_text('idle glow ffffff 0 0 12 12 12 12 10 10 1 1\n')
         self.ui.write_text('schema=1\nworld=broken\nanimations=0\n')
-        self.preview(
-            '--themes', str(root / 'default'), '--settings', '--section', 'theme', script='600 key Right\n'
-        )
+        self.preview('--themes', str(root / 'default'), '--settings', '--section', 'theme', script='600 key Right\n')
         self.assertIn('world=room\n', self.ui.read_text())
 
     def test_gallery_first_and_world_settings_preserve_classic(self):
@@ -229,9 +234,7 @@ class WorldPreview(unittest.TestCase):
 
     def test_gallery_matches_home_without_applying(self):
         self.ui.write_text('schema=1\nanimations=0\nmenu_music=0\n')
-        report, preview = self.preview(
-            '--settings', '--section', 'theme', script='250 key A\n550 key Right\n'
-        )
+        report, preview = self.preview('--settings', '--section', 'theme', script='250 key A\n550 key Right\n')
         self.assertEqual(report['picker_focus'], 1)
         self.assertEqual(report['world_id'], '')
         self.assertEqual(report['world_screen'], 'Appearance')
@@ -253,8 +256,9 @@ class WorldPreview(unittest.TestCase):
         self.ui.write_text('schema=1\nanimations=0\n')
         opened = '250 key A\n'
         down = '400 key Down\n550 key Down\n700 key Down\n850 key Down\n'
-        for step in (down, '450 click 588 398\n', '450 tap 480 390\n520 drag 480 100\n650 release\n',
-                     '450 wheel 0 -6\n'):
+        for step in (
+            down, '450 click 588 398\n', '450 tap 480 390\n520 drag 480 100\n650 release\n', '450 wheel 0 -6\n'
+        ):
             with self.subTest(step=step):
                 report, _ = self.preview(*section, script=opened + step + '1100 click 160 345\n')
                 self.assertTrue(report['picker_open'])
@@ -272,7 +276,9 @@ class WorldPreview(unittest.TestCase):
                 self.ui.write_text(f'schema=1\nworld={pack}\nanimations=1\nview_animations=1\nmenu_music=0\n')
                 # Leave a render between actions even when the software renderer falls behind.
                 # The preview queues all overdue events together before sampling a transition.
-                report, _ = self.preview('--settings', script='280 key A\n700 key Escape\n1100 key A\n1500 key Escape\n')
+                report, _ = self.preview(
+                    '--settings', script='280 key A\n700 key Escape\n1100 key A\n1500 key Escape\n'
+                )
                 self.assertEqual(report['world_screen'], 'Settings')
                 self.assertGreaterEqual(report['view_transitions'], 4)
                 self.assertGreater(report['view_animation_frames'], 0)
@@ -288,8 +294,10 @@ class WorldPreview(unittest.TestCase):
         self.ui.write_text('schema=1\nworld=demo\nanimations=0\n')
         positions = pack / 'positions.txt'
         valid = positions.read_text()
-        for data in (valid, valid.replace('84 65', '308 65'), valid.replace('84 65', '65 65'), valid + '1 1\n',
-                     valid.replace('84 65', '84 65 -26'), valid.replace('84 65', '84 65 4x')):
+        for data in (
+            valid, valid.replace('84 65', '308 65'), valid.replace('84 65', '65 65'), valid + '1 1\n',
+            valid.replace('84 65', '84 65 -26'), valid.replace('84 65', '84 65 4x')
+        ):
             positions.write_text(data)
             report, _ = self.preview('--themes', str(root / 'default'), '--home')
             self.assertEqual(report['world_id'], 'demo' if data == valid else '')
@@ -388,7 +396,9 @@ class WorldPreview(unittest.TestCase):
         self.assertNotEqual(report['home_selected'], 3)
 
     def test_new_world_activities_and_menu_music(self):
-        for name in ('zerotrace', 'violet', 'tactile', 'shell', 'sunfruit', 'summit', 'express', 'sideb') + EXTRA_WORLDS:
+        for name in (
+            'zerotrace', 'violet', 'tactile', 'shell', 'sunfruit', 'summit', 'express', 'sideb'
+        ) + EXTRA_WORLDS:
             with self.subTest(world=name):
                 self.ui.write_text(f'schema=1\nworld={name}\nanimations=0\nmenu_music=1\n')
                 report, _ = self.preview('--home')
@@ -421,8 +431,9 @@ class WorldPreview(unittest.TestCase):
         for pack in BUNDLED:
             with self.subTest(world=pack):
                 self.ui.write_text(f'schema=1\nworld={pack}\nanimations=0\n')
-                for page, args in [('Library', ('--library', '--rom-dir', str(roms))),
-                                   ('Sound', ('--settings', '--section', 'sound'))]:
+                for page, args in [
+                    ('Library', ('--library', '--rom-dir', str(roms))), ('Sound', ('--settings', '--section', 'sound'))
+                ]:
                     report, _ = self.preview(*args)
                     self.assertEqual((report['world_id'], report['world_screen']), (pack, page))
                     self.assertEqual(report['render_file_reads'], 0)
@@ -436,7 +447,8 @@ class WorldPreview(unittest.TestCase):
             with self.subTest(world=pack):
                 self.ui.write_text(f'schema=1\nworld={pack}\nanimations=0\n')
                 script = '200 click 440 444\n' + ''.join(
-                    f'{400 + i * 150} click {x} {y}\n' for i, (x, y) in enumerate(points))
+                    f'{400 + i * 150} click {x} {y}\n' for i, (x, y) in enumerate(points)
+                )
                 report, _ = self.preview('--home', script=script)
                 self.assertTrue(report['world_won'])
 
@@ -519,8 +531,10 @@ class WorldPreview(unittest.TestCase):
 
     def test_game_menu_touch_opens_sound_in_either_layout(self):
         # The host preview has no manual or rewind entry. The sixth item after Resume is Sound.
-        for pack, x, y in [('crystal', 395, 202), ('room', 128, 244), ('zerotrace', 128, 244),
-                           ('violet', 395, 202), ('tactile', 395, 202)]:
+        for pack, x, y in [
+            ('crystal', 395, 202), ('room', 128, 244), ('zerotrace', 128, 244), ('violet', 395, 202),
+            ('tactile', 395, 202)
+        ]:
             self.ui.write_text(f'schema=1\nworld={pack}\nanimations=0\n')
             report, _ = self.preview('--game-menu', '--game-core', 'dsperate', script=f'400 click {x} {y}\n')
             self.assertEqual(report['page'], 11)  # Page::Sound

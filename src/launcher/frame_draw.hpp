@@ -99,7 +99,9 @@ void App::world_bottom(SDL_Renderer* renderer, int y) {
     const bool moving = view_motion.running && view_previous_ready;
     SDL_Texture*& target = moving ? view_canvas : view_previous;
     if (!moving || !world_destination_ready) {
-        if (!target) target = panel_canvas(renderer);
+        if (!target) {
+            target = panel_canvas(renderer);
+        }
         if (!target || s.SetRenderTarget(renderer, target) != 0) {
             s.ClearError();
             view_canvas_failed = true;
@@ -115,11 +117,15 @@ void App::world_bottom(SDL_Renderer* renderer, int y) {
         s.RenderClear(renderer);
         paint_bottom(renderer, 0);
         s.RenderSetClipRect(renderer, nullptr);
-        if (s.SetRenderTarget(renderer, nullptr) != 0) throw std::runtime_error("Cannot restore world panel");
+        if (s.SetRenderTarget(renderer, nullptr) != 0) {
+            throw std::runtime_error("Cannot restore world panel");
+        }
         s.RenderSetLogicalSize(renderer, 640, o.preview ? 960 : 480);
         world_destination_ready = moving;
         view_previous_ready = true;
-        if (!moving) view_motion.stop();
+        if (!moving) {
+            view_motion.stop();
+        }
     }
     const SDL_Rect clip{0, y, 640, 480};
     s.RenderSetClipRect(renderer, &clip);
@@ -309,8 +315,8 @@ void App::animated_top(SDL_Renderer* renderer, int y) {
     if (top_canvas && top_previous_ready && top_fading && view_motion.running && view_motion.started != top_fade_at) {
         std::swap(top_canvas, top_previous);
     }
-    const bool reuse = world_slide() && top_fading && top_previous_ready && view_motion.running &&
-                       top_fade_at == view_motion.started;
+    const bool reuse =
+        world_slide() && top_fading && top_previous_ready && view_motion.running && top_fade_at == view_motion.started;
     if (!reuse) {
         if (!top_canvas || s.SetRenderTarget(renderer, top_canvas) != 0) {
             s.ClearError();
@@ -552,11 +558,14 @@ void App::draw(bool screenshot) {
                 if (bitmap->pitch == 640 * 4) {
                     std::memcpy(dst, bitmap->pixels, overlay_panel_bytes);
                 } else {
-                    for (int row = 0; row < 480; ++row)
-                        std::memcpy(dst + row * 2560, static_cast<const Uint8*>(bitmap->pixels) + row * bitmap->pitch, 2560);
+                    for (int row = 0; row < 480; ++row) {
+                        std::memcpy(dst + row * 2560, static_cast<const Uint8*>(bitmap->pixels) + row * bitmap->pitch,
+                                    2560);
+                    }
                 }
-                if (frame_log.file)
+                if (frame_log.file) {
                     frame_log.add(i == 0 ? FrameLog::TopPresent : FrameLog::BottomPresent, FrameLog::clock() - start);
+                }
             }
             overlay.publish();
         }

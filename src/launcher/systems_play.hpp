@@ -479,7 +479,9 @@ void App::apply_play_view(int fit, int second, const std::string& frame) {
         if (frame != play_default.frame) {
             out << "frame=" << frame << '\n';
         }
-        if (play_scale != "1") out << "scale=" << play_scale << '\n';
+        if (play_scale != "1") {
+            out << "scale=" << play_scale << '\n';
+        }
         if (play_palette != play_default.palette) {
             out << "palette=" << play::gb_palettes[play_palette].slug << '\n';
         }
@@ -570,7 +572,9 @@ std::string App::play_scale_label() const {
 }
 
 void App::apply_play_scale(const std::string& scale) {
-    if (scale == play_scale || !tanuki::valid_scale(scale)) return;
+    if (scale == play_scale || !tanuki::valid_scale(scale)) {
+        return;
+    }
     if (o.game_menu && !o.preview) {
         menu_request("play-scale:" + scale);
         return;
@@ -677,8 +681,10 @@ void App::play_graphics_action() {
         std::vector<std::string> choices;
         int selected = 0;
         for (const auto& scale : tanuki::scales) {
-            if (scale == play_scale) selected = int(choices.size());
-            choices.push_back(scale + "x");
+            if (scale == play_scale) {
+                selected = int(choices.size());
+            }
+            choices.push_back(std::string(scale) + "x");
         }
         show_picker("Internal resolution", choices, selected,
                     [this](int n) { apply_play_scale(tanuki::scales.at(size_t(n))); });

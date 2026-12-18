@@ -41,29 +41,50 @@ bool App::board_move(int code) {
 SDL_Rect App::board_box(int slot) const {
     const int columns = board_columns(), row = slot / columns, col = slot % columns;
     if (settings.page == Page::Appearance) {
-        if (slot == 0) return {20, 80, 600, 101};
+        if (slot == 0) {
+            return {20, 80, 600, 101};
+        }
         return {28, 190 + (slot - 1) * 77, 584, 68};
     }
     using M = World::MenuView;
-    if (paged_board() && slot / 6 != board_slot() / 6) return {0, 0, 0, 0};
+    if (paged_board() && slot / 6 != board_slot() / 6) {
+        return {0, 0, 0, 0};
+    }
     switch (world().menu_view) {
-    case M::Playhouse: return {16 + col * 154, 87 + row * 112, 144, 98};
-    case M::Court: return {15 + col * 205, 83 + row * 83 + (col == 1 ? 0 : 8), 198, 74};
-    case M::Splash: return {14 + col * 302 + (row % 2 ? 16 : 0), 82 + row * 56, 292, 51};
-    case M::Contact: return {12 + col * 206, 85 + row * 83, 202, 80};
-    case M::Postal: return {17 + col * 306, 83 + row * 55, 298, 52};
-    case M::Garage: return {14 + col * 205, 84 + row * 83, 198, 77};
-    case M::Bamboo: return {16 + col * 153, 80 + row * 112, 148, 108};
-    case M::Observatory: return {12 + col * 154, 81 + row * 109 + ((col == 1 || col == 2) ? 11 : 0), 151, 104};
-    case M::Timetable: return {16, 82 + slot % 6 * 55, 532, 55};
-    case M::Journal: return {228, 89 + slot % 6 * 53, 342, 52};
-    case M::Console: return {16 + col * 306, 91 + row * 53, 300, 50};
-    case M::Stereo: return {16 + col * 152, 82 + row * 112, 152, 110};
-    case M::Mixer: return {14 + col * 102, 82 + row * 167, 101, 164};
-    case M::Binder: return {35 + col * 195, 88 + row * 81, 191, 78};
-    case M::Cabinet: return {17 + col * 304, 83 + row * 55, 300, 53};
-    case M::Market: return {12 + col * 155, 113 + row * 101, 151, 98};
-    default: break;
+    case M::Playhouse:
+        return {16 + col * 154, 87 + row * 112, 144, 98};
+    case M::Court:
+        return {15 + col * 205, 83 + row * 83 + (col == 1 ? 0 : 8), 198, 74};
+    case M::Splash:
+        return {14 + col * 302 + (row % 2 ? 16 : 0), 82 + row * 56, 292, 51};
+    case M::Contact:
+        return {12 + col * 206, 85 + row * 83, 202, 80};
+    case M::Postal:
+        return {17 + col * 306, 83 + row * 55, 298, 52};
+    case M::Garage:
+        return {14 + col * 205, 84 + row * 83, 198, 77};
+    case M::Bamboo:
+        return {16 + col * 153, 80 + row * 112, 148, 108};
+    case M::Observatory:
+        return {12 + col * 154, 81 + row * 109 + ((col == 1 || col == 2) ? 11 : 0), 151, 104};
+    case M::Timetable:
+        return {16, 82 + slot % 6 * 55, 532, 55};
+    case M::Journal:
+        return {228, 89 + slot % 6 * 53, 342, 52};
+    case M::Console:
+        return {16 + col * 306, 91 + row * 53, 300, 50};
+    case M::Stereo:
+        return {16 + col * 152, 82 + row * 112, 152, 110};
+    case M::Mixer:
+        return {14 + col * 102, 82 + row * 167, 101, 164};
+    case M::Binder:
+        return {35 + col * 195, 88 + row * 81, 191, 78};
+    case M::Cabinet:
+        return {17 + col * 304, 83 + row * 55, 300, 53};
+    case M::Market:
+        return {12 + col * 155, 113 + row * 101, 151, 98};
+    default:
+        break;
     }
     const int pitch = 336 / ((board_count() + columns - 1) / columns);
     if (columns == 3) {
@@ -125,14 +146,17 @@ void App::board_draw(SDL_Renderer* r, int y) {
     const bool root = settings.page == Page::Settings;
     const bool ocean = world_tiles_vertical();
     const bool custom = root && world().menu_view != World::MenuView::Grid;
-    if (custom) menu_backdrop(r, y);
-    else if (ocean && root) {
+    if (custom) {
+        menu_backdrop(r, y);
+    } else if (ocean && root) {
         alpha_round(r, 0, y, 640, 424, 0, {2, 26, 89}, 110);
     }
     settings_header(r, y, root ? "Settings" : "Theme");
     for (int slot = 0; slot < board_count(); ++slot) {
         auto b = board_box(slot);
-        if (!b.w) continue;
+        if (!b.w) {
+            continue;
+        }
         const bool focus = slot == board_slot();
         const bool pressed = pointer_down && point_in(b, contact_x, contact_y) && point_in(b, down_x, down_y);
         b.y += y;
@@ -143,8 +167,8 @@ void App::board_draw(SDL_Renderer* r, int y) {
         const bool locked = root && kid_locked() && !section_open_to_kid(id);
         const auto symbol = locked ? SettingsIcon::Key : settings_icon_for(name);
         auto draw_icon = [&](int cx, int cy, int size) {
-            if (locked || !world_icon(r, root ? world_section(id) : appearance_symbols.at(size_t(slot)),
-                                      cx - size / 2, cy - size / 2, size)) {
+            if (locked || !world_icon(r, root ? world_section(id) : appearance_symbols.at(size_t(slot)), cx - size / 2,
+                                      cy - size / 2, size)) {
                 ui_icon(r, symbol, cx, cy, size, "accent");
             }
         };
@@ -174,7 +198,8 @@ void App::board_draw(SDL_Renderer* r, int y) {
             raw_label(r, title, left, centred_label_y(title, gallery ? 25 : 20, cy - (gallery ? 14 : 0)),
                       gallery ? 25 : 20, "ink", gallery ? gallery_width : b.w - 142 - width);
             raw_label(r, value, gallery ? left : b.x + b.w - 54 - width,
-                      centred_label_y(value, 18, cy + (gallery ? 17 : 0)), 18, "muted", gallery ? gallery_width : width);
+                      centred_label_y(value, 18, cy + (gallery ? 17 : 0)), 18, "muted",
+                      gallery ? gallery_width : width);
             ui_icon(r, SettingsIcon::Chevron, b.x + b.w - 28, cy, 18, focus ? "accent" : "muted");
             continue;
         }
@@ -189,8 +214,9 @@ void App::board_draw(SDL_Renderer* r, int y) {
             const int font = label_width(title, 17, false) > 121 ? 14 : 17;
             raw_label(r, title, b.x + 68, centred_label_y(title, font, cy), font, "ink", 121);
             if (leather) {
-                for (int x = b.x + 18; x < b.x + b.w - 18; x += 12)
+                for (int x = b.x + 18; x < b.x + b.w - 18; x += 12) {
                     blend_rect(r, x, b.y + b.h - 10, 7, 1, theme.at("muted"), 130);
+                }
             } else if (focus) {
                 rect(r, b.x + 68, cy + 17, 26 + int(74 * pop), 3, "accent");
             }
@@ -204,8 +230,8 @@ void App::board_draw(SDL_Renderer* r, int y) {
             const int font = label_width(title, 17, false) > 132 ? 14 : 17;
             const int width = std::min(136, label_width(title, font, false));
             alpha_round(r, cx - width / 2 - 6, b.y + 81, width + 12, 27, 8, theme.at("panel"), 239);
-            raw_label(r, title, cx - width / 2, centred_label_y(title, font, b.y + 94), font,
-                      focus ? "accent" : "ink", width);
+            raw_label(r, title, cx - width / 2, centred_label_y(title, font, b.y + 94), font, focus ? "accent" : "ink",
+                      width);
             continue;
         }
         if (root && ocean) {
@@ -230,16 +256,20 @@ void App::board_draw(SDL_Renderer* r, int y) {
             raw_label_colour(r, title, cx - w / 2, text_y, font, {255, 255, 255}, w);
             continue;
         }
-        if (focus) b.x += int(4 * pop);
+        if (focus) {
+            b.x += int(4 * pop);
+        }
         const int cx = b.x + 28, cy = b.y + b.h / 2;
         world_case(r, b, focus, false);
         if (world().finish == F::Terminal) {
             const auto number = std::to_string(slot + 1);
-            raw_label(r, slot < 9 ? "0" + number : number, b.x + 14, centred_label_y(number, 15, cy),
-                      15, focus ? "accent" : "muted", 28);
+            raw_label(r, slot < 9 ? "0" + number : number, b.x + 14, centred_label_y(number, 15, cy), 15,
+                      focus ? "accent" : "muted", 28);
             draw_icon(b.x + 62, cy, 26);
             raw_label(r, title, b.x + 86, centred_label_y(title, 18, cy), 18, "ink", b.w - 118);
-            if (focus) rect(r, b.x + b.w - 24, cy + 7, 13, 3, "accent");
+            if (focus) {
+                rect(r, b.x + b.w - 24, cy + 7, 13, 3, "accent");
+            }
             continue;
         }
         draw_icon(cx, cy, 28);
@@ -256,7 +286,9 @@ void App::board_draw(SDL_Renderer* r, int y) {
 }
 
 void App::world_game(SDL_Renderer* r, int y, const fs::path& box, const std::string& developer) {
-    if (world().library_view != World::MenuView::Grid) return library_info(r, y, box, developer);
+    if (world().library_view != World::MenuView::Grid) {
+        return library_info(r, y, box, developer);
+    }
     const auto& game = model.games[model.selected];
     const auto& stats = library_cache.stats(game);
     const bool glass = world().glass;
@@ -643,7 +675,9 @@ void App::world_level(SDL_Renderer* r, int left, int cy, int width, int position
     using M = World::MenuView;
     const auto style = world().detail_view();
     if (style == M::Court) {
-        for (int dy : {-3, 3}) rect(r, left, cy + dy, width, 2, ink);
+        for (int dy : {-3, 3}) {
+            rect(r, left, cy + dy, width, 2, ink);
+        }
         for (int j = -13; j <= 13; ++j) {
             const int half = 13 - std::abs(j);
             rect(r, x - half, cy + j, 2 * half + 1, 1, ink);
@@ -720,7 +754,9 @@ void App::gallery_bottom(SDL_Renderer* r, int top) {
         round_rect(r, x + edge, y + edge, w - edge * 2, h - edge * 2, 16 - edge, focus ? "focus" : "panel");
         const SDL_Rect art{x + 10, y + 13, w - 158, 74};
         fill_round(r, art.x, art.y, art.w, art.h, 10, palette.at("background"));
-        if (i && preferences.background) media.draw_thumb(r, pack.scene, art, 10);
+        if (i && preferences.background) {
+            media.draw_thumb(r, pack.scene, art, 10);
+        }
         const int cx = art.x + art.w / 2, cy = y + 50;
         alpha_round(r, cx - 24, cy - 24, 48, 48, pack.glass ? 24 : 10, palette.at("panel"), 230);
         if (!preferences.rich_icons || !pack.icons.count("games") ||

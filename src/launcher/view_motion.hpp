@@ -151,8 +151,9 @@ struct ViewMotion {
 
     bool update(uint32_t now) {
         bool repaint = active();
-        if (now - started >= span(world_duration ? world_duration :
-                                  layered(style) || travel == ViewTravel::Fade ? push_duration : duration)) {
+        if (now - started >= span(world_duration                                 ? world_duration
+                                  : layered(style) || travel == ViewTravel::Fade ? push_duration
+                                                                                 : duration)) {
             running = false;
         }
         if (now - reacted >= span(reaction_duration)) {
@@ -173,7 +174,9 @@ struct ViewMotion {
         if (!running) {
             return 1;
         }
-        if (world_duration) return world_progress(now);
+        if (world_duration) {
+            return world_progress(now);
+        }
         const int32_t elapsed = int32_t(now - started);
         const double t = std::max(0, elapsed) / std::max(1.0, double(span(push_duration)));
         return travel == ViewTravel::Back ? ease_back(t) : ease(t); // in step with the lower panel
@@ -250,7 +253,9 @@ struct ViewMotion {
     Pose pose(uint32_t now) const {
         if (world_duration && running) {
             const double p = world_progress(now);
-            if (travel == ViewTravel::Fade) return {};
+            if (travel == ViewTravel::Fade) {
+                return {};
+            }
             const double sign = travel == ViewTravel::Back || travel == ViewTravel::Left ? -1 : 1;
             return {sign * (enter_x + bend * p) * (1 - p), sign * enter_y * (1 - p), 1, 1, 0, 0};
         }
@@ -271,8 +276,7 @@ struct ViewMotion {
         if (enter_x || enter_y || bend) {
             const double remaining = (1 - t) * (1 - t) * (1 - t);
             const double arc = 4 * t * remaining, scale = 1 - .018 * remaining;
-            return {sign * (enter_x * remaining + bend * arc), sign * enter_y * remaining,
-                    scale, scale, 0, envelope};
+            return {sign * (enter_x * remaining + bend * arc), sign * enter_y * remaining, scale, scale, 0, envelope};
         }
         return {sign * (back ? 30 : 26) * spring * force,
                 (2 * wobble + (origin_y - 240) * .008 * spring) * force,

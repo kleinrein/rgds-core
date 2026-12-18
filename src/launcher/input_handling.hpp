@@ -181,7 +181,9 @@ void App::action(int code) {
     if (settings.page == Page::Motion) {
         if (code == 3) {
             settings.back();
-            if (world_index) settings.focus = 1;
+            if (world_index) {
+                settings.focus = 1;
+            }
         } else if (code == 8 || code == 9) {
             settings.focus = std::clamp(settings.focus + (code == 8 ? -1 : 1), 0, 3);
         } else if (code == 0 || code == 1 || code == 2) {
@@ -1234,7 +1236,8 @@ void App::touch(int x, int y) {
         return;
     }
     if (settings.page == Page::Motion) {
-        if (x < 28 || x > 612 || y < motion_row(0) || y >= motion_row(4) || (y - motion_row(0)) % motion_pitch() >= 72) {
+        if (x < 28 || x > 612 || y < motion_row(0) || y >= motion_row(4) ||
+            (y - motion_row(0)) % motion_pitch() >= 72) {
             return;
         }
         settings.focus = (y - motion_row(0)) / motion_pitch();
@@ -2069,8 +2072,8 @@ void App::pointer_end(int x, int y) {
         const auto activity = world().activity;
         if (tap) {
             toy_touch(x, y);
-        } else if ((activity == World::Activity::Glide || activity == World::Activity::Merge) &&
-                   down_y >= 64 && down_y < 420 && std::max(std::abs(x - down_x), std::abs(y - down_y)) >= 32) {
+        } else if ((activity == World::Activity::Glide || activity == World::Activity::Merge) && down_y >= 64 &&
+                   down_y < 420 && std::max(std::abs(x - down_x), std::abs(y - down_y)) >= 32) {
             toy_key(std::abs(x - down_x) > std::abs(y - down_y) ? (x > down_x ? 1 : 0) : (y > down_y ? 9 : 8));
         }
         return;
@@ -2841,8 +2844,7 @@ void App::handle_input(const SDL_Event& e) {
         // The shoulders step shader families and the cheats tabs; elsewhere they stand in for Left/Right.
         if ((settings.page == Page::ShaderPicker || settings.page == Page::Cheats || settings.page == Page::Homebrew ||
              settings.page == Page::Store || settings.page == Page::Passport || settings.page == Page::ProfileGames ||
-             settings.page == Page::Photo ||
-             settings.page == Page::Files || settings.page == Page::Rewind ||
+             settings.page == Page::Photo || settings.page == Page::Files || settings.page == Page::Rewind ||
              (settings.page == Page::Keyboard && secret_field())) && // L: show the password
             (e.jbutton.button == 4 || e.jbutton.button == 5)) {
             action(e.jbutton.button == 4 ? 13 : 14);

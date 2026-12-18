@@ -1107,8 +1107,7 @@ private:
 
     Box row_box(int i) const {
         const int y = list_top + i * row_h - int(std::lround(list_.offset()));
-        return world_box({24, y, 592, row_h - 10}, {i % 2 ? 40 : 24, y, 576, row_h - 10},
-                         {32, y, 584, row_h - 6});
+        return world_box({24, y, 592, row_h - 10}, {i % 2 ? 40 : 24, y, 576, row_h - 10}, {32, y, 584, row_h - 6});
     }
 
     Box edit_box(int i) const {

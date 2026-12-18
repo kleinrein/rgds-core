@@ -571,8 +571,7 @@ class Paintbox : public kit::App {
     Box menu_item_box(int i) const {
         const int col = i % 3, row = i / 3, w = 186, h = 96;
         const int y = 96 + row * (h + 14);
-        return world_box({32 + col * (w + 9), y, w, h},
-                         {32 + col * (w + 9), y + (col == 1 ? -6 : 4), w, h},
+        return world_box({32 + col * (w + 9), y, w, h}, {32 + col * (w + 9), y + (col == 1 ? -6 : 4), w, h},
                          {30 + col * 195, y - 3, 190, h + 6});
     }
 

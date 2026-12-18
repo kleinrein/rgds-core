@@ -23,8 +23,10 @@ def scanouts(lines):
         if fields[0] == 'F' and len(fields) == 4 and pending is not None:
             tick, digest, cost = pending
             time = float(fields[2])
-            if (tick == int(fields[3]) and tick >= last_tick and time > last_time
-                    and math.isfinite(time) and math.isfinite(cost) and cost >= 0):
+            if (
+                tick == int(fields[3]) and tick >= last_tick and time > last_time and math.isfinite(time)
+                and math.isfinite(cost) and cost >= 0
+            ):
                 yield tick, time, digest, cost
                 last_time, last_tick = time, tick
                 pending = None
@@ -48,12 +50,19 @@ def measure(lines, start, end):
     duration = sample[-1][1] - prev[1]
     gaps = [(b[1] - a[1]) * 1000 for a, b in zip(changed, changed[1:])]
     distinct = len({r[2] for r in sample})
-    return dict(first_tick=sample[0][0], last_tick=sample[-1][0], seconds=round(duration, 3),
-                flips=len(sample), changes=len(changed), distinct=distinct,
-                distinct_hz=round(distinct / duration, 3), change_hz=round(len(changed) / duration, 3),
-                repeat_pct=round(100 * (1 - len(changed) / len(sample)), 2),
-                max_change_gap_ms=round(max(gaps), 2) if gaps else None,
-                mean_probe_ms=round(statistics.mean(r[3] for r in sample), 3))
+    return dict(
+        first_tick=sample[0][0],
+        last_tick=sample[-1][0],
+        seconds=round(duration, 3),
+        flips=len(sample),
+        changes=len(changed),
+        distinct=distinct,
+        distinct_hz=round(distinct / duration, 3),
+        change_hz=round(len(changed) / duration, 3),
+        repeat_pct=round(100 * (1 - len(changed) / len(sample)), 2),
+        max_change_gap_ms=round(max(gaps), 2) if gaps else None,
+        mean_probe_ms=round(statistics.mean(r[3] for r in sample), 3)
+    )
 
 
 def main():

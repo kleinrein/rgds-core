@@ -81,25 +81,38 @@ void App::prepare_render_assets() {
         auto* lower = surfaces.back().renderer;
         for (int i = std::max(1, gallery_first()); i < gallery_end(); ++i) {
             const auto& pack = worlds[size_t(i)];
-            if (preferences.background) media.request_thumb(lower, pack.scene);
-            if (preferences.rich_icons && pack.icons.count("games")) media.request(lower, pack.icons.at("games"));
+            if (preferences.background) {
+                media.request_thumb(lower, pack.scene);
+            }
+            if (preferences.rich_icons && pack.icons.count("games")) {
+                media.request(lower, pack.icons.at("games"));
+            }
         }
     }
     if (world_gallery() && picker_focus && !surfaces.empty()) {
         const auto& pack = worlds[size_t(picker_focus)];
         auto* upper = surfaces.front().renderer;
         media.warm(upper, pack.scene);
-        if (!pack.paper.empty()) media.warm(upper, pack.paper);
-        if (!pack.hide.empty()) media.warm(upper, pack.hide);
+        if (!pack.paper.empty()) {
+            media.warm(upper, pack.paper);
+        }
+        if (!pack.hide.empty()) {
+            media.warm(upper, pack.hide);
+        }
         for (const auto& [key, path] : pack.icons) {
-            if (key == "games" || key.rfind("fish", 0) == 0 || key.rfind("left", 0) == 0)
+            if (key == "games" || key.rfind("fish", 0) == 0 || key.rfind("left", 0) == 0) {
                 media.warm(upper, path);
+            }
         }
     }
     if (world_visible() && world().finish == World::Finish::Leather) {
         for (auto& panel : surfaces) {
-            if (!world().hide.empty()) media.warm(panel.renderer, world().hide);
-            if (!world().paper.empty()) media.warm(panel.renderer, world().paper);
+            if (!world().hide.empty()) {
+                media.warm(panel.renderer, world().hide);
+            }
+            if (!world().paper.empty()) {
+                media.warm(panel.renderer, world().paper);
+            }
         }
     }
     if (world_visible() && preferences.rich_icons && (settings.page != Page::Library || home_menu)) {
@@ -107,8 +120,9 @@ void App::prepare_render_assets() {
             for (const auto& icon : world().icons) {
                 // Reef sprites only swim on the upper display, except for the dock's fish.
                 const bool fish = icon.first.rfind("fish", 0) == 0 || icon.first.rfind("left", 0) == 0;
-                if (fish && (&panel != &surfaces.front() || settings.page != Page::Library) && icon.first != "fish1")
+                if (fish && (&panel != &surfaces.front() || settings.page != Page::Library) && icon.first != "fish1") {
                     continue;
+                }
                 media.warm(panel.renderer, icon.second);
             }
         }

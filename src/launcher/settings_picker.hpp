@@ -360,7 +360,9 @@ int App::picker_first() const {
 }
 
 int App::picker_top() const {
-    if (gallery_sheet()) return 10;
+    if (gallery_sheet()) {
+        return 10;
+    }
     return picker_title == "Jump to letter" ? 32 : picker_detail ? 96 : 410 - picker_visible() * picker_stride() - 64;
 }
 
@@ -456,7 +458,9 @@ void App::picker_touch(int x, int y) {
         return;
     }
     if (gallery_sheet()) {
-        if (y < picker_top() + 64 || y >= picker_top() + 64 + picker_height()) return;
+        if (y < picker_top() + 64 || y >= picker_top() + 64 + picker_height()) {
+            return;
+        }
         for (int i = gallery_first(); i < gallery_end(); ++i) {
             if (point_in(gallery_card(i, picker_top()), x, y)) {
                 picker_focus = i;
@@ -636,13 +640,11 @@ void App::render_picker_body(SDL_Renderer* r, int y) {
 }
 
 void App::render_picker_rows(SDL_Renderer* r, int top) {
-    int end =
-        std::min(int(picker_options.size()), picker_first() + picker_visible() + (picker_scrollable() ? 1 : 0));
+    int end = std::min(int(picker_options.size()), picker_first() + picker_visible() + (picker_scrollable() ? 1 : 0));
     for (int i = picker_first(); i < end; i++) {
         int stride = picker_stride(),
-            row =
-                top + 64 +
-                (picker_scrollable() ? i * stride - picker_scroll - picker_shift() : (i - picker_first()) * stride),
+            row = top + 64 +
+                  (picker_scrollable() ? i * stride - picker_scroll - picker_shift() : (i - picker_first()) * stride),
             dx = 40, width = picker_scrollable() ? 520 : 560;
         bool focused = i == picker_focus;
         if (!picker_scrollable()) {
@@ -676,8 +678,7 @@ void App::render_picker_rows(SDL_Renderer* r, int top) {
             rect(r, 61 + dx, top_y - 1, 74, 20, "line");
             for (int shade = 0; shade < 4; shade++) {
                 const uint32_t c = play::gb_palettes[i].shade[shade];
-                tint_rect(r, 62 + dx + shade * 18, top_y, 18, 18,
-                          Color{uint8_t(c >> 16), uint8_t(c >> 8), uint8_t(c)});
+                tint_rect(r, 62 + dx + shade * 18, top_y, 18, 18, Color{uint8_t(c >> 16), uint8_t(c >> 8), uint8_t(c)});
             }
         }
         const bool icon = size_t(i) < picker_games.size();

@@ -25,7 +25,9 @@ std::string App::section_summary(int section) {
                    ? join(active_profile().name, locale.text(std::to_string(profiles.profiles().size()) + " profiles"))
                    : locale.text("Just you");
     case 0:
-        if (world_index) return world().name;
+        if (world_index) {
+            return world().name;
+        }
         return join(locale.text(preferences.dark ? "Dark" : "Light"), locale.text(accent_name(preferences.accent)));
     case 10:
         return locale.text("Brightness") + " " + std::to_string(system_preferences.brightness) + "%";
@@ -133,14 +135,14 @@ void App::choice(SDL_Renderer* r, int x, int y, const std::string& title, bool s
 // The upper panel follows the control under the cursor. Keep the labels in
 // the same order as the lower panel, including the reordered power actions.
 static constexpr const char* power_titles[] = {
-    "Power mode", "Menu idle sleep", "Sleep on lid close", "Battery percentage", "Sleep now",
-    "Power off", "Restart", "Dim when idle", "Sleep timer in games", "Battery health"};
-static constexpr const char* audio_titles[] = {
-    "Menu effects", "Effects volume", "Menu music", "Music volume", "Preview sound"};
-static constexpr const char* haptic_titles[] = {
-    "Menu haptics", "Haptic strength", "Button presses", "Game rumble", "Rumble strength", "Try a pattern"};
-static constexpr const char* motion_titles[] = {
-    "Interface animations", "View transitions", "Transition style", "Speed"};
+    "Power mode", "Menu idle sleep", "Sleep on lid close", "Battery percentage",   "Sleep now",
+    "Power off",  "Restart",         "Dim when idle",      "Sleep timer in games", "Battery health"};
+static constexpr const char* audio_titles[] = {"Menu effects", "Effects volume", "Menu music", "Music volume",
+                                               "Preview sound"};
+static constexpr const char* haptic_titles[] = {"Menu haptics", "Haptic strength", "Button presses",
+                                                "Game rumble",  "Rumble strength", "Try a pattern"};
+static constexpr const char* motion_titles[] = {"Interface animations", "View transitions", "Transition style",
+                                                "Speed"};
 
 void App::settings_top(SDL_Renderer* r, int y) {
     if (world_board() && world_stage() && media.ready(r, world().scene)) {
@@ -479,9 +481,9 @@ void App::settings_top(SDL_Renderer* r, int y) {
         centered(r, "DS controls", y + 203, 2, "ink");
         wrapped(
             r,
-            !ds_supported()
-                ? "Use the engine's native controls for microphone and DS settings."
-                : settings.focus == 5 ? online_hint
+            !ds_supported() ? "Use the engine's native controls for microphone and DS settings."
+            : settings.focus == 5
+                ? online_hint
                 : "Real microphone is enabled by default. Blow and lid actions return to the game for two seconds. Language changes apply after restarting.",
             54, y + 264, 22, 532, 5);
         return;
@@ -661,29 +663,45 @@ void App::settings_top(SDL_Renderer* r, int y) {
         media.ready(r, world().scene)) {
         const auto& pack = world();
         // Let the subject and its caption carry the contrast on detailed scenes.
-        const int strength = pack.finish == World::Finish::Terminal ? 122 :
-                             pack.finish == World::Finish::LCD ? 255 : 194;
+        const int strength = pack.finish == World::Finish::Terminal ? 122
+                             : pack.finish == World::Finish::LCD    ? 255
+                                                                    : 194;
         media.draw(r, pack.scene, {0, y + 48, 640, 432}, false, strength, true);
         const auto& screen = world_screen();
         const int row = settings.focus;
         if (settings.page == page && row >= 0 && row < list_count()) {
             switch (page) {
-            case Page::Controls: title = controls_row_name(row); break;
-            case Page::Power: title = power_titles[power_rows[size_t(row)]]; break;
-            case Page::MenuSounds: title = audio_titles[row]; break;
-            case Page::Haptics: title = haptic_titles[row]; break;
+            case Page::Controls:
+                title = controls_row_name(row);
+                break;
+            case Page::Power:
+                title = power_titles[power_rows[size_t(row)]];
+                break;
+            case Page::MenuSounds:
+                title = audio_titles[row];
+                break;
+            case Page::Haptics:
+                title = haptic_titles[row];
+                break;
             case Page::DisplayOptions:
                 title = row == 0 ? "Screen brightness" : row == 1 ? "Touch indicator" : "Touch gestures";
                 break;
             case Page::Sound:
-                title = row == 0 ? "Volume" : row == 1 ? (hardware.volume_percent ? "Mute" : "Unmute") :
-                        row == 2 ? "Test microphone" : row == 3 ? "Sounds & music" : row == 4 ? "Vibration" :
-                        row == sound_toy_row() ? "Sound toy" : "Play with the lid closed";
+                title = row == 0                 ? "Volume"
+                        : row == 1               ? (hardware.volume_percent ? "Mute" : "Unmute")
+                        : row == 2               ? "Test microphone"
+                        : row == 3               ? "Sounds & music"
+                        : row == 4               ? "Vibration"
+                        : row == sound_toy_row() ? "Sound toy"
+                                                 : "Play with the lid closed";
                 break;
-            default: break;
+            default:
+                break;
             }
         }
-        if (page == Page::Motion && row >= 0 && row < 4) title = motion_titles[row];
+        if (page == Page::Motion && row >= 0 && row < 4) {
+            title = motion_titles[row];
+        }
         const auto heading = page == Page::System ? locale.text(system_row_name(row)) : locale.text(title);
         if (screen.layout != ScreenLayout::Native) {
             world_summary(r, y, symbol, heading, message);

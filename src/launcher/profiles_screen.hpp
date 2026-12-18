@@ -2470,7 +2470,8 @@ void App::pin_top(SDL_Renderer* r, int y) {
     const int line_width = surf ? 514 : 544;
     const int width = std::min(line_width, label_width(line, 18, false));
     if (!line.empty()) {
-        raw_label(r, line, 320 - width / 2, top + 160, 18, shaking || !pin_message.empty() ? "ink" : "muted", line_width);
+        raw_label(r, line, 320 - width / 2, top + 160, 18, shaking || !pin_message.empty() ? "ink" : "muted",
+                  line_width);
     }
     const bool lock = boot_lock && pin_purpose == PinPurpose::Enter;
     key_hints(r, 320, top + 212, {{"A", "Type"}, {"X", "Delete"}, {"B", lock ? "Switch profile" : "Cancel"}}, 0);

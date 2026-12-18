@@ -394,7 +394,9 @@ void App::footer_button(SDL_Renderer* r, int x, int y, int w, const std::string&
                 ink = primary ? (tint ? tile_ink(*tint) : theme.at("on_accent")) : theme.at("ink");
     if (world_visible() && !tint && world().finish != World::Finish::Standard) {
         world_case(r, {x, y + (pressed ? 2 : 0), w, 40}, primary || pressed, false);
-        if (primary) fill_round(r, x + 2, y + 2 + (pressed ? 2 : 0), w - 4, 36, world().radius - 2, fill);
+        if (primary) {
+            fill_round(r, x + 2, y + 2 + (pressed ? 2 : 0), w - 4, 36, world().radius - 2, fill);
+        }
     } else if (world_visible() && !tint && world().glass && !preferences.dark) {
         world_gel(r, {x, y + (pressed ? 2 : 0), w, 40}, primary);
     } else if (world_visible() && !world().glass) {

@@ -45,8 +45,12 @@ void App::toy_start() {
     toy.switches = toy.phase = 0;
     toy.last_tick = toy.next = s.GetTicks();
     toy.playing = world().activity == World::Activity::Needle;
-    if (world().puzzle()) puzzle_setup();
-    if (toy.playing) toy.sequence[0] = 2; // Same practice drop on each new side.
+    if (world().puzzle()) {
+        puzzle_setup();
+    }
+    if (toy.playing) {
+        toy.sequence[0] = 2; // Same practice drop on each new side.
+    }
     dirty = true;
     configure_sounds();
     sound_intent(MenuCue::Open);
@@ -62,13 +66,18 @@ void App::toy_tick(Uint32 now) {
     if (world().activity == World::Activity::Rush) {
         const auto dt = std::min<Uint32>(now - toy.last_tick, 50);
         toy.last_tick = now;
-        if (!toy.playing || sleep_audio_parked || cc.shade.visible() || mu.lid_dark) return;
+        if (!toy.playing || sleep_audio_parked || cc.shade.visible() || mu.lid_dark) {
+            return;
+        }
         toy.phase += int(dt) * (820 + 55 * toy.progress) / 1000;
         if (toy.phase >= 1000) {
             toy.phase -= 1000;
             toy.missed = toy.cursor == arcade.lane;
-            if (toy.missed) arcade.stuck = --arcade.lives == 0;
-            else toy.won = ++toy.progress == 15;
+            if (toy.missed) {
+                arcade.stuck = --arcade.lives == 0;
+            } else {
+                toy.won = ++toy.progress == 15;
+            }
             arcade.lane = arcade.random(3);
             toy.playing = !toy.won && !arcade.stuck;
             sound_intent(toy.missed ? MenuCue::Error : toy.won ? MenuCue::Favourite : MenuCue::Navigate);
@@ -121,8 +130,12 @@ void App::toy_key(int code) {
         return;
     }
     const bool reef = world().reef();
-    if (world().puzzle()) return puzzle_key(code);
-    if (world().challenge()) return challenge_key(code);
+    if (world().puzzle()) {
+        return puzzle_key(code);
+    }
+    if (world().challenge()) {
+        return challenge_key(code);
+    }
     const int cols = reef ? 3 : 8, rows = reef ? 2 : 4;
     int col = toy.cursor % cols, row = toy.cursor / cols;
     if (code == 0 || code == 1 || code == 8 || code == 9) {
@@ -194,12 +207,18 @@ SDL_Rect App::toy_pad(int i) const {
 void App::toy_touch(int x, int y) {
     if (world().challenge()) {
         if (y >= 424) {
-            if (x < 180) toy_key(3);
-            else if (world().puzzle() && x >= 222 && x < 402) toy_key(11);
-            else if (x >= 456) toy_key(2);
+            if (x < 180) {
+                toy_key(3);
+            } else if (world().puzzle() && x >= 222 && x < 402) {
+                toy_key(11);
+            } else if (x >= 456) {
+                toy_key(2);
+            }
         } else if (world().puzzle() && !toy.won) {
             for (int i = 0; i < puzzle_count(); ++i) {
-                if (!point_in(puzzle_box(i), x, y)) continue;
+                if (!point_in(puzzle_box(i), x, y)) {
+                    continue;
+                }
                 toy.cursor = i;
                 toy_key(2);
                 break;
@@ -252,15 +271,19 @@ void App::toy_pearl(SDL_Renderer* r, int x, int y, int size, int n, bool focus) 
 }
 
 void App::toy_panel(SDL_Renderer* r, int y, bool lower) {
-    if (world().puzzle()) return puzzle_panel(r, y, lower);
-    if (world().challenge()) return challenge_panel(r, y, lower);
+    if (world().puzzle()) {
+        return puzzle_panel(r, y, lower);
+    }
+    if (world().challenge()) {
+        return challenge_panel(r, y, lower);
+    }
     const bool reef = world().reef();
     const bool hex = reef && world().finish == World::Finish::Terminal;
     rect(r, 0, y, 640, 480, "background");
     const int offset = lower ? 0 : 48;
     if (preferences.background) {
-        media.draw(r, lower || (reef && !hex) ? world().base : world().scene, {0, y + offset, 640, 480 - offset}, false, 255,
-                   true);
+        media.draw(r, lower || (reef && !hex) ? world().base : world().scene, {0, y + offset, 640, 480 - offset}, false,
+                   255, true);
     }
     if (preferences.background) {
         world_layers(r, y, lower, false, 1);
@@ -269,15 +292,21 @@ void App::toy_panel(SDL_Renderer* r, int y, bool lower) {
     if (!lower) {
         status_bar(r, y);
         if (reef) {
-            if (!hex) for (int i = 0; i < 4; i++) {
-                double a = t * .65 + i * 1.5708;
-                world_fish(r, 320 + int(208 * std::sin(a)), y + 197 + int(48 * std::cos(a)), 45 + i * 3, i,
-                           std::cos(a) > 0);
+            if (!hex) {
+                for (int i = 0; i < 4; i++) {
+                    double a = t * .65 + i * 1.5708;
+                    world_fish(r, 320 + int(208 * std::sin(a)), y + 197 + int(48 * std::cos(a)), 45 + i * 3, i,
+                               std::cos(a) > 0);
+                }
             }
-            if (hex) world_case(r, {195, y + 77, 250, 50}, true, false);
-            else world_gel(r, {195, y + 77, 250, 50}, true);
+            if (hex) {
+                world_case(r, {195, y + 77, 250, 50}, true, false);
+            } else {
+                world_gel(r, {195, y + 77, 250, 50}, true);
+            }
             const std::string title =
-                toy.won ? (hex ? "Decoded!" : "Reef complete!") : std::string(world().activity_name()) + "   " + std::to_string(toy.length - 2) + " / 6";
+                toy.won ? (hex ? "Decoded!" : "Reef complete!")
+                        : std::string(world().activity_name()) + "   " + std::to_string(toy.length - 2) + " / 6";
             raw_label_colour(r, title, 320 - label_width(title, 22, false) / 2, y + 88, 22,
                              hex ? Color{255, 255, 255} : world_gel_ink(true), 246);
             for (int i = 0; i < toy.length; ++i) {
@@ -295,8 +324,9 @@ void App::toy_panel(SDL_Renderer* r, int y, bool lower) {
             centered_wrapped(r,
                              toy.won      ? "All six rounds complete!"
                              : toy.missed ? (hex ? "Retry the same code" : "Try again with the same pearls")
-                             : toy.study  ? (hex ? "Remember the code, then press A" : "Remember the pearls, then press A")
-                                          : "Repeat the pattern from left to right",
+                             : toy.study
+                                 ? (hex ? "Remember the code, then press A" : "Remember the pearls, then press A")
+                                 : "Repeat the pattern from left to right",
                              y + 391, 20, 524, 1, "ink");
         } else {
             world_case(r, {26, y + 323, 588, 128}, false, false);
@@ -311,8 +341,9 @@ void App::toy_panel(SDL_Renderer* r, int y, bool lower) {
                 const bool live = toy.playing && toy.step == i;
                 const int h = 6 + value * 5 + (live ? 20 : 0);
                 if (world().finish == World::Finish::Neon) {
-                    for (int k = 0; k < h; k += 8)
+                    for (int k = 0; k < h; k += 8) {
                         rect(r, x, y + 406 - k, 53, 6, live || k > 32 ? "accent" : "line");
+                    }
                 } else if (world().finish == World::Finish::Leather) {
                     rect(r, x + 24, y + 331, 5, 80, "line");
                     world_case(r, {x + 4, y + 401 - h, 44, 20}, live, false);
@@ -387,7 +418,9 @@ void App::toy_panel(SDL_Renderer* r, int y, bool lower) {
 static std::array<int, 3> train_order(int switches, int count = 4) {
     std::array<int, 3> order{1, 2, 3};
     for (int i = 0; i < count; ++i) {
-        if (switches & (1 << i)) std::swap(order[i % 2], order[i % 2 + 1]);
+        if (switches & (1 << i)) {
+            std::swap(order[i % 2], order[i % 2 + 1]);
+        }
     }
     return order;
 }
@@ -401,8 +434,12 @@ void App::challenge_key(int code) {
         sound_intent(MenuCue::Navigate);
         return;
     }
-    if (code != 2) return;
-    if (toy.won) return toy_start();
+    if (code != 2) {
+        return;
+    }
+    if (toy.won) {
+        return toy_start();
+    }
     if (signal) {
         toy.switches ^= 1 << toy.cursor;
         if (train_order(toy.switches) != train_order(timetables[toy.progress])) {
@@ -419,7 +456,9 @@ void App::challenge_key(int code) {
         toy.phase = 0;
     }
     toy.won = ++toy.progress == (signal ? 5 : 6);
-    if (toy.won) toy.playing = false;
+    if (toy.won) {
+        toy.playing = false;
+    }
     sound_intent(toy.won ? MenuCue::Favourite : MenuCue::Confirm);
 }
 
@@ -431,7 +470,9 @@ void App::challenge_panel(SDL_Renderer* r, int y, bool lower) {
     };
     rect(r, 0, y, 640, 480, "background");
     if (!lower) {
-        if (preferences.background) media.draw(r, world().scene, {0, y + 48, 640, 432}, false, 255, true);
+        if (preferences.background) {
+            media.draw(r, world().scene, {0, y + 48, 640, 432}, false, 255, true);
+        }
         if (signal) {
             text(std::to_string(std::min(rounds, toy.progress + 1)), world().icon_x, world().icon_y, 58, "panel");
         } else {
@@ -440,8 +481,9 @@ void App::challenge_panel(SDL_Renderer* r, int y, bool lower) {
         }
         world_case(r, {40, y + 316, 560, 126}, false, false);
         text(toy.won ? (signal ? "All trains arrived!" : "Perfect side!") : world().activity_name(), 320, 352, 28);
-        for (int i = 0; i < rounds; ++i)
+        for (int i = 0; i < rounds; ++i) {
             round_rect(r, 320 - rounds * 36 + i * 72, y + 394, 64, 12, 6, i < toy.progress ? "accent" : "line");
+        }
         return;
     }
     if (toy.won) {
@@ -460,8 +502,9 @@ void App::challenge_panel(SDL_Renderer* r, int y, bool lower) {
                 const auto c = rails[order[j] - 1];
                 s.SetRenderDrawColor(r, c.r, c.g, c.b, 255);
                 const int dest = int(std::find(next.begin(), next.end(), order[j]) - next.begin());
-                for (int k = -4; k <= 4; ++k)
+                for (int k = -4; k <= 4; ++k) {
                     s.RenderDrawLine(r, x, y + 138 + j * 84 + k, x + 119, y + 138 + dest * 84 + k);
+                }
             }
             text(i % 2 ? "2 / 3" : "1 / 2", x + 60, 352, 18);
         }
@@ -474,7 +517,9 @@ void App::challenge_panel(SDL_Renderer* r, int y, bool lower) {
     } else {
         text("Drop the needle in the marked band", 320, 58, 26);
         world_case(r, {40, y + 130, 560, 184}, false, false);
-        for (int x = 80; x <= 560; x += 8) rect(r, x, y + 160, 2, 124, "line");
+        for (int x = 80; x <= 560; x += 8) {
+            rect(r, x, y + 160, 2, 124, "line");
+        }
         rect(r, toy.target() - toy.band(), y + 154, toy.band() * 2, 136, "accent");
         rect(r, toy.needle() - 6, y + 112, 12, 202, "background");
         rect(r, toy.needle() - 3, y + 112, 6, 202, "ink");

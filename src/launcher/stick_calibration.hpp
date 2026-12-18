@@ -21,10 +21,8 @@ struct StickCalibration {
 
     // The Plus driver advertises RX/RY too, even though only the left stick is fitted.
     static int device_axes() {
-        if (const char* model = std::getenv("RGDS_DEVICE_MODEL")) {
-            if (std::string(model) == "rg-ds-plus") {
-                return 2;
-            }
+        if (const char* model = std::getenv("RGDS_DEVICE_MODEL"); model && std::string(model) == "rg-ds-plus") {
+            return 2;
         }
         // The native OS launcher can start without a model in its environment.
         std::ifstream tree("/proc/device-tree/compatible", std::ios::binary);
@@ -38,6 +36,7 @@ struct StickCalibration {
     }
 
     const int axis_count = device_axes();
+
     bool single() const { return axis_count == 2; }
 
     Step step = Idle;

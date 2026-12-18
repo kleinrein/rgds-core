@@ -14,8 +14,8 @@ SDL_Rect App::colour_tile(int index) const {
         const bool glass = world().glass;
         const int row = index / 4, col = index % 4;
         const int left = glass ? (row % 2 ? 44 : 24) : 22;
-        return {left + col * (glass ? 146 : 150), colour_grid_y + row * colour_row_pitch,
-                glass ? 132 : 144, glass ? 54 : 56};
+        return {left + col * (glass ? 146 : 150), colour_grid_y + row * colour_row_pitch, glass ? 132 : 144,
+                glass ? 54 : 56};
     }
     return {colour_grid_x + (index % 4) * (colour_tile_w + colour_gap), colour_grid_y + (index / 4) * colour_row_pitch,
             colour_tile_w, colour_tile_h};

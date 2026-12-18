@@ -133,7 +133,8 @@ class StickCalibrationScreen(unittest.TestCase):
                 str(self.data), '--state',
                 str(self.root / 'state'), '--input-script',
                 str(path), '--seconds',
-                str(seconds), '--settings', '--section', 'controls', '--screenshot', str(self.root / 'screen.bmp')
+                str(seconds), '--settings', '--section', 'controls', '--screenshot',
+                str(self.root / 'screen.bmp')
             ],
             cwd=ROOT,
             env=env,
@@ -144,9 +145,7 @@ class StickCalibrationScreen(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     # Calibrate, Next, then every axis to both ends; the left stick only reaches 0.8 to the left.
-    LEFT_MOVES = (
-        '1900 joy-axis 0 32767\n1950 joy-axis 0 -26214\n2000 joy-axis 1 32767\n2050 joy-axis 1 -32768\n'
-    )
+    LEFT_MOVES = ('1900 joy-axis 0 32767\n1950 joy-axis 0 -26214\n2000 joy-axis 1 32767\n2050 joy-axis 1 -32768\n')
     MOVES = LEFT_MOVES + (
         '2100 joy-axis 2 32767\n2150 joy-axis 2 -32768\n2200 joy-axis 3 32767\n2250 joy-axis 3 -32768\n'
     )

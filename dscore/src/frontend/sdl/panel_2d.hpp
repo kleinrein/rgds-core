@@ -9,7 +9,9 @@ namespace rgds {
 // Native-only panels never went through engine A's enhanced scanline compositor.
 inline void filter_native(const uint32_t* src, uint32_t* dst, Filter2D mode) {
   const auto& plan = Filter2DPlan::get(mode);
-  auto line = [&](int y) { return src + 256 * std::clamp(y, 0, 191); };
+  auto line = [&](int y) {
+    return src + 256 * std::clamp(y, 0, 191);
+  };
   for (int y = 0; y < 192; ++y) {
     const int first = y * 5 / 2;
     plan.rows(line(y - 2), line(y - 1), line(y), line(y + 1), y, first, (y + 1) * 5 / 2, dst + first * 640, 640);
@@ -42,7 +44,9 @@ public:
           const float edge = (a + b - .5f) * .70710678f;
           const float shallow = (b + .5f * a - .25f) * .89442719f;
           const float steep = (a + .5f * b - .25f) * .89442719f;
-          auto weight = [&](float d) { return std::clamp(.5f + d / (soft ? .6f : .4f), 0.f, 1.f); };
+          auto weight = [&](float d) {
+            return std::clamp(.5f + d / (soft ? .6f : .4f), 0.f, 1.f);
+          };
           p.cover[k][1] = weight(edge);
           p.cover[k][2] = weight(std::max(edge, shallow));
           p.cover[k][3] = weight(std::max(edge, steep));
@@ -79,7 +83,9 @@ public:
           const int axes[] = {col < 255 ? 1 : 0, row ? -256 : 0, col ? -1 : 0, row < 191 ? 256 : 0};
           for (int k = 0; k < 4; ++k) {
             const float w = p.cover[k][(rule >> ((k / 2) * 8 + (k % 2 ? 0 : 3))) & 7];
-            if (w <= best) continue;
+            if (w <= best) {
+              continue;
+            }
             best = w;
             const int n = i + axes[(rule & (1 << (16 + k))) ? k : (k + 3) % 4];
             corner = rules[n] & (16 << 16) ? native[n] : enhanced && own ? enhanced[j] : base;
@@ -87,8 +93,13 @@ public:
         }
         uint32_t rgb = 0xff000000;
         for (int shift : {0, 8, 16}) {
-          auto lin = [&](uint32_t c) { float f = (c >> shift) & 255; return f * f; };
-          auto mix = [](float a, float b, float t) { return a + (b - a) * t; };
+          auto lin = [&](uint32_t c) {
+            float f = (c >> shift) & 255;
+            return f * f;
+          };
+          auto mix = [](float a, float b, float t) {
+            return a + (b - a) * t;
+          };
           const float c = mix(mix(lin(base), lin(h), p.wx), mix(lin(v), lin(d), p.wx), p.wy);
           rgb |= uint32_t(std::sqrt(mix(c, lin(corner), best)) + .5f) << shift;
         }

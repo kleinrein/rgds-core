@@ -14,10 +14,7 @@ WORKER = re.compile(
     r"gap (\d+) flips (\d+)/(\d+)/(\d+)"
 )
 
-
-Window = namedtuple(
-    "Window", "game fps busy drawn frames guest empty wait presented drops holds gap one two longer"
-)
+Window = namedtuple("Window", "game fps busy drawn frames guest empty wait presented drops holds gap one two longer")
 
 
 def windows(lines):
@@ -49,8 +46,7 @@ def select(rows, skip, count, bounds):
         start, end = bounds
         if skip or count is not None or not 0 <= start < end <= edges[-1]:
             raise ValueError("frame interval must fit the run and replace --skip/--count")
-        skip, stop = (min(range(len(edges)), key=lambda i: abs(edges[i] - tick))
-                      for tick in bounds)
+        skip, stop = (min(range(len(edges)), key=lambda i: abs(edges[i] - tick)) for tick in bounds)
         count = stop - skip
     sample = rows[skip:] if count is None else rows[skip:skip + count]
     if not sample or (count is not None and len(sample) != count):
@@ -87,11 +83,17 @@ def peel_summary(log, skip, count, bounds):
     sample, start, end = select(rows, skip, count, bounds)
     seconds = sum(r.frames / r.fps for r in sample)
     return dict(
-        engine="Peel", game=Path(games[0]).stem, scale=f"{width / 400:g}",
-        start=start, end=end, windows=len(sample), seconds=round(seconds, 3),
+        engine="Peel",
+        game=Path(games[0]).stem,
+        scale=f"{width / 400:g}",
+        start=start,
+        end=end,
+        windows=len(sample),
+        seconds=round(seconds, 3),
         emu_hz=round((end - start) / seconds, 2),
         flip_hz=round(sum(r.flips for r in sample) / seconds, 2),
-        queued=sum(r.shown for r in sample), dropped=sum(r.dropped for r in sample),
+        queued=sum(r.shown for r in sample),
+        dropped=sum(r.dropped for r in sample),
     )
 
 
@@ -108,20 +110,24 @@ def tick_windows(log, warm, ticks, seconds, tail=0.0):
         samples = re.findall(r"^CORE_WINDOW tick=(\d+) seconds=(\d+\.\d+)$", log, re.M)
         times = [float(duration) for _, duration in samples]
         rounding = (len(times) + 1) * 1e-6
-        if (len(samples) != log.count("CORE_WINDOW") or ticks % 60
-                or [int(end) for end, _ in samples] != list(range(warm + 60, warm + ticks + 1, 60))
-                or min(times) <= 0 or not -rounding <= seconds - sum(times) <= rounding + tail):
+        if (
+            len(samples) != log.count("CORE_WINDOW") or ticks % 60
+            or [int(end) for end, _ in samples] != list(range(warm + 60, warm + ticks + 1, 60)) or min(times) <= 0
+            or not -rounding <= seconds - sum(times) <= rounding + tail
+        ):
             raise ValueError("expected consecutive 60-tick windows")
-        cadence = dict(windows=len(times), windows_at_60=sum(t <= 1 for t in times),
-                       slowest_window_hz=round(60 / max(times), 3))
+        cadence = dict(
+            windows=len(times), windows_at_60=sum(t <= 1 for t in times), slowest_window_hz=round(60 / max(times), 3)
+        )
     return cadence
 
 
 def core_summary(log, half_rate=False):
     match = CORE.search(log)
-    if (not match or log.count("CORE_BENCH") != 1 or "Peel v1:" in log or "MESA: error:" in log
-            or "CORE_CAPTURE" in log or "PANEL_HASH" in log or "worker: busy" in log
-            or "spike live scale" in log):
+    if (
+        not match or log.count("CORE_BENCH") != 1 or "Peel v1:" in log or "MESA: error:" in log or "CORE_CAPTURE" in log
+        or "PANEL_HASH" in log or "worker: busy" in log or "spike live scale" in log
+    ):
         raise ValueError("expected a single offscreen throughput result")
     warm, ticks, seconds, hz, scale, output, drawn, busy, wait, layout, game = match.groups()
     layout = layout or "single"  # Older offscreen builds only drew one combined window.
@@ -132,40 +138,62 @@ def core_summary(log, half_rate=False):
         raise ValueError("half-rate comparison requires the stacked probe")
     if layout == "stacked":
         expected = "600" if half_rate else "1200"
-        if (not 2 <= float(scale) <= 3 or
-                (warm, ticks, output, drawn) != ("3600", "1200", "800x960", expected)):
+        if (not 2 <= float(scale) <= 3 or (warm, ticks, output, drawn) != ("3600", "1200", "800x960", expected)):
             raise ValueError("expected a 2x to 3x stacked run from tick 3600 to 4800")
     elif layout != "single" and output != "1024x768":
         raise ValueError("expected Plus dimensions for dual offscreen replay")
     warm, ticks, drawn, seconds = int(warm), int(ticks), int(drawn), float(seconds)
-    if ((layout != "stacked" and warm != 120) or not 0 < drawn <= ticks or seconds <= 0
-            or abs(ticks - seconds * float(hz)) > 0.001 * (seconds + float(hz) / 1000)):
+    if (
+        (layout != "stacked" and warm != 120) or not 0 < drawn <= ticks or seconds <= 0
+        or abs(ticks - seconds * float(hz)) > 0.001 * (seconds + float(hz) / 1000)
+    ):
         raise ValueError("inconsistent offscreen timing or frame counts")
     if "CORE_WINDOW" in log and layout != "stacked" and drawn != ticks:
         raise ValueError("expected fully rendered windows")
     cadence = tick_windows(log, warm, ticks, seconds)
-    return dict(engine="Tanuki offscreen", game=game, scale=scale, output=output,
-                start=warm, end=warm + ticks, seconds=seconds, emu_hz=float(hz),
-                drawn=drawn, busy_ms=float(busy), wait_ms=float(wait), layout=layout, **cadence)
+    return dict(
+        engine="Tanuki offscreen",
+        game=game,
+        scale=scale,
+        output=output,
+        start=warm,
+        end=warm + ticks,
+        seconds=seconds,
+        emu_hz=float(hz),
+        drawn=drawn,
+        busy_ms=float(busy),
+        wait_ms=float(wait),
+        layout=layout,
+        **cadence
+    )
 
 
 def summarize(log, skip=0, count=None, assume_plus=False, bounds=None, half_rate=False):
     if "LIBRETRO_OFFSCREEN" in log:
         if skip or count is not None or bounds or assume_plus:
             raise ValueError("libretro probe has a fixed interval and no panels")
-        probe = re.search(
-            r"^LIBRETRO_OFFSCREEN ticks=1200 frames=1200 seconds=([\d.]+) hz=([\d.]+)$", log, re.M
-        )
-        if (not probe or log.count("LIBRETRO_OFFSCREEN") != 1 or "CORE_BENCH" in log
-                or "Peel v1:" in log or "MESA: error:" in log):
+        probe = re.search(r"^LIBRETRO_OFFSCREEN ticks=1200 frames=1200 seconds=([\d.]+) hz=([\d.]+)$", log, re.M)
+        if (
+            not probe or log.count("LIBRETRO_OFFSCREEN") != 1 or "CORE_BENCH" in log or "Peel v1:" in log
+            or "MESA: error:" in log
+        ):
             raise ValueError("expected one complete fixed-scale libretro probe")
         seconds, hz = map(float, probe.groups())
         if seconds <= 0 or abs(seconds * hz - 1200) > 0.001 * (seconds + hz / 1000):
             raise ValueError("inconsistent libretro probe timing")
         # Older probes also drained GL after printing the last window.
-        return dict(engine="Peel libretro offscreen", scale="2", output="800x960",
-                    start=3600, end=4800, seconds=seconds, emu_hz=hz,
-                    drawn=1200, layout="stacked", **tick_windows(log, 3600, 1200, seconds, tail=0.001))
+        return dict(
+            engine="Peel libretro offscreen",
+            scale="2",
+            output="800x960",
+            start=3600,
+            end=4800,
+            seconds=seconds,
+            emu_hz=hz,
+            drawn=1200,
+            layout="stacked",
+            **tick_windows(log, 3600, 1200, seconds, tail=0.001)
+        )
     if "CORE_BENCH" in log:
         if skip or count is not None or bounds or assume_plus:
             raise ValueError("offscreen results have a fixed interval and no panels")
@@ -191,8 +219,13 @@ def summarize(log, skip=0, count=None, assume_plus=False, bounds=None, half_rate
     durations = [row.frames / row.fps for row in sample]
     under_30 = sum(dt for row, dt in zip(sample, durations) if row.presented < 30 * dt)
     return dict(
-        engine="Tanuki", game=sample[0].game, scale=scale[0], start=start, end=end,
-        windows=len(sample), seconds=round(seconds, 3),
+        engine="Tanuki",
+        game=sample[0].game,
+        scale=scale[0],
+        start=start,
+        end=end,
+        windows=len(sample),
+        seconds=round(seconds, 3),
         emu_hz=round(frames / seconds, 2),
         flip_hz=round(sum(r.one + r.two + r.longer for r in sample) / seconds, 2),
         guest_hz=round(sum(r.guest for r in sample) / seconds, 2),
@@ -200,20 +233,23 @@ def summarize(log, skip=0, count=None, assume_plus=False, bounds=None, half_rate
         time_in_windows_below_30_present_pct=round(100 * under_30 / seconds, 2),
         drawn_pct=round(100 * sum(r.drawn for r in sample) / frames, 2),
         present_hz=round(presented / seconds, 2),
-        presented=presented, dropped=sum(r.drops for r in sample), held=sum(r.holds for r in sample),
+        presented=presented,
+        dropped=sum(r.drops for r in sample),
+        held=sum(r.holds for r in sample),
         max_gap_ms=max(r.gap for r in sample),
-        flips_1=sum(r.one for r in sample), flips_2=sum(r.two for r in sample),
+        flips_1=sum(r.one for r in sample),
+        flips_2=sum(r.two for r in sample),
         flips_3plus=sum(r.longer for r in sample),
         busy_ms=round(sum(r.busy * r.frames for r in sample) / frames, 2),
-        shader_wait_ms=sum(r.wait for r in sample), audio_empty=sum(r.empty for r in sample),
+        shader_wait_ms=sum(r.wait for r in sample),
+        audio_empty=sum(r.empty for r in sample),
     )
 
 
 def panel_hashes(log):
     """Require both images in order for every tick of a full-rate replay."""
     captures = re.findall(r"^CORE_CAPTURE ticks=(\d+) drawn=(\d+)$", log, re.M)
-    if (len(captures) != 1 or "CORE_BENCH" in log or "spike clean exit" not in log
-            or "MESA: error:" in log):
+    if (len(captures) != 1 or "CORE_BENCH" in log or "spike clean exit" not in log or "MESA: error:" in log):
         raise ValueError("expected one completed capture run")
     ticks, drawn = map(int, captures[0])
     if ticks != drawn or not ticks:
@@ -238,25 +274,39 @@ def compare_hashes(left, right):
             first = first or f"{tick}{panel}"
             differences[panel] += 1
     if first:
-        raise ValueError(f"first differing image at {first}, "
-                         f"{differences['t']} top and {differences['b']} bottom differences "
-                         f"across {len(a) // 2} ticks")
+        raise ValueError(
+            f"first differing image at {first}, "
+            f"{differences['t']} top and {differences['b']} bottom differences "
+            f"across {len(a) // 2} ticks"
+        )
     return len(a)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("logs", type=Path, nargs="+")
-    parser.add_argument("--half-rate", action="store_true",
-                        help="expect exactly 600 Tanuki draws per 1200 stacked ticks, as in Ultra Sun")
-    parser.add_argument("--compare-hashes", action="store_true",
-                        help="compare two full-rate offscreen PANEL_HASH logs, including warm-up")
+    parser.add_argument(
+        "--half-rate",
+        action="store_true",
+        help="expect exactly 600 Tanuki draws per 1200 stacked ticks, as in Ultra Sun"
+    )
+    parser.add_argument(
+        "--compare-hashes",
+        action="store_true",
+        help="compare two full-rate offscreen PANEL_HASH logs, including warm-up"
+    )
     parser.add_argument("--skip", type=int, default=0, help="initial stats windows to omit")
     parser.add_argument("--count", type=int, help="exact number of subsequent windows")
-    parser.add_argument("--assume-plus", action="store_true",
-                        help="accept logs from a known Plus missing the stderr panel line")
-    parser.add_argument("--frames", type=int, nargs=2, metavar=("START", "END"),
-                        help="round guest tick boundaries to the nearest whole windows")
+    parser.add_argument(
+        "--assume-plus", action="store_true", help="accept logs from a known Plus missing the stderr panel line"
+    )
+    parser.add_argument(
+        "--frames",
+        type=int,
+        nargs=2,
+        metavar=("START", "END"),
+        help="round guest tick boundaries to the nearest whole windows"
+    )
     args = parser.parse_args()
     if args.compare_hashes:
         if len(args.logs) != 2 or args.skip or args.count is not None or args.frames or args.assume_plus:

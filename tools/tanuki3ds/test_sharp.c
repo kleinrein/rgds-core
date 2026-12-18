@@ -126,8 +126,7 @@ int main(void) {
                 int loops = scale >= 2 ? 20 : 1;
                 for (int k = 0; k < 4; k++) {
                     int j = k == 1 || k == 2;
-                    GLuint prog = j ? (h <= x && w <= y ? plain : sharp)
-                                    : (isolate ? sharp : original);
+                    GLuint prog = j ? (h <= x && w <= y ? plain : sharp) : (isolate ? sharp : original);
                     glUseProgram(prog);
                     if (prog == sharp) {
                         glUniform4f(glGetUniformLocation(prog, "footprint"), x, y, h > x ? (float)h / x : 1,

@@ -270,7 +270,9 @@ class TwoHelpersTest(unittest.TestCase):
                 a.command("ME\t3\t1\tOla")
                 b.command("ME\t9\t1\tKari")
                 a.command("LOOK")
-                row = a.wait_for("FOUND\t" + key_b).split("\t")
+                # LOOK can reach b before it processes ME on stdin. Wait for the
+                # updated identity in the next discovery reply.
+                row = a.wait_for("FOUND\t" + key_b + "\t9\t").split("\t")
                 self.assertEqual((row[2], row[4], row[5]), ("9", "-", "Kari"))
                 a.command("YES\t" + key_b)
                 asked = b.wait_for("ASKED\t").split("\t")

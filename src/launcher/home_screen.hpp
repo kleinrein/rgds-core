@@ -63,7 +63,9 @@ bool App::home_column_move(int code) {
         dirty = true;
         return true;
     }
-    if (world_visible() && world().home_view != World::HomeView::Rows) return arranged_move(code);
+    if (world_visible() && world().home_view != World::HomeView::Rows) {
+        return arranged_move(code);
+    }
     // The rows as home_column_tiles lays them out (by their top edge), each left to right. The rows differ in
     // width (one, two, then the app dock), so up and down land on the tile under the one you leave: the nearest to
     // the column you last moved sideways into while it still lies inside this tile, else to this tile's centre.
@@ -128,8 +130,8 @@ bool App::home_column_move(int code) {
     } else if (code == 0 || code == 1) {
         const int count = int(rows[size_t(row)].size());
         const int next = column + (code == 0 ? -1 : 1);
-        column = world_visible() && world().finish == World::Finish::LCD
-                     ? (next + count) % count : std::clamp(next, 0, count - 1);
+        column = world_visible() && world().finish == World::Finish::LCD ? (next + count) % count
+                                                                         : std::clamp(next, 0, count - 1);
         // Only a place in the app dock is worth keeping; in the two-tile rows the side says it all.
         const auto& b = boxes[size_t(row)][size_t(column)];
         home_column_memory = row == last_row || world_visible() ? b.x + b.w / 2 : -1;
@@ -192,12 +194,14 @@ void App::home_column_bottom(SDL_Renderer* r, int y) {
     const auto tiles = home_column_tiles();
     if (world_visible() && world().home_view == World::HomeView::Rows && world().finish == World::Finish::LCD) {
         const auto title = home_selected == last_played_tile && summary_ready && summary.groups[0].last_game
-                               ? summary.groups[0].last_title : locale.text(category_title(home_selected));
+                               ? summary.groups[0].last_title
+                               : locale.text(category_title(home_selected));
         world_case(r, {64, y + 23, 512, 83}, false, false);
         const int w = std::min(480, label_width(title, 26, false));
         raw_label(r, title, 320 - w / 2, centred_label_y(title, 26, y + 64), 26, "ink", w);
-        for (int i = 0; i < 13; ++i)
+        for (int i = 0; i < 13; ++i) {
             rect(r, 307 + i, y + 105 + i, 26 - i * 2, 1, "panel");
+        }
         for (size_t i = 0; i < tiles.size(); ++i) {
             const int x = 320 + (2 * int(i) + 1 - int(tiles.size())) * 13;
             round_rect(r, x - 10, y + 281, 20, 13, 3, tiles[i].index == home_selected ? "accent" : "line");
@@ -209,58 +213,61 @@ void App::home_column_bottom(SDL_Renderer* r, int y) {
     }
     if (world_visible() && world().home_view != World::HomeView::Rows) {
         arranged_home(r, y, tiles);
-    } else for (const auto& tile : tiles) {
-        if (world_visible()) {
-            world_tile(r, y, tile);
-            continue;
-        }
-        const SDL_Rect b = tile.box;
-        const bool selected = home_selected == tile.index && home_bar_focus < 0;
-        int bx = b.x, by = y + b.y;
-        move_element(uint32_t(tile.index), bx, by, b.w, b.h, selected);
-        const bool pressed = pointer_down && point_in(b, contact_x, contact_y) && point_in(b, down_x, down_y);
-        const int sink = pressed ? 2 : 0;
-        alpha_round(r, bx, by + 3, b.w, b.h, card_radius, shadow_colour(), preferences.dark ? 60 : 20);
-        glossy_pill(r, bx, by + sink, b.w, b.h, card_radius, theme.at("panel"), pressed ? 1 : 0,
-                    false); // the brackets mark it
-        if (tile.index == last_played_tile) {
-            const auto& group = summary.groups[0];
-            if (summary_ready && group.last_game) {
-                game_icon(r, *group.last_game, bx + 16, by + 8 + sink, 64);
-                label(r, "Last played", bx + 96, by + 12 + sink, 14, "muted", 480);
-                raw_label(r, group.last_title, bx + 96, by + 34 + sink, 24, "ink", 480);
-            } else {
-                round_rect(r, bx + 16, by + 8 + sink, 64, 64, well_radius, "slot");
-                ui_icon(r, SettingsIcon::Cartridge, bx + 48, by + 40 + sink, 32, "muted");
-                label(r, summary_ready ? "Nothing played yet" : "Preparing…", bx + 96, by + 18 + sink, 22, "muted",
-                      480);
-                if (summary_ready) {
-                    label(r, "Your last game will appear here", bx + 96, by + 48 + sink, 14, "muted", 480);
+    } else {
+        for (const auto& tile : tiles) {
+            if (world_visible()) {
+                world_tile(r, y, tile);
+                continue;
+            }
+            const SDL_Rect b = tile.box;
+            const bool selected = home_selected == tile.index && home_bar_focus < 0;
+            int bx = b.x, by = y + b.y;
+            move_element(uint32_t(tile.index), bx, by, b.w, b.h, selected);
+            const bool pressed = pointer_down && point_in(b, contact_x, contact_y) && point_in(b, down_x, down_y);
+            const int sink = pressed ? 2 : 0;
+            alpha_round(r, bx, by + 3, b.w, b.h, card_radius, shadow_colour(), preferences.dark ? 60 : 20);
+            glossy_pill(r, bx, by + sink, b.w, b.h, card_radius, theme.at("panel"), pressed ? 1 : 0,
+                        false); // the brackets mark it
+            if (tile.index == last_played_tile) {
+                const auto& group = summary.groups[0];
+                if (summary_ready && group.last_game) {
+                    game_icon(r, *group.last_game, bx + 16, by + 8 + sink, 64);
+                    label(r, "Last played", bx + 96, by + 12 + sink, 14, "muted", 480);
+                    raw_label(r, group.last_title, bx + 96, by + 34 + sink, 24, "ink", 480);
+                } else {
+                    round_rect(r, bx + 16, by + 8 + sink, 64, 64, well_radius, "slot");
+                    ui_icon(r, SettingsIcon::Cartridge, bx + 48, by + 40 + sink, 32, "muted");
+                    label(r, summary_ready ? "Nothing played yet" : "Preparing…", bx + 96, by + 18 + sink, 22, "muted",
+                          480);
+                    if (summary_ready) {
+                        label(r, "Your last game will appear here", bx + 96, by + 48 + sink, 14, "muted", 480);
+                    }
                 }
+            } else if (b.w < 200) {
+                // The app dock: the icon over its name, both centred, one size for every app.
+                const std::string title = locale.text(category_title(tile.index));
+                const int icon = 42;
+                category_icon(r, tile.index, bx + (b.w - icon) / 2, by + 29 - icon / 2 + sink, icon);
+                const int size = label_width(title, 16, false) <= b.w - 12 ? 16 : 14;
+                const int width = std::min(label_width(title, size, false), b.w - 12);
+                raw_label(r, title, bx + (b.w - width) / 2, centred_label_y(title, size, by + 64 + sink), size, "ink",
+                          b.w - 12);
+            } else {
+                const std::string title = locale.text(category_title(tile.index));
+                category_icon(r, tile.index, bx + 16, by + (b.h - 48) / 2 + sink, 48);
+                raw_label(r, title, bx + 80, centred_label_y(title, 22, by + b.h / 2 + sink - 9), 22, "ink", b.w - 92);
+                // The wide tiles are the collections and Settings.
+                std::string note = locale.text("Theme, sound and Wi-Fi");
+                if (tile.index >= 1 && tile.index <= 3) {
+                    const auto& g = summary.groups[tile.index - 1];
+                    note = summary_ready ? locale.text(std::to_string(g.games) + (g.games == 1 ? " game" : " games"))
+                                         : "…";
+                }
+                raw_label(r, note, bx + 80, by + b.h / 2 + 8 + sink, 14, "muted", b.w - 96);
             }
-        } else if (b.w < 200) {
-            // The app dock: the icon over its name, both centred, one size for every app.
-            const std::string title = locale.text(category_title(tile.index));
-            const int icon = 42;
-            category_icon(r, tile.index, bx + (b.w - icon) / 2, by + 29 - icon / 2 + sink, icon);
-            const int size = label_width(title, 16, false) <= b.w - 12 ? 16 : 14;
-            const int width = std::min(label_width(title, size, false), b.w - 12);
-            raw_label(r, title, bx + (b.w - width) / 2, centred_label_y(title, size, by + 64 + sink), size, "ink",
-                      b.w - 12);
-        } else {
-            const std::string title = locale.text(category_title(tile.index));
-            category_icon(r, tile.index, bx + 16, by + (b.h - 48) / 2 + sink, 48);
-            raw_label(r, title, bx + 80, centred_label_y(title, 22, by + b.h / 2 + sink - 9), 22, "ink", b.w - 92);
-            // The wide tiles are the collections and Settings.
-            std::string note = locale.text("Theme, sound and Wi-Fi");
-            if (tile.index >= 1 && tile.index <= 3) {
-                const auto& g = summary.groups[tile.index - 1];
-                note = summary_ready ? locale.text(std::to_string(g.games) + (g.games == 1 ? " game" : " games")) : "…";
+            if (selected) {
+                chat_brackets(r, bx, by + sink, b.w, b.h, theme.at("accent"), 4);
             }
-            raw_label(r, note, bx + 80, by + b.h / 2 + 8 + sink, 14, "muted", b.w - 96);
-        }
-        if (selected) {
-            chat_brackets(r, bx, by + sink, b.w, b.h, theme.at("accent"), 4);
         }
     }
     // The DSi's bottom bar: brightness on the left, the mark in the middle, the clock (statistics) on the right.
@@ -354,7 +361,7 @@ void App::home_column_top(SDL_Renderer* r, int y) {
                 title = summary.groups[0].last_title;
             }
             world_caption(r, y,
-                          home_bar_focus == 4  ? (world().activity_name())
+                          home_bar_focus == 4  ? world().activity_name()
                           : home_bar_focus < 0 ? title
                                                : time_text(clock_now()));
         }

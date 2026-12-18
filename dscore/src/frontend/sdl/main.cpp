@@ -4346,7 +4346,9 @@ sdl_ready:
           const int mode = nds.gpu.filter2d();
           for (int panel = 0; panel < 2 && mode; ++panel) {
             const bool hd = mode >= int(rgds::Filter2D::HD);
-            if (hd ? (!direct || !hd_rules[panel]) : enhanced_screen[panel]) continue;
+            if (hd ? (!direct || !hd_rules[panel]) : enhanced_screen[panel]) {
+              continue;
+            }
             auto& dst = panel_2d[panel];
             dst.resize(ds::gpu::Gpu::PRESENT_W * ds::gpu::Gpu::PRESENT_H);
             const auto* native = nds.gpu.framebuffer(panel);

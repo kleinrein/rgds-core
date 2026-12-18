@@ -17,8 +17,10 @@ class ScanoutTest(unittest.TestCase):
 
     def test_fail_closed(self):
         records = ['H 1 0000000000000001 3', 'F 1 1 1', 'H 2 0000000000000002 4', 'F 2 2 2']
-        for bad in [records[:-1], records[1:], records + ['FAIL 4'], records[:-1] + ['F 2 2 3'],
-                    records[:-1] + ['F 2 1 2'], records[:-1] + ['F 2 inf 2']]:
+        for bad in [
+            records[:-1], records[1:], records + ['FAIL 4'], records[:-1] + ['F 2 2 3'], records[:-1] + ['F 2 1 2'],
+            records[:-1] + ['F 2 inf 2']
+        ]:
             with self.assertRaises(ValueError):
                 measure(bad, 1, 2)
         with self.assertRaises(ValueError):

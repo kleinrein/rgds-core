@@ -56,9 +56,8 @@ int main() {
             check(beats.step() == 0, "wrapped after eight steps");
             for (int i = 0; i < 8; ++i) {
                 auto start = out.begin() + i * 2 * period;
-                const bool audible = std::any_of(start, start + 2 * period, [](float sample) {
-                    return std::abs(sample) > .001f;
-                });
+                const bool audible =
+                    std::any_of(start, start + 2 * period, [](float sample) { return std::abs(sample) > .001f; });
                 check(audible == (i < 4), "only programmed beats are audible");
             }
             beats.stop();

@@ -286,6 +286,7 @@ class HwTest : public kit::App {
         const char* model = std::getenv("RGDS_DEVICE_MODEL");
         return (model && std::string(model) == "rg-ds-plus") || hw::device_model() == "Anbernic RG DS Plus";
     }();
+
     bool fitted(int i) const { return !single_stick_ || (i != iR3 && i != iRStick); }
 
     Box item_box(int i) const {
@@ -293,7 +294,9 @@ class HwTest : public kit::App {
         while (slot < item_count && item_order[slot] != i) {
             slot++;
         }
-        if (single_stick_ && i == iStick) --slot;
+        if (single_stick_ && i == iStick) {
+            --slot;
+        }
         const int col = slot % 4, row = slot / 4, gx = 10, gy = 6, w = (592 - 3 * gx) / 4, h = 50;
         const int x = 24 + col * (w + gx), y = 64 + row * (h + gy);
         return world_box({x, y, w, h}, {x + (row % 2 ? 5 : -5), y, w, h}, {x - 2, y, w + 4, h});
@@ -1025,7 +1028,9 @@ void HwTest::update_buttons(const kit::Input& in) {
     // Every button from the kit's events (2026-12-01: L2/R2/L3 were polled from SDL, which missed a quick click).
     // The D-pad entries are the D-pad alone, not the stick.
     for (int i = 0; i < item_count; i++) {
-        if (!fitted(i)) continue;
+        if (!fitted(i)) {
+            continue;
+        }
         const kit::PadButton b = pad_button(i);
         if (b == kit::PadButton::Count) {
             continue;
@@ -1044,7 +1049,9 @@ void HwTest::update_buttons(const kit::Input& in) {
     }
     if (has_pad_) {
         update_stick(sticks_[0], in.stick_x, in.stick_y, t, iStick, changed);
-        if (!single_stick_) update_stick(sticks_[1], in.right_x, in.right_y, t, iRStick, changed);
+        if (!single_stick_) {
+            update_stick(sticks_[1], in.right_x, in.right_y, t, iRStick, changed);
+        }
         if (!single_stick_ && !right_seen_ && (std::fabs(in.right_x) > .5f || std::fabs(in.right_y) > .5f)) {
             right_seen_ = true;
             changed = true;
@@ -1973,7 +1980,9 @@ std::string HwTest::report_text() const {
           << " need the handheld's pad (none found)\n";
     }
     for (int k = 0; k < 2; k++) {
-        if (single_stick_ && k) continue;
+        if (single_stick_ && k) {
+            continue;
+        }
         const Stick& st = sticks_[k];
         if (st.range >= 0) {
             r << (k ? "  right stick: reach " : "  stick: reach ") << percent(st.range) << ", roundness error "
@@ -2351,7 +2360,9 @@ void HwTest::draw_device(Canvas& c, const Box& d) const {
         play::disc(c, kx, ky, 13, play::mix(fill_for(item), l.background, 40));
     };
     stick(d.x + 92, d.y + 104, iL3, iStick, sticks_[0]);
-    if (!single_stick_) stick(d.x + d.w - 92, d.y + 238, iR3, iRStick, sticks_[1]);
+    if (!single_stick_) {
+        stick(d.x + d.w - 92, d.y + 238, iR3, iRStick, sticks_[1]);
+    }
     // The D-pad below the left stick.
     const int dcx = d.x + 92, dcy = d.y + 214, arm = 30, thick = 30;
     const Rgb base = play::mix(l.panel, l.line, l.dark ? 150 : 90);
@@ -2424,7 +2435,9 @@ void HwTest::draw_stick(Canvas& c, int cx, int cy, int r) const {
     // each has reached all the way round, a short trail and the stick itself.
     for (int pass = 0; pass < 2; pass++) {
         const int k = pass == 0 ? 1 - last_stick_ : last_stick_;
-        if (single_stick_ && k) continue;
+        if (single_stick_ && k) {
+            continue;
+        }
         const Stick& st = sticks_[k];
         const Rgb ink = k ? good : l.accent;
         std::vector<double> xs, ys;
@@ -2461,7 +2474,9 @@ void HwTest::top_buttons(Canvas& c) const {
     if (has_pad_) {
         // Each reading for the left stick, then the right one.
         auto both = [&](auto value) {
-            if (single_stick_) return value(sticks_[0]);
+            if (single_stick_) {
+                return value(sticks_[0]);
+            }
             return value(sticks_[0]) + "  /  " + value(sticks_[1]);
         };
         const Stick& moved = sticks_[last_stick_];
@@ -2510,7 +2525,9 @@ void HwTest::top_buttons(Canvas& c) const {
 void HwTest::bottom_buttons(Canvas& c) const {
     const auto& l = look();
     for (int i = 0; i < item_count; i++) {
-        if (!fitted(i)) continue;
+        if (!fitted(i)) {
+            continue;
+        }
         const Box b = item_box(i);
         const bool on = ticked_[i];
         Rgb fill = on ? play::mix(l.panel, good, l.dark ? 150 : 110) : play::mix(l.panel, l.line, l.dark ? 110 : 60);
