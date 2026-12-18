@@ -557,7 +557,7 @@ void App::settings_top(SDL_Renderer* r, int y) {
             "True 3D resolution. 3x balances quality and speed; 5x is experimental.",
             "Smooth combines 3D samples at the panel resolution. 2D artwork stays crisp.",
             "Adaptive renders heavy 3D scenes at native for a few seconds to hold 60 fps. Applies during play.",
-            "Resamples 2D art, text and menus. Sharp, Smooth and Crisp: the 3D screen at 2x and above. HD and HD smooth rebuild both screens, sharp at any resolution and under any screen filter; HD smooth also smooths shading.",
+            "Resamples 2D art, text and menus. Crisp smooths pixel steps. HD rebuilds edges on both screens. HD soft also smooths shading. These work alongside 3D scaling.",
             "Screen filters change the final picture, including 2D artwork.",
             "Keep off for smooth motion. Skipping display frames can help demanding games.",
             "Every DS pixel the same size on the panel. Fit leaves a border, Fill crops the edges. Applies at the next start.",

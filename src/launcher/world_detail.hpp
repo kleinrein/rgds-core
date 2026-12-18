@@ -76,7 +76,7 @@ void App::detail_surface(SDL_Renderer* r, SDL_Rect b, bool focused, World::MenuV
     case M::Timetable:
         rect(r, x, y, 7, h, edge);
         rect(r, x + 8, bottom - 2, w - 8, 2, "line");
-        if (w > 400) for (int j = y + 4; j < bottom - 6; j += 10) rect(r, x + 63, j, 2, 6, edge);
+        if (w > 400 && h < 220) for (int j = y + 4; j < bottom - 6; j += 10) rect(r, x + 57, j, 2, 6, edge);
         break;
     case M::Stereo:
         for (int i : {x + 9, right - 15}) for (int j : {y + 6, bottom - 12})
@@ -105,6 +105,296 @@ void App::detail_surface(SDL_Renderer* r, SDL_Rect b, bool focused, World::MenuV
         round_rect(r, x + 22, bottom - 5, w - 44, 4, 2, edge);
         break;
     default: break;
+    }
+}
+
+// True when the walls of small tiles wear the world's library style (library_zoom_screen.hpp, systems_grid.hpp).
+bool App::wall_styled() const {
+    return world_visible() && world().library_view != World::MenuView::Grid;
+}
+
+// What a wall tile's look depends on, for the keys of its cached textures.
+std::string App::wall_look_key() const {
+    std::string key = "|w" + std::to_string(wall_styled() ? int(world_index) : 0);
+    for (const char* name : {"line", "panel", "slot", "accent", "ink", "muted", "background"}) {
+        const Color c = theme.at(name);
+        key += '|' + std::to_string(c.r | c.g << 8 | c.b << 16);
+    }
+    return key;
+}
+
+// One small tile in the style of the world's carousel, from 40 px up. Everything stays inside `b` (and the 3 px lip
+// below it), because a tile at rest is copied from a texture with no more room than that; only the selected tile,
+// always drawn directly, has a ring around it. Covers keep a square card so the artwork is never cropped to a disc.
+// Returns where the picture goes and, in `corner`, how round its corners are.
+SDL_Rect App::wall_face(SDL_Renderer* r, SDL_Rect b, bool selected, bool cover, int& corner) {
+    using M = World::MenuView;
+    const auto style = world().library_view;
+    const int x = b.x, y = b.y, s = b.w, right = x + s, bottom = y + s, cx = x + s / 2, cy = y + s / 2;
+    const int u = std::max(2, s / 22); // the thickness of a trim
+    const bool large = s >= 64;
+    const char *face = selected ? "focus" : "panel", *edge = selected ? "accent" : "line";
+    const bool round = !cover && (style == M::Reef || style == M::Timetable || style == M::Stereo ||
+                                  style == M::Bamboo || style == M::Observatory || style == M::Market || style == M::Splash);
+    const int radius = round                                                    ? s / 2
+                       : style == M::Splash                                     ? s / 4
+                       : style == M::Reef || style == M::Playhouse              ? s / 5
+                       : style == M::Bamboo                                     ? s / 8
+                       : style == M::Cabinet || style == M::Market || style == M::Stereo ? s / 14
+                                                                                : 1;
+    if (selected) {
+        const int ring = large ? 3 : 2;
+        alpha_round(r, x - ring - 2, y - ring, s + 2 * ring + 4, s + 2 * ring + 4, radius + ring + 2,
+                    theme.at("accent"), 70);
+        round_rect(r, x - ring, y - ring, s + 2 * ring, s + 2 * ring, radius + ring, "accent");
+    } else if (large) {
+        round_rect(r, x, y + 3, s, s, radius, "slot"); // the lip
+    }
+    auto disc = [&](int diameter, const char* colour) {
+        round_rect(r, cx - diameter / 2, cy - diameter / 2, diameter, diameter, diameter / 2, colour);
+    };
+    auto centred = [&](double share) {
+        const int side = int(std::lround(s * share));
+        return SDL_Rect{cx - side / 2, cy - side / 2, side, side};
+    };
+    if (round) {
+        corner = 4;
+        disc(s, edge);
+        switch (style) {
+        case M::Timetable: // a station on the route
+            disc(s - 2 * u - 2, face);
+            break;
+        case M::Stereo: // a record: grooves and a label
+            disc(s - 2, "background");
+            disc(s - 2 - 2 * u, "slot");
+            disc(s - 4 - 2 * u, "background");
+            disc(s * 3 / 4, face);
+            break;
+        case M::Splash: // a swim ring
+            disc(s - 2, face);
+            disc(s - 2 - 2 * u, edge);
+            disc(s - 2 - 3 * u, "panel");
+            break;
+        case M::Observatory: // a lens
+            disc(s - 2, "background");
+            rect(r, cx, y + 1, 1, u + 2, edge);
+            rect(r, cx, bottom - u - 3, 1, u + 2, edge);
+            break;
+        case M::Reef:
+            disc(s - 2, face);
+            round_rect(r, cx - s / 5, y + u, s * 2 / 5, u, u / 2, "background");
+            break;
+        case M::Market: // hung fruit: a stalk and a leaf
+            disc(s - 2, face);
+            rect(r, cx - 1, y, 3, u + 2, "ink");
+            round_rect(r, cx + 2, y + 1, 2 * u, u + 1, u / 2, "accent");
+            break;
+        default: // Bamboo's lily pad
+            disc(s - 2, face);
+            disc(s - 2 - 2 * u, "slot");
+            disc(s - 4 - 2 * u, face);
+            break;
+        }
+        return centred(large ? .62 : .64);
+    }
+    corner = std::max(1, radius - u / 2);
+    round_rect(r, x, y, s, s, radius, edge);
+    round_rect(r, x + 1, y + 1, s - 2, s - 2, std::max(0, radius - 1), face);
+    SDL_Rect art{x + u, y + u, s - 2 * u, s - 2 * u};
+    auto row = [&](int top, int count, int width, int height, const char* a, const char* other) {
+        for (int i = 0; i < count; i++) {
+            rect(r, x + (2 * i + 1) * s / (2 * count) - width / 2, top, width, height, i % 2 ? other : a);
+        }
+    };
+    const int few = large ? 5 : 4;
+    switch (style) {
+    case M::Playhouse: // two ears over the card
+        for (int i : {x + s / 7, right - s / 7 - 3 * u}) {
+            round_rect(r, i, y + 1, 3 * u, 2 * u, u, edge);
+            round_rect(r, i + u / 2 + 1, y + 2, 2 * u - 1, u, u / 2, "accent");
+        }
+        art.y = y + 2 * u + 1;
+        art.h = bottom - u - art.y;
+        corner = std::max(2, s / 8);
+        break;
+    case M::Court: // gilt rails with a jewel
+        for (int i : {y, bottom - u}) {
+            rect(r, x, i, s, u, edge);
+        }
+        art = {x + u, y + 2 * u, s - 2 * u, s - 4 * u};
+        round_rect(r, cx - u, y, 2 * u, 2 * u, u, "accent");
+        break;
+    case M::Splash:
+        round_rect(r, x + s / 5, bottom - u - 1, s * 3 / 5, u, u / 2, edge);
+        art.h -= u;
+        break;
+    case M::Reef:
+        round_rect(r, x + s / 5, bottom - u - 1, s * 3 / 5, u, u / 2, edge);
+        art.h -= u;
+        break;
+    case M::Contact: // a frame of film
+        rect(r, x + 1, y + 1, s - 2, s - 2, selected ? "focus" : "background");
+        row(y + u / 2 + 1, few, 2 * u, u, "muted", "muted");
+        row(bottom - u - u / 2 - 1, few, 2 * u, u, "muted", "muted");
+        art = {x + u, y + 2 * u + 1, s - 2 * u, s - 4 * u - 2};
+        break;
+    case M::Postal: // an airmail edge
+        row(y, 2 * (few / 2) + 2, s / (2 * (few / 2) + 2) - 2, u, "ink", "accent");
+        rect(r, x, bottom - u / 2 - 1, s, u / 2 + 1, edge);
+        art = {x + u, y + 2 * u, s - 2 * u, s - 3 * u - 1};
+        break;
+    case M::Garage: // a pit board and its flag
+        rect(r, x, y, u + 1, s, edge);
+        for (int i = 0; i < 6; i++) {
+            rect(r, right - 1 - (i / 2 + 1) * u, y + 1 + i % 2 * u, u, u, (i / 2 + i) % 2 ? "ink" : "background");
+        }
+        art = {x + 2 * u + 1, y + 2 * u + 2, s - 3 * u - 1, s - 3 * u - 2};
+        break;
+    case M::Bamboo: // two canes
+        for (int i : {x + u / 2 + 1, right - u - u / 2 - 1}) {
+            round_rect(r, i, y + u, u, s - 2 * u, u / 2, edge);
+            rect(r, i - 1, cy, u + 2, 2, face);
+        }
+        art = {x + 2 * u + 1, y + u, s - 4 * u - 2, s - 2 * u};
+        break;
+    case M::Observatory: // a plate with register marks
+        for (int i : {x + u, right - u - 1}) {
+            for (int j : {y + u, bottom - u - 1}) {
+                rect(r, i - u / 2 - 1, j, u + 3, 1, "accent");
+                rect(r, i, j - u / 2 - 1, 1, u + 3, "accent");
+            }
+        }
+        art = {x + 2 * u, y + 2 * u, s - 4 * u, s - 4 * u};
+        break;
+    case M::Console:
+        rect(r, x, y, u, s, selected ? "accent" : "line");
+        rect(r, x + 2 * u, bottom - u, s / 3, 2, "accent");
+        art = {x + 2 * u, y + u, s - 3 * u, s - 3 * u};
+        break;
+    case M::Cabinet: // a drawer front with its pull
+        rect(r, x + 1, bottom - 3 * u, s - 2, 1, edge);
+        round_rect(r, cx - s / 8, bottom - 2 * u, s / 4, u, u / 2, "muted");
+        art = {x + u, y + u, s - 2 * u, s - 4 * u - 1};
+        break;
+    case M::Binder: // punched paper with an index tab
+        for (int i = 0; i < few; i++) {
+            round_rect(r, x + u / 2 + 1, y + (2 * i + 1) * s / (2 * few) - u / 2, u, u, u / 2, "line");
+        }
+        rect(r, right - u, y + s / 8, u, s / 3, "accent");
+        art = {x + 2 * u + 1, y + u, s - 3 * u - 2, s - 2 * u};
+        break;
+    case M::Timetable: // a ticket with a torn stub
+        rect(r, x, y, u, s, "accent");
+        for (int i = 0; i < few; i++) {
+            rect(r, x + 2 * u, y + (2 * i + 1) * s / (2 * few) - 2, 1, 4, "muted");
+        }
+        art = {x + 3 * u, y + u, s - 4 * u, s - 2 * u};
+        break;
+    case M::Stereo: { // a sleeve with its record half out
+        const int d = s * 13 / 20;
+        round_rect(r, right - d - 1, cy - d / 2, d, d, d / 2, "muted");
+        round_rect(r, right - d, cy - d / 2 + 1, d - 2, d - 2, d / 2 - 1, "background");
+        art = {x + u, y + u, s - 4 * u, s - 2 * u};
+        break;
+    }
+    case M::Journal: // a page from the trail book
+        for (int i = 0; i < few; i++) {
+            rect(r, x + u, y + (2 * i + 1) * s / (2 * few) - 1, u / 2 + 1, 3, edge);
+        }
+        rect(r, x + 3 * u, bottom - u, s - 4 * u, 2, edge);
+        art = {x + 3 * u - 1, y + u, s - 4 * u + 1, s - 3 * u};
+        break;
+    case M::Market: { // a stall under its awning
+        const int stripes = 6, w = s / stripes;
+        for (int i = 0; i < stripes; i++) {
+            round_rect(r, x + i * s / stripes, y, w, 3 * u, u, i % 2 ? "line" : "accent");
+        }
+        art = {x + u, y + 3 * u + 1, s - 2 * u, s - 4 * u - 1};
+        break;
+    }
+    case M::Mixer: // a channel strip: its meter and a lit base
+        for (int i = 0; i < few; i++) {
+            rect(r, x + u / 2 + 1, bottom - 2 * u - (i + 1) * (u + 2), u, u, i < (selected ? few : 2) ? "accent" : "slot");
+        }
+        rect(r, x, bottom - u / 2 - 1, s, u / 2 + 1, edge);
+        art = {x + 2 * u + 1, y + u, s - 3 * u - 1, s - 3 * u};
+        break;
+    case M::Pearl:
+        rect(r, x, bottom - u / 2 - 1, s, u / 2 + 1, selected ? "accent" : "muted");
+        art.h -= u / 2;
+        break;
+    default: break;
+    }
+    if (!cover) { // an icon stands in the room the trims leave, a little smaller than a cover would
+        const int side = std::min(art.w, art.h) * 4 / 5;
+        art = {art.x + (art.w - side) / 2, art.y + (art.h - side) / 2, side, side};
+        corner = 4;
+    }
+    return art;
+}
+
+// What holds a row of wall tiles together, drawn behind them: the route the stations sit on, the shelf under the
+// drawers, the strip the frames are cut from. At most four fills a row (the handheld's GPU pays for every draw), and
+// nothing on the dense wall, where rows almost touch. `alpha` fades it in and out with a change of level.
+void App::wall_rows(SDL_Renderer* r, int y, const ZoomWall& wall, int scroll, size_t count, int alpha) {
+    using M = World::MenuView;
+    if (!wall_styled() || wall.tile < 64 || alpha <= 8 || !count) {
+        return;
+    }
+    const int s = wall.tile, left = wall.left();
+    for (int row = std::max(0, wall.first(scroll) / wall.columns); row < wall.rows(count); row++) {
+        const int top = y + wall.y(size_t(row) * size_t(wall.columns), scroll);
+        if (top > y + 480) {
+            break;
+        }
+        const int last = int(std::min(count, size_t(row + 1) * size_t(wall.columns))) - 1 - row * wall.columns,
+                  end = left + last * wall.stride() + s, cy = top + s / 2;
+        auto bar = [&](int x, int at, int w, int h, const char* colour) {
+            alpha_round(r, x, at, w, h, 0, theme.at(colour), alpha);
+        };
+        switch (world().library_view) {
+        case M::Timetable: // the line runs on to the next row until the last stop
+            bar(row ? 0 : left + s / 2, cy - 3, (row + 1 < wall.rows(count) ? 640 : end - s / 2) - (row ? 0 : left + s / 2),
+                7, "accent");
+            break;
+        case M::Contact:
+            bar(0, top - 4, 640, s + 8, "background");
+            bar(0, top - 4, 640, 1, "line");
+            bar(0, top + s + 3, 640, 1, "line");
+            break;
+        case M::Cabinet:
+        case M::Binder:
+            bar(left - 14, top + s + 2, 640 - 2 * (left - 14), 5, "line");
+            bar(left - 14, top + s + 6, 640 - 2 * (left - 14), 2, "muted");
+            break;
+        case M::Market:
+            bar(left - 14, top - 2, 640 - 2 * (left - 14), 3, "line");
+            break;
+        case M::Court:
+            bar(left - 14, top + s + 4, 640 - 2 * (left - 14), 2, "line");
+            break;
+        case M::Stereo:
+            bar(left - 14, top + s + 3, 640 - 2 * (left - 14), 3, "line");
+            bar(left - 14, top + s + 6, 640 - 2 * (left - 14), 2, "background");
+            break;
+        case M::Observatory:
+        case M::Journal:
+            bar(left, cy, end - left, 2, "muted");
+            break;
+        case M::Bamboo:
+            bar(left - 14, top + s + 3, 640 - 2 * (left - 14), 4, "line");
+            break;
+        case M::Splash:
+            bar(0, top + s * 3 / 4, 640, 5, "line");
+            break;
+        case M::Garage:
+        case M::Postal:
+        case M::Mixer:
+        case M::Console:
+            bar(left - 14, top + s + 5, 640 - 2 * (left - 14), 1, "line");
+            break;
+        default: break;
+        }
     }
 }
 
@@ -220,7 +510,7 @@ void App::library_tile(SDL_Renderer* r, int index, int cx, int y, double distanc
     if (selected) {
         const auto caption = locale.text(systems_menu || is_tool_entry(model.games[size_t(index)].path) ? "OPEN" : "PLAY");
         const int width = std::min(132, label_width(caption, 18, false));
-        round_rect(r, cx - width / 2 - 18, y + 362, width + 36, 36, world().radius, "accent");
+        round_rect(r, cx - width / 2 - 18, y + 362, width + 36, 36, std::min(world().radius, 18), "accent");
         raw_label(r, caption, cx - width / 2, centred_label_y(caption, 18, y + 380), 18, "on_accent", width);
     }
 }

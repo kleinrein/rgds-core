@@ -2066,8 +2066,12 @@ void App::pointer_end(int x, int y) {
         pointer_down = false;
         pointer_source = PointerSource::None;
         dirty = true;
+        const auto activity = world().activity;
         if (tap) {
             toy_touch(x, y);
+        } else if ((activity == World::Activity::Glide || activity == World::Activity::Merge) &&
+                   down_y >= 64 && down_y < 420 && std::max(std::abs(x - down_x), std::abs(y - down_y)) >= 32) {
+            toy_key(std::abs(x - down_x) > std::abs(y - down_y) ? (x > down_x ? 1 : 0) : (y > down_y ? 9 : 8));
         }
         return;
     }

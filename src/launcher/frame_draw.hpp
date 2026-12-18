@@ -469,7 +469,6 @@ void App::draw(bool screenshot) {
         // batching is disabled. Finish each panel before drawing the next
         // so the upper window is never read or swapped with the lower
         // renderer's context still current.
-        auto* pixels = embedded_menu ? overlay.begin() : nullptr;
         for (int i = 0; i < 2; i++) {
             auto* renderer = surfaces[i].renderer;
             if (i == 0 && !screenshot && chat_open && (chat.drawing || chat.view == pictochat::View::Lobby) &&
@@ -533,15 +532,7 @@ void App::draw(bool screenshot) {
             if (screenshot) {
                 save(renderer, o.screenshot.string() + (i == 0 ? "-top.bmp" : "-bottom.bmp"));
             }
-            if (embedded_menu) {
-                if (s.RenderReadPixels(renderer, nullptr, SDL_PIXELFORMAT_RGBA32, pixels + i * overlay_panel_bytes,
-                                       640 * 4) != 0) {
-                    throw std::runtime_error("Menu frame capture failed");
-                }
-                if (frame_log.file) {
-                    frame_log.add(i == 0 ? FrameLog::TopPresent : FrameLog::BottomPresent, FrameLog::clock() - flushed);
-                }
-            } else if (surfaces[i].window) { // the port helper's top canvas on RG DS OS has no window
+            if (!embedded_menu && surfaces[i].window) { // the port helper's top canvas on RG DS OS has no window
                 ui_trace.mark(i == 0 ? UiTrace::TopPresent : UiTrace::BottomPresent, rendered_frames,
                               uint32_t(settings.page));
                 present_panel(renderer);
@@ -551,6 +542,22 @@ void App::draw(bool screenshot) {
             }
         }
         if (embedded_menu) {
+            // Keep the shared sequence stable during software rendering. Copy both panels
+            // even if the top was cached, since the shared frame alternates slots.
+            auto* pixels = overlay.begin();
+            for (int i = 0; i < 2; ++i) {
+                const double start = frame_log.file ? FrameLog::clock() : 0;
+                const auto* bitmap = surfaces[i].bitmap;
+                auto* dst = pixels + i * overlay_panel_bytes;
+                if (bitmap->pitch == 640 * 4) {
+                    std::memcpy(dst, bitmap->pixels, overlay_panel_bytes);
+                } else {
+                    for (int row = 0; row < 480; ++row)
+                        std::memcpy(dst + row * 2560, static_cast<const Uint8*>(bitmap->pixels) + row * bitmap->pitch, 2560);
+                }
+                if (frame_log.file)
+                    frame_log.add(i == 0 ? FrameLog::TopPresent : FrameLog::BottomPresent, FrameLog::clock() - start);
+            }
             overlay.publish();
         }
     }

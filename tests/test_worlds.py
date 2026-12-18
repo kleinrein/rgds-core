@@ -28,6 +28,13 @@ class WorldAssets(unittest.TestCase):
             lines = (ROOT / 'themes/worlds' / name / 'screens.txt').read_text().splitlines()
             self.assertCountEqual([line.split()[0] for line in lines if line and not line.startswith('#')], screens)
 
+    def test_bundled_games_are_distinct(self):
+        activities = []
+        for name in BUNDLED:
+            manifest = (ROOT / 'themes/worlds' / name / 'world.ini').read_text()
+            activities.append(re.search(r'^activity=(\w+)$', manifest, re.M).group(1))
+        self.assertEqual(len(set(activities)), len(BUNDLED))
+
     def test_packs(self):
         for name in BUNDLED:
             pack = ROOT / 'themes/worlds' / name
@@ -103,6 +110,42 @@ class WorldPreview(unittest.TestCase):
         report, _ = self.preview('--themes', str(root / 'default'), '--game-menu', '--game-core', 'dsperate',
                                  script='400 key Down\n')
         self.assertEqual((report['world_screen'], report['profile_focus']), ('QuickMenu', 1))
+
+    def test_grids_follow_the_library_style(self):
+        # One pack, one palette: only library_view changes, and each grid must change with it.
+        root = self.data / 'themes'
+        shutil.copytree(ROOT / 'themes/default', root / 'default')
+        pack = root / 'worlds/demo'
+        shutil.copytree(ROOT / 'themes/worlds/crystal', pack)
+        manifest = (pack / 'world.ini').read_text()
+        roms, gba = self.data / 'roms', self.data / 'gba'
+        roms.mkdir()
+        gba.mkdir()
+        for i in range(14):
+            (roms / f'Game {i:02}.nds').write_bytes(b'fixture')
+        (gba / 'Game.gba').write_bytes(bytes(1024))
+        options = ('--themes', str(root / 'default'), '--rom-dir', str(roms), '--system-dir', f'gba={gba}')
+
+        def tiles(bmp):
+            # A 24-bit or 32-bit bottom-up BMP, two panels tall: the lower panel's first two rows of tiles.
+            start, width = int.from_bytes(bmp[10:14], 'little'), int.from_bytes(bmp[18:22], 'little')
+            height, depth = abs(int.from_bytes(bmp[22:26], 'little', signed=True)), int.from_bytes(bmp[28:30], 'little') // 8
+            stride = (width * depth + 3) // 4 * 4
+            return b''.join(bmp[start + (height - 1 - y) * stride:][:stride] for y in range(630, 820))
+
+        for prefs, page, script in (
+            ('library_zoom=1', '--library', '1500 release\n'), ('library_zoom=2', '--library', '1500 release\n'),
+            ('show_systems=1\nsystems_layout=grid', '--home', '900 key Return\n')
+        ):
+            looks = set()
+            for style in ('reef', 'timetable', 'contact', 'cabinet'):
+                (pack / 'world.ini').write_text(re.sub('^library_view=.*$', f'library_view={style}', manifest, flags=re.M))
+                self.ui.write_text(f'schema=1\nworld=demo\nanimations=0\n{prefs}\n')
+                report, bmp = self.preview(*options, page, script=script)
+                self.assertEqual(report['world_id'], 'demo')
+                self.assertEqual(report['systems_menu'], page == '--home')
+                looks.add(tiles(bmp))
+            self.assertEqual(len(looks), 4, prefs)
 
     def gallery_options(self):
         # Keep Classic, Crystal and Room in fixed positions as more packs ship.
@@ -355,15 +398,14 @@ class WorldPreview(unittest.TestCase):
                 script = '350 click 440 444\n600 key A\n850 key Right\n'
                 report, _ = self.preview('--home', script=script)
                 self.assertTrue(report['world_play'])
-                if name in ('express', 'sideb') + EXTRA_WORLDS:
-                    self.assertTrue(report['menu_music_playing'])
-                    self.assertEqual(report['world_playing'], name == 'sideb')
-                    continue
-                self.assertEqual(report['world_cursor'], 1)
+                self.assertTrue(report['menu_music_playing'])
+                self.assertEqual(report['world_playing'], name in ('sideb', 'violet'))
                 if name == 'zerotrace':
+                    self.assertEqual(report['world_progress'], 1)
                     self.assertFalse(report['world_study'])
-                else:
-                    self.assertEqual(report['world_steps'], 16)
+                if name in ('zerotrace', 'tactile', 'shell', 'summit', 'sunfruit', 'violet'):
+                    self.assertEqual(report['world_cursor'], 2 if name == 'violet' else 1)
+                    self.assertEqual(report['world_steps'], 17)  # No edits to Pocket Room's pattern.
 
     def test_tactile_rotated_favorites(self):
         self.ui.write_text('schema=1\nworld=tactile\nanimations=0\n')
@@ -432,6 +474,22 @@ class WorldPreview(unittest.TestCase):
         report, _ = self.preview('--home', script=script + '1300 key Escape\n')
         self.assertFalse(report['world_play'])
         self.assertTrue(report['menu_music_playing'])
+
+    def test_ice_drift_can_collect_all_flags(self):
+        self.ui.write_text('schema=1\nworld=summit\nanimations=0\n')
+        moves = ['Down', 'Right', 'Up', 'Right', 'Down', 'Left', 'Up', 'Right', 'Left', 'Down']
+        script = '200 click 425 443\n' + ''.join(f'{400 + i*130} key {key}\n' for i, key in enumerate(moves))
+        report, _ = self.preview('--home', script=script)
+        self.assertEqual(report['world_progress'], 7)
+        self.assertTrue(report['world_won'])
+
+    def test_brass_rings_rejects_larger_ring_on_smaller(self):
+        self.ui.write_text('schema=1\nworld=tactile\nanimations=0\n')
+        script = '200 click 425 443\n' + ''.join(
+            f'{400 + i*200} click {x} 220\n' for i, x in enumerate([120, 320, 120, 320, 520])
+        )
+        report, _ = self.preview('--home', script=script)
+        self.assertEqual(report['world_progress'], 2)
 
     def test_reef_from_dock_without_motion(self):
         self.ui.write_text('schema=1\nworld=crystal\nanimations=0\nmenu_music=0\nmenu_sounds=0\n')

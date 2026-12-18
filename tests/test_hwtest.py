@@ -210,6 +210,17 @@ class HardwareTestApp(unittest.TestCase):
         self.run_app('--frames', '2')
         self.assertEqual(self.state()['page'], '3')
 
+    def test_plus_ignores_saved_right_stick(self):
+        self.data.mkdir()
+        (self.data / 'state.ini').write_text('stick_range_r=95\nticked=000000000000000011\n')
+        model = self.root / 'model'
+        model.write_bytes(b'Anbernic RG DS Plus\0')
+        self.env['RGDS_HWTEST_MODEL'] = str(model)
+        self.run_app('--page', '0', '--frames', '3')
+        self.assertNotIn('R3', self.report())
+        self.assertNotIn('right stick', self.report())
+        self.assertEqual(self.state()['ticked'][-2:], '00')
+
     def test_report_device_model_and_no_battery(self):
         model = self.root / 'model'
         model.write_bytes(b'Anbernic RG DS\0')

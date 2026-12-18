@@ -308,6 +308,9 @@ bool App::systems_grid_render(SDL_Renderer* r, int y, bool prepass) {
     if (morph && ((from == 0 && progress < .35) || (level == 0 && progress > .65))) {
         draw_rail(r, y, count, carousel.position, {0, 0, 0}, false);
     }
+    if (level > 0) { // a world's shelves and routes, in with the grid
+        wall_rows(r, y, wall, scroll, count, int(std::lround(255 * progress * progress)));
+    }
     auto tile = [&](size_t index) {
         const bool selected = index == systems_selected;
         const Spot at = place(index);
@@ -342,6 +345,13 @@ bool App::systems_grid_render(SDL_Renderer* r, int y, bool prepass) {
                 s.RenderCopy(r, sprite, nullptr, &to);
                 return;
             }
+        }
+        if (wall_styled()) {
+            int corner = 0;
+            const SDL_Rect art = wall_face(r, {x + pressed, top + pressed, size - 2 * pressed, size - 2 * pressed},
+                                           selected, false, corner);
+            system_icon(r, index, art.x, art.y, art.w);
+            return;
         }
         const int radius = std::clamp(size / 8, 4, card_radius), inset = pressed ? 1 : 0;
         if (selected) {
@@ -404,6 +414,7 @@ SDL_Texture* App::systems_sprite(SDL_Renderer* r, size_t index, int size, double
         key += '|';
         key += std::to_string(v);
     }
+    key += wall_look_key();
     if (auto found = systems_sprites.find(key); found != systems_sprites.end()) {
         return found->second;
     }
@@ -452,13 +463,19 @@ SDL_Texture* App::systems_sprite(SDL_Renderer* r, size_t index, int size, double
         s.RenderSetLogicalSize(r, size + 4, size + 6);
     }
     const int x = 2, top = 2, radius = std::clamp(size / 8, 4, card_radius);
-    if (size >= 64) {
-        round_rect(r, x, top + 3, size, size, radius, "slot"); // the lip; too small to see below
+    if (wall_styled()) {
+        int corner = 0;
+        const SDL_Rect art = wall_face(r, {x, top, size, size}, false, false, corner);
+        system_icon(r, index, art.x, art.y, art.w);
+    } else {
+        if (size >= 64) {
+            round_rect(r, x, top + 3, size, size, radius, "slot"); // the lip; too small to see below
+        }
+        round_rect(r, x, top, size, size, radius, "line");
+        round_rect(r, x + 1, top + 1, size - 2, size - 2, radius - 1, "panel");
+        const int icon = int(std::lround(size * icon_share));
+        system_icon(r, index, x + (size - icon) / 2, top + (size - icon) / 2, icon);
     }
-    round_rect(r, x, top, size, size, radius, "line");
-    round_rect(r, x + 1, top + 1, size - 2, size - 2, radius - 1, "panel");
-    const int icon = int(std::lround(size * icon_share));
-    system_icon(r, index, x + (size - icon) / 2, top + (size - icon) / 2, icon);
     s.SetRenderTarget(r, previous);
     if (native) {
         s.RenderSetLogicalSize(r, logical_w, logical_h);

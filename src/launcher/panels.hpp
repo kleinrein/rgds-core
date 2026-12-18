@@ -168,9 +168,16 @@ void App::page_top(SDL_Renderer* r, int y) {
     }
     if (systems_menu) {
         // As Home's collections: the system and its three numbers, centred in the card.
-        round_rect(r, 22, y + 82, 596, 320, card_radius + 2, "line");
-        round_rect(r, 24, y + 84, 592, 316, card_radius, "panel");
-        if (world_visible()) {
+        SDL_Rect picture{264, y + 100, 112, 112};
+        if (wall_styled()) { // the carousel's own card and tile
+            int corner = 0;
+            detail_surface(r, {24, y + 80, 592, 326}, false, world().library_view);
+            picture = wall_face(r, {254, y + 92, 132, 132}, true, false, corner);
+        } else {
+            round_rect(r, 22, y + 82, 596, 320, card_radius + 2, "line");
+            round_rect(r, 24, y + 84, 592, 316, card_radius, "panel");
+        }
+        if (world_visible() && !wall_styled()) {
             world_case(r, {20, y + 78, 600, 332}, false, false);
             if (world().glass) {
                 world_orb(r, 255, y + 88, 130, true);
@@ -178,7 +185,7 @@ void App::page_top(SDL_Renderer* r, int y) {
                 world_case(r, {249, y + 89, 142, 130}, true, true);
             }
         }
-        system_icon(r, systems_selected, 264, y + 100, 112);
+        system_icon(r, systems_selected, picture.x, picture.y, picture.w);
         centered(r, system_info(listed_systems[systems_selected]).name, y + 228, 2, "ink");
         if (listed_systems[systems_selected] == "homebrew") {
             centered_wrapped(r, "Free DS, GBA and NES games, picked for RG DS.", y + 290, 18, 500, 2, "muted");
@@ -457,7 +464,8 @@ void App::bottom(SDL_Renderer* r, int y) {
         }
         if (!model.games.empty()) {
             if (world_visible()) {
-                const auto name = locale.text(browse_layout() == 2   ? "List"
+                const auto name = locale.text(zoom.target > 0        ? "Grid"
+                                              : browse_layout() == 2 ? "List"
                                               : browse_layout() == 1 ? "Covers"
                                                                      : "Cartridges");
                 raw_label(r,

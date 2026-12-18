@@ -266,7 +266,8 @@ void App::menu_request(const std::string& action) {
         if (emit_sound(MenuCue::Resume)) {
             explicit_sound.reset();
             departure_action = action;
-            departure_at = s.GetTicks() + 180;
+            // Give the mixer a buffer to start the cue without holding the game for its full tail.
+            departure_at = s.GetTicks() + (embedded_menu ? 45 : 180);
             return;
         }
     }

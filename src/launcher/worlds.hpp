@@ -249,7 +249,7 @@ struct World {
     std::map<std::string, WorldView> views;
     std::vector<WorldRow> rows;
     bool current = false;
-    enum class Activity { Reef, Beats, Signal, Needle, Lights, Post, Pit, Jump, Trace, Match, Crown, Yuzu };
+    enum class Activity { Reef, Beats, Signal, Needle, Lights, Post, Pit, Jump, Trace, Match, Crown, Yuzu, Wire, Rush, Slide, Rings, Glide, Merge };
     Activity activity = Activity::Beats;
     bool reef() const { return activity == Activity::Reef; }
     bool puzzle() const { return activity >= Activity::Lights; }
@@ -270,6 +270,12 @@ struct World {
 
     const char* activity_name() const {
         if (!activity_title.empty()) return activity_title.c_str();
+        if (activity == Activity::Wire) return "Live Wire";
+        if (activity == Activity::Rush) return "Neon Run";
+        if (activity == Activity::Slide) return "Tile Shift";
+        if (activity == Activity::Rings) return "Brass Rings";
+        if (activity == Activity::Glide) return "Ice Drift";
+        if (activity == Activity::Merge) return "Fruit Crush";
         if (activity == Activity::Lights) return "Safelight";
         if (activity == Activity::Post) return "Post Sort";
         if (activity == Activity::Pit) return "Tyre Crew";
@@ -450,6 +456,12 @@ inline World load_world(const fs::path& dir) {
             {"pit", Activity::Pit},
             {"jump", Activity::Jump},
             {"match", Activity::Match}, {"crown", Activity::Crown}, {"yuzu", Activity::Yuzu},
+            {"wire", Activity::Wire},
+            {"rush", Activity::Rush},
+            {"slide", Activity::Slide},
+            {"rings", Activity::Rings},
+            {"glide", Activity::Glide},
+            {"merge", Activity::Merge},
             {"trace", Activity::Trace}};
         w.activity = activities.at(config.at("activity"));
     }

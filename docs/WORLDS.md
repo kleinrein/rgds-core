@@ -8,12 +8,12 @@ Each pack controls Home, icons, backgrounds and colours. The Theme page keeps CO
 
 | Pack | Home and activity | Post-PIN animation |
 | --- | --- | --- |
-| Zero Trace · `zerotrace` | Phosphor-green terminal with a scanning globe, a spectrum display and a memory game called Hex Echo. Memorize A–F, press A, then enter the sequence. | Columns of bits clear across both panels. |
-| Violet Rush · `violet` | Neon city with passing traffic, a row of arcade cabinets and a Night Mix sequencer with segmented meters. | Twin neon lines sweep away from the hinge. |
-| Tactile · `tactile` | Writing desk with brass fittings, pinned notes, glossy icons and Music Box with round switches and faders. | Brass-edged covers slide apart. |
-| Retro Pearl · `shell` | A live clock and monthly calendar sit above a sliding strip of original pixel-art tiles. Tap a side tile to center it. Tap it again or press Open to launch. Down moves to the dock. Its ElevenLabs bell loop plays on Home when menu music is enabled, with short matching controls and lid cues. | Two panels fold away from the hinge. |
-| Sunfruit · `sunfruit` | Tropical orchard with drifting butterflies, fruit charms and Sun Jam. | Golden tips lift the canopy away. |
-| Frostfjord · `summit` | A Nordic peak in the aurora, blowing snow, a winding trail and Ice Bells. | Wind sweeps away bands of ice. |
+| Zero Trace · `zerotrace` | A radar sweeps a phosphor-green globe. In Live Wire, rotate the connectors to light all 16 nodes from the top left. | Columns of bits clear across both panels. |
+| Violet Rush · `violet` | Reflections shimmer under the arcade skyline. Dodge 15 cars in Neon Run with three lives. | Twin neon lines sweep away from the hinge. |
+| Tactile · `tactile` | A leather desk with turning brass wheels. In Brass Rings, move the stack to the right peg in as few moves as possible. | Brass-edged covers slide apart. |
+| Retro Pearl · `shell` | A live clock and monthly calendar sit above a sliding strip of original pixel-art tiles. Tap a side tile to center it. Tap it again or press Open to launch. Down moves to the dock. In Tile Shift, slide the eight numbered tiles into order. Its ElevenLabs bell loop plays on Home when menu music is enabled, with short matching controls and lid cues. | Two panels fold away from the hinge. |
+| Sunfruit · `sunfruit` | Butterflies drift over the orchard. In Fruit Crush, merge matching fruit until one reaches 64. | Golden tips lift the canopy away. |
+| Frostfjord · `summit` | An aurora rolls over a Nordic peak. In Ice Drift, slide across the glacier to collect all seven flags. | Wind sweeps away bands of ice. |
 | Red Express · `express` | A vermilion train crosses a mountain pass. Switch tracks in Signal Box. | Shutters part across the two screens. |
 | Side B · `sideb` | The selected icon sits on a record label. Time the stylus in Needle Drop. | Brass-edged covers slide apart. |
 | Darkroom · `film` | Choose a negative. In Safelight, turn all lights off by toggling a light and its neighbours. | Shutters |
@@ -25,11 +25,19 @@ Each pack controls Home, icons, backgrounds and colours. The Theme page keeps CO
 | Crown Club · `royal` | Visit a pink palace. In Gem Code, follow higher and lower hints to guess five jewels. | Folio |
 | Capy Splash · `yuzu` | Join a capybara and its ducks in the pool. In Pool Party, fill or drain the pool to reach 40 cm. | Shutters |
 
-Each pack has an original 48-second instrumental and nine feedback sounds. Night Mix, Music Box, Sun Jam and Ice Bells use the Beat Box controls below. Hex Echo uses the Reef Echo rules.
+Each pack has an original 48-second instrumental and nine feedback sounds. Each bundled world has a different activity. Crystal has Reef Echo and Pocket Room has Beat Box.
 
 ## Play on the Home dock
 
 Use Column home layout and tap the button beside the clock. With a controller, move down onto the dock, use Left or Right to highlight the activity, then press A. Press B to return home. A world can choose any activity independently of its controls and wallpaper.
+
+**Live Wire** and **Tile Shift** use the D-pad and A or a tap on a tile. Live Wire turns a tile clockwise. Tile Shift moves a neighbour into the gap. Leave the empty slot at bottom right.
+
+**Brass Rings** uses two taps or two presses of A. Choose the source peg, then the destination. A larger ring cannot sit on a smaller one. Choose the source again to put the ring back. The shortest solution takes 15 moves.
+
+**Ice Drift** and **Fruit Crush** accept swipes, the on-screen arrows or a D-pad direction. Ice Drift slides until a rock or the edge stops you. In Fruit Crush every push slides all the fruit. Equal neighbours merge once per push and a new fruit appears after each successful move.
+
+**Neon Run** starts when you tap a lane, steer or press A. Use Left and Right or tap to move the cyan car. Traffic speeds up after each clean pass. Three collisions end the run.
 
 **Signal Box** gives you three numbered trains on the left and three platforms on the right. Route each train to its matching number. Tap a switch or use Left and Right to select one and A to toggle it. The numbers below each switch show which tracks it connects. Solve five timetables at your own pace.
 
@@ -105,7 +113,7 @@ AppKit authors can use `world_box(classic, glass, paper)` inside an app to pick 
 
 ### Area defaults
 
-Set `activity` to `reef`, `beats`, `signal`, `needle`, `lights`, `post`, `pit`, `jump`, `trace`, `match`, `crown` or `yuzu` in the manifest. The optional `activity_name` (1–24 characters) names it on the Home dock, the status strip and its own screen. Without it the finish picks a name, such as Night Mix or Beat Box. The optional `views.txt` groups launcher pages into areas. See [Crystal](../themes/worlds/crystal/views.txt) and [Pocket Room](../themes/worlds/room/views.txt) for all area IDs. Each row specifies the area, upper status strip position, standard heading alignment and wallpaper opacity for secondary pages.
+Set `activity` to `reef`, `beats`, `signal`, `needle`, `lights`, `post`, `pit`, `jump`, `trace`, `match`, `crown`, `yuzu`, `wire`, `slide`, `rings`, `merge`, `glide` or `rush` in the manifest. The optional `activity_name` (1–24 characters) names it on the Home dock, the status strip and its own screen. Without it the finish picks a name, such as Night Mix or Beat Box. The optional `views.txt` groups launcher pages into areas. See [Crystal](../themes/worlds/crystal/views.txt) and [Pocket Room](../themes/worlds/room/views.txt) for all area IDs. Each row specifies the area, upper status strip position, standard heading alignment and wallpaper opacity for secondary pages.
 
 ```
 settings bottom left 72
@@ -144,9 +152,9 @@ The eight newer layouts also support independent library styling.
 | Crown Club | `palace` | `court` |
 | Capy Splash | `pool` | `splash` |
 
-Set `library_view` to a menu style from either table, `reef` or `pearl` to choose the library's artwork placement, game information and carousel. All bundled worlds set this field. The menu style also supplies the controls and surfaces on deeper Settings pages. The screen layout in `screens.txt` still controls where help text and values go.
+Set `library_view` to a menu style from either table, `reef` or `pearl` to choose the library's artwork placement, game information, carousel and grids. The game walls and the Systems grids draw each tile in the same style, such as stations on a route for `timetable` or frames of film for `contact`. Covers always keep a square card. All bundled worlds set this field. The menu style also supplies the controls and surfaces on deeper Settings pages. The screen layout in `screens.txt` still controls where help text and values go.
 
-In records and arcade, use Left and Right or tap a side item to centre it. Tap the centre or press A to open it. Down moves to the dock. In directory, Up and Down move one item and Left and Right jump four. Other layouts follow the objects on screen. In timetable and journal, switch pages with Left and Right or tap the numbered tabs. Up and Down also cross page boundaries.
+In records and arcade, use Left and Right or tap a side item to centre it. Tap the centre or press A to open it. Down moves to the dock. In Tile Shift, slide the eight numbered tiles into order. In directory, Up and Down move one item and Left and Right jump four. Other layouts follow the objects on screen. In timetable and journal, switch pages with Left and Right or tap the numbered tabs. Up and Down also cross page boundaries.
 
 Custom Home views use the reading order of Games, Favorites, Recent and Settings in `home.txt`, followed by Last played and the available apps. The view supplies their positions. The row dimensions below apply to the original Home views. The Theme submenu and in-game actions use compact controls from the chosen menu view and keep their own touch geometry.
 

@@ -29,13 +29,15 @@ In the game menu under **Graphics**, or in Game options before launch.
 | Mode | What it does | Where |
 | --- | --- | --- |
 | Off | Nearest neighbour | |
-| Crisp | For pixel art: Scale2x cells, so diagonal stairs become slopes, area-sampled | 3D screen, 2x and above |
+| Crisp | For pixel art: Scale2x cells, so diagonal stairs become slopes, area-sampled | Both screens, every scale |
 | HD | Rebuilds structural edges and gradients at output resolution | Both screens, every scale, under any screen filter |
 | HD soft (HD smooth in code) | HD with a lower edge floor and wider blends: shading steps become slopes too | As HD |
 
 A saved `1` (Sharp) or `2` (Smooth) loads as Crisp; the engine still has both. On the 3D screen, filtered values
 replace only panel pixels that are 2D art, so 3D detail, also under translucent 2D, keeps its high-resolution
 composite. HD suits deliberate pixel art; HD soft suits art drawn smooth.
+
+Selecting HD or HD soft while DSCore uses direct scanout runs the reconstruction on the CPU at 640×480 before the screen filter. A game launched with HD already selected uses the renderer and reconstructs at output resolution. These paths can differ in sharpness on the Plus and in frame rate.
 
 ## How it works
 
@@ -55,7 +57,7 @@ correctness. Stock polygon accuracy is checked by the [raster rules test](RASTER
   the line-0 join waits for every row. `RGDS_COMPOSE_THREADS=0` composes inline.
 - The 2D priority stack is cached once per native scanline, then each high-resolution 3D sample is inserted with the
   native blending, window and brightness kernels. GPU frames are fence-synchronised, with no frame of lag.
-- The panel needs only 640x480 composition samples whatever the 3D scale. The 2D-only screen stays a native texture.
+- The panel needs only 640x480 composition samples whatever the 3D scale. Crisp also scales native-only panels to 640x480 before presentation.
 - The 2D filters are in `dscore/src/core/gpu/rgds_filter2d.hpp` (test `dscore/tests/filter2d_test.cpp`). Switching
   applies live (`filter2d:N`) without touching the renderer.
 

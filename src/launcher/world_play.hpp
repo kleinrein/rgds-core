@@ -59,6 +59,24 @@ void App::toy_tick(Uint32 now) {
         configure_sounds();
         return;
     }
+    if (world().activity == World::Activity::Rush) {
+        const auto dt = std::min<Uint32>(now - toy.last_tick, 50);
+        toy.last_tick = now;
+        if (!toy.playing || sleep_audio_parked || cc.shade.visible() || mu.lid_dark) return;
+        toy.phase += int(dt) * (820 + 55 * toy.progress) / 1000;
+        if (toy.phase >= 1000) {
+            toy.phase -= 1000;
+            toy.missed = toy.cursor == arcade.lane;
+            if (toy.missed) arcade.stuck = --arcade.lives == 0;
+            else toy.won = ++toy.progress == 15;
+            arcade.lane = arcade.random(3);
+            toy.playing = !toy.won && !arcade.stuck;
+            sound_intent(toy.missed ? MenuCue::Error : toy.won ? MenuCue::Favourite : MenuCue::Navigate);
+        }
+        toy.next = now + 16;
+        dirty = true;
+        return;
+    }
     if (world().activity == World::Activity::Needle) {
         const auto dt = std::min<Uint32>(now - toy.last_tick, 50);
         toy.last_tick = now;

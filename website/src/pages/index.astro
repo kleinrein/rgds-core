@@ -4,6 +4,7 @@ import '../styles/site.css';
 import { worlds } from '../worlds.mjs';
 import icons from '../generated/system-icons.json'; // written by scripts/shots.mjs
 
+const version = '0.9.4.1';
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const repo = 'https://github.com/kleinrein/rgds-core';
 const flasher = `${repo}/releases/latest/download/RG-DS-Flasher`;
@@ -73,7 +74,7 @@ const systems = [
     <meta property="og:image" content={new URL(`${base}/og.png`, Astro.site)} />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="CORE Classic on the RG DS and Violet Rush on the RG DS Plus." />
+    <meta property="og:image:alt" content="Red Express on the RG DS and Capy Splash on the RG DS Plus." />
     <meta name="twitter:card" content="summary_large_image" />
   </head>
   <body>
@@ -102,7 +103,7 @@ const systems = [
             <p class="lead">A free, open source OS that boots straight into your games. Play across both screens and close the lid to sleep.</p>
             <div class="actions">
               <a class="button primary" id="download" href="#install">Download CORE OS</a>
-              <a class="button" href="#new">Explore 0.9.4 ↓</a>
+              <a class="button" href="#new">Explore {version} ↓</a>
             </div>
           </div>
           <figure class="showcase">
@@ -142,31 +143,29 @@ const systems = [
       <section class="section news" id="new" aria-labelledby="new-title">
         <div class="wrap">
           <div class="section-head">
-            <p class="eyebrow">What’s new in 0.9.4</p>
-            <h2 id="new-title">A new Home for every player.</h2>
-            <p class="lead">Keep the original CORE Classic layout or pick one of {worlds.length - 1} <a href={`${repo}/blob/main/docs/WORLDS.md`}>CORE Worlds</a> in Settings → Theme. Browse a tropical orchard in Sunfruit, watch snow drift across Frostfjord or slide through pixel icons in Retro Pearl. Each profile remembers its own World.</p>
+            <p class="eyebrow">What’s new in {version}</p>
+            <h2 id="new-title">12 new Worlds. {worlds.length - 1} ways to play.</h2>
+            <p class="lead">Open Settings → Theme → <a href={`${repo}/blob/main/docs/WORLDS.md`}>CORE Worlds</a> to preview all {worlds.length - 1} themes alongside CORE Classic. Each World has its own music and a different activity on the Home dock. Each profile remembers its pick.</p>
           </div>
           <div class="stories">
             <article>
-              <img src={`${base}/shots/beats.webp`} width="1080" height="1152" loading="lazy" alt="Beat Box running in Pocket Room, with eight steps on the touch screen and a cat asleep above the meters." />
-              <h3>Make a beat between games</h3>
-              <p>Open Beat Box from the Home dock. Tap out a bass drum and snare, add keys and watch the loop play above. Switch to Crystal for Reef Echo, a memory game with numbered pearls.</p>
+              <img src={`${base}/shots/express.webp`} width="1080" height="1168" loading="lazy" alt="Red Express on RG DS, with a train winding through a mountain pass." />
+              <h3>Take the Red Express</h3>
+              <p>Watch the train cross the mountains, then open Signal Box from the dock. Flip the switches to guide three trains to their platforms across five timetables.</p>
             </article>
             <article>
-              <img src={`${base}/shots/stamps.webp`} width="1080" height="1152" loading="lazy" alt="Jun and Mika’s friendship card with six pixel stamps in the Nearby album." />
-              <h3>Collect a stamp with a friend</h3>
-              <p>Earn a stamp each day you meet on Wi-Fi. Out for a walk? Both friends can start a 15-minute Bluetooth <a href={`${repo}/blob/main/docs/NETWORK.md#pocket-encounters`}>Pocket encounter</a>. Back on Wi-Fi, choose Play again for a DS rematch.</p>
+              <img src={`${base}/shots/yuzu.webp`} width="1080" height="1168" loading="lazy" alt="Capy Splash on RG DS Plus, with a duck perched on a capybara’s head." />
+              <h3>Cool off in Capy Splash</h3>
+              <p>Join a capybara and its ducks in the pool. In Pool Party, fill and drain the water until it’s exactly 40 cm deep.</p>
             </article>
           </div>
           <div class="updates">
-            <h3>Games and controls</h3>
+            <h3>More in {version}</h3>
             <ul>
-              <li>DSCore does less work in demanding 3D scenes, including at higher Vulkan resolutions. DS multiplayer now requests missing inputs as soon as it spots a gap.</li>
-              <li>Calibrate both sticks on RG DS or the single stick on Plus. Adjust deadzones in Settings → System. Compatible twin-stick games like Dementium use the right stick and triggers.</li>
-              <li>Tanuki3DS compiles shaders in the background and finds more homebrew on the virtual SD card. Heavy 3DS games can still slow down.</li>
-              <li>Add <a href={`${repo}/blob/main/docs/SCREENSCRAPER.md#custom-covers`}>your own box art</a> on any system. For <code>Game.nds</code>, put <code>Game.png</code> in an <code>Imgs</code> folder beside the game.</li>
-              <li>Try RPG Maker XP, VX and VX Ace games with the experimental <a href={`${repo}/blob/main/docs/PLAY_CORES.md`}>mkxp-z core</a>. Install it separately and use in-game saves.</li>
-              <li>Airplane mode remembers your radio settings. Pocket Native games can use Menu and Back for their own menus.</li>
+              <li>Press X in Playtime to open CORE Passport. Collect 12 stamps for milestones like playing on five systems or earning your first RetroAchievement.</li>
+              <li>Choose Wiimmfi or WiiLink WFC in Game options for <a href={`${repo}/blob/main/docs/NETWORK.md#online-play`}>online play</a> in supported DS games. Each profile remembers the service for each game.</li>
+              <li>Try Neon Run in Violet Rush or solve a sliding puzzle in Retro Pearl. All six original Worlds now have their own activities.</li>
+              <li>On battery power, the charge indicator now uses the battery voltage at startup to avoid showing too much charge.</li>
             </ul>
           </div>
         </div>

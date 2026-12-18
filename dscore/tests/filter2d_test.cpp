@@ -2,6 +2,7 @@
 // RG DS 2D panel filters: a Smooth row must match a float bilinear reference,
 // Sharp must keep pixel interiors exact and blend only at seams.
 #include "check.h"
+#include "frontend/sdl/panel_2d.hpp"
 #include "core/gpu/rgds_filter2d.hpp"
 
 #include <cmath>
@@ -224,7 +225,32 @@ static void crisp_slopes_stairs() {
   }
 }
 
+static void direct_panel() {
+  auto image = noise_image();
+  std::vector<uint32_t> out(640 * 480), reference;
+  render(Filter2DPlan::get(Filter2D::Crisp), image, reference);
+  rgds::filter_native(image.data(), out.data(), Filter2D::Crisp);
+  CHECK(out == reference);
+  std::vector<uint32_t> rules(256 * 192, 0), detail(640 * 480, 0xff123456);
+  rgds::PanelHD sharp(false), soft(true);
+  sharp.draw(image.data(), detail.data(), rules.data(), out.data());
+  CHECK(out == detail);
+  image[0] = 0xff000000;
+  image[1] = 0xffffffff;
+  rules[0] = (17u << 16) | 8; // lower right corner toward the right
+  rules[1] = 16u << 16;
+  sharp.draw(image.data(), detail.data(), rules.data(), out.data());
+  CHECK(out[0] == image[0] && out[2] == image[1] && out[5] == detail[5]);
+  const auto edge = out[641];
+  soft.draw(image.data(), detail.data(), rules.data(), out.data());
+  CHECK(out[641] > edge && out[641] < image[1]);
+  rules[0] = (16u << 16) | (1u << 24);
+  soft.draw(image.data(), nullptr, rules.data(), out.data());
+  CHECK(out[1] > image[0] && out[1] < image[1]);
+}
+
 int main() {
+  direct_panel();
   crisp_slopes_stairs();
   smooth_matches_reference();
   sharp_keeps_interiors();

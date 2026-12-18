@@ -647,6 +647,16 @@ std::string App::top_signature(Uint32 now) {
     if (cc.shade.visible()) {
         return {}; // the Control Center's glance: the clock, the song and the shade's own motion
     }
+    // The Quick Menu's upper panel describes the focused action. Touch ripples,
+    // button presses and lower-panel hints can reuse its software bitmap.
+    if (embedded_menu && settings.page == Page::QuickMenu && !picker_open && !launching &&
+        !shutting_down() && menu_status["state"] != "busy" && now - top_drawn_at < 1000) {
+        std::ostringstream key;
+        key << "quick|" << settings.focus << '|' << menu_status["state"] << '|' << menu_status["message"]
+            << '|' << status << '|' << status_stamp() << '|' << hardware.battery << hardware.charging
+            << '|' << hardware.volume_percent << '|' << wifi_asset() << '|' << cheats_note();
+        return key.str();
+    }
     const bool quiet_settings = quiet_settings_top(settings.page);
     if ((settings.page != Page::Library && !quiet_settings) || chat_open || music_open || vt.open || o.game_menu ||
         probe || launching || embedded_menu || (o.boot_startup && !library_ready) || now - top_drawn_at >= 2000 ||

@@ -15,6 +15,7 @@
 #include "platform/lid_sleep.hpp"
 #include "platform/power_key.hpp"
 #include "launcher/settings.hpp"
+#include "launcher/world_arcade.hpp"
 #include "launcher/i18n.hpp"
 #include "launcher/collection_filter.hpp"
 #include "launcher/keyboard.hpp"
@@ -638,6 +639,7 @@ class App {
     int theme_rows() const { return world_index ? int(world_appearance.size()) : 10; }
     size_t world_index = 0;
 
+    WorldArcade arcade;
     struct WorldPlay {
         bool open = false, playing = false, study = true, missed = false, won = false;
         int cursor = 0, progress = 0, length = 3, step = 0, tempo = 120;
@@ -747,6 +749,10 @@ class App {
     void library_tile(SDL_Renderer* r, int index, int cx, int y, double distance, bool selected);
     void library_info(SDL_Renderer* r, int y, const fs::path& box, const std::string& developer);
     void detail_surface(SDL_Renderer* r, SDL_Rect box, bool focused, World::MenuView style);
+    bool wall_styled() const;
+    std::string wall_look_key() const;
+    SDL_Rect wall_face(SDL_Renderer* r, SDL_Rect box, bool selected, bool cover, int& corner);
+    void wall_rows(SDL_Renderer* r, int y, const ZoomWall& wall, int scroll, size_t count, int alpha);
     void world_game(SDL_Renderer* r, int y, const fs::path& box, const std::string& developer);
     void world_summary(SDL_Renderer* r, int y, SettingsIcon symbol, const std::string& heading,
                        const std::string& message);
@@ -765,6 +771,7 @@ class App {
         }
     }
     void reveal_panel(SDL_Renderer* r, int y, bool lower);
+    void world_motion(SDL_Renderer* r, int y, double t);
     void world_characters(SDL_Renderer* r, int y, int opacity);
     void world_background(SDL_Renderer* r, int y, int height, bool lower);
     void world_caption(SDL_Renderer* r, int y, const std::string& title);

@@ -116,11 +116,14 @@ int main(int argc,char** argv){
    command("filter-1","filter2d:1");test_time=180;tick();
    assert(filter_calls==0 && !pending_filter2d_token.empty());
    test_time=210;SDL_PollEvent(&event);
+   assert(enhanced_game_texture); // CPU 2D scaling alone produces panel-sized textures.
    assert(filter_calls==1 && last_filter==1 && pending_filter2d_token.empty() && graphics_switches==4);
    assert(state().find("token=filter-1")!=std::string::npos && state().find("state=filter2d-applied")!=std::string::npos);
    command("filter-fail","filter2d:2");test_time=240;SDL_PollEvent(&event);
+   assert(enhanced_game_texture); // Failed switch keeps the existing texture layout.
    assert(filter_calls==2 && state().find("state=filter2d-failed")!=std::string::npos);
    command("filter-bad","filter2d:6");test_time=270;SDL_PollEvent(&event);
+   assert(enhanced_game_texture); // Failed switch keeps the existing texture layout.
    assert(filter_calls==2 && state().find("state=filter2d-failed")!=std::string::npos);
    command("filter-junk","filter2d:1x");test_time=300;SDL_PollEvent(&event);
    assert(filter_calls==2 && state().find("token=filter-junk")!=std::string::npos && state().find("state=filter2d-failed")!=std::string::npos);

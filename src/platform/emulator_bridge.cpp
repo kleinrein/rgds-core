@@ -81,6 +81,8 @@ unsigned long long release_at = 0;
 bool shared_menu = false, loading = false;
 // Read by the present hooks, which DSCore runs on its present thread.
 std::atomic<bool> enhanced_game_texture{false};
+// Either compositor can produce 640x480 game textures independently.
+bool scaled_3d = false, scaled_2d = false;
 std::atomic<int> live_shader{0};
 // DSCore's HD 2D (rgds_2d=4): the GPU reconstruction runs in the screen draw, under the live shader or alone.
 std::atomic<bool> hd_live{false};
@@ -673,7 +675,10 @@ void initialize() {
     autosave = env("RGDS_AUTOSAVE") != "0";
     autoload = env("RGDS_AUTOLOAD") == "1";
     shared_menu = env("RGDS_SHARED_MENU") == "1";
-    enhanced_game_texture = env("RGDS_OWN_FF_HUD") == "1" && std::atoi(env("RGDS_ACTIVE_SCALE").c_str()) > 1;
+    scaled_3d = env("RGDS_OWN_FF_HUD") == "1" && std::atoi(env("RGDS_ACTIVE_SCALE").c_str()) > 1;
+    const int filter2d = std::atoi(env("RGDS_2D_FILTER").c_str());
+    scaled_2d = env("RGDS_OWN_FF_HUD") == "1" && filter2d > 0 && filter2d < 4;
+    enhanced_game_texture = scaled_3d || scaled_2d;
     live_shader = std::clamp(std::atoi(env("RGDS_SHADER").c_str()), 0, rgds::shader_count - 1);
     hd_live = env("RGDS_OWN_FF_HUD") == "1" && (env("RGDS_2D_FILTER") == "4" || env("RGDS_2D_FILTER") == "5");
     game_shader.hd_smooth = env("RGDS_2D_FILTER") == "5";
@@ -2018,7 +2023,8 @@ void tick(bool graphics_safe = false) {
         pending_graphics_token.clear();
         bool ok = apply && apply(pending_graphics_scale, pending_graphics_smooth, pending_graphics_skip);
         if (ok) {
-            graphics_texture_changed(pending_graphics_scale > 1);
+            scaled_3d = pending_graphics_scale > 1;
+            graphics_texture_changed(scaled_3d || scaled_2d);
         }
         answer(ok ? "graphics-applied" : "graphics-failed");
     }
@@ -2028,6 +2034,8 @@ void tick(bool graphics_safe = false) {
         pending_filter2d_token.clear();
         const bool ok = apply && apply(pending_filter2d_mode);
         if (ok) {
+            scaled_2d = pending_filter2d_mode > 0 && pending_filter2d_mode < 4;
+            graphics_texture_changed(scaled_3d || scaled_2d);
             game_shader.hd_smooth = pending_filter2d_mode == 5;
             hd_live = pending_filter2d_mode >= 4;
         }
@@ -2288,9 +2296,6 @@ extern "C" void rgds_present_canvas(int display, uint32_t* pixels, int w, int h,
         } else if (live_shader) {
             std::fprintf(stderr, "RGDS: shader %d needs the renderer; the direct present shows original pixels\n",
                          live_shader.load());
-        }
-        if (hd_live) {
-            std::fprintf(stderr, "RGDS: HD 2D needs the renderer; the direct present shows plain pixels\n");
         }
         std::fflush(stderr);
         live_shader = 0;

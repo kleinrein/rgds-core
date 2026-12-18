@@ -454,7 +454,7 @@ int App::run() {
         const bool kinetic = kinetics_update(now) || filter_sheet_animating(now);
         bool feedback_active =
             revealing || view_active || rail_animating || kinetic ||
-            (world_visible() && preferences.animations && !revealing && now - selected_at < 350u) ||
+            (!embedded_menu && world_visible() && preferences.animations && !revealing && now - selected_at < 350u) ||
             (preferences.animations && (shutting_down() || profile_removing || profile_erasing)) ||
             (o.game_menu && menu_status["state"] == "busy" && preferences.animations) ||
             (preferences.animations &&
@@ -497,8 +497,8 @@ int App::run() {
         const bool shader_moving = settings.page == Page::ShaderPicker && shader_carousel.update(now);
         bool animated = zoom_moving ||
                         (preferences.animations && (carousel.update(now) || shader_moving || list_animated ||
-                                                    (!world_visible() && !revealing && now - selected_at < 190u) ||
-                                                    (!world_visible() && !revealing && !view_active && now - page_at < 150))) ||
+                                                    (!embedded_menu && !world_visible() && !revealing && now - selected_at < 190u) ||
+                                                    (!embedded_menu && !world_visible() && !revealing && !view_active && now - page_at < 150))) ||
                         (settings.page == Page::ShaderPicker && shader_thumbs_pending);
         watch_notices();
         if (toasts_animating(now) || (!toasts.empty() && toasts.wait_ms(now) <= 1)) {
@@ -689,6 +689,7 @@ int App::run() {
                       : feedback_active || motion_started   ? frame_left
                       : launching && preferences.animations ? int(std::min(50u, 75u - (now - launch_at) % 75))
                                                             : idle_wait_ms(now);
+        if (embedded_menu) wait_ms = std::min(wait_ms, 12);
         if (o.game_menu && (!menu_pending_token.empty() || menu_status["state"] == "busy")) {
             wait_ms = std::min(wait_ms, 20);
         }

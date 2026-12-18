@@ -42,6 +42,149 @@ void App::world_characters(SDL_Renderer* r, int y, int opacity) {
     }
 }
 
+// Upper artwork coordinates are relative to the 640 x 432 scene, below the status strip.
+void App::world_motion(SDL_Renderer* r, int y, double t) {
+    s.SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
+    using H = World::HomeView;
+    const auto view = world().home_view;
+    const double pulse = world_pop();
+    const Color gold{255,215,131}, ice{149,255,244}, white{255,255,247};
+    auto stroke = [&](int x, int a, int u, int b, Color c, int alpha) {
+        s.SetRenderDrawColor(r, c.r, c.g, c.b, alpha);
+        s.RenderDrawLine(r, x, y + a, u, y + b);
+    };
+    auto glint = [&](int x, int top, int radius, Color c) {
+        alpha_round(r, x - radius, y + top - radius, 2 * radius, 2 * radius, radius, c, 43);
+        blend_rect(r, x - radius, y + top, radius * 2, 2, c, 207);
+        blend_rect(r, x, y + top - radius, 2, radius * 2, c, 222);
+    };
+    if (view == H::Trail) {
+        // Translucent curtains follow the ridge. Two travelling waves fold the hem.
+        for (int i = 0; i < 76; ++i) {
+            double a = i * .097 + t * .75;
+            int x = 115 + 7 * i, base = 95 + int(35 * std::sin(a) + 14 * std::sin(2.4 * a - t));
+            int h = 38 + int(19 * std::cos(a + t) + pulse * 17);
+            for (int j = 0; j < 4; ++j)
+                blend_rect(r, x + 4 * j, y + std::max(0, base - h - 12 * j), 8, std::min(base, h + 12 * j),
+                           j > 1 ? Color{104,142,255} : Color{61,255,193}, 8 + int(11 * (1 + std::sin(a * 3))));
+            blend_rect(r, x, y + base, 8, 3, ice, 49);
+        }
+    } else if (view == H::Sky || view == H::Records) {
+        const bool vinyl = view == H::Records;
+        for (int i = 0; i < 3; ++i) {
+            const double angle = (vinyl ? 3.49 : .48 + .23 * i) * t + 2.094 * i + pulse * .33;
+            const int radius = vinyl ? 108 + 33 * i : 129 + 54 * i;
+            for (int j = 0; j < 24; ++j) {
+                double a = angle - j * .023;
+                const int x = 320 + int(radius * std::cos(a)), top = (vinyl ? 172 : 149) + int(radius * std::sin(a));
+                if (top < 9 || top > 418) continue;
+                if (vinyl) {
+                    stroke(x, top, x + int(19 * std::cos(a)), top + int(19 * std::sin(a)), gold, 80 - 3 * j);
+                } else {
+                    blend_rect(r, x - 2, y + top - 2, 4, 4, ice, 198 - j * 8);
+                    if (!j) glint(x, top, 8, i == 1 ? gold : white);
+                }
+            }
+        }
+    } else if (view == H::Directory) {
+        for (int i = 0; i < 17; ++i) {
+            const double a = t * 1.8 - .026 * i;
+            stroke(320, 172, 320 + int(147 * std::cos(a)), 172 + int(147 * std::sin(a)), {62,255,94}, i ? 52 - i * 3 : 209);
+        }
+        for (int i = 0; i < 6; ++i) {
+            const double a = i * 2.4, radius = 88 + i * 9;
+            const double age = std::fmod(t * 1.8 - a + 18.849556, 6.283185);
+            if (age < 1.7) glint(320 + int(radius * std::cos(a)), 172 + int(radius * std::sin(a)), 10 - int(age * 5), ice);
+        }
+    } else if (view == H::GridStart) {
+        const double angle = 3.57 + .16 * (home_selected + 2) + .065 * std::sin(t * 14) + pulse * 1.33;
+        for (int i = 0; i < 13; ++i) {
+            const double a = angle - .014 * i;
+            stroke(320 + int(103 * std::cos(a)), 149 + int(103 * std::sin(a)),
+                   320 + int(218 * std::cos(a)), 149 + int(142 * std::sin(a)), {255,82,32}, 246 - i * 18);
+        }
+        for (int i = 0; i < 9; ++i) {
+            const int x = int(std::fmod(t * 486 + i * 173, 780.)) - 132;
+            blend_rect(r, x, y + 304 + i * 3, 54 + i * 9, 2, white, 175);
+        }
+    } else if (view == H::Stations) {
+        // Track sleepers fan outward from the vanishing point.
+        for (int i = 0; i < 15; ++i) {
+            double u = std::fmod(i / 15. + t * .82, 1.);
+            u *= u;
+            int x = 638 - int(654 * u), top = 298 + int(121 * u);
+            stroke(x, top, x + int(136 * u), top + int(13 * u), gold, int(190 * u));
+        }
+        for (int x : {62, 180}) glint(x, 284, 9 + int(pulse * 18 + 2 * std::sin(t * 8)), white);
+    } else if (view == H::Negative) {
+        for (int i = 0; i < 8; ++i) {
+            const double a = i * .785398 + .14 * std::sin(t * 1.6) + pulse * .65;
+            const int d = 112 - int(32 * pulse);
+            stroke(320 + int(133 * std::cos(a)), 149 + int(133 * std::sin(a)),
+                   320 + int(d * std::cos(a + .82)), 149 + int(d * std::sin(a + .82)), {212,178,142}, 179);
+        }
+        const double u = std::fmod(t * .34, 1.);
+        if (u < .38) glint(221 + int(420 * u), 95 - int(40 * std::sin(u * 8)), 10, white);
+        alpha_round(r, 503, y + 56, 35, 35, 17, {255,61,31}, int(67 + 65 * std::sin(5 * t)));
+    } else if (view == H::Letters) {
+        for (int i = 0; i < 20; ++i) {
+            const double u = std::fmod(t * .15 + 1 - i * .012, 1.);
+            const int x = int(710 * u) - 32, top = 261 + int(74 * std::sin(u * 9 - 2) - 122 * u);
+            if (i) blend_rect(r, x, top + y, 5, 3, {27,72,112}, 200 - i * 9);
+            else for (int j = 0; j < 23; ++j)
+                stroke(x - j, top + j / 3, x - j, top + j, j < 13 ? white : Color{244,74,43}, 246);
+        }
+    } else if (view == H::Pond || view == H::Pool || world().reef()) {
+        for (int i = 0; i < 5; ++i) {
+            const double u = std::fmod(t * .53 + i * .31, 1.);
+            const int cx = 66 + i * 122, cy = view == H::Pool ? 313 + i % 3 * 37 : 120 + (i * 71) % 250;
+            const int w = 6 + int(51 * u + pulse * 9);
+            int x = cx + w, top = cy;
+            for (int j = 1; j <= 24; ++j) {
+                int nx = cx + int(w * std::cos(j * .261799)), ny = cy + int(w * .24 * std::sin(j * .261799));
+                stroke(x, top, nx, ny, white, int(172 * (1 - u)));
+                x = nx;
+                top = ny;
+            }
+        }
+    } else if (view == H::Desktop) {
+        // A pair of counter-rotating brass wheels in the leather corners.
+        for (int side : {-1, 1}) {
+            int x = 320 + side * 162, top = side < 0 ? 82 : 288;
+            for (int i = 0; i < 16; ++i) {
+                const double a = i * .392699 + side * (t * .56 + pulse * .24);
+                stroke(x + int(14 * std::cos(a)), top + int(14 * std::sin(a)),
+                       x + int(25 * std::cos(a)), top + int(25 * std::sin(a)), gold, 202);
+            }
+            glint(x, top, 6, gold);
+        }
+    }
+    if (view == H::Arcade || view == H::Trail || view == H::Branches) {
+        for (int i = 0; i < 42; ++i) {
+            double u = std::fmod(i * .618 + t * .51, 1.);
+            const int cx = view == H::Arcade ? 320 : view == H::Trail ? 214 : 247;
+            const int x = cx + int((24 + 83 * u) * std::sin(i * 37 + t * 1.9));
+            int top = view == H::Arcade ? 327 : view == H::Trail ? 348 : 207;
+            blend_rect(r, x, y + top + int(76 * u), 4 + i % 19, 2,
+                       view == H::Arcade ? Color{255,92,193} : i % 2 ? gold : ice, int(190 * std::sin(u * 3.14159)));
+        }
+    }
+    // A short ballistic flourish on selection, with a distinct origin and palette per scene.
+    if (selected_at && (view == H::Friends || view == H::Palace || view == H::Branches || view == H::Room)) {
+        double age = (s.GetTicks() - selected_at) * .001;
+        if (age < .92) for (int i = 0; i < 16; ++i) {
+            const double u = age - i % 4 * .04;
+            if (u < 0) continue;
+            const int x = world().icon_x + (i % 2 ? -1 : 1) * int(53 + (86 + i * 14) * u);
+            const int top = world().icon_y - 48 + int(395 * u * u - (200 + i % 5 * 40) * u);
+            if (top < 14 || top > 403) continue;
+            if (view == H::Palace || view == H::Room) glint(x, top, 8, gold);
+            else if (view == H::Friends) ui_icon(r, SettingsIcon::Heart, x, top + y, 15, "accent");
+            else alpha_round(r, x, y + top, 13, 7, 3, i % 3 ? gold : Color{245,91,65}, 220);
+        }
+    }
+}
+
 void App::world_background(SDL_Renderer* r, int y, int height, bool lower) {
     const auto& pack = world();
     const bool stage = world_stage();
@@ -69,7 +212,16 @@ void App::world_background(SDL_Renderer* r, int y, int height, bool lower) {
         }
         return;
     }
-    if (pack.finish == World::Finish::LCD && !world_board()) return;
+    if (pack.finish == World::Finish::LCD && !world_board()) {
+        if (hero && preferences.animations && pearl_at) {
+            const double u = (s.GetTicks() - pearl_at) / 230.;
+            if (u < 1) for (int i = 0; i < 10; ++i) {
+                const int x = int(680 * (pearl_shift > 0 ? u : 1 - u)) - 20 - i * (pearl_shift > 0 ? 9 : -9);
+                blend_rect(r, x, y + 36 + (i % 3) * 7, 7, 7, theme.at("accent"), 219 - i * 19);
+            }
+        }
+        return;
+    }
     s.SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
     const double t = preferences.animations ? world_frame * .001 : 0;
     if (hero) {
@@ -77,6 +229,7 @@ void App::world_background(SDL_Renderer* r, int y, int height, bool lower) {
         blend_rect(r, 0, y, 640, height, {18, 12, 59}, night + (preferences.dark ? 50 : 0));
     }
     world_layers(r, lower ? y : y - 48, lower, false, 1);
+    if (hero && preferences.animations) world_motion(r, y, t);
     using F = World::Finish;
     if (hero && pack.finish == F::LCD) {
         // Twin banks of LCD pixels swell outwards from the selected cartridge.

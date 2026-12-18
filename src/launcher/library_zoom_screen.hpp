@@ -497,7 +497,18 @@ int App::zoom_pick(SDL_Renderer* r, size_t index, bool cover, bool& final) {
 void App::zoom_paint(SDL_Renderer* r, size_t index, SDL_Rect box, bool selected, double level, int pick) {
     const int size = box.w;
     const int radius = std::clamp(size / 8, 4, card_radius);
-    if (selected) {
+    const bool styled = wall_styled();
+    SDL_Rect art{};
+    int corner = 0;
+    if (styled) {
+        // One shape for a whole wall: where covers show, a game without one gets the same square card.
+        const bool covers = level < .5 ? browse_layout() == 1 : level < 1.5;
+        art = wall_face(r, box, selected, covers, corner);
+        if (covers && pick != 0) {
+            const int side = std::min(art.w, art.h) * 4 / 5;
+            art = {art.x + (art.w - side) / 2, art.y + (art.h - side) / 2, side, side};
+        }
+    } else if (selected) {
         alpha_round(r, box.x - 5, box.y - 3, size + 10, size + 10, radius + 5, theme.at("accent"), 70);
         round_rect(r, box.x - 3, box.y - 3, size + 6, size + 6, radius + 3, "accent");
     } else {
@@ -506,14 +517,16 @@ void App::zoom_paint(SDL_Renderer* r, size_t index, SDL_Rect box, bool selected,
         }
         round_rect(r, box.x, box.y, size, size, radius, "line");
     }
-    round_rect(r, box.x + 1, box.y + 1, size - 2, size - 2, radius - 1, "panel");
+    if (!styled) {
+        round_rect(r, box.x + 1, box.y + 1, size - 2, size - 2, radius - 1, "panel");
+    }
     const Game& game = model.games[index];
     const int inset = int(std::lround(size * std::clamp(.22 - .06 * level, .1, .22))), pad = std::max(2, size / 20);
-    const SDL_Rect inner{box.x + inset, box.y + inset, size - 2 * inset, size - 2 * inset},
-        full{box.x + pad, box.y + pad, size - 2 * pad, size - 2 * pad};
+    const SDL_Rect inner = styled ? art : SDL_Rect{box.x + inset, box.y + inset, size - 2 * inset, size - 2 * inset},
+                   full = styled ? art : SDL_Rect{box.x + pad, box.y + pad, size - 2 * pad, size - 2 * pad};
     bool drawn = false;
     if (pick == 0) {
-        drawn = media.draw_thumb(r, item_folder(index) / "box.bmp", full, std::max(2, radius - 2));
+        drawn = media.draw_thumb(r, item_folder(index) / "box.bmp", full, styled ? corner : std::max(2, radius - 2));
     } else if (pick == 1) {
         drawn = media.draw(r, game.path, inner, true);
     } else if (pick == 2) {
@@ -567,6 +580,7 @@ SDL_Texture* App::zoom_sprite(SDL_Renderer* r, size_t index, int size, bool cove
         key += '|';
         key += std::to_string(v);
     }
+    key += wall_look_key();
     auto& sprite = zoom_sprites[key];
     sprite.used = ++zoom_sprite_clock;
     const Uint32 now = s.GetTicks();
@@ -806,6 +820,14 @@ bool App::zoom_render(SDL_Renderer* r, int y, bool prepass) {
     // The rail lingers as the zoom begins, then gives its room to the wall.
     if (lo == 0 && f < .35 && browse_layout() != 2) {
         draw_rail(r, y, count, carousel.position, {0, 0, 0}, false);
+    }
+    // A world's shelves and routes, each with its own level, fading as the tiles travel between two.
+    for (int level : {lo, hi}) {
+        if (level > 0) {
+            const double near = scale != 1 ? 0 : level == hi ? f : 1 - f;
+            wall_rows(r, y, ZoomWall::at(level), zoom_scroll[size_t(level)] + (level == resting ? shift : 0), count,
+                      int(std::lround(255 * near * near)));
+        }
     }
     for (const auto& tile : placed) {
         if (!tile.sprite) {

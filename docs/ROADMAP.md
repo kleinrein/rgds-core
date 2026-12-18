@@ -8,7 +8,6 @@ Open work, carried over from the old plan files. An item here is not a promise, 
 
 - Re-run the DS frame-rate table on CORE OS, including the Hotel Dusk boot crash.
 - Add the device PGO training scripts to the tree; measure the Balanced boost's battery cost.
-- Fix the in-game 2D scaling description, which still mentions Sharp and Smooth.
 - Tanuki3DS: build the Vulkan backend, turn `SPIKE_*` switches into settings, even out 3D Land's 30 fps pacing.
 - Pocket Native: publish the fork, add a kit version check and a frame-cap setting.
 

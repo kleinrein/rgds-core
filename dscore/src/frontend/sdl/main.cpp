@@ -38,6 +38,7 @@ static std::atomic<int> g_rgds_adaptive{-1};
 #include "audio.h"
 #include "config.h"
 #include "display.h"
+#include "panel_2d.hpp"
 #include "input.h"
 #include "lid.h"
 #include "rgds_frontend_ui.hpp"
@@ -2926,7 +2927,7 @@ sdl_ready:
   bool was_fast = false, was_ff_raster = false;
   // Keep an A/B switch for device profiling; this changes host rendering only.
   const bool ff_raster_enabled = !std::getenv("DS_FF_RASTER") || std::atoi(std::getenv("DS_FF_RASTER")) != 0;
-  std::vector<u32> cursor_enhanced_fb;
+  std::vector<u32> cursor_enhanced_fb, panel_2d[2];
   std::vector<u32> cursor_fb(ds::SCREEN_W * ds::SCREEN_H); // bottom screen with the pen crosshair
   // Status UI belongs to RG DS; state hotkeys retain diagnostic logging.
   auto show_slot = [](const std::string& text) {
@@ -4336,12 +4337,29 @@ sdl_ready:
             sched_param z{};
             sched_setscheduler(0, SCHED_OTHER, &z);
           }
-          const bool enhanced_screen[2] = {nds.gpu.enhanced_screen(0), nds.gpu.enhanced_screen(1)};
+          bool enhanced_screen[2] = {nds.gpu.enhanced_screen(0), nds.gpu.enhanced_screen(1)};
           // HD: the core's rules go with this frame to the bridge's GPU reconstruction (null when HD is off).
           const u32* const hd_rules[2] = {nds.gpu.hd_rules(0), nds.gpu.hd_rules(1)};
           ds::sdl::Display::set_hd_rules(hd_rules);
           const u32* enhanced[2] = {enhanced_screen[0] ? nds.gpu.enhanced_framebuffer(0) : fb[0],
                                     enhanced_screen[1] ? nds.gpu.enhanced_framebuffer(1) : fb[1]};
+          const int mode = nds.gpu.filter2d();
+          for (int panel = 0; panel < 2 && mode; ++panel) {
+            const bool hd = mode >= int(rgds::Filter2D::HD);
+            if (hd ? (!direct || !hd_rules[panel]) : enhanced_screen[panel]) continue;
+            auto& dst = panel_2d[panel];
+            dst.resize(ds::gpu::Gpu::PRESENT_W * ds::gpu::Gpu::PRESENT_H);
+            const auto* native = nds.gpu.framebuffer(panel);
+            if (hd) {
+              static const rgds::PanelHD sharp(false), soft(true);
+              const auto& plan = mode == int(rgds::Filter2D::HD) ? sharp : soft;
+              plan.draw(native, enhanced_screen[panel] ? enhanced[panel] : nullptr, hd_rules[panel], dst.data());
+            } else {
+              rgds::filter_native(native, dst.data(), static_cast<rgds::Filter2D>(mode));
+            }
+            enhanced_screen[panel] = true;
+            enhanced[panel] = dst.data();
+          }
           if (cursor && enhanced_screen[1]) {
             cursor_enhanced_fb.assign(enhanced[1], enhanced[1] + ds::gpu::Gpu::PRESENT_W * ds::gpu::Gpu::PRESENT_H);
             std::array<u16, ds::SCREEN_W + 1> runs{};

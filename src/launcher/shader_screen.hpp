@@ -91,7 +91,7 @@ void App::focus_shader(int index) {
         settings.focus = index;
         selected_at = s.GetTicks();
     }
-    if (preferences.animations) {
+    if (preferences.animations && !embedded_menu) {
         shader_carousel.select(size_t(index), s.GetTicks());
     } else {
         shader_carousel.reset(size_t(index));
@@ -352,7 +352,7 @@ void App::choose_shader() {
     if (shader_per_game) {
         auto next = game_preferences;
         next.filter = selected;
-        if (!apply_game_preferences(next, "Shader saved for next launch")) {
+        if (!apply_game_preferences(next, o.game_menu ? "" : "Shader saved for next launch")) {
             return;
         }
     } else {

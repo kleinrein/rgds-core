@@ -85,33 +85,31 @@ await Promise.all(Object.entries(plusRenders).map(async ([name, file]) => {
 
 // Transparent make shot renders, trimmed to the outer shadow.
 const worlds = previews.map(({ id }) => id);
-await Promise.all([...worlds, 'beats', 'stamps'].map(async name => {
+await Promise.all(worlds.map(async name => {
   const source = sharp(join(repo, 'docs/images', `site-${name}.webp`));
   await source.clone().resize(1080).webp({ quality: 89 }).toFile(shot(name));
-  if (worlds.includes(name)) {
-    const { width, height } = await source.metadata();
-    await sharp(join(repo, 'docs/images', `site-${name}-settings.webp`))
-      .resize(1080).webp({ quality: 89 }).toFile(shot(name + '-settings'));
-    // Pearl and Classic share a clock. Sample Pearl's pixel strip instead.
-    const pearl = name === 'shell';
-    const size = Math.round(width * (pearl ? 0.126 : 0.36));
-    const top = Math.round(pearl ? height * 0.697 - size / 2 : height * 0.085);
-    // Keep the off-centre characters in the circular picker crop.
-    const centre = name === 'yuzu' ? 0.365 : name === 'pals' ? 0.31 : 0.5;
-    await source.extract({ left: Math.round(width * centre - size / 2), top, width: size, height: size })
-      .resize(112).webp({ quality: 88 }).toFile(shot(name + '-icon'));
-  }
+  const { width, height } = await source.metadata();
+  await sharp(join(repo, 'docs/images', `site-${name}-settings.webp`))
+    .resize(1080).webp({ quality: 89 }).toFile(shot(name + '-settings'));
+  // Pearl and Classic share a clock. Sample Pearl's pixel strip instead.
+  const pearl = name === 'shell';
+  const size = Math.round(width * (pearl ? 0.126 : 0.36));
+  const top = Math.round(pearl ? height * 0.697 - size / 2 : height * 0.085);
+  // Keep the off-centre characters in the circular picker crop.
+  const centre = name === 'yuzu' ? 0.365 : name === 'pals' ? 0.31 : 0.5;
+  await source.extract({ left: Math.round(width * centre - size / 2), top, width: size, height: size })
+    .resize(112).webp({ quality: 88 }).toFile(shot(name + '-icon'));
 }));
 
 // Link preview for social sites: 1200x630 PNG, which they all read.
-const [home, violet] = await Promise.all(['classic', 'violet'].map((name) =>
+const [home, yuzu] = await Promise.all(['express', 'yuzu'].map((name) =>
   sharp(shot(name)).resize({ height: 590 }).png().toBuffer({ resolveWithObject: true })));
 const gap = 36;
-const left = Math.round((1200 - home.info.width - violet.info.width - gap) / 2);
+const left = Math.round((1200 - home.info.width - yuzu.info.width - gap) / 2);
 await sharp({ create: { width: 1200, height: 630, channels: 3, background: '#0c111a' } })
   .composite([
     { input: home.data, left, top: 20 },
-    { input: violet.data, left: left + home.info.width + gap, top: 20 },
+    { input: yuzu.data, left: left + home.info.width + gap, top: 20 },
   ])
   .png({ palette: true })
   .toFile(join(pub, 'og.png'));
