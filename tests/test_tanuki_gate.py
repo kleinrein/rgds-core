@@ -81,12 +81,33 @@ class TanukiGateTest(unittest.TestCase):
                     own_os_build.stage_tanuki(stage, False)
                 own_os_build.stage_tanuki(stage, True)  # --no-3ds: nothing, on purpose
                 self.assertFalse((stage / 'engines').exists())
-                files = {'run.sh': b'exec ctremu', 'ctremu': b'elf', 'lib2/libEGL_mesa.so.0': b'egl'}
+                wrapper = (ROOT / 'tools/tanuki3ds/run.sh').read_bytes()
+                flags = re.findall(rb'\b(SPIKE_[A-Z_]+)=1\b', wrapper)
+                for name in (
+                    b'SPIKE_PANEL_EXCHANGE', b'SPIKE_STENCIL_ONLY', b'SPIKE_SAMPLE_COLOR', b'SPIKE_SIMPLE_STATE'
+                ):
+                    self.assertIn(name, flags)
+                files = {'run.sh': wrapper, 'ctremu': b'elf', 'lib2/libEGL_mesa.so.0': b'egl'}
                 for name, body in files.items():
                     (source / name).parent.mkdir(parents=True, exist_ok=True)
                     (source / name).write_bytes(body)
                 (source / 'ctremu.pt27').write_bytes(b'test build')  # not listed, not shipped
                 record = {n: hashlib.sha256(b).hexdigest() for n, b in files.items()}
+                (source / 'engine.json').write_text(json.dumps({'files': record}))
+                # A stale bundle can be internally consistent, including its hashes.
+                old = b'exec ctremu'
+                (source / 'run.sh').write_bytes(old)
+                stale = {**record, 'run.sh': hashlib.sha256(old).hexdigest()}
+                (source / 'engine.json').write_text(json.dumps({'files': stale}))
+                with self.assertRaisesRegex(SystemExit, 'Stale Tanuki3DS launcher'):
+                    own_os_build.stage_tanuki(stage, False)
+                (source / 'run.sh').write_bytes(wrapper)
+                (source / 'engine.json').write_text(json.dumps({'files': record}))
+                with self.assertRaisesRegex(SystemExit, 'lacks SPIKE_'):
+                    own_os_build.stage_tanuki(stage, False)
+                engine = b'\0'.join(flags) + b'\0'
+                (source / 'ctremu').write_bytes(engine)
+                record['ctremu'] = hashlib.sha256(engine).hexdigest()
                 (source / 'engine.json').write_text(json.dumps({'files': record}))
                 own_os_build.stage_tanuki(stage, False)
                 shipped = sorted(

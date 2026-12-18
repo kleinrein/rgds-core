@@ -91,6 +91,21 @@ The image must stay under the 512 MiB update limit of 0.9.0 handhelds, hence the
 
 ## Performance
 
+### 0.9.4.2 renderer check
+
+The bundled [Tanuki3DS fork](https://github.com/kleinrein/Tanuki3DS-rgds/commit/3f350a8e61b11edd59160608f5eebf4ad1c54fcc) uses the patched SDL 3.2.24. The launch script enables panel exchange, direct stencil sampling, colour attachment sampling and simplified graphics state. Each shortcut has eligibility checks. A separately installed engine in `/data/rgds/engines/tanuki3ds` still takes priority.
+
+We ran the [Ultra Sun outdoor walk](../tools/tanuki3ds/README.md#ultra-sun-outdoor-walk-on-the-plus) on the RG DS Plus at 2× with both panels, dummy audio, no HUD and automatic skipping. We used the same binary and save, first with the four switches enabled and then without them. The benchmark rounded guest ticks 2220–3720 to whole reporting windows.
+
+| Switches | Seconds | Game updates/s | Screen pairs presented/s | Renderer busy ms/frame |
+| --- | ---: | ---: | ---: | ---: |
+| On | 24.665 | 30.0 | 29.72 | 7.44 |
+| Off | 24.600 | 30.0 | 27.11 | 10.67 |
+
+This was one short run per configuration, with periodic captures. Presentation counts can include repeats. This comparison does not measure distinct FPS or predict performance in other games. The two top-screen captures at tick 2400 differed in 275 of 3,145,728 pixel bytes. Timing and animation can differ between runs.
+
+Mario Kart 7 resume points round-tripped byte for byte between the 0.9.4.1 engine and the candidate in both directions on both models. Super Mario 3D Land passed the same check on the RG DS. Mario Kart 7 accepted ten live resolution changes with Mesa threading enabled and ten with it disabled on the RG DS.
+
 RG DS, Performance power mode, engine installed on the handheld.
 
 | Game | Result |

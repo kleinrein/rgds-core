@@ -4,7 +4,7 @@ import '../styles/site.css';
 import { worlds } from '../worlds.mjs';
 import icons from '../generated/system-icons.json'; // written by scripts/shots.mjs
 
-const version = '0.9.4.1';
+const version = '0.9.4.2';
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const repo = 'https://github.com/kleinrein/rgds-core';
 const flasher = `${repo}/releases/latest/download/RG-DS-Flasher`;
@@ -144,28 +144,26 @@ const systems = [
         <div class="wrap">
           <div class="section-head">
             <p class="eyebrow">What’s new in {version}</p>
-            <h2 id="new-title">Faster rendering on both handhelds.</h2>
-            <p class="lead">DSCore spends less time waiting on graphics work. Tanuki3DS reuses calculations between draws and limits how many frames it keeps in memory.</p>
+            <h2 id="new-title">Fewer copies per 3DS frame.</h2>
+            <p class="lead">Tanuki3DS now passes finished textures straight to the display thread, saving two copies per frame. On both handhelds, the new renderer also skips redundant graphics work.</p>
           </div>
           <div class="stories">
             <article>
-              <h3>DS · Sharper pixels at every scale</h3>
-              <p>Turn on Crisp to smooth pixel edges on both screens, even at 1×. At 3× to 5×, DSCore takes a faster path through solid areas of the picture when you use Smooth 3D.</p>
-              <p><a href={`${repo}/blob/main/docs/RGDS_VULKAN.md`}>Explore DS graphics settings</a></p>
+              <h3>Ultra Sun at 2× on the Plus</h3>
+              <p>On the same outdoor walk, Tanuki3DS presented 29.72 screen pairs per second with the optimizations on and 27.11 with them off. We measured about 25 seconds per run. The count includes repeated frames.</p>
             </article>
             <article>
-              <h3>3DS · Less waiting between frames</h3>
-              <p>Tanuki3DS stops holding frames that are already late. It also limits the number of screen pairs in memory to three during normal play. Try 2× first and lower the scale if a demanding game slows down.</p>
-              <p><a href={`${repo}/blob/main/docs/3DS.md#performance`}>See 3DS performance tests</a></p>
+              <h3>Pick the right resolution</h3>
+              <p>Start at 2× for 3DS games. If a busy scene slows down, try 1.75× or 1.5×. You can switch while playing. On the Plus, compatible layouts can use the display hardware to resize the picture.</p>
             </article>
           </div>
           <div class="updates">
-            <h3>More in {version}</h3>
+            <h3>Also in the 0.9.4 series</h3>
             <ul>
-              <li>Press X in Playtime to open CORE Passport. Collect 12 stamps for milestones like playing on five systems or earning your first RetroAchievement.</li>
-              <li>Choose Wiimmfi or WiiLink WFC in Game options for <a href={`${repo}/blob/main/docs/NETWORK.md#online-play`}>online play</a> in supported DS games. Each profile remembers the service for each game.</li>
+              <li>DSCore takes a faster path through solid areas of the picture at 3× to 5× with Smooth 3D. Crisp smooths pixel edges on both screens, even at 1×.</li>
+              <li>Choose Wiimmfi or WiiLink WFC in Game options for <a href={`${repo}/blob/main/docs/NETWORK.md#online-play`}>online play</a> in supported DS games.</li>
+              <li>Press X in Playtime to see your CORE Passport stamps and Nearby friends.</li>
               <li>Keep CORE Classic or choose one of {worlds.length - 1} <a href={`${repo}/blob/main/docs/WORLDS.md`}>CORE Worlds</a> in Settings → Theme.</li>
-              <li>On battery power, the charge indicator now uses the battery voltage at startup to avoid showing too much charge.</li>
             </ul>
           </div>
         </div>

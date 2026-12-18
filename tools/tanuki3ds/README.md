@@ -9,6 +9,8 @@ The Nintendo 3DS engine: our fork [kleinrein/Tanuki3DS-rgds](https://github.com/
 patched Mesa 25.2.8. Since 0.9.1 it ships in the OS image as `/usr/share/rgds/engines/tanuki3ds` (read-only). 0.9.0
 went out without it, because it had only ever been installed by hand on the owner's data partition.
 
+**0.9.4.2 build.** Use [fork revision 3f350a8](https://github.com/kleinrein/Tanuki3DS-rgds/commit/3f350a8e61b11edd59160608f5eebf4ad1c54fcc) and build SDL with `panel-scaling.patch`. Stage both `ctremu` and `lib/libSDL3.so.0` from that build. The bundled launch script sets `SPIKE_PANEL_EXCHANGE`, `SPIKE_STENCIL_ONLY`, `SPIKE_SAMPLE_COLOR` and `SPIKE_SIMPLE_STATE`. To reproduce a control run, remove those exports in a private copy of the launcher. Setting a switch to zero still counts as present to `getenv`. The image builder checks that the staged wrapper matches the repository and that the binary contains its feature names. Compare the final engine and SDL hashes to the files tested on hardware as well.
+
 - `stage_engine.py HOST` copies the engine installed on a handheld (`/data/rgds/engines/tanuki3ds`, the one played and
   state-checked) into `build/engines/tanuki3ds` with an `engine.json` of its files; `--from FOLDER` takes a folder or
   `tanuki-bundle.tar`. Test binaries beside it (`ctremu.ptN`, `ctremu.installed-*`) stay out.

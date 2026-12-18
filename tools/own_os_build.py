@@ -62,6 +62,15 @@ def stage_tanuki(stage_dir, skip):
         source = TANUKI / name
         if not source.is_file() or hashlib.sha256(source.read_bytes()).hexdigest() != digest:
             raise SystemExit(f'build/engines/tanuki3ds/{name} does not match engine.json: stage it again.')
+    # The manifest alone can describe a previously staged engine perfectly.
+    # Check the release launcher and the switches the current fork reads via getenv.
+    wrapper = (ROOT / 'tools/tanuki3ds/run.sh').read_bytes()
+    if 'run.sh' not in files or 'ctremu' not in files or (TANUKI / 'run.sh').read_bytes() != wrapper:
+        raise SystemExit('Stale Tanuki3DS launcher: restage the tested engine with tools/tanuki3ds/stage_engine.py.')
+    binary = (TANUKI / 'ctremu').read_bytes()
+    for flag in re.findall(rb'\b(SPIKE_[A-Z_]+)=1\b', wrapper):
+        if flag + b'\0' not in binary:
+            raise SystemExit(f'Tanuki3DS lacks {flag.decode()}: rebuild and stage the matching renderer.')
     target = stage_dir / 'engines/tanuki3ds'
     for name in (*files, 'engine.json'):
         (target / name).parent.mkdir(parents=True, exist_ok=True)

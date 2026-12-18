@@ -11,6 +11,7 @@ export MESA_GL_VERSION_OVERRIDE=${MESA_GL_VERSION_OVERRIDE:-3.3} MESA_GLSL_VERSI
 export SDL_AUDIO_DEVICE_SAMPLE_FRAMES=512
 export SDL_VIDEO_DRIVER=kmsdrm MESA_SHADER_CACHE_DIR=/data/rgds/cache/mesa-spike
 export SPIKE_SKIP=3
+export SPIKE_PANEL_EXCHANGE=1 SPIKE_STENCIL_ONLY=1 SPIKE_SAMPLE_COLOR=1 SPIKE_SIMPLE_STATE=1
 # Smash: the ahead-of-time JIT list crashed it and garbled fighters (2026-11-15); compile while playing
 case "$1" in *"Super Smash Bros"*) export SPIKE_NOJITLIST=1 ;; esac
 # Scribblenauts: its cinematics' video planes are rewritten by the CPU with no cache flush, so the

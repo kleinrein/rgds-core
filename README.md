@@ -9,7 +9,7 @@
 
 ![Home on an RG DS, the Control Center on an RG DS Plus, and Mario Kart 64 on an RG DS with the course, racers and standings on the bottom screen](docs/images/screens.png)
 
-> **Early release:** CORE OS 0.9.4.1. One card image for both handhelds. [What's new](https://github.com/kleinrein/rgds-core/releases/tag/v0.9.4.1)
+> **Early release:** CORE OS 0.9.4.2. One card image for both handhelds. [What's new](https://github.com/kleinrein/rgds-core/releases/tag/v0.9.4.2)
 
 [Install](#install) · [Features](#features) · [Systems](#systems) · [BIOS files](#bios-files) · [Guides](docs/README.md) · [Developing](#developing)
 
