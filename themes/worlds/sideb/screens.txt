@@ -1,0 +1,124 @@
+# screen layout icon bar heading opacity pitch enterX enterY bend
+
+# library
+Library island library top center 82 82 14 54 18
+LibraryOptions cove library top center 118 84 14 54 18
+SystemDefaults cove library top center 82 82 14 54 18
+StartingGames cove play top center 118 82 14 54 18
+Homebrew cove globe top center 82 82 14 54 18
+RomSetup cove library top center 82 82 14 54 18
+Discover cove library top center 82 82 14 54 18
+Systems cove grid top center 82 82 14 54 18
+
+# settings
+Settings island settings top center 82 82 14 54 18
+Placeholder cove settings top center 82 82 14 54 18
+Confirm cove settings top center 66 82 14 54 18
+Timezone cove clock top center 66 76 14 54 18
+System island settings top center 118 84 14 54 18
+DeviceInfo cove display top center 82 82 14 54 18
+Maintenance cove update top center 82 82 14 54 18
+Startup cove play top center 82 82 14 54 18
+BootWarning cove shutdown top center 82 82 14 54 18
+Welcome island globe top center 82 82 14 54 18
+
+# display
+Display island sun top center 82 82 14 54 18
+DisplayOptions cove display top center 118 84 14 54 18
+Colours island palette top center 82 82 14 54 18
+Motion island motion top center 82 84 14 54 18
+Appearance island palette top center 82 82 14 54 18
+
+# power
+Power island power top center 120 84 14 54 18
+BatteryHealth cove power top center 120 82 14 54 18
+
+# sound
+Sound island sound top center 118 82 14 54 18
+MenuSounds cove music top center 120 82 14 54 18
+Haptics cove motion top center 120 82 14 54 18
+Microphone island sound top center 120 82 14 54 18
+
+# control
+Controls cove games top center 118 84 14 54 18
+DSControls cove games top center 120 82 14 54 18
+StickCalibration cove games top center 120 82 14 54 18
+
+# network
+Network cove wifi top left 66 82 14 54 18
+Wifi cove wifi top left 66 76 14 54 18
+Bluetooth cove wifi top left 66 76 14 54 18
+PlayTogether cove wifi top left 82 82 14 54 18
+Nearby cove wifi top left 66 76 14 54 18
+
+# profiles
+Profiles island profile top center 120 82 14 54 18
+ProfilePicker island profile top center 120 82 14 54 18
+ProfileEdit cove profile top center 118 82 14 54 18
+ProfileChoose cove palette top center 120 82 14 54 18
+ProfileGames cove profile top center 120 76 14 54 18
+ProfileGameRules cove profile top center 120 82 14 54 18
+PinPad island profile top center 120 82 14 54 18
+KidHome island heart top center 120 82 14 54 18
+
+# game
+QuickMenu island games top center 82 82 14 54 18
+LeaveGame cove shutdown top center 66 82 14 54 18
+GameOptions cove games top center 118 76 14 54 18
+GameSwitcher island games top center 82 76 14 54 18
+Rewind island motion top center 82 76 14 54 18
+Cheats cove game top center 66 76 14 54 18
+GameInfo cove game top center 66 82 14 54 18
+SaveGallery cove files top center 82 76 14 54 18
+EmulatorOptions cove settings top center 82 82 14 54 18
+Graphics cove display top center 82 82 14 54 18
+PlayGraphics cove display top center 82 82 14 54 18
+ShaderPicker island display top center 82 82 14 54 18
+ApplyShader island display top center 82 82 14 54 18
+KidMenu island games top center 82 82 14 54 18
+
+# album
+Album island album top left 120 82 14 54 18
+Photo cove wallpaper top center 120 82 14 54 18
+GameArtwork island wallpaper top center 120 82 14 54 18
+Scraper cove update top center 120 82 14 54 18
+AlbumViewer cove album top center 120 82 14 54 18
+
+# files
+Files cove files top left 66 76 14 54 18
+PortFiles cove files top left 66 76 14 54 18
+
+# journal
+Journal cove clock top left 118 76 14 54 18
+Statistics island clock top left 120 82 14 54 18
+Passport island clock top left 120 82 14 54 18
+Achievements island heart top center 120 82 14 54 18
+
+# apps
+Store island apps top center 118 76 14 54 18
+
+# keyboard
+Keyboard cove type top center 66 82 14 54 18
+
+# chat
+ChatLobby island chat top center 82 82 14 54 18
+ChatRoom cove chat top center 82 82 14 54 18
+ChatNaming cove type top center 66 82 14 54 18
+
+# voice
+Voice island sound top center 82 82 14 54 18
+
+# music
+Music island music top left 82 82 14 54 18
+
+# home
+Home island globe top center 82 82 14 54 18
+
+# videos
+Videos cove play top center 82 82 14 54 18
+
+# books
+Books cove library top center 82 82 14 54 18
+
+# activity
+Activity island heart top center 82 82 14 54 18

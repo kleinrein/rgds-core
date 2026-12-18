@@ -29,8 +29,10 @@ out = []
 for panel, ts in sorted(flips.items()):
     ts = sorted(set(ts))
     gaps = [(b - a) / 1e6 for a, b in zip(ts, ts[1:])]
-    secs = (ts[-1] - ts[0]) / 1e9 if len(ts) > 1 else 1
+    # N timestamps span N - 1 refresh intervals. Counting the first flip
+    # again can make a missed refresh look like a perfect 60 Hz run.
+    rate = len(gaps) * 1e9 / (ts[-1] - ts[0]) if gaps else float("nan")
     hitches = sum(1 for g in gaps if g > 25)
     long_ = sum(1 for g in gaps if g > 45)
-    out.append(f"panel{panel} {len(ts) / secs:.2f}/s hitch>25ms {hitches} >45ms {long_} max {max(gaps):.0f}ms")
+    out.append(f"panel{panel} {rate:.2f}/s hitch>25ms {hitches} >45ms {long_} max {max(gaps, default=0):.0f}ms")
 print(" | ".join(out) + f" | emulated {frames} not-shown {notshown}")

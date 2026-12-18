@@ -115,7 +115,7 @@ void App::prepare_render_assets() {
     }
     if (world_visible() && !o.game_menu && preferences.background && !surfaces.empty()) {
         media.warm(surfaces.front().renderer, world().scene);
-        if (playing_world() && world().reef) {
+        if (playing_world() && world().reef()) {
             media.warm(surfaces.front().renderer, world().base);
         }
         media.warm(surfaces.back().renderer, world().base);

@@ -519,6 +519,7 @@ class App {
     void motion_input(int code);
     void move_element(uint32_t id, int& x, int& y, int width, int height, bool focused, int clip_top = 0,
                       int clip_bottom = 480, int clip_left = 0, int clip_right = 640);
+    SDL_Texture* tile_canvas = nullptr;
     SDL_Texture* view_canvas = nullptr;
     SDL_Texture *view_previous = nullptr, *view_presented = nullptr;
     bool view_snapshot_ready = false, view_previous_ready = false;
@@ -641,6 +642,11 @@ class App {
         bool open = false, playing = false, study = true, missed = false, won = false;
         int cursor = 0, progress = 0, length = 3, step = 0, tempo = 120;
         Uint32 next = 0, seed = 1;
+        Uint32 last_tick = 0;
+        int phase = 0, switches = 0;
+        int needle() const { return 560 - std::abs(phase / 1000 - 480); }
+        int band() const { return 46 - progress * 5; }
+        int target() const { return 160 + 64 * sequence[progress % 6]; }
         std::array<int, 8> sequence{};
         std::array<unsigned, 4> notes{0x11, 0x44, 0xAA, 0x80};
     } toy;
@@ -660,6 +666,13 @@ class App {
     SDL_Rect world_quick_box(int slot, int count) const;
     bool world_quick_move(int code);
     void world_quick_panel(SDL_Renderer* r, int y, bool lower);
+    void puzzle_panel(SDL_Renderer* r, int y, bool lower);
+    void puzzle_key(int code);
+    SDL_Rect puzzle_box(int slot) const;
+    int puzzle_count() const;
+    void puzzle_setup();
+    void challenge_panel(SDL_Renderer* r, int y, bool lower);
+    void challenge_key(int code);
     void toy_start();
     void toy_round();
     void toy_key(int code);
@@ -705,7 +718,18 @@ class App {
     }
 
     int board_columns() const {
-        if (settings.page == Page::Appearance) return 1;
+        if (settings.page == Page::Appearance || paged_board()) return 1;
+        using M = World::MenuView;
+        switch (world().menu_view) {
+        case M::Splash: case M::Postal: return 2;
+        case M::Court: case M::Garage: case M::Contact: return 3;
+        case M::Playhouse: case M::Bamboo: case M::Observatory:
+        case M::Stereo: case M::Market: return 4;
+        case M::Console: case M::Cabinet: return 2;
+        case M::Mixer: return 6;
+        case M::Binder: return 3;
+        default: break;
+        }
         if (world().finish == World::Finish::LCD || world().finish == World::Finish::Leather) return 3;
         return world_tiles_vertical() ? 4 : 2;
     }
@@ -720,6 +744,9 @@ class App {
     void board_draw(SDL_Renderer* r, int y);
     std::pair<std::string, std::string> board_item(int slot);
     void board_top(SDL_Renderer* r, int y);
+    void library_tile(SDL_Renderer* r, int index, int cx, int y, double distance, bool selected);
+    void library_info(SDL_Renderer* r, int y, const fs::path& box, const std::string& developer);
+    void detail_surface(SDL_Renderer* r, SDL_Rect box, bool focused, World::MenuView style);
     void world_game(SDL_Renderer* r, int y, const fs::path& box, const std::string& developer);
     void world_summary(SDL_Renderer* r, int y, SettingsIcon symbol, const std::string& heading,
                        const std::string& message);
@@ -738,6 +765,7 @@ class App {
         }
     }
     void reveal_panel(SDL_Renderer* r, int y, bool lower);
+    void world_characters(SDL_Renderer* r, int y, int opacity);
     void world_background(SDL_Renderer* r, int y, int height, bool lower);
     void world_caption(SDL_Renderer* r, int y, const std::string& title);
     Theme light_theme = default_theme(), dark_theme = default_dark_theme();
@@ -4367,9 +4395,28 @@ class App {
     struct HomeTile {
         SDL_Rect box;
         size_t index;
+        int angle = 0;
+        bool contains(int x, int y) const {
+            if (!angle) return point_in(box, x, y);
+            const double a = angle * 3.141592653589793 / 180.;
+            const double dx = x - box.x - box.w / 2, dy = y - box.y - box.h / 2;
+            return std::abs(dx * std::cos(a) + dy * std::sin(a)) < box.w / 2 &&
+                   std::abs(dy * std::cos(a) - dx * std::sin(a)) < box.h / 2;
+        }
     };
 
     std::vector<HomeTile> world_tiles() const;
+    std::vector<HomeTile> arranged_tiles(const std::vector<size_t>& apps) const;
+    bool arranged_move(int code);
+    void arranged_home(SDL_Renderer* r, int y, const std::vector<HomeTile>& tiles);
+    void menu_surface(SDL_Renderer* r, SDL_Rect b, bool focus);
+    void menu_backdrop(SDL_Renderer* r, int y);
+    void menu_entry(SDL_Renderer* r, SDL_Rect b, int slot, const std::string& title, bool focus, bool pressed,
+                    const std::function<void(int, int, int)>& icon);
+    bool paged_board() const {
+        using M = World::MenuView;
+        return settings.page == Page::Settings && (world().menu_view == M::Timetable || world().menu_view == M::Journal);
+    }
     void world_tile(SDL_Renderer* r, int y, const HomeTile& tile);
     void world_case(SDL_Renderer* r, SDL_Rect b, bool selected, bool cartridge);
     const char* world_section(int section) const;
@@ -4690,6 +4737,8 @@ class App {
         raw_touch_seen = sdl_touch_seen = false;
         carousel.dragging = false;
         volume_drag = false;
+        if (tile_canvas) s.DestroyTexture(tile_canvas);
+        tile_canvas = nullptr;
         clear_view_canvases();
         view_canvas_failed = top_canvas_failed = gesture_canvas_failed = cc_page_failed = cc_layer_failed = false;
         page_drag.reset();
@@ -5627,9 +5676,12 @@ public:
 #include "launcher/artwork_actions.hpp"
 #include "launcher/text_edit.hpp"
 #include "launcher/appearance.hpp"
+#include "launcher/world_layout.hpp"
+#include "launcher/world_detail.hpp"
 #include "launcher/world_scene.hpp"
 #include "launcher/world_unlock.hpp"
 #include "launcher/world_menu.hpp"
+#include "launcher/world_puzzles.hpp"
 #include "launcher/world_play.hpp"
 #include "launcher/ds_profile_ui.hpp"
 #include "launcher/system_settings.hpp"

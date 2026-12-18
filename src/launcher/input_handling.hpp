@@ -1119,6 +1119,10 @@ void App::touch(int x, int y) {
         return;
     }
     if (world_board()) {
+        if (paged_board() && x >= 574 && y >= 82 && y < 414) {
+            board_focus(board_slot() % 6 + (y < 248 ? 0 : 6));
+            return;
+        }
         for (int slot = 0; slot < board_count(); ++slot) {
             if (point_in(board_box(slot), x, y)) {
                 board_focus(slot);

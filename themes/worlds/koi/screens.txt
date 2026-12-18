@@ -1,0 +1,124 @@
+# screen layout icon bar heading opacity pitch enterX enterY bend
+
+# library
+Library cove library top center 82 86 0 54 -32
+LibraryOptions cove library top center 118 86 0 54 -32
+SystemDefaults cove library top center 82 86 0 54 -32
+StartingGames cove play top center 118 86 0 54 -32
+Homebrew cove globe top center 82 86 0 54 -32
+RomSetup cove library top center 82 86 0 54 -32
+Discover cove library top center 82 86 0 54 -32
+Systems cove grid top center 82 86 0 54 -32
+
+# settings
+Settings island settings top center 82 86 0 54 -32
+Placeholder cove settings top center 82 86 0 54 -32
+Confirm cove settings top center 66 86 0 54 -32
+Timezone cove clock top center 66 86 0 54 -32
+System cove settings top center 118 86 0 54 -32
+DeviceInfo cove display top center 82 86 0 54 -32
+Maintenance cove update top center 82 86 0 54 -32
+Startup cove play top center 82 86 0 54 -32
+BootWarning cove shutdown top center 82 86 0 54 -32
+Welcome cove globe top center 82 86 0 54 -32
+
+# display
+Display cove sun top center 82 86 0 54 -32
+DisplayOptions cove display top center 118 86 0 54 -32
+Colours cove palette top center 82 86 0 54 -32
+Motion cove motion top center 82 86 0 54 -32
+Appearance cove palette top center 82 86 0 54 -32
+
+# power
+Power cove power top center 120 86 0 54 -32
+BatteryHealth cove power top center 120 86 0 54 -32
+
+# sound
+Sound cove sound top center 118 86 0 54 -32
+MenuSounds cove music top center 120 86 0 54 -32
+Haptics cove motion top center 120 86 0 54 -32
+Microphone cove sound top center 120 86 0 54 -32
+
+# control
+Controls cove games top center 118 86 0 54 -32
+DSControls cove games top center 120 86 0 54 -32
+StickCalibration cove games top center 120 86 0 54 -32
+
+# network
+Network cove wifi top left 66 86 0 54 -32
+Wifi cove wifi top left 66 86 0 54 -32
+Bluetooth cove wifi top left 66 86 0 54 -32
+PlayTogether cove wifi top left 82 86 0 54 -32
+Nearby cove wifi top left 66 86 0 54 -32
+
+# profiles
+Profiles cove profile top center 120 86 0 54 -32
+ProfilePicker cove profile top center 120 86 0 54 -32
+ProfileEdit cove profile top center 118 86 0 54 -32
+ProfileChoose cove palette top center 120 86 0 54 -32
+ProfileGames cove profile top center 120 86 0 54 -32
+ProfileGameRules cove profile top center 120 86 0 54 -32
+PinPad cove profile top center 120 86 0 54 -32
+KidHome cove heart top center 120 86 0 54 -32
+
+# game
+QuickMenu island games top center 82 86 0 54 -32
+LeaveGame cove shutdown top center 66 86 0 54 -32
+GameOptions cove games top center 118 86 0 54 -32
+GameSwitcher cove games top center 82 86 0 54 -32
+Rewind cove motion top center 82 86 0 54 -32
+Cheats cove game top center 66 86 0 54 -32
+GameInfo cove game top center 66 86 0 54 -32
+SaveGallery cove files top center 82 86 0 54 -32
+EmulatorOptions cove settings top center 82 86 0 54 -32
+Graphics cove display top center 82 86 0 54 -32
+PlayGraphics cove display top center 82 86 0 54 -32
+ShaderPicker cove display top center 82 86 0 54 -32
+ApplyShader cove display top center 82 86 0 54 -32
+KidMenu cove games top center 82 86 0 54 -32
+
+# album
+Album cove album top left 120 86 0 54 -32
+Photo cove wallpaper top center 120 86 0 54 -32
+GameArtwork cove wallpaper top center 120 86 0 54 -32
+Scraper cove update top center 120 86 0 54 -32
+AlbumViewer cove album top center 120 86 0 54 -32
+
+# files
+Files cove files top left 66 86 0 54 -32
+PortFiles cove files top left 66 86 0 54 -32
+
+# journal
+Journal cove clock top left 118 86 0 54 -32
+Statistics cove clock top left 120 86 0 54 -32
+Passport cove clock top left 120 86 0 54 -32
+Achievements cove heart top center 120 86 0 54 -32
+
+# apps
+Store cove apps top center 118 86 0 54 -32
+
+# keyboard
+Keyboard cove type top center 66 86 0 54 -32
+
+# chat
+ChatLobby cove chat top center 82 86 0 54 -32
+ChatRoom cove chat top center 82 86 0 54 -32
+ChatNaming cove type top center 66 86 0 54 -32
+
+# voice
+Voice cove sound top center 82 86 0 54 -32
+
+# music
+Music cove music top left 82 86 0 54 -32
+
+# home
+Home cove globe top center 82 86 0 54 -32
+
+# videos
+Videos cove play top center 82 86 0 54 -32
+
+# books
+Books cove library top center 82 86 0 54 -32
+
+# activity
+Activity cove heart top center 82 86 0 54 -32

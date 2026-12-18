@@ -725,6 +725,27 @@ bool DrmOut::dmabuf_plane(int buf, DmabufPlane& out) const {
   return true;
 }
 
+u32* DrmOut::acquire_free() {
+  for (int i = 0; i < nbufs_; ++i) {
+    if (!bufs_[i].busy) {
+      cur_ = i;
+      if (!gpu_writes_) {
+        dmaheap::sync_begin_write(bufs_[i].fd);
+      }
+      return bufs_[i].px;
+    }
+  }
+  return nullptr;
+}
+
+u32* DrmOut::try_begin_frame() {
+  std::unique_lock<std::mutex> lk(g_m, std::try_to_lock);
+  if (!lk || dead_ || fd_ < 0 || gpu_writes_ || cur_ >= 0) {
+    return nullptr;
+  }
+  return acquire_free();
+}
+
 u32* DrmOut::begin_frame() {
   std::unique_lock<std::mutex> lk(g_m);
   if (dead_ || fd_ < 0) {
@@ -735,14 +756,8 @@ u32* DrmOut::begin_frame() {
     if (dead_) {
       return nullptr;
     }
-    for (int i = 0; i < nbufs_; ++i) {
-      if (!bufs_[i].busy) {
-        cur_ = i;
-        if (!gpu_writes_) {
-          dmaheap::sync_begin_write(bufs_[i].fd);
-        }
-        return bufs_[i].px;
-      }
+    if (u32* pixels = acquire_free()) {
+      return pixels;
     }
     // All three taken: this wait is the vsync.
     if (pending_ < 0) {

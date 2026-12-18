@@ -6,6 +6,42 @@ bool App::world_stage() const {
            ((settings.page == Page::Library && home_menu && preferences.home_layout == 1) || world_board());
 }
 
+void App::world_characters(SDL_Renderer* r, int y, int opacity) {
+    using H = World::HomeView;
+    const double t = preferences.animations ? world_frame * .001 : 0.;
+    if (world().home_view == H::Friends) {
+        for (int cx : {124, 511}) {
+            const bool blink = std::fmod(t + (cx == 124 ? 0. : 1.4), 3.2) > 3.02;
+            for (int sign : {-1, 1}) {
+                const int x = cx + sign * 33, h = blink ? 4 : 24;
+                alpha_round(r, x - 9, y + 192 - h / 2, 18, h, 9, {83,43,61}, opacity);
+                if (!blink) {
+                    alpha_round(r, x - 6, y + 184, 7, 7, 3, {255,255,255}, opacity);
+                    alpha_round(r, x + 2, y + 195, 4, 4, 2, {255,232,221}, opacity);
+                }
+            }
+        }
+    } else if (world().home_view == H::Palace) {
+        for (auto [x, top] : {std::pair{224,78}, {416,78}, {320,35}, {320,94}}) {
+            const int d = 6 + int(5 * std::sin(4 * t + x + top));
+            blend_rect(r, x - d, y + top - 1, d * 2, 3, {255,252,214}, opacity);
+            blend_rect(r, x - 1, y + top - d, 3, d * 2, {255,252,214}, opacity);
+        }
+    } else if (world().home_view == H::Pool) {
+        // Droplets fly out from both sides of the swim ring.
+        for (int sign : {-1, 1}) {
+            for (int i = 0; i < 5; ++i) {
+                const double u = std::fmod(t * .85 + .2 * i, 1.);
+                const int x = 195 + sign * (137 + int(50 * u));
+                const int top = y + 233 - int((54 + 11 * (i % 3)) * 4 * u * (1 - u));
+                const int w = 6 + i;
+                alpha_round(r, x, top, w, w + 4, w / 2, {255,255,242}, opacity);
+                alpha_round(r, x + 2, top + 3, w - 4, w - 2, 3, {61,199,223}, opacity);
+            }
+        }
+    }
+}
+
 void App::world_background(SDL_Renderer* r, int y, int height, bool lower) {
     const auto& pack = world();
     const bool stage = world_stage();
@@ -17,11 +53,12 @@ void App::world_background(SDL_Renderer* r, int y, int height, bool lower) {
                                   settings.page == Page::ProfilePicker || vt.open || (music_open && music.loaded())));
     // Blend straight onto the cleared panel. Folding the background veil into the bitmap alpha
     // saves a second full-panel blend on both screens.
-    const int opacity = stage || full ? 255 : library ? (lower ? 204 : 196)
+    const int opacity = stage || full ? 255 : library ? (lower ? (pack.library_view == World::MenuView::Grid ? 204 : 46) : 196)
                                                    : (world_view().opacity * (lower ? 118 : 197) + 127) / 255;
     if (!opacity || !media.draw(r, lower ? pack.base : pack.scene, {0, y, 640, height}, false, opacity, true)) {
         return;
     }
+    if (!lower) world_characters(r, y, opacity);
     if (lower && settings.page != Page::Library && !world_board()) {
         return;
     }
@@ -81,7 +118,7 @@ void App::world_background(SDL_Renderer* r, int y, int height, bool lower) {
             alpha_round(r, x - 5, y + 176, 10, 10, 5, {228, 171, 85}, 255);
             alpha_round(r, x - 3, y + 177, 5, 4, 2, {255, 248, 190}, 133 + int(world_pop() * 121));
         }
-    } else if (hero && pack.reef && home_menu && settings.page == Page::Library) {
+    } else if (hero && pack.reef() && home_menu && settings.page == Page::Library) {
         for (int i = 0; i < 3; ++i) {
             const double phase = t * .46 + i * .57;
             const int side = home_selected % 2 ? 1 : -1;
@@ -90,7 +127,7 @@ void App::world_background(SDL_Renderer* r, int y, int height, bool lower) {
                        side < 0);
         }
     }
-    if (hero && pack.finish == F::Standard && !pack.reef && home_menu && settings.page == Page::Library && preferences.animations) {
+    if (hero && pack.finish == F::Standard && !pack.reef() && home_menu && settings.page == Page::Library && preferences.animations) {
         // A drowsy companion. Choosing a cartridge interrupts its sleep.
         const double p = world_pop();
         if (p > .05) {
@@ -298,12 +335,10 @@ void App::world_summary(SDL_Renderer* r, int y, SettingsIcon symbol, const std::
     if (!detail) {
         using F = World::Finish;
         const auto& pack = world();
-        const bool side = pack.finish == F::Frost || pack.finish == F::Terminal;
-        const bool desk = pack.finish == F::Leather;
         const bool pocket = pack.finish == F::Standard && !pack.glass;
-        const int cx = side ? pack.icon_x : pocket ? 94 : 320;
-        const int cy = y + (pocket ? 258 : desk ? 214 : 186) - (pocket ? 0 : lift);
-        const int size = pocket ? 48 : desk ? 148 : 128;
+        const int cx = pocket ? 94 : pack.icon_x;
+        const int cy = y + (pocket ? 258 : pack.icon_y) - (pocket ? 0 : lift);
+        const int size = pocket ? 48 : pack.icon_size;
         if (!world_icon(r, artwork, cx - size / 2, cy - size / 2, size)) {
             badge(cx, cy, size);
         }
@@ -320,7 +355,7 @@ void App::world_summary(SDL_Renderer* r, int y, SettingsIcon symbol, const std::
     case ScreenLayout::Cove: {
         // Leave a window on the reef above a floating information tray.
         const int top = y + 284;
-        world_case(r, {24, top, 592, 170}, false, false);
+        detail_surface(r, {24, top, 592, 170}, false, world().detail_view());
         badge(104, top + 26 - lift, 114);
         title(178, top + 38, 414);
         // Beside the badge, under the title: the badge reaches top + 83 and would cut a centred first line.
@@ -329,14 +364,14 @@ void App::world_summary(SDL_Renderer* r, int y, SettingsIcon symbol, const std::
     }
     case ScreenLayout::Island:
         badge(320, y + 179 - lift, 148);
-        world_case(r, {32, y + 282, 576, 172}, false, false);
+        detail_surface(r, {32, y + 282, 576, 172}, false, world().detail_view());
         centered_wrapped(r, heading, y + 302, 26, 530, 1, "ink");
         centered_wrapped(r, locale.text(message), y + 350, 20, 524, 3, "ink");
         break;
     case ScreenLayout::Ledger: {
         // A clipped notebook with the page subject on the left and a ruled description on the right.
         const int top = y + 256;
-        world_case(r, {28, top, 584, 194}, false, false);
+        detail_surface(r, {28, top, 584, 194}, false, world().detail_view());
         if (world().finish == World::Finish::Leather ||
             (world().finish == World::Finish::Standard && !world().glass)) {
             for (int i = 0; i < 14; ++i)
@@ -350,7 +385,7 @@ void App::world_summary(SDL_Renderer* r, int y, SettingsIcon symbol, const std::
     }
     case ScreenLayout::Ticket: {
         const int top = y + 248;
-        world_case(r, {22, top, 596, 208}, false, false);
+        detail_surface(r, {22, top, 596, 208}, false, world().detail_view());
         for (int i = 0; i < 8; ++i) {
             rect(r, 508, top + 12 + i * 10, 2, 6, "line");
         }
@@ -409,6 +444,7 @@ std::vector<App::HomeTile> App::world_tiles() const {
         }
     };
     auto apps = home_apps();
+    if (pack.home_view != World::HomeView::Rows) return arranged_tiles(apps);
     if (pack.finish == World::Finish::LCD) {
         std::vector<size_t> items{1, last_played_tile, 2, 3, 0};
         items.insert(items.end(), apps.begin(), apps.end());

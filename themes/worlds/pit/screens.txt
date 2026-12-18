@@ -1,0 +1,124 @@
+# screen layout icon bar heading opacity pitch enterX enterY bend
+
+# library
+Library island library top left 82 76 110 0 0
+LibraryOptions island library top left 106 76 110 0 0
+SystemDefaults island library top left 82 76 110 0 0
+StartingGames island play top left 106 76 110 0 0
+Homebrew island globe top left 82 76 110 0 0
+RomSetup island library top left 82 76 110 0 0
+Discover island library top left 82 76 110 0 0
+Systems island grid top left 82 76 110 0 0
+
+# settings
+Settings ticket settings top left 82 76 110 0 0
+Placeholder island settings top left 82 76 110 0 0
+Confirm island settings top left 66 76 110 0 0
+Timezone island clock top left 66 76 110 0 0
+System island settings top left 106 76 110 0 0
+DeviceInfo island display top left 82 76 110 0 0
+Maintenance island update top left 82 76 110 0 0
+Startup island play top left 82 76 110 0 0
+BootWarning island shutdown top left 82 76 110 0 0
+Welcome island globe top left 82 76 110 0 0
+
+# display
+Display island sun top left 82 76 110 0 0
+DisplayOptions island display top left 106 76 110 0 0
+Colours island palette top left 82 76 110 0 0
+Motion island motion top left 82 76 110 0 0
+Appearance island palette top left 82 76 110 0 0
+
+# power
+Power island power top left 120 76 110 0 0
+BatteryHealth island power top left 120 76 110 0 0
+
+# sound
+Sound island sound top left 106 76 110 0 0
+MenuSounds island music top left 120 76 110 0 0
+Haptics island motion top left 120 76 110 0 0
+Microphone island sound top left 120 76 110 0 0
+
+# control
+Controls island games top left 106 76 110 0 0
+DSControls island games top left 120 76 110 0 0
+StickCalibration island games top left 120 76 110 0 0
+
+# network
+Network island wifi top left 66 76 110 0 0
+Wifi island wifi top left 66 76 110 0 0
+Bluetooth island wifi top left 66 76 110 0 0
+PlayTogether island wifi top left 82 76 110 0 0
+Nearby island wifi top left 66 76 110 0 0
+
+# profiles
+Profiles island profile top left 120 76 110 0 0
+ProfilePicker island profile top left 120 76 110 0 0
+ProfileEdit island profile top left 106 76 110 0 0
+ProfileChoose island palette top left 120 76 110 0 0
+ProfileGames island profile top left 120 76 110 0 0
+ProfileGameRules island profile top left 120 76 110 0 0
+PinPad island profile top left 120 76 110 0 0
+KidHome island heart top left 120 76 110 0 0
+
+# game
+QuickMenu ticket games top left 82 76 110 0 0
+LeaveGame island shutdown top left 66 76 110 0 0
+GameOptions island games top left 106 76 110 0 0
+GameSwitcher island games top left 82 76 110 0 0
+Rewind island motion top left 82 76 110 0 0
+Cheats island game top left 66 76 110 0 0
+GameInfo island game top left 66 76 110 0 0
+SaveGallery island files top left 82 76 110 0 0
+EmulatorOptions island settings top left 82 76 110 0 0
+Graphics island display top left 82 76 110 0 0
+PlayGraphics island display top left 82 76 110 0 0
+ShaderPicker island display top left 82 76 110 0 0
+ApplyShader island display top left 82 76 110 0 0
+KidMenu island games top left 82 76 110 0 0
+
+# album
+Album island album top center 120 76 110 0 0
+Photo island wallpaper top left 120 76 110 0 0
+GameArtwork island wallpaper top left 120 76 110 0 0
+Scraper island update top left 120 76 110 0 0
+AlbumViewer island album top left 120 76 110 0 0
+
+# files
+Files island files top left 66 76 110 0 0
+PortFiles island files top left 66 76 110 0 0
+
+# journal
+Journal island clock top center 106 76 110 0 0
+Statistics island clock top center 120 76 110 0 0
+Passport island clock top center 120 76 110 0 0
+Achievements island heart top left 120 76 110 0 0
+
+# apps
+Store island apps top left 106 76 110 0 0
+
+# keyboard
+Keyboard island type top left 66 76 110 0 0
+
+# chat
+ChatLobby island chat top left 82 76 110 0 0
+ChatRoom island chat top left 82 76 110 0 0
+ChatNaming island type top left 66 76 110 0 0
+
+# voice
+Voice island sound top left 82 76 110 0 0
+
+# music
+Music island music top left 82 76 110 0 0
+
+# home
+Home island globe top left 82 76 110 0 0
+
+# videos
+Videos island play top left 82 76 110 0 0
+
+# books
+Books island library top left 82 76 110 0 0
+
+# activity
+Activity island heart top left 82 76 110 0 0

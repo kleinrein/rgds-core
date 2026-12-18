@@ -44,7 +44,7 @@ void App::configure_sounds() {
     // Music belongs to the home, library and settings; not to the in-game
     // menu, the microphone test, sleep or a launch in progress.
     sounds.configure_music(
-        preferences.menu_music && !(playing_world() && !world().reef) && !probe && !o.game_menu &&
+        preferences.menu_music && !(playing_world() && world().activity == World::Activity::Beats) && !probe && !o.game_menu &&
             !sleep_audio_parked && !song && settings.page != Page::Microphone && !launching && !vt.open,
         preferences.music_volume, world().music.empty() ? asset_path("music") / "menu.wav" : world().music,
         asset_path("music") / "menu.wav");

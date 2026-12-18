@@ -1,0 +1,124 @@
+# screen layout icon bar heading opacity pitch enterX enterY bend
+
+# library
+Library ledger library top left 82 82 -83 8 24
+LibraryOptions ledger library top left 106 82 -83 8 24
+SystemDefaults ledger library top left 82 82 -83 8 24
+StartingGames ledger play top left 106 82 -83 8 24
+Homebrew ledger globe top left 82 82 -83 8 24
+RomSetup ledger library top left 82 82 -83 8 24
+Discover ledger library top left 82 82 -83 8 24
+Systems ledger grid top left 82 82 -83 8 24
+
+# settings
+Settings ticket settings top left 82 82 -83 8 24
+Placeholder ledger settings top left 82 82 -83 8 24
+Confirm ledger settings top left 66 82 -83 8 24
+Timezone ledger clock top left 66 82 -83 8 24
+System ledger settings top left 106 82 -83 8 24
+DeviceInfo ledger display top left 82 82 -83 8 24
+Maintenance ledger update top left 82 82 -83 8 24
+Startup ledger play top left 82 82 -83 8 24
+BootWarning ledger shutdown top left 82 82 -83 8 24
+Welcome ledger globe top left 82 82 -83 8 24
+
+# display
+Display ledger sun top left 82 82 -83 8 24
+DisplayOptions ledger display top left 106 82 -83 8 24
+Colours ledger palette top left 82 82 -83 8 24
+Motion ledger motion top left 82 82 -83 8 24
+Appearance ledger palette top left 82 82 -83 8 24
+
+# power
+Power ledger power top left 120 82 -83 8 24
+BatteryHealth ledger power top left 120 82 -83 8 24
+
+# sound
+Sound ledger sound top left 106 82 -83 8 24
+MenuSounds ledger music top left 120 82 -83 8 24
+Haptics ledger motion top left 120 82 -83 8 24
+Microphone ledger sound top left 120 82 -83 8 24
+
+# control
+Controls ledger games top left 106 82 -83 8 24
+DSControls ledger games top left 120 82 -83 8 24
+StickCalibration ledger games top left 120 82 -83 8 24
+
+# network
+Network ledger wifi top left 66 82 -83 8 24
+Wifi ledger wifi top left 66 82 -83 8 24
+Bluetooth ledger wifi top left 66 82 -83 8 24
+PlayTogether ledger wifi top left 82 82 -83 8 24
+Nearby ledger wifi top left 66 82 -83 8 24
+
+# profiles
+Profiles ledger profile top left 120 82 -83 8 24
+ProfilePicker ledger profile top left 120 82 -83 8 24
+ProfileEdit ledger profile top left 106 82 -83 8 24
+ProfileChoose ledger palette top left 120 82 -83 8 24
+ProfileGames ledger profile top left 120 82 -83 8 24
+ProfileGameRules ledger profile top left 120 82 -83 8 24
+PinPad ledger profile top left 120 82 -83 8 24
+KidHome ledger heart top left 120 82 -83 8 24
+
+# game
+QuickMenu ticket games top left 82 82 -83 8 24
+LeaveGame ledger shutdown top left 66 82 -83 8 24
+GameOptions ledger games top left 106 82 -83 8 24
+GameSwitcher ledger games top left 82 82 -83 8 24
+Rewind ledger motion top left 82 82 -83 8 24
+Cheats ledger game top left 66 82 -83 8 24
+GameInfo ledger game top left 66 82 -83 8 24
+SaveGallery ledger files top left 82 82 -83 8 24
+EmulatorOptions ledger settings top left 82 82 -83 8 24
+Graphics ledger display top left 82 82 -83 8 24
+PlayGraphics ledger display top left 82 82 -83 8 24
+ShaderPicker ledger display top left 82 82 -83 8 24
+ApplyShader ledger display top left 82 82 -83 8 24
+KidMenu ledger games top left 82 82 -83 8 24
+
+# album
+Album ledger album top center 120 82 -83 8 24
+Photo ledger wallpaper top left 120 82 -83 8 24
+GameArtwork ledger wallpaper top left 120 82 -83 8 24
+Scraper ledger update top left 120 82 -83 8 24
+AlbumViewer ledger album top left 120 82 -83 8 24
+
+# files
+Files ledger files top left 66 82 -83 8 24
+PortFiles ledger files top left 66 82 -83 8 24
+
+# journal
+Journal ledger clock top center 106 82 -83 8 24
+Statistics ledger clock top center 120 82 -83 8 24
+Passport ledger clock top center 120 82 -83 8 24
+Achievements ledger heart top left 120 82 -83 8 24
+
+# apps
+Store ledger apps top left 106 82 -83 8 24
+
+# keyboard
+Keyboard ledger type top left 66 82 -83 8 24
+
+# chat
+ChatLobby ledger chat top left 82 82 -83 8 24
+ChatRoom ledger chat top left 82 82 -83 8 24
+ChatNaming ledger type top left 66 82 -83 8 24
+
+# voice
+Voice ledger sound top left 82 82 -83 8 24
+
+# music
+Music ledger music top left 82 82 -83 8 24
+
+# home
+Home ledger globe top left 82 82 -83 8 24
+
+# videos
+Videos ledger play top left 82 82 -83 8 24
+
+# books
+Books ledger library top left 82 82 -83 8 24
+
+# activity
+Activity ledger heart top left 82 82 -83 8 24

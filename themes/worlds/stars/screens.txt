@@ -1,0 +1,124 @@
+# screen layout icon bar heading opacity pitch enterX enterY bend
+
+# library
+Library island library top center 82 80 32 -44 45
+LibraryOptions island library top center 118 80 32 -44 45
+SystemDefaults island library top center 82 80 32 -44 45
+StartingGames island play top center 118 80 32 -44 45
+Homebrew island globe top center 82 80 32 -44 45
+RomSetup island library top center 82 80 32 -44 45
+Discover island library top center 82 80 32 -44 45
+Systems island grid top center 82 80 32 -44 45
+
+# settings
+Settings island settings top center 82 80 32 -44 45
+Placeholder island settings top center 82 80 32 -44 45
+Confirm island settings top center 66 80 32 -44 45
+Timezone island clock top center 66 80 32 -44 45
+System island settings top center 118 80 32 -44 45
+DeviceInfo island display top center 82 80 32 -44 45
+Maintenance island update top center 82 80 32 -44 45
+Startup island play top center 82 80 32 -44 45
+BootWarning island shutdown top center 82 80 32 -44 45
+Welcome island globe top center 82 80 32 -44 45
+
+# display
+Display island sun top center 82 80 32 -44 45
+DisplayOptions island display top center 118 80 32 -44 45
+Colours island palette top center 82 80 32 -44 45
+Motion island motion top center 82 80 32 -44 45
+Appearance island palette top center 82 80 32 -44 45
+
+# power
+Power island power top center 120 80 32 -44 45
+BatteryHealth island power top center 120 80 32 -44 45
+
+# sound
+Sound island sound top center 118 80 32 -44 45
+MenuSounds island music top center 120 80 32 -44 45
+Haptics island motion top center 120 80 32 -44 45
+Microphone island sound top center 120 80 32 -44 45
+
+# control
+Controls island games top center 118 80 32 -44 45
+DSControls island games top center 120 80 32 -44 45
+StickCalibration island games top center 120 80 32 -44 45
+
+# network
+Network island wifi top left 66 80 32 -44 45
+Wifi island wifi top left 66 80 32 -44 45
+Bluetooth island wifi top left 66 80 32 -44 45
+PlayTogether island wifi top left 82 80 32 -44 45
+Nearby island wifi top left 66 80 32 -44 45
+
+# profiles
+Profiles island profile top center 120 80 32 -44 45
+ProfilePicker island profile top center 120 80 32 -44 45
+ProfileEdit island profile top center 118 80 32 -44 45
+ProfileChoose island palette top center 120 80 32 -44 45
+ProfileGames island profile top center 120 80 32 -44 45
+ProfileGameRules island profile top center 120 80 32 -44 45
+PinPad island profile top center 120 80 32 -44 45
+KidHome island heart top center 120 80 32 -44 45
+
+# game
+QuickMenu island games top center 82 80 32 -44 45
+LeaveGame island shutdown top center 66 80 32 -44 45
+GameOptions island games top center 118 80 32 -44 45
+GameSwitcher island games top center 82 80 32 -44 45
+Rewind island motion top center 82 80 32 -44 45
+Cheats island game top center 66 80 32 -44 45
+GameInfo island game top center 66 80 32 -44 45
+SaveGallery island files top center 82 80 32 -44 45
+EmulatorOptions island settings top center 82 80 32 -44 45
+Graphics island display top center 82 80 32 -44 45
+PlayGraphics island display top center 82 80 32 -44 45
+ShaderPicker island display top center 82 80 32 -44 45
+ApplyShader island display top center 82 80 32 -44 45
+KidMenu island games top center 82 80 32 -44 45
+
+# album
+Album island album top left 120 80 32 -44 45
+Photo island wallpaper top center 120 80 32 -44 45
+GameArtwork island wallpaper top center 120 80 32 -44 45
+Scraper island update top center 120 80 32 -44 45
+AlbumViewer island album top center 120 80 32 -44 45
+
+# files
+Files island files top left 66 80 32 -44 45
+PortFiles island files top left 66 80 32 -44 45
+
+# journal
+Journal island clock top left 118 80 32 -44 45
+Statistics island clock top left 120 80 32 -44 45
+Passport island clock top left 120 80 32 -44 45
+Achievements island heart top center 120 80 32 -44 45
+
+# apps
+Store island apps top center 118 80 32 -44 45
+
+# keyboard
+Keyboard island type top center 66 80 32 -44 45
+
+# chat
+ChatLobby island chat top center 82 80 32 -44 45
+ChatRoom island chat top center 82 80 32 -44 45
+ChatNaming island type top center 66 80 32 -44 45
+
+# voice
+Voice island sound top center 82 80 32 -44 45
+
+# music
+Music island music top left 82 80 32 -44 45
+
+# home
+Home island globe top center 82 80 32 -44 45
+
+# videos
+Videos island play top center 82 80 32 -44 45
+
+# books
+Books island library top center 82 80 32 -44 45
+
+# activity
+Activity island heart top center 82 80 32 -44 45

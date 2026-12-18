@@ -72,6 +72,9 @@ public:
   // begin_frame/end_frame/flush/close may run on different threads for
   // different panels (one present lane each); the tier serialises them.
   u32* begin_frame() override;
+  // The emulation thread can aim an asynchronous snapshot at an idle buffer.
+  // Never wait for a flip or for the other panel to release the DRM lock.
+  u32* try_begin_frame();
   bool dmabuf_plane(int buf, DmabufPlane& out) const override;
 
   void set_gpu_writes(bool on) override { gpu_writes_ = on; }
@@ -95,6 +98,7 @@ public:
   int recent(u64 after, KmsFlips::Flip* out, int max) const;
 
 private:
+  u32* acquire_free();
   struct Buf {
     int fd = -1; // dma-heap buffer
     u32* px = nullptr;

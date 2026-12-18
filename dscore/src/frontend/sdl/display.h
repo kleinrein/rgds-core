@@ -473,12 +473,13 @@ private:
   void draw_gpu(const u32* const fb[SCREENS]);
   void draw_renderer(const u32* const fb[SCREENS], u32 width, u32 height,
                      const bool* enhanced); // draw() without sync()
+  u32* try_snapshot_buffer(const bool* sized, u32 width, u32 height);
   // On the present thread; sized[s]: screen s is width x height; tag: the frame's present tag. own: fb is this
   // window's private copy of the frame, which it may draw on (draw_scanout_async's stage, when no other window
   // reads it).
   void draw_scanout(u32* const fb[SCREENS], u32 width, u32 height, const bool* sized, int tag, bool own);
   void compose_canvas(const u32* const fb[SCREENS], u32 width, u32 height, const bool* sized, int lw, int lh);
-  void present_frame(u32* frame, int lw, int lh, int tag); // the bridge's hook on `frame`, then the tier's buffer
+  void present_frame(u32* frame, int lw, int lh, int tag, int native, bool filled = false);
   bool filter_frame(u32* px, int dp, const u32* frame, int lw, int lh); // screen_filter.h's copy, or false
   ScreenFilter filter_;                                                 // the present thread's (present_frame)
   u64 filter_frames_ = 0;                                               // DS_FILTER_DUMP's count

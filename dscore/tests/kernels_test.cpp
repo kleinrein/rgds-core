@@ -5,6 +5,7 @@
 // reference produces, on random planes covering every branch. On hosts
 // without NEON only the reference runs (as a smoke test).
 #include "core/gpu/kernels.h"
+#include "frontend/sdl/native_scanout.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -461,6 +462,32 @@ static void test_capture() {
 // scale_row at the destination widths that matter (the two boards' panels and
 // the window sizes), plus the degenerate ones: 1:1, downscale, and a width
 // that is not a multiple of the vector step.
+static void test_native_scanout() {
+  std::vector<u32> src(SCREEN_W * SCREEN_H);
+  for (u32 i = 0; i < src.size(); ++i) {
+    src[i] = i;
+  }
+  for (u32 w : {201u, 640u, 721u, 1024u}) {
+    const u32 h = w * 3 / 4, pitch = w + 13;
+    u16 runs[SCREEN_W + 1];
+    for (u32 x = 0; x <= SCREEN_W; ++x) {
+      runs[x] = static_cast<u16>((x * w + SCREEN_W - 1) / SCREEN_W);
+    }
+    std::vector<u32> row(w), dst(pitch * h, ~0u);
+    sdl::expand_native(src.data(), runs, row.data(), dst.data(), pitch, h);
+    for (u32 y = 0; y < h; ++y) {
+      for (u32 x = 0; x < pitch; ++x) {
+        const u32 want = x < w ? (y * SCREEN_H / h) * SCREEN_W + x * SCREEN_W / w : ~0u;
+        if (dst[y * pitch + x] != want) {
+          std::printf("native scanout w=%u x=%u y=%u mismatch\n", w, x, y);
+          ++failures;
+          return;
+        }
+      }
+    }
+  }
+}
+
 static void test_scale_row() {
   static const u32 widths[] = {1, 100, 255, 256, 257, 320, 512, 640, 720, 721, 1280, 1440};
   alignas(16) u32 src[256];
@@ -1088,6 +1115,7 @@ int main() {
   test_output();
   test_bmp_rows();
   test_capture();
+  test_native_scanout();
   test_scale_row();
   test_scale_row_grid();
   test_scale_row_straddle();

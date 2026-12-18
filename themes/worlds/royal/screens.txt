@@ -1,0 +1,124 @@
+# screen layout icon bar heading opacity pitch enterX enterY bend
+
+# library
+Library island library top center 82 81 0 -82 0
+LibraryOptions island library top center 118 81 0 -82 0
+SystemDefaults island library top center 82 81 0 -82 0
+StartingGames island play top center 118 81 0 -82 0
+Homebrew island globe top center 82 81 0 -82 0
+RomSetup island library top center 82 81 0 -82 0
+Discover island library top center 82 81 0 -82 0
+Systems island grid top center 82 81 0 -82 0
+
+# settings
+Settings island settings top center 82 81 0 -82 0
+Placeholder island settings top center 82 81 0 -82 0
+Confirm island settings top center 66 81 0 -82 0
+Timezone island clock top center 66 81 0 -82 0
+System island settings top center 118 81 0 -82 0
+DeviceInfo island display top center 82 81 0 -82 0
+Maintenance island update top center 82 81 0 -82 0
+Startup island play top center 82 81 0 -82 0
+BootWarning island shutdown top center 82 81 0 -82 0
+Welcome island globe top center 82 81 0 -82 0
+
+# display
+Display island sun top center 82 81 0 -82 0
+DisplayOptions island display top center 118 81 0 -82 0
+Colours island palette top center 82 81 0 -82 0
+Motion island motion top center 82 81 0 -82 0
+Appearance island palette top center 82 81 0 -82 0
+
+# power
+Power island power top center 120 81 0 -82 0
+BatteryHealth island power top center 120 81 0 -82 0
+
+# sound
+Sound island sound top center 118 81 0 -82 0
+MenuSounds island music top center 120 81 0 -82 0
+Haptics island motion top center 120 81 0 -82 0
+Microphone island sound top center 120 81 0 -82 0
+
+# control
+Controls island games top center 118 81 0 -82 0
+DSControls island games top center 120 81 0 -82 0
+StickCalibration island games top center 120 81 0 -82 0
+
+# network
+Network island wifi top left 66 81 0 -82 0
+Wifi island wifi top left 66 81 0 -82 0
+Bluetooth island wifi top left 66 81 0 -82 0
+PlayTogether island wifi top left 82 81 0 -82 0
+Nearby island wifi top left 66 81 0 -82 0
+
+# profiles
+Profiles island profile top center 120 81 0 -82 0
+ProfilePicker island profile top center 120 81 0 -82 0
+ProfileEdit island profile top center 118 81 0 -82 0
+ProfileChoose island palette top center 120 81 0 -82 0
+ProfileGames island profile top center 120 81 0 -82 0
+ProfileGameRules island profile top center 120 81 0 -82 0
+PinPad island profile top center 120 81 0 -82 0
+KidHome island heart top center 120 81 0 -82 0
+
+# game
+QuickMenu island games top center 82 81 0 -82 0
+LeaveGame island shutdown top center 66 81 0 -82 0
+GameOptions island games top center 118 81 0 -82 0
+GameSwitcher island games top center 82 81 0 -82 0
+Rewind island motion top center 82 81 0 -82 0
+Cheats island game top center 66 81 0 -82 0
+GameInfo island game top center 66 81 0 -82 0
+SaveGallery island files top center 82 81 0 -82 0
+EmulatorOptions island settings top center 82 81 0 -82 0
+Graphics island display top center 82 81 0 -82 0
+PlayGraphics island display top center 82 81 0 -82 0
+ShaderPicker island display top center 82 81 0 -82 0
+ApplyShader island display top center 82 81 0 -82 0
+KidMenu island games top center 82 81 0 -82 0
+
+# album
+Album island album top left 120 81 0 -82 0
+Photo island wallpaper top center 120 81 0 -82 0
+GameArtwork island wallpaper top center 120 81 0 -82 0
+Scraper island update top center 120 81 0 -82 0
+AlbumViewer island album top center 120 81 0 -82 0
+
+# files
+Files island files top left 66 81 0 -82 0
+PortFiles island files top left 66 81 0 -82 0
+
+# journal
+Journal island clock top left 118 81 0 -82 0
+Statistics island clock top left 120 81 0 -82 0
+Passport island clock top left 120 81 0 -82 0
+Achievements island heart top center 120 81 0 -82 0
+
+# apps
+Store island apps top center 118 81 0 -82 0
+
+# keyboard
+Keyboard island type top center 66 81 0 -82 0
+
+# chat
+ChatLobby island chat top center 82 81 0 -82 0
+ChatRoom island chat top center 82 81 0 -82 0
+ChatNaming island type top center 66 81 0 -82 0
+
+# voice
+Voice island sound top center 82 81 0 -82 0
+
+# music
+Music island music top left 82 81 0 -82 0
+
+# home
+Home island globe top center 82 81 0 -82 0
+
+# videos
+Videos island play top center 82 81 0 -82 0
+
+# books
+Books island library top center 82 81 0 -82 0
+
+# activity
+Activity island heart top center 82 81 0 -82 0

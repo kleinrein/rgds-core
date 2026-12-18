@@ -167,6 +167,84 @@ The mean elapsed time from frame start to presentation handoff includes waits.
 These are single short runs. At each scale the four frames from `DS_HIRES_DUMP=100:4` matched byte for byte
 across builds, including the 3D buffer, native and enhanced screens. The dumps precede the measurement window.
 
+### Mario Kart DS on the Plus at fixed 4×, 17 December 2026
+
+A full native screen now expands one row at a time directly into the panel buffer. On the Plus this avoids
+writing and rereading a 1024×768 canvas (6 MiB per frame). The bridge still sees the completed image and
+its actual pitch before the flip. Filtered, rotated, inset and manual views keep their previous paths.
+
+Releasing the launcher for direct tests can reset the CPU ceiling to 1.104 GHz even with the performance
+governor selected. The earlier smooth 3D and HeartGold comparisons on this date did not verify that ceiling.
+For these runs we applied the Performance CPU and GPU clock settings after taking the displays, targeting
+1.992 GHz CPU and 800 MHz GPU. We sampled both clocks at each endpoint and left thermal limits alone.
+
+Load the FreeBIOS AMCE starting grid at frame 13,343. Generate the replay with
+`python3 dscore/tools/mkdsin.py race.rec 19000 k13343:1:5000`. Run 900 frames on dual KMS with audio on,
+no microphone, frame skipping off, `DS_FRAME_EDGE=vblank DS_PACE=display DS_DIRECT_PRESENT=1 DS_REWIND=0`
+and `RGDS_VK_SCALE=4 RGDS_3D_SMOOTH=1 DS_ADAPTIVE=0`. Use seconds 1–13 relative to frame zero in
+`DS_CADENCE_LOG`. Count frame starts, measure start to handoff including waits, and count consecutive
+flip intervals above 25 ms separately for each panel. The replay holds A without steering and covers the
+start of the race. It cannot establish a sustained lock over a lap.
+
+| Run order | Emulated fps | Mean / p99 work (ms) | Frames over 16.715 ms | Panel 0 / 1 gaps |
+| --- | ---: | ---: | ---: | ---: |
+| Direct expansion | 59.75 | 11.74 / 17.99 | 21 | 3 / 3 |
+| Previous | 59.00 | 14.21 / 18.95 | 102 | 12 / 11 |
+| Previous | 59.08 | 13.94 / 19.15 | 78 | 10 / 10 |
+| Direct expansion | 59.58 | 11.91 / 17.39 | 16 | 5 / 5 |
+
+The last run finished at 1.800 GHz CPU and 68.75 °C. All other endpoint readings were 1.992 GHz.
+No mailbox drops were logged. A separate test hook hashed every third image before adding occasional test
+overlay pixels. All 65 samples on each panel matched between builds, excluding pitch padding.
+
+Deferring compilation with `DS_JIT_WARM=2` increased opening frame work. Vulkan's existing fragment store
+path beat `DS_LEAN_COPYOUT=1`. A wider initial pacing margin, immediate starts after a predicted late
+frame, and caching unchanged map regions gave no consistent improvement in panel cadence. Defaults remain
+unchanged for those paths.
+
+### Desert Hills full race on the Plus, 17 December 2026
+
+The enhanced screen can now use the snapshot worker to write directly into an idle KMS buffer.
+This removes a 640×480 copy on the present thread. A busy lane, unavailable buffer, padding,
+rotation, filters or extra views keep the staging path. The bridge receives the finished image
+before the flip. Set `DS_STAGE_ENHANCED=1` to force staging. All 148 sampled panel hashes matched
+in a separate 220-frame A/B check with queue drops disabled and a test overlay.
+
+Two temporary benchmark builds steered from the lower screen every 12 frames and reached the
+results screen. The steering logic is absent from the regular build. The input streams matched
+through frame 10,043 and then diverged. Generate the first run's controls with
+`python3 os/device-bench/dsin.py race.dsin 25703 < os/device-bench/desert-hills.input`.
+Use the FreeBIOS AMCE lineup state at frame 13,343, `--replay race.dsin --frames 11700 --stats-from 60`,
+and the fixed 4× settings above. Verify the finish visually because a replay can drift. Reapply
+the selected system Performance preset after borrowing the displays. Setting only the clock limits
+leaves the direct session's lower thermal thresholds active.
+
+The comparison window covers frames 60–11,319 from the countdown through the first run's finish.
+Gaps count flip intervals above 25 ms per panel. Temperatures are the first CPU sensor readings.
+The different starting temperatures, clock throttling and route variation limit comparisons.
+
+| Run | Start °C | Emulated fps | Mean / p99 work, ms | Panel 0 / 1 gaps |
+| --- | ---: | ---: | ---: | ---: |
+| Staged, live steering | 60.0 | 59.48 | 11.36 / 19.52 | 100 / 100 |
+| Direct, live steering | 52.5 | 59.74 | 10.47 / 17.53 | 49 / 50 |
+| Direct, regular build with recorded input | 61.7 | 59.72 | 11.10 / 17.67 | 52 / 52 |
+
+The regular build reached results in 3:07.198. Approximate lap rates were 59.91, 59.88 and
+59.40 fps. Lap three accounted for 39 of the 52 long intervals on each panel. The longest interval
+was 50 ms. Six frames per panel missed a busy presentation lane over the entire 11,700-frame run.
+The upper present thread's mean copy stage fell from 1.135 to 0.027 ms. The snapshot worker still
+writes the pixels. The table uses cadence start through handoff, including input polling.
+
+For a closer look, set `DS_CADENCE_LOG=race.cad DS_FRAME_SERIES=race.ms` and run
+`python3 os/device-bench/frame_spikes.py race.cad race.ms --start 60 --end 11320`.
+The series measures work from emulation through handoff, excluding input polling. The last three
+columns give 3D wait in ms, present lane wait in ms and cumulative JIT blocks. GPU wait overlaps
+CPU work. On the regular build, frame 85 translated 328 blocks with 0.24 ms of GPU wait. Frame
+8,679 took 44.21 ms with 36.02 ms of GPU wait, zero lane wait and no new JIT blocks. A replay
+of the same controls shows a large fireball at this point. The precise Vulkan pass responsible
+has not been isolated. Of 103 lap-three work samples over 16.715 ms, 97 included over 4 ms
+waiting on 3D. CPU frequency also dropped as the device warmed. This run did not sustain 60 fps.
+
 ### Filter and HD costs
 
 | Item | Cost on the RG DS |

@@ -17,6 +17,10 @@ void App::board_focus(int slot) {
 
 bool App::board_move(int code) {
     const int columns = board_columns(), current = board_slot();
+    if (paged_board() && (code == 0 || code == 1)) {
+        board_focus(current % 6 + code * 6);
+        return true;
+    }
     int next = current;
     if (code == 0 || code == 1) {
         next += code == 0 ? -1 : 1;
@@ -39,6 +43,27 @@ SDL_Rect App::board_box(int slot) const {
     if (settings.page == Page::Appearance) {
         if (slot == 0) return {20, 80, 600, 101};
         return {28, 190 + (slot - 1) * 77, 584, 68};
+    }
+    using M = World::MenuView;
+    if (paged_board() && slot / 6 != board_slot() / 6) return {0, 0, 0, 0};
+    switch (world().menu_view) {
+    case M::Playhouse: return {16 + col * 154, 87 + row * 112, 144, 98};
+    case M::Court: return {15 + col * 205, 83 + row * 83 + (col == 1 ? 0 : 8), 198, 74};
+    case M::Splash: return {14 + col * 302 + (row % 2 ? 16 : 0), 82 + row * 56, 292, 51};
+    case M::Contact: return {12 + col * 206, 85 + row * 83, 202, 80};
+    case M::Postal: return {17 + col * 306, 83 + row * 55, 298, 52};
+    case M::Garage: return {14 + col * 205, 84 + row * 83, 198, 77};
+    case M::Bamboo: return {16 + col * 153, 80 + row * 112, 148, 108};
+    case M::Observatory: return {12 + col * 154, 81 + row * 109 + ((col == 1 || col == 2) ? 11 : 0), 151, 104};
+    case M::Timetable: return {16, 82 + slot % 6 * 55, 532, 55};
+    case M::Journal: return {228, 89 + slot % 6 * 53, 342, 52};
+    case M::Console: return {16 + col * 306, 91 + row * 53, 300, 50};
+    case M::Stereo: return {16 + col * 152, 82 + row * 112, 152, 110};
+    case M::Mixer: return {14 + col * 102, 82 + row * 167, 101, 164};
+    case M::Binder: return {35 + col * 195, 88 + row * 81, 191, 78};
+    case M::Cabinet: return {17 + col * 304, 83 + row * 55, 300, 53};
+    case M::Market: return {12 + col * 155, 113 + row * 101, 151, 98};
+    default: break;
     }
     const int pitch = 336 / ((board_count() + columns - 1) / columns);
     if (columns == 3) {
@@ -99,12 +124,15 @@ void App::board_top(SDL_Renderer* r, int y) {
 void App::board_draw(SDL_Renderer* r, int y) {
     const bool root = settings.page == Page::Settings;
     const bool ocean = world_tiles_vertical();
-    if (ocean && root) {
+    const bool custom = root && world().menu_view != World::MenuView::Grid;
+    if (custom) menu_backdrop(r, y);
+    else if (ocean && root) {
         alpha_round(r, 0, y, 640, 424, 0, {2, 26, 89}, 110);
     }
     settings_header(r, y, root ? "Settings" : "Theme");
     for (int slot = 0; slot < board_count(); ++slot) {
         auto b = board_box(slot);
+        if (!b.w) continue;
         const bool focus = slot == board_slot();
         const bool pressed = pointer_down && point_in(b, contact_x, contact_y) && point_in(b, down_x, down_y);
         b.y += y;
@@ -120,8 +148,12 @@ void App::board_draw(SDL_Renderer* r, int y) {
                 ui_icon(r, symbol, cx, cy, size, "accent");
             }
         };
+        if (custom) {
+            menu_entry(r, b, slot, title, focus, pressed, draw_icon);
+            continue;
+        }
         if (!root) {
-            world_case(r, b, focus, false);
+            menu_surface(r, b, focus);
             const bool gallery = slot == 0;
             const int cy = b.y + b.h / 2;
             draw_icon(b.x + (gallery ? 58 : 38), cy, gallery ? 72 : 42);
@@ -224,6 +256,7 @@ void App::board_draw(SDL_Renderer* r, int y) {
 }
 
 void App::world_game(SDL_Renderer* r, int y, const fs::path& box, const std::string& developer) {
+    if (world().library_view != World::MenuView::Grid) return library_info(r, y, box, developer);
     const auto& game = model.games[model.selected];
     const auto& stats = library_cache.stats(game);
     const bool glass = world().glass;
@@ -587,7 +620,7 @@ void App::world_quick_panel(SDL_Renderer* r, int y, bool lower) {
         const std::string key = i == 0 ? "B" : i == 4 ? "X" : i == 8 ? "Y" : "";
         b.y += y;
         move_element(uint32_t(i), b.x, b.y, b.w, b.h, focus, 78, 424);
-        world_case(r, b, focus, false);
+        menu_surface(r, b, focus);
         const int cx = ocean ? b.x + b.w / 2 : b.x + 25;
         const int cy = ocean ? b.y + b.h / 2 - 10 : b.y + b.h / 2;
         ui_icon(r, symbols[i], cx, cy, ocean ? 36 : 23, enabled ? "accent" : "muted");
@@ -607,6 +640,33 @@ void App::world_quick_panel(SDL_Renderer* r, int y, bool lower) {
 void App::world_level(SDL_Renderer* r, int left, int cy, int width, int position, bool held, bool available) {
     const int x = std::clamp(position, left, left + width);
     const auto ink = available ? "accent" : "muted";
+    using M = World::MenuView;
+    const auto style = world().detail_view();
+    if (style == M::Court) {
+        for (int dy : {-3, 3}) rect(r, left, cy + dy, width, 2, ink);
+        for (int j = -13; j <= 13; ++j) {
+            const int half = 13 - std::abs(j);
+            rect(r, x - half, cy + j, 2 * half + 1, 1, ink);
+        }
+        round_rect(r, x - 3, cy - 4, 6, 6, 3, "on_accent");
+        return;
+    }
+    if (style == M::Playhouse || style == M::Splash) {
+        round_rect(r, left - 5, cy - 5, width + 10, 11, 5, "slot");
+        round_rect(r, left - 5, cy - 5, x - left + 10, 11, 5, ink);
+        world_icon(r, style == M::Playhouse ? "heart" : "games", x - 17, cy - 17, 34);
+        return;
+    }
+    if (style == M::Garage || style == M::Contact || style == M::Timetable || style == M::Stereo) {
+        for (int j = 0; j < 40; ++j) {
+            const int at = left + j * width / 40;
+            const int h = style == M::Garage ? 6 + j / 3 : j % 5 ? 9 : 17;
+            rect(r, at, cy - h / 2, std::max(1, width / 40 - 3), h, at < x ? ink : "line");
+        }
+        rect(r, x - 5, cy - 13, 10, 26, ink);
+        rect(r, x - 1, cy - 8, 2, 16, "on_accent");
+        return;
+    }
     if (world().finish == World::Finish::Leather) {
         round_rect(r, left - 4, cy - 4, width + 8, 10, 5, "line");
         round_rect(r, left - 4, cy - 4, x - left + 8, 9, 4, ink);

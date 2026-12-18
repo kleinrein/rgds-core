@@ -525,8 +525,8 @@ void App::bottom(SDL_Renderer* r, int y) {
             dx -= 24;
             int inset = pressed ? 1 : 0;
             if (world_visible()) {
-                world_case(r, {24 + dx + inset, row + inset, 568 - 2 * inset, 48 - 2 * inset}, pressed || selected,
-                           false);
+                detail_surface(r, {24 + dx + inset, row + inset, 568 - 2 * inset, 48 - 2 * inset}, pressed || selected,
+                               world().library_view);
             } else {
                 round_rect(r, 24 + dx + inset, row + inset, 568 - 2 * inset, 48 - 2 * inset, 7,
                            selected  ? "focus"
@@ -571,6 +571,8 @@ void App::bottom(SDL_Renderer* r, int y) {
             bool selected = index == int(selection);
             move_element(uint32_t(index), x, row, size, size, selected, LibraryViewport::top,
                          LibraryViewport::top + LibraryViewport::height);
+            if (world_visible() && world().library_view != World::MenuView::Grid)
+                detail_surface(r, {x - 5, row - 5, size + 10, size + 10}, selected, world().library_view);
             if (auto path = item_folder(size_t(index)) / "box.bmp";
                 !cover_art(r, path, {x, row, size, size}, selected)) {
                 game_icon(r, size_t(index), x + (size - 64) / 2, row + 20, 64);
@@ -624,6 +626,10 @@ void App::bottom(SDL_Renderer* r, int y) {
                 move_element(uint32_t(index), x, row, tile_size, tile_size, selected, LibraryViewport::top,
                              LibraryViewport::top + LibraryViewport::height);
                 if (world_visible()) {
+                    if (!home_menu && world().library_view != World::MenuView::Grid) {
+                        library_tile(r, index, x + 64, row - 196, distance, selected);
+                        continue;
+                    }
                     const bool ocean = world().current;
                     const double depth = std::min(1.0, std::abs(distance));
                     const double pop = selected ? world_pop() : 0;

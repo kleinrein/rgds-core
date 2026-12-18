@@ -13,6 +13,10 @@ ROOT = Path(__file__).resolve().parents[1]
 BINARY = ROOT / 'build/host/rgds-launcher'
 
 
+EXTRA_WORLDS = ('film', 'post', 'pit', 'koi', 'stars', 'pals', 'royal', 'yuzu')
+BUNDLED = ('room', 'crystal', 'zerotrace', 'violet', 'tactile', 'shell', 'sunfruit', 'summit', 'express', 'sideb') + EXTRA_WORLDS
+
+
 class WorldAssets(unittest.TestCase):
     def test_screen_coverage_and_saved_order(self):
         settings = (ROOT / 'src/launcher/settings.hpp').read_text()
@@ -20,12 +24,12 @@ class WorldAssets(unittest.TestCase):
         header = (ROOT / 'src/launcher/worlds.hpp').read_text()
         screens = re.findall(r'"(\w+)"', header.split('screen_names[] = {')[1].split('};')[0])
         self.assertEqual(screens[:len(pages)], pages)
-        for name in ('room', 'crystal', 'zerotrace', 'violet', 'tactile', 'shell', 'sunfruit', 'summit'):
+        for name in BUNDLED:
             lines = (ROOT / 'themes/worlds' / name / 'screens.txt').read_text().splitlines()
             self.assertCountEqual([line.split()[0] for line in lines if line and not line.startswith('#')], screens)
 
     def test_packs(self):
-        for name in ('room', 'crystal', 'zerotrace', 'violet', 'tactile', 'shell', 'sunfruit', 'summit'):
+        for name in BUNDLED:
             pack = ROOT / 'themes/worlds' / name
             self.assertLess((pack / 'scene.bmp').stat().st_size, 3 * 1024 * 1024)
             self.assertGreaterEqual(len(list((pack / 'sounds').glob('*.wav'))), 8)
@@ -100,10 +104,17 @@ class WorldPreview(unittest.TestCase):
                                  script='400 key Down\n')
         self.assertEqual((report['world_screen'], report['profile_focus']), ('QuickMenu', 1))
 
+    def gallery_options(self):
+        # Keep Classic, Crystal and Room in fixed positions as more packs ship.
+        root = self.data / 'themes'
+        for folder in ('default', 'worlds/crystal', 'worlds/room'):
+            shutil.copytree(ROOT / 'themes' / folder, root / folder)
+        return ('--themes', str(root / 'default'), '--settings')
+
     def test_switch_audio_and_persist(self):
         self.ui.write_text('schema=1\nanimations=0\nmenu_music=1\n')
         report, _ = self.preview(
-            '--settings', '--section', 'theme', script='500 key Right\n850 key A\n950 key Left\n1050 key Down\n1300 key A\n'
+            *self.gallery_options(), '--section', 'theme', script='500 key Right\n850 key A\n950 key Left\n1050 key Down\n1300 key A\n'
         )
         self.assertIn('world=room\n', self.ui.read_text())
         self.assertEqual(report['music_reads'], 3)
@@ -128,7 +139,7 @@ class WorldPreview(unittest.TestCase):
         self.assertNotEqual(draw('room'), draw('crystal'))
         contrast = draw('', 1)
         self.assertEqual(draw('missing', 1), contrast)
-        for pack in ('room', 'crystal', 'zerotrace', 'violet', 'tactile', 'shell', 'sunfruit', 'summit'):
+        for pack in BUNDLED:
             themed = draw(pack)
             self.assertEqual(draw(pack, 1), themed)
             self.assertNotEqual(themed, contrast)
@@ -213,16 +224,77 @@ class WorldPreview(unittest.TestCase):
         self.assertEqual(report['world_id'], 'pack6')
 
     def test_world_open_close_settles_and_keeps_textures_bounded(self):
-        for pack in ('crystal', 'tactile', 'room', 'zerotrace', 'violet', 'shell', 'sunfruit', 'summit'):
+        for pack in BUNDLED:
             with self.subTest(pack=pack):
                 self.ui.write_text(f'schema=1\nworld={pack}\nanimations=1\nview_animations=1\nmenu_music=0\n')
-                report, _ = self.preview('--settings', script='280 key A\n720 key Escape\n1050 key A\n1170 key Escape\n')
+                # Leave a render between actions even when the software renderer falls behind.
+                # The preview queues all overdue events together before sampling a transition.
+                report, _ = self.preview('--settings', script='280 key A\n700 key Escape\n1100 key A\n1500 key Escape\n')
                 self.assertEqual(report['world_screen'], 'Settings')
                 self.assertGreaterEqual(report['view_transitions'], 4)
                 self.assertGreater(report['view_animation_frames'], 0)
                 self.assertEqual(report['evictions'], 0)
                 self.assertEqual(report['render_file_reads'], 0)
                 self.assertLess(report['texture_bytes'], 9 * 1024 * 1024)
+
+    def test_spatial_pack_rejects_bad_positions(self):
+        root = self.data / 'themes'
+        shutil.copytree(ROOT / 'themes/default', root / 'default')
+        pack = root / 'worlds/demo'
+        shutil.copytree(ROOT / 'themes/worlds/express', pack)
+        self.ui.write_text('schema=1\nworld=demo\nanimations=0\n')
+        positions = pack / 'positions.txt'
+        valid = positions.read_text()
+        for data in (valid, valid.replace('84 65', '308 65'), valid.replace('84 65', '65 65'), valid + '1 1\n',
+                     valid.replace('84 65', '84 65 -26'), valid.replace('84 65', '84 65 4x')):
+            positions.write_text(data)
+            report, _ = self.preview('--themes', str(root / 'default'), '--home')
+            self.assertEqual(report['world_id'], 'demo' if data == valid else '')
+
+    def test_world_menu_touch_matches_dpad(self):
+        # The fourth section is Sound. The initial selection is Theme.
+        for pack, x, y, keys in [
+            ('film', 116, 200, ['Down', 'Left']),
+            ('post', 471, 164, ['Down']),
+            ('pit', 116, 200, ['Down', 'Left']),
+            ('koi', 545, 132, ['Right', 'Right']),
+            ('stars', 545, 132, ['Right', 'Right']),
+            ('pals', 545, 132, ['Right', 'Right']),
+            ('royal', 116, 200, ['Down', 'Left']),
+            ('yuzu', 471, 164, ['Down']),
+            ('express', 240, 272, ['Down', 'Down']),
+            ('summit', 380, 272, ['Down', 'Down']),
+            ('sideb', 547, 127, ['Right', 'Right']),
+            ('violet', 370, 155, ['Right', 'Right']),
+            ('sunfruit', 557, 165, ['Right', 'Right']),
+            ('tactile', 120, 208, ['Down', 'Left']),
+            ('zerotrace', 430, 166, ['Down']),
+            ('room', 460, 158, ['Down']),
+        ]:
+            dpad = ''.join(f'{250 + i * 225} key {key}\n' for i, key in enumerate([*keys, 'A']))
+            for script in (dpad, f'350 click {x} {y}\n'):
+                with self.subTest(pack=pack, script=script):
+                    self.ui.write_text(f'schema=1\nworld={pack}\nanimations=0\n')
+                    report, _ = self.preview('--settings', script=script)
+                    self.assertEqual(report['world_screen'], 'Sound')
+
+    def test_world_board_page_tabs(self):
+        for pack in ('summit', 'express'):
+            for script in ('250 key Right\n550 key A\n', '250 click 602 330\n550 click 396 162\n'):
+                with self.subTest(pack=pack, script=script):
+                    self.ui.write_text(f'schema=1\nworld={pack}\nanimations=0\n')
+                    report, _ = self.preview('--settings', script=script)
+                    self.assertEqual(report['world_screen'], 'Power')
+
+    def test_record_and_cabinet_browsers(self):
+        for pack in ('sideb', 'violet'):
+            for script in ('250 key Right\n', '250 click 495 182\n'):
+                with self.subTest(pack=pack, script=script):
+                    self.ui.write_text(f'schema=1\nworld={pack}\nanimations=0\n')
+                    report, _ = self.preview('--home', script=script)
+                    self.assertEqual((report['world_screen'], report['home_selected']), ('Home', 2))
+                    report, _ = self.preview('--home', script=script + '600 click 320 170\n')
+                    self.assertNotEqual(report['world_screen'], 'Home')
 
     def test_pearl_strip_focus_and_open(self):
         self.ui.write_text('schema=1\nworld=shell\nanimations=0\n')
@@ -245,13 +317,14 @@ class WorldPreview(unittest.TestCase):
                     self.assertEqual(report['view_animation_frames'], 0)
 
     def test_board_touch_and_picker_cancel(self):
+        options = self.gallery_options()
         for pack, x, direction in [('crystal', 240, 'Left'), ('room', 455, 'Up')]:
             self.ui.write_text(f'schema=1\nworld={pack}\nanimations=0\nmenu_music=1\n')
             events = f'200 click {x} 115\n500 click 144 110\n800 key {direction}\n'
-            report, _ = self.preview('--settings', script=events)
+            report, _ = self.preview(*options, script=events)
             self.assertTrue(report['picker_open'])
             self.assertEqual(report['picker_focus'], 0)
-            report, _ = self.preview('--settings', script=events + '1200 key Escape\n')
+            report, _ = self.preview(*options, script=events + '1200 key Escape\n')
             self.assertFalse(report['picker_open'])
             self.assertEqual(report['music_reads'], 1)
             self.assertIn(f'world={pack}\n', self.ui.read_text())
@@ -272,7 +345,7 @@ class WorldPreview(unittest.TestCase):
         self.assertNotEqual(report['home_selected'], 3)
 
     def test_new_world_activities_and_menu_music(self):
-        for name in ('zerotrace', 'violet', 'tactile', 'shell', 'sunfruit', 'summit'):
+        for name in ('zerotrace', 'violet', 'tactile', 'shell', 'sunfruit', 'summit', 'express', 'sideb') + EXTRA_WORLDS:
             with self.subTest(world=name):
                 self.ui.write_text(f'schema=1\nworld={name}\nanimations=0\nmenu_music=1\n')
                 report, _ = self.preview('--home')
@@ -282,11 +355,70 @@ class WorldPreview(unittest.TestCase):
                 script = '350 click 440 444\n600 key A\n850 key Right\n'
                 report, _ = self.preview('--home', script=script)
                 self.assertTrue(report['world_play'])
+                if name in ('express', 'sideb') + EXTRA_WORLDS:
+                    self.assertTrue(report['menu_music_playing'])
+                    self.assertEqual(report['world_playing'], name == 'sideb')
+                    continue
                 self.assertEqual(report['world_cursor'], 1)
                 if name == 'zerotrace':
                     self.assertFalse(report['world_study'])
                 else:
                     self.assertEqual(report['world_steps'], 16)
+
+    def test_tactile_rotated_favorites(self):
+        self.ui.write_text('schema=1\nworld=tactile\nanimations=0\n')
+        # Just inside the rotated bottom right corner, then outside the top right.
+        for x, y, expected in [(359, 112, 2), (362, 13, 1)]:
+            report, _ = self.preview('--home', script=f'250 click {x} {y}\n')
+            self.assertEqual(report['home_selected'], expected)
+
+    def test_world_library_and_sound(self):
+        roms = self.data / 'roms'
+        roms.mkdir()
+        (roms / 'Apricot Rally.nds').write_bytes(bytes(1600))
+        for pack in BUNDLED:
+            with self.subTest(world=pack):
+                self.ui.write_text(f'schema=1\nworld={pack}\nanimations=0\n')
+                for page, args in [('Library', ('--library', '--rom-dir', str(roms))),
+                                   ('Sound', ('--settings', '--section', 'sound'))]:
+                    report, _ = self.preview(*args)
+                    self.assertEqual((report['world_id'], report['world_screen']), (pack, page))
+                    self.assertEqual(report['render_file_reads'], 0)
+
+    def test_puzzle_paths(self):
+        for pack, points in [
+            ('pit', [(161, 160), (477, 312), (477, 160), (161, 312)]),
+            ('stars', [(190 + (i % 3) * 128, 126 + (i // 3) * 108) for i in (0, 1, 2, 5, 4, 3, 6, 7, 8)]),
+            ('yuzu', [(440, 240), (190, 240)] * 3),
+        ]:
+            with self.subTest(world=pack):
+                self.ui.write_text(f'schema=1\nworld={pack}\nanimations=0\n')
+                script = '200 click 440 444\n' + ''.join(
+                    f'{400 + i * 150} click {x} {y}\n' for i, (x, y) in enumerate(points))
+                report, _ = self.preview('--home', script=script)
+                self.assertTrue(report['world_won'])
+
+    def test_signal_box_routes_and_replay(self):
+        self.ui.write_text('schema=1\nworld=express\nanimations=0\n')
+        script = '200 click 440 444\n350 key A\n500 key Right\n650 key A\n'
+        for i, switch in enumerate([0, 1, 1, 2, 0, 1, 2]):
+            script += f'{800 + i * 130} click {140 + switch * 120} 214\n'
+        report, _ = self.preview('--home', script=script)
+        self.assertTrue(report['world_won'])
+        self.assertEqual(report['world_progress'], 5)
+        report, _ = self.preview('--home', script=script + '1750 key A\n')
+        self.assertFalse(report['world_won'])
+        self.assertEqual(report['world_progress'], 0)
+
+    def test_needle_drop_with_motion_and_sound_off(self):
+        self.ui.write_text('schema=1\nworld=sideb\nanimations=0\nmenu_music=0\nmenu_sounds=0\n')
+        for drop in ('key A', 'click 320 212'):
+            script = f'200 click 440 444\n350 key A\n1070 {drop}\n'
+            report, _ = self.preview('--home', script=script)
+            self.assertEqual(report['world_progress'], 1)
+            self.assertTrue(report['world_playing'])
+        report, _ = self.preview('--home', script=script + '1550 key Escape\n')
+        self.assertFalse(report['world_play'])
 
     def test_beat_box_input_and_audio(self):
         self.ui.write_text('schema=1\nworld=room\nanimations=0\nmenu_music=1\n')

@@ -1,0 +1,124 @@
+# screen layout icon bar heading opacity pitch enterX enterY bend
+
+# library
+Library ticket library top left 82 74 0 -65 0
+LibraryOptions ticket library top left 106 74 0 -65 0
+SystemDefaults ticket library top left 82 74 0 -65 0
+StartingGames ticket play top left 106 74 0 -65 0
+Homebrew ticket globe top left 82 74 0 -65 0
+RomSetup ticket library top left 82 74 0 -65 0
+Discover ticket library top left 82 74 0 -65 0
+Systems ticket grid top left 82 74 0 -65 0
+
+# settings
+Settings ticket settings top left 82 74 0 -65 0
+Placeholder ticket settings top left 82 74 0 -65 0
+Confirm ticket settings top left 66 74 0 -65 0
+Timezone ticket clock top left 66 74 0 -65 0
+System ticket settings top left 106 74 0 -65 0
+DeviceInfo ticket display top left 82 74 0 -65 0
+Maintenance ticket update top left 82 74 0 -65 0
+Startup ticket play top left 82 74 0 -65 0
+BootWarning ticket shutdown top left 82 74 0 -65 0
+Welcome ticket globe top left 82 74 0 -65 0
+
+# display
+Display ticket sun top left 82 74 0 -65 0
+DisplayOptions ticket display top left 106 74 0 -65 0
+Colours ticket palette top left 82 74 0 -65 0
+Motion ticket motion top left 82 74 0 -65 0
+Appearance ticket palette top left 82 74 0 -65 0
+
+# power
+Power ticket power top left 120 74 0 -65 0
+BatteryHealth ticket power top left 120 74 0 -65 0
+
+# sound
+Sound ticket sound top left 106 74 0 -65 0
+MenuSounds ticket music top left 120 74 0 -65 0
+Haptics ticket motion top left 120 74 0 -65 0
+Microphone ticket sound top left 120 74 0 -65 0
+
+# control
+Controls ticket games top left 106 74 0 -65 0
+DSControls ticket games top left 120 74 0 -65 0
+StickCalibration ticket games top left 120 74 0 -65 0
+
+# network
+Network ticket wifi top left 66 74 0 -65 0
+Wifi ticket wifi top left 66 74 0 -65 0
+Bluetooth ticket wifi top left 66 74 0 -65 0
+PlayTogether ticket wifi top left 82 74 0 -65 0
+Nearby ticket wifi top left 66 74 0 -65 0
+
+# profiles
+Profiles ticket profile top left 120 74 0 -65 0
+ProfilePicker ticket profile top left 120 74 0 -65 0
+ProfileEdit ticket profile top left 106 74 0 -65 0
+ProfileChoose ticket palette top left 120 74 0 -65 0
+ProfileGames ticket profile top left 120 74 0 -65 0
+ProfileGameRules ticket profile top left 120 74 0 -65 0
+PinPad ticket profile top left 120 74 0 -65 0
+KidHome ticket heart top left 120 74 0 -65 0
+
+# game
+QuickMenu ticket games top left 82 74 0 -65 0
+LeaveGame ticket shutdown top left 66 74 0 -65 0
+GameOptions ticket games top left 106 74 0 -65 0
+GameSwitcher ticket games top left 82 74 0 -65 0
+Rewind ticket motion top left 82 74 0 -65 0
+Cheats ticket game top left 66 74 0 -65 0
+GameInfo ticket game top left 66 74 0 -65 0
+SaveGallery ticket files top left 82 74 0 -65 0
+EmulatorOptions ticket settings top left 82 74 0 -65 0
+Graphics ticket display top left 82 74 0 -65 0
+PlayGraphics ticket display top left 82 74 0 -65 0
+ShaderPicker ticket display top left 82 74 0 -65 0
+ApplyShader ticket display top left 82 74 0 -65 0
+KidMenu ticket games top left 82 74 0 -65 0
+
+# album
+Album ticket album top center 120 74 0 -65 0
+Photo ticket wallpaper top left 120 74 0 -65 0
+GameArtwork ticket wallpaper top left 120 74 0 -65 0
+Scraper ticket update top left 120 74 0 -65 0
+AlbumViewer ticket album top left 120 74 0 -65 0
+
+# files
+Files ticket files top left 66 74 0 -65 0
+PortFiles ticket files top left 66 74 0 -65 0
+
+# journal
+Journal ticket clock top center 106 74 0 -65 0
+Statistics ticket clock top center 120 74 0 -65 0
+Passport ticket clock top center 120 74 0 -65 0
+Achievements ticket heart top left 120 74 0 -65 0
+
+# apps
+Store ticket apps top left 106 74 0 -65 0
+
+# keyboard
+Keyboard ticket type top left 66 74 0 -65 0
+
+# chat
+ChatLobby ticket chat top left 82 74 0 -65 0
+ChatRoom ticket chat top left 82 74 0 -65 0
+ChatNaming ticket type top left 66 74 0 -65 0
+
+# voice
+Voice ticket sound top left 82 74 0 -65 0
+
+# music
+Music ticket music top left 82 74 0 -65 0
+
+# home
+Home ticket globe top left 82 74 0 -65 0
+
+# videos
+Videos ticket play top left 82 74 0 -65 0
+
+# books
+Books ticket library top left 82 74 0 -65 0
+
+# activity
+Activity ticket heart top left 82 74 0 -65 0

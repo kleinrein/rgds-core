@@ -1,0 +1,124 @@
+# screen layout icon bar heading opacity pitch enterX enterY bend
+
+# library
+Library ledger library top center 82 90 50 38 -25
+LibraryOptions ledger library top center 118 90 50 38 -25
+SystemDefaults ledger library top center 82 90 50 38 -25
+StartingGames ledger play top center 118 90 50 38 -25
+Homebrew ledger globe top center 82 90 50 38 -25
+RomSetup ledger library top center 82 90 50 38 -25
+Discover ledger library top center 82 90 50 38 -25
+Systems ledger grid top center 82 90 50 38 -25
+
+# settings
+Settings ledger settings top center 82 90 50 38 -25
+Placeholder ledger settings top center 82 90 50 38 -25
+Confirm ledger settings top center 66 90 50 38 -25
+Timezone ledger clock top center 66 90 50 38 -25
+System ledger settings top center 118 90 50 38 -25
+DeviceInfo ledger display top center 82 90 50 38 -25
+Maintenance ledger update top center 82 90 50 38 -25
+Startup ledger play top center 82 90 50 38 -25
+BootWarning ledger shutdown top center 82 90 50 38 -25
+Welcome ledger globe top center 82 90 50 38 -25
+
+# display
+Display ledger sun top center 82 90 50 38 -25
+DisplayOptions ledger display top center 118 90 50 38 -25
+Colours ledger palette top center 82 90 50 38 -25
+Motion ledger motion top center 82 90 50 38 -25
+Appearance ledger palette top center 82 90 50 38 -25
+
+# power
+Power ledger power top center 120 90 50 38 -25
+BatteryHealth ledger power top center 120 90 50 38 -25
+
+# sound
+Sound ledger sound top center 118 90 50 38 -25
+MenuSounds ledger music top center 120 90 50 38 -25
+Haptics ledger motion top center 120 90 50 38 -25
+Microphone ledger sound top center 120 90 50 38 -25
+
+# control
+Controls ledger games top center 118 90 50 38 -25
+DSControls ledger games top center 120 90 50 38 -25
+StickCalibration ledger games top center 120 90 50 38 -25
+
+# network
+Network ledger wifi top left 66 90 50 38 -25
+Wifi ledger wifi top left 66 90 50 38 -25
+Bluetooth ledger wifi top left 66 90 50 38 -25
+PlayTogether ledger wifi top left 82 90 50 38 -25
+Nearby ledger wifi top left 66 90 50 38 -25
+
+# profiles
+Profiles ledger profile top center 120 90 50 38 -25
+ProfilePicker ledger profile top center 120 90 50 38 -25
+ProfileEdit ledger profile top center 118 90 50 38 -25
+ProfileChoose ledger palette top center 120 90 50 38 -25
+ProfileGames ledger profile top center 120 90 50 38 -25
+ProfileGameRules ledger profile top center 120 90 50 38 -25
+PinPad ledger profile top center 120 90 50 38 -25
+KidHome ledger heart top center 120 90 50 38 -25
+
+# game
+QuickMenu island games top center 82 90 50 38 -25
+LeaveGame ledger shutdown top center 66 90 50 38 -25
+GameOptions ledger games top center 118 90 50 38 -25
+GameSwitcher ledger games top center 82 90 50 38 -25
+Rewind ledger motion top center 82 90 50 38 -25
+Cheats ledger game top center 66 90 50 38 -25
+GameInfo ledger game top center 66 90 50 38 -25
+SaveGallery ledger files top center 82 90 50 38 -25
+EmulatorOptions ledger settings top center 82 90 50 38 -25
+Graphics ledger display top center 82 90 50 38 -25
+PlayGraphics ledger display top center 82 90 50 38 -25
+ShaderPicker ledger display top center 82 90 50 38 -25
+ApplyShader ledger display top center 82 90 50 38 -25
+KidMenu ledger games top center 82 90 50 38 -25
+
+# album
+Album ledger album top left 120 90 50 38 -25
+Photo ledger wallpaper top center 120 90 50 38 -25
+GameArtwork ledger wallpaper top center 120 90 50 38 -25
+Scraper ledger update top center 120 90 50 38 -25
+AlbumViewer ledger album top center 120 90 50 38 -25
+
+# files
+Files ledger files top left 66 90 50 38 -25
+PortFiles ledger files top left 66 90 50 38 -25
+
+# journal
+Journal ledger clock top left 118 90 50 38 -25
+Statistics ledger clock top left 120 90 50 38 -25
+Passport ledger clock top left 120 90 50 38 -25
+Achievements ledger heart top center 120 90 50 38 -25
+
+# apps
+Store ledger apps top center 118 90 50 38 -25
+
+# keyboard
+Keyboard ledger type top center 66 90 50 38 -25
+
+# chat
+ChatLobby ledger chat top center 82 90 50 38 -25
+ChatRoom ledger chat top center 82 90 50 38 -25
+ChatNaming ledger type top center 66 90 50 38 -25
+
+# voice
+Voice ledger sound top center 82 90 50 38 -25
+
+# music
+Music ledger music top left 82 90 50 38 -25
+
+# home
+Home ledger globe top center 82 90 50 38 -25
+
+# videos
+Videos ledger play top center 82 90 50 38 -25
+
+# books
+Books ledger library top center 82 90 50 38 -25
+
+# activity
+Activity ledger heart top center 82 90 50 38 -25

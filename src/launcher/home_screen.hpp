@@ -63,6 +63,7 @@ bool App::home_column_move(int code) {
         dirty = true;
         return true;
     }
+    if (world_visible() && world().home_view != World::HomeView::Rows) return arranged_move(code);
     // The rows as home_column_tiles lays them out (by their top edge), each left to right. The rows differ in
     // width (one, two, then the app dock), so up and down land on the tile under the one you leave: the nearest to
     // the column you last moved sideways into while it still lies inside this tile, else to this tile's centre.
@@ -146,13 +147,19 @@ bool App::home_column_move(int code) {
 
 void App::home_column_touch(int x, int y) {
     const bool pearl = world_visible() && world().finish == World::Finish::LCD;
-    if (pearl && point_in({192, 315, 256, 69}, x, y)) {
+    if (pearl && world().home_view == World::HomeView::Rows && point_in({192, 315, 256, 69}, x, y)) {
         home_bar_focus = -1;
         open_category();
         return;
     }
     for (const auto& tile : home_column_tiles()) {
-        if (point_in(tile.box, x, y)) {
+        if (tile.contains(x, y)) {
+            if (world_visible() && world().browse_covers() && tile.index != home_selected) {
+                pearl_shift = x > 320 ? 70 : -70;
+                pearl_at = s.GetTicks();
+                select_navigation(tile.index, false);
+                return;
+            }
             if (pearl && tile.index != home_selected) {
                 pearl_shift = tile.box.x - 260;
                 pearl_at = s.GetTicks();
@@ -183,7 +190,7 @@ void App::home_column_touch(int x, int y) {
 
 void App::home_column_bottom(SDL_Renderer* r, int y) {
     const auto tiles = home_column_tiles();
-    if (world_visible() && world().finish == World::Finish::LCD) {
+    if (world_visible() && world().home_view == World::HomeView::Rows && world().finish == World::Finish::LCD) {
         const auto title = home_selected == last_played_tile && summary_ready && summary.groups[0].last_game
                                ? summary.groups[0].last_title : locale.text(category_title(home_selected));
         world_case(r, {64, y + 23, 512, 83}, false, false);
@@ -200,7 +207,9 @@ void App::home_column_bottom(SDL_Renderer* r, int y) {
         const int width = std::min(204, label_width(action, 24, false));
         raw_label(r, action, 320 - width / 2, centred_label_y(action, 24, y + 349), 24, "accent", width);
     }
-    for (const auto& tile : tiles) {
+    if (world_visible() && world().home_view != World::HomeView::Rows) {
+        arranged_home(r, y, tiles);
+    } else for (const auto& tile : tiles) {
         if (world_visible()) {
             world_tile(r, y, tile);
             continue;
@@ -285,16 +294,21 @@ void App::home_column_bottom(SDL_Renderer* r, int y) {
             world_case(r, {b.x, y + b.y, b.w, b.h}, active, false);
         }
         const Color ink = gel ? world_gel_ink(active) : theme.at("ink");
-        if (world().reef && world().finish == World::Finish::Terminal) {
+        if (world().challenge()) {
+            raw_label_colour(r, name, b.x + (b.w - label_width(name, 17, false)) / 2,
+                             centred_label_y(name, 17, y + 444), 17, ink, b.w - 8);
+        } else if (world().reef() && world().finish == World::Finish::Terminal) {
             raw_label(r, ">_", b.x + 14, y + 430, 19, "accent", 34);
-        } else if (world().reef) {
+        } else if (world().reef()) {
             world_fish(r, b.x + 28, y + 444, 27, 1, true);
         } else {
             for (int i = 0; i < 4; ++i) {
                 rect(r, b.x + 16 + i * 6, y + 452 - (i * 7 % 15 + 7), 4, i * 7 % 15 + 7, "accent");
             }
         }
-        raw_label_colour(r, name, b.x + 51, centred_label_y(name, 17, y + 444), 17, ink, 94);
+        if (!world().challenge()) {
+            raw_label_colour(r, name, b.x + 51, centred_label_y(name, 17, y + 444), 17, ink, 94);
+        }
     }
     if (profiles.enabled()) {
         // Who's playing: their picture and name, and the way to change it.

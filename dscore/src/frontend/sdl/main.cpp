@@ -4411,12 +4411,15 @@ sdl_ready:
     emu_ticks += t1 - t0;
     draw_ticks += t2 - t1;
     draw_ticks_total += t2 - t1;
+    // Take the wait exactly once, including during warmup. The frame
+    // trace and adaptive resolution must see the same measurement.
+    const double gpu_wait = static_cast<double>(nds.gpu.take_hires_wait_ns()) / 1e6;
     if (static_cast<long>(frames) >= stats_from) {
       frame_ms.push_back(static_cast<double>(t1 - t0) * ticks_to_ms);
       work_ms.push_back(static_cast<double>(t2 - t0) * ticks_to_ms);
-      // DS_FRAME_SERIES=<path>: "emu work start end" per frame in run order:
-      // ms, then the emu slice's CLOCK_MONOTONIC bounds in ns, so a
-      // `perf record --clockid monotonic` can be cut to chosen frames.
+      // DS_FRAME_SERIES=<path>: emu_ms work_ms start_ns end_ns gpu_wait_ms lane_wait_ms total_jit_blocks
+      // The emu slice's CLOCK_MONOTONIC bounds let us align frames with
+      // `perf record --clockid monotonic`.
       static FILE* series = [] {
         const char* p = std::getenv("DS_FRAME_SERIES");
         return p ? std::fopen(p, "w") : nullptr;
@@ -4429,7 +4432,16 @@ sdl_ready:
         const long long now = static_cast<long long>(ts.tv_sec) * 1000000000LL + ts.tv_nsec;
         const long long emu_end = now - static_cast<long long>(static_cast<double>(tc - t1) * tick_ns);
         const long long start = emu_end - static_cast<long long>(static_cast<double>(t1 - t0) * tick_ns);
-        std::fprintf(series, "%.3f %.3f %lld %lld\n", frame_ms.back(), work_ms.back(), start, emu_end);
+        // Preserve the first four columns. GPU wait can overlap CPU work.
+        // Difference successive block totals to locate bursts of translation.
+        u64 blocks = 0;
+#if DSPERATE_JIT
+        if (jit) {
+          blocks = ds::jit::stats().blocks_translated;
+        }
+#endif
+        std::fprintf(series, "%.3f %.3f %lld %lld %.3f %.3f %llu\n", frame_ms.back(), work_ms.back(), start, emu_end,
+                     gpu_wait, static_cast<double>(lane_wait_ns) / 1e6, static_cast<unsigned long long>(blocks));
       }
       // DS_HITCH_PNG=<ms>: write what is ON SCREEN for any frame whose work
       // exceeds that, named <index>-<ms>. Capped at DS_HITCH_MAX (default 12).
@@ -4480,8 +4492,6 @@ sdl_ready:
       if (adaptive_on && adaptive_from_ms < 0 && r3d.hires_active()) {
         adaptive_from_ms = now_ms + grace_ms;
       }
-      const double gpu_wait =
-          static_cast<double>(nds.gpu.take_hires_wait_ns()) / 1e6; // this frame's, taken every frame
       if (r3d.hires_active()) {
         hires_wait_sum_ms += gpu_wait;
         if (gpu_wait > hires_wait_max_ms) {

@@ -9,17 +9,31 @@ Each pack controls Home, icons, backgrounds and colours. The Theme page keeps CO
 | Pack | Home and activity | Post-PIN animation |
 | --- | --- | --- |
 | Zero Trace · `zerotrace` | Phosphor-green terminal with a scanning globe, a spectrum display and a memory game called Hex Echo. Memorize A–F, press A, then enter the sequence. | Columns of bits clear across both panels. |
-| Violet Rush · `violet` | Neon city with passing traffic, floating tiles and a Night Mix sequencer with segmented meters. | Twin neon lines sweep away from the hinge. |
-| Tactile · `tactile` | Leather writing desk with brass fittings, walnut shelves, glossy icons and Music Box with round switches and faders. | Brass-edged covers slide apart. |
+| Violet Rush · `violet` | Neon city with passing traffic, a row of arcade cabinets and a Night Mix sequencer with segmented meters. | Twin neon lines sweep away from the hinge. |
+| Tactile · `tactile` | Writing desk with brass fittings, pinned notes, glossy icons and Music Box with round switches and faders. | Brass-edged covers slide apart. |
 | Retro Pearl · `shell` | A live clock and monthly calendar sit above a sliding strip of original pixel-art tiles. Tap a side tile to center it. Tap it again or press Open to launch. Down moves to the dock. Its ElevenLabs bell loop plays on Home when menu music is enabled, with short matching controls and lid cues. | Two panels fold away from the hinge. |
 | Sunfruit · `sunfruit` | Tropical orchard with drifting butterflies, fruit charms and Sun Jam. | Golden tips lift the canopy away. |
-| Frostfjord · `summit` | A Nordic peak in the aurora, blowing snow, carved ice tiles and Ice Bells. | Wind sweeps away bands of ice. |
+| Frostfjord · `summit` | A Nordic peak in the aurora, blowing snow, a winding trail and Ice Bells. | Wind sweeps away bands of ice. |
+| Red Express · `express` | A vermilion train crosses a mountain pass. Switch tracks in Signal Box. | Shutters part across the two screens. |
+| Side B · `sideb` | The selected icon sits on a record label. Time the stylus in Needle Drop. | Brass-edged covers slide apart. |
+| Darkroom · `film` | Choose a negative. In Safelight, turn all lights off by toggling a light and its neighbours. | Shutters |
+| Air Mail · `post` | Choose an envelope. In Post Sort, deliver eight letters to the correct postcode ranges. | Folio |
+| Pit Lane · `pit` | Start from the racing grid. In Tyre Crew, fit four tyres in the order they light up. | Horizon |
+| Koi Garden · `koi` | Follow lily pads. In Lily Leap, swap the two groups of fish by stepping forward or jumping an opposing fish. | Bloom |
+| Star Chart · `stars` | Navigate a constellation. In Star Path, visit all nine stars exactly once along the lines. | Blizzard |
+| Mochi Pals · `pals` | A bunny and kitten blink beneath a rainbow. In Twin Paws, uncover four pairs of matching cards. | Bloom |
+| Crown Club · `royal` | Visit a pink palace. In Gem Code, follow higher and lower hints to guess five jewels. | Folio |
+| Capy Splash · `yuzu` | Join a capybara and its ducks in the pool. In Pool Party, fill or drain the pool to reach 40 cm. | Shutters |
 
 Each pack has an original 48-second instrumental and nine feedback sounds. Night Mix, Music Box, Sun Jam and Ice Bells use the Beat Box controls below. Hex Echo uses the Reef Echo rules.
 
 ## Play on the Home dock
 
-Use Column home layout and tap the button beside the clock. With a controller, move down onto the dock, use Left or Right to highlight the activity, then press A. Press B to return home. A world can choose either activity independently of its controls and wallpaper.
+Use Column home layout and tap the button beside the clock. With a controller, move down onto the dock, use Left or Right to highlight the activity, then press A. Press B to return home. A world can choose any activity independently of its controls and wallpaper.
+
+**Signal Box** gives you three numbered trains on the left and three platforms on the right. Route each train to its matching number. Tap a switch or use Left and Right to select one and A to toggle it. The numbers below each switch show which tracks it connects. Solve five timetables at your own pace.
+
+**Needle Drop** asks you to land the moving needle inside a marked band. Tap the lower screen or press A to drop it. A miss lets you try again on the next pass. Each of the six grooves gets narrower and the needle speeds up. After the practice drop, the target location varies each game.
 
 **Reef Echo** shows three numbered pearls on the upper display. Memorize them and press A or Ready to hide them. Select the matching pearls in order by touch or with the D-pad and A. An incorrect answer lets you study the same pattern again. Six rounds build to eight pearls. No response is timed.
 
@@ -39,6 +53,7 @@ Copy [Crystal](../themes/worlds/crystal) or [Pocket Room](../themes/worlds/room)
 | screens.txt | Optional per-screen layouts, spacing, icons and transition paths |
 | views.txt | Optional layout settings for each area of the launcher |
 | home.txt | Optional touch layout and navigation order |
+| positions.txt | Nine object centres and optional rotations for spatial Home layouts |
 | layers.txt | Optional two-screen animation tracks |
 | menu.wav | Optional menu loop. The bundled worlds use mono 32 kHz IMA ADPCM |
 | sounds/*.wav | Optional feedback clips. Use mono 16-bit PCM at 32 kHz. Missing cues use the standard set |
@@ -78,7 +93,7 @@ QuickMenu ticket games top left 72 80 68 6 -22
 | Pitch | 72–96 pixels between standard list rows. Files uses pitch minus 28. Motion clamps to 76–84. The renderer, scrolling and touch share these dimensions. |
 | Entry X, Y and bend | Spring starts up to 120 pixels from center on each axis. Bend sets a horizontal curve from −48 to 48. Back reverses direction. Three zeros restore the standard spring. |
 
-For the Settings board and QuickMenu, island and cove use four columns. Ledger and ticket use two. Theme selection has its own two-column layout. Specialized widgets use the fields they support. A screen row does not reposition every individual control. The file is limited to 16 KiB. Unknown screen names, duplicate rows and out-of-range values invalidate the pack.
+For QuickMenu and the default Settings board, island and cove use four columns. Ledger and ticket use two. Theme selection has its own two-column layout. Specialized widgets use the fields they support. A screen row does not reposition every individual control. The file is limited to 16 KiB. Unknown screen names, duplicate rows and out-of-range values invalidate the pack.
 
 To see page movement, turn on interface animations and view transitions and choose Spring. Push and Zoom keep the user's transition style. Try tapping a moving row, reversing direction and switching animations off. The launcher resolves screen settings at load time and indexes them directly during drawing.
 
@@ -90,7 +105,7 @@ AppKit authors can use `world_box(classic, glass, paper)` inside an app to pick 
 
 ### Area defaults
 
-Set `activity=reef` or `activity=beats` in the manifest. The optional `activity_name` (1–24 characters) names it on the Home dock, the status strip and its own screen. Without it the finish picks a name, such as Night Mix or Beat Box. The optional `views.txt` groups launcher pages into areas. See [Crystal](../themes/worlds/crystal/views.txt) and [Pocket Room](../themes/worlds/room/views.txt) for all area IDs. Each row specifies the area, upper status strip position, standard heading alignment and wallpaper opacity for secondary pages.
+Set `activity` to `reef`, `beats`, `signal`, `needle`, `lights`, `post`, `pit`, `jump`, `trace`, `match`, `crown` or `yuzu` in the manifest. The optional `activity_name` (1–24 characters) names it on the Home dock, the status strip and its own screen. Without it the finish picks a name, such as Night Mix or Beat Box. The optional `views.txt` groups launcher pages into areas. See [Crystal](../themes/worlds/crystal/views.txt) and [Pocket Room](../themes/worlds/room/views.txt) for all area IDs. Each row specifies the area, upper status strip position, standard heading alignment and wallpaper opacity for secondary pages.
 
 ```
 settings bottom left 72
@@ -100,6 +115,42 @@ apps top center 125
 The status strip can sit at the top or bottom of the non-touch panel. The whole content area moves with it. Full-screen images, boot and in-game overlays retain their own coordinates. Standard headings support left or center. Headers with tools reserve space for their buttons. Opacity ranges from 0 through 160. Home, activity scenes and artwork views have their own backgrounds. App-specific structures such as the Chat grid and music player are implemented by the launcher.
 
 The reef uses four transparent fish sprites in `icons/fish0.bmp` through `fish3.bmp`, with matching left-facing sprites in `left0.bmp` through `left3.bmp`. The renderer uses simple shapes if sprites are absent.
+
+### Home and Settings layouts
+
+A pack can choose Home and the main Settings menu independently. Add either or both fields to `world.ini`. Omitting a field keeps the original layout rules for that screen. The finish still controls materials, the top scene and the smaller controls.
+
+| World | `home_view` | `menu_view` |
+| --- | --- | --- |
+| Red Express | `stations` connects stations on a route map | `timetable` lists six destinations and their current settings per page |
+| Side B | `records` lets you flip through sleeves | `stereo` groups dials on three equipment racks |
+| Zero Trace | `directory` lists folders beside the selected icon | `console` shows two command columns |
+| Frostfjord | `trail` follows a mountain path | `journal` pairs a waypoint map with a two-page index |
+| Sunfruit | `branches` hangs fruit from the canopy | `market` puts four stalls under a striped awning |
+| Tactile | `desktop` arranges papers and tokens on a desk | `binder` marks the selected row with a tab |
+| Pocket Room | `room` places shortcuts around the room | `cabinet` pulls the selected drawer forward |
+| Violet Rush | `arcade` centres one cabinet in a row | `mixer` raises the selected channel fader |
+
+The eight newer layouts also support independent library styling.
+
+| World | `home_view` | `menu_view` |
+| --- | --- | --- |
+| Darkroom | `negative` | `contact` |
+| Air Mail | `letters` | `postal` |
+| Pit Lane | `gridstart` | `garage` |
+| Koi Garden | `pond` | `bamboo` |
+| Star Chart | `sky` | `observatory` |
+| Mochi Pals | `friends` | `playhouse` |
+| Crown Club | `palace` | `court` |
+| Capy Splash | `pool` | `splash` |
+
+Set `library_view` to a menu style from either table, `reef` or `pearl` to choose the library's artwork placement, game information and carousel. All bundled worlds set this field. The menu style also supplies the controls and surfaces on deeper Settings pages. The screen layout in `screens.txt` still controls where help text and values go.
+
+In records and arcade, use Left and Right or tap a side item to centre it. Tap the centre or press A to open it. Down moves to the dock. In directory, Up and Down move one item and Left and Right jump four. Other layouts follow the objects on screen. In timetable and journal, switch pages with Left and Right or tap the numbered tabs. Up and Down also cross page boundaries.
+
+Custom Home views use the reading order of Games, Favorites, Recent and Settings in `home.txt`, followed by Last played and the available apps. The view supplies their positions. The row dimensions below apply to the original Home views. The Theme submenu and in-game actions use compact controls from the chosen menu view and keep their own touch geometry.
+
+For spatial Home views (all named views except records, arcade and directory), supply `positions.txt` with nine lines of integer X and Y coordinates. A third integer optionally rotates the icon, caption, focus and touch area clockwise about the centre by −25 to 25 degrees. For example, [Tactile](../themes/worlds/tactile/positions.txt) uses `106 86 -7` on the Games note. Leave space around angled notes because the bounds check uses the unrotated rectangles. See [Red Express](../themes/worlds/express/positions.txt). Each pair centres a 140 × 100 touch target within the top 640 × 400 area of the lower screen. Targets must fit without overlap. The loader checks that the D-pad can reach every target, even when a profile hides some apps. Keep adjacent objects in a horizontal row within 74 pixels of one another vertically.
 
 ### Home rows
 

@@ -743,7 +743,8 @@ int App::run() {
                << ",\"world_id\":" << std::quoted(world().id)
                << ",\"world_screen\":" << std::quoted(std::string(screen_names[world_screen_index()]))
                << ",\"world_pitch\":" << row_pitch() << ",\"world_play\":" << playing_world() << ",\"world_cursor\":" << toy.cursor
-               << ",\"world_study\":" << toy.study << ",\"world_steps\":" << toy.notes[0]
+               << ",\"world_study\":" << toy.study << ",\"world_progress\":" << toy.progress
+               << ",\"world_won\":" << toy.won << ",\"world_switches\":" << toy.switches << ",\"world_steps\":" << toy.notes[0]
                << ",\"world_playing\":" << toy.playing << ",";
         report << "\"picker_detail\":" << picker_detail << ",\"detail_lines\":" << detail_lines.size()
                << ",\"detail_scroll\":" << detail_scroll << ",\"picker_open\":" << picker_open

@@ -297,6 +297,8 @@ void App::ui_icon(SDL_Renderer* r, SettingsIcon symbol, int x, int y, int size, 
 
 void App::settings_card(SDL_Renderer* r, int x, int y, int w, int h, bool focused) {
     if (world_visible()) {
+        if (world().detail_view() != World::MenuView::Grid)
+            return detail_surface(r, {x, y, w, h}, focused, world().detail_view());
         // Reserve full material edges for the current action. A quiet opaque
         // face also keeps text readable over a high-frequency wallpaper.
         if (focused) {
@@ -326,7 +328,17 @@ void App::list_row(SDL_Renderer* r, int y, int index, const std::string& title, 
         return;
     }
     settings_card(r, 24 + dx, row, 566, 66, focused);
-    if (world_visible()) {
+    using M = World::MenuView;
+    const auto style = world_visible() ? world().detail_view() : M::Grid;
+    const bool numeric = style == M::Console || style == M::Contact || style == M::Timetable;
+    const int inset = style == M::Splash ? 18 : style == M::Playhouse || style == M::Journal ? 10 :
+                      style == M::Console ? -10 : 0;
+    const int label_x = 98 + dx + inset;
+    if (numeric) {
+        const auto number = std::string(index < 9 ? "0" : "") + std::to_string(index + 1);
+        raw_label(r, style == M::Console && focused ? ">_" : number, dx + 46, row + 19, 21,
+                  focused ? "accent" : "muted", 40);
+    } else if (world_visible()) {
         const bool compact = world().finish == World::Finish::Terminal || world().finish == World::Finish::LCD;
         if (compact || !preferences.rich_icons || world().icons.empty()) {
             round_rect(r, 39 + dx, row + 12, 42, 42, compact ? 4 : 12, "slot");
@@ -339,7 +351,7 @@ void App::list_row(SDL_Renderer* r, int y, int index, const std::string& title, 
     const bool files_art = settings.page == Page::Settings && title == "Files" && preferences.rich_icons &&
                            media.draw(r, asset_path("icons/files.bmp"), {60 + dx - 13, row + 20, 26, 26}, false);
     const char* control = world_visible() ? world_control_icon(index) : nullptr;
-    if (!files_art && !(control && world_icon(r, control, 43 + dx, row + 16, 34))) {
+    if (!numeric && !files_art && !(control && world_icon(r, control, 43 + dx, row + 16, 34))) {
         ui_icon(r,
                 settings.page == Page::SaveGallery        ? gallery_icon()
                 : settings.page == Page::ShaderPicker     ? SettingsIcon::Shader
@@ -362,18 +374,18 @@ void App::list_row(SDL_Renderer* r, int y, int index, const std::string& title, 
     const bool stack_values = layout == ScreenLayout::Ledger || layout == ScreenLayout::Cove ||
                               (layout == ScreenLayout::Native && world_visible() && !world().glass);
     const bool stacked = stack_values && !toggle && !swatch && !value.empty() && note.empty() && bar < 0;
-    const int text_width = stacked ? 446 : 464 - (value_width ? value_width + 16 : 28);
+    const int text_width = (stacked ? 446 : 464 - (value_width ? value_width + 16 : 28)) - inset;
     if (stacked) {
-        label(r, value, 98 + dx, row + 37, 16, "accent", 436);
+        label(r, value, label_x, row + 37, 16, "accent", 436 - inset);
         if (enabled) {
             ui_icon(r, SettingsIcon::Chevron, 562 + dx, row + 33, 16, "accent");
         }
     }
     // A note (the root's summaries) is a second line under a smaller title; it is data, not a translation key.
     if (!note.empty()) {
-        label(r, note, 98 + dx, row + 38, 15, focused ? "ink" : "muted", text_width, false);
+        label(r, note, label_x, row + 38, 15, focused ? "ink" : "muted", text_width, false);
     }
-    label(r, title, 98 + dx, note.empty() && !stacked ? row + 19 : row + 8,
+    label(r, title, label_x, note.empty() && !stacked ? row + 19 : row + 8,
           stacked        ? 20
           : note.empty() ? 24
                          : 22,
@@ -385,9 +397,9 @@ void App::list_row(SDL_Renderer* r, int y, int index, const std::string& title, 
     if (bar >= 0) {
         // A usage gauge under the title (Device information > Free space): sunken track, lit fill for the used part.
         const int track = std::max(40, text_width - 12), fill = int(std::lround(track * std::clamp(bar, 0., 1.)));
-        sunken_track(r, 98 + dx, row + 41, track, 12, 6);
+        sunken_track(r, label_x, row + 41, track, 12, 6);
         if (fill > 0) {
-            raised_pill(r, 98 + dx, row + 41, std::max(12, fill), 12, 6, theme.at("accent"), 0, false);
+            raised_pill(r, label_x, row + 41, std::max(12, fill), 12, 6, theme.at("accent"), 0, false);
         }
     }
     if (stacked) {
@@ -398,7 +410,7 @@ void App::list_row(SDL_Renderer* r, int y, int index, const std::string& title, 
     } else if (!value.empty()) {
         // Even 14 px margins; text, swatch and chevron on one centre line.
         int x = 574 - value_width + dx;
-        round_rect(r, x, row + 18, value_width, 30, 15, focused ? "panel" : "slot");
+        round_rect(r, x, row + 18, value_width, 30, numeric || style == M::Garage || style == M::Binder ? 2 : 15, focused ? "panel" : "slot");
         if (swatch) {
             accent_swatch(r, x + 22, row + 33, 8, *swatch);
         }

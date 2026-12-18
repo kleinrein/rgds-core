@@ -1,0 +1,3 @@
+8 76 574 resume
+96 122 141 games favorites recent settings
+243 125 141 apps

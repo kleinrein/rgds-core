@@ -96,7 +96,9 @@ await Promise.all([...worlds, 'beats', 'stamps'].map(async name => {
     const pearl = name === 'shell';
     const size = Math.round(width * (pearl ? 0.126 : 0.36));
     const top = Math.round(pearl ? height * 0.697 - size / 2 : height * 0.085);
-    await source.extract({ left: Math.round((width - size) / 2), top, width: size, height: size })
+    // Keep the off-centre characters in the circular picker crop.
+    const centre = name === 'yuzu' ? 0.365 : name === 'pals' ? 0.31 : 0.5;
+    await source.extract({ left: Math.round(width * centre - size / 2), top, width: size, height: size })
       .resize(112).webp({ quality: 88 }).toFile(shot(name + '-icon'));
   }
 }));

@@ -108,7 +108,8 @@ class EnteringTests(Base):
 
     def test_world_reveal_requires_verified_pin_and_settles(self):
         self.profiles(active='owner', ask=0)
-        for name in ('crystal', 'room', 'zerotrace', 'violet', 'tactile', 'shell', 'sunfruit', 'summit'):
+        for name in ('crystal', 'room', 'zerotrace', 'violet', 'tactile', 'shell', 'sunfruit', 'summit', 'express', 'sideb',
+                     'film', 'post', 'pit', 'koi', 'stars', 'pals', 'royal', 'yuzu'):
             with self.subTest(world=name):
                 (self.data / 'ui.ini').write_text(f'schema=1\nworld={name}\nmenu_music=0\nanimations=1\n')
                 wrong = self.boot(pin_keys('1235'), seconds=2)

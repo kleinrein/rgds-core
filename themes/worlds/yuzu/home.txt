@@ -1,0 +1,3 @@
+6 125 152 games resume favorites
+138 124 166 recent settings
+269 126 136 apps

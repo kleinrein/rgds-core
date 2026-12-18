@@ -3,6 +3,7 @@
 #include "display.h"
 #include "display_wl.h"
 #include "kms_flips.h"
+#include "native_scanout.h"
 #include "present_thread.h"
 #include "rgds_frontend_ui.hpp"
 #include "core/gpu/kernels.h"
@@ -971,6 +972,29 @@ void Display::hd_rules_upload(int screen) {
   rules_paired_[screen] = true;
 }
 
+// An idle lane can send the enhanced snapshot straight to an available
+// KMS buffer. The copier writes tightly packed rows, so padded buffers
+// and views needing any further composition keep private staging.
+u32* Display::try_snapshot_buffer(const bool* sized, u32 width, u32 height) {
+  static const bool stage = std::getenv("DS_STAGE_ENHANCED") || std::getenv("DS_SCANOUT_CANVAS");
+  if (stage || nviews_ != 1 || reading_ != Reading::Off || rot_ || ScreenFilter::selected()) {
+    return nullptr;
+  }
+  const View& v = views_[0];
+  const int w = scaled_w_, h = scaled_h_;
+  if (!sized[v.screen] || !v.shown || !v.direct || v.rect.x || v.rect.y || v.rect.w != w || v.rect.h != h ||
+      w != static_cast<int>(width) || h != static_cast<int>(height)) {
+    return nullptr;
+  }
+  auto* drm = dynamic_cast<DrmOut*>(out_.get());
+  if (!drm || drm->width() != w || drm->height() != h || drm->stride() != w) {
+    return nullptr;
+  }
+  int ww = 0, wh = 0;
+  SDL_GetWindowSize(win_, &ww, &wh);
+  return ww == drm->panel_width() && wh == drm->panel_height() ? drm->try_begin_frame() : nullptr;
+}
+
 bool Display::draw_scanout_async(Display* const ds[], int n, const u32* const fb[SCREENS], u32 width, u32 height,
                                  const bool* enhanced) {
   for (int i = 0; i < n; ++i) {
@@ -1116,6 +1140,13 @@ bool Display::draw_scanout_async(Display* const ds[], int n, const u32* const fb
       dst[s] = st[s].data();
       src[s] = fb[s];
     }
+    u32* filled = nullptr;
+    if (copier_ && kms && m == 1 && pt.done(owners[0]->job_)) {
+      filled = owners[0]->try_snapshot_buffer(sized, width, height);
+      if (filled) {
+        dst[owners[0]->views_[0].screen] = filled;
+      }
+    }
     // RG DS: the core's copier takes an enhanced panel's copy off this (the emulation) thread; the present thread
     // waits for it below before drawing.
     u64 ticket = 0;
@@ -1137,9 +1168,20 @@ bool Display::draw_scanout_async(Display* const ds[], int n, const u32* const fb
     }
     FrameCopier* const copier = copier_;
     ls.job[next] = pt.post(
-        [st, width, height, s0 = sized[0], s1 = sized[1], owners, m, t0 = tags[0], t1 = tags[1], copier, ticket] {
+        [st, width, height, s0 = sized[0], s1 = sized[1], owners, m, t0 = tags[0], t1 = tags[1], copier, ticket, filled] {
           if (copier) {
             copier->wait(ticket);
+          }
+          if (filled) {
+            Display& d = *owners[0];
+            // Complete the acquired buffer on its lane, even if settings
+            // changed while the snapshot worker was running.
+            if (static const bool profile = std::getenv("DS_PRESENT_PROFILE") != nullptr; profile) {
+              ++d.direct_frames_;
+            }
+            d.canvas_sig_ = ~0ull;
+            d.present_frame(filled, width, height, t0, -1, true);
+            return;
           }
           u32* const sfb[SCREENS] = {st[0].data(), st[1].data()};
           const bool on[SCREENS] = {s0, s1};
@@ -1187,20 +1229,25 @@ void Display::draw_scanout(u32* const fb[SCREENS], u32 width, u32 height, const 
   // what a frame waits on at 3x and up, and this is one 1.2 MB copy fewer a frame (DS_SCANOUT_CANVAS=1: always the
   // canvas).
   static const bool always_canvas = std::getenv("DS_SCANOUT_CANVAS") && std::atoi(std::getenv("DS_SCANOUT_CANVAS"));
-  u32* frame = canvas_.data();
-  bool in_place = false;
+  u32* frame = nullptr;
+  int native = -1;
   if (own && !always_canvas && nviews_ == 1 && reading_ == Reading::Off) {
     const View& v = views_[0];
     const int s = v.screen;
-    in_place = v.shown && sized[s] && static_cast<int>(width) == lw && static_cast<int>(height) == lh &&
-               v.rect.x == 0 && v.rect.y == 0 && v.rect.w == lw && v.rect.h == lh && (v.direct || inset_alpha_ >= 255);
-    if (in_place) {
-      view_coloured_[0] = view_coloured_[1] = false;
+    const bool full = v.shown && !v.rect.x && !v.rect.y && v.rect.w == lw && v.rect.h == lh;
+    if (full && sized[s] && static_cast<int>(width) == lw && static_cast<int>(height) == lh &&
+        (v.direct || inset_alpha_ >= 255)) {
       frame = fb[s];
-      canvas_sig_ = ~0ull; // the canvas is stale now: rebuilt when it is next used
+    } else if (full && !sized[s] && v.direct && !rot_ && !ScreenFilter::selected() && xrun_[s][SCREEN_W] == lw) {
+      // Expand straight into the panel buffer, saving a 3 MiB write and read on the Plus.
+      native = s;
+      frame = fb[s];
     }
   }
-  if (!in_place) {
+  if (frame) {
+    view_coloured_[0] = view_coloured_[1] = false;
+    canvas_sig_ = ~0ull; // rebuild the stale canvas when it is next used
+  } else {
     compose_canvas(fb, width, height, sized, lw, lh);
     frame = canvas_.data();
   }
@@ -1208,7 +1255,7 @@ void Display::draw_scanout(u32* const fb[SCREENS], u32 width, u32 height, const 
     ++direct_frames_;
     direct_compose_ns_ += static_cast<u64>((now() - tp0).count());
   }
-  present_frame(frame, lw, lh, tag);
+  present_frame(frame, lw, lh, tag, native);
 }
 
 // The views onto the canvas: an enhanced screen copied, a native one scaled by the scanline tables, an inset blended
@@ -1343,20 +1390,22 @@ void Display::compose_canvas(const u32* const fb[SCREENS], u32 width, u32 height
   }
 }
 
-// The RG DS bridge's hook (its overlay, the launcher's capture and the frame telemetry) on the finished frame, then
-// into the tier's buffer -- turned where the panel is -- and on its way.
-void Display::present_frame(u32* frame, int lw, int lh, int tag) {
+// Give the bridge a finished frame for overlays, capture and telemetry.
+// A native view finishes in the panel buffer itself, so run its hook there.
+void Display::present_frame(u32* frame, int lw, int lh, int tag, int native, bool filled) {
   static const bool profile = std::getenv("DS_PRESENT_PROFILE") != nullptr;
   const auto now = [&] {
     return profile ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
   };
+  auto hook_time = std::chrono::steady_clock::duration::zero();
   const auto tp1 = now();
-  if (const rgds::PresentHook hook = rgds::present_hook()) {
+  const auto hook = rgds::present_hook();
+  if (native < 0 && hook) {
     hook(display_shown_, frame, lw, lh, lw);
   }
   // begin_frame() blocks only while the panel is two frames behind.
   const auto tp2 = now();
-  u32* px = out_->begin_frame();
+  u32* px = filled ? frame : out_->begin_frame();
   if (!px) {
     if (!direct_lost_) {
       direct_lost_ = true;
@@ -1377,7 +1426,15 @@ void Display::present_frame(u32* frame, int lw, int lh, int tag) {
     rot270(frame, lw, lh, px, dp);
     break;
   default:
-    if (!filter_frame(px, dp, frame, lw, lh)) {
+    if (native >= 0) {
+      scratch_row_.resize(lw);
+      expand_native(frame, xrun_[native].data(), scratch_row_.data(), px, dp, lh);
+      if (hook) {
+        const auto start = now();
+        hook(display_shown_, px, lw, lh, dp);
+        hook_time = now() - start;
+      }
+    } else if (!filled && !filter_frame(px, dp, frame, lw, lh)) {
       for (int y = 0; y < lh; ++y) {
         std::memcpy(px + static_cast<size_t>(y) * dp, frame + static_cast<size_t>(y) * lw,
                     static_cast<size_t>(lw) * sizeof(u32));
@@ -1405,9 +1462,9 @@ void Display::present_frame(u32* frame, int lw, int lh, int tag) {
   }
   if (profile) {
     const auto tp4 = std::chrono::steady_clock::now();
-    direct_hook_ns_ += static_cast<u64>((tp2 - tp1).count());
+    direct_hook_ns_ += static_cast<u64>((tp2 - tp1 + hook_time).count());
     direct_begin_ns_ += static_cast<u64>((tp3 - tp2).count());
-    direct_copy_ns_ += static_cast<u64>((tp3b - tp3).count());
+    direct_copy_ns_ += static_cast<u64>((tp3b - tp3 - hook_time).count());
     direct_flip_ns_ += static_cast<u64>((tp4 - tp3b).count());
   }
 }

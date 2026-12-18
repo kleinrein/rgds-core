@@ -174,6 +174,73 @@ inline void load_screens(const fs::path& path, WorldScreens& screens) {
 }
 
 struct World {
+    enum class HomeView { Rows, Stations, Records, Trail, Branches, Room, Desktop, Directory, Arcade, Negative, Letters, GridStart, Pond, Sky, Friends, Palace, Pool };
+    HomeView home_view = HomeView::Rows;
+    enum class MenuView { Grid, Timetable, Stereo, Journal, Market, Cabinet, Binder, Console, Mixer, Contact, Postal, Garage, Bamboo, Observatory, Playhouse, Court, Splash, Reef, Pearl };
+    MenuView menu_view = MenuView::Grid;
+    MenuView library_view = MenuView::Grid;
+    MenuView detail_view() const {
+        if (menu_view != MenuView::Grid) return menu_view;
+        return finish == Finish::LCD ? MenuView::Pearl : reef() ? MenuView::Reef : MenuView::Grid;
+    }
+    bool browse_covers() const { return home_view == HomeView::Records || home_view == HomeView::Arcade; }
+    struct Position { int x, y, angle = 0; };
+    std::array<Position, 9> positions{};
+    int neighbour(int current, int code, int count) const {
+        const auto from = positions[size_t(current)];
+        const bool horizontal = code < 2;
+        int best = 100000, next = current;
+        for (int i = 0; i < count; ++i) {
+            const auto to = positions[size_t(i)];
+            const int dx = to.x - from.x, dy = to.y - from.y;
+            const int forward = (horizontal ? dx : dy) * (code == 1 || code == 9 ? 1 : -1);
+            const int across = std::abs(horizontal ? dy : dx);
+            if (forward < 70 || (horizontal && across >= 75)) continue;
+            const int score = forward + 2 * across;
+            if (score < best) {
+                next = i;
+                best = score;
+            }
+        }
+        return next;
+    }
+
+    void load_positions(const fs::path& path) {
+        if (home_view == HomeView::Rows || home_view == HomeView::Directory || browse_covers()) return;
+        if (fs::file_size(path) > 1024) throw std::runtime_error("Oversize positions");
+        std::ifstream file(path);
+        for (size_t i = 0; i < positions.size(); ++i) {
+            auto& p = positions[i];
+            std::string line;
+            std::getline(file >> std::ws, line);
+            std::istringstream row(line);
+            if (!(row >> p.x >> p.y) || p.x < 70 || p.x > 570 || p.y < 50 || p.y > 350)
+                throw std::runtime_error("Invalid Home position");
+            if (!(row >> std::ws).eof()) {
+                if (!(row >> p.angle) || p.angle < -25 || p.angle > 25 || !(row >> std::ws).eof())
+                    throw std::runtime_error("Invalid Home rotation");
+            }
+            for (size_t j = 0; j < i; ++j)
+                if (std::abs(p.x - positions[j].x) < 140 && std::abs(p.y - positions[j].y) < 100)
+                    throw std::runtime_error("Overlapping Home positions");
+        }
+        std::string extra;
+        if (file >> extra) throw std::runtime_error("Extra Home positions");
+        // One to four available apps. Every possible starting tile must reach every other one.
+        for (int count = 6; count <= int(positions.size()); ++count) {
+            std::array<unsigned, 9> reach{};
+            for (int i = 0; i < count; ++i) {
+                reach[i] = 1u << i;
+                for (int code : {0, 1, 8, 9}) reach[i] |= 1u << neighbour(i, code, count);
+            }
+            for (int k = 0; k < count; ++k)
+                for (int i = 0; i < count; ++i)
+                    if (reach[i] & (1u << k)) reach[i] |= reach[k];
+            for (int i = 0; i < count; ++i)
+                if (reach[i] != (1u << count) - 1) throw std::runtime_error("Unreachable Home position");
+        }
+    }
+
     enum class Finish { Standard, Terminal, Neon, Leather, LCD, Orchard, Frost };
     Finish finish = Finish::Standard;
     enum class Unlock { None, Surf, Shutters, Decode, Horizon, Folio, Bloom, Blizzard };
@@ -181,7 +248,12 @@ struct World {
     WorldScreens screens{};
     std::map<std::string, WorldView> views;
     std::vector<WorldRow> rows;
-    bool current = false, reef = false;
+    bool current = false;
+    enum class Activity { Reef, Beats, Signal, Needle, Lights, Post, Pit, Jump, Trace, Match, Crown, Yuzu };
+    Activity activity = Activity::Beats;
+    bool reef() const { return activity == Activity::Reef; }
+    bool puzzle() const { return activity >= Activity::Lights; }
+    bool challenge() const { return !reef() && activity != Activity::Beats; }
     std::vector<WorldLayer> layers;
     std::map<std::string, fs::path> icons;
     std::string id, name = "CORE Classic", activity_title;
@@ -198,7 +270,17 @@ struct World {
 
     const char* activity_name() const {
         if (!activity_title.empty()) return activity_title.c_str();
-        if (reef) return finish == Finish::Terminal ? "Hex Echo" : "Reef Echo";
+        if (activity == Activity::Lights) return "Safelight";
+        if (activity == Activity::Post) return "Post Sort";
+        if (activity == Activity::Pit) return "Tyre Crew";
+        if (activity == Activity::Jump) return "Lily Leap";
+        if (activity == Activity::Match) return "Twin Paws";
+        if (activity == Activity::Crown) return "Gem Code";
+        if (activity == Activity::Yuzu) return "Pool Party";
+        if (activity == Activity::Trace) return "Star Path";
+        if (activity == Activity::Signal) return "Signal Box";
+        if (activity == Activity::Needle) return "Needle Drop";
+        if (reef()) return finish == Finish::Terminal ? "Hex Echo" : "Reef Echo";
         if (finish == Finish::Neon) return "Night Mix";
         if (finish == Finish::Leather) return "Music Box";
         if (finish == Finish::Orchard) return "Sun Jam";
@@ -264,7 +346,8 @@ inline World load_world(const fs::path& dir) {
     };
     w.name = config.at("name");
     if (config.size() != 17 + config.count("finish") + config.count("library") + config.count("activity") +
-                             config.count("unlock") + config.count("activity_name") ||
+                             config.count("unlock") + config.count("activity_name") +
+                             config.count("home_view") + config.count("menu_view") + config.count("library_view") ||
         config.at("schema") != "1" ||
         w.name.empty() || w.name.size() > 40 ||
         (config.at("effect") != "sparkles" && config.at("effect") != "embers") ||
@@ -278,6 +361,47 @@ inline World load_world(const fs::path& dir) {
         }
         return v == first;
     };
+    if (config.count("home_view")) {
+        static const std::map<std::string, World::HomeView> choices = {
+            {"stations", World::HomeView::Stations},
+            {"records", World::HomeView::Records},
+            {"trail", World::HomeView::Trail},
+            {"branches", World::HomeView::Branches},
+            {"room", World::HomeView::Room},
+            {"desktop", World::HomeView::Desktop},
+            {"directory", World::HomeView::Directory},
+            {"arcade", World::HomeView::Arcade},
+            {"negative", World::HomeView::Negative},
+            {"letters", World::HomeView::Letters},
+            {"gridstart", World::HomeView::GridStart},
+            {"pond", World::HomeView::Pond},
+            {"friends", World::HomeView::Friends}, {"palace", World::HomeView::Palace}, {"pool", World::HomeView::Pool},
+            {"sky", World::HomeView::Sky}};
+        w.home_view = choices.at(config.at("home_view"));
+    }
+    w.load_positions(dir / "positions.txt");
+    {
+        static const std::map<std::string, World::MenuView> choices = {
+            {"timetable", World::MenuView::Timetable},
+            {"stereo", World::MenuView::Stereo},
+            {"journal", World::MenuView::Journal},
+            {"market", World::MenuView::Market},
+            {"cabinet", World::MenuView::Cabinet},
+            {"binder", World::MenuView::Binder},
+            {"console", World::MenuView::Console},
+            {"mixer", World::MenuView::Mixer},
+            {"contact", World::MenuView::Contact},
+            {"postal", World::MenuView::Postal},
+            {"garage", World::MenuView::Garage},
+            {"bamboo", World::MenuView::Bamboo},
+            {"playhouse", World::MenuView::Playhouse}, {"court", World::MenuView::Court}, {"splash", World::MenuView::Splash},
+            {"observatory", World::MenuView::Observatory}};
+        if (config.count("menu_view")) w.menu_view = choices.at(config.at("menu_view"));
+        if (config.count("library_view")) {
+            const auto& view = config.at("library_view");
+            w.library_view = view == "reef" ? World::MenuView::Reef : view == "pearl" ? World::MenuView::Pearl : choices.at(view);
+        }
+    }
     if (config.count("activity_name")) {
         // Shown on the Home dock button, the status strip and the activity heading.
         w.activity_title = config.at("activity_name");
@@ -316,7 +440,19 @@ inline World load_world(const fs::path& dir) {
     const int inset = w.icon_size / 2 + 10 + w.drift;
     w.icon_x = number("icon_x", inset, 640 - inset);
     w.icon_y = number("icon_y", 48 + inset, 385 - inset);
-    w.reef = config.count("activity") ? choice("activity", "reef", "beats") : w.orbit;
+    using Activity = World::Activity;
+    w.activity = w.orbit ? Activity::Reef : Activity::Beats;
+    if (config.count("activity")) {
+        static const std::map<std::string, Activity> activities = {
+            {"reef", Activity::Reef}, {"beats", Activity::Beats}, {"signal", Activity::Signal}, {"needle", Activity::Needle},
+            {"lights", Activity::Lights},
+            {"post", Activity::Post},
+            {"pit", Activity::Pit},
+            {"jump", Activity::Jump},
+            {"match", Activity::Match}, {"crown", Activity::Crown}, {"yuzu", Activity::Yuzu},
+            {"trace", Activity::Trace}};
+        w.activity = activities.at(config.at("activity"));
+    }
     w.current = config.count("library") ? choice("library", "current", "rack") : w.orbit;
     const auto layout = dir / "home.txt";
     if (fs::exists(layout)) {

@@ -6,7 +6,7 @@ std::map<fs::path, std::optional<std::string>> App::read_theme_source() {
     std::map<fs::path, std::optional<std::string>> result;
     std::vector<fs::path> paths{o.themes / "light.ini", o.themes / "dark.ini", o.theme};
     if (world_index) {
-        for (auto file : {"world.ini", "palette.ini", "light.ini", "layers.txt", "home.txt", "views.txt", "screens.txt"}) {
+        for (auto file : {"world.ini", "palette.ini", "light.ini", "layers.txt", "home.txt", "positions.txt", "views.txt", "screens.txt"}) {
             paths.push_back(world().root / file);
         }
     }
