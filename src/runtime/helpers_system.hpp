@@ -567,7 +567,10 @@ public:
     // Hardware.suspend_helper
     static std::optional<std::string> suspend_helper() {
         if (auto forced = getenv_opt("RGDS_SYSTEM_SUSPEND_HELPER")) {
-            return forced->empty() ? std::nullopt : std::optional<std::string>(*forced);
+            if (forced->empty()) {
+                return std::nullopt;
+            }
+            return forced;
         }
         if (rgds_os()) {
             return ::access(RGDS_OS_POWER.c_str(), X_OK) == 0 ? std::optional<std::string>(RGDS_OS_POWER.string())

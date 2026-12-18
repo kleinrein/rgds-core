@@ -1118,7 +1118,7 @@ public:
         if (!n || n->empty() || !crypto::verify(k, signature, S("rgnb-public") + signed_body)) {
             return {};
         }
-        other(address, now, colour_, *n);
+        other(address, now, colour_, n);
         return others_event();
     }
 
