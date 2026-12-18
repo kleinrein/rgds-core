@@ -1,6 +1,6 @@
 export const worlds = [
-  { id: 'express', name: 'Red Express', model: 'RG DS', scene: 'a red train crossing a mountain pass beneath a vermilion sun', color: '#ff785c' },
   { id: 'classic', name: 'CORE Classic', model: 'RG DS', scene: 'a clock, calendar and the original Home menu', color: '#62cfff' },
+  { id: 'express', name: 'Red Express', model: 'RG DS', scene: 'a red train crossing a mountain pass beneath a vermilion sun', color: '#ff785c' },
   { id: 'crystal', name: 'Crystal', model: 'RG DS', scene: 'a sunlit coral reef', color: '#50dfff' },
   { id: 'sideb', name: 'Side B', model: 'RG DS Plus', scene: 'a charcoal turntable with the selected icon on the record label', color: '#ffb642' },
   { id: 'sunfruit', name: 'Sunfruit', model: 'RG DS', scene: 'a tropical orchard and fruit hanging from branches', color: '#ffc55a' },
