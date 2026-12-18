@@ -10,6 +10,10 @@ In a short Pokémon Ultra Sun outdoor test at 2× on the Plus, the renderer pres
 
 Try 2× resolution first. Lower it if a demanding game slows down. Performance varies by game and scene, and 3× can still be demanding.
 
+## Battery reporting
+
+The startup battery check now ignores failed and out-of-range voltage readings. When unplugged, it only lowers the gauge if it exceeds the voltage-based estimate by more than ten percentage points after allowing for voltage sag.
+
 ## Save compatibility
 
 We tested Mario Kart 7 resume points in both directions between 0.9.4.1 and 0.9.4.2 on both handhelds, and Super Mario 3D Land on the RG DS. Keep an in-game save before updating. Pocket Native uses a separate engine and save folder.

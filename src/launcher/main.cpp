@@ -4456,9 +4456,9 @@ class App {
                 return point_in(box, x, y);
             }
             const double a = angle * 3.141592653589793 / 180.;
-            const double dx = x - box.x - box.w / 2, dy = y - box.y - box.h / 2;
-            return std::abs(dx * std::cos(a) + dy * std::sin(a)) < box.w / 2 &&
-                   std::abs(dy * std::cos(a) - dx * std::sin(a)) < box.h / 2;
+            const double dx = x - box.x - box.w / 2.0, dy = y - box.y - box.h / 2.0;
+            return std::abs(dx * std::cos(a) + dy * std::sin(a)) < box.w / 2.0 &&
+                   std::abs(dy * std::cos(a) - dx * std::sin(a)) < box.h / 2.0;
         }
     };
 

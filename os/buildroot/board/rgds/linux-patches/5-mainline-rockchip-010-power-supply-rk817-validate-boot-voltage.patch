@@ -1,0 +1,85 @@
+Subject: [PATCH] power: supply: rk817: validate boot samples before adjusting charge
+
+Ignore failed or out-of-range readings in both OCV decisions. Keep the
+counter if valid and fall back to the saved estimate if its read failed.
+Allow ten percentage points of uncertainty above the compensated ceiling
+so small voltage sags do not lower a healthy gauge at every boot.
+
+--- a/drivers/power/supply/rk817_charger.c
++++ b/drivers/power/supply/rk817_charger.c
+@@ -353,7 +353,8 @@
+ {
+ 	u8 bulk_reg[2];
+ 
+-	regmap_bulk_read(charger->rk808->regmap, reg, bulk_reg, 2);
++	if (regmap_bulk_read(charger->rk808->regmap, reg, bulk_reg, 2))
++		return 0; /* Outside the design range: no voltage sample. */
+ 
+ 	return (charger->voltage_k * get_unaligned_be16(bulk_reg)) +
+ 		1000 * charger->voltage_b;
+@@ -855,7 +856,7 @@
+ 	struct rk808 *rk808 = charger->rk808;
+ 	u32 boot_charge_mah;
+ 	int ret, reg, tmp, off_cnt, bat_uv, boot_soc, table_soc;
+-	bool first_boot, keep_saved;
++	bool first_boot, keep_saved, valid_voltage;
+ 	u8 bulk_reg[4];
+ 
+ 	/*
+@@ -909,11 +910,14 @@
+ 		 * that is merely wrong is corrected by the next rested relax
+ 		 * pair.
+ 		 */
+-		regmap_bulk_read(rk808->regmap, RK817_GAS_GAUGE_Q_PRES_H3,
+-				 bulk_reg, 4);
+-		tmp = get_unaligned_be32(bulk_reg);
++		ret = regmap_bulk_read(rk808->regmap, RK817_GAS_GAUGE_Q_PRES_H3,
++				       bulk_reg, 4);
++		tmp = ret ? 0 : get_unaligned_be32(bulk_reg);
++		off_cnt = 0;
+ 		regmap_read(rk808->regmap, RK817_GAS_GAUGE_OFF_CNT, &off_cnt);
+ 		bat_uv = rk817_bat_voltage_uv(charger, RK817_GAS_GAUGE_BAT_VOL_H);
++		valid_voltage = bat_uv >= bat_info->voltage_min_design_uv &&
++				bat_uv <= bat_info->voltage_max_design_uv;
+ 		dev_info(charger->dev,
+ 			 "boot: counter %d uAh, saved soc %d, fcc %d mAh, battery %d uV, off_cnt %d\n",
+ 			 tmp > 0 ? ADC_TO_CHARGE_UAH(tmp, charger->res_div) : 0,
+@@ -933,9 +937,11 @@
+ 			 * under charge above it, making it a ceiling on any
+ 			 * saved soc that would displace the counter.
+ 			 */
+-			table_soc = power_supply_batinfo_ocv2cap(bat_info, bat_uv,
+-								 20) * 1000;
+-			if (charger->plugged_in)
++			table_soc = valid_voltage ?
++				power_supply_batinfo_ocv2cap(bat_info, bat_uv, 20) * 1000 : -1;
++			if (table_soc < 0)
++				keep_saved = false;
++			else if (charger->plugged_in)
+ 				keep_saved = boot_soc < charger->soc - 10000 &&
+ 					     charger->soc <= table_soc + 10000;
+ 			else
+@@ -953,17 +959,15 @@
+ 		}
+ 
+ 		/*
+-		 * On battery the table is also a ceiling once the load's
+-		 * drop is allowed for: 100 mV covers 1.25 A through the
+-		 * pack's 80 mOhm, more than the boot draws. A pack run flat
+-		 * in a sleep comes back with the counter and the save both
+-		 * near full while the voltage says otherwise; without this
+-		 * it reads ~90% at 3.67 V until a full charge.
++		 * Allow 100 mV of boot sag. Pack resistance varies, so only
++		 * correct large discrepancies, using the same ten percentage
++		 * point tolerance as the counter check above. An unreadable
++		 * voltage must never reset a good counter or saved estimate.
+ 		 */
+-		if (!charger->plugged_in) {
++		if (valid_voltage && !charger->plugged_in) {
+ 			table_soc = power_supply_batinfo_ocv2cap(bat_info,
+ 						bat_uv + 100000, 20) * 1000;
+-			if (table_soc >= 0 && charger->soc > table_soc) {
++			if (table_soc >= 0 && charger->soc > table_soc + 10000) {
+ 				dev_info(charger->dev,
+ 					 "soc %d above what %d uV allows, using %d\n",
+ 					 charger->soc, bat_uv, table_soc);

@@ -88,6 +88,8 @@ In `board/rgds/linux-patches`; the numeric prefix sets the order. They are appli
 | `7-rgds-0001` | DSI can probe asynchronously | Both |
 | `7-rgds-0002` | VOP2 starts both video ports in step | Both |
 
+The RK817 boot check uses the board’s own capacity table. Patch 010 skips the voltage comparison after a failed read or outside the 3.00–4.35 V design range. It uses the saved estimate if the counter read also fails. On battery, the cap uses a 100 mV sag allowance and a ten-percentage-point tolerance. This is a heuristic. Cold and aged packs can sag more. After changing kernel patches, apply them to the cached kernel tree and run `linux-rebuild`, or start with a clean kernel tree. An incremental image build alone can reuse an old kernel.
+
 ## Device trees
 
 `rk3568-anbernic-rg-ds-mainline.dtsi` is mainline's RG DS tree, unchanged. `rk3568-anbernic-rg-ds.dts` includes it and holds only our differences, one commented section per reason:

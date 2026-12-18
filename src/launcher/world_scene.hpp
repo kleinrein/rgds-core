@@ -598,28 +598,27 @@ void App::world_summary(SDL_Renderer* r, int y, SettingsIcon symbol, const std::
                 round_rect(r, 48 + i * 41, top - 6, 8, 17, 4, "muted");
             }
         }
-    }
         badge(102, top + 98 - lift, 98);
         title(174, top + 46, 414);
         rect(r, 174, top + 71, 410, 2, "line");
         wrapped(r, message, 174, top + 84, 18, 408, 4);
         break;
     }
-case ScreenLayout::Ticket: {
-    const int top = y + 248;
-    detail_surface(r, {22, top, 596, 208}, false, world().detail_view());
-    for (int i = 0; i < 8; ++i) {
-        rect(r, 508, top + 12 + i * 10, 2, 6, "line");
+    case ScreenLayout::Ticket: {
+        const int top = y + 248;
+        detail_surface(r, {22, top, 596, 208}, false, world().detail_view());
+        for (int i = 0; i < 8; ++i) {
+            rect(r, 508, top + 12 + i * 10, 2, 6, "line");
+        }
+        badge(562, top + 52 - lift, 72);
+        title(50, top + 51, 436);
+        rect(r, 46, top + 100, 548, 2, "line");
+        wrapped(r, message, 50, top + 116, 19, 540, 3);
+        break;
     }
-    badge(562, top + 52 - lift, 72);
-    title(50, top + 51, 436);
-    rect(r, 46, top + 100, 548, 2, "line");
-    wrapped(r, message, 50, top + 116, 19, 540, 3);
-    break;
-}
-case ScreenLayout::Native:
-    break;
-}
+    case ScreenLayout::Native:
+        break;
+    }
 }
 
 void App::world_caption(SDL_Renderer* r, int y, const std::string& title) {

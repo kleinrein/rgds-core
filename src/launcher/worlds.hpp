@@ -342,10 +342,9 @@ struct World {
             if (!(row >> p.x >> p.y) || p.x < 70 || p.x > 570 || p.y < 50 || p.y > 350) {
                 throw std::runtime_error("Invalid Home position");
             }
-            if (!(row >> std::ws).eof()) {
-                if (!(row >> p.angle) || p.angle < -25 || p.angle > 25 || !(row >> std::ws).eof()) {
-                    throw std::runtime_error("Invalid Home rotation");
-                }
+            if (!(row >> std::ws).eof() &&
+                (!(row >> p.angle) || p.angle < -25 || p.angle > 25 || !(row >> std::ws).eof())) {
+                throw std::runtime_error("Invalid Home rotation");
             }
             for (size_t j = 0; j < i; ++j) {
                 if (std::abs(p.x - positions[j].x) < 140 && std::abs(p.y - positions[j].y) < 100) {
