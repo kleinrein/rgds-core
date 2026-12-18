@@ -228,7 +228,6 @@ main { overflow: clip; }
   border-radius: 1.5rem;
 }
 .stories article + article { background: radial-gradient(ellipse at 50% 20%, #185052, transparent 65%), var(--panel); }
-.stories img { width: min(100%, 22rem); margin: -1rem auto .75rem; }
 .stories h3, .updates h3, .romm h3 { font-size: clamp(1.3rem, 2vw, 1.65rem); font-weight: 800; letter-spacing: -.025em; }
 .stories p, .romm p, .updates li { color: var(--muted); }
 .stories p { margin-top: .5rem; }

@@ -74,7 +74,7 @@ const systems = [
     <meta property="og:image" content={new URL(`${base}/og.png`, Astro.site)} />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Red Express on the RG DS and Capy Splash on the RG DS Plus." />
+    <meta property="og:image:alt" content="CORE Classic on the RG DS and Capy Splash on the RG DS Plus." />
     <meta name="twitter:card" content="summary_large_image" />
   </head>
   <body>
@@ -99,8 +99,8 @@ const systems = [
         <section class="hero" aria-labelledby="hero-title">
           <div class="hero-text">
             <p class="eyebrow">Anbernic RG DS &amp; RG DS Plus</p>
-            <h1 id="hero-title">Two screens.<br/><span>Your world.</span></h1>
-            <p class="lead">A free, open source OS that boots straight into your games. Play across both screens and close the lid to sleep.</p>
+            <h1 id="hero-title">Two screens.<br/><span>Faster play.</span></h1>
+            <p class="lead">A free, open source OS for both RG DS handhelds. Get to the menu in seven seconds, sharpen DS graphics on both screens and close the lid to sleep.</p>
             <div class="actions">
               <a class="button primary" id="download" href="#install">Download CORE OS</a>
               <a class="button" href="#new">Explore {version} ↓</a>
@@ -134,8 +134,8 @@ const systems = [
 
         <dl class="facts">
           <div><dt>Power to menu</dt><dd>7 s</dd></div>
-          <div><dt>CORE Worlds</dt><dd>{worlds.length - 1}</dd></div>
-          <div><dt>DS 3D resolution</dt><dd>5x</dd></div>
+          <div><dt>3DS resolution</dt><dd>3×</dd></div>
+          <div><dt>DS 3D resolution</dt><dd>5×</dd></div>
           <div><dt>Retro games with live panels</dt><dd>62</dd></div>
         </dl>
       </div>
@@ -144,19 +144,19 @@ const systems = [
         <div class="wrap">
           <div class="section-head">
             <p class="eyebrow">What’s new in {version}</p>
-            <h2 id="new-title">12 new Worlds. {worlds.length - 1} ways to play.</h2>
-            <p class="lead">Open Settings → Theme → <a href={`${repo}/blob/main/docs/WORLDS.md`}>CORE Worlds</a> to preview all {worlds.length - 1} themes alongside CORE Classic. Each World has its own music and a different activity on the Home dock. Each profile remembers its pick.</p>
+            <h2 id="new-title">Faster rendering on both handhelds.</h2>
+            <p class="lead">DSCore spends less time waiting on graphics work. Tanuki3DS reuses calculations between draws and limits how many frames it keeps in memory.</p>
           </div>
           <div class="stories">
             <article>
-              <img src={`${base}/shots/express.webp`} width="1080" height="1168" loading="lazy" alt="Red Express on RG DS, with a train winding through a mountain pass." />
-              <h3>Take the Red Express</h3>
-              <p>Watch the train cross the mountains, then open Signal Box from the dock. Flip the switches to guide three trains to their platforms across five timetables.</p>
+              <h3>DS · Sharper pixels at every scale</h3>
+              <p>Turn on Crisp to smooth pixel edges on both screens, even at 1×. At 3× to 5×, DSCore takes a faster path through solid areas of the picture when you use Smooth 3D.</p>
+              <p><a href={`${repo}/blob/main/docs/RGDS_VULKAN.md`}>Explore DS graphics settings</a></p>
             </article>
             <article>
-              <img src={`${base}/shots/yuzu.webp`} width="1080" height="1168" loading="lazy" alt="Capy Splash on RG DS Plus, with a duck perched on a capybara’s head." />
-              <h3>Cool off in Capy Splash</h3>
-              <p>Join a capybara and its ducks in the pool. In Pool Party, fill and drain the water until it’s exactly 40 cm deep.</p>
+              <h3>3DS · Less waiting between frames</h3>
+              <p>Tanuki3DS stops holding frames that are already late. It also limits the number of screen pairs in memory to three during normal play. Try 2× first and lower the scale if a demanding game slows down.</p>
+              <p><a href={`${repo}/blob/main/docs/3DS.md#performance`}>See 3DS performance tests</a></p>
             </article>
           </div>
           <div class="updates">
@@ -164,7 +164,7 @@ const systems = [
             <ul>
               <li>Press X in Playtime to open CORE Passport. Collect 12 stamps for milestones like playing on five systems or earning your first RetroAchievement.</li>
               <li>Choose Wiimmfi or WiiLink WFC in Game options for <a href={`${repo}/blob/main/docs/NETWORK.md#online-play`}>online play</a> in supported DS games. Each profile remembers the service for each game.</li>
-              <li>Try Neon Run in Violet Rush or solve a sliding puzzle in Retro Pearl. All six original Worlds now have their own activities.</li>
+              <li>Keep CORE Classic or choose one of {worlds.length - 1} <a href={`${repo}/blob/main/docs/WORLDS.md`}>CORE Worlds</a> in Settings → Theme.</li>
               <li>On battery power, the charge indicator now uses the battery voltage at startup to avoid showing too much charge.</li>
             </ul>
           </div>

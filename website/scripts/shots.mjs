@@ -102,7 +102,7 @@ await Promise.all(worlds.map(async name => {
 }));
 
 // Link preview for social sites: 1200x630 PNG, which they all read.
-const [home, yuzu] = await Promise.all(['express', 'yuzu'].map((name) =>
+const [home, yuzu] = await Promise.all(['classic', 'yuzu'].map((name) =>
   sharp(shot(name)).resize({ height: 590 }).png().toBuffer({ resolveWithObject: true })));
 const gap = 36;
 const left = Math.round((1200 - home.info.width - yuzu.info.width - gap) / 2);
