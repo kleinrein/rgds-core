@@ -161,7 +161,7 @@ h1 { font-size: 22px; font-weight: 800; margin: 0 0 4px; letter-spacing: -.2px; 
 
 .modal { position: fixed; inset: 0; background: rgba(8, 16, 28, .45); display: grid; place-items: center; padding: 18px; animation: fade .15s; z-index: 5; }
 @keyframes fade { from { opacity: 0; } }
-.dialog { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 22px 20px 16px; max-width: 440px; width: 100%; box-shadow: 0 18px 50px rgba(0,0,0,.3); animation: rise .2s; }
+.dialog { max-height: calc(100vh - 36px); overflow-y: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 22px 20px 16px; max-width: 440px; width: 100%; box-shadow: 0 18px 50px rgba(0,0,0,.3); animation: rise .2s; }
 .dialog .hints { padding: 18px 0 0; }
 .dialog h1 { display: flex; align-items: center; gap: 10px; }
 .dialog h1 svg { width: 28px; height: 28px; color: var(--danger); }
@@ -222,7 +222,7 @@ let step = 0;             // the step the user is on while nothing runs
 let model = "rgds";
 let handheld = "rgds";    // "rgds" or "plus": what the card is for (the image is the same; the Plus card goes in TF1)
 let lastPhase = "";
-let disks = null, pick = null, diskTimer = null, confirming = false;
+let disks = null, pick = null, allowLarge = false, diskTimer = null, confirming = false;
 let keep = true, keepGames = false; // the old system's saves come along; its games to this computer only if asked
 let copyCard = false;                // a whole-card backup first (backup.go)
 let formatFirst = false;             // format the card before the flash (format.go)
@@ -387,15 +387,20 @@ function viewDownload() {
   return [body, btn("A", img.cached ? "Next" : "Download", "prepare", "primary")];
 }
 
+function selectable(d) { return !d.problem && (!d.largePrompt || allowLarge); }
+function selectedCard() { return disks && disks.find(d => d.target === pick && selectable(d)); }
+
 function viewCard() {
   let body = `<h1>Pick your microSD card</h1><p class="sub">Only removable cards are shown. 8 GB or more is best.</p>`;
-  if (disks && disks.length && !disks.some(d => d.id === pick && !d.problem)) pick = (disks.find(d => !d.problem) || {}).id || null;
+  if (disks && !pick && !allowLarge) pick = (disks.find(d => !d.problem && !d.largePrompt) || {}).target || null;
   if (!disks) body += `<div class="empty"><div class="spin"></div></div>`;
   else if (!disks.length) body += `<div class="empty">${ICON.insert}<b style="color:var(--ink);font-size:17px">Put the microSD card in your computer</b><span>It shows up here by itself.</span></div>`;
   else {
-    body += `<div class="list">` + disks.map(d => `<button class="row ${d.id === pick ? "on" : ""}" data-act="disk" data-id="${esc(d.id)}" ${d.problem ? "disabled" : ""}>${ICON.sd}<span class="txt"><div class="name">${esc(d.name)}</div><small>${d.problem ? `<span class="why">${esc(d.problem)}</span>` : esc([d.path, ...(d.volumes || [])].join(" · "))}</small>${d.id === pick && d.warnings ? d.warnings.map(w => `<div class="rowwarn">${esc(w)}</div>`).join("") : ""}${d.carry ? `<div class="rowok">${esc(cap(d.carry.source))}: ${carryLine(d.carry)}. They can come along.</div>` : ""}</span><span class="size">${gb(d.size)}</span></button>`).join("") + `</div>`;
+    if (disks.some(d => d.largePrompt && !d.problem))
+      body += `<div class="carry"><label><input type="checkbox" data-act="allowlarge" ${allowLarge ? "checked" : ""}> <span>Allow cards over 256 GB<br><small>Select the card yourself and confirm its device ID before erasing.</small></span></label></div>`;
+    body += `<div class="list">` + disks.map(d => `<button class="row ${d.target === pick ? "on" : ""}" data-act="disk" data-id="${esc(d.target)}" ${!selectable(d) ? "disabled" : ""}>${ICON.sd}<span class="txt"><div class="name">${esc(d.name)}</div><small>${d.problem ? `<span class="why">${esc(d.problem)}</span>` : esc([d.path, ...(d.volumes || [])].join(" · "))}</small>${d.target === pick && d.warnings ? d.warnings.map(w => `<div class="rowwarn">${esc(w)}</div>`).join("") : ""}${d.carry ? `<div class="rowok">${esc(cap(d.carry.source))}: ${carryLine(d.carry)}. They can come along.</div>` : ""}</span><span class="size">${gb(d.size)}</span></button>`).join("") + `</div>`;
   }
-  const ok = disks && disks.some(d => d.id === pick && !d.problem);
+  const ok = !!selectedCard();
   if (ok && !(st.image && isBackup(st.image.model)))
     body += `<div class="carry"><label><input type="checkbox" data-act="formatfirst" ${formatFirst ? "checked" : ""}> <span>Format the card first<br><small>Clears whatever the card had (old partitions, other systems) before RG DS OS goes on. Takes a few seconds.</small></span></label></div>`;
   // a backup goes back as it was: nothing to set up
@@ -527,8 +532,8 @@ function viewError() {
 }
 
 function confirmDialog() {
-  const d = disks.find(x => x.id === pick);
-  if (!d) return;
+  const d = selectedCard();
+  if (!d) { closeDialog(); step = 1; render(); return; }
   confirming = true;
   const ask = mac() ? "Your Mac will ask for your password next." : win() ? "Windows will ask for permission next." : "";
   $("modal").innerHTML = `<div class="modal"><div class="dialog"><h1>${ICON.alert}Erase this card?</h1>
@@ -537,7 +542,14 @@ function confirmDialog() {
     ${d.carry ? carryChoice(d.carry) : ""}
     ${st.image && isBackup(st.image.model) ? "" : copyChoice(d)}
     ${ask ? `<p class="muted">${ask}</p>` : ""}
-    <div class="hints">${btn("B", "Cancel", "close")}${btn("A", "Erase and flash", "flash", "primary danger")}</div></div></div>`;
+    ${d.largePrompt ? `<div class="warn">This large device could be an external drive. Check that <b>${esc(d.path)}</b> is your microSD card.</div>
+      <label class="field"><span>Type <b>${esc(d.largePrompt)}</b> to confirm</span>
+      <input class="input" id="largeConfirm" autocomplete="off" autocapitalize="off" spellcheck="false"></label>` : ""}
+    <div class="hints">${btn("B", "Cancel", "close")}${btn("A", "Erase and flash", "flash", "primary danger", !!d.largePrompt)}</div></div></div>`;
+  if (d.largePrompt) {
+    const input = $("largeConfirm"), flash = $("modal").querySelector('[data-act="flash"]');
+    input.oninput = () => { flash.disabled = input.value !== d.largePrompt; };
+  }
 }
 const games = n => `${n} game${n === 1 ? "" : "s"}`;
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
@@ -573,14 +585,17 @@ async function act(name, el) {
       case "release": await post("release"); break;
       case "prepare": await post("prepare", { model }); break;
       case "cancel": await post("cancel"); break;
+      case "allowlarge": allowLarge = el.checked; pick = null; render(); break;
       case "disk": pick = el.dataset.id; render(); break;
       case "back": step = 0; render(); break;
       case "confirm": confirmDialog(); break;
       case "close": closeDialog(); break;
       case "flash": {
-        const id = pick, d = disks.find(x => x.id === id) || {}, preset = presetBody();
+        const d = selectedCard(), largeConfirm = $("largeConfirm")?.value || "";
+        if (!d || (d.largePrompt && largeConfirm !== d.largePrompt)) return;
+        const id = d.id, preset = presetBody();
         closeDialog(); step = 3;
-        await post("flash", { disk: id, confirm: id, keep: !!d.carry && keep, games: !!d.carry && keep && keepGames, backup: copyCard, format: formatFirst && !(st.image && isBackup(st.image.model)), preset });
+        await post("flash", { disk: id, confirm: id, target: d.target, largeConfirm, keep: !!d.carry && keep, games: !!d.carry && keep && keepGames, backup: copyCard, format: formatFirst && !(st.image && isBackup(st.image.model)), preset });
         sentSetup = describeSetup(preset);
         break;
       }
@@ -593,7 +608,7 @@ async function act(name, el) {
       case "keep": keep = el.checked; if (!keep) keepGames = false; confirmDialog(); break;
       case "keepgames": keepGames = el.checked; confirmDialog(); break;
       case "backup": await post("backup"); break;
-      case "again": step = 1; disks = null; sentSetup = ""; copyCard = false; formatFirst = false; await post("again"); break;
+      case "again": allowLarge = false; pick = null; step = 1; disks = null; sentSetup = ""; copyCard = false; formatFirst = false; await post("again"); break;
       case "log": await post("log"); break;
       case "quit": await post("quit"); gone(); break;
     }
@@ -627,7 +642,13 @@ document.addEventListener("keydown", e => {
 function diskPolling(on) {
   if (on && !diskTimer) {
     const load = async () => {
-      try { const r = await fetch(base + "api/disks"); if (r.ok) { disks = await r.json(); render(); } } catch {}
+      try { const r = await fetch(base + "api/disks"); if (r.ok) { disks = await r.json();
+        if (pick && !selectedCard()) {
+          closeDialog();
+          pick = null;
+          if (step === 2) step = 1;
+        }
+        render(); } } catch {}
     };
     load();
     diskTimer = setInterval(load, 1500);

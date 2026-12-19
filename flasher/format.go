@@ -13,6 +13,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"slices"
 	"unicode"
 	"unicode/utf16"
 )
@@ -379,7 +380,8 @@ func buildExFAT(l Layout, serial uint32) ([]region, error) {
 // formatFirst formats the card before a flash: it writes the file system and reads it all back, the partition
 // table last. The card's old partitions, a backup GPT at its end and anything that recognised it go; the flash then
 // writes RG DS OS over the start as usual.
-func formatFirst(t target, size int64, report reporter) error {
+func formatFirst(t target, p *probe, report reporter) error {
+	size := p.size
 	l, err := layoutFor(size)
 	if err != nil {
 		return err
@@ -445,6 +447,16 @@ func formatFirst(t target, size int64, report reporter) error {
 	if err := each(regions[0], check); err != nil {
 		return err
 	}
+	// A small image may leave some of the format metadata beyond its end.
+	// Only recheck markers the verified format writes did not overwrite.
+	p.spots = slices.DeleteFunc(p.spots, func(off int64) bool {
+		for _, r := range regions {
+			if off < r.off+int64(len(r.data)) && off+probeSize > r.off {
+				return true
+			}
+		}
+		return false
+	})
 	logf("format: written and checked")
 	return nil
 }

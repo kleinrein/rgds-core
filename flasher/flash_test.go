@@ -234,3 +234,37 @@ func TestInlineCheckCatchesBadChunk(t *testing.T) {
 		t.Fatalf("err %v, phases %v: a bad chunk must stop the write", err, phases)
 	}
 }
+
+func TestLargeCardConfirmation(t *testing.T) {
+	card := func(size int64, name, problem string) Disk {
+		return finishDisks([]Disk{{ID: "disk4", Name: name, Size: size, Problem: problem}})[0]
+	}
+	normal := card(256_000_000_000, "SD", "")
+	if err := (Job{Disk: normal.ID, Target: normal.Target}).checkTarget(normal); err != nil || normal.LargePrompt != "" {
+		t.Fatalf("ordinary card: %v", err)
+	}
+	for _, size := range []int64{256_000_000_001, 512_000_000_000, 1_000_000_000_000, 2 << 40} {
+		d := card(size, "SD", "")
+		job := Job{Disk: d.ID, Target: d.Target}
+		for _, answer := range []string{"", "ERASE", "ERASE disk5"} {
+			job.LargeConfirm = answer
+			if job.checkTarget(d) == nil {
+				t.Fatalf("%d accepted %q", size, answer)
+			}
+		}
+		job.LargeConfirm = "ERASE disk4"
+		if err := job.checkTarget(d); err != nil {
+			t.Fatalf("%d: %v", size, err)
+		}
+		for _, other := range []Disk{normal, card(size, "USB", ""), card(size-1, "SD", ""), card(size, "SD", "locked")} {
+			if job.checkTarget(other) == nil {
+				t.Fatalf("accepted changed or locked device: %+v", other)
+			}
+		}
+	}
+	for _, d := range []Disk{card(0, "SD", ""), card(3<<40, "SD", ""), card(512<<30, "SD", "locked")} {
+		if d.Problem == "" || d.LargePrompt != "" {
+			t.Fatalf("expected hard block: %+v", d)
+		}
+	}
+}

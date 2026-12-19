@@ -385,14 +385,16 @@ func friendly(err error) string {
 
 func (s *server) api(w http.ResponseWriter, r *http.Request, name string) {
 	var req struct {
-		Model   string `json:"model"`
-		Disk    string `json:"disk"`
-		Confirm string `json:"confirm"`
-		Keep    bool   `json:"keep"`   // bring the old system's saves along (carry.go)
-		Games   bool   `json:"games"`  // and copy its games to this computer
-		Backup  bool   `json:"backup"` // copy the whole card to this computer first (backup.go)
-		Preset  Preset `json:"preset"` // setup answers for the first start (preset.go)
-		Format  bool   `json:"format"` // format the card before the flash (format.go)
+		Model        string `json:"model"`
+		Disk         string `json:"disk"`
+		Confirm      string `json:"confirm"`
+		Target       string `json:"target"`
+		LargeConfirm string `json:"largeConfirm"`
+		Keep         bool   `json:"keep"`   // bring the old system's saves along (carry.go)
+		Games        bool   `json:"games"`  // and copy its games to this computer
+		Backup       bool   `json:"backup"` // copy the whole card to this computer first (backup.go)
+		Preset       Preset `json:"preset"` // setup answers for the first start (preset.go)
+		Format       bool   `json:"format"` // format the card before the flash (format.go)
 		update
 	}
 	if r.Method == "POST" {
@@ -456,7 +458,7 @@ func (s *server) api(w http.ResponseWriter, r *http.Request, name string) {
 		s.mu.Unlock()
 		reply(nil)
 	case name == "flash":
-		reply(s.startFlash(req.Disk, req.Confirm, req.Keep, req.Games, req.Backup, req.Format, req.Preset))
+		reply(s.startFlash(req.Disk, req.Confirm, req.Target, req.LargeConfirm, req.Keep, req.Games, req.Backup, req.Format, req.Preset))
 	case name == "backup":
 		s.mu.Lock()
 		folder := s.st.CardCopy
@@ -560,7 +562,7 @@ func (s *server) prepare(modelName string) error {
 	return nil
 }
 
-func (s *server) startFlash(id, confirm string, keep, games, backup, format bool, preset Preset) error {
+func (s *server) startFlash(id, confirm, target, largeConfirm string, keep, games, backup, format bool, preset Preset) error {
 	if id == "" || confirm != id {
 		return errors.New("not confirmed; nothing was written")
 	}
@@ -579,11 +581,11 @@ func (s *server) startFlash(id, confirm string, keep, games, backup, format bool
 		s.mu.Unlock()
 		return errors.New("the image is not ready")
 	}
-	job := Job{Image: s.st.Image.path, Disk: id, Preset: presetPath, Format: format && !restoring}
+	job := Job{Image: s.st.Image.path, Disk: id, Target: target, LargeConfirm: largeConfirm, Preset: presetPath, Format: format && !restoring}
 	s.st.Busy, s.st.Error, s.st.Phase, s.st.Done, s.st.Total = true, "", "prepare", 0, 0
 	s.mu.Unlock()
 	s.notify()
-	d, err := findDisk(id)
+	d, err := job.findDisk()
 	if err != nil {
 		dropPreset(presetPath)
 		s.idle()
@@ -665,11 +667,11 @@ func (s *server) run(j Job) error {
 	s.job, s.finish = job, finish
 	s.mu.Unlock()
 	// This blocks while Windows shows its admin prompt, so the lock is not held here.
-	args := []string{"--worker", "--report", s.base + "api/worker/" + job, "--disk", j.Disk, "--image", j.Image, "--log", logPath()}
+	args := []string{"--worker", "--report", s.base + "api/worker/" + job, "--disk", j.Disk, "--target", j.Target, "--image", j.Image, "--log", logPath()}
 	if j.Format {
 		args = append(args, "--format")
 	}
-	for flag, value := range map[string]string{"--carry": j.Carry, "--backup": j.Backup, "--preset": j.Preset} {
+	for flag, value := range map[string]string{"--large-confirm": j.LargeConfirm, "--carry": j.Carry, "--backup": j.Backup, "--preset": j.Preset} {
 		if value != "" {
 			args = append(args, flag, value)
 		}

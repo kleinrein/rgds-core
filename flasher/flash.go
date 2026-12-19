@@ -16,17 +16,19 @@ import (
 )
 
 // Disk is a card the UI may offer. Only removable, external disks are ever listed; Problem says why one of them
-// still can't be written (too big for a card, too small for the image).
+// still can't be written (write-protected, too small for the image).
 type Disk struct {
-	ID       string   `json:"id"`   // disk4, 2 (PhysicalDrive2), sdb
-	Path     string   `json:"path"` // what the user knows it as: /dev/disk4, Disk 2, /dev/sdb
-	Name     string   `json:"name"`
-	Size     int64    `json:"size"`
-	Volumes  []string `json:"volumes"`
-	Problem  string   `json:"problem,omitempty"`
-	Warnings []string `json:"warnings,omitempty"`
-	Carry    *Carry   `json:"carry,omitempty"` // an old system whose saves can come along (carry.go)
-	mounts   []string
+	ID          string   `json:"id"`   // disk4, 2 (PhysicalDrive2), sdb
+	Path        string   `json:"path"` // what the user knows it as: /dev/disk4, Disk 2, /dev/sdb
+	Name        string   `json:"name"`
+	Size        int64    `json:"size"`
+	Target      string   `json:"target"`
+	LargePrompt string   `json:"largePrompt,omitempty"`
+	Volumes     []string `json:"volumes"`
+	Problem     string   `json:"problem,omitempty"`
+	Warnings    []string `json:"warnings,omitempty"`
+	Carry       *Carry   `json:"carry,omitempty"` // an old system whose saves can come along (carry.go)
+	mounts      []string
 }
 
 // reopener is a target that can find its card again after the reader dropped it.
@@ -51,9 +53,16 @@ const (
 func finishDisks(disks []Disk) []Disk {
 	for i := range disks {
 		d := &disks[i]
-		if d.Size > maxBytes {
-			d.Problem = "Larger than 256 GB, so not a card"
-		} else if d.Size <= 0 {
+		// Reader IDs can be reused while the dialog or an elevation prompt is open.
+		d.Target = fmt.Sprintf("%x", sha256.Sum256([]byte(fmt.Sprintf("%s\x00%s\x00%d", d.ID, d.Name, d.Size))))
+		switch {
+		case d.Problem != "":
+			// Preserve platform checks such as the write-protect switch.
+		case d.Size > maxBytes:
+			d.Problem = "Larger than the 2 TiB partition limit"
+		case d.Size > largeCardThreshold:
+			d.LargePrompt = "ERASE " + d.ID
+		case d.Size <= 0:
 			d.Problem = "No card in this reader"
 		}
 		// BananaOS: its saves can come along, and the dialog says what happens to the games
@@ -79,17 +88,27 @@ func finishDisks(disks []Disk) []Disk {
 	return disks
 }
 
-func findDisk(id string) (Disk, error) {
+func (job Job) checkTarget(d Disk) error {
+	if d.Problem != "" {
+		return errors.New(d.Problem)
+	}
+	if job.Target == "" || job.Target != d.Target || job.Disk != d.ID {
+		return errors.New("the card changed; pick it again")
+	}
+	if d.Size > largeCardThreshold && (d.LargePrompt == "" || job.LargeConfirm != d.LargePrompt) {
+		return errors.New("large card not confirmed; nothing was written")
+	}
+	return nil
+}
+
+func (job Job) findDisk() (Disk, error) {
 	disks, err := listDisks()
 	if err != nil {
 		return Disk{}, err
 	}
 	for _, d := range disks {
-		if d.ID == id {
-			if d.Problem != "" {
-				return d, errors.New(d.Problem)
-			}
-			return d, nil
+		if d.ID == job.Disk {
+			return d, job.checkTarget(d)
 		}
 	}
 	return Disk{}, errors.New("the card is gone; put it back in and pick it again")
@@ -105,7 +124,7 @@ func waitForDisk(old Disk) (Disk, error) {
 		}
 		var same []Disk
 		for _, d := range disks {
-			if d.Name == old.Name && d.Size == old.Size {
+			if d.Problem == "" && d.Name == old.Name && d.Size == old.Size {
 				same = append(same, d)
 			}
 		}
@@ -423,12 +442,14 @@ func roundUp(n int64) int64 { return (n + align - 1) &^ (align - 1) }
 
 // Job is one card to write; the UI process hands it to flash, or to the worker as flags.
 type Job struct {
-	Image  string // .img or .img.gz
-	Disk   string // Disk.ID
-	Carry  string // the bundle for the card's end (carry.go, preset.go); "-": the person declined their saves
-	Backup string // where the whole old card goes first (backup.go); "" for none
-	Preset string // setup answers for the first start (preset.go); "" for none
-	Format bool   // format the card before the flash (format.go)
+	Target       string // selected disk ID, name and byte count, hashed together
+	LargeConfirm string // typed response for cards over 256 GB
+	Image        string // .img or .img.gz
+	Disk         string // Disk.ID
+	Carry        string // the bundle for the card's end (carry.go, preset.go); "-": the person declined their saves
+	Backup       string // where the whole old card goes first (backup.go); "" for none
+	Preset       string // setup answers for the first start (preset.go); "" for none
+	Format       bool   // format the card before the flash (format.go)
 }
 
 // planFor is what flash writes from an image: the plan (plan.go) for an RG DS OS image, every byte of anything
@@ -459,7 +480,7 @@ func flash(job Job, report reporter) error {
 	}
 	report("prepare", 0, plan.Total)
 	logf("flash %s (%d bytes unpacked, %d to write) to %s", job.Image, plan.Total, plan.Written, job.Disk)
-	d, err := findDisk(job.Disk)
+	d, err := job.findDisk()
 	if err != nil {
 		logf("disk %s: %v", job.Disk, err)
 		return err
@@ -510,7 +531,7 @@ func flash(job Job, report reporter) error {
 		return fail("probe", err)
 	}
 	if job.Format { // after the probe: a fake card stops before anything is erased
-		if err := formatFirst(t, d.Size, report); err != nil {
+		if err := formatFirst(t, pr, report); err != nil {
 			return fail("format", err)
 		}
 	}
@@ -524,9 +545,6 @@ func flash(job Job, report reporter) error {
 		return fail("failed", err)
 	}
 	var carryArea [2]int64 // what the bundle and its header cover: the markers there are gone
-	if job.Format {        // the format zeroed the card's last MiB
-		carryArea = [2]int64{d.Size&^(sector-1) - (1 << 20), d.Size}
-	}
 	if carry != "" {
 		if err := checkCarry(t, d.Size, carry, report); err != nil {
 			return fail("carry after the image", err)

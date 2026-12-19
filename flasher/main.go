@@ -17,13 +17,16 @@ import (
 var version = "dev"
 
 const (
-	repo     = "kleinrein/rgds-core"
-	maxBytes = 256 * 1000 * 1000 * 1000 // like tools/own_os_card.py: no card is bigger, anything bigger is a drive
+	repo               = "kleinrein/rgds-core"
+	largeCardThreshold = 256_000_000_000
+	maxBytes           = 2 << 40 // MBR addresses 2^32 sectors of 512 bytes
 )
 
 func main() {
 	worker := flag.Bool("worker", false, "internal: the elevated writer started by the UI")
 	report := flag.String("report", "", "internal: where the worker reports progress")
+	target := flag.String("target", "", "internal: selected card identity")
+	large := flag.String("large-confirm", "", "internal: large card confirmation")
 	disk := flag.String("disk", "", "internal: the disk the worker writes")
 	image := flag.String("image", "", "flash this .img or .img.gz instead of the latest release")
 	logTo := flag.String("log", "", "internal: the UI's log file, so the worker writes to it too")
@@ -54,7 +57,7 @@ func main() {
 	case *showVersion:
 		fmt.Println(version)
 	case *worker:
-		os.Exit(runWorker(*report, Job{Image: *image, Disk: *disk, Carry: *carry, Backup: *backup, Preset: *preset, Format: *format}))
+		os.Exit(runWorker(*report, Job{Image: *image, Disk: *disk, Target: *target, LargeConfirm: *large, Carry: *carry, Backup: *backup, Preset: *preset, Format: *format}))
 	case *list:
 		disks, err := listDisks()
 		if err != nil {

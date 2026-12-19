@@ -456,3 +456,27 @@ func TestPresetSSHKey(t *testing.T) {
 		t.Fatal("a key with a second line got through")
 	}
 }
+
+func TestProbeAfterLargeCardFormat(t *testing.T) {
+	const size = 2 << 40
+	card := fileTarget{sparseDisk(t, size, 0)}
+	report := func(string, int64, int64) {}
+	p, err := probeCard(card, size, report)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := formatFirst(card, p, report); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.recheck(card, 16<<20, [2]int64{}, report); err != nil {
+		t.Fatal(err)
+	}
+	// A damaged marker beyond the format must still fail.
+	if _, err := card.WriteAt(make([]byte, probeSize), 1<<40); err != nil {
+		t.Fatal(err)
+	}
+	var fake errFakeCard
+	if err := p.recheck(card, 16<<20, [2]int64{}, report); !errors.As(err, &fake) {
+		t.Fatalf("missed damage: %v", err)
+	}
+}
