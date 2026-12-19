@@ -34,7 +34,11 @@ jobs:
       - name: SDL2 for the host launcher
         run: brew install sdl2
       - name: Menu audio under sanitizers
-        run: python3 tools/test.py --ci menu_audio
+        # Homebrew SDL2-compat loads SDL3 at runtime. The sanitized executable
+        # runs outside the Homebrew prefix and needs its library directory.
+        run: |
+          export DYLD_LIBRARY_PATH="$(brew --prefix sdl3)/lib${DYLD_LIBRARY_PATH:+:$DYLD_LIBRARY_PATH}"
+          python3 tools/test.py --ci menu_audio
       - name: Host launcher
         run: python tools/build.py host
       - name: Python and UI tests
