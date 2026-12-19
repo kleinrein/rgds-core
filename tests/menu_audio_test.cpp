@@ -41,6 +41,7 @@ template <class Done> void poll_until(rgds::MenuAudio& audio, Done done, int ste
 } // namespace
 
 int main() {
+    std::fprintf(stderr, "preparing beats\n");
     // The sample clock must advance even if the UI skips frames. Exercise callbacks
     // that straddle a step boundary, a full bar and a different device sample rate.
     rgds::WorldBeats beats;

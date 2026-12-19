@@ -26,12 +26,23 @@ class MenuAudioTests(unittest.TestCase):
                 text=True
             )
             self.assertEqual(build.returncode, 0, build.stderr)
-            try:
-                run = subprocess.run([str(binary)], cwd=ROOT, capture_output=True, text=True, timeout=30)
-            except subprocess.TimeoutExpired as exc:
-                self.fail(f"Menu audio stalled: {exc.stderr!r}")
-            self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
-            self.assertIn('menu audio: ok', run.stdout)
+            with subprocess.Popen(
+                [str(binary)], cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
+            ) as run:
+                try:
+                    output, errors = run.communicate(timeout=30)
+                except subprocess.TimeoutExpired as exc:
+                    try:
+                        if shutil.which('sample'):
+                            trace = Path(tmp) / 'trace'
+                            subprocess.run(['sample', str(run.pid), '1', '-file', str(trace)], timeout=10)
+                            if trace.exists(): print(trace.read_text()[:4000])
+                    finally:
+                        run.kill()
+                        run.communicate()
+                    self.fail(f"Menu audio stalled: {exc.stderr!r}")
+                self.assertEqual(run.returncode, 0, output + errors)
+                self.assertIn('menu audio: ok', output)
 
 
 if __name__ == '__main__':
