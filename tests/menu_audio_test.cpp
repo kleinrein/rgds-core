@@ -68,6 +68,12 @@ int main() {
         }
     }
 
+    // Keep SDL2-compat linked while the fake device uses the real WAV decoder.
+    std::fprintf(stderr, "initializing SDL for WAV decoding\n");
+    if (SDL_Init(0) != 0) {
+        std::fprintf(stderr, "%s\n", SDL_GetError());
+        return 1;
+    }
     Sdl s;
     s.InitSubSystem = [](Uint32) {
         return 0;
@@ -99,15 +105,18 @@ int main() {
     };
 
     rgds::MenuAudio audio(s);
+    std::fprintf(stderr, "loading cues\n");
     audio.configure(true, 100, "assets/sounds");
     check(audio.error.empty(), "the packaged bank loads");
 
+    std::fprintf(stderr, "opening fake device\n");
     // First cue: the sink opens on the helper, the cue waits and then plays.
     check(!audio.play(rgds::MenuCue::Navigate, clock_ms), "the first cue waits for the sink");
     poll_until(audio, [&] { return audio.plays == 1; });
     check(audio.plays == 1 && audio.opens == 1, "the waiting cue plays once the sink is up");
 
     // Quiet: the sink pauses, then the idle close starts on the helper.
+    std::fprintf(stderr, "draining cues\n");
     drain(audio);
     audio.idle_close_ms = 50;
     poll_until(audio, [&] { return audio.releases == 1; });
@@ -118,12 +127,15 @@ int main() {
     // A cue during that close is kept, not reported as a dead device.
     check(!audio.play(rgds::MenuCue::Confirm, clock_ms), "a cue during the close waits");
     check(audio.error.empty(), "a cue during the close is not an error");
+    std::fprintf(stderr, "resuming close\n");
     resume_close.set_value();
     poll_until(audio, [&] { return audio.plays == 2; });
     check(audio.plays == 2 && audio.opens == 2, "the cue pressed during the close plays after it");
     check(audio.counts[size_t(rgds::MenuCue::Confirm)] == 1, "it is the cue that was pressed");
 
     audio.close();
+    std::fprintf(stderr, "device closed\n");
+    SDL_Quit();
     if (failures) {
         return 1;
     }

@@ -33,6 +33,8 @@ jobs:
         run: git ls-files -z '*.py' | xargs -0 python -m py_compile
       - name: SDL2 for the host launcher
         run: brew install sdl2
+      - name: Menu audio under sanitizers
+        run: python3 tools/test.py --ci menu_audio
       - name: Host launcher
         run: python tools/build.py host
       - name: Python and UI tests
@@ -41,7 +43,7 @@ jobs:
         env:
           SDL_AUDIODRIVER: dummy
         # The launch-plan parity tests check that sys.executable names Python 3.
-        run: python3 tools/test.py --ci --built
+        run: python3 tools/test.py --ci --built --exclude menu_audio
       - name: Show failing test logs
         if: failure()
         run: |
