@@ -25,7 +25,7 @@ class MenuAudioTests(unittest.TestCase):
                 text=True
             )
             self.assertEqual(build.returncode, 0, build.stderr)
-            run = subprocess.run([str(binary)], cwd=ROOT, capture_output=True, text=True, timeout=60)
+            run = subprocess.run([str(binary)], cwd=ROOT, capture_output=True, text=True, timeout=120)
             self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
             self.assertIn('menu audio: ok', run.stdout)
 

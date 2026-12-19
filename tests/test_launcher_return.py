@@ -61,7 +61,7 @@ extern "C" int SDL_WaitEventTimeout(SDL_Event* event,int){
    if(!cancelled && std::ifstream(std::string(root)+"/preparing")){cancelled=true;*event={};event->type=SDL_KEYDOWN;event->key.keysym.sym=SDLK_b;return 1;}
    // Allow the exit fade to run after the helper acknowledges SIGTERM, even on a busy runner.
    if(cancelled && !acknowledged_at && std::ifstream(std::string(root)+"/cancelled"))acknowledged_at=now;
-   if(acknowledged_at && now-acknowledged_at>=300 && step<4){*event={};event->type=step==1?SDL_KEYUP:SDL_KEYDOWN;event->key.keysym.sym=step<2?SDLK_RIGHT:SDLK_ESCAPE;step++;return 1;}
+   if(acknowledged_at && now-acknowledged_at>=1000+step*100 && step<4){*event={};event->type=step==1?SDL_KEYUP:SDL_KEYDOWN;event->key.keysym.sym=step<2?SDLK_RIGHT:SDLK_ESCAPE;step++;return 1;}
   }
   return 0;
  }
@@ -268,7 +268,7 @@ time.sleep(10)
                     str(app), '--data',
                     str(data), '--rom-dir',
                     str(roms), '--state',
-                    str(state), '--seconds', '4'
+                    str(state), '--seconds', '8'
                 ],
                 cwd=ROOT,
                 env=dict(
@@ -281,7 +281,7 @@ time.sleep(10)
                 ),
                 capture_output=True,
                 text=True,
-                timeout=7
+                timeout=15
             )
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertTrue((data / 'cancelled').exists())

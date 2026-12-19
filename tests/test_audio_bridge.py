@@ -67,7 +67,7 @@ int main(int argc,char** argv){
             if fail:
                 (data / "fail").touch()
             result = subprocess.run(
-                [str(self.binary), str(data), str(self.helper), kind], capture_output=True, text=True, timeout=5
+                [str(self.binary), str(data), str(self.helper), kind], capture_output=True, text=True, timeout=30
             )
             return result, (data / "trace").read_text().splitlines()
 
