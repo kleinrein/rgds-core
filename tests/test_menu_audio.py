@@ -16,7 +16,7 @@ class MenuAudioTests(unittest.TestCase):
             includes = subprocess.check_output(['sdl2-config', '--cflags'], text=True).split()
             build = subprocess.run(
                 [
-                    'clang++', '-std=c++17', '-O1', '-g', '-Wall', '-Wextra', '-Werror', '-fsanitize=address,undefined',
+                    'clang++', '-std=c++17', '-O0', '-g', '-Wall', '-Wextra', '-Werror', '-fsanitize=address,undefined',
                     '-fno-sanitize-recover=all', *includes, '-I' + str(ROOT / 'src'),
                     str(ROOT / 'tests/menu_audio_test.cpp'), '-o',
                     str(binary)
@@ -25,7 +25,7 @@ class MenuAudioTests(unittest.TestCase):
                 text=True
             )
             self.assertEqual(build.returncode, 0, build.stderr)
-            run = subprocess.run([str(binary)], cwd=ROOT, capture_output=True, text=True, timeout=120)
+            run = subprocess.run([str(binary)], cwd=ROOT, capture_output=True, text=True, timeout=30)
             self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
             self.assertIn('menu audio: ok', run.stdout)
 

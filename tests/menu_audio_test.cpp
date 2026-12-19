@@ -3,6 +3,7 @@
 #include "launcher/menu_audio.hpp"
 #include <chrono>
 #include <cstdio>
+#include <future>
 #include <vector>
 
 namespace {
@@ -10,6 +11,8 @@ std::atomic<Uint32> clock_ms{0};
 SDL_AudioCallback fill = nullptr;
 void* fill_owner = nullptr;
 int failures = 0;
+std::promise<void> closing, resume_close;
+std::atomic<bool> first_close{true};
 
 void check(bool ok, const char* what) {
     if (ok) {
@@ -89,7 +92,10 @@ int main() {
         return 7;
     };
     s.CloseAudioDevice = [](SDL_AudioDeviceID) {
-        std::this_thread::sleep_for(std::chrono::milliseconds(300));
+        if (first_close.exchange(false)) {
+            closing.set_value();
+            resume_close.get_future().wait_for(std::chrono::seconds(5));
+        }
     };
 
     rgds::MenuAudio audio(s);
@@ -101,15 +107,18 @@ int main() {
     poll_until(audio, [&] { return audio.plays == 1; });
     check(audio.plays == 1 && audio.opens == 1, "the waiting cue plays once the sink is up");
 
-    // Quiet: the sink pauses, then the idle close starts on the helper (and takes 300 ms).
+    // Quiet: the sink pauses, then the idle close starts on the helper.
     drain(audio);
     audio.idle_close_ms = 50;
     poll_until(audio, [&] { return audio.releases == 1; });
     check(audio.releases == 1 && !audio.open_now(), "the quiet sink closes");
 
+    check(closing.get_future().wait_for(std::chrono::seconds(2)) == std::future_status::ready,
+          "the helper entered close");
     // A cue during that close is kept, not reported as a dead device.
     check(!audio.play(rgds::MenuCue::Confirm, clock_ms), "a cue during the close waits");
     check(audio.error.empty(), "a cue during the close is not an error");
+    resume_close.set_value();
     poll_until(audio, [&] { return audio.plays == 2; });
     check(audio.plays == 2 && audio.opens == 2, "the cue pressed during the close plays after it");
     check(audio.counts[size_t(rgds::MenuCue::Confirm)] == 1, "it is the cue that was pressed");
