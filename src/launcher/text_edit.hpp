@@ -34,7 +34,39 @@ void App::begin_edit(int field) {
     dirty = true;
 }
 
+static size_t keyboard_utf16_units(const std::string& value) {
+    size_t units = 0;
+    for (auto codepoint : RoundedFont::codepoints(value)) {
+        units += codepoint > 0xFFFF ? 2 : 1;
+    }
+    return units;
+}
+
 void App::finish_edit(bool commit) {
+    if (!o.keyboard_response.empty()) {
+        if (commit) {
+            const bool empty = edit_buffer.empty();
+            const bool blank = !empty && edit_buffer.find_first_not_of(' ') == std::string::npos;
+            const auto units = keyboard_utf16_units(edit_buffer);
+            const auto validation = o.keyboard_validation;
+            if ((validation == 1 && empty) || (validation == 2 && (empty || blank)) ||
+                (validation == 3 && blank) || (validation == 4 && units != size_t(o.keyboard_max_units))) {
+                status = "Enter a valid value to continue.";
+                dirty = true;
+                return;
+            }
+            std::ofstream reply(o.keyboard_response, std::ios::binary);
+            reply.write(edit_buffer.data(), std::streamsize(edit_buffer.size()));
+            reply.close();
+            if (!reply) {
+                throw std::runtime_error("Could not return game keyboard text");
+            }
+        }
+        std::fill(edit_buffer.begin(), edit_buffer.end(), '\0');
+        s.StopTextInput();
+        quit = true;
+        return;
+    }
     if (edit_field >= 14 && edit_field <= 19) { // Files: Rename, New folder and adding a network place
         files_edited(commit);
         return;
@@ -275,15 +307,11 @@ void App::insert_text(const std::string& value) {
         RoundedFont::codepoints(edit_buffer + value).size() > 16) {
         return;
     }
-    if (edit_field == 5 || edit_field == 7 || edit_field == 10) {
+    if (edit_field == 5 || edit_field == 7 || edit_field == 10 || !o.keyboard_response.empty()) {
         auto text = edit_buffer;
         text.insert(edit_cursor, value);
-        auto points = RoundedFont::codepoints(text);
-        size_t units = 0;
-        for (auto c : points) {
-            units += c > 0xFFFF ? 2 : 1;
-        }
-        if (units > 10) {
+        const auto limit = o.keyboard_response.empty() ? 10 : o.keyboard_max_units;
+        if (keyboard_utf16_units(text) > size_t(limit)) {
             return;
         }
     }

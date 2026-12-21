@@ -6,7 +6,8 @@
 void App::keyboard_screen(SDL_Renderer* r, int y) {
     const bool romm = files_setup.kind == "romm";
     settings_header(r, y,
-                    edit_field == 8 || edit_field == 9                     ? "Profile name"
+                    !o.keyboard_response.empty()                         ? "Enter text"
+                    : edit_field == 8 || edit_field == 9                   ? "Profile name"
                     : edit_field == 10                                     ? "DS name"
                     : edit_field == 7                                      ? "Your name"
                     : edit_field == 5                                      ? "DS nickname"
@@ -61,7 +62,8 @@ void App::keyboard_screen(SDL_Renderer* r, int y) {
         label(r, word, 560 - w + (w - label_width(word, 16)) / 2, y + 112, 16, secret_shown ? "on_accent" : "ink", w);
     }
     label(r,
-          edit_field == 4 ? (search_preview_loading ? "Finding games…"
+          !o.keyboard_response.empty() && !status.empty() ? status
+          : edit_field == 4 ? (search_preview_loading ? "Finding games…"
                                                     : locale.text(std::to_string(search_matches.size()) +
                                                                   (search_matches.size() == 1 ? " match" : " matches")))
           : edit_field == 6  ? locale.text(std::to_string(cheat_match_count(edit_buffer)) +

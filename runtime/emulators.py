@@ -467,7 +467,8 @@ def base_environment():
             "LD_PRELOAD", "LD_LIBRARY_PATH", "SDL_VIDEO_DOUBLE_BUFFER", "RGDS_TOUCH_LIBRARY", "RGDS_CORE",
             "RGDS_CONTROL_FILE", "RGDS_STATE_DIR", "RGDS_STATE_SLOT", "RGDS_AUTOSTATE_FILE", "RGDS_AUTOLOAD",
             "RGDS_NATIVE_AUTOLOAD", "RGDS_THREADED_3D", "RGDS_AUTOSAVE", "RGDS_SHARED_MENU", "RGDS_MENU_LIVE",
-            "RGDS_MENU_EXTERNAL", "RGDS_OVERLAY_FILE", "RGDS_MANUAL_ROM", "RGDS_MANUAL_ART", "RGDS_MANUAL_FONTS",
+            "RGDS_MENU_EXTERNAL", "RGDS_OVERLAY_FILE", "RGDS_GAME_KEYBOARD", "RGDS_MANUAL_ROM", "RGDS_MANUAL_ART",
+            "RGDS_MANUAL_FONTS",
             "RGDS_MANUAL_PREFERENCES", "RGDS_MANUAL_SETTINGS", "RGDS_NO_CHECKPOINTS", "RGDS_ENGINE_3DS"
         ):
             env.pop(key, None)
@@ -582,7 +583,9 @@ def tanuki_plan(data, rom, prepare=True, engine=None, identity=None, fresh_start
         int(own) if own.lstrip('-').isdigit() else -1, 0,
         system_defaults(player, '3ds').get('filter', -1)
     )
-    if app: env['RGDS_SHADER_DIR'] = str(Path(app) / 'emulators/shaders')
+    if app:
+        env['RGDS_SHADER_DIR'] = str(Path(app) / 'emulators/shaders')
+        env['RGDS_GAME_KEYBOARD'] = str(app)
     env.update(
         RGDS_VOLUME_DATA=str(data),
         RGDS_UI_FILE=str(player / 'ui.ini'),

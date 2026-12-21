@@ -4,6 +4,10 @@
 
 int App::run() {
     open();
+    if (!o.keyboard_response.empty()) {
+        begin_edit(20); // the game's temporary input field
+        status.clear();
+    }
     configure_sounds();
     view_motion.seed = ViewMotion::hash(uint32_t(getpid()) ^ uint32_t(std::time(nullptr)));
     for (auto& panel : surfaces) {
@@ -152,7 +156,7 @@ int App::run() {
         inputs.insert(inputs.end(), taps.begin(), taps.end());
         std::stable_sort(inputs.begin(), inputs.end(), [](const Input& a, const Input& b) { return a.time < b.time; });
     }
-    while (!quit && !stopping) {
+    while (!quit && !stopping && (!o.keyboard_parent || getppid() == o.keyboard_parent)) {
         if (frame_log.file) {
             frame_log.loop_top = FrameLog::clock();
         }

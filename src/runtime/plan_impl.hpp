@@ -480,6 +480,7 @@ inline Env base_environment() {
                                   "RGDS_MENU_LIVE",
                                   "RGDS_MENU_EXTERNAL",
                                   "RGDS_OVERLAY_FILE",
+                                  "RGDS_GAME_KEYBOARD",
                                   "RGDS_MANUAL_ROM",
                                   "RGDS_MANUAL_ART",
                                   "RGDS_MANUAL_FONTS",
@@ -809,6 +810,7 @@ inline Plan tanuki_plan(const fs::path& app, const fs::path& data, const fs::pat
         shader_for(identity, own_ok && own_value ? *own_value : -1, 0, defaults_filter(system_defaults(player, "3ds")));
     if (!app.empty()) {
         env["RGDS_SHADER_DIR"] = S(app / "emulators/shaders");
+        env["RGDS_GAME_KEYBOARD"] = S(app);
     }
     env["RGDS_VOLUME_DATA"] = S(data);
     env["RGDS_UI_FILE"] = S(player / "ui.ini");
