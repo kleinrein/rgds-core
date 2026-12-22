@@ -1,5 +1,6 @@
 #pragma once
 #include "launcher/model.hpp"
+#include "launcher/world_grade.hpp"
 #include "../../play/src/third_party/stb_image.h"
 #include "launcher/asset_cache.hpp"
 #include "launcher/bmp_budget.hpp"
@@ -135,6 +136,7 @@ inline Banner read_banner(const fs::path& path) {
 
 class Media {
     Sdl& s;
+    std::map<fs::path, WorldGrade> world_grades;
 
     struct CachedBanner {
         Banner value;
@@ -265,6 +267,17 @@ class Media {
                 // became blank textures on the handheld's GLES renderer (2026-11-24) while the 32-bit covers drew:
                 // they go up as RGBA32, opaque, like every other picture.
                 SDL_Surface* rgba = surface->format->BytesPerPixel == 3 ? opaque_rgba(s, surface) : nullptr;
+                // Grade a private RGBA copy once, before upload. The loader can share a
+                // decoded surface across renderers, including gallery thumbnails.
+                const auto grade = world_grades.find(path);
+                if (grade != world_grades.end()) {
+                    if (!rgba && s.ConvertSurfaceFormat) {
+                        rgba = s.ConvertSurfaceFormat(surface, SDL_PIXELFORMAT_RGBA32, 0);
+                    }
+                    if (rgba) {
+                        grade->second.apply(static_cast<unsigned char*>(rgba->pixels), rgba->w, rgba->h, rgba->pitch);
+                    }
+                }
                 image.texture = s.CreateTextureFromSurface(r, rgba ? rgba : surface);
                 if (image.texture && !icon && surface->w <= 256 && surface->h <= 256 && s.ConvertSurfaceFormat) {
                     if (SDL_Surface* copy = s.ConvertSurfaceFormat(rgba ? rgba : surface, SDL_PIXELFORMAT_RGBA32, 0)) {
@@ -721,6 +734,23 @@ public:
         queue.clear();
         queued.clear();
         loader_stop = false;
+    }
+
+    void set_world_grades(std::map<fs::path, WorldGrade> next) {
+        if (world_grades == next) {
+            return;
+        }
+        for (auto it = images.begin(); it != images.end();) {
+            const auto& path = it->second.path;
+            const auto old = world_grades.find(path), now = next.find(path);
+            if ((old == world_grades.end()) != (now == next.end()) ||
+                (old != world_grades.end() && !(old->second == now->second))) {
+                discard(it++);
+            } else {
+                ++it;
+            }
+        }
+        world_grades = std::move(next);
     }
 
     bool refresh() {

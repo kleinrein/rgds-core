@@ -1,7 +1,7 @@
 # Nintendo 3DS
 
-The 3DS shelf runs our fork of Tanuki3DS. A game the owner has recompiled with Pocket Native can run that build
-instead.
+For a regular 3DS game, put the ROM in `roms/3ds/`. For a game you compiled with Pocket Native,
+[copy the kit output](#where-builds-go) to the same folder. Launch either from the 3DS shelf.
 
 [Engines](#engines) · [Tanuki3DS](#tanuki3ds) · [Performance](#performance) · [Pocket Native](#pocket-native) ·
 [Vulkan](#vulkan) · [Open work](#open-work)
@@ -11,13 +11,16 @@ instead.
 | | Tanuki3DS | Pocket Native |
 | --- | --- | --- |
 | Kind | Emulator with a JIT | Games recompiled ahead of time to ARM64 |
-| Source | [Tanuki3DS-rgds](https://github.com/kleinrein/Tanuki3DS-rgds), branch `rgds`, GPL-3.0 | Fork of [Pocket Native](https://github.com/whovian64/pocket-native) 0.6.6, MIT, Rust |
+| Source | [Tanuki3DS-rgds](https://github.com/kleinrein/Tanuki3DS-rgds), branch `rgds`, GPL-3.0 | [Pocket Native 0.7.1](https://github.com/whovian64/pocket-native/releases/tag/v0.7.1) with RG DS menu support, MIT, Rust |
 | In the OS image | Always (a build without it must pass `--no-3ds`) | Only when staged |
-| Save states | Yes | No |
+| RG DS checkpoints | Yes | No |
 | Used for | Every game without a build | A game with a build, unless set otherwise |
 
-**Game options > 3DS engine** picks per game: Default / Tanuki3DS / Pocket Native (`engine_3ds`, unset prefers a
-build). The two keep saves apart, so switching engines does not carry progress across.
+Under **Game options → 3DS engine**, **Default** uses Pocket Native when both the engine and a matching
+build are available. Otherwise it uses Tanuki3DS. You can also choose either engine for an individual game.
+
+**Each engine has its own saves.** If you already have progress in Tanuki3DS, select **Tanuki3DS** to keep
+playing that save after adding a build. See [save locations](SAVES.md#locations).
 
 ## Tanuki3DS
 
@@ -86,8 +89,58 @@ The image must stay under the 512 MiB update limit of 0.9.0 handhelds, hence the
   runtime and Tanuki engine, Apply changes the running game and saves the choice per title.
   The emulator keeps the current resolution when loading a checkpoint saved at another scale.
   Integer saves use format 2. Fractional saves use format 3 and require an updated engine.
-- Circle Pad Pro and C-stick: right stick, L2/R2 as ZL/ZR (not verified with a game).
+- Circle Pad Pro and C-Stick use the right stick. L2/R2 default to ZL/ZR.
 - "Preparing graphics" card while the first shaders build. A new Mesa empties the shader cache once.
+
+### Two-player local wireless preview
+
+Both handhelds need the matching launcher, runtime and Tanuki engine. In
+**Nearby**, pick a friend, tap **Play** and choose the game. Accept the
+invitation on the second handheld. This uses the [DS direct link](NETWORK.md#the-direct-link)
+for one launch and hides checkpoints until you quit. Normal in-game saves
+still work. Starting a game from the library keeps wireless off.
+
+| Game | In the game | Verified so far |
+| --- | --- | --- |
+| Mario Kart 7 (`0004000000030700`) | Both choose **Local Multiplayer**. One creates a group and the other selects it. | Both players joined a Download Play group, chose karts and drove in the same race. Captures show seventh and eighth place on lap one. |
+| New Super Mario Bros. 2 (`000400000007AF00`) | Both choose **Co-op Play**. Choose Mario on one system and Luigi on the other. Select Mario from Luigi’s list. | Mario and Luigi reached World 1-1. Both screens showed live movement and the shared life count changing. |
+
+These checks ran on one original RG DS with two isolated emulator processes and
+loopback sockets at 1×, with a diagnostic build that substitutes loopback for
+the direct Wi-Fi addresses. Two physical devices and sustained gameplay remain
+untested. A separate two-process Mario Kart 7 stress test at 2× stalled in the
+Panfrost GPU driver before the race. Avoid running two 2× copies on one handheld.
+These checks do not measure two-handheld performance.
+Both players need their own matching game. Mario Kart 7 uses its Download Play
+lobby with a copy on each side. There is no game transfer or standalone child
+launcher. Nearby matches these two program IDs, without checking update versions.
+
+### Controls and borders per game
+
+With the matching launcher and Tanuki build, open the in-game **Graphics**
+menu. Settings apply on resume and are saved for that game and player.
+Pocket Native uses its own options.
+
+- **3DS controls** lets you reassign the face buttons, shoulders,
+  triggers, D-pad, Start and Select. Home stays available for the menu.
+  To aim with motion, assign **Tilt with left stick** to L2 and hold it
+  while moving the stick. This temporarily replaces Circle Pad movement.
+  To turn the camera, assign **C-Stick with ABXY** to R2 and hold it
+  while using X/B for up/down and Y/A for left/right. These assignments
+  replace ZL/ZR. The D-pad can also drive the C-Stick.
+- Adjust the shared camera and tilt sensitivity from 25% to 200%,
+  invert either axis and choose a stick dead zone from 0% to 50%.
+  **Reset controls** restores the original mappings.
+- Assign **Swap screens** to a button to toggle instantly during play.
+  Touch follows the emulated lower screen. Use **Second screen** for
+  a persistent layout.
+- **Position and borders** places the top image at the top, center or
+  bottom of its panel. Choose a solid color using the red, green and
+  blue channels or select a PNG from `rgds/userdata/frames/3ds/` on the games
+  partition. A 640×480 image works best. The launcher scales other
+  sizes to 4:3 and composites transparency over black. Images are limited
+  to 16 MiB and 4096 pixels per side. Choose **Use Bezel** to restore
+  the ordinary frame. Reselect a PNG after editing it.
 
 ## Performance
 
@@ -119,6 +172,305 @@ RG DS, Performance power mode, engine installed on the handheld.
 - Separate shader programs make a new fragment program cost 11 ms instead of 246 ms; a new vertex program still costs
   about 280 ms once. A warm step rebuilds a game's shader list after a driver change.
 - To judge speed, use real levels. Title screens, maps and attract demos hide the problems.
+
+### Original RG DS at 2×, 21 December 2026
+
+Mario Kart 7 on one original RG DS with both 640×480 panels, fixed 2×,
+automatic frame skipping and silent audio. We ran the OS 0.9.4.2 engine
+(`88981167`), the [presentation patch](../tools/tanuki3ds/rgds-2x.patch)
+on fork `3f350a8` (`c19034c1`, stripped), and the fixed Azahar core from
+[Peel v0.2.11 pre-release](https://github.com/ievy3/Peel-3DS/releases/tag/v0.2.11)
+with its bundled Mesa. Peel ran on RG DS OS with redirected paths and
+installer recovery disabled. Both engines used private saves and caches.
+No changes to the installed engines or clocks.
+
+One warm run per row, using the [same button schedule](#same-device-comparison).
+The route covers guest ticks 1200–4800, including menus and transitions.
+The race sample covers 3600–4800. Tanuki rounds to the nearest reporting
+windows. At tick 4850 the screenshots showed Mario in eighth place on
+lap one on the grass near the wall. The exact positions and items differed.
+
+| Engine | Route ticks/s | Route flips/s | Race flips/s |
+| --- | ---: | ---: | ---: |
+| Peel 0.2.11 | 56.22 | 55.63 | 60.00 |
+| Tanuki stock | 51.62 | 30.15 | 56.81 |
+| Tanuki patched | 59.58 | 46.46 | 60.00 |
+| Tanuki patched, Mesa threading off | 59.53 | 45.99 | 60.00 |
+
+The patched renderer waits for the display thread to take a queued pair
+before replacing it. Completed pairs discarded fell from 1,029 to zero
+over the route. Tanuki still skipped draws before rendering. During the
+race the longest gap between presentations fell from 45 to 18 ms. Across
+the whole route a gap of about one second remained during a transition.
+Peel counts DRM flips and Tanuki counts first-panel swap intervals. Both
+can include repeated images. The race sample does not measure a full lap
+or distinct frames.
+
+With cold caches the race measured 59.90 flips/s for Peel and 55.90 for
+stock Tanuki. With warm caches, enabling the Plus skip rule alone reached
+42.05 flips/s over the route. The wait alone reached 45.87 and combining
+both reached 45.42. The final patch keeps the wait and preserves the
+previous behavior during fast-forward. These short trials do not establish
+performance in other games, with speakers enabled or after thermal throttling.
+
+#### Mario Kart 7 stereo optimization on the original RG DS
+
+The handheld uses only the left view. Mario Kart 7 transfers both views
+into adjacent RGB565 buffers, with the registered LCD address 16 rows
+inside each 256×416 transfer. The [mono renderer](../tools/tanuki3ds/rgds-mono.patch)
+recognizes the pair and skips draws targeting the right view's source
+and its unused copy. It preserves register updates, vertex retirement,
+the bottom display and the full 2× scale. Set `RGDS_KEEP_RIGHT_EYE=1` for
+the control. The [layout checks](../tools/tanuki3ds/README.md) are title
+specific and run on the original 640×480 model.
+
+One original RG DS, silent audio, both panels, automatic skipping, no HUD.
+Each engine warmed its own private profile and shader cache first. We
+replayed the same [A-button schedule](../tools/tanuki3ds/mario_route.py).
+The captures at tick 4850 show Mario in eighth on lap one by the grass
+and wall. Positions and items differ. We measured distinct sampled
+top-screen images per second, including loading time in the route.
+
+| Guest ticks | Peel 0.2.11 | Tanuki stereo | Tanuki mono first | Tanuki mono final |
+| --- | ---: | ---: | ---: | ---: |
+| Route 1200–4800 | 36.11 | 39.98 | 49.08 | 49.00 |
+| Selection 1200–1650 | 30.15 | 25.46 | 37.73 | 37.73 |
+| Countdown 2220–2700 | 22.77 | 31.63 | 59.31 | 59.34 |
+| Start 2700–3600 | 41.44 | 47.65 | 60.00 | 59.67 |
+| Race 3600–4800 | 55.26 | 58.70 | 60.00 | 60.00 |
+
+The final run delivered 1,200 distinct race images in 20 seconds. The
+longest gap during that section was 17.1 ms versus 33.4 ms for Peel.
+The start still had a 99 ms gap in the final run versus 83 ms for Peel.
+The full route included a 4.35-second interval without a sampled image
+change during loading. The first and final mono runs used the same kart
+optimization. The final build added more layout checks and game support.
+
+All 1,174 control race hashes occurred in the first mono race allowing
+12 ticks at each boundary. The final run had different item and opponent
+state, so the full images could not be matched across those runs.
+These results cover one scripted route, not a whole lap.
+
+With scanout tracing disabled, the release build presented all 1,222
+frames at 60.00 Hz across the overlapping log windows (ticks 3589–4811).
+The longest gap was 18 ms. This check counts presentations only.
+
+#### All six patches together, 21 December 2026
+
+Build `051552fe` on the original RG DS, offscreen at 2× from copied resume points, no
+skipping, 480 ticks. Against the 0.9.4.2 engine, five captures each matched byte for
+byte in Mario Kart 7, New Super Mario Bros. 2, Ridge Racer 3D, Super Smash Bros. and
+Ocarina of Time. Each engine loaded the other's states in those games and in Super
+Mario 3D Land.
+
+Those runs were 800×600, where the mono renderer is off. We repeated them with the
+installed file and a preloaded shim that opens SDL's window at 640×480, using
+scripted input so the games were being played. One timed run per engine:
+
+| Game | 0.9.4.2, ticks/s | Six patches, ticks/s | Matching captures |
+| --- | ---: | ---: | ---: |
+| Mario Kart 7, laps 2 and 3 | 51.5 | 83.0 | 8 of 8 |
+| Super Mario 3D Land, World 1-1 | 53.1 | 77.4 | 5 of 5 |
+| New Super Mario Bros. 2, World 1-2 | 57.4 | 57.1 | 9 of 9 |
+| Super Smash Bros., one match | 50.9 | 50.7 | 5 of 5 |
+
+The two games without a hidden right view gain nothing. On its world map New Super
+Mario Bros. 2 runs at about 28 ticks/s on both. Donkey Kong's intro differed slightly
+in two of five captures, as it does between two runs of the old engine. Fire Emblem's
+avatar preview is black on both. The combined build has not been timed on the panels.
+
+#### Seven patches at 2×, 3× and 4×, 22 December 2026
+
+New Super Mario Bros. 2's world map ran at 28 ticks/s at 2×. Leaving out
+groups of draws and counting shaded samples found two causes:
+
+- The game draws its top screen twice, once for each eye. The mono renderer
+  now recognizes its buffers ([layouts](../tools/tanuki3ds/README.md)).
+- Lit shaders spent more GPU cycles loading constants than on lighting. They
+  now come from registers ([shader constants](../tools/tanuki3ds/README.md#shader-constants)).
+
+One timed run per entry on the original RG DS, 640×480 offscreen, scripted
+play, no frames skipped. The title and pause scenes are not included.
+
+| Scene | Six patches, 2× | Seven, 2× | Seven, 3× | Seven, 4× |
+| --- | ---: | ---: | ---: | ---: |
+| New Super Mario Bros. 2, world map | 27.7 | 60.5 | 34.5 | 21.8 |
+| New Super Mario Bros. 2, World 1-2 | 57.7 | 92.8 | 58.4 | 39.8 |
+| Mario Kart 7, race | 88.0 | 89.5 | 61.7 | 37.8 |
+| Super Mario 3D Land, World 1-1 | 74.7 | 80.4 | 58.4 | 39.9 |
+| Super Smash Bros., match | 51.0 | 61.5 | 33.0 | 19.2 |
+| Ocarina of Time 3D, save screen | 121.7 | 138.9 | not run | not run |
+
+The runs at different scales differ in length. The level figures include
+loading. 4× is only a developer setting. At 640×480 the top screen is shown
+at 1.6×, so scales above 2× only smooth edges on this handheld.
+
+Of 34 captures in eight games, 25 are identical. The largest difference
+among the rest was 473 pixels, in a Donkey Kong intro frame that also varies
+between runs of one engine. Without that frame it was 32 of 307,200 pixels.
+States load in both directions in the three games tried. None of this has
+been timed on the panels.
+
+Smash and Ocarina draw the top screen at twice its width and shrink it. An
+eighth patch renders that axis of Smash at half the scale from 2× up
+([details](../tools/tanuki3ds/README.md#surface-width-in-super-smash-bros)).
+The same match went from 61.0 to 75.2 ticks/s at 2× (two runs each) and from
+33.0 to 51.3 at 3× (one run each). Edges are slightly less smooth. States load
+in both directions, and changing the scale during a match works. Ocarina is
+unchanged because it already has time to spare.
+
+#### Donkey Kong Country Returns 3D at 2× on the original RG DS
+
+The European game renders both eyes into a single 240×800 RGBA8
+surface. During gameplay the right copy has no vertical flip. The
+previous check expected a flipped copy, so it missed the pair. The
+[renderer](../tools/tanuki3ds/rgds-mono.patch) now checks the transfer
+addresses, format and dimensions, then uses the next frame's target,
+viewport and scissor to identify draws isolated to the hidden half.
+It skips their vertex copies and GPU work. The worker still processes
+all register writes. See the [fallback conditions](../tools/tanuki3ds/README.md).
+
+We restored identical private copies of `slot0.dat` and replayed
+[dkcr inputs](../tools/tanuki3ds/mario_route.py) on both engines with
+warm caches, both screens and silent audio. The first interval includes
+level entry. Gameplay covers alternating runs and jumps near the tutorial
+pig after breaking out of the hut in Jungle Hijinxs. The cameras and
+animation phases can differ across engines. We sampled top-screen RGB
+changes on a 200×120 grid. Rates below count distinct images per second.
+
+| Run | Opening 600–1680 | Gameplay 3060–4560 | Gameplay gaps over 45 ms | Longest gameplay gap |
+| --- | ---: | ---: | ---: | ---: |
+| Peel 0.2.11 first | 19.71 | 29.84 | 18 | 66.7 ms |
+| Peel 0.2.11 repeat | 19.50 | 29.82 | 34 | 66.6 ms |
+| Tanuki before | 19.14 | 28.38 | 33 | 50.2 ms |
+| Skip hidden draws and copy | 22.38 | 28.90 | 0 | 41.2 ms |
+| Also skip hidden vertex copies | 23.03 | 29.55 | 0 | 40.6 ms |
+| Also skip shader data in the snapshot pass | 22.98 | 29.64 | 0 | 40.8 ms |
+| Repeat with Mesa threading | 23.08 | 29.61 | 0 | 40.4 ms |
+| Without the extra Mesa thread | 23.09 | 30.00 | 0 | 40.0 ms |
+| Automatic launcher repeat | 22.98 | 30.00 | 0 | 37.1 ms |
+
+The rendering variants reproduced the 750 baseline gameplay
+hashes in order and both full panel captures at tick 4851. This test
+covers the start of one level. It does not establish later levels,
+boss fights or long-session performance.
+
+The renderer's work per guest tick fell from 6.49 ms to 2.95 ms
+with Mesa threading still enabled. Disabling that extra thread
+closed the remaining gap in the tested scene. The [launcher](../tools/tanuki3ds/run.sh)
+selects this path by filename on the original RG DS at 2×. The guest
+scheduler is unchanged. Shortening its system-core slice to 0.1 ms
+gave 26.36 FPS, and lengthening it to 1 ms gave 29.30 FPS. Both
+changed the animation timing and were discarded.
+
+The scanout sampler adds overhead. With it off, both engines ran at
+essentially full speed. Tanuki logged 60.00 guest ticks/s against
+59.99 for Peel. The release build (`177a9ebb`, stripped MD5 prefix)
+presented all 746 game frames over ticks 3072–4564 at 30.00 FPS,
+with a maximum gap of 39 ms. Peel logged 59.67 flips/s over
+3060–4560, including repeats. These counters alone cannot establish
+a visible FPS lead. The distinct-image and gap comparisons apply to
+the instrumented runs.
+
+#### Stereo checks across the library
+
+An additional survey pressed A for nine ticks every 45 ticks starting
+at tick 300. The checks used isolated profiles, 2× rendering and both
+panels. We observed the guest's registered LCD addresses through tick
+1800. A separate address alone does not establish that a view can be
+discarded. The renderer also checks the specific transfer sequence.
+
+| Game | Observed scene | Handling |
+| --- | --- | --- |
+| Ridge Racer 3D | New Game | Check both clears around the padded right view. |
+| Donkey Kong Country Returns 3D | Intro movie | The initial check missed the unflipped copy. See the later gameplay test above. |
+| Fire Emblem Awakening | Avatar creation | Keep command lists and omit the matching right copy. |
+| Ocarina of Time 3D | Name entry | Shared address, keep normal path. |
+| Radiant Historia | Intro | No distinct right buffer, keep normal path. |
+| Scribblenauts Unlimited | Title | No distinct right buffer, keep normal path. |
+| Super Smash Bros. for Nintendo 3DS | Challenges in Tanuki, character selection in Peel | Shared address, keep normal path. |
+
+Ridge Racer matched both control captures. Donkey Kong reached different
+points in the movie at the same tick. Fire Emblem reached the same avatar
+menu. The preview was black in both Tanuki runs and visible in Peel.
+Both Tanuki logs reported an unsupported cube map and a missing source
+framebuffer. Neither warning alone identifies the cause. In Donkey Kong's
+intro, Peel ran at 55.52 guest ticks/s vs 45.44 for Tanuki (ticks
+600–1680). These are short compatibility checks.
+The input sequence does not reach comparable playable sections across
+all seven games. Startup shader compilation, private save progression
+and static menus make their rates unsuitable for a ranking. Test later
+levels and resume points before relying on these paths throughout a game.
+
+#### NSMB2 and Super Mario 3D Land at 2×
+
+We replayed [matched inputs](../tools/tanuki3ds/README.md#matching-mario-inputs-on-the-original-rg-ds)
+on the original RG DS with private copies of the same saves. Both panels were
+active. The HUD was off and audio was silent. Tanuki used dummy output and
+Peel disabled audio. We checked captures after the measured windows.
+The cores used their respective Mesa builds. Each row is a single pass.
+Final denotes pacing, NEON and the 3D Land mono optimization. The latter
+is inactive for NSMB2.
+
+We sampled 200×120 RGB points on the top panel after completed flips and
+counted distinct hashes per wall-clock second. The clocks start at the
+last flip at or before the first tick. A repeated image counts once in
+each window. Guest speed comes from the closest complete reporting windows.
+
+| Game and guest ticks | Build | Guest ticks/s | Distinct images | Distinct FPS | Longest gap between changes |
+| --- | --- | ---: | ---: | ---: | ---: |
+| NSMB2 map 3600–4560 | Peel 0.2.11 | 51.71 | 481 | 25.88 | 66.7 ms |
+| | Tanuki pacing | 59.98 | 427 | 26.69 | 83.2 ms |
+| | Tanuki pacing + NEON | 60.00 | 428 | 26.73 | 83.4 ms |
+| | Tanuki final | 60.00 | 427 | 26.66 | 83.6 ms |
+| NSMB2 World 1-1 5520–6480 | Peel 0.2.11 | 56.04 | 481 | 28.08 | 66.6 ms |
+| | Tanuki pacing | 60.00 | 864 | 54.00 | 36.1 ms |
+| | Tanuki pacing + NEON | 60.11 | 870 | 54.43 | 34.9 ms |
+| | Tanuki final | 60.00 | 869 | 54.27 | 39.2 ms |
+| 3D Land World 1-1 1800–3120 | Peel 0.2.11 | 59.70 | 660 | 29.84 | 66.7 ms |
+| | Tanuki pacing | 59.97 | 600 | 27.21 | 70.8 ms |
+| | Tanuki pacing + NEON | 60.04 | 598 | 27.20 | 71.4 ms |
+| | Peel repeat | 59.69 | 660 | 29.87 | 66.7 ms |
+| | Tanuki final A | 60.00 | 660 | 30.00 | 38.7 ms |
+| | Tanuki final B | 60.04 | 660 | 29.99 | 41.4 ms |
+
+In NSMB2 World 1-1, 48.4% of Peel's flips repeated the previous sample.
+Tanuki had no repeats. On the map Tanuki completed the route sooner but
+lost more images and had longer stalls. In 3D Land the uninstrumented
+pre-mono build (`06bf1a33`) also presented only 27.05 times/s. A deeper
+queue, swapping the lower screen first, submitting both draws before
+either swap and turning off Mesa threading all stayed within 27.0–27.3
+distinct FPS. These experiments are excluded from the build.
+
+The [NEON decoder](../tools/tanuki3ds/rgds-etc1a4.patch) matched the
+scalar output on 4,824 textures. In NSMB2 World 1-1, 31 worker intervals
+ending within the sample spent 1,463 ms updating 261,054 changed tiles
+before and 1,223 ms updating 258,690 tiles after. These counters include
+upload work. Probe cost also varied (5.0–5.7 ms per Tanuki flip versus
+3.3–3.5 ms for Peel across the NSMB2 runs). The small FPS difference
+between the Tanuki builds needs repeat testing. Most of the lead over
+Peel was already present before the decoder change.
+
+**3D Land frame pacing.** Two sequences of 135 draws had matching draw
+counts, vertex counts and render states in a sampled frame. The transfer
+log showed the game writing separate left and right images before drawing
+the bottom panel. The [mono patch](../tools/tanuki3ds/rgds-mono.patch)
+keeps the left image and skips drawing the unused right view only when the
+registered pair, transfer and subsequent buffer clears match. In two runs
+the 95th percentile gap between changes fell to 35.6 and 35.9 ms versus
+50.0 ms for Peel. Of 659 gaps per run, none exceeded 45 ms for Tanuki.
+Peel had 136 and 134. Both engines displayed 660 distinct images, so
+the most visible difference is how evenly they arrived.
+
+The control with all draws retained ran at 54.53 guest ticks/s and
+27.28 distinct FPS. Both mono runs matched all 660 sampled hashes in
+order starting at control tick 1811. At tick 3300 both panels matched
+the pre-mono build with normal skipping byte for byte. The stripped
+release candidate (`6c476a88`) with sampling off reached 30.00 swaps/s
+and reproduced both captures. These checks
+cover the beginning of World 1-1. They cannot establish correctness
+throughout the game or measure input latency. Set `RGDS_KEEP_RIGHT_EYE=1`
+to restore full stereo rendering.
 
 ### RG DS Plus race benchmark
 
@@ -707,43 +1059,66 @@ They use nonzero weights and accumulate into the previous image.
 
 ## Pocket Native
 
-The owner rebuilds each game from their own dump with Pocket Native's kit (PC) or Android app. We ship the engine and
-no game, build or shader list.
+Build from your own dump with the [Pocket Native 0.7.1 kit](https://github.com/whovian64/pocket-native/releases/tag/v0.7.1).
+Only install builds you trust. Each `title.so` runs native code on the handheld.
 
 ### Where builds go
 
-Copy the kit's output folder `Pocket Native` into the 3DS games folder as it is:
+**The easiest way is to copy the whole `Pocket Native` folder into `roms/3ds/`.**
+Keep its name and contents together. Open the 3DS shelf, leave **Game options → 3DS engine** on **Default**
+and launch the game. You can skip the kit’s launcher scripts and PortMaster.
 
-```
-roms/3ds/Mario Kart 7.cci                                                 the game on the shelf (unchanged)
-roms/3ds/Pocket Native/pocket-native/games/0004000000030700/title.so      the kit's build of it
+For example, the kit supplies both of these files for one game.
+
+```text
+roms/3ds/Pocket Native/
+├── games/0004000000030700/title.so
+└── roms/0004000000030700.3ds
 ```
 
-- Also found: `pocket-native/games/<title id>/` and `games/<title id>/`, and the same one folder up.
-- A build is matched by title id (NCSD media id at 0x108, NCCH program id at 0x118).
-- The kit's `games/<id>/game.3ds` copy, launcher scripts and program are unused. The shelf skips build folders.
-- The build must come from the same kit version as the engine (0.6.6). There is no version check.
+The shelf uses the name in the build’s `name.txt` when available. If the same title is already on the shelf,
+the original entry keeps its name, settings and play history.
+
+**Already have the ROM?** Save space by copying only the compiled files.
+
+| What you want to add | What to copy from `Pocket Native/` | Where to put it |
+| --- | --- | --- |
+| One build | The entire numbered folder inside `games/` | Beside the ROM, e.g. `roms/3ds/0004000000030700/` |
+| Several builds | The `games/` folder | `roms/3ds/games/` |
+
+Keep each numbered folder intact, including any `vertex/` and `sysdata/` files. The ROM can keep its original
+filename. RG DS matches the title ID in its header to the folder name.
+
+### If a game is missing or opens in Tanuki3DS
+
+- **No 3DS shelf?** Enable **Settings → Library → Systems → All systems**.
+- **Missing game?** Check that the full kit has both files shown above with matching IDs. A build alone
+  needs a separate ROM. The shelf ignores older `game.3ds` copies inside build folders.
+- **Wrong engine?** Choose **Pocket Native** explicitly and launch again. RG DS will tell you if the build
+  or the OS engine is missing. Copying the kit’s `engine/` to the games folder cannot install the OS engine.
+- **Upgrading?** [0.7.0 builds work with 0.7.1](https://github.com/whovian64/pocket-native/releases/tag/v0.7.1).
+  For earlier builds, [update the kit and recompile](https://github.com/whovian64/pocket-native/releases/tag/v0.7.0).
+  With a separate ROM, RG DS still checks `Pocket Native/pocket-native/games/` and `pocket-native/games/`.
+  It searches beside the ROM and one folder up.
 
 ### On RG DS OS
 
-The engine drives both panels with the system Mesa (Panfrost, GLES 3.1), our pad and both touch screens, and needs no
-DRM lease. The launch plan is `runtime/pocket_native.py`.
+Save in the game before quitting. The shared RG DS menu supports captures and quit. Press **L3 + R2**
+for Pocket Native’s own layout, frame cap and button settings. RG DS power modes control the clocks.
 
-| Item | Place or behaviour |
+| Item | Location |
 | --- | --- |
-| Engine | `/usr/share/rgds/engines/pocket-native`, or `/data/rgds/engines/pocket-native` first |
-| Saves and settings | `emulators/pocket-native/<title id>/`, per profile |
+| Engine | `/usr/share/rgds/engines/pocket-native` (a development copy in `/data/rgds/engines/pocket-native` takes priority) |
+| In-game saves and game settings | `emulators/pocket-native/<title id>/` under the active profile |
+| Shared settings for that profile | `emulators/pocket-native/config/` |
 | GPU program cache | `userdata/cache/pocket-native` |
-| Game menu | No checkpoints (`RGDS_NO_CHECKPOINTS`): games save themselves, Home quits |
-| Clocks | Our power modes; Pocket Native's Power row does nothing |
-| Its own menu (L3 + R2) | Layout, frame cap, per-game settings, button mapping |
 
-Our fork adds only `frontend/src/rgds.rs`, which speaks the shared game menu. Build and stage:
-[tools/pocket_native/README.md](../tools/pocket_native/README.md).
+See [Build and stage](../tools/pocket_native/README.md#build-and-stage) to include the engine in an OS image.
+The 0.7.1 integration still needs gameplay testing on both RG DS models.
 
-### Against Tanuki3DS
+### Against Tanuki3DS (Pocket Native 0.6.6)
 
-Mario Kart 7, 10 minutes, Performance clocks, frame cap 60 (Pocket Native's handheld default is 30).
+These measurements cover Mario Kart 7 on the older 0.6.6 build. Both engines ran for 10 minutes with Performance clocks and a 60 fps cap.
 
 | | Pocket Native | Tanuki3DS |
 | --- | ---: | ---: |
@@ -752,13 +1127,13 @@ Mario Kart 7, 10 minutes, Performance clocks, frame cap 60 (Pocket Native's hand
 | Busy CPU | About 1.3 cores | About 1.6 cores |
 | First start | 583 s building 1590 GPU programs, once (235 MB cache) | Warm |
 
-So it is not a speed win where Tanuki3DS already runs at full speed. It may help games Tanuki3DS cannot hold, heat in
-long sessions, and battery with the 30 fps cap. Screenshots carry no layout or frame, and our shaders and frames do not
-apply.
+In this run Tanuki3DS held 60 fps. Pocket Native used less CPU and peaked 4 °C cooler.
+Only Pocket Native started with a cold shader cache, so the startup times are not directly comparable.
 
 ## Vulkan
 
-**Verdict: viable only with a patched PanVK; the backend is not built.** GL stays the renderer.
+This section covers the proposed **Tanuki3DS** backend. Tanuki3DS still uses GL. The Vulkan prototype
+needed a patched PanVK driver to match GL performance.
 
 The reason to try: on GL the renderer is CPU-bound in the driver (`ctremu:gl0`). A spike
 (`tools/tanuki3ds/vkspike`) drew the same 400-draw frame both ways on the RG DS:
@@ -794,8 +1169,8 @@ For whoever builds it:
 
 ## Open work
 
+- Test the [compiled geometry shaders](../tools/tanuki3ds/README.md#geometry-shaders) in a scene that leans on them. On the RG DS they are about 3 to 4 times faster per primitive, but no tested game gains frames.
 - Vulkan backend: offscreen renderer, textures and framebuffers, present, pipeline cache, then A/B against GL.
 - Turn the `SPIKE_*` variables into real settings and debug-only switches.
-- 3D Land's heavy refresh takes about 21 ms, so its 30 fps is unevenly paced.
-- Publish the Pocket Native fork (`build.sh` expects `kleinrein/pocket-native-rgds`), then add a kit version check.
-- Pocket Native is not verified by hand play or on the RG DS Plus; frame cap is not set from our menu.
+- Verify 3D Land mono rendering in later levels, cutscenes and after loading states.
+- Track [Pocket Native settings and version checks](ROADMAP.md#ds-and-3ds) and [hardware testing](ROADMAP.md#verify-on-hardware).

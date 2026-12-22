@@ -121,7 +121,10 @@ public:
 
   int filter2d() const { return filter2d_.load(std::memory_order_relaxed); }
 
-  static constexpr u32 PRESENT_W = 640, PRESENT_H = 480;
+  // The composed picture: 640x480, or 1024x768 for the RG DS Plus's panels (rgds::panel_half()).
+  static u32 present_w() { return 128 * rgds::panel_half(); }
+
+  static u32 present_h() { return 96 * rgds::panel_half(); }
 
   bool enhanced_screen(int screen) const { return enhanced_screen_[screen]; }
 
@@ -550,7 +553,7 @@ private:
   u32 snapshot_run_ = 0; // consecutive snapshotted lines ending at snapshot_row_ (Crisp reads two above)
   std::atomic<bool> enhanced_screen_[2] = {}; // set by compose helpers; read after the line-0 join
   std::vector<u32> enhanced_[2];
-  PanelSnapshot snap_{PRESENT_H, PRESENT_W}; // after enhanced_: its copier stops before the panels go
+  PanelSnapshot snap_{present_h(), present_w()}; // after enhanced_: its copier stops before the panels go
   void output_enhanced(int e, u32 line, const u32* native);
   void output_enhanced_a(Engine2D& en, u32 line, const u32* native);
   // Dual-screen 3D: engine A alternates screens each frame and engine B shows
@@ -595,17 +598,21 @@ private:
   static void native_rows(u32* image, u32 y0, u32 y1, const u32* native);
   static void mark_rows(u32* image, u32 y0, u32 y1, const Engine2D::EnhancedPlan* plan);
   // HD rules (rgds_hd2d_rules.hpp), per screen: the native frames and their 2D ownership, double-buffered so a band
-  // of 8 lines can tell whether its lines (and the 2 around them) changed since its rules were made. A band is
-  // published to the compose pool once the frame holds the 2 lines below it; both engines publish, under a lock.
+  // of 8 lines can tell whether its lines (and the ones around them that find() reads) changed since its outlines were
+  // found. A band is published to the compose pool once the frame holds the lines below it; whoever finds the last of
+  // the outlines another band's wedges depend on (two bands on each side) draws those. both engines publish, under a lock.
   static constexpr u32 kHdBandLines = 8, kHdBands = SCREEN_H / kHdBandLines;
   static constexpr u32 kHdJob = 1u << 16; // compose job id: kHdJob | engine << 8 | band
   std::vector<u32> hd_native_[2][2], hd_rules_[2];
+  std::unique_ptr<rgds::Hd2DRules::Outlines> hd_outlines_[2];
   std::vector<u8> hd_owner_[2][2];
   u8 hd_parity_[2] = {};
   int hd_screen_[2] = {-1, -1};                        // per engine: the screen it draws this frame
   u32 hd_next_band_[2] = {};                           // per engine: the next band to publish
   bool hd_valid_[2] = {};                              // the screen's rules describe a finished frame
-  std::array<std::array<u8, kHdBands>, 2> hd_fresh_{}; // the band's rules match the previous frame's lines
+  std::array<std::array<u8, kHdBands>, 2> hd_fresh_{}; // the band's outlines match the previous frame's lines
+  std::array<std::array<std::atomic<u8>, kHdBands>, 2> hd_left_{};  // bands around whose outlines are still to find
+  std::array<std::array<std::atomic<u8>, kHdBands>, 2> hd_stale_{}; // outlines around changed since the band's wedges
   std::atomic_flag hd_publish_lock_ = ATOMIC_FLAG_INIT;
 
   bool hd_mode() const { return filter2d_.load(std::memory_order_relaxed) >= int(rgds::Filter2D::HD); }
@@ -614,6 +621,7 @@ private:
   void hd_line(int e, int screen, u32 line, const u32* native, const u8* owner);
   void hd_publish(u32 job);
   void hd_band(int e, u32 band);
+  static constexpr u32 kHdAround = (rgds::Hd2DRules::around + kHdBandLines - 1) / kHdBandLines;
   static void filtered_rows(const EnhancedRow& job);
   static void apply_2d_filter(const EnhancedRow& job, const u32* two_d, const u32* filtered);
   void submit_row(u32 line, Engine2D* verify);

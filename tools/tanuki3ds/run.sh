@@ -7,6 +7,16 @@ export MESA_GL_VERSION_OVERRIDE=${MESA_GL_VERSION_OVERRIDE:-3.3} MESA_GLSL_VERSI
 # runs the Ubuntu one in lib. lib3 alone never loaded: the EGL library asks for the gallium file by its
 # own name, so the folder must carry the matching libEGL_mesa too.
 [ -z "$MESA_STOCK" ] && export LD_LIBRARY_PATH=$H/${MESA_DIR:-lib2}:$H/lib GBM_BACKENDS_PATH=$H/${MESA_DIR:-lib2}/gbm
+# At 2x, Donkey Kong's mono renderer leaves less work for Mesa. On the
+# original RG DS the extra driver thread costs more than it saves.
+case "${1##*/}" in
+    *"Donkey Kong Country Returns 3D"*)
+        if [ "$RGDS_3DS_SCALE" = 2 ] && [ -z "$RGDS_KEEP_RIGHT_EYE" ] &&
+           [ -z "$MESA_STOCK" ] && [ -r /proc/device-tree/model ] &&
+           [ "$(tr -d '\000' </proc/device-tree/model)" = "Anbernic RG DS" ]; then
+            : "${NO_GLTHREAD:=1}"
+        fi ;;
+esac
 [ -z "$NO_GLTHREAD" ] && export mesa_glthread=true
 export SDL_AUDIO_DEVICE_SAMPLE_FRAMES=512
 export SDL_VIDEO_DRIVER=kmsdrm MESA_SHADER_CACHE_DIR=/data/rgds/cache/mesa-spike

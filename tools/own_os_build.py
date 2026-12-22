@@ -295,6 +295,10 @@ def native(args):
             'libretro-ruffle-dirclean',
             env=env
         )
+        # Buildroot keeps the Lite core's install stamp across recipe changes.
+        # Its install step removed neverhood.dat from the upstream data archive.
+        if scummvm_needs_rebuild(out):
+            run('make', '-C', out, 'libretro-scummvm-dirclean', env=env)
         if kernel_config_drift(out):
             # a changed kernel fragment (board/rgds/linux-*.fragment): Buildroot only merges them when the kernel
             # is configured, so an existing kernel build would keep the old settings without this
@@ -315,6 +319,8 @@ def native(args):
     verify_release(out / 'target/usr/share/rgds/releases' / build)
     print(f'{build} verified in the image', flush=True)
     check_cores(out)
+    if not (out / 'target/usr/sbin/hostapd').is_file():
+        raise SystemExit('Beam needs hostapd in the image. Run with --reconfigure.')
     target = ROOT / '.cache/own-os/build'
     target.mkdir(parents=True, exist_ok=True)
     # the 3DS engine's record beside the image, which own_os_release.py asks for (0.9.0 shipped without the engine)
@@ -403,6 +409,13 @@ def kernel_config_drift(out, kernel_config=None):
             if have.get(name, 'n') != value:
                 drift.append(f'{name}={value} (built: {have.get(name, "n")})')
     return drift
+
+
+def scummvm_needs_rebuild(out):
+    usr = out / 'target/usr'
+    return (usr / 'lib/libretro/scummvm_libretro.so').is_file() and not (
+        usr / 'share/libretro/scummvm/extra/neverhood.dat'
+    ).is_file()
 
 
 def check_cores(out):

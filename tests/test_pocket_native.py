@@ -71,6 +71,17 @@ class PocketNativeTest(unittest.TestCase):
         game = build(self.games, folder='pocket-native/games')
         self.assertEqual(pocket_native.build_for(nested), game)
 
+    def test_whole_kit_and_compiled_folder_drop(self):
+        kit = self.games / 'Pocket Native'
+        rom = card(kit / 'roms/0004000000030700.3ds')
+        game = build(kit, folder='games')
+        for path in (rom, self.rom):
+            plan = pocket_native.native_plan(self.data, path, engine_folder=self.engine, env={})
+            self.assertEqual(plan['env']['ZAKURO_ROOT'], str(kit))
+            self.assertEqual(plan['cwd'], str(game))
+        loose = build(self.games, folder='')
+        self.assertEqual(pocket_native.build_for(self.rom), loose)
+
     def test_tanuki_plays_a_game_with_no_build_and_a_game_whose_options_say_so(self):
         plan = pocket_native.native_plan(self.data, self.rom, engine_folder=self.engine, env={})
         self.assertIsNone(plan, 'no build: Tanuki3DS as before')

@@ -36,6 +36,7 @@ struct Profile {
     bool unrated_hidden = false, allow_ports = false, allow_homebrew = false, allow_apps = false;
     // What a Kid profile may also use. Off unless the owner says so.
     bool allow_pictochat = false, allow_cheats = false, allow_wireless = false;
+    bool add_friends_without_pin = false;
     bool allow_store = false; // Home's Store tile on a Kid profile (profile.ini store=1); never on a Little kid's
     std::string pin;          // salt:digest (profile_pin.hpp), empty for none
 
@@ -237,6 +238,7 @@ public:
             profile.allow_apps = values["apps"] == "1";
             profile.allow_pictochat = values["pictochat"] == "1";
             profile.allow_cheats = values["cheats"] == "1";
+            profile.add_friends_without_pin = values["add_friends_without_pin"] == "1";
             profile.allow_wireless = values["wireless"] == "1";
             profile.allow_store = values["store"] == "1";
             profile.pin = values["pin"];
@@ -410,6 +412,7 @@ public:
             values["apps"] = changed.allow_apps ? "1" : "0";
             values["pictochat"] = changed.allow_pictochat ? "1" : "0";
             values["cheats"] = changed.allow_cheats ? "1" : "0";
+            values["add_friends_without_pin"] = changed.add_friends_without_pin ? "1" : "0";
             values["wireless"] = changed.allow_wireless ? "1" : "0";
             values["store"] = changed.allow_store ? "1" : "0";
             if (changed.pin.empty()) {

@@ -214,6 +214,9 @@ void CpuContext::raise_exception(Exception e) {
   u32 vector = 0, mode = 0x13;
   s32 lr_adj = 0;
   const bool was_thumb = thumb();
+  if (e == Exception::Undefined || e == Exception::PrefetchAbort || e == Exception::DataAbort) {
+    ++faults;
+  }
   switch (e) {
   case Exception::Reset:
     vector = 0x00;

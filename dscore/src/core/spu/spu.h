@@ -54,7 +54,16 @@ public:
 
   void set_apply_bias(bool on) { apply_bias_ = on; }
 
+  // audio.hw_filter: the speaker output cut to the DS's 10 bits (GBATEK: the DAC takes 0..3FFh after the bias),
+  // as melonDS does. The DS only (no SOUNDBIAS stage on the DSi); captures keep their 16 bits. Not saved.
+  void set_ten_bit(bool on) { ten_bit_ = on; }
+
   void catch_up();
+
+  // A capture is running under the kept batch (ev_mix; DS_SPU_CAP_BATCH): an interrupt request catches the mixer up first.
+  bool cap_lazy() const { return cap_lazy_on_ && ((cap_[0].cnt | cap_[1].cnt) & 0x80); }
+
+  bool cap_lazy_on_ = false;
 
   // Output ring (stereo frames). `take` copies up to `max_frames` into `dst`
   // (2 * frames s16) and returns the count.
@@ -67,6 +76,8 @@ public:
   void drain() { rd_ = wr_; }
 
   u64 ring_overruns() const { return overruns_; } // stat only, not saved
+
+  u64 key_ons() const { return key_ons_; } // channels started so far; stat only, not saved
 
   // Nominal DS rate; actual is output_rate_hz(). For device/buffer sizing,
   // never as a conversion input.
@@ -140,11 +151,13 @@ private:
   u32 mix_period_ = MIX_PERIOD; // MIX_PERIOD, or MIX_PERIOD_47K on a DSi with SNDEXCNT bit 13
   u32 timer_step_ = TIMER_STEP; // mix_period_ / 4
   bool apply_bias_ = true;      // SOUNDBIAS: DS yes, DSi no
+  bool ten_bit_ = false;        // set_ten_bit
   u32 batch_ = 16;              // samples per mix event
 
   static constexpr size_t RING_FRAMES = 16384; // half a second
   std::array<s16, RING_FRAMES * 2> ring_{};
   size_t rd_ = 0, wr_ = 0;
+  u64 key_ons_ = 0;
   u64 overruns_ = 0; // frames the ring overwrote unheard
 };
 

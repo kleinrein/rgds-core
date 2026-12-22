@@ -118,6 +118,27 @@ class BeamUITests(unittest.TestCase):
             time.sleep(.05)
         raise AssertionError(f'Kari timed out: {self.kari_status()}')
 
+    def test_browser_button_opens_the_qr_page_and_done_closes_it(self):
+        observed = {}
+        status = self.data / 'session/port-files.ini'
+
+        def watch():
+            deadline = time.monotonic() + 5
+            while time.monotonic() < deadline:
+                current = read_fields(status)
+                if current.get('downloads') == '1':
+                    observed.update(current)
+                    break
+                time.sleep(.05)
+
+        report = self.run_ui(
+            '300 key n\n800 click 470 48\n1500 click 405 127\n'
+            '3200 key Down\n3400 key A\n4800 key B\n', 5.8, watch
+        )
+        self.assertEqual(len(observed.get('code', '')), 4)
+        self.assertFalse(status.exists())
+        self.assertEqual(report['page'], 0)
+
     def test_the_tile_finds_kari_and_sends_her_a_game(self):
         # The preview scans DS games by default (other systems wait for the setup's "all systems").
         (self.roms / 'Golden Sun DS.nds').write_bytes(os.urandom(200_000))

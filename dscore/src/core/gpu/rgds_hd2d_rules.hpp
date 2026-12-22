@@ -1,22 +1,26 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// HD 2D rules on the CPU: what the RG DS bridge's GPU rules pass computes (src/platform/hd2d_shader.hpp), per
-// native pixel, so the GPU only has to draw. Display only; guest pixels are untouched.
+// HD 2D: the outlines of the DS picture, traced on the CPU per native pixel, for a reconstruction at the panel's own
+// resolution (src/platform/hd2d_shader.hpp on the GPU, frontend/sdl/panel_2d.hpp on a direct present). Display only;
+// guest pixels are untouched.
 //
-// Per pixel, one word, bytes R G B A as the GPU pass writes them (an SDL ABGR8888 texture):
-//   R = state0 * 8 + state1, G = state2 * 8 + state3: the four corners (bottom-right, top-right, top-left,
-//       bottom-left), 0 none, 1 an edge at 45 degrees, 2 plus the shallow 2:1 slope, 3 plus the steep one, 4 both;
-//   B = bit k: corner k turns into its first-axis neighbour (else its second), + 16 where 2D owns the pixel;
-//   A = the neighbours the pixel smooths toward: right 1, down 2, left 4, up 8, down-right 16, down-left 32,
-//       up-right 64, up-left 128.
-// The corner tests are Hyllian's xBR level 2 (MIT) on the 5x5 neighbourhood. HD keeps them for structural edges
-// only: a corner whose pixel differs from both neighbours it faces, each by 48 or more; a pixel smooths toward 2D
-// neighbours that differ from it by less than 16. HD smooth tests every corner whose faced neighbours differ by 12 or
-// more and smooths below 64, which turns shading and texture steps into slopes too (below 12 the corner would blend
-// colours the smoothing already blends: the same picture, at twice the corner tests on busy art). Distances are luma plus a quarter of both chroma differences.
+// Pixel art draws a slope as a staircase: runs of pixels, each one pixel further on. Corner filters (xBR and its
+// family) look at 5x5 pixels, so they know 45 degrees and 2:1, and leave anything flatter a staircase. Here every
+// outline is followed for as long as it runs. A step of one pixel between two runs is one point of the line the
+// artist meant, and that line passes through the middle of each step and of each run. So a run of any length up to
+// 12 becomes part of a straight slope, runs of changing length become a curve, and a box's square corner, the end of
+// a stroke and a lone dot stay as they were drawn.
 //
-// Cost: every distance between neighbours is computed once per band of lines, sixteen pixel pairs at a time with
-// NEON (four maps: across, down and both diagonals), and the classification reads them eight pixels at a time; only
-// the corner candidates run the scalar corner tests.
+// Two steps, so that a picture can be done in bands on several threads: `find()` marks the outlines of some lines and
+// which neighbours their pixels blend toward, `draw()` then follows the outlines and writes the wedges.
+//
+// The rules are two planes of 256x192 words (bytes R G B A as an SDL ABGR8888 texture holds them):
+//   plane 0: R = 1 where plane 1 has anything; B = 16 where 2D owns the pixel;
+//            A = the neighbours the pixel blends toward: right 1, down 2, left 4, up 8, down-right 16, down-left 32,
+//            up-right 64, up-left 128.
+//   plane 1: one wedge a side, R top, G bottom, B left, A right: the part of this pixel that belongs to the neighbour
+//            on that side. 0: none, else 1 + from_far + 2 * (step + 6 * (2 * half - 1)): the wedge is half a pixel
+//            deep where its run begins and closes `half` pixels along; this pixel is the `step`th of them. from_far: the
+//            run begins at the pixel's right (top and bottom sides) or bottom (left and right sides) end.
 #pragma once
 #include <algorithm>
 #include <cstdint>
@@ -31,124 +35,91 @@ namespace rgds {
 class Hd2DRules {
 public:
   static constexpr unsigned src_w = 256, src_h = 192;
-  static constexpr int same = 48; // xBR's own "equal" distance, for its level 1 test
+  static constexpr unsigned plane = src_w * src_h, words = 2 * plane;
+  // Lines find() reads above and below its own, lattice rows draw() reads around its own, and both together.
+  static constexpr unsigned above = 3, below = 2, around = 12, reach = around + above;
+  static constexpr int longest = 12, deepest = 6;
 
-  enum State : unsigned {
-    None = 0,
-    Edge45 = 1,
-    Shallow = 2,
-    Steep = 3,
-    Both = 4
-  };
-
-  // HD, or HD smooth. The GPU rules pass takes the same two numbers as u_hd_edge and u_hd_smooth.
+  // HD, or HD smooth.
   static const Hd2DRules& get(bool smooth = false) {
-    static const Hd2DRules crisp(48, 16), soft(12, 64);
+    static const Hd2DRules crisp(32, 16), soft(14, 64);
     return smooth ? soft : crisp;
   }
 
-  // `floor`: a corner's two faced neighbours must both differ by this much; `near`: smooth below this distance.
-  Hd2DRules(int floor, int near) : floor_(floor), near_(near) {}
+  // `edge`: neighbours this far apart have an outline between them; `near`: pixels closer than this blend.
+  Hd2DRules(int edge, int near) : edge_(edge), near_(near) {}
 
-  // Rules of native lines l0..l1-1 of `frame` (256x192 0xAARRGGBB) into the same rows of `out` (256x192 words).
-  // `owner` (256x192 bytes, nonzero where 2D owns the pixel) may be null: all 2D. Reads lines l0-2..l1+1.
-  void lines(const uint32_t* frame, const uint8_t* owner, unsigned l0, unsigned l1, uint32_t* out) const {
-    for (unsigned first = l0; first < l1; first += band) {
-      const unsigned last = std::min(l1, first + band);
-      Window w;
-      w.load(frame, owner, int(first) - 2, int(last - first) + 4);
-      for (unsigned l = first; l < last; ++l) {
-        line(w, int(l - first), out + l * src_w);
-      }
+  // The outlines of a picture on its lattice: point (x, y) is the top left corner of pixel (x, y). across: the outline to
+  // the point's right, between pixels (x, y-1) and (x, y). down: the one below it, between (x-1, y) and (x, y).
+  struct Outlines {
+    uint8_t across[src_h + 1][src_w + 8] = {}, down[src_h + 1][src_w + 8] = {}, turn[src_h + 1][src_w + 8] = {};
+  };
+
+  // The outlines of native lines l0..l1-1 of `frame` (256x192 0xAARRGGBB), and plane 0 of their rules in `out`. `owner`
+  // (256x192 bytes, nonzero where 2D owns the pixel) may be null: all 2D. Reads `above` and `below` lines around.
+  void find(const uint32_t* frame, const uint8_t* owner, unsigned l0, unsigned l1, Outlines& o, uint32_t* out) const {
+    static thread_local Work w;
+    for (unsigned l = l0; l < l1; l += deep) {
+      const unsigned end = std::min(l + deep, l1);
+      w.top = l ? int(l) - 1 : 0;
+      w.rows = int(std::min(end + 1, src_h)) - w.top;
+      distances(w, frame, owner, o, int(l), int(end));
+      blends(w, frame, owner, int(l), int(end), out);
+      turns(w, frame, o, int(l), int(end));
     }
   }
 
-  static unsigned corner_state(uint32_t word, unsigned corner) {
-    const unsigned pair = corner < 2 ? word & 255 : (word >> 8) & 255;
-    return corner & 1 ? pair & 7 : pair >> 3;
+  // The wedges of native lines l0..l1-1, from the outlines of the `around` rows on both sides as well.
+  void draw(const Outlines& o, unsigned l0, unsigned l1, uint32_t* out) const {
+    for (unsigned i = l0 * src_w; i < l1 * src_w; ++i) {
+      out[i] &= ~255u;
+    }
+    std::memset(out + plane + l0 * src_w, 0, (l1 - l0) * src_w * sizeof(uint32_t));
+    trace(o, int(l0), int(l1), out);
+  }
+
+  // Both, for lines l0..l1-1 on their own.
+  void lines(const uint32_t* frame, const uint8_t* owner, unsigned l0, unsigned l1, uint32_t* out) const {
+    static thread_local Outlines o;
+    static thread_local uint32_t spare[plane];
+    find(frame, owner, l0 > around ? l0 - around : 0, std::min(l1 + around, src_h), o, spare);
+    std::memcpy(out + l0 * src_w, spare + l0 * src_w, (l1 - l0) * src_w * sizeof(uint32_t));
+    draw(o, l0, l1, out);
+  }
+
+  struct Wedge {
+    bool any = false, from_far = false;
+    float half = 0;
+    int step = 0;
+  };
+
+  // The wedge in a plane 1 byte.
+  static Wedge wedge(unsigned byte) {
+    if (!byte) {
+      return {};
+    }
+    const unsigned v = byte - 1, place = v >> 1;
+    return {true, (v & 1) != 0, float(place / 6 + 1) * .5f, int(place % 6)};
   }
 
 private:
-  static constexpr unsigned band = 8;
-  const int floor_, near_;
-  static constexpr int pad = 2, row_w = int(src_w) + 2 * pad;
+  const int edge_, near_;
 
-  // Lines from `first` on, edge-clamped, with 2 px of clamped padding each side, their owners, and every distance
-  // between neighbours the lines' rules read, each computed once for the band: a row's line above is the line below
-  // of the row before, and the corner tests read the same diagonals the classification does.
-  struct Window {
-    static constexpr int max_rows = band + 4;
-    uint32_t px[max_rows][row_w];
-    uint8_t own[max_rows][row_w];
-    // hz[r][c]: distance of (r, c-1) and (r, c); vt[r][c]: of (r, c) and (r+1, c); dd[r][c]: of (r, c) and
-    // (r+1, c+1); ad[r][c]: of (r, c) and (r+1, c-1).
-    alignas(16) int16_t hz[max_rows][row_w], vt[max_rows - 1][row_w], dd[max_rows - 1][row_w], ad[max_rows - 1][row_w];
-    int rows = 0;
+  enum Turn : uint8_t {
+    TurnA = 1, // the outline goes round the pixel up-left of the point,
+    TurnB = 2, // up-right,
+    TurnC = 4, // down-left,
+    TurnD = 8  // down-right
+  };
 
-    void load(const uint32_t* frame, const uint8_t* owner, int first, int count) {
-      rows = count;
-      for (int r = 0; r < rows; ++r) {
-        const int line = std::clamp(first + r, 0, int(src_h) - 1);
-        const uint32_t* src = frame + line * src_w;
-        uint32_t* row = px[r];
-        std::memcpy(row + pad, src, sizeof(uint32_t) * src_w);
-        row[0] = row[1] = src[0];
-        row[row_w - 1] = row[row_w - 2] = src[src_w - 1];
-        uint8_t* o = own[r];
-        if (owner) {
-          for (unsigned x = 0; x < src_w; ++x) {
-            o[x + pad] = owner[line * src_w + x] != 0;
-          }
-          o[0] = o[1] = o[pad];
-          o[row_w - 1] = o[row_w - 2] = o[row_w - 1 - pad];
-        } else {
-          std::memset(o, 1, row_w);
-        }
-      }
-      // The lines are rows 2..rows-3. Their classification reads hz of their own row and vt of theirs and the one
-      // above, columns 2..258; the corner tests read dd and ad of rows 0..rows-2, columns 0..259.
-      for (int r = 0; r + 1 < rows; ++r) {
-        const uint32_t* a = px[r];
-        const uint32_t* n = px[r + 1];
-        const bool line = r >= 2 && r <= rows - 3, upper = r >= 1 && r <= rows - 3;
-#if defined(__ARM_NEON)
-        for (int c = 1; c + 16 <= row_w - 3; c += 16) {
-          df16(a + c, n + c + 1, dd[r] + c);
-          df16(a + c, n + c - 1, ad[r] + c);
-        }
-        for (int c : {0, row_w - 3, row_w - 2, row_w - 1}) {
-          dd[r][c] = int16_t(c + 1 < row_w ? df(a[c], n[c + 1]) : 0);
-          ad[r][c] = int16_t(c > 0 ? df(a[c], n[c - 1]) : 0);
-        }
-        if (upper) {
-          for (int c = pad; c < pad + int(src_w); c += 16) {
-            df16(a + c, n + c, vt[r] + c);
-          }
-        }
-        if (line) {
-          for (int c = pad; c < pad + int(src_w); c += 16) {
-            df16(a + c - 1, a + c, hz[r] + c);
-          }
-          hz[r][pad + src_w] = int16_t(df(a[pad + src_w - 1], a[pad + src_w]));
-        }
-#else
-        for (int c = 0; c < row_w; ++c) {
-          dd[r][c] = int16_t(c + 1 < row_w ? df(a[c], n[c + 1]) : 0);
-          ad[r][c] = int16_t(c > 0 ? df(a[c], n[c - 1]) : 0);
-        }
-        if (upper) {
-          for (int c = pad; c < pad + int(src_w); ++c) {
-            vt[r][c] = int16_t(df(a[c], n[c]));
-          }
-        }
-        if (line) {
-          for (int c = pad; c <= pad + int(src_w); ++c) {
-            hz[r][c] = int16_t(df(a[c - 1], a[c]));
-          }
-        }
-#endif
-      }
-    }
+  static constexpr unsigned deep = 8; // lines find() takes at a time
+
+  // Distances of up to ten picture lines from `top`: to the left and to the upper neighbour, and to the down-right and
+  // down-left ones of the last line done (`slanted` - 1), which are the next line's up-left and up-right.
+  struct Work {
+    int top = 0, rows = 0, slanted = -1;
+    uint8_t first[src_w + 8]; // `down` of the line above l0
+    int16_t hz[deep + 2][src_w + 8], vt[deep + 2][src_w + 8], slant[2][src_w + 16];
   };
 
   // Luma (weights in 128ths, so 16-bit lanes hold it, rounded toward zero so df(a, b) == df(b, a)) plus a quarter
@@ -162,226 +133,399 @@ private:
     const int dy = (27 * dr + 92 * dg + 9 * db) / 128;
     return std::abs(dy) + ((std::abs(db - dy) + std::abs(dr - dy)) >> 2);
   }
+
+  // df of n pixel pairs, n a multiple of 16.
+  static void df_row(const uint32_t* a, const uint32_t* b, int16_t* out, int n) {
 #if defined(__ARM_NEON)
-  // df of 16 pixel pairs at once (the same arithmetic, lane by lane).
-  static void df16(const uint32_t* a, const uint32_t* b, int16_t* out) {
-    const uint8x16x4_t pa = vld4q_u8(reinterpret_cast<const uint8_t*>(a));
-    const uint8x16x4_t pb = vld4q_u8(reinterpret_cast<const uint8_t*>(b));
-    auto eight = [](uint8x8_t ab, uint8x8_t ag, uint8x8_t ar, uint8x8_t bb, uint8x8_t bg, uint8x8_t br) {
-      const int16x8_t db = vreinterpretq_s16_u16(vsubl_u8(ab, bb)), dg = vreinterpretq_s16_u16(vsubl_u8(ag, bg)),
-                      dr = vreinterpretq_s16_u16(vsubl_u8(ar, br));
-      const int16x8_t sum = vmlaq_n_s16(vmlaq_n_s16(vmulq_n_s16(dr, 27), dg, 92), db, 9);
-      const int16x8_t dy = vshrq_n_s16(vaddq_s16(sum, vandq_s16(vshrq_n_s16(sum, 15), vdupq_n_s16(127))), 7);
-      return vaddq_s16(vabsq_s16(dy), vshrq_n_s16(vaddq_s16(vabdq_s16(db, dy), vabdq_s16(dr, dy)), 2));
-    };
-    vst1q_s16(out, eight(vget_low_u8(pa.val[0]), vget_low_u8(pa.val[1]), vget_low_u8(pa.val[2]), vget_low_u8(pb.val[0]),
-                         vget_low_u8(pb.val[1]), vget_low_u8(pb.val[2])));
-    vst1q_s16(out + 8, eight(vget_high_u8(pa.val[0]), vget_high_u8(pa.val[1]), vget_high_u8(pa.val[2]),
-                             vget_high_u8(pb.val[0]), vget_high_u8(pb.val[1]), vget_high_u8(pb.val[2])));
-  }
-#endif
-
-  // Neighbour offsets of the k = 0 (bottom-right) corner, rotated per corner, all compile-time.
-  enum Slot {
-    SB,
-    SC,
-    SD,
-    SF,
-    SG,
-    SH,
-    SI,
-    SI4,
-    SI5,
-    SH5,
-    SF4,
-    SE
-  };
-
-  struct Offset {
-    int dx, dy;
-  };
-
-  // Each corner's first and second axes: right/down, up/right, left/up, down/left.
-  static constexpr int axes[4][4] = {{1, 0, 0, 1}, {0, -1, 1, 0}, {-1, 0, 0, -1}, {0, 1, -1, 0}};
-
-  static constexpr Offset slot(int k, int s) {
-    constexpr Offset base[SE + 1] = {{0, -1}, {1, -1}, {-1, 0}, {1, 0}, {-1, 1}, {0, 1},
-                                     {1, 1},  {2, 1},  {1, 2},  {0, 2}, {2, 0},  {0, 0}};
-    return {base[s].dx * axes[k][0] + base[s].dy * axes[k][2], base[s].dx * axes[k][1] + base[s].dy * axes[k][3]};
-  }
-
-  // A distance between diagonal neighbours a and b as a map entry relative to the pixel.
-  struct Diagonal {
-    bool anti;
-    int dr, dc;
-  };
-
-  static constexpr Diagonal diagonal(int k, int a, int b) {
-    Offset p = slot(k, a), q = slot(k, b);
-    if (q.dy < p.dy) { // p is the upper one, q one row below
-      const Offset t = p;
-      p = q;
-      q = t;
-    }
-    return {q.dx < p.dx, p.dy, p.dx};
-  }
-
-  template <int K, int A, int B> static int dist(const Window& w, int row, int x) {
-    constexpr Diagonal g = diagonal(K, A, B);
-    if constexpr (g.anti) {
-      return w.ad[row + g.dr][x + g.dc];
-    } else {
-      return w.dd[row + g.dr][x + g.dc];
-    }
-  }
-
-  template <int K, int S> static uint32_t at(const Window& w, int row, int x) {
-    constexpr Offset o = slot(K, S);
-    return w.px[row + o.dy][x + o.dx];
-  }
-
-  template <int K, int A, int B> static int knight(const Window& w, int row, int x) {
-    constexpr Offset a = slot(K, A), b = slot(K, B);
-    return df(w.px[row + a.dy][x + a.dx], w.px[row + b.dy][x + b.dx]);
-  }
-
-  // Rules of every pixel of window row `top` + 2 (which reads rows top..top+4). Every pixel's ownership and
-  // smoothing, and which of its corners face two other colours beyond the floor, eight pixels at a time; then the
-  // corner tests for those candidates alone.
-  void line(const Window& w, int top, uint32_t* out) const {
-    const int row = top + 2;
-    const uint32_t* mid = w.px[row] + pad;
-    const uint32_t* above = w.px[row - 1] + pad;
-    const uint32_t* below = w.px[row + 1] + pad;
-    const uint8_t* own_mid = w.own[row] + pad;
-    const uint8_t* own_above = w.own[row - 1] + pad;
-    const uint8_t* own_below = w.own[row + 1] + pad;
-    // Distances to the eight neighbours, from the window's maps: left[x] is pixel x-1 to x (so x's right is
-    // left[x+1]); up-right is the line above's down-left one pixel on, up-left its down-right one pixel back.
-    const int16_t* left = w.hz[row] + pad;
-    const int16_t* down = w.vt[row] + pad;
-    const int16_t* up = w.vt[row - 1] + pad;
-    const int16_t* dr = w.dd[row] + pad;
-    const int16_t* dl = w.ad[row] + pad;
-    const int16_t* ur = w.ad[row - 1] + pad + 1;
-    const int16_t* ul = w.dd[row - 1] + pad - 1;
-    alignas(16) uint8_t candidates[src_w];
-#if defined(__ARM_NEON)
-    // Lanes are all ones where they hold.
-    auto differs = [](const uint32_t* a, const uint32_t* b) {
-      return vcombine_u16(vmovn_u32(vmvnq_u32(vceqq_u32(vld1q_u32(a), vld1q_u32(b)))),
-                          vmovn_u32(vmvnq_u32(vceqq_u32(vld1q_u32(a + 4), vld1q_u32(b + 4)))));
-    };
-    auto owns = [](const uint8_t* o) {
-      return vtstq_u16(vmovl_u8(vld1_u8(o)), vdupq_n_u16(1));
-    };
-    auto bit = [](uint16x8_t lanes, unsigned value) {
-      return vandq_u16(lanes, vdupq_n_u16(uint16_t(value)));
-    };
-    const int16x8_t floor = vdupq_n_s16(int16_t(floor_)), close = vdupq_n_s16(int16_t(near_));
-    for (int x = 0; x < int(src_w); x += 8) {
-      const uint32_t* e = mid + x;
-      const uint16x8_t nr = differs(e, mid + x + 1), nl = differs(e, mid + x - 1), nd = differs(e, below + x),
-                       nu = differs(e, above + x);
-      const int16x8_t d_r = vld1q_s16(left + x + 1), d_l = vld1q_s16(left + x), d_d = vld1q_s16(down + x),
-                      d_u = vld1q_s16(up + x);
-      // Corner candidates: both neighbours a corner faces differ by the floor or more.
-      const uint16x8_t r = vandq_u16(nr, vcgeq_s16(d_r, floor)), l = vandq_u16(nl, vcgeq_s16(d_l, floor)),
-                       d = vandq_u16(nd, vcgeq_s16(d_d, floor)), u = vandq_u16(nu, vcgeq_s16(d_u, floor));
-      const uint16x8_t corners = vorrq_u16(vorrq_u16(bit(vandq_u16(r, d), 1), bit(vandq_u16(u, r), 2)),
-                                           vorrq_u16(bit(vandq_u16(l, u), 4), bit(vandq_u16(d, l), 8)));
-      vst1_u8(candidates + x, vmovn_u16(corners));
-      // Smoothing: a 2D pixel toward 2D neighbours that differ from it by less than `near_`.
-      const uint16x8_t own = owns(own_mid + x);
-      auto near = [&](uint16x8_t differ, const uint8_t* o, int16x8_t distance, unsigned value) {
-        return bit(vandq_u16(vandq_u16(differ, owns(o)), vcltq_s16(distance, close)), value);
+    for (int x = 0; x < n; x += 16) {
+      const uint8x16x4_t pa = vld4q_u8(reinterpret_cast<const uint8_t*>(a + x));
+      const uint8x16x4_t pb = vld4q_u8(reinterpret_cast<const uint8_t*>(b + x));
+      auto eight = [](uint8x8_t ab, uint8x8_t ag, uint8x8_t ar, uint8x8_t bb, uint8x8_t bg, uint8x8_t br) {
+        const int16x8_t db = vreinterpretq_s16_u16(vsubl_u8(ab, bb)), dg = vreinterpretq_s16_u16(vsubl_u8(ag, bg)),
+                        dr = vreinterpretq_s16_u16(vsubl_u8(ar, br));
+        const int16x8_t sum = vmlaq_n_s16(vmlaq_n_s16(vmulq_n_s16(dr, 27), dg, 92), db, 9);
+        const int16x8_t dy = vshrq_n_s16(vaddq_s16(sum, vandq_s16(vshrq_n_s16(sum, 15), vdupq_n_s16(127))), 7);
+        return vaddq_s16(vabsq_s16(dy), vshrq_n_s16(vaddq_s16(vabdq_s16(db, dy), vabdq_s16(dr, dy)), 2));
       };
-      const uint16x8_t ndr = differs(e, below + x + 1), ndl = differs(e, below + x - 1),
-                       nur = differs(e, above + x + 1), nul = differs(e, above + x - 1);
-      const uint16x8_t towards = vandq_u16(
-          own, vorrq_u16(vorrq_u16(vorrq_u16(near(nr, own_mid + x + 1, d_r, 1), near(nd, own_below + x, d_d, 2)),
-                                   vorrq_u16(near(nl, own_mid + x - 1, d_l, 4), near(nu, own_above + x, d_u, 8))),
-                         vorrq_u16(vorrq_u16(near(ndr, own_below + x + 1, vld1q_s16(dr + x), 16),
-                                             near(ndl, own_below + x - 1, vld1q_s16(dl + x), 32)),
-                                   vorrq_u16(near(nur, own_above + x + 1, vld1q_s16(ur + x), 64),
-                                             near(nul, own_above + x - 1, vld1q_s16(ul + x), 128)))));
-      // The top half of each word: B = 16 where 2D owns the pixel, A = the smoothing flags.
-      const uint16x8_t high = vorrq_u16(bit(own, 16), vshlq_n_u16(towards, 8));
-      vst1q_u32(out + x, vshll_n_u16(vget_low_u16(high), 16));
-      vst1q_u32(out + x + 4, vshll_n_u16(vget_high_u16(high), 16));
+      vst1q_s16(out + x, eight(vget_low_u8(pa.val[0]), vget_low_u8(pa.val[1]), vget_low_u8(pa.val[2]),
+                               vget_low_u8(pb.val[0]), vget_low_u8(pb.val[1]), vget_low_u8(pb.val[2])));
+      vst1q_s16(out + x + 8, eight(vget_high_u8(pa.val[0]), vget_high_u8(pa.val[1]), vget_high_u8(pa.val[2]),
+                                   vget_high_u8(pb.val[0]), vget_high_u8(pb.val[1]), vget_high_u8(pb.val[2])));
     }
 #else
-    for (int x = 0; x < int(src_w); ++x) {
-      const uint32_t e = mid[x];
-      const unsigned r = e != mid[x + 1] && left[x + 1] >= floor_, l = e != mid[x - 1] && left[x] >= floor_,
-                     d = e != below[x] && down[x] >= floor_, u = e != above[x] && up[x] >= floor_;
-      candidates[x] = uint8_t((r & d) | (u & r) << 1 | (l & u) << 2 | (d & l) << 3);
-      const unsigned own = own_mid[x] != 0;
-      unsigned towards = 0;
-      if (own) {
-        auto near = [&](uint32_t n, uint8_t n_own, int distance) {
-          return unsigned(n != e && n_own && distance < near_);
-        };
-        towards = near(mid[x + 1], own_mid[x + 1], left[x + 1]) | near(below[x], own_below[x], down[x]) << 1 |
-                  near(mid[x - 1], own_mid[x - 1], left[x]) << 2 | near(above[x], own_above[x], up[x]) << 3 |
-                  near(below[x + 1], own_below[x + 1], dr[x]) << 4 | near(below[x - 1], own_below[x - 1], dl[x]) << 5 |
-                  near(above[x + 1], own_above[x + 1], ur[x]) << 6 | near(above[x - 1], own_above[x - 1], ul[x]) << 7;
-      }
-      out[x] = own << 20 | towards << 24;
+    for (int x = 0; x < n; ++x) {
+      out[x] = int16_t(df(a[x], b[x]));
     }
 #endif
-    for (int x = 0; x < int(src_w); ++x) {
-      const unsigned c = candidates[x];
-      if (!c) {
+  }
+
+  // The distances of the lines in `w`, and the outlines of lines l0..l1-1.
+  void distances(Work& w, const uint32_t* frame, const uint8_t* owner, Outlines& o, int l0, int l1) const {
+    for (int i = 0; i < w.rows; ++i) {
+      const int y = w.top + i;
+      const uint32_t* line = frame + size_t(y) * src_w;
+      alignas(16) uint32_t before[src_w];
+      before[0] = line[0];
+      std::memcpy(before + 1, line, (src_w - 1) * sizeof(uint32_t));
+      df_row(before, line, w.hz[i], src_w);
+      if (y) {
+        df_row(line - src_w, line, w.vt[i], src_w);
+      }
+      if (y >= l1) {
         continue;
       }
-      // Each corner's distances to the neighbours it faces: (right, down), (up, right), (left, up), (down, left).
-      const int d_r = left[x + 1], d_d = down[x], d_l = left[x], d_u = up[x];
-      const int px = x + pad;
-      unsigned states[4] = {0, 0, 0, 0}, take = 0;
-      if (c & 1) {
-        states[0] = corner<0>(w, row, px, mid[x], d_r, d_d, take);
+      const bool ours = y >= l0;
+      uint8_t* down = ours ? o.down[y] : w.first;
+      uint8_t* across = o.across[y];
+      const int e = edge_;
+      for (unsigned x = 0; x < src_w; ++x) {
+        down[x] = w.hz[i][x] >= e;
       }
-      if (c & 2) {
-        states[1] = corner<1>(w, row, px, mid[x], d_u, d_r, take);
+      down[0] = 0;
+      for (unsigned x = 0; ours && y && x < src_w; ++x) {
+        across[x] = w.vt[i][x] >= e;
       }
-      if (c & 4) {
-        states[2] = corner<2>(w, row, px, mid[x], d_l, d_u, take);
+      // An outline between two pixels of the 3D is the 3D's own, which is drawn at a higher resolution already.
+      if (owner) {
+        const uint8_t* own = owner + size_t(y) * src_w;
+        for (unsigned x = 1; x < src_w; ++x) {
+          down[x] &= uint8_t((own[x] | own[x - 1]) != 0);
+        }
+        for (unsigned x = 0; ours && y && x < src_w; ++x) {
+          across[x] &= uint8_t((own[x] | (own - src_w)[x]) != 0);
+        }
       }
-      if (c & 8) {
-        states[3] = corner<3>(w, row, px, mid[x], d_d, d_l, take);
-      }
-      out[x] |= (states[0] * 8 + states[1]) | (states[2] * 8 + states[3]) << 8 | take << 16;
     }
   }
 
-  // Corner K's state; sets bit K of `take` when it turns into its first-axis neighbour. ef, eh: the pixel's
-  // distances to the corner's two neighbours.
-  template <int K> unsigned corner(const Window& w, int row, int x, uint32_t e, int ef, int eh, unsigned& take) const {
-    const int fb = dist<K, SF, SB>(w, row, x), hd = dist<K, SH, SD>(w, row, x), ei = dist<K, SE, SI>(w, row, x),
-              fi4 = dist<K, SF, SI4>(w, row, x), hi5 = dist<K, SH, SI5>(w, row, x), eg = dist<K, SE, SG>(w, row, x),
-              ec = dist<K, SE, SC>(w, row, x);
-    auto eq = [](int distance) {
-      return distance < same;
+  void blends(Work& w, const uint32_t* frame, const uint8_t* owner, int l0, int l1, uint32_t* out) const {
+    w.slanted = -1;
+    for (int l = l0; l < l1; ++l) {
+      blend(w, frame, owner, l, out + size_t(l) * src_w);
+    }
+  }
+
+  // Ownership, and the neighbours each pixel of line l blends toward.
+  void blend(Work& w, const uint32_t* frame, const uint8_t* owner, int l, uint32_t* out) const {
+    const uint32_t* mid = frame + size_t(l) * src_w;
+    const uint32_t* above = l > 0 ? mid - src_w : mid;
+    const uint32_t* below = l + 1 < int(src_h) ? mid + src_w : mid;
+    const uint8_t* o = owner ? owner + size_t(l) * src_w : nullptr;
+    // Distances to the down-right and down-left neighbours; the line above's are this line's up-left and up-right.
+    alignas(16) int16_t diag[4][src_w + 16] = {};
+    df_row16(mid, below + 1, diag[0]);
+    df_row16(mid + 1, below, diag[1] + 1);
+    if (w.slanted != l) {
+      df_row16(above, mid + 1, w.slant[0]);
+      df_row16(above + 1, mid, w.slant[1] + 1);
+    }
+    std::memcpy(diag[2], w.slant[1] + 1, (src_w - 1) * sizeof(int16_t));
+    std::memcpy(diag[3] + 1, w.slant[0], (src_w - 1) * sizeof(int16_t));
+    std::memcpy(w.slant, diag, sizeof w.slant);
+    w.slanted = l + 1;
+    const int16_t* hz = w.hz[l - w.top];
+    const int16_t* up = l > 0 ? w.vt[l - w.top] : nullptr;
+    const int16_t* dn = l + 1 < int(src_h) ? w.vt[l - w.top + 1] : nullptr;
+    alignas(16) uint8_t mask[src_w];
+    const int16_t n = int16_t(near_);
+    static const int16_t none[src_w + 8] = {};
+    if (!up) {
+      up = none;
+    }
+    if (!dn) {
+      dn = none;
+    }
+    // A neighbour counts when it differs, but by less than near_: 0 < d < n is d - 1 < n - 1 unsigned.
+    unsigned x = 0;
+#if defined(__ARM_NEON)
+    const uint16x8_t top = vdupq_n_u16(uint16_t(n - 1)), one = vdupq_n_u16(1);
+    auto near = [&](const int16_t* d, unsigned bit) {
+      auto half = [&](const int16_t* p) {
+        return vmovn_u16(vcltq_u16(vsubq_u16(vreinterpretq_u16_s16(vld1q_s16(p)), one), top));
+      };
+      return vandq_u8(vcombine_u8(half(d + x), half(d + x + 8)), vdupq_n_u8(uint8_t(bit)));
     };
-    // Level 1: no rule on a real corner of the art.
-    if (!((!eq(fb) && !eq(hd)) || (eq(ei) && !eq(fi4) && !eq(hi5)) || eq(eg) || eq(ec))) {
-      return None;
+    for (; x < src_w; x += 16) {
+      const uint8x16_t sides = vorrq_u8(vorrq_u8(near(dn, 2), near(hz, 4)), near(up, 8));
+      const uint8x16_t low = vorrq_u8(near(diag[0], 16), near(diag[1], 32));
+      const uint8x16_t high = vorrq_u8(near(diag[2], 64), near(diag[3], 128));
+      vst1q_u8(mask + x, vorrq_u8(sides, vorrq_u8(low, high)));
     }
-    // The edge runs along f-h when the e-i direction is the busier one.
-    const int along =
-        ec + eg + dist<K, SI, SH5>(w, row, x) + dist<K, SI, SF4>(w, row, x) + 4 * dist<K, SH, SF>(w, row, x);
-    if (along >= hd + hi5 + fi4 + fb + 4 * ei) {
-      return None;
+#endif
+    for (; x < src_w; ++x) {
+      auto in = [n](int16_t d) {
+        return unsigned(d > 0) & unsigned(d < n);
+      };
+      mask[x] = uint8_t(in(dn[x]) << 1 | in(hz[x]) << 2 | in(up[x]) << 3 | in(diag[0][x]) << 4 | in(diag[1][x]) << 5 |
+                        in(diag[2][x]) << 6 | in(diag[3][x]) << 7);
     }
-    const uint32_t g = at<K, SG>(w, row, x), c = at<K, SC>(w, row, x);
-    const int fg = knight<K, SF, SG>(w, row, x), hc = knight<K, SH, SC>(w, row, x);
-    const bool shallow = 2 * fg <= hc && e != g && at<K, SD>(w, row, x) != g;
-    const bool steep = fg >= 2 * hc && e != c && at<K, SB>(w, row, x) != c;
-    if (ef <= eh) {
-      take |= 1u << K;
+    for (x = 0; x + 1 < src_w; ++x) {
+      mask[x] |= uint8_t((mask[x + 1] >> 2) & 1);
     }
-    return shallow && steep ? Both : shallow ? Shallow : steep ? Steep : Edge45;
+    if (l == 0 || l + 1 == int(src_h)) { // no diagonals off the picture
+      const uint8_t inside = l ? 0xCD : 0x37;
+      for (unsigned x = 0; x < src_w; ++x) {
+        mask[x] &= inside;
+      }
+    }
+    if (!o) {
+      for (unsigned x = 0; x < src_w; ++x) {
+        out[x] = 16u << 16 | uint32_t(mask[x]) << 24;
+      }
+      return;
+    }
+    const uint8_t* oa = l > 0 ? o - src_w : o;
+    const uint8_t* ob = l + 1 < int(src_h) ? o + src_w : o;
+    for (int x = 0; x < int(src_w); ++x) {
+      if (!o[x]) {
+        out[x] = 0;
+        continue;
+      }
+      const int lx = x ? x - 1 : 0, rx = x + 1 < int(src_w) ? x + 1 : x;
+      const unsigned own = (o[rx] ? 1 : 0) | (ob[x] ? 2 : 0) | (o[lx] ? 4 : 0) | (oa[x] ? 8 : 0) | (ob[rx] ? 16 : 0) |
+                           (ob[lx] ? 32 : 0) | (oa[rx] ? 64 : 0) | (oa[lx] ? 128 : 0);
+      out[x] = 16u << 16 | uint32_t(mask[x] & own) << 24;
+    }
+  }
+
+  // df of the 255 pairs a[x], b[x].
+  static void df_row16(const uint32_t* a, const uint32_t* b, int16_t* out) {
+    df_row(a, b, out, int(src_w) - 16);
+    for (int x = int(src_w) - 16; x < int(src_w) - 1; ++x) {
+      out[x] = int16_t(df(a[x], b[x]));
+    }
+  }
+
+  // Which way the outline turns at every lattice point of rows l0..l1-1. The outlines of row l0 - 1 may be another
+  // thread's to write, so the ones above the first row come from the distances.
+  void turns(const Work& w, const uint32_t* frame, Outlines& o, int l0, int l1) const {
+    // By the outlines that meet at the point (up 1, down 2, left 4, right 8). Two at right angles: a turn. Two in
+    // line: none. Three or four: decided below.
+    static constexpr uint8_t by[16] = {0, 0, 0, 0, 0, TurnA, TurnC, 0xFE, 0, TurnB, TurnD, 0xFE, 0, 0xFE, 0xFE, 0xFF};
+    for (int y = std::max(l0, 1); y < l1; ++y) {
+      const uint8_t* up = o.down[y - 1];
+      if (y == l0) {
+        up = w.first;
+      }
+      const uint8_t* dn = o.down[y];
+      const uint8_t* across = o.across[y];
+      uint8_t* turn = o.turn[y];
+      for (int x = 1; x < int(src_w);) {
+        // Eight points without an outline above, below or to a side: most of any picture.
+        if (x + 8 <= int(src_w)) {
+          uint64_t a, b;
+          std::memcpy(&a, up + x, 8);
+          std::memcpy(&b, dn + x, 8);
+          if (!(a | b)) {
+            std::memset(turn + x, 0, 8);
+            x += 8;
+            continue;
+          }
+        }
+        const unsigned k = up[x] | dn[x] << 1 | across[x - 1] << 2 | across[x] << 3;
+        uint8_t t = by[k];
+        if (t == 0xFF) {
+          t = saddle(frame, y, x);
+          if (t == 0xFE) {
+            t = strongest(w, up, dn, across, y - w.top, x);
+          }
+        } else if (t == 0xFE) {
+          t = strongest(w, up, dn, across, y - w.top, x);
+        }
+        turn[x++] = t;
+      }
+    }
+  }
+
+  // More than two outlines meet: the two with the most contrast are one line and the others end on it. Without two
+  // that stand out, the ones in line carry on.
+  static uint8_t strongest(const Work& w, const uint8_t* up, const uint8_t* dn, const uint8_t* across, int i, int x) {
+    const int arm[4] = {up[x] ? w.hz[i - 1][x] : 0, dn[x] ? w.hz[i][x] : 0, across[x - 1] ? w.vt[i][x - 1] : 0,
+                        across[x] ? w.vt[i][x] : 0};
+    const int v = arm[1] > arm[0], h = arm[3] > arm[2] ? 3 : 2;
+    const int pair = std::min(arm[v], arm[h]), rest = std::max(arm[1 - v], arm[5 - h]);
+    if (rest * 4 > pair * 3) {
+      return 0;
+    }
+    return uint8_t(1 << (v * 2 + (h - 2))); // up left A, up right B, down left C, down right D
+  }
+
+  // Four pixels a b / c d, all different from their neighbours: which diagonal pair is one line? The closer pair;
+  // where both are equally close (a line over plain ground), the colour that is rarer around, which is the line.
+  uint8_t saddle(const uint32_t* frame, int y, int x) const {
+    const uint32_t* p = frame + size_t(y) * src_w + x;
+    const uint32_t a = p[-int(src_w) - 1], b = p[-int(src_w)], c = p[-1], d = p[0];
+    const int ad = df(a, d), bc = df(b, c);
+    const bool one = ad < edge_, two = bc < edge_;
+    constexpr uint8_t round_bc = TurnB | TurnC, round_ad = TurnA | TurnD;
+    if (one != two) {
+      return one ? round_bc : round_ad;
+    }
+    if (!one) {
+      return ad * 2 < bc ? round_bc : bc * 2 < ad ? round_ad : 0xFE;
+    }
+    // Close by first, so that a one pixel diagonal next to more of its colour still counts as the line it is.
+    for (int size = 2; size <= 3; ++size) {
+      int na = 0, nb = 0, woven = 0;
+      for (int j = std::max(0, y - size); j < std::min(int(src_h), y + size); ++j) {
+        const uint32_t* row = frame + size_t(j) * src_w;
+        for (int i = std::max(0, x - size); i < std::min(int(src_w), x + size); ++i) {
+          bool is_a = row[i] == a, is_b = row[i] == b;
+          if (!is_a && !is_b) {
+            const int da = df(row[i], a), db = df(row[i], b);
+            is_a = da < db && da < edge_;
+            is_b = db < da && db < edge_;
+          }
+          na += is_a;
+          nb += is_b;
+          woven += (i + j + x + y) & 1 ? is_b : is_a;
+        }
+      }
+      if (woven * 5 > size * size * 16) {
+        return 0; // a dither: left alone
+      }
+      if (std::abs(na - nb) >= size) {
+        return na < nb ? round_bc : round_ad;
+      }
+    }
+    return 0;
+  }
+
+  // Follows the outline from point (r, x) along `dx` (or `dy`): its length up to `limit`, and in `end` the turn it
+  // ends on, 0 when it just stops.
+  static int along(const Outlines& o, int r, int x, int dx, int limit, uint8_t& end) {
+    const uint8_t* across = o.across[r];
+    const uint8_t* turn = o.turn[r];
+    const uint8_t back = dx > 0 ? TurnA | TurnC : TurnB | TurnD;
+    int n = 0;
+    end = 0;
+    while (n < limit && across[dx > 0 ? x : x - 1]) {
+      x += dx;
+      ++n;
+      if (turn[x]) { // turns here, or ends on a line that does
+        end = turn[x] & back;
+        break;
+      }
+    }
+    return n;
+  }
+
+  static int upright(const Outlines& o, int r, int x, int dy, int limit, uint8_t& end) {
+    const uint8_t back = dy > 0 ? TurnA | TurnB : TurnC | TurnD;
+    int n = 0;
+    end = 0;
+    while (n < limit && r + dy >= 0 && r + dy <= int(src_h) && o.down[dy > 0 ? r : r - 1][x]) {
+      r += dy;
+      ++n;
+      if (o.turn[r][x]) {
+        end = o.turn[r][x] & back;
+        break;
+      }
+    }
+    return n;
+  }
+
+  static unsigned pack(bool from_far, int half2, int step) {
+    return 1u + unsigned(from_far) + 2u * unsigned(step + 6 * (half2 - 1));
+  }
+
+  // Twice the distance along a run at which its line meets it: the middle of the run, no further than the run on
+  // the other side of the step is long. One step alone, with no other in the same direction near it, is a notch in
+  // a straight edge and is only eased.
+  static int half2(int run, int other, bool slope) {
+    const int m = std::min({run, 2 * std::max(other, 1), 2 * deepest});
+    return slope ? m : std::min(m, 2);
+  }
+
+  void trace(const Outlines& o, int l0, int l1, uint32_t* out) const {
+    for (int r = std::max(1, l0 - deepest); r < std::min(int(src_h), l1 + deepest + 1); ++r) {
+      const uint8_t* turn = o.turn[r];
+      for (int x = 1; x < int(src_w); ++x) {
+        if (!(x & 7) && x + 8 <= int(src_w)) {
+          uint64_t v;
+          std::memcpy(&v, turn + x, 8);
+          if (!v) {
+            x += 7;
+            continue;
+          }
+        }
+        for (unsigned bits = turn[x]; bits; bits &= bits - 1) {
+          corner(o, r, x, __builtin_ctz(bits), l0, l1, out);
+        }
+      }
+    }
+  }
+
+  // The outline goes round pixel q of point (r, x): one arm along dx, one along dy.
+  static void corner(const Outlines& o, int r, int x, int k, int l0, int l1, uint32_t* out) {
+    const int dx = k & 1 ? 1 : -1, dy = k & 2 ? 1 : -1;
+    const int qx = dx > 0 ? x : x - 1, qy = dy > 0 ? r : r - 1;
+    if (dy > 0 ? r >= l1 : r <= l0) {
+      return; // its wedges are on other lines
+    }
+    uint8_t end_h, end_v;
+    // Only a step of one pixel along either axis redraws anything: most corners in busy art end here.
+    int run_h = along(o, r, x, dx, 2, end_h), run_v = upright(o, r, x, dy, 2, end_v);
+    if (run_h > 1 && run_v > 1) {
+      return;
+    }
+    if (run_h > 1) {
+      run_h = along(o, r, x, dx, longest, end_h);
+    }
+    if (run_v > 1) {
+      run_v = upright(o, r, x, dy, longest, end_v);
+    }
+    // Turns by the arm they have on the other axis.
+    const uint8_t go_back_x = dx > 0 ? TurnA | TurnC : TurnB | TurnD, go_on_x = uint8_t(15 ^ go_back_x);
+    const uint8_t go_back_y = dy > 0 ? TurnA | TurnB : TurnC | TurnD, go_on_y = uint8_t(15 ^ go_back_y);
+    if (run_v == 1 && !(end_v & go_on_x)) {
+      // A step of one pixel up or down, and the outline carries on away from the run: a slope nearer horizontal.
+      uint8_t far = 0;
+      const int other = end_v ? along(o, r + dy, x, -dx, deepest, far) : 1;
+      const bool slope = run_h == 1 || (end_h & go_back_y) || (far & go_on_y);
+      const int h2 = run_h == 1 ? 1 : half2(run_h, other, slope);
+      if (qy >= l0 && qy < l1) {
+        put(out, qx, qy, dx, dy > 0 ? 0 : 1, dx < 0, h2);
+      }
+    }
+    if (run_h == 1 && !(end_h & go_on_y)) {
+      uint8_t far = 0;
+      const int other = end_h ? upright(o, r, x + dx, -dy, deepest, far) : 1;
+      const bool slope = run_v == 1 || (end_v & go_back_x) || (far & go_on_x);
+      const int h2 = run_v == 1 ? 1 : half2(run_v, other, slope);
+      for (int step = 0; 2 * step < h2; ++step) {
+        const int py = qy + dy * step;
+        if (py >= l0 && py < l1) {
+          mark(out, qx, py, dx > 0 ? 2 : 3, pack(dy < 0, h2, step));
+        }
+      }
+    }
+  }
+
+  static void put(uint32_t* out, int qx, int qy, int dx, int side, bool from_far, int h2) {
+    for (int step = 0; 2 * step < h2; ++step) {
+      const int px = qx + dx * step;
+      if (px >= 0 && px < int(src_w)) {
+        mark(out, px, qy, side, pack(from_far, h2, step));
+      }
+    }
+  }
+
+  // Two runs that meet on one side of a pixel: the deeper wedge stays.
+  static void mark(uint32_t* out, int x, int y, int side, unsigned value) {
+    const size_t i = size_t(y) * src_w + size_t(x);
+    uint32_t& word = out[plane + i];
+    const unsigned shift = unsigned(side) * 8, had = (word >> shift) & 255;
+    if (had && depth(had) >= depth(value)) {
+      return;
+    }
+    word = (word & ~(255u << shift)) | value << shift;
+    out[i] |= 1;
+  }
+
+  static float depth(unsigned byte) {
+    const Wedge g = wedge(byte);
+    return 1.f - float(g.step) / g.half;
   }
 };
 

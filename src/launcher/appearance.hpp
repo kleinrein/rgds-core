@@ -10,6 +10,11 @@ std::map<fs::path, std::optional<std::string>> App::read_theme_source() {
                           "views.txt", "screens.txt"}) {
             paths.push_back(world().root / file);
         }
+        for (const auto& variant : worlds[world_index].variations) {
+            const auto folder = world().root / "variants" / variant.variation_id;
+            paths.push_back(folder / "palette.ini");
+            paths.push_back(folder / "grade.txt");
+        }
     }
     for (const auto& path : paths) {
         if (path.empty()) {
@@ -55,6 +60,21 @@ void App::select_theme() {
     }
 }
 
+void App::update_world_grades() {
+    std::map<fs::path, WorldGrade> grades;
+    for (size_t i = 1; i < worlds.size(); ++i) {
+        const auto& pack = resolved_world(i);
+        if (pack.grade.strength) {
+            for (const auto* path : {&pack.scene, &pack.base, &pack.hide, &pack.paper}) {
+                if (!path->empty()) {
+                    grades.emplace(*path, pack.grade);
+                }
+            }
+        }
+    }
+    media.set_world_grades(std::move(grades));
+}
+
 void App::reload_themes() {
     auto light = fs::exists(o.themes / "light.ini") ? load_theme(o.themes / "light.ini") : default_theme();
     auto dark = fs::exists(o.themes / "dark.ini") ? load_theme(o.themes / "dark.ini", default_dark_theme())
@@ -69,6 +89,7 @@ void App::reload_themes() {
         }
     }
     worlds = discover_worlds(o.themes.parent_path() / "worlds");
+    update_world_grades();
     light_theme = std::move(light);
     dark_theme = std::move(dark);
     select_theme();
@@ -264,9 +285,7 @@ void App::appearance_row(SDL_Renderer* r, int y, int i) {
     case 6:
         list_row(r, y, i, "Animations",
                  !preferences.animations       ? "Off"
-                 : preferences.view_animations ? (preferences.view_style == ViewStyle::Push   ? "Push"
-                                                  : preferences.view_style == ViewStyle::Zoom ? "Zoom"
-                                                                                              : "Spring")
+                 : preferences.view_animations ? view_style_titles.at(size_t(preferences.view_style))
                                                : "Subtle",
                  true, nullptr, false);
         break;
@@ -278,6 +297,9 @@ void App::appearance_row(SDL_Renderer* r, int y, int i) {
         break;
     case 9:
         choice_row(r, y, i, "Background", *choice_spec(settings.page, i));
+        break;
+    case 13:
+        list_row(r, y, i, "Variation", world().variation_name, true, nullptr, false);
         break;
     case 12:
         list_row(r, y, i, "CORE Worlds", world().name, true, nullptr, false);
@@ -395,6 +417,33 @@ void App::choose_appearance(int choice) {
             gesture_intro();
         }
         break;
+    case 13: {
+        const auto& pack = worlds[world_index];
+        std::vector<std::string> names{"Original"};
+        int current = 0;
+        for (const auto& variant : pack.variations) {
+            if (variant.variation_id == world().variation_id) {
+                current = int(names.size());
+            }
+            names.push_back(variant.variation_name);
+        }
+        auto apply = [this](int n) {
+            const auto& base = worlds[world_index];
+            if (n == 0) {
+                preferences.variations.erase(base.id);
+            } else {
+                preferences.variations[base.id] = base.variations.at(size_t(n - 1)).variation_id;
+            }
+            remember_appearance();
+            update_world_grades();
+        };
+        if (step) {
+            apply(std::clamp(current + (choice ? 1 : -1), 0, int(names.size()) - 1));
+        } else {
+            show_picker("Variation", names, current, apply);
+        }
+        return;
+    }
     case 12: {
         if (!step) {
             std::vector<std::string> names;

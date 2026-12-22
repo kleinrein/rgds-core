@@ -87,7 +87,7 @@ class NearbyUITests(unittest.TestCase):
         self.assertEqual(report["visibility"], 1, report)  # on, for friends, by default
         self.assertEqual((report["here"], report["friends"], report["doing"]), (1, 1, "game"), report)
 
-    def launch(self, port, kari_port, script, seconds):
+    def launch(self, port, kari_port, script, seconds, extra=()):
         (self.root / "input.txt").write_text(script)
         return subprocess.Popen(
             [
@@ -98,7 +98,7 @@ class NearbyUITests(unittest.TestCase):
                 str(self.root / "input.txt"), "--cache-report",
                 str(self.root / "report.json"), "--rom-dir",
                 str(self.root / "roms"), "--seconds",
-                str(seconds)
+                str(seconds), *extra
             ],
             cwd=ROOT,
             env=dict(
@@ -131,6 +131,32 @@ class NearbyUITests(unittest.TestCase):
         self.assertEqual((saved[0], saved[4].strip()), (self.kari.hex(), "Kari"), report)
         self.assertEqual(report["friends"], 1, report)
         return report
+
+    def kid_request(self, permission):
+        from test_profile_lock import stored_pin
+        kari, port, kari_port = self.strangers()
+        folder = self.data / "profiles/p1"
+        folder.mkdir(parents=True)
+        (self.data / "nearby").rename(folder / "nearby")
+        (folder.parent / "active").write_text("p1\n")
+        (folder.parent / "index.ini").write_text("schema=1\nowner_pin=" + stored_pin("1234") + "\n")
+        (folder / "profile.ini").write_text("schema=1\nname=Ola\nrestricted=1\nwireless=1\n" + permission)
+        launcher = self.launch(port, kari_port, "6500 key Return\n", 10)
+        kari.command("LOOK")
+        kari.wait_for("FOUND\t" + self.mine.hex(), 12)
+        kari.command("YES\t" + self.mine.hex())
+        output, _ = launcher.communicate(timeout=30)
+        self.assertEqual(launcher.returncode, 0, output)
+        return json.loads((self.root / "report.json").read_text())
+
+    def test_child_needs_owner_pin_to_accept_by_default(self):
+        report = self.kid_request("")
+        self.assertEqual((report["page"], report["nearby"]["friends"]), (54, 0))
+
+    def test_child_can_accept_without_unlocking_settings(self):
+        report = self.kid_request("add_friends_without_pin=1\n")
+        self.assertEqual(report["nearby"]["friends"], 1, report["nearby"])
+        self.assertFalse(report["settings_unlocked"])
 
     def test_kari_picks_us_and_one_press_on_the_request_card_makes_friends(self):
         """Kari looks and picks this handheld, which was only on Home: its Nearby sheet comes down by itself with
@@ -203,6 +229,49 @@ class NearbyUITests(unittest.TestCase):
         self.assertEqual(kari.wait_for("PLAY\t", 12), "PLAY\t%s\tyes\tAMCE-1A2B\tMario Kart DS" % self.mine.hex())
         self.started_together(launcher)
 
+    def test_3ds_invite_uses_local_cartridge_and_friend_for_one_launch(self):
+        kari, port, kari_port = self.friend_with_mario_kart()
+        (self.root / "ui.ini").write_text("schema=1\nshow_systems=1\n")
+        folder = self.root / "3ds"
+        folder.mkdir()
+        header = bytearray(512)
+        header[256:260] = b"NCSD"
+        header[264:272] = (0x0004000000030700).to_bytes(8, "little")
+        rom = folder / "Different name.cci"
+        rom.write_bytes(header)
+        launcher = self.launch(port, kari_port, "6000 key Return\n", 9, ["--system-dir", f"3ds={folder}"])
+        kari.wait_for("HERE\t" + self.mine.hex(), 20)
+        kari.command(f"PLAY\t{self.mine.hex()}\tinvite\tCTR00030700\tMario Kart 7")
+        answer = kari.wait_for("PLAY\t", 12)
+        output, _ = launcher.communicate(timeout=80)
+        self.assertEqual(launcher.returncode, 0, output)
+        self.assertEqual(answer, f"PLAY\t{self.mine.hex()}\tyes\tCTR00030700\tMario Kart 7")
+        ticket = (self.data / "session/play-together.ini").read_text().splitlines()
+        self.assertIn(f"rom={rom.resolve()}", ticket)
+        self.assertIn(f"friend={self.kari.hex()}", ticket)
+
+    def test_3ds_play_picker_invites_only_supported_game(self):
+        kari, port, kari_port = self.friend_with_mario_kart()
+        (self.root / "roms/Mario Kart DS (USA).nds").unlink()
+        (self.root / "ui.ini").write_text("schema=1\nshow_systems=1\n")
+        folder = self.root / "3ds"
+        folder.mkdir()
+        for name, low in [("A different game", 0x54000), ("NSMB2", 0x7af00)]:
+            header = bytearray(512)
+            header[256:260] = b"NCSD"
+            header[264:272] = (0x4000000000000 | low).to_bytes(8, "little")
+            (folder / f"{name}.cci").write_bytes(header)
+        script = "300 key n\n800 click 270 200\n4500 key Down\n4800 key Return\n5600 key Return\n"
+        launcher = self.launch(port, kari_port, script, 10, ["--system-dir", f"3ds={folder}"])
+        invite = kari.wait_for("PLAY\t", 15)
+        self.assertEqual(invite, f"PLAY\t{self.mine.hex()}\tinvite\tCTR0007AF00\tNSMB2")
+        kari.command(f"PLAY\t{self.mine.hex()}\tyes\tCTR0007AF00\tNSMB2")
+        output, _ = launcher.communicate(timeout=80)
+        self.assertEqual(launcher.returncode, 0, output)
+        ticket = (self.data / "session/play-together.ini").read_text().splitlines()
+        self.assertIn(f"rom={(folder / 'NSMB2.cci').resolve()}", ticket)
+        self.assertIn(f"friend={self.kari.hex()}", ticket)
+
     def test_a_game_we_do_not_have_is_answered_missing(self):
         kari, port, kari_port = self.friend_with_mario_kart()
         launcher = self.launch(port, kari_port, "", 7)
@@ -212,6 +281,39 @@ class NearbyUITests(unittest.TestCase):
             kari.wait_for("PLAY\t", 12), "PLAY\t%s\tmissing\tASME-0001\tSuper Mario 64 DS" % self.mine.hex()
         )
         launcher.communicate(timeout=80)
+
+    def direct_pair(self, invite="", accept="", seconds=10):
+        other = self.root / "other"
+        other.mkdir()
+        (other / "roms").mkdir()
+        (other / "state.txt").write_text(self.state.read_text())
+        (other / "data").mkdir()
+        shutil.copytree(self.root / "kari", other / "data/nearby")
+        start = "300 key n\n800 click 270 200\n1500 key y\n"
+        left = self.root
+        with patch.dict(os.environ, RGDS_DIRECT_AIR=str(left / "air")):
+            a = self.launch(free_port(), free_port(), start + "3000 key Return\n" + invite, seconds)
+            self.root, self.data, self.state = other, other / "data", other / "state.txt"
+            b = self.launch(free_port(), free_port(), start + "4300 key Return\n" + accept, seconds)
+        self.root, self.data, self.state = left, left / "data", left / "state.txt"
+        for process, folder in ((a, left), (b, other)):
+            out, _ = process.communicate(timeout=45)
+            self.assertEqual(process.returncode, 0, out)
+            yield folder, json.loads((folder / "report.json").read_text())
+
+    def test_direct_bluetooth_two_friends_without_a_shared_lan(self):
+        for _, report in self.direct_pair():
+            self.assertEqual(report["nearby"]["here"], 1, report["nearby"])
+
+    def test_befriend_then_open_chat_without_a_second_invite(self):
+        (self.data / "nearby/friends.tsv").unlink()
+        (self.root / "kari/friends.tsv").unlink()
+        pair = self.direct_pair("7800 key Down\n8050 key Return\n12000 key y\n", "9700 key Return\n12500 key y\n", 15)
+        for folder, report in pair:
+            friend = self.kari if folder == self.root else self.mine
+            self.assertTrue((folder / "data/nearby/friends.tsv").read_text().startswith(friend.hex()))
+            self.assertEqual(report["nearby"]["friends"], 1)
+            self.assertEqual(report["chat_open"], 1)
 
     def test_stamp_on_arrival_and_open_album_with_x(self):
         kari, port, kari_port = self.friend_with_mario_kart()

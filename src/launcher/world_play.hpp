@@ -250,6 +250,19 @@ void App::toy_touch(int x, int y) {
     }
 }
 
+// Draw the same result on every board, independent of font coverage.
+void App::toy_result(SDL_Renderer* r, int cy) {
+    round_rect(r, 300, cy - 20, 40, 40, 20, toy.won ? "accent" : "slot");
+    if (toy.won) {
+        check_mark(r, 320, cy, theme.at("on_accent"));
+    } else {
+        for (int i = -7; i <= 7; ++i) {
+            rect(r, 318 + i, cy + i - 2, 4, 4, "ink");
+            rect(r, 318 + i, cy - i - 2, 4, 4, "ink");
+        }
+    }
+}
+
 void App::toy_pearl(SDL_Renderer* r, int x, int y, int size, int n, bool focus) {
     if (world().finish == World::Finish::Terminal) {
         world_case(r, {x - size / 2, y - size / 2, size, size}, focus, false);
@@ -304,9 +317,7 @@ void App::toy_panel(SDL_Renderer* r, int y, bool lower) {
             } else {
                 world_gel(r, {195, y + 77, 250, 50}, true);
             }
-            const std::string title =
-                toy.won ? (hex ? "Decoded!" : "Reef complete!")
-                        : std::string(world().activity_name()) + "   " + std::to_string(toy.length - 2) + " / 6";
+            const std::string title = std::to_string(toy.length - 2) + " / 6";
             raw_label_colour(r, title, 320 - label_width(title, 22, false) / 2, y + 88, 22,
                              hex ? Color{255, 255, 255} : world_gel_ink(true), 246);
             for (int i = 0; i < toy.length; ++i) {
@@ -320,14 +331,9 @@ void App::toy_panel(SDL_Renderer* r, int y, bool lower) {
                     world_orb(r, x - 25, y + 277, 50, i == toy.progress);
                 }
             }
-            world_case(r, {40, y + 370, 560, 70}, false, false);
-            centered_wrapped(r,
-                             toy.won      ? "All six rounds complete!"
-                             : toy.missed ? (hex ? "Retry the same code" : "Try again with the same pearls")
-                             : toy.study
-                                 ? (hex ? "Remember the code, then press A" : "Remember the pearls, then press A")
-                                 : "Repeat the pattern from left to right",
-                             y + 391, 20, 524, 1, "ink");
+            if (toy.won || toy.missed) {
+                toy_result(r, y + 405);
+            }
         } else {
             world_case(r, {26, y + 323, 588, 128}, false, false);
             for (int i = 0; i < 8; i++) {
@@ -364,30 +370,31 @@ void App::toy_panel(SDL_Renderer* r, int y, bool lower) {
     }
     world_case(r, {20, y + 14, 600, 62}, false, false);
     raw_label(r, world().activity_name(), 42, y + 29, 24, "ink", 220);
-    const std::string state = reef ? (toy.won     ? "Complete"
-                                      : toy.study ? "Memorize"
-                                                  : "Play")
-                                   : (!preferences.menu_sounds ? "Menu sounds off"
-                                      : toy.playing            ? "Playing"
-                                                               : "Edit your loop");
-    raw_label(r, state, 594 - label_width(state, 18, false), y + 33, 18, "accent", 310);
+    if (!reef && !preferences.menu_sounds) {
+        const auto muted = locale.text("Muted");
+        raw_label(r, muted, 594 - label_width(muted, 18, false), y + 33, 18, "accent", 310);
+    }
     for (int i = 0; i < (reef ? 6 : 32); ++i) {
         auto b = toy_pad(i);
+        const auto response = world_button(b);
         b.y += y;
         const bool focus = i == toy.cursor;
         if (reef) {
-            toy_pearl(r, b.x + b.w / 2, b.y + b.h / 2 + int(4 * std::sin(t * 2 + i)), focus ? 120 : 100, i, focus);
+            toy_pearl(r, b.x + b.w / 2, b.y + b.h / 2 + int(4 * std::sin(t * 2 + i)),
+                      (focus ? 120 : 100) + response.grow, i, focus);
         } else {
             const int row = i / 8, col = i % 8;
             if (col == 0) {
                 world_case(r, {20, b.y, 70, b.h}, false, false);
-                static const char* names[] = {"Kick", "Snare", "Hat", "Keys"};
-                const std::string name = names[row];
+                const auto name = std::to_string(row + 1);
                 raw_label(r, name, 55 - label_width(name, 16, false) / 2, centred_label_y(name, 16, b.y + 32), 16,
                           "ink", 58);
             }
             const bool set = toy.notes[row] & (1u << col);
             world_case(r, b, focus, false);
+            if (response.energy > 0) {
+                alpha_round(r, b.x + 4, b.y + 4, b.w - 8, b.h - 8, 5, theme.at("accent"), int(110 * response.energy));
+            }
             if (world().finish == World::Finish::Leather) {
                 const int cx = b.x + b.w / 2, cy = b.y + b.h / 2;
                 round_rect(r, cx - 15, cy - 15, 30, 30, 15, set ? "accent" : "slot");
@@ -405,11 +412,7 @@ void App::toy_panel(SDL_Renderer* r, int y, bool lower) {
         footer_button(r, 194, y + 430, 245, std::to_string(toy.tempo) + " BPM", "Y", false, false);
     }
     footer_button(r, 464, y + 430, 164,
-                  reef          ? (toy.won     ? "Again"
-                                   : toy.study ? "Ready"
-                                               : "Pick")
-                  : toy.playing ? "Stop"
-                                : "Play",
+                  reef ? (toy.won ? "Restart" : toy.study ? "Start" : "Select") : toy.playing ? "Stop" : "Play",
                   reef ? "A" : "X", true, false);
 }
 
@@ -480,17 +483,15 @@ void App::challenge_panel(SDL_Renderer* r, int y, bool lower) {
             text(std::to_string(std::min(rounds, toy.progress + 1)), 320, 220, 45, "on_accent");
         }
         world_case(r, {40, y + 316, 560, 126}, false, false);
-        text(toy.won ? (signal ? "All trains arrived!" : "Perfect side!") : world().activity_name(), 320, 352, 28);
+        text(world().activity_name(), 320, 352, 28);
         for (int i = 0; i < rounds; ++i) {
             round_rect(r, 320 - rounds * 36 + i * 72, y + 394, 64, 12, 6, i < toy.progress ? "accent" : "line");
         }
         return;
     }
     if (toy.won) {
-        text(signal ? "5 routes complete" : "6 grooves complete", 320, 214, 32);
-        text("Press A to play again", 320, 268, 22, "accent");
+        toy_result(r, y + 225);
     } else if (signal) {
-        text("Match each train to its platform", 320, 44, 26);
         const auto goal = train_order(timetables[toy.progress]);
         const Color rails[] = {theme.at("accent"), theme.at("ink"), {18, 120, 115}};
         for (int i = 0; i < 4; ++i) {
@@ -513,9 +514,7 @@ void App::challenge_panel(SDL_Renderer* r, int y, bool lower) {
             text(std::to_string(j + 1), 40, 138 + j * 84, 24, "panel");
             text(std::to_string(goal[j]), 600, 138 + j * 84, 28);
         }
-        text("Left / Right", 318, 451, 18);
     } else {
-        text("Drop the needle in the marked band", 320, 58, 26);
         world_case(r, {40, y + 130, 560, 184}, false, false);
         for (int x = 80; x <= 560; x += 8) {
             rect(r, x, y + 160, 2, 124, "line");
@@ -523,8 +522,10 @@ void App::challenge_panel(SDL_Renderer* r, int y, bool lower) {
         rect(r, toy.target() - toy.band(), y + 154, toy.band() * 2, 136, "accent");
         rect(r, toy.needle() - 6, y + 112, 12, 202, "background");
         rect(r, toy.needle() - 3, y + 112, 6, 202, "ink");
-        text(toy.missed ? "Missed it. Try the next pass." : "Tap or press A to drop", 320, 366, 22);
+        if (toy.missed) {
+            toy_result(r, y + 366);
+        }
     }
     footer_button(r, 12, y + 430, 154, "Back", "B", false, false);
-    footer_button(r, 464, y + 430, 164, toy.won ? "Again" : signal ? "Switch" : "Drop", "A", true, false);
+    footer_button(r, 464, y + 430, 164, toy.won ? "Restart" : signal ? "Switch" : "OK", "A", true, false);
 }

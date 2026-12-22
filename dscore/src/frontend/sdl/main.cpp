@@ -2928,6 +2928,7 @@ sdl_ready:
   // Keep an A/B switch for device profiling; this changes host rendering only.
   const bool ff_raster_enabled = !std::getenv("DS_FF_RASTER") || std::atoi(std::getenv("DS_FF_RASTER")) != 0;
   std::vector<u32> cursor_enhanced_fb, panel_2d[2];
+  std::vector<u32> panel_small[2];                         // the 3D panels at 640x480, for HD drawn by the CPU
   std::vector<u32> cursor_fb(ds::SCREEN_W * ds::SCREEN_H); // bottom screen with the pen crosshair
   // Status UI belongs to RG DS; state hotkeys retain diagnostic logging.
   auto show_slot = [](const std::string& text) {
@@ -4344,44 +4345,56 @@ sdl_ready:
           const u32* enhanced[2] = {enhanced_screen[0] ? nds.gpu.enhanced_framebuffer(0) : fb[0],
                                     enhanced_screen[1] ? nds.gpu.enhanced_framebuffer(1) : fb[1]};
           const int mode = nds.gpu.filter2d();
+          // HD on the direct present is drawn by the CPU, at 640x480 on every panel; the rest is the composition's size.
+          const bool cpu_hd = direct && mode >= int(rgds::Filter2D::HD);
+          const u32 picture_w = cpu_hd ? 640 : ds::gpu::Gpu::present_w(),
+                    picture_h = cpu_hd ? 480 : ds::gpu::Gpu::present_h();
+          if (cpu_hd && ds::gpu::Gpu::present_w() != picture_w) {
+            for (int panel = 0; panel < 2; ++panel) {
+              if (enhanced_screen[panel]) {
+                panel_small[panel].resize(size_t{picture_w} * picture_h);
+                rgds::shrink_1024(enhanced[panel], panel_small[panel].data());
+                enhanced[panel] = panel_small[panel].data();
+              }
+            }
+          }
           for (int panel = 0; panel < 2 && mode; ++panel) {
             const bool hd = mode >= int(rgds::Filter2D::HD);
             if (hd ? (!direct || !hd_rules[panel]) : enhanced_screen[panel]) {
               continue;
             }
             auto& dst = panel_2d[panel];
-            dst.resize(ds::gpu::Gpu::PRESENT_W * ds::gpu::Gpu::PRESENT_H);
+            dst.resize(picture_w * picture_h);
             const auto* native = nds.gpu.framebuffer(panel);
             if (hd) {
               static const rgds::PanelHD sharp(false), soft(true);
               const auto& plan = mode == int(rgds::Filter2D::HD) ? sharp : soft;
               plan.draw(native, enhanced_screen[panel] ? enhanced[panel] : nullptr, hd_rules[panel], dst.data());
             } else {
-              rgds::filter_native(native, dst.data(), static_cast<rgds::Filter2D>(mode));
+              rgds::filter_native(native, dst.data(), static_cast<rgds::Filter2D>(mode), int(rgds::panel_half()));
             }
             enhanced_screen[panel] = true;
             enhanced[panel] = dst.data();
           }
           if (cursor && enhanced_screen[1]) {
-            cursor_enhanced_fb.assign(enhanced[1], enhanced[1] + ds::gpu::Gpu::PRESENT_W * ds::gpu::Gpu::PRESENT_H);
+            cursor_enhanced_fb.assign(enhanced[1], enhanced[1] + picture_w * picture_h);
             std::array<u16, ds::SCREEN_W + 1> runs{};
-            runs.back() = ds::gpu::Gpu::PRESENT_W;
-            draw_cursor(
-                CursorDst{cursor_enhanced_fb.data(), ds::gpu::Gpu::PRESENT_W, ds::gpu::Gpu::PRESENT_H, runs.data()},
-                input.stylus_x(), input.stylus_y(), cursor_size);
+            runs.back() = picture_w;
+            draw_cursor(CursorDst{cursor_enhanced_fb.data(), picture_w, picture_h, runs.data()}, input.stylus_x(),
+                        input.stylus_y(), cursor_size);
             enhanced[1] = cursor_enhanced_fb.data();
           }
           const bool detail = enhanced[0] && enhanced[1] &&
                               (direct || (display.enhanced_present() && (!dual_window || display2.enhanced_present())));
           if (detail) {
-            remember_present(enhanced, ds::gpu::Gpu::PRESENT_W, ds::gpu::Gpu::PRESENT_H, enhanced_screen);
+            remember_present(enhanced, picture_w, picture_h, enhanced_screen);
           } else {
             remember_present(fb, ds::SCREEN_W, ds::SCREEN_H, nullptr);
           }
           if (direct) {
             // Each screen as the core finished it (the compose, or native), to the panel without a GPU job.
-            if (!ds::sdl::Display::draw_scanout_async(windows, dual_window ? 2 : 1, enhanced, ds::gpu::Gpu::PRESENT_W,
-                                                      ds::gpu::Gpu::PRESENT_H, enhanced_screen)) {
+            if (!ds::sdl::Display::draw_scanout_async(windows, dual_window ? 2 : 1, enhanced, picture_w, picture_h,
+                                                      enhanced_screen)) {
               static bool said = false;
               if (!said) {
                 said = true;
@@ -4389,12 +4402,11 @@ sdl_ready:
               }
             }
           } else if (detail) {
-            if (!renderer_async ||
-                !ds::sdl::Display::draw_renderer_async(windows, dual_window ? 2 : 1, enhanced, ds::gpu::Gpu::PRESENT_W,
-                                                       ds::gpu::Gpu::PRESENT_H, enhanced_screen)) {
-              display.draw(enhanced, ds::gpu::Gpu::PRESENT_W, ds::gpu::Gpu::PRESENT_H, enhanced_screen);
+            if (!renderer_async || !ds::sdl::Display::draw_renderer_async(windows, dual_window ? 2 : 1, enhanced,
+                                                                          picture_w, picture_h, enhanced_screen)) {
+              display.draw(enhanced, picture_w, picture_h, enhanced_screen);
               if (dual_window) {
-                display2.draw(enhanced, ds::gpu::Gpu::PRESENT_W, ds::gpu::Gpu::PRESENT_H, enhanced_screen);
+                display2.draw(enhanced, picture_w, picture_h, enhanced_screen);
               }
             }
           } else if (!renderer_async || !ds::sdl::Display::draw_renderer_async(windows, dual_window ? 2 : 1, fb)) {

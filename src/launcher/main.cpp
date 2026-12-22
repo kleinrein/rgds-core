@@ -480,13 +480,17 @@ class App {
     // scripted run), and a page in motion does not need them. Drawing the upper panel straight to the screen with a
     // capture on input instead was tried twice (2026-10-28, 2026-11-25) and misbehaved on the handheld both times.
     // RGDS_PANEL_CANVAS=1 (developers, for measuring) makes every canvas panel-sized.
-    SDL_Texture* panel_canvas(SDL_Renderer* renderer, bool native = false) {
+    SDL_Texture* panel_canvas(SDL_Renderer* renderer, bool native = false, int* out_w = nullptr, int* out_h = nullptr) {
         int w = 0, h = 0;
         s.GetRendererOutputSize(renderer, &w, &h);
         static const bool all =
             std::getenv("RGDS_PANEL_CANVAS") && std::string(std::getenv("RGDS_PANEL_CANVAS")) == "1";
         const int width = (native || all) && panel_part("canvas") ? std::clamp(w, 640, 4096) : 640,
                   height = width * 480 / 640;
+        if (out_w && out_h) {
+            *out_w = width;
+            *out_h = height;
+        }
         return s.CreateTexture(renderer, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, width, height);
     }
 
@@ -506,12 +510,14 @@ class App {
     Uint32 view_drawn_at = 0;
     uint64_t element_moves = 0, back_transitions = 0;
 
-    // Animations page: four 72 px cards, and three 104 px choices in a card.
+    // Animations page: four 72 px cards. Share choice geometry with touch input.
     int motion_pitch() const { return std::clamp(row_pitch(), 76, 84); }
 
     int motion_row(int index) const { return 100 + index * motion_pitch(); }
 
-    static int motion_segment_x(int index) { return 270 + index * 112; }
+    static int motion_stride(int row) { return row == 2 ? 76 : 112; }
+    static int motion_segment_x(int row, int index) { return (row == 2 ? 148 : 270) + index * motion_stride(row); }
+    static int motion_width(int row) { return motion_stride(row) - (row == 2 ? 4 : 8); }
 
     bool view_transitions_enabled() const {
         return preferences.animations && preferences.view_animations && !probe && !launching &&
@@ -524,6 +530,7 @@ class App {
                       int clip_bottom = 480, int clip_left = 0, int clip_right = 640);
     SDL_Texture* tile_canvas = nullptr;
     SDL_Texture* view_canvas = nullptr;
+    int view_width = 640, view_height = 480;
     SDL_Texture *view_previous = nullptr, *view_presented = nullptr;
     bool view_snapshot_ready = false, view_previous_ready = false;
     // The running view motion came from an edge gesture whose card is the transition: the lower panel stays still.
@@ -638,9 +645,11 @@ class App {
     HoldRepeat hold;
     Theme theme;
     std::vector<World> worlds{World{}};
-    static constexpr std::array<const char*, world_appearance.size()> appearance_symbols = {"globe", "motion", "type"};
+    static constexpr std::array<const char*, world_appearance.size()> appearance_symbols = {"globe", "motion", "type", "palette"};
 
-    int theme_rows() const { return world_index ? int(world_appearance.size()) : 10; }
+    int theme_rows() const {
+        return world_index ? int(world_appearance.size()) - int(worlds[world_index].variations.empty()) : 10;
+    }
 
     size_t world_index = 0;
 
@@ -678,6 +687,7 @@ class App {
     SDL_Rect world_quick_box(int slot, int count) const;
     bool world_quick_move(int code);
     void world_quick_panel(SDL_Renderer* r, int y, bool lower);
+    void toy_result(SDL_Renderer* r, int cy);
     void puzzle_panel(SDL_Renderer* r, int y, bool lower);
     void puzzle_key(int code);
     SDL_Rect puzzle_box(int slot) const;
@@ -694,6 +704,45 @@ class App {
     void world_fish(SDL_Renderer* r, int cx, int cy, int size, int tint, bool right);
     SDL_Rect toy_pad(int i) const;
     void toy_pearl(SDL_Renderer* r, int x, int y, int size, int n, bool focus);
+
+    std::string motion_scope() const {
+        const auto& w = world();
+        return w.variation_id.empty() ? w.id : w.id + "." + w.variation_id;
+    }
+    std::string motion_choice() const {
+        const auto saved = preferences.motions.find(motion_scope());
+        if (saved != preferences.motions.end()) {
+            return saved->second;
+        }
+        const auto legacy = preferences.signatures.find(world().id);
+        return legacy == preferences.signatures.end() ? "default" : legacy->second;
+    }
+    int signature_index() const {
+        const auto choice = motion_choice();
+        if (choice != "default") {
+            for (size_t i = 0; i < theme_motions.size(); ++i) {
+                if (theme_motions[i].key() == choice) {
+                    return int(i) + 1;
+                }
+            }
+        }
+        return 0;
+    }
+    const ThemeMotion& signature_at(int index) const {
+        return index ? theme_motions.at(size_t(index - 1)) : theme_motion(world().id);
+    }
+    const ThemeMotion& active_signature() const { return signature_at(signature_index()); }
+    bool signature_picker() const { return picker_open && picker_title == "Theme motion"; }
+    SDL_Texture* preview_night = nullptr;
+    ViewMotion signature_preview;
+    int preview_choice = -1;
+    Uint32 preview_frames = 0;
+    void show_signatures();
+    void replay_signature();
+    void signature_scene(SDL_Renderer* r, int y, bool night);
+    void signature_top(SDL_Renderer* r, int y);
+    void draw_reveal(SDL_Renderer* r, SDL_Texture* front, int width, int height, SDL_Rect area,
+                     const ViewMotion& motion, Uint32 now);
 
     bool gallery_sheet() const { return picker_title == "CORE Worlds"; }
 
@@ -714,7 +763,19 @@ class App {
     void draw_top_panel(SDL_Renderer* r, int y);
     Uint32 world_frame = 0;
 
-    const World& world() const { return worlds[world_index]; }
+    const World& resolved_world(size_t index) const {
+        const auto& pack = worlds[index];
+        const auto saved = preferences.variations.find(pack.id);
+        if (saved != preferences.variations.end()) {
+            for (const auto& variant : pack.variations) {
+                if (variant.variation_id == saved->second) {
+                    return variant;
+                }
+            }
+        }
+        return pack;
+    }
+    const World& world() const { return resolved_world(world_index); }
 
     bool world_visible() const { return world_index && !probe; }
 
@@ -1039,7 +1100,7 @@ class App {
         case Page::SaveGallery:
             return gallery_has_auto() ? 10 : 9; // row 10 is the auto-save
         case Page::PortFiles:
-            return 3;
+            return beam_files ? 4 : 3;
         case Page::DSControls:
             return 6;
         case Page::PlayTogether:
@@ -1066,7 +1127,7 @@ class App {
         case Page::Timezone:
             return int(timezones.size());
         case Page::PlayGraphics:
-            return (play_colour_kind() ? 6 : 5) + (play_system() == "3ds" ? 1 : 0);
+            return (play_colour_kind() ? 6 : 5) + (play_system() == "3ds" ? (checkpoints_shown() ? 3 : 1) : 0);
         case Page::SystemDefaults:
             return defaults_colour_kind() ? 6 : 5;
         case Page::StartingGames:
@@ -1485,6 +1546,7 @@ class App {
     const char* play_fit_name(int fit) const;
     const char* play_second_name(int second, const std::string& system = {}) const;
     void play_graphics_action();
+    void ctr_options(bool display, int focus = 0);
     int play_colour_kind() const; // the colour row of the Graphics page: 0 none, 1 palette (GB), 2 correction (GBC)
     void apply_play_colour(int palette, int correction);
     void return_home();
@@ -1585,6 +1647,17 @@ class App {
 
     void port_manager_menu(SDL_Renderer* r, int y);
     // Add game files (port_files_screen.hpp): runtime/port_files.py serves a web page while the page is open.
+    bool beam_files = false, beam_hotspot = false, beam_join = false;
+    pid_t beam_restoring = -1;
+    void beam_hotspot_switch();
+    bool beam_show_code = false;
+    Uint32 beam_arrival_at = 0;
+    void beam_transfer_top(SDL_Renderer* r, int y);
+    void beam_transfer_bottom(SDL_Renderer* r, int y);
+    SDL_Rect beam_transfer_button(int index) const;
+    void beam_transfer_action(int code);
+    std::string beam_files_ip;
+    void beam_files_open();
     Game port_files_game;
     std::map<std::string, std::string> port_files_details, port_files_status;
     std::vector<std::string> port_files_qr;
@@ -1592,7 +1665,7 @@ class App {
     pid_t port_files_child = -1;
     Uint32 port_files_poll_at = 0;
     bool port_needs_files(const Game& game);
-    void port_files_open(const Game& game);
+    void port_files_open(const Game& game, bool browser = false);
     void port_files_start();
     void port_files_close();
     void port_files_poll(Uint32 now);
@@ -2643,11 +2716,10 @@ class App {
     std::string picker_game_system();
 
     // A screen preset is made for one system: DS screens for DS games, GBA screens for GBA games, and so
-    // on. Another system's game gets only the Original presets and its own screens: the other looks
-    // were drawn for the DS picture (runtime/play_options.py keeps the same rule at launch).
+    // on. LCD 3x and CRT Fast adapt to any system's grid (see runtime/play_options.py).
     static bool shader_fits_system(int id, const std::string& system) {
         const int family = shader_family(id), own = shader_system_screens(system.c_str());
-        if (family == 0) {
+        if (family == 0 || id == 35 || id == 36) {
             return true;
         }
         if (system == "nds" || system == "3ds" || system == "psp") {
@@ -3084,7 +3156,8 @@ class App {
             return false;
         }
         const std::string& system = model.games[0].system;
-        return system != "flash" && system != "scummvm" && system != "gw" && system != "easyrpg" && system != "mkxpz";
+        return system != "ps2" && system != "flash" && system != "scummvm" && system != "gw" && system != "easyrpg" &&
+               system != "mkxpz";
     }
 
     // The game menu's Save and Load checkpoint tiles: gone for the same games (they would only say the game has
@@ -3095,7 +3168,7 @@ class App {
     std::string save_slots_note() const {
         const std::string system = model.games.empty() ? "" : model.games[0].system;
         return system == "flash" ? "Return home pauses it for later"
-               : system == "scummvm" || system == "3ds" || system == "easyrpg" || system == "mkxpz"
+               : system == "ps2" || system == "scummvm" || system == "3ds" || system == "easyrpg" || system == "mkxpz"
                    ? "Save from the game's own menu"
                    : "Each game starts fresh";
     }
@@ -3227,6 +3300,7 @@ class App {
     std::map<fs::path, std::optional<std::string>> read_theme_source();
     // The selected light/dark palette with the optional DS favourite colour.
     void select_theme();
+    void update_world_grades();
     // The clock the menus keep and the rest of the DS profile (ds_profile.hpp, members in ds_profile_ui.hpp).
     DayLight day_light_applied;
     Uint32 day_light_checked = 0;
@@ -3400,7 +3474,7 @@ class App {
     void pin_touch(int x, int y);
     void pin_screen(SDL_Renderer* r, int y);
     void pin_top(SDL_Renderer* r, int y);
-    const std::string& required_pin(int index) const;
+    const std::string& required_pin(int index, bool at_boot = false) const;
     void commit_profile(int index, bool authenticated = false);
     void apply_visibility();
     void keep_visible_systems();
@@ -4244,6 +4318,19 @@ class App {
     void feedback_arc(SDL_Renderer* r, int x, int y, int radius, double start, double amount, Color ink,
                       int alpha = 255, int weight = 2);
     bool options_hold() const;
+    struct TouchBloom {
+        size_t pack = 0;
+        int x = 0, y = 0;
+        Uint32 at = 0;
+        Page page = Page::Library;
+        bool home = false, activity = false;
+        static constexpr Uint32 lifetime = 380;
+    };
+    std::array<TouchBloom, 3> blooms{};
+    size_t next_bloom = 0;
+    int finger_x = 0, finger_y = 0, finger_start_x = 0, finger_start_y = 0;
+    bool finger_dragged = false;
+    void world_touch(SDL_Renderer* r, int x, int y, double phase, bool held, bool drag);
     bool touch_animating(Uint32 now) const;
     void touch_feedback(SDL_Renderer* r, int y);
     double launch_opacity(Uint32 now) const;
@@ -4462,6 +4549,17 @@ class App {
         }
     };
 
+    struct WorldResponse {
+        int dx = 0, dy = 0, grow = 0;
+        double energy = 0;
+        int x = 320, y = 240;
+        void move(SDL_Rect& b) const {
+            b.x += dx;
+            b.y += dy;
+        }
+    };
+    WorldResponse world_response(const HomeTile* target = nullptr, bool neighbours = false) const;
+    WorldResponse world_button(SDL_Rect& b) const;
     std::vector<HomeTile> world_tiles() const;
     std::vector<HomeTile> arranged_tiles(const std::vector<size_t>& apps) const;
     bool arranged_move(int code);
@@ -4801,6 +4899,10 @@ class App {
             s.DestroyTexture(tile_canvas);
         }
         tile_canvas = nullptr;
+        if (preview_night) {
+            s.DestroyTexture(preview_night);
+            preview_night = nullptr;
+        }
         clear_view_canvases();
         view_canvas_failed = top_canvas_failed = gesture_canvas_failed = cc_page_failed = cc_layer_failed = false;
         page_drag.reset();
@@ -5076,6 +5178,28 @@ class App {
     // docs/NETWORK.md#nearby). One helper per profile, on unless the profile says Off.
     nearby::Ui nearby;
     pictochat::Helper nearby_helper;
+    struct Direct {
+        enum Phase { Off, Starting, Scan, Incoming, Waiting, Linking, Connected, Closing } phase = Off;
+        bool chat = false;
+        int focus = 0;
+        std::string mine, peer, code, error;
+        std::vector<std::pair<std::string, std::string>> peers;
+        std::string local_ip, remote_ip;
+        bool guest = false;
+        std::vector<std::string> network(bool preview, int port) const {
+            const int offset = preview && guest ? 1 : 0;
+            return {"--bind", local_ip, "--port", std::to_string(port + offset), "--targets",
+                    remote_ip + ":" + std::to_string(port + (preview ? 1 - offset : 0)), "--direct"};
+        }
+        bool panel() const { return phase != Off && phase != Connected; }
+    } direct;
+    pictochat::Helper direct_helper;
+    void direct_start(bool for_chat);
+    void direct_stop();
+    void direct_tick();
+    void direct_action(int code);
+    void direct_draw(SDL_Renderer* r, SDL_Rect box);
+    void chat_start_network();
     pictochat::Helper pocket_helper;
     void pocket_start();
     void pocket_stop();
@@ -5833,6 +5957,7 @@ static int self_test() {
     { // A file another system shares counts for a system only in its own folder; the player's system on a shared shelf.
         const fs::path r = "/data/roms";
         ok = ok && system_for_path(r / "psx/Game.cue") == "psx" && system_for_path(r / "Game.cue") == "psx" &&
+             system_for_path(r / "ps2/Game.iso") == "ps2" && system_for_path(r / "ps2/Game.chd") == "ps2" &&
              system_for_path(r / "psp/Game.iso") == "psp" && system_for_path(r / "md/Game.bin") == "md" &&
              system_for_path(r / "segacd/Game.cue") == "md" && system_for_path(r / "pcecd/Game.chd") == "pce" &&
              system_for_path(r / "msx/Game.rom") == "msx" && system_for_path(r / "cpc/Game.dsk") == "cpc" &&

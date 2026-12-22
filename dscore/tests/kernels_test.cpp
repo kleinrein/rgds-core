@@ -5,6 +5,7 @@
 // reference produces, on random planes covering every branch. On hosts
 // without NEON only the reference runs (as a smoke test).
 #include "core/gpu/kernels.h"
+#include "core/gpu/rgds_sample_plan.hpp"
 #include "frontend/sdl/native_scanout.h"
 
 #include <algorithm>
@@ -1070,6 +1071,51 @@ static void test_opaque_panel_row() {
   }
 }
 
+// The 1024x768 picture: every pixel is the sample plan's own taps, averaged where the plan averages.
+static void test_opaque_panel_row_1024() {
+  std::mt19937 gen(789);
+  Engine2D::EnhancedPlan plan{};
+  u32 top[SCREEN_W * 5], bottom[SCREEN_W * 5], result[1024];
+  for (u32 scale = 2; scale <= 5; ++scale) {
+    const bool averaged = rgds::averages(scale, rgds::kPanelHalf1024);
+    rgds::SamplePlan samples;
+    samples.update(scale, 0, averaged, rgds::kPanelHalf1024);
+    for (u32 trial = 0; trial < 64; ++trial) {
+      for (u32 x = 0; x < SCREEN_W; ++x) {
+        plan.op[x] = static_cast<Engine2D::EnhancedOp>(gen() % 3);
+        plan.constant[x] = gen() & 0xFF3F3F3F;
+      }
+      for (u32 x = 0; x < SCREEN_W * scale; ++x) {
+        top[x] = (gen() & 0x3F3F3F) | 0x1F000000;
+        bottom[x] = averaged ? (gen() & 0x3F3F3F) | 0x1F000000 : top[x];
+      }
+      if (!kern::opaque_panel_row_1024(scale, plan, top, bottom, result)) {
+        std::fprintf(stderr, "FAIL opaque 1024 row refused at %ux\n", scale);
+        ++failures;
+        return;
+      }
+      for (u32 p = 0; p < 1024; ++p) {
+        const auto tap = samples.phase[p % 4][p / 4];
+        const u32 c = plan.op[p / 4] == Engine2D::Keep2D
+                          ? plan.constant[p / 4]
+                          : kern::rgds_filter4(top[tap.first], top[tap.second], bottom[tap.first], bottom[tap.second]);
+        const bool repeats = p % 4 && samples.phase[p % 4][p / 4].first == samples.phase[p % 4 - 1][p / 4].first;
+        if (result[p] != kern::panel_pixel(c) || (!averaged && samples.repeats[p % 4] != repeats)) {
+          std::fprintf(stderr, "FAIL opaque 1024 row at %ux pixel %u\n", scale, p);
+          ++failures;
+          return;
+        }
+      }
+      top[gen() % (SCREEN_W * scale)] &= 0x1EFFFFFF;
+      if (kern::opaque_panel_row_1024(scale, plan, top, bottom, result)) {
+        std::fprintf(stderr, "FAIL opaque 1024 row accepted partial coverage\n");
+        ++failures;
+        return;
+      }
+    }
+  }
+}
+
 static void test_filter4_equal_coverage() {
   std::mt19937 gen(123);
   for (u32 alpha = 0; alpha < 32; ++alpha) {
@@ -1097,6 +1143,7 @@ static void test_filter4_equal_coverage() {
 
 int main() {
   test_opaque_panel_row();
+  test_opaque_panel_row_1024();
   test_filter4_equal_coverage();
   test_depth_candidates();
   test_span_z_const();

@@ -99,6 +99,21 @@ and the LAN guest that keeps trying until its host answers (`af95809e`, `6a390c9
 engine B repeat-line and hand-off optimisations in `gpu.cpp`; the KMS flip's yield under a real-time thread
 (`f7d11b55`).
 
+## Upstream merge through `6e87946d` (v4.6.0, 2026-12-22)
+
+**Taken from upstream since `5ad9c21b`:** cartridge, ROM source, ZIP cache and save list work; the JIT (constant
+tracking in `cpu/jit/const_track.h`, stubs, runtime); timing mode, memory bus and timing; DSi NAND, SD and nwifi fixes;
+slot 2; the SPU and its optional output filter (`audio.hw_filter`, off by default); the GPU line worker; and the wide
+geometry paths (`DS_GX_QUAD=0`, `DS_GX_WIDE=0` turn them off). Tests added: `output_filter`, `timing_share`, `zip`.
+
+**Left out:**
+
+- `de972540` and `68fd9d03`: their firmware identity handling conflicts with our Wi-Fi sidecar.
+- All networking (`src/net`, `io/wifi*`): it needs a race between two consoles to prove.
+- The top-level CMake options (`DSPERATE_LITE`, `DSI_FONTS`) and `io/dsi_font.cpp`.
+- Upstream's frontend (host backlight, battery, LEDs, power, volume and headphone keys): RG DS OS does these.
+- GPU raster changes our renderer already covers, and upstream's PGO profiles.
+
 ## RG DS manual reading (2026-11-28)
 
 `rgds_set_reading` (`rgds_frontend_ui.hpp`): in dual-window mode the upper window shows both screens stacked

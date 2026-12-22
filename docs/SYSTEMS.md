@@ -29,6 +29,7 @@ For [custom box art](SCREENSCRAPER.md#custom-covers) in 0.9.4 and later, put an 
 | Master System, Game Gear, SG-1000 | `sms` | `.sms` `.gg` `.sg` `.sc` |
 | Dreamcast | `dc` | `.gdi` `.cdi` `.chd` `.cue` `.m3u` |
 | PlayStation | `psx` | `.cue` `.chd` `.pbp` `.m3u` |
+| PlayStation 2 (experimental) | `ps2` | `.iso` `.chd` `.cso` `.isz` `.cue` `.elf` |
 | PSP | `psp` | `.iso` `.cso` `.pbp` `.chd` |
 | PC Engine, PC Engine CD | `pce`, `pcecd` | `.pce`; `.cue` `.chd` `.m3u` `.ccd` `.toc` |
 | Atari 2600 | `atari` | `.a26` `.bin` |
@@ -51,6 +52,8 @@ For [custom box art](SCREENSCRAPER.md#custom-covers) in 0.9.4 and later, put an 
 
 Cards laid out for stock firmware (`FC`, `SFC`, `PS`, `MDCD`, ...) are recognised too. Heavy 3DS, PSP and Dreamcast games may not run well.
 
+For [Pocket Native](3DS.md#where-builds-go), drop the kit’s `Pocket Native` folder into `roms/3ds/`. If the ROM is already there, copy just its numbered build folder beside it.
+
 3DS homebrew with companion files can be installed together on [Tanuki3DS's virtual SD card](3DS.md#homebrew-with-sd-card-files).
 
 ## Screen options
@@ -59,7 +62,7 @@ The game menu's **Graphics** page sets these; Settings → Library → System de
 
 | Option | Choices |
 | --- | --- |
-| Game screen | Sharp fill (full width, crisp), Whole pixels, Smooth fill |
+| Game screen | Sharp fill, Whole pixels, Smooth fill, 4:3 (SNES) |
 | Second screen | Companion, Info screen, Off, Swap screens, plus a keyboard, keypad or other page where the system has one |
 | Bezel | Off, or the system's own machines and TVs, or your own pictures |
 | Shader | Off, Sharp bilinear, and the system's own screen looks |
@@ -249,4 +252,6 @@ Not yet checked on a handheld.
 
 NES, SNES, N64, Mega Drive, Master System, PlayStation, PSP, PC Engine and PICO-8 play with the standard pad and the [screen options](#screen-options). Light gun games (Zapper) and Mario Paint move to the touch screen.
 
-PSP and Dreamcast have no rewind. PortMaster ports and apps are covered in [PORTS.md](PORTS.md) and [APPS.md](APPS.md).
+PlayStation 2 uses [Play!](PLAY_CORES.md#playstation-2-experimental) at native resolution. Enable it in Settings → Library → Systems → All systems. Keep discs unpacked in `roms/ps2` and any tracks beside their cue sheet. No BIOS is needed. Save using the game's own memory card menu. Compatibility and speed vary.
+
+PS2, PSP and Dreamcast have no rewind. PortMaster ports and apps are covered in [PORTS.md](PORTS.md) and [APPS.md](APPS.md).

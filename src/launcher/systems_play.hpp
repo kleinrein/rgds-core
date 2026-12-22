@@ -2,6 +2,7 @@
 // Other systems (RG DS Play): categories, the Systems page and the play view.
 // Members of App in main.cpp; included once, right after the class.
 #include "launcher/system_icons.hpp"
+#include "launcher/ctr_options.hpp"
 #include <algorithm>
 #include <cmath>
 
@@ -271,7 +272,7 @@ void App::system_icon(SDL_Renderer* r, size_t index, int x, int y, int size) {
     raw_label(r, badge, x + (size - label_width(badge, 16, false)) / 2, y + size * 3 / 4, 16, "ink", size);
 }
 
-static const std::array<std::string, 3> play_fit_slugs = {"sharp", "integer", "smooth"};
+static const std::array<std::string, 4> play_fit_slugs = {"sharp", "integer", "smooth", "4:3"};
 static const std::array<std::string, 5> play_second_slugs = {"companion", "off", "swap", "info", "keyboard"};
 
 static std::vector<int> play_second_order(const std::string& system);
@@ -513,7 +514,7 @@ void App::apply_play_colour(int palette, int correction) {
 }
 
 const char* App::play_fit_name(int fit) const {
-    return fit == 1 ? "Whole pixels" : fit == 2 ? "Smooth fill" : "Sharp fill";
+    return fit == 1 ? "Whole pixels" : fit == 2 ? "Smooth fill" : fit == 3 ? "4:3" : "Sharp fill";
 }
 
 const char* App::play_second_name(int second, const std::string& system) const {
@@ -538,7 +539,7 @@ static std::vector<int> play_second_order(const std::string& system) {
     if (system == "3ds") {
         return {0, 1, 2};
     }
-    if (system == "zx" || system == "c64" || system == "msx" || system == "cpc" || system == "amiga" ||
+    if (system == "zx" || system == "zxnext" || system == "c64" || system == "msx" || system == "cpc" || system == "amiga" ||
         system == "dos" || system == "flash" || system == "easyrpg") {
         return {0, 4, 3, 1, 2}; // the keyboard first, for the machines with one (DOS's with its mouse)
     }
@@ -562,7 +563,7 @@ static std::string marked_default(Locale& locale, const std::string& name, bool 
 int App::play_graphics_row(int shown) const {
     // Game screen, Second screen, Bezel, Shader, [Screen colours | Internal resolution (3DS)], Save as system default
     if (play_system() == "3ds") {
-        return shown < 4 ? shown : shown == 4 ? 6 : 5;
+        return shown < 4 ? shown : shown == 4 ? 6 : shown == 5 ? 5 : shown + 1;
     }
     return shown < 4 || !play_colour_kind() ? (shown < 4 ? shown : 5) : shown == 4 ? 4 : 5;
 }
@@ -624,7 +625,7 @@ void App::play_graphics_action() {
     switch (play_graphics_row(settings.focus)) {
     case 0: {
         std::vector<std::string> names;
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < (play_system() == "snes" ? 4 : 3); i++) {
             names.push_back(marked_default(locale, play_fit_name(i), i == play_default.fit));
         }
         show_picker("Game screen", names, play_fit, [this](int n) { apply_play_view(n, play_second, play_frame); });
@@ -676,6 +677,10 @@ void App::play_graphics_action() {
         break;
     case 5:
         save_play_default();
+        break;
+    case 7:
+    case 8:
+        ctr_options(play_graphics_row(settings.focus) == 8);
         break;
     case 6: {
         std::vector<std::string> choices;
@@ -769,7 +774,11 @@ void App::system_defaults_action(int code) {
             dirty = true;
         });
     } else if (row == 1) {
-        show_picker("Game screen", {"Sharp fill", "Whole pixels", "Smooth fill"}, view.fit, [view, save](int n) {
+        std::vector<std::string> names;
+        for (int i = 0; i < (defaults_system == "snes" ? 4 : 3); i++) {
+            names.push_back(play_fit_name(i));
+        }
+        show_picker("Game screen", names, view.fit, [view, save](int n) {
             auto next = view;
             next.fit = n;
             save(next);

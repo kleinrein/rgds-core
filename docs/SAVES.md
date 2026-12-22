@@ -67,8 +67,10 @@ both are shared by all profiles.
 | DSiWare | `.../saves/<GAMECODE>.pub` and `.prv`, photos in `saves/dsi-photos`, SD card in `.../dsi-sd/` |
 | GBA, GB and other RG DS Play systems | `emulators/rgds-play/saves/<system>/`, states in `emulators/rgds-play/states/` |
 | PS1 memory cards | `emulators/rgds-play/*.mcd` |
+| PlayStation 2 | `emulators/rgds-play/home/Play Data Files/vfs/mc0/` and `mc1/` (in-game saves only) |
 | PSP | `emulators/rgds-play/PSP/SAVEDATA/`, states in `PSP/PPSSPP_STATE/` |
-| 3DS | `emulators/rgds-play/3ds/.local/share/Tanuki3DS/3ds/{savedata,extdata,sdmc}` |
+| 3DS (Tanuki3DS) | `emulators/rgds-play/3ds/.local/share/Tanuki3DS/3ds/{savedata,extdata,sdmc}` |
+| 3DS ([Pocket Native](3DS.md#pocket-native)) | `emulators/pocket-native/<title id>/` (save in the game, no RG DS checkpoints) |
 | Auto-save checkpoint | `library/<game key>/auto-<engine>.dss` |
 | Gallery slots | `library/<game key>/slots/` |
 | Copies taken before each launch | `save-history/` |

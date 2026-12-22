@@ -217,7 +217,7 @@ def free_port():
 
 class Helper:
     """A real helper process wired to a peer's port on loopback."""
-    def __init__(self, port, peer):
+    def __init__(self, port, peer, direct=False):
         self.port = port
         self.process = subprocess.Popen(
             [
@@ -225,7 +225,7 @@ class Helper:
                 str(ROOT / "runtime/pictochat_net.py"), "--port",
                 str(port), "--bind", "127.0.0.1", "--targets",
                 "127.0.0.1:%d" % peer
-            ],
+            ] + (["--direct"] if direct else []),
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
@@ -281,6 +281,18 @@ class Helper:
 
 
 class TwoProcessTests(unittest.TestCase):
+    def test_direct_room_ignores_a_third_source(self):
+        with socket.socket(socket.AF_INET,
+                           socket.SOCK_DGRAM) as peer, socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as other:
+            peer.bind(("127.0.0.1", 0))
+            port = free_port()
+            helper = Helper(port, peer.getsockname()[1], direct=True)
+            self.addCleanup(helper.stop)
+            helper.wait_for("ONLINE")
+            other.sendto(net.pack_hello(b"X" * 8, 0, 1, "Other"), ("127.0.0.1", port))
+            peer.sendto(net.pack_hello(b"P" * 8, 0, 2, "Peer"), ("127.0.0.1", port))
+            self.assertEqual(helper.wait_for("USER").split()[-1], "Peer")
+
     def test_two_helpers_meet_chat_and_survive_hostile_packets(self):
         port_a, port_b = free_port(), free_port()
         a, b = Helper(port_a, port_b), Helper(port_b, port_a)

@@ -4,7 +4,7 @@ A game's own save must survive anything: an engine update, a resume point that r
 test run. Nothing here is ever needed to start a game, so a failure only prints a line. Only this module deletes
 under save-history, and an older copy is deleted only once a newer one is in place.
 
-    save-history/<game key, or 3ds/psp for their shared folders>/<time>/<path under the player's folder>
+    save-history/<game key, or 3ds/psp/ps2 for their shared folders>/<time>/<path under the player's folder>
     save-history/<game key>/resume/<time>/...                 the last resume points
     save-history/<game key>/resume/before-<build>/<time>/...  the one each update found: newer ones never push it out
 """
@@ -20,7 +20,12 @@ KEEP_UPDATES = 4
 MIN_FREE = 256 * 1024 * 1024
 DS = 'rgds-experimental'
 TANUKI = 'emulators/rgds-play/3ds/.local/share/Tanuki3DS/3ds'
-SHARED = {'3ds': (TANUKI + '/savedata', TANUKI + '/extdata'), 'psp': ('emulators/rgds-play/PSP/SAVEDATA',)}
+PLAY_CARDS = tuple('emulators/rgds-play/home/Play Data Files/vfs/' + slot for slot in ('mc0', 'mc1'))
+SHARED = {
+    'ps2': PLAY_CARDS,
+    '3ds': (TANUKI + '/savedata', TANUKI + '/extdata'),
+    'psp': ('emulators/rgds-play/PSP/SAVEDATA',)
+}
 # (folder under userdata, extension), newest wins; a RetroArch .srm can be padded, so it is the last resort
 OLD_DS_SAVES = (
     ('emulators/drastic/backup', '.dsv'), ('emulators/dsperate/saves', '.sav'),

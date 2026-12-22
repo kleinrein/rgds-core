@@ -193,10 +193,25 @@ class EnteringTests(Base):
         report = self.boot(pin_keys('1234'))
         self.assertEqual((report['page'], report['profile']), (LIBRARY, 'owner'))
 
-    def test_the_owner_once_in_goes_anywhere_without_a_pin(self):
+    def test_only_owner_still_needs_pin(self):
+        folder = self.data / 'profiles'
+        folder.mkdir()
+        (folder / 'index.ini').write_text('schema=1\nowner_pin=' + stored_pin('0123') + '\n')
+        self.assertEqual(self.boot([], seconds=2)['page'], PIN)
+        self.assertEqual(self.boot(pin_keys('0123'), seconds=2)['page'], LIBRARY)
+
+    def test_last_adult_needs_owner_pin_when_picker_is_off(self):
+        self.profiles(active='p2', adult=True, ask=0)
+        self.assertEqual(self.boot([], seconds=2)['page'], PIN)
+        self.assertEqual(self.boot(pin_keys('1234'), seconds=2)['page'], LIBRARY)
+
+    def test_switching_from_owner_respects_the_destination_pin(self):
         self.profiles(active='owner', kid_pin='9999')
         # Settings > Profiles > Change who's playing, then Ola
-        report = self.run_ui(['Up', 'a', 'a', 'Right', 'a'], seconds=4)
+        switch = ['Up', 'a', 'a', 'Right', 'a']
+        self.assertEqual(self.run_ui(switch, seconds=2)['page'], PIN)
+        self.assertEqual(self.active(), 'owner')
+        report = self.run_ui(switch + pin_keys('9999'), seconds=3)
         self.assertEqual((report['page'], report['profile']), (LIBRARY, 'p1'))
 
     def test_a_kids_own_pin_stops_another_kid(self):

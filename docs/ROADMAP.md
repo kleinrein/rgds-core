@@ -9,7 +9,7 @@ Open work, carried over from the old plan files. An item here is not a promise, 
 - Re-run the DS frame-rate table on CORE OS, including the Hotel Dusk boot crash.
 - Add the device PGO training scripts to the tree; measure the Balanced boost's battery cost.
 - Tanuki3DS: build the Vulkan backend, turn `SPIKE_*` switches into settings, even out 3D Land's 30 fps pacing.
-- Pocket Native: publish the fork, add a kit version check and a frame-cap setting.
+- [Pocket Native](3DS.md#pocket-native) still needs a kit version check and a frame cap in the RG DS menu.
 
 ## Systems and companions
 
@@ -68,7 +68,8 @@ Open work, carried over from the old plan files. An item here is not a promise, 
 ## Verify on hardware
 
 - Sleep: drain over 30+ minutes; lid sleep and wake in a game under `rgds-run`.
-- Plus: U-Boot I/O-domain and card-clock changes, deep sleep on battery, Pocket Native.
+- Plus: U-Boot I/O-domain and card-clock changes, deep sleep on battery.
+- Test Pocket Native 0.7.1 on both RG DS models, including the shared menu, captures and in-game saves.
 - Bluetooth: a real headset for each codec.
 - Runtime: `update-auto` and `artwork index`.
 - Systems: arcade (FBNeo, tall screen, two-monitor), DOS, Atari, WonderSwan, Neo Geo Pocket, Circle Pad Pro on 3DS.

@@ -85,6 +85,14 @@ public:
 
     ~Helper() { stop(); }
 
+    // A radio owner may need several seconds to put Wi-Fi back after its launcher exits.
+    void release_on_exit() { graceful = true; }
+
+private:
+    bool graceful = false;
+
+public:
+
     bool running() const { return pid > 0; }
 
     // program: what runs instead of `python3 -B script` (rgds-run's own helpers: {rgds-run, "nearby"}); script is
@@ -207,7 +215,7 @@ public:
             for (int i = 0; i < 40 && waitpid(pid, nullptr, WNOHANG) == 0; i++) {
                 usleep(10000);
             }
-            if (waitpid(pid, nullptr, WNOHANG) == 0) {
+            if (!graceful && waitpid(pid, nullptr, WNOHANG) == 0) {
                 kill(pid, SIGKILL);
                 waitpid(pid, nullptr, 0);
             }

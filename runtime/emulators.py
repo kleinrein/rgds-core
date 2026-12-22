@@ -539,6 +539,17 @@ def check_3ds_file(rom):
     if not whole: raise BadGameFile('This 3DS game file is damaged or incomplete: copy it to the card again')
 
 
+def ctr_wireless_id(rom):
+    """Keep in step with src/platform/ctr_wireless.hpp."""
+    with Path(rom).open('rb') as f:
+        f.seek(0x100)
+        header = f.read(32)
+    start = {b'NCSD': 8, b'NCCH': 24}.get(header[:4])
+    if not start: return ''
+    title = int.from_bytes(header[start:start+8], 'little')
+    return f'CTR{title & 0xffffffff:08X}' if title in (0x4000000030700, 0x400000007af00) else ''
+
+
 def tanuki_plan(data, rom, prepare=True, engine=None, identity=None, fresh_start=False, app=None):
     """Nintendo 3DS games. Tanuki3DS is SDL3, so not on the bridge; it speaks the shared menu's files itself.
 
@@ -563,6 +574,15 @@ def tanuki_plan(data, rom, prepare=True, engine=None, identity=None, fresh_start
     auto_load, auto_save = policy(player)
     if os.environ.get('RGDS_FORCE_AUTOLOAD') == '1': auto_load = True
     if fresh_start: auto_load = False
+    env.pop('RGDS_CTR_WIRELESS', None)
+    friend = play_together_friend(data)
+    if play_together_ticket(data, rom, take=prepare) and friend:
+        limits = read_fields(player / 'profile.ini')
+        game = ctr_wireless_id(rom)
+        if game and (limits.get('restricted') != '1' or limits.get('wireless') == '1'):
+            env.update(RGDS_CTR_WIRELESS=game, RGDS_NO_CHECKPOINTS="1", RGDS_PLAY_LINK=friend, RGDS_PLAY_LINK_FOLDER=str(player / 'nearby'))
+            env.pop('RGDS_NATIVE_AUTOLOAD', None)
+            auto_load = auto_save = False
     auto = player / 'library' / game_key(identity or rom) / 'auto-rgds-play.dss'
     env.update(
         RGDS_CORE='rgds-play',
@@ -606,6 +626,8 @@ def launch_plan(core, app, data, rom, prepare=True, identity=None, fresh_start=F
     if core == 'rgds-play':
         from play_options import system_of
         if system_of(identity or rom) == '3ds':
+            if play_together_ticket(data, rom, take=False) and play_together_friend(data) and ctr_wireless_id(rom):
+                return tanuki_plan(data, rom, prepare=prepare, identity=identity, fresh_start=fresh_start, app=app)
             # a game the owner built with Pocket Native plays that build (docs/3DS.md#pocket-native)
             from pocket_native import native_plan
             native = native_plan(data, rom, identity=identity, prepare=prepare, env=base_environment())
@@ -963,7 +985,10 @@ def launch_plan(core, app, data, rom, prepare=True, identity=None, fresh_start=F
         # PPSSPP starts its emulation and GPU threads after the pin below and they would share its one core: the frame
         # read-back alone went from 5.3 to 11.6 ms. Mupen64Plus's threaded renderer starts its emulation thread after it
         # too: Mario Kart 64's first 300 frames had 42 over budget pinned, 4 not. Flycast's SH4 thread starts there too.
-        if rgds_os() and system not in ("psp", "n64", "dc"):
+        if system in ("ps2", "zxnext"):
+            env.update(RGDS_PLAY_REWIND="0", RGDS_NO_CHECKPOINTS="1")
+        if system == "ps2": env["XDG_CONFIG_HOME"] = env["HOME"]
+        if rgds_os() and system not in ("ps2", "psp", "n64", "dc"):
             # The emulation core: the session keeps itself on CPUs 0-2, Play's main loop goes to CPU 3, real-time.
             env.setdefault("RGDS_PLAY_CPU", "3")
         if system not in MGBA_SYSTEMS:
@@ -977,7 +1002,7 @@ def launch_plan(core, app, data, rom, prepare=True, identity=None, fresh_start=F
             command += ["--system-dir", bios]
         # The launcher's Theme & display (and language, time format) for the second screen.
         command += ["--preferences", str(player / "preferences.ini")]
-        for system in ("gba", "gb", "nes", "snes", "sms", "md", "n64", "zx", "c64", "gw", "scummvm", "arcade"):
+        for system in ("gba", "gb", "nes", "snes", "sms", "md", "n64", "zx", "zxnext", "c64", "gw", "scummvm", "arcade"):
             command += ["--profiles", str(binary.parent / "profiles" / system)]
         command += ["--fit", shown["fit"], "--second", shown["second"], "--frame", shown["frame"]]
         command += ["--palette", shown["palette"], "--colour", shown["colour"]]
@@ -1009,6 +1034,7 @@ def launch_plan(core, app, data, rom, prepare=True, identity=None, fresh_start=F
         auto_load, auto_save = policy(player)
         if os.environ.get("RGDS_FORCE_AUTOLOAD") == "1": auto_load = True
         if fresh_start: auto_load = False
+        if env.get("RGDS_NO_CHECKPOINTS") == "1": auto_load = auto_save = False
         state_dir = player / "emulators" / core / "states"
         auto = player / "library" / game_key(identity or rom) / ("auto-" + core + ".dss")
         env.update(

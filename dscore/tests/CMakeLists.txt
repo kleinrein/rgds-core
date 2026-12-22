@@ -100,6 +100,14 @@ add_executable(test_spu spu_test.cpp)
 target_link_libraries(test_spu PRIVATE dsperate_core)
 add_test(NAME spu COMMAND test_spu)
 
+add_executable(test_output_filter output_filter_test.cpp)
+target_link_libraries(test_output_filter PRIVATE dsperate_core)
+add_test(NAME output_filter COMMAND test_output_filter)
+
+add_executable(test_timing_share timing_share_test.cpp)
+target_link_libraries(test_timing_share PRIVATE dsperate_core)
+add_test(NAME timing_share COMMAND test_timing_share)
+
 add_executable(test_aes aes_test.cpp)
 target_link_libraries(test_aes PRIVATE dsperate_core)
 add_test(NAME aes COMMAND test_aes)

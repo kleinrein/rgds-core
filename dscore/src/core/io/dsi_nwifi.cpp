@@ -630,6 +630,19 @@ void NWifi::htc_command() {
   mb_drain(0);
 }
 
+// DS_FW_LOG: the commands that tell a search for access points from a connection (see wifi.cpp).
+static bool nwifi_ev() {
+  static const bool on = std::getenv("DS_FW_LOG") != nullptr;
+  return on;
+}
+
+#define NWIFI_EV(fmt, ...)                                                                                             \
+  do {                                                                                                                 \
+    if (nwifi_ev())                                                                                                    \
+      std::fprintf(stderr, "[fw] air: DSi " fmt " (frame %llu)\n", ##__VA_ARGS__,                                      \
+                   (unsigned long long)nds_.frame_count);                                                              \
+  } while (0)
+
 static bool nwifi_debug() {
   static const bool on = std::getenv("DS_DEBUG_NWIFI") != nullptr;
   return on;
@@ -650,9 +663,11 @@ void NWifi::wmi_command() {
     }
     switch (cmd) {
     case 0x0001:
+      NWIFI_EV("connect");
       wmi_connect();
       break;
     case 0x0003: { // disconnect
+      NWIFI_EV("disconnect");
       connection_status_ = 0;
       u8 reply[11];
       put16(&reply[0], 3);
@@ -676,6 +691,7 @@ void NWifi::wmi_command() {
       mb_[0].read();
       mb_[0].read();
       scan_timer_ = scantime * 8;
+      NWIFI_EV("start scan, %u ms", scantime);
       break;
     }
     case 0x0008:
@@ -699,6 +715,7 @@ void NWifi::wmi_command() {
       if (flags == 0) {
         probed_ssid_[0] = 0;
       }
+      NWIFI_EV("probed SSID %s", probed_ssid_[0] ? probed_ssid_ : "(any)");
       break;
     }
     case 0x000D:

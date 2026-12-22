@@ -3,6 +3,14 @@
 // Members of App in main.cpp; included once, right after the class.
 
 int App::run() {
+    // Scripted animation tests can replay a 16 ms clock even if the software
+    // renderer takes longer than a refresh. Real input and normal previews use SDL.
+    static std::atomic<Uint32> replay_ticks{1};
+    const bool replay = o.preview && !o.boot_startup && !o.boot_warning && !o.usb_drive_screen &&
+                        !o.input_script.empty() && o.seconds && std::getenv("RGDS_REPLAY_CLOCK");
+    if (replay) {
+        s.GetTicks = []() -> Uint32 { return replay_ticks.load(); };
+    }
     open();
     configure_sounds();
     view_motion.seed = ViewMotion::hash(uint32_t(getpid()) ^ uint32_t(std::time(nullptr)));
@@ -430,6 +438,13 @@ int App::run() {
         if (launch_phase == LaunchPhase::Playing) {
             continue;
         }
+        for (auto& bloom : blooms) {
+            if (bloom.pack && (bloom.pack != world_index || !preferences.animations ||
+                int32_t(now - bloom.at) >= int32_t(TouchBloom::lifetime) || chat_open || launching)) {
+                bloom = {};
+                dirty = true;
+            }
+        }
         if (touch_tail && now - release_at >= 140) {
             touch_tail = false;
             dirty = true;
@@ -448,6 +463,19 @@ int App::run() {
             }
         }
         sync_view_motion(now);
+        if (!signature_picker()) {
+            if (preview_night) {
+                s.DestroyTexture(preview_night);
+                preview_night = nullptr;
+            }
+            signature_preview.stop();
+            preview_choice = -1;
+        } else if (preview_choice != picker_focus) {
+            replay_signature();
+        }
+        if (signature_preview.update(s.GetTicks()) && !signature_preview.running) {
+            dirty = true;
+        }
         bool view_active = view_motion.active();
         if (view_motion.update(now) && !view_motion.active()) {
             dirty = true;
@@ -455,7 +483,7 @@ int App::run() {
         bool rail_animating = update_rail_feedback(now);
         const bool kinetic = kinetics_update(now) || filter_sheet_animating(now);
         bool feedback_active =
-            revealing || view_active || rail_animating || kinetic ||
+            revealing || view_active || signature_preview.running || rail_animating || kinetic ||
             (!embedded_menu && world_visible() && preferences.animations && !revealing && now - selected_at < 350u) ||
             (preferences.animations && (shutting_down() || profile_removing || profile_erasing)) ||
             (o.game_menu && menu_status["state"] == "busy" && preferences.animations) ||
@@ -553,7 +581,12 @@ int App::run() {
              (world_stage() &&
               (world().finish != World::Finish::LCD || world_board() || (pearl_at && now - pearl_at < 230)) &&
               (world().particles || world().drift || world().orbit || !world().layers.empty()) && !picker_open));
-        if (ambient && !view_motion.running && now - world_frame >= 33) {
+        // Give selection feedback a short high-cadence window. Keep the
+        // existing idle artwork budget once the movement has settled.
+        const int world_interval = (selected_at && now - selected_at < 460) || (pearl_at && now - pearl_at < 230)
+                                       ? 16
+                                       : 33;
+        if (ambient && !view_motion.running && now - world_frame >= Uint32(world_interval)) {
             world_frame = now;
             dirty = true;
         }
@@ -702,7 +735,7 @@ int App::run() {
             wait_ms = std::min(wait_ms, std::max(1, int(toy.next - now)));
         }
         if (ambient && !view_motion.running) {
-            wait_ms = std::min(wait_ms, std::max(1, 33 - int(now - world_frame)));
+            wait_ms = std::min(wait_ms, std::max(1, world_interval - int(now - world_frame)));
         }
         if (chat_open) {
             wait_ms = std::min(wait_ms, 40);
@@ -727,6 +760,14 @@ int App::run() {
             wait_ms = std::min(wait_ms, int(banner_wait(now)));
         }
         const double wait_from = frame_log.file ? FrameLog::clock() : 0;
+        if (replay) {
+            const auto elapsed = now - began;
+            const auto step = next_input < inputs.size() && inputs[next_input].time > elapsed
+                                  ? std::min<Uint32>(16, inputs[next_input].time - elapsed)
+                                  : 16u;
+            replay_ticks += step;
+            continue;
+        }
         if (wait_event(&e, wait_ms)) {
             event(e);
             while (s.PollEvent(&e)) {
@@ -747,6 +788,7 @@ int App::run() {
         }
         report << "{\"unlock_frames\":" << reveal_frames << ",\"unlock_active\":" << revealing
                << ",\"world_id\":" << std::quoted(world().id)
+               << ",\"world_variation\":" << std::quoted(world().variation_id)
                << ",\"world_screen\":" << std::quoted(std::string(screen_names[world_screen_index()]))
                << ",\"world_pitch\":" << row_pitch() << ",\"world_play\":" << playing_world()
                << ",\"world_cursor\":" << toy.cursor << ",\"world_study\":" << toy.study
@@ -790,6 +832,10 @@ int App::run() {
         report << "\"element_moves\":" << element_moves << ",\"back_transitions\":" << back_transitions
                << ",\"view_energy\":" << view_motion.energy << ",\"view_variant\":" << view_motion.variant << ',';
         report << "\"view_transition_style\":" << std::quoted(view_style_name(preferences.view_style))
+               << ",\"theme_motion\":" << std::quoted(active_signature().title)
+               << ",\"motion_preview_back\":" << (signature_preview.travel == ViewTravel::Back)
+               << ",\"motion_preview_frames\":" << preview_frames
+               << ",\"motion_preview_active\":" << signature_preview.running
                << ",\"push_animation_frames\":" << push_animation_frames << ',';
         report << "\"view_animations\":" << preferences.view_animations << ",\"view_transitions\":" << view_transitions
                << ",\"view_animation_frames\":" << view_animation_frames

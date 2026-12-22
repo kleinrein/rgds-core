@@ -2,6 +2,7 @@
 // What emulators._run_once calls around the engine: engine_log.EngineLog, held_game, save_guard.protect,
 // quick_resume.invalidate/record_exit, direct_display.DirectDisplay. Ports of those modules, same files, same words.
 #include "launch_util.hpp"
+#include "ps2_engine.hpp"
 
 #include <atomic>
 #include <condition_variable>
@@ -579,6 +580,10 @@ inline std::pair<std::string, std::vector<fs::path>> game_saves(const fs::path& 
         auto system = system_of(identity);
         if (system == "3ds") {
             return {system, {data / (TANUKI + "/savedata"), data / (TANUKI + "/extdata")}};
+        }
+        if (system == "ps2") {
+            auto cards = data / "emulators/rgds-play/home/Play Data Files/vfs";
+            return {system, {cards / "mc0", cards / "mc1", ps2_cards(data)}};
         }
         if (system == "psp") {
             return {system, {data / "emulators/rgds-play/PSP/SAVEDATA"}};

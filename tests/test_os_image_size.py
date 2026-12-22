@@ -33,6 +33,18 @@ class ImageSizeTests(unittest.TestCase):
             (self.app / name).parent.mkdir(parents=True, exist_ok=True)
             (self.app / name).write_bytes(data)
 
+    def test_only_cached_lite_scummvm_needs_a_clean_build(self):
+        usr = self.root / 'target/usr'
+        self.assertFalse(own_os_build.scummvm_needs_rebuild(self.root))
+        core = usr / 'lib/libretro/scummvm_libretro.so'
+        core.parent.mkdir(parents=True)
+        core.touch()
+        self.assertTrue(own_os_build.scummvm_needs_rebuild(self.root))
+        data = usr / 'share/libretro/scummvm/extra/neverhood.dat'
+        data.parent.mkdir(parents=True)
+        data.touch()
+        self.assertFalse(own_os_build.scummvm_needs_rebuild(self.root))
+
     def test_source_archives_leave_the_image_and_are_listed_in_it(self):
         with patch.object(own_os_build, 'SOURCES', self.sources):
             moved = own_os_build.move_sources(self.app)

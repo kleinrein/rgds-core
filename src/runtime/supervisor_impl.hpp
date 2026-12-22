@@ -1290,7 +1290,7 @@ public:
         }
         if (starts_with(action, "play-graphics:")) {
             auto p = split_max(action, ':', 3);
-            static const std::vector<std::string> valid = {"0", "1", "2"}, seconds = {"0", "1", "2", "3", "4"};
+            static const std::vector<std::string> valid = {"0", "1", "2", "3"}, seconds = {"0", "1", "2", "3", "4"};
             if (core != "rgds-play" || p.size() != 4 || !sup::contains(valid, p[1]) || !sup::contains(seconds, p[2]) ||
                 !sup::frame_known(player, rom, p[3])) {
                 publish("error", "Invalid graphics setting for this game.");

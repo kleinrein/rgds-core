@@ -235,7 +235,17 @@ bool App::options_hold() const {
            std::abs(carousel.position - pressed_game) < .08;
 }
 
+#include "launcher/world_touch.hpp"
+
 bool App::touch_animating(Uint32 now) const {
+    if (world_visible() && pointer_down && preferences.animations && !chat_open && now - pointer_at < 165) {
+        return true;
+    }
+    for (const auto& bloom : blooms) {
+        if (bloom.pack) {
+            return true;
+        }
+    }
     return preferences.touch_indicator && preferences.animations &&
            ((pointer_down && (now - pointer_at < 100 || (options_hold() && now - pointer_at < 600))) ||
             (touch_tail && now - release_at < 140));
@@ -243,10 +253,30 @@ bool App::touch_animating(Uint32 now) const {
 
 void App::touch_feedback(SDL_Renderer* r, int y) {
     gesture_cues(r, y);
-    if (!preferences.touch_indicator || probe || launching || chat_open || (!pointer_down && !touch_tail)) {
+    if (!preferences.touch_indicator || probe || launching || chat_open) {
         return;
     }
     auto now = s.GetTicks();
+    SDL_Rect clip{0, y, 640, 480};
+    if (world_visible()) {
+        s.RenderSetClipRect(r, &clip);
+        for (const auto& bloom : blooms) {
+            if (bloom.pack == world_index && preferences.animations) {
+                world_touch(r, bloom.x, y + bloom.y, std::min(1., (now - bloom.at) / double(TouchBloom::lifetime)),
+                            false, false);
+            }
+        }
+        if (pointer_down) {
+            world_touch(r, finger_x, y + finger_y,
+                        preferences.animations ? std::min(1., (now - pointer_at) / 160.) : 1., true, finger_dragged);
+        }
+        s.RenderSetClipRect(r, nullptr);
+        if (!options_hold()) {
+            return;
+        }
+    } else if (!pointer_down && !touch_tail) {
+        return;
+    }
     double release = pointer_down ? 0 : std::min(1.0, (now - release_at) / 140.0);
     if (release >= 1) {
         return;
@@ -255,10 +285,11 @@ void App::touch_feedback(SDL_Renderer* r, int y) {
                                                         : 18 + int(release * 6))
                                         : 18;
     int alpha = int(220 * (1 - release));
-    SDL_Rect clip{0, y, 640, 480};
     s.RenderSetClipRect(r, &clip);
-    feedback_arc(r, contact_x, y + contact_y, radius + 2, 0, 1, theme.at("panel"), alpha, 2);
-    feedback_arc(r, contact_x, y + contact_y, radius, 0, 1, theme.at("accent"), alpha, 2);
+    if (!world_visible()) {
+        feedback_arc(r, contact_x, y + contact_y, radius + 2, 0, 1, theme.at("panel"), alpha, 2);
+        feedback_arc(r, contact_x, y + contact_y, radius, 0, 1, theme.at("accent"), alpha, 2);
+    }
     if (options_hold()) {
         double progress = std::min(1.0, (now - pointer_at) / 600.0);
         feedback_arc(r, contact_x, y + contact_y, radius + 5, 0,

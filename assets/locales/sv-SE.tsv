@@ -1382,6 +1382,7 @@ Homebrew	Homebrew
 Chat	Chatt
 Cheats	Fuskkoder
 Local wireless	Lokal trådlös
+Add friends without PIN	Lägg till vänner utan PIN
 Set a PIN	Välj en pinkod
 Change the PIN	Ändra pinkoden
 Remove the PIN	Ta bort pinkoden
@@ -2366,3 +2367,133 @@ Charge above 15% first.	Ladda till över 15 % först.
 Close Beam first.	Stäng Beam först.
 For Nintendo WFC games, scroll down to Online play.	För Nintendo WFC-spel, bläddra ned till Onlinespel.
 Choose a service, then connect from the game's Nintendo WFC menu over Wi-Fi.	Välj en tjänst och anslut via Wi-Fi från spelets Nintendo WFC-meny.
+Fine RGB stripes and a soft LCD grid.	Tunna RGB-ränder och ett mjukt LCD-rutnät.
+CRT scanlines and a fine phosphor mask.	CRT-skanningslinjer och en fin fosformask.
+Variation	Variant
+Pixel	Pixel
+Rounded	Rundad
+Style	Stil
+Lift	Lyft
+Waves	Vågor
+Theme motion	Temaanimering
+World default	Temats standard
+Browse motions	Visa rörelser
+Replay	Spela igen
+Forward	Framåt
+Interface animations are off	Gränssnittsanimeringar är av
+Preview only · View transitions are off	Endast förhandsvisning · Övergångar är av
+Controls bounce gently into place	Knapparna studsar mjukt på plats
+Slide sideways with a soft shadow	Glid åt sidan med en mjuk skugga
+Pages grow and fade into focus	Sidor växer och tonas in
+Lift a page from below and drop it back	Lyft sidan nedifrån och släpp tillbaka den
+Reveal the next page with a rolling wave	En våg visar nästa sida
+Core Pulse	Kärnpuls
+Rising Tide	Stigande tidvatten
+Passing Train	Tåg i farten
+Shutter	Slutare
+Pond Ripples	Ringar på vattnet
+Petal Pop	Blomregn
+Starting Grid	Startfält
+Envelope Fold	Kuvertvikning
+Curtains	Gardiner
+Coronation	Kröning
+Pixel Steps	Pixelsteg
+Vinyl Groove	Skivspår
+Orbit	Omloppsbana
+Ridgeline	Bergskam
+Falling Leaves	Fallande löv
+Page Turn	Sidvändning
+Neon Split	Neondelning
+Pool Splash	Vattenstänk
+Data Scan	Dataskanning
+Player	Spelare
+Earned	Intjänat
+No friends yet	Inga vänner än
+Opening…	Öppnar…
+Restart game	Starta om spelet
+Leave session	Lämna sessionen
+Play now	Spela nu
+Invite	Bjud in
+Decline	Avböj
+Nearby chat	Chatt i närheten
+Direct link	Direktlänk
+Starting Bluetooth…	Startar Bluetooth…
+Closing…	Stänger…
+Connecting temporarily replaces Wi-Fi on both devices.	Anslutningen ersätter tillfälligt Wi-Fi på båda enheterna.
+Press Y on both handhelds to chat.	Tryck på Y på båda enheterna för att chatta.
+Press Y on both handhelds to connect by Bluetooth.	Tryck på Y på båda enheterna för Bluetooth.
+Use the same Wi-Fi or press Y on both handhelds.	Använd samma Wi-Fi eller tryck på Y på båda enheterna.
+No Wi-Fi · Y for Bluetooth	Inget Wi-Fi · Y för Bluetooth
+Phone or computer	Mobil eller dator
+Send files	Skicka filer
+Offline	Frånkopplad
+Receiving	Tar emot
+Hotspot	Surfzon
+Create hotspot	Skapa surfzon
+Stop hotspot	Stoppa surfzon
+Use Wi-Fi	Använd Wi-Fi
+Restore Wi-Fi	Återställ Wi-Fi
+Choose a network	Välj nätverk
+No router needed	Ingen router behövs
+Allow downloads	Tillåt hämtningar
+Screenshots and exported saves	Skärmbilder och exporterade sparfiler
+Pairing code	Parkopplingskod
+Hide code	Dölj kod
+Show pairing code	Visa parkopplingskod
+Show Wi-Fi code	Visa Wi-Fi-kod
+Show link	Visa länk
+Already joined?	Redan ansluten?
+Join another device	Anslut en enhet till
+Stop transfer	Stoppa överföring
+Open library	Öppna bibliotek
+Close Beam	Stäng Beam
+Scan to join	Skanna för att gå med
+Scan again	Skanna igen
+Scan to connect	Skanna för att ansluta
+Transfer complete	Överföringen är klar
+Ready to Beam?	Redo för Beam?
+Starting Beam…	Startar Beam…
+Restoring Wi-Fi…	Återställer Wi-Fi…
+Stop receiving files?	Sluta ta emot filer?
+Keep receiving	Fortsätt ta emot
+Stop and close	Stoppa och stäng
+Join Wi-Fi or create a hotspot first	Anslut till Wi-Fi eller skapa en surfzon först
+Leave Wi-Fi until Beam closes?	Koppla från Wi-Fi tills Beam stängs?
+Finish the transfer first	Slutför överföringen först
+Or join this network	Eller välj detta nätverk
+Or open in a browser	Eller öppna i webbläsaren
+Stay connected even if your device says “No internet”.	Behåll anslutningen även utan internet.
+Keep this hotspot connected while sending files.	Behåll anslutningen till surfzonen medan du skickar.
+Connect both devices to the same Wi-Fi.	Anslut båda enheterna till samma Wi-Fi.
+Beam needs attention	Kontrollera Beam
+Choose files on your phone or computer.	Välj filer på mobilen eller datorn.
+Create a hotspot below. No router needed.	Skapa en surfzon nedan utan router.
+Keep this screen open.	Håll den här skärmen öppen.
+Hotspot stopped	Surfzonen stoppad
+you	du
+Use Bluetooth in the PictoChat lobby.	Använd Bluetooth i PictoChat-lobbyn.
+Turn on Nearby and allow wireless first.	Slå på "I närheten" och tillåt trådlös användning.
+Finish using the radio first.	Avsluta den trådlösa aktiviteten först.
+Direct link ended.	Direktlänken avslutades.
+Press Y in the other PictoChat lobby.	Tryck Y i den andra PictoChat-lobbyn.
+Press Y in Nearby on the other handheld.	Tryck Y i "I närheten" på den andra enheten.
+Check the four characters on their screen.	Kontrollera de fyra tecknen på den andra skärmen.
+Connect two handhelds without a router	Anslut två enheter utan router
+Open Bluetooth in both chat lobbies.	Öppna Bluetooth i båda chattlobbyerna.
+Invite on one and accept on the other.	Bjud in på den ena och acceptera på den andra.
+There is nothing to rewind to yet. Play on for a few seconds.	Inget att spola tillbaka till än. Spela några sekunder till.
+Rewind is available when a game runs with DSCore or RG DS Play.	Du kan spola tillbaka i spel med DSCore eller RG DS Play.
+Gathering the moments…	Hämtar ögonblick…
+Pick a moment, then play on from it. B goes back to where you are.	Välj en tidpunkt att spela vidare från. B tar dig tillbaka till nu.
+Play on for a few seconds, then come back	Spela några sekunder till och kom tillbaka
+Skip 10	Hoppa 10
+Play from here	Härifrån
+Leave the session	Lämna sessionen
+Stay in the session	Stanna i sessionen
+Play on alone	Spela vidare själv
+Hosting, waiting for another DS	Värd, väntar på en annan DS
+In a session, waiting for the host	I session, väntar på värden
+Local wireless and online play for this game	Lokalt trådlöst spel och onlinespel
+Play on alone or return home	Spela vidare själv eller gå hem
+Start again from the game's own save	Starta från spelets egen sparfil
+Start the game with these settings	Starta spelet med dessa inställningar

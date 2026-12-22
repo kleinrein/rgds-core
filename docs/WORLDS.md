@@ -2,7 +2,58 @@
 
 Open **Settings → Theme → CORE Worlds**. CORE Worlds is the first option in every theme. Press A to open the gallery. Move with the D-pad or tap a card to preview Home with Games selected on the upper panel. The checkmark stays on the saved theme. Swipe vertically, drag the scrollbar or press Up and Down to browse more themes. Press A or tap Apply to save, or press B to cancel. The preview keeps the current soundtrack playing. Enable menu music in Sound to hear the selected loop.
 
-Each pack controls Home, icons, backgrounds and colours. The Theme page keeps CORE Worlds, Animations and Typeface. Each world has one palette, light or dark, so Colour mode and the Control Center's Light/Dark tile belong to Classic. Switch back to Classic to restore its layout, icons, accent, time-of-day, High contrast and colour mode. The profile stores a directory ID in `ui.ini`. A missing pack falls back to CORE Classic.
+Each pack controls Home, icons, backgrounds and colours. The Theme page keeps CORE Worlds, Animations and Typeface. Each world or variation sets its own light or dark palette, so Colour mode and the Control Center's Light/Dark tile belong to Classic. Switch back to Classic to restore its layout, icons, accent, time-of-day, High contrast and colour mode. The profile stores a directory ID in `ui.ini`. A missing pack falls back to CORE Classic.
+
+## Theme transitions
+
+New profiles start with **Theme** under **Settings → Theme → Animations → Style**. CORE Classic uses Core Pulse, a diamond opening from the hinge. Each bundled world has its own reveal, with Back playing the reverse. Variations start with their world's motion and supply their own highlight colour. Custom packs without a matching effect use Core Pulse.
+
+To use any of the 19 motions, highlight **Style** and press **A** or tap **Browse motions**. Move through the list or tap a row to preview it once on the upper screen. Press **Y** or tap **Replay** to see it again. **A** applies the selection and **B** cancels. **World default** restores the original motion.
+
+The preview travels from day to night and back, showing both navigation directions. Each motion has its own timing and shape. Speed still applies across motions.
+
+Classic, Original and each named variation remember their own choices. Older world-wide selections still apply wherever you haven't saved a separate choice. Selecting Spring, Push, Zoom, Lift or Wave temporarily overrides it across worlds. Choose Theme to use the saved choices again. Applying a motion leaves both animation switches as they were. With interface animations off, the preview stays still.
+
+## Touch feedback
+
+Press and hold a Home tile to see the control and upper scene react together. In Crystal the glass sinks, nearby bubbles drift apart and fish dart across the reef. In Mochi Pals the icon squashes, its neighbours hop and the characters squint. In Pit Lane the gauge needle jumps. Each bundled World has its own response. Variations inherit the motion and supply their own colours.
+
+Only the artwork moves. Touch targets stay fixed, including tilted tiles. Dragging clears the press and replaces the decoration with a small tracking mark. **Display → Touch indicator** controls the decorations independently of button and scene feedback. With Animations off, controls show a static pressed state and the scenery stays still.
+
+## Variations
+
+Apply a world in CORE Worlds, then open **Settings → Theme → Variation**. For example, choose **Onyx Pink** in **Retro Pearl**. The black pixel grid and magenta highlights keep Pearl’s carousel, Tile Shift and sounds. Choose **Original** to return to Pearl. Each profile remembers its choice for each world, even after switching worlds.
+
+| World | Variations | Theme transition |
+|---|---|---|
+| Air Mail | Air Parcel · Polar Post | Envelope Fold |
+| Capy Splash | Hot Springs · Island Breeze | Pool Splash |
+| Crown Club | Emerald Court · Midnight Ball | Coronation |
+| Crystal | Deep Sea · Tropical Lagoon | Rising Tide |
+| Darkroom | Cyanotype · Sepia | Shutter |
+| Frostfjord | Alpine Dawn · Glacier | Ridgeline |
+| Koi Garden | Autumn Maples · Moonlit Pond | Pond Ripples |
+| Mochi Pals | Lavender Dreams · Strawberry Milk | Petal Pop |
+| Pit Lane | Electric Blue · Endurance Red | Starting Grid |
+| Pocket Room | Midnight Loft · Mint Studio | Curtains |
+| Red Express | Golden Hour · Night Train | Passing Train |
+| Retro Pearl | Onyx Pink | Pixel Steps |
+| Side B | Blue Note · Disco Fever | Vinyl Groove |
+| Star Chart | Nebula · Solar Eclipse | Orbit |
+| Sunfruit | Cherry Blossom · Lemon Grove | Falling Leaves |
+| Tactile | Forest Leather · Oxblood | Page Turn |
+| Violet Rush | Cyber Mint · Sunset Drive | Neon Split |
+| Zero Trace | Amber Phosphor · Ice Terminal | Data Scan |
+
+Packs can include up to 16 folders like `variants/onyx-pink/`. Use a lowercase directory ID with hyphens between words. Each folder needs a `palette.ini` with `schema=1` and any colour or mode overrides. Optional `base.bmp` and `scene.bmp` replace the lower and upper artwork respectively (up to 3 MiB each). Other assets and settings come from the parent. Missing variations fall back to Original.
+
+To tint the artwork without duplicating bitmaps, add a `grade.txt` in the variation folder. Use one strength percentage (1–100) and five six-digit RGB colours from shadows to highlights. For example, Koi Garden’s Moonlit Pond uses the following line.
+
+```text
+79 07142d 153452 206379 5ea9b7 fde8b1
+```
+
+The launcher blends the mapped colours with the original artwork once when loading textures. This includes gallery thumbnails and Tactile’s leather and paper. Icons keep their original colours. An invalid grade skips only the affected variation.
 
 ## More worlds
 
@@ -103,7 +154,7 @@ QuickMenu ticket games top left 72 80 68 6 -22
 
 For QuickMenu and the default Settings board, island and cove use four columns. Ledger and ticket use two. Theme selection has its own two-column layout. Specialized widgets use the fields they support. A screen row does not reposition every individual control. The file is limited to 16 KiB. Unknown screen names, duplicate rows and out-of-range values invalidate the pack.
 
-To see page movement, turn on interface animations and view transitions and choose Spring. Push and Zoom keep the user's transition style. Try tapping a moving row, reversing direction and switching animations off. The launcher resolves screen settings at load time and indexes them directly during drawing.
+To see page movement, turn on interface animations and view transitions and choose Spring. Push, Zoom, Lift and Wave use the selected transition across all worlds. Home selection feedback follows the active palette. Try tapping a moving row, reversing direction and switching animations off. The launcher resolves screen settings at load time and indexes them directly during drawing.
 
 ### Standalone apps and RG DS Play
 

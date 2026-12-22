@@ -34,3 +34,5 @@
 32	Game Boy Color screen	gbc_screen	32	The Game Boy Color screen with faint gaps between its pixels.
 33	GBA true colour	gba_true_colour	33	Faded GBA colours made rich, as the real screen showed them.
 34	GBA true screen	gba_true_screen	34	The true GBA colours on its screen, with the gaps between its pixels.
+35	LCD 3x	lcd3x	35	Fine RGB stripes and a soft LCD grid.
+36	CRT Fast	crt_fast	36	CRT scanlines and a fine phosphor mask.

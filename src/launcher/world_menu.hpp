@@ -109,14 +109,14 @@ std::pair<std::string, std::string> App::board_item(int slot) {
     }
     const auto& p = preferences;
     switch (appearance_row_id(Page::Appearance, slot, true)) {
+    case 13:
+        return {"Variation", world().variation_id.empty() ? locale.text("Original") : world().variation_name};
     case 3:
         return {"Typeface", locale.text(p.pixel ? "Pixel" : "Rounded")};
     case 6:
-        return {"Animations", locale.text(!p.animations                     ? "Off"
-                                          : !p.view_animations              ? "Subtle"
-                                          : p.view_style == ViewStyle::Zoom ? "Zoom"
-                                          : p.view_style == ViewStyle::Push ? "Push"
-                                                                            : "Spring")};
+        return {"Animations", locale.text(!p.animations        ? "Off"
+                                          : !p.view_animations ? "Subtle"
+                                                               : view_style_titles.at(size_t(p.view_style)))};
     default:
         return {"CORE Worlds", world().name};
     }
@@ -159,6 +159,7 @@ void App::board_draw(SDL_Renderer* r, int y) {
         }
         const bool focus = slot == board_slot();
         const bool pressed = pointer_down && point_in(b, contact_x, contact_y) && point_in(b, down_x, down_y);
+        const auto response = world_button(b);
         b.y += y;
         move_element(uint32_t(slot), b.x, b.y, b.w, b.h, focus, 78, 424);
         const int id = root ? section_order.at(size_t(slot)) : -1;
@@ -167,6 +168,7 @@ void App::board_draw(SDL_Renderer* r, int y) {
         const bool locked = root && kid_locked() && !section_open_to_kid(id);
         const auto symbol = locked ? SettingsIcon::Key : settings_icon_for(name);
         auto draw_icon = [&](int cx, int cy, int size) {
+            size = std::max(12, size + response.grow);
             if (locked || !world_icon(r, root ? world_section(id) : appearance_symbols.at(size_t(slot)), cx - size / 2,
                                       cy - size / 2, size)) {
                 ui_icon(r, symbol, cx, cy, size, "accent");
@@ -343,6 +345,12 @@ void App::world_game(SDL_Renderer* r, int y, const fs::path& box, const std::str
 // Controls retain their semantic fill (destructive, inactive, custom inks) and physical press travel.
 void App::world_controls(SDL_Renderer* r, SDL_Rect b, Color base, double press) {
     const auto [x, y, w, h] = b;
+    if (press > 0) {
+        // The finish changes under load, including controls whose label is drawn separately.
+        const auto response = world_response();
+        const int strength = 6 + int(9 * response.energy);
+        base = blend(base, theme.at(world().glass ? "on_accent" : "ink"), strength);
+    }
     const bool aqua = world().glass;
     const int radius = std::min({aqua ? world().radius : 6, w / 2, h / 2});
     const Color light{255, 255, 255}, dark = theme.at(preferences.dark ? "background" : "ink");
@@ -743,7 +751,7 @@ SDL_Rect App::gallery_card(int index, int top) const {
 
 void App::gallery_bottom(SDL_Renderer* r, int top) {
     for (int i = gallery_first(); i < gallery_end(); ++i) {
-        const auto& pack = worlds[size_t(i)];
+        const auto& pack = resolved_world(size_t(i));
         // Classic shows the colour mode the user keeps for it.
         const bool classic_dark = preferences.classic_look ? preferences.classic_look->dark : preferences.dark;
         const auto& palette = i ? pack.palette : (classic_dark ? dark_theme : light_theme);

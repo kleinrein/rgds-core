@@ -126,7 +126,7 @@ void Gpu::reset() {
   snap_.wait_all();
   if (scale && std::atoi(scale) > 1) {
     for (auto& image : enhanced_) {
-      image.assign(PRESENT_W * PRESENT_H, 0xFF000000);
+      image.assign(present_w() * present_h(), 0xFF000000);
     }
     enable_enhanced();
   } else {
@@ -1662,7 +1662,7 @@ void Gpu::output_engine(int e, u32 line) {
   }
 }
 
-// Compose only the panel's samples (640x480) from the larger 3D target.
+// Compose only the panel's samples (640x480, or 1024x768 on the Plus) from the larger 3D target.
 // This bounds CPU blending work even at 5x, while all native DS readbacks
 // remain on the independent native raster. 2D art retains its original grid.
 u64 Gpu::snapshot_start(u32* const dst[2], const u32* const src[2], const u32 words[2]) {
@@ -1672,7 +1672,7 @@ u64 Gpu::snapshot_start(u32* const dst[2], const u32* const src[2], const u32 wo
     if (!src[s]) {
       continue;
     }
-    if (!sync && !enhanced_[s].empty() && src[s] == enhanced_[s].data() && words[s] == PRESENT_W * PRESENT_H) {
+    if (!sync && !enhanced_[s].empty() && src[s] == enhanced_[s].data() && words[s] == present_w() * present_h()) {
       async[s] = src[s];
     } else {
       std::memcpy(dst[s], src[s], sizeof(u32) * words[s]);
@@ -1690,7 +1690,7 @@ bool Gpu::set_presentation(int scale, bool smooth, std::string* why) {
   if (scale > 1) {
     for (auto& image : enhanced_) {
       if (image.empty()) {
-        image.assign(PRESENT_W * PRESENT_H, 0xFF000000);
+        image.assign(present_w() * present_h(), 0xFF000000);
       }
     }
     enable_enhanced();
@@ -1736,8 +1736,14 @@ void Gpu::hd_start() {
     for (auto& owner : hd_owner_[s]) {
       owner.assign(SCREEN_W * SCREEN_H, 1);
     }
-    hd_rules_[s].assign(SCREEN_W * SCREEN_H, 0);
+    hd_rules_[s].assign(rgds::Hd2DRules::words, 0);
+    if (!hd_outlines_[s]) {
+      hd_outlines_[s] = std::make_unique<rgds::Hd2DRules::Outlines>();
+    }
     hd_fresh_[s].fill(0);
+    for (auto& stale : hd_stale_[s]) {
+      stale.store(1, std::memory_order_relaxed);
+    }
     hd_valid_[s] = false;
   }
   hd_screen_[0] = hd_screen_[1] = -1;
@@ -1745,7 +1751,7 @@ void Gpu::hd_start() {
 }
 
 // HD: one finished native line of engine e's screen; `owner` (nonzero where 2D owns the pixel) null for all 2D.
-// Bands whose lines, and the 2 below, are all in go to the compose pool.
+// Bands whose lines, and the ones below that their rules depend on, are all in go to the compose pool.
 void Gpu::hd_line(int e, int screen, u32 line, const u32* native, const u8* owner) {
   if (hd_rules_[screen].empty()) {
     return;
@@ -1754,6 +1760,10 @@ void Gpu::hd_line(int e, int screen, u32 line, const u32* native, const u8* owne
     hd_screen_[e] = screen;
     hd_next_band_[e] = 0;
     hd_parity_[screen] ^= 1;
+    for (u32 b = 0; b < kHdBands; ++b) {
+      const u32 first = b >= kHdAround ? b - kHdAround : 0, last = std::min(b + kHdAround, kHdBands - 1);
+      hd_left_[screen][b].store(u8(last - first + 1), std::memory_order_relaxed);
+    }
   }
   if (hd_screen_[e] != screen) {
     return; // swapped screens mid-frame: the next frame starts over
@@ -1766,9 +1776,10 @@ void Gpu::hd_line(int e, int screen, u32 line, const u32* native, const u8* owne
   } else {
     std::memset(own, 1, SCREEN_W);
   }
-  const u32 ready = line + 1 >= SCREEN_H       ? kHdBands
-                    : line >= kHdBandLines + 1 ? (line - kHdBandLines - 1) / kHdBandLines + 1
-                                               : 0;
+  constexpr u32 below = rgds::Hd2DRules::below;
+  const u32 ready = line + 1 >= SCREEN_H               ? kHdBands
+                    : line + 1 >= kHdBandLines + below ? (line + 1 - below) / kHdBandLines
+                                                       : 0;
   while (hd_next_band_[e] < ready) {
     hd_publish(kHdJob | u32(e) << 8 | hd_next_band_[e]++);
   }
@@ -1788,8 +1799,9 @@ void Gpu::hd_publish(u32 job) {
   hd_publish_lock_.clear(std::memory_order_release);
 }
 
-// One band of engine e's screen: the rules of 8 native lines. A band whose lines and owners (with the 2 lines
-// around) match the previous frame keeps its rules.
+// One band of engine e's screen: the outlines of 8 native lines, then the wedges of every band that was only waiting
+// for them. A band whose lines and owners (with the ones around that find() reads) match the previous frame keeps its
+// outlines, and one keeps its wedges when no outline around it changed.
 void Gpu::hd_band(int e, u32 band) {
   const int screen = hd_screen_[e];
   if (screen < 0) {
@@ -1799,16 +1811,27 @@ void Gpu::hd_band(int e, u32 band) {
   const u32* frame = hd_native_[screen][parity].data();
   const u8* owner = hd_owner_[screen][parity].data();
   const u32 l0 = band * kHdBandLines, l1 = l0 + kHdBandLines;
-  const u32 c0 = l0 >= 2 ? l0 - 2 : 0, c1 = std::min(l1 + 2, SCREEN_H);
-  if (hd_fresh_[screen][band] &&
-      !std::memcmp(frame + c0 * SCREEN_W, hd_native_[screen][parity ^ 1].data() + c0 * SCREEN_W,
-                   (c1 - c0) * SCREEN_W * sizeof(u32)) &&
-      !std::memcmp(owner + c0 * SCREEN_W, hd_owner_[screen][parity ^ 1].data() + c0 * SCREEN_W, (c1 - c0) * SCREEN_W)) {
-    return;
+  using Rules = rgds::Hd2DRules;
+  const Rules& rules = Rules::get(filter2d_.load(std::memory_order_relaxed) == int(rgds::Filter2D::HDSmooth));
+  const u32 b0 = band >= kHdAround ? band - kHdAround : 0, b1 = std::min(band + kHdAround, kHdBands - 1);
+  const u32 c0 = l0 >= Rules::above ? l0 - Rules::above : 0, c1 = std::min(l1 + Rules::below, SCREEN_H);
+  if (!hd_fresh_[screen][band] ||
+      std::memcmp(frame + c0 * SCREEN_W, hd_native_[screen][parity ^ 1].data() + c0 * SCREEN_W,
+                  (c1 - c0) * SCREEN_W * sizeof(u32)) ||
+      std::memcmp(owner + c0 * SCREEN_W, hd_owner_[screen][parity ^ 1].data() + c0 * SCREEN_W, (c1 - c0) * SCREEN_W)) {
+    rules.find(frame, owner, l0, l1, *hd_outlines_[screen], hd_rules_[screen].data());
+    hd_fresh_[screen][band] = 1;
+    for (u32 b = b0; b <= b1; ++b) {
+      hd_stale_[screen][b].store(1, std::memory_order_relaxed);
+    }
   }
-  rgds::Hd2DRules::get(filter2d_.load(std::memory_order_relaxed) == int(rgds::Filter2D::HDSmooth))
-      .lines(frame, owner, l0, l1, hd_rules_[screen].data());
-  hd_fresh_[screen][band] = 1;
+  for (u32 b = b0; b <= b1; ++b) {
+    // acq_rel: the last one to arrive sees every outline and stale mark the others left
+    if (hd_left_[screen][b].fetch_sub(1, std::memory_order_acq_rel) == 1 &&
+        hd_stale_[screen][b].exchange(0, std::memory_order_relaxed)) {
+      rules.draw(*hd_outlines_[screen], b * kHdBandLines, (b + 1) * kHdBandLines, hd_rules_[screen].data());
+    }
+  }
 }
 
 extern u32 g_rgds_refuse[8];
@@ -1873,9 +1896,10 @@ void Gpu::output_enhanced(int e, u32 line, const u32* native) {
 // matching pixel keeps the enhanced panel pixels already there; anything B
 // adds or changes is drawn natively over them.
 void Gpu::reuse_enhanced_b(int screen, u32 line, const u32* native) {
+  const u32 panel_w = present_w();
   u32* image = enhanced_[screen].data();
   const u32* previous = a_native_[screen].data() + line * SCREEN_W;
-  const u32 y0 = line * PRESENT_H / SCREEN_H, y1 = (line + 1) * PRESENT_H / SCREEN_H;
+  const u32 y0 = line * present_h() / SCREEN_H, y1 = (line + 1) * present_h() / SCREEN_H;
   snap_.gate(screen, y1);
   auto near = [](u32 a, u32 b) {
     const int dr = int((a >> 16) & 255) - int((b >> 16) & 255), dg = int((a >> 8) & 255) - int((b >> 8) & 255),
@@ -1887,10 +1911,10 @@ void Gpu::reuse_enhanced_b(int screen, u32 line, const u32* native) {
     if (near(native[x], previous[x])) {
       continue;
     }
-    const u32 x0 = x * PRESENT_W / SCREEN_W, x1 = (x + 1) * PRESENT_W / SCREEN_W;
+    const u32 x0 = x * panel_w / SCREEN_W, x1 = (x + 1) * panel_w / SCREEN_W;
     for (u32 y = y0; y < y1; ++y) {
       for (u32 dx = x0; dx < x1; ++dx) {
-        image[y * PRESENT_W + dx] = native[x] | mark;
+        image[y * panel_w + dx] = native[x] | mark;
       }
     }
   }
@@ -1898,13 +1922,14 @@ void Gpu::reuse_enhanced_b(int screen, u32 line, const u32* native) {
 }
 
 void Gpu::native_rows(u32* image, u32 y0, u32 y1, const u32* native) {
+  const u32 panel_w = present_w();
   for (u32 y = y0; y < y1; ++y) {
-    u32* dst = image + y * PRESENT_W;
+    u32* dst = image + y * panel_w;
     if (y != y0) {
-      std::memcpy(dst, image + y0 * PRESENT_W, PRESENT_W * sizeof(u32));
+      std::memcpy(dst, image + y0 * panel_w, panel_w * sizeof(u32));
     } else {
       for (u32 x = 0; x < SCREEN_W; ++x) {
-        for (u32 dx = x * PRESENT_W / SCREEN_W; dx < (x + 1) * PRESENT_W / SCREEN_W; ++dx) {
+        for (u32 dx = x * panel_w / SCREEN_W; dx < (x + 1) * panel_w / SCREEN_W; ++dx) {
           dst[dx] = native[x];
         }
       }
@@ -1947,7 +1972,7 @@ const u32* Gpu::frame_hires() {
 // 3D frame has until the next line-0 join instead of until this line.
 void Gpu::output_enhanced_a(Engine2D& en, u32 line, const u32* native) {
   u32* image = enhanced_[en.screen()].data();
-  const u32 y0 = line * PRESENT_H / SCREEN_H, y1 = (line + 1) * PRESENT_H / SCREEN_H;
+  const u32 y0 = line * present_h() / SCREEN_H, y1 = (line + 1) * present_h() / SCREEN_H;
   static const bool verify = std::getenv("DS_VERIFY_HIRES") != nullptr;
   // The reference check reads the engine's own line state, so it composes
   // inline and never defers a row for the 2D filter.
@@ -2003,8 +2028,8 @@ void Gpu::output_enhanced_a(Engine2D& en, u32 line, const u32* native) {
   row.screen = en.screen();
   row.scale = candidate ? ref3d_.scale : 1;
   row.xpos = nds_.gpu3d.display_xpos();
-  // At 2.5x every panel pixel is one rendered pixel: nothing to filter.
-  row.filter = presentation_smooth_ && row.scale >= 3 && row.scale != rgds::kPanelScale;
+  // At 2.5x (640x480) or 4x (1024x768) every panel pixel is one rendered pixel: nothing to filter.
+  row.filter = presentation_smooth_ && row.scale != 2 && rgds::averages(row.scale, rgds::panel_half());
   std::memcpy(row.native, native, sizeof row.native);
   u32 occupied = 0;
   if (candidate) {
@@ -2084,12 +2109,12 @@ void Gpu::compose_row(const EnhancedRow& job, Engine2D* verify) {
   // RG DS: the 2D filter needs only the native lines, so it runs before the
   // wait for the GPU's 3D below; in a GPU-bound scene it then overlaps the 3D
   // instead of following it on the frame's critical path.
-  constexpr u32 kMaxRows = (PRESENT_H + SCREEN_H - 1) / SCREEN_H;
-  static_assert(PRESENT_H * 2 == SCREEN_H * 5, "2.5x panel: 2 or 3 rows a line");
-  alignas(16) u32 filtered[kMaxRows * PRESENT_W], two_d[SCREEN_W], scratch[SCREEN_W];
+  const u32 half = rgds::panel_half(), panel_w = present_w();
+  constexpr u32 kMaxRows = 4; // 2 or 3 rows a line at 640x480, 4 at 1024x768
+  alignas(16) u32 filtered[kMaxRows * 1024], two_d[SCREEN_W], scratch[SCREEN_W];
   if (job.filter2d) {
-    const auto& plan = rgds::Filter2DPlan::get(static_cast<rgds::Filter2D>(job.filter2d));
-    plan.rows(job.above2, job.above, job.native, job.below, job.line, job.y0, job.y1, filtered, PRESENT_W);
+    rgds::filter2d_rows(half, static_cast<rgds::Filter2D>(job.filter2d), job.above2, job.above, job.native, job.below,
+                        job.line, job.y0, job.y1, filtered, panel_w);
     // This line with the 3D layer removed: where the final pixel matches it,
     // 2D owns the pixel and the 2D filter may resample it.
     alignas(16) static const u32 no_3d[SCREEN_W] = {};
@@ -2102,8 +2127,8 @@ void Gpu::compose_row(const EnhancedRow& job, Engine2D* verify) {
   // and a native edge can disappear at the enhanced sample positions.
   bool detail = hires != nullptr;
   if (detail && !job.native_3d) {
-    const u32 first = std::min(job.line * s2 / 2, (4 * job.y0 + 1) * s2 / 20);
-    const u32 last = std::max(((job.line + 1) * s2 + 1) / 2, (4 * (job.y1 - 1) + 3) * s2 / 20 + 1);
+    const u32 first = std::min(job.line * s2 / 2, (4 * job.y0 + 1) * s2 / (4 * half));
+    const u32 last = std::max(((job.line + 1) * s2 + 1) / 2, (4 * (job.y1 - 1) + 3) * s2 / (4 * half) + 1);
     const u32 n = pitch * (last - first);
     const u32* band = hires + first * pitch;
     u32 occupied = 0;
@@ -2115,7 +2140,7 @@ void Gpu::compose_row(const EnhancedRow& job, Engine2D* verify) {
   if (!detail) {
     if (job.filter2d) {
       enhanced_screen_[job.screen].store(true, std::memory_order_relaxed);
-      std::memcpy(job.image + job.y0 * PRESENT_W, filtered, sizeof(u32) * PRESENT_W * (job.y1 - job.y0));
+      std::memcpy(job.image + job.y0 * panel_w, filtered, sizeof(u32) * panel_w * (job.y1 - job.y0));
     } else {
       native_rows(job.image, job.y0, job.y1, job.native);
     }
@@ -2127,33 +2152,64 @@ void Gpu::compose_row(const EnhancedRow& job, Engine2D* verify) {
   enhanced_screen_[job.screen].store(true, std::memory_order_relaxed);
   thread_local rgds::SamplePlan sample_plan;
   const bool filter = job.filter;
-  sample_plan.update(job.scale, job.xpos, filter);
+  sample_plan.update(job.scale, job.xpos, filter, half);
+  const bool wide = half == rgds::kPanelHalf1024;
   const bool simple =
-      filter && !job.xpos && !verify && !(job.master & 0xC000) &&
+      (filter || (wide && job.scale != rgds::kPanelScale)) && !job.xpos && !verify && !(job.master & 0xC000) &&
       std::all_of(job.plan.op.begin(), job.plan.op.end(), [](auto op) { return op <= Engine2D::Blend3D; });
   u32 previous_sy = ~0u;
   alignas(16) u32 samples[SCREEN_W], composed[SCREEN_W];
   for (u32 y = job.y0; y < job.y1; ++y) {
-    u32* dst = job.image + y * PRESENT_W;
+    u32* dst = job.image + y * panel_w;
     // At 5x this is an exact 2x2 box resolve to the 640x480 panel. At
     // 3x/4x use the same four evenly spaced footprint samples. The DS
     // priority/window plan still belongs to its original 2D pixel.
-    const u32 fy0 = (4 * y + 1) * s2 / 20, fy1 = (4 * y + 3) * s2 / 20;
+    const u32 fy0 = (4 * y + 1) * s2 / (4 * half), fy1 = (4 * y + 3) * s2 / (4 * half);
     const u32* row0 = hires + fy0 * pitch;
     const u32* row1 = hires + fy1 * pitch;
     const u32 sy = job.line * s2 / 2 + (2 * (y - job.y0) + 1) * s2 / (4 * (job.y1 - job.y0));
     // Nearest sampling can select the same source row twice on a 2x
     // image. The DS layer plan is identical within this native scanline.
     if (!filter && sy == previous_sy) {
-      std::memcpy(dst, dst - PRESENT_W, PRESENT_W * sizeof(u32));
+      std::memcpy(dst, dst - panel_w, panel_w * sizeof(u32));
       continue;
     }
     previous_sy = sy;
-    if (simple && kern::opaque_panel_row(job.scale, job.plan, row0, row1, dst)) {
+    const u32* row = hires + sy * pitch;
+    if (simple &&
+        (wide ? kern::opaque_panel_row_1024(job.scale, job.plan, filter ? row0 : row, filter ? row1 : row, dst)
+              : kern::opaque_panel_row(job.scale, job.plan, row0, row1, dst))) {
       continue;
     }
-    const u32* row = hires + sy * pitch;
-    for (u32 phase = 0; phase < (PRESENT_W + SCREEN_W - 1) / SCREEN_W; ++phase) {
+    if (wide) {
+      // Four panel pixels a DS pixel, every column the same.
+      for (u32 phase = 0; phase < 4; ++phase) {
+        if (!sample_plan.repeats[phase]) {
+          const auto& taps = sample_plan.phase[phase];
+          for (u32 x = 0; x < SCREEN_W; ++x) {
+            const auto tap = taps[x];
+            if (filter) {
+              const u32 a = tap.first != rgds::SamplePlan::absent ? row0[tap.first] : 0;
+              const u32 b = tap.second != rgds::SamplePlan::absent ? row0[tap.second] : 0;
+              const u32 c = tap.first != rgds::SamplePlan::absent ? row1[tap.first] : 0;
+              const u32 d = tap.second != rgds::SamplePlan::absent ? row1[tap.second] : 0;
+              samples[x] = kern::rgds_filter4(a, b, c, d);
+            } else {
+              samples[x] = tap.first != rgds::SamplePlan::absent ? row[tap.first] : 0;
+            }
+          }
+          Engine2D::compose_3d_subline(job.plan, job.evy, job.master, samples, scratch, composed);
+          if (verify) {
+            verify->verify_3d_subline(samples, composed);
+          }
+        }
+        for (u32 x = 0; x < SCREEN_W; ++x) {
+          dst[4 * x + phase] = composed[x];
+        }
+      }
+      continue;
+    }
+    for (u32 phase = 0; phase < 3; ++phase) {
       // At 2x, the third panel pixel of odd DS columns samples exactly
       // the same texel as their second pixel. Reuse the composed value.
       if (s2 == 4 && phase == 2) {
@@ -2205,19 +2261,19 @@ void Gpu::compose_row(const EnhancedRow& job, Engine2D* verify) {
 // HD: blue's lowest bit 1 where a panel pixel's native pixel is 2D's alone (its plan keeps the 2D result whatever
 // the 3D sample), 0 where 3D shows through. Invisible elsewhere; the bridge reads it at native block centres.
 void Gpu::mark_rows(u32* image, u32 y0, u32 y1, const Engine2D::EnhancedPlan* plan) {
+  const u32 half = rgds::panel_half(), panel_w = present_w();
   for (u32 y = y0; y < y1; ++y) {
-    u32* row = image + y * PRESENT_W;
-    for (u32 p = 0; p < PRESENT_W; ++p) {
-      row[p] = !plan || plan->op[(2 * p + 1) / 5] == Engine2D::Keep2D ? row[p] | 1u : row[p] & ~1u;
+    u32* row = image + y * panel_w;
+    for (u32 p = 0; p < panel_w; ++p) {
+      row[p] = !plan || plan->op[(2 * p + 1) / half] == Engine2D::Keep2D ? row[p] | 1u : row[p] & ~1u;
     }
   }
 }
 
 // Resample this native line's panel rows with the selected 2D filter.
 void Gpu::filtered_rows(const EnhancedRow& job) {
-  const auto& plan = rgds::Filter2DPlan::get(static_cast<rgds::Filter2D>(job.filter2d));
-  plan.rows(job.above2, job.above, job.native, job.below, job.line, job.y0, job.y1, job.image + job.y0 * PRESENT_W,
-            PRESENT_W);
+  rgds::filter2d_rows(rgds::panel_half(), static_cast<rgds::Filter2D>(job.filter2d), job.above2, job.above, job.native,
+                      job.below, job.line, job.y0, job.y1, job.image + job.y0 * present_w(), present_w());
 }
 
 // After 3D composition: panel pixels that equal the 2D-only line are 2D art
@@ -2226,11 +2282,12 @@ void Gpu::filtered_rows(const EnhancedRow& job) {
 // the line's panel rows through the 2D filter (compose_row made them before
 // waiting for the GPU).
 void Gpu::apply_2d_filter(const EnhancedRow& job, const u32* two_d, const u32* filtered) {
+  const u32 half = rgds::panel_half(), panel_w = present_w();
   for (u32 y = job.y0; y < job.y1; ++y) {
-    u32* dst = job.image + y * PRESENT_W;
-    const u32* f = filtered + (y - job.y0) * PRESENT_W;
-    for (u32 p = 0; p < PRESENT_W; ++p) {
-      if (dst[p] == two_d[(2 * p + 1) / 5]) {
+    u32* dst = job.image + y * panel_w;
+    const u32* f = filtered + (y - job.y0) * panel_w;
+    for (u32 p = 0; p < panel_w; ++p) {
+      if (dst[p] == two_d[(2 * p + 1) / half]) {
         dst[p] = f[p];
       }
     }

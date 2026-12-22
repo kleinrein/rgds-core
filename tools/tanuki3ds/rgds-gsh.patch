@@ -1,0 +1,829 @@
+diff --git a/src/video/gpu.c b/src/video/gpu.c
+index aad3202..8717b9d 100644
+--- a/src/video/gpu.c
++++ b/src/video/gpu.c
+@@ -11,6 +11,7 @@
+ 
+ #include "gpuptr.inc"
+ #include "gpu_hash.h"
++#include "shaderjit/gshjit.h"
+ 
+ #include <linux/futex.h>
+ #include <sched.h>
+@@ -1510,18 +1511,27 @@ void load_vtx(GPU* gpu, AttrConfig cfg, int i, fvec4* dst) {
+     }
+ }
+ 
+-void gpu_write_outmap_vtx(GPU* gpu, Vertex* dst, fvec4* src) {
++void gpu_write_outmap(GPU* gpu, Vertex* dst, fvec4 (*src)[16], int count) {
+     // if a semantic is specified multiple times in the outmap we only pick the
+     // first one
++    struct {
++        u8 from, to;
++    } map[7 * 4];
++    int n = 0;
+     u32 written = 0;
+     for (int o = 0; o < 7; o++) {
+         for (int j = 0; j < 4; j++) {
+             u8 sem = gpu->regs.raster.sh_outmap[o][j];
+-            if (sem < 0x18 && !(written & BIT(sem)))
+-                dst->semantics[sem] = src[o][j];
++            if (sem >= 0x18 || written & BIT(sem)) continue;
+             written |= BIT(sem);
++            map[n].from = o * 4 + j;
++            map[n++].to = sem;
+         }
+     }
++    for (int i = 0; i < count; i++) {
++        const float* in = src[i][0];
++        for (int k = 0; k < n; k++) dst[i].semantics[map[k].to] = in[map[k].from];
++    }
+ }
+ 
+ void gpu_init_vsh(GPU* gpu, ShaderUnit* shu) {
+@@ -1653,6 +1663,13 @@ void gpu_run_gsh(GPU* gpu, ShaderUnit* gsh, bool elements, int basevert,
+     int gshinct = gpu->regs.gsh.inconfig.inattrs + 1;
+     int stride = gshinct / vshoutct;
+ 
++    static int interpret = -1;
++    if (interpret < 0)
++        interpret = getenv("SPIKE_NOGSHJIT") || !ctremu.shaderjit;
++    GshFunc run =
++        interpret ? pica_shader_exec : gshjit_get(gsh, gpu->gsh.code_dirty);
++    gpu->gsh.code_dirty = false;
++
+     for (int p = 0; p < nverts; p += stride) {
+         for (int v = 0; v < stride; v++) {
+             int idx = p + v;
+@@ -1670,7 +1687,7 @@ void gpu_run_gsh(GPU* gpu, ShaderUnit* gsh, bool elements, int basevert,
+             }
+         }
+ 
+-        pica_shader_exec(gsh);
++        run(gsh);
+     }
+ }
+ 
+diff --git a/src/video/gpu.h b/src/video/gpu.h
+index e412b5f..29adb86 100644
+--- a/src/video/gpu.h
++++ b/src/video/gpu.h
+@@ -254,7 +254,7 @@ void gpu_run_gsh(GPU* gpu, ShaderUnit* gsh, bool elements, int basevert,
+                  int nverts, fvec4 (*vshout)[16], bool indexsize,
+                  void* indexbuf);
+ 
+-void gpu_write_outmap_vtx(GPU* gpu, Vertex* dst, fvec4* src);
++void gpu_write_outmap(GPU* gpu, Vertex* dst, fvec4 (*src)[16], int count);
+ 
+ u32 morton_swizzle(u32 w, u32 x, u32 y);
+ 
+diff --git a/src/video/renderer_gl.c b/src/video/renderer_gl.c
+index a32cee5..c029f37 100644
+--- a/src/video/renderer_gl.c
++++ b/src/video/renderer_gl.c
+@@ -4210,9 +4210,7 @@ void gpu_gl_draw(GPU* gpu, bool elements, bool immediate, DrawSnap* snap) {
+         // use the outmap config to setup the final vertex buffer sent to gpu
+         // for the fragment shader
+         Vertex vbuf[nbufverts];
+-        for (int i = 0; i < nbufverts; i++) {
+-            gpu_write_outmap_vtx(gpu, &vbuf[i], fshin[i]);
+-        }
++        gpu_write_outmap(gpu, vbuf, fshin, nbufverts);
+         Vec_free(gsh.gsh.outvtx);
+ 
+         glBufferData(GL_ARRAY_BUFFER, sizeof vbuf, vbuf, GL_STREAM_DRAW);
+diff --git a/src/video/shader.c b/src/video/shader.c
+index be14e26..2ffd93e 100644
+--- a/src/video/shader.c
++++ b/src/video/shader.c
+@@ -90,7 +90,7 @@ static inline bool compare(u32 op, float a, float b) {
+ 
+ // pica semantics for these operations differ from IEEE standards
+ #define MUL(a, b) ((a != 0) ? a * b : 0)
+-#define MAX(a, b) (isinf(b) ? b : fmaxf(b, a))
++#define MAX(a, b) (fmaxf(b, a))
+ #define MIN(a, b) (fminf(b, a))
+ 
+ typedef struct {
+diff --git a/src/video/shaderjit/gshjit.c b/src/video/shaderjit/gshjit.c
+new file mode 100644
+index 0000000..3db0c10
+--- /dev/null
++++ b/src/video/shaderjit/gshjit.c
+@@ -0,0 +1,696 @@
++#include "gshjit.h"
++
++#ifdef __aarch64__
++
++#include <ras/ras.h>
++#include <stddef.h>
++#include <stdlib.h>
++#include <string.h>
++
++#define RAS_CTX_VAR this->code
++#include <ras/ras_a64.h>
++
++// The vertex JIT estimates reciprocals and fuses multiply-adds. Geometry shaders
++// place sprites and particles with these, so this one keeps the interpreter's
++// arithmetic and order. It also covers EMIT and SETEMIT, and carries registers
++// from one primitive to the next.
++
++// R0 is the shader unit throughout; V16-V31 are r0-r15.
++#define reg_c R2
++#define reg_i R3
++#define reg_b R4
++#define reg_ax R5
++#define reg_ay R6
++#define reg_al R7
++#define reg_cmpx R8
++#define reg_cmpy R9
++#define loopcount R10
++// R11-R17, V0-V7: temporaries
++
++#define OFF(m) offsetof(ShaderUnit, m)
++#define NO_SCOPE 0xffff
++#define CODE_BYTES (256u << 10)
++
++typedef struct {
++    u32 start, end;
++    u16 id;
++    rasLabel endlab;
++} Scope; // the function or loop a jump must stay in
++
++typedef struct {
++    rasBlock* code;
++    ShaderUnit* shu;
++    rasLabel labels[SHADER_CODE_SIZE];
++    u16 owner[SHADER_CODE_SIZE];
++    u16 nscopes;
++    Vec(PICAInstr) calls;
++    struct {
++        u16 dest, scope;
++    } jumps[SHADER_CODE_SIZE];
++    u32 njumps;
++    u32 farthest;
++    rasLabel progend, emitfunc;
++    u32 used; // temporaries r0-r15 the program touches
++    bool bad;
++} Gsh;
++
++static rasA64VReg readsrc(Gsh* this, rasA64VReg dst, u32 n, u8 idx, u8 swizzle,
++                          bool neg) {
++    bool plain = swizzle == 0b00'01'10'11;
++    rasA64VReg src = plain ? dst : V3;
++    if (n < 0x10) {
++        LDRQ(src, (R0, OFF(v) + 16 * n));
++    } else if (n < 0x20) {
++        src = V(n);
++        this->used |= BIT(n - 0x10);
++    } else if (!idx) {
++        LDRQ(src, (reg_c, 16 * (n - 0x20)));
++    } else {
++        LABEL(outside);
++        MOVW(R11, n - 0x20);
++        if (idx == 1) ADDW(R11, R11, reg_ax, SXTB());
++        else if (idx == 2) ADDW(R11, R11, reg_ay, SXTB());
++        else ADDW(R11, R11, reg_al, UXTB());
++        ANDW(R11, R11, 0x7f);
++        FMOV4S(src, 1.0f); // what uniforms past the end read as
++        CMPW(R11, 0x60);
++        BHS(outside);
++        LDRQ(src, (reg_c, R11, UXTW(4)));
++        L(outside);
++    }
++    if (!plain) {
++        int lane[4], count[4] = {}, most = 0;
++        for (int i = 0; i < 4; i++) {
++            lane[i] = swizzle >> 2 * (3 - i) & 3;
++            count[lane[i]]++;
++        }
++        for (int i = 1; i < 4; i++) {
++            if (count[i] > count[most]) most = i;
++        }
++        if (count[most] > 1) DUP4S(dst, src, most);
++        else most = -1;
++        for (int i = 0; i < 4; i++) {
++            if (lane[i] != most) MOVS(dst, i, src, lane[i]);
++        }
++        src = dst;
++    }
++    if (neg) {
++        FNEG4S(dst, src);
++        src = dst;
++    }
++    return src;
++}
++
++// Where a result may be computed: the register itself when it is written whole.
++static rasA64VReg getdest(u32 n, u8 mask) {
++    return n >= 0x10 && mask == 0b1111 ? V(n) : V0;
++}
++
++static void writedest(Gsh* this, rasA64VReg res, u32 n, u8 mask) {
++    if (n >= 0x10) {
++        this->used |= BIT(n - 0x10);
++        if (mask == 0b1111) {
++            if (res.idx != n) MOV16B(V(n), res);
++            return;
++        }
++        for (int i = 0; i < 4; i++) {
++            if (mask & BIT(3 - i)) MOVS(V(n), i, res, i);
++        }
++        return;
++    }
++    u32 off = OFF(o) + 16 * n;
++    if (mask == 0b1111) {
++        STRQ(res, (R0, off));
++        return;
++    }
++    if (!mask) return;
++    LDRQ(V3, (R0, off));
++    for (int i = 0; i < 4; i++) {
++        if (mask & BIT(3 - i)) MOVS(V3, i, res, i);
++    }
++    STRQ(V3, (R0, off));
++}
++
++// true: NE means the condition holds, false: EQ does
++static bool condop(Gsh* this, u32 op, bool refx, bool refy) {
++    switch (op) {
++        case 0:
++        case 1:
++            // or is the inverse of the and of the inverses
++            if (op == 0) refx = !refx, refy = !refy;
++            if (refx && refy) {
++                TSTW(reg_cmpx, reg_cmpy);
++            } else if (refx) {
++                BICSW(ZR, reg_cmpx, reg_cmpy);
++            } else if (refy) {
++                BICSW(ZR, reg_cmpy, reg_cmpx);
++            } else {
++                ORRW(R11, reg_cmpx, reg_cmpy);
++                EORW(R11, R11, 1);
++                TSTW(R11, R11);
++            }
++            return op == 1;
++        case 2:
++            TSTW(reg_cmpx, reg_cmpx);
++            return refx;
++        default:
++            TSTW(reg_cmpy, reg_cmpy);
++            return refy;
++    }
++}
++
++static void branch(Gsh* this, bool ne, rasLabel l) {
++    if (ne) BNE(l);
++    else BEQ(l);
++}
++
++// Unordered compares are false, except "not equal".
++static void compare(Gsh* this, rasA64Reg dst, u8 op) {
++    static const u8 conds[] = {EQ, NE, MI, LS, GT, GE};
++    if (op < 6) CSETW(dst, conds[op]);
++    else MOVW(dst, 1);
++}
++
++// 0 times anything is 0
++static void mul(Gsh* this, rasA64VReg dst, rasA64VReg a, rasA64VReg b) {
++    FCMEQZ4S(V3, a);
++    FMUL4S(dst, a, b);
++    BIC16B(dst, dst, V3);
++}
++
++static void jump(Gsh* this, Scope* s, u32 dest, bool ne) {
++    if (dest > this->farthest) this->farthest = dest;
++    if (dest == s->end) {
++        branch(this, ne, s->endlab);
++    } else if (dest < s->start || dest > s->end ||
++               this->njumps == SHADER_CODE_SIZE) {
++        this->bad = true;
++    } else {
++        branch(this, ne, this->labels[dest]);
++        this->jumps[this->njumps].dest = dest;
++        this->jumps[this->njumps++].scope = s->id;
++    }
++}
++
++#define SRC(v, i, _fmt)                                                        \
++    readsrc(this, v, instr.fmt##_fmt.src##i, instr.fmt##_fmt.idx,              \
++            desc.src##i##swizzle, desc.src##i##neg)
++#define SRC12(imm)                                                             \
++    rasA64VReg a, b;                                                           \
++    if (instr.opcode == (imm)) {                                               \
++        a = SRC(V0, 1, 1i);                                                    \
++        b = SRC(V1, 2, 1i);                                                    \
++    } else {                                                                   \
++        a = SRC(V0, 1, 1);                                                     \
++        b = SRC(V1, 2, 1);                                                     \
++    }
++#define NO_IMM 0xff
++#define DST getdest(instr.fmt1.dest, desc.destmask)
++#define WRITE(v) writedest(this, v, instr.fmt1.dest, desc.destmask)
++#define WRITESCALAR(v)                                                         \
++    ({                                                                         \
++        DUP4S(V0, v, 0);                                                       \
++        WRITE(V0);                                                             \
++    })
++
++// top: straight in the main program, where the last END closes it
++static void compile(Gsh* this, Scope* scope, u32 pc, u32 end, bool top) {
++    while (pc < end && !this->bad) {
++        if (this->owner[pc] != NO_SCOPE) {
++            // code reached twice, as with functions that overlap
++            this->bad = true;
++            return;
++        }
++        this->owner[pc] = scope->id;
++        L(this->labels[pc]);
++
++        PICAInstr instr = this->shu->code[pc++];
++        OpDesc desc = this->shu->opdescs[instr.desc];
++        switch (instr.opcode) {
++            case PICA_ADD: {
++                SRC12(NO_IMM);
++                auto d = DST;
++                FADD4S(d, a, b);
++                WRITE(d);
++                break;
++            }
++            case PICA_DP3:
++            case PICA_DP4:
++            case PICA_DPH:
++            case PICA_DPHI: {
++                SRC12(PICA_DPHI);
++                mul(this, V4, a, b);
++                FADDPS(V5, V4);
++                MOVS(V6, 0, V4, 2);
++                FADDS(V5, V5, V6);
++                if (instr.opcode != PICA_DP3) {
++                    MOVS(V6, 0, instr.opcode == PICA_DP4 ? V4 : b, 3);
++                    FADDS(V5, V5, V6);
++                }
++                WRITESCALAR(V5);
++                break;
++            }
++            case PICA_DST:
++            case PICA_DSTI: {
++                SRC12(PICA_DSTI);
++                mul(this, V4, a, b);
++                FMOVS(V5, 1.0f);
++                MOVS(V4, 0, V5, 0);
++                MOVS(V4, 2, a, 2);
++                MOVS(V4, 3, b, 3);
++                WRITE(V4);
++                break;
++            }
++            case PICA_MUL: {
++                SRC12(NO_IMM);
++                auto d = DST;
++                mul(this, d, a, b);
++                WRITE(d);
++                break;
++            }
++            case PICA_SGE:
++            case PICA_SGEI:
++            case PICA_SLT:
++            case PICA_SLTI: {
++                bool less =
++                    instr.opcode == PICA_SLT || instr.opcode == PICA_SLTI;
++                SRC12(less ? PICA_SLTI : PICA_SGEI);
++                auto d = DST;
++                if (less) FCMGT4S(d, b, a);
++                else FCMGE4S(d, a, b);
++                FMOV4S(V4, 1.0f);
++                AND16B(d, d, V4);
++                WRITE(d);
++                break;
++            }
++            case PICA_FLR: {
++                auto a = SRC(V0, 1, 1);
++                auto d = DST;
++                FRINTM4S(d, a);
++                WRITE(d);
++                break;
++            }
++            case PICA_MAX:
++            case PICA_MIN: {
++                SRC12(NO_IMM);
++                auto d = DST;
++                if (instr.opcode == PICA_MAX) FMAXNM4S(d, b, a);
++                else FMINNM4S(d, b, a);
++                WRITE(d);
++                break;
++            }
++            case PICA_RCP:
++            case PICA_RSQ: {
++                auto a = SRC(V0, 1, 1);
++                MOVW(R11, 0);
++                FMOVW(V4, R11);
++                FADDS(V4, a, V4); // -0 counts as 0
++                if (instr.opcode == PICA_RSQ) FSQRTS(V4, V4);
++                FMOVS(V5, 1.0f);
++                FDIVS(V4, V5, V4);
++                WRITESCALAR(V4);
++                break;
++            }
++            case PICA_MOVA: {
++                auto a = SRC(V0, 1, 1);
++                FCVTZS2S(V0, a);
++                for (int i = 0; i < 2; i++) {
++                    if (!(desc.destmask & BIT(3 - i))) continue;
++                    auto d = i ? reg_ay : reg_ax;
++                    MOVS(d, V0, i);
++                    MOVW(R11, 127);
++                    CMPW(d, R11);
++                    CSELW(d, R11, d, GT);
++                    MOVW(R11, (u32) -128);
++                    CMPW(d, R11);
++                    CSELW(d, R11, d, LT);
++                }
++                break;
++            }
++            case PICA_MOV: {
++                auto a = SRC(V0, 1, 1);
++                WRITE(a);
++                break;
++            }
++            case PICA_NOP:
++                break;
++            case PICA_END:
++                if (top && this->farthest < pc) return;
++                B(this->progend);
++                break;
++            case PICA_CALL:
++            case PICA_CALLC:
++            case PICA_CALLU: {
++                LABEL(skip);
++                if (instr.opcode == PICA_CALLU) {
++                    TSTW(reg_b, BIT(instr.fmt3.c));
++                    BEQ(skip);
++                } else if (instr.opcode == PICA_CALLC) {
++                    branch(this,
++                           !condop(this, instr.fmt2.op, instr.fmt2.refx,
++                                   instr.fmt2.refy),
++                           skip);
++                }
++                bool found = false;
++                Vec_foreach(c, this->calls) {
++                    if (c->fmt2.dest != instr.fmt2.dest) continue;
++                    found = true;
++                    if (c->fmt2.num != instr.fmt2.num) this->bad = true;
++                }
++                if (!instr.fmt2.num ||
++                    instr.fmt2.dest + instr.fmt2.num > SHADER_CODE_SIZE) {
++                    this->bad = true;
++                    return;
++                }
++                if (!found) Vec_push(this->calls, instr);
++                PUSH(LR, ZR);
++                BL(this->labels[instr.fmt2.dest]);
++                POP(LR, ZR);
++                L(skip);
++                break;
++            }
++            case PICA_IFU:
++            case PICA_IFC: {
++                u32 mid = instr.fmt2.dest, fin = mid + instr.fmt2.num;
++                if (mid < pc || fin > end) {
++                    this->bad = true;
++                    return;
++                }
++                LABEL(lelse);
++                LABEL(lendif);
++                if (instr.opcode == PICA_IFU) {
++                    TSTW(reg_b, BIT(instr.fmt3.c));
++                    BEQ(lelse);
++                } else {
++                    branch(this,
++                           !condop(this, instr.fmt2.op, instr.fmt2.refx,
++                                   instr.fmt2.refy),
++                           lelse);
++                }
++                compile(this, scope, pc, mid, false);
++                if (fin > mid) B(lendif);
++                L(lelse);
++                compile(this, scope, mid, fin, false);
++                L(lendif);
++                pc = fin;
++                break;
++            }
++            case PICA_LOOP: {
++                u32 fin = instr.fmt3.dest + 1;
++                if (fin <= pc || fin > end) {
++                    this->bad = true;
++                    return;
++                }
++                u32 off = 4 * (instr.fmt3.c & 3);
++                LABEL(again);
++                LABEL(next);
++                Scope loop = {pc, fin, this->nscopes++, next};
++                PUSH(loopcount, ZR);
++                MOVW(loopcount, 0);
++                LDRB(reg_al, (reg_i, off + 1));
++                L(again);
++                compile(this, &loop, pc, fin, false);
++                L(next);
++                LDRW(R11, (reg_i, off));
++                UBFXW(R12, R11, 16, 8);
++                ADDW(reg_al, reg_al, R12);
++                ADDW(loopcount, loopcount, 1);
++                CMPW(loopcount, R11, UXTB());
++                BLS(again);
++                POP(loopcount, ZR);
++                pc = fin;
++                break;
++            }
++            case PICA_EMIT:
++                PUSH(LR, ZR);
++                BL(this->emitfunc);
++                POP(LR, ZR);
++                break;
++            case PICA_SETEMIT:
++                MOVW(R11, instr.fmt4.vtxid);
++                STRW(R11, (R0, OFF(gsh.emit_vtxid)));
++                MOVW(R11, instr.fmt4.prim);
++                STRB(R11, (R0, OFF(gsh.emit_prim)));
++                MOVW(R11, instr.fmt4.inv);
++                STRB(R11, (R0, OFF(gsh.emit_inv)));
++                break;
++            case PICA_JMPC:
++                jump(this, scope, instr.fmt2.dest,
++                     condop(this, instr.fmt2.op, instr.fmt2.refx,
++                            instr.fmt2.refy));
++                break;
++            case PICA_JMPU:
++                TSTW(reg_b, BIT(instr.fmt3.c));
++                jump(this, scope, instr.fmt3.dest, !(instr.fmt3.num & 1));
++                break;
++            case PICA_CMP ... PICA_CMP + 1: {
++                auto a = SRC(V0, 1, 1c);
++                auto b = SRC(V1, 2, 1c);
++                FCMPS(a, b);
++                compare(this, reg_cmpx, instr.fmt1c.cmpx);
++                MOVS(V4, 0, a, 1);
++                MOVS(V5, 0, b, 1);
++                FCMPS(V4, V5);
++                compare(this, reg_cmpy, instr.fmt1c.cmpy);
++                break;
++            }
++            case PICA_MAD ... PICA_MAD + 0xf: {
++                desc = this->shu->opdescs[instr.fmt5.desc];
++                auto a = SRC(V0, 1, 5);
++                rasA64VReg b, c;
++                if (instr.fmt5.opcode & 1) {
++                    b = SRC(V1, 2, 5);
++                    c = SRC(V2, 3, 5);
++                } else {
++                    b = SRC(V1, 2, 5i);
++                    c = SRC(V2, 3, 5i);
++                }
++                mul(this, V4, a, b);
++                auto d = getdest(instr.fmt5.dest, desc.destmask);
++                FADD4S(d, V4, c);
++                writedest(this, d, instr.fmt5.dest, desc.destmask);
++                break;
++            }
++            default: // EX2, LG2, BREAK and unknown ones stay interpreted
++                this->bad = true;
++        }
++    }
++    if (top) this->bad = true; // ran past the end without END
++}
++
++static void grow(ShaderUnit* shu) {
++    Vec_resize(shu->gsh.outvtx,
++               shu->gsh.outvtx.cap ? 2 * shu->gsh.outvtx.cap : 96);
++}
++
++static void temps(Gsh* this, u32 used, bool store) {
++    for (int i = 0; i < 16; i++) {
++        if (!(used & BIT(i))) continue;
++        if (store) STRQ(V(16 + i), (R0, OFF(r) + 16 * i));
++        else LDRQ(V(16 + i), (R0, OFF(r) + 16 * i));
++    }
++}
++
++// Copies the outputs to the current vertex, and with emit_prim the triangle to
++// the list. Only the registers in the output map carry data.
++static void compile_emit(Gsh* this, u32 used) {
++    LABEL(done);
++    LABEL(full);
++    LABEL(room);
++
++    LABEL(copy);
++    LABEL(vertex);
++    int count = 0;
++    L(this->emitfunc);
++    ADDX(R12, R0, OFF(gsh.curvtx));
++    LDRW(R11, (R0, OFF(gsh.emit_vtxid)));
++    ADDX(R11, R12, R11, LSL(8));
++    for (int i = 0; i < 16; i++) {
++        if (!(this->shu->outmap_mask & BIT(i))) continue;
++        LDRQ(V0, (R0, OFF(o) + 16 * i));
++        STRQ(V0, (R11, 16 * count));
++        count++;
++    }
++    LDRB(R11, (R0, OFF(gsh.emit_prim)));
++    CBZW(R11, done);
++    L(room);
++    LDRX(R13, (R0, OFF(gsh.outvtx.size)));
++    LDRX(R14, (R0, OFF(gsh.outvtx.cap)));
++    ADDX(R15, R13, 3);
++    CMPX(R15, R14);
++    BHI(full);
++    LDRX(R14, (R0, OFF(gsh.outvtx.d)));
++    ADDX(R14, R14, R13, LSL(8));
++    STRX(R15, (R0, OFF(gsh.outvtx.size)));
++    MOVX(R13, 256);
++    LDRB(R11, (R0, OFF(gsh.emit_inv)));
++    CBZW(R11, copy);
++
++    ADDX(R12, R12, 512);
++    MOVX(R13, -256);
++    L(copy);
++    MOVW(R11, 3);
++    L(vertex);
++    for (int i = 0; i < count; i++) {
++        LDRQ(V0, (R12, 16 * i));
++        STRQ(V0, (R14, 16 * i));
++    }
++    ADDX(R12, R12, R13);
++    ADDX(R14, R14, 256);
++    SUBSW(R11, R11, 1);
++    BNE(vertex);
++    L(done);
++    RET();
++
++    L(full);
++    temps(this, used, true);
++    PUSH(R0, LR);
++    PUSH(R2, R3);
++    PUSH(R4, R5);
++    PUSH(R6, R7);
++    PUSH(R8, R9);
++    PUSH(R10, R12);
++    MOVX(R11, (u64) grow);
++    BLR(R11);
++    POP(R10, R12);
++    POP(R8, R9);
++    POP(R6, R7);
++    POP(R4, R5);
++    POP(R2, R3);
++    POP(R0, LR);
++    temps(this, used, false);
++    B(room);
++}
++
++// used: the temporaries to keep in registers. A first pass finds them.
++static void compile_all(Gsh* this, u32 used) {
++    this->code = rasCreate(CODE_BYTES, 0);
++    this->nscopes = this->njumps = this->farthest = this->used = 0;
++    this->bad = false;
++    this->calls.size = 0;
++    this->progend = rasDeclareLabel(this->code);
++    this->emitfunc = rasDeclareLabel(this->code);
++    for (int i = 0; i < SHADER_CODE_SIZE; i++) {
++        this->labels[i] = rasDeclareLabel(this->code);
++        this->owner[i] = NO_SCOPE;
++    }
++
++    PUSH(R29, LR);
++    ADDX(R29, SP, 0);
++    LDRX(reg_c, (R0, OFF(c)));
++    LDRX(reg_i, (R0, OFF(i)));
++    LDRH(reg_b, (R0, OFF(b)));
++    LDRB(reg_ax, (R0, OFF(a)));
++    LDRB(reg_ay, (R0, OFF(a) + 1));
++    LDRB(reg_al, (R0, OFF(al)));
++    LDRB(reg_cmpx, (R0, OFF(cmp)));
++    LDRB(reg_cmpy, (R0, OFF(cmp) + 1));
++    temps(this, used, false);
++
++    Scope main = {0, SHADER_CODE_SIZE, this->nscopes++, this->progend};
++    compile(this, &main, this->shu->entrypoint, SHADER_CODE_SIZE, true);
++
++    L(this->progend);
++    ADDX(SP, R29, 0); // END may come from inside a loop or function
++    STRB(reg_ax, (R0, OFF(a)));
++    STRB(reg_ay, (R0, OFF(a) + 1));
++    STRB(reg_al, (R0, OFF(al)));
++    STRB(reg_cmpx, (R0, OFF(cmp)));
++    STRB(reg_cmpy, (R0, OFF(cmp) + 1));
++    temps(this, used, true);
++    POP(R29, LR);
++    RET();
++
++    for (size_t i = 0; i < this->calls.size && !this->bad; i++) {
++        u32 at = this->calls.d[i].fmt2.dest;
++        u32 end = at + this->calls.d[i].fmt2.num;
++        LABEL(ret);
++        Scope fn = {at, end, this->nscopes++, ret};
++        compile(this, &fn, at, end, false);
++        L(ret);
++        RET();
++    }
++    compile_emit(this, used);
++
++    for (u32 i = 0; i < this->njumps; i++) {
++        if (this->owner[this->jumps[i].dest] != this->jumps[i].scope)
++            this->bad = true;
++    }
++}
++
++static rasBlock* build(ShaderUnit* shu) {
++    if (shu->entrypoint >= SHADER_CODE_SIZE) return nullptr;
++    Gsh* this = calloc(1, sizeof *this);
++    this->shu = shu;
++    compile_all(this, 0xffff);
++    u32 used = this->used;
++    rasBlock* code = nullptr;
++    // the labels of a pass that is thrown away are never resolved
++    if (!this->bad) {
++        rasDestroy(this->code);
++        compile_all(this, used);
++        rasReady(this->code);
++        code = this->code;
++    } else {
++        rasDestroy(this->code);
++    }
++    Vec_free(this->calls);
++    free(this);
++    return code;
++}
++
++#define GSH_MAX 32
++
++typedef struct {
++    PICAInstr code[SHADER_CODE_SIZE];
++    OpDesc opdescs[SHADER_OPDESC_SIZE];
++    u32 entrypoint, outmap_mask;
++} GshKey;
++
++GshFunc gshjit_get(ShaderUnit* shu, bool dirty) {
++    static struct {
++        GshKey key;
++        u64 used;
++        rasBlock* code;
++        GshFunc func;
++    } cache[GSH_MAX], *last;
++    static u64 clock;
++
++    if (last && !dirty && last->key.entrypoint == shu->entrypoint &&
++        last->key.outmap_mask == shu->outmap_mask)
++        return last->func;
++
++    auto slot = &cache[0];
++    for (int i = 0; i < GSH_MAX; i++) {
++        auto e = &cache[i];
++        if (e->func && e->key.entrypoint == shu->entrypoint &&
++            e->key.outmap_mask == shu->outmap_mask &&
++            !memcmp(e->key.code, shu->code, sizeof e->key.code) &&
++            !memcmp(e->key.opdescs, shu->opdescs, sizeof e->key.opdescs)) {
++            e->used = ++clock;
++            last = e;
++            return e->func;
++        }
++        if (e->used < slot->used) slot = e;
++    }
++    if (slot->code) rasDestroy(slot->code);
++    memcpy(slot->key.code, shu->code, sizeof slot->key.code);
++    memcpy(slot->key.opdescs, shu->opdescs, sizeof slot->key.opdescs);
++    slot->key.entrypoint = shu->entrypoint;
++    slot->key.outmap_mask = shu->outmap_mask;
++    slot->used = ++clock;
++    slot->code = build(shu);
++    slot->func =
++        slot->code ? (GshFunc) rasGetCode(slot->code) : pica_shader_exec;
++    if (!slot->code) lwarn("geometry shader at %x is interpreted", shu->entrypoint);
++    last = slot;
++    return slot->func;
++}
++
++#else
++
++GshFunc gshjit_get(ShaderUnit*, bool) {
++    return pica_shader_exec;
++}
++
++#endif
+diff --git a/src/video/shaderjit/gshjit.h b/src/video/shaderjit/gshjit.h
+new file mode 100644
+index 0000000..3da0e1b
+--- /dev/null
++++ b/src/video/shaderjit/gshjit.h
+@@ -0,0 +1,14 @@
++#ifndef GSHJIT_H
++#define GSHJIT_H
++
++#include "video/shader.h"
++
++typedef void (*GshFunc)(ShaderUnit* shu);
++
++// Native code for a geometry shader, or pica_shader_exec when it uses something
++// the compiler does not cover. Results match the interpreter bit for bit on
++// finite input. dirty: the program was written since the last call. For one
++// thread only.
++GshFunc gshjit_get(ShaderUnit* shu, bool dirty);
++
++#endif

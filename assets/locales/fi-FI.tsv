@@ -1382,6 +1382,7 @@ Homebrew	Homebrew
 Chat	Chat
 Cheats	Huijauskoodit
 Local wireless	Paikallinen langaton
+Add friends without PIN	Lisää kavereita ilman PIN-koodia
 Set a PIN	Aseta PIN-koodi
 Change the PIN	Vaihda PIN-koodi
 Remove the PIN	Poista PIN-koodi
@@ -2366,3 +2367,133 @@ Charge above 15% first.	Lataa ensin yli 15 prosenttiin.
 Close Beam first.	Sulje ensin Beam.
 For Nintendo WFC games, scroll down to Online play.	Selaa Nintendo WFC -peleissä alas kohtaan Verkkopeli.
 Choose a service, then connect from the game's Nintendo WFC menu over Wi-Fi.	Valitse palvelu ja yhdistä Wi-Fi-verkossa pelin Nintendo WFC -valikosta.
+Fine RGB stripes and a soft LCD grid.	Ohuet RGB-raidat ja pehmeä LCD-ruudukko.
+CRT scanlines and a fine phosphor mask.	Kuvaputken pyyhkäisyviivat ja hieno loistemaski.
+Variation	Muunnelma
+Pixel	Pikseli
+Rounded	Pyöreä
+Style	Tyyli
+Lift	Nosto
+Waves	Aallot
+Theme motion	Teeman animaatio
+World default	Teeman oletus
+Browse motions	Selaa liikkeitä
+Replay	Toista
+Forward	Eteenpäin
+Interface animations are off	Käyttöliittymän animaatiot ovat pois käytöstä
+Preview only · View transitions are off	Vain esikatselu · Siirtymät pois käytöstä
+Controls bounce gently into place	Painikkeet ponnahtavat paikoilleen
+Slide sideways with a soft shadow	Liu’u sivulle pehmeän varjon kera
+Pages grow and fade into focus	Sivut kasvavat ja tulevat näkyviin
+Lift a page from below and drop it back	Nosta sivu alhaalta ja pudota se takaisin
+Reveal the next page with a rolling wave	Aalto paljastaa seuraavan sivun
+Core Pulse	Ydinsyke
+Rising Tide	Nousuvesi
+Passing Train	Ohikiitävä juna
+Shutter	Suljin
+Pond Ripples	Veden väreet
+Petal Pop	Terälehtisade
+Starting Grid	Lähtöruudukko
+Envelope Fold	Kirjekuoren taitos
+Curtains	Verhot
+Coronation	Kruunajaiset
+Pixel Steps	Pikseliportaat
+Vinyl Groove	Levyn ura
+Orbit	Kiertorata
+Ridgeline	Harjanne
+Falling Leaves	Putoavat lehdet
+Page Turn	Sivun kääntö
+Neon Split	Neonhalkeama
+Pool Splash	Vesiroiske
+Data Scan	Tietojen skannaus
+Player	Pelaaja
+Earned	Ansaittu
+No friends yet	Ei vielä kavereita
+Opening…	Avataan…
+Restart game	Käynnistä peli uudelleen
+Leave session	Poistu istunnosta
+Play now	Pelaa nyt
+Invite	Kutsu
+Decline	Hylkää
+Nearby chat	Lähikeskustelu
+Direct link	Suora yhteys
+Starting Bluetooth…	Käynnistetään Bluetooth…
+Closing…	Suljetaan…
+Connecting temporarily replaces Wi-Fi on both devices.	Yhteys korvaa Wi-Fin tilapäisesti molemmissa laitteissa.
+Press Y on both handhelds to chat.	Aloita keskustelu painamalla Y molemmissa laitteissa.
+Press Y on both handhelds to connect by Bluetooth.	Muodosta Bluetooth-yhteys painamalla Y molemmissa.
+Use the same Wi-Fi or press Y on both handhelds.	Käytä samaa Wi-Fiä tai paina Y molemmissa laitteissa.
+No Wi-Fi · Y for Bluetooth	Ei Wi-Fiä · Y avaa Bluetoothin
+Phone or computer	Puhelin tai PC
+Send files	Lähetä tiedostoja
+Offline	Ei yhteyttä
+Receiving	Vastaanotetaan
+Hotspot	Tukiasema
+Create hotspot	Luo tukiasema
+Stop hotspot	Sulje tukiasema
+Use Wi-Fi	Käytä Wi-Fiä
+Restore Wi-Fi	Palauta Wi-Fi
+Choose a network	Valitse verkko
+No router needed	Reititintä ei tarvita
+Allow downloads	Salli lataukset
+Screenshots and exported saves	Kuvakaappaukset ja viedyt tallennukset
+Pairing code	Pariliitoskoodi
+Hide code	Piilota koodi
+Show pairing code	Näytä pariliitoskoodi
+Show Wi-Fi code	Näytä Wi-Fi-koodi
+Show link	Näytä linkki
+Already joined?	Jo yhteydessä?
+Join another device	Lisää laite
+Stop transfer	Keskeytä siirto
+Open library	Avaa kirjasto
+Close Beam	Sulje Beam
+Scan to join	Liity skannaamalla
+Scan again	Skannaa uudelleen
+Scan to connect	Yhdistä skannaamalla
+Transfer complete	Siirto valmis
+Ready to Beam?	Valmis Beamiin?
+Starting Beam…	Beam käynnistyy…
+Restoring Wi-Fi…	Palautetaan Wi-Fi…
+Stop receiving files?	Lopetetaanko tiedostojen vastaanotto?
+Keep receiving	Jatka vastaanottoa
+Stop and close	Lopeta ja sulje
+Join Wi-Fi or create a hotspot first	Yhdistä ensin Wi-Fiin tai luo tukiasema
+Leave Wi-Fi until Beam closes?	Katkaistaanko Wi-Fi Beamin käytön ajaksi?
+Finish the transfer first	Viimeistele siirto ensin
+Or join this network	Tai liity tähän verkkoon
+Or open in a browser	Tai avaa selaimessa
+Stay connected even if your device says “No internet”.	Säilytä yhteys myös ilman internetiä.
+Keep this hotspot connected while sending files.	Pysy yhteydessä tukiasemaan lähetyksen ajan.
+Connect both devices to the same Wi-Fi.	Liitä molemmat laitteet samaan Wi-Fiin.
+Beam needs attention	Tarkista Beam
+Choose files on your phone or computer.	Valitse tiedostot puhelimella tai tietokoneella.
+Create a hotspot below. No router needed.	Luo tukiasema alla ilman reititintä.
+Keep this screen open.	Pidä tämä näkymä auki.
+Hotspot stopped	Tukiasema suljettu
+you	sinä
+Use Bluetooth in the PictoChat lobby.	Käytä Bluetoothia PictoChat-aulassa.
+Turn on Nearby and allow wireless first.	Ota Lähellä käyttöön ja salli langaton yhteys.
+Finish using the radio first.	Lopeta ensin langattoman yhteyden käyttö.
+Direct link ended.	Suora yhteys päättyi.
+Press Y in the other PictoChat lobby.	Paina Y toisessa PictoChat-aulassa.
+Press Y in Nearby on the other handheld.	Paina Y toisen laitteen Lähellä-valikossa.
+Check the four characters on their screen.	Tarkista toisen näytön neljä merkkiä.
+Connect two handhelds without a router	Yhdistä kaksi laitetta ilman reititintä
+Open Bluetooth in both chat lobbies.	Avaa Bluetooth molemmissa keskusteluauloissa.
+Invite on one and accept on the other.	Kutsu yhdellä ja hyväksy toisella.
+There is nothing to rewind to yet. Play on for a few seconds.	Ei vielä kelattavaa. Pelaa vielä muutama sekunti.
+Rewind is available when a game runs with DSCore or RG DS Play.	Kelaus toimii DSCore- ja RG DS Play -peleissä.
+Gathering the moments…	Ladataan hetkiä…
+Pick a moment, then play on from it. B goes back to where you are.	Valitse hetki, josta jatkat peliä. B palaa nykyhetkeen.
+Play on for a few seconds, then come back	Pelaa vielä muutama sekunti ja palaa sitten
+Skip 10	Ohita 10
+Play from here	Jatka tästä
+Leave the session	Poistu istunnosta
+Stay in the session	Pysy istunnossa
+Play on alone	Jatka yksin
+Hosting, waiting for another DS	Isäntä odottaa toista DS:ää
+In a session, waiting for the host	Istunnossa, odotetaan isäntää
+Local wireless and online play for this game	Paikallinen langaton peli ja verkkopeli
+Play on alone or return home	Jatka yksin tai palaa aloitusnäyttöön
+Start again from the game's own save	Aloita pelin omasta tallennuksesta
+Start the game with these settings	Käynnistä peli näillä asetuksilla

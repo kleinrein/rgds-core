@@ -321,6 +321,7 @@ def backup_all(data, players=None):
     (one profile's, on its removal): everyone's saves come to a gigabyte or more, minutes of deflating on the
     handheld."""
     from emulators import activity_lock, core_running
+    from save_guard import PLAY_CARDS
     data = Path(data)
     with activity_lock(data):
         if core_running(data): raise ValueError('Exit your game before backing up saves.')
@@ -341,6 +342,7 @@ def backup_all(data, players=None):
             ]
             roots += [player / 'emulators/rgds-play' / folder for folder in ('saves', 'states')]  # other systems
             roots += [player / 'emulators/rgds-play' / folder for folder in ('PSP/SAVEDATA', 'PSP/PPSSPP_STATE')]
+            roots += [player / folder for folder in PLAY_CARDS]
             tanuki = player / 'emulators/rgds-play/3ds/.local/share/Tanuki3DS/3ds'
             roots += [tanuki / 'savedata', tanuki / 'extdata', tanuki / 'sdmc']
             roots += list((player / 'emulators/rgds-play').glob('*.mcd'))

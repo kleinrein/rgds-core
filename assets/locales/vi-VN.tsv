@@ -1382,6 +1382,7 @@ Homebrew	Homebrew
 Chat	Trò chuyện
 Cheats	Mã gian lận
 Local wireless	Không dây cục bộ
+Add friends without PIN	Thêm bạn không cần mã PIN
 Set a PIN	Đặt mã PIN
 Change the PIN	Đổi mã PIN
 Remove the PIN	Xóa mã PIN
@@ -2366,3 +2367,133 @@ Charge above 15% first.	Hãy sạc trên 15% trước.
 Close Beam first.	Hãy đóng Beam trước.
 For Nintendo WFC games, scroll down to Online play.	Với Nintendo WFC, cuộn xuống mục Chơi trực tuyến.
 Choose a service, then connect from the game's Nintendo WFC menu over Wi-Fi.	Chọn dịch vụ rồi kết nối qua Wi-Fi từ menu Nintendo WFC trong trò chơi.
+Fine RGB stripes and a soft LCD grid.	Sọc RGB mảnh và lưới LCD dịu nhẹ.
+CRT scanlines and a fine phosphor mask.	Dòng quét CRT và mặt nạ phốt pho mịn.
+Variation	Biến thể
+Pixel	Điểm ảnh
+Rounded	Bo tròn
+Style	Kiểu
+Lift	Nâng
+Waves	Sóng
+Theme motion	Chuyển động chủ đề
+World default	Mặc định của chủ đề
+Browse motions	Xem hiệu ứng
+Replay	Phát lại
+Forward	Tiến
+Interface animations are off	Đã tắt hoạt ảnh giao diện
+Preview only · View transitions are off	Chỉ xem trước · Đã tắt chuyển trang
+Controls bounce gently into place	Các nút nảy nhẹ vào vị trí
+Slide sideways with a soft shadow	Trượt ngang với bóng mờ
+Pages grow and fade into focus	Trang phóng to và hiện dần
+Lift a page from below and drop it back	Nâng trang từ dưới lên rồi thả xuống
+Reveal the next page with a rolling wave	Sóng cuộn để lộ trang tiếp theo
+Core Pulse	Nhịp lõi
+Rising Tide	Thủy triều lên
+Passing Train	Tàu chạy qua
+Shutter	Màn trập
+Pond Ripples	Gợn sóng mặt hồ
+Petal Pop	Cánh hoa bung nở
+Starting Grid	Vạch xuất phát
+Envelope Fold	Nếp gấp phong bì
+Curtains	Rèm cửa
+Coronation	Đăng quang
+Pixel Steps	Bậc điểm ảnh
+Vinyl Groove	Rãnh đĩa than
+Orbit	Quỹ đạo
+Ridgeline	Sống núi
+Falling Leaves	Lá rơi
+Page Turn	Lật trang
+Neon Split	Tách ánh đèn neon
+Pool Splash	Nước bắn
+Data Scan	Quét dữ liệu
+Player	Người chơi
+Earned	Đã nhận
+No friends yet	Chưa có bạn
+Opening…	Đang mở…
+Restart game	Chơi lại
+Leave session	Rời phiên
+Play now	Chơi ngay
+Invite	Mời
+Decline	Từ chối
+Nearby chat	Trò chuyện ở gần
+Direct link	Kết nối trực tiếp
+Starting Bluetooth…	Đang bật Bluetooth…
+Closing…	Đang đóng…
+Connecting temporarily replaces Wi-Fi on both devices.	Kết nối tạm thời thay thế Wi-Fi trên cả hai máy.
+Press Y on both handhelds to chat.	Nhấn Y trên cả hai máy để trò chuyện.
+Press Y on both handhelds to connect by Bluetooth.	Nhấn Y trên cả hai máy để kết nối qua Bluetooth.
+Use the same Wi-Fi or press Y on both handhelds.	Dùng cùng mạng Wi-Fi hoặc nhấn Y trên cả hai máy.
+No Wi-Fi · Y for Bluetooth	Không có Wi-Fi · Y để dùng Bluetooth
+Phone or computer	Điện thoại hoặc PC
+Send files	Gửi tệp
+Offline	Ngoại tuyến
+Receiving	Đang nhận
+Hotspot	Điểm phát sóng
+Create hotspot	Tạo điểm phát sóng
+Stop hotspot	Tắt điểm phát sóng
+Use Wi-Fi	Dùng Wi-Fi
+Restore Wi-Fi	Khôi phục Wi-Fi
+Choose a network	Chọn mạng
+No router needed	Không cần bộ định tuyến
+Allow downloads	Cho phép tải xuống
+Screenshots and exported saves	Ảnh chụp màn hình và bản lưu đã xuất
+Pairing code	Mã ghép đôi
+Hide code	Ẩn mã
+Show pairing code	Hiện mã ghép đôi
+Show Wi-Fi code	Hiện mã Wi-Fi
+Show link	Hiện liên kết
+Already joined?	Đã kết nối?
+Join another device	Thêm thiết bị
+Stop transfer	Dừng truyền
+Open library	Mở thư viện
+Close Beam	Đóng Beam
+Scan to join	Quét để tham gia
+Scan again	Quét lại
+Scan to connect	Quét để kết nối
+Transfer complete	Đã truyền xong
+Ready to Beam?	Sẵn sàng dùng Beam?
+Starting Beam…	Đang mở Beam…
+Restoring Wi-Fi…	Đang khôi phục Wi-Fi…
+Stop receiving files?	Ngừng nhận tệp?
+Keep receiving	Tiếp tục nhận
+Stop and close	Dừng và đóng
+Join Wi-Fi or create a hotspot first	Kết nối Wi-Fi hoặc tạo điểm phát sóng trước
+Leave Wi-Fi until Beam closes?	Ngắt Wi-Fi đến khi đóng Beam?
+Finish the transfer first	Hoàn tất truyền tệp trước
+Or join this network	Hoặc vào mạng này
+Or open in a browser	Hoặc mở trong trình duyệt
+Stay connected even if your device says “No internet”.	Giữ kết nối kể cả khi báo không có Internet.
+Keep this hotspot connected while sending files.	Giữ kết nối với điểm phát sóng này khi gửi tệp.
+Connect both devices to the same Wi-Fi.	Kết nối hai thiết bị với cùng mạng Wi-Fi.
+Beam needs attention	Kiểm tra Beam
+Choose files on your phone or computer.	Chọn tệp trên điện thoại hoặc máy tính.
+Create a hotspot below. No router needed.	Tạo điểm phát sóng bên dưới, không cần bộ định tuyến.
+Keep this screen open.	Giữ màn hình này mở.
+Hotspot stopped	Đã tắt điểm phát sóng
+you	bạn
+Use Bluetooth in the PictoChat lobby.	Dùng Bluetooth trong sảnh PictoChat.
+Turn on Nearby and allow wireless first.	Bật "Gần đây" và cho phép kết nối không dây.
+Finish using the radio first.	Hãy kết thúc kết nối không dây trước.
+Direct link ended.	Đã kết thúc kết nối trực tiếp.
+Press Y in the other PictoChat lobby.	Nhấn Y trong sảnh PictoChat bên kia.
+Press Y in Nearby on the other handheld.	Nhấn Y trong "Gần đây" trên máy kia.
+Check the four characters on their screen.	Kiểm tra bốn ký tự trên màn hình bên kia.
+Connect two handhelds without a router	Kết nối hai máy không cần bộ định tuyến
+Open Bluetooth in both chat lobbies.	Mở Bluetooth trong cả hai sảnh trò chuyện.
+Invite on one and accept on the other.	Mời trên một máy và chấp nhận trên máy kia.
+There is nothing to rewind to yet. Play on for a few seconds.	Chưa có gì để tua lại. Hãy chơi thêm vài giây.
+Rewind is available when a game runs with DSCore or RG DS Play.	Có thể tua lại khi chơi bằng DSCore hoặc RG DS Play.
+Gathering the moments…	Đang tải khoảnh khắc…
+Pick a moment, then play on from it. B goes back to where you are.	Chọn thời điểm để chơi tiếp. B trở về hiện tại.
+Play on for a few seconds, then come back	Chơi thêm vài giây rồi quay lại
+Skip 10	Nhảy 10
+Play from here	Từ đây
+Leave the session	Rời phiên
+Stay in the session	Ở lại phiên
+Play on alone	Chơi tiếp một mình
+Hosting, waiting for another DS	Máy chủ đang chờ DS khác
+In a session, waiting for the host	Đã vào phiên, đang chờ máy chủ
+Local wireless and online play for this game	Chơi không dây cục bộ và trực tuyến
+Play on alone or return home	Chơi tiếp một mình hoặc về trang chủ
+Start again from the game's own save	Bắt đầu lại từ bản lưu của trò chơi
+Start the game with these settings	Mở trò chơi với các cài đặt này

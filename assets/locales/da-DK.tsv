@@ -1382,6 +1382,7 @@ Homebrew	Homebrew
 Chat	Chat
 Cheats	Snydekoder
 Local wireless	Lokal trådløs
+Add friends without PIN	Tilføj venner uden pinkode
 Set a PIN	Vælg en pinkode
 Change the PIN	Skift pinkoden
 Remove the PIN	Fjern pinkoden
@@ -2366,3 +2367,133 @@ Charge above 15% first.	Oplad først til over 15 %.
 Close Beam first.	Luk Beam først.
 For Nintendo WFC games, scroll down to Online play.	For Nintendo WFC-spil, rul ned til Online.
 Choose a service, then connect from the game's Nintendo WFC menu over Wi-Fi.	Vælg en tjeneste, og forbind via Wi-Fi fra spillets Nintendo WFC-menu.
+Fine RGB stripes and a soft LCD grid.	Fine RGB-striber og et blødt LCD-gitter.
+CRT scanlines and a fine phosphor mask.	CRT-skanlinjer og en fin fosformaske.
+Variation	Variant
+Pixel	Pixel
+Rounded	Afrundet
+Style	Stil
+Lift	Løft
+Waves	Bølger
+Theme motion	Temabevægelse
+World default	Temaets standard
+Browse motions	Se bevægelser
+Replay	Vis igen
+Forward	Frem
+Interface animations are off	Animationer er slået fra
+Preview only · View transitions are off	Kun eksempel · Sideovergange er slået fra
+Controls bounce gently into place	Knapper hopper blødt på plads
+Slide sideways with a soft shadow	Glid til siden med en let skygge
+Pages grow and fade into focus	Sider vokser og toner frem
+Lift a page from below and drop it back	Løft siden nedefra og sænk den igen
+Reveal the next page with a rolling wave	En bølge viser næste side
+Core Pulse	Kernepuls
+Rising Tide	Stigende tidevand
+Passing Train	Tog i fart
+Shutter	Lukker
+Pond Ripples	Ringe i vandet
+Petal Pop	Blomsterflor
+Starting Grid	Startfelt
+Envelope Fold	Kuvertfold
+Curtains	Gardiner
+Coronation	Kroning
+Pixel Steps	Pixeltrin
+Vinyl Groove	Pladerille
+Orbit	Kredsløb
+Ridgeline	Bjergryg
+Falling Leaves	Faldende blade
+Page Turn	Sideskift
+Neon Split	Neondeling
+Pool Splash	Vandsprøjt
+Data Scan	Datascanning
+Player	Spiller
+Earned	Optjent
+No friends yet	Ingen venner endnu
+Opening…	Åbner…
+Restart game	Genstart spil
+Leave session	Forlad session
+Play now	Spil nu
+Invite	Inviter
+Decline	Afvis
+Nearby chat	Chat i nærheden
+Direct link	Direkte forbindelse
+Starting Bluetooth…	Starter Bluetooth…
+Closing…	Lukker…
+Connecting temporarily replaces Wi-Fi on both devices.	Forbindelsen erstatter midlertidigt Wi-Fi på begge enheder.
+Press Y on both handhelds to chat.	Tryk på Y på begge enheder for at chatte.
+Press Y on both handhelds to connect by Bluetooth.	Tryk på Y på begge enheder for at bruge Bluetooth.
+Use the same Wi-Fi or press Y on both handhelds.	Brug samme Wi-Fi eller tryk på Y på begge enheder.
+No Wi-Fi · Y for Bluetooth	Intet Wi-Fi · Y for Bluetooth
+Phone or computer	Mobil eller pc
+Send files	Send filer
+Offline	Ikke tilsluttet
+Receiving	Modtager
+Hotspot	Hotspot
+Create hotspot	Opret hotspot
+Stop hotspot	Stop hotspot
+Use Wi-Fi	Brug Wi-Fi
+Restore Wi-Fi	Gendan Wi-Fi
+Choose a network	Vælg netværk
+No router needed	Ingen router nødvendig
+Allow downloads	Tillad download
+Screenshots and exported saves	Skærmbilleder og eksporterede gemte spil
+Pairing code	Parringskode
+Hide code	Skjul kode
+Show pairing code	Vis parringskode
+Show Wi-Fi code	Vis Wi-Fi-kode
+Show link	Vis link
+Already joined?	Tilsluttet?
+Join another device	Tilslut en enhed mere
+Stop transfer	Stop overførsel
+Open library	Åbn bibliotek
+Close Beam	Luk Beam
+Scan to join	Scan og deltag
+Scan again	Scan igen
+Scan to connect	Scan og forbind
+Transfer complete	Overførsel færdig
+Ready to Beam?	Klar til Beam?
+Starting Beam…	Starter Beam…
+Restoring Wi-Fi…	Gendanner Wi-Fi…
+Stop receiving files?	Stop modtagelse af filer?
+Keep receiving	Fortsæt modtagelse
+Stop and close	Stop og luk
+Join Wi-Fi or create a hotspot first	Tilslut Wi-Fi eller opret et hotspot først
+Leave Wi-Fi until Beam closes?	Afbryd Wi-Fi, indtil Beam lukker?
+Finish the transfer first	Afslut overførslen først
+Or join this network	Eller brug dette netværk
+Or open in a browser	Eller åbn i en browser
+Stay connected even if your device says “No internet”.	Bevar forbindelsen selv uden internet.
+Keep this hotspot connected while sending files.	Bliv på dette hotspot under overførslen.
+Connect both devices to the same Wi-Fi.	Brug samme Wi-Fi på begge enheder.
+Beam needs attention	Tjek Beam
+Choose files on your phone or computer.	Vælg filer på din mobil eller computer.
+Create a hotspot below. No router needed.	Opret et hotspot nedenfor uden router.
+Keep this screen open.	Hold denne skærm åben.
+Hotspot stopped	Hotspot stoppet
+you	dig
+Use Bluetooth in the PictoChat lobby.	Brug Bluetooth i PictoChat-lobbyen.
+Turn on Nearby and allow wireless first.	Slå "I nærheden" til og tillad trådløs forbindelse.
+Finish using the radio first.	Afslut den trådløse aktivitet først.
+Direct link ended.	Direkte forbindelse afsluttet.
+Press Y in the other PictoChat lobby.	Tryk Y i den anden PictoChat-lobby.
+Press Y in Nearby on the other handheld.	Tryk Y i "I nærheden" på den anden enhed.
+Check the four characters on their screen.	Tjek de fire tegn på den anden skærm.
+Connect two handhelds without a router	Forbind to enheder uden router
+Open Bluetooth in both chat lobbies.	Åbn Bluetooth i begge chatlobbyer.
+Invite on one and accept on the other.	Inviter på den ene og accepter på den anden.
+There is nothing to rewind to yet. Play on for a few seconds.	Der er intet at spole tilbage til endnu. Spil lidt længere.
+Rewind is available when a game runs with DSCore or RG DS Play.	Du kan spole tilbage i spil med DSCore eller RG DS Play.
+Gathering the moments…	Henter øjeblikke…
+Pick a moment, then play on from it. B goes back to where you are.	Vælg et tidspunkt at spille videre fra. B går tilbage til nu.
+Play on for a few seconds, then come back	Spil et par sekunder mere og vend tilbage
+Skip 10	Spring 10
+Play from here	Spil herfra
+Leave the session	Forlad sessionen
+Stay in the session	Bliv i sessionen
+Play on alone	Spil videre alene
+Hosting, waiting for another DS	Vært, venter på en anden DS
+In a session, waiting for the host	Tilsluttet, venter på værten
+Local wireless and online play for this game	Lokalt trådløst spil og onlinespil
+Play on alone or return home	Spil videre alene eller gå hjem
+Start again from the game's own save	Start fra spillets egen gemte fil
+Start the game with these settings	Start spillet med disse indstillinger

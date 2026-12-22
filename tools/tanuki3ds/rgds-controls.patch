@@ -1,0 +1,320 @@
+--- a/src/main.c
++++ b/src/main.c
+@@ -895,18 +895,27 @@
+     closedir(d);
+     return found;
+ }
+-// the bottom panel's touchscreen sits on i2c-5 (fe5e0000), as in the OS session script
++// Follow the emulated touch screen when the panels trade places.
+ static bool spike_touch(int* tx, int* ty) {
+     static int fd = -2;
+     static bool down;
+     static int x, y;
+     static struct input_absinfo ix, iy;
++    static bool upper;
++    if (upper != rgds_touch_upper()) {
++        upper = rgds_touch_upper();
++        ix = iy = (struct input_absinfo){};
++        x = y = 0;
++        if (fd >= 0) close(fd);
++        fd = -2;
++        down = false;
++    }
+     if (fd == -2) {
+         fd = -1;
+-        for (int i = 0; i < 16 && fd < 0; i++) {
++        for (int i = 0; i < 64 && fd < 0; i++) {
+             char link[64], real[300];
+             snprintf(link, sizeof link, "/sys/class/input/event%d/device", i);
+-            if (!realpath(link, real) || !strstr(real, "fe5e0000.i2c")) continue;
++            if (!realpath(link, real) || !strstr(real, upper ? "fe5c0000.i2c" : "fe5e0000.i2c")) continue;
+             snprintf(link, sizeof link, "/dev/input/event%d", i);
+             fd = open(link, O_RDONLY | O_NONBLOCK);
+         }
+@@ -929,17 +938,18 @@
+     return true;
+ }
+ 
+-// the stick's position as -1..1 with the pad's own deadzone widened to a fifth
++// the stick's position as -1..1 before the per-game dead zone
+ static float spike_axis(int v, const struct input_absinfo* a) {
+     if (a->maximum <= a->minimum) return 0;
+     float f = (v - (a->minimum + a->maximum) / 2.f) / ((a->maximum - a->minimum) / 2.f);
+-    return f > -0.2f && f < 0.2f ? 0 : f;
++    return f;
+ }
+ 
+ // zl/zr and the right stick (rx, ry with up positive) feed the C-stick and the Circle Pad Pro
++static CtrInput handheld;
+ static void spike_evdev(PadState* btn, int* cx, int* cy, bool* zl, bool* zr, int* rx, int* ry) {
+     static int pad = -2, home = -1, held, quit_frames;
+-    static u32 keys;
++    static u32 physical;
+     static int ax, ay, hx, hy, arx, ary;
+     static struct input_absinfo ix, iy, irx, iry;
+     if (pad == -2) {
+@@ -973,7 +983,7 @@
+                 case BTN_TL2: bit = 12; break;
+                 case BTN_TR2: bit = 13; break;
+             }
+-            if (bit >= 0) keys = ev.value ? keys | BIT(bit) : keys & ~BIT(bit);
++            if (bit >= 0) physical = ev.value ? physical | BIT(bit) : physical & ~BIT(bit);
+         } else if (ev.type == EV_ABS) {
+             if (ev.code == ABS_X) ax = ev.value;
+             if (ev.code == ABS_Y) ay = ev.value;
+@@ -987,6 +997,14 @@
+         // with the shared menu Home is the launcher's
+         if (ev.type == EV_KEY && ev.value && !rgds_bridge_on()) ctremu.running = false;
+     }
++    const CtrProfile* profile = rgds_profile();
++    unsigned pressed = physical | (hy < 0 ? BIT(8) : 0) | (hy > 0 ? BIT(9) : 0) |
++                       (hx < 0 ? BIT(10) : 0) | (hx > 0 ? BIT(11) : 0);
++    bool was_swapping = handheld.swap;
++    handheld = ctr_input(profile, pressed, spike_axis(ax,&ix), -spike_axis(ay,&iy),
++                         spike_axis(arx,&irx), -spike_axis(ary,&iry));
++    if (handheld.swap && !was_swapping) rgds_swap_now();
++    u32 keys = handheld.keys;
+     btn->a |= keys >> 0 & 1;
+     btn->b |= keys >> 1 & 1;
+     btn->x |= keys >> 2 & 1;
+@@ -995,16 +1013,16 @@
+     btn->r |= keys >> 5 & 1;
+     btn->select |= keys >> 6 & 1;
+     btn->start |= keys >> 7 & 1;
+-    btn->up |= (keys >> 8 & 1) | (hy < 0);
+-    btn->down |= (keys >> 9 & 1) | (hy > 0);
+-    btn->left |= (keys >> 10 & 1) | (hx < 0);
+-    btn->right |= (keys >> 11 & 1) | (hx > 0);
++    btn->up |= keys >> 8 & 1;
++    btn->down |= keys >> 9 & 1;
++    btn->left |= keys >> 10 & 1;
++    btn->right |= keys >> 11 & 1;
+     *zl |= keys >> 12 & 1;
+     *zr |= keys >> 13 & 1;
+-    int x = spike_axis(ax, &ix) * INT16_MAX, y = -spike_axis(ay, &iy) * INT16_MAX;
++    int x = handheld.x, y = handheld.y;
+     if (abs(x) > abs(*cx)) *cx = x;
+     if (abs(y) > abs(*cy)) *cy = y;
+-    x = spike_axis(arx, &irx) * INT16_MAX, y = -spike_axis(ary, &iry) * INT16_MAX;
++    x = handheld.rx, y = handheld.ry;
+     if (abs(x) > abs(*rx)) *rx = x;
+     if (abs(y) > abs(*ry)) *ry = y;
+     if (btn->select && btn->start) {
+@@ -1247,6 +1265,17 @@
+         gyro[2] *= -gyroScale;
+     }
+ 
++    if (handheld.tilt) {
++        float pitch = handheld.tilt_y * 0.78539816f;
++        float roll = handheld.tilt_x * 0.78539816f;
++        accel[0] = 500 * sinf(roll);
++        accel[1] = -500 * cosf(roll) * cosf(pitch);
++        accel[2] = 500 * cosf(roll) * sinf(pitch);
++        gyro[0] = -handheld.tilt_y * 90 * HID_GYRO_DPS_COEFF;
++        gyro[1] = -handheld.tilt_x * 90 * HID_GYRO_DPS_COEFF;
++        gyro[2] = 0;
++    }
++
+     // hid updates inputs 4x per frame so we must simulate this
+     // by calling each function 4 times
+     for (int i = 0; i < 4; i++) {
+--- a/src/rgds_bridge.c
++++ b/src/rgds_bridge.c
+@@ -101,7 +101,33 @@
+ #define OVERLAY_HEAD 64
+ #define OVERLAY_BYTES (OVERLAY_HEAD + PANEL_BYTES * 4)
+ 
++// The main thread owns the mappings. Publish display options separately.
++static CtrProfile profile;
++static atomic_uint position, border, rgb;
++static char image_path[600];
++static int normal_second;
++
++static void read_controls(void) {
++    char path[600] = {};
++    const char* slash = strrchr(g.autostate, '/');
++    if (slash) snprintf(path, sizeof path, "%.*s/ctr.ini", (int)(slash-g.autostate), g.autostate);
++    ctr_read(&profile, path);
++    atomic_store(&position, profile.position);
++    atomic_store(&rgb, profile.rgb);
++    atomic_store(&border, profile.border);
++    atomic_fetch_add(&g.lid_change, 1);
++}
++
++const CtrProfile* rgds_profile(void) { return &profile; }
++bool rgds_touch_upper(void) { return atomic_load(&g.second) == 2; }
++void rgds_swap_now(void) {
++    int second = atomic_load(&g.second);
++    if (second != 2) normal_second = second;
++    atomic_store(&g.second, second == 2 ? normal_second : 2);
++}
++
+ void rgds_bridge_start() {
++    ctr_read(&profile, NULL);
+     const char* control = getenv("RGDS_CONTROL_FILE");
+     if (!control || !*control) return;
+     g.on = true;
+@@ -139,6 +165,9 @@
+         atomic_store(&g.shader, shader);
+         set_frame(frame);
+     }
++    const char* slash = strrchr(g.autostate, '/');
++    if (slash) snprintf(image_path, sizeof image_path, "%.*s/ctr.rgba", (int)(slash-g.autostate), g.autostate);
++    read_controls();
+     g.lid_drawn = g.lid_fit = -1;
+     gpu_gl_panel_ground = panel_ground;
+ }
+@@ -157,6 +186,7 @@
+ bool rgds_bridge_plane_ok(void) {
+     return g.on && atomic_load(&g.fit) == 2 && !atomic_load(&g.second) &&
+            !atomic_load(&g.shader) && !atomic_load(&g.bar) && !g.lid[0] &&
++           !atomic_load(&border) && !atomic_load(&position) &&
+            !atomic_load(&g.show) && !atomic_load(&g.fps_on) &&
+            !ctremu.fastforward && SDL_GetTicksNS() >= atomic_load(&g.volume_until) &&
+            (!atomic_load(&g.capture_wanted) || getenv("TRACE_TOP"));
+@@ -356,6 +386,8 @@
+         int h = panel_w * 240 / 400;
+         game = (Rect) {0, bar ? 0 : (panel_h - h) / 2, panel_w, h};
+     }
++    unsigned align = atomic_load(&position);
++    if (align) game.y = align == 1 ? 0 : align == 2 ? panel_h - game.h : (panel_h - game.h) / 2;
+     Rect full = {0, 0, panel_w, panel_h};
+     *top = (Rect) {};
+     *bot = (Rect) {};
+@@ -665,6 +697,7 @@
+     }
+     bool blocked = !access(g.block, F_OK);
+     if (blocked != g.held) {
++        if (!blocked) read_controls();
+         g.held = blocked;
+         atomic_store(&g.show, blocked);
+         rgds_audio_hold(blocked);
+@@ -804,7 +837,8 @@
+ 
+ // The lid under the 3DS top screen, on the panel that shows it.
+ static bool panel_ground() {
+-    if (!g.on || !g.lid[0] || !ctremu.screens[SCREEN_TOP].w) return false;
++    unsigned mode = atomic_load(&border);
++    if (!g.on || (!g.lid[0] && !mode) || !ctremu.screens[SCREEN_TOP].w) return false;
+     overlay_program();
+     if (!g.lid_tex) {
+         g.lid_pixels = malloc(PANEL_BYTES);
+@@ -823,8 +857,23 @@
+         g.lid_drawn = change;
+         g.lid_fit = fit;
+         Rect r = ctremu.screens[SCREEN_TOP]; // panel pixels; the lid's picture is 640x480
+-        rgds_bezel_draw(g.lid_pixels, g.lid, r.x * 640 / panel_w, r.y * 480 / panel_h, r.w * 640 / panel_w,
++        if (!mode) {
++            rgds_bezel_draw(g.lid_pixels, g.lid, r.x * 640 / panel_w, r.y * 480 / panel_h, r.w * 640 / panel_w,
+                         r.h * 480 / panel_h);
++        } else {
++            FILE* image = mode == 2 ? fopen(image_path, "rb") : NULL;
++            bool loaded = image && fread(g.lid_pixels, 1, PANEL_BYTES, image) == PANEL_BYTES;
++            if (image) fclose(image);
++            if (!loaded) {
++                unsigned color = atomic_load(&rgb);
++                for (int i = 0; i < PANEL_BYTES; i += 4) {
++                    g.lid_pixels[i] = color >> 16;
++                    g.lid_pixels[i+1] = color >> 8;
++                    g.lid_pixels[i+2] = color;
++                    g.lid_pixels[i+3] = 255;
++                }
++            }
++        }
+         glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 640, 480, GL_RGBA, GL_UNSIGNED_BYTE, g.lid_pixels);
+     }
+     glUseProgram(g.prog);
+--- a/src/rgds_bridge.h
++++ b/src/rgds_bridge.h
+@@ -5,6 +5,10 @@
+ 
+ #include "emulator.h"
+ 
++#include "rgds_controls.h"
++const CtrProfile* rgds_profile(void);
++bool rgds_touch_upper(void);
++void rgds_swap_now(void);
+ void rgds_bridge_start();
+ bool rgds_bridge_on();
+ // Between frames, on the emulation thread: commands, saves and loads. True while
+--- /dev/null
++++ b/src/rgds_controls.h
+@@ -0,0 +1,78 @@
++// Handheld input profile. The physical order follows spike_evdev.
++#pragma once
++#include <stdbool.h>
++#include <math.h>
++#include <stdint.h>
++#include <stdio.h>
++#include <string.h>
++
++enum { CTR_ZL = 12, CTR_ZR, CTR_TILT, CTR_CAMERA, CTR_SWAP, CTR_NONE };
++typedef struct {
++    unsigned map[14], gain, dead, invert, dpad, position, border, rgb;
++} CtrProfile;
++typedef struct {
++    unsigned keys;
++    int x, y, rx, ry;
++    float tilt_x, tilt_y;
++    bool tilt, swap;
++} CtrInput;
++
++static inline void ctr_read(CtrProfile* p, const char* path) {
++    *p = (CtrProfile){.gain = 100, .dead = 20};
++    for (unsigned i = 0; i < 14; i++) p->map[i] = i;
++    FILE* f = path && *path ? fopen(path, "r") : NULL;
++    if (!f) return;
++    char line[128], key[32], extra;
++    while (fgets(line, sizeof line, f)) {
++        unsigned n, i;
++        if (sscanf(line, "%31[a-z0-9]=%7u %c", key, &n, &extra) != 2) continue;
++        if (sscanf(key, "key%2u%c", &i, &extra) == 1 && i < 14 && n <= CTR_NONE) p->map[i] = n;
++        else if (!strcmp(key,"gain") && n >= 25 && n <= 200) p->gain = n;
++        else if (!strcmp(key,"dead") && n <= 50) p->dead = n;
++        else if (!strcmp(key,"invert") && n < 4) p->invert = n;
++        else if (!strcmp(key,"dpad") && n <= 1) p->dpad = n;
++        else if (!strcmp(key,"position") && n < 4) p->position = n;
++        else if (!strcmp(key,"border") && n < 3) p->border = n;
++        else if (!strcmp(key,"red") && n < 256) p->rgb = (p->rgb & 0xffff) | n << 16;
++        else if (!strcmp(key,"green") && n < 256) p->rgb = (p->rgb & 0xff00ff) | n << 8;
++        else if (!strcmp(key,"blue") && n < 256) p->rgb = (p->rgb & 0xffff00) | n;
++    }
++    fclose(f);
++}
++
++static inline int ctr_axis(float f, unsigned dead, unsigned gain, bool invert) {
++    if (fabsf(f) < dead * .01f) return 0;
++    f *= (invert ? -1.f : 1.f) * gain * .01f;
++    return (int)(fmaxf(-1.f, fminf(f, 1.f)) * INT16_MAX);
++}
++
++static inline CtrInput ctr_input(const CtrProfile* p, unsigned keys, float x, float y, float rx, float ry) {
++    unsigned out = 0;
++    unsigned modifiers = 0;
++    for (unsigned i = 0; i < 14; i++)
++        if ((keys & (1u << i)) && p->map[i] == CTR_CAMERA) modifiers |= 1u << i;
++    if (modifiers) {
++        keys &= ~modifiers;
++        rx = !!(keys & 1) - !!(keys & 8);
++        ry = !!(keys & 4) - !!(keys & 2);
++        keys &= ~15u;
++    } else if (p->dpad && (keys & 0xf00)) {
++        rx = !!(keys & 0x800) - !!(keys & 0x400);
++        ry = !!(keys & 0x100) - !!(keys & 0x200);
++        keys &= ~0xf00u;
++    }
++    for (unsigned i = 0; i < 14; i++)
++        if (keys & (1u << i)) out |= 1u << p->map[i];
++    CtrInput r = {.keys = out & 0x3fff, .tilt = !!(out & (1u << CTR_TILT)),
++                  .swap = !!(out & (1u << CTR_SWAP))};
++    if (r.tilt) {
++        r.tilt_x = ctr_axis(x,p->dead,p->gain,p->invert & 1) / 32767.f;
++        r.tilt_y = ctr_axis(y,p->dead,p->gain,p->invert & 2) / 32767.f;
++    } else {
++        r.x = ctr_axis(x,p->dead,100,false);
++        r.y = ctr_axis(y,p->dead,100,false);
++    }
++    r.rx = ctr_axis(rx,p->dead,p->gain,p->invert & 1);
++    r.ry = ctr_axis(ry,p->dead,p->gain,p->invert & 2);
++    return r;
++}

@@ -285,10 +285,19 @@ def parse_command(line):
     return None
 
 
+def restrict_direct(sock, bind, targets):
+    """Only receive and send on the private link. Preview uses a loopback pair."""
+    if len(targets) != 1 or bind == "0.0.0.0":
+        raise ValueError("direct link needs one peer and a local address")
+    if bind != "127.0.0.1":
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_BINDTODEVICE, b"wlan0\0")
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--port", type=int, default=PORT)
     parser.add_argument("--targets", default="", help="host:port,... instead of broadcasting (testing)")
+    parser.add_argument("--direct", action="store_true")
     parser.add_argument("--bind", default="0.0.0.0")
     args = parser.parse_args(argv)
     node = Node()
@@ -298,6 +307,8 @@ def main(argv=None):
     if hasattr(socket, "SO_REUSEPORT"):
         sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEPORT, 1)
     sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+    if args.direct:
+        restrict_direct(sock, args.bind, targets)
     sock.bind((args.bind, args.port))
     sock.setblocking(False)
     drop_privileges()
@@ -331,8 +342,8 @@ def main(argv=None):
                 online = state
                 say("ONLINE " + state if state else "OFFLINE")
         if targets and online is None:
-            online = "test"
-            say("ONLINE test")
+            online = args.bind if args.direct else "test"
+            say("ONLINE " + online)
         out, events = node.tick(now)
         transmit(out)
         for event in events:
@@ -346,6 +357,8 @@ def main(argv=None):
                         break
                     except OSError:
                         break
+                    if args.direct and _address != targets[0]:
+                        continue
                     for event in node.receive(data, time.monotonic()):
                         say(event)
             else:

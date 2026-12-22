@@ -1,0 +1,11 @@
+config BR2_PACKAGE_LIBRETRO_PLAY
+	bool "libretro-play (experimental PlayStation 2)"
+	depends on BR2_aarch64
+	select BR2_PACKAGE_BZIP2
+	select BR2_PACKAGE_ICU
+	select BR2_PACKAGE_OPENSSL
+	select BR2_PACKAGE_SQLITE
+	select BR2_PACKAGE_ZLIB
+	help
+	  Play! for RG DS Play, using the AArch64 JIT and native-resolution GLES.
+	  No PS2 BIOS or games are included.

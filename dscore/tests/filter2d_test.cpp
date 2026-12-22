@@ -231,20 +231,27 @@ static void direct_panel() {
   render(Filter2DPlan::get(Filter2D::Crisp), image, reference);
   rgds::filter_native(image.data(), out.data(), Filter2D::Crisp);
   CHECK(out == reference);
-  std::vector<uint32_t> rules(256 * 192, 0), detail(640 * 480, 0xff123456);
+  std::vector<uint32_t> rules(rgds::Hd2DRules::words, 0), detail(640 * 480, 0xff123456);
   rgds::PanelHD sharp(false), soft(true);
   sharp.draw(image.data(), detail.data(), rules.data(), out.data());
   CHECK(out == detail);
+  // Without rules, 2D is its own pixels: output pixel x shows native pixel (2x + 1) / 5.
+  std::fill(rules.begin(), rules.begin() + rgds::Hd2DRules::plane, 16u << 16);
+  sharp.draw(image.data(), detail.data(), rules.data(), out.data());
+  for (unsigned y = 0; y < 480; ++y) {
+    for (unsigned x = 0; x < 640; ++x) {
+      CHECK(out[y * 640 + x] == image[(2 * y + 1) / 5 * 256 + (2 * x + 1) / 5]);
+    }
+  }
   image[0] = 0xff000000;
   image[1] = 0xffffffff;
-  rules[0] = (17u << 16) | 8; // lower right corner toward the right
-  rules[1] = 16u << 16;
+  rules[0] = 16u << 16 | 1;
+  rules[rgds::Hd2DRules::plane] = 1u << 24; // half a pixel deep at the top of the right side, closed half way down
   sharp.draw(image.data(), detail.data(), rules.data(), out.data());
-  CHECK(out[0] == image[0] && out[2] == image[1] && out[5] == detail[5]);
-  const auto edge = out[641];
-  soft.draw(image.data(), detail.data(), rules.data(), out.data());
-  CHECK(out[641] > edge && out[641] < image[1]);
-  rules[0] = (16u << 16) | (1u << 24);
+  CHECK(out[0] == image[0] && out[640] == image[0] && out[641] == image[0] && out[2] == image[1]);
+  const auto edge = out[1];
+  CHECK(edge > image[0] && edge < image[1]);
+  rules[0] = (16u << 16) | (1u << 24); // blends to the right
   soft.draw(image.data(), nullptr, rules.data(), out.data());
   CHECK(out[1] > image[0] && out[1] < image[1]);
 }

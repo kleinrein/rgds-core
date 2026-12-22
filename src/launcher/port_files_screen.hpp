@@ -18,21 +18,54 @@ bool App::port_needs_files(const Game& game) {
     return std::atoi(added["files"].c_str()) <= 0 && added["skipped"] != "1";
 }
 
-void App::port_files_open(const Game& game) {
+void App::beam_files_open() {
+    if (kid_locked() || !beam.status.job.empty()) {
+        return;
+    }
+    if (settings.page == Page::PortFiles) {
+        return cc_close();
+    }
+    beam_visible(false);
+    cc_leave_apps();
+    close_music();
+    view_route = ViewTravel::Forward;
+    port_files_open(Game{}, true);
+    sound_intent(MenuCue::Open);
+}
+
+void App::port_files_open(const Game& game, bool browser) {
+    beam_show_code = false;
+    beam_hotspot = beam_join = false;
+    beam_files = browser;
     port_files_game = game;
-    port_files_details = fields(folder_for_game(game) / "port.ini");
+    port_files_details = browser ? std::map<std::string, std::string>{} : fields(folder_for_game(game) / "port.ini");
     port_files_status.clear();
     port_files_qr.clear();
     port_files_token.clear();
     settings.page = Page::PortFiles;
-    settings.focus = 0;
+    settings.focus = browser ? (device_status["wifi_connected"] == "1" ? 3 : 2) : 0;
     list_scroll = 0;
     port_files_start();
     dirty = true;
 }
 
+void App::beam_hotspot_switch() {
+    if (beam_restoring > 0) {
+        return notify("Restoring Wi-Fi…");
+    }
+    if (port_files_status["state"] == "receiving" || !beam.status.job.empty()) {
+        return notify("Finish the transfer first");
+    }
+    const bool start = !beam_hotspot;
+    port_files_close();
+    beam_hotspot = beam_join = start;
+    settings.focus = 2; // Keep A on the hotspot tile to reveal the link after joining.
+    port_files_start();
+    dirty = true;
+}
+
 void App::port_files_start() {
-    if (port_files_child > 0 || device_status["wifi_connected"] != "1") {
+    if (port_files_child > 0 || beam_restoring > 0 || (!beam_hotspot && device_status["wifi_connected"] != "1")) {
         return;
     }
     const fs::path app = o.app.empty() ? fs::current_path() : o.app;
@@ -46,10 +79,29 @@ void App::port_files_start() {
                                      o.data.string(),
                                      "--app",
                                      app.string(),
-                                     "--script",
-                                     port_files_game.path.string(),
+                                     beam_files ? "--beam" : "--script",
+                                     beam_files ? (o.rgds_os ? "/data" : o.data.string())
+                                                : port_files_game.path.string(),
                                      "--ip",
                                      device_status["ip"]};
+    if (beam_files) {
+        std::ostringstream palette;
+        for (const char* key : {"background", "panel", "slot", "ink", "muted", "accent", "on_accent", "line"}) {
+            auto c = theme.at(key);
+            palette << std::hex << std::setfill('0') << std::setw(2) << int(c.r) << std::setw(2) << int(c.g)
+                    << std::setw(2) << int(c.b);
+        }
+        args.insert(args.end(), {"--palette", palette.str()});
+        if (preferences.pixel) {
+            args.push_back("--pixel");
+        }
+        if (!preferences.animations) {
+            args.push_back("--still");
+        }
+    }
+    if (beam_hotspot) {
+        args.push_back("--hotspot");
+    }
     const pid_t child = fork();
     if (child == 0) {
         int log = ::open((o.data / "logs/port-files.log").c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0600);
@@ -73,10 +125,22 @@ void App::port_files_start() {
     }
     if (child > 0) {
         port_files_child = child;
+        beam_files_ip = device_status["ip"];
+        port_files_token.clear();
     }
 }
 
 void App::port_files_close() {
+    if (beam_hotspot && port_files_child > 0) {
+        // Restoring the radio can take several seconds. Let the helper finish even after leaving the page.
+        if (waitpid(port_files_child, nullptr, WNOHANG) == 0) {
+            kill(port_files_child, SIGTERM);
+            beam_restoring = port_files_child;
+        }
+        port_files_child = -1;
+    }
+    beam_show_code = false;
+    beam_hotspot = beam_join = false;
     if (port_files_child > 0) {
         if (waitpid(port_files_child, nullptr, WNOHANG) == 0) {
             kill(port_files_child, SIGTERM);
@@ -90,11 +154,24 @@ void App::port_files_close() {
         }
         port_files_child = -1;
     }
+    if (beam_files && !fields(o.data / "session/beam-received.ini")["files"].empty()) {
+        std::error_code ec;
+        fs::remove(o.data / "session/beam-received.ini", ec);
+        rescan_games(true);
+        beam.albums_loaded = false;
+        if (music_ready && music.alive) {
+            music.send("rescan", s.GetTicks());
+        }
+    }
     port_files_status.clear();
     port_files_qr.clear();
 }
 
 void App::port_files_poll(Uint32 now) {
+    if (beam_restoring > 0 && waitpid(beam_restoring, nullptr, WNOHANG) != 0) {
+        beam_restoring = -1;
+        dirty = true;
+    }
     if (settings.page != Page::PortFiles) {
         if (port_files_child > 0) {
             port_files_close();
@@ -105,8 +182,20 @@ void App::port_files_poll(Uint32 now) {
         return;
     }
     port_files_poll_at = now;
+    if (beam_files && !beam_hotspot && port_files_child > 0 &&
+        (device_status["wifi_connected"] != "1" || device_status["ip"] != beam_files_ip)) {
+        port_files_close();
+    }
     if (port_files_child > 0 && waitpid(port_files_child, nullptr, WNOHANG) != 0) {
         port_files_child = -1;
+        if (beam_hotspot) {
+            const auto error = fields(o.data / "session/port-files.ini")["error"];
+            port_files_close();
+            settings.focus = 2;
+            notify(error.empty() ? "Hotspot stopped" : error);
+            dirty = true;
+            return;
+        }
     }
     if (port_files_child <= 0) {
         port_files_start(); // Wi-Fi came on while the page was open
@@ -117,13 +206,27 @@ void App::port_files_poll(Uint32 now) {
         }
     }
     auto status = fields(o.data / "session/port-files.ini");
+    if (beam_files && status["state"] != "error" && status["pid"] != std::to_string(port_files_child)) {
+        return;
+    }
     if (status["token"] == port_files_token) {
         return;
+    }
+    if (beam_hotspot && status["joined"] != port_files_status["joined"]) {
+        beam_join = status["joined"] != "1";
+    }
+    if (beam_files && status["state"] != port_files_status["state"]) {
+        beam_show_code = false;
+        if (status["state"] == "received") {
+            beam_arrival_at = now;
+            haptics.play(Haptic::Save);
+            sound_intent(MenuCue::Confirm);
+        }
     }
     port_files_token = status["token"];
     port_files_status = std::move(status);
     port_files_qr.clear();
-    std::ifstream rows(o.data / "session/port-files.qr");
+    std::ifstream rows(o.data / (beam_join ? "session/port-files.join" : "session/port-files.qr"));
     for (std::string row; std::getline(rows, row);) {
         if (!row.empty()) {
             port_files_qr.push_back(row);
@@ -157,6 +260,9 @@ void App::draw_qr(SDL_Renderer* r, const std::vector<std::string>& rows, int bx,
 
 // The top screen: the QR code for a phone, the address and code for a computer, and what is arriving.
 void App::port_files_top(SDL_Renderer* r, int y) {
+    if (beam_files) {
+        return beam_transfer_top(r, y);
+    }
     settings_card(r, 24, y + top_card_y, 592, top_card_h);
     y += 22; // the content, centred in the card
     const auto at = [&](const char* key) {
@@ -165,7 +271,8 @@ void App::port_files_top(SDL_Renderer* r, int y) {
     };
     const int box = 232, bx = 40, by = y + 98;
     const int size = int(port_files_qr.size());
-    if (device_status["wifi_connected"] != "1") {
+    const bool offline = device_status["wifi_connected"] != "1";
+    if (offline) {
         round_rect(r, bx, by, box, box, 16, "slot");
         ui_icon(r, SettingsIcon::Wifi, bx + box / 2, by + box / 2, 64, "muted");
     } else if (size >= 21 && size <= 57) {
@@ -177,9 +284,9 @@ void App::port_files_top(SDL_Renderer* r, int y) {
         raw_label(r, wait, bx + (box - ww) / 2, centred_label_y(wait, 18, by + box / 2), 18, "muted", ww + 4);
     }
     const int tx = 296, tw = 600 - tx;
-    raw_label(r, library_title(port_files_game.title), tx, y + 96, 24, "ink", tw);
     const std::string state = at("state");
-    if (device_status["wifi_connected"] != "1") {
+    raw_label(r, library_title(port_files_game.title), tx, y + 96, 24, "ink", tw);
+    if (offline) {
         wrapped(r, "Connect to Wi-Fi to send files from a phone or computer.", tx, y + 140, 18, tw, 4);
     } else if (!at("error").empty() && state == "error") {
         raw_wrapped(r, at("error"), tx, y + 140, 18, tw, 4);
@@ -237,6 +344,9 @@ void App::port_files_row(SDL_Renderer* r, int y, int i) {
 }
 
 void App::port_files_action(int code) {
+    if (beam_files) {
+        return beam_transfer_action(code);
+    }
     if (code == 3) {
         port_files_close();
         back_to(Page::Library);
@@ -273,3 +383,5 @@ void App::port_files_action(int code) {
     }
     dirty = true;
 }
+
+#include "launcher/beam_transfer_screen.hpp"

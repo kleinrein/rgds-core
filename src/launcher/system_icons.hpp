@@ -13,8 +13,8 @@ struct StockSystem {
     const char* folders;
 };
 
-inline const std::array<StockSystem, 39>& stock_systems() {
-    static const std::array<StockSystem, 39> list = {{
+inline const std::array<StockSystem, 41>& stock_systems() {
+    static const std::array<StockSystem, 41> list = {{
         {"nds", "Nintendo DS", "DS", "NDS"},
         {"3ds", "Nintendo 3DS", "3DS", "3DS"},
         {"gba", "Game Boy Advance", "GBA", "GBA"},
@@ -30,6 +30,7 @@ inline const std::array<StockSystem, 39>& stock_systems() {
         {"msx", "MSX", "MSX", "MSX,MSX2"},
         {"cpc", "Amstrad CPC", "CPC", "CPC,AMSTRAD"},
         {"psx", "PlayStation", "PS1", "PS,PS1"},
+        {"ps2", "PlayStation 2", "PS2", "PS2"},
         {"psp", "PlayStation Portable", "PSP", "PSP"},
         {"dc", "Dreamcast", "DC", "DC,DREAMCAST"},
         {"saturn", "Saturn", "SAT", "SATURN,SS"},
@@ -38,6 +39,7 @@ inline const std::array<StockSystem, 39>& stock_systems() {
         {"arcade", "Arcade", "ARC", "ARCADE,MAME,FBNEO"},
         {"dos", "DOS PC", "DOS", "DOS,PC"},
         {"zx", "ZX Spectrum", "ZX", "ZX"},
+        {"zxnext", "ZX Spectrum Next", "NEXT", "ZXNEXT"},
         {"gw", "Game & Watch", "G&W", "GW,GAMEWATCH"},
         {"scummvm", "ScummVM", "SCUMM", "SCUMMVM"},
         {"c64", "Commodore 64", "C64", "C64"},
@@ -340,6 +342,24 @@ inline std::string_view system_pixel_glyph(std::string_view id) {
                "................"
                "................";
     }
+    if (id == "ps2") {
+        return "................"
+               ".....#######...."
+               "....########...."
+               "....#+#++###...."
+               "....#+#++###...."
+               "....#+#++###...."
+               "....#+#++###...."
+               "....#+#++###...."
+               "....#+######...."
+               "....#+######...."
+               "....#+#..###...."
+               "....#+######...."
+               "....#+#..###...."
+               "....########...."
+               "..++++++++++++.."
+               "................";
+    }
     if (id == "psp") {
         return "................"
                "................"
@@ -480,6 +500,24 @@ inline std::string_view system_pixel_glyph(std::string_view id) {
                ".#.#.#.#.#+#+##."
                ".#########+#+##."
                ".#########+#+##."
+               "................"
+               "................"
+               "................";
+    }
+    if (id == "zxnext") {
+        return "................"
+               "................"
+               "................"
+               "..############.."
+               ".######++++++##."
+               ".##############."
+               ".#+##+##+##+###."
+               ".##+##+##+##+##."
+               ".#+##+##+##+#+#."
+               ".##+##+##+##+##."
+               ".##########+#+#."
+               ".###......+#+##."
+               "..#########+##.."
                "................"
                "................"
                "................";
@@ -787,24 +825,6 @@ inline std::string_view system_pixel_glyph(std::string_view id) {
                "...##########..."
                "................"
                ".++..++..++..++."
-               "................"
-               "................";
-    }
-    if (id == "apps") { // four app tiles, one lifted
-        return "................"
-               "................"
-               "..#####..+++++.."
-               "..#####.+#####+."
-               "..#####.+#####+."
-               "..#####.+#####+."
-               "..#####..+++++.."
-               "................"
-               "..#####..#####.."
-               "..#####..#####.."
-               "..#####..#####.."
-               "..#####..#####.."
-               "..#####..#####.."
-               "................"
                "................"
                "................";
     }

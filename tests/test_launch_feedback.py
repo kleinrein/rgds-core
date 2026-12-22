@@ -15,7 +15,7 @@ sys.path.insert(0, str(ROOT / 'runtime'))
 sys.path.insert(0, str(Path(__file__).resolve().parent / 'reference'))
 from game_runner import release_launcher_display
 
-BINARY = ROOT / 'build/host/rgds-launcher'
+BINARY = Path(os.environ.get('RGDS_TEST_LAUNCHER', ROOT / 'build/host/rgds-launcher'))
 
 
 class DisplayHandoffTests(unittest.TestCase):
@@ -57,16 +57,21 @@ class DisplayHandoffTests(unittest.TestCase):
 
 @unittest.skipUnless(BINARY.exists(), 'Build host launcher first')
 class FeedbackUITests(unittest.TestCase):
-    def exercise(self, script='', animations=True, seconds=1, mode='light', indicator=True):
+    def exercise(self, script='', animations=True, seconds=1, mode='light', indicator=True, world='', view='--library'):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             (root / 'inputs').write_text(script)
             (root / 'preferences.ini').write_text(f'schema=1\nmode={mode}\nfont=rounded\n')
-            (root / 'ui.ini').write_text(f'schema=1\nanimations={int(animations)}\ntouch_indicator={int(indicator)}\n')
+            ui = f'schema=1\nanimations={int(animations)}\ntouch_indicator={int(indicator)}\n'
+            env = dict(os.environ, SDL_VIDEODRIVER='dummy')
+            if world:
+                ui += f'world={world}\n'
+                env['RGDS_REPLAY_CLOCK'] = '1'
+            (root / 'ui.ini').write_text(ui)
             screen = root / 'screen.bmp'
             result = subprocess.run(
                 [
-                    str(BINARY), '--preview', '--library', '--data',
+                    str(BINARY), '--preview', view, '--data',
                     str(root), '--input-script',
                     str(root / 'inputs'), '--seconds',
                     str(seconds), '--screenshot',
@@ -75,7 +80,7 @@ class FeedbackUITests(unittest.TestCase):
                     str(root / 'report')
                 ],
                 cwd=ROOT,
-                env=dict(os.environ, SDL_VIDEODRIVER='dummy'),
+                env=env,
                 capture_output=True,
                 text=True,
                 timeout=8
@@ -104,6 +109,38 @@ class FeedbackUITests(unittest.TestCase):
         self.assertEqual(crop(base), crop(lost))
         self.assertLessEqual(counts['frames'], 5, 'Stationary contact must return to idle')
         self.assertEqual(counts['render_file_reads'], 0)
+
+    def test_mochi_home_tile_and_characters_react_without_the_indicator(self):
+        def frame(script, animated=True):
+            return self.exercise(script, animations=animated, indicator=False, world='pals', view='--home')[0]
+
+        # Same replay clock, same World. The pointer decoration is hidden in both frames.
+        idle = frame('704 tap 97 79\n720 focus-lost\n')
+        held = frame('720 tap 97 79\n')
+        tile = lambda image: self.crop(image, 35, 510, 125, 100)
+        eyes = lambda image: self.crop(image, 65, 214, 120, 48)
+        self.assertNotEqual(tile(idle), tile(held))
+        self.assertNotEqual(eyes(idle), eyes(held))
+        neighbour = lambda image: self.crop(image, 276, 505, 80, 78)
+        self.assertNotEqual(neighbour(idle), neighbour(held))
+        self.assertEqual(eyes(frame('720 tap 97 79\n', False)), eyes(frame('720 focus-lost\n', False)))
+
+    def test_world_press_drag_and_release(self):
+        def contact(script, animations=False, indicator=True):
+            image, _, _ = self.exercise(script, animations=animations, indicator=indicator, world='room')
+            return self.crop(image, 45, 795, 110, 110)
+
+        held = '300 tap 100 370\n'
+        idle = contact(held, indicator=False)
+        self.assertNotEqual(contact(held), idle)
+        self.assertEqual(contact(held + '500 release\n'), idle)
+        self.assertEqual(contact(held + '500 drag 260 370\n'), contact(held + '500 drag 260 370\n', indicator=False))
+        # A second contact elsewhere must not erase the first release.
+        rapid = '780 click 100 370\n900 tap 245 370\n'
+        self.assertNotEqual(contact(rapid, True), contact(rapid, True, False))
+        for when, visible in [(850, True), (300, False)]:
+            script = f'{when} click 100 370\n'
+            self.assertEqual(contact(script, True) != contact(script, True, False), visible)
 
     def test_disabled_indicator_hides_contact_and_still_allows_long_press(self):
         # Compare idle contact work without variable startup-animation frames.

@@ -1,7 +1,52 @@
 # Beam
 
-Send games, music, videos and books from one RG DS or RG DS Plus to another nearby, with no router. Covers come along,
-and saves never travel.
+Send files from a phone, tablet or computer over Wi-Fi, or share games and media directly between two handhelds.
+
+## Phone, tablet or computer
+
+1. Open **Control Center → Beam → Phone or computer**. Use the same trusted Wi-Fi on both devices, or choose
+   [Create hotspot](#without-a-router).
+   You can also press **X** in the Beam sheet or choose **Phone or computer** under **File Sharing**.
+2. Scan the QR code with your camera. On a computer, open the displayed address in a browser and enter the four
+   digits. If the name doesn't work, try the numbered address with `http://` in front.
+3. Tap **Choose files**, or drop files and folders on the page. Recognised games, music, books, videos and BIOS
+   files go to their own folders. Choose a system for shared formats like ISO or ZIP. Other files go to
+   **Settings → Files → Inbox**.
+4. Keep both screens open until the browser says **All sent**. Choose **Open library** on the handheld to refresh and browse your games,
+   or press **B** to close Beam. For systems beyond DS, enable **Settings → Library → Systems → All systems**.
+
+Beam uses your handheld's colours, pixel style and animation preference in the browser. The handheld shows the
+local cover when available, or a system icon, with speed and estimated time while a file arrives. To pair another
+device, choose **Use Wi-Fi** or **Join another device**.
+
+If Wi-Fi drops briefly, the browser retries from the last confirmed chunk. Reopening Beam or reloading the page
+starts a new transfer. Existing files keep their names and new copies get a number. Existing BIOS files stay put.
+
+For the reverse direction, turn on **Allow downloads** on the handheld and choose **Download** in the browser.
+This shares the current player's screenshots and, for the owner, [exported saves and backups](SAVES.md) with
+paired browsers. Downloads default to off each session. The browser feature is unavailable on locked kid profiles.
+
+No account or internet connection is needed. The page uses local HTTP without encryption. Keep the code private
+and avoid public Wi-Fi. Guest networks may block connections between devices.
+
+### Without a router
+
+1. Choose **Create hotspot**. It's selected when you're offline, even if the handheld's Wi-Fi is off.
+   If you're already connected, confirm that you want to leave that network for this session.
+2. Scan the **Join the hotspot** code, or join the displayed **Beam-…** network with the password on screen.
+   Choose **Stay connected** if your phone warns that there's no internet.
+3. Scan the new **Open Beam** code. On a computer, open the displayed address (usually `http://10.77.0.1`)
+   and enter the four digits. If the first code is still showing, choose **Already joined? → Show link**.
+4. Send files as usual. **Open library** ends the hotspot and shows your games. **Stop hotspot** keeps Beam open
+   for use on your usual Wi-Fi. Give the handheld a few seconds to reconnect.
+
+The network uses WPA2 and gets a new name and password each time. It only provides a connection to the handheld.
+Closing Beam or putting the handheld to sleep stops the hotspot and restores the previous Wi-Fi setting.
+
+## Between handhelds
+
+The rest of this guide covers direct transfers between two nearby RG DS or RG DS Plus handhelds.
+Covers come along, and saves stay on the original device.
 
 [Using it](#using-it) · [What is sent](#what-is-sent) · [Speed](#speed) · [How it works](#how-it-works) ·
 [Testing](#testing)

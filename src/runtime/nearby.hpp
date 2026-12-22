@@ -1701,7 +1701,7 @@ inline void say(const std::string& line) {
 inline int main(int argc, char** argv) {
     std::string folder, targets_arg, bind = "0.0.0.0";
     int port = PORT, chat_port = PICTOCHAT_PORT;
-    bool have_folder = false;
+    bool have_folder = false, direct = false;
     for (int i = 2; i < argc; i++) {
         std::string arg = argv[i];
         auto value = [&](const std::string& name) -> std::string {
@@ -1733,6 +1733,8 @@ inline int main(int argc, char** argv) {
             chat_port = number("--pictochat-port");
         } else if (is("--targets")) {
             targets_arg = value("--targets");
+        } else if (arg == "--direct") {
+            direct = true;
         } else if (is("--bind")) {
             bind = value("--bind");
         } else {
@@ -1783,8 +1785,18 @@ inline int main(int argc, char** argv) {
         std::cerr << "nearby: " << error.what() << std::endl;
         return 1;
     }
+    if (direct) {
+        if (targets.size() != 1 || bind == "0.0.0.0") {
+            usage("direct link needs one peer and a local address");
+        }
+#ifdef SO_BINDTODEVICE
+        if (bind != "127.0.0.1" && ::setsockopt(sock, SOL_SOCKET, SO_BINDTODEVICE, "wlan0", 6) != 0) {
+            return 1;
+        }
+#endif
+    }
     int chat = -1;
-    if (chat_port) {
+    if (chat_port && !direct) {
         try {
             chat = bind_udp(bind, chat_port);
         } catch (const OsError&) {
@@ -1874,8 +1886,8 @@ inline int main(int argc, char** argv) {
             }
         }
         if (!targets.empty() && !online) {
-            online = "test";
-            say("ONLINE\ttest");
+            online = direct ? bind : "test";
+            say("ONLINE\t" + *online);
         }
         auto [out, events] = node.tick(now);
         if (online) {
@@ -1904,6 +1916,10 @@ inline int main(int argc, char** argv) {
                     auto got = ::recvfrom(p.fd, data, sizeof data, 0, reinterpret_cast<sockaddr*>(&from), &size);
                     if (got < 0) {
                         break;
+                    }
+                    if (direct && (from.sin_addr.s_addr != targets.front().where.sin_addr.s_addr ||
+                                   from.sin_port != targets.front().where.sin_port)) {
+                        continue;
                     }
                     double at_ = monotonic();
                     Bytes datagram(data, size_t(got));

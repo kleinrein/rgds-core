@@ -95,8 +95,10 @@ void App::arranged_home(SDL_Renderer* r, int y, const std::vector<HomeTile>& til
         const bool current = home_selected == id, focus = current && home_bar_focus < 0;
         const bool pressed =
             pointer_down && tiles[i].contains(contact_x, contact_y) && tiles[i].contains(down_x, down_y);
+        const auto response = world_response(&tiles[i], true);
         b.y += y;
         move_element(uint32_t(id), b.x, b.y, b.w, b.h, focus);
+        response.move(b);
         // Compose the whole tile, including focus and caption, around one pivot.
         const SDL_Rect dst{b.x - 30, b.y - 20, 200, 140};
         SDL_Texture* previous = nullptr;
@@ -118,13 +120,14 @@ void App::arranged_home(SDL_Renderer* r, int y, const std::vector<HomeTile>& til
             }
         }
         const int cx = b.x + b.w / 2, cy = b.y + b.h / 2;
-        const int lift = pressed ? -3 : focus ? int(8 * world_pop()) : 0;
+        const int lift = pressed ? 0 : focus ? int(8 * world_pop()) : 0;
         const auto title = locale.text(category_title(id));
         auto label_at = [&](int x, int top, int size, int limit, const char* colour) {
             const int width = std::min(limit, label_width(title, size, false));
             raw_label(r, title, x - width / 2, centred_label_y(title, size, top), size, colour, limit);
         };
         auto icon = [&](int x, int top, int size) {
+            size = std::max(12, size + response.grow);
             if (id == last_played_tile && summary_ready && summary.groups[0].last_game) {
                 game_icon(r, *summary.groups[0].last_game, x - size / 2, top - size / 2, size);
             } else {
@@ -132,6 +135,9 @@ void App::arranged_home(SDL_Renderer* r, int y, const std::vector<HomeTile>& til
             }
         };
         if (view == H::Directory) {
+            if (response.energy > 0) {
+                blend_rect(r, b.x, b.y, b.w, b.h, theme.at("accent"), int(98 * response.energy));
+            }
             if (focus) {
                 rect(r, b.x, b.y, b.w, b.h, "accent");
             }

@@ -1663,13 +1663,13 @@ int main(int argc, char** argv) {
         for (unsigned screen = 0; screen < 2; ++screen) {
           const auto* enhanced = nds.gpu.enhanced_framebuffer(screen);
           if (enhanced && nds.gpu.enhanced_screen(screen)) {
-            std::fwrite(enhanced, 4, ds::gpu::Gpu::PRESENT_W * ds::gpu::Gpu::PRESENT_H, out);
+            std::fwrite(enhanced, 4, ds::gpu::Gpu::present_w() * ds::gpu::Gpu::present_h(), out);
           } else {
-            for (unsigned y = 0; y < ds::gpu::Gpu::PRESENT_H; ++y) {
-              for (unsigned x = 0; x < ds::gpu::Gpu::PRESENT_W; ++x) {
+            for (unsigned y = 0; y < ds::gpu::Gpu::present_h(); ++y) {
+              for (unsigned x = 0; x < ds::gpu::Gpu::present_w(); ++x) {
                 auto pixel = nds.gpu.framebuffer(
-                    screen)[((2 * y + 1) * ds::SCREEN_H / (2 * ds::gpu::Gpu::PRESENT_H)) * ds::SCREEN_W +
-                            (2 * x + 1) * ds::SCREEN_W / (2 * ds::gpu::Gpu::PRESENT_W)];
+                    screen)[((2 * y + 1) * ds::SCREEN_H / (2 * ds::gpu::Gpu::present_h())) * ds::SCREEN_W +
+                            (2 * x + 1) * ds::SCREEN_W / (2 * ds::gpu::Gpu::present_w())];
                 std::fwrite(&pixel, 4, 1, out);
               }
             }

@@ -1382,6 +1382,7 @@ Homebrew	Homebrew
 Chat	チャット
 Cheats	チート
 Local wireless	ローカル通信
+Add friends without PIN	PINなしでフレンド追加
 Set a PIN	PINを設定
 Change the PIN	PINを変更
 Remove the PIN	PINを解除
@@ -2366,3 +2367,133 @@ Charge above 15% first.	先に 15% を超えるまで充電してください。
 Close Beam first.	先に Beam を閉じてください。
 For Nintendo WFC games, scroll down to Online play.	Nintendo WFCのゲームは下の「オンライン対応」へ。
 Choose a service, then connect from the game's Nintendo WFC menu over Wi-Fi.	サービスを選び、ゲームのNintendo WFCメニューからWi-Fiで接続してください。
+Fine RGB stripes and a soft LCD grid.	細いRGBストライプと淡い液晶の格子。
+CRT scanlines and a fine phosphor mask.	ブラウン管の走査線と細かな蛍光体マスク。
+Variation	バリエーション
+Pixel	ピクセル
+Rounded	丸文字
+Style	スタイル
+Lift	上下
+Waves	波
+Theme motion	テーマの動き
+World default	テーマの標準
+Browse motions	動きを選ぶ
+Replay	再生
+Forward	進む
+Interface animations are off	画面のアニメーションはオフです
+Preview only · View transitions are off	プレビューのみ · 画面切り替えはオフです
+Controls bounce gently into place	ボタンが軽く弾んで止まります
+Slide sideways with a soft shadow	薄い影とともに横に移動します
+Pages grow and fade into focus	ページが大きくなりながら現れます
+Lift a page from below and drop it back	ページが下から上がって戻ります
+Reveal the next page with a rolling wave	波のように次のページを表示します
+Core Pulse	コアの鼓動
+Rising Tide	満ち潮
+Passing Train	通過列車
+Shutter	シャッター
+Pond Ripples	池の波紋
+Petal Pop	花びら
+Starting Grid	スタートグリッド
+Envelope Fold	封筒の折り目
+Curtains	カーテン
+Coronation	戴冠式
+Pixel Steps	ピクセル階段
+Vinyl Groove	レコードの溝
+Orbit	軌道
+Ridgeline	山の尾根
+Falling Leaves	落ち葉
+Page Turn	ページめくり
+Neon Split	ネオン分割
+Pool Splash	水しぶき
+Data Scan	データスキャン
+Player	プレイヤー
+Earned	獲得済み
+No friends yet	まだフレンドがいません
+Opening…	開いています…
+Restart game	ゲームを再起動
+Leave session	セッションを退出
+Play now	今すぐプレイ
+Invite	招待
+Decline	断る
+Nearby chat	近くの人とチャット
+Direct link	直接接続
+Starting Bluetooth…	Bluetooth を起動中…
+Closing…	閉じています…
+Connecting temporarily replaces Wi-Fi on both devices.	接続中は両方の本体で一時的に Wi-Fi が切れます。
+Press Y on both handhelds to chat.	両方の本体で Y を押してチャットします。
+Press Y on both handhelds to connect by Bluetooth.	両方の本体で Y を押して Bluetooth で接続します。
+Use the same Wi-Fi or press Y on both handhelds.	同じ Wi-Fi に接続するか、両方の本体で Y を押します。
+No Wi-Fi · Y for Bluetooth	Wi-Fi なし · Y で Bluetooth
+Phone or computer	スマホまたはPC
+Send files	ファイルを送信
+Offline	オフライン
+Receiving	受信中
+Hotspot	アクセスポイント
+Create hotspot	アクセスポイントを作成
+Stop hotspot	アクセスポイントを停止
+Use Wi-Fi	Wi-Fi を使う
+Restore Wi-Fi	Wi-Fi を復元
+Choose a network	ネットワークを選択
+No router needed	ルーター不要
+Allow downloads	ダウンロードを許可
+Screenshots and exported saves	スクリーンショットと書き出したセーブデータ
+Pairing code	ペアリングコード
+Hide code	コードを隠す
+Show pairing code	ペアリングコードを表示
+Show Wi-Fi code	Wi-Fi コードを表示
+Show link	リンクを表示
+Already joined?	接続済みですか？
+Join another device	別の端末を接続
+Stop transfer	転送を停止
+Open library	ライブラリを開く
+Close Beam	Beam を閉じる
+Scan to join	スキャンして参加
+Scan again	再スキャン
+Scan to connect	スキャンして接続
+Transfer complete	転送完了
+Ready to Beam?	Beam の準備はいいですか？
+Starting Beam…	Beam を起動中…
+Restoring Wi-Fi…	Wi-Fi を復元中…
+Stop receiving files?	ファイルの受信を停止しますか？
+Keep receiving	受信を続ける
+Stop and close	停止して閉じる
+Join Wi-Fi or create a hotspot first	Wi-Fi に接続するかアクセスポイントを作成してください
+Leave Wi-Fi until Beam closes?	Beam を閉じるまで Wi-Fi を切断しますか？
+Finish the transfer first	先に転送を完了してください
+Or join this network	またはこのネットワークに接続
+Or open in a browser	またはブラウザで開く
+Stay connected even if your device says “No internet”.	インターネットに接続できなくても切断しないでください。
+Keep this hotspot connected while sending files.	送信中はアクセスポイントとの接続を維持してください。
+Connect both devices to the same Wi-Fi.	両方の端末を同じ Wi-Fi に接続してください。
+Beam needs attention	Beam を確認してください
+Choose files on your phone or computer.	スマホやパソコンでファイルを選択してください。
+Create a hotspot below. No router needed.	下でアクセスポイントを作成します。ルーターは不要です。
+Keep this screen open.	この画面を開いたままにしてください。
+Hotspot stopped	アクセスポイントを停止しました
+you	自分
+Use Bluetooth in the PictoChat lobby.	ピクトチャットのロビーで Bluetooth を使ってください。
+Turn on Nearby and allow wireless first.	近くの本体を有効にして無線通信を許可してください。
+Finish using the radio first.	先に無線通信を終了してください。
+Direct link ended.	直接接続が終了しました。
+Press Y in the other PictoChat lobby.	もう一方のピクトチャットのロビーで Y を押します。
+Press Y in Nearby on the other handheld.	もう一方の本体の「近くの本体」で Y を押します。
+Check the four characters on their screen.	相手の画面の4文字を確認してください。
+Connect two handhelds without a router	ルーターなしで2台を接続
+Open Bluetooth in both chat lobbies.	両方のロビーで Bluetooth を開きます。
+Invite on one and accept on the other.	片方で招待し、もう一方で承認します。
+There is nothing to rewind to yet. Play on for a few seconds.	まだ巻き戻せません。もう数秒プレイしてください。
+Rewind is available when a game runs with DSCore or RG DS Play.	DSCore または RG DS Play で動くゲームで巻き戻せます。
+Gathering the moments…	場面を読み込み中…
+Pick a moment, then play on from it. B goes back to where you are.	再開する場面を選びます。B で現在の場面に戻ります。
+Play on for a few seconds, then come back	もう数秒プレイしてから戻ってください
+Skip 10	10進む
+Play from here	ここから
+Leave the session	セッションを退出
+Stay in the session	セッションに残る
+Play on alone	一人で続ける
+Hosting, waiting for another DS	ホストとして別の DS を待っています
+In a session, waiting for the host	参加中、ホストを待っています
+Local wireless and online play for this game	このゲームのローカル通信とオンラインプレイ
+Play on alone or return home	一人で続けるかホームに戻ります
+Start again from the game's own save	ゲーム内のセーブデータから再開します
+Start the game with these settings	この設定でゲームを始めます

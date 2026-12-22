@@ -722,6 +722,17 @@ TEST(crossing_native_and_high_resolution_saves_and_restarts) {
              std::string("2"));
 }
 
+TEST(snes_four_three_is_saved_after_confirmation) {
+    Fixture f(true, "rgds-play");
+    f.menu->rom.replace_extension(".sfc");
+    auto path = sup::play_ini(f.menu->player, f.menu->rom);
+    f.request("play-graphics:3:0:off", "four-three");
+    CHECK(f.menu->pending);
+    CHECK(!fs::exists(path));
+    f.result("play-graphics-applied");
+    CHECK_EQ(get(fields(path), "fit"), std::string("4:3"));
+}
+
 TEST(internal_resolution_is_live_and_saved_after_confirmation) {
     Fixture f(true, "rgds-play");
     auto path = sup::play_ini(f.menu->player, f.menu->rom);

@@ -1,0 +1,42 @@
+--- a/pcsx2/arm64/iR5900-arm64.cpp
++++ b/pcsx2/arm64/iR5900-arm64.cpp
+@@ -2339,4 +2339,7 @@
+ static bool s_loopResident = false;
++#if defined(RGDS_EE_LIVEIN)
++static unsigned s_loopPlans, s_loopPinsBefore, s_loopPinsAfter;
++#endif
+ static bool s_loopBackedgeEmitted = false;
+ static u32 s_loopTopPc = 0;
+ static _arm64gprregs s_loopEntryState[NUM_ARM_GPR_REGS];
+@@ -4787,4 +4790,10 @@
+ static void recShutdown()
+ {
++#if defined(RGDS_EE_LIVEIN)
++	Console.WriteLn(Color_Green, "RGDS loop plans=%u pins_before=%u pins_after=%u",
++		s_loopPlans, s_loopPinsBefore, s_loopPinsAfter);
++	s_loopPlans = s_loopPinsBefore = s_loopPinsAfter = 0;
++#endif
++
+ #ifdef PCSX2_RECOMPILER_TESTS
+ 	// The only dump a short run reaches: every reset it saw came before the
+@@ -5866,5 +5875,20 @@
+ 			constexpr int kMaxLoopPins = 5;
++#if defined(RGDS_EE_LIVEIN)
++			// Slot zero is the backward pass state before the first instruction.
++			// Avoid preloading a value killed before use. This only changes
++			// allocation preferences. Keep the pessimistic dirty policy below.
++			++s_loopPlans;
++			s_loopPinsBefore += std::min(ncand, kMaxLoopPins);
++			int keep = 0;
++			for (int k = 0; k < ncand; ++k)
++			{
++				if (s_pInstCache[0].regs[cands[k].reg] & EEINST_USED)
++					cands[keep++] = cands[k];
++			}
++			ncand = keep;
++			s_loopPinsAfter += std::min(ncand, kMaxLoopPins);
++#endif
+ 			const int npins = std::min(ncand, kMaxLoopPins);
+ 			for (int k = 0; k < npins; k++)
+ 			{
+ 				// MODE_WRITE up front pessimizes the dirty bit: the loop-top

@@ -287,6 +287,45 @@ public:
   // Power: call with `down` every frame it is held, and once with false on release.
   void dsi_power_button(bool down);
   void dsi_volume_button(bool up); // one press (the frontend's key repeat is the hold)
+  // The host's battery, from the frontend: `percent` 0-100, or -1 for none
+  // (the reset's full battery on the charger), and whether a charger is in.
+  // A DSi shows it as BPTWL register 0x20 (level in bits 0-3, charging in
+  // bit 7; levels 1 and 0 raise its low/empty interrupt), a DS as the power
+  // chip's battery-low bit (register 1). Kept across resets; not in a state.
+  void set_host_battery(int percent, bool charging);
+  void apply_host_battery(bool live);
+  int host_battery_ = -1;
+  bool host_charging_ = true;
+
+  // The screens' backlights as the console has them: each screen's on/off
+  // (the power chip's register 0, bit 3 upper and bit 2 lower) and the level
+  // as one of five, 1-5. A DSi's is BPTWL register 0x41 (0-4) plus one; a DS
+  // Lite's is the power chip's register 4 (0-3) spread over 1, 2, 4, 5. An
+  // original DS has no levels and never writes register 4.
+  struct Backlight {
+    bool upper = true, lower = true;
+    int level = 5;
+  };
+
+  Backlight backlight() const;
+
+  // The power chip's battery-low bit (register 1): where the console reads its battery as low, which turns a DS's
+  // power LED red. Set from the host battery (set_host_battery).
+  bool battery_low() const { return spi_pm.regs[1] & 1; }
+
+  // The DSi's level (1-5), from the frontend: register 0x41 now and after a
+  // reset, as the BPTWL keeps it through power-off. Not in a state.
+  void set_backlight_level(int level);
+  u8 dsi_backlight_ = 0x04;
+
+  // The DSi's volume, BPTWL register 0x40 (0-31): read by the frontend, which
+  // plays at it under OSperate, and set from it: now and after a reset, as
+  // the BPTWL keeps it through power-off. Not in a state.
+  int dsi_volume() const { return dsi.bptwl_regs[0x40] & 0x1F; }
+
+  void set_dsi_volume(int level);
+  static int volume_step(int level, bool up); // one press of a DSi's volume key, from `level`
+  u8 dsi_volume_ = 0x1F;
   void bptwl_irq(u8 flags);
   bool bptwl_power_down_ = false, bptwl_power_shut_ = false; // this press: held, and its shutdown flag raised
   u64 bptwl_power_since_ = 0;
@@ -348,6 +387,11 @@ public:
   // Game has sampled AUX at least once.
   bool mic_used() const { return mic_used_; }
 
+  // The game read the touchscreen controller's AUX input (the DS way to the microphone) within the last
+  // two frames, as opposed to recording through the DSi's MIC_CNT FIFO or its DSP. The frontend's noise
+  // gate, which serves loudness detection, applies only then.
+  bool mic_aux_recent() const;
+
   // The DSi's DSP has started listening: it takes the microphone through I2S,
   // past the registers that otherwise say a game wants it.
   void note_mic_wanted() { mic_used_ = true; }
@@ -375,6 +419,17 @@ public:
   size_t mic_count_ = 0;
   u64 mic_start_ = 0;
   mutable bool mic_used_ = false;
+  // The SDK's microphone auto-sampling interrupts the ARM7 at the sample rate (7.8 kHz in the DS Zeldas, 130
+  // interrupts a frame) whether or not anything is listening. An ARM7 timer whose handler has read the AUX input
+  // after each of its last MIC_IDLE_STREAK delivered interrupts has only one in MIC_IDLE_EVERY delivered while no
+  // input arrives (no samples from the frontend); the first frame with input ends it. Fast and turbo timing, DS
+  // mode; DS_MIC_IDLE=0 turns it off, DS_MIC_IDLE=N (2-255) sets the ratio. Not saved with a state.
+  static constexpr u32 MIC_IDLE_STREAK = 64, MIC_IDLE_EVERY = 16;
+  mutable u64 mic_conv_at_ = 0; // when the AUX input was last read
+  mutable bool mic_conv_new_ = false;
+  u64 mic_tim_irq_at_[4] = {}; // each ARM7 timer's last delivered interrupt
+  u8 mic_tim_streak_[4] = {}, mic_tim_skip_[4] = {};
+  bool mic_idle_gate(int idx); // true: deliver this overflow's interrupt
   Rtc rtc;
   Cart cart;
   u16 arm7_bios_prot = 0; // reads below this from outside the BIOS return garbage
@@ -383,6 +438,16 @@ public:
     cart_catch_up();
     return (cart.romctrl & 0x00800000) != 0;
   }
+
+  // ROMCTRL polled for the next word's DRQ (a CPU copy loop spins on it between words, a dozen reads a word):
+  // after this many back-to-back reads that find none, the rest of the wait for the word is charged to the
+  // polling CPU's budget instead of spun, as the SPI busy wait is. Any other register access by either CPU
+  // starts the count again. DS mode only; DS_IDLE_SKIP=0 or DS_CART_POLL_SKIP=0 disables.
+  static constexpr u32 CART_POLL_STREAK = 3;
+  u32 cart_poll_streak_ = 0;
+  u32 romctrl_read_poll(Cpu cpu);
+
+  void cart_poll_reset() { cart_poll_streak_ = 0; }
 
   // Hot: every ROMCTRL/ROMDATA read.
   void cart_catch_up() {
@@ -501,6 +566,8 @@ private:
   void rtc_seed_time();           // ... the date and time only
   bool rtc_host_clock_ = false;   // survives reset()
   bool rtc_fixed_ = false;        // start_rtc_clock_at: the seed came from the session, not the host
+  u32 rtc_sets_ = 0;              // whole date-and-time or time writes, for the frontend to keep
+  s64 rtc_offset_s_ = 0;          // seconds added to the host's time when seeding; survives reset()
   // status1 bit 7 (power lost) clears on guest read and stays clear across
   // reset(); otherwise every reboot re-enters the setup wizard.
   bool rtc_power_lost_seen_ = false;
@@ -523,6 +590,15 @@ public:
       rtc_seed();
     }
   }
+
+  // The console setting its own clock (the firmware's settings, a DSi's System Settings): a count of the writes of
+  // a whole date and time or a time (not the chip's reset), so the frontend can keep what was set as an offset from
+  // the host's clock, which every seed adds (now, after a reset, a resync, a loaded state). Not in a state.
+  u32 rtc_sets() const { return rtc_sets_; }
+
+  s64 rtc_offset_now() const; // the chip's date and time less the host's local time, in seconds
+
+  void set_rtc_offset(s64 seconds) { rtc_offset_s_ = seconds; }
 
   void rtc_event();
   static void grid_rtc_event(NDS& nds, u32); // DSi interleave grid

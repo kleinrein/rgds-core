@@ -47,6 +47,7 @@ add_library(dsperate_core STATIC
   gpu/texcache.cpp
   gpu/kernels_ref.cpp
   spu/spu.cpp
+  spu/output_filter.cpp
   input/input_log.cpp
   io/io.cpp
   io/wifi.cpp

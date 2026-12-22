@@ -263,7 +263,7 @@ std::vector<App::WelcomeItem> App::welcome_items() {
     };
     // A row of choices: x 176 to 616.
     auto row = [&](int first, int count, int y) {
-        const int gap = 8, width = (440 - gap * (count - 1)) / count;
+        const int gap = count > 5 ? 4 : 8, width = (440 - gap * (count - 1)) / count;
         for (int i = 0; i < count; i++) {
             add(first + i, {176 + i * (width + gap), y, width, 52});
         }
@@ -302,7 +302,7 @@ std::vector<App::WelcomeItem> App::welcome_items() {
     case WelcomeHome:
         row(welcome_layout, 2, 72);
         row(welcome_ground, 2, 150);
-        row(welcome_motion, 5, 228);
+        row(welcome_motion, 2 + int(view_style_titles.size()), 228);
         row(welcome_face, 2, 306);
         break;
     case WelcomeTime:
@@ -372,7 +372,7 @@ void App::welcome_choose_motion(int choice) {
     preferences.animations = choice != 0;
     preferences.view_animations = choice >= 2;
     if (choice >= 2) {
-        preferences.view_style = choice == 3 ? ViewStyle::Push : choice == 4 ? ViewStyle::Zoom : ViewStyle::Spring;
+        preferences.view_style = ViewStyle(choice - 2);
     }
     remember_appearance(false);
     if (preferences.view_animations) {
@@ -581,7 +581,7 @@ void App::welcome_chip(SDL_Renderer* r, int y, int id, const std::string& text, 
     }
     const std::string value = translate ? locale.text(text) : text;
     // A long name takes the smaller size rather than losing its end.
-    const int size = label_width(value, 20, false) > box.w - 12 ? 16 : 20,
+    const int size = box.w < 70 ? 14 : label_width(value, 20, false) > box.w - 12 ? 16 : 20,
               width = std::min(box.w - 12, label_width(value, size, false));
     raw_label(r, value, x + (box.w - width) / 2, centred_label_y(value, size, top + box.h / 2 + (pressed ? 2 : 0)),
               size, selected ? "on_accent" : "ink", box.w - 12);
@@ -792,9 +792,7 @@ void App::welcome_bottom(SDL_Renderer* r, int y) {
         break;
     }
     case WelcomeHome: {
-        const bool subtle = preferences.animations && !preferences.view_animations,
-                   spring = preferences.animations && preferences.view_animations &&
-                            preferences.view_style == ViewStyle::Spring;
+        const bool subtle = preferences.animations && !preferences.view_animations;
         caption("Home layout", 72);
         welcome_chip(r, y, welcome_layout, "Column", preferences.home_layout == 1);
         welcome_chip(r, y, welcome_layout + 1, "Carousel", preferences.home_layout != 1);
@@ -804,13 +802,10 @@ void App::welcome_bottom(SDL_Renderer* r, int y) {
         caption("Animations", 228);
         welcome_chip(r, y, welcome_motion, "Off", !preferences.animations);
         welcome_chip(r, y, welcome_motion + 1, "Subtle", subtle);
-        welcome_chip(r, y, welcome_motion + 2, "Spring", spring);
-        welcome_chip(r, y, welcome_motion + 3, "Push",
-                     preferences.animations && preferences.view_animations &&
-                         preferences.view_style == ViewStyle::Push);
-        welcome_chip(r, y, welcome_motion + 4, "Zoom",
-                     preferences.animations && preferences.view_animations &&
-                         preferences.view_style == ViewStyle::Zoom);
+        for (size_t i = 0; i < view_style_titles.size(); ++i) {
+            welcome_chip(r, y, welcome_motion + 2 + int(i), view_style_titles[i],
+                         preferences.animations && preferences.view_animations && preferences.view_style == ViewStyle(i));
+        }
         caption("Typeface", 306);
         welcome_chip(r, y, welcome_face, typeface_names[0], !preferences.pixel);
         welcome_chip(r, y, welcome_face + 1, typeface_names[1], preferences.pixel);

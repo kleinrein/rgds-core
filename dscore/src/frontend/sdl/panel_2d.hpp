@@ -1,111 +1,170 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 #include "core/gpu/rgds_filter2d.hpp"
+#include "core/gpu/rgds_hd2d_rules.hpp"
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstddef>
 
 namespace rgds {
 
+// The 640x480 picture PanelHD draws on, nearest from the 1024x768 composition.
+inline void shrink_1024(const uint32_t* src, uint32_t* dst) {
+  for (int y = 0; y < 480; ++y) {
+    const uint32_t* row = src + size_t((2 * y + 1) * 8 / 10) * 1024;
+    for (int x = 0; x < 640; ++x) {
+      dst[y * 640 + x] = row[(2 * x + 1) * 8 / 10];
+    }
+  }
+}
+
 // Native-only panels never went through engine A's enhanced scanline compositor.
-inline void filter_native(const uint32_t* src, uint32_t* dst, Filter2D mode) {
-  const auto& plan = Filter2DPlan::get(mode);
+inline void filter_native(const uint32_t* src, uint32_t* dst, Filter2D mode, int half = 5) {
+  const size_t pitch = size_t(128 * half);
   auto line = [&](int y) {
     return src + 256 * std::clamp(y, 0, 191);
   };
   for (int y = 0; y < 192; ++y) {
-    const int first = y * 5 / 2;
-    plan.rows(line(y - 2), line(y - 1), line(y), line(y + 1), y, first, (y + 1) * 5 / 2, dst + first * 640, 640);
+    const int first = y * half / 2;
+    filter2d_rows(unsigned(half), mode, line(y - 2), line(y - 1), line(y), line(y + 1), unsigned(y), unsigned(first),
+                  unsigned((y + 1) * half / 2), dst + size_t(first) * pitch, pitch);
   }
 }
 
-// Direct scanout has no fragment shader. Resolve the same Hd2DRules as hd2d_shader.hpp
-// at the 2.5x composition grid when HD is selected while a direct game is running.
+// HD 2D on a direct present, where no fragment shader runs: the reconstruction of src/platform/hd2d_shader.hpp for the
+// 640x480 composition grid, from the same Hd2DRules planes.
+//
+// A pixel without rules is copied. For the others every weight comes from a table: 5x5 output pixels cover 2x2 native
+// ones, so an output pixel sits at one of five places in its native pixel along each axis.
 class PanelHD {
-  struct Sample {
-    float cover[4][5]{};
-    float wx, wy;
-    int dx, dy, horizontal, vertical, diagonal;
-  } samples[5][5];
-
 public:
+  static constexpr int out_w = 640, out_h = 480;
+
   explicit PanelHD(bool soft) {
-    for (int y = 0; y < 5; ++y) {
-      for (int x = 0; x < 5; ++x) {
-        auto& p = samples[y][x];
-        float a = ((2 * x + 1) % 5) * .2f - .5f, b = ((2 * y + 1) % 5) * .2f - .5f;
-        p.wx = std::abs(a);
-        p.wy = std::abs(b);
-        p.dx = a > 0 ? 1 : -1;
-        p.dy = b > 0 ? 256 : -256;
-        p.horizontal = a > 0 ? 1 : 4;
-        p.vertical = b > 0 ? 2 : 8;
-        p.diagonal = b > 0 ? (a > 0 ? 16 : 32) : (a > 0 ? 64 : 128);
-        for (int k = 0; k < 4; ++k) {
-          const float edge = (a + b - .5f) * .70710678f;
-          const float shallow = (b + .5f * a - .25f) * .89442719f;
-          const float steep = (a + .5f * b - .25f) * .89442719f;
-          auto weight = [&](float d) {
-            return std::clamp(.5f + d / (soft ? .6f : .4f), 0.f, 1.f);
-          };
-          p.cover[k][1] = weight(edge);
-          p.cover[k][2] = weight(std::max(edge, shallow));
-          p.cover[k][3] = weight(std::max(edge, steep));
-          p.cover[k][4] = weight(std::max({edge, shallow, steep}));
-          std::swap(a, b);
-          a = -a;
+    for (int phase = 0; phase < 5; ++phase) {
+      const float at = place(phase);
+      blend_[phase] = uint16_t(std::lround(std::abs(at - .5f) * 256.f));
+    }
+    for (int code = 0; code < codes; ++code) {
+      const auto g = Hd2DRules::wedge(unsigned(code));
+      for (int along = 0; along < 5; ++along) {
+        for (int deep = 0; deep < 5; ++deep) {
+          for (int far = 0; far < 2; ++far) {
+            const float v = far ? 1.f - place(deep) : place(deep);
+            cover_[far][code][along][deep] =
+                uint16_t(std::lround(cover(g, place(along), v, 256.f / out_w, soft ? 1.5f : 1.f) * 256.f));
+          }
         }
       }
     }
   }
 
+  // Where output pixel `phase` of five has its centre in its native pixel.
+  static float place(int phase) { return float((2 * phase + 1) % 5) * .2f; }
+
+  // The share of an output pixel `size` native pixels wide that the wedge covers, at `u` along its side from the left
+  // or top end and `v` into the pixel. hd_wedge() in hd2d_shader.hpp is the same.
+  static float cover(const Hd2DRules::Wedge& g, float u, float v, float size, float soft) {
+    if (!g.any) {
+      return 0.f;
+    }
+    if (g.from_far) {
+      u = 1.f - u;
+    }
+    const float slope = .5f / g.half, high = .5f - (float(g.step) + u) * slope;
+    const float d = (high - v) / std::sqrt(1.f + slope * slope);
+    return std::clamp(d / (size * soft) + .5f, 0.f, 1.f);
+  }
+
+  // `native`: 256x192 0xAARRGGBB. `enhanced`: the 640x480 composition with the 3D in it, or null. `rules`: both planes.
   void draw(const uint32_t* native, const uint32_t* enhanced, const uint32_t* rules, uint32_t* out) const {
-    for (int y = 0; y < 480; ++y) {
-      const int row = (2 * y + 1) / 5;
-      for (int x = 0; x < 640; ++x) {
-        const int col = (2 * x + 1) / 5, i = row * 256 + col, j = y * 640 + x;
-        const uint32_t rule = rules[i];
-        const bool own = rule & (16 << 16);
-        const uint32_t base = own || !enhanced ? native[i] : enhanced[j];
-        if (!(rule & 0xff00ffffu)) {
-          out[j] = base;
+    for (int y = 0; y < out_h; ++y) {
+      const int row = (2 * y + 1) / 5, b = y % 5;
+      const uint32_t* line = rules + row * 256;
+      const uint32_t* src = native + row * 256;
+      uint32_t* dst = out + y * out_w;
+      const uint32_t* deep = enhanced ? enhanced + y * out_w : nullptr;
+      for (int col = 0; col < 256; ++col) {
+        const uint32_t rule = line[col];
+        const int first = 5 * col / 2, last = 5 * (col + 1) / 2;
+        const bool own = rule & (16u << 16);
+        if (!(rule & 0xff0000ffu)) {
+          for (int x = first; x < last; ++x) {
+            dst[x] = own || !deep ? src[col] : deep[x];
+          }
           continue;
         }
-        const auto& p = samples[y % 5][x % 5];
-        const int dx = col + p.dx < 0 || col + p.dx >= 256 ? 0 : p.dx;
-        const int dy = i + p.dy < 0 || i + p.dy >= 256 * 192 ? 0 : p.dy;
-        const unsigned mask = rule >> 24;
-        const auto h = mask & p.horizontal ? native[i + dx] : base;
-        const auto v = mask & p.vertical ? native[i + dy] : base;
-        const auto d = mask & p.diagonal ? native[i + dx + dy] : base;
-        float best = 0;
-        uint32_t corner = base;
-        if (rule & 65535) {
-          const int axes[] = {col < 255 ? 1 : 0, row ? -256 : 0, col ? -1 : 0, row < 191 ? 256 : 0};
-          for (int k = 0; k < 4; ++k) {
-            const float w = p.cover[k][(rule >> ((k / 2) * 8 + (k % 2 ? 0 : 3))) & 7];
-            if (w <= best) {
-              continue;
-            }
-            best = w;
-            const int n = i + axes[(rule & (1 << (16 + k))) ? k : (k + 3) % 4];
-            corner = rules[n] & (16 << 16) ? native[n] : enhanced && own ? enhanced[j] : base;
-          }
+        for (int x = first; x < last; ++x) {
+          dst[x] = pixel(native, rules, row, col, x % 5, b, own || !deep ? src[col] : deep[x], deep ? deep[x] : 0, rule,
+                         own, deep != nullptr);
         }
-        uint32_t rgb = 0xff000000;
-        for (int shift : {0, 8, 16}) {
-          auto lin = [&](uint32_t c) {
-            float f = (c >> shift) & 255;
-            return f * f;
-          };
-          auto mix = [](float a, float b, float t) {
-            return a + (b - a) * t;
-          };
-          const float c = mix(mix(lin(base), lin(h), p.wx), mix(lin(v), lin(d), p.wx), p.wy);
-          rgb |= uint32_t(std::sqrt(mix(c, lin(corner), best)) + .5f) << shift;
-        }
-        out[j] = rgb;
       }
     }
+  }
+
+private:
+  static constexpr int codes = 146;
+  uint16_t blend_[5]{}, cover_[2][codes][5][5]{}; // cover_[1]: for the bottom and right sides;
+
+  uint32_t pixel(const uint32_t* native, const uint32_t* rules, int row, int col, int a, int b, uint32_t base,
+                 uint32_t deep, uint32_t rule, bool own, bool has_deep) const {
+    const uint32_t* at = native + row * 256 + col;
+    uint32_t c[3];
+    lin(base, c);
+    if (const unsigned mask = rule >> 24) {
+      const bool right = place_right_[a], low = place_right_[b];
+      const int dx = right ? 1 : -1, dy = low ? 256 : -256;
+      uint32_t h[3], v[3], d[3];
+      lin(mask & (right ? 1 : 4) ? at[dx] : base, h);
+      lin(mask & (low ? 2 : 8) ? at[dy] : base, v);
+      lin(mask & (low ? (right ? 16 : 32) : (right ? 64 : 128)) ? at[dx + dy] : base, d);
+      const uint32_t wx = blend_[a], wy = blend_[b];
+      for (int i = 0; i < 3; ++i) {
+        const uint32_t top = (c[i] * (256 - wx) + h[i] * wx) >> 8, low_row = (v[i] * (256 - wx) + d[i] * wx) >> 8;
+        c[i] = (top * (256 - wy) + low_row * wy) >> 8;
+      }
+    }
+    if (rule & 1) {
+      const uint32_t w = rules[Hd2DRules::plane + size_t(row) * 256 + size_t(col)];
+      const uint32_t k[4] = {cover_[0][w & 255][a][b], cover_[1][(w >> 8) & 255][a][b],
+                             cover_[0][(w >> 16) & 255][b][a], cover_[1][w >> 24][b][a]};
+      int side = 0;
+      for (int i = 1; i < 4; ++i) {
+        side = k[i] > k[side] ? i : side;
+      }
+      if (k[side]) {
+        static constexpr int to[4] = {-256, 256, -1, 1};
+        const bool theirs = rules[row * 256 + col + to[side]] & (16u << 16);
+        uint32_t n[3];
+        lin(theirs || !has_deep ? at[to[side]] : own ? deep : base, n);
+        for (int i = 0; i < 3; ++i) {
+          c[i] = (c[i] * (256 - k[side]) + n[i] * k[side]) >> 8;
+        }
+      }
+    }
+    return 0xff000000u | root(c[2]) << 16 | root(c[1]) << 8 | root(c[0]);
+  }
+
+  static constexpr bool place_right_[5] = {false, true, false, false, true};
+
+  // Blends are in linear light, as gamma 2.
+  static void lin(uint32_t p, uint32_t (&c)[3]) {
+    for (int i = 0; i < 3; ++i) {
+      const uint32_t v = (p >> (8 * i)) & 255;
+      c[i] = v * v;
+    }
+  }
+
+  static uint32_t root(uint32_t v) {
+    static const auto table = [] {
+      std::array<uint8_t, 65536> t{};
+      for (size_t i = 0; i < t.size(); ++i) {
+        t[i] = uint8_t(std::lround(std::sqrt(double(i))));
+      }
+      return t;
+    }();
+    return table[std::min<uint32_t>(v, 65535)];
   }
 };
 } // namespace rgds

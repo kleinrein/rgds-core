@@ -61,6 +61,16 @@ wifi_off() {
     wifi_sleep
 }
 
+# The hotspot helper restores the old station itself. An unrelated Wi-Fi toggle must not take its radio.
+if [ "$1" = wifi ] || [ "$1" = wifi-off ]; then
+    if [ -f /run/rgds/wlan0.owner ]; then
+        read -r owner mode < /run/rgds/wlan0.owner
+        if [ "$mode" = hotspot ] && [ "$owner" != "$PPID" ] && kill -0 "$owner" 2>/dev/null; then
+            exit 1
+        fi
+    fi
+fi
+
 case $1 in
 up)
     # switched off: the chip powered down as the switch left it (the boot binds its host, which powers it up)

@@ -56,6 +56,28 @@ int main(int argc, char** argv) {
         check(game.path.string().find("title.so") == std::string::npos && game.path.filename().string() != "game.3ds",
               "no build copy listed");
     }
+    const auto kit = games / "Pocket Native";
+    const auto compiled = kit / "games/0004000000030800";
+    fs::create_directories(compiled);
+    std::ofstream(compiled / "name.txt") << "Kit game\r\n";
+    const auto rom = kit / "roms/0004000000030800.3ds";
+    card(rom, 0x0004000000030800ULL);
+    check(rgds::scan_system({games}, "3ds").size() == 2, "incomplete kit ignored");
+    std::ofstream(compiled / "title.so") << "elf";
+    check(rgds::pocket_native_build(rom), "kit ROM uses its sibling games folder");
+    const auto full = rgds::scan_system({games}, "3ds");
+    check(full.size() == 3 && std::any_of(full.begin(), full.end(), [&](const auto& game) {
+        return game.title == "Kit game" && game.path == fs::canonical(rom);
+    }), "whole kit listed by name");
+    const auto existing = games / "Original.cci";
+    card(existing, 0x0004000000030800ULL);
+    check(rgds::pocket_native_build(existing), "shelf ROM uses kit");
+    const auto both = rgds::scan_system({games}, "3ds");
+    check(both.size() == 3 && std::any_of(both.begin(), both.end(), [&](const auto& game) {
+        return game.path == fs::canonical(existing);
+    }), "existing ROM wins");
+    fs::rename(compiled, games / compiled.filename());
+    check(rgds::pocket_native_build(existing), "drop compiled folder directly beside ROM");
     fs::remove_all(root);
     if (failures) {
         return 1;

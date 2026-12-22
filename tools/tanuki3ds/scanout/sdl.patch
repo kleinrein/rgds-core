@@ -1,6 +1,6 @@
 --- a/src/video/kmsdrm/SDL_kmsdrmopengles.c
 +++ b/src/video/kmsdrm/SDL_kmsdrmopengles.c
-@@ -83,6 +83,45 @@
+@@ -83,6 +83,48 @@
      return true;
  }
  
@@ -16,7 +16,10 @@
 +    if (!log) return;
 +    Uint64 start=SDL_GetTicksNS();
 +    Uint32 stride=KMSDRM_gbm_bo_get_stride(bo), h=KMSDRM_gbm_bo_get_handle(bo).u32;
-+    if (KMSDRM_gbm_bo_get_width(bo)!=1024 || KMSDRM_gbm_bo_get_height(bo)!=768 || stride<4096) goto fail;
++    Uint32 width=KMSDRM_gbm_bo_get_width(bo), height=KMSDRM_gbm_bo_get_height(bo);
++    if (!((width==640 && height==480) || (width==1024 && height==768)) || stride<width*4) goto fail;
++    int game_height=width==640 ? 384 : 614;
++    int top=(height-game_height)/2;
 +    int i=0;
 +    while (i<12 && slots[i].h && slots[i].h!=h) i++;
 +    if (i==12) goto fail;
@@ -24,16 +27,16 @@
 +        struct drm_prime_handle p={.handle=h,.flags=DRM_CLOEXEC};
 +        if (ioctl(fd,DRM_IOCTL_PRIME_HANDLE_TO_FD,&p)) goto fail;
 +        slots[i].fd=p.fd;
-+        slots[i].base=mmap(NULL,768*stride,PROT_READ,MAP_SHARED,p.fd,0);
++        slots[i].base=mmap(NULL,height*stride,PROT_READ,MAP_SHARED,p.fd,0);
 +        if (slots[i].base==MAP_FAILED) goto fail;
 +        slots[i].h=h;
 +    }
 +    struct dma_buf_sync op={.flags=DMA_BUF_SYNC_START|DMA_BUF_SYNC_READ};
 +    if (ioctl(slots[i].fd,DMA_BUF_IOCTL_SYNC,&op)) goto fail;
 +    Uint64 hash=14695981039346656037ULL;
-+    for (int j=0;j<120;j++) { int y=77+j*614/120;
++    for (int j=0;j<120;j++) { int y=top+j*game_height/120;
 +        const Uint32 *r=(const Uint32*)(slots[i].base+y*stride);
-+        for (int x=0;x<200;x++) hash=(hash^(r[x*1024/200]&0xffffff))*1099511628211ULL;
++        for (int x=0;x<200;x++) hash=(hash^(r[x*width/200]&0xffffff))*1099511628211ULL;
 +    }
 +    op.flags=DMA_BUF_SYNC_END|DMA_BUF_SYNC_READ;
 +    if (ioctl(slots[i].fd,DMA_BUF_IOCTL_SYNC,&op)) goto fail;
@@ -46,7 +49,7 @@
  bool KMSDRM_GLES_SwapWindow(SDL_VideoDevice *_this, SDL_Window *window)
  {
      SDL_WindowData *windata = window->internal;
-@@ -113,6 +152,12 @@
+@@ -113,6 +155,12 @@
          return SDL_SetError("Wait for previous pageflip failed");
      }
  

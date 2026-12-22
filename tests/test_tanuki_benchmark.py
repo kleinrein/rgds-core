@@ -151,6 +151,8 @@ class BenchmarkTest(unittest.TestCase):
                 summarize(log, skip, count)
 
     def test_provenance(self):
+        self.assertEqual(summarize(META.replace("1024x768", "640x480") + WINDOW)["device"], "RG DS")
+        self.assertEqual(summarize(META + WINDOW)["device"], "RG DS Plus")
         self.assertEqual(summarize(SCALE + WINDOW, assume_plus=True)["scale"], "2")
         with self.assertRaises(ValueError):
             summarize(META.replace("1024x768", "640x480") + WINDOW, assume_plus=True)
@@ -177,6 +179,14 @@ class BenchmarkTest(unittest.TestCase):
         result = summarize(header + segment + second, bounds=(60, 120))
         self.assertEqual(result["flip_hz"], 24.5)
         self.assertEqual(result["queued"], 50)
+        crop = "[peel 1] DSI-1: buffer (80,0 640x480) -> panel (0,0 1024x768)\n"
+        self.assertEqual(summarize(header + crop + segment)["device"], "RG DS Plus")
+        original = header.replace("1024x768", "conn 76 crtc 72 plane 41, 640x480, reflect-y")
+        self.assertEqual(summarize(original + segment)["device"], "RG DS")
+        with self.assertRaises(ValueError):
+            summarize(original + segment, assume_plus=True)
+        with self.assertRaises(ValueError):
+            summarize(header.replace("1024x768", "640x480", 1) + segment)
         self.assertEqual(result["scale"], "2")
         with self.assertRaises(ValueError):
             summarize(header + second)

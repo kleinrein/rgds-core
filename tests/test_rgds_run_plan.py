@@ -243,6 +243,50 @@ class RgdsRunPlanTests(unittest.TestCase):
             expect_error=error
         )
 
+    # ---- PlayStation 2 ----
+
+    def test_ps2_uses_the_optional_engine(self):
+        # rgds-run only: the Python original knows no ARMSX2 engine (src/runtime/ps2_engine.hpp).
+        engine, run = self.base / "armsx2", self.base / "run/ps2"
+        for folder in ("bios", "resources", "cheats"):
+            (engine / "system" / folder).mkdir(parents=True)
+        for name in ("core.so", "armsx2_libretro.so", "system/armsx2-libretro.ini"):
+            (engine / name).write_text("fresh")
+        shutil.copytree(self.template, self.work, symlinks=True)
+
+        def plan(name):
+            rom = self.work / "roms/ps2" / name
+            rom.parent.mkdir(parents=True, exist_ok=True)
+            rom.write_bytes(b"disc")
+            done = subprocess.run(
+                [str(PROBE), "plan", "rgds-play",
+                 str(self.app), str(self.data),
+                 str(rom), "1", "", "0"],
+                env=dict(self.env, RGDS_PS2_ENGINE=str(engine), RGDS_PS2_RUN=str(run)),
+                capture_output=True,
+                text=True,
+                cwd=self.base
+            )
+            return json.loads([line for line in done.stdout.splitlines() if line.startswith("@@")][-1][2:])
+
+        for _ in range(2):  # again over the folder the last game left
+            result = plan("Game.iso")
+            command = result["command"]
+            self.assertEqual(command[command.index("--core") + 1], str(engine / "core.so"))
+            self.assertEqual(command[command.index("--system-dir") + 1], str(run))
+            self.assertEqual(result["env"]["MESA_EXTENSION_OVERRIDE"], "-GL_EXT_copy_image")
+            self.assertEqual(result["env"]["LD_LIBRARY_PATH"].split(":")[0], str(engine))
+            cards = self.data / "emulators/rgds-play/armsx2/memcards"
+            self.assertEqual((run / "pcsx2/memcards").resolve(), cards.resolve())
+            self.assertEqual((run / "pcsx2/bios").resolve(), (engine / "system/bios").resolve())
+            ini = run / "pcsx2/inis/armsx2-libretro.ini"
+            self.assertEqual(ini.read_text(), "fresh")
+            ini.write_text("changed by the core")
+            (cards / "Mcd001.ps2").write_text("the owner's save")
+        self.assertEqual((engine / "system/armsx2-libretro.ini").read_text(), "fresh")
+        self.assertEqual((cards / "Mcd001.ps2").read_text(), "the owner's save")
+        self.assertIn("No emulator for ps2", plan("Game.isz")["message"])  # not a format it reads: Play!, not here
+
     # ---- DS ----
 
     def test_ds_plain_dry_and_prepared(self):
@@ -468,8 +512,9 @@ class RgdsRunPlanTests(unittest.TestCase):
             scale=2
         )
         self.t("rgds/userdata/frames/gba/mine.png").write_bytes(b"png")
-        self.fields(f"rgds/userdata/library/{key(rom)}/game.ini", filter=33)
-        self.plan(core="rgds-play", rom=rom)
+        for preset in (33, 35, 36):
+            self.fields(f"rgds/userdata/library/{key(rom)}/game.ini", filter=preset)
+            self.plan(core="rgds-play", rom=rom)
         self.fields(f"rgds/userdata/library/{key(rom)}/game.ini", filter=4)
         self.fields("rgds/userdata/preferences.ini", filter=6)
         self.plan(core="rgds-play", rom=rom)
@@ -496,8 +541,9 @@ class RgdsRunPlanTests(unittest.TestCase):
 
     def test_play_other_systems_need_their_cores(self):
         for relative in (
-            "roms/nes/Mario.nes", "roms/md/Sonic.bin", "roms/psx/Game.cue", "roms/n64/Mario.z64", "roms/dos/Doom.zip",
-            "roms/3ds/x/Game.swf", "roms/easyrpg/Yume Nikki/RPG_RT.ldb", "roms/rpgmaker/Ib.zip"
+            "roms/zxnext/Game.nex", "roms/nes/Mario.nes", "roms/md/Sonic.bin", "roms/psx/Game.cue", "roms/ps2/Game.iso",
+            "roms/n64/Mario.z64", "roms/dos/Doom.zip", "roms/3ds/x/Game.swf", "roms/easyrpg/Yume Nikki/RPG_RT.ldb",
+            "roms/rpgmaker/Ib.zip"
         ):
             self.plan(core="rgds-play", rom=self.play_rom(relative), prepare=False)
 
@@ -518,8 +564,15 @@ class RgdsRunPlanTests(unittest.TestCase):
             self.plan(core="rgds-play", rom=self.play_rom("roms/3ds/" + name, content), error=error)
         self.fields(f"rgds/userdata/library/{key(rom)}/game.ini", engine_3ds=1)
         self.plan(core="rgds-play", rom=rom, error="no Pocket Native build")
-        self.t("roms/3ds/pocket-native/games/0004000000030700/title.so").write_bytes(b"so")
-        self.plan(core="rgds-play", rom=rom, error="Pocket Native is not installed")
+        for folder in ("", "Pocket Native/games", "pocket-native/games"):
+            library = self.t(f"roms/3ds/{folder}/0004000000030700/title.so")
+            library.write_bytes(b"so")
+            self.plan(core="rgds-play", rom=rom, error="Pocket Native is not installed")
+            if folder == "Pocket Native/games":
+                paired = self.play_rom("roms/3ds/Pocket Native/roms/0004000000030700.3ds", rom.read_bytes())
+                self.fields(f"rgds/userdata/library/{key(paired)}/game.ini", engine_3ds=1)
+                self.plan(core="rgds-play", rom=paired, error="Pocket Native is not installed")
+            library.unlink()
 
     # ---- resolve_rom and system_of ----
 
@@ -557,12 +610,13 @@ class RgdsRunPlanTests(unittest.TestCase):
         with zipfile.ZipFile(self.t("roms/gba/App.zip"), "w") as archive:
             archive.writestr("app.ini", b"")
         names = [
-            "roms/gba/A.GBA", "roms/zips/Thing.zip", "roms/md/Disc.zip", "roms/gba/App.zip", "roms/x/y.7z",
-            "roms/n64/y.7z", "Roms/PICO/cart.png", "roms/pico/game.bin", "roms/scummvm/monkey/MONKEY.000",
-            "roms/ports/thing.sh", "roms/apps/x/app.ini", "roms/Mega Drive/Sonic.bin", "roms/pce/Disc.cue",
-            "roms/psx/Game.m3u", "roms/arcade/punchout.zip", "roms/nds/Game.nds", "roms/x/unknown.xyz", "roms/a/.gba",
-            "roms/c64/game.tap", "roms/dos/x.zip", "roms/easyrpg/Yume Nikki/RPG_RT.ldb", "roms/RPG Maker/Ib.zip",
-            "roms/x/Game.easyrpg", "roms/x/Folder/RPG_RT.LDB"
+            "roms/ps2/Game.iso", "roms/ps2/Game.chd", "roms/ps2/Test.elf", "roms/gba/A.GBA", "roms/zips/Thing.zip",
+            "roms/md/Disc.zip", "roms/gba/App.zip", "roms/x/y.7z", "roms/n64/y.7z", "Roms/PICO/cart.png",
+            "roms/pico/game.bin", "roms/scummvm/monkey/MONKEY.000", "roms/ports/thing.sh", "roms/apps/x/app.ini",
+            "roms/Mega Drive/Sonic.bin", "roms/pce/Disc.cue", "roms/psx/Game.m3u", "roms/arcade/punchout.zip",
+            "roms/nds/Game.nds", "roms/x/unknown.xyz", "roms/a/.gba", "roms/c64/game.tap", "roms/dos/x.zip",
+            "roms/easyrpg/Yume Nikki/RPG_RT.ldb", "roms/RPG Maker/Ib.zip", "roms/x/Game.easyrpg",
+            "roms/x/Folder/RPG_RT.LDB"
         ]
         for name in names:
             self.same("system", self.work / name)

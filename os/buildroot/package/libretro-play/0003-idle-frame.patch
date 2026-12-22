@@ -1,0 +1,16 @@
+Return from ProcessSingleFrame even when no GS registers changed.
+The libretro frontend must be able to poll input and quit during idle screens.
+
+diff --git a/Source/gs/GSHandler.cpp b/Source/gs/GSHandler.cpp
+index 57e58ba..516f99b 100644
+--- a/Source/gs/GSHandler.cpp
++++ b/Source/gs/GSHandler.cpp
+@@ -567,7 +567,7 @@ void CGSHandler::Flip(uint32 flags)
+ 	bool force = (flags & FLIP_FLAG_FORCE) != 0;
+ 	SendGSCall(
+ 	    [this, displayInfo = GetCurrentDisplayInfo(), force]() {
+-		    if(force || m_regsDirty)
++		    if(force || m_regsDirty || !m_gsThreaded)
+ 		    {
+ 			    FlipImpl(displayInfo);
+ 		    }

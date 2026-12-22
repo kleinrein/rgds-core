@@ -1,0 +1,13 @@
+--- a/pcsx2/GS/Renderers/OpenGL/GSDeviceOGL.cpp
++++ b/pcsx2/GS/Renderers/OpenGL/GSDeviceOGL.cpp
+@@ -55,7 +55,9 @@
+ static constexpr u32 VERTEX_UNIFORM_BUFFER_SIZE = 8 * 1024 * 1024;
+ static constexpr u32 FRAGMENT_UNIFORM_BUFFER_SIZE = 8 * 1024 * 1024;
+ static constexpr u32 VERTEX_PUSH_CONSTANT_BUFFER_SIZE = 1024 * 1024;
+-static constexpr u32 TEXTURE_UPLOAD_BUFFER_SIZE = 128 * 1024 * 1024;
++// 16 x 1 MiB staging blocks on the 1 GiB RG DS Plus. Larger uploads
++// fall back to the same direct path used without EXT_buffer_storage.
++static constexpr u32 TEXTURE_UPLOAD_BUFFER_SIZE = 16 * 1024 * 1024;
+ 
+ namespace ReplaceGL
+ {

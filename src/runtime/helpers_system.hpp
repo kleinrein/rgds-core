@@ -735,7 +735,7 @@ public:
         for (auto& entry : previous) {
             const auto& name = entry.first;
             if (std::none_of(saved_values.begin(), saved_values.end(), [&](auto& kv) { return kv.first == name; })) {
-                saved_values.push_back(entry);
+                saved_values.emplace_back(name, original(sysfs / name, entry.second));
             }
         }
         save_journal(saved_values);

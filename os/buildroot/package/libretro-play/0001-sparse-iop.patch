@@ -1,0 +1,12 @@
+Use the same sparse JIT block lookup as the EE. The flat IOP table
+allocates 32 MiB on AArch64 before a game starts.
+
+diff --git a/Source/iop/Iop_SubSystem.cpp b/Source/iop/Iop_SubSystem.cpp
+index dd584b3..fcefe87 100644
+--- a/Source/iop/Iop_SubSystem.cpp
++++ b/Source/iop/Iop_SubSystem.cpp
+@@ -52,3 +52,3 @@ CSubSystem::CSubSystem(bool ps2Mode)
+ 
+-	m_cpu.m_executor = std::make_unique<CGenericMipsExecutor<BlockLookupOneWay>>(m_cpu, (IOP_RAM_SIZE * 4), BLOCK_CATEGORY_PS2_IOP);
++	m_cpu.m_executor = std::make_unique<CGenericMipsExecutor<BlockLookupTwoWay>>(m_cpu, (IOP_RAM_SIZE * 4), BLOCK_CATEGORY_PS2_IOP);
+ 

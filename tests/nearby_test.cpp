@@ -82,6 +82,20 @@ int main(int argc, char** argv) {
 
     // The friends file round trip, with junk lines skipped.
     const std::string dir = argc > 1 ? argv[1] : ".";
+    const auto ctr = nearby::fs::path(dir) / "renamed.cci";
+    auto image = [&](unsigned low) {
+        std::array<char, 512> header{};
+        std::copy_n("NCSD", 4, header.data() + 0x100);
+        header[0x10e] = 4;
+        for (int i = 0; i < 4; ++i) header[0x108 + i] = char(low >> (8 * i));
+        std::ofstream(ctr, std::ios::binary).write(header.data(), header.size());
+    };
+    image(0x30700);
+    CHECK(ctr_wireless::game_id(ctr) == "CTR00030700");
+    image(0x7af00);
+    CHECK(ctr_wireless::game_id(ctr) == "CTR0007AF00");
+    image(0x54000);
+    CHECK(ctr_wireless::game_id(ctr).empty());
     const auto file = nearby::fs::path(dir) / "friends.tsv";
     {
         std::ofstream out(file);

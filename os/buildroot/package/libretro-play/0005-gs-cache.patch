@@ -1,0 +1,113 @@
+Avoid per-candidate shared pointer traffic and list reallocation in the
+GS texture and palette caches. Only scan the live palette prefix after
+a CLUT upload. Cache the area page count when its dimensions change.
+
+diff --git a/Source/gs/GSH_OpenGL/GSH_OpenGL_Texture.cpp b/Source/gs/GSH_OpenGL/GSH_OpenGL_Texture.cpp
+index 01a1217..6293b40 100644
+--- a/Source/gs/GSH_OpenGL/GSH_OpenGL_Texture.cpp
++++ b/Source/gs/GSH_OpenGL/GSH_OpenGL_Texture.cpp
+@@ -723,11 +723,12 @@ GLuint CGSH_OpenGL::PalCache_Search(const TEX0& tex0)
+ 	    paletteIterator != m_paletteCache.end(); paletteIterator++)
+ 	{
+-		auto palette = *paletteIterator;
+-		if(!palette->m_live) continue;
++		const auto& palette = *paletteIterator;
++		// Live entries form a prefix. Both insertion and reactivation
++		// move to the front, and a CLUT upload invalidates all live entries.
++		if(!palette->m_live) break;
+ 		if(CGsPixelFormats::IsPsmIDTEX4(tex0.nPsm) != palette->m_isIDTEX4) continue;
+ 		if(tex0.nCPSM != palette->m_cpsm) continue;
+ 		if(tex0.nCSA != palette->m_csa) continue;
+-		m_paletteCache.erase(paletteIterator);
+-		m_paletteCache.push_front(palette);
++		m_paletteCache.splice(m_paletteCache.begin(), m_paletteCache, paletteIterator);
+ 		return palette->m_texture;
+ 	}
+@@ -741,5 +742,5 @@ GLuint CGSH_OpenGL::PalCache_Search(unsigned int entryCount, const uint32* conte
+ 	    paletteIterator != m_paletteCache.end(); paletteIterator++)
+ 	{
+-		auto palette = *paletteIterator;
++		const auto& palette = *paletteIterator;
+ 
+ 		if(palette->m_texture == 0) continue;
+@@ -752,6 +753,5 @@ GLuint CGSH_OpenGL::PalCache_Search(unsigned int entryCount, const uint32* conte
+ 		palette->m_live = true;
+ 
+-		m_paletteCache.erase(paletteIterator);
+-		m_paletteCache.push_front(palette);
++		m_paletteCache.splice(m_paletteCache.begin(), m_paletteCache, paletteIterator);
+ 		return palette->m_texture;
+ 	}
+@@ -774,12 +774,14 @@ void CGSH_OpenGL::PalCache_Insert(const TEX0& tex0, const uint32* contents, GLui
+ 	memcpy(texture->m_contents, contents, entryCount * sizeof(uint32));
+ 
+-	m_paletteCache.pop_back();
+-	m_paletteCache.push_front(texture);
++	m_paletteCache.splice(m_paletteCache.begin(), m_paletteCache, std::prev(m_paletteCache.end()));
+ }
+ 
+ void CGSH_OpenGL::PalCache_Invalidate(uint32 csa)
+ {
+-	std::for_each(std::begin(m_paletteCache), std::end(m_paletteCache),
+-	              [csa](PalettePtr& palette) { palette->Invalidate(csa); });
++	for(const auto& palette : m_paletteCache)
++	{
++		if(!palette->m_live) break;
++		palette->Invalidate(csa);
++	}
+ }
+ 
+diff --git a/Source/gs/GsCachedArea.cpp b/Source/gs/GsCachedArea.cpp
+index 7a805ae..2bab606 100644
+--- a/Source/gs/GsCachedArea.cpp
++++ b/Source/gs/GsCachedArea.cpp
+@@ -33,5 +33,6 @@ void CGsCachedArea::SetArea(uint32 psm, uint32 bufPtr, uint32 bufWidth, uint32 h
+ 	//Check that we have enough bits to represent page dirtyness in m_dirtyPages
+ 	{
+-		FRAMEWORK_MAYBE_UNUSED auto pageRect = GetAreaPageRect();
++		auto pageRect = GetAreaPageRect();
++		m_pageCount = pageRect.width * pageRect.height;
+ 		assert((pageRect.width * pageRect.height) <= MAX_DIRTYPAGES);
+ 	}
+@@ -99,6 +100,5 @@ CGsCachedArea::PageRect CGsCachedArea::GetDirtyPageRect() const
+ uint32 CGsCachedArea::GetPageCount() const
+ {
+-	auto areaRect = GetAreaPageRect();
+-	return areaRect.width * areaRect.height;
++	return m_pageCount;
+ }
+ 
+diff --git a/Source/gs/GsCachedArea.h b/Source/gs/GsCachedArea.h
+index 710b76b..7c93548 100644
+--- a/Source/gs/GsCachedArea.h
++++ b/Source/gs/GsCachedArea.h
+@@ -45,4 +45,5 @@ private:
+ 	uint32 m_bufWidth = 0;
+ 	uint32 m_height = 0;
++	uint32 m_pageCount = 0;
+ 
+ 	DirtyPageHolder m_dirtyPages[MAX_DIRTYPAGES_SECTIONS];
+diff --git a/Source/gs/GsTextureCache.h b/Source/gs/GsTextureCache.h
+index 67b0882..d7ab2c5 100644
+--- a/Source/gs/GsTextureCache.h
++++ b/Source/gs/GsTextureCache.h
+@@ -49,9 +49,8 @@ public:
+ 		    textureIterator != m_textureCache.end(); textureIterator++)
+ 		{
+-			auto texture = *textureIterator;
++			const auto& texture = *textureIterator;
+ 			if(!texture->m_live) continue;
+ 			if(maskedTex0 != texture->m_tex0) continue;
+-			m_textureCache.erase(textureIterator);
+-			m_textureCache.push_front(texture);
++			m_textureCache.splice(m_textureCache.begin(), m_textureCache, textureIterator);
+ 			return texture.get();
+ 		}
+@@ -80,6 +79,5 @@ public:
+ 		texture->m_live = true;
+ 
+-		m_textureCache.pop_back();
+-		m_textureCache.push_front(texture);
++		m_textureCache.splice(m_textureCache.begin(), m_textureCache, std::prev(m_textureCache.end()));
+ 	}
+ 

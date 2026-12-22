@@ -47,23 +47,25 @@ enum class Filter2D : int {
 };
 constexpr int kFilter2DModes = 6;
 
-class Filter2DPlan {
+// Half: half panel pixels a DS pixel, 5 (640x480) or 8 (1024x768; there Sharp is exact and Crisp's cells are 2x2).
+template <unsigned Half> class Filter2DPlanFor {
 public:
-  static constexpr unsigned src_w = 256, src_h = 192, dst_w = 640, dst_h = 480;
+  static_assert(Half == 5 || Half == 8);
+  static constexpr unsigned src_w = 256, src_h = 192, dst_w = 128 * Half, dst_h = 96 * Half;
 
   // Per panel coordinate: the two source indices (clamped to the image)
   // and the weight, 0..256, of the second.
   struct Axis {
-    std::array<int16_t, 640> first{}, second{};
-    std::array<uint16_t, 640> weight{};
+    std::array<int16_t, dst_w> first{}, second{};
+    std::array<uint16_t, dst_w> weight{};
   };
 
   // Smooth's horizontal weights, one per byte lane (w and 256 - w), for the vector blend.
-  alignas(16) std::array<uint16_t, 640 * 4> lane_w{}, lane_iw{};
+  alignas(16) std::array<uint16_t, dst_w * 4> lane_w{}, lane_iw{};
 
-  static const Filter2DPlan& get(Filter2D mode) {
-    static const Filter2DPlan plans[3] = {Filter2DPlan(Filter2D::Sharp), Filter2DPlan(Filter2D::Smooth),
-                                          Filter2DPlan(Filter2D::Crisp)};
+  static const Filter2DPlanFor& get(Filter2D mode) {
+    static const Filter2DPlanFor plans[3] = {Filter2DPlanFor(Filter2D::Sharp), Filter2DPlanFor(Filter2D::Smooth),
+                                             Filter2DPlanFor(Filter2D::Crisp)};
     return plans[mode == Filter2D::Smooth ? 1 : mode == Filter2D::Crisp ? 2 : 0];
   }
 
@@ -220,6 +222,10 @@ private:
     };
     for (unsigned py = y0; py < y1; ++py) {
       uint32_t* dst = out + (py - y0) * stride;
+      if constexpr (Half == 8) {
+        std::memcpy(dst, expanded(py / 2), sizeof(uint32_t) * dst_w);
+        continue;
+      }
       const unsigned j = py % 5, e = (py / 5) * 4;
       if (j == 0) {
         std::memcpy(dst, expanded(e), sizeof(uint32_t) * dst_w);
@@ -259,6 +265,12 @@ private:
 
   // Sharp's expansion of a native line at 2.5x: a, a, seam, b, b per pixel pair.
   static void expand_pairs(const uint32_t* row, uint32_t* out) {
+    if constexpr (Half == 8) {
+      for (unsigned k = 0; k < src_w; ++k, out += 4) {
+        out[0] = out[1] = out[2] = out[3] = row[k];
+      }
+      return;
+    }
     for (unsigned k = 0; k < src_w / 2; ++k, out += 5) {
       const uint32_t a = row[2 * k], b = row[2 * k + 1];
       out[0] = a;
@@ -300,6 +312,12 @@ private:
       q[2 * i] = ql;
       q[2 * i + 1] = qr;
     }
+    if constexpr (Half == 8) {
+      for (unsigned k = 0; k < 2 * src_w; ++k, out += 2) {
+        out[0] = out[1] = q[k];
+      }
+      return;
+    }
     for (unsigned k = 0; k < src_w / 2; ++k, out += 5) {
       const uint32_t a = q[4 * k], b = q[4 * k + 1], c = q[4 * k + 2], d = q[4 * k + 3];
       out[0] = a;
@@ -310,7 +328,7 @@ private:
     }
   }
 
-  explicit Filter2DPlan(Filter2D mode) : linear(mode != Filter2D::Smooth), crisp(mode == Filter2D::Crisp) {
+  explicit Filter2DPlanFor(Filter2D mode) : linear(mode != Filter2D::Smooth), crisp(mode == Filter2D::Crisp) {
     build(x, src_w, dst_w, mode);
     build(y, src_h, dst_h, mode);
     for (unsigned p = 0; p < dst_w; ++p) {
@@ -418,5 +436,18 @@ private:
 #endif
   }
 };
+
+using Filter2DPlan = Filter2DPlanFor<5>;
+
+// The filtered panel rows of one native line, for the composed picture's size (panel_half()).
+inline void filter2d_rows(unsigned half, Filter2D mode, const uint32_t* above2, const uint32_t* above,
+                          const uint32_t* cur, const uint32_t* below, unsigned line, unsigned y0, unsigned y1,
+                          uint32_t* out, size_t stride) {
+  if (half == 8) {
+    Filter2DPlanFor<8>::get(mode).rows(above2, above, cur, below, line, y0, y1, out, stride);
+  } else {
+    Filter2DPlan::get(mode).rows(above2, above, cur, below, line, y0, y1, out, stride);
+  }
+}
 
 } // namespace rgds

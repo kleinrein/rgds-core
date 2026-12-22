@@ -1,0 +1,1014 @@
+--- a/Makefile
++++ b/Makefile
+@@ -18,7 +18,7 @@
+ 
+ LIBDIRS := /usr/local/lib
+ 
+-LIBS := -lSDL3
++LIBS := -lSDL3 -lcrypto
+ STATIC_LIBS := -lfdk-aac
+ 
+ ifeq ($(shell uname),Darwin)
+--- a/src/services/apt.c
++++ b/src/services/apt.c
+@@ -1,4 +1,5 @@
+ #include "apt.h"
++#include <stdlib.h>
+ 
+ #include "3ds.h"
+ 
+@@ -173,7 +174,11 @@
+             break;
+         }
+         case 0x0046:
+-            linfo("Wrap"); // does some crypt stuff
++        case 0x0047:
++            if (getenv("RGDS_CTR_WIRELESS")) {
++                wireless_apt(s, cmdbuf, cmd.command == 0x0046);
++                break;
++            }
+             cmdbuf[0] = IPCHDR(1, 0);
+             cmdbuf[1] = 0;
+             break;
+--- a/src/3ds.c
++++ b/src/3ds.c
+@@ -79,6 +79,7 @@
+ }
+ 
+ void e3ds_destroy(E3DS* s) {
++    wireless_close();
+     cpu_free(s);
+ 
+     gpu_destroy(&s->gpu);
+@@ -118,6 +119,7 @@
+ }
+ 
+ void e3ds_run_frame(E3DS* s) {
++    wireless_tick(s);
+     while (!s->frame_complete) {
+         e3ds_restore_context(s);
+         if (!s->cpu.halt) {
+--- a/src/services/nwm.c
++++ b/src/services/nwm.c
+@@ -1,20 +1,901 @@
+ #include "nwm.h"
+-
+ #include "3ds.h"
++#include "kernel/karena.h"
+ 
+-DECL_PORT(nwm_uds) {
+-    u32* cmdbuf = PTR(cmd_addr);
++#include <arpa/inet.h>
++#include <ifaddrs.h>
++#include <openssl/evp.h>
++#include <openssl/kdf.h>
++#include <openssl/sha.h>
++#include <stddef.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include <sys/socket.h>
++#include <time.h>
++#include <unistd.h>
++
++// One Tanuki process per handheld. The launcher creates the private two-peer
++// Play Link before starting the game. Never listen on a normal LAN.
++enum {
++    IDLE = 3,
++    HOST = 6,
++    JOINING = 7,
++    CLIENT = 9,
++    PORT_CTR = 7065,
++    MAX_DATA = 1478
++};
++enum {
++    READY = 1,
++    SEARCH = 2,
++    JOINED = 5,
++    DISTRIBUTE = 6,
++    WAIT_HOST = 7,
++    NEED_KEY = 8,
++    DONE = 9,
++    PENDING = 64
++};
++enum { SERVER = 1, GUEST = 2 };
++typedef struct {
++    u8 bytes[40];
++} Node;
++typedef struct {
++    u32 magic, game, session, target, sequence;
++    u8 role, phase, guest, status;
++    u8 key[9], pad[3];
++    u8 public_key[32];
++    Node name, node;
++    u8 net[0x108];
++} State;
++typedef struct {
++    State state;
++    u16 size;
++    u8 channel, pad;
++    u8 data[MAX_DATA];
++} Packet;
++typedef struct {
++    u16 size;
++    u8 data[MAX_DATA];
++} Message;
++typedef struct {
++    u32 id, event;
++    u16 source;
++    u8 channel, head, count;
++    Message queue[16];
++} Binding;
++
++static struct {
++    int fd;
++    bool tried, manual, listed, linked;
++    u32 dlp_event, event, changed, next, seen;
++    KThread* caller;
++    u64 deadline;
++    EVP_PKEY* identity;
++    u8 apt_key[16], remote_key[32];
++    bool ready, boot_waited;
++    State me, peer;
++    Binding binds[8];
++} w = {.fd = -1};
++
++static u32 now_ms(void) {
++    struct timespec t;
++    clock_gettime(CLOCK_MONOTONIC, &t);
++    return (u32) t.tv_sec * 1000 + t.tv_nsec / 1000000;
++}
++
++static void notify(E3DS* s, u32 handle) {
++    KEvent* e = HANDLE_GET_TYPED(handle, KOT_EVENT);
++    if (e) event_signal(s, e);
++}
++
++static u32 make_event(E3DS* s) {
++    KEvent* e = event_create(false);
++    u32 h = srvobj_make_handle(s, &e->hdr);
++    if (!h) ka_free(e);
++    return h;
++}
++
++static int open_peer(u32 addr) {
++    int fd = socket(AF_INET, SOCK_DGRAM, 0);
++    if (fd < 0) return -1;
++    struct sockaddr_in endpoint = {.sin_family = AF_INET,
++                                   .sin_port = htons(PORT_CTR),
++                                   .sin_addr.s_addr = htonl(addr)};
++    if (!bind(fd, (void*) &endpoint, sizeof endpoint)) {
++        endpoint.sin_addr.s_addr = htonl(addr ^ 3u);
++        if (!connect(fd, (void*) &endpoint, sizeof endpoint)) return fd;
++    }
++    close(fd);
++    return -1;
++}
++
++static bool new_identity(void) {
++    size_t size = sizeof w.me.public_key;
++    w.identity = EVP_PKEY_Q_keygen(NULL, NULL, "X25519");
++    return w.identity &&
++           EVP_PKEY_get_raw_public_key(w.identity, w.me.public_key, &size) == 1;
++}
++
++static void begin(void) {
++    if (w.tried) return;
++    w.tried = true;
++    const char* game = getenv("RGDS_CTR_WIRELESS");
++    if (!game || (strcmp(game, "CTR00030700") && strcmp(game, "CTR0007AF00")))
++        return;
++    if (!new_identity()) return;
++    w.me.magic = 0x32475352;
++    w.me.game = strtoul(game + 3, NULL, 16);
++    w.me.session = (now_ms() ^ ((u32) getpid() << 16)) | 1;
++    w.me.status = IDLE;
++    struct ifaddrs* list;
++    if (getifaddrs(&list)) return;
++    for (struct ifaddrs* i = list; i; i = i->ifa_next) {
++        if (!i->ifa_addr || i->ifa_addr->sa_family != AF_INET ||
++            strcmp(i->ifa_name, "wlan0"))
++            continue;
++        u32 addr = ntohl(((struct sockaddr_in*) i->ifa_addr)->sin_addr.s_addr);
++        if ((addr >> 16) == 0x0a4f &&
++            ((addr & 255) == 1 || (addr & 255) == 2)) {
++            w.fd = open_peer(addr);
++            break;
++        }
++    }
++    freeifaddrs(list);
++}
++
++void wireless_close(void) {
++    if (w.fd >= 0) close(w.fd);
++    EVP_PKEY_free(w.identity);
++    OPENSSL_cleanse(&w, sizeof w);
++    w.fd = -1;
++}
++
++static void transmit(u8 channel, const void* data, u16 len) {
++    if (w.fd < 0) return;
++    ++w.me.sequence;
++    Packet p = {.state = w.me, .channel = channel, .size = len};
++    if (len) memcpy(p.data, data, len);
++    send(w.fd, &p, offsetof(Packet, data) + len, MSG_DONTWAIT);
++    w.next = now_ms() + 100;
++}
++
++static void membership(E3DS* s, bool on) {
++    if (on == w.linked) return;
++    w.linked = on;
++    if (w.me.status == HOST) {
++        w.me.net[28] = on ? 2 : 1;
++        w.changed |= 2;
++    } else {
++        w.me.status = on ? CLIENT : IDLE;
++        w.changed = 3;
++    }
++    if (!on) {
++        for (unsigned i = 0; i < 8; i++) w.binds[i].count = 0;
++        w.me.target = 0;
++    }
++    notify(s, w.event);
++    w.next = 0;
++}
++
++static void sync_peer(E3DS* s) {
++    State* a = &w.me;
++    State* b = &w.peer;
++    u8 old = a->phase, guest = a->guest;
++    bool paired = b->session && b->target == a->session;
++    if (a->role == SERVER) {
++        if (!paired || b->role != GUEST || b->phase < JOINED) {
++            a->guest = 0;
++            if (a->phase == DONE && b->role != GUEST) {
++                memset(a->key, 0, sizeof a->key);
++                a->role = 0;
++            }
++        } else if (a->phase == SEARCH && !a->guest) {
++            a->target = b->session;
++            a->guest = w.manual ? PENDING : JOINED;
++        } else if (a->phase == DISTRIBUTE && b->phase == WAIT_HOST) {
++            a->phase = NEED_KEY;
++            a->guest = WAIT_HOST;
++        }
++    } else if (a->role == GUEST && paired && b->role == SERVER &&
++               a->target == b->session) {
++        if (b->phase == DISTRIBUTE) a->phase = WAIT_HOST;
++        if (b->phase == DONE) {
++            memcpy(a->key, b->key, 9);
++            a->phase = DONE;
++        }
++    }
++    if (old != a->phase || guest != a->guest) {
++        notify(s, w.dlp_event);
++        w.next = 0;
++    }
++    if (a->status == HOST) {
++        bool join = paired && (b->status == JOINING || b->status == CLIENT) &&
++                    !memcmp(a->net + 16, b->net + 16, 5) &&
++                    !memcmp(a->net + 24, b->net + 24, 4);
++        if (join && !w.linked && !(a->net[23] & 2)) {
++            a->target = b->session;
++            membership(s, true);
++        } else if (!join && w.linked) membership(s, false);
++    } else if (a->status == JOINING || a->status == CLIENT) {
++        membership(s, paired && a->target == b->session && b->status == HOST &&
++                          b->net[28] == 2);
++    }
++}
++
++// All guest events and queue mutations stay on the emulation thread.
++void wireless_tick(E3DS* s) {
++    // MK7 wraps its player record during boot, before opening DLP.
++    if (!w.tried) begin();
++    if (w.fd < 0) return;
++    u32 now = now_ms();
++    for (int i = 0; i < 32; i++) {
++        Packet p;
++        ssize_t n = recv(w.fd, &p, sizeof p, MSG_DONTWAIT);
++        if (n < 0) break;
++        if ((size_t) n < offsetof(Packet, data) || p.size > MAX_DATA ||
++            (size_t) n != offsetof(Packet, data) + p.size ||
++            p.state.magic != w.me.magic || p.state.game != w.me.game ||
++            !p.state.session || p.state.net[63] > 200)
++            continue;
++        // A delayed heartbeat must never rewind the lobby or revive a departed
++        // node.
++        if (w.peer.session == p.state.session &&
++            (int32_t) (p.state.sequence - w.peer.sequence) <= 0)
++            continue;
++        if (w.peer.session && w.peer.session != p.state.session && w.linked)
++            continue;
++        w.peer = p.state;
++        w.seen = now;
++        sync_peer(s);
++        if (!p.size || !w.linked || w.me.target != w.peer.session ||
++            w.peer.target != w.me.session)
++            continue;
++        u16 src = w.me.status == HOST ? 2 : 1;
++        for (unsigned j = 0; j < 8; j++) {
++            Binding* b = &w.binds[j];
++            if (!b->id || b->channel != p.channel ||
++                (b->source != 0xffff && b->source != src) || b->count == 16)
++                continue;
++            Message* m = &b->queue[(b->head + b->count++) % 16];
++            m->size = p.size;
++            memcpy(m->data, p.data, p.size);
++            notify(s, b->event);
++        }
++    }
++    if (w.peer.session && now - w.seen > 5000) {
++        memset(&w.peer, 0, sizeof w.peer);
++        sync_peer(s);
++        if (w.me.role == GUEST && w.me.phase != DONE) {
++            w.me.phase = READY;
++            notify(s, w.dlp_event);
++        }
++    }
++    // ConnectToNetwork is synchronous. SendSyncRequest put this caller
++    // to sleep. Only wake it if its original timeout is still scheduled.
++    if (w.caller && (w.linked || s->sched.now >= w.deadline)) {
++        KThread* t = w.caller;
++        w.caller = NULL;
++        if (!w.linked) {
++            w.me.status = IDLE;
++            notify(s, w.event);
++        } else {
++            FIFO_foreach(it, s->sched.event_queue) {
++                if (it.p->handler !=
++                        (SchedulerCallback) thread_wakeup_timeout ||
++                    it.p->arg != t || it.p->time != w.deadline)
++                    continue;
++                u32* c = PTR(t->tls + IPC_CMD_OFF);
++                c[1] = 0;
++                remove_event(&s->sched, it.p->handler, t);
++                thread_wakeup_timeout(s, t);
++                break;
++            }
++        }
++    }
++    if (!w.next || (int32_t) (now - w.next) >= 0) transmit(0, NULL, 0);
++}
++
++static void reply(u32* c, u32 words) {
++    c[0] = IPCHDR(words + 1, 0);
++    memset(c + 1, 0, (words + 1) * 4);
++}
++
++static void output(E3DS* s, u32* c, u32 words, const void* data, u32 size) {
++    // TLS static buffer 0 starts at 0x180; the command starts at 0x80.
++    u32 addr = c[65], cap = c[64] >> 14;
++    if (size > cap) size = cap;
++    if (addr && size) memcpy(PTR(addr), data, size);
++    c[0] = IPCHDR(words + 1, 2);
++    c[1] = 0;
++    c[words + 2] = (size << 14) | 2;
++    c[words + 3] = addr;
++}
++
++static void mac(u8* out, u32 session) {
++    out[0] = 2;
++    out[1] = 3;
++    memcpy(out + 2, &session, 4);
++}
++
++static void dlp_init(u32* c, IPCHeader cmd, u8 role) {
++    begin();
++    w.me.role = role;
++    w.me.phase = READY;
++    w.me.target = 0;
++    w.me.guest = 0;
++    w.listed = false;
++    w.dlp_event = c[cmd.paramsize_normal + 3];
++    w.me.name = (Node){0};
++    mac(w.me.name.bytes, w.me.session);
++    if (cmd.command != 1) {
++        const u16* name = (const u16*) (c + (role == SERVER ? 7 : 3));
++        for (int i = 0; i < 10 && name[i]; i++)
++            memcpy(w.me.name.bytes + 12 + 2 * i, name + i, 2);
++    }
++    w.me.name.bytes[36] = role;
++    reply(c, 0);
++}
++
++static void missing(u32* c) {
++    reply(c, 0);
++    c[1] = (25u << 27) | (4u << 21) | (43u << 10) | 1007;
++}
++
++static u32 guest_status(u8 phase) {
++    return (u32) phase << 24 | (phase != PENDING ? 0x10000 : 0) | 2;
++}
++
++DECL_PORT(dlp_srvr) {
++    u32* c = PTR(cmd_addr);
++    u32 arg = c[1];
++    State* a = &w.me;
+     switch (cmd.command) {
+-        case 0x001b:
+-            linfo("InitializeWithVersion");
+-            cmdbuf[0] = IPCHDR(1, 0);
+-            cmdbuf[1] = 0;
++        case 1:
++        case 15:
++            dlp_init(c, cmd, SERVER);
+             break;
++        case 2:
++            // Keep advertising the final handoff until the peer has received
++            // it.
++            if (a->phase != DONE) a->role = 0;
++            w.dlp_event = 0;
++            reply(c, 0);
++            break;
++        case 3:
++            reply(c, 1);
++            c[2] = a->phase;
++            return;
++        case 4:
++            reply(c, 7);
++            return;
++        case 5:
++            w.manual = arg & 1;
++            a->phase = SEARCH;
++            reply(c, 0);
++            break;
++        case 6:
++            if (a->phase != DONE) a->phase = READY;
++            reply(c, 0);
++            break;
++        case 7:
++            a->phase = DISTRIBUTE;
++            reply(c, 0);
++            break;
++        case 8:
++            memcpy(a->key, c + 1, 9);
++            a->phase = DONE;
++            a->guest = DONE;
++            reply(c, 0);
++            break;
++        case 9:
++            if (arg == 2 && a->guest == PENDING) a->guest = JOINED;
++            reply(c, 0);
++            break;
++        case 10:
++            a->guest = 0;
++            a->target = 0;
++            reply(c, 0);
++            break;
++        case 11: {
++            u32 desc = c[2], addr = c[3];
++            if (arg && a->guest && addr && (desc >> 4) >= 2)
++                *(u16*) PTR(addr) = 2;
++            c[0] = IPCHDR(2, 2);
++            c[1] = 0;
++            c[2] = !!a->guest;
++            c[3] = desc;
++            c[4] = addr;
++            return;
++        }
++        case 12:
++            if (arg != 2 || !a->guest) {
++                missing(c);
++                return;
++            }
++            reply(c, 10);
++            memcpy(c + 2, &w.peer.name, sizeof(Node));
++            return;
++        case 13:
++            if (arg != 2 || !a->guest) {
++                missing(c);
++                return;
++            }
++            reply(c, 5);
++            c[2] = guest_status(a->guest);
++            return;
++        case 14:
++        case 16:
++            reply(c, 1);
++            return;
+         default:
+-            lwarn("unknown command 0x%04x (%x,%x,%x,%x,%x)", cmd.command,
+-                  cmdbuf[1], cmdbuf[2], cmdbuf[3], cmdbuf[4], cmdbuf[5]);
+-            cmdbuf[0] = IPCHDR(1, 0);
+-            cmdbuf[1] = -1;
++            missing(c);
++            return;
++    }
++    transmit(0, NULL, 0);
++}
++
++DECL_PORT(dlp_fkcl) {
++    u32* c = PTR(cmd_addr);
++    u32 arg = c[1];
++    State* a = &w.me;
++    bool found = w.peer.role == SERVER && w.peer.phase == SEARCH;
++    u8 host[6];
++    mac(host, w.peer.session);
++    switch (cmd.command) {
++        case 1:
++        case 17:
++            dlp_init(c, cmd, GUEST);
+             break;
++        case 2:
++            a->role = 0;
++            w.dlp_event = 0;
++            reply(c, 0);
++            break;
++        case 3:
++            reply(c, 7);
++            return;
++        case 4:
++            reply(c, 1);
++            c[2] = 0x421;
++            return;
++        case 5:
++            a->phase = SEARCH;
++            w.listed = false;
++            reply(c, 0);
++            break;
++        case 6:
++            a->phase = READY;
++            reply(c, 0);
++            break;
++        case 7: {
++            if (!found || memcmp(host, c + 1, 6)) {
++                missing(c);
++                return;
++            }
++            u8 server[0x298] = {0};
++            memcpy(server, host, 6);
++            server[7] = 3;
++            server[8] = 8;
++            server[9] = 1;
++            memcpy(server + 16, &w.peer.name, sizeof(Node));
++            server[0x294] = 6;
++            output(s, c, 0, server, sizeof server);
++            return;
++        }
++        case 8:
++        case 9: {
++            if (cmd.command == 9 && (arg & 255) == 1) w.listed = false;
++            if (!found || (cmd.command == 9 && w.listed)) {
++                missing(c);
++                return;
++            }
++            u32 title[0x13a8 / 4] = {a->game >> 8};
++            memcpy(title + 2, host, 6);
++            output(s, c, 0, title, sizeof title);
++            w.listed = true;
++            return;
++        }
++        case 10:
++            w.listed = true;
++            reply(c, 0);
++            return;
++        case 11:
++            if (!found || memcmp(c + 1, host, 6)) {
++                missing(c);
++                return;
++            }
++            a->target = w.peer.session;
++            a->phase = JOINED;
++            reply(c, 0);
++            break;
++        case 12:
++            reply(c, 5);
++            c[2] = a->phase >= JOINED ? guest_status(a->phase)
++                                      : (u32) a->phase << 24;
++            return;
++        case 13: {
++            u16 nodes[] = {1, 2};
++            c[2] = a->phase >= JOINED ? 2 : 0;
++            output(s, c, 1, nodes, (arg < c[2] ? arg : c[2]) * 2);
++            return;
++        }
++        case 14:
++            if (arg != 1 && arg != 2) {
++                missing(c);
++                return;
++            }
++            reply(c, 10);
++            memcpy(c + 2, arg == 1 ? &w.peer.name : &a->name, sizeof(Node));
++            return;
++        case 15:
++            reply(c, 3);
++            memcpy(c + 2, a->key, 9);
++            return;
++        case 16:
++            a->target = 0;
++            a->phase = READY;
++            reply(c, 0);
++            break;
++        default:
++            missing(c);
++            return;
+     }
+-}
+\ No newline at end of file
++    transmit(0, NULL, 0);
++}
++
++static Binding* binding(u32 id) {
++    for (unsigned i = 0; i < 8; i++)
++        if (w.binds[i].id == id) return &w.binds[i];
++    return NULL;
++}
++
++static void scan(E3DS* s, u32* c, int index) {
++    u32 size = c[1], desc = c[index], addr = c[index + 1];
++    u8* net = w.peer.net;
++    u32 comm = htonl(c[15]);
++    u32 data[160] = {size, 12, 0};
++    u8* entry = (u8*) (data + 3);
++    u32 tag = 52 + net[63], length = 28 + 12 + 19 + 2 + tag + 84;
++    if (size < 12 || size > (desc >> 4) || !addr) {
++        missing(c);
++        return;
++    }
++    if (w.peer.status == HOST && size >= 12 + length &&
++        (!comm || !memcmp(net + 16, &comm, 4)) &&
++        (!c[16] || net[20] == (u8) c[16]) &&
++        (c[4] == 0xffffffff || !memcmp(c + 4, net, 6))) {
++        data[1] += length;
++        data[2] = 1;
++        data[3] = length;
++        entry[5] = net[6];
++        memcpy(entry + 8, net, 6);
++        data[8] = length;
++        entry[24] = 28;
++        entry[36] = 100;
++        entry[38] = 0x31;
++        entry[39] = 4;
++        u8 tags[] = {0, 8, 0,  0,  0,  0,  0, 0, 0,    0,  0xdd,
++                     7, 0, 31, 50, 20, 10, 0, 0, 0xdd, tag};
++        memcpy(entry + 40, tags, sizeof tags);
++        u8* info = entry + 40 + sizeof tags;
++        memcpy(info, net + 12, 31);
++        memcpy(info + 51, net + 63, 1 + net[63]);
++        // SDK checks the tag checksum before requesting node information.
++        u8 digest[SHA_DIGEST_LENGTH];
++        if (SHA1(info, tag, digest)) memcpy(info + 31, digest, sizeof digest);
++        // The node list lives in the paired peer's snapshot.
++        u8 marker[] = {0xdd, 82, 0, 31, 50, 24};
++        memcpy(info + tag, marker, sizeof marker);
++    }
++    memcpy(PTR(addr), data, data[1]);
++    c[0] = IPCHDR(1, 2);
++    c[1] = 0;
++    c[2] = desc;
++    c[3] = addr;
++}
++
++DECL_PORT(nwm_uds) {
++    u32* c = PTR(cmd_addr);
++    u32 arg = c[1];
++    State* a = &w.me;
++    u8* net = a->net;
++    Binding* b;
++    // The service is also opened by games at startup. A solo launch must
++    // neither allocate live handles nor change its save-state layout.
++    if (!w.tried) begin();
++    if (w.fd < 0) {
++        reply(c, 0);
++        c[1] = 0xc9411002;
++        return;
++    }
++    switch (cmd.command) {
++        case 1:
++        case 0x1b:
++            memcpy(&a->node, c + 2, sizeof(Node));
++            if (!c[2] && !c[3]) mac(a->node.bytes, a->session);
++            a->status = IDLE;
++            w.event = make_event(s);
++            c[0] = IPCHDR(1, 2);
++            c[1] = c[2] = 0;
++            c[3] = w.event;
++            return;
++        case 2:
++        case 3:
++        case 8:
++        case 10:
++            a->status = IDLE;
++            w.linked = false;
++            w.changed = 0;
++            w.caller = NULL;
++            if (cmd.command <= 3) {
++                w.event = 0;
++                memset(w.binds, 0, sizeof w.binds);
++            }
++            notify(s, w.event);
++            break;
++        case 4:
++        case 0x1d: {
++            bool old = cmd.command == 4;
++            memset(net, 0, 264);
++            unsigned len = old ? 60 : c[2] >> 14;
++            if (len < 60 || (!old && !c[3])) {
++                missing(c);
++                return;
++            }
++            memcpy(net, old ? (void*) (c + 1) : PTR(c[3]),
++                   len < 264 ? len : 264);
++            if (net[63] > 200) net[63] = 0;
++            memset(net + 64 + net[63], 0, 200 - net[63]);
++            mac(net, a->session);
++            if (!net[6]) net[6] = 6;
++            net[8] = 1;
++            net[12] = 0;
++            net[13] = 31;
++            net[14] = 50;
++            net[15] = 21;
++            if (!net[24] && !net[25] && !net[26] && !net[27])
++                memcpy(net + 24, &a->session, 4);
++            net[28] = 1;
++            if (net[29] < 2 || net[29] > 16) net[29] = 2;
++            a->status = HOST;
++            a->node.bytes[32] = 1;
++            w.linked = false;
++            w.changed = 1;
++            notify(s, w.event);
++            break;
++        }
++        case 5:
++            membership(s, false);
++            break;
++        case 7:
++            if (c[2]) net[23] |= arg;
++            else net[23] &= ~arg;
++            break;
++        case 9:
++        case 0x1e: {
++            const void* selected =
++                cmd.command == 9 ? (void*) (c + 1) : PTR(c[4]);
++            if (w.peer.status != HOST ||
++                (cmd.command == 0x1e && (!c[4] || (c[3] >> 14) < 6)) ||
++                memcmp(selected, w.peer.net, 6)) {
++                missing(c);
++                return;
++            }
++            memcpy(net, w.peer.net, 264);
++            if (w.linked || w.caller) {
++                missing(c);
++                return;
++            }
++            a->status = JOINING;
++            a->node.bytes[32] = 2;
++            a->target = w.peer.session;
++            *delay = 5000000000ull;
++            w.deadline = s->sched.now + NS_TO_CYCLES(*delay);
++            w.caller = CUR_THREAD;
++            reply(c, 0);
++            c[1] = 0xc86113fe;
++            transmit(0, NULL, 0);
++            return;
++        }
++        case 11: {
++            reply(c, 12);
++            c[2] = a->status ? a->status : IDLE;
++            if (a->status == HOST || a->status == CLIENT) {
++                c[4] = (a->status == HOST ? 1 : 2) | (w.changed << 16);
++                c[5] = w.linked ? 0x20001 : 1;
++                c[13] = (w.linked ? 0x30002 : 0x10001) | (net[29] << 8);
++            }
++            w.changed = 0;
++            return;
++        }
++        case 13:
++            if (!arg || arg > (w.linked ? 2 : 1)) {
++                missing(c);
++                return;
++            }
++            reply(c, 10);
++            memcpy(c + 2, arg == a->node.bytes[32] ? &a->node : &w.peer.node,
++                   sizeof(Node));
++            return;
++        case 14:
++        case 31: {
++            Node nodes[16] = {w.peer.node};
++            output(s, c, 0, nodes, sizeof nodes);
++            return;
++        }
++        case 15:
++        case 34:
++            scan(s, c, cmd.command == 15 ? 19 : 17);
++            *delay = 100000000;
++            return;
++        case 16:
++            if (arg > 200 || arg > (c[2] >> 14) || (arg && !c[3])) {
++                missing(c);
++                return;
++            }
++            memset(net + 64, 0, 200);
++            net[63] = arg;
++            if (arg) memcpy(net + 64, PTR(c[3]), arg);
++            break;
++        case 17: {
++            u8* n = a->status == CLIENT ? w.peer.net : net;
++            c[2] = n[63];
++            output(s, c, 1, n + 64, arg < n[63] ? arg : n[63]);
++            return;
++        }
++        case 18:
++            if (!arg || binding(arg) || !(b = binding(0))) {
++                missing(c);
++                return;
++            }
++            b->id = arg;
++            b->source = c[4];
++            b->channel = c[3];
++            b->event = make_event(s);
++            c[0] = IPCHDR(1, 2);
++            c[1] = c[2] = 0;
++            c[3] = b->event;
++            return;
++        case 19:
++            if (arg && (b = binding(arg))) memset(b, 0, sizeof *b);
++            reply(c, 0);
++            return;
++        case 20: {
++            if (!arg || !(b = binding(arg))) {
++                missing(c);
++                return;
++            }
++            Message* m = &b->queue[b->head];
++            u32 size = b->count ? m->size : 0;
++            if (size > c[3] || size > (c[64] >> 14)) {
++                missing(c);
++                return;
++            }
++            c[2] = size;
++            c[3] = size ? (a->status == HOST ? 2 : 1) : 0;
++            output(s, c, 2, m->data, size);
++            if (size) {
++                b->head = (b->head + 1) % 16;
++                if (--b->count) notify(s, b->event);
++            }
++            return;
++        }
++        case 23:
++            if (!c[8] || c[5] > MAX_DATA || c[5] > (c[7] >> 14)) {
++                missing(c);
++                return;
++            }
++            if (w.linked &&
++                (c[2] == 0xffff || c[2] == (a->status == HOST ? 2 : 1)))
++                transmit(c[3], PTR(c[8]), c[5]);
++            reply(c, 0);
++            return;
++        case 26:
++            reply(c, 1);
++            c[2] = a->status == IDLE ? 0 : net[6];
++            return;
++        case 6:
++        case 21:
++        case 32:
++        case 33:
++            reply(c, 0);
++            return;
++        default:
++            missing(c);
++            return;
++    }
++    reply(c, 0);
++    transmit(0, NULL, 0);
++}
++
++// The virtual consoles use a fresh APT key for each paired session. No
++// console keys, credentials or persistent save data are needed. The link is
++// for trusted peers only. The transport itself does not authenticate peers.
++static bool apt_key(void) {
++    if (!w.identity || !w.peer.session) return false;
++    if (w.ready) return !memcmp(w.remote_key, w.peer.public_key, 32);
++    EVP_PKEY* peer = EVP_PKEY_new_raw_public_key(EVP_PKEY_X25519, NULL,
++                                                 w.peer.public_key, 32);
++    EVP_PKEY_CTX* agree = EVP_PKEY_CTX_new(w.identity, NULL);
++    EVP_PKEY_CTX* kdf = EVP_PKEY_CTX_new_id(EVP_PKEY_HKDF, NULL);
++    u8 shared[32];
++    const u8 info[] = "RGDS virtual APT v1";
++    size_t n = sizeof shared, len = sizeof w.apt_key;
++    w.ready = peer && agree && kdf && EVP_PKEY_derive_init(agree) > 0 &&
++              EVP_PKEY_derive_set_peer(agree, peer) > 0 &&
++              EVP_PKEY_derive(agree, shared, &n) > 0 &&
++              EVP_PKEY_derive_init(kdf) > 0 &&
++              EVP_PKEY_CTX_set_hkdf_md(kdf, EVP_sha256()) > 0 &&
++              EVP_PKEY_CTX_set1_hkdf_key(kdf, shared, n) > 0 &&
++              EVP_PKEY_CTX_add1_hkdf_info(kdf, info, sizeof info) > 0 &&
++              EVP_PKEY_derive(kdf, w.apt_key, &len) > 0;
++    if (w.ready) memcpy(w.remote_key, w.peer.public_key, 32);
++    OPENSSL_cleanse(shared, sizeof shared);
++    EVP_PKEY_CTX_free(kdf);
++    EVP_PKEY_CTX_free(agree);
++    EVP_PKEY_free(peer);
++    return w.ready;
++}
++
++// The SDK places the nonce inside the plain record and at the beginning
++// of the sealed record. Only publish authenticated output to guest memory.
++static bool apt_record(bool wrap, u32 offset, u32 nonce_size, const u8* in,
++                       u8* out, u32 size) {
++    if (nonce_size > 12 || !nonce_size || nonce_size > size ||
++        offset > size - nonce_size || !apt_key())
++        return false;
++    u8 nonce[12] = {0}, tmp[4096];
++    u32 len = size - nonce_size;
++    memcpy(nonce, in + (wrap ? offset : 0), nonce_size);
++    if (wrap) {
++        memcpy(tmp, in, offset);
++        memcpy(tmp + offset, in + offset + nonce_size, len - offset);
++    }
++    EVP_CIPHER_CTX* ctx = EVP_CIPHER_CTX_new();
++    int count = 0;
++    bool ok = ctx &&
++              EVP_CipherInit_ex(ctx, EVP_aes_128_ccm(), NULL, NULL, NULL,
++                                wrap) == 1 &&
++              EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_AEAD_SET_IVLEN, sizeof nonce,
++                                  NULL) == 1 &&
++              EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_AEAD_SET_TAG, 16,
++                                  wrap ? NULL : (void*) (in + size)) == 1 &&
++              EVP_CipherInit_ex(ctx, NULL, NULL, w.apt_key, nonce, wrap) == 1 &&
++              EVP_CipherUpdate(ctx, NULL, &count, NULL, len) == 1 &&
++              EVP_CipherUpdate(ctx, wrap ? out + nonce_size : tmp, &count,
++                               wrap ? tmp : in + nonce_size, len) == 1;
++    if (ok && wrap) {
++        memcpy(out, nonce, nonce_size);
++        ok = EVP_CipherFinal_ex(ctx, out + size, &count) == 1 &&
++             EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_AEAD_GET_TAG, 16, out + size) ==
++                 1;
++    } else if (ok) {
++        memcpy(out, tmp, offset);
++        memcpy(out + offset, nonce, nonce_size);
++        memcpy(out + offset + nonce_size, tmp + offset, len - offset);
++    }
++    EVP_CIPHER_CTX_free(ctx);
++    OPENSSL_cleanse(tmp, sizeof tmp);
++    return ok;
++}
++
++void wireless_apt(E3DS* s, u32* c, bool wrap) {
++    // One console may finish loading first. Give its partner a bounded
++    // head start to send the initial hello before the first record.
++    if (wrap && w.fd >= 0 && !w.peer.session && !w.boot_waited && !w.ready) {
++        w.boot_waited = true;
++        u32 start = now_ms();
++        do {
++            wireless_tick(s);
++            if (w.peer.session) break;
++            usleep(10000);
++        } while (now_ms() - start < 10000);
++    }
++    u32 size = wrap ? c[2] : c[1], sealed = wrap ? c[1] : c[2];
++    bool ok = size <= 4096 && sealed == size + 16 && c[6] && c[8] &&
++              c[2] <= (c[5] >> 4) && c[1] <= (c[7] >> 4) &&
++              apt_record(wrap, c[3], c[4] & ~3u, PTR(c[6]), PTR(c[8]), size);
++    c[0] = IPCHDR(1, 4);
++    c[1] = ok ? 0 : 0xc9010401;
++    memmove(c + 2, c + 5, 4 * sizeof *c);
++}
+--- a/src/services/nwm.h
++++ b/src/services/nwm.h
+@@ -4,5 +4,10 @@
+ #include "srv.h"
+ 
+ DECL_PORT(nwm_uds);
++DECL_PORT(dlp_srvr);
++DECL_PORT(dlp_fkcl);
++void wireless_tick(E3DS* s);
++void wireless_apt(E3DS* s, u32* c, bool wrap);
++void wireless_close(void);
+ 
+ #endif
+--- a/src/services/srv.c
++++ b/src/services/srv.c
+@@ -23,6 +23,7 @@
+     SRV("ptm:u", ptm),       SRV("ptm:play", ptm),     SRV("ptm:sysm", ptm),
+     SRV("boss:U", boss),     SRV("mic:u", mic),        SRV("cam:u", cam),
+     SRV("csnd:SND", csnd),   SRV("nfc:u", nfc),        SRV("nfc:m", nfc),
++    SRV("dlp:SRVR", dlp_srvr), SRV("dlp:FKCL", dlp_fkcl),
+     SRV("ir:rst", ir_rst)
+ #undef SRV
+ };
+--- a/src/savestate.c
++++ b/src/savestate.c
+@@ -269,6 +269,7 @@
+     PORT(am),      PORT(apt),         PORT(boss),       PORT(cam),     PORT(cecd),   PORT(cfg),
+     PORT(csnd),    PORT(dsp),         PORT(errf),       PORT(frd),     PORT(fs),     PORT(fs_dir),
+     PORT(fs_file), PORT(fs_selfncch), PORT(fs_sysfile), PORT(gsp_gpu), PORT(hid),    PORT(ir_user),
++    PORT(dlp_srvr), PORT(dlp_fkcl),
+     PORT(ldr_ro),  PORT(mic),         PORT(nwm_uds),    PORT(ptm),     PORT(srv),    PORT(stub),
+     PORT(y2r),     PORT(nfc),         PORT(ir_rst),
+ };
+--- a/src/rgds_bridge.c
++++ b/src/rgds_bridge.c
+@@ -564,7 +564,10 @@
+ 
+ static void command(const char* token, const char* what) {
+     fprintf(stderr, "rgds bridge: command %s %s\n", token, what);
+-    if (!strcmp(what, "save")) {
++    if (getenv("RGDS_CTR_WIRELESS") &&
++        (!strcmp(what, "save") || !strcmp(what, "save-quit") || !strcmp(what, "load"))) {
++        answer(token, "save-net");
++    } else if (!strcmp(what, "save")) {
+         start_save(token, false);
+     } else if (!strcmp(what, "save-quit") || (!strcmp(what, "quit") && g.autosave)) {
+         start_save(token, true);

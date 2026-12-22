@@ -83,6 +83,7 @@ public:
     u32 gap_n = 0;
     u32 direct = 0;    // frames with no resolve
     u32 fog_inert = 0; // of those, fog frames whose fog could not show (vk_lean.cpp)
+    u32 vfog = 0;      // of those, fog frames whose polygons fogged themselves
   }; // gap: submit to the first read of that frame   // lat: submit to signal, exact from blocking waits
 
   Stats stats(bool reset);

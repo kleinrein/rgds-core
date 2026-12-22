@@ -9,7 +9,7 @@ look, language and DS name.
 
 ## Adding profiles
 
-Add one in **Settings → Profiles** (up to six). With one person nothing changes: no extra screen, and no file moves.
+Add one in **Settings → Profiles** (up to six). With one person, startup goes straight Home unless you set a PIN.
 
 Once there are two, **Who's playing?** opens at startup (you can turn that off), and a chip on Home's bottom bar changes
 who is playing. On Home's carousel layout use **Settings → Profiles → Change who's playing**.
@@ -42,8 +42,10 @@ unlocks and friends. Older activity counts too. Removing a game, photo or friend
 | Games with no rating | Shown | Shown | Hidden | Hidden |
 
 **Kid.** Only games that fit the age are shown. Theme, Display, Sound, Statistics, Profiles (switching) and Power off
-stay open; everything else in Settings asks for the owner's PIN. Ports, Apps, Get apps, Homebrew, chat, cheats and
-local wireless are off, each with a switch on the profile's page.
+stay open; everything else in Settings asks for the owner's PIN. Ports, Apps, Get apps, Homebrew, Chat, Cheats,
+and Local wireless each have a switch on the profile's page and start off. With Local wireless on, enable
+**Add friends without PIN** to let this child send and accept Nearby friend requests without the owner's PIN.
+Other settings stay locked.
 
 **Little kid.** The whole launcher is one screen: every game it may play, as big pictures, six to a page, in name order.
 
@@ -75,7 +77,9 @@ profiles. The filter sheet's **Hidden games** brings them back.
 A four-digit PIN keeps a child out of the settings and other profiles. Set the owner's on the owner's page under
 **Settings → Profiles**; without it a Kid profile is filtered but **not locked**, and its page says so.
 
-- Any profile can have its own PIN. A profile without one is still guarded by the owner's PIN against a Kid.
+- A profile's PIN is required at startup and when switching to it, even from the owner profile.
+  Turning off **Who's playing?** skips the picker but still asks for the PIN. An adult without a PIN uses
+  the owner's PIN at startup and when switching from a Kid profile.
 - On the PIN pad, **X** deletes a digit; **B** deletes one, or leaves when the pad is empty.
 - After five wrong tries you wait 30 seconds, doubling up to 5 minutes, even across restarts.
 - **Forgot it?** On a computer, create an empty file named `reset-pin` in the card's `rgds` folder. The next start

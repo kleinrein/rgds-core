@@ -1,0 +1,16 @@
+Fold unsigned greater-than-or-equal jumps emitted by BeginIf(CONDITION_BL).
+The fallback assertion is disabled in release builds and the original code
+would replace a taken jump with a no-op for two constant operands.
+
+--- a/deps/CodeGen/src/Jitter_Optimize.cpp
++++ b/deps/CodeGen/src/Jitter_Optimize.cpp
+@@ -633,6 +633,9 @@
+ 				break;
+ 			case CONDITION_BL:
+ 				result = static_cast<uint32>(src1cst->m_valueLow) < static_cast<uint32>(src2cst->m_valueLow);
++				break;
++			case CONDITION_AE:
++				result = static_cast<uint32>(src1cst->m_valueLow) >= static_cast<uint32>(src2cst->m_valueLow);
+ 				break;
+ 			case CONDITION_LE:
+ 				result = static_cast<int32>(src1cst->m_valueLow) <= static_cast<int32>(src2cst->m_valueLow);

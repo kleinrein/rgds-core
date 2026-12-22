@@ -1382,6 +1382,7 @@ Homebrew	Homebrew
 Chat	Sohbet
 Cheats	Hileler
 Local wireless	Yerel kablosuz
+Add friends without PIN	PIN olmadan arkadaş ekle
 Set a PIN	PIN belirle
 Change the PIN	PIN'i değiştir
 Remove the PIN	PIN'i kaldır
@@ -2366,3 +2367,133 @@ Charge above 15% first.	Önce %15’in üzerine şarj edin.
 Close Beam first.	Önce Beam’i kapatın.
 For Nintendo WFC games, scroll down to Online play.	Nintendo WFC için aşağıda Çevrimiçi oyun seçeneğine git.
 Choose a service, then connect from the game's Nintendo WFC menu over Wi-Fi.	Bir hizmet seç ve oyunun Nintendo WFC menüsünden Wi-Fi ile bağlan.
+Fine RGB stripes and a soft LCD grid.	İnce RGB şeritleri ve yumuşak LCD ızgarası.
+CRT scanlines and a fine phosphor mask.	CRT tarama çizgileri ve ince fosfor maskesi.
+Variation	Çeşit
+Pixel	Piksel
+Rounded	Yuvarlak
+Style	Stil
+Lift	Kaldır
+Waves	Dalga
+Theme motion	Tema hareketi
+World default	Tema varsayılanı
+Browse motions	Hareketler
+Replay	Tekrar oynat
+Forward	İleri
+Interface animations are off	Arayüz animasyonları kapalı
+Preview only · View transitions are off	Yalnızca önizleme · Geçişler kapalı
+Controls bounce gently into place	Düğmeler hafifçe sekerek yerleşir
+Slide sideways with a soft shadow	Yumuşak bir gölgeyle yana kayar
+Pages grow and fade into focus	Sayfalar büyüyerek belirir
+Lift a page from below and drop it back	Sayfa alttan yükselip geri düşer
+Reveal the next page with a rolling wave	Dalga sonraki sayfayı açar
+Core Pulse	Çekirdek atışı
+Rising Tide	Yükselen gelgit
+Passing Train	Geçen tren
+Shutter	Deklanşör
+Pond Ripples	Su halkaları
+Petal Pop	Çiçek yağmuru
+Starting Grid	Başlangıç çizgisi
+Envelope Fold	Zarf katlama
+Curtains	Perdeler
+Coronation	Taç giyme
+Pixel Steps	Piksel basamakları
+Vinyl Groove	Plak izi
+Orbit	Yörünge
+Ridgeline	Dağ sırtı
+Falling Leaves	Düşen yapraklar
+Page Turn	Sayfa çevirme
+Neon Split	Neon ayrımı
+Pool Splash	Su sıçraması
+Data Scan	Veri taraması
+Player	Oyuncu
+Earned	Kazanılan
+No friends yet	Henüz arkadaş yok
+Opening…	Açılıyor…
+Restart game	Oyunu yeniden başlat
+Leave session	Oturumdan ayrıl
+Play now	Şimdi oyna
+Invite	Davet et
+Decline	Reddet
+Nearby chat	Yakındaki sohbet
+Direct link	Doğrudan bağlantı
+Starting Bluetooth…	Bluetooth başlatılıyor…
+Closing…	Kapatılıyor…
+Connecting temporarily replaces Wi-Fi on both devices.	Bağlantı iki cihazda da geçici olarak Wi-Fi yerine geçer.
+Press Y on both handhelds to chat.	Sohbet için iki cihazda da Y tuşuna basın.
+Press Y on both handhelds to connect by Bluetooth.	Bluetooth bağlantısı için iki cihazda da Y tuşuna basın.
+Use the same Wi-Fi or press Y on both handhelds.	Aynı Wi-Fi ağını kullanın veya iki cihazda da Y tuşuna basın.
+No Wi-Fi · Y for Bluetooth	Wi-Fi yok · Bluetooth için Y
+Phone or computer	Telefon veya PC
+Send files	Dosya gönder
+Offline	Çevrimdışı
+Receiving	Alınıyor
+Hotspot	Erişim noktası
+Create hotspot	Erişim noktası kur
+Stop hotspot	Erişim noktasını kapat
+Use Wi-Fi	Wi-Fi kullan
+Restore Wi-Fi	Wi-Fi bağlantısını geri yükle
+Choose a network	Ağ seç
+No router needed	Modem gerekmez
+Allow downloads	İndirmelere izin ver
+Screenshots and exported saves	Ekran görüntüleri ve dışa aktarılan kayıtlar
+Pairing code	Eşleştirme kodu
+Hide code	Kodu gizle
+Show pairing code	Eşleştirme kodunu göster
+Show Wi-Fi code	Wi-Fi kodunu göster
+Show link	Bağlantıyı göster
+Already joined?	Zaten bağlı mı?
+Join another device	Başka cihaz bağla
+Stop transfer	Aktarımı durdur
+Open library	Kitaplığı aç
+Close Beam	Beam’i kapat
+Scan to join	Katılmak için tara
+Scan again	Tekrar tara
+Scan to connect	Bağlanmak için tara
+Transfer complete	Aktarım tamamlandı
+Ready to Beam?	Beam hazır mı?
+Starting Beam…	Beam başlatılıyor…
+Restoring Wi-Fi…	Wi-Fi geri yükleniyor…
+Stop receiving files?	Dosya alımı durdurulsun mu?
+Keep receiving	Almaya devam et
+Stop and close	Durdur ve kapat
+Join Wi-Fi or create a hotspot first	Önce Wi-Fi ağına bağlanın veya erişim noktası kurun
+Leave Wi-Fi until Beam closes?	Beam kapanana kadar Wi-Fi kesilsin mi?
+Finish the transfer first	Önce aktarımı tamamlayın
+Or join this network	Veya bu ağa katılın
+Or open in a browser	Veya tarayıcıda açın
+Stay connected even if your device says “No internet”.	İnternet olmasa da bağlantıyı koruyun.
+Keep this hotspot connected while sending files.	Gönderirken erişim noktasına bağlı kalın.
+Connect both devices to the same Wi-Fi.	İki cihazı aynı Wi-Fi ağına bağlayın.
+Beam needs attention	Beam’i kontrol edin
+Choose files on your phone or computer.	Telefonda veya bilgisayarda dosya seçin.
+Create a hotspot below. No router needed.	Aşağıdan modemsiz erişim noktası kurun.
+Keep this screen open.	Bu ekranı açık tutun.
+Hotspot stopped	Erişim noktası kapatıldı
+you	sen
+Use Bluetooth in the PictoChat lobby.	PictoChat lobisinde Bluetooth kullanın.
+Turn on Nearby and allow wireless first.	Yakında’yı açıp kablosuz bağlantıya izin verin.
+Finish using the radio first.	Önce kablosuz bağlantıyı sonlandırın.
+Direct link ended.	Doğrudan bağlantı sona erdi.
+Press Y in the other PictoChat lobby.	Diğer PictoChat lobisinde Y tuşuna basın.
+Press Y in Nearby on the other handheld.	Diğer cihazda Yakında’da Y tuşuna basın.
+Check the four characters on their screen.	Diğer ekrandaki dört karakteri kontrol edin.
+Connect two handhelds without a router	İki cihazı modemsiz bağlayın
+Open Bluetooth in both chat lobbies.	İki sohbet lobisinde de Bluetooth’u açın.
+Invite on one and accept on the other.	Birinde davet edin, diğerinde kabul edin.
+There is nothing to rewind to yet. Play on for a few seconds.	Henüz geri sarılacak bir an yok. Birkaç saniye daha oynayın.
+Rewind is available when a game runs with DSCore or RG DS Play.	DSCore veya RG DS Play ile çalışan oyunlarda geri sarabilirsiniz.
+Gathering the moments…	Anlar yükleniyor…
+Pick a moment, then play on from it. B goes back to where you are.	Devam etmek için bir an seçin. B ile şu ana dönün.
+Play on for a few seconds, then come back	Birkaç saniye daha oynayıp geri gelin
+Skip 10	10 atla
+Play from here	Buradan
+Leave the session	Oturumdan ayrıl
+Stay in the session	Oturumda kal
+Play on alone	Tek başına devam et
+Hosting, waiting for another DS	Oturum açık, başka bir DS bekleniyor
+In a session, waiting for the host	Oturumda, ev sahibi bekleniyor
+Local wireless and online play for this game	Yerel kablosuz ve çevrimiçi oyun
+Play on alone or return home	Tek başına devam et veya ana ekrana dön
+Start again from the game's own save	Oyunun kendi kaydından başla
+Start the game with these settings	Oyunu bu ayarlarla başlat

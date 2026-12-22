@@ -118,6 +118,7 @@ bool App::beam_starting() {
 
 // Starts the helper if it is not running; it leaves by itself once Beam is neither visible nor moving anything.
 void App::beam_start() {
+    direct_stop();
     pocket_stop();
     if (beam.child > 0 && waitpid(beam.child, nullptr, WNOHANG) == 0) {
         return;
@@ -382,7 +383,7 @@ std::string App::beam_tile_state() {
         return std::to_string(int(st.fraction() * 100)) + "%";
     }
     if (!st.visible) {
-        return locale.text(beam_starting() ? "Starting…" : "Off");
+        return locale.text(beam_starting() ? "Starting…" : kid_locked() ? "Off" : "Send files");
     }
     if (!st.peers.empty()) {
         return st.peers.size() == 1 ? st.peers[0].name
@@ -634,7 +635,7 @@ int App::beam_list_count() {
 int App::beam_buttons() const {
     switch (beam.shown) {
     case beam::View::People:
-        return 1; // the switch
+        return kid_locked() ? 1 : 2; // nearby switch and browser transfers
     case beam::View::Games:
         return 2; // back, Send
     case beam::View::Incoming:
@@ -652,6 +653,8 @@ void App::beam_choose(int row) {
             const bool on = !st.visible && !beam_starting();
             beam_visible(on);
             sound_intent(on ? MenuCue::Enable : MenuCue::Disable);
+        } else if (row == 1 && !kid_locked() && st.job.empty()) {
+            beam_files_open();
         } else if (row >= 2 && row - 2 < int(st.peers.size())) {
             beam_choose_peer(st.peers[size_t(row - 2)]);
         }
@@ -752,6 +755,9 @@ void App::beam_key(int code) {
     if (code == 2 || code == 4) {
         return beam_choose(f);
     }
+    if (code == 11 && v == beam::View::People && buttons == 2) {
+        return beam_choose(1);
+    }
     if (code == 11 && v == beam::View::Games) {
         return beam_choose(1); // X sends
     }
@@ -810,7 +816,10 @@ int App::beam_hit(int x, int y) {
     if (v == beam::View::People || v == beam::View::Games) {
         if (y < box.y + beam_head) {
             if (v == beam::View::People) {
-                return x >= box.x + box.w - 140 ? 0 : -1;
+                if (x >= box.x + box.w - 94) {
+                    return 0;
+                }
+                return !kid_locked() && x >= box.x + box.w - 310 ? 1 : -1;
             }
             if (x >= box.x + beam_pill_x && x < box.x + beam_pill_x + beam_pill_w) {
                 return beam_tab_hit;
@@ -938,7 +947,15 @@ void App::beam_draw_sheet(SDL_Renderer* r, SDL_Rect box, bool live) {
             } else {
                 sub = beam_t(locale, "Others nearby see you as {0}", st.me.empty() ? "RG DS" : st.me);
             }
-            raw_label(r, sub, box.x + 54, box.y + 36, 14, "muted", box.w - 54 - 150);
+            raw_label(r, sub, box.x + 54, box.y + 36, 14, "muted", box.w - 54 - 314);
+            if (!kid_locked()) {
+                const int x = box.x + box.w - 306;
+                if (live && cc.keys && cc.sheet_focus == 1) {
+                    round_rect(r, x - 4, box.y + 6, 214, 48, 24, "focus");
+                }
+                round_rect(r, x, box.y + 10, 206, 40, 20, "accent");
+                raw_label(r, "X  " + locale.text("Phone or computer"), x + 16, box.y + 19, 16, "on_accent", 178);
+            }
             const int sx = box.x + box.w - 76;
             if (live && cc.keys && cc.sheet_focus == 0) {
                 round_rect(r, sx - 6, box.y + 12, 56, 40, 20, "focus");

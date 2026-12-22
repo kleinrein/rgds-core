@@ -73,11 +73,11 @@ class UiConsistencyTests(unittest.TestCase):
             '100 key Down\n200 key Down\n300 key A\n400 key A\n', 'view_animations=1\n',
             ('--settings', '--section', 'motion')
         )
-        self.assertEqual(r['view_transition_style'], 'spring')
+        self.assertEqual(r['view_transition_style'], 'theme')
         r = self.run_ui(
             '100 key Down\n200 key Down\n300 key Right\n', 'view_animations=1\n', ('--settings', '--section', 'motion')
         )
-        self.assertEqual(r['view_transition_style'], 'push')
+        self.assertEqual(r['view_transition_style'], 'spring')
 
     def test_a_still_toggles_the_two_switches_above_the_choices(self):
         r = self.run_ui('100 key A\n', 'animations=1\nview_animations=1\n', ('--settings', '--section', 'motion'))

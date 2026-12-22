@@ -1382,6 +1382,7 @@ Homebrew	Homebrew
 Chat	聊天
 Cheats	作弊码
 Local wireless	本地无线
+Add friends without PIN	添加好友无需 PIN 码
 Set a PIN	设置 PIN
 Change the PIN	更改 PIN
 Remove the PIN	移除 PIN
@@ -2366,3 +2367,133 @@ Charge above 15% first.	请先充电至 15% 以上。
 Close Beam first.	请先关闭 Beam。
 For Nintendo WFC games, scroll down to Online play.	要玩 Nintendo WFC 游戏，请向下滚动到“支持联机”。
 Choose a service, then connect from the game's Nintendo WFC menu over Wi-Fi.	选择服务，然后从游戏的 Nintendo WFC 菜单通过 Wi-Fi 连接。
+Fine RGB stripes and a soft LCD grid.	细密的 RGB 条纹和柔和的液晶网格。
+CRT scanlines and a fine phosphor mask.	CRT 扫描线和精细的荧光粉遮罩。
+Variation	变体
+Pixel	像素
+Rounded	圆体
+Style	样式
+Lift	升降
+Waves	波浪
+Theme motion	主题动效
+World default	主题默认
+Browse motions	浏览动效
+Replay	重播
+Forward	前进
+Interface animations are off	界面动画已关闭
+Preview only · View transitions are off	仅预览 · 页面切换动画已关闭
+Controls bounce gently into place	控件轻轻弹回原位
+Slide sideways with a soft shadow	带柔和阴影的横向滑动
+Pages grow and fade into focus	页面逐渐放大并显现
+Lift a page from below and drop it back	页面从下方升起再落下
+Reveal the next page with a rolling wave	波浪滚动，显示下一页
+Core Pulse	核心脉动
+Rising Tide	涨潮
+Passing Train	列车驶过
+Shutter	快门
+Pond Ripples	池塘波纹
+Petal Pop	花瓣绽放
+Starting Grid	起跑格
+Envelope Fold	信封折叠
+Curtains	窗帘
+Coronation	加冕
+Pixel Steps	像素台阶
+Vinyl Groove	唱片纹路
+Orbit	轨道
+Ridgeline	山脊
+Falling Leaves	落叶
+Page Turn	翻页
+Neon Split	霓虹分割
+Pool Splash	水花飞溅
+Data Scan	数据扫描
+Player	玩家
+Earned	已获得
+No friends yet	还没有好友
+Opening…	正在打开…
+Restart game	重新开始游戏
+Leave session	离开会话
+Play now	立即游玩
+Invite	邀请
+Decline	拒绝
+Nearby chat	附近聊天
+Direct link	直连
+Starting Bluetooth…	正在启动蓝牙…
+Closing…	正在关闭…
+Connecting temporarily replaces Wi-Fi on both devices.	连接会暂时替代两台设备的 Wi-Fi。
+Press Y on both handhelds to chat.	在两台设备上按 Y 聊天。
+Press Y on both handhelds to connect by Bluetooth.	在两台设备上按 Y 通过蓝牙连接。
+Use the same Wi-Fi or press Y on both handhelds.	使用同一 Wi-Fi 或在两台设备上按 Y。
+No Wi-Fi · Y for Bluetooth	无 Wi-Fi · 按 Y 使用蓝牙
+Phone or computer	手机或电脑
+Send files	发送文件
+Offline	离线
+Receiving	正在接收
+Hotspot	热点
+Create hotspot	创建热点
+Stop hotspot	关闭热点
+Use Wi-Fi	使用 Wi-Fi
+Restore Wi-Fi	恢复 Wi-Fi
+Choose a network	选择网络
+No router needed	无需路由器
+Allow downloads	允许下载
+Screenshots and exported saves	截图和导出的存档
+Pairing code	配对码
+Hide code	隐藏配对码
+Show pairing code	显示配对码
+Show Wi-Fi code	显示 Wi-Fi 码
+Show link	显示链接
+Already joined?	已加入？
+Join another device	连接其他设备
+Stop transfer	停止传输
+Open library	打开游戏库
+Close Beam	关闭 Beam
+Scan to join	扫码加入
+Scan again	再次扫码
+Scan to connect	扫码连接
+Transfer complete	传输完成
+Ready to Beam?	准备好使用 Beam 了吗？
+Starting Beam…	正在启动 Beam…
+Restoring Wi-Fi…	正在恢复 Wi-Fi…
+Stop receiving files?	停止接收文件？
+Keep receiving	继续接收
+Stop and close	停止并关闭
+Join Wi-Fi or create a hotspot first	请先连接 Wi-Fi 或创建热点
+Leave Wi-Fi until Beam closes?	断开 Wi-Fi 直到关闭 Beam？
+Finish the transfer first	请先完成传输
+Or join this network	或加入此网络
+Or open in a browser	或在浏览器中打开
+Stay connected even if your device says “No internet”.	即使提示无法上网，也请保持连接。
+Keep this hotspot connected while sending files.	发送文件时请保持连接此热点。
+Connect both devices to the same Wi-Fi.	请将两台设备连接到同一 Wi-Fi。
+Beam needs attention	请检查 Beam
+Choose files on your phone or computer.	请在手机或电脑上选择文件。
+Create a hotspot below. No router needed.	在下方创建热点，无需路由器。
+Keep this screen open.	请保持此页面打开。
+Hotspot stopped	热点已关闭
+you	你
+Use Bluetooth in the PictoChat lobby.	请在 PictoChat 大厅使用蓝牙。
+Turn on Nearby and allow wireless first.	请先开启附近功能并允许无线连接。
+Finish using the radio first.	请先结束无线通信。
+Direct link ended.	直连已结束。
+Press Y in the other PictoChat lobby.	请在另一台设备的 PictoChat 大厅按 Y。
+Press Y in Nearby on the other handheld.	请在另一台设备的“附近”中按 Y。
+Check the four characters on their screen.	请核对对方屏幕上的四个字符。
+Connect two handhelds without a router	无需路由器即可连接两台设备
+Open Bluetooth in both chat lobbies.	在两个聊天大厅中打开蓝牙。
+Invite on one and accept on the other.	在一台设备上邀请，在另一台上接受。
+There is nothing to rewind to yet. Play on for a few seconds.	暂时无法倒带，请再玩几秒。
+Rewind is available when a game runs with DSCore or RG DS Play.	使用 DSCore 或 RG DS Play 运行游戏时可倒带。
+Gathering the moments…	正在加载片段…
+Pick a moment, then play on from it. B goes back to where you are.	选择一个时刻继续游戏。按 B 返回当前时刻。
+Play on for a few seconds, then come back	再玩几秒后回来
+Skip 10	跳过 10
+Play from here	从此处玩
+Leave the session	离开会话
+Stay in the session	留在会话中
+Play on alone	继续单人游戏
+Hosting, waiting for another DS	已创建会话，等待另一台 DS
+In a session, waiting for the host	已加入，正在等待主机
+Local wireless and online play for this game	此游戏的本地无线和在线联机
+Play on alone or return home	继续单人游戏或返回主页
+Start again from the game's own save	从游戏自身的存档重新开始
+Start the game with these settings	使用这些设置启动游戏

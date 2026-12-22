@@ -6,6 +6,7 @@ import struct
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 BINARY = ROOT / 'build/host/rgds-launcher'
@@ -158,6 +159,19 @@ class PictoChatUiTests(unittest.TestCase):
         self.assertGreater(self.count(b_screen, BLUE, *self.LOG), 100, 'next to his own')
         self.assertGreater(self.count(a_screen, BLUE, *self.LOG), 100, "Anna sees Bjorn's reply in his colour")
         self.assertGreater(self.count(a_screen, RED, *self.LOG), 100, 'and still her own message')
+
+    def test_bluetooth_chat_from_unrelated_lobbies(self):
+        start = '100 key A\n160 key-up A\n' + tap(310, 452, 550)
+        # The starting UDP targets are unused. Only accepting a Bluetooth invite connects the two.
+        first = start + tap(480, 370, 2000) + '5200 text Hi Bjorn\n' + tap(*SEND, 5400)
+        second = start + tap(480, 370, 3200) + '6200 text Hi Anna\n' + tap(*SEND, 6400)
+        with patch.dict(os.environ, RGDS_DIRECT_AIR=str(self.root / 'air')):
+            a = self.handheld('Anna', 2, first, 8)
+            b = self.handheld('Bjorn', 11, second, 8)
+        _, left = self.finish(a)
+        _, right = self.finish(b)
+        self.assertGreater(self.count(left, BLUE, *self.LOG), 100)
+        self.assertGreater(self.count(right, RED, *self.LOG), 100)
 
     def test_the_scrollbar_thumb_moves_when_the_log_is_scrolled_back(self):
         sends = ''.join(

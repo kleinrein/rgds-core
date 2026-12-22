@@ -1382,6 +1382,7 @@ Homebrew	Homebrew
 Chat	Chat
 Cheats	Codes de triche
 Local wireless	Sans fil local
+Add friends without PIN	Ajouter des amis sans PIN
 Set a PIN	Définir un code PIN
 Change the PIN	Changer le code PIN
 Remove the PIN	Supprimer le code PIN
@@ -2366,3 +2367,133 @@ Charge above 15% first.	Chargez au-delà de 15 % pour commencer.
 Close Beam first.	Fermez d’abord Beam.
 For Nintendo WFC games, scroll down to Online play.	Pour Nintendo WFC, descends jusqu’à Jeu en ligne.
 Choose a service, then connect from the game's Nintendo WFC menu over Wi-Fi.	Choisis un service et connecte-toi en Wi-Fi depuis le menu Nintendo WFC du jeu.
+Fine RGB stripes and a soft LCD grid.	Fines bandes RVB et grille LCD discrète.
+CRT scanlines and a fine phosphor mask.	Lignes de balayage CRT et masque de phosphore fin.
+Variation	Variante
+Pixel	Pixel
+Rounded	Arrondie
+Style	Style
+Lift	Lever
+Waves	Vagues
+Theme motion	Animation du thème
+World default	Par défaut du thème
+Browse motions	Voir les effets
+Replay	Rejouer
+Forward	Suivant
+Interface animations are off	Animations de l’interface désactivées
+Preview only · View transitions are off	Aperçu seul · Transitions désactivées
+Controls bounce gently into place	Les boutons rebondissent doucement
+Slide sideways with a soft shadow	Glissement latéral avec une ombre douce
+Pages grow and fade into focus	Les pages s’agrandissent en fondu
+Lift a page from below and drop it back	La page monte du bas puis redescend
+Reveal the next page with a rolling wave	Une vague dévoile la page suivante
+Core Pulse	Pulsation centrale
+Rising Tide	Marée montante
+Passing Train	Passage du train
+Shutter	Obturateur
+Pond Ripples	Ronds dans l’eau
+Petal Pop	Pluie de pétales
+Starting Grid	Grille de départ
+Envelope Fold	Pli d’enveloppe
+Curtains	Rideaux
+Coronation	Couronnement
+Pixel Steps	Marches en pixels
+Vinyl Groove	Sillon du vinyle
+Orbit	Orbite
+Ridgeline	Ligne de crête
+Falling Leaves	Feuilles mortes
+Page Turn	Page tournée
+Neon Split	Fente néon
+Pool Splash	Éclaboussure
+Data Scan	Analyse des données
+Player	Joueur
+Earned	Obtenu
+No friends yet	Pas encore d’amis
+Opening…	Ouverture…
+Restart game	Relancer le jeu
+Leave session	Quitter la session
+Play now	Jouer
+Invite	Inviter
+Decline	Refuser
+Nearby chat	Chat à proximité
+Direct link	Liaison directe
+Starting Bluetooth…	Démarrage du Bluetooth…
+Closing…	Fermeture…
+Connecting temporarily replaces Wi-Fi on both devices.	La liaison remplace temporairement le Wi-Fi des deux appareils.
+Press Y on both handhelds to chat.	Appuyez sur Y sur les deux consoles pour discuter.
+Press Y on both handhelds to connect by Bluetooth.	Appuyez sur Y sur les deux consoles pour le Bluetooth.
+Use the same Wi-Fi or press Y on both handhelds.	Utilisez le même Wi-Fi ou appuyez sur Y sur les deux consoles.
+No Wi-Fi · Y for Bluetooth	Sans Wi-Fi · Y pour Bluetooth
+Phone or computer	Mobile ou PC
+Send files	Envoyer des fichiers
+Offline	Hors ligne
+Receiving	Réception
+Hotspot	Point d’accès
+Create hotspot	Créer un point d’accès
+Stop hotspot	Arrêter le point d’accès
+Use Wi-Fi	Utiliser le Wi-Fi
+Restore Wi-Fi	Rétablir le Wi-Fi
+Choose a network	Choisir un réseau
+No router needed	Sans routeur
+Allow downloads	Autoriser les téléchargements
+Screenshots and exported saves	Captures et sauvegardes exportées
+Pairing code	Code de jumelage
+Hide code	Masquer le code
+Show pairing code	Voir le code de jumelage
+Show Wi-Fi code	Voir le code Wi-Fi
+Show link	Voir le lien
+Already joined?	Déjà connecté ?
+Join another device	Ajouter un appareil
+Stop transfer	Arrêter le transfert
+Open library	Ouvrir la bibliothèque
+Close Beam	Fermer Beam
+Scan to join	Scanner pour rejoindre
+Scan again	Scanner à nouveau
+Scan to connect	Scanner pour connecter
+Transfer complete	Transfert terminé
+Ready to Beam?	Prêt pour Beam ?
+Starting Beam…	Démarrage de Beam…
+Restoring Wi-Fi…	Rétablissement du Wi-Fi…
+Stop receiving files?	Arrêter la réception des fichiers ?
+Keep receiving	Continuer à recevoir
+Stop and close	Arrêter et fermer
+Join Wi-Fi or create a hotspot first	Rejoignez un Wi-Fi ou créez un point d’accès
+Leave Wi-Fi until Beam closes?	Couper le Wi-Fi jusqu’à la fermeture de Beam ?
+Finish the transfer first	Terminez d’abord le transfert
+Or join this network	Ou rejoignez ce réseau
+Or open in a browser	Ou ouvrez dans un navigateur
+Stay connected even if your device says “No internet”.	Restez connecté même si « Pas d’Internet » s’affiche.
+Keep this hotspot connected while sending files.	Restez connecté à ce point d’accès pendant l’envoi.
+Connect both devices to the same Wi-Fi.	Reliez les deux appareils au même Wi-Fi.
+Beam needs attention	Vérifiez Beam
+Choose files on your phone or computer.	Choisissez les fichiers sur mobile ou ordinateur.
+Create a hotspot below. No router needed.	Créez un point d’accès ci-dessous sans routeur.
+Keep this screen open.	Gardez cet écran ouvert.
+Hotspot stopped	Point d’accès arrêté
+you	vous
+Use Bluetooth in the PictoChat lobby.	Utilisez Bluetooth dans le salon PictoChat.
+Turn on Nearby and allow wireless first.	Activez À proximité et autorisez le sans-fil.
+Finish using the radio first.	Terminez d’abord la liaison sans fil.
+Direct link ended.	Liaison directe terminée.
+Press Y in the other PictoChat lobby.	Appuyez sur Y dans l’autre salon PictoChat.
+Press Y in Nearby on the other handheld.	Appuyez sur Y dans À proximité sur l’autre console.
+Check the four characters on their screen.	Vérifiez les quatre caractères sur son écran.
+Connect two handhelds without a router	Reliez deux consoles sans routeur
+Open Bluetooth in both chat lobbies.	Ouvrez Bluetooth dans les deux salons.
+Invite on one and accept on the other.	Invitez sur l’une et acceptez sur l’autre.
+There is nothing to rewind to yet. Play on for a few seconds.	Rien à rembobiner pour le moment. Jouez encore quelques secondes.
+Rewind is available when a game runs with DSCore or RG DS Play.	Le retour en arrière est disponible avec DSCore ou RG DS Play.
+Gathering the moments…	Chargement des instants…
+Pick a moment, then play on from it. B goes back to where you are.	Choisissez un instant pour reprendre. B revient au présent.
+Play on for a few seconds, then come back	Jouez encore quelques secondes puis revenez
+Skip 10	Saut de 10
+Play from here	Reprendre
+Leave the session	Quitter la session
+Stay in the session	Rester dans la session
+Play on alone	Continuer en solo
+Hosting, waiting for another DS	Hôte en attente d’une autre DS
+In a session, waiting for the host	En session, en attente de l’hôte
+Local wireless and online play for this game	Jeu sans fil local et en ligne
+Play on alone or return home	Continuer en solo ou revenir à l’accueil
+Start again from the game's own save	Repartir de la sauvegarde du jeu
+Start the game with these settings	Lancer le jeu avec ces réglages

@@ -56,11 +56,12 @@ private:
     std::string path_;
     mutable std::mutex lock_;
     std::condition_variable wake_, idle_;
-    std::thread thread_;
     std::vector<uint8_t> pending_;
     bool has_pending_ = false, writing_ = false, quit_ = false;
     int written_ = 0;
     std::string error_;
+    // Last: the thread reads everything above from its first instruction.
+    std::thread thread_;
 };
 
 } // namespace play

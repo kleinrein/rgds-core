@@ -1,0 +1,152 @@
+Index the existing OpenGL palette list by exact unmodified contents. Keep texture ranges in slot order for faster GS dirty checks. Slot ownership follows the fixed cache entries through LRU list moves.
+
+--- a/Source/gs/GSH_OpenGL/GSH_OpenGL.h
++++ b/Source/gs/GSH_OpenGL/GSH_OpenGL.h
+@@ -1,6 +1,7 @@
+ #pragma once
+ 
+ #include <list>
++#include <string_view>
+ #include <unordered_map>
+ #include "../GSHandler.h"
+ #include "../GsDebuggerInterface.h"
+@@ -430,6 +431,9 @@
+ 
+ 	TextureCache m_textureCache;
+ 	PaletteList m_paletteCache;
++	// Keys borrow the stable contents of each palette. Splicing the LRU
++	// leaves its iterators valid. Erase keys before overwriting entries.
++	std::unordered_map<std::string_view, PaletteList::iterator> m_paletteIndex;
+ 	FramebufferList m_framebuffers;
+ 	DepthbufferList m_depthbuffers;
+ 
+--- a/Source/gs/GSH_OpenGL/GSH_OpenGL_Texture.cpp
++++ b/Source/gs/GSH_OpenGL/GSH_OpenGL_Texture.cpp
+@@ -736,32 +736,29 @@
+ 	return 0;
+ }
+ 
++static std::string_view PaletteKey(const uint32* contents, unsigned int count)
++{
++	return {reinterpret_cast<const char*>(contents), count * sizeof(uint32)};
++}
++
+ GLuint CGSH_OpenGL::PalCache_Search(unsigned int entryCount, const uint32* contents)
+ {
+-	for(auto paletteIterator(m_paletteCache.begin());
+-	    paletteIterator != m_paletteCache.end(); paletteIterator++)
+-	{
+-		const auto& palette = *paletteIterator;
+-
+-		if(palette->m_texture == 0) continue;
+-
+-		unsigned int palEntryCount = palette->m_isIDTEX4 ? 16 : 256;
+-		if(palEntryCount != entryCount) continue;
+-
+-		if(memcmp(contents, palette->m_contents, sizeof(uint32) * entryCount) != 0) continue;
+-
+-		palette->m_live = true;
+-
+-		m_paletteCache.splice(m_paletteCache.begin(), m_paletteCache, paletteIterator);
+-		return palette->m_texture;
+-	}
+-
+-	return 0;
++	auto found = m_paletteIndex.find(PaletteKey(contents, entryCount));
++	if(found == m_paletteIndex.end()) return 0;
++	auto entry = found->second;
++	const auto& palette = *entry;
++	palette->m_live = true;
++	m_paletteCache.splice(m_paletteCache.begin(), m_paletteCache, entry);
++	return palette->m_texture;
+ }
+ 
+ void CGSH_OpenGL::PalCache_Insert(const TEX0& tex0, const uint32* contents, GLuint textureHandle)
+ {
+ 	auto texture = *m_paletteCache.rbegin();
++	if(texture->m_texture != 0)
++	{
++		m_paletteIndex.erase(PaletteKey(texture->m_contents, texture->m_isIDTEX4 ? 16 : 256));
++	}
+ 	texture->Free();
+ 
+ 	unsigned int entryCount = CGsPixelFormats::IsPsmIDTEX4(tex0.nPsm) ? 16 : 256;
+@@ -774,6 +771,10 @@
+ 	memcpy(texture->m_contents, contents, entryCount * sizeof(uint32));
+ 
+ 	m_paletteCache.splice(m_paletteCache.begin(), m_paletteCache, std::prev(m_paletteCache.end()));
++	if(textureHandle != 0)
++	{
++		m_paletteIndex.emplace(PaletteKey(texture->m_contents, entryCount), m_paletteCache.begin());
++	}
+ }
+ 
+ void CGSH_OpenGL::PalCache_Invalidate(uint32 csa)
+@@ -787,6 +788,7 @@
+ 
+ void CGSH_OpenGL::PalCache_Flush()
+ {
++	m_paletteIndex.clear();
+ 	std::for_each(std::begin(m_paletteCache), std::end(m_paletteCache),
+ 	              [](PalettePtr& palette) { palette->Free(); });
+ }
+--- a/Source/gs/GsTextureCache.h
++++ b/Source/gs/GsTextureCache.h
+@@ -20,6 +20,7 @@
+ 			m_cachedArea.ClearDirtyPages();
+ 		}
+ 
++		uint32 m_slot = 0;
+ 		uint64 m_tex0 = 0;
+ 		bool m_live = false;
+ 		CGsCachedArea m_cachedArea;
+@@ -38,6 +39,7 @@
+ 		for(unsigned int i = 0; i < MAX_TEXTURE_CACHE; i++)
+ 		{
+ 			m_textureCache.push_back(std::make_shared<CTexture>());
++			m_textureCache.back()->m_slot = i;
+ 		}
+ 	}
+ 
+@@ -77,18 +79,27 @@
+ 		texture->m_tex0 = static_cast<uint64>(tex0) & TEX0_CLUTINFO_MASK;
+ 		texture->m_textureHandle = std::move(textureHandle);
+ 		texture->m_live = true;
++		auto start = tex0.GetBufPtr();
++		m_ranges[texture->m_slot] = {start, start + texture->m_cachedArea.GetSize(), texture.get()};
+ 
+ 		m_textureCache.splice(m_textureCache.begin(), m_textureCache, std::prev(m_textureCache.end()));
+ 	}
+ 
+ 	void InvalidateRange(uint32 start, uint32 size)
+ 	{
+-		std::for_each(std::begin(m_textureCache), std::end(m_textureCache),
+-		              [start, size](TexturePtr& texture) { if(texture->m_live) { texture->m_cachedArea.Invalidate(start, size); } });
++		// Mirror CGsCachedArea's overlap check in contiguous storage. Only
++		// touch the larger texture objects when their GS memory overlaps.
++		const uint32 end = start + size;
++		for(const auto& range : m_ranges)
++		{
++			if(start >= range.end || end <= range.start) continue;
++			range.texture->m_cachedArea.Invalidate(start, size);
++		}
+ 	}
+ 
+ 	void Flush()
+ 	{
++		for(auto& range : m_ranges) range = {};
+ 		std::for_each(std::begin(m_textureCache), std::end(m_textureCache),
+ 		              [](TexturePtr& texture) { texture->Reset(); });
+ 	}
+@@ -98,4 +109,11 @@
+ 	typedef std::list<TexturePtr> TextureList;
+ 
+ 	TextureList m_textureCache;
++	struct Range
++	{
++		uint32 start;
++		uint32 end;
++		CTexture* texture;
++	};
++	Range m_ranges[MAX_TEXTURE_CACHE] = {};
+ };

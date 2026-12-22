@@ -317,6 +317,7 @@ public:
                 {"psx", {".m3u", ".cue", ".chd", ".pbp"}},
                 {"n64", {".z64", ".n64", ".v64"}},
                 {"zx", {".tzx", ".tap", ".z80", ".sna", ".szx", ".dsk", ".trd", ".scl"}},
+                {"zxnext", {".nex"}},
                 {"psp", {".iso", ".cso", ".pbp", ".chd"}},
                 {"dc", {".m3u", ".gdi", ".cdi", ".chd", ".cue"}},
                 {"gw", {".mgw"}}};
@@ -408,6 +409,21 @@ public:
         system_dir_ = system_dir;
         fbneo_ = system == "arcade" && std::filesystem::path(library).filename().string().rfind("fbneo", 0) == 0;
         save_dir_ = save_dir;
+        if (system == "zxnext") {
+            // Keep esxDOS writes apart from read-only data beside the executable, even for packed games.
+            const auto stem = std::filesystem::path(archive_path).stem().string();
+            if (stem.empty() || stem == "." || stem == "..") {
+                error = "Invalid Next game name";
+                return false;
+            }
+            save_dir_ += "/saves/zxnext/" + stem;
+            std::error_code failed;
+            std::filesystem::create_directories(save_dir_, failed);
+            if (failed) {
+                error = "Cannot create the Next save folder";
+                return false;
+            }
+        }
         if (system == "scummvm") {
             // ScummVM names a save by the kind of game ("monkey.s00", for the demo and the whole game alike, and
             // SKY-VM.000 whatever the folder): each game's saves in a folder of its own, named as the game's.
@@ -716,6 +732,10 @@ public:
                           {"fceumm_overscan_h_left", "0"},
                           {"fceumm_overscan_h_right", "0"},
                           {"fceumm_show_crosshair", "disabled"}};
+        }
+        if (system == "ps2") {
+            // The native-only Play! build sizes its framebuffer for 1x, even with developer overrides.
+            variables_["play_res_multi"] = "1x";
         }
         g_active = this;
         retro_set_environment_(environment_cb);
@@ -1685,8 +1705,8 @@ private:
         // A ScummVM game is its folder.
         if (system_ == "scummvm") {
             title_ = title_code(std::filesystem::path(rom_path_).parent_path().filename().string());
-        } else if (file.empty() && system_ != "dos" && system_ != "arcade") { // a DOS game and an arcade set go by
-                                                                              // their names: no cartridge
+        } else if (file.empty() && system_ != "dos" && system_ != "arcade" && system_ != "ps2") {
+            // PS2 discs (even small compressed ones), DOS games and arcade sets go by name.
             // No cartridge is this big. A disc image goes by its name below: reading OutRun 2006's 633 MB ISO just for
             // a CRC kept the screen dark for 16 s, and no profile names a disc by CRC.
             constexpr std::uintmax_t largest_cartridge = 128 * 1024 * 1024;
@@ -2180,10 +2200,10 @@ private:
             const auto* port = static_cast<const retro_controller_info*>(data);
             // The Spectrum's others are offered on the keyboard screen (joysticks()): Sinclair and Cursor, which games
             // without Kempston read as keys. Not the Fuller box, a peripheral Fuse resets the machine to plug in.
-            const char* wanted = system_ == "zx" ? "Kempston Joystick" : nullptr;
+            const char* wanted = (system_ == "zx" || system_ == "zxnext") ? "Kempston Joystick" : nullptr;
             if (wanted && port && port->types) {
                 zx_joysticks_.clear();
-                for (const char* name : {"Kempston", "Sinclair 1", "Sinclair 2", "Cursor"}) {
+                for (const char* name : {"Kempston", "Sinclair 1", "Sinclair 2", "Cursor", "QAOP"}) {
                     for (unsigned i = 0; i < port->num_types; ++i) {
                         if (port->types[i].desc &&
                             std::string(port->types[i].desc) == std::string(name) + " Joystick") {

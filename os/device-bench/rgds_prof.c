@@ -30,9 +30,28 @@
 struct sample {
     uint32_t tid, ms;
     uint64_t pc, lr;
+#ifdef RGDS_EVENT_PHASE
+    unsigned phase;
+#endif
+#ifdef RGDS_PROF_ARM_EE
+    // ARMSX2 30f990c113 on the Plus only, with a readable EE JIT cache.
+    uint32_t instruction, previous;
+    uint32_t dispatch_pc, at_dispatch;
+    uint64_t next_event, last_event;
+#endif
 };
 
 static struct sample* samples;
+#ifdef RGDS_EVENT_PHASE
+_Alignas(64) unsigned rgds_event_phase;
+_Static_assert(__atomic_always_lock_free(sizeof(unsigned), 0), "signal-safe phase reads required");
+#endif
+#ifdef RGDS_PROF_ARM_EE
+static _Atomic uintptr_t ee_schedule;
+void rgds_prof_ee_schedule(uintptr_t address) {
+    atomic_store_explicit(&ee_schedule, address, memory_order_release);
+}
+#endif
 static atomic_uint used;
 static char out[512];
 static atomic_int written;
@@ -141,6 +160,35 @@ static void on_prof(int sig, siginfo_t* info, void* context) {
     samples[at].ms = (uint32_t)(seconds * 1000);
     samples[at].pc = uc->uc_mcontext.pc;
     samples[at].lr = uc->uc_mcontext.regs[30];
+#ifdef RGDS_EVENT_PHASE
+    samples[at].phase = __atomic_load_n(&rgds_event_phase, __ATOMIC_RELAXED);
+#endif
+#ifdef RGDS_PROF_ARM_EE
+    // Capture before the JIT can recycle this block. Stay on this page.
+    uintptr_t pc = uc->uc_mcontext.pc;
+    if (pc >= 0x111d00000ULL && pc < 0x117d00000ULL && !(pc & 3)) {
+        const volatile uint32_t *code = (const volatile uint32_t *)pc;
+        samples[at].instruction = code[0];
+        // At DispatcherReg's final BR, w0 still holds the full guest PC.
+        // Only sample this exact pinned layout, before the branch executes.
+        if (pc == 0x111d000b8ULL && code[0] == 0xd61f0220 &&
+            code[-1] == 0xf9400231 && code[-2] == 0x8b000631 &&
+            code[-3] == 0xf8617a31 && code[-7] == 0x53107c01 &&
+            code[-8] == 0xb942aa80) {
+            samples[at].at_dispatch = 1;
+            samples[at].dispatch_pc = (uint32_t)uc->uc_mcontext.regs[0];
+        }
+        if (pc & 4095) samples[at].previous = code[-1];
+        // The EE thread is interrupted within generated code, outside
+        // the event handler. The adapter checks the build and mapping.
+        uintptr_t schedule = atomic_load_explicit(&ee_schedule, memory_order_acquire);
+        if (schedule) {
+            const volatile uint64_t *cycles = (const volatile uint64_t *)schedule;
+            samples[at].next_event = cycles[0];
+            samples[at].last_event = cycles[1];
+        }
+    }
+#endif
 }
 
 static void copy_file(const char* from, const char* to) {
@@ -165,6 +213,13 @@ static void dump(void) {
     struct itimerval off = {0};
     setitimer(ITIMER_PROF, &off, NULL);
     char path[600];
+    // Match relative sample times to CLOCK_MONOTONIC frame markers.
+    snprintf(path, sizeof path, "%s.origin", out);
+    FILE* origin = fopen(path, "w");
+    if (origin) {
+        fprintf(origin, "%lld.%09ld\n", (long long)began.tv_sec, began.tv_nsec);
+        fclose(origin);
+    }
     snprintf(path, sizeof path, "%s.maps", out);
     copy_file("/proc/self/maps", path);
     snprintf(path, sizeof path, "%s.threads", out);
@@ -234,6 +289,45 @@ static void dump(void) {
         fclose(f);
     }
     fprintf(stderr, "rgds_prof: %u samples to %s\n", n, path);
+#ifdef RGDS_EVENT_PHASE
+    snprintf(path, sizeof path, "%s.phases", out);
+    f = fopen(path, "w");
+    if (f) {
+        for (unsigned i = 0; i < n; ++i)
+            fprintf(f, "%u %u %u\n", samples[i].ms, samples[i].tid, samples[i].phase);
+        fclose(f);
+    }
+#endif
+#ifdef RGDS_PROF_ARM_EE
+    snprintf(path, sizeof path, "%s.ee", out);
+    f = fopen(path, "w");
+    for (unsigned i = 0; f && i < n; ++i) {
+        const struct sample *s = samples + i;
+        if (s->instruction)
+            fprintf(f, "%u %u %llx %08x %08x\n", s->ms, s->tid, (unsigned long long)s->pc,
+                    s->previous, s->instruction);
+    }
+    if (f) fclose(f);
+    if (atomic_load_explicit(&ee_schedule, memory_order_relaxed)) {
+        snprintf(path, sizeof path, "%s.dispatch", out);
+        f = fopen(path, "w");
+        for (unsigned i = 0; f && i < n; ++i) {
+            const struct sample *s = samples + i;
+            if (s->at_dispatch)
+                fprintf(f, "%u %u %08x\n", s->ms, s->tid, s->dispatch_pc);
+        }
+        if (f) fclose(f);
+        snprintf(path, sizeof path, "%s.events", out);
+        f = fopen(path, "w");
+        for (unsigned i = 0; f && i < n; ++i) {
+            const struct sample *s = samples + i;
+            if (s->instruction && s->last_event)
+                fprintf(f, "%u %u %llu %llu\n", s->ms, s->tid,
+                        (unsigned long long)s->last_event, (unsigned long long)s->next_event);
+        }
+        if (f) fclose(f);
+    }
+#endif
 }
 
 static void on_usr2(int sig) {

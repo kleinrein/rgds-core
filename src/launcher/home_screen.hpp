@@ -206,10 +206,17 @@ void App::home_column_bottom(SDL_Renderer* r, int y) {
             const int x = 320 + (2 * int(i) + 1 - int(tiles.size())) * 13;
             round_rect(r, x - 10, y + 281, 20, 13, 3, tiles[i].index == home_selected ? "accent" : "line");
         }
-        world_case(r, {192, y + 315, 256, 69}, home_bar_focus < 0, false);
+        if (world().dark_lcd() && home_bar_focus < 0) {
+            round_rect(r, 192, y + 315, 256, 69, 8, "accent");
+            alpha_round(r, 195, y + 318, 250, 63, 6, {205, 15, 91}, 255);
+            blend_rect(r, 202, y + 317, 236, 2, {255, 191, 222}, 125);
+        } else {
+            world_case(r, {192, y + 315, 256, 69}, home_bar_focus < 0, false);
+        }
         const auto action = locale.text("Open");
         const int width = std::min(204, label_width(action, 24, false));
-        raw_label(r, action, 320 - width / 2, centred_label_y(action, 24, y + 349), 24, "accent", width);
+        raw_label(r, action, 320 - width / 2, centred_label_y(action, 24, y + 349), 24,
+                  world().dark_lcd() ? "ink" : "accent", width);
     }
     if (world_visible() && world().home_view != World::HomeView::Rows) {
         arranged_home(r, y, tiles);
@@ -291,8 +298,9 @@ void App::home_column_bottom(SDL_Renderer* r, int y) {
         }
     }
     if (world_visible()) {
-        const auto b = world_play_button;
+        auto b = world_play_button;
         const bool active = home_bar_focus == 4 || (pointer_down && point_in(b, contact_x, contact_y));
+        world_button(b);
         const auto name = world().activity_name();
         const bool gel = world().glass && world().finish == World::Finish::Standard;
         if (gel) {
@@ -303,18 +311,18 @@ void App::home_column_bottom(SDL_Renderer* r, int y) {
         const Color ink = gel ? world_gel_ink(active) : theme.at("ink");
         if (world().challenge()) {
             raw_label_colour(r, name, b.x + (b.w - label_width(name, 17, false)) / 2,
-                             centred_label_y(name, 17, y + 444), 17, ink, b.w - 8);
+                             centred_label_y(name, 17, y + b.y + 24), 17, ink, b.w - 8);
         } else if (world().reef() && world().finish == World::Finish::Terminal) {
-            raw_label(r, ">_", b.x + 14, y + 430, 19, "accent", 34);
+            raw_label(r, ">_", b.x + 14, y + b.y + 10, 19, "accent", 34);
         } else if (world().reef()) {
-            world_fish(r, b.x + 28, y + 444, 27, 1, true);
+            world_fish(r, b.x + 28, y + b.y + 24, 27, 1, true);
         } else {
             for (int i = 0; i < 4; ++i) {
-                rect(r, b.x + 16 + i * 6, y + 452 - (i * 7 % 15 + 7), 4, i * 7 % 15 + 7, "accent");
+                rect(r, b.x + 16 + i * 6, y + b.y + 32 - (i * 7 % 15 + 7), 4, i * 7 % 15 + 7, "accent");
             }
         }
         if (!world().challenge()) {
-            raw_label_colour(r, name, b.x + 51, centred_label_y(name, 17, y + 444), 17, ink, 94);
+            raw_label_colour(r, name, b.x + 51, centred_label_y(name, 17, y + b.y + 24), 17, ink, 94);
         }
     }
     if (profiles.enabled()) {
@@ -334,7 +342,16 @@ void App::home_column_bottom(SDL_Renderer* r, int y) {
     if (home_bar_focus == 1 && update_stage() != UpdateStage::None) {
         chat_brackets(r, home_bar_mark.x, y + home_bar_mark.y, home_bar_mark.w, home_bar_mark.h, theme.at("accent"), 4);
     }
-    if (!world_visible() || !world_icon(r, "globe", 289, y + 413, 62)) {
+    if (world_visible() && world().dark_lcd()) {
+        // Draw the dock globe on a three-pixel grid.
+        for (int row = -8; row <= 8; ++row) {
+            const int span = int(std::round(std::sqrt(64 - row * row)));
+            for (int col = -span; col <= span; ++col) {
+                const bool grid = row % 4 == 0 || col == 0 || std::abs(col) == span / 2 || std::abs(col) == span;
+                rect(r, 319 + col * 3, y + 443 + row * 3, 3, 3, grid ? "focus" : "accent");
+            }
+        }
+    } else if (!world_visible() || !world_icon(r, "globe", 289, y + 413, 62)) {
         brand(r, 296, y + 420, 48);
     }
     // An update waiting: a small accent glass badge on the mark, like a DSi notice.

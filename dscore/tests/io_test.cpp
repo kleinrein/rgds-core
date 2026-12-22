@@ -8,6 +8,8 @@
 #include "core/input/input_log.h"
 
 #include <cstdio>
+#include <cstdlib>
+#include <ctime>
 #include <fstream>
 #include <vector>
 #include <cstring>
@@ -465,7 +467,8 @@ static void test_input_log() {
 static void test_analog_apply() {
   constexpr u32 kOut = 0x027FFDF0;
   { // No patch: nothing is written, however the sticks are pushed.
-    NDS nds;
+    auto np = std::make_unique<NDS>();
+    NDS& nds = *np;
     input::Frame f;
     f.cpad_x = 32767;
     f.cpad_y = 32767;
@@ -474,7 +477,8 @@ static void test_analog_apply() {
     CHECK_EQ(r32(nds, kOut), 0u);
     CHECK_EQ(r32(nds, kOut + 4), 0u);
   }
-  NDS nds;
+  auto np = std::make_unique<NDS>();
+  NDS& nds = *np;
   nds.analog_patch = true;
   input::Frame f;
   f.cpad_x = 32767;   // +127
@@ -901,7 +905,121 @@ static void test_camera_frames() {
   CHECK((f[0] & 0xFF) == 191); // nothing to show: the bars
 }
 
+// A command to an empty SD slot ends in a response timeout instead of never
+// ending: the DSi Menu polls for it after waking from sleep.
+static void test_sd_empty_slot_times_out() {
+  NDS nds;
+  nds.io.sd.reset();                            // port 0 selected, no card attached
+  CHECK((nds.io.sd.read(0x01C) & 0x0020) == 0); // the slot reads empty
+  nds.io.sd.write(0x000, 13);                   // CMD13 (SEND_STATUS)
+  CHECK(nds.io.sd.read(0x01E) & 0x0040);        // ERR6: response timeout
+  CHECK((nds.io.sd.read(0x01C) & 1) == 0);
+}
+
+// The console's backlights as the frontend reads them: PM register 0's screen bits,
+// a DS Lite's register 4 levels, a DSi's BPTWL 0x41 kept through a reset.
+static void test_backlight() {
+  auto np = std::make_unique<NDS>();
+  NDS& nds = *np;
+  pmic_write(nds, 0x00, 0x0D); // sound on, both backlights
+  auto b = nds.io.backlight();
+  CHECK(b.upper && b.lower);
+  pmic_write(nds, 0x00, 0x05); // upper off
+  b = nds.io.backlight();
+  CHECK(!b.upper && b.lower);
+  const int lite[4] = {1, 2, 4, 5};
+  for (u8 v = 0; v < 4; ++v) {
+    pmic_write(nds, 0x04, v);
+    CHECK_EQ(nds.io.backlight().level, lite[v]);
+  }
+
+  auto dp = std::make_unique<NDS>();
+  NDS& d = *dp;
+  d.dsi = true;
+  d.io.bptwl_reset();
+  CHECK_EQ(d.io.backlight().level, 5); // the reset's 0x41 = 4
+  d.io.set_backlight_level(2);
+  CHECK_EQ(d.io.dsi.bptwl_regs[0x41], 1);
+  d.io.bptwl_reset();
+  CHECK_EQ(d.io.backlight().level, 2); // kept, as the BPTWL keeps it
+  d.io.set_backlight_level(9);
+  CHECK_EQ(d.io.backlight().level, 5);
+}
+
+// The console's battery-low bit follows the host's battery.
+static void test_battery_low() {
+  auto np = std::make_unique<NDS>();
+  NDS& nds = *np;
+  nds.io.set_host_battery(80, false);
+  CHECK(!nds.io.battery_low());
+  nds.io.set_host_battery(30, false);
+  CHECK(!nds.io.battery_low()); // still "half"
+  nds.io.set_host_battery(29, false);
+  CHECK(nds.io.battery_low()); // the console's own low threshold
+  nds.io.set_host_battery(29, true);
+  CHECK(nds.io.battery_low()); // charging does not clear it
+  nds.io.set_host_battery(-1, false);
+  CHECK(!nds.io.battery_low()); // no host battery: full
+}
+
+// The DSi's volume kept through a reset, and its buttons' steps.
+static void test_console_volume() {
+  auto dp = std::make_unique<NDS>();
+  NDS& d = *dp;
+  d.dsi = true;
+  d.io.set_dsi_volume(12);
+  d.io.bptwl_reset();
+  CHECK_EQ(d.io.dsi_volume(), 12);
+  d.io.dsi_volume_button(true);
+  CHECK_EQ(d.io.dsi_volume(), 0x11); // the hardware's walk from 12
+  d.io.bptwl_reset();
+  CHECK_EQ(d.io.dsi_volume(), 0x11);
+  CHECK_EQ(ds::io::Io::volume_step(31, true), 31);
+  CHECK_EQ(ds::io::Io::volume_step(1, false), 0);
+  CHECK_EQ(ds::io::Io::volume_step(0, true), 2);
+}
+
+// The console's clock as an offset from the host's: seeded with it, measured back, and a whole date and time
+// written by the console counted (a read is not).
+static void test_rtc_offset() {
+  auto np = std::make_unique<NDS>();
+  NDS& nds = *np;
+  nds.io.start_rtc_clock();
+  CHECK(std::llabs(static_cast<long long>(nds.io.rtc_offset_now())) <= 1);
+  nds.io.set_rtc_offset(3 * 86400 + 125);
+  nds.io.resync_rtc_clock();
+  CHECK(std::llabs(static_cast<long long>(nds.io.rtc_offset_now()) - (3 * 86400 + 125)) <= 1);
+
+  const u32 sets = nds.io.rtc_sets();
+  read_status1(nds);
+  CHECK_EQ(nds.io.rtc_sets(), sets);
+  nds.bus.dma_write16(Cpu::ARM7, 0x04000138, 0x0000);
+  nds.bus.dma_write16(Cpu::ARM7, 0x04000138, 0x0004); // CS rising: start
+  rtc_send(nds, 0x26);                                // write the date and time
+  for (u8 b : {0x30, 0x01, 0x15, 0x02, 0x10, 0x20, 0x00}) {
+    rtc_send(nds, b); // 2030-01-15, Tuesday, 10:20:00
+  }
+  nds.bus.dma_write16(Cpu::ARM7, 0x04000138, 0x0000);
+  CHECK_EQ(nds.io.rtc_sets(), sets + 1);
+  std::tm g{};
+  g.tm_year = 130;
+  g.tm_mon = 0;
+  g.tm_mday = 15;
+  g.tm_hour = 10;
+  g.tm_min = 20;
+  const std::time_t now = std::time(nullptr);
+  std::tm lt{};
+  localtime_r(&now, &lt);
+  const long long want = static_cast<long long>(timegm(&g)) - static_cast<long long>(timegm(&lt));
+  CHECK(std::llabs(static_cast<long long>(nds.io.rtc_offset_now()) - want) <= 1);
+}
+
 int main() {
+  test_backlight();
+  test_rtc_offset();
+  test_console_volume();
+  test_battery_low();
+  test_sd_empty_slot_times_out();
   test_camera_frames();
   test_div();
   test_sqrt();
@@ -972,6 +1090,32 @@ int main() {
     d.io.dsi_power_button(true);
     d.io.dsi_power_button(false);
     CHECK(d.dsi_soft_reset_pending);
+  }
+  // The host's battery: BPTWL register 0x20 on a DSi, the power chip's low bit on a DS; kept over a reset.
+  {
+    NDS d;
+    d.dsi = true;
+    d.io.bptwl_reset();
+    u8* r = d.io.dsi.bptwl_regs;
+    CHECK(r[0x20] == 0x8F && d.io.spi_pm.regs[1] == 0); // no host battery: full, on the charger
+    d.io.set_host_battery(64, false);
+    CHECK(r[0x20] == 0x0B && d.io.spi_pm.regs[1] == 0);
+    d.io.set_host_battery(64, true);
+    CHECK(r[0x20] == 0x8B);
+    r[0x12] = 0x01;
+    r[0x10] = 0;
+    d.io.dsi.if2 = 0;
+    d.io.set_host_battery(8, false); // almost empty: the low interrupt
+    CHECK(r[0x20] == 0x01 && r[0x10] == 0x20 && (d.io.dsi.if2 & (1u << io::IRQ2_BPTWL)) && d.io.spi_pm.regs[1] == 1);
+    r[0x10] = 0;
+    d.io.set_host_battery(7, false); // same level: raised once
+    CHECK(r[0x10] == 0);
+    d.io.set_host_battery(2, false);
+    CHECK(r[0x20] == 0x00 && r[0x10] == 0x10); // empty
+    d.io.reset();
+    CHECK(r[0x20] == 0x00 && d.io.spi_pm.regs[1] == 1); // the reset keeps the host's level
+    d.io.set_host_battery(-1, false);
+    CHECK(r[0x20] == 0x8F && d.io.spi_pm.regs[1] == 0);
   }
   if (failures) {
     std::fprintf(stderr, "%d failure(s)\n", failures);

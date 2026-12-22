@@ -1382,6 +1382,7 @@ Homebrew	Homebrew
 Chat	채팅
 Cheats	치트
 Local wireless	로컬 무선
+Add friends without PIN	PIN 없이 친구 추가
 Set a PIN	PIN 설정
 Change the PIN	PIN 변경
 Remove the PIN	PIN 제거
@@ -2366,3 +2367,133 @@ Charge above 15% first.	먼저 15% 넘게 충전하세요.
 Close Beam first.	먼저 Beam을 닫으세요.
 For Nintendo WFC games, scroll down to Online play.	Nintendo WFC 게임은 아래의 온라인 플레이로 이동하세요.
 Choose a service, then connect from the game's Nintendo WFC menu over Wi-Fi.	서비스를 선택한 후 게임의 Nintendo WFC 메뉴에서 Wi-Fi로 연결하세요.
+Fine RGB stripes and a soft LCD grid.	가는 RGB 줄무늬와 부드러운 LCD 격자.
+CRT scanlines and a fine phosphor mask.	CRT 주사선과 미세한 형광체 마스크.
+Variation	변형
+Pixel	픽셀
+Rounded	둥근 글꼴
+Style	스타일
+Lift	올리기
+Waves	물결
+Theme motion	테마 효과
+World default	테마 기본값
+Browse motions	효과 보기
+Replay	다시 재생
+Forward	앞으로
+Interface animations are off	인터페이스 애니메이션 꺼짐
+Preview only · View transitions are off	미리 보기만 가능 · 화면 전환 꺼짐
+Controls bounce gently into place	버튼이 가볍게 튀며 자리를 잡습니다
+Slide sideways with a soft shadow	부드러운 그림자와 함께 옆으로 이동합니다
+Pages grow and fade into focus	페이지가 커지며 서서히 나타납니다
+Lift a page from below and drop it back	페이지가 아래에서 올라왔다 내려갑니다
+Reveal the next page with a rolling wave	물결을 따라 다음 페이지가 나타납니다
+Core Pulse	코어 박동
+Rising Tide	밀물
+Passing Train	지나가는 기차
+Shutter	셔터
+Pond Ripples	연못의 물결
+Petal Pop	꽃잎 팡팡
+Starting Grid	출발선
+Envelope Fold	봉투 접기
+Curtains	커튼
+Coronation	대관식
+Pixel Steps	픽셀 계단
+Vinyl Groove	레코드 홈
+Orbit	궤도
+Ridgeline	능선
+Falling Leaves	낙엽
+Page Turn	책장 넘기기
+Neon Split	네온 분할
+Pool Splash	물보라
+Data Scan	데이터 스캔
+Player	플레이어
+Earned	획득
+No friends yet	아직 친구 없음
+Opening…	여는 중…
+Restart game	게임 다시 시작
+Leave session	세션 나가기
+Play now	지금 플레이
+Invite	초대
+Decline	거절
+Nearby chat	근처 채팅
+Direct link	직접 연결
+Starting Bluetooth…	블루투스 시작 중…
+Closing…	닫는 중…
+Connecting temporarily replaces Wi-Fi on both devices.	연결하면 두 기기의 Wi-Fi가 잠시 끊어집니다.
+Press Y on both handhelds to chat.	두 기기에서 Y를 눌러 채팅하세요.
+Press Y on both handhelds to connect by Bluetooth.	두 기기에서 Y를 눌러 블루투스로 연결하세요.
+Use the same Wi-Fi or press Y on both handhelds.	같은 Wi-Fi를 사용하거나 두 기기에서 Y를 누르세요.
+No Wi-Fi · Y for Bluetooth	Wi-Fi 없음 · Y로 블루투스 연결
+Phone or computer	휴대폰 또는 PC
+Send files	파일 보내기
+Offline	오프라인
+Receiving	받는 중
+Hotspot	핫스팟
+Create hotspot	핫스팟 만들기
+Stop hotspot	핫스팟 끄기
+Use Wi-Fi	Wi-Fi 사용
+Restore Wi-Fi	Wi-Fi 복원
+Choose a network	네트워크 선택
+No router needed	공유기 불필요
+Allow downloads	다운로드 허용
+Screenshots and exported saves	스크린샷 및 내보낸 저장 파일
+Pairing code	페어링 코드
+Hide code	코드 숨기기
+Show pairing code	페어링 코드 표시
+Show Wi-Fi code	Wi-Fi 코드 표시
+Show link	링크 표시
+Already joined?	이미 연결했나요?
+Join another device	다른 기기 연결
+Stop transfer	전송 중지
+Open library	라이브러리 열기
+Close Beam	Beam 닫기
+Scan to join	스캔하여 참여
+Scan again	다시 스캔
+Scan to connect	스캔하여 연결
+Transfer complete	전송 완료
+Ready to Beam?	Beam을 사용할까요?
+Starting Beam…	Beam 시작 중…
+Restoring Wi-Fi…	Wi-Fi 복원 중…
+Stop receiving files?	파일 수신을 중지할까요?
+Keep receiving	계속 받기
+Stop and close	중지하고 닫기
+Join Wi-Fi or create a hotspot first	먼저 Wi-Fi에 연결하거나 핫스팟을 만드세요
+Leave Wi-Fi until Beam closes?	Beam을 닫을 때까지 Wi-Fi를 끊을까요?
+Finish the transfer first	먼저 전송을 완료하세요
+Or join this network	또는 이 네트워크에 연결
+Or open in a browser	또는 브라우저에서 열기
+Stay connected even if your device says “No internet”.	인터넷이 안 돼도 연결을 유지하세요.
+Keep this hotspot connected while sending files.	파일을 보낼 때 이 핫스팟에 계속 연결하세요.
+Connect both devices to the same Wi-Fi.	두 기기를 같은 Wi-Fi에 연결하세요.
+Beam needs attention	Beam을 확인하세요
+Choose files on your phone or computer.	휴대폰이나 컴퓨터에서 파일을 선택하세요.
+Create a hotspot below. No router needed.	아래에서 공유기 없이 핫스팟을 만드세요.
+Keep this screen open.	이 화면을 열어 두세요.
+Hotspot stopped	핫스팟이 꺼졌습니다
+you	나
+Use Bluetooth in the PictoChat lobby.	PictoChat 대기실에서 블루투스를 사용하세요.
+Turn on Nearby and allow wireless first.	주변 기능을 켜고 무선 연결을 허용하세요.
+Finish using the radio first.	먼저 무선 연결 사용을 마치세요.
+Direct link ended.	직접 연결이 종료되었습니다.
+Press Y in the other PictoChat lobby.	다른 PictoChat 대기실에서 Y를 누르세요.
+Press Y in Nearby on the other handheld.	다른 기기의 주변 메뉴에서 Y를 누르세요.
+Check the four characters on their screen.	상대방 화면의 네 글자를 확인하세요.
+Connect two handhelds without a router	공유기 없이 두 기기 연결
+Open Bluetooth in both chat lobbies.	두 채팅 대기실에서 블루투스를 여세요.
+Invite on one and accept on the other.	한쪽에서 초대하고 다른 쪽에서 수락하세요.
+There is nothing to rewind to yet. Play on for a few seconds.	아직 되감을 수 없습니다. 몇 초 더 플레이하세요.
+Rewind is available when a game runs with DSCore or RG DS Play.	DSCore 또는 RG DS Play로 실행한 게임에서 되감을 수 있습니다.
+Gathering the moments…	장면 불러오는 중…
+Pick a moment, then play on from it. B goes back to where you are.	이어서 할 장면을 고르세요. B를 누르면 현재로 돌아갑니다.
+Play on for a few seconds, then come back	몇 초 더 플레이한 다음 돌아오세요
+Skip 10	10칸 이동
+Play from here	여기부터
+Leave the session	세션 나가기
+Stay in the session	세션에 남기
+Play on alone	혼자 계속하기
+Hosting, waiting for another DS	호스트로 다른 DS 대기 중
+In a session, waiting for the host	세션에서 호스트 대기 중
+Local wireless and online play for this game	이 게임의 로컬 무선 및 온라인 플레이
+Play on alone or return home	혼자 계속하거나 홈으로 돌아가기
+Start again from the game's own save	게임 자체 저장 파일에서 다시 시작
+Start the game with these settings	이 설정으로 게임 시작

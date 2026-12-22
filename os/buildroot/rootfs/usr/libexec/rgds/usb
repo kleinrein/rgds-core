@@ -218,7 +218,8 @@ opt subnet 255.255.255.0
 opt lease 86400
 EOF
     touch $RUN/udhcpd.leases
-    udhcpd $RUN/udhcpd.conf
+    udhcpd -f $RUN/udhcpd.conf >/dev/null 2>&1 &
+    echo $! > $RUN/usb-dhcp.pid
     ;;
 on)
     rm -f /data/rgds/usb-off
@@ -229,8 +230,9 @@ off)
     exec "$0" down
     ;;
 down)
-    # BusyBox here is built without pid files, so udhcpd is found by name
-    pid=$(pidof udhcpd) && kill $pid
+    # Beam may be running a separate udhcpd on wlan0.
+    [ -f $RUN/usb-dhcp.pid ] && kill "$(cat $RUN/usb-dhcp.pid)" 2> /dev/null
+    rm -f $RUN/usb-dhcp.pid
     [ -f $RUN/usb-watch.pid ] && kill "$(cat $RUN/usb-watch.pid)" 2> /dev/null
     rm -f $RUN/usb-watch.pid
     gadget_down

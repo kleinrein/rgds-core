@@ -396,64 +396,96 @@ void emit_stubs(Runtime& rt) {
     }
     size_t to_body = e.b_fwd();
 
+    // The refill charge of a jump to r0 = target | T (guest flags parked at [sp]); r0 is kept.
+    auto refill_body = [&] {
+      e.ldr(1, R_CTX, OFF_CPSR);
+      e.bfi(1, 0, 5, 1);
+      e.str(1, R_CTX, OFF_CPSR);
+      e.and_imm(2, 0, ~1u); // a
+      if (g_fast_timing) {
+        e.mov_imm(1, c == 0 ? g_fast.r9 : g_fast.r7); // fast timing: a constant refill
+      } else if (c == 0) {
+        // ARM9 refill: ARM cost(a,B)+cost(a+4,S); Thumb odd cost(a-2,B)+cost(a+2,S), even cost(a,B).
+        // first = a - 2*odd (B fetch), second = a + 4 - 2*T (S fetch, dropped when T && !odd).
+        e.ldr(R_LR, R_CTX, OFF_TIMING9);
+        e.and_imm(3, 0, 1);
+        e.ubfx(R_FN, 2, 1, 1); // odd
+        e.sub_reg(1, 2, R_FN, LSL, 1);
+        e.bic_reg(R_FN, 3, R_FN);
+        e.sub_reg(3, 2, 3, LSL, 1);
+        e.add_imm(3, 3, 4, 2); // a is dead now
+        e.lsr_imm(1, 1, 12);
+        e.add_reg(1, R_LR, 1, LSL, 3);
+        e.ldrb(1, 1, 0);
+        e.cmp_imm(1, 0xFF);
+        e.mov_imm(1, 3, EQ);
+        e.lsr_imm(2, 3, 12);
+        e.add_reg(2, R_LR, 2, LSL, 3);
+        e.ldrb(2, 2, 0);
+        e.cmp_imm(2, 0xFF);
+        size_t have2 = e.b_fwd(NE);
+        e.tst_imm(3, 0x1F);
+        e.mov_imm(2, 3, EQ);
+        e.mov_imm(2, 1, NE);
+        e.bind(have2);
+        e.cmp_imm(R_FN, 0);
+        e.mov_imm(2, 0, NE);
+        e.add_reg(1, 1, 2);
+      } else {
+        // ARM7 refill: t = timing7[a >> 15]; Thumb t0 + t1, ARM t2 + t3.
+        e.ldr(R_LR, R_CTX, OFF_TIMING7);
+        e.lsr_imm(1, 2, 15);
+        e.add_reg(1, R_LR, 1, LSL, 2);
+        e.tst_imm(0, 1);
+        e.ldrb(3, 1, 0, NE);
+        e.ldrb(1, 1, 1, NE);
+        e.ldrb(3, 1, 2, EQ);
+        e.ldrb(1, 1, 3, EQ);
+        e.add_reg(1, 1, 3);
+      }
+      e.sub_reg(R_BUDGET, R_BUDGET, 1);
+    };
+    auto park_flags = [&] {
+      e.mrs_apsr(R_FN);
+      e.dp_imm(SUB, false, R_SP, R_SP, 8);
+      e.str(R_FN, R_SP, 0);
+      e.tst_imm(0, 1);
+      e.and_imm(0, 0, ~3u, EQ);
+    };
+    auto unpark_flags = [&] {
+      e.ldr(R_FN, R_SP, 0);
+      e.dp_imm(ADD, false, R_SP, R_SP, 8);
+      e.msr_apsr_nzcvq(R_FN);
+    };
+
     // branch_indirect: r0 = target | T.
     jc.branch_indirect = e.cur();
-    e.mrs_apsr(R_FN);
-    e.dp_imm(SUB, false, R_SP, R_SP, 8);
-    e.str(R_FN, R_SP, 0);
-    e.tst_imm(0, 1);
-    e.and_imm(0, 0, ~3u, EQ);
+    park_flags();
     e.bind(to_body);
-    e.ldr(1, R_CTX, OFF_CPSR);
-    e.bfi(1, 0, 5, 1);
-    e.str(1, R_CTX, OFF_CPSR);
-    e.and_imm(2, 0, ~1u); // a
-    if (g_fast_timing) {
-      e.mov_imm(1, c == 0 ? g_fast.r9 : g_fast.r7); // fast timing: a constant refill
-    } else if (c == 0) {
-      // ARM9 refill: ARM cost(a,B)+cost(a+4,S); Thumb odd cost(a-2,B)+cost(a+2,S), even cost(a,B).
-      // first = a - 2*odd (B fetch), second = a + 4 - 2*T (S fetch, dropped when T && !odd).
-      e.ldr(R_LR, R_CTX, OFF_TIMING9);
-      e.and_imm(3, 0, 1);
-      e.ubfx(R_FN, 2, 1, 1); // odd
-      e.sub_reg(1, 2, R_FN, LSL, 1);
-      e.bic_reg(R_FN, 3, R_FN);
-      e.sub_reg(3, 2, 3, LSL, 1);
-      e.add_imm(3, 3, 4, 2); // a is dead now
-      e.lsr_imm(1, 1, 12);
-      e.add_reg(1, R_LR, 1, LSL, 3);
-      e.ldrb(1, 1, 0);
-      e.cmp_imm(1, 0xFF);
-      e.mov_imm(1, 3, EQ);
-      e.lsr_imm(2, 3, 12);
-      e.add_reg(2, R_LR, 2, LSL, 3);
-      e.ldrb(2, 2, 0);
-      e.cmp_imm(2, 0xFF);
-      size_t have2 = e.b_fwd(NE);
-      e.tst_imm(3, 0x1F);
-      e.mov_imm(2, 3, EQ);
-      e.mov_imm(2, 1, NE);
-      e.bind(have2);
-      e.cmp_imm(R_FN, 0);
-      e.mov_imm(2, 0, NE);
-      e.add_reg(1, 1, 2);
-    } else {
-      // ARM7 refill: t = timing7[a >> 15]; Thumb t0 + t1, ARM t2 + t3.
-      e.ldr(R_LR, R_CTX, OFF_TIMING7);
-      e.lsr_imm(1, 2, 15);
-      e.add_reg(1, R_LR, 1, LSL, 2);
-      e.tst_imm(0, 1);
-      e.ldrb(3, 1, 0, NE);
-      e.ldrb(1, 1, 1, NE);
-      e.ldrb(3, 1, 2, EQ);
-      e.ldrb(1, 1, 3, EQ);
-      e.add_reg(1, 1, 3);
-    }
-    e.sub_reg(R_BUDGET, R_BUDGET, 1);
-    e.ldr(R_FN, R_SP, 0);
-    e.dp_imm(ADD, false, R_SP, R_SP, 8);
-    e.msr_apsr_nzcvq(R_FN);
+    refill_body();
+    unpark_flags();
     e.b(jc.dispatch);
+
+    // branch_indirect_poll: the same, then the interpreter's per-instruction IRQ
+    // check: an exception return or a load to pc may leave a pending IRQ
+    // takeable, and it is taken before the target's first instruction.
+    jc.branch_indirect_poll = e.cur();
+    park_flags();
+    refill_body();
+    e.mov(2, 0); // the poll uses r0 and r1
+    {
+      std::vector<size_t> leave;
+      emit_poll(e, leave);
+      e.mov(0, 2);
+      unpark_flags();
+      e.b(jc.dispatch);
+      for (size_t f : leave) {
+        e.bind(f);
+      }
+      e.mov(0, 2);
+      unpark_flags();
+      e.b(rt.exit_key);
+    }
   }
 
   rt.stubs_end = (e.size() + 63) & ~size_t{63};

@@ -444,8 +444,12 @@ bool NDS::prepare_dsi_hle(const bios::UserSettings& user, std::string* err, std:
       }
     } else {
       files.font = io::builtin_dsi_font(region.region);
+      if (files.font.empty()) {
+        note(
+            "no system font: this build has none of its own, so a title that draws with it needs a NAND or a TWLFontTable.dat (paths.dsi_font)");
+      }
     }
-    if (io::is_builtin_font_signature(files.font.data())) {
+    if (files.font.size() >= 0x100 && io::is_builtin_font_signature(files.font.data())) {
       crypto::sha1(&files.font[0x80], 0x20, dsi_font_digest);
       dsi_font_hle = true;
     }
@@ -836,8 +840,9 @@ void NDS::setup_direct_boot_dsi() {
       };
       char title[64];
       std::snprintf(title, sizeof title, "nand:/title/%08x/%08x", t.title_id_hi, t.title_id_lo);
-      char pub[96];
+      char pub[96], prv[96];
       std::snprintf(pub, sizeof pub, "%s/data/public.sav", title);
+      std::snprintf(prv, sizeof prv, "%s/data/private.sav", title);
 
       struct Mount {
         u32 hdr;
@@ -850,8 +855,15 @@ void NDS::setup_direct_boot_dsi() {
           {0x0000A142, "nand2", "/"},
           {0x00041144, "shared1", "nand:/shared1"},
           {0x00063146, "photo", "nand2:/photo"},
-          {0x00060948, "dataPub", pub},
       };
+      // The save archives the header declares, as the launcher mounts them: private (G) before public (H),
+      // each only when its size is non-zero. Ball Fighter (USA), private only, cannot save without dataPrv.
+      if (t.private_sav_size) {
+        entries.push_back({0x00060947, "dataPrv", prv});
+      }
+      if (t.public_sav_size) {
+        entries.push_back({0x00060948, "dataPub", pub});
+      }
       // A title with SD card access (header bit 3) gets the card's root too, regardless of slot state.
       if (t.access_control & (1u << 3)) {
         entries.push_back({0x00060049, "sdmc", "/"});

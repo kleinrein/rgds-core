@@ -36,7 +36,17 @@ def scanouts(lines):
         raise ValueError("missing flip after last hash")
 
 
-def measure(lines, start, end):
+def match_sequence(rows, reference):
+    """Find a contiguous run of identical samples, allowing a startup offset."""
+    hashes = [r[2] for r in rows]
+    baseline = [r[2] for r in reference]
+    for index in range(len(baseline) - len(hashes) + 1):
+        if baseline[index] == hashes[0] and baseline[index:index + len(hashes)] == hashes:
+            return reference[index][0]
+    raise ValueError("sample sequence missing from the reference trace")
+
+
+def measure(lines, start, end, reference=None):
     # Use the last flip before the interval for the initial image and clock.
     # A return to a previous scene is a change but isn't a new distinct hash.
     rows = list(scanouts(lines))
@@ -50,7 +60,7 @@ def measure(lines, start, end):
     duration = sample[-1][1] - prev[1]
     gaps = [(b[1] - a[1]) * 1000 for a, b in zip(changed, changed[1:])]
     distinct = len({r[2] for r in sample})
-    return dict(
+    result = dict(
         first_tick=sample[0][0],
         last_tick=sample[-1][0],
         seconds=round(duration, 3),
@@ -60,21 +70,35 @@ def measure(lines, start, end):
         distinct_hz=round(distinct / duration, 3),
         change_hz=round(len(changed) / duration, 3),
         repeat_pct=round(100 * (1 - len(changed) / len(sample)), 2),
+        gaps_over_45_ms=sum(gap > 45 + 1e-6 for gap in gaps),
+        p95_change_gap_ms=round(sorted(gaps)[math.ceil(0.95 * len(gaps)) - 1], 2) if gaps else None,
         max_change_gap_ms=round(max(gaps), 2) if gaps else None,
         mean_probe_ms=round(statistics.mean(r[3] for r in sample), 3)
     )
+    if reference is not None:
+        result["reference_first_tick"] = match_sequence(sample, reference)
+    return result
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("traces", type=Path, nargs="+")
     parser.add_argument("--frames", type=int, nargs=2, required=True, metavar=("START", "END"))
+    parser.add_argument("--reference", type=Path,
+                        help="require an exact contiguous hash match in this same-engine trace")
     args = parser.parse_args()
+    reference = None
+    if args.reference:
+        try:
+            with args.reference.open() as f:
+                reference = list(scanouts(f))
+        except (OSError, ValueError) as error:
+            parser.error(f"{args.reference}: {error}")
     writer = None
     for path in args.traces:
         try:
             with path.open() as f:
-                row = dict(trace=str(path), **measure(f, *args.frames))
+                row = dict(trace=str(path), **measure(f, *args.frames, reference=reference))
         except (OSError, ValueError) as error:
             parser.error(f"{path}: {error}")
         if writer is None:

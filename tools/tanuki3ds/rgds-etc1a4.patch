@@ -1,0 +1,90 @@
+--- a/src/video/etc1.c
++++ b/src/video/etc1.c
+@@ -99,10 +99,79 @@
+     flip_vertical(height, width * 3, (void*) dst);
+ }
+ 
++#if defined(__aarch64__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
++#include <arm_neon.h>
++
++// ETC selector planes are column-major. Expand one bit per pixel, then
++// gather in bottom-up raster order to avoid a second pass over the texture.
++static inline uint8x16_t selectors(u16 bits) {
++    const uint8x16_t mask = {1,2,4,8,16,32,64,128,1,2,4,8,16,32,64,128};
++    return vtstq_u8(vcombine_u8(vdup_n_u8(bits), vdup_n_u8(bits >> 8)), mask);
++}
++
++static inline void decode_rgba(u64 color, u64 alpha, u8* dst, size_t pitch) {
++    etc1block blk = {color};
++    u8 r1, r2, g1, g2, b1, b2;
++    if (blk.diff) {
++        r1 = blk.dr1 * 33 / 4;
++        r2 = (blk.dr1 + blk.dr2) * 33 / 4;
++        g1 = blk.dg1 * 33 / 4;
++        g2 = (blk.dg1 + blk.dg2) * 33 / 4;
++        b1 = blk.db1 * 33 / 4;
++        b2 = (blk.db1 + blk.db2) * 33 / 4;
++    } else {
++        r1 = blk.r1 * 17;
++        r2 = blk.r2 * 17;
++        g1 = blk.g1 * 17;
++        g2 = blk.g2 * 17;
++        b1 = blk.b1 * 17;
++        b2 = blk.b2 * 17;
++    }
++    uint8x16_t first = selectors(blk.flip ? 0x3333 : 0x00ff);
++    uint8x16_t small = vbslq_u8(first, vdupq_n_u8(etc1table[blk.table1][0]),
++                                vdupq_n_u8(etc1table[blk.table2][0]));
++    uint8x16_t large = vbslq_u8(first, vdupq_n_u8(etc1table[blk.table1][1]),
++                                vdupq_n_u8(etc1table[blk.table2][1]));
++    uint8x16_t delta = vbslq_u8(selectors(blk.modidx), large, small);
++    uint8x16_t neg = selectors(blk.modneg);
++    uint8x16_t add = vbicq_u8(delta, neg), sub = vandq_u8(delta, neg);
++    const uint8x16_t order = {3,7,11,15,2,6,10,14,1,5,9,13,0,4,8,12};
++    uint8x16x4_t rgba;
++    uint8x16_t base[3] = {
++        vbslq_u8(first, vdupq_n_u8(r1), vdupq_n_u8(r2)),
++        vbslq_u8(first, vdupq_n_u8(g1), vdupq_n_u8(g2)),
++        vbslq_u8(first, vdupq_n_u8(b1), vdupq_n_u8(b2)),
++    };
++    for (int c = 0; c < 3; c++)
++        rgba.val[c] = vqtbl1q_u8(vqsubq_u8(vqaddq_u8(base[c], add), sub), order);
++    uint8x16_t a = vreinterpretq_u8_u64(vdupq_n_u64(alpha));
++    a = vzip1q_u8(vandq_u8(a, vdupq_n_u8(15)), vshrq_n_u8(a, 4));
++    rgba.val[3] = vqtbl1q_u8(vmulq_u8(a, vdupq_n_u8(17)), order);
++    u8 pixels[64];
++    vst4q_u8(pixels, rgba);
++    for (int y = 0; y < 4; y++) memcpy(dst + y * pitch, pixels + y * 16, 16);
++}
++#define RGDS_ETC1A4_NEON 1
++#endif
++
+ void etc1a4_decompress_texture(u32 width, u32 height,
+                                u64 (*src)[width / 8][2][2][2],
+                                u8 (*dst)[width][4]) {
+ 
++#ifdef RGDS_ETC1A4_NEON
++    for (u32 ty = 0; ty < height / 8; ty++) {
++        for (u32 tx = 0; tx < width / 8; tx++) {
++            for (int y = 0; y < 2; y++) {
++                for (int x = 0; x < 2; x++) {
++                    const u64* pair = src[ty][tx][y][x];
++                    decode_rgba(pair[1], pair[0],
++                                &dst[height - 8 * ty - 4 * y - 4][8 * tx + 4 * x][0],
++                                width * 4);
++                }
++            }
++        }
++    }
++#else
+     for (int tx = 0; tx < width / 8; tx++) {
+         for (int ty = 0; ty < height / 8; ty++) {
+             for (int ttx = 0; ttx < 2; ttx++) {
+@@ -126,6 +195,7 @@
+     }
+ 
+     flip_vertical(height, width * 4, (void*) dst);
++#endif
+ }
+ 
+ // A block for the GPU's own ETC decoder: 3DS blocks are the same bits in the

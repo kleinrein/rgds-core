@@ -1,0 +1,236 @@
+--- a/src/main.c
++++ b/src/main.c
+@@ -1581,6 +1581,10 @@
+     }
+ 
+     gladLoadGLLoader((void*) SDL_GL_GetProcAddress);
++
++    // The renderer picks surface sizes from this while a state loads, before the
++    // first pass of the loop below.
++    if (!bench_layout && !stacked) SDL_GetWindowSizeInPixels(g_window, &ctremu.windowW, &ctremu.windowH);
+ 
+     if (!bench_ticks && getenv("SPIKE_NOGUI") && !getenv("SPIKE_NOASYNC")) {
+         extern void (*gpu_gl_helper_bind)(void);
+--- a/src/video/renderer_gl.c
++++ b/src/video/renderer_gl.c
+@@ -116,6 +116,25 @@
+ 
+ static void prog_builder_start();
+ static void gpu_gl_etc_start();
++// Super Smash Bros. draws its top screen 480 pixels across the short side and
++// has the display transfer average them down to 240. At 2x that is 960 lines
++// for the 384 the original RG DS shows. Render that side of the surface at
++// half the scale from 2x up. The size alone decides, so every user of the
++// surface agrees and a scale change only needs the new scale.
++static bool narrow_game() {
++    static int on = -1;
++    if (on < 0)
++        on = ctremu.windowW == 640 && ctremu.windowH == 480 && !getenv("RGDS_FULL_WIDTH") &&
++             !strncmp(ctremu.system.romimage.name, "Super Smash Bros", 16);
++    return on;
++}
++static float width_scale(u32 w, u32 h, float scale) {
++    return scale >= 2 && w == 512 && h == 400 && narrow_game() ? scale / 2 : scale;
++}
++static float fb_xscale(const FBInfo* fb) {
++    return width_scale(fb->width, fb->height, render_scale());
++}
++
+ static void prog_unbind();
+ 
+ static GLuint screen_program_build(bool sharp) {
+@@ -1574,7 +1593,7 @@
+ 
+         glBindTexture(GL_TEXTURE_2D, curfb->color_tex);
+         glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA,
+-                     curfb->width * render_scale(),
++                     curfb->width * fb_xscale(curfb),
+                      curfb->height * render_scale(), 0, GL_RGBA,
+                      GL_UNSIGNED_BYTE, nullptr);
+         // framebuffers have no mipmaps
+@@ -1582,7 +1601,7 @@
+ 
+         glBindTexture(GL_TEXTURE_2D, curfb->depth_tex);
+         glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH24_STENCIL8,
+-                     curfb->width * render_scale(),
++                     curfb->width * fb_xscale(curfb),
+                      curfb->height * render_scale(), 0, GL_DEPTH_STENCIL,
+                      GL_UNSIGNED_INT_24_8, nullptr);
+         // needed for the texture viewer
+@@ -1635,7 +1654,7 @@
+     bool ok = glGetError() == GL_NO_ERROR;
+     for (int n = 0; n < count && ok; ++n) {
+         ResizeTarget* t = targets + n;
+-        int w = t->w * scale, h = t->h * scale;
++        int w = t->w * (t->depth ? width_scale(t->w, t->h, scale) : scale), h = t->h * scale;
+         glGenFramebuffers(1, &t->new_fbo);
+         glBindFramebuffer(GL_DRAW_FRAMEBUFFER, t->new_fbo);
+         glGenTextures(1, &t->new_color);
+@@ -1666,7 +1685,8 @@
+         // completely overwritten, or restored from that pair before partial use.
+         if (t->scratch) continue;
+         glBindFramebuffer(GL_READ_FRAMEBUFFER, *t->fbo);
+-        glBlitFramebuffer(0, 0, t->w * old, t->h * old, 0, 0, w, h, mask, GL_NEAREST);
++        float oldx = t->depth ? width_scale(t->w, t->h, old) : old;
++        glBlitFramebuffer(0, 0, t->w * oldx, t->h * old, 0, 0, w, h, mask, GL_NEAREST);
+         ok = glGetError() == GL_NO_ERROR;
+     }
+     glFinish();
+@@ -1775,7 +1795,26 @@
+         p = fields + FB_FIELDS;
+         u32 w = fb->width * render_scale(), h = fb->height * render_scale();
+         glBindFramebuffer(GL_FRAMEBUFFER, fb->fbo);
++        GLuint wide = 0, tex = 0;
++        if (fb_xscale(fb) != render_scale()) {
++            // States always hold the full width.
++            gls_invalidate();
++            glDisable(GL_SCISSOR_TEST);
++            glColorMask(true, true, true, true);
++            glGenFramebuffers(1, &wide);
++            glGenTextures(1, &tex);
++            glBindTexture(GL_TEXTURE_2D, tex);
++            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
++            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, wide);
++            glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tex, 0);
++            glBlitFramebuffer(0, 0, fb->width * fb_xscale(fb), h, 0, 0, w, h, GL_COLOR_BUFFER_BIT, GL_NEAREST);
++            glBindFramebuffer(GL_READ_FRAMEBUFFER, wide);
++        }
+         glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, p);
++        if (wide) {
++            glDeleteFramebuffers(1, &wide);
++            glDeleteTextures(1, &tex);
++        }
+         p += w * h * 4;
+     }
+     glBindFramebuffer(GL_FRAMEBUFFER, gpu->curfb && gpu->curfb->fbo ? gpu->curfb->fbo : 0);
+@@ -1858,8 +1897,8 @@
+         BLOB_GET(u8);
+         fb->dirty = true;
+         blob = fields + FB_FIELDS;
+-        u32 w = fb->width * render_scale(), h = fb->height * render_scale();
+-        bool same = saved_scale == render_scale();
++        u32 w = fb->width * fb_xscale(fb), h = fb->height * render_scale();
++        bool same = saved_scale == render_scale() && fb_xscale(fb) == render_scale();
+         const u8* pixels = blob;
+         glBindFramebuffer(GL_FRAMEBUFFER, fb->fbo);
+         glBindTexture(GL_TEXTURE_2D, fb->color_tex);
+@@ -1943,7 +1982,7 @@
+     int srcX0 = 0;
+     int srcY0 = (fb->height - (SCREEN_WIDTH(screenid) << scaley) - yoff) *
+                 render_scale();
+-    int srcX1 = (SCREEN_HEIGHT << scalex) * render_scale();
++    int srcX1 = (SCREEN_HEIGHT << scalex) * fb_xscale(fb);
+     int srcY1 = (fb->height - yoff) * render_scale();
+     int dstX0 = 0;
+     int dstY0 = vflip ? SCREEN_WIDTH(screenid) * render_scale() : 0;
+@@ -1954,7 +1993,7 @@
+     // the preceding contents. Preserve partial transfers and scaled filtering.
+     bool exact = srcX1 == dstX1 && srcY1 - srcY0 == abs(dstY1 - dstY0);
+     if (panel_exchange && exact && srcY0 >= 0 && srcY1 <= fb->height * render_scale() &&
+-        srcX1 <= fb->width * render_scale() && target && fb->fbo != target) {
++        srcX1 <= fb->width * fb_xscale(fb) && target && fb->fbo != target) {
+         static bool checked;
+         static PFNGLINVALIDATEFRAMEBUFFERPROC invalidate;
+         if (!checked) {
+@@ -2008,11 +2047,11 @@
+         dst->width = wout;
+         dst->height = hout;
+         glBindTexture(GL_TEXTURE_2D, dst->color_tex);
+-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, wout * render_scale(), hout * render_scale(), 0, GL_RGBA,
++        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, wout * fb_xscale(dst), hout * render_scale(), 0, GL_RGBA,
+                      GL_UNSIGNED_BYTE, nullptr);
+         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 0);
+         glBindTexture(GL_TEXTURE_2D, dst->depth_tex);
+-        glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH24_STENCIL8, wout * render_scale(), hout * render_scale(), 0,
++        glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH24_STENCIL8, wout * fb_xscale(dst), hout * render_scale(), 0,
+                      GL_DEPTH_STENCIL, GL_UNSIGNED_INT_24_8, nullptr);
+         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 0);
+         glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, dst->color_tex, 0);
+@@ -2033,8 +2072,8 @@
+     if (sy0 < 0) sy0 = 0;
+     int sy1 = (int) src->height - yoffsrc;
+     int dy0 = (int) (dst->height - hout), dy1 = (int) dst->height;
+-    glBlitFramebuffer(0, sy0 * sc, sw * sc, sy1 * sc, 0, (vflip ? dy1 : dy0) * sc, wout * sc,
+-                      (vflip ? dy0 : dy1) * sc, GL_COLOR_BUFFER_BIT, scalex || scaley ? GL_LINEAR : GL_NEAREST);
++    glBlitFramebuffer(0, sy0 * sc, sw * fb_xscale(src), sy1 * sc, 0, (vflip ? dy1 : dy0) * sc, wout * fb_xscale(dst),
++                      (vflip ? dy0 : dy1) * sc, GL_COLOR_BUFFER_BIT, scalex || scaley || fb_xscale(src) != fb_xscale(dst) ? GL_LINEAR : GL_NEAREST);
+     // a format without alpha reads back as opaque
+     if (fmtout == 1 || fmtout == 2) {
+         glColorMask(false, false, false, true);
+@@ -2349,7 +2388,7 @@
+             glCopyTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 0,
+                              (srcfb->height - dsttex->height - yoff) *
+                                  render_scale(),
+-                             dsttex->width * render_scale(),
++                             dsttex->width * fb_xscale(srcfb),
+                              dsttex->height * render_scale(), 0);
+         } else {
+             lwarnonce("unhandled texture copy case sp=%d sg=%d dp=%d dg=%d",
+@@ -3139,7 +3178,7 @@
+         fprintf(stderr, "D24GPU enabled\n");
+     }
+     if (!depth_pack.fbo) return false;
+-    int w = fb->width * render_scale(), h = fb->height * render_scale();
++    int w = fb->width * fb_xscale(fb), h = fb->height * render_scale();
+     glTexImage2D(GL_TEXTURE_2D, 0, compact ? GL_R8 : GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                  nullptr);
+     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, depth_pack.fbo);
+@@ -3394,7 +3433,7 @@
+             // but that drops precision from 24 to 8 bit
+             glCopyTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, 0,
+                              (fb->height - tex->height) * render_scale(),
+-                             tex->width * render_scale(),
++                             tex->width * fb_xscale(fb),
+                              tex->height * render_scale(), 0);
+             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_MODE,
+                             GL_COMPARE_REF_TO_TEXTURE);
+@@ -3408,7 +3447,7 @@
+             // buffer
+             glCopyTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, 0,
+                              (fb->height - tex->height) * render_scale(),
+-                             tex->width * render_scale(),
++                             tex->width * fb_xscale(fb),
+                              tex->height * render_scale(), 0);
+             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_MODE, GL_NONE);
+         } else if (copyDepthStencil) {
+@@ -3441,7 +3480,7 @@
+                               GL_UNSIGNED_INT_24_8, nullptr);
+                 gls_BindTexture(GL_TEXTURE_2D, tex->tex);
+                 glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA,
+-                             tex->width * render_scale(),
++                             tex->width * fb_xscale(fb),
+                              tex->height * render_scale(), 0, GL_RGBA,
+                              GL_UNSIGNED_INT_8_8_8_8_REV, nullptr);
+ 
+@@ -3453,7 +3492,7 @@
+         } else {
+             glCopyTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 0,
+                              (fb->height - tex->height) * render_scale(),
+-                             tex->width * render_scale(),
++                             tex->width * fb_xscale(fb),
+                              tex->height * render_scale(), 0);
+         }
+     }
+@@ -3748,17 +3787,18 @@
+     // since the framebuffer texture may be taller than the current framebuffer,
+     // we need to offset the Y value
+     int vyoff = gpu->curfb->height - (gpu->regs.fb.dim.height + 1);
+-    gls_Viewport(gpu->regs.raster.view_x * render_scale(),
++    const float xscale = fb_xscale(gpu->curfb);
++    gls_Viewport(gpu->regs.raster.view_x * xscale,
+                (gpu->regs.raster.view_y + vyoff) * render_scale(),
+-               2 * cvtf24(gpu->regs.raster.view_w) * render_scale(),
++               2 * cvtf24(gpu->regs.raster.view_w) * xscale,
+                2 * cvtf24(gpu->regs.raster.view_h) * render_scale());
+     if (gpu->regs.raster.scissortest.enable) {
+         gls_Enable(GL_SCISSOR_TEST);
+-        gls_Scissor(gpu->regs.raster.scissortest.x1 * render_scale(),
++        gls_Scissor(gpu->regs.raster.scissortest.x1 * xscale,
+                   (gpu->regs.raster.scissortest.y1 + vyoff) * render_scale(),
+                   (gpu->regs.raster.scissortest.x2 + 1 -
+                    gpu->regs.raster.scissortest.x1) *
+-                      render_scale(),
++                      xscale,
+                   (gpu->regs.raster.scissortest.y2 + 1 -
+                    gpu->regs.raster.scissortest.y1) *
+                       render_scale());

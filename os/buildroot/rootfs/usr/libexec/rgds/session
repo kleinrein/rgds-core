@@ -113,7 +113,7 @@ $PIN $APP/bin/rgds-launcher --app $APP --data /data/rgds/userdata --top-display 
     --system-dir wonderswan=/data/roms/wonderswan --system-dir ngp=/data/roms/ngp \
     --system-dir dos=/data/roms/dos --system-dir flash=/data/roms/flash --system-dir easyrpg=/data/roms/easyrpg $MKXPZ \
     --system-dir pico8=/data/roms/pico8 --system-dir vb=/data/roms/vb \
-    --system-dir sms=/data/roms/sms --system-dir psx=/data/roms/psx --system-dir n64=/data/roms/n64 --system-dir zx=/data/roms/zx --system-dir c64=/data/roms/c64 $CTR --system-dir psp=/data/roms/psp --system-dir dc=/data/roms/dc --system-dir gw=/data/roms/gw --system-dir arcade=/data/roms/arcade --system-dir scummvm=/data/roms/scummvm --system-dir ports=$APP/runtime/portmaster_files/entry --music-dir /data/music \
+    --system-dir sms=/data/roms/sms --system-dir psx=/data/roms/psx --system-dir n64=/data/roms/n64 --system-dir zx=/data/roms/zx --system-dir zxnext=/data/roms/zxnext --system-dir c64=/data/roms/c64 $CTR --system-dir ps2=/data/roms/ps2 --system-dir psp=/data/roms/psp --system-dir dc=/data/roms/dc --system-dir gw=/data/roms/gw --system-dir arcade=/data/roms/arcade --system-dir scummvm=/data/roms/scummvm --system-dir ports=$APP/runtime/portmaster_files/entry --music-dir /data/music \
     --system-dir ports=/data/portmaster/ports --system-dir apps=/data/apps >> $LOG 2>&1
 status=$?
 # 128 + the signal when it was killed. The kernel's side goes with it: an out-of-memory kill (137) records nothing

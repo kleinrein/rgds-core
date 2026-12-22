@@ -1,0 +1,53 @@
+diff --git a/pcsx2/arm64/iFPU-arm64.cpp b/pcsx2/arm64/iFPU-arm64.cpp
+index 0a6581f..efcef89 100644
+--- a/pcsx2/arm64/iFPU-arm64.cpp
++++ b/pcsx2/arm64/iFPU-arm64.cpp
+@@ -540,6 +540,40 @@ static void fpuEmitGuardedAddSub(const a64::VRegister& dst,
+ 	armAsm->Fmov(RWARG2, t);                 // t bits
+ 	armAsm->Ubfx(rdiff, RWARG1, 23, 8);      // expd
+ 	armAsm->Ubfx(RWSCRATCH, RWARG2, 23, 8);  // expt
++#if defined(RGDS_EE_GUARD_SELECT) && !FPU_GUARD_MASK_STUB
++	// One mask for either direction. Gaps of zero or one need no mask.
++	// For gaps >= 25 select sign only, even if LSL wrapped its count.
++	armAsm->Subs(rdiff, rdiff, RWSCRATCH);
++	armAsm->Cneg(RWSCRATCH, rdiff, a64::mi);
++	a64::Label plain, done;
++	armAsm->Cmp(RWSCRATCH, 1);
++	armAsm->B(&plain, a64::ls);
++	armAsm->Sub(RWSCRATCH, RWSCRATCH, 1);
++	armAsm->Mov(rmask, 0xffffffff);
++	armAsm->Lsl(rmask, rmask, RWSCRATCH);
++	armAsm->Cmp(RWSCRATCH, 24);
++	armAsm->Mov(RWSCRATCH, 0x80000000);
++	armAsm->Csel(rmask, RWSCRATCH, rmask, a64::ge);
++	armAsm->Cmp(rdiff, 0);
++	armAsm->And(RWSCRATCH, RWARG2, rmask);
++	armAsm->And(rmask, RWARG1, rmask);
++	armAsm->Csel(RWARG2, RWSCRATCH, RWARG2, a64::gt);
++	armAsm->Csel(RWARG1, rmask, RWARG1, a64::lt);
++	// Both sources are captured before writing dst (which may alias either).
++	armAsm->Fmov(dst, RWARG1);
++	armAsm->Fmov(vtmp, RWARG2);
++	if (issub)
++		armAsm->Fsub(dst, dst, vtmp);
++	else
++		armAsm->Fadd(dst, dst, vtmp);
++	armAsm->B(&done);
++	armAsm->Bind(&plain);
++	if (issub)
++		armAsm->Fsub(dst, s, t);
++	else
++		armAsm->Fadd(dst, s, t);
++	armAsm->Bind(&done);
++#else
+ 	armAsm->Sub(rdiff, rdiff, RWSCRATCH);    // diff = expd - expt (signed)
+ 
+ #if FPU_GUARD_MASK_STUB
+@@ -627,6 +661,7 @@ static void fpuEmitGuardedAddSub(const a64::VRegister& dst,
+ 		armAsm->Fadd(dst, s, t);
+ 
+ 	armAsm->Bind(&done);
++#endif
+ #endif
+ 	_freeNEONreg(tmp);
+ }

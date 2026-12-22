@@ -69,12 +69,14 @@ SYSTEMS = {
     "n64": (".z64", ".n64", ".v64"),
     # ZX Spectrum tapes, snapshots and disks (Fuse); a .tap in a C64 folder is a C64 tape: FOLDER_SYSTEMS
     "zx": (".tzx", ".tap", ".z80", ".sna", ".szx", ".dsk", ".trd", ".scl"),
+    "zxnext": (".nex",),
     # Commodore 64 disks, tapes, cartridges and programs (VICE); .m3u lists the disks of a game on several
     "c64": (".d64", ".g64", ".d71", ".d81", ".t64", ".crt", ".prg", ".p00", ".x64"),
     # Nintendo 3DS: not a libretro core, Tanuki3DS from the OS image (emulators.tanuki_engine)
     "3ds": (".3ds", ".cci", ".cxi", ".3dsx"),
     # PlayStation Portable discs (PPSSPP); .pbp and .chd are the PlayStation's unless in a PSP folder: FOLDER_SYSTEMS
     "psp": (".iso", ".cso"),
+    "ps2": (),  # Shared disc extensions belong to PS2 only in its folder.
     # Dreamcast discs (Flycast): .gdi and .cdi by extension; a .chd, .cue or .m3u only in a Dreamcast folder, as the
     # PlayStation reads those too
     "dc": (".gdi", ".cdi"),
@@ -103,6 +105,7 @@ FOLDER_SYSTEMS = {
     "commodore": "c64",
     "commodore 64": "c64",
     "psp": "psp",
+    "ps2": "ps2",
     "dc": "dc",
     "dreamcast": "dc",
     "scummvm": "scummvm",
@@ -215,6 +218,9 @@ FOLDER_SYSTEMS = {
     "ps1": "psx",
     "playstation": "psx",
     "zxspectrum": "zx",
+    "zxnext": "zxnext",
+    "zxspectrumnext": "zxnext",
+    "zx spectrum next": "zxnext",
     "pcenginecd": "pcecd",
     "wswanc": "wonderswan",
     "gameandwatch": "gw"
@@ -230,6 +236,7 @@ FOLDER_EXTENSIONS = {
     "md": (".bin",),
     "c64": (".tap", ".m3u"),
     "psp": (".pbp", ".chd"),
+    "ps2": (".iso", ".cso", ".isz", ".chd", ".cue", ".elf"),
     "dc": (".chd", ".cue", ".m3u"),
     "scummvm": ANY_FILE,
     "segacd": SEGACD_DISCS,
@@ -312,8 +319,10 @@ LIBRETRO_CORES = {
     "psx": "pcsx_rearmed",
     "n64": "mupen64plus_next",
     "zx": "fuse",
+    "zxnext": "nexplay",
     "c64": "vice_x64",
     "psp": "ppsspp",
+    "ps2": "play",
     "dc": "flycast",
     "gw": "gw",
     "scummvm": "scummvm",
@@ -352,7 +361,7 @@ MGBA_SYSTEMS = ("gba", "gbc", "gb")
 # Systems whose core cannot save its state (gw-libretro runs Lua): no checkpoints, their scores are their own saves.
 # Ruffle (Flash) has no save states: Flash games keep their own saves (SharedObjects). EasyRPG has none either until its
 # states are written as the game's own save (docs/PLAY_CORES.md#easyrpg).
-NO_CHECKPOINTS = ("gw", "scummvm", "flash", "easyrpg", "mkxpz")
+NO_CHECKPOINTS = ("ps2", "zxnext", "gw", "scummvm", "flash", "easyrpg", "mkxpz")
 
 
 def libretro_core(system, game=None):
@@ -369,14 +378,26 @@ def libretro_core(system, game=None):
     return path if path.is_file() else None
 
 
-FITS = ("sharp", "integer", "smooth")
+FITS = ("sharp", "integer", "smooth", "4:3")
 SECONDS = (
     "companion", "off", "swap", "info", "keyboard"
 )  # info: the second screen's own quiet controls; keyboard: ZX and C64, the keyboard first
 # A system's own screen when a game's shader is Default (assets/shaders/catalog.tsv): GBA screen
 # (its LCD's colour and pixel gaps), Game Boy screen (the dot matrix), Game Boy Color screen (its
 # faint grid). DS games use the default from Settings.
-SYSTEM_SHADERS = {"gba": 30, "gb": 31, "gbc": 32, "3ds": 0, "psp": 0, "gw": 0, "scummvm": 0, "easyrpg": 0, "mkxpz": 0}
+SYSTEM_SHADERS = {
+    "gba": 30,
+    "gb": 31,
+    "gbc": 32,
+    "3ds": 0,
+    "psp": 0,
+    "ps2": 0,
+    "zxnext": 0,
+    "gw": 0,
+    "scummvm": 0,
+    "easyrpg": 0,
+    "mkxpz": 0
+}
 # Shader groups made for one system's screen (the "... screens" families in
 # src/platform/shader_catalog.hpp): offered, and used, only for that system's games.
 DS_SCREENS = frozenset({4, 6, 8, 9, 11, 12, 14, 21, 22})
@@ -384,9 +405,8 @@ GBA_SCREENS = frozenset({29, 30, 33, 34})
 GB_SCREENS = frozenset({31})
 GBC_SCREENS = frozenset({32})
 SCREENS = {"nds": DS_SCREENS, "gba": GBA_SCREENS, "gb": GB_SCREENS, "gbc": GBC_SCREENS}
-# The Original family (Off, Sharp bilinear): fits every system. The other looks were drawn for the
-# DS picture and are offered for DS games only.
 ORIGINAL = frozenset({0, 1})
+UNIVERSAL = ORIGINAL | {35, 36}  # LCD 3x and CRT Fast adapt to the game grid.
 # Screen colours (play/src/ui/colour.hpp, play/src/ui/gb_palettes.hpp): the handheld an original Game
 # Boy game is shown on, and how a Game Boy Color game's screen shows its colours. The first of each is
 # the default. Indexes are the menu's play-color:<p>:<c>.
@@ -466,9 +486,9 @@ FRAMES = {
     "arcade": "arcade",
     "mvs": "neo",
     "vectrex": "vectrex",
-    "tv-grey": "nes,snes,md,segacd,pico,sms,sg,pce,pcecd,neo,psx,n64,saturn,dc,msx,cpc,zx,c64,atari7800",
+    "tv-grey": "nes,snes,md,segacd,pico,sms,sg,pce,pcecd,neo,psx,n64,saturn,dc,msx,cpc,zx,zxnext,c64,atari7800",
     "tv-wood": "nes,sms,sg,atari,atari5200,coleco,intellivision,pico",
-    "monitor": "dos,msx,cpc,zx,c64,amiga,scummvm,flash,easyrpg",
+    "monitor": "dos,msx,cpc,zx,zxnext,c64,amiga,scummvm,flash,easyrpg",
     "ctr-dark": "3ds",
     "ctr-cosmos": "3ds",
     "ctr-aqua": "3ds",
@@ -587,10 +607,10 @@ def unpacked_disks(rom, data):
 
 
 def shader_fits(rom, shader):
-    """Original presets fit every game; a system's screens fit only its games; the other looks DS, 3DS and PSP games
+    """Universal presets fit every game; a system's screens fit only its games; the other looks DS, 3DS and PSP games
     (drawn for sharp modern screens, not another handheld's)."""
     system = system_of(rom)
-    if shader in ORIGINAL or shader in SCREENS.get(system, ()): return True
+    if shader in UNIVERSAL or shader in SCREENS.get(system, ()): return True
     return system in ("nds", "3ds", "psp") and not any(shader in screens for screens in SCREENS.values())
 
 

@@ -141,9 +141,9 @@
         },
         {
           "id": 21,
-          "rgba_sha256": "cf46482750889c70d6d44195e17c503bf8e712eb5660e0ed595d7547cfa572c3",
-          "sha256": "ce6327a45f649c1feac1b3a460afe2a3267217ec59487ad779ca06d2ed9ddf60",
-          "bytes": 62692
+          "rgba_sha256": "47ea7243a7b23c58998e68ef75da0c6bb43e5bcf8526170fa66c669dd825620f",
+          "sha256": "cdd8e26f9d2ba110d62a14153f282fec5f4a37170aad24a582d10e598035b0fa",
+          "bytes": 59292
         },
         {
           "id": 22,
@@ -222,6 +222,18 @@
           "rgba_sha256": "3184d3994c90172835713b619be712f09faf688eb0868303ab11d9057923d3d9",
           "sha256": "396c6a46335d16a50ed6aaf2e4376aacaca17dde503fd02e7190daad9231d699",
           "bytes": 59292
+        },
+        {
+          "id": 35,
+          "rgba_sha256": "7bb3a56e41d940228416dad61bf53a462a0fd66b33d10e9bf327ecaa1d6c75b5",
+          "sha256": "b4a4c298b876eda08e834673d3d88b955aae0e809d82e76469b4c67307a6c8cc",
+          "bytes": 60592
+        },
+        {
+          "id": 36,
+          "rgba_sha256": "f0d8687bfe3d520c0eb3711971737391383df043d63d30cf8deb985f063353ad",
+          "sha256": "e4b2bd3ebc0fcf5975ca62c579834f3196fc505207a6ed3b6adc8786a64fa9fe",
+          "bytes": 77492
         }
       ]
     },
@@ -357,9 +369,9 @@
         },
         {
           "id": 21,
-          "rgba_sha256": "3f085ff5285cb2d51cc404af46ecd07a2594ce359b5bd63765c79a519bcbd323",
-          "sha256": "67b145b00c8fc533def886472c81c7cfffe85c61b9fddcf18cf20c7d7781146b",
-          "bytes": 71292
+          "rgba_sha256": "b5740e56610a73186d7d77cacc8b1290170d472e47e12f8535298781ee04f860",
+          "sha256": "c64a933f2642711b53286b6f41824ef067b6bec0e0d40bd46c8e67ff1b05c586",
+          "bytes": 70492
         },
         {
           "id": 22,
@@ -438,6 +450,18 @@
           "rgba_sha256": "5d4fdd0d68db207b47d26b9efdb6d9dbfd5005c47e22a3df9868075b126d8602",
           "sha256": "2367b21cced32d6a680cf346204bf73ec63955e9a54395c53410107b9c93cbd9",
           "bytes": 70492
+        },
+        {
+          "id": 35,
+          "rgba_sha256": "0ee0fe762fe1ce63617728a62f02683489ffafc482984c7f5db4d6360df4d382",
+          "sha256": "8a0bb0a666e942c4c08e114923e38b5fbd1ddd49752e985d0e09ef77ca24f597",
+          "bytes": 70492
+        },
+        {
+          "id": 36,
+          "rgba_sha256": "5c1769e68965bfb664f9956b2f1ee11db4945ee88b05bf2b214da311dce64848",
+          "sha256": "5501e2ede47496f34d3533cb1a4b3b115907b8338e3279f25d6e4bf8396561b2",
+          "bytes": 90592
         }
       ]
     },
@@ -573,9 +597,9 @@
         },
         {
           "id": 21,
-          "rgba_sha256": "ace1ee266818d0feffcc91530bb0227c218ed93da84196f37b1c2f3f734db343",
-          "sha256": "cb90113f34219046debd8b87c3b3ccbada616df53417ff23bc72883c3a8a68e0",
-          "bytes": 65492
+          "rgba_sha256": "02dae4358861cb6cabe7ee846615252e3084172436978b4aa05252e3b23126aa",
+          "sha256": "e995507c4a077a06b057895a10cdf0a2699f77f126f0d55c3e8d57fb47e0281e",
+          "bytes": 64592
         },
         {
           "id": 22,
@@ -654,6 +678,18 @@
           "rgba_sha256": "9c9ae8671e8d20f7b31fb3f9b340afc3fab5ba6c5114c78acf26b2d92786ee6a",
           "sha256": "ee003b95f145af9ac928ae0c8c455e9d91dd82b95a4d7aaf74ab5747592ecb29",
           "bytes": 64592
+        },
+        {
+          "id": 35,
+          "rgba_sha256": "700bb5c0e360433dc715f6fe737c3409de000fbbb5ca6ba38ee26b3569a80cce",
+          "sha256": "daf2113596f252b7059e122833040ecf381eb97091ce78fc4eb6ccb88ec178ef",
+          "bytes": 66292
+        },
+        {
+          "id": 36,
+          "rgba_sha256": "4034f1d26fea67de0675485924b40ce0633a7bbca0a0cd80bd1d09f2b431ff15",
+          "sha256": "8cfe4e06efad9c0caee5884ffbb9045accccea833ee025b94b7cebf343dc6162",
+          "bytes": 80392
         }
       ]
     }
@@ -662,6 +698,7 @@
   "shaders": {
     "amber.dsd": "f7b1a36ba3fd7a9a7275834d0b53fd73d4c40ad771b54db38b79ba34b516ead4",
     "cool_crisp.dsd": "2d6fdab51875e932dbf59a4e3d2aa32d9d4929da863da63cad2508f619793475",
+    "crt_fast.dsd": "4ef691b7ace58155e489f06f56a2a031d913aeb2c30630adbe44af80124b9892",
     "ds_classic.dsd": "19dd3896c4aa148102661939edeb771f1adf33c9cd9c8b812cfd99546ef7d858",
     "ds_lite.dsd": "a5a2781d22c523fee5e60388b577921f4f213e5ce1689e663bfd158c99830162",
     "gb_screen.dsd": "8a93033172903d1c46b0e3f512daae31b123f81f7cf6af763aecb5911f87c283",
@@ -675,6 +712,7 @@
     "lcd1x+nds_color+natural_vision.dsd": "0b0e9c93f36c67a8ff6d25beea48909d61dc91515e7ca8800da7f476b202ffd8",
     "lcd1x+nds_color.dsd": "52d6f7b08e7345d6c09ccf245cf7325e8c203f327ad504bbbe0dd124ecdcd17f",
     "lcd1x.dsd": "f7feeb3e35e3e687033bf28b875c5b97535766a24ea347a964c35163e8696fef",
+    "lcd3x.dsd": "457c2998742ef610459cb036d3189adcd69e3e24757492059748f6fef309fd2e",
     "natural_glow.dsd": "28017b49d17f0b8105251f3d9631976d2bb5cc26eaa9bb221a09df6d3b3426b1",
     "natural_smooth.dsd": "327dc780a02a4b0a59a4234cd87d0e97c79fb92609aa36cdcda50abd72fd23ef",
     "natural_vision.dsd": "3ba8ac1ca859ad0e98dbfce4a344d874d8361ec930850137fa5e073dd12efed0",
@@ -700,7 +738,7 @@
     "renderer": "Google SwiftShader",
     "version": "OpenGL ES 3.0 SwiftShader 4.6.6.6"
   },
-  "pipeline_sha256": "e57026b87b979a27b356e837130f7486d16822314811e167d34904bbf1ee5190",
-  "packed_bytes": 7513860,
-  "uncompressed_rgba_bytes": 129024000
+  "pipeline_sha256": "9eabf7caed2e4f2b9ae51130ac982908cf21cc4ecb630b22d8cef876d564c0e2",
+  "packed_bytes": 7954612,
+  "uncompressed_rgba_bytes": 136396800
 }

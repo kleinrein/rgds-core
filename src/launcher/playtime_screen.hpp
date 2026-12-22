@@ -6,13 +6,14 @@
 namespace {
 // Fixed hues for the systems in the ring and the legend, readable on both themes.
 Color playtime_system_colour(const std::string& id) {
-    static const std::array<std::pair<const char*, Color>, 38> hues = {{
+    static const std::array<std::pair<const char*, Color>, 39> hues = {{
         {"nds", Color{64, 132, 246}},      {"gba", Color{132, 94, 236}},
         {"gbc", Color{22, 176, 160}},      {"gb", Color{128, 166, 52}},
         {"nes", Color{226, 80, 64}},       {"snes", Color{190, 98, 196}},
         {"md", Color{40, 160, 220}},       {"sms", Color{236, 150, 40}},
         {"psx", Color{110, 120, 140}},     {"n64", Color{46, 170, 90}},
         {"zx", Color{220, 60, 110}},       {"c64", Color{120, 110, 220}},
+        {"zxnext", Color{40, 160, 212}},
         {"coleco", Color{60, 80, 170}},    {"pico", Color{70, 150, 220}},
         {"msx", Color{150, 150, 60}},      {"cpc", Color{60, 172, 80}},
         {"pce", Color{230, 110, 30}},      {"atari", Color{170, 100, 50}},

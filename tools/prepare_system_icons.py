@@ -128,7 +128,9 @@ def main(only=None):
         if only and source.stem != only:
             continue
         image = Image.open(source)
-        if session is None:
+        if image.mode == 'RGBA' and image.getchannel('A').getextrema()[0] == 0:
+            pass
+        elif session is None:
             image = system_matte.fallback_matte(image)
         else:
             image = cut_background(image, session, session2)

@@ -99,6 +99,73 @@ A new Mesa build empties the shader cache (`/data/rgds/cache/mesa-spike` is keye
 
 Build in the Lima VM (`rgds-image`), under `~/3ds-spike`. Files copied into the VM with `limactl copy` keep their Mac mtime, so a copied file older than its object is not rebuilt: touch what you copy, or `make -B`.
 
+Keep [rgds-2x.patch](rgds-2x.patch), [rgds-etc1a4.patch](rgds-etc1a4.patch),
+[rgds-mono.patch](rgds-mono.patch), [rgds-controls.patch](rgds-controls.patch),
+[rgds-wireless.patch](rgds-wireless.patch), [rgds-gsh.patch](rgds-gsh.patch),
+[rgds-fsconst.patch](rgds-fsconst.patch) and [rgds-smash.patch](rgds-smash.patch) beside the build script. On fork revision
+`3f350a8e61b11edd59160608f5eebf4ad1c54fcc` the script applies all eight for the
+build and reverses them on exit. `TANUKI_KEEP=1` uses the checkout as-is.
+When advancing the fork, check for equivalent changes before porting
+these patches. The first patch extends the existing 150 ms maximum
+wait to full-rate games on the original RG DS at 2×. The worker wakes
+as soon as the presenter takes the queued pair. Fast-forward keeps the
+previous replacement policy. No save data or resolution settings change.
+
+The second patch decodes each ETC1A4 block with ARM64 NEON and writes the
+four rows directly in their final orientation. Other architectures retain
+the scalar decoder. On little-endian ARM64, use a clean checkout to compare
+both implementations, including non-square textures and randomized blocks.
+
+```sh
+sh tools/tanuki3ds/test_etc1a4.sh ../Tanuki3DS-rgds
+```
+
+The third patch handles stereo transfers on the original RG DS with
+640×480 panels. Set `RGDS_KEEP_RIGHT_EYE=1` to disable it for a control
+run. The renderer records the last four registered LCD pairs. After a
+matching left transfer it holds up to 2,048 worker messages. A different
+sequence, sync or queue pressure releases the work normally. Register
+writes and vertex retirement still run. The recognized layouts depend
+on the guest title and on the right destination matching the registered
+pair. The code assumes the game will not subsequently sample the right
+LCD buffer. Check cutscenes and resume points before enabling more titles.
+
+| Game | What the renderer checks |
+| --- | --- |
+| Super Mario 3D Land | A 240×400 transfer with matching color and depth clears before and after the right view. |
+| Mario Kart 7 | Two adjacent 256×416 RGB565 buffers with a 16-row LCD offset. Only draws targeting the original color attachment are candidates. |
+| New Super Mario Bros. 2 | The same transfers as Mario Kart 7, with three pairs of buffers that are not adjacent. The two views must not overlap. |
+| Ridge Racer 3D | A 240×400 crop of a 256×512 surface. Both clears must recur before discarding the right draws. |
+| Donkey Kong Country Returns 3D | A registered left transfer and an adjacent unflipped RGB8 copy from the other half of the 240×800 RGBA8 target. Skip the right copy and draws confined to that view. |
+| Fire Emblem Awakening | A second 240×400 copy from the same 256×416 source. Keep the draws. |
+
+Donkey Kong draws both views before transferring either one. A confirmed
+pair identifies the target for the following draw lists until the next
+top transfer. The renderer checks the address, format, dimensions,
+viewport and scissor on each draw. It assumes the hidden region stays
+unused over that interval. The producer reserves a vertex snapshot slot
+for a hidden draw without copying its data. The worker consumes that
+slot and still processes the command list. A changed layout, unrecognized
+copy or first frame without a confirmed pair keeps the normal draw path.
+
+With the bundled Mesa on the original RG DS at 2×, `run.sh` leaves
+Mesa's extra GL thread off for filenames containing
+`Donkey Kong Country Returns 3D`. Set `mesa_glthread=true` to compare
+with the threaded path. For a renamed ROM, `NO_GLTHREAD=1` selects
+the same launcher behavior. The renderer itself checks the internal
+title independently of the filename.
+
+Run `sh tools/tanuki3ds/test_mono.sh ../Tanuki3DS-rgds` on a clean
+checkout to check matching, fallback and queue wraparound without a device.
+
+The fourth patch reads `ctr.ini` beside `RGDS_AUTOSTATE_FILE` at startup
+and on menu close. The [launcher](../../src/launcher/ctr_options.hpp)
+stores numeric options and caches a selected border as `ctr.rgba`
+(640×480 opaque RGBA). The image is uploaded on a change. Touch uses
+the fe5e0000 bus normally and fe5c0000 when swapped. Run
+`sh tools/tanuki3ds/test_controls.sh ../Tanuki3DS-rgds` to check input
+mapping and simulated touch devices. See [usage](../../docs/3DS.md#controls-and-borders-per-game).
+
 Keep [panel-scaling.patch](panel-scaling.patch) beside the build script.
 It patches SDL 3.2.24 and links libdrm. For the matching engine use the
 updated local RGDS fork with `TANUKI_KEEP=1`. [panel-core.patch](panel-core.patch)
@@ -381,6 +448,55 @@ acknowledgement. Repeat with Mesa threading on and off for 1,120 measured
 ticks each. Require ten acknowledgements per run, a clean exit and at least
 105,000 KiB of MemAvailable at each half-second sample.
 
+### Matching gameplay inputs on the original RG DS
+
+For Donkey Kong Country Returns 3D (Europe), use
+`python3 tools/tanuki3ds/mario_route.py dkcr dk-inputs`. Restore a private
+copy of the same `slot0.dat` at Jungle Hijinxs before every run. The
+script selects the level, taps X to leave the hut and alternates movement
+and jumps near the first tutorial. Check both panels after tick 4800.
+Compare opening ticks 600–1680 separately from gameplay ticks 3060–4560
+with `compare_scanout.py --frames`. Verify that the HUD, scenery and
+motion match before comparing speeds. The earlier A-only survey used
+empty saves and reached a different scene.
+
+For Mario Kart 7, generate the inputs with
+`python3 tools/tanuki3ds/mario_route.py mk7 kart-inputs`. Use private
+profiles and hold A through the race. Capture both panels at 4850, quit
+after 4910 and compare ticks 1200–4800 for the route and 3600–4800 for
+the race. Use the same automatic frame skipping for both Tanuki runs.
+A full-stereo control can skip images so check the overlap of the
+sequences before interpreting a different hash at a single tick.
+
+For 3D Land and NSMB2, start each engine with a private copy of the same save. The routes assume
+the first save slot opens World 1 and the NSMB2 map starts near the castle.
+Verify both end captures show World 1-1. Set `SPIKE_INPUT` to the absolute
+path of `tanuki.keys`, and `PEEL_KEYS` to `@` followed by the absolute path
+of `peel.keys`. Run past tick 3300 for Land and 6660 for NSMB2. Disable
+overlays and use 2× with both 640×480 displays. Follow the GPU path below
+with Peel 0.2.11 and the patched Tanuki engine. The sampler reads 200×120
+points from the centered 640×384 game area on the original model.
+
+```sh
+python3 tools/tanuki3ds/mario_route.py land land-inputs
+python3 tools/tanuki3ds/mario_route.py nsmb2 nsmb2-inputs
+python3 tools/tanuki3ds/compare_scanout.py --frames 1800 3120 land/{peel,tanuki}/trace
+python3 tools/tanuki3ds/compare_scanout.py --frames 3600 4560 nsmb2/{peel,tanuki}/trace
+python3 tools/tanuki3ds/compare_scanout.py --frames 5520 6480 nsmb2/{peel,tanuki}/trace
+```
+
+To check the mono path, record a separate control trace with
+`RGDS_KEEP_RIGHT_EYE=1`, `SPIKE_SKIP=7` and `SPIKE_NOCADENCE=1`. This
+keeps all the draws in the measured 3D Land section, even when the game
+slows down. Allow extra ticks for the presentation queue to drain. Require
+a contiguous sequence of matching hashes, including repeats, in that
+control. Also compare both full-panel captures at tick 3300 against a
+normal run with the right eye enabled.
+
+```sh
+python3 tools/tanuki3ds/compare_scanout.py --frames 1800 3120 --reference control/trace mono/trace
+```
+
 ### Counting distinct images on the Plus
 
 Use [the same outdoor walk](#ultra-sun-outdoor-walk-on-the-plus). These
@@ -474,3 +590,101 @@ Keep the normal `SPIKE_SKIP=3` for the initial comparison. The separate
 the engine launch script. It sets this variable internally, so exporting
 it before launch alone has no effect. An extra pending guest tick may
 increase input latency. Leave direct presentation disabled on the Plus.
+
+### Geometry shaders
+
+[rgds-gsh.patch](rgds-gsh.patch) compiles geometry shaders to ARM64
+(`src/video/shaderjit/gshjit.c`). They ran in the interpreter before. The vertex
+compiler is unchanged. The new one keeps the interpreter's arithmetic order and
+exact reciprocals, and carries registers between primitives. Programs with EX2,
+LG2, BREAK or an unusual jump stay interpreted and log `is interpreted`.
+`SPIKE_NOGSHJIT=1` interprets everything for a control run. Vertices are also
+unpacked with one lookup of the output map per draw. The patch corrects the
+interpreter's MAX, which returned minus infinity whenever its second operand was.
+
+```sh
+sh tools/tanuki3ds/test_gsh.sh PATCHED_CHECKOUT
+```
+
+This runs 6,000 random programs through both and compares outputs, registers and
+triangles, then times a particle quad. On an Apple silicon Mac and in the Linux VM
+all programs compiled and 299,982 triangles matched. The quad took 237 ns
+interpreted and 76 ns compiled on the Mac. These draws still run their vertex shader
+on the CPU.
+
+In the VM, the opening of Fire Emblem Awakening ran 12,000 primitives through both
+paths with no difference. They took about 650 ns interpreted and 340 ns compiled on
+Apple cores, and 21 captured frames were identical to the interpreter and to the
+engine without the patch. That is about 8 ms of interpreter time over the whole
+opening, so expect no visible gain there. Super Mario 3D Land, New Super Mario
+Bros. 2 and Ridge Racer 3D also contain geometry shaders, but their openings did not
+use them.
+
+On the original RG DS (21 December 2026) the same 6,000 programs match and the quad
+takes 1829 ns interpreted and 449 ns compiled. Booting Fire Emblem ran 11,000
+primitives with no difference, at 2025 and 740 ns each. The frame rate does not
+change: offscreen at 1×, 1,200 ticks and three runs each, 145.1 ticks per second
+compiled and 144.5 interpreted, within the spread between runs. Mario Kart 7 is the
+same as the 0.9.4.2 engine (97.2 and 97.5). Saved scenes in Super Mario 3D Land,
+Ridge Racer 3D, New Super Mario Bros. 2, Mario Kart 7, Super Smash Bros. and Ocarina
+of Time used no geometry shaders. A scene that leans on them is still to be found.
+The Plus has not been measured.
+
+Mario Kart 7 crashes while loading in the VM's Mesa (`glTexImage2D` in
+`load_texture`) with and without this patch.
+
+### Local wireless tests
+
+Run `CFLAGS="-fsanitize=address,undefined" sh tools/tanuki3ds/test_wireless.sh`.
+The fixture runs the patched IPC handlers with simulated guest memory and kernel
+events. Linux uses two connected UDP sockets on loopback. macOS uses a local
+datagram socket pair. The [game checks](../../docs/3DS.md#two-player-local-wireless-preview)
+cover a separate path that boots the actual titles.
+
+An accepted Nearby invitation supplies `RGDS_CTR_WIRELESS` and Play Link sets
+up the two addresses on wlan0. The engine polls one nonblocking socket per
+emulated frame. It sends a heartbeat after 100 ms of silence and drops a peer
+after five seconds. The transport is specific to this engine. A matching peer
+can send game packets during the session, so play with a trusted friend.
+The ARM build requires OpenSSL 3 headers and libcrypto.so.3. The launcher starts the
+radio before the guest opens its lobby because Mario Kart 7 wraps a player record
+during boot. The first wrap can wait up to ten seconds for the other endpoint.
+The virtual consoles use OpenSSL to agree on an ephemeral APT key for that run.
+The fixture checks the 96-byte player record round trip and rejection of a
+modified record. On macOS install Homebrew openssl@3 or set OPENSSL_PREFIX.
+For IPC layouts see
+[3dbrew NWM](https://www.3dbrew.org/wiki/NWM_Services),
+[3dbrew DLP](https://www.3dbrew.org/wiki/DLP_Services) and
+[libctru UDS](https://github.com/devkitPro/libctru/blob/master/libctru/source/services/uds.c).
+
+### Shader constants
+
+A generated fragment shader used to read its light colors and combiner
+constants from a uniform block. On the Mali-G52 each read was a load for
+every pixel. Mesa's `BIFROST_MESA_DEBUG=shaderdb` put New Super Mario
+Bros. 2's lit shaders at 9 to 10 load cycles, 4 arithmetic and 1.5 texture.
+[rgds-fsconst.patch](rgds-fsconst.patch) rewrites the text as it is compiled,
+so each shader gets only the constants it uses in one plain `fsc` array.
+The driver keeps those in registers, and the load cycles drop to zero.
+
+The saved program lists keep the original text, so older engines can still
+read them. The stand-in (uber) shader stays on the block. Set
+`SPIKE_NOFSCONST=1` to compare. Results differ from the block only by
+rounding in the shader compiler.
+
+```sh
+sh tools/tanuki3ds/test_fsconst.sh PATCHED_CHECKOUT
+```
+
+### Surface width in Super Smash Bros.
+
+Smash draws its top screen into a 512×400 surface, uses 480 of the 512 and
+has the display transfer average them to 240. That is the console's own
+antialiasing. At 2× it made 960 lines for the 384 an original RG DS shows.
+[rgds-smash.patch](rgds-smash.patch) renders that side at half the scale when
+the setting is 2× or more, so 480 lines remain. It applies to this title on
+640×480 panels only. The Plus shows 614 lines and keeps the full width.
+
+The size alone selects the surface, through `fb_xscale`. Any new code that
+turns a framebuffer width into pixels must use it. States still store the full
+width, so older engines read them. Set `RGDS_FULL_WIDTH=1` to compare.

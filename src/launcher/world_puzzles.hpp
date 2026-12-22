@@ -281,26 +281,25 @@ void App::puzzle_panel(SDL_Renderer* r, int y, bool lower) {
         status_bar(r, y);
         detail_surface(r, {25, y + 300, 590, 149}, false, world().detail_view());
         text(world().activity_name(), 320, 337, 26, "accent");
+        const auto count = std::to_string(toy.progress);
         const auto status =
-            game == A::Wire ? "Online  " + std::to_string(__builtin_popcount(unsigned(arcade.powered))) + " / 16"
-            : game == A::Rush
-                ? "Passed  " + std::to_string(toy.progress) + " / 15     Hull  " + std::to_string(arcade.lives)
-            : game == A::Glide ? "Flags  " + std::to_string(toy.progress) + " / 7"
-            : game == A::Slide ? "In place  " + std::to_string(arcade.ordered()) + " / 8"
-            : game == A::Rings ? "Moves  " + std::to_string(toy.progress) + "     Par  15"
-            : game == A::Merge
-                ? "Largest fruit  " + std::to_string(1 << *std::max_element(arcade.cells.begin(), arcade.cells.end())) +
-                      " / 64"
-            : game == A::Lights ? "Moves  " + std::to_string(toy.progress)
-            : game == A::Match  ? "Pairs  " + std::to_string(toy.progress) + " / 4"
-            : game == A::Crown  ? "Gems  " + std::to_string(toy.progress) + " / 5"
-            : game == A::Yuzu   ? "Pours  " + std::to_string(toy.progress)
-            : game == A::Post   ? "Delivered  " + std::to_string(toy.progress) + " / 8"
-            : game == A::Jump   ? "Moves  " + std::to_string(toy.progress)
-            : game == A::Trace  ? "Stars  " + std::to_string(toy.progress) + " / 9"
-            : toy.won           ? std::to_string(toy.phase) + " ms"
-                                : "Wheels  " + std::to_string(toy.progress) + " / 4";
+            game == A::Wire    ? std::to_string(__builtin_popcount(unsigned(arcade.powered))) + " / 16"
+            : game == A::Rush  ? count + " / 15"
+            : game == A::Glide ? count + " / 7"
+            : game == A::Slide ? std::to_string(arcade.ordered()) + " / 8"
+            : game == A::Merge ? std::to_string(1 << *std::max_element(arcade.cells.begin(), arcade.cells.end())) + " / 64"
+            : game == A::Match ? count + " / 4"
+            : game == A::Crown ? count + " / 5"
+            : game == A::Post  ? count + " / 8"
+            : game == A::Trace ? count + " / 9"
+            : game == A::Pit   ? (toy.won ? std::to_string(toy.phase) + " ms" : count + " / 4")
+                               : count;
         text(status, 320, 395, 23);
+        if (game == A::Rush) {
+            for (int i = 0; i < arcade.lives; ++i) {
+                ui_icon(r, SettingsIcon::Heart, 425 + i * 36, y + 395, 32, "accent");
+            }
+        }
         if (!toy.won && game == A::Post) {
             detail_surface(r, {168, y + 130, 304, 119}, true, World::MenuView::Postal);
             text(std::to_string(100 * (1 + toy.sequence[toy.progress] % 3) + int((toy.seed + toy.progress * 37) % 100)),
@@ -308,28 +307,22 @@ void App::puzzle_panel(SDL_Renderer* r, int y, bool lower) {
         }
         return;
     }
-    const std::string prompt =
-        game == A::Wire    ? "Rotate the wires. Power every node from the top left."
-        : game == A::Slide ? "Slide tiles into order, 1 to 8. Leave the last slot empty."
-        : game == A::Glide ? "Slide until you hit a rock. Collect seven flags."
-        : game == A::Merge ? "Push matching fruit together to grow a 64."
-        : game == A::Rush ? (toy.playing ? "Dodge traffic with Left, Right or a tap" : "Tap a lane or press A to start")
-        : game == A::Rings  ? (arcade.held < 0 ? "Stack all rings on the right. Pick a peg."
-                                               : "Place on a larger ring or an empty peg.")
-        : game == A::Lights ? "Turn off all lights. Each press flips a cross."
-        : game == A::Match  ? "Find the matching pairs"
-        : game == A::Crown  ? "Guess each of the five gems"
-        : game == A::Yuzu   ? "Fill the pool to the 40 cm mark"
-        : game == A::Post   ? "Match the postcode to a range"
-        : game == A::Pit    ? "Fit the lit tyres in order. A miss resets."
-        : game == A::Jump   ? "Swap sides. Step or jump over an opposite fish."
-                            : "Visit all stars once. Move along the lines.";
-    text(arcade.stuck && !toy.won         ? "Game over. Press A to try again."
-         : toy.won                        ? "Complete!"
-         : toy.missed && game == A::Crown ? (toy.phase > 0 ? "Try a higher number" : "Try a lower number")
-         : toy.missed && game != A::Rush  ? "Try another move"
-                                          : prompt,
-         320, 35, 21);
+    if (toy.won || arcade.stuck) {
+        toy_result(r, y + 32);
+    } else if (toy.missed && game == A::Crown) {
+        // The last guess determines the direction even after the cursor moves.
+        const int sign = toy.phase > 0 ? -1 : 1;
+        for (int i = -14; i <= 14; ++i) {
+            rect(r, 318 + i, y + 32 + sign * (7 - std::abs(i)), 5, 5, "accent");
+        }
+    } else if (toy.missed && game != A::Rush) {
+        toy_result(r, y + 32);
+    } else if (game == A::Rings) {
+        const auto target = puzzle_box(2);
+        for (int i = 0; i < 4; ++i) {
+            round_rect(r, target.x + target.w / 2 - 10 - i * 5, y + 19 + 9 * i, 20 + i * 10, 7, 3, "accent");
+        }
+    }
     const double t = preferences.animations ? world_frame * .001 : 0;
     if (game == A::Glide || game == A::Merge) {
         const bool ice = game == A::Glide;
@@ -363,7 +356,7 @@ void App::puzzle_panel(SDL_Renderer* r, int y, bool lower) {
         }
     }
     if (game == A::Yuzu) {
-        text(std::to_string(toy.phase) + " cm", 320, 103, 42, "accent");
+        text(std::to_string(toy.phase) + " / 40 cm", 320, 103, 42, "accent");
         round_rect(r, 80, y + 151, 480, 18, 9, "panel");
         if (toy.phase) {
             round_rect(r, 80, y + 151, toy.phase * 8, 18, 9, "line");
@@ -388,6 +381,7 @@ void App::puzzle_panel(SDL_Renderer* r, int y, bool lower) {
     }
     for (int i = 0; i < puzzle_count(); ++i) {
         auto b = puzzle_box(i);
+        world_button(b);
         const int cx = b.x + b.w / 2, cy = b.y + b.h / 2;
         b.y += y;
         const bool lit = toy.switches & (1 << i);
@@ -494,7 +488,7 @@ void App::puzzle_panel(SDL_Renderer* r, int y, bool lower) {
             text(std::to_string(i + 1), cx, cy + 40, 22);
         } else if (game == A::Yuzu) {
             detail_surface(r, b, toy.cursor == i, World::MenuView::Splash);
-            text(i ? "Fill  +5" : "Drain  -3", cx, cy, 25);
+            text(i ? "+5" : "-3", cx, cy, 25);
         } else if (game == A::Jump) {
             round_rect(r, cx - 38, y + cy - 38, 76, 76, 38, toy.sequence[i] > 0 ? "accent" : "slot");
             text(toy.sequence[i] == 1    ? ">"
@@ -530,8 +524,6 @@ void App::puzzle_panel(SDL_Renderer* r, int y, bool lower) {
     footer_button(r, 12, y + 430, 154, "Back", "B", false, false);
     footer_button(r, 222, y + 430, 180, "Restart", "X", false, false);
     footer_button(r, 464, y + 430, 164,
-                  toy.won || arcade.stuck ? "Again"
-                  : game == A::Rush       ? (toy.playing ? "Drive" : "Start")
-                                          : "Select",
+                  toy.won || arcade.stuck ? "Restart" : game == A::Rush && !toy.playing ? "Start" : "Select",
                   "A", true, false);
 }

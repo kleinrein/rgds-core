@@ -1,0 +1,106 @@
+ARM64 leaf blocks retain the context in x0 and use caller-saved registers. Preserve the usual frame when a block calls a helper. Tail jumps and normal returns restore the same stack allocation.
+
+--- a/deps/CodeGen/include/Jitter_CodeGen_AArch64.h
++++ b/deps/CodeGen/include/Jitter_CodeGen_AArch64.h
+@@ -812,14 +812,16 @@
+ 		static CONSTMATCHER g_fpuConstMatchers[];
+ 		static CONSTMATCHER g_mdConstMatchers[];
+ 
+-		static CAArch64Assembler::REGISTER32 g_registers[MAX_REGISTERS];
++		const CAArch64Assembler::REGISTER32* g_registers = nullptr;
++		bool m_leaf = false;
++		uint32 m_leafStack = 0;
+ 		static CAArch64Assembler::REGISTERMD g_registersMd[MAX_MDREGISTERS];
+ 		static CAArch64Assembler::REGISTER32 g_tempRegisters[MAX_TEMP_REGS];
+ 		static CAArch64Assembler::REGISTER64 g_tempRegisters64[MAX_TEMP_REGS];
+ 		static CAArch64Assembler::REGISTERMD g_tempRegistersMd[MAX_TEMP_MD_REGS];
+ 		static CAArch64Assembler::REGISTER32 g_paramRegisters[MAX_PARAM_REGS];
+ 		static CAArch64Assembler::REGISTER64 g_paramRegisters64[MAX_PARAM_REGS];
+-		static CAArch64Assembler::REGISTER64 g_baseRegister;
++		CAArch64Assembler::REGISTER64 g_baseRegister = CAArch64Assembler::x19;
+ 
+ 		static const LITERAL128 g_fpClampMask1;
+ 		static const LITERAL128 g_fpClampMask2;
+--- a/deps/CodeGen/src/Jitter_CodeGen_AArch64.cpp
++++ b/deps/CodeGen/src/Jitter_CodeGen_AArch64.cpp
+@@ -6,7 +6,7 @@
+ using namespace Jitter;
+ 
+ // clang-format off
+-CAArch64Assembler::REGISTER32 CCodeGen_AArch64::g_registers[MAX_REGISTERS] =
++static const CAArch64Assembler::REGISTER32 savedRegs[] =
+ {
+ 	CAArch64Assembler::w20,
+ 	CAArch64Assembler::w21,
+@@ -84,7 +84,11 @@
+ };
+ // clang-format on
+ 
+-CAArch64Assembler::REGISTER64 CCodeGen_AArch64::g_baseRegister = CAArch64Assembler::x19;
++static const CAArch64Assembler::REGISTER32 leafRegs[] = {
++	CAArch64Assembler::w1, CAArch64Assembler::w2, CAArch64Assembler::w3,
++	CAArch64Assembler::w4, CAArch64Assembler::w5, CAArch64Assembler::w6,
++	CAArch64Assembler::w7, CAArch64Assembler::w8, CAArch64Assembler::w16,
++};
+ 
+ const LITERAL128 CCodeGen_AArch64::g_fpClampMask1(0x7F7FFFFF, 0x7F7FFFFF, 0x7F7FFFFF, 0x7F7FFFFF);
+ const LITERAL128 CCodeGen_AArch64::g_fpClampMask2(0xFF7FFFFF, 0xFF7FFFFF, 0xFF7FFFFF, 0xFF7FFFFF);
+@@ -491,7 +495,14 @@
+ 	//Align stack size (must be aligned on 16 bytes boundary)
+ 	stackSize = (stackSize + 0xF) & ~0xF;
+ 
+-	m_registerSave = GetSavedRegisterList(GetRegisterUsage(statements));
++	// A block with no calls keeps its context in x0 through all tail exits.
++	// x9-x15 are emitter temporaries. Keep x18 and callee-saved GPRs untouched.
++	m_leaf = std::none_of(statements.begin(), statements.end(), [](const STATEMENT& st) {
++		return st.op == OP_CALL || st.op == OP_PARAM || st.op == OP_PARAM_RET;
++	});
++	g_baseRegister = m_leaf ? CAArch64Assembler::x0 : CAArch64Assembler::x19;
++	g_registers = m_leaf ? leafRegs : savedRegs;
++	m_registerSave = m_leaf ? 0 : GetSavedRegisterList(GetRegisterUsage(statements));
+ 
+ 	Emit_Prolog(statements, stackSize);
+ 
+@@ -951,6 +962,12 @@
+ 
+ void CCodeGen_AArch64::Emit_Prolog(const StatementList& statements, uint32 stackSize)
+ {
++	if(m_leaf)
++	{
++		m_leafStack = stackSize;
++		if(stackSize) m_assembler.Sub(CAArch64Assembler::xSP, CAArch64Assembler::xSP, stackSize, CAArch64Assembler::ADDSUB_IMM_SHIFT_LSL0);
++		return;
++	}
+ 	uint32 maxParamSpillSize = GetMaxParamSpillSize(statements);
+ 	m_assembler.Stp_PreIdx(CAArch64Assembler::x29, CAArch64Assembler::x30, CAArch64Assembler::xSP, -16);
+ 	//Preserve saved registers
+@@ -975,6 +992,11 @@
+ 
+ void CCodeGen_AArch64::Emit_Epilog()
+ {
++	if(m_leaf)
++	{
++		if(m_leafStack) m_assembler.Add(CAArch64Assembler::xSP, CAArch64Assembler::xSP, m_leafStack, CAArch64Assembler::ADDSUB_IMM_SHIFT_LSL0);
++		return;
++	}
+ 	m_assembler.Mov_Sp(CAArch64Assembler::xSP, CAArch64Assembler::x29);
+ 	//Restore saved registers
+ 	for(int32 i = 15; i >= 0; i--)
+@@ -1634,7 +1656,7 @@
+ 
+ 	assert(src1->m_type == SYM_CONSTANTPTR);
+ 
+-	m_assembler.Mov(g_paramRegisters64[0], g_baseRegister);
++	if(!m_leaf) m_assembler.Mov(g_paramRegisters64[0], g_baseRegister);
+ 	Emit_Epilog();
+ 
+ 	if(m_generateRelocatableCalls)
+@@ -1660,7 +1682,7 @@
+ 
+ 	assert(src1->m_type == SYM_CONSTANTPTR);
+ 
+-	m_assembler.Mov(g_paramRegisters64[0], g_baseRegister);
++	if(!m_leaf) m_assembler.Mov(g_paramRegisters64[0], g_baseRegister);
+ 	Emit_Epilog();
+ 	auto fctAddressReg = GetNextTempRegister64();
+ 	m_assembler.Ldr_Pc(fctAddressReg, 8);

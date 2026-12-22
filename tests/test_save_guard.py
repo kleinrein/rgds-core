@@ -145,6 +145,22 @@ class SaveGuardTests(unittest.TestCase):
         os.utime(dsv, (1000, 1000))
         self.assertEqual(import_old_ds_save(self.data, self.rom), dsv)
 
+    def test_both_ps2_cards_are_shared_between_games_and_backed_up(self):
+        from save_library import backup_all
+        cards = [
+            self.write(self.data / 'emulators/rgds-play/home/Play Data Files/vfs' / slot / 'GAME/save', b'game')
+            for slot in ('mc0', 'mc1')
+        ]
+        for title in ('a.iso', 'b.chd'):
+            protect(self.data, 'rgds-play', self.rom.parent / 'ps2' / title)
+        kept = copies(self.data / 'save-history/ps2')
+        self.assertEqual(len(kept), 1)
+        with patch('emulators.core_running', return_value=False), zipfile.ZipFile(backup_all(self.data)) as archive:
+            for card in cards:
+                path = card.relative_to(self.data)
+                self.assertEqual((kept[0] / path).read_bytes(), b'game')
+                self.assertEqual(archive.read(path.as_posix()), b'game')
+
     def test_back_up_all_saves_includes_3ds_and_psp(self):
         from save_library import backup_all
         expected = [

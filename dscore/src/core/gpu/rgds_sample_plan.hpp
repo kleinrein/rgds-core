@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Display-only sampling for the RG DS 640x480 panel. Guest pixels are untouched.
+// Display-only sampling for the RG DS 640x480 and RG DS Plus 1024x768 panels. Guest pixels are untouched.
 #pragma once
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <cstdlib>
 
 namespace rgds {
 // The 3D scale: 1 to 5, or kPanelScale, 2.5x: the 640x480 panel itself, one rendered pixel to one panel pixel. Positions
@@ -22,6 +23,23 @@ constexpr int scale_or_nearest(int scale) {
   return valid_scale(scale) ? scale : scale < 1 ? 1 : 5;
 }
 
+// The composed picture's half panel pixels a DS pixel: 5 for 640x480, 8 for 1024x768 (RGDS_PANEL_WIDTH=1024). Fixed for
+// the process, before the first frame.
+constexpr unsigned kPanelHalf640 = 5, kPanelHalf1024 = 8;
+
+inline unsigned panel_half() {
+  static const unsigned half = [] {
+    const char* e = std::getenv("RGDS_PANEL_WIDTH");
+    return e && std::atoi(e) == 1024 ? kPanelHalf1024 : kPanelHalf640;
+  }();
+  return half;
+}
+
+// Whether a panel pixel's four samples are worth averaging: from 3x, unless one rendered pixel is one panel pixel.
+constexpr bool averages(unsigned scale, unsigned half) {
+  return scale >= 3 && half_units(scale) != half;
+}
+
 struct SamplePlan {
   static constexpr uint16_t absent = 0xffff;
 
@@ -29,27 +47,28 @@ struct SamplePlan {
     uint16_t first, second;
   };
 
-  std::array<std::array<Tap, 256>, 3> phase{};
+  std::array<std::array<Tap, 256>, 4> phase{};
+  std::array<bool, 4> repeats{}; // the phase samples what the one before it does
   unsigned key = ~0u;
 
   // DS HOFS wraps at 512 native pixels; the second half is transparent.
   // Keeping that hole in the plan avoids a modulus and two bounds checks
   // per output sample. Most games keep the same offset across whole frames.
-  void update(unsigned scale, unsigned offset, bool smooth) {
+  void update(unsigned scale, unsigned offset, bool smooth, unsigned half = kPanelHalf640) {
     offset &= 511;
-    const unsigned s2 = half_units(scale), next = s2 | (offset << 4) | (unsigned(smooth) << 13);
+    const unsigned s2 = half_units(scale), next = s2 | (offset << 4) | (unsigned(smooth) << 13) | (half << 14);
     if (key == next) {
       return;
     }
     key = next;
-    for (unsigned p = 0; p < 3; ++p) {
+    for (unsigned p = 0; p < (half + 1) / 2; ++p) {
       for (unsigned x = 0; x < 256; ++x) {
-        const unsigned begin = x * 5 / 2, count = (x + 1) * 5 / 2 - begin;
+        const unsigned begin = x * half / 2, count = (x + 1) * half / 2 - begin;
         unsigned a, b;
         if (smooth) {
           const unsigned dx = begin + std::min(p, count - 1);
-          a = (4 * dx + 1) * s2 / 20 + offset * s2 / 2;
-          b = (4 * dx + 3) * s2 / 20 + offset * s2 / 2;
+          a = (4 * dx + 1) * s2 / (4 * half) + offset * s2 / 2;
+          b = (4 * dx + 3) * s2 / (4 * half) + offset * s2 / 2;
           if (a >= 256 * s2) {
             a -= 256 * s2;
           }
@@ -62,6 +81,7 @@ struct SamplePlan {
         }
         phase[p][x] = {a < 128 * s2 ? uint16_t(a) : absent, b < 128 * s2 ? uint16_t(b) : absent};
       }
+      repeats[p] = p && half == kPanelHalf1024 && !smooth && (2 * p + 1) * s2 / 16 == (2 * p - 1) * s2 / 16;
     }
   }
 };

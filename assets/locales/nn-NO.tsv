@@ -1382,6 +1382,7 @@ Homebrew	Homebrew
 Chat	Chat
 Cheats	Juksekodar
 Local wireless	Lokal trådlaus
+Add friends without PIN	Legg til vener utan PIN
 Set a PIN	Vel ein PIN-kode
 Change the PIN	Endre PIN-koden
 Remove the PIN	Fjern PIN-koden
@@ -2366,3 +2367,133 @@ Charge above 15% first.	Lad til over 15 % først.
 Close Beam first.	Lukk Beam først.
 For Nintendo WFC games, scroll down to Online play.	For Nintendo WFC-spel, bla ned til Nettspel.
 Choose a service, then connect from the game's Nintendo WFC menu over Wi-Fi.	Vel ei teneste og kopla til via Wi-Fi frå Nintendo WFC-menyen i spelet.
+Fine RGB stripes and a soft LCD grid.	Tynne RGB-striper og eit svakt LCD-rutenett.
+CRT scanlines and a fine phosphor mask.	CRT-skannelinjer og ei fin fosformaske.
+Variation	Variant
+Pixel	Piksel
+Rounded	Avrunda
+Style	Stil
+Lift	Løft
+Waves	Bølgjer
+Theme motion	Temaanimasjon
+World default	Temastandard
+Browse motions	Sjå animasjonar
+Replay	Spel av att
+Forward	Fram
+Interface animations are off	Grensesnittanimasjonar er av
+Preview only · View transitions are off	Berre førehandsvising · Overgangar er av
+Controls bounce gently into place	Knappane sprett mjukt på plass
+Slide sideways with a soft shadow	Gli sidelengs med ein mjuk skugge
+Pages grow and fade into focus	Sidene veks og tonar inn
+Lift a page from below and drop it back	Løft sida nedanfrå og slepp henne ned att
+Reveal the next page with a rolling wave	Ei bølgje viser neste side
+Core Pulse	Kjernepuls
+Rising Tide	Stigande tidvatn
+Passing Train	Tog i fart
+Shutter	Lukkar
+Pond Ripples	Ringar i vatnet
+Petal Pop	Blomedryss
+Starting Grid	Startfelt
+Envelope Fold	Konvoluttbrett
+Curtains	Gardiner
+Coronation	Kroning
+Pixel Steps	Pikselsteg
+Vinyl Groove	Platerille
+Orbit	Bane
+Ridgeline	Fjellrygg
+Falling Leaves	Fallande lauv
+Page Turn	Bla om
+Neon Split	Neonsplitt
+Pool Splash	Vassprut
+Data Scan	Dataskanning
+Player	Spelar
+Earned	Opptent
+No friends yet	Ingen vener enno
+Opening…	Opnar…
+Restart game	Start spelet på nytt
+Leave session	Forlat økta
+Play now	Spel no
+Invite	Inviter
+Decline	Avslå
+Nearby chat	Prat i nærleiken
+Direct link	Direktekopling
+Starting Bluetooth…	Startar Bluetooth…
+Closing…	Lukkar…
+Connecting temporarily replaces Wi-Fi on both devices.	Tilkoplinga erstattar Wi-Fi mellombels på begge einingane.
+Press Y on both handhelds to chat.	Trykk Y på begge einingane for å prate.
+Press Y on both handhelds to connect by Bluetooth.	Trykk Y på begge einingane for å kople til med Bluetooth.
+Use the same Wi-Fi or press Y on both handhelds.	Bruk same Wi-Fi eller trykk Y på begge einingane.
+No Wi-Fi · Y for Bluetooth	Ingen Wi-Fi · Y for Bluetooth
+Phone or computer	Mobil eller PC
+Send files	Send filer
+Offline	Fråkopla
+Receiving	Tek imot
+Hotspot	Tilgangspunkt
+Create hotspot	Lag tilgangspunkt
+Stop hotspot	Stopp tilgangspunkt
+Use Wi-Fi	Bruk Wi-Fi
+Restore Wi-Fi	Gjenopprett Wi-Fi
+Choose a network	Vel nettverk
+No router needed	Ingen rutar nødvendig
+Allow downloads	Tillat nedlastingar
+Screenshots and exported saves	Skjermbilete og eksporterte lagringar
+Pairing code	Paringskode
+Hide code	Skjul kode
+Show pairing code	Vis paringskode
+Show Wi-Fi code	Vis Wi-Fi-kode
+Show link	Vis lenkje
+Already joined?	Alt tilkopla?
+Join another device	Kople til ei eining til
+Stop transfer	Stopp overføring
+Open library	Opne bibliotek
+Close Beam	Lukk Beam
+Scan to join	Skann for å bli med
+Scan again	Skann att
+Scan to connect	Skann for å kople til
+Transfer complete	Overføring fullført
+Ready to Beam?	Klar for Beam?
+Starting Beam…	Startar Beam…
+Restoring Wi-Fi…	Gjenopprettar Wi-Fi…
+Stop receiving files?	Slutte å ta imot filer?
+Keep receiving	Hald fram med å ta imot
+Stop and close	Stopp og lukk
+Join Wi-Fi or create a hotspot first	Kople til Wi-Fi eller lag eit tilgangspunkt først
+Leave Wi-Fi until Beam closes?	Kople frå Wi-Fi til Beam blir lukka?
+Finish the transfer first	Fullfør overføringa først
+Or join this network	Eller bruk dette nettet
+Or open in a browser	Eller opne i nettlesaren
+Stay connected even if your device says “No internet”.	Hald på tilkoplinga sjølv utan internett.
+Keep this hotspot connected while sending files.	Hald kontakten med tilgangspunktet under sending.
+Connect both devices to the same Wi-Fi.	Kople begge einingane til same Wi-Fi.
+Beam needs attention	Sjekk Beam
+Choose files on your phone or computer.	Vel filer på mobilen eller datamaskina.
+Create a hotspot below. No router needed.	Lag eit tilgangspunkt nedanfor utan rutar.
+Keep this screen open.	Hald denne skjermen open.
+Hotspot stopped	Tilgangspunkt stoppa
+you	deg
+Use Bluetooth in the PictoChat lobby.	Bruk Bluetooth i PictoChat-lobbyen.
+Turn on Nearby and allow wireless first.	Slå på "I nærleiken" og tillat trådlaus bruk.
+Finish using the radio first.	Avslutt den trådlause aktiviteten først.
+Direct link ended.	Direktekoplinga er avslutta.
+Press Y in the other PictoChat lobby.	Trykk Y i den andre PictoChat-lobbyen.
+Press Y in Nearby on the other handheld.	Trykk Y i "I nærleiken" på den andre eininga.
+Check the four characters on their screen.	Sjekk dei fire teikna på den andre skjermen.
+Connect two handhelds without a router	Kople saman to einingar utan rutar
+Open Bluetooth in both chat lobbies.	Opne Bluetooth i begge pratelobbyane.
+Invite on one and accept on the other.	Inviter på den eine og godta på den andre.
+There is nothing to rewind to yet. Play on for a few seconds.	Ingenting å spole tilbake til enno. Spel nokre sekund til.
+Rewind is available when a game runs with DSCore or RG DS Play.	Du kan spole tilbake i spel med DSCore eller RG DS Play.
+Gathering the moments…	Hentar augeblikk…
+Pick a moment, then play on from it. B goes back to where you are.	Vel eit tidspunkt å spele vidare frå. B tek deg tilbake til no.
+Play on for a few seconds, then come back	Spel nokre sekund til og kom tilbake
+Skip 10	Hopp 10
+Play from here	Spel herfrå
+Leave the session	Forlat økta
+Stay in the session	Bli i økta
+Play on alone	Spel vidare åleine
+Hosting, waiting for another DS	Vert, ventar på ein annan DS
+In a session, waiting for the host	I ei økt, ventar på verten
+Local wireless and online play for this game	Lokalt trådlaust spel og nettspel
+Play on alone or return home	Spel vidare åleine eller gå heim
+Start again from the game's own save	Start frå spelet si eiga lagring
+Start the game with these settings	Start spelet med desse innstillingane

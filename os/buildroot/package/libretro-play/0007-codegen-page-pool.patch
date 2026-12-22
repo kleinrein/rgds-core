@@ -1,0 +1,100 @@
+Pack small Linux ARM64 JIT blocks into 4 KiB pages. Track free slots separately, preserve the existing cache flushes and unmap pages when the last slot is released.
+
+--- a/deps/CodeGen/src/MemoryFunction.cpp
++++ b/deps/CodeGen/src/MemoryFunction.cpp
+@@ -78,6 +78,67 @@
+ });
+ #else
+ #error "No API to use for CMemoryFunction"
++#endif
++
++#if defined(__linux__) && defined(__aarch64__)
++#include <map>
++#include <mutex>
++#include <unistd.h>
++
++namespace
++{
++	// Only pool sub-page code on 4 KiB hosts. Each slot starts on its own
++	// cache line. Keep allocation metadata outside executable memory.
++	constexpr size_t pageBytes = 4096;
++	struct CodePages
++	{
++		std::mutex lock;
++		std::map<uintptr_t, uint32_t> available[5];
++	};
++
++	size_t SlotSize(size_t bytes)
++	{
++		static const bool enabled = sysconf(_SC_PAGESIZE) == pageBytes;
++		if(!enabled || !bytes || bytes > pageBytes / 2) return 0;
++		size_t slot = 128;
++		while(slot < bytes) slot *= 2;
++		return slot;
++	}
++
++	void* CodeSlot(size_t slot, void* release = nullptr)
++	{
++		static CodePages pages;
++		std::lock_guard<std::mutex> guard(pages.lock);
++		auto& freePages = pages.available[__builtin_ctz(slot) - 7];
++		const uint32_t all = UINT32_MAX >> (32 - pageBytes / slot);
++		if(release)
++		{
++			const auto address = reinterpret_cast<uintptr_t>(release);
++			const auto base = address & ~(pageBytes - 1);
++			const uint32_t bit = 1U << ((address - base) / slot);
++			auto& mask = freePages[base];
++			assert(!(mask & bit));
++			mask |= bit;
++			if(mask == all)
++			{
++				freePages.erase(base);
++				munmap(reinterpret_cast<void*>(base), pageBytes);
++			}
++			return nullptr;
++		}
++		if(freePages.empty())
++		{
++			auto page = mmap(nullptr, pageBytes, PROT_WRITE | PROT_EXEC, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
++			if(page == MAP_FAILED) std::abort();
++			freePages.emplace(reinterpret_cast<uintptr_t>(page), all);
++		}
++		auto it = freePages.begin();
++		const auto result = it->first + slot * __builtin_ctz(it->second);
++		it->second &= it->second - 1;
++		if(!it->second) freePages.erase(it);
++		return reinterpret_cast<void*>(result);
++	}
++}
+ #endif
+ 
+ CMemoryFunction::CMemoryFunction()
+@@ -119,7 +180,12 @@
+ 		additionalMapFlags = MEMFUNC_MMAP_ADDITIONAL_FLAGS;
+ 	#endif
+ 	m_size = size;
+-	m_code = mmap(nullptr, size, PROT_WRITE | PROT_EXEC, MAP_PRIVATE | MAP_ANONYMOUS | additionalMapFlags, -1, 0);
++#if defined(__linux__) && defined(__aarch64__)
++	if(auto slot = SlotSize(size))
++		m_code = CodeSlot(slot);
++	else
++#endif
++		m_code = mmap(nullptr, size, PROT_WRITE | PROT_EXEC, MAP_PRIVATE | MAP_ANONYMOUS | additionalMapFlags, -1, 0);
+ 	assert(m_code != MAP_FAILED);
+ #ifdef MEMFUNC_MMAP_REQUIRES_JIT_WRITE_PROTECT
+ 	pthread_jit_write_protect_np(false);
+@@ -164,7 +230,12 @@
+ #elif defined(MEMFUNC_USE_MACHVM)
+ 		vm_deallocate(mach_task_self(), reinterpret_cast<vm_address_t>(m_code), m_size);
+ #elif defined(MEMFUNC_USE_MMAP)
+-		munmap(m_code, m_size);
++#if defined(__linux__) && defined(__aarch64__)
++		if(auto slot = SlotSize(m_size))
++			CodeSlot(slot, m_code);
++		else
++#endif
++			munmap(m_code, m_size);
+ #elif defined(MEMFUNC_USE_WASM)
+ 		WasmDeleteFunction(reinterpret_cast<int>(m_code));
+ #endif

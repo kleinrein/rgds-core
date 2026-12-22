@@ -202,8 +202,8 @@ class Server(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
 
-    def __init__(self, address, ports, status, code, selected):
-        super().__init__(address, Handler)
+    def __init__(self, address, ports, status, code, selected, handler=None):
+        super().__init__(address, handler or Handler)
         self.ports = ports
         self.status = status
         self.code = code
@@ -507,7 +507,7 @@ def watch(server, parent, stop):
             return
 
 
-def serve(args):
+def serve(args, ports=None, handler=Handler, hotspot=None):
     folders = portmaster.Folders()
     data = Path(args.data)
     session = data / 'session'
@@ -520,9 +520,11 @@ def serve(args):
     ip = args.ip or local_address()
     code = '%04d' % secrets.randbelow(10000)
     server = None
+    if ports is None:
+        ports = Ports(data, folders)
     for number in (80, 8080, 8780):
         try:
-            server = Server(('', number), Ports(data, folders), None, code, selected)
+            server = Server((ip if hotspot else '', number), ports, None, code, selected, handler)
             break
         except OSError:
             continue
@@ -533,7 +535,7 @@ def serve(args):
     suffix = '' if number == 80 else ':%d' % number
     host = socket.gethostname().split('.')[0]
     address = 'http://%s%s' % (ip, suffix) if ip else ''
-    named = 'http://%s.local%s' % (host, suffix) if host and host != 'localhost' else ''
+    named = 'http://%s.local%s' % (host, suffix) if not hotspot and host and host != 'localhost' else ''
     link = (address or named) + '/?c=' + code + ('#' + selected if selected else '')
     server.status = Status(
         status_path,
@@ -542,17 +544,28 @@ def serve(args):
     pending = qr_path.with_name(qr_path.name + '.pending')
     pending.write_text('\n'.join(qr.text_rows(link)) + '\n')
     pending.replace(qr_path)
-    server.status.update(force=True)
-    print('port files: serving %s and %s (code %s)' % (address, named, code), file=sys.stderr, flush=True)
+    if hotspot:
+        server.status.update(force=True, ssid=hotspot.ssid, password=hotspot.password, joined=0)
+    else:
+        server.status.update(force=True)
+    print('port files: serving %s and %s' % (address, named), file=sys.stderr, flush=True)
     stop = threading.Event()
-    threading.Thread(target=watch, args=(server, os.getppid(), stop), daemon=True).start()
+    if not hotspot:
+        threading.Thread(target=watch, args=(server, os.getppid(), stop), daemon=True).start()
     try:
         import signal
-        signal.signal(signal.SIGTERM, lambda *_: threading.Thread(target=server.shutdown, daemon=True).start())
-        server.serve_forever(poll_interval=.5)
+        if args.beam:
+            signal.signal(signal.SIGUSR1, lambda *_: ports.toggle_downloads(server.status))
+        if hotspot:
+            hotspot.serve(server, IDLE_SECONDS)
+        else:
+            signal.signal(signal.SIGTERM, lambda *_: threading.Thread(target=server.shutdown, daemon=True).start())
+            server.serve_forever(poll_interval=.5)
     finally:
         stop.set()
         server.server_close()
+        if args.beam:
+            ports.close()
         status_path.unlink(missing_ok=True)
         qr_path.unlink(missing_ok=True)
     return 0
@@ -563,9 +576,18 @@ def main():
     parser.add_argument('action', choices=('serve',))
     parser.add_argument('--data', type=Path, required=True)
     parser.add_argument('--app', type=Path, default=Path(__file__).resolve().parents[1])
+    parser.add_argument('--palette', default='', help='Beam UI colours as eight RGB hex triples')
+    parser.add_argument('--pixel', action='store_true')
+    parser.add_argument('--still', action='store_true')
+    parser.add_argument('--hotspot', action='store_true', help='create a temporary network for Beam')
+    parser.add_argument('--beam', type=Path, help='receive library files under this card root')
     parser.add_argument('--script', help='the port the page opens on')
     parser.add_argument('--ip', default='', help='the Wi-Fi address the launcher knows')
-    return serve(parser.parse_args())
+    args = parser.parse_args()
+    if args.beam:
+        from beam_files import serve_beam
+        return serve_beam(args)
+    return serve(args)
 
 
 if __name__ == '__main__':

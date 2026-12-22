@@ -1382,6 +1382,7 @@ Homebrew	Homebrew
 Chat	Chat
 Cheats	Cheat
 Local wireless	Nirkabel lokal
+Add friends without PIN	Tambah teman tanpa PIN
 Set a PIN	Atur PIN
 Change the PIN	Ubah PIN
 Remove the PIN	Hapus PIN
@@ -2366,3 +2367,133 @@ Charge above 15% first.	Isi daya hingga di atas 15% dahulu.
 Close Beam first.	Tutup Beam dahulu.
 For Nintendo WFC games, scroll down to Online play.	Untuk Nintendo WFC, gulir ke bawah ke Main online.
 Choose a service, then connect from the game's Nintendo WFC menu over Wi-Fi.	Pilih layanan, lalu hubungkan lewat Wi-Fi dari menu Nintendo WFC di game.
+Fine RGB stripes and a soft LCD grid.	Garis RGB halus dan kisi LCD lembut.
+CRT scanlines and a fine phosphor mask.	Garis pindai CRT dan masker fosfor halus.
+Variation	Varian
+Pixel	Piksel
+Rounded	Bulat
+Style	Gaya
+Lift	Angkat
+Waves	Ombak
+Theme motion	Animasi tema
+World default	Bawaan tema
+Browse motions	Lihat animasi
+Replay	Putar ulang
+Forward	Maju
+Interface animations are off	Animasi antarmuka nonaktif
+Preview only · View transitions are off	Hanya pratinjau · Transisi nonaktif
+Controls bounce gently into place	Tombol memantul pelan ke tempatnya
+Slide sideways with a soft shadow	Geser ke samping dengan bayangan lembut
+Pages grow and fade into focus	Halaman membesar dan muncul perlahan
+Lift a page from below and drop it back	Angkat halaman dari bawah lalu turunkan
+Reveal the next page with a rolling wave	Gelombang membuka halaman berikutnya
+Core Pulse	Denyut inti
+Rising Tide	Pasang naik
+Passing Train	Kereta lewat
+Shutter	Rana
+Pond Ripples	Riak kolam
+Petal Pop	Taburan kelopak
+Starting Grid	Garis mulai
+Envelope Fold	Lipatan amplop
+Curtains	Tirai
+Coronation	Penobatan
+Pixel Steps	Tangga piksel
+Vinyl Groove	Alur piringan hitam
+Orbit	Lintasan orbit
+Ridgeline	Punggung bukit
+Falling Leaves	Daun berguguran
+Page Turn	Balik halaman
+Neon Split	Belahan neon
+Pool Splash	Percikan air
+Data Scan	Pemindaian data
+Player	Pemain
+Earned	Diraih
+No friends yet	Belum ada teman
+Opening…	Membuka…
+Restart game	Ulangi game
+Leave session	Keluar sesi
+Play now	Main sekarang
+Invite	Undang
+Decline	Tolak
+Nearby chat	Obrolan sekitar
+Direct link	Koneksi langsung
+Starting Bluetooth…	Memulai Bluetooth…
+Closing…	Menutup…
+Connecting temporarily replaces Wi-Fi on both devices.	Koneksi ini menggantikan Wi-Fi sementara di kedua perangkat.
+Press Y on both handhelds to chat.	Tekan Y di kedua perangkat untuk mengobrol.
+Press Y on both handhelds to connect by Bluetooth.	Tekan Y di kedua perangkat untuk terhubung via Bluetooth.
+Use the same Wi-Fi or press Y on both handhelds.	Gunakan Wi-Fi yang sama atau tekan Y di kedua perangkat.
+No Wi-Fi · Y for Bluetooth	Tanpa Wi-Fi · Y untuk Bluetooth
+Phone or computer	Ponsel atau PC
+Send files	Kirim berkas
+Offline	Luring
+Receiving	Menerima
+Hotspot	Hotspot
+Create hotspot	Buat hotspot
+Stop hotspot	Matikan hotspot
+Use Wi-Fi	Gunakan Wi-Fi
+Restore Wi-Fi	Pulihkan Wi-Fi
+Choose a network	Pilih jaringan
+No router needed	Tanpa router
+Allow downloads	Izinkan unduhan
+Screenshots and exported saves	Tangkapan layar dan simpanan yang diekspor
+Pairing code	Kode pemasangan
+Hide code	Sembunyikan kode
+Show pairing code	Tampilkan kode pemasangan
+Show Wi-Fi code	Lihat kode Wi-Fi
+Show link	Lihat tautan
+Already joined?	Sudah terhubung?
+Join another device	Tambah perangkat
+Stop transfer	Hentikan transfer
+Open library	Buka pustaka
+Close Beam	Tutup Beam
+Scan to join	Pindai untuk bergabung
+Scan again	Pindai lagi
+Scan to connect	Pindai untuk terhubung
+Transfer complete	Transfer selesai
+Ready to Beam?	Siap untuk Beam?
+Starting Beam…	Memulai Beam…
+Restoring Wi-Fi…	Memulihkan Wi-Fi…
+Stop receiving files?	Berhenti menerima berkas?
+Keep receiving	Terus terima
+Stop and close	Hentikan dan tutup
+Join Wi-Fi or create a hotspot first	Hubungkan Wi-Fi atau buat hotspot dulu
+Leave Wi-Fi until Beam closes?	Putuskan Wi-Fi sampai Beam ditutup?
+Finish the transfer first	Selesaikan transfer dulu
+Or join this network	Atau ikuti jaringan ini
+Or open in a browser	Atau buka di peramban
+Stay connected even if your device says “No internet”.	Tetap terhubung meski tanpa internet.
+Keep this hotspot connected while sending files.	Tetap terhubung ke hotspot ini saat mengirim.
+Connect both devices to the same Wi-Fi.	Hubungkan kedua perangkat ke Wi-Fi yang sama.
+Beam needs attention	Periksa Beam
+Choose files on your phone or computer.	Pilih berkas di ponsel atau komputer.
+Create a hotspot below. No router needed.	Buat hotspot di bawah tanpa router.
+Keep this screen open.	Biarkan layar ini terbuka.
+Hotspot stopped	Hotspot dihentikan
+you	kamu
+Use Bluetooth in the PictoChat lobby.	Gunakan Bluetooth di lobi PictoChat.
+Turn on Nearby and allow wireless first.	Aktifkan "Di dekat" dan izinkan nirkabel dulu.
+Finish using the radio first.	Selesaikan penggunaan nirkabel dulu.
+Direct link ended.	Koneksi langsung berakhir.
+Press Y in the other PictoChat lobby.	Tekan Y di lobi PictoChat lainnya.
+Press Y in Nearby on the other handheld.	Tekan Y di "Di dekat" pada perangkat lain.
+Check the four characters on their screen.	Periksa empat karakter di layar mereka.
+Connect two handhelds without a router	Hubungkan dua perangkat tanpa router
+Open Bluetooth in both chat lobbies.	Buka Bluetooth di kedua lobi obrolan.
+Invite on one and accept on the other.	Undang di satu perangkat dan terima di perangkat lain.
+There is nothing to rewind to yet. Play on for a few seconds.	Belum ada yang bisa diputar mundur. Main beberapa detik lagi.
+Rewind is available when a game runs with DSCore or RG DS Play.	Putar mundur tersedia dalam game DSCore atau RG DS Play.
+Gathering the moments…	Memuat momen…
+Pick a moment, then play on from it. B goes back to where you are.	Pilih momen untuk lanjut bermain. B kembali ke saat ini.
+Play on for a few seconds, then come back	Main beberapa detik lagi, lalu kembali
+Skip 10	Lewati 10
+Play from here	Dari sini
+Leave the session	Keluar dari sesi
+Stay in the session	Tetap dalam sesi
+Play on alone	Lanjut sendiri
+Hosting, waiting for another DS	Tuan rumah menunggu DS lain
+In a session, waiting for the host	Dalam sesi, menunggu tuan rumah
+Local wireless and online play for this game	Main lokal nirkabel dan daring
+Play on alone or return home	Lanjut sendiri atau kembali ke beranda
+Start again from the game's own save	Mulai dari simpanan game sendiri
+Start the game with these settings	Mulai game dengan pengaturan ini

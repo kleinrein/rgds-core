@@ -1,0 +1,96 @@
+--- a/Source/MIPS.h
++++ b/Source/MIPS.h
+@@ -170,6 +170,7 @@
+ 
+ 	void* m_vuMem = nullptr;
+ 	void** m_pageLookup = nullptr;
++	uint8* m_directEeRam = nullptr;
+ 
+ 	std::function<void(CMIPS*)> m_emptyBlockHandler;
+ 
+--- a/Source/ee/Ee_SubSystem.cpp
++++ b/Source/ee/Ee_SubSystem.cpp
+@@ -420,6 +420,7 @@
+ void CSubSystem::SetupEePageTable()
+ {
+ 	m_EE.MapPages(0x00000000, PS2::EE_RAM_SIZE, m_ram);
++	m_EE.m_directEeRam = m_ram;
+ 	m_EE.MapPages(0x20000000, PS2::EE_RAM_SIZE, m_ram); //Uncached
+ 	m_EE.MapPages(0x30000000, PS2::EE_RAM_SIZE, m_ram); //Uncached + Accelerated
+ 	m_EE.MapPages(0x70000000, PS2::EE_SPR_SIZE, m_spr);
+--- a/Source/MA_MIPSIV_Templates.cpp
++++ b/Source/MA_MIPSIV_Templates.cpp
+@@ -1,6 +1,7 @@
+ #include "MA_MIPSIV.h"
+ #include "Jitter.h"
+ #include "MIPS.h"
++#include "Ps2Const.h"
+ #include "offsetof_def.h"
+ 
+ void CMA_MIPSIV::Template_Add32(bool isSigned)
+@@ -94,6 +95,25 @@
+ 		    m_codeGen->PullRel(offsetof(CMIPS, m_State.nGPR[m_nRT].nV[0]));
+ 	    };
+ 
++	// Only the EE maps this entire contiguous range. Keep the original
++	// page and proxy paths for aliases, scratchpad, and device accesses.
++	const bool direct = m_pCtx->m_directEeRam != nullptr;
++	if(direct)
++	{
++		ComputeMemAccessAddrNoXlat();
++		m_codeGen->PushCst(PS2::EE_RAM_SIZE);
++		m_codeGen->BeginIf(Jitter::CONDITION_BL);
++		{
++			m_codeGen->PushRelRef(offsetof(CMIPS, m_directEeRam));
++			ComputeMemAccessAddrNoXlat();
++			m_codeGen->PushCst(PS2::EE_RAM_SIZE - traits.elementSize);
++			m_codeGen->And();
++			((m_codeGen)->*(traits.loadFunction))(1);
++			finishLoad();
++		}
++		m_codeGen->Else();
++	}
++
+ 	bool usePageLookup = (m_pCtx->m_pageLookup != nullptr);
+ 
+ 	if(usePageLookup)
+@@ -127,11 +147,31 @@
+ 	{
+ 		m_codeGen->EndIf();
+ 	}
++	if(direct) m_codeGen->EndIf();
+ }
+ 
+ void CMA_MIPSIV::Template_Store32Idx(const MemoryAccessIdxTraits& traits)
+ {
+ 	CheckTLBExceptions(true);
++
++	// Only the EE maps this entire contiguous range. Keep the original
++	// page and proxy paths for aliases, scratchpad, and device accesses.
++	const bool direct = m_pCtx->m_directEeRam != nullptr;
++	if(direct)
++	{
++		ComputeMemAccessAddrNoXlat();
++		m_codeGen->PushCst(PS2::EE_RAM_SIZE);
++		m_codeGen->BeginIf(Jitter::CONDITION_BL);
++		{
++			m_codeGen->PushRelRef(offsetof(CMIPS, m_directEeRam));
++			ComputeMemAccessAddrNoXlat();
++			m_codeGen->PushCst(PS2::EE_RAM_SIZE - traits.elementSize);
++			m_codeGen->And();
++			m_codeGen->PushRel(offsetof(CMIPS, m_State.nGPR[m_nRT].nV[0]));
++			((m_codeGen)->*(traits.storeFunction))(1);
++		}
++		m_codeGen->Else();
++	}
+ 
+ 	bool usePageLookup = (m_pCtx->m_pageLookup != nullptr);
+ 
+@@ -166,6 +206,7 @@
+ 	{
+ 		m_codeGen->EndIf();
+ 	}
++	if(direct) m_codeGen->EndIf();
+ }
+ 
+ void CMA_MIPSIV::Template_ShiftCst32(const TemplateParamedOperationFunctionType& Function)

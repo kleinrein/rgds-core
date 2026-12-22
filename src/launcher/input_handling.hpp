@@ -187,21 +187,21 @@ void App::action(int code) {
         } else if (code == 8 || code == 9) {
             settings.focus = std::clamp(settings.focus + (code == 8 ? -1 : 1), 0, 3);
         } else if (code == 0 || code == 1 || code == 2) {
-            // Left/right step through the three choices. A is not a stepper: a
+            // Left/right step through the choices. A is not a stepper: a
             // pill that slid on A read as a confirm, so it leaves the choice alone.
-            if (code == 2 && settings.focus >= 2) {
+            if (code == 2 && settings.focus == 2) {
+                show_signatures();
+                return;
+            }
+            if (code == 2 && settings.focus == 3) {
                 return;
             }
             auto step = [&](int value) {
                 return code == 0 ? std::max(0, value - 1) : std::min(2, value + 1);
             };
             if (settings.focus == 2) {
-                const int style = step(preferences.view_style == ViewStyle::Push   ? 1
-                                       : preferences.view_style == ViewStyle::Zoom ? 2
-                                                                                   : 0);
-                preferences.view_style = style == 1   ? ViewStyle::Push
-                                         : style == 2 ? ViewStyle::Zoom
-                                                      : ViewStyle::Spring;
+                const int next = int(preferences.view_style) + (code == 0 ? -1 : 1);
+                preferences.view_style = ViewStyle(std::clamp(next, 0, int(view_style_titles.size()) - 1));
                 remember_appearance();
                 dirty = true;
                 return;
@@ -1120,6 +1120,16 @@ void App::touch(int x, int y) {
         }
         return;
     }
+    if (settings.page == Page::PortFiles && beam_files) {
+        for (int i = 0; i < 4; ++i) {
+            if (point_in(beam_transfer_button(i), x, y)) {
+                settings.focus = i;
+                action(2);
+                break;
+            }
+        }
+        return;
+    }
     if (world_board()) {
         if (paged_board() && x >= 574 && y >= 82 && y < 414) {
             board_focus(board_slot() % 6 + (y < 248 ? 0 : 6));
@@ -1245,11 +1255,16 @@ void App::touch(int x, int y) {
             action(2);
             return;
         }
-        // A tap on a choice selects it directly.
-        for (int i = 0; i < 3; i++) {
-            if (x >= motion_segment_x(i) && x < motion_segment_x(i) + 104) {
-                if (settings.focus == 2) {
-                    preferences.view_style = i == 1 ? ViewStyle::Push : i == 2 ? ViewStyle::Zoom : ViewStyle::Spring;
+        const int row = settings.focus;
+        if (row == 2 && (y >= motion_row(row) + 44 || x < motion_segment_x(row, 0) ||
+                         (preferences.view_style == ViewStyle::Theme && x < motion_segment_x(row, 1)))) {
+            show_signatures();
+            return;
+        }
+        for (int i = 0; i < (row == 2 ? int(view_style_titles.size()) : 3); i++) {
+            if (x >= motion_segment_x(row, i) && x < motion_segment_x(row, i) + motion_width(row)) {
+                if (row == 2) {
+                    preferences.view_style = ViewStyle(i);
                 } else {
                     preferences.view_speed = i;
                 }
@@ -1439,6 +1454,10 @@ void App::pointer_begin(int x, int y) {
     if (mu.lid_dark) {
         return; // a closed lid can rest on the lower screen
     }
+    // Keep screen coordinates separate from the moving page's hit-test coordinates.
+    finger_start_x = finger_x = x;
+    finger_start_y = finger_y = y;
+    finger_dragged = false;
     if (settings.page == Page::KidHome || settings.page == Page::KidMenu) {
         // Before the toasts: a note on a Little kid's screen never takes the touch meant for a game.
         contact_x = down_x = x;
@@ -1567,6 +1586,11 @@ void App::pointer_begin(int x, int y) {
     motion_touch = true;
     auto point = view_motion.unproject(x, y, view_drawn_at);
     // Pixels belonging to the departing page cannot activate the new page.
+    if (view_previous_ready && !view_motion.destination_visible(x, y, view_drawn_at)) {
+        motion_touch = false;
+        pointer_source = PointerSource::None;
+        return;
+    }
     if (preferences.view_style == ViewStyle::Push && view_motion.running && view_previous_ready) {
         auto layers = view_motion.push(view_drawn_at);
         if (point.first < 0 || point.first >= 640 || (!layers.incoming_above && x >= layers.outgoing)) {
@@ -1761,6 +1785,10 @@ void App::pointer_begin(int x, int y) {
             tap_pending = true;
             return;
         }
+        if (!picker_open && settings.page == Page::PortFiles && beam_files) {
+            tap_pending = true;
+            return;
+        }
         bool slider = !picker_open && slider_hit(x, y);
         bool rail = !picker_open && list_count() > 0 && x >= 596 && y >= list_top && y < list_top + list_height;
         if (!slider && !rail) {
@@ -1780,6 +1808,12 @@ void App::pointer_begin(int x, int y) {
 }
 
 void App::pointer_move(int x, int y) {
+    finger_x = x;
+    finger_y = y;
+    finger_dragged |= std::abs(x - finger_start_x) >= 18 || std::abs(y - finger_start_y) >= 18;
+    if (pointer_down && world_visible() && preferences.touch_indicator && !chat_open) {
+        dirty = true;
+    }
     if (toast_held) {
         return;
     }
@@ -2034,6 +2068,14 @@ void App::pointer_move(int x, int y) {
 }
 
 void App::pointer_end(int x, int y) {
+    // Activities, sheets and page changes can consume the release or reset navigation.
+    if (pointer_down && world_visible() && preferences.animations && !chat_open &&
+        !launching && !mu.lid_dark && !kid_swallow_release && !finger_dragged &&
+        std::abs(x - finger_start_x) < 18 && std::abs(y - finger_start_y) < 18) {
+        blooms[next_bloom] = {world_index, x, y, s.GetTicks(), settings.page, home_menu, playing_world()};
+        next_bloom = (next_bloom + 1) % blooms.size();
+        dirty = true;
+    }
     if (std::exchange(kid_swallow_release, false)) {
         pointer_down = false;
         pointer_source = PointerSource::None;
@@ -2706,7 +2748,7 @@ void App::handle_input(const SDL_Event& e) {
         }
         return;
     }
-    const bool y_shortcut = settings.page == Page::QuickMenu || settings.page == Page::Library ||
+    const bool y_shortcut = signature_picker() || settings.page == Page::QuickMenu || settings.page == Page::Library ||
                             settings.page == Page::ShaderPicker || settings.page == Page::SaveGallery ||
                             settings.page == Page::Maintenance || settings.page == Page::ProfileGames ||
                             settings.page == Page::Album || settings.page == Page::Photo ||

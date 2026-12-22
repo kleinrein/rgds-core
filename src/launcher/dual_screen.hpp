@@ -175,7 +175,7 @@ inline bool dual_screen_game(const fs::path& rom, const std::string& system, con
     if (system == "nds" || system == "3ds") {
         return false; // they have their own two screens
     }
-    if (system == "psp") {
+    if (system == "ps2" || system == "psp") {
         return false; // no profiles yet, and a disc is not a cartridge to read
     }
     static std::map<fs::path, bool> known;
@@ -205,7 +205,7 @@ inline bool dual_screen_game(const fs::path& rom, const std::string& system, con
     if (ext == ".ZIP" || ext == ".7Z") {
         return result;
     }
-    if (system == "nes" || system == "snes" || system == "sms" || system == "md" || system == "n64" || system == "zx" ||
+    if (system == "nes" || system == "snes" || system == "sms" || system == "md" || system == "n64" || system == "zx" || system == "zxnext" ||
         system == "c64" || system == "gw") {
         const auto& codes = profile_codes(profiles / system);
         for (const auto& code : cartridge_codes(rom, system)) {

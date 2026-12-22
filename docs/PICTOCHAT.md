@@ -1,6 +1,6 @@
 # PictoChat
 
-A chat pad for RG DS handhelds on the same Wi-Fi network, on a Home tile. It is an original app: it uses no Nintendo
+A chat pad for RG DS handhelds, available from Home. It is an original app: it uses no Nintendo
 code or artwork and cannot talk to the PictoChat in a real DS or DSi.
 
 [Using it](#using-it) · [Controls](#controls) · [Wi-Fi and privacy](#wi-fi-and-privacy) · [How it works](#how-it-works)
@@ -10,6 +10,10 @@ code or artwork and cannot talk to the PictoChat in a real DS or DSi.
 ![Chat Room C: the upper screen shows the log, the lower one the pad, tools and keyboard](images/pictochat-room.png)
 
 ## Using it
+
+**Just two handhelds?** Press **Y** in both lobbies. Invite on one, check that the six digits match,
+then accept on the other. Both enter a [direct chat](NEARBY_DIRECT.md) without a shared Wi-Fi network.
+Press **B** to leave and restore Wi-Fi.
 
 1. **Lobby:** Chat Rooms A to D show who is inside (up to 16 each). Nobody sees you until you join. Tap your profile to
    change name and colour.
@@ -36,10 +40,10 @@ Album pictures can be sent into a room ([SCREENSHOTS.md](SCREENSHOTS.md#getting-
 
 ## Wi-Fi and privacy
 
-Both handhelds need the same network, and the router must let devices see each other (guest networks and client
-isolation block it). A phone hotspot works. Without Wi-Fi the pad still works alone.
+For the regular lobby rooms, both handhelds need the same network, and the router must let devices see each other (guest networks and client
+isolation block it). A phone hotspot works. Without a connection the pad still works alone.
 
-**Messages are not encrypted and names are not verified.** Anyone in the same room on the same network can read what you
+**PictoChat does not encrypt messages or verify names.** Direct chat uses a temporary WPA2 network. Anyone in the same room on the same network can read what you
 send and use any name. Use it with friends on a network you trust.
 
 ## How it works

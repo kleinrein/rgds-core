@@ -1805,7 +1805,7 @@ void tick(bool graphics_safe = false) {
                     answer(apply && apply(on) ? (on ? "adaptive-on" : "adaptive-off") : "adaptive-failed");
                 } else if (command.rfind("play-graphics:", 0) == 0) {
                     // RG DS Play: play-graphics:<fit>:<second>:<frame>, a view change the player takes up
-                    // between frames (fit 0 sharp, 1 whole pixels, 2 smooth; second 0 companion, 1 off, 2 swap;
+                    // between frames (fit 0 sharp, 1 whole pixels, 2 smooth, 3 for 4:3; second 0 companion, 1 off, 2 swap;
                     // frame a built-in style's name or a picture frame's; the player checks it).
                     int fit = -1, second = -1, used = 0;
                     auto apply = core == "rgds-play" ? reinterpret_cast<int (*)(int, int, const char*)>(

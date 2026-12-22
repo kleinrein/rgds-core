@@ -1,4 +1,5 @@
 #pragma once
+#include "../platform/ctr_wireless.hpp"
 // Nearby in the launcher, without SDL (tests/nearby_test.cpp): what runtime/nearby.py says, read into one struct, the
 // friends file the launcher keeps for it, and the words for what a friend is doing. The helper process is
 // pictochat::Helper; the drawing, keys and touches are nearby_screen.hpp. docs/NETWORK.md#nearby has the whole story.
@@ -323,9 +324,10 @@ inline Album read_album(const fs::path& file, const std::vector<Friend>& friends
         }
         const auto& id = f[3];
         const bool game =
-            id.size() == 9 && id[4] == '-' &&
+            id == "CTR00030700" || id == "CTR0007AF00" ||
+            (id.size() == 9 && id[4] == '-' &&
             id.substr(0, 4).find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789") == std::string::npos &&
-            id.substr(5).find_first_not_of("0123456789ABCDEF") == std::string::npos;
+            id.substr(5).find_first_not_of("0123456789ABCDEF") == std::string::npos);
         album.emplace(f[0], StampCard{f[1], game ? id : "", std::atoi(f[2].c_str())});
     }
     return album;

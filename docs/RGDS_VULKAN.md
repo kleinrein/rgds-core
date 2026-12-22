@@ -61,23 +61,35 @@ correctness. Stock polygon accuracy is checked by the [raster rules test](RASTER
 - The 2D filters are in `dscore/src/core/gpu/rgds_filter2d.hpp` (test `dscore/tests/filter2d_test.cpp`). Switching
   applies live (`filter2d:N`) without touching the renderer.
 
+### Fog and sampling at 4x and 5x
+
+From 4x up, polygons fog themselves in the one direct pass (`DS_LEAN_VFOG`) instead of a full-screen pass afterwards,
+and samples sit at pixel centres (`DS_LEAN_CENTRE`). Set either to 0 to turn it off. Against the separate pass, fog
+differs by at most 7 levels of 255. `DS_LEAN_SYNC=1` prints GPU time per frame, for measuring only.
+
 ### HD
 
 The work is split where each processor is cheapest:
 
-1. **Rules, per native pixel, on the CPU** (`rgds_hd2d_rules.hpp`, NEON): xBR level 2 corner tests on structural
-   edges, which neighbours each pixel smooths toward, and where 2D owns the pixel. Bands of 8 lines run on the compose
-   helpers, and an unchanged band keeps its rules.
+1. **Rules, per native pixel, on the CPU** (`rgds_hd2d_rules.hpp`, NEON). The outlines between structurally different
+   pixels are followed as runs, up to 12 pixels a step, so a shallow slope becomes one straight line instead of a row
+   of stairs. Straight edges, boxes, single dots and dithers stay as drawn. The rules also say which neighbours each
+   pixel smooths toward and where 2D owns the pixel.
 2. **Reconstruction, per output pixel, on the GPU** (`src/platform/hd2d_shader.hpp`): blends toward flagged
-   neighbours and draws each corner edge with analytic coverage, anti-aliased over one output pixel (1.5 for HD soft).
+   neighbours and draws each side's wedge with analytic coverage, anti-aliased over one output pixel (1.5 for HD soft).
+
+The rules texture is 256x384: plane 0 holds wedge flag, ownership and blend mask, plane 1 one wedge byte per side
+(`Hd2DRules::wedge`). Bands of 8 lines run on the compose helpers in two steps: `find()` marks a band's outlines, and
+whichever thread finds the last outlines a band depends on (two bands each side) runs `draw()` for it. Unchanged bands
+keep their outlines and wedges. Tests: `dscore/tests/hd2d_rules_test.cpp` and `filter2d_test.cpp`, whose `PanelHD`
+(`panel_2d.hpp`) is the CPU reference of the shader.
 
 | Threshold | HD | HD soft |
 | --- | ---: | ---: |
-| Corner edge needs a neighbour difference of at least | 48 | 12 |
+| An outline needs a neighbour difference of at least | 32 | 14 |
 | A pixel smooths toward neighbours differing by less than | 16 | 64 |
 
-Without CPU rules (another producer, a paused frame) the bridge computes them in an extra GPU pass, which is too slow
-for play. HD needs the SDL renderer sink; on the direct present it shows plain pixels. SDL's desktop OpenGL renderer
+Without CPU rules (another producer, a paused frame) the bridge's extra GPU pass only smooths; it draws no outlines. HD needs the SDL renderer sink; on the direct present it shows plain pixels. SDL's desktop OpenGL renderer
 crashes in the HD draw (the RG DS uses GLES2).
 
 ## Drivers

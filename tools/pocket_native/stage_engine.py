@@ -2,7 +2,7 @@
 """Stage Pocket Native for the OS image: build/engines/pocket-native, which tools/own_os_build.py puts in the image as
 /usr/share/rgds/engines/pocket-native (runtime/pocket_native.py engine()).
 
-  stage_engine.py                 the engine build.sh made ($PN, ~/dev/pocket-native-rgds by default)
+  stage_engine.py                 the engine build.sh made ($PN, build/pocket-native-0.7.1 by default)
   stage_engine.py --from FOLDER   a folder holding pocket-native (and titles/), such as a handheld's engine copied out
 
 What goes in: the pocket-native program, power.sh (tools/pocket_native/power.sh: the power mode decides the clocks),
@@ -23,7 +23,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 TARGET = ROOT / 'build/engines/pocket-native'
-PN = Path(os.environ.get('PN', Path.home() / 'dev/pocket-native-rgds'))
+PN = Path(os.environ.get('PN', ROOT / 'build/pocket-native-0.7.1'))
 BINARY = 'target/aarch64-unknown-linux-gnu/release/pocket-native'
 LICENCES = ('LICENSE', 'CREDITS.md', 'assets/fonts/OFL.txt')
 # the OS update is limited to 512 MiB (runtime/ota.py): the engine has to stay small

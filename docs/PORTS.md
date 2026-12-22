@@ -50,8 +50,9 @@ The bottom screen's info page has **Menu**, **Switch**, **Home** (hold), brightn
 Tap is a left click, drag holds the button, and holding still right-clicks. Hold the corner pill to leave. The
 choice is kept per port.
 
-A game launcher made by the Pocket Native kit, copied into the ports folder, gets both panels, keeps its own menu
-and needs no PortMaster.
+For [Pocket Native 0.7.x](3DS.md#where-builds-go), copy the kit output to `roms/3ds/` and use the 3DS shelf.
+Older Ports launchers that call `pocket-native/run.sh` still work when the matching engine and build are beside
+the launcher. They use their own menu and both screens without PortMaster.
 
 ## Limits
 

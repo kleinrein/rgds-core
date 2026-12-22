@@ -407,6 +407,9 @@ inline Outcome run_once(std::string core, const fs::path& app, const fs::path& d
             link = std::make_unique<PlayLink>(app, data, env_get(plan.env, "RGDS_PLAY_LINK_FOLDER"), friend_key);
             if (!link->up()) {
                 link.reset();
+                if (plan.env.count("RGDS_CTR_WIRELESS")) {
+                    throw LaunchError("Could not start the direct wireless link.");
+                }
                 // DSCore reads both the global and per-game profiles before its peer search.
                 auto root = player / "emulators" / core;
                 apply_ds_profile(root / "home", root / "config.ini", rom, {{"net", {{"mode", "off"}}}});

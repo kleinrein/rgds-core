@@ -84,6 +84,10 @@ enum class Page {
 
 struct Preferences {
     std::string world;
+    std::map<std::string, std::string> variations;
+    // Legacy world-wide choices remain fallbacks for untouched variations.
+    std::map<std::string, std::string> motions;
+    std::map<std::string, std::string> signatures;
 
     // A world owns its Home, palette and artwork. Save Classic's actual choices even when
     // an unrelated setting (e.g. sound volume) is saved from inside a world.
@@ -124,7 +128,7 @@ struct Preferences {
     // auto_load on and ask_start off continues it, ask_start asks each time, auto_load off starts from the beginning.
     bool ask_start = false;
     int accent = -1;
-    ViewStyle view_style = ViewStyle::Spring;
+    ViewStyle view_style = ViewStyle::Theme;
     int view_speed = 1;
     std::string language = "en-US";
     unsigned core = 4;
@@ -709,7 +713,7 @@ inline constexpr std::array<int, 10> power_rows = {0, 3, 9, 2, 1, 7, 8, 4, 6, 5}
 inline constexpr std::array<int, 12> section_order = {11, 0, 10, 3, 2, 6, 4, 1, 5, 12, 9, 8};
 
 // Theme and Display share the appearance code: the row ids are the original combined list's.
-inline constexpr std::array<int, 3> world_appearance = {12, 6, 3};
+inline constexpr std::array<int, 4> world_appearance = {12, 6, 3, 13};
 
 inline int appearance_row_id(Page page, int index, bool custom = false) {
     // Theme is how the menus look and move; Display is the panel and touch (docs/UI.md#settings).
@@ -986,15 +990,41 @@ inline void load_ui_preferences(const fs::path& ui, Preferences& result) {
     while (std::getline(extra, line)) {
         if (line.rfind("world=", 0) == 0 && world_id(line.substr(6))) {
             result.world = line.substr(6);
+        } else if (line.rfind("signature=", 0) == 0 && world_id(line.substr(10))) {
+            result.signatures[""] = line.substr(10);
+        } else if (line.rfind("signature.", 0) == 0) {
+            const auto eq = line.find('=');
+            if (eq != std::string::npos && world_id(line.substr(10, eq - 10)) &&
+                world_id(line.substr(eq + 1))) {
+                result.signatures[line.substr(10, eq - 10)] = line.substr(eq + 1);
+            }
+        } else if (line.rfind("motion.", 0) == 0 || line.rfind("motion=", 0) == 0) {
+            const auto eq = line.find('=');
+            if (eq == std::string::npos) {
+                continue;
+            }
+            const auto scope = eq == 6 ? std::string{} : line.substr(7, eq - 7);
+            const auto dot = scope.find('.');
+            auto key = line.substr(eq + 1);
+            // Earlier profiles appended a numeric level to the animation ID.
+            if (key.size() >= 2 && key[key.size() - 2] == ',' && key.back() >= '1' && key.back() <= '5') {
+                key.resize(key.size() - 2);
+            }
+            if ((eq == 6 || (world_id(scope.substr(0, dot)) &&
+                              (dot == std::string::npos || world_id(scope.substr(dot + 1))))) && world_id(key)) {
+                result.motions[scope] = key;
+            }
+        } else if (line.rfind("variation.", 0) == 0) {
+            const auto eq = line.find('=');
+            if (eq != std::string::npos && world_id(line.substr(10, eq - 10)) && world_id(line.substr(eq + 1))) {
+                result.variations[line.substr(10, eq - 10)] = line.substr(eq + 1);
+            }
         } else if (line == "animations=0" || line == "animations=1") {
             result.animations = line.back() == '1';
         } else if (line == "view_animations=0" || line == "view_animations=1") {
             result.view_animations = line.back() == '1';
-        } else if (line == "view_transition_style=spring" || line == "view_transition_style=push" ||
-                   line == "view_transition_style=zoom") {
-            result.view_style = line == "view_transition_style=push"   ? ViewStyle::Push
-                                : line == "view_transition_style=zoom" ? ViewStyle::Zoom
-                                                                       : ViewStyle::Spring;
+        } else if (line.rfind("view_transition_style=", 0) == 0) {
+            result.view_style = parse_view_style(std::string_view(line).substr(22));
         } else if (line == "view_transition_speed=snappy" || line == "view_transition_speed=normal" ||
                    line == "view_transition_speed=relaxed") {
             result.view_speed = line == "view_transition_speed=snappy"    ? 0
@@ -1146,11 +1176,8 @@ inline Preferences load_preferences(const fs::path& path) {
                 result.animations = line.back() == '1';
             } else if (line == "view_animations=0" || line == "view_animations=1") {
                 result.view_animations = line.back() == '1';
-            } else if (line == "view_transition_style=spring" || line == "view_transition_style=push" ||
-                       line == "view_transition_style=zoom") {
-                result.view_style = line == "view_transition_style=push"   ? ViewStyle::Push
-                                    : line == "view_transition_style=zoom" ? ViewStyle::Zoom
-                                                                           : ViewStyle::Spring;
+            } else if (line.rfind("view_transition_style=", 0) == 0) {
+                result.view_style = parse_view_style(std::string_view(line).substr(22));
             } else if (line == "view_transition_speed=snappy" || line == "view_transition_speed=normal" ||
                        line == "view_transition_speed=relaxed") {
                 result.view_speed = line == "view_transition_speed=snappy"    ? 0
@@ -1179,7 +1206,11 @@ inline Preferences load_preferences(const fs::path& path) {
             throw std::runtime_error("Incomplete appearance preferences");
         }
     }
-    load_ui_preferences(path.parent_path() / "ui.ini", result);
+    const auto ui = path.parent_path() / "ui.ini";
+    if (!fs::exists(path) && !fs::exists(ui)) {
+        result.view_animations = true;
+    }
+    load_ui_preferences(ui, result);
     return result;
 }
 
@@ -1211,6 +1242,15 @@ inline void save_preferences(const fs::path& path, Preferences p) {
           << "\ngame_info=" << p.game_info << "\nauto_scrape=" << p.auto_scrape << "\nachievements=" << p.achievements
           << "\nextra_pictures=" << p.extra_pictures << '\n';
     extra << "icon_style=" << (p.rich_icons ? "rich" : "pixel") << '\n';
+    for (const auto& [id, key] : p.signatures) {
+        extra << (id.empty() ? "signature" : "signature." + id) << '=' << key << '\n';
+    }
+    for (const auto& [scope, choice] : p.motions) {
+        extra << (scope.empty() ? "motion" : "motion." + scope) << '=' << choice << '\n';
+    }
+    for (const auto& [id, variant] : p.variations) {
+        extra << "variation." << id << '=' << variant << '\n';
+    }
     if (world_id(p.world)) {
         extra << "world=" << p.world << '\n';
     }

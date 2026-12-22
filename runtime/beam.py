@@ -71,7 +71,7 @@ SHELVES = {'gg': 'sms', 'sg': 'sms'}
 # The system codes in an advert's one byte, for the receiver's prompt (an id not here reads as unknown).
 SYSTEM_CODES = (
     'nds', 'gba', 'gbc', 'gb', 'nes', 'snes', 'n64', 'md', 'sms', 'gg', 'psx', 'psp', 'n3ds', 'pce', 'dc', 'ngp', 'ws',
-    'arcade', 'dos', 'scummvm', 'c64', 'zx', 'atari2600', 'lynx', 'vb', 'segacd', 'msx', 'cpc', 'pico8', 'music',
+    'arcade', 'dos', 'scummvm', 'c64', 'zx', 'zxnext', 'atari2600', 'lynx', 'vb', 'segacd', 'msx', 'cpc', 'pico8', 'music',
     'videos', 'books', 'easyrpg'
 )
 MUSIC = 'music'  # the "system" of an album or a song: it goes to the music player's folder
@@ -508,21 +508,18 @@ class WifiLink:
         except (OSError, subprocess.SubprocessError):
             return ''
 
-    def up(self, nonce, role, stop):
-        ssid, freq, bssid, sender, receiver = cell(nonce)
-        # Being measured on the handhelds (docs/BEAM.md): another channel, a country for its rules, a wider channel.
-        freq = int(os.environ.get('RGDS_BEAM_FREQ') or freq)
-        country = os.environ.get('RGDS_BEAM_COUNTRY', '')
-        wide = ' ht40=1\n' if os.environ.get('RGDS_BEAM_HT40') == '1' else ''
-        mine = sender if role == 'sender' else receiver
-        try:
-            pid = int(self.OWNER.read_text().split()[0])
-            os.kill(pid, 0)
-            if pid != os.getpid():
-                raise LinkError('The Wi-Fi radio is busy with something else.')
-        except (OSError, ValueError, IndexError):
-            pass
-        self.OWNER.write_text(f'{os.getpid()} beam\n')
+    def take(self, label):
+        """Temporarily borrow wlan0 for Beam's ad-hoc link or its browser hotspot."""
+        with (self.RUN / 'wlan0.lock').open('a') as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            try:
+                pid = int(self.OWNER.read_text().split()[0])
+                os.kill(pid, 0)
+                if pid != os.getpid():
+                    raise LinkError('The Wi-Fi radio is busy with something else.')
+            except (OSError, ValueError, IndexError):
+                pass
+            self.OWNER.write_text(f'{os.getpid()} {label}\n')
         self.before = dict(station=bool(self._alive(self.RUN / 'wpa.pid')), chip=Path('/sys/class/net/wlan0').exists())
         for name in ('wpa-event', 'wpa', 'udhcpc'):
             self._stop(self.RUN / f'{name}.pid')
@@ -541,6 +538,15 @@ class WifiLink:
         self._run('ip', 'addr', 'flush', 'dev', 'wlan0')
         self._run('ip', 'link', 'set', 'wlan0', 'up')
         self.folder.mkdir(parents=True, exist_ok=True)
+
+    def up(self, nonce, role, stop):
+        ssid, freq, bssid, sender, receiver = cell(nonce)
+        # Being measured on the handhelds (docs/BEAM.md): another channel, a country for its rules, a wider channel.
+        freq = int(os.environ.get('RGDS_BEAM_FREQ') or freq)
+        country = os.environ.get('RGDS_BEAM_COUNTRY', '')
+        wide = ' ht40=1\n' if os.environ.get('RGDS_BEAM_HT40') == '1' else ''
+        mine = sender if role == 'sender' else receiver
+        self.take('beam')
         conf = self.folder / 'wpa.conf'
         # Open: Beam's cell lives for one transfer, and only the receiver that answered the knock gets the games.
         conf.write_text(

@@ -1,9 +1,11 @@
 #pragma once
+#include "launcher/theme_motion.hpp"
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
 #include <utility>
+#include <string_view>
 
 namespace rgds {
 // Fade: a layout or collection change in place (no travel, a short crossfade).
@@ -14,20 +16,23 @@ enum class ViewTravel {
     Right,
     Fade
 };
-// Spring wobbles the live view; Push and Zoom composite the captured
-// outgoing view with the incoming one (slide, or a DSi-style zoom and fade).
-enum class ViewStyle {
-    Spring,
-    Push,
-    Zoom
-};
+// Spring moves the live view. Other styles composite two panel textures.
+enum class ViewStyle { Theme, Spring, Push, Zoom, Lift, Wave };
+inline constexpr std::array<const char*, 6> view_style_titles = {"Theme", "Spring", "Push", "Zoom", "Lift", "Waves"};
+inline constexpr std::array<const char*, view_style_titles.size()> view_style_keys = {
+    "theme", "spring", "push", "zoom", "lift", "wave"};
 
-inline bool layered(ViewStyle style) {
-    return style != ViewStyle::Spring;
-}
+inline bool layered(ViewStyle style) { return style != ViewStyle::Spring; }
 
-inline const char* view_style_name(ViewStyle style) {
-    return style == ViewStyle::Push ? "push" : style == ViewStyle::Zoom ? "zoom" : "spring";
+inline const char* view_style_name(ViewStyle style) { return view_style_keys.at(size_t(style)); }
+
+inline ViewStyle parse_view_style(std::string_view key) {
+    for (size_t i = 0; i < view_style_keys.size(); ++i) {
+        if (key == view_style_keys[i]) {
+            return ViewStyle(i);
+        }
+    }
+    return ViewStyle::Spring;
 }
 
 // Snappy, Normal, Relaxed: Relaxed is several times slower than Snappy.
@@ -88,6 +93,8 @@ struct ViewMotion {
     bool running = false, reacting = false, had_input = false;
     ViewTravel travel = ViewTravel::Forward;
     ViewStyle style = ViewStyle::Spring;
+    const ThemeMotion* signature = &theme_motions.front();
+    double signature_bias = 0;
     double origin_x = 320, origin_y = 240, energy = 1, flavour = 1;
     // Transition speed: every duration scales together (see view_pace).
     double pace = 1;
@@ -223,6 +230,59 @@ struct ViewMotion {
         return {640 * remaining, -160 * progress, .12 * progress, true};
     }
 
+    // Lift keeps both pages at native resolution. Back drops the foreground
+    // card away, exposing the parent with a smaller opposing movement.
+    struct LiftLayers {
+        int incoming, outgoing;
+        bool above;
+    };
+
+    LiftLayers lift(uint32_t now) const {
+        const double p = fade(now);
+        if (travel == ViewTravel::Back) {
+            return {-int(std::lround(68 * (1 - p))), int(std::lround(480 * p)), false};
+        }
+        return {int(std::lround(480 * (1 - p))), -int(std::lround(68 * p)), true};
+    }
+
+    // A moving front reveals the destination without stretching its text.
+    // Drawing and hit testing sample the same column at the same timestamp.
+    static constexpr int wave_strip = 8;
+    int wave_height(int x, uint32_t now) const {
+        const double p = fade(now);
+        const double u = (x / wave_strip * wave_strip + wave_strip / 2) / 640.;
+        const double phase = (travel == ViewTravel::Left ? 1 - u : u) * 5.2 - 3.6 * p;
+        const double swell = 4 * p * (1 - p) * (32 * std::sin(phase) + 8 * std::sin(2 * phase + .8));
+        return std::clamp(int(std::lround(480 * p + swell)), 0, 480);
+    }
+
+    ThemeMotion::Band theme_band(int position, uint32_t now) const {
+        const int extent = signature->horizontal ? 480 : 640;
+        const double u = (position / wave_strip * wave_strip + wave_strip / 2) / double(extent);
+        return signature->band(u, fade(now), travel == ViewTravel::Back, signature_bias);
+    }
+
+    bool destination_visible(int x, int y, uint32_t now) const {
+        if (!running || travel == ViewTravel::Fade) {
+            return true;
+        }
+        if (style == ViewStyle::Theme) {
+            const bool horizontal = signature->horizontal;
+            const auto b = theme_band(horizontal ? y : x, now);
+            const int point = horizontal ? x : y;
+            return (point >= b.first && point < b.last) != (travel == ViewTravel::Back);
+        }
+        if (style == ViewStyle::Wave) {
+            const int h = wave_height(x, now);
+            return travel == ViewTravel::Back ? y < h : y >= 480 - h;
+        }
+        if (style == ViewStyle::Lift) {
+            const auto layers = lift(now);
+            return layers.above ? y >= layers.incoming : y < layers.outgoing;
+        }
+        return true;
+    }
+
     // Zoom: the incoming view grows into place as it fades in while the
     // outgoing one swells and fades (Back reverses it; pages drift sideways).
     struct ZoomLayers {
@@ -235,10 +295,11 @@ struct ViewMotion {
         }
         double t = double(now - started) / span(push_duration), p = travel == ViewTravel::Back ? ease_back(t) : ease(t);
         // Ease the fade faster than the scale, so the new view reads at once.
-        double in = ease(std::min(1.0, t * 1.25)), out = 1 - ease(std::min(1.0, t * 1.6));
+        const double in = ease(t * 1.36), out = 1 - ease((t - .32) / .52);
+        const double settle = .014 * std::sin(3.141592653589793 * p);
         switch (travel) {
         case ViewTravel::Back:
-            return {1.06 - .06 * p, in, 0, 1 - .06 * p, out, 0};
+            return {1.085 - .085 * p - settle, in, 0, 1 - .06 * p, out, 0};
         case ViewTravel::Left:
             return {1, in, -40 * (1 - p), 1, out, 40 * p};
         case ViewTravel::Right:
@@ -246,7 +307,7 @@ struct ViewMotion {
         case ViewTravel::Fade:
             return {1, in, 0, 1, out, 0};
         default:
-            return {.94 + .06 * p, in, 0, 1 + .05 * p, out, 0};
+            return {.915 + .085 * p + settle, in, 0, 1 + .075 * p, out, 0};
         }
     }
 
@@ -262,7 +323,14 @@ struct ViewMotion {
         if (style == ViewStyle::Push) {
             return {push(now).incoming, 0, 1, 1, 0, 0};
         }
+        if (style == ViewStyle::Lift && travel != ViewTravel::Fade) {
+            return {0, double(lift(now).incoming)};
+        }
         if (style == ViewStyle::Zoom) {
+            const auto z = zoom(now);
+            return {z.in_dx, 0, z.in_scale, z.in_scale};
+        }
+        if (style == ViewStyle::Wave || style == ViewStyle::Theme) {
             return {};
         }
         if (!running || now - started >= span(travel_duration) || travel == ViewTravel::Fade) {
@@ -298,10 +366,10 @@ struct ViewMotion {
         double character = .95 + (noise % 101) / 1000.0;
         if (running && now - started < span(duration) && travel != ViewTravel::Fade) {
             double distance = std::hypot((box.x + box.w * .5 - origin_x) / 640, (box.y + box.h * .5 - origin_y) / 480);
-            double delay = std::min(40.0, distance * 40) + (noise % 9);
+            double delay = (std::min(48.0, distance * 64) + (noise % 9)) * pace;
             double elapsed = std::max(0.0, double(now - started) - delay),
                    t = std::min(1.0, elapsed / span(travel_duration));
-            double spring = wave(t, 8);
+            double spring = wave(t, focused ? 10 : 8.5);
             double sign = (travel == ViewTravel::Back || travel == ViewTravel::Left) ? -1 : 1;
             dx = sign * 7 * spring * energy * character;
             dy = ((box.y + box.h * .5 - origin_y) * .015 + (travel == ViewTravel::Back ? -3 : 4)) * spring * character;
@@ -309,8 +377,9 @@ struct ViewMotion {
         if (reacting && now - reacted < span(reaction_duration)) {
             double t = double(now - reacted) / span(reaction_duration);
             double kick = std::sin(t * 3.141592653589793) * std::exp(-3 * t) * (1 - t) * (1 - t) * energy;
-            dx += 0 * kick;
-            dy -= (focused ? 5 : 0) * kick;
+            const double distance = std::hypot(box.x + box.w * .5 - origin_x, box.y + box.h * .5 - origin_y);
+            const double proximity = std::max(0., 1 - distance / 300.);
+            dy -= (focused ? 12 : 4 * proximity) * kick;
         }
         return {int(std::round(dx)), int(std::round(dy))};
     }

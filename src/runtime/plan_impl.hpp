@@ -3,6 +3,9 @@
 // pocket_native.native_plan. Every function says which Python function it is; the plan JSON they make is compared
 // with Python's by tests/test_rgds_run_plan.py.
 #include "plan_options.hpp"
+#include "ps2_engine.hpp"
+#include "../platform/ctr_wireless.hpp"
+#include "../launcher/pocket_native.hpp"
 
 #include <poll.h>
 #include <sys/mman.h>
@@ -569,44 +572,6 @@ inline std::string ds_nickname(const std::string& chosen) {
 
 // ---- 3DS: Pocket Native and Tanuki3DS ----------------------------------------------------------------------------
 
-// pocket_native.title_id: the media id of a card image, the program id of a lone NCCH; 16 upper-case hex digits.
-inline std::string pocket_title_id(const fs::path& rom) {
-    auto head = read_head(rom, 0x200);
-    if (!head || head->size() < 0x200) {
-        return "";
-    }
-    size_t at;
-    if (head->compare(0x100, 4, "NCSD") == 0) {
-        at = 0x108;
-    } else if (head->compare(0x100, 4, "NCCH") == 0) {
-        at = 0x118;
-    } else {
-        return "";
-    }
-    auto value = le(*head, at, 8);
-    if (!value) {
-        return "";
-    }
-    char text[17];
-    std::snprintf(text, sizeof text, "%016llX", (unsigned long long)value);
-    return text;
-}
-
-inline std::optional<fs::path> pocket_build_for(const fs::path& rom, const std::string& title) {
-    if (title.empty()) {
-        return std::nullopt;
-    }
-    for (auto root : {py_parent(rom), py_parent(py_parent(rom))}) {
-        for (auto folder : {"Pocket Native/pocket-native/games", "pocket-native/games", "games"}) {
-            auto build = root / folder / title;
-            if (is_file(build / "title.so")) {
-                return build;
-            }
-        }
-    }
-    return std::nullopt;
-}
-
 // pocket_native.native_plan: the plan for a 3DS game that plays its Pocket Native build, or nullopt for Tanuki3DS.
 inline std::optional<Plan> native_plan(const fs::path& data, const fs::path& rom, const fs::path& identity_in,
                                        bool prepare, Env env) {
@@ -619,7 +584,7 @@ inline std::optional<Plan> native_plan(const fs::path& data, const fs::path& rom
     if (wanted == 0) {
         return std::nullopt;
     }
-    auto title = pocket_title_id(rom);
+    auto title = pocket_native_title(rom);
     auto build = pocket_build_for(rom, title);
     if (!build && S(identity) != S(rom)) {
         build = pocket_build_for(identity, title);
@@ -656,6 +621,8 @@ inline std::optional<Plan> native_plan(const fs::path& data, const fs::path& rom
     }
     env["ZAKURO_FAST"] = "1";
     env["ZAKURO_KMS"] = "1";
+    env["ZAKURO_ROOT"] = S(build->parent_path().filename() == "games" ? build->parent_path().parent_path()
+                                                                      : build->parent_path());
     env["ZAKURO_DATA"] = S(saves);
     env["ZAKURO_RECOMPILED"] = S(*build / "title.so");
     env["ZAKURO_SHADER_MANIFEST"] = S(saves / "shaders.txt");
@@ -789,6 +756,20 @@ inline Plan tanuki_plan(const fs::path& app, const fs::path& data, const fs::pat
     }
     if (fresh_start) {
         auto_load = false;
+    }
+    const auto friend_key = play_together_friend(data);
+    env.erase("RGDS_CTR_WIRELESS");
+    if (play_together_ticket(data, rom, prepare) && !friend_key.empty()) {
+        const auto limits = read_fields(player / "profile.ini");
+        const auto id = ctr_wireless::game_id(rom);
+        if (!id.empty() && (get(limits, "restricted") != "1" || get(limits, "wireless") == "1")) {
+            env["RGDS_CTR_WIRELESS"] = id;
+            env["RGDS_NO_CHECKPOINTS"] = "1";
+            env["RGDS_PLAY_LINK"] = friend_key;
+            env["RGDS_PLAY_LINK_FOLDER"] = S(player / "nearby");
+            env.erase("RGDS_NATIVE_AUTOLOAD");
+            auto_load = auto_save = false;
+        }
     }
     auto autostate = player / "library" / game_key(identity) / "auto-rgds-play.dss";
     env["RGDS_CORE"] = "rgds-play";
@@ -969,6 +950,11 @@ inline Plan launch_plan(const std::string& core, const fs::path& app, const fs::
     }
     auto identity = identity_in.empty() ? rom : identity_in;
     if (core == PLAY_CORE && system_of(identity) == "3ds") {
+        // A paired launch needs the same wireless protocol on both sides.
+        if (play_together_ticket(data, rom, false) && !play_together_friend(data).empty() &&
+            !ctr_wireless::game_id(rom).empty()) {
+            return tanuki_plan(app, data, rom, prepare, identity_in, fresh_start);
+        }
         // a game the owner built with Pocket Native plays that build (docs/3DS.md#pocket-native)
         if (auto native = native_plan(data, rom, identity_in, prepare, base_environment())) {
             return *native;
@@ -1335,15 +1321,24 @@ inline Plan launch_plan(const std::string& core, const fs::path& app, const fs::
             }
         }
         auto system = system_of(identity);
-        // PPSSPP, Mupen64Plus and Flycast start their threads after the pin and would share its one core
-        if (rgds_os() && system != "psp" && system != "n64" && system != "dc") {
+        if (system == "ps2" || system == "zxnext") {
+            // Play! serializes 40 MiB per checkpoint and nexplay has no state API.
+            env["RGDS_PLAY_REWIND"] = "0";
+            env["RGDS_NO_CHECKPOINTS"] = "1";
+        }
+        if (system == "ps2") {
+            env["XDG_CONFIG_HOME"] = env["HOME"];
+        }
+        // Threaded cores would inherit a single CPU for both emulation and rendering.
+        if (rgds_os() && system != "ps2" && system != "psp" && system != "n64" && system != "dc") {
             if (!env_has(env, "RGDS_PLAY_CPU")) {
                 env["RGDS_PLAY_CPU"] = "3";
             }
         }
         if (!contains(MGBA_SYSTEMS, system)) {
             // another system: a libretro core, installed by RG DS OS (its BIOS files under /data/rgds/bios)
-            auto library = libretro_core(system, identity);
+            auto ps2 = system == "ps2" ? ps2_engine(rom) : std::nullopt;
+            auto library = ps2 ? std::optional<fs::path>(*ps2 / "core.so") : libretro_core(system, identity);
             if (!library) {
                 throw LaunchError("No emulator for " + system + " games is installed on this handheld.");
             }
@@ -1352,7 +1347,10 @@ inline Plan launch_plan(const std::string& core, const fs::path& app, const fs::
             }
             auto bios_it = LIBRETRO_SYSTEM_DIRS.find(system);
             std::string bios = bios_it == LIBRETRO_SYSTEM_DIRS.end() ? "/data/rgds/bios" : bios_it->second;
-            if (prepare) {
+            if (ps2) {
+                ps2_environment(env, *ps2);
+                bios = S(ps2_system(*ps2, data, player, prepare));
+            } else if (prepare) {
                 provide_system_files(system, bios);
             }
             command.push_back("--system-dir");
@@ -1361,7 +1359,7 @@ inline Plan launch_plan(const std::string& core, const fs::path& app, const fs::
         // the launcher's Theme & display (and language, time format) for the second screen
         command.push_back("--preferences");
         command.push_back(S(player / "preferences.ini"));
-        for (auto s : {"gba", "gb", "nes", "snes", "sms", "md", "n64", "zx", "c64", "gw", "scummvm", "arcade"}) {
+        for (auto s : {"gba", "gb", "nes", "snes", "sms", "md", "n64", "zx", "zxnext", "c64", "gw", "scummvm", "arcade"}) {
             command.push_back("--profiles");
             command.push_back(S(py_parent(binary) / "profiles" / s));
         }
@@ -1399,6 +1397,9 @@ inline Plan launch_plan(const std::string& core, const fs::path& app, const fs::
         }
         if (fresh_start) {
             auto_load = false;
+        }
+        if (get(env, "RGDS_NO_CHECKPOINTS") == "1") {
+            auto_load = auto_save = false;
         }
         auto state_dir = player / "emulators" / core / "states";
         auto autostate = player / "library" / key / ("auto-" + core + ".dss");

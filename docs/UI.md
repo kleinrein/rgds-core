@@ -26,7 +26,7 @@ Rules for launcher screens (`src/launcher/`). Check layout ideas in the [preview
 - Held Up/Down or Left/Right repeats at 320, then 130, 75 and 45 ms (`HoldRepeat`). From 2.4 s the library stride doubles every 600 ms (`hold_stride`) and stops at the ends.
 - A swipe never launches a game. Releases and Back are handled before held-key repeat.
 - A tap on the title row or header opens the matching sheet; L2 jumps to a letter and R2 searches.
-- Touch contact shows a small ring (Display > Touch indicator). A 600 ms hold shows progress, then "Release for options".
+- Classic shows a small contact ring. Worlds use their own touch motifs (Display > Touch indicator). Buttons and scenery respond even when the indicator is hidden. Keep the centre clear, follow the finger during drags and respect the animation and indicator switches. A 600 ms hold shows progress, then "Release for options".
 
 ### Edge gestures
 
@@ -53,7 +53,10 @@ Off by default (Display > Touch gestures): up from the bottom edge for Home, in 
 
 ### View transitions
 
-- Theme > Animations offers Spring or Push (`view_transition_style` in `ui.ini`); Push settles in 300 ms and can be interrupted.
+- In **Settings → Theme → Animations**, enable Interface animations and View transitions. Tap a style or select it with Left and Right. The style stays saved in `ui.ini` even when transitions are off.
+- Theme follows the active [CORE World](WORLDS.md#theme-transitions) and uses Core Pulse for Classic. New profiles start with Theme and transitions enabled.
+- Spring staggers controls by distance from the input. Push slides pages sideways with a shadow. Zoom changes depth while crossfading. Lift raises a page from below and drops it on Back. Wave reveals the new page along a curved edge and reverses on Back.
+- Snappy, Normal and Relaxed adjust the duration of each style. At Normal speed, layered transitions take 380 ms. Theme, Lift and Wave accept touches on the visible portion of the destination.
 - The upper screen only crossfades; moving or scaling it makes text shimmer. Never render it twice for a transition: the last frame is kept in `top_previous`.
 - Give a transition its own clock (`ViewMotion::fade`); the upper panel draws first.
 - No library crossfade while a sheet is open or leaving (`sheet_leaving`). Under a sheet, set `sheet_underlay` so drawing does not recurse.

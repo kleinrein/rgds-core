@@ -36,7 +36,7 @@ int fake_adaptive(int on){++adaptive_calls;last_adaptive=on;return 1;}
 int play_views=0,last_fit=-1,last_second=-1;std::string last_frame;
 int play_colours=0,last_palette=-1,last_correction=-1;
 int fake_play_color(int palette,int correction){++play_colours;last_palette=palette;last_correction=correction;return palette>=0 && palette<8 && correction>=0 && correction<3;}
-int fake_play_graphics(int fit,int second,const char* frame){++play_views;last_fit=fit;last_second=second;last_frame=frame;return fit>=0 && fit<=2 && second>=0 && second<=2;}
+int fake_play_graphics(int fit,int second,const char* frame){++play_views;last_fit=fit;last_second=second;last_frame=frame;return fit>=0 && fit<=3 && second>=0 && second<=2;}
 // DSCore's cheat hooks: three codes, the first two in one exclusive group, the third a note.
 int cheat_states[3]={0,1,-1};int cheat_sets=0;
 int fake_cheat_count(){return 3;}
@@ -141,7 +141,7 @@ int main(int argc,char** argv){
    assert(play_views==(play?1:0) && state().find("token=view-1")!=std::string::npos);
    assert(state().find(play?"state=play-graphics-applied":"state=play-graphics-failed")!=std::string::npos);
    if(play)assert(last_fit==0 && last_second==2 && last_frame=="Perfect GBA (mugwomp93)");
-   command("view-bad","play-graphics:3:0:off");test_time=60;tick();
+   command("view-bad","play-graphics:4:0:off");test_time=60;tick();
    assert(state().find("token=view-bad")!=std::string::npos && state().find("state=play-graphics-failed")!=std::string::npos);
    command("view-junk","play-graphics:1:1:../x");test_time=90;tick();
    assert(state().find("token=view-junk")!=std::string::npos && state().find("state=play-graphics-failed")!=std::string::npos);

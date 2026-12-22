@@ -755,6 +755,7 @@ def main(argv=None):
     parser.add_argument("--port", type=int, default=PORT)
     parser.add_argument("--pictochat-port", type=int, default=PICTOCHAT_PORT)
     parser.add_argument("--targets", default="", help="host:port,... instead of broadcasting (testing)")
+    parser.add_argument("--direct", action="store_true")
     parser.add_argument("--bind", default="0.0.0.0")
     args = parser.parse_args(argv)
     if not crypto.available():
@@ -764,6 +765,9 @@ def main(argv=None):
     node = Node(secret, presence, load_friends(args.folder))
     targets = [(t.rsplit(":", 1)[0], int(t.rsplit(":", 1)[1])) for t in args.targets.split(",") if t]
     sock = bind_udp(args.bind, args.port)
+    if args.direct:
+        pictochat_net.restrict_direct(sock, args.bind, targets)
+        args.pictochat_port = 0
     try:
         chat = bind_udp(args.bind, args.pictochat_port) if args.pictochat_port else None
     except OSError:
@@ -811,8 +815,8 @@ def main(argv=None):
                 online = state
                 say("ONLINE\t" + state if state else "OFFLINE")
         if targets and online is None:
-            online = "test"
-            say("ONLINE\ttest")
+            online = args.bind if args.direct else "test"
+            say("ONLINE\t" + online)
         out, events = node.tick(now)
         if online: broadcast(out)
         for event in events:
@@ -825,6 +829,8 @@ def main(argv=None):
                         data, address = source.recvfrom(2048)
                     except (BlockingIOError, InterruptedError, OSError):
                         break
+                    if args.direct and address != targets[0]:
+                        continue
                     now = time.monotonic()
                     if key.data == "chat": events = node.hear_pictochat(data, now)
                     else: events = node.receive(data, address[0] if not targets else address, now)

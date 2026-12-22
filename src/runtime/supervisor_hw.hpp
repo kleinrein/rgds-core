@@ -295,6 +295,24 @@ public:
 
     // Hardware.change: journal what is there first (the session guardian restores it), then write; serialised with
     // every other hardware writer through the journal's lock.
+    // What the journal keeps for a control. A clock's ceiling reads low while the kernel throttles, and restoring that
+    // reading would leave the ceiling low for good: keep the clock's top step instead.
+    static std::string original(const fs::path& path, const std::string& value) {
+        auto name = path.filename().string();
+        if (name != "scaling_max_freq" && name != "max_freq") {
+            return value;
+        }
+        auto list =
+            path.parent_path() / (name == "max_freq" ? "available_frequencies" : "scaling_available_frequencies");
+        long long top = 0;
+        if (auto text = read_text(list)) {
+            for (auto& step : split_ws(*text)) {
+                top = std::max(top, parse_int(step).value_or(0));
+            }
+        }
+        return top > 0 ? std::to_string(top) : value;
+    }
+
     void change(const std::vector<std::pair<fs::path, std::string>>& writes) {
         make_dirs(journal.parent_path());
         auto lock_path = with_suffix(journal, ".lock");
@@ -341,7 +359,7 @@ public:
                 }
             }
             if (!present) {
-                saved_values.emplace_back(name, value);
+                saved_values.emplace_back(name, original(sysfs / name, value));
             }
         }
         save_journal(saved_values);

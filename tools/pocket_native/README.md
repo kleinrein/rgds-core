@@ -1,35 +1,73 @@
-# Pocket Native for the RG DS
+# Pocket Native for RG DS
 
-3DS games recompiled ahead of time to ARM64: our fork of [Pocket Native](https://github.com/whovian64/pocket-native)
-(MIT, Rust, a Zakuro fork), `~/dev/pocket-native-rgds`, branch `rgds`. The plan, the launch rules and the
-measurements are in [docs/3DS.md#pocket-native](../../docs/3DS.md#pocket-native).
+To install compiled games, follow [Where builds go](../../docs/3DS.md#where-builds-go).
+The steps below are for building the optional OS engine and the Mac recompiler.
 
-What the fork adds to upstream 0.6.6 (tag v0.6.6, 2026-12-03): `frontend/src/rgds.rs`, the shared game menu's files (control file, `.blocked`
-hold with the menu's picture from `RGDS_OVERLAY_FILE` over both panels, `.capture` pictures, quit). Nothing else:
-KMS on both panels, our pad (`retrogame_joypad`, read as Anbernic's RK3566 numbering) and both Goodix touch screens
-already work on RG DS OS with the system Mesa (Panfrost, GLES 3.1).
+## Build and stage
 
-- `build.sh` builds the engine on the Mac with zig (`cargo zigbuild`, aarch64 Linux, glibc 2.28 symbols, stripped)
-  and the recompiler `3dsrecomp` for the Mac. Needs `rustup target add aarch64-unknown-linux-gnu`, zig 0.13 and
-  `cargo install cargo-zigbuild --locked`. The engine does not build for macOS itself (Linux-only GPU code): its unit
-  tests are cross-built (`cargo zigbuild --release --target aarch64-unknown-linux-gnu.2.28 -p pocket-native --lib
-  --tests`) and run on the handheld.
-- `stage_engine.py` fills `build/engines/pocket-native` (engine.json with SHA-256s): the program, `power.sh` from
-  here (the power mode decides the clocks), each title's `profile.toml`, the licences. Never a shader list, a code
-  override or anything built from a game. `tools/own_os_build.py` copies it into the image as
-  `/usr/share/rgds/engines/pocket-native` when it is staged (optional; without it 3DS games play on Tanuki3DS only).
-- A development engine goes in `/data/rgds/engines/pocket-native` on the handheld (found first).
+On macOS, install Git, Zig 0.13 and stable Rust through rustup. Run these once to add the Linux target
+and the cross-compiler.
 
-## Building a game by hand on the Mac
-
-The owner's way is the kit (PC) or the Android app. For a test on the Mac, from your own dump:
-
-```bash
-cd ~/dev/pocket-native-rgds && mkdir -p bin/aarch64 && cp target/aarch64-unknown-linux-gnu/release/pocket-native bin/aarch64/
-RECOMP_TARGET=aarch64-linux-gnu CC=$(which zig) RECOMP_A64=1 RECOMP_CFLAGS=-DRECOMP_FASTMEM \
-  target/release/3dsrecomp kit game.cci out --kit . --work work --precache --game-only
+```sh
+rustup target add aarch64-unknown-linux-gnu --toolchain stable
+rustup run stable cargo install cargo-zigbuild --locked
 ```
 
-Mario Kart 7 took 3 minutes on the M-series Mac (85 C files, 285 MiB). zig's objcopy does not build on macOS, so the
-kit's strip step fails and the `title.so` stays unstripped (68 MB for MK7): harmless. The work folder needs about
-twice the game's size; delete `work/` and the kit's `game.3ds` copy afterwards.
+From the RG DS repository root, run both commands before [building the OS image](../../docs/OS.md#build-and-push).
+
+```sh
+tools/pocket_native/build.sh
+python3 tools/pocket_native/stage_engine.py
+```
+
+The build pins [Pocket Native 0.7.1](https://github.com/whovian64/pocket-native/releases/tag/v0.7.1)
+at `9753379`. It applies [the frontend patch](frontend.patch) and adds [the RG DS menu bridge](rgds.rs)
+for Home, pause, captures and quit. The engine targets ARM64 Linux with glibc 2.28 and uses the handheld’s
+system graphics drivers.
+
+| Output | Path from the repository root |
+| --- | --- |
+| Upstream checkout | `build/pocket-native-0.7.1/` |
+| Mac recompiler | `build/pocket-native-0.7.1/target/release/3dsrecomp` |
+| Stripped ARM64 engine | `build/pocket-native-0.7.1/target/aarch64-unknown-linux-gnu/release/pocket-native` |
+| OS image input | `build/engines/pocket-native/` |
+
+Set `NO_RECOMP=1` to skip the Mac recompiler. To use an existing checkout, export `PN` as its absolute
+path for both commands. It must be at the pinned commit. The build stops if an existing `rgds.rs` differs
+from the local bridge.
+
+Staging copies the engine, `power.sh`, title profiles and licences. It leaves out games, compiled game code,
+shader lists and code overrides. The OS builder checks each file against the SHA-256 hashes in `engine.json`
+before copying the engine into `/usr/share/rgds/engines/pocket-native`. A development copy in
+`/data/rgds/engines/pocket-native` takes priority on the handheld.
+
+## Compile one game on a Mac
+
+For a local test, replace the sample path with an absolute path to your own decrypted dump.
+Run this from the repository root after building the recompiler.
+
+```sh
+cd build/pocket-native-0.7.1
+RECOMP_TARGET=aarch64-linux-gnu CC="$(command -v zig)" RECOMP_A64=1 RECOMP_CFLAGS=-DRECOMP_FASTMEM \
+  target/release/3dsrecomp kit "/path/to/game.cci" out --kit . --work work --precache --game-only
+```
+
+Allow roughly twice the ROM size for the work directory. The kit writes `out/Pocket Native/`.
+[Copy the output to the 3DS shelf](../../docs/3DS.md#where-builds-go). Keep game files out of the OS staging directory.
+
+## Verify an update
+
+For a new release, update the tag and commit in `build.sh` and the default checkout path in both scripts.
+Check the frontend patch against the new game loop and compare upstream’s `recompiler/abi/src/folders.rs`
+and `scripts/device/run.sh` with the RG DS launch plans.
+
+Run the host checks from the repository root.
+
+```sh
+python3 -m unittest discover -s tests -p test_pocket_native.py
+python3 -m unittest discover -s tests -p test_rgds_run_plan.py -k three_ds
+```
+
+The first suite checks shelf discovery, duplicate handling, saves and staging. The second compares the C++
+and Python launch plans. On each handheld model, test a full kit and a separate ROM with a build beside it.
+Check both panels, touch, controls, the shared menu, captures, quit and reopening an in-game save.

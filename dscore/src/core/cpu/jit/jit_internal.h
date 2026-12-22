@@ -78,6 +78,14 @@ struct DensitySlot {
   u8 n_mem_flags_intra = 0; // NZCV read later in the block
   u8 n_flags_live = 0;
   bool entry_flags_live = false;
+  // Memory accesses by what the block's own instructions make known of the address (const_track.h).
+  bool arm9 = false;
+  u8 n_single = 0, n_multi = 0; // single accesses; LDM/STM/PUSH/POP
+  u8 ck[5] = {};       // singles at a known address: pc-relative literal, main RAM, I/O, VRAM/palette/OAM, elsewhere
+  u8 ck_store[5] = {}; // ... of which stores
+  u8 ck_multi = 0;     // block transfers with a known base
+  u8 io_n = 0;
+  u32 io_addr[6] = {}; // the known I/O addresses (the first six)
 };
 
 constexpr u32 GUEST_COPY_MAX = 64 * 4; // max 64 ARM instructions per block
@@ -86,7 +94,8 @@ struct Block {
   u32 key;
   u8* entry;
   u32 size;     // native bytes
-  u32 hot_size; // cold section follows
+  u32 hot_size; // at `entry`
+  u8* cold;     // the cold section (size - hot_size bytes), at the far end of the stretch
   u32 guest_len;
   const u8* host_pages[2]; // 2 KB host pages (0-2 used)
   u32 npages;
@@ -99,7 +108,8 @@ struct Block {
   u64 span_hash;
   u8 owner; // index into Runtime::cpus
   bool dead;
-  bool pooled; // in Runtime::block_pool (freed by arena reset), not heap
+  bool reclaimed; // its stretch is being reclaimed (Runtime::reclaim, in passing)
+  u32 stretch;    // index into Runtime::stretches
   // Park-and-revive: a killed block keeps code, guest bytes, overwritten entry
   // bytes and timing stamp; matching guest bytes later revive it.
   u32 entry_words[3];
@@ -144,7 +154,22 @@ struct JitCpu {
   u64* lut = nullptr; // into the arena
   std::unordered_map<u32, Block*> blocks;
   std::vector<Block*> all_blocks;
-  u32 region_live[256] = {}; // live blocks by pc >> 24: jit::remapped's question "is there code here at all"
+  std::vector<Block*> slot2_blocks; // those of all_blocks a retime of the GBA slot can reach (on_timing_changed)
+  // Live blocks by 64 KB of guest space, each counted where it starts and, if elsewhere, where it ends:
+  // jit::remapped's question "is there code here at all".
+  u32 live_64k[1u << 16] = {};
+
+  // all_blocks by pc >> 14 (dead ones too; 16 KB, the size of a WRAM cell): what jit::remapped walks, not
+  // all_blocks. `live`: how many are not dead. `reach`: the highest last byte of any of them, so a walk can
+  // tell whether a piece below the remapped range has a block reaching into it.
+  struct Piece {
+    std::vector<Block*> blocks;
+    u32 live = 0, reach = 0;
+  };
+
+  static constexpr u32 PIECE_SHIFT = 14;
+  std::unordered_map<u32, Piece> pieces;
+  u32 longest_block = 0; // the largest guest_len so far: how far below a remapped range such a block can start
   std::unordered_map<u32, std::vector<Block*>> parked; // killed translations, newest last
   // Cold-code threshold (DS_JIT_WARM, opt-in): lookups per key (direct-mapped,
   // the LUT's hash) before a block is translated; below it the slice is
@@ -164,7 +189,59 @@ struct JitCpu {
 struct Runtime {
   u8* arena = nullptr;
   size_t cap = 0;
-  size_t pos = 0;
+  // The arena past the stubs is handed out in stretches of STRETCH bytes. Hot
+  // sections fill a stretch upward from its start and cold sections downward
+  // from its end, so the code a game runs is packed by the cache line and what
+  // it never fetches is elsewhere. A stretch is short enough that every
+  // hot/cold branch reaches (A64 tbz: +-32 KB).
+  static constexpr size_t STRETCH = 32u << 10;
+  size_t pos = 0;      // where the next block's hot section goes
+  size_t cold_pos = 0; // the stretch's cold sections start here; [pos, cold_pos) is free
+  size_t next = 0;     // arena past this was never in a stretch
+
+  // When the arena or the block table is full, the stretches with the fewest
+  // live blocks are emptied and filled again (runtime.cpp, reclaim()), so a
+  // long session never drops every translation at once. For that each stretch
+  // knows its blocks, the fastmem sites in them and the links other blocks
+  // have into it: a link is a `b` patched over a `bl link`, and is put back
+  // before the code it jumps to goes.
+  struct FmRel {
+    u32 fault, patch, resume;
+    u64 guest;
+  };
+
+  struct FmBlock {
+    const u8* entry;
+    u32 size;
+    u32 first;
+    u32 count;
+  };
+
+  struct LinkIn {
+    u8* site;
+    u32 orig;
+    u32 from;
+    u32 from_gen;
+  }; // from: the site's stretch, as it was (gen)
+
+  struct Stretch {
+    u32 gen = 0;       // times reclaimed
+    u32 live = 0;      // blocks not dead
+    bool free = false; // emptied, waiting in free_stretches
+    bool doomed = false;
+    std::vector<Block*> blocks;
+    std::vector<LinkIn> links_in;
+    std::vector<FmBlock> fm_blocks; // by entry, for the fault handler
+    std::vector<FmRel> fm_rels;
+  };
+
+  std::vector<Stretch> stretches; // by (arena offset - stubs_end) / STRETCH
+  std::vector<u32> free_stretches;
+  u32 cur_stretch = 0;
+  size_t max_blocks = 0; // Block records at most (DS_JIT_MAX_BLOCKS)
+
+  u32 stretch_at(const u8* p) const { return static_cast<u32>((static_cast<size_t>(p - arena) - stubs_end) / STRETCH); }
+
   size_t stubs_end = 0;    // arena below this is permanent
   bool stubs_fast = false; // the timing model the stubs were emitted for (g_fast_timing)
   bool need_reset = false; // reset at the next safe point
@@ -196,21 +273,8 @@ struct Runtime {
 
   // DS_FASTMEM: a faulting access site is patched to branch to its cold
   // page-table walk; fm_slow makes retranslations emit the walk directly.
-  // fm_blocks is sorted by entry for the fault handler. Cleared with the arena.
-  struct FmRel {
-    u32 fault, patch, resume;
-    u64 guest;
-  };
-
-  struct FmBlock {
-    const u8* entry;
-    u32 size;
-    u32 first;
-    u32 count;
-  };
-
-  std::vector<FmBlock> fm_blocks;
-  std::vector<FmRel> fm_rels;
+  // The sites are kept by stretch (Stretch::fm_blocks).
+  size_t fm_sites = 0;
   std::unordered_set<u64> fm_slow; // fm_key()s
   u64 fm_slow_bits[1024] = {};     // hash prefilter for fm_slow
 
@@ -226,9 +290,10 @@ struct Runtime {
   u64 fm_ring[512] = {};
   u32 fm_ring_n = 0;
   u64 fm_faults = 0;
-  std::vector<FmRel> fm_new;    // moved to fm_rels on block install
-  std::deque<Block> block_pool; // deque: stable addresses
-  size_t blocks_live = 0;       // since last reset; translate() resets at MAX_BLOCKS
+  std::vector<FmRel> fm_new;       // moved to fm_rels on block install
+  std::deque<Block> block_pool;    // deque: stable addresses
+  std::vector<Block*> free_blocks; // records of reclaimed blocks
+  size_t blocks_live = 0;          // Block records in use
 
   // host page -> blocks; span = lo | hi << 16 (page offsets) for store range tests.
   struct PageBlocks {
@@ -292,9 +357,23 @@ const u8* find_native(JitCpu& jc, u32 key); // translates on miss; null when are
 namespace backend {
 // Bytes the killed-block redirect overwrites; every block is at least this long.
 constexpr u32 ENTRY_PATCH = 12;
+// A block's hot section starts with its *indirect entry*: ENTRY_SKIP bytes that
+// charge the pipeline refill of a jump to this block (a translate-time
+// constant: it depends only on the block's own address, state and timing
+// bytes), then fall into the entry everything else uses -- links, the
+// dispatcher, the C side, the killed-block redirect. Block::entry and the LUT
+// hold the hot section's start, so an indirect branch that hits the LUT jumps
+// there and computes nothing. AArch64 only: one `sub`.
+#if defined(__aarch64__)
+constexpr u32 ENTRY_SKIP = 4;
+#else
+constexpr u32 ENTRY_SKIP = 0;
+#endif
 void emit_stubs(Runtime& rt);
-// False when out of room (caller resets the arena).
-bool translate_block(JitCpu& jc, u32 key, u8* buf, size_t cap, Block& b, u32& size);
+// The hot section goes at buf and the cold section ends at cold_top; what is
+// between them is free. Sets b.hot_size, b.cold and b.size. False when the
+// block does not fit (the caller tries a new stretch, or resets the arena).
+bool translate_block(JitCpu& jc, u32 key, u8* buf, u8* cold_top, Block& b);
 void write_entry_redirect(u8* entry, u32 key, const u8* dispatch);
 bool fastmem_capable();
 void patch_link(u8* site, const u8* target);

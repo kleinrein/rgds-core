@@ -80,7 +80,7 @@ void App::prepare_render_assets() {
     if (picker_open && gallery_sheet() && !surfaces.empty()) {
         auto* lower = surfaces.back().renderer;
         for (int i = std::max(1, gallery_first()); i < gallery_end(); ++i) {
-            const auto& pack = worlds[size_t(i)];
+            const auto& pack = resolved_world(size_t(i));
             if (preferences.background) {
                 media.request_thumb(lower, pack.scene);
             }
@@ -90,7 +90,7 @@ void App::prepare_render_assets() {
         }
     }
     if (world_gallery() && picker_focus && !surfaces.empty()) {
-        const auto& pack = worlds[size_t(picker_focus)];
+        const auto& pack = resolved_world(size_t(picker_focus));
         auto* upper = surfaces.front().renderer;
         media.warm(upper, pack.scene);
         if (!pack.paper.empty()) {

@@ -1,0 +1,397 @@
+<!doctype html>
+<html lang="en" data-beam-theme>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Beam · RG DS CORE</title>
+<style>
+:root{--bg:#f2f5f7;--panel:#fff;--slot:#dde6ed;--ink:#2d3944;--muted:#5e6c78;--accent:#236eae;--on:#fff;--line:#bfccd7;
+  --soft:color-mix(in srgb,var(--accent) 10%,var(--panel));--grid:color-mix(in srgb,var(--line) 35%,transparent);
+  --radius:24px;--pill:15px;--sky:color-mix(in srgb,var(--accent) 26%,white)}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);background-image:linear-gradient(90deg,var(--grid) 1px,transparent 1px),linear-gradient(var(--grid) 1px,transparent 1px);
+  background-size:26px 26px;color:var(--ink);font:16px/1.4 system-ui,sans-serif}
+main{width:min(94%,620px);margin:clamp(12px,5vh,60px) auto;padding:0 5px 32px}
+header,nav,.row,.actions,.brand,.brand b{display:flex;align-items:center;gap:10px}
+header{margin:0 3px 20px;justify-content:space-between}
+.brand{font-size:24px;font-weight:750;letter-spacing:-.8px}
+.brand b{background:var(--accent);color:var(--on);width:39px;height:39px;border-radius:var(--pill);justify-content:center}
+header span{font-size:13px;font-weight:600;color:var(--muted)}
+header span.live:before{content:"";display:inline-block;background:#26b989;height:9px;width:9px;border-radius:50%;margin-right:6px}
+section,form,nav{background:var(--panel);border:1px solid var(--grid);border-radius:var(--radius);box-shadow:0 4px 0 var(--grid),0 15px 40px #13263709}
+section,form{padding:clamp(16px,4vw,28px)}
+form{text-align:center;padding-block:36px}
+h1,h2,p{margin:0 0 10px}
+h1{font-size:clamp(24px,5vw,31px);letter-spacing:-.035em}
+h2{font-size:18px}
+p,small,label,footer{color:var(--muted)}
+p{font-size:16px}
+small{display:block;font-size:13px;font-weight:500}
+button,select,input,a{font:inherit;min-height:48px;padding:12px 18px;border-radius:var(--pill);touch-action:manipulation}
+button,a{border:none;background:var(--accent);color:var(--on);font-weight:680;cursor:pointer;text-decoration:none;transition:transform .15s}
+button:hover,a:hover{filter:brightness(1.06);transform:translateY(-1px)}
+button:active,a:active{transform:translateY(2px)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+input,select{max-width:100%;border:1px solid var(--line);color:var(--ink);background:var(--panel)}
+input{display:block;margin:24px auto 16px;text-align:center;font-size:30px;font-weight:650;letter-spacing:.4em;padding-left:30px;width:200px;font-variant-numeric:tabular-nums}
+nav{border-radius:var(--pill);padding:5px;margin-bottom:16px;gap:4px}
+nav button{display:flex;align-items:center;justify-content:center;gap:8px;flex:1;min-height:44px;font-size:15px;padding:9px 4px;background:transparent;color:var(--muted)}
+nav [aria-pressed=true]{background:var(--soft);color:var(--accent)}
+.icon{width:21px;height:21px;vertical-align:middle;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#drop{text-align:center;border-radius:var(--radius);padding:20px 10px 6px;position:relative}
+#drop.over{outline:2px dashed var(--accent);background:var(--soft)}
+.scene{width:min(90%,314px);height:auto;display:block;margin:0 auto 16px;overflow:visible}
+#pair .scene{width:min(78%,245px)}
+#drop p{max-width:345px;margin:auto;text-wrap:balance}
+.actions{flex-wrap:wrap;justify-content:center;gap:12px;margin:26px 0 14px}
+.actions button{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:54px}
+.secondary,a{background:var(--soft);color:var(--accent)}
+#choose{box-shadow:0 3px 0 color-mix(in srgb,var(--accent) 74%,#121e31)}
+#queue:empty{display:none}
+.row{padding:16px 0;border-top:1px solid var(--grid);flex-wrap:wrap;gap:12px}
+.row:last-child{padding-bottom:0}
+.row div{min-width:135px;flex:1;overflow-wrap:anywhere;font-size:15px;font-weight:650}
+.row select{width:100%}
+.row small{margin-top:4px;font-variant-numeric:tabular-nums}
+.thumb{flex:none;width:48px;height:48px;display:grid;place-items:center;background:var(--soft);color:var(--accent);border-radius:var(--pill);font-size:11px}
+.thumb img{width:40px;height:40px;object-fit:contain}
+progress{display:block;width:100%;height:10px;accent-color:var(--accent);margin-top:8px;border:0;border-radius:6px;background:var(--slot);overflow:hidden}
+progress::-webkit-progress-bar{background:var(--slot)}
+progress::-webkit-progress-value{background:var(--accent);border-radius:6px;transition:width .22s}
+#summary{margin:22px 0 10px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center}
+.good{color:var(--accent)}
+#message,.bad{color:color-mix(in srgb,#ee4528 60%,var(--ink))}
+#message{text-align:center;margin:12px}
+footer{text-align:center;font-size:13px;margin:21px auto}
+footer strong{color:var(--ink);font-size:14px}
+footer b{background:var(--accent);color:var(--on);padding:0 6px 1px;border-radius:8px;font-size:12px;margin-right:6px}
+.float{animation:float 3s ease-in-out infinite}
+.wave{animation:pulse 1.6s ease-in-out infinite}
+.wave:nth-child(2){animation-delay:.18s}.wave:nth-child(3){animation-delay:.36s}
+@keyframes float{50%{transform:translateY(-5px)}}@keyframes pulse{0%,100%{opacity:.3}50%{opacity:1}}
+#celebrate{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#celebrate i{position:absolute;width:7px;height:10px;border-radius:2px;animation:fall 1.5s ease-out both}
+@keyframes fall{0%{transform:translateY(45px) rotate(20deg);opacity:0}25%{opacity:1}100%{transform:translateY(160px) rotate(250deg);opacity:0}}
+#upload.complete .wave{animation:none}
+#upload.complete{--tick:inline;--arrow:none}
+.tick{display:var(--tick,none)}.arrow{display:var(--arrow,inline)}
+#upload.busy .scene{width:180px;margin-bottom:5px}
+#upload.busy #drop{padding-top:0}
+#upload.busy h1{font-size:22px}
+#upload.busy .actions{margin-top:15px}
+#upload.busy #hint{display:none}
+.pixel{--radius:5px;--pill:4px}
+.pixel body{font-family:ui-monospace,monospace}
+.pixel svg,.pixel img{image-rendering:pixelated;shape-rendering:crispEdges}
+.pixel svg rect{rx:2px}
+.pixel .float,.pixel .wave{animation-timing-function:steps(5)}
+.still *{animation:none!important;transition:none!important}
+.still #celebrate{display:none}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}#celebrate{display:none}}
+@media(max-width:490px){main{width:96%}header{margin-bottom:14px}header span{font-size:12px}.brand{font-size:22px}
+  .actions button{width:100%}.actions{margin:22px 0 6px}#drop{padding:10px 2px 2px}#hint{display:none}
+  .pixel nav button{font-size:13px}.pixel header span{text-align:right;max-width:160px}
+  #upload.busy .actions{flex-wrap:nowrap}#upload.busy .actions button{font-size:14px;padding:10px 4px;min-height:43px}
+  #upload.busy .actions svg{display:none}}
+</style>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs>
+<symbol id="signal" viewBox="0 0 24 24"><path d="M4 6a10 10 0 0 0 0 12M7.5 9a5 5 0 0 0 0 6M20 6a10 10 0 0 1 0 12M16.5 9a5 5 0 0 1 0 6"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></symbol>
+<symbol id="up" viewBox="0 0 24 24"><path d="M12 15V3m-5 5 5-5 5 5M4 15v5h16v-5"/></symbol>
+<symbol id="folderIcon" viewBox="0 0 24 24"><path d="M2 6q0-2 2-2h5l3 3h8q2 0 2 2v9q0 2-2 2H4q-2 0-2-2zM2 10h20"/></symbol>
+<symbol id="devices" viewBox="0 0 320 151">
+<ellipse cx="52" cy="141" rx="43" ry="4" fill="var(--slot)"/><ellipse cx="232" cy="141" rx="83" ry="5" fill="var(--slot)"/>
+<g class="float">
+<rect x="17" y="24" width="70" height="109" rx="13" fill="var(--ink)"/>
+<rect x="22" y="30" width="60" height="96" rx="9" fill="var(--sky)"/>
+<path d="M42 34h20M42 119h20" stroke="#253754" stroke-width="4" stroke-linecap="round"/>
+<rect x="31" y="55" width="42" height="42" rx="12" fill="var(--accent)"/>
+<use href="#signal" x="38" y="62" width="28" height="28" class="icon" style="color:var(--on)"/>
+</g>
+<g fill="none" stroke="var(--accent)" stroke-width="4" stroke-linecap="round">
+<path class="wave" d="M114 68q-6 8 0 16m20-16q6 8 0 16"/>
+<path class="wave" d="M107 62q-11 14 0 28m34-28q11 14 0 28"/>
+<path class="wave" d="M100 56q-15 20 0 40m48-40q15 20 0 40"/>
+<circle cx="124" cy="76" r="2"/></g>
+<g fill="var(--ink)"><rect x="175" y="8" width="121" height="60" rx="10"/><rect x="158" y="68" width="155" height="66" rx="12"/></g>
+<rect x="193" y="16" width="85" height="44" rx="4" fill="var(--sky)"/>
+<circle cx="258" cy="29" r="7" fill="#ffbb46"/>
+<path fill="var(--accent)" d="M193 60V48h7v-7h7v-6h7v-6h7v6h7v6h7v6h14v-6h7v-5h7v6h7v6h8v12z"/>
+<path fill="#28b496" d="M193 60v-8h28v-5h7v-5h14v5h7v5h29v8z"/>
+<rect x="195" y="77" width="82" height="48" rx="4" fill="var(--sky)"/>
+<path d="M168 101h17m-8.5-8.5v17" stroke="var(--panel)" stroke-width="6"/>
+<g fill="var(--sky)"><circle cx="294" cy="93" r="3.5"/><circle cx="294" cy="109" r="3.5"/></g>
+<g fill="var(--accent)"><circle cx="286" cy="101" r="3.5"/><circle cx="302" cy="101" r="3.5"/></g>
+<g fill="none" stroke="var(--accent)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+<path class="arrow" d="M236 89v23m-10-10 10 10 10-10"/><path class="tick" d="M223 100l9 9 17-18"/></g>
+</symbol></defs></svg>
+<main>
+<header>
+<div class="brand"><b><svg class="icon" aria-hidden="true"><use href="#signal"/></svg></b>Beam</div>
+<span id="space">RG DS CORE</span>
+</header>
+<form id="pair" hidden>
+<svg class="scene" viewBox="0 0 320 151" aria-hidden="true"><use href="#devices"/></svg>
+<h1>Connect to your RG DS</h1>
+<label for="code">Enter the four digits shown in Beam.</label>
+<input id="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{4}" maxlength="4" required>
+<button>Connect</button>
+</form>
+<div id="home" hidden>
+<nav><button id="send" aria-pressed="true"><svg class="icon"><use href="#up"/></svg>Send files</button>
+<button id="get" aria-pressed="false"><svg class="icon" style="transform:scaleY(-1)"><use href="#up"/></svg>Download</button></nav>
+<section id="upload">
+<div id="drop">
+<div id="celebrate" aria-hidden="true"></div>
+<svg class="scene" viewBox="0 0 320 151" aria-hidden="true"><use href="#devices"/></svg>
+<h1 id="heading">Send to your RG DS</h1>
+<p id="description">Games, music, videos and books go straight to their shelves.</p>
+<div class="actions">
+<button id="choose"><svg class="icon"><use href="#up"/></svg>Choose files</button><input id="files" type="file" multiple hidden>
+<button id="folder" class="secondary"><svg class="icon"><use href="#folderIcon"/></svg>Choose folder</button><input id="folders" type="file" webkitdirectory multiple hidden>
+</div>
+<small id="hint">Or drop files and folders here</small>
+</div>
+<h2 id="summary" role="status" hidden></h2>
+<div id="queue"></div>
+</section>
+<section id="downloads" hidden>
+<h1>From your RG DS</h1>
+<p id="help">Turn on <b>Allow downloads</b> in Beam on your handheld to see screenshots and exported saves.</p>
+<div id="list"></div>
+</section>
+</div>
+<p id="message" role="alert"></p>
+<footer><strong>RG DS <b>core</b></strong> Keep Beam open while sending.</footer>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const bytes = n => n < 1024 ? n+' B' : n < 1048576 ? Math.ceil(n/1024)+' KB' :
+  n < 1073741824 ? (n/1048576).toFixed(1)+' MB' : (n/1073741824).toFixed(1)+' GB';
+const error = e => $('message').textContent = e.message;
+function element(tag, parent, text, cls='') {
+  const el=document.createElement(tag);
+  el.textContent=text; el.className=cls; parent.append(el); return el;
+}
+async function api(url, body, method=body===undefined?'GET':'POST') {
+  const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),45000);
+  try {
+    const res=await fetch(url,{method,body,signal:controller.signal});
+    const value=await res.json();
+    if(!res.ok) throw Object.assign(new Error(value.error),{status:res.status});
+    return value;
+  } catch(e) {
+    if(e.status) throw e;
+    throw new Error('Connection lost. Check Wi-Fi and keep Beam open, then retry.');
+  } finally {clearTimeout(timer)}
+}
+let labels={}, ready=false, loaded=false;
+const title=k=>labels[k] || (['music','books','videos','inbox'].includes(k)?k[0].toUpperCase()+k.slice(1):k.toUpperCase());
+async function refresh(){
+  const info=await api('/info');
+  labels=info.labels;
+  $('space').classList.add('live');
+  $('space').textContent='Connected · '+bytes(info.free)+' free';
+  if($('downloads').hidden) return;
+  if(!info.downloads){
+    $('list').replaceChildren(); $('help').hidden=false; loaded=false; return;
+  }
+  if(loaded) return;
+  const items=await api('/files');
+  $('help').hidden=true; $('list').replaceChildren();
+  if(!items.length) element('p',$('list'),'No screenshots or exported saves yet.');
+  for(const item of items){
+    const row=element('div',$('list'),'','row'), name=element('div',row,item.name);
+    element('small',name,bytes(item.size));
+    const a=element('a',row,'Save'); a.href='/download?key='+encodeURIComponent(item.key); a.download=item.name;
+  }
+  loaded=true;
+}
+async function connect(code){
+  $('message').textContent='';
+  try {
+    if(code) await api('/api/pair',JSON.stringify({code}));
+    await refresh();
+    $('pair').hidden=true; $('home').hidden=false; ready=true;
+  } catch(e){
+    $('pair').hidden=false; $('code').focus();
+    if(code || e.status!==401) error(e);
+  }
+}
+$('pair').onsubmit=e=>{e.preventDefault();connect($('code').value)};
+const code=new URLSearchParams(location.search).get('c');
+history.replaceState(null,'','/');
+connect(code);
+for(const id of ['send','get']) $(id).onclick=()=>{
+  $('upload').hidden=id==='get'; $('downloads').hidden=id==='send';
+  for(const tab of ['send','get']) $(tab).setAttribute('aria-pressed',tab===id);
+  loaded=false; refresh().catch(error);
+};
+setInterval(async()=>{
+  if(!ready || document.hidden) return;
+  try{await refresh()}catch(e){
+    $('space').textContent='Disconnected'; $('space').classList.remove('live');
+    if(e.status===401){
+      ready=false; $('home').hidden=true; $('pair').hidden=false;
+      $('code').value=''; error(new Error('Beam reopened. Enter the new code and select your files again.'));
+      jobs.length=0; $('queue').replaceChildren(); summary();
+    }
+  }
+},3000);
+
+const jobs=[];
+window.addEventListener('beforeunload',e=>{
+  if(running){e.preventDefault();e.returnValue=true}
+});
+let running=false;
+function celebrate(){
+  const colours=['var(--accent)','#26b98f','#efb333','#e86989'];
+  $('celebrate').replaceChildren();
+  for(let n=0;n<28;n++){
+    const dot=element('i',$('celebrate'),'');
+    dot.style.cssText='left:'+(n*37%99)+'%;background:'+colours[n%4]+';animation-delay:'+(n%5)*.09+'s';
+  }
+}
+function summary(){
+  const done=jobs.filter(j=>j.saved).length, complete=done===jobs.length && done>0;
+  const sending=jobs.some(j=>j.target&&!j.saved&&!j.failed);
+  const failed=jobs.filter(j=>j.failed).length;
+  const pending=jobs.filter(j=>!j.target).length;
+  if(complete && !$('upload').classList.contains('complete')) celebrate();
+  $('upload').classList.toggle('complete',complete);
+  $('upload').classList.toggle('busy',!complete && !!jobs.length);
+  $('summary').hidden=!jobs.length;
+  $('summary').textContent=complete?'All sent · '+done+' received':done+' of '+jobs.length+' sent';
+  $('heading').textContent=complete?'Transfer complete':sending?'Sending to your RG DS':
+    pending?'Choose a destination':failed?'Transfer paused':'Send to your RG DS';
+  $('description').textContent=complete?'Choose Open library on your RG DS, or send more files.':
+    pending?'Choose a system below for the files Beam couldn’t sort.':
+    sending?'Keep both screens open until all files arrive.':
+    failed?'Check the files below and retry.':'Games, music, videos and books go straight to their shelves.';
+  if(complete) element('small',$('summary'),bytes(jobs.reduce((size,j)=>size+j.file.size,0)));
+}
+function thumbnail(j){
+  if(j.thumb.dataset.target===j.target)return;
+  j.thumb.dataset.target=j.target;
+  j.thumb.textContent=({music:'♫',videos:'▶',books:'Aa',inbox:'↓',bios:'BIOS'})[j.target]||'';
+  if(j.thumb.textContent)return;
+  const icon=element('img',j.thumb,'');icon.alt='';
+  icon.onerror=()=>j.thumb.textContent=j.target.toUpperCase().slice(0,5);
+  icon.src='/system?id='+encodeURIComponent(j.target);
+}
+function progress(j){
+  const secs=(performance.now()-j.started)/1000, speed=secs>.35?j.offset/secs:0;
+  const left=speed?Math.ceil((j.file.size-j.offset)/speed):0;
+  const eta=left>60?Math.ceil(left/60)+' min':left+' s';
+  j.detail.textContent=title(j.target)+' · '+Math.floor(100*j.offset/j.file.size)+'% · '+bytes(j.file.size)+
+    (speed?' · '+bytes(speed)+'/s · '+eta+' left':'');
+}
+async function add(entries){
+  $('message').textContent='';
+  const plans=await api('/plan',JSON.stringify(entries.map(e=>e.path)));
+  entries.forEach(({file,path},i)=>{
+    const options=plans[i];
+    if(!options.length) return;
+    const row=element('div',$('queue'),'','row'),thumb=element('b',row,'?','thumb'),name=element('div',row,file.name);
+    thumb.setAttribute('aria-hidden','true');
+    const detail=element('small',name,bytes(file.size)), bar=element('progress',name,'');
+    bar.hidden=true; bar.max=file.size;bar.value=0;bar.setAttribute('aria-label',file.name);
+    if(!file.size){detail.textContent='Empty file skipped';return}
+    const job={file,path,row,thumb,detail,bar,options,id:crypto.getRandomValues(new Uint32Array(4)).join('-'),offset:0};
+    jobs.push(job);
+    if(options.length===1){
+      job.target=options[0]; detail.textContent='Queued · '+title(job.target);
+    } else {
+      const select=element('select',row,'');
+      select.setAttribute('aria-label','Destination for '+file.name);
+      select.add(new Option('Choose a system for '+file.name,''));
+      for(const k of [...options,'inbox']) select.add(new Option(title(k),k));
+      job.select=select;
+      select.onchange=()=>{
+        if(!select.value) return;
+        job.target=select.value; select.remove();
+        const ext=file.name.split('.').pop().toLowerCase();
+        const others=jobs.filter(v=>!v.target && v.select && v.options.includes(job.target) &&
+          v.file.name.toLowerCase().endsWith('.'+ext));
+        if(others.length){
+          const all=element('button',row,'Use '+title(job.target)+' for '+others.length+' more .'+ext,'secondary');
+          all.onclick=()=>{
+            for(const v of others) if(!v.target){v.target=job.target;v.select.remove()}
+            all.remove();run();
+          };
+          job.bulk=all;
+        }
+        run();
+      };
+    }
+  });
+  if(jobs.length){summary();run()}else error(new Error('No files to send.'));
+}
+async function run(){
+  if(running) return;
+  running=true; summary();
+  for(let j; (j=jobs.find(v=>v.target&&!v.saved&&!v.failed));){
+    j.bar.hidden=false; j.started=performance.now();thumbnail(j);
+    let failures=0;
+    while(!j.saved){
+      const {id,file,path,target,offset}=j;
+      progress(j);
+      try{
+        const q=new URLSearchParams({id,path,target,offset,size:file.size});
+        const result=await api('/send?'+q,file.slice(offset,offset+2097152),'PUT');
+        failures=0; j.offset=j.bar.value=result.offset; j.saved=result.saved;
+      }catch(e){
+        if(!e.status && failures++<3){
+          j.detail.textContent='Reconnecting…'; await new Promise(r=>setTimeout(r,1000*failures));continue;
+        }
+        j.failed=true; j.detail.className='bad'; j.detail.textContent=e.message;
+        const retry=element('button',j.row,'Retry','secondary');
+        const failed=j;
+        retry.onclick=()=>{failed.failed=false;failed.detail.className='';retry.remove();run()};
+        break;
+      }
+    }
+    if(j.saved){
+      j.bar.hidden=true; j.detail.className='good';
+      j.detail.textContent='✓ '+title(j.target)+' · '+(j.saved===j.file.name?bytes(j.file.size):j.saved);
+      summary();
+    }
+  }
+  if(!jobs.some(v=>!v.target)) for(const item of jobs) item.bulk?.remove();
+  running=false;summary();
+}
+for(const [button,input] of [['choose','files'],['folder','folders']]){
+  $(button).onclick=()=>$(input).click();
+  $(input).onchange=()=>{
+    const entries=Array.from($(input).files,file=>({file,path:file.webkitRelativePath||file.name}));
+    $(input).value=''; if(entries.length) add(entries).catch(error);
+  };
+}
+$('folder').hidden= !('webkitdirectory' in $('folders'));
+async function walk(entry, path, files){
+  if(entry.isFile){
+    const file=await new Promise((ok,bad)=>entry.file(ok,bad));
+    files.push({file,path:path+file.name}); return;
+  }
+  const reader=entry.createReader();
+  while(true){
+    const batch=await new Promise((ok,bad)=>reader.readEntries(ok,bad));
+    if(!batch.length) return;
+    for(const child of batch) await walk(child,path+entry.name+'/',files);
+  }
+}
+document.ondragover=e=>{e.preventDefault();$('drop').classList.add('over')};
+document.ondragleave=()=>$('drop').classList.remove('over');
+document.ondrop=async e=>{
+  e.preventDefault();document.ondragleave();
+  if(!ready || $('upload').hidden) return;
+  const entries=Array.from(e.dataTransfer.items,i=>i.webkitGetAsEntry?.()).filter(Boolean), files=[];
+  try{
+    if(entries.length) for(const item of entries) await walk(item,'',files);
+    else for(const file of e.dataTransfer.files) files.push({file,path:file.name});
+    await add(files);
+  }catch(e){error(e)}
+};
+</script>
+</html>

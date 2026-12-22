@@ -41,7 +41,7 @@ LOAD_HOLD = .5
 # The handheld's triggers that a system's games use as their own buttons (the Dreamcast's and PlayStation's L2/R2,
 # the Amiga mouse's buttons, the N64's L shoulder). An action button among them goes to the game, and
 # acts with Menu held (Menu + R2 fast-forwards).
-GAME_TRIGGERS = {"dc": ("l2", "r2"), "psx": ("l2", "r2"), "amiga": ("l2", "r2"), "n64": ("l2",)}
+GAME_TRIGGERS = {"ps2": ("l2", "r2"), "dc": ("l2", "r2"), "psx": ("l2", "r2"), "amiga": ("l2", "r2"), "n64": ("l2",)}
 MODES = ("anbernic", "start+menu", "startthenmenu")
 ACTIONS = ("menu", "home")
 

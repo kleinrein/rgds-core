@@ -1,0 +1,24 @@
+diff --git a/pcsx2/arm64/iR5900-arm64.cpp b/pcsx2/arm64/iR5900-arm64.cpp
+index 2b14b04..b65bfaf 100644
+--- a/pcsx2/arm64/iR5900-arm64.cpp
++++ b/pcsx2/arm64/iR5900-arm64.cpp
+@@ -5714,6 +5714,19 @@ StartRecomp:
+ 		is_timeout_loop = false;
+ 	}
+ 
++	// Vice City US v4.00 polls a gp-relative counter. The generic detector
++	// sees the in-place SLTI as a dependency on the previous iteration.
++	// LW overwrites v0 on every pass and the body never writes gp or RAM.
++	// Reuse the normal WaitLoop exit so events run and the load is retried.
++	if (!s_nBlockFF && startpc == 0x00277B88 && s_branchTo == startpc &&
++		s_nEndBlock == startpc + 28 && EmuConfig.Speedhacks.WaitLoop &&
++		VMManager::GetCurrentCRC() == 0x248E6126)
++	{
++		s_nBlockFF = memRead32(startpc) == 0x8F82ED1C && memRead32(startpc + 4) == 0x28420002 &&
++			memRead32(startpc + 8) == 0 && memRead32(startpc + 12) == 0 && memRead32(startpc + 16) == 0 &&
++			memRead32(startpc + 20) == 0x1440FFFA && memRead32(startpc + 24) == 0;
++	}
++
+ #ifdef PCSX2_RECOMPILER_TESTS
+ 	// Test-harness introspection: the wait-loop detection verdict for the
+ 	// block most recently analysed. The FF fast-forward itself is not

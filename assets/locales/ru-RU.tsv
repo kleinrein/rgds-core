@@ -1382,6 +1382,7 @@ Homebrew	Homebrew
 Chat	Чат
 Cheats	Читы
 Local wireless	Локальная беспроводная связь
+Add friends without PIN	Добавлять друзей без PIN
 Set a PIN	Задать PIN-код
 Change the PIN	Изменить PIN-код
 Remove the PIN	Удалить PIN-код
@@ -2366,3 +2367,133 @@ Charge above 15% first.	Сначала зарядите выше 15 %.
 Close Beam first.	Сначала закройте Beam.
 For Nintendo WFC games, scroll down to Online play.	Для Nintendo WFC прокрутите вниз до пункта «Онлайн-игра».
 Choose a service, then connect from the game's Nintendo WFC menu over Wi-Fi.	Выберите сервис и подключитесь по Wi-Fi в меню Nintendo WFC игры.
+Fine RGB stripes and a soft LCD grid.	Тонкие полосы RGB и мягкая сетка ЖК-экрана.
+CRT scanlines and a fine phosphor mask.	Строки развёртки ЭЛТ и мелкая маска люминофора.
+Variation	Вариант
+Pixel	Пиксельный
+Rounded	Округлый
+Style	Стиль
+Lift	Вверх
+Waves	Волны
+Theme motion	Анимация темы
+World default	По умолчанию для темы
+Browse motions	Все анимации
+Replay	Повторить
+Forward	Вперёд
+Interface animations are off	Анимация интерфейса отключена
+Preview only · View transitions are off	Только просмотр · Переходы отключены
+Controls bounce gently into place	Кнопки слегка пружинят
+Slide sideways with a soft shadow	Сдвиг вбок с мягкой тенью
+Pages grow and fade into focus	Страницы растут и плавно появляются
+Lift a page from below and drop it back	Страница поднимается снизу и опускается
+Reveal the next page with a rolling wave	Волна открывает следующую страницу
+Core Pulse	Пульс ядра
+Rising Tide	Прилив
+Passing Train	Проходящий поезд
+Shutter	Затвор
+Pond Ripples	Круги на воде
+Petal Pop	Всплеск лепестков
+Starting Grid	Стартовая решётка
+Envelope Fold	Сгиб конверта
+Curtains	Шторы
+Coronation	Коронация
+Pixel Steps	Пиксельные ступени
+Vinyl Groove	Дорожка пластинки
+Orbit	Орбита
+Ridgeline	Горный хребет
+Falling Leaves	Листопад
+Page Turn	Перелистывание
+Neon Split	Неоновый разрез
+Pool Splash	Брызги воды
+Data Scan	Сканирование данных
+Player	Игрок
+Earned	Получено
+No friends yet	Друзей пока нет
+Opening…	Открытие…
+Restart game	Перезапустить игру
+Leave session	Покинуть сеанс
+Play now	Играть сейчас
+Invite	Пригласить
+Decline	Отклонить
+Nearby chat	Чат рядом
+Direct link	Прямая связь
+Starting Bluetooth…	Запуск Bluetooth…
+Closing…	Закрытие…
+Connecting temporarily replaces Wi-Fi on both devices.	Связь временно заменит Wi-Fi на обоих устройствах.
+Press Y on both handhelds to chat.	Для чата нажмите Y на обеих консолях.
+Press Y on both handhelds to connect by Bluetooth.	Для связи по Bluetooth нажмите Y на обеих консолях.
+Use the same Wi-Fi or press Y on both handhelds.	Используйте одну сеть Wi-Fi или нажмите Y на обеих консолях.
+No Wi-Fi · Y for Bluetooth	Нет Wi-Fi · Y для Bluetooth
+Phone or computer	Телефон или ПК
+Send files	Отправить файлы
+Offline	Нет сети
+Receiving	Приём
+Hotspot	Точка доступа
+Create hotspot	Создать точку доступа
+Stop hotspot	Отключить точку
+Use Wi-Fi	Использовать Wi-Fi
+Restore Wi-Fi	Восстановить Wi-Fi
+Choose a network	Выбрать сеть
+No router needed	Роутер не нужен
+Allow downloads	Разрешить скачивание
+Screenshots and exported saves	Снимки экрана и экспортированные сохранения
+Pairing code	Код сопряжения
+Hide code	Скрыть код
+Show pairing code	Показать код сопряжения
+Show Wi-Fi code	Показать код Wi-Fi
+Show link	Показать ссылку
+Already joined?	Уже в сети?
+Join another device	Добавить устройство
+Stop transfer	Остановить передачу
+Open library	Открыть библиотеку
+Close Beam	Закрыть Beam
+Scan to join	Сканируйте для входа
+Scan again	Сканировать ещё раз
+Scan to connect	Сканируйте для связи
+Transfer complete	Передача завершена
+Ready to Beam?	Готовы к Beam?
+Starting Beam…	Запуск Beam…
+Restoring Wi-Fi…	Восстановление Wi-Fi…
+Stop receiving files?	Остановить приём файлов?
+Keep receiving	Продолжить приём
+Stop and close	Остановить и закрыть
+Join Wi-Fi or create a hotspot first	Подключите Wi-Fi или создайте точку доступа
+Leave Wi-Fi until Beam closes?	Отключить Wi-Fi до закрытия Beam?
+Finish the transfer first	Сначала завершите передачу
+Or join this network	Или войдите в эту сеть
+Or open in a browser	Или откройте в браузере
+Stay connected even if your device says “No internet”.	Не отключайтесь даже без доступа к интернету.
+Keep this hotspot connected while sending files.	Не отключайтесь от точки доступа при отправке.
+Connect both devices to the same Wi-Fi.	Подключите оба устройства к одной сети Wi-Fi.
+Beam needs attention	Проверьте Beam
+Choose files on your phone or computer.	Выберите файлы на телефоне или компьютере.
+Create a hotspot below. No router needed.	Создайте точку доступа ниже без роутера.
+Keep this screen open.	Не закрывайте этот экран.
+Hotspot stopped	Точка доступа отключена
+you	вы
+Use Bluetooth in the PictoChat lobby.	Используйте Bluetooth в лобби PictoChat.
+Turn on Nearby and allow wireless first.	Включите «Рядом» и разрешите беспроводную связь.
+Finish using the radio first.	Сначала завершите сеанс беспроводной связи.
+Direct link ended.	Прямая связь завершена.
+Press Y in the other PictoChat lobby.	Нажмите Y в другом лобби PictoChat.
+Press Y in Nearby on the other handheld.	На другой консоли нажмите Y в разделе «Рядом».
+Check the four characters on their screen.	Сверьте четыре символа на другом экране.
+Connect two handhelds without a router	Соедините две консоли без роутера
+Open Bluetooth in both chat lobbies.	Откройте Bluetooth в обоих лобби чата.
+Invite on one and accept on the other.	На одной консоли пригласите, на другой примите.
+There is nothing to rewind to yet. Play on for a few seconds.	Пока нечего перематывать. Поиграйте ещё несколько секунд.
+Rewind is available when a game runs with DSCore or RG DS Play.	Перемотка доступна в играх с DSCore или RG DS Play.
+Gathering the moments…	Загрузка моментов…
+Pick a moment, then play on from it. B goes back to where you are.	Выберите момент для продолжения игры. B вернёт к текущему моменту.
+Play on for a few seconds, then come back	Поиграйте ещё несколько секунд и вернитесь
+Skip 10	Шаг 10
+Play from here	Отсюда
+Leave the session	Покинуть сеанс
+Stay in the session	Остаться в сеансе
+Play on alone	Продолжить в одиночку
+Hosting, waiting for another DS	Сеанс создан, ожидается другая DS
+In a session, waiting for the host	В сеансе, ожидание ведущего
+Local wireless and online play for this game	Локальная беспроводная и сетевая игра
+Play on alone or return home	Играть одному или вернуться на главный экран
+Start again from the game's own save	Начать с сохранения самой игры
+Start the game with these settings	Запустить игру с этими настройками

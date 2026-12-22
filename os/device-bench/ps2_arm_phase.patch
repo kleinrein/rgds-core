@@ -1,0 +1,97 @@
+--- a/pcsx2/R5900.cpp
++++ b/pcsx2/R5900.cpp
+@@ -522,6 +522,14 @@
+ 	}
+ }
+ 
++#ifdef RGDS_EVENT_PHASE
++// The preload supplies the storage. The EE thread is the sole writer.
++extern "C" __attribute__((weak, visibility("default"))) unsigned rgds_event_phase;
++#define RGDS_PHASE(n) do { if (&rgds_event_phase) __atomic_store_n(&rgds_event_phase, n, __ATOMIC_RELAXED); } while (0)
++#else
++#define RGDS_PHASE(n) ((void)0)
++#endif
++
+ // Shared portion of the branch test, called from both the Interpreter
+ // and the recompiler.
+ template <IopThreadMode M>
+@@ -530,6 +538,7 @@
+ #ifdef PCSX2_RECOMPILER_TESTS
+ 	g_twinEeEventTests++;
+ #endif
++	RGDS_PHASE(1);
+ 	eeEventTestIsActive = true;
+ 	cpuRegs.nextEventCycle = cpuRegs.cycle + eeWaitCycles;
+ 	cpuRegs.lastEventCycle = cpuRegs.cycle;
+@@ -550,7 +559,7 @@
+ 	if (vm_state == VMState::Stopping || vm_state == VMState::Shutdown)
+ 	{
+ 		std::atomic_thread_fence(std::memory_order_acquire);
+-		eeEventTestIsActive = false;
++		eeEventTestIsActive = false; RGDS_PHASE(0);
+ 		return;
+ 	}
+ 
+@@ -581,6 +590,7 @@
+ 	// a cause is pending (cpuIntcDmacCausePending), which on most event tests
+ 	// none is. Look first. Do not gate on Status: intcInterrupt() latches the
+ 	// counter HOLD registers whether or not the interrupt is then taken.
++	RGDS_PHASE(2);
+ 	if (cpuIntcDmacCausePending())
+ 	{
+ 		const uint mask = intcInterrupt() | dmacInterrupt();
+@@ -588,8 +598,10 @@
+ 			cpuException(mask, cpuRegs.branch);
+ 	}
+ 
++	RGDS_PHASE(3);
+ 	iopRunSliceForEE<M>();
+ 
++	RGDS_PHASE(4);
+ 	if (cpuTestCycle(nextStartCounter, nextDeltaCounter))
+ 	{
+ 		rcntUpdate<M>();
+@@ -602,6 +614,7 @@
+ 	// These are basically just DMAC-related events, which also piggy-back the same bits as
+ 	// the PS2's own DMA channel IRQs and IRQ Masks.
+ 
++	RGDS_PHASE(5);
+ 	if (cpuRegs.interrupt)
+ 	{
+ 		// This is a BIOS hack because the coding in the BIOS is terrible but the bug is masked by Data Cache
+@@ -623,11 +636,12 @@
+ 	// instead of continuing through VU sync and scheduling a fresh event.
+ 	if (VMManager::Internal::IsExecutionInterrupted())
+ 	{
+-		eeEventTestIsActive = false;
++		eeEventTestIsActive = false; RGDS_PHASE(0);
+ 		return;
+ 	}
+ #endif
+ 
++	RGDS_PHASE(6);
+ 	// ---- VU Sync -------------
+ 	// We're in a EventTest.  All dynarec registers are flushed
+ 	// so there is no need to freeze registers here.
+@@ -647,6 +661,7 @@
+ 	else if (VU0.VI[REG_VPU_STAT].UL & 0x100)
+ 		CpuVU1->ExecuteBlock();
+ 
++	RGDS_PHASE(7);
+ 	// ---- Schedule Next Event Test --------------
+ 	// Threaded: the IOP paces itself, so the EE ignores its events unless there is no IOP thread.
+ 	if constexpr (M == IopThreadMode::Threaded)
+@@ -662,9 +677,10 @@
+ 	// Apply vsync and other counter nextCycles
+ 	cpuSetNextEvent(nextStartCounter, nextDeltaCounter);
+ 
+-	eeEventTestIsActive = false;
+-}
+-
++	eeEventTestIsActive = false; RGDS_PHASE(0);
++}
++
++#undef RGDS_PHASE
+ template void _cpuEventTest_Shared<IopThreadMode::Off>();
+ template void _cpuEventTest_Shared<IopThreadMode::Lockstep>();
+ template void _cpuEventTest_Shared<IopThreadMode::Threaded>();

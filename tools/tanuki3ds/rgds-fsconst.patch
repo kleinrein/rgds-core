@@ -1,0 +1,289 @@
+--- a/src/video/renderer_gl.c
++++ b/src/video/renderer_gl.c
+@@ -883,6 +883,7 @@
+ static void (*p_ProgramParameteri)(GLuint, GLenum, GLint);
+ static void (*p_ProgramUniform1f)(GLuint, GLint, GLfloat);
+ static void (*p_ProgramUniform1i)(GLuint, GLint, GLint);
++static void (*p_ProgramUniform4fv)(GLuint, GLint, GLsizei, const GLfloat*);
+ static bool g_sso;
+ 
+ static void block_binding(GLuint prog, const char* name, GLuint binding) {
+@@ -947,6 +948,7 @@
+     GLuint sep;
+     _Atomic int sstate; // 0 none, 1 building, 2 ready
+     GLint depthloc[3];
++    FsConst* fsc; // fragment constants held by the program, null when it reads the block
+ } ProgSrc;
+ 
+ typedef struct ProgEnt {
+@@ -956,6 +958,7 @@
+     bool inlist, hot;
+     GLuint prog;
+     GLint depthloc[3];
++    FsConst* fsc;
+     GLuint pipe; // separate mode: the renderer context's pipeline (pipelines are not shared)
+     struct ProgEnt* next;
+ } ProgEnt;
+@@ -1071,6 +1074,22 @@
+ // Mario Kart 7 on the Mali-G52 with the cache off: a vertex program about 280 ms,
+ // a fragment program about 11 ms, against about 245 ms for every pair linked
+ // together, where the vertex shader is compiled again for each new material.
++static GLuint fs_compile(ProgSrc* p, FsConst** fsc) {
++    // test hook: SPIKE_NOFSCONST=1 leaves every shader on the uniform block
++    static _Atomic int off = -1;
++    if (off < 0) off = getenv("SPIKE_NOFSCONST") != nullptr;
++    FsConst* fc = off || p == g_pb.uber_fs ? nullptr : malloc(sizeof *fc);
++    char* text = fc ? shader_fs_constants(p->src, fc) : nullptr;
++    if (!text) {
++        free(fc);
++        fc = nullptr;
++    }
++    *fsc = fc;
++    GLuint sh = compile_shader(GL_FRAGMENT_SHADER, text ? text : p->src);
++    free(text);
++    return sh;
++}
++
+ static void sep_build(ProgSrc* p, bool vertex, bool helper) {
+     pthread_mutex_lock(&g_pb.lock);
+     while (atomic_load(&p->sstate) == 1) pthread_cond_wait(&g_pb.done, &g_pb.lock);
+@@ -1081,7 +1100,7 @@
+     atomic_store(&p->sstate, 1);
+     pthread_mutex_unlock(&g_pb.lock);
+ 
+-    GLuint sh = compile_shader(vertex ? GL_VERTEX_SHADER : GL_FRAGMENT_SHADER, p->src);
++    GLuint sh = vertex ? compile_shader(GL_VERTEX_SHADER, p->src) : fs_compile(p, &p->fsc);
+     GLuint prog = vertex ? link_program_ex(sh, 0, p == g_pb.sw_vs, false, true)
+                          : link_program_ex(0, sh, false, p == g_pb.uber_fs, true);
+     glDetachShader(prog, sh);
+@@ -1091,6 +1110,7 @@
+         p->depthloc[1] = glGetUniformLocation(prog, "depthScale");
+         p->depthloc[2] = glGetUniformLocation(prog, "depthWBuffer");
+     }
++    if (!vertex && p->fsc) p->fsc->loc = glGetUniformLocation(prog, "fsc");
+     if (helper) {
+         glUseProgram(0);
+         glFinish();
+@@ -1112,10 +1132,11 @@
+         sep_build(e->f, false, helper);
+         memcpy(e->depthloc, e->v->depthloc, sizeof e->depthloc);
+         e->prog = e->v->sep; // keys the depth uniform cache
++        e->fsc = e->f->fsc;
+         goto built;
+     }
+     GLuint vs = compile_shader(GL_VERTEX_SHADER, e->v->src);
+-    GLuint fs = compile_shader(GL_FRAGMENT_SHADER, e->f->src);
++    GLuint fs = fs_compile(e->f, &e->fsc);
+     GLuint prog = link_program(vs, fs, e->v == g_pb.sw_vs, e->f == g_pb.uber_fs);
+     {
+         // test hook: SPIKE_SLOWLINK=ms makes every exact program take that long, as a new
+@@ -1131,6 +1152,7 @@
+     e->depthloc[0] = glGetUniformLocation(prog, "depthOffset");
+     e->depthloc[1] = glGetUniformLocation(prog, "depthScale");
+     e->depthloc[2] = glGetUniformLocation(prog, "depthWBuffer");
++    if (e->fsc) e->fsc->loc = glGetUniformLocation(prog, "fsc");
+     if (helper) {
+         glUseProgram(0);
+         // the other context may use it as soon as it is published
+@@ -1431,9 +1453,11 @@
+         p_ProgramParameteri = (void*) SDL_GL_GetProcAddress("glProgramParameteri");
+         p_ProgramUniform1f = (void*) SDL_GL_GetProcAddress("glProgramUniform1f");
+         p_ProgramUniform1i = (void*) SDL_GL_GetProcAddress("glProgramUniform1i");
++        p_ProgramUniform4fv = (void*) SDL_GL_GetProcAddress("glProgramUniform4fv");
+         g_sso = SDL_GL_ExtensionSupported("GL_ARB_separate_shader_objects") &&
+                 p_GenProgramPipelines && p_BindProgramPipeline && p_UseProgramStages &&
+-                p_ProgramParameteri && p_ProgramUniform1f && p_ProgramUniform1i;
++                p_ProgramParameteri && p_ProgramUniform1f && p_ProgramUniform1i &&
++                p_ProgramUniform4fv;
+         fprintf(stderr, "spike separate programs: %s\n", g_sso ? "on" : "not available");
+     }
+     if (getenv("SPIKE_UBERONLY")) ctremu.ubershader = true;
+@@ -1448,6 +1472,8 @@
+         // switching modes is as cold as a new driver
+         if (g_sso)
+             strncat(g_warm_stamp, " separate", sizeof g_warm_stamp - strlen(g_warm_stamp) - 1);
++        // so are the shaders before and after their constants moved out of the block
++        strncat(g_warm_stamp, " fsc", sizeof g_warm_stamp - strlen(g_warm_stamp) - 1);
+         const char* db = getenv("MESA_DISK_CACHE_DATABASE");
+         if (db && (!strcmp(db, "1") || !strcasecmp(db, "true")))
+             strncat(g_warm_stamp, " db", sizeof g_warm_stamp - strlen(g_warm_stamp) - 1);
+@@ -4050,13 +4076,6 @@
+     }
+ 
+     // fragment shaders
+-    u64 fbufHash = gpu_hash_fs_data(&fbuf);
+-    if (fbufHash != gpu->lastFragUboHash) {
+-        gpu->lastFragUboHash = fbufHash;
+-        size_t uoff = stream_put(GL_UNIFORM_BUFFER, &fbuf, sizeof fbuf, g_ubo_align);
+-        gls_BindBufferRange(GL_UNIFORM_BUFFER, 2, g_stream, uoff, sizeof fbuf);
+-    }
+-
+     ProgSrc* fsrc;
+     if (ctremu.ubershader) {
+         fsrc = g_pb.uber_fs;
+@@ -4132,6 +4151,24 @@
+         }
+         // with the uber stand-in the next draw looks again: the exact program may be ready by then
+         g_pb.bound = use == pe;
++    }
++    if (use->fsc) {
++        FsConst* fc = use->fsc;
++        float now[FS_CONST_MAX][4];
++        for (int i = 0; i < fc->n; i++) memcpy(now[i], (u8*) &fbuf + 16 * fc->from[i], 16);
++        if (fc->n && (!fc->sent || memcmp(now, fc->value, 16 * fc->n))) {
++            memcpy(fc->value, now, 16 * fc->n);
++            fc->sent = true;
++            if (g_sso) p_ProgramUniform4fv(use->f->sep, fc->loc, fc->n, now[0]);
++            else glUniform4fv(fc->loc, fc->n, now[0]);
++        }
++    } else {
++        u64 fbufHash = gpu_hash_fs_data(&fbuf);
++        if (fbufHash != gpu->lastFragUboHash) {
++            gpu->lastFragUboHash = fbufHash;
++            size_t uoff = stream_put(GL_UNIFORM_BUFFER, &fbuf, sizeof fbuf, g_ubo_align);
++            gls_BindBufferRange(GL_UNIFORM_BUFFER, 2, g_stream, uoff, sizeof fbuf);
++        }
+     }
+     {
+         typeof(&g_depth_uni[0]) u = &g_depth_uni[prog & 8191];
+--- a/src/video/shadergen_fs.c
++++ b/src/video/shadergen_fs.c
+@@ -1,6 +1,10 @@
+ #include "shadergen_fs.h"
+ 
+ #include <math.h>
++#include <ctype.h>
++#include <stddef.h>
++#include <stdlib.h>
++#include <string.h>
+ 
+ #include "dynstring.h"
+ 
+@@ -1164,3 +1168,106 @@
+ 
+     return s.str;
+ }
++
++// One constant's place in FragUniforms: the vec4 it is in and how to read it there.
++static int fs_const_at(const char** p, const char** swizzle) {
++#define AT(field) ((int) offsetof(FragUniforms, field))
++    static const struct { const char* name; int off; int comps; } plain[] = {
++        {"tev_buffer_color", AT(tev_buffer_color), 4}, {"fog_color", AT(fog_color), 4},
++        {"ambient_color", AT(ambient_color), 3},       {"shadowMax", AT(shadowMax), 1},
++        {"shadowRamp", AT(shadowRamp), 1},             {"shadowBias", AT(shadowBias), 1},
++        {"alpharef", AT(alpharef), 1},                 {"noiseU.ampl", AT(ptNoiseU.ampl), 1},
++        {"noiseU.phase", AT(ptNoiseU.phase), 1},       {"noiseU.freq", AT(ptNoiseU.freq), 1},
++        {"noiseV.ampl", AT(ptNoiseV.ampl), 1},         {"noiseV.phase", AT(ptNoiseV.phase), 1},
++        {"noiseV.freq", AT(ptNoiseV.freq), 1},
++    }, lit[] = {
++        {"specular0", AT(light[0].specular0), 3},   {"specular1", AT(light[0].specular1), 3},
++        {"diffuse", AT(light[0].diffuse), 3},       {"ambient", AT(light[0].ambient), 3},
++        {"vec", AT(light[0].vec), 3},               {"spotdir", AT(light[0].spotdir), 4},
++        {"attn_bias", AT(light[0].attn_bias), 1},   {"attn_scale", AT(light[0].attn_scale), 1},
++    };
++#undef AT
++    static const char* const one[] = {".x", ".y", ".z", ".w"};
++    const char* c = *p;
++    int off = -1, comps = 4;
++#define WORD(text) (!strncmp(c, text, strlen(text)) && !isalnum((u8) c[strlen(text)]) && \
++                    c[strlen(text)] != '_')
++    if (!strncmp(c, "tev_color[", 10)) {
++        if (c[10] < '0' || c[10] > '5' || c[11] != ']') return -2;
++        off = offsetof(FragUniforms, tev_color) + 16 * (c[10] - '0');
++        c += 12;
++    } else if (!strncmp(c, "light[", 6)) {
++        if (c[6] < '0' || c[6] > '7' || c[7] != ']' || c[8] != '.') return -2;
++        int base = (c[6] - '0') * (int) sizeof(((FragUniforms*) 0)->light[0]);
++        c += 9;
++        for (int i = 0; i < (int) countof(lit); i++) {
++            if (!WORD(lit[i].name)) continue;
++            off = base + lit[i].off;
++            comps = lit[i].comps;
++            c += strlen(lit[i].name);
++            break;
++        }
++        if (off < 0) return -2;
++    } else {
++        for (int i = 0; i < (int) countof(plain); i++) {
++            if (!WORD(plain[i].name)) continue;
++            off = plain[i].off;
++            comps = plain[i].comps;
++            c += strlen(plain[i].name);
++            break;
++        }
++        if (off < 0) return -1;
++    }
++#undef WORD
++    *p = c;
++    *swizzle = comps == 4 ? "" : comps == 3 ? ".xyz" : one[off % 16 / 4];
++    return off / 16;
++}
++
++// Reads from a uniform block cost the Mali a load for each fragment, and lit shaders spent more
++// time there than on arithmetic. The driver keeps plain uniforms in registers, so give a shader just
++// the constants it uses, packed in one array. Works on the text, so saved program lists stay valid.
++// Returns null when there is nothing to do or the text is not a generated shader.
++char* shader_fs_constants(const char* src, FsConst* fc) {
++    memset(fc, 0, sizeof *fc);
++    const char* block = strstr(src, "layout (std140) uniform FragUniforms {");
++    if (!block || strstr(src, "uniform FragConfig")) return nullptr;
++    const char* end = strstr(block, "};");
++    if (!end) return nullptr;
++    end += 2;
++    DynString body;
++    ds_init(&body, 8192);
++    u8 slot[sizeof(FragUniforms) / 16];
++    memset(slot, 0xff, sizeof slot);
++    for (const char* c = end; *c;) {
++        if (!isalpha((u8) *c) && *c != '_') {
++            ds_printf(&body, "%c", *c++);
++            continue;
++        }
++        const char* sw;
++        bool member = c > end && c[-1] == '.';
++        int at = member ? -1 : fs_const_at(&c, &sw);
++        if (at == -2 || (at >= 0 && slot[at] == 0xff && fc->n == FS_CONST_MAX)) {
++            free(body.str);
++            return nullptr;
++        }
++        if (at >= 0) {
++            if (slot[at] == 0xff) {
++                slot[at] = fc->n;
++                fc->from[fc->n++] = at;
++            }
++            ds_printf(&body, "fsc[%d]%s", slot[at], sw);
++            continue;
++        }
++        const char* w = c;
++        while (isalnum((u8) *c) || *c == '_') c++;
++        ds_printf(&body, "%.*s", (int) (c - w), w);
++    }
++    DynString out;
++    ds_init(&out, 8192);
++    ds_printf(&out, "%.*s", (int) (block - src), src);
++    if (fc->n) ds_printf(&out, "uniform vec4 fsc[%d];", fc->n);
++    ds_printf(&out, "%s", body.str);
++    free(body.str);
++    return out.str;
++}
+--- a/src/video/shadergen_fs.h
++++ b/src/video/shadergen_fs.h
+@@ -186,6 +186,18 @@
+     float alpharef;
+ } FragUniforms;
+ 
++// The constants one generated shader reads, as vec4s of FragUniforms in the order it holds them.
++#define FS_CONST_MAX 72
++typedef struct {
++    int n;
++    u8 from[FS_CONST_MAX];
++    // what the program holds now
++    int loc;
++    bool sent;
++    float value[FS_CONST_MAX][4];
++} FsConst;
++char* shader_fs_constants(const char* src, FsConst* fc);
++
+ typedef struct _FSHCacheEntry {
+     union {
+         u64 hash;

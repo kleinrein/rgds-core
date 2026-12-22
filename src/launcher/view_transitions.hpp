@@ -107,12 +107,18 @@ void App::start_view_motion(Uint32 now, ViewTravel route) {
         }
         world_destination_ready = false;
     }
+    view_motion.signature = &active_signature();
+    const bool horizontal = view_motion.signature->horizontal;
+    const double contact = horizontal ? contact_y / 480. : contact_x / 640.;
+    view_motion.signature_bias = motion_touch ? std::clamp(1. - 2 * contact, -.7, .7) : 0.;
     view_motion.start(now, route, preferences.view_style);
 }
 
 void App::capture_view_for_input(const SDL_Event& e) {
-    if (!view_transitions_enabled() || !layered(preferences.view_style) || view_canvas_failed || view_motion.running ||
-        surfaces.empty()) {
+    // The input on the Animations page may turn transitions on. Capture
+    // the old switch state so a layered style can preview that first change.
+    if (signature_picker() || (!view_transitions_enabled() && settings.page != Page::Motion) || !layered(preferences.view_style) ||
+        view_canvas_failed || view_motion.running || surfaces.empty()) {
         return;
     }
     const bool trigger = e.type == SDL_KEYDOWN || e.type == SDL_JOYBUTTONDOWN ||

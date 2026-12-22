@@ -1,0 +1,102 @@
+Limit the frontend to the largest native CRT dimensions. The upstream 8x
+maximum requests a 5120 x 3584 color and depth pair. Reject unsupported
+contexts and return to the launcher on a disc boot exception.
+
+diff --git a/Source/ui_libretro/main_libretro.cpp b/Source/ui_libretro/main_libretro.cpp
+index 8a07c26..17de6b9 100644
+--- a/Source/ui_libretro/main_libretro.cpp
++++ b/Source/ui_libretro/main_libretro.cpp
+@@ -43,7 +43,7 @@ bool g_forceBilinearTextures = false;
+ 
+ static std::vector<struct retro_variable> m_vars =
+     {
+-        {"play_res_multi", "Resolution Multiplier; 1x|2x|4x|8x"},
++        {"play_res_multi", "Resolution Multiplier; 1x"},
+         {"play_presentation_mode", "Presentation Mode; Fit Screen|Fill Screen|Original Size"},
+         {"play_bilinear_filtering", "Force Bilinear Filtering; false|true"},
+         {NULL, NULL},
+@@ -68,6 +68,7 @@ struct LastOpenCommand
+ };
+ 
+ LastOpenCommand m_bootCommand;
++bool bootFailed = false;
+ 
+ unsigned retro_api_version()
+ {
+@@ -188,8 +189,8 @@ void retro_get_system_av_info(struct retro_system_av_info* info)
+ 	info->timing.sample_rate = 44100;
+ 	info->geometry.base_width = 640;
+ 	info->geometry.base_height = 448;
+-	info->geometry.max_width = 640 * 8;
+-	info->geometry.max_height = 448 * 8;
++	info->geometry.max_width = 720;
++	info->geometry.max_height = 512;
+ 	info->geometry.aspect_ratio = 4.0 / 3.0;
+ }
+ 
+@@ -422,6 +423,7 @@ void retro_run()
+ {
+ 	// CLog::GetInstance().Print(LOG_NAME, "%s\n", __FUNCTION__);
+ 
++	if(bootFailed) return;
+ 	checkVarsUpdates();
+ 
+ 	if(!first_run)
+@@ -429,14 +431,24 @@ void retro_run()
+ 		if(m_virtualMachine)
+ 		{
+ 			// m_virtualMachine->Pause();
+-			m_virtualMachine->Reset();
+-			if(m_bootCommand.type == BootType::CD)
++			try
+ 			{
+-				m_virtualMachine->m_ee->m_os->BootFromCDROM();
++				m_virtualMachine->Reset();
++				if(m_bootCommand.type == BootType::CD)
++				{
++					m_virtualMachine->m_ee->m_os->BootFromCDROM();
++				}
++				else
++				{
++					m_virtualMachine->m_ee->m_os->BootFromFile(m_bootCommand.path);
++				}
+ 			}
+-			else
++			catch(const std::exception& error)
+ 			{
+-				m_virtualMachine->m_ee->m_os->BootFromFile(m_bootCommand.path);
++				fprintf(stderr, "Play! boot failed: %s\n", error.what());
++				bootFailed = true;
++				g_environ_cb(RETRO_ENVIRONMENT_SHUTDOWN, nullptr);
++				return;
+ 			}
+ 			m_virtualMachine->Resume();
+ 			first_run = true;
+@@ -492,6 +504,7 @@ bool retro_load_game(const retro_game_info* info)
+ 	}
+ #endif
+ 
++	bootFailed = false;
+ 	fs::path filePath = info->path;
+ 	if(BootableUtils::IsBootableExecutablePath(filePath))
+ 	{
+@@ -503,6 +516,10 @@ bool retro_load_game(const retro_game_info* info)
+ 		CAppConfig::GetInstance().SetPreferencePath(PREF_PS2_CDROM0_PATH, filePath);
+ 		CAppConfig::GetInstance().Save();
+ 	}
++	else
++	{
++		return false;
++	}
+ 	first_run = false;
+ 
+ 	auto rgb = RETRO_PIXEL_FORMAT_XRGB8888;
+@@ -523,7 +540,7 @@ bool retro_load_game(const retro_game_info* info)
+ 	g_hw_render.depth = true;
+ 	g_environ_cb(RETRO_ENVIRONMENT_SET_HW_SHARED_CONTEXT, nullptr);
+ 
+-	g_environ_cb(RETRO_ENVIRONMENT_SET_HW_RENDER, &g_hw_render);
++	if(!g_environ_cb(RETRO_ENVIRONMENT_SET_HW_RENDER, &g_hw_render)) return false;
+ 
+ 	g_environ_cb(RETRO_ENVIRONMENT_SET_HW_SHARED_CONTEXT, nullptr);
+ 

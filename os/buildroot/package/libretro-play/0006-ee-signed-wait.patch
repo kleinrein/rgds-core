@@ -1,0 +1,22 @@
+Recognize signed SLTI in the EE flag-wait detector. Like SLTIU, it reads rs and defines rt without modifying memory. Keep the existing branch, delay slot and loop-carried dependency checks.
+
+diff --git a/Source/ee/EeBasicBlock.cpp b/Source/ee/EeBasicBlock.cpp
+index cb057bc..45521a4 100644
+--- a/Source/ee/EeBasicBlock.cpp
++++ b/Source/ee/EeBasicBlock.cpp
+@@ -43,6 +43,7 @@ bool CEeBasicBlock::IsCodeIdleLoopBlock() const
+ 		OP_BEQ = 0x04,
+ 		OP_BNE = 0x05,
+ 		OP_ADDIU = 0x09,
++		OP_SLTI = 0x0A,
+ 		OP_SLTIU = 0x0B,
+ 		OP_ANDI = 0x0C,
+ 		OP_XORI = 0x0E,
+@@ -139,6 +140,7 @@ bool CEeBasicBlock::IsCodeIdleLoopBlock() const
+ 		case OP_LQ:
+ 		case OP_LBU:
+ 		case OP_ADDIU:
++		case OP_SLTI:
+ 		case OP_SLTIU:
+ 		case OP_XORI:
+ 			newUse = (1 << rs);

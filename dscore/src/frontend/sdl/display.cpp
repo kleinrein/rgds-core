@@ -7,6 +7,7 @@
 #include "present_thread.h"
 #include "rgds_frontend_ui.hpp"
 #include "core/gpu/kernels.h"
+#include "core/gpu/rgds_hd2d_rules.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -911,8 +912,8 @@ bool Display::draw_renderer_async(Display* const ds[], int n, const u32* const f
       st[s].resize(sizes[s]);
       std::memcpy(st[s].data(), fb[s], static_cast<size_t>(sizes[s]) * sizeof(u32));
       if (hd_rules_next_[s]) {
-        sr[s].resize(SCREEN_W * SCREEN_H);
-        std::memcpy(sr[s].data(), hd_rules_next_[s], SCREEN_W * SCREEN_H * sizeof(u32));
+        sr[s].resize(rgds::Hd2DRules::words);
+        std::memcpy(sr[s].data(), hd_rules_next_[s], rgds::Hd2DRules::words * sizeof(u32));
         rules[s] = sr[s].data();
       }
     }
@@ -961,8 +962,8 @@ void Display::hd_rules_upload(int screen) {
     return;
   }
   if (!rules_tex_[screen]) {
-    rules_tex_[screen] =
-        SDL_CreateTexture(ren_, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STREAMING, int(SCREEN_W), int(SCREEN_H));
+    rules_tex_[screen] = SDL_CreateTexture(ren_, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STREAMING, int(SCREEN_W),
+                                           int(SCREEN_H) * 2);
     if (!rules_tex_[screen]) {
       return; // read nearest: the bridge sets that on its GL texture
     }

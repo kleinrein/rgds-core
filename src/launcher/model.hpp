@@ -1,4 +1,5 @@
 #pragma once
+#include "pocket_native.hpp"
 #include <algorithm>
 #include <array>
 #include <filesystem>
@@ -56,8 +57,8 @@ struct SystemInfo {
     std::initializer_list<const char*> folder_extensions = {};
 };
 
-inline const std::array<SystemInfo, 40>& systems() {
-    static const std::array<SystemInfo, 40> list = {{
+inline const std::array<SystemInfo, 42>& systems() {
+    static const std::array<SystemInfo, 42> list = {{
         {"nds", "Nintendo DS", "DS", {".nds", ".dsi", ".srl", ".cia"}}, // .srl and .cia: DSiWare (runtime/dsiware.py)
         {"gba", "Game Boy Advance", "GBA", {".gba"}},
         {"gbc", "Game Boy Color", "GBC", {".gbc"}},
@@ -75,12 +76,14 @@ inline const std::array<SystemInfo, 40>& systems() {
         {"psx", "PlayStation", "PS", {".cue", ".chd", ".pbp", ".m3u"}},
         {"n64", "Nintendo 64", "N64", {".z64", ".n64", ".v64"}},
         {"zx", "ZX Spectrum", "ZX", {".tzx", ".tap", ".z80", ".sna", ".szx", ".dsk", ".trd", ".scl"}},
+        {"zxnext", "ZX Spectrum Next", "Next", {".nex"}},
         {"c64",
          "Commodore 64",
          "C64",
          {".d64", ".g64", ".d71", ".d81", ".t64", ".crt", ".prg", ".p00", ".x64"},
          {".tap", ".m3u"}},
         {"3ds", "Nintendo 3DS", "3DS", {".3ds", ".cci", ".cxi", ".3dsx"}}, // Tanuki3DS (emulators.tanuki_plan)
+        {"ps2", "PlayStation 2 (experimental)", "PS2", {}, {".iso", ".cso", ".isz", ".chd", ".cue", ".elf"}},
         {"psp", "PlayStation Portable", "PSP", {".iso", ".cso"}, {".pbp", ".chd"}},
         {"dc", "Dreamcast", "DC", {".gdi", ".cdi"}, {".chd", ".cue", ".m3u"}},     // Flycast
         {"coleco", "ColecoVision", "COLECO", {".col", ".cv"}, {".rom", ".bin"}},   // Gearcoleco
@@ -199,11 +202,13 @@ inline const GamesFolder* games_folder(const std::string& name) {
         {"psx", "psx", ""},
         {"n64", "n64", ""},
         {"zx", "zx", ""},
+        {"zxnext", "zxnext", ""},
         {"c64", "c64", ""},
         {"commodore", "c64", ""},
         {"commodore 64", "c64", ""},
         {"3ds", "3ds", ""},
         {"psp", "psp", ""},
+        {"ps2", "ps2", ""},
         {"dc", "dc", ""},
         {"dreamcast", "dc", ""},
         {"coleco", "coleco", ""},
@@ -290,6 +295,8 @@ inline const GamesFolder* games_folder(const std::string& name) {
         {"ps1", "psx", ""},
         {"playstation", "psx", ""},
         {"zxspectrum", "zx", ""},
+        {"zxspectrumnext", "zxnext", ""},
+        {"zx spectrum next", "zxnext", ""},
         {"pcenginecd", "pce", "pcecd"},
         {"wswanc", "wonderswan", ""},
         {"gameandwatch", "gw", ""},
@@ -601,6 +608,39 @@ inline fs::path tanuki_homebrew_folder(const fs::path& player) {
     return player / "emulators/rgds-play/3ds/.local/share/Tanuki3DS/3ds/sdmc/3ds";
 }
 
+// Only paired ROMs belong on the shelf. Ignore the kit's engine, scripts and Download Play children.
+inline void pocket_native_games(const fs::path& kit, std::map<std::string, Game>& games) {
+    std::error_code ec;
+    const auto roms = kit / "roms";
+    if (fs::is_symlink(kit, ec) || fs::is_symlink(roms, ec)) {
+        return;
+    }
+    fs::directory_iterator it(roms, ec), end;
+    for (; !ec && it != end; it.increment(ec)) {
+        const auto& rom = it->path();
+        if (rom.extension() != ".3ds" || it->is_symlink(ec) || !it->is_regular_file(ec)) {
+            continue;
+        }
+        const auto id = pocket_native_title(rom);
+        if (id.empty() || rom.stem() != id || !fs::is_regular_file(kit / "games" / id / "title.so", ec)) {
+            continue;
+        }
+        auto path = fs::canonical(rom, ec);
+        if (!ec) {
+            char label[256]{};
+            const auto name = kit / "games" / id / "name.txt";
+            if (fs::is_regular_file(name, ec) && !fs::is_symlink(name, ec)) {
+                std::ifstream(name).getline(label, sizeof label);
+            }
+            auto title = std::string(label);
+            if (!title.empty() && title.back() == '\r') {
+                title.pop_back();
+            }
+            games[id] = {title.empty() ? id : title, path, false, "3ds"};
+        }
+    }
+}
+
 // Games of one other system (RG DS Play): its extensions, and .zip and .7z archives
 // in its own folders. Not recursive into another system's folder.
 inline std::vector<Game> scan_system(const std::vector<fs::path>& roots, const std::string& system,
@@ -726,6 +766,7 @@ inline std::vector<Game> scan_system(const std::vector<fs::path>& roots, const s
                   [](const Game& a, const Game& b) { return lower(a.title) < lower(b.title); });
         return games;
     }
+    std::map<std::string, Game> kit_games;
     auto folders = roots;
     fs::path homebrew;
     // A configured 3DS shelf also lists apps installed on the player's virtual SD card.
@@ -743,8 +784,9 @@ inline std::vector<Game> scan_system(const std::vector<fs::path>& roots, const s
         fs::recursive_directory_iterator it(root, fs::directory_options::skip_permission_denied, ec), end;
         while (it != end) {
             auto entry = *it;
-            // A Pocket Native build beside the 3DS games (runtime/pocket_native.py) carries the kit's copy of the
-            // game, game.3ds: the game on the shelf is the one listed, not its copy.
+            if (system == "3ds" && !homebrew_only && entry.path().filename() == "Pocket Native") {
+                pocket_native_games(entry.path(), kit_games);
+            }
             const bool native_build = system == "3ds" && !homebrew_only && entry.is_directory(ec) &&
                                       (lower(entry.path().filename().string()) == "pocket native" ||
                                        lower(entry.path().filename().string()) == "pocket-native" ||
@@ -768,7 +810,8 @@ inline std::vector<Game> scan_system(const std::vector<fs::path>& roots, const s
                 bool wanted = ext == ".3dsx";
                 if (!homebrew_only) {
                     const bool archive = is_archive(entry.path());
-                    wanted = (archive && !ports) || listed(info.extensions, ext) || listed(info.folder_extensions, ext);
+                    wanted = (archive && !ports && system != "ps2") || listed(info.extensions, ext) ||
+                             listed(info.folder_extensions, ext);
                     // An extension the system shares counts here when no other system's folder claims the file.
                     wanted = wanted && (archive || system_for_path(entry.path()) == info.id);
                 }
@@ -803,6 +846,15 @@ inline std::vector<Game> scan_system(const std::vector<fs::path>& roots, const s
             if (ec) {
                 break;
             }
+        }
+    }
+    // Preserve existing game paths, preferences and play history when a kit includes the same ROM.
+    if (!kit_games.empty()) {
+        for (const auto& item : unique) {
+            kit_games.erase(pocket_native_title(item.second.path));
+        }
+        for (const auto& item : kit_games) {
+            unique[item.second.path.string()] = item.second;
         }
     }
     // A game on several discs or disks is its .m3u: the files it lists are not games of their own.

@@ -19,9 +19,17 @@ layout(location = 1) out vec2 v_st;                  // texture coordinates in t
 layout(location = 2) flat out ivec4 v_wrap;
 layout(location = 4) flat out ivec4 v_tm;            // atlas corner x, y; blend mode; textured
 layout(location = 5) flat out vec4 v_stb;            // texcoord range s min, t min, s max, t max (texels)
-layout(location = 6) flat out vec2 v_af;             // polygon alpha, fog bit
+layout(location = 6) flat out vec2 v_af;             // polygon alpha, fog bit (DS_FOG: the polygon's fog kind)
+// Fog in the polygon's own draw (Lean::submit, DS_LEAN_VFOG): the density at each vertex, or its place in the table.
+// It is linear in depth, which is linear on the screen with a Z-buffer and in perspective with a W-buffer.
+layout(constant_id = 2) const bool DS_FOG = false;
+layout(constant_id = 3) const bool DS_WBUF = false;
+layout(location = 7) noperspective out float v_fogn;
+layout(location = 8) out float v_fogp;
 void main() {
   uint pi = uint(gl_InstanceIndex);
+  v_fogn = 0.0;
+  v_fogp = 0.0;
   GpuPoly p = polys[pi];
   uint tri = uint(gl_VertexIndex) / 3u, k = uint(gl_VertexIndex) % 3u;
   if (tri + 2u >= p.nverts) {
@@ -48,6 +56,11 @@ void main() {
   v_af = vec2(float((p.attr >> 16) & 0x1Fu), ((pc.f.dispcnt & 128u) != 0u && (p.attr & 0x8000u) != 0u) ? 1.0 : 0.0);
   uint vi = k == 0u ? 0u : tri + k;
   GpuVert vt = verts[p.first_vert + vi];
+  if (DS_FOG) {
+    v_af.y = float(p.vtop);
+    if (DS_WBUF) v_fogp = uintBitsToFloat(vt.pad_[0]);
+    else v_fogn = uintBitsToFloat(vt.pad_[0]);
+  }
   float w = max(float(vt.w), 1.0);
   float cx = 0.5 * float(p.xmin + p.xmax);
   float sxf = float(vt.sx), syf = float(vt.sy);

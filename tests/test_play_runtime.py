@@ -125,6 +125,7 @@ class PlayRuntimeTests(unittest.TestCase):
             self.root / "a.z64": "n64",
             self.root / "a.v64": "n64",
             self.root / "a.tzx": "zx",
+            self.root / "a.NEX": "zxnext",
             self.root / "a.tap": "zx",
             self.root / "a.z80": "zx",
             self.root / "a.mgw": "gw",
@@ -558,6 +559,13 @@ class PlayRuntimeTests(unittest.TestCase):
         self.assertEqual(play_options.shader_for(self.root / "game.nds", -1, 27), 27)
         self.assertEqual(play_options.shader_for(self.root / "game.nds", 31, 27), 27)
 
+    def test_lcd3x_and_crt_fast_work_across_systems(self):
+        for ext in ("nds", "gba", "gb", "gbc", "snes", "psp", "3ds"):
+            rom = self.root / ("game." + ext)
+            for preset in (35, 36):
+                self.assertEqual(play_options.shader_for(rom, preset, 0), preset)
+                self.assertEqual(play_options.shader_for(rom, -1, 0, preset), preset)
+
     def test_the_system_shader_groups_match_the_launchers_picker_families(self):
         import re
         catalog = (Path(__file__).resolve().parents[1] / "src/platform/shader_catalog.hpp").read_text()
@@ -575,6 +583,19 @@ class PlayRuntimeTests(unittest.TestCase):
             [int(n) for n in defaults.split(",")],
             [play_options.SYSTEM_SHADERS[s] for s in ("gba", "gb", "gbc", "3ds")]
         )
+
+    def test_snes_four_three_default(self):
+        self.binary("rgds-play")
+        rom = self.root / "Game.sfc"
+        rom.touch()
+        (self.root / "snes9x_libretro.so").touch()
+        defaults = self.data / "system-defaults/snes.ini"
+        defaults.parent.mkdir(parents=True)
+        defaults.write_text("fit=4:3\n")
+        with patch.object(play_options, "LIBRETRO_DIR", self.root):
+            command = emulators.launch_plan("rgds-play", self.app, self.data, rom)["command"]
+        self.assertEqual(command[command.index("--fit") + 1], "4:3")
+        self.assertEqual(play_options.view(self.data, self.gba)["fit"], "sharp")
 
     def test_system_defaults_sit_between_the_built_in_view_and_a_game(self):
         # Nothing set anywhere: the built-in view.
@@ -607,6 +628,31 @@ class PlayRuntimeTests(unittest.TestCase):
         self.assertEqual(play_options.shader_for(self.gba, 34, 0, choice), 34)  # the game's own choice
         self.assertEqual(play_options.shader_for(self.gba, -1, 0), 30)  # none: the GBA screen
         self.assertEqual(play_options.shader_for(self.gba, -1, 0, 31), 30)  # another system's screen never applies
+
+    def test_ps2_is_folder_only_and_uses_memory_cards(self):
+        self.binary("rgds-play")
+        hook = self.app / "emulators/hooks/librgdsbridge.so"
+        hook.parent.mkdir(parents=True)
+        hook.write_bytes(b"bridge")
+        for ext in (".iso", ".CSO", ".isz", ".chd", ".cue", ".elf"):
+            rom = self.root / "roms/ps2" / ("Test" + ext)
+            self.assertEqual(play_options.system_of(rom), "ps2")
+        self.assertEqual(play_options.system_of(self.root / "Test.iso"), "psp")
+        self.assertEqual(play_options.system_of(self.root / "Test.chd"), "psx")
+        self.assertIn("ps2", play_options.NO_CHECKPOINTS)
+        rom.parent.mkdir(parents=True, exist_ok=True)
+        rom.touch()
+        core = self.root / "play_libretro.so"
+        core.touch()
+        with patch.object(play_options, "LIBRETRO_DIR", self.root), patch("linux_platform.rgds_os", return_value=True):
+            plan = emulators.launch_plan("rgds-play", self.app, self.data, rom)
+        self.assertIn(str(core), plan["command"])
+        env = plan["env"]
+        self.assertNotIn("RGDS_PLAY_CPU", env)
+        self.assertEqual(env["RGDS_PLAY_REWIND"], "0")
+        self.assertEqual(env["RGDS_AUTOSAVE"], "0")
+        self.assertEqual(env["RGDS_AUTOLOAD"], "0")
+        self.assertEqual(env["XDG_CONFIG_HOME"], env["HOME"])
 
     def test_launch_plan_uses_its_own_data_and_the_shared_menu(self):
         binary = self.binary("rgds-play")
@@ -862,7 +908,7 @@ class PlayMenuTests(unittest.TestCase):
     def test_view_changes_are_refused_for_other_engines_and_bad_values(self):
         for core, action in (
             ("rgds-experimental",
-             "play-graphics:0:0:off"), ("rgds-play", "play-graphics:3:0:off"), ("rgds-play", "play-graphics:0:0"),
+             "play-graphics:0:0:off"), ("rgds-play", "play-graphics:4:0:off"), ("rgds-play", "play-graphics:0:0"),
             ("rgds-play", "play-graphics:0:0:no such picture"), ("rgds-play", "play-graphics:0:0:../escape")
         ):
             with self.subTest(core=core, action=action):

@@ -305,7 +305,7 @@ void App::settings_top(SDL_Renderer* r, int y) {
         symbol = gallery_icon();
         break;
     case Page::PortFiles:
-        title = "Add game files";
+        title = beam_files ? "Beam" : "Add game files";
         symbol = SettingsIcon::Load;
         break;
     case Page::DSControls:
@@ -879,6 +879,9 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
     }
     rect(r, 0, y, 640, 480, "background");
     pattern(r, y, 480, true);
+    if (settings.page == Page::PortFiles && beam_files) {
+        return beam_transfer_bottom(r, y);
+    }
     if (world_board()) {
         board_draw(r, y);
         return;
@@ -969,18 +972,18 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
                             : settings.page == Page::MenuSounds                                    ? "Sounds & music"
                             : settings.page == Page::Haptics                                       ? "Vibration"
                             : settings.page == Page::SaveGallery                                   ? gallery_title()
-                            : settings.page == Page::PortFiles                                     ? "Add game files"
-                            : settings.page == Page::DSControls                                    ? "DS controls"
-                            : settings.page == Page::PlayTogether                                  ? "Play together"
-                            : settings.page == Page::Nearby                                        ? "Nearby"
-                            : settings.page == Page::Settings                                      ? "Settings"
-                            : settings.page == Page::Appearance                                    ? "Theme"
-                            : settings.page == Page::DisplayOptions                                ? "Display"
-                            : settings.page == Page::Power                                         ? "Power"
-                            : settings.page == Page::LibraryOptions                                ? "Library"
-                            : settings.page == Page::GameOptions                                   ? "Game options"
-                            : settings.page == Page::System                                        ? "System"
-                            : settings.page == Page::Network                                       ? "Connectivity"
+                            : settings.page == Page::PortFiles       ? (beam_files ? "Beam" : "Add game files")
+                            : settings.page == Page::DSControls      ? "DS controls"
+                            : settings.page == Page::PlayTogether    ? "Play together"
+                            : settings.page == Page::Nearby          ? "Nearby"
+                            : settings.page == Page::Settings        ? "Settings"
+                            : settings.page == Page::Appearance      ? "Theme"
+                            : settings.page == Page::DisplayOptions  ? "Display"
+                            : settings.page == Page::Power           ? "Power"
+                            : settings.page == Page::LibraryOptions  ? "Library"
+                            : settings.page == Page::GameOptions     ? "Game options"
+                            : settings.page == Page::System          ? "System"
+                            : settings.page == Page::Network         ? "Connectivity"
                             : settings.page == Page::Wifi            ? "Available networks"
                             : settings.page == Page::Bluetooth       ? "Bluetooth devices"
                             : settings.page == Page::Homebrew        ? "Homebrew"
@@ -1131,18 +1134,20 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
             } else if (settings.page == Page::PlayGraphics) {
                 const bool palette = play_colour_kind() == 1;
                 const int id = play_graphics_row(i);
-                const std::array<std::string, 7> names = {"Game screen",
+                const std::array<std::string, 9> names = {"Game screen",
                                                           "Second screen",
                                                           "Bezel",
                                                           "Shader",
                                                           "Screen colours",
                                                           "Save as system default",
-                                                          "Internal resolution"};
+                                                          "Internal resolution",
+                                                          "3DS controls",
+                                                          "Position and borders"};
                 // A choice equal to the system's default follows it: say so, and name what that is.
                 const auto shown = [&](bool follows, const std::string& name) {
                     return follows ? inherited_label(locale.text(name)) : name;
                 };
-                const std::array<std::string, 7> values = {
+                const std::array<std::string, 9> values = {
                     shown(play_fit == play_default.fit, play_fit_name(play_fit)),
                     shown(play_second == play_default.second, play_second_name(play_second, play_system())),
                     shown(play_frame == play_default.frame, play_frame_label(play_frame)),
@@ -1152,7 +1157,7 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
                         ? shown(play_palette == play_default.palette, play::gb_palettes[play_palette].name)
                         : shown(play_correction == play_default.correction, play::gb_corrections[play_correction].name),
                     system_info(play_system()).badge,
-                    play_scale_label()};
+                    play_scale_label(), "", ""};
                 // A palette's row wears its second-lightest colour, so the choice shows at a glance.
                 const uint32_t tone = play::gb_palettes[play_palette].shade[1];
                 const Color dot{uint8_t(tone >> 16), uint8_t(tone >> 8), uint8_t(tone)};
@@ -1660,34 +1665,36 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
             label(r, hints[i], 48 + dx, row + 44, 16, "muted", 480);
             draw_toggle(r, 552 + dx, row + 8, names[i], i == 0 ? preferences.animations : preferences.view_animations);
         }
-        // Three-way choices: transition style and speed.
-        auto segments = [&](int index, const char* title, const std::array<const char*, 3>& options, int selected,
-                            const char* hint) {
+        auto segments = [&](int index, const char* title, const auto& options, int selected, const char* hint) {
             int row = y + motion_row(index), dx = 28;
             move_element(uint32_t(index), dx, row, 584, 72, settings.focus == index);
             dx -= 28;
             settings_card(r, 28 + dx, row, 584, 72, settings.focus == index);
-            label(r, title, 48 + dx, row + 12, 22, "ink", 220);
-            sunken_track(r, motion_segment_x(0) + dx - 4, row + 4, 336, 42, 13);
+            const int left = motion_segment_x(index, 0) + dx, width = motion_width(index);
+            const int pitch = motion_stride(index), font = index == 2 ? 16 : 17;
+            label(r, title, 48 + dx, row + 12, index == 2 ? 18 : 22, "ink", left - dx - 56);
+            sunken_track(r, left - 4, row + 4, pitch * int(options.size()), 42, 13);
             const float slide = segment_position(index, selected);
-            raised_pill(r, motion_segment_x(0) + dx + int(std::lround(slide * 112)), row + 8, 104, 34, 10,
-                        theme.at("accent"), 0, false);
-            for (int i = 0; i < 3; i++) {
-                int x = motion_segment_x(i) + dx;
-                label(r, options[i], x + 52 - label_width(options[i], 17) / 2,
-                      centred_label_y(locale.text(options[i]), 17, row + 25), 17,
-                      std::abs(slide - i) < .5f ? "on_accent" : "ink", 96);
+            raised_pill(r, left + int(std::lround(slide * pitch)), row + 8, width, 34, 10, theme.at("accent"), 0,
+                        false);
+            for (int i = 0; i < int(options.size()); ++i) {
+                const int x = motion_segment_x(index, i) + dx;
+                label(r, options[i], x + (width - std::min(width, label_width(options[i], font))) / 2,
+                      centred_label_y(locale.text(options[i]), font, row + 25), font,
+                      std::abs(slide - i) < .5f ? "on_accent" : "ink", width);
             }
-            label(r, hint, 48 + dx, row + 47, 15, "muted", 540);
+            label(r, hint, 48 + dx, row + 47, 15, "muted", index == 2 ? 365 : 540);
+            if (index == 2) {
+                label(r, "Browse motions", 441 + dx, row + 47, 15, "accent", 150);
+            }
         };
-        const int style = preferences.view_style == ViewStyle::Push   ? 1
-                          : preferences.view_style == ViewStyle::Zoom ? 2
-                                                                      : 0;
-        segments(2, motion_titles[2], {"Spring", "Push", "Zoom"}, style,
-                 style == 1   ? "Slide into pages; slide back to return"
-                 : style == 2 ? "Pages zoom and fade in, like the DSi menu"
-                              : "Springy menu changes with a colourful wobble");
-        segments(3, motion_titles[3], {"Snappy", "Normal", "Relaxed"}, preferences.view_speed,
+        const std::array<const char*, 6> hints_by_style = {active_signature().title,
+            "Controls bounce gently into place", "Slide sideways with a soft shadow", "Pages grow and fade into focus",
+            "Lift a page from below and drop it back", "Reveal the next page with a rolling wave"};
+        const int style = int(preferences.view_style);
+        segments(2, "Style", view_style_titles, style, hints_by_style.at(size_t(style)));
+        static constexpr std::array<const char*, 3> speeds = {"Snappy", "Normal", "Relaxed"};
+        segments(3, motion_titles[3], speeds, preferences.view_speed,
                  preferences.view_speed == 0   ? "Quick, crisp transitions"
                  : preferences.view_speed == 2 ? "Slow, unhurried, very smooth transitions"
                                                : "Balanced for everyday use");

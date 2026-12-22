@@ -35,7 +35,7 @@ Systems in `NO_CHECKPOINTS` (Game & Watch, ScummVM, Flash, EasyRPG) get no Save,
 
 | Menu row | Values | `play.ini` key |
 | --- | --- | --- |
-| Game screen | Sharp fill, Whole pixels, Smooth fill | `fit` = `sharp`, `integer`, `smooth` |
+| Game screen | Sharp fill, Whole pixels, Smooth fill, 4:3 (SNES) | `fit` = `sharp`, `integer`, `smooth`, `4:3` |
 | Second screen | Companion, Info screen, Off, Swap screens, Keyboard/keypad/etc. | `second` = `companion`, `info`, `off`, `swap`, `keyboard` |
 | Bezel | Off, the system's machines, the owner's pictures | `frame` |
 | Screen colours (GB, GBC) | see [SYSTEMS.md](SYSTEMS.md#game-boy-and-game-boy-color) | `palette` = `dmg`, `pocket`, `light`, `color`, `greys`; `colour` = `gbc`, `gbc-dim`, `vivid` |
@@ -45,6 +45,8 @@ Systems in `NO_CHECKPOINTS` (Game & Watch, ScummVM, Flash, EasyRPG) get no Save,
 - A game's choices are kept in `userdata/library/<key>/play.ini` once the player confirms. It holds only keys that differ from the system default.
 - System defaults (Settings → Library → System defaults) are `userdata/system-defaults/<system>.ini`: the same keys plus `filter` (shader id). The in-game page ends with **Save as system default**.
 - The second screen's brightness (10 to 100 %) is in `userdata/emulators/rgds-play/second-screen.ini`.
+
+For SNES, open **Graphics → Game screen → 4:3** during a game. Choose **Save as system default** to use it for other SNES games too. With **Bezel → Off**, the full picture fills the 4:3 panel without cropping.
 
 ### Screen colours
 
@@ -65,7 +67,7 @@ Game Boy Color colours are the exception: the core draws them (`play/src/core/mg
 - The bridge's GL pass filters the game picture only, also for 240x160 and 160x144 textures; LCD grid presets use the game's own grid.
 - With a shader on, the player draws its game texture plainly (no render target, `rgds_shader_live`) so the pass can take that draw.
 - The companion and Info screen are never shaded.
-- A game is offered Original presets (Off, Sharp bilinear) and its own system's screens. DS looks stay with DS, 3DS and PSP games.
+- A game is offered Original presets (Off, Sharp bilinear), its own system's screens and two Pixel art presets. LCD 3x simulates RGB stripes and scales their strength with the picture. CRT Fast adds brightness-dependent scanlines and a fine phosphor mask. Both are original single-sample RGDS effects. DS looks stay with DS, 3DS and PSP games.
 - `shader_for` in `runtime/play_options.py` resolves: game choice, system default, the system's own screen, then Settings → Library → Default shader.
 
 | Id | Preset | What it does |

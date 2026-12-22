@@ -1,0 +1,43 @@
+--- a/pcsx2/IopThread/IopThreadVm.cpp
++++ b/pcsx2/IopThread/IopThreadVm.cpp
+@@ -2,6 +2,11 @@
+ // SPDX-License-Identifier: GPL-3.0+
+ 
+ #include "IopThread/IopThreadVm.h"
++#ifdef RGDS_LAG_TRIAL
++#include <algorithm>
++#include <cstdio>
++#include <cstdlib>
++#endif
+ 
+ #include "CDVD/CDVD.h"
+ #include "Common.h"
+@@ -209,6 +214,14 @@
+ 			cfg.mask = LagRule::Bit(LagRule::IdleOutstanding) | LagRule::Bit(LagRule::Stream) | LagRule::Bit(LagRule::Window);
+ 			cfg.window = kRequestWindow;
+ 			cfg.window_close_on_reply = false;
++#ifdef RGDS_LAG_TRIAL
++			// Benchmark only. The rules above exist for audio and request timing.
++			if (const char* mask = std::getenv("RGDS_LAG_MASK"))
++				cfg.mask = std::strtoul(mask, nullptr, 0) & LagRule::kAll;
++			if (const char* tight = std::getenv("RGDS_LAG_TIGHT"))
++				cfg.tight = std::clamp<s32>(std::atoi(tight), kMinLag, kMaxLag);
++			std::fprintf(stderr, "armlag mask %u tight %d\n", cfg.mask, cfg.tight);
++#endif
+ 			return cfg;
+ 		}
+ 
+@@ -245,6 +258,13 @@
+ 				params.sample_streams = SampleDeviceStreams;
+ 			params.min_slice = s_mode == IopThreadMode::Threaded ? s_min_slice : 0;
+ 			params.idle_spin_ns = s_idle_spin_ns;
++#ifdef RGDS_LAG_TRIAL
++			if (const char* slice = std::getenv("RGDS_IOP_SLICE"); slice && s_mode == IopThreadMode::Threaded)
++				params.min_slice = std::clamp<s32>(std::atoi(slice), 0, kDefaultLag);
++			if (const char* watch = std::getenv("RGDS_IOP_WATCH_US"))
++				params.idle_spin_ns = std::clamp(std::atoi(watch), 1, 5000) * 1000u;
++			std::fprintf(stderr, "armiop slice %d watch %u ns\n", params.min_slice, params.idle_spin_ns);
++#endif
+ 			params.start_ee_cycle = cpuRegs.cycle;
+ 			params.start_iop_pos = IopPosition();
+ 			params.iop_now = IopTimeNow;

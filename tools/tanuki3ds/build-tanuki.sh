@@ -9,7 +9,7 @@ log() { echo "[$(date +%T)] $*"; }
 J=${J:-6}
 
 log apt
-sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q clang-19 lld-19 libfdk-aac-dev libopengl0 libxxhash-dev libcglm-dev libzstd-dev libdrm-dev > apt.log 2>&1 || { tail apt.log; exit 1; }
+sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q clang-19 libssl-dev lld-19 libfdk-aac-dev libopengl0 libxxhash-dev libcglm-dev libzstd-dev libdrm-dev > apt.log 2>&1 || { tail apt.log; exit 1; }
 
 if [ ! -d SDL ]; then
   log clone SDL3
@@ -44,6 +44,14 @@ nice ninja -C SDL/build -j$J install > sdl-build.log 2>&1 || { tail -30 sdl-buil
 
 log build tanuki
 cd tanuki
+# The original RG DS needs the bounded presentation wait at 2x too.
+# Keep historical refs and developer checkouts reproducible. Remove our
+# patches after make so the next build can check out a clean tree.
+if [ -z "$TANUKI_KEEP" ] && [ "$(git rev-parse HEAD)" = 3f350a8e61b11edd59160608f5eebf4ad1c54fcc ]; then
+  log "applying 2x pacing, ARM64 ETC1A4 decoding, mono rendering, controls, wireless, geometry shaders, shader constants and Smash surface width"
+  git apply "$PATCH_DIR/rgds-2x.patch" "$PATCH_DIR/rgds-etc1a4.patch" "$PATCH_DIR/rgds-mono.patch" "$PATCH_DIR/rgds-controls.patch" "$PATCH_DIR/rgds-wireless.patch" "$PATCH_DIR/rgds-gsh.patch" "$PATCH_DIR/rgds-fsconst.patch" "$PATCH_DIR/rgds-smash.patch"
+  trap 'git apply -R "$PATCH_DIR/rgds-2x.patch" "$PATCH_DIR/rgds-etc1a4.patch" "$PATCH_DIR/rgds-mono.patch" "$PATCH_DIR/rgds-controls.patch" "$PATCH_DIR/rgds-wireless.patch" "$PATCH_DIR/rgds-gsh.patch" "$PATCH_DIR/rgds-fsconst.patch" "$PATCH_DIR/rgds-smash.patch"' EXIT
+fi
 # a state stores services and scheduler events by name: one savestate.c does not know would make saving fail
 for port in $(grep -rhoE '^DECL_PORT(_ARG)?\([a-z0-9_]+' src | sed 's/.*(//' | sort -u); do
   grep -q "PORT($port)" src/savestate.c || { echo "src/savestate.c: no entry for the service $port"; exit 1; }

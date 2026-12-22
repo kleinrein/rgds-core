@@ -17,6 +17,7 @@
 #include "core/cpu/jit/a64/convention.h"
 #include "core/cpu/jit/a64/emit.h"
 #include "core/cpu/jit/block_shape.h"
+#include "core/cpu/jit/const_track.h"
 #include "core/cpu/arm_decode.h"
 #include "core/cpu/cpu_cycles.h"
 #include "core/cpu/timing_mode.h"
@@ -39,6 +40,10 @@ using arm::TOp;
 constexpr u32 MAX_INSTRS = 64;
 constexpr size_t BLOCK_LIMIT = 28u << 10; // hot + cold bytes; keeps every cross-section tbnz in range
 constexpr size_t COLD_CAP = 32u << 10;
+// Room one instruction needs in a stretch's gap, hot and cold sections together
+// (runtime.cpp's STRETCH_LEAST is above it). The most one emits is 152 hot +
+// 260 cold bytes on AArch64 (GS:DD, NSMB, Pokemon White; 2026-12-04).
+constexpr size_t SPLIT_ROOM = 1024;
 constexpr u32 OFF_SPSR = offsetof(CpuContext, hot) + offsetof(JitHot, spsr);
 
 // Flag bits for the liveness pass.
@@ -713,6 +718,8 @@ public:
 
   bool run();
 
+  void set_cold_top(u8* top) { cold_top_ = top; }
+
 private:
   JitCpu& jc_;
   CpuContext& cpu_;
@@ -742,6 +749,7 @@ private:
   u32 dbytes_ = 0;  // hot bytes added by the counter itself
 
   u8* cold_buf_;
+  u8* cold_top_ = nullptr; // where the cold section ends (the far end of the stretch's free gap)
   Emitter cold_;
   Emitter* cur_;
 
@@ -853,8 +861,8 @@ private:
 
   bool finish() {
     assert(!in_cold());
-    const size_t cold_base = hot_.size();
-    blk_.hot_size = static_cast<u32>(cold_base);
+    const size_t hot_size = hot_.size();
+    blk_.hot_size = static_cast<u32>(hot_size);
     if (dslot_) {
       dslot_->hot_bytes = blk_.hot_size - dbytes_;
       dslot_->guest_instrs = dinstrs_;
@@ -862,16 +870,19 @@ private:
     if (hot_.remaining() < cold_.size() + 64) {
       return false;
     }
-    std::memcpy(hot_.cur(), cold_buf_, cold_.size());
-    hot_.set_pos(cold_base + cold_.size());
-    u8* base = hot_.base();
+    u8* const base = hot_.base();
+    u8* const cold_at = cold_top_ - cold_.size();
+    const size_t cold_base = static_cast<size_t>(cold_at - base);
+    std::memcpy(cold_at, cold_buf_, cold_.size());
+    blk_.cold = cold_at;
+    blk_.size = static_cast<u32>(hot_size + cold_.size());
     for (const Fix& f : fixes_) {
       u8* at = base + (f.at_cold ? cold_base + f.at : f.at);
       const u8* target =
           f.abs ? static_cast<const u8*>(f.abs) : base + (f.target_cold ? cold_base + f.target : f.target);
       Emitter::patch_rel(at, target);
     }
-    assert(hot_.size() >= 12 && "kill_block patches 12 bytes at the entry");
+    assert(hot_size >= 12 && "kill_block patches 12 bytes at the entry");
     for (const FmSiteRel& s : fm_sites_) {
       rt().fm_new.push_back({s.fault, s.patch, static_cast<u32>(cold_base) + s.resume_cold, s.guest});
     }
@@ -3347,6 +3358,8 @@ bool Translator::run() {
   u32 c_mem = 0, c_memfl = 0, c_memfl_intra = 0, c_fl = 0, c_fb = 0;
   u16 c_reads[16] = {}, c_writes[16] = {};
   std::vector<u32> intra_live; // liveness assuming nothing live at block end
+  DensitySlot c_ck;            // the known-address counts (its ck fields only)
+  ConstState c_known;
   if (census) {
     intra_live.assign(instrs_.size(), 0);
     u32 il = 0;
@@ -3388,9 +3401,60 @@ bool Translator::run() {
       if (thumb_ ? thumb_needs_fallback(static_cast<u16>(raw), a9_) : arm_needs_fallback(raw, a9_)) {
         ++c_fb;
       }
+      {
+        auto lit = [&](u32 a, u32& v) {
+          const u8* q = cpu_.page_table.read_ptr(a);
+          if (!q) {
+            return false;
+          }
+          std::memcpy(&v, q, 4);
+          return true;
+        };
+        const ConstMem cm = thumb_ ? const_step_thumb(c_known, static_cast<u16>(raw), instrs_[i].addr, u.writes, lit)
+                                   : const_step_arm(c_known, raw, instrs_[i].addr, u.writes, lit);
+        if (cm.mem && cm.multi) {
+          ++c_ck.n_multi;
+          if (cm.known) {
+            ++c_ck.ck_multi;
+          }
+        } else if (cm.mem) {
+          ++c_ck.n_single;
+          if (cm.known) {
+            const u32 top = cm.addr >> 24;
+            const u32 k = cm.literal ? 0 : top == 0x02 ? 1 : top == 0x04 ? 2 : (top >= 0x05 && top <= 0x07) ? 3 : 4;
+            ++c_ck.ck[k];
+            if (!cm.load) {
+              ++c_ck.ck_store[k];
+            }
+            if (k == 2 && c_ck.io_n < 6) {
+              c_ck.io_addr[c_ck.io_n++] = cm.addr | (cm.load ? 0u : 0x80000000u);
+            }
+          }
+        }
+      }
     }
   }
 
+  // The indirect entry (backend::ENTRY_SKIP): the refill of a jump here, charged before the budget test as
+  // the stub that computed it at run time did. What it reads is what a static branch to here bakes.
+  {
+    assert(hot_.size() == 0);
+    if (a9_ && !g_fast_timing) {
+      if (!thumb_) {
+        note_dep(start, mem::Timing::RETIME_CODE);
+        note_dep(start + 4, mem::Timing::RETIME_CODE);
+      } else if (start & 2) {
+        note_dep(start - 2, mem::Timing::RETIME_CODE);
+        note_dep(start + 2, mem::Timing::RETIME_CODE);
+      } else {
+        note_dep(start, mem::Timing::RETIME_CODE);
+      }
+    }
+    const u32 refill = refill_cycles(cpu_, start, thumb_);
+    assert(refill < 4096);
+    e().sub_imm(R_BUDGET, R_BUDGET, refill);
+    assert(hot_.size() == backend::ENTRY_SKIP);
+  }
   if (rt().density) {
     emit_density_bump();
   }
@@ -3408,6 +3472,18 @@ bool Translator::run() {
     dslot_->n_mem_flags_intra = static_cast<u8>(c_memfl_intra);
     dslot_->n_flags_live = static_cast<u8>(c_fl);
     dslot_->entry_flags_live = live != 0;
+    dslot_->arm9 = a9_;
+    dslot_->n_single = c_ck.n_single;
+    dslot_->n_multi = c_ck.n_multi;
+    dslot_->ck_multi = c_ck.ck_multi;
+    dslot_->io_n = c_ck.io_n;
+    for (int k = 0; k < 5; ++k) {
+      dslot_->ck[k] = c_ck.ck[k];
+      dslot_->ck_store[k] = c_ck.ck_store[k];
+    }
+    for (int k = 0; k < 6; ++k) {
+      dslot_->io_addr[k] = c_ck.io_addr[k];
+    }
   }
   emit_budget_check(key_);
   // DSi BIOS SHA-1 loop head: try the native loop first.
@@ -3433,7 +3509,8 @@ bool Translator::run() {
       end_addr = in.addr;
       break;
     }
-    if (hot_.remaining() < 8192 || cold_.remaining() < 4096) {
+    // Room for one instruction: the hot and cold sections come out of the same gap.
+    if (hot_.remaining() < cold_.size() + SPLIT_ROOM || cold_.remaining() < 4096) {
       return false;
     }
     pc_ = in.addr;
@@ -3479,13 +3556,13 @@ bool Translator::run() {
 
 } // namespace
 
-bool backend::translate_block(JitCpu& jc, u32 key, u8* buf, size_t cap, Block& b, u32& size) {
-  Emitter e(buf, cap);
+bool backend::translate_block(JitCpu& jc, u32 key, u8* buf, u8* cold_top, Block& b) {
+  Emitter e(buf, static_cast<size_t>(cold_top - buf));
   Translator t(jc, key, e, b);
+  t.set_cold_top(cold_top);
   if (!t.run()) {
     return false;
   }
-  size = static_cast<u32>(e.size());
   return true;
 }
 

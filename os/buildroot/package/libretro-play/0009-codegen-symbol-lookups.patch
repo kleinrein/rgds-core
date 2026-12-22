@@ -1,0 +1,53 @@
+Keep one reference per JIT operand so repeated symbol lookups need no atomic weak-pointer lock. Symbols have no back references. Use a non-owning alias during symbol table probes only.
+
+--- a/deps/CodeGen/include/Jitter_SymbolRef.h
++++ b/deps/CodeGen/include/Jitter_SymbolRef.h
+@@ -16,9 +16,9 @@
+ 		{
+ 		}
+ 
+-		SymbolPtr GetSymbol() const
++		const SymbolPtr& GetSymbol() const
+ 		{
+-			return m_symbol.lock();
++			return m_symbol;
+ 		}
+ 
+ 		std::string ToString() const
+@@ -43,7 +43,9 @@
+ 		}
+ 
+ 	private:
+-		WeakSymbolPtr m_symbol;
++		// Symbols hold no operand references. Own one reference for the
++		// operand lifetime and avoid atomic lock/unlock on every access.
++		SymbolPtr m_symbol;
+ 		int m_version = UNVERSIONED;
+ 	};
+ 
+--- a/deps/CodeGen/src/Jitter_SymbolTable.cpp
++++ b/deps/CodeGen/src/Jitter_SymbolTable.cpp
+@@ -28,5 +28,6 @@
+ SymbolPtr CSymbolTable::MakeSymbol(SYM_TYPE type, uint32 valueLow, uint32 valueHigh)
+ {
+ 	CSymbol symbol(type, valueLow, valueHigh);
+-	return MakeSymbol(SymbolPtr(&symbol, SymbolNullDeleter()));
++	// The lookup key is stack-local. MakeSymbol copies it on a miss.
++	return MakeSymbol(SymbolPtr(SymbolPtr(), &symbol));
+ }
+--- a/deps/CodeGen/include/Jitter_SymbolTable.h
++++ b/deps/CodeGen/include/Jitter_SymbolTable.h
+@@ -8,13 +8,6 @@
+ 	class CSymbolTable final
+ 	{
+ 	public:
+-		struct SymbolNullDeleter
+-		{
+-			void operator()(void const*) const
+-			{
+-			}
+-		};
+-
+ 		typedef std::unordered_set<SymbolPtr, SymbolHasher, SymbolComparator> SymbolSet;
+ 		typedef SymbolSet::iterator SymbolIterator;
+ 

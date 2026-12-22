@@ -8,7 +8,7 @@ void App::pictochat_top(SDL_Renderer* r, int y) {
     centered(r, "Chat", y + 216, 2, "ink");
     centered(r, "Draw and chat with nearby handhelds", y + 262, 1, "muted", 72);
     const bool on = device_status["wifi_connected"] == "1";
-    const std::string chip = on ? "Wi-Fi connected" : "No Wi-Fi: you can still draw";
+    const std::string chip = on ? "Wi-Fi connected" : "No Wi-Fi · Y for Bluetooth";
     const int width = label_width(chip, 18) + 48, left = 320 - width / 2;
     round_rect(r, left, y + 302, width, 38, 19, on ? "accent" : "slot");
     label_colour(r, chip, left + 24, y + 310, 18, on ? theme.at("on_accent") : theme.at("muted"), width - 30);
@@ -34,6 +34,20 @@ void App::chat_save_profile() {
     }
 }
 
+void App::chat_start_network() {
+    std::vector<std::string> extra;
+    if (direct.chat && direct.phase == Direct::Connected) {
+        extra = direct.network(o.preview, 49320);
+    } else if (const char* more = std::getenv("RGDS_PICTOCHAT_ARGS")) {
+        std::istringstream words(more);
+        std::string word;
+        while (words >> word) {
+            extra.push_back(word);
+        }
+    }
+    chat.helper.start(chat_helper_script(), extra); // without it the pad still works, on this handheld alone
+}
+
 void App::open_pictochat() {
     if (chat_open || launching || probe) {
         return;
@@ -50,15 +64,7 @@ void App::open_pictochat() {
     key_caps = false;
     key_accents = key_stamps = false;
     key_focus_visible = false;
-    std::vector<std::string> extra;
-    if (const char* more = std::getenv("RGDS_PICTOCHAT_ARGS")) {
-        std::istringstream words(more);
-        std::string word;
-        while (words >> word) {
-            extra.push_back(word);
-        }
-    }
-    chat.helper.start(chat_helper_script(), extra); // without it the pad still works, on this handheld alone
+    chat_start_network();
     s.StartTextInput();
     emit_sound(MenuCue::Open);
     dirty = true;
@@ -67,6 +73,9 @@ void App::open_pictochat() {
 void App::close_pictochat() {
     if (!chat_open) {
         return;
+    }
+    if (direct.chat) {
+        direct_stop();
     }
     chat.close();
     chat_open = false;
@@ -301,11 +310,17 @@ void App::chat_join(int room) {
 
 void App::chat_leave_room() {
     chat.leave();
+    if (direct.chat) {
+        direct_stop();
+    }
     emit_sound(MenuCue::Back);
     dirty = true;
 }
 
 void App::chat_lobby_bottom(SDL_Renderer* r, int y) {
+    if (direct.chat && direct.panel()) {
+        return direct_draw(r, {24, y + 70, 592, 336});
+    }
     using namespace pictochat;
     const Color tint = chat_tint();
     const Uint32 now = s.GetTicks();
@@ -398,6 +413,7 @@ void App::chat_lobby_bottom(SDL_Renderer* r, int y) {
                       preferences.animations ? 2 + int(std::lround(2 * std::sin(now * .006))) : 3);
     }
     chat_footer(r, y, "Leave", "Join", "");
+    footer_button(r, 204, y + 432, 232, "Bluetooth", "Y", false, false);
 }
 
 void App::chat_naming_bottom(SDL_Renderer* r, int y) {
@@ -455,6 +471,13 @@ void App::chat_lobby_top(SDL_Renderer* r, int y) {
     } else {
         category_icon(r, pictochat_tile, 272, y + 66, 96);
     }
+    if (direct.chat && direct.panel()) {
+        centered(r, "Nearby chat", y + 174, 2, "ink");
+        centered(r, "Connect two handhelds without a router", y + 218, 1, "muted", 72);
+        centered(r, "Open Bluetooth in both chat lobbies.", y + 300, 1, "ink", 72);
+        centered(r, "Invite on one and accept on the other.", y + 338, 1, "ink", 72);
+        return;
+    }
     centered(r, "Chat", y + 174, 2, "ink");
     centered(r,
              !chat.status.empty()        ? chat.status
@@ -466,7 +489,7 @@ void App::chat_lobby_top(SDL_Renderer* r, int y) {
     raw_label(r, chat.view == View::Naming ? edit_buffer : chat.name, 164, y + 266, 26, "ink", 360);
     label(r, "You appear like this to others", 164, y + 302, 14, "muted", 360);
     const bool up = chat.helper_up, on = chat.online;
-    const std::string state = up                      ? (on ? "Wi-Fi connected" : "No Wi-Fi: you can still draw")
+    const std::string state = up                      ? (on ? "Wi-Fi connected" : "No Wi-Fi · Y for Bluetooth")
                               : chat.helper.running() ? "Starting…"
                                                       : "Chat is unavailable: you can still draw";
     const int w = label_width(state, 18) + 60, left = 320 - w / 2;
@@ -641,7 +664,7 @@ static bool quiet_settings_top(Page page) {
 }
 
 std::string App::top_signature(Uint32 now) {
-    if (playing_world()) {
+    if (playing_world() || signature_picker()) {
         return {};
     }
     if (cc.shade.visible()) {
@@ -665,7 +688,8 @@ std::string App::top_signature(Uint32 now) {
     }
     std::ostringstream k;
     const auto accent = theme.at("accent"), background = theme.at("background");
-    if (world_visible() && preferences.animations && now - selected_at < 370) {
+    if (world_visible() && preferences.animations &&
+        (now - selected_at < 370 || (world_stage() && (pointer_down || touch_animating(now))))) {
         return {};
     }
     k << picker_focus << '|' << world_index << '|' << settings.section << '|' << home_bar_focus << '|' << world_frame
@@ -721,7 +745,7 @@ std::string App::top_signature(Uint32 now) {
 std::string App::chat_top_signature() const {
     std::ostringstream key;
     const auto accent = theme.at("accent");
-    key << int(chat.view) << '|' << chat.serial << '|' << chat.users.size() << '|' << chat.online << chat.helper_up
+    key << int(direct.phase) << '|' << int(chat.view) << '|' << chat.serial << '|' << chat.users.size() << '|' << chat.online << chat.helper_up
         << chat.helper.running() << '|' << chat.scrolled << '|' << int(chat_scroll * 2) << chat.unread << '|'
         << chat.status << '|' << chat.name << '|' << edit_buffer << '|' << chat.colour << chat.colour_auto
         << int(accent.r) << ',' << int(accent.g) << ',' << int(accent.b) << preferences.dark << preferences.pixel
@@ -982,6 +1006,12 @@ void App::chat_press(int x, int y) {
     dirty = true;
     chat_repeat_at = s.GetTicks();
     if (chat.view == View::Lobby) {
+        if (direct.chat && direct.panel()) {
+            return direct_action(y >= 344 ? (x < 320 ? 3 : 2) : (x < 320 ? 0 : 1));
+        }
+        if (y >= 432 && x >= 204 && x < 436) {
+            return direct_start(true);
+        }
         for (int i = 0; i < 4; i++) {
             if (world_chat_room(i).has(x, y)) {
                 chat_focus = i;
@@ -1151,6 +1181,12 @@ void App::chat_action(int code) {
         return;
     }
     if (chat.view == View::Lobby) {
+        if (direct.chat && direct.panel()) {
+            return direct_action(code);
+        }
+        if (code == 12) {
+            return direct_start(true);
+        }
         if (code == 3 || code == 7) {
             close_pictochat();
             return;

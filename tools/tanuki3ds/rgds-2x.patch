@@ -1,0 +1,33 @@
+--- a/src/main.c
++++ b/src/main.c
+@@ -363,6 +363,7 @@
+     bool pending_full_rate;
+     Uint64 last_submit, submit_interval; // renderer cadence before queue replacement
+     Uint64 flip0;             // when the first panel's last flip returned
++    _Atomic bool fastforward;  // sampled on the emulation thread before enqueue
+     _Atomic int held;         // frames held back for the second refresh, per stats window
+     _Atomic int flips[3];     // gaps between first-panel flips of 1, 2 and 3+ refreshes
+ } g_pt = {.pending = -1, .inuse = -1, .mu = PTHREAD_MUTEX_INITIALIZER, .cv = PTHREAD_COND_INITIALIZER};
+@@ -731,9 +732,13 @@
+         // At high scales a producer that keeps overwriting a queued pair can
+         // starve both panel swaps. Let the consumer take the pair before
+         // submitting another one. Keep the wait bounded during shutdown.
++        // At 2x on the original RG DS this also happens on full-rate games.
++        // Leave fast-forward free to replace a pending pair.
++        bool pace_2x = !full_rate || (w == 640 && h == 480 &&
++            !atomic_load_explicit(&g_pt.fastforward, memory_order_relaxed));
+         if (bench_window) {
+             while (g_pt.pending >= 0) pthread_cond_wait(&g_pt.cv, &g_pt.mu);
+-        } else if (g_pt.pending >= 0 && (render_scale() > 2 || (!full_rate && render_scale() == 2))) {
++        } else if (g_pt.pending >= 0 && (render_scale() > 2 || (pace_2x && render_scale() == 2))) {
+             struct timespec until;
+             clock_gettime(CLOCK_REALTIME, &until);
+             until.tv_nsec += 150000000L;
+@@ -1866,6 +1871,7 @@
+         }
+ 
+         if (gpu_worker_on()) {
++            atomic_store_explicit(&g_pt.fastforward, ctremu.fastforward, memory_order_relaxed);
+             gpu_worker_present(ctremu.windowW, ctremu.windowH);
+             // Finish reading spike_frame on the worker before the next input tick.
+             // Captures serialize the threads, so exclude them from throughput reports.

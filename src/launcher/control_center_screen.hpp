@@ -808,7 +808,10 @@ std::vector<std::pair<std::string, bool>> App::cc_sheet_rows(cc::Sheet sheet) {
     case cc::Sheet::PowerMode:
         return {{power_names[0], true}, {power_names[1], true}, {power_names[2], true}};
     case cc::Sheet::Sharing:
-        return {{"Off", true}, {"Open on this Wi-Fi", true}, {"Password protected", true}};
+        return {{"Off", true},
+                {"Open on this Wi-Fi", true},
+                {"Password protected", true},
+                {"Phone or computer", !kid_locked() && beam.status.job.empty()}};
     case cc::Sheet::PowerMenu:
         return {{"Sleep", hardware.sleep},
                 {cc.arm.armed(1, now) ? "Press again to restart" : "Restart", hardware.poweroff},
@@ -985,6 +988,9 @@ void App::cc_sheet_choose(int row) {
         cc_close_sheet();
         break;
     case cc::Sheet::Sharing: {
+        if (row == 3) {
+            return beam_files_open();
+        }
         const int current = device_status["sharing"] != "1" ? 0 : device_status["sharing_mode"] == "open" ? 1 : 2;
         if (row != current && !cc_busy("device.sharing-")) {
             cc_queue(row == 0 ? "device.sharing-off" : row == 1 ? "device.sharing-open" : "device.sharing-on");
@@ -2175,6 +2181,8 @@ void App::cc_draw_sheet(SDL_Renderer* r, cc::Sheet sheet, int top, double t) {
             if (sheet == cc::Sheet::PowerMenu) {
                 const CcGlyph glyph = i == 0 ? CcGlyph::Sleep : i == 1 ? CcGlyph::Restart : CcGlyph::Power;
                 cc_glyph(r, glyph, box.x + 30, cy, 20, armed ? theme.at("on_accent") : theme.at("accent"));
+            } else if (sheet == cc::Sheet::Sharing && i == 3) {
+                cc_glyph(r, CcGlyph::Beam, box.x + 30, cy, 20, theme.at("accent"));
             } else if (i == current) {
                 check_mark(r, box.x + 30, cy, theme.at("accent"));
             }

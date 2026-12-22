@@ -1,0 +1,36 @@
+--- a/common/Perf.cpp
++++ b/common/Perf.cpp
+@@ -61,16 +61,33 @@
+ 			if (s_map_file_opened)
+ 				return;
+ 
++#ifdef RGDS_TIMED_MAP
++			s_map_file_opened = true;
++			const char* prefix = std::getenv("RGDS_PROF");
++			if (!prefix || !*prefix)
++				return;
++			s_map_file = std::fopen((std::string(prefix) + ".jit").c_str(), "wx");
++#else
+ 			char file[256];
+ 			snprintf(file, std::size(file), "/tmp/perf-%d.map", getpid());
+ 			s_map_file = std::fopen(file, "wb");
+ 			s_map_file_opened = true;
++#endif
+ 			if (!s_map_file)
+ 				return;
+ 		}
+ 
++#ifdef RGDS_TIMED_MAP
++		// Each checkpoint can reuse code addresses. Keep the registration
++		// time so the report can select the right generation of each block.
++		timespec now{};
++		clock_gettime(CLOCK_MONOTONIC, &now);
++		std::fprintf(s_map_file, "%lld.%09ld ", static_cast<long long>(now.tv_sec), now.tv_nsec);
++#endif
+ 		std::fprintf(s_map_file, "%" PRIx64 " %zx %s\n", static_cast<u64>(reinterpret_cast<uintptr_t>(ptr)), size, symbol);
++#ifndef RGDS_TIMED_MAP
+ 		std::fflush(s_map_file);
++#endif
+ 	}
+ #elif defined(__linux__) && defined(ProfileWithPerfJitDump)
+ 	enum : u32

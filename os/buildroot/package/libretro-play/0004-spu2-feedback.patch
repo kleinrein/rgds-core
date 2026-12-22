@@ -1,0 +1,130 @@
+Implement SPU2 noise voices and core 1 dry mix readback. Pace block DMA
+against the sample reader so Vice City's audio calibration can complete.
+The two header/register files are normalized before patching.
+
+diff --git a/Source/iop/Iop_Spu2_Core.cpp b/Source/iop/Iop_Spu2_Core.cpp
+index 617a4b5..f1ede01 100644
+--- a/Source/iop/Iop_Spu2_Core.cpp
++++ b/Source/iop/Iop_Spu2_Core.cpp
+@@ -153,4 +153,10 @@ uint32 CCore::ReadRegisterCore(unsigned int channelId, uint32 address, uint32 va
+ 		}
+ 		break;
++	case S_NON_HI:
++		result = m_spuBase.GetNoiseMask() & 0xFFFF;
++		break;
++	case S_NON_LO:
++		result = m_spuBase.GetNoiseMask() >> 16;
++		break;
+ 	case S_ENDX_HI:
+ 		result = m_spuBase.GetEndFlags().h0;
+@@ -240,4 +246,10 @@ uint32 CCore::WriteRegisterCore(unsigned int channelId, uint32 address, uint32 v
+ 			m_spuBase.SetChannelReverbHi(static_cast<uint16>(value));
+ 			break;
++		case S_NON_HI:
++			m_spuBase.SetNoiseMask(0xFFFF, value);
++			break;
++		case S_NON_LO:
++			m_spuBase.SetNoiseMask(0xFF0000, value << 16);
++			break;
+ 		case A_KON_HI:
+ 			m_spuBase.SendKeyOn(value);
+diff --git a/Source/iop/Iop_SpuBase.cpp b/Source/iop/Iop_SpuBase.cpp
+index 231400b..63885f1 100644
+--- a/Source/iop/Iop_SpuBase.cpp
++++ b/Source/iop/Iop_SpuBase.cpp
+@@ -204,4 +204,6 @@ void CSpuBase::Reset()
+ 
+ 	m_core0OutputOffset = 0;
++	m_noiseMask = m_noisePhase = m_mixOffset = 0;
++	m_noise = 1;
+ 
+ 	m_reverbCurrAddr = 0;
+@@ -247,4 +249,8 @@ void CSpuBase::LoadState(Framework::CZipArchiveReader& archive)
+ 		m_channelOn.f = state.GetRegister32(STATE_REGS_CHANNELON);
+ 		m_channelReverb.f = state.GetRegister32(STATE_REGS_CHANNELREVERB);
++		m_mixOffset = state.GetRegister32("MIXOFFSET") & 0x3FE;
++		m_noise = state.GetRegister32("NOISESHIFT") & 0xFFFF;
++		m_noisePhase = state.GetRegister32("NOISEPHASE") & 0x1FFFF;
++		m_noiseMask = state.GetRegister32("NOISEMASK") & 0xFFFFFF;
+ 		m_reverbWorkAddrStart = state.GetRegister32(STATE_REGS_REVERBWORKADDRSTART);
+ 		m_reverbWorkAddrEnd = state.GetRegister32(STATE_REGS_REVERBWORKADDREND);
+@@ -297,4 +303,8 @@ void CSpuBase::SaveState(Framework::CZipArchiveWriter& archive)
+ 		state.SetRegister32(STATE_REGS_CHANNELON, m_channelOn.f);
+ 		state.SetRegister32(STATE_REGS_CHANNELREVERB, m_channelReverb.f);
++		state.SetRegister32("MIXOFFSET", m_mixOffset);
++		state.SetRegister32("NOISESHIFT", m_noise);
++		state.SetRegister32("NOISEPHASE", m_noisePhase);
++		state.SetRegister32("NOISEMASK", m_noiseMask);
+ 		state.SetRegister32(STATE_REGS_REVERBWORKADDRSTART, m_reverbWorkAddrStart);
+ 		state.SetRegister32(STATE_REGS_REVERBWORKADDREND, m_reverbWorkAddrEnd);
+@@ -627,4 +637,7 @@ uint32 CSpuBase::ReceiveDma(uint8* buffer, uint32 blockSize, uint32 blockAmount,
+ 		assert(m_blockWritePtr <= SOUND_INPUT_DATA_SIZE);
+ 
++		// Keep MADR in step with playback. Prefetching another full block
++		// makes the IOP see the DMA cursor one block ahead of the mixer.
++		if(m_blockReader.CanReadSamples()) return 0;
+ 		uint32 availableBytes = SOUND_INPUT_DATA_SIZE - m_blockWritePtr;
+ 		uint32 availableBlocks = availableBytes / blockSize;
+@@ -728,4 +741,15 @@ void CSpuBase::Render(int16* samples, unsigned int sampleCount)
+ 	{
+ 		int16 reverbSample[2] = {};
++		if(m_noiseMask)
++		{
++			m_noisePhase += 4 + ((m_ctrl >> 8) & 3);
++			uint32 period = 0x20000 >> ((m_ctrl >> 10) & 15);
++			if(m_noisePhase >= period)
++			{
++				m_noisePhase %= period;
++				uint32 feedback = (m_noise >> 15) ^ (m_noise >> 12) ^ (m_noise >> 11) ^ (m_noise >> 10) ^ 1;
++				m_noise = ((m_noise << 1) | (feedback & 1)) & 0xFFFF;
++			}
++		}
+ 		//Update channels
+ 		for(unsigned int i = 0; i < 24; i++)
+@@ -742,5 +766,5 @@ void CSpuBase::Render(int16* samples, unsigned int sampleCount)
+ 			else
+ 			{
+-				if(reader.IsDone())
++				if(reader.IsDone() && !(m_noiseMask & (1U << i)))
+ 				{
+ 					channel.status = STOPPED;
+@@ -758,4 +782,5 @@ void CSpuBase::Render(int16* samples, unsigned int sampleCount)
+ 
+ 			int32 readSample = reader.GetSample();
++			if(m_noiseMask & (1U << i)) readSample = static_cast<int16>(m_noise);
+ 			channel.current = reader.GetCurrent();
+ 
+@@ -785,4 +810,13 @@ void CSpuBase::Render(int16* samples, unsigned int sampleCount)
+ 		}
+ 
++		// Core 1 dry voice output is readable via SPU DMA. Each channel
++		// has a circular buffer of 512 signed 16-bit samples.
++		if(m_spuNumber == 1)
++		{
++			memcpy(m_ram + 0x3000 + m_mixOffset, samples, 2);
++			memcpy(m_ram + 0x3400 + m_mixOffset, samples + 1, 2);
++			m_mixOffset = (m_mixOffset + 2) & 0x3FF;
++		}
++
+ 		if(!m_blockReader.CanReadSamples() && (m_blockWritePtr == SOUND_INPUT_DATA_SIZE))
+ 		{
+diff --git a/Source/iop/Iop_SpuBase.h b/Source/iop/Iop_SpuBase.h
+index 1fab09e..7cea3b6 100644
+--- a/Source/iop/Iop_SpuBase.h
++++ b/Source/iop/Iop_SpuBase.h
+@@ -256,4 +256,6 @@ namespace Iop
+ 
+ 		UNION32_16 GetChannelReverb() const;
++		uint32 GetNoiseMask() const { return m_noiseMask; }
++		void SetNoiseMask(uint32 mask, uint32 value) { m_noiseMask = (m_noiseMask & ~mask) | (value & mask); }
+ 		void SetChannelReverbLo(uint16);
+ 		void SetChannelReverbHi(uint16);
+@@ -413,4 +415,8 @@ namespace Iop
+ 		uint32 m_transferAddr;
+ 		uint32 m_core0OutputOffset;
++		uint32 m_noiseMask = 0;
++		uint32 m_noise = 1;
++		uint32 m_noisePhase = 0;
++		uint32 m_mixOffset = 0;
+ 		UNION32_16 m_channelOn;
+ 		UNION32_16 m_channelReverb;

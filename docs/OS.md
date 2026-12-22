@@ -24,7 +24,7 @@ The build needs these first. It stops if one is missing or stale.
 | `build/play/device/` | `tools/build_play.py device` |
 | `build/panvk-rgds-os/` | `tools/build_panvk_rgds_os.py` |
 | `build/engines/tanuki3ds` (3DS; `--no-3ds` to skip on purpose) | `tools/tanuki3ds/stage_engine.py` |
-| `build/engines/pocket-native` (optional) | `tools/pocket_native/stage_engine.py` |
+| `build/engines/pocket-native` (optional) | [Build and stage Pocket Native](../tools/pocket_native/README.md#build-and-stage) before `make image` |
 
 Output goes to `.cache/own-os/build/`: `rgds-os.img.gz`, `rgds-os-plus.img.gz`, `rootfs.squashfs`, `Image.lz4`, both device trees, `extlinux.conf`, `u-boot-rockchip.bin` and `build-id`.
 
@@ -188,6 +188,8 @@ The RTL8821CS Bluetooth half is on UART1 and nothing starts at boot. Use Setting
 
 - `wpa_supplicant` uses `rgds/wifi.conf`; the Settings page drives its control socket (`runtime/wpa_wifi.py`), so passwords never appear in argv.
 - `rgds/wifi-off` keeps Wi-Fi off across boots.
+- [Beam hotspot](BEAM.md#without-a-router) uses `hostapd` and a separate `udhcpd` on wlan0. Reconfigure older
+  Buildroot output directories with `python3 tools/own_os_build.py --reconfigure` to include hostapd.
 - `wpa-event` gets an address on each join, keeps it across mesh access point hops and sets the clock by NTP once per boot.
 - If `wlan0` does not appear (`sdio read32 failed: -110` after a warm restart), the chip is power-cycled by unbinding `fe000000.mmc`. The same message during probe is harmless if Wi-Fi then comes up.
 - The regulatory database is [built into the kernel](BOARD.md#kernel-config).

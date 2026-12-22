@@ -1591,7 +1591,7 @@ private:
 } // namespace
 
 std::unique_ptr<View> make_keyboard(const std::string& system) {
-    if (system == "zx") {
+    if (system == "zx" || system == "zxnext") {
         return std::make_unique<Keyboard>(spectrum(), Keyboard::Spectrum);
     }
     if (system == "c64") {

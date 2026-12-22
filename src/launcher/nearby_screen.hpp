@@ -117,11 +117,13 @@ void App::nearby_save_album() {
 }
 
 #include "launcher/nearby_pocket.hpp"
+#include "launcher/nearby_direct.hpp"
 
 void App::nearby_sync(Uint32 now) {
     // The profile's folder: a switch of profile is a new identity, friends and visibility.
     const fs::path folder = o.player.empty() ? fs::path() : o.player / "nearby";
     if (folder != nearby.folder) {
+        direct_stop();
         pocket_stop();
         nearby_save_album();
         nearby_stop();
@@ -132,6 +134,11 @@ void App::nearby_sync(Uint32 now) {
         if (!nearby.friends.empty()) {
             nearby.album = nearby::read_album(folder / "stamps.tsv", nearby.friends);
         }
+    }
+    direct_tick();
+    if (direct.phase == Direct::Linking || direct.phase == Direct::Closing ||
+        (direct.phase == Direct::Connected && direct.chat)) {
+        return;
     }
     const bool want = nearby_visibility() != nearby::Off;
     if (!want) {
@@ -162,7 +169,11 @@ void App::nearby_sync(Uint32 now) {
         fs::create_directories(nearby.folder, ec);
         nearby.started_at = now;
         std::vector<std::string> args = {"--folder", nearby.folder.string()};
-        if (const char* more = std::getenv("RGDS_NEARBY_ARGS")) {
+        if (direct.phase == Direct::Connected) {
+            const auto network = direct.network(o.preview, 49330);
+            args.insert(args.end(), network.begin(), network.end());
+            args.insert(args.end(), {"--pictochat-port", "0"});
+        } else if (const char* more = std::getenv("RGDS_NEARBY_ARGS")) {
             std::istringstream words(more);
             for (std::string word; words >> word;) {
                 args.push_back(word);
@@ -351,6 +362,7 @@ void App::nearby_wave(const std::string& key) {
 }
 
 void App::nearby_forget(const std::string& key) {
+    direct_stop();
     pocket_stop();
     auto& met = nearby.pocket.met;
     met.erase(std::remove(met.begin(), met.end(), key), met.end());
@@ -398,7 +410,7 @@ std::string App::nearby_game_id(const Game& game) const {
     const std::string key = game.path.string();
     auto found = ids.find(key);
     if (found == ids.end()) {
-        found = ids.emplace(key, nearby::ds_game_id(game.path)).first;
+        found = ids.emplace(key, game.system == "3ds" ? ctr_wireless::game_id(game.path) : nearby::ds_game_id(game.path)).first;
     }
     return found->second;
 }
@@ -412,6 +424,7 @@ bool App::nearby_can_join(const nearby::Person& p) const {
 // The game a friend means, found by header whatever the file is called; null (and `other_version` when this
 // handheld has the game in another version) when there is none here.
 const Game* App::nearby_find_game(const std::string& id, const std::string& title, bool* other_version) {
+    const bool ctr = id.size() == 11 && id.rfind("CTR", 0) == 0;
     const std::string code = id.substr(0, 4);
     if (other_version) {
         *other_version = false;
@@ -419,14 +432,14 @@ const Game* App::nearby_find_game(const std::string& id, const std::string& titl
     // The same title first (one header each), then the rest of the DS games.
     for (int pass = 0; pass < 2; pass++) {
         for (const auto& g : all_games) {
-            if (g.system != "nds" || (library_title(g.title) == title) != (pass == 0)) {
+            if (g.system != (ctr ? "3ds" : "nds") || (library_title(g.title) == title) != (pass == 0)) {
                 continue;
             }
             const std::string mine = nearby_game_id(g);
             if (mine == id) {
                 return &g;
             }
-            if (other_version && mine.rfind(code, 0) == 0) {
+            if (!ctr && other_version && mine.rfind(code, 0) == 0) {
                 *other_version = true;
             }
         }
@@ -476,11 +489,11 @@ void App::nearby_join_game(const nearby::Person& p) {
 }
 
 // ---- Playing together: ask a friend to play a game, or answer them ------------------------------------------------
-// Play on a friend's row lists our DS games; the one picked goes to them as an invite, and their Control Center comes
+// Play on a friend's row lists compatible games; the one picked goes to them as an invite, and their Control Center comes
 // down with it ("Ola wants to play Mario Kart DS": Not now / Play). Their Play starts the game there and answers
 // yes, which starts it here: both look for each other and meet in a two-console session.
 bool App::nearby_can_play(const nearby::Person& p) const {
-    return nearby_allowed() && nearby_friend(p.key) && !launching;
+    return direct.phase != Direct::Connected && nearby_allowed() && nearby_friend(p.key) && !launching;
 }
 
 void App::nearby_send_play(const std::string& key, const std::string& op, const std::string& game,
@@ -506,12 +519,12 @@ void App::nearby_invite(const std::string& key) {
     }
     std::vector<Game> games;
     for (const auto& g : all_games) {
-        if (g.system == "nds" && game_allowed(g) && !nearby_game_id(g).empty()) {
+        if ((g.system == "nds" || g.system == "3ds") && game_allowed(g) && !nearby_game_id(g).empty()) {
             games.push_back(g);
         }
     }
     if (games.empty()) {
-        return notify("No DS games to play");
+        return notify("No games here.");
     }
     std::sort(games.begin(), games.end(),
               [](const Game& a, const Game& b) { return library_title(a.title) < library_title(b.title); });
@@ -772,12 +785,13 @@ void App::nearby_found_changed() {
     dirty = true;
 }
 
-// Our yes: to a request, or a request of our own. A Kid profile makes friends only with the owner's OK.
+// Our yes: to a request, or a request of our own. The owner can grant standing permission per child.
 void App::nearby_say(const std::string& key, bool yes) {
     if (!nearby_helper.running() || !nearby.status.running) {
         return;
     }
-    if (yes && active_profile().restricted && !settings_unlocked && !owner_pin().empty()) {
+    if (yes && active_profile().restricted && !active_profile().add_friends_without_pin && !settings_unlocked &&
+        !owner_pin().empty()) {
         cc_close(false);
         pin_target_page = Page::Nearby;
         pin_target_focus = 1;
@@ -838,7 +852,31 @@ const nearby::Found* App::nearby_found_row(int i) const {
 // card 0 Not now, 1 Play or Befriend.
 constexpr int nearby_wave_hit = 300000;
 
+constexpr int nearby_direct = 400006;
 void App::nearby_sheet_choose(int row) {
+    if (direct.panel() && !direct.chat) {
+        return direct_action(row);
+    }
+    if (row == nearby_direct) {
+        if (direct.phase != Direct::Connected) {
+            return direct_start(false);
+        }
+        if (direct.chat || pictochat_hidden()) {
+            return;
+        }
+        // Both players can open the pad on the existing link without a second pairing.
+        nearby_stop();
+        nearby.looking = false;
+        direct.chat = true;
+        cc_close(false);
+        open_pictochat();
+        if (chat_open) {
+            chat_join(0);
+        } else {
+            direct_stop();
+        }
+        return;
+    }
     if (const int card = nearby_card()) {
         if (row != 0 && row != 1) {
             return;
@@ -925,6 +963,12 @@ void App::nearby_sheet_choose(int row) {
 }
 
 void App::nearby_sheet_key(int code) {
+    if (direct.panel() && !direct.chat) {
+        return direct_action(code);
+    }
+    if (code == 12 && nearby.stamp_key.empty() && !nearby_card()) {
+        return nearby_sheet_choose(nearby_direct);
+    }
     if (!nearby_card() && !nearby.stamp_key.empty()) {
         if (code == 12) {
             return nearby_sheet_choose(nearby_walk);
@@ -1001,6 +1045,13 @@ int App::nearby_sheet_hit(int x, int y) {
     if (!point_in(box, x, y)) {
         return -1;
     }
+    if (direct.panel() && !direct.chat) {
+        return y >= box.y + box.h - 62 ? (x < 320 ? 3 : 2) : (x < 320 ? 0 : 1);
+    }
+    if (nearby_visibility() != nearby::Off && !nearby_card() && nearby.stamp_key.empty() &&
+        y < box.y + cc_list_head && x < box.x + 260) {
+        return nearby_direct;
+    }
     if (!nearby_card() && !nearby.stamp_key.empty()) {
         if (nearby.pocket.confirm) {
             return y < box.y + box.h - 62 ? -1 : x < box.x + box.w / 2 ? nearby_walk : nearby_begin;
@@ -1048,6 +1099,9 @@ int App::nearby_sheet_hit(int x, int y) {
 }
 
 void App::nearby_draw_sheet(SDL_Renderer* r, SDL_Rect box, bool live) {
+    if (direct.panel() && !direct.chat) {
+        return direct_draw(r, box);
+    }
     const Uint32 now = s.GetTicks();
     const auto& st = nearby.status;
     const Color accent = theme.at("accent");
@@ -1063,14 +1117,21 @@ void App::nearby_draw_sheet(SDL_Renderer* r, SDL_Rect box, bool live) {
     }
     // The header: the symbol, the name, who sees us, and the switch.
     cc_glyph(r, CcGlyph::Nearby, box.x + 30, box.y + 30, 24, accent);
-    label(r, "Nearby", box.x + 54, box.y + 9, 22, "ink", 200);
+    label(r, "Nearby", box.x + 54, box.y + 9, 22, "ink", 112);
+    if (on && nearby.stamp_key.empty() && !nearby_card() && (direct.phase != Direct::Connected || !pictochat_hidden())) {
+        const int left = box.x + 146;
+        secondary_button(r, left, box.y + 11, 122, 36, 18, pressing && cc.press == nearby_direct);
+        label(r, direct.phase == Direct::Connected ? "Y  Chat" : "Y  Bluetooth", left + 10, box.y + 19, 16,
+              "ink", 106);
+    }
     const std::string sub = !nearby_allowed()                         ? locale.text("Not on this profile")
                             : !on                                     ? locale.text("Off")
+                            : direct.phase == Direct::Connected        ? locale.text("Direct link")
                             : st.running && !st.online                ? locale.text("Not on Wi-Fi")
-                            : nearby_visibility() == nearby::Everyone ? locale.text("Visible to everyone")
-                                                                      : locale.text("Visible to friends");
+                            : nearby_visibility() == nearby::Everyone ? locale.text("Everyone")
+                                                                      : locale.text("Friends");
     const bool book = on && !nearby.friends.empty() && !nearby_card();
-    raw_label(r, sub, box.x + 54, box.y + 36, 14, "muted", box.w - 54 - (book ? 316 : 150));
+    raw_label(r, sub, box.x + 54, box.y + 36, 14, "muted", on && !nearby_card() ? 90 : box.w - 204);
     if (book) {
         const int bx = box.x + box.w - 310;
         secondary_button(r, bx, box.y + 11, 164, 36, 18, pressing && cc.press == nearby_book);
@@ -1184,12 +1245,15 @@ void App::nearby_draw_sheet(SDL_Renderer* r, SDL_Rect box, bool live) {
             hint = locale.text("Turn it on to see friends and befriend handhelds on the same Wi-Fi.");
         } else if (!st.running) {
             lead = locale.text("Starting…");
+        } else if (direct.phase == Direct::Connected) {
+            lead = locale.text("Connected");
+            hint = locale.text("Press Y on both handhelds to chat.");
         } else if (!st.online) {
             lead = locale.text("Not on Wi-Fi");
-            hint = locale.text("Join the same Wi-Fi network as the other handheld.");
+            hint = locale.text("Press Y on both handhelds to connect by Bluetooth.");
         } else {
             lead = locale.text("Looking for handhelds nearby…");
-            hint = locale.text("The other RG DS needs to be awake, on this Wi-Fi, with Nearby on.");
+            hint = locale.text("Use the same Wi-Fi or press Y on both handhelds.");
         }
         const int ty = cy + 50;
         raw_label(r, lead, cx - std::min(box.w - 40, label_width(lead, 18, false)) / 2, ty, 18, "ink", box.w - 40);

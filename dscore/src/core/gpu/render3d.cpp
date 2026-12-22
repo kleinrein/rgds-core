@@ -4572,11 +4572,11 @@ struct GpuTrace {
     const vk::Lean::Stats st = lean.stats(true);
     std::fprintf(
         stderr,
-        "gpu3d trace: build %.2f ms/frame, submit %.2f (slot wait %.2f, prep %.2f, record %.2f, queue %.2f), compositor wait %.2f (max %.2f), waits %u/%u, refused %u; newest %u lagged %u stalled %u nolag %u; gpu %.2f ms (%u timed); latency %.2f ms (%u exact); read gap %.2f ms; %.0f draws/frame; direct %u (fog inert %u)\n",
+        "gpu3d trace: build %.2f ms/frame, submit %.2f (slot wait %.2f, prep %.2f, record %.2f, queue %.2f), compositor wait %.2f (max %.2f), waits %u/%u, refused %u; newest %u lagged %u stalled %u nolag %u; gpu %.2f ms (%u timed); latency %.2f ms (%u exact); read gap %.2f ms; %.0f draws/frame; direct %u (fog inert %u, by polygon %u)\n",
         build_ms / frames, submit_ms / frames, st.slot_wait_ms / frames, st.prep_ms / frames, st.record_ms / frames,
         st.queue_ms / frames, wait_ms / frames, wait_max, waited, frames, refused, st.newest, st.lagged, st.stalled,
         st.nolag, st.timed ? st.gpu_ms / st.timed : 0.0, st.timed, st.lat_n ? st.lat_ms / st.lat_n : 0.0, st.lat_n,
-        st.gap_n ? st.gap_ms / st.gap_n : 0.0, static_cast<double>(draws) / frames, st.direct, st.fog_inert);
+        st.gap_n ? st.gap_ms / st.gap_n : 0.0, static_cast<double>(draws) / frames, st.direct, st.fog_inert, st.vfog);
     build_ms = submit_ms = wait_ms = wait_max = 0;
     frames = waited = refused = draws = 0;
   }

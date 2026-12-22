@@ -101,6 +101,59 @@ inline bool opaque_panel_row(u32 scale, const Engine2D::EnhancedPlan& plan, cons
   return true;
 }
 
+// The same for the 1024x768 picture, four panel pixels a DS pixel. At 2x and 4x (S2 = 4, 8 half texels a DS pixel) panel
+// pixels are whole texels, top == bottom; between them the four taps of rgds::SamplePlan.
+template <u32 S2> inline void resolve_opaque_1024(const u32* top, const u32* bottom, u32* __restrict dst) {
+  for (u32 x = 0; x < SCREEN_W; ++x) {
+    for (u32 p = 0; p < 4; ++p) {
+      if constexpr (S2 == 4 || S2 == 8) {
+        dst[4 * x + p] = top[x * S2 / 2 + p * S2 / 8];
+      } else {
+        const u32 a = x * S2 / 2 + (4 * p + 1) * S2 / 32, b = x * S2 / 2 + (4 * p + 3) * S2 / 32;
+        dst[4 * x + p] = average_rgb666(top[a], top[b], bottom[a], bottom[b]);
+      }
+    }
+  }
+  for (u32 p = 0; p < 4 * SCREEN_W; ++p) {
+    dst[p] = panel_pixel(dst[p]);
+  }
+}
+
+inline bool opaque_panel_row_1024(u32 scale, const Engine2D::EnhancedPlan& plan, const u32* top, const u32* bottom,
+                                  u32* dst) {
+  if (scale < 2 || scale > 5) {
+    return false;
+  }
+  u32 coverage = ~0u;
+  for (u32 i = 0; i < SCREEN_W * scale; ++i) {
+    coverage &= top[i] & bottom[i];
+  }
+  if ((coverage >> 24) != 31) {
+    return false;
+  }
+  switch (scale) {
+  case 2:
+    resolve_opaque_1024<4>(top, bottom, dst);
+    break;
+  case 3:
+    resolve_opaque_1024<6>(top, bottom, dst);
+    break;
+  case 4:
+    resolve_opaque_1024<8>(top, bottom, dst);
+    break;
+  case 5:
+    resolve_opaque_1024<10>(top, bottom, dst);
+    break;
+  }
+  for (u32 x = 0; x < SCREEN_W; ++x) {
+    if (plan.op[x] == Engine2D::Keep2D) {
+      const u32 pixel = panel_pixel(plan.constant[x]);
+      dst[4 * x] = dst[4 * x + 1] = dst[4 * x + 2] = dst[4 * x + 3] = pixel;
+    }
+  }
+  return true;
+}
+
 // Direct colour (BGR555, bit 15 ignored) resolves by arithmetic, not table:
 // `direct_table()` is a sentinel the resolve kernels compare against.
 const Pixel* direct_table();

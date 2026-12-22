@@ -556,11 +556,25 @@ void App::reset_after_sleep() {
 }
 
 void App::sleep_now(bool lid) {
+    direct_stop();
     pocket_stop();
     if (!hardware.sleep) {
         status = "Sleep unavailable on this device";
         dirty = true;
         return;
+    }
+    if (beam_hotspot) {
+        port_files_close();
+        back_to(Page::Library);
+    }
+    while (direct_helper.running()) {
+        direct_tick();
+        s.Delay(10);
+    }
+    // Power takes wlan0 down for suspend. Finish restoring its previous state first.
+    if (beam_restoring > 0) {
+        while (waitpid(beam_restoring, nullptr, 0) < 0 && errno == EINTR) {}
+        beam_restoring = -1;
     }
     flush_return_controls();
     flush_volume();

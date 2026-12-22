@@ -9,13 +9,17 @@ bool App::world_stage() const {
 void App::world_characters(SDL_Renderer* r, int y, int opacity) {
     using H = World::HomeView;
     const double t = preferences.animations ? world_frame * .001 : 0.;
+    const auto touch = world_stage() ? world_response() : WorldResponse{};
+    const double energy = touch.energy;
     if (world().home_view == H::Friends) {
         for (int cx : {124, 511}) {
-            const bool blink = std::fmod(t + (cx == 124 ? 0. : 1.4), 3.2) > 3.02;
+            const double phase = std::fmod(t + (cx == 124 ? 0. : 1.4), 3.2);
+            const double open = ViewMotion::ease(std::abs(phase - 3.06) / .13);
             for (int sign : {-1, 1}) {
-                const int x = cx + sign * 33, h = blink ? 4 : 24;
-                alpha_round(r, x - 9, y + 192 - h / 2, 18, h, 9, {83, 43, 61}, opacity);
-                if (!blink) {
+                const int x = cx + sign * 33 + int(energy * (touch.x - cx) / 60);
+                const int h = 4 + int(std::lround(20 * open * (1 - .76 * energy)));
+                alpha_round(r, x - 9, y + 192 - h / 2, 18, h, h / 2 > 9 ? 9 : h / 2, {83, 43, 61}, opacity);
+                if (open > .78 && h > 18) {
                     alpha_round(r, x - 6, y + 184, 7, 7, 3, {255, 255, 255}, opacity);
                     alpha_round(r, x + 2, y + 195, 4, 4, 2, {255, 232, 221}, opacity);
                 }
@@ -23,7 +27,7 @@ void App::world_characters(SDL_Renderer* r, int y, int opacity) {
         }
     } else if (world().home_view == H::Palace) {
         for (auto [x, top] : {std::pair{224, 78}, {416, 78}, {320, 35}, {320, 94}}) {
-            const int d = 6 + int(5 * std::sin(4 * t + x + top));
+            const int d = 6 + int(5 * std::sin(4 * t + x + top) + 11 * energy);
             blend_rect(r, x - d, y + top - 1, d * 2, 3, {255, 252, 214}, opacity);
             blend_rect(r, x - 1, y + top - d, 3, d * 2, {255, 252, 214}, opacity);
         }
@@ -33,7 +37,7 @@ void App::world_characters(SDL_Renderer* r, int y, int opacity) {
             for (int i = 0; i < 5; ++i) {
                 const double u = std::fmod(t * .85 + .2 * i, 1.);
                 const int x = 195 + sign * (137 + int(50 * u));
-                const int top = y + 233 - int((54 + 11 * (i % 3)) * 4 * u * (1 - u));
+                const int top = y + 233 - int((54 + 11 * (i % 3) + 52 * energy) * 4 * u * (1 - u));
                 const int w = 6 + i;
                 alpha_round(r, x, top, w, w + 4, w / 2, {255, 255, 242}, opacity);
                 alpha_round(r, x + 2, top + 3, w - 4, w - 2, 3, {61, 199, 223}, opacity);
@@ -47,7 +51,8 @@ void App::world_motion(SDL_Renderer* r, int y, double t) {
     s.SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
     using H = World::HomeView;
     const auto view = world().home_view;
-    const double pulse = world_pop();
+    const auto touch = world_response();
+    const double pulse = std::max(world_pop(), touch.energy);
     const Color gold{255, 215, 131}, ice{149, 255, 244}, white{255, 255, 247};
     auto stroke = [&](int x, int a, int u, int b, Color c, int alpha) {
         s.SetRenderDrawColor(r, c.r, c.g, c.b, alpha);
@@ -73,7 +78,7 @@ void App::world_motion(SDL_Renderer* r, int y, double t) {
     } else if (view == H::Sky || view == H::Records) {
         const bool vinyl = view == H::Records;
         for (int i = 0; i < 3; ++i) {
-            const double angle = (vinyl ? 3.49 : .48 + .23 * i) * t + 2.094 * i + pulse * .33;
+            const double angle = (vinyl ? 3.49 : .48 + .23 * i) * t + 2.094 * i + pulse * (vinyl ? 1.24 : .64);
             const int radius = vinyl ? 108 + 33 * i : 129 + 54 * i;
             for (int j = 0; j < 24; ++j) {
                 double a = angle - j * .023;
@@ -118,7 +123,7 @@ void App::world_motion(SDL_Renderer* r, int y, double t) {
     } else if (view == H::Stations) {
         // Track sleepers fan outward from the vanishing point.
         for (int i = 0; i < 15; ++i) {
-            double u = std::fmod(i / 15. + t * .82, 1.);
+            double u = std::fmod(i / 15. + t * .82 + touch.energy * .12, 1.);
             u *= u;
             int x = 638 - int(654 * u), top = 298 + int(121 * u);
             stroke(x, top, x + int(136 * u), top + int(13 * u), gold, int(190 * u));
@@ -140,7 +145,7 @@ void App::world_motion(SDL_Renderer* r, int y, double t) {
         alpha_round(r, 503, y + 56, 35, 35, 17, {255, 61, 31}, int(67 + 65 * std::sin(5 * t)));
     } else if (view == H::Letters) {
         for (int i = 0; i < 20; ++i) {
-            const double u = std::fmod(t * .15 + 1 - i * .012, 1.);
+            const double u = std::fmod(t * .15 + 1 + touch.energy * .16 - i * .012, 1.);
             const int x = int(710 * u) - 32, top = 261 + int(74 * std::sin(u * 9 - 2) - 122 * u);
             if (i) {
                 blend_rect(r, x, top + y, 5, 3, {27, 72, 112}, 200 - i * 9);
@@ -153,8 +158,9 @@ void App::world_motion(SDL_Renderer* r, int y, double t) {
     } else if (view == H::Pond || view == H::Pool || world().reef()) {
         for (int i = 0; i < 5; ++i) {
             const double u = std::fmod(t * .53 + i * .31, 1.);
-            const int cx = 66 + i * 122, cy = view == H::Pool ? 313 + i % 3 * 37 : 120 + (i * 71) % 250;
-            const int w = 6 + int(51 * u + pulse * 9);
+            const int cx = 66 + i * 122 + int((touch.x - 320) * .10 * touch.energy),
+                      cy = view == H::Pool ? 313 + i % 3 * 37 : 120 + (i * 71) % 250;
+            const int w = 6 + int(51 * u + pulse * 23);
             int x = cx + w, top = cy;
             for (int j = 1; j <= 24; ++j) {
                 int nx = cx + int(w * std::cos(j * .261799)), ny = cy + int(w * .24 * std::sin(j * .261799));
@@ -168,7 +174,7 @@ void App::world_motion(SDL_Renderer* r, int y, double t) {
         for (int side : {-1, 1}) {
             int x = 320 + side * 162, top = side < 0 ? 82 : 288;
             for (int i = 0; i < 16; ++i) {
-                const double a = i * .392699 + side * (t * .56 + pulse * .24);
+                const double a = i * .392699 + side * (t * .56 + pulse * .96);
                 stroke(x + int(14 * std::cos(a)), top + int(14 * std::sin(a)), x + int(25 * std::cos(a)),
                        top + int(25 * std::sin(a)), gold, 202);
             }
@@ -179,9 +185,9 @@ void App::world_motion(SDL_Renderer* r, int y, double t) {
         for (int i = 0; i < 42; ++i) {
             double u = std::fmod(i * .618 + t * .51, 1.);
             const int cx = view == H::Arcade ? 320 : view == H::Trail ? 214 : 247;
-            const int x = cx + int((24 + 83 * u) * std::sin(i * 37 + t * 1.9));
+            const int x = cx + int((24 + 83 * u + 54 * touch.energy) * std::sin(i * 37 + t * 1.9));
             int top = view == H::Arcade ? 327 : view == H::Trail ? 348 : 207;
-            blend_rect(r, x, y + top + int(76 * u), 4 + i % 19, 2,
+            blend_rect(r, x, y + top + int(76 * u - 45 * touch.energy), 4 + i % 19, 2,
                        view == H::Arcade ? Color{255, 92, 193}
                        : i % 2           ? gold
                                          : ice,
@@ -244,7 +250,19 @@ void App::world_background(SDL_Renderer* r, int y, int height, bool lower) {
         }
         return;
     }
+    const auto touch = hero ? world_response() : WorldResponse{};
+    const double reaction = std::max(world_pop(), touch.energy);
     if (pack.finish == World::Finish::LCD && !world_board()) {
+        if (touch.energy > 0) {
+            // The pixel banks light up outwards from the touched column.
+            for (int i = 0; i < 32; ++i) {
+                int x = 8 + 20 * i;
+                int bars = int(touch.energy * std::max(0., 6. - std::abs(x - touch.x) / 44.));
+                for (int j = 0; j < bars; ++j) {
+                    blend_rect(r, x, y + 390 - 9 * j, 12, 6, theme.at("accent"), 220 - 18 * j);
+                }
+            }
+        }
         if (hero && preferences.animations && pearl_at) {
             const double u = (s.GetTicks() - pearl_at) / 230.;
             if (u < 1) {
@@ -282,19 +300,21 @@ void App::world_background(SDL_Renderer* r, int y, int height, bool lower) {
             }
         }
     } else if (hero && pack.finish == F::Terminal) {
-        const int scan = y + 14 + int(std::fmod(t * 85, 390.));
-        blend_rect(r, 0, scan - 10, 640, 11, {22, 255, 93}, 22);
-        blend_rect(r, 0, scan, 640, 1, {97, 255, 112}, 168);
-        const double level = 12 + 26 * world_pop();
+        const int scan = y + 14 + int((1 - touch.energy) * std::fmod(t * 85, 390.) + touch.energy * touch.y * .8);
+        blend_rect(r, 0, scan - 10, 640, 11, pack.grade.strength ? theme.at("accent") : Color{22, 255, 93}, 22);
+        blend_rect(r, 0, scan, 640, 1, pack.grade.strength ? theme.at("accent") : Color{97, 255, 112}, 168);
+        const double level = 12 + 26 * reaction;
         for (int i = 0; i < 20; ++i) {
             const int h = 4 + int(level * (1 + std::sin(t * 5 + i * 1.92)));
             blend_rect(r, 478 + 7 * i, y + 395 - h, 4, h, theme.at("accent"), 188);
         }
     } else if (hero && pack.finish == F::Neon) {
         for (int i = 0; i < 4; ++i) {
-            const int x = int(std::fmod(t * (32 + 14 * i) + i * 247, 720.)) - 40;
+            const int x = int(std::fmod(t * (32 + 14 * i) + i * 247 + touch.energy * (112 + 28 * i), 720.)) - 40;
             const int lane = y + 66 + i * 54;
-            const auto colour = i % 2 ? Color{255, 71, 190} : Color{79, 246, 255};
+            const auto colour = pack.grade.strength ? theme.at(i % 2 ? "accent" : "ink")
+                                : i % 2             ? Color{255, 71, 190}
+                                                    : Color{79, 246, 255};
             blend_rect(r, x - 31, lane, 34, 2, colour, 128);
             blend_rect(r, x - 6, lane - 2, 12, 5, colour, 182);
             blend_rect(r, x, lane, 5, 2, {255, 255, 255}, 255);
@@ -305,21 +325,21 @@ void App::world_background(SDL_Renderer* r, int y, int height, bool lower) {
             const int x = 320 + side * 106;
             alpha_round(r, x - 6, y + 176, 12, 12, 6, {81, 44, 15}, 238);
             alpha_round(r, x - 5, y + 176, 10, 10, 5, {228, 171, 85}, 255);
-            alpha_round(r, x - 3, y + 177, 5, 4, 2, {255, 248, 190}, 133 + int(world_pop() * 121));
+            alpha_round(r, x - 3, y + 177, 5, 4, 2, {255, 248, 190}, 133 + int(reaction * 121));
         }
     } else if (hero && pack.reef() && home_menu && settings.page == Page::Library) {
         for (int i = 0; i < 3; ++i) {
             const double phase = t * .46 + i * .57;
             const int side = home_selected % 2 ? 1 : -1;
-            const int cx = 320 + side * (164 + i * 46 + int(17 * std::sin(phase)));
-            world_fish(r, cx, y + 208 + i * 31 + int(7 * std::cos(phase * 3)) - int(world_pop() * 8), 44 - i * 5, i,
+            const int cx = 320 + side * (164 + i * 46 + int(17 * std::sin(phase)) - int((105 - i * 18) * touch.energy));
+            world_fish(r, cx, y + 208 + i * 31 + int(7 * std::cos(phase * 3)) - int(reaction * 21), 44 - i * 5, i,
                        side < 0);
         }
     }
     if (hero && pack.finish == F::Standard && !pack.reef() && home_menu && settings.page == Page::Library &&
         preferences.animations) {
         // A drowsy companion. Choosing a cartridge interrupts its sleep.
-        const double p = world_pop();
+        const double p = reaction;
         if (p > .05) {
             ui_icon(r, SettingsIcon::Heart, 322, y + 218 - int(30 * p), 16 + int(10 * p), "accent");
         } else {
@@ -335,8 +355,38 @@ void App::world_background(SDL_Renderer* r, int y, int height, bool lower) {
     if (hero && ((settings.page == Page::Library && home_bar_focus < 0) || world_board())) {
         // Keep pixel art at native scale. Glass expands and leather settles into its mount.
         const double pulse = world_pop();
-        const int size = pack.icon_size + 2 * int(pulse * (pack.finish == F::Leather ? -4 : pack.glass ? 5 : 0));
-        const int cx = pack.icon_x, cy = y - 48 + pack.icon_y + int(pack.drift * std::sin(t * 1.7));
+        const int size = std::max(16, pack.icon_size + touch.grow +
+                                          2 * int(pulse * (pack.finish == F::Leather ? -4
+                                                           : pack.glass              ? 5
+                                                                                     : 0)));
+        const int cx = pack.icon_x + touch.dx;
+        const int lift = pack.finish == F::Leather || pack.finish == F::Terminal ? 0 : int(std::lround(5 * pulse));
+        const int cy = y - 48 + pack.icon_y + touch.dy + int(std::lround(pack.drift * std::sin(t * 1.7))) - lift;
+        if (preferences.animations && selected_at && !view_motion.running && pack.finish != F::LCD) {
+            const double age = (s.GetTicks() - selected_at) / 440.;
+            // Stagger the glints around the icon, keeping the centre clear.
+            for (int i = 0; i < 8 && age < 1; ++i) {
+                const double u = (age - (i % 3) * .07) / .86;
+                if (u <= 0 || u >= 1) {
+                    continue;
+                }
+                const double a = i * .785398 + .36 * u;
+                const double radius = size * .58 + 10 + (20 + 4 * (i % 3)) * ViewMotion::ease_back(u);
+                const int px = cx + int(std::lround(radius * std::cos(a)));
+                const int py = cy + int(std::lround(radius * std::sin(a) + 12 * u * u));
+                const double shine = std::sin(3.14159265 * u);
+                const int d = 1 + int(4 * shine), alpha = int(225 * shine);
+                const Color hue = i % 2 ? theme.at("accent") : theme.at("ink");
+                if (pack.finish == F::Terminal || pack.finish == F::Neon) {
+                    blend_rect(r, px - d, py, 2 * d, 3, hue, alpha);
+                } else if (pack.glass) {
+                    alpha_round(r, px - d, py - d, d * 2, d * 2, d, {219, 254, 255}, alpha);
+                } else {
+                    blend_rect(r, px - d, py - 1, 2 * d, 2, hue, alpha);
+                    blend_rect(r, px - 1, py - d, 2, 2 * d, hue, alpha);
+                }
+            }
+        }
         const int x = cx - size / 2, top = cy - size / 2;
         if (pack.finish != F::Standard) {
             if ((pack.finish != F::Leather && pack.finish != F::Orchard && pack.finish != F::Frost) ||
@@ -675,7 +725,7 @@ std::vector<App::HomeTile> App::world_tiles() const {
         const auto at = std::find(items.begin(), items.end(), home_selected);
         const int active = at == items.end() ? 0 : int(at - items.begin());
         const double u = preferences.animations && pearl_at ? std::min(1., (s.GetTicks() - pearl_at) / 170.) : 1.;
-        const int slide = int(pearl_shift * (1 - u) * (1 - u) * (1 - u));
+        const int slide = int(std::lround(pearl_shift * (1 - u) * (1 - u) * (1 - .4 * u)));
         // Preserve logical order for the page dots and D-pad, wrapping only the visual distance.
         const int count = int(items.size());
         for (int i = 0; i < count; ++i) {
@@ -712,11 +762,11 @@ double App::world_pop() const {
     if (!preferences.animations) {
         return 0;
     }
-    const double t = std::min(1.0, (s.GetTicks() - selected_at) / 340.0);
+    const double t = std::min(1.0, (s.GetTicks() - selected_at) / 380.0);
     if (view_motion.running) {
         return 0;
     }
-    return (1 - t) * (1 - t) * t * 6.75;
+    return t < .3 ? ViewMotion::ease(t / .3) : 1 - ViewMotion::ease((t - .3) / .7);
 }
 
 void App::world_orb(SDL_Renderer* r, int x, int y, int size, bool selected) {
@@ -759,6 +809,11 @@ void App::world_case(SDL_Renderer* r, SDL_Rect b, bool selected, bool cartridge)
         if (selected) {
             rect(r, x + 3, y + 6, 4, h - 12, "accent");
         }
+        return;
+    }
+    if (world().dark_lcd()) {
+        round_rect(r, x, y, w, h, radius, edge);
+        round_rect(r, x + 2, y + 2, w - 4, h - 4, radius - 2, face);
         return;
     }
     if (world().finish == F::LCD) {
@@ -848,9 +903,13 @@ void App::world_tile(SDL_Renderer* r, int y, const HomeTile& tile) {
     const double pop = selected ? world_pop() : 0;
     b.y += y;
     move_element(uint32_t(id), b.x, b.y, b.w, b.h, selected);
+    const auto response = world_response(&tile, true);
+    response.move(b);
     const int cx = b.x + b.w / 2;
-    b.y += pressed ? 3 : 0;
     auto icon = [&](int x, int top, int size) {
+        x -= response.grow / 2;
+        top -= response.grow / 2;
+        size = std::max(12, size + response.grow);
         if (recent) {
             game_icon(r, *summary.groups[0].last_game, x, top, size);
         } else {
@@ -865,7 +924,18 @@ void App::world_tile(SDL_Renderer* r, int y, const HomeTile& tile) {
         }
         if (selected) {
             const int pad = 6 + int(3 * pop);
-            alpha_round(r, b.x - pad, b.y - pad, 120 + 2 * pad, 120 + 2 * pad, 16, {22, 203, 233}, 255);
+            if (world().dark_lcd()) {
+                const Color pink = theme.at("accent");
+                for (int i = 9; i > 0; i -= 3) {
+                    const int d = pad + i;
+                    alpha_round(r, b.x - d, b.y - d, b.w + 2 * d, b.h + 2 * d, 14 + i, pink, 49 - i * 4);
+                }
+                round_rect(r, b.x - pad, b.y - pad, b.w + 2 * pad, b.h + 2 * pad, 14, "accent");
+                alpha_round(r, b.x - pad + 1, b.y - pad + 1, b.w + 2 * pad - 2, b.h + 2 * pad - 2, 13, {255, 181, 220},
+                            65);
+            } else {
+                alpha_round(r, b.x - pad, b.y - pad, 120 + 2 * pad, 120 + 2 * pad, 16, {22, 203, 233}, 255);
+            }
         }
         world_case(r, b, false, false);
         const int size = selected ? 94 : 80;
@@ -1163,6 +1233,9 @@ bool App::world_icon(SDL_Renderer* r, const std::string& name, int x, int y, int
 
 // Text on a world_gel capsule.
 Color App::world_gel_ink(bool active) const {
+    if (world().dark_lcd()) {
+        return theme.at(active ? "on_accent" : "ink");
+    }
     if (world().finish == World::Finish::Orchard || world().finish == World::Finish::Frost) {
         return theme.at(active ? "on_accent" : "ink");
     }
@@ -1177,6 +1250,11 @@ void App::world_gel(SDL_Renderer* r, SDL_Rect b, bool active) {
         const int rad = std::min(world().radius, h / 2);
         alpha_round(r, x, y, w, h, rad, theme.at(active ? "panel" : "accent"), 255);
         alpha_round(r, x + 2, y + 2, w - 4, h - 4, rad - 2, theme.at(active ? "accent" : "panel"), 255);
+        return;
+    }
+    if (world().dark_lcd()) {
+        round_rect(r, x, y, w, h, world().radius, active ? "accent" : "line");
+        round_rect(r, x + 2, y + 2, w - 4, h - 4, world().radius - 2, active ? "accent" : "panel");
         return;
     }
     if (world().finish == World::Finish::LCD) {

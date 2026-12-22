@@ -205,6 +205,65 @@ void App::animated_page(SDL_Renderer* renderer, int y) {
     view_animation_frames++;
 }
 
+#include "launcher/signature_preview.hpp"
+
+void App::draw_reveal(SDL_Renderer* renderer, SDL_Texture* front, int view_width, int view_height, SDL_Rect area,
+                      const ViewMotion& motion, Uint32 now) {
+    const bool themed = motion.style == ViewStyle::Theme;
+    const bool horizontal = themed && motion.signature->horizontal;
+    const bool back = motion.travel == ViewTravel::Back;
+    const double p = motion.fade(now);
+    const int intensity = int(std::lround(4 * p * (1 - p) * 255));
+    s.SetTextureColorMod(front, 255, 255, 255);
+    constexpr int step = ViewMotion::wave_strip;
+    std::array<SDL_Rect, 2 * 640 / step> edge{};
+    int count = 0;
+    s.SetTextureBlendMode(front, SDL_BLENDMODE_NONE);
+    s.SetTextureAlphaMod(front, 255);
+    for (int i = 0; i < (horizontal ? 480 : 640); i += step) {
+        ThemeMotion::Band band;
+        if (themed) {
+            band = motion.theme_band(i, now);
+        } else {
+            const int h = motion.wave_height(i, now);
+            band = back ? ThemeMotion::Band{0, h} : ThemeMotion::Band{480 - h, 480};
+        }
+        const int size = band.last - band.first;
+        if (!size) {
+            continue;
+        }
+        auto strip = [&](int start, int length) {
+            return horizontal ? SDL_Rect{start, i, length, step} : SDL_Rect{i, start, step, length};
+        };
+        auto dst = strip(band.first, size);
+        const int x = dst.x * view_width / 640, top = dst.y * view_height / 480;
+        const SDL_Rect src{x, top, (dst.x + dst.w) * view_width / 640 - x,
+                           (dst.y + dst.h) * view_height / 480 - top};
+        const int left = dst.x * area.w / 640, upper = dst.y * area.h / 480;
+        dst = {area.x + left, area.y + upper, (dst.x + dst.w) * area.w / 640 - left,
+               (dst.y + dst.h) * area.h / 480 - upper};
+        if (dst.w > 0 && dst.h > 0) {
+            s.RenderCopy(renderer, front, &src, &dst);
+        }
+        for (int boundary : {band.first, band.last}) {
+            if (boundary > 0 && boundary < (horizontal ? 640 : 480)) {
+                auto line = strip(boundary - 1, 2);
+                line.x = area.x + line.x * area.w / 640;
+                line.y = area.y + line.y * area.h / 480;
+                line.w = horizontal ? 2 : step * area.w / 640;
+                line.h = horizontal ? step * area.h / 480 : 2;
+                edge[size_t(count++)] = line;
+            }
+        }
+    }
+    if (count && intensity) {
+        const auto c = theme.at("accent");
+        s.SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+        s.SetRenderDrawColor(renderer, c.r, c.g, c.b, Uint8(intensity * 3 / 5));
+        s.RenderFillRects(renderer, edge.data(), count);
+    }
+}
+
 void App::push_bottom(SDL_Renderer* renderer, int y) {
     // Idle: straight to the panel. The capture that a transition needs
     // was taken when the input arrived (capture_view_for_input).
@@ -214,7 +273,7 @@ void App::push_bottom(SDL_Renderer* renderer, int y) {
         return;
     }
     if (!view_canvas) {
-        view_canvas = panel_canvas(renderer);
+        view_canvas = panel_canvas(renderer, false, &view_width, &view_height);
     }
     auto fallback = [&]() {
         s.ClearError();
@@ -242,17 +301,45 @@ void App::push_bottom(SDL_Renderer* renderer, int y) {
     s.RenderSetClipRect(renderer, &clip);
     rect(renderer, 0, y, 640, 480, "background");
     const auto layers = view_motion.push(view_drawn_at);
-    auto layer = [&](SDL_Texture* texture, double x, double shade = 0, double alpha = 1) {
+    auto layer = [&](SDL_Texture* texture, double x, double shade = 0, double alpha = 1, int dy = 0) {
         int light = int(std::round(255 * (1 - shade)));
         s.SetTextureColorMod(texture, light, light, light);
         s.SetTextureAlphaMod(texture, Uint8(std::lround(255 * alpha)));
         s.SetTextureBlendMode(texture, alpha < 1 ? SDL_BLENDMODE_BLEND : SDL_BLENDMODE_NONE);
-        SDL_Rect destination{int(std::round(x)), y, 640, 480};
+        SDL_Rect destination{int(std::round(x)), y + dy, 640, 480};
         s.RenderCopy(renderer, texture, nullptr, &destination);
         s.SetTextureColorMod(texture, 255, 255, 255);
         s.SetTextureAlphaMod(texture, 255);
     };
-    if (view_motion.style == ViewStyle::Zoom) {
+    const double p = view_motion.fade(view_drawn_at);
+    const int intensity = int(std::lround(4 * p * (1 - p) * 255));
+    auto shadow = [&](int edge, bool vertical) {
+        s.SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+        for (int i = 0; i < 8; ++i) {
+            const int at = edge - 2 * (i + 1);
+            blend_rect(renderer, vertical ? 0 : at, y + (vertical ? at : 0), vertical ? 640 : 2, vertical ? 2 : 480,
+                       {0, 0, 0}, intensity * (8 - i) * (8 - i) / 200);
+        }
+    };
+    if (view_motion.travel == ViewTravel::Fade) {
+        layer(view_previous, 0);
+        layer(view_canvas, 0, 0, p);
+    } else if (view_motion.style == ViewStyle::Wave || view_motion.style == ViewStyle::Theme) {
+        // On Back, shrink the outgoing mask to reverse the same reveal.
+        const bool themed = view_motion.style == ViewStyle::Theme;
+        const bool back = view_motion.travel == ViewTravel::Back;
+        const bool reverse = themed && back;
+        layer(reverse ? view_canvas : view_previous, 0, .09 * (reverse ? 1 - p : p));
+        auto* front = reverse ? view_previous : view_canvas;
+        draw_reveal(renderer, front, view_width, view_height, clip, view_motion, view_drawn_at);
+    } else if (view_motion.style == ViewStyle::Lift) {
+        const auto card = view_motion.lift(view_drawn_at);
+        layer(card.above ? view_previous : view_canvas, 0, .22 * (card.above ? p : 1 - p), 1,
+              card.above ? card.outgoing : card.incoming);
+        const int edge = card.above ? card.incoming : card.outgoing;
+        shadow(edge, true);
+        layer(card.above ? view_canvas : view_previous, 0, 0, 1, edge);
+    } else if (view_motion.style == ViewStyle::Zoom) {
         // Scaled about the panel centre; the outgoing view underneath.
         const auto zoom = view_motion.zoom(view_drawn_at);
         auto scaled = [&](SDL_Texture* texture, double scale, double alpha, double dx) {
@@ -270,11 +357,16 @@ void App::push_bottom(SDL_Renderer* renderer, int y) {
         scaled(view_canvas, zoom.in_scale, zoom.in_alpha, zoom.in_dx);
     } else if (layers.incoming_above) {
         layer(view_previous, layers.outgoing, layers.shade);
+        if (view_motion.travel == ViewTravel::Forward) {
+            shadow(int(std::lround(layers.incoming)), false);
+        }
         layer(view_canvas, layers.incoming, 0, layers.alpha);
     } else {
         layer(view_canvas, layers.incoming, layers.shade);
+        shadow(int(std::lround(layers.outgoing)), false);
         layer(view_previous, layers.outgoing);
     }
+    s.SetRenderDrawBlendMode(renderer, o.game_menu ? SDL_BLENDMODE_BLEND : SDL_BLENDMODE_NONE);
     s.RenderSetClipRect(renderer, nullptr);
     view_animation_frames++;
     push_animation_frames++;
@@ -283,6 +375,11 @@ void App::push_bottom(SDL_Renderer* renderer, int y) {
 // The upper panel through a view transition: the same route, style and timing as the lower one. Idle frames cost one
 // canvas copy; nothing is ever drawn twice for a transition that may not come.
 void App::animated_top(SDL_Renderer* renderer, int y) {
+    if (signature_picker() && !cc.shade.visible()) {
+        top_previous_ready = top_fading = false;
+        signature_top(renderer, y);
+        return;
+    }
     const bool enabled = view_transitions_enabled() && !view_canvas_failed && !top_canvas_failed && !embedded_menu &&
                          !o.port_menu && !probe && settings.page != Page::BootWarning &&
                          !(o.boot_startup && !library_ready);

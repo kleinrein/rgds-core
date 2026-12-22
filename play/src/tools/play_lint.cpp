@@ -271,13 +271,13 @@ int main(int argc, char** argv) {
 
     // The computers' keyboards, in each state with other legends: a finger on the keys isn't lint's to judge.
     for (const auto& lc : looks()) {
-        for (const char* system : {"zx", "c64", "msx", "cpc", "amiga", "dos"}) {
+        for (const char* system : {"zx", "zxnext", "c64", "msx", "cpc", "amiga", "dos"}) {
             auto keyboard = make_keyboard(system);
             const std::string name = std::string("keyboard/") + system;
             run(name, lc, true, [&](const Look& l, const Font& f) { keyboard->draw(out, l, f, 0); });
             const auto keys = targets;
             // A Spectrum's shifts (left and second from the right on the last row), a C64's page key.
-            const bool zx = std::string(system) == "zx";
+            const bool zx = std::string(system) == "zx" || std::string(system) == "zxnext";
             for (size_t i :
                  zx ? std::vector<size_t>{keys.size() - 2, keys.size() - 10} : std::vector<size_t>{keys.size() - 1}) {
                 const Box& b = keys[i];

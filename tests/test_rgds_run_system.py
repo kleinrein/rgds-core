@@ -326,6 +326,28 @@ class SystemControlParity(unittest.TestCase):
         self.assertFalse(marker.exists())
         self.assertEqual(power("2"), ("1608000", "400000000", "800000000", "schedutil"))
 
+    def test_restore_ignores_a_throttled_ceiling(self):
+        # rgds-run only: a session that starts while the kernel throttles reads a low ceiling. Leaving must not keep it.
+        base = self.root / "throttled"
+        sysfs, data = self.build(base)
+        cpu = sysfs / "devices/system/cpu/cpufreq/policy0/scaling_max_freq"
+        gpu = sysfs / "class/devfreq/fde60000.gpu/max_freq"
+        cpu.write_text("1104000")
+        gpu.write_text("400000000")
+        env = dict(
+            {
+                k: v
+                for k, v in os.environ.items() if not k.startswith("RGDS_")
+            },
+            RGDS_SYSTEM_SYSFS=str(sysfs),
+            RGDS_HELPERS_LINUX="1",
+            RGDS_HELPERS_NO_PYTHON="1"
+        )
+        for args in (["power", "2"], ["restore"]):
+            subprocess.run([str(RUN), "system", *args, "--data", str(data)], env=env, check=True)
+        self.assertEqual(cpu.read_text().strip(), "1992000")
+        self.assertEqual(gpu.read_text().strip(), "800000000")
+
     def test_performance_then_balanced_puts_the_trips_back(self):
         def setup(base, sysfs, data):
             python = base.name == "python"

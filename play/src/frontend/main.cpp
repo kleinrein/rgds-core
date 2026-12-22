@@ -2,7 +2,7 @@
 // rgds-play: the game on one panel, its companion on the other.
 //
 //   rgds-play --rom GAME --data DIR [--profiles DIR]... [--fonts DIR]
-//             [--save-source DIR]... [--fit sharp|integer|smooth] [--second companion|off|swap|info|keyboard]
+//             [--save-source DIR]... [--fit sharp|integer|smooth|4:3] [--second companion|off|swap|info|keyboard]
 //             [--frame NAME] [--frames DIR] [--palette NAME] [--colour NAME] [--art DIR] [--frameskip N]
 //
 // --fit sharp (the default) fills the panel's width: the game is scaled up by
@@ -167,7 +167,8 @@ void keep_last_frame(const Picture& game) {
 enum FitMode {
     FitSharp = 0,
     FitInteger = 1,
-    FitSmooth = 2
+    FitSmooth = 2,
+    FitFourThree = 3
 };
 
 enum SecondMode {
@@ -530,14 +531,17 @@ void draw_game(Panel& p, const Picture& game, int fit, const FrameChoice& frame,
     if (!drawn) {
         SDL_UpdateTexture(p.game, nullptr, game.px, game.stride * 4);
     }
-    SDL_Rect dest = fit_rect(p.area, game.w, game.h, fit == FitInteger);
-    bool sharp = fit == FitSharp, smooth = fit == FitSmooth;
+    // Use a 4:3 display size for layout only. The texture keeps every source pixel, including hi-res SNES modes.
+    const int w = fit == FitFourThree ? 320 : game.w;
+    const int h = fit == FitFourThree ? 240 : game.h;
+    SDL_Rect dest = fit_rect(p.area, w, h, fit == FitInteger);
+    bool sharp = fit == FitSharp || fit == FitFourThree, smooth = fit == FitSmooth;
     SDL_Texture* over = nullptr;
     if (frame.active()) {
         const bool picture = frame.style == FrameOff;
-        FrameLayout layout = picture ? picture_layout(frame.picture, p.area.w, p.area.h, game.w, game.h)
-                                     : frame_layout(p.area.w, p.area.h, game.w, game.h, frame.style);
-        const std::string key = frame.name + "@" + std::to_string(game.w) + "x" + std::to_string(game.h);
+        FrameLayout layout = picture ? picture_layout(frame.picture, p.area.w, p.area.h, w, h)
+                                     : frame_layout(p.area.w, p.area.h, w, h, frame.style);
+        const std::string key = frame.name + "@" + std::to_string(w) + "x" + std::to_string(h);
         if (p.frame_key != key) {
             Canvas drawn(p.area.w, p.area.h);
             if (picture) {
@@ -563,7 +567,7 @@ void draw_game(Panel& p, const Picture& game, int fit, const FrameChoice& frame,
                 SDL_RenderCopy(p.renderer, p.frame, nullptr, &p.area);
             }
             dest = {p.area.x + layout.x, p.area.y + layout.y, layout.w, layout.h};
-            sharp = !layout.whole;
+            sharp = fit == FitFourThree || !layout.whole;
             smooth = false;
         }
     }
@@ -583,6 +587,9 @@ void draw_game(Panel& p, const Picture& game, int fit, const FrameChoice& frame,
 }
 
 int parse_fit(const std::string& s) {
+    if (s == "4:3") {
+        return FitFourThree;
+    }
     return s == "integer" ? FitInteger : s == "smooth" || s == "fill" ? FitSmooth : FitSharp;
 }
 
@@ -595,6 +602,9 @@ int parse_second(const std::string& s) {
 }
 
 const char* fit_name(int f) {
+    if (f == FitFourThree) {
+        return "4:3";
+    }
     return f == FitInteger ? "whole pixels" : f == FitSmooth ? "smooth fill" : "sharp fill";
 }
 
@@ -666,11 +676,11 @@ bool read_panel(const Panel& p, Canvas& out) {
 } // namespace
 
 // Called by the RG DS bridge (dlsym) when the in-game menu changes the view.
-// fit: 0 sharp, 1 whole pixels, 2 smooth; second: 0 companion, 1 off, 2 swap, 3 info;
+// fit: 0 sharp, 1 whole pixels, 2 smooth, 3 for 4:3; second: 0 companion, 1 off, 2 swap, 3 info;
 // frame: a built-in style's name or a picture frame's (taken up between frames;
 // a picture that cannot be read is logged and drawn as no frame).
 extern "C" __attribute__((visibility("default"))) int rgds_play_set_graphics(int fit, int second, const char* frame) {
-    if (fit < 0 || fit > 2 || second < 0 || second > 4 || !frame || !*frame || std::strlen(frame) > 64 ||
+    if (fit < 0 || fit > FitFourThree || second < 0 || second > 4 || !frame || !*frame || std::strlen(frame) > 64 ||
         std::strchr(frame, '/') || frame[0] == '.') {
         return 0;
     }
@@ -1093,8 +1103,8 @@ int main(int argc, char** argv) {
     // starts on (set below, once the screens are settled); on the other one its frames are read back.
     const char* direct_env = std::getenv("RGDS_PLAY_DIRECT");
     const bool gpu_direct = direct_env ? *direct_env == '1'
-                                       : o.system == "psp" || o.system == "n64" || o.system == "dc" ||
-                                             o.system == "flash" || o.system == "mkxpz";
+                                       : o.system == "ps2" || o.system == "psp" || o.system == "n64" ||
+                                             o.system == "dc" || o.system == "flash" || o.system == "mkxpz";
     Panel* gpu_panel = &upper; // the panel whose texture the core's frames go into
     Picture first = session.game();
     use_panel(upper);

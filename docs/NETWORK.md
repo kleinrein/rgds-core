@@ -10,9 +10,13 @@ Copy files from a PC or home server, see friends' handhelds nearby, and play DS 
 | Play a DS game over the internet | [Online play](#online-play) |
 | Send games to another RG DS without a router | [Beam](BEAM.md) |
 | Chat and draw | [PictoChat](PICTOCHAT.md) |
+| Send files from a phone, tablet or computer | [Beam in a browser](BEAM.md#phone-tablet-or-computer) |
 | Copy files from a computer | File sharing or USB drive (see the [README](../README.md)) |
 | Fetch from an SMB share or SFTP server | [Files](#files-and-network-places) |
 | Get RomM games and covers, sync in-game saves | [RomM](#romm) |
+
+Without a router, choose [Beam → Phone or computer → Create hotspot](BEAM.md#without-a-router).
+Beam temporarily takes over Wi-Fi and restores the old setting when you finish.
 
 ## Files and network places
 
@@ -90,6 +94,10 @@ system goes to Inbox; a same-size duplicate is skipped, another gets " (2)".
 
 ## Nearby
 
+**Without a shared network**, press **Y** in Nearby on both handhelds. Invite on one and compare
+the codes before accepting on the other. [Bluetooth discovery and direct chat](NEARBY_DIRECT.md)
+use a temporary two-person Wi-Fi network. Press **Y** again on both to chat on that link.
+
 Friends on the same Wi-Fi show up on Home ("Kari · playing Mario Kart DS") and in the Control Center's Nearby sheet.
 
 - **Befriend:** open the Nearby sheet, pick someone, and they accept the request on theirs. Both screens can show the
@@ -110,8 +118,9 @@ Friends on the same Wi-Fi show up on Home ("Kari · playing Mario Kart DS") and 
 | Strangers looking to befriend (same Wi-Fi) | Name and colour |
 | Other strangers | Only a count |
 
-It is on by default (Friends), per profile. A Kid profile needs wireless permission, is never visible to strangers, and
-befriends only after the owner's PIN.
+It is on by default (Friends), per profile. Kid profiles need **Local wireless** and their visibility is limited to Friends.
+Sending or accepting a friend request asks for the owner's PIN if set. To skip that prompt for one child,
+open **Settings → Profiles**, select their profile and turn on **Add friends without PIN**.
 
 ### Pocket encounters
 
@@ -157,13 +166,17 @@ For local multiplayer, use [Nearby](#nearby). A Nearby session takes priority fo
 A friend's Nearby row has **Play** (invite them to one of your DS games) and **Join** (their game is waiting).
 Both need the same game, matched by ROM header. During a session save states and fast forward are off.
 
+**Play** also lists the two [3DS wireless preview games](3DS.md#two-player-local-wireless-preview)
+when available. They use an accepted invitation and the direct link. **Join** on
+the shared Wi-Fi remains a DS feature.
+
 ### The direct link
 
 After **Play** and a yes, both handhelds leave the router and link straight to each other until the game ends, then
 rejoin their Wi-Fi. Neither has internet meanwhile. **Join** stays on the shared Wi-Fi.
 
 `runtime/play_link.py` holds the link (Beam's ad-hoc cell, worked out from the two Nearby keys). If it fails, the
-game starts and plays alone. Its latency has not been measured on handhelds yet.
+DS game starts and plays alone. A 3DS invitation reports the failure and stops the launch. Its latency has not been measured on handhelds yet.
 
 ## How it works
 
@@ -268,7 +281,7 @@ least 90 seconds of racing. Keep the engine log and `/tmp/rgds-twin-PID/{hidden,
 | IBSS subnet | 10.79.0.0/16 | 10.78.0.0/16 (reserved) |
 | Ports | TCP 7071 | UDP 49330-49339 |
 
-PictoChat has UDP 49320; DS local wireless 7063/7064.
+PictoChat has UDP 49320; DS local wireless 7063/7064. The 3DS preview uses UDP 7065 on the direct link.
 
 - Only one process may run LE discovery at a time. Beam scans only while its sheet is open and 10 minutes after.
 - Whatever takes `wlan0` out of station mode writes `/run/rgds/wlan0.owner` (`<pid> <label>`), restores with

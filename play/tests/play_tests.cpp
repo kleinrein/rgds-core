@@ -26,8 +26,10 @@
 #include <filesystem>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <functional>
 #include <map>
+#include <new>
 #include <string>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -413,6 +415,16 @@ void test_saves() {
     }
     CHECK(read(root + "/saves/gba/Hero (USA).sav") == "v5");
     CHECK(read(root + "/saves/gba/Hero (USA).sav.writing") == "<missing>");
+
+    // Starting a writer never writes, whatever the memory held before.
+    alignas(SaveWriter) static unsigned char room[sizeof(SaveWriter)];
+    for (int i = 0; i < 500; ++i) {
+        std::memset(room, 1, sizeof room);
+        auto* w = new (room) SaveWriter(root + "/saves/gba/Hero (USA).sav");
+        CHECK(w->written() == 0 && w->last_error().empty());
+        w->~SaveWriter();
+    }
+    CHECK(read(root + "/saves/gba/Hero (USA).sav") == "v5");
 
     // An unreadable save stops the start instead of being replaced.
     std::string locked = root + "/saves/gba/Locked.sav";

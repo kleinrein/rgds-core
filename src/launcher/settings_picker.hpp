@@ -368,6 +368,10 @@ int App::picker_top() const {
 
 void App::picker_action(int code) {
     motion_input(code);
+    if (signature_picker() && code == 12) {
+        replay_signature();
+        return;
+    }
     if (picker_storage) {
         storage_action(code);
         return;
@@ -441,7 +445,7 @@ void App::picker_touch(int x, int y) {
             picker_action(3);
         } else if (x >= 440) {
             picker_action(2);
-        } else if (picker_title == "Jump to letter") {
+        } else if (signature_picker() || picker_title == "Jump to letter") {
             picker_action(12);
         }
         return;
@@ -501,6 +505,10 @@ void App::picker_touch(int x, int y) {
         if (x >= 40 && x < 560 && local >= 0 && local < picker_height() && at % picker_stride() < picker_stride() - 6 &&
             row < int(picker_options.size())) {
             picker_focus = row;
+            if (signature_picker()) {
+                replay_signature();
+                return;
+            }
             picker_action(2);
         }
         return;
@@ -627,6 +635,10 @@ void App::render_picker_body(SDL_Renderer* r, int y) {
     footer_button(r, 12, y + 432, 160, "Cancel", "B", false, footer_pressed(true));
     if (picker_title == "Jump to letter") {
         key_hints(r, 320, y + 452, {{"Y", "Search"}, {"X", "Filter"}}, 0, 16, 280);
+    } else if (signature_picker()) {
+        if (preferences.animations) {
+            key_hints(r, 320, y + 452, {{"Y", "Replay"}}, 0, 16, 252);
+        }
     } else if (gallery_sheet()) {
         const auto& name = worlds.at(size_t(picker_focus)).name;
         const int width = std::min(264, label_width(name, 18, false));

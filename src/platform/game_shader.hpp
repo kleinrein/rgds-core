@@ -26,7 +26,7 @@ class GameShader {
         I image = -1, size = -1, target = -1, source = -1, swap = -1, modulation = -1;
         // HD sampling inside the program (hd2d_sample), for presets that read the picture once.
         I hd_src = -1, hd_rect = -1, hd_px = -1, hd_swap = -1, hd_mask = -1, hd_rules = -1, hd_out = -1;
-        I hd_edge = -1, hd_smooth = -1, hd_soft = -1;
+        I hd_smooth = -1, hd_soft = -1;
     };
 
     // HD 2D (hd2d_shader.hpp): the rules and reconstruction passes and their render targets, per GL context.
@@ -321,7 +321,6 @@ class GameShader {
                             program.hd_mask = GetUniformLocation(id, "u_hd_mask");
                             program.hd_rules = GetUniformLocation(id, "u_hd_rules");
                             program.hd_out = GetUniformLocation(id, "u_hd_out");
-                            program.hd_edge = GetUniformLocation(id, "u_hd_edge");
                             program.hd_smooth = GetUniformLocation(id, "u_hd_smooth");
                             program.hd_soft = GetUniformLocation(id, "u_hd_soft");
                         }
@@ -349,7 +348,7 @@ class GameShader {
             }
             return false;
         }
-        // HD 2D passes, from the SDL texture on unit 0: pass 1 (rules, 256x192, only when DSCore gave none) and pass 2
+        // HD 2D passes, from the SDL texture on unit 0: pass 1 (rules, 256x384, only when DSCore gave none) and pass 2
         // (the reconstruction into gpu.hd.image, only for presets that read the picture more than once). They change
         // the framebuffer, program, buffer and attribute bindings; the caller restores them. A failure turns HD off
         // for this context and the frame is drawn the plain way.
@@ -430,7 +429,7 @@ class GameShader {
             BindBuffer(0x8892, hd_state.quad);
             BufferData(0x8892, sizeof(quad), quad, 0x88e4);
             if (!hd_state.rules || !hd_state.reconstruct || !hd_state.quad ||
-                !hd_target(hd_state.rules_texture, hd_state.rules_target, 256, 192)) {
+                !hd_target(hd_state.rules_texture, hd_state.rules_target, 256, 384)) {
                 hd_state.failed = true;
                 std::fprintf(stderr, "RGDS HD 2D: unavailable on this GPU; showing the plain picture\n");
                 return false;
@@ -444,9 +443,8 @@ class GameShader {
             Uniform2f(GetUniformLocation(id, "u_hd_px"), float(texture_width), float(texture_height));
             Uniform1f(GetUniformLocation(id, "u_hd_swap"), swap_channels ? 1.f : 0.f);
             Uniform1f(GetUniformLocation(id, "u_hd_mask"), hd_mask ? 1.f : 0.f);
-            Uniform1f(GetUniformLocation(id, "u_hd_edge"), strength[0]);
-            Uniform1f(GetUniformLocation(id, "u_hd_smooth"), strength[1]);
-            Uniform1f(GetUniformLocation(id, "u_hd_soft"), strength[2]);
+            Uniform1f(GetUniformLocation(id, "u_hd_smooth"), strength[0]);
+            Uniform1f(GetUniformLocation(id, "u_hd_soft"), strength[1]);
             ActiveTexture(0x84c0);
             BindTexture(0x0de1, source);
         };
@@ -462,7 +460,7 @@ class GameShader {
             }
             hd_quad();
             BindFramebuffer(0x8d40, gpu.hd.rules_target);
-            Viewport(0, 0, 256, 192);
+            Viewport(0, 0, 256, 384);
             hd_uniforms(gpu.hd.rules, source);
             DrawArrays(5, 0, 4);
             return true;
@@ -617,9 +615,8 @@ class GameShader {
                     Uniform1f(program.hd_swap, swap_channels ? 1.f : 0.f);
                     Uniform1f(program.hd_mask, hd_mask ? 1.f : 0.f);
                     Uniform2f(program.hd_out, float(out_w), float(out_h));
-                    Uniform1f(program.hd_edge, strength[0]);
-                    Uniform1f(program.hd_smooth, strength[1]);
-                    Uniform1f(program.hd_soft, strength[2]);
+                    Uniform1f(program.hd_smooth, strength[0]);
+                    Uniform1f(program.hd_soft, strength[1]);
                 }
             }
             Viewport(0, 0, w, h);
@@ -713,7 +710,7 @@ class GameShader {
     }
 
 public:
-    // HD: `rules` (256x192, R G B A bytes as hd2d_rules writes them) holds the CPU's rules for whatever frame
+    // HD: `rules` (256x384, R G B A bytes: Hd2DRules in dscore) holds the CPU's rules for whatever frame
     // `image` holds; null forgets the pair (the GPU then computes the rules).
     // HD smooth (rgds_2d=5) instead of HD: the strength hd2d_strength[1]; dscore's rules must match it.
     std::atomic<bool> hd_smooth{false};
@@ -960,7 +957,7 @@ public:
             clip.w = std::max(0, right - clip.x);
             clip.h = std::max(0, bottom - clip.y);
         }
-        // HD on DSCore's 640x480 3D compose: blue's lowest bit marks the pixels 2D owns.
+        // HD on DSCore's 3D compose (640x480, or 1024x768 on the Plus): blue's lowest bit marks the pixels 2D owns.
         SDL_Texture* rules = nullptr;
         if (hd) {
             std::lock_guard<std::mutex> guard(pairs_mutex);
@@ -971,8 +968,8 @@ public:
         }
         return draw(output, selected, src.w, src.h, 0, 1, 5, 0, 4, vertices.data(), dst.w * sx, dst.h * sy, texture,
                     &clip, true, source_uv, swap_channels, modulation, blend_mode == SDL_BLENDMODE_BLEND, hd,
-                    hd && enhanced && src.w == 640 && src.h == 480, rules, other_system ? grid_width : 0,
-                    other_system ? grid_height : 0);
+                    hd && enhanced && ((src.w == 640 && src.h == 480) || (src.w == 1024 && src.h == 768)), rules,
+                    other_system ? grid_width : 0, other_system ? grid_height : 0);
     }
 };
 }

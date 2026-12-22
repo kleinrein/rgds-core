@@ -66,23 +66,20 @@ void App::apply_profile() {
 
 // The question is off, but a PIN on whoever played last still stops startup.
 bool App::ask_overridden_by_pin() const {
-    return profiles.enabled() && !profiles.ask_at_boot() && !active_profile().pin.empty();
+    return (!profiles.enabled() || !profiles.ask_at_boot()) && !required_pin(profiles.active_index(), true).empty();
 }
 
 bool App::profile_picker_wanted() const {
     // A PIN on whoever played last is not to be walked past by turning the question off.
-    return profiles.active_unclear() ||
-           (profiles.enabled() && (profiles.ask_at_boot() || !active_profile().pin.empty()));
+    return profiles.active_unclear() || (profiles.enabled() && profiles.ask_at_boot()) || ask_overridden_by_pin();
 }
 
 // Startup: the picker when it is asked for, or just the last player's PIN when only that PIN is why we stop. The PIN
 // screen's B goes on to the picker, for whoever is not that player.
 void App::open_boot_screen() {
-    profiles.load(o.data);
-    const bool only_pin =
-        !profiles.active_unclear() && !profiles.ask_at_boot() && profiles.enabled() && !active_profile().pin.empty();
     open_profile_picker(true);
-    if (!only_pin) {
+    // Saving the only owner can create index.ini before there is an active file.
+    if (profiles.enabled() && (profiles.active_unclear() || profiles.ask_at_boot())) {
         return;
     }
     const int index = profiles.active_index();
@@ -187,17 +184,14 @@ void App::kid_badge(SDL_Renderer* r, int centre, int bottom, int size) {
     }
 }
 
-// Which PIN stands between this moment and that profile. The owner, once in, goes anywhere. At boot nobody is in yet.
+// Which PIN stands between this moment and that profile. Only the current session is already unlocked. At boot nobody is in yet.
 // A child cannot walk into a grown-up's profile just because that one has no PIN of its own: the owner's stands guard.
-const std::string& App::required_pin(int index) const {
+const std::string& App::required_pin(int index, bool at_boot) const {
     static const std::string none;
     const auto& list = profiles.profiles();
     const auto& target = list[size_t(index)];
-    const bool nobody_in = picker_at_boot || profiles.active_unclear();
+    const bool nobody_in = at_boot || picker_at_boot || profiles.active_unclear();
     if (!nobody_in && target.id == profiles.active()) {
-        return none;
-    }
-    if (!nobody_in && active_profile().owner()) {
         return none;
     }
     if (!target.pin.empty()) {
@@ -565,7 +559,8 @@ const Profile* App::edited_profile() const {
 std::vector<int> App::profile_edit_rows() const {
     // Who it's for 0, Name 1, DS name 2, Picture 3, Colour 4, Language 18, Age limit 6, No rating 7, Games 8, Games opens 17,
     // Ports 9,
-    // Homebrew 10, PictoChat 11, (Music player 19, removed 2026-11-25), Cheats 12, Local wireless 13, PIN 14, Remove the PIN 15, Erase removed
+    // Homebrew 10, PictoChat 11, (Music player 19, removed 2026-11-25), Cheats 12, Local wireless 13, Friends 24,
+    // PIN 14, Remove the PIN 15, Erase removed
     // 16, Remove 5: the numbers stay, the order is what reads best.
     const auto* profile = edited_profile();
     std::vector<int> rows;
@@ -575,7 +570,7 @@ std::vector<int> App::profile_edit_rows() const {
     } else if (profile && !profile->restricted) {
         rows = {0, 1, 2, 20, 22, 3, 4, 18, 6, 7, 8, 17, 14};
     } else {
-        rows = {0, 1, 2, 20, 22, 3, 4, 18, 6, 7, 8, 17, 9, 21, 23, 10, 11, 12, 13, 14}; // Store 23 follows Apps
+        rows = {0, 1, 2, 20, 22, 3, 4, 18, 6, 7, 8, 17, 9, 21, 23, 10, 11, 12, 13, 24, 14};
     }
     if (profile && !profile->pin.empty()) {
         rows.push_back(15);
@@ -654,6 +649,9 @@ void App::profile_edit_activate(int row) {
         save();
     } else if (row == 13) {
         changed.allow_wireless = !changed.allow_wireless;
+        save();
+    } else if (row == 24) {
+        changed.add_friends_without_pin = !changed.add_friends_without_pin;
         save();
     } else if (row == 14) {
         pin_owner_id = profile->id;
@@ -815,6 +813,9 @@ void App::profile_edit_row(SDL_Renderer* r, int y, int i) {
         break;
     case 13:
         list_row(r, y, i, "Local wireless", profile->allow_wireless ? "On" : "Off");
+        break;
+    case 24:
+        list_row(r, y, i, "Add friends without PIN", profile->add_friends_without_pin ? "On" : "Off");
         break;
     case 14:
         list_row(r, y, i, profile->pin.empty() ? "Set a PIN" : "Change the PIN", profile->pin.empty() ? "None" : "Set");

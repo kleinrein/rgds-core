@@ -9,14 +9,23 @@
      return spike_at ? spike_script[spike_at - 1].keys : "-";
  }
  static int spike_slow_frames;
-@@ -1479,7 +1479,10 @@
-             SDL_SetBooleanProperty(p, SDL_PROP_WINDOW_CREATE_FULLSCREEN_BOOLEAN, true);
+@@ -252,7 +252,7 @@
+     }
+     if (quit && spike_frame >= atoi(quit)) {
+         spike_prof_dump();
+-        fflush(stdout);
++        fflush(NULL); // Flush the SDL trace too before _exit.
+         _exit(0);
+     }
+ }
+@@ -1513,7 +1513,10 @@
              SDL_Window* w = SDL_CreateWindowWithProperties(p);
              SDL_DestroyProperties(p);
+             if (w && plane_output) SDL_SetNumberProperty(SDL_GetWindowProperties(w),"rgds.panel",i+1);
 -            if (i == 0) g_window = w;
 +            if (i == 0) {
 +                g_window = w;
-+                if (getenv("TRACE_TOP")) SDL_SetPointerProperty(SDL_GetWindowProperties(w),"bench.tick",&spike_frame);
++                if (w && getenv("TRACE_TOP")) SDL_SetPointerProperty(SDL_GetWindowProperties(w),"bench.tick",&spike_frame);
 +            }
              else g_window2 = w;
              fprintf(stderr, "spike window %d on display %u: %p\n", i, d, (void*) w);

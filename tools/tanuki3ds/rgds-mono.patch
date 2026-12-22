@@ -1,0 +1,371 @@
+--- a/src/services/gsp.c
++++ b/src/services/gsp.c
+@@ -124,6 +124,10 @@
+                   fb->fbs[1].left_vaddr, fb->fbs[1].right_vaddr);
+ 
+             auto fbent = &fb->fbs[1 - fb->idx];
++            if (i == SCREEN_TOP && fbent->left_vaddr) {
++                gpu_stereo_pair(vaddr_to_paddr(fbent->left_vaddr),
++                                fbent->right_vaddr ? vaddr_to_paddr(fbent->right_vaddr) : 0);
++            }
+             LCDFBInfo lcdfb = {
+                 .vaddr = fbent->left_vaddr,
+                 .fmt = fbent->format,
+@@ -273,6 +277,15 @@
+                         s->services.gsp.lcdfbs[screen]
+                             .d[i]
+                             .wasDisplayTransferred = true;
++                        bool padded = yoff == 16 && win == 256 && hin == 416 &&
++                                      (flags == 0x2200 || flags == 0x12200);
++                        bool exact = !yoff && win == 240 && hin == 400 && flags == 0x2000;
++                        bool cropped = !yoff && flags == 0x1004 && wout == 240 && hout == 400 &&
++                                       ((win == 240 && hin == 800) || (win == 256 && (hin == 416 || hin == 512)));
++                        if (screen == SCREEN_TOP && (cropped ||
++                            (wout == win && hout == hin && (padded || exact))))
++                            gpu_stereo_left(vaddr_to_paddr(addrin), vaddr_to_paddr(addrout),
++                                            padded, win, hin);
+                         found = true;
+                         break;
+                     }
+--- a/src/video/gpu.c
++++ b/src/video/gpu.c
+@@ -31,6 +31,7 @@
+ #define GW_FLUSH_DRAWS 1024
+ 
+ enum {
++    GW_UNUSED_EYE,
+     GW_CMDS,
+     GW_INVAL,
+     GW_REHASH,
+@@ -65,6 +66,7 @@
+     alignas(64) _Atomic u64 cmd_tail;
+ 
+     DrawSnap* snaps;
++    bool hidden[GW_SNAPS];
+     u32 snap_head;
+     u32 snap_read;
+     alignas(64) atomic_uint snap_tail;
+@@ -145,11 +147,176 @@
+ }
+ static inline void gw_wake_main(atomic_uint* addr) {
+     if (atomic_load_explicit(&g_main_sleeping, memory_order_seq_cst)) gw_futex_wake(addr);
++}
++
++// The handheld shows the left eye. Keep only pairs actually registered
++// by the guest. This state belongs to the main thread.
++static struct {
++    bool enabled;
++    bool apart; // the two views need not be neighbours in memory
++    enum { LAND, KART, STACKED, RIDGE, AWAKENING } layout;
++    u32 left[4], right[4], next;
++    u32 source, dest, held, depth, stacked;
++    enum { EYE_IDLE, EYE_COLOR, EYE_DEPTH, EYE_DRAW,
++           EYE_REPLACE_COLOR, EYE_REPLACE_DEPTH, EYE_COMPLETE,
++           EYE_COPY, EYE_STACKED, EYE_RIDGE_CLEAR, EYE_RIDGE_DRAW } stage;
++} eye;
++
++void gpu_stereo_pair(u32 left, u32 right) {
++    if (!eye.enabled || !left) return;
++    unsigned i = eye.next++ % 4;
++    eye.left[i] = left;
++    eye.right[i] = right;
++}
++
++void gpu_stereo_left(u32 source, u32 dest, bool padded, u32 width, u32 height) {
++    if (!eye.enabled || !g_w.on || eye.stage || !source || padded != (eye.layout == KART)) return;
++    if (eye.layout == AWAKENING && (width != 256 || height != 416)) return;
++    if (eye.layout == STACKED && (width != 240 || height != 800)) return;
++    if (eye.layout == RIDGE && (width != 256 || height != 512)) return;
++    if (eye.layout == LAND && (width != 240 || height != 400)) return;
++    // Mario Kart 7 registers its LCD sixteen RGB565 rows into each
++    // padded 256x416 transfer. Require adjacent, non-overlapping views.
++    const u32 offset = (eye.layout == KART) ? 16 * 256 * 2 : 0;
++    for (unsigned n = 1; n <= 4; n++) {
++        unsigned i = (eye.next - n) % 4;
++        if (eye.left[i] != dest + offset) continue;
++        // New Super Mario Bros. 2 sends the same transfers, with its three
++        // buffer pairs spread out. Its views must still not overlap.
++        const u32 view = 256 * 416 * 2;
++        if (eye.layout == KART && (eye.right[i] <= eye.left[i] ||
++                         (eye.apart ? eye.right[i] - eye.left[i] < view
++                                    : eye.right[i] - eye.left[i] != view))) return;
++        if (eye.right[i] > offset && eye.right[i] != eye.left[i]) {
++            eye.source = source;
++            eye.dest = eye.right[i] - offset;
++            eye.depth = 0; // Kart uses draw commands instead of a paired memory clear.
++            if (eye.layout == AWAKENING) eye.stage = EYE_COPY;
++            else if (eye.layout == STACKED) eye.stage = EYE_STACKED;
++            else if (eye.layout == RIDGE) eye.stage = EYE_RIDGE_CLEAR;
++            else eye.stage = (eye.layout == KART) ? EYE_DRAW : EYE_COLOR;
++        }
++        return;
++    }
++}
++
++static void gw_publish(u32 head) {
++    atomic_store_explicit(&g_w.msg_head, head, memory_order_seq_cst);
++    if (atomic_load_explicit(&g_worker_sleeping, memory_order_seq_cst)) gw_futex_wake(&g_w.msg_head);
++}
++
++// A sync, ring-pressure wait or unexpected command must publish every
++// held message unchanged before the producer can block.
++static void eye_cancel(void) {
++    if (eye.held) gw_publish(atomic_load_explicit(&g_w.msg_head, memory_order_relaxed) + eye.held);
++    eye.held = 0;
++    eye.stage = EYE_IDLE;
++}
++
++// The held portion of the ring is private to the producer. Preserve
++// register writes, invalidations and vertex retirement on the worker.
++static void eye_mark(u32 head) {
++    for (u32 j = head - eye.held; j != head; j++) {
++        GWMsg* p = &g_w.msgs[j % GW_MSGS];
++        if (p->type == GW_CMDS) {
++            p->a[4] = eye.source;
++            p->a[5] = eye.depth;
++        }
++        if (p->type == GW_TRANSFER_FB) p->type = GW_UNUSED_EYE;
++    }
++}
++
++static bool eye_hold(u32 head, GWMsg m) {
++    if (eye.held >= 2048) return false;
++    u32* a = m.a;
++    switch (eye.stage) {
++    case EYE_COPY:
++        // Preserve all draws, only elide the matching right LCD copy.
++        if (m.type == GW_CMDS || m.type == GW_REHASH || m.type == GW_INVAL) break;
++        if (m.type != GW_TRANSFER_FB || a[0] != eye.source || a[1] != eye.dest ||
++            a[2] != 256 || a[3] != 416 || a[4] != 240 || a[5] != 400 ||
++            a[6] != 1 || a[7] != 4) return false;
++        eye_cancel();
++        return true;
++    case EYE_STACKED:
++        // Donkey Kong puts both views in one RGBA8 target. The left
++        // transfer starts 400 rows into it. The adjacent right copy
++        // identifies the base for subsequent command lists.
++        if (m.type != GW_TRANSFER_FB || eye.source < 240 * 400 * 4 ||
++            a[0] != eye.source - 240 * 400 * 4 ||
++            a[1] != eye.dest || a[2] != 240 || a[3] != 800 || a[4] != 240 ||
++            a[5] != 400 || a[6] != 1 || a[7] != 0) return false;
++        eye.stacked = a[0];
++        eye_cancel();
++        return true;
++    case EYE_RIDGE_CLEAR:
++        // Ridge Racer clears the full padded surface. The displayed
++        // rectangle starts 112 rows into the 256x512 render target.
++        if (m.type != GW_CLEAR || a[0] + 112 * 256 * 4 != eye.source ||
++            a[1] - a[0] != 256 * 512 * 4) return false;
++        eye.stage = EYE_DEPTH;
++        break;
++    case EYE_COLOR:
++        if (m.type != GW_CLEAR || a[0] != eye.source || a[1] - a[0] != 240 * 400 * 4) return false;
++        eye.stage++;
++        break;
++    case EYE_DEPTH:
++        if (m.type != GW_CLEAR || a[0] == eye.source || a[1] <= a[0] ||
++            a[1] - a[0] < 240 * 400 * 2) return false;
++        eye.depth = a[0];
++        eye.stage = (eye.layout == RIDGE) ? EYE_RIDGE_DRAW : EYE_DRAW;
++        break;
++    case EYE_RIDGE_DRAW:
++        if (m.type == GW_TRANSFER_FB && a[0] == eye.source && a[1] == eye.dest &&
++            a[2] == 256 && a[3] == 512 && a[4] == 240 && a[5] == 400 && a[6] == 1 && a[7] == 4)
++            eye.stage = EYE_REPLACE_COLOR;
++        else if (m.type != GW_CMDS && m.type != GW_INVAL && m.type != GW_REHASH) return false;
++        break;
++    case EYE_DRAW:
++        if (eye.layout == KART && m.type == GW_TRANSFER_FB) {
++            if (a[0] != eye.source || a[1] != eye.dest || a[2] != 256 || a[3] != 416 ||
++                a[4] != 256 || a[5] != 416 || a[6] != 2 || a[7]) return false;
++            eye_mark(head);
++            // Omit this unused transfer and publish the preceding list.
++            eye_cancel();
++            return true;
++        }
++        if (m.type == GW_TRANSFER_FB && a[0] == eye.source && a[1] == eye.dest &&
++            a[2] == 240 && a[3] == 400 && a[4] == 240 && a[5] == 400 && a[6] == 2 && !a[7])
++            eye.stage++;
++        else if (m.type != GW_CMDS && m.type != GW_INVAL && m.type != GW_REHASH) return false;
++        break;
++    case EYE_REPLACE_COLOR:
++    case EYE_REPLACE_DEPTH: {
++        GWMsg* clear = &g_w.msgs[(head - eye.held + eye.stage - EYE_REPLACE_COLOR) % GW_MSGS];
++        if (m.type != GW_CLEAR || memcmp(clear, &m, sizeof m)) return false;
++        if (++eye.stage == EYE_COMPLETE) {
++            if (eye.layout == RIDGE) eye.source -= 112 * 256 * 4;
++            eye_mark(head);
++            return false;
++        }
++        break;
++    }
++    default: return false;
++    }
++    g_w.msgs[head % GW_MSGS] = m;
++    eye.held++;
++    return true;
+ }
+ 
+ static void gw_push(u32 type, u32 a0, u32 a1, u32 a2, u32 a3, u32 a4, u32 a5,
+                     u32 a6, u32 a7) {
+     u32 head = atomic_load_explicit(&g_w.msg_head, memory_order_relaxed);
++    // Only carry a confirmed target until the next top transfer.
++    if ((type == GW_TRANSFER && !a5) || (type == GW_TRANSFER_FB && a5 == 400))
++        eye.stacked = 0;
++    if (type == GW_CMDS) a6 = eye.stacked;
++    if (eye.stage) {
++        if (head + eye.held - atomic_load_explicit(&g_w.msg_tail, memory_order_acquire) < GW_MSGS &&
++            eye_hold(head + eye.held, (GWMsg){type, {a0, a1, a2, a3, a4, a5, a6, a7}})) return;
++        head += eye.held;
++        eye_cancel();
++    }
+     if (head - atomic_load_explicit(&g_w.msg_tail, memory_order_acquire) >=
+         GW_MSGS) {
+         u64 t0 = gw_now();
+@@ -161,8 +328,7 @@
+     }
+     g_w.msgs[head % GW_MSGS] =
+         (GWMsg) {type, {a0, a1, a2, a3, a4, a5, a6, a7}};
+-    atomic_store_explicit(&g_w.msg_head, head + 1, memory_order_seq_cst);
+-    if (atomic_load_explicit(&g_worker_sleeping, memory_order_seq_cst)) gw_futex_wake(&g_w.msg_head);
++    gw_publish(head + 1);
+ }
+ 
+ bool gpu_worker_is_this_thread() {
+@@ -265,6 +431,8 @@
+     g_w.wait_ns += gw_now() - t0;
+ }
+ 
++// Worker only. Nonzero only while consuming a confirmed right-eye list.
++static u32 ignored_color, ignored_depth, stacked_color;
+ static void gw_exec_cmds(GPU* gpu, u32* cur, u32* end);
+ static int g_layout_log = -1; // SPIKE_LAYOUTLOG=1, see gw_layout_log
+ static void gw_invalidate(GPU* gpu, u32 paddr, u32 len);
+@@ -303,9 +471,14 @@
+         GWMsg m = g_w.msgs[tail % GW_MSGS];
+         u32* a = m.a;
+         switch (m.type) {
++            case GW_UNUSED_EYE: break;
+             case GW_CMDS: {
+                 u32* cmds = g_w.cmd + a[0] / 4;
++                ignored_color = a[4];
++                ignored_depth = a[5];
++                stacked_color = a[6];
+                 gw_exec_cmds(gpu, cmds, cmds + a[1]);
++                stacked_color = ignored_color = 0;
+                 atomic_store_explicit(&g_w.cmd_tail,
+                                       a[2] | (u64) a[3] << 32,
+                                       memory_order_release);
+@@ -390,6 +563,17 @@
+         g_w.cmd = malloc(GW_CMD_RING);
+         g_w.snaps = malloc(GW_SNAPS * sizeof(DrawSnap));
+     }
++    memset(&eye, 0, sizeof eye);
++    const char* title = ctremu.system.romimage.name;
++    eye.enabled = ctremu.windowW == 640 && ctremu.windowH == 480 &&
++                  !getenv("RGDS_KEEP_RIGHT_EYE");
++    if (!strcmp(title, "SUPER MARIO 3D LAND")) eye.layout = LAND;
++    else if (!strcmp(title, "MARIO KART 7")) eye.layout = KART;
++    else if (!strcmp(title, "New SUPER MARIO BROS. 2")) eye.layout = KART, eye.apart = true;
++    else if (!strcmp(title, "Donkey Kong Country Returns 3D")) eye.layout = STACKED;
++    else if (!strcmp(title, "RIDGE RACER 3D")) eye.layout = RIDGE;
++    else if (!strcmp(title, "Fire Emblem: Awakening")) eye.layout = AWAKENING;
++    else eye.enabled = false;
+     atomic_store(&g_w.msg_head, 0);
+     atomic_store(&g_w.msg_tail, 0);
+     g_w.cmd_head = 0;
+@@ -931,6 +1115,7 @@
+         if (head + bytes - atomic_load_explicit(&g_w.cmd_tail,
+                                                 memory_order_acquire) >
+             GW_CMD_RING) {
++            eye_cancel();
+             u64 t0 = gw_now();
+             int n = 0;
+             while (head + bytes - atomic_load_explicit(&g_w.cmd_tail,
+@@ -948,6 +1133,7 @@
+     if (g_w.snap_head - atomic_load_explicit(&g_w.snap_tail,
+                                              memory_order_acquire) >
+         GW_SNAPS - 2 * GW_FLUSH_DRAWS) {
++        eye_cancel();
+         u64 t0 = gw_now();
+         int n = 0;
+         while (g_w.snap_head - atomic_load_explicit(&g_w.snap_tail,
+@@ -956,6 +1142,20 @@
+             gw_relax(&n);
+         g_w.wait_ns += gw_now() - t0;
+     }
++}
++
++// GL framebuffer rows run opposite to transfer addresses. Only the
++// upper 400 rows are invisible. Keep draws with a partial overlap.
++static bool stacked_right(const GPURegs* regs, u32 color) {
++    const typeof(regs->fb)* fb = &regs->fb;
++    const typeof(regs->raster)* r = &regs->raster;
++    return (fb->colorbuf_loc << 3) == color &&
++           fb->dim.width == 240 && fb->dim.height == 799 &&
++           fb->colorbuf_fmt.fmt == 0 && fb->colorbuf_fmt.size == 2 &&
++           r->view_x == 0 && r->view_y == 400 &&
++           r->scissortest.enable == 3 && r->scissortest.y1 >= 400 &&
++           r->scissortest.y2 < 800 && r->scissortest.y2 >= r->scissortest.y1 &&
++           cvtf24(r->view_w) == 120 && cvtf24(r->view_h) == 200;
+ }
+ 
+ static inline void gw_front_write(GPU* gpu, u32 id, u32 param, u32 mask,
+@@ -971,10 +1171,16 @@
+             break;
+         case GPUREG(geom.drawarrays):
+         case GPUREG(geom.drawelements):
+-            gw_snap_draw(gpu, &g_w.regs, id == GPUREG(geom.drawelements),
+-                         &g_w.snaps[g_w.snap_head++ % GW_SNAPS]);
++        {
++            // Reserve one slot even when the eye is hidden. Publish its
++            // decision with the commands so the worker never reads stale data.
++            u32 slot = g_w.snap_head++ % GW_SNAPS;
++            g_w.hidden[slot] = eye.stacked && stacked_right(&g_w.regs, eye.stacked);
++            if (!g_w.hidden[slot])
++                gw_snap_draw(gpu, &g_w.regs, id == GPUREG(geom.drawelements), &g_w.snaps[slot]);
+             g_w.pending_draws++;
+             break;
++        }
+     }
+ }
+ 
+@@ -987,6 +1193,13 @@
+     u32* run = cur;
+     while (cur < end) {
+         GPUCommand c = {cur[1]};
++        // Only the worker needs the shader FIFO. The producer copies
++        // the entire list below, but only consumes geometry, viewport
++        // and framebuffer state. Never skip a run crossing into them.
++        if (eye.stacked && c.id >= GPUREG(gsh)) {
++            cur += 2 + c.nparams + (c.nparams & 1);
++            continue;
++        }
+         u32 mask = 0;
+         if (c.mask & BIT(0)) mask |= 0xff << 0;
+         if (c.mask & BIT(1)) mask |= 0xff << 8;
+@@ -1469,7 +1682,12 @@
+ 
+ void gpu_draw(GPU* gpu, bool elements, bool immediate) {
+     DrawSnap snap;
+-    if (g_w.on && g_w.skip) {
++    if (g_w.on && (g_w.skip ||
++            (immediate ? stacked_color && stacked_right(&gpu->regs, stacked_color)
++                       : g_w.hidden[g_w.snap_read % GW_SNAPS]) ||
++            (ignored_color &&
++            (gpu->regs.fb.colorbuf_loc << 3) == ignored_color &&
++            (!ignored_depth || (gpu->regs.fb.depthbuf_loc << 3) == ignored_depth)))) {
+         if (!immediate) {
+             g_w.snap_read++;
+             atomic_store_explicit(&g_w.snap_tail, g_w.snap_read,
+--- a/src/video/gpu.h
++++ b/src/video/gpu.h
+@@ -228,6 +228,8 @@
+ void gpu_draw(GPU* gpu, bool elements, bool immediate);
+ 
+ // spike: the renderer runs on its own thread, see gpu.c
++void gpu_stereo_pair(u32 left, u32 right);
++void gpu_stereo_left(u32 source, u32 dest, bool padded, u32 width, u32 height);
+ bool gpu_worker_on();
+ int gpu_worker_drawn();
+ int gpu_worker_transfers();

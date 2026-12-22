@@ -19,6 +19,23 @@ BUNDLED = (
 
 
 class WorldAssets(unittest.TestCase):
+    def test_activity_controls_and_motion_names_have_catalog_entries(self):
+        launcher = ROOT / 'src/launcher'
+        keys = {
+            row.split('\t')[0] for row in (ROOT / 'assets/locales/en-US.tsv').read_text().splitlines()
+            if row and not row.startswith('#')
+        }
+        # Catalog parity is checked separately. Pack titles are supplied by the theme.
+        for name in ('world_play.hpp', 'world_puzzles.hpp'):
+            source = (launcher / name).read_text()
+            labels = re.findall(r'"([A-Z][a-z][^"\n]*)"', source)
+            self.assertIn('Back', labels)
+            self.assertFalse(set(labels) - keys, name)
+        motions = (launcher / 'theme_motion.hpp').read_text()
+        titles = re.findall(r'"([^"\n]+)", MotionShape::', motions)
+        self.assertTrue(titles)
+        self.assertFalse(set(titles) - keys)
+
     def test_screen_coverage_and_saved_order(self):
         settings = (ROOT / 'src/launcher/settings.hpp').read_text()
         pages = re.findall(r'^    (\w+),', settings.split('enum class Page {')[1].split('};')[0], re.M)
@@ -55,14 +72,18 @@ class WorldPreview(unittest.TestCase):
         self.data = Path(temp.name)
         self.ui = self.data / 'ui.ini'
 
-    def preview(self, *options, script=''):
+    def preview(self, *options, script='', replay=False):
         report, shot = self.data / 'report.json', self.data / 'screen.bmp'
         args = [
             str(BINARY), '--preview', '--data',
             str(self.data), '--cache-report',
-            str(report), '--screenshot',
-            str(shot), *options
+            str(report), *options
         ]
+        env = dict(os.environ, SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy')
+        if replay:
+            env['RGDS_REPLAY_CLOCK'] = '1'
+        else:
+            args += ['--screenshot', str(shot)]
         if script:
             path = self.data / 'input.txt'
             path.write_text(script)
@@ -72,12 +93,12 @@ class WorldPreview(unittest.TestCase):
         subprocess.run(
             args,
             cwd=ROOT,
-            env=dict(os.environ, SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy'),
+            env=env,
             check=True,
-            timeout=12,
+            timeout=30 if replay else 12,
             capture_output=True
         )
-        return json.loads(report.read_text()), shot.read_bytes()
+        return json.loads(report.read_text()), b'' if replay else shot.read_bytes()
 
     def test_screen_overrides_and_fallback(self):
         root = self.data / 'themes'
@@ -227,7 +248,7 @@ class WorldPreview(unittest.TestCase):
         self.assertEqual(report['picker_focus'], 1)
         self.assertTrue(report['picker_open'])
         report, _ = self.preview(*section, script='300 key Down\n550 key Down\n800 key Down\n')
-        self.assertEqual(report['profile_focus'], 2)
+        self.assertEqual(report['profile_focus'], 3)  # Variation follows Typeface.
         report, _ = self.preview(*section, script='300 key A\n550 key Left\n800 key A\n')
         self.assertEqual(report['world_id'], '')
         self.assertIn('high_contrast=1', self.ui.read_text())
@@ -271,20 +292,24 @@ class WorldPreview(unittest.TestCase):
         self.assertEqual(report['world_id'], 'pack6')
 
     def test_world_open_close_settles_and_keeps_textures_bounded(self):
+        signatures = set()
         for pack in BUNDLED:
             with self.subTest(pack=pack):
                 self.ui.write_text(f'schema=1\nworld={pack}\nanimations=1\nview_animations=1\nmenu_music=0\n')
-                # Leave a render between actions even when the software renderer falls behind.
-                # The preview queues all overdue events together before sampling a transition.
+                # Replay every input and measure the renderer without writing a BMP per frame.
                 report, _ = self.preview(
-                    '--settings', script='280 key A\n700 key Escape\n1100 key A\n1500 key Escape\n'
+                    '--settings', replay=True, script='280 key A\n700 key Escape\n1100 key A\n1500 key Escape\n'
                 )
                 self.assertEqual(report['world_screen'], 'Settings')
+                self.assertEqual(report['view_transition_style'], 'theme')
+                signatures.add(report['theme_motion'])
                 self.assertGreaterEqual(report['view_transitions'], 4)
                 self.assertGreater(report['view_animation_frames'], 0)
                 self.assertEqual(report['evictions'], 0)
                 self.assertEqual(report['render_file_reads'], 0)
                 self.assertLess(report['texture_bytes'], 9 * 1024 * 1024)
+
+        self.assertEqual(len(signatures), len(BUNDLED))
 
     def test_spatial_pack_rejects_bad_positions(self):
         root = self.data / 'themes'
@@ -346,6 +371,63 @@ class WorldPreview(unittest.TestCase):
                     self.assertEqual((report['world_screen'], report['home_selected']), ('Home', 2))
                     report, _ = self.preview('--home', script=script + '600 click 320 170\n')
                     self.assertNotEqual(report['world_screen'], 'Home')
+
+    def test_world_variations_load_and_change_artwork(self):
+        for pack in BUNDLED:
+            if pack == 'shell':
+                continue
+            variants = sorted((ROOT / 'themes/worlds' / pack / 'variants').glob('*/palette.ini'))
+            self.assertGreaterEqual(len(variants), 2, pack)
+            looks = set()
+            for variant in [''] + [path.parent.name for path in variants]:
+                with self.subTest(pack=pack, variant=variant):
+                    self.ui.write_text(f'schema=1\nworld={pack}\nvariation.{pack}={variant}\nanimations=0\n')
+                    report, shot = self.preview('--home')
+                    self.assertEqual((report['world_id'], report['world_variation']), (pack, variant))
+                    self.assertEqual(report['render_file_reads'], 0)
+                    looks.add(shot[-640 * 4 * 100:-640 * 4 * 50])
+            self.assertEqual(len(looks), len(variants) + 1, pack)
+
+    def test_variation_replaces_cached_scene_and_remembers_other_worlds(self):
+        self.ui.write_text('schema=1\nworld=koi\nvariation.room=mint-studio\nanimations=0\n')
+        options = ('--settings', '--section', 'theme')
+        pick = '250 click 300 375\n500 key Down\n750 key Down\n1000 key A\n'
+        report, changed = self.preview(*options, script=pick)
+        self.assertEqual(report['world_variation'], 'moonlit-pond')
+        self.assertIn('variation.room=mint-studio', self.ui.read_text())
+        report, restored = self.preview(*options, script='250 key Down\n500 key Down\n750 key Down\n')
+        self.assertEqual(report['world_variation'], 'moonlit-pond')
+        # The previously cached daylight scene should already match a cold start.
+        band = slice(-640 * 4 * 100, -640 * 4 * 50)
+        self.assertEqual(changed[band], restored[band])
+
+    def test_invalid_grade_keeps_parent_and_sibling(self):
+        options = self.gallery_options()
+        grade = self.data / 'themes/worlds/crystal/variants/deep-sea/grade.txt'
+        grade.write_text('101 123456\n')
+        for name, expected in [('deep-sea', ''), ('tropical-lagoon', 'tropical-lagoon')]:
+            self.ui.write_text(f'schema=1\nworld=crystal\nvariation.crystal={name}\nanimations=0\n')
+            report, _ = self.preview(*options)
+            self.assertEqual((report['world_id'], report['world_variation']), ('crystal', expected))
+
+    def test_pearl_variation(self):
+        self.ui.write_text('schema=1\nworld=shell\nanimations=0\n')
+        options = ('--settings', '--section', 'theme')
+        self.preview(*options, script='250 click 300 375\n550 key Down\n850 key A\n')
+        self.assertIn('variation.shell=onyx-pink', self.ui.read_text())
+        report, shot = self.preview('--home')
+        self.assertEqual(report['world_id'], 'shell')
+        # The selected page dot is magenta on the lower screen (bottom-up BGRA).
+        dot = 122 + ((479 - 287) * 640 + 216) * 4
+        self.assertEqual(shot[dot:dot + 3], bytes.fromhex('9539ff'))
+        self.preview(*options, script='250 click 300 375\n550 key Up\n850 key A\n')
+        self.assertNotIn('variation.shell=', self.ui.read_text())
+        _, original = self.preview('--home')
+        self.assertNotEqual(shot[dot:dot + 3], original[dot:dot + 3])
+        self.ui.write_text('schema=1\nworld=shell\nvariation.shell=missing\nanimations=0\n')
+        report, fallback = self.preview('--home')
+        self.assertEqual(report['world_id'], 'shell')
+        self.assertEqual(fallback[dot:dot + 3], original[dot:dot + 3])
 
     def test_pearl_strip_focus_and_open(self):
         self.ui.write_text('schema=1\nworld=shell\nanimations=0\n')

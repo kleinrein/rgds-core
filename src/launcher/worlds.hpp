@@ -1,5 +1,6 @@
 #pragma once
 #include "launcher/model.hpp"
+#include "launcher/world_grade.hpp"
 #include <charconv>
 #include <array>
 #include <string_view>
@@ -437,7 +438,10 @@ struct World {
     std::map<std::string, fs::path> icons;
     std::string id, name = "CORE Classic", activity_title;
     fs::path root, scene, base, music, hide, paper;
-    // One palette per world: its mode=dark or mode=light says how the launcher draws around it.
+    WorldGrade grade;
+    std::vector<World> variations;
+    std::string variation_id, variation_name = "Original";
+    bool dark_lcd() const { return night && finish == Finish::LCD; }
     // The user's colour mode belongs to CORE Classic.
     Theme palette;
     bool night = false;
@@ -770,6 +774,60 @@ inline World load_world(const fs::path& dir) {
     if (fs::is_regular_file(dir / "menu.wav")) {
         w.music = dir / "menu.wav";
     }
+    // Resolve each variation against the original, never against another variation.
+    std::vector<World> variations;
+    std::error_code ec;
+    for (fs::directory_iterator it(dir / "variants", ec), end; !ec && it != end && variations.size() < 16;
+         it.increment(ec)) {
+        try {
+            const auto path = it->path();
+            const auto id = path.filename().string();
+            const auto file = path / "palette.ini";
+            if (!world_id(id) || it->is_symlink() || !it->is_directory() || !fs::is_regular_file(file) ||
+                fs::file_size(file) > 4096) {
+                continue;
+            }
+            World v = w;
+            v.variation_id = v.variation_name = id;
+            bool initial = true;
+            for (char& c : v.variation_name) {
+                if (c == '-' || c == '_') {
+                    c = ' ';
+                } else if (initial) {
+                    c = char(std::toupper(c));
+                }
+                initial = c == ' ';
+            }
+            v.palette = load_theme(file, w.palette);
+            v.grade = WorldGrade::load(path / "grade.txt");
+            for (auto& layer : v.layers) {
+                if (v.grade.strength && (layer.event == WorldLayer::Event::Select || v.finish == World::Finish::Terminal)) {
+                    layer.colour = v.palette.at("accent");
+                }
+            }
+            std::ifstream mode(file);
+            for (std::string line; std::getline(mode, line);) {
+                if (!line.empty() && line.back() == '\r') {
+                    line.pop_back();
+                }
+                if (line == "mode=dark" || line == "mode=light") {
+                    v.night = line == "mode=dark";
+                }
+            }
+            for (auto* asset : {&v.scene, &v.base}) {
+                const auto replacement = path / asset->filename();
+                if (fs::is_regular_file(replacement) && fs::file_size(replacement) <= 3 * 1024 * 1024) {
+                    *asset = replacement;
+                }
+            }
+            variations.push_back(std::move(v));
+        } catch (const std::exception&) {
+            // A malformed optional variation must not hide its parent.
+        }
+    }
+    std::sort(variations.begin(), variations.end(),
+              [](const World& a, const World& b) { return a.variation_id < b.variation_id; });
+    w.variations = std::move(variations);
     return w;
 }
 

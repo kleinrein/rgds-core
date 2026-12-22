@@ -18,7 +18,7 @@
 1. Download **RG DS Flasher**: [Windows](https://github.com/kleinrein/rgds-core/releases/latest/download/RG-DS-Flasher-Windows.exe) · [macOS](https://github.com/kleinrein/rgds-core/releases/latest/download/RG-DS-Flasher-macOS.zip) · [Linux](https://github.com/kleinrein/rgds-core/releases/latest/download/RG-DS-Flasher-Linux-x64)
 2. Insert a spare microSD card (8 GB or more), pick it and press **Flash**. [More about the flasher](flasher/README.md)
 3. Put the card in the handheld (first slot on the Plus) and power on. A short setup follows; every step can be skipped.
-4. Turn on file sharing in Settings, then copy games into `roms/nds`, `roms/gba` and so on, over Wi-Fi, USB-C or as a USB drive.
+4. Open [Control Center → Beam → Phone or computer](docs/BEAM.md#phone-tablet-or-computer). Use the same Wi-Fi or choose **Create hotspot**, then follow the QR codes to send games. You can also copy games into `roms/nds`, `roms/gba` and so on with file sharing or USB.
 
 **Custom box art (0.9.4+)** works on every system. For `roms/nds/Game.nds`, put your PNG at `roms/nds/Imgs/Game.png`. [More examples](docs/SCREENSCRAPER.md#custom-covers)
 
@@ -83,6 +83,8 @@
 | **Computers** | DOS, Amiga, Commodore 64, ZX Spectrum, Amstrad CPC, MSX |
 | **More** | PC Engine and CD, WonderSwan and Color, Neo Geo Pocket and Color, ColecoVision, Intellivision, arcade, PICO-8, ScummVM, EasyRPG (RPG Maker 2000/2003), Flash (with Flashpoint packs) |
 
+For [Pocket Native games](docs/3DS.md#where-builds-go), copy the kit’s whole `Pocket Native` folder into `roms/3ds/` and launch from the 3DS shelf.
+
 Heavy 3DS, PSP and Dreamcast games may not run well.
 
 ## BIOS files
@@ -127,7 +129,7 @@ DSperate itself builds on two emulators it learned from:
 **Other emulators**
 
 - [mGBA](https://github.com/mgba-emu/mgba) for GBA, Game Boy and Game Boy Color in RG DS Play.
-- [Tanuki3DS](https://github.com/burhanr13/Tanuki3DS) for the Nintendo 3DS.
+- [Tanuki3DS](https://github.com/burhanr13/Tanuki3DS) and [Pocket Native](https://github.com/whovian64/pocket-native) for the Nintendo 3DS.
 - [Ruffle](https://github.com/ruffle-rs/ruffle) for Flash games, with packs from [Flashpoint Archive](https://flashpointarchive.org/).
 - The [libretro](https://www.libretro.com/) project and the authors of every core we ship: FCEUmm, Snes9x, PicoDrive, Beetle PCE Fast, Mupen64Plus-Next, PCSX ReARMed, PPSSPP, Flycast, Fuse, VICE, PUAE, DOSBox Pure, blueMSX, Caprice32, Stella 2014, ProSystem, a5200, Handy, Beetle VB, Beetle WonderSwan, Beetle NeoPop, Gearcoleco, FreeIntv, fake-08, gw-libretro, FinalBurn Neo, MAME 2003-Plus, ScummVM and EasyRPG Player.
 

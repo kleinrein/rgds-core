@@ -1382,6 +1382,7 @@ Homebrew	Homebrew
 Chat	Chat
 Cheats	Cheats
 Local wireless	Lokaal draadloos
+Add friends without PIN	Vrienden toevoegen zonder pincode
 Set a PIN	Pincode instellen
 Change the PIN	Pincode wijzigen
 Remove the PIN	Pincode verwijderen
@@ -2366,3 +2367,133 @@ Charge above 15% first.	Laad eerst op tot meer dan 15%.
 Close Beam first.	Sluit eerst Beam.
 For Nintendo WFC games, scroll down to Online play.	Scrol voor Nintendo WFC omlaag naar Online spelen.
 Choose a service, then connect from the game's Nintendo WFC menu over Wi-Fi.	Kies een dienst en maak via wifi verbinding in het Nintendo WFC-menu van de game.
+Fine RGB stripes and a soft LCD grid.	Fijne RGB-strepen en een zacht lcd-raster.
+CRT scanlines and a fine phosphor mask.	CRT-scanlijnen en een fijn fosformasker.
+Variation	Variant
+Pixel	Pixel
+Rounded	Afgerond
+Style	Stijl
+Lift	Til op
+Waves	Golven
+Theme motion	Thema-animatie
+World default	Themastandaard
+Browse motions	Animaties
+Replay	Opnieuw
+Forward	Vooruit
+Interface animations are off	Interfaceanimaties staan uit
+Preview only · View transitions are off	Alleen voorbeeld · Overgangen staan uit
+Controls bounce gently into place	Knoppen veren zacht op hun plek
+Slide sideways with a soft shadow	Schuif opzij met een zachte schaduw
+Pages grow and fade into focus	Pagina’s groeien en verschijnen geleidelijk
+Lift a page from below and drop it back	Til de pagina op en laat hem weer zakken
+Reveal the next page with a rolling wave	Een golf onthult de volgende pagina
+Core Pulse	Kernpuls
+Rising Tide	Opkomend tij
+Passing Train	Voorbijrijdende trein
+Shutter	Sluiter
+Pond Ripples	Vijverrimpels
+Petal Pop	Bloesemwolk
+Starting Grid	Startveld
+Envelope Fold	Envelopvouw
+Curtains	Gordijnen
+Coronation	Kroning
+Pixel Steps	Pixeltrap
+Vinyl Groove	Platengroef
+Orbit	Omloopbaan
+Ridgeline	Bergrug
+Falling Leaves	Vallende bladeren
+Page Turn	Omslaan
+Neon Split	Neonspleet
+Pool Splash	Waterspetters
+Data Scan	Gegevensscan
+Player	Speler
+Earned	Verdiend
+No friends yet	Nog geen vrienden
+Opening…	Openen…
+Restart game	Spel herstarten
+Leave session	Sessie verlaten
+Play now	Nu spelen
+Invite	Uitnodigen
+Decline	Weigeren
+Nearby chat	Chat in de buurt
+Direct link	Directe verbinding
+Starting Bluetooth…	Bluetooth starten…
+Closing…	Sluiten…
+Connecting temporarily replaces Wi-Fi on both devices.	De verbinding vervangt tijdelijk wifi op beide apparaten.
+Press Y on both handhelds to chat.	Druk op beide apparaten op Y om te chatten.
+Press Y on both handhelds to connect by Bluetooth.	Druk op beide apparaten op Y voor Bluetooth.
+Use the same Wi-Fi or press Y on both handhelds.	Gebruik dezelfde wifi of druk op beide apparaten op Y.
+No Wi-Fi · Y for Bluetooth	Geen wifi · Y voor Bluetooth
+Phone or computer	Telefoon of pc
+Send files	Bestanden sturen
+Offline	Offline
+Receiving	Ontvangen
+Hotspot	Hotspot
+Create hotspot	Hotspot maken
+Stop hotspot	Hotspot stoppen
+Use Wi-Fi	Wifi gebruiken
+Restore Wi-Fi	Wifi herstellen
+Choose a network	Netwerk kiezen
+No router needed	Geen router nodig
+Allow downloads	Downloads toestaan
+Screenshots and exported saves	Schermafbeeldingen en geëxporteerde spelstanden
+Pairing code	Koppelcode
+Hide code	Code verbergen
+Show pairing code	Koppelcode tonen
+Show Wi-Fi code	Wificode tonen
+Show link	Link tonen
+Already joined?	Al verbonden?
+Join another device	Apparaat toevoegen
+Stop transfer	Overdracht stoppen
+Open library	Bibliotheek openen
+Close Beam	Beam sluiten
+Scan to join	Scan om deel te nemen
+Scan again	Opnieuw scannen
+Scan to connect	Scan om te verbinden
+Transfer complete	Overdracht voltooid
+Ready to Beam?	Klaar voor Beam?
+Starting Beam…	Beam starten…
+Restoring Wi-Fi…	Wifi herstellen…
+Stop receiving files?	Bestandsontvangst stoppen?
+Keep receiving	Blijven ontvangen
+Stop and close	Stoppen en sluiten
+Join Wi-Fi or create a hotspot first	Verbind eerst met wifi of maak een hotspot
+Leave Wi-Fi until Beam closes?	Wifi verbreken tot Beam sluit?
+Finish the transfer first	Rond eerst de overdracht af
+Or join this network	Of kies dit netwerk
+Or open in a browser	Of open in een browser
+Stay connected even if your device says “No internet”.	Blijf verbonden, ook zonder internet.
+Keep this hotspot connected while sending files.	Blijf tijdens het sturen met deze hotspot verbonden.
+Connect both devices to the same Wi-Fi.	Gebruik dezelfde wifi op beide apparaten.
+Beam needs attention	Controleer Beam
+Choose files on your phone or computer.	Kies bestanden op je telefoon of computer.
+Create a hotspot below. No router needed.	Maak hieronder een hotspot zonder router.
+Keep this screen open.	Laat dit scherm open.
+Hotspot stopped	Hotspot gestopt
+you	jij
+Use Bluetooth in the PictoChat lobby.	Gebruik Bluetooth in de PictoChat-lobby.
+Turn on Nearby and allow wireless first.	Zet "In de buurt" aan en sta draadloos gebruik toe.
+Finish using the radio first.	Stop eerst het draadloze gebruik.
+Direct link ended.	Directe verbinding beëindigd.
+Press Y in the other PictoChat lobby.	Druk op Y in de andere PictoChat-lobby.
+Press Y in Nearby on the other handheld.	Druk op Y in "In de buurt" op het andere apparaat.
+Check the four characters on their screen.	Controleer de vier tekens op het andere scherm.
+Connect two handhelds without a router	Verbind twee apparaten zonder router
+Open Bluetooth in both chat lobbies.	Open Bluetooth in beide chatlobby’s.
+Invite on one and accept on the other.	Nodig uit op de ene en accepteer op de andere.
+There is nothing to rewind to yet. Play on for a few seconds.	Er is nog niets om terug te spoelen. Speel nog even door.
+Rewind is available when a game runs with DSCore or RG DS Play.	Terugspoelen kan bij games met DSCore of RG DS Play.
+Gathering the moments…	Momenten laden…
+Pick a moment, then play on from it. B goes back to where you are.	Kies een moment om verder te spelen. B gaat terug naar nu.
+Play on for a few seconds, then come back	Speel nog een paar seconden en kom terug
+Skip 10	10 verder
+Play from here	Vanaf hier
+Leave the session	Sessie verlaten
+Stay in the session	In de sessie blijven
+Play on alone	Alleen verder spelen
+Hosting, waiting for another DS	Host wacht op een andere DS
+In a session, waiting for the host	In sessie, wachten op de host
+Local wireless and online play for this game	Lokaal draadloos en online spelen
+Play on alone or return home	Speel alleen verder of ga naar het beginscherm
+Start again from the game's own save	Begin bij de eigen opslag van het spel
+Start the game with these settings	Start het spel met deze instellingen

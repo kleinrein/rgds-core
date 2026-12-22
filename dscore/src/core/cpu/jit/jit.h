@@ -19,9 +19,13 @@ struct Stats {
   u64 instrs_fallback = 0;   // routed to the interpreter helper
   u64 blocks_invalidated = 0;
   u64 flushes = 0;
+  u64 reclaims = 0; // times stretches were emptied for reuse, and how many
+  u64 stretches_reclaimed = 0;
+  u64 reclaim_killed = 0;     // live blocks that went with them
   u64 entries = 0;            // native entries (one per scheduler slice at most)
   u64 code_bytes = 0;         // native bytes emitted (cold sections included)
   u64 hot_bytes = 0;          // of which hot-section (fast path) bytes
+  u64 stretch_waste = 0;      // bytes left unused at the ends of stretches
   u64 slow_accesses = 0;      // loads/stores that left the inline page-table path
   u64 blocks_revived = 0;     // killed blocks whose guest bytes matched again
   u64 bios_sha1_blocks = 0;   // DSi BIOS SHA-1 blocks run natively

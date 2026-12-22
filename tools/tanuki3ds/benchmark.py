@@ -1,4 +1,4 @@
-"""Compare Tanuki3DS and Peel 3DS Plus logs, one CSV row per run."""
+"""Compare Tanuki3DS and Peel logs on RG DS and RG DS Plus, one CSV row per run."""
 
 import argparse
 import csv
@@ -63,12 +63,18 @@ PEEL = re.compile(
 )
 
 
-def peel_summary(log, skip, count, bounds):
+PANEL_MODELS = {"640x480": "RG DS", "1024x768": "RG DS Plus"}
+
+
+def peel_summary(log, skip, count, bounds, assume_plus=False):
     games = re.findall(r"Peel v1: .*? game=(.+?) save=", log)
     geometry = re.search(r"geometry (\d+)x(\d+) max", log)
-    panels = set(re.findall(r"DSI-([12]):[^\n]*1024x768", log))
-    if len(games) != 1 or not geometry or panels != {"1", "2"}:
-        raise ValueError("expected one dual-panel Plus launch with Peel geometry")
+    # Later DSI lines describe source and destination rectangles. Only
+    # the connector headers identify the physical panel modes.
+    panels = set(re.findall(r"DSI-([12]):[^\n(]*?\b(\d+x\d+)\b", log))
+    size = next((s for s in PANEL_MODELS if panels == {("1", s), ("2", s)}), None)
+    if len(games) != 1 or not geometry or not size or (assume_plus and size != "1024x768"):
+        raise ValueError("expected matching RG DS or Plus panels with Peel geometry")
     width, height = map(int, geometry.groups())
     if width * 480 != height * 400 or width not in range(300, 801, 100):
         raise ValueError("expected a fixed-scale 400×480 dual-screen layout")
@@ -84,6 +90,7 @@ def peel_summary(log, skip, count, bounds):
     seconds = sum(r.frames / r.fps for r in sample)
     return dict(
         engine="Peel",
+        device=PANEL_MODELS[size],
         game=Path(games[0]).stem,
         scale=f"{width / 400:g}",
         start=start,
@@ -199,13 +206,14 @@ def summarize(log, skip=0, count=None, assume_plus=False, bounds=None, half_rate
             raise ValueError("offscreen results have a fixed interval and no panels")
         return core_summary(log, half_rate)
     if "Peel v1:" in log:
-        return peel_summary(log, skip, count, bounds)
+        return peel_summary(log, skip, count, bounds, assume_plus)
     panels = re.findall(r"rgds bridge: panels (\d+x\d+)", log)
     scale = re.findall(r"spike internal scale ([1-4]|[12]\.(?:25|5|75))(?=\s|$)", log)
     if not panels and assume_plus:
         panels = ["1024x768"]
-    if panels != ["1024x768"] or len(scale) != 1 or "spike live scale" in log:
-        raise ValueError("expected one RG DS Plus run with panel and scale metadata")
+    if (len(panels) != 1 or panels[0] not in PANEL_MODELS or (assume_plus and panels != ["1024x768"])
+            or len(scale) != 1 or "spike live scale" in log):
+        raise ValueError("expected one RG DS or Plus run with panel and scale metadata")
     rows = list(windows(log.splitlines()))
     sample, start, end = select(rows, skip, count, bounds)
     if len({row.game for row in rows}) != 1:
@@ -220,6 +228,7 @@ def summarize(log, skip=0, count=None, assume_plus=False, bounds=None, half_rate
     under_30 = sum(dt for row, dt in zip(sample, durations) if row.presented < 30 * dt)
     return dict(
         engine="Tanuki",
+        device=PANEL_MODELS[panels[0]],
         game=sample[0].game,
         scale=scale[0],
         start=start,

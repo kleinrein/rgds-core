@@ -129,6 +129,11 @@ class ShaderPixelTests(unittest.TestCase):
                     self.assertGreaterEqual(column, 20)
                     self.assertGreaterEqual(row, 20)
                     self.assertGreaterEqual(mean, 80 if selected == 3 else 65)
+            for selected in (35, 36):  # LCD gaps and CRT scanlines at 2.5x.
+                with self.subTest(preset=selected):
+                    _, row, mean = measured[selected]
+                    self.assertGreaterEqual(row, 15)
+                    self.assertGreaterEqual(mean, 85)
             for selected in (4, 5):  # Colour-only presets leave a flat image flat.
                 with self.subTest(preset=selected):
                     self.assertLess(measured[selected][0], 1)

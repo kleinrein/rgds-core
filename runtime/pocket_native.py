@@ -4,11 +4,11 @@ The 3DS shelf keeps Tanuki3DS as its engine. A game the owner has built with Poc
 Android app, from their own dump) plays that build instead, unless the game's options say Tanuki3DS. A build is the
 kit's game folder, `games/<title id>/` with `title.so` in it, found beside the 3DS games:
 
-    roms/3ds/Pocket Native/pocket-native/games/0004000000030700/title.so   (the kit's folder, copied as it is)
-    roms/3ds/pocket-native/games/0004000000030700/title.so
-    roms/3ds/games/0004000000030700/title.so
+    roms/3ds/Pocket Native/games/0004000000030700/title.so
+    roms/3ds/0004000000030700/title.so
 
-The game itself is always the one on the shelf (the kit's own game.3ds copy may be deleted). Nothing game-derived is
+The shelf can use the kit's roms/<id>.3ds when the owner drops the whole kit output.
+Nothing game-derived is
 shipped: no builds, no shader lists. The engine (`pocket-native`, our fork's frontend) lives in the OS image, or on
 the data partition for a development build, and speaks the shared game menu's files (frontend/src/rgds.rs there).
 """
@@ -19,7 +19,7 @@ from fields import read_fields
 
 ENGINES = (Path('/data/rgds/engines/pocket-native'), Path('/usr/share/rgds/engines/pocket-native'))
 # where a build may sit, under the folder of the 3DS games (or the one above it)
-BUILD_FOLDERS = ('Pocket Native/pocket-native/games', 'pocket-native/games', 'games')
+BUILD_FOLDERS = ('', 'Pocket Native/games', 'games', 'Pocket Native/pocket-native/games', 'pocket-native/games')
 # game.ini's engine_3ds: the per-game choice the launcher's Game options page writes
 AUTO, TANUKI, NATIVE = -1, 0, 1
 CHOICES = (AUTO, TANUKI, NATIVE)
@@ -115,6 +115,7 @@ def native_plan(data, rom, identity=None, engine_folder=None, prepare=True, env=
     env.update(
         ZAKURO_FAST='1',
         ZAKURO_KMS='1',
+        ZAKURO_ROOT=str(build.parent.parent if build.parent.name == 'games' else build.parent),
         ZAKURO_DATA=str(saves),
         ZAKURO_RECOMPILED=str(build / 'title.so'),
         ZAKURO_SHADER_MANIFEST=str(saves / 'shaders.txt'),

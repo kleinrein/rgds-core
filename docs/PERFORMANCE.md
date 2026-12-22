@@ -78,6 +78,31 @@ and not re-run since.
 | COP: The Recruit, intro | 41 | 45 | 45 | CPU at every scale |
 | Hotel Dusk: Room 215 | - | - | - | Crashed during boot in that build |
 
+### 5x, 22 December 2026
+
+Mario Kart DS from a starting-line state, no input, screen filter off, adaptive off, GPU held at 800 MHz, about 20 s a
+run. Standard RG DS, 0.9.4.2's engine against the DSperate 4.6.0 merge with fog by polygon. Work is emulation time a frame.
+
+| Setting | Old work p50 / p90 | New work p50 / p90 | New interval p50 / p99 |
+| --- | ---: | ---: | ---: |
+| 5x | 21.0 / 23.1 ms | 12.5 / 13.1 ms | 16.7 / 16.8 ms |
+| 5x with HD 2D | 23.9 / 26.4 ms | 13.9 / 16.9 ms | 16.7 / 33.2 ms |
+
+GPU time alone on the RG DS Plus, at 5x: starting grid 22.6 to 13.3 ms, desert 19.1 to 8.8 ms.
+Other games and full races have not been measured at 5x.
+
+The same scene on the RG DS Plus, CPU limit 1608 MHz, from 52 °C (it reached 72 °C by the last run):
+
+| Setting | Old work p50 / p90 | New work p50 / p90 | New interval p50 / p99 |
+| --- | ---: | ---: | ---: |
+| 5x | 20.3 / 23.9 ms | 12.2 / 13.8 ms | 16.7 / 17.0 ms |
+| 5x with HD 2D | 25.2 / 27.1 ms | 17.0 / 19.5 ms | 17.1 / 33.0 ms |
+
+5x with HD 2D on the Plus is therefore just short of 60 fps.
+
+Write `DS_CADENCE_LOG` and `DS_FRAME_SERIES` to `/tmp`. The game thread writes them, and on the card one write held a frame
+for up to 3 s while the card was busy.
+
 ### 2.5x and 3x
 
 Mario Kart DS on RG DS OS, a parked kart on a fogged course, adaptive off, one run a setting (compare loosely). 2.5x
@@ -252,7 +277,7 @@ waiting on 3D. CPU frequency also dropped as the device warmed. This run did not
 | Crisp 2D scaling, Mario Kart ink scene at 2x | 56.1 fps against 60.0 native pixels (58.8 with adaptive) |
 | HD reconstruction, both screens | 2.1-3.6 ms of GPU |
 | HD smooth reconstruction, both screens | 3.2-6.0 ms of GPU |
-| HD CPU rules, per screen | 2.2-2.5 ms HD, 2.9-3.0 ms HD smooth (up to 5.3); before the shared-distance speed-up |
+| HD outline rules, New Super Mario Bros. title at 3x | 11.6 ms of work a frame against 11.8 with the old corner rules |
 | HD at 1x, Castlevania: Dawn of Sorrow | 59.69 fps, against 59.46 with native pixels |
 | Screen filter with 3D upscaling | Two more GPU passes; Mario Kart hand-off 15-17 ms at high resolution against 10 native |
 

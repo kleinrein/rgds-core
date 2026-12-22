@@ -1,0 +1,21 @@
+--- a/pcsx2/IopThread/IopThread.cpp
++++ b/pcsx2/IopThread/IopThread.cpp
+@@ -292,6 +292,18 @@
+ 		u64 watch_end = 0; // when the watch gave way to a sleep; 0 while it has not
+ 		bool watched = false;
++#if defined(RGDS_IOP_SHORT_POLL)
++		// Probe briefly for a back-to-back EE handoff before entering WFE.
++		// Keep the original deadline, sleeping policy and park handshake.
++		if (watch_long && m_idle_spin_ns >= 10000)
++		{
++			for (u32 i = 0; i < 8 && !WorkAvailable(); ++i)
++			{
++				watched = true;
++				SpinHint();
++			}
++		}
++#endif
+ 		for (;;)
+ 		{
+ 			const u64 wm = m_ee.wm.load(std::memory_order_acquire);
+ 			if (WorkAvailable())

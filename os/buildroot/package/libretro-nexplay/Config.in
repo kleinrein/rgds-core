@@ -1,0 +1,5 @@
+config BR2_PACKAGE_LIBRETRO_NEXPLAY
+	bool "libretro-nexplay"
+	help
+	  ZX Spectrum Next .nex programs in RG DS Play, using nexplay's
+	  machine core and the handheld's own video, sound and input.

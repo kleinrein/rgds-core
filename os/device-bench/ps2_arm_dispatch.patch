@@ -1,0 +1,24 @@
+diff --git a/pcsx2/arm64/iR5900-arm64.cpp b/pcsx2/arm64/iR5900-arm64.cpp
+--- a/pcsx2/arm64/iR5900-arm64.cpp
++++ b/pcsx2/arm64/iR5900-arm64.cpp
+@@ -614,6 +614,20 @@ static const void* _DynGen_DispatcherReg()
+ 
+ 	armAsm->Ldr(a64::w0, armCpuRegMem(&cpuRegs.pc));
+ 
++#ifdef RGDS_EE_DIRECT_RAM
++	// recResetRaw rebuilds the dispatchers after resizing recRAM. The
++	// first 32 MiB map directly even when extended RAM is enabled.
++	// Preserve the full PC for JITCompile and use the live block slot.
++	a64::Label translated;
++	armAsm->Lsr(a64::w1, a64::w0, 25);
++	armAsm->Cbnz(a64::w1, &translated);
++	armMoveAddressToReg(RSCRATCHADDR, recRAM);
++	armAsm->Add(RSCRATCHADDR, RSCRATCHADDR, a64::Operand(a64::x0, a64::LSL, 1));
++	armAsm->Ldr(RSCRATCHADDR, a64::MemOperand(RSCRATCHADDR));
++	armAsm->Br(RSCRATCHADDR);
++	armAsm->Bind(&translated);
++#endif
++
+ 	// Two-level LUT lookup:
+ 	// base = recLUT[pc >> 16]
+ 	// block = *(BASEBLOCK*)(base + pc * sizeof(BASEBLOCK)/4)

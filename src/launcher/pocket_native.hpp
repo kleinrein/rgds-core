@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <optional>
 #include <string>
 
 namespace rgds {
@@ -37,19 +38,24 @@ inline std::string pocket_native_title(const fs::path& rom) {
     return text;
 }
 
-inline bool pocket_native_build(const fs::path& rom) {
-    const auto title = pocket_native_title(rom);
+inline std::optional<fs::path> pocket_build_for(const fs::path& rom, const std::string& title) {
     if (title.empty()) {
-        return false;
+        return std::nullopt;
     }
     std::error_code error;
     for (const auto& root : {rom.parent_path(), rom.parent_path().parent_path()}) {
-        for (const char* folder : {"Pocket Native/pocket-native/games", "pocket-native/games", "games"}) {
-            if (fs::is_regular_file(root / folder / title / "title.so", error)) {
-                return true;
+        for (const char* folder : {"", "Pocket Native/games", "games", "Pocket Native/pocket-native/games",
+                                   "pocket-native/games"}) {
+            auto build = root / folder / title;
+            if (fs::is_regular_file(build / "title.so", error)) {
+                return build;
             }
         }
     }
-    return false;
+    return std::nullopt;
+}
+
+inline bool pocket_native_build(const fs::path& rom) {
+    return pocket_build_for(rom, pocket_native_title(rom)).has_value();
 }
 }

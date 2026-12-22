@@ -195,6 +195,20 @@ class SystemsUITests(unittest.TestCase):
         self.assertFalse(report['systems_menu'])
         self.assertTrue(report['filter_sheet'])
 
+    def test_ps2_disc_shelf_excludes_tracks_and_archives(self):
+        folder = self.root / 'roms/ps2'
+        folder.mkdir(parents=True)
+        for name in ('Disc.iso', 'Compressed.chd', 'Test.elf', 'Track.bin', 'Packed.zip'):
+            (folder / name).touch()
+        report = self.run_ui(
+            '100 key A\n200 key Right\n300 key Right\n400 key A\n',
+            extra=('--system-dir', 'ps2=' + str(folder)),
+            show_systems=True,
+            home=1
+        )
+        self.assertEqual(report['shown_system'], 'ps2')
+        self.assertEqual(report['library_count'], 3)
+
     def test_a_gba_game_launches_with_rgds_play(self):
         report = self.run_ui('100 key A\n200 key Right\n300 key A\n400 key A\n', show_systems=True, home=1)
         self.assertEqual(report['launching_core'], PLAY_CORE)
@@ -231,6 +245,17 @@ class SystemsUITests(unittest.TestCase):
         )
         self.assertFalse(report.get('picker_open', False))
         self.assertEqual(report['game_core_override'], -1)
+
+    def test_snes_four_three(self):
+        rom = self.root / 'Roms/SNES/Game.sfc'
+        rom.parent.mkdir()
+        rom.write_bytes(bytes(512))
+        menu = ('--game-menu', '--game-core', 'rgds-play', '--game-rom', str(rom))
+        script = '100 key Down\n150 key Right\n200 key Right\n300 key A\n400 key A\n'
+        script += '500 key Down\n600 key Down\n700 key Down\n800 key A\n'
+        report = self.run_ui(script, extra=menu)
+        self.assertEqual(report['play_fit'], 3)
+        self.assertEqual(read_fields(self.data / 'library' / game_key(rom) / 'play.ini')['fit'], '4:3')
 
     def test_in_game_graphics_for_rgds_play(self):
         rom = self.gba / 'Metroid Fusion (USA).gba'

@@ -41,9 +41,11 @@ inline const std::vector<std::pair<std::string, std::vector<std::string>>>& SYST
         {"psx", {".cue", ".chd", ".pbp", ".m3u"}},
         {"n64", {".z64", ".n64", ".v64"}},
         {"zx", {".tzx", ".tap", ".z80", ".sna", ".szx", ".dsk", ".trd", ".scl"}},
+        {"zxnext", {".nex"}},
         {"c64", {".d64", ".g64", ".d71", ".d81", ".t64", ".crt", ".prg", ".p00", ".x64"}},
         {"3ds", {".3ds", ".cci", ".cxi", ".3dsx"}},
         {"psp", {".iso", ".cso"}},
+        {"ps2", {}},
         {"dc", {".gdi", ".cdi"}},
         {"gw", {".mgw"}},
         {"scummvm", {}},
@@ -73,6 +75,7 @@ inline const std::map<std::string, std::string>& FOLDER_SYSTEMS() {
                                                              {"commodore", "c64"},
                                                              {"commodore 64", "c64"},
                                                              {"psp", "psp"},
+                                                             {"ps2", "ps2"},
                                                              {"dc", "dc"},
                                                              {"dreamcast", "dc"},
                                                              {"scummvm", "scummvm"},
@@ -182,6 +185,9 @@ inline const std::map<std::string, std::string>& FOLDER_SYSTEMS() {
                                                              {"ps1", "psx"},
                                                              {"playstation", "psx"},
                                                              {"zxspectrum", "zx"},
+                                                             {"zxnext", "zxnext"},
+                                                             {"zxspectrumnext", "zxnext"},
+                                                             {"zx spectrum next", "zxnext"},
                                                              {"pcenginecd", "pcecd"},
                                                              {"wswanc", "wonderswan"},
                                                              {"gameandwatch", "gw"}};
@@ -195,6 +201,7 @@ inline const std::map<std::string, std::vector<std::string>>& FOLDER_EXTENSIONS(
         {"md", {".bin"}},
         {"c64", {".tap", ".m3u"}},
         {"psp", {".pbp", ".chd"}},
+        {"ps2", {".iso", ".cso", ".isz", ".chd", ".cue", ".elf"}},
         {"dc", {".chd", ".cue", ".m3u"}},
         {"scummvm", {"*"}},
         {"segacd", segacd},
@@ -381,7 +388,7 @@ inline std::string system_of(const fs::path& rom) {
 }
 
 inline const std::vector<std::string>& NO_CHECKPOINTS() {
-    static const std::vector<std::string> v = {"gw", "scummvm", "flash", "easyrpg", "mkxpz"};
+    static const std::vector<std::string> v = {"ps2", "zxnext", "gw", "scummvm", "flash", "easyrpg", "mkxpz"};
     return v;
 }
 
@@ -392,7 +399,7 @@ inline std::string engine_for(const fs::path& rom) {
 }
 
 inline const std::vector<std::string>& FITS() {
-    static const std::vector<std::string> v = {"sharp", "integer", "smooth"};
+    static const std::vector<std::string> v = {"sharp", "integer", "smooth", "4:3"};
     return v;
 }
 
@@ -488,9 +495,9 @@ inline const std::map<std::string, std::string>& FRAMES() {
         {"arcade", "arcade"},
         {"mvs", "neo"},
         {"vectrex", "vectrex"},
-        {"tv-grey", "nes,snes,md,segacd,pico,sms,sg,pce,pcecd,neo,psx,n64,saturn,dc,msx,cpc,zx,c64,atari7800"},
+        {"tv-grey", "nes,snes,md,segacd,pico,sms,sg,pce,pcecd,neo,psx,n64,saturn,dc,msx,cpc,zx,zxnext,c64,atari7800"},
         {"tv-wood", "nes,sms,sg,atari,atari5200,coleco,intellivision,pico"},
-        {"monitor", "dos,msx,cpc,zx,c64,amiga,scummvm,flash,easyrpg"},
+        {"monitor", "dos,msx,cpc,zx,zxnext,c64,amiga,scummvm,flash,easyrpg"},
         {"ctr-dark", "3ds"},
         {"ctr-cosmos", "3ds"},
         {"ctr-aqua", "3ds"},
@@ -680,7 +687,7 @@ inline const std::vector<std::string>& ACTION_BUTTONS() {
 inline constexpr double load_hold = .5;
 
 inline std::vector<std::string> game_triggers(const std::string& system) {
-    if (system == "dc" || system == "psx" || system == "amiga") {
+    if (system == "ps2" || system == "dc" || system == "psx" || system == "amiga") {
         return {"l2", "r2"};
     }
     if (system == "n64") {
