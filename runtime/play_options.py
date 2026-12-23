@@ -104,6 +104,7 @@ FOLDER_SYSTEMS = {
     "c64": "c64",
     "commodore": "c64",
     "commodore 64": "c64",
+    "3ds": "3ds",
     "psp": "psp",
     "ps2": "ps2",
     "dc": "dc",
@@ -235,6 +236,7 @@ PCECD_DISCS = (".cue", ".chd", ".m3u", ".ccd", ".toc")
 FOLDER_EXTENSIONS = {
     "md": (".bin",),
     "c64": (".tap", ".m3u"),
+    "3ds": (".cia",),  # anywhere else a .cia is DSiWare
     "psp": (".pbp", ".chd"),
     "ps2": (".iso", ".cso", ".isz", ".chd", ".cue", ".elf"),
     "dc": (".chd", ".cue", ".m3u"),
@@ -659,7 +661,8 @@ def frame_known(data, rom, frame):
 BUILT_IN = {"fit": "sharp", "second": "companion", "frame": "off", "palette": PALETTES[0], "colour": CORRECTIONS[0]}
 # Match the canonical values in src/platform/tanuki_scale.hpp.
 SCALES = (1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 2.75, 3)
-SCALE_VALUES = {str(value): value for value in SCALES}
+DEFAULT_SCALE = 1
+SCALE_VALUES = {"auto": "auto", **{str(value): value for value in SCALES}}  # what play.ini may hold
 
 
 def defaults_path(data, system):
@@ -695,18 +698,18 @@ def view(data, rom):
     if fields.get("palette") in PALETTES: shown["palette"] = fields["palette"]
     if fields.get("colour") in CORRECTIONS: shown["colour"] = fields["colour"]
     scale = fields.get("scale", "").strip()
-    shown["scale"] = SCALE_VALUES.get(scale, 1)
+    shown["scale"] = SCALE_VALUES.get(scale, DEFAULT_SCALE)
     return shown
 
 
 def save_scale(data, rom, scale):
-    """The internal resolution as a factor (the menu's play-scale:<n>); 1 means the key is dropped."""
-    if scale not in SCALES: raise ValueError("unknown scale %r" % (scale,))
+    """The 3D resolution as a factor or "auto" (the menu's play-scale:<n>). The default is written too: what it is may
+    change, the player's choice does not."""
+    if scale not in SCALE_VALUES.values(): raise ValueError("unknown scale %r" % (scale,))
     path = _path(data, rom)
     fields = read_fields(path)
     fields["schema"] = 1
-    if scale == 1: fields.pop("scale", None)
-    else: fields["scale"] = f"{scale:g}"
+    fields["scale"] = str(scale)
     path.parent.mkdir(parents=True, exist_ok=True)
     write_fields(path, fields)
 

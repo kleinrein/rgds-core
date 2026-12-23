@@ -1,0 +1,539 @@
+diff --git a/src/main.c b/src/main.c
+index e655a99..4256894 100644
+--- a/src/main.c
++++ b/src/main.c
+@@ -20,6 +20,7 @@
+ #include "3ds.h"
+ #include "emulator.h"
+ #include "gui.h"
++#include "rgds_autoscale.h"
+ #include "rgds_ext.h"
+ #include "video/renderer_gl.h"
+ #include "video/gpu_hash.h"
+@@ -267,7 +268,6 @@ extern int g_jit_pre_roots, g_jit_pre_blocks;
+ size_t rasArenaUsed();
+ void jit_list_start(const char* rom);
+ void jit_list_step(ArmCore* cpu, u64 budget_ns);
+-extern int gpu_worker_lost();
+ static SDL_GLContext g_glctx;
+ // spike: per present, for each panel in turn: drawing it, its swap
+ static Uint64 g_present_ns[2][2];
+@@ -420,6 +420,7 @@ static void bench_wait_present(bool finish) {
+ bool rgds_change_scale(int quarters) {
+     if (!quarters || !gpu_worker_on()) return false;
+     if (quarters == render_scale() * 4) return true;
++    Uint64 start = SDL_GetTicksNS();
+     gpu_worker_stop();
+     if (g_pt.on) {
+         pthread_mutex_lock(&g_pt.mu);
+@@ -430,10 +431,133 @@ bool rgds_change_scale(int quarters) {
+     bool ok = gpu_gl_resize(&ctremu.system.gpu, quarters);
+     if (g_pt.on) pthread_mutex_unlock(&g_pt.mu);
+     rgds_worker_restart();
+-    spike_logf("spike live scale %g applied=%d\n", render_scale(), ok);
++    spike_logf("spike live scale %g applied=%d in %.0f ms\n", render_scale(), ok, (SDL_GetTicksNS() - start) / 1e6);
+     return ok;
+ }
+ 
++// Automatic 3D resolution (rgds_autoscale.h). RGDS_3DS_AUTO=log only writes down what it would do.
++static struct {
++    bool on, log;
++    AutoScale state;
++    GpuUse use;
++    Uint64 at;
++} g_auto;
++
++static bool read_fdinfo(GpuUse* use, int fd) {
++    char path[64], text[4096];
++    snprintf(path, sizeof path, "/proc/self/fdinfo/%d", fd);
++    FILE* f = fopen(path, "r");
++    if (!f) return false;
++    text[fread(text, 1, sizeof text - 1, f)] = 0;
++    fclose(f);
++    return autoscale_fdinfo(use, text);
++}
++
++static void read_gpu_use(GpuUse* use) {
++    // Mesa opens the GPU before the first frame. Without counters in the first looks there is no signal in this run.
++    static int fds[countof(use->client)], count, looks;
++    *use = (GpuUse) {};
++    for (int i = 0; i < count; i++) read_fdinfo(use, fds[i]);
++    if (count || looks++ >= 10) return;
++    DIR* d = opendir("/proc/self/fdinfo");
++    if (!d) return;
++    for (struct dirent* e; (e = readdir(d));) {
++        int fd = atoi(e->d_name);
++        if (e->d_name[0] != '.' && read_fdinfo(use, fd)) fds[count++] = fd;
++    }
++    closedir(d);
++}
++
++static long read_number(const char* path, const char* key) {
++    FILE* f = fopen(path, "r");
++    if (!f) return 0;
++    char line[256];
++    long value = 0;
++    while (!value && fgets(line, sizeof line, f))
++        if (!strncmp(line, key, strlen(key))) value = atol(line + strlen(key));
++    fclose(f);
++    return value;
++}
++
++// Battery saver holds the GPU at 600 of its 800 MHz: 1.5x.
++static int auto_ceiling(void) {
++    DIR* d = opendir("/sys/class/devfreq");
++    long clock = 0;
++    for (struct dirent* e; d && !clock && (e = readdir(d));) {
++        char path[300];
++        snprintf(path, sizeof path, "/sys/class/devfreq/%s/max_freq", e->d_name);
++        if (strstr(e->d_name, "gpu")) clock = read_number(path, "");
++    }
++    if (d) closedir(d);
++    if (clock && clock <= 600000000) return 6;
++    return 12;
++}
++
++bool rgds_auto_scale(bool on) {
++    if (on && !g_auto.on) {
++        int ceiling = auto_ceiling(), start = ceiling < 8 ? ceiling : 8;
++        if (!rgds_change_scale(start)) return false;
++        autoscale_init(&g_auto.state, start, ceiling, SDL_GetTicks());
++    }
++    g_auto.on = on;
++    return true;
++}
++
++// What the environment asks for, before the game's first frame.
++static void auto_start(void) {
++    const char* wanted = getenv("RGDS_3DS_AUTO");
++    if (!wanted || !rgds_quarters) return;
++    g_auto.log = !strcmp(wanted, "log");
++    g_auto.on = g_auto.log || !strcmp(wanted, "1");
++    int ceiling = auto_ceiling();
++    if (g_auto.on && !g_auto.log && rgds_quarters > ceiling) rgds_quarters = ceiling;
++    autoscale_init(&g_auto.state, rgds_quarters, ceiling, SDL_GetTicks());
++    const char* path = getenv("RGDS_3DS_AUTO_FILE");
++    g_auto.state.eager = path && access(path, F_OK); // the game's first run
++}
++
++// After each half second, between two frames.
++static void auto_window(int frames, int lost, int transfers, bool menu_held, bool warming) {
++    GpuUse use;
++    read_gpu_use(&use);
++    Uint64 now = SDL_GetTicksNS();
++    bool still = menu_held || gpu_worker_top_still() >= 300;
++    AutoSample s = {
++        .quarters = render_scale() * 4,
++        .frames = frames,
++        .lost = lost,
++        .transfers = transfers,
++        .gpu_load = autoscale_load(&g_auto.use, &use, (now - g_auto.at) / 1e9, lost && lost * 25 >= transfers),
++        .quiet = still,
++        .room = read_number("/proc/meminfo", "MemAvailable:") >= 200 * 1024,
++        .fast_forward = ctremu.fastforward,
++        .busy = warming || rgds_bridge_busy() || getenv("RGDS_CTR_WIRELESS"),
++        .now_ms = now / SDL_NS_PER_MS,
++    };
++    g_auto.use = use;
++    g_auto.at = now;
++    int quarters = autoscale_step(&g_auto.state, &s);
++    if (!quarters) return;
++    spike_logf("auto scale %g -> %g%s: lost %d of %d, gpu %.2f, quiet %d\n", s.quarters / 4., quarters / 4.,
++               g_auto.log ? " (log only)" : "", lost, transfers, s.gpu_load, s.quiet);
++    if (!g_auto.log) rgds_change_scale(quarters);
++}
++
++// The resolution it settled on, for the game's next start.
++static void auto_end(void) {
++    const char* path = getenv("RGDS_3DS_AUTO_FILE");
++    if (!g_auto.on || g_auto.log || !path) return;
++    int quarters = autoscale_learned(&g_auto.state, read_number(path, "quarters="));
++    if (!quarters) return;
++    char pending[600];
++    snprintf(pending, sizeof pending, "%s.pending", path);
++    FILE* f = fopen(pending, "w");
++    if (!f) return;
++    fprintf(f, "schema=1\nquarters=%d\n", quarters);
++    fclose(f);
++    rename(pending, path);
++}
++
+ static bool plane_output;
+ // the size a 3DS screen is shown at, for the renderer; false when the full size is needed
+ static bool panels_shown(int screen, int* w, int* h) {
+@@ -1752,6 +1876,7 @@ int main(int argc, char** argv) {
+ 
+     ldebug("Tanuki3DS %s", EMUVERSION);
+ 
++    if (!bench_ticks) auto_start();
+     ctremu.running = true;
+     while (ctremu.running) {
+ 
+@@ -1765,7 +1890,11 @@ int main(int argc, char** argv) {
+                                   : "the game terminated";
+                 rgds_crash_note(why, nullptr, (void*) (uintptr_t) ctremu.system.cpu.pc, nullptr);
+                 fprintf(stderr, "rgds bridge: %s, returning home\n", why);
+-                if (exc == EXC_EXIT) cheats_close();
++                if (exc == EXC_EXIT) {
++                    cheats_close();
++                    auto_end();
++                }
++                if (wireless_session()) rgds_bridge_net();
+                 wireless_close();
+                 fflush(nullptr);
+                 _exit(exc == EXC_EXIT ? 0 : 1);
+@@ -2034,9 +2163,11 @@ int main(int argc, char** argv) {
+             }
+             if (gpu_worker_on()) {
+                 double busy, present, wait;
+-                int copies, wraps, n = frame - prev_fps_frame;
++                int copies, wraps, n = frame - prev_fps_frame, lost = 0, transfers = 0;
+                 gpu_worker_stats(&busy, &present, &wait, &copies, &wraps);
+                 if (n) {
++                    lost = gpu_worker_lost();
++                    transfers = gpu_worker_transfers();
+                     spike_logf(
+                             "worker: busy %.1f present %.1f, main wait %.1f ms/frame, "
+                             "copies %d wraps %d drawn %d/%d lutmiss %d guest %d "
+@@ -2048,7 +2179,7 @@ int main(int argc, char** argv) {
+                             "texdiff %d tiles %d ms %.0f new/stale/rehash %d/%d/%d "
+                             "pt %d/%d/%d gap %.0f flips %d/%d/%d lit %d gpu %.1f glcalls %d/%d relaid %d disp %d/%d/%d uber %d aqt %.0f\n",
+                             busy / n, present / n, wait / n, copies, wraps,
+-                            gpu_worker_drawn(), n, g_lut_misses, gpu_worker_transfers(),
++                            gpu_worker_drawn(), n, g_lut_misses, transfers,
+                             g_draws / (n ? n : 1), g_tex_creates, g_tex_partial,
+                             gpu_worker_behind(), SDL_GetAudioStreamQueued(g_audio) / 4,
+                             spike_win_main / 1e6, gpu_worker_maxgap(), spike_win_audio,
+@@ -2062,7 +2193,7 @@ int main(int argc, char** argv) {
+                             g_present_ns[0][1] / 1e6 / (g_present_n ? g_present_n : 1),
+                             g_present_ns[1][0] / 1e6 / (g_present_n ? g_present_n : 1),
+                             g_present_ns[1][1] / 1e6 / (g_present_n ? g_present_n : 1),
+-                            gpu_worker_lost(), g_tex_diffs, g_tex_difftiles, g_ns_texdiff / 1e6,
++                            lost, g_tex_diffs, g_tex_difftiles, g_ns_texdiff / 1e6,
+                             g_tex_new, g_tex_stalefull, g_tex_rehashfull,
+                             atomic_exchange(&g_pt.presented, 0), atomic_exchange(&g_pt.dropped, 0),
+                             atomic_exchange(&g_pt.held, 0), atomic_exchange(&g_pt.maxgap, 0) / 1e6,
+@@ -2098,6 +2229,7 @@ int main(int argc, char** argv) {
+                     g_lut_misses = 0;
+                     g_draws = g_tex_creates = g_tex_partial = 0;
+                 }
++                if (g_auto.on) auto_window(n, lost, transfers, menu_held, warming);
+             }
+             free(wintitle);
+             prev_fps_frame = frame;
+@@ -2206,6 +2338,8 @@ int main(int argc, char** argv) {
+         spike_prof_dump();
+     }
+     cheats_close();
++    auto_end();
++    if (rgds_bridge_on() && wireless_session()) rgds_bridge_net();
+     wireless_close();
+     if (gpu_worker_on()) {
+         // spike: tearing down under the renderer thread crashes, and nothing after this matters
+diff --git a/src/rgds_autoscale.c b/src/rgds_autoscale.c
+new file mode 100644
+index 0000000..e1d6b00
+--- /dev/null
++++ b/src/rgds_autoscale.c
+@@ -0,0 +1,145 @@
++#include "rgds_autoscale.h"
++
++#include <stdlib.h>
++#include <string.h>
++
++static const int ladder[] = {4, 6, 8, 10, 12};
++
++void autoscale_init(AutoScale* a, int start, int ceiling, u64 now_ms) {
++    *a = (AutoScale) {.quarters = start, .ceiling = ceiling, .top = ceiling, .started = now_ms, .calm_wait = 60};
++}
++
++static float mean_loss(const AutoScale* a) {
++    int n = a->windows < AUTO_WINDOWS ? a->windows : AUTO_WINDOWS;
++    float sum = 0;
++    for (int i = 0; i < n; i++) sum += a->loss[i];
++    return n ? sum / n : 0;
++}
++
++static float mean_load(const AutoScale* a) {
++    float sum = 0;
++    for (int i = 0; i < AUTO_WINDOWS; i++) sum += a->load[i];
++    return sum / AUTO_WINDOWS;
++}
++
++static void remember(AutoScale* a, const AutoSample* s) {
++    int i = a->windows++ % AUTO_WINDOWS;
++    a->heard++;
++    a->loss[i] = (float) s->lost / s->transfers;
++    a->load[i] = s->gpu_load;
++    a->heavy = s->gpu_load > a->heavy ? s->gpu_load : a->heavy + (s->gpu_load - a->heavy) / 8;
++    a->calm++;
++    a->calm_lost += s->lost;
++    a->calm_pictures += s->transfers;
++    if (a->calm_lost * 100 >= a->calm_pictures) a->calm = a->calm_lost = a->calm_pictures = 0;
++}
++
++static int change(AutoScale* a, int quarters, u64 now_ms) {
++    a->quarters = quarters;
++    a->rest = now_ms + 10000;
++    a->windows = a->calm = a->calm_lost = a->calm_pictures = 0;
++    a->heavy = 0;
++    return quarters;
++}
++
++int autoscale_step(AutoScale* a, const AutoSample* s) {
++    if (s->quarters != a->quarters) { // the last answer was only logged, or there was no memory for it
++        a->quarters = s->quarters;
++        a->before = 0;
++        a->back = a->climbed = false;
++        a->rest = s->now_ms + 5 * 60000; // asking again soon would only hold the game up
++    }
++    if (s->gpu_load < 0 || s->fast_forward || s->busy || s->now_ms - a->started < 5000) return 0;
++    if (s->frames && s->transfers) remember(a, s);
++
++    if (a->before && !a->back && a->windows >= AUTO_WINDOWS) {
++        if (mean_loss(a) * 3 <= a->before_loss * 2) a->before = 0;
++        else if (mean_load(a) < 0.85f) a->back = true;
++        // else the GPU is still far over its limit: too early to say, the next step down is judged
++    }
++    if (s->now_ms < a->rest) return 0;
++    if (a->back) {
++        if (!s->quiet) return 0;
++        change(a, a->before, s->now_ms);
++        a->rest = s->now_ms + (5 * 60000 << (a->backs < 3 ? a->backs : 3)); // 5 minutes, at last 40
++        a->backs++;
++        a->before = 0;
++        a->back = false;
++        return a->quarters;
++    }
++
++    int down = 0, up = 0, slow = 0;
++    for (int i = 0; i < countof(ladder); i++) {
++        if (ladder[i] < a->quarters) down = ladder[i];
++        if (ladder[i] > a->quarters && ladder[i] <= a->top && !up) up = ladder[i];
++    }
++    for (int i = 0; i < AUTO_WINDOWS && i < a->windows; i++) slow += a->loss[i] >= 0.04f && a->load[i] >= 0.85f;
++    if (down && slow >= 4) {
++        // it was a step up too far, for the third time: not up there again in this run
++        if (a->climbed && ++a->falls >= 3) a->top = down;
++        a->climbed = a->eager = false;
++        a->before = a->quarters;
++        a->before_loss = mean_loss(a);
++        return change(a, down, s->now_ms);
++    }
++    if (up && s->room && !s->lost && (a->eager ? a->calm >= 20 : s->quiet && a->calm >= a->calm_wait) &&
++        a->heavy * (up * up) / (a->quarters * a->quarters) < 0.75f) {
++        if (!a->eager) a->calm_wait = a->calm_wait < 600 ? a->calm_wait * 2 : 1200; // 30 s, then twice as long, 10 minutes at most
++        a->climbed = true;
++        return change(a, up, s->now_ms);
++    }
++    return 0;
++}
++
++int autoscale_settled(const AutoScale* a) {
++    return a->back ? a->before : a->quarters;
++}
++
++int autoscale_learned(const AutoScale* a, int old) {
++    int quarters = autoscale_settled(a);
++    if (a->heard < 120) return 0; // a minute
++    // held down by the ceiling, not by the game
++    if (quarters == a->ceiling && a->ceiling < ladder[countof(ladder) - 1] && (!old || old > quarters)) return 0;
++    return quarters;
++}
++
++static bool field(const char* text, const char* key, u64* value) {
++    const char* at = strstr(text, key);
++    if (at) *value = strtoull(at + strlen(key), nullptr, 10);
++    return at;
++}
++
++bool autoscale_fdinfo(GpuUse* use, const char* text) {
++    u64 client, ns[2], cycles[2], clock = 0;
++    // these lines are there only while the driver's `profiling` file holds 1
++    if (!field(text, "drm-client-id:", &client) || !field(text, "drm-engine-fragment:", &ns[0]) ||
++        !field(text, "drm-engine-vertex-tiler:", &ns[1]) || !field(text, "drm-cycles-fragment:", &cycles[0]) ||
++        !field(text, "drm-cycles-vertex-tiler:", &cycles[1]))
++        return false;
++    field(text, "drm-maxfreq-fragment:", &clock);
++    // several descriptors can share one client
++    for (int i = 0; i < use->clients; i++)
++        if (use->client[i] == client) return false;
++    if (use->clients == countof(use->client)) return false;
++    use->client[use->clients++] = client;
++    for (int i = 0; i < 2; i++) {
++        use->ns[i] += ns[i];
++        use->cycles[i] += cycles[i];
++    }
++    use->clock = clock;
++    return true;
++}
++
++// The two engines run side by side, so the busier one is the limit. While pictures are lost the clock is as high as
++// heat and the power mode let it go, and the share of time counts. Otherwise the clock may be low because there is
++// little to do, and the share of the cycles it could reach says how much room is left.
++float autoscale_load(const GpuUse* before, const GpuUse* now, double seconds, bool losing) {
++    if (!before->clients || before->clients != now->clients || !now->cycles[0] || !now->clock || seconds <= 0)
++        return -1;
++    double load = 0;
++    for (int i = 0; i < 2; i++) {
++        double part = losing ? (now->ns[i] - before->ns[i]) / 1e9 : (double) (now->cycles[i] - before->cycles[i]) / now->clock;
++        if (part > load) load = part;
++    }
++    return load / seconds;
++}
+diff --git a/src/rgds_autoscale.h b/src/rgds_autoscale.h
+new file mode 100644
+index 0000000..9d20634
+--- /dev/null
++++ b/src/rgds_autoscale.h
+@@ -0,0 +1,61 @@
++#ifndef RGDS_AUTOSCALE_H
++#define RGDS_AUTOSCALE_H
++
++#include "common.h"
++
++// 3D resolution on Automatic: from what each half second lost and how hard the GPU worked, whether the internal
++// resolution goes a step down or up. No clock, files or GL in here (tools/tanuki3ds/test_autoscale.c).
++#define AUTO_WINDOWS 6
++
++typedef struct {
++    int quarters;         // the internal resolution now, in quarters of the 3DS's own
++    int frames;           // emulated refreshes
++    int lost, transfers;  // the top screen's pictures left out, of all it made
++    float gpu_load;       // 0..1, below 0 unknown
++    bool quiet;           // a change would not be seen
++    bool room;            // memory for a larger one
++    bool fast_forward, busy;
++    u64 now_ms;
++} AutoSample;
++
++typedef struct AutoScale {
++    int quarters, ceiling;
++    int top;              // no step up goes over it: the ceiling, lower once steps up were too far three times
++    int falls;            // how often that was
++    bool climbed;         // the last change was a step up
++    int heard;            // windows with pictures and a load, in the whole run
++    bool eager;           // the game's first run: up after 10 s without losses, seen or not (two frames), until a step down
++    u64 started, rest;    // ms: the first sample's time, and before when nothing changes
++    float loss[AUTO_WINDOWS], load[AUTO_WINDOWS]; // of the last windows with pictures
++    int windows;          // of those, since the last change
++    int before;           // on trial: the resolution before the last step down, 0 none
++    float before_loss;
++    bool back;            // it gave the GPU room and did not help: `before` again at the next quiet moment
++    int backs;
++    float heavy;          // the GPU's load, quick to rise and slow to fall
++    int calm, calm_wait;  // windows without losses, and how many a step up needs
++    int calm_lost, calm_pictures;
++} AutoScale;
++
++void autoscale_init(AutoScale* a, int start, int ceiling, u64 now_ms);
++// Once per window. 0 keeps the resolution, else the new one in quarters.
++int autoscale_step(AutoScale* a, const AutoSample* s);
++int autoscale_settled(const AutoScale* a);
++// The same as the next start of this game should begin with it, where `old` is what the last run left (0: this was the
++// first). 0: this run says nothing about the game, leave it as it is.
++int autoscale_learned(const AutoScale* a, int old);
++
++// The GPU's work for this process, summed over its clients in /proc/self/fdinfo.
++typedef struct {
++    int clients;
++    u64 client[8];
++    u64 ns[2], cycles[2]; // fragment, vertex and tiler
++    u64 clock;            // Hz, the highest the GPU has
++} GpuUse;
++
++// One file of fdinfo. False: not a GPU client with counters, or one already in.
++bool autoscale_fdinfo(GpuUse* use, const char* text);
++// The load between two readings, below 0 when there is no signal.
++float autoscale_load(const GpuUse* before, const GpuUse* now, double seconds, bool losing);
++
++#endif
+diff --git a/src/video/gpu.c b/src/video/gpu.c
+index 0355e75..a37e4d0 100644
+--- a/src/video/gpu.c
++++ b/src/video/gpu.c
+@@ -82,6 +82,7 @@ static struct {
+     bool can_skip;
+     // Main thread only. One bit per refresh, including skipped frames.
+     u32 top_history;
++    u64 top_at; // when the game last handed over a top picture
+     bool last_skipped;
+     u32 behind_sum, behind_n;
+     u64 last_present;
+@@ -354,6 +355,10 @@ int gpu_worker_lost() {
+     return atomic_exchange(&g_w.lost, 0);
+ }
+ 
++double gpu_worker_top_still() {
++    return (gw_now() - g_w.top_at) / 1e6;
++}
++
+ int gpu_worker_transfers() {
+     return atomic_exchange(&g_w.transfers, 0);
+ }
+@@ -1305,7 +1310,10 @@ static void gw_invalidate(GPU* gpu, u32 paddr, u32 len) {
+ void gpu_display_transfer(GPU* gpu, u32 paddr, int yoff, bool scalex,
+                           bool scaley, bool vflip, int screenid) {
+     if (g_w.on) {
+-        if (screenid == 0) g_w.top_history |= 1;
++        if (screenid == 0) {
++            g_w.top_history |= 1;
++            g_w.top_at = gw_now();
++        }
+         gw_push(GW_TRANSFER, paddr, yoff, scalex, scaley, vflip, screenid, 0, 0);
+         return;
+     }
+@@ -1325,6 +1333,7 @@ void gpu_display_transfer_fb(GPU* gpu, u32 srcpaddr, u32 dstpaddr, u32 win, u32
+ 
+ void gpu_render_lcd_fb(GPU* gpu, u32 paddr, u32 fmt, int screenid) {
+     if (g_w.on) {
++        if (screenid == 0) g_w.top_at = gw_now();
+         gw_push(GW_LCD, paddr, fmt, screenid, 0, 0, 0, 0, 0);
+         return;
+     }
+diff --git a/src/video/gpu.h b/src/video/gpu.h
+index 29adb86..6ef1c6d 100644
+--- a/src/video/gpu.h
++++ b/src/video/gpu.h
+@@ -233,6 +233,9 @@ void gpu_stereo_left(u32 source, u32 dest, bool padded, u32 width, u32 height);
+ bool gpu_worker_on();
+ int gpu_worker_drawn();
+ int gpu_worker_transfers();
++int gpu_worker_lost();
++// how long the game has shown the same top picture, in ms
++double gpu_worker_top_still();
+ double gpu_worker_behind();
+ double gpu_worker_maxgap();
+ void gpu_worker_start(GPU* gpu, void (*bind)(bool), void (*present)(int, int, bool));
+diff --git a/src/video/renderer_gl.c b/src/video/renderer_gl.c
+index 7f38185..f32b0f3 100644
+--- a/src/video/renderer_gl.c
++++ b/src/video/renderer_gl.c
+@@ -1817,7 +1817,6 @@ bool gpu_gl_resize(GPU* gpu, int quarters) {
+             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
+         }
+         glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, t->new_color, 0);
+-        GLbitfield mask = GL_COLOR_BUFFER_BIT;
+         if (t->depth) {
+             glGenTextures(1, &t->new_depth);
+             glBindTexture(GL_TEXTURE_2D, t->new_depth);
+@@ -1825,7 +1824,6 @@ bool gpu_gl_resize(GPU* gpu, int quarters) {
+                          GL_UNSIGNED_INT_24_8, nullptr);
+             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 0);
+             glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_TEXTURE_2D, t->new_depth, 0);
+-            mask |= GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT;
+         }
+         if (glCheckFramebufferStatus(GL_DRAW_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+             ok = false;
+@@ -1836,7 +1834,10 @@ bool gpu_gl_resize(GPU* gpu, int quarters) {
+         if (t->scratch) continue;
+         glBindFramebuffer(GL_READ_FRAMEBUFFER, *t->fbo);
+         float oldx = t->depth ? width_scale(t->w, t->h, old) : old;
+-        glBlitFramebuffer(0, 0, t->w * oldx, t->h * old, 0, 0, w, h, mask, GL_NEAREST);
++        glBlitFramebuffer(0, 0, t->w * oldx, t->h * old, 0, 0, w, h, GL_COLOR_BUFFER_BIT, GL_LINEAR);
++        if (t->depth)
++            glBlitFramebuffer(0, 0, t->w * oldx, t->h * old, 0, 0, w, h, GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT,
++                              GL_NEAREST);
+         ok = glGetError() == GL_NO_ERROR;
+     }
+     glFinish();

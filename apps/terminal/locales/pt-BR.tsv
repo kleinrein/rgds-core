@@ -47,3 +47,10 @@ An SSH key lets this handheld sign in to your computers without a password.	Uma 
 Open a host, then Add my key: you type its password once, and never again.	Abra um host e escolha Adicionar minha chave: você digita a senha uma vez, e nunca mais.
 The secret half never leaves the handheld.	A metade secreta nunca sai do portátil.
 Scroll back	Rolar para trás
+Forget host key	Esquecer chave do host
+Forget the key saved for this host?	Esquecer a chave salva para este host?
+Only do this when you know why its key changed, for example a new installation. ssh then shows you the new key and asks.	Só faça isso se souber por que a chave mudou, por exemplo após uma reinstalação. O ssh então mostra a nova chave e pergunta.
+No key is saved for this host	Nenhuma chave salva para este host
+Host key forgotten	Chave do host esquecida
+Discard changes?	Descartar as alterações?
+Discard	Descartar

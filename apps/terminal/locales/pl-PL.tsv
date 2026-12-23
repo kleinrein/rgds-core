@@ -47,3 +47,10 @@ An SSH key lets this handheld sign in to your computers without a password.	Kluc
 Open a host, then Add my key: you type its password once, and never again.	Otwórz host i wybierz Dodaj mój klucz: wpiszesz jego hasło raz i nigdy więcej.
 The secret half never leaves the handheld.	Tajna część nigdy nie opuszcza konsoli.
 Scroll back	Przewiń wstecz
+Forget host key	Zapomnij klucz hosta
+Forget the key saved for this host?	Zapomnieć klucz zapisany dla tego hosta?
+Only do this when you know why its key changed, for example a new installation. ssh then shows you the new key and asks.	Zrób to tylko wtedy, gdy wiesz, dlaczego klucz się zmienił, na przykład po ponownej instalacji. ssh pokaże wtedy nowy klucz i zapyta.
+No key is saved for this host	Dla tego hosta nie zapisano klucza
+Host key forgotten	Zapomniano klucz hosta
+Discard changes?	Odrzucić zmiany?
+Discard	Odrzuć

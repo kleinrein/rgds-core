@@ -2332,6 +2332,7 @@ Press a button for loading	Tekan tombol untuk memuat
 Saves the same checkpoint as the game menu, without opening it.	Menyimpan checkpoint yang sama dengan menu game, tanpa membukanya.
 While playing, hold the button for half a second to load.	Saat bermain, tahan tombol setengah detik untuk memuat.
 Could not load	Gagal memuat
+Made with other updates or mods	Dibuat dengan pembaruan atau mod lain
 No checkpoint yet	Belum ada checkpoint
 This game keeps no checkpoints	Game ini tidak menyimpan checkpoint
 Stick calibration	Kalibrasi stik
@@ -2497,3 +2498,97 @@ Local wireless and online play for this game	Main lokal nirkabel dan daring
 Play on alone or return home	Lanjut sendiri atau kembali ke beranda
 Start again from the game's own save	Mulai dari simpanan game sendiri
 Start the game with these settings	Mulai game dengan pengaturan ini
+Detail distance	Jarak detail
+Battle	Tarung
+Weak to	Lemah thd.
+Not hurt by	Kebal thd.
+Resists	Tahan thd.
+Power (move)	Tenaga
+Attack (stat)	Serangan
+Defence (stat)	Pertahanan
+Speed (stat)	Kecepatan
+Sp. Atk	Ser. Kh.
+Sp. Def	Pert. Kh.
+Egg	Telur
+Pokédex	Pokédex
+Close companion	Tutup
+Your team shows up here once the game has loaded it.	Timmu muncul di sini setelah permainan memuatnya.
+The other side shows up here when a battle starts.	Lawan muncul di sini saat pertarungan dimulai.
+Could not open the companion. Your game is unchanged.	Pendamping tidak bisa dibuka. Permainanmu tidak berubah.
+This companion opens when its game runs with DSCore.	Pendamping ini terbuka saat permainannya memakai DSCore.
+Updates & mods	Pembaruan & mod
+Game update	Pembaruan game
+Extra content	Konten tambahan
+Add files	Tambah file
+1 mod	1 mod
+{0} mods	{0} mod
+Can't be used	Tidak bisa dipakai
+This file is encrypted. Copy the decrypted file instead.	File ini terenkripsi. Salin file yang sudah didekripsi.
+This file is damaged. Copy it again.	File ini rusak. Salin lagi.
+There is nothing in this mod the game can use.	Tidak ada isi mod ini yang bisa dipakai game.
+Send an update, extra content or a mod for this game from your phone, or put it on the card.	Kirim pembaruan, konten tambahan, atau mod untuk game ini dari ponsel, atau taruh di kartu.
+Fixes and changes the maker released after the game.	Perbaikan dan perubahan yang dirilis pembuatnya setelah game terbit.
+Extra levels, characters or items made for this game.	Level, karakter, atau item tambahan untuk game ini.
+A change made by fans. Turn it off if the game acts up.	Perubahan buatan penggemar. Matikan jika game bermasalah.
+Saves made with the update may not work without it.	Simpanan yang dibuat dengan pembaruan mungkin tidak berfungsi tanpanya.
+Update added to {0}	Pembaruan ditambahkan ke {0}
+Extra content added to {0}	Konten tambahan ditambahkan ke {0}
+Mod added to {0}. Turn it on in Updates & mods.	Mod ditambahkan ke {0}. Aktifkan di Pembaruan & mod.
+Continue as it was	Lanjutkan seperti semula
+Start with the new files	Mulai dengan file baru
+You left off with other updates or mods. Your in-game saves are kept either way.	Terakhir kali kamu bermain dengan pembaruan atau mod lain. Simpanan dalam game tetap ada apa pun pilihanmu.
+Start without updates and mods	Mulai tanpa pembaruan dan mod
+This game's update or mods are missing. Open Updates & mods in Game options.	Pembaruan atau mod game ini tidak ada. Buka Pembaruan & mod di Opsi game.
+An update or mod does not fit this game. Turn it off in Updates & mods.	Pembaruan atau mod tidak cocok dengan game ini. Matikan di Pembaruan & mod.
+This save point was made with other updates or mods. Your game goes on.	Checkpoint ini dibuat dengan pembaruan atau mod lain. Game tetap berjalan.
+You played together after this point.	Kalian bermain bersama setelah titik ini.
+Your codes	Kode milikmu
+This code can't be used here.	Kode ini tidak bisa dipakai di sini.
+Cheats were turned off because the game stopped.	Cheat dimatikan karena game berhenti.
+No cheats were found for this game. Send a code file from Updates & mods in Game options.	Cheat untuk game ini tidak ditemukan. Kirim file kode dari Pembaruan & mod di Opsi game.
+Automatic picks the sharpest picture the game can keep up with.	Otomatis memilih gambar paling tajam yang masih sanggup dijalankan game.
+Not tried yet	Belum dicoba
+Fast-forward is off while you play together.	Percepat dimatikan saat kalian main bersama.
+Memory is low. Saving your game…	Memori hampir habis. Menyimpan game…
+Memory ran low, so your game was saved.	Memori hampir habis, jadi game disimpan.
+Memory is low. Save in the game now.	Memori hampir habis. Simpan di dalam game sekarang.
+Fill screen	Penuhi layar
+In 3D scenes	Di adegan 3D
+Top image	Gambar atas
+Border	Tepi
+Use Bezel	Pakai bezel
+Solid color	Warna polos
+Choose PNG	Pilih PNG
+Top	Atas
+Bottom	Bawah
+Center	Tengah
+Camera and tilt speed	Kecepatan kamera dan kemiringan
+Stick dead zone	Zona mati stik
+Invert camera and tilt	Balik kamera dan kemiringan
+Horizontal	Horizontal
+Vertical	Vertikal
+Directions	Arah
+C-Stick	C-Stick
+D-pad	Tombol arah
+Tilt with left stick	Miringkan dengan stik kiri
+C-Stick with ABXY	C-Stick dengan ABXY
+Disabled	Nonaktif
+Reset display	Reset tampilan
+Reset controls	Reset kontrol
+3DS controls	Kontrol 3DS
+Position and borders	Posisi dan tepi
+Restore defaults?	Kembalikan ke bawaan?
+Border image	Gambar tepi
+Could not save 3DS settings	Tidak dapat menyimpan pengaturan 3DS
+Could not load border image	Tidak dapat memuat gambar tepi
+Add PNGs to frames/3ds	Tambahkan PNG ke frames/3ds
+Fills the screen from the next start of the game	Memenuhi layar mulai saat game dibuka berikutnya
+3DS engine	Mesin 3DS
+Not enough space on the card.	Ruang di kartu tidak cukup.
+Hosting	Tuan rumah
+No emulator for 3DS games is installed on this handheld.	Tidak ada emulator game 3DS di perangkat ini.
+This file is for another game: {0}	File ini untuk game lain: {0}
+This file is for another game.	File ini untuk game lain.
+The game stopped last time with updates or mods on. Without them it starts from the title screen. Your in-game saves are kept.	Terakhir kali game berhenti saat pembaruan atau mod aktif. Tanpa itu, game mulai dari layar judul. Simpanan dalam game tetap ada.
+The update or mods you left off with are gone. Your in-game saves are kept.	Pembaruan atau mod yang terakhir kamu pakai sudah tidak ada. Simpanan dalam game tetap ada.
+{0} has another version of the game. Both need the same update.	{0} punya versi lain dari game ini. Keduanya perlu pembaruan yang sama.

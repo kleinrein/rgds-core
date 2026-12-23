@@ -6,6 +6,9 @@
 #
 # Each pass shows: the state loaded, the game ran on (frames per second and no crash), and what the loading engine
 # wrote straight after loading. Comparing those bytes with the file it read is the last step, on the Mac: state-diff.py.
+#
+# With RGDS_CTR_CONTENT set to a content file (the last start's is /data/rgds/session/ctr-content.tsv), both engines
+# run the game with that update, extra content and those mods, and the states are of version 4.
 E=/data/rgds/engines/tanuki3ds
 U=/data/rgds/userdata
 T=/data/rgds/state-check

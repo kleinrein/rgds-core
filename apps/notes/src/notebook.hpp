@@ -123,6 +123,96 @@ inline bool blank(const std::string& text) {
     return text.find_first_not_of(" \t\r\n") == std::string::npos;
 }
 
+// ---- text from elsewhere -------------------------------------------------------------------------------------------
+
+// Lines end in '\n' alone here: a file edited on Windows has "\r\n".
+inline std::string plain_newlines(const std::string& s) {
+    std::string out;
+    out.reserve(s.size());
+    for (size_t i = 0; i < s.size(); i++) {
+        if (s[i] != '\r') {
+            out += s[i];
+        } else if (i + 1 >= s.size() || s[i + 1] != '\n') {
+            out += '\n';
+        }
+    }
+    return out;
+}
+
+// Whether `s` reads as text: valid UTF-8 with no control characters but tabs and line ends.
+inline bool is_text(const std::string& s) {
+    for (size_t i = 0; i < s.size();) {
+        const auto b = static_cast<unsigned char>(s[i]);
+        const size_t n = b < 0x80                ? 1
+                         : b >= 0xc2 && b < 0xe0 ? 2
+                         : b >= 0xe0 && b < 0xf0 ? 3
+                         : b >= 0xf0 && b < 0xf5 ? 4
+                                                 : 0;
+        if (n == 0 || i + n > s.size() || b == 0x7f || (b < 0x20 && b != '\t' && b != '\n' && b != '\r')) {
+            return false;
+        }
+        for (size_t k = 1; k < n; k++) {
+            if ((static_cast<unsigned char>(s[i + k]) & 0xc0) != 0x80) {
+                return false;
+            }
+        }
+        i += n;
+    }
+    return true;
+}
+
+// A text file put in the folder by hand: all of it is the note. False when it is empty or no text.
+inline bool from_plain(std::string file, Note& n) {
+    if (file.rfind("\xef\xbb\xbf", 0) == 0) {
+        file.erase(0, 3); // a byte order mark
+    }
+    if (blank(file) || !is_text(file)) {
+        return false;
+    }
+    n.text = plain_newlines(file);
+    return true;
+}
+
+// ---- dates ---------------------------------------------------------------------------------------------------------
+
+// A day as `language` ("de-DE") writes it: 1. Januar 2026, 1 января 2026, 1 de enero de 2026, 2026年1月1日... `name` is
+// the translated month by itself, `month` 0-11; `year` 0 leaves it out.
+inline std::string day_text(const std::string& language, int day, int month, const std::string& name, int year) {
+    static const char* const ru[] = {"января", "февраля", "марта",    "апреля",  "мая",    "июня",
+                                     "июля",   "августа", "сентября", "октября", "ноября", "декабря"};
+    static const char* const uk[] = {"січня", "лютого", "березня", "квітня", "травня",    "червня",
+                                     "липня", "серпня", "вересня", "жовтня", "листопада", "грудня"};
+    static const char* const pl[] = {"stycznia", "lutego",   "marca",    "kwietnia",     "maja",      "czerwca",
+                                     "lipca",    "sierpnia", "września", "października", "listopada", "grudnia"};
+    const std::string l = language.substr(0, 2), d = std::to_string(day), m = std::to_string(month + 1);
+    const std::string y = year ? std::to_string(year) : "", after = year ? " " + y : "";
+    if (l == "ja" || l == "zh") {
+        return (year ? y + "年" : "") + m + "月" + d + "日";
+    }
+    if (l == "ko") {
+        return (year ? y + "년 " : "") + m + "월 " + d + "일";
+    }
+    if (l == "vi") {
+        return d + " tháng " + m + (year ? ", " + y : "");
+    }
+    if (l == "ru" || l == "uk" || l == "pl") {
+        return d + " " + (l == "ru" ? ru : l == "uk" ? uk : pl)[month] + after;
+    }
+    if (l == "es" || l == "pt") {
+        return d + " de " + name + (year ? " de " + y : "");
+    }
+    if (l == "fi") {
+        return d + ". " + name + "ta" + after; // tammikuuta
+    }
+    if (l == "de" || l == "da" || l == "nb" || l == "nn") {
+        return d + ". " + name + after;
+    }
+    if (l == "fr" && day == 1) {
+        return "1er " + name + after;
+    }
+    return d + " " + name + after;
+}
+
 // ---- the note file -----------------------------------------------------------------------------------------------
 
 inline std::string serialise(const Note& n) {
@@ -156,7 +246,7 @@ inline bool parse(const std::string& file, Note& n) {
             n.pinned = v != 0;
         }
     }
-    n.text = at < file.size() ? file.substr(at) : "";
+    n.text = at < file.size() ? plain_newlines(file.substr(at)) : "";
     return true;
 }
 

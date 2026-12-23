@@ -2,7 +2,7 @@
 
 The second screen looks like the launcher, follows the Theme settings, speaks every launcher language, takes touches and reads at a glance. These rules hold for every [profile](PLAY_PROFILES.md), and `tools/lint_companions.py` (with `play-lint`) checks them.
 
-[Look](#look) · [Touch](#touch) · [Motion](#motion) · [Usefulness](#usefulness) · [Modes](#second-screen-modes) · [Lint](#running-the-lint)
+[Look](#look) · [Touch](#touch) · [Motion](#motion) · [Usefulness](#usefulness) · [Modes](#second-screen-modes) · [DS games](#ds-games) · [Lint](#running-the-lint)
 
 All screens are drawn with the kit (`play/src/ui/kit.hpp`), so a rule changed there changes everywhere. *(lint: …)* marks what is checked.
 
@@ -51,6 +51,35 @@ All screens are drawn with the kit (`play/src/ui/kit.hpp`), so a rule changed th
 - Keyboard, keypad, VMU and 3D pages are described in [SYSTEMS.md](SYSTEMS.md).
 - The dock also has **Rewind** ([REWIND.md](REWIND.md)). Menu, switcher and home use the runtime's triggers beside the control file (`emulator.control.game-menu`, `.menu`, `.home`), so Return home saves first.
 - A port's second screen (`rgds-launcher --port-menu`, `src/launcher/port_menu.hpp`) has the same controls in the launcher's drawing. PortMaster keeps install progress there instead.
+
+## DS games
+
+The nine DS Pokémon games (Diamond to White 2) have a companion of their own in DSCore. It opens from **Companion** in the
+game menu. After the first time there is also a small button in the top right corner of the touch screen.
+
+- **Battle:** who is out against you, what it is weak to, and how hard each of your moves hits it. It comes up when a
+  battle starts.
+- **Team:** your party with levels and health. Tap one for its moves, ability and item.
+- **Pokédex:** every species in the cartridge, with types, weaknesses and base stats.
+
+While it is open, both DS screens are on the upper panel and you cannot touch the DS bottom screen. The three buttons at
+the top right turn the corner button on or off, switch between both screens and one large upper screen, and close it.
+The choices are kept for each player (`ds-companion.ini`).
+
+**Only the US HeartGold has been checked.** The other games follow the published formats; if one keeps its files
+elsewhere, names or pictures are missing, but nothing in the game changes. Type names in Black, White and their sequels
+are in English. There is no map yet.
+
+How it works:
+
+- `play/src/ds/cartridge` reads files out of the player's own cartridge; names, types and icons come from there, so any
+  language works and nothing of the games ships with RG DS. The type chart is our own table.
+- `play/src/ds/pokemon_team` finds the teams in memory by their format and checksum, not by address. A battle is on
+  while the other side has a second copy (and, in generation 4, an open record of who is fighting).
+- `play/src/ds/pokemon_screen` draws. `src/platform/ds_companion.hpp` runs it on a low priority thread in the bridge,
+  looks at memory twice a second and never writes to the game.
+
+Tests: `tests/test_ds_companion.py`, on a made-up cartridge and battle.
 
 ## Running the lint
 

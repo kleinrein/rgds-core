@@ -11,7 +11,9 @@ Send files from a phone, tablet or computer over Wi-Fi, or share games and media
    digits. If the name doesn't work, try the numbered address with `http://` in front.
 3. Tap **Choose files**, or drop files and folders on the page. Recognised games, music, books, videos and BIOS
    files go to their own folders. Choose a system for shared formats like ISO or ZIP. Other files go to
-   **Settings → Files → Inbox**.
+   **Settings → Files → Inbox**. A `.cia` is sorted by what is in it: DSiWare, a 3DS game, or an update or extra
+   content for one. For a 3DS mod or cheat codes, start from the game:
+   [Updates & mods → Add files](3DS.md#updates-extra-content-and-mods).
 4. Keep both screens open until the browser says **All sent**. Choose **Open library** on the handheld to refresh and browse your games,
    or press **B** to close Beam. For systems beyond DS, enable **Settings → Library → Systems → All systems**.
 

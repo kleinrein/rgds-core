@@ -3,8 +3,12 @@
 // frames with a name and a speed, and the library is the books in $RGDS_APP_DATA/books/<id>/.
 //
 // On disk a book is book.ini (name, fps, the frame order as keys) and one small run-length file a frame,
-// frames/<key>.fbf, written only when that frame changed. Files no longer listed are removed on the next save.
+// frames/<key>.fbf, written only when that frame changed. Both are flushed to the card with the version before kept as
+// .bak. A frame's file goes only when its frame was deleted by hand (Book::dropped): a book.ini that is damaged or
+// behind (a power cut, a full card) is put together again from its .bak and the frame files.
 #pragma once
+#include "rgds/appkit.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -238,6 +242,7 @@ struct Book {
     bool meta_dirty = true;
     // Only for books listed and not open: the number of frames and the first one.
     int listed_frames = 0;
+    std::vector<uint32_t> dropped; // frames deleted since the last save: their files go with it
 
     int count() const { return frames.empty() ? listed_frames : int(frames.size()); }
 
@@ -292,15 +297,49 @@ public:
         return out;
     }
 
-    // book.ini; with `first`, the first frame too (into frames[0], listed_frames the whole count).
-    bool read_meta(const std::string& id, Book& b, bool first, std::vector<uint32_t>* order = nullptr) const {
-        std::ifstream f(dir(id) / "book.ini");
-        if (!f) {
+    // One frame's pixels, from its file or the version before; false (and blank) when neither can be read.
+    bool read_frame(const std::string& id, uint32_t key, std::vector<uint8_t>& px) const {
+        std::vector<uint8_t> bytes;
+        const std::string path = frame_path(id, key).string();
+        if ((read_file(path, bytes) && decode_frame(bytes, px)) ||
+            (read_file(path + ".bak", bytes) && decode_frame(bytes, px))) {
+            return true;
+        }
+        px.assign(N, 0);
+        return false;
+    }
+
+    // The keys of the frame files that hold something, in the order they were made.
+    std::vector<uint32_t> files(const std::string& id) const {
+        std::vector<uint32_t> out;
+        std::error_code ec;
+        for (const auto& e : fs::directory_iterator(dir(id) / "frames", ec)) {
+            const std::string n = e.path().filename().string();
+            std::error_code size_ec;
+            const auto size = fs::file_size(e.path(), size_ec);
+            const auto dot = n.find('.');
+            const std::string kind = dot == std::string::npos ? "" : n.substr(dot);
+            if ((kind == ".fbf" || kind == ".fbf.bak") && !size_ec && size > 8) {
+                const long k = std::atol(n.c_str());
+                if (k > 0) {
+                    out.push_back(uint32_t(k));
+                }
+            }
+        }
+        std::sort(out.begin(), out.end());
+        out.erase(std::unique(out.begin(), out.end()), out.end());
+        return out;
+    }
+
+    // A book.ini into `b` and `keys`; false when it is missing, cut short or lists no frame.
+    static bool parse_ini(const fs::path& path, Book& b, std::vector<uint32_t>& keys) {
+        std::vector<uint8_t> bytes;
+        if (!read_file(path, bytes)) {
             return false;
         }
-        b = Book{};
-        b.id = id;
-        std::vector<uint32_t> keys;
+        keys.clear();
+        bool whole = false; // the frames line, the last one written, with its end
+        std::istringstream f(std::string(bytes.begin(), bytes.end()));
         for (std::string line; std::getline(f, line);) {
             const auto eq = line.find('=');
             if (eq == std::string::npos) {
@@ -316,12 +355,51 @@ public:
             } else if (k == "modified") {
                 b.modified = std::atol(v.c_str());
             } else if (k == "frames") {
+                whole = !f.eof();
                 std::istringstream words(v);
                 for (std::string w; std::getline(words, w, ',');) {
-                    if (!w.empty()) {
-                        keys.push_back(uint32_t(std::atol(w.c_str())));
+                    if (const long key = std::atol(w.c_str()); key > 0) {
+                        keys.push_back(uint32_t(key));
                     }
                 }
+            }
+        }
+        return whole && !keys.empty();
+    }
+
+    // book.ini; with `first`, the first frame too (into frames[0], listed_frames the whole count).
+    bool read_meta(const std::string& id, Book& b, bool first, std::vector<uint32_t>* order = nullptr) const {
+        b = Book{};
+        b.id = id;
+        std::vector<uint32_t> keys;
+        const std::vector<uint32_t> on_disk = files(id);
+        const std::string ini = (dir(id) / "book.ini").string();
+        const bool good = parse_ini(ini, b, keys);
+        bool from_files = false;
+        if (!good) {
+            // Damaged: the version before, without the frames deleted since; else every frame file there is.
+            Book before;
+            if (parse_ini(ini + ".bak", before, keys)) {
+                before.id = id;
+                b = before;
+                keys.erase(
+                    std::remove_if(keys.begin(), keys.end(),
+                                   [&](uint32_t k) { return !std::binary_search(on_disk.begin(), on_disk.end(), k); }),
+                    keys.end());
+            } else {
+                keys.clear();
+            }
+            from_files = keys.empty();
+            std::error_code ec;
+            if (from_files && on_disk.empty() && !fs::exists(ini, ec)) {
+                return false; // not a book
+            }
+        }
+        // Frames made after that book.ini was written (its save failed or was cut off) belong at the end.
+        const uint32_t next = b.next_key;
+        for (uint32_t k : on_disk) {
+            if ((from_files || k >= next) && std::find(keys.begin(), keys.end(), k) == keys.end()) {
+                keys.push_back(k);
             }
         }
         if (b.name.empty()) {
@@ -334,20 +412,18 @@ public:
         if (first && !keys.empty()) {
             Frame fr;
             fr.key = keys[0];
-            std::vector<uint8_t> bytes;
-            if (read_file(frame_path(id, keys[0]), bytes)) {
-                decode_frame(bytes, fr.px);
-            }
+            read_frame(id, keys[0], fr.px);
             b.frames.push_back(std::move(fr));
         }
         if (order) {
             *order = keys;
         }
-        b.meta_dirty = false;
+        b.meta_dirty = !good || b.next_key != next;
         return true;
     }
 
-    // The whole book. A frame whose file is missing or damaged comes back blank rather than losing its place.
+    // The whole book. A frame whose file is missing or damaged comes back blank rather than losing its place, and its
+    // file is left alone until something is drawn there.
     bool load(const std::string& id, Book& b) const {
         std::vector<uint32_t> keys;
         if (!read_meta(id, b, false, &keys)) {
@@ -357,25 +433,19 @@ public:
         for (uint32_t k : keys) {
             Frame fr;
             fr.key = k;
-            std::vector<uint8_t> bytes;
-            fr.dirty = !(read_file(frame_path(id, k), bytes) && decode_frame(bytes, fr.px));
-            if (fr.dirty) {
-                fr.px.assign(N, 0);
-            }
+            fr.dirty = false;
+            read_frame(id, k, fr.px);
             b.frames.push_back(std::move(fr));
-            if (int(b.frames.size()) >= max_frames) {
-                break;
-            }
         }
         b.listed_frames = int(b.frames.size());
         if (b.frames.empty()) {
             b.frames.push_back(b.make_frame());
         }
-        b.meta_dirty = false;
         return true;
     }
 
-    // Writes what changed: dirty frames, then book.ini, then removes frame files no longer listed.
+    // Writes what changed: dirty frames, then book.ini (only when every frame it lists is on the card), then removes
+    // the files of the frames deleted by hand. False when something could not be written: it stays dirty.
     bool save(Book& b) const {
         std::error_code ec;
         fs::create_directories(dir(b.id) / "frames", ec);
@@ -385,14 +455,20 @@ public:
                 continue;
             }
             any = true;
-            if (write_file(frame_path(b.id, f.key), encode_frame(f.px))) {
+            const auto bytes = encode_frame(f.px);
+            if (rgds::appkit::write_durably(frame_path(b.id, f.key).string(),
+                                            std::string(bytes.begin(), bytes.end()))) {
                 f.dirty = false;
+                b.meta_dirty = true; // until book.ini is written too
             } else {
                 ok = false;
             }
         }
-        if (!any && fs::exists(dir(b.id) / "book.ini")) {
-            return ok;
+        if (!ok) {
+            return false;
+        }
+        if (!any && fs::exists(dir(b.id) / "book.ini", ec)) {
+            return true;
         }
         std::ostringstream ini;
         ini << "name=" << b.name << "\nfps=" << b.fps << "\nnext_key=" << b.next_key << "\nmodified=" << b.modified
@@ -401,26 +477,20 @@ public:
             ini << (i ? "," : "") << b.frames[i].key;
         }
         ini << "\n";
-        if (write_text(dir(b.id) / "book.ini", ini.str())) {
-            b.meta_dirty = false;
-        } else {
-            ok = false;
+        if (!rgds::appkit::write_durably((dir(b.id) / "book.ini").string(), ini.str())) {
+            return false;
         }
-        // Frames deleted since: their files go.
-        for (const auto& e : fs::directory_iterator(dir(b.id) / "frames", ec)) {
-            const std::string n = e.path().filename().string();
-            if (n.size() < 5 || n.substr(n.size() - 4) != ".fbf") {
-                continue;
-            }
-            const uint32_t k = uint32_t(std::atol(n.c_str()));
-            const bool listed =
-                std::any_of(b.frames.begin(), b.frames.end(), [k](const Frame& f) { return f.key == k; });
-            if (!listed) {
-                fs::remove(e.path(), ec);
+        b.meta_dirty = false;
+        for (uint32_t k : b.dropped) {
+            // Undo may have brought it back.
+            if (std::none_of(b.frames.begin(), b.frames.end(), [k](const Frame& f) { return f.key == k; })) {
+                fs::remove(frame_path(b.id, k), ec);
+                fs::remove(frame_path(b.id, k).string() + ".bak", ec);
             }
         }
+        b.dropped.clear();
         b.listed_frames = int(b.frames.size());
-        return ok;
+        return true;
     }
 
     std::string new_id() const {

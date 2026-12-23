@@ -348,7 +348,7 @@ Use a private test directory on the Plus with the Linux ARM64 nightly `armsx2_li
 ```sh
 # Host, from the repository root. CORE_DIR contains the actual Linux shared library.
 zig cc -target aarch64-linux-gnu.2.17 -shared -fPIC -Iplay/src/core/libretro \
-  os/device-bench/ps2_armgles.c -Wl,--no-as-needed -L"$CORE_DIR" -l:armsx2_libretro.so -o armgles.so
+  os/device-bench/ps2_armgles.c os/device-bench/ps2_pace.c -Wl,--no-as-needed -L"$CORE_DIR" -l:armsx2_libretro.so -ldl -o armgles.so
 # Plus, from the directory containing both scripts
 RGDS_VICE_ROUTE=1 sh ps2_armsx2.sh "$TEST_DIRECTORY" "$PS2_ISO"
 ```
@@ -376,7 +376,7 @@ Run [ps2_panfrost.sh](../os/device-bench/ps2_panfrost.sh) on the Plus while the 
 
 #### Short Vice City replays
 
-Compile [ps2_armstate.c](../os/device-bench/ps2_armstate.c) alongside `ps2_armgles.c` in the command above and name the resulting shared library `armstate.so`. Put it in the same private test directory as the core. Place [ps2_armroute.input](../os/device-bench/ps2_armroute.input) beside the two shell scripts. Only restore a trusted state made with the same build, firmware and disc. The checkpoint uses the length-prefixed compressed archive from this specific core. Saving refuses to overwrite an existing path.
+Compile [ps2_armstate.c](../os/device-bench/ps2_armstate.c) alongside `ps2_armgles.c` and `ps2_pace.c` in the command above and name the resulting shared library `armstate.so`. Put it in the same private test directory as the core. Place [ps2_armroute.input](../os/device-bench/ps2_armroute.input) beside the two shell scripts. Only restore a trusted state made with the same build, firmware and disc. The checkpoint uses the length-prefixed compressed archive from this specific core. Saving refuses to overwrite an existing path.
 
 ```sh
 # Plus. Choose an unused absolute path on the SD card.
@@ -610,6 +610,298 @@ in an earlier set. Use the table for direction, not as a speed prediction.
 Compare with `RGDS_ARM_INPUT=ps2_vice_still.input`. On the running route the
 15 fps trial steered into a garage door, a cheaper view, and appeared to save
 48%. Physics, missions and driving at 15 and 20 fps are untested.
+
+#### ARMSX2 in the menu
+
+`rgds-run` uses ARMSX2 for `.iso`, `.cso`, `.chd` and `.elf` PS2 games when
+`/data/rgds/engines/armsx2` or `/usr/share/rgds/engines/armsx2` is complete
+([ps2_engine.hpp](../src/runtime/ps2_engine.hpp)). Without the folder, and for
+other formats, PS2 games use Play!.
+
+The image carries the engine: `tools/own_os_build.py` takes it from
+`build/engines/armsx2` and stops without it (`--no-ps2` leaves it out).
+[stage_engine.py](../tools/armsx2/stage_engine.py) fills that folder from an
+engine folder copied off a handheld, ARMSX2's source without our patches and the
+tuned build's recording. It adds the licences and the source archive the
+release publishes, and leaves out the Namco arcade card. In the image the engine
+is read-only, so changes a game makes to the console's own settings (its clock
+and language) are not kept. Memory cards are.
+
+```sh
+python3 tools/armsx2/stage_engine.py build/ps2/plus-engine/x \
+  --upstream build/ps2/trees/up --profile build/ps2/tuned/ps2.profdata
+```
+
+Assemble the folder on the Plus from the benchmark directory, then lay the new
+`rgds-run` and `rgds-play` over the installed ones until the next restart:
+
+```sh
+sh ps2_engine.sh "$TEST_DIRECTORY" core.so
+sh ps2_trial.sh on /data/rgds/dev/ps2-trial
+```
+
+It uses the tuned core below (io4all when that is missing), framebuffer copies, a queue of three frames, guarded FPU
+adds and no readbacks for every game. The cheats folder holds one patch file,
+named after the US v4.00 Vice City disc: the automatic frame target below and
+at most detail distance 40, which Graphics > Detail distance changes.
+Memory cards are the player's own, in `emulators/rgds-play/armsx2/memcards`, and
+are in the save history. They are separate from Play!'s, so saves do not carry
+over. There are no save states or rewind.
+
+`RGDS_PLAY_FRAME_LIMIT=2` lets light frames make up for heavy ones, up to six
+behind. Vice City draws every third frame. The normal limiter held the two light
+frames to a full refresh each. Launched from the menu on the Plus, the same drive
+went from 38-43 to 44-53 fields a second, out of 60. Standing still gave 42, and
+a longer drive that ended in a car fire fell to 27.
+
+#### Tuned core with a picture queue
+
+The `pgo` variant of [ps2_arm_build.sh](../os/device-bench/ps2_arm_build.sh) is
+built for the Cortex-A55 from a recording of real play, with link-time
+optimisation. It needs `ps2.profdata` in the build folder. Three changes were
+measured in Vice City on the Plus at the 20 fps target and detail distance 80,
+one run each unless noted. Percentages are game speed.
+
+| Core and setting | Standing | Alley to street drive |
+| --- | ---: | ---: |
+| io4all | about 75% | 55-60% (several) |
+| Tuned, `RGDS_PS2_HANDOFF=1` (old hand-over) | | 61.4% |
+| Tuned, `RGDS_PS2_HANDOFF=2` | | 75.6% |
+| Tuned, `RGDS_PS2_HANDOFF=3` (default) | 84.0% | 78.3% |
+| and Performance clocks | | 79.9% |
+| RAM reads added, always holding (`RGDS_PS2_RAM_SLACK=-1`) | 87.1% | |
+| RAM reads added, defaults | 85.9% | 70.6% |
+| and `RGDS_PS2_TIGHT=98304` | | 71.3% |
+| and `RGDS_PS2_TIGHT=196608` | 91.4% | |
+| and `RGDS_PS2_TIGHT=1228800` | 83.0% | |
+| `RGDS_PS2_TIGHT=196608`, limit 2, old player | 90.1-92.4% | 74.3% |
+| the same with the new player | 98.3% | 87.3-91.6% (2 runs) |
+| New player, limit 2, default bound | | 87.0% |
+
+- [ps2_arm_handoff.patch](../os/device-bench/ps2_arm_handoff.patch): the GS
+  thread waited until the player had taken each vsync, and the player spent 11.5
+  of 19.5 seconds inside swaps. It may now be two vsyncs ahead. The input delay
+  this adds is unmeasured.
+- [ps2_arm_ramread.patch](../os/device-bench/ps2_arm_ramread.patch): the EE
+  reads IOP RAM without stopping the IOP thread. On its own this gained nothing,
+  and the drives with it were slower than the one before. Those started 6 to
+  13 degrees warmer, so the cause is open. A tight bound of 196608 helped
+  standing still but made no difference on the drive with the new player, so the
+  default stays.
+- The player skips drawing both screens when nothing on them changed, at most
+  three passes in a row, with `RGDS_PLAY_FRAME_LIMIT=2`. On the drive that was
+  220 swaps a screen instead of 660, with all 220 new pictures shown.
+
+
+Drive results vary by run: the second half is sometimes much slower. Compare
+several runs from a similar temperature.
+
+#### 30 pictures a second in Vice City
+
+With the tuned core, the new player and a fixed 30 fps target, the EE thread is
+the limit: 95% busy at 69% speed standing and 55-58% on the drive. In the drive,
+52% of its time was the game's own translated code and 12% waiting for the IOP
+thread. The rest is other emulator work, spread thin. A picture costs about 47 ms
+standing and 55-60 ms driving, where 30 fps allows 33.
+
+`ps2_vice_pace.sh auto` with [ps2_pace.c](../os/device-bench/ps2_pace.c) aims for
+30 and gives a picture 50 ms when the game falls behind the clock. The game loop
+reads its target from a word in unused padding, so nothing is recompiled when it
+changes. One run each, new pictures per real second:
+
+| Settings | Standing | Drive |
+| --- | ---: | ---: |
+| Fixed 30, detail 80 | 69% | 55-58% |
+| Fixed 30, detail 40, tight 196608, Performance clocks | 90% | 75% |
+| Automatic, detail 40, tight 196608, Performance clocks | 98%, 27 pictures | 92%, 20 pictures |
+| Automatic, detail 50, tight 196608 | 96%, 22 pictures | 89%, 19 pictures |
+
+The last row ran at 66-68 degrees and was heat limited for part of the time.
+
+#### Less waiting for the IOP
+
+[ps2_arm_ramwrite.patch](../os/device-bench/ps2_arm_ramwrite.patch) lets the EE
+store into IOP RAM without stopping the IOP thread, where no translated IOP code
+lies and while the IOP is not translating. Full stops fell from about 430 a field
+to 7. `RGDS_PS2_RAM_WRITES=0` turns it off. The adapter also sets
+`RGDS_PS2_TIGHT=196608` for an uncompressed Vice City US v4.00 image only.
+
+Drive, fixed 30 fps target, detail 80, Balanced clocks, one line per setting:
+
+| Core and setting | Speed |
+| --- | ---: |
+| Before | 54-59% (6 runs, 4 of them while profiling) |
+| Tight 196608 | 59.3%, 64.5% |
+| Tight 196608, new core with direct writes off | 60.0%, 59.9% |
+| Tight 196608, direct writes on | 62.2%, 65.2% |
+| `RGDS_PS2_EVENT_CYCLES=12288`, default tight | 58.8% |
+| The same, tight 196608 | 62.5% |
+
+[ps2_arm_events.patch](../os/device-bench/ps2_arm_events.patch) adds that last
+setting. It gave nothing, so the default stays.
+
+With the automatic target and the new core, one run each unless noted:
+
+| Settings | Standing | Drive |
+| --- | ---: | ---: |
+| Detail 80 (the menu trial at the time) | 94%, 20 pictures | 86-88%, 18 pictures (2 runs) |
+| Detail 40, Performance clocks | 98%, 27 pictures | 95%, 21 pictures |
+
+The drive is replayed input, so runs at different speeds end in different streets.
+Treat differences of a few points as noise.
+
+#### Where the EE thread's time goes
+
+2026-12-22, new core, drive at a fixed 30 fps target, tight 196608. The EE thread
+uses about 1.5 s of CPU time for each second of game time, so a steady 30 at
+detail 80 needs about a third less. Its share by kind of work:
+
+| Work | EE time |
+| --- | ---: |
+| The game's own translated code, 1,264 functions, none above 3% | 39-40% |
+| Translated VU0 programs and their entry code | 6-7% |
+| VIF and GIF DMA work (sized on the core before this one) | about 11% |
+| Waiting for the IOP | about 5% |
+| `memcpy` and the rest of libc | 6-7% |
+
+The EE thread runs 0.45 instructions a cycle. The counters show 31% of its cycles
+stalled on instructions and 36% on data, with 10 L1 instruction cache refills and
+about 4 trips past the last cache per 1,000 instructions. The cost is memory, not
+one slow routine.
+
+Looked at and not worth doing:
+
+- **VIF and GIF DMA work on the VU1 thread.** The guest data still has to be copied
+  on the EE, because the game reuses its buffers. Estimated gain 6-9%, against a
+  risk to the order of GS packets. Not built.
+- **Translator patterns.** Address sums take 3.3% of EE time, sign extensions 1.6%,
+  and a 16-byte load right after an 8-byte store of the same register 0.2%.
+- **Huge pages for guest memory.** `/dev/shm` remounted with `huge=always`: 60.8% and
+  61.6% against 61.5%. With the fastmem area also aligned to 2 MiB: 64.4% against
+  64.0%. The TLB counters did not move, and fastmem never got a huge mapping. The
+  code cache already has huge pages.
+- **Huge pages for malloc** (`glibc.malloc.hugetlb=1`): 62.4% and 62.2% against 64.9%.
+- **`RGDS_ARM_PRELOAD=0`:** 28-32%. With 1, the memory guard stopped both runs.
+
+Automatic target with the new core at Balanced clocks:
+
+| Detail | Standing | Drive |
+| --- | ---: | ---: |
+| 60 | | 84%, 17 pictures; 66%, 14 pictures (heat limited for 21 of 35 s) |
+| 40 | 96%, 25 pictures (partly heat limited) | 95%, 22 pictures; 91%, 19 pictures (heat limited for 19 of 29 s) |
+
+The menu trial uses detail 40 since 2026-12-22 (the owner chose it); `ps2_engine.sh`
+writes the same. The owner can change it in the game menu: Graphics > Detail
+distance (40, 50, 60, 80 or 100%, only shown for the US Vice City disc). The
+choice is `vice-city.ini` beside the game's other settings and is used from the
+next start (`src/platform/vice_city.hpp`).
+
+### Collision tests without the VU0 program (2026-12-22)
+
+The game calls a small VU0 program once per triangle (`0x3a0` for a sphere, `0x20`
+for a line; 16 call sites around `0x13d600`-`0x141300`), about 3.8 million times in
+the 33 s drive, and on a miss uses only the hit flag. `ps2_arm_vu0miss.patch`
+answers a certain miss (outside the triangle's box, or clear of its plane) without
+the program; anything within the margins still runs it. The program is recognised
+by the hash of its code, so other games are untouched. `RGDS_PS2_VU0_MISS=0` turns
+it off, `check` runs both and counts disagreements.
+
+- Check run, drive: 3,801,088 calls, 98% answered (box 97%, plane 1%), 0 wrong.
+- Same core, off -> on, fixed 30, detail 40, tight 196608: drive 70% -> 79-80%,
+  standing 91% -> 98%.
+- Automatic target, on: drive 96%, 23 pictures a second; standing 99%, 29.
+- Core `build/ps2/tuned/v5.so` (sha 6e584462). In the menu trial; the core before
+  it is in `ps2-trial/previous4`.
+- Next: the loops around the calls still run per triangle as game code.
+
+### After the collision shortcut: memory is the limit (2026-12-22)
+
+Core v5, drive, fixed 30 fps target, detail 40, Balanced clocks. A normal run gives 79-81%, with an occasional
+outlier at 72-75%, so differences under two points mean nothing.
+
+| Tried | Drive |
+| --- | --- |
+| `RGDS_PS2_TIGHT` 196608 / 393216 / 786432, two runs each | 79.4, 80.0 / 78.4, 81.2 / 81.0, 80.7% |
+| `RGDS_PS2_TIGHT` 2457600 / 4915200 (one field) | 80.7 / 83.1%, but 318 of 330 pictures: no more pictures a second |
+| `RGDS_PS2_EVENT_CYCLES=12288` | 81.3%, against 80.1% |
+| CPU up to 1992 MHz, Balanced trips (`RGDS_ARM_BOOST=cpu`) | 82.7, 82.1, 74.2%, against 80.6% |
+| The same with the GPU held at 800 MHz (`both`) | 80.3% |
+
+- 24% more CPU clock gave 2 points and reached 70 degrees in about 30 s, so PS2 games do not get the DS game boost.
+- The EE thread is stalled 68% of its cycles, half on data and half on instructions, with 3.5 million last-level read
+  misses a second. About 5,600 translated blocks run in 13 s, at 139 bytes each about 780 KB, and the four threads
+  share 512 KB of cache. The 50 hottest blocks are 11% of the time.
+- The game's collision routine at `0x13da20` is down to 3.5%, its triangle loop to about 2.5%. Native loops are not
+  worth building.
+- `recEventTest` is 22% including 6.8% of waiting for the IOP. The waits move elsewhere when the bound is wider.
+- Not tried: prefetching DMA sources before the copies to the VU1 thread. `memcpy` is 6% of the time and 13% of the
+  misses, so expect 1-3%.
+
+### Live detail distance and sound without gaps (2026-12-23)
+
+Drive, fixed 30 fps target, core v5, only the detail distance changed:
+
+| Detail distance | Speed |
+| --- | --- |
+| 40 | 79.9, 80.5, 83.4% |
+| 20 | 95.2, 94.0, 99.0% |
+| 10 | 100.5, 100.6% |
+| 5 | 100.6, 100.8% (whole buildings beside the road are gone) |
+
+So [ps2_pace.c](../os/device-bench/ps2_pace.c) now steers the detail distance as well as the frame target. The game
+reads it from a second word in the padding (`0x4B9E64`), and `ps2_vice_pace.sh auto DETAIL` gives the most it may be.
+The core works a few fields ahead of the player: while it keeps up, `retro_run` returns in under 1 ms, and when it
+does not each field is waited for 10-20 ms. That wait lowers the detail, by half in half a second and to 10 at the
+least. Spare time on the EE thread brings it back. The game falls to 20 pictures only when the least detail is not
+enough. The first drives with it, automatic target:
+
+| Run | Speed | Fields at the 30 target, after the load settled | Detail |
+| --- | --- | --- | --- |
+| Drive | 100.7, 100.9, 100.9% | 100% | 10-23 |
+| Drive, two short display stalls | 98.1, 98.5% | 42-100% per second | 10-19 |
+| Standing | 100.6% | 100% | 19 and up |
+
+A stall that is not the core's no longer counts as falling behind; with that change five drives gave 98.5-101.0% and two standing runs 101.1%.
+
+Sound: a core that paces itself got its sound played as it came, so any second below full speed ran the queue dry.
+`RGDS_PLAY_STRETCH=1` (set for PS2 games) plays it as slowly as the game runs, at the right pitch
+([time_stretch.hpp](../play/src/frontend/time_stretch.hpp)). At full speed the samples are unchanged. The same drive
+at about 95% speed had 139 passes with nothing left to play before, and 3 after. `RGDS_PLAY_DEBUG=1` logs each one.
+
+### Programs made ready while the game starts (2026-12-23)
+
+The stalls that were left (0.1 to 0.5 s, more often after dropping the page cache) looked like the disc and were not: with
+every thread's wait sampled during one, the card had nothing in flight and all of them waited for the GS thread, which
+was building a GL program at the draw that first needed it. That costs 5 to 100 ms each on a Cortex-A55, also when the
+binary is in the core's own pack.
+
+`ps2_arm_preload.patch` remembers the selector of every program a game draws with, in the same pack, and builds them all
+when the game is identified: 47 take 0.13 s from the pack and 0.6 s on a new profile. A new profile knows them from
+`resources/gl_programs/SERIAL.txt`, which `stage_engine.py` copies from [gl_programs](../tools/armsx2/gl_programs).
+`RGDS_PS2_PROGRAMS_OUT=FILE` writes such a list when the game closes, `RGDS_PS2_PRELOAD=0` turns it off. The list has the
+opening drive only: other parts of the city need more, each once per device.
+
+| Core, cold page cache | Drives | Stalls over 60 ms inside the core | Drives with silence |
+| --- | --- | --- | --- |
+| v5, logs on the card and in memory | 10 | 17, in 5 drives | 4 |
+| v6, programs known | 6 | 1 (64 ms) | 2, one pass each |
+
+Speed with v6: 98.6-101.6%. Started from the installed `rgds-run`, with real sound, the opening videos run at 34-37 of
+60 fields a second, as with the old core and player (not looked into).
+
+### Next route, not measurable yet
+
+- **Traffic and crowds.** `0x4B4610` is the game's own car density multiplier
+  (script command 01EB; 1.0 = normal) and `0x4B4578` is probably the pedestrian
+  one. `RGDS_VICE_WORDS="4B4610=3F000000,4B4578=3F000000"` halves both in
+  `ps2_armsx2.sh`. This changes the game, so it is the owner's choice.
+  Tried on the drive at a fixed 30 (detail 40, tight 196608): normal 71%, none
+  70%, four times 74%, all within the spread. The checkpoint is the opening
+  mission, which has no traffic at all, so this says nothing about a busy street.
+  It needs a checkpoint from free play.
+
+After about ten minutes of back-to-back runs the 70 C limit decides the speed.
+`RGDS_PROF=PREFIX` makes the tuned core write its map of generated code.
 
 #### The Simpsons: Hit & Run
 

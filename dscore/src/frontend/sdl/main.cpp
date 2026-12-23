@@ -2286,7 +2286,7 @@ sdl_ready:
       const char* requested = std::getenv("RGDS_VK_SCALE");
       const int scale = requested ? rgds::scale_or_nearest(std::atoi(requested)) : 1;
       const int s2 = static_cast<int>(rgds::half_units(static_cast<unsigned>(scale)));
-      std::fprintf(stderr, "gpu3d: on; RG DS true %g x 3D (%dx%d), 640x480 panel\n", s2 / 2.0, 128 * s2, 96 * s2);
+      std::fprintf(stderr, "gpu3d: on; RG DS true %g x 3D (%dx%d)\n", s2 / 2.0, 128 * s2, 96 * s2);
       startup_stage("gpu3d ready");
     }
   }
@@ -2928,6 +2928,7 @@ sdl_ready:
   // Keep an A/B switch for device profiling; this changes host rendering only.
   const bool ff_raster_enabled = !std::getenv("DS_FF_RASTER") || std::atoi(std::getenv("DS_FF_RASTER")) != 0;
   std::vector<u32> cursor_enhanced_fb, panel_2d[2];
+  rgds::LineChanges panel_seen[2], panel_rules_seen[2];    // what panel_2d was drawn from
   std::vector<u32> panel_small[2];                         // the 3D panels at 640x480, for HD drawn by the CPU
   std::vector<u32> cursor_fb(ds::SCREEN_W * ds::SCREEN_H); // bottom screen with the pen crosshair
   // Status UI belongs to RG DS; state hotkeys retain diagnostic logging.
@@ -3422,17 +3423,22 @@ sdl_ready:
   // RG DS manual reading (rgds_set_reading): 0 off, 1 the game runs, 2 it is held. reading_step: frames a held game
   // still runs, so a checkpoint load or a rewind shows the moment it went to.
   int reading = 0, reading_step = 0;
+  const rgds::ShowGame show_game(nds);
   rgds::reading_handler = [&](int mode) {
     if (!dual_window) {
       return false;
     }
-    if ((mode != 0) != (reading != 0)) {
-      display.set_reading(mode ? ds::sdl::Display::Reading::Pair : ds::sdl::Display::Reading::Off);
+    if (mode != reading && (mode == 0 || reading == 0 || mode == 3 || reading == 3)) {
+      display.set_reading(mode == 1 || mode == 2 ? ds::sdl::Display::Reading::Pair : ds::sdl::Display::Reading::Off);
       display2.set_reading(mode ? ds::sdl::Display::Reading::Blank : ds::sdl::Display::Reading::Off);
       held_present_at = 0; // a held game shows the new layout at once
     }
     reading = mode;
-    std::fprintf(stderr, "RG DS manual reading: %s\n", !mode ? "off" : mode == 1 ? "on" : "on, game held");
+    std::fprintf(stderr, "RG DS manual reading: %s\n",
+                 !mode       ? "off"
+                 : mode == 1 ? "on"
+                 : mode == 2 ? "on, game held"
+                             : "lower panel only");
     return true;
   };
   const auto remember_present = [&](const u32* const src[2], u32 w, u32 h, const bool* flags) {
@@ -4341,7 +4347,7 @@ sdl_ready:
           bool enhanced_screen[2] = {nds.gpu.enhanced_screen(0), nds.gpu.enhanced_screen(1)};
           // HD: the core's rules go with this frame to the bridge's GPU reconstruction (null when HD is off).
           const u32* const hd_rules[2] = {nds.gpu.hd_rules(0), nds.gpu.hd_rules(1)};
-          ds::sdl::Display::set_hd_rules(hd_rules);
+          ds::sdl::Display::set_hd_rules(hd_rules, fb); // fb: with the stylus in it
           const u32* enhanced[2] = {enhanced_screen[0] ? nds.gpu.enhanced_framebuffer(0) : fb[0],
                                     enhanced_screen[1] ? nds.gpu.enhanced_framebuffer(1) : fb[1]};
           const int mode = nds.gpu.filter2d();
@@ -4358,7 +4364,8 @@ sdl_ready:
               }
             }
           }
-          for (int panel = 0; panel < 2 && mode; ++panel) {
+          const bool filters = rgds::filter2d_changes(static_cast<rgds::Filter2D>(mode), rgds::panel_half());
+          for (int panel = 0; panel < 2 && filters; ++panel) {
             const bool hd = mode >= int(rgds::Filter2D::HD);
             if (hd ? (!direct || !hd_rules[panel]) : enhanced_screen[panel]) {
               continue;
@@ -4369,9 +4376,22 @@ sdl_ready:
             if (hd) {
               static const rgds::PanelHD sharp(false), soft(true);
               const auto& plan = mode == int(rgds::Filter2D::HD) ? sharp : soft;
-              plan.draw(native, enhanced_screen[panel] ? enhanced[panel] : nullptr, hd_rules[panel], dst.data());
+              auto& pixels = panel_seen[panel];
+              auto& rules = panel_rules_seen[panel];
+              if (enhanced_screen[panel]) {
+                pixels.reset();
+                plan.draw(native, enhanced[panel], hd_rules[panel], dst.data());
+              } else {
+                const bool moved = pixels.compare(native, 1, mode * 16);
+                if (rules.compare(hd_rules[panel], 2, mode * 16) || moved) {
+                  plan.draw(native, nullptr, hd_rules[panel], dst.data(), &pixels, &rules);
+                }
+              }
             } else {
-              rgds::filter_native(native, dst.data(), static_cast<rgds::Filter2D>(mode), int(rgds::panel_half()));
+              const int half = int(rgds::panel_half());
+              if (panel_seen[panel].compare(native, 1, mode * 16 + half)) {
+                rgds::filter_native(native, dst.data(), static_cast<rgds::Filter2D>(mode), half, &panel_seen[panel]);
+              }
             }
             enhanced_screen[panel] = true;
             enhanced[panel] = dst.data();
@@ -4706,12 +4726,13 @@ sdl_ready:
     // cadence change); then CLOCK_MONOTONIC ns: when this frame's wait ended
     // (the input poll follows), when it was handed to the present, when the
     // next wait ended; whether it was display-locked, and the lock's band
-    // (ns). Lines "f <panel> <seq> <completed_ns> <swap_ns> <tag> <wait_ns>"
+    // (ns). Lines "f <panel> <seq> <completed_ns> <swap_ns> <tag> <wait_ns> <frame>"
     // are the page flips read this frame (KMSDRM): swap_ns 0 when the swap
     // was not seen, tag bit 0 when the frame it shows began past its
     // deadline and bit 2 when the frame queued behind it was dropped at its
     // vblank (the direct tier's mailbox), wait_ns how long the present held
-    // the swap for the window's previous flip.
+    // the swap for the window's previous flip, frame the phase lock's
+    // number for the frame it shows (0: none).
     if (static const char* cad_path = std::getenv("DS_CADENCE_LOG"); cad_path) {
       static std::FILE* cad = [&] {
         std::FILE* f = std::fopen(cad_path, "w");
@@ -4727,9 +4748,10 @@ sdl_ready:
         using ull = unsigned long long;
         for (int w = 0; w < 2; ++w) {
           for (int i = 0; i < flips_n[w]; ++i) {
-            std::fprintf(cad, "f %d %llu %llu %llu %d %llu\n", w, static_cast<ull>(flips_new[w][i].seq),
+            std::fprintf(cad, "f %d %llu %llu %llu %d %llu %d\n", w, static_cast<ull>(flips_new[w][i].seq),
                          static_cast<ull>(flips_new[w][i].at_ns), static_cast<ull>(flips_new[w][i].issue_ns),
-                         flips_new[w][i].tag & 0xff, static_cast<ull>(flips_new[w][i].wait_ns));
+                         flips_new[w][i].tag & 0xff, static_cast<ull>(flips_new[w][i].wait_ns),
+                         flips_new[w][i].tag >> ds::sdl::KmsFlips::TAG_FRAME_SHIFT);
           }
         }
         const u64 now = nds.gpu3d.swap_count();

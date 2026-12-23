@@ -378,7 +378,7 @@ void App::load_play_view() {
     if (std::find(choices.begin(), choices.end(), values["frame"]) != choices.end()) {
         play_frame = values["frame"];
     }
-    play_scale = tanuki::valid_scale(values["scale"]) ? values["scale"] : "1";
+    play_scale = tanuki::valid_choice(values["scale"]) ? values["scale"] : tanuki::default_scale;
     play_palette = play_default.palette;
     play_correction = play_default.correction;
     for (int i = 0; i < play::gb_palette_count; i++) {
@@ -480,7 +480,7 @@ void App::apply_play_view(int fit, int second, const std::string& frame) {
         if (frame != play_default.frame) {
             out << "frame=" << frame << '\n';
         }
-        if (play_scale != "1") {
+        if (play_scale != tanuki::default_scale) {
             out << "scale=" << play_scale << '\n';
         }
         if (play_palette != play_default.palette) {
@@ -539,8 +539,8 @@ static std::vector<int> play_second_order(const std::string& system) {
     if (system == "3ds") {
         return {0, 1, 2};
     }
-    if (system == "zx" || system == "zxnext" || system == "c64" || system == "msx" || system == "cpc" || system == "amiga" ||
-        system == "dos" || system == "flash" || system == "easyrpg") {
+    if (system == "zx" || system == "zxnext" || system == "c64" || system == "msx" || system == "cpc" ||
+        system == "amiga" || system == "dos" || system == "flash" || system == "easyrpg") {
         return {0, 4, 3, 1, 2}; // the keyboard first, for the machines with one (DOS's with its mouse)
     }
     if (has_touch_controller(system)) {
@@ -561,19 +561,58 @@ static std::string marked_default(Locale& locale, const std::string& name, bool 
 }
 
 int App::play_graphics_row(int shown) const {
-    // Game screen, Second screen, Bezel, Shader, [Screen colours | Internal resolution (3DS)], Save as system default
+    // Game screen, Second screen, Bezel, Shader, [Screen colours | 3D resolution (3DS)], Save as system default
     if (play_system() == "3ds") {
         return shown < 4 ? shown : shown == 4 ? 6 : shown == 5 ? 5 : shown + 1;
+    }
+    if (vice_city_shown() && shown >= 4) {
+        return shown == 4 ? 9 : 5; // Detail distance, Save as system default
     }
     return shown < 4 || !play_colour_kind() ? (shown < 4 ? shown : 5) : shown == 4 ? 4 : 5;
 }
 
+bool App::vice_city_shown() const {
+    if (model.games.empty() || play_system() != "ps2") {
+        return false;
+    }
+    // Read once a game: the page asks on every frame.
+    static fs::path asked;
+    static bool shown = false;
+    const fs::path game = model.games.at(0).path;
+    if (game != asked) {
+        asked = game;
+        shown = vice_city::is_disc(game);
+    }
+    return shown;
+}
+
+std::string App::vice_city_distance() {
+    auto config = fields(player_item_folder(0) / vice_city::settings_file);
+    return std::to_string(vice_city::distances[vice_city::distance_index(config["distance"])].percent) + "%";
+}
+
+void App::choose_vice_city_distance() {
+    const auto path = player_item_folder(0) / vice_city::settings_file;
+    auto config = fields(path);
+    std::vector<std::string> names;
+    for (const auto& distance : vice_city::distances) {
+        names.push_back(marked_default(locale, std::to_string(distance.percent) + "%",
+                                       distance.percent == vice_city::distance_default));
+    }
+    show_picker("Detail distance", names, int(vice_city::distance_index(config["distance"])), [this, path](int n) {
+        const auto text = "distance=" + std::to_string(vice_city::distances.at(size_t(n)).percent) + "\n";
+        toast(ctr::write(path, text.data(), text.size()) ? "Takes effect the next time the game starts."
+                                                         : "Could not save the setting");
+        dirty = true;
+    });
+}
+
 std::string App::play_scale_label() const {
-    return play_scale + "x";
+    return play_scale == "auto" ? "Automatic" : play_scale + "x";
 }
 
 void App::apply_play_scale(const std::string& scale) {
-    if (scale == play_scale || !tanuki::valid_scale(scale)) {
+    if (scale == play_scale || !tanuki::valid_choice(scale)) {
         return;
     }
     if (o.game_menu && !o.preview) {
@@ -596,7 +635,7 @@ void App::apply_play_scale(const std::string& scale) {
         if (play_frame != play_default.frame) {
             out << "frame=" << play_frame << '\n';
         }
-        if (scale != "1") {
+        if (scale != tanuki::default_scale) {
             out << "scale=" << scale << '\n';
         }
     }
@@ -682,17 +721,19 @@ void App::play_graphics_action() {
     case 8:
         ctr_options(play_graphics_row(settings.focus) == 8);
         break;
+    case 9:
+        choose_vice_city_distance();
+        break;
     case 6: {
-        std::vector<std::string> choices;
-        int selected = 0;
-        for (const auto& scale : tanuki::scales) {
-            if (scale == play_scale) {
-                selected = int(choices.size());
-            }
-            choices.push_back(std::string(scale) + "x");
+        std::vector<std::string> scales(tanuki::scales.begin(), tanuki::scales.end()), names;
+        if (engine_3ds_has("auto-scale")) {
+            scales.insert(scales.begin(), "auto");
         }
-        show_picker("Internal resolution", choices, selected,
-                    [this](int n) { apply_play_scale(tanuki::scales.at(size_t(n))); });
+        for (const auto& scale : scales) {
+            names.push_back(scale == "auto" ? "Automatic" : scale + "x");
+        }
+        show_picker("3D resolution", names, int(std::find(scales.begin(), scales.end(), play_scale) - scales.begin()),
+                    [this, scales](int n) { apply_play_scale(scales.at(size_t(n))); });
         break;
     }
     default:

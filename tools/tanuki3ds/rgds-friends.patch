@@ -1,0 +1,277 @@
+diff --git a/src/services/cfg.c b/src/services/cfg.c
+index d98893e..0e78835 100644
+--- a/src/services/cfg.c
++++ b/src/services/cfg.c
+@@ -37,7 +37,9 @@ DECL_PORT(cfg) {
+                     *(u8*) ptr = ctremu.audiomode;
+                     break;
+                 case 0xa0000: { // user name
+-                    convert_to_utf16(ptr, 0x1c, ctremu.username);
++                    // a session's players are told apart by it; at most 10 characters, in a block of 14
++                    const char* name = getenv("RGDS_PLAYER_NAME");
++                    convert_to_utf16(ptr, 11, name && *name ? (char*) name : ctremu.username);
+                     break;
+                 }
+                 case 0xa0001: {         // birthday
+diff --git a/src/services/nwm.c b/src/services/nwm.c
+index d6fd69d..57e5bea 100644
+--- a/src/services/nwm.c
++++ b/src/services/nwm.c
+@@ -1,6 +1,8 @@
+ #include "nwm.h"
+ #include "3ds.h"
+ #include "kernel/karena.h"
++#include "rgds_ext.h"
++#include "unicode.h"
+ 
+ #include <arpa/inet.h>
+ #include <ifaddrs.h>
+@@ -23,7 +25,8 @@ enum {
+     JOINING = 7,
+     CLIENT = 9,
+     PORT_CTR = 7065,
+-    MAX_DATA = 1478
++    MAX_DATA = 1478,
++    BINDS = 16
+ };
+ enum {
+     READY = 1,
+@@ -42,7 +45,9 @@ typedef struct {
+ typedef struct {
+     u32 magic, game, session, target, sequence;
+     u8 role, phase, guest, status;
+-    u8 key[9], pad[3];
++    // The last packet of the other side, how many ms it lay here before this one left, and that both are filled in:
++    // an engine from before that sends zeros. A session that ends says goodbye with status 0.
++    u8 key[9], echo, held, timed;
+     u8 public_key[32];
+     Node name, node;
+     u8 net[0x108];
+@@ -74,7 +79,11 @@ static struct {
+     u8 apt_key[16], remote_key[32];
+     bool ready, boot_waited;
+     State me, peer;
+-    Binding binds[8];
++    Binding binds[BINDS];
++    u32 gone;             // the session that said goodbye
++    u32 sent[256];        // when a packet left, by its sequence
++    int ping;
++    u32 ticked, together; // ms: the last tick, and how long the two were connected in this run
+ } w = {.fd = -1};
+ 
+ static u32 now_ms(void) {
+@@ -109,6 +118,19 @@ static int open_peer(u32 addr) {
+     return -1;
+ }
+ 
++// "CTR", the title's low word and, with an update on, "-" and its version: other versions do not play together.
++static bool read_id(const char* id) {
++    size_t length = id ? strlen(id) : 0;
++    if ((length != 11 && length != 16) || strncmp(id, "CTR", 3) || strspn(id + 3, "0123456789ABCDEF") != 8 ||
++        (length == 16 && (id[11] != '-' || strspn(id + 12, "0123456789ABCDEF") != 4)))
++        return false;
++    w.me.game = strtoul(id + 3, NULL, 16);
++    w.me.magic = 0x32475352;
++    // an engine that knows no versions takes this for another game
++    if (length == 16) w.me.magic ^= 0x10000 | strtoul(id + 12, NULL, 16);
++    return true;
++}
++
+ static bool new_identity(void) {
+     size_t size = sizeof w.me.public_key;
+     w.identity = EVP_PKEY_Q_keygen(NULL, NULL, "X25519");
+@@ -119,12 +141,8 @@ static bool new_identity(void) {
+ static void begin(void) {
+     if (w.tried) return;
+     w.tried = true;
+-    const char* game = getenv("RGDS_CTR_WIRELESS");
+     // Nearby decides which games may play together. Both sides run the same.
+-    if (!game || strlen(game) != 11 || strncmp(game, "CTR", 3)) return;
+-    if (!new_identity()) return;
+-    w.me.magic = 0x32475352;
+-    w.me.game = strtoul(game + 3, NULL, 16);
++    if (!read_id(getenv("RGDS_CTR_WIRELESS")) || !new_identity()) return;
+     w.me.session = (now_ms() ^ ((u32) getpid() << 16)) | 1;
+     w.me.status = IDLE;
+     struct ifaddrs* list;
+@@ -143,20 +161,27 @@ static void begin(void) {
+     freeifaddrs(list);
+ }
+ 
+-void wireless_close(void) {
+-    if (w.fd >= 0) close(w.fd);
+-    EVP_PKEY_free(w.identity);
+-    OPENSSL_cleanse(&w, sizeof w);
+-    w.fd = -1;
+-}
+-
+ static void transmit(u8 channel, const void* data, u16 len) {
+     if (w.fd < 0) return;
+-    ++w.me.sequence;
++    u32 now = now_ms(), held = now - w.seen;
++    w.me.echo = w.peer.sequence;
++    w.me.held = held;
++    w.me.timed = w.peer.session && held < 256;
++    w.sent[++w.me.sequence % 256] = now;
+     Packet p = {.state = w.me, .channel = channel, .size = len};
+     if (len) memcpy(p.data, data, len);
+     send(w.fd, &p, offsetof(Packet, data) + len, MSG_DONTWAIT);
+-    w.next = now_ms() + 100;
++    w.next = now + 100;
++}
++
++void wireless_close(void) {
++    // The goodbye, a few times for a radio that loses packets: the other side need not wait for its timeout.
++    w.me.status = w.me.role = w.me.phase = w.me.guest = 0;
++    for (int i = 0; i < 3; i++) transmit(0, NULL, 0);
++    if (w.fd >= 0) close(w.fd);
++    EVP_PKEY_free(w.identity);
++    OPENSSL_cleanse(&w, sizeof w);
++    w.fd = -1;
+ }
+ 
+ static void membership(E3DS* s, bool on) {
+@@ -170,7 +195,7 @@ static void membership(E3DS* s, bool on) {
+         w.changed = 3;
+     }
+     if (!on) {
+-        for (unsigned i = 0; i < 8; i++) w.binds[i].count = 0;
++        for (unsigned i = 0; i < BINDS; i++) w.binds[i].count = 0;
+         w.me.target = 0;
+     }
+     notify(s, w.event);
+@@ -222,12 +247,24 @@ static void sync_peer(E3DS* s) {
+     }
+ }
+ 
++static void peer_left(E3DS* s) {
++    memset(&w.peer, 0, sizeof w.peer);
++    sync_peer(s);
++    if (w.me.role == GUEST && w.me.phase != DONE) {
++        w.me.phase = READY;
++        notify(s, w.dlp_event);
++    }
++}
++
+ // All guest events and queue mutations stay on the emulation thread.
++// Also called while the menu holds the game still: the friend's side must not take that for the end.
+ void wireless_tick(E3DS* s) {
+     // MK7 wraps its player record during boot, before opening DLP.
+     if (!w.tried) begin();
+     if (w.fd < 0) return;
+     u32 now = now_ms();
++    if (w.linked) w.together += now - w.ticked;
++    w.ticked = now;
+     for (int i = 0; i < 32; i++) {
+         Packet p;
+         ssize_t n = recv(w.fd, &p, sizeof p, MSG_DONTWAIT);
+@@ -235,7 +272,8 @@ void wireless_tick(E3DS* s) {
+         if ((size_t) n < offsetof(Packet, data) || p.size > MAX_DATA ||
+             (size_t) n != offsetof(Packet, data) + p.size ||
+             p.state.magic != w.me.magic || p.state.game != w.me.game ||
+-            !p.state.session || p.state.net[63] > 200)
++            !p.state.session || p.state.session == w.gone ||
++            p.state.net[63] > 200)
+             continue;
+         // A delayed heartbeat must never rewind the lobby or revive a departed
+         // node.
+@@ -244,14 +282,23 @@ void wireless_tick(E3DS* s) {
+             continue;
+         if (w.peer.session && w.peer.session != p.state.session && w.linked)
+             continue;
++        if (!p.state.status) {
++            w.gone = p.state.session;
++            if (w.peer.session == w.gone) peer_left(s);
++            continue;
++        }
+         w.peer = p.state;
+         w.seen = now;
++        if (p.state.timed) {
++            u32 trip = now - w.sent[p.state.echo] - p.state.held;
++            if (trip < 5000) w.ping = trip;
++        }
+         sync_peer(s);
+         if (!p.size || !w.linked || w.me.target != w.peer.session ||
+             w.peer.target != w.me.session)
+             continue;
+         u16 src = w.me.status == HOST ? 2 : 1;
+-        for (unsigned j = 0; j < 8; j++) {
++        for (unsigned j = 0; j < BINDS; j++) {
+             Binding* b = &w.binds[j];
+             if (!b->id || b->channel != p.channel ||
+                 (b->source != 0xffff && b->source != src) || b->count == 16)
+@@ -262,14 +309,7 @@ void wireless_tick(E3DS* s) {
+             notify(s, b->event);
+         }
+     }
+-    if (w.peer.session && now - w.seen > 5000) {
+-        memset(&w.peer, 0, sizeof w.peer);
+-        sync_peer(s);
+-        if (w.me.role == GUEST && w.me.phase != DONE) {
+-            w.me.phase = READY;
+-            notify(s, w.dlp_event);
+-        }
+-    }
++    if (w.peer.session && now - w.seen > 5000) peer_left(s);
+     // ConnectToNetwork is synchronous. SendSyncRequest put this caller
+     // to sleep. Only wake it if its original timeout is still scheduled.
+     if (w.caller && (w.linked || s->sched.now >= w.deadline)) {
+@@ -295,6 +335,36 @@ void wireless_tick(E3DS* s) {
+     if (!w.next || (int32_t) (now - w.next) >= 0) transmit(0, NULL, 0);
+ }
+ 
++int wireless_linked(void) {
++    return w.together / 1000;
++}
++
++bool wireless_session(void) {
++    const char* game = getenv("RGDS_CTR_WIRELESS");
++    return game && *game;
++}
++
++// The name a game has set for its player, or the one Download Play was given.
++static void player_name(char* out, const State* player) {
++    u16 name[11] = {0};
++    memcpy(name, player->node.bytes + 8, 20);
++    if (!name[0]) memcpy(name, player->name.bytes + 12, 20);
++    out[convert_utf16(out, 31, name, 10)] = 0;
++}
++
++int wireless_players(WirelessPlayer* out, int max) {
++    int n = 0;
++    if (w.fd < 0) return 0;
++    for (const State* p = &w.me; n < max && n < 2 && p->session; p = &w.peer, n++) {
++        out[n] = (WirelessPlayer) {.me = p == &w.me, .live = w.linked, .ping_ms = p == &w.me ? 0 : w.ping,
++                                   .host = p->status == HOST || p->role == SERVER};
++        player_name(out[n].name, p);
++    }
++    const char* me = getenv("RGDS_PLAYER_NAME");
++    if (n && me && *me) snprintf(out[0].name, sizeof out[0].name, "%s", me);
++    return n;
++}
++
+ static void reply(u32* c, u32 words) {
+     c[0] = IPCHDR(words + 1, 0);
+     memset(c + 1, 0, (words + 1) * 4);
+@@ -544,7 +614,7 @@ DECL_PORT(dlp_fkcl) {
+ }
+ 
+ static Binding* binding(u32 id) {
+-    for (unsigned i = 0; i < 8; i++)
++    for (unsigned i = 0; i < BINDS; i++)
+         if (w.binds[i].id == id) return &w.binds[i];
+     return NULL;
+ }
+diff --git a/src/unicode.c b/src/unicode.c
+index 318f4ae..3749e53 100644
+--- a/src/unicode.c
++++ b/src/unicode.c
+@@ -34,7 +34,7 @@ int convert_to_utf16(u16* dst, size_t dstlen, char* src) {
+         } else if ((*p & 0xf0) == 0xe0) {
+             if (!(p[1] & 0x80 && p[2] & 0x80)) break;
+             dst[dsti++] =
+-                (p[2] & MASK(6)) | (p[1] & MASK(6)) << 6 | (*p & MASK(4)) << 11;
++                (p[2] & MASK(6)) | (p[1] & MASK(6)) << 6 | (*p & MASK(4)) << 12;
+         }
+     }
+     dst[dsti] = 0;

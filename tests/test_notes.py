@@ -21,8 +21,8 @@ HOST = ROOT / 'build/apps/host/notes/notes'
 ZIP = ROOT / 'build/apps/notes.zip'
 
 # The bottom panel while writing (apps/notes/src/main.cpp and the kit's keyboard, its keys from y 186).
-CHECKLIST = '240,128'
-KEY = {'h': '315,298', 'i': '387,253', 'enter': '590,297', 'backspace': '592,206'}
+CHECKLIST, TICK = '240,128', '414,128'
+KEY = {'h': '315,298', 'i': '387,253', 'enter': '590,297', 'backspace': '592,206', 'delete': '102,390'}
 
 
 def build(target):
@@ -219,11 +219,11 @@ class NotesApp(unittest.TestCase):
 
     def test_unreadable_note_file_is_kept(self):
         (self.data / 'notes').mkdir(parents=True)
-        (self.data / 'notes/n9.txt').write_text('not a note')
+        (self.data / 'notes/n9.txt').write_bytes(b'not a\x00note')
         self.seed('n1', 'Fine')
         self.run_app('--frames', '3')
         self.assertEqual([n['title'] for n in self.notes()], ['Fine'])
-        self.assertEqual((self.data / 'notes/n9.txt.bad').read_text(), 'not a note')
+        self.assertEqual((self.data / 'notes/n9.txt.bad').read_bytes(), b'not a\x00note')
 
     def test_a_note_with_only_its_previous_copy_is_read_from_it(self):
         # A power cut between write_durably's two renames: no n1.txt, only n1.txt.bak (and the unfinished .tmp).
@@ -309,6 +309,78 @@ class NotesApp(unittest.TestCase):
         self.assertTrue((self.data / 'state.ini').exists())
         self.assertEqual([n['text'] for n in self.notes()], ['Idleh'])
 
+    def test_self_test(self):
+        self.assertEqual(self.run_app('--self-test').stdout, '0 failed\n')  # dates by language, text files
+
+    def test_a_text_file_from_a_computer_becomes_a_note(self):
+        folder = self.data / 'notes'
+        folder.mkdir(parents=True)
+        (folder / 'shop.txt').write_bytes(b'\xef\xbb\xbfShop\r\n[ ] Milk\r\n')
+        (folder / '._shop.txt').write_bytes(b'\x00\x05\x16\x07')
+        self.run_app('--frames', '3')
+        self.assertEqual([(n['id'], n['text']) for n in self.notes()], [('shop', 'Shop\n[ ] Milk\n')])
+        self.assertTrue((folder / 'shop.txt').read_text().startswith('rgds-note 1\n'))
+        self.assertEqual((folder / 'shop.txt.bak').read_bytes(), b'\xef\xbb\xbfShop\r\n[ ] Milk\r\n')
+        self.assertTrue((folder / '._shop.txt').exists())
+        self.assertFalse(list(folder.glob('*.bad')))
+
+    def test_ticking_by_the_toolbar_and_by_the_pad(self):
+        self.seed('n1', 'Shopping\n[ ] Milk\n[ ] Bread')
+        # The caret is in the last item: L3 ticks it, L2 goes a line up, the Tick button ticks that one.
+        self.run_app('--frames', '3', '--press', 'A L3 L2', '--tap', TICK, '--press', 'START')
+        self.assertEqual(self.notes()[0]['text'], 'Shopping\n[x] Milk\n[x] Bread')
+        self.run_app(
+            '--frames', '3', '--press', 'A R3 L2 L2 L3', '--tap', TICK, '--press', 'START'
+        )  # none on the title
+        self.assertEqual(self.notes()[0]['text'], 'Shopping\n[x] Milk\n[ ] Bread')
+
+    def test_delete_at_a_lines_end_takes_the_next_items_box(self):
+        self.seed('n1', 'Title\n[ ] Milk')
+        self.run_app('--frames', '3', '--press', 'A L L L L L', *self.write('delete'), '--press', 'START')
+        self.assertEqual(self.notes()[0]['text'], 'TitleMilk')
+
+    def test_undo_brings_a_deleted_note_back(self):
+        self.seed('n1', 'Keep', modified=2000)
+        self.seed('n2', 'Back again', pinned=1, modified=1000)
+        for undo in (['--press', 'B'], ['--tap', '452,396']):
+            with self.subTest(undo=undo[0]):
+                self.run_app('--frames', '3', '--press', 'X DOWN A', '--wait', '5', *undo)
+                self.assertEqual(
+                    [(n['title'], n['pinned']) for n in self.notes()], [('Back again', True), ('Keep', False)]
+                )
+                self.assertEqual(list((self.data / 'trash').iterdir()), [])
+
+    @unittest.skipIf(os.geteuid() == 0, 'root writes everywhere')
+    def test_a_failed_save_is_said_and_tried_again(self):
+        self.seed('n1', 'Idle')
+        folder, still, said = self.data / 'notes', self.root / 'still', self.root / 'said'
+        self.run_app('--frames', '3', '--press', 'A', *self.write('h'), '--wait', '300', '--shot', str(still))
+        folder.chmod(0o500)
+        process = None
+        try:
+            self.run_app('--frames', '3', '--press', 'A', *self.write('h'), '--wait', '300', '--shot', str(said))
+            # The toast: over the keys, which are else the same picture.
+            self.assertNotEqual(
+                (self.root / 'still-bottom.png').read_bytes(), (self.root / 'said-bottom.png').read_bytes()
+            )
+            self.assertEqual(self.notes()[0]['text'], 'Idleh')
+            process = subprocess.Popen(
+                [str(HOST), '--frames', '10000000', '--press', 'A', *self.write('i')], env=self.env, cwd=self.temp.name
+            )
+            time.sleep(5)
+            self.assertEqual(self.notes()[0]['text'], 'Idleh')
+            folder.chmod(0o700)  # room again: written by itself, the app still open
+            end = time.time() + 60
+            while time.time() < end and self.notes()[0]['text'] != 'Idlehi':
+                time.sleep(.5)
+            self.assertIsNone(process.poll())
+            self.assertEqual(self.notes()[0]['text'], 'Idlehi')
+        finally:
+            folder.chmod(0o700)
+            if process:
+                process.kill()
+                process.wait()
+
     def test_shots_light_and_dark(self):
         self.seed('n1', 'Shopping\n[ ] Milk\n')
         for theme in ('light', 'dark'):
@@ -333,7 +405,7 @@ class NotesPackage(unittest.TestCase):
             manifest = archive.read('notes/app.ini').decode()
         for line in (
             'name=Notes', 'exec=notes', 'screens=both', 'rating=PEGI 3', 'category=create', 'network=0',
-            'author=RG DS Core', 'version=1.1.0'
+            'author=RG DS Core', 'version=1.1.1'
         ):
             self.assertIn(line, manifest)
         with tempfile.TemporaryDirectory() as root:

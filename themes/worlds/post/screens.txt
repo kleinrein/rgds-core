@@ -65,6 +65,7 @@ KidHome ledger heart top left 120 82 -83 8 24
 QuickMenu ticket games top left 82 82 -83 8 24
 LeaveGame ledger shutdown top left 66 82 -83 8 24
 GameOptions ledger games top left 106 82 -83 8 24
+GameAddons ledger games top left 106 82 -83 8 24
 GameSwitcher ledger games top left 82 82 -83 8 24
 Rewind ledger motion top left 82 82 -83 8 24
 Cheats ledger game top left 66 82 -83 8 24

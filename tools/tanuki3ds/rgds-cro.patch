@@ -1,0 +1,87 @@
+--- a/src/services/ldr.c
++++ b/src/services/ldr.c
+@@ -43,6 +43,7 @@
+             u32 bssaddr = cmdbuf[7];
+             u32 bsssize = cmdbuf[8];
+             bool autolink = cmdbuf[9];
++            u32 fixlevel = cmdbuf[10] & 3;
+             linfo("LoadCRO with src=%08x dst=%08x size=%x data=%08x,sz=%x "
+                   "bss=%08x,sz=%x autolink=%d",
+                   srcaddr, dstaddr, size, dataaddr, datasize, bssaddr, bsssize,
+@@ -54,8 +55,9 @@
+ 
+             jit_invalidate_range(&s->cpu, dstaddr, size);
+ 
+-            cmdbuf[0] = IPCHDR(1, 0);
++            cmdbuf[0] = IPCHDR(2, 0);
+             cmdbuf[1] = 0;
++            cmdbuf[2] = cro_fix(s, dstaddr, fixlevel);
+             break;
+         }
+         case 0x0005: {
+@@ -334,6 +336,27 @@
+     }
+ }
+ 
++// A game can give up a module's linking tables once it is loaded and use their
++// memory for the next one. From then on they must not be read. The answer is
++// the size that stays.
++u32 cro_fix(E3DS* s, u32 vaddr, u32 level) {
++    static const u8 entry[] = {1, 1, 1, 12, 8, 4, 1, 8, 20, 12, 8, 8, 8, 1, 8, 12, 12};
++    static const u8 first[] = {countof(entry), 14, 8, 4};
++    CROHeader* hdr = PTR(vaddr);
++    CROField* tables = &hdr->code;
++    u32 end = vaddr + sizeof *hdr;
++    for (int i = 0; i < first[level]; i++) {
++        if (i == 1) continue; // the game's own copy is used
++        u32 e = tables[i].addr + tables[i].size * entry[i];
++        if (e > end) end = e;
++    }
++    if (level) memcpy(hdr->magic, "FIXD", 4);
++    for (int i = first[level]; i < countof(entry); i++)
++        tables[i] = (CROField) {end, 0};
++    hdr->fixed_size = (end - vaddr + PAGE_SIZE - 1) & ~(PAGE_SIZE - 1);
++    return hdr->fixed_size;
++}
++
+ void ldr_unload_cro(E3DS* s, u32 vaddr) {
+     CROHeader* crs = PTR(s->services.ldr.crs_addr);
+ 
+@@ -372,16 +395,8 @@
+ 
+     [[maybe_unused]] u32 onunresolved = SEGTAGADDR(segs, hdr->onunresolved);
+ 
+-    // reset patches
+-    CROImportPatch* extrels = PTR(hdr->external_patches.addr);
+-    for (int i = 0; i < hdr->external_patches.size; i++) {
+-        *(u32*) PTR(SEGTAGADDR(segs, extrels[i].loc)) = 0;
+-        extrels[i].loaded = 0;
+-    }
+-    CROInternalPatch* intrels = PTR(hdr->internal_patches.addr);
+-    for (int i = 0; i < hdr->internal_patches.size; i++) {
+-        *(u32*) PTR(SEGTAGADDR(segs, intrels[i].loc)) = 0;
+-    }
++    // Patches stay: loading again writes whole addresses, and a fixed module's
++    // tables belong to the game. Clearing them crashed Smash after every match.
+ 
+     // reset segment table
+     for (int i = 0; i < 4; i++) {
+--- a/src/services/ldr.h
++++ b/src/services/ldr.h
+@@ -88,7 +88,7 @@
+     u32 prev;
+     u32 size;
+     u32 bsssz;
+-    u32 _unk98;
++    u32 fixed_size;
+     u32 _unk9c;
+     SegmentTag nnrocontrolobject;
+     SegmentTag onload;
+@@ -121,6 +121,7 @@
+ 
+ void cro_relocate(E3DS* s, u32 vaddr);
+ void ldr_load_cro(E3DS* s, u32 vaddr, u32 data, u32 bss, bool autolink);
++u32 cro_fix(E3DS* s, u32 vaddr, u32 level);
+ void ldr_unload_cro(E3DS* s, u32 vaddr);
+ 
+ #endif

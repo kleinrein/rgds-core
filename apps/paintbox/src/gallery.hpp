@@ -59,8 +59,12 @@ inline bool write_file(const fs::path& path, const std::vector<uint8_t>& data) {
         }
         done += size_t(n);
     }
-    ::fsync(fd);
-    ::close(fd);
+    // A full or failing card can say so only here.
+    const bool synced = ::fsync(fd) == 0;
+    if (::close(fd) != 0 || !synced) {
+        ::unlink(tmp.c_str());
+        return false;
+    }
     std::error_code ec;
     fs::rename(tmp, path, ec);
     if (ec) {
@@ -221,6 +225,10 @@ struct Drawing {
     std::string id;
     long modified = 0;
     Paper paper = Paper::White;
+    // The page under the paint (a colouring page's lines, a photo), for the eraser and Clear: made again from its
+    // seed, or read from <id>.page. Drawings from before 2026-12-22 have neither: plain paper.
+    uint32_t seed = 0;
+    bool flipped = false;
 };
 
 class Gallery {
@@ -232,6 +240,8 @@ public:
     fs::path thumb_path(const std::string& id) const { return root / (id + ".thumb.bmp"); }
 
     fs::path ini(const std::string& id) const { return root / (id + ".ini"); }
+
+    fs::path page(const std::string& id) const { return root / (id + ".page"); }
 
     // Newest first.
     std::vector<Drawing> list() const {
@@ -270,6 +280,10 @@ public:
         it = m.find("paper");
         d.paper =
             it != m.end() ? Paper(std::clamp(std::atoi(it->second.c_str()), 0, int(Paper::Count) - 1)) : Paper::White;
+        it = m.find("seed");
+        d.seed = it != m.end() ? uint32_t(std::strtoul(it->second.c_str(), nullptr, 10)) : 0;
+        it = m.find("flipped");
+        d.flipped = it != m.end() && it->second == "1";
     }
 
     bool load(const std::string& id, Pixels& out, Paper& paper) const {
@@ -305,20 +319,46 @@ public:
     }
 
     // The drawing, its thumbnail and its ini. Safe on a worker thread (it touches only its own files).
-    bool save(const std::string& id, const Pixels& px, Paper paper, long modified) const {
+    bool save(const std::string& id, const Pixels& px, Paper paper, long modified, uint32_t seed = 0,
+              bool flipped = false) const {
         std::error_code ec;
         fs::create_directories(root, ec);
         return write_file(png(id), encode_png(px, W, H)) &&
                write_file(thumb_path(id), encode_bmp(shrink(px, thumb_w, thumb_h), thumb_w, thumb_h)) &&
-               write_text(ini(id),
-                          "paper=" + std::to_string(int(paper)) + "\nmodified=" + std::to_string(modified) + "\n");
+               write_text(ini(id), "paper=" + std::to_string(int(paper)) + "\nmodified=" + std::to_string(modified) +
+                                       "\nseed=" + std::to_string(seed) + "\nflipped=" + (flipped ? "1" : "0") + "\n");
     }
 
-    void remove(const std::string& id) const {
+    // A photo's page, written once when it is taken as paper.
+    bool save_page(const std::string& id, const Pixels& px) const {
         std::error_code ec;
+        fs::create_directories(root, ec);
+        return write_file(page(id), encode_png(px, W, H));
+    }
+
+    // The drawing's page unflipped; false when it is plain paper.
+    bool load_page(const Drawing& d, Pixels& out) const {
+        std::vector<uint8_t> bytes;
+        int w = 0, h = 0;
+        if (read_file(page(d.id), bytes) && decode(bytes, out, w, h) && w == W && h == H) {
+            return true;
+        }
+        if (d.paper == Paper::Graph || (d.seed && (d.paper == Paper::Mandala || d.paper == Paper::Shapes))) {
+            make_paper(out, d.paper, d.seed);
+            return true;
+        }
+        out.clear();
+        return false;
+    }
+
+    // False when the drawing is still there.
+    bool remove(const std::string& id) const {
+        std::error_code ec;
+        fs::remove(page(id), ec);
         fs::remove(png(id), ec);
         fs::remove(thumb_path(id), ec);
         fs::remove(ini(id), ec);
+        return !fs::exists(png(id), ec);
     }
 
     std::string new_id() const {

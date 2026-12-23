@@ -1,0 +1,586 @@
+diff --git a/src/arm/jit/backend/backend_arm.c b/src/arm/jit/backend/backend_arm.c
+index 9196527..b674b74 100644
+--- a/src/arm/jit/backend/backend_arm.c
++++ b/src/arm/jit/backend/backend_arm.c
+@@ -17,8 +17,8 @@
+ #define TEMPREGS_BASE 3
+ #define TEMPREGS_COUNT 13
+ #define SAVEDREGS_BASE 19
+-// x27-x29 are pinned while guest code runs, see jit_enter
+-#define SAVEDREGS_COUNT 8
++// x25-x29 are pinned while guest code runs, see jit_enter
++#define SAVEDREGS_COUNT 6
+ 
+ // returns:
+ // 0-31 : reg index
+@@ -124,6 +124,68 @@ static void compileVFPWrite64(ArmCodeBackend* backend, ArmInstr instr,
+         }                                                                      \
+     })
+ 
++// rgds: the guest keeps N Z C V in the same four bits as the host. After an addition or subtraction all
++// four are stored, and they can move at once instead of one by one (5.5 ns instead of 8.2 on a
++// Cortex-A55; with C and V known beforehand one by one is the faster way). True if the four stores at
++// `at` are such a group; `from` is the instruction they belong to.
++static bool flag_group(IRBlock* ir, u32 at, u32* from) {
++    static const IROpcode want[] = {IR_GETN, IR_GETZ, IR_GETC, IR_GETV};
++    if (at + 6 >= ir->code.size) return false;
++    u32 seen = 0;
++    for (u32 s = at; s <= at + 6; s += 2) {
++        IRInstr st = ir->code.d[s], get = ir->code.d[s - 1];
++        if (st.opcode != IR_STORE_FLAG || st.op1 > VF || st.imm2 || st.op2 != s - 1 ||
++            get.opcode != want[st.op1] || get.imm2)
++            return false;
++        seen |= BIT(st.op1);
++        if (st.op1 <= ZF) *from = get.op2;
++    }
++    return seen == 15 && (at + 8 >= ir->code.size || ir->code.d[at + 8].opcode != IR_STORE_FLAG);
++}
++
++// whether anything but the flag store right after it wants the value of the flag read at i
++static bool flag_used(IRBlock* ir, u32 i) {
++    for (u32 k = i + 2; k < ir->code.size; k++) {
++        IRInstr in = ir->code.d[k];
++        if ((!in.imm1 && in.op1 == i) || (!in.imm2 && in.op2 == i)) return true;
++    }
++    return false;
++}
++
++static bool fast_flags(void) {
++    static int on = -1;
++    if (on < 0) on = getenv("RGDS_NO_FLAGS") == nullptr;
++    return on;
++}
++
++// rgds: whether the GE flags set at i are set again before anything outside this stretch could see them.
++// A select in between takes them from the vector register, but not past `join`, where a path that
++// skipped this instruction comes in.
++static bool ge_dead(IRBlock* ir, u32 i, u32 join) {
++    while (++i < ir->code.size && i < join) {
++        IROpcode o = ir->code.d[i].opcode;
++        if (o == IR_MEDIA_UADD8 || o == IR_MEDIA_USUB8 || o == IR_MEDIA_SSUB8) return true;
++        if (o < IR_NOP && o != IR_LOAD_REG && o != IR_STORE_REG && o != IR_LOAD_FLAG && o != IR_STORE_FLAG &&
++            !(o >= IR_LOAD_MEM8 && o <= IR_STORE_MEM32))
++            return false;
++    }
++    return false;
++}
++
++// rgds: the four byte masks in v to the GE flags. No host flags change.
++#define STOREGE(v)                                                             \
++    ({                                                                         \
++        MOVS(R0, v, 0);                                                        \
++        MOV(R1, 0x08040201);                                                   \
++        AND(R0, R0, R1);                                                       \
++        MOV(R1, 0x01010101);                                                   \
++        MUL(R0, R0, R1);                                                       \
++        LSR(R0, R0, 24);                                                       \
++        LDR(R1, CPU(cpsr));                                                    \
++        BFI(R1, R0, 16, 4);                                                    \
++        STR(R1, CPU(cpsr));                                                    \
++    })
++
+ // rgds: before a store in a wait loop, note the bits it changes (see optimize_spin). The host flags
+ // may still be wanted by a later instruction, so nothing here touches them.
+ #define SPINSTORE(ld, addr, src, bits)                                         \
+@@ -148,6 +210,8 @@ ArmCodeBackend* backend_arm_generate_code(IRBlock* ir, RegAllocation* regalloc,
+ 
+     u32 flags_mask = 0; // mask for which flags to store
+     u32 lastflags = 0;  // last var for which flags were set
++    u32 group_end = 0; // rgds: last store of a flag group whose host flags are in R0
++    bool gevec = false; // rgds: V7 holds the GE flags as byte masks
+ 
+     u32 jmptarget = -1;
+ 
+@@ -183,8 +247,18 @@ ArmCodeBackend* backend_arm_generate_code(IRBlock* ir, RegAllocation* regalloc,
+             L(labels[nlabel - 1]);
+             jmptarget = -1;
+             lastflags = 0;
++            gevec = false;
++        }
++        if (iropc_iscallback(inst.opcode)) lastflags = 0, gevec = false;
++        if (inst.opcode >= IR_VFP_DATA_PROC && inst.opcode <= IR_VFP_WRITE64H) gevec = false;
++        if (inst.opcode == IR_GETC && !group_end && i + 1 < ir->code.size && (i < 1 || ir->code.d[i - 1].opcode != IR_STORE_FLAG)) {
++            u32 from = 0;
++            if (fast_flags() && flag_group(ir, i + 1, &from) && lastflags == from) {
++                MRS(R0, 0x5a10); // NZCV
++                group_end = i + 7;
++            }
+         }
+-        if (iropc_iscallback(inst.opcode)) lastflags = 0;
++        if (group_end && inst.opcode >= IR_GETN && inst.opcode <= IR_GETV && !flag_used(ir, i)) continue;
+ 
+         switch (inst.opcode) {
+             case IR_LOAD_REG: {
+@@ -228,6 +302,16 @@ ArmCodeBackend* backend_arm_generate_code(IRBlock* ir, RegAllocation* regalloc,
+                 break;
+             }
+             case IR_STORE_FLAG: {
++                if (group_end) {
++                    if (i == group_end) {
++                        LDR(R1, CPU(cpsr));
++                        LSR(R0, R0, 28);
++                        BFI(R1, R0, 28, 4);
++                        STR(R1, CPU(cpsr));
++                        group_end = 0;
++                    }
++                    break;
++                }
+                 if (ir->code.d[i - 2].opcode != IR_STORE_FLAG) {
+                     MOV(R0, 0);
+                     flags_mask = 0;
+@@ -747,23 +831,31 @@ ArmCodeBackend* backend_arm_generate_code(IRBlock* ir, RegAllocation* regalloc,
+                 break;
+             }
+             case IR_MEDIA_UADD8: {
++                auto src1 = LOADOP1();
++                auto src2 = LOADOP2();
+                 auto dst = DSTREG();
+-                MOVX(R0, R29);
+-                MOVOP1(R1);
+-                MOVOP2(R2);
+-                MOVX(IP0, (uintptr_t) media_uadd8);
+-                BLR(IP0);
+-                MOV(dst, R0);
++                MOVS(V0, 0, src1);
++                MOVS(V1, 0, src2);
++                ADD8B(V2, V0, V1);
++                CMHI8B(V0, V0, V2);
++                gevec = true;
++                MOV8B(V7, V0);
++                if (!ge_dead(ir, i, jmptarget)) STOREGE(V0);
++                MOVS(dst, V2, 0);
+                 break;
+             }
+             case IR_MEDIA_USUB8: {
++                auto src1 = LOADOP1();
++                auto src2 = LOADOP2();
+                 auto dst = DSTREG();
+-                MOVX(R0, R29);
+-                MOVOP1(R1);
+-                MOVOP2(R2);
+-                MOVX(IP0, (uintptr_t) media_usub8);
+-                BLR(IP0);
+-                MOV(dst, R0);
++                MOVS(V0, 0, src1);
++                MOVS(V1, 0, src2);
++                SUB8B(V2, V0, V1);
++                CMHS8B(V0, V0, V1);
++                gevec = true;
++                MOV8B(V7, V0);
++                if (!ge_dead(ir, i, jmptarget)) STOREGE(V0);
++                MOVS(dst, V2, 0);
+                 break;
+             }
+             case IR_MEDIA_UQADD8: {
+@@ -797,13 +889,17 @@ ArmCodeBackend* backend_arm_generate_code(IRBlock* ir, RegAllocation* regalloc,
+                 break;
+             }
+             case IR_MEDIA_SSUB8: {
++                auto src1 = LOADOP1();
++                auto src2 = LOADOP2();
+                 auto dst = DSTREG();
+-                MOVX(R0, R29);
+-                MOVOP1(R1);
+-                MOVOP2(R2);
+-                MOVX(IP0, (uintptr_t) media_ssub8);
+-                BLR(IP0);
+-                MOV(dst, R0);
++                MOVS(V0, 0, src1);
++                MOVS(V1, 0, src2);
++                SUB8B(V2, V0, V1);
++                CMGE8B(V0, V0, V1);
++                gevec = true;
++                MOV8B(V7, V0);
++                if (!ge_dead(ir, i, jmptarget)) STOREGE(V0);
++                MOVS(dst, V2, 0);
+                 break;
+             }
+             case IR_MEDIA_QSUB8: {
+@@ -817,13 +913,28 @@ ArmCodeBackend* backend_arm_generate_code(IRBlock* ir, RegAllocation* regalloc,
+                 break;
+             }
+             case IR_MEDIA_SEL: {
++                auto src1 = LOADOP1();
++                auto src2 = LOADOP2();
+                 auto dst = DSTREG();
+-                MOVX(R0, R29);
+-                MOVOP1(R1);
+-                MOVOP2(R2);
+-                MOVX(IP0, (uintptr_t) media_sel);
+-                BLR(IP0);
+-                MOV(dst, R0);
++                if (gevec) {
++                    MOVS(V0, 0, src1);
++                    MOVS(V1, 0, src2);
++                    MOV8B(V2, V7);
++                    BSL8B(V2, V0, V1);
++                    MOVS(dst, V2, 0);
++                    break;
++                }
++                // GE bit n to byte n
++                LDR(R0, CPU(cpsr));
++                UBFX(R0, R0, 16, 4);
++                MOV(R1, 0x00204081);
++                MUL(R0, R0, R1);
++                AND(R0, R0, 0x01010101);
++                LSL(R1, R0, 8);
++                SUB(R0, R1, R0);
++                EOR(R1, src1, src2);
++                AND(R1, R1, R0);
++                EOR(dst, src2, R1);
+                 break;
+             }
+             case IR_GETN: {
+@@ -957,10 +1068,8 @@ ArmCodeBackend* backend_arm_generate_code(IRBlock* ir, RegAllocation* regalloc,
+             case IR_END_LOOP: {
+                 lastflags = 0;
+ 
+-                LDRX(R0, CPU(cycles));
+-                // STR and the optional ADD to SP preserve NZCV for the exit test.
+-                SUBSX(R0, R0, inst.cycles);
+-                STRX(R0, CPU(cycles));
++                // the optional ADD to SP preserves NZCV for the exit test
++                SUBSX(R25, R25, inst.cycles);
+ 
+                 if (inst.opcode == IR_END_LOOP && i == ir->spin_end) {
+                     LABEL(spinout);
+@@ -968,13 +1077,11 @@ ArmCodeBackend* backend_arm_generate_code(IRBlock* ir, RegAllocation* regalloc,
+                     LDR(R0, CPU(spin_changed));
+                     CBNZ(R0, looplabel);
+                     // whole passes until the slice is used up, as running them would count
+-                    LDRX(R0, CPU(cycles));
+                     MOVX(R1, inst.cycles);
+-                    ADDX(R2, R0, R1);
++                    ADDX(R2, R25, R1);
+                     SUBX(R2, R2, 1);
+                     UDIVX(R2, R2, R1);
+-                    MSUBX(R0, R2, R1, R0);
+-                    STRX(R0, CPU(cycles));
++                    MSUBX(R25, R2, R1, R25);
+                     L(spinout);
+                 } else if (inst.opcode == IR_END_LOOP) {
+                     BGT(looplabel);
+@@ -1005,30 +1112,17 @@ ArmCodeBackend* backend_arm_generate_code(IRBlock* ir, RegAllocation* regalloc,
+                     // in C on a miss. Other ends return to C: a system call may have switched threads,
+                     // which C applies to the register file before the next block
+                     LABEL(icmiss);
+-                    LABEL(ictab);
+                     BLE(icmiss);
+                     LDR(R1, CPU(r[15]));
+                     LDR(R2, CPU(cpsr));
+-                    UBFX(R2, R2, 0, 6);
+-                    LSR(IP1, R1, 2); // JIT_IC_INDEX
+-                    LSR(IP0, R1, 1);
+-                    EOR(IP1, IP1, IP0);
+-                    UBFX(IP1, IP1, 0, JIT_IC_BITS);
+-                    LSL(IP1, IP1, 4);
+-                    LDRLX(IP0, ictab);
+-                    ADDX(IP0, IP0, IP1);
+-                    LDRW(IP1, (IP0, 0));
+-                    CMP(IP1, R1);
+-                    BNE(icmiss);
+-                    LDRW(IP1, (IP0, 4));
+-                    CMP(IP1, R2);
+-                    BNE(icmiss);
+-                    LDRX(IP0, (IP0, 8));
+-                    CBZX(IP0, icmiss);
++                    BFIX(R1, R2, 32, 6);         // the entry's first 8 bytes
++                    EORW(IP1, R1, R1, LSL(1));   // JIT_IC_INDEX
++                    UBFX(IP1, IP1, 2, JIT_IC_BITS);
++                    ADDX(IP0, R26, IP1, LSL(4));
++                    LDPX(IP1, IP0, (IP0, 0));
++                    CMPX(IP1, R1);
++                    BNE(icmiss); // an empty entry too: no block has attributes 0
+                     BR(IP0);
+-                    ALIGN(8);
+-                    L(ictab);
+-                    DWORD((u64) (uintptr_t) g_jit_ic);
+                     L(icmiss);
+                 }
+ 
+diff --git a/src/arm/jit/ir.c b/src/arm/jit/ir.c
+index c642ed1..5d8c481 100644
+--- a/src/arm/jit/ir.c
++++ b/src/arm/jit/ir.c
+@@ -47,12 +47,14 @@ bool iropc_iscallback(IROpcode opc) {
+         case IR_EXCEPTION:
+         case IR_CP15_READ:
+         case IR_CP15_WRITE:
++#ifndef __aarch64__ // rgds: the arm backend does these in place
+         case IR_MEDIA_UADD8:
+         case IR_MEDIA_USUB8:
+         case IR_MEDIA_UQSUB8:
+         case IR_MEDIA_UHADD8:
+         case IR_MEDIA_SSUB8:
+         case IR_MEDIA_SEL:
++#endif
+             return true;
+         default:
+             return false;
+diff --git a/src/arm/jit/jit.c b/src/arm/jit/jit.c
+index 1b4a2a6..824a4d7 100644
+--- a/src/arm/jit/jit.c
++++ b/src/arm/jit/jit.c
+@@ -244,6 +244,7 @@ JITBlock* create_jit_block(ArmCore* cpu, u32 addr) {
+         optimize_deadcode(&ir);
+         if (g_jit_config.linking) optimize_blocklinking(&ir, cpu);
+         optimize_spin(&ir);
++        optimize_deadflags(&ir, cpu);
+     }
+     {
+         // spike: see compile_block: a block that needs C between it and the next one returns there
+@@ -449,7 +450,8 @@ void jit_free_all(ArmCore* cpu) {
+ #ifdef __aarch64__
+ // spike: the only way into guest code. Saves what C expects kept, then x29 = cpu, x28 = guest memory
+ // and x27 = where a block goes when it ends, for all the blocks that run until the next return here.
+-__attribute__((naked)) static void jit_enter(JITFunc code, ArmCore* cpu, void* fastmem) {
++// rgds: x26 = the inline cache and x25 = the cycles left, which it returns.
++__attribute__((naked)) static s64 jit_enter(JITFunc code, ArmCore* cpu, void* fastmem, s64 cycles, JitIcEnt* ic) {
+     asm("stp x19, x20, [sp, #-96]!\n"
+         "stp x21, x22, [sp, #16]\n"
+         "stp x23, x24, [sp, #32]\n"
+@@ -458,9 +460,12 @@ __attribute__((naked)) static void jit_enter(JITFunc code, ArmCore* cpu, void* f
+         "stp x29, x30, [sp, #80]\n"
+         "mov x29, x1\n"
+         "mov x28, x2\n"
++        "mov x25, x3\n"
++        "mov x26, x4\n"
+         "adr x27, 1f\n"
+         "br x0\n"
+         "1:\n"
++        "mov x0, x25\n"
+         "ldp x21, x22, [sp, #16]\n"
+         "ldp x23, x24, [sp, #32]\n"
+         "ldp x25, x26, [sp, #48]\n"
+@@ -481,7 +486,7 @@ void arm_exec_jit(ArmCore* cpu) {
+     e->code = block->code;
+     g_jit_ic_used = true;
+     g_jit_dispatches++;
+-    jit_enter(block->code, cpu, cpu->fastmem);
++    cpu->cycles = jit_enter(block->code, cpu, cpu->fastmem, cpu->cycles, g_jit_ic);
+ }
+ #else
+ void arm_exec_jit(ArmCore* cpu) {
+diff --git a/src/arm/jit/optimizer.c b/src/arm/jit/optimizer.c
+index bd0313d..a138698 100644
+--- a/src/arm/jit/optimizer.c
++++ b/src/arm/jit/optimizer.c
+@@ -586,7 +586,10 @@ void optimize_deadcode(IRBlock* block) {
+     for (int i = block->code.size - 1; i >= 0; i--) {
+         IRInstr* inst = &block->code.d[i];
+         if (!vused[i] && iropc_hasresult(inst->opcode) &&
+-            !iropc_iscallback(inst->opcode)) {
++            !iropc_iscallback(inst->opcode) &&
++            // these also set the GE flags
++            inst->opcode != IR_MEDIA_UADD8 && inst->opcode != IR_MEDIA_USUB8 &&
++            inst->opcode != IR_MEDIA_SSUB8) {
+             if (!(inst->opcode == IR_ADD && inst[1].opcode == IR_ADC))
+                 *inst = NOP;
+         }
+@@ -738,6 +741,90 @@ void optimize_spin(IRBlock* block) {
+     }
+ }
+ 
++// rgds: whether the ARM code at addr sets N, Z, C and V before anything reads them. Looks no further than
++// the first branch, so only at the block that starts there, and says no when in doubt.
++static bool code_sets_flags(ArmCore* cpu, u32 addr) {
++    for (int n = 0; n < 12; n++, addr += 4) {
++        if (n && !(addr & 0xfff)) return false; // the next page may not be there
++        u32 w = cpu->fetch32(cpu, addr);
++        if (w >> 28 != 0xe) return false; // a condition reads them
++        if ((w & 0x0fffffff) == 0x0ef1fa10) return true; // vmrs apsr_nzcv, fpscr
++        switch (w >> 25 & 7) {
++            case 0:
++            case 1: {
++                bool imm = w & BIT(25), byreg = !imm && (w & BIT(4));
++                if (byreg && (w & BIT(7))) break; // multiplies, halfword loads and stores
++                u32 op = w >> 21 & 15;
++                bool s = w & BIT(20);
++                if ((w >> 12 & 15) == 15) return false;
++                if (op >= 8 && op <= 11 && !s) return false; // bx, msr, mrs and others
++                if (op >= 5 && op <= 7) return false;        // adc, sbc, rsc
++                if (!imm && !byreg && (w & 0xfe0) == 0x60) return false; // rrx
++                if (s && (op == 2 || op == 3 || op == 4 || op == 10 || op == 11)) return true;
++                break;
++            }
++            case 2:
++            case 3:
++                // ldr pc
++                if (!((w & BIT(25)) && (w & BIT(4))) && (w & BIT(20)) && (w >> 12 & 15) == 15) return false;
++                break;
++            case 4:
++                if ((w & BIT(20)) && (w & BIT(15))) return false; // ldm with pc
++                break;
++            case 6:
++                break;
++            case 7:
++                if (w & BIT(24)) return false; // svc
++                if ((w >> 8 & 15) == 15) return false; // cp15
++                break;
++            default:
++                return false;
++        }
++    }
++    return false;
++}
++
++// rgds: flags are often stored for nobody: every way out of the block goes to code that sets them again
++// first. A thread switch in between is no matter, the thread goes on with that same code.
++void optimize_deadflags(IRBlock* block, ArmCore* cpu) {
++    static int on = -1;
++    if (on < 0) on = getenv("RGDS_NO_DEADFLAGS") == nullptr;
++    if (!on) return;
++    bool live = false, removed = false;
++    for (int i = block->code.size - 1; i >= 0; i--) {
++        IRInstr* inst = &block->code.d[i];
++        switch (inst->opcode) {
++            case IR_END_LINK:
++                if ((inst->op1 & BIT(5)) || !code_sets_flags(cpu, inst->op2)) live = true;
++                break;
++            case IR_END_LOOP:
++                if (cpu->cpsr.t || !code_sets_flags(cpu, block->start_addr)) live = true;
++                break;
++            case IR_END_RET:
++            case IR_LOAD_FLAG:
++            case IR_LOAD_CPSR:
++            case IR_STORE_CPSR:
++            case IR_MODESWITCH:
++            case IR_EXCEPTION:
++            case IR_HALT:
++            case IR_CP15_READ:
++            case IR_CP15_WRITE:
++                live = true;
++                break;
++            case IR_STORE_FLAG:
++                if (!live && inst->op1 <= VF) {
++                    *inst = NOP;
++                    removed = true;
++                }
++                break;
++            default:
++                break;
++        }
++        if (live) break;
++    }
++    if (removed) optimize_deadcode(block);
++}
++
+ void optimize_blocklinking(IRBlock* block, ArmCore* cpu) {
+     bool can_link = true;
+     bool link_thumb = cpu->cpsr.t;
+diff --git a/src/arm/jit/optimizer.h b/src/arm/jit/optimizer.h
+index 988f894..b1511de 100644
+--- a/src/arm/jit/optimizer.h
++++ b/src/arm/jit/optimizer.h
+@@ -12,6 +12,7 @@ void optimize_chainjumps(IRBlock* block);
+ void optimize_deadcode(IRBlock* block);
+ void optimize_waitloop(IRBlock* block);
+ void optimize_spin(IRBlock* block);
++void optimize_deadflags(IRBlock* block, ArmCore* cpu);
+ void optimize_blocklinking(IRBlock* block, ArmCore* cpu);
+ 
+ #endif
+diff --git a/src/services/y2r.c b/src/services/y2r.c
+index a961735..8d0525c 100644
+--- a/src/services/y2r.c
++++ b/src/services/y2r.c
+@@ -258,6 +258,86 @@ DECL_PORT(y2r) {
+     }
+ }
+ 
++#ifdef __aarch64__
++#include <arm_neon.h>
++// rgds: the loop below for eight pixels at a time, with the same operations in the same order, so every
++// byte comes out the same. Films took a fifth of the emulation thread here (Donkey Kong Country Returns
++// 3D's opening). Returns the first x it left for the loop.
++static int y2r_row_neon(Y2RData* y2r, u8* ydata, u8* udata, u8* vdata, void* out,
++                        int ypitch, int upitch, int vpitch, int dstpitch, int y) {
++    static const u8 order[8] = {0x00, 0x01, 0x04, 0x05, 0x10, 0x11, 0x14, 0x15};
++    int in = y2r->inputFmt, fmt = y2r->outputFmt;
++    if ((in != 1 && in != 4) || (fmt != 0 && fmt != 1 && fmt != 3)) return 0;
++    const float32x4_t one = vdupq_n_f32(1), zero = vdupq_n_f32(0);
++    const uint32x4_t alpha = vdupq_n_u32(y2r->alpha);
++    const float rs = fmt == 3 ? 31 : 255, gs = fmt == 3 ? 63 : 255;
++    int x = 0;
++    for (; x + 8 <= y2r->width; x += 8) {
++        uint8x8_t y8, u8x, v8x;
++        if (in == 1) {
++            u32 u4, v4;
++            y8 = vld1_u8(ydata + y * ypitch + x);
++            memcpy(&u4, udata + (y >> 1) * upitch + (x >> 1), 4);
++            memcpy(&v4, vdata + (y >> 1) * vpitch + (x >> 1), 4);
++            u8x = vcreate_u8(u4);
++            v8x = vcreate_u8(v4);
++            u8x = vzip1_u8(u8x, u8x);
++            v8x = vzip1_u8(v8x, v8x);
++        } else {
++            y8 = vld2_u8(ydata + y * ypitch + 2 * x).val[0];
++            u8x = vld2_u8(ydata + (y & ~1) * ypitch + 2 * x).val[1];
++            v8x = vld2_u8(ydata + (y | 1) * ypitch + 2 * x).val[1];
++        }
++        uint16x8_t yw = vmovl_u8(y8), uw = vmovl_u8(u8x), vw = vmovl_u8(v8x);
++        uint32x4_t r[2], g[2], b[2];
++        for (int h = 0; h < 2; h++) {
++#define HALF(w) vmulq_n_f32(vcvtq_f32_u32(h ? vmovl_high_u16(w) : vmovl_u16(vget_low_u16(w))), 1 / 255.f)
++            float32x4_t cy = vmulq_n_f32(HALF(yw), y2r->coeffs.y_a), u = HALF(uw), v = HALF(vw);
++#undef HALF
++            float32x4_t fr = vaddq_f32(vfmaq_n_f32(cy, v, y2r->coeffs.r_v), vdupq_n_f32(y2r->coeffs.r_off));
++            float32x4_t fg = vaddq_f32(vfmaq_n_f32(vfmaq_n_f32(cy, u, y2r->coeffs.g_u), v, y2r->coeffs.g_v),
++                                       vdupq_n_f32(y2r->coeffs.g_off));
++            float32x4_t fb = vaddq_f32(vfmaq_n_f32(cy, u, y2r->coeffs.b_u), vdupq_n_f32(y2r->coeffs.b_off));
++            fr = vminnmq_f32(vmaxnmq_f32(fr, zero), one);
++            fg = vminnmq_f32(vmaxnmq_f32(fg, zero), one);
++            fb = vminnmq_f32(vmaxnmq_f32(fb, zero), one);
++            r[h] = vcvtq_u32_f32(vmulq_n_f32(fr, rs));
++            g[h] = vcvtq_u32_f32(vmulq_n_f32(fg, gs));
++            b[h] = vcvtq_u32_f32(vmulq_n_f32(fb, rs));
++        }
++        int at = y2r->blockMode ? morton_swizzle(dstpitch, x, y) : y * dstpitch + x;
++        if (fmt == 3) {
++            u16 px[8];
++            for (int h = 0; h < 2; h++)
++                vst1_u16(px + 4 * h, vmovn_u32(vorrq_u32(vorrq_u32(b[h], vshlq_n_u32(g[h], 5)),
++                                                         vshlq_n_u32(r[h], 11))));
++            u16* o = (u16*) out + at;
++            if (!y2r->blockMode) memcpy(o, px, sizeof px);
++            else for (int i = 0; i < 8; i++) o[order[i]] = px[i];
++        } else {
++            u32 px[8];
++            for (int h = 0; h < 2; h++) {
++                uint32x4_t bgr = vorrq_u32(vorrq_u32(b[h], vshlq_n_u32(g[h], 8)), vshlq_n_u32(r[h], 16));
++                vst1q_u32(px + 4 * h, fmt == 0 ? vorrq_u32(alpha, vshlq_n_u32(bgr, 8)) : bgr);
++            }
++            if (fmt == 0) {
++                u32* o = (u32*) out + at;
++                if (!y2r->blockMode) memcpy(o, px, sizeof px);
++                else for (int i = 0; i < 8; i++) o[order[i]] = px[i];
++            } else {
++                u8* o = (u8*) out + 3 * at;
++                for (int i = 0; i < 8; i++) {
++                    u8* p = o + 3 * (y2r->blockMode ? order[i] : i);
++                    memcpy(p, &px[i], 2);
++                    p[2] = px[i] >> 16;
++                }
++            }
++        }
++    }
++    return x;
++}
++#endif
++
+ void y2r_do_conversion(E3DS* s) {
+     auto y2r = &s->services.y2r;
+ 
+@@ -287,7 +367,11 @@ void y2r_do_conversion(E3DS* s) {
+     float cy = 0, u = 0, v = 0;
+ 
+     for (int y = 0; y < y2r->height; y++) {
+-        for (int x = 0; x < y2r->width; x++) {
++        int x = 0;
++#ifdef __aarch64__
++        x = y2r_row_neon(y2r, ydata, udata, vdata, out, ypitch, upitch, vpitch, dstpitch, y);
++#endif
++        for (; x < y2r->width; x++) {
+             switch (y2r->inputFmt) {
+                 case 1: // yuv420 -> each 2x2 gets one u/v sample
+                     cy = ydata[y * ypitch + x] * (1 / 255.f);

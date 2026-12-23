@@ -399,21 +399,6 @@ void paper(Canvas& c, const kit::Look& l, const Box& b, const std::vector<uint8_
     c.fill_rect(b.x + b.w - 1, b.y, 1, b.h, rim, 120);
 }
 
-std::string safe_file_name(const std::string& s) {
-    std::string out;
-    for (unsigned char ch : s) {
-        if (std::isalnum(ch) || ch == '-' || ch == '_') {
-            out += char(ch);
-        } else if ((ch == ' ' || ch == '.') && !out.empty() && out.back() != '-') {
-            out += '-';
-        }
-    }
-    while (!out.empty() && out.back() == '-') {
-        out.pop_back();
-    }
-    return out.empty() ? "flipbook" : out;
-}
-
 std::string stamp_now() {
     const std::time_t t = std::time(nullptr);
     std::tm tm{};
@@ -529,13 +514,12 @@ Box lib_action(int i) {
 
 // ---- the export, on a thread of its own -------------------------------------------------------------------------
 // Everything it needs is copied in, so the desk stays free while it runs: the GIF is written a frame at a time
-// (each 2x, as the panels show it), then the frame sheet, then the Album's picture and thumbnail.
+// (each 2x, as the panels show it), then the Album's picture and thumbnail.
 struct ExportJob {
     std::vector<std::vector<uint8_t>> frames;
     int fps = 8;
     std::string stem; // "20261201-093136"
-    fb::fs::path album, sheets;
-    std::string sheet_name;
+    fb::fs::path album;
     std::atomic<int> done{0}; // frames written
     std::atomic<bool> cancel{false}, finished{false}, ok{false};
     std::vector<fb::fs::path> made;
@@ -562,7 +546,6 @@ struct ExportJob {
     bool work() {
         std::error_code ec;
         fb::fs::create_directories(album, ec);
-        fb::fs::create_directories(sheets, ec);
         // The album's own title for this folder (album.ini), once.
         if (!fb::fs::exists(album / "album.ini")) {
             fb::write_text(album / "album.ini", "title=Flipbook\n");
@@ -609,25 +592,7 @@ struct ExportJob {
             }
             made.push_back(gif);
         }
-        // The frame sheet: every frame at 1x in rows of up to six, on a warm grey ground (an indexed PNG beside the
-        // app's data, as before).
-        const int n = int(frames.size()), cols = std::min(n, 6), rows = (n + cols - 1) / cols, gap = 8;
-        {
-            const int sw = cols * fb::W + (cols + 1) * gap, sh = rows * fb::H + (rows + 1) * gap;
-            std::vector<uint8_t> sheet(size_t(sw) * size_t(sh), uint8_t(fb::inks + 1));
-            for (int i = 0; i < n; i++) {
-                const int ox = gap + (i % cols) * (fb::W + gap), oy = gap + (i / cols) * (fb::H + gap);
-                for (int y = 0; y < fb::H; y++) {
-                    std::copy_n(frames[size_t(i)].begin() + long(y * fb::W), fb::W,
-                                sheet.begin() + long(size_t(oy + y) * size_t(sw) + size_t(ox)));
-                }
-            }
-            auto with_ground = colours;
-            with_ground.push_back(0xD8D2C6);
-            if (!write(sheets / sheet_name, fb::encode_png(sheet, sw, sh, with_ground))) {
-                return false;
-            }
-        }
+        const int n = int(frames.size()), gap = 8;
         // The Album's picture: up to 24 frames spread over the film in a sheet of six across (truecolour, as the
         // Album reads), and its thumbnail.
         {
@@ -663,7 +628,7 @@ struct ExportJob {
             if (!write(album / (stem + ".thumb.bmp"), fb::encode_bmp(thumb, tw, th))) {
                 return false;
             }
-            if (!write(album / (stem + ".png"), fb::encode_png_rgb(rgb, pw, ph))) {
+            if (!write(album / (stem + ".png"), fb::encode_png_rgb(rgb, pw, ph, &cancel))) {
                 return false;
             }
         }
@@ -723,7 +688,11 @@ public:
         s.set("copies", copies_);
         s.set("playing", playing_);
         s.set("play_ticks", long(play_ticks_));
-        lib_.save(book_);
+        if (painting_ && !closing()) {
+            save_after_stroke_ = true; // the card can take a moment, which would show in the line
+        } else if (!lib_.save(book_) && !closing()) {
+            const_cast<Flipbook*>(this)->save_trouble();
+        }
     }
 
     void update(const kit::Input& in, double dt) override {
@@ -740,6 +709,20 @@ public:
         }
         if (in.any() || in.touch.down || in.touch.ended) {
             last_input_ = now();
+        }
+        if (save_after_stroke_ && !painting_) {
+            save_after_stroke_ = false;
+            save_soon();
+        }
+        if (retry_) {
+            if (int32_t(now() - retry_at_) >= 0) {
+                retry_ = false;
+                if (keep_book()) {
+                    toast(tr("Saved"), 1);
+                }
+            } else {
+                wake_in(int(retry_at_ - now()));
+            }
         }
         switch (mode_) {
         case Mode::Draw:
@@ -780,6 +763,10 @@ private:
     Mode mode_ = Mode::Draw;
     bool started_ = false, resume_playing_ = false;
     uint32_t last_input_ = 0;
+    // The card did not take the book: said once, tried again every ten seconds.
+    bool save_failed_ = false, retry_ = false;
+    mutable bool save_after_stroke_ = false; // a save came due while a line was drawn
+    uint32_t retry_at_ = 0;
     double scale_ = 1; // the panels' layout scale (1.6 on the Plus), from the last canvas drawn
     // Playback.
     bool playing_ = false;
@@ -792,7 +779,7 @@ private:
     bool previewing_ = false;
     static constexpr uint32_t preview_idle_ms = 20000; // after this long untouched, the light box instead
     // A stroke under the finger.
-    bool painting_ = false;
+    bool painting_ = false, filling_ = false; // filling_: the bucket pours when the finger lifts
     int64_t stroke_finger_ = 0;
     double last_fx_ = 0, last_fy_ = 0;
     int pressed_ = WNone; // a button held under the finger
@@ -919,6 +906,26 @@ private:
     }
 
     // ---- books ------------------------------------------------------------------------------------------------
+    void save_trouble() {
+        if (!save_failed_) {
+            toast(tr("Could not save"), 3);
+            haptic(Haptic::Error);
+        }
+        save_failed_ = retry_ = true;
+        retry_at_ = now() + 10000;
+        wake_in(10000);
+    }
+
+    // Saves the open book now; false (and says so) when the card did not take it: it must then stay open.
+    bool keep_book() {
+        if (!lib_.save(book_)) {
+            save_trouble();
+            return false;
+        }
+        save_failed_ = retry_ = false;
+        return true;
+    }
+
     void create_book(const std::vector<fb::Book>& books) {
         book_ = fb::Book{};
         book_.id = lib_.new_id();
@@ -936,7 +943,9 @@ private:
         if (id == book_.id) {
             return;
         }
-        lib_.save(book_);
+        if (!keep_book()) {
+            return;
+        }
         fb::Book b;
         if (!lib_.load(id, b)) {
             toast(tr("That flipbook could not be read"), 3);
@@ -952,7 +961,7 @@ private:
     }
 
     void refresh_books() {
-        lib_.save(book_);
+        keep_book();
         books_ = lib_.list();
         lib_sel_ = std::clamp(lib_sel_, 0, std::max(0, int(books_.size()) - 1));
         lib_list_.max = std::max(0, int(books_.size()) * lib_row_h + 8 - lib_view);
@@ -1029,6 +1038,7 @@ private:
             return;
         }
         push_undo({Undo::Remove, frame().key, cur_, frame().px});
+        book_.dropped.push_back(frame().key);
         book_.frames.erase(book_.frames.begin() + cur_);
         cur_ = std::min(cur_, count() - 1);
         if (play_i_ >= count()) {
@@ -1088,6 +1098,7 @@ private:
             touched(book_.frames[size_t(at)]);
             cur_ = at;
         } else if (u.kind == Undo::Add && at >= 0 && count() > 1) {
+            book_.dropped.push_back(u.key);
             book_.frames.erase(book_.frames.begin() + at);
             cur_ = std::clamp(at - 1, 0, count() - 1);
         } else if (u.kind == Undo::Remove && at < 0) {
@@ -1125,20 +1136,20 @@ private:
         dirty_y1_ = std::max(dirty_y1_, int(std::ceil(std::max(y0, y1))) + r);
     }
 
-    void begin_stroke(double x, double y) {
-        if (tool_ == Tool::Fill) {
-            auto before = frame().px;
-            if (fb::flood(frame().px, int(fx(x)), int(fy(y)), uint8_t(ink_)) > 0) {
-                push_undo({Undo::Paint, frame().key, cur_, std::move(before)});
-                touched(frame());
-                changed();
-                haptic(Haptic::Key);
-            } else {
-                haptic(Haptic::Edge);
-            }
-            refresh();
-            return;
+    void pour(double x, double y) {
+        auto before = frame().px;
+        if (fb::flood(frame().px, int(fx(x)), int(fy(y)), uint8_t(ink_)) > 0) {
+            push_undo({Undo::Paint, frame().key, cur_, std::move(before)});
+            touched(frame());
+            changed();
+            haptic(Haptic::Key);
+        } else {
+            haptic(Haptic::Edge);
         }
+        refresh();
+    }
+
+    void begin_stroke(double x, double y) {
         push_undo({Undo::Paint, frame().key, cur_, frame().px});
         painting_ = true;
         last_fx_ = fx(x), last_fy_ = fy(y);
@@ -1300,13 +1311,12 @@ private:
     }
 
     // ---- export -----------------------------------------------------------------------------------------------
-    // A GIF and a picture of the frames into the Album (the GIF's frames as the panels show them), the full frame
-    // sheet beside the app's data. It runs on a thread while a card shows how far it got; B stops it.
+    // A GIF and a picture of the frames into the Album's folder (the GIF's frames as the panels show them). It runs on a thread while a card shows how far it got; B stops it.
     void export_book() {
         if (job_) {
             return;
         }
-        lib_.save(book_);
+        keep_book();
         if (playing_) {
             stop();
         }
@@ -1316,7 +1326,6 @@ private:
         }
         job->fps = book_.fps;
         job->album = album_folder(data_dir());
-        job->sheets = fb::fs::path(data_dir()) / "exports";
         // The Album names pictures by when they were taken: <YYYYMMDD-HHMMSS>[-n].
         std::string stem = stamp_now();
         for (int n = 2; fb::fs::exists(job->album / (stem + ".png")) || fb::fs::exists(job->album / (stem + ".gif"));
@@ -1324,7 +1333,6 @@ private:
             stem = stamp_now() + "-" + std::to_string(n);
         }
         job->stem = stem;
-        job->sheet_name = safe_file_name(book_.name) + "-" + stamp_now() + "-sheet.png";
         job_ = std::move(job);
         export_shown_ = -1;
         mode_ = Mode::Export;
@@ -1369,7 +1377,8 @@ private:
             return; // closing: no one to tell
         }
         if (ok) {
-            toast(tr("Saved to the Album"), 1);
+            // The Album shows the picture; the film itself is in its folder, which Files calls Screenshots.
+            toast(tr("Saved to the Album") + "  ·  GIF: " + tr("Files") + " > " + tr("Screenshots"), 1);
             haptic(Haptic::Save);
         } else if (cancelled) {
             toast(tr("Export stopped"), 0);
@@ -1500,6 +1509,7 @@ private:
             if (!two_) {
                 two_ = true;
                 two_x_ = cx;
+                filling_ = false;
                 cancel_stroke();
                 if (pressed_ != WNone) {
                     pressed_ = WNone, refresh(Screen::Bottom);
@@ -1525,7 +1535,11 @@ private:
                         break;
                     }
                 }
-                begin_stroke(t.start_x, t.start_y);
+                if (tool_ == Tool::Fill) {
+                    filling_ = true; // poured as the finger lifts: a second finger makes it a swipe
+                } else {
+                    begin_stroke(t.start_x, t.start_y);
+                }
             } else {
                 pressed_ = widget_at(t.start_x, t.start_y);
                 if (pressed_ != WNone) {
@@ -1538,7 +1552,12 @@ private:
             follow_stroke(in);
         }
         if (t.ended) {
-            if (painting_) {
+            if (filling_) {
+                filling_ = false;
+                if (in_canvas(t.x, t.y)) {
+                    pour(t.x, t.y);
+                }
+            } else if (painting_) {
                 end_stroke();
             } else if (pressed_ != WNone) {
                 const int w = pressed_;
@@ -1549,7 +1568,7 @@ private:
                 refresh(Screen::Bottom);
             }
         }
-        if (painting_) {
+        if (painting_ || filling_) {
             return; // buttons wait for the pen to lift
         }
         if (in.pressed(Button::A)) {
@@ -1778,7 +1797,9 @@ private:
     }
 
     void new_book() {
-        lib_.save(book_);
+        if (!keep_book()) {
+            return;
+        }
         create_book(lib_.list());
         stop();
         mode_ = Mode::Draw;
@@ -1796,6 +1817,9 @@ private:
         const std::string id = b->id;
         const Box from = thumb_in_row(lib_row(lib_sel_, lib_list_.offset()));
         open_book(id);
+        if (book_.id != id) {
+            return refresh(); // it said why; the library stays
+        }
         mode_ = Mode::Draw;
         haptic(Haptic::Select);
         // The book's first page rises onto the stage.
@@ -1903,7 +1927,8 @@ private:
             return ask_delete();
         }
         const auto& t = in.touch;
-        // The list follows the finger (a flick coasts, the ends give); a tap on a book opens it.
+        // The list follows the finger (a flick coasts, the ends give); a tap picks a book, a tap on the picked one opens it, so
+        // Rename and Delete reach every book by touch too.
         lib_list_.max = std::max(0, n * lib_row_h + 8 - lib_view);
         if (t.began) {
             pressed_ = WNone;
@@ -1936,8 +1961,10 @@ private:
             pressed_ = WNone;
             lib_touching_ = false;
             if (p >= 300 && !t.moved) {
-                lib_sel_ = p - 300;
-                return open_selected();
+                if (p - 300 == lib_sel_) {
+                    return open_selected();
+                }
+                return select_book(p - 300, true);
             }
             if (p >= 200 && p < 204 && lib_action(p - 200).contains(t.x, t.y)) {
                 switch (p - 200) {
@@ -1972,7 +1999,7 @@ private:
         if (id == book_.id) {
             book_.name = name;
             changed();
-            lib_.save(book_);
+            keep_book();
             return;
         }
         fb::Book b;
@@ -1980,7 +2007,9 @@ private:
             b.name = name;
             b.meta_dirty = true;
             b.modified = long(std::time(nullptr));
-            lib_.save(b);
+            if (!lib_.save(b)) {
+                toast(tr("Could not save"), 3);
+            }
         }
     }
 
@@ -2067,6 +2096,10 @@ private:
                 bool first = true;
                 while (words >> w) {
                     if (point(w, x, y)) {
+                        if (first && tool_ == Tool::Fill) {
+                            pour(x, y);
+                            break;
+                        }
                         if (first) {
                             begin_stroke(x, y), first = false;
                         } else {
@@ -2081,10 +2114,7 @@ private:
                 std::string w;
                 int x = 0, y = 0;
                 if (words >> w && point(w, x, y)) {
-                    const Tool keep = tool_;
-                    tool_ = Tool::Fill;
-                    begin_stroke(x, y);
-                    tool_ = keep;
+                    pour(x, y);
                 }
             } else if (op == "tool") {
                 std::string w;
@@ -2185,7 +2215,7 @@ private:
     }
 
     void text_button(Canvas& c, const Box& b, const std::string& label, bool accent, bool pressed, bool focus = false,
-                     const std::string& key = "", bool enabled = true) const {
+                     std::string key = "", bool enabled = true) const {
         const auto& l = look();
         Rgb fill = accent ? l.accent : l.panel;
         if (!enabled) {
@@ -2196,6 +2226,9 @@ private:
         const int dy = pressed ? 2 : 0;
         const std::string s = tr(label);
         int size = 20;
+        if (!key.empty() && font().measure(s, 16) > b.w - 54) {
+            key.clear(); // a long word (Umbenennen) needs the badge's room; the hints above name the key
+        }
         if (font().measure(s, size) > b.w - 20 - (key.empty() ? 0 : 34)) {
             size = 16;
         }
@@ -2664,7 +2697,9 @@ void Flipbook::draw_library(Canvas& c) const {
                                 "  ·  " + std::to_string(b.id == book_.id ? book_.fps : b.fps) + " " + tr("fps");
         kit::text(list, font(), t.x + t.w + 18, row.y + 60, sub, 16, l.muted);
         if (b.id == book_.id) {
-            play::chip(list, l, font(), row.x + row.w - 92, row.y + row.h / 2, tr("Open"), true);
+            const std::string open_now = tr("Open now");
+            play::chip(list, l, font(), row.x + row.w - 24 - font().measure(open_now, 16) - 24, row.y + row.h / 2,
+                       open_now, true);
         }
     }
     // Soft edges where books scroll under, and a bar when the list is longer than the view.

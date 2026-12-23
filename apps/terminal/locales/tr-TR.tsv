@@ -47,3 +47,10 @@ An SSH key lets this handheld sign in to your computers without a password.	SSH 
 Open a host, then Add my key: you type its password once, and never again.	Bir sunucu açıp Anahtarımı ekle'yi seçin: parolasını bir kez yazarsınız, bir daha asla.
 The secret half never leaves the handheld.	Gizli yarısı el konsolundan asla çıkmaz.
 Scroll back	Geri kaydır
+Forget host key	Sunucu anahtarını unut
+Forget the key saved for this host?	Bu sunucu için kayıtlı anahtar unutulsun mu?
+Only do this when you know why its key changed, for example a new installation. ssh then shows you the new key and asks.	Bunu yalnızca anahtarın neden değiştiğini biliyorsanız yapın, örneğin yeniden kurulumdan sonra. ssh size yeni anahtarı gösterip sorar.
+No key is saved for this host	Bu sunucu için kayıtlı anahtar yok
+Host key forgotten	Sunucu anahtarı unutuldu
+Discard changes?	Değişiklikler atılsın mı?
+Discard	At

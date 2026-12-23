@@ -87,6 +87,32 @@ public:
     draw(o, l0, l1, out);
   }
 
+  // The picture and its rules as one texture for the GPU (hd2d_shader.hpp), so that a pixel's colour and what happens to
+  // it are one read. `native` is 256x192 0xAARRGGBB; `out` gets bytes R G B A: plane 0 the colour, with R's lowest bit 1
+  // where the pixel has a wedge, B's where 2D owns it, and the blend flags as A; plane 1 as it is. A DS colour has 6 bits
+  // a channel, so the two bits cost nothing that can be seen.
+  static void pack(const uint32_t* native, const uint32_t* rules, uint32_t* out) {
+    unsigned i = 0;
+#if defined(__ARM_NEON)
+    const uint8x16_t one = vdupq_n_u8(1);
+    for (; i < plane; i += 16) {
+      const uint8x16x4_t c = vld4q_u8(reinterpret_cast<const uint8_t*>(native + i));
+      const uint8x16x4_t r = vld4q_u8(reinterpret_cast<const uint8_t*>(rules + i));
+      uint8x16x4_t t;
+      t.val[0] = vbslq_u8(one, r.val[0], c.val[2]);
+      t.val[1] = c.val[1];
+      t.val[2] = vbslq_u8(one, vshrq_n_u8(r.val[2], 4), c.val[0]);
+      t.val[3] = r.val[3];
+      vst4q_u8(reinterpret_cast<uint8_t*>(out + i), t);
+    }
+#endif
+    for (; i < plane; ++i) {
+      const uint32_t c = native[i], r = rules[i];
+      out[i] = ((c >> 16) & 0xfe) | (r & 1) | (c & 0xff00) | ((c & 0xfe) | ((r >> 20) & 1)) << 16 | (r & 0xff000000u);
+    }
+    std::memcpy(out + plane, rules + plane, plane * sizeof(uint32_t));
+  }
+
   struct Wedge {
     bool any = false, from_far = false;
     float half = 0;

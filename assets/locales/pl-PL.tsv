@@ -2332,6 +2332,7 @@ Press a button for loading	Naciśnij przycisk do wczytywania
 Saves the same checkpoint as the game menu, without opening it.	Zapisuje ten sam punkt zapisu co menu gry, bez otwierania go.
 While playing, hold the button for half a second to load.	Podczas gry przytrzymaj przycisk pół sekundy, aby wczytać.
 Could not load	Nie udało się wczytać
+Made with other updates or mods	Powstał z innymi aktualizacjami lub modami
 No checkpoint yet	Brak punktu zapisu
 This game keeps no checkpoints	Ta gra nie ma punktów zapisu
 Stick calibration	Kalibracja gałek
@@ -2497,3 +2498,97 @@ Local wireless and online play for this game	Gra lokalna bezprzewodowa i online
 Play on alone or return home	Graj solo lub wróć do menu głównego
 Start again from the game's own save	Zacznij od zapisu z samej gry
 Start the game with these settings	Uruchom grę z tymi ustawieniami
+Detail distance	Odległość szczegółów
+Battle	Walka
+Weak to	Słaby na
+Not hurt by	Odporny na
+Resists	Znosi
+Power (move)	Moc
+Attack (stat)	Atak
+Defence (stat)	Obrona
+Speed (stat)	Szybkość
+Sp. Atk	Sp. atak
+Sp. Def	Sp. obr.
+Egg	Jajko
+Pokédex	Pokédex
+Close companion	Zamknij
+Your team shows up here once the game has loaded it.	Twoja drużyna pojawi się tu, gdy gra ją wczyta.
+The other side shows up here when a battle starts.	Przeciwnik pojawi się tu, gdy zacznie się walka.
+Could not open the companion. Your game is unchanged.	Nie udało się otworzyć pomocnika. Gra jest bez zmian.
+This companion opens when its game runs with DSCore.	Pomocnik otwiera się, gdy gra działa z DSCore.
+Updates & mods	Aktualizacje i mody
+Game update	Aktualizacja gry
+Extra content	Dodatkowa zawartość
+Add files	Dodaj pliki
+1 mod	1 mod
+{0} mods	Mody: {0}
+Can't be used	Nie można użyć
+This file is encrypted. Copy the decrypted file instead.	Ten plik jest zaszyfrowany. Skopiuj odszyfrowany plik.
+This file is damaged. Copy it again.	Ten plik jest uszkodzony. Skopiuj go ponownie.
+There is nothing in this mod the game can use.	W tym modzie nie ma nic, czego gra mogłaby użyć.
+Send an update, extra content or a mod for this game from your phone, or put it on the card.	Wyślij z telefonu aktualizację, dodatkową zawartość lub mod do tej gry albo umieść je na karcie.
+Fixes and changes the maker released after the game.	Poprawki i zmiany wydane przez twórców po premierze gry.
+Extra levels, characters or items made for this game.	Dodatkowe poziomy, postacie lub przedmioty do tej gry.
+A change made by fans. Turn it off if the game acts up.	Zmiana stworzona przez fanów. Wyłącz ją, jeśli gra źle działa.
+Saves made with the update may not work without it.	Zapisy zrobione z aktualizacją mogą bez niej nie działać.
+Update added to {0}	Dodano aktualizację do: {0}
+Extra content added to {0}	Dodano dodatkową zawartość do: {0}
+Mod added to {0}. Turn it on in Updates & mods.	Dodano mod do: {0}. Włącz go w „Aktualizacje i mody”.
+Continue as it was	Kontynuuj jak wcześniej
+Start with the new files	Zacznij z nowymi plikami
+You left off with other updates or mods. Your in-game saves are kept either way.	Poprzednio gra działała z innymi aktualizacjami lub modami. Zapisy w grze zostaną zachowane w obu przypadkach.
+Start without updates and mods	Uruchom bez aktualizacji i modów
+This game's update or mods are missing. Open Updates & mods in Game options.	Brakuje aktualizacji lub modów tej gry. Otwórz „Aktualizacje i mody” w „Opcje gry”.
+An update or mod does not fit this game. Turn it off in Updates & mods.	Aktualizacja lub mod nie pasuje do tej gry. Wyłącz w „Aktualizacje i mody”.
+This save point was made with other updates or mods. Your game goes on.	Ten punkt zapisu powstał z innymi aktualizacjami lub modami. Gra toczy się dalej.
+You played together after this point.	Po tym punkcie graliście razem.
+Your codes	Twoje kody
+This code can't be used here.	Tego kodu nie można tu użyć.
+Cheats were turned off because the game stopped.	Kody zostały wyłączone, ponieważ gra się zatrzymała.
+No cheats were found for this game. Send a code file from Updates & mods in Game options.	Nie znaleziono kodów do tej gry. Wyślij plik z kodami przez „Aktualizacje i mody” w „Opcje gry”.
+Automatic picks the sharpest picture the game can keep up with.	Automatycznie wybiera najostrzejszy obraz, za którym gra nadąża.
+Not tried yet	Jeszcze niesprawdzone
+Fast-forward is off while you play together.	Przyspieszenie jest wyłączone, gdy gracie razem.
+Memory is low. Saving your game…	Mało pamięci. Zapisywanie gry…
+Memory ran low, so your game was saved.	Kończyła się pamięć, więc gra została zapisana.
+Memory is low. Save in the game now.	Mało pamięci. Zapisz teraz w grze.
+Fill screen	Wypełnij ekran
+In 3D scenes	W scenach 3D
+Top image	Górny obraz
+Border	Ramka
+Use Bezel	Użyj bezela
+Solid color	Jednolity kolor
+Choose PNG	Wybierz PNG
+Top	U góry
+Bottom	U dołu
+Center	Na środku
+Camera and tilt speed	Szybkość kamery i przechyłu
+Stick dead zone	Martwa strefa gałki
+Invert camera and tilt	Odwróć kamerę i przechył
+Horizontal	Poziomo
+Vertical	Pionowo
+Directions	Kierunki
+C-Stick	C-Stick
+D-pad	Krzyżak
+Tilt with left stick	Przechylaj lewą gałką
+C-Stick with ABXY	C-Stick z ABXY
+Disabled	Wyłączone
+Reset display	Resetuj obraz
+Reset controls	Resetuj sterowanie
+3DS controls	Sterowanie 3DS
+Position and borders	Położenie i ramki
+Restore defaults?	Przywrócić domyślne?
+Border image	Obraz ramki
+Could not save 3DS settings	Nie udało się zapisać ustawień 3DS
+Could not load border image	Nie udało się wczytać obrazu ramki
+Add PNGs to frames/3ds	Dodaj pliki PNG do frames/3ds
+Fills the screen from the next start of the game	Wypełni ekran od następnego uruchomienia gry
+3DS engine	Silnik 3DS
+Not enough space on the card.	Za mało miejsca na karcie.
+Hosting	Gospodarz
+No emulator for 3DS games is installed on this handheld.	Na tej konsoli nie ma emulatora gier 3DS.
+This file is for another game: {0}	Ten plik jest do innej gry: {0}
+This file is for another game.	Ten plik jest do innej gry.
+The game stopped last time with updates or mods on. Without them it starts from the title screen. Your in-game saves are kept.	Ostatnio gra zatrzymała się z włączonymi aktualizacjami lub modami. Bez nich zacznie się od ekranu tytułowego. Zapisy w grze zostaną zachowane.
+The update or mods you left off with are gone. Your in-game saves are kept.	Nie ma już aktualizacji lub modów z ostatniej gry. Zapisy w grze zostaną zachowane.
+{0} has another version of the game. Both need the same update.	{0} ma inną wersję gry. Obie strony potrzebują tej samej aktualizacji.

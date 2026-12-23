@@ -2332,6 +2332,7 @@ Press a button for loading	불러오기에 쓸 버튼을 누르세요
 Saves the same checkpoint as the game menu, without opening it.	게임 메뉴를 열지 않고 같은 체크포인트에 저장합니다.
 While playing, hold the button for half a second to load.	플레이 중 버튼을 0.5초 길게 누르면 불러옵니다.
 Could not load	불러올 수 없습니다
+Made with other updates or mods	다른 업데이트나 모드로 만들어졌습니다
 No checkpoint yet	아직 체크포인트가 없습니다
 This game keeps no checkpoints	이 게임은 체크포인트를 쓰지 않습니다
 Stick calibration	스틱 보정
@@ -2497,3 +2498,97 @@ Local wireless and online play for this game	이 게임의 로컬 무선 및 온
 Play on alone or return home	혼자 계속하거나 홈으로 돌아가기
 Start again from the game's own save	게임 자체 저장 파일에서 다시 시작
 Start the game with these settings	이 설정으로 게임 시작
+Detail distance	디테일 표시 거리
+Battle	배틀
+Weak to	약점
+Not hurt by	효과 없음
+Resists	반감
+Power (move)	위력
+Attack (stat)	공격
+Defence (stat)	방어
+Speed (stat)	스피드
+Sp. Atk	특수공격
+Sp. Def	특수방어
+Egg	알
+Pokédex	포켓몬 도감
+Close companion	도우미 닫기
+Your team shows up here once the game has loaded it.	게임이 불러오면 여기에 팀이 나타납니다.
+The other side shows up here when a battle starts.	배틀이 시작되면 상대가 여기에 나타납니다.
+Could not open the companion. Your game is unchanged.	도우미를 열 수 없습니다. 게임은 그대로입니다.
+This companion opens when its game runs with DSCore.	이 도우미는 게임을 DSCore로 실행하면 열립니다.
+Updates & mods	업데이트 및 모드
+Game update	게임 업데이트
+Extra content	추가 콘텐츠
+Add files	파일 추가
+1 mod	모드 1개
+{0} mods	모드 {0}개
+Can't be used	사용할 수 없음
+This file is encrypted. Copy the decrypted file instead.	이 파일은 암호화되어 있습니다. 복호화된 파일을 복사하세요.
+This file is damaged. Copy it again.	이 파일이 손상되었습니다. 다시 복사하세요.
+There is nothing in this mod the game can use.	이 모드에는 게임에서 쓸 수 있는 것이 없습니다.
+Send an update, extra content or a mod for this game from your phone, or put it on the card.	휴대폰에서 이 게임의 업데이트, 추가 콘텐츠 또는 모드를 보내거나 카드에 넣으세요.
+Fixes and changes the maker released after the game.	게임이 나온 뒤 제작사가 내놓은 수정과 변경입니다.
+Extra levels, characters or items made for this game.	이 게임을 위해 만든 추가 스테이지, 캐릭터 또는 아이템입니다.
+A change made by fans. Turn it off if the game acts up.	팬이 만든 변경입니다. 게임이 이상하면 끄세요.
+Saves made with the update may not work without it.	업데이트를 켜고 만든 저장은 업데이트 없이 작동하지 않을 수 있습니다.
+Update added to {0}	{0}에 업데이트를 추가했습니다
+Extra content added to {0}	{0}에 추가 콘텐츠를 추가했습니다
+Mod added to {0}. Turn it on in Updates & mods.	{0}에 모드를 추가했습니다. '업데이트 및 모드'에서 켜세요.
+Continue as it was	그대로 이어서 하기
+Start with the new files	새 파일로 시작
+You left off with other updates or mods. Your in-game saves are kept either way.	지난번에는 다른 업데이트나 모드로 플레이했습니다. 게임 내 저장은 어느 쪽을 골라도 유지됩니다.
+Start without updates and mods	업데이트와 모드 없이 시작
+This game's update or mods are missing. Open Updates & mods in Game options.	이 게임의 업데이트나 모드가 없습니다. 게임 옵션에서 '업데이트 및 모드'를 여세요.
+An update or mod does not fit this game. Turn it off in Updates & mods.	업데이트나 모드가 이 게임과 맞지 않습니다. '업데이트 및 모드'에서 끄세요.
+This save point was made with other updates or mods. Your game goes on.	이 체크포인트는 다른 업데이트나 모드로 만들어졌습니다. 게임은 계속됩니다.
+You played together after this point.	이 지점 이후에 함께 플레이했습니다.
+Your codes	내 코드
+This code can't be used here.	이 코드는 여기서 쓸 수 없습니다.
+Cheats were turned off because the game stopped.	게임이 멈춰서 치트를 껐습니다.
+No cheats were found for this game. Send a code file from Updates & mods in Game options.	이 게임의 치트를 찾을 수 없습니다. 게임 옵션의 '업데이트 및 모드'에서 코드 파일을 보내세요.
+Automatic picks the sharpest picture the game can keep up with.	'자동'은 게임이 따라갈 수 있는 가장 선명한 화면을 고릅니다.
+Not tried yet	아직 해 보지 않음
+Fast-forward is off while you play together.	함께 플레이하는 동안에는 빨리 감기가 꺼집니다.
+Memory is low. Saving your game…	메모리가 부족합니다. 게임 저장 중…
+Memory ran low, so your game was saved.	메모리가 부족해져 게임을 저장했습니다.
+Memory is low. Save in the game now.	메모리가 부족합니다. 지금 게임 안에서 저장하세요.
+Fill screen	화면 채우기
+In 3D scenes	3D 장면에서
+Top image	위쪽 화면
+Border	가장자리
+Use Bezel	테두리 사용
+Solid color	단색
+Choose PNG	PNG 선택
+Top	위쪽
+Bottom	아래쪽
+Center	가운데
+Camera and tilt speed	카메라와 기울기 속도
+Stick dead zone	스틱 데드존
+Invert camera and tilt	카메라와 기울기 반전
+Horizontal	좌우
+Vertical	상하
+Directions	방향
+C-Stick	C스틱
+D-pad	십자키
+Tilt with left stick	왼쪽 스틱으로 기울이기
+C-Stick with ABXY	ABXY로 C스틱
+Disabled	사용 안 함
+Reset display	화면 설정 초기화
+Reset controls	조작 초기화
+3DS controls	3DS 조작 설정
+Position and borders	위치와 가장자리
+Restore defaults?	기본값으로 되돌릴까요?
+Border image	가장자리 이미지
+Could not save 3DS settings	3DS 설정을 저장할 수 없습니다
+Could not load border image	가장자리 이미지를 불러올 수 없습니다
+Add PNGs to frames/3ds	frames/3ds에 PNG를 넣으세요
+Fills the screen from the next start of the game	다음에 게임을 시작할 때부터 화면을 채웁니다
+3DS engine	3DS 엔진
+Not enough space on the card.	카드에 공간이 부족합니다.
+Hosting	호스트
+No emulator for 3DS games is installed on this handheld.	이 기기에는 3DS 게임용 에뮬레이터가 없습니다.
+This file is for another game: {0}	다른 게임의 파일입니다: {0}
+This file is for another game.	다른 게임의 파일입니다.
+The game stopped last time with updates or mods on. Without them it starts from the title screen. Your in-game saves are kept.	지난번에 업데이트나 모드가 켜진 상태로 게임이 멈췄습니다. 사용하지 않으면 타이틀 화면부터 시작합니다. 게임 내 저장은 유지됩니다.
+The update or mods you left off with are gone. Your in-game saves are kept.	지난번에 쓰던 업데이트나 모드가 없어졌습니다. 게임 내 저장은 유지됩니다.
+{0} has another version of the game. Both need the same update.	{0}의 게임은 버전이 다릅니다. 둘 다 같은 업데이트가 필요합니다.

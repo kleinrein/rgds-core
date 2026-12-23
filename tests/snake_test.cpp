@@ -187,6 +187,32 @@ int main() {
         check(walks >= 5, "it walks about");
     }
     {
+        // A game kept as text goes on exactly as it would have; anything else is refused.
+        snake::Game g;
+        g.reset(4, false, 7);
+        for (int i = 0; i < 400 && !g.over; i++) {
+            g.autopilot();
+            g.step();
+        }
+        if (!g.over) {
+            snake::Game back;
+            check(back.from(g.text()), "a kept game is taken back");
+            check(back.text() == g.text() && back.body == g.body && back.score == g.score, "and is the same");
+            for (int i = 0; i < 50; i++) {
+                g.autopilot(), back.autopilot();
+                g.step(), back.step();
+            }
+            check(back.text() == g.text(), "and plays on the same");
+        }
+        const std::string whole = g.text();
+        snake::Game other;
+        other.reset(2, true, 3);
+        const std::string before = other.text();
+        check(!other.from("") && !other.from("2 1") && !other.from("rubbish"), "no game, another format, rubbish");
+        check(!other.from(whole.substr(0, whole.size() / 2)), "half a game");
+        check(other.text() == before, "a refused text changes nothing");
+    }
+    {
         // The attract mode's pilot eats and stays alive for a good while on an open board (on average: one game
         // can end early on an unlucky apple).
         int steps = 0, apples = 0;

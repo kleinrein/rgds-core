@@ -9,7 +9,7 @@ Export failed: is the card full?	Не удалось экспортироват�
 New flipbook: {0}	Новый флипбук: {0}
 Flipbook deleted	Флипбук удалён
 New frame	Новый кадр
-Play	Воспроизвести
+Play	Смотреть
 Frames	Кадры
 Choose	Выбрать
 Flipbooks	Флипбуки
@@ -56,3 +56,4 @@ Saved to the Album	Сохранено в альбом
 Saving to the Album	Сохранение в альбом
 The only frame stays: clear it instead	Единственный кадр остаётся: лучше очистите его
 {month} {day}, {year}	{month} {day}, {year}
+Open now	Открыт

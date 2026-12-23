@@ -176,8 +176,8 @@
 +    if (w.tried) return;
 +    w.tried = true;
 +    const char* game = getenv("RGDS_CTR_WIRELESS");
-+    if (!game || (strcmp(game, "CTR00030700") && strcmp(game, "CTR0007AF00")))
-+        return;
++    // Nearby decides which games may play together. Both sides run the same.
++    if (!game || strlen(game) != 11 || strncmp(game, "CTR", 3)) return;
 +    if (!new_identity()) return;
 +    w.me.magic = 0x32475352;
 +    w.me.game = strtoul(game + 3, NULL, 16);

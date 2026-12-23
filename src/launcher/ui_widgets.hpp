@@ -363,15 +363,28 @@ void App::list_row(SDL_Renderer* r, int y, int index, const std::string& title, 
                 : settings.page == Page::ProfileGames     ? SettingsIcon::Cartridge
                 : settings.page == Page::ProfileGameRules ? SettingsIcon::Heart
                 : settings.page == Page::Files            ? files_row_icon(index)
+                : settings.page == Page::GameAddons       ? addons_row_icon(index)
                 : settings.page == Page::StickCalibration ? stick_row_icon(index)
                                                           : settings_icon_for(title),
                 60 + dx, row + 33, world_visible() ? 34 : 25,
                 enabled ? (focused && !world_visible() ? "on_accent" : "accent") : "muted");
     }
     const bool toggle = switches && (value == "On" || value == "Off");
+    const bool named = settings.page == Page::Wifi || settings.page == Page::Bluetooth ||
+                       settings.page == Page::Cheats || settings.page == Page::Homebrew ||
+                       settings.page == Page::Timezone || settings.page == Page::ProfileGames ||
+                       settings.page == Page::ProfileGameRules || settings.page == Page::Files ||
+                       settings.page == Page::GameAddons; // names are data
+    int word = 36; // the room for On or Off: more in the languages that need it, where the title can spare it
+    if (toggle) {
+        const int wide = std::max(label_width("On", 16), label_width("Off", 16));
+        if (wide > word && wide <= 96 && label_width(title, note.empty() ? 24 : 22, !named) + wide + inset <= 402) {
+            word = wide;
+        }
+    }
     const int dot = swatch ? 22 : 0;
     const int value_width = value.empty() ? 0
-                            : toggle      ? 82
+                            : toggle      ? word + 46
                                           : std::min(224, label_width(value, 18) + (enabled ? 46 : 28) + dot);
     const auto layout = world_visible() ? world_screen().layout : ScreenLayout::Native;
     const bool stack_values = layout == ScreenLayout::Ledger || layout == ScreenLayout::Cove ||
@@ -392,11 +405,7 @@ void App::list_row(SDL_Renderer* r, int y, int index, const std::string& title, 
           stacked        ? 20
           : note.empty() ? 24
                          : 22,
-          enabled ? "ink" : "muted", text_width,
-          settings.page != Page::Wifi && settings.page != Page::Bluetooth && settings.page != Page::Cheats &&
-              settings.page != Page::Homebrew && settings.page != Page::Timezone &&
-              settings.page != Page::ProfileGames && settings.page != Page::ProfileGameRules &&
-              settings.page != Page::Files); // names are data
+          enabled ? "ink" : "muted", text_width, !named);
     if (bar >= 0) {
         // A usage gauge under the title (Device information > Free space): sunken track, lit fill for the used part.
         const int track = std::max(40, text_width - 12), fill = int(std::lround(track * std::clamp(bar, 0., 1.)));
@@ -409,7 +418,7 @@ void App::list_row(SDL_Renderer* r, int y, int index, const std::string& title, 
         return;
     }
     if (toggle) {
-        draw_toggle(r, 524 + dx, row + 19, title, value == "On", enabled);
+        draw_toggle(r, 524 + dx, row + 19, title, value == "On", enabled, word);
     } else if (!value.empty()) {
         // Even 14 px margins; text, swatch and chevron on one centre line.
         int x = 574 - value_width + dx;
@@ -428,7 +437,14 @@ void App::list_row(SDL_Renderer* r, int y, int index, const std::string& title, 
     }
 }
 
-void App::draw_toggle(SDL_Renderer* r, int x, int y, const std::string& name, bool value, bool enabled) {
+// word: the room for On or Off before the switch. Where the longer of them does not fit, the switch speaks for itself.
+void App::draw_toggle(SDL_Renderer* r, int x, int y, const std::string& name, bool value, bool enabled, int word) {
+    const auto say = [&] {
+        if (std::max(label_width("On", 16), label_width("Off", 16)) <= word) {
+            label(r, value ? "On" : "Off", x - 6 - word, centred_label_y(locale.text(value ? "On" : "Off"), 16, y + 14),
+                  16, enabled ? "ink" : "muted", word);
+        }
+    };
     auto key = std::make_pair(int(settings.page), name);
     auto now = s.GetTicks();
     auto found = toggle_motion.find(key);
@@ -485,8 +501,7 @@ void App::draw_toggle(SDL_Renderer* r, int x, int y, const std::string& name, bo
                 rect(r, knob + 6 + j * 4, y + 8, 2, 12, "muted");
             }
         }
-        label(r, value ? "On" : "Off", x - 42, centred_label_y(locale.text(value ? "On" : "Off"), 16, y + 14), 16,
-              enabled ? "ink" : "muted", 36);
+        say();
         return;
     }
     sunken_track(r, x, y, 44, 28, 14);
@@ -498,8 +513,7 @@ void App::draw_toggle(SDL_Renderer* r, int x, int y, const std::string& name, bo
     alpha_round(r, knob, y + 7, 18, 18, 9, shadow_colour(), preferences.dark ? 90 : 40);
     round_rect(r, knob, y + 5, 18, 18, 9, "panel");
     alpha_round(r, knob + 4, y + 7, 10, 5, 2, Color{255, 255, 255}, preferences.dark ? 40 : 150);
-    label(r, value ? "On" : "Off", x - 42, centred_label_y(locale.text(value ? "On" : "Off"), 16, y + 14), 16,
-          enabled ? "ink" : "muted", 36);
+    say();
 }
 
 void App::draw_scrollbar(SDL_Renderer* r, int x, int y, int height, int thumb, int offset, bool dragging, bool hover,

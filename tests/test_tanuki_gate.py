@@ -109,6 +109,20 @@ class TanukiGateTest(unittest.TestCase):
                 (source / 'ctremu').write_bytes(engine)
                 record['ctremu'] = hashlib.sha256(engine).hexdigest()
                 (source / 'engine.json').write_text(json.dumps({'files': record}))
+                # an engine from before updates, mods and cheats
+                with self.assertRaisesRegex(SystemExit, 'lacks content, cheats, auto-scale, wireless-any, cheats.db'):
+                    own_os_build.stage_tanuki(stage, False)
+                own_os_build.stage_tanuki(Path(tmp, 'plain'), False, plain=True)
+                self.assertTrue((Path(tmp, 'plain/engines/tanuki3ds/ctremu')).is_file())
+                files |= {
+                    'features': b'content 1\ncheats 1\nauto-scale 1\nwireless-any 1\n',
+                    'cheats.db': b'RGC1',
+                    'cheats.LICENSE': b'GPL'
+                }
+                for name in ('features', 'cheats.db', 'cheats.LICENSE'):
+                    (source / name).write_bytes(files[name])
+                    record[name] = hashlib.sha256(files[name]).hexdigest()
+                (source / 'engine.json').write_text(json.dumps({'files': record}))
                 own_os_build.stage_tanuki(stage, False)
                 shipped = sorted(
                     p.relative_to(stage / 'engines/tanuki3ds').as_posix() for p in stage.rglob('*') if p.is_file()
@@ -120,6 +134,76 @@ class TanukiGateTest(unittest.TestCase):
                     own_os_build.stage_tanuki(Path(tmp, 'stage2'), False)
             finally:
                 own_os_build.TANUKI = real
+
+    def test_the_engine_build_applies_every_patch_and_removes_them_in_reverse(self):
+        script = (ROOT / 'tools/tanuki3ds/build-tanuki.sh').read_text()
+        applied, removed = [
+            re.findall(r'\$PATCH_DIR/(rgds-[a-z0-9]+)\.patch', line) for line in script.splitlines()
+            if 'git apply' in line and 'rgds-2x.patch' in line
+        ]
+        self.assertEqual(removed, applied[::-1])
+        self.assertEqual(
+            applied[applied.index('rgds-cro') + 1:], [
+                'rgds-content', 'rgds-cheats', 'rgds-friends', 'rgds-bridge', 'rgds-autoscale', 'rgds-restart',
+                'rgds-fill'
+            ]
+        )
+        there = {patch.stem for patch in (ROOT / 'tools/tanuki3ds').glob('rgds-*.patch')}
+        self.assertFalse(there - set(applied), 'a patch the build does not apply')
+
+    def test_the_bundle_says_what_its_engine_can_do(self):
+        script = (ROOT / 'tools/tanuki3ds/bundle-tanuki.sh').read_text()
+        loop = script[script.index('for f in content:'):]
+        loop = loop[:loop.index('"$B/features"') + len('"$B/features"')]
+        plain = b'\x7fELF\0RGDS_3DS_SCALE\0'
+        for engine, expected in (
+            (plain, ''),
+            (plain + b'RGDS_CTR_CONTENT\0RGDS_CHEAT_DIR\0', 'content 1\ncheats 1\n'),
+            (
+                plain + b'RGDS_CTR_CONTENT\0RGDS_CHEAT_DIR\0RGDS_3DS_AUTO\0RGDS_PLAYER_NAME\0',
+                'content 1\ncheats 1\nauto-scale 1\nwireless-any 1\n'
+            ),
+        ):
+            with tempfile.TemporaryDirectory() as tmp:
+                Path(tmp, 'ctremu').write_bytes(engine)
+                subprocess.run(['sh', '-ec', loop], env={**os.environ, 'B': tmp}, check=True)
+                self.assertEqual(Path(tmp, 'features').read_text(), expected)
+
+    def test_staging_takes_the_features_and_the_cheat_list_when_they_are_there(self):
+        import contextlib, importlib.util, io, json
+        from unittest import mock
+        spec = importlib.util.spec_from_file_location('tanuki_stage', ROOT / 'tools/tanuki3ds/stage_engine.py')
+        stage = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(stage)
+        engine = {'run.sh': b'', 'ctremu': b'elf', 'ctremu.ini': b'', 'ctremu.pt27': b'test build', 'lib2/libx.so': b''}
+        extra = {'features': b'content 1\ncheats 1\n', 'cheats.db': b'RGC1', 'cheats.LICENSE': b'GPL'}
+
+        def staged(files):
+            with tempfile.TemporaryDirectory() as tmp:
+                source, target = Path(tmp, 'source'), Path(tmp, 'build/engines/tanuki3ds')
+                Path(tmp, 'build').mkdir()
+                for name, body in files.items():
+                    (source / name).parent.mkdir(parents=True, exist_ok=True)
+                    (source / name).write_bytes(body)
+                out = io.StringIO()
+                with mock.patch.multiple(stage, ROOT=Path(tmp), TARGET=target), contextlib.redirect_stdout(out):
+                    with mock.patch('sys.argv', ['stage_engine.py', '--from', str(source)]):
+                        stage.main()
+                names = sorted(p.relative_to(target).as_posix() for p in target.rglob('*') if p.is_file())
+                self.assertEqual(
+                    sorted([*json.loads((target / 'engine.json').read_text())['files'], 'engine.json']), names
+                )
+                return names, out.getvalue()
+
+        base = ['ctremu', 'ctremu.ini', 'engine.json', 'lib2/libx.so', 'run.sh']
+        names, said = staged(engine)
+        self.assertEqual(names, base)
+        self.assertIn('features: none, plain games only', said)
+        names, said = staged({**engine, **extra})
+        self.assertEqual(names, sorted([*base, *extra]))
+        self.assertIn('features: content, cheats\n', said)
+        with self.assertRaisesRegex(SystemExit, 'ships with its licence'):
+            staged({**engine, 'cheats.db': b'RGC1'})
 
     def test_every_language_names_the_preparing_card_and_the_engine_gets_it(self):
         from hud_theme import hud_words

@@ -14,8 +14,14 @@ went out without it, because it had only ever been installed by hand on the owne
 - `stage_engine.py HOST` copies the engine installed on a handheld (`/data/rgds/engines/tanuki3ds`, the one played and
   state-checked) into `build/engines/tanuki3ds` with an `engine.json` of its files; `--from FOLDER` takes a folder or
   `tanuki-bundle.tar`. Test binaries beside it (`ctremu.ptN`, `ctremu.installed-*`) stay out.
-- `tools/own_os_build.py` stops when nothing is staged (`--no-3ds` builds without 3DS on purpose), and
-  `own_os_release.py` refuses an image built without it.
+- Two files beside `ctremu` are optional. `features` has a line such as `content 1` for each thing the build can do
+  (`content`, `cheats`, `auto-scale`, `wireless-any`); `bundle-tanuki.sh` reads them from the binary. The runtime and
+  the launcher leave out whatever has no line, since an older engine would ignore the request without a word. **Copy
+  `features` whenever you copy `ctremu` by hand.** `cheats.db` is the [cheat list](#cheats), staged only together with
+  `cheats.LICENSE`. `stage_engine.py` prints which of them it found.
+- `tools/own_os_build.py` stops when nothing is staged (`--no-3ds` builds without 3DS on purpose) or when one of the
+  four features or the cheat list is missing (`--plain-3ds` takes such an engine), and `own_os_release.py` refuses an
+  image built without them.
 - A copy in `/data/rgds/engines/tanuki3ds` still goes first (`emulators.tanuki_engine`): install development builds
   there as before. Remove it to run the image's engine.
 - `lib2` in the image is Mesa without LLVM (`build-mesa.sh` builds mesa_clc/panfrost_compile once with LLVM as
@@ -102,9 +108,15 @@ Build in the Lima VM (`rgds-image`), under `~/3ds-spike`. Files copied into the 
 Keep [rgds-2x.patch](rgds-2x.patch), [rgds-etc1a4.patch](rgds-etc1a4.patch),
 [rgds-mono.patch](rgds-mono.patch), [rgds-controls.patch](rgds-controls.patch),
 [rgds-wireless.patch](rgds-wireless.patch), [rgds-gsh.patch](rgds-gsh.patch),
-[rgds-fsconst.patch](rgds-fsconst.patch) and [rgds-smash.patch](rgds-smash.patch) beside the build script. On fork revision
-`3f350a8e61b11edd59160608f5eebf4ad1c54fcc` the script applies all eight for the
-build and reverses them on exit. `TANUKI_KEEP=1` uses the checkout as-is.
+[rgds-fsconst.patch](rgds-fsconst.patch), [rgds-smash.patch](rgds-smash.patch),
+[rgds-cube.patch](rgds-cube.patch), [rgds-tall.patch](rgds-tall.patch),
+[rgds-spin.patch](rgds-spin.patch), [rgds-jit.patch](rgds-jit.patch),
+[rgds-panels.patch](rgds-panels.patch), [rgds-shrink.patch](rgds-shrink.patch),
+[rgds-offline.patch](rgds-offline.patch), [rgds-cro.patch](rgds-cro.patch) and the seven of
+[updates, cheats, friends, the bridge and automatic resolution](#updates-cheats-friends-the-bridge-and-automatic-resolution)
+beside the build script. On fork revision
+`3f350a8e61b11edd59160608f5eebf4ad1c54fcc` the script applies all twenty-three for the
+build and takes them off again, last to first, on exit. `TANUKI_KEEP=1` uses the checkout as-is.
 When advancing the fork, check for equivalent changes before porting
 these patches. The first patch extends the existing 150 ms maximum
 wait to full-rate games on the original RG DS at 2×. The worker wakes
@@ -688,3 +700,198 @@ the setting is 2× or more, so 480 lines remain. It applies to this title on
 The size alone selects the surface, through `fb_xscale`. Any new code that
 turns a framebuffer width into pixels must use it. States still store the full
 width, so older engines read them. Set `RGDS_FULL_WIDTH=1` to compare.
+
+### Taller 3D view
+
+The top screen is 5:3 and the panels are 4:3. Unless a game's `ctr.ini` has
+`tall=0` ([rgds-tall.patch](rgds-tall.patch), on by default since
+[rgds-fill.patch](rgds-fill.patch)), 3D scenes are drawn a quarter
+taller and fill the panel. Scene vertices are squeezed to 4/5 of their height
+before clipping, and `rgds_bridge_layout` stretches the picture back.
+
+- The factor is added to the vertex shaders as they are compiled, and only
+  when the game starts with the setting on. The saved program lists keep the
+  original text, and with the setting off nothing changes.
+- `tall_draw` picks the draws: into the surface the top screen is copied from,
+  over all of it, with a projection of exactly 400:240 (`tall_projection`).
+  A camera looking straight on from the middle is a flat layer, and so is a
+  draw without depth that has no culling or fewer than 60 vertices.
+- `tall_frame` turns the view on after four frames with a scene and off after
+  45 without one. The panel then goes back to 5:3.
+- The direct KMS plane is not used while the setting is on, so by default it is
+  not used at all.
+
+Mistakes show up as a squeezed or stretched part of the picture: log
+the projection, depth test, culling and vertex count of that draw first.
+
+### Wait loops and generated code
+
+A game thread that waits for another one often does so in a loop, without a
+system call. Donkey Kong Country Returns 3D spent half of the emulation thread
+in one. [rgds-spin.patch](rgds-spin.patch) finds such loops when they are one
+block long (`optimize_spin`): no pass changes a register it also reads, and a
+check while running shows that the last pass changed no memory. Every further
+pass must then be the same, so the rest of the time slice is charged in whole
+passes without running them. Game timing stays exactly as it was.
+`RGDS_NO_SPIN=1` turns it off.
+
+[rgds-jit.patch](rgds-jit.patch) shortens the code itself:
+
+- All four flags of an addition or subtraction are saved with one `mrs`. Where
+  C and V are known beforehand this is slower on a Cortex-A55 and is not used.
+  `RGDS_NO_FLAGS=1` turns it off.
+- x25 holds the cycles left and x26 the inline cache, so `SAVEDREGS_COUNT` is 6.
+  An indirect branch takes 10 instructions instead of 22.
+- The byte instructions (`uadd8`, `usub8`, `ssub8`, `sel`) no longer call C.
+  V7 holds their GE flags as byte masks. The flags are not stored if
+  they are set again first (`ge_dead`), which must stop where a skipped path
+  joins: missing that broke 1 in 4000 random programs.
+- Flags are not stored when every way out of the block leads to code that sets
+  all four before reading them (`optimize_deadflags`). It never looks past the
+  first branch. `RGDS_NO_DEADFLAGS=1` turns it off.
+- YUV to RGB conversion of films does eight pixels at a time.
+
+`test_film.sh TREE` in the VM proves all of it against plain C and the
+interpreter, 20000 random programs included. Run it after any change to
+the code generator. It takes about 30 seconds. A new optimizer pass needs a
+switch, used for the reference run too, since the interpreter runs the
+optimized code. Break the pass on purpose once and see the test fail.
+
+[rgds-panels.patch](rgds-panels.patch) skips the hidden right eye on the
+Plus's 1024×768 panels too, not only at 640×480. `SPIKE_BENCH_STACKED` draws
+800×960, so without `SPIKE_AS_PANEL=1` it measures both eyes and is no measure of
+speed on the handheld.
+
+### Shrinking while copying, and Smash's top surface
+
+[rgds-shrink.patch](rgds-shrink.patch) saves graphics time at high resolution.
+
+- A display transfer used to copy the screen at full size, and the panel's
+  draw then shrank it. When the screen has more pixels than its panel shows,
+  the transfer now shrinks it with the same filter (`screen_shrink`), so the
+  pixels shown do not change. Whole pixels, screen looks from number 2 up and
+  the Plus's plane output keep the full size. `RGDS_NO_SHRINK=1` turns it off.
+- Smash and many other games never clear the surface they draw a screen in,
+  and the Mali loads the last picture's color and depth back first.
+  `surface_restart` clears it before the first draw after it was shown, when
+  nothing in it can be seen again. Either that draw replaces color, depth and
+  stencil over the whole visible area without reading them, or it is for the
+  other screen, in games that draw both in one surface. The size of the draw
+  comes from the viewport and scissor, not from its triangles. A texture copy
+  into the surface keeps it. [rgds-restart.patch](rgds-restart.patch) made
+  this a rule for every game: Mario Kart 7 at 3× went from 65 to 88 ticks/s
+  and New Super Mario Bros. 2 from 65 to 70, offscreen on the RG DS.
+  `RGDS_NO_RESTART=1` turns it off.
+
+The first only runs with exchanged textures, as on the panels. To test it use
+`SPIKE_BENCH_PANELS=exchange`, and `SPIKE_BENCH_SIZE=640` for the original
+RG DS's panels. On that handheld preload a 640×480 window surface.
+
+### Smash's Group menu, and the end of a match
+
+Smash waits for the internet connection to close before it opens **Group**.
+The `ac:u` stub never signalled that event, so the game froze.
+[rgds-offline.patch](rgds-offline.patch) signals it for ConnectAsync and
+CloseAsync, and reports that there is no connection.
+
+Smash also swaps code modules (CROs) between its menus and a match. A module
+loaded with a fix level gives its unneeded tables back to the game, which
+loads the next module over them. We reported the full size and cleared those
+tables on unload, which damaged the next module and crashed every match at its
+end. [rgds-cro.patch](rgds-cro.patch) returns the kept size, marks the module
+`FIXD` and leaves the dropped tables alone. Unloading must still make the
+header's addresses relative again, because the game reads them afterwards.
+
+### Copied textures with smaller levels, and cube maps
+
+Fire Emblem Awakening copies its finished 3D scene into a texture, then
+shrinks that copy into the texture's smaller levels with display transfers.
+Those transfers find no framebuffer to read, so the levels kept their old
+contents and the scene was pasted back black.
+[rgds-cube.patch](rgds-cube.patch) makes the levels from the copy instead
+(`gpu_gl_texture_copy`). It does this for every copy from a framebuffer
+that covers a texture with more than one level.
+
+The same patch adds cube maps on texture unit 0, which were drawn plain white.
+`load_cube` keeps up to 16, apart from the texture cache, and compares their
+contents once a frame. Faces the GPU itself drew are not read back, and
+shadow cube maps are still white. A cube map shader is saved under its own
+type (`TEX0_CUBE`), because older program lists hold white shaders under the
+register's value.
+
+### Updates, cheats, friends, the bridge and automatic resolution
+
+Seven patches, applied in this order after `rgds-cro.patch`. **None has run on a handheld yet, and no real update or
+extra content file has been tried.** For the player's side see [Nintendo 3DS](../../docs/3DS.md#updates-extra-content-and-mods).
+
+| Patch | Holds |
+| --- | --- |
+| `rgds-content.patch` | CIA files, updates, extra content and mods read in place, and what that means for states |
+| `rgds-cheats.patch` | The code machine, its files and the database reader |
+| `rgds-friends.patch` | Local wireless for every game, and a goodbye when a player leaves |
+| `rgds-bridge.patch` | One answer to every menu command, the cheat and session lists, safer saving |
+| `rgds-autoscale.patch` | Automatic resolution, and smoother resizing |
+| `rgds-restart.patch` | [Clears a surface](#shrinking-while-copying-and-smashs-top-surface) before a draw that covers it, in every game |
+| `rgds-fill.patch` | [Fill screen](#taller-3d-view) on unless a game's `ctr.ini` turns it off |
+
+`src/rgds_ext.h` holds the functions these parts call in each other. `test_content.sh`, `test_cheats.sh [cheats.db]`,
+`test_wireless.sh`, `test_bridge.sh` and `test_autoscale.sh` take the code out of the patches and run it on the Mac,
+without a game.
+
+#### Content
+
+The runtime decides what a start uses and writes it to `session/ctr-content.tsv`, named in `RGDS_CTR_CONTENT`. Without
+the variable the engine runs the plain game. It opens everything read-only. A mod's files are laid over the game's
+RomFS by rebuilding its tables in memory. Code changes go in as `exheader.bin`, `code.bin`, then IPS or BPS. A mod that
+cannot be applied in full stops the start with exit code 4 and one line, `rgds content: <reason>`.
+
+A state made without such files is byte for byte the format it was. One made with them is **version 4**: it has a small
+`CONT` chunk before the first memory chunk, and the content file itself after the compressed part, ending in
+`T3DSCONT`. A state that does not fit is refused before the machine is touched and its file is left as it is. An engine
+from before this sets a version 4 file aside by renaming it.
+
+#### Cheats
+
+`cheats.db` is built on the Mac from a local checkout of [Sharkive](https://github.com/FlagBrew/Sharkive) at
+`aeab5fd3b001ed22c013efd1a02b092575d825ed`. Nothing is downloaded.
+
+```sh
+python3 tools/tanuki3ds/build_cheats.py SHARKIVE build/cheats.db    # also writes build/cheats.LICENSE
+```
+
+It holds 11,958 cheats for 636 games in 300 KB. The engine cannot run 25 of them. Copy both files to `~/3ds-spike` in the
+VM before `bundle-tanuki.sh`, or beside `ctremu` in an engine folder. Without them only the player's own codes work.
+
+| Variable | Meaning |
+| --- | --- |
+| `RGDS_CHEAT_DB` | The database |
+| `RGDS_CHEAT_DIR` | The player's own codes, `<title ID>.on` with what is on, and `<title ID>.trying` with those on trial |
+| `RGDS_CHEAT_SHARED` | The owner's folder, looked in last for another profile |
+| `RGDS_CHEATS=0` | No cheats: a session, or a profile that may not use them. A code patch in a loaded state is still taken out |
+
+Every access is checked against the mapped memory, all cheats together stop at 200,000 steps a frame, and a cheat with a
+line the engine cannot run is left out as a whole.
+
+#### Bridge
+
+A command the engine does not know is now answered with `unknown`. It used to be `shader-failed`, so the menu could not
+leave a wireless session. `quit-discard` ends the engine, `load-content` says that a state needs other files, and
+`quick-save` and `quick-load` work as in the other engines. `<control file>.cheats` and `<control file>.net` hold the
+lists the menu shows. A save needs free space for 1.5 times the last state, or 64 MiB, and its folder is synced after
+the rename.
+
+#### Friends
+
+The Nearby ID is `CTR` and the low half of the title ID, with `-` and the update's version when one is on. The engine
+takes both lengths. `RGDS_PLAYER_NAME` is the name the other player sees, at most ten characters. `.net` has `live=1`
+for any session and `linked=<seconds>` for how long the other player was really connected. From 60 on the runtime
+takes the game as played together.
+
+#### Automatic resolution
+
+`RGDS_3DS_AUTO=1` turns it on, and `RGDS_3DS_AUTO=log` only writes down what it would do. `RGDS_3DS_SCALE` is where it
+starts and `RGDS_3DS_AUTO_FILE` keeps where it ended. `rgds_autoscale.c` decides from half-second samples without a
+clock or files of its own, so it is tested on the Mac. Panfrost's cycle counters give the load. Without them it never
+changes anything. The ladder is 1×, 1.5×, 2×, 2.5× and 3×, up to 1.5× when Battery saver caps the GPU clock. While
+`RGDS_3DS_AUTO_FILE` does not exist yet it also climbs during play, after 10 calm seconds per step. The default stays 1× until it has been played on both models
+(`tanuki::default_scale` in `src/platform/tanuki_scale.hpp`).

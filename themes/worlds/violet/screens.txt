@@ -65,6 +65,7 @@ KidHome cove heart bottom center 104 82 32 69 -42
 QuickMenu cove games bottom center 104 82 32 72 -42
 LeaveGame island shutdown bottom center 104 84 32 73 -42
 GameOptions island games bottom center 104 80 32 74 -42
+GameAddons island games bottom center 104 80 32 74 -42
 GameSwitcher cove games bottom center 104 82 32 75 -42
 Rewind cove motion bottom center 104 84 32 76 -42
 Cheats island game bottom center 104 80 32 77 -42

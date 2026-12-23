@@ -1336,6 +1336,7 @@ void App::keep_visible_systems() {
 }
 
 void App::poll_visibility() {
+    poll_addons();
     if (auto entries = visibility_reader.poll()) {
         all_games.clear();
         for (auto& entry : *entries) {

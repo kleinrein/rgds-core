@@ -4,6 +4,12 @@
 #include "core/types.h"
 #include "core/gpu/engine2d.h"
 
+#include <cstring>
+
+#if defined(__aarch64__)
+#include <arm_neon.h>
+#endif
+
 // Line-stage kernels of the 2D pipeline and the output stage, as free
 // functions over plane pointers. Each has a portable C++ reference
 // (kernels_ref.cpp) and, on AArch64, a NEON twin (kernels_neon.cpp) with the
@@ -101,12 +107,12 @@ inline bool opaque_panel_row(u32 scale, const Engine2D::EnhancedPlan& plan, cons
   return true;
 }
 
-// The same for the 1024x768 picture, four panel pixels a DS pixel. At 2x and 4x (S2 = 4, 8 half texels a DS pixel) panel
+// The same for the 1024x768 picture, four panel pixels a DS pixel. At 2x (S2 = 4 half texels a DS pixel) panel
 // pixels are whole texels, top == bottom; between them the four taps of rgds::SamplePlan.
 template <u32 S2> inline void resolve_opaque_1024(const u32* top, const u32* bottom, u32* __restrict dst) {
   for (u32 x = 0; x < SCREEN_W; ++x) {
     for (u32 p = 0; p < 4; ++p) {
-      if constexpr (S2 == 4 || S2 == 8) {
+      if constexpr (S2 == 4) {
         dst[4 * x + p] = top[x * S2 / 2 + p * S2 / 8];
       } else {
         const u32 a = x * S2 / 2 + (4 * p + 1) * S2 / 32, b = x * S2 / 2 + (4 * p + 3) * S2 / 32;
@@ -119,31 +125,65 @@ template <u32 S2> inline void resolve_opaque_1024(const u32* top, const u32* bot
   }
 }
 
+// At 4x a rendered pixel is a panel pixel: coverage, expansion and store in one pass. False: a pixel was not opaque, and
+// dst holds nothing of use.
+inline bool copy_opaque_1024(const u32* src, u32* __restrict dst) {
+#if defined(__aarch64__)
+  static constexpr u8 order[16] = {2, 1, 0, 3, 6, 5, 4, 7, 10, 9, 8, 11, 14, 13, 12, 15};
+  const uint8x16_t swap = vld1q_u8(order), rgb = vreinterpretq_u8_u32(vdupq_n_u32(0x003F3F3F));
+  const uint8x16_t opaque = vreinterpretq_u8_u32(vdupq_n_u32(0xFF000000));
+  uint8x16_t all = vdupq_n_u8(255);
+  for (u32 i = 0; i < 4 * SCREEN_W; i += 16) {
+    for (u32 k = 0; k < 16; k += 4) {
+      const uint8x16_t c = vreinterpretq_u8_u32(vld1q_u32(src + i + k));
+      all = vandq_u8(all, c);
+      const uint8x16_t v = vandq_u8(vqtbl1q_u8(c, swap), rgb);
+      vst1q_u32(dst + i + k, vreinterpretq_u32_u8(vorrq_u8(vorrq_u8(vshlq_n_u8(v, 2), vshrq_n_u8(v, 4)), opaque)));
+    }
+  }
+  return (vminvq_u32(vandq_u32(vreinterpretq_u32_u8(all), vdupq_n_u32(0x1F000000)))) == 0x1F000000;
+#else
+  u32 all = ~0u;
+  for (u32 i = 0; i < 4 * SCREEN_W; ++i) {
+    all &= src[i];
+    dst[i] = panel_pixel(src[i]);
+  }
+  return (all >> 24) == 31;
+#endif
+}
+
+// dst is scratch when this returns false.
 inline bool opaque_panel_row_1024(u32 scale, const Engine2D::EnhancedPlan& plan, const u32* top, const u32* bottom,
                                   u32* dst) {
   if (scale < 2 || scale > 5) {
     return false;
   }
-  u32 coverage = ~0u;
-  for (u32 i = 0; i < SCREEN_W * scale; ++i) {
-    coverage &= top[i] & bottom[i];
+  if (scale == 4) {
+    if (!copy_opaque_1024(top, dst)) {
+      return false;
+    }
+  } else {
+    u32 coverage = ~0u;
+    for (u32 i = 0; i < SCREEN_W * scale; ++i) {
+      coverage &= top[i] & bottom[i];
+    }
+    if ((coverage >> 24) != 31) {
+      return false;
+    }
+    switch (scale) {
+    case 2:
+      resolve_opaque_1024<4>(top, bottom, dst);
+      break;
+    case 3:
+      resolve_opaque_1024<6>(top, bottom, dst);
+      break;
+    case 5:
+      resolve_opaque_1024<10>(top, bottom, dst);
+      break;
+    }
   }
-  if ((coverage >> 24) != 31) {
-    return false;
-  }
-  switch (scale) {
-  case 2:
-    resolve_opaque_1024<4>(top, bottom, dst);
-    break;
-  case 3:
-    resolve_opaque_1024<6>(top, bottom, dst);
-    break;
-  case 4:
-    resolve_opaque_1024<8>(top, bottom, dst);
-    break;
-  case 5:
-    resolve_opaque_1024<10>(top, bottom, dst);
-    break;
+  if (!std::memchr(plan.op.data(), Engine2D::Keep2D, SCREEN_W)) {
+    return true; // no 2D in front on this line
   }
   for (u32 x = 0; x < SCREEN_W; ++x) {
     if (plan.op[x] == Engine2D::Keep2D) {

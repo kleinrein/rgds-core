@@ -1,0 +1,49 @@
+--- a/src/services/srv.c
++++ b/src/services/srv.c
+@@ -106,8 +106,46 @@
+     sharedmem_alloc(s, &s->services.csnd.shmem);
+ }
+ 
++// Internet access. There is none, but a game waits for the event it hands
++// over: Smash froze when Group closed the connection first. Kept inside the
++// stub so save states hold the same session as before.
++static bool ac_answer(E3DS* s, IPCHeader cmd, u32* c) {
++    u32 words = 0;
++    switch (cmd.command) {
++        case 0x0004: // ConnectAsync
++        case 0x0008: { // CloseAsync
++            KEvent* e = HANDLE_GET_TYPED(c[4], KOT_EVENT);
++            if (e) event_signal(s, e);
++            break;
++        }
++        case 0x0005: // GetConnectResult
++            c[0] = IPCHDR(1, 0);
++            c[1] = 0xc8a09000 | 0x3ef; // no connection
++            return true;
++        case 0x0007: // CancelConnectAsync
++        case 0x000c: // GetLastErrorCode
++        case 0x000d: // GetWifiStatus
++        case 0x003e: // IsConnected
++            words = 1;
++            break;
++        case 0x0009: // GetCloseResult
++            break;
++        default:
++            return false;
++    }
++    c[0] = IPCHDR(words + 1, 0);
++    c[1] = 0;
++    if (words) c[2] = 0;
++    return true;
++}
++
+ DECL_PORT_ARG(stub, name) {
+     u32* cmdbuf = PTR(cmd_addr);
++    char service[9] = {0};
++    memcpy(service, &name, 8);
++    if ((!strcmp(service, "ac:u") || !strcmp(service, "ac:i")) &&
++        ac_answer(s, cmd, cmdbuf))
++        return;
+     lwarn("stubbed service '%.8s' command 0x%04x (%x,%x,%x,%x,%x)",
+           (char*) &name, cmd.command, cmdbuf[1], cmdbuf[2], cmdbuf[3],
+           cmdbuf[4], cmdbuf[5]);

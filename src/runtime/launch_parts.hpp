@@ -378,7 +378,7 @@ inline void record(const fs::path& data, pid_t pid, const std::string& core, con
 
 namespace save_guard {
 inline const char* HISTORY = "save-history";
-constexpr size_t KEEP_SAVES = 10, KEEP_STATES = 2, KEEP_UPDATES = 4;
+constexpr size_t KEEP_SAVES = 10, KEEP_STATES = 2, KEEP_UPDATES = 4, KEEP_CONTENTS = 4;
 constexpr long long MIN_FREE = 256LL * 1024 * 1024;
 inline const char* DS = "rgds-experimental";
 inline const std::string TANUKI = "emulators/rgds-play/3ds/.local/share/Tanuki3DS/3ds";
@@ -592,9 +592,18 @@ inline std::pair<std::string, std::vector<fs::path>> game_saves(const fs::path& 
     return {"", {}};
 }
 
+// A build without the "-<id>" of the updates and mods it ran with (3DS).
+inline std::string engine_build(const std::string& build) {
+    const auto id = build.size() > 17 ? build.substr(build.size() - 17) : "";
+    return !id.empty() && id[0] == '-' && id.find_first_not_of("0123456789abcdef", 1) == std::string::npos
+               ? build.substr(0, build.size() - 17)
+               : build;
+}
+
 inline void keep_resume_point(const fs::path& data, const fs::path& state, const fs::path& folder,
                               const std::string& build) {
     auto last = folder / ".build";
+    const bool present = is_file(state);
     std::optional<std::string> seen;
     if (is_file(last)) {
         seen = read_text(last);
@@ -602,24 +611,32 @@ inline void keep_resume_point(const fs::path& data, const fs::path& state, const
             throw_errno(last.string());
         }
     }
-    if (!build.empty() && seen && !seen->empty() && *seen != build) {
-        keep_copy(data, folder / ("before-" + build), {state}, 1, false);
+    if (present && !build.empty() && seen && !seen->empty() && *seen != build) {
+        // The same engine with other updates or mods: pinned apart, so that trying mods pushes out no system update's.
+        const bool content = engine_build(*seen) == engine_build(build);
+        const std::string kind = content ? "content-" : "before-";
+        const size_t keep = content ? KEEP_CONTENTS : KEEP_UPDATES;
+        keep_copy(data, folder / (kind + build), {state}, 1, false);
         std::vector<fs::path> pinned;
         for (auto& e : fs::directory_iterator(folder)) {
-            if (starts_with(e.path().filename().string(), "before-")) {
+            if (starts_with(e.path().filename().string(), kind)) {
                 pinned.push_back(e.path());
             }
         }
         std::stable_sort(pinned.begin(), pinned.end(),
                          [](const fs::path& a, const fs::path& b) { return mtime_ns(a) < mtime_ns(b); });
-        if (pinned.size() > KEEP_UPDATES) {
-            for (size_t i = 0; i < pinned.size() - KEEP_UPDATES; i++) {
+        if (pinned.size() > keep) {
+            for (size_t i = 0; i < pinned.size() - keep; i++) {
                 remove_tree(pinned[i]);
             }
         }
     }
-    keep_copy(data, folder, {state}, KEEP_STATES, false);
+    if (present) {
+        keep_copy(data, folder, {state}, KEEP_STATES, false);
+    }
+    // Without a point too: this start may leave the first one, and the next change has to know what it was made with.
     if (!build.empty() && (!seen || *seen != build)) {
+        make_dirs(folder);
         std::ofstream out(last, std::ios::binary | std::ios::trunc);
         if (!out) {
             throw_errno(last.string());
@@ -719,14 +736,120 @@ inline void protect(const fs::path& data, const std::string& core, const fs::pat
             keep_copy(data, data / HISTORY / name, files, KEEP_SAVES);
         }
         auto state = data / "library" / game_key(identity) / ("auto-" + core + ".dss");
-        if (is_file(state)) {
-            keep_resume_point(data, state, data / HISTORY / game_key(identity) / "resume", build);
-        }
+        keep_resume_point(data, state, data / HISTORY / game_key(identity) / "resume", build);
     } catch (const std::exception& error) {
         std::cerr << "Save history: " << error.what() << std::endl;
     }
 }
 } // namespace save_guard
+
+// emulators.launch_message: src/launcher/game_launch.hpp reads this file.
+inline void launch_message(const fs::path& data, const std::string& message) {
+    try {
+        auto target = player_root(resolve(data)) / "emulators/rgds-play/launch-message.txt";
+        make_dirs(target.parent_path());
+        std::ofstream(target, std::ios::trunc) << message.substr(0, 90) << "\n";
+    } catch (const std::exception&) {}
+}
+
+// ---- after playing together, and Automatic 3D resolution -----------------------------------------------------------
+
+namespace together {
+constexpr long long LONG_ENOUGH = 60; // seconds of play before a session counts
+
+inline fs::path session_file(const fs::path& player, const fs::path& rom) {
+    return player / "library" / game_key(rom) / "session.ini";
+}
+
+inline fs::path save_point(const fs::path& player, const std::string& core, const fs::path& rom) {
+    return player / "library" / game_key(rom) / ("auto-" + core + ".dss");
+}
+
+// An older save point would undo what was won together, so the game starts over unless the player asked to continue
+// (asked: the answer to the launcher's question).
+inline bool starts_over(const fs::path& player, const std::string& core, const fs::path& rom, bool asked) {
+    const auto file = session_file(player, rom), point = save_point(player, core, rom);
+    const auto ended = parse_int(get(read_fields(file), "ended"));
+    if (!ended || !is_file(point)) {
+        return false;
+    }
+    if (*ended <= mtime_ns(point) / 1000000000) {
+        unlink_missing_ok(file);
+        return false;
+    }
+    return !asked;
+}
+
+// A session is over: when, unless the game saved a point during it. began and ended are wall times.
+inline void remember(const fs::path& player, const std::string& core, const fs::path& rom, double began, double ended) {
+    const auto point = save_point(player, core, rom);
+    if (is_file(point) && double(mtime_ns(point)) / 1e9 >= began) {
+        return;
+    }
+    const auto file = session_file(player, rom);
+    make_dirs(file.parent_path());
+    write_fields(file, OrderedFields{{"schema", "1"}, {"ended", std::to_string((long long)ended)}});
+}
+
+// Nearby lists a 3DS game that two consoles have played as one that works.
+inline void mark_played(const fs::path& player, const std::string& id, double now) {
+    const auto file = player / "nearby/played.tsv";
+    const auto text = read_text(file).value_or("");
+    for (auto& line : split_lines(text)) {
+        if (line.substr(0, line.find('\t')) == id) {
+            return;
+        }
+    }
+    make_dirs(file.parent_path());
+    atomic_write(file, text + id + "\t" + std::to_string((long long)now) + "\n");
+}
+
+// The end of a run that was started as a session and lasted long enough. A 3DS game's engine counts how long the two
+// were connected (net: its .net file, written while its menu is up and as it ends): waiting alone is no session.
+inline void finish(const fs::path& player, const std::string& core, const fs::path& rom, const std::string& wireless,
+                   const Fields& net, double began, double ended) {
+    const auto linked = parse_int(get(net, "linked"));
+    if (!linked || *linked >= LONG_ENOUGH) {
+        remember(player, core, rom, began, ended);
+    }
+    if (!wireless.empty() && linked && *linked >= LONG_ENOUGH) {
+        mark_played(player, wireless, ended);
+    }
+}
+} // namespace together
+
+// The GPU driver counts its load only when asked to, and Automatic 3D resolution goes by it.
+class GpuProfiling {
+    std::vector<std::pair<fs::path, std::string>> before;
+
+    static void write(const fs::path& path, const std::string& value) {
+        std::ofstream out(path);
+        if (!(out << value << std::flush)) {
+            std::cerr << "GPU load: could not write " << path.string() << std::endl;
+        }
+    }
+
+public:
+    explicit GpuProfiling(bool wanted, const fs::path& driver = "/sys/bus/platform/drivers/panfrost") {
+        std::error_code ec;
+        for (fs::directory_iterator it(driver, ec), end; wanted && !ec && it != end; it.increment(ec)) {
+            const auto file = it->path() / "profiling";
+            if (const auto value = read_text(file)) {
+                before.emplace_back(file, strip(*value));
+                write(file, "1");
+            }
+        }
+    }
+
+    ~GpuProfiling() {
+        for (auto& [file, value] : before) {
+            write(file, value);
+        }
+    }
+
+    GpuProfiling(const GpuProfiling&) = delete;
+    GpuProfiling& operator=(const GpuProfiling&) = delete;
+};
 
 // ---- quick_resume.py ---------------------------------------------------------------------------------------------
 

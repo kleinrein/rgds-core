@@ -332,6 +332,177 @@ TEST(slot_load_captures_current_progress_before_loading) {
     CHECK(!f.menu->pending);
 }
 
+// A save point as the 3DS engine writes one with updates or mods (ctr_content.hpp, state_text).
+static std::string ctr_state(const std::string& id) {
+    const std::string content = "rgds-content\t1\ntitle\t0004000000030700\nid\t" + id + "\n";
+    const auto size = uint32_t(content.size());
+    std::string length;
+    for (int i = 0; i < 4; i++) {
+        length += char(size >> (8 * i));
+    }
+    return "machine " + id + content + length + "T3DSCONT";
+}
+
+struct CtrFixture : Fixture {
+    const std::string mine = ctr_state("0123456789abcdef"), other = ctr_state("fedcba9876543210");
+
+    CtrFixture() : Fixture(false, "rgds-play", {}) {
+        menu->rom.replace_extension(".3ds");
+        menu->running_content.recorded = "0123456789abcdef";
+        menu->open();
+        write(menu->ready, std::to_string(menu->ui->pid));
+    }
+};
+
+TEST(slot_with_other_updates_or_mods_touches_nothing) {
+    CtrFixture f;
+    auto vault = f.menu->vault();
+    write(vault.canonical, f.other);
+    vault.store(0, false, std::nullopt);
+    write(vault.canonical, f.mine);
+    vault.store(1, false, std::nullopt);
+    const auto before = sup::sha256_file(vault.canonical);
+    const auto control = text(f.menu->control);
+    f.request("slot-load:0");
+    CHECK(!f.menu->pending);
+    CHECK(contains(f.status("message"), "other updates or mods"));
+    CHECK_EQ(text(f.menu->control), control);
+    CHECK_EQ(sup::sha256_file(vault.canonical), before);
+    // the same content loads, and undoing that load is checked too
+    f.request("slot-load:1", "2");
+    CHECK_EQ(f.menu->pending->action, std::string("save"));
+    f.result("save-failed");
+    write(vault.canonical, f.other);
+    vault.stage_load(1); // the point it replaced was of other content
+    f.request("slot-undo-load", "3");
+    CHECK(!f.menu->pending);
+    CHECK(contains(f.status("message"), "other updates or mods"));
+    CHECK_EQ(sup::sha256_file(vault.canonical), before);
+}
+
+TEST(slot_the_engine_refuses_gives_the_save_point_back) {
+    CtrFixture f;
+    auto vault = f.menu->vault();
+    write(vault.canonical, f.mine);
+    vault.store(0, false, std::nullopt);
+    f.request("slot-load:0");
+    f.result("saved"); // "complete checkpoint"
+    CHECK_EQ(f.menu->pending->action, std::string("load"));
+    CHECK_EQ(text(vault.canonical), f.mine);
+    f.result("load-content");
+    CHECK(!f.menu->pending);
+    CHECK_EQ(text(vault.canonical), std::string("complete checkpoint"));
+    CHECK(contains(f.status("message"), "Your game goes on"));
+    // an ordinary load refused the same way leaves the file alone
+    f.request("load", "2");
+    f.result("load-content");
+    CHECK_EQ(text(vault.canonical), std::string("complete checkpoint"));
+}
+
+TEST(answers_an_engine_does_not_know_and_speed_while_playing_together) {
+    Fixture f;
+    f.request("save");
+    f.result("unknown");
+    CHECK(!f.menu->pending);
+    CHECK(contains(f.status("message"), "did not finish"));
+    f.request("fast-forward", "2");
+    f.result("fast-forward-unavailable");
+    CHECK(contains(f.status("message"), "unavailable for this emulator"));
+    write(f.menu->side(".net"), "live=1\n");
+    f.request("fast-forward", "3");
+    f.result("fast-forward-unavailable");
+    CHECK_EQ(f.status("message"), std::string("Fast-forward is off while you play together."));
+}
+
+static void memory_left(Fixture& f, long mib) {
+    f.menu->proc = f.root / "proc";
+    write(f.root / "proc/meminfo", "MemTotal: 900000 kB\nMemAvailable: " + std::to_string(mib * 1024) + " kB\n");
+}
+
+static void seconds(Fixture& f, double length) {
+    for (const double end = f.clock + length; f.clock < end;) {
+        f.clock += .25;
+        f.menu->poll();
+    }
+}
+
+TEST(low_memory_saves_and_closes_the_game) {
+    Fixture f(false, "rgds-play");
+    memory_left(f, 100);
+    seconds(f, 15);
+    CHECK(!f.menu->pending); // a game that has only just started
+    seconds(f, 7);
+    CHECK(f.menu->menu && f.menu->pending);
+    CHECK_EQ(f.menu->pending->action, std::string("save-quit"));
+    CHECK_EQ(f.status("message"), std::string("Memory is low. Saving your game…"));
+    write(f.menu->ready, std::to_string(f.menu->ui->pid));
+    seconds(f, 20);
+    CHECK(f.menu->pending); // longer than an ordinary save may take
+    f.result("saved");
+    CHECK(!f.menu->closed_for_memory());
+    f.child->result = 0;
+    CHECK(f.menu->closed_for_memory());
+}
+
+TEST(low_memory_save_that_fails_lets_the_game_go_on) {
+    Fixture f(false, "rgds-play");
+    memory_left(f, 100);
+    seconds(f, 22);
+    write(f.menu->ready, std::to_string(f.menu->ui->pid));
+    f.result("save-failed");
+    CHECK(!f.menu->pending && !f.child->result);
+    CHECK_EQ(f.status("message"), std::string("Memory is low. Save in the game now."));
+    seconds(f, 30);
+    CHECK(!f.menu->pending); // not again at once
+    f.menu->close_menu();
+    seconds(f, 32);
+    CHECK(!f.menu->menu && !f.menu->pending); // nor later, unless much less is left
+    memory_left(f, 45);
+    seconds(f, 5);
+    CHECK(f.menu->pending);
+    f.child->result = 0;
+    CHECK(!f.menu->closed_for_memory());
+}
+
+TEST(low_memory_never_closes_a_game_without_save_points) {
+    Fixture f(false, "rgds-play", {{"RGDS_NO_CHECKPOINTS", "1"}});
+    memory_left(f, 100);
+    seconds(f, 22);
+    CHECK(f.menu->menu && !f.menu->pending);
+    CHECK_EQ(f.status("message"), std::string("Memory is low. Save in the game now."));
+    f.menu->close_menu();
+    const auto opens = [&](double length) { // the fixture's menu helper has ended: it closes again at once
+        bool opened = false;
+        for (double t = 0; t < length; t += .25) {
+            seconds(f, .25);
+            opened = opened || f.menu->menu;
+        }
+        return opened;
+    };
+    CHECK(!opens(200)); // told once, however long it stays low
+    memory_left(f, 300);
+    CHECK(!opens(5));
+    memory_left(f, 100);
+    CHECK(opens(5));
+}
+
+TEST(low_memory_saves_without_a_menu_when_there_is_no_room_for_one) {
+    Fixture f(false, "rgds-play", {{"RGDS_CONTROL_FILE", "x"}}); // the menu waits for a picture of the game first
+    memory_left(f, 100);
+    f.menu->spawn_fails = true;
+    seconds(f, 22);
+    CHECK(!f.menu->menu && f.menu->pending && f.menu->pending->quick);
+    f.result("save-failed");
+    CHECK(!f.menu->pending); // Home and the menu work again
+}
+
+TEST(plenty_of_memory_asks_for_nothing) {
+    Fixture f(false, "rgds-play");
+    memory_left(f, 200);
+    seconds(f, 120);
+    CHECK(!f.menu->menu && !f.menu->pending);
+}
+
 TEST(slot_overwrite_requires_confirmation_and_failed_save_preserves_slot) {
     Fixture f;
     auto vault = f.menu->vault();
@@ -737,14 +908,16 @@ TEST(internal_resolution_is_live_and_saved_after_confirmation) {
     Fixture f(true, "rgds-play");
     auto path = sup::play_ini(f.menu->player, f.menu->rom);
     std::string previous;
-    for (const std::string value : tanuki::scales) {
+    std::vector<std::string> choices(tanuki::scales.begin(), tanuki::scales.end());
+    choices.push_back("auto");
+    for (const auto& value : choices) {
         auto action = "play-scale:" + value;
         f.request(action, action);
         CHECK(f.menu->pending && !f.menu->restart);
         CHECK_EQ(f.menu->pending->action, action);
         CHECK_EQ(get(fields(path), "scale"), previous);
         f.result("play-graphics-applied");
-        previous = value == "1" ? "" : value;
+        previous = value;
         CHECK_EQ(get(fields(path), "scale"), previous);
     }
     f.request("play-scale:1.5", "failed");

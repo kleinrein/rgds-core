@@ -118,10 +118,12 @@ public:
   // 2D scaling on the enhanced (2x-5x) panel image: 0 native grid, 1 sharp, 2 smooth, 3 crisp; 4 HD (5 HD smooth)
   // keeps the native grid and marks 2D-owned pixels for the bridge's GPU reconstruction. Display only.
   void set_filter2d(int mode);
+  // The composed picture's size for this 3D scale and the 2D filter (rgds::panel_half_for). Only when quiesced.
+  void fit_panel(int scale);
 
   int filter2d() const { return filter2d_.load(std::memory_order_relaxed); }
 
-  // The composed picture: 640x480, or 1024x768 for the RG DS Plus's panels (rgds::panel_half()).
+  // The composed picture: 640x480, or 1024x768 on the RG DS Plus at 4x (fit_panel()). It can change between frames.
   static u32 present_w() { return 128 * rgds::panel_half(); }
 
   static u32 present_h() { return 96 * rgds::panel_half(); }
@@ -553,6 +555,7 @@ private:
   u32 snapshot_run_ = 0; // consecutive snapshotted lines ending at snapshot_row_ (Crisp reads two above)
   std::atomic<bool> enhanced_screen_[2] = {}; // set by compose helpers; read after the line-0 join
   std::vector<u32> enhanced_[2];
+  int panel_scale_ = 1;                          // the 3D scale fit_panel() last saw
   PanelSnapshot snap_{present_h(), present_w()}; // after enhanced_: its copier stops before the panels go
   void output_enhanced(int e, u32 line, const u32* native);
   void output_enhanced_a(Engine2D& en, u32 line, const u32* native);
@@ -623,7 +626,7 @@ private:
   void hd_band(int e, u32 band);
   static constexpr u32 kHdAround = (rgds::Hd2DRules::around + kHdBandLines - 1) / kHdBandLines;
   static void filtered_rows(const EnhancedRow& job);
-  static void apply_2d_filter(const EnhancedRow& job, const u32* two_d, const u32* filtered);
+  static void apply_2d_filter(const EnhancedRow& job, const u32* own, const u32* filtered);
   void submit_row(u32 line, Engine2D* verify);
   void submit_pending_row(u32 next_line);
   std::vector<EnhancedRow> enhanced_rows_;

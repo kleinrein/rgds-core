@@ -204,14 +204,14 @@ class SettingsTests(unittest.TestCase):
 
     def test_full_shader_picker_saves_high_ids_globally_and_for_a_cartridge(self):
         # The carousel is grouped; Amber (19) is the last place.
-        select_last = "".join(f"{220 + index * 40} key Right\n" for index in range(28))
+        select_last = "".join(f"{220 + index * 40} key Right\n" for index in range(30))
         self.run_preview(
             "10 key Down\n20 key Down\n40 key Down\n60 key Down\n180 key A\n" + select_last + "1500 key A\n",
             extra=("--settings", "--section", "library")
         )
         self.assertIn("filter=19\n", (self.root / "ui.ini").read_text())
         self.state.write_text('1 3 2 ""\n')
-        select_last = "".join(f"{180 + index * 40} key Right\n" for index in range(29))
+        select_last = "".join(f"{180 + index * 40} key Right\n" for index in range(31))
         self.run_preview("20 key X\n60 key Down\n140 key A\n" + select_last + "1500 key A\n")
         self.assertIn("filter=19\n", next((self.root / "library").glob("*/game.ini")).read_text())
 

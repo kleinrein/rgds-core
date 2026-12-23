@@ -65,6 +65,7 @@ KidHome ticket heart top center 96 78 68 6 -22
 QuickMenu ticket games top center 96 78 0 48 -10
 LeaveGame ticket shutdown top center 96 78 0 -54 0
 GameOptions ticket games top center 96 78 -52 -8 14
+GameAddons ticket games top center 96 78 -52 -8 14
 GameSwitcher ticket games top center 96 78 86 0 -16
 Rewind ticket motion top center 96 78 86 0 -16
 Cheats ticket game top center 96 78 -52 -8 14

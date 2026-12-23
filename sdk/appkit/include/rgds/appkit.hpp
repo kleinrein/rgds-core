@@ -212,6 +212,10 @@ struct Input {
     Touch top_touch;
     std::vector<TouchPoint> top_fingers, top_touches;
 
+    // now() at this step (2026-12-22): for what repeats while held (the keyboard's Backspace). The kit wakes an idle
+    // app often enough for that while a finger or a button is down.
+    uint32_t ms = 0;
+
     bool pad_pressed_[pad_button_count] = {}, pad_held_[pad_button_count] = {}, pad_released_[pad_button_count] = {};
 };
 
@@ -396,6 +400,11 @@ public:
 
 private:
     int apply(int row, int col);
+    int touch_key(int phase, int64_t finger, int x, int y, uint32_t ms);
+    bool repeats(int row, int col) const;
+    int64_t down_finger_ = -1;
+    uint32_t repeat_at_ = 0, erase_at_ = 0;
+    bool repeated_ = false;
     int layer_ = 0, row_ = 1, col_ = 1, down_row_ = -1, down_col_ = -1, touch_x_ = -1, touch_y_ = -1;
     bool caps_ = false, accents_ = false, show_focus_ = false, touch_down_ = false;
 };
@@ -580,6 +589,9 @@ public:
     // Milliseconds since the kit started (SDL ticks).
     uint32_t now() const;
     const std::string& data_dir() const;
+    // In save(): true for the last one (Home, quit), false for a periodic save_soon() (2026-12-22). What is slow to
+    // write (a picture) can wait for the last one when the app keeps it itself meanwhile.
+    bool closing() const;
 
     bool animations() const { return look().animations; }
 

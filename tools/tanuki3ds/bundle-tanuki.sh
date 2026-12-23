@@ -21,6 +21,13 @@ printf '{"file_format_version":"1.0.0","ICD":{"library_path":"libEGL_mesa.so.0"}
 # run.sh beside this script: Mesa from lib2 and lib3 (see README), glthread on, the device opened with a 512-frame buffer
 cp "$(dirname "$0")/run.sh" "$B/run.sh"
 chmod +x "$B/run.sh"
+# What this build can do, for the launcher and the runtime (ctr_content::engine_has): they offer nothing it lacks a line
+# for. Each is known by a variable only its code reads.
+for f in content:RGDS_CTR_CONTENT cheats:RGDS_CHEAT_DIR auto-scale:RGDS_3DS_AUTO wireless-any:RGDS_PLAYER_NAME; do
+    if grep -qa "${f#*:}" "$B/ctremu"; then echo "${f%%:*} 1"; fi
+done > "$B/features"
+# the cheat list and its licence, when build_cheats.py's output was copied here; without it only the player's own codes
+if [ -f "$W/cheats.db" ]; then cp "$W/cheats.db" "$W/cheats.LICENSE" "$B/"; fi
 du -sh "$B"; ls "$B/lib" | wc -l
 tar -C "$W" -cf "$W/tanuki-bundle.tar" tanuki-bundle
 ls -la "$W/tanuki-bundle.tar"

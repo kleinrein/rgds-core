@@ -1,0 +1,29 @@
+diff --git a/src/video/gpu.c b/src/video/gpu.c
+index c95b252..0355e75 100644
+--- a/src/video/gpu.c
++++ b/src/video/gpu.c
+@@ -566,7 +566,9 @@ void gpu_worker_start(GPU* gpu, void (*bind)(bool), void (*present)(int, int, bo
+     }
+     memset(&eye, 0, sizeof eye);
+     const char* title = ctremu.system.romimage.name;
+-    eye.enabled = ctremu.windowW == 640 && ctremu.windowH == 480 &&
++    // the panels of the RG DS and the RG DS Plus: neither shows the right eye
++    eye.enabled = ((ctremu.windowW == 640 && ctremu.windowH == 480) ||
++                   (ctremu.windowW == 1024 && ctremu.windowH == 768) || getenv("SPIKE_AS_PANEL")) &&
+                   !getenv("RGDS_KEEP_RIGHT_EYE");
+     if (!strcmp(title, "SUPER MARIO 3D LAND")) eye.layout = LAND;
+     else if (!strcmp(title, "MARIO KART 7")) eye.layout = KART;
+diff --git a/src/video/renderer_gl.c b/src/video/renderer_gl.c
+index edba3a8..22eb7ba 100644
+--- a/src/video/renderer_gl.c
++++ b/src/video/renderer_gl.c
+@@ -125,7 +125,8 @@ static void gpu_gl_etc_start();
+ static bool narrow_game() {
+     static int on = -1;
+     if (on < 0)
+-        on = ctremu.windowW == 640 && ctremu.windowH == 480 && !getenv("RGDS_FULL_WIDTH") &&
++        on = ((ctremu.windowW == 640 && ctremu.windowH == 480) || getenv("SPIKE_AS_PANEL")) &&
++             !getenv("RGDS_FULL_WIDTH") &&
+              !strncmp(ctremu.system.romimage.name, "Super Smash Bros", 16);
+     return on;
+ }

@@ -70,8 +70,8 @@ esac
 # Vertical blanks per drawn picture in Vice City. Unset keeps the game's code.
 pace=${RGDS_VICE_PACE:-game}
 case "$pace" in
-    game|2|3|4) ;;
-    *) echo "Expected RGDS_VICE_PACE=2, 3 or 4" >&2; exit 2 ;;
+    game|2|3|4|auto) ;;
+    *) echo "Expected RGDS_VICE_PACE=2, 3, 4 or auto" >&2; exit 2 ;;
 esac
 # Vice City's detail distance in percent. Needs a frame target; 2 keeps 30 fps.
 draw=${RGDS_VICE_DRAW:-game}
@@ -91,7 +91,7 @@ threaded=0
 case "${RGDS_ARM_STORAGE:-direct}" in
     direct) export MESA_EXTENSION_OVERRIDE=-GL_EXT_buffer_storage ;;
     persistent) unset MESA_EXTENSION_OVERRIDE ;;
-    pbo16|io4all|source-control|source-guard|source-dispatch|source-both|source-poll|source-livein|source-phase|source-lag|source-profile)
+    pbo16|io4all|source-control|source-guard|source-dispatch|source-both|source-poll|source-livein|source-phase|source-lag|source-profile|source-pgogen|source-pgo*)
         unset MESA_EXTENSION_OVERRIDE
         variant=$root/$RGDS_ARM_STORAGE/armsx2_libretro.so
         libs=$root/$RGDS_ARM_STORAGE:$root
@@ -207,6 +207,15 @@ echo "Storage ${RGDS_ARM_STORAGE:-direct}, copy ${RGDS_ARM_COPY:-auto}" >>"$out/
 cd "$run"
 mkdir -p system/pcsx2/inis system/pcsx2/cheats "$out/cards" "$out/save" "$cache"
 if [ "$pace" != game ]; then sh "$here/ps2_vice_pace.sh" "$pace" system/pcsx2/cheats "$draw"; fi
+# RGDS_VICE_WORDS="ADDRESS=VALUE,...": more 32-bit words for the same patch file, in hex, written every field.
+for word in $(echo "${RGDS_VICE_WORDS:-}" | tr ',' ' '); do
+    case "$word" in
+        [0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F]=[0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F]) ;;
+        *) echo "Expected RGDS_VICE_WORDS entries like 4B4610=3F000000" >&2; exit 2 ;;
+    esac
+    [ "$pace" != game ] || { echo "RGDS_VICE_WORDS needs RGDS_VICE_PACE" >&2; exit 2; }
+    printf 'patch=1,EE,20%s,extended,%s\n' "${word%=*}" "${word#*=}" >>system/pcsx2/cheats/SLUS-20552_248E6126.pnach
+done
 ln -s "$cfg/bios" system/pcsx2/bios
 ln -s "$cfg/resources" system/pcsx2/resources
 ln -s "$cache" system/pcsx2/cache
@@ -227,6 +236,13 @@ sed -e "s/^texture_preloading = .*/texture_preloading = ${RGDS_ARM_PRELOAD:-2}/;
 if [ -n "$scale_edit" ]; then
     grep -Fxq "upscale_multiplier = $RGDS_ARM_TEST_SCALE" system/pcsx2/inis/armsx2-libretro.ini || exit 2
 fi
+# RGDS_ARM_INI="Key=Value Key=Value" changes settings that the INI already has, for one trial.
+for edit in ${RGDS_ARM_INI:-}; do
+    key=${edit%%=*}
+    grep -q "^$key = " system/pcsx2/inis/armsx2-libretro.ini || { echo "No $key in the test INI" >&2; exit 2; }
+    sed -i "s/^$key = .*/$key = ${edit#*=}/" system/pcsx2/inis/armsx2-libretro.ini
+    echo "Trial setting $edit" >>"$out/settings.log"
+done
 if [ "$guarded" = false ]; then
     grep -qx 'fpuGuardedAddSub = false' system/pcsx2/inis/armsx2-libretro.ini ||
         { echo "Missing fpuGuardedAddSub setting in the test INI" >&2; exit 2; }
@@ -283,11 +299,17 @@ finish() {
         kill -KILL "$job" 2>/dev/null || true
         wait "$job" 2>/dev/null || true
     fi
-    if [ "${RGDS_ARM_PERFORMANCE:-0}" = 1 ]; then balanced; fi
+    if [ "${RGDS_ARM_PERFORMANCE:-0}" = 1 ] || [ -n "${RGDS_ARM_BOOST:-}" ]; then balanced; fi
     sh "$here/session_hold.sh" off
 }
 trap finish EXIT
 trap 'exit 1' HUP INT TERM
+# RGDS_ARM_BOOST=cpu: Balanced with the CPU free to reach its top clock, trips unchanged. both: and the GPU held at its
+# own, as for an upscaled DS game (BALANCED_BOOST, helpers_system.hpp).
+case "${RGDS_ARM_BOOST:-}" in
+    cpu) echo 1992000 >"$cpufreq/scaling_max_freq" ;;
+    both) echo 1992000 >"$cpufreq/scaling_max_freq"; echo 800000000 >"$gpufreq/min_freq" ;;
+esac
 if [ "${RGDS_ARM_PERFORMANCE:-0}" = 1 ]; then
     performance
     echo "Performance clocks: CPU $(cat "$cpufreq/scaling_max_freq"), first trip $(cat /sys/class/thermal/thermal_zone0/trip_point_0_temp)" >>"$out/settings.log"
@@ -297,6 +319,7 @@ export SDL_VIDEODRIVER=kmsdrm SDL_KMSDRM_FIRST=DSI-2 SDL_RENDER_BATCHING=1
 export SDL_TOUCH_MOUSE_EVENTS=0 SDL_AUDIODRIVER=dummy SDL_RENDER_DRIVER=opengles2
 export RGDS_PLAY_REWIND=0 RGDS_NO_CHECKPOINTS=1 RGDS_CORE=rgds-play RGDS_PLAY_DEBUG=1
 export RGDS_PLAY_QUIT_AT=${RGDS_PLAY_QUIT_AT:-7500}
+reads=${RGDS_ARM_READS:-$reads}
 export RGDS_PLAY_CORE_OPTIONS="armsx2_renderer=OpenGL;armsx2_upscale=1x;armsx2_show_fps=enabled;armsx2_blending_accuracy=$blend;armsx2_dithering=$dither;armsx2_trilinear_filtering=$trilinear;armsx2_vu1_thread=auto;armsx2_hw_download_mode=$reads"
 export RGDS_PLAY_CORE_OPTIONS="$RGDS_PLAY_CORE_OPTIONS;armsx2_ee_cycle_rate=$ee_rate%"
 if [ "$pace" != game ]; then export RGDS_PLAY_CORE_OPTIONS="$RGDS_PLAY_CORE_OPTIONS;armsx2_cheats=enabled"; fi

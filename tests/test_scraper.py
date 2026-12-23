@@ -15,7 +15,7 @@ import zipfile
 import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "runtime"))
+sys.path[:0] = [str(ROOT / "runtime"), str(ROOT / "tests")]
 import library
 import scraper
 
@@ -99,6 +99,24 @@ class ScraperTests(unittest.TestCase):
             scraper.scrape(self.root / "data", scraper.Client(self.auth), [rom])
             lookup.assert_not_called()
         self.assertEqual(art.read_bytes(), b"custom cover")
+
+    def test_updates_and_mods_of_3ds_games_are_no_games(self):
+        import ctr_fixture as made
+        root = self.root / "3ds"
+        files = {
+            "Card.3ds": made.cartridge(made.MK7),
+            "Shop.cia": made.cia(made.MK7),
+            "Shop update.cia": made.cia(made.update_of(made.MK7), 1040),
+            "Racing/Extra.cia": made.cia(made.extra_of(made.MK7)),
+            "broken.cia": b"x",
+            "updates/mk7.cia": made.cia(made.update_of(made.MK7), 1040),
+            "mods/0004000000030700/art.zip": b"PK"
+        }
+        for name, body in files.items():
+            (root / name).parent.mkdir(parents=True, exist_ok=True)
+            (root / name).write_bytes(body)
+        found = scraper.system_games(["3ds=" + str(root)])
+        self.assertEqual([p.name for p in found], ["Card.3ds", "Shop.cia"])
 
     def test_cached_art_is_not_downloaded_again(self):
         rom = self.root / "game.nds"

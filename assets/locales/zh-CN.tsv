@@ -2332,6 +2332,7 @@ Press a button for loading	请按下用于读档的按键
 Saves the same checkpoint as the game menu, without opening it.	无需打开游戏菜单，保存到同一个存档点。
 While playing, hold the button for half a second to load.	游戏中按住该键半秒即可读档。
 Could not load	无法读取
+Made with other updates or mods	用其他更新或模组创建
 No checkpoint yet	还没有存档点
 This game keeps no checkpoints	此游戏不使用存档点
 Stick calibration	摇杆校准
@@ -2497,3 +2498,97 @@ Local wireless and online play for this game	此游戏的本地无线和在线�
 Play on alone or return home	继续单人游戏或返回主页
 Start again from the game's own save	从游戏自身的存档重新开始
 Start the game with these settings	使用这些设置启动游戏
+Detail distance	细节距离
+Battle	对战
+Weak to	弱点
+Not hurt by	无效
+Resists	抵抗
+Power (move)	威力
+Attack (stat)	攻击
+Defence (stat)	防御
+Speed (stat)	速度
+Sp. Atk	特攻
+Sp. Def	特防
+Egg	蛋
+Pokédex	宝可梦图鉴
+Close companion	关闭助手
+Your team shows up here once the game has loaded it.	游戏载入后，你的队伍会显示在这里。
+The other side shows up here when a battle starts.	对战开始后，对手会显示在这里。
+Could not open the companion. Your game is unchanged.	无法打开助手。你的游戏没有变化。
+This companion opens when its game runs with DSCore.	用 DSCore 运行游戏时可打开此助手。
+Updates & mods	更新和模组
+Game update	游戏更新
+Extra content	追加内容
+Add files	添加文件
+1 mod	1 个模组
+{0} mods	{0} 个模组
+Can't be used	无法使用
+This file is encrypted. Copy the decrypted file instead.	此文件已加密。请复制解密后的文件。
+This file is damaged. Copy it again.	此文件已损坏。请重新复制。
+There is nothing in this mod the game can use.	此模组中没有游戏可以使用的内容。
+Send an update, extra content or a mod for this game from your phone, or put it on the card.	从手机发送此游戏的更新、追加内容或模组，或将其放入存储卡。
+Fixes and changes the maker released after the game.	制作方在游戏发售后发布的修正和改动。
+Extra levels, characters or items made for this game.	为此游戏制作的额外关卡、角色或道具。
+A change made by fans. Turn it off if the game acts up.	由爱好者制作的改动。如果游戏出现异常，请将其关闭。
+Saves made with the update may not work without it.	使用更新时保存的存档，在没有更新时可能无法使用。
+Update added to {0}	已为 {0} 添加更新
+Extra content added to {0}	已为 {0} 添加追加内容
+Mod added to {0}. Turn it on in Updates & mods.	已为 {0} 添加模组。请在“更新和模组”中开启。
+Continue as it was	按原样继续
+Start with the new files	使用新文件开始
+You left off with other updates or mods. Your in-game saves are kept either way.	上次游玩时使用的是其他更新或模组。无论选择哪项，游戏内存档都会保留。
+Start without updates and mods	不使用更新和模组开始
+This game's update or mods are missing. Open Updates & mods in Game options.	缺少此游戏的更新或模组。请打开“游戏选项”中的“更新和模组”。
+An update or mod does not fit this game. Turn it off in Updates & mods.	更新或模组不适用于此游戏。请在“更新和模组”中将其关闭。
+This save point was made with other updates or mods. Your game goes on.	此存档点是用其他更新或模组创建的。游戏将继续。
+You played together after this point.	在此之后你们一起玩过。
+Your codes	你的代码
+This code can't be used here.	此代码无法在这里使用。
+Cheats were turned off because the game stopped.	由于游戏停止运行，金手指已关闭。
+No cheats were found for this game. Send a code file from Updates & mods in Game options.	没有找到此游戏的金手指。请从“游戏选项”中的“更新和模组”发送代码文件。
+Automatic picks the sharpest picture the game can keep up with.	“自动”会选择游戏能流畅运行的最清晰画面。
+Not tried yet	尚未试过
+Fast-forward is off while you play together.	一起玩时快进已关闭。
+Memory is low. Saving your game…	内存不足。正在保存游戏…
+Memory ran low, so your game was saved.	内存不足，已保存你的游戏。
+Memory is low. Save in the game now.	内存不足。请立即在游戏内保存。
+Fill screen	填满屏幕
+In 3D scenes	在 3D 场景中
+Top image	上方画面
+Border	边缘
+Use Bezel	使用边框
+Solid color	纯色
+Choose PNG	选择 PNG
+Top	顶部
+Bottom	底部
+Center	居中
+Camera and tilt speed	镜头和倾斜速度
+Stick dead zone	摇杆死区
+Invert camera and tilt	反转镜头和倾斜
+Horizontal	水平
+Vertical	垂直
+Directions	方向
+C-Stick	C 摇杆
+D-pad	十字键
+Tilt with left stick	用左摇杆倾斜
+C-Stick with ABXY	用 ABXY 操作 C 摇杆
+Disabled	停用
+Reset display	重置显示
+Reset controls	重置按键
+3DS controls	3DS 按键设置
+Position and borders	位置和边缘
+Restore defaults?	恢复默认设置？
+Border image	边缘图片
+Could not save 3DS settings	无法保存 3DS 设置
+Could not load border image	无法加载边缘图片
+Add PNGs to frames/3ds	请将 PNG 放入 frames/3ds
+Fills the screen from the next start of the game	下次启动游戏时开始填满屏幕
+3DS engine	3DS 引擎
+Not enough space on the card.	存储卡空间不足。
+Hosting	主机
+No emulator for 3DS games is installed on this handheld.	此掌机没有安装 3DS 游戏模拟器。
+This file is for another game: {0}	此文件属于其他游戏：{0}
+This file is for another game.	此文件属于其他游戏。
+The game stopped last time with updates or mods on. Without them it starts from the title screen. Your in-game saves are kept.	上次在开启更新或模组时，游戏停止了运行。不使用它们时，游戏会从标题画面开始。游戏内存档会保留。
+The update or mods you left off with are gone. Your in-game saves are kept.	上次使用的更新或模组已不存在。游戏内存档会保留。
+{0} has another version of the game. Both need the same update.	{0} 的游戏是另一个版本。双方需要相同的更新。

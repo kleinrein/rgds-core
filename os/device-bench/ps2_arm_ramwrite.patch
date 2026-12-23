@@ -1,0 +1,123 @@
+--- a/pcsx2/IopThread/IopBridge.h
++++ b/pcsx2/IopThread/IopBridge.h
+@@ -43,6 +43,8 @@
+ 
+ #include <optional>
+ 
++extern u16 g_iopCodeCov[]; // arm64/iR3000A-arm64.h: translated blocks for each 256 bytes
++
+ namespace IopBridge
+ {
+ 	/// The IOP held still for the length of a scope, so the EE thread may touch IOP-owned state inside
+@@ -267,9 +269,48 @@
+ 		EmuHold hold;
+ 		return iopMemRead32(mem);
+ 	}
+-	__forceinline_odr void MemWrite8(u32 mem, u8 value) { EmuHold hold; iopMemWrite8(mem, value); }
+-	__forceinline_odr void MemWrite16(u32 mem, u16 value) { EmuHold hold; iopMemWrite16(mem, value); }
+-	__forceinline_odr void MemWrite32(u32 mem, u32 value) { EmuHold hold; iopMemWrite32(mem, value); }
++	// The writes, the same way. A word is stored without a hold only where no translated IOP code lies, so there is nothing
++	// to discard, and not while the IOP translates: it might have read the old word already. The store and the second look
++	// are in that order for the IOP too (a full fence here, one in IopCompiling), so either this sees the translation and
++	// takes the hold after all, which stores again and discards the code, or the translation sees the new word.
++	template <typename T>
++	__forceinline_odr bool WriteIopRam(u32 mem, T value)
++	{
++		if (mem >= 0x200000 || !IopThread::g_ram_direct_writes || IopThread::GetMode() != IopThreadMode::Threaded || !IopThread::g_thread.IsRunning())
++			return false;
++		if (static_cast<s64>(cpuRegs.cycle - IopThread::g_thread.PublishedPos()) > IopThread::g_ram_read_slack)
++			return false;
++		const auto code = [mem] {
++			return IopThread::g_iop_compiling.load(std::memory_order_acquire) || __atomic_load_n(&g_iopCodeCov[mem >> 8], __ATOMIC_RELAXED) != 0;
++		};
++		if (code()) [[unlikely]]
++			return false;
++		__atomic_store_n(reinterpret_cast<T*>(iopPhysMem(mem)), value, __ATOMIC_RELEASE);
++		std::atomic_thread_fence(std::memory_order_seq_cst);
++		return !code();
++	}
++
++	__forceinline_odr void MemWrite8(u32 mem, u8 value)
++	{
++		if (WriteIopRam(mem, value))
++			return;
++		EmuHold hold;
++		iopMemWrite8(mem, value);
++	}
++	__forceinline_odr void MemWrite16(u32 mem, u16 value)
++	{
++		if (WriteIopRam(mem, value))
++			return;
++		EmuHold hold;
++		iopMemWrite16(mem, value);
++	}
++	__forceinline_odr void MemWrite32(u32 mem, u32 value)
++	{
++		if (WriteIopRam(mem, value))
++			return;
++		EmuHold hold;
++		iopMemWrite32(mem, value);
++	}
+ 
+ 	__forceinline_odr u8 Hw4Read8(u32 mem) { EmuHold hold; return psxHw4Read8(mem); }
+ 	__forceinline_odr void Hw4Write8(u32 mem, u8 value) { EmuHold hold; psxHw4Write8(mem, value); }
+--- a/pcsx2/IopThread/IopThreadVm.cpp
++++ b/pcsx2/IopThread/IopThreadVm.cpp
+@@ -264,6 +264,8 @@
+ 			params.rules = DefaultRules();
+ 			// RGDS_PS2_TIGHT: how far the EE may run ahead while a lag rule holds. The RAM reads follow it.
+ 			params.rules.tight = TrialCycles("RGDS_PS2_TIGHT", params.rules.tight, kMinLag);
++			const char* direct_writes = std::getenv("RGDS_PS2_RAM_WRITES");
++			g_ram_direct_writes = !direct_writes || std::atoi(direct_writes) != 0;
+ 			g_ram_read_slack = TrialCycles("RGDS_PS2_RAM_SLACK", 2 * params.rules.tight, -1);
+ 			Console.WriteLn("IOP thread: tight bound %d, RAM reads within %d cycles.", params.rules.tight, static_cast<int>(g_ram_read_slack));
+ 			params.start_frame = g_FrameCount;
+@@ -985,6 +987,8 @@
+ 	}
+ 
+ 	s64 g_ram_read_slack = -1;
++	bool g_ram_direct_writes = true;
++	std::atomic<bool> g_iop_compiling{false};
+ 
+ 	std::string FormatStats(const Stats& t, double frames)
+ 	{
+--- a/pcsx2/IopThread/IopThreadVm.h
++++ b/pcsx2/IopThread/IopThreadVm.h
+@@ -331,6 +331,19 @@
+ 	/// How far behind the EE, in EE cycles, the IOP may be when the EE reads its RAM without a hold. Negative: always hold.
+ 	/// Set when the thread starts (RGDS_PS2_RAM_SLACK), read by the EE thread.
+ 	extern s64 g_ram_read_slack;
++	/// Whether the EE also writes IOP RAM without a hold (RGDS_PS2_RAM_WRITES=0: no).
++	extern bool g_ram_direct_writes;
++	/// Set while the IOP translates a block, from before it reads the first instruction until the block is registered.
++	extern std::atomic<bool> g_iop_compiling;
++	struct IopCompiling
++	{
++		IopCompiling()
++		{
++			g_iop_compiling.store(true, std::memory_order_relaxed);
++			std::atomic_thread_fence(std::memory_order_seq_cst);
++		}
++		~IopCompiling() { g_iop_compiling.store(false, std::memory_order_release); }
++	};
+ 	/// The same line for a total over `frames` frames, for the run reports.
+ 	std::string FormatStats(const Stats& totals, double frames);
+ 
+--- a/pcsx2/arm64/iR3000A-arm64.cpp
++++ b/pcsx2/arm64/iR3000A-arm64.cpp
+@@ -1,6 +1,7 @@
+ // SPDX-FileCopyrightText: 2026 yaps2 Dev Team
+ // SPDX-License-Identifier: GPL-3.0+
+ 
++#include "IopThread/IopThreadVm.h"
+ #include "arm64/iR3000A-arm64.h"
+ #include "arm64/AsmHelpers.h"
+ #include "common/HostSys.h"
+@@ -1673,6 +1674,7 @@
+ 
+ static void iopRecRecompile(const u32 startpc)
+ {
++	const IopThread::IopCompiling compiling; // an EE write into this block now takes a hold (IopBridge.h)
+ 	u32 i;
+ 	u32 link_next_block = 0;
+ 

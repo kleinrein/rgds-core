@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <atomic>
 #include <cstdlib>
 
 namespace rgds {
@@ -23,16 +24,23 @@ constexpr int scale_or_nearest(int scale) {
   return valid_scale(scale) ? scale : scale < 1 ? 1 : 5;
 }
 
-// The composed picture's half panel pixels a DS pixel: 5 for 640x480, 8 for 1024x768 (RGDS_PANEL_WIDTH=1024). Fixed for
-// the process, before the first frame.
+// The composed picture's half panel pixels a DS pixel: 5 for 640x480, 8 for 1024x768. Changed only by Gpu::fit_panel,
+// with every composition and copy joined.
 constexpr unsigned kPanelHalf640 = 5, kPanelHalf1024 = 8;
+inline std::atomic<unsigned> g_panel_half{kPanelHalf640};
 
 inline unsigned panel_half() {
-  static const unsigned half = [] {
-    const char* e = std::getenv("RGDS_PANEL_WIDTH");
-    return e && std::atoi(e) == 1024 ? kPanelHalf1024 : kPanelHalf640;
-  }();
-  return half;
+  return g_panel_half.load(std::memory_order_relaxed);
+}
+
+// The RG DS Plus's 1024x768 panels take the picture whole at 4x, where a rendered pixel is a panel pixel and the copy
+// costs no more than the 640x480 resolve. `heavy`: a 2D filter that does not hold 60 fps that way; nor does 5x.
+// `forced`: RGDS_PANEL_WIDTH, or 0.
+constexpr unsigned panel_half_for(bool plus, int forced, int scale, bool heavy) {
+  if (forced) {
+    return forced == 1024 ? kPanelHalf1024 : kPanelHalf640;
+  }
+  return plus && scale == 4 && !heavy ? kPanelHalf1024 : kPanelHalf640;
 }
 
 // Whether a panel pixel's four samples are worth averaging: from 3x, unless one rendered pixel is one panel pixel.

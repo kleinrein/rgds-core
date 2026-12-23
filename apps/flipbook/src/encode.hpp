@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Flipbook's exports, with no library: an animated GIF89a (LZW written here) and an indexed PNG frame sheet
-// (deflate with fixed Huffman codes and a small LZ77 matcher, so long runs of paper come out small).
+// Flipbook's exports, with no library: an animated GIF89a (LZW written here) and the Album's PNG picture (deflate with
+// fixed Huffman codes and a small LZ77 matcher, so long runs of paper come out small).
 #pragma once
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <iterator>
 #include <cstdint>
 #include <string>
@@ -98,6 +99,10 @@ inline void lzw(std::vector<uint8_t>& out, const std::vector<uint8_t>& pixels, i
     }
     if (cur >= 0) {
         bits.put(uint32_t(cur), size);
+        // A reader adds one more entry on this last code, which can widen its next one.
+        if (top + 1 == (1u << size) && size < 12) {
+            size++;
+        }
     }
     bits.put(eoi, size);
     bits.finish();
@@ -191,7 +196,7 @@ inline std::vector<uint8_t> encode_gif(const std::vector<std::vector<uint8_t>>& 
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// PNG (8-bit indexed).
+// PNG.
 
 namespace png_detail {
 
@@ -284,8 +289,9 @@ inline void match(BitOut& b, int len, int dist) {
     }
 }
 
-// zlib stream: one final block with the fixed codes, greedy LZ77 over a 32 KiB window.
-inline std::vector<uint8_t> zlib(const std::vector<uint8_t>& data) {
+// zlib stream: one final block with the fixed codes, greedy LZ77 over a 32 KiB window. Gives up early (what it
+// returns is then no use) once `stop` is set.
+inline std::vector<uint8_t> zlib(const std::vector<uint8_t>& data, const std::atomic<bool>* stop = nullptr) {
     BitOut b;
     b.out = {0x78, 0x01};
     b.put(1, 1); // final
@@ -306,6 +312,9 @@ inline std::vector<uint8_t> zlib(const std::vector<uint8_t>& data) {
     };
     size_t i = 0;
     while (i < data.size()) {
+        if (stop && *stop) {
+            return {};
+        }
         int best = 0, best_dist = 0;
         if (i + 2 < data.size()) {
             int32_t cand = head[hash(i)];
@@ -368,34 +377,9 @@ inline void chunk(std::vector<uint8_t>& out, const char* kind, const std::vector
 
 } // namespace png_detail
 
-// An 8-bit indexed PNG of w x h indexes into `colours`.
-inline std::vector<uint8_t> encode_png(const std::vector<uint8_t>& index, int w, int h,
-                                       const std::vector<uint32_t>& colours) {
-    using namespace png_detail;
-    std::vector<uint8_t> out = {0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'};
-    std::vector<uint8_t> ihdr;
-    be32(ihdr, uint32_t(w));
-    be32(ihdr, uint32_t(h));
-    ihdr.insert(ihdr.end(), {8, 3, 0, 0, 0});
-    chunk(out, "IHDR", ihdr);
-    std::vector<uint8_t> plte;
-    for (uint32_t c : colours) {
-        plte.insert(plte.end(), {uint8_t(c >> 16), uint8_t(c >> 8), uint8_t(c)});
-    }
-    chunk(out, "PLTE", plte);
-    std::vector<uint8_t> raw;
-    raw.reserve(size_t(h) * (size_t(w) + 1));
-    for (int y = 0; y < h; y++) {
-        raw.push_back(0);
-        raw.insert(raw.end(), index.begin() + long(size_t(y) * w), index.begin() + long(size_t(y + 1) * w));
-    }
-    chunk(out, "IDAT", zlib(raw));
-    chunk(out, "IEND", {});
-    return out;
-}
-
 // An 8-bit RGB PNG (0xRRGGBB pixels): the Album's reader takes truecolour only.
-inline std::vector<uint8_t> encode_png_rgb(const std::vector<uint32_t>& rgb, int w, int h) {
+inline std::vector<uint8_t> encode_png_rgb(const std::vector<uint32_t>& rgb, int w, int h,
+                                           const std::atomic<bool>* stop = nullptr) {
     using namespace png_detail;
     std::vector<uint8_t> out = {0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'};
     std::vector<uint8_t> ihdr;
@@ -412,7 +396,7 @@ inline std::vector<uint8_t> encode_png_rgb(const std::vector<uint32_t>& rgb, int
             raw.insert(raw.end(), {uint8_t(c >> 16), uint8_t(c >> 8), uint8_t(c)});
         }
     }
-    chunk(out, "IDAT", zlib(raw));
+    chunk(out, "IDAT", zlib(raw, stop));
     chunk(out, "IEND", {});
     return out;
 }

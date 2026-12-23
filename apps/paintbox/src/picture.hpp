@@ -138,6 +138,7 @@ class Painter {
 public:
     Pixels* pic = nullptr;
     const Pixels* before = nullptr;
+    const Pixels* under = nullptr; // the eraser: the page's own pixels come back instead of a colour
     Rect touched;
 
     void begin(Pixels& p, const Pixels& b) {
@@ -169,7 +170,7 @@ public:
         const size_t i = size_t(y) * W + size_t(x);
         if (c > cov_[i]) {
             cov_[i] = uint8_t(std::min(255, c));
-            (*pic)[i] = mix((*before)[i], colour, c);
+            (*pic)[i] = mix((*before)[i], under ? (*under)[i] : colour, c);
         }
     }
 

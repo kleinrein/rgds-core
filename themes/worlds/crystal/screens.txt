@@ -65,6 +65,7 @@ KidHome island heart top center 125 82 18 56 -24
 QuickMenu island games top center 72 82 0 -46 18
 LeaveGame cove shutdown top center 56 82 0 74 0
 GameOptions cove games top center 108 76 -14 42 32
+GameAddons cove games top center 108 76 -14 42 32
 GameSwitcher island games top center 72 76 -68 12 24
 Rewind island motion top center 72 76 -68 12 24
 Cheats cove game top center 56 76 -14 42 32

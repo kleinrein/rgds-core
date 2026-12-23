@@ -47,3 +47,10 @@ An SSH key lets this handheld sign in to your computers without a password.	Met 
 Open a host, then Add my key: you type its password once, and never again.	Open een host en kies Mijn sleutel toevoegen: je typt het wachtwoord één keer, en daarna nooit meer.
 The secret half never leaves the handheld.	De geheime helft verlaat de handheld nooit.
 Scroll back	Terugscrollen
+Forget host key	Hostsleutel vergeten
+Forget the key saved for this host?	De opgeslagen sleutel van deze host vergeten?
+Only do this when you know why its key changed, for example a new installation. ssh then shows you the new key and asks.	Doe dit alleen als je weet waarom de sleutel is veranderd, bijvoorbeeld na een nieuwe installatie. ssh toont je dan de nieuwe sleutel en vraagt om bevestiging.
+No key is saved for this host	Er is geen sleutel opgeslagen voor deze host
+Host key forgotten	Hostsleutel vergeten
+Discard changes?	Wijzigingen weggooien?
+Discard	Weggooien

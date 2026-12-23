@@ -12,6 +12,8 @@
 #include <array>
 #include <cstdint>
 #include <deque>
+#include <sstream>
+#include <string>
 #include <vector>
 
 namespace snake {
@@ -334,6 +336,77 @@ struct Game {
             }
         }
         return events;
+    }
+
+    // A game in play as one line of numbers, to carry on after a quit: "1" (the format), the switches and counters,
+    // then the body and the swallowed apples, each with its count first. Turns still waiting are left out.
+    std::string text() const {
+        std::ostringstream out;
+        out << 1 << ' ' << level << ' ' << walls << ' ' << int(dir) << ' ' << score << ' ' << apples << ' ' << grow
+            << ' ' << steps << ' ' << seed << ' ' << food.x << ' ' << food.y << ' ' << bonus.x << ' ' << bonus.y << ' '
+            << bonus_left << ' ' << bonus_facing_left << ' ' << last_tail.x << ' ' << last_tail.y << ' ' << tail_moved
+            << ' ' << body.size();
+        for (const Cell& c : body) {
+            out << ' ' << c.x << ' ' << c.y;
+        }
+        out << ' ' << bulges.size();
+        for (int b : bulges) {
+            out << ' ' << b;
+        }
+        return out.str();
+    }
+
+    // Takes text() back; false (and nothing changed) unless it is a whole game that can go on.
+    bool from(const std::string& saved) {
+        std::istringstream in(saved);
+        Game g;
+        int format = 0, way = 0, length = 0, swallowed = 0;
+        in >> format >> g.level >> g.walls >> way >> g.score >> g.apples >> g.grow >> g.steps >> g.seed >> g.food.x >>
+            g.food.y >> g.bonus.x >> g.bonus.y >> g.bonus_left >> g.bonus_facing_left >> g.last_tail.x >>
+            g.last_tail.y >> g.tail_moved >> length;
+        const auto inside = [](Cell c) {
+            return c.x >= 0 && c.x < cols && c.y >= 0 && c.y < rows;
+        };
+        if (!in || format != 1 || g.level < 1 || g.level > levels || way < 0 || way > 3 || g.score < 0 ||
+            g.apples < 0 || g.grow < 0 || g.grow > cols * rows || g.steps < 0 || g.seed == 0 || !inside(g.food) ||
+            g.bonus_left < 0 || g.bonus_left > bonus_steps ||
+            (g.bonus_left && (!inside(g.bonus) || g.bonus.x + 1 >= cols)) || !inside(g.last_tail) || length < 2 ||
+            length > cols * rows) {
+            return false;
+        }
+        g.dir = Dir(way);
+        const auto beside = [&g](Cell a, Cell b) { // one step apart, over the edge only without walls
+            for (Dir d : {Dir::Up, Dir::Down, Dir::Left, Dir::Right}) {
+                if (moved(a, d) == b || (!g.walls && wrapped(moved(a, d)) == b)) {
+                    return true;
+                }
+            }
+            return false;
+        };
+        for (int i = 0; i < length; i++) {
+            Cell c;
+            in >> c.x >> c.y;
+            if (!in || !inside(c) || g.on_body(c) || (i && !beside(g.body.back(), c))) {
+                return false;
+            }
+            g.body.push_back(c);
+        }
+        in >> swallowed;
+        if (!in || swallowed < 0 || swallowed > length || g.on_body(g.food) ||
+            (g.tail_moved && !beside(g.body.back(), g.last_tail))) {
+            return false;
+        }
+        for (int i = 0; i < swallowed; i++) {
+            int b = 0;
+            in >> b;
+            if (!in || b < 0 || b >= length) {
+                return false;
+            }
+            g.bulges.push_back(b);
+        }
+        g.bonus_from = g.bonus;
+        *this = g;
+        return true;
     }
 };
 

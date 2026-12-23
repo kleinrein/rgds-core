@@ -68,6 +68,14 @@ int main(int argc,char** argv){
  }else if(mode=="bounded"){
   for(int i=0;i<2000;i++){Game item{"Game "+std::to_string(i),root/(std::to_string(i)+".nds"),false};cache.metadata(item);cache.stats(item);cache.options(item);assert(cache.size()<=8);}
   assert(cache.counters.evictions>=1992);cache.clear();assert(cache.size()==0);
+ }else if(mode=="ctr"){
+  // the DS banner is only looked for in a DS file: in a 3DS one its place is part of a signature
+  auto put=[&](const char* name,size_t start,const char* magic){
+   native(root/name,31,"Noise");if(start){std::ifstream in(root/name,std::ios::binary);std::string game((std::istreambuf_iterator<char>(in)),{});std::string head(start,0);head[1]=head[0]=0x20;write(root/name,head+game);}
+   if(magic){std::fstream out(root/name,std::ios::in|std::ios::out|std::ios::binary);out.seekp(start+0x100);out<<magic;}
+   return read_banner(root/name).pixels.empty();};
+  assert(!put("a.nds",0,nullptr)&&!put("ware.cia",0x2040,nullptr));
+  assert(put("shop.cia",0x2040,"NCCH")&&put("lone.cxi",0,"NCCH")&&put("card.3ds",0,"NCSD"));
  }else if(mode=="hot"){
   write(folder/"info.ini","title=Measured title\nyear=2026\n");write(folder/"banner.ini","title=Measured banner\n");write(folder/"stats.ini","seconds=125\nlast_played=2026-10-07\n");cache.metadata(game);cache.stats(game);
   auto reads=cache.counters.file_reads,checks=cache.counters.stamp_checks;using Clock=std::chrono::steady_clock;constexpr int count=5000;
@@ -203,6 +211,9 @@ int main(int argc,char** argv){
 
     def test_large_collection_has_a_bounded_detail_cache(self):
         self.invoke("bounded")
+
+    def test_a_3ds_file_has_no_ds_banner(self):
+        self.invoke("ctr")
 
     def test_warm_metadata_lookups_perform_no_file_reads_or_stats(self):
         report = json.loads(self.invoke("hot"))

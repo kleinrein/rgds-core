@@ -199,6 +199,9 @@ static void sample_threads(unsigned long frame, bool loaded) {
     closedir(tasks);
 }
 
+void rgds_pace_start(void); // ps2_pace.c
+void rgds_pace(void);
+
 void retro_run(void) {
     static void (*run)(void);
     static unsigned long frame, at;
@@ -221,7 +224,9 @@ void retro_run(void) {
         saving = path != NULL;
         if (!path) path = getenv("RGDS_ARM_LOAD");
     }
+    rgds_pace_start();
     run();
+    rgds_pace();
     ++frame;
     if (step) {
         step(frame, pictures);
@@ -234,6 +239,12 @@ void retro_run(void) {
         fprintf(stderr, "armstate %s %lu %s\n", saving ? "save" : "load", frame,
                 ok ? "ok" : "failed");
     }
+    // RGDS_ARM_THEN_SAVE at RGDS_ARM_THEN_AT: a new checkpoint further on, to play a route in steps.
+    static unsigned long then_at;
+    if (frame == 1 && getenv("RGDS_ARM_THEN_SAVE") && getenv("RGDS_ARM_THEN_AT"))
+        then_at = strtoul(getenv("RGDS_ARM_THEN_AT"), NULL, 10);
+    if (then_at && frame == then_at)
+        fprintf(stderr, "armstate then %lu %s\n", frame, checkpoint(getenv("RGDS_ARM_THEN_SAVE"), true) ? "ok" : "failed");
     if (frame % 60 == 0 || frame == at) {
         struct timespec t;
         clock_gettime(CLOCK_MONOTONIC, &t);

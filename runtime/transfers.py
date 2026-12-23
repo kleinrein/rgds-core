@@ -20,6 +20,7 @@ import threading
 import time
 import zipfile
 
+from dsiware import cia_shelf
 from fields import write_fields
 from net_sources import Cancelled, SourceError, clean_path, open_source
 from play_options import _system_of_games_folder, system_of
@@ -175,6 +176,8 @@ def detect(staged):
             if found: return found
         return _system_of_games_folder(staged / 'x')
     suffix = staged.suffix.lower()
+    if suffix == '.cia':
+        return cia_shelf(staged).partition('/')[0]
     if suffix in DS_EXTENSIONS:
         return 'nds'
     if suffix in ('.zip', '.7z') and staged.parent.name.lower() == 'nds':
@@ -219,6 +222,7 @@ def place(staged, to, roms, inbox, compare_contents=False):
     if to == 'library':
         system = detect(staged)
         folder = Path(roms) / SHELVES.get(system, system) if system else Path(inbox)
+        if staged.suffix.lower() == '.cia' and staged.is_file(): folder = Path(roms) / cia_shelf(staged)
     else:
         system, folder = '', Path(to)
     folder.mkdir(parents=True, exist_ok=True)

@@ -11,7 +11,8 @@ LLVM is left out (libLLVM*, with every library only it needed, such as ICU's 31 
 files that lib2 shadows (run.sh puts lib2 first; MESA_STOCK=1 is a test switch). A lib2 Mesa that still needs LLVM
 stops the staging. The OS update is limited to 512 MiB (runtime/ota.py MAX_PACKAGE, read by handhelds already out).
 
-Only what a game launch needs is taken: run.sh (always tools/tanuki3ds/run.sh), ctremu, ctremu.ini and the egl/, lib/ and lib2/ folders. The test
+Only what a game launch needs is taken: run.sh (always tools/tanuki3ds/run.sh), ctremu, ctremu.ini and the egl/, lib/ and lib2/ folders,
+with features (what the build can do, written by bundle-tanuki.sh) and cheats.db with its licence when they are there. The test
 binaries beside the installed engine (ctremu.ptN, ctremu.installed-*, ctremu.stable ...) stay out. engine.json lists
 every file with its SHA-256; own_os_build.py refuses files that do not match it.
 
@@ -34,6 +35,8 @@ TARGET = ROOT / 'build/engines/tanuki3ds'
 DEVICE = '/data/rgds/engines/tanuki3ds'
 RUN = ROOT / 'tools/tanuki3ds/run.sh'
 FILES = ('run.sh', 'ctremu', 'ctremu.ini')
+# an engine without features plays plain games only; one without cheats.db runs only the player's own codes
+OPTIONAL = ('features', 'cheats.db', 'cheats.LICENSE')
 FOLDERS = ('egl', 'lib', 'lib2')
 JUNK = ('.DS_Store',)
 
@@ -94,7 +97,7 @@ def prune(folder, keep):
 def wanted(name):
     parts = Path(name).parts
     if not parts or any(p.startswith('._') or p in JUNK for p in parts): return False
-    if name in FILES: return True
+    if name in FILES + OPTIONAL: return True
     if len(parts) < 2 or parts[0] not in FOLDERS: return False
     # libraries and the EGL vendor file only, not backups beside them (libgallium-25.2.8.so.nov1, .pre-range)
     return parts[0] == 'egl' and name.endswith('.json') or re.search(r'\.so(\.\d+)*$', name) is not None
@@ -143,6 +146,8 @@ def main():
         keep = [n for n in names if wanted(n)]
         missing = [n for n in FILES if n not in keep]
         if missing: raise SystemExit('Not an engine folder, missing ' + ', '.join(missing))
+        if 'cheats.db' in keep and 'cheats.LICENSE' not in keep:
+            raise SystemExit('cheats.db without cheats.LICENSE: the list is GPL-3.0 and ships with its licence.')
         left = [n for n in names if n not in keep]
         # run.sh from the repo: the handheld's copy may point at a test Mesa (MESA_DIR default lib2n while one is tried)
         if (folder / 'run.sh').read_bytes() != RUN.read_bytes():
@@ -178,6 +183,9 @@ def main():
         (TARGET / 'engine.json').write_text(json.dumps(record, indent=2, sort_keys=True) + '\n')
     size = sum((TARGET / n).stat().st_size for n in files)
     print(f'staged {len(files)} files, {size >> 20} MB, ctremu md5 {engine[:8]} in {TARGET.relative_to(ROOT)}')
+    features = (TARGET / 'features').read_text().splitlines() if 'features' in files else []
+    print('features:', ', '.join(line.split()[0] for line in features) or 'none, plain games only')
+    print('cheat list:', 'yes' if 'cheats.db' in files else 'none, own codes only')
     if pruned: print('pruned:', ', '.join(pruned))
     if left: print('left out:', ', '.join(left[:20]) + (' ...' if len(left) > 20 else ''))
 

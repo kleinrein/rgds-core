@@ -164,6 +164,7 @@ void App::restore_state() {
             settings.page = Page::Library;
         } else {
             game_preferences = library_cache.options(model.games[model.selected]);
+            ctr_options_opened();
         }
         settings.focus = std::min(settings.focus, 5);
     }

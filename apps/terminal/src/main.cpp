@@ -5,7 +5,8 @@
 // The program runs on a pseudo-terminal (pty.hpp): OpenSSH's ssh from the system for hosts, bash (or sh) for the
 // handheld. vt.hpp is the xterm-compatible screen, glyphs.hpp draws it in JetBrains Mono (assets/, SIL OFL 1.1).
 // The handheld's own key lives in $RGDS_APP_DATA/ssh (made with ssh-keygen); /data is exFAT, which keeps no file
-// modes, so each session hands ssh a 0600 copy in a private folder under /tmp.
+// modes, so each session hands ssh a 0600 copy in a private folder under /tmp, gone when the session or the app ends
+// (and cleared at the next start, should the power have gone).
 #include "rgds/appkit.hpp"
 
 #include "glyphs.hpp"
@@ -113,6 +114,52 @@ bool valid_port(const std::string& s) {
     }
     int v = std::atoi(s.c_str());
     return v > 0 && v < 65536;
+}
+
+// ---- known_hosts -----------------------------------------------------------------------------------------------------
+
+// How ssh writes a host in known_hosts: its name in small letters, [name]:port when the port is not 22.
+std::string known_name(const Host& h) {
+    std::string a = h.address.substr(h.address.rfind('@') + 1); // npos + 1 is 0
+    std::transform(a.begin(), a.end(), a.begin(), [](unsigned char c) { return char(std::tolower(c)); });
+    if (a.size() > 2 && a.front() == '[' && a.back() == ']') {
+        a = a.substr(1, a.size() - 2);
+    }
+    return h.port.empty() || h.port == "22" ? a : "[" + a + "]:" + h.port;
+}
+
+// known_hosts without the keys of `name`: every other host, comment and marker (@revoked...) stays as it is, and so do
+// the other names of a line that has several. `found` counts the lines changed.
+std::string without_host(const std::string& known, const std::string& name, int& found) {
+    std::string out;
+    found = 0;
+    for (size_t at = 0; at < known.size();) {
+        const size_t nl = known.find('\n', at), end = nl == std::string::npos ? known.size() : nl + 1;
+        const std::string line = known.substr(at, end - at);
+        at = end;
+        const size_t space = line.find_first_of(" \t");
+        if (space == std::string::npos || line[0] == '#' || line[0] == '@' || line[0] == '|') {
+            out += line;
+            continue;
+        }
+        std::string names, one;
+        bool hit = false;
+        std::istringstream in(line.substr(0, space));
+        while (std::getline(in, one, ',')) {
+            if (one == name) {
+                hit = true;
+            } else {
+                names += (names.empty() ? "" : ",") + one;
+            }
+        }
+        found += hit;
+        if (!hit) {
+            out += line;
+        } else if (!names.empty()) {
+            out += names + line.substr(space);
+        }
+    }
+    return out;
 }
 
 std::string read_file(const std::string& path) {
@@ -375,6 +422,13 @@ enum class Page {
     Session
 };
 
+// A question the editor asks before it does what cannot be taken back.
+enum class Ask {
+    None,
+    Discard,
+    Forget
+};
+
 enum class Kind {
     Local,
     Ssh,
@@ -392,7 +446,7 @@ public:
             unwatch_fd(pty_.fd());
         }
         pty_.hang_up();
-        drop_key_copy();
+        drop_key_copies();
     }
 
     void load(const kit::Store& s) override {
@@ -407,6 +461,14 @@ public:
         text_size_ = int(std::clamp<long>(s.integer("text_size", 0), 0, 2));
         letters_ = letters_layer();
         symbols_ = symbols_layer();
+        drop_key_copies(); // left by a run the power ended
+        tidy_keys();
+        if (s.has("draft")) { // the editor as it was when Home closed the app
+            const int host = int(s.integer("draft_host", -1));
+            editing_ = host >= 0 && host < int(hosts_.size()) ? host : -1;
+            draft_ = Host::decode(s.get("draft"));
+            page_ = Page::Edit;
+        }
         scale_ = panel_scale();
         relayout();
     }
@@ -420,6 +482,21 @@ public:
         s.set_list("hosts", lines);
         s.set("selected", selected_);
         s.set("text_size", text_size_);
+        s.erase("draft");
+        s.erase("draft_host");
+        if (page_ == Page::Edit) {
+            Host h = draft_;
+            if (field_ >= 0) {
+                field_of(h, field_) = clean_field(keyboard_.text, 255);
+            }
+            if (h.encode() != original().encode()) {
+                s.set("draft", h.encode());
+                s.set("draft_host", editing_);
+            }
+        }
+        if (closing()) {
+            drop_key_copies(); // here and not only in the destructor: the runner kills a slow program
+        }
     }
 
     void update(const kit::Input& in, double) override {
@@ -427,7 +504,14 @@ public:
             show_fed(feed_text);
             feed_text.clear();
         }
+        if (in.touch.began) {
+            fresh_touch_ = true;
+        }
+        const bool was_ended = ended_;
         pump();
+        if (page_ == Page::Session && ended_ != was_ended) {
+            return; // what was pressed in this step was meant for the program that just ended
+        }
         switch (page_) {
         case Page::Hosts:
             update_hosts(in);
@@ -545,6 +629,7 @@ public:
         relayout();
         screen_.reset(screen_.cols(), screen_.rows());
         screen_.feed(text);
+        view_scroll_ = 0;
         session_title_ = "demo";
         page_ = Page::Session;
         ended_ = false;
@@ -623,14 +708,24 @@ private:
         return base + "/rgds-terminal-" + std::to_string(getuid());
     }
 
-    // The key, readable by us alone, where ssh accepts it (exFAT keeps no modes).
-    std::string key_copy() {
-        if (!have_key()) {
-            return "";
-        }
+    // That folder, ours alone; empty when something else sits there.
+    std::string make_private_dir() const {
         const std::string dir = private_dir();
         mkdir(dir.c_str(), 0700);
-        chmod(dir.c_str(), 0700);
+        struct stat st{};
+        if (lstat(dir.c_str(), &st) != 0 || !S_ISDIR(st.st_mode) || st.st_uid != getuid() ||
+            chmod(dir.c_str(), 0700) != 0) {
+            return "";
+        }
+        return dir;
+    }
+
+    // The key, readable by us alone, where ssh accepts it (exFAT keeps no modes).
+    std::string key_copy() {
+        const std::string dir = have_key() ? make_private_dir() : "";
+        if (dir.empty()) {
+            return "";
+        }
         const std::string path = dir + "/id_ed25519";
         std::string text = read_file(key_path());
         unlink(path.c_str());
@@ -640,12 +735,33 @@ private:
         }
         bool ok = ::write(fd, text.data(), text.size()) == ssize_t(text.size());
         ::close(fd);
+        if (!ok) {
+            unlink(path.c_str());
+        }
         return ok ? path : "";
     }
 
-    void drop_key_copy() {
-        const std::string path = private_dir() + "/id_ed25519";
-        unlink(path.c_str());
+    // Everything secret outside our own folder: a session's copy, a new key on its way there.
+    void drop_key_copies() const {
+        for (const char* name : {"/id_ed25519", "/new_key", "/new_key.pub"}) {
+            unlink((private_dir() + name).c_str());
+        }
+    }
+
+    // A replaced key is gone for good: no copy of it stays behind (write_durably keeps one until both halves are
+    // written). A replacement the power cut short goes back to the old pair instead.
+    void tidy_keys() const {
+        const std::string secret = key_path(), open = secret + ".pub";
+        std::error_code ec;
+        if (fs::exists(secret + ".bak", ec) && (!fs::exists(open + ".bak", ec) || !have_key())) {
+            fs::rename(secret + ".bak", secret, ec);
+        }
+        if (!fs::exists(open, ec) && fs::exists(open + ".bak", ec)) {
+            fs::rename(open + ".bak", open, ec);
+        }
+        for (const auto& path : {secret + ".bak", secret + ".tmp", open + ".bak", open + ".tmp"}) {
+            unlink(path.c_str());
+        }
     }
 
     std::vector<std::string> child_env() const {
@@ -775,6 +891,7 @@ private:
         screen_.reset(screen_.cols(), screen_.rows());
         std::string error;
         if (!pty_.start(argv, child_env(), cwd, screen_.cols(), screen_.rows(), error)) {
+            drop_key_copies();
             toast(error, 3);
             return;
         }
@@ -785,11 +902,26 @@ private:
         view_scroll_ = 0;
         shift_ = ctrl_ = alt_ = 0;
         layer_symbols_ = false;
+        pad_keys_ = false;
+        confirm_ = 0;
+        let_go();
         page_ = Page::Session;
         text_input(true);
         haptic(Haptic::Launch);
         redraw();
     }
+
+    // Fingers still down are done here: nothing they lift from counts until one comes down anew.
+    void let_go() {
+        held_.clear();
+        pad_sent_.clear();
+        close_finger_ = -2;
+        fresh_touch_ = false;
+    }
+
+    bool tapped(const kit::Input& in) const { return in.touch.tap() && fresh_touch_; }
+
+    bool tapped(const kit::Input& in, const Box& b) const { return tapped(in) && b.contains(in.touch.x, in.touch.y); }
 
     void finish() {
         if (pty_.fd() >= 0) {
@@ -801,8 +933,10 @@ private:
         }
         status = pty_.exit_status();
         pty_.hang_up();
-        drop_key_copy();
+        drop_key_copies();
         ended_ = true;
+        confirm_ = 0;
+        let_go();
         std::string note = kind_ == Kind::Local ? tr("Shell closed") : tr("Connection closed");
         if (status > 0 && status != 255) {
             note += " (" + std::to_string(status) + ")";
@@ -821,10 +955,16 @@ private:
             return;
         }
         std::string buf;
+        // The program itself may be gone while one it left in the background still holds the terminal.
+        const bool gone = pty_.running() && pty_.reap();
         bool open = pty_.read(buf);
+        const bool more = buf.size() >= (1u << 18);
+        if ((gone || !pty_.running()) && !more) {
+            open = false;
+        }
         if (!buf.empty()) {
             screen_.feed(buf);
-            if (buf.size() >= (1u << 18)) {
+            if (more) {
                 animate(); // more waits: come back next frame, drawing in between
             }
         }
@@ -833,8 +973,10 @@ private:
         if (pty_.pending()) {
             animate();
         }
-        if (int n = screen_.take_scrolled(); n && view_scroll_ > 0) {
-            view_scroll_ = std::min(int(screen_.history().size()), view_scroll_ + n);
+        const int scrolled = screen_.take_scrolled();
+        if (view_scroll_ > 0) {
+            // Kept on its lines, and never past what the program cleared; a full-screen program has no history.
+            view_scroll_ = screen_.alternate() ? 0 : std::min(int(screen_.history().size()), view_scroll_ + scrolled);
         }
         if (screen_.take_bell()) {
             haptic(Haptic::Tick);
@@ -882,24 +1024,23 @@ private:
         }
     }
 
-    void press_key(const TermKey& k) {
+    // Returns what it sent, for a held key to send again (a one-shot Shift counts for all of them).
+    std::string press_key(const TermKey& k) {
+        std::string sent;
         switch (k.kind) {
         case KeyKind::Char: {
             const bool shifted = shift_ != 0;
             const std::string& out = shifted ? k.shifted : k.out;
             uint32_t cp = static_cast<unsigned char>(out[0]);
             int m = (alt_ ? term::ModAlt : 0) | (ctrl_ ? term::ModCtrl : 0);
-            send(m ? term::Screen::text(cp, m) : out);
-            used_mods();
+            sent = m ? term::Screen::text(cp, m) : out;
             break;
         }
         case KeyKind::Special:
-            send(screen_.key(k.key, mods()));
-            used_mods();
+            sent = screen_.key(k.key, mods());
             break;
         case KeyKind::Interrupt:
-            send("\x03");
-            used_mods();
+            sent = "\x03";
             break;
         case KeyKind::Shift:
         case KeyKind::Ctrl:
@@ -920,8 +1061,13 @@ private:
             layer_symbols_ = !layer_symbols_;
             break;
         }
+        if (!sent.empty()) {
+            send(sent);
+            used_mods();
+        }
         haptic(Haptic::Key);
         redraw(kit::Screen::Bottom);
+        return sent;
     }
 
     const Layer& layer() const { return layer_symbols_ ? symbols_ : letters_; }
@@ -935,6 +1081,57 @@ private:
             }
         }
         return nullptr;
+    }
+
+    // The pad on the keyboard (L2 or R2): the row it is on, -1 the strip over the keys, and the x it keeps.
+    std::vector<Box> pad_row() const {
+        std::vector<Box> row;
+        if (pad_row_ < 0) {
+            return {strip_button(2), strip_button(1), strip_button(0)};
+        }
+        for (const auto& k : layer().rows[size_t(pad_row_)]) {
+            row.push_back(k.box);
+        }
+        return row;
+    }
+
+    int pad_col() const {
+        const auto row = pad_row();
+        int best = 0;
+        for (int i = 1; i < int(row.size()); i++) {
+            const auto far = [&](int k) {
+                return std::abs(row[size_t(k)].x + row[size_t(k)].w / 2 - pad_x_);
+            };
+            if (far(i) < far(best)) {
+                best = i;
+            }
+        }
+        return best;
+    }
+
+    void move_pad(int dx, int dy) {
+        if (dy) {
+            pad_row_ = (pad_row_ + 1 + dy + kb_rows + 1) % (kb_rows + 1) - 1;
+        } else {
+            const auto row = pad_row();
+            const Box& b = row[size_t((pad_col() + dx + int(row.size())) % int(row.size()))];
+            pad_x_ = b.x + b.w / 2;
+        }
+        haptic(Haptic::Tick);
+        redraw(kit::Screen::Bottom);
+    }
+
+    // Close: at once when the session has ended, else on a second press. True when it left.
+    bool press_close() {
+        if (ended_ || confirm_ == 1) {
+            leave_session();
+            return true;
+        }
+        confirm_ = 1;
+        confirm_until_ = now() + 2500;
+        haptic(Haptic::Hold);
+        redraw(kit::Screen::Bottom);
+        return false;
     }
 
     Box strip_button(int i) const { // from the right: 0 close, 1 bigger text, 2 smaller text
@@ -964,7 +1161,7 @@ private:
             unwatch_fd(pty_.fd());
         }
         pty_.hang_up();
-        drop_key_copy();
+        drop_key_copies();
         ended_ = true;
         page_ = kind_ == Kind::AddKey ? Page::Edit : Page::Hosts;
         if (page_ == Page::Edit) {
@@ -972,11 +1169,14 @@ private:
         }
         text_input(false);
         confirm_ = 0;
+        let_go();
         redraw();
     }
 
     void update_session(const kit::Input& in) {
-        // Scrolling back: L/R a page, a drag on the top panel's touchscreen.
+        // Scrolling back: L/R a page, a drag on the top panel's touchscreen. A full-screen program (less, vim) has the
+        // screen to itself: L/R are its Page Up and Page Down.
+        const bool full = screen_.alternate() && !ended_;
         const int page = std::max(1, screen_.rows() - 2), most = int(screen_.history().size());
         auto scroll_to = [&](int v) {
             v = std::clamp(v, 0, most);
@@ -986,25 +1186,43 @@ private:
             }
         };
         if (in.pressed(kit::Button::L)) {
-            scroll_to(view_scroll_ + page);
+            full ? send(screen_.key(term::Key::PageUp)) : scroll_to(view_scroll_ + page);
         }
         if (in.pressed(kit::Button::R)) {
-            scroll_to(view_scroll_ - page);
+            full ? send(screen_.key(term::Key::PageDown)) : scroll_to(view_scroll_ - page);
         }
         if (in.top_touch.began) {
             drag_scroll_ = view_scroll_;
         }
-        if (in.top_touch.down && in.top_touch.moved && mono_) {
+        if (in.top_touch.down && in.top_touch.moved && mono_ && !full) {
             const double cell = mono_->cell_h / scale_;
             scroll_to(drag_scroll_ + int((in.top_touch.y - in.top_touch.start_y) / cell));
         }
 
+        // The strip: the text size at once, Close as the finger lifts (the page under it must not take the lift).
+        for (const auto& t : in.touches) {
+            const int x = int(t.x), y = int(t.y);
+            if (t.phase == 0 && strip_button(0).contains(x, y)) {
+                close_finger_ = t.finger;
+                haptic(Haptic::Tick);
+            } else if (t.phase == 0 && strip_button(1).contains(x, y)) {
+                change_text_size(1);
+            } else if (t.phase == 0 && strip_button(2).contains(x, y)) {
+                change_text_size(-1);
+            } else if (t.phase == 2 && t.finger == close_finger_) {
+                close_finger_ = -2;
+                if (strip_button(0).contains(x, y) && press_close()) {
+                    return;
+                }
+            }
+        }
+
         if (ended_) {
-            if (in.pressed(kit::Button::A) || (in.touch.tap() && ended_button(0).contains(in.touch.x, in.touch.y))) {
+            if (in.pressed(kit::Button::A) || tapped(in, ended_button(0))) {
                 start(kind_, host_);
                 return;
             }
-            if (in.pressed(kit::Button::B) || (in.touch.tap() && ended_button(1).contains(in.touch.x, in.touch.y))) {
+            if (in.pressed(kit::Button::B) || tapped(in, ended_button(1))) {
                 leave_session();
                 return;
             }
@@ -1014,7 +1232,12 @@ private:
             return;
         }
 
-        // The pad.
+        // The pad. L2 or R2 takes it to the keyboard below and back.
+        if (in.pad_pressed(kit::PadButton::L2) || in.pad_pressed(kit::PadButton::R2)) {
+            pad_keys_ = !pad_keys_;
+            haptic(pad_keys_ ? Haptic::On : Haptic::Off);
+            redraw(kit::Screen::Bottom);
+        }
         const int m = mods();
 
         struct Pad {
@@ -1027,10 +1250,37 @@ private:
                                   {kit::Button::A, term::Key::Enter},   {kit::Button::B, term::Key::Backspace},
                                   {kit::Button::Y, term::Key::Escape},  {kit::Button::Select, term::Key::Tab}};
         for (const auto& p : pad) {
-            if (in.pressed(p.b)) {
-                send(screen_.key(p.k, m));
+            if (!in.pressed(p.b)) {
+                continue;
+            }
+            if (pad_keys_ && p.b >= kit::Button::Up) {
+                move_pad(p.b == kit::Button::Left    ? -1
+                         : p.b == kit::Button::Right ? 1
+                                                     : 0,
+                         p.b == kit::Button::Up     ? -1
+                         : p.b == kit::Button::Down ? 1
+                                                    : 0);
+            } else if (pad_keys_ && p.b == kit::Button::A) {
+                const int col = pad_col();
+                if (pad_row_ >= 0) {
+                    press_key(layer().rows[size_t(pad_row_)][size_t(col)]);
+                } else if (col < 2) {
+                    change_text_size(col ? 1 : -1);
+                } else if (press_close()) {
+                    return;
+                }
+            } else {
+                // A held direction repeats what its first press sent.
+                auto sent = pad_sent_.find(p.b);
+                if (sent == pad_sent_.end()) {
+                    sent = pad_sent_.emplace(p.b, screen_.key(p.k, m)).first;
+                }
+                send(sent->second);
                 used_mods();
             }
+        }
+        for (auto it = pad_sent_.begin(); it != pad_sent_.end();) {
+            it = in.held(it->first) ? std::next(it) : pad_sent_.erase(it);
         }
         if (in.pressed(kit::Button::X)) {
             ctrl_ = ctrl_ ? 0 : 1;
@@ -1038,38 +1288,25 @@ private:
             redraw(kit::Screen::Bottom);
         }
         if (in.pressed(kit::Button::Start)) {
-            change_text_size(0);
+            if (pad_keys_) {
+                send(screen_.key(term::Key::Enter, m)); // as Done on the other keyboards
+                used_mods();
+            } else {
+                change_text_size(0);
+            }
         }
 
-        // The strip's buttons and the keys: every finger that comes down presses its key (fast typing rolls over).
+        // The keys: every finger that comes down presses its key (fast typing rolls over).
         for (const auto& t : in.touches) {
             if (t.screen != kit::Screen::Bottom) {
                 continue;
             }
             const int x = int(t.x), y = int(t.y);
             if (t.phase == 0) {
-                if (strip_button(0).contains(x, y)) {
-                    if (confirm_ == 1) {
-                        leave_session();
-                        return;
-                    }
-                    confirm_ = 1;
-                    confirm_until_ = now() + 2500;
-                    haptic(Haptic::Hold);
-                    redraw(kit::Screen::Bottom);
-                    continue;
-                }
-                if (strip_button(1).contains(x, y)) {
-                    change_text_size(1);
-                    continue;
-                }
-                if (strip_button(2).contains(x, y)) {
-                    change_text_size(-1);
-                    continue;
-                }
                 if (const TermKey* k = key_at(x, y)) {
-                    press_key(*k);
-                    held_[t.finger] = Held{k->box, k->repeat, now() + 420};
+                    const Box box = k->box;
+                    const std::string sent = press_key(*k);
+                    held_[t.finger] = Held{box, k->repeat ? sent : "", now() + 420};
                 }
             } else if (t.phase == 2) {
                 held_.erase(t.finger);
@@ -1089,13 +1326,12 @@ private:
                 redraw(kit::Screen::Bottom);
                 continue;
             }
-            if (it->second.repeat && int32_t(now() - it->second.next) >= 0) {
-                if (const TermKey* k = key_at(it->second.box.x + 2, it->second.box.y + 2)) {
-                    press_key(*k);
-                }
+            if (!it->second.sent.empty() && int32_t(now() - it->second.next) >= 0) {
+                send(it->second.sent);
+                haptic(Haptic::Key);
                 it->second.next = now() + 55;
             }
-            if (it->second.repeat) {
+            if (!it->second.sent.empty()) {
                 wake_in(std::max(1, int(int32_t(it->second.next - now()))));
             }
             ++it;
@@ -1115,7 +1351,7 @@ private:
         return Box{b.x + b.w - 96, b.y + 7, 84, b.h - 14};
     }
 
-    Box key_button() const { return Box{448, 8, 168, 46}; }
+    Box key_button() const { return Box{388, 6, 228, 50}; }
 
     void keep_visible(bool glide) {
         const int y = selected_ * row_h, view = list_bottom - list_top;
@@ -1175,7 +1411,7 @@ private:
         if ((in.touch.down || in.touch.ended) && in.touch.start_y >= list_top && in.touch.start_y < list_bottom) {
             dragging = list_.touch(in, now());
         }
-        if (in.touch.tap()) {
+        if (tapped(in)) {
             const int x = in.touch.x, y = in.touch.y;
             if (key_button().contains(x, y)) {
                 open_key_page();
@@ -1209,6 +1445,7 @@ private:
         draft_ = host >= 0 && host < int(hosts_.size()) ? hosts_[size_t(host)] : Host{};
         field_ = -1;
         focus_ = 0;
+        ask_ = Ask::None;
         page_ = Page::Edit;
         confirm_ = 0;
         text_input(false);
@@ -1221,26 +1458,96 @@ private:
         return tr(names[i]);
     }
 
-    std::string& field(int i) {
-        return i == 0 ? draft_.name : i == 1 ? draft_.address : i == 2 ? draft_.user : draft_.port;
+    static std::string& field_of(Host& h, int i) {
+        return i == 0 ? h.name : i == 1 ? h.address : i == 2 ? h.user : h.port;
     }
 
-    Box field_box(int i) const { return Box{24, 64 + i * 68, 592, 58}; }
+    std::string& field(int i) { return field_of(draft_, i); }
 
-    // The buttons under the fields: Delete, Add my key (saved hosts only), Save.
-    std::vector<int> buttons() const {
-        std::vector<int> b;
-        if (editing_ >= 0) {
-            b.push_back(0);
-            b.push_back(1);
-        }
-        b.push_back(2);
-        return b;
-    }
+    // The host as it was before the editor.
+    Host original() const { return editing_ >= 0 ? hosts_[size_t(editing_)] : Host{}; }
 
+    Box field_box(int i) const { return Box{24, 62 + i * 59, 592, 52}; }
+
+    // The buttons under the fields: Add my key, Forget host key, Delete (saved hosts only), Save.
+    std::vector<int> buttons() const { return editing_ >= 0 ? std::vector<int>{1, 3, 0, 2} : std::vector<int>{2}; }
+
+    // Two on a row, or one alone.
     Box button_box(int slot, int count) const {
-        const int w = (592 - (count - 1) * 12) / count;
-        return Box{24 + slot * (w + 12), 346, w, 60};
+        if (count == 1) {
+            return Box{24, 312, 592, 58};
+        }
+        return Box{24 + slot % 2 * 302, 306 + slot / 2 * 64, 290, 56};
+    }
+
+    // Leaves the editor; edits not saved are asked about first.
+    void leave_editor() {
+        if (draft_.encode() != original().encode()) {
+            open_ask(Ask::Discard);
+            return;
+        }
+        page_ = Page::Hosts;
+        haptic(Haptic::Back);
+        redraw();
+    }
+
+    // ---- a question over the editor: its safe answer is on the left and has the focus ----
+    void open_ask(Ask what) {
+        ask_ = what;
+        ask_focus_ = 0;
+        haptic(Haptic::Hold);
+        redraw();
+    }
+
+    Box ask_box(int i) const { return Box{24 + i * 302, 344, 290, 64}; }
+
+    void update_ask(const kit::Input& in) {
+        int pick = -1;
+        if (in.pressed(kit::Button::Left) || in.pressed(kit::Button::Right)) {
+            const int to = in.pressed(kit::Button::Right) ? 1 : 0;
+            haptic(to == ask_focus_ ? Haptic::Edge : Haptic::Tick);
+            ask_focus_ = to;
+            redraw(kit::Screen::Bottom);
+        }
+        if (in.pressed(kit::Button::A)) {
+            pick = ask_focus_;
+        }
+        for (int i = 0; i < 2; i++) {
+            if (tapped(in, ask_box(i))) {
+                pick = i;
+            }
+        }
+        if (in.pressed(kit::Button::B)) {
+            pick = 0;
+        }
+        if (pick < 0) {
+            return;
+        }
+        const Ask what = ask_;
+        ask_ = Ask::None;
+        haptic(pick ? Haptic::Select : Haptic::Back);
+        redraw();
+        if (pick && what == Ask::Discard) {
+            page_ = Page::Hosts;
+            save_soon();
+        } else if (pick) {
+            forget_host_key();
+        }
+    }
+
+    std::string known_hosts() const { return ssh_dir() + "/known_hosts"; }
+
+    // Takes this one host's key out of known_hosts: ssh then shows the new one and asks, as on a first visit.
+    void forget_host_key() {
+        int found = 0;
+        const std::string rest = without_host(read_file(known_hosts()), known_name(draft_), found);
+        if (!found) {
+            toast(tr("No key is saved for this host"), 0);
+        } else if (!kit::write_durably(known_hosts(), rest)) {
+            toast(tr("Could not save"), 3);
+        } else {
+            toast(tr("Host key forgotten"), 1);
+        }
     }
 
     bool commit_draft() {
@@ -1285,12 +1592,24 @@ private:
             }
             confirm_ = 0;
             hosts_.erase(hosts_.begin() + editing_);
+            editing_ = -1;
+            draft_ = Host{};
             selected_ = std::min(selected_, rows_count() - 1);
             save_soon();
             toast(tr("Host removed"));
             page_ = Page::Hosts;
             haptic(Haptic::Back);
             redraw();
+            return;
+        }
+        if (which == 3) {
+            int found = 0;
+            without_host(read_file(known_hosts()), known_name(draft_), found);
+            if (found) {
+                open_ask(Ask::Forget);
+            } else {
+                toast(tr("No key is saved for this host"), 0);
+            }
             return;
         }
         if (which == 1) {
@@ -1315,12 +1634,17 @@ private:
     }
 
     void update_edit(const kit::Input& in) {
+        if (ask_ != Ask::None) {
+            update_ask(in);
+            return;
+        }
         if (field_ >= 0) {
             int r = keyboard_.update(in);
             if (r == kit::Keyboard::Done) {
                 field(field_) = keyboard_.text;
                 field_ = -1;
                 text_input(false);
+                save_soon();
                 haptic(Haptic::Select);
             } else if (r == kit::Keyboard::Cancelled) {
                 field_ = -1;
@@ -1338,25 +1662,23 @@ private:
         const int focus_count = 4 + int(b.size());
         const int before = focus_;
         if (in.pressed(kit::Button::Up)) {
-            focus_ = std::max(0, focus_ - 1);
+            focus_ = focus_ >= 6 ? focus_ - 2 : focus_ >= 4 ? 3 : std::max(0, focus_ - 1);
         }
         if (in.pressed(kit::Button::Down)) {
-            focus_ = std::min(focus_count - 1, focus_ + 1);
+            focus_ = focus_ < 4 ? focus_ + 1 : focus_ + 2 < focus_count ? focus_ + 2 : focus_;
         }
         if (focus_ >= 4 && in.pressed(kit::Button::Left)) {
-            focus_ = std::max(4, focus_ - 1);
+            focus_ -= focus_ % 2;
         }
         if (focus_ >= 4 && in.pressed(kit::Button::Right)) {
-            focus_ = std::min(focus_count - 1, focus_ + 1);
+            focus_ = std::min(focus_count - 1, focus_ + 1 - focus_ % 2);
         }
         if (focus_ != before) {
             haptic(Haptic::Tick);
             redraw();
         }
         if (in.pressed(kit::Button::B)) {
-            page_ = Page::Hosts;
-            haptic(Haptic::Back);
-            redraw();
+            leave_editor();
             return;
         }
         if (in.pressed(kit::Button::Start)) {
@@ -1380,7 +1702,7 @@ private:
             }
             return;
         }
-        if (in.touch.tap()) {
+        if (tapped(in)) {
             for (int i = 0; i < 4; i++) {
                 if (field_box(i).contains(in.touch.x, in.touch.y)) {
                     focus_ = i;
@@ -1396,9 +1718,7 @@ private:
                 }
             }
             if (Box{8, 6, 120, 48}.contains(in.touch.x, in.touch.y)) {
-                page_ = Page::Hosts;
-                haptic(Haptic::Back);
-                redraw();
+                leave_editor();
             }
         }
     }
@@ -1433,23 +1753,27 @@ private:
         confirm_ = 0;
         std::error_code ec;
         fs::create_directories(ssh_dir(), ec);
-        const std::string dir = private_dir();
-        mkdir(dir.c_str(), 0700);
-        const std::string fresh = dir + "/new_key";
-        unlink(fresh.c_str());
-        unlink((fresh + ".pub").c_str());
+        const std::string dir = make_private_dir(), fresh = dir + "/new_key";
+        drop_key_copies();
         char host[128] = "rgds";
         gethostname(host, sizeof(host) - 1);
         const std::string comment = std::string("terminal@") + host;
-        if (!keygen({"ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", comment, "-f", fresh}) ||
+        if (dir.empty() || !keygen({"ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", comment, "-f", fresh}) ||
             !fs::exists(fresh + ".pub", ec)) {
+            drop_key_copies();
             toast(tr("Could not make a key"), 3);
             return;
         }
         bool ok = kit::write_durably(key_path(), read_file(fresh)) &&
                   kit::write_durably(key_path() + ".pub", read_file(fresh + ".pub"));
-        unlink(fresh.c_str());
-        unlink((fresh + ".pub").c_str());
+        drop_key_copies();
+        chmod(key_path().c_str(), 0600);
+        if (ok) {
+            for (const char* old : {".bak", ".pub.bak"}) { // the replaced key is gone for good
+                unlink((key_path() + old).c_str());
+            }
+        }
+        tidy_keys(); // the old pair back when only one half was written
         if (!ok) {
             toast(tr("Could not save the key"), 3);
             return;
@@ -1460,15 +1784,14 @@ private:
     }
 
     void update_key(const kit::Input& in) {
-        if (in.pressed(kit::Button::B) || (in.touch.tap() && (back_box().contains(in.touch.x, in.touch.y) ||
-                                                              Box{8, 6, 120, 48}.contains(in.touch.x, in.touch.y)))) {
+        if (in.pressed(kit::Button::B) || tapped(in, back_box()) || tapped(in, Box{8, 6, 120, 48})) {
             page_ = Page::Hosts;
             confirm_ = 0;
             haptic(Haptic::Back);
             redraw();
             return;
         }
-        if (in.pressed(kit::Button::A) || (in.touch.tap() && make_key_box().contains(in.touch.x, in.touch.y))) {
+        if (in.pressed(kit::Button::A) || tapped(in, make_key_box())) {
             make_key();
         }
     }
@@ -1617,6 +1940,61 @@ private:
         return f ? int(layout_w * scale_) / f->cell_w : layout_w / 10;
     }
 
+    // `text` in lines of at most `width`: at spaces, and between the characters of a language that has none (never
+    // before a closing mark).
+    std::vector<std::string> wrap(const std::string& text, int size, int width) const {
+        std::vector<std::string> lines;
+        std::string line, word;
+        bool space = false; // before `word`
+        auto place = [&] {
+            if (word.empty()) {
+                return;
+            }
+            const std::string trial = line + (space && !line.empty() ? " " : "") + word;
+            if (line.empty() || font().measure(trial, size) <= width) {
+                line = trial;
+            } else {
+                lines.push_back(line);
+                line = word;
+            }
+            word.clear();
+            space = false;
+        };
+        bool alone = false; // `word` is one such character
+        for (size_t i = 0; i < text.size();) {
+            const uint8_t b = uint8_t(text[i]);
+            const size_t n = b < 0x80 ? 1 : b < 0xE0 ? 2 : b < 0xF0 ? 3 : 4;
+            const std::string one = text.substr(i, n);
+            i += n;
+            if (one == " ") {
+                place();
+                space = true;
+                continue;
+            }
+            const bool closing_mark = one == "、" || one == "。" || one == "，" || one == "！" || one == "？" ||
+                                      one == "：" || one == "）" || one == "」" || one == "ー" || one == "っ" ||
+                                      one == "ッ" || one == "ょ" || one == "ュ" || one == "ャ" || one == "ョ";
+            const bool ideograph = n == 3 && b >= 0xE3 && b <= 0xE9; // kana and CJK; Hangul (from EA) has spaces
+            if (!closing_mark && (ideograph || alone)) {
+                place();
+            }
+            word += one;
+            alone = ideograph || (closing_mark && alone);
+        }
+        place();
+        lines.push_back(line);
+        return lines;
+    }
+
+    // A paragraph from baseline y, `step` a line; the baseline after it.
+    int paragraph(kit::Canvas& c, int x, int y, const std::string& s, int size, int width, int step, Rgb ink) const {
+        for (const auto& l : wrap(s, size, width)) {
+            kit::text(c, font(), x, y, font().fit(l, size, width), size, ink);
+            y += step;
+        }
+        return y;
+    }
+
     void draw_top_page(kit::Canvas& c) {
         const auto& L = look();
         const Palette& p = palette();
@@ -1628,7 +2006,7 @@ private:
             kit::text(c, font(), 32, 156, tr("This handheld's key"), 24, p.ansi[6]);
             if (!have_key()) {
                 kit::text(c, font(), 32, 200, tr("No key yet."), 20, p.fg);
-                kit::text(c, font(), 32, 232, tr("With a key you sign in without typing a password."), 20,
+                paragraph(c, 32, 232, tr("With a key you sign in without typing a password."), 20, 576, 28,
                           play::mix(p.fg, p.bg, 90));
                 return;
             }
@@ -1669,17 +2047,17 @@ private:
         kit::text(c, font(), 32, 168, font().fit(what, 28, 576), 28, L.accent);
         draw_mono_line(c, 32, 190, "$ " + command, p.fg, mono_cols(576));
         const int dim = 100;
-        kit::text(c, font(), 32, 268,
+        paragraph(c, 32, 254,
                   have_key() ? tr("Your key is ready: add it to a host to sign in without a password.")
                              : tr("Sign in with the host's password, or make a key with Y."),
-                  16, play::mix(p.fg, p.bg, dim));
+                  16, 576, 22, play::mix(p.fg, p.bg, dim));
         // The pad, as a session uses it.
-        const char* pad[][2] = {{"A", "Enter"},    {"B", "Backspace"},     {"X", "Ctrl"},         {"Y", "Esc"},
-                                {"SELECT", "Tab"}, {"L R", "Scroll back"}, {"START", "Text size"}};
+        const char* pad[][2] = {{"A", "Enter"},    {"B", "Backspace"},     {"X", "Ctrl"},          {"Y", "Esc"},
+                                {"SELECT", "Tab"}, {"L R", "Scroll back"}, {"START", "Text size"}, {"R2", "Keyboard"}};
         int y = 320;
         kit::text(c, font(), 32, y, tr("In a session"), 20, p.fg);
         y += 30;
-        for (int i = 0; i < 7; i++) {
+        for (int i = 0; i < 8; i++) {
             const int col = i % 2, row = i / 2;
             const int x = 32 + col * 300, yy = y + row * 32;
             int w = kit::key_badge(c, L, font(), x, yy, pad[i][0]);
@@ -1697,7 +2075,7 @@ private:
             kit::text(c, font(), 50, font().centred(16, 29), tr("Back"), 16, L.ink);
             x = 136;
         }
-        kit::text(c, font(), x, font().centred(24, 30), font().fit(title, 24, 420), 24, L.ink);
+        kit::text(c, font(), x, font().centred(24, 30), font().fit(title, 24, back ? 480 : 350), 24, L.ink);
     }
 
     void draw_hosts(kit::Canvas& c) {
@@ -1707,8 +2085,9 @@ private:
         const Box kb = key_button();
         play::raised(c, L, kb.x, kb.y, kb.w, kb.h, 14, L.panel);
         play::icon(c, L, play::Icon::Key, kb.x + 26, kb.y + kb.h / 2, 20, L.accent);
-        kit::text(c, font(), kb.x + 44, font().centred(16, kb.y + kb.h / 2), tr("Your key"), 16, L.ink);
-        kit::key_badge(c, L, font(), kb.x + kb.w - 20, kb.y + kb.h / 2, "Y");
+        kit::text(c, font(), kb.x + 44, font().centred(16, kb.y + kb.h / 2), font().fit(tr("Your key"), 16, kb.w - 88),
+                  16, L.ink);
+        kit::key_badge(c, L, font(), kb.x + kb.w - 34, kb.y + kb.h / 2, "Y");
         for (int i = 0; i < rows_count(); i++) {
             Box b = row_box(i);
             if (b.y + b.h < list_top - 8 || b.y > list_bottom) {
@@ -1762,6 +2141,10 @@ private:
             keyboard_.draw(c, L, font());
             return;
         }
+        if (ask_ != Ask::None) {
+            draw_ask(c);
+            return;
+        }
         header(c, editing_ >= 0 ? tr("Edit host") : tr("New host"), true);
         for (int i = 0; i < 4; i++) {
             Box b = field_box(i);
@@ -1788,11 +2171,54 @@ private:
             }
             std::string label = b[i] == 0   ? (confirm_ == 2 ? tr("Delete?") : tr("Delete"))
                                 : b[i] == 1 ? tr("Add my key")
+                                : b[i] == 3 ? tr("Forget host key")
                                             : tr("Save");
-            kit::text(c, font(), bx.x + bx.w / 2, font().centred(20, bx.y + bx.h / 2), font().fit(label, 20, bx.w - 16),
-                      20, kit::Look::ink_on(fill), 0);
+            button_label(c, bx, label, kit::Look::ink_on(fill));
         }
         kit::key_hints(c, L, font(), 320, 458, {{"A", tr("Change")}, {"START", tr("Save")}, {"B", tr("Back")}});
+    }
+
+    // A button's words at 20, or at 16 when the language needs more room.
+    void button_label(kit::Canvas& c, const Box& b, const std::string& label, Rgb ink) const {
+        const int size = font().measure(label, 20) <= b.w - 20 ? 20 : 16;
+        kit::text(c, font(), b.x + b.w / 2, font().centred(size, b.y + b.h / 2), font().fit(label, size, b.w - 16),
+                  size, ink, 0);
+    }
+
+    void draw_ask(kit::Canvas& c) {
+        const auto& L = look();
+        const bool forget = ask_ == Ask::Forget;
+        play::card(c, L, Box{24, 40, 592, 280});
+        int y = paragraph(c, 48, 88, forget ? tr("Forget the key saved for this host?") : tr("Discard changes?"), 28,
+                          544, 36, L.ink);
+        const std::string host = forget ? known_name(draft_) : draft_.title();
+        y += 8;
+        if (!host.empty()) {
+            kit::text(c, font(), 48, y, font().fit(host, 24, 544), 24, play::mix(L.accent, L.ink, 60));
+            y += 40;
+        }
+        if (forget) {
+            paragraph(
+                c, 48, y,
+                tr("Only do this when you know why its key changed, for example a new installation. ssh then shows "
+                   "you the new key and asks."),
+                20, 544, 28, L.muted);
+        }
+        const std::string labels[2] = {tr("Cancel"), forget ? tr("Forget") : tr("Discard")};
+        for (int i = 0; i < 2; i++) {
+            const Box b = ask_box(i);
+            const Rgb fill = i ? Rgb{214, 64, 64} : L.panel;
+            if (ask_focus_ == i) {
+                play::card(c, L, Box{b.x - 4, b.y - 4, b.w + 8, b.h + 8}, true, 17);
+            }
+            play::raised(c, L, b.x, b.y, b.w, b.h, 14, fill);
+            button_label(c, b, labels[i], kit::Look::ink_on(fill));
+        }
+        std::vector<kit::Hint> hints = {{"A B", labels[0]}};
+        if (ask_focus_) {
+            hints = {{"A", labels[1]}, {"B", labels[0]}};
+        }
+        kit::key_hints(c, L, font(), 320, 458, hints);
     }
 
     void draw_key_page(kit::Canvas& c) {
@@ -1804,28 +2230,9 @@ private:
         const char* lines[] = {"An SSH key lets this handheld sign in to your computers without a password.",
                                "Open a host, then Add my key: you type its password once, and never again.",
                                "The secret half never leaves the handheld."};
-        int y = 108;
+        int y = 104;
         for (const char* l : lines) {
-            // Wrap at the card's width.
-            std::string text = tr(l), lineout;
-            std::istringstream words(text);
-            std::string w;
-            while (words >> w) {
-                std::string trial = lineout;
-                if (!trial.empty()) {
-                    trial += ' ';
-                }
-                trial += w;
-                if (font().measure(trial, 20) > card.w - 40) {
-                    kit::text(c, font(), card.x + 20, y, lineout, 20, L.ink);
-                    y += 28;
-                    lineout = w;
-                } else {
-                    lineout = trial;
-                }
-            }
-            kit::text(c, font(), card.x + 20, y, lineout, 20, L.ink);
-            y += 40;
+            y = paragraph(c, card.x + 20, y, tr(l), 20, card.w - 40, 26, L.ink) + 10;
         }
         Box mk = make_key_box();
         Rgb fill = confirm_ == 3 ? Rgb{214, 64, 64} : L.accent;
@@ -1917,7 +2324,15 @@ private:
         std::string title = screen_.title().empty() ? session_title_ : screen_.title();
         const Box close = strip_button(0), bigger = strip_button(1), smaller = strip_button(2);
         play::icon(c, L, kind_ == Kind::Local ? play::Icon::Controller : play::Icon::Map, 30, 30, 20, L.accent);
-        kit::text(c, font(), 50, font().centred(20, 30), font().fit(title, 20, smaller.x - 62), 20, L.ink);
+        kit::text(c, font(), 50, font().centred(20, 30), font().fit(title, 20, smaller.x - (ended_ ? 62 : 104)), 20,
+                  L.ink);
+        if (!ended_) {
+            kit::key_badge(c, L, font(), smaller.x - 42, 30, "R2");
+            if (pad_keys_) { // the pad's place, a ring behind the key or the button
+                const Box b = pad_row()[size_t(pad_col())];
+                c.rounded_rect(b.x - 3, b.y - 3, b.w + 6, b.h + 6, 13, L.accent);
+            }
+        }
         // A small A and a big A; the one that can go no further is faded.
         for (int i = 0; i < 2; i++) {
             const Box b = i == 0 ? smaller : bigger;
@@ -1969,7 +2384,7 @@ private:
 
     struct Held {
         Box box;
-        bool repeat = false;
+        std::string sent; // what it repeats
         uint32_t next = 0;
     };
 
@@ -1979,6 +2394,8 @@ private:
     kit::Scroller list_;
 
     // The editor.
+    Ask ask_ = Ask::None;
+    int ask_focus_ = 0;
     Host draft_;
     int editing_ = -1, field_ = -1, focus_ = 0;
     kit::Keyboard keyboard_;
@@ -1996,6 +2413,11 @@ private:
     int shift_ = 0, ctrl_ = 0, alt_ = 0; // 0 off, 1 for the next key, 2 locked
     uint32_t shift_at_ = 0, ctrl_at_ = 0, alt_at_ = 0;
     std::map<int64_t, Held> held_;
+    int64_t close_finger_ = -2;                   // the finger that came down on Close (-2: none)
+    bool fresh_touch_ = true;                     // the finger came down on the page it is on
+    std::map<kit::Button, std::string> pad_sent_; // what a held direction repeats
+    bool pad_keys_ = false;                       // the pad is on the keyboard
+    int pad_row_ = 2, pad_x_ = 320;
     bool ctrl_down_ = false, alt_down_ = false; // a desktop keyboard's
 
     // Confirmations: 1 close the session, 2 delete the host, 3 replace the key.
@@ -2107,6 +2529,57 @@ int self_test() {
         s.feed("1\r\n2\r\n3\r\n4\r\n$ ");
         s.resize(12, 3);
         check(row_text(s, 2) == "$" && s.cursor_y() == 2 && s.history().size() == 2, "resize keeps the prompt");
+    }
+    { // a smaller width and back: nothing is cut, long lines run on, the cursor keeps its place
+        term::Screen s(12, 4);
+        s.feed("0123456789abcdef\r\nshort\r\n$ ls");
+        s.resize(5, 4);
+        check(row_text(s, 3) == "$ ls" && s.cursor_x() == 4 && s.cursor_y() == 3, "reflow keeps the prompt");
+        check(s.history().size() == 2 && row_text(s, 0) == "abcde" && row_text(s, 1) == "f", "reflow wraps");
+        s.resize(12, 4);
+        check(s.history().empty() && row_text(s, 0) == "0123456789ab" && row_text(s, 1) == "cdef" &&
+                  row_text(s, 2) == "short" && row_text(s, 3) == "$ ls" && s.cursor_x() == 4,
+              "reflow and back");
+        s.resize(20, 4);
+        check(row_text(s, 0) == "0123456789abcdef" && row_text(s, 1) == "short" && s.cursor_y() == 2, "reflow joins");
+        s.feed("x");
+        check(row_text(s, 2) == "$ lsx", "typing after a reflow");
+    }
+    { // wide characters stay whole, a cursor waiting at the edge still wraps, the alternate screen keeps the main one
+        term::Screen s(6, 3);
+        s.feed("a\xe6\x97\xa5\xe6\x9c\xac\xe8\xaa\x9e");
+        s.resize(4, 3);
+        s.resize(9, 3);
+        check(row_text(s, 0) == "a\xe6\x97\xa5\xe6\x9c\xac\xe8\xaa\x9e", "reflow with wide characters");
+        term::Screen e(4, 3);
+        e.feed("abcd");
+        e.resize(2, 3);
+        e.feed("e");
+        check(row_text(e, 1) == "cd" && row_text(e, 2) == "e", "reflow at the edge");
+        term::Screen m(10, 3);
+        m.feed("0123456789XY\x1b[?1049hfull");
+        m.resize(5, 3);
+        m.resize(10, 3);
+        m.feed("\x1b[?1049l!");
+        check(row_text(m, 0) == "0123456789" && row_text(m, 1) == "XY!", "reflow under the alternate screen");
+    }
+    {
+        Host h;
+        h.address = "Server.Local";
+        int found = 0;
+        const std::string known = "# mine\nserver.local ssh-ed25519 A\nserver.local,10.0.0.2 ssh-rsa B\n"
+                                  "server.local.net ssh-ed25519 C\n[server.local]:2222 ssh-ed25519 D\n"
+                                  "@revoked server.local ssh-ed25519 E\n|1|x|y ssh-ed25519 F";
+        check(without_host(known, known_name(h), found) ==
+                      "# mine\n10.0.0.2 ssh-rsa B\nserver.local.net ssh-ed25519 C\n[server.local]:2222 ssh-ed25519 D\n"
+                      "@revoked server.local ssh-ed25519 E\n|1|x|y ssh-ed25519 F" &&
+                  found == 2,
+              "forget one host");
+        h.port = "2222";
+        check(without_host(known, known_name(h), found).find(" D\n") == std::string::npos && found == 1,
+              "forget a host on its port");
+        h.address = "other";
+        check(without_host(known, known_name(h), found) == known && found == 0, "a host with no key");
     }
     {
         int drawn = 0;

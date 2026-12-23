@@ -2332,6 +2332,7 @@ Press a button for loading	Натисніть кнопку для заванта
 Saves the same checkpoint as the game menu, without opening it.	Створює те саме збереження, що й меню гри, не відкриваючи його.
 While playing, hold the button for half a second to load.	Під час гри утримуйте кнопку пів секунди, щоб завантажити.
 Could not load	Не вдалося завантажити
+Made with other updates or mods	Зроблено з іншими оновленнями або модами
 No checkpoint yet	Збережень ще немає
 This game keeps no checkpoints	У цій грі немає збережень стану
 Stick calibration	Калібрування стіків
@@ -2497,3 +2498,97 @@ Local wireless and online play for this game	Локальна бездротов
 Play on alone or return home	Грати наодинці або на головний екран
 Start again from the game's own save	Почати зі збереження самої гри
 Start the game with these settings	Запустити гру з цими налаштуваннями
+Detail distance	Відстань деталізації
+Battle	Бій
+Weak to	Слабкий до
+Not hurt by	Не діє
+Resists	Стійкий до
+Power (move)	Сила
+Attack (stat)	Атака
+Defence (stat)	Захист
+Speed (stat)	Швидкість
+Sp. Atk	Сп. атака
+Sp. Def	Сп. захист
+Egg	Яйце
+Pokédex	Pokédex
+Close companion	Закрити
+Your team shows up here once the game has loaded it.	Ваша команда з'явиться тут, коли гра її завантажить.
+The other side shows up here when a battle starts.	Суперник з'явиться тут, коли почнеться бій.
+Could not open the companion. Your game is unchanged.	Не вдалося відкрити помічника. Гра не змінилася.
+This companion opens when its game runs with DSCore.	Помічник відкривається, коли гра працює в DSCore.
+Updates & mods	Оновлення та моди
+Game update	Оновлення гри
+Extra content	Додатковий вміст
+Add files	Додати файли
+1 mod	1 мод
+{0} mods	Моди: {0}
+Can't be used	Не можна використати
+This file is encrypted. Copy the decrypted file instead.	Цей файл зашифровано. Скопіюйте розшифрований файл.
+This file is damaged. Copy it again.	Цей файл пошкоджено. Скопіюйте його ще раз.
+There is nothing in this mod the game can use.	У цьому моді немає нічого, що гра може використати.
+Send an update, extra content or a mod for this game from your phone, or put it on the card.	Надішліть оновлення, додатковий вміст або мод для цієї гри з телефона чи покладіть на картку.
+Fixes and changes the maker released after the game.	Виправлення та зміни, які автор випустив після виходу гри.
+Extra levels, characters or items made for this game.	Додаткові рівні, персонажі або предмети для цієї гри.
+A change made by fans. Turn it off if the game acts up.	Зміна від фанатів. Вимкніть її, якщо гра працює неправильно.
+Saves made with the update may not work without it.	Збереження, зроблені з оновленням, можуть не працювати без нього.
+Update added to {0}	Оновлення додано: {0}
+Extra content added to {0}	Додатковий вміст додано: {0}
+Mod added to {0}. Turn it on in Updates & mods.	Мод додано: {0}. Увімкніть його в розділі «Оновлення та моди».
+Continue as it was	Продовжити як було
+Start with the new files	Почати з новими файлами
+You left off with other updates or mods. Your in-game saves are kept either way.	Минулого разу були інші оновлення або моди. Ігрові збереження залишаться в будь-якому разі.
+Start without updates and mods	Запустити без оновлень і модів
+This game's update or mods are missing. Open Updates & mods in Game options.	Не знайдено оновлення або модів цієї гри. Відкрийте «Оновлення та моди» у розділі «Параметри гри».
+An update or mod does not fit this game. Turn it off in Updates & mods.	Оновлення або мод не підходить до цієї гри. Вимкніть у розділі «Оновлення та моди».
+This save point was made with other updates or mods. Your game goes on.	Це збереження зроблено з іншими оновленнями або модами. Гра триває.
+You played together after this point.	Після цього моменту ви грали разом.
+Your codes	Ваші коди
+This code can't be used here.	Цей код не можна використати тут.
+Cheats were turned off because the game stopped.	Чіти вимкнено, бо гра зупинилася.
+No cheats were found for this game. Send a code file from Updates & mods in Game options.	Для цієї гри чітів не знайдено. Надішліть файл кодів через «Оновлення та моди» у розділі «Параметри гри».
+Automatic picks the sharpest picture the game can keep up with.	«Автоматично» вибирає найчіткіше зображення, з яким гра справляється.
+Not tried yet	Ще не перевірено
+Fast-forward is off while you play together.	Прискорення вимкнено, поки ви граєте разом.
+Memory is low. Saving your game…	Мало пам’яті. Гра зберігається…
+Memory ran low, so your game was saved.	Пам’яті стало мало, тому гру збережено.
+Memory is low. Save in the game now.	Мало пам’яті. Збережіться у грі зараз.
+Fill screen	Заповнити екран
+In 3D scenes	У 3D-сценах
+Top image	Верхнє зображення
+Border	Рамка
+Use Bezel	Як безель
+Solid color	Один колір
+Choose PNG	Вибрати PNG
+Top	Зверху
+Bottom	Знизу
+Center	По центру
+Camera and tilt speed	Швидкість камери й нахилу
+Stick dead zone	Мертва зона стіка
+Invert camera and tilt	Інверсія камери й нахилу
+Horizontal	По горизонталі
+Vertical	По вертикалі
+Directions	Напрямки
+C-Stick	C-Stick
+D-pad	Хрестовина
+Tilt with left stick	Нахил лівим стіком
+C-Stick with ABXY	C-Stick на ABXY
+Disabled	Вимкнено
+Reset display	Скинути екран
+Reset controls	Скинути керування
+3DS controls	Керування 3DS
+Position and borders	Розташування та рамки
+Restore defaults?	Повернути типові налаштування?
+Border image	Зображення рамки
+Could not save 3DS settings	Не вдалося зберегти налаштування 3DS
+Could not load border image	Не вдалося завантажити зображення рамки
+Add PNGs to frames/3ds	Додайте PNG у frames/3ds
+Fills the screen from the next start of the game	Заповнить екран із наступного запуску гри
+3DS engine	Рушій 3DS
+Not enough space on the card.	На картці недостатньо місця.
+Hosting	Хост
+No emulator for 3DS games is installed on this handheld.	На цій консолі немає емулятора для ігор 3DS.
+This file is for another game: {0}	Цей файл для іншої гри: {0}
+This file is for another game.	Цей файл для іншої гри.
+The game stopped last time with updates or mods on. Without them it starts from the title screen. Your in-game saves are kept.	Минулого разу гра зупинилася з увімкненими оновленнями або модами. Без них гра почнеться з титульного екрана. Ігрові збереження залишаться.
+The update or mods you left off with are gone. Your in-game saves are kept.	Оновлення або модів, з якими ви грали, більше немає. Ігрові збереження залишаться.
+{0} has another version of the game. Both need the same update.	{0}: інша версія гри. Обом потрібне однакове оновлення.

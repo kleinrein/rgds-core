@@ -1,0 +1,161 @@
+--- a/pcsx2/COP2.cpp
++++ b/pcsx2/COP2.cpp
+@@ -15,7 +15,10 @@
+ void VCALLMS()
+ {
+ 	_vu0FinishMicro();
+-	vu0ExecMicro(((cpuRegs.code >> 6) & 0x7FFF));
++	const u32 addr = (cpuRegs.code >> 6) & 0x7FFF;
++	if (vu0CertainMiss(addr))
++		return;
++	vu0ExecMicro(addr);
+ 	//vif0Regs.stat.VEW = false;
+ }
+ 
+--- a/pcsx2/VU0micro.cpp
++++ b/pcsx2/VU0micro.cpp
+@@ -8,6 +8,9 @@
+ #include "VUmicro.h"
+ 
+ #include <cmath>
++#include <cstdio>
++#include <cstdlib>
++#include <cstring>
+ 
+ using namespace R5900;
+ 
+@@ -69,3 +72,105 @@
+ 	_vuExecMicroDebug(VU0);
+ 	CpuVU0->ExecuteBlock(1);
+ }
++
++// RG DS OS: GTA Vice City tests triangles for collisions with two small VU0 programs, one call per triangle: a sphere
++// (0x3a0) and a line (0x20). Most calls miss, and the game then uses only VI01 = 0. A miss that is certain is answered
++// here without starting the program. Anything within the margins below still runs the program, so its own rounding
++// decides. Only the exact program is recognised, by the hash of its code.
++// RGDS_PS2_VU0_MISS: 0 = off, check = run the program as well and count disagreements.
++bool g_vu0MicroChanged = true;
++
++#if defined(ARCH_ARM64)
++static bool vu0IsViceCityCollision()
++{
++	static constexpr u32 SIZE = 0x7a8;
++	alignas(16) static u8 s_known[SIZE];
++	static bool s_have_known = false, s_match = false;
++	if (!g_vu0MicroChanged) [[likely]]
++		return s_match;
++
++	g_vu0MicroChanged = false;
++	if (s_have_known && std::memcmp(s_known, VU0.Micro, SIZE) == 0)
++		return s_match = true;
++
++	u64 hash = 0xcbf29ce484222325ull;
++	for (u32 i = 0; i < SIZE; i += 8)
++	{
++		u64 word;
++		std::memcpy(&word, VU0.Micro + i, 8);
++		hash = (hash ^ word) * 0x100000001b3ull;
++	}
++	s_match = hash == 0x59d591f1b04d415bull;
++	if (s_match)
++	{
++		std::memcpy(s_known, VU0.Micro, SIZE);
++		s_have_known = true;
++	}
++	return s_match;
++}
++
++// 0 = run the program, 1 = outside the triangle's box, 2 = clear of its plane.
++static int vu0TriangleMiss(bool sphere)
++{
++	static constexpr float BOX_MARGIN = 0.25f; // normals and plane distances are coarse fixed point
++	static constexpr float PLANE_MARGIN = 0.01f;
++
++	const float32x4_t a = vcvtq_n_f32_s32(vld1q_s32(VU0.VF[14].SL), 7);
++	const float32x4_t b = vcvtq_n_f32_s32(vld1q_s32(VU0.VF[15].SL), 7);
++	const float32x4_t c = vcvtq_n_f32_s32(vld1q_s32(VU0.VF[16].SL), 7);
++	const float32x4_t low = vminq_f32(vminq_f32(a, b), c);
++	const float32x4_t high = vmaxq_f32(vmaxq_f32(a, b), c);
++	const float32x4_t from = vld1q_f32(VU0.VF[12].F);
++	const float32x4_t to = sphere ? from : vld1q_f32(VU0.VF[13].F);
++	const float reach = sphere ? VU0.VF[12].F[3] : 0.0f;
++	const float32x4_t margin = vdupq_n_f32(reach + BOX_MARGIN);
++	const uint32x4_t outside = vorrq_u32(vcgtq_f32(vminq_f32(from, to), vaddq_f32(high, margin)),
++		vcltq_f32(vmaxq_f32(from, to), vsubq_f32(low, margin)));
++	if (vmaxvq_u32(vsetq_lane_u32(0, outside, 3)))
++		return 1;
++
++	const s32* plane = VU0.VF[17].SL;
++	const float32x4_t normal = vmulq_n_f32(vcvtq_f32_s32(vld1q_s32(plane)), 0.00024414f);
++	const float distance = static_cast<float>(plane[3]) * 0.0078125f;
++	const float32x4_t p = vmulq_f32(normal, from), q = vmulq_f32(normal, to);
++	const float first = vgetq_lane_f32(p, 0) + vgetq_lane_f32(p, 1) + vgetq_lane_f32(p, 2) - distance;
++	const float last = vgetq_lane_f32(q, 0) + vgetq_lane_f32(q, 1) + vgetq_lane_f32(q, 2) - distance;
++	const float clear = reach + PLANE_MARGIN;
++	return ((first > clear && last > clear) || (first < -clear && last < -clear)) ? 2 : 0;
++}
++
++bool vu0CertainMiss(u32 addr)
++{
++	static const char* const s_setting = std::getenv("RGDS_PS2_VU0_MISS");
++	static const bool s_off = s_setting && !std::strcmp(s_setting, "0");
++	static const bool s_check = s_setting && !std::strcmp(s_setting, "check");
++	if (s_off || (addr != 0x3a0 / 8 && addr != 0x20 / 8) || !vu0IsViceCityCollision())
++		return false;
++
++	const bool sphere = addr == 0x3a0 / 8;
++	const int miss = vu0TriangleMiss(sphere);
++	if (s_check) [[unlikely]]
++	{
++		static u32 s_calls[2], s_box[2], s_plane[2], s_hits[2], s_wrong[2];
++		const u32 k = sphere;
++		vu0ExecMicro(addr);
++		_vu0FinishMicro();
++		const bool hit = VU0.VI[1].US[0] != 0;
++		s_calls[k]++;
++		s_box[k] += miss == 1;
++		s_plane[k] += miss == 2;
++		s_hits[k] += hit;
++		s_wrong[k] += hit && miss;
++		if (((s_calls[0] + s_calls[1]) & 0xffff) == 0)
++			std::fprintf(stderr, "vu0 miss: line %u calls %u box %u plane %u hits %u WRONG, sphere %u calls %u box %u plane %u hits %u WRONG\n",
++				s_calls[0], s_box[0], s_plane[0], s_hits[0], s_wrong[0], s_calls[1], s_box[1], s_plane[1], s_hits[1], s_wrong[1]);
++		return true;
++	}
++	if (!miss)
++		return false;
++	VU0.VI[1].UL = 0;
++	return true;
++}
++#else
++bool vu0CertainMiss(u32) { return false; }
++#endif
+--- a/pcsx2/VUmicro.h
++++ b/pcsx2/VUmicro.h
+@@ -171,6 +171,8 @@
+ // VU0
+ extern void vu0ResetRegs();
+ extern void vu0ExecMicro(u32 addr);
++extern bool vu0CertainMiss(u32 addr); // RG DS OS: see VU0micro.cpp
++extern bool g_vu0MicroChanged;
+ extern void vu0Exec(VURegs* VU);
+ extern void _vu0FinishMicro();
+ extern void vu0SyncThin();
+--- a/pcsx2/arm64/microVU-arm64.cpp
++++ b/pcsx2/arm64/microVU-arm64.cpp
+@@ -2241,6 +2241,7 @@
+ 
+ void recMicroVU0::Reset()
+ {
++	g_vu0MicroChanged = true;
+ 	mVUreset(microVU0, true);
+ }
+ 
+@@ -2621,6 +2622,7 @@
+ 
+ void recMicroVU0::Clear(u32 addr, u32 size)
+ {
++	g_vu0MicroChanged = true;
+ 	mVUclear(microVU0, addr, size);
+ }
+ void recMicroVU1::Clear(u32 addr, u32 size)

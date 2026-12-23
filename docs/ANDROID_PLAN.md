@@ -4,6 +4,8 @@ Can RG DS OS run Android games as one more engine? Written 2026-12-21 for the RG
 
 **Recommendation: a per-game native loader (route 1).** Load the game's own arm64 library in a small Linux program and answer the Android calls it makes. It needs no kernel change, no compositor and no Android in memory. The price is that every game needs its own small profile, so this is a way to run chosen games, not "Android support" for any APK.
 
+**Changed goal, 2026-12-22:** the owner wants every APK to open. Route 1 cannot do that; only a real Android (route 3) comes close. Route 1 stays as the fast path for chosen games. See [Opening every APK](#opening-every-apk).
+
 [Comparison](#comparison) · [Route 1](#route-1-per-game-loader) · [Route 2](#route-2-android-translation-layer) · [Route 3](#route-3-android-in-a-container) · [The proof](#the-proof) · [Vice City](#gta-vice-city) · [Next steps](#next-steps)
 
 ## Comparison
@@ -56,8 +58,39 @@ The kernel built for RG DS OS (7.2.7, its generated `.config`) has:
 
 - All of that could be switched on, but it grows the kernel that was trimmed for boot time.
 - A slot holds [768 MiB](OS.md#card-layout) and an update package 512 MiB, so the images could only be downloaded to the data partition.
-- Memory rules it out on the Plus. I found no measured idle figure for Waydroid. User reports describe trouble far above 1 GB: [slow on a 2 GB box](https://forum.armbian.com/topic/57654-what-hardware-will-comfortably-run-waydroid/), and [apps killed on a phone with about 2.9 GB](https://forums.puri.sm/t/waydroid-under-memory-pressure/30316).
+- Memory is the main risk on the Plus, but the first version of this plan was wrong to say it rules the route out. [Google's minimum](https://developer.android.com/guide/topics/androidgo) is 1 GB for Android 11 and 12 and 2 GB for 13. Waydroid's current images are Android 13. I found no measured idle figure for a container. User reports describe trouble above 1 GB: [slow on a 2 GB box](https://forum.armbian.com/topic/57654-what-hardware-will-comfortably-run-waydroid/), and [apps killed on a phone with about 2.9 GB](https://forums.puri.sm/t/waydroid-under-memory-pressure/30316).
 - Starting it means booting Android. Tens of seconds is an estimate, not a measurement.
+
+## Opening every APK
+
+- **RG DS (3 GB):** it is sold with Android, and a tester's unit has stock Android on its eMMC, which RG DS OS [never writes](OS.md#card-layout). Starting without our card should therefore give a full Android already. A "Restart to Android" entry in the menu would need work in U-Boot and has not been tried.
+- **RG DS Plus (1 GB):** listings describe it as Linux only, so Android has to come from us: an Android 11 or 12 container, tuned for low memory, with the launcher stopped while it runs.
+- **Still missing for a container:** the kernel options above, a way to show Android's picture on our panels without a compositor, touch and pad input, sound, and where a 0.7-1 GB image lives.
+- **Never everything:** apps that need Google Play services or its integrity check, a newer Android, or more memory than is left will fail in any of these.
+
+### The Android shelf
+
+The owner wants Android as a system in the library, with "Restart to Android" only as an extra. Proposed, nothing built:
+
+- APKs go in `roms/android` and show with their own name and icon.
+- Picking one installs it the first time, starts Android in the container and opens that app full screen. Android's own home screen stays hidden.
+- The Home menu, sleep, volume and Return home work as in other systems. Return home stops Android on the Plus to free its memory; the RG DS may be able to keep it paused.
+- Android is an optional download to the data partition, not part of the OS image.
+- A game with a loader profile can use route 1 instead, without starting Android.
+
+How it would fit together (a design; only the kernel options were checked, in our built `.config`):
+
+| Part | Plan |
+| --- | --- |
+| Kernel | Add binder and binderfs, `BPF_SYSCALL` with cgroup BPF, and `NETFILTER` for networking. Namespaces, memcg, PSI, overlayfs, squashfs, memfd and dma-buf heaps are already on |
+| Android | Android 11 or 12 system image, read-only, in its own namespaces, with a writable data folder on the card |
+| Graphics | Mesa's Panfrost built for Android, with `gbm_gralloc`; the apps draw on the real GPU |
+| Screens | First choice: Android's `drm_hwcomposer` drives the panels directly while the launcher has let go of them. Fallback: Waydroid's Wayland output into a minimal compositor such as `cage`. No source found shows the first choice working in a container |
+| Input | Pass the touch panels and pad through as input devices, with a key layout file; the Home button stays with us |
+| Sound | An audio HAL that writes to our ALSA device |
+| Launcher | A small helper installs the APK (`pm install`), opens it (`am start`), notices when it closes, and pauses or stops the container |
+
+First test: start such an image in the VM with 1 GB of memory and measure what is left for a game.
 
 ## The proof
 

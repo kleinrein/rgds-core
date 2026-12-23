@@ -1,8 +1,8 @@
 # Networking
 
-Copy files from a PC or home server, see friends' handhelds nearby, and play DS games together.
+Copy files from a PC or home server, see friends' handhelds nearby, and play DS and 3DS games together.
 
-[Files and network places](#files-and-network-places) · [Nearby](#nearby) · [Playing together](#playing-ds-together) ·
+[Files and network places](#files-and-network-places) · [Nearby](#nearby) · [Playing together](#playing-together) ·
 [How it works](#how-it-works) · [Radio rules](#shared-radio-rules)
 
 | To | Use |
@@ -161,14 +161,22 @@ You can keep your existing save and friend code.
 
 For local multiplayer, use [Nearby](#nearby). A Nearby session takes priority for that launch.
 
-## Playing DS together
+## Playing together
 
-A friend's Nearby row has **Play** (invite them to one of your DS games) and **Join** (their game is waiting).
-Both need the same game, matched by ROM header. During a session save states and fast forward are off.
+A friend's Nearby row has **Play** (invite them to one of your games) and **Join** (their game is waiting).
+Both need the same DS game, matched by ROM header. During a session save states and fast forward are off.
 
-**Play** also lists the two [3DS wireless preview games](3DS.md#two-player-local-wireless-preview)
-when available. They use an accepted invitation and the direct link. **Join** on
-the shared Wi-Fi remains a DS feature.
+**Play** also lists your [3DS games with local play](3DS.md#two-player-local-wireless-preview), two players at a time.
+They need an accepted invitation and the direct link. **Join** on the shared Wi-Fi remains a DS feature.
+
+- Both need the same 3DS game with the same update, or both without one. If they differ, both are told.
+- Mods and cheats are off for that launch. Extra content stays on.
+- Games below **Not tried yet** have not run together on your handheld. They leave that group after a minute
+  of being connected.
+- After a session, a checkpoint from before it is [not loaded without asking](SAVES.md#checkpoints-and-starting).
+
+**The full 3DS list, the version check and playing a 3DS game over the direct link have not been tried between two
+handhelds yet.**
 
 ### The direct link
 
@@ -216,6 +224,9 @@ These are on the device root, not per profile. The card is exFAT, so only posses
 - Files in `<profile>/nearby/`: `key`, `friends.tsv`, `settings.ini`, `stamps.tsv`. The album stays local.
   Each saved friend's key maps to the latest date seen, a day count and the last accepted invite's DS header ID.
   Forgetting a friend removes the card. Stamps never record strangers.
+- 3DS games are matched by `CTR` and the last eight digits of the title ID, followed by `-` and the update's version when
+  one is on (`src/platform/ctr_wireless.hpp`). `<profile>/nearby/played.tsv` holds the ones that have been connected for
+  60 seconds.
 - Join matches `game code-header CRC` and reads `session/twin-waiting`. Play sends a ticket in
   `session/play-together.ini`.
 

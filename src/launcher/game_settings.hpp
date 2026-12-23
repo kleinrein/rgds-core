@@ -148,6 +148,8 @@ void App::save_ds_setting(const std::string& key, const std::string& value) {
 
 void App::rescan_games(bool stay) {
     stop_library_scan();
+    nearby.game_ids.clear(); // a 3DS game's update may be new
+    nearby.updates.clear();
     library_bytes.clear();
     library_eof = false;
     library_ready = false;
@@ -199,7 +201,7 @@ void App::load_net_session() {
             player.me = value.substr(b + 1) == "1";
         }
         if (player.name.empty()) {
-            player.name = "DS";
+            player.name = play_system() == "3ds" ? "3DS" : "DS";
         }
         net_players.push_back(player);
     }
@@ -247,7 +249,9 @@ void App::play_together_action() {
 void App::leave_session() {
     show_picker("Leave the session", {"Stay in the session", "Play on alone", "Return home"}, 0, [this](int n) {
         if (n == 1) {
-            save_ds_setting("wireless", 0);
+            if (play_system() != "3ds") { // whose sessions are for one start only
+                save_ds_setting("wireless", 0);
+            }
             menu_request("relaunch:wireless-off");
         } else if (n == 2) {
             menu_request("quit");
@@ -264,7 +268,9 @@ void App::play_together_top(SDL_Renderer* r, int y) {
         const int others = int(std::count_if(net_players.begin(), net_players.end(), [](auto& p) { return !p.me; }));
         centered(r,
                  others == 0
-                     ? (host ? "Hosting, waiting for another DS" : "In a session, waiting for the host")
+                     ? (!host                    ? "In a session, waiting for the host"
+                        : play_system() == "3ds" ? "Hosting"
+                                                 : "Hosting, waiting for another DS")
                      : (host ? "Hosting" : "Joined") + std::string("  ·  ") + std::to_string(others + 1) + " players",
                  y + 218, 1, "muted");
         int row = y + 254;

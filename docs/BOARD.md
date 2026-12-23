@@ -88,7 +88,7 @@ In `board/rgds/linux-patches`; the numeric prefix sets the order. They are appli
 | `7-rgds-0001` | DSI can probe asynchronously | Both |
 | `7-rgds-0002` | VOP2 starts both video ports in step | Both |
 
-The RK817 boot check uses the board’s own capacity table. Patch 010 skips the voltage comparison after a failed read or outside the 3.00–4.35 V design range. It uses the saved estimate if the counter read also fails. On battery, the cap uses a 100 mV sag allowance and a ten-percentage-point tolerance. This is a heuristic. Cold and aged packs can sag more. After changing kernel patches, apply them to the cached kernel tree and run `linux-rebuild`, or start with a clean kernel tree. An incremental image build alone can reuse an old kernel.
+The RK817 boot check uses the board’s own capacity table. Patch 010 skips the voltage comparison after a failed read or outside the 3.00–4.35 V design range. It uses the saved estimate if the counter read also fails. The cap has a ten-percentage-point tolerance and allows 100 mV of sag while the battery carries the load. Patch 011 applies it with a charger connected too, without the sag allowance while the battery takes charge: a battery too flat to start the handheld only boots on a charger. This is a heuristic. Cold and aged packs can sag more. After changing kernel patches, apply them to the cached kernel tree and run `linux-rebuild`, or start with a clean kernel tree. An incremental image build alone can reuse an old kernel.
 
 ## Device trees
 
@@ -132,6 +132,7 @@ The stick maths is ROCKNIX's (`rgds_pad_axes.h`, checked by `tests/test_rgds_pad
 
 - Each video port has its own PLL at 126.4 MHz (VOP0 on HPLL, VOP1 on VPLL); the porches give 60.0013 Hz. Mainline's shared PLL and 59.6 Hz timings are the likely cause of screens blanking on touch.
 - `panel-generic-dsi.c` powers panels from probe (`early_power`), so their delays overlap.
+- In a panel table, `wait=` is decimal milliseconds, like `delays=`; `seq=`, `dcs=`, `data=` and `read=` are hex. Every wait adds to each wake, once per panel.
 - `7-rgds-0002` holds the second port until the first one's frame start, so both screens show a frame at the same vblank (`vop2.in_step`, `vop2.in_step_delay_us`).
 - `os/device-bench/vblank_phase.c` measures the offset between the panels.
 

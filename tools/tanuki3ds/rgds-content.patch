@@ -1,0 +1,2264 @@
+diff --git a/src/3ds.c b/src/3ds.c
+index 4b1293a..746f6b9 100644
+--- a/src/3ds.c
++++ b/src/3ds.c
+@@ -2,12 +2,16 @@
+ 
+ #include <stdlib.h>
+ #include <string.h>
++#include <strings.h>
+ #include <time.h>
++#include <unistd.h>
+ 
+ #include "audio/aac.h"
+ #include "cpu.h"
++#include "kernel/content.h"
+ #include "kernel/loader.h"
+ #include "kernel/svc_types.h"
++#include "rgds_ext.h"
+ 
+ bool e3ds_init(E3DS* s, char* romfile) {
+     memset(s, 0, sizeof *s);
+@@ -28,15 +32,22 @@ bool e3ds_init(E3DS* s, char* romfile) {
+         e3ds_destroy(s);
+         return false;
+     }
+-    if (!strcmp(ext, ".elf") || !strcmp(ext, ".axf")) {
++    if (!content_open(s, romfile)) {
++        // the runtime knows this code: the game itself is not at fault
++        fflush(nullptr);
++        _exit(4);
++    }
++    if (!strcasecmp(ext, ".elf") || !strcasecmp(ext, ".axf")) {
+         entrypoint = load_elf(s, romfile);
+-    } else if (!strcmp(ext, ".3ds") || !strcmp(ext, ".cci") ||
+-               !strcmp(ext, ".ncsd")) {
++    } else if (!strcasecmp(ext, ".3ds") || !strcasecmp(ext, ".cci") ||
++               !strcasecmp(ext, ".ncsd")) {
+         entrypoint = load_ncsd(s, romfile);
+-    } else if (!strcmp(ext, ".cxi") || !strcmp(ext, ".app") ||
+-               !strcmp(ext, ".ncch")) {
++    } else if (!strcasecmp(ext, ".cxi") || !strcasecmp(ext, ".app") ||
++               !strcasecmp(ext, ".ncch")) {
+         entrypoint = load_ncch(s, romfile, 0);
+-    } else if (!strcmp(ext, ".3dsx")) {
++    } else if (!strcasecmp(ext, ".cia")) {
++        entrypoint = load_cia(s, romfile);
++    } else if (!strcasecmp(ext, ".3dsx")) {
+         entrypoint = load_3dsx(s, romfile);
+     } else {
+         lerror("unsupported file format");
+@@ -92,6 +103,7 @@ void e3ds_destroy(E3DS* s) {
+     }
+ 
+     fs_close_all_files(s);
++    content_close();
+ 
+     if (s->romimage.fp) fclose(s->romimage.fp);
+ 
+@@ -120,6 +132,7 @@ void e3ds_update_datetime(E3DS* s) {
+ 
+ void e3ds_run_frame(E3DS* s) {
+     wireless_tick(s);
++    cheats_frame(s);
+     while (!s->frame_complete) {
+         e3ds_restore_context(s);
+         if (!s->cpu.halt) {
+diff --git a/src/kernel/content.c b/src/kernel/content.c
+new file mode 100644
+index 0000000..729ece1
+--- /dev/null
++++ b/src/kernel/content.c
+@@ -0,0 +1,864 @@
++#include "content.h"
++
++#include <fcntl.h>
++#include <stdarg.h>
++#include <strings.h>
++#include <sys/stat.h>
++#include <unistd.h>
++#include <xxh3.h>
++
++#include "kernel/memory.h"
++#include "kernel/romfs.h"
++#include "rgds_ext.h"
++
++#define TEXT_MAX 65536
++#define MODS_MAX 32
++#define EXTRAS_MAX 256
++#define CONTENTS_MAX 1024
++#define TMD_MAX 65536
++#define CODE_MAX FCRAM_SIZE
++#define EXHEADER_SIZE 0x400
++#define EXEFS_HEADER 0x200 // its files start after it
++
++#define TITLE_UPDATE 0x0004'000Eull
++#define TITLE_EXTRA 0x0004'008Cull
++
++typedef struct {
++    int fd;
++    u64 at;
++    NCCHHeader header;
++    u8 exheader[EXHEADER_SIZE];
++    ExeFSHeader exefs;
++} Ncch;
++
++static struct {
++    int game_fd;
++    bool has_game;
++    Ncch game;
++
++    char* text;
++    u32 text_len;
++    char* mods[MODS_MAX];
++    u32 nmods;
++    bool has_update;
++    Cia update;
++    Ncch update_ncch;
++    Cia* extras;
++    u32 nextras;
++
++    RomFS romfs[2]; // the game's and the update's
++    bool update_romfs;
++
++    Program program;
++    u64 boot_hash;
++} g = {.game_fd = -1};
++
++bool content_fail(const char* fmt, ...) {
++    va_list args;
++    va_start(args, fmt);
++    fputs("rgds content: ", stderr);
++    vfprintf(stderr, fmt, args);
++    fputc('\n', stderr);
++    va_end(args);
++    return false;
++}
++
++static bool read_at(int fd, void* out, u64 size, u64 at) {
++    for (u8* p = out; size;) {
++        ssize_t n = pread(fd, p, size, at);
++        if (n <= 0) return false;
++        p += n;
++        at += n;
++        size -= n;
++    }
++    return true;
++}
++
++static u64 file_size(int fd) {
++    struct stat st;
++    return fstat(fd, &st) || !S_ISREG(st.st_mode) ? 0 : st.st_size;
++}
++
++// ---- CIA
++
++static u64 big(const u8* p, int bytes) {
++    u64 v = 0;
++    while (bytes--) v = v << 8 | *p++;
++    return v;
++}
++
++// tickets and title metadata begin with a signature, as long as its type says
++static u32 signature_size(const u8* p) {
++    switch (big(p, 4)) {
++        case 0x10000:
++        case 0x10003:
++            return 0x240;
++        case 0x10001:
++        case 0x10004:
++            return 0x140;
++        case 0x10002:
++        case 0x10005:
++            return 0x80;
++        default:
++            return 0;
++    }
++}
++
++static bool cia_read(Cia* cia, u8* tmd) {
++    struct {
++        u32 header_size;
++        u16 type, version;
++        u32 certs, ticket, tmd, meta;
++        u64 content;
++        u8 present[0x2000];
++    } h;
++    static_assert(sizeof h == 0x2020);
++    u64 size = file_size(cia->fd);
++    if (!read_at(cia->fd, &h, sizeof h, 0) || h.header_size != sizeof h) return false;
++    #define ALIGN64(x) (((u64) (x) + 63) & ~63ull)
++    u64 ticket_at = ALIGN64(sizeof h) + ALIGN64(h.certs);
++    u64 tmd_at = ticket_at + ALIGN64(h.ticket);
++    u64 at = tmd_at + ALIGN64(h.tmd);
++    #undef ALIGN64
++
++    if (h.tmd < 4 || h.tmd > TMD_MAX || !read_at(cia->fd, tmd, h.tmd, tmd_at)) return false;
++    u32 sig = signature_size(tmd);
++    if (!sig || h.tmd < sig + 0x9C4) return false;
++    const u8* t = tmd + sig;
++    cia->title = big(t + 0x4C, 8);
++    cia->title_type = big(t + 0x54, 4);
++    cia->version = big(t + 0x9C, 2);
++    cia->count = big(t + 0x9E, 2);
++    if (!cia->count || cia->count > CONTENTS_MAX || h.tmd < sig + 0x9C4 + cia->count * 0x30) return false;
++    cia->contents = calloc(cia->count, sizeof *cia->contents);
++    for (u32 i = 0; i < cia->count; i++) {
++        const u8* r = t + 0x9C4 + i * 0x30;
++        CiaContent* c = &cia->contents[i];
++        c->id = big(r, 4);
++        c->index = big(r + 4, 2);
++        c->type = big(r + 6, 2);
++        c->size = big(r + 8, 8);
++        c->present = h.present[c->index >> 3] & (0x80 >> (c->index & 7));
++        if (!c->present) continue;
++        c->at = at;
++        if (at > size || c->size > size - at) return false;
++        at += c->size;
++    }
++
++    u8 ticket[0x240 + 0xA8];
++    if (h.ticket >= 4 && read_at(cia->fd, ticket, 4, ticket_at)) {
++        u32 body = signature_size(ticket);
++        if (body && h.ticket >= body + 0xA8 && read_at(cia->fd, ticket, body + 0xA8, ticket_at)) {
++            cia->ticket_id = big(ticket + body + 0x90, 8);
++            cia->ticket_version = big(ticket + body + 0xA6, 2);
++        }
++    }
++    cia->ticket_size = h.ticket;
++    return true;
++}
++
++bool cia_open(const char* path, Cia* cia) {
++    *cia = (Cia) {.fd = open(path, O_RDONLY | O_CLOEXEC)};
++    if (cia->fd < 0) return content_fail("could not open %s", path);
++    u8* tmd = malloc(TMD_MAX);
++    bool ok = cia_read(cia, tmd);
++    free(tmd);
++    if (!ok) {
++        cia_close(cia);
++        return content_fail("damaged: %s", path);
++    }
++    return true;
++}
++
++void cia_close(Cia* cia) {
++    if (cia->fd >= 0) close(cia->fd);
++    free(cia->contents);
++    *cia = (Cia) {.fd = -1};
++}
++
++static const CiaContent* cia_content(const Cia* cia, u32 index) {
++    for (u32 i = 0; i < cia->count; i++)
++        if (cia->contents[i].index == index && cia->contents[i].present) return &cia->contents[i];
++    return nullptr;
++}
++
++// ---- NCCH
++
++static bool ncch_read(int fd, u64 at, Ncch* n) {
++    *n = (Ncch) {.fd = fd, .at = at};
++    if (!read_at(fd, &n->header, sizeof n->header, at) || memcmp(n->header.magic, "NCCH", 4)) return false;
++    if (n->header.exheader_size && !read_at(fd, n->exheader, EXHEADER_SIZE, at + sizeof n->header))
++        return false;
++    if (n->header.exefs.size &&
++        !read_at(fd, &n->exefs, sizeof n->exefs, at + n->header.exefs.offset * 0x200ull))
++        return false;
++    return true;
++}
++
++// Some decrypted files still carry the mark of an encrypted one: then the extended header tells, whose
++// two program ids are only the same in the clear.
++static bool ncch_encrypted(const Ncch* n) {
++    if (n->header.flags[7] & BIT(2)) return false;
++    return !n->header.exheader_size || memcmp(&n->exheader[0x1C8], &n->exheader[0x200], 8);
++}
++
++static bool ncch_has_romfs(const Ncch* n) {
++    return n->header.romfs.size * 0x200ull > ROMFS_LEVEL3;
++}
++
++static bool ncch_romfs(const Ncch* n, RomFS* r) {
++    if (!ncch_has_romfs(n)) return false;
++    return romfs_open(r, n->fd, n->at + n->header.romfs.offset * 0x200ull + ROMFS_LEVEL3,
++                      n->header.romfs.size * 0x200ull - ROMFS_LEVEL3);
++}
++
++static int exefs_find(const ExeFSHeader* h, const char* name) {
++    for (int i = 0; i < countof(h->file); i++)
++        if (h->file[i].size && !strncmp(h->file[i].name, name, sizeof h->file[i].name)) return i;
++    return -1;
++}
++
++// ---- code
++
++static u8* lzssrev_decompress(const u8* in, u32 src_size, u32* dst_size) {
++    if (src_size < 8) return nullptr;
++    u32 footer, more;
++    memcpy(&footer, in + src_size - 8, 4);
++    memcpy(&more, in + src_size - 4, 4);
++    u32 packed = footer & MASK(24), skip = footer >> 24;
++    if (packed > src_size || skip > packed || more > CODE_MAX - src_size) return nullptr;
++    u32 total = src_size + more;
++    u8* out = malloc(total);
++    memcpy(out, in, src_size);
++
++    // backwards and in place; positions are one past the byte they stand for
++    u32 src = src_size - skip, dst = total, fin = src_size - packed + 1;
++    u8 flags = 0;
++    int count = 0;
++    while (src > fin) {
++        if (count == 0) {
++            flags = out[--src];
++            count = 8;
++        }
++        if (flags & 0x80) {
++            if (src < 2) goto broken;
++            src -= 2;
++            u32 disp = out[src] | out[src + 1] << 8;
++            u32 len = (disp >> 12) + 3;
++            disp = (disp & 0xfff) + 3;
++            if (len > dst || disp > total - dst) goto broken;
++            for (; len; len--, dst--) out[dst - 1] = out[dst - 1 + disp];
++        } else {
++            if (!src || !dst) goto broken;
++            out[--dst] = out[--src];
++        }
++        flags <<= 1;
++        count--;
++    }
++    *dst_size = total;
++    return out;
++
++broken:
++    free(out);
++    return nullptr;
++}
++
++static bool program_load(const Ncch* n, Program* p) {
++    int i = exefs_find(&n->exefs, ".code");
++    if (i < 0 || !n->header.exheader_size || n->exefs.file[i].size > CODE_MAX) return false;
++    memcpy(&p->exheader, n->exheader, sizeof p->exheader);
++    p->size = n->exefs.file[i].size;
++    p->code = malloc(p->size);
++    u64 at = n->at + n->header.exefs.offset * 0x200ull + EXEFS_HEADER + n->exefs.file[i].offset;
++    if (!read_at(n->fd, p->code, p->size, at)) return false;
++    if (p->exheader.sci.flags.compressed) {
++        u8* code = lzssrev_decompress(p->code, p->size, &p->size);
++        free(p->code);
++        p->code = code;
++    }
++    return p->code;
++}
++
++u32 program_vaddr(const Program* p, int seg) {
++    auto sci = &p->exheader.sci;
++    return seg == SEG_TEXT ? sci->text.vaddr : seg == SEG_RODATA ? sci->rodata.vaddr : sci->data.vaddr;
++}
++
++u32 program_pages(const Program* p, int seg) {
++    auto sci = &p->exheader.sci;
++    return seg == SEG_TEXT ? sci->text.pages : seg == SEG_RODATA ? sci->rodata.pages : sci->data.pages;
++}
++
++// A mod may use the end of a segment's last page, which the game itself leaves empty.
++const u8* program_segment(const Program* p, int seg, u32* size) {
++    auto sci = &p->exheader.sci;
++    u32 used = seg == SEG_TEXT ? sci->text.size : seg == SEG_RODATA ? sci->rodata.size : sci->data.size;
++    u32 whole = program_pages(p, seg) * PAGE_SIZE;
++    if (p->patched || used > whole) used = whole;
++    u32 at = 0;
++    for (int i = 0; i < seg; i++) at += program_pages(p, i) * PAGE_SIZE;
++    u32 left = at < p->size ? p->size - at : 0;
++    *size = used < left ? used : left;
++    return p->code + (*size ? at : 0);
++}
++
++static bool program_fits(const Program* p) {
++    auto sci = &p->exheader.sci;
++    u64 total = (u64) sci->bss + sci->stacksz;
++    if (sci->stacksz > STACK_BASE) return false;
++    for (int i = 0; i < SEG_COUNT; i++) {
++        u64 size = program_pages(p, i) * (u64) PAGE_SIZE;
++        total += size;
++        if (i == SEG_DATA) size += sci->bss;
++        if (program_vaddr(p, i) % PAGE_SIZE || program_vaddr(p, i) + size > STACK_BASE - sci->stacksz)
++            return false;
++    }
++    return total <= FCRAM_SIZE;
++}
++
++static u32 crc32(const u8* p, u64 size) {
++    u32 crc = ~0u;
++    while (size--) {
++        crc ^= *p++;
++        for (int i = 0; i < 8; i++) crc = crc >> 1 ^ (crc & 1 ? 0xedb8'8320 : 0);
++    }
++    return ~crc;
++}
++
++// Patches are made for the code as it lies in memory, whole pages, which can end after the file does.
++static bool program_grow(Program* p, u64 size) {
++    u64 most = 0;
++    for (int i = 0; i < SEG_COUNT; i++) most += program_pages(p, i) * (u64) PAGE_SIZE;
++    if (size <= p->size) return true;
++    if (size > most || size > CODE_MAX) return false;
++    p->code = realloc(p->code, size);
++    memset(p->code + p->size, 0, size - p->size);
++    p->size = size;
++    return true;
++}
++
++static bool apply_ips(Program* p, const u8* ips, u32 size) {
++    if (size < 8 || memcmp(ips, "PATCH", 5)) return false;
++    u32 at = 5;
++    while (size - at >= 3) {
++        if (!memcmp(ips + at, "EOF", 3)) return true;
++        if (size - at < 5) return false;
++        u32 to = big(ips + at, 3), n = big(ips + at + 3, 2);
++        at += 5;
++        bool run = !n;
++        if (run) {
++            if (size - at < 3) return false;
++            n = big(ips + at, 2);
++            at += 2;
++        } else if (size - at < n) {
++            return false;
++        }
++        if (!program_grow(p, to + n)) return false;
++        if (run) memset(p->code + to, ips[at], n);
++        else memcpy(p->code + to, ips + at, n);
++        at += run ? 1 : n;
++    }
++    return false;
++}
++
++static bool bps_number(const u8** p, const u8* end, u64* out) {
++    u64 value = 0, shift = 1;
++    while (*p < end && shift < BITL(56)) {
++        u8 x = *(*p)++;
++        value += (x & 0x7f) * shift;
++        if (x & 0x80) {
++            *out = value;
++            return true;
++        }
++        shift <<= 7;
++        value += shift;
++    }
++    return false;
++}
++
++static bool apply_bps(Program* p, const u8* bps, u32 size) {
++    if (size < 4 + 12 || memcmp(bps, "BPS1", 4)) return false;
++    const u8 *at = bps + 4, *end = bps + size - 12;
++    u32 crc[3]; // source, target, patch
++    memcpy(crc, end, sizeof crc);
++    if (crc32(bps, size - 4) != crc[2]) return false;
++    u64 source, target, note;
++    if (!bps_number(&at, end, &source) || !bps_number(&at, end, &target) || !bps_number(&at, end, &note) ||
++        note > (u64) (end - at) || !program_grow(p, source) || target > CODE_MAX)
++        return false;
++    at += note;
++    if (crc32(p->code, source) != crc[0]) return false;
++
++    u8* out = malloc(target ? target : 1);
++    u64 done = 0, from_source = 0, from_target = 0;
++    bool ok = true;
++    while (ok && at < end) {
++        u64 n;
++        ok = bps_number(&at, end, &n);
++        if (!ok) break;
++        int action = n & 3;
++        n = (n >> 2) + 1;
++        ok = n <= target - done;
++        if (!ok) break;
++        if (action == 0) {
++            ok = done + n <= source;
++            if (ok) memcpy(out + done, p->code + done, n);
++        } else if (action == 1) {
++            ok = n <= (u64) (end - at);
++            if (ok) memcpy(out + done, at, n);
++            at += ok ? n : 0;
++        } else {
++            u64 move;
++            ok = bps_number(&at, end, &move);
++            if (!ok) break;
++            u64* from = action == 2 ? &from_source : &from_target;
++            *from += move & 1 ? -(move >> 1) : move >> 1;
++            // below zero is far above any size
++            ok = action == 2 ? *from <= source && n <= source - *from : *from < done;
++            if (!ok) break;
++            if (action == 2) memcpy(out + done, p->code + *from, n);
++            else // its own output, which it may still be writing
++                for (u64 i = 0; i < n; i++) out[done + i] = out[*from + i];
++            *from += n;
++        }
++        done += n;
++    }
++    if (!ok || done != target || crc32(out, target) != crc[1]) {
++        free(out);
++        return false;
++    }
++    free(p->code);
++    p->code = out;
++    p->size = target;
++    return true;
++}
++
++// a file of a mod, at its top or in its exefs folder; null when it has none
++static u8* mod_file(const char* mod, const char* name, u32* size) {
++    static const char* const folders[] = {"", "exefs/"};
++    for (int i = 0; i < countof(folders); i++) {
++        char path[1200];
++        snprintf(path, sizeof path, "%s/%s%s", mod, folders[i], name);
++        int fd = open(path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
++        if (fd < 0) continue;
++        u64 n = file_size(fd);
++        u8* p = n && n <= CODE_MAX ? malloc(n) : nullptr;
++        if (p && !read_at(fd, p, n, 0)) {
++            free(p);
++            p = nullptr;
++        }
++        close(fd);
++        // there but unreadable: an empty file, which nothing accepts
++        *size = p ? n : 0;
++        return p ? p : calloc(1, 1);
++    }
++    return nullptr;
++}
++
++static bool program_mod(Program* p, const char* mod) {
++    u32 size;
++    u8* file = mod_file(mod, "exheader.bin", &size);
++    if (file) {
++        bool ok = size >= EXHEADER_SIZE;
++        if (ok) memcpy(&p->exheader, file, sizeof p->exheader);
++        free(file);
++        if (!ok) return content_fail("exheader.bin can't be used: %s", mod);
++        p->patched = true;
++    }
++    file = mod_file(mod, "code.bin", &size);
++    if (file) {
++        if (!size) {
++            free(file);
++            return content_fail("code.bin can't be used: %s", mod);
++        }
++        free(p->code);
++        p->code = file;
++        p->size = size;
++        p->patched = true;
++    }
++    bool ips = true;
++    file = mod_file(mod, "code.ips", &size);
++    if (!file) {
++        ips = false;
++        file = mod_file(mod, "code.bps", &size);
++    }
++    if (file) {
++        bool ok = ips ? apply_ips(p, file, size) : apply_bps(p, file, size);
++        free(file);
++        if (!ok) return content_fail("%s does not fit this game: %s", ips ? "code.ips" : "code.bps", mod);
++        p->patched = true;
++    }
++    return true;
++}
++
++static bool mod_has_code(const char* mod) {
++    static const char* const names[] = {"exheader.bin", "code.bin", "code.ips", "code.bps"};
++    for (int i = 0; i < countof(names); i++) {
++        u32 size;
++        u8* file = mod_file(mod, names[i], &size);
++        free(file);
++        if (file) return true;
++    }
++    return false;
++}
++
++static bool program_build(void) {
++    Program p = {};
++    bool ok = program_load(g.has_update ? &g.update_ncch : &g.game, &p);
++    if (!ok) content_fail("the program can't be read");
++    for (u32 i = 0; i < g.nmods && ok; i++) ok = program_mod(&p, g.mods[i]);
++    if (ok && !program_fits(&p)) ok = content_fail("the program does not fit in memory");
++    if (ok) g.program = p;
++    else free(p.code);
++    return ok;
++}
++
++const Program* content_program(void) {
++    if (!g.program.code && (!g.has_game || !program_build())) return nullptr;
++    return &g.program;
++}
++
++void content_program_free(void) {
++    free(g.program.code);
++    g.program = (Program) {};
++}
++
++bool content_code_read(u32 vaddr, void* out, u32 size) {
++    const Program* p = content_program();
++    if (!p) return false;
++    u8* to = out;
++    while (size) {
++        int seg = 0;
++        u32 at = 0, whole = 0;
++        for (; seg < SEG_COUNT; seg++) {
++            at = vaddr - program_vaddr(p, seg);
++            whole = program_pages(p, seg) * PAGE_SIZE;
++            if (at < whole) break;
++        }
++        if (seg == SEG_COUNT) return false;
++        u32 n = size < whole - at ? size : whole - at, have;
++        const u8* bytes = program_segment(p, seg, &have);
++        have = have > at ? have - at : 0;
++        if (have > n) have = n;
++        memcpy(to, bytes + at, have);
++        memset(to + have, 0, n - have);
++        to += n;
++        vaddr += n;
++        size -= n;
++    }
++    return true;
++}
++
++// ---- the game and what goes with it
++
++static bool ends_with(const char* path, const char* ext) {
++    const char* dot = strrchr(path, '.');
++    return dot && !strcasecmp(dot, ext);
++}
++
++static bool find_game(const char* rom, u64* at) {
++    *at = 0;
++    if (ends_with(rom, ".cia")) {
++        Cia cia;
++        if (!cia_open(rom, &cia)) return false;
++        const CiaContent* c = cia_content(&cia, 0);
++        if (c) *at = c->at;
++        cia_close(&cia);
++        return c || content_fail("damaged: %s", rom);
++    }
++    if (ends_with(rom, ".3ds") || ends_with(rom, ".cci") || ends_with(rom, ".ncsd")) {
++        NCSDHeader h;
++        if (!read_at(g.game_fd, &h, sizeof h, 0) || memcmp(h.magic, "NCSD", 4)) return false;
++        *at = h.part[0].offset * 0x200ull;
++        return true;
++    }
++    return ends_with(rom, ".cxi") || ends_with(rom, ".app") || ends_with(rom, ".ncch");
++}
++
++bool content_game(u64* at) {
++    *at = g.game.at;
++    return g.has_game;
++}
++
++static bool open_update(const char* path, u32 version, u64 size) {
++    if (g.has_update) return content_fail("two updates");
++    if (!cia_open(path, &g.update)) return false;
++    g.has_update = true;
++    if (g.update.title != (TITLE_UPDATE << 32 | (u32) content_title()))
++        return content_fail("not for this game: %s", path);
++    if (g.update.version != version || file_size(g.update.fd) != size)
++        return content_fail("not the file it was: %s", path);
++    const CiaContent* c = cia_content(&g.update, 0);
++    if (!c || !ncch_read(g.update.fd, c->at, &g.update_ncch)) return content_fail("damaged: %s", path);
++    if (ncch_encrypted(&g.update_ncch)) return content_fail("encrypted: %s", path);
++    g.update_romfs = ncch_romfs(&g.update_ncch, &g.romfs[1]);
++    return g.update_romfs || !ncch_has_romfs(&g.update_ncch) || content_fail("damaged: %s", path);
++}
++
++static bool open_extra(const char* path, u64 title, u32 version, u64 size) {
++    if (title >> 32 != TITLE_EXTRA || (u32) title >> 8 != (u32) content_title() >> 8)
++        return content_fail("not for this game: %s", path);
++    if (g.nextras == EXTRAS_MAX || content_extra_title(title)) return content_fail("too much extra content");
++    Cia cia;
++    if (!cia_open(path, &cia)) return false;
++    g.extras = realloc(g.extras, (g.nextras + 1) * sizeof *g.extras);
++    g.extras[g.nextras++] = cia;
++    if (cia.title != title || cia.version != version || file_size(cia.fd) != size)
++        return content_fail("not the file it was: %s", path);
++    for (u32 i = 0; i < cia.count; i++) {
++        CiaContent* c = &cia.contents[i];
++        if (!c->present) continue;
++        Ncch n;
++        if (!ncch_read(cia.fd, c->at, &n)) return content_fail("damaged: %s", path);
++        if (ncch_encrypted(&n)) return content_fail("encrypted: %s", path);
++        RomFS files;
++        if (!ncch_has_romfs(&n)) continue;
++        if (!ncch_romfs(&n, &files)) return content_fail("damaged: %s", path);
++        c->romfs = files.base;
++        c->romfs_len = files.len;
++    }
++    return true;
++}
++
++static bool number(const char* s, int base, u64* out) {
++    char* end;
++    *out = strtoull(s, &end, base);
++    return *s && !*end;
++}
++
++// One line, its fields already apart. The mods wait until the game and its update are open.
++static bool content_line(char** f, int count) {
++    u64 title, version, size;
++    if (count == 2 && !strcmp(f[0], "title") && number(f[1], 16, &title))
++        return (title && title == content_title()) || content_fail("made for another game: %s", f[1]);
++    if (count == 2 && !strcmp(f[0], "id")) return true;
++    if (count == 4 && !strcmp(f[0], "update") && number(f[1], 10, &version) && number(f[2], 10, &size))
++        return open_update(f[3], version, size);
++    if (count == 5 && !strcmp(f[0], "extra") && number(f[1], 16, &title) && number(f[2], 10, &version) &&
++        number(f[3], 10, &size))
++        return open_extra(f[4], title, version, size);
++    if (count == 3 && !strcmp(f[0], "mod")) {
++        if (g.nmods == MODS_MAX) return content_fail("too many mods");
++        g.mods[g.nmods++] = strdup(f[2]);
++        return true;
++    }
++    return content_fail("a line this engine does not know: %s", f[0]);
++}
++
++static bool read_text(const char* path) {
++    int fd = open(path, O_RDONLY | O_CLOEXEC);
++    u64 size = fd < 0 ? 0 : file_size(fd);
++    if (size && size <= TEXT_MAX) {
++        g.text = malloc(size + 1);
++        if (read_at(fd, g.text, size, 0)) g.text_len = size;
++        g.text[size] = 0;
++    }
++    if (fd >= 0) close(fd);
++    return g.text_len && strlen(g.text) == size;
++}
++
++static bool open_content(const char* path) {
++    if (!read_text(path)) return content_fail("could not read %s", path);
++    if (!g.has_game) return content_fail("the game can't be read");
++    char* text = strdup(g.text);
++    bool ok = true;
++    char* rest = text;
++    for (int line = 0; ok && *rest; line++) {
++        char* own = strsep(&rest, "\n");
++        char* f[6];
++        int count = 0;
++        while (own && count < countof(f)) f[count++] = strsep(&own, "\t");
++        if (line) ok = content_line(f, count);
++        else if (count != 2 || strcmp(f[0], "rgds-content") || strcmp(f[1], "1"))
++            ok = content_fail("not a content file of this engine: %s", path);
++        if (!rest) break;
++    }
++    free(text);
++    if (!ok) return false;
++
++    ncch_romfs(&g.game, &g.romfs[0]);
++    if (!program_build()) return false;
++    for (u32 i = 0; i < g.nmods; i++) {
++        char dir[1200];
++        struct stat st;
++        snprintf(dir, sizeof dir, "%s/romfs", g.mods[i]);
++        if (lstat(dir, &st) || !S_ISDIR(st.st_mode)) {
++            if (!mod_has_code(g.mods[i])) return content_fail("nothing to use in %s", g.mods[i]);
++            continue;
++        }
++        // a game with an update reads some of its files from the one and some from the other
++        if (!romfs_overlay(&g.romfs[0], dir) || (g.update_romfs && !romfs_overlay(&g.romfs[1], dir))) return false;
++    }
++    return romfs_seal(&g.romfs[0]) && romfs_seal(&g.romfs[1]) && content_boot_hash();
++}
++
++bool content_open(E3DS* s, const char* rom) {
++    (void) s;
++    content_close();
++    g.game_fd = open(rom, O_RDONLY | O_CLOEXEC);
++    u64 at;
++    g.has_game = g.game_fd >= 0 && find_game(rom, &at) && ncch_read(g.game_fd, at, &g.game);
++    if (g.has_game && ends_with(rom, ".cia") && ncch_encrypted(&g.game)) {
++        content_fail("encrypted: %s", rom);
++        g.has_game = false;
++    }
++    const char* path = getenv("RGDS_CTR_CONTENT");
++    return !path || open_content(path);
++}
++
++void content_close(void) {
++    content_program_free();
++    romfs_close(&g.romfs[0]);
++    romfs_close(&g.romfs[1]);
++    if (g.has_update) cia_close(&g.update);
++    for (u32 i = 0; i < g.nextras; i++) cia_close(&g.extras[i]);
++    free(g.extras);
++    for (u32 i = 0; i < g.nmods; i++) free(g.mods[i]);
++    free(g.text);
++    if (g.game_fd >= 0) close(g.game_fd);
++    memset(&g, 0, sizeof g);
++    g.game_fd = -1;
++}
++
++const char* content_text(u32* length) {
++    if (length) *length = g.text_len;
++    return g.text;
++}
++
++bool content_changes_game(void) {
++    return g.has_update || g.nmods;
++}
++
++u64 content_title(void) {
++    return g.has_game ? g.game.header.program_id : 0;
++}
++
++static void hash_tables(XXH3_state_t* state, RomFS* r) {
++    static u8 part[1 << 16];
++    for (u32 at = 0; at < r->data;) {
++        u32 n = r->data - at < sizeof part ? r->data - at : sizeof part;
++        n = romfs_read(r, at, part, n);
++        if (!n) break;
++        XXH3_64bits_update(state, part, n);
++        at += n;
++    }
++}
++
++u64 content_boot_hash(void) {
++    if (g.boot_hash) return g.boot_hash;
++    bool built = g.program.code; // for the loader, which frees it
++    const Program* p = content_program();
++    if (!p) return 0;
++    XXH3_state_t* state = XXH3_createState();
++    XXH3_64bits_reset(state);
++    for (int i = 0; i < SEG_COUNT; i++) {
++        u32 size;
++        const u8* bytes = program_segment(p, i, &size);
++        XXH3_64bits_update(state, bytes, size);
++    }
++    if (!built) content_program_free();
++    if (!g.text) ncch_romfs(&g.game, &g.romfs[0]);
++    hash_tables(state, &g.romfs[0]);
++    hash_tables(state, &g.romfs[g.update_romfs]);
++    g.boot_hash = XXH3_64bits_digest(state);
++    XXH3_freeState(state);
++    return g.boot_hash;
++}
++
++// ---- parts of the files
++
++#define PART(kind, where) ((u64) (kind) << 56 | (where))
++#define PART_WHERE(part) ((part) & MASKL(56))
++
++u64 content_romfs(bool patch) {
++    u32 view = patch && g.update_romfs;
++    return view || g.romfs[view].tables ? PART(PART_ROMFS, view) : 0;
++}
++
++// the icon stays the game's own: its name is the name of the save folder
++u64 content_exefs(const char* name) {
++    if (!g.has_update || !strcmp(name, "icon")) return 0;
++    int i = exefs_find(&g.update_ncch.exefs, name);
++    return i < 0 ? 0 : PART(PART_UPDATE_EXEFS, i);
++}
++
++bool content_extra_part(u64 part, u64* title, u32* index) {
++    if (PART_KIND(part) != PART_EXTRA) return false;
++    *title = TITLE_EXTRA << 32 | (u32) (PART_WHERE(part) >> 16);
++    *index = part & MASK(16);
++    return true;
++}
++
++u64 content_extra(u32 title, u32 index) {
++    const Cia* cia = content_extra_title(TITLE_EXTRA << 32 | title);
++    const CiaContent* c = cia ? cia_content(cia, index) : nullptr;
++    return c && c->romfs ? PART(PART_EXTRA, (u64) title << 16 | index) : 0;
++}
++
++// a stretch of a file; the changed RomFS is not one
++static bool part_place(u64 part, int* fd, u64* at, u64* size) {
++    if (PART_KIND(part) == PART_UPDATE_EXEFS && g.has_update && PART_WHERE(part) < countof(g.update_ncch.exefs.file)) {
++        const Ncch* n = &g.update_ncch;
++        auto f = &n->exefs.file[PART_WHERE(part)];
++        *fd = n->fd;
++        *at = n->at + n->header.exefs.offset * 0x200ull + EXEFS_HEADER + f->offset;
++        *size = f->size;
++        return true;
++    }
++    u64 title;
++    u32 index;
++    const Cia* cia = content_extra_part(part, &title, &index) ? content_extra_title(title) : nullptr;
++    const CiaContent* c = cia ? cia_content(cia, index) : nullptr;
++    if (!c || !c->romfs) return false;
++    *fd = cia->fd;
++    *at = c->romfs;
++    *size = c->romfs_len;
++    return true;
++}
++
++u64 content_part_size(u64 part) {
++    if (PART_KIND(part) == PART_ROMFS) return g.romfs[part & 1].size;
++    int fd;
++    u64 at, size;
++    return part_place(part, &fd, &at, &size) ? size : 0;
++}
++
++u32 content_read(u64 part, u64 offset, void* out, u32 size) {
++    if (PART_KIND(part) == PART_ROMFS) return romfs_read(&g.romfs[part & 1], offset, out, size);
++    int fd;
++    u64 at, whole;
++    if (!part_place(part, &fd, &at, &whole) || offset >= whole) return 0;
++    if (size > whole - offset) size = whole - offset;
++    u32 done = 0;
++    while (done < size) {
++        ssize_t n = pread(fd, (u8*) out + done, size - done, at + offset + done);
++        if (n <= 0) break;
++        done += n;
++    }
++    return done;
++}
++
++const Cia* content_update(void) {
++    return g.has_update ? &g.update : nullptr;
++}
++
++bool content_mods(void) {
++    return g.nmods;
++}
++
++const Cia* content_extra_title(u64 title) {
++    for (u32 i = 0; i < g.nextras; i++)
++        if (g.extras[i].title == title) return &g.extras[i];
++    return nullptr;
++}
++
++u32 content_extra_count(void) {
++    return g.nextras;
++}
++
++bool content_extra_id(u64 title, u32 index, u32* id) {
++    const Cia* cia = content_extra_title(title);
++    const CiaContent* c = cia ? cia_content(cia, index) : nullptr;
++    if (c) *id = c->id;
++    return c;
++}
+diff --git a/src/kernel/content.h b/src/kernel/content.h
+new file mode 100644
+index 0000000..83d3e8b
+--- /dev/null
++++ b/src/kernel/content.h
+@@ -0,0 +1,71 @@
++#ifndef CONTENT_H
++#define CONTENT_H
++
++#include "common.h"
++#include "kernel/loader.h"
++
++// What a start uses beside the game: an update, extra content (DLC) and mods, as the runtime names
++// them in RGDS_CTR_CONTENT. Everything is read from where it lies, and nothing is ever written.
++// The parts other files need as well are in rgds_ext.h.
++
++typedef struct {
++    u32 id;
++    u16 index;
++    u16 type;
++    bool present;
++    u64 at, size;
++    u64 romfs, romfs_len; // extra content: its files
++} CiaContent;
++
++typedef struct {
++    int fd;
++    u64 title;
++    u16 version;
++    u32 title_type;
++    u64 ticket_id;
++    u16 ticket_version;
++    u32 ticket_size;
++    CiaContent* contents;
++    u32 count;
++} Cia;
++
++bool cia_open(const char* path, Cia* cia);
++void cia_close(Cia* cia);
++
++// The program that runs: the update's or the game's, with the mods in it.
++enum { SEG_TEXT, SEG_RODATA, SEG_DATA, SEG_COUNT };
++typedef struct {
++    ExHeader exheader;
++    u8* code;
++    u32 size;
++    bool patched;
++} Program;
++const Program* content_program(void); // null: it can't be read
++void content_program_free(void);      // built again when next asked for
++u32 program_vaddr(const Program* p, int seg);
++u32 program_pages(const Program* p, int seg);
++const u8* program_segment(const Program* p, int seg, u32* size); // what the files have of it
++
++bool content_game(u64* at); // where the game's own NCCH lies in its file
++void content_close(void);
++
++// Parts of the files, as the argument of an fs_selfncch session: bits 56-63 say what, the rest where.
++// 0 is a plain offset into the game's file.
++enum { PART_GAME, PART_ROMFS, PART_UPDATE_EXEFS, PART_EXTRA };
++#define PART_KIND(arg) ((arg) >> 56)
++u64 content_romfs(bool patch);           // 0: the game's own, as it is
++u64 content_exefs(const char* name);     // 0: the game's own
++u64 content_extra(u32 title, u32 index); // the low half of the title; 0: not there
++bool content_extra_part(u64 part, u64* title, u32* index); // false: not one of those
++u64 content_part_size(u64 part);
++u32 content_read(u64 part, u64 offset, void* out, u32 size);
++
++const Cia* content_update(void); // null without one
++bool content_mods(void);
++const Cia* content_extra_title(u64 title);
++u32 content_extra_count(void);
++bool content_extra_id(u64 title, u32 index, u32* id); // false: not there
++
++bool content_fail(const char* fmt, ...) __attribute__((format(printf, 1, 2))); // says why; always false
++
++#endif
+diff --git a/src/kernel/loader.c b/src/kernel/loader.c
+index 6f18701..9fbafce 100644
+--- a/src/kernel/loader.c
++++ b/src/kernel/loader.c
+@@ -8,6 +8,7 @@
+ #include "emulator.h"
+ #include "unicode.h"
+ 
++#include "content.h"
+ #include "svc_types.h"
+ 
+ u32 load_elf(E3DS* s, char* filename) {
+@@ -139,11 +140,12 @@ u32 load_ncsd(E3DS* s, char* filename) {
+     FILE* fp = fopen(filename, "rb");
+     if (!fp) return -1;
+ 
+-    NCSDHeader hdrncsd;
++    NCSDHeader hdrncsd = {};
+     fread(&hdrncsd, sizeof hdrncsd, 1, fp);
+ 
+     if (strncmp(hdrncsd.magic, "NCSD", 4)) {
+         lerror("bad magic for NCSD: %.4s", hdrncsd.magic);
++        fclose(fp);
+         return -1;
+     }
+ 
+@@ -153,6 +155,11 @@ u32 load_ncsd(E3DS* s, char* filename) {
+     return load_ncch(s, filename, ncchbase);
+ }
+ 
++u32 load_cia(E3DS* s, char* filename) {
++    u64 offset;
++    return content_game(&offset) ? load_ncch(s, filename, offset) : -1;
++}
++
+ u32 load_ncch(E3DS* s, char* filename, u64 offset) {
+     FILE* fp = fopen(filename, "rb");
+     if (!fp) return -1;
+@@ -162,74 +169,52 @@ u32 load_ncch(E3DS* s, char* filename, u64 offset) {
+ 
+     fseek(fp, base, SEEK_SET);
+ 
+-    NCCHHeader hdrncch;
++    NCCHHeader hdrncch = {};
+     fread(&hdrncch, sizeof hdrncch, 1, fp);
+ 
+     if (strncmp(hdrncch.magic, "NCCH", 4)) {
+         lerror("bad magic for NCCH: %.4s", hdrncch.magic);
++        fclose(fp);
+         return -1;
+     }
+ 
+-    ExHeader exhdr;
+-    fread(&exhdr, sizeof exhdr, 1, fp);
+-
+-    linfo("loading code from exefs");
+-
+     base += hdrncch.exefs.offset * 0x200;
+ 
+     fseek(fp, base, SEEK_SET);
+ 
+-    ExeFSHeader hdrexefs;
++    ExeFSHeader hdrexefs = {};
+     fread(&hdrexefs, sizeof hdrexefs, 1, fp);
+ 
+     base += 0x200;
+ 
+-    u32 codeoffset = 0;
+-    u32 codesize = 0;
+     u32 iconoff = 0;
+ 
+     for (int i = 0; i < 10; i++) {
+-        if (!strcmp(hdrexefs.file[i].name, ".code")) {
+-            codeoffset = hdrexefs.file[i].offset;
+-            codesize = hdrexefs.file[i].size;
+-        }
+         if (!strcmp(hdrexefs.file[i].name, "icon")) {
+             iconoff = hdrexefs.file[i].offset;
+         }
+     }
+-    if (!codesize) return -1;
+-
+-    u8* code = malloc(codesize);
+-    fseek(fp, base + codeoffset, SEEK_SET);
+-    fread(code, 1, codesize, fp);
+ 
+-    if (exhdr.sci.flags.compressed) {
+-        u8* buf = lzssrev_decompress(code, codesize, &codesize);
+-        free(code);
+-        code = buf;
++    // the code can come from an update or a mod, all else here is the game's own: its name is the
++    // name of its save folder
++    linfo("loading code from exefs");
++    const Program* program = content_program();
++    if (!program) {
++        fclose(fp);
++        return -1;
+     }
+-
+-    memory_virtalloc(s, exhdr.sci.text.vaddr, exhdr.sci.text.pages * PAGE_SIZE,
+-                     PERM_RX, MEMST_CODE);
+-    void* text = PTR(exhdr.sci.text.vaddr);
+-    memcpy(text, code, exhdr.sci.text.size);
+-
+-    memory_virtalloc(s, exhdr.sci.rodata.vaddr,
+-                     exhdr.sci.rodata.pages * PAGE_SIZE, PERM_R, MEMST_CODE);
+-    void* rodata = PTR(exhdr.sci.rodata.vaddr);
+-    memcpy(rodata, code + exhdr.sci.text.pages * PAGE_SIZE,
+-           exhdr.sci.rodata.size);
+-
+-    memory_virtalloc(s, exhdr.sci.data.vaddr,
+-                     exhdr.sci.data.pages * PAGE_SIZE + exhdr.sci.bss, PERM_RW,
+-                     MEMST_CODE);
+-    void* data = PTR(exhdr.sci.data.vaddr);
+-    memcpy(data,
+-           code + exhdr.sci.text.pages * PAGE_SIZE +
+-               exhdr.sci.rodata.pages * PAGE_SIZE,
+-           exhdr.sci.data.size);
+-
+-    free(code);
++    ExHeader exhdr = program->exheader;
++
++    for (int i = 0; i < SEG_COUNT; i++) {
++        static const u32 perm[SEG_COUNT] = {PERM_RX, PERM_R, PERM_RW};
++        u32 vaddr = program_vaddr(program, i);
++        u32 size = program_pages(program, i) * PAGE_SIZE;
++        if (i == SEG_DATA) size += exhdr.sci.bss;
++        memory_virtalloc(s, vaddr, size, perm[i], MEMST_CODE);
++        const u8* bytes = program_segment(program, i, &size);
++        memcpy(PTR(vaddr), bytes, size);
++    }
++    content_program_free();
+ 
+     s->romimage.fp = fp;
+     s->romimage.exheader_off = ncchbase + 0x200;
+@@ -268,7 +253,9 @@ void parse_smdh(E3DS* s) {
+ 
+     if (smdh.settings.regionLock & BIT(ctremu.region))
+         s->romimage.region = ctremu.region;
+-    else s->romimage.region = __builtin_ctz(smdh.settings.regionLock);
++    else if (smdh.settings.regionLock)
++        s->romimage.region = __builtin_ctz(smdh.settings.regionLock);
++    else s->romimage.region = ctremu.region;
+ }
+ 
+ int find_smdh(char* filename) {
+@@ -333,42 +320,3 @@ int find_smdh(char* filename) {
+     fclose(fp);
+     return base + iconoff;
+ }
+-
+-u8* lzssrev_decompress(u8* in, u32 src_size, u32* dst_size) {
+-    *dst_size = src_size + *(u32*) &in[src_size - 4];
+-    u8* out = malloc(*dst_size);
+-    memcpy(out, in, src_size);
+-
+-    u8* src = out + src_size;
+-    u8* dst = src + *(u32*) (src - 4) - 1;
+-    u8* fin = src - (*(u32*) (src - 8) & MASK(24));
+-    src = src - src[-5] - 1;
+-
+-    u8 flags;
+-    int count = 0;
+-    while (src > fin) {
+-        if (count == 0) {
+-            flags = *src--;
+-            count = 8;
+-        }
+-        if (flags & 0x80) {
+-            src--;
+-            int disp = *(u16*) src;
+-            src--;
+-            int len = disp >> 12;
+-            disp &= 0xfff;
+-            len += 3;
+-            disp += 3;
+-            for (int i = 0; i < len; i++) {
+-                *dst = dst[disp];
+-                dst--;
+-            }
+-        } else {
+-            *dst-- = *src--;
+-        }
+-        flags <<= 1;
+-        count--;
+-    }
+-
+-    return out;
+-}
+diff --git a/src/kernel/loader.h b/src/kernel/loader.h
+index a7a136f..dcd4142 100644
+--- a/src/kernel/loader.h
++++ b/src/kernel/loader.h
+@@ -62,7 +62,13 @@ typedef struct {
+     char magic[4]; // NCCH
+     u32 size;
+     u64 part_id;
+-    u8 _110[0x90];
++    u8 _110[8];
++    u64 program_id;
++    u8 _120[0x60];
++    u32 exheader_size;
++    u8 _184[4];
++    u8 flags[8];
++    u8 _190[0x10];
+     struct {
+         u32 offset;
+         u32 size;
+@@ -178,11 +184,10 @@ typedef struct {
+ u32 load_elf(E3DS* s, char* filename);
+ u32 load_3dsx(E3DS* s, char* filename);
+ u32 load_ncsd(E3DS* s, char* filename);
++u32 load_cia(E3DS* s, char* filename); // content_open has found the game in it
+ u32 load_ncch(E3DS* s, char* filename, u64 offset);
+ 
+ void parse_smdh(E3DS* s);
+ int find_smdh(char* filename);
+ 
+-u8* lzssrev_decompress(u8* in, u32 src_size, u32* dst_size);
+-
+ #endif
+diff --git a/src/kernel/memory.c b/src/kernel/memory.c
+index 74d218d..fa7b235 100644
+--- a/src/kernel/memory.c
++++ b/src/kernel/memory.c
+@@ -5,6 +5,7 @@
+ #include "memory.h"
+ 
+ #ifdef FASTMEM
++#include <errno.h>
+ #include <fcntl.h>
+ #include <signal.h>
+ #include <sys/mman.h>
+@@ -470,3 +471,19 @@ VMBlock* memory_virtquery(E3DS* s, u32 addr) {
+ void sharedmem_alloc(E3DS* s, KSharedMem* shmem) {
+     shmem->paddr = memory_physalloc(s, shmem->size);
+ }
++
++#ifdef FASTMEM
++u32 memory_stretch(E3DS* s, u32 paddr, u32 size, bool* used) {
++    off_t at = physaddr2memoff(paddr);
++    off_t data = lseek(s->mem_fd, at, SEEK_DATA);
++    *used = data == at || (data < 0 && errno != ENXIO);
++    // ENXIO: nothing but untouched memory after it
++    off_t end = *used ? lseek(s->mem_fd, at, SEEK_HOLE) : data;
++    return end < 0 || end - at > size ? size : end - at;
++}
++
++void memory_give_back(E3DS* s, u32 paddr, u32 size) {
++    if (fallocate(s->mem_fd, FALLOC_FL_PUNCH_HOLE | FALLOC_FL_KEEP_SIZE, physaddr2memoff(paddr), size))
++        memset(PPTR(paddr), 0, size);
++}
++#endif
+diff --git a/src/kernel/memory.h b/src/kernel/memory.h
+index 514015b..0783b4d 100644
+--- a/src/kernel/memory.h
++++ b/src/kernel/memory.h
+@@ -85,6 +85,14 @@ VMBlock* memory_virtquery(E3DS* s, u32 addr);
+ 
+ void sharedmem_alloc(E3DS* s, KSharedMem* shmem);
+ 
++#ifdef FASTMEM
++// How much from paddr on, at most size, is alike: memory the game has used (*used) or never touched.
++// Reading the rest to see whether it is empty would take it from the system.
++u32 memory_stretch(E3DS* s, u32 paddr, u32 size, bool* used);
++// makes it empty, and the system gets it back
++void memory_give_back(E3DS* s, u32 paddr, u32 size);
++#endif
++
+ 
+ #define FCRAMUSERSIZE (96 * BIT(20))
+ 
+diff --git a/src/kernel/romfs.c b/src/kernel/romfs.c
+new file mode 100644
+index 0000000..51b3120
+--- /dev/null
++++ b/src/kernel/romfs.c
+@@ -0,0 +1,354 @@
++#include "romfs.h"
++
++#include <dirent.h>
++#include <fcntl.h>
++#include <sys/stat.h>
++#include <unistd.h>
++
++#include "content.h"
++
++#define TABLES_MAX (16u << 20)
++#define FILES_MAX 65536
++#define DEPTH_MAX 16
++#define PATH_BYTES 1024
++#define NAME_UNITS 256
++#define OPEN_MAX_FILES 8
++#define NONE 0xffff'ffff
++
++#define ALIGN(x, n) (((x) + (n) - 1) & ~(typeof(x)) ((n) - 1))
++
++enum { DIRHASH, DIRS, FILEHASH, FILES };
++
++// An entry is a row of words and then its name. A directory: parent, next beside it, first directory
++// in it, first file in it, next with the same hash, length of the name in bytes. A file: parent,
++// next beside it, position (64 bits), size (64 bits), next with the same hash, length of the name.
++enum { E_PARENT, E_NEXT, E_CHILD, E_FILE, E_AT = 2, E_SIZE = 4 };
++static const struct {
++    u32 words, chain, length;
++} shape[] = {[DIRS] = {6, 4, 5}, [FILES] = {8, 6, 7}};
++
++static u32* entry(RomFS* r, int kind, u32 off) {
++    u32 size = r->table_size[kind], fixed = shape[kind].words * 4;
++    if (off % 4 || size < fixed || off > size - fixed) return nullptr;
++    u32* e = (u32*) (r->table[kind] + off);
++    return e[shape[kind].length] <= size - fixed - off ? e : nullptr;
++}
++
++static u32* bucket(RomFS* r, int kind, u32 parent, const u16* name, u32 units) {
++    u32 hash = parent ^ 123456789;
++    for (u32 i = 0; i < units; i++) hash = (hash >> 5 | hash << 27) ^ name[i];
++    return (u32*) r->table[kind - 1] + hash % (r->table_size[kind - 1] / 4);
++}
++
++static u16 fold(u16 c) {
++    return c >= 'A' && c <= 'Z' ? c + 32 : c;
++}
++
++static bool same_name(const u32* e, int kind, const u16* name, u32 units, bool any_case) {
++    if (e[shape[kind].length] != units * 2) return false;
++    const u16* own = (const u16*) (e + shape[kind].words);
++    for (u32 i = 0; i < units; i++)
++        if (any_case ? fold(own[i]) != fold(name[i]) : own[i] != name[i]) return false;
++    return true;
++}
++
++// The console's card ignores case, so a mod may spell a name in its own way.
++static u32 find(RomFS* r, int kind, u32 parent, const u16* name, u32 units, u32 original) {
++    u32 steps = r->table_size[kind] / 24 + 1;
++    u32 at = *bucket(r, kind, parent, name, units);
++    for (u32* e; at != NONE && steps-- && (e = entry(r, kind, at)); at = e[shape[kind].chain])
++        if (e[E_PARENT] == parent && same_name(e, kind, name, units, false)) return at;
++    steps = original / 24 + 1;
++    at = entry(r, DIRS, parent)[kind == DIRS ? E_CHILD : E_FILE];
++    for (u32* e; at < original && steps-- && (e = entry(r, kind, at)); at = e[E_NEXT])
++        if (same_name(e, kind, name, units, true)) return at;
++    return NONE;
++}
++
++// at the end of its directory: the entries that were there keep their place. *last is its last entry.
++static u32 add(RomFS* r, int kind, u32 parent, const u16* name, u32 units, u32* last) {
++    u32 fixed = shape[kind].words * 4, at = r->table_size[kind];
++    u32 size = at + fixed + ALIGN(units * 2, 4);
++    if (size > TABLES_MAX) return NONE;
++    if (*last == NONE) {
++        u32 next = entry(r, DIRS, parent)[kind == DIRS ? E_CHILD : E_FILE];
++        for (u32 steps = at / 24 + 1; next != NONE; next = entry(r, kind, next)[E_NEXT]) {
++            if (!steps-- || !entry(r, kind, next)) return NONE;
++            *last = next;
++        }
++    }
++    r->table[kind] = realloc(r->table[kind], size);
++    r->table_size[kind] = size;
++    u32* e = (u32*) (r->table[kind] + at);
++    memset(e, 0, size - at);
++    e[E_PARENT] = parent;
++    e[E_NEXT] = NONE;
++    if (kind == DIRS) e[E_CHILD] = e[E_FILE] = NONE;
++    e[shape[kind].length] = units * 2;
++    memcpy(e + shape[kind].words, name, units * 2);
++    u32* head = bucket(r, kind, parent, name, units);
++    e[shape[kind].chain] = *head;
++    *head = at;
++    if (*last == NONE) entry(r, DIRS, parent)[kind == DIRS ? E_CHILD : E_FILE] = at;
++    else entry(r, kind, *last)[E_NEXT] = at;
++    *last = at;
++    return at;
++}
++
++static u32 to_utf16(u16* out, const char* in) {
++    u32 n = 0;
++    for (const u8* p = (const u8*) in; *p;) {
++        int more = *p < 0x80 ? 0 : *p >> 5 == 6 ? 1 : *p >> 4 == 14 ? 2 : *p >> 3 == 30 ? 3 : -1;
++        if (more < 0 || n + 2 > NAME_UNITS) return 0;
++        u32 c = more ? *p & (0x3f >> more) : *p;
++        p++;
++        while (more--) {
++            if (*p >> 6 != 2) return 0;
++            c = c << 6 | (*p++ & 0x3f);
++        }
++        if (c >= 0x10000) {
++            out[n++] = 0xd800 | ((c - 0x10000) >> 10 & 0x3ff);
++            c = 0xdc00 | (c & 0x3ff);
++        }
++        out[n++] = c;
++    }
++    return n;
++}
++
++static int by_name(const void* a, const void* b) {
++    return strcmp(*(char* const*) a, *(char* const*) b);
++}
++
++// sorted, so that the same mod always gives the same tables
++static char** list(const char* path, u32* count) {
++    DIR* d = opendir(path);
++    if (!d) return nullptr;
++    Vec(char*) names;
++    Vec_init(names);
++    Vec_resize(names, 16);
++    for (struct dirent* e; (e = readdir(d));)
++        if (e->d_name[0] != '.' && names.size <= FILES_MAX) Vec_push(names, strdup(e->d_name));
++    closedir(d);
++    qsort(names.d, names.size, sizeof(char*), by_name);
++    *count = names.size;
++    return names.d;
++}
++
++static bool lay_file(RomFS* r, u32 at, const char* path, u64 size) {
++    if (r->count == FILES_MAX) return content_fail("too many files in the mods");
++    if (r->count == r->cap) {
++        r->cap = r->cap ? r->cap * 2 : 64;
++        r->files = realloc(r->files, r->cap * sizeof *r->files);
++    }
++    RomFSFile* last = r->count ? &r->files[r->count - 1] : nullptr;
++    u64 start = ALIGN(last ? last->at + last->size : r->len - r->base_data, 16);
++    r->files[r->count++] = (RomFSFile) {start, size, strdup(path)};
++    u32* e = entry(r, FILES, at);
++    memcpy(&e[E_AT], &start, sizeof start);
++    memcpy(&e[E_SIZE], &size, sizeof size);
++    return true;
++}
++
++static bool lay(RomFS* r, u32 dir, const char* path, int depth, const u32 original[4]) {
++    if (depth > DEPTH_MAX) return content_fail("too many folders in each other: %s", path);
++    u32 count = 0;
++    char** names = list(path, &count);
++    if (!names) return content_fail("could not read %s", path);
++    u32 last[4] = {NONE, NONE, NONE, NONE};
++    bool ok = true;
++    for (u32 i = 0; i < count && ok; i++) {
++        char full[PATH_BYTES];
++        u16 name[NAME_UNITS];
++        struct stat st;
++        if (snprintf(full, sizeof full, "%s/%s", path, names[i]) >= (int) sizeof full) {
++            ok = content_fail("the path is too long: %s", path);
++            break;
++        }
++        if (lstat(full, &st)) {
++            ok = content_fail("could not read %s", full);
++            break;
++        }
++        int kind = S_ISDIR(st.st_mode) ? DIRS : FILES;
++        if (kind == FILES && !S_ISREG(st.st_mode)) continue;
++        u32 units = to_utf16(name, names[i]);
++        if (!units) {
++            ok = content_fail("the name can't be used: %s", full);
++            break;
++        }
++        u32 at = find(r, kind, dir, name, units, original[kind]);
++        if (at == NONE) at = add(r, kind, dir, name, units, &last[kind]);
++        if (at == NONE) ok = content_fail("no room for %s", full);
++        else if (kind == DIRS) ok = lay(r, at, full, depth + 1, original);
++        else ok = lay_file(r, at, full, st.st_size);
++    }
++    for (u32 i = 0; i < count; i++) free(names[i]);
++    free(names);
++    return ok;
++}
++
++static bool read_at(int fd, void* out, u64 size, u64 at) {
++    for (u8* p = out; size;) {
++        ssize_t n = pread(fd, p, size, at);
++        if (n <= 0) return false;
++        p += n;
++        at += n;
++        size -= n;
++    }
++    return true;
++}
++
++bool romfs_open(RomFS* r, int fd, u64 base, u64 len) {
++    u32 h[10];
++    *r = (RomFS) {.fd = fd, .base = base, .len = len, .size = len};
++    bool ok = len >= sizeof h && read_at(fd, h, sizeof h, base) && h[0] == sizeof h && h[9] >= sizeof h &&
++              h[9] <= len && h[9] <= TABLES_MAX;
++    for (int i = 1; i < 9 && ok; i += 2) ok = h[i] <= h[9] && h[i + 1] <= h[9] - h[i];
++    if (!ok) {
++        r->size = 0;
++        return false;
++    }
++    r->data = r->base_data = h[9];
++    return true;
++}
++
++static bool load_tables(RomFS* r) {
++    u32 h[10];
++    if (!r->size || !read_at(r->fd, h, sizeof h, r->base)) return false;
++    for (int i = 0; i < 4; i++) {
++        u32 off = h[1 + i * 2], size = h[2 + i * 2];
++        if (off > r->base_data || size > r->base_data - off || size % 4) return false;
++        if (!(i % 2) && !size) return false;
++        r->table[i] = malloc(size ? size : 1);
++        r->table_size[i] = size;
++        if (!read_at(r->fd, r->table[i], size, r->base + off)) return false;
++    }
++    return entry(r, DIRS, 0) != nullptr;
++}
++
++bool romfs_overlay(RomFS* r, const char* dir) {
++    if (!r->table[0] && !load_tables(r)) return content_fail("the game's files can't be read");
++    u32 original[4];
++    memcpy(original, r->table_size, sizeof original);
++    return lay(r, 0, dir, 0, original);
++}
++
++bool romfs_seal(RomFS* r) {
++    if (!r->table[0]) return true;
++    u32 h[10] = {sizeof h};
++    u64 at = sizeof h;
++    for (int i = 0; i < 4; i++) {
++        h[1 + i * 2] = at;
++        h[2 + i * 2] = r->table_size[i];
++        at = ALIGN(at + r->table_size[i], 4);
++    }
++    at = ALIGN(at, 16);
++    if (at > TABLES_MAX) return content_fail("too many files in the game and its mods");
++    h[9] = at;
++    r->tables = calloc(1, at);
++    memcpy(r->tables, h, sizeof h);
++    for (int i = 0; i < 4; i++) {
++        memcpy(r->tables + h[1 + i * 2], r->table[i], r->table_size[i]);
++        free(r->table[i]);
++        r->table[i] = nullptr;
++    }
++    r->data = at;
++    RomFSFile* last = r->count ? &r->files[r->count - 1] : nullptr;
++    r->size = at + (last ? last->at + last->size : r->len - r->base_data);
++    return true;
++}
++
++// the mods' files that are open now
++static struct {
++    const RomFSFile* file;
++    int fd;
++    u32 used;
++} g_open[OPEN_MAX_FILES];
++static u32 g_open_clock;
++
++static int open_file(const RomFSFile* f) {
++    int slot = 0;
++    for (int i = 0; i < OPEN_MAX_FILES; i++) {
++        if (g_open[i].file == f) {
++            g_open[i].used = ++g_open_clock;
++            return g_open[i].fd;
++        }
++        if (g_open[i].used < g_open[slot].used) slot = i;
++    }
++    if (g_open[slot].file) close(g_open[slot].fd);
++    int fd = open(f->path, O_RDONLY | O_CLOEXEC);
++    if (fd < 0) {
++        g_open[slot].file = nullptr;
++        g_open[slot].used = 0;
++        lwarn("could not open %s", f->path);
++        return -1;
++    }
++    g_open[slot].file = f;
++    g_open[slot].fd = fd;
++    g_open[slot].used = ++g_open_clock;
++    return fd;
++}
++
++// the last file that starts at or before a position
++static const RomFSFile* file_at(const RomFS* r, u64 at) {
++    u32 lo = 0, hi = r->count;
++    while (lo < hi) {
++        u32 mid = lo + (hi - lo) / 2;
++        if (r->files[mid].at <= at) lo = mid + 1;
++        else hi = mid;
++    }
++    return lo ? &r->files[lo - 1] : nullptr;
++}
++
++u32 romfs_read(RomFS* r, u64 offset, void* out, u32 size) {
++    if (offset >= r->size) return 0;
++    if (size > r->size - offset) size = r->size - offset;
++    u32 done = 0;
++    while (done < size) {
++        u64 at = offset + done;
++        u64 n = size - done;
++        u8* to = (u8*) out + done;
++        if (r->tables && at < r->data) {
++            if (n > r->data - at) n = r->data - at;
++            memcpy(to, r->tables + at, n);
++            done += n;
++            continue;
++        }
++        u64 rel = at - r->data, own = r->len - r->base_data;
++        if (!r->tables || rel < own) {
++            u64 left = r->tables ? own - rel : r->len - at;
++            if (n > left) n = left;
++            ssize_t got = pread(r->fd, to, n, r->base + (r->tables ? r->base_data + rel : at));
++            if (got <= 0) break;
++            done += got;
++            continue;
++        }
++        const RomFSFile* f = file_at(r, rel);
++        if (!f || rel >= f->at + f->size) {
++            // the few bytes that bring the next file to its place
++            const RomFSFile* next = f ? f + 1 : r->files;
++            if (n > next->at - rel) n = next->at - rel;
++            memset(to, 0, n);
++            done += n;
++            continue;
++        }
++        if (n > f->at + f->size - rel) n = f->at + f->size - rel;
++        int fd = open_file(f);
++        ssize_t got = fd < 0 ? -1 : pread(fd, to, n, rel - f->at);
++        if (got <= 0) break;
++        done += got;
++    }
++    return done;
++}
++
++void romfs_close(RomFS* r) {
++    for (int i = 0; i < OPEN_MAX_FILES; i++) {
++        if (g_open[i].file) close(g_open[i].fd);
++        g_open[i].file = nullptr;
++        g_open[i].used = 0;
++    }
++    for (int i = 0; i < 4; i++) free(r->table[i]);
++    for (u32 i = 0; i < r->count; i++) free(r->files[i].path);
++    free(r->files);
++    free(r->tables);
++    *r = (RomFS) {};
++}
+diff --git a/src/kernel/romfs.h b/src/kernel/romfs.h
+new file mode 100644
+index 0000000..4e8f298
+--- /dev/null
++++ b/src/kernel/romfs.h
+@@ -0,0 +1,34 @@
++#ifndef ROMFS_H
++#define ROMFS_H
++
++#include "common.h"
++
++#define ROMFS_LEVEL3 0x1000 // where the file system lies in the RomFS of an NCCH, after the hashes
++
++typedef struct {
++    u64 at, size; // in the file data, as the game sees it
++    char* path;
++} RomFSFile;
++
++// A game's RomFS with the files of mods laid over it. Only the header and the tables are built anew,
++// in memory: the game's own data is read from its file, a mod's from the mod.
++typedef struct {
++    int fd;
++    u64 base, len;       // the image in its file
++    u32 base_data, data; // where the file data starts, in the file and as the game sees it
++    u64 size;            // as the game sees it
++    u8* tables;          // null: nothing is laid over it
++
++    u8* table[4]; // while mods are being added: directory hash, directories, file hash, files
++    u32 table_size[4];
++    RomFSFile* files; // by position
++    u32 count, cap;
++} RomFS;
++
++bool romfs_open(RomFS* r, int fd, u64 base, u64 len); // false: no file system there
++bool romfs_overlay(RomFS* r, const char* dir);        // the last one wins; false: said why
++bool romfs_seal(RomFS* r);                            // after the last overlay
++u32 romfs_read(RomFS* r, u64 offset, void* out, u32 size);
++void romfs_close(RomFS* r);
++
++#endif
+diff --git a/src/rgds_ext.h b/src/rgds_ext.h
+new file mode 100644
+index 0000000..16addf8
+--- /dev/null
++++ b/src/rgds_ext.h
+@@ -0,0 +1,31 @@
++#ifndef RGDS_EXT_H
++#define RGDS_EXT_H
++#include "common.h"
++#include "kernel/loader.h"
++
++// ---- package A: content and states
++bool content_open(E3DS* s, const char* rom);   // before the loader; false: refuse to start
++const char* content_text(u32* length);         // the content file's bytes, null when none
++bool content_changes_game(void);               // an update or a mod is active
++u64 content_title(void);                       // the base game's title id, 0 unknown
++u64 content_boot_hash(void);                   // XXH3 of mapped text+rodata+data as loaded, then both RomFS tables
++bool content_code_read(u32 vaddr, void* out, u32 size); // code as loaded (update and mods in), from the files
++enum { SS_REFUSED_NO, SS_REFUSED_CONTENT, SS_REFUSED_OTHER };
++int savestate_refusal(void);                   // why the last savestate_read gave null
++
++// ---- package B: cheats and wireless
++void cheats_open(E3DS* s);                     // once, after boot and after the autoload
++void cheats_frame(E3DS* s);                    // each emulated frame, emulation thread, before the CPU runs
++void cheats_state_loaded(E3DS* s);             // after any load
++int cheats_count(void);
++int cheats_group_count(void);
++bool cheats_group(int g, const char** name, int* exclusive);
++bool cheats_entry(int i, const char** name, const char** description, int* group, int* state);
++bool cheats_set(E3DS* s, int i, bool on);      // false: no such cheat
++bool cheats_held(void);                        // turned off because the last run stopped
++void cheats_close(void);                       // a normal end: the .trying mark goes
++bool wireless_session(void);                   // this run is a session
++int wireless_linked(void);                     // seconds with the other player connected, in this run
++typedef struct { char name[32]; int ping_ms; bool me, host, live; } WirelessPlayer;
++int wireless_players(WirelessPlayer* out, int max);
++#endif
+diff --git a/src/savestate.c b/src/savestate.c
+index 93d36c1..310a7c7 100644
+--- a/src/savestate.c
++++ b/src/savestate.c
+@@ -8,6 +8,10 @@
+ // - a new callback goes in ports[] or callbacks[] (build-tanuki.sh fails the build otherwise);
+ // - raise SS_VERSION only for a change an old reader cannot skip, and keep reading the old format.
+ //
++// A game with an update, extra content or mods writes version 4: the same chunks and CONT, which says
++// what the state was made with, and after them the content file itself for the runtime and the menu.
++// Without any the file is what it always was.
++//
+ // The game's own save data is not in here and does not depend on this.
+ #include "savestate.h"
+ 
+@@ -23,12 +27,15 @@
+ 
+ #include "arm/jit/jit.h"
+ #include "emulator.h"
++#include "kernel/content.h"
+ #include "kernel/karena.h"
+ #include "kernel/memory.h"
+ #include "kernel/svc_types.h"
++#include "rgds_ext.h"
+ 
+ #define SS_VERSION 3
+ #define SS_OLDEST 2
++#define SS_CONTENT 4
+ #define SS_MAX_CHUNKS 32
+ 
+ typedef struct {
+@@ -784,6 +791,60 @@ bool savestate_get(void* ctx, void* p, size_t n) {
+     return true;
+ }
+ 
++typedef struct {
++    u64 title;
++    u32 index;
++    u32 id;
++} OpenExtra;
++
++typedef struct {
++    u32 picture_version; // the version these pictures have without content
++    u32 flags;           // bit 0 an update, bit 1 mods
++    u64 boot_hash;
++    u32 open_count;
++    OpenExtra open[HANDLE_MAX]; // the extra content whose files are open
++} Content;
++
++static void s_content(IO* io, Content* c) {
++    S32(c->picture_version);
++    S32(c->flags);
++    S64(c->boot_hash);
++    S32(c->open_count);
++    if (c->open_count > HANDLE_MAX) {
++        io->err = true;
++        return;
++    }
++    for (u32 i = 0; i < c->open_count; i++) {
++        S64(c->open[i].title);
++        S32(c->open[i].index);
++        S32(c->open[i].id);
++    }
++}
++
++static u32 content_flags() {
++    return (content_update() ? BIT(0) : 0) | (content_mods() ? BIT(1) : 0);
++}
++
++static void content_now(E3DS* s, Content* c, u32 picture_version) {
++    *c = (Content) {picture_version, content_flags(), content_boot_hash()};
++    for (u32 i = 0; i < HANDLE_MAX; i++) {
++        KSession* ses = (KSession*) s->process.handles[i];
++        if (!ses || ses->hdr.type != KOT_SESSION || ses->handler != port_handle_fs_selfncch) continue;
++        OpenExtra* o = &c->open[c->open_count];
++        if (content_extra_part(ses->arg, &o->title, &o->index) && content_extra_id(o->title, o->index, &o->id))
++            c->open_count++;
++    }
++}
++
++static bool content_same(const Content* c) {
++    if (c->flags != content_flags() || c->boot_hash != content_boot_hash()) return false;
++    for (u32 i = 0; i < c->open_count; i++) {
++        u32 id;
++        if (!content_extra_id(c->open[i].title, c->open[i].index, &id) || id != c->open[i].id) return false;
++    }
++    return true;
++}
++
+ static u64 ss_rom() {
+     return XXH3_64bits(ctremu.romfilenoext, strlen(ctremu.romfilenoext));
+ }
+@@ -799,6 +860,55 @@ static void ss_chunk(SS* ss, const char* tag, const void* p, u64 n) {
+     if (n) ss_put(ss, p, n, ZSTD_e_continue);
+ }
+ 
++// Untouched memory goes in as the zeros it is, without being read.
++static void ss_memory(SS* ss, const char* tag, E3DS* s, u32 paddr, u64 n) {
++    static const u8 zeros[PAGE_SIZE];
++    ss_put(ss, tag, 4, ZSTD_e_continue);
++    ss_put(ss, &n, sizeof n, ZSTD_e_continue);
++    while (n && !ss->err) {
++        bool used;
++        u32 step = memory_stretch(s, paddr, n, &used);
++        if (used) ss_put(ss, &s->physmem[paddr], step, ZSTD_e_continue);
++        else
++            for (u32 at = 0; at < step; at += PAGE_SIZE) ss_put(ss, zeros, PAGE_SIZE, ZSTD_e_continue);
++        paddr += step;
++        n -= step;
++    }
++}
++
++// The state's empty pages go back to the system instead of being filled with zeros.
++static bool ss_get_memory(SS* ss, E3DS* s, u32 paddr, u64 n) {
++    static u8 part[16 * PAGE_SIZE];
++    u32 empty = 0; // so much before paddr waits to be given back
++    for (; n; n -= sizeof part) {
++        if (!ss_get(ss, part, sizeof part)) return false;
++        for (u32 at = 0; at < sizeof part; at += PAGE_SIZE, paddr += PAGE_SIZE) {
++            if (!part[at] && !memcmp(&part[at], &part[at + 1], PAGE_SIZE - 1)) {
++                empty += PAGE_SIZE;
++                continue;
++            }
++            if (empty) memory_give_back(s, paddr - empty, empty);
++            empty = 0;
++            memcpy(&s->physmem[paddr], &part[at], PAGE_SIZE);
++        }
++    }
++    if (empty) memory_give_back(s, paddr - empty, empty);
++    return true;
++}
++static_assert(!(FCRAM_SIZE % (16 * PAGE_SIZE)) && !(VRAM_SIZE % (16 * PAGE_SIZE)) &&
++              !(DSPRAM_SIZE % (16 * PAGE_SIZE)));
++
++// The compressor's workers each hold megabytes of their own.
++static bool memory_is_low() {
++    unsigned long kib = 0;
++    bool known = false;
++    char line[128];
++    FILE* f = fopen("/proc/meminfo", "r");
++    while (f && !known && fgets(line, sizeof line, f)) known = sscanf(line, "MemAvailable: %lu", &kib) == 1;
++    if (f) fclose(f);
++    return known && kib < 256 * 1024;
++}
++
+ bool savestate_write(const char* path, const void* blob, u64 blob_size) {
+     extern void fs_files_put(E3DS*, void*);
+     E3DS* s = &ctremu.system;
+@@ -830,6 +940,12 @@ bool savestate_write(const char* path, const void* blob, u64 blob_size) {
+         S32(io->nheap);
+         for (u32 i = 0; i < io->nheap; i++) S32(io->heap[i]->type);
+     });
++    u32 version = (int)(render_scale() * 4) % 4 ? SS_VERSION : 2;
++    u32 text_len;
++    const char* text = content_text(&text_len);
++    static Content content;
++    if (text) content_now(s, &content, version);
++    WRITTEN(cont, if (text) s_content(io, &content));
+     #undef WRITTEN
+ 
+     bool ok = !io->err;
+@@ -841,9 +957,9 @@ bool savestate_write(const char* path, const void* blob, u64 blob_size) {
+         ss->c = ZSTD_createCCtx();
+         ZSTD_CCtx_setParameter(ss->c, ZSTD_c_compressionLevel, 1);
+         ZSTD_CCtx_setParameter(ss->c, ZSTD_c_checksumFlag, 1);
+-        ZSTD_CCtx_setParameter(ss->c, ZSTD_c_nbWorkers, 2);
++        ZSTD_CCtx_setParameter(ss->c, ZSTD_c_nbWorkers, memory_is_low() ? 0 : 2);
+ 
+-        u32 version = (int)(render_scale() * 4) % 4 ? SS_VERSION : 2;
++        if (text) version = SS_CONTENT;
+         u64 rom = ss_rom();
+         ok = fwrite("T3DSSTAT", 8, 1, f) == 1 && fwrite(&version, 4, 1, f) == 1 &&
+              fwrite(&rom, 8, 1, f) == 1;
+@@ -857,13 +973,18 @@ bool savestate_write(const char* path, const void* blob, u64 blob_size) {
+             ss_chunk(ss, "DSP_", dsp, dsp_n);
+             ss_chunk(ss, "GPU_", gpu, gpu_n);
+             ss_chunk(ss, "FILE", files, files_n);
+-            ss_chunk(ss, "MEMF", &s->physmem[FCRAM_PBASE], FCRAM_SIZE);
+-            ss_chunk(ss, "MEMV", &s->physmem[VRAM_PBASE], VRAM_SIZE);
+-            ss_chunk(ss, "MEMD", &s->physmem[DSPRAM_PBASE], DSPRAM_SIZE);
++            // before the memory: a reader makes up its mind from what comes first
++            if (text) ss_chunk(ss, "CONT", cont, cont_n);
++            ss_memory(ss, "MEMF", s, FCRAM_PBASE, FCRAM_SIZE);
++            ss_memory(ss, "MEMV", s, VRAM_PBASE, VRAM_SIZE);
++            ss_memory(ss, "MEMD", s, DSPRAM_PBASE, DSPRAM_SIZE);
+             ss_chunk(ss, "PICS", blob, blob_size);
+             ss_chunk(ss, "END_", nullptr, 0);
+             ss_put(ss, nullptr, 0, ZSTD_e_end);
+         }
++        if (text && ok)
++            ok = fwrite(text, text_len, 1, f) == 1 && fwrite(&text_len, 4, 1, f) == 1 &&
++                 fwrite("T3DSCONT", 8, 1, f) == 1;
+         ok = ok && !ss->err && !fflush(f) && !fsync(fileno(f));
+         if (fclose(f)) ok = false;
+         ZSTD_freeCCtx(ss->c);
+@@ -880,6 +1001,7 @@ bool savestate_write(const char* path, const void* blob, u64 blob_size) {
+     free(files);
+     free(objs);
+     free(table);
++    free(cont);
+     free(io->heap);
+     return ok;
+ }
+@@ -955,7 +1077,20 @@ static void ss_keep_refused(const char* path, u32 version) {
+     struct stat st;
+     if (stat(kept, &st) || !st.st_size) rename(path, kept);
+     fprintf(stderr, "state: %s is format %u, this engine reads %u..%u; kept as %s\n", path, version,
+-            SS_OLDEST, SS_VERSION, kept);
++            SS_OLDEST, SS_CONTENT, kept);
++}
++
++static int g_refusal;
++
++int savestate_refusal(void) {
++    return g_refusal;
++}
++
++// Made with another update or other mods, or with extra content that is gone: the file stays as and
++// where it is, for the start that has them again.
++static void ss_refuse_content(const char* path) {
++    g_refusal = SS_REFUSED_CONTENT;
++    fprintf(stderr, "state: %s was made with other content\n", path);
+ }
+ 
+ // Everything but the renderer's side, which savestate_read_finish takes on the thread with the
+@@ -966,6 +1101,7 @@ SSLoaded* savestate_read(const char* path, bool* wrecked) {
+     extern void jit_state_loaded(ArmCore*);
+     E3DS* s = &ctremu.system;
+     *wrecked = false;
++    g_refusal = SS_REFUSED_OTHER;
+     SS ss = {};
+     ss.f = fopen(path, "rb");
+     if (!ss.f) return nullptr;
+@@ -977,7 +1113,7 @@ SSLoaded* savestate_read(const char* path, bool* wrecked) {
+         fclose(ss.f);
+         return nullptr;
+     }
+-    if (version < SS_OLDEST || version > SS_VERSION) {
++    if (version < SS_OLDEST || version > SS_CONTENT) {
+         fclose(ss.f);
+         ss_keep_refused(path, version);
+         return nullptr;
+@@ -987,6 +1123,11 @@ SSLoaded* savestate_read(const char* path, bool* wrecked) {
+         fclose(ss.f);
+         return nullptr;
+     }
++    if (version != SS_CONTENT && content_changes_game()) {
++        fclose(ss.f);
++        ss_refuse_content(path);
++        return nullptr;
++    }
+     ss.cap = 1 << 20;
+     ss.buf = malloc(ss.cap);
+     ss.d = ZSTD_createDCtx();
+@@ -1026,10 +1167,22 @@ SSLoaded* savestate_read(const char* path, bool* wrecked) {
+             ok = type < KOT_MAX && type != KOT_PROCESS;
+         }
+     }
++    static Content content;
++    content = (Content) {.picture_version = version};
++    if (ok && version == SS_CONTENT) {
++        IO io = chunk_reader(s, chunk_find(chunks, count, "CONT"), nullptr, 0);
++        s_content(&io, &content);
++        ok = !io.err && (content.picture_version == 2 || content.picture_version == 3);
++    }
+     if (!ok) {
+         fprintf(stderr, "state: %s could not be read\n", path);
+         goto end;
+     }
++    if (version == SS_CONTENT && !content_same(&content)) {
++        ss_refuse_content(path);
++        ok = false;
++        goto end;
++    }
+ 
+     // from here on the machine is being replaced
+     *wrecked = true;
+@@ -1115,17 +1268,17 @@ SSLoaded* savestate_read(const char* path, bool* wrecked) {
+             if (!memcmp(tag, "END_", 4)) {
+                 ended = true;
+             } else if (!memcmp(tag, "MEMF", 4) && len == FCRAM_SIZE) {
+-                ok = ss_get(&ss, &s->physmem[FCRAM_PBASE], len);
++                ok = ss_get_memory(&ss, s, FCRAM_PBASE, len);
+             } else if (!memcmp(tag, "MEMV", 4) && len == VRAM_SIZE) {
+-                ok = ss_get(&ss, &s->physmem[VRAM_PBASE], len);
++                ok = ss_get_memory(&ss, s, VRAM_PBASE, len);
+             } else if (!memcmp(tag, "MEMD", 4) && len == DSPRAM_SIZE) {
+-                ok = ss_get(&ss, &s->physmem[DSPRAM_PBASE], len);
++                ok = ss_get_memory(&ss, s, DSPRAM_PBASE, len);
+             } else if (!memcmp(tag, "PICS", 4) && len < (1ull << 30)) {
+                 free(out->blob);
+                 out->blob = malloc(len + 1);
+                 extern bool gpu_gl_validate_pictures(u8*, u64, u32);
+                 ok = out->blob && ss_get(&ss, out->blob, len) &&
+-                     gpu_gl_validate_pictures(out->blob, len, version);
++                     gpu_gl_validate_pictures(out->blob, len, content.picture_version);
+             } else {
+                 u8 skip[4096]; // from a later engine
+                 for (u64 left = len; ok && left;) {
+@@ -1153,6 +1306,7 @@ end:
+         free(out);
+         out = nullptr;
+     }
++    if (out) g_refusal = SS_REFUSED_NO;
+     return out;
+ }
+ 
+diff --git a/src/services/am.c b/src/services/am.c
+index 8933024..497dd47 100644
+--- a/src/services/am.c
++++ b/src/services/am.c
+@@ -1,9 +1,127 @@
+ #include "am.h"
+ 
+ #include "3ds.h"
++#include "kernel/content.h"
++
++#define AMERR_NOT_FOUND 0xd8a0'83fa
++
++typedef struct {
++    u16 index;
++    u16 type;
++    u32 id;
++    u64 size;
++    u8 rights; // 1: it is on the card, 2: it is paid for
++    u8 _11[7];
++} AMContentInfo;
++
++typedef struct {
++    u64 title;
++    u64 size;
++    u16 version;
++    u16 _12;
++    u32 type;
++} AMTitleInfo;
++
++typedef struct {
++    u64 title;
++    u64 id;
++    u16 version;
++    u16 _12;
++    u32 size;
++} AMTicketInfo;
++
++static_assert(sizeof(AMContentInfo) == 24 && sizeof(AMTitleInfo) == 24 && sizeof(AMTicketInfo) == 24);
++
++static AMContentInfo content_info(const CiaContent* c) {
++    return (AMContentInfo) {c->index, c->type, c->id, c->size, c->present ? 3 : 0};
++}
++
++static u64 title_at(const u32* words) {
++    return words[0] | (u64) words[1] << 32;
++}
++
++// What the content file brought. False: nothing did, and the answers below stand in for it.
++static bool am_content(E3DS* s, u32* cmdbuf, u32 command) {
++    if (command == 0x100d ? !content_update() : !content_extra_count()) return false;
++    switch (command) {
++        case 0x1001: {
++            linfo("GetDLCContentInfoCount");
++            const Cia* cia = content_extra_title(title_at(&cmdbuf[2]));
++            cmdbuf[0] = IPCHDR(2, 0);
++            cmdbuf[1] = 0;
++            cmdbuf[2] = cia ? cia->count : 0;
++            return true;
++        }
++        case 0x1002: {
++            linfo("FindDLCContentInfos");
++            const Cia* cia = content_extra_title(title_at(&cmdbuf[2]));
++            u32 count = cmdbuf[4];
++            const u16* indices = PTR(cmdbuf[6]);
++            AMContentInfo* out = PTR(cmdbuf[8]);
++            bool all = cia;
++            for (u32 i = 0; all && i < count; i++) {
++                const CiaContent* found = nullptr;
++                for (u32 j = 0; j < cia->count && !found; j++)
++                    if (cia->contents[j].index == indices[i]) found = &cia->contents[j];
++                all = found;
++                if (found) out[i] = content_info(found);
++            }
++            cmdbuf[0] = IPCHDR(1, 0);
++            cmdbuf[1] = all ? 0 : AMERR_NOT_FOUND;
++            return true;
++        }
++        case 0x1003: {
++            linfo("ListDLCContentInfos");
++            const Cia* cia = content_extra_title(title_at(&cmdbuf[3]));
++            u32 most = cmdbuf[1], start = cmdbuf[5], count = 0;
++            AMContentInfo* out = PTR(cmdbuf[7]);
++            for (; cia && count < most && start < cia->count; start++)
++                out[count++] = content_info(&cia->contents[start]);
++            cmdbuf[0] = IPCHDR(2, 0);
++            cmdbuf[1] = 0;
++            cmdbuf[2] = count;
++            return true;
++        }
++        case 0x1005:
++        case 0x100d: {
++            linfo("GetDLCTitleInfos or GetPatchTitleInfos");
++            u32 count = cmdbuf[2];
++            const u32* titles = PTR(cmdbuf[4]);
++            AMTitleInfo* out = PTR(cmdbuf[6]);
++            bool all = true;
++            for (u32 i = 0; all && i < count; i++) {
++                u64 title = title_at(&titles[i * 2]);
++                const Cia* cia = command == 0x1005 ? content_extra_title(title) : content_update();
++                all = cia && cia->title == title;
++                if (!all) break;
++                out[i] = (AMTitleInfo) {.title = title, .version = cia->version, .type = cia->title_type};
++                for (u32 j = 0; j < cia->count; j++)
++                    if (cia->contents[j].present) out[i].size += cia->contents[j].size;
++            }
++            cmdbuf[0] = IPCHDR(1, 0);
++            cmdbuf[1] = all ? 0 : AMERR_NOT_FOUND;
++            return true;
++        }
++        case 0x1007: {
++            linfo("ListDataTitleTicketInfos");
++            u64 title = title_at(&cmdbuf[2]);
++            const Cia* cia = content_extra_title(title);
++            AMTicketInfo* out = PTR(cmdbuf[6]);
++            bool one = cia && cmdbuf[1] && !cmdbuf[4]; // a title has one ticket
++            if (one) *out = (AMTicketInfo) {title, cia->ticket_id, cia->ticket_version, 0, cia->ticket_size};
++            cmdbuf[0] = IPCHDR(2, 0);
++            cmdbuf[1] = 0;
++            cmdbuf[2] = one;
++            return true;
++        }
++        default:
++            return false;
++    }
++}
+ 
+ DECL_PORT(am) {
+     u32* cmdbuf = PTR(cmd_addr);
++    if (am_content(s, cmdbuf, cmd.command)) return;
+     switch (cmd.command) {
+         case 0x1001: {
+             lwarn("GetDLCContentInfoCount");
+diff --git a/src/services/fs.c b/src/services/fs.c
+index a13a6ab..9039c87 100644
+--- a/src/services/fs.c
++++ b/src/services/fs.c
+@@ -6,6 +6,7 @@
+ #include <unistd.h>
+ 
+ #include "3ds.h"
++#include "kernel/content.h"
+ #include "kernel/loader.h"
+ #include "unicode.h"
+ 
+@@ -576,6 +577,7 @@ DECL_PORT(fs) {
+     }
+ }
+ 
++// base is where it lies in the game's file, or a part of an update, a mod or extra content (content.h)
+ DECL_PORT_ARG(fs_selfncch, base) {
+     u32* cmdbuf = PTR(cmd_addr);
+ 
+@@ -586,6 +588,16 @@ DECL_PORT_ARG(fs_selfncch, base) {
+         return;
+     }
+ 
++    if (PART_KIND(base) != PART_GAME && cmd.command == 0x0804) {
++        linfo("GetSize");
++        u64 len = content_part_size(base);
++        cmdbuf[0] = IPCHDR(3, 0);
++        cmdbuf[1] = 0;
++        cmdbuf[2] = len;
++        cmdbuf[3] = len >> 32;
++        return;
++    }
++
+     switch (cmd.command) {
+         case 0x0802: {
+             u64 offset = cmdbuf[1];
+@@ -598,9 +610,13 @@ DECL_PORT_ARG(fs_selfncch, base) {
+ 
+             cmdbuf[0] = IPCHDR(2, 0);
+             cmdbuf[1] = 0;
+-            fseek(s->romimage.fp, base + offset, SEEK_SET);
++            if (PART_KIND(base) == PART_GAME) {
++                fseek(s->romimage.fp, base + offset, SEEK_SET);
+ 
+-            cmdbuf[2] = fread(data, 1, size, s->romimage.fp);
++                cmdbuf[2] = fread(data, 1, size, s->romimage.fp);
++            } else {
++                cmdbuf[2] = content_read(base, offset, data, size);
++            }
+             fs_read_into(s, cmdbuf[5], cmdbuf[2]);
+             break;
+         }
+@@ -1002,6 +1018,13 @@ u64 fs_open_archive(E3DS* s, u32 id, u32 pathtype, void* path) {
+                         return (u64) 0x2345678a | (u64) SYSFILE_COUNTRYLIST
+                                                       << 32;
+                     default:
++                        // extra content: its archive is the low half of its title, far above the
++                        // system files' numbers
++                        if (*lowpath >> 32 == 0x0004'008c && (u32) *lowpath > SYSFILE_COUNTRYLIST &&
++                            content_extra_title(*lowpath)) {
++                            linfo("opening extra content %016lx", *lowpath);
++                            return (u64) 0x2345678a | *lowpath << 32;
++                        }
+                         lwarn("unknown ncch archive %016lx", *lowpath);
+                         return -1;
+                 }
+@@ -1037,11 +1060,17 @@ KSession* fs_open_file(E3DS* s, u64 archive, u32 pathtype, void* rawpath,
+                     case 0:
+                     case 5: {
+                         linfo("opening romfs");
++                        u64 part = content_romfs(path[0] == 5);
+                         return session_create_arg(port_handle_fs_selfncch,
+-                                                  s->romimage.romfs_off);
++                                                  part ? part : s->romimage.romfs_off);
+                     }
+                     case 2: {
+                         char* filename = (char*) &path[1];
++                        u64 part = content_exefs(filename);
++                        if (part) {
++                            linfo("opening the update's exefs file %s", filename);
++                            return session_create_arg(port_handle_fs_selfncch, part);
++                        }
+                         ExeFSHeader hdr;
+                         fseek(s->romimage.fp, s->romimage.exefs_off, SEEK_SET);
+                         fread(&hdr, sizeof hdr, 1, s->romimage.fp);
+@@ -1150,6 +1179,16 @@ KSession* fs_open_file(E3DS* s, u64 archive, u32 pathtype, void* rawpath,
+         case 0x2345678a: {
+             if (pathtype == FSPATH_BINARY) {
+                 u32* path = rawpath;
++                if (archive >> 32 > SYSFILE_COUNTRYLIST) {
++                    // the content's number and what of it: 0 is its files
++                    u64 part = path[0] == 0 && path[2] == 0 ? content_extra(archive >> 32, path[1]) : 0;
++                    if (!part) {
++                        lwarn("no extra content %x,%x,%x", path[0], path[1], path[2]);
++                        return nullptr;
++                    }
++                    linfo("opening extra content %d", path[1]);
++                    return session_create_arg(port_handle_fs_selfncch, part);
++                }
+                 if (path[0] == 0 && path[2] == 0) {
+                     linfo("opening system file");
+                     return session_create_arg(port_handle_fs_sysfile,

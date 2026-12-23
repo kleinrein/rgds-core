@@ -650,7 +650,7 @@ public:
 
     static Box map_cell(int b) { return {16 + b % 3 * 44, 344 + b / 3 * 44, 42, 42}; }
 
-    static Box tool_box(int t) { return {160 + t * 94, 352, 86, 104}; }
+    static Box tool_box(int t) { return {154 + t * 96, 352, 92, 104}; }
 
     int box_cell(int k) const { // the grid index of the box's k-th cell
         const int b = sud::box_of(sel_);
@@ -677,10 +677,16 @@ public:
     }
 
     void enter() override {
-        if (!has_game() && !generating()) {
+        if (!waiting_ && (!has_game() || (won && !restore_result_))) {
             start_new(next_level, false);
         }
         h.redraw();
+    }
+
+    void leave() override {
+        menu_.open = false;
+        result_ = Result{};
+        restore_result_ = false;
     }
 
     void load(const kit::Store& s) override {
@@ -705,6 +711,7 @@ public:
         for (int l = 1; l <= 4; l++) {
             spare_[l] = s.get("sud.spare" + std::to_string(l));
         }
+        mark_ = digit(sel_);
         restore_result_ = won && s.integer("sud.result", 0); // shown on the first step (no kit calls here)
     }
 
@@ -722,7 +729,7 @@ public:
         s.set("sud.chosen", chosen_);
         s.set("sud.pencil", pencil_);
         s.set("sud.started", started_);
-        s.set("sud.result", result_.shown);
+        s.set("sud.result", result_.shown || restore_result_);
         std::vector<std::string> u(undo_.end() - long(std::min<size_t>(undo_.size(), 40)), undo_.end());
         s.set_list("sud.undo", u);
         for (int l = 1; l <= 4; l++) {
@@ -731,6 +738,7 @@ public:
     }
 
     void update(const kit::Input& in, double dt) override {
+        const double played = play_clock_.step(h.now());
         if (restore_result_) {
             restore_result_ = false;
             show_result(false);
@@ -764,13 +772,19 @@ public:
                 h.set_sounds(menu_.item("sounds")->choice == 0);
                 h.save_soon();
             } else if (id == "new") {
+                if (in_progress()) {
+                    menu_.ask_new(h);
+                } else {
+                    start_new(next_level, true);
+                }
+            } else if (id == "drop") {
                 start_new(next_level, true);
             } else if (id == "games") {
                 h.go_hub();
             }
             return;
         }
-        tick(dt);
+        tick(played);
         if (in.pressed(Button::Start)) {
             return open_menu();
         }
@@ -865,7 +879,8 @@ public:
     }
 
 private:
-    int sel_ = 40, chosen_ = 0;
+    int sel_ = 40, chosen_ = 0; // chosen_: the digit A and the pencil use
+    int mark_ = 0;              // the digit under the cursor, lit instead of the chosen one until that changes
     bool pencil_ = false, started_ = false, show_focus_ = false, restore_result_ = false;
     std::vector<std::string> undo_;
     Menu menu_;
@@ -993,8 +1008,9 @@ private:
         started_ = false;
         undo_.clear();
         shine_.clear();
-        chosen_ = 0;
+        chosen_ = mark_ = 0;
         sel_ = 40;
+        restore_result_ = false;
         result_ = Result{};
         h.sfx(Sfx::Deal, .6);
         h.haptic(kit::App::Haptic::Launch);
@@ -1035,18 +1051,19 @@ private:
                 notes[i] = uint16_t(std::atoi(n[i].c_str()));
             }
         }
+        mark_ = digit(sel_);
         h.haptic(kit::App::Haptic::Back);
         h.sfx(Sfx::Pencil, .5);
         h.save_soon();
         h.redraw();
     }
 
-    void tick(double dt) {
+    void tick(double played) {
         if (!started_ || won || !has_game()) {
             return;
         }
         const int before = int(elapsed);
-        elapsed += std::min(dt, .5);
+        elapsed += played;
         if (int(elapsed) != before) {
             h.redraw(Screen::Top);
         }
@@ -1071,14 +1088,18 @@ private:
         return true;
     }
 
+    // The digit lit on the board.
+    int lit_digit() const { return mark_ ? mark_ : chosen_; }
+
+    // The cursor lights the digit it stands on; the chosen one stays, so it can be carried across the grid.
     void select(int i) {
+        i = std::clamp(i, 0, 80);
+        mark_ = digit(i);
         if (i == sel_) {
+            h.redraw();
             return;
         }
-        sel_ = std::clamp(i, 0, 80);
-        if (digit(sel_)) {
-            chosen_ = digit(sel_);
-        }
+        sel_ = i;
         h.haptic(kit::App::Haptic::Tick);
         h.redraw();
     }
@@ -1089,6 +1110,7 @@ private:
             return;
         }
         chosen_ = d;
+        mark_ = 0;
         const int i = sel_;
         if (given[size_t(i)]) {
             h.haptic(kit::App::Haptic::Edge);
@@ -1235,6 +1257,7 @@ private:
         snapshot();
         value[size_t(i)] = 0;
         notes[size_t(i)] = 0;
+        mark_ = 0;
         h.haptic(kit::App::Haptic::Back);
         h.sfx(Sfx::Pencil, .4);
         h.save_soon();
@@ -1311,13 +1334,15 @@ private:
         }
         if (in.pressed(Button::L) || in.pressed(Button::R)) {
             const int d = in.pressed(Button::L) ? -1 : 1;
+            mark_ = 0;
             chosen_ = chosen_ ? (chosen_ - 1 + d + 9) % 9 + 1 : (d > 0 ? 1 : 9);
             h.haptic(kit::App::Haptic::Detent);
             h.redraw();
         }
         if (in.pressed(Button::A)) {
-            if (given[size_t(sel_)] || (value[size_t(sel_)] && !chosen_)) {
+            if (digit(sel_) && !wrong(sel_)) { // a right digit is picked up, never wiped (B does that)
                 chosen_ = digit(sel_);
+                mark_ = 0;
                 h.haptic(kit::App::Haptic::Select);
                 h.redraw();
             } else if (chosen_) {
@@ -1483,7 +1508,7 @@ inline void SudokuView::draw_notes(Canvas& c, const Box& b, uint16_t m, int size
             continue;
         }
         const int cx = b.x + b.w * (2 * ((d - 1) % 3) + 1) / 6, cy = b.y + b.h * (2 * ((d - 1) / 3) + 1) / 6;
-        const bool lit = d == chosen_;
+        const bool lit = d == lit_digit();
         if (lit) {
             play::disc(c, cx, cy, size * 2 / 3, l.accent, 90);
         }
@@ -1525,7 +1550,7 @@ inline void SudokuView::draw_top(Canvas& c) {
             ground = seen;
         }
         const int d = i == hidden_cell_ ? 0 : digit(i);
-        const bool lit = chosen_ && d == chosen_ && !wrong(i);
+        const bool lit = d && d == lit_digit() && !wrong(i);
         if (lit) {
             ground = play::mix(paper, l.accent, 150);
         }
@@ -1557,7 +1582,7 @@ inline void SudokuView::draw_top(Canvas& c) {
                 }
                 const int cx = b.x + 3 + (b.w - 6) * (2 * ((n - 1) % 3) + 1) / 6;
                 const int cy = b.y + 3 + (b.h - 6) * (2 * ((n - 1) / 3) + 1) / 6;
-                if (n == chosen_) {
+                if (n == lit_digit()) {
                     play::disc(c, cx, cy, 6, l.accent);
                 } else {
                     play::disc(c, cx, cy, 3, l.muted);
@@ -1629,7 +1654,7 @@ inline void SudokuView::draw_bottom(Canvas& c) {
         const int i = box_cell(k);
         const Box b = big_cell(k);
         const int d = digit(i);
-        const bool lit = chosen_ && d == chosen_ && !wrong(i);
+        const bool lit = d && d == lit_digit() && !wrong(i);
         Rgb ground = lit ? play::mix(paper, l.accent, 150) : paper;
         c.fill_rect(b.x + 1, b.y + 1, b.w - 2, b.h - 2, ground);
         if (i == sel_) {

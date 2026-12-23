@@ -439,6 +439,11 @@ private:
 
 using Filter2DPlan = Filter2DPlanFor<5>;
 
+// Sharp at 1024x768 is the picture as it is: every panel pixel lies inside one DS pixel, so there is nothing to blend.
+constexpr bool filter2d_changes(Filter2D mode, unsigned half) {
+  return mode != Filter2D::Native && !(mode == Filter2D::Sharp && half == 8);
+}
+
 // The filtered panel rows of one native line, for the composed picture's size (panel_half()).
 inline void filter2d_rows(unsigned half, Filter2D mode, const uint32_t* above2, const uint32_t* above,
                           const uint32_t* cur, const uint32_t* below, unsigned line, unsigned y0, unsigned y1,

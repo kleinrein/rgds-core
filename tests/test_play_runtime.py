@@ -517,7 +517,7 @@ class PlayRuntimeTests(unittest.TestCase):
                 self.assertEqual(play_options.view(data, rom)["scale"], scale)
             play_options.save_scale(data, rom, 1)
             self.assertEqual(emulators.tanuki_plan(data, rom, engine=engine)["env"]["RGDS_3DS_SCALE"], "1")
-            self.assertNotIn("scale", play_options.read_fields(play_options._path(data, rom)))
+            self.assertEqual(play_options.read_fields(play_options._path(data, rom))["scale"], "1")
             with self.assertRaises(ValueError):
                 play_options.save_scale(data, rom, 5)
 

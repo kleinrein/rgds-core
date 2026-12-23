@@ -1,0 +1,173 @@
+Prepare a game's GL programs while it starts instead of at the draw that first needs each one (RG DS).
+--- a/pcsx2/GS/Renderers/OpenGL/GLShaderCache.cpp
++++ b/pcsx2/GS/Renderers/OpenGL/GLShaderCache.cpp
+@@ -19,6 +19,8 @@
+ 
+ /// The packs' one entry type: a program binary under its sources' hashes, with its binary format.
+ static constexpr u16 PROGRAM_TYPE = 1;
++/// A draw program's selector, with the layout of the selector as its value: what to build when the game starts.
++static constexpr u16 DRAW_KEY_TYPE = 2;
+ 
+ GLShaderCache::GLShaderCache() = default;
+ 
+@@ -106,6 +108,28 @@
+ 		m_writer.Add(pack);
+ 	}
+ 	m_writer.Release(std::exchange(m_game_pack, std::move(pack)));
++}
++
++void GLShaderCache::AddDrawKey(const DrawKey& key)
++{
++	static_assert(sizeof(DrawKey) == 24);
++	const std::string& layout = GSCacheFile::GetTfxKeyLayoutId();
++	if (m_game_pack)
++		m_game_pack->Put(DRAW_KEY_TYPE, &key, sizeof(key), layout.data(), layout.size());
++}
++
++std::vector<GLShaderCache::DrawKey> GLShaderCache::GetDrawKeys() const
++{
++	std::vector<DrawKey> keys;
++	if (!m_game_pack)
++		return keys;
++	const std::string& layout = GSCacheFile::GetTfxKeyLayoutId();
++	m_game_pack->ForEach(DRAW_KEY_TYPE, [&](const u8* key, u32 key_size, const std::vector<u8>& value, u32) {
++		if (key_size != sizeof(DrawKey) || std::string_view(reinterpret_cast<const char*>(value.data()), value.size()) != layout)
++			return;
++		std::memcpy(&keys.emplace_back(), key, sizeof(DrawKey));
++	});
++	return keys;
+ }
+ 
+ GLShaderCache::CacheKey GLShaderCache::GetCacheKey(
+--- a/pcsx2/GS/Renderers/OpenGL/GLShaderCache.h
++++ b/pcsx2/GS/Renderers/OpenGL/GLShaderCache.h
+@@ -37,6 +37,18 @@
+ 	std::optional<GLProgram> GetComputeProgram(const std::string_view glsl, const PreLinkCallback& callback = {});
+ 	bool GetComputeProgram(GLProgram* out_program, const std::string_view glsl, const PreLinkCallback& callback = {});
+ 
++	/// What names a draw program (GSDeviceOGL::ProgramSelector).
++	struct DrawKey
++	{
++		u64 ps_hi;
++		u64 ps_lo;
++		u64 vs;
++	};
++	/// Remembers that the running game drew with this program.
++	void AddDrawKey(const DrawKey& key);
++	/// Every remembered key of the running game, in the order it first used them.
++	std::vector<DrawKey> GetDrawKeys() const;
++
+ private:
+ 	static constexpr u32 KEY_SIZE = 2 * (sizeof(GSCacheFile::Digest) + sizeof(u32)) + sizeof(u32);
+ 	using CacheKey = std::array<u8, KEY_SIZE>;
+--- a/pcsx2/GS/Renderers/OpenGL/GSDeviceOGL.cpp
++++ b/pcsx2/GS/Renderers/OpenGL/GSDeviceOGL.cpp
+@@ -18,8 +18,11 @@
+ 
+ #include "common/Console.h"
+ #include "common/Error.h"
++#include "common/FileSystem.h"
++#include "common/Path.h"
+ #include "common/ScopedGuard.h"
+ #include "common/StringUtil.h"
++#include "common/Timer.h"
+ 
+ #include "imgui.h"
+ #include "IconsFontAwesome.h"
+@@ -32,6 +35,7 @@
+ #endif
+ 
+ #include <cinttypes>
++#include <cstdlib>
+ #include <fstream>
+ #include <sstream>
+ 
+@@ -1619,6 +1623,13 @@
+ 	if (m_palette_ss != 0)
+ 		glDeleteSamplers(1, &m_palette_ss);
+ 
++	if (const char* path = std::getenv("RGDS_PS2_PROGRAMS_OUT"); path && *path && !m_programs.empty())
++	{
++		std::ofstream list(path);
++		list << GSCacheFile::GetTfxKeyLayoutId() << '\n' << std::hex;
++		for (const auto& [psel, prog] : m_programs)
++			list << static_cast<u64>(psel.vs.key) << ' ' << psel.ps.key_hi << ' ' << psel.ps.key_lo << '\n';
++	}
+ 	m_programs.clear();
+ 
+ 	for (GSDepthStencilOGL* ds : m_om_dss)
+@@ -2018,8 +2029,56 @@
+ void GSDeviceOGL::SetGameIdentity(const std::string& serial, u32 crc)
+ {
+ 	m_shader_cache.SetGame(serial, crc);
++	if (!serial.empty())
++		PreloadPrograms(serial);
+ }
+ 
++// Builds every program the game is known to draw with while it starts. At its first draw each costs the GS thread
++// 5 to 100 ms on a Cortex-A55, also when its binary is in the pack, and the whole game waits for that.
++// Known are the ones it used before on this device, and resources/gl_programs/SERIAL.txt: the selector layout's name,
++// then a program a line (RGDS_PS2_PROGRAMS_OUT=FILE writes one when the device closes). RGDS_PS2_PRELOAD=0 builds none.
++void GSDeviceOGL::PreloadPrograms(const std::string& serial)
++{
++	const char* wanted = std::getenv("RGDS_PS2_PRELOAD");
++	if (GSConfig.DisableShaderCache || (wanted && wanted[0] == '0'))
++		return;
++
++	const Common::Timer timer;
++	std::vector<GLShaderCache::DrawKey> keys = m_shader_cache.GetDrawKeys();
++	const size_t own = keys.size();
++	const std::string path = Path::Combine(EmuFolders::Resources, "gl_programs/" + serial + ".txt");
++	if (std::ifstream list(path); list)
++	{
++		std::string layout;
++		if (std::getline(list, layout) && layout == GSCacheFile::GetTfxKeyLayoutId())
++		{
++			GLShaderCache::DrawKey key;
++			while (list >> std::hex >> key.vs >> key.ps_hi >> key.ps_lo)
++				keys.push_back(key);
++		}
++		else
++			Console.Warning("GL: %s is for another build", path.c_str());
++	}
++
++	size_t built = 0;
++	for (const GLShaderCache::DrawKey& key : keys)
++	{
++		ProgramSelector psel = {};
++		psel.vs.key = static_cast<decltype(psel.vs.key)>(key.vs);
++		psel.ps.key_hi = key.ps_hi;
++		psel.ps.key_lo = key.ps_lo;
++		if (m_programs.find(psel) != m_programs.end())
++			continue;
++		GLProgram prog;
++		if (!m_shader_cache.GetProgram(&prog, GetVSSource(psel.vs), GetPSSource(psel.ps)))
++			continue;
++		m_programs.emplace(psel, std::move(prog));
++		built++;
++	}
++	Console.WriteLn("GL: %zu programs ready before %s starts (%zu used before, %zu listed) in %.0f ms", built, serial.c_str(),
++		own, keys.size() - own, timer.GetTimeMilliseconds());
++}
++
+ bool GSDeviceOGL::SetGPUTimingEnabled(bool enabled)
+ {
+ 	// Timed queries on GLES are EXT_disjoint_timer_query and nothing else, so
+@@ -4089,6 +4148,7 @@
+ 	GLProgram prog;
+ 	m_shader_cache.GetProgram(&prog, vs, ps);
+ 	it = m_programs.emplace(psel, std::move(prog)).first;
++	m_shader_cache.AddDrawKey({psel.ps.key_hi, psel.ps.key_lo, static_cast<u64>(psel.vs.key)});
+ 	it->second.Bind();
+ }
+ 
+--- a/pcsx2/GS/Renderers/OpenGL/GSDeviceOGL.h
++++ b/pcsx2/GS/Renderers/OpenGL/GSDeviceOGL.h
+@@ -425,6 +425,7 @@
+ 
+ 	bool SetGPUTimingEnabled(bool enabled) override;
+ 	void SetGameIdentity(const std::string& serial, u32 crc) override;
++	void PreloadPrograms(const std::string& serial);
+ 	float GetAndResetAccumulatedGPUTime() override;
+ 
+ 	bool SetGPUPipelineStatisticsEnabled(bool enabled) override;

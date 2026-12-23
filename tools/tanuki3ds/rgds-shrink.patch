@@ -1,0 +1,365 @@
+diff --git a/src/main.c b/src/main.c
+index fc049a7..5e9db30 100644
+--- a/src/main.c
++++ b/src/main.c
+@@ -433,6 +433,19 @@ bool rgds_change_scale(int quarters) {
+     return ok;
+ }
+ 
++static bool plane_output;
++// the size a 3DS screen is shown at, for the renderer; false when the full size is needed
++static bool panels_shown(int screen, int* w, int* h) {
++    if (!rgds_bridge_shrinks() || (plane_output && rgds_bridge_plane_ok())) return false;
++    *w = *h = 0;
++    for (int panel = 0; panel < 2; panel++) {
++        Rect r[2];
++        rgds_bridge_layout(panel, &r[SCREEN_TOP], &r[SCREEN_BOT]);
++        if (r[screen].w > *w) *w = r[screen].w, *h = r[screen].h;
++    }
++    return *w > 0;
++}
++
+ static void bench_draw_panels(int w, int h, const int* sets, GLuint vao) {
+     GLState* state = &ctremu.system.gpu.gl;
+     for (int panel = 0; panel < 2; panel++) {
+@@ -456,7 +469,6 @@ static void bench_draw_panels(int w, int h, const int* sets, GLuint vao) {
+     }
+ }
+ 
+-static bool plane_output;
+ static int plane_scale(void) {
+     if (!plane_output || !rgds_bridge_plane_ok()) return 0;
+     const int q = (int)(render_scale() * 4);
+@@ -1559,9 +1571,11 @@ int main(int argc, char** argv) {
+             ctremu.swapscreens = false;
+             emulator_calc_viewports();
+         } else if (bench_layout) {
+-            ctremu.windowW = 1024;
+-            ctremu.windowH = 768;
+-            rgds_bridge_set_panel(1024, 768);
++            // the panels of the Plus, or with SPIKE_BENCH_SIZE=640 those of the RG DS
++            const char* size = getenv("SPIKE_BENCH_SIZE");
++            ctremu.windowW = size && atoi(size) == 640 ? 640 : 1024;
++            ctremu.windowH = ctremu.windowW * 3 / 4;
++            rgds_bridge_set_panel(ctremu.windowW, ctremu.windowH);
+         }
+         g_window = SDL_CreateWindow("Tanuki3DS", ctremu.windowW, ctremu.windowH,
+                                     SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE);
+@@ -1581,6 +1595,7 @@ int main(int argc, char** argv) {
+     }
+ 
+     gladLoadGLLoader((void*) SDL_GL_GetProcAddress);
++    gpu_gl_shown = panels_shown;
+ 
+     // The renderer picks surface sizes from this while a state loads, before the
+     // first pass of the loop below.
+diff --git a/src/rgds_bridge.c b/src/rgds_bridge.c
+index 6d47cf4..97064a4 100644
+--- a/src/rgds_bridge.c
++++ b/src/rgds_bridge.c
+@@ -203,6 +203,13 @@ bool rgds_bridge_plane_ok(void) {
+            (!atomic_load(&g.capture_wanted) || getenv("TRACE_TOP"));
+ }
+ 
++// whether the view only scales the screens down, so that they can be scaled before they are handed over
++bool rgds_bridge_shrinks(void) {
++    static int off = -1;
++    if (off < 0) off = getenv("RGDS_NO_SHRINK") != nullptr;
++    return !off && g.on && atomic_load(&g.shader) < 2 && atomic_load(&g.fit) != 1;
++}
++
+ int rgds_bridge_filter() {
+     if (!g.on) return ctremu.outputfilter;
+     int fit = atomic_load(&g.fit);
+diff --git a/src/rgds_bridge.h b/src/rgds_bridge.h
+index e1616f9..19793c6 100644
+--- a/src/rgds_bridge.h
++++ b/src/rgds_bridge.h
+@@ -25,6 +25,7 @@ void rgds_crash_note(const char* what, void* addr, void* pc, void* lr);
+ // The Graphics page's choices, on the renderer thread before a panel is drawn.
+ int rgds_bridge_filter();
+ bool rgds_bridge_plane_ok(void);
++bool rgds_bridge_shrinks(void);
+ // Taller 3D view: true when this run was started with it, whatever the setting says now.
+ bool rgds_tall_built(void);
+ // The setting now, and whether the picture in the panels has it (renderer to bridge).
+diff --git a/src/video/hostshaders/main.vert b/src/video/hostshaders/main.vert
+index 0c5a9e8..bb82512 100644
+--- a/src/video/hostshaders/main.vert
++++ b/src/video/hostshaders/main.vert
+@@ -2,6 +2,9 @@
+ 
+ out vec2 texcoord;
+ 
++// the part of the texture that holds the picture
++uniform vec2 part = vec2(1);
++
+ vec2 xys[3] = vec2[](
+         vec2(-1, 1),
+         vec2(-1, -3),
+@@ -16,5 +19,5 @@ vec2 uvs[3] = vec2[](
+ 
+ void main() {
+     gl_Position = vec4(xys[gl_VertexID], 0, 1);
+-    texcoord = uvs[gl_VertexID];
++    texcoord = uvs[gl_VertexID] * part;
+ }
+diff --git a/src/video/renderer_gl.c b/src/video/renderer_gl.c
+index 22eb7ba..64badf4 100644
+--- a/src/video/renderer_gl.c
++++ b/src/video/renderer_gl.c
+@@ -130,6 +130,7 @@ static bool narrow_game() {
+              !strncmp(ctremu.system.romimage.name, "Super Smash Bros", 16);
+     return on;
+ }
++static u32 surface_shown; // see surface_restart
+ static float width_scale(u32 w, u32 h, float scale) {
+     return scale >= 2 && w == 512 && h == 400 && narrow_game() ? scale / 2 : scale;
+ }
+@@ -629,6 +630,22 @@ static int g_pset_last = -1, g_pset_filter = -1;
+ // the set that holds each screen's latest image (a screen the game did not redraw keeps its set)
+ static bool g_pset_direct, bench_panels;
+ static bool exchange_screens, screen_written[2];
++// Above 1.6x (RG DS) or 2.56x (Plus) a screen has more pixels than its panel shows. Its transfer then
++// shrinks it to the panel's size, with the filter the panel's draw would have used: the pixels shown
++// are the same and most of the copy is saved. This is the share of the texture the picture fills, by
++// slot and for the texture being written; zero is all of it. Shares stay right when the scale changes.
++typedef struct { float x, y; } ScreenPart;
++static ScreenPart g_pset_part[8][2], g_screen_part[2];
++bool (*gpu_gl_shown)(int screen, int* w, int* h);
++
++// The size to shrink screen i to, in the texture's sideways order. False: keep the full size.
++static bool screen_shrink(int i, int* w, int* h) {
++    int sw, sh, fw = SCREEN_HEIGHT * render_scale(), fh = SCREEN_WIDTH(i) * render_scale();
++    if (!exchange_screens || !gpu_gl_shown || !gpu_gl_shown(i, &sw, &sh)) return false;
++    *w = sh;
++    *h = sw;
++    return *w > 0 && *h > 0 && *w <= fw && *h <= fh && *w * *h * 10 <= fw * fh * 9;
++}
+ // A queued pair and a pair in use each pin at most two slots. The
+ // current screens are the most recently submitted pair, plus the
+ // worker needs one free slot. Copy mode keeps each pair together.
+@@ -776,6 +793,7 @@ void gpu_gl_bench_mode(bool exchange) {
+ static void prepare_screen_transfer(GLState* state, int i, bool full) {
+     if (screen_written[i]) return;
+     screen_written[i] = true;
++    g_screen_part[i] = (ScreenPart) {};
+     if (full) return;
+     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, state->screenfbo[i]);
+     if (g_pset_screen[i] < 0) {
+@@ -783,8 +801,10 @@ static void prepare_screen_transfer(GLState* state, int i, bool full) {
+         return;
+     }
+     int w = SCREEN_HEIGHT * render_scale(), h = SCREEN_WIDTH(i) * render_scale();
++    ScreenPart part = g_pset_part[g_pset_screen[i]][i];
+     glBindFramebuffer(GL_READ_FRAMEBUFFER, g_pset_fbo[g_pset_screen[i]][i]);
+-    glBlitFramebuffer(0, 0, w, h, 0, 0, w, h, GL_COLOR_BUFFER_BIT, GL_NEAREST);
++    if (part.x) glBlitFramebuffer(0, 0, lroundf(w * part.x), lroundf(h * part.y), 0, 0, w, h, GL_COLOR_BUFFER_BIT, GL_LINEAR);
++    else glBlitFramebuffer(0, 0, w, h, 0, 0, w, h, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+ }
+ 
+ // where a display transfer draws screen `screen` this frame
+@@ -823,8 +843,19 @@ void gpu_gl_present_finish(GLState* state, int sets[2]) {
+         s = -1;
+         for (int i = 0; i < 2; i++) {
+             if (!screen_written[i] && g_pset_screen[i] >= 0) {
+-                sets[i] = g_pset_screen[i];
+-                continue;
++                // A screen the game no longer draws, shrunk for a view that has since changed
++                ScreenPart part = g_pset_part[g_pset_screen[i]][i];
++                int w, h;
++                if (!part.x || (screen_shrink(i, &w, &h) &&
++                                w <= lroundf(SCREEN_HEIGHT * render_scale() * part.x) &&
++                                h <= lroundf(SCREEN_WIDTH(i) * render_scale() * part.y))) {
++                    sets[i] = g_pset_screen[i];
++                    continue;
++                }
++                gls_invalidate();
++                glDisable(GL_SCISSOR_TEST);
++                glColorMask(true, true, true, true);
++                prepare_screen_transfer(state, i, false);
+             }
+             // Before the first transfer the screen texture holds opaque black.
+             if (s < 0) s = pset_pick(state);
+@@ -834,6 +865,7 @@ void gpu_gl_present_finish(GLState* state, int sets[2]) {
+             state->screenfbo[i] = g_pset_fbo[s][i];
+             g_pset_tex[s][i] = tex;
+             g_pset_fbo[s][i] = fbo;
++            g_pset_part[s][i] = g_screen_part[i];
+             screen_written[i] = false;
+         }
+         if (s < 0) return;
+@@ -925,13 +957,25 @@ void gpu_gl_present_draw(GLState* state, const int sets[2], GLuint vao, bool wai
+         glViewport(ctremu.screens[i].x, ctremu.windowH - ctremu.screens[i].y - ctremu.screens[i].h,
+                    ctremu.screens[i].w, ctremu.screens[i].h);
+         glBindTexture(GL_TEXTURE_2D, g_pset_tex[sets[i]][i]);
+-        if (gpu_gl_screen_pass && gpu_gl_screen_pass(i)) {
++        if (!(exchange_screens && g_pset_part[sets[i]][i].x) && gpu_gl_screen_pass && gpu_gl_screen_pass(i)) {
+             glUseProgram(state->main_program);
+             glBindVertexArray(vao);
+             continue;
+         }
+         if (panel_exchange) glBindSampler(0, panel_sampler);
+-        draw_screen(state, i);
++        ScreenPart part = exchange_screens ? g_pset_part[sets[i]][i] : (ScreenPart) {};
++        if (part.x) {
++            // one texel a pixel already
++            static GLint loc = -2;
++            if (loc == -2) loc = glGetUniformLocation(state->linear_program, "part");
++            glUseProgram(state->linear_program);
++            glUniform2f(loc, part.x, part.y);
++            glDrawArrays(GL_TRIANGLES, 0, 3);
++            glUniform2f(loc, 1, 1);
++            glUseProgram(state->main_program);
++        } else {
++            draw_screen(state, i);
++        }
+         if (panel_exchange) glBindSampler(0, 0);
+     }
+ }
+@@ -1930,6 +1974,7 @@ void* gpu_gl_fbs_capture(GPU* gpu, u64* size) {
+ 
+ // gpu is the running renderer, from the guest state as it was saved
+ void gpu_gl_state_loaded(GPU* gpu, GPU* from, const u8* blob) {
++    surface_shown = 0;
+     packed_depth = nullptr;
+     gpu->gsh = from->gsh;
+     gpu->vsh = from->vsh;
+@@ -2076,9 +2121,10 @@ void gpu_gl_display_transfer(GPU* gpu, u32 paddr, int yoffdst, bool scalex,
+     glDisable(GL_SCISSOR_TEST);
+     glColorMask(true, true, true, true);
+ 
++    bool full = false;
+     if (exchange_screens) {
+         int offset = yoffsrc + yoffdst;
+-        bool full = offset >= 0 && offset + (SCREEN_WIDTH(screenid) << scaley) <= fb->height &&
++        full = offset >= 0 && offset + (SCREEN_WIDTH(screenid) << scaley) <= fb->height &&
+                     (SCREEN_HEIGHT << scalex) <= fb->width;
+         prepare_screen_transfer(&gpu->gl, screenid, full);
+     }
+@@ -2117,8 +2163,30 @@ void gpu_gl_display_transfer(GPU* gpu, u32 paddr, int yoffdst, bool scalex,
+             invalidate(GL_DRAW_FRAMEBUFFER, 1, &attachment);
+         }
+     }
++    int pw, ph;
++    if (full && exact && screen_shrink(screenid, &pw, &ph)) {
++        g_screen_part[screenid] = (ScreenPart) {(float) pw / dstX1, (float) ph / abs(dstY1 - dstY0)};
++        dstX1 = pw;
++        dstY0 = vflip ? ph : 0;
++        dstY1 = vflip ? 0 : ph;
++        exact = false;
++    } else if (exchange_screens && g_screen_part[screenid].x) {
++        // the second transfer to this screen in one frame, after one that was shrunk
++        if (full) {
++            g_screen_part[screenid] = (ScreenPart) {};
++        } else {
++            ScreenPart part = g_screen_part[screenid];
++            dstX0 = lroundf(dstX0 * part.x);
++            dstX1 = lroundf(dstX1 * part.x);
++            dstY0 = lroundf(dstY0 * part.y);
++            dstY1 = lroundf(dstY1 * part.y);
++            exact = false;
++        }
++    }
+     glBlitFramebuffer(srcX0, srcY0, srcX1, srcY1, dstX0, dstY0, dstX1, dstY1,
+                       GL_COLOR_BUFFER_BIT, exact ? GL_NEAREST : GL_LINEAR);
++    // Super Smash Bros., see surface_restart
++    if (narrow_game() && fb->width == 512 && fb->height == 400) surface_shown = fb->color_paddr;
+ 
+     // make sure this gets rebound before next draw
+     glBindFramebuffer(GL_FRAMEBUFFER, gpu->curfb->fbo);
+@@ -2129,6 +2197,7 @@ void gpu_gl_display_transfer(GPU* gpu, u32 paddr, int yoffdst, bool scalex,
+ // transfer from there finds the picture. Guest memory is not written.
+ void gpu_gl_display_transfer_fb(GPU* gpu, u32 srcpaddr, u32 dstpaddr, u32 win, u32 hin, u32 wout,
+                                 u32 hout, u32 fmtout, u32 flags) {
++    surface_shown = 0;
+     packed_depth = nullptr;
+     static const u32 bpp[8] = {4, 3, 2, 2, 2, 4, 4, 4};
+     FBInfo* src = gpu_fbcache_find_within(gpu, srcpaddr);
+@@ -2455,6 +2524,7 @@ static bool tex_partial_update(GPU* gpu, TexInfo* tex, u32 dstpaddr, u32 size,
+ 
+ void gpu_gl_texture_copy(GPU* gpu, u32 srcpaddr, u32 dstpaddr, u32 size,
+                          u32 srcpitch, u32 srcgap, u32 dstpitch, u32 dstgap) {
++    surface_shown = 0;
+     packed_depth = nullptr;
+ 
+     if (!srcpitch || !dstpitch) return; // why
+@@ -2566,6 +2636,7 @@ void gpu_gl_texture_copy(GPU* gpu, u32 srcpaddr, u32 dstpaddr, u32 size,
+ }
+ 
+ void gpu_gl_clear_fb(GPU* gpu, u32 paddr, u32 endPaddr, u32 value, u32 datasz) {
++    surface_shown = 0;
+     packed_depth = nullptr;
+     // some of the current gl state can affect gl clear
+     // so we need to reset it
+@@ -3943,6 +4014,50 @@ static bool stencil_draw(GPU* gpu, int nverts) {
+     return true;
+ }
+ 
++// The top surface of Super Smash Bros. is never cleared: every frame paints a backdrop over all of it,
++// depth included, and the Mali first loads the last frame's color and depth into its tiles for nothing.
++// So once it has been shown, a frame that starts with that backdrop starts from a clear. Any other first draw
++// keeps what was there.
++static void surface_restart(GPU* gpu) {
++    static int off = -1;
++    if (off < 0) off = getenv("RGDS_NO_RESTART") != nullptr;
++    if (off || !surface_shown || gpu->curfb->color_paddr != surface_shown) return;
++    surface_shown = 0;
++    auto fb = &gpu->regs.fb;
++    auto bf = &fb->blend_func;
++    auto ra = &gpu->regs.raster;
++    // replaces the color outright
++    bool color = fb->perms.colorbuf.write && !fb->alpha_test.enable &&
++                 fb->color_mask.red && fb->color_mask.green && fb->color_mask.blue && fb->color_mask.alpha &&
++                 (fb->color_op.blend_mode
++                      ? blend_eq[bf->rgb_eq] == GL_FUNC_ADD && blend_eq[bf->a_eq] == GL_FUNC_ADD &&
++                            blend_func[bf->rgb_src] == GL_ONE && blend_func[bf->rgb_dst] == GL_ZERO &&
++                            blend_func[bf->a_src] == GL_ONE && blend_func[bf->a_dst] == GL_ZERO
++                      : logic_ops[fb->logic_op] == GL_COPY);
++    // and the depth and stencil, without looking at either
++    bool depth = fb->perms.depthbuf.write && fb->color_mask.depth &&
++                 (!fb->color_mask.depthtest || compare_func[fb->color_mask.depthfunc] == GL_ALWAYS);
++    bool stencil = fb->stencil_test.enable && compare_func[fb->stencil_test.func] == GL_ALWAYS &&
++                   fb->stencil_test.bufmask == 0xff && stencil_op[fb->stencil_op.zpass] == GL_REPLACE;
++    // over the whole of what is shown
++    bool all = gpu->curfb->width == 512 && gpu->curfb->height == 400 &&
++               (!ra->scissortest.enable ||
++                (ra->scissortest.enable == 3 && !ra->scissortest.x1 && !ra->scissortest.y1 &&
++                 ra->scissortest.x2 >= 479 && ra->scissortest.y2 >= 399)) &&
++               ra->view_x <= 0 && ra->view_y <= 0 && ra->view_x + 2 * cvtf24(ra->view_w) >= 480 &&
++               ra->view_y + 2 * cvtf24(ra->view_h) >= 400;
++    if (!color || !depth || !stencil || !all) return;
++    gls_invalidate();
++    glDisable(GL_SCISSOR_TEST);
++    glColorMask(true, true, true, true);
++    glDepthMask(true);
++    glStencilMask(0xff);
++    glClearColor(0, 0, 0, 1);
++    glClearDepth(1);
++    glClearStencil(0);
++    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
++}
++
+ void gpu_gl_draw(GPU* gpu, bool elements, bool immediate, DrawSnap* snap) {
+     g_draws++;
+     int nattrs = gpu->regs.geom.vsh_num_attr + 1;
+@@ -3955,6 +4070,7 @@ void gpu_gl_draw(GPU* gpu, bool elements, bool immediate, DrawSnap* snap) {
+           nverts, primMode);
+ 
+     update_cur_fb(gpu);
++    surface_restart(gpu);
+ 
+     // ensure unused entries are 0 so the hashing is consistent
+     FragConfig fcfg = {};
+diff --git a/src/video/renderer_gl.h b/src/video/renderer_gl.h
+index 1e33829..1f1f003 100644
+--- a/src/video/renderer_gl.h
++++ b/src/video/renderer_gl.h
+@@ -75,6 +75,7 @@ void gpu_gl_start_frame(GPU* gpu);
+ void render_gl_main(GLState* state);
+ void renderer_gl_set_filter(GLState* state, int filter);
+ extern bool (*gpu_gl_screen_pass)(int screen);
++extern bool (*gpu_gl_shown)(int screen, int* w, int* h);
+ extern bool (*gpu_gl_panel_ground)();
+ void renderer_gl_update_freecam(GLState* state);
+ 

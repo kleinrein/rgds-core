@@ -2,6 +2,7 @@
 // RG DS Core frontend requests. All emulator UI is rendered by RGDS.
 #pragma once
 #include "core/gpu/rgds_sample_plan.hpp"
+#include "core/nds.h"
 
 #include <algorithm>
 #include <atomic>
@@ -160,8 +161,38 @@ inline std::function<double()> rewind_rate_handler;
 inline std::function<bool(unsigned, int&, int&, int&, const uint32_t*&)> rewind_show_handler;
 inline std::function<bool(unsigned, bool)> rewind_jump_handler;
 // Manual reading (docs/MANUALS.md#how-it-works in RG DS Core): 0 off; 1 both DS screens on the upper panel with the
-// game running, the lower panel left black for RG DS's reader; 2 the same with the game held.
+// game running, the lower panel left black for RG DS's reader; 2 the same with the game held; 3 the upper panel as in
+// the game and the lower one black (the DS companion's other layout).
 inline std::function<bool(int)> reading_handler;
+
+// The game's memory and cartridge for RG DS's DS companion (docs/COMPANION.md#ds-games), which reads both on a thread of
+// its own while the game runs: what it copies may be half written, and it checks what it reads. The lock only keeps the
+// console from going away under a copy.
+struct GameView {
+  std::mutex lock;
+  const ds::NDS* nds = nullptr;
+};
+
+inline GameView& game_view() {
+  static GameView view;
+  return view;
+}
+
+// Shows `nds` for as long as this lives.
+struct ShowGame {
+  explicit ShowGame(const ds::NDS& nds) {
+    std::lock_guard<std::mutex> hold(game_view().lock);
+    game_view().nds = &nds;
+  }
+
+  ~ShowGame() {
+    std::lock_guard<std::mutex> hold(game_view().lock);
+    game_view().nds = nullptr;
+  }
+
+  ShowGame(const ShowGame&) = delete;
+  ShowGame& operator=(const ShowGame&) = delete;
+};
 
 inline bool request_menu() {
   const char* control = std::getenv("RGDS_CONTROL_FILE");
@@ -407,7 +438,7 @@ extern "C" __attribute__((used, visibility("default"))) inline int rgds_rewind_j
 // Manual reading (the reading_handler notes above), called by RGDS on the SDL/emulation thread between emulated
 // frames. 0 when it cannot apply (a mode out of range, or not two windows).
 extern "C" __attribute__((used, visibility("default"))) inline int rgds_set_reading(int mode) {
-  if (mode < 0 || mode > 2 || !rgds::reading_handler) {
+  if (mode < 0 || mode > 3 || !rgds::reading_handler) {
     return 0;
   }
   try {
@@ -416,4 +447,31 @@ extern "C" __attribute__((used, visibility("default"))) inline int rgds_set_read
     std::fprintf(stderr, "RG DS manual reading: %s\n", e.what());
     return 0;
   }
+}
+
+// Copies main memory from `offset` (0: 0x02000000). Any thread. With no `to`, how much there is; 0 when it cannot.
+extern "C" __attribute__((used, visibility("default"))) inline unsigned
+rgds_read_memory(unsigned offset, unsigned char* to, unsigned size) {
+  auto& view = rgds::game_view();
+  std::lock_guard<std::mutex> hold(view.lock);
+  if (!view.nds) {
+    return 0;
+  }
+  const unsigned all = view.nds->bus.main_ram_size();
+  if (!to) {
+    return all;
+  }
+  if (offset > all || size > all - offset) {
+    return 0;
+  }
+  std::memcpy(to, view.nds->bus.main_ram.get() + offset, size);
+  return size;
+}
+
+// Copies the cartridge's own bytes. Any thread; 0 when it cannot, or past the image's end.
+extern "C" __attribute__((used, visibility("default"))) inline unsigned
+rgds_read_cartridge(unsigned offset, unsigned char* to, unsigned size) {
+  auto& view = rgds::game_view();
+  std::lock_guard<std::mutex> hold(view.lock);
+  return view.nds && view.nds->cart && to ? view.nds->cart->source().read_unpatched(offset, to, size) : 0;
 }

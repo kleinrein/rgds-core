@@ -48,7 +48,7 @@ class GameShader {
 
     std::mutex mutex;
     std::map<void*, Gpu> contexts;
-    // HD: the rules texture DSCore computed on the CPU for each screen texture (rgds_hd_rules).
+    // HD: the rules texture DSCore computed on the CPU for each screen texture (rgds_hd_picture).
     std::mutex pairs_mutex;
     std::map<SDL_Texture*, SDL_Texture*> rules_for;
 

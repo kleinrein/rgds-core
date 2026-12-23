@@ -345,6 +345,12 @@ public:
     }
 
     Json slots() const { return *catalog().find("slots"); }
+
+    // The file slot-load (a slot) or slot-undo-load (none) would put in the save point's place.
+    fs::path load_target(std::optional<int> slot) const {
+        auto c = catalog();
+        return checked(slot ? slot_row(c, *slot) : c.find("undo_load"));
+    }
 };
 
 } // namespace rgds::run::sup

@@ -1141,6 +1141,14 @@ static void test_filter4_equal_coverage() {
   }
 }
 
+// Which picture the panels get: full resolution only on the RG DS Plus at 4x without HD 2D, or as forced.
+static_assert(rgds::panel_half_for(true, 0, 4, false) == rgds::kPanelHalf1024);
+static_assert(rgds::panel_half_for(false, 0, 4, false) == rgds::kPanelHalf640);
+static_assert(rgds::panel_half_for(true, 0, 4, true) == rgds::kPanelHalf640);
+static_assert(rgds::panel_half_for(true, 0, 5, false) == rgds::kPanelHalf640);
+static_assert(rgds::panel_half_for(true, 640, 4, false) == rgds::kPanelHalf640);
+static_assert(rgds::panel_half_for(false, 1024, 5, true) == rgds::kPanelHalf1024);
+
 int main() {
   test_opaque_panel_row();
   test_opaque_panel_row_1024();

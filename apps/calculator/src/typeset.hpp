@@ -12,6 +12,15 @@
 
 namespace calc {
 
+// How the owner's language writes the decimal mark; the engine and the saved state always keep '.'.
+inline char decimal_mark = '.';
+
+// A number as format() gives it, with that mark.
+inline std::string shown_text(std::string s) {
+    std::replace(s.begin(), s.end(), '.', decimal_mark);
+    return s;
+}
+
 using rgds::appkit::Canvas;
 using rgds::appkit::Font;
 using rgds::appkit::Rgb;
@@ -85,7 +94,7 @@ private:
             at += word(c, whole.substr(i, 1), size, at, baseline, ink, alpha).w;
         }
         if (!part.empty()) {
-            at += word(c, part, size, at, baseline, ink, alpha).w;
+            at += word(c, shown_text(part), size, at, baseline, ink, alpha).w;
         }
         if (!exponent.empty()) {
             at += word(c, "×10", size, at + 2, baseline, ink, alpha).w + 2;
@@ -199,6 +208,8 @@ private:
             return num(c, shown_number(n), size, x, baseline, ink, alpha);
         case Kind::Pi:
             return pi(c, size, x, baseline, ink, alpha);
+        case Kind::Euler:
+            return word(c, "e", size, x, baseline, ink, alpha);
         case Kind::Var:
             return word(c, "x", size, x, baseline, ink, alpha);
         case Kind::Hole:
@@ -268,7 +279,15 @@ private:
                 return root(t, n, size, c, x, baseline, alpha);
             }
             if (n.kind == Kind::Func) {
-                const char* name = n.text == "S" ? "sin" : n.text == "C" ? "cos" : "tan";
+                const char f = n.text[0];
+                const char* name = f == 'S'   ? "sin"
+                                   : f == 'C' ? "cos"
+                                   : f == 'T' ? "tan"
+                                   : f == 's' ? "asin"
+                                   : f == 'c' ? "acos"
+                                   : f == 't' ? "atan"
+                                   : f == 'L' ? "ln"
+                                              : "log";
                 at += word(c, name, size, at, baseline, ink, alpha).w + 1;
             }
             Canvas* none = nullptr;

@@ -75,11 +75,12 @@ public:
   void set_present_tag(int tag) { present_tag_ = tag; }
 
   // HD (rgds_2d=4): the core's HD rules for each screen of the next frame handed to draw*() (256x192 words, or
-  // null). They go with the frame (the async present copies them) and reach the RG DS bridge as a texture paired
-  // with the screen's, so its GPU reconstruction skips its own rules pass.
-  static void set_hd_rules(const u32* const rules[SCREENS]) {
+  // null) and its native picture. They go with the frame (the async present packs them, Hd2DRules::pack) and reach
+  // the RG DS bridge as a texture paired with the screen's, so its GPU reconstruction skips its own rules pass.
+  static void set_hd_rules(const u32* const rules[SCREENS], const u32* const native[SCREENS]) {
     for (int s = 0; s < SCREENS; ++s) {
-      hd_rules_next_[s] = rules ? rules[s] : nullptr;
+      hd_rules_next_[s] = rules && native ? rules[s] : nullptr;
+      hd_native_next_[s] = native ? native[s] : nullptr;
     }
   }
 
@@ -420,9 +421,11 @@ private:
   u32 texture_width_[SCREENS] = {SCREEN_W, SCREEN_W}, texture_height_[SCREENS] = {SCREEN_H, SCREEN_H};
   SDL_Texture* tex_[SCREENS] = {nullptr, nullptr};
   inline static const u32* hd_rules_next_[SCREENS] = {nullptr, nullptr}; // set_hd_rules()
-  inline static FrameCopier* copier_ = nullptr;                          // set_frame_copier()
-  inline static u64 lane_wait_ns_ = 0;                                   // take_lane_wait_ns()
-  const u32* hd_rules_in_flight_[SCREENS] = {nullptr, nullptr};          // the frame draw_renderer() draws
+  inline static const u32* hd_native_next_[SCREENS] = {nullptr, nullptr};
+  inline static FrameCopier* copier_ = nullptr;                 // set_frame_copier()
+  inline static u64 lane_wait_ns_ = 0;                          // take_lane_wait_ns()
+  const u32* hd_rules_in_flight_[SCREENS] = {nullptr, nullptr}; // the packed ones of the frame draw_renderer() draws
+  std::vector<u32> hd_packed_[SCREENS];                         // draw()'s, which has no lane to keep them in
   SDL_Texture* rules_tex_[SCREENS] = {nullptr, nullptr};
   bool rules_paired_[SCREENS] = {false, false};
   void hd_rules_upload(int screen); // before the screen's draw

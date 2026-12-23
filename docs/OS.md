@@ -23,7 +23,8 @@ The build needs these first. It stops if one is missing or stale.
 | `build/device/` launcher (must match the tree) | `tools/build.py device` |
 | `build/play/device/` | `tools/build_play.py device` |
 | `build/panvk-rgds-os/` | `tools/build_panvk_rgds_os.py` |
-| `build/engines/tanuki3ds` (3DS; `--no-3ds` to skip on purpose) | `tools/tanuki3ds/stage_engine.py` |
+| `build/engines/tanuki3ds` (3DS; `--no-3ds` to skip on purpose, `--plain-3ds` to take an engine without updates, mods and cheats) | `tools/tanuki3ds/stage_engine.py` |
+| `build/engines/armsx2` (PS2; `--no-ps2` to skip on purpose) | `tools/armsx2/stage_engine.py` |
 | `build/engines/pocket-native` (optional) | [Build and stage Pocket Native](../tools/pocket_native/README.md#build-and-stage) before `make image` |
 
 Output goes to `.cache/own-os/build/`: `rgds-os.img.gz`, `rgds-os-plus.img.gz`, `rootfs.squashfs`, `Image.lz4`, both device trees, `extlinux.conf`, `u-boot-rockchip.bin` and `build-id`.

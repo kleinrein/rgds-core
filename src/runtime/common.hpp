@@ -1342,6 +1342,9 @@ inline void check_plan(const Plan& plan, const fs::path& data, const fs::path& p
     }
     check("cwd", plan.cwd);
     for (auto& [key, value] : plan.env) {
+        if (key == "RGDS_CHEAT_SHARED") {
+            continue; // the owner's 3DS cheat codes, only read, as --shared-cheats
+        }
         for (auto& part : split(value, ':')) {
             check(key, part);
         }

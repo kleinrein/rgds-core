@@ -227,6 +227,11 @@ struct Game {
 
     bool started() const { return moves > 0; }
 
+    // No cards at all: never dealt (or a save that did not load).
+    bool empty() const {
+        return std::all_of(pile.begin(), pile.end(), [](const std::vector<int>& p) { return p.empty(); });
+    }
+
     // Every card face up with the stock and waste used up: the rest can go home by itself.
     bool can_auto() const {
         if (!pile[Stock].empty() || !pile[Waste].empty() || won()) {
@@ -497,10 +502,17 @@ public:
 
     // ---- the view --------------------------------------------------------------------------------------------
     void enter() override {
-        if (g.size(sol::Stock) + g.size(sol::Waste) + g.size(sol::Tab) == 0) {
+        if (g.empty() || (g.won() && !restore_result_)) {
             new_game(false);
         }
         h.redraw();
+    }
+
+    void leave() override {
+        menu_.open = false;
+        result_ = Result{};
+        restore_result_ = cascading_ = false;
+        held_ = -1;
     }
 
     bool in_progress() const override { return g.started() && !g.won() && !result_.shown; }
@@ -516,7 +528,7 @@ public:
         elapsed_ = 0;
         result_ = Result{};
         cascade_.clear();
-        cascading_ = false;
+        cascading_ = auto_running_ = restore_result_ = false;
         trail_top_ = Canvas();
         trail_bottom_ = Canvas();
         held_ = -1;
@@ -547,10 +559,11 @@ public:
         s.set("sol.time", elapsed_);
         std::vector<std::string> u(undo_.end() - long(std::min<size_t>(undo_.size(), 60)), undo_.end());
         s.set_list("sol.undo", u);
-        s.set("sol.result", result_.shown);
+        s.set("sol.result", result_.shown || cascading_ || restore_result_);
     }
 
     void update(const kit::Input& in, double dt) override {
+        const double played = play_clock_.step(h.now());
         if (restore_result_) {
             restore_result_ = false;
             show_result(false);
@@ -581,6 +594,12 @@ public:
                 h.set_sounds(menu_.item("sounds")->choice == 0);
                 h.save_soon();
             } else if (id == "new") {
+                if (in_progress()) {
+                    menu_.ask_new(h);
+                } else {
+                    new_game();
+                }
+            } else if (id == "drop") {
                 new_game();
             } else if (id == "games") {
                 h.go_hub();
@@ -590,7 +609,7 @@ public:
             }
             return;
         }
-        tick(dt);
+        tick(played);
         if (in.pressed(Button::Start)) {
             return open_menu();
         }
@@ -719,12 +738,12 @@ private:
     int launched_ = 0;
     Canvas trail_top_, trail_bottom_;
 
-    void tick(double dt) {
+    void tick(double played) {
         if (!g.started() || g.won()) {
             return;
         }
         const int before = int(elapsed_);
-        elapsed_ += std::min(dt, .5);
+        elapsed_ += played;
         if (int(elapsed_) != before) {
             h.redraw(Screen::Top);
         }
@@ -1140,6 +1159,7 @@ private:
     }
 
     void start_cascade() {
+        auto_running_ = menu_.open = false;
         h.sfx(Sfx::Win);
         h.haptic(kit::App::Haptic::Notify);
         h.stats(stats_key()).record(true, elapsed_);
@@ -1373,10 +1393,9 @@ inline void SolitaireView::draw_bottom(Canvas& c) {
             const Box a = auto_button();
             play::raised(c, l, a.x, a.y, a.w, a.h, 14, l.accent, press_button_ == 3 ? press_ : 0);
             draw_glyph(c, Glyph::Auto, a.x + 28, a.y + a.h / 2.0, 30, l.on_accent);
-            kit::text(c, h.font(), a.x + 50, h.font().centred(20, a.y + a.h / 2), h.tr("Finish"), 20, l.on_accent);
+            label_text(c, h, a.x + 50, a.y + a.h / 2, a.w - 56, h.tr("Finish"), l.on_accent);
         } else {
-            kit::text(c, h.font(), 140, h.font().centred(16, 40),
-                      h.font().fit(h.tr("Push a card up to send it home"), 16, 340), 16, l.muted);
+            note_text(c, h, 140, 40, 340, h.tr("Push a card up to send it home"), -1);
         }
         tool_button(c, h, undo_button(), Glyph::Undo, "", false, false, press_button_ == 1 ? press_ : 0,
                     !undo_.empty());

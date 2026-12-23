@@ -2332,6 +2332,7 @@ Press a button for loading	Paina latauspainiketta
 Saves the same checkpoint as the game menu, without opening it.	Tallentaa saman tilan kuin pelivalikko avaamatta sitä.
 While playing, hold the button for half a second to load.	Lataa pitämällä painiketta pelin aikana puoli sekuntia.
 Could not load	Lataus epäonnistui
+Made with other updates or mods	Tehty eri päivityksillä tai modeilla
 No checkpoint yet	Ei vielä tallennustilaa
 This game keeps no checkpoints	Tämä peli ei käytä tallennustiloja
 Stick calibration	Sauvojen kalibrointi
@@ -2497,3 +2498,97 @@ Local wireless and online play for this game	Paikallinen langaton peli ja verkko
 Play on alone or return home	Jatka yksin tai palaa aloitusnäyttöön
 Start again from the game's own save	Aloita pelin omasta tallennuksesta
 Start the game with these settings	Käynnistä peli näillä asetuksilla
+Detail distance	Yksityiskohtien etäisyys
+Battle	Taistelu
+Weak to	Heikko
+Not hurt by	Ei vaikuta
+Resists	Kestää
+Power (move)	Teho
+Attack (stat)	Hyökkäys
+Defence (stat)	Puolustus
+Speed (stat)	Nopeus
+Sp. Atk	Er. hyök.
+Sp. Def	Er. puol.
+Egg	Muna
+Pokédex	Pokédex
+Close companion	Sulje apunäyttö
+Your team shows up here once the game has loaded it.	Joukkueesi näkyy täällä, kun peli on ladannut sen.
+The other side shows up here when a battle starts.	Vastustaja näkyy täällä, kun taistelu alkaa.
+Could not open the companion. Your game is unchanged.	Apunäyttöä ei voitu avata. Pelisi on ennallaan.
+This companion opens when its game runs with DSCore.	Apunäyttö avautuu, kun peli toimii DSCorella.
+Updates & mods	Päivitykset ja modit
+Game update	Pelin päivitys
+Extra content	Lisäsisältö
+Add files	Lisää tiedostoja
+1 mod	1 modi
+{0} mods	{0} modia
+Can't be used	Ei voi käyttää
+This file is encrypted. Copy the decrypted file instead.	Tämä tiedosto on salattu. Kopioi sen sijaan purettu tiedosto.
+This file is damaged. Copy it again.	Tämä tiedosto on viallinen. Kopioi se uudelleen.
+There is nothing in this mod the game can use.	Tässä modissa ei ole mitään, mitä peli voisi käyttää.
+Send an update, extra content or a mod for this game from your phone, or put it on the card.	Lähetä tälle pelille päivitys, lisäsisältöä tai modi puhelimesta tai laita se kortille.
+Fixes and changes the maker released after the game.	Korjauksia ja muutoksia, jotka tekijä julkaisi pelin jälkeen.
+Extra levels, characters or items made for this game.	Tälle pelille tehtyjä lisäkenttiä, hahmoja tai esineitä.
+A change made by fans. Turn it off if the game acts up.	Fanien tekemä muutos. Poista käytöstä, jos peli oikuttelee.
+Saves made with the update may not work without it.	Päivityksen kanssa tehdyt tallennukset eivät ehkä toimi ilman sitä.
+Update added to {0}	Päivitys lisätty: {0}
+Extra content added to {0}	Lisäsisältö lisätty: {0}
+Mod added to {0}. Turn it on in Updates & mods.	Modi lisätty: {0}. Ota se käyttöön kohdassa Päivitykset ja modit.
+Continue as it was	Jatka kuten ennen
+Start with the new files	Aloita uusilla tiedostoilla
+You left off with other updates or mods. Your in-game saves are kept either way.	Lopetit eri päivityksillä tai modeilla. Pelin sisäiset tallennukset säilyvät joka tapauksessa.
+Start without updates and mods	Aloita ilman päivityksiä ja modeja
+This game's update or mods are missing. Open Updates & mods in Game options.	Tämän pelin päivitys tai modit puuttuvat. Avaa Peliasetukset > Päivitykset ja modit.
+An update or mod does not fit this game. Turn it off in Updates & mods.	Päivitys tai modi ei sovi tähän peliin. Poista se käytöstä kohdassa Päivitykset ja modit.
+This save point was made with other updates or mods. Your game goes on.	Tämä tallennustila tehtiin eri päivityksillä tai modeilla. Pelisi jatkuu.
+You played together after this point.	Pelasitte yhdessä tämän kohdan jälkeen.
+Your codes	Omat koodit
+This code can't be used here.	Tätä koodia ei voi käyttää täällä.
+Cheats were turned off because the game stopped.	Huijauskoodit poistettiin käytöstä, koska peli pysähtyi.
+No cheats were found for this game. Send a code file from Updates & mods in Game options.	Tälle pelille ei löytynyt huijauskoodeja. Lähetä kooditiedosto kohdasta Peliasetukset > Päivitykset ja modit.
+Automatic picks the sharpest picture the game can keep up with.	Automaattinen valitsee terävimmän kuvan, jossa peli pysyy mukana.
+Not tried yet	Ei vielä kokeiltu
+Fast-forward is off while you play together.	Pikakelaus on pois käytöstä, kun pelaatte yhdessä.
+Memory is low. Saving your game…	Muisti on vähissä. Tallennetaan peliä…
+Memory ran low, so your game was saved.	Muisti kävi vähiin, joten pelisi tallennettiin.
+Memory is low. Save in the game now.	Muisti on vähissä. Tallenna pelissä nyt.
+Fill screen	Täytä näyttö
+In 3D scenes	3D-kohtauksissa
+Top image	Yläkuva
+Border	Reunus
+Use Bezel	Käytä bezeliä
+Solid color	Yksivärinen
+Choose PNG	Valitse PNG
+Top	Ylhäällä
+Bottom	Alhaalla
+Center	Keskellä
+Camera and tilt speed	Kameran ja kallistuksen nopeus
+Stick dead zone	Sauvan kuollut alue
+Invert camera and tilt	Käännä kamera ja kallistus
+Horizontal	Vaakasuunta
+Vertical	Pystysuunta
+Directions	Suunnat
+C-Stick	C-Stick
+D-pad	Ristiohjain
+Tilt with left stick	Kallista vasemmalla sauvalla
+C-Stick with ABXY	C-Stick ABXY-painikkeilla
+Disabled	Ei käytössä
+Reset display	Nollaa näyttö
+Reset controls	Nollaa ohjaimet
+3DS controls	3DS-ohjaimet
+Position and borders	Sijainti ja reunukset
+Restore defaults?	Palautetaanko oletukset?
+Border image	Reunuskuva
+Could not save 3DS settings	3DS-asetuksia ei voitu tallentaa
+Could not load border image	Reunuskuvaa ei voitu ladata
+Add PNGs to frames/3ds	Lisää PNG-kuvia kansioon frames/3ds
+Fills the screen from the next start of the game	Täyttää näytön pelin seuraavasta käynnistyksestä alkaen
+3DS engine	3DS-moottori
+Not enough space on the card.	Kortilla ei ole tarpeeksi tilaa.
+Hosting	Isäntä
+No emulator for 3DS games is installed on this handheld.	Tähän laitteeseen ei ole asennettu 3DS-pelien emulaattoria.
+This file is for another game: {0}	Tämä tiedosto on toiselle pelille: {0}
+This file is for another game.	Tämä tiedosto on toiselle pelille.
+The game stopped last time with updates or mods on. Without them it starts from the title screen. Your in-game saves are kept.	Peli pysähtyi viimeksi, kun päivityksiä tai modeja oli päällä. Ilman niitä peli alkaa aloitusruudusta. Pelin sisäiset tallennukset säilyvät.
+The update or mods you left off with are gone. Your in-game saves are kept.	Päivitys tai modit, joilla lopetit, ovat poissa. Pelin sisäiset tallennukset säilyvät.
+{0} has another version of the game. Both need the same update.	{0}: pelistä on eri versio. Molemmat tarvitsevat saman päivityksen.

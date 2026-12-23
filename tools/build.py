@@ -18,18 +18,21 @@ BRIDGE_EXPORTS = {
     "SDL_Init", "SDL_IsGameController", "SDL_RenderCopy", "SDL_RenderCopyEx", "SDL_RenderPresent", "SDL_GL_SwapWindow",
     "SDL_PollEvent", "SDL_OpenAudioDevice", "SDL_PauseAudioDevice", "SDL_JoystickGetButton",
     "SDL_GameControllerGetButton", "SDL_GetKeyboardState", "SDL_PeepEvents", "read", "ioctl", "kill", "snd_pcm_open",
-    "rgds_present_canvas", "rgds_hd_rules", "rgds_shader_live", "rgds_play_screen", "rgds_rumble", "rgds_toast"
+    "rgds_present_canvas", "rgds_hd_picture", "rgds_shader_live", "rgds_play_screen", "rgds_rumble", "rgds_toast"
 }
-# The bridge draws a DS game's manual with RG DS Play's reader (src/platform/manual_reading.hpp). There is no zlib
+# The bridge draws a DS game's manual with RG DS Play's reader (src/platform/manual_reading.hpp) and its companion
+# with the player's kit (src/platform/ds_companion.hpp). There is no zlib
 # to link in this build: the reader inflates with stb_image (PLAY_READER_STB_ZLIB).
 READER_SOURCES = (
     "play/src/reader/manual.cpp", "play/src/reader/pages.cpp", "play/src/third_party/stb_image.cpp",
-    "play/src/ui/canvas.cpp", "play/src/ui/kit.cpp", "play/src/ui/look.cpp", "play/src/ui/words.cpp"
+    "play/src/ds/cartridge.cpp", "play/src/ds/pokemon_book.cpp", "play/src/ds/pokemon_screen.cpp",
+    "play/src/ds/pokemon_team.cpp", "play/src/ui/canvas.cpp", "play/src/ui/kit.cpp", "play/src/ui/look.cpp", "play/src/ui/words.cpp"
 )
 READER_FLAGS = ("-DRGDS_MANUAL_READER", "-DPLAY_READER_STB_ZLIB", "-Iplay/src")
 # What those include from outside play/src/ui.
 READER_HEADERS = (
-    "play/src/reader/manual.hpp", "play/src/reader/pages.hpp", "play/src/third_party/stb_image.h",
+    "play/src/ds/cartridge.hpp", "play/src/ds/pokemon_book.hpp", "play/src/ds/pokemon_screen.hpp",
+    "play/src/ds/pokemon_team.hpp", "play/src/reader/manual.hpp", "play/src/reader/pages.hpp", "play/src/third_party/stb_image.h",
     "play/src/companion/profile.hpp", "play/src/companion/touch.hpp", "play/src/companion/view.hpp",
     "play/src/core/core.hpp"
 )

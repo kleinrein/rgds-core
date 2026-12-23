@@ -190,6 +190,11 @@ void App::finish_launch(bool reopen) {
         return_status_needed = true;
         return_controls_at = s.GetTicks();
         begin_return_controls();
+        // Written by the runner when it saved and ended the game itself (runtime/memory_guard.hpp).
+        std::error_code ec;
+        if (fs::remove(o.player / "resume/memory.ini", ec)) {
+            toast("Memory ran low, so your game was saved.", toast::Severity::Warning);
+        }
     }
     last_activity = s.GetTicks();
     input_guard_until = last_activity + (reopen ? 250 : 100);
@@ -305,6 +310,9 @@ void App::start_launch_runner(Uint32 now) {
             setenv("RGDS_FORCE_AUTOLOAD", "1", 1);
         } else if (start_choice == 2) {
             setenv("RGDS_START_FRESH", "1", 1);
+        }
+        if (start_plain) {
+            setenv("RGDS_CTR_PLAIN", "1", 1);
         }
         setenv("RGDS_GAME_TITLE", game_title.c_str(), 1);
         if (resume_note.empty()) {

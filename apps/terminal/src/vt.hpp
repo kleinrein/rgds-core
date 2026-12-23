@@ -54,7 +54,11 @@ struct Cell {
     uint8_t width = 1; // 2: a wide character's first cell; 0: the cell after it
 };
 
-using Line = std::vector<Cell>;
+// A row of cells; `wrapped` when its text runs on in the next row (a long line, not a new one).
+struct Line : std::vector<Cell> {
+    using std::vector<Cell>::vector;
+    bool wrapped = false;
+};
 
 // Columns a code point takes: 0 combining, 2 East Asian wide and emoji, else 1.
 inline int char_width(uint32_t cp) {
@@ -338,61 +342,34 @@ public:
         if (cols == cols_ && rows == rows_) {
             return;
         }
-        // The main screen keeps its bottom lines (the prompt), pushing the rest into the history; the alternate one
-        // is cut or padded (its program redraws on SIGWINCH).
-        auto fit = [&](std::vector<Line>& g, bool keep_history) {
-            for (auto& l : g) {
+        // The main screen's lines, the history's with them, wrap anew at the new width; the alternate one is cut or
+        // padded (its program redraws on SIGWINCH).
+        if (alt_) {
+            Saved& at = main_saved_;
+            reflow(cols, rows, at.x, at.y, at.wrap_pending);
+            for (auto& l : alt_grid_) {
                 l.resize(size_t(cols), blank());
+                l.wrapped = false;
                 if (l.back().width == 2) { // its second half was cut off
                     l.back() = blank();
                 }
             }
-            if (int(g.size()) > rows) {
-                int extra = int(g.size()) - rows;
-                if (keep_history) {
-                    // Only lines above the cursor go to the history; blank lines below it are dropped first.
-                    int below = int(g.size()) - 1 - cy_;
-                    int drop_below = std::min(extra, below);
-                    g.resize(g.size() - size_t(drop_below));
-                    extra -= drop_below;
-                    for (int i = 0; i < extra; i++) {
-                        push_history(g[size_t(i)]);
-                    }
-                    cy_ -= extra;
-                } else {
-                    g.resize(size_t(rows));
-                }
-                g.erase(g.begin(), g.begin() + std::max(0, int(g.size()) - rows));
-            }
-            while (int(g.size()) < rows) {
-                g.push_back(Line(size_t(cols), blank()));
-            }
-        };
-        if (alt_) {
-            fit(alt_grid_, false);
-            int saved_cy = cy_;
-            cy_ = main_saved_.y;
-            fit(main_grid_, true);
-            main_saved_.y = std::clamp(cy_, 0, rows - 1);
-            cy_ = saved_cy;
+            alt_grid_.resize(size_t(rows), Line(size_t(cols), blank()));
+            cx_ = std::clamp(cx_, 0, cols - 1);
+            cy_ = std::clamp(cy_, 0, rows - 1);
+            wrap_pending_ = false;
         } else {
-            fit(main_grid_, true);
+            reflow(cols, rows, cx_, cy_, wrap_pending_);
             alt_grid_.assign(size_t(rows), Line(size_t(cols), blank()));
-        }
-        for (auto& l : history_) {
-            l.resize(size_t(cols), blank());
         }
         cols_ = cols;
         rows_ = rows;
-        cx_ = std::clamp(cx_, 0, cols_ - 1);
-        cy_ = std::clamp(cy_, 0, rows_ - 1);
         top_ = 0;
         bottom_ = rows_ - 1;
         tabs_.assign(size_t(cols_), false);
         for (int x = 8; x < cols_; x += 8) {
             tabs_[size_t(x)] = true;
         }
-        wrap_pending_ = false;
         dirty_ = true;
     }
 
@@ -464,13 +441,95 @@ private:
         utf_left_ = 0;
     }
 
+    static bool empty_cell(const Cell& c) {
+        return c.cp == ' ' && c.width == 1 && c.style.attr == 0 && c.style.bg.kind == Colour::Default;
+    }
+
+    // The history and the main grid as rows of `cols`, the last `rows` of them on the screen and the rest in the
+    // history. The cursor (x, y in the grid, `pending` when it waits past the last column) keeps its character.
+    void reflow(int cols, int rows, int& x, int& y, bool& pending) {
+        x = std::clamp(x, 0, cols_ - 1);
+        y = std::clamp(y, 0, int(main_grid_.size()) - 1);
+        // Empty rows under the cursor are the screen's, not text.
+        int used = int(main_grid_.size());
+        while (used > y + 1 &&
+               std::all_of(main_grid_[size_t(used - 1)].begin(), main_grid_[size_t(used - 1)].end(), empty_cell)) {
+            used--;
+        }
+        const size_t before = history_.size(), total = before + size_t(used), cursor_row = before + size_t(y);
+        std::deque<Line> out;
+        size_t new_row = 0;
+        int new_x = 0;
+        bool new_pending = false;
+        for (size_t i = 0; i < total;) {
+            // One whole line: rows that run on, joined.
+            Line text;
+            bool has_cursor = false;
+            size_t cursor = 0;
+            for (bool more = true; more && i < total; i++) {
+                const Line& l = i < before ? history_[i] : main_grid_[i - before];
+                more = l.wrapped && i + 1 < total;
+                size_t n = l.size();
+                if (more) {
+                    const Line& next = i + 1 < before ? history_[i + 1] : main_grid_[i + 1 - before];
+                    if (n && !next.empty() && next[0].width == 2 && empty_cell(l[n - 1])) {
+                        n--; // left empty as a wide character did not fit there
+                    }
+                } else {
+                    while (n && empty_cell(l[n - 1])) {
+                        n--;
+                    }
+                }
+                if (i == cursor_row) {
+                    has_cursor = true;
+                    cursor = text.size() + size_t(x) + (pending ? 1 : 0);
+                }
+                text.insert(text.end(), l.begin(), l.begin() + long(n));
+            }
+            if (has_cursor && text.size() < cursor) {
+                text.resize(cursor);
+            }
+            // Cut at the new width, a wide character whole.
+            size_t at = 0;
+            do {
+                size_t end = std::min(text.size(), at + size_t(cols));
+                if (end < text.size() && text[end].width == 0) {
+                    end--;
+                }
+                Line row(text.begin() + long(at), text.begin() + long(end));
+                row.resize(size_t(cols), Cell{});
+                row.wrapped = end < text.size();
+                if (has_cursor && cursor >= at && (cursor < end || end == text.size())) {
+                    new_row = out.size();
+                    new_x = int(cursor - at);
+                    new_pending = new_x >= cols;
+                    new_x = std::min(new_x, cols - 1);
+                }
+                out.push_back(std::move(row));
+                at = end;
+            } while (at < text.size());
+        }
+        // The cursor stays on the screen, with as much above it as there is.
+        size_t first = out.size() > size_t(rows) ? out.size() - size_t(rows) : 0;
+        first = std::min(first, new_row);
+        main_grid_.assign(size_t(rows), Line(size_t(cols), Cell{}));
+        for (size_t r = 0; r < size_t(rows) && first + r < out.size(); r++) {
+            main_grid_[r] = std::move(out[first + r]);
+        }
+        out.resize(first);
+        while (out.size() > scrollback_max) {
+            out.pop_front();
+        }
+        history_ = std::move(out);
+        x = new_x, y = int(new_row - first), pending = new_pending;
+    }
+
     void push_history(const Line& l) {
         history_.push_back(l);
         if (history_.size() > scrollback_max) {
             history_.pop_front();
-        } else {
-            scrolled_++;
         }
+        scrolled_++;
     }
 
     // ---- bytes ---------------------------------------------------------------------------------------------------
@@ -602,6 +661,7 @@ private:
             return; // combining marks are not drawn (the base character stands alone)
         }
         if (wrap_pending_ && autowrap_) {
+            g[size_t(cy_)].wrapped = true;
             cx_ = 0;
             linefeed();
         }
@@ -609,6 +669,7 @@ private:
         if (w == 2 && cx_ == cols_ - 1) {
             if (autowrap_) {
                 g[size_t(cy_)][size_t(cx_)] = blank();
+                g[size_t(cy_)].wrapped = true;
                 cx_ = 0;
                 linefeed();
             } else {
@@ -728,6 +789,9 @@ private:
         }
         for (int x = x0; x < x1; x++) {
             l[size_t(x)] = blank();
+        }
+        if (x1 == cols_) {
+            l.wrapped = false;
         }
     }
 

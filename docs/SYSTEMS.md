@@ -10,12 +10,14 @@ Turn on **Settings → Library → Systems → All systems** to see systems othe
 
 Folders are under `/data/roms` (the card's games partition). `.zip` and `.7z` archives work when kept in the system's folder; elsewhere a `.zip` is taken as a DS game.
 
+A 3DS `.cia` has to be decrypted and in `3ds`: anywhere else a `.cia` is taken for DSiWare. [Updates and extra content](3DS.md#updates-extra-content-and-mods) for 3DS games are `.cia` files too and are not listed as games.
+
 For [custom box art](SCREENSCRAPER.md#custom-covers) in 0.9.4 and later, put an `Imgs` folder in the same directory as the game. For example, `gba/Game.gba` uses `gba/Imgs/Game.png`.
 
 | System | Folder | Files |
 | --- | --- | --- |
 | Nintendo DS, DSiWare | `nds` | `.nds` `.dsi` `.srl` `.cia` |
-| Nintendo 3DS | `3ds` | `.3ds` `.cci` `.cxi` `.3dsx` |
+| Nintendo 3DS | `3ds` | `.3ds` `.cci` `.cxi` `.3dsx` `.cia` |
 | Game Boy Advance | `gba` | `.gba` |
 | Game Boy, Color | `gb`, `gbc` | `.gb` `.sgb`, `.gbc` |
 | NES, Famicom Disk System | `nes` | `.nes` `.fds` `.unf` `.unif` |
@@ -252,6 +254,6 @@ Not yet checked on a handheld.
 
 NES, SNES, N64, Mega Drive, Master System, PlayStation, PSP, PC Engine and PICO-8 play with the standard pad and the [screen options](#screen-options). Light gun games (Zapper) and Mario Paint move to the touch screen.
 
-PlayStation 2 uses [Play!](PLAY_CORES.md#playstation-2-experimental) at native resolution. Enable it in Settings → Library → Systems → All systems. Keep discs unpacked in `roms/ps2` and any tracks beside their cue sheet. No BIOS is needed. Save using the game's own memory card menu. Compatibility and speed vary.
+PlayStation 2 uses [ARMSX2](PLAY_CORES.md#armsx2-in-the-menu) at native resolution for `.iso`, `.cso`, `.chd` and `.elf`, and [Play!](PLAY_CORES.md#playstation-2-experimental) for the other formats. The two keep separate memory cards. Enable it in Settings → Library → Systems → All systems. Keep discs unpacked in `roms/ps2` and any tracks beside their cue sheet. No BIOS is needed. Save using the game's own memory card menu. Compatibility and speed vary. The US v4.00 disc of Grand Theft Auto: Vice City as an `.iso` has Graphics → Detail distance: how far away detailed models are drawn at most, 40% by default. The game draws them less far while a scene is too heavy for 30 pictures a second.
 
 PS2, PSP and Dreamcast have no rewind. PortMaster ports and apps are covered in [PORTS.md](PORTS.md) and [APPS.md](APPS.md).

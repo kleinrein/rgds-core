@@ -47,3 +47,10 @@ An SSH key lets this handheld sign in to your computers without a password.	SSH-
 Open a host, then Add my key: you type its password once, and never again.	Откройте хост и выберите «Добавить мой ключ»: вы введёте пароль один раз — и больше никогда.
 The secret half never leaves the handheld.	Секретная часть никогда не покидает консоль.
 Scroll back	Прокрутить назад
+Forget host key	Забыть ключ хоста
+Forget the key saved for this host?	Забыть ключ, сохранённый для этого хоста?
+Only do this when you know why its key changed, for example a new installation. ssh then shows you the new key and asks.	Делайте это, только если знаете, почему ключ изменился, например после переустановки. Затем ssh покажет новый ключ и спросит.
+No key is saved for this host	Для этого хоста нет сохранённого ключа
+Host key forgotten	Ключ хоста забыт
+Discard changes?	Отменить изменения?
+Discard	Не сохранять

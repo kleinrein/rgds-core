@@ -2332,6 +2332,7 @@ Press a button for loading	ロードに使うボタンを押してください
 Saves the same checkpoint as the game menu, without opening it.	ゲームメニューを開かずに、同じチェックポイントにセーブします。
 While playing, hold the button for half a second to load.	プレイ中にボタンを0.5秒長押しするとロードします。
 Could not load	読み込めませんでした
+Made with other updates or mods	別の更新データやMODで作られています
 No checkpoint yet	チェックポイントはまだありません
 This game keeps no checkpoints	このゲームはチェックポイントを使いません
 Stick calibration	スティックの調整
@@ -2497,3 +2498,97 @@ Local wireless and online play for this game	このゲームのローカル通�
 Play on alone or return home	一人で続けるかホームに戻ります
 Start again from the game's own save	ゲーム内のセーブデータから再開します
 Start the game with these settings	この設定でゲームを始めます
+Detail distance	ディテール表示距離
+Battle	バトル
+Weak to	弱点
+Not hurt by	効果なし
+Resists	いまひとつ
+Power (move)	威力
+Attack (stat)	こうげき
+Defence (stat)	ぼうぎょ
+Speed (stat)	すばやさ
+Sp. Atk	とくこう
+Sp. Def	とくぼう
+Egg	タマゴ
+Pokédex	ポケモンずかん
+Close companion	ガイドを閉じる
+Your team shows up here once the game has loaded it.	ゲームが読みこむと、てもちがここに出ます。
+The other side shows up here when a battle starts.	バトルが始まると、相手がここに出ます。
+Could not open the companion. Your game is unchanged.	ガイドを開けませんでした。ゲームはそのままです。
+This companion opens when its game runs with DSCore.	このガイドは、DSCoreでゲームを動かすと開きます。
+Updates & mods	更新データとMOD
+Game update	ゲームの更新データ
+Extra content	追加コンテンツ
+Add files	ファイルを追加
+1 mod	MOD 1個
+{0} mods	MOD {0}個
+Can't be used	使えません
+This file is encrypted. Copy the decrypted file instead.	このファイルは暗号化されています。復号したファイルをコピーしてください。
+This file is damaged. Copy it again.	このファイルは壊れています。もう一度コピーしてください。
+There is nothing in this mod the game can use.	このMODには、ゲームで使えるものがありません。
+Send an update, extra content or a mod for this game from your phone, or put it on the card.	このゲームの更新データ、追加コンテンツ、MODをスマホから送るか、カードに入れてください。
+Fixes and changes the maker released after the game.	ゲームの発売後にメーカーが配布した修正や変更です。
+Extra levels, characters or items made for this game.	このゲームのために作られた追加のステージ、キャラクター、アイテムです。
+A change made by fans. Turn it off if the game acts up.	ファンが作った変更です。ゲームの動きがおかしいときはオフにしてください。
+Saves made with the update may not work without it.	更新データを使って作ったセーブは、更新データなしでは使えないことがあります。
+Update added to {0}	{0}に更新データを追加しました
+Extra content added to {0}	{0}に追加コンテンツを追加しました
+Mod added to {0}. Turn it on in Updates & mods.	{0}にMODを追加しました。「更新データとMOD」でオンにしてください。
+Continue as it was	前のまま続ける
+Start with the new files	新しいファイルで始める
+You left off with other updates or mods. Your in-game saves are kept either way.	前回は別の更新データやMODで遊んでいました。ゲーム内のセーブはどちらを選んでも残ります。
+Start without updates and mods	更新データとMODなしで始める
+This game's update or mods are missing. Open Updates & mods in Game options.	このゲームの更新データまたはMODが見つかりません。「ゲームのオプション」の「更新データとMOD」を開いてください。
+An update or mod does not fit this game. Turn it off in Updates & mods.	更新データまたはMODがこのゲームに合いません。「更新データとMOD」でオフにしてください。
+This save point was made with other updates or mods. Your game goes on.	このチェックポイントは別の更新データやMODで作られています。ゲームはそのまま続きます。
+You played together after this point.	このあとにいっしょに遊んでいます。
+Your codes	自分のコード
+This code can't be used here.	このコードはここでは使えません。
+Cheats were turned off because the game stopped.	ゲームが停止したため、チートをオフにしました。
+No cheats were found for this game. Send a code file from Updates & mods in Game options.	このゲームのチートが見つかりませんでした。「ゲームのオプション」の「更新データとMOD」からコードのファイルを送ってください。
+Automatic picks the sharpest picture the game can keep up with.	「自動」は、ゲームの速さを保てるいちばんきれいな画質を選びます。
+Not tried yet	まだ試していません
+Fast-forward is off while you play together.	いっしょに遊んでいる間は早送りできません。
+Memory is low. Saving your game…	メモリが残りわずかです。ゲームを保存中…
+Memory ran low, so your game was saved.	メモリが残りわずかになったため、ゲームを保存しました。
+Memory is low. Save in the game now.	メモリが残りわずかです。いますぐゲーム内でセーブしてください。
+Fill screen	画面いっぱいに表示
+In 3D scenes	3Dの場面で
+Top image	上の映像
+Border	ふち
+Use Bezel	ベゼルを使う
+Solid color	単色
+Choose PNG	PNGを選ぶ
+Top	上
+Bottom	下
+Center	中央
+Camera and tilt speed	カメラと傾きの速さ
+Stick dead zone	スティックの遊び
+Invert camera and tilt	カメラと傾きを反転
+Horizontal	左右
+Vertical	上下
+Directions	方向
+C-Stick	Cスティック
+D-pad	十字ボタン
+Tilt with left stick	左スティックで傾ける
+C-Stick with ABXY	ABXYでCスティック
+Disabled	無効
+Reset display	表示をリセット
+Reset controls	操作をリセット
+3DS controls	3DSの操作設定
+Position and borders	位置とふち
+Restore defaults?	初期設定に戻しますか？
+Border image	ふちの画像
+Could not save 3DS settings	3DSの設定を保存できませんでした
+Could not load border image	ふちの画像を読み込めませんでした
+Add PNGs to frames/3ds	PNGをframes/3dsに入れてください
+Fills the screen from the next start of the game	次にゲームを始めたときから画面いっぱいに表示します
+3DS engine	3DSエンジン
+Not enough space on the card.	カードの空き容量が足りません。
+Hosting	ホスト
+No emulator for 3DS games is installed on this handheld.	この本体には3DSのゲーム用エミュレーターが入っていません。
+This file is for another game: {0}	これは別のゲームのファイルです: {0}
+This file is for another game.	これは別のゲームのファイルです。
+The game stopped last time with updates or mods on. Without them it starts from the title screen. Your in-game saves are kept.	前回、更新データかMODがオンの状態でゲームが止まりました。使わない場合はタイトル画面から始まります。ゲーム内のセーブは残ります。
+The update or mods you left off with are gone. Your in-game saves are kept.	前回使っていた更新データかMODがなくなりました。ゲーム内のセーブは残ります。
+{0} has another version of the game. Both need the same update.	{0}のゲームは別のバージョンです。どちらにも同じ更新データが必要です。

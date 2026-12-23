@@ -91,6 +91,10 @@ run. Standard RG DS, 0.9.4.2's engine against the DSperate 4.6.0 merge with fog 
 GPU time alone on the RG DS Plus, at 5x: starting grid 22.6 to 13.3 ms, desert 19.1 to 8.8 ms.
 Other games and full races have not been measured at 5x.
 
+Checked again on the RG DS Plus with the installed version (22 December, kernel #27, 2D filter Native, 22 s a run, 57-63 C):
+4x at 1024x768 took 12.3 / 12.8 and 10.1 / 12.1 ms, 5x 10.9 / 13.2 ms. Every counted frame was locked to the display and
+no interval was over 33 ms.
+
 The same scene on the RG DS Plus, CPU limit 1608 MHz, from 52 °C (it reached 72 °C by the last run):
 
 | Setting | Old work p50 / p90 | New work p50 / p90 | New interval p50 / p99 |
@@ -98,10 +102,57 @@ The same scene on the RG DS Plus, CPU limit 1608 MHz, from 52 °C (it reached 72
 | 5x | 20.3 / 23.9 ms | 12.2 / 13.8 ms | 16.7 / 17.0 ms |
 | 5x with HD 2D | 25.2 / 27.1 ms | 17.0 / 19.5 ms | 17.1 / 33.0 ms |
 
-5x with HD 2D on the Plus is therefore just short of 60 fps.
+These three tables were taken with the game held to three CPUs, which a real launch is not. With all four (RG DS Plus, same
+scene, final build of the day, GPU held at 800 MHz, 64-69 C, two runs of 11 s each):
+
+| Setting | Work p50, each run | Work p90, each run | Frames that never reached the upper / lower panel |
+| --- | ---: | ---: | ---: |
+| 5x | 9.7, 11.8 ms | 13.1, 13.2 ms | none |
+| 5x at 1024x768 (forced) | 15.4, 12.5 ms | 17.4, 14.2 ms | none; one interval over 33 ms in the first run |
+| 4x with HD 2D | 12.8, 13.0 ms | 14.7, 14.9 ms | 6-8 % / 8-9 % |
+| 5x with HD 2D | 13.5, 14.1 ms | 15.1, 15.9 ms | 21-23 % / 29-42 % |
+
+**5x with HD 2D is not 60 fps on the screen.** The game runs at full speed, but the GPU has no time left for the HD pass, so
+about 47 pictures a second reach the upper panel. The interval figures do not show this: read "frames not presented" in
+the engine's log. The HD 2D rows above were judged by interval alone, on the RG DS too.
+
+The renderer built with GCC and its profile against the clang build that `make image` used until this day (and that 0.9.4.2
+has): 11.3-11.4 against 9.9-11.9 ms typical at 4x and 5x, so no difference in this scene, which waits for the GPU.
+Games limited by the CPU have not been compared.
 
 Write `DS_CADENCE_LOG` and `DS_FRAME_SERIES` to `/tmp`. The game thread writes them, and on the card one write held a frame
 for up to 3 s while the card was busy.
+
+### 1024x768 composition on the RG DS Plus, 22 December 2026
+
+On by itself at 4x with the 2D filter on Native; every other setting stays at 640x480, and so does the RG DS.
+`RGDS_PANEL_WIDTH=640` or `1024` forces a size. Mario Kart DS, CPU ceiling 1608 MHz, about 11 seconds a run.
+Emulation time a frame, typical / 90th percentile:
+
+| Setting | 640x480 | 1024x768 |
+|---|---|---|
+| 4x, starting grid (two runs each) | 12.8 / 14.8, 11.5 / 12.9 ms | 11.6 / 12.8, 11.0 / 12.7 ms |
+| 4x, desert | 12.6 / 13.0 ms | 12.4 / 12.8 ms |
+| 5x, starting grid | 13.0 / 13.6 ms | 17.2 / 18.5 ms |
+| 4x with HD 2D, starting grid | 14.7 / 17.6 ms | 19.8 / 21.2 ms |
+
+A 52-second run at 4x and 1024x768 kept all 3,097 frames locked to the display and ended at 64 C. The 5x and HD 2D rows
+were taken before the single-pass 4x copy, which does not change 5x. Full races and other games are not measured.
+
+Crisp at 4x and 1024x768 took 20.8 / 21.9 ms, so it stays at 640x480. There, filtering only the lines that changed on
+the second screen and only the 3D lines with 2D on them brought it from 21.3 / 23.0 to 16.6 / 18.6 ms, and HD 2D at 4x
+from 18.1 / 20.0 to 17.4 / 18.6 ms (one run each, on a handheld already at 68-71 C). The pictures were compared in 72
+cases (two scenes, 3x to 5x, both sizes, every filter): 71 were identical. HD smooth at 3x differed in 14 bytes; in 24
+more runs a build the older engine gave a few differing pixels 5 times and the new one 2 times, so it is older than this.
+
+### Rumble Pak games, 22 December 2026
+
+Super Princess Peach on the RG DS Plus at native resolution, a scene that vibrates for about six seconds, two runs each:
+
+| Engine | Emulation time, typical / 90th percentile | Intervals over 33 ms |
+|---|---|---|
+| 0.9.4.2 | 9.0 / 34.1, 9.5 / 34.9 ms | 81, 98 |
+| With the cartridge slot fix | 6.8 / 8.9, 6.9 / 8.8 ms | 0, 0 |
 
 ### 2.5x and 3x
 
@@ -398,6 +449,14 @@ are per drawn frame.
 
 A 300-frame window of the heaviest usual stretch takes about 27 ms a frame. Results are bimodal: the input script
 sometimes lands in a different mode (dust on sand), so read runs as usual or slow, never as one average.
+
+### Speed of games under 60 fps
+
+A `retro_run` of PPSSPP is a picture, not a refresh, and stock libretro builds never wait out the rest of a longer one.
+Core patch 0005 does. Vice City Stories (30 fps) on the RG DS Plus, 22 December 2026: 2x speed before, 1.00x at 30
+pictures a second after. OutRun 2006 (60 fps) stays at 1.000x and fast-forward reaches 2.8x. Doing this wait in RG DS
+Play instead held the speed but left 15 pictures a second: PPSSPP takes itself for late and skips every other one.
+`RGDS_PLAY_DEBUG=1` prints the game's speed by its sound every 5 seconds.
 
 ### Where the time goes
 

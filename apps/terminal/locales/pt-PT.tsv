@@ -47,3 +47,10 @@ An SSH key lets this handheld sign in to your computers without a password.	Uma 
 Open a host, then Add my key: you type its password once, and never again.	Abra um anfitrião e escolha Adicionar a minha chave: escreve a palavra-passe uma vez, e nunca mais.
 The secret half never leaves the handheld.	A metade secreta nunca sai da consola.
 Scroll back	Recuar
+Forget host key	Esquecer chave do anfitrião
+Forget the key saved for this host?	Esquecer a chave guardada para este anfitrião?
+Only do this when you know why its key changed, for example a new installation. ssh then shows you the new key and asks.	Faça isto apenas se souber porque é que a chave mudou, por exemplo após uma reinstalação. O ssh mostra-lhe então a nova chave e pergunta.
+No key is saved for this host	Nenhuma chave guardada para este anfitrião
+Host key forgotten	Chave do anfitrião esquecida
+Discard changes?	Rejeitar as alterações?
+Discard	Rejeitar

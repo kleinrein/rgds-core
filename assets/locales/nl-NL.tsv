@@ -2332,6 +2332,7 @@ Press a button for loading	Druk op een knop om te laden
 Saves the same checkpoint as the game menu, without opening it.	Slaat dezelfde spelstand op als het spelmenu, zonder het te openen.
 While playing, hold the button for half a second to load.	Houd de knop tijdens het spelen een halve seconde vast om te laden.
 Could not load	Laden mislukt
+Made with other updates or mods	Gemaakt met andere updates of mods
 No checkpoint yet	Nog geen spelstand
 This game keeps no checkpoints	Dit spel bewaart geen spelstanden
 Stick calibration	Stickkalibratie
@@ -2497,3 +2498,97 @@ Local wireless and online play for this game	Lokaal draadloos en online spelen
 Play on alone or return home	Speel alleen verder of ga naar het beginscherm
 Start again from the game's own save	Begin bij de eigen opslag van het spel
 Start the game with these settings	Start het spel met deze instellingen
+Detail distance	Detailafstand
+Battle	Gevecht
+Weak to	Zwak voor
+Not hurt by	Immuun voor
+Resists	Bestand tegen
+Power (move)	Kracht
+Attack (stat)	Aanval
+Defence (stat)	Verdediging
+Speed (stat)	Snelheid
+Sp. Atk	Sp. aanv.
+Sp. Def	Sp. verd.
+Egg	Ei
+Pokédex	Pokédex
+Close companion	Sluit hulpscherm
+Your team shows up here once the game has loaded it.	Je team verschijnt hier zodra het spel het heeft geladen.
+The other side shows up here when a battle starts.	De tegenstander verschijnt hier als een gevecht begint.
+Could not open the companion. Your game is unchanged.	Het hulpscherm kon niet openen. Je spel is ongewijzigd.
+This companion opens when its game runs with DSCore.	Het hulpscherm opent als het spel met DSCore draait.
+Updates & mods	Updates en mods
+Game update	Game-update
+Extra content	Extra inhoud
+Add files	Bestanden toevoegen
+1 mod	1 mod
+{0} mods	{0} mods
+Can't be used	Niet bruikbaar
+This file is encrypted. Copy the decrypted file instead.	Dit bestand is versleuteld. Kopieer in plaats daarvan het ontsleutelde bestand.
+This file is damaged. Copy it again.	Dit bestand is beschadigd. Kopieer het opnieuw.
+There is nothing in this mod the game can use.	Er zit niets in deze mod dat de game kan gebruiken.
+Send an update, extra content or a mod for this game from your phone, or put it on the card.	Stuur een update, extra inhoud of een mod voor deze game vanaf je telefoon, of zet het op de kaart.
+Fixes and changes the maker released after the game.	Verbeteringen en wijzigingen die de maker na de game uitbracht.
+Extra levels, characters or items made for this game.	Extra levels, personages of voorwerpen voor deze game.
+A change made by fans. Turn it off if the game acts up.	Een wijziging van fans. Zet hem uit als de game raar doet.
+Saves made with the update may not work without it.	Opgeslagen spellen met de update werken misschien niet zonder de update.
+Update added to {0}	Update toegevoegd aan {0}
+Extra content added to {0}	Extra inhoud toegevoegd aan {0}
+Mod added to {0}. Turn it on in Updates & mods.	Mod toegevoegd aan {0}. Zet hem aan in Updates en mods.
+Continue as it was	Doorgaan zoals het was
+Start with the new files	Starten met de nieuwe bestanden
+You left off with other updates or mods. Your in-game saves are kept either way.	Je stopte met andere updates of mods. Wat je in de game hebt opgeslagen, blijft hoe dan ook bewaard.
+Start without updates and mods	Starten zonder updates en mods
+This game's update or mods are missing. Open Updates & mods in Game options.	De update of mods van deze game ontbreken. Open Updates en mods in Spelopties.
+An update or mod does not fit this game. Turn it off in Updates & mods.	Een update of mod past niet bij deze game. Zet hem uit in Updates en mods.
+This save point was made with other updates or mods. Your game goes on.	Deze spelstand is gemaakt met andere updates of mods. Je game gaat door.
+You played together after this point.	Jullie hebben na dit punt samen gespeeld.
+Your codes	Jouw codes
+This code can't be used here.	Deze code kan hier niet worden gebruikt.
+Cheats were turned off because the game stopped.	Cheats zijn uitgezet omdat de game stopte.
+No cheats were found for this game. Send a code file from Updates & mods in Game options.	Geen cheats gevonden voor deze game. Stuur een codebestand via Updates en mods in Spelopties.
+Automatic picks the sharpest picture the game can keep up with.	Automatisch kiest het scherpste beeld dat de game kan bijhouden.
+Not tried yet	Nog niet geprobeerd
+Fast-forward is off while you play together.	Vooruitspoelen is uit terwijl jullie samen spelen.
+Memory is low. Saving your game…	Weinig geheugen. Je game wordt opgeslagen…
+Memory ran low, so your game was saved.	Er was weinig geheugen, dus je game is opgeslagen.
+Memory is low. Save in the game now.	Weinig geheugen. Sla nu op in de game.
+Fill screen	Scherm vullen
+In 3D scenes	In 3D-scènes
+Top image	Bovenste beeld
+Border	Rand
+Use Bezel	Bezel gebruiken
+Solid color	Effen kleur
+Choose PNG	PNG kiezen
+Top	Boven
+Bottom	Onder
+Center	Midden
+Camera and tilt speed	Snelheid camera en kantelen
+Stick dead zone	Dode zone van de stick
+Invert camera and tilt	Camera en kantelen omkeren
+Horizontal	Horizontaal
+Vertical	Verticaal
+Directions	Richtingen
+C-Stick	C-Stick
+D-pad	D-pad
+Tilt with left stick	Kantelen met linkerstick
+C-Stick with ABXY	C-Stick met ABXY
+Disabled	Uitgeschakeld
+Reset display	Weergave resetten
+Reset controls	Besturing resetten
+3DS controls	3DS-besturing
+Position and borders	Positie en randen
+Restore defaults?	Standaard herstellen?
+Border image	Randafbeelding
+Could not save 3DS settings	3DS-instellingen konden niet worden opgeslagen
+Could not load border image	Randafbeelding kon niet worden geladen
+Add PNGs to frames/3ds	Zet PNG-bestanden in frames/3ds
+Fills the screen from the next start of the game	Vult het scherm vanaf de volgende start van de game
+3DS engine	3DS-engine
+Not enough space on the card.	Niet genoeg ruimte op de kaart.
+Hosting	Is host
+No emulator for 3DS games is installed on this handheld.	Er is geen emulator voor 3DS-games op deze handheld geïnstalleerd.
+This file is for another game: {0}	Dit bestand is voor een andere game: {0}
+This file is for another game.	Dit bestand is voor een andere game.
+The game stopped last time with updates or mods on. Without them it starts from the title screen. Your in-game saves are kept.	De game stopte de vorige keer met updates of mods aan. Zonder begint de game bij het titelscherm. Wat je in de game hebt opgeslagen, blijft bewaard.
+The update or mods you left off with are gone. Your in-game saves are kept.	De update of mods waarmee je stopte, zijn weg. Wat je in de game hebt opgeslagen, blijft bewaard.
+{0} has another version of the game. Both need the same update.	{0} heeft een andere versie van de game. Beiden hebben dezelfde update nodig.

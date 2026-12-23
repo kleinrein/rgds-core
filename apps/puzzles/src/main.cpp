@@ -208,6 +208,9 @@ public:
     }
 
     void go_hub() override {
+        if (current_ >= 0) {
+            view(GameId(current_))->leave();
+        }
         current_ = -1;
         haptic(Haptic::Back);
         save_soon();
@@ -297,6 +300,8 @@ public:
         current_ = g;
         focus_ = g;
         haptic(Haptic::Open);
+        view(GameId(g))->leave(); // a card kept from the last start: the hub promised a new game
+        view(GameId(g))->restart_clock();
         view(GameId(g))->enter();
         save_soon();
         redraw();

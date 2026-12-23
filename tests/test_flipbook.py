@@ -1,5 +1,5 @@
 """Flipbook (apps/flipbook): the host build run headless with the kit's --frames/--press/--tap/--shot and the app's own
---script/--dump; drawing in two frames, playback, the GIF and frame-sheet exports (parsed block by block and decoded
+--script/--dump; drawing in two frames, playback, the GIF export (parsed block by block and decoded
 here, as the standard library has no GIF reader), the library (new, rename with the keyboard, delete), the save and
 restart round trip, screenshots in light and dark, idle CPU, and the device zip passing apps.py check/install."""
 import os
@@ -15,7 +15,6 @@ import tempfile
 import time
 import unittest
 import zipfile
-import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
 HOST = ROOT / 'build/apps/host/flipbook/flipbook'
@@ -144,30 +143,6 @@ def parse_gif(data):
     return found
 
 
-def parse_png(data):
-    assert data[:8] == b'\x89PNG\r\n\x1a\n'
-    at, chunks, idat = 8, [], b''
-    while at < len(data):
-        n, = struct.unpack('>I', data[at:at + 4])
-        kind, body = data[at + 4:at + 8], data[at + 8:at + 8 + n]
-        crc, = struct.unpack('>I', data[at + 8 + n:at + 12 + n])
-        assert zlib.crc32(kind + body) & 0xFFFFFFFF == crc, kind
-        chunks.append(kind)
-        if kind == b'IHDR': w, h, depth, colour = struct.unpack('>IIBB', body[:10])
-        if kind == b'PLTE': palette = [int.from_bytes(body[i:i + 3], 'big') for i in range(0, len(body), 3)]
-        if kind == b'IDAT': idat += body
-        at += 12 + n
-    assert chunks[0] == b'IHDR' and chunks[-1] == b'IEND'
-    assert (depth, colour) == (8, 3)
-    raw = zlib.decompress(idat)
-    assert len(raw) == h * (w + 1)
-    rows = []
-    for y in range(h):
-        assert raw[y * (w + 1)] == 0
-        rows.append(raw[y * (w + 1) + 1:(y + 1) * (w + 1)])
-    return w, h, palette, rows
-
-
 def upscale(frame):
     out = bytearray()
     for y in range(H * 2):
@@ -261,14 +236,12 @@ class FlipbookApp(unittest.TestCase):
         self.assertGreater(frames[1].count(8), W * H // 3)  # the bucket filled the right side
 
         self.run_app('--frames', '3', '--script', 'fps 12; export')
-        # The GIF goes to the Album (outside RG DS Core: the app's own "album" folder), the frame sheet beside the
-        # app's data.
+        # The GIF goes to the Album (outside RG DS Core: the app's own "album" folder); nothing piles up beside it.
         album = sorted((self.data / 'album' / 'flipbook').iterdir())
         gifs = [p for p in album if p.suffix == '.gif']
-        sheets = list((self.data / 'exports').glob('*-sheet.png'))
-        self.assertEqual((len(gifs), len(sheets)), (1, 1), album)
+        self.assertEqual(len(gifs), 1, album)
+        self.assertFalse((self.data / 'exports').exists())
         self.assertRegex(gifs[0].name, r'^\d{8}-\d{6}\.gif$')
-        self.assertTrue(sheets[0].name.startswith('Flipbook-1-'))
         gif = parse_gif(gifs[0].read_bytes())
         self.assertEqual(gif['size'], (W * 2, H * 2))
         self.assertEqual(gif['loop'], 0)
@@ -277,15 +250,6 @@ class FlipbookApp(unittest.TestCase):
         self.assertEqual(gif['colours'][:len(PALETTE)], list(PALETTE))
         for got, want in zip(gif['frames'], frames):
             self.assertEqual(got, upscale(want))
-
-        w, h, palette, rows = parse_png(sheets[0].read_bytes())
-        self.assertEqual((w, h), (2 * W + 3 * 8, H + 2 * 8))
-        self.assertEqual(palette[:len(PALETTE)], list(PALETTE))
-        for i, frame in enumerate(frames):
-            ox = 8 + i * (W + 8)
-            for y in (0, 37, 100, H - 1):
-                self.assertEqual(rows[8 + y][ox:ox + W], frame[y * W:(y + 1) * W])
-        self.assertEqual(set(rows[0]), {len(PALETTE)})  # the gutter colour
 
     def test_gif_lzw_through_a_full_table(self):
         """Busy frames make the encoder grow to 12-bit codes and start the table over."""
@@ -405,6 +369,95 @@ class FlipbookApp(unittest.TestCase):
         files = list((self.data / 'books/b1/frames').glob('*.fbf'))
         self.assertEqual(len(files), 4)  # deleted frames' files are gone
 
+    # ---- a card that fails ------------------------------------------------------------------------------------------
+
+    def three_frames(self):
+        self.run_app(
+            '--frames', '4', '--script',
+            'stroke 100,100 200,200; blank; ink 3; stroke 60,60 300,60; blank; ink 5; stroke 60,300 300,300'
+        )
+        return self.dump()[0]['b1']['frames']
+
+    def test_a_damaged_book_ini_loses_no_frame(self):
+        frames = self.three_frames()
+        folder = self.data / 'books/b1'
+        for damage in ('', 'name=Flip', 'name=Flipbook 1\nfps=8\nnext_key=9\nmodified=5\nframes=1', None):
+            for backup in (True, False):
+                with self.subTest(damage=damage, backup=backup):
+                    if damage is None:
+                        (folder / 'book.ini').unlink()
+                    else:
+                        (folder / 'book.ini').write_text(damage)
+                    if not backup: (folder / 'book.ini.bak').unlink(missing_ok=True)
+                    self.run_app('--frames', '4')
+                    self.assertEqual(self.dump()[0]['b1']['frames'], frames)
+                    self.assertEqual(len(self.frames_on_disk('b1')), 3)
+                    # Written again after a change, for the next round's backup.
+                    self.run_app('--frames', '4', '--script', 'fps 9')
+
+    def test_frame_files_the_book_does_not_list_are_kept(self):
+        self.three_frames()
+        folder = self.data / 'books/b1'
+        stray = folder / 'frames/1.fbf'
+        ini = (folder / 'book.ini').read_text().replace('frames=1,', 'frames=')
+        (folder / 'book.ini').write_text(ini)
+        self.run_app('--frames', '4', '--script', 'stroke 100,100 200,100')
+        self.assertTrue(stray.exists())
+
+    def test_a_damaged_frame_keeps_its_place_and_its_file(self):
+        frames = self.three_frames()
+        path = self.data / 'books/b1/frames/2.fbf'
+        path.with_name('2.fbf.bak').unlink(missing_ok=True)
+        path.write_bytes(path.read_bytes()[:-3])
+        broken = path.read_bytes()
+        self.run_app('--frames', '4', '--script', 'fps 10')
+        after = self.dump()[0]['b1']['frames']
+        self.assertEqual((after[0], after[1][0], after[2]), (frames[0], 0, frames[2]))
+        self.assertEqual(path.read_bytes(), broken)
+
+    def test_a_card_that_takes_no_frame_keeps_the_book_as_it_was(self):
+        frames = self.three_frames()
+        folder = self.data / 'books/b1/frames'
+        ini = (folder.parent / 'book.ini').read_text()
+        folder.chmod(0o555)
+        try:
+            # Another book is not opened over work that could not be saved.
+            self.run_app('--frames', '4', '--script', 'blank; stroke 60,60 90,90; book-new')
+            self.assertEqual((folder.parent / 'book.ini').read_text(), ini)
+            self.assertFalse((self.data / 'books/b2').exists())
+        finally:
+            folder.chmod(0o755)
+        self.assertEqual(self.dump()[0]['b1']['frames'], frames)
+
+    def test_a_save_that_failed_is_tried_again(self):
+        self.three_frames()
+        folder = self.data / 'books/b1/frames'
+        folder.chmod(0o555)
+        process = subprocess.Popen(
+            [str(HOST), '--script', 'blank; ink 2; stroke 60,60 300,300'],
+            env=self.env,
+            cwd=self.temp.name,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL
+        )
+        try:
+            time.sleep(5)
+            folder.chmod(0o755)
+            for _ in range(60):
+                time.sleep(.5)
+                if len(list(folder.glob('*.fbf'))) == 4: break
+            self.assertEqual(len(list(folder.glob('*.fbf'))), 4)
+        finally:
+            folder.chmod(0o755)
+            process.kill()
+            process.wait()
+
+    def test_a_second_finger_takes_the_bucket_back(self):
+        self.run_app('--frames', '6', '--script', 'tool fill', '--fingers', '100,200 300,200,8')
+        self.assertEqual(self.dump()[0]['b1']['frames'][0][0], 0)
+        self.run_app('--frames', '6', '--script', 'tool fill', '--tap', '100,200')
+        self.assertEqual(self.dump()[0]['b1']['frames'][0][0], W * H)
+
     def test_save_and_restart_round_trip(self):
         self.run_app(
             '--frames', '4', '--script', 'ink 6; size 0; stroke 50,50 400,300; blank; tool eraser; fps 15; onion 2'
@@ -463,13 +516,14 @@ class FlipbookApp(unittest.TestCase):
         self.assertEqual(len(books), 1)
         self.assertEqual(books[opened]['name'], 'Flipbook 1')
 
-    def test_library_scrolls_by_touch_and_a_tap_opens(self):
+    def test_library_scrolls_by_touch_and_a_second_tap_opens(self):
         self.run_app('--frames', '4', '--script', '; '.join(['book-new'] * 6))
         self.assertEqual(self.dump()[1], 'b7')
-        # Seven books, newest first: a drag up the list brings the oldest into view; one tap opens it.
-        self.run_app(
-            '--frames', '40', '--press', 'SELECT', '--drag', '300,380,300,80,12', '--wait', '40', '--tap', '300,350'
-        )
+        # Seven books, newest first: a drag up the list brings the oldest into view; a tap picks it, another opens it.
+        reach = ['--frames', '40', '--press', 'SELECT', '--drag', '300,380,300,80,12', '--wait', '40']
+        self.run_app(*reach, '--tap', '300,350')
+        self.assertEqual(self.dump()[1], 'b7')
+        self.run_app(*reach, '--tap', '300,350', '--wait', '40', '--tap', '300,350')
         self.assertEqual(self.dump()[1], 'b1')
 
     def test_screenshots_light_and_dark(self):

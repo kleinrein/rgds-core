@@ -360,6 +360,34 @@ class AppkitNewPiecesTest(unittest.TestCase):
         self.assertEqual(out['text'], 'Ho\\no')
         self.assertEqual(out['cancelled'], '1')
 
+    def test_keyboard_two_thumbs_and_held_keys(self):
+        h, o, backspace = '315,298', '429,252', '593,206'
+        # The second thumb lands before the first lifts: both letters count, in the order they came down.
+        out = self.probe('--keyboard', '--frames', '2', '--fingers', h + ' ' + o + ' 6')
+        self.assertEqual(out['text'], 'ho')
+        # Backspace repeats under a finger that stays, and its lift erases nothing more; a short tap erases one.
+        taps = [value for _ in range(8) for value in ('--tap', h)]
+        out = self.probe('--keyboard', '--frames', '2', *taps, '--tap', backspace)
+        self.assertEqual(out['text'], 'h' * 7)
+        out = self.probe('--keyboard', '--frames', '2', *taps, '--touch-hold', backspace + ',45')
+        self.assertIn(len(out['text']), (3, 4, 5))
+        # A letter held does not repeat; X held on the pad erases on.
+        out = self.probe('--keyboard', '--frames', '2', '--touch-hold', h + ',60')
+        self.assertEqual(out['text'], 'h')
+        out = self.probe('--keyboard', '--frames', '2', *taps, '--hold', 'X,45')
+        self.assertIn(len(out['text']), (2, 3, 4))
+
+    def test_a_failed_save_is_said_once_and_tried_again(self):
+        self.data.mkdir()
+        (self.data / 'state.ini.tmp').mkdir()  # nothing can be written there
+        shot = self.root / 'full'
+        self.probe('--save-early', '--frames', '1', '--wait', '170', '--shot-step', '160', '--shot', str(shot))
+        failed = (self.root / 'full-step-bottom.png').read_bytes()
+        (self.data / 'state.ini.tmp').rmdir()
+        self.probe('--save-early', '--frames', '1', '--wait', '170', '--shot-step', '160', '--shot', str(shot))
+        self.assertNotEqual(failed, (self.root / 'full-step-bottom.png').read_bytes())  # the toast
+        self.assertTrue((self.data / 'state.ini').is_file())
+
     def test_stage_linear_flight_and_present_times(self):
         shot = self.root / 'fly'
         self.probe('--fly-linear', '--frames', '40', '--shot-step', '9', '--shot', str(shot))

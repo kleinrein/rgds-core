@@ -104,21 +104,48 @@ static void draw_lower(void) {
     }
 }
 
+// Frame times for the report: the whole frame, and the app's own part of it (from one swap's end to the next's start)
+static uint64_t whole[4096], work[4096], last_end, last_start;
+
+static int by_size(const void* a, const void* b) {
+    uint64_t x = *(const uint64_t*)a, y = *(const uint64_t*)b;
+    return (x > y) - (x < y);
+}
+
+static void report_times(const char* what, uint64_t* times, int count) {
+    double ms = 1000.0 / (double)SDL_GetPerformanceFrequency();
+    qsort(times, (size_t)count, sizeof(*times), by_size);
+    SAY("%s: median %.2f ms, 95%% within %.2f ms, longest %.2f ms", what, (double)times[count / 2] * ms,
+        (double)times[count * 95 / 100] * ms, (double)times[count - 1] * ms);
+}
+
 void screen_swap(void) {
+    uint64_t start = SDL_GetPerformanceCounter();
+    if (frame && frame <= (int)COUNT(whole)) {
+        whole[frame - 1] = start - last_start;
+        work[frame - 1] = start - last_end;
+    }
+    last_start = start;
     if (!frame) {
         first_tick = SDL_GetTicks();
     }
     if (frame == options.shot_frame && options.shot) {
         save_shot("");
     }
-    if (lower) {
+    if (lower && !(frame % options.second)) {
         draw_lower();
     }
     SDL_GL_SwapWindow(window);
+    last_end = SDL_GetPerformanceCounter();
     if (++frame == options.frames) {
         uint32_t spent = SDL_GetTicks() - first_tick;
         SAY("%d frames in %u ms (%.1f a second), GL error 0x%x", frame, spent, (frame - 1) * 1000.0 / (spent + !spent),
             glGetError());
+        int timed = frame - 1 < (int)COUNT(whole) ? frame - 1 : (int)COUNT(whole);
+        if (timed > 0) {
+            report_times("frame", whole, timed);
+            report_times("app part", work, timed);
+        }
         finished = true;
     }
 }
@@ -385,11 +412,15 @@ void input_pump(void) {
             touch(2, (float)e.motion.x, (float)e.motion.y);
         } else if (e.type == SDL_FINGERDOWN || e.type == SDL_FINGERUP || e.type == SDL_FINGERMOTION) {
             // one finger for now: the first to land
+            if (e.type == SDL_FINGERDOWN) {
+                SAY("touch %.0f,%.0f", e.tfinger.x * w, e.tfinger.y * h);
+            }
             touch(e.type == SDL_FINGERDOWN ? 0 : e.type == SDL_FINGERUP ? 1 : 2, e.tfinger.x * w, e.tfinger.y * h);
         } else if (e.type == SDL_CONTROLLERBUTTONDOWN || e.type == SDL_CONTROLLERBUTTONUP) {
             // A B X Y, Select, guide, Start, sticks, shoulders, D-pad: SDL's order to Android key codes
             static const int keys[] = {96, 97, 99, 100, 109, 110, 108, 106, 107, 102, 103, 19, 20, 21, 22};
             if (e.cbutton.button < COUNT(keys)) {
+                SAY("button %d %s", e.cbutton.button, e.type == SDL_CONTROLLERBUTTONUP ? "up" : "down");
                 post((Event){.type = KEY,
                              .source = GAMEPAD,
                              .action = e.type == SDL_CONTROLLERBUTTONUP,

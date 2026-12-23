@@ -47,3 +47,10 @@ An SSH key lets this handheld sign in to your computers without a password.	Khó
 Open a host, then Add my key: you type its password once, and never again.	Mở một máy chủ rồi chọn Thêm khóa của tôi: bạn gõ mật khẩu một lần, rồi không bao giờ nữa.
 The secret half never leaves the handheld.	Nửa bí mật không bao giờ rời khỏi máy cầm tay.
 Scroll back	Cuộn lại
+Forget host key	Quên khóa máy chủ
+Forget the key saved for this host?	Quên khóa đã lưu cho máy chủ này?
+Only do this when you know why its key changed, for example a new installation. ssh then shows you the new key and asks.	Chỉ làm vậy khi bạn biết vì sao khóa thay đổi, ví dụ sau khi cài đặt lại. ssh sẽ hiện khóa mới và hỏi bạn.
+No key is saved for this host	Chưa lưu khóa nào cho máy chủ này
+Host key forgotten	Đã quên khóa máy chủ
+Discard changes?	Bỏ các thay đổi?
+Discard	Bỏ

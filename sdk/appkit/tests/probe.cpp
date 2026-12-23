@@ -19,7 +19,7 @@ using kit::Screen;
 
 class Probe : public kit::App {
 public:
-    bool keyboard_on = false, audio_test = false, record_test = false, fly_linear = false;
+    bool keyboard_on = false, audio_test = false, record_test = false, fly_linear = false, save_early = false;
     std::string wav;
     std::vector<std::string> pad_log, button_log;
     std::map<std::string, int> held_steps;
@@ -105,6 +105,9 @@ public:
         }
         if (step == 2) {
             haptic(Haptic::Notify, 50), rumble(.5), rumbled = rumbling();
+        }
+        if (step == 3 && save_early) {
+            save_soon();
         }
         if (step == 4) {
             rumble(0), rumbled = rumbled && !rumbling();
@@ -226,6 +229,9 @@ int main(int argc, char** argv) {
         }
         if (!std::strcmp(argv[i], "--record")) {
             app.record_test = true;
+        }
+        if (!std::strcmp(argv[i], "--save-early")) {
+            app.save_early = true;
         }
         if (!std::strcmp(argv[i], "--fly-linear")) {
             app.fly_linear = true;

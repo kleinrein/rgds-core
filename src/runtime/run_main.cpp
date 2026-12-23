@@ -95,7 +95,9 @@ bool player_refusal(const std::string& message) {
     return message == "DSiWare needs the DS and DSi BIOS files in the BIOS folder" ||
            message == "This .cia is encrypted: copy the decrypted DSiWare file instead" ||
            message == "This .cia is not a DSiWare file" ||
-           message == "This 3DS game file is damaged or incomplete: copy it to the card again";
+           message == "This 3DS game file is damaged or incomplete: copy it to the card again" ||
+           message == "This file is encrypted. Copy the decrypted file instead." ||
+           message == "This game's update or mods are missing. Open Updates & mods in Game options.";
 }
 
 // A .zip the C++ reader cannot open (ZIP64, bzip2/LZMA members, encryption, DSiWare inside a zip). Python's zipfile
@@ -105,15 +107,6 @@ constexpr const char* zip_refusal = "This zip file cannot be read: unzip the gam
 bool zip_unsupported(const std::string& message) {
     return message.find("ZIP") != std::string::npos || message.find(".zip") != std::string::npos ||
            message == "no zlib to inflate this archive";
-}
-
-// emulators.launch_message: src/launcher/game_launch.hpp reads this file.
-void launch_message(const fs::path& data, const std::string& message) {
-    try {
-        auto target = player_root(resolve(data)) / "emulators/rgds-play/launch-message.txt";
-        make_dirs(target.parent_path());
-        std::ofstream(target, std::ios::trunc) << message.substr(0, 90) << "\n";
-    } catch (const std::exception&) {}
 }
 
 int catalog(const Args& a) {

@@ -246,6 +246,48 @@ class PaintboxApp(unittest.TestCase):
         self.assertEqual(len(list(album.glob('*.png'))), 2)
         self.assertTrue((self.root / 'confetti-step-top.png').exists())
 
+    def test_a_second_press_makes_no_second_copy(self):
+        self.run_app(
+            '--frames', '3', '--script', 'new 0; ink 7; fill 200,200', '--press', 'A', '--wait', '40', '--press', 'A'
+        )
+        self.assertEqual(len(list((self.data / 'album' / 'paintbox').glob('*.png'))), 1)
+
+    def test_eraser_and_clear_bring_the_page_back(self):
+        # `new 4` always draws the same mandala. Paint on it, erase: its lines are back, not a white band.
+        page = 'new 4; '
+        paint = 'tool brush; ink 4; size 3; stroke 60,200 440,200; '
+        erase = 'tool eraser; size 4; stroke 40,200 460,200; save'
+        self.run_app('--frames', '3', '--script', page + 'save')
+        clean = self.picture()
+        self.run_app('--frames', '3', '--script', page + paint + 'save')
+        self.assertNotEqual(self.picture(), clean)
+        self.run_app('--frames', '3', '--script', erase)  # after a restart
+        self.assertEqual(self.picture(), clean)
+        self.run_app('--frames', '3', '--script', page + paint + 'clear; save')
+        self.assertEqual(self.picture(), clean)
+        # The page turns with the picture, and back with undo.
+        self.run_app('--frames', '3', '--script', page + 'flip; ' + paint + 'save')
+        self.run_app('--frames', '3', '--script', erase)
+        self.assertEqual(self.picture(), [list(reversed(row)) for row in clean])
+        self.run_app('--frames', '3', '--script', page + 'flip; undo; ' + paint + erase)
+        self.assertEqual(self.picture(), clean)
+
+    @unittest.skipIf(os.geteuid() == 0, 'root writes anywhere')
+    def test_a_drawing_that_cannot_be_saved_is_not_left(self):
+        self.run_app('--frames', '3', '--script', 'new 0; ink 4; stroke 100,200 400,200; save')
+        self.run_app('--frames', '3', '--script', 'new 4; save')
+        current = self.state()['drawing']
+        folder = self.data / 'drawings'
+        folder.chmod(0o555)
+        try:
+            for keys in ('RIGHT A', 'LEFT A A'):  # the other drawing; New drawing and a sheet
+                self.run_app('--frames', '3', '--script', 'ink 4; stroke 100,200 400,200; gallery', '--press', keys)
+                self.assertEqual(self.state()['drawing'], current)
+        finally:
+            folder.chmod(0o755)
+        self.run_app('--frames', '3', '--script', 'gallery', '--press', 'RIGHT A')
+        self.assertNotEqual(self.state()['drawing'], current)  # the same keys do leave when it can be written
+
     def test_restart_and_sigterm(self):
         self.run_app('--frames', '3', '--script', 'new 0; tool spray; ink 9; sym 2; spray 200,200 300')
         first = self.state()

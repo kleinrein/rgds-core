@@ -1,4 +1,4 @@
-// Bench-only Linux ARM64 adapter for ARMSX2 30f990c113.
+// Linux ARM64 adapter for ARMSX2 30f990c113: core.so of the PS2 engine (src/runtime/ps2_engine.hpp) and the bench.
 // Link to armsx2_libretro.so and use SDL_NO_SIGNAL_HANDLERS=1 before SDL_Init.
 // The renderer detects the client API at runtime. Only request ES on this core.
 #include "libretro.h"

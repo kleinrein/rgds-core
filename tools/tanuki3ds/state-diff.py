@@ -7,13 +7,19 @@ The pictures (PICS) can differ by rounding in the GL driver, so they are only re
 import subprocess, sys
 
 HEADER = 20
+TRAILER = b'T3DSCONT'
 
 
 def chunks(path):
     with open(path, 'rb') as stream:
-        stream.seek(HEADER)
-        raw = subprocess.run(['zstd', '-dc'], stdin=stream, capture_output=True, check=True).stdout
+        data = stream.read()[HEADER:]
     found, at = {}, 0
+    # made with an update, extra content or a mod: the text that names them follows the frame
+    if data.endswith(TRAILER):
+        size = int.from_bytes(data[-12:-8], 'little')
+        found['content file'] = data[-12 - size:-12]
+        data = data[:-12 - size]
+    raw = subprocess.run(['zstd', '-dc'], input=data, capture_output=True, check=True).stdout
     while at < len(raw):
         tag = raw[at:at + 4].decode('ascii')
         size = int.from_bytes(raw[at + 4:at + 12], 'little')

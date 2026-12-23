@@ -1,0 +1,202 @@
+diff --git a/src/arm/arm_core.h b/src/arm/arm_core.h
+index 2b6b60c..68a3dfa 100644
+--- a/src/arm/arm_core.h
++++ b/src/arm/arm_core.h
+@@ -115,6 +115,10 @@ typedef struct _ArmCore {
+ 
+     bool irq;
+ 
++    // rgds: bits a pass through a wait loop changed in memory (optimize_spin). Fits the padding, so
++    // the size in saved states stays the same.
++    u32 spin_changed;
++
+ } ArmCore;
+ 
+ void cpu_update_mode(ArmCore* cpu, CpuMode old);
+diff --git a/src/arm/jit/backend/backend_arm.c b/src/arm/jit/backend/backend_arm.c
+index 3e30b71..9196527 100644
+--- a/src/arm/jit/backend/backend_arm.c
++++ b/src/arm/jit/backend/backend_arm.c
+@@ -124,6 +124,18 @@ static void compileVFPWrite64(ArmCodeBackend* backend, ArmInstr instr,
+         }                                                                      \
+     })
+ 
++// rgds: before a store in a wait loop, note the bits it changes (see optimize_spin). The host flags
++// may still be wanted by a later instruction, so nothing here touches them.
++#define SPINSTORE(ld, addr, src, bits)                                         \
++    if (i < ir->spin_end) {                                                    \
++        ld(R0, (R28, addr, UXTW()));                                           \
++        EOR(R0, R0, src);                                                      \
++        if (bits < 32) UBFX(R0, R0, 0, bits);                                  \
++        LDR(R1, CPU(spin_changed));                                            \
++        ORR(R1, R1, R0);                                                       \
++        STR(R1, CPU(spin_changed));                                            \
++    }
++
+ ArmCodeBackend* backend_arm_generate_code(IRBlock* ir, RegAllocation* regalloc,
+                                           ArmCore* cpu) {
+     ArmCodeBackend* backend = calloc(1, sizeof *backend);
+@@ -368,18 +380,21 @@ ArmCodeBackend* backend_arm_generate_code(IRBlock* ir, RegAllocation* regalloc,
+             case IR_STORE_MEM8: {
+                 auto addr = LOADOP1();
+                 auto src = LOADOP2();
++                SPINSTORE(LDRB, addr, src, 8);
+                 STRB(src, (R28, addr, UXTW()));
+                 break;
+             }
+             case IR_STORE_MEM16: {
+                 auto addr = LOADOP1();
+                 auto src = LOADOP2();
++                SPINSTORE(LDRH, addr, src, 16);
+                 STRH(src, (R28, addr, UXTW()));
+                 break;
+             }
+             case IR_STORE_MEM32: {
+                 auto addr = LOADOP1();
+                 auto src = LOADOP2();
++                SPINSTORE(LDR, addr, src, 32);
+                 STR(src, (R28, addr, UXTW()));
+                 break;
+             }
+@@ -930,6 +945,10 @@ ArmCodeBackend* backend_arm_generate_code(IRBlock* ir, RegAllocation* regalloc,
+                 if (spdisp) SUBX(SP, SP, spdisp);
+ 
+                 L(looplabel);
++                if (ir->spin_end) {
++                    MOV(R0, 0);
++                    STR(R0, CPU(spin_changed));
++                }
+ 
+                 break;
+             }
+@@ -943,7 +962,21 @@ ArmCodeBackend* backend_arm_generate_code(IRBlock* ir, RegAllocation* regalloc,
+                 SUBSX(R0, R0, inst.cycles);
+                 STRX(R0, CPU(cycles));
+ 
+-                if (inst.opcode == IR_END_LOOP) {
++                if (inst.opcode == IR_END_LOOP && i == ir->spin_end) {
++                    LABEL(spinout);
++                    BLE(spinout);
++                    LDR(R0, CPU(spin_changed));
++                    CBNZ(R0, looplabel);
++                    // whole passes until the slice is used up, as running them would count
++                    LDRX(R0, CPU(cycles));
++                    MOVX(R1, inst.cycles);
++                    ADDX(R2, R0, R1);
++                    SUBX(R2, R2, 1);
++                    UDIVX(R2, R2, R1);
++                    MSUBX(R0, R2, R1, R0);
++                    STRX(R0, CPU(cycles));
++                    L(spinout);
++                } else if (inst.opcode == IR_END_LOOP) {
+                     BGT(looplabel);
+                 }
+ 
+diff --git a/src/arm/jit/ir.h b/src/arm/jit/ir.h
+index 3644cd0..f5a229e 100644
+--- a/src/arm/jit/ir.h
++++ b/src/arm/jit/ir.h
+@@ -154,6 +154,7 @@ typedef struct {
+     u32 end_addr;
+     u32 numinstr;
+     bool loop;
++    u32 spin_end; // rgds: index of the END_LOOP that closes a wait loop, or 0
+ } IRBlock;
+ 
+ static inline void irblock_init(IRBlock* block) {
+@@ -161,6 +162,7 @@ static inline void irblock_init(IRBlock* block) {
+     block->start_addr = block->end_addr = 0;
+     block->numinstr = 0;
+     block->loop = false;
++    block->spin_end = 0;
+ }
+ static inline void irblock_free(IRBlock* block) {
+     Vec_free(block->code);
+diff --git a/src/arm/jit/jit.c b/src/arm/jit/jit.c
+index 924aaff..1b4a2a6 100644
+--- a/src/arm/jit/jit.c
++++ b/src/arm/jit/jit.c
+@@ -243,6 +243,7 @@ JITBlock* create_jit_block(ArmCore* cpu, u32 addr) {
+         optimize_chainjumps(&ir);
+         optimize_deadcode(&ir);
+         if (g_jit_config.linking) optimize_blocklinking(&ir, cpu);
++        optimize_spin(&ir);
+     }
+     {
+         // spike: see compile_block: a block that needs C between it and the next one returns there
+diff --git a/src/arm/jit/optimizer.c b/src/arm/jit/optimizer.c
+index 8ea8d71..bd0313d 100644
+--- a/src/arm/jit/optimizer.c
++++ b/src/arm/jit/optimizer.c
+@@ -685,6 +685,59 @@ void optimize_waitloop(IRBlock* block) {
+ #undef STORE
+ }
+ 
++// rgds: finds a loop of one block that waits for another thread. No pass may change a register or flag
++// that it also reads. The backend then checks while running that a pass changed no memory either:
++// after such a pass every following one is the same, so the rest of the time slice is charged without
++// running it. Donkey Kong Country Returns 3D spent half of its emulation thread in one of these.
++void optimize_spin(IRBlock* block) {
++    static int on = -1;
++    if (on < 0) on = getenv("RGDS_NO_SPIN") == nullptr;
++    if (!on) return;
++    u32 loaded = 0;
++    const u32 flags = BIT(16);
++    for (int i = 0; i < block->code.size; i++) {
++        IRInstr inst = block->code.d[i];
++        switch (inst.opcode) {
++            case IR_LOAD_REG:
++                loaded |= BIT(inst.op1);
++                break;
++            case IR_STORE_REG:
++                if (inst.op1 != 15 && (loaded & BIT(inst.op1))) return;
++                break;
++            case IR_LOAD_FLAG:
++            case IR_LOAD_CPSR:
++                loaded |= flags;
++                break;
++            case IR_STORE_FLAG:
++                if (loaded & flags) return;
++                break;
++            case IR_END_LOOP:
++                block->spin_end = i;
++                return;
++            case IR_LOAD_MEM8:
++            case IR_LOAD_MEMS8:
++            case IR_LOAD_MEM16:
++            case IR_LOAD_MEMS16:
++            case IR_LOAD_MEM32:
++            case IR_STORE_MEM8:
++            case IR_STORE_MEM16:
++            case IR_STORE_MEM32:
++            case IR_JZ:
++            case IR_JNZ:
++            case IR_JELSE:
++            case IR_BEGIN:
++            case IR_NOP:
++            case IR_END_RET:  // a way out
++            case IR_END_LINK:
++                break;
++            default:
++                // calculations only; everything else (system calls, coprocessors, vfp) ends the search
++                if (inst.opcode < IR_MOV) return;
++                break;
++        }
++    }
++}
++
+ void optimize_blocklinking(IRBlock* block, ArmCore* cpu) {
+     bool can_link = true;
+     bool link_thumb = cpu->cpsr.t;
+diff --git a/src/arm/jit/optimizer.h b/src/arm/jit/optimizer.h
+index 0af8c8e..988f894 100644
+--- a/src/arm/jit/optimizer.h
++++ b/src/arm/jit/optimizer.h
+@@ -11,6 +11,7 @@ void optimize_literals(IRBlock* block, ArmCore* cpu);
+ void optimize_chainjumps(IRBlock* block);
+ void optimize_deadcode(IRBlock* block);
+ void optimize_waitloop(IRBlock* block);
++void optimize_spin(IRBlock* block);
+ void optimize_blocklinking(IRBlock* block, ArmCore* cpu);
+ 
+ #endif

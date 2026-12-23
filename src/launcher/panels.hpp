@@ -148,6 +148,10 @@ void App::page_top(SDL_Renderer* r, int y) {
         label(r, "B / Escape returns to stock", 30, y + 410, 20, "ink");
         return;
     }
+    if (picker_open && !picker_note.empty()) {
+        start_note_top(r, y);
+        return;
+    }
     if (settings.page == Page::Keyboard && edit_field == 4) {
         search_keyboard_top(r, y);
         return;

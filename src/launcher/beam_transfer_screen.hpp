@@ -188,9 +188,10 @@ void App::beam_transfer_bottom(SDL_Renderer* r, int y) {
             draw_toggle(r, 541, cy - 13, "beam-downloads", port_files_status["downloads"] == "1",
                         !port_files_qr.empty());
         } else {
-            center(locale.text(sending   ? "Stop transfer"
-                               : arrived ? "Open library"
-                                         : "Close Beam"),
+            center(locale.text(sending                         ? "Stop transfer"
+                               : !arrived                      ? "Close Beam"
+                               : !port_files_game.path.empty() ? "Done" // back to its Updates & mods
+                                                               : "Open library"),
                    cy, 21, primary ? "on_accent" : "ink");
             if (primary) {
                 cc_symbol(r, SettingsIcon::Chevron, 577, cy, 18, text);

@@ -256,8 +256,54 @@ static void direct_panel() {
   CHECK(out[1] > image[0] && out[1] < image[1]);
 }
 
+// Drawing only what changed, frame after frame, gives the picture a full draw gives.
+void changes_match_full() {
+  uint32_t seed = 7;
+  const auto rnd = [&] {
+    return seed = seed * 1664525u + 1013904223u, seed >> 8;
+  };
+  std::vector<uint32_t> image(256 * 192, 0xff102030), rules(rgds::Hd2DRules::words, 0), detail(640 * 480, 0xff123456);
+  rgds::PanelHD hd(false);
+  for (int half : {5, 8}) {
+    const size_t size = size_t(128 * half) * size_t(96 * half);
+    std::vector<uint32_t> full(size), part(size), hd_full(640 * 480), hd_part(640 * 480);
+    rgds::LineChanges seen, seen_native, seen_rules;
+    for (int frame = 0; frame < 60; ++frame) {
+      for (unsigned n = rnd() % 4; n; --n) { // a few short runs of pixels and rules, or a still frame
+        const size_t at = rnd() % (256 * 192 - 8);
+        for (size_t i = at; i < at + 8; ++i) {
+          image[i] = 0xff000000u | (rnd() % 3) * 0x7f7f7fu;
+        }
+        const size_t rule = rnd() % (256 * 190) + 256;
+        rules[rule] = rnd() % 2 ? 16u << 16 | (rnd() & 255) << 24 : 0;
+      }
+      const auto mode = Filter2D(1 + (frame / 9) % 3);
+      rgds::filter_native(image.data(), full.data(), mode, half);
+      if (seen.compare(image.data(), 1, int(mode) * 16 + half)) {
+        rgds::filter_native(image.data(), part.data(), mode, half, &seen);
+      }
+      CHECK(full == part);
+      hd.draw(image.data(), nullptr, rules.data(), hd_full.data());
+      const bool moved = seen_native.compare(image.data(), 1, 64);
+      if (seen_rules.compare(rules.data(), 2, 64) || moved) {
+        hd.draw(image.data(), nullptr, rules.data(), hd_part.data(), &seen_native, &seen_rules);
+      }
+      CHECK(hd_full == hd_part);
+    }
+  }
+  // Sharp at 1024x768 is the native picture, four by four, so it is skipped there.
+  std::vector<uint32_t> wide(1024 * 768);
+  rgds::filter_native(image.data(), wide.data(), Filter2D::Sharp, 8);
+  for (size_t y = 0; y < 768; ++y) {
+    for (size_t x = 0; x < 1024; ++x) {
+      CHECK(wide[y * 1024 + x] == image[y / 4 * 256 + x / 4]);
+    }
+  }
+}
+
 int main() {
   direct_panel();
+  changes_match_full();
   crisp_slopes_stairs();
   smooth_matches_reference();
   sharp_keeps_interiors();

@@ -1026,6 +1026,8 @@ public:
         }
     }
 
+    void set_fast_forward(bool on) override { fast_forward_ = on; }
+
     void set_sticks(int16_t lx, int16_t ly, int16_t rx, int16_t ry) override { sticks_ = {lx, ly, rx, ry}; }
 
     Picture picture() const override {
@@ -1061,6 +1063,8 @@ public:
     }
 
     bool drew_gl_target() const override { return drew_target_; }
+
+    uint64_t pictures() const override { return pictures_; }
 
     bool md_video(MdVideo& out) const override {
         // Trusted only while the core's work RAM is where that layout says it is.
@@ -2247,7 +2251,8 @@ private:
             apply_av(*static_cast<const retro_system_av_info*>(data));
             return true;
         case RETRO_ENVIRONMENT_GET_FASTFORWARDING:
-            *static_cast<bool*>(data) = false;
+            // PPSSPP's own wait for a game under 60 fps stands aside then (package patch 0005); no other core is told
+            *static_cast<bool*>(data) = fast_forward_ && system_ == "psp";
             return true;
         case 0x800003: // RetroArch's GET_CLEAR_ALL_THREAD_WAITS_CB: mupen64plus's threaded renderer calls it
             // unchecked when it stops or saves a state; the player has no thread waits to clear
@@ -2305,6 +2310,7 @@ private:
         if (!data) {
             return; // a duplicated frame: the last picture stands
         }
+        ++pictures_;
         if (data == RETRO_HW_FRAME_BUFFER_VALID) {
             hw_w_ = int(w), hw_h_ = int(h);
             if (direct_ && direct_ == target_ && hw_w_ == target_w_ && hw_h_ == target_h_) {
@@ -2584,6 +2590,8 @@ private:
     int hw_w_ = 0, hw_h_ = 0;           // the size of the last frame a GPU core drew
     bool retarget_ = false;
     bool drew_target_ = false;
+    bool fast_forward_ = false;
+    uint64_t pictures_ = 0;
     std::vector<uint32_t> readback_;
     std::vector<uint8_t> pending_state_;
     int pending_disk_ = -1;

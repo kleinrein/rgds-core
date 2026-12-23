@@ -16,7 +16,7 @@ build-device:
 build-rgds-experimental:
 	$(PYTHON) tools/build_rgds_experimental.py --fetch --compiler $(ENGINE_COMPILER)
 build-rgds-vulkan: build-rgds-experimental
-	$(PYTHON) tools/build_rgds_vulkan.py
+	$(PYTHON) tools/build_rgds_vulkan.py --compiler $(ENGINE_COMPILER)
 	$(PYTHON) tools/package_rgds_vulkan.py
 impeccable:
 	$(PYTHON) tools/build_impeccable.py

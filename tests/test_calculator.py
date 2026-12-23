@@ -129,6 +129,60 @@ class CalculatorApp(unittest.TestCase):
         self.assertEqual(self.state()['entry'], '[0.333333333333]')
         self.assertIn('\t', self.state()['tape.0'])
 
+    def test_what_is_left_of_a_difference_is_not_noise(self):
+        for keys, value in (('0.1+0.2-0.3=', '0'), ('10-9.9-0.1=', '0'), ('R2)^2-2=', '0'), ('1.1*1.1-1.21=', '0')):
+            self.assertEqual(self.calc(keys), 'result: ' + value, keys)
+
+    def test_signs_and_cleared_results(self):
+        self.assertEqual(self.calc('7+3=A*2='), 'result: 0')  # AC: the 10 is gone
+        self.assertEqual(self.calc('7+3=A+5='), 'result: 5')
+        self.assertEqual(self.calc('2(3)N='), 'result: -6')  # 2 times -3, not 2 - 3
+        self.assertEqual(self.calc('2PN='), 'result: -6.28318530718')
+        self.assertEqual(self.calc('3NQN='), 'result: -9')
+        self.assertEqual(self.calc('3=QN='), 'result: -9')
+        self.assertEqual(self.calc('7+3=5*2M='), 'result: 10')  # M+ ends the + 3 that = again repeats
+
+    def test_two_thumbs_type_both_keys(self):
+        self.run_app('--frames', '3', '--fingers', '93,349 245,349', '--wait', '5')
+        self.assertEqual(self.state()['entry'], '12')
+
+    def test_the_tape_by_touch(self):
+        # The Tape button, the second line (the older one), and back with nothing chosen.
+        self.run_app(
+            '--keys', '4+1=2+7=', '--frames', '3', '--wait', '60', '--tap', '64,33', '--wait', '5', '--tap', '300,150',
+            '--wait', '60'
+        )
+        self.assertEqual(self.state()['entry'], '[5]')
+        self.run_app('--frames', '3', '--tap', '64,33', '--wait', '5', '--tap', '64,33', '--wait', '5', *self.tap(3, 1))
+        self.assertEqual(self.state()['entry'], '2')
+
+    def test_the_graph_by_touch(self):
+        # Graph, then right five times: x is 1 exactly; a drag across the keys moves on in round steps.
+        right = ['--tap', '266,33'] * 5
+        self.run_app('--keys', 'X^2=', '--frames', '3', '--wait', '60', '--tap', '576,33', *right, '--wait', '5')
+        self.assertEqual(float(self.state()['trace_x']), 1)
+        self.run_app(
+            '--frames', '3', '--tap', '576,33', '--drag', '200,300,360,300', '--wait', '5', '--tap', '576,33',
+            *self.tap(2, 1)
+        )
+        self.assertAlmostEqual(float(self.state()['trace_x']), 6.4, delta=.5)
+        self.assertEqual(self.state()['entry'], '5')  # Graph again leaves: the keys type
+
+    def test_second_functions_by_touch(self):
+        # Scientific, 2nd, sin's place: asin, for one key.
+        self.run_app(
+            '--frames', '3', '--press', 'Y', '--wait', '30', '--tap', '60,432', '--tap', '60,185', '--tap', '60,185'
+        )
+        self.assertEqual(self.state()['entry'], 'sS')
+
+    def test_decimal_comma_is_only_on_the_screen(self):
+        self.env['RGDS_APPKIT_LANGUAGE'] = 'de-DE'
+        self.run_app('--keys', '1.5+2=', '--frames', '3', '--wait', '60')
+        self.assertEqual((self.state()['shown'], self.tape()), ('3.5', ['1.5+2 = 3.5']))
+        del self.env['RGDS_APPKIT_LANGUAGE']
+        self.run_app('--frames', '3', '--wait', '60', '--press', 'START', '--wait', '5')
+        self.assertEqual(self.state()['shown'], '5.5')
+
 
 if __name__ == '__main__':
     unittest.main()

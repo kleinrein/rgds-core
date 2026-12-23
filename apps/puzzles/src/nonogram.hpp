@@ -716,6 +716,11 @@ public:
         h.redraw();
     }
 
+    void leave() override {
+        finish_stroke();
+        menu_.open = false;
+    }
+
     void load(const kit::Store& s) override {
         best.assign(size_t(nono::count()), 0);
         kept.assign(size_t(nono::count()), "");
@@ -765,6 +770,7 @@ public:
     }
 
     void update(const kit::Input& in, double dt) override {
+        const double played = play_clock_.step(h.now());
         if (restore_result_) {
             restore_result_ = false;
             show_result(false);
@@ -802,12 +808,13 @@ public:
             }
             return;
         }
-        tick(dt);
-        if (in.pressed(Button::Start)) {
-            return open_menu();
-        }
-        if (in.pressed(Button::Select)) {
-            return show_list();
+        tick(played);
+        if (in.pressed(Button::Start) || in.pressed(Button::Select)) {
+            finish_stroke();
+            if (won_) {
+                return; // the stroke in hand solved it
+            }
+            return in.pressed(Button::Start) ? open_menu() : show_list();
         }
         buttons(in);
         touch(in);
@@ -950,9 +957,9 @@ private:
     static Box tool_box(int t) {
         switch (t) {
         case 0:
-            return {12, 424, 104, 50};
+            return {12, 424, 150, 50};
         case 1:
-            return {122, 424, 104, 50};
+            return {168, 424, 126, 50};
         case 2:
             return {496, 424, 62, 50};
         default:
@@ -1069,6 +1076,7 @@ private:
 
     void restart() {
         snapshot();
+        undo_.back() += ";" + std::to_string(elapsed); // Undo brings the time back with the board
         b.reset(def());
         elapsed = 0;
         started_ = false;
@@ -1093,12 +1101,12 @@ private:
         open(n);
     }
 
-    void tick(double dt) {
+    void tick(double played) {
         if (!started_ || won_) {
             return;
         }
         const int before = int(elapsed);
-        elapsed += std::min(dt, .5);
+        elapsed += played;
         if (int(elapsed) != before) {
             h.redraw(Screen::Top);
         }
@@ -1140,8 +1148,13 @@ private:
             h.haptic(kit::App::Haptic::Edge);
             return;
         }
-        b.from(def(), undo_.back());
+        const auto f = split(undo_.back(), ';');
         undo_.pop_back();
+        b.from(def(), f[0]);
+        if (f.size() > 1) {
+            elapsed += std::atof(f[1].c_str());
+        }
+        started_ = started_ || std::any_of(b.cell.begin(), b.cell.end(), [](uint8_t v) { return v != 0; });
         check_lines(false);
         h.haptic(kit::App::Haptic::Back);
         h.sfx(Sfx::Pencil, .4);
@@ -1351,6 +1364,12 @@ private:
         h.redraw();
     }
 
+    // A stroke still in hand (a button or the finger down) counts as it is.
+    void finish_stroke() {
+        pad_stroke_ = false;
+        end_stroke();
+    }
+
     void touch_cell(int x, int y, bool keep) {
         begin_stroke(x, y, tool_cross_);
         if (!keep) {
@@ -1365,6 +1384,16 @@ private:
         }
         const auto& d = def();
         show_focus_ = true;
+        const Layout L = layout();
+        const bool away = !pad_stroke_ && (cx_ < wx_ || cx_ >= wx_ + L.cols || cy_ < wy_ || cy_ >= wy_ + L.rows);
+        if (away && any_pressed(in, {Button::Up, Button::Down, Button::Left, Button::Right, Button::L, Button::R,
+                                     Button::A, Button::B})) {
+            // Moved out of sight by a finger: the first press only brings the cursor back.
+            follow_cursor();
+            h.haptic(kit::App::Haptic::Tick);
+            h.redraw();
+            return;
+        }
         int x = cx_, y = cy_;
         if (in.pressed(Button::Left)) {
             x--;
@@ -1401,7 +1430,7 @@ private:
         }
         if (in.pressed(Button::A) || in.pressed(Button::B)) {
             pad_stroke_ = true;
-            begin_stroke(cx_, cy_, in.pressed(Button::B));
+            begin_stroke(cx_, cy_, tool_cross_ || in.pressed(Button::B)); // A the tool lit below, B always crosses
         }
         if (pad_stroke_ && !in.held(Button::A) && !in.held(Button::B)) {
             pad_stroke_ = false;
@@ -1448,14 +1477,9 @@ private:
             }
         }
         if (t.down && stroking_ && !pad_stroke_) {
-            int x = std::clamp(wx_ + (t.x - L.gx) / std::max(1, L.cell), 0, def().w - 1);
-            int y = std::clamp(wy_ + (t.y - L.gy) / std::max(1, L.cell), 0, def().h - 1);
-            if (t.x < L.gx) {
-                x = std::max(0, wx_ - 1);
-            }
-            if (t.y < L.gy) {
-                y = std::max(0, wy_ - 1);
-            }
+            // A finger past the edge stops at the last cell in sight.
+            const int x = wx_ + std::clamp((t.x - L.gx) / std::max(1, L.cell), 0, L.cols - 1);
+            const int y = wy_ + std::clamp((t.y - L.gy) / std::max(1, L.cell), 0, L.rows - 1);
             if (x != ex_ || y != ey_) {
                 extend_stroke(x, y);
             }
@@ -1743,7 +1767,7 @@ inline void NonogramView::draw_top(Canvas& c) {
     if (menu_.open || result_.shown) {
         hints = {{"A", h.tr("Choose")}, {"B", h.tr("Back")}};
     } else {
-        hints = {{"A", h.tr("Fill")},
+        hints = {{"A", tool_cross_ ? h.tr("Cross") : h.tr("Fill")},
                  {"B", h.tr("Cross")},
                  {"X", h.tr("Tool")},
                  {"Y", h.tr("Undo")},
@@ -1843,18 +1867,17 @@ inline void NonogramView::draw_bottom(Canvas& c) {
     // The tools.
     const bool cross = tool_cross_;
     word_button(c, h, tool_box(0), "", !cross, false);
-    draw_glyph(c, Glyph::Fill, tool_box(0).x + 28, tool_box(0).y + 25, 30, !cross ? l.on_accent : l.ink);
-    kit::text(c, h.font(), tool_box(0).x + 50, h.font().centred(20, tool_box(0).y + 25), h.tr("Fill"), 20,
-              !cross ? l.on_accent : l.ink);
+    draw_glyph(c, Glyph::Fill, tool_box(0).x + 24, tool_box(0).y + 25, 30, !cross ? l.on_accent : l.ink);
+    label_text(c, h, tool_box(0).x + 42, tool_box(0).y + 25, tool_box(0).w - 48, h.tr("Fill"),
+               !cross ? l.on_accent : l.ink);
     word_button(c, h, tool_box(1), "", cross, false);
-    draw_glyph(c, Glyph::Cross, tool_box(1).x + 28, tool_box(1).y + 25, 30, cross ? l.on_accent : l.ink);
-    kit::text(c, h.font(), tool_box(1).x + 50, h.font().centred(20, tool_box(1).y + 25), h.tr("Cross"), 20,
-              cross ? l.on_accent : l.ink);
+    draw_glyph(c, Glyph::Cross, tool_box(1).x + 24, tool_box(1).y + 25, 30, cross ? l.on_accent : l.ink);
+    label_text(c, h, tool_box(1).x + 42, tool_box(1).y + 25, tool_box(1).w - 48, h.tr("Cross"),
+               cross ? l.on_accent : l.ink);
     tool_button(c, h, tool_box(2), Glyph::Undo, "", false, false, 0, !undo_.empty());
     tool_button(c, h, tool_box(3), Glyph::Menu, "", false);
     if (L.cols < d.w || L.rows < d.h) {
-        kit::text(c, h.font(), 361, h.font().centred(16, 449), h.font().fit(h.tr("Drag the clues to move"), 16, 250),
-                  16, l.muted, 0);
+        note_text(c, h, 395, 449, 192, h.tr("Drag the clues to move"), 0);
     }
     menu_.draw(c, h);
     result_.draw(c, h, kit::ease_out(appear_));

@@ -23,6 +23,7 @@ from library import read_fields, game_key
 from audio import capture_device, microphone_levels
 from shaders import supported, SHADERS
 from integration import select_hooks, engine_libraries
+import ctr_content
 import dsiware
 from profiles import device_root, is_owner, player_root
 from controls import paths as control_paths, load_profile as control_profile
@@ -468,7 +469,9 @@ def base_environment():
             "RGDS_CONTROL_FILE", "RGDS_STATE_DIR", "RGDS_STATE_SLOT", "RGDS_AUTOSTATE_FILE", "RGDS_AUTOLOAD",
             "RGDS_NATIVE_AUTOLOAD", "RGDS_THREADED_3D", "RGDS_AUTOSAVE", "RGDS_SHARED_MENU", "RGDS_MENU_LIVE",
             "RGDS_MENU_EXTERNAL", "RGDS_OVERLAY_FILE", "RGDS_MANUAL_ROM", "RGDS_MANUAL_ART", "RGDS_MANUAL_FONTS",
-            "RGDS_MANUAL_PREFERENCES", "RGDS_MANUAL_SETTINGS", "RGDS_NO_CHECKPOINTS", "RGDS_ENGINE_3DS"
+            "RGDS_MANUAL_PREFERENCES", "RGDS_MANUAL_SETTINGS", "RGDS_NO_CHECKPOINTS", "RGDS_ENGINE_3DS",
+            "RGDS_CTR_CONTENT", "RGDS_CTR_PLAIN", "RGDS_CHEAT_DB", "RGDS_CHEAT_DIR", "RGDS_CHEAT_SHARED", "RGDS_CHEATS",
+            "RGDS_3DS_SCALE", "RGDS_3DS_AUTO", "RGDS_3DS_AUTO_FILE", "RGDS_PLAYER_NAME"
         ):
             env.pop(key, None)
     env["PATH"] = "/usr/sbin:/usr/bin:/sbin:/bin"
@@ -490,12 +493,8 @@ def top_display(env):
 
 # Tanuki3DS with its own Mesa (tools/tanuki3ds): in the OS image since 0.9.1 (tools/tanuki3ds/stage_engine.py,
 # own_os_build.py), read-only. A copy on the data partition goes first: that is where a development build is installed.
-TANUKI_ENGINES = (Path('/data/rgds/engines/tanuki3ds'), Path('/usr/share/rgds/engines/tanuki3ds'))
-
-
-def tanuki_engine(engines=TANUKI_ENGINES):
-    """The 3DS engine folder to run, or None when the handheld has none."""
-    return next((engine for engine in engines if (engine / 'run.sh').is_file()), None)
+TANUKI_ENGINES = ctr_content.ENGINES
+tanuki_engine = ctr_content.engine_folder  # None when the handheld has none
 
 
 def seed_tanuki(owner_home, home):
@@ -534,20 +533,80 @@ def check_3ds_file(rom):
         whole = head[0x100:0x104] == b'NCSD' and units(0x120) + units(0x124) <= size
     elif suffix == '.cxi':
         whole = head[0x100:0x104] == b'NCCH' and units(0x104) <= size
+    elif suffix == '.cia':
+        cia = ctr_content.read_cia(rom)
+        if cia and cia.fault == ctr_content.ENCRYPTED:
+            raise BadGameFile('This file is encrypted. Copy the decrypted file instead.')
+        whole = cia is not None and (cia.kind, cia.fault) == (ctr_content.GAME, ctr_content.NONE)
     else:
         whole = head[:4] == b'3DSX'
     if not whole: raise BadGameFile('This 3DS game file is damaged or incomplete: copy it to the card again')
 
 
-def ctr_wireless_id(rom):
-    """Keep in step with src/platform/ctr_wireless.hpp."""
-    with Path(rom).open('rb') as f:
-        f.seek(0x100)
-        header = f.read(32)
-    start = {b'NCSD': 8, b'NCCH': 24}.get(header[:4])
-    if not start: return ''
-    title = int.from_bytes(header[start:start+8], 'little')
-    return f'CTR{title & 0xffffffff:08X}' if title in (0x4000000030700, 0x400000007af00) else ''
+# Mario Kart 7, New Super Mario Bros. 2 and Super Smash Bros.: Japan, USA, Europe.
+CTR_WIRELESS_GAMES = (0x30600, 0x30800, 0x30700, 0x7ad00, 0x7ae00, 0x7af00, 0xb8b00, 0xedf00, 0xee000)
+
+
+def ctr_wireless_id(rom, update_version=0):
+    """Nearby's name for a 3DS game with local play, '' for any other. Keep in step with src/platform/ctr_wireless.hpp."""
+    title = ctr_content.game_title(rom)
+    low = title & 0xffffffff
+    if title >> 32 != ctr_content.GAME_HIGH: return ''
+    if low not in CTR_WIRELESS_GAMES and not ctr_content.game_has_wireless(rom): return ''
+    return f'CTR{low:08X}' + (f'-{update_version & 0xffff:04X}' if update_version else '')
+
+
+def wireless_3ds(data, rom, take):
+    """Does this start take a friend along (a fresh ticket from Nearby, and a profile that may)?"""
+    friend = play_together_friend(data)
+    if not play_together_ticket(data, rom, take=take) or not friend: return False
+    limits = read_fields(player_root(data) / 'profile.ini')
+    game = ctr_wireless_id(rom)
+    if not game or (limits.get('restricted') == '1' and limits.get('wireless') != '1'): return False
+    engine = tanuki_engine()
+    return int(game[3:11], 16) in CTR_WIRELESS_GAMES or bool(engine and ctr_content.engine_has(engine, 'wireless-any'))
+
+
+def loads_resume_point(player, fresh_start):
+    """Does this start want to go on from the point where the player left off?"""
+    return not fresh_start and (os.environ.get('RGDS_FORCE_AUTOLOAD') == '1' or policy(player)[0])
+
+
+def asks_nothing(player):
+    """A Little kid's profile, which the launcher starts games on without a question."""
+    return read_fields(player / 'profile.ini').get('simple') == '1'
+
+
+def chosen_3ds_set(data, rom, identity, fresh_start, wireless, engine=None):
+    """The update, extra content and mods this start uses. A point made with others is continued with those, or not at
+    all (a Little kid starts over, with no one to ask)."""
+    engine = engine or tanuki_engine()
+    if engine is None or not ctr_content.engine_has(engine, 'content') or os.environ.get('RGDS_CTR_PLAIN') == '1':
+        return ctr_content.Set()
+    player = player_root(data)
+    library = player / 'library' / game_key(identity)
+    choices = ctr_content.read_choices(library / 'addons.ini')
+    if wireless: choices.mods_on = set()  # both sides must be the same game
+    chosen = ctr_content.choose(ctr_content.find(rom, Path(data) / 'cache/3ds-content.tsv'), choices)
+    point = library / 'auto-rgds-play.dss'
+    if wireless or not loads_resume_point(player, fresh_start) or not ctr_content.differs(point, chosen): return chosen
+    text = ctr_content.state_text(point)
+    if text is None: return ctr_content.Set(extra=chosen.extra)
+    made = ctr_content.parse(text)
+    if made is None or not ctr_content.still_there(made[0]):
+        if asks_nothing(player): return chosen
+        raise BadGameFile('This game\'s update or mods are missing. Open Updates & mods in Game options.')
+    return made[0]
+
+
+def settled_scale(path):
+    """What Automatic starts with: the scale it settled on last time."""
+    from play_options import SCALES
+    try:
+        quarters = int(read_fields(path).get('quarters', '8'))
+    except ValueError:
+        return 2
+    return SCALES[quarters - 4] if 4 <= quarters < 4 + len(SCALES) else 2
 
 
 def tanuki_plan(data, rom, prepare=True, engine=None, identity=None, fresh_start=False, app=None):
@@ -556,7 +615,9 @@ def tanuki_plan(data, rom, prepare=True, engine=None, identity=None, fresh_start
     Its settings and the games' saves stay under userdata, as the home folder /root is RAM on RG DS OS."""
     check_3ds_file(rom)
     engine = engine or tanuki_engine()
-    if engine is None or not (engine / 'run.sh').is_file():
+    # an engine from before .cia games answers one with its own game list
+    if engine is None or not (engine / 'run.sh').is_file() or \
+            Path(rom).suffix.lower() == '.cia' and not ctr_content.engine_has(engine, 'content'):
         raise ValueError('No emulator for 3DS games is installed on this handheld.')
     player = player_root(data)
     home = player / 'emulators/rgds-play/3ds'
@@ -571,18 +632,37 @@ def tanuki_plan(data, rom, prepare=True, engine=None, identity=None, fresh_start
         env.pop(key, None)
     # the renderer on its own thread, each screen on its panel, the patched Mesa; main thread CPU 3, renderer CPU 2
     env.update(HOME=str(home), SPIKE_NOGUI='1', SPIKE_PANELS='1', SPIKE_PIN='1', MESA_NEW='1')
-    auto_load, auto_save = policy(player)
-    if os.environ.get('RGDS_FORCE_AUTOLOAD') == '1': auto_load = True
-    if fresh_start: auto_load = False
+    auto_load, auto_save = loads_resume_point(player, fresh_start), policy(player)[1]
     env.pop('RGDS_CTR_WIRELESS', None)
     friend = play_together_friend(data)
-    if play_together_ticket(data, rom, take=prepare) and friend:
+    wireless = wireless_3ds(data, rom, take=prepare)
+    chosen = chosen_3ds_set(data, rom, identity or rom, fresh_start, wireless, engine)
+    if wireless:
+        name = read_fields(player / 'ds.ini').get('nickname', '')
+        name = ''.join(c for c in name if c.isprintable()).encode('utf-16-le')[:20].decode('utf-16-le', errors='ignore')
+        env.update(
+            RGDS_CTR_WIRELESS=ctr_wireless_id(rom, chosen.update.version if chosen.update else 0),
+            RGDS_NO_CHECKPOINTS="1",
+            RGDS_PLAY_LINK=friend,
+            RGDS_PLAY_LINK_FOLDER=str(player / 'nearby'),
+            RGDS_PLAYER_NAME=name or 'RG DS Core'
+        )
+        env.pop('RGDS_NATIVE_AUTOLOAD', None)
+        auto_load = auto_save = False
+    content = Path(data) / 'session/ctr-content.tsv'
+    if prepare: content.unlink(missing_ok=True)
+    if not chosen.empty():
+        env['RGDS_CTR_CONTENT'] = str(content)
+        if prepare:
+            content.parent.mkdir(parents=True, exist_ok=True)
+            content.write_bytes(ctr_content.text(chosen, ctr_content.game_title(rom)))
+    if ctr_content.engine_has(engine, 'cheats'):
+        codes = 'emulators/rgds-play/cheats/3ds'
         limits = read_fields(player / 'profile.ini')
-        game = ctr_wireless_id(rom)
-        if game and (limits.get('restricted') != '1' or limits.get('wireless') == '1'):
-            env.update(RGDS_CTR_WIRELESS=game, RGDS_NO_CHECKPOINTS="1", RGDS_PLAY_LINK=friend, RGDS_PLAY_LINK_FOLDER=str(player / 'nearby'))
-            env.pop('RGDS_NATIVE_AUTOLOAD', None)
-            auto_load = auto_save = False
+        if (engine / 'cheats.db').is_file(): env['RGDS_CHEAT_DB'] = str(engine / 'cheats.db')
+        env['RGDS_CHEAT_DIR'] = str(player / codes)
+        if not is_owner(player): env['RGDS_CHEAT_SHARED'] = str(device_root(player) / codes)
+        if wireless or (limits.get('restricted') == '1' and limits.get('cheats') != '1'): env['RGDS_CHEATS'] = '0'
     auto = player / 'library' / game_key(identity or rom) / 'auto-rgds-play.dss'
     env.update(
         RGDS_CORE='rgds-play',
@@ -592,7 +672,7 @@ def tanuki_plan(data, rom, prepare=True, engine=None, identity=None, fresh_start
         RGDS_SHARED_MENU='1',
         RGDS_MENU_LIVE='1'
     )
-    if auto_load and auto.is_file(): env['RGDS_NATIVE_AUTOLOAD'] = '1'
+    if auto_load and auto.is_file() and not ctr_content.differs(auto, chosen): env['RGDS_NATIVE_AUTOLOAD'] = '1'
     # the game's Graphics page, the volume bar and the FPS counter
     from play_options import FITS, SECONDS, shader_for, system_defaults, view
     shown = view(player, identity or rom)
@@ -610,8 +690,13 @@ def tanuki_plan(data, rom, prepare=True, engine=None, identity=None, fresh_start
         RGDS_3DS_VIEW=' '.join(
             str(n) for n in (FITS.index(shown['fit']), SECONDS.index(shown['second']), shader, shown['frame'])
         ),
-        RGDS_3DS_SCALE=str(shown.get('scale', 1))
+        RGDS_3DS_SCALE=str(shown['scale'])
     )
+    if shown['scale'] == 'auto':
+        settled = player / 'library' / game_key(identity or rom) / 'scale.auto'
+        able = ctr_content.engine_has(engine, 'auto-scale')
+        env['RGDS_3DS_SCALE'] = str(settled_scale(settled)) if able else '1'
+        if able: env.update(RGDS_3DS_AUTO='1', RGDS_3DS_AUTO_FILE=str(settled))
     return {'command': ['nice', '-n', '-5', 'sh', str(engine / 'run.sh'), str(rom)], 'cwd': str(home), 'env': env}
 
 
@@ -1002,7 +1087,9 @@ def launch_plan(core, app, data, rom, prepare=True, identity=None, fresh_start=F
             command += ["--system-dir", bios]
         # The launcher's Theme & display (and language, time format) for the second screen.
         command += ["--preferences", str(player / "preferences.ini")]
-        for system in ("gba", "gb", "nes", "snes", "sms", "md", "n64", "zx", "zxnext", "c64", "gw", "scummvm", "arcade"):
+        for system in (
+            "gba", "gb", "nes", "snes", "sms", "md", "n64", "zx", "zxnext", "c64", "gw", "scummvm", "arcade"
+        ):
             command += ["--profiles", str(binary.parent / "profiles" / system)]
         command += ["--fit", shown["fit"], "--second", shown["second"], "--frame", shown["frame"]]
         command += ["--palette", shown["palette"], "--colour", shown["colour"]]

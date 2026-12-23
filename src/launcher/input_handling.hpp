@@ -250,6 +250,10 @@ void App::action(int code) {
         starting_games_action(code);
         return;
     }
+    if (settings.page == Page::GameAddons) {
+        addons_action(code);
+        return;
+    }
     if (settings.page == Page::SystemDefaults) {
         if (code == 3) {
             back_to(Page::LibraryOptions);
@@ -382,17 +386,21 @@ void App::action(int code) {
                 return_home_key();
             } else if (code == 8 || code == 9) {
                 // The top row: Resume, Rewind (13), Screenshot (12) over the grid's columns.
-                std::array<int, 15> up = {0, 0, 13, 12, 1, 2, 3, 4, 5, 6, 7, 9, 12, 13, 9},
-                                    down = {1, 4, 5, 6, 7, 8, 9, 10, 11, 11, 10, 11, 3, 2, 14};
+                std::array<int, 16> up = {0, 0, 13, 12, 1, 2, 3, 4, 5, 6, 7, 9, 12, 13, 9, 9},
+                                    down = {1, 4, 5, 6, 7, 8, 9, 10, 11, 11, 10, 11, 3, 2, 14, 15};
                 if (!rewind_tile_shown()) {
                     up[2] = 12; // no Rewind: Resume over the left column, Screenshot the rest
                 }
                 if (!save_tiles_shown()) { // no Save or Load: the second row's left columns go up to the top row
                     up[4] = 0, up[5] = 12, down[0] = 4, down[12] = 3, down[13] = 5;
                 }
-                if (manual_tile_shown()) { // the bottom row of three: Switcher, Cheats, Manual
+                if (const auto row = quick_bottom_row(); row.size() > 2) { // three or four share the bottom row
                     up[11] = 8;
-                    down[9] = 14;
+                    down[9] = row.back();
+                    if (row.size() > 3) {
+                        up[15] = 8;
+                        down[8] = 15;
+                    }
                 }
                 settings.focus = (code == 8 ? up : down).at(settings.focus);
             } else if (code == 0 || code == 1) {
@@ -401,12 +409,10 @@ void App::action(int code) {
                         rewind_tile_shown() ? std::vector<int>{0, 13, 12} : std::vector<int>{0, 12};
                     const int at = int(std::find(row.begin(), row.end(), settings.focus) - row.begin());
                     settings.focus = row[size_t(std::clamp(at + (code == 0 ? -1 : 1), 0, int(row.size()) - 1))];
-                } else if (settings.focus >= 10 && manual_tile_shown()) {
-                    const std::array<int, 3> row = {10, 11, 14};
-                    const int at = int(std::find(row.begin(), row.end(), settings.focus) - row.begin());
-                    settings.focus = row[size_t(std::clamp(at + (code == 0 ? -1 : 1), 0, 2))];
                 } else if (settings.focus >= 10) {
-                    settings.focus = code == 0 ? 10 : 11;
+                    const auto row = quick_bottom_row();
+                    const int at = int(std::find(row.begin(), row.end(), settings.focus) - row.begin());
+                    settings.focus = row[size_t(std::clamp(at + (code == 0 ? -1 : 1), 0, int(row.size()) - 1))];
                 } else if (settings.focus != 0) {
                     int column = (settings.focus - 1) % 3;
                     const bool past_note = !save_tiles_shown() && settings.focus == 3 && code == 0; // Load is gone
@@ -743,6 +749,10 @@ void App::action(int code) {
                 if (code == 2 && game_removable()) {
                     confirm("remove-game", Page::GameOptions);
                 }
+            } else if (settings.focus == addons_row) {
+                if (code == 0 || code == 1 || code == 2) {
+                    open_addons();
+                }
             } else if (other_system_selected() && settings.focus == base - 1) {
                 if (engine_3ds_row() && (code == 0 || code == 1 || code == 2)) {
                     show_engine_3ds_picker();
@@ -758,6 +768,8 @@ void App::action(int code) {
                     show_experimental_resolution_picker();
                 } else if (settings.focus == 3) {
                     open_game_artwork();
+                } else if (settings.focus == 2 && model.games[model.selected].system == "3ds") {
+                    ctr_options(false);
                 } else if (settings.focus == 2) {
                     open_controls(true, Page::GameOptions);
                 } else if (settings.focus == 1) {
@@ -1325,17 +1337,12 @@ void App::touch(int x, int y) {
                 }
                 settings.focus = tile;
             } else if (y >= quick_bottom_top && y < quick_bottom_top + quick_wide_height) {
-                if (manual_tile_shown()) {
-                    if ((x - 28) % 200 >= 184) {
-                        return; // between the tiles
-                    }
-                    settings.focus = x >= 428 ? 14 : x >= 228 ? 11 : 10;
-                } else {
-                    if (x > 312 && x < 328) {
-                        return;
-                    }
-                    settings.focus = x >= 328 ? 11 : 10;
+                const auto row = quick_bottom_row();
+                const int pitch = 600 / int(row.size());
+                if (x < 28 || (x - 28) % pitch >= pitch - 16) {
+                    return; // between the tiles
                 }
+                settings.focus = row[size_t(std::min((x - 28) / pitch, int(row.size()) - 1))];
             } else {
                 return;
             }
@@ -2069,9 +2076,9 @@ void App::pointer_move(int x, int y) {
 
 void App::pointer_end(int x, int y) {
     // Activities, sheets and page changes can consume the release or reset navigation.
-    if (pointer_down && world_visible() && preferences.animations && !chat_open &&
-        !launching && !mu.lid_dark && !kid_swallow_release && !finger_dragged &&
-        std::abs(x - finger_start_x) < 18 && std::abs(y - finger_start_y) < 18) {
+    if (pointer_down && world_visible() && preferences.animations && !chat_open && !launching && !mu.lid_dark &&
+        !kid_swallow_release && !finger_dragged && std::abs(x - finger_start_x) < 18 &&
+        std::abs(y - finger_start_y) < 18) {
         blooms[next_bloom] = {world_index, x, y, s.GetTicks(), settings.page, home_menu, playing_world()};
         next_bloom = (next_bloom + 1) % blooms.size();
         dirty = true;

@@ -299,7 +299,7 @@ void App::menu_request(const std::string& action) {
         if (action.rfind("shader:", 0) == 0) {
             std::cout << "Shader request (preview): " << action << std::endl;
         }
-        if (action.rfind("manual:", 0) == 0) {
+        if (action.rfind("manual:", 0) == 0 || action.rfind("companion:", 0) == 0) {
             std::cout << "Manual request (preview): " << action << std::endl;
         }
         if (action == "resume" || action == "quit" || action == "quit-discard" || action == "force-quit" ||

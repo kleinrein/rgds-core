@@ -2332,6 +2332,7 @@ Press a button for loading	Press a button for loading
 Saves the same checkpoint as the game menu, without opening it.	Saves the same checkpoint as the game menu, without opening it.
 While playing, hold the button for half a second to load.	While playing, hold the button for half a second to load.
 Could not load	Could not load
+Made with other updates or mods	Made with other updates or mods
 No checkpoint yet	No checkpoint yet
 This game keeps no checkpoints	This game keeps no checkpoints
 Stick calibration	Stick calibration
@@ -2497,3 +2498,97 @@ Local wireless and online play for this game	Local wireless and online play for 
 Play on alone or return home	Play on alone or return home
 Start again from the game's own save	Start again from the game's own save
 Start the game with these settings	Start the game with these settings
+Detail distance	Detail distance
+Battle	Battle
+Weak to	Weak to
+Not hurt by	Not hurt by
+Resists	Resists
+Power (move)	Power
+Attack (stat)	Attack
+Defence (stat)	Defence
+Speed (stat)	Speed
+Sp. Atk	Sp. Atk
+Sp. Def	Sp. Def
+Egg	Egg
+Pokédex	Pokédex
+Close companion	Close companion
+Your team shows up here once the game has loaded it.	Your team shows up here once the game has loaded it.
+The other side shows up here when a battle starts.	The other side shows up here when a battle starts.
+Could not open the companion. Your game is unchanged.	Could not open the companion. Your game is unchanged.
+This companion opens when its game runs with DSCore.	This companion opens when its game runs with DSCore.
+Updates & mods	Updates & mods
+Game update	Game update
+Extra content	Extra content
+Add files	Add files
+1 mod	1 mod
+{0} mods	{0} mods
+Can't be used	Can't be used
+This file is encrypted. Copy the decrypted file instead.	This file is encrypted. Copy the decrypted file instead.
+This file is damaged. Copy it again.	This file is damaged. Copy it again.
+There is nothing in this mod the game can use.	There is nothing in this mod the game can use.
+Send an update, extra content or a mod for this game from your phone, or put it on the card.	Send an update, extra content or a mod for this game from your phone, or put it on the card.
+Fixes and changes the maker released after the game.	Fixes and changes the maker released after the game.
+Extra levels, characters or items made for this game.	Extra levels, characters or items made for this game.
+A change made by fans. Turn it off if the game acts up.	A change made by fans. Turn it off if the game acts up.
+Saves made with the update may not work without it.	Saves made with the update may not work without it.
+Update added to {0}	Update added to {0}
+Extra content added to {0}	Extra content added to {0}
+Mod added to {0}. Turn it on in Updates & mods.	Mod added to {0}. Turn it on in Updates & mods.
+Continue as it was	Continue as it was
+Start with the new files	Start with the new files
+You left off with other updates or mods. Your in-game saves are kept either way.	You left off with other updates or mods. Your in-game saves are kept either way.
+Start without updates and mods	Start without updates and mods
+This game's update or mods are missing. Open Updates & mods in Game options.	This game's update or mods are missing. Open Updates & mods in Game options.
+An update or mod does not fit this game. Turn it off in Updates & mods.	An update or mod does not fit this game. Turn it off in Updates & mods.
+This save point was made with other updates or mods. Your game goes on.	This save point was made with other updates or mods. Your game goes on.
+You played together after this point.	You played together after this point.
+Your codes	Your codes
+This code can't be used here.	This code can't be used here.
+Cheats were turned off because the game stopped.	Cheats were turned off because the game stopped.
+No cheats were found for this game. Send a code file from Updates & mods in Game options.	No cheats were found for this game. Send a code file from Updates & mods in Game options.
+Automatic picks the sharpest picture the game can keep up with.	Automatic picks the sharpest picture the game can keep up with.
+Not tried yet	Not tried yet
+Fast-forward is off while you play together.	Fast-forward is off while you play together.
+Memory is low. Saving your game…	Memory is low. Saving your game…
+Memory ran low, so your game was saved.	Memory ran low, so your game was saved.
+Memory is low. Save in the game now.	Memory is low. Save in the game now.
+Fill screen	Fill screen
+In 3D scenes	In 3D scenes
+Top image	Top image
+Border	Border
+Use Bezel	Use Bezel
+Solid color	Solid colour
+Choose PNG	Choose PNG
+Top	Top
+Bottom	Bottom
+Center	Centre
+Camera and tilt speed	Camera and tilt speed
+Stick dead zone	Stick dead zone
+Invert camera and tilt	Invert camera and tilt
+Horizontal	Horizontal
+Vertical	Vertical
+Directions	Directions
+C-Stick	C-Stick
+D-pad	D-pad
+Tilt with left stick	Tilt with left stick
+C-Stick with ABXY	C-Stick with ABXY
+Disabled	Disabled
+Reset display	Reset display
+Reset controls	Reset controls
+3DS controls	3DS controls
+Position and borders	Position and borders
+Restore defaults?	Restore defaults?
+Border image	Border image
+Could not save 3DS settings	Could not save 3DS settings
+Could not load border image	Could not load border image
+Add PNGs to frames/3ds	Add PNGs to frames/3ds
+Fills the screen from the next start of the game	Fills the screen from the next start of the game
+3DS engine	3DS engine
+Not enough space on the card.	Not enough space on the card.
+Hosting	Hosting
+No emulator for 3DS games is installed on this handheld.	No emulator for 3DS games is installed on this handheld.
+This file is for another game: {0}	This file is for another game: {0}
+This file is for another game.	This file is for another game.
+The game stopped last time with updates or mods on. Without them it starts from the title screen. Your in-game saves are kept.	The game stopped last time with updates or mods on. Without them it starts from the title screen. Your in-game saves are kept.
+The update or mods you left off with are gone. Your in-game saves are kept.	The update or mods you left off with are gone. Your in-game saves are kept.
+{0} has another version of the game. Both need the same update.	{0} has another version of the game. Both need the same update.

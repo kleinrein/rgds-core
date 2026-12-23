@@ -1,0 +1,214 @@
+diff --git a/src/video/renderer_gl.c b/src/video/renderer_gl.c
+index 4465cda..11bec78 100644
+--- a/src/video/renderer_gl.c
++++ b/src/video/renderer_gl.c
+@@ -934,6 +934,7 @@ static GLuint link_program_ex(GLuint vs, GLuint fs, bool sw, bool uber, bool sep
+     glUniform1i(glGetUniformLocation(prog, "fogLut"), 5);
+     glUniform1i(glGetUniformLocation(prog, "proctexMapLut"), 6);
+     glUniform1i(glGetUniformLocation(prog, "proctexNoiseLut"), 7);
++    glUniform1i(glGetUniformLocation(prog, "texcube"), 8);
+ 
+     if (vs && !sw) {
+         block_binding(prog, "VertUniforms", 0);
+@@ -2390,6 +2391,11 @@ void gpu_gl_texture_copy(GPU* gpu, u32 srcpaddr, u32 dstpaddr, u32 size,
+                                  render_scale(),
+                              dsttex->width * fb_xscale(srcfb),
+                              dsttex->height * render_scale(), 0);
++            // Fire Emblem Awakening shrinks this copy into the texture's smaller
++            // levels with display transfers, which find no framebuffer to read.
++            // The old levels do not match the new one either, and a texture like
++            // that reads black. Make the same levels from the copy.
++            if (dsttex->maxlod) glGenerateMipmap(GL_TEXTURE_2D);
+         } else {
+             lwarnonce("unhandled texture copy case sp=%d sg=%d dp=%d dg=%d",
+                       srcpitch, srcgap, dstpitch, dstgap);
+@@ -2581,6 +2587,8 @@ static const u8 tile_order[8][8] = {
+     {40, 41, 44, 45, 56, 57, 60, 61}, {42, 43, 46, 47, 58, 59, 62, 63},
+ };
+ 
++static GLenum g_tex_target = GL_TEXTURE_2D; // or the face of a cube map
++
+ #define LOAD_TEX(t, glfmt, gltype)                                             \
+     ({                                                                         \
+         t* data = rawdata;                                                     \
+@@ -2598,7 +2606,7 @@ static const u8 tile_order[8][8] = {
+             }                                                                  \
+         }                                                                      \
+                                                                                \
+-        glTexImage2D(GL_TEXTURE_2D, level, glfmt, w, h, 0, glfmt, gltype,      \
++        glTexImage2D(g_tex_target, level, glfmt, w, h, 0, glfmt, gltype,       \
+                      pixels);                                                  \
+     })
+ 
+@@ -2783,14 +2791,14 @@ void load_tex_image(void* rawdata, int w, int h, int level, int fmt) {
+             }
+             u8 dec[h * w * 3];
+             etc1_decompress_texture(w, h, rawdata, (void*) dec);
+-            glTexImage2D(GL_TEXTURE_2D, level, GL_RGBA, w, h, 0, GL_RGB,
++            glTexImage2D(g_tex_target, level, GL_RGBA, w, h, 0, GL_RGB,
+                          GL_UNSIGNED_BYTE, dec);
+             break;
+         }
+         case 13: { // etc1a4
+             u8 dec[h * w * 4];
+             etc1a4_decompress_texture(w, h, rawdata, (void*) dec);
+-            glTexImage2D(GL_TEXTURE_2D, level, GL_RGBA, w, h, 0, GL_RGBA,
++            glTexImage2D(g_tex_target, level, GL_RGBA, w, h, 0, GL_RGBA,
+                          GL_UNSIGNED_BYTE, dec);
+             break;
+         }
+@@ -3564,6 +3572,85 @@ static const GLuint attrtypes[] = {
+     GL_FLOAT,
+ };
+ 
++// The cube map of texture unit 0: six faces of guest memory, +X -X +Y -Y +Z -Z. Kept apart
++// from the texture cache, which knows one address per texture. The game may write a face
++// without telling, so the contents are compared once a frame. Faces that the GPU drew into are
++// not read back.
++#define CUBE_MAX 16
++static void load_cube(GPU* gpu) {
++    static struct {
++        u32 addr[6];
++        u32 dims, lod, fmt;
++        u64 hash;
++        u32 frame, used;
++        GLuint tex;
++    } cubes[CUBE_MAX];
++    static u32 clock;
++    TexUnitRegs* regs = &gpu->regs.tex.tex0;
++    const u32 fmt = gpu->regs.tex.tex0_fmt & 15;
++    const u32 size = texsize_total(regs, fmt);
++    gls_ActiveTexture(GL_TEXTURE8);
++
++    // the other faces give their low 22 bits and share the rest with the first
++    u32 addr[6] = {regs->addr << 3};
++    bool valid = size && !(regs->width & 7) && !(regs->height & 7);
++    for (int i = 0; i < 6; i++) {
++        if (i) addr[i] = ((regs->addr & ~MASK(22)) | (gpu->regs.tex.tex0_cubeaddr[i - 1] & MASK(22))) << 3;
++        valid = valid && is_valid_physmem(addr[i]) && is_valid_physmem(addr[i] + size - 1);
++    }
++    if (!valid) {
++        lwarnonce("invalid cube map at %08x", addr[0]);
++        gls_BindTexture(GL_TEXTURE_CUBE_MAP, 0);
++        return;
++    }
++    const u32 dims = regs->width << 16 | regs->height, lod = regs->lod.min << 8 | regs->lod.max;
++    typeof(&cubes[0]) c = nullptr;
++    for (int i = 0; i < CUBE_MAX && !c; i++)
++        if (cubes[i].tex && !memcmp(cubes[i].addr, addr, sizeof addr) && cubes[i].dims == dims &&
++            cubes[i].lod == lod && cubes[i].fmt == fmt) c = &cubes[i];
++    const bool found = c != nullptr;
++    if (!found) {
++        c = &cubes[0];
++        for (int i = 1; i < CUBE_MAX; i++) if (cubes[i].used < c->used) c = &cubes[i];
++        if (!c->tex) glGenTextures(1, &c->tex);
++        memcpy(c->addr, addr, sizeof addr);
++        c->dims = dims;
++        c->lod = lod;
++        c->fmt = fmt;
++    }
++    c->used = ++clock;
++    gls_BindTexture(GL_TEXTURE_CUBE_MAP, c->tex);
++    if (!found || c->frame != g_tex_frame) {
++        u64 hash = 0;
++        for (int i = 0; i < 6; i++) hash = XXH3_64bits_withSeed(PTR(addr[i]), size, hash);
++        c->frame = g_tex_frame;
++        if (!found || hash != c->hash) {
++            c->hash = hash;
++            g_etc_this_tex = false;
++            for (int i = 0; i < 6; i++) {
++                void* data = PTR(addr[i]);
++                g_tex_target = GL_TEXTURE_CUBE_MAP_POSITIVE_X + i;
++                for (int l = regs->lod.min; l <= regs->lod.max; l++) {
++                    load_tex_image(data, regs->width, regs->height, l, fmt);
++                    data += TEXSIZE(regs->width, regs->height, fmt, l);
++                }
++            }
++            g_tex_target = GL_TEXTURE_2D;
++            glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_BASE_LEVEL, regs->lod.min);
++            glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MAX_LEVEL, regs->lod.max);
++            glTexParameteriv(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_SWIZZLE_RGBA, texfmtswizzle[fmt]);
++            glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
++            glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
++            glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_R, GL_CLAMP_TO_EDGE);
++        }
++    }
++    glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MIN_FILTER,
++                    texminfilter[regs->param.min_filter | regs->param.mipmapfilter << 1]);
++    glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MAG_FILTER, texmagfilter[regs->param.mag_filter]);
++    glTexParameterf(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_LOD_BIAS,
++                    (float) ((int) (regs->lod.bias << 19) >> 19) / 256);
++}
++
+ static void setup_fixattrs_hw(GPU* gpu) {
+     for (int i = 0; i < 12; i++) {
+         if (gpu->regs.geom.fixed_attr_mask & BIT(i)) {
+@@ -3819,9 +3906,14 @@ void gpu_gl_draw(GPU* gpu, bool elements, bool immediate, DrawSnap* snap) {
+     bool stencil = stencil_draw(gpu, nverts);
+     if (!stencil) {
+         if (gpu->regs.tex.config.tex0enable) {
+-            load_texture(gpu, &fcfg, 0, &gpu->regs.tex.tex0,
+-                         gpu->regs.tex.tex0_fmt);
+             fcfg.tex0type = gpu->regs.tex.tex0.param.type;
++            if (fcfg.tex0type == 1) {
++                load_cube(gpu);
++                fcfg.tex0type = TEX0_CUBE;
++            } else {
++                load_texture(gpu, &fcfg, 0, &gpu->regs.tex.tex0,
++                             gpu->regs.tex.tex0_fmt);
++            }
+             fcfg.shadowPerspective = !gpu->regs.tex.tex0_shadow.perspective;
+             fbuf.shadowBias = (float) gpu->regs.tex.tex0_shadow.bias / BIT(23);
+             fbuf.shadowMax = cvtf16(gpu->regs.fb.shadow.max);
+@@ -4173,6 +4265,8 @@ void gpu_gl_draw(GPU* gpu, bool elements, bool immediate, DrawSnap* snap) {
+         static_assert(sizeof fcfg <= FRAGCONFIG_BLOCK_SIZE);
+         u8 cbuf[FRAGCONFIG_BLOCK_SIZE] = {};
+         memcpy(cbuf, &fcfg, sizeof fcfg);
++        // the stand-in shader draws a cube map white until the exact program is ready
++        if (fcfg.tex0type == TEX0_CUBE) ((FragConfig*) cbuf)->tex0type = 1;
+         size_t uoff = stream_put(GL_UNIFORM_BUFFER, cbuf, sizeof cbuf, g_ubo_align);
+         gls_BindBufferRange(GL_UNIFORM_BUFFER, 1, g_stream, uoff, sizeof cbuf);
+     }
+diff --git a/src/video/shadergen_fs.c b/src/video/shadergen_fs.c
+index 8c8a41b..c203c82 100644
+--- a/src/video/shadergen_fs.c
++++ b/src/video/shadergen_fs.c
+@@ -1033,6 +1033,9 @@ char* shader_gen_fs(FragConfig* fcfg, bool stencil) {
+     ds_printf(&s, fs_header);
+ 
+     if (stencil) ds_printf(&s, "uniform usampler2D stencilSource;\n");
++    // declared only where it is used, so the text of every other saved shader stays the same
++    if (fcfg->texconfig.tex0enable && fcfg->tex0type == TEX0_CUBE)
++        ds_printf(&s, "uniform samplerCube texcube;\n");
+     ds_printf(&s, "void main() {\n");
+     if (stencil) {
+         ds_printf(&s, "vec4 tex0c = vec4(float(textureLod(stencilSource,texcoord0,0.0).r)/255.0);\n"
+@@ -1059,9 +1062,11 @@ char* shader_gen_fs(FragConfig* fcfg, bool stencil) {
+                               "texcoordw-shadowBias)));\n",
+                               fcfg->shadowPerspective ? "/texcoordw" : "");
+                     break;
+-                case 1: // cube
++                case TEX0_CUBE:
++                    ds_printf(&s, "vec4 tex0c = texture(texcube, vec3(texcoord0, texcoordw));\n");
++                    break;
+                 case 4: // shadow cube
+-                    lwarnonce("cube map texture");
++                    lwarnonce("shadow cube map texture");
+                     ds_printf(&s, "vec4 tex0c = vec4(1);\n");
+                     break;
+                 case 3: // projection
+diff --git a/src/video/shadergen_fs.h b/src/video/shadergen_fs.h
+index 05fe569..dc14072 100644
+--- a/src/video/shadergen_fs.h
++++ b/src/video/shadergen_fs.h
+@@ -7,6 +7,10 @@
+ 
+ #define FSH_MAX 1024
+ 
++// FragConfig.tex0type of a sampled cube map. Not the register's 1: saved program lists from
++// before cube maps hold shaders under that value that draw plain white.
++#define TEX0_CUBE 17
++
+ typedef struct _GPU GPU;
+ 
+ enum {

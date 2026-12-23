@@ -64,7 +64,10 @@ comparison starts from there). The pinned commit above is still the fork point t
   bars; stb_image decodes it (`src/frontend/camera_image.h`).
 - **Slot 2** (`src/core/slot2`): GBA cartridges with their saves, the Rumble Pak, the Guitar Grip and the motion
   accessories. RG DS Core's Game rumble now puts upstream's Rumble Pak in the slot (our own bus hack is gone) and its
-  motor events drive `rgds_rumble` as before.
+  motor events drive `rgds_rumble` as before. Ours on top: an EXMEMCNT write (the slot changing hands, twice a Rumble
+  Pak pulse) retimes only the slot's pages (`Timing::update_slot2`) and re-checks only the translations that depend on
+  them (`JitCpu::slot2_blocks`). Upstream walks every translation: Super Princess Peach went from 7 to 25 ms a
+  frame on average whenever the pak buzzed (RG DS Plus).
 - **Analog controls** for CPAD patches (`cheat/analog_db`, `pad.analog`) in the core and input code.
 - **Core accuracy and safety:** the code audit (CPU LDM/STM base rules, MSR SPSR, RTC interrupts, alarms and 12-hour
   mode, DSi power and volume buttons, ARM7 BIOS read protection, idle-skip proof), every state index and size
@@ -120,6 +123,16 @@ geometry paths (`DS_GX_QUAD=0`, `DS_GX_WIDE=0` turn them off). Tests added: `out
 (`Display::Reading::Pair`, bilinear on the direct present) and the lower window stays black for RG DS's bridge to draw
 the game's manual on; mode 2 also holds the game, as the live menu does, running two frames after a checkpoint load or
 a rewind so the held picture is that moment.
+
+## RG DS companion hooks (2026-12-22)
+
+For the companion of the DS Pokémon games (`src/platform/ds_companion.hpp`), in `rgds_frontend_ui.hpp`:
+
+- `rgds_read_memory(offset, to, size)`: a copy out of main memory (offset 0 is 0x02000000); without `to`, its size.
+- `rgds_read_cartridge(offset, to, size)`: bytes of the cartridge image as it is in the file.
+- `rgds_set_reading(3)`: the upper screen as always, the lower panel black for the bridge.
+
+Both reads return 0 while no game is loaded (`ShowGame` in `main.cpp`), run on the caller's thread and never write.
 
 ## Pulling upstream changes
 

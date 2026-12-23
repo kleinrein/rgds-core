@@ -55,7 +55,10 @@ class HardwareTestApp(unittest.TestCase):
             RGDS_APP_DATA=str(self.data),
             RGDS_HWTEST_POWER=str(self.power)
         )
-        for name in ('RGDS_DATA', 'RGDS_LID_DEV', 'RGDS_HWTEST_MODEL', 'RGDS_APPKIT_THEME'):
+        for name in (
+            'RGDS_DATA', 'RGDS_LID_DEV', 'RGDS_HWTEST_MODEL', 'RGDS_HWTEST_JACK', 'RGDS_HWTEST_PAD',
+            'RGDS_DEVICE_MODEL', 'RGDS_APPKIT_THEME', 'RGDS_APPKIT_LANGUAGE'
+        ):
             self.env.pop(name, None)
 
     def tearDown(self):
@@ -199,8 +202,152 @@ class HardwareTestApp(unittest.TestCase):
         self.env['RGDS_HWTEST_JACK'] = 'out'
         self.run_app('--page', '3', '--frames', '4')
         report = self.report()
-        self.assertIn('Speakers: Not checked (Played both)', report)
-        self.assertIn('Headphones: Works (Plugged in and out)', report)
+        # The tone went to the headphones: it says nothing about the speakers. The jack's switch, seen in and out,
+        # says nothing about the sound either.
+        self.assertIn('Speakers: Not checked (Nothing played yet)', report)
+        self.assertIn('Headphones: Not checked (Played both)', report)
+
+    def test_jack_switch_alone_is_not_working_headphones(self):
+        for jack in ('in', 'out'):
+            self.env['RGDS_HWTEST_JACK'] = jack
+            self.run_app('--page', '3', '--frames', '4')
+        self.assertIn('Headphones: Not checked (Plugged in and out)', self.report())
+        # Heard on each side and answered with START: that is what works.
+        self.env['RGDS_HWTEST_JACK'] = 'in'
+        self.run_app('--page', '3', '--frames', '6', '--tap', '100,130', '--tap', '250,130', '--press', 'START')
+        report = self.report()
+        self.assertIn('Headphones: Works (Played left, right)', report)
+        self.assertIn('Speakers: Not checked', report)
+
+    # ---- did it work? -------------------------------------------------------------------------------------------
+    def test_did_it_work(self):
+        # Screens: nothing is asked before a few patterns were seen; then No by touch, and again to take it back.
+        self.run_app('--page', '2', '--frames', '4', '--press', 'A START')
+        self.assertEqual(self.state()['verdict.2'], '-1')
+        self.run_app('--page', '2', '--frames', '4', '--press', 'A A A', '--tap', '530,416')
+        self.assertIn('Screens: Problem (', self.report())
+        self.run_app('--page', '2', '--frames', '4', '--tap', '530,416')
+        self.assertIn('Screens: Not checked', self.report())
+        # Speakers: each side alone first.
+        self.run_app('--page', '3', '--frames', '4', '--tap', '100,130', '--press', 'START')
+        self.assertIn('Speakers: Not checked (Played left)', self.report())
+        self.run_app('--page', '3', '--frames', '4', '--tap', '250,130', '--tap', '370,448')
+        self.assertIn('Speakers: Works (Played left, right)', self.report())
+        # Microphone: after the recording, not while it runs. Speakers keep their answer.
+        self.run_app('--page', '3', '--frames', '4', '--tap', '120,270', '--press', 'SELECT')
+        self.assertIn('Microphone: Not checked', self.report())
+        # Rumble, with the pad's focus on the button.
+        self.run_app('--page', '4', '--frames', '4', '--press', 'START')
+        self.assertIn('Rumble: Not checked', self.report())
+        self.run_app('--page', '4', '--frames', '4', '--tap', '100,140', '--press', 'SELECT')
+        report = self.report()
+        self.assertIn('Rumble: Problem', report)
+        self.assertIn('Speakers: Works', report)
+
+    # ---- the way out by touch -------------------------------------------------------------------------------------
+    def test_full_screen_pattern_is_left_by_touch(self):
+        for target in ('320,355', '520,355'):
+            with self.subTest(target=target):
+                # A tap steps the pattern and stays; a held finger brings the tabs back, and its lift does nothing.
+                self.run_app('--page', '2', '--frames', '4', '--tap', target, '--tap', tab(6))
+                self.assertEqual(self.state()['page'], '2')
+                self.run_app(
+                    '--page', '2', '--frames', '4', '--tap', target, '--touch-hold', '300,355,60', '--tap', tab(6)
+                )
+                self.assertEqual(self.state()['page'], '6')
+
+    def test_square_test_is_left_by_touch(self):
+        # One square answers, the others stay dark: after three seconds that one is Stop.
+        self.run_app('--page', '1', '--frames', '4', '--press', 'Y', '--tap', '40,40', '--tap', tab(6), '--wait', '20')
+        self.assertEqual(self.state()['page'], '1')
+        out = ['--wait', '200', '--tap', tab(6)]
+        self.run_app('--page', '1', '--frames', '4', '--press', 'Y', '--tap', '280,440', *out, *out)
+        self.assertEqual(self.state()['page'], '1')  # taps elsewhere paint squares
+        self.run_app('--page', '1', '--frames', '4', '--press', 'Y', *out[:2], '--tap', '280,440', '--tap', tab(6))
+        self.assertEqual(self.state()['page'], '6')
+
+    def test_report_scrolls_by_touch(self):
+        shots = []
+        for name, taps in (('one', []), ('two', ['--tap', '348,446'])):
+            self.run_app('--page', '6', '--frames', '4', *taps, '--shot', str(self.root / name))
+            shots.append((self.root / (name + '-top.png')).read_bytes())
+        self.assertNotEqual(*shots)
+
+    # ---- a wrong "Works" ------------------------------------------------------------------------------------------
+    def test_a_dead_strip_is_not_painted_over(self):
+        # Two reports at the panel's two ends: only the squares under them answered.
+        self.run_app('--page', '1', '--frames', '4', '--press', 'Y', '--drag', '10,40,630,40,1')
+        self.assertEqual(self.state()['grid'], '10000001' + '0' * 40)
+        # Reports close enough together still count what they passed.
+        self.run_app('--page', '1', '--frames', '4', '--press', 'Y', '--drag', '10,120,630,120,12')
+        self.assertEqual(self.state()['grid'][8:16], '1' * 8)
+
+    def pad_state(self, model, **fields):
+        """The handheld's own pad (the scripts stand in for it) on `model`, with these keys in state.ini."""
+        path = self.root / 'model'
+        path.write_bytes(model.encode() + b'\0')
+        self.env.update(RGDS_HWTEST_MODEL=str(path), RGDS_HWTEST_PAD='1')
+        self.data.mkdir(exist_ok=True)
+        (self.data / 'state.ini').write_text(''.join('%s=%s\n' % item for item in fields.items()))
+
+    def test_dead_right_stick_on_the_rg_ds(self):
+        ticked = '1' * 16 + '00'  # all but R3 and the right stick
+        self.pad_state('Anbernic RG DS', ticked=ticked, stamped=1, stick_settled=1, stick_rest='0.02')
+        self.run_app('--frames', '4')
+        report = self.report()
+        self.assertIn('Buttons: Not checked (16 of 18 ticked)', report)
+        self.assertIn('not pressed: R3, Right stick', report)
+        self.assertEqual(self.state()['stamped'], '0')
+        # The Plus has none, and a model not known here is not failed for one it never showed.
+        for model in ('Anbernic RG DS Plus', 'Something else'):
+            with self.subTest(model=model):
+                self.pad_state(model, ticked=ticked, stamped=1, stick_settled=1, stick_rest='0.02')
+                self.run_app('--frames', '4')
+                self.assertIn('Buttons: Works (16 of 16 ticked)', self.report())
+
+    def test_drifting_stick(self):
+        ticked = '1' * 16 + '00'
+        plus = 'Anbernic RG DS Plus'
+        # Let go a third of the way out, and there to the end (the kit stops 600 steps after --frames; a script that
+        # finished would have centred the stick).
+        self.pad_state(plus, ticked=ticked)
+        self.run_app('--frames', '4', '--stick', '.35,0,900')
+        report = self.report()
+        self.assertIn('Buttons: Problem (A stick does not rest in the middle: 35%)', report)
+        self.assertEqual(self.state()['stamped'], '0')
+        # A thumb that held it there: read again once it is let go.
+        self.pad_state(plus, ticked=ticked)
+        self.run_app('--frames', '4', '--stick', '.35,0,125', '--wait', '130')
+        self.assertIn('Buttons: Works', self.report())
+        self.assertEqual(self.state()['stamped'], '1')
+        # Held with a button down, held all the way out, or only for a moment: not judged.
+        self.pad_state(plus, ticked=ticked)
+        self.run_app('--frames', '4', '--down', 'L3', '--stick', '.35,0,900')
+        self.assertIn('Buttons: Not checked (Let go', self.report())
+        for stick in ('1,0,900', '.35,0,40'):
+            with self.subTest(stick=stick):
+                self.pad_state(plus, ticked=ticked)
+                self.run_app('--frames', '4', '--stick', stick)
+                self.assertIn('Buttons: Not checked (Let go', self.report())
+
+    def test_old_state_loads(self):
+        # A rest saved before it was read only when let go is not held against the stick.
+        self.pad_state(
+            'Anbernic RG DS Plus',
+            ticked='1' * 16 + '00',
+            stamped=1,
+            stick_range='0.98',
+            stick_rest='0.29',
+            page=6,
+            played=3,
+            jack_seen=3
+        )
+        self.run_app('--frames', '4')
+        report = self.report()
+        self.assertNotIn('Problem', report)
+        self.assertIn('stick: reach 98%', report)
+        self.assertIn('Speakers: Not checked (Played left, right)', report)
+        self.assertEqual(self.state()['page'], '6')
 
     def test_state_survives_an_emptied_file(self):
         # A power cut can leave state.ini empty: the copy kept as state.ini.bak is read instead.

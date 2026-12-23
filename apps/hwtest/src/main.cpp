@@ -37,7 +37,7 @@ using kit::Screen;
 
 namespace {
 
-constexpr const char* version = "1.0.0";
+constexpr const char* version = "1.0.2";
 
 enum Page {
     Buttons,
@@ -90,6 +90,44 @@ std::string fill(std::string s, const std::vector<std::string>& with) {
 // "3 of 16", translated.
 std::string n_of(int n, int of) {
     return fill(kit::tr("{0} of {1}"), {std::to_string(n), std::to_string(of)});
+}
+
+// `s` in at most two lines of `width`, broken at a space (or between characters where there is none: Japanese, Chinese);
+// what is still too long ends in dots.
+std::vector<std::string> two_lines(const kit::Font& font, const std::string& s, int size, int width) {
+    if (font.measure(s, size) <= width) {
+        return {s};
+    }
+    size_t space = 0, any = 0;
+    for (size_t at = 1; at < s.size(); at++) {
+        if ((s[at] & 0xC0) == 0x80) {
+            continue; // inside a character
+        }
+        if (font.measure(s.substr(0, at), size) > width) {
+            break;
+        }
+        any = at;
+        if (s[at] == ' ') {
+            space = at;
+        }
+    }
+    const size_t cut = space ? space : any;
+    if (!cut) {
+        return {font.fit(s, size, width)};
+    }
+    return {s.substr(0, cut), font.fit(s.substr(space ? cut + 1 : cut), size, width)};
+}
+
+// The same, centred on (cx, cy).
+void centred_lines(Canvas& c, const kit::Font& font, int cx, int cy, const std::string& s, int size, int width,
+                   Rgb ink) {
+    const auto lines = two_lines(font, s, size, width);
+    const int step = size + 4;
+    int y = cy - step * int(lines.size() - 1) / 2;
+    for (const auto& line : lines) {
+        kit::text(c, font, cx, font.centred(size, y), line, size, ink, 0);
+        y += step;
+    }
 }
 
 // ---- Buttons ----------------------------------------------------------------------------------------------------
@@ -146,6 +184,9 @@ Box stamp_box() {
 }
 
 constexpr int stick_bins = 72;
+// A stick let go settles near the middle; past this it drifts (the D-pad it doubles as answers from about half way).
+constexpr double rest_limit = .2;
+constexpr uint32_t rest_ms = 1500; // this long in one place, nothing else touched, before it counts as let go
 
 struct Press {
     int item = 0;
@@ -155,6 +196,9 @@ struct Press {
 // ---- Touch ------------------------------------------------------------------------------------------------------
 
 constexpr int heat_cols = 16, heat_rows = 12, grid_cols = 8, grid_rows = 6;
+constexpr size_t most_points = 2000; // of the strokes on each panel: every one is drawn again each frame
+constexpr double bridge_most = 80;   // a square's size: a longer gap between two reports could hide a dead square
+constexpr uint32_t stop_after = 3000;
 
 struct Point {
     float x, y;
@@ -165,6 +209,8 @@ struct Point {
 const char* pattern_names[] = {"White",      "Black",       "Red",          "Green",           "Blue",      "Grey 50%",
                                "Grey steps", "Smooth ramp", "Colour ramps", "Checker 1 pixel", "Checker 16"};
 constexpr int pattern_count = int(sizeof(pattern_names) / sizeof(pattern_names[0]));
+
+constexpr uint32_t leave_hold = 700; // a finger held this long on a full-screen pattern brings the page back
 
 enum Target {
     OnTop,
@@ -229,12 +275,12 @@ Box strength_box(int i) {
 
 Box haptic_box(int i) {
     const int col = i % 4, row = i / 4, g = 8, w = (592 - 3 * g) / 4, h = 46;
-    return {24 + col * (w + g), 122 + row * (h + 6), w, h};
+    return {24 + col * (w + g), 116 + row * (h + 5), w, h};
 }
 
 Box level_box(int i) {
     const int w = (592 - 20) / 3;
-    return {24 + i * (w + 10), 410, w, 50};
+    return {24 + i * (w + 10), 372, w, 44};
 }
 
 // ---- Report -----------------------------------------------------------------------------------------------------
@@ -266,11 +312,22 @@ Box verdict_box(int i) {
 }
 
 Box save_box() {
-    return {24, 420, 380, 52};
+    return {24, 420, 256, 52};
+}
+
+Box more_box() {
+    return {290, 420, 116, 52};
 }
 
 Box restart_box() {
     return {416, 420, 200, 52};
+}
+
+// "Did it work?" at the foot of a page: 0 Yes, 1 No.
+constexpr int answer_ids = 300;
+
+Box answer_box(int page, int i) {
+    return {296 + i * 162, page == Screens ? 392 : 424, 158, page == Screens ? 48 : 50};
 }
 
 struct Control {
@@ -286,6 +343,9 @@ class HwTest : public kit::App {
         const char* model = std::getenv("RGDS_DEVICE_MODEL");
         return (model && std::string(model) == "rg-ds-plus") || hw::device_model() == "Anbernic RG DS Plus";
     }();
+
+    // The RG DS has a right stick for certain: a dead one must not be taken for one that is not there.
+    const bool right_stick_ = hw::device_model() == "Anbernic RG DS";
 
     bool fitted(int i) const { return !single_stick_ || (i != iR3 && i != iRStick); }
 
@@ -338,9 +398,12 @@ public:
             const std::string suffix = k ? "_r" : "";
             sticks_[k].range = s.number("stick_range" + suffix, -1);
             sticks_[k].round = s.number("stick_round" + suffix, -1);
-            sticks_[k].rest = s.number("stick_rest" + suffix, -1);
+            // A rest saved before 2026-12-22 can be a thumb that held the stick: measured again, not judged.
+            sticks_[k].settled = s.integer("stick_settled" + suffix, 0) != 0;
+            sticks_[k].rest = sticks_[k].settled ? s.number("stick_rest" + suffix, -1) : -1;
         }
         played_ = int(s.integer("played", 0));
+        jack_played_ = int(s.integer("jack_played", 0));
         patterns_seen_ = int(s.integer("patterns_seen", 0));
         haptics_played_ = int(s.integer("haptics_played", 0));
         strength_ = int(std::clamp(s.integer("strength", 1), 0L, 3L));
@@ -382,8 +445,10 @@ public:
             s.set("stick_range" + suffix, sticks_[k].range);
             s.set("stick_round" + suffix, sticks_[k].round);
             s.set("stick_rest" + suffix, sticks_[k].rest);
+            s.set("stick_settled" + suffix, sticks_[k].settled);
         }
         s.set("played", played_);
+        s.set("jack_played", jack_played_);
         s.set("patterns_seen", patterns_seen_);
         s.set("haptics_played", haptics_played_);
         s.set("strength", strength_);
@@ -423,6 +488,7 @@ private:
     bool audio_was_open_ = false;
     rgds::Haptics motor_;
     bool started_ = false;
+    const bool pretend_pad_ = std::getenv("RGDS_HWTEST_PAD") != nullptr; // tests: the scripts' events are a pad's
 
     struct SystemKeys {
         bool home = false, power = false, volume_up = false, volume_down = false;
@@ -447,6 +513,8 @@ private:
         std::array<double, stick_bins> reach{};
         std::vector<Point> trail;
         double range = -1, round = -1, rest = -1;
+        bool settled = false;            // `rest` was read while it was let go
+        double still_x = 0, still_y = 0; // where it has stayed since still_since (0: not moved yet)
         uint32_t still_since = 0;
     } sticks_[2];
 
@@ -468,17 +536,24 @@ private:
     } surf_[2];
 
     bool grid_mode_ = false;
+    uint32_t grid_at_ = 0;    // the last new square
+    bool stop_shown_ = false; // the square test's way out by touch
+    int stop_cell_ = -1;      // the square it is on
 
     // Screens.
     int pattern_ = 0, target_ = OnTop, patterns_seen_ = 0, sync_ = 0; // 0 off, 1 side by side, 2 over the hinge
     uint32_t pattern_at_ = 0, sync_at_ = 0;
     uint32_t seen_mask_ = 0;
+    uint32_t held_at_ = 0; // a finger on a full-screen pattern: since when (0: none, or already used)
+    bool left_by_hold_ = false;
 
     // Sound.
     int playing_ = -1; // a SoundId while something plays
     uint32_t play_at_ = 0;
     double play_seconds_ = 0;
     int played_ = 0;      // bits: 1 left, 2 right, 4 sweep, 8 playback, 16 both together
+    int jack_played_ = 0; // the same while headphones were plugged in: it says nothing about the speakers
+    int asked_ = -1;      // the check the Sound page asks about
     int mic_ = 0;         // 0 off, 1 recording, 2 listening
     uint32_t mic_at_ = 0; // when recording or listening started
     std::vector<float> rec_, wave_;
@@ -511,6 +586,8 @@ private:
     // Report.
     int manual_[check_count] = {-1, -1, -1, -1, -1, -1, -1, -1};
     std::string saved_path_;
+    mutable std::string report_; // as shown on the upper panel, made again at most once a second
+    mutable uint32_t report_at_ = 0;
     int report_scroll_ = 0;      // lines scrolled on the upper panel
     int report_drag_from_ = -1;  // the scroll a finger on the upper panel started from
     uint32_t confirm_until_ = 0; // Start over waits for a second press until then
@@ -523,7 +600,7 @@ private:
         }
         sdl_.load();
         pad_.find(sdl_);
-        has_pad_ = pad_.controller != nullptr;
+        has_pad_ = pad_.controller != nullptr || pretend_pad_;
         enter(page_);
     }
 
@@ -548,12 +625,26 @@ private:
         }
         if (page == Screens) {
             pattern_at_ = now();
+            held_at_ = 0;
+        }
+        if (page == Buttons) {
+            for (auto& st : sticks_) {
+                st.still_since = 0; // what it did meanwhile was not seen
+            }
         }
         if (page == Sound) {
             jack_read_at_ = 0; // read the jack now
+            read_jack();
+            asked_ = -1;
+            for (int check : {cMicrophone, cHeadphones, cSpeakers}) {
+                if (answerable(check) && manual_[check] < 1) {
+                    asked_ = check; // the speakers first
+                }
+            }
         }
         if (page == Report) {
             report_scroll_ = 0;
+            report_.clear();
             read_jack();
             supplies_ = hw::read_supplies(); // the Battery verdict
         }
@@ -585,6 +676,55 @@ private:
     }
 
     bool live_both() const { return page_ == Screens && sync_; }
+
+    // ---- did it work? ----------------------------------------------------------------------------------------
+    // What only a person can tell is asked once there was enough to see, hear or feel.
+    bool answerable(int check) const {
+        switch (check) {
+        case cScreens:
+            return patterns_seen_ >= 3;
+        case cSpeakers:
+            return (played_ & 3) == 3;
+        case cHeadphones:
+            return (jack_played_ & 3) == 3;
+        case cMicrophone:
+            return (played_ | jack_played_) & 8 || mic_peak_db_ > -150;
+        case cRumble:
+            return haptics_played_ > 0;
+        default:
+            return false;
+        }
+    }
+
+    // The check the page asks about now, -1 for none.
+    int question() const {
+        const int check = page_ == Screens  ? (sync_ || target_ != OnTop ? -1 : int(cScreens))
+                          : page_ == Sound  ? (mic_ ? -1 : asked_)
+                          : page_ == Rumble ? int(cRumble)
+                                            : -1;
+        return check >= 0 && answerable(check) ? check : -1;
+    }
+
+    void answer(int i) {
+        const int check = question();
+        if (check < 0) {
+            return;
+        }
+        const int value = i ? 2 : 1;
+        manual_[check] = manual_[check] == value ? -1 : value; // the same answer again takes it back
+        haptic(manual_[check] < 0 ? Haptic::Back : Haptic::Select);
+        save_soon();
+        redraw();
+    }
+
+    // START says yes and SELECT no, wherever the focus is.
+    void answer_keys(const kit::Input& in) {
+        if (in.pressed(Button::Start)) {
+            answer(0);
+        } else if (in.pressed(Button::Select)) {
+            answer(1);
+        }
+    }
 
     std::vector<Control> controls() const {
         std::vector<Control> cs;
@@ -620,10 +760,15 @@ private:
                 cs.push_back({check_box(i), i});
             }
             cs.push_back({save_box(), 10});
+            cs.push_back({more_box(), 12});
             cs.push_back({restart_box(), 11});
             break;
         default:
             break;
+        }
+        if (page_ != Screens && question() >= 0) { // on Screens the D-pad steps the patterns
+            cs.push_back({answer_box(page_, 0), answer_ids});
+            cs.push_back({answer_box(page_, 1), answer_ids + 1});
         }
         return cs;
     }
@@ -746,14 +891,38 @@ private:
         return true;
     }
 
-    // The right stick and R3 count once the handheld shows it has them (an axis moved or R3 pressed): the pad reports
-    // right-stick axes on models whether or not a second stick is fitted, and a missing one must not block the list.
+    // The right stick and R3 count on the RG DS, which has them (2026-12-22: a dead one was never asked for). On a model
+    // not known here they count once they show themselves (an axis moved or R3 pressed): the pad reports right-stick
+    // axes whether or not a second stick is fitted, and a missing one must not block the list.
     bool required(int i) const {
         if (i == iR3 || i == iRStick) {
-            return fitted(i) && has_pad_ && (right_seen_ || ticked_[iR3] || ticked_[iRStick]);
+            return fitted(i) && has_pad_ && (right_stick_ || right_seen_ || ticked_[iR3] || ticked_[iRStick]);
         }
         return has_pad_ || !needs_pad(i);
     }
+
+    // A stick that stays off the middle when let go (-1 none). Read again whenever it rests, so a thumb that held it
+    // clears itself.
+    int drifting() const {
+        for (int k = 0; k < (single_stick_ ? 1 : 2); k++) {
+            if (sticks_[k].settled && sticks_[k].rest > rest_limit) {
+                return k;
+            }
+        }
+        return -1;
+    }
+
+    // Every stick on the list was seen let go, near the middle: the stamp waits for it.
+    bool sticks_rest() const {
+        for (int k = 0; k < 2; k++) {
+            if (required(k ? iRStick : iStick) && !sticks_[k].settled) {
+                return false;
+            }
+        }
+        return drifting() < 0;
+    }
+
+    bool buttons_work() const { return checklist_done() && sticks_rest(); }
 
     bool right_seen_ = false;
 
@@ -781,6 +950,7 @@ private:
                     uint32_t t);
     void paint(int panel, double x, double y);
     void grid_finished(int panel);
+    void update_stop(const kit::Input& in);
 
     bool top_touch() const { return has_top_touch(); }
 
@@ -824,7 +994,7 @@ private:
     bool write_report() const;
 
     int report_lines() const {
-        std::istringstream lines(report_text());
+        std::istringstream lines(shown_report());
         int n = 0;
         for (std::string line; std::getline(lines, line);) {
             n++;
@@ -834,8 +1004,18 @@ private:
 
     static int report_rows() { return 18; } // lines the paper on the upper panel shows
 
+    // The upper panel's copy: it was made (the power supplies and the lid read) for every frame drawn.
+    const std::string& shown_report() const {
+        if (report_.empty() || now() - report_at_ >= 1000) {
+            report_ = report_text();
+            report_at_ = now();
+        }
+        return report_;
+    }
+
     void save_report();
     void start_over();
+    void scroll_report();
 
     // ---- drawing ---------------------------------------------------------------------------------------------
     void header(Canvas& c, const std::string& right = "", bool right_accent = false) const;
@@ -846,6 +1026,7 @@ private:
     void ring_focus(Canvas& c, const Box& b, int r = 16) const;
     void note(Canvas& c, const Box& b, const std::string& title, const std::string& body) const;
     void draw_stamp(Canvas& c, const Box& at, int alpha) const;
+    void draw_question(Canvas& c) const;
     void chip_flight(Canvas& c, const Box& at, const std::string& label, double t) const;
 
     void top_buttons(Canvas& c) const;
@@ -853,11 +1034,21 @@ private:
     void draw_device(Canvas& c, const Box& d) const;
     void draw_stick(Canvas& c, int cx, int cy, int r) const;
     void top_touch(Canvas& c) const;
+
+    static int cell_at(int x, int y) {
+        return std::clamp(y * grid_rows / 480, 0, grid_rows - 1) * grid_cols +
+               std::clamp(x * grid_cols / 640, 0, grid_cols - 1);
+    }
+
     void draw_grid(Canvas& c, const Surface& sf, bool painting) const;
     void bottom_touch(Canvas& c) const;
     void draw_pattern(Canvas& c, int pattern) const;
     void draw_sync(Canvas& c, Screen s) const;
     void pattern_caption(Canvas& c) const;
+
+    // Longer where it also says how to leave.
+    uint32_t caption_ms() const { return target_ == OnTop ? 1700 : 2700; }
+
     void top_screens(Canvas& c) const;
     void bottom_screens(Canvas& c) const;
     void top_sound(Canvas& c) const;
@@ -984,14 +1175,14 @@ void HwTest::press_item(int i, bool down, uint32_t t) {
         ticked_[i] = true;
         haptic(Haptic::Key);
         save_soon();
-        if (checklist_done()) {
+        if (buttons_work()) {
             stamp();
         }
     }
 }
 
 void HwTest::stamp() {
-    if (stamped_) {
+    if (stamped_ || flying()) {
         return;
     }
     kit::Flight f;
@@ -1005,6 +1196,9 @@ void HwTest::stamp() {
         draw_stamp(c, at, int(255 * std::min(1.0, .3 + t * 2)));
     };
     f.landed = [this] {
+        if (!buttons_work()) {
+            return;
+        }
         stamped_ = true;
         haptic(Haptic::Select);
         toast(tr("Every button works"), 1);
@@ -1019,7 +1213,7 @@ void HwTest::update_buttons(const kit::Input& in) {
     if (!has_pad_ && t - pad_looked_ > 1000) {
         pad_looked_ = t;
         pad_.find(sdl_);
-        has_pad_ = pad_.controller != nullptr;
+        has_pad_ = pad_.controller != nullptr || pretend_pad_;
         if (has_pad_) {
             redraw();
         }
@@ -1048,6 +1242,13 @@ void HwTest::update_buttons(const kit::Input& in) {
         }
     }
     if (has_pad_) {
+        // A finger on a panel or a button held (L3 leans on its stick): the hand is still on it.
+        if (in.touch.down || in.top_touch.down ||
+            std::any_of(std::begin(down_), std::end(down_), [](bool b) { return b; })) {
+            for (auto& st : sticks_) {
+                st.still_since = st.still_since ? std::max(1u, t) : 0;
+            }
+        }
         update_stick(sticks_[0], in.stick_x, in.stick_y, t, iStick, changed);
         if (!single_stick_) {
             update_stick(sticks_[1], in.right_x, in.right_y, t, iRStick, changed);
@@ -1057,7 +1258,12 @@ void HwTest::update_buttons(const kit::Input& in) {
             changed = true;
         }
     }
-    if (checklist_done() && !stamped_ && !flying()) {
+    if (stamped_ && !buttons_work()) {
+        stamped_ = false; // a stick found since, one that drifts, or a list from before the sticks' rest was asked for
+        changed = true;
+        save_soon();
+    }
+    if (buttons_work()) {
         stamp();
     }
     if (changed) {
@@ -1075,7 +1281,6 @@ void HwTest::update_buttons(const kit::Input& in) {
 
 void HwTest::update_stick(Stick& st, double x, double y, uint32_t t, int item, bool& changed) {
     if (std::abs(x - st.x) > .004 || std::abs(y - st.y) > .004) {
-        const double moved = std::hypot(x - st.x, y - st.y);
         st.x = x, st.y = y;
         const double r = std::hypot(x, y);
         const double a = std::atan2(y, x);
@@ -1085,18 +1290,27 @@ void HwTest::update_stick(Stick& st, double x, double y, uint32_t t, int item, b
         if (st.trail.size() > 90) {
             st.trail.erase(st.trail.begin());
         }
-        if (moved > .02) {
-            st.still_since = t;
+        if (!st.still_since || std::hypot(x - st.still_x, y - st.still_y) > .03) {
+            st.still_since = std::max(1u, t), st.still_x = x, st.still_y = y;
+            if (st.settled && st.rest > rest_limit) {
+                st.settled = false; // it was a thumb, or it is read again in a moment
+            }
         }
         stick_stats(st);
         last_stick_ = item == iRStick ? 1 : 0;
         changed = true;
     }
-    // Resting near the middle for a moment: how far off centre it settles.
-    if (std::hypot(st.x, st.y) < .3 && t - st.still_since > 400) {
+    // In one place for a while with nothing else touched: let go, and this is how far off centre it settles, wherever
+    // that is (2026-12-22: past .3 it was not read at all, so the worst drift went unsaid). A stick pushed all the way
+    // is a thumb's doing.
+    if (st.still_since) {
         const double rest = std::hypot(st.x, st.y);
-        if (std::abs(rest - st.rest) > .002) {
-            st.rest = rest, changed = true;
+        const uint32_t still = t - st.still_since;
+        if (still < rest_ms) {
+            wake_in(int(rest_ms - still) + 1);
+        } else if (rest < .9 && (!st.settled || std::abs(rest - st.rest) > .002)) {
+            st.rest = rest, st.settled = true, changed = true;
+            save_soon();
         }
     }
     int reached = 0;
@@ -1108,9 +1322,6 @@ void HwTest::update_stick(Stick& st, double x, double y, uint32_t t, int item, b
         hold_flash_[item] = 1;
         haptic(Haptic::Key);
         save_soon();
-        if (checklist_done()) {
-            stamp();
-        }
         changed = true;
     }
 }
@@ -1154,6 +1365,7 @@ void HwTest::paint(int panel, double x, double y) {
         return;
     }
     cell = true;
+    grid_at_ = now();
     haptic(Haptic::Tick);
     for (bool b : sf.grid) {
         if (!b) {
@@ -1209,17 +1421,19 @@ void HwTest::take_touch(int panel, const std::vector<kit::TouchPoint>& samples,
             sf.down_at[key] = p.ms;
         }
         auto& stroke = sf.strokes[it->second];
-        // Between two reports far apart (a quick swipe) the squares passed over count too.
-        if (!stroke.empty()) {
-            const Point last = stroke.back();
-            const double d = std::hypot(p.x - last.x, p.y - last.y);
-            const int steps = int(d / 16);
+        // Between two reports a little apart (a quick swipe) the squares passed over count too; not over a gap that
+        // could hold a dead one (2026-12-22: two reports at a panel's ends painted all between).
+        if (const auto& h = sf.history[key]; !h.empty()) {
+            const double lx = h.back()[1], ly = h.back()[2], d = std::hypot(p.x - lx, p.y - ly);
+            const int steps = d <= bridge_most ? int(d / 16) : 0;
             for (int k = 1; k <= steps; k++) {
-                paint(panel, last.x + (p.x - last.x) * k / (steps + 1), last.y + (p.y - last.y) * k / (steps + 1));
+                paint(panel, lx + (p.x - lx) * k / (steps + 1), ly + (p.y - ly) * k / (steps + 1));
             }
         }
-        stroke.push_back({float(p.x), float(p.y)});
-        sf.points++;
+        if (stroke.empty() || p.phase == 2 || std::hypot(p.x - stroke.back().x, p.y - stroke.back().y) >= 3) {
+            stroke.push_back({float(p.x), float(p.y)});
+            sf.points++;
+        }
         paint(panel, p.x, p.y);
         if (p.phase != 2) {
             auto& h = sf.history[key];
@@ -1292,12 +1506,20 @@ void HwTest::take_touch(int panel, const std::vector<kit::TouchPoint>& samples,
             sf.jitter = 0;
         }
     }
-    // Keep the drawing bounded: the oldest strokes go first.
-    while (sf.points > 20000 && sf.strokes.size() > 1) {
-        sf.points -= sf.strokes.front().size();
+    // Keep the drawing bounded: the oldest strokes go first, the start of one still being drawn point by point.
+    while (sf.points > most_points && !sf.strokes.empty()) {
+        auto& oldest = sf.strokes.front();
+        const bool drawn = std::any_of(sf.live.begin(), sf.live.end(), [](const auto& l) { return l.second == 0; });
+        if (drawn) {
+            const size_t n = std::min(sf.points - most_points, oldest.size() - 1);
+            oldest.erase(oldest.begin(), oldest.begin() + long(n));
+            sf.points -= n;
+            break;
+        }
+        sf.points -= oldest.size();
         sf.strokes.erase(sf.strokes.begin());
         for (auto& [id, index] : sf.live) {
-            index = index ? index - 1 : 0;
+            index--;
         }
     }
     if (used || !fingers.empty()) {
@@ -1308,6 +1530,37 @@ void HwTest::take_touch(int panel, const std::vector<kit::TouchPoint>& samples,
         if (!fingers.empty()) {
             wake_in(200); // the still finger's jitter, measured without a report
         }
+    }
+}
+
+// The square test covers the tabs, so with a square that stays dark only the pad could leave it: after a moment without
+// a new square, one that answered turns into Stop.
+void HwTest::update_stop(const kit::Input& in) {
+    const Surface& low = surf_[0];
+    if (stop_shown_ && in.touch.tap() && stop_cell_ == cell_at(in.touch.start_x, in.touch.start_y)) {
+        activate(1);
+        return;
+    }
+    if (in.touch.down) {
+        return; // it neither comes nor goes under the finger
+    }
+    const uint32_t quiet = now() - grid_at_;
+    int cell = -1;
+    double nearest = 1e9;
+    for (int i = 0; i < grid_cols * grid_rows; i++) {
+        const double d = std::hypot(i % grid_cols - (grid_cols - 1) / 2.0, i / grid_cols - (grid_rows - 1));
+        if (low.grid[i] && d < nearest) {
+            nearest = d, cell = i;
+        }
+    }
+    const bool show = quiet >= stop_after && cell >= 0;
+    if (!show && cell >= 0) {
+        wake_in(int(stop_after - quiet) + 1);
+    }
+    if (show != stop_shown_) {
+        stop_shown_ = show;
+        stop_cell_ = cell;
+        redraw(Screen::Bottom);
     }
 }
 
@@ -1326,7 +1579,9 @@ void HwTest::update_touch(const kit::Input& in) {
     if (grid_mode_ && in.pressed(Button::B)) {
         activate(1);
     }
-    if (!grid_mode_) {
+    if (grid_mode_) {
+        update_stop(in);
+    } else {
         if (const int id = tapped_control(in); id >= 0) {
             activate(id);
         }
@@ -1364,7 +1619,32 @@ void HwTest::update_screens(const kit::Input& in) {
         haptic(Haptic::Select);
         redraw();
     }
-    if (in.touch.tap()) {
+    answer_keys(in);
+    // A finger held on a pattern that fills the lower panel brings the page back (it covers the tabs and Show on, and a
+    // tap steps the pattern: by touch there was no way out).
+    if (in.touch.began && !sync_ && target_ != OnTop) {
+        held_at_ = std::max(1u, now());
+    }
+    if (held_at_ && (!in.touch.down || in.touch.moved)) {
+        held_at_ = 0;
+    } else if (held_at_ && now() - held_at_ >= leave_hold) {
+        held_at_ = 0;
+        target_ = OnTop, pattern_at_ = now();
+        left_by_hold_ = true;
+        haptic(Haptic::Hold);
+        redraw();
+    } else if (held_at_) {
+        wake_in(int(leave_hold - (now() - held_at_)) + 1);
+    }
+    if (left_by_hold_) {
+        left_by_hold_ = in.touch.down; // the finger's lift is not a tap on what came up under it
+    } else if (in.touch.tap()) {
+        for (int i = 0; i < 2 && question() >= 0; i++) {
+            if (answer_box(Screens, i).contains(in.touch.x, in.touch.y)) {
+                answer(i);
+                break;
+            }
+        }
         if (sync_) {
             sync_ = 0, redraw();
         } else if (target_ != OnTop) {
@@ -1390,7 +1670,7 @@ void HwTest::update_screens(const kit::Input& in) {
         }
     }
     // The pattern's name shows for a moment, then the panel is all pattern.
-    if (!sync_ && now() - pattern_at_ < 1700) {
+    if (!sync_ && now() - pattern_at_ < caption_ms()) {
         // Only the panel the caption fades on.
         if (target_ != OnBottom) {
             redraw(Screen::Top);
@@ -1446,8 +1726,12 @@ void HwTest::play(int id) {
     play_at_ = now();
     play_seconds_ = seconds;
     sound_note_ok_ = false;
-    // Both sides together is its own bit: it says nothing about each side alone.
-    played_ |= id == sLeft ? 1 : id == sRight ? 2 : id == sSweep ? 4 : id == sPlayBack ? 8 : 16;
+    // Both sides together is its own bit: it says nothing about each side alone. With headphones in, the tones go to
+    // them and say nothing about the speakers.
+    read_jack();
+    const bool jack = jack_.readable && jack_.plugged;
+    asked_ = id == sPlayBack ? cMicrophone : jack ? cHeadphones : cSpeakers;
+    (jack ? jack_played_ : played_) |= id == sLeft ? 1 : id == sRight ? 2 : id == sSweep ? 4 : id == sPlayBack ? 8 : 16;
     sound_note_.clear();
     haptic(Haptic::Select);
     save_soon();
@@ -1476,6 +1760,7 @@ void HwTest::mic(int mode) {
     }
     mic_ = mode;
     mic_at_ = now();
+    asked_ = cMicrophone;
     if (mode == 1) {
         rec_.clear();
     }
@@ -1523,6 +1808,7 @@ void HwTest::update_sound(const kit::Input& in) {
         focus_on(id), activate(id);
     }
     pad_focus(in);
+    answer_keys(in);
     if (in.pressed(Button::B)) {
         if (playing_ >= 0) {
             stop_sounds(), playing_ = -1, redraw();
@@ -1638,6 +1924,7 @@ void HwTest::update_rumble(const kit::Input& in) {
         focus_on(id), activate(id);
     }
     pad_focus(in);
+    answer_keys(in);
     if (in.pressed(Button::B)) {
         motor_.stop(), haptic_ = level_ = -1, redraw();
     }
@@ -1710,16 +1997,14 @@ void HwTest::update_report(const kit::Input& in) {
     if (confirm_until_ && int32_t(confirm_until_ - now()) <= 0) {
         confirm_until_ = 0, redraw(Screen::Bottom);
     }
-    // The report on the upper panel scrolls: Y a page on (back to the top after the end), or a finger on the upper
-    // panel's touchscreen.
-    const int lines = report_lines();
-    const int room = report_rows();
-    const int most = std::max(0, lines - room);
-    int scroll = report_scroll_;
+    // The report on the upper panel scrolls: Y or More a page on, or a finger on the upper panel's touchscreen (the Plus
+    // has none).
     if (in.pressed(Button::Y)) {
-        scroll = scroll >= most ? 0 : std::min(most, scroll + room - 2);
+        scroll_report();
     }
+    int scroll = report_scroll_;
     if (in.top_touch.down && in.top_touch.moved) {
+        const int most = std::max(0, report_lines() - report_rows());
         if (in.top_touch.began || report_drag_from_ < 0) {
             report_drag_from_ = report_scroll_;
         }
@@ -1730,11 +2015,23 @@ void HwTest::update_report(const kit::Input& in) {
     }
     if (scroll != report_scroll_) {
         report_scroll_ = scroll;
-        redraw(Screen::Top);
+        redraw();
     }
 }
 
+// A page of the report on, back to the top after the end.
+void HwTest::scroll_report() {
+    const int most = std::max(0, report_lines() - report_rows());
+    report_scroll_ = report_scroll_ >= most ? 0 : std::min(most, report_scroll_ + report_rows() - 2);
+    haptic(Haptic::Tick);
+    redraw();
+}
+
 void HwTest::activate(int id) {
+    if (id >= answer_ids) {
+        answer(id - answer_ids);
+        return;
+    }
     switch (page_) {
     case Touch:
         if (id == 0) {
@@ -1748,6 +2045,8 @@ void HwTest::activate(int id) {
             haptic(Haptic::Back);
         } else {
             grid_mode_ = !grid_mode_;
+            grid_at_ = now();
+            stop_shown_ = false;
             // A new square test starts over once every panel was done; a panel still to do keeps what is done.
             if (grid_mode_ && touch_done()) {
                 for (auto& sf : surf_) {
@@ -1797,6 +2096,7 @@ void HwTest::activate(int id) {
         redraw();
         break;
     case Report:
+        report_.clear();
         if (id < check_count) {
             // Round the verdicts: automatic -> Works -> Problem -> Not checked -> automatic again (2026-12-01: once
             // changed by hand it could never go back), skipping one that would show the same as now.
@@ -1818,6 +2118,8 @@ void HwTest::activate(int id) {
             redraw();
         } else if (id == 10) {
             save_report();
+        } else if (id == 12) {
+            scroll_report();
         } else if (int32_t(confirm_until_ - now()) > 0) {
             confirm_until_ = 0;
             start_over();
@@ -1839,14 +2141,12 @@ int HwTest::verdict(int i) const {
         return manual_[i];
     }
     if (i == cButtons && checklist_done()) {
-        return 1;
+        return drifting() >= 0 ? 2 : sticks_rest() ? 1 : 0;
     }
     if (i == cTouch && touch_done()) {
         return 1;
     }
-    if (i == cHeadphones && jack_seen_ == 3) {
-        return 1; // seen in and out
-    }
+    // Headphones: the switch alone (seen in and out) says nothing about the sound, so they are asked about.
     if (i == cBattery) {
         for (const auto& s : supplies_) {
             if (s.battery() && !std::isnan(s.capacity) && !std::isnan(s.volts)) {
@@ -1869,6 +2169,16 @@ std::string HwTest::detail(int i, bool translated) const {
         }
         return cells;
     };
+    auto played = [&](int bits) {
+        std::string s;
+        for (const auto& [bit, name] :
+             {std::pair<int, const char*>{1, "left"}, {2, "right"}, {16, "both"}, {4, "sweep"}}) {
+            if (bits & bit) {
+                s += (s.empty() ? "" : ", ") + w(name);
+            }
+        }
+        return s.empty() ? s : w("Played {0}", {s});
+    };
     switch (i) {
     case cButtons: {
         std::string s = w("{0} of {1} ticked", {std::to_string(ticked_count()), std::to_string(required_count())});
@@ -1877,6 +2187,11 @@ std::string HwTest::detail(int i, bool translated) const {
         }
         if (sticks_[1].range >= 0) {
             s += ", " + w("right stick reach {0}", {percent(sticks_[1].range)});
+        }
+        if (const int k = drifting(); k >= 0) {
+            s = w("A stick does not rest in the middle") + ": " + percent(sticks_[k].rest);
+        } else if (checklist_done() && !sticks_rest()) {
+            s = w("Let go of the sticks for a moment");
         }
         return s;
     }
@@ -1894,27 +2209,8 @@ std::string HwTest::detail(int i, bool translated) const {
     case cScreens:
         return w("{0} of {1} patterns shown", {std::to_string(patterns_seen_), std::to_string(pattern_count)});
     case cSpeakers: {
-        std::vector<std::string> parts;
-        if (played_ & 1) {
-            parts.push_back(w("left"));
-        }
-        if (played_ & 2) {
-            parts.push_back(w("right"));
-        }
-        if (played_ & 16) {
-            parts.push_back(w("both"));
-        }
-        if (played_ & 4) {
-            parts.push_back(w("sweep"));
-        }
-        if (parts.empty()) {
-            return w("Nothing played yet");
-        }
-        std::string s;
-        for (size_t k = 0; k < parts.size(); k++) {
-            s += (k ? ", " : "") + parts[k];
-        }
-        return w("Played {0}", {s});
+        const std::string s = played(played_);
+        return s.empty() ? w("Nothing played yet") : s;
     }
     case cMicrophone:
         if (mic_peak_db_ < -150) {
@@ -1925,7 +2221,10 @@ std::string HwTest::detail(int i, bool translated) const {
     case cRumble:
         return haptics_played_ ? w("{0} played", {std::to_string(haptics_played_)}) : w("Nothing played yet");
     case cHeadphones:
-        if (jack_.path.empty()) {
+        if (const std::string s = played(jack_played_); !s.empty()) {
+            return s;
+        }
+        if (jack_.path.empty() && !jack_seen_) {
             return w("No jack switch found");
         }
         if (jack_seen_ == 3) {
@@ -2118,7 +2417,9 @@ void HwTest::start_over() {
     }
     patterns_seen_ = 0;
     seen_mask_ = 0;
-    played_ = 0;
+    played_ = jack_played_ = 0;
+    asked_ = -1;
+    report_scroll_ = 0;
     mic_peak_db_ = -200;
     rec_.clear();
     haptics_played_ = 0;
@@ -2161,7 +2462,7 @@ void HwTest::tabs(Canvas& c) const {
         const Box b = tab_box(i);
         const double lit = 1 - std::min(1.0, std::abs(tab_ - i));
         const Rgb ink = play::mix(l.muted, l.on_accent, int(lit * 256));
-        const std::string name = font().fit(tr(tab_names[i]), 16, b.w - 8);
+        const std::string name = font().fit(tr(tab_names[i]), 16, b.w - 4);
         kit::text(c, font(), b.x + b.w / 2, font().centred(16, b.y + b.h / 2), name, 16, ink, 0);
     }
 }
@@ -2175,6 +2476,9 @@ void HwTest::ring_focus(Canvas& c, const Box& b, int r) const {
 void HwTest::tile(Canvas& c, const Box& b, const std::string& label, bool lit, bool focus, const std::string& sub,
                   double press, int size) const {
     const auto& l = look();
+    while (size > 16 && font().measure(label, size) > b.w - 16) {
+        size -= 4; // a longer language: smaller before it is cut
+    }
     const Rgb fill = lit ? l.accent : play::mix(l.panel, l.line, l.dark ? 110 : 60);
     if (focus) {
         ring_focus(c, b, 14);
@@ -2200,22 +2504,42 @@ void HwTest::note(Canvas& c, const Box& b, const std::string& title, const std::
     kit::text(c, font(), b.x + b.w / 2, font().centred(24, b.y + b.h / 2 - (body.empty() ? 0 : 16)), title, 24, l.ink,
               0);
     if (!body.empty()) {
-        // One or two lines, broken at a space.
-        std::string a = body, rest;
-        if (font().measure(body, 20) > b.w - 40) {
-            size_t cut = body.size();
-            while (cut > 0 && (body[cut] != ' ' || font().measure(body.substr(0, cut), 20) > b.w - 40)) {
-                cut--;
-            }
-            if (cut > 0) {
-                a = body.substr(0, cut), rest = body.substr(cut + 1);
-            }
+        const auto lines = two_lines(font(), body, 20, b.w - 40);
+        for (size_t i = 0; i < lines.size(); i++) {
+            kit::text(c, font(), b.x + b.w / 2, font().centred(20, b.y + b.h / 2 + 18 + 26 * int(i)), lines[i], 20,
+                      l.muted, 0);
         }
-        kit::text(c, font(), b.x + b.w / 2, font().centred(20, b.y + b.h / 2 + 18), a, 20, l.muted, 0);
-        if (!rest.empty()) {
-            kit::text(c, font(), b.x + b.w / 2, font().centred(20, b.y + b.h / 2 + 44), font().fit(rest, 20, b.w - 40),
-                      20, l.muted, 0);
+    }
+}
+
+// "Did it work?" with Yes and No, once the page has shown, played or shaken enough to tell.
+void HwTest::draw_question(Canvas& c) const {
+    const int check = question();
+    if (check < 0) {
+        return;
+    }
+    const auto& l = look();
+    const Box yes = answer_box(page_, 0);
+    const int cy = yes.y + yes.h / 2, room = yes.x - 24 - 12;
+    kit::text(c, font(), 24, font().centred(16, cy - 12), tr(check_names[check]), 16, l.muted);
+    const std::string ask = tr("Did it work?");
+    const int size = font().measure(ask, 20) <= room ? 20 : 16;
+    kit::text(c, font(), 24, font().centred(size, cy + 11), font().fit(ask, size, room), size, l.ink);
+    for (int i = 0; i < 2; i++) {
+        const Box b = answer_box(page_, i);
+        const bool on = manual_[check] == (i ? 2 : 1);
+        const Rgb fill = on ? (i ? bad : good) : play::mix(l.panel, l.line, l.dark ? 110 : 60);
+        if (focused(answer_ids + i)) {
+            ring_focus(c, b, 14);
         }
+        play::raised(c, l, b.x, b.y, b.w, b.h, 14, fill, on ? .6 : 0);
+        const char* key = i ? "SELECT" : "START";
+        const int kw = std::max(24, font().measure(key, 16) + 14);
+        const std::string word = font().fit(tr(i ? "No" : "Yes"), 20, b.w - kw - 20);
+        const int x = b.x + (b.w - kw - 8 - font().measure(word, 20)) / 2;
+        kit::key_badge(c, l, font(), x, cy, key);
+        kit::text(c, font(), x + kw + 8, font().centred(20, cy), word, 20,
+                  on ? Rgb{255, 255, 255} : play::Look::ink_on(fill));
     }
 }
 
@@ -2467,7 +2791,8 @@ void HwTest::top_buttons(Canvas& c) const {
     draw_stick(c, cx, cy, 72);
     int y = 238;
     auto row = [&](const std::string& k, const std::string& v) {
-        kit::text(c, font(), 420, font().centred(16, y), tr(k), 16, l.muted);
+        const std::string name = font().fit(tr(k), 16, 616 - 420 - font().measure(v, 16) - 4);
+        kit::text(c, font(), 420, font().centred(16, y), name, 16, l.muted);
         kit::text(c, font(), 616, font().centred(16, y), v, 16, l.ink, 1);
         y += 22;
     };
@@ -2497,11 +2822,11 @@ void HwTest::top_buttons(Canvas& c) const {
     const Box log{412, 330, 204, 110};
     play::sunken(c, l, log, 12);
     if (log_.empty()) {
-        kit::text(c, font(), log.x + log.w / 2, font().centred(16, log.y + log.h / 2), tr("Presses show here"), 16,
-                  l.muted, 0);
+        centred_lines(c, font(), log.x + log.w / 2, log.y + log.h / 2, tr("Presses show here"), 16, log.w - 20,
+                      l.muted);
     }
-    int ly = log.y + 18;
-    for (auto it = log_.rbegin(); it != log_.rend() && ly < log.y + log.h; ++it, ly += 22) {
+    int ly = log.y + 17;
+    for (auto it = log_.rbegin(); it != log_.rend() && ly + 10 < log.y + log.h; ++it, ly += 19) {
         const bool newest = it == log_.rbegin();
         kit::text(c, font(), log.x + 12, font().centred(16, ly), item_label(it->item), 16, newest ? l.accent : l.ink);
         kit::text(c, font(), log.x + 124, font().centred(16, ly), std::to_string(it->held_ms) + " ms", 16, l.muted, 1);
@@ -2511,8 +2836,12 @@ void HwTest::top_buttons(Canvas& c) const {
     if (stamped_) {
         draw_stamp(c, stamp_box(), 255);
     } else if (!flying()) {
-        kit::text(c, font(), stamp_box().x + stamp_box().w / 2, font().centred(20, stamp_box().y + stamp_box().h / 2),
-                  tr("Press every button on the list below"), 20, l.muted, 0);
+        const Box b = stamp_box();
+        const bool drifts = drifting() >= 0;
+        const std::string s = tr(drifts             ? "A stick does not rest in the middle"
+                                 : checklist_done() ? "Let go of the sticks for a moment"
+                                                    : "Press every button on the list below");
+        centred_lines(c, font(), b.x + b.w / 2, b.y + b.h / 2, s, 20, b.w, drifts ? bad : l.muted);
     }
     if (!lr_captured()) {
         hints(c, {{"L R", tr("Pages")}});
@@ -2745,6 +3074,11 @@ void HwTest::bottom_touch(Canvas& c) const {
             kit::text(c, font(), 320, font().centred(16, 258), tr("Slide a finger over the whole screen"), 16, l.muted,
                       0);
         }
+        if (stop_shown_) {
+            const int gw = 640 / grid_cols, gh = 480 / grid_rows;
+            tile(c, {stop_cell_ % grid_cols * gw + 3, stop_cell_ / grid_cols * gh + 3, gw - 6, gh - 6}, tr("Stop"),
+                 true, false);
+        }
         for (const auto& f : low.fingers) {
             play::disc(c, int(f.x), int(f.y), 10, l.accent);
         }
@@ -2876,10 +3210,10 @@ void HwTest::draw_sync(Canvas& c, Screen s) const {
 void HwTest::pattern_caption(Canvas& c) const {
     const auto& l = look();
     const uint32_t age = now() - pattern_at_;
-    if (age >= 1700) {
+    if (age >= caption_ms()) {
         return;
     }
-    const double a = age < 1200 ? 1 : 1 - (age - 1200) / 500.0;
+    const double a = std::min(1.0, (caption_ms() - age) / 500.0);
     const std::string s = tr(pattern_names[pattern_]) + "   " + n_of(pattern_ + 1, pattern_count);
     const int w = font().measure(s, 20) + 40;
     const int alpha = int(255 * std::clamp(a, 0.0, 1.0));
@@ -2911,6 +3245,13 @@ void HwTest::bottom_screens(Canvas& c) const {
     if (target_ != OnTop) {
         draw_pattern(c, pattern_);
         pattern_caption(c);
+        if (now() - pattern_at_ < caption_ms()) {
+            const double a = std::min(1.0, (caption_ms() - (now() - pattern_at_)) / 500.0);
+            const std::string s = font().fit(tr("Hold a finger here to go back"), 20, 580);
+            const int w = font().measure(s, 20) + 40, alpha = int(255 * std::clamp(a, 0.0, 1.0));
+            c.rounded_rect(320 - w / 2, 358, w, 44, 22, l.panel, alpha);
+            kit::text(c, font(), 320, font().centred(20, 380), s, 20, l.ink, 0, alpha);
+        }
         return;
     }
     // The patterns as swatches, the sync test last.
@@ -2947,6 +3288,7 @@ void HwTest::bottom_screens(Canvas& c) const {
         kit::text(c, font(), b.x + b.w / 2, font().centred(20, b.y + b.h / 2), tr(target_names[i]), 20,
                   i == target_ ? l.on_accent : l.muted, 0);
     }
+    draw_question(c);
     hints(c, {{"A", tr("Next")}, {"B", tr("Back")}, {"Y", tr("Screen")}, {"X", tr("Sync")}});
 }
 
@@ -3104,7 +3446,7 @@ void HwTest::bottom_sound(Canvas& c) const {
         }
     }
     if (!status.empty()) {
-        const Box s{24, 336, 592, 48};
+        const Box s{24, 322, 592, 44};
         play::sunken(c, l, s, 14);
         kit::text(c, font(), 320, font().centred(20, s.y + s.h / 2), font().fit(status, 20, s.w - 24), 20, ink, 0);
     }
@@ -3116,11 +3458,12 @@ void HwTest::bottom_sound(Canvas& c) const {
         jack = tr("Headphones: the jack cannot be read");
     }
     if (!jack.empty()) {
-        kit::text(c, font(), 320, font().centred(16, 408), font().fit(jack, 16, 592), 16,
+        kit::text(c, font(), 320, font().centred(16, 384), font().fit(jack, 16, 592), 16,
                   jack_.plugged ? l.accent : l.muted, 0);
     }
-    kit::text(c, font(), 320, font().centred(16, 436),
+    kit::text(c, font(), 320, font().centred(16, 406),
               font().fit(tr("Hear nothing? Turn the volume up with Volume +."), 16, 592), 16, l.muted, 0);
+    draw_question(c);
 }
 
 // ---- Rumble -----------------------------------------------------------------------------------------------------
@@ -3136,6 +3479,7 @@ void HwTest::top_rumble(Canvas& c) const {
         kit::text(c, font(), tl.x + tl.w / 2, font().centred(20, tl.y + tl.h / 2), tr("Tap a pattern below to feel it"),
                   20, l.muted, 0);
     } else if (level_ >= 0) {
+        kit::text(c, font(), 616, font().centred(16, 84), tr("Held rumble, as games use it"), 16, l.muted, 1);
         kit::text(c, font(), 24, font().centred(28, 84),
                   fill(tr("Rumble {0}%"), {std::to_string(rumble_levels[level_])}), 28, l.ink);
         const double p = std::clamp((now() - haptic_at_) / 600.0, 0.0, 1.0);
@@ -3180,18 +3524,17 @@ void HwTest::top_rumble(Canvas& c) const {
 }
 
 void HwTest::bottom_rumble(Canvas& c) const {
-    const auto& l = look();
     for (int i = 0; i < 4; i++) {
         tile(c, strength_box(i), std::to_string(strength_steps[i]) + "%", i == strength_, focused(100 + i), "", 0, 20);
     }
     for (int i = 0; i < pattern_total; i++) {
         tile(c, haptic_box(i), tr(haptic_name(i)), i == haptic_, focused(i), "", i == haptic_ ? .6 : 0, 16);
     }
-    kit::text(c, font(), 24, font().centred(16, 398), tr("Held rumble, as games use it"), 16, l.muted);
     for (int i = 0; i < 3; i++) {
         tile(c, level_box(i), fill(tr("Rumble {0}%"), {std::to_string(rumble_levels[i])}), i == level_,
              focused(200 + i), "", i == level_ ? .6 : 0, 20);
     }
+    draw_question(c);
 }
 
 // ---- Battery ----------------------------------------------------------------------------------------------------
@@ -3347,7 +3690,7 @@ void HwTest::top_report(Canvas& c) const {
     play::soft_round(c, p.x, p.y + 4, p.w, p.h, 10, l.shadow(), l.dark ? 80 : 26);
     const Rgb paper = l.dark ? play::mix(l.panel, l.background, 60) : play::mix(l.panel, Rgb{255, 253, 246}, 160);
     c.rounded_rect(p.x, p.y, p.w, p.h, 10, paper);
-    std::istringstream lines(report_text());
+    std::istringstream lines(shown_report());
     int y = p.y + 22, index = 0;
     bool more = false;
     for (std::string line; std::getline(lines, line); index++) {
@@ -3401,8 +3744,12 @@ void HwTest::bottom_report(Canvas& c) const {
         }
         play::card(c, l, b);
         kit::text(c, font(), b.x + 16, font().centred(20, b.y + b.h / 2), tr(check_names[i]), 20, l.ink);
-        kit::text(c, font(), b.x + 160, font().centred(16, b.y + b.h / 2), font().fit(detail(i, true), 16, 260), 16,
-                  l.muted);
+        const auto lines = two_lines(font(), detail(i, true), 16, 264);
+        int y = b.y + b.h / 2 - 9 * int(lines.size() - 1);
+        for (const auto& line : lines) {
+            kit::text(c, font(), b.x + 160, font().centred(16, y), line, 16, l.muted);
+            y += 18;
+        }
         const Box vb = verdict_box(i);
         const Rgb fill = v == 1 ? good : v == 2 ? bad : play::mix(l.panel, l.line, l.dark ? 110 : 60);
         play::raised(c, l, vb.x, vb.y, vb.w, vb.h, vb.h / 2, fill, 0, false);
@@ -3410,6 +3757,8 @@ void HwTest::bottom_report(Canvas& c) const {
                   v ? Rgb{255, 255, 255} : l.muted, 0);
     }
     tile(c, save_box(), tr("Save report"), true, focused(10), saved_path_.empty() ? "report.txt" : tr("saved"), 0, 24);
+    const bool end = report_scroll_ >= std::max(0, report_lines() - report_rows());
+    tile(c, more_box(), tr(end && report_scroll_ ? "Top" : "More"), false, focused(12), "", 0, 20);
     // Start over clears every result: the first press asks, a second one within three seconds does it.
     const bool asking = confirm_until_ && int32_t(confirm_until_ - now()) > 0;
     tile(c, restart_box(), asking ? tr("Press again") : tr("Start over"), asking, focused(11),

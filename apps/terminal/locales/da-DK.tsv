@@ -47,3 +47,10 @@ An SSH key lets this handheld sign in to your computers without a password.	En S
 Open a host, then Add my key: you type its password once, and never again.	Åbn en vært og vælg Tilføj min nøgle: du skriver adgangskoden én gang, og aldrig igen.
 The secret half never leaves the handheld.	Den hemmelige halvdel forlader aldrig den håndholdte.
 Scroll back	Rul tilbage
+Forget host key	Glem værtens nøgle
+Forget the key saved for this host?	Glem nøglen, der er gemt for denne vært?
+Only do this when you know why its key changed, for example a new installation. ssh then shows you the new key and asks.	Gør det kun, når du ved, hvorfor nøglen er ændret, for eksempel efter en ny installation. ssh viser dig så den nye nøgle og spørger.
+No key is saved for this host	Der er ingen gemt nøgle for denne vært
+Host key forgotten	Værtens nøgle er glemt
+Discard changes?	Kassér ændringer?
+Discard	Kassér

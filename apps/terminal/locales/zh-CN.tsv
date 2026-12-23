@@ -47,3 +47,10 @@ An SSH key lets this handheld sign in to your computers without a password.	有�
 Open a host, then Add my key: you type its password once, and never again.	打开一台主机并选择“添加我的密钥”：只需输入一次它的密码，以后再也不用。
 The secret half never leaves the handheld.	秘密的一半永远不会离开掌机。
 Scroll back	向上回滚
+Forget host key	忘记主机密钥
+Forget the key saved for this host?	忘记为此主机保存的密钥？
+Only do this when you know why its key changed, for example a new installation. ssh then shows you the new key and asks.	仅在你知道密钥为何改变时才这样做，例如重新安装之后。之后 ssh 会显示新密钥并询问你。
+No key is saved for this host	没有为此主机保存密钥
+Host key forgotten	已忘记主机密钥
+Discard changes?	放弃更改？
+Discard	放弃

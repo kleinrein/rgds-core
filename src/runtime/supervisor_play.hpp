@@ -74,6 +74,7 @@ inline const std::map<std::string, std::string>& FOLDER_SYSTEMS() {
                                                              {"c64", "c64"},
                                                              {"commodore", "c64"},
                                                              {"commodore 64", "c64"},
+                                                             {"3ds", "3ds"},
                                                              {"psp", "psp"},
                                                              {"ps2", "ps2"},
                                                              {"dc", "dc"},
@@ -200,6 +201,7 @@ inline const std::map<std::string, std::vector<std::string>>& FOLDER_EXTENSIONS(
     static const std::map<std::string, std::vector<std::string>> table = {
         {"md", {".bin"}},
         {"c64", {".tap", ".m3u"}},
+        {"3ds", {".cia"}}, // anywhere else a .cia is DSiWare
         {"psp", {".pbp", ".chd"}},
         {"ps2", {".iso", ".cso", ".isz", ".chd", ".cue", ".elf"}},
         {"dc", {".chd", ".cue", ".m3u"}},
@@ -568,17 +570,13 @@ inline Dict view_defaults(const fs::path& data, const std::string& system) {
 }
 
 inline void save_scale(const fs::path& data, const fs::path& rom, const std::string& scale) {
-    if (!tanuki::valid_scale(scale)) {
+    if (!tanuki::valid_choice(scale)) {
         throw LaunchError("unknown scale");
     }
     auto path = play_ini(data, rom);
     auto fields = read_dict(path);
     fields.set("schema", "1");
-    if (scale == "1") {
-        fields.erase("scale");
-    } else {
-        fields.set("scale", scale);
-    }
+    fields.set("scale", scale); // the default too: what it is may change, the player's choice does not
     make_dirs(path.parent_path());
     write_fields(path, fields.items);
 }

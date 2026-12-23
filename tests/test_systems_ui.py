@@ -366,7 +366,8 @@ class SystemsUITests(unittest.TestCase):
                 seconds=2
             )
             self.assertEqual(report['page'], PAGE_SHADER_PICKER, name)
-            self.assertEqual(report['shader_choices'], [-1, 0, 1, screen], name)
+            # 35 and 36 fit every system
+            self.assertEqual(report['shader_choices'], [-1, 0, 1, 35, 36, screen], name)
 
 
 if __name__ == '__main__':

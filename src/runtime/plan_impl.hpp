@@ -489,7 +489,17 @@ inline Env base_environment() {
                                   "RGDS_MANUAL_PREFERENCES",
                                   "RGDS_MANUAL_SETTINGS",
                                   "RGDS_NO_CHECKPOINTS",
-                                  "RGDS_ENGINE_3DS"};
+                                  "RGDS_ENGINE_3DS",
+                                  "RGDS_CTR_CONTENT",
+                                  "RGDS_CTR_PLAIN",
+                                  "RGDS_CHEAT_DB",
+                                  "RGDS_CHEAT_DIR",
+                                  "RGDS_CHEAT_SHARED",
+                                  "RGDS_CHEATS",
+                                  "RGDS_3DS_SCALE",
+                                  "RGDS_3DS_AUTO",
+                                  "RGDS_3DS_AUTO_FILE",
+                                  "RGDS_PLAYER_NAME"};
     for (auto it = env.begin(); it != env.end();) {
         auto& key = it->first;
         if (starts_with(key, "DSFLIP_") || starts_with(key, "DSHOOK_") || starts_with(key, "RAST") ||
@@ -621,8 +631,8 @@ inline std::optional<Plan> native_plan(const fs::path& data, const fs::path& rom
     }
     env["ZAKURO_FAST"] = "1";
     env["ZAKURO_KMS"] = "1";
-    env["ZAKURO_ROOT"] = S(build->parent_path().filename() == "games" ? build->parent_path().parent_path()
-                                                                      : build->parent_path());
+    env["ZAKURO_ROOT"] =
+        S(build->parent_path().filename() == "games" ? build->parent_path().parent_path() : build->parent_path());
     env["ZAKURO_DATA"] = S(saves);
     env["ZAKURO_RECOMPILED"] = S(*build / "title.so");
     env["ZAKURO_SHADER_MANIFEST"] = S(saves / "shaders.txt");
@@ -704,26 +714,96 @@ inline void check_3ds_file(const fs::path& rom) {
         return head->size() >= at + 4 && !head->compare(at, 4, want);
     };
     auto suffix = lower(S(rom.extension()));
+    std::optional<ctr_content::Cia> cia;
+    if (suffix == ".cia") {
+        cia = ctr_content::read_cia(rom);
+        if (cia && cia->fault == ctr_content::Fault::Encrypted) {
+            throw LaunchError("This file is encrypted. Copy the decrypted file instead.");
+        }
+    }
     bool whole = suffix == ".cci" || suffix == ".3ds" ? magic(0x100, "NCSD") && units(0x120) + units(0x124) <= size
                  : suffix == ".cxi"                   ? magic(0x100, "NCCH") && units(0x104) <= size
-                                                      : magic(0, "3DSX");
+                 : suffix == ".cia"
+                     ? cia && cia->kind == ctr_content::Kind::Game && cia->fault == ctr_content::Fault::None
+                     : magic(0, "3DSX");
     if (!whole) {
         throw LaunchError("This 3DS game file is damaged or incomplete: copy it to the card again");
     }
+}
+
+// emulators.wireless_3ds: does this start take a friend along (a fresh ticket from Nearby, and a profile that may)?
+inline bool wireless_3ds(const fs::path& data, const fs::path& rom, bool take) {
+    const bool friend_there = !play_together_friend(data).empty();
+    if (!play_together_ticket(data, rom, take) || !friend_there) {
+        return false;
+    }
+    const auto limits = read_fields(player_root(data) / "profile.ini");
+    const auto id = ctr_wireless::game_id(rom);
+    const auto engine = ctr_content::engine_folder();
+    return !id.empty() && (get(limits, "restricted") != "1" || get(limits, "wireless") == "1") &&
+           (ctr_wireless::tested(id) || (engine && ctr_content::engine_has(*engine, "wireless-any")));
+}
+
+// emulators.loads_resume_point: does this start want to go on from the point where the player left off?
+inline bool loads_resume_point(const fs::path& player, bool fresh_start) {
+    return !fresh_start && (getenv_opt("RGDS_FORCE_AUTOLOAD").value_or("") == "1" || policy(player).first);
+}
+
+// emulators.asks_nothing: a Little kid's profile, which the launcher starts games on without a question.
+inline bool asks_nothing(const fs::path& player) {
+    return get(read_fields(player / "profile.ini"), "simple") == "1";
+}
+
+// emulators.chosen_3ds_set: the update, extra content and mods this start uses. A point made with others is continued
+// with those, or not at all (a Little kid starts over, with no one to ask). run_once asks too, before save_guard::protect: the same files give the same answer.
+inline ctr_content::Set chosen_3ds_set(const fs::path& data, const fs::path& rom, const fs::path& identity,
+                                       bool fresh_start, bool wireless) {
+    const auto engine = ctr_content::engine_folder();
+    if (!engine || !ctr_content::engine_has(*engine, "content") || getenv_opt("RGDS_CTR_PLAIN").value_or("") == "1") {
+        return {};
+    }
+    const auto player = player_root(data);
+    const auto library = player / "library" / game_key(identity);
+    auto choices = ctr_content::read_choices(library / "addons.ini");
+    if (wireless) {
+        choices.mods_on.clear(); // both sides must be the same game
+    }
+    auto set = ctr_content::choose(ctr_content::find(rom, data / "cache/3ds-content.tsv"), choices);
+    const auto point = library / ("auto-" + PLAY_CORE + ".dss");
+    if (wireless || !loads_resume_point(player, fresh_start) || !ctr_content::differs(point, set)) {
+        return set;
+    }
+    const auto text = ctr_content::state_text(point);
+    if (!text) {
+        ctr_content::Set plain;
+        plain.extra = set.extra;
+        return plain;
+    }
+    const auto made = ctr_content::parse(*text, nullptr);
+    if (!made || !ctr_content::still_there(*made)) {
+        if (asks_nothing(player)) {
+            return set;
+        }
+        throw LaunchError("This game's update or mods are missing. Open Updates & mods in Game options.");
+    }
+    return *made;
+}
+
+// emulators.settled_scale: what Automatic starts with, the scale it settled on last time.
+inline std::string settled_scale(const fs::path& file) {
+    const auto quarters = parse_int(get(read_fields(file), "quarters", "8"));
+    return quarters && *quarters >= 4 && *quarters < 4 + (long long)tanuki::scales.size()
+               ? tanuki::scales[size_t(*quarters - 4)]
+               : "2";
 }
 
 // emulators.tanuki_plan: 3DS games on Tanuki3DS (SDL3, not on the bridge; it speaks the shared menu's files itself).
 inline Plan tanuki_plan(const fs::path& app, const fs::path& data, const fs::path& rom, bool prepare,
                         const fs::path& identity_in, bool fresh_start) {
     check_3ds_file(rom);
-    std::optional<fs::path> engine;
-    for (auto folder : {fs::path("/data/rgds/engines/tanuki3ds"), fs::path("/usr/share/rgds/engines/tanuki3ds")}) {
-        if (is_file(folder / "run.sh")) {
-            engine = folder;
-            break;
-        }
-    }
-    if (!engine) {
+    const auto engine = ctr_content::engine_folder();
+    // an engine from before .cia games answers one with its own game list
+    if (!engine || (lower(S(rom.extension())) == ".cia" && !ctr_content::engine_has(*engine, "content"))) {
         throw LaunchError("No emulator for 3DS games is installed on this handheld.");
     }
     auto identity = identity_in.empty() ? rom : identity_in;
@@ -750,25 +830,43 @@ inline Plan tanuki_plan(const fs::path& app, const fs::path& data, const fs::pat
     env["SPIKE_PANELS"] = "1";
     env["SPIKE_PIN"] = "1";
     env["MESA_NEW"] = "1";
-    auto [auto_load, auto_save] = policy(player);
-    if (getenv_opt("RGDS_FORCE_AUTOLOAD").value_or("") == "1") {
-        auto_load = true;
-    }
-    if (fresh_start) {
-        auto_load = false;
-    }
+    auto auto_load = loads_resume_point(player, fresh_start), auto_save = policy(player).second;
     const auto friend_key = play_together_friend(data);
     env.erase("RGDS_CTR_WIRELESS");
-    if (play_together_ticket(data, rom, prepare) && !friend_key.empty()) {
+    const bool wireless = wireless_3ds(data, rom, prepare);
+    const auto set = chosen_3ds_set(data, rom, identity, fresh_start, wireless);
+    if (wireless) {
+        env["RGDS_CTR_WIRELESS"] = ctr_wireless::game_id(rom, set.update ? set.update->version : 0);
+        env["RGDS_NO_CHECKPOINTS"] = "1";
+        env["RGDS_PLAY_LINK"] = friend_key;
+        env["RGDS_PLAY_LINK_FOLDER"] = S(player / "nearby");
+        env.erase("RGDS_NATIVE_AUTOLOAD");
+        auto_load = auto_save = false;
+        const auto name = ds_nickname(get(read_fields(player / "ds.ini"), "nickname"));
+        env["RGDS_PLAYER_NAME"] = name.empty() ? "RG DS Core" : name;
+    }
+    const auto content = data / "session/ctr-content.tsv";
+    if (prepare) {
+        unlink_missing_ok(content);
+    }
+    if (!set.empty()) {
+        env["RGDS_CTR_CONTENT"] = S(content);
+        if (prepare) {
+            atomic_write(content, ctr_content::text(set, ctr_content::game_title(rom)), false);
+        }
+    }
+    if (ctr_content::engine_has(*engine, "cheats")) {
+        const fs::path codes = "emulators/rgds-play/cheats/3ds";
         const auto limits = read_fields(player / "profile.ini");
-        const auto id = ctr_wireless::game_id(rom);
-        if (!id.empty() && (get(limits, "restricted") != "1" || get(limits, "wireless") == "1")) {
-            env["RGDS_CTR_WIRELESS"] = id;
-            env["RGDS_NO_CHECKPOINTS"] = "1";
-            env["RGDS_PLAY_LINK"] = friend_key;
-            env["RGDS_PLAY_LINK_FOLDER"] = S(player / "nearby");
-            env.erase("RGDS_NATIVE_AUTOLOAD");
-            auto_load = auto_save = false;
+        if (is_file(*engine / "cheats.db")) {
+            env["RGDS_CHEAT_DB"] = S(*engine / "cheats.db");
+        }
+        env["RGDS_CHEAT_DIR"] = S(player / codes);
+        if (!is_owner(player)) {
+            env["RGDS_CHEAT_SHARED"] = S(device_root(player) / codes);
+        }
+        if (wireless || (get(limits, "restricted") == "1" && get(limits, "cheats") != "1")) {
+            env["RGDS_CHEATS"] = "0";
         }
     }
     auto autostate = player / "library" / game_key(identity) / "auto-rgds-play.dss";
@@ -778,7 +876,7 @@ inline Plan tanuki_plan(const fs::path& app, const fs::path& data, const fs::pat
     env["RGDS_AUTOSAVE"] = auto_save ? "1" : "0";
     env["RGDS_SHARED_MENU"] = "1";
     env["RGDS_MENU_LIVE"] = "1";
-    if (auto_load && is_file(autostate)) {
+    if (auto_load && is_file(autostate) && !ctr_content::differs(autostate, set)) {
         env["RGDS_NATIVE_AUTOLOAD"] = "1";
     }
     // the game's Graphics page, the volume bar and the FPS counter
@@ -798,6 +896,15 @@ inline Plan tanuki_plan(const fs::path& app, const fs::path& data, const fs::pat
                            std::to_string(index_of(SECONDS, shown.second)) + " " + std::to_string(shader) + " " +
                            shown.frame;
     env["RGDS_3DS_SCALE"] = shown.scale;
+    if (shown.scale == "auto") {
+        const auto settled = player / "library" / game_key(identity) / "scale.auto";
+        const bool able = ctr_content::engine_has(*engine, "auto-scale");
+        env["RGDS_3DS_SCALE"] = able ? settled_scale(settled) : "1";
+        if (able) {
+            env["RGDS_3DS_AUTO"] = "1";
+            env["RGDS_3DS_AUTO_FILE"] = S(settled);
+        }
+    }
     Plan plan;
     plan.command = {"nice", "-n", "-5", "sh", S(*engine / "run.sh"), S(rom)};
     plan.cwd = S(home);
@@ -1349,7 +1456,7 @@ inline Plan launch_plan(const std::string& core, const fs::path& app, const fs::
             std::string bios = bios_it == LIBRETRO_SYSTEM_DIRS.end() ? "/data/rgds/bios" : bios_it->second;
             if (ps2) {
                 ps2_environment(env, *ps2);
-                bios = S(ps2_system(*ps2, data, player, prepare));
+                bios = S(ps2_system(*ps2, data, player, rom, player / "library" / key, prepare));
             } else if (prepare) {
                 provide_system_files(system, bios);
             }
@@ -1359,7 +1466,8 @@ inline Plan launch_plan(const std::string& core, const fs::path& app, const fs::
         // the launcher's Theme & display (and language, time format) for the second screen
         command.push_back("--preferences");
         command.push_back(S(player / "preferences.ini"));
-        for (auto s : {"gba", "gb", "nes", "snes", "sms", "md", "n64", "zx", "zxnext", "c64", "gw", "scummvm", "arcade"}) {
+        for (auto s :
+             {"gba", "gb", "nes", "snes", "sms", "md", "n64", "zx", "zxnext", "c64", "gw", "scummvm", "arcade"}) {
             command.push_back("--profiles");
             command.push_back(S(py_parent(binary) / "profiles" / s));
         }

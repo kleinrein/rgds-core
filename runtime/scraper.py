@@ -366,8 +366,19 @@ def system_games(entries):
         result.update(
             p.resolve() for p in root.rglob("*") if p.is_file() and not p.is_symlink() and p.suffix.lower() in suffixes
             and not (system == "pico8" and p.parent.name.lower() == "imgs")
+            and not (system == "3ds" and ctr_addon(root, p))
         )
     return sorted(result)
+
+
+def ctr_addon(root, path):
+    """An update, extra content or part of a mod, not a game (model.hpp leaves the same ones out of the library)."""
+    folders = path.relative_to(root).parts[:-1]
+    if folders and folders[0].lower() in ("updates", "mods"): return True
+    if path.suffix.lower() != ".cia": return False
+    import ctr_content
+    found = ctr_content.read_cia(path)
+    return not found or found.kind != ctr_content.GAME
 
 
 def games(roots):

@@ -465,10 +465,12 @@ void App::footer_button(SDL_Renderer* r, int x, int y, int w, const std::string&
         }
     }
     const std::string value = locale.text(text);
-    raw_label_colour(r, value, tx, centred_label_y(value, 20, y + 20 + sink), 20, ink,
-                     w - (badge.empty() ? 36
-                          : primary     ? 58
-                                        : 60));
+    const int room = w - (badge.empty() ? 36 : primary ? 58 : 60);
+    int size = 20;
+    while (size > 14 && label_width(value, size, false) > room) {
+        size -= 2; // long translations step down before they clip
+    }
+    raw_label_colour(r, value, tx, centred_label_y(value, size, y + 20 + sink), size, ink, room);
 }
 
 void App::blend_rect(SDL_Renderer* r, int x, int y, int w, int h, Color c, int alpha) {

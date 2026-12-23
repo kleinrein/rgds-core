@@ -3,6 +3,7 @@
 Saves live under `userdata/` and survive application updates.
 
 [Two kinds of save](#two-kinds-of-save) · [Checkpoints and starting](#checkpoints-and-starting) ·
+[Save points and other files](#save-points-and-other-files) · [Low memory](#when-memory-runs-low) ·
 [Save gallery and backup](#save-gallery-importexport-and-backup) · [Resume after power off](#resume-after-power-off) ·
 [Locations](#locations) · [Importing by hand](#before-attempting-a-manual-import) · [How it works](#how-it-works)
 
@@ -23,6 +24,30 @@ command as well: a successful menu save proves a state file was written, not tha
 - **When a game starts:** Continue, Ask each time, or From the start. Each system can choose its own
   (`system-defaults/<system>.ini`, `start=continue|ask|over`).
 - **Save when you leave:** auto-save on Return home.
+
+After [playing together](NETWORK.md#playing-together) for a minute or more, an older checkpoint would undo what you did.
+The next start asks whether to continue from it or start over, until you save a newer one.
+
+## Save points and other files
+
+A 3DS checkpoint fits only the [updates and mods](3DS.md#updates-extra-content-and-mods) it was made with. **This is
+new and not tried on a handheld yet.**
+
+- When you have changed them, the start asks: **Continue as it was**, or **Start with the new files** from the title
+  screen. Neither touches your in-game saves.
+- The checkpoint is kept with the copies before launch before anything can replace it.
+- If the files it needs are gone, the game does not start and says so. Put them back, or start with the
+  new files. A Little kid's profile, which is asked nothing, starts with the new files.
+- A gallery slot made with other files is refused before anything is saved or loaded.
+- New extra content never gets in the way. Removing extra content the checkpoint uses does.
+- A game without updates, extra content and mods saves exactly as before, so an older version can still read it. A
+  checkpoint made with them needs this version or later. An older one sets it aside without loading it.
+
+## When memory runs low
+
+**New, not tried on a handheld yet.** A heavy game can use up the memory. The handheld then saves the game and returns
+to Home instead of letting it be stopped. Press A on the game to go on. If the checkpoint fails, or the game keeps none,
+it goes on and asks you to save in the game.
 
 ## Save gallery, import/export and backup
 
@@ -67,9 +92,12 @@ both are shared by all profiles.
 | DSiWare | `.../saves/<GAMECODE>.pub` and `.prv`, photos in `saves/dsi-photos`, SD card in `.../dsi-sd/` |
 | GBA, GB and other RG DS Play systems | `emulators/rgds-play/saves/<system>/`, states in `emulators/rgds-play/states/` |
 | PS1 memory cards | `emulators/rgds-play/*.mcd` |
-| PlayStation 2 | `emulators/rgds-play/home/Play Data Files/vfs/mc0/` and `mc1/` (in-game saves only) |
+| PlayStation 2 (`.iso`, `.cso`, `.chd`, `.elf`) | `emulators/rgds-play/armsx2/memcards/` (in-game saves only) |
+| PlayStation 2 (other formats, Play!) | `emulators/rgds-play/home/Play Data Files/vfs/mc0/` and `mc1/` (in-game saves only) |
 | PSP | `emulators/rgds-play/PSP/SAVEDATA/`, states in `PSP/PPSSPP_STATE/` |
 | 3DS (Tanuki3DS) | `emulators/rgds-play/3ds/.local/share/Tanuki3DS/3ds/{savedata,extdata,sdmc}` |
+| 3DS updates and mods that are on | `library/<game key>/addons.ini` (nothing there means the usual choice) |
+| 3DS cheats, your own and which are on | `emulators/rgds-play/cheats/3ds/` |
 | 3DS ([Pocket Native](3DS.md#pocket-native)) | `emulators/pocket-native/<title id>/` (save in the game, no RG DS checkpoints) |
 | Auto-save checkpoint | `library/<game key>/auto-<engine>.dss` |
 | Gallery slots | `library/<game key>/slots/` |
@@ -95,7 +123,16 @@ they are included in backups.
   and the game starts normally.
 - The **game key** comes from the game's path (the ZIP's path for archives). Renaming or moving a game changes it.
 - Replaced native manual slots are kept in `library/<game key>/manual-state-backups/<engine>/`.
+- **3DS:** a checkpoint made with updates, extra content or mods carries the list of them at its end
+  (`src/platform/ctr_content.hpp`). The menus and the start compare it with the files that are on, and the engine checks
+  again before it changes anything.
+- **After a session** `library/<game key>/session.ini` holds the time it ended. A checkpoint older than that is not
+  loaded without asking. The next checkpoint removes the file.
+- **Low memory** (`src/runtime/memory_guard.hpp`): three readings in a row with less than 128 MiB available, and swap
+  missing, nearly full or the system stalling. Nothing in the first 20 s of a game. If the save fails, the game goes
+  on, and the next try waits until 192 MiB were available again or half of what was left is gone.
 - Slot objects are immutable, checked by SHA-256 and never pruned.
 - **Copies before launch** (`runtime/save_guard.py`): the last 10 distinct in-game saves and 2 resume points per game,
-  plus those found by each of the last 4 updates. `save_guard.py DATA` lists them; `save_guard.py DATA restore C` puts
+  plus those found by each of the last 4 updates and, for 3DS, before each of the last 4 changes of updates or mods
+  (`content-…`). `save_guard.py DATA` lists them; `save_guard.py DATA restore C` puts
   one back.

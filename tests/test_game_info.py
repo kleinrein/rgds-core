@@ -9,6 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'runtime'))
+sys.path.insert(1, str(Path(__file__).resolve().parent))
 import game_info
 import public_artwork as art
 import scraper
@@ -107,6 +108,15 @@ class GameInfoTests(unittest.TestCase):
         path = self.root / name
         path.write_bytes(bytes(header))
         return path
+
+    def test_a_3ds_cia_is_known_by_its_product_code_too(self):
+        import ctr_fixture
+        program = bytearray(ctr_fixture.ncch(ctr_fixture.MK7))
+        program[0x150:0x15A] = b'CTR-P-AMKP'
+        path = self.root / '3ds/0004000000030700.cia'
+        path.parent.mkdir()
+        path.write_bytes(ctr_fixture.cia(ctr_fixture.MK7, contents=[(0, bytes(program))]))
+        self.assertEqual(art.rom_identity(path), ('3ds', '0004000000030700', 'AMKP'))
 
     def test_a_3ds_game_is_known_by_its_product_code_not_its_file_name(self):
         self.assertEqual(art.rom_identity(self.rom_3ds()), ('3ds', 'mk7', 'AMKP'))

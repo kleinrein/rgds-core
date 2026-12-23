@@ -7,6 +7,7 @@ void App::open_game_options() {
         return; // a tool, no options
     }
     game_preferences = library_cache.options(model.games[model.selected], true);
+    ctr_options_opened();
     status.clear();
     settings.page = Page::GameOptions;
     settings.focus = 0;
@@ -42,11 +43,6 @@ void App::change_game_option(int delta, bool toggle) {
         return;
     }
     apply_game_preferences(next, "Game options saved");
-}
-
-bool App::engine_3ds_row() const {
-    return !o.game_menu && !model.games.empty() && other_system_selected() &&
-           model.games[size_t(model.selected)].system == "3ds";
 }
 
 std::string App::engine_3ds_name() {

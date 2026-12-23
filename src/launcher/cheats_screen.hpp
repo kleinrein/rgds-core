@@ -42,8 +42,11 @@ std::string App::cheats_note() const {
 }
 
 std::string App::cheat_group_name(int group) const {
-    return group < 0 || group >= int(cheat_groups.size()) ? locale.text("Other cheats")
-                                                          : cheat_groups[size_t(group)].name;
+    if (group < 0 || group >= int(cheat_groups.size())) {
+        return locale.text("Other cheats");
+    }
+    const auto& name = cheat_groups[size_t(group)].name;
+    return name == "Your codes" ? locale.text(name) : name; // the 3DS engine's name for a player's own codes
 }
 
 std::string App::cheats_title() const {
@@ -137,6 +140,7 @@ void App::load_cheats() {
     cheat_codes.clear();
     cheat_groups.clear();
     cheat_group_order.clear();
+    cheats_held = false;
     auto path = o.data / "session/emulator.control.cheats";
     if (o.preview && !fs::exists(path) && cheats_engine()) {
         cheat_groups = {{"Coins", true}, {"Movement", false}};
@@ -148,6 +152,7 @@ void App::load_cheats() {
                        {"Moon jump", "Press B again in the air.", 1, 0}};
     } else {
         auto value = fields(path);
+        cheats_held = value["held"] == "1";
         const int count = std::clamp(std::atoi(value["count"].c_str()), 0, 100000),
                   groups = std::clamp(std::atoi(value["groups"].c_str()), 0, 10000);
         for (int g = 0; g < groups; g++) {
@@ -182,6 +187,8 @@ void App::open_cheats() {
             "Cheats",
             locale.text(
                 !cheats_engine() ? "Cheats are available when a game runs with DSCore or RG DS Play."
+                : play_system() == "3ds" && engine_3ds_has("cheats")
+                    ? "No cheats were found for this game. Send a code file from Updates & mods in Game options."
                 : !experimental_game()
                     ? "No cheats were found for this game. Put its cheat file (GAME.cht, as RetroArch uses) beside "
                       "the game or in userdata/play/cheats, then start the game again."
@@ -195,6 +202,9 @@ void App::open_cheats() {
     cheat_view = CheatView::Groups;
     cheat_query.clear();
     cheat_home_view();
+    if (cheats_held) {
+        toast("Cheats were turned off because the game stopped.", toast::Severity::Warning);
+    }
 }
 
 void App::cheat_move(int step) {
@@ -376,7 +386,7 @@ void App::cheats_top(SDL_Renderer* r, int y) {
             const auto& code = cheat_codes[size_t(row.index)];
             raw_wrapped(r, code.name, 46, y + 124, 26, 548, 2);
             if (!code.description.empty()) {
-                raw_wrapped(r, code.description, 46, y + 186, 18, 548, 2);
+                raw_wrapped(r, locale.text(code.description), 46, y + 186, 18, 548, 2);
             } else {
                 label(r,
                       code.state < 0 ? "A note from the database; nothing to turn on."

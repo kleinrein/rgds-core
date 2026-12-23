@@ -65,6 +65,7 @@ KidHome ticket heart top left 120 74 0 -65 0
 QuickMenu ticket games top left 82 74 0 -65 0
 LeaveGame ticket shutdown top left 66 74 0 -65 0
 GameOptions ticket games top left 106 74 0 -65 0
+GameAddons ticket games top left 106 74 0 -65 0
 GameSwitcher ticket games top left 82 74 0 -65 0
 Rewind ticket motion top left 82 74 0 -65 0
 Cheats ticket game top left 66 74 0 -65 0

@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Mines. The top panel shows the whole field, the mines left and the time, with the part the lower panel shows
 // outlined (a tap there on the RG DS brings that part down). The bottom panel is a zoomed window you open and flag
-// in: A opens (or chords on a number), X flags; by touch a tap opens, a long press or the Flag tool flags, a drag
-// moves the window. The first cell opened is never a mine and always opens an area. An opened area spreads outward
-// on both panels at once; a mine shakes both panels, the bottom first and the top after it, across the hinge.
+// in: A opens (or chords on a number), X flags, Y swaps what A and a tap do; by touch a tap opens, a long press or the
+// Flag tool flags, a drag moves the window. The first cell opened is never a mine and always opens an area. An opened
+// area spreads outward on both panels at once; a mine shakes both panels, the bottom first and the top after it, across
+// the hinge.
 //
 // mine::Field is the rules alone, for the self-test.
 #pragma once
@@ -231,10 +232,18 @@ public:
     double seconds() const override { return elapsed; }
 
     void enter() override {
-        if (f.state.empty()) {
+        if (f.state.empty() || ((f.lost || f.won()) && !restore_result_)) {
             new_game(false);
         }
         h.redraw();
+    }
+
+    void leave() override {
+        menu_.open = false;
+        result_ = Result{};
+        result_at_ = shake_ = 0;
+        restore_result_ = false;
+        h.rumble(0);
     }
 
     void load(const kit::Store& s) override {
@@ -268,6 +277,7 @@ public:
     }
 
     void update(const kit::Input& in, double dt) override {
+        const double played = play_clock_.step(h.now());
         if (restore_result_) {
             restore_result_ = false;
             show_result(false);
@@ -301,18 +311,24 @@ public:
                 h.set_sounds(menu_.item("sounds")->choice == 0);
                 h.save_soon();
             } else if (id == "new") {
+                if (in_progress()) {
+                    menu_.ask_new(h);
+                } else {
+                    new_game(true);
+                }
+            } else if (id == "drop") {
                 new_game(true);
             } else if (id == "games") {
                 h.go_hub();
             }
             return;
         }
-        tick(dt);
+        if (f.lost || f.won()) {
+            return; // the result card is on its way
+        }
+        tick(played);
         if (in.pressed(Button::Start)) {
             return open_menu();
-        }
-        if (f.lost || f.won()) {
-            return;
         }
         buttons(in);
         touch(in);
@@ -341,6 +357,7 @@ public:
         elapsed = 0;
         result_ = Result{};
         result_at_ = 0;
+        restore_result_ = false;
         cur_ = f.h / 2 * f.w + f.w / 2;
         const Geo g = geo();
         vx_ = (f.w - g.cols) / 2;
@@ -476,12 +493,12 @@ private:
         clamp_view();
     }
 
-    void tick(double dt) {
-        if (!f.placed || f.lost || f.won()) {
+    void tick(double played) {
+        if (!f.placed) {
             return;
         }
         const int before = int(elapsed);
-        elapsed += std::min(dt, .5);
+        elapsed += played;
         if (int(elapsed) != before) {
             h.redraw(Screen::Top);
         }
@@ -605,6 +622,16 @@ private:
         }
         show_focus_ = true;
         int x = cur_ % f.w, y = cur_ / f.w;
+        const Geo g = geo();
+        const bool away = x < vx_ || x > vx_ + g.cols - 1 || y < vy_ || y > vy_ + g.rows - 1;
+        if (away && any_pressed(in, {Button::Up, Button::Down, Button::Left, Button::Right, Button::L, Button::R,
+                                     Button::A, Button::X})) {
+            // Moved out of sight by a finger: the first press only brings the cursor back.
+            follow_cursor();
+            h.haptic(kit::App::Haptic::Tick);
+            h.redraw();
+            return;
+        }
         const int ox = x, oy = y;
         if (in.pressed(Button::Left)) {
             x--;
@@ -633,7 +660,7 @@ private:
             h.redraw();
         }
         if (in.pressed(Button::A)) {
-            act(cur_, false);
+            act(cur_, flag_mode_ && f.state[size_t(cur_)] != mine::Open); // the tool lit below, as a tap
         }
         if (in.pressed(Button::X)) {
             act(cur_, true);
@@ -858,7 +885,11 @@ inline void MinesView::draw_top(Canvas& c) {
     if (menu_.open || result_.shown) {
         hints = {{"A", h.tr("Choose")}, {"B", h.tr("Back")}};
     } else {
-        hints = {{"A", h.tr("Open")}, {"X", h.tr("Flag")}, {"L R", h.tr("Jump")}, {"START", h.tr("Menu")}};
+        hints = {{"A", flag_mode_ ? h.tr("Flag") : h.tr("Open")},
+                 {"X", h.tr("Flag")},
+                 {"Y", h.tr("Tool")},
+                 {"L R", h.tr("Jump")},
+                 {"START", h.tr("Menu")}};
     }
     kit::key_hints(c, l, h.font(), 320, 464, hints, 0, 16);
 }
@@ -923,8 +954,7 @@ inline void MinesView::draw_bottom(Canvas& c) {
         kit::text(c, h.font(), b.x + 46, h.font().centred(size, b.y + 28), h.font().fit(word, size, b.w - 50), size,
                   ink);
     }
-    kit::text(c, h.font(), 420, h.font().centred(16, 442), h.font().fit(h.tr("Hold a cell to flag it"), 16, 260), 16,
-              l.muted, 0);
+    note_text(c, h, 420, 442, 260, h.tr("Hold a cell to flag it"), 0);
     tool_button(c, h, tool_box(2), Glyph::Menu, "", false);
     menu_.draw(c, h);
     result_.draw(c, h, kit::ease_out(appear_));

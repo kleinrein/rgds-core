@@ -8,11 +8,16 @@ does not build on a case-insensitive macOS mount), and copies the image to .cach
 The first build takes hours (toolchain, kernel, Mesa); later ones only redo what changed.
 
   own_os_build.py [--release dist/RGDS-<version>.zip] [--stage-only] [--slot-only] [--reconfigure] [--jobs N]
-                  [--no-3ds] [-- make target...]
+                  [--no-3ds] [--plain-3ds] [--no-ps2] [-- make target...]
 
 The 3DS engine (Tanuki3DS) comes from build/engines/tanuki3ds, which tools/tanuki3ds/stage_engine.py fills; the
 image goes to /usr/share/rgds/engines/tanuki3ds. Without it the build stops: 0.9.0 went out with no 3DS engine
-because it was only ever on the owner's data partition. --no-3ds builds an image without 3DS games on purpose.
+because it was only ever on the owner's data partition. --no-3ds builds an image without 3DS games on purpose. An
+engine without updates and mods, cheats, Automatic resolution or wireless for every game, or without the cheat list,
+stops the build as well: the menus would hide what is missing. --plain-3ds takes it anyway.
+
+The PS2 engine (ARMSX2) comes from build/engines/armsx2, which tools/armsx2/stage_engine.py fills, and goes to
+/usr/share/rgds/engines/armsx2. Without it the build stops too; --no-ps2 leaves it out, and PS2 games use Play!.
 
 --slot-only builds what tools/own_os_push.py writes (root filesystem, kernel, device trees) without the two SD card
 images, and removes the cached ones so own_os_release.py cannot pick up a card from an older build.
@@ -46,8 +51,11 @@ def run(*args, **kwargs):
 
 TANUKI = ROOT / 'build/engines/tanuki3ds'
 
+# What the menus offer for 3DS games: an engine without one of these lines hides it, with no error anywhere.
+TANUKI_FEATURES = ('content', 'cheats', 'auto-scale', 'wireless-any')
 
-def stage_tanuki(stage_dir, skip):
+
+def stage_tanuki(stage_dir, skip, plain=False):
     """The 3DS engine for /usr/share/rgds/engines/tanuki3ds, exactly the files its engine.json lists."""
     record = TANUKI / 'engine.json'
     if skip:
@@ -71,6 +79,15 @@ def stage_tanuki(stage_dir, skip):
     for flag in re.findall(rb'\b(SPIKE_[A-Z_]+)=1\b', wrapper):
         if flag + b'\0' not in binary:
             raise SystemExit(f'Tanuki3DS lacks {flag.decode()}: rebuild and stage the matching renderer.')
+    said = (TANUKI / 'features').read_text().splitlines() if 'features' in files else []
+    lacks = [name for name in TANUKI_FEATURES if f'{name} 1' not in said]
+    lacks += [name for name in ('cheats.db', 'cheats.LICENSE') if name not in files]
+    if lacks and not plain:
+        raise SystemExit(
+            f'The staged 3DS engine lacks {", ".join(lacks)}: stage a bundle from tools/tanuki3ds/bundle-tanuki.sh '
+            '(or --plain-3ds on purpose, for an image whose 3DS games have no updates, mods or cheats).'
+        )
+    if lacks: print(f'warning: --plain-3ds, the 3DS engine lacks {", ".join(lacks)}', flush=True)
     target = stage_dir / 'engines/tanuki3ds'
     for name in (*files, 'engine.json'):
         (target / name).parent.mkdir(parents=True, exist_ok=True)
@@ -111,20 +128,53 @@ def stage_pocket_native(stage_dir):
     print(f'Pocket Native from build/engines/pocket-native ({len(files)} files, {size >> 20} MB)', flush=True)
 
 
+ARMSX2 = ROOT / 'build/engines/armsx2'
+
+
+def stage_ps2(stage_dir, skip):
+    """The PS2 engine for /usr/share/rgds/engines/armsx2, exactly the files its engine.json lists. Its source archive
+    is staged with it and leaves in move_sources."""
+    record = ARMSX2 / 'engine.json'
+    if skip:
+        print('warning: --no-ps2, PS2 games in this image use Play!', flush=True)
+        return
+    if not record.is_file():
+        raise SystemExit('No PS2 engine staged: run tools/armsx2/stage_engine.py first (or --no-ps2 on purpose).')
+    files = json.loads(record.read_text())['files']
+    for name, digest in files.items():
+        source = ARMSX2 / name
+        if not source.is_file() or hashlib.sha256(source.read_bytes()).hexdigest() != digest:
+            raise SystemExit(f'build/engines/armsx2/{name} does not match engine.json: stage it again.')
+    if 'source.tar.gz' not in files:
+        raise SystemExit('The PS2 engine has no source archive: stage it again.')
+    target = stage_dir / 'engines/armsx2'
+    for name in (*files, 'engine.json'):
+        (target / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ARMSX2 / name, target / name)
+    size = sum((ARMSX2 / name).stat().st_size for name in files if name != 'source.tar.gz')
+    print(f'PS2 engine from build/engines/armsx2 ({len(files) - 1} files, {size >> 20} MB)', flush=True)
+
+
 SOURCES = ROOT / 'build/os-stage/sources'
 
 
-def move_sources(app):
+def move_sources(app, engines=None):
     """The engines' and Samba's corresponding source archives (about 190 MB, already compressed) leave the image:
     own_os_release.py publishes them as RG-DS-OS-<version>-sources.tar beside the image and the update on the same
-    release, and SOURCES.md in the release says so, with each archive's SHA-256. The root slot is 768 MiB."""
+    release, and SOURCES.md in the release says so, with each archive's SHA-256. The root slot is 768 MiB. `engines` is
+    the folder of engines beside the release (stage_ps2); their archives are listed as engines/..."""
     if SOURCES.exists():
         shutil.rmtree(SOURCES)
     SOURCES.mkdir(parents=True)
     shutil.copy2(ROOT / 'THIRD_PARTY.md', app / 'THIRD_PARTY.md')  # this tree's, which says where the sources went
     moved = {}
-    for path in sorted(app.rglob('*source.tar.gz')):
-        name = path.relative_to(app).as_posix()
+    found = [(path.relative_to(app).as_posix(), path) for path in sorted(app.rglob('*source.tar.gz'))]
+    if engines:
+        found += [
+            ('engines/' + path.relative_to(engines).as_posix(), path)
+            for path in sorted(engines.rglob('*source.tar.gz'))
+        ]
+    for name, path in found:
         target = SOURCES / name
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.move(path, target)
@@ -134,7 +184,7 @@ def move_sources(app):
     (app / 'SOURCES.md').write_text(
         '# Corresponding source\n\n'
         'The complete source of the GPL, LGPL and MPL programs in this release (DSCore, RG DS Play with mGBA and its\n'
-        'libretro front end, the PanVK Vulkan driver from Mesa, Samba), with the build recipes and patches, is\n'
+        'libretro front end, the PanVK Vulkan driver from Mesa, Samba, ARMSX2), with the build recipes and patches, is\n'
         f'published with it as `RG-DS-OS-{version}-sources.tar` on https://github.com/{repo}/releases/tag/v{version}\n'
         '(the same place as the image and the update). It holds these archives, at these paths:\n\n' +
         ''.join(f'- `{name}` sha256 `{digest}`\n' for name, digest in moved.items()) +
@@ -145,7 +195,7 @@ def move_sources(app):
     return moved
 
 
-def stage(release, no_3ds=False):
+def stage(release, no_3ds=False, no_ps2=False, plain_3ds=False):
     launcher = ROOT / 'build/device/rgds-launcher'
     if not launcher.is_file():
         raise SystemExit('No device build: run tools/build.py device first.')
@@ -244,7 +294,8 @@ def stage(release, no_3ds=False):
     (STAGE / 'panvk').mkdir()
     shutil.copy2(driver, STAGE / 'panvk' / driver.name)
     shutil.copy2(app / 'emulators/rgds-experimental/lib/libzstd.so.1', STAGE / 'panvk/libzstd.so.1')
-    sources = move_sources(app)
+    stage_ps2(STAGE, no_ps2)
+    sources = move_sources(app, STAGE / 'engines')
     # A release of its own: emulator launches verify every file against manifest.json, and the folder is named after
     # the build (runtime/activate.py), so the image installs it as /usr/share/rgds/releases/<build>.
     manifest = json.loads((app / 'manifest.json').read_text())
@@ -259,7 +310,7 @@ def stage(release, no_3ds=False):
     (app / 'manifest.json').write_text(json.dumps(manifest, indent=2, sort_keys=True) + '\n')
     (STAGE / 'build-id').write_text(build + '\n')
     (SOURCES / 'sources.json').write_text(json.dumps(dict(build=build, files=sources), indent=2, sort_keys=True) + '\n')
-    stage_tanuki(STAGE, no_3ds)
+    stage_tanuki(STAGE, no_3ds, plain_3ds)
     if not no_3ds: stage_pocket_native(STAGE)
     print(f'staged {build} in {app} from {release.name} + this checkout', flush=True)
 
@@ -329,6 +380,12 @@ def native(args):
     if not args.no_3ds:
         if not (engine / 'run.sh').is_file(): raise SystemExit('The image has no 3DS engine.')
         shutil.copy2(engine / 'engine.json', target / 'tanuki3ds.json')
+    # the PS2 engine's record, for the same check
+    engine = out / 'target/usr/share/rgds/engines/armsx2'
+    (target / 'armsx2.json').unlink(missing_ok=True)
+    if not args.no_ps2:
+        if not (engine / 'core.so').is_file(): raise SystemExit('The image has no PS2 engine.')
+        shutil.copy2(engine / 'engine.json', target / 'armsx2.json')
     # the card for both handhelds, and the one fixed to the RG DS Plus (board/rgds/post-image.sh)
     images = [out / 'images/rgds-os.img.gz', out / 'images/rgds-os-plus.img.gz']
     for image in images:
@@ -413,9 +470,8 @@ def kernel_config_drift(out, kernel_config=None):
 
 def scummvm_needs_rebuild(out):
     usr = out / 'target/usr'
-    return (usr / 'lib/libretro/scummvm_libretro.so').is_file() and not (
-        usr / 'share/libretro/scummvm/extra/neverhood.dat'
-    ).is_file()
+    return (usr / 'lib/libretro/scummvm_libretro.so'
+            ).is_file() and not (usr / 'share/libretro/scummvm/extra/neverhood.dat').is_file()
 
 
 def check_cores(out):
@@ -453,6 +509,8 @@ def main():
     parser.add_argument('--jobs', type=int, default=6)
     parser.add_argument('--reconfigure', action='store_true', help='regenerate output/rgds-os/.config')
     parser.add_argument('--no-3ds', action='store_true', help='build without the 3DS engine on purpose')
+    parser.add_argument('--plain-3ds', action='store_true', help='take a 3DS engine without the newer features')
+    parser.add_argument('--no-ps2', action='store_true', help='build without the PS2 engine (ARMSX2) on purpose')
     parser.add_argument('targets', nargs='*', help='Buildroot make targets instead of the whole image')
     args = parser.parse_args()
     if args.native:
@@ -461,7 +519,7 @@ def main():
         release = args.release or ROOT / 'dist' / (ROOT / 'dist/latest.txt').read_text().strip()
         if release.suffix != '.zip':
             release = release.with_name(release.name + '.zip')
-        stage(release, args.no_3ds)
+        stage(release, args.no_3ds, args.no_ps2, args.plain_3ds)
         if args.stage_only:
             return
         # The Flash core (play/ruffle) is cross-built here, not in Buildroot (its Rust is too old for Ruffle):
@@ -477,6 +535,8 @@ def main():
             *(['--reconfigure'] if args.reconfigure else []),
             *(['--slot-only'] if args.slot_only else []),
             *(['--no-3ds'] if args.no_3ds else []),
+            *(['--plain-3ds'] if args.plain_3ds else []),
+            *(['--no-ps2'] if args.no_ps2 else []),
             *args.targets,
             env=env
         )

@@ -21,13 +21,15 @@ the lower one.
 | X | Classic screen: the pale green phone display |
 
 An apple scores the speed. After every fifth, a beetle appears briefly and is worth more the sooner you catch it. A
-sleeping or closed handheld pauses the game. With Animations off the snake steps cell by cell.
+sleeping or closed handheld pauses the game. A game in play is saved when Snake closes and comes back paused;
+changing the speed or walls then asks before ending it. After 30 s untouched the ready screen stops moving. With Animations off the snake steps cell by cell.
 
 ## Developing
 
 - `src/snake_game.hpp` is the game (pure C++); `src/main.cpp` draws and handles input; `locales/` has 23 languages;
   `make_icon.py` makes the icon.
-- State is `state.ini` in the app's data folder: `speed`, `walls`, `classic`, `best`, `best_walls`. An old
+- State is `state.ini` in the app's data folder: `speed`, `walls`, `classic`, `best`, `best_walls`, `game` (the one in play)
+  and `game_best`. An old
   `userdata/snake.ini` is imported once (`imported=1`).
 - The secret tap is `snake_secret_tap` in `src/launcher/library_zoom_screen.hpp`.
 - Test options: `--seed N`, `--still`, `--autopilot`, `--report`.

@@ -76,6 +76,9 @@ public:
 
     virtual void run_frame(uint32_t buttons) = 0;
 
+    // Whether the player runs the game faster than its own speed, for a core that waits by itself (PPSSPP).
+    virtual void set_fast_forward(bool on) { (void)on; }
+
     // The sticks for the next run_frame, -32768..32767 each, right and down
     // positive (libretro's convention). Only systems with a stick read them.
     virtual void set_sticks(int16_t lx, int16_t ly, int16_t rx, int16_t ry) { (void)lx, (void)ly, (void)rx, (void)ry; }
@@ -92,6 +95,9 @@ public:
     virtual void set_gl_target(unsigned texture, int w, int h) { (void)texture, (void)w, (void)h; }
 
     virtual bool drew_gl_target() const { return false; }
+
+    // How many new pictures the core has given (a repeated one is not counted). 0: this core does not count them.
+    virtual uint64_t pictures() const { return 0; }
 
     // The pointer the player draws over the picture (Flash): where its tip is in the picture's pixels, and whether
     // it shows. Asking says the player draws it, so the core no longer draws it into its pictures.

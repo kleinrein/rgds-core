@@ -353,6 +353,10 @@ void App::settings_top(SDL_Renderer* r, int y) {
         title = "Starting games";
         symbol = SettingsIcon::Play;
         break;
+    case Page::GameAddons:
+        title = addons_heading();
+        symbol = SettingsIcon::Cartridge;
+        break;
     case Page::EmulatorOptions:
         title = std::string(core_names[active_engine()]) + " settings";
         symbol = SettingsIcon::Cartridge;
@@ -388,7 +392,8 @@ void App::settings_top(SDL_Renderer* r, int y) {
               246, y + 103 + dy, 18, "accent", 344);
         raw_wrapped(r, library_title(game.title), 246, y + 139 + dy, 26, 344, 2);
         if (!home_switcher) {
-            wrapped(r, "Your current game is saved before switching.", 246, y + 222 + dy, 16, 344, 2);
+            wrapped(r, save_tiles_shown() ? "Your current game is saved before switching." : save_slots_note(), 246,
+                    y + 222 + dy, 16, 344, 2);
         }
         if (!menu_status["message"].empty()) {
             wrapped(r, menu_status["message"], 40, o.game_menu ? y + 318 : y + 420, 16, 560, 2);
@@ -965,6 +970,7 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
         std::string title = settings.page == Page::Graphics || settings.page == Page::PlayGraphics ? "Graphics"
                             : settings.page == Page::SystemDefaults                                ? "System defaults"
                             : settings.page == Page::StartingGames                                 ? "Starting games"
+                            : settings.page == Page::GameAddons                                    ? "Updates & mods"
                             : settings.page == Page::ProfileGames                                  ? "Games"
                             : settings.page == Page::ProfileGameRules                              ? "Visible to…"
                             : settings.page == Page::Cheats                                        ? cheats_title()
@@ -1134,20 +1140,15 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
             } else if (settings.page == Page::PlayGraphics) {
                 const bool palette = play_colour_kind() == 1;
                 const int id = play_graphics_row(i);
-                const std::array<std::string, 9> names = {"Game screen",
-                                                          "Second screen",
-                                                          "Bezel",
-                                                          "Shader",
-                                                          "Screen colours",
-                                                          "Save as system default",
-                                                          "Internal resolution",
-                                                          "3DS controls",
-                                                          "Position and borders"};
+                const std::array<std::string, 10> names = {"Game screen",    "Second screen",  "Bezel",
+                                                           "Shader",         "Screen colours", "Save as system default",
+                                                           "3D resolution",  "3DS controls",   "Position and borders",
+                                                           "Detail distance"};
                 // A choice equal to the system's default follows it: say so, and name what that is.
                 const auto shown = [&](bool follows, const std::string& name) {
                     return follows ? inherited_label(locale.text(name)) : name;
                 };
-                const std::array<std::string, 9> values = {
+                const std::array<std::string, 10> values = {
                     shown(play_fit == play_default.fit, play_fit_name(play_fit)),
                     shown(play_second == play_default.second, play_second_name(play_second, play_system())),
                     shown(play_frame == play_default.frame, play_frame_label(play_frame)),
@@ -1157,7 +1158,10 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
                         ? shown(play_palette == play_default.palette, play::gb_palettes[play_palette].name)
                         : shown(play_correction == play_default.correction, play::gb_corrections[play_correction].name),
                     system_info(play_system()).badge,
-                    play_scale_label(), "", ""};
+                    play_scale_label(),
+                    "",
+                    "",
+                    id == 9 ? vice_city_distance() : ""};
                 // A palette's row wears its second-lightest colour, so the choice shows at a glance.
                 const uint32_t tone = play::gb_palettes[play_palette].shade[1];
                 const Color dot{uint8_t(tone >> 16), uint8_t(tone >> 8), uint8_t(tone)};
@@ -1203,6 +1207,10 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
                 list_row(r, y, i, "Online play", online_names()[size_t(online > 0 && online <= 2 ? online : 0)]);
             } else if (settings.page == Page::GameOptions && i == game_remove_row()) {
                 list_row(r, y, i, game_is_app() ? "Remove app" : "Remove game", ""); // when game_removable()
+            } else if (settings.page == Page::GameOptions && i == addons_row) {
+                addons_option_row(r, y, i);
+            } else if (settings.page == Page::GameAddons) {
+                addons_row_draw(r, y, i);
             } else if (settings.page == Page::GameOptions && engine_3ds_row() && i == game_options_base() - 1) {
                 list_row(r, y, i, "3DS engine", engine_3ds_name());
             } else if (settings.page == Page::GameOptions && other_system_selected() && i == game_options_base() - 1) {
@@ -1539,8 +1547,9 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
         // 16 px between tiles. Cheats stays muted outside DSCore or without a database entry.
         // The top row is Resume, Rewind (tile 13) and Screenshot (tile 12), over the grid's three columns.
         const bool three_top = rewind_tile_shown(); // else Resume and Screenshot, as wide as the bottom row's
-        // A DS game with a manual: Game switcher, Cheats and Manual (tile 14) share the bottom row the same way.
-        const bool three_bottom = manual_tile_shown();
+        // A DS game with a companion (tile 15) or a manual (14): they share the bottom row with Game switcher and Cheats.
+        const auto bottom = quick_bottom_row();
+        const int bottom_pitch = 600 / int(bottom.size());
         // A game that keeps no checkpoints: no Save or Load tile, a quiet note in their place (the first row's two
         // left columns), so the menu never offers what can't be done.
         const bool saves = save_tiles_shown();
@@ -1551,16 +1560,15 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
             label(r, "No mid-game saves", 28 + 64, row + 9, 18, "ink", width - 80);
             label(r, save_slots_note(), 28 + 64, row + 33, 15, "muted", width - 80);
         }
-        for (int i = 0; i < 15; i++) {
-            if ((i == 13 && !three_top) || (i == 14 && !three_bottom) || ((i == 1 || i == 2) && !saves)) {
+        for (int i = 0; i < 16; i++) {
+            const auto in_bottom = std::find(bottom.begin(), bottom.end(), i);
+            if ((i == 13 && !three_top) || (i >= 14 && in_bottom == bottom.end()) || ((i == 1 || i == 2) && !saves)) {
                 continue;
             }
             const bool wide = i == 0 || i >= 10;
-            const bool narrow_bottom = three_bottom && (i == 10 || i == 11 || i == 14);
+            const bool narrow_bottom = bottom.size() > 2 && in_bottom != bottom.end();
             int x = i == 0          ? 28
-                    : narrow_bottom ? (i == 10   ? 28
-                                       : i == 11 ? 228
-                                                 : 428)
+                    : narrow_bottom ? 28 + int(in_bottom - bottom.begin()) * bottom_pitch
                     : i == 13       ? 228
                     : i == 12       ? (three_top ? 428 : 328)
                     : i >= 10       ? (i == 10 ? 28 : 328)
@@ -1568,10 +1576,11 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
                 row = y + (i == 0 || i == 12 || i == 13 ? quick_top
                            : i >= 10                    ? quick_bottom_top
                                                         : quick_grid_top + ((i - 1) / 3) * quick_grid_pitch);
-            const int width = (i == 0 || i == 12) && !three_top               ? 284
-                              : i == 0 || i == 12 || i == 13 || narrow_bottom ? 184
-                              : wide                                          ? 284
-                                                                              : 184,
+            const int width = (i == 0 || i == 12) && !three_top ? 284
+                              : narrow_bottom                   ? bottom_pitch - 16
+                              : i == 0 || i == 12 || i == 13    ? 184
+                              : wide                            ? 284
+                                                                : 184,
                       height = wide ? quick_wide_height : quick_tile_height;
             bool enabled = !busy && (i != 11 || cheats_available()) && (i != 13 || rewind_available()) &&
                            (!port_game() || port_tile(i)),
@@ -1584,8 +1593,10 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
                 key_badge(r, x + width - 10 - key_badge_width(hotkey), wide ? row + 26 : row + 17, hotkey, enabled);
             }
             if (narrow_bottom) { // no room for the icon's well or Cheats' count: the icon and the name
-                ui_icon(r, symbols[i], x + 24, row + 26, 24, enabled ? "accent" : "muted");
-                label(r, names[i], x + 44, row + 17, 16, enabled ? "ink" : "muted", width - 52);
+                const int lead = width < 160 ? 34 : 44; // four in the row: a smaller icon, closer
+                ui_icon(r, symbols[i], x + lead - 18, row + 26, width < 160 ? 18 : 24, enabled ? "accent" : "muted");
+                label(r, i == 10 && width < 160 ? "Switch" : names[i], x + lead, row + 17, 16,
+                      enabled ? "ink" : "muted", width - lead - 6);
             } else if (wide) {
                 round_rect(r, x + 14, row + 8, 36, 36, 11, "panel");
                 ui_icon(r, symbols[i], x + 32, row + 26, 28, enabled ? "accent" : "muted");
@@ -1689,8 +1700,11 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
             }
         };
         const std::array<const char*, 6> hints_by_style = {active_signature().title,
-            "Controls bounce gently into place", "Slide sideways with a soft shadow", "Pages grow and fade into focus",
-            "Lift a page from below and drop it back", "Reveal the next page with a rolling wave"};
+                                                           "Controls bounce gently into place",
+                                                           "Slide sideways with a soft shadow",
+                                                           "Pages grow and fade into focus",
+                                                           "Lift a page from below and drop it back",
+                                                           "Reveal the next page with a rolling wave"};
         const int style = int(preferences.view_style);
         segments(2, "Style", view_style_titles, style, hints_by_style.at(size_t(style)));
         static constexpr std::array<const char*, 3> speeds = {"Snappy", "Normal", "Relaxed"};
@@ -1789,11 +1803,20 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
                     : page == Page::Nearby         ? std::string("Nearby")
                     : page == Page::PlayTogether   ? std::string("Play together")
                     : page == Page::StartingGames  ? std::string("Starting games")
+                    : page == Page::GameAddons     ? std::string("Updates & mods")
                     : page == Page::SystemDefaults ? std::string("System defaults")
                                                    : std::string(sections[settings.section].title));
 }
 
 std::string App::settings_tip(Page page) {
+    if (page == Page::GameAddons) {
+        return addons_tip();
+    }
+    if (page == Page::PlayGraphics) {
+        return play_graphics_row(settings.focus) == 6 && engine_3ds_has("auto-scale")
+                   ? "Automatic picks the sharpest picture the game can keep up with."
+                   : "";
+    }
     if (page == Page::Achievements) {
         return settings.focus == 0
                    ? "Unlock achievements in your games while you play. Each game's list is in Game info."

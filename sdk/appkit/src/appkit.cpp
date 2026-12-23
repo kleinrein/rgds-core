@@ -15,6 +15,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cerrno>
 #include <chrono>
 #include <cctype>
 #include <cmath>
@@ -397,6 +398,9 @@ bool write_durably(const std::string& path, const std::string& text) {
     size_t done = 0;
     while (done < text.size()) {
         const ssize_t n = ::write(fd, text.data() + done, text.size() - done);
+        if (n < 0 && errno == EINTR) {
+            continue;
+        }
         if (n <= 0) {
             ::close(fd);
             return false;
@@ -1152,7 +1156,7 @@ public:
     int wake_ms = -1;
     std::vector<int> watched_fds; // App::watch_fd (2026-12-07)
     uint32_t save_due = 0;
-    bool save_pending = false;
+    bool save_pending = false, save_failed = false, closing = false;
     toast::Stack toasts;
     rgds::Haptics haptics;
 
@@ -1199,13 +1203,26 @@ public:
     void save(bool final = false) {
         if (final) {
             land_all();
+            closing = true;
         }
         Store store;
         store.read(state_path());
         app_.save(store);
         if (!store.write(state_path())) {
             std::fprintf(stderr, "appkit: could not save %s\n", state_path().c_str());
+            // Said once (it only went to stderr, and the work was gone at the next start), then tried again until the
+            // card takes it.
+            if (!final) {
+                if (!save_failed) {
+                    post_toast(tr("Could not save"), int(toast::Severity::Error));
+                }
+                save_failed = true;
+                save_due = now() + 10000;
+                save_pending = true;
+                return;
+            }
         }
+        save_failed = false;
         save_pending = false;
     }
 
@@ -2387,6 +2404,11 @@ int Runtime::run(int argc, char** argv) {
             if (rumble_level > 0) {
                 timeout = std::min(timeout, 200); // held rumble re-armed
             }
+            // Held keys repeat (Input::ms): look often while a finger or a button is down, never otherwise.
+            if (pane(Screen::Bottom).touch.down ||
+                std::any_of(std::begin(held_), std::end(held_), [](bool h) { return h; })) {
+                timeout = std::min(timeout, 35);
+            }
             if (haptics.open_now()) {
                 timeout = std::min(timeout, 4100); // the motor's device let go after 4 s
             }
@@ -2455,7 +2477,7 @@ int Runtime::run(int argc, char** argv) {
         const uint32_t t = now();
         for (int i = int(Button::Up); i <= int(Button::Right); i++) {
             if (held_[i] && int32_t(t - repeat_at_[i]) >= 0) {
-                in.pressed_[i] = true;
+                in.pressed_[i] = in.buttons_used = true; // apps that look at buttons_used first missed the repeats
                 repeat_at_[i] = t + 80;
             }
         }
@@ -2478,6 +2500,7 @@ int Runtime::run(int argc, char** argv) {
         in.top_touch = pane(Screen::Top).touch;
         pane(Screen::Top).touch.began = pane(Screen::Top).touch.ended = false;
 
+        in.ms = t;
         const double dt = std::clamp((t - last) / 1000.0, 0.0, .1);
         last = t;
         {
@@ -2634,6 +2657,9 @@ void App::watch_fd(int fd) {
 }
 
 void App::unwatch_fd(int fd) {
+    if (!kit_) {
+        return; // from the app's destructor, after run()
+    }
     auto& fds = kit_->watched_fds;
     fds.erase(std::remove(fds.begin(), fds.end(), fd), fds.end());
 }
@@ -3103,6 +3129,10 @@ bool App::flying() const {
 
 uint32_t App::now() const {
     return kit_->now();
+}
+
+bool App::closing() const {
+    return kit_->closing;
 }
 
 const std::string& App::data_dir() const {

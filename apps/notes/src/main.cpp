@@ -6,8 +6,10 @@
 // you write it is the keyboard with a small toolbar: Done, Checklist and caret arrows. What you type appears on the
 // page above, as on a laptop. Everything is saved as you go; an empty note is dropped when you leave it.
 //
-//   List:  D-pad choose, A open, Y new note, X options (pin, delete), SELECT pin, touch: tap opens, hold for options
-//   Write: the launcher's keyboard (B or START leaves), SELECT checklist, L/R move the caret, tap the page above
+//   List:  D-pad choose, A open, Y new note, X options (pin, delete), SELECT pin, B undo a delete (for a while),
+//          touch: tap opens, hold for options
+//   Write: the launcher's keyboard (B or START leaves), SELECT checklist, L3 ticks the item, L/R and L2/R2 move the
+//          caret along and up and down, tap the page above
 //
 //   notes          the app (rgds-appkit; --frames/--shot/--press/--tap as the kit documents)
 //   notes --dump   no window: print the notes in $RGDS_APP_DATA
@@ -44,12 +46,13 @@ constexpr int page_bottom_list = 440; // the page's last visible row while the l
 constexpr int page_bottom_edit = 476;
 // Bottom, the list.
 constexpr int list_top = 76, list_bottom = 436, row_h = 64, header_h = 34;
-const Box new_box{564, 12, 60, 52};
+const Box new_box{564, 12, 60, 52}, undo_box{100, 368, 440, 56}; // Undo: over the list for a while after a delete
+constexpr uint32_t undo_ms = 8000;
 // Bottom, the options sheet.
 const Box sheet_box{120, 92, 400, 300};
 
 // Bottom, writing: the toolbar above the keyboard (its keys start at 186).
-const Box done_box{16, 100, 124, 56}, check_box{152, 100, 176, 56};
+const Box done_box{16, 100, 124, 56}, check_box{152, 100, 176, 56}, tick_box{336, 100, 156, 56};
 
 Box arrow_box(int i) { // up, down (the keyboard has its own left and right)
     return {500 + i * 64, 100, 58, 56};
@@ -68,6 +71,25 @@ std::string env_data_folder() {
 bool read_note(const fs::path& path, Note& n) {
     std::string body;
     return notes::read_file(path.string(), body) && notes::parse(body, n);
+}
+
+// A plain text file copied into the folder (from a computer): a note as old as the file. Its own header is written at
+// the next save, the file as it came staying beside it as .bak.
+bool read_plain(const fs::path& path, Note& n) {
+    std::string body;
+    if (!notes::read_file(path.string(), body) || !notes::from_plain(body, n)) {
+        return false;
+    }
+    std::error_code ec;
+    const auto when = fs::last_write_time(path, ec);
+    n.created = n.modified = std::time(nullptr);
+    if (!ec) {
+        n.created = n.modified =
+            std::chrono::duration_cast<std::chrono::seconds>(
+                (when - fs::file_time_type::clock::now() + std::chrono::system_clock::now()).time_since_epoch())
+                .count();
+    }
+    return true;
 }
 
 // A name beside `path` that holds no file yet (an older .bad is never replaced).
@@ -89,6 +111,9 @@ std::vector<Note> read_notes(const std::string& data, std::string* set_aside, bo
     const fs::path dir = fs::path(data) / "notes";
     for (const auto& e : fs::directory_iterator(dir, ec)) {
         const std::string name = e.path().filename().string();
+        if (name[0] == '.') {
+            continue; // ._n1.txt: what a Mac leaves beside every file it copies
+        }
         const bool bak = name.size() > 8 && name.compare(name.size() - 8, 8, ".txt.bak") == 0;
         if (e.path().extension() != ".txt" && !bak) {
             continue;
@@ -101,6 +126,11 @@ std::vector<Note> read_notes(const std::string& data, std::string* set_aside, bo
         Note n;
         n.id = main.stem().string();
         if (!bak && read_note(main, n)) {
+            out.push_back(std::move(n));
+            continue;
+        }
+        if (!bak && read_plain(main, n)) {
+            n.dirty = tidy;
             out.push_back(std::move(n));
             continue;
         }
@@ -242,9 +272,13 @@ public:
         sort_notes(notes_);
         select_id(s.get("selected"));
         list_follow(false);
+        if (std::any_of(notes_.begin(), notes_.end(), [](const Note& n) { return n.dirty; })) {
+            save_soon(); // text files that became notes, a copy read after a power cut
+        }
     }
 
     void save(kit::Store& s) const override {
+        bool failed = false;
         std::error_code ec;
         fs::create_directories(fs::path(data_) / "notes", ec);
         for (const auto& n : notes_) {
@@ -257,8 +291,13 @@ public:
                 n.dirty = false;
             } else if (kit::write_durably(note_path(n.id), notes::serialise(n))) {
                 n.dirty = false;
+            } else {
+                failed = true;
             }
         }
+        // Said, and tried again, in update().
+        save_failed_ = failed;
+        told_failed_ = told_failed_ && failed;
         if (!notes_.empty()) {
             s.set("selected", notes_[size_t(sel_)].id);
         }
@@ -281,6 +320,18 @@ private:
     Mode mode_ = Mode::List;
     bool show_focus_ = false;
     std::string set_aside_;
+    // A note's file could not be written (a full card, a card locked): save() finds out, update() says so once and
+    // tries again.
+    mutable bool save_failed_ = false, told_failed_ = false;
+    uint32_t save_again_ = 0;
+
+    // The note deleted last, for Undo: as it was, and its file in trash/.
+    struct Deleted {
+        bool there = false;
+        Note note;
+        std::string file;
+        uint32_t until = 0;
+    } deleted_;
 
     // ---- notes -----------------------------------------------------------------------------------------------
     std::string note_path(const std::string& id) const { return (fs::path(data_) / "notes" / (id + ".txt")).string(); }
@@ -352,6 +403,7 @@ private:
             return false;
         }
         const Note& n = notes_[size_t(i)];
+        deleted_ = {};
         // The trash copy is the note as it is now, edits not yet saved included.
         if (!notes::blank(n.text)) {
             std::error_code ec;
@@ -364,6 +416,8 @@ private:
                 return false;
             }
             fs::remove(to.string() + ".bak", ec);
+            deleted_ = {true, n, to.string(), now() + undo_ms};
+            wake_in(int(undo_ms) + 5);
         }
         remove_files(n.id);
         notes_.erase(notes_.begin() + i);
@@ -372,6 +426,28 @@ private:
         list_follow(false);
         save_soon();
         return true;
+    }
+
+    // Puts the note deleted last back where it was; its trash copy goes once its own file is written.
+    void undo_delete() {
+        if (!deleted_.there) {
+            return;
+        }
+        Note n = std::move(deleted_.note);
+        const std::string file = deleted_.file, id = n.id;
+        deleted_ = {};
+        std::error_code ec;
+        n.dirty = !kit::write_durably(note_path(id), notes::serialise(n));
+        if (!n.dirty) {
+            fs::remove(file, ec);
+        }
+        notes_.push_back(std::move(n));
+        sort_notes(notes_);
+        select_id(id);
+        list_follow(false);
+        haptic(Haptic::On);
+        save_soon();
+        redraw();
     }
 
     // Leaves a note with nothing written in: one never saved just goes; one that had text (cleared by hand) goes
@@ -521,7 +597,21 @@ private:
 
     // ---- writing (bottom panel: the keyboard) ------------------------------------------------------------------
     kit::Keyboard kb_;
-    double press_[4] = {}; // done, checklist, up, down
+    double press_[5] = {}; // done, checklist, up, down, tick
+
+    // The checklist item the caret is on: -1 none, 0 open, 1 ticked.
+    int caret_check() const {
+        return notes::check_at(kb_.text, notes::line_begin(kb_.text, size_t(std::max(0, kb_.cursor))));
+    }
+
+    // Ticks that item, for the pad and for a handheld whose upper panel takes no touch.
+    void tick_caret() {
+        if (caret_check() < 0) {
+            haptic(Haptic::Edge);
+        } else {
+            toggle_tick(notes::line_begin(kb_.text, size_t(kb_.cursor)));
+        }
+    }
 
     void open_writer(int cursor) {
         Note* n = current();
@@ -588,6 +678,9 @@ private:
                 t.erase(b, notes::marker_len);
                 kb_.cursor = int(b);
             }
+        } else if (t.size() + 1 == before.size() && kb_.cursor == before_cursor && before[at] == '\n' &&
+                   at > notes::line_begin(before, at) && notes::check_at(t, at) >= 0) {
+            t.erase(at, notes::marker_len); // Delete at a line's end: the item that joins it leaves its box
         }
         tidy_caret(0);
         Note& n = *current();
@@ -746,7 +839,9 @@ private:
         } else if (i == 1) {
             if (delete_note(sel_)) {
                 haptic(Haptic::Back);
-                toast(tr("Note deleted"), 0);
+                if (!deleted_.there) {
+                    toast(tr("Note deleted"), 0); // else the bar with Undo says it
+                }
             }
         } else {
             haptic(Haptic::Back);
@@ -778,11 +873,8 @@ private:
         static const std::array<const char*, 12> months = {"January",   "February", "March",    "April",
                                                            "May",       "June",     "July",     "August",
                                                            "September", "October",  "November", "December"};
-        std::string s = std::to_string(l.tm_mday) + " " + tr(months[size_t(l.tm_mon)]);
-        if (year) {
-            s += " " + std::to_string(l.tm_year + 1900);
-        }
-        return s;
+        return notes::day_text(language(), l.tm_mday, l.tm_mon, tr(months[size_t(l.tm_mon)]),
+                               year ? l.tm_year + 1900 : 0);
     }
 
     // In the list: the time today, Yesterday, a weekday this week, else the date.
@@ -845,6 +937,30 @@ void NotesApp::update(const kit::Input& in, double dt) {
     if (!set_aside_.empty()) {
         toast(tr_("A note could not be read; its file was kept as {0}", set_aside_), 2);
         set_aside_.clear();
+    }
+    if (save_failed_) {
+        save_failed_ = false;
+        save_again_ = std::max<uint32_t>(1, now() + 10000);
+        if (!told_failed_) {
+            told_failed_ = true;
+            toast(tr("Could not save"), 3);
+        }
+    }
+    if (save_again_) {
+        if (const int left = int(int32_t(save_again_ - now())); left > 0) {
+            wake_in(left);
+        } else {
+            save_again_ = 0;
+            save_soon();
+        }
+    }
+    if (deleted_.there) {
+        if (const int left = int(int32_t(deleted_.until - now())); left > 0) {
+            wake_in(left);
+        } else {
+            deleted_ = {};
+            redraw(Screen::Bottom);
+        }
     }
 
     // The page above: a finger scrolls it, a tap ticks a box or puts the caret there.
@@ -929,6 +1045,10 @@ void NotesApp::list_input(const kit::Input& in) {
         open_sheet();
         return;
     }
+    if (in.pressed(Button::B) && deleted_.there) {
+        undo_delete();
+        return;
+    }
     if (in.pressed(Button::Select) && n) {
         toggle_pin();
     }
@@ -948,7 +1068,8 @@ void NotesApp::list_input(const kit::Input& in) {
     if (t.began) {
         held_ = false;
         press_row_ = -1;
-        list_touch_ = t.start_y >= list_top && t.start_y < list_bottom;
+        list_touch_ = t.start_y >= list_top && t.start_y < list_bottom &&
+                      !(deleted_.there && undo_box.contains(t.start_x, t.start_y));
         if (list_touch_) {
             press_row_ = row_at(t.start_x, t.start_y);
             press_ms_ = now();
@@ -976,6 +1097,10 @@ void NotesApp::list_input(const kit::Input& in) {
     if (t.tap() && !held_) {
         if (new_box.contains(t.x, t.y)) {
             new_note();
+            return;
+        }
+        if (deleted_.there && undo_box.contains(t.start_x, t.start_y)) {
+            undo_delete();
             return;
         }
         if (list_touch_ && press_row_ >= 0 && press_row_ == row_at(t.x, t.y)) {
@@ -1029,6 +1154,8 @@ void NotesApp::write_input(const kit::Input& in) {
             press_[0] = 1;
         } else if (check_box.contains(t.start_x, t.start_y)) {
             press_[1] = 1;
+        } else if (tick_box.contains(t.start_x, t.start_y) && caret_check() >= 0) {
+            press_[4] = 1;
         }
         for (int i = 0; i < 2; i++) {
             if (arrow_box(i).contains(t.start_x, t.start_y)) {
@@ -1043,6 +1170,9 @@ void NotesApp::write_input(const kit::Input& in) {
         if (check_box.contains(t.x, t.y)) {
             return toggle_checklist();
         }
+        if (tick_box.contains(t.x, t.y) && caret_check() >= 0) {
+            return tick_caret();
+        }
         for (int i = 0; i < 2; i++) {
             if (arrow_box(i).contains(t.x, t.y)) {
                 return caret_vertical(i ? 1 : -1);
@@ -1051,6 +1181,12 @@ void NotesApp::write_input(const kit::Input& in) {
     }
     if (in.pressed(Button::Select)) {
         return toggle_checklist();
+    }
+    if (in.pad_pressed(kit::PadButton::L3) || in.pad_pressed(kit::PadButton::R3)) {
+        return tick_caret();
+    }
+    if (in.pad_pressed(kit::PadButton::L2) || in.pad_pressed(kit::PadButton::R2)) {
+        return caret_vertical(in.pad_pressed(kit::PadButton::R2) ? 1 : -1);
     }
 
     const std::string before = kb_.text;
@@ -1241,6 +1377,17 @@ void NotesApp::draw_list(Canvas& c) {
         const double y = list_top + (visible - h) * std::clamp(off / list_.max, 0.0, 1.0);
         c.rounded_rect(632, int(y), 4, int(h), 2, L.muted, 110);
     }
+    if (deleted_.there) {
+        const Box& b = undo_box;
+        const int mid = b.y + b.h / 2;
+        play::raised(c, L, b.x, b.y, b.w, b.h, 16, L.panel, 0);
+        const std::string undo = tr("Undo");
+        const int w = font().measure(undo, 20), x = b.x + b.w - 20 - w;
+        kit::text(c, font(), x, font().centred(20, mid), undo, 20, play::mix(L.accent, L.ink, 60));
+        kit::key_badge(c, L, font(), x - 34, mid, "B");
+        kit::text(c, font(), b.x + 20, font().centred(20, mid),
+                  font().fit(tr("Note deleted"), 20, x - 34 - 12 - b.x - 20), 20, L.ink);
+    }
 }
 
 void NotesApp::draw_sheet(Canvas& c) {
@@ -1285,7 +1432,8 @@ void NotesApp::draw_tool(Canvas& c, const Box& b, double press, bool accent, int
         kit::line(c, tipx, tipy, tipx - ux * 9 + uy * 9, tipy - uy * 9 - ux * 9, 3, ink);
         return;
     }
-    kit::text(c, font(), tx, font().centred(20, cy), label, 20, ink, 0);
+    const int room = glyph == 1 ? b.w - 58 : b.w - 16, size = font().measure(label, 20) <= room ? 20 : 16;
+    kit::text(c, font(), tx, font().centred(size, cy), font().fit(label, size, room), size, ink, 0);
 }
 
 void NotesApp::draw_writer(Canvas& c) {
@@ -1302,13 +1450,54 @@ void NotesApp::draw_writer(Canvas& c) {
     kit::text(c, font(), 24, 70, tr_("Edited {0}", short_date(n->modified)), 16, L.muted);
     draw_tool(c, done_box, press_[0], true, 0, tr("Done"));
     draw_tool(c, check_box, press_[1], false, 1, tr("Checklist"));
+    const int check = caret_check();
+    if (check >= 0) {
+        draw_tool(c, tick_box, press_[4], check == 1, 1, tr("Tick"));
+    }
     for (int i = 0; i < 2; i++) {
         draw_tool(c, arrow_box(i), press_[2 + i], false, 3 + i, "");
     }
     kb_.draw(c, L, font());
+    // The pad's keys, in the room under the keyboard.
+    kit::key_hints(c, L, font(), 320, 436,
+                   {{"START", tr("Done")}, {"X", tr("Delete")}, {"Y", tr("Shift")}, {"L R L2 R2", tr("Move")}});
+    std::vector<kit::Hint> lists = {{"SELECT", tr("Checklist")}};
+    if (check >= 0) {
+        lists.push_back({"L3", tr("Tick")});
+    }
+    kit::key_hints(c, L, font(), 320, 464, lists);
 }
 
 // ---------------------------------------------------------------------------------------------------------------
+
+// The parts with no window: what a text file becomes, and how each language writes a day.
+int self_test() {
+    int failed = 0;
+    auto same = [&](const std::string& got, const std::string& want) {
+        if (got != want) {
+            failed++;
+            std::printf("FAIL: \"%s\", not \"%s\"\n", got.c_str(), want.c_str());
+        }
+    };
+    same(notes::day_text("en-GB", 1, 0, "January", 2026), "1 January 2026");
+    same(notes::day_text("de-DE", 1, 0, "Januar", 2026), "1. Januar 2026");
+    same(notes::day_text("fi-FI", 6, 11, "joulukuu", 0), "6. joulukuuta");
+    same(notes::day_text("ru-RU", 1, 0, "январь", 2026), "1 января 2026");
+    same(notes::day_text("uk-UA", 24, 7, "серпень", 0), "24 серпня");
+    same(notes::day_text("pl-PL", 3, 4, "maj", 2026), "3 maja 2026");
+    same(notes::day_text("es-ES", 1, 0, "enero", 2026), "1 de enero de 2026");
+    same(notes::day_text("pt-BR", 7, 8, "setembro", 0), "7 de setembro");
+    same(notes::day_text("fr-FR", 1, 0, "janvier", 2026), "1er janvier 2026");
+    same(notes::day_text("ja-JP", 2, 0, "1月", 2026), "2026年1月2日");
+    same(notes::day_text("zh-CN", 2, 0, "一月", 0), "1月2日");
+    same(notes::day_text("ko-KR", 2, 0, "1월", 2026), "2026년 1월 2일");
+    same(notes::day_text("vi-VN", 2, 0, "Tháng 1", 2026), "2 tháng 1, 2026");
+    same(notes::plain_newlines("a\r\nb\rc\n"), "a\nb\nc\n");
+    same(notes::is_text("caf\xc3\xa9\t\r\n") ? "text" : "no", "text");
+    same(notes::is_text("caf\xe9") || notes::is_text(std::string("a\0b", 3)) ? "text" : "no", "no");
+    std::printf("%d failed\n", failed);
+    return failed ? 1 : 0;
+}
 
 int dump() {
     const auto all = read_notes(env_data_folder(), nullptr, false);
@@ -1333,6 +1522,9 @@ int main(int argc, char** argv) {
     for (int i = 1; i < argc; i++) {
         if (std::string(argv[i]) == "--dump") {
             return dump();
+        }
+        if (std::string(argv[i]) == "--self-test") {
+            return self_test();
         }
     }
     NotesApp app;

@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 BINARY = Path(os.environ.get("RGDS_TEST_LAUNCHER", ROOT / "build/host/rgds-launcher"))
 sys.path.insert(0, str(ROOT / "runtime"))
 sys.path.insert(0, str(ROOT / "tests"))
+import ctr_fixture
 import nearby_crypto as crypto
 from test_nearby import Helper, free_port
 
@@ -271,6 +272,76 @@ class NearbyUITests(unittest.TestCase):
         ticket = (self.data / "session/play-together.ini").read_text().splitlines()
         self.assertIn(f"rom={(folder / 'NSMB2.cci').resolve()}", ticket)
         self.assertIn(f"friend={self.kari.hex()}", ticket)
+
+    def three_ds_library(self, features, **games):
+        """3DS games beside an engine that says it can do `features`. games: name=title id."""
+        (self.root / "roms/Mario Kart DS (USA).nds").unlink()
+        (self.root / "ui.ini").write_text("schema=1\nshow_systems=1\n")
+        engine = self.root / "engine"
+        engine.mkdir()
+        (engine / "run.sh").touch()
+        (engine / "features").write_text("".join(f"{name} 1\n" for name in features))
+        folder = self.root / "3ds"
+        folder.mkdir()
+        for name, title in games.items():
+            (folder / f"{name}.cci").write_bytes(ctr_fixture.cartridge(title, services=("nwm::UDS",)))
+        setting = patch.dict(
+            os.environ, RGDS_3DS_ENGINE=str(engine), RGDS_3DS_CONTENT_ROOT=str(self.root / "no-device-games")
+        )
+        setting.start()
+        self.addCleanup(setting.stop)
+        return folder
+
+    def first_invite(self, *presses, **library):
+        kari, port, kari_port = self.friend_with_mario_kart()
+        folder = self.three_ds_library(**library)
+        script = "300 key n\n800 click 270 200\n4500 key Down\n4800 key Return\n"
+        script += "".join(f"{5600 + 200 * n} key {key}\n" for n, key in enumerate((*presses, "Return")))
+        launcher = self.launch(port, kari_port, script, 9, ["--system-dir", f"3ds={folder}"])
+        try:
+            return kari.wait_for("PLAY\t", 15).split("\t")[2:]
+        finally:
+            launcher.communicate(timeout=80)
+
+    def test_3ds_games_nobody_has_tried_come_last(self):
+        games = dict(Animals=0x0004000000054000, Karts=ctr_fixture.MK7)
+        anything = ("content", "wireless-any")
+        self.assertEqual(self.first_invite(features=anything, **games), ["invite", "CTR00030700", "Karts"])
+
+    def test_3ds_games_nobody_has_tried_can_be_chosen(self):
+        games = dict(Animals=0x0004000000054000, Karts=ctr_fixture.MK7)
+        anything = ("content", "wireless-any")
+        self.assertEqual(self.first_invite("Down", features=anything, **games), ["invite", "CTR00054000", "Animals"])
+
+    def test_a_3ds_game_played_together_before_is_no_longer_last(self):
+        (self.data / "nearby/played.tsv").write_text("CTR00054000\t1797900000\n")
+        games = dict(Animals=0x0004000000054000, Karts=ctr_fixture.MK7)
+        anything = ("content", "wireless-any")
+        self.assertEqual(self.first_invite(features=anything, **games), ["invite", "CTR00054000", "Animals"])
+
+    def test_3ds_games_nobody_has_tried_need_an_engine_that_allows_them(self):
+        games = dict(Animals=0x0004000000054000, Karts=ctr_fixture.MK7)
+        # Down stays on the only game there is
+        self.assertEqual(self.first_invite("Down", features=("content",), **games), ["invite", "CTR00030700", "Karts"])
+
+    def test_3ds_update_is_part_of_the_game_two_players_share(self):
+        """With an update on, our game is another version than Kari's: her invite is answered missing. Ours names it."""
+        kari, port, kari_port = self.friend_with_mario_kart()
+        folder = self.three_ds_library(("content",), Karts=ctr_fixture.MK7)
+        (folder / "updates").mkdir()
+        (folder / "updates/update.cia").write_bytes(ctr_fixture.cia(ctr_fixture.update_of(ctr_fixture.MK7), 1040))
+        script = "8000 key n\n8500 click 270 200\n10500 key Down\n10800 key Return\n11600 key Return\n"
+        launcher = self.launch(port, kari_port, script, 15, ["--system-dir", f"3ds={folder}"])
+        kari.wait_for("HERE\t" + self.mine.hex(), 20)
+        kari.command(f"PLAY\t{self.mine.hex()}\tinvite\tCTR00030700\tMario Kart 7")
+        self.assertEqual(kari.wait_for("PLAY\t", 12), f"PLAY\t{self.mine.hex()}\tmissing\tCTR00030700\tCTR00030700")
+        self.assertEqual(kari.wait_for("PLAY\t", 15), f"PLAY\t{self.mine.hex()}\tinvite\tCTR00030700-0410\tKarts")
+        # her handheld has the game with another update, and says so
+        kari.command(f"PLAY\t{self.mine.hex()}\tmissing\tCTR00030700-0410\tCTR00030700")
+        output, _ = launcher.communicate(timeout=80)
+        self.assertEqual(launcher.returncode, 0, output)
+        said = [note["text"] for note in json.loads((self.root / "report.json").read_text())["toasts"]]
+        self.assertIn("Kari has another version of the game. Both need the same update.", said)
 
     def test_a_game_we_do_not_have_is_answered_missing(self):
         kari, port, kari_port = self.friend_with_mario_kart()

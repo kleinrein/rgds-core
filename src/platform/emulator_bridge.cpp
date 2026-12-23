@@ -1,6 +1,7 @@
 #define SDL_MAIN_HANDLED
 #include <SDL.h>
 #include "touch.hpp"
+#include "ds_companion.hpp"
 #include "manual_reading.hpp"
 #include "frame_rate.hpp"
 #include "dsperate_state.hpp"
@@ -116,6 +117,16 @@ bool engine_screen_filter(int id) {
 // read manual_shown and paint the lower panel.
 rgds::ManualReading manual_reading;
 std::atomic<bool> manual_shown{false};
+// A DS game's companion (ds_companion.hpp), in the same place and the same way; never both. While neither is open, its
+// button may stand in the corner of the touch screen.
+rgds::DsCompanion ds_companion;
+std::atomic<bool> companion_shown{false}, companion_corner_shown{false};
+bool companion_known = false, companion_supported = false, companion_corner_down = false;
+
+bool lower_panel_taken() {
+    return manual_shown || companion_shown;
+}
+
 unsigned long long shader_requested_at = 0;
 rgds::EmulatorOverlay overlay_renderer;
 rgds::FrameCounterRate game_rate;
@@ -144,6 +155,8 @@ void write_cheats(bool force = false);
 void write_net();
 void release_touch_after_resume();
 bool open_manual();
+bool open_companion();
+void close_companion();
 void close_manual();
 
 void remember_control_event(const SDL_Event& event) {
@@ -702,6 +715,7 @@ void initialize() {
     block_path = control + ".blocked";
     if (!control.empty()) {
         unlink((control + ".manual").c_str()); // no manual is open yet
+        unlink((control + ".companion").c_str());
     }
     command_file.path = control;
     resume_file.path = control + ".resume";
@@ -1721,6 +1735,11 @@ void tick(bool graphics_safe = false) {
                 } else if (command == "manual:0") {
                     close_manual();
                     answer("manual-closed");
+                } else if (command == "companion:1") {
+                    answer(open_companion() ? "companion-opened" : "companion-unavailable");
+                } else if (command == "companion:0") {
+                    close_companion();
+                    answer("companion-closed");
                 } else if (command.rfind("online:", 0) == 0) {
                     // online:<0|1|2> (off, Wiimmfi, WiiLink WFC): DSCore swaps the network behind its access
                     // point at once, between frames on this thread. Unavailable: the supervisor relaunches.
@@ -2218,8 +2237,55 @@ struct ManualTexture {
     std::vector<uint32_t> px;
 };
 
-std::map<SDL_Renderer*, ManualTexture> manual_textures;
+std::map<SDL_Renderer*, ManualTexture> manual_textures, corner_textures;
 std::mutex manual_textures_mutex;
+
+void paint_lower(uint32_t* pixels, int w, int h, int pitch) {
+    if (companion_shown) {
+        ds_companion.paint(pixels, w, h, pitch);
+    } else {
+        manual_reading.paint(pixels, w, h, pitch);
+    }
+}
+
+// The companion's corner button on the lower window's renderer.
+void paint_companion_corner(SDL_Renderer* renderer) {
+    if (overlay_renderer.panel_of(renderer) != 1) {
+        return;
+    }
+    static auto size = rgds::overlay_sdl<decltype(&SDL_GetRendererOutputSize)>("SDL_GetRendererOutputSize");
+    static auto create = rgds::overlay_sdl<decltype(&SDL_CreateTexture)>("SDL_CreateTexture");
+    static auto update = rgds::overlay_sdl<decltype(&SDL_UpdateTexture)>("SDL_UpdateTexture");
+    static auto copy = rgds::overlay_sdl<decltype(&SDL_RenderCopy)>("SDL_RenderCopy");
+    static auto destroy = rgds::overlay_sdl<decltype(&SDL_DestroyTexture)>("SDL_DestroyTexture");
+    static auto blend = rgds::overlay_sdl<decltype(&SDL_SetTextureBlendMode)>("SDL_SetTextureBlendMode");
+    int w = 0, h = 0;
+    if (!size || !create || !update || !copy || !destroy || !blend || size(renderer, &w, &h) != 0 || w < 64 || h < 64) {
+        return;
+    }
+    std::lock_guard<std::mutex> guard(manual_textures_mutex);
+    auto& shown = corner_textures[renderer];
+    // The button's own part of the panel.
+    const int x = (rgds::companion_corner_x - 2) * w / 640, bw = w - x,
+              bh = (rgds::companion_corner_y + rgds::companion_corner + 2) * w / 640;
+    if (!shown.texture || shown.w != w || shown.h != h) {
+        if (shown.texture) {
+            destroy(shown.texture);
+        }
+        shown.w = w;
+        shown.h = h;
+        shown.texture = create(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC, bw, bh);
+        if (!shown.texture) {
+            return;
+        }
+        blend(shown.texture, SDL_BLENDMODE_BLEND);
+        std::vector<uint32_t> px(size_t(w) * bh);
+        rgds::DsCompanion::paint_corner(px.data(), w, bh, w);
+        update(shown.texture, nullptr, px.data() + x, w * 4);
+    }
+    const SDL_Rect where{x, 0, bw, bh};
+    copy(renderer, shown.texture, nullptr, &where);
+}
 
 void paint_manual(SDL_Renderer* renderer) {
     if (overlay_renderer.panel_of(renderer) != 1) {
@@ -2248,11 +2314,12 @@ void paint_manual(SDL_Renderer* renderer) {
             return;
         }
     }
-    const uint64_t serial = manual_reading.serial();
+    // Which of the two it is counts too: each has a serial of its own.
+    const uint64_t serial = companion_shown ? ds_companion.serial() | 1ull << 63 : manual_reading.serial();
     if (resized || serial != shown.serial) {
         shown.serial = serial;
         shown.px.resize(size_t(w) * h);
-        manual_reading.paint(shown.px.data(), w, h, w);
+        paint_lower(shown.px.data(), w, h, w);
         update(shown.texture, nullptr, shown.px.data(), w * 4);
     }
     copy(renderer, shown.texture, nullptr, nullptr);
@@ -2265,8 +2332,10 @@ extern "C" void SDL_RenderPresent(SDL_Renderer* renderer) {
                                    : reinterpret_cast<Fn>(dlsym(RTLD_NEXT, "SDL_RenderPresent"));
     tick();
     measure_present(renderer);
-    if (manual_shown) {
+    if (lower_panel_taken()) {
         paint_manual(renderer);
+    } else if (companion_corner_shown) {
+        paint_companion_corner(renderer);
     }
     overlay_renderer.capture(renderer);
     overlay_renderer.renderer(renderer, input_blocked());
@@ -2304,8 +2373,10 @@ extern "C" void rgds_present_canvas(int display, uint32_t* pixels, int w, int h,
     measure_present(reinterpret_cast<void*>(static_cast<uintptr_t>(display) + 1));
     // Which DS screen this display shows: DSCore's upper window is on display 1 (KMSDRM order).
     const int index = rgds::dscore_screens_swapped() ? (display == 1 ? 1 : 0) : (display == 0 ? 1 : 0);
-    if (index == 1 && manual_shown) {
-        manual_reading.paint(pixels, w, h, pitch);
+    if (index == 1 && lower_panel_taken()) {
+        paint_lower(pixels, w, h, pitch);
+    } else if (index == 1 && companion_corner_shown) {
+        rgds::DsCompanion::paint_corner(pixels, w, h, pitch);
     }
     overlay_renderer.capture_canvas(pixels, w, h, pitch, index, false);
     overlay_renderer.canvas(pixels, w, h, pitch, index, input_blocked());
@@ -2370,6 +2441,7 @@ extern "C" void SDL_DestroyRenderer(SDL_Renderer* renderer) {
     {
         std::lock_guard<std::mutex> guard(manual_textures_mutex);
         manual_textures.erase(renderer); // its texture goes with the renderer
+        corner_textures.erase(renderer);
     }
     SDL_GLContext context = nullptr;
     {
@@ -2428,7 +2500,7 @@ extern "C" __attribute__((visibility("default"))) void rgds_toast(int kind, cons
     overlay_renderer.toast(std::clamp(kind, 0, 2), title, detail ? detail : "", std::max(points, 0));
 }
 
-extern "C" __attribute__((visibility("default"))) void rgds_hd_rules(SDL_Texture* image, SDL_Texture* rules) {
+extern "C" __attribute__((visibility("default"))) void rgds_hd_picture(SDL_Texture* image, SDL_Texture* rules) {
     game_shader.pair_rules(image, rules);
 }
 
@@ -2589,6 +2661,57 @@ void route_ds_touch(const std::vector<rgds::TouchPoint>& points, bool blocked) {
     }
 }
 
+// Which game this is, once the engine has it: the companion is for some games only. The marker beside the control file
+// tells the game menu to offer it.
+void look_for_companion() {
+    if (companion_known || core != "dsperate") {
+        return;
+    }
+    static auto read =
+        reinterpret_cast<int (*)(unsigned, unsigned char*, unsigned)>(dlsym(RTLD_DEFAULT, "rgds_read_cartridge"));
+    unsigned char code[4];
+    if (!read) {
+        companion_known = true; // an engine without it
+        return;
+    }
+    if (read(0x0C, code, 4) != 4) {
+        return; // no game yet
+    }
+    companion_known = true;
+    companion_supported = rgds::DsCompanion::supports(std::string(code, code + 4));
+    if (!companion_supported) {
+        return;
+    }
+    const std::string settings = env("RGDS_MANUAL_SETTINGS"); // the player's folder
+    ds_companion.load({env("RGDS_MANUAL_FONTS"), env("RGDS_MANUAL_PREFERENCES"),
+                       settings.empty() ? "" : settings.substr(0, settings.rfind('/') + 1) + "ds-companion.ini"});
+    companion_corner_shown = ds_companion.corner();
+    if (!control.empty()) {
+        write_file_atomic_bytes(control + ".companion", "ready\n");
+    }
+}
+
+// Takes the touches that began on the corner button out of the game's; a tap there opens the companion.
+std::vector<rgds::TouchPoint> companion_corner_touch(std::vector<rgds::TouchPoint> points) {
+    std::vector<rgds::TouchPoint> rest;
+    for (const auto& point : points) {
+        if (point.kind == 0) {
+            companion_corner_down = rgds::on_companion_corner(point.x, point.y);
+        }
+        if (!companion_corner_down) {
+            rest.push_back(point);
+            continue;
+        }
+        if (point.kind >= 2) {
+            companion_corner_down = false;
+            if (point.kind == 2 && rgds::on_companion_corner(point.x, point.y) && open_companion()) {
+                return {};
+            }
+        }
+    }
+    return rest;
+}
+
 void poll_ds_touch() {
     // RG DS Play takes the lower panel's touches for its second screen (dock, boards).
     if (core != "dsperate" && core != "rgds-play") {
@@ -2601,7 +2724,14 @@ void poll_ds_touch() {
     }
     bool blocked = input_blocked();
     auto points = ds_touch.poll();
-    if (!manual_shown) {
+    look_for_companion();
+    if (!lower_panel_taken()) {
+        if (companion_corner_shown && !blocked) {
+            points = companion_corner_touch(std::move(points));
+            if (companion_shown) {
+                return;
+            }
+        }
         route_ds_touch(points, blocked);
         return;
     }
@@ -2610,9 +2740,13 @@ void poll_ds_touch() {
     }
     for (const auto& point : points) {
         manual_touch(point.kind, point.x, point.y);
-        if (!manual_shown) {
+        if (!lower_panel_taken()) {
             return; // closed: what is left of this touch is nobody's
         }
+    }
+    if (companion_shown) {
+        manual_touch(-1, 0, 0); // what an earlier tap asked for
+        return;
     }
     std::vector<std::pair<int, int>> down;
     for (const auto& finger : ds_touch.fingers()) {
@@ -2684,6 +2818,20 @@ void hand_over_touch() {
 }
 
 void manual_touch(int kind, int x, int y) {
+    if (companion_shown) {
+        switch (ds_companion.touch(kind, x, y)) {
+        case rgds::CompanionRequest::Close:
+            close_companion();
+            break;
+        case rgds::CompanionRequest::Layout:
+            ds_companion.toggle_layout();
+            set_engine_reading(ds_companion.mode());
+            break;
+        case rgds::CompanionRequest::None:
+            break;
+        }
+        return;
+    }
     switch (manual_reading.touch(kind, x, y)) {
     case rgds::ManualRequest::Close:
         close_manual();
@@ -2714,6 +2862,7 @@ bool open_manual() {
     if (manual_shown) {
         return true;
     }
+    close_companion();
     const rgds::ManualFiles files{env("RGDS_MANUAL_ROM"), env("RGDS_MANUAL_ART"), env("RGDS_MANUAL_FONTS"),
                                   env("RGDS_MANUAL_PREFERENCES"), env("RGDS_MANUAL_SETTINGS")};
     if (files.rom.empty() || !manual_reading.open(files)) {
@@ -2745,6 +2894,51 @@ void close_manual() {
 }
 }
 
+// The same for the companion.
+namespace {
+bool open_companion() {
+    look_for_companion();
+    if (!companion_supported) {
+        return false;
+    }
+    if (companion_shown) {
+        return true;
+    }
+    close_manual();
+    using Read = int (*)(unsigned, unsigned char*, unsigned);
+    const rgds::GameReads reads{reinterpret_cast<Read>(dlsym(RTLD_DEFAULT, "rgds_read_memory")),
+                                reinterpret_cast<Read>(dlsym(RTLD_DEFAULT, "rgds_read_cartridge"))};
+    if (!ds_companion.open(reads)) {
+        return false;
+    }
+    if (!set_engine_reading(ds_companion.mode())) {
+        ds_companion.close();
+        return false;
+    }
+    hand_over_touch();
+    companion_shown = true;
+    if (!control.empty()) {
+        write_file_atomic_bytes(control + ".companion", "open\n");
+    }
+    return true;
+}
+
+void close_companion() {
+    if (!companion_shown) {
+        return;
+    }
+    companion_shown = false;
+    set_engine_reading(0);
+    ds_companion.close();
+    companion_corner_shown = ds_companion.corner();
+    companion_corner_down = false;
+    hand_over_touch();
+    if (!control.empty()) {
+        write_file_atomic_bytes(control + ".companion", "ready\n");
+    }
+}
+}
+
 extern "C" int SDL_PollEvent(SDL_Event* event) {
     using Fn = int (*)(SDL_Event*);
     initialize();
@@ -2771,7 +2965,7 @@ extern "C" int SDL_PollEvent(SDL_Event* event) {
             result = native();
             continue;
         }
-        if (manual_shown && !ds_touch.available() && !input_blocked() && manual_event(*event)) {
+        if (lower_panel_taken() && !ds_touch.available() && !input_blocked() && manual_event(*event)) {
             result = native();
             continue;
         }

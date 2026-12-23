@@ -47,3 +47,10 @@ An SSH key lets this handheld sign in to your computers without a password.	SSH 
 Open a host, then Add my key: you type its password once, and never again.	ホストを開いて「自分の鍵を追加」を選ぶと、パスワードの入力は一度だけで済みます。
 The secret half never leaves the handheld.	秘密鍵は本体から出ていきません。
 Scroll back	さかのぼる
+Forget host key	ホスト鍵を忘れる
+Forget the key saved for this host?	このホストの保存された鍵を忘れますか?
+Only do this when you know why its key changed, for example a new installation. ssh then shows you the new key and asks.	再インストールなど、鍵が変わった理由がわかっている場合だけ行ってください。次の接続で ssh が新しい鍵を表示して確認します。
+No key is saved for this host	このホストの鍵は保存されていません
+Host key forgotten	ホスト鍵を忘れました
+Discard changes?	変更を破棄しますか?
+Discard	破棄

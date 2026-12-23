@@ -92,6 +92,9 @@ void App::port_files_start() {
                     << std::setw(2) << int(c.b);
         }
         args.insert(args.end(), {"--palette", palette.str()});
+        if (!port_files_game.path.empty()) { // Updates & mods > Add files: everything sent is for this game
+            args.insert(args.end(), {"--game", port_files_game.path.string()});
+        }
         if (preferences.pixel) {
             args.push_back("--pixel");
         }
@@ -157,7 +160,11 @@ void App::port_files_close() {
     if (beam_files && !fields(o.data / "session/beam-received.ini")["files"].empty()) {
         std::error_code ec;
         fs::remove(o.data / "session/beam-received.ini", ec);
-        rescan_games(true);
+        if (port_files_game.path.empty()) {
+            rescan_games(true);
+        } else if (!port_files_status["game_system"].empty()) {
+            rescan_quietly(); // a game among the files for this one; its page reads those itself
+        }
         beam.albums_loaded = false;
         if (music_ready && music.alive) {
             music.send("rescan", s.GetTicks());
@@ -222,6 +229,11 @@ void App::port_files_poll(Uint32 now) {
             haptics.play(Haptic::Save);
             sound_intent(MenuCue::Confirm);
         }
+    }
+    if (!status["addon"].empty() &&
+        (status["received"] != port_files_status["received"] || status["addon"] != port_files_status["addon"] ||
+         status["addon_name"] != port_files_status["addon_name"])) {
+        addon_arrived(status);
     }
     port_files_token = status["token"];
     port_files_status = std::move(status);
@@ -344,6 +356,27 @@ void App::port_files_row(SDL_Renderer* r, int y, int i) {
 }
 
 void App::port_files_action(int code) {
+    // Opened from Updates & mods it closes back to it, where a new mod is switched on.
+    if (beam_files && !port_files_game.path.empty() &&
+        (code == 3 || ((code == 2 || code == 4) && settings.focus == 0))) {
+        const auto leave = [this] {
+            port_files_close();
+            settings.page = Page::GameAddons;
+            settings.focus = int(addon_rows.size()) - 1;
+            read_addons(addons_game);
+            dirty = true;
+        };
+        if (port_files_status["state"] == "receiving") {
+            show_picker("Stop receiving files?", {"Keep receiving", "Stop and close"}, 0, [leave](int n) {
+                if (n == 1) {
+                    leave();
+                }
+            });
+            return;
+        }
+        leave();
+        return;
+    }
     if (beam_files) {
         return beam_transfer_action(code);
     }

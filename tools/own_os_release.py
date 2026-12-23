@@ -150,6 +150,8 @@ def main():
     )
     parser.add_argument('--no-flasher', action='store_true', help='leave RG DS Flasher out (it needs Go to build)')
     parser.add_argument('--no-3ds', action='store_true', help='release an image built without the 3DS engine')
+    parser.add_argument('--plain-3ds', action='store_true', help='release an image with an older 3DS engine')
+    parser.add_argument('--no-ps2', action='store_true', help='release an image built without the PS2 engine (ARMSX2)')
     args = parser.parse_args()
     if not re.fullmatch(r'\d+\.\d+\.\d+([-.][0-9A-Za-z.]+)?', args.version) or 'dev' in args.version:
         raise SystemExit(f'Use a release version such as 0.1.0, not {args.version}.')
@@ -160,6 +162,18 @@ def main():
         raise SystemExit(
             'The last image has no 3DS engine: stage it (tools/tanuki3ds/stage_engine.py) and build again, '
             'or pass --no-3ds on purpose.'
+        )
+    if not args.no_3ds and not args.plain_3ds:
+        shipped = json.loads((BUILD / 'tanuki3ds.json').read_text())['files']
+        if not {'features', 'cheats.db', 'cheats.LICENSE'} <= set(shipped):
+            raise SystemExit(
+                'The last image has an older 3DS engine, without updates, mods and cheats: stage a new one and build '
+                'again, or pass --plain-3ds on purpose.'
+            )
+    if not args.no_ps2 and not (BUILD / 'armsx2.json').is_file():
+        raise SystemExit(
+            'The last image has no PS2 engine: stage it (tools/armsx2/stage_engine.py) and build again, '
+            'or pass --no-ps2 on purpose.'
         )
     build = (BUILD / 'build-id').read_text().strip()
     if not build.startswith(args.version + '-'):

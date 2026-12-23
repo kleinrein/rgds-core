@@ -92,6 +92,7 @@ HUD_WORDS = {
     "Checkpoint loaded": "RGDS_HUD_CHECKPOINT_LOADED",
     "Could not save": "RGDS_HUD_SAVE_FAILED",
     "Could not load": "RGDS_HUD_LOAD_FAILED",
+    "Made with other updates or mods": "RGDS_HUD_OTHER_CONTENT",
     "No checkpoint yet": "RGDS_HUD_NO_CHECKPOINT",
     "This game keeps no checkpoints": "RGDS_HUD_OWN_SAVES"
 }

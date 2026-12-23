@@ -1,14 +1,15 @@
 #pragma once
 // HD 2D on the GPU: the DS picture reconstructed at the output's own resolution, under any screen filter.
 //
-// DSCore traces the outlines of every frame on the CPU (dscore/src/core/gpu/rgds_hd2d_rules.hpp) and uploads what it
-// found as one 256x384 RGBA8 texture. Rows 0-191, one texel per native pixel: R = 1 where the pixel has a wedge, B = 16
-// where 2D owns it, A = the neighbours it blends toward (right 1, down 2, left 4, up 8, then down-right, down-left,
+// DSCore traces the outlines of every frame on the CPU (dscore/src/core/gpu/rgds_hd2d_rules.hpp) and uploads them with
+// the native picture as one 256x384 RGBA8 texture (Hd2DRules::pack), so a pixel's colour and what happens to it are one
+// read. Rows 0-191, one texel per native pixel: its colour, but R's lowest bit = 1 where the pixel has a wedge and B's
+// where 2D owns it; A = the neighbours it blends toward (right 1, down 2, left 4, up 8, then down-right, down-left,
 // up-right, up-left). Rows 192-383: its wedges, the part of it that belongs to the neighbour above (R), below (G), left
 // (B) and right (A), see Hd2DRules. When a frame comes without them (the first after HD is turned on), hd2d_rules below
 // finds the blending alone, so the picture is soft for that frame but its outlines are plain.
 //
-// The reconstruction (one fragment per output pixel): with no wedge and no blending, the pixel itself (two reads).
+// The reconstruction (one fragment per output pixel): with no wedge and no blending, the pixel itself (one read).
 // Otherwise a bilinear blend toward the flagged neighbours only (gradients turn smooth, detail stays sharp), then the
 // wedge that covers most of the fragment, a half-plane whose coverage is measured analytically over the fragment's
 // footprint: anti-aliasing exactly one output pixel wide at any output size, so the same pass is as sharp at 640x480 as
@@ -17,12 +18,12 @@
 //
 // 3D at 2x-5x: the source is DSCore's 640x480 compose, 2D on its native grid, with the lowest bit of blue 1 where 2D
 // alone decides a native pixel and 0 where 3D shows through (invisible to anything else that reads the frame; alpha
-// would not be). Native colours are read at block centres; where 3D owns a pixel the fragment keeps the GPU's
+// would not be). Native colours come from the packed texture; where 3D owns a pixel the fragment keeps the GPU's
 // high-resolution 3D, and 2D edges against it use that 3D colour, so 2D outlines over 3D are rebuilt too.
 
 namespace rgds {
 
-// Shared by both passes: the source (one screen's rectangle in an SDL texture, maybe BGRA) read per native pixel.
+// Shared by both passes: the source (one screen's rectangle in an SDL texture, maybe BGRA), also per native pixel.
 inline constexpr const char* hd2d_common = R"(
 #ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
@@ -101,15 +102,17 @@ void main() {
     return;
   }
   mediump vec4 e = hd_fetch(p);
+  mediump vec3 colour = floor(e.rgb * 255.0 + 0.5);
+  colour.rb -= mod(colour.rb, 2.0);  // no wedge, and 3D's
   if (e.a < 0.5) {
-    gl_FragColor = vec4(0.0);
+    gl_FragColor = vec4(colour / 255.0, 0.0);
     return;
   }
   mediump float mask = hd_near(e, p + vec2(1.0, 0.0), 1.0) + hd_near(e, p + vec2(0.0, 1.0), 2.0) +
                        hd_near(e, p + vec2(-1.0, 0.0), 4.0) + hd_near(e, p + vec2(0.0, -1.0), 8.0) +
                        hd_near(e, p + vec2(1.0, 1.0), 16.0) + hd_near(e, p + vec2(-1.0, 1.0), 32.0) +
                        hd_near(e, p + vec2(1.0, -1.0), 64.0) + hd_near(e, p + vec2(-1.0, -1.0), 128.0);
-  gl_FragColor = vec4(0.0, 0.0, 16.0, mask) / 255.0;
+  gl_FragColor = vec4(colour + vec3(0.0, 0.0, 1.0), mask) / 255.0;
 }
 )";
 
@@ -131,41 +134,57 @@ mediump vec4 hd_wedges(mediump vec4 code, mediump vec4 u, mediump vec4 v, medium
   mediump vec4 d = (0.5 - (along + u) * slope - v) * inversesqrt(1.0 + slope * slope);
   return clamp(d / (w * u_hd_soft) + 0.5, 0.0, 1.0) * step(0.5, code);
 }
-bool hd_has(mediump float mask, mediump float value) { return mod(floor(mask / value), 2.0) > 0.5; }
+// The native pixel with its centre at p. Blends and wedges never point off the screen, so nothing is clamped.
+mediump vec4 hd_texel(vec2 p) { return texture2D(u_hd_rules, p / HD_RULES); }
+bool hd_odd(mediump float c) { return fract(c * 127.5 + 0.125) > 0.5; }  // the lowest bit of a colour byte
 mediump vec4 hd2d(vec2 uv) {
   // At 2.5x every fifth fragment centre lies exactly on a native pixel edge; the nudge settles those ties the same
   // way whether uv came from gl_FragCoord or from an interpolated texture coordinate.
   vec2 nc = uv * HD_NATIVE + 0.001;
-  vec2 ij = floor(nc);
-  mediump vec4 rule = floor(texture2D(u_hd_rules, (ij + 0.5) / HD_RULES) * 255.0 + 0.5);
-  bool own = rule.b >= 16.0;
+  vec2 at = floor(nc) + 0.5;
+  mediump vec4 t = hd_texel(at);
+#if defined(HD_FIXED) && !HD_MASK
+  const bool own = true;
+  mediump vec3 e = t.rgb;
+#else
+  bool own = hd_odd(t.b);
+  mediump vec3 e = own ? t.rgb : hd_source(uv).rgb;
+#endif
+  bool wedge = hd_odd(t.r);
   // Nothing happens at this pixel: it is shown as it is (or the 3D under it).
-  if (rule.r + rule.a < 0.5) return vec4(own ? hd_fetch(ij).rgb : hd_source(uv).rgb, 1.0);
-  mediump vec2 xy = nc - ij - 0.5;
-  mediump float w = HD_NATIVE.x / u_hd_out.x;
-  mediump vec3 e = own ? hd_fetch(ij).rgb : hd_source(uv).rgb;
+  if (!wedge && t.a < 0.002) return vec4(e, 1.0);
+  mediump vec2 xy = nc - at;
   mediump vec3 base = hd_lin(e);
-  if (rule.a > 0.5) {
+  if (t.a > 0.002) {
     // Bilinear toward the flagged neighbours on this fragment's side of the pixel centre; the rest count as the pixel.
-    mediump float sx = xy.x >= 0.0 ? 1.0 : -1.0, sy = xy.y >= 0.0 ? 1.0 : -1.0;
-    mediump float wx = abs(xy.x), wy = abs(xy.y);
-    mediump float hb = sx > 0.0 ? 1.0 : 4.0, vb = sy > 0.0 ? 2.0 : 8.0;
-    mediump float db = sy > 0.0 ? (sx > 0.0 ? 16.0 : 32.0) : (sx > 0.0 ? 64.0 : 128.0);
-    mediump vec3 h = hd_has(rule.a, hb) ? hd_lin(hd_fetch(ij + vec2(sx, 0.0)).rgb) : base;
-    mediump vec3 v = hd_has(rule.a, vb) ? hd_lin(hd_fetch(ij + vec2(0.0, sy)).rgb) : base;
-    mediump vec3 d = hd_has(rule.a, db) ? hd_lin(hd_fetch(ij + vec2(sx, sy)).rgb) : base;
-    base = mix(mix(base, h, wx), mix(v, d, wx), wy);
+    // All three are read whatever the flags say: on the Mali that costs less than three branches.
+    vec2 side = vec2(xy.x >= 0.0 ? 1.0 : -1.0, xy.y >= 0.0 ? 1.0 : -1.0);
+    mediump vec2 f = abs(xy);
+    mediump vec3 bit = vec3(side.x > 0.0 ? 1.0 : 0.25, side.y > 0.0 ? 0.5 : 0.125,
+                            (side.x > 0.0 ? 1.0 : 0.5) * (side.y > 0.0 ? 0.0625 : 0.015625));
+    mediump vec3 has = step(0.5, fract(floor(floor(t.a * 255.0 + 0.5) * bit) * 0.5));
+    mediump vec3 k = has * vec3(f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y);
+    mediump vec3 h = hd_texel(at + vec2(side.x, 0.0)).rgb, v = hd_texel(at + vec2(0.0, side.y)).rgb;
+    mediump vec3 d = hd_texel(at + side).rgb;
+    base = base * (1.0 - k.x - k.y - k.z) + hd_lin(h) * k.x + hd_lin(v) * k.y + hd_lin(d) * k.z;
   }
-  if (rule.r > 0.5) {
-    mediump vec4 sides = floor(texture2D(u_hd_rules, (ij + vec2(0.5, 192.5)) / HD_RULES) * 255.0 + 0.5);
-    mediump vec2 at = xy + 0.5;
-    mediump vec4 k = hd_wedges(sides, vec4(at.xx, at.yy), vec4(at.y, 1.0 - at.y, at.x, 1.0 - at.x), w);
+  if (wedge) {
+    mediump vec4 sides = floor(hd_texel(at + vec2(0.0, 192.0)) * 255.0 + 0.5);
+    mediump vec2 in_pixel = xy + 0.5;
+    mediump vec4 k = hd_wedges(sides, vec4(in_pixel.xx, in_pixel.yy),
+                               vec4(in_pixel.y, 1.0 - in_pixel.y, in_pixel.x, 1.0 - in_pixel.x),
+                               HD_NATIVE.x / u_hd_out.x);
     mediump float best = max(max(k.x, k.y), max(k.z, k.w));
     if (best > 0.0) {
       vec2 o = k.x == best ? vec2(0.0, -1.0) : k.y == best ? vec2(0.0, 1.0) : k.z == best ? vec2(-1.0, 0.0) : vec2(1.0, 0.0);
-      mediump vec4 n = hd_fetch(ij + o);
+      mediump vec4 n = hd_texel(at + o);
+#if defined(HD_FIXED) && !HD_MASK
+      base = mix(base, hd_lin(n.rgb), best);
+#else
       // An outline between two 3D pixels is the 3D's own business; otherwise 3D stands in by its high-res colour.
-      if (n.a > 0.5 || own) base = mix(base, hd_lin(n.a > 0.5 ? n.rgb : hd_source(uv).rgb), best);
+      bool theirs = hd_odd(n.b);
+      if (theirs || own) base = mix(base, hd_lin(theirs ? n.rgb : hd_source(uv).rgb), best);
+#endif
     }
   }
   return vec4(sqrt(base), 1.0);

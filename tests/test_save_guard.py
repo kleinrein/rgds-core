@@ -79,6 +79,15 @@ class SaveGuardTests(unittest.TestCase):
         self.assertEqual((kept[0] / state.relative_to(self.data)).read_bytes(), b'from the old engine')
         self.assertEqual(len(copies(history)), save_guard.KEEP_STATES)
 
+    def test_the_first_change_pins_the_point_it_found(self):
+        protect(self.data, 'rgds-play', self.rom, build='app')  # the first start: no point yet
+        state = self.write(self.data / 'library' / self.key / 'auto-rgds-play.dss', b'before any mod')
+        for n in range(4):
+            protect(self.data, 'rgds-play', self.rom, build='app-0123456789abcdef')
+            state.write_bytes(b'with a mod %d' % n)
+        history = self.data / 'save-history' / self.key / 'resume/content-app-0123456789abcdef'
+        self.assertEqual([path.read_bytes() for path in history.rglob('*.dss')], [b'before any mod'])
+
     def test_only_the_last_few_updates_keep_a_resume_point(self):
         state = self.write(self.data / 'library' / self.key / f'auto-{DS}.dss', b'state')
         protect(self.data, DS, self.rom, build='0')

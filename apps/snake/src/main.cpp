@@ -18,7 +18,8 @@
 //   snake --autopilot  tests: a game in play steers itself (as the ready screen's snake does)
 //   snake --report   print the game's state on exit (tests)
 //
-// Its state is the kit's state.ini: speed, walls, classic, best, best_walls. On the first start it takes the
+// Its state is the kit's state.ini: speed, walls, classic, best, best_walls, and the game in play (game, and
+// game_best: the best before it), which waits paused at the next start. On the first start it takes the
 // launcher's userdata/snake.ini (where the hidden game kept them) when there is one.
 #include "snake_game.hpp"
 
@@ -30,6 +31,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <ctime>
 #include <fstream>
 #include <map>
 #include <string>
@@ -162,6 +164,18 @@ kit::Sound tune(std::initializer_list<std::pair<int, int>> notes) {
     return out;
 }
 
+// Milliseconds this machine has slept since it started: SDL's clock stands still through a suspend, so a game would not
+// notice one. 0 where the system cannot say.
+int64_t suspended_ms() {
+#ifdef CLOCK_BOOTTIME
+    timespec boot{}, awake{};
+    if (!clock_gettime(CLOCK_BOOTTIME, &boot) && !clock_gettime(CLOCK_MONOTONIC, &awake)) {
+        return (int64_t(boot.tv_sec) - awake.tv_sec) * 1000 + (boot.tv_nsec - awake.tv_nsec) / 1000000;
+    }
+#endif
+    return 0;
+}
+
 // The launcher's userdata/snake.ini, where the hidden game kept its switches and best scores.
 std::map<std::string, std::string> read_ini(const std::string& path) {
     std::map<std::string, std::string> out;
@@ -198,29 +212,65 @@ public:
         if (!s.has("imported")) {
             import_launcher(s.has("speed"));
         }
+        // A game left in play waits paused where it was.
+        if (game_.from(s.get("game"))) {
+            resumed_ = true;
+            state_ = State::Paused;
+            level_ = game_.level;
+            walls_ = game_.walls;
+            int& best = best_[walls_ ? 1 : 0];
+            best = std::clamp(int(s.integer("game_best", best)), 0, best); // so beating it is news when the game ends
+        }
     }
 
     void save(kit::Store& s) const override {
         s.set("speed", level_);
         s.set("walls", walls_);
         s.set("classic", classic_);
-        s.set("best", best_[0]);
-        s.set("best_walls", best_[1]);
+        // A game in play is kept, and its score counts already.
+        std::array<int, 2> best = best_;
+        if (state_ == State::Playing || state_ == State::Paused) {
+            int& mine = best[walls_ ? 1 : 0];
+            s.set("game", game_.text());
+            s.set("game_best", mine);
+            mine = std::max(mine, game_.score);
+        } else {
+            s.erase("game");
+            s.erase("game_best");
+        }
+        s.set("best", best[0]);
+        s.set("best_walls", best[1]);
         s.set("imported", true);
     }
 
-    void update(const kit::Input& in, double dt) override {
+    void update(const kit::Input& in, double) override {
         const uint32_t t = now();
+        const int64_t slept = suspended_ms();
         if (!started_) {
             started_ = true;
-            demo(t);
+            last_step_ms_ = t;
+            slept_ = slept;
+            if (resumed_) {
+                step_at_ = food_at_ = t;
+                shown_score_ = game_.score;
+            } else {
+                demo(t);
+            }
+            attract_from_ = t;
             redraw();
         }
-        // A long gap (the lid shut, the handheld asleep): a game in play waits where it was.
-        if (dt > .5 && state_ == State::Playing) {
+        if (in.any()) {
+            attract_from_ = t;
+        }
+        // A long gap (the lid shut, the handheld asleep): a game in play waits where it was. By the clocks, as the
+        // kit's dt stops at a tenth of a second.
+        const bool gap = t - last_step_ms_ > 500 || slept - slept_ > 500;
+        slept_ = slept;
+        if (gap && state_ == State::Playing) {
             const uint32_t step = uint32_t(snake::step_ms(game_.level));
             paused_into_ = std::min(step, last_step_ms_ >= step_at_ ? last_step_ms_ - step_at_ : 0u);
             state_ = State::Paused;
+            save_soon();
             redraw();
         }
         keys(in);
@@ -253,10 +303,20 @@ private:
     int level_ = 5;
     bool walls_ = false, classic_ = false;
     std::array<int, 2> best_{}; // edges wrap, walls
-    bool new_best_ = false, card_shown_ = true, started_ = false;
+    bool new_best_ = false, card_shown_ = true, started_ = false, resumed_ = false;
     uint32_t step_at_ = 0, over_at_ = 0, food_at_ = 0, last_step_ms_ = 0;
     // A paused game remembers how far into its step it was, so the glide carries on from there.
     uint32_t paused_into_ = 0;
+
+    int64_t slept_ = 0;
+    // The ready screen's snake plays for a while after the last touch or button, then holds still (nothing is drawn).
+    static constexpr uint32_t attract_ms = 30000;
+    uint32_t attract_from_ = 0;
+    // Speed or Walls pressed while a game is paused: asked first, as the game ends there.
+    bool asking_ = false, asked_walls_ = false;
+    int asked_level_ = 5;
+    // Which directions were down at the last step, so only a new press steers (the kit's D-pad repeats while held).
+    std::array<bool, 4> steering_{};
 
     // Effects that wait for the glide: an apple is eaten when the head reaches it on screen, a step after the game
     // ate it, and the sound, the buzz, the crumbs, the score bubble and the drop to the score below come then.
@@ -345,6 +405,7 @@ private:
         const uint32_t step = uint32_t(snake::step_ms(game_.level));
         paused_into_ = std::min(step, now() - step_at_);
         state_ = State::Paused;
+        save_soon();
         redraw();
     }
 
@@ -355,6 +416,9 @@ private:
     }
 
     void turn(snake::Dir d) {
+        if (asking_) {
+            return;
+        }
         switch (state_) {
         case State::Ready:
             start();
@@ -372,6 +436,9 @@ private:
 
     // One press of A or Start.
     void go() {
+        if (asking_) {
+            return answer(true);
+        }
         switch (state_) {
         case State::Ready:
             start();
@@ -392,22 +459,47 @@ private:
         redraw();
     }
 
-    // B: pauses a game in play, else leaves.
+    // B: keeps the game that was asked about, pauses a game in play, else leaves (a paused game is kept).
     void back() {
-        if (state_ == State::Playing) {
+        if (asking_) {
+            answer(false);
+        } else if (state_ == State::Playing) {
             go();
         } else {
             quit();
         }
     }
 
-    // Speed and Walls are for the next game: changed while paused, the game starts over.
+    // The answer to "End this game?": its score counts and the ready screen has the new speed or walls, or it stays.
+    void answer(bool end) {
+        asking_ = false;
+        if (end) {
+            int& best = best_[walls_ ? 1 : 0];
+            best = std::max(best, game_.score);
+            level_ = asked_level_;
+            walls_ = asked_walls_;
+            demo(now());
+            save_soon();
+        }
+        haptic(end ? Haptic::Select : Haptic::Back);
+        redraw();
+    }
+
+    // Speed and Walls are for the next game: changed while one is paused, it asks before that game ends.
     void set(int speed, bool walls, bool classic) {
-        if (state_ == State::Playing) {
+        if (state_ == State::Playing || asking_) {
             return;
         }
         speed = std::clamp(speed, 1, snake::levels);
         const bool changed = speed != level_ || walls != walls_;
+        if (changed && state_ == State::Paused) {
+            asking_ = true;
+            asked_level_ = speed;
+            asked_walls_ = walls;
+            haptic(Haptic::Open);
+            redraw();
+            return;
+        }
         level_ = speed;
         walls_ = walls;
         if (classic != classic_) {
@@ -416,9 +508,7 @@ private:
         } else if (changed) {
             haptic(Haptic::Detent);
         }
-        if (changed && state_ == State::Paused) {
-            demo(now());
-        } else if (changed && state_ == State::Ready) {
+        if (changed && state_ == State::Ready) {
             game_.walls = walls;
         }
         save_soon();
@@ -517,7 +607,8 @@ private:
     // One step of time: the game's steps that are due, the effects whose moment has come. True while anything moves.
     bool tick(uint32_t t) {
         auto& g = game_;
-        const bool live = state_ == State::Playing, attract = state_ == State::Ready && !still;
+        const bool live = state_ == State::Playing,
+                   attract = state_ == State::Ready && !still && t - attract_from_ < attract_ms;
         if (live || attract) {
             const uint32_t step = uint32_t(snake::step_ms(g.level));
             // A long stall (a slow frame) never fires a burst of steps: the snake carries on from now.
@@ -628,8 +719,8 @@ private:
         new_best_ = g.score > best;
         if (new_best_) {
             best = g.score;
-            save_soon();
         }
+        save_soon(); // the kept game goes too
         // What was still on its way down (or still to be eaten on screen) counts at once: the card below shows the
         // whole score, and a drop still in the air lands without counting twice.
         shown_score_ = g.score;
@@ -651,8 +742,15 @@ private:
     // ---- input -------------------------------------------------------------------------------------------------
     void keys(const kit::Input& in) {
         // The D-pad (and the stick) on a diagonal: the way that turns the snake wins, so a sloppy press still turns it.
-        const bool left = in.pressed(Button::Left), right = in.pressed(Button::Right), up = in.pressed(Button::Up),
-                   down = in.pressed(Button::Down);
+        // Only a new press counts: a direction still held repeats, which would turn the snake back while the thumb rolls
+        // on to the next one, and end a pause at once.
+        std::array<bool, 4> fresh{};
+        for (int i = 0; i < 4; i++) {
+            const Button b = Button(int(Button::Up) + i);
+            fresh[size_t(i)] = in.pressed(b) && (!steering_[size_t(i)] || in.released(b));
+            steering_[size_t(i)] = in.held(b);
+        }
+        const bool up = fresh[0], down = fresh[1], left = fresh[2], right = fresh[3];
         const bool across = left || right, along = up || down;
         if (across || along) {
             const bool turn_across = across && (!along || snake::vertical(game_.heading()));
@@ -713,8 +811,10 @@ private:
         }
         if (f.ended) {
             top_down_ = false;
-            // A plain tap on the board starts, carries on or plays again.
-            if (!top_swiped_ && state_ != State::Playing) {
+            // A plain tap on the board starts, carries on or plays again; it never ends the game asked about.
+            if (!top_swiped_ && asking_) {
+                back();
+            } else if (!top_swiped_ && state_ != State::Playing) {
                 go();
             }
         }
@@ -727,7 +827,7 @@ private:
         if (y >= footer_y - 8) {
             return x < 320 ? 1 : 2;
         }
-        if (state_ == State::Playing) {
+        if (state_ == State::Playing || asking_) {
             return -1; // the rest of the screen steers
         }
         for (int i = 0; i < snake::levels; i++) {
@@ -1403,8 +1503,8 @@ void Snake::card(Canvas& c) {
         note = tr("Press A or a direction to start");
         break;
     case State::Paused:
-        title = tr("Paused");
-        note = tr("Press A to carry on");
+        title = asking_ ? tr("End this game?") : tr("Paused");
+        note = asking_ ? tr("Score") + " " + std::to_string(game_.score) : tr("Press A to carry on");
         break;
     default:
         title = game_.won ? tr("You win!") : new_best_ ? tr("New best!") : tr("Game over");
@@ -1437,9 +1537,11 @@ void Snake::card(Canvas& c) {
     }
     kit::text(c, f, 320, f.centred(16, top + (state_ == State::Ready ? 92 : 88)), f.fit(note, 16, w - 32), 16,
               classic ? lcd : Rgb{214, 220, 228}, 0);
-    if (state_ == State::Over) {
-        card_hints(c, top + 122, {{"A", tr("Play again")}, {"B", tr("Leave")}}, classic ? lcd : l.accent,
-                   classic ? lcd_ink : l.on_accent, classic ? lcd : Rgb{170, 178, 190});
+    if (state_ == State::Over || asking_) {
+        card_hints(
+            c, top + 122,
+            {{"A", asking_ ? tr("Start over") : tr("Play again")}, {"B", asking_ ? tr("Keep playing") : tr("Leave")}},
+            classic ? lcd : l.accent, classic ? lcd_ink : l.on_accent, classic ? lcd : Rgb{170, 178, 190});
     }
 }
 
@@ -1467,7 +1569,7 @@ void Snake::pill(Canvas& c, const Box& b, Rgb fill_colour, bool pressed, const s
 void Snake::draw_bottom(Canvas& c) {
     const auto& l = look();
     const auto& f = font();
-    const bool playing = state_ == State::Playing;
+    const bool playing = state_ == State::Playing || asking_; // speed and walls locked
     play::backdrop(c, l);
     // The header: back, the name, a rule with the accent's notch.
     play::raised(c, l, 24, 18, 48, 48, 24, button_ == 0 ? l.focus : l.panel, button_ == 0 ? 1 : 0);
@@ -1543,8 +1645,9 @@ void Snake::draw_bottom(Canvas& c) {
             c.fill_rect(x + 21, cy - 2, 12, 4, lcd_ink);
             c.fill_rect(x + 29, cy - 7, 4, 9, lcd_ink);
         }
-        kit::text(c, f, x + 54, f.centred(20, cy), f.fit(tr(i ? "Classic screen" : "Walls"), 20, switch_w - 110), 20,
-                  ink);
+        const std::string words = tr(i ? "Classic screen" : "Walls");
+        const int size = f.measure(words, 20) <= switch_w - 106 ? 20 : 16;
+        kit::text(c, f, x + 54, f.centred(size, cy), f.fit(words, size, switch_w - 106), size, ink);
         if (on) {
             badge(c, x + switch_w - 44, cy, i ? "X" : "Y", l.on_accent, l.accent);
         } else {
@@ -1552,17 +1655,18 @@ void Snake::draw_bottom(Canvas& c) {
         }
     }
     // What the shoulders and the screens do.
-    if (playing) {
+    if (state_ == State::Playing) {
         kit::text(c, f, 320, f.centred(16, 396), f.fit(tr("Swipe on either screen to steer"), 16, 580), 16, l.muted, 0);
     } else {
         kit::key_hints(c, l, f, 320, 396, {{"L", tr("Slower")}, {"R", tr("Faster")}}, 0, 16);
     }
-    const std::string go_words = state_ == State::Ready     ? tr("Start")
+    const std::string go_words = asking_                    ? tr("Start over")
+                                 : state_ == State::Ready   ? tr("Start")
                                  : state_ == State::Playing ? tr("Pause")
                                  : state_ == State::Paused  ? tr("Resume")
                                                             : tr("Play again");
     pill(c, Box{footer_x[0], footer_y, footer_w, footer_h}, button_ == 1 ? l.focus : l.panel, button_ == 1, "B",
-         tr("Leave"), l.ink, false);
+         asking_ ? tr("Keep playing") : tr("Leave"), l.ink, false);
     pill(c, Box{footer_x[1], footer_y, footer_w, footer_h}, l.accent, button_ == 2, "A", go_words, l.on_accent, true);
 }
 

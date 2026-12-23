@@ -235,7 +235,11 @@ int load_init_seq(char* data, struct mipi_dsi_device* dsi, struct generic_panel*
         } else if (strcmp(param, "read") == 0) {
             item->read = simple_strtoul(val, NULL, 16);
         } else if (strcmp(param, "wait") == 0) {
-            item->wait = simple_strtoul(val, NULL, 16);
+            /*
+             * Milliseconds, decimal like delays=. Read as hex before 2026-12-22: the Plus's four wait=255 slept
+             * 597 ms each, 2.4 s of every wake.
+             */
+            item->wait = simple_strtoul(val, NULL, 10);
         } else {
             dev_info(dev, "Init unhandled %s = %s\n", param, val);
         }

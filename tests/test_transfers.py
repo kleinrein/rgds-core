@@ -10,7 +10,8 @@ from unittest.mock import patch
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / 'runtime'))
+sys.path[:0] = [str(ROOT / 'runtime'), str(ROOT / 'tests')]
+from ctr_fixture import MK7, cia, extra_of, update_of
 import net_sources
 from net_sources import LocalSource, SourceError, add_source, open_source, sources, remove_source
 import transfers
@@ -153,6 +154,19 @@ class PlacementTests(Fixture):
         self.assertEqual((final, system), (self.roms / 'sms/Shinobi.gg', 'gg'))
         final, system = place(self.staged('_/manual.pdf'), 'library', self.roms, self.inbox)
         self.assertEqual((final, system), (self.inbox / 'manual.pdf', ''))
+
+    def test_a_cia_goes_by_its_title(self):
+        shelves = {
+            'Game.cia': (cia(MK7), '3ds'),
+            'Update.cia': (cia(update_of(MK7)), '3ds/updates'),
+            'Extra.cia': (cia(extra_of(MK7)), '3ds/updates'),
+            'Ware.cia': (cia(0x0004800400001234), 'nds'),
+            'Old.cia': (b'no title', 'nds')
+        }
+        for name, (content, where) in shelves.items():
+            with self.subTest(name):
+                final, found = place(self.staged('_/' + name, content), 'library', self.roms, self.inbox)
+                self.assertEqual((final, found), (self.roms / where / name, where[:3]))
 
     def test_same_file_is_not_copied_twice_and_a_different_one_gets_a_number(self):
         (self.roms / 'gba').mkdir(parents=True)

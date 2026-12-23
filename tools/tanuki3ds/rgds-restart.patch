@@ -1,0 +1,136 @@
+diff --git a/src/video/renderer_gl.c b/src/video/renderer_gl.c
+index f32b0f3..565d1ea 100644
+--- a/src/video/renderer_gl.c
++++ b/src/video/renderer_gl.c
+@@ -49,10 +49,16 @@ static GLuint g_stream;
+ static size_t g_stream_off;
+ static GLint g_ubo_align = 256;
+ static u8* g_stream_ptr;
+-static GLsync g_frame_fence;
++// What the GPU has yet to finish, the newest frame last. It may be two frames behind and no more: with nothing to
++// hold them back the frames of a scene that is too heavy pile up, and are waited for all at once.
++static GLsync g_frame_fences[2];
+ void gpu_gl_frame_fence() {
+-    if (g_frame_fence) glDeleteSync(g_frame_fence);
+-    g_frame_fence = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
++    if (g_frame_fences[0]) {
++        glClientWaitSync(g_frame_fences[0], GL_SYNC_FLUSH_COMMANDS_BIT, 1000000000);
++        glDeleteSync(g_frame_fences[0]);
++    }
++    g_frame_fences[0] = g_frame_fences[1];
++    g_frame_fences[1] = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
+ }
+ static size_t stream_put(GLenum target, const void* data, size_t size, size_t align) {
+     // Uniform draws bind the range by name. Only attribute pointers need
+@@ -62,8 +68,8 @@ static size_t stream_put(GLenum target, const void* data, size_t size, size_t al
+     if (off + size > STREAM_SIZE) {
+         fprintf(stderr, "spike ubo ring wrap\n");
+         // what is at the start of the ring belongs to old frames, not the open batch
+-        if (g_frame_fence) {
+-            glClientWaitSync(g_frame_fence, 0, 1000000000);
++        if (g_frame_fences[1]) {
++            glClientWaitSync(g_frame_fences[1], GL_SYNC_FLUSH_COMMANDS_BIT, 1000000000);
+         } else {
+             glFinish();
+         }
+@@ -130,7 +136,9 @@ static bool narrow_game() {
+              !strncmp(ctremu.system.romimage.name, "Super Smash Bros", 16);
+     return on;
+ }
+-static u32 surface_shown; // see surface_restart
++// the surface copied to a screen last, and which screen; see surface_restart
++static u32 surface_shown, surface_bytes;
++static int surface_screen;
+ static float width_scale(u32 w, u32 h, float scale) {
+     return scale >= 2 && w == 512 && h == 400 && narrow_game() ? scale / 2 : scale;
+ }
+@@ -2187,8 +2195,13 @@ void gpu_gl_display_transfer(GPU* gpu, u32 paddr, int yoffdst, bool scalex,
+     }
+     glBlitFramebuffer(srcX0, srcY0, srcX1, srcY1, dstX0, dstY0, dstX1, dstY1,
+                       GL_COLOR_BUFFER_BIT, exact ? GL_NEAREST : GL_LINEAR);
+-    // Super Smash Bros., see surface_restart
+-    if (narrow_game() && fb->width == 512 && fb->height == 400) surface_shown = fb->color_paddr;
++    // Not one tall enough to hold both screens' pictures, and in Super Smash Bros. only the top one.
++    if (narrow_game() ? fb->width == 512 && fb->height == 400
++                      : fb->height < SCREEN_WIDTH(SCREEN_TOP) + SCREEN_WIDTH(SCREEN_BOT)) {
++        surface_shown = fb->color_paddr;
++        surface_bytes = fb->width * fb->height * fb->color_Bpp;
++        surface_screen = screenid;
++    }
+ 
+     // make sure this gets rebound before next draw
+     glBindFramebuffer(GL_FRAMEBUFFER, gpu->curfb->fbo);
+@@ -2526,10 +2539,12 @@ static bool tex_partial_update(GPU* gpu, TexInfo* tex, u32 dstpaddr, u32 size,
+ 
+ void gpu_gl_texture_copy(GPU* gpu, u32 srcpaddr, u32 dstpaddr, u32 size,
+                          u32 srcpitch, u32 srcgap, u32 dstpitch, u32 dstgap) {
+-    surface_shown = 0;
+     packed_depth = nullptr;
+ 
+     if (!srcpitch || !dstpitch) return; // why
++    // a picture put where the last one was shown from is there to be seen
++    u32 span = (size / dstpitch + 1) * (dstpitch + dstgap);
++    if (dstpaddr < surface_shown + surface_bytes && surface_shown < dstpaddr + span) surface_shown = 0;
+ 
+     auto srcfb = gpu_fbcache_find_within(gpu, srcpaddr);
+     auto dsttex = gpu_texcache_find_within(gpu, dstpaddr);
+@@ -4016,15 +4031,18 @@ static bool stencil_draw(GPU* gpu, int nverts) {
+     return true;
+ }
+ 
+-// The top surface of Super Smash Bros. is never cleared: every frame paints a backdrop over all of it,
+-// depth included, and the Mali first loads the last frame's color and depth into its tiles for nothing.
+-// So once it has been shown, a frame that starts with that backdrop starts from a clear. Any other first draw
+-// keeps what was there.
+-static void surface_restart(GPU* gpu) {
+-    static int off = -1;
+-    if (off < 0) off = getenv("RGDS_NO_RESTART") != nullptr;
+-    if (off || !surface_shown || gpu->curfb->color_paddr != surface_shown) return;
+-    surface_shown = 0;
++// Clears a surface before its first draw when nothing in it can be seen again. The Mali otherwise
++// loads the color and depth of the last picture back into every tile, a fifth of Mario Kart 7's frame.
++// There are two such first draws. One is for the other screen: many games draw both in one surface and
++// do not clear in between, so it holds the wrong picture. The size of the draw tells which screen it is for.
++// The other replaces color, depth and stencil without looking at them, over the whole screen: a clear in
++// all but name. Mario Kart 7 and Super Smash Bros. start their top screen like that.
++static bool surface_other_screen(GPU* gpu) {
++    auto ra = &gpu->regs.raster;
++    return !ra->view_x && !ra->view_y && 2 * cvtf24(ra->view_w) == SCREEN_HEIGHT &&
++           2 * cvtf24(ra->view_h) == SCREEN_WIDTH(!surface_screen);
++}
++static bool surface_backdrop(GPU* gpu) {
+     auto fb = &gpu->regs.fb;
+     auto bf = &fb->blend_func;
+     auto ra = &gpu->regs.raster;
+@@ -4040,15 +4058,23 @@ static void surface_restart(GPU* gpu) {
+     bool depth = fb->perms.depthbuf.write && fb->color_mask.depth &&
+                  (!fb->color_mask.depthtest || compare_func[fb->color_mask.depthfunc] == GL_ALWAYS);
+     bool stencil = fb->stencil_test.enable && compare_func[fb->stencil_test.func] == GL_ALWAYS &&
+-                   fb->stencil_test.bufmask == 0xff && stencil_op[fb->stencil_op.zpass] == GL_REPLACE;
+-    // over the whole of what is shown
+-    bool all = gpu->curfb->width == 512 && gpu->curfb->height == 400 &&
+-               (!ra->scissortest.enable ||
++                   fb->stencil_test.bufmask == 0xff &&
++                   (stencil_op[fb->stencil_op.zpass] == GL_REPLACE || stencil_op[fb->stencil_op.zpass] == GL_ZERO);
++    // over the whole of what is shown, which Super Smash Bros. draws at twice the width
++    int w = narrow_game() ? 2 * SCREEN_HEIGHT : SCREEN_HEIGHT, h = SCREEN_WIDTH(surface_screen);
++    bool all = (!ra->scissortest.enable ||
+                 (ra->scissortest.enable == 3 && !ra->scissortest.x1 && !ra->scissortest.y1 &&
+-                 ra->scissortest.x2 >= 479 && ra->scissortest.y2 >= 399)) &&
+-               ra->view_x <= 0 && ra->view_y <= 0 && ra->view_x + 2 * cvtf24(ra->view_w) >= 480 &&
+-               ra->view_y + 2 * cvtf24(ra->view_h) >= 400;
+-    if (!color || !depth || !stencil || !all) return;
++                 ra->scissortest.x2 >= w - 1 && ra->scissortest.y2 >= h - 1)) &&
++               ra->view_x <= 0 && ra->view_y <= 0 && ra->view_x + 2 * cvtf24(ra->view_w) >= w &&
++               ra->view_y + 2 * cvtf24(ra->view_h) >= h;
++    return color && depth && stencil && all;
++}
++static void surface_restart(GPU* gpu) {
++    static int off = -1;
++    if (off < 0) off = getenv("RGDS_NO_RESTART") != nullptr;
++    if (off || !surface_shown || gpu->curfb->color_paddr != surface_shown) return;
++    surface_shown = 0;
++    if (!surface_other_screen(gpu) && !surface_backdrop(gpu)) return;
+     gls_invalidate();
+     glDisable(GL_SCISSOR_TEST);
+     glColorMask(true, true, true, true);

@@ -3,7 +3,7 @@
     SDL_*;
     gl*;
     rgds_present_canvas;
-    rgds_hd_rules;
+    rgds_hd_picture;
     rgds_shader_live;
     rgds_play_screen;
     rgds_rumble;

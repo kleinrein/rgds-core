@@ -19,7 +19,7 @@ Every game and system that uses both screens in RG DS CORE OS. You bring your ow
 
 ## Nintendo DS and 3DS
 
-All DS games use both screens as they were made to. DSiWare is experimental. 3DS runs too, though heavy games may not run optimally.
+All DS games use both screens as they were made to. The DS Pokémon games also have a [companion](COMPANION.md#ds-games): who you are fighting and what it is weak to, your team, and a Pokédex (🧪, only the US HeartGold checked). DSiWare is experimental. 3DS runs too, though heavy games may not run optimally.
 
 ## Retro games with a second screen
 

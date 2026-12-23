@@ -47,3 +47,10 @@ An SSH key lets this handheld sign in to your computers without a password.	Kunc
 Open a host, then Add my key: you type its password once, and never again.	Buka host lalu pilih Tambah kunci saya: Anda mengetik kata sandinya sekali, dan tidak pernah lagi.
 The secret half never leaves the handheld.	Bagian rahasia tidak pernah keluar dari perangkat.
 Scroll back	Gulir ke belakang
+Forget host key	Lupakan kunci host
+Forget the key saved for this host?	Lupakan kunci yang tersimpan untuk host ini?
+Only do this when you know why its key changed, for example a new installation. ssh then shows you the new key and asks.	Lakukan ini hanya jika Anda tahu mengapa kuncinya berubah, misalnya karena instalasi ulang. ssh lalu menampilkan kunci baru dan bertanya.
+No key is saved for this host	Tidak ada kunci tersimpan untuk host ini
+Host key forgotten	Kunci host dilupakan
+Discard changes?	Buang perubahan?
+Discard	Buang

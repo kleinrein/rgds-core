@@ -892,7 +892,8 @@ int App::run() {
                << ",\"cheat_rows\":" << cheat_rows.size() << ",\"cheats_on\":" << cheats_on()
                << ",\"cheat_view\":" << int(cheat_view) << ",\"cheat_group\":" << cheat_group
                << ",\"cheats_available\":" << cheats_available() << ",\"settings_notice\":" << std::quoted(status)
-               << ",\"picker_title\":" << std::quoted(picker_title) << ',';
+               << ",\"picker_title\":" << std::quoted(picker_title) << ",\"picker_note\":" << std::quoted(picker_note)
+               << ",\"picker_rows\":" << picker_options.size() << ',';
         report << "\"toasts\":["; // the cards still up, newest first (toast_screen.hpp)
         for (size_t i = 0; i < toasts.cards.size(); ++i) {
             report << (i ? "," : "") << "{\"text\":" << std::quoted(toasts.cards[i].text)

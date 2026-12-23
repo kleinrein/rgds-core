@@ -13,6 +13,8 @@
 #include <cmath>
 #include <cstring>
 #include <cstdlib>
+#include <fstream>
+#include <iterator>
 
 // pow() for the gamma LUT below; pins a glibc symbol version for a low aarch64 runtime floor.
 extern "C" double ds_pow_compat(double x, double y);
@@ -124,6 +126,8 @@ void Gpu::reset() {
   const char* scale = std::getenv("RGDS_VK_SCALE");
   compose_.join();
   snap_.wait_all();
+  panel_scale_ = scale ? std::atoi(scale) : 1;
+  fit_panel(panel_scale_);
   if (scale && std::atoi(scale) > 1) {
     for (auto& image : enhanced_) {
       image.assign(present_w() * present_h(), 0xFF000000);
@@ -1681,6 +1685,28 @@ u64 Gpu::snapshot_start(u32* const dst[2], const u32* const src[2], const u32 wo
   return snap_.start(dst, async);
 }
 
+void Gpu::fit_panel(int scale) {
+  static const bool plus = [] {
+    std::ifstream f("/proc/device-tree/compatible", std::ios::binary);
+    const std::string s((std::istreambuf_iterator<char>(f)), {});
+    return s.find("rg-ds-plus") != std::string::npos;
+  }();
+  const char* e = std::getenv("RGDS_PANEL_WIDTH");
+  const unsigned half =
+      rgds::panel_half_for(plus, e ? std::atoi(e) : 0, scale, filter2d() > int(rgds::Filter2D::Sharp));
+  if (half == rgds::panel_half()) {
+    return;
+  }
+  rgds::g_panel_half.store(half, std::memory_order_relaxed);
+  snap_.resize(present_h(), present_w());
+  for (auto& image : enhanced_) {
+    if (!image.empty()) {
+      image.assign(present_w() * present_h(), 0xFF000000);
+    }
+  }
+  std::fprintf(stderr, "gpu: composed picture %ux%u\n", present_w(), present_h());
+}
+
 bool Gpu::set_presentation(int scale, bool smooth, std::string* why) {
   if (!rgds::valid_scale(scale)) {
     return false;
@@ -1699,6 +1725,8 @@ bool Gpu::set_presentation(int scale, bool smooth, std::string* why) {
     return false;
   }
   presentation_smooth_ = smooth;
+  panel_scale_ = scale;
+  fit_panel(scale);
   pending_row_ = snapshot_row_ = -1;
   enhanced_screen_[0] = enhanced_screen_[1] = false;
   if (scale == 1) {
@@ -1721,6 +1749,7 @@ void Gpu::set_filter2d(int mode) {
   quiesce(); // every queued row is composed under the old mode
   pending_row_ = snapshot_row_ = -1;
   filter2d_.store(mode, std::memory_order_relaxed);
+  fit_panel(panel_scale_);
   enhanced_screen_[0] = enhanced_screen_[1] = false;
   if (hd_mode()) {
     hd_start();
@@ -1976,7 +2005,8 @@ void Gpu::output_enhanced_a(Engine2D& en, u32 line, const u32* native) {
   static const bool verify = std::getenv("DS_VERIFY_HIRES") != nullptr;
   // The reference check reads the engine's own line state, so it composes
   // inline and never defers a row for the 2D filter.
-  const u8 setting = verify ? 0 : static_cast<u8>(filter2d_.load(std::memory_order_relaxed));
+  const auto chosen = static_cast<rgds::Filter2D>(filter2d_.load(std::memory_order_relaxed));
+  const u8 setting = verify || !rgds::filter2d_changes(chosen, rgds::panel_half()) ? 0 : static_cast<u8>(chosen);
   // HD is drawn by the bridge's GPU pass: composition stays on the native grid and only marks the pixels 2D owns.
   const bool marks = setting >= static_cast<u8>(rgds::Filter2D::HD);
   const u8 mode = marks ? 0 : setting;
@@ -2112,9 +2142,19 @@ void Gpu::compose_row(const EnhancedRow& job, Engine2D* verify) {
   const u32 half = rgds::panel_half(), panel_w = present_w();
   constexpr u32 kMaxRows = 4; // 2 or 3 rows a line at 640x480, 4 at 1024x768
   alignas(16) u32 filtered[kMaxRows * 1024], two_d[SCREEN_W], scratch[SCREEN_W];
+  bool have_filtered = false;
+  const auto filter_line = [&] {
+    if (!have_filtered) {
+      have_filtered = true;
+      rgds::filter2d_rows(half, static_cast<rgds::Filter2D>(job.filter2d), job.above2, job.above, job.native, job.below,
+                          job.line, job.y0, job.y1, filtered, panel_w);
+    }
+  };
   if (job.filter2d) {
-    rgds::filter2d_rows(half, static_cast<rgds::Filter2D>(job.filter2d), job.above2, job.above, job.native, job.below,
-                        job.line, job.y0, job.y1, filtered, panel_w);
+    // A line with no 2D in front of the 3D seldom needs it: only if the 3D leaves a gap (below).
+    if (std::memchr(job.plan.op.data(), Engine2D::Keep2D, SCREEN_W)) {
+      filter_line();
+    }
     // This line with the 3D layer removed: where the final pixel matches it,
     // 2D owns the pixel and the 2D filter may resample it.
     alignas(16) static const u32 no_3d[SCREEN_W] = {};
@@ -2139,6 +2179,7 @@ void Gpu::compose_row(const EnhancedRow& job, Engine2D* verify) {
   }
   if (!detail) {
     if (job.filter2d) {
+      filter_line();
       enhanced_screen_[job.screen].store(true, std::memory_order_relaxed);
       std::memcpy(job.image + job.y0 * panel_w, filtered, sizeof(u32) * panel_w * (job.y1 - job.y0));
     } else {
@@ -2251,7 +2292,24 @@ void Gpu::compose_row(const EnhancedRow& job, Engine2D* verify) {
     }
   }
   if (job.filter2d) {
-    apply_2d_filter(job, two_d, filtered);
+    alignas(16) u32 own[1024]; // the 2D-only line at the panel's width
+    for (u32 p = 0; p < panel_w; ++p) {
+      own[p] = two_d[(2 * p + 1) / half];
+    }
+    if (!have_filtered) {
+      u32 same = 0;
+      for (u32 y = job.y0; y < job.y1; ++y) {
+        const u32* row = job.image + y * panel_w;
+        for (u32 p = 0; p < panel_w; ++p) {
+          same |= row[p] == own[p];
+        }
+      }
+      if (!same) {
+        return; // 3D everywhere (and no HD marks: those run without filter2d)
+      }
+      filter_line();
+    }
+    apply_2d_filter(job, own, filtered);
   }
   if (job.marks) {
     mark_rows(job.image, job.y0, job.y1, &job.plan);
@@ -2278,18 +2336,16 @@ void Gpu::filtered_rows(const EnhancedRow& job) {
 
 // After 3D composition: panel pixels that equal the 2D-only line are 2D art
 // (HUD, text, sprites over the scene) and take the filtered value; anything the
-// 3D layer contributed keeps its high-resolution composite. `filtered` holds
+// 3D layer contributed keeps its high-resolution composite. `own` is that line at the panel's width; `filtered` holds
 // the line's panel rows through the 2D filter (compose_row made them before
 // waiting for the GPU).
-void Gpu::apply_2d_filter(const EnhancedRow& job, const u32* two_d, const u32* filtered) {
-  const u32 half = rgds::panel_half(), panel_w = present_w();
+void Gpu::apply_2d_filter(const EnhancedRow& job, const u32* own, const u32* filtered) {
+  const u32 panel_w = present_w();
   for (u32 y = job.y0; y < job.y1; ++y) {
     u32* dst = job.image + y * panel_w;
     const u32* f = filtered + (y - job.y0) * panel_w;
     for (u32 p = 0; p < panel_w; ++p) {
-      if (dst[p] == two_d[(2 * p + 1) / half]) {
-        dst[p] = f[p];
-      }
+      dst[p] = dst[p] == own[p] ? f[p] : dst[p];
     }
   }
 }

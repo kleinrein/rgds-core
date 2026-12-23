@@ -18,6 +18,8 @@
 #ifdef __linux__
 #include <sys/inotify.h>
 #endif
+#include "../platform/ctr_content.hpp"
+#include "memory_guard.hpp"
 #include "supervisor_audio.hpp"
 #include "supervisor_hw.hpp"
 #include "supervisor_play.hpp"
@@ -32,6 +34,7 @@ inline fs::path& POWEROFF_REQUEST() {
     return path;
 }
 
+inline constexpr const char* LOW_MEMORY_MESSAGE = "Memory is low. Save in the game now.";
 inline const std::string SAVE_NET_MESSAGE =
     "Save states are off while local wireless is on. The game's own saves still work.";
 
@@ -432,6 +435,7 @@ public:
         : child_holder(std::move(child_)), child(*child_holder), app(app_), data(data_), core(core_), rom(rom_),
           can_park(park), player(player_root(data)), environment(menu_environment(environment_)) {
         hardware_watch = hardware;
+        proc = hardware ? "/proc" : "";
         live = env_get(environment_, "RGDS_MENU_LIVE") == "1";
         threaded = env_get(environment_, "RGDS_THREADED_3D", "1") != "0";
         speed_state = fs::path((data / "session/emulator.control").string() + ".speed-state");
@@ -472,11 +476,15 @@ public:
         home_trigger = side(".home");
         game_menu_trigger = side(".game-menu");
         block = side(".blocked");
+        if (auto text = read_file(env_get(environment_, "RGDS_CTR_CONTENT"))) {
+            running_content = ctr_content::parse(*text, nullptr).value_or(ctr_content::Set{});
+        }
         began = sup::now();
+        memory = MemoryGuard(began);
         make_dirs(folder);
         for (auto& path : {request, status, trigger, home_trigger, game_menu_trigger, block, side(".cheats"),
-                           side(".net"), side(".manual"), folder / "game-menu.wake", folder / "game-menu.audio-sleep",
-                           folder / "game-menu.audio-sleep.ready"}) {
+                           side(".net"), side(".manual"), side(".companion"), folder / "game-menu.wake",
+                           folder / "game-menu.audio-sleep", folder / "game-menu.audio-sleep.ready"}) {
             unlink_missing_ok(path);
         }
     }
@@ -535,6 +543,12 @@ public:
     bool paused = false;
     std::optional<Pending> pending;
     int sequence = 0;
+    ctr_content::Set running_content; // the update, extra content and mods a 3DS game runs with
+    bool slot_staged = false;         // the load under way is of a slot already put in the save point's place
+    bool forced = false;              // the player ended a game that did not answer
+    MemoryGuard memory{0};
+    std::string memory_save;   // the token of the save-quit that low memory asked for
+    bool memory_alarm = false; // the menu is opening because memory is low
     // inotify on the session folder (Linux, real hardware only): see wait_hint_ms.
     mutable int session_watch = -1;
     bool session_watch_tried = false;
@@ -561,6 +575,7 @@ public:
     }
 
     bool hardware_watch = true;
+    fs::path proc; // where memory is read; tests have their own
     std::string last_request, accepted_request;
     double last_toggle = -10, began = 0;
     std::optional<double> menu_began;
@@ -646,8 +661,7 @@ public:
         const std::string title =
             extension == ".ldb" ? fs::path(rom).parent_path().filename().string() : sup::stem_of(rom);
         switch_games.emplace_back(resolve(rom), title);
-        static const std::vector<std::string> kinds = {".nds", ".dsi", ".srl", ".cia", ".zip",
-                                                       ".gba", ".gbc", ".gb",  ".sgb", ".sh"};
+        // Every system's games, ports among them (a script), but not PortMaster itself: it is a tool.
         for (int index = 0; index < 9; index++) {
             auto name = get(source, "game_" + std::to_string(index) + "_rom");
             if (name.empty() || name.find('\n') != std::string::npos || name.find('\r') != std::string::npos) {
@@ -661,8 +675,7 @@ public:
                 }
             }
             auto name_only = sup::py_name(path.string());
-            if (!sup::contains(kinds, sup::py_suffix(path.string())) ||
-                (name_only == "PortMaster.sh" && sup::folder_name(path.parent_path()) == "entry") || !is_file(path) ||
+            if ((name_only == "PortMaster.sh" && sup::folder_name(path.parent_path()) == "entry") || !is_file(path) ||
                 duplicate) {
                 continue;
             }
@@ -706,6 +719,13 @@ public:
         restart = false;
         switch_target = target;
         send("save-quit");
+    }
+
+    // Low memory closed the game, with the player's point saved.
+    bool closed_for_memory() const {
+        auto result = read_fields(side(".result"));
+        return !memory_save.empty() && child.poll() && get(result, "token") == memory_save &&
+               get(result, "state") == "saved" && has_checkpoint();
     }
 
     bool parks() const { return can_park && !restart && !switch_target && !path_exists(POWEROFF_REQUEST()); }
@@ -997,7 +1017,7 @@ public:
             sup::warn(std::string("Save gallery: ") + error.what());
         }
         if (!pending) {
-            publish("paused");
+            publish("paused", memory_alarm ? LOW_MEMORY_MESSAGE : "");
         }
         Env env = sup::clean_environment();
         for (auto key : {"XDG_RUNTIME_DIR",
@@ -1070,6 +1090,7 @@ public:
         }
         try {
             menu = spawn_menu(command, env);
+            memory_alarm = false;
             menu_began = sup::now();
             if (open_stages) {
                 (*open_stages)["spawned"] = *menu_began;
@@ -1225,10 +1246,11 @@ public:
                 slot >= 9) {
                 throw LaunchError("Invalid save action.");
             }
-            if (operation == "slot-load") {
-                auto v = vault();
-                auto slots = v.slots();
-                v.checked(slots.find(std::to_string(slot)));
+            if (operation != "slot-save") {
+                auto target = vault().load_target(operation == "slot-load" ? std::optional<int>(slot) : std::nullopt);
+                if (sup::system_of(rom) == "3ds" && ctr_content::differs(target, running_content)) {
+                    throw LaunchError(result_message("load-content", "load"));
+                }
             }
             slot_operation = SlotOperation{operation, slot, operation == "slot-save" && overwrite};
             send("save");
@@ -1305,7 +1327,7 @@ public:
                 return;
             }
         }
-        if (starts_with(action, "play-scale:") && (core != "rgds-play" || !tanuki::valid_scale(action.substr(11)))) {
+        if (starts_with(action, "play-scale:") && (core != "rgds-play" || !tanuki::valid_choice(action.substr(11)))) {
             publish("error", "Invalid resolution for this game.");
             return;
         }
@@ -1335,6 +1357,11 @@ public:
         if (starts_with(action, "manual:") &&
             (core != "rgds-experimental" || (action != "manual:0" && action != "manual:1"))) {
             publish("error", "Manuals open here when a DS game runs with DSCore.");
+            return;
+        }
+        if (starts_with(action, "companion:") &&
+            (core != "rgds-experimental" || (action != "companion:0" && action != "companion:1"))) {
+            publish("error", "This companion opens when its game runs with DSCore.");
             return;
         }
         if (starts_with(action, "shader:")) {
@@ -1382,11 +1409,11 @@ public:
             : starts_with(action, "threaded:") ? "Changing 3D threading…"
             : any_prefix({"graphics:", "play-graphics:", "play-scale:", "play-color:", "filter2d:", "adaptive:"})
                 ? "Applying graphics…"
-            : starts_with(action, "shader:")     ? "Applying shader…"
-            : any_prefix({"rewind-", "manual:"}) ? ""
-            : starts_with(action, "cheat:")      ? "Applying cheat…"
-            : action == "online:0"               ? "Turning online play off…"
-            : starts_with(action, "online:")     ? "Going online…"
+            : starts_with(action, "shader:")                   ? "Applying shader…"
+            : any_prefix({"rewind-", "manual:", "companion:"}) ? ""
+            : starts_with(action, "cheat:")                    ? "Applying cheat…"
+            : action == "online:0"                             ? "Turning online play off…"
+            : starts_with(action, "online:")                   ? "Going online…"
             : action == "save-quit"
                 ? (restart ? "Saving checkpoint before restarting…" : "Saving before returning home…")
             : action == "fast-forward"                                           ? "Changing speed…"
@@ -1429,12 +1456,13 @@ public:
         if (!pending || !pending->quick) {
             return false;
         }
-        static const std::vector<std::string> over = {"saved",    "load-dispatched", "save-failed",      "save-timeout",
-                                                      "save-net", "load-failed",     "quick-unavailable"};
+        static const std::vector<std::string> over = {"saved",        "load-dispatched",   "save-failed",
+                                                      "save-timeout", "save-net",          "load-failed",
+                                                      "load-content", "quick-unavailable", "unknown"};
         auto result = read_fields(side(".result"));
         const bool answered = get(result, "token") == pending->token && sup::contains(over, get(result, "state"));
         // The bridge gives a save up after 7 s; a silent one must not hold Home for good.
-        if (answered || child.poll() || sup::now() - pending->began > 10) {
+        if (answered || child.poll() || sup::now() - pending->began > (pending->token == memory_save ? 30 : 10)) {
             pending.reset();
             return false;
         }
@@ -1442,6 +1470,7 @@ public:
     }
 
     virtual void force_quit() {
+        forced = true;
         pending.reset();
         resume_engine();
         child.terminate();
@@ -1459,7 +1488,18 @@ public:
             return;
         }
         poll_shot_worker();
-        poll_snapshot();
+        try {
+            poll_snapshot();
+        } catch (const OsError& error) {
+            if (!std::exchange(memory_alarm, false)) {
+                throw;
+            }
+            // No memory for the menu either: the game goes on, and so does its save.
+            sup::warn(std::string("RGDS menu: ") + error.what());
+            if (pending) {
+                pending->quick = true;
+            }
+        }
         poll_shot();
         poll_bench();
         if (lid->poll(!pending && !child.poll())) {
@@ -1476,7 +1516,7 @@ public:
             power_off_held();
             return;
         }
-        if (poll_idle()) {
+        if (poll_idle() || poll_memory()) {
             return;
         }
         auto key = inputs->poll();
@@ -1604,8 +1644,9 @@ public:
                 return;
             }
             static const std::vector<std::string> plain = {
-                "save",  "load",       "quit",       "quit-discard", "fast-forward", "ds:blow",  "ds:lid",  "fps:0",
-                "fps:1", "threaded:0", "threaded:1", "adaptive:0",   "adaptive:1",   "manual:0", "manual:1"};
+                "save",       "load",     "quit",     "quit-discard", "fast-forward", "ds:blow",
+                "ds:lid",     "fps:0",    "fps:1",    "threaded:0",   "threaded:1",   "adaptive:0",
+                "adaptive:1", "manual:0", "manual:1", "companion:0",  "companion:1"};
             bool prefixed = false;
             for (auto p : {"shader:", "graphics:", "play-graphics:", "play-color:", "play-scale:", "filter2d:",
                            "cheat:", "rewind-", "slot-"}) {
@@ -1659,8 +1700,12 @@ public:
             if (handle_result()) {
                 return;
             }
-            if (pending && sup::now() - pending->began > (starts_with(pending->action, "graphics:") ? 45 : 12)) {
+            const bool for_memory = pending && pending->token == memory_save;
+            if (pending && sup::now() - pending->began > (starts_with(pending->action, "graphics:") ? 45
+                                                          : for_memory                              ? 30
+                                                                                                    : 12)) {
                 pending.reset();
+                slot_staged = false;
                 slot_operation.reset();
                 switch_target.reset();
                 if (reset_state) {
@@ -1670,7 +1715,7 @@ public:
                 if (!live) {
                     pause();
                 }
-                publish("error", "The emulator did not finish. Resume, retry, or return without saving.");
+                publish("error", for_memory ? LOW_MEMORY_MESSAGE : result_message("unknown", ""));
             }
         } else if (auto code = menu->poll()) {
             sup::warn("RGDS menu: helper " + std::to_string(menu->pid()) + " exited with code " +
@@ -1727,6 +1772,18 @@ public:
             publish("error", "Could not open the manual. Your game is unchanged.");
             return true;
         }
+        if (starts_with(state, "companion-")) {
+            pending.reset();
+            if (state == "companion-opened" || state == "companion-closed") {
+                close_menu();
+                return true;
+            }
+            if (!live) {
+                pause();
+            }
+            publish("error", "Could not open the companion. Your game is unchanged.");
+            return true;
+        }
         if (state == "online-applied" || state == "online-unavailable") {
             auto mode = pending->action.substr(pending->action.find(':') + 1);
             pending.reset();
@@ -1765,6 +1822,8 @@ public:
                                                           "save-failed",
                                                           "save-net",
                                                           "load-failed",
+                                                          "load-content",
+                                                          "unknown",
                                                           "fast-forward-on",
                                                           "fast-forward-off",
                                                           "fast-forward-unavailable",
@@ -1797,6 +1856,7 @@ public:
             return false; // wait for the exit
         }
         auto action = pending->action;
+        const bool for_memory = pending->token == memory_save;
         if (switch_target && (state == "save-timeout" || state == "save-failed")) {
             switch_target.reset();
         }
@@ -1825,6 +1885,7 @@ public:
                         v.undo_load();
                     }
                     send("load");
+                    slot_staged = pending.has_value();
                     return true;
                 }
             } catch (const std::exception& error) {
@@ -1833,6 +1894,13 @@ public:
                 }
                 publish("error", error.what());
                 return true;
+            }
+        }
+        if (std::exchange(slot_staged, false) && state == "load-content") {
+            try {
+                vault().undo_load(); // the game goes on, so its own save point comes back
+            } catch (const std::exception& error) {
+                sup::warn(std::string("Save slot: ") + error.what());
             }
         }
         if (!live) {
@@ -1937,8 +2005,12 @@ public:
                                                       "play-color-applied",
                                                       "play-color-unsaved"};
         bool ok = sup::contains(good, state);
+        const bool together =
+            state == "fast-forward-unavailable" && get(read_fields(side(".net")), "live") == "1"; // a session
         publish(ok || state == "fast-forward-unavailable" || state == "shader-restart-required" ? "paused" : "error",
-                result_message(state, action));
+                for_memory && !ok ? LOW_MEMORY_MESSAGE
+                : together        ? "Fast-forward is off while you play together."
+                                  : result_message(state, action));
         return false;
     }
 
@@ -1947,6 +2019,8 @@ public:
             {"saved", "Checkpoint saved."},
             {"loaded", "Checkpoint loaded."},
             {"load-dispatched", "Load requested. Resume to check your game."},
+            {"load-content", "This save point was made with other updates or mods. Your game goes on."},
+            {"unknown", "The emulator did not finish. Resume, retry, or return without saving."},
             {"fast-forward-on", "Fast-forward enabled."},
             {"fast-forward-off", "Normal speed."},
             {"fast-forward-unavailable", "Fast-forward is unavailable for this emulator."},
@@ -2118,6 +2192,40 @@ public:
         }
         panels->restore();
         sleep_for_lid(false);
+        return true;
+    }
+
+    // Memory runs out: the game is saved and closed while there is room for it. One that keeps no save points is not
+    // closed; its player is told.
+    bool poll_memory() {
+        const double now = sup::now();
+        if (pending || child.poll() || !memory.due(now) || !memory.low(read_memory(proc), now)) {
+            return false;
+        }
+        sup::say("Memory is low");
+        const bool saves = !keeps_no_checkpoints();
+        if (menu) {
+            publish("paused", saves ? "" : LOW_MEMORY_MESSAGE);
+        } else {
+            memory_alarm = true;
+            try {
+                open();
+            } catch (const OsError& error) {
+                memory_alarm = false;
+                sup::warn(std::string("RGDS menu: ") + error.what());
+            }
+        }
+        if (!saves) {
+            return true;
+        }
+        restart = false;
+        switch_target.reset();
+        send("save-quit");
+        if (pending) {
+            memory_save = pending->token;
+            pending->quick = !menu && !memory_alarm;
+            publish("busy", "Memory is low. Saving your game…");
+        }
         return true;
     }
 

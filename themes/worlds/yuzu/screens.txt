@@ -65,6 +65,7 @@ KidHome ledger heart top center 120 90 50 38 -25
 QuickMenu island games top center 82 90 50 38 -25
 LeaveGame ledger shutdown top center 66 90 50 38 -25
 GameOptions ledger games top center 118 90 50 38 -25
+GameAddons ledger games top center 118 90 50 38 -25
 GameSwitcher ledger games top center 82 90 50 38 -25
 Rewind ledger motion top center 82 90 50 38 -25
 Cheats ledger game top center 66 90 50 38 -25

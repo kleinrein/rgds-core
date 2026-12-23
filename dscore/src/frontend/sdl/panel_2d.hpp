@@ -6,6 +6,8 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <cstring>
+#include <vector>
 
 namespace rgds {
 
@@ -19,13 +21,61 @@ inline void shrink_1024(const uint32_t* src, uint32_t* dst) {
   }
 }
 
+// Which native lines differ from the last frame drawn, so a still second screen (a map, a menu) is not filtered again.
+// Each panel's own: the picture it was drawn into must be the same one, with nothing else writing there.
+class LineChanges {
+public:
+  void reset() { last_.clear(); }
+
+  // `planes` pictures of 256x192 one after the other. True for a line whose own pixels changed.
+  bool compare(const uint32_t* src, int planes, int key) {
+    const size_t n = size_t(planes) * 256 * 192;
+    const bool fresh = last_.size() != n || key != key_;
+    key_ = key;
+    last_.resize(n);
+    bool any = false;
+    for (int y = 0; y < 192; ++y) {
+      bool differs = fresh;
+      for (int p = 0; p < planes; ++p) {
+        const size_t at = (size_t(p) * 192 + size_t(y)) * 256;
+        if (fresh || std::memcmp(&last_[at], src + at, 1024)) {
+          std::memcpy(&last_[at], src + at, 1024);
+          differs = true;
+        }
+      }
+      changed_[y] = differs;
+      any |= differs;
+    }
+    return any;
+  }
+
+  // Whether any of lines a..b changed.
+  bool span(int a, int b) const {
+    for (int y = std::max(a, 0); y <= std::min(b, 191); ++y) {
+      if (changed_[y]) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+private:
+  std::vector<uint32_t> last_;
+  std::array<bool, 192> changed_{};
+  int key_ = -1;
+};
+
 // Native-only panels never went through engine A's enhanced scanline compositor.
-inline void filter_native(const uint32_t* src, uint32_t* dst, Filter2D mode, int half = 5) {
+inline void filter_native(const uint32_t* src, uint32_t* dst, Filter2D mode, int half = 5,
+                          const LineChanges* seen = nullptr) {
   const size_t pitch = size_t(128 * half);
   auto line = [&](int y) {
     return src + 256 * std::clamp(y, 0, 191);
   };
   for (int y = 0; y < 192; ++y) {
+    if (seen && !seen->span(y - 2, y + 1)) {
+      continue;
+    }
     const int first = y * half / 2;
     filter2d_rows(unsigned(half), mode, line(y - 2), line(y - 1), line(y), line(y + 1), unsigned(y), unsigned(first),
                   unsigned((y + 1) * half / 2), dst + size_t(first) * pitch, pitch);
@@ -78,20 +128,47 @@ public:
   }
 
   // `native`: 256x192 0xAARRGGBB. `enhanced`: the 640x480 composition with the 3D in it, or null. `rules`: both planes.
-  void draw(const uint32_t* native, const uint32_t* enhanced, const uint32_t* rules, uint32_t* out) const {
+  // `seen_native`/`seen_rules`: what `out` was last drawn from without 3D; lines whose neighbourhood is the same stay.
+  void draw(const uint32_t* native, const uint32_t* enhanced, const uint32_t* rules, uint32_t* out,
+            const LineChanges* seen_native = nullptr, const LineChanges* seen_rules = nullptr) const {
+    std::array<uint8_t, 256> cols;
+    int listed = -1, count = 0;
     for (int y = 0; y < out_h; ++y) {
       const int row = (2 * y + 1) / 5, b = y % 5;
+      if (seen_native && !seen_native->span(row - 1, row + 1) && !seen_rules->span(row - 1, row + 1)) {
+        continue;
+      }
       const uint32_t* line = rules + row * 256;
       const uint32_t* src = native + row * 256;
       uint32_t* dst = out + y * out_w;
       const uint32_t* deep = enhanced ? enhanced + y * out_w : nullptr;
-      for (int col = 0; col < 256; ++col) {
+      // The columns that are not a plain copy: a rule, or 2D's own pixel in front of the 3D.
+      if (listed != row) {
+        listed = row;
+        count = 0;
+        const uint32_t look = 0xff0000ffu | (deep ? 16u << 16 : 0u);
+        for (int col = 0; col < 256; ++col) {
+          cols[size_t(count)] = uint8_t(col);
+          count += (line[col] & look) != 0;
+        }
+      }
+      if (deep) {
+        std::memcpy(dst, deep, out_w * sizeof(uint32_t));
+      } else {
+        for (int k = 0; k < 128; ++k) {
+          uint32_t* five = dst + 5 * k;
+          five[0] = five[1] = src[2 * k];
+          five[2] = five[3] = five[4] = src[2 * k + 1];
+        }
+      }
+      for (int i = 0; i < count; ++i) {
+        const int col = cols[size_t(i)];
         const uint32_t rule = line[col];
         const int first = 5 * col / 2, last = 5 * (col + 1) / 2;
         const bool own = rule & (16u << 16);
         if (!(rule & 0xff0000ffu)) {
           for (int x = first; x < last; ++x) {
-            dst[x] = own || !deep ? src[col] : deep[x];
+            dst[x] = src[col];
           }
           continue;
         }

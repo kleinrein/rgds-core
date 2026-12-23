@@ -581,9 +581,11 @@ def main():
     parser.add_argument('--still', action='store_true')
     parser.add_argument('--hotspot', action='store_true', help='create a temporary network for Beam')
     parser.add_argument('--beam', type=Path, help='receive library files under this card root')
+    parser.add_argument('--game', type=Path, help='with --beam: a 3DS game, and every file is something for it')
     parser.add_argument('--script', help='the port the page opens on')
     parser.add_argument('--ip', default='', help='the Wi-Fi address the launcher knows')
     args = parser.parse_args()
+    if args.game and not args.beam: parser.error('--game needs --beam')
     if args.beam:
         from beam_files import serve_beam
         return serve_beam(args)

@@ -7,8 +7,9 @@ under save-history, and an older copy is deleted only once a newer one is in pla
     save-history/<game key, or 3ds/psp/ps2 for their shared folders>/<time>/<path under the player's folder>
     save-history/<game key>/resume/<time>/...                 the last resume points
     save-history/<game key>/resume/before-<build>/<time>/...  the one each update found: newer ones never push it out
+    save-history/<game key>/resume/content-<build>/<time>/... the one each change of a 3DS game's update or mods found
 """
-import hashlib, os, shutil, sys, time
+import hashlib, os, re, shutil, sys, time
 from pathlib import Path
 
 from profiles import is_owner
@@ -17,6 +18,7 @@ HISTORY = 'save-history'
 KEEP_SAVES = 10
 KEEP_STATES = 2  # resume points are megabytes (3DS 20 MB)
 KEEP_UPDATES = 4
+KEEP_CONTENTS = 4
 MIN_FREE = 256 * 1024 * 1024
 DS = 'rgds-experimental'
 TANUKI = 'emulators/rgds-play/3ds/.local/share/Tanuki3DS/3ds'
@@ -101,18 +103,30 @@ def game_saves(data, core, rom, identity):
     return None, []  # the player keeps three of its own (play/src/app/storage.cpp, prepare_save)
 
 
+def engine_build(build):
+    """A build without the "-<id>" of the updates and mods it ran with (3DS)."""
+    return re.sub(r'(?<=.)-[0-9a-f]{16}\Z', '', build)
+
+
 def keep_resume_point(data, state, folder, build):
     """A new engine may refuse this file, and quitting would then replace it, so the one an update found stays:
     a later engine that reads it, or going back to the previous system, can still use it."""
     last = folder / '.build'
     seen = last.read_text() if last.is_file() else None
-    if build and seen and seen != build:
-        keep_copy(data, folder / ('before-' + build), [state], 1, contents=False)
-        pinned = sorted(folder.glob('before-*'), key=lambda p: p.stat().st_mtime_ns)
-        for old in pinned[:-KEEP_UPDATES]:
+    present = state.is_file()
+    if present and build and seen and seen != build:
+        # The same engine with other updates or mods: pinned apart, so that trying mods pushes out no system update's.
+        kind, keep = ('content-', KEEP_CONTENTS) if engine_build(seen) == engine_build(build) else \
+            ('before-', KEEP_UPDATES)
+        keep_copy(data, folder / (kind + build), [state], 1, contents=False)
+        pinned = sorted(folder.glob(kind + '*'), key=lambda p: p.stat().st_mtime_ns)
+        for old in pinned[:-keep]:
             shutil.rmtree(old)
-    keep_copy(data, folder, [state], KEEP_STATES, contents=False)
-    if build and seen != build: last.write_text(build)
+    if present: keep_copy(data, folder, [state], KEEP_STATES, contents=False)
+    # Without a point too: this start may leave the first one, and the next change has to know what it was made with.
+    if build and seen != build:
+        folder.mkdir(parents=True, exist_ok=True)
+        last.write_text(build)
 
 
 def protect(data, core, rom, identity=None, build=None):
@@ -128,8 +142,7 @@ def protect(data, core, rom, identity=None, build=None):
             keep_copy(data, data / HISTORY / name, files, KEEP_SAVES)
         from library import game_key
         state = data / 'library' / game_key(identity) / ('auto-' + core + '.dss')
-        if state.is_file():
-            keep_resume_point(data, state, data / HISTORY / game_key(identity) / 'resume', build)
+        keep_resume_point(data, state, data / HISTORY / game_key(identity) / 'resume', build)
     except (OSError, ValueError) as error:
         print('Save history: ' + str(error), file=sys.stderr)
 

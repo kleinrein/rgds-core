@@ -80,6 +80,7 @@ enum class Page {
     Store,         // Home > Store: apps from our signed feed, by section (store_screen.hpp, runtime/app_store.py)
     StickCalibration, // Controls > Stick calibration: range and deadzones for both sticks (stick_screen.hpp)
     Passport,         // Playtime > X: the active player's stamp book
+    GameAddons,       // Game options > Updates & mods, a 3DS game's (addons_screen.hpp)
 };
 
 struct Preferences {

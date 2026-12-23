@@ -293,8 +293,6 @@ public:
         return out;
     }
 
-    // Hardware.change: journal what is there first (the session guardian restores it), then write; serialised with
-    // every other hardware writer through the journal's lock.
     // What the journal keeps for a control. A clock's ceiling reads low while the kernel throttles, and restoring that
     // reading would leave the ceiling low for good: keep the clock's top step instead.
     static std::string original(const fs::path& path, const std::string& value) {
@@ -313,6 +311,8 @@ public:
         return top > 0 ? std::to_string(top) : value;
     }
 
+    // Hardware.change: journal what is there first (the session guardian restores it), then write; serialised with
+    // every other hardware writer through the journal's lock.
     void change(const std::vector<std::pair<fs::path, std::string>>& writes) {
         make_dirs(journal.parent_path());
         auto lock_path = with_suffix(journal, ".lock");

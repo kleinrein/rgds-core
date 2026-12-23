@@ -1,0 +1,152 @@
+--- a/pcsx2/GS/Renderers/Common/LibretroHandoff.h
++++ b/pcsx2/GS/Renderers/Common/LibretroHandoff.h
+@@ -7,6 +7,7 @@
+ 
+ #include <chrono>
+ #include <condition_variable>
++#include <deque>
+ #include <mutex>
+ 
+ /// One vsync of the game for each retro_run of a libretro frontend.
+@@ -14,6 +15,9 @@
+ /// The GS thread arrives at every vsync, with a frame or with none (a skipped duplicate), and waits until
+ /// retro_run has taken it. retro_run waits for the next arrival. So neither side can miss the other by a
+ /// moment and lose a whole frame, and whichever is slower sets the speed.
++///
++/// SetDepth() lets the GS thread go on with up to `depth - 1` vsyncs untaken. A frontend that waits for its panel or
++/// for the GPU then does not stop the GS thread for that time. Each retro_run still takes one vsync, in order.
+ template <typename Frame>
+ class LibretroHandoff
+ {
+@@ -24,16 +28,16 @@
+ 	void Arrive(const Frame* frame, Release&& release)
+ 	{
+ 		std::unique_lock<std::mutex> lock(m_mutex);
+-		if (frame)
++		// Without pacing only the newest frame counts.
++		if (!m_pacing)
+ 		{
+-			if (m_has_frame)
+-				release(m_frame);
+-			m_frame = *frame;
+-			m_has_frame = true;
++			while (frame && !m_queue.empty())
++				Drop(release);
+ 		}
+-		m_arrived++;
++		if (m_pacing || m_queue.empty())
++			m_queue.push_back(frame ? Entry{*frame, true} : Entry{});
+ 		m_cv.notify_all();
+-		m_cv.wait(lock, [this]() { return !m_pacing || m_taken == m_arrived; });
++		m_cv.wait(lock, [this]() { return !m_pacing || m_queue.size() < m_depth; });
+ 	}
+ 
+ 	/// Frontend thread, once a retro_run. Waits for a vsync that has not been taken yet, for `timeout` at
+@@ -42,16 +46,29 @@
+ 	bool Take(Frame* out, std::chrono::milliseconds timeout)
+ 	{
+ 		std::unique_lock<std::mutex> lock(m_mutex);
+-		m_cv.wait_for(lock, timeout, [this]() { return !m_pacing || m_taken != m_arrived; });
+-		m_taken = m_arrived;
++		m_cv.wait_for(lock, timeout, [this]() { return !m_pacing || !m_queue.empty(); });
++		if (m_queue.empty())
++			return false;
++		// Pacing may have ended with a frame behind vsyncs that have none: go to the frame.
++		while (!m_pacing && m_queue.size() > 1 && !m_queue.front().has_frame)
++			m_queue.pop_front();
++		const Entry entry = m_queue.front();
++		m_queue.pop_front();
+ 		m_cv.notify_all();
+-		if (!m_has_frame)
++		if (!entry.has_frame)
+ 			return false;
+-		*out = m_frame;
+-		m_has_frame = false;
++		*out = entry.frame;
+ 		return true;
+ 	}
+ 
++	/// How many vsyncs may be waiting for retro_run before the GS thread waits. 1 is a strict handover.
++	void SetDepth(size_t depth)
++	{
++		std::lock_guard<std::mutex> lock(m_mutex);
++		m_depth = depth < 1 ? 1 : depth;
++		m_cv.notify_all();
++	}
++
+ 	/// Off lets both sides go on without each other: for a save state, and before the frontend's context
+ 	/// or the game goes away.
+ 	void SetPacing(bool enabled)
+@@ -71,19 +88,29 @@
+ 	void Reset()
+ 	{
+ 		std::lock_guard<std::mutex> lock(m_mutex);
+-		m_frame = Frame();
+-		m_has_frame = false;
+-		m_arrived = m_taken = 0;
++		m_queue.clear();
+ 		m_pacing = false;
+ 		m_cv.notify_all();
+ 	}
+ 
+ private:
++	struct Entry
++	{
++		Frame frame{};
++		bool has_frame = false;
++	};
++
++	template <typename Release>
++	void Drop(Release&& release)
++	{
++		if (m_queue.front().has_frame)
++			release(m_queue.front().frame);
++		m_queue.pop_front();
++	}
++
+ 	std::mutex m_mutex;
+ 	std::condition_variable m_cv;
+-	Frame m_frame{};
+-	u64 m_arrived = 0;
+-	u64 m_taken = 0;
+-	bool m_has_frame = false;
++	std::deque<Entry> m_queue;
++	size_t m_depth = 1;
+ 	bool m_pacing = false;
+ };
+--- a/pcsx2/GS/Renderers/OpenGL/GLLibretro.cpp
++++ b/pcsx2/GS/Renderers/OpenGL/GLLibretro.cpp
+@@ -15,6 +15,9 @@
+ 
+ #include <vector>
+ 
++#include <algorithm>
++#include <cstdlib>
++
+ namespace GLLibretro
+ {
+ 	bool Active = false;
+@@ -161,6 +164,12 @@
+ 
+ 	void SetPacing(bool enabled)
+ 	{
++		// RGDS_PS2_HANDOFF: vsyncs the GS thread may have waiting for the frontend, 1 to 3 (kLibretroBackbuffers allows no more).
++		static const int s_depth = [] {
++			const char* depth = std::getenv("RGDS_PS2_HANDOFF");
++			return std::clamp(depth ? std::atoi(depth) : 3, 1, 3);
++		}();
++		s_handoff.SetDepth(static_cast<size_t>(s_depth));
+ 		s_handoff.SetPacing(enabled);
+ 	}
+ 
+--- a/pcsx2/GS/Renderers/OpenGL/GSDeviceOGL.h
++++ b/pcsx2/GS/Renderers/OpenGL/GSDeviceOGL.h
+@@ -187,7 +187,7 @@
+ 	// into one of these instead and hands it to the frontend. Rotated rather
+ 	// than reused, because the blit the frontend issues from its own context is
+ 	// not ordered against the GS thread's next frame.
+-	static constexpr u32 kLibretroBackbuffers = 3;
++	static constexpr u32 kLibretroBackbuffers = 5;
+ 	std::array<std::unique_ptr<GSTextureOGL>, kLibretroBackbuffers> m_libretro_bb;
+ 	u32 m_libretro_bb_idx = 0;
+ 	bool m_context_released = false;

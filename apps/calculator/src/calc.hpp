@@ -7,9 +7,11 @@
 // Entry codes, one character a key (a result reused in a new entry is one bracketed literal):
 //   0-9 .  digits          + - * / ^   operators ('-' is also a sign)      ( )  parentheses
 //   ~  the sign of the number after it (the +/- key: ~2 squared is 4, where -2 squared is -4)
-//   P  pi    X  the variable x (a function to graph)    S C T R  sin( cos( tan( sqrt(  (each opens a parenthesis)
+//   P  pi    E  e    X  the variable x (a function to graph)
+//   S C T R  sin( cos( tan( sqrt(    s c t  asin( acos( atan(    L  ln(    G  log(  (each opens a parenthesis)
 //   Q  squared    I  inverse (to the power -1)    %  percent    [-1.5e20]  a number carried over from a result
 #pragma once
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -72,6 +74,7 @@ enum class Kind {
     Num,
     Literal,
     Pi,
+    Euler,
     Var,
     Neg,
     Add,
@@ -90,10 +93,20 @@ enum class Kind {
 
 struct Node {
     Kind kind = Kind::Hole;
-    std::string text;   // Num/Literal: the digits; Func: S C T R
+    std::string text;   // Num/Literal: the digits; Func: its code
     bool closed = true; // Func/Paren: its ')' was typed
     int a = -1, b = -1; // children
 };
+
+// A function's code: it opens a parenthesis of its own.
+inline bool is_function(char c) {
+    return c == 'S' || c == 'C' || c == 'T' || c == 'R' || c == 's' || c == 'c' || c == 't' || c == 'L' || c == 'G';
+}
+
+// A constant or the variable: a whole operand in one code.
+inline bool is_symbol(char c) {
+    return c == 'P' || c == 'E' || c == 'X';
+}
 
 class Tree {
 public:
@@ -126,8 +139,7 @@ private:
         static bool digit(char c) { return (c >= '0' && c <= '9') || c == '.'; }
 
         static bool starts_primary(char c) {
-            return digit(c) || c == '~' || c == '[' || c == 'P' || c == 'X' || c == 'S' || c == 'C' || c == 'T' ||
-                   c == 'R' || c == '(';
+            return digit(c) || c == '~' || c == '[' || is_symbol(c) || is_function(c) || c == '(';
         }
 
         int binary(Kind k, int a, int b) {
@@ -214,12 +226,12 @@ private:
                 }
                 return t.add(n);
             }
-            if (c == 'P' || c == 'X') {
+            if (is_symbol(c)) {
                 at++;
-                n.kind = c == 'P' ? Kind::Pi : Kind::Var;
+                n.kind = c == 'P' ? Kind::Pi : c == 'E' ? Kind::Euler : Kind::Var;
                 return t.add(n);
             }
-            if (c == 'S' || c == 'C' || c == 'T' || c == 'R' || c == '(') {
+            if (is_function(c) || c == '(') {
                 at++;
                 n.kind = c == '(' ? Kind::Paren : Kind::Func;
                 n.text = std::string(1, c);
@@ -301,6 +313,39 @@ struct Eval {
         return r;
     }
 
+    double function(char f, double v) {
+        switch (f) {
+        case 'R':
+            return v < 0 ? fail(Error::Domain) : std::sqrt(v);
+        case 'L':
+        case 'G':
+            return !(v > 0) ? fail(Error::Domain) : f == 'L' ? std::log(v) : std::log10(v);
+        case 's':
+        case 'c':
+        case 't': {
+            if (f != 't' && !(std::abs(v) <= 1)) {
+                return fail(Error::Domain);
+            }
+            const double r = f == 's' ? std::asin(v) : f == 'c' ? std::acos(v) : std::atan(v);
+            return degrees ? r * 180 / M_PI : r;
+        }
+        default:
+            return trig(f, v);
+        }
+    }
+
+    // A sum or a difference to the 15 digits of its larger side: what is left when two numbers cancel is otherwise
+    // the noise of doubles (0.1 + 0.2 - 0.3 is 0, 10 - 9.9 is 0.1). Whole numbers are exact as they are.
+    static double sum(double l, double r) {
+        const double v = l + r, big = std::max(std::abs(l), std::abs(r));
+        if (v == 0 || std::abs(v) >= big || !std::isfinite(v) || big < 1e-280 ||
+            (big < 9e15 && l == std::floor(l) && r == std::floor(r))) {
+            return v;
+        }
+        const double unit = std::pow(10, std::floor(std::log10(big)) - 14);
+        return std::round(v / unit) * unit;
+    }
+
     double operator()(int i) {
         if (i < 0) {
             return fail(Error::Incomplete);
@@ -316,6 +361,8 @@ struct Eval {
         }
         case Kind::Pi:
             return M_PI;
+        case Kind::Euler:
+            return M_E;
         case Kind::Var:
             return x;
         case Kind::Hole:
@@ -330,7 +377,7 @@ struct Eval {
             if (t[n.b].kind == Kind::Percent) {
                 r = l * r;
             }
-            return n.kind == Kind::Add ? l + r : l - r;
+            return sum(l, n.kind == Kind::Add ? r : -r);
         }
         case Kind::Mul:
         case Kind::Implicit:
@@ -343,7 +390,11 @@ struct Eval {
             return l / r;
         }
         case Kind::Pow: {
-            const double r = std::pow((*this)(n.a), (*this)(n.b));
+            const double base = (*this)(n.a), power = (*this)(n.b);
+            if (base == 0 && power < 0) {
+                return fail(Error::DivideByZero);
+            }
+            const double r = std::pow(base, power);
             return std::isnan(r) ? fail(Error::Domain) : r;
         }
         case Kind::Square: {
@@ -361,13 +412,8 @@ struct Eval {
             return (*this)(n.a) / 100;
         case Kind::Paren:
             return (*this)(n.a);
-        case Kind::Func: {
-            const double v = (*this)(n.a);
-            if (n.text == "R") {
-                return v < 0 ? fail(Error::Domain) : std::sqrt(v);
-            }
-            return trig(n.text[0], v);
-        }
+        case Kind::Func:
+            return function(n.text[0], (*this)(n.a));
         }
         return fail(Error::Incomplete);
     }
@@ -407,7 +453,7 @@ inline bool is_operator(char c) {
 }
 
 inline bool opens(char c) {
-    return c == '(' || c == 'S' || c == 'C' || c == 'T' || c == 'R';
+    return c == '(' || is_function(c);
 }
 
 // The entry ends with a whole operand (a number, a constant, a closed group, a postfix).
@@ -416,7 +462,7 @@ inline bool ends_operand(const std::string& s) {
         return false;
     }
     const char c = s.back();
-    return (c >= '0' && c <= '9') || c == '.' || c == ']' || c == 'P' || c == 'X' || c == ')' || c == 'Q' || c == 'I' ||
+    return (c >= '0' && c <= '9') || c == '.' || c == ']' || is_symbol(c) || c == ')' || c == 'Q' || c == 'I' ||
            c == '%';
 }
 
@@ -466,7 +512,7 @@ inline size_t last_operand(const std::string& s) {
     if (c == ']') {
         return s.rfind('[', i - 1);
     }
-    if (c == 'P' || c == 'X') {
+    if (is_symbol(c)) {
         return i - 1;
     }
     if (c == ')') {
@@ -515,7 +561,8 @@ struct Machine {
     // The value the last result stands for, as entry codes.
     std::string ans_codes() const { return has_ans ? literal(ans) : "0"; }
 
-    // Before an operator or a postfix on an empty entry, the last result carries on.
+    // Before an operator or a postfix on an empty entry, the result on show carries on. A result cleared away is
+    // gone: the operator then works on 0.
     void carry() {
         if (entry.empty() && !shown.empty()) {
             entry = ans_codes();
@@ -557,7 +604,7 @@ struct Machine {
                     if (ends_operand(entry)) {
                         entry += '*';
                     }
-                } else if (back == ')' || back == 'P' || back == 'X' || back == '%' || back == 'Q' || back == 'I') {
+                } else if (back == ')' || is_symbol(back) || back == '%' || back == 'Q' || back == 'I') {
                     entry += '*'; // a digit after a whole operand multiplies, and shows it
                 }
             }
@@ -583,7 +630,7 @@ struct Machine {
                     entry = "-";
                     return true;
                 }
-                entry = ans_codes();
+                entry = "0";
             }
             const char last = entry.back();
             if (last == '~') {
@@ -616,7 +663,7 @@ struct Machine {
             entry += k;
             return true;
         }
-        if (k == '(' || k == 'S' || k == 'C' || k == 'T' || k == 'R' || k == 'P' || k == 'X') {
+        if (opens(k) || is_symbol(k)) {
             start_fresh();
             entry += k;
             return true;
@@ -631,7 +678,7 @@ struct Machine {
         if (k == 'Q' || k == 'I' || k == '%') {
             carry();
             if (entry.empty()) {
-                entry = ans_codes();
+                entry = "0";
             }
             if (!ends_operand(entry)) {
                 return false;
@@ -710,7 +757,8 @@ struct Machine {
             }
             return true;
         }
-        if (entry[start] == '[') { // a carried result: flip its own sign
+        const bool postfix = entry.back() == 'Q' || entry.back() == 'I' || entry.back() == '%';
+        if (entry[start] == '[' && !postfix) { // a carried result: flip its own sign
             if (entry[start + 1] == '-') {
                 entry.erase(start + 1, 1);
             } else {
@@ -718,12 +766,12 @@ struct Machine {
             }
             return true;
         }
-        if (entry[start] == '~') { // a signed number: the sign goes
+        if (entry[start] == '~' && !postfix) { // a signed number: the sign goes
             entry.erase(start, 1);
             return true;
         }
         const bool number = (entry[start] >= '0' && entry[start] <= '9') || entry[start] == '.';
-        const bool postfix = entry.back() == 'Q' || entry.back() == 'I' || entry.back() == '%';
+        // With a square, an inverse or a percent on it the sign goes before the whole of it: +/- on 3 squared is -9.
         if (start > 0) {
             const char before = entry[start - 1];
             const bool sign = before == '-' && (start == 1 || is_operator(entry[start - 2]) || opens(entry[start - 2]));
@@ -735,6 +783,8 @@ struct Machine {
                 entry[start - 1] = '-';
             } else if (before == '-') {
                 entry[start - 1] = '+';
+            } else if (ends_operand(entry.substr(0, start))) {
+                entry.insert(start, "*-"); // 2x turns into 2 times -x, not 2 - x
             } else {
                 entry.insert(start, "-");
             }
@@ -783,6 +833,7 @@ struct Machine {
             has_ans = true;
             shown = format(r.value);
             entry.clear();
+            repeat.clear(); // = again would repeat a calculation before this one
         }
         return true;
     }

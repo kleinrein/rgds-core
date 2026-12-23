@@ -2332,6 +2332,7 @@ Press a button for loading	Pulsa un botón para cargar
 Saves the same checkpoint as the game menu, without opening it.	Guarda la misma partida que el menú del juego, sin abrirlo.
 While playing, hold the button for half a second to load.	Durante el juego, mantén el botón medio segundo para cargar.
 Could not load	No se pudo cargar
+Made with other updates or mods	Se guardó con otras actualizaciones o mods
 No checkpoint yet	Aún no hay partida
 This game keeps no checkpoints	Este juego no guarda estados
 Stick calibration	Calibración de sticks
@@ -2497,3 +2498,97 @@ Local wireless and online play for this game	Juego inalámbrico local y en líne
 Play on alone or return home	Sigue en solitario o vuelve al inicio
 Start again from the game's own save	Reinicia desde el guardado del juego
 Start the game with these settings	Inicia el juego con estos ajustes
+Detail distance	Distancia de detalle
+Battle	Combate
+Weak to	Débil a
+Not hurt by	Inmune a
+Resists	Resiste
+Power (move)	Potencia
+Attack (stat)	Ataque
+Defence (stat)	Defensa
+Speed (stat)	Velocidad
+Sp. Atk	At. Esp.
+Sp. Def	Def. Esp.
+Egg	Huevo
+Pokédex	Pokédex
+Close companion	Cerrar
+Your team shows up here once the game has loaded it.	Tu equipo aparece aquí cuando el juego lo ha cargado.
+The other side shows up here when a battle starts.	El rival aparece aquí cuando empieza un combate.
+Could not open the companion. Your game is unchanged.	No se pudo abrir el compañero. Tu partida no ha cambiado.
+This companion opens when its game runs with DSCore.	Este compañero se abre cuando su juego usa DSCore.
+Updates & mods	Actualizaciones y mods
+Game update	Actualización del juego
+Extra content	Contenido adicional
+Add files	Añadir archivos
+1 mod	1 mod
+{0} mods	{0} mods
+Can't be used	No se puede usar
+This file is encrypted. Copy the decrypted file instead.	Este archivo está cifrado. Copia el archivo descifrado.
+This file is damaged. Copy it again.	Este archivo está dañado. Cópialo de nuevo.
+There is nothing in this mod the game can use.	En este mod no hay nada que el juego pueda usar.
+Send an update, extra content or a mod for this game from your phone, or put it on the card.	Envía desde tu móvil una actualización, contenido adicional o un mod para este juego, o ponlo en la tarjeta.
+Fixes and changes the maker released after the game.	Correcciones y cambios que el creador publicó después del juego.
+Extra levels, characters or items made for this game.	Niveles, personajes u objetos extra hechos para este juego.
+A change made by fans. Turn it off if the game acts up.	Un cambio hecho por fans. Desactívalo si el juego va mal.
+Saves made with the update may not work without it.	Las partidas guardadas con la actualización quizá no funcionen sin ella.
+Update added to {0}	Actualización añadida a {0}
+Extra content added to {0}	Contenido adicional añadido a {0}
+Mod added to {0}. Turn it on in Updates & mods.	Mod añadido a {0}. Actívalo en Actualizaciones y mods.
+Continue as it was	Continuar como estaba
+Start with the new files	Empezar con los archivos nuevos
+You left off with other updates or mods. Your in-game saves are kept either way.	Lo dejaste con otras actualizaciones o mods. Tus partidas guardadas en el juego se conservan en ambos casos.
+Start without updates and mods	Empezar sin actualizaciones ni mods
+This game's update or mods are missing. Open Updates & mods in Game options.	Falta la actualización o los mods de este juego. Abre Actualizaciones y mods en Opciones del juego.
+An update or mod does not fit this game. Turn it off in Updates & mods.	Una actualización o un mod no es compatible con este juego. Desactívalo en Actualizaciones y mods.
+This save point was made with other updates or mods. Your game goes on.	Este estado se guardó con otras actualizaciones o mods. Tu juego continúa.
+You played together after this point.	Jugasteis juntos después de este punto.
+Your codes	Tus trucos
+This code can't be used here.	Este truco no se puede usar aquí.
+Cheats were turned off because the game stopped.	Los trucos se desactivaron porque el juego se detuvo.
+No cheats were found for this game. Send a code file from Updates & mods in Game options.	No se encontraron trucos para este juego. Envía un archivo de trucos desde Actualizaciones y mods en Opciones del juego.
+Automatic picks the sharpest picture the game can keep up with.	Automático elige la imagen más nítida que el juego puede seguir.
+Not tried yet	Aún sin probar
+Fast-forward is off while you play together.	El avance rápido está desactivado mientras jugáis juntos.
+Memory is low. Saving your game…	Queda poca memoria. Guardando tu juego…
+Memory ran low, so your game was saved.	Quedaba poca memoria, así que se guardó tu juego.
+Memory is low. Save in the game now.	Queda poca memoria. Guarda ahora en el juego.
+Fill screen	Llenar la pantalla
+In 3D scenes	En escenas 3D
+Top image	Imagen superior
+Border	Borde
+Use Bezel	Usar bezel
+Solid color	Color liso
+Choose PNG	Elegir PNG
+Top	Arriba
+Bottom	Abajo
+Center	Centro
+Camera and tilt speed	Velocidad de cámara e inclinación
+Stick dead zone	Zona muerta del stick
+Invert camera and tilt	Invertir cámara e inclinación
+Horizontal	Horizontal
+Vertical	Vertical
+Directions	Direcciones
+C-Stick	C-Stick
+D-pad	Cruceta
+Tilt with left stick	Inclinar con el stick izquierdo
+C-Stick with ABXY	C-Stick con ABXY
+Disabled	Desactivado
+Reset display	Restablecer pantalla
+Reset controls	Restablecer controles
+3DS controls	Controles de 3DS
+Position and borders	Posición y bordes
+Restore defaults?	¿Restaurar valores predeterminados?
+Border image	Imagen del borde
+Could not save 3DS settings	No se pudieron guardar los ajustes de 3DS
+Could not load border image	No se pudo cargar la imagen del borde
+Add PNGs to frames/3ds	Añade archivos PNG a frames/3ds
+Fills the screen from the next start of the game	Llena la pantalla desde el próximo inicio del juego
+3DS engine	Motor de 3DS
+Not enough space on the card.	No hay suficiente espacio en la tarjeta.
+Hosting	Anfitrión
+No emulator for 3DS games is installed on this handheld.	No hay ningún emulador de juegos de 3DS instalado en esta consola.
+This file is for another game: {0}	Este archivo es para otro juego: {0}
+This file is for another game.	Este archivo es para otro juego.
+The game stopped last time with updates or mods on. Without them it starts from the title screen. Your in-game saves are kept.	El juego se detuvo la última vez con actualizaciones o mods activados. Sin ellos empieza en la pantalla de título. Tus partidas guardadas en el juego se conservan.
+The update or mods you left off with are gone. Your in-game saves are kept.	La actualización o los mods con los que lo dejaste ya no están. Tus partidas guardadas en el juego se conservan.
+{0} has another version of the game. Both need the same update.	{0} tiene otra versión del juego. Ambos necesitan la misma actualización.

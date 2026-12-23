@@ -344,6 +344,7 @@ def delete(data, path):
     path = inside_album(data, path)
     path.unlink(missing_ok=True)
     path.with_name(path.stem + '.thumb.bmp').unlink(missing_ok=True)
+    path.with_suffix('.gif').unlink(missing_ok=True)  # Flipbook's film, shown here as its PNG
     folder = path.parent
     if not any(folder.glob('*.png')):
         for leftover in folder.iterdir():

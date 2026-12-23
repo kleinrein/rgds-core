@@ -1,5 +1,15 @@
 # rgds-appkit
 
+## What's new (2026-12-22)
+
+- **`kit::Keyboard`** follows every finger: with two thumbs overlapping, the second key no longer gets lost. Backspace,
+  Delete and the arrows repeat while held, and so does X on the pad.
+- **Failed saves are said**: when `state.ini` cannot be written, the kit shows "Could not save" once and tries again
+  every 10 s. Files an app writes itself are still its own to check.
+- **`closing()`** is true in the last `save()` (Home, quit) and false in a periodic one, so slow files can wait for it.
+- **`in.ms`** is `now()` at the step. `dt` is capped at 0.1 s, so measure time with `now()`, never by adding up `dt`.
+- D-pad repeats set `buttons_used`, and `unwatch_fd()` is safe in an app's destructor.
+
 ## What's new (2026-12-07)
 
 - **Descriptors wake the app**: `watch_fd(fd)` / `unwatch_fd(fd)`. An idle app sleeps until input, a timer, or a

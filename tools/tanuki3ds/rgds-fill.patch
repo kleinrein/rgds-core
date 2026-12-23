@@ -1,0 +1,296 @@
+diff --git a/src/rgds_bridge.c b/src/rgds_bridge.c
+index 99be0f3..00c4ca6 100644
+--- a/src/rgds_bridge.c
++++ b/src/rgds_bridge.c
+@@ -114,6 +114,10 @@ static CtrProfile profile;
+ static atomic_uint position, border, rgb, tall;
+ static atomic_bool tall_shown;
+ static bool tall_built;
++// the cameras whose scenes leave holes in it (rgds_fill.h), the renderer thread's once the game runs
++static u32 holed[32];
++static int holes;
++static char holes_path[600];
+ static char image_path[600];
+ static int normal_second;
+ 
+@@ -131,6 +135,25 @@ static void read_controls(void) {
+ 
+ bool rgds_tall_built(void) { return tall_built; }
+ bool rgds_tall_wanted(void) { return tall_built && atomic_load(&tall); }
++bool rgds_tall_watched(void) { return tall_built && atomic_load(&tall) == 1; }
++bool rgds_tall_holed(u32 camera) {
++    if (atomic_load(&tall) == 2) return false; // chosen by the player, holes and all
++    // that many cameras are one that zooms
++    if (holes == countof(holed)) return true;
++    for (int i = 0; i < holes; i++)
++        if (holed[i] == camera) return true;
++    return false;
++}
++void rgds_tall_hole(u32 camera) {
++    if (rgds_tall_holed(camera)) return;
++    holed[holes++] = camera;
++    FILE* f = *holes_path ? fopen(holes_path, "a") : NULL;
++    if (f) {
++        fprintf(f, "%08x\n", camera);
++        fclose(f);
++    }
++    fprintf(stderr, "taller 3D view: holes in the scene of camera %08x\n", camera);
++}
+ void rgds_tall_show(bool on) {
+     if (atomic_exchange(&tall_shown, on) != on) atomic_fetch_add(&g.lid_change, 1);
+ }
+@@ -186,6 +209,12 @@ void rgds_bridge_start() {
+     if (slash) snprintf(image_path, sizeof image_path, "%.*s/ctr.rgba", (int)(slash-g.autostate), g.autostate);
+     read_controls();
+     // the vertex shaders are built with or without it, so a change from Off waits for the next start
++    if (slash) snprintf(holes_path, sizeof holes_path, "%.*s/fill.off", (int)(slash-g.autostate), g.autostate);
++    FILE* f = *holes_path ? fopen(holes_path, "r") : NULL;
++    if (f) {
++        while (holes < countof(holed) && fscanf(f, "%x", &holed[holes]) == 1) holes++;
++        fclose(f);
++    }
+     tall_built = profile.tall;
+     g.lid_drawn = g.lid_fit = -1;
+     gpu_gl_panel_ground = panel_ground;
+diff --git a/src/rgds_bridge.h b/src/rgds_bridge.h
+index eda0355..3393289 100644
+--- a/src/rgds_bridge.h
++++ b/src/rgds_bridge.h
+@@ -37,6 +37,11 @@ bool rgds_tall_built(void);
+ // The setting now, and whether the picture in the panels has it (renderer to bridge).
+ bool rgds_tall_wanted(void);
+ void rgds_tall_show(bool on);
++// Whether to look for holes in it (nobody chose it for this game), whether the scene with this camera has them, and
++// that it does, now and from now on.
++bool rgds_tall_watched(void);
++bool rgds_tall_holed(u32 camera);
++void rgds_tall_hole(u32 camera);
+ void rgds_bridge_layout(int panel, Rect* top, Rect* bot);
+ // The panels' size in pixels (640x480 on the RG DS, 1024x768 on the RG DS Plus), once the windows exist.
+ void rgds_bridge_set_panel(int w, int h);
+diff --git a/src/rgds_controls.h b/src/rgds_controls.h
+index 8d8768e..a86337d 100644
+--- a/src/rgds_controls.h
++++ b/src/rgds_controls.h
+@@ -18,7 +18,7 @@ typedef struct {
+ } CtrInput;
+ 
+ static inline void ctr_read(CtrProfile* p, const char* path) {
+-    *p = (CtrProfile){.gain = 100, .dead = 20};
++    *p = (CtrProfile){.gain = 100, .dead = 20, .tall = 1};
+     for (unsigned i = 0; i < 14; i++) p->map[i] = i;
+     FILE* f = path && *path ? fopen(path, "r") : NULL;
+     if (!f) return;
+@@ -33,7 +33,7 @@ static inline void ctr_read(CtrProfile* p, const char* path) {
+         else if (!strcmp(key,"dpad") && n <= 1) p->dpad = n;
+         else if (!strcmp(key,"position") && n < 4) p->position = n;
+         else if (!strcmp(key,"border") && n < 3) p->border = n;
+-        else if (!strcmp(key,"tall") && n < 2) p->tall = n;
++        else if (!strcmp(key,"tall") && n < 2) p->tall = n ? 2 : 0; // 1: nobody chose
+         else if (!strcmp(key,"red") && n < 256) p->rgb = (p->rgb & 0xffff) | n << 16;
+         else if (!strcmp(key,"green") && n < 256) p->rgb = (p->rgb & 0xff00ff) | n << 8;
+         else if (!strcmp(key,"blue") && n < 256) p->rgb = (p->rgb & 0xffff00) | n;
+diff --git a/src/rgds_fill.h b/src/rgds_fill.h
+new file mode 100644
+index 0000000..2935f5f
+--- /dev/null
++++ b/src/rgds_fill.h
+@@ -0,0 +1,41 @@
++// Holes in the taller 3D view: a game builds its scenery for its own picture, so in the strips the view adds
++// above and below there may be nothing, only the color the picture was cleared to.
++#pragma once
++#include <math.h>
++#include <stdbool.h>
++#include <stdint.h>
++#include <stdlib.h>
++
++static inline bool fill_clear(const uint8_t* px, const uint8_t* clear) {
++    return abs(px[0] - clear[0]) <= 2 && abs(px[1] - clear[1]) <= 2 && abs(px[2] - clear[2]) <= 2;
++}
++
++// One line along an added strip (edge) against the line just inside the game's own picture (inner), n RGBA pixels
++// each. A hole is one unbroken run of the clear color, at least 3% of the line, where the game's own picture has next
++// to none: one that uses it for its sky or for the dark has it there too. All black is a bar of the game's, or a fade.
++static inline bool fill_hole(const uint8_t* edge, const uint8_t* inner, int n, const uint8_t* clear) {
++    int run = 0, longest = 0, all = 0, inside = 0;
++    for (int i = 0; i < n; i++, edge += 4, inner += 4) {
++        const bool empty = fill_clear(edge, clear);
++        all += empty;
++        inside += fill_clear(inner, clear);
++        run = empty ? run + 1 : 0;
++        if (run > longest) longest = run;
++    }
++    const bool black = clear[0] + clear[1] + clear[2] <= 6;
++    return longest * 100 >= n * 3 && inside * 100 <= n && !(black && all * 100 >= n * 97);
++}
++
++// Four looks a second: four with a hole, less those without, are no wipe or flash.
++static inline bool fill_lasting(int* score, bool hole) {
++    *score = hole ? *score + 1 : *score > 0 ? *score - 1 : 0;
++    return *score >= 4;
++}
++
++// A scene's camera by its opening angle and depth range, to about 1%: the same scene has the same one every time.
++static inline uint32_t fill_camera(float angle, float near, float far) {
++    const float v[3] = {angle, near, far};
++    uint32_t key = 0;
++    for (int i = 0; i < 3; i++) key = key * 4099 + (uint32_t) (v[i] ? lroundf(log2f(fabsf(v[i])) * 64) + 2048 : 0);
++    return key ? key : 1;
++}
+diff --git a/src/video/renderer_gl.c b/src/video/renderer_gl.c
+index 565d1ea..3905408 100644
+--- a/src/video/renderer_gl.c
++++ b/src/video/renderer_gl.c
+@@ -7,6 +7,7 @@
+ #include <sys/stat.h>
+ #include <sys/syscall.h>
+ #include <unistd.h>
++#include "../rgds_fill.h"
+ #include "renderer_gl.h"
+ 
+ #include "3ds.h"
+@@ -203,7 +204,14 @@ void renderer_gl_set_filter(GLState* state, int filter) {
+ #define TALL_SQUEEZE 0.8f
+ #define FREECAM_BYTES 80
+ static GLuint tall_ubo;
+-static struct { u32 verts, top[2]; int hits, quiet; bool on; } tall_scene;
++static struct {
++    u32 verts, top[2];
++    int hits, quiet;
++    bool scene, on;
++    struct { u32 key, verts; } cameras[4]; // this frame's
++    u32 camera; // the one that drew most of the last frame
++    u8 clear[4]; // what the picture started from; the last is set after a game's own full-screen first draw
++} tall_scene;
+ 
+ // The vertex shader's text with the factor in it, or null when this run has no taller view.
+ // Done as it is compiled: the saved program lists keep the original text.
+@@ -261,12 +269,23 @@ static bool tall_draw(GPU* gpu, int nverts) {
+         if (v[0][0] == 1 && v[1][1] == 1 && v[2][2] == 1 && !v[0][3] && !v[1][3]) return false;
+     }
+     tall_scene.verts += nverts;
++    const u32 key = fill_camera(u[i][1], u[i + 2][2], u[i + 2][3]);
++    for (int n = 0; n < countof(tall_scene.cameras); n++) {
++        if (tall_scene.cameras[n].verts && tall_scene.cameras[n].key != key) continue;
++        tall_scene.cameras[n].key = key;
++        tall_scene.cameras[n].verts += nverts;
++        break;
++    }
+     return tall_scene.on;
+ }
+ 
+ // Once a frame. A few frames of 3D turn it on; games that draw at 30 fps leave frames empty, and
+ // a fade should not switch the panel, so it takes three quarters of a second without to turn off.
+ static void tall_frame(void) {
++    // a game that draws nothing is paused, or shows its last picture again: that one keeps its shape
++    static int drawn;
++    if (g_draws == drawn) return;
++    drawn = g_draws;
+     if (tall_scene.verts >= 24) {
+         tall_scene.hits++;
+         tall_scene.quiet = 0;
+@@ -274,12 +293,66 @@ static void tall_frame(void) {
+         tall_scene.hits = 0;
+     }
+     tall_scene.verts = 0;
+-    bool on = rgds_tall_wanted() && (tall_scene.on ? tall_scene.quiet < 45 : tall_scene.hits >= 4);
++    u32 most = 0;
++    for (int n = 0; n < countof(tall_scene.cameras); n++) {
++        if (tall_scene.cameras[n].verts <= most) continue;
++        most = tall_scene.cameras[n].verts;
++        tall_scene.camera = tall_scene.cameras[n].key;
++    }
++    memset(tall_scene.cameras, 0, sizeof tall_scene.cameras);
++    tall_scene.scene = rgds_tall_wanted() && (tall_scene.scene ? tall_scene.quiet < 45 : tall_scene.hits >= 4);
++    bool on = tall_scene.scene && !rgds_tall_holed(tall_scene.camera);
+     if (on != tall_scene.on) fprintf(stderr, "taller 3D view %s\n", on ? "on" : "off");
+     tall_scene.on = on;
+     rgds_tall_show(on);
+ }
+ 
++// Looks for holes in the taller view four times a second: three lines along each side of the finished picture (its rows
++// are the surface's columns), fetched without waiting and read at the next look.
++static void tall_look(float width, int y, int height) {
++    static GLuint pbo;
++    static int size, count, score;
++    static u32 camera;
++    static u8 clear[4];
++    static bool sent;
++    if (!tall_scene.on || !rgds_tall_watched() || camera != tall_scene.camera) {
++        camera = tall_scene.camera;
++        sent = false;
++        score = 0;
++        return;
++    }
++    if (++count % 15 || height <= 0) return;
++    static const float at[6] = {.004f, .05f, .13f, .996f, .95f, .87f};
++    const int line = height * 4;
++    if (!pbo) glGenBuffers(1, &pbo);
++    glBindBuffer(GL_PIXEL_PACK_BUFFER, pbo);
++    if (size != 6 * line) {
++        size = 6 * line;
++        glBufferData(GL_PIXEL_PACK_BUFFER, size, nullptr, GL_STREAM_READ);
++        sent = false;
++    }
++    if (sent) {
++        const u8* px = glMapBufferRange(GL_PIXEL_PACK_BUFFER, 0, size, GL_MAP_READ_BIT);
++        if (px) {
++            bool hole = false;
++            for (int side = 0; side < 6; side += 3) {
++                const u8 *outer = px + side * line, *middle = outer + line, *inner = middle + line;
++                hole |= fill_hole(outer, inner, height, clear) || fill_hole(middle, inner, height, clear);
++                // that first draw is white in Mario Kart 7's menus; white by itself is no proof, both lines are
++                static const u8 white[4] = {255, 255, 255};
++                if (clear[3]) hole |= fill_hole(outer, inner, height, white) && fill_hole(middle, inner, height, white);
++            }
++            glUnmapBuffer(GL_PIXEL_PACK_BUFFER);
++            if (fill_lasting(&score, hole)) rgds_tall_hole(camera);
++        }
++    }
++    for (int i = 0; i < 6; i++)
++        glReadPixels(width * at[i], y, 1, height, GL_RGBA, GL_UNSIGNED_BYTE, (void*) (uintptr_t) (i * line));
++    glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
++    memcpy(clear, tall_scene.clear, sizeof clear);
++    sent = true;
++}
++
+ void renderer_gl_init(GLState* state, GPU* gpu) {
+     state->linear_program = screen_program_build(false);
+     state->sharp_program = screen_program_build(true);
+@@ -2150,6 +2223,7 @@ void gpu_gl_display_transfer(GPU* gpu, u32 paddr, int yoffdst, bool scalex,
+                 render_scale();
+     int srcX1 = (SCREEN_HEIGHT << scalex) * fb_xscale(fb);
+     int srcY1 = (fb->height - yoff) * render_scale();
++    if (screenid == SCREEN_TOP && srcY0 >= 0) tall_look(srcX1, srcY0, srcY1 - srcY0);
+     int dstX0 = 0;
+     int dstY0 = vflip ? SCREEN_WIDTH(screenid) * render_scale() : 0;
+     int dstX1 = SCREEN_HEIGHT * render_scale();
+@@ -2708,6 +2782,12 @@ void gpu_gl_clear_fb(GPU* gpu, u32 paddr, u32 endPaddr, u32 value, u32 datasz) {
+             glBindFramebuffer(GL_FRAMEBUFFER, gpu->fbs.d[i].fbo);
+             glClearColor(r, g, b, a);
+             glClear(GL_COLOR_BUFFER_BIT);
++            if (paddr == tall_scene.top[0] || paddr == tall_scene.top[1]) {
++                tall_scene.clear[0] = lroundf(r * 255);
++                tall_scene.clear[1] = lroundf(g * 255);
++                tall_scene.clear[2] = lroundf(b * 255);
++                tall_scene.clear[3] = 0;
++            }
+             if (gpu->curfb->shadowMap) {
+                 glClearDepth(r);
+                 glClear(GL_DEPTH_BUFFER_BIT);
+@@ -4074,12 +4154,14 @@ static void surface_restart(GPU* gpu) {
+     if (off < 0) off = getenv("RGDS_NO_RESTART") != nullptr;
+     if (off || !surface_shown || gpu->curfb->color_paddr != surface_shown) return;
+     surface_shown = 0;
+-    if (!surface_other_screen(gpu) && !surface_backdrop(gpu)) return;
++    const bool backdrop = surface_backdrop(gpu);
++    if (!surface_other_screen(gpu) && !backdrop) return;
+     gls_invalidate();
+     glDisable(GL_SCISSOR_TEST);
+     glColorMask(true, true, true, true);
+     glDepthMask(true);
+     glStencilMask(0xff);
++    memcpy(tall_scene.clear, (u8[4]){0, 0, 0, backdrop}, 4);
+     glClearColor(0, 0, 0, 1);
+     glClearDepth(1);
+     glClearStencil(0);

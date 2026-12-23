@@ -480,6 +480,7 @@ App::WorldArea App::world_area() const {
     case Page::QuickMenu:
     case Page::LeaveGame:
     case Page::GameOptions:
+    case Page::GameAddons:
     case Page::GameSwitcher:
     case Page::Rewind:
     case Page::Cheats:
@@ -526,7 +527,7 @@ WorldView App::world_view() const {
 App::QuickLabels App::quick_labels() {
     // In a local-wireless session there are no checkpoints: those tiles are the session's (Play together).
     const bool session = net_session_live();
-    const std::array<std::string, 15> names = {"Resume",
+    const std::array<std::string, 16> names = {"Resume",
                                                session ? "Play together" : "Save checkpoint",
                                                session ? "Leave session" : "Load checkpoint",
                                                experimental_game() || active_engine() == play_core ? "Graphics"
@@ -543,8 +544,9 @@ App::QuickLabels App::quick_labels() {
                                                "Cheats",
                                                "Screenshot",
                                                "Rewind",
-                                               manual_reading_open() ? "Close manual" : "Manual"};
-    const std::array<SettingsIcon, 15> symbols = {SettingsIcon::Play,
+                                               manual_reading_open() ? "Close manual" : "Manual",
+                                               companion_open() ? "Close companion" : "Companion"};
+    const std::array<SettingsIcon, 16> symbols = {SettingsIcon::Play,
                                                   session ? SettingsIcon::Wifi : SettingsIcon::Save,
                                                   session ? SettingsIcon::Back : SettingsIcon::Load,
                                                   SettingsIcon::Shader,
@@ -558,7 +560,8 @@ App::QuickLabels App::quick_labels() {
                                                   SettingsIcon::Spark,
                                                   SettingsIcon::Art,
                                                   SettingsIcon::Clock,
-                                                  SettingsIcon::Book};
+                                                  SettingsIcon::Book,
+                                                  SettingsIcon::Info};
 
     return {names, symbols};
 }
@@ -574,6 +577,9 @@ std::vector<int> App::world_quick_items() {
     }
     for (int i = 3; i <= 11; ++i) {
         items.push_back(i);
+    }
+    if (companion_tile_shown()) {
+        items.push_back(15);
     }
     if (manual_tile_shown()) {
         items.push_back(14);

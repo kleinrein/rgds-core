@@ -1603,67 +1603,67 @@ Just you	Yalnızca sen
 {0} profiles	{0} profil
 Buttons, shortcut and fast-forward	Düğmeler, kısayol ve hızlı ileri
 DS nickname	DS takma adı
-Join or host	Bli med eller vert
-Host	Vert
-Sharing details	Delingsdetaljar
-Graphics saved.	Grafikk lagra.
+Join or host	Katıl veya oturum aç
+Host	Oturum aç
+Sharing details	Paylaşım ayrıntıları
+Graphics saved.	Grafik ayarları kaydedildi.
 Crisp	Net
-HD soft	HD mjuk
-Heavy 3D scenes saved.	Tunge 3D-scener lagra.
-Sharp	Skarp
-Smooth (3x and above)	Mjuk (3x og over)
-Heavy 3D scenes (2x and above)	Tunge 3D-scener (2x og over)
-Adaptive (holds 60 fps)	Tilpassa (held 60 fps)
-Always sharp	Alltid skarp
-Dim when idle	Dimm ved inaktivitet
-Sleep timer in games	Søvntidtakar i spel
-Graphics	Grafikk
-System defaults	Systemstandardar
-Switch game	Byt spel
-Your current game is saved before switching.	Spelet du held på med blir lagra før du byter.
-Real microphone is enabled by default. Blow and lid actions return to the game for two seconds. Language changes apply after restarting. Local wireless plays with another RG DS on the same Wi-Fi; save states and fast forward wait while a session is live.	Ekte mikrofon er slått på som standard. Blås- og lokkhandlingar går tilbake til spelet i to sekund. Språkendringar trår i kraft etter omstart. Lokalt trådlaust nett speler med ein annan RG DS på same Wi-Fi; lagringspunkt og hurtigspoling ventar medan ei økt er i gang.
-Development	Utvikling
-Could not save	Kunne ikkje lagre
-True 3D resolution. 3x balances quality and speed; 5x is experimental.	Ekte 3D-oppløysing. 3x balanserer kvalitet og fart; 5x er eksperimentell.
-Smooth combines 3D samples at the panel resolution. 2D artwork stays crisp.	Mjuk kombinerer 3D-sampel i panelets oppløysing. 2D-grafikk held seg skarp.
-Adaptive renders heavy 3D scenes at native for a few seconds to hold 60 fps. Applies during play.	Tilpassa teiknar tunge 3D-scener i opphavleg oppløysing i nokre sekund for å halde 60 fps. Gjeld under spel.
-Resamples 2D art, text and menus. Sharp, Smooth and Crisp: the 3D screen at 2x and above. HD and HD smooth rebuild both screens, sharp at any resolution and under any screen filter; HD smooth also smooths shading.	Omsampler 2D-grafikk, tekst og menyar. Skarp, Mjuk og Skarp: 3D-skjermen frå 2x og over. HD og HD mjuk byggjer begge skjermane på nytt, skarpt i alle oppløysingar og under alle skjermfilter; HD mjuk jamnar òg ut skygging.
-Screen filters change the final picture, including 2D artwork.	Skjermfilter endrar sluttbiletet, òg 2D-grafikk.
-Keep off for smooth motion. Skipping display frames can help demanding games.	Hald av for jamn rørsle. Å hoppe over visingsbilete kan hjelpe krevjande spel.
-The renderer currently running. Graphics changes apply during play.	Teiknemotoren som køyrer no. Grafikkendringar trår i kraft under spel.
-Save a checkpoint and restart with your chosen graphics settings.	Lagre eit sjekkpunkt og start på nytt med dei valde grafikkinnstillingane.
-Higher resolution costs GPU time. Changes apply during play; Native uses software rendering.	Høgare oppløysing kostar GPU-tid. Endringar trår i kraft under spel; Opphavleg brukar programvareteikning.
-Per-game controls appear once a game is in your library.	Kontrollar per spel dukkar opp når eit spel er i biblioteket ditt.
-Looks through your games card again. It also runs by itself when games change.	Søkjer gjennom spelkortet ditt på nytt. Køyrer òg av seg sjølv når spel endrar seg.
-What each system's games share until a game says otherwise: bezel, screen, shader.	Det spela på kvart system deler til eit spel seier noko anna: ramme, skjerm, shader.
-Save as system default	Lagre som systemstandard
-Internal resolution	Intern oppløysing
-Remove game	Fjern spel
-Auto-fetch new games	Hent nye spel automatisk
-Heavy 3D scenes	Tunge 3D-scener
-Screen filter	Skjermfilter
-Running now	Køyrer no
-Smooth	Mjuk
-Adaptive	Tilpassa
-Nothing on this shelf yet.	Ingenting på denne hylla enno.
-No cheats are on. Switch one on under All or Groups.	Ingen juks er på. Slå ein på under Alle eller Grupper.
-Pages zoom and fade in, like the DSi menu	Sider zoomar og tonar inn, som DSi-menyen
-Speed	Fart
-Snappy	Kvikk
-Relaxed	Rolig
-Quick, crisp transitions	Raske, skarpe overgangar
-Slow, unhurried, very smooth transitions	Trege, rolege, svært mjuke overgangar
-Balanced for everyday use	Balansert for daglig bruk
-Remove this game from the card? Its saves stay.	Fjerne dette spelet frå kortet? Lagringane blir verande.
-Show a start screen when the handheld turns on. Tap it or press A to continue.	Vis ein startskjerm når handhalden slår seg på. Trykk på han eller trykk A for å halde fram.
-Lower the screens until you press a button	Dimm skjermane til du trykkjer ein knapp
-Sleep a game nobody is playing	Set eit spel i dvale som ingen speler
-Show a start screen; tap or press A to go on	Vis ein startskjerm; trykk eller trykk A for å gå vidare
-Reopen the game you powered off from	Opne spelet du slo av frå igjen
-Play with another RG DS on your Wi-Fi	Spel med ein annan RG DS på Wi-Fi-et ditt
-Could not save date format	Kunne ikkje lagre datoformat
-Could not save time format	Kunne ikkje lagre tidsformat
-Could not save daylight saving	Kunne ikkje lagre sommartid
+HD soft	HD yumuşak
+Heavy 3D scenes saved.	Ağır 3D sahneler kaydedildi.
+Sharp	Keskin
+Smooth (3x and above)	Yumuşak (3x ve üzeri)
+Heavy 3D scenes (2x and above)	Ağır 3D sahneler (2x ve üzeri)
+Adaptive (holds 60 fps)	Uyarlanabilir (60 fps tutar)
+Always sharp	Her zaman keskin
+Dim when idle	Boştayken karart
+Sleep timer in games	Oyunlarda uyku zamanlayıcısı
+Graphics	Grafikler
+System defaults	Sistem varsayılanları
+Switch game	Oyun değiştir
+Your current game is saved before switching.	Geçiş yapmadan önce mevcut oyununuz kaydedilir.
+Real microphone is enabled by default. Blow and lid actions return to the game for two seconds. Language changes apply after restarting. Local wireless plays with another RG DS on the same Wi-Fi; save states and fast forward wait while a session is live.	Gerçek mikrofon varsayılan olarak açıktır. Üfleme ve kapak eylemleri iki saniyeliğine oyuna döner. Dil değişiklikleri yeniden başlatınca geçerli olur. Yerel kablosuz, aynı Wi-Fi ağındaki başka bir RG DS ile oynatır; oturum açıkken kayıt noktaları ve hızlı ileri sarma bekler.
+Development	Geliştirme
+Could not save	Kaydedilemedi
+True 3D resolution. 3x balances quality and speed; 5x is experimental.	Gerçek 3D çözünürlük. 3x kalite ve hızı dengeler; 5x deneyseldir.
+Smooth combines 3D samples at the panel resolution. 2D artwork stays crisp.	Yumuşak, 3D örneklerini panel çözünürlüğünde birleştirir. 2D çizimler net kalır.
+Adaptive renders heavy 3D scenes at native for a few seconds to hold 60 fps. Applies during play.	Uyarlanabilir, 60 fps'yi korumak için ağır 3D sahneleri birkaç saniye doğal çözünürlükte çizer. Oyun sırasında geçerli olur.
+Resamples 2D art, text and menus. Sharp, Smooth and Crisp: the 3D screen at 2x and above. HD and HD smooth rebuild both screens, sharp at any resolution and under any screen filter; HD smooth also smooths shading.	2D çizimleri, yazıları ve menüleri yeniden örnekler. Keskin, Yumuşak ve Net: 2x ve üzerinde 3D ekran. HD ve HD yumuşak iki ekranı da yeniden oluşturur; her çözünürlükte ve her ekran filtresinde keskindir. HD yumuşak gölgelendirmeyi de yumuşatır.
+Screen filters change the final picture, including 2D artwork.	Ekran filtreleri 2D çizimler dahil son görüntüyü değiştirir.
+Keep off for smooth motion. Skipping display frames can help demanding games.	Akıcı hareket için kapalı tutun. Kare atlamak zorlu oyunlara yardımcı olabilir.
+The renderer currently running. Graphics changes apply during play.	Şu anda çalışan çizim motoru. Grafik değişiklikleri oyun sırasında geçerli olur.
+Save a checkpoint and restart with your chosen graphics settings.	Bir kayıt noktası kaydedin ve seçtiğiniz grafik ayarlarıyla yeniden başlatın.
+Higher resolution costs GPU time. Changes apply during play; Native uses software rendering.	Yüksek çözünürlük GPU süresi harcar. Değişiklikler oyun sırasında geçerli olur; Doğal, yazılımla çizer.
+Per-game controls appear once a game is in your library.	Oyuna özel kontroller, kitaplığınızda bir oyun olunca görünür.
+Looks through your games card again. It also runs by itself when games change.	Oyun kartınıza yeniden bakar. Oyunlar değişince kendiliğinden de çalışır.
+What each system's games share until a game says otherwise: bezel, screen, shader.	Bir oyun farklı ayarlanana kadar her sistemin oyunlarının paylaştıkları: bezel, ekran, filtre.
+Save as system default	Sistem varsayılanı olarak kaydet
+Internal resolution	İç çözünürlük
+Remove game	Oyunu kaldır
+Auto-fetch new games	Yeni oyunları otomatik getir
+Heavy 3D scenes	Ağır 3D sahneler
+Screen filter	Ekran filtresi
+Running now	Şu anda çalışıyor
+Smooth	Yumuşak
+Adaptive	Uyarlanabilir
+Nothing on this shelf yet.	Bu rafta henüz bir şey yok.
+No cheats are on. Switch one on under All or Groups.	Açık hile yok. Tümü veya Gruplar altından birini açın.
+Pages zoom and fade in, like the DSi menu	Sayfalar DSi menüsündeki gibi yakınlaşıp belirir
+Speed	Hız
+Snappy	Çevik
+Relaxed	Sakin
+Quick, crisp transitions	Hızlı, net geçişler
+Slow, unhurried, very smooth transitions	Yavaş, acelesiz, çok yumuşak geçişler
+Balanced for everyday use	Günlük kullanım için dengeli
+Remove this game from the card? Its saves stay.	Bu oyun karttan kaldırılsın mı? Kayıtları kalır.
+Show a start screen when the handheld turns on. Tap it or press A to continue.	Cihaz açılınca bir başlangıç ekranı gösterir. Devam etmek için dokunun veya A'ya basın.
+Lower the screens until you press a button	Bir düğmeye basana kadar ekranları karart
+Sleep a game nobody is playing	Kimsenin oynamadığı oyunu uyut
+Show a start screen; tap or press A to go on	Başlangıç ekranı göster; dokunun veya A'ya basın
+Reopen the game you powered off from	Kapatırken açık olan oyunu yeniden aç
+Play with another RG DS on your Wi-Fi	Wi-Fi ağınızdaki başka bir RG DS ile oyna
+Could not save date format	Tarih biçimi kaydedilemedi
+Could not save time format	Saat biçimi kaydedilemedi
+Could not save daylight saving	Yaz saati kaydedilemedi
 Using the ROM's game code and filename.	Oyunun kodu ve ROM dosya adı kullanılıyor.
 None for this game	Bu oyun için yok
 All off	Hepsi kapalı
@@ -2332,6 +2332,7 @@ Press a button for loading	Yüklemek için bir düğmeye basın
 Saves the same checkpoint as the game menu, without opening it.	Oyun menüsünü açmadan aynı kayıt noktasını kaydeder.
 While playing, hold the button for half a second to load.	Oyun sırasında yüklemek için düğmeyi yarım saniye basılı tutun.
 Could not load	Yüklenemedi
+Made with other updates or mods	Başka güncellemeler veya modlarla yapıldı
 No checkpoint yet	Henüz kayıt noktası yok
 This game keeps no checkpoints	Bu oyunda kayıt noktası yok
 Stick calibration	Analog çubuk kalibrasyonu
@@ -2497,3 +2498,97 @@ Local wireless and online play for this game	Yerel kablosuz ve çevrimiçi oyun
 Play on alone or return home	Tek başına devam et veya ana ekrana dön
 Start again from the game's own save	Oyunun kendi kaydından başla
 Start the game with these settings	Oyunu bu ayarlarla başlat
+Detail distance	Ayrıntı mesafesi
+Battle	Savaş
+Weak to	Zayıf
+Not hurt by	Etkilenmez
+Resists	Dayanıklı
+Power (move)	Güç
+Attack (stat)	Saldırı
+Defence (stat)	Savunma
+Speed (stat)	Hız
+Sp. Atk	Öz. Sal.
+Sp. Def	Öz. Sav.
+Egg	Yumurta
+Pokédex	Pokédex
+Close companion	Kapat
+Your team shows up here once the game has loaded it.	Oyun yüklediğinde takımın burada görünür.
+The other side shows up here when a battle starts.	Savaş başladığında rakip burada görünür.
+Could not open the companion. Your game is unchanged.	Yardımcı açılamadı. Oyunun değişmedi.
+This companion opens when its game runs with DSCore.	Bu yardımcı, oyunu DSCore ile çalışınca açılır.
+Updates & mods	Güncellemeler ve modlar
+Game update	Oyun güncellemesi
+Extra content	Ek içerik
+Add files	Dosya ekle
+1 mod	1 mod
+{0} mods	{0} mod
+Can't be used	Kullanılamaz
+This file is encrypted. Copy the decrypted file instead.	Bu dosya şifreli. Bunun yerine şifresi çözülmüş dosyayı kopyalayın.
+This file is damaged. Copy it again.	Bu dosya bozuk. Yeniden kopyalayın.
+There is nothing in this mod the game can use.	Bu modda oyunun kullanabileceği bir şey yok.
+Send an update, extra content or a mod for this game from your phone, or put it on the card.	Bu oyun için telefonunuzdan güncelleme, ek içerik veya mod gönderin ya da karta koyun.
+Fixes and changes the maker released after the game.	Yapımcının oyundan sonra yayımladığı düzeltmeler ve değişiklikler.
+Extra levels, characters or items made for this game.	Bu oyun için hazırlanmış ek bölümler, karakterler veya eşyalar.
+A change made by fans. Turn it off if the game acts up.	Hayranların yaptığı bir değişiklik. Oyun sorun çıkarırsa kapatın.
+Saves made with the update may not work without it.	Güncellemeyle yapılan kayıtlar onsuz çalışmayabilir.
+Update added to {0}	Güncelleme eklendi: {0}
+Extra content added to {0}	Ek içerik eklendi: {0}
+Mod added to {0}. Turn it on in Updates & mods.	Mod eklendi: {0}. Güncellemeler ve modlar bölümünden açın.
+Continue as it was	Olduğu gibi devam et
+Start with the new files	Yeni dosyalarla başlat
+You left off with other updates or mods. Your in-game saves are kept either way.	Başka güncellemeler veya modlarla bırakmıştınız. Oyun içi kayıtlarınız her durumda korunur.
+Start without updates and mods	Güncellemeler ve modlar olmadan başlat
+This game's update or mods are missing. Open Updates & mods in Game options.	Bu oyunun güncellemesi veya modları eksik. Oyun seçenekleri içinde Güncellemeler ve modlar bölümünü açın.
+An update or mod does not fit this game. Turn it off in Updates & mods.	Bir güncelleme veya mod bu oyuna uymuyor. Güncellemeler ve modlar bölümünde kapatın.
+This save point was made with other updates or mods. Your game goes on.	Bu kayıt noktası başka güncellemeler veya modlarla yapıldı. Oyununuz devam ediyor.
+You played together after this point.	Bu noktadan sonra birlikte oynadınız.
+Your codes	Kodlarınız
+This code can't be used here.	Bu kod burada kullanılamaz.
+Cheats were turned off because the game stopped.	Oyun durduğu için hileler kapatıldı.
+No cheats were found for this game. Send a code file from Updates & mods in Game options.	Bu oyun için hile bulunamadı. Oyun seçenekleri içindeki Güncellemeler ve modlar bölümünden bir kod dosyası gönderin.
+Automatic picks the sharpest picture the game can keep up with.	Otomatik, oyunun yetişebildiği en net görüntüyü seçer.
+Not tried yet	Henüz denenmedi
+Fast-forward is off while you play together.	Birlikte oynarken hızlı ileri kapalıdır.
+Memory is low. Saving your game…	Bellek azaldı. Oyununuz kaydediliyor…
+Memory ran low, so your game was saved.	Bellek azaldığı için oyununuz kaydedildi.
+Memory is low. Save in the game now.	Bellek azaldı. Şimdi oyun içinde kaydedin.
+Fill screen	Ekranı doldur
+In 3D scenes	3D sahnelerde
+Top image	Üst görüntü
+Border	Kenarlık
+Use Bezel	Bezel kullan
+Solid color	Düz renk
+Choose PNG	PNG seç
+Top	Üstte
+Bottom	Altta
+Center	Ortada
+Camera and tilt speed	Kamera ve eğme hızı
+Stick dead zone	Çubuk ölü bölgesi
+Invert camera and tilt	Kamerayı ve eğmeyi ters çevir
+Horizontal	Yatay
+Vertical	Dikey
+Directions	Yönler
+C-Stick	C-Stick
+D-pad	Yön tuşları
+Tilt with left stick	Sol çubukla eğ
+C-Stick with ABXY	ABXY ile C-Stick
+Disabled	Devre dışı
+Reset display	Görüntüyü sıfırla
+Reset controls	Kontrolleri sıfırla
+3DS controls	3DS kontrolleri
+Position and borders	Konum ve kenarlıklar
+Restore defaults?	Varsayılanlara dönülsün mü?
+Border image	Kenarlık resmi
+Could not save 3DS settings	3DS ayarları kaydedilemedi
+Could not load border image	Kenarlık resmi yüklenemedi
+Add PNGs to frames/3ds	frames/3ds klasörüne PNG ekleyin
+Fills the screen from the next start of the game	Oyunun bir sonraki başlangıcından itibaren ekranı doldurur
+3DS engine	3DS motoru
+Not enough space on the card.	Kartta yeterli yer yok.
+Hosting	Oturum sahibi
+No emulator for 3DS games is installed on this handheld.	Bu cihazda 3DS oyunları için emülatör yüklü değil.
+This file is for another game: {0}	Bu dosya başka bir oyun için: {0}
+This file is for another game.	Bu dosya başka bir oyun için.
+The game stopped last time with updates or mods on. Without them it starts from the title screen. Your in-game saves are kept.	Oyun geçen sefer güncellemeler veya modlar açıkken durdu. Bunlar olmadan başlık ekranından başlar. Oyun içi kayıtlarınız korunur.
+The update or mods you left off with are gone. Your in-game saves are kept.	Bıraktığınız güncelleme veya modlar artık yok. Oyun içi kayıtlarınız korunur.
+{0} has another version of the game. Both need the same update.	{0} oyunun başka bir sürümüne sahip. İkinize de aynı güncelleme gerekir.

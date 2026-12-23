@@ -614,15 +614,19 @@ public:
     }
 
     void save(kit::Store& s) const override {
-        // The last pour lands before the picture is written (Home can come mid-splash).
-        const_cast<Paintbox*>(this)->finish_fill();
-        finish_job();
-        if (autosave_result_.exchange(0) == 2) {
-            dirty_ = true; // the last autosave did not reach the card
-        }
-        // A stroke still under the finger (Home or power off mid-line) is in pic_ already: it is kept as it is.
-        if ((dirty_ || painting_) && gal_.save(id_, pic_, paper_, modified_)) {
-            dirty_ = false;
+        // The picture is written here only at the end: until then tick_autosave does it on the worker. A changed colour
+        // used to write it on this thread two seconds later, in the middle of the next stroke.
+        if (closing()) {
+            // The last pour lands before the picture is written (Home can come mid-splash).
+            const_cast<Paintbox*>(this)->finish_fill();
+            finish_job();
+            if (autosave_result_.exchange(0) == 2) {
+                dirty_ = true; // the last autosave did not reach the card
+            }
+            // A stroke still under the finger (Home or power off mid-line) is in pic_ already: it is kept as it is.
+            if ((dirty_ || painting_) && gal_.save(id_, pic_, paper_, modified_, seed_, flipped_)) {
+                dirty_ = false;
+            }
         }
         s.set("drawing", id_);
         s.set("tool", int(tool_));
@@ -698,6 +702,9 @@ private:
     // ---- the drawing ------------------------------------------------------------------------------------------
     pb::Gallery gal_;
     pb::Pixels pic_, before_;
+    pb::Pixels page_; // under the paint as it lies now (flipped with the picture); empty: plain paper
+    uint32_t seed_ = 0;
+    bool flipped_ = false;
     pb::Paper paper_ = pb::Paper::White;
     std::string id_;
     mutable bool dirty_ = false; // changes not yet written
@@ -726,6 +733,7 @@ private:
     struct Step {
         pb::Rect r;
         pb::Pixels px;
+        bool flip = false; // the page was flipped too
     };
 
     std::vector<Step> undo_, redo_;
@@ -734,6 +742,13 @@ private:
     // ---- a stroke under the finger ----------------------------------------------------------------------------
     pb::Painter painter_;
     bool painting_ = false;
+    uint32_t stroke_at_ = 0; // when and where it began, and how far it has been (layout units)
+    double stroke_x_ = 0, stroke_y_ = 0, stroke_far_ = 0;
+
+    // Too young to be a line yet: a second finger now means a pinch. Later it is a thumb resting on the glass, which
+    // used to take the whole line away.
+    bool stroke_young() const { return now() - stroke_at_ < 250 && stroke_far_ < 24; }
+
     int64_t finger_ = 0;
     double last_x_ = 0, last_y_ = 0; // picture pixels
     double rainbow_t_ = 0, glitter_acc_ = 0;
@@ -834,6 +849,15 @@ private:
         }
         if (const int r = album_result_.exchange(0)) {
             toast(tr(r == 1 ? "Saved to the Album" : "Could not save to the Album"), r == 1 ? 1 : 3);
+            // The party waits for the picture to be there.
+            if (r == 1) {
+                haptic(Haptic::Save);
+                sfx(Sfx::Tada);
+                celebrate();
+            } else {
+                album_copy_.clear();
+                haptic(Haptic::Error);
+            }
         }
     }
 
@@ -967,6 +991,9 @@ private:
     }
 
     void put_back(const Step& s) {
+        if (s.flip) {
+            flip_page();
+        }
         for (int y = s.r.y0; y < s.r.y1; y++) {
             std::copy_n(s.px.begin() + long(size_t(y - s.r.y0) * size_t(s.r.w())), s.r.w(),
                         pic_.begin() + long(size_t(y) * pb::W + size_t(s.r.x0)));
@@ -1007,6 +1034,7 @@ private:
         Step s = std::move(undo_.back());
         undo_.pop_back();
         redo_.push_back(grab(s.r, pic_));
+        redo_.back().flip = s.flip;
         trim(redo_);
         put_back(s);
         touched(s.r);
@@ -1029,6 +1057,7 @@ private:
         Step s = std::move(redo_.back());
         redo_.pop_back();
         undo_.push_back(grab(s.r, pic_));
+        undo_.back().flip = s.flip;
         trim(undo_);
         put_back(s);
         touched(s.r);
@@ -1039,21 +1068,36 @@ private:
     }
 
     // ---- drawings ---------------------------------------------------------------------------------------------
-    // Writes the drawing now if it has changes (before opening another).
-    void save_now() {
+    // Writes the drawing now if it has changes (before opening another); false when the card did not take it.
+    bool save_now() {
         finish_fill();
         finish_job();
         if (autosave_result_.exchange(0) == 2) {
             dirty_ = true;
         }
         if (dirty_) {
-            if (gal_.save(id_, pic_, paper_, modified_)) {
+            if (gal_.save(id_, pic_, paper_, modified_, seed_, flipped_)) {
                 dirty_ = false;
                 save_failed_ = false;
             } else {
                 save_failed();
             }
         }
+        return !dirty_;
+    }
+
+    // Before another drawing takes this one's place: false (and said, every time) when that would lose it.
+    bool may_leave() {
+        const bool said = save_failed_;
+        if (save_now()) {
+            return true;
+        }
+        if (said) {
+            haptic(Haptic::Error);
+            toast(tr("Could not save the drawing"), 3);
+        }
+        leave_to_draw();
+        return false;
     }
 
     // A full or read-only card: said once, and tried again a while later (the changes stay unsaved, not dropped).
@@ -1085,6 +1129,8 @@ private:
         id_ = gal_.new_id();
         paper_ = paper;
         pb::make_paper(pic_, paper, seed);
+        seed_ = seed, flipped_ = false;
+        load_page();
         modified_ = long(std::time(nullptr));
         dirty_ = paper == pb::Paper::Mandala || paper == pb::Paper::Shapes;
         dirty_at_ = now();
@@ -1112,6 +1158,8 @@ private:
         d.id = id;
         gal_.meta(d);
         modified_ = d.modified;
+        seed_ = d.seed, flipped_ = d.flipped;
+        load_page();
         dirty_ = false;
         reset_view();
         if (sound) {
@@ -1119,6 +1167,24 @@ private:
             sfx(Sfx::Paper, .6);
         }
         return true;
+    }
+
+    void load_page() {
+        pb::Drawing d;
+        d.id = id_, d.paper = paper_, d.seed = seed_;
+        const bool flipped = flipped_;
+        if (gal_.load_page(d, page_) && flipped) {
+            flip_page();
+            flipped_ = true;
+        }
+    }
+
+    void flip_page() {
+        flipped_ = !flipped_;
+        for (int y = 0; !page_.empty() && y < pb::H; y++) {
+            const auto row = page_.begin() + long(size_t(y) * pb::W);
+            std::reverse(row, row + pb::W);
+        }
     }
 
     void tick_autosave() {
@@ -1130,8 +1196,8 @@ private:
         }
         dirty_ = false;
         autosave_result_ = 0;
-        start_job([this, px = pic_, id = id_, paper = paper_, when = modified_] {
-            const bool ok = gal_.save(id, px, paper, when);
+        start_job([this, px = pic_, id = id_, paper = paper_, when = modified_, seed = seed_, flipped = flipped_] {
+            const bool ok = gal_.save(id, px, paper, when, seed, flipped);
             if (!ok) {
                 std::fprintf(stderr, "paintbox: could not write drawing %s\n", id.c_str());
             }
@@ -1142,13 +1208,19 @@ private:
     // ---- the Album --------------------------------------------------------------------------------------------
     void save_to_album() {
         finish_fill();
+        if (album_copy_ == pic_) { // pressed again: the copy is there already, one is enough
+            haptic(Haptic::Select);
+            toast(tr("Saved to the Album"), 1);
+            return;
+        }
+        album_copy_ = pic_;
         album_result_ = 0;
         const pb::fs::path folder = pb::album_root(data_dir()) / "paintbox";
         start_job([this, px = pic_, folder] { album_result_ = pb::save_to_album(folder, px).empty() ? 2 : 1; });
-        haptic(Haptic::Save);
-        sfx(Sfx::Tada);
-        celebrate();
+        haptic(Haptic::Key);
     }
+
+    pb::Pixels album_copy_; // the picture as last copied
 
     void celebrate() {
         if (!animations()) {
@@ -1313,7 +1385,9 @@ private:
         }
         before_ = pic_;
         painter_.begin(pic_, before_);
+        painter_.under = tool_ == Tool::Eraser && !page_.empty() ? &page_ : nullptr;
         painting_ = true;
+        stroke_at_ = now(), stroke_x_ = lx, stroke_y_ = ly, stroke_far_ = 0;
         if (tool_ == Tool::Shapes) {
             anchor_x_ = x, anchor_y_ = y;
             return;
@@ -1335,6 +1409,7 @@ private:
         if (!painting_) {
             return;
         }
+        stroke_far_ = std::max(stroke_far_, std::hypot(lx - stroke_x_, ly - stroke_y_));
         const double x = pic_x(lx), y = pic_y(ly);
         if (x == last_x_ && y == last_y_) {
             return;
@@ -1651,12 +1726,14 @@ private:
             }
         }
         whole(next);
+        undo_.back().flip = true;
+        flip_page();
         haptic(Haptic::Select);
         sfx(Sfx::Paper, .5);
     }
 
     void clear_picture() {
-        whole(pb::Pixels(size_t(pb::N), pb::paper_colour(paper_)));
+        whole(page_.empty() ? pb::Pixels(size_t(pb::N), pb::paper_colour(paper_)) : page_);
         haptic(Haptic::Back);
         sfx(Sfx::Paper);
         toast(tr("Cleared. B brings it back"), 0);
@@ -1982,7 +2059,8 @@ private:
             cx /= double(in.fingers.size()), cy /= double(in.fingers.size());
             const double dist = std::hypot(in.fingers[0].x - in.fingers[1].x, in.fingers[0].y - in.fingers[1].y);
             if (!two_) {
-                if (in_view(cx, cy)) {
+                if (in_view(cx, cy) &&
+                    (!painting_ || tool_ == Tool::Picker || tool_ == Tool::Stamps || stroke_young())) {
                     two_ = true;
                     two_cx_ = cx, two_cy_ = cy, two_dist_ = std::max(1.0, dist);
                     cancel_stroke();
@@ -2395,9 +2473,11 @@ private:
             return open_new();
         }
         const auto id = drawings_[size_t(gal_sel_ - 1)].id;
+        if (id != id_ && !may_leave()) {
+            return;
+        }
         mode_ = Mode::Draw;
         if (id != id_) {
-            save_now();
             open_drawing(id);
         } else {
             haptic(Haptic::Select);
@@ -2419,7 +2499,13 @@ private:
 
     void delete_drawing() {
         finish_job();
-        gal_.remove(confirm_id_);
+        if (!gal_.remove(confirm_id_)) {
+            mode_ = Mode::Gallery;
+            haptic(Haptic::Error);
+            toast(tr("That did not work"), 3);
+            refresh();
+            return;
+        }
         gal_thumbs_.erase(confirm_id_);
         if (confirm_id_ == id_) {
             dirty_ = false;
@@ -2609,9 +2695,14 @@ private:
             haptic(Haptic::Error);
             return;
         }
+        if (!may_leave()) {
+            return;
+        }
         id_ = gal_.new_id();
         paper_ = pb::Paper::White;
-        pic_ = ph_preview_;
+        pic_ = page_ = ph_preview_;
+        seed_ = 0, flipped_ = false;
+        gal_.save_page(id_, page_); // when it cannot be written, the picture's own save says so
         modified_ = long(std::time(nullptr));
         dirty_ = true;
         dirty_at_ = now();
@@ -2700,6 +2791,9 @@ private:
     }
 
     void create_sheet() {
+        if (!may_leave()) {
+            return;
+        }
         mode_ = Mode::Draw;
         fresh(pb::Paper(new_sel_), new_seed_ + uint32_t(new_sel_));
         magic_sparkles();
@@ -3415,7 +3509,7 @@ void Paintbox::draw_options(Canvas& c) const {
                     play::disc(c, int(cx + std::cos(a) * d), int(cy + std::sin(a) * d), 2, col);
                 }
             } else {
-                play::disc(c, cx, cy, pr, col);
+                play::disc(c, cx, cy, std::max(3, int(pr)), col); // the smallest was a dot of one pixel
             }
             break;
         }

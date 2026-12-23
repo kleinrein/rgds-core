@@ -47,3 +47,10 @@ An SSH key lets this handheld sign in to your computers without a password.	An S
 Open a host, then Add my key: you type its password once, and never again.	Open a host, then Add my key: you type its password once, and never again.
 The secret half never leaves the handheld.	The secret half never leaves the handheld.
 Scroll back	Scroll back
+Forget host key	Forget host key
+Forget the key saved for this host?	Forget the key saved for this host?
+Only do this when you know why its key changed, for example a new installation. ssh then shows you the new key and asks.	Only do this when you know why its key changed, for example a new installation. ssh then shows you the new key and asks.
+No key is saved for this host	No key is saved for this host
+Host key forgotten	Host key forgotten
+Discard changes?	Discard changes?
+Discard	Discard

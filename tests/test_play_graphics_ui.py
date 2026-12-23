@@ -1,10 +1,11 @@
-"""The in-game Graphics page of a 3DS game: the Internal resolution row, driven by script on the host launcher."""
+"""The in-game Graphics page of a 3DS game: the 3D resolution row, driven by script on the host launcher."""
 import os
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -32,13 +33,13 @@ class PlayGraphicsUiTests(unittest.TestCase):
     def tearDown(self):
         self.temp.cleanup()
 
-    def run_menu(self, script):
+    def run_menu(self, script, rom=None, system='3ds'):
         inputs = self.root / 'input'
         inputs.write_text(script)
         result = subprocess.run(
             [
                 str(BINARY), '--preview', '--game-menu', '--game-core', 'rgds-play', '--game-rom',
-                str(self.rom), '--game-system', '3ds', '--data',
+                str(rom or self.rom), '--game-system', system, '--data',
                 str(self.data), '--preferences',
                 str(self.root / 'prefs.ini'), '--state',
                 str(self.state), '--input-script',
@@ -57,7 +58,7 @@ class PlayGraphicsUiTests(unittest.TestCase):
     def play_ini(self):
         return read_fields(self.data / 'library' / game_key(self.rom) / 'play.ini')
 
-    def test_internal_resolution_choices(self):
+    def test_3d_resolution_choices(self):
         # Enter Graphics and open the 3DS resolution picker. Each new menu
         # starts on the previous saved choice. Return to 1x with eight upward steps.
         for value in ('1.25', '1.5', '1.75', '2', '2.25', '2.5', '2.75', '3', None):
@@ -70,3 +71,33 @@ class PlayGraphicsUiTests(unittest.TestCase):
                     )
                 )
                 self.assertEqual(self.play_ini().get('scale'), value)
+
+    def test_automatic_3d_resolution_needs_an_engine_that_can(self):
+        engine = self.root / 'engine'
+        engine.mkdir()
+        (engine / 'run.sh').touch()
+        # One Up from 1x, the choice at the start: Automatic where there is one
+        keys = (
+            '200 key Down\n400 key Right\n600 key Right\n800 key A\n1100 key Down\n1300 key Down\n1500 key Down\n'
+            '1700 key Down\n1900 key A\n2200 key Up\n2400 key A\n'
+        )
+        with patch.dict(os.environ, RGDS_3DS_ENGINE=str(engine)):
+            for features, expected in (('content 1\n', None), ('content 1\nauto-scale 1\n', 'auto')):
+                with self.subTest(features=features):
+                    (engine / 'features').write_text(features)
+                    self.run_menu(keys)
+                    self.assertEqual(self.play_ini().get('scale'), expected)
+
+    def test_vice_city_detail_distance(self):
+        # The row is there for that disc only; anywhere else the same keys press Save as system default.
+        keys = (
+            '200 key Right\n400 key Down\n800 key A\n'
+            '1100 key Down\n1300 key Down\n1500 key Down\n1700 key Down\n1900 key A\n2200 key Down\n2400 key A\n'
+        )
+        for name, disc, expected in (('vice.iso', b'SLUS_205.52;1', '50'), ('other.iso', b'SLUS_200.62;1', None)):
+            with self.subTest(game=name):
+                rom = self.root / name
+                rom.write_bytes(disc)
+                self.run_menu(keys, rom, 'ps2')
+                settings = self.data / 'library' / game_key(rom) / 'vice-city.ini'
+                self.assertEqual(read_fields(settings).get('distance') if settings.exists() else None, expected)

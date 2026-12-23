@@ -134,6 +134,7 @@ inline const std::map<std::string, std::string>& FOLDER_SYSTEMS() {
                                                                {"c64", "c64"},
                                                                {"commodore", "c64"},
                                                                {"commodore 64", "c64"},
+                                                               {"3ds", "3ds"},
                                                                {"psp", "psp"},
                                                                {"ps2", "ps2"},
                                                                {"dc", "dc"},
@@ -263,6 +264,7 @@ inline const std::map<std::string, Strings>& FOLDER_EXTENSIONS() {
     static const std::map<std::string, Strings> e = {
         {"md", {".bin"}},
         {"c64", {".tap", ".m3u"}},
+        {"3ds", {".cia"}}, // anywhere else a .cia is DSiWare
         {"psp", {".pbp", ".chd"}},
         {"ps2", {".iso", ".cso", ".isz", ".chd", ".cue", ".elf"}},
         {"dc", {".chd", ".cue", ".m3u"}},
@@ -764,14 +766,14 @@ inline long long defaults_filter(const Fields& chosen) {
 // play_options.view: fit, second, frame, palette, colour, scale.
 struct View {
     std::string fit, second, frame, palette, colour;
-    std::string scale = "1";
+    std::string scale = tanuki::default_scale;
 };
 
 inline View view(const fs::path& data, const fs::path& rom) {
     auto fields = read_fields(data / "library" / game_key(rom) / "play.ini");
     auto system = system_of(rom);
     auto defaults = system_defaults(data, system);
-    View v{"sharp", "companion", "off", PALETTES[0], CORRECTIONS[0], "1"};
+    View v{"sharp", "companion", "off", PALETTES[0], CORRECTIONS[0], tanuki::default_scale};
     auto pick = [&](const Fields& from) {
         if (contains(FITS, get(from, "fit"))) {
             v.fit = get(from, "fit");
@@ -799,7 +801,7 @@ inline View view(const fs::path& data, const fs::path& rom) {
     }
     pick(own);
     auto scale = strip(get(fields, "scale"));
-    v.scale = tanuki::valid_scale(scale) ? scale : "1";
+    v.scale = tanuki::valid_choice(scale) ? scale : tanuki::default_scale;
     return v;
 }
 

@@ -243,17 +243,16 @@ func openTarget(d Disk) (target, error) {
 			return nil, fmt.Errorf("can't take over %s: %w", strings.Join(append(v.letters, v.label), " "), err)
 		}
 		t.locked = append(t.locked, h)
-		locked := false
-		for try := 0; try < 20 && !locked; try++ { // Explorer lets go of a fresh card after a moment
-			if _, err := ioctl(h, fsctlLockVolume, nil, nil); err == nil {
-				locked = true
-			} else {
-				time.Sleep(250 * time.Millisecond)
-			}
+		name := strings.TrimSpace(strings.Join(append(append([]string{}, v.letters...), v.label), " "))
+		if name == "" {
+			name = "the card"
 		}
-		if _, err := ioctl(h, fsctlDismountVolume, nil, nil); err != nil {
+		control := func(code uint32) func() error {
+			return func() error { _, err := ioctl(h, code, nil, nil); return err }
+		}
+		if err := takeVolume(name, control(fsctlLockVolume), control(fsctlDismountVolume), time.Sleep); err != nil {
 			t.Close()
-			return nil, fmt.Errorf("can't dismount %s; close any windows showing the card: %w", strings.Join(v.letters, " "), err)
+			return nil, err
 		}
 	}
 	t.h, err = open(fmt.Sprintf(`\\.\PhysicalDrive%d`, n), syscall.GENERIC_READ|syscall.GENERIC_WRITE, fileFlagNoBuffering|fileFlagWriteThrough)

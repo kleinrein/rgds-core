@@ -47,3 +47,10 @@ An SSH key lets this handheld sign in to your computers without a password.	SSH-
 Open a host, then Add my key: you type its password once, and never again.	Avaa palvelin ja valitse Lisää avaimeni: kirjoitat salasanan kerran, etkä enää koskaan.
 The secret half never leaves the handheld.	Salainen puolisko ei koskaan lähde käsikonsolilta.
 Scroll back	Vieritä taaksepäin
+Forget host key	Unohda palvelimen avain
+Forget the key saved for this host?	Unohdetaanko tälle palvelimelle tallennettu avain?
+Only do this when you know why its key changed, for example a new installation. ssh then shows you the new key and asks.	Tee näin vain, jos tiedät, miksi avain on muuttunut, esimerkiksi uudelleenasennuksen jälkeen. ssh näyttää sitten uuden avaimen ja kysyy.
+No key is saved for this host	Tälle palvelimelle ei ole tallennettu avainta
+Host key forgotten	Palvelimen avain unohdettu
+Discard changes?	Hylätäänkö muutokset?
+Discard	Hylkää

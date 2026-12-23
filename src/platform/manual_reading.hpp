@@ -51,6 +51,7 @@ public:
 };
 } // namespace rgds
 #else
+#include "platform/pi_mutex.hpp"
 #include "reader/manual.hpp"
 #include "ui/kit.hpp"
 #include "ui/look.hpp"
@@ -58,7 +59,6 @@ public:
 
 #include <algorithm>
 #include <chrono>
-#include <condition_variable>
 #include <cstdio>
 #include <cstring>
 #include <deque>
@@ -101,7 +101,7 @@ public:
         reading_touch_ = false;
         down_.clear();
         {
-            std::lock_guard<std::mutex> hold(lock_);
+            std::lock_guard<PiMutex> hold(lock_);
             stop_ = false;
             input_.clear();
             notice_.clear();
@@ -117,12 +117,12 @@ public:
             return;
         }
         {
-            std::lock_guard<std::mutex> hold(lock_);
+            std::lock_guard<PiMutex> hold(lock_);
             stop_ = true;
         }
         wake_.notify_all();
         thread_.join();
-        std::lock_guard<std::mutex> hold(lock_);
+        std::lock_guard<PiMutex> hold(lock_);
         front_.clear();
         front_w_ = front_h_ = 0;
         ++serial_;
@@ -145,7 +145,7 @@ public:
             }
         }
         {
-            std::lock_guard<std::mutex> hold(lock_);
+            std::lock_guard<PiMutex> hold(lock_);
             shown_pause_ = pause_;
             notice_ = pause_ ? "Game paused while you read" : "Game keeps running while you read";
             notice_serial_++;
@@ -195,7 +195,7 @@ public:
     // The latest picture into a panel's frame (0xAARRGGBB rows, `pitch` words apart). The size asked for is the
     // size the next pictures are drawn at; black until the first one is ready. Any thread.
     void paint(uint32_t* px, int w, int h, int pitch) {
-        std::lock_guard<std::mutex> hold(lock_);
+        std::lock_guard<PiMutex> hold(lock_);
         if (w != want_w_ || h != want_h_) {
             want_w_ = w;
             want_h_ = h;
@@ -220,7 +220,7 @@ public:
 
     // Changes with every new picture.
     uint64_t serial() const {
-        std::lock_guard<std::mutex> hold(lock_);
+        std::lock_guard<PiMutex> hold(lock_);
         return serial_;
     }
 
@@ -246,7 +246,7 @@ private:
 
     void post(Input input) {
         {
-            std::lock_guard<std::mutex> hold(lock_);
+            std::lock_guard<PiMutex> hold(lock_);
             // A thread that has fallen behind needs the newest move, not every one.
             if (!input.many && input.kind == 1 && !input_.empty() && !input_.back().many && input_.back().kind == 1) {
                 input_.back() = std::move(input);
@@ -294,7 +294,7 @@ private:
         play::Canvas canvas;
         std::vector<uint32_t> back;
         int w = 0, h = 0;
-        std::unique_lock<std::mutex> hold(lock_);
+        std::unique_lock<PiMutex> hold(lock_);
         while (!stop_) {
             std::deque<Input> input;
             input.swap(input_);
@@ -389,8 +389,8 @@ private:
     ManualRequest pressed_ = ManualRequest::None;
     std::vector<std::pair<int, int>> down_;
     // Shared, under lock_.
-    mutable std::mutex lock_;
-    std::condition_variable wake_;
+    mutable PiMutex lock_;
+    PiCondition wake_;
     std::thread thread_;
     bool stop_ = false, shown_pause_ = false;
     std::deque<Input> input_;

@@ -59,6 +59,14 @@ class AlbumTests(unittest.TestCase):
         self.assertNotEqual(path.name[:15], '')  # same second: a -2 name, not an overwrite
         self.assertEqual(len(list((self.data / 'screenshots/k2').glob('*.png'))), 2)
 
+    def test_deleting_a_flipbook_film_takes_its_gif_too(self):
+        folder = screenshots.album_root(self.data) / 'flipbook'
+        folder.mkdir(parents=True)
+        for name in ('a.png', 'a.thumb.bmp', 'a.gif', 'b.png', 'b.gif'):
+            (folder / name).write_bytes(b'x')
+        screenshots.delete(self.data, folder / 'a.png')
+        self.assertEqual(sorted(p.name for p in folder.iterdir()), ['b.gif', 'b.png'])
+
     def test_view_cover_and_delete_stay_inside_the_album(self):
         path = screenshots.save(self.data, self.data / 'top.bmp', self.data / 'bottom.bmp', key='k3')
         screenshots.view(self.data, path, self.data / 'v-top.bmp', self.data / 'v-bottom.bmp')

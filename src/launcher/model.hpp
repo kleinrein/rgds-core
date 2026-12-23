@@ -1,5 +1,7 @@
 #pragma once
+#include "platform/ctr_content.hpp"
 #include "pocket_native.hpp"
+#include "../platform/ctr_content.hpp"
 #include <algorithm>
 #include <array>
 #include <filesystem>
@@ -82,7 +84,8 @@ inline const std::array<SystemInfo, 42>& systems() {
          "C64",
          {".d64", ".g64", ".d71", ".d81", ".t64", ".crt", ".prg", ".p00", ".x64"},
          {".tap", ".m3u"}},
-        {"3ds", "Nintendo 3DS", "3DS", {".3ds", ".cci", ".cxi", ".3dsx"}}, // Tanuki3DS (emulators.tanuki_plan)
+        // Tanuki3DS (emulators.tanuki_plan); a .cia elsewhere is DSiWare
+        {"3ds", "Nintendo 3DS", "3DS", {".3ds", ".cci", ".cxi", ".3dsx"}, {".cia"}},
         {"ps2", "PlayStation 2 (experimental)", "PS2", {}, {".iso", ".cso", ".isz", ".chd", ".cue", ".elf"}},
         {"psp", "PlayStation Portable", "PSP", {".iso", ".cso"}, {".pbp", ".chd"}},
         {"dc", "Dreamcast", "DC", {".gdi", ".cdi"}, {".chd", ".cue", ".m3u"}},     // Flycast
@@ -791,7 +794,11 @@ inline std::vector<Game> scan_system(const std::vector<fs::path>& roots, const s
                                       (lower(entry.path().filename().string()) == "pocket native" ||
                                        lower(entry.path().filename().string()) == "pocket-native" ||
                                        fs::is_regular_file(entry.path() / "title.so", ec));
-            if (native_build ||
+            // Updates and mods lie in folders of their own there (platform/ctr_content.hpp): no games in them.
+            const auto folder_name = lower(entry.path().filename().string());
+            const bool addons = system == "3ds" && it.depth() == 0 && entry.is_directory(ec) &&
+                                (folder_name == "updates" || folder_name == "mods");
+            if (native_build || addons ||
                 (system == "pico8" && entry.is_directory(ec) && lower(entry.path().filename().string()) == "imgs")) {
                 it.disable_recursion_pending();
             } else if (entry.is_symlink(ec) || ((ports || apps) && entry.is_directory(ec))) {
@@ -818,6 +825,11 @@ inline std::vector<Game> scan_system(const std::vector<fs::path>& roots, const s
                 // A Mega-CD folder's games are its discs: a track no sheet lists is not a Mega Drive cartridge.
                 if (wanted && play_subsystem(entry.path(), info.id) == "segacd" && ext == ".bin") {
                     wanted = false;
+                }
+                // A .cia is as often a game's update or extra content: its title says which.
+                if (wanted && system == "3ds" && ext == ".cia") {
+                    const auto cia = ctr_content::read_cia(entry.path());
+                    wanted = cia && cia->kind == ctr_content::Kind::Game;
                 }
                 // An arcade set is a known one, a .zip by its short name, and a game: a board's BIOS (neogeo.zip)
                 // stays beside the games that need it, unlisted.

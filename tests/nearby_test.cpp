@@ -87,13 +87,21 @@ int main(int argc, char** argv) {
         std::array<char, 512> header{};
         std::copy_n("NCSD", 4, header.data() + 0x100);
         header[0x10e] = 4;
-        for (int i = 0; i < 4; ++i) header[0x108 + i] = char(low >> (8 * i));
+        for (int i = 0; i < 4; ++i) {
+            header[0x108 + i] = char(low >> (8 * i));
+        }
         std::ofstream(ctr, std::ios::binary).write(header.data(), header.size());
     };
     image(0x30700);
     CHECK(ctr_wireless::game_id(ctr) == "CTR00030700");
     image(0x7af00);
     CHECK(ctr_wireless::game_id(ctr) == "CTR0007AF00");
+    image(0xee000);
+    CHECK(ctr_wireless::game_id(ctr) == "CTR000EE000");
+    CHECK(ctr_wireless::game_id(ctr, 1040) == "CTR000EE000-0410"); // with an update: another version of the game
+    CHECK(ctr_wireless::known("CTR000EE000") && ctr_wireless::tested(std::string("CTR000EE000-0410")));
+    CHECK(ctr_wireless::known("CTR00054000") && !ctr_wireless::tested(std::string("CTR00054000")));
+    CHECK(!ctr_wireless::known("AMCE-1A2B") && !ctr_wireless::known("CTR000EE000-041"));
     image(0x54000);
     CHECK(ctr_wireless::game_id(ctr).empty());
     const auto file = nearby::fs::path(dir) / "friends.tsv";

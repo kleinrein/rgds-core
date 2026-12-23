@@ -65,6 +65,7 @@ KidHome island heart top left 120 76 110 0 0
 QuickMenu ticket games top left 82 76 110 0 0
 LeaveGame island shutdown top left 66 76 110 0 0
 GameOptions island games top left 106 76 110 0 0
+GameAddons island games top left 106 76 110 0 0
 GameSwitcher island games top left 82 76 110 0 0
 Rewind island motion top left 82 76 110 0 0
 Cheats island game top left 66 76 110 0 0

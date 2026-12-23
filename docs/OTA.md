@@ -42,7 +42,8 @@ It writes `dist/release-os/<version>/`:
 | `--channel stable\|testing` | Feed name; must match `update-trust.json` |
 | `--days N` | Feed lifetime, default and maximum 90 |
 | `--repo`, `--key` | Override the repository and signing key |
-| `--no-flasher`, `--no-3ds` | Leave the flasher out; release an image without the 3DS engine |
+| `--no-flasher`, `--no-3ds`, `--no-ps2` | Leave the flasher out; release an image without the 3DS or PS2 engine |
+| `--plain-3ds` | Release an image whose 3DS engine has no updates, mods or cheats |
 
 The tool first runs the resume and save-upgrade checks. It refuses:
 

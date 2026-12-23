@@ -172,6 +172,7 @@ inline constexpr std::string_view screen_names[] = {
     "Store",
     "StickCalibration",
     "Passport",
+    "GameAddons",
     "Home",
     "Systems",
     "ChatLobby",

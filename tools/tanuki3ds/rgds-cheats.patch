@@ -1,0 +1,655 @@
+diff --git a/src/rgds_cheats.c b/src/rgds_cheats.c
+new file mode 100644
+index 0000000..76ec984
+--- /dev/null
++++ b/src/rgds_cheats.c
+@@ -0,0 +1,597 @@
++#include "rgds_cheats.h"
++
++#include <errno.h>
++#include <stdlib.h>
++#include <string.h>
++#include <sys/stat.h>
++#include <unistd.h>
++#include <zstd.h>
++
++#include "arm/jit/jit.h"
++#include "emulator.h"
++#include "kernel/content.h"
++#include "kernel/svc_types.h"
++#include "rgds_ext.h"
++
++#define ADDR_END 0x1ff80000 // the pages from here on are the kernel's
++#define PATCH_MAX 4096
++#define STEPS_FRAME 200000
++#define TEXT_MAX BIT(20)
++#define CHEATS_MAX 2000
++#define TRY_FRAMES (60 * FPS)
++
++// ---- the text
++
++static bool hex8(const char* p, const char* end, u32* out) {
++    if (end - p < 8) return false;
++    u32 v = 0;
++    for (int i = 0; i < 8; i++) {
++        char c = p[i] | 0x20;
++        if (p[i] >= '0' && p[i] <= '9') v = v << 4 | (p[i] - '0');
++        else if (c >= 'a' && c <= 'f') v = v << 4 | (c - 'a' + 10);
++        else return false;
++    }
++    *out = v;
++    return true;
++}
++
++static bool code_line(const char* p, const char* end, CheatLine* out) {
++    if (!hex8(p, end, &out->a)) return false;
++    p += 8;
++    if (p == end || (*p != ' ' && *p != '\t')) return false;
++    while (p < end && (*p == ' ' || *p == '\t')) p++;
++    return hex8(p, end, &out->b) && p + 8 == end;
++}
++
++// The second registers of later Rosalina versions (selectors in the low digits, C1, C2, DF) and its F codes are left
++// out. A cheat that uses one would do something else than it says, so none of it runs.
++static bool can_run(const Cheat* c) {
++    for (int i = 0; i < c->lines; i++) {
++        u32 a = c->code[i].a, b = c->code[i].b, low = a & 0xffffff;
++        switch (a >> 28) {
++            case 0xc:
++                if (a != 0xc0000000) return false;
++                break;
++            case 0xd: {
++                u32 type = a >> 24 & 15;
++                if (type == 15 || low > (type == 14)) return false;
++                if (type <= 2 && b) return false;
++                break;
++            }
++            case 0xe:
++                if (b > PATCH_MAX || (b + 7) / 8 > c->lines - i - 1) return false;
++                i += (b + 7) / 8;
++                break;
++            case 0xf:
++                return false;
++        }
++    }
++    return c->lines > 0;
++}
++
++static u32 fnv(u32 h, const char* p, size_t n) {
++    while (n--) h = (h ^ (u8) *p++) * 0x01000193;
++    return h;
++}
++
++static void finish(Cheat* c, bool bad) {
++    c->usable = !bad && can_run(c);
++    u32 h = fnv(0x811c9dc5, c->name, strlen(c->name));
++    for (int i = 0; i < c->lines; i++) {
++        char line[19];
++        snprintf(line, sizeof line, "\n%08X %08X", c->code[i].a, c->code[i].b);
++        h = fnv(h, line, 18);
++    }
++    c->hash = h;
++}
++
++void cheat_parse(CheatList* list, const char* text, u32 size, bool own, int max) {
++    const char* end = text + size;
++    if (size >= 3 && !memcmp(text, "\xef\xbb\xbf", 3)) text += 3;
++    Cheat* c = nullptr;
++    bool bad = false;
++    int room = 0;
++    for (const char* next; text < end; text = next) {
++        const char* p = text;
++        const char* stop = memchr(p, '\n', end - p);
++        next = stop ? stop + 1 : end;
++        if (!stop) stop = end;
++        while (p < stop && (u8) *p <= ' ') p++;
++        while (p < stop && (u8) stop[-1] <= ' ') stop--;
++        if (p == stop) continue;
++        CheatLine line;
++        if (*p == '[') {
++            if (c) finish(c, bad);
++            c = nullptr;
++            if (!max--) return;
++            if (stop[-1] == ']') stop--;
++            list->d = realloc(list->d, (list->n + 1) * sizeof *list->d);
++            c = &list->d[list->n++];
++            *c = (Cheat) {.name = strndup(p + 1, stop - p - 1), .about = strdup(""), .own = own};
++            bad = false;
++            room = 0;
++        } else if (!c) {
++            continue;
++        } else if (*p == '*' || *p == '#') {
++            for (p++; p < stop && *p == ' ';) p++;
++            char* about;
++            if (asprintf(&about, "%s%s%.*s", c->about, *c->about ? " " : "", (int) (stop - p), p) < 0) continue;
++            free(c->about);
++            c->about = about;
++        } else if (code_line(p, stop, &line)) {
++            if (c->lines == room) {
++                room = room ? room * 2 : 4;
++                c->code = realloc(c->code, room * sizeof *c->code);
++            }
++            c->code[c->lines++] = line;
++        } else {
++            bad = true;
++        }
++    }
++    if (c) finish(c, bad);
++}
++
++// ---- the machine
++
++static bool reach(CheatMachine* m, u32 addr, u32 size) {
++    return addr < ADDR_END && size <= ADDR_END - addr && m->mapped(m->ctx, addr) && m->mapped(m->ctx, addr + size - 1);
++}
++
++// The two below are false when the cheat has to stop: the address is not there. It often is not yet, while a game
++// starts, and the lines after it would write through a pointer that was never read. An undo goes on instead.
++static bool load(CheatMachine* m, u32 addr, u32* out, u32 size) {
++    *out = 0;
++    if (!reach(m, addr, size)) return m->undo;
++    m->read(m->ctx, addr, out, size);
++    return true;
++}
++
++static bool store(CheatMachine* m, u32 addr, const void* in, u32 size, bool* wrote) {
++    if (!size) return true;
++    if (!reach(m, addr, size)) return m->undo;
++    if (!m->undo) {
++        u8 old[PATCH_MAX];
++        m->read(m->ctx, addr, old, size);
++        if (!memcmp(old, in, size)) return true;
++    }
++    m->write(m->ctx, addr, in, size);
++    *wrote = true;
++    return true;
++}
++
++bool cheat_run(const Cheat* cheat, CheatMachine* m) {
++    u32 offset = 0, data = 0;
++    // conditions open now, and the one that failed first: everything inside it is skipped
++    int depth = 0, skip = 0;
++    // one loop at a time, as on the console: the passes left, the line after C0, the conditions around it
++    u32 passes = 0;
++    int back = 0, loop_depth = 0, loop_skip = 0;
++    bool wrote = false;
++    for (int i = 0; i < cheat->lines; i++) {
++        if (m->steps <= 0) break;
++        m->steps--;
++        u32 b = cheat->code[i].b, addr = (cheat->code[i].a & 0xfffffff) + offset, value;
++        int type = cheat->code[i].a >> 28;
++        if (type == 0xd) type = cheat->code[i].a >> 24;
++        bool loop_end = false, is = true;
++        switch (type) {
++            case 0x3 ... 0xa:
++            case 0xdd:
++            case 0xde:
++                depth++;
++                if (skip) continue;
++                if (type <= 0x6) {
++                    if (!load(m, addr, &value, 4)) return wrote;
++                    is = type == 3 ? value < b : type == 4 ? value > b : type == 5 ? value == b : value != b;
++                } else if (type <= 0xa) {
++                    if (!load(m, addr, &value, 2)) return wrote;
++                    value &= ~(b >> 16);
++                    b &= 0xffff;
++                    is = type == 7 ? value < b : type == 8 ? value > b : type == 9 ? value == b : value != b;
++                } else if (type == 0xdd) {
++                    is = (m->keys & b) == b;
++                } else {
++                    u16 at = m->touch[cheat->code[i].a & 1];
++                    is = at >= (b & 0xffff) && at <= b >> 16;
++                }
++                if (!is && !m->undo) skip = depth;
++                continue;
++            case 0xc: // a skipped loop is walked through once
++                passes = b && !skip ? b : 1;
++                back = i;
++                loop_depth = depth;
++                loop_skip = skip;
++                continue;
++            case 0xd0: // ends the innermost of a condition and the loop
++                if (!passes || depth > loop_depth) {
++                    if (skip == depth) skip = 0;
++                    if (depth) depth--;
++                    continue;
++                }
++                loop_end = true;
++                break;
++            case 0xd1:
++            case 0xd2:
++                loop_end = passes > 0;
++                break;
++        }
++        if (loop_end) {
++            depth = loop_depth;
++            skip = loop_skip;
++            if (--passes) {
++                i = back;
++                continue;
++            }
++        }
++        if (type == 0xd2) offset = data = depth = skip = 0;
++        if (type >= 0xd0 && type <= 0xd2) continue;
++
++        if (type == 0xe) {
++            int at = i + 1, count = (b + 7) / 8;
++            i += count;
++            m->steps -= count;
++            if (!skip && !store(m, addr, &cheat->code[at], b, &wrote)) return wrote;
++            continue;
++        }
++        if (skip) continue;
++        switch (type) {
++            case 0x0 ... 0x2:
++                if (!store(m, addr, &b, 4 >> type, &wrote)) return wrote;
++                break;
++            case 0xb:
++                if (!load(m, addr, &offset, 4)) return wrote;
++                break;
++            case 0xd3:
++                offset = b;
++                break;
++            case 0xd4:
++                data += b;
++                break;
++            case 0xd5:
++                data = b;
++                break;
++            case 0xd6 ... 0xd8:
++                if (!store(m, b + offset, &data, 4 >> (type - 0xd6), &wrote)) return wrote;
++                offset += 4 >> (type - 0xd6);
++                break;
++            case 0xd9 ... 0xdb:
++                if (!load(m, b + offset, &data, 4 >> (type - 0xd9))) return wrote;
++                break;
++            case 0xdc:
++                offset += b;
++                break;
++        }
++    }
++    return wrote;
++}
++
++// ---- the game's cheats
++
++static struct {
++    bool open, held;
++    bool undo;      // cheats are off for this player: the list is only there to take an older patch out of a state
++    CheatList list;
++    int own, on;    // the player's own cheats, and all that are on
++    int trying;     // frames until the last cheat that began to act is taken to be harmless
++    char chosen[1024], mark[1024]; // <TITLEID>.on and .trying, empty without a folder
++    char* kept;     // lines of .on that fit no cheat of this list
++    u32 dirty, dirty_end; // code pages written and not yet given to the JIT
++} g;
++
++static void* read_file(const char* path, u32* size) {
++    FILE* f = fopen(path, "rb");
++    if (!f) return nullptr;
++    char* text = malloc(TEXT_MAX + 1);
++    *size = fread(text, 1, TEXT_MAX + 1, f);
++    fclose(f);
++    if (*size > TEXT_MAX) {
++        fprintf(stderr, "rgds cheats: %s is too large\n", path);
++        *size = 0;
++    }
++    return text;
++}
++
++static bool read_own(const char* dir, const char* name) {
++    char path[1024];
++    u32 size;
++    if (snprintf(path, sizeof path, "%s/%s.txt", dir, name) >= sizeof path) return false;
++    char* text = read_file(path, &size);
++    if (!text) return false;
++    cheat_parse(&g.list, text, size, true, CHEATS_MAX);
++    free(text);
++    return true;
++}
++
++// cheats.db (tools/tanuki3ds/build_cheats.py): "RGC1", the number of titles, a sorted index, one zstd frame each
++static void read_built_in(const char* path, u64 title) {
++    typedef struct [[gnu::packed]] {
++        u64 title;
++        u32 offset, packed, raw;
++    } Entry;
++    struct {
++        char magic[4];
++        u32 count;
++    } head;
++    FILE* f = fopen(path, "rb");
++    if (!f) return;
++    Entry e = {};
++    bool found = false;
++    if (fread(&head, sizeof head, 1, f) == 1 && !memcmp(head.magic, "RGC1", 4)) {
++        for (u32 lo = 0, hi = head.count; lo < hi && !found;) {
++            u32 mid = lo + (hi - lo) / 2;
++            if (fseeko(f, sizeof head + (off_t) mid * sizeof e, SEEK_SET) || fread(&e, sizeof e, 1, f) != 1) break;
++            found = e.title == title;
++            if (e.title < title) lo = mid + 1;
++            else hi = mid;
++        }
++    }
++    if (found && e.packed && e.packed <= TEXT_MAX && e.raw <= TEXT_MAX) {
++        void* packed = malloc(e.packed);
++        char* text = malloc(e.raw + 1);
++        if (!fseeko(f, e.offset, SEEK_SET) && fread(packed, e.packed, 1, f) == 1 &&
++            ZSTD_decompress(text, e.raw, packed, e.packed) == e.raw)
++            cheat_parse(&g.list, text, e.raw, false, CHEATS_MAX);
++        else fprintf(stderr, "rgds cheats: %s is damaged\n", path);
++        free(packed);
++        free(text);
++    }
++    fclose(f);
++}
++
++static void make_folder(const char* path) {
++    char part[1024];
++    snprintf(part, sizeof part, "%s", path);
++    for (char* p = part + 1; (p = strchr(p, '/')); *p++ = '/') {
++        *p = 0;
++        mkdir(part, 0755);
++    }
++    mkdir(part, 0755);
++}
++
++static bool line_is(const char* line, const Cheat* c) {
++    u32 hash;
++    return hex8(line, line + strlen(line), &hash) && line[8] == '\t' && c->hash == hash && !strcmp(c->name, line + 9);
++}
++
++static void write_line(FILE* f, const Cheat* c) {
++    fprintf(f, "%08x\t%s\n", c->hash, c->name);
++}
++
++// .trying: the cheats to leave off if this run stops now, and those an earlier one left. None: no file.
++static void write_mark(void) {
++    if (!g.mark[0]) return;
++    FILE* f = nullptr;
++    for (int i = 0; i < g.list.n; i++) {
++        if (!g.list.d[i].trying && !g.list.d[i].suspect) continue;
++        if (!f && !(f = fopen(g.mark, "wb"))) return;
++        write_line(f, &g.list.d[i]);
++    }
++    if (f) fclose(f);
++    else unlink(g.mark);
++}
++
++static void read_mark(void) {
++    u32 size;
++    char* text = read_file(g.mark, &size);
++    if (!text) return;
++    text[size] = 0;
++    for (char *line = text, *next; line; line = next) {
++        next = strchr(line, '\n');
++        if (next) *next++ = 0;
++        for (int i = 0; i < g.list.n; i++)
++            if (line_is(line, &g.list.d[i])) g.list.d[i].suspect = true;
++    }
++    free(text);
++}
++
++static void tried(void) {
++    for (int i = 0; i < g.list.n; i++) g.list.d[i].trying = false;
++    g.trying = 0;
++    write_mark();
++}
++
++static void read_chosen(void) {
++    u32 size;
++    char* text = read_file(g.chosen, &size);
++    g.kept = calloc(1, (text ? size : 0) + 2);
++    if (!text) return;
++    text[size] = 0;
++    for (char *line = text, *next; line && *line; line = next) {
++        next = strchr(line, '\n');
++        if (next) *next++ = 0;
++        bool known = false;
++        for (int i = 0; i < g.list.n; i++) {
++            Cheat* c = &g.list.d[i];
++            if (!c->usable || !line_is(line, c)) continue;
++            known = true;
++            if (c->suspect) {
++                g.held = true;
++            } else if (!c->on) {
++                c->on = true;
++                g.on++;
++            }
++        }
++        if (!known && *line) {
++            strcat(g.kept, line);
++            strcat(g.kept, "\n");
++        }
++    }
++    free(text);
++}
++
++static void write_chosen(void) {
++    if (!g.chosen[0]) return;
++    char pending[1040];
++    snprintf(pending, sizeof pending, "%s.pending", g.chosen);
++    make_folder(getenv("RGDS_CHEAT_DIR"));
++    FILE* f = fopen(pending, "wb");
++    if (!f) {
++        fprintf(stderr, "rgds cheats: %s: %s\n", pending, strerror(errno));
++        return;
++    }
++    for (int i = 0; i < g.list.n; i++) {
++        if (g.list.d[i].on) write_line(f, &g.list.d[i]);
++    }
++    fputs(g.kept, f);
++    bool okay = !fflush(f) && !fsync(fileno(f));
++    okay = !fclose(f) && okay;
++    if (!okay || rename(pending, g.chosen)) {
++        fprintf(stderr, "rgds cheats: %s: %s\n", g.chosen, strerror(errno));
++        unlink(pending);
++    }
++}
++
++static bool page_mapped(void* s, u32 addr) {
++    return jit_addr_mapped(addr);
++}
++
++static u32 page_perm(E3DS* s, u32 addr) {
++    return s->process.ptab[addr >> 22][addr >> 12 & MASK(10)].perm;
++}
++
++static void peek(void* ctx, u32 addr, void* out, u32 size) {
++    E3DS* s = ctx;
++    memcpy(out, PTR(addr), size);
++}
++
++static void drop_code(E3DS* s) {
++    if (g.dirty_end) jit_invalidate_range(&s->cpu, g.dirty, g.dirty_end - g.dirty);
++    g.dirty = g.dirty_end = 0;
++}
++
++static void poke(void* ctx, u32 addr, const void* in, u32 size) {
++    E3DS* s = ctx;
++    memcpy(PTR(addr), in, size);
++    if (!((page_perm(s, addr) | page_perm(s, addr + size - 1)) & PERM_X)) return;
++    u32 start = addr & ~MASK(12), end = (addr + size + MASK(12)) & ~MASK(12);
++    // a patch is written in order: gather its pages, dropping compiled code is slow
++    if (g.dirty_end && (start > g.dirty_end || end < g.dirty)) drop_code(s);
++    if (!g.dirty_end || start < g.dirty) g.dirty = start;
++    if (end > g.dirty_end) g.dirty_end = end;
++}
++
++// The game cannot write its code and constants, so what differs there is a cheat's.
++static void restore(void* ctx, u32 addr, const void*, u32 size) {
++    E3DS* s = ctx;
++    u8 was[PATCH_MAX];
++    if ((page_perm(s, addr) | page_perm(s, addr + size - 1)) & PERM_W) return;
++    if (content_code_read(addr, was, size) && memcmp(PTR(addr), was, size)) poke(s, addr, was, size);
++}
++
++static void put_back(E3DS* s, const Cheat* c) {
++    cheat_run(c, &(CheatMachine) {s, page_mapped, peek, restore, .steps = STEPS_FRAME, .undo = true});
++}
++
++// A state holds the code as it was then, patched by a cheat that may be off now.
++void cheats_state_loaded(E3DS* s) {
++    for (int i = 0; i < g.list.n; i++) {
++        if (g.list.d[i].usable && !g.list.d[i].on) put_back(s, &g.list.d[i]);
++    }
++    content_program_free();
++    drop_code(s);
++}
++
++void cheats_open(E3DS* s) {
++    const char* v = getenv("RGDS_CHEATS");
++    if (g.open || wireless_session()) return;
++    g.open = true;
++    g.undo = v && !strcmp(v, "0");
++    const char* dir = getenv("RGDS_CHEAT_DIR");
++    const char* shared = getenv("RGDS_CHEAT_SHARED");
++    const char* name = ctremu.romfilenoext;
++    u64 title = content_title();
++    char id[17], beside[1024];
++    snprintf(id, sizeof id, "%016llX", (unsigned long long) title);
++    snprintf(beside, sizeof beside, "%.*s", (int) (ctremu.romfilenodir - ctremu.romfile), ctremu.romfile);
++    (dir && ((title && read_own(dir, id)) || read_own(dir, name))) || read_own(*beside ? beside : ".", name) ||
++        (shared && ((title && read_own(shared, id)) || read_own(shared, name)));
++    g.own = g.list.n;
++    v = getenv("RGDS_CHEAT_DB");
++    if (v && title) read_built_in(v, title);
++    if (!g.list.n) return;
++    if (dir && title && !g.undo) {
++        snprintf(g.chosen, sizeof g.chosen, "%s/%s.on", dir, id);
++        snprintf(g.mark, sizeof g.mark, "%s/%s.trying", dir, id);
++        read_mark();
++        read_chosen();
++    }
++    fprintf(stderr, "rgds cheats: %d of the player's, %d built in, %d on%s\n", g.own, g.list.n - g.own, g.on,
++            g.undo   ? ", not for this player"
++            : g.held ? ", some held after the last run"
++                     : "");
++    if (s->sched.now) cheats_state_loaded(s); // the state loaded before this
++}
++
++void cheats_frame(E3DS* s) {
++    if (!g.on && !g.trying) return;
++    HIDSharedMem* hid = PPTR(s->services.hid.sharedmem.paddr);
++    auto touch = &hid->touch.entries[hid->touch.idx % countof(hid->touch.entries)];
++    CheatMachine m = {s, page_mapped, peek, poke, .keys = hid->pad.btns, .steps = STEPS_FRAME};
++    if (touch->pressed) {
++        m.touch[0] = touch->x;
++        m.touch[1] = touch->y;
++    }
++    bool began = false;
++    for (int i = 0; i < g.list.n && m.steps > 0; i++) {
++        Cheat* c = &g.list.d[i];
++        if (!c->on || !cheat_run(c, &m) || c->acted) continue;
++        c->acted = c->trying = began = true;
++        g.trying = TRY_FRAMES;
++    }
++    if (began) write_mark();
++    drop_code(s);
++    if (g.trying && !--g.trying) tried();
++}
++
++void cheats_close(void) {
++    tried();
++}
++
++int cheats_count(void) {
++    return g.undo ? 0 : g.list.n;
++}
++
++int cheats_group_count(void) {
++    return cheats_count() && g.own > 0;
++}
++
++bool cheats_group(int n, const char** name, int* exclusive) {
++    if (n || !cheats_group_count()) return false;
++    *name = "Your codes";
++    *exclusive = 0;
++    return true;
++}
++
++bool cheats_entry(int i, const char** name, const char** description, int* group, int* state) {
++    if (i < 0 || i >= cheats_count()) return false;
++    const Cheat* c = &g.list.d[i];
++    *name = c->name;
++    *description = c->usable || !c->lines ? c->about : "This code can't be used here."; // no lines: a heading
++    *group = c->own ? 0 : -1;
++    *state = c->usable ? c->on : -1;
++    return true;
++}
++
++bool cheats_set(E3DS* s, int i, bool on) {
++    if (i < 0 || i >= cheats_count() || !g.list.d[i].usable) return false;
++    Cheat* c = &g.list.d[i];
++    if (c->on != on) {
++        c->on = on;
++        g.on += on ? 1 : -1;
++        c->acted = c->trying = false;
++        if (!on) {
++            put_back(s, c);
++            content_program_free();
++        }
++        drop_code(s);
++    }
++    g.held = false;
++    for (int n = 0; n < g.list.n; n++) g.list.d[n].suspect = false;
++    write_chosen();
++    write_mark();
++    return true;
++}
++
++bool cheats_held(void) {
++    return g.held;
++}
+diff --git a/src/rgds_cheats.h b/src/rgds_cheats.h
+new file mode 100644
+index 0000000..544a43b
+--- /dev/null
++++ b/src/rgds_cheats.h
+@@ -0,0 +1,46 @@
++#ifndef RGDS_CHEATS_H
++#define RGDS_CHEATS_H
++
++#include "common.h"
++
++// Cheat codes in the Gateway text form: `[Name]`, code lines `XXXXXXXX YYYYYYYY`, and lines with * or # that describe
++// the cheat above them. The reader and the machine know nothing of the engine; the rest is in rgds_ext.h.
++typedef struct {
++    u32 a, b;
++} CheatLine;
++
++typedef struct {
++    char *name, *about;
++    CheatLine* code;
++    int lines;
++    u32 hash;    // FNV-1a of the name, LF and the code: what the player's choice is remembered by
++    bool own;    // from the player's own file
++    bool usable; // false: a line this machine cannot run
++    bool on, acted;
++    bool trying;  // began to act less than a minute ago
++    bool suspect; // did when the last run stopped: off until the player changes something
++} Cheat;
++
++typedef struct {
++    Cheat* d;
++    int n;
++} CheatList;
++
++// Adds at most `max` cheats of a text.
++void cheat_parse(CheatList* list, const char* text, u32 size, bool own, int max);
++
++typedef struct {
++    void* ctx;
++    bool (*mapped)(void* ctx, u32 addr);
++    void (*read)(void* ctx, u32 addr, void* out, u32 size);
++    void (*write)(void* ctx, u32 addr, const void* in, u32 size);
++    u32 keys;       // the buttons held, as the HID service gives them
++    u16 touch[2];   // 0, 0 when nothing is touched
++    int steps;      // left for this frame, over all cheats
++    bool undo;      // every branch is taken and `write` gets every address, to put back what was there
++} CheatMachine;
++
++// One pass over a cheat. True when it changed memory.
++bool cheat_run(const Cheat* cheat, CheatMachine* m);
++
++#endif

@@ -324,10 +324,10 @@ inline Album read_album(const fs::path& file, const std::vector<Friend>& friends
         }
         const auto& id = f[3];
         const bool game =
-            id == "CTR00030700" || id == "CTR0007AF00" ||
+            ctr_wireless::known(id) ||
             (id.size() == 9 && id[4] == '-' &&
-            id.substr(0, 4).find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789") == std::string::npos &&
-            id.substr(5).find_first_not_of("0123456789ABCDEF") == std::string::npos);
+             id.substr(0, 4).find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789") == std::string::npos &&
+             id.substr(5).find_first_not_of("0123456789ABCDEF") == std::string::npos);
         album.emplace(f[0], StampCard{f[1], game ? id : "", std::atoi(f[2].c_str())});
     }
     return album;
@@ -453,7 +453,8 @@ struct Ui {
     std::string request_later;
     std::vector<Found> found_before;
     uint32_t view_at = 0;                        // the sheet's content last changed (it rises into place)
-    std::map<std::string, std::string> game_ids; // ROM path -> ds_game_id, read once
+    std::map<std::string, std::string> game_ids; // ROM path -> nearby_game_id, read once
+    std::map<std::string, std::map<uint32_t, unsigned>> updates; // 3DS folder -> each game's newest update there
     // Playing together: friends who asked us (newest last), whom we asked (key empty: nobody), a request that came
     // during a game, and which button of a friend's row has the keys (0 Play or Join, 1 Wave).
     std::vector<Play> invites;

@@ -1,0 +1,290 @@
+diff --git a/src/rgds_bridge.c b/src/rgds_bridge.c
+index a6a7191..6d47cf4 100644
+--- a/src/rgds_bridge.c
++++ b/src/rgds_bridge.c
+@@ -103,7 +103,9 @@ void rgds_bridge_set_panel(int w, int h) {
+ 
+ // The main thread owns the mappings. Publish display options separately.
+ static CtrProfile profile;
+-static atomic_uint position, border, rgb;
++static atomic_uint position, border, rgb, tall;
++static atomic_bool tall_shown;
++static bool tall_built;
+ static char image_path[600];
+ static int normal_second;
+ 
+@@ -115,9 +117,16 @@ static void read_controls(void) {
+     atomic_store(&position, profile.position);
+     atomic_store(&rgb, profile.rgb);
+     atomic_store(&border, profile.border);
++    atomic_store(&tall, profile.tall);
+     atomic_fetch_add(&g.lid_change, 1);
+ }
+ 
++bool rgds_tall_built(void) { return tall_built; }
++bool rgds_tall_wanted(void) { return tall_built && atomic_load(&tall); }
++void rgds_tall_show(bool on) {
++    if (atomic_exchange(&tall_shown, on) != on) atomic_fetch_add(&g.lid_change, 1);
++}
++
+ const CtrProfile* rgds_profile(void) { return &profile; }
+ bool rgds_touch_upper(void) { return atomic_load(&g.second) == 2; }
+ void rgds_swap_now(void) {
+@@ -168,6 +177,8 @@ void rgds_bridge_start() {
+     const char* slash = strrchr(g.autostate, '/');
+     if (slash) snprintf(image_path, sizeof image_path, "%.*s/ctr.rgba", (int)(slash-g.autostate), g.autostate);
+     read_controls();
++    // the vertex shaders are built with or without it, so a change from Off waits for the next start
++    tall_built = profile.tall;
+     g.lid_drawn = g.lid_fit = -1;
+     gpu_gl_panel_ground = panel_ground;
+ }
+@@ -186,7 +197,7 @@ static bool set_frame(const char* frame) {
+ bool rgds_bridge_plane_ok(void) {
+     return g.on && atomic_load(&g.fit) == 2 && !atomic_load(&g.second) &&
+            !atomic_load(&g.shader) && !atomic_load(&g.bar) && !g.lid[0] &&
+-           !atomic_load(&border) && !atomic_load(&position) &&
++           !atomic_load(&border) && !atomic_load(&position) && !tall_built &&
+            !atomic_load(&g.show) && !atomic_load(&g.fps_on) &&
+            !ctremu.fastforward && SDL_GetTicksNS() >= atomic_load(&g.volume_until) &&
+            (!atomic_load(&g.capture_wanted) || getenv("TRACE_TOP"));
+@@ -389,6 +400,7 @@ void rgds_bridge_layout(int panel, Rect* top, Rect* bot) {
+     unsigned align = atomic_load(&position);
+     if (align) game.y = align == 1 ? 0 : align == 2 ? panel_h - game.h : (panel_h - game.h) / 2;
+     Rect full = {0, 0, panel_w, panel_h};
++    if (atomic_load(&tall_shown)) game = full;
+     *top = (Rect) {};
+     *bot = (Rect) {};
+     // Off: the lower panel stays dark; Swap: each screen on the other panel
+diff --git a/src/rgds_bridge.h b/src/rgds_bridge.h
+index 66d8c35..e1616f9 100644
+--- a/src/rgds_bridge.h
++++ b/src/rgds_bridge.h
+@@ -25,6 +25,11 @@ void rgds_crash_note(const char* what, void* addr, void* pc, void* lr);
+ // The Graphics page's choices, on the renderer thread before a panel is drawn.
+ int rgds_bridge_filter();
+ bool rgds_bridge_plane_ok(void);
++// Taller 3D view: true when this run was started with it, whatever the setting says now.
++bool rgds_tall_built(void);
++// The setting now, and whether the picture in the panels has it (renderer to bridge).
++bool rgds_tall_wanted(void);
++void rgds_tall_show(bool on);
+ void rgds_bridge_layout(int panel, Rect* top, Rect* bot);
+ // The panels' size in pixels (640x480 on the RG DS, 1024x768 on the RG DS Plus), once the windows exist.
+ void rgds_bridge_set_panel(int w, int h);
+diff --git a/src/rgds_controls.h b/src/rgds_controls.h
+index bd83c94..8d8768e 100644
+--- a/src/rgds_controls.h
++++ b/src/rgds_controls.h
+@@ -8,7 +8,7 @@
+ 
+ enum { CTR_ZL = 12, CTR_ZR, CTR_TILT, CTR_CAMERA, CTR_SWAP, CTR_NONE };
+ typedef struct {
+-    unsigned map[14], gain, dead, invert, dpad, position, border, rgb;
++    unsigned map[14], gain, dead, invert, dpad, position, border, rgb, tall;
+ } CtrProfile;
+ typedef struct {
+     unsigned keys;
+@@ -33,6 +33,7 @@ static inline void ctr_read(CtrProfile* p, const char* path) {
+         else if (!strcmp(key,"dpad") && n <= 1) p->dpad = n;
+         else if (!strcmp(key,"position") && n < 4) p->position = n;
+         else if (!strcmp(key,"border") && n < 3) p->border = n;
++        else if (!strcmp(key,"tall") && n < 2) p->tall = n;
+         else if (!strcmp(key,"red") && n < 256) p->rgb = (p->rgb & 0xffff) | n << 16;
+         else if (!strcmp(key,"green") && n < 256) p->rgb = (p->rgb & 0xff00ff) | n << 8;
+         else if (!strcmp(key,"blue") && n < 256) p->rgb = (p->rgb & 0xffff00) | n;
+diff --git a/src/video/renderer_gl.c b/src/video/renderer_gl.c
+index 11bec78..edba3a8 100644
+--- a/src/video/renderer_gl.c
++++ b/src/video/renderer_gl.c
+@@ -17,6 +17,7 @@
+ #include "gpu_hash.h"
+ 
+ #include "gpuptr.inc"
++#include "../rgds_bridge.h"
+ 
+ const char mainvertsource[] = {
+ #embed "hostshaders/main.vert"
+@@ -183,6 +184,92 @@ void renderer_gl_set_filter(GLState* state, int filter) {
+     }
+ }
+ 
++// Taller 3D view. The top screen is 5:3 and the panels are 4:3. Perspective geometry on the top
++// screen is squeezed to 4/5 of its height before clipping, so a quarter more of the scene fits
++// in the same surface, and the bridge shows that surface over the whole panel. The screens lie
++// sideways, so the height is clip space x. Geometry without perspective (w is exactly 1: text,
++// HUD, full-screen effects) keeps its coordinates and is stretched with the panel.
++// The factor lives in the freecam block, in one of two buffers, so choosing it is one bind.
++#define TALL_SQUEEZE 0.8f
++#define FREECAM_BYTES 80
++static GLuint tall_ubo;
++static struct { u32 verts, top[2]; int hits, quiet; bool on; } tall_scene;
++
++// The vertex shader's text with the factor in it, or null when this run has no taller view.
++// Done as it is compiled: the saved program lists keep the original text.
++static char* tall_vertex_text(const char* src) {
++    if (!rgds_tall_built()) return nullptr;
++    static const char pos[] = "gl_Position = pos;", field[] = "bool freecam_enable;\n";
++    static const char block[] = "layout (std140) uniform FreecamUniforms {\n    mat4 freecam_mtx;\n    "
++                                "bool freecam_enable;\n    float tall;\n};\n";
++    static const char squeeze[] = "gl_Position = vec4(pos.x * (pos.w == 1.0 ? 1.0 : tall), pos.yzw);";
++    const char* p = strstr(src, pos);
++    const char* f = strstr(src, field);
++    // the software vertex path's shader has no such block: it goes after the version line
++    const char* at = f ? f + strlen(field) : strchr(src, '\n') + 1;
++    if (!p || at > p) return nullptr;
++    size_t size = strlen(src) + sizeof block + sizeof squeeze;
++    char* out = malloc(size);
++    snprintf(out, size, "%.*s%s%.*s%s%s", (int) (at - src), src, f ? "    float tall;\n" : block,
++             (int) (p - at), at, squeeze, p + strlen(pos));
++    return out;
++}
++
++// Where the game's scene projection is in the vertex uniforms, or -1. Every 3DS scene drawn for the
++// whole top screen has a projection of exactly that shape: (0 a . .) (-b 0 . .) (0 0 c d) (0 0 -1 0)
++// with a/b = 400/240. Games keep it in one place, so the last place is tried first.
++static int tall_projection(const fvec4* u) {
++    static int last = 3;
++    for (int n = -1; n < 93; n++) {
++        const int i = n < 0 ? last - 3 : n;
++        const float a = fabsf(u[i][1]), b = fabsf(u[i + 1][0]);
++        if (fabsf(u[i + 3][2]) == 1 && !u[i + 3][0] && !u[i + 3][1] && !u[i + 3][3] && b > 0 &&
++            fabsf(a - b * (400.f / 240)) < b * .02f && !u[i + 2][0] && !u[i + 2][1] && u[i + 2][3]) {
++            last = i + 3;
++            return i;
++        }
++    }
++    return -1;
++}
++
++// Whether this draw is part of a 3D scene on the top screen, and so gets the taller view: into the
++// surface the top screen is copied from (a scene drawn into a picture for a menu keeps its shape),
++// over all of it (240x400, twice the width in Smash), and through a scene camera. Flat layers
++// also use a perspective camera: one that looks straight on from the middle, or drawn without depth
++// and either without culling or a few quads at a time (scenery without depth is far larger).
++static bool tall_draw(GPU* gpu, int nverts) {
++    if (!rgds_tall_wanted()) return false;
++    const u32 at = gpu->curfb->color_paddr;
++    const float vw = 2 * cvtf24(gpu->regs.raster.view_w), vh = 2 * cvtf24(gpu->regs.raster.view_h);
++    if ((at != tall_scene.top[0] && at != tall_scene.top[1]) || vh != 400 || (vw != 240 && vw != 480)) return false;
++    if (!gpu->regs.fb.color_mask.depthtest && (!(gpu->regs.raster.cullmode & 3) || nverts < 60)) return false;
++    const fvec4* u = gpu->vsh.floatuniform;
++    const int i = tall_projection(u);
++    if (i < 0) return false;
++    if (i + 6 < 96) { // Nintendo's library keeps the camera right after the projection
++        const fvec4* v = u + i + 4;
++        if (v[0][0] == 1 && v[1][1] == 1 && v[2][2] == 1 && !v[0][3] && !v[1][3]) return false;
++    }
++    tall_scene.verts += nverts;
++    return tall_scene.on;
++}
++
++// Once a frame. A few frames of 3D turn it on; games that draw at 30 fps leave frames empty, and
++// a fade should not switch the panel, so it takes three quarters of a second without to turn off.
++static void tall_frame(void) {
++    if (tall_scene.verts >= 24) {
++        tall_scene.hits++;
++        tall_scene.quiet = 0;
++    } else if (++tall_scene.quiet >= 6) {
++        tall_scene.hits = 0;
++    }
++    tall_scene.verts = 0;
++    bool on = rgds_tall_wanted() && (tall_scene.on ? tall_scene.quiet < 45 : tall_scene.hits >= 4);
++    if (on != tall_scene.on) fprintf(stderr, "taller 3D view %s\n", on ? "on" : "off");
++    tall_scene.on = on;
++    rgds_tall_show(on);
++}
++
+ void renderer_gl_init(GLState* state, GPU* gpu) {
+     state->linear_program = screen_program_build(false);
+     state->sharp_program = screen_program_build(true);
+@@ -214,8 +301,17 @@ void renderer_gl_init(GLState* state, GPU* gpu) {
+     }
+     // freecam buffer contains a matrix and a bool
+     glBindBuffer(GL_UNIFORM_BUFFER, state->freecam_ubo);
+-    glBufferData(GL_UNIFORM_BUFFER, 17 * 4, nullptr, GL_STATIC_DRAW);
++    glBufferData(GL_UNIFORM_BUFFER, FREECAM_BYTES, nullptr, GL_STATIC_DRAW);
++    glBufferSubData(GL_UNIFORM_BUFFER, 17 * 4, 4, &(float) {1});
+     renderer_gl_update_freecam(state);
++    if (rgds_tall_built()) {
++        glGenBuffers(1, &tall_ubo);
++        glBindBuffer(GL_UNIFORM_BUFFER, tall_ubo);
++        glBufferData(GL_UNIFORM_BUFFER, FREECAM_BYTES, nullptr, GL_STATIC_DRAW);
++        glBufferSubData(GL_UNIFORM_BUFFER, 16 * 4, 4, &(int) {0});
++        glBufferSubData(GL_UNIFORM_BUFFER, 17 * 4, 4, &(float) {TALL_SQUEEZE});
++        fprintf(stderr, "taller 3D view available\n");
++    }
+ 
+     glGenBuffers(12, state->gpu_vbos);
+     glGenBuffers(1, &state->gpu_ebo);
+@@ -449,6 +545,7 @@ void gpu_gl_start_frame(GPU* gpu) {
+         simple_state = getenv("SPIKE_SIMPLE_STATE") != nullptr;
+     }
+     g_tex_frame++;
++    if (rgds_tall_built()) tall_frame();
+     gls_invalidate();
+     tsq_begin();
+     prog_unbind();
+@@ -938,8 +1035,8 @@ static GLuint link_program_ex(GLuint vs, GLuint fs, bool sw, bool uber, bool sep
+ 
+     if (vs && !sw) {
+         block_binding(prog, "VertUniforms", 0);
+-        block_binding(prog, "FreecamUniforms", 3);
+     }
++    if (vs) block_binding(prog, "FreecamUniforms", 3);
+     if (fs && uber) block_binding(prog, "FragConfig", 1);
+     if (fs) block_binding(prog, "FragUniforms", 2);
+     return prog;
+@@ -1110,6 +1207,13 @@ static GLuint fs_compile(ProgSrc* p, FsConst** fsc) {
+     return sh;
+ }
+ 
++static GLuint vs_compile(ProgSrc* p) {
++    char* text = tall_vertex_text(p->src);
++    GLuint sh = compile_shader(GL_VERTEX_SHADER, text ? text : p->src);
++    free(text);
++    return sh;
++}
++
+ static void sep_build(ProgSrc* p, bool vertex, bool helper) {
+     pthread_mutex_lock(&g_pb.lock);
+     while (atomic_load(&p->sstate) == 1) pthread_cond_wait(&g_pb.done, &g_pb.lock);
+@@ -1120,7 +1224,7 @@ static void sep_build(ProgSrc* p, bool vertex, bool helper) {
+     atomic_store(&p->sstate, 1);
+     pthread_mutex_unlock(&g_pb.lock);
+ 
+-    GLuint sh = vertex ? compile_shader(GL_VERTEX_SHADER, p->src) : fs_compile(p, &p->fsc);
++    GLuint sh = vertex ? vs_compile(p) : fs_compile(p, &p->fsc);
+     GLuint prog = vertex ? link_program_ex(sh, 0, p == g_pb.sw_vs, false, true)
+                          : link_program_ex(0, sh, false, p == g_pb.uber_fs, true);
+     glDetachShader(prog, sh);
+@@ -1155,7 +1259,7 @@ static void prog_build(ProgEnt* e, bool helper) {
+         e->fsc = e->f->fsc;
+         goto built;
+     }
+-    GLuint vs = compile_shader(GL_VERTEX_SHADER, e->v->src);
++    GLuint vs = vs_compile(e->v);
+     GLuint fs = fs_compile(e->f, &e->fsc);
+     GLuint prog = link_program(vs, fs, e->v == g_pb.sw_vs, e->f == g_pb.uber_fs);
+     {
+@@ -1961,6 +2065,10 @@ void gpu_gl_display_transfer(GPU* gpu, u32 paddr, int yoffdst, bool scalex,
+ 
+     linfo("display transfer fb at %x to %s", paddr,
+           screenid == SCREEN_TOP ? "top" : "bot");
++    if (screenid == SCREEN_TOP && fb->color_paddr != tall_scene.top[0]) {
++        tall_scene.top[1] = tall_scene.top[0];
++        tall_scene.top[0] = fb->color_paddr;
++    }
+ 
+     // scissor test and color mask affects blit framebuffer
+     gls_invalidate();
+@@ -3892,6 +4000,9 @@ void gpu_gl_draw(GPU* gpu, bool elements, bool immediate, DrawSnap* snap) {
+     } else {
+         gls_Disable(GL_SCISSOR_TEST);
+     }
++    if (tall_ubo)
++        gls_BindBufferRange(GL_UNIFORM_BUFFER, 3, tall_draw(gpu, nverts) ? tall_ubo : gpu->gl.freecam_ubo, 0,
++                            FREECAM_BYTES);
+ 
+     // depth map
+     float dmOffset = cvtf24(gpu->regs.raster.depthmap_offset);

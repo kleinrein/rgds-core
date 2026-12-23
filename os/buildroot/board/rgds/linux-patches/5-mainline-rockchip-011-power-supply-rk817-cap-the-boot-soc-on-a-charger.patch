@@ -1,0 +1,63 @@
+Subject: [PATCH] power: supply: rk817: cap the boot soc on a charger too
+
+The ceiling on the boot soc was skipped with a charger connected. A pack
+that is too flat to start the system only boots on a charger, so the one
+boot that needed the check never got it, and a stale counter stood. An
+RG DS that would not turn on was reported to read 72% on the charger.
+
+Apply the ceiling there as well. While the pack takes charge its voltage
+is above the open circuit voltage, so the table needs no sag allowance.
+Keep the 100 mV when the pack still carries the load, as with a charger
+too weak for the boot, or when the current cannot be read.
+
+--- a/drivers/power/supply/rk817_charger.c
++++ b/drivers/power/supply/rk817_charger.c
+@@ -855,7 +855,7 @@
+ {
+ 	struct rk808 *rk808 = charger->rk808;
+ 	u32 boot_charge_mah;
+-	int ret, reg, tmp, off_cnt, bat_uv, boot_soc, table_soc;
++	int ret, reg, tmp, off_cnt, bat_uv, boot_soc, table_soc, sag_uv;
+ 	bool first_boot, keep_saved, valid_voltage;
+ 	u8 bulk_reg[4];
+ 
+@@ -959,18 +959,30 @@
+ 		}
+ 
+ 		/*
+-		 * Allow 100 mV of boot sag. Pack resistance varies, so only
+-		 * correct large discrepancies, using the same ten percentage
+-		 * point tolerance as the counter check above. An unreadable
+-		 * voltage must never reset a good counter or saved estimate.
+-		 */
+-		if (valid_voltage && !charger->plugged_in) {
++		 * The table is a ceiling too. A pack that takes charge sits
++		 * above its open circuit voltage, so read it as it is. One
++		 * that carries the load, on battery or on a charger too weak
++		 * for the boot, sits below: allow 100 mV of sag. A failed
++		 * current read counts as carrying the load. Pack resistance
++		 * varies, so only correct large discrepancies, using the same
++		 * ten percentage point tolerance as the counter check above.
++		 * An unreadable voltage must never reset a good counter or
++		 * saved estimate.
++		 */
++		if (valid_voltage) {
++			ret = regmap_bulk_read(rk808->regmap,
++					       RK817_GAS_GAUGE_BAT_CUR_H,
++					       bulk_reg, 2);
++			tmp = ret ? 0 : (s16)get_unaligned_be16(bulk_reg);
++			sag_uv = charger->plugged_in && tmp > 0 ? 0 : 100000;
+ 			table_soc = power_supply_batinfo_ocv2cap(bat_info,
+-						bat_uv + 100000, 20) * 1000;
++						bat_uv + sag_uv, 20) * 1000;
+ 			if (table_soc >= 0 && charger->soc > table_soc + 10000) {
+ 				dev_info(charger->dev,
+-					 "soc %d above what %d uV allows, using %d\n",
+-					 charger->soc, bat_uv, table_soc);
++					 "soc %d above what %d uV (%s) allows, using %d\n",
++					 charger->soc, bat_uv,
++					 sag_uv ? "under load" : "charging",
++					 table_soc);
+ 				charger->soc = table_soc;
+ 			}
+ 		}

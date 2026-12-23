@@ -316,6 +316,73 @@ class ClockApp(unittest.TestCase):
         out = self.run_app('--page', '0', '--frames', '1000', now=second).stdout
         self.assertIn('ring: alarm', out)
 
+    def test_a_one_time_alarm_missed_while_closed_is_reported_and_over(self):
+        minute = {'alarm.minute': str(NOW // 60 - 120)}
+        self.write_alarms(['13:00:0:1:0', '14:00:127:1:0', '15:00:0:1:0'], **minute)
+        out = self.run_app('--page', '0', '--frames', '8').stdout
+        self.assertNotIn('ring:', out)
+        self.assertIn('missed: 14:00', out)  # the newest
+        alarms = self.items('alarms')
+        self.assertTrue(alarms[0].startswith('13:0:0:0:'), alarms)
+        self.assertTrue(alarms[1].startswith('14:0:127:1:'), alarms)
+        self.assertEqual(alarms[2], '15:0:0:1:0')
+        # Told until the Alarms page was seen and left, and not a second time.
+        self.assertEqual(self.state()['missed'], '14:00')
+        self.assertNotIn('missed:', self.run_app('--page', '4', '--frames', '6', '--press', 'L').stdout)
+        self.assertEqual(self.state()['missed'], '')
+
+    def test_an_old_snooze_does_not_ring(self):
+        self.write_alarms(['14:00:0:0:%d' % (NOW - 3 * 86400)])
+        out = self.run_app('--page', '0', '--frames', '8').stdout
+        self.assertNotIn('ring:', out)
+        self.assertIn('missed: 14:00', out)
+        self.assertTrue(self.items('alarms')[0].startswith('14:0:0:0:0'), self.items('alarms'))
+
+    def test_y_turns_a_snoozed_one_time_alarm_off(self):
+        self.write_alarms(['14:30:0:0:%d' % (NOW + 300)])
+        self.run_app('--page', '4', '--frames', '6', '--press', 'Y')
+        self.assertEqual(self.items('alarms'), ['14:30:0:0:0'])
+
+    def test_a_timer_slept_through_does_not_ring(self):
+        out = self.run_app('--page', '2', '--frames', '30', '--press', 'A', '--sleep-at', '10,10800').stdout
+        self.assertNotIn('ring:', out)
+        self.assertIn('timer ended: 14:37', out)
+        self.assertEqual(self.state()['timer.state'], '0')
+
+    def test_an_alarm_nobody_answers_leaves_a_word(self):
+        # It rings at 14:33 (about step 940); ten minutes later it gives up.
+        self.write_alarms(['14:33:0:1:0'])
+        out = self.run_app('--page', '0', '--frames', '1100', '--sleep-at', '1050,660').stdout
+        self.assertIn('ring: alarm', out)
+        self.assertIn('missed: 14:33', out)
+        self.assertEqual(self.state()['missed'], '14:33')
+
+    def test_undo_after_a_delete_and_the_resets(self):
+        self.write_alarms(['7:0:31:1:0', '9:0:0:1:0'])
+        self.run_app('--page', '4', '--frames', '6', '--press', 'A X')
+        self.assertEqual(len(self.items('alarms')), 1)
+        self.write_alarms(['7:0:31:1:0', '9:0:0:1:0'])
+        self.run_app('--page', '4', '--frames', '6', '--press', 'A X SELECT')
+        self.assertEqual(self.items('alarms'), ['7:0:31:1:0', '9:0:0:1:0'])
+        # The stopwatch: X resets, X again brings time and laps back.
+        self.run_app('--page', '3', '--frames', '6', '--press', 'A', '--wait', '40', '--press', 'Y A X X')
+        self.assertEqual(len(self.items('laps')), 1)
+        self.assertGreater(int(self.state()['sw.acc']), 0)
+        # The timer: running again towards the same end.
+        self.run_app('--page', '2', '--frames', '6', '--press', 'A X X')
+        self.assertEqual(self.state()['timer.state'], '1')
+        self.assertAlmostEqual(int(self.state()['timer.end']), NOW * 1000 + 300000, delta=1500)
+        # Seven seconds later it is too late: X on an idle timer has nothing to bring back.
+        self.run_app('--page', '2', '--frames', '6', '--press', 'X', '--wait', '440', '--press', 'X')
+        self.assertEqual(self.state()['timer.state'], '0')
+
+    def test_alarm_days_with_the_pad(self):
+        # Right from the hour over the minute to Monday (on), Tuesday, Wednesday (on, then off again).
+        self.run_app('--page', '4', '--frames', '6', '--press', 'X RIGHT RIGHT UP RIGHT RIGHT UP A')
+        self.assertEqual(self.items('alarms'), ['15:0:5:1:0'])
+        self.run_app('--page', '4', '--frames', '6', '--press', 'A RIGHT RIGHT RIGHT RIGHT DOWN A')
+        self.assertEqual(self.items('alarms'), ['15:0:1:1:0'])
+
     def test_twelve_hour_editor_switches_am_and_pm(self):
         userdata = self.root / 'userdata'
         userdata.mkdir()
@@ -376,7 +443,7 @@ class ClockDevice(unittest.TestCase):
             self.assertTrue({'clock/app.ini', 'clock/clock', 'clock/icon.png'} <= names, names)
             manifest = z.read('clock/app.ini').decode()
         for line in (
-            'name=Clock', 'exec=clock', 'screens=both', 'rating=PEGI 3', 'category=tools', 'network=0', 'version=1.0.1'
+            'name=Clock', 'exec=clock', 'screens=both', 'rating=PEGI 3', 'category=tools', 'network=0', 'version=1.0.2'
         ):
             self.assertIn(line, manifest)
 

@@ -2332,6 +2332,7 @@ Press a button for loading	Нажмите кнопку для загрузки
 Saves the same checkpoint as the game menu, without opening it.	Сохраняет то же сохранение, что и меню игры, не открывая его.
 While playing, hold the button for half a second to load.	Во время игры удерживайте кнопку полсекунды, чтобы загрузить.
 Could not load	Не удалось загрузить
+Made with other updates or mods	Сделано с другими обновлениями или модами
 No checkpoint yet	Сохранений ещё нет
 This game keeps no checkpoints	В этой игре нет сохранений состояния
 Stick calibration	Калибровка стиков
@@ -2497,3 +2498,97 @@ Local wireless and online play for this game	Локальная беспрово
 Play on alone or return home	Играть одному или вернуться на главный экран
 Start again from the game's own save	Начать с сохранения самой игры
 Start the game with these settings	Запустить игру с этими настройками
+Detail distance	Дальность детализации
+Battle	Бой
+Weak to	Слаб к
+Not hurt by	Не действует
+Resists	Устойчив к
+Power (move)	Сила
+Attack (stat)	Атака
+Defence (stat)	Защита
+Speed (stat)	Скорость
+Sp. Atk	Сп. атака
+Sp. Def	Сп. защита
+Egg	Яйцо
+Pokédex	Pokédex
+Close companion	Закрыть
+Your team shows up here once the game has loaded it.	Ваша команда появится здесь, когда игра её загрузит.
+The other side shows up here when a battle starts.	Соперник появится здесь, когда начнётся бой.
+Could not open the companion. Your game is unchanged.	Не удалось открыть помощника. Игра не изменилась.
+This companion opens when its game runs with DSCore.	Помощник открывается, когда игра запущена в DSCore.
+Updates & mods	Обновления и моды
+Game update	Обновление игры
+Extra content	Дополнительный контент
+Add files	Добавить файлы
+1 mod	1 мод
+{0} mods	Моды: {0}
+Can't be used	Нельзя использовать
+This file is encrypted. Copy the decrypted file instead.	Этот файл зашифрован. Скопируйте расшифрованный файл.
+This file is damaged. Copy it again.	Этот файл повреждён. Скопируйте его ещё раз.
+There is nothing in this mod the game can use.	В этом моде нет ничего, что игра может использовать.
+Send an update, extra content or a mod for this game from your phone, or put it on the card.	Отправьте обновление, дополнительный контент или мод для этой игры с телефона или положите на карту.
+Fixes and changes the maker released after the game.	Исправления и изменения, выпущенные автором после выхода игры.
+Extra levels, characters or items made for this game.	Дополнительные уровни, персонажи или предметы для этой игры.
+A change made by fans. Turn it off if the game acts up.	Изменение от фанатов. Выключите его, если игра работает неправильно.
+Saves made with the update may not work without it.	Сохранения, сделанные с обновлением, могут не работать без него.
+Update added to {0}	Обновление добавлено: {0}
+Extra content added to {0}	Дополнительный контент добавлен: {0}
+Mod added to {0}. Turn it on in Updates & mods.	Мод добавлен: {0}. Включите его в разделе «Обновления и моды».
+Continue as it was	Продолжить как было
+Start with the new files	Начать с новыми файлами
+You left off with other updates or mods. Your in-game saves are kept either way.	В прошлый раз были другие обновления или моды. Игровые сохранения останутся в любом случае.
+Start without updates and mods	Запустить без обновлений и модов
+This game's update or mods are missing. Open Updates & mods in Game options.	Не найдены обновление или моды этой игры. Откройте «Обновления и моды» в разделе «Параметры игры».
+An update or mod does not fit this game. Turn it off in Updates & mods.	Обновление или мод не подходит к этой игре. Выключите его в разделе «Обновления и моды».
+This save point was made with other updates or mods. Your game goes on.	Это сохранение сделано с другими обновлениями или модами. Игра продолжается.
+You played together after this point.	После этого момента вы играли вместе.
+Your codes	Ваши коды
+This code can't be used here.	Этот код нельзя использовать здесь.
+Cheats were turned off because the game stopped.	Читы выключены, потому что игра остановилась.
+No cheats were found for this game. Send a code file from Updates & mods in Game options.	Для этой игры читы не найдены. Отправьте файл кодов через «Обновления и моды» в разделе «Параметры игры».
+Automatic picks the sharpest picture the game can keep up with.	«Автоматически» выбирает самую чёткую картинку, с которой игра справляется.
+Not tried yet	Ещё не проверено
+Fast-forward is off while you play together.	Ускорение выключено, пока вы играете вместе.
+Memory is low. Saving your game…	Мало памяти. Игра сохраняется…
+Memory ran low, so your game was saved.	Памяти стало мало, поэтому игра сохранена.
+Memory is low. Save in the game now.	Мало памяти. Сохранитесь в игре сейчас.
+Fill screen	Заполнить экран
+In 3D scenes	В 3D-сценах
+Top image	Верхняя картинка
+Border	Рамка
+Use Bezel	Как безель
+Solid color	Один цвет
+Choose PNG	Выбрать PNG
+Top	Сверху
+Bottom	Снизу
+Center	По центру
+Camera and tilt speed	Скорость камеры и наклона
+Stick dead zone	Мёртвая зона стика
+Invert camera and tilt	Инверсия камеры и наклона
+Horizontal	По горизонтали
+Vertical	По вертикали
+Directions	Направления
+C-Stick	C-Stick
+D-pad	Крестовина
+Tilt with left stick	Наклон левым стиком
+C-Stick with ABXY	C-Stick на ABXY
+Disabled	Отключено
+Reset display	Сбросить экран
+Reset controls	Сбросить управление
+3DS controls	Управление 3DS
+Position and borders	Положение и рамки
+Restore defaults?	Вернуть настройки по умолчанию?
+Border image	Картинка рамки
+Could not save 3DS settings	Не удалось сохранить настройки 3DS
+Could not load border image	Не удалось загрузить картинку рамки
+Add PNGs to frames/3ds	Добавьте PNG в frames/3ds
+Fills the screen from the next start of the game	Заполнит экран со следующего запуска игры
+3DS engine	Движок 3DS
+Not enough space on the card.	На карте недостаточно места.
+Hosting	Хост
+No emulator for 3DS games is installed on this handheld.	На этой консоли нет эмулятора для игр 3DS.
+This file is for another game: {0}	Этот файл для другой игры: {0}
+This file is for another game.	Этот файл для другой игры.
+The game stopped last time with updates or mods on. Without them it starts from the title screen. Your in-game saves are kept.	В прошлый раз игра остановилась с включёнными обновлениями или модами. Без них игра начнётся с титульного экрана. Игровые сохранения останутся.
+The update or mods you left off with are gone. Your in-game saves are kept.	Обновления или модов, с которыми вы играли, больше нет. Игровые сохранения останутся.
+{0} has another version of the game. Both need the same update.	{0}: другая версия игры. Обоим нужно одинаковое обновление.

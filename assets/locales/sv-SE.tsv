@@ -2332,6 +2332,7 @@ Press a button for loading	Tryck på en knapp för att läsa in
 Saves the same checkpoint as the game menu, without opening it.	Sparar samma spelläge som spelmenyn, utan att öppna den.
 While playing, hold the button for half a second to load.	Håll knappen en halv sekund under spelet för att läsa in.
 Could not load	Kunde inte läsa in
+Made with other updates or mods	Gjordes med andra uppdateringar eller moddar
 No checkpoint yet	Inget spelläge ännu
 This game keeps no checkpoints	Det här spelet sparar inga spellägen
 Stick calibration	Spakkalibrering
@@ -2497,3 +2498,97 @@ Local wireless and online play for this game	Lokalt trådlöst spel och onlinesp
 Play on alone or return home	Spela vidare själv eller gå hem
 Start again from the game's own save	Starta från spelets egen sparfil
 Start the game with these settings	Starta spelet med dessa inställningar
+Detail distance	Detaljavstånd
+Battle	Strid
+Weak to	Svag mot
+Not hurt by	Opåverkad av
+Resists	Tål väl
+Power (move)	Styrka
+Attack (stat)	Attack
+Defence (stat)	Försvar
+Speed (stat)	Fart
+Sp. Atk	Sp. att.
+Sp. Def	Sp. förs.
+Egg	Ägg
+Pokédex	Pokédex
+Close companion	Stäng hjälpskärm
+Your team shows up here once the game has loaded it.	Ditt lag visas här när spelet har laddat det.
+The other side shows up here when a battle starts.	Motståndaren visas här när en strid börjar.
+Could not open the companion. Your game is unchanged.	Hjälpskärmen kunde inte öppnas. Ditt spel är oförändrat.
+This companion opens when its game runs with DSCore.	Hjälpskärmen öppnas när spelet körs med DSCore.
+Updates & mods	Uppdateringar och moddar
+Game update	Speluppdatering
+Extra content	Extra innehåll
+Add files	Lägg till filer
+1 mod	1 modd
+{0} mods	{0} moddar
+Can't be used	Kan inte användas
+This file is encrypted. Copy the decrypted file instead.	Den här filen är krypterad. Kopiera den dekrypterade filen i stället.
+This file is damaged. Copy it again.	Den här filen är skadad. Kopiera den igen.
+There is nothing in this mod the game can use.	Det finns inget i den här modden som spelet kan använda.
+Send an update, extra content or a mod for this game from your phone, or put it on the card.	Skicka en uppdatering, extra innehåll eller en modd till det här spelet från telefonen, eller lägg den på kortet.
+Fixes and changes the maker released after the game.	Rättningar och ändringar som utgivaren släppte efter spelet.
+Extra levels, characters or items made for this game.	Extra banor, figurer eller föremål gjorda för det här spelet.
+A change made by fans. Turn it off if the game acts up.	En ändring gjord av fans. Stäng av den om spelet beter sig konstigt.
+Saves made with the update may not work without it.	Sparfiler gjorda med uppdateringen kanske inte fungerar utan den.
+Update added to {0}	Uppdatering tillagd i {0}
+Extra content added to {0}	Extra innehåll tillagt i {0}
+Mod added to {0}. Turn it on in Updates & mods.	Modd tillagd i {0}. Slå på den i Uppdateringar och moddar.
+Continue as it was	Fortsätt som förut
+Start with the new files	Starta med de nya filerna
+You left off with other updates or mods. Your in-game saves are kept either way.	Du slutade med andra uppdateringar eller moddar. Sparfilerna i spelet behålls oavsett.
+Start without updates and mods	Starta utan uppdateringar och moddar
+This game's update or mods are missing. Open Updates & mods in Game options.	Spelets uppdatering eller moddar saknas. Öppna Uppdateringar och moddar i Spelalternativ.
+An update or mod does not fit this game. Turn it off in Updates & mods.	En uppdatering eller mod passar inte spelet. Stäng av den i Uppdateringar och moddar.
+This save point was made with other updates or mods. Your game goes on.	Det här spelläget gjordes med andra uppdateringar eller moddar. Spelet fortsätter.
+You played together after this point.	Ni spelade tillsammans efter den här punkten.
+Your codes	Dina koder
+This code can't be used here.	Den här koden kan inte användas här.
+Cheats were turned off because the game stopped.	Fuskkoderna stängdes av eftersom spelet stannade.
+No cheats were found for this game. Send a code file from Updates & mods in Game options.	Inga fuskkoder hittades för det här spelet. Skicka en kodfil från Uppdateringar och moddar i Spelalternativ.
+Automatic picks the sharpest picture the game can keep up with.	Automatisk väljer den skarpaste bild som spelet hinner med.
+Not tried yet	Inte provat än
+Fast-forward is off while you play together.	Snabbspolning är av medan ni spelar tillsammans.
+Memory is low. Saving your game…	Ont om minne. Sparar spelet…
+Memory ran low, so your game was saved.	Det var ont om minne, så spelet sparades.
+Memory is low. Save in the game now.	Ont om minne. Spara i spelet nu.
+Fill screen	Fyll skärmen
+In 3D scenes	I 3D-scener
+Top image	Övre bilden
+Border	Kant
+Use Bezel	Använd bezel
+Solid color	Enfärgad
+Choose PNG	Välj PNG
+Top	Överst
+Bottom	Nederst
+Center	Mitten
+Camera and tilt speed	Fart för kamera och lutning
+Stick dead zone	Dödzon för spaken
+Invert camera and tilt	Vänd kamera och lutning
+Horizontal	Vågrätt
+Vertical	Lodrätt
+Directions	Riktningar
+C-Stick	C-Stick
+D-pad	Styrkors
+Tilt with left stick	Luta med vänster spak
+C-Stick with ABXY	C-Stick med ABXY
+Disabled	Av
+Reset display	Återställ visning
+Reset controls	Återställ kontroller
+3DS controls	3DS-kontroller
+Position and borders	Placering och kanter
+Restore defaults?	Återställa standard?
+Border image	Kantbild
+Could not save 3DS settings	Kunde inte spara 3DS-inställningar
+Could not load border image	Kunde inte läsa in kantbilden
+Add PNGs to frames/3ds	Lägg PNG-filer i frames/3ds
+Fills the screen from the next start of the game	Fyller skärmen nästa gång spelet startar
+3DS engine	3DS-motor
+Not enough space on the card.	Det finns inte nog med plats på kortet.
+Hosting	Är värd
+No emulator for 3DS games is installed on this handheld.	Ingen emulator för 3DS-spel är installerad på den här enheten.
+This file is for another game: {0}	Filen är till ett annat spel: {0}
+This file is for another game.	Filen är till ett annat spel.
+The game stopped last time with updates or mods on. Without them it starts from the title screen. Your in-game saves are kept.	Spelet stannade förra gången med uppdateringar eller moddar på. Utan dem startar det från titelskärmen. Sparfilerna i spelet behålls.
+The update or mods you left off with are gone. Your in-game saves are kept.	Uppdateringen eller moddarna du slutade med är borta. Sparfilerna i spelet behålls.
+{0} has another version of the game. Both need the same update.	{0} har en annan version av spelet. Båda behöver samma uppdatering.

@@ -42,7 +42,7 @@ static long memory(const char* field) {
 }
 
 static void usage(void) {
-    die("android-loader APP.apk [--data DIR] [--size WxH] [--two-screens] [--audit]\n"
+    die("android-loader APP.apk [--data DIR] [--size WxH] [--two-screens | --second-every N] [--audit]\n"
         "  [--frames N] [--shot FRAME:FILE.bmp] [--tap FRAME:X,Y,LENGTH]...");
 }
 
@@ -70,6 +70,8 @@ int main(int argc, char** argv) {
         } else if (!strcmp(argv[i], "--two-screens")) {
             options.second = 1;
             skip = 0;
+        } else if (!strcmp(argv[i], "--second-every") && atoi(value) > 0) {
+            options.second = atoi(value); // refresh the lower copy only every so many frames
         } else if (!strcmp(argv[i], "--audit")) {
             audit = only_audit = true;
             skip = 0;

@@ -10,6 +10,7 @@ import subprocess
 import sys
 import time
 
+import ctr_content
 from audio import EVENT, clean_environment
 from shared_audio import stop_outside_mixer
 from emulator_profiles import RGDS_SCALES, policy
@@ -31,6 +32,7 @@ POWEROFF_REQUEST = Path('/run/rgds/poweroff-requested')
 
 # DSCore writes no save state while local wireless holds a session (nothing restores one); the game's own saves
 # still work, and leaving or turning local wireless off quits without a checkpoint.
+OTHER_CONTENT_MESSAGE = 'This save point was made with other updates or mods. Your game goes on.'
 SAVE_NET_MESSAGE = 'Save states are off while local wireless is on. The game\'s own saves still work.'
 
 
@@ -288,6 +290,13 @@ class GameMenu:
         self.view_request = 0
         self.reset_state = False
         self.slot_operation = None
+        self.slot_staged = False  # the load under way is of a slot already put in the save point's place
+        self.running_content = ctr_content.Set()  # the update, extra content and mods a 3DS game runs with
+        try:
+            made = ctr_content.parse(Path(environment.get('RGDS_CTR_CONTENT', '')).read_bytes())
+            if made: self.running_content = made[0]
+        except OSError:
+            pass
         self.fast_forward = False
         # A Home or menu press that arrived while a checkpoint button's save or load was still under way.
         self.held_key = None
@@ -347,6 +356,7 @@ class GameMenu:
         for path in (
             self.request, self.status, self.trigger, self.home_trigger, self.game_menu_trigger, self.block,
             Path(str(self.control) + '.cheats'), Path(str(self.control) + '.net'), Path(str(self.control) + '.manual'),
+            Path(str(self.control) + '.companion'),
             self.folder / 'game-menu.wake', self.folder / 'game-menu.audio-sleep',
             self.folder / 'game-menu.audio-sleep.ready'
         ):
@@ -404,9 +414,7 @@ class GameMenu:
                 continue
             path = Path(name).resolve()
             # Every system's games, ports among them (a script), but not PortMaster itself: it is a tool.
-            if path.suffix.lower() not in (
-                '.nds', '.dsi', '.srl', '.cia', '.zip', '.gba', '.gbc', '.gb', '.sgb', '.sh'
-            ) or (path.name == 'PortMaster.sh' and path.parent.name == 'entry') or not path.is_file() or any(
+            if (path.name == 'PortMaster.sh' and path.parent.name == 'entry') or not path.is_file() or any(
                 path == game[0] for game in self.switch_games
             ):
                 continue
@@ -849,7 +857,13 @@ class GameMenu:
                 slot = int(pieces[1]) if len(pieces) > 1 else 0
             if operation not in ('slot-save', 'slot-load', 'slot-undo-load') or not 0 <= slot < 9:
                 raise ValueError('Invalid save action.')
-            if operation == 'slot-load': self.vault().checked(self.vault().catalog()['slots'].get(str(slot), {}))
+            if operation != 'slot-save':
+                from play_options import system_of
+                catalog = self.vault().catalog()
+                row = catalog['slots'].get(str(slot), {}) if operation == 'slot-load' else catalog.get('undo_load', {})
+                target = self.vault().checked(row)
+                if system_of(self.rom) == '3ds' and ctr_content.differs(target, self.running_content):
+                    raise ValueError(OTHER_CONTENT_MESSAGE)
             self.slot_operation = dict(operation=operation, slot=slot, overwrite=operation == 'slot-save' and overwrite)
             self.send('save')
         except (OSError, ValueError, KeyError, IndexError) as error:
@@ -943,6 +957,11 @@ class GameMenu:
             if self.core != 'rgds-experimental' or action not in ('manual:0', 'manual:1'):
                 self.publish('error', 'Manuals open here when a DS game runs with DSCore.')
                 return
+        if action.startswith('companion:'):
+            # companion:<0|1>: a DS game's companion (docs/COMPANION.md#ds-games), in the manual's place.
+            if self.core != 'rgds-experimental' or action not in ('companion:0', 'companion:1'):
+                self.publish('error', 'This companion opens when its game runs with DSCore.')
+                return
         if action.startswith('shader:'):
             try:
                 choice = int(action.split(':', 1)[1])
@@ -979,7 +998,7 @@ class GameMenu:
             'Changing 3D threading…' if action.startswith('threaded:') else 'Applying graphics…' if action.startswith(
                 ('graphics:', 'play-graphics:', 'play-scale:', 'play-color:', 'filter2d:', 'adaptive:')
             ) else 'Applying shader…' if action.startswith('shader:') else '' if action.startswith(
-                ('rewind-', 'manual:')
+                ('rewind-', 'manual:', 'companion:')
             ) else 'Applying cheat…' if action.startswith('cheat:') else 'Turning online play off…' if action ==
             'online:0' else 'Going online…' if action.startswith('online:') else
             ("Saving checkpoint before restarting…" if self.restart else "Saving before returning home…"
@@ -1017,7 +1036,8 @@ class GameMenu:
         if not self.pending or not self.pending.get('quick'): return False
         result = read_fields(Path(str(self.control) + '.result'))
         answered = result.get('token') == self.pending['token'] and result.get('state') in (
-            'saved', 'load-dispatched', 'save-failed', 'save-timeout', 'save-net', 'load-failed', 'quick-unavailable'
+            'saved', 'load-dispatched', 'save-failed', 'save-timeout', 'save-net', 'load-failed', 'load-content',
+            'quick-unavailable', 'unknown'
         )
         # The bridge gives a save up after 7 s; a silent one must not hold Home for good.
         if answered or self.child.poll() is not None or time.monotonic() - self.pending['began'] > 10:
@@ -1189,7 +1209,8 @@ class GameMenu:
                     'rewind-'
                 )
             ) or action in (
-                'fps:0', 'fps:1', 'threaded:0', 'threaded:1', 'adaptive:0', 'adaptive:1', 'manual:0', 'manual:1'
+                'fps:0', 'fps:1', 'threaded:0', 'threaded:1', 'adaptive:0', 'adaptive:1', 'manual:0', 'manual:1',
+                'companion:0', 'companion:1'
             ):
                 self.send(action)
             elif action == "force-quit":
@@ -1244,6 +1265,14 @@ class GameMenu:
                     if not self.live: self.pause()
                     self.publish('error', 'Could not open the manual. Your game is unchanged.')
                     return
+                if state.startswith('companion-'):
+                    self.pending = None
+                    if state in ('companion-opened', 'companion-closed'):
+                        self.close_menu()
+                        return
+                    if not self.live: self.pause()
+                    self.publish('error', 'Could not open the companion. Your game is unchanged.')
+                    return
                 if state in ('online-applied', 'online-unavailable'):
                     mode = self.pending['action'].split(':', 1)[1]
                     self.pending = None
@@ -1270,11 +1299,12 @@ class GameMenu:
                     state = 'save-failed'
                 if state in (
                     "saved", "loaded", "load-dispatched", "save-timeout", "save-failed", "save-net", "load-failed",
-                    'fast-forward-on', 'fast-forward-off', 'fast-forward-unavailable', 'shader-applied',
-                    'shader-failed', 'shader-restart-required', 'fps-on', 'fps-off', 'threaded-on', 'threaded-off',
-                    'threaded-failed', 'graphics-applied', 'graphics-failed', 'filter2d-applied', 'filter2d-failed',
-                    'adaptive-on', 'adaptive-off', 'adaptive-failed', 'cheat-on', 'cheat-off', 'cheat-failed',
-                    'play-graphics-applied', 'play-graphics-failed', 'play-color-applied', 'play-color-failed'
+                    'load-content', 'unknown', 'fast-forward-on', 'fast-forward-off', 'fast-forward-unavailable',
+                    'shader-applied', 'shader-failed', 'shader-restart-required', 'fps-on', 'fps-off', 'threaded-on',
+                    'threaded-off', 'threaded-failed', 'graphics-applied', 'graphics-failed', 'filter2d-applied',
+                    'filter2d-failed', 'adaptive-on', 'adaptive-off', 'adaptive-failed', 'cheat-on', 'cheat-off',
+                    'cheat-failed', 'play-graphics-applied', 'play-graphics-failed', 'play-color-applied',
+                    'play-color-failed'
                 ):
                     if state == "saved" and self.pending["action"] in ("quit", "save-quit"):
                         pass  # Still wait for the actual engine exit.
@@ -1303,11 +1333,18 @@ class GameMenu:
                                     if operation['operation'] == 'slot-load': vault.stage_load(operation['slot'])
                                     else: vault.undo_load()
                                     self.send('load')
+                                    self.slot_staged = self.pending is not None
                                     return
                             except (OSError, ValueError) as error:
                                 if not self.live: self.pause()
                                 self.publish('error', str(error))
                                 return
+                        staged, self.slot_staged = self.slot_staged, False
+                        if staged and state == 'load-content':
+                            try:
+                                self.vault().undo_load()  # the game goes on, so its own save point comes back
+                            except (OSError, ValueError) as error:
+                                print(f'Save slot: {error}', file=sys.stderr, flush=True)
                         if not self.live: self.pause()
                         if state.startswith('fast-forward-'): self.fast_forward = state.endswith('-on')
                         if state in ('fps-on', 'fps-off'):
@@ -1379,10 +1416,15 @@ class GameMenu:
                             'cheat-off', 'play-graphics-applied', 'play-graphics-unsaved', 'play-color-applied',
                             'play-color-unsaved'
                         )
+                        together = state == 'fast-forward-unavailable' and \
+                            read_fields(Path(str(self.control) + '.net')).get('live') == '1'
                         self.publish(
                             "paused" if ok or state in ('fast-forward-unavailable', 'shader-restart-required') else
-                            "error", "Checkpoint saved." if state == "saved" else "Checkpoint loaded." if state
-                            == "loaded" else "Load requested. Resume to check your game." if state == "load-dispatched"
+                            "error", 'Fast-forward is off while you play together.'
+                            if together else OTHER_CONTENT_MESSAGE if state == 'load-content' else
+                            'The emulator did not finish. Resume, retry, or return without saving.' if state ==
+                            'unknown' else "Checkpoint saved." if state == "saved" else "Checkpoint loaded." if state ==
+                            "loaded" else "Load requested. Resume to check your game." if state == "load-dispatched"
                             else 'Fast-forward enabled.' if state == 'fast-forward-on' else 'Normal speed.' if state ==
                             'fast-forward-off' else 'Fast-forward is unavailable for this emulator.' if state ==
                             'fast-forward-unavailable' else 'Graphics applied. Your game keeps running.' if state in (
@@ -1421,6 +1463,7 @@ class GameMenu:
             ):
                 self.pending = None
                 self.slot_operation = None
+                self.slot_staged = False
                 self.switch_target = None
                 if self.reset_state:
                     self.restart = False

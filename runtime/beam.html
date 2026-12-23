@@ -174,8 +174,8 @@ function element(tag, parent, text, cls='') {
   const el=document.createElement(tag);
   el.textContent=text; el.className=cls; parent.append(el); return el;
 }
-async function api(url, body, method=body===undefined?'GET':'POST') {
-  const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),45000);
+async function api(url, body, method=body===undefined?'GET':'POST', wait=45000) {
+  const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),wait);
   try {
     const res=await fetch(url,{method,body,signal:controller.signal});
     const value=await res.json();
@@ -339,12 +339,15 @@ async function run(){
       progress(j);
       try{
         const q=new URLSearchParams({id,path,target,offset,size:file.size});
-        const result=await api('/send?'+q,file.slice(offset,offset+2097152),'PUT');
+        // The last part of a mod is answered once the handheld has unpacked it.
+        const wait=target==='3ds' && offset+2097152>=file.size?900000:45000;
+        const result=await api('/send?'+q,file.slice(offset,offset+2097152),'PUT',wait);
         failures=0; j.offset=j.bar.value=result.offset; j.saved=result.saved;
       }catch(e){
         if(!e.status && failures++<3){
           j.detail.textContent='Reconnecting…'; await new Promise(r=>setTimeout(r,1000*failures));continue;
         }
+        if(e.status) j.offset=0; // a refused file is not kept; of any other the handheld says where to go on
         j.failed=true; j.detail.className='bad'; j.detail.textContent=e.message;
         const retry=element('button',j.row,'Retry','secondary');
         const failed=j;

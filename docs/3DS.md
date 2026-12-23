@@ -2,8 +2,9 @@
 
 For a regular 3DS game, put the ROM in `roms/3ds/`. For a game you compiled with Pocket Native,
 [copy the kit output](#where-builds-go) to the same folder. Launch either from the 3DS shelf.
+Updates, extra content and mods for a game [go on the card too](#updates-extra-content-and-mods).
 
-[Engines](#engines) · [Tanuki3DS](#tanuki3ds) · [Performance](#performance) · [Pocket Native](#pocket-native) ·
+[Engines](#engines) · [Tanuki3DS](#tanuki3ds) · [Updates and mods](#updates-extra-content-and-mods) · [Performance](#performance) · [Pocket Native](#pocket-native) ·
 [Vulkan](#vulkan) · [Open work](#open-work)
 
 ## Engines
@@ -36,6 +37,10 @@ Internals, the `SPIKE_*` switches and per-game fixes are in [tools/tanuki3ds/REA
 | `userdata/emulators/rgds-play/3ds` | Saves, settings, and `.local/share/Tanuki3DS/` |
 | `.local/share/Tanuki3DS/logs`, `crashes.log` | The newest 30 run logs, and crash addresses |
 | `/data/rgds/cache/mesa-spike` | Mesa's shader cache |
+| `/data/rgds/cache/3ds-content.tsv` | What each `.cia` on the card is; safe to delete |
+
+The engine folder holds two optional files. `features` lists what the build can do; without a line for it, the
+menus leave a feature out. `cheats.db` is the [built-in cheat list](CHEATS.md#nintendo-3ds).
 
 ### Homebrew with SD card files
 
@@ -85,12 +90,84 @@ The image must stay under the 512 MiB update limit of 0.9.0 handhelds, hence the
 - Save states (about 20 MB) are stored field by field, so they survive engine updates. Rules are at the top of
   `src/savestate.c`; format 1 states are kept as `<state>.refused-1`.
 - The shared game menu through `src/rgds_bridge.c`, with auto save and load.
-- Graphics → Internal resolution offers 1×, 1.25×, 1.5×, 1.75×, 2×, 2.25×, 2.5×, 2.75× and 3×. With the matching launcher,
+- Graphics → 3D resolution offers [Automatic](#automatic-resolution), 1×, 1.25×, 1.5×, 1.75×, 2×, 2.25×, 2.5×, 2.75× and 3×. With the matching launcher,
   runtime and Tanuki engine, Apply changes the running game and saves the choice per title.
   The emulator keeps the current resolution when loading a checkpoint saved at another scale.
   Integer saves use format 2. Fractional saves use format 3 and require an updated engine.
 - Circle Pad Pro and C-Stick use the right stick. L2/R2 default to ZL/ZR.
 - "Preparing graphics" card while the first shaders build. A new Mesa empties the shader cache once.
+- [Cheats](CHEATS.md#nintendo-3ds) from a built-in list or your own file.
+- There is no rewind for 3DS games: one moment is up to 128 MB.
+
+### Updates, extra content and mods
+
+**New, not tried on a handheld yet**, and not with a real update or extra content file either.
+
+Nothing is installed. Put the files on the card and the game finds them. They are read where they lie and never
+changed. **Game options → Updates & mods** lists what a game has and switches each part on or off.
+
+| What | File | When it arrives |
+| --- | --- | --- |
+| Game update | A decrypted `.cia` | On |
+| Extra content (DLC) | A decrypted `.cia` | On |
+| Mod | A folder | Off |
+
+**From a phone:** choose **Add files** on that page and scan the code. Send `.cia` files as they are and a mod as a
+`.zip`. A `.txt` sent here becomes your own [cheat codes](CHEATS.md#nintendo-3ds) for the game.
+
+**By hand:** a `.cia` can lie anywhere in `roms/3ds/`, up to five folders deep, under any name. A mod needs its own
+folder, named after the title ID or after the ROM without its extension:
+
+```text
+roms/3ds/
+├── Mario Kart 7.3ds
+├── updates/
+│   └── anything.cia
+└── mods/
+    ├── 0004000000030700/
+    │   └── HD Textures/
+    │       └── romfs/
+    └── Mario Kart 7/
+        └── Another mod/
+            └── code.ips
+```
+
+- A mod folder holds at least one of `romfs/`, `code.ips`, `code.bps`, `code.bin` and `exheader.bin`, directly or
+  under `exefs/`. A folder in Luma's layout (`luma/titles/<title ID>/`) works too. Luma plugins and replaced code
+  modules (CRO) do not.
+- The newest update is used. The number inside the file is not the version the game shows, so the menu shows none.
+- Up to 32 mods per game.
+- A file that can't be used stays in the list with the reason. An encrypted file has to be decrypted on your own 3DS.
+- A game can be a `.cia` as well. Put it in `roms/3ds/`; elsewhere a `.cia` is taken for DSiWare.
+- Pocket Native ignores all of this.
+
+**Your saves.** In-game saves stay where they are, with or without the files. A save made with an update may not work
+without it: that is up to the game. A save point only fits the files it was made with. When they have changed, the
+start asks:
+
+- **Continue as it was** uses the files from that time once more.
+- **Start with the new files** begins at the title screen. Load your in-game save there.
+
+See [Save points and other files](SAVES.md#save-points-and-other-files) for what is kept. If a game stops at once with
+an update or mod on, the next start offers **Start without updates and mods**.
+
+### Automatic resolution
+
+**New, not tried on a handheld yet.** 1× stays the default until it is.
+
+**Automatic** starts at 2× and lowers the 3D resolution one step when the game loses pictures because the graphics
+processor is full. It goes up again when there is room. The steps are 1×, 1.5×, 2×, 2.5× and 3× on both handhelds.
+Battery saver stops at 1.5×.
+
+- **The first time you play a game** it also goes up while you play, one step after every 10 seconds without a lost
+  picture. You may see the picture get sharper. This ends with the first step down.
+- **After that** it only goes up while the menu is open or the picture stands still, and waits longer each time.
+- The next start begins where the last one ended, once you have played for a minute. A run in Battery saver does not
+  hold later ones at 1.5×.
+- Choosing a number turns it off.
+
+It does nothing while you fast-forward or play together, and nothing at all when the graphics processor does not
+report how busy it is. 2D pictures do not change.
 
 ### Two-player local wireless preview
 
@@ -100,20 +177,53 @@ invitation on the second handheld. This uses the [DS direct link](NETWORK.md#the
 for one launch and hides checkpoints until you quit. Normal in-game saves
 still work. Starting a game from the library keeps wireless off.
 
+The list holds every 3DS game of yours that has local play. Games that have not been
+played this way on your handheld say **Not tried yet** until you have been connected for
+a minute. **Offering every game is new and has not been tried between two handhelds.** These three were tested:
+
 | Game | In the game | Verified so far |
 | --- | --- | --- |
 | Mario Kart 7 (`0004000000030700`) | Both choose **Local Multiplayer**. One creates a group and the other selects it. | Both players joined a Download Play group, chose karts and drove in the same race. Captures show seventh and eighth place on lap one. |
 | New Super Mario Bros. 2 (`000400000007AF00`) | Both choose **Co-op Play**. Choose Mario on one system and Luigi on the other. Select Mario from Luigi’s list. | Mario and Luigi reached World 1-1. Both screens showed live movement and the shared life count changing. |
+| Super Smash Bros. (`00040000000EE000`) | Both choose **Smash**, then **Group**. One creates a group and the other joins it. | A full two-minute match ran in step to the results screen, with the same winner on both sides. |
 
-These checks ran on one original RG DS with two isolated emulator processes and
-loopback sockets at 1×, with a diagnostic build that substitutes loopback for
-the direct Wi-Fi addresses. Two physical devices and sustained gameplay remain
-untested. A separate two-process Mario Kart 7 stress test at 2× stalled in the
-Panfrost GPU driver before the race. Avoid running two 2× copies on one handheld.
-These checks do not measure two-handheld performance.
-Both players need their own matching game. Mario Kart 7 uses its Download Play
-lobby with a copy on each side. There is no game transfer or standalone child
-launcher. Nearby matches these two program IDs, without checking update versions.
+**Mario Kart 7 between two handhelds, 22 December 2026.** An RG DS and an RG DS
+Plus raced each other at 2×, each with its own copy. Standings and items
+matched. The RG DS averaged 57.8 fps and the Plus 59.4, with dips to 41 and 46
+while the race loaded. Turning one off mid-race gave the game's own
+communication error and returned the other to the menu. This used a diagnostic
+build over the home Wi-Fi with temporary addresses, so the Nearby invitation
+and the direct link have not been tried with a 3DS game.
+
+Smash and New Super Mario Bros. 2 were only checked as two emulator processes
+on one RG DS over loopback at 1×. Smash averaged 58.6 fps on both sides there.
+Avoid running two 2× copies on one handheld: Mario Kart 7 stalled in the
+Panfrost GPU driver that way.
+
+Both players need their own copy of the game, from the same region. The
+Japanese, American and European IDs are accepted, but only the European ones
+have been played. Mario Kart 7 uses its Download Play lobby with a copy on each
+side. There is no game transfer or standalone child launcher.
+
+Both also need the same update, or both none. Otherwise Nearby says that the game is
+a different version here. Extra content may differ. Mods, cheats and fast-forward are off while you play
+together. Opening the menu keeps the connection. **Return home** and **Leave session** end it for you and tell
+the other player.
+
+Smash used to freeze when opening **Group** and crash at the end of every
+match, also alone. Both are fixed
+([details](../tools/tanuki3ds/README.md#smashs-group-menu-and-the-end-of-a-match)).
+A checkpoint saved during a match by an older engine still crashes when that
+match ends. Start a new match instead. One saved during a match by
+this engine resumed and ran to the results screen.
+
+Speed is unchanged by the two fixes. At 3× on the original RG DS, offscreen,
+in ticks/s, from save points, 900 ticks each:
+
+| Scene | Before | After |
+| --- | ---: | ---: |
+| Super Smash Bros., two runs | 71.0, 70.8 | 72.4, 72.3 |
+| Mario Kart 7, one run | 58.8 | 60.7 |
 
 ### Controls and borders per game
 
@@ -121,7 +231,7 @@ With the matching launcher and Tanuki build, open the in-game **Graphics**
 menu. Settings apply on resume and are saved for that game and player.
 Pocket Native uses its own options.
 
-- **3DS controls** lets you reassign the face buttons, shoulders,
+- **3DS controls**, also under **Game options → Controls** before the game starts, lets you reassign the face buttons, shoulders,
   triggers, D-pad, Start and Select. Home stays available for the menu.
   To aim with motion, assign **Tilt with left stick** to L2 and hold it
   while moving the stick. This temporarily replaces Circle Pad movement.
@@ -134,6 +244,11 @@ Pocket Native uses its own options.
 - Assign **Swap screens** to a button to toggle instantly during play.
   Touch follows the emulated lower screen. Use **Second screen** for
   a persistent layout.
+- **Position and borders > Fill screen** shows more of a 3D scene above and
+  below instead of black bars. It is on by default (**In 3D scenes**). Choose **Off** to
+  get the 5:3 picture back for that game, from its next launch. Flat
+  games and menus keep their normal shape. Text and icons over a scene are
+  25% taller, and a menu with a small 3D backdrop can show an empty strip at the edge.
 - **Position and borders** places the top image at the top, center or
   bottom of its panel. Choose a solid color using the red, green and
   blue channels or select a PNG from `rgds/userdata/frames/3ds/` on the games
@@ -277,7 +392,7 @@ scripted input so the games were being played. One timed run per engine:
 The two games without a hidden right view gain nothing. On its world map New Super
 Mario Bros. 2 runs at about 28 ticks/s on both. Donkey Kong's intro differed slightly
 in two of five captures, as it does between two runs of the old engine. Fire Emblem's
-avatar preview is black on both. The combined build has not been timed on the panels.
+avatar preview was black on both; the ninth patch below fixes it. The combined build has not been timed on the panels.
 
 #### Seven patches at 2×, 3× and 4×, 22 December 2026
 
@@ -318,6 +433,135 @@ The same match went from 61.0 to 75.2 ticks/s at 2× (two runs each) and from
 33.0 to 51.3 at 3× (one run each). Edges are slightly less smooth. States load
 in both directions, and changing the scale during a match works. Ocarina is
 unchanged because it already has time to spare.
+
+#### Ninth patch: Fire Emblem's avatar preview, 22 December 2026
+
+The character and the hall behind it now appear at 1× and 2×. The game copies
+the finished scene into a texture and shrinks it for a glow; the smaller
+sizes were never filled, so the scene came back black. Cube maps, used for
+reflections on the character, are drawn too instead of plain white.
+
+The new engine matched the previous one pixel for pixel, from the same save
+points, in Mario Kart 7, New Super Mario Bros. 2, Super Mario 3D Land,
+Ocarina of Time, Donkey Kong Country Returns, Ridge Racer and Scribblenauts.
+Those are title screens and menus, none of which uses a cube map. All of this ran with software drawing on
+the Mac.
+
+#### Tenth patch: a 3D view that fills the panel, 22 December 2026
+
+**Fill screen** (then off by default) was compared off and on from the same save
+points, with software drawing on the Mac in the panel layout:
+
+| Game | Result |
+| --- | --- |
+| Mario Kart 7, race | Fills the panel, more sky and track |
+| Donkey Kong Country Returns, title and message box | Fills the panel |
+| Fire Emblem Awakening, avatar page | Fills the panel, menu 25% taller |
+| Super Mario 3D Land, title | Fills the picture (checked without the panel layout) |
+| Super Mario 3D Land, story picture card | Stretched: a scene is still drawn behind it |
+| Mario Kart 7, main menu | An 8-pixel white strip above the 3D backdrop |
+| New Super Mario Bros. 2 | Flat camera, keeps 5:3 |
+
+With the setting off, all 14 pictures from Donkey Kong, Mario Kart 7 and New
+Super Mario Bros. 2 match the previous engine exactly. Objects a game leaves
+out near the top and bottom edges have not been looked for in longer play.
+On the original RG DS, offscreen at 2×, the setting made no measurable
+difference in Mario Kart 7, 3D Land, Smash or Donkey Kong. It has not been
+seen on the panels, where the direct display plane is not used.
+
+#### Eleventh to thirteenth patches: processor time, 22 December 2026
+
+Wait loops are skipped, generated code is shorter, films convert faster, and
+the hidden right eye is also left out on the Plus's panel size
+([details](../tools/tanuki3ds/README.md#wait-loops-and-generated-code)).
+
+Original RG DS, 640×480 offscreen, from save points, no frames skipped, in
+ticks/s (60 is full speed). The 2× "after" column was timed before the last
+two changes (unused flags and the Plus's right eye). The 3× column is the
+installed engine, one run each.
+
+| Scene | Ten patches, 2× | After, 2× | Installed, 3× |
+| --- | ---: | ---: | ---: |
+| Donkey Kong Country Returns 3D | 58.9 | 113 | 81.8 |
+| Mario Kart 7 | 85–87 | 88–90 | 63.8 |
+| New Super Mario Bros. 2 | 83 | 92 | 59.2 |
+| Super Mario 3D Land | 72 | 75 | 61.2 |
+| Super Smash Bros. | 74–76 | 81 | 48.7 |
+| Radiant Historia | 102 | 220 | not run |
+
+These are averages, so they do not show short drops. All 35 pictures from
+seven games match the tenth-patch engine. Save points from Mario Kart 7 and
+Donkey Kong load in both directions between this engine and the eighth-patch
+one. Not yet played on the panels.
+
+With a 1024×768 window on the original RG DS, leaving out the right eye took
+Mario Kart 7 from 59.4 to 91.3 and Donkey Kong from 58.7 to 114.6 at 2×, with
+the same pictures. The Plus itself has not been tried.
+
+#### Fourteenth patch: less copying at high resolution, 22 December 2026
+
+A finished screen is now shrunk to its panel's size while it is copied, and
+Smash's top surface starts from a clear instead of reloading the last frame
+([details](../tools/tanuki3ds/README.md#shrinking-while-copying-and-smashs-top-surface)).
+
+Original RG DS, two 640×480 images drawn offscreen, from save points, in
+ticks/s. The same engine, with the change switched off and on, one run each:
+
+| Scene | Resolution | Off | On |
+| --- | ---: | ---: | ---: |
+| Super Smash Bros. | 3× | 51.3 | 71.1 |
+| Super Smash Bros. | 2× | 80.1 | 80.3 |
+| Mario Kart 7 | 3× | 63.5 | 67.1 |
+| New Super Mario Bros. 2 | 3× | 63.9 | 67.2 |
+| Super Mario 3D Land | 3× | 46.0 | 47.1 |
+| Donkey Kong Country Returns 3D | 3× | 84.8 | 90.1 |
+
+This test draws both panels, so its figures do not compare with the tables
+above. 3D Land stays below full speed at 3× here. Smash and Mario Kart 7 ran
+300 ticks, the others 180.
+
+Pictures from seven games, Smash's boot, pause screen and view changes, and
+Fill screen in Smash and 3D Land are the same with the change on and off. The
+exceptions are the game's clock, the frame on which a resolution change
+landed, and up to 18 pixels in New Super Mario Bros. 2 that also vary between
+two runs with it off. Smash's save points load in both directions between
+this engine and the last one. Not yet played on the panels, and not tried on
+the Plus.
+
+#### Clearing a picture before it is drawn over, 23 December 2026
+
+When a game draws over a whole picture, the old one is now cleared first, so the
+graphics processor no longer loads it back from memory for nothing. Smash already
+had this; now every game does
+([details](../tools/tanuki3ds/README.md#shrinking-while-copying-and-smashs-top-surface)).
+
+Original RG DS, offscreen at 3×, in ticks/s (60 is full speed):
+
+| Game | Before | After |
+| --- | ---: | ---: |
+| Mario Kart 7 | 65 | 88 |
+| New Super Mario Bros. 2 | 65 | 70 |
+
+Not yet played on the panels, and not tried on the Plus.
+
+
+#### Against Peel 0.3.0 on the original RG DS, 22 December 2026
+
+Both engines booted each game with the same button script. Ticks 3,600 to
+4,799 were timed, offscreen at 2×, 800×960, in ticks/s:
+
+| Scene | Tanuki | Peel, first run | Peel, repeat |
+| --- | ---: | ---: | ---: |
+| Mario Kart 7, race | 113.9 | 81.1 | 80.5 |
+| New Super Mario Bros. 2, world map | 57.8 | 37.6 | 40.4 |
+| Super Mario 3D Land, opening | 105.6 | 47.8 | 64.6 |
+| Donkey Kong Country Returns 3D, intro film | 61.8 | 61.4 | not run |
+
+Tanuki ran once per game with `SPIKE_AS_PANEL=1`, which leaves out the right
+eye as it does on the panels. Without it, both eyes were drawn and Mario Kart
+7 (68.1) and the New Super Mario Bros. 2 map (31.8) were slower than Peel.
+Whether Peel draws one eye or both was not checked. The script is
+the same but play can differ. Offscreen speed is not the frame rate on the panels.
 
 #### Donkey Kong Country Returns 3D at 2× on the original RG DS
 
@@ -394,7 +638,7 @@ Ridge Racer matched both control captures. Donkey Kong reached different
 points in the movie at the same tick. Fire Emblem reached the same avatar
 menu. The preview was black in both Tanuki runs and visible in Peel.
 Both Tanuki logs reported an unsupported cube map and a missing source
-framebuffer. Neither warning alone identifies the cause. In Donkey Kong's
+framebuffer. The framebuffer was the cause (see the ninth patch above). In Donkey Kong's
 intro, Peel ran at 55.52 guest ticks/s vs 45.44 for Tanuki (ticks
 600–1680). These are short compatibility checks.
 The input sequence does not reach comparable playable sections across
@@ -1169,6 +1413,9 @@ For whoever builds it:
 
 ## Open work
 
+- Try [updates, extra content and mods](#updates-extra-content-and-mods), [cheats](CHEATS.md#nintendo-3ds),
+  [automatic resolution](#automatic-resolution) and the wider [local play](#two-player-local-wireless-preview) on
+  handhelds, with an update and extra content of your own.
 - Test the [compiled geometry shaders](../tools/tanuki3ds/README.md#geometry-shaders) in a scene that leans on them. On the RG DS they are about 3 to 4 times faster per primitive, but no tested game gains frames.
 - Vulkan backend: offscreen renderer, textures and framebuffers, present, pipeline cache, then A/B against GL.
 - Turn the `SPIKE_*` variables into real settings and debug-only switches.

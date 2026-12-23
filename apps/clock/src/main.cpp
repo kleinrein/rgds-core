@@ -6,7 +6,7 @@
 // from the dial's readout to the big numbers.
 //
 // Alarms ring only while Clock is open: the handheld cannot yet be woken from sleep by its clock (the RTC wake is
-// not reliable), and the app says so on the Alarms page.
+// not reliable), and the app says so on the Alarms page. What nobody heard is reported, not rung late.
 //
 //   clock                       the app (rgds-appkit; --frames/--shot/--press/--tap as the kit documents)
 //   clock --page N              start on page N (0 Clock, 1 World, 2 Timer, 3 Stopwatch, 4 Alarms)
@@ -336,6 +336,7 @@ public:
         for (const auto& v : s.list("laps")) {
             laps_.push_back(std::atol(v.c_str()));
         }
+        missed_ = s.get("missed");
         night_ = s.integer("night", 0) != 0;
         tab_ = page_;
     }
@@ -366,6 +367,7 @@ public:
             laps.push_back(std::to_string(v));
         }
         s.set_list("laps", laps);
+        s.set("missed", missed_);
         s.set("night", night_);
     }
 
@@ -513,16 +515,33 @@ private:
     int edit_ = -2;               // -2 not editing, -1 a new alarm, else the alarm's index
     Alarm draft_;
     int edit_field_ = 0; // 0 hour, 1 minute
+    int edit_day_ = -1;  // the day chip the pad is on, -1 when it is on the hour or minute
     Dial alarm_dial_;
     bool alarm_flying_ = false;
     bool show_focus_ = false;
     std::vector<int> ring_queue_; // alarms due while something else rang
-    std::string missed_;          // "07:00": an alarm whose minute passed while the handheld slept
+    std::string missed_;          // "07:00": an alarm nobody heard (asleep, closed, unanswered), until seen
+    std::string ended_;           // "Timer ended at 14:37", the same for the timer
+
+    // The last thing deleted or reset, for a few seconds: the same key or button brings it back.
+    enum UndoKind {
+        UndoNone,
+        UndoTimer,
+        UndoLaps,
+        UndoAlarm
+    } undo_ = UndoNone;
+
+    long undo_until_ = 0; // on the steady clock
+    Alarm undo_alarm_;
+    TimerState undo_timer_state_ = TimerIdle;
+    long undo_timer_end_ = 0, undo_timer_left_ = 0, undo_timer_total_ = 0;
+    long undo_acc_ = 0;
+    std::vector<long> undo_laps_;
 
     // Ringing.
     Ring ringing_ = RingNone;
     int ring_alarm_ = -1;
-    long ring_since_ = 0, next_chime_ = 0;
+    long ring_since_ = 0, next_chime_ = 0; // on the steady clock: setting the time does not silence a ring
     double pulse_ = 0;
 
     // The wall clock against the steady one: a jump means someone set the time.
@@ -555,25 +574,20 @@ private:
         const long wall = wall_ms(), steady = mono_ms();
         clock_gap_ = wall - steady;
         const long minute = wall / 60000;
-        // Alarms are not rung for minutes that passed while the app was closed, and a minute from a clock that was
-        // ahead (then put right) must not hold them back either.
-        if (alarm_minute_ != minute - 1) {
-            alarm_minute_ = minute - 1;
+        // Alarms are not rung for minutes that passed while the app was closed, they are reported; a minute from a
+        // clock that was ahead (then put right) must not hold them back either.
+        if (alarm_minute_ > 0 && alarm_minute_ < minute - 1) {
+            missed_while_closed(alarm_minute_, minute);
+        }
+        alarm_minute_ = minute - 1;
+        if (night_) {
+            night_lit_until_ = steady + night_lit_ms; // lit at first, so it is plain what is open
         }
         // Running spans move onto the steady clock.
         if (timer_state_ == TimerRunning) {
             if (timer_end_wall_ <= wall - timer_grace_ms) {
                 // It ended long ago, while the app was closed: say when, rather than ring now.
-                const Local end = here_time(std::time_t(timer_end_wall_ / 1000));
-                std::string at = clock_text(end.tm.tm_hour, end.tm.tm_min, look().twelve_hour);
-                if (look().twelve_hour) {
-                    at += " " + am_pm(end.tm.tm_hour);
-                }
-                timer_state_ = TimerIdle;
-                toast(fill(tr("Timer ended at {0}"), at), 0);
-                std::printf("timer ended: %s\n", at.c_str());
-                std::fflush(stdout);
-                save_soon();
+                timer_ended(timer_end_wall_);
             } else {
                 timer_end_ = steady + (timer_end_wall_ - wall);
             }
@@ -587,6 +601,62 @@ private:
     }
 
     static constexpr long timer_grace_ms = 60 * 1000;
+
+    std::string time_words(int hour, int minute) const {
+        return clock_text(hour, minute, look().twelve_hour) + (look().twelve_hour ? " " + am_pm(hour) : std::string());
+    }
+
+    // A timer nobody was there for (the app closed, the handheld asleep, ten minutes of ringing): when it ended, said
+    // now and kept on the Timer page.
+    void timer_ended(long end_wall_ms) {
+        const Local end = here_time(std::time_t(end_wall_ms / 1000));
+        const std::string at = time_words(end.tm.tm_hour, end.tm.tm_min);
+        timer_state_ = TimerIdle;
+        ended_ = fill(tr("Timer ended at {0}"), at);
+        toast(ended_, 0);
+        std::printf("timer ended: %s\n", at.c_str());
+        std::fflush(stdout);
+        save_soon();
+        redraw();
+    }
+
+    // An alarm nobody heard: said now, and kept on the Clock and Alarms pages and the Nightstand until seen.
+    void miss(const Alarm& a) {
+        missed_ = time_words(a.hour, a.minute);
+        toast(fill(tr("Missed alarm {0}"), missed_), 2);
+        std::printf("missed: %s\n", missed_.c_str());
+        std::fflush(stdout);
+        haptic(Haptic::Notify);
+        save_soon();
+        redraw();
+    }
+
+    // The alarms whose time came between unix minute `last` (checked before the app closed) and `minute`: a one-time
+    // alarm is over, not due again tomorrow; the newest is reported.
+    void missed_while_closed(long last, long minute) {
+        long newest = 0;
+        int which = -1;
+        for (size_t i = 0; i < alarms_.size(); i++) {
+            Alarm& a = alarms_[i];
+            Alarm plain = a;
+            plain.snooze = 0; // a snooze is check_alarms' to ring or report
+            const long when = next_ring(plain, std::time_t(last * 60));
+            if (!when || when >= minute * 60) {
+                continue;
+            }
+            if (!a.days) {
+                a.on = false;
+                a.rung = ymd(here_time(std::time_t(when)).tm);
+                save_soon();
+            }
+            if (when > newest) {
+                newest = when, which = int(i);
+            }
+        }
+        if (which >= 0) {
+            miss(alarms_[size_t(which)]);
+        }
+    }
 
     long wall_ms() const {
         if (virtual_clock) {
@@ -662,6 +732,9 @@ private:
         if (night_ && night_lit_until_) {
             wait = std::min(wait, std::max(0L, night_lit_until_ - steady));
         }
+        if (undo_) {
+            wait = std::min(wait, std::max(0L, undo_until_ - steady));
+        }
         for (const auto& a : alarms_) {
             if (a.snooze) {
                 wait = std::min(wait, std::max(0L, a.snooze * 1000 - ms));
@@ -691,6 +764,9 @@ private:
             last_minute_ = minute;
             redraw();
         }
+        if (undo_ && steady >= undo_until_) {
+            undo_ = UndoNone, redraw();
+        }
         if (night_lit_until_ && steady >= night_lit_until_) {
             night_lit_until_ = 0, redraw();
         }
@@ -709,7 +785,9 @@ private:
                     redraw(Screen::Top);
                 }
             }
-            if (left <= 0) {
+            if (left < -timer_grace_ms) {
+                timer_ended(ms + left); // the handheld slept past it: too late to ring
+            } else if (left <= 0) {
                 timer_state_ = TimerDone;
                 save_soon();
                 if (ringing_ == RingNone) {
@@ -721,10 +799,10 @@ private:
         }
         check_alarms(ms);
         if (ringing_ != RingNone) {
-            const long rang = ms - ring_since_;
+            const long rang = steady - ring_since_;
             if (rang > ring_give_up_ms) {
-                stop_ring(false);
-            } else if (ms >= next_chime_) {
+                give_up();
+            } else if (steady >= next_chime_) {
                 if (alarm_sound_.samples.empty()) {
                     alarm_sound_ = chime::alarm(), timer_sound_ = chime::timer();
                 }
@@ -739,12 +817,12 @@ private:
                 if (!alarm || rang >= rise_ms / 2) {
                     // The motor with each chime (the owner's Game rumble strength; nothing when that is off).
                     rumble(.8);
-                    rumble_until_ = ms + 650;
+                    rumble_until_ = steady + 650;
                 }
-                next_chime_ = ms + (alarm ? 2400 : 1600);
+                next_chime_ = steady + (alarm ? 2400 : 1600);
             }
         }
-        if (rumble_until_ && ms >= rumble_until_) {
+        if (rumble_until_ && steady >= rumble_until_) {
             rumble(0), rumble_until_ = 0;
         }
     }
@@ -781,8 +859,13 @@ private:
         if (ringing_ == RingNone) {
             for (size_t i = 0; i < alarms_.size(); i++) {
                 if (alarms_[i].snooze && ms >= alarms_[i].snooze * 1000) {
+                    const bool late = ms / 60000 - alarms_[i].snooze / 60 > catch_up_minutes;
                     alarms_[i].snooze = 0;
                     save_soon();
+                    if (late) {
+                        miss(alarms_[i]);
+                        continue;
+                    }
                     start_ring(RingAlarm, int(i));
                     return;
                 }
@@ -798,7 +881,11 @@ private:
         // hour still rings, anything older is reported as missed.
         const long first = std::max(alarm_minute_ + 1, minute - 24 * 60);
         alarm_minute_ = minute;
-        save_soon();
+        // The minute is kept so the next start knows what it missed: with every save, and now and then in case the
+        // power goes, not each minute (it wrote the card all night).
+        if (minute % 15 == 0 && std::any_of(alarms_.begin(), alarms_.end(), [](const Alarm& a) { return a.on; })) {
+            save_soon();
+        }
         for (long m = first; m <= minute; m++) {
             for (size_t i = 0; i < alarms_.size(); i++) {
                 Alarm& a = alarms_[i];
@@ -806,17 +893,12 @@ private:
                     continue;
                 }
                 a.rung = ymd(here_time(std::time_t(m * 60)).tm);
+                save_soon();
                 if (!a.days) {
                     a.on = false; // rings once
                 }
                 if (m < minute - catch_up_minutes) {
-                    missed_ = clock_text(a.hour, a.minute, look().twelve_hour) +
-                              (look().twelve_hour ? " " + am_pm(a.hour) : std::string());
-                    toast(fill(tr("Missed alarm {0}"), missed_), 2);
-                    std::printf("missed: %s\n", missed_.c_str());
-                    std::fflush(stdout);
-                    haptic(Haptic::Notify);
-                    redraw();
+                    miss(a);
                     continue;
                 }
                 if (ringing_ == RingNone) {
@@ -939,11 +1021,22 @@ private:
         std::fflush(stdout);
         ringing_ = kind;
         ring_alarm_ = alarm;
-        ring_since_ = wall_ms();
+        ring_since_ = mono_ms();
         next_chime_ = ring_since_;
         pulse_ = 0;
+        drop_finger();
         haptic(Haptic::Hold);
         redraw();
+    }
+
+    // What a finger was turning or dragging is let go (its lift may never be seen: a ring or another page takes over).
+    void drop_finger() {
+        for (Dial* d : {&timer_dial_, &alarm_dial_}) {
+            d->dragging = false;
+            d->rest = 0;
+        }
+        dragging_list_ = alarm_touching_ = laps_touching_ = false;
+        fling_ = 0;
     }
 
     void silence() {
@@ -966,6 +1059,23 @@ private:
         ring_alarm_ = -1;
         haptic(Haptic::Back);
         save_soon();
+        redraw();
+        ring_next();
+    }
+
+    // Nobody answered: quiet, but it leaves a word.
+    void give_up() {
+        const Ring kind = ringing_;
+        const int which = ring_alarm_;
+        const long began = wall_ms() - (mono_ms() - ring_since_);
+        silence();
+        ringing_ = RingNone;
+        ring_alarm_ = -1;
+        if (kind == RingTimer) {
+            timer_ended(began);
+        } else if (which >= 0 && which < int(alarms_.size())) {
+            miss(alarms_[size_t(which)]);
+        }
         redraw();
         ring_next();
     }
@@ -1020,11 +1130,15 @@ private:
         if (page == page_) {
             return;
         }
+        if (page_ == AlarmsPage) {
+            missed_.clear(); // seen there
+        }
+        if (page_ == TimerPage) {
+            ended_.clear();
+        }
         page_ = page;
         show_focus_ = false;
-        if (page == AlarmsPage) {
-            missed_.clear(); // seen
-        }
+        drop_finger();
         haptic(Haptic::Select);
         save_soon();
         redraw();
@@ -1310,6 +1424,41 @@ private:
         return zone_index_.count(here_) ? zone_index_.at(here_) : -1;
     }
 
+    // ---- Undo ----------------------------------------------------------------------------------------------------
+    // For a few seconds after a reset the Reset button says Undo; a deleted alarm has an Undo beside New alarm.
+    static constexpr long undo_ms = 6000;
+
+    bool can_undo(UndoKind kind) const { return undo_ == kind && mono_ms() < undo_until_; }
+
+    void offer_undo(UndoKind kind) {
+        undo_ = kind;
+        undo_until_ = mono_ms() + undo_ms;
+    }
+
+    void take_back() {
+        const UndoKind kind = undo_;
+        undo_ = UndoNone;
+        if (kind == UndoTimer) {
+            timer_state_ = undo_timer_state_;
+            timer_end_ = undo_timer_end_, timer_left_ = undo_timer_left_, timer_total_ = undo_timer_total_;
+            last_timer_second_ = -1;
+        } else if (kind == UndoLaps) {
+            sw_acc_ = undo_acc_;
+            laps_ = undo_laps_;
+        } else if (kind == UndoAlarm && alarms_.size() < size_t(max_alarms)) {
+            const auto at = std::upper_bound(alarms_.begin(), alarms_.end(), undo_alarm_, earlier);
+            alarm_focus_ = int(at - alarms_.begin());
+            alarms_.insert(at, undo_alarm_);
+            scroll_alarm_focus();
+        }
+        haptic(Haptic::Select);
+        save_soon();
+        redraw();
+    }
+
+    // The alarms' order: by the time of day.
+    static bool earlier(const Alarm& a, const Alarm& b) { return a.hour * 60 + a.minute < b.hour * 60 + b.minute; }
+
     // ---- Timer ---------------------------------------------------------------------------------------------------
     Box timer_card(int field) const { return {410, 70 + field * 104, 206, 94}; }
 
@@ -1337,6 +1486,7 @@ private:
             return false;
         }
         timer_state_ = TimerIdle;
+        ended_.clear();
         if (timer_field_ == 0) {
             const int v = timer_min_ + dir;
             if (v < 0 || v > 99) {
@@ -1379,6 +1529,11 @@ private:
     void timer_start_pause() {
         const long ms = mono_ms();
         timer_press_[0] = 1;
+        ended_.clear();
+        if (undo_ == UndoTimer) {
+            undo_ = UndoNone; // a new run: the one before is gone
+        }
+        timer_dial_.dragging = false;
         if (timer_state_ == TimerRunning) {
             timer_left_ = std::max(0L, timer_end_ - ms);
             timer_state_ = TimerPaused;
@@ -1425,11 +1580,17 @@ private:
 
     void timer_reset() {
         timer_press_[1] = 1;
+        if (timer_state_ == TimerIdle && can_undo(UndoTimer)) {
+            return take_back();
+        }
         if (timer_state_ == TimerIdle) {
             haptic(Haptic::Edge);
             redraw(Screen::Bottom);
             return;
         }
+        undo_timer_state_ = timer_state_;
+        undo_timer_end_ = timer_end_, undo_timer_left_ = timer_left_, undo_timer_total_ = timer_total_;
+        offer_undo(UndoTimer);
         timer_state_ = TimerIdle;
         timer_flying_ = false;
         haptic(Haptic::Back);
@@ -1477,6 +1638,7 @@ private:
                         timer_sec_ = v;
                     }
                     timer_state_ = TimerIdle;
+                    ended_.clear();
                     save_soon();
                 });
         } else if (t.tap() && timer_dial_.hit(t.x, t.y)) {
@@ -1579,6 +1741,9 @@ private:
     void sw_start_stop() {
         const long ms = mono_ms();
         sw_press_[1] = 1;
+        if (undo_ == UndoLaps) {
+            undo_ = UndoNone;
+        }
         if (sw_running_) {
             sw_acc_ = ms - sw_start_;
             sw_running_ = false;
@@ -1627,7 +1792,7 @@ private:
             hidden_laps_ = std::max(0, hidden_laps_ - 1);
             lap_arrive_ = 1;
             haptic(Haptic::Tick);
-            redraw(Screen::Top);
+            redraw(); // the fifth lap brings the arrows below
         };
         fly(f);
         save_soon();
@@ -1636,11 +1801,16 @@ private:
 
     void sw_reset() {
         sw_press_[2] = 1;
+        if (!sw_running_ && can_undo(UndoLaps)) {
+            return take_back();
+        }
         if (sw_running_ || (sw_acc_ == 0 && laps_.empty())) {
             haptic(Haptic::Edge);
             redraw(Screen::Bottom);
             return;
         }
+        undo_acc_ = sw_acc_, undo_laps_ = laps_;
+        offer_undo(UndoLaps);
         sw_acc_ = 0;
         laps_scroll_ = 0;
         laps_.clear();
@@ -1650,15 +1820,39 @@ private:
         redraw();
     }
 
-    // The laps above show four rows; Up/Down scroll the older ones into view.
+    // The laps above show four rows; Up/Down, the arrows over the buttons or a finger drawn up or down either screen
+    // scroll the older ones into view.
     static constexpr int laps_visible = 4;
+    bool laps_touching_ = false;
+    int laps_from_ = 0; // the scroll as the finger came down
+
+    int laps_most() const { return std::max(0, int(laps_.size()) - hidden_laps_ - laps_visible); }
+
+    Box laps_arrow(int i) const { return {236 + i * 88, 66, 80, 56}; } // 0 newer, 1 older
+
+    void drag_laps(const kit::Input::Touch& t) {
+        if (t.began) {
+            laps_touching_ = laps_most() > 0 && !tab_track().contains(t.start_x, t.start_y);
+            laps_from_ = laps_scroll_;
+        }
+        if (laps_touching_ && t.moved) {
+            const int next = std::clamp(laps_from_ + (t.start_y - t.y) / lap_h, 0, laps_most());
+            if (next != laps_scroll_) {
+                laps_scroll_ = next;
+                haptic(Haptic::Tick);
+                redraw();
+            }
+        }
+        if (t.ended) {
+            laps_touching_ = false;
+        }
+    }
 
     void scroll_laps(int d) {
-        const int most = std::max(0, int(laps_.size()) - hidden_laps_ - laps_visible);
-        const int next = std::clamp(laps_scroll_ + d, 0, most);
+        const int next = std::clamp(laps_scroll_ + d, 0, laps_most());
         haptic(next == laps_scroll_ ? Haptic::Edge : Haptic::Tick);
         laps_scroll_ = next;
-        redraw(Screen::Top);
+        redraw();
     }
 
     void stopwatch_input(const kit::Input& in) {
@@ -1678,6 +1872,14 @@ private:
             sw_reset();
         }
         const auto& t = in.touch;
+        drag_laps(in.top_touch.began || in.top_touch.down || in.top_touch.ended ? in.top_touch : t);
+        if (t.tap() && laps_most() > 0) {
+            for (int i = 0; i < 2; i++) {
+                if (laps_arrow(i).contains(t.x, t.y)) {
+                    return scroll_laps(i ? 1 : -1);
+                }
+            }
+        }
         if (t.began) {
             for (int i = 0; i < 3; i++) {
                 if (sw_button(i).contains(t.start_x, t.start_y)) {
@@ -1713,6 +1915,8 @@ private:
     Box alarm_list_box() const { return {16, 62, 608, 340}; }
 
     Box alarm_new_box() const { return {176, 412, 288, 56}; }
+
+    Box alarm_undo_box() const { return {472, 412, 152, 56}; }
 
     Box alarm_row(int i) const {
         return {alarm_list_box().x + 8,
@@ -1756,7 +1960,7 @@ private:
             return;
         }
         Alarm& a = alarms_[size_t(i)];
-        a.on = !a.on;
+        a.on = !(a.on || a.snooze); // the switch shows a snoozed one-time alarm as on
         a.snooze = 0;
         a.rung = 0;
         haptic(a.on ? Haptic::Select : Haptic::Back);
@@ -1787,6 +1991,7 @@ private:
             draft_.minute = 0;
         }
         edit_field_ = 0;
+        edit_day_ = -1;
         alarm_dial_.per_turn = hour_turn();
         alarm_dial_.target = 0;
         alarm_dial_.aim(dial_hour());
@@ -1859,9 +2064,7 @@ private:
             }
             // Kept in the order of the day; the focus follows the one just saved.
             const std::string saved = alarm_item(alarms_[size_t(index)]);
-            std::stable_sort(alarms_.begin(), alarms_.end(), [](const Alarm& a, const Alarm& b) {
-                return a.hour * 60 + a.minute < b.hour * 60 + b.minute;
-            });
+            std::stable_sort(alarms_.begin(), alarms_.end(), earlier);
             for (size_t i = 0; i < alarms_.size(); i++) {
                 if (alarm_item(alarms_[i]) == saved) {
                     index = int(i);
@@ -1904,6 +2107,8 @@ private:
         if (edit_ < 0) {
             return;
         }
+        undo_alarm_ = alarms_[size_t(edit_)];
+        offer_undo(UndoAlarm);
         alarms_.erase(alarms_.begin() + edit_);
         edit_ = -2;
         alarm_focus_ = std::clamp(alarm_focus_, 0, std::max(0, int(alarms_.size()) - 1));
@@ -1916,13 +2121,36 @@ private:
     void alarms_input(const kit::Input& in) {
         const auto& t = in.touch;
         if (editing()) {
+            // Left and Right walk from the hour over the minute to the seven days; Up and Down turn the dial, or put
+            // the day on and off.
+            auto walk = [&](int d) {
+                const int at = edit_day_ >= 0 ? edit_day_ + 2 : edit_field_, next = std::clamp(at + d, 0, 8);
+                if (next == at) {
+                    return haptic(Haptic::Edge);
+                }
+                edit_day_ = next - 2 >= 0 ? next - 2 : -1;
+                if (next < 2 && next != edit_field_) {
+                    return edit_field(next);
+                }
+                haptic(Haptic::Tick);
+                redraw();
+            };
             if (in.pressed(Button::Left)) {
-                edit_field(0);
+                walk(-1);
             }
             if (in.pressed(Button::Right)) {
-                edit_field(1);
+                walk(1);
+            }
+            if (t.began) {
+                edit_day_ = -1, redraw(Screen::Bottom);
             }
             auto turn = [&](int d) {
+                if (edit_day_ >= 0) {
+                    const int bit = 1 << edit_day_;
+                    haptic(((draft_.days & bit) != 0) == (d > 0) ? Haptic::Edge : d > 0 ? Haptic::On : Haptic::Off);
+                    draft_.days = d > 0 ? draft_.days | bit : draft_.days & ~bit;
+                    return redraw();
+                }
                 edit_turn(d);
                 alarm_dial_.target += double(d) / alarm_dial_.per_turn;
                 haptic(Haptic::Detent);
@@ -2026,6 +2254,9 @@ private:
         }
         if (in.pressed(Button::X)) {
             open_editor(-1);
+        }
+        if (can_undo(UndoAlarm) && (in.pressed(Button::Select) || (t.tap() && alarm_undo_box().contains(t.x, t.y)))) {
+            return take_back();
         }
         // The list follows a finger that came down on it (a flick coasts, the ends give); a tap still picks a row.
         alarm_list_.max = alarm_scroll_max();
@@ -2627,7 +2858,8 @@ void ClockApp::top_world(Canvas& c) {
 
 void ClockApp::top_timer(Canvas& c) {
     const auto& l = look();
-    header(c, tr("Timer"));
+    // The honest part, while it matters: it does not ring from Home or asleep.
+    header(c, tr("Timer"), timer_state_ == TimerRunning ? tr("Rings only while Clock is open") : "");
     const double cx = 320, cy = 250, r = 196;
     const long left = timer_left_ms();
     const long total = timer_state_ == TimerIdle ? std::max(1L, timer_set_ms()) : std::max(1L, timer_total_);
@@ -2664,7 +2896,7 @@ void ClockApp::top_timer(Canvas& c) {
         below = tr("Time's up");
         break;
     default:
-        below = timer_set_ms() ? tr("Ready") : tr("Turn the dial below");
+        below = !ended_.empty() ? ended_ : timer_set_ms() ? tr("Ready") : tr("Turn the dial below");
         break;
     }
     kit::text(c, font(), int(cx), int(cy + 90), below, 24, l.muted, 0);
@@ -2761,7 +2993,7 @@ void ClockApp::top_stopwatch(Canvas& c) {
 
 void ClockApp::top_alarms(Canvas& c) {
     const auto& l = look();
-    header(c, tr("Alarms"));
+    header(c, tr("Alarms"), missed_.empty() ? "" : fill(tr("Missed alarm {0}"), missed_));
     const long now_s = long(wall_s());
     if (editing()) {
         // The alarm being set, as it will ring.
@@ -2773,7 +3005,7 @@ void ClockApp::top_alarms(Canvas& c) {
             }
         }
         Alarm a = draft_;
-        a.on = true, a.snooze = 0;
+        a.on = true, a.snooze = 0, a.rung = 0; // as Save keeps it
         const long when = next_ring(a, std::time_t(now_s));
         std::string s = days_text(draft_.days);
         if (when) {
@@ -2826,9 +3058,17 @@ void ClockApp::top_alarms(Canvas& c) {
         kit::text(c, font(), note.x + 74, note.y + 84 + top, font().fit(rest, 16, text_w), 16, l.muted);
     }
     if (editing()) {
-        hints(c, {{"UP DOWN", tr("Turn")}, {"Y", tr("Repeat")}, {"A", tr("Save")}, {"B", tr("Cancel")}});
+        hints(c, {{"LEFT RIGHT", ""},
+                  {"UP DOWN", tr(edit_day_ >= 0 ? "On/off" : "Turn")},
+                  {"Y", tr("Repeat")},
+                  {"A", tr("Save")},
+                  {"B", tr("Cancel")}});
     } else {
-        hints(c, {{"A", tr("Edit")}, {"X", tr("New")}, {"Y", tr("On/off")}, {"L R", tr("Pages")}});
+        std::vector<kit::Hint> keys = {{"A", tr("Edit")}, {"X", tr("New")}, {"Y", tr("On/off")}, {"L R", tr("Pages")}};
+        if (can_undo(UndoAlarm)) {
+            keys[3] = {"SELECT", tr("Undo")};
+        }
+        hints(c, keys);
     }
 }
 
@@ -2891,6 +3131,9 @@ void ClockApp::top_night(Canvas& c) {
         kit::text(c, font(), 320 - w / 2 + 32, font().centred(20, 392), s, 20, muted);
     } else {
         kit::text(c, font(), 320, 400, tr("No alarm set"), 20, muted, 0);
+    }
+    if (!missed_.empty()) {
+        kit::text(c, font(), 320, 440, fill(tr("Missed alarm {0}"), missed_), 20, ink, 0);
     }
 }
 
@@ -3024,6 +3267,9 @@ void ClockApp::bottom_clock(Canvas& c) {
     }
     if (sw_running_) {
         running.push_back(tr("Stopwatch running"));
+    }
+    if (!ended_.empty()) {
+        running.push_back(ended_);
     }
     if (!missed_.empty()) {
         running.push_back(fill(tr("Missed alarm {0}"), missed_));
@@ -3217,7 +3463,9 @@ void ClockApp::bottom_timer(Canvas& c) {
     }
     const char* go = timer_state_ == TimerRunning ? "Pause" : timer_state_ == TimerPaused ? "Resume" : "Start";
     button(c, timer_start_box(), tr(go), true, timer_press_[0], timer_set_ms() > 0 || locked);
-    button(c, timer_reset_box(), tr("Reset"), false, timer_press_[1], timer_state_ != TimerIdle);
+    const bool undo = timer_state_ == TimerIdle && can_undo(UndoTimer);
+    button(c, timer_reset_box(), tr(undo ? "Undo" : "Reset"), false, timer_press_[1],
+           undo || timer_state_ != TimerIdle);
 }
 
 void ClockApp::bottom_stopwatch(Canvas& c) {
@@ -3230,11 +3478,12 @@ void ClockApp::bottom_stopwatch(Canvas& c) {
         Rgb fill;
     };
 
+    const bool undo = !sw_running_ && can_undo(UndoLaps);
     const Rgb stop = play::mix(bad, l.panel, l.dark ? 40 : 20);
-    const Spec specs[3] = {
-        {"Lap", sw_running_, play::mix(l.panel, l.line, l.dark ? 90 : 40)},
-        {sw_running_ ? "Stop" : (e ? "Resume" : "Start"), true, sw_running_ ? stop : l.accent},
-        {"Reset", !sw_running_ && (e || !laps_.empty()), play::mix(l.panel, l.line, l.dark ? 90 : 40)}};
+    const Spec specs[3] = {{"Lap", sw_running_, play::mix(l.panel, l.line, l.dark ? 90 : 40)},
+                           {sw_running_ ? "Stop" : (e ? "Resume" : "Start"), true, sw_running_ ? stop : l.accent},
+                           {undo ? "Undo" : "Reset", undo || (!sw_running_ && (e || !laps_.empty())),
+                            play::mix(l.panel, l.line, l.dark ? 90 : 40)}};
     for (int i = 0; i < 3; i++) {
         const Round b = sw_button(i);
         const double p = sw_press_[i];
@@ -3244,8 +3493,29 @@ void ClockApp::bottom_stopwatch(Canvas& c) {
         }
         round_button(c, b.cx, b.cy, b.r, fill, p);
         const Rgb ink = !specs[i].enabled ? l.muted : (i == 1 ? play::Look::ink_on(fill) : l.ink);
-        const int size = i == 1 ? 36 : 24;
-        kit::text(c, font(), int(b.cx), font().centred(size, int(b.cy + 3 * p)), tr(specs[i].label), size, ink, 0);
+        // A long word (Zurücksetzen) steps down a size to stay clear of the rim.
+        const std::string word = tr(specs[i].label);
+        const int room = int(2 * b.r) - 28;
+        int size = i == 1 ? 36 : 24;
+        for (int smaller : {28, 24, 20, 16}) {
+            if (smaller < size && font().measure(word, size) > room) {
+                size = smaller;
+            }
+        }
+        kit::text(c, font(), int(b.cx), font().centred(size, int(b.cy + 3 * p)), font().fit(word, size, room), size,
+                  ink, 0);
+    }
+    // More laps than the list above shows: arrows for a finger.
+    if (laps_most() > 0) {
+        for (int i = 0; i < 2; i++) {
+            const Box b = laps_arrow(i);
+            const bool can = i ? laps_scroll_ < laps_most() : laps_scroll_ > 0;
+            play::raised(c, l, b.x, b.y, b.w, b.h, 14, l.panel, 0);
+            const double cx = b.x + b.w / 2.0, cy = b.y + b.h / 2.0, dy = i ? 5 : -5;
+            const Rgb ink = can ? l.ink : play::mix(l.ink, l.panel, 170);
+            kit::line(c, cx - 11, cy - dy, cx, cy + dy, 3, ink);
+            kit::line(c, cx, cy + dy, cx + 11, cy - dy, 3, ink);
+        }
     }
     // Under the buttons: the keys and what the laps add up to.
     kit::key_badge(c, l, font(), int(sw_button(0).cx) - 12, 352, "Y");
@@ -3312,7 +3582,8 @@ void ClockApp::bottom_alarms(Canvas& c) {
                 sub += "  ·  " + until_text(when - long(t));
             }
         }
-        kit::text(d, font(), r.x + 180, font().centred(20, r.y + r.h / 2), font().fit(sub, 20, 280), 20, l.muted);
+        const int size = font().measure(sub, 20) > 320 ? 16 : 20;
+        kit::text(d, font(), r.x + 180, font().centred(size, r.y + r.h / 2), font().fit(sub, size, 320), size, l.muted);
         // The switch.
         const Box sw{r.x + r.w - 84, r.y + r.h / 2 - 18, 64, 36};
         const bool on = a.on || a.snooze;
@@ -3346,6 +3617,14 @@ void ClockApp::bottom_alarms(Canvas& c) {
         c.rounded_rect(lb.x + lb.w - 5, lb.y + 4 + int((view - 8 - bh) * at), 3, bh, 1, l.muted, 160);
     }
     button(c, alarm_new_box(), "+  " + tr("New alarm"), true, 0, n < max_alarms);
+    if (can_undo(UndoAlarm)) {
+        const Box u = alarm_undo_box();
+        button(c, u, "", false, 0);
+        const std::string word = tr("Undo");
+        const int size = font().measure(word, 20) > u.w - 20 ? 16 : 20;
+        kit::text(c, font(), u.x + u.w / 2, font().centred(size, u.y + u.h / 2), font().fit(word, size, u.w - 16), size,
+                  l.ink, 0);
+    }
 }
 
 void ClockApp::bottom_editor(Canvas& c) {
@@ -3361,7 +3640,7 @@ void ClockApp::bottom_editor(Canvas& c) {
     }
     for (int f = 0; f < 2; f++) {
         const Box b = edit_field_box(f);
-        const bool lit = f == edit_field_;
+        const bool lit = f == edit_field_ && edit_day_ < 0;
         play::card(c, l, b);
         if (lit) {
             c.rounded_rect(b.x + 1, b.y + 1, b.w - 2, b.h - 2, 13, play::mix(l.panel, l.accent, 40));
@@ -3398,6 +3677,10 @@ void ClockApp::bottom_editor(Canvas& c) {
     for (int i = 0; i < 7; i++) {
         const Box b = day_chip(i);
         const bool on = draft_.days & (1 << i);
+        if (i == edit_day_) {
+            c.rounded_rect(b.x - 4, b.y - 4, b.w + 8, b.h + 8, 18, l.accent);
+            c.rounded_rect(b.x - 2, b.y - 2, b.w + 4, b.h + 4, 16, l.background);
+        }
         play::raised(c, l, b.x, b.y, b.w, b.h, 14, on ? l.accent : l.panel, 0);
         kit::text(c, font(), b.x + b.w / 2, font().centred(20, b.y + b.h / 2), tr(day_short[i]), 20,
                   on ? l.on_accent : l.ink, 0);

@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # Linux ARM64 diagnostic build, intended for a fresh directory on tmpfs.
-# Usage: bash ps2_arm_build.sh /dev/shm/armsx2 control|guard|dispatch|both|poll|livein|phase|lag|profile
+# Usage: bash ps2_arm_build.sh /dev/shm/armsx2 control|guard|dispatch|both|poll|livein|phase|lag|profile|pgogen|pgo
+# pgogen records which code runs (an instrumented core: LLVM_PROFILE_FILE names its file); pgo is the fast build made
+# from WORKDIR/ps2.profdata (llvm-profdata-19 merge). Both are for the Cortex-A55 only, with guard and dispatch.
 set -euo pipefail
-test "$#" = 2 || { echo "usage: $0 WORKDIR control|guard|dispatch|both|poll|livein|phase|lag|profile" >&2; exit 2; }
+test "$#" = 2 || { echo "usage: $0 WORKDIR control|guard|dispatch|both|poll|livein|phase|lag|profile|pgogen|pgo" >&2; exit 2; }
 case "$2" in
-    control|guard|dispatch|both|poll|livein|phase|lag|profile) variant=$2 ;;
+    control|guard|dispatch|both|poll|livein|phase|lag|profile|pgogen|pgo) variant=$2 ;;
     *) echo "unknown variant $2" >&2; exit 2 ;;
 esac
 test "$(uname -sm)" = "Linux aarch64" || { echo "Linux ARM64 builder required" >&2; exit 2; }
@@ -17,17 +19,20 @@ export TMPDIR=$w
 if [[ ! -f .rgds-source ]]; then
     # Avoid mixing a partial extraction or a user checkout with the experiment.
     mkdir src
-    curl -fsSL --retry 2 "https://codeload.github.com/ARMSX2/ARMSX2/tar.gz/$revision" |
+    # A release's source archive has the same tree beside this script (tools/armsx2/stage_engine.py).
+    { if [[ -s $here/upstream.tar.gz ]]; then cat "$here/upstream.tar.gz"; else
+        curl -fsSL --retry 2 "https://codeload.github.com/ARMSX2/ARMSX2/tar.gz/$revision"
+    fi; } |
         tar -xz --strip-components=1 --exclude="*/platforms" --exclude="*/pcsx2-qt" -C src
     for patchfile in "$here"/ps2_arm_{pbo,iop4,guard,dispatch}.patch; do
         patch --batch --fuzz=0 -d src -p1 < "$patchfile"
     done
     cat >> src/pcsx2/CMakeLists.txt <<'CMAKE'
 
-if(RGDS_ARM_VARIANT MATCHES "^(guard|both)$")
+if(RGDS_ARM_VARIANT MATCHES "^(guard|both|pgogen|pgo)$")
     set_property(SOURCE arm64/iFPU-arm64.cpp APPEND PROPERTY COMPILE_DEFINITIONS RGDS_EE_GUARD_SELECT=1)
 endif()
-if(RGDS_ARM_VARIANT MATCHES "^(dispatch|both)$")
+if(RGDS_ARM_VARIANT MATCHES "^(dispatch|both|pgogen|pgo)$")
     set_property(SOURCE arm64/iR5900-arm64.cpp APPEND PROPERTY COMPILE_DEFINITIONS RGDS_EE_DIRECT_RAM=1)
 endif()
 CMAKE
@@ -84,6 +89,78 @@ endif()
 CMAKE
     touch .rgds-lag
 fi
+if [[ ! -f .rgds-handoff ]]; then
+    # The GS thread may be two vsyncs ahead of the player instead of waiting for it at each one.
+    patch --batch --fuzz=0 -d src -p1 < "$here/ps2_arm_handoff.patch"
+    touch .rgds-handoff
+fi
+if [[ ! -f .rgds-ramread ]]; then
+    # The EE reads IOP RAM without stopping the IOP thread. RGDS_PS2_TIGHT and RGDS_PS2_RAM_SLACK set the distances.
+    patch --batch --fuzz=0 -d src -p1 < "$here/ps2_arm_ramread.patch"
+    touch .rgds-ramread
+fi
+if [[ ! -f .rgds-events ]]; then
+    # RGDS_PS2_EVENT_CYCLES: the longest the EE runs between event tests.
+    patch --batch --fuzz=0 -d src -p1 < "$here/ps2_arm_events.patch"
+    # RGDS_PROF=PREFIX writes the map of generated code from the tuned build too.
+    sed -i 's/RGDS_ARM_VARIANT STREQUAL "profile"/RGDS_ARM_VARIANT MATCHES "^(profile|pgo)$"/' src/common/CMakeLists.txt
+    touch .rgds-events
+fi
+if [[ ! -f .rgds-ramwrite ]]; then
+    # The EE writes IOP RAM without stopping the IOP thread too. RGDS_PS2_RAM_WRITES=0 stops it as before.
+    patch --batch --fuzz=0 -d src -p1 < "$here/ps2_arm_ramwrite.patch"
+    touch .rgds-ramwrite
+fi
+if [[ ! -f .rgds-vu0miss ]]; then
+    # Vice City's certain collision misses are answered without starting the VU0 program. RGDS_PS2_VU0_MISS=0 is as
+    # before, =check runs both and counts disagreements.
+    patch --batch --fuzz=0 -d src -p1 < "$here/ps2_arm_vu0miss.patch"
+    touch .rgds-vu0miss
+fi
+if [[ ! -f .rgds-preload ]]; then
+    # Every program the game is known to draw with is built while it starts: at the first draw each one stops the game.
+    patch --batch --fuzz=0 -d src -p1 < "$here/ps2_arm_preload.patch"
+    touch .rgds-preload
+fi
+if [[ ! -f .rgds-pgo ]]; then
+    # The recording is written when the player unloads the core: the player may leave without running exit handlers.
+    python3 - src/pcsx2-libretro/Main.cpp <<'PY'
+import sys
+path = sys.argv[1]
+text = open(path).read()
+mark = "\tLibretroCore::s_frame_buffer.clear();\n\tLibretroCore::s_frame_buffer.shrink_to_fit();\n}\n"
+assert text.count(mark) == 1
+write = "#ifdef RGDS_PGOGEN\n\t__llvm_profile_write_file();\n#endif\n"
+text = text.replace(mark, write + mark)
+text = '#ifdef RGDS_PGOGEN\nextern "C" int __llvm_profile_write_file(void);\n#endif\n' + text
+open(path, "w").write(text)
+PY
+    cat >> src/pcsx2/CMakeLists.txt <<'CMAKE'
+
+if(RGDS_ARM_VARIANT STREQUAL "pgogen")
+    # Generated code calls these two and keeps values in registers a recording call would overwrite.
+    set_property(SOURCE VUops.cpp FPU.cpp APPEND PROPERTY COMPILE_OPTIONS "-fno-profile-generate")
+endif()
+CMAKE
+    touch .rgds-pgo
+fi
+if [[ ! -f .rgds-iopstats ]]; then
+    # RGDS_IOP_STATS=1 prints how long the EE waited for the IOP thread. The stock libretro core has no way to show it.
+    python3 - src/pcsx2/PerformanceMetrics.cpp <<'PY'
+import sys
+path = sys.argv[1]
+text = open(path).read()
+mark = "\t// Rolling perf log (uses this window's frame count before it resets).\n"
+assert text.count(mark) == 1
+text = text.replace(mark, '\tstatic const bool s_iop_stats = std::getenv("RGDS_IOP_STATS") != nullptr;\n'
+    '\tif (s_iop_stats)\n\t\tConsole.WriteLn(fmt::format("armwait frame {} {}", s_frame_number, IopThread::OsdStatsLine()));\n\tif (s_iop_stats)\n\t\tConsole.WriteLn(fmt::format("armgs frame {} draws {:.0f} calls {:.0f} passes {:.0f} copies {:.0f} uploads {:.0f} readbacks {:.0f} barriers {:.0f} blocking {:.0f}", s_frame_number,\n\t\t\tg_perfmon.Get(GSPerfMon::Draw), g_perfmon.Get(GSPerfMon::DrawCalls), g_perfmon.Get(GSPerfMon::RenderPasses), g_perfmon.Get(GSPerfMon::TextureCopies),\n\t\t\tg_perfmon.Get(GSPerfMon::TextureUploads), g_perfmon.Get(GSPerfMon::Readbacks), g_perfmon.Get(GSPerfMon::Barriers), g_perfmon.Get(GSPerfMon::GpuBlockingWaits)));\n\n' + mark)
+mark = '#include "GS.h"\n'
+assert text.count(mark) == 1
+text = text.replace(mark, mark + '#include "IopThread/IopThreadVm.h"\n#include "fmt/format.h"\n#include <cstdlib>\n')
+open(path, "w").write(text)
+PY
+    touch .rgds-iopstats
+fi
 build_dependencies() (
     export CC=clang-19 CXX=clang++-19
     prefix=$PWD/deps
@@ -138,7 +215,18 @@ version="rgds-${revision:0:10}-$variant"
 # Match the OpenSSL ABI of the existing RG DS benchmark dependencies.
 curl_so=/usr/lib/aarch64-linux-gnu/libcurl.so.4
 readelf -V "$curl_so" | grep -F CURL_OPENSSL_4 >/dev/null
-cmake -S src -B build -G Ninja \
+tree=build
+arch="-march=armv8-a -mtune=cortex-a55 -moutline-atomics"
+link="-fuse-ld=lld-19"
+case "$variant" in
+    pgogen) tree=build-pgogen arch="-mcpu=cortex-a55 -DRGDS_PGOGEN=1 -fprofile-generate -mllvm -vp-counters-per-site=4" ;;
+    pgo)
+        test -s ps2.profdata || { echo "ps2.profdata is missing" >&2; exit 2; }
+        tree=build-pgo
+        arch="-mcpu=cortex-a55 -flto=thin -ffunction-sections -fprofile-use=$w/ps2.profdata -Wno-profile-instr-out-of-date -Wno-profile-instr-unprofiled"
+        link="$link -Wl,--lto-O3 -Wl,--gc-sections -Wl,--icf=safe -Wl,--thinlto-jobs=${JOBS:-4} -Wl,--thinlto-cache-dir=$w/thinlto" ;;
+esac
+cmake -S src -B "$tree" -G Ninja \
     -DCURL_LIBRARY_RELEASE="$curl_so" \
     -DARMSX2_VERSION="$version" \
     -DRGDS_ARM_VARIANT="$variant" \
@@ -146,11 +234,11 @@ cmake -S src -B build -G Ninja \
     -DCMAKE_PREFIX_PATH="$w/deps" \
     -DCMAKE_C_COMPILER=clang-19 \
     -DCMAKE_CXX_COMPILER=clang++-19 \
-    -DCMAKE_EXE_LINKER_FLAGS_INIT="-fuse-ld=lld-19" \
-    -DCMAKE_SHARED_LINKER_FLAGS_INIT="-fuse-ld=lld-19" \
-    -DCMAKE_MODULE_LINKER_FLAGS_INIT="-fuse-ld=lld-19" \
-    -DCMAKE_CXX_FLAGS="-march=armv8-a -mtune=cortex-a55 -moutline-atomics" \
-    -DCMAKE_C_FLAGS="-march=armv8-a -mtune=cortex-a55 -moutline-atomics" \
+    -DCMAKE_EXE_LINKER_FLAGS_INIT="$link" \
+    -DCMAKE_SHARED_LINKER_FLAGS_INIT="$link" \
+    -DCMAKE_MODULE_LINKER_FLAGS_INIT="$link" \
+    -DCMAKE_CXX_FLAGS="$arch" \
+    -DCMAKE_C_FLAGS="$arch" \
     -DENABLE_QT_UI=OFF \
     -DENABLE_SDL_FRONTEND=OFF \
     -DENABLE_LIBRETRO=ON \
@@ -165,13 +253,17 @@ cmake -S src -B build -G Ninja \
     -DCMAKE_DISABLE_PRECOMPILE_HEADERS=ON \
     -DUSE_VULKAN=OFF \
     -DUSE_OPENGL=ON
-ninja -j${JOBS:-4} -C build pcsx2-libretro
-binary=build/bin/armsx2_libretro.so
-bash src/.github/workflows/scripts/linux/check-no-lse.sh "$binary" llvm-objdump-19
+ninja -j${JOBS:-4} -C "$tree" pcsx2-libretro
+binary=$tree/bin/armsx2_libretro.so
+case "$variant" in
+    pgogen | pgo) ;; # the Cortex-A55 has these atomics
+    *) bash src/.github/workflows/scripts/linux/check-no-lse.sh "$binary" llvm-objdump-19 ;;
+esac
 mkdir -p "source-$variant"
 llvm-strip-19 -o "source-$variant/armsx2_libretro.so" "$binary"
 sha256sum "source-$variant/armsx2_libretro.so"
 readelf -d "$binary" | grep NEEDED
+if [[ "$variant" = pgo ]]; then cp "$binary" source-pgo/unstripped.so; fi
 if [[ "$variant" = profile || "$variant" = phase ]]; then
     # Preserve function names and the load segments for this exact build.
     cp "$binary" "source-$variant/unstripped.so"

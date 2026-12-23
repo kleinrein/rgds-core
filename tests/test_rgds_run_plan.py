@@ -16,9 +16,16 @@ import sys
 import tempfile
 import time
 import unittest
+import unittest.mock
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT / "runtime"), str(ROOT / "tests")]
+
+import ctr_content
+from ctr_fixture import MK7, cartridge, cia, extra_of, mod, state, update_of
+import profiles
+
 PROBE = ROOT / "build/host/rgds-run-plan-probe"
 RUNNER = ROOT / "build/host/rgds-run"
 
@@ -254,10 +261,10 @@ class RgdsRunPlanTests(unittest.TestCase):
             (engine / name).write_text("fresh")
         shutil.copytree(self.template, self.work, symlinks=True)
 
-        def plan(name):
+        def plan(name, disc=b"disc"):
             rom = self.work / "roms/ps2" / name
             rom.parent.mkdir(parents=True, exist_ok=True)
-            rom.write_bytes(b"disc")
+            rom.write_bytes(disc)
             done = subprocess.run(
                 [str(PROBE), "plan", "rgds-play",
                  str(self.app), str(self.data),
@@ -275,6 +282,8 @@ class RgdsRunPlanTests(unittest.TestCase):
             self.assertEqual(command[command.index("--core") + 1], str(engine / "core.so"))
             self.assertEqual(command[command.index("--system-dir") + 1], str(run))
             self.assertEqual(result["env"]["MESA_EXTENSION_OVERRIDE"], "-GL_EXT_copy_image")
+            self.assertEqual(result["env"]["RGDS_PLAY_FRAME_LIMIT"], "2")
+            self.assertEqual(result["env"]["RGDS_PLAY_STRETCH"], "1")
             self.assertEqual(result["env"]["LD_LIBRARY_PATH"].split(":")[0], str(engine))
             cards = self.data / "emulators/rgds-play/armsx2/memcards"
             self.assertEqual((run / "pcsx2/memcards").resolve(), cards.resolve())
@@ -285,6 +294,26 @@ class RgdsRunPlanTests(unittest.TestCase):
             (cards / "Mcd001.ps2").write_text("the owner's save")
         self.assertEqual((engine / "system/armsx2-libretro.ini").read_text(), "fresh")
         self.assertEqual((cards / "Mcd001.ps2").read_text(), "the owner's save")
+        # Vice City's detail distance: the player's choice, in this disc's patch file only
+        patch = engine / "system/cheats/SLUS-20552_248E6126.pnach"
+        text = "patch=1,EE,20248800,extended,3C033ECD\npatch=1,EE,20248804,extended,44830800\n"
+        patch.write_text(text)
+        used = run / "pcsx2/cheats/SLUS-20552_248E6126.pnach"
+        for disc, chosen, expected in (
+            (b"SLUS_205.52;1", "80", text.replace("3ECD", "3F4D")), (b"SLUS_205.52;1", "7", text),
+            (b"disc", "80", text), (b"SLUS_205.52;1", None, text)
+        ):
+            with self.subTest(disc=disc, chosen=chosen):
+                rom = self.work / "roms/ps2/Vice.iso"
+                rom.write_bytes(disc)
+                settings = self.data / "library" / key(rom) / "vice-city.ini"
+                settings.parent.mkdir(parents=True, exist_ok=True)
+                settings.unlink(missing_ok=True)
+                if chosen:
+                    settings.write_text(f"distance={chosen}\n")
+                plan("Vice.iso", disc)
+                self.assertEqual(used.read_text(), expected)
+        self.assertEqual(patch.read_text(), text)
         self.assertIn("No emulator for ps2", plan("Game.isz")["message"])  # not a format it reads: Play!, not here
 
     # ---- DS ----
@@ -574,6 +603,172 @@ class RgdsRunPlanTests(unittest.TestCase):
                 self.plan(core="rgds-play", rom=paired, error="Pocket Native is not installed")
             library.unlink()
 
+    def ds3_fixture(self, features="content 1\ncheats 1\nauto-scale 1\nwireless-any 1\n", title=MK7):
+        """A 3DS game with local play and an engine that can do what features says; both runs see them."""
+        engine = self.t("engine/run.sh").parent
+        for name, content in (("run.sh", "#!/bin/sh\n"), ("ctremu.ini", "Volume = 90"), ("features", features)):
+            (engine / name).write_text(content)
+        self.env.update(RGDS_3DS_ENGINE=str(self.work / "engine"), RGDS_3DS_CONTENT_ROOT=str(self.work / "none"))
+        rom = self.play_rom("roms/3ds/Mario.3ds", cartridge(title, services=("nwm::UDS",)))
+        self.addons = f"rgds/userdata/library/{key(rom)}/addons.ini"
+        self.point = self.t(f"rgds/userdata/library/{key(rom)}/auto-rgds-play.dss")
+        return rom
+
+    def content(self, rom, **choices):
+        """The content text of a set, as a start on self.work would write it."""
+        if self.work.exists(): shutil.rmtree(self.work)
+        shutil.copytree(self.template, self.work, symlinks=True)
+        with unittest.mock.patch.dict(os.environ, RGDS_3DS_CONTENT_ROOT=str(self.work / "none")):
+            chosen = ctr_content.choose(ctr_content.find(rom), ctr_content.Choices(**choices))
+        return ctr_content.text(chosen, ctr_content.game_title(rom))
+
+    def left(self):
+        """What the last start (the C++ one) wrote for the engine, or None."""
+        path = self.data / "session/ctr-content.tsv"
+        return path.read_bytes() if path.exists() else None
+
+    def test_three_ds_plain_game(self):
+        rom = self.ds3_fixture()
+        self.point.write_bytes(b"the machine")
+        env = self.plan(core="rgds-play", rom=rom)["env"]
+        self.assertEqual(env["RGDS_NATIVE_AUTOLOAD"], "1")
+        self.assertEqual(env["RGDS_3DS_SCALE"], "1")
+        self.assertEqual(env["RGDS_CHEAT_DIR"], str(self.data / "emulators/rgds-play/cheats/3ds"))
+        for name in ("RGDS_CTR_CONTENT", "RGDS_CHEATS", "RGDS_CHEAT_DB", "RGDS_CHEAT_SHARED", "RGDS_3DS_AUTO"):
+            self.assertNotIn(name, env)
+        # an engine from before this: the plan it always had
+        cheats = {name: env.pop(name) for name in ("RGDS_CHEAT_DIR",)}
+        (self.template / "engine/features").unlink()
+        self.assertEqual(self.plan(core="rgds-play", rom=rom)["env"], env, cheats)
+        mod(self.template / "roms/3ds", {"updates/u.cia": cia(update_of(MK7), 1040), "Game.cia": cia(MK7)})
+        self.assertEqual(self.plan(core="rgds-play", rom=rom)["env"], env)
+        self.assertIsNone(self.left())
+        self.plan(core="rgds-play", rom=self.work / "roms/3ds/Game.cia", error="No emulator")
+
+    def test_three_ds_content(self):
+        rom = self.ds3_fixture()
+        mod(
+            self.template / "roms/3ds", {
+                "updates/u.cia": cia(update_of(MK7), 1040),
+                "dlc.cia": cia(extra_of(MK7), 1),
+                "mods/0004000000030700/HD/romfs/a": b"1"
+            }
+        )
+        self.t("rgds/userdata/session/ctr-content.tsv").write_text("an old one")
+        everything = self.content(rom, mods_on={"HD"})
+        plain_files = self.content(rom)  # the update and extra content, on as they arrive
+
+        def start(content, loads, **options):
+            env = self.plan(core="rgds-play", rom=rom, **options)["env"]
+            self.assertEqual(self.left(), content)
+            self.assertEqual(env.get("RGDS_CTR_CONTENT"), content and str(self.data / "session/ctr-content.tsv"))
+            self.assertEqual("RGDS_NATIVE_AUTOLOAD" in env, loads)
+            return env
+
+        start(plain_files, False)
+        self.fields(self.addons, schema=1, mod_on_0="HD")
+        start(everything, False)
+        state(self.point, everything)
+        start(everything, True)
+
+        # made with other files: it goes on with those, or starts fresh with the new ones
+        self.fields(self.addons, schema=1)
+        start(everything, True)
+        start(plain_files, False, fresh=True)
+        self.fields("rgds/userdata/preferences.ini", auto_load=0)  # From the start: nothing is loaded
+        start(plain_files, False)
+        start(everything, True, env={"RGDS_FORCE_AUTOLOAD": "1"})
+        (self.template / "rgds/userdata/preferences.ini").unlink()
+        start(None, False, env={"RGDS_CTR_PLAIN": "1"})
+
+        # a point from before the update goes on without it, with the extra content
+        state(self.point)
+        start(self.content(rom, update=False), True)
+        start(None, True, env={"RGDS_CTR_PLAIN": "1"})
+
+        # what the point was made with is gone
+        state(self.point, plain_files)
+        self.plan(core="rgds-play", rom=rom, prepare=False)
+        (self.template / "roms/3ds/dlc.cia").unlink()
+        self.plan(core="rgds-play", rom=rom, error="update or mods are missing")
+        self.assertEqual((self.work / self.point.relative_to(self.template)).read_bytes(), self.point.read_bytes())
+        start(self.content(rom), False, fresh=True)
+        state(self.point, b"rgds-content\t2\n")
+        self.plan(core="rgds-play", rom=rom, error="update or mods are missing")
+
+    def test_three_ds_wireless(self):
+        rom = self.ds3_fixture(title=0x0004000000055d00)
+        mod(
+            self.template / "roms/3ds", {
+                "u.cia": cia(update_of(0x55d00), 5232),
+                "mods/0004000000055D00/HD/romfs/a": b"1"
+            }
+        )
+        self.fields(self.addons, mod_on_0="HD")
+        self.fields("rgds/userdata/ds.ini", nickname="Kari Nordmann")
+        state(self.point)
+
+        def invite():
+            self.fields("rgds/userdata/session/play-together.ini", rom=rom, at=time.time(), friend="ab" * 32)
+            return self.plan(core="rgds-play", rom=rom)["env"]
+
+        env = invite()
+        self.assertEqual(env["RGDS_CTR_WIRELESS"], "CTR00055D00-1470")
+        self.assertEqual(env["RGDS_PLAYER_NAME"], "Kari Nordm")
+        self.assertEqual((env["RGDS_CHEATS"], env["RGDS_AUTOSAVE"]), ("0", "0"))
+        self.assertNotIn("RGDS_NATIVE_AUTOLOAD", env)
+        self.assertEqual(self.left(), self.content(rom))  # no mods
+        self.fields(self.addons, update=0)
+        self.assertEqual(invite()["RGDS_CTR_WIRELESS"], "CTR00055D00")
+        self.t("engine/features").write_text("content 1\n")
+        self.assertNotIn("RGDS_CTR_WIRELESS", invite())  # this engine knows the tested games only
+        self.t("roms/3ds/Mario.3ds").write_bytes(cartridge(MK7))
+        self.assertEqual(invite()["RGDS_CTR_WIRELESS"], "CTR00030700")
+
+    def test_three_ds_automatic_resolution(self):
+        rom = self.ds3_fixture()
+        library = f"rgds/userdata/library/{key(rom)}/"
+
+        def scale():
+            env = self.plan(core="rgds-play", rom=rom)["env"]
+            return env["RGDS_3DS_SCALE"], env.get("RGDS_3DS_AUTO"), env.get("RGDS_3DS_AUTO_FILE")
+
+        self.fields(library + "play.ini", scale="2.5")
+        self.assertEqual(scale(), ("2.5", None, None))
+        self.fields(library + "play.ini", scale="auto")
+        file = str(self.work / library / "scale.auto")
+        self.assertEqual(scale(), ("2", "1", file))
+        for quarters, expect in ((6, "1.5"), (4, "1"), (10, "2.5"), (3, "2"), (13, "2"), ("x", "2")):
+            self.fields(library + "scale.auto", schema=1, quarters=quarters)
+            self.assertEqual(scale(), (expect, "1", file))
+        self.t("engine/features").write_text("content 1\n")
+        self.assertEqual(scale(), ("1", None, None))
+
+    def test_three_ds_profiles_and_cheats(self):
+        rom = self.ds3_fixture()
+        self.t("engine/cheats.db").write_bytes(b"RGC1")
+        self.fields("rgds/userdata/profiles/index.ini", p2="Me")
+        self.t("rgds/userdata/profiles/active").write_text("p2")
+        self.fields("rgds/userdata/profiles/p2/profile.ini", restricted=1)
+        mine = self.data / "profiles/p2/emulators/rgds-play/cheats/3ds"
+        env = self.plan(core="rgds-play", rom=rom)["env"]
+        self.assertEqual(env["RGDS_CHEAT_DIR"], str(mine))
+        self.assertEqual(env["RGDS_CHEAT_SHARED"], str(self.data / "emulators/rgds-play/cheats/3ds"))
+        self.assertEqual(env["RGDS_CHEAT_DB"], str(self.work / "engine/cheats.db"))
+        self.assertEqual(env["RGDS_CHEATS"], "0")
+        profiles.check_plan({"command": ["x"], "env": env}, self.data, self.data / "profiles/p2", "rgds-play")
+        self.fields("rgds/userdata/profiles/p2/profile.ini", restricted=1, cheats=1)
+        self.assertNotIn("RGDS_CHEATS", self.plan(core="rgds-play", rom=rom)["env"])
+
+    def test_three_ds_cia_games(self):
+        self.ds3_fixture()
+        for name, content, error in (
+            ("Game.cia", cia(MK7), None), ("Short.cia", cia(MK7)[:-1], "damaged or incomplete"),
+            ("Update.cia", cia(update_of(MK7)), "damaged or incomplete"),
+            ("Locked.cia", cia(MK7, contents=[(0, b"\xa5" * 0x800)], encrypted=True), "Copy the decrypted file")
+        ):
+            self.plan(core="rgds-play", rom=self.play_rom("roms/3ds/Racing/" + name, content), error=error)
+
     # ---- resolve_rom and system_of ----
 
     def test_resolve_zipped_and_plain_games(self):
@@ -616,7 +811,7 @@ class RgdsRunPlanTests(unittest.TestCase):
             "roms/Mega Drive/Sonic.bin", "roms/pce/Disc.cue", "roms/psx/Game.m3u", "roms/arcade/punchout.zip",
             "roms/nds/Game.nds", "roms/x/unknown.xyz", "roms/a/.gba", "roms/c64/game.tap", "roms/dos/x.zip",
             "roms/easyrpg/Yume Nikki/RPG_RT.ldb", "roms/RPG Maker/Ib.zip", "roms/x/Game.easyrpg",
-            "roms/x/Folder/RPG_RT.LDB"
+            "roms/x/Folder/RPG_RT.LDB", "roms/3ds/Game.cia", "roms/3DS/x/Game.CIA", "roms/nds/Ware.cia", "roms/Ware.cia"
         ]
         for name in names:
             self.same("system", self.work / name)

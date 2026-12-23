@@ -13,7 +13,9 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <initializer_list>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -71,6 +73,28 @@ inline std::string clock_text(double seconds) {
         std::snprintf(buf, sizeof buf, "%ld:%02ld", s / 60, s % 60);
     }
     return buf;
+}
+
+// The time played, from the clock itself: the kit's dt stops at a tenth of a second, and a game waiting for its next
+// second sleeps far longer. A gap of more than two seconds (asleep, the lid shut) is not play.
+struct PlayClock {
+    uint32_t last = 0;
+    bool running = false;
+
+    // Seconds since the last call, 0 on the first after restart().
+    double step(uint32_t now) {
+        const uint32_t gap = running ? now - last : 0;
+        last = now;
+        running = true;
+        return gap > 2000 ? 0 : gap / 1000.0;
+    }
+
+    void restart() { running = false; }
+};
+
+// One of these went down this step (a release alone also counts as buttons_used).
+inline bool any_pressed(const kit::Input& in, std::initializer_list<Button> list) {
+    return std::any_of(list.begin(), list.end(), [&in](Button b) { return in.pressed(b); });
 }
 
 inline std::vector<std::string> split(const std::string& s, char by) {
@@ -183,6 +207,11 @@ public:
 
     virtual void enter() {}
 
+    // Going back to the hub, and before the hub opens a game: menus and result cards close, held rumble stops.
+    virtual void leave() {}
+
+    void restart_clock() { play_clock_.restart(); }
+
     virtual void update(const kit::Input& in, double dt) = 0;
     virtual void draw_top(Canvas& c) = 0;
     virtual void draw_bottom(Canvas& c) = 0;
@@ -207,6 +236,7 @@ public:
 
 protected:
     Host& h;
+    PlayClock play_clock_; // stepped once every update
 };
 
 // ---- drawing --------------------------------------------------------------------------------------------------
@@ -447,6 +477,29 @@ inline void draw_glyph(Canvas& c, Glyph g, double cx, double cy, double s, Rgb i
     }
 }
 
+// `s` at 16 on one line, or on two when it is wider than `w`: broken at a space, else between letters.
+inline std::pair<std::string, std::string> two_lines(const Host& h, const std::string& s, int w) {
+    const auto& f = h.font();
+    if (f.measure(s, 16) <= w) {
+        return {s, ""};
+    }
+    size_t cut = 0, space = 0;
+    for (size_t i = 1; i <= s.size(); i++) {
+        if (i < s.size() && (uint8_t(s[i]) & 0xC0) == 0x80) {
+            continue; // inside a letter
+        }
+        if (f.measure(s.substr(0, i), 16) > w) {
+            break;
+        }
+        cut = i;
+        if (i < s.size() && s[i] == ' ') {
+            space = i;
+        }
+    }
+    const size_t at = space ? space : cut;
+    return {s.substr(0, at), f.fit(s.substr(at + (space ? 1 : 0)), 16, w)};
+}
+
 // A tool button in the launcher's look: a raised pill (accent when lit), a glyph and a short word under it.
 inline void tool_button(Canvas& c, const Host& h, const Box& b, Glyph g, const std::string& label, bool lit,
                         bool focused = false, double press = 0, bool enabled = true) {
@@ -463,9 +516,16 @@ inline void tool_button(Canvas& c, const Host& h, const Box& b, Glyph g, const s
         draw_glyph(c, g, b.x + b.w / 2.0, b.y + b.h / 2.0 + dy, std::min(b.w, b.h) * .5, ink);
         return;
     }
-    draw_glyph(c, g, b.x + b.w / 2.0, b.y + b.h * .38 + dy, std::min(30.0, b.h * .42), ink);
-    const std::string s = h.font().fit(label, 16, b.w - 8);
-    kit::text(c, h.font(), b.x + b.w / 2, b.y + b.h - 10 + dy, s, 16, ink, 0);
+    // Two words that are too long go on two lines, with the glyph a little higher.
+    std::string word = h.font().fit(label, 16, b.w - 2), more;
+    if (word != label && label.find(' ') != std::string::npos && b.h >= 90) {
+        std::tie(word, more) = two_lines(h, label, b.w - 2);
+    }
+    draw_glyph(c, g, b.x + b.w / 2.0, b.y + b.h * (more.empty() ? .38 : .3) + dy, std::min(30.0, b.h * .42), ink);
+    kit::text(c, h.font(), b.x + b.w / 2, b.y + b.h - (more.empty() ? 10 : 30) + dy, word, 16, ink, 0);
+    if (!more.empty()) {
+        kit::text(c, h.font(), b.x + b.w / 2, b.y + b.h - 10 + dy, more, 16, ink, 0);
+    }
 }
 
 // A pill with a word (segments, menu rows): accent when lit.
@@ -481,6 +541,24 @@ inline void word_button(Canvas& c, const Host& h, const Box& b, const std::strin
     const Rgb ink = lit ? l.on_accent : play::Look::ink_on(fill);
     kit::text(c, h.font(), b.x + b.w / 2, h.font().centred(size, b.y + b.h / 2), h.font().fit(label, size, b.w - 12),
               size, ink, 0);
+}
+
+// A label at 20, or 16 when it is too long for that: `x` its left edge, `w` its room.
+inline void label_text(Canvas& c, const Host& h, int x, int cy, int w, const std::string& s, Rgb ink) {
+    const int size = h.font().measure(s, 20) <= w ? 20 : 16;
+    kit::text(c, h.font(), x, h.font().centred(size, cy), h.font().fit(s, size, w), size, ink);
+}
+
+// A quiet note at 16 on one line, or on two when it is longer than `w`; align as kit::text.
+inline void note_text(Canvas& c, const Host& h, int x, int cy, int w, const std::string& s, int align) {
+    const auto& f = h.font();
+    const auto [first, rest] = two_lines(h, s, w);
+    if (rest.empty()) {
+        kit::text(c, f, x, f.centred(16, cy), first, 16, h.look().muted, align);
+        return;
+    }
+    kit::text(c, f, x, f.centred(16, cy - 11), first, 16, h.look().muted, align);
+    kit::text(c, f, x, f.centred(16, cy + 11), rest, 16, h.look().muted, align);
 }
 
 // A header line on the top panel: the game's name small at the left, as the other apps do.
@@ -517,6 +595,11 @@ public:
         title = heading;
         focus = 0;
         open = true;
+    }
+
+    // Asked before a new game drops the one in progress: "drop" when it may.
+    void ask_new(const Host& h) {
+        show({{"continue", h.tr("Keep playing")}, {"drop", h.tr("New game")}}, h.tr("End this game?"));
     }
 
     MenuItem* item(const std::string& id) {

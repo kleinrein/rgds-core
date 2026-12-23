@@ -1,0 +1,107 @@
+--- a/pcsx2/IopThread/IopBridge.h
++++ b/pcsx2/IopThread/IopBridge.h
+@@ -230,11 +230,43 @@
+ 	// The EE's memory map sends these ranges to IOP-owned state: IOP RAM (0x1c000000), DEV9
+ 	// (0x14000000), the CDVD register page (0x1f400000) and SPU2 (0x1f900000). One function per
+ 	// access size. Each holds the IOP for the access (Lockstep: a marker; Off: one load of the mode).
+-	// Not hit after boot in the titles checked, so the mode is read at run time.
++	// The mode is read at run time.
+ 
+-	__forceinline_odr u8 MemRead8(u32 mem) { EmuHold hold; return iopMemRead8(mem); }
+-	__forceinline_odr u16 MemRead16(u32 mem) { EmuHold hold; return iopMemRead16(mem); }
+-	__forceinline_odr u32 MemRead32(u32 mem) { EmuHold hold; return iopMemRead32(mem); }
++	// Vice City reads IOP RAM about 550 times a field. RAM is plain memory, so a read needs no hold while the IOP is no
++	// further behind the EE than the lag rules allow anyway: the value is one the IOP had within that distance. An IOP
++	// further behind is held and brought up to the EE, as every other access here.
++	template <typename T>
++	__forceinline_odr bool ReadIopRam(u32 mem, T* value)
++	{
++		if (mem >= 0x200000 || IopThread::GetMode() != IopThreadMode::Threaded || !IopThread::g_thread.IsRunning())
++			return false;
++		if (static_cast<s64>(cpuRegs.cycle - IopThread::g_thread.PublishedPos()) > IopThread::g_ram_read_slack)
++			return false;
++		*value = __atomic_load_n(reinterpret_cast<const T*>(iopPhysMem(mem)), __ATOMIC_ACQUIRE);
++		return true;
++	}
++
++	__forceinline_odr u8 MemRead8(u32 mem)
++	{
++		if (u8 value; ReadIopRam(mem, &value))
++			return value;
++		EmuHold hold;
++		return iopMemRead8(mem);
++	}
++	__forceinline_odr u16 MemRead16(u32 mem)
++	{
++		if (u16 value; ReadIopRam(mem, &value))
++			return value;
++		EmuHold hold;
++		return iopMemRead16(mem);
++	}
++	__forceinline_odr u32 MemRead32(u32 mem)
++	{
++		if (u32 value; ReadIopRam(mem, &value))
++			return value;
++		EmuHold hold;
++		return iopMemRead32(mem);
++	}
+ 	__forceinline_odr void MemWrite8(u32 mem, u8 value) { EmuHold hold; iopMemWrite8(mem, value); }
+ 	__forceinline_odr void MemWrite16(u32 mem, u16 value) { EmuHold hold; iopMemWrite16(mem, value); }
+ 	__forceinline_odr void MemWrite32(u32 mem, u32 value) { EmuHold hold; iopMemWrite32(mem, value); }
+--- a/pcsx2/IopThread/IopThreadVm.cpp
++++ b/pcsx2/IopThread/IopThreadVm.cpp
+@@ -2,6 +2,8 @@
+ // SPDX-License-Identifier: GPL-3.0+
+ 
+ #include "IopThread/IopThreadVm.h"
++#include <algorithm>
++#include <cstdlib>
+ #ifdef RGDS_LAG_TRIAL
+ #include <algorithm>
+ #include <cstdio>
+@@ -247,12 +249,23 @@
+ 			return bits;
+ 		}
+ 
++		// A cycle count from the environment, for a trial.
++		s32 TrialCycles(const char* name, s32 fallback, s32 low)
++		{
++			const char* text = std::getenv(name);
++			return text ? std::clamp<s32>(std::atoi(text), low, kMaxLag) : fallback;
++		}
++
+ 		Params MakeParams()
+ 		{
+ 			Params params;
+ 			params.mode = s_mode;
+ 			params.lag = ClampLag(EmuConfig.Speedhacks.iopThreadLag);
+ 			params.rules = DefaultRules();
++			// RGDS_PS2_TIGHT: how far the EE may run ahead while a lag rule holds. The RAM reads follow it.
++			params.rules.tight = TrialCycles("RGDS_PS2_TIGHT", params.rules.tight, kMinLag);
++			g_ram_read_slack = TrialCycles("RGDS_PS2_RAM_SLACK", 2 * params.rules.tight, -1);
++			Console.WriteLn("IOP thread: tight bound %d, RAM reads within %d cycles.", params.rules.tight, static_cast<int>(g_ram_read_slack));
+ 			params.start_frame = g_FrameCount;
+ 			if (params.rules.mask & LagRule::Bit(LagRule::Stream))
+ 				params.sample_streams = SampleDeviceStreams;
+@@ -971,6 +984,8 @@
+ 		return s_idle_spin_ns;
+ 	}
+ 
++	s64 g_ram_read_slack = -1;
++
+ 	std::string FormatStats(const Stats& t, double frames)
+ 	{
+ 		const double f = std::max(frames, 1.0);
+--- a/pcsx2/IopThread/IopThreadVm.h
++++ b/pcsx2/IopThread/IopThreadVm.h
+@@ -327,6 +327,10 @@
+ 	/// One line of the Threaded counters, per frame over the time since the last call, for the OSD. Empty unless
+ 	/// the mode is Threaded.
+ 	std::string OsdStatsLine();
++
++	/// How far behind the EE, in EE cycles, the IOP may be when the EE reads its RAM without a hold. Negative: always hold.
++	/// Set when the thread starts (RGDS_PS2_RAM_SLACK), read by the EE thread.
++	extern s64 g_ram_read_slack;
+ 	/// The same line for a total over `frames` frames, for the run reports.
+ 	std::string FormatStats(const Stats& totals, double frames);
+ 

@@ -86,6 +86,13 @@ inline Banner read_banner(const fs::path& path) {
     if (uint64_t(length) < base + 0x6c) {
         return result;
     }
+    // a 3DS game, card image or .cia: what a DS header would say its banner's place is, is part of a signature here
+    char magic[4]{};
+    file.seekg(std::streamoff(base + 0x100));
+    if (file.read(magic, 4) && (!std::memcmp(magic, "NCCH", 4) || !std::memcmp(magic, "NCSD", 4))) {
+        return result;
+    }
+    file.clear();
     file.seekg(std::streamoff(base + 0x68));
     unsigned char offset[4]{};
     if (!file.read(reinterpret_cast<char*>(offset), 4)) {

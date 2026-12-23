@@ -404,13 +404,35 @@ bool App::nearby_open_to_join() const {
     return fs::exists(o.data / "session/twin-waiting", ec);
 }
 
-// What Join matches: read from the ROM's header once.
+// What Join matches: read from the ROM's header once. A 3DS game's update is part of it, and one no one has tried
+// counts only with an engine that lets any game play together. Empty: not a game to play together.
 std::string App::nearby_game_id(const Game& game) const {
     auto& ids = const_cast<App*>(this)->nearby.game_ids;
     const std::string key = game.path.string();
     auto found = ids.find(key);
     if (found == ids.end()) {
-        found = ids.emplace(key, game.system == "3ds" ? ctr_wireless::game_id(game.path) : nearby::ds_game_id(game.path)).first;
+        std::string id = game.system == "3ds" ? ctr_wireless::game_id(game.path) : nearby::ds_game_id(game.path);
+        if (game.system == "3ds" && !id.empty()) {
+            if (!ctr_wireless::tested(id) && !engine_3ds_has("wireless-any")) {
+                id.clear();
+            } else if (engine_3ds_has("content")) {
+                auto& self = const_cast<App&>(*this);
+                const auto folder = self.library_cache.player_folder(game);
+                if (ctr_content::read_choices(folder / "addons.ini").update) {
+                    // One look at the card for all of its games: the friend waits while a menu asks about each.
+                    const auto roots = ctr_content::roots(game.path);
+                    const auto [updates, first] = self.nearby.updates.try_emplace(roots.front().string());
+                    if (first) {
+                        updates->second = ctr_content::newest_updates(roots, o.data / "cache/3ds-content.tsv");
+                    }
+                    const auto low = uint32_t(std::strtoul(id.substr(3, 8).c_str(), nullptr, 16));
+                    if (const auto update = updates->second.find(low); update != updates->second.end()) {
+                        id = ctr_wireless::id_text(low, update->second);
+                    }
+                }
+            }
+        }
+        found = ids.emplace(key, id).first;
     }
     return found->second;
 }
@@ -424,8 +446,8 @@ bool App::nearby_can_join(const nearby::Person& p) const {
 // The game a friend means, found by header whatever the file is called; null (and `other_version` when this
 // handheld has the game in another version) when there is none here.
 const Game* App::nearby_find_game(const std::string& id, const std::string& title, bool* other_version) {
-    const bool ctr = id.size() == 11 && id.rfind("CTR", 0) == 0;
-    const std::string code = id.substr(0, 4);
+    const bool ctr = ctr_wireless::known(id);
+    const std::string code = id.substr(0, ctr ? 11 : 4); // the game; the rest is its version
     if (other_version) {
         *other_version = false;
     }
@@ -439,7 +461,7 @@ const Game* App::nearby_find_game(const std::string& id, const std::string& titl
             if (mine == id) {
                 return &g;
             }
-            if (!ctr && other_version && mine.rfind(code, 0) == 0) {
+            if (other_version && mine.rfind(code, 0) == 0) {
                 *other_version = true;
             }
         }
@@ -473,7 +495,9 @@ void App::nearby_start_together(const Game& game, const std::string& friend_key)
     if (cc.shade.visible()) {
         cc_close(false);
     }
+    start_together = true;
     play_game(game);
+    start_together = false;
 }
 
 void App::nearby_join_game(const nearby::Person& p) {
@@ -526,8 +550,21 @@ void App::nearby_invite(const std::string& key) {
     if (games.empty()) {
         return notify("No games here.");
     }
-    std::sort(games.begin(), games.end(),
-              [](const Game& a, const Game& b) { return library_title(a.title) < library_title(b.title); });
+    // The 3DS games known to work come first with the DS ones; the others say so until a session with them went well
+    // (the runner notes it in played.tsv).
+    std::set<std::string> played;
+    std::ifstream list(o.player / "nearby/played.tsv");
+    for (std::string line; std::getline(list, line);) {
+        played.insert(line.substr(0, 11));
+    }
+    const auto untried = [&](const Game& g) {
+        const auto id = nearby_game_id(g);
+        return g.system == "3ds" && !ctr_wireless::tested(id) && !played.count(id.substr(0, 11));
+    };
+    std::sort(games.begin(), games.end(), [&](const Game& a, const Game& b) {
+        const bool later = untried(a), other = untried(b);
+        return later != other ? other : library_title(a.title) < library_title(b.title);
+    });
     // Keep the previous invitation at the top of the picker, still requiring both people's consent.
     bool again = false;
     const auto card = nearby.album.find(key);
@@ -539,9 +576,10 @@ void App::nearby_invite(const std::string& key) {
             again = true;
         }
     }
-    std::vector<std::string> names;
+    std::vector<std::string> names, notes;
     for (const auto& g : games) {
         names.push_back((again && names.empty() ? locale.text("Play again") + " · " : "") + library_title(g.title));
+        notes.push_back(untried(g) ? "Not tried yet" : "");
     }
     const std::string name = nearby_name(key);
     if (cc.shade.visible()) {
@@ -564,6 +602,7 @@ void App::nearby_invite(const std::string& key) {
         toast("Waiting for " + name + "…", toast::Severity::Info);
     });
     picker_games = games;
+    picker_notes = std::move(notes);
 }
 
 void App::nearby_play_event(const nearby::Play& play_in, Uint32 now) {
@@ -576,15 +615,22 @@ void App::nearby_play_event(const nearby::Play& play_in, Uint32 now) {
     const bool away = launching && launch_phase == LaunchPhase::Playing;
     if (play.op == "invite") {
         // A game we do not have: they hear so at once, and we get a word.
-        const Game* match = nearby_find_game(play.game, play.title, nullptr);
+        bool other_version = false;
+        const Game* match = nearby_find_game(play.game, play.title, &other_version);
         if (match && !game_allowed(*match)) {
             nearby_send_play(play.key, "no", play.game, play.title);
             return;
         }
         if (!match) {
-            nearby_send_play(play.key, "missing", play.game, play.title);
+            // A 3DS game that is here with another update: the answer's title, which older handhelds do not read, says
+            // which, so that the friend hears it too.
+            const bool update = other_version && ctr_wireless::known(play.game);
+            nearby_send_play(play.key, "missing", play.game, update ? play.game.substr(0, 11) : play.title);
             if (!away) {
-                toast(play.title + " is not in your library", toast::Severity::Info);
+                toast(update          ? name + " has another version of the game. Both need the same update."
+                      : other_version ? play.title + " is a different version here"
+                                      : play.title + " is not in your library",
+                      toast::Severity::Info);
             }
             return;
         }
@@ -611,7 +657,10 @@ void App::nearby_play_event(const nearby::Play& play_in, Uint32 now) {
                 nearby_start_together(*game, play.key);
             }
         } else if (play.op == "missing") {
-            toast(name + " needs the game first", toast::Severity::Warning);
+            const bool update = ctr_wireless::known(asked.game) && play.title == asked.game.substr(0, 11);
+            toast(name + (update ? " has another version of the game. Both need the same update."
+                                 : " needs the game first"),
+                  toast::Severity::Warning);
         } else {
             toast(name + " said not now", toast::Severity::Info);
         }

@@ -8,6 +8,8 @@ void App::show_picker(std::string title, std::vector<std::string> options, int s
     picker_title = std::move(title);
     picker_options = std::move(options);
     picker_games.clear();
+    picker_notes.clear();
+    picker_note.clear();
     picker_selected = picker_focus = std::clamp(selected, 0, std::max(0, int(picker_options.size()) - 1));
     picker_apply = std::move(apply);
     picker_detail = picker_storage = false;
@@ -700,7 +702,18 @@ void App::render_picker_rows(SDL_Renderer* r, int top) {
         }
         const int text_left = palette ? 148 : layout || swatch ? 98 : icon ? 102 : 58;
         const int text_trim = palette ? 184 : layout || swatch ? 134 : icon ? 138 : 94;
-        label(r, picker_options[i], text_left + dx, row + (stride - 30) / 2, 22, "ink", width - text_trim);
+        int room = width - text_trim, size = 22;
+        if (size_t(i) < picker_notes.size() && !picker_notes[size_t(i)].empty()) { // whole; the name gives way
+            const auto note = locale.text(picker_notes[size_t(i)]);
+            const int wide = std::min(room * 3 / 5, label_width(note, 16, false));
+            raw_label(r, note, text_left + dx + room - wide, centred_label_y(note, 16, row + (stride - 2) / 2), 16,
+                      "muted", wide + 2);
+            room -= wide + 12;
+            while (size > 16 && label_width(picker_options[size_t(i)], size) > room) {
+                size -= 2;
+            }
+        }
+        label(r, picker_options[i], text_left + dx, row + (stride - 8 - size) / 2, size, "ink", room);
         if (i == picker_selected) {
             ui_icon(r, SettingsIcon::Check, 40 + width - 29 + dx, row + (stride - 6) / 2, 22, "accent");
         } else {

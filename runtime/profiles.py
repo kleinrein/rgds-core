@@ -126,6 +126,7 @@ def plan_paths(plan):
         if at == 0 or command[at - 1] not in ('--art', '--shared-cheats'): yield 'command', str(part)
     yield 'cwd', str(plan.get('cwd', ''))
     for key, value in plan['env'].items():
+        if key == 'RGDS_CHEAT_SHARED': continue
         for part in str(value).split(':'):
             yield key, part
 

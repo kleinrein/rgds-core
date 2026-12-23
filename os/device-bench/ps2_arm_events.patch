@@ -1,0 +1,25 @@
+--- a/pcsx2/R5900.cpp
++++ b/pcsx2/R5900.cpp
+@@ -1,6 +1,8 @@
+ // SPDX-FileCopyrightText: 2002-2026 PCSX2 Dev Team
+ // SPDX-License-Identifier: GPL-3.0+
+ 
++#include <algorithm>
++#include <cstdlib>
+ #include "Common.h"
+ #include "GSPace.h"
+ 
+@@ -47,7 +49,12 @@
+ 
+ R5900cpu *Cpu = NULL;
+ 
+-static constexpr uint eeWaitCycles = IopThread::kEeWaitCycles;
++// The longest the EE runs without an event test. It was this short to let the IOP run; with a thread of its own the IOP
++// needs only its lag bound looked at. RGDS_PS2_EVENT_CYCLES sets it, up to half the tight bound.
++static const uint eeWaitCycles = [] {
++	const char* text = std::getenv("RGDS_PS2_EVENT_CYCLES");
++	return static_cast<uint>(text ? std::clamp<int>(std::atoi(text), IopThread::kEeWaitCycles, IopThread::kDefaultLag / 2) : IopThread::kEeWaitCycles);
++}();
+ 
+ bool eeEventTestIsActive = false;
+ u8 eeFastForwardKind = 0;

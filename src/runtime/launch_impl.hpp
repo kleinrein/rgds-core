@@ -268,10 +268,12 @@ public:
 struct Outcome {
     int code = 0;
     std::optional<SwitchGame> next;
+    bool saved = false; // a checkpoint to come back to
+    bool again = false; // the same start once more: the GPU was reset under it
 };
 
 inline Outcome run_once(std::string core, const fs::path& app, const fs::path& data, const fs::path& rom_in,
-                        int handoff, bool fresh_start, direct_display::DirectDisplay& display) {
+                        int handoff, bool fresh_start, bool asked, direct_display::DirectDisplay& display) {
     make_dirs(data);
     auto player = player_root(data);
     auto marker = data / "session/core.json";
@@ -294,9 +296,21 @@ inline Outcome run_once(std::string core, const fs::path& app, const fs::path& d
     Plan plan;
     std::string failure; // the runtime error engine_log.finish records
     std::unique_ptr<PowerBoost> boost;
+    std::unique_ptr<GpuProfiling> gpu_load;
     std::unique_ptr<PlayLink> link;
+    const auto trying = player / "library" / game_key(original_rom) / "addons.trying";
 
     auto cleanup = [&] {
+        try {
+            const bool counts = menu && menu->played_seconds() >= together::LONG_ENOUGH;
+            if (counts && env_has(plan.env, "RGDS_PLAY_LINK")) {
+                together::finish(player, core, original_rom, env_get(plan.env, "RGDS_CTR_WIRELESS"),
+                                 read_fields(menu->side(".net")), iso_timestamp(started).value_or(0), wall_time());
+            }
+        } catch (const std::exception& error) {
+            std::cerr << "Could not remember the session: " << error.what() << std::endl;
+        }
+        gpu_load.reset();
         link.reset();
         boost.reset(); // Balanced's own clocks again, before the launcher draws (a held game keeps no boost)
         if (inputs) {
@@ -364,6 +378,7 @@ inline Outcome run_once(std::string core, const fs::path& app, const fs::path& d
             write_record(marker, record);
         }
         quick_resume::invalidate(player);
+        fresh_start = fresh_start || together::starts_over(player, core, original_rom, asked);
         // A game held behind Home comes back if it is this one; anything else ends it first (its RAM and GPU).
         auto held = held_game::find(data);
         if (held &&
@@ -372,10 +387,24 @@ inline Outcome run_once(std::string core, const fs::path& app, const fs::path& d
             held.reset();
         }
         auto rom = resolve_rom(rom_in, data, core);
-        save_guard::protect(player, core, rom, original_rom, app.filename().string());
+        std::string content = "plain"; // the update and mods of a 3DS game
+        if (core == PLAY_CORE && system_of(original_rom) == "3ds") {
+            const bool wireless = wireless_3ds(data, rom, false);
+            if (!wireless && asks_nothing(player) && is_file(trying)) {
+                ::setenv("RGDS_CTR_PLAIN", "1", 1); // the launcher offers this to everyone else
+            }
+            content = chosen_3ds_set(data, rom, original_rom, fresh_start, wireless).id();
+        }
+        save_guard::protect(player, core, rom, original_rom,
+                            app.filename().string() + (content == "plain" ? "" : "-" + content));
         plan = launch_plan(core, app, data, rom, true, original_rom, fresh_start);
         check_plan(plan, data, player, core);
+        if (content != "plain") {
+            make_dirs(trying.parent_path());
+            atomic_write(trying, content + "\n"); // still there at the next start: the game stopped at once
+        }
         boost = std::make_unique<PowerBoost>(app, data, PowerBoost::wanted(plan));
+        gpu_load = std::make_unique<GpuProfiling>(env_get(plan.env, "RGDS_3DS_AUTO") == "1");
         engine_log.command = plan.command;
         engine_log.cwd = plan.cwd;
         auto overlay =
@@ -467,7 +496,16 @@ inline Outcome run_once(std::string core, const fs::path& app, const fs::path& d
                 options.env = &plan.env;
                 options.capture_stdout = true;
                 options.pass_fds = inherited;
-                options.preexec = preexec;
+                options.preexec = [&preexec] {
+                    // When memory runs out the kernel ends the game, not the launcher.
+                    if (int fd = ::open("/proc/self/oom_score_adj", O_WRONLY | O_CLOEXEC); fd >= 0) {
+                        (void)!::write(fd, "500", 3);
+                        ::close(fd);
+                    }
+                    if (preexec) {
+                        preexec();
+                    }
+                };
                 spawned = Child::spawn(plan.command, options);
             }
             engine_log.start(spawned->stdout_fd);
@@ -482,6 +520,7 @@ inline Outcome run_once(std::string core, const fs::path& app, const fs::path& d
                                               plan.env, std::move(inputs), held_game::holdable(core, original_rom));
         }
         double checkpoint_at = *began;
+        bool tried = false;
         bool gpu_reset = false;
         bool kms = env_get(plan.env, "SDL_VIDEODRIVER") == "KMSDRM";
         while (!child->poll() && !menu->parked) {
@@ -499,6 +538,10 @@ inline Outcome run_once(std::string core, const fs::path& app, const fs::path& d
                 record_playtime(player, original_rom, accumulated + menu->played_seconds(), sessions + 1, started,
                                 menu->played_seconds());
                 checkpoint_at = monotonic();
+            }
+            if (!tried && menu->played_seconds() >= 60) {
+                unlink_missing_ok(trying);
+                tried = true;
             }
             check_interrupt();
             // Sleep until the menu needs time, something it watches wakes, the engine ends, or a checkpoint is due.
@@ -537,8 +580,18 @@ inline Outcome run_once(std::string core, const fs::path& app, const fs::path& d
         if (port) {
             result = port->port_result(result);
         }
+        if (result == 0 || menu->forced || gpu_reset) {
+            unlink_missing_ok(trying); // the player closed it, or the start itself went wrong
+        }
+        if (menu->closed_for_memory()) {
+            write_fields(player / "resume/memory.ini", OrderedFields{{"schema", "1"},
+                                                                     {"rom", original_rom.string()},
+                                                                     {"core", core},
+                                                                     {"time", std::to_string((long long)wall_time())}});
+        }
         if (gpu_reset) {
             outcome.code = 76; // the same engine again (run() keeps the display state)
+            outcome.again = true;
         } else if (result == 1 &&
                    std::find(plan.command.begin(), plan.command.end(), "--load-state") != plan.command.end() &&
                    engine_log.state_refused > 0) {
@@ -546,6 +599,9 @@ inline Outcome run_once(std::string core, const fs::path& app, const fs::path& d
             std::cerr << core << " refused the resume point; starting the game without it" << std::endl;
             outcome.code = 77;
         } else {
+            if (result == 4 && plan.env.count("RGDS_CTR_CONTENT")) { // the engine's word for it (content_open)
+                launch_message(data, "An update or mod does not fit this game. Turn it off in Updates & mods.");
+            }
             if (result) {
                 std::cerr << core << " exited with code " << result << ". Diagnostics: " << engine_log.path.string()
                           << std::endl;
@@ -568,8 +624,10 @@ inline Outcome run_once(std::string core, const fs::path& app, const fs::path& d
                 outcome.next = chosen;
             } else if (result == 0 && menu->restart && menu->restart_same_core) {
                 outcome.code = 76;
+                outcome.saved = !menu->keeps_no_checkpoints();
             } else if (result == 0 && menu->restart) {
                 outcome.code = menu->reset_state ? 77 : 75;
+                outcome.saved = !menu->reset_state && !menu->keeps_no_checkpoints();
             } else {
                 outcome.code = result >= 0 ? result : 128 - result;
             }
@@ -581,6 +639,7 @@ inline Outcome run_once(std::string core, const fs::path& app, const fs::path& d
         if (child && !child->poll()) {
             stop_proc(*child, 5);
         }
+        unlink_missing_ok(trying);
         outcome = Outcome{143, std::nullopt};
     } catch (const std::exception& error) {
         failure = error.what();
@@ -606,6 +665,8 @@ inline int run_games(std::string core, const fs::path& app, const fs::path& data
     auto start_fresh = getenv_opt("RGDS_START_FRESH");
     ::unsetenv("RGDS_START_FRESH");
     bool fresh_start = start_fresh.value_or("") == "1";
+    // It asked the player and heard Continue: again this launch only.
+    bool asked = getenv_opt("RGDS_FORCE_AUTOLOAD").value_or("") == "1";
     bool switching = false;
     while (true) {
         auto previous_autoload = getenv_opt("RGDS_FORCE_AUTOLOAD");
@@ -614,13 +675,18 @@ inline int run_games(std::string core, const fs::path& app, const fs::path& data
             if (switching) {
                 ::setenv("RGDS_FORCE_AUTOLOAD", "1", 1);
             }
-            result = run_once(core, app, data, rom, handoff, fresh_start, display);
+            result = run_once(core, app, data, rom, handoff, fresh_start, asked, display);
         } catch (...) {
             set_env("RGDS_FORCE_AUTOLOAD", previous_autoload);
             throw;
         }
         set_env("RGDS_FORCE_AUTOLOAD", previous_autoload);
         handoff = -1;
+        if (result.again) {
+            continue;
+        }
+        ::unsetenv("RGDS_CTR_PLAIN"); // Start without updates and mods: that start only
+        asked = false;
         if (result.next) {
             core = result.next->core;
             rom = result.next->rom;
@@ -632,8 +698,8 @@ inline int run_games(std::string core, const fs::path& app, const fs::path& data
             return result.code;
         }
         fresh_start = result.code == 77;
-        // 75/76 saved a checkpoint to come back to: resume it whatever Auto load says.
-        switching = result.code == 75 || result.code == 76;
+        // A checkpoint saved to come back to is resumed whatever Auto load says; a session keeps none.
+        switching = result.saved;
         // 76: the same engine with another renderer (3D resolution change).
         if (fresh_start || result.code == 76) {
             continue;

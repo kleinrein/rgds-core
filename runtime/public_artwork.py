@@ -181,6 +181,9 @@ def rom_identity(path):
             system = COLOUR_LISTS.get((system, Path(entries[0].filename).suffix.lower()), system)
     else:
         with path.open("rb") as stream:
+            if system == "3ds" and path.suffix.lower() == ".cia":  # the program comes after its tickets
+                import ctr_content
+                stream.seek(ctr_content.game_ncch(path)[0])
             header = stream.read(0x4200 if system == "3ds" else 0xB0)
         name = path.stem
         system = COLOUR_LISTS.get((system, path.suffix.lower()), system)

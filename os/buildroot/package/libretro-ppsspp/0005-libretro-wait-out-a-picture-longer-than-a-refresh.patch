@@ -1,0 +1,62 @@
+libretro: wait out a picture that lasts longer than a refresh.
+
+retro_run comes back once a picture, not once a refresh (frame duplication is off, or frame skip is on). The rest of a
+picture's time is left to FrameTiming::PostSubmit(), which only the standalone app calls, so a 30 fps game ran at twice
+its speed: Vice City Stories gave a picture every 16.7 ms on the RG DS Plus, and Bomberman was reported as far too fast.
+A 60 fps picture stays with the frontend and the panel's refresh: a second clock there would miss a refresh now and
+then. A frontend cannot do this wait instead: PPSSPP then takes itself for late and leaves every other picture undrawn.
+Not while the frontend says it fast-forwards.
+
+--- a/Core/HLE/sceDisplay.cpp
++++ b/Core/HLE/sceDisplay.cpp
+@@ -456,7 +456,9 @@
+ 			// If we're ending the frame here, we'll defer the sleep until after the command buffers
+ 			// have been handed off to the render thread, for some more overlap.
+ 			if (endOfFrame) {
+-				g_frameTiming.DeferWaitUntil(nextFrameTime, &curFrameTime);
++				// A 60 fps picture is timed by the frontend and its panel; a longer one only here.
++				if (scaledTimestep > 1.5f * (float)timePerVblank)
++					g_frameTiming.DeferWaitUntil(nextFrameTime, &curFrameTime);
+ 			} else {
+ 				WaitUntil(curFrameTime, nextFrameTime, "display-wait");
+ 				curFrameTime = time_now_d();  // I guess we could also just set it to nextFrameTime...
+--- a/libretro/libretro.cpp
++++ b/libretro/libretro.cpp
+@@ -27,6 +27,7 @@
+ #include "Core/Config.h"
+ #include "Core/ConfigValues.h"
+ #include "Core/Core.h"
++#include "Core/FrameTiming.h"
+ #include "Core/HLE/sceCtrl.h"
+ #include "Core/HLE/sceUtility.h"
+ #include "Core/HLE/__sceAudio.h"
+@@ -1358,6 +1359,7 @@
+    std::atomic<EmuThreadState> emuThreadState(EmuThreadState::DISABLED);
+ 
+    static std::thread emuThread;
++   static std::atomic<bool> fastForwarding(false);
+    static void EmuFrame()
+    {
+       ctx->SetRenderTarget();
+@@ -1404,6 +1406,11 @@
+          draw->EndFrame();
+          draw->Present(Draw::PresentMode::FIFO);
+       }
++
++      // The rest of a picture's time, as NativeFrame does it: retro_run comes back once a picture, however many
++      // refreshes that is, and no frontend can tell.
++      if (!fastForwarding)
++         g_frameTiming.PostSubmit();
+    }
+ 
+    static void EmuThreadFunc()
+@@ -1757,6 +1764,9 @@
+       check_dynamic_variables(PSP_CoreParameter());
+ 
+    retro_input();
++
++   bool fast = false;
++   fastForwarding = environ_cb(RETRO_ENVIRONMENT_GET_FASTFORWARDING, &fast) && fast;
+ 
+    if (useEmuThread)
+    {

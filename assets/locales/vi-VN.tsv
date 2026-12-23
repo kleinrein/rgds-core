@@ -2332,6 +2332,7 @@ Press a button for loading	Nhấn nút dùng để tải
 Saves the same checkpoint as the game menu, without opening it.	Lưu cùng trạng thái như menu trò chơi mà không cần mở menu.
 While playing, hold the button for half a second to load.	Khi đang chơi, giữ nút nửa giây để tải.
 Could not load	Không thể tải
+Made with other updates or mods	Được lưu với bản cập nhật hoặc mod khác
 No checkpoint yet	Chưa có trạng thái
 This game keeps no checkpoints	Trò chơi này không lưu trạng thái
 Stick calibration	Hiệu chỉnh cần analog
@@ -2497,3 +2498,97 @@ Local wireless and online play for this game	Chơi không dây cục bộ và tr
 Play on alone or return home	Chơi tiếp một mình hoặc về trang chủ
 Start again from the game's own save	Bắt đầu lại từ bản lưu của trò chơi
 Start the game with these settings	Mở trò chơi với các cài đặt này
+Detail distance	Khoảng cách chi tiết
+Battle	Trận đấu
+Weak to	Yếu trước
+Not hurt by	Miễn nhiễm
+Resists	Kháng
+Power (move)	Uy lực
+Attack (stat)	Tấn công
+Defence (stat)	Phòng thủ
+Speed (stat)	Tốc độ
+Sp. Atk	T.C. ĐB
+Sp. Def	P.T. ĐB
+Egg	Trứng
+Pokédex	Pokédex
+Close companion	Đóng
+Your team shows up here once the game has loaded it.	Đội của bạn hiện ở đây khi trò chơi đã tải xong.
+The other side shows up here when a battle starts.	Đối thủ hiện ở đây khi trận đấu bắt đầu.
+Could not open the companion. Your game is unchanged.	Không mở được trợ thủ. Trò chơi không thay đổi.
+This companion opens when its game runs with DSCore.	Trợ thủ này mở khi trò chơi chạy bằng DSCore.
+Updates & mods	Bản cập nhật và mod
+Game update	Bản cập nhật trò chơi
+Extra content	Nội dung bổ sung
+Add files	Thêm tệp
+1 mod	1 mod
+{0} mods	{0} mod
+Can't be used	Không dùng được
+This file is encrypted. Copy the decrypted file instead.	Tệp này đã được mã hóa. Hãy sao chép tệp đã giải mã.
+This file is damaged. Copy it again.	Tệp này bị hỏng. Hãy sao chép lại.
+There is nothing in this mod the game can use.	Mod này không có gì mà trò chơi dùng được.
+Send an update, extra content or a mod for this game from your phone, or put it on the card.	Gửi bản cập nhật, nội dung bổ sung hoặc mod cho trò chơi này từ điện thoại, hoặc đặt vào thẻ.
+Fixes and changes the maker released after the game.	Các bản sửa lỗi và thay đổi do nhà phát triển phát hành sau trò chơi.
+Extra levels, characters or items made for this game.	Màn chơi, nhân vật hoặc vật phẩm bổ sung cho trò chơi này.
+A change made by fans. Turn it off if the game acts up.	Thay đổi do người hâm mộ làm. Hãy tắt nếu trò chơi gặp trục trặc.
+Saves made with the update may not work without it.	Bản lưu tạo khi có bản cập nhật có thể không dùng được nếu thiếu nó.
+Update added to {0}	Đã thêm bản cập nhật vào {0}
+Extra content added to {0}	Đã thêm nội dung bổ sung vào {0}
+Mod added to {0}. Turn it on in Updates & mods.	Đã thêm mod vào {0}. Bật nó trong Bản cập nhật và mod.
+Continue as it was	Tiếp tục như cũ
+Start with the new files	Bắt đầu với các tệp mới
+You left off with other updates or mods. Your in-game saves are kept either way.	Lần trước bạn chơi với bản cập nhật hoặc mod khác. Bản lưu trong trò chơi vẫn được giữ dù chọn cách nào.
+Start without updates and mods	Bắt đầu không có bản cập nhật và mod
+This game's update or mods are missing. Open Updates & mods in Game options.	Thiếu bản cập nhật hoặc mod của trò chơi này. Mở Bản cập nhật và mod trong Tùy chọn trò chơi.
+An update or mod does not fit this game. Turn it off in Updates & mods.	Bản cập nhật hoặc mod không hợp với trò chơi này. Hãy tắt trong Bản cập nhật và mod.
+This save point was made with other updates or mods. Your game goes on.	Trạng thái này được lưu với bản cập nhật hoặc mod khác. Trò chơi vẫn tiếp tục.
+You played together after this point.	Các bạn đã chơi cùng nhau sau thời điểm này.
+Your codes	Mã của bạn
+This code can't be used here.	Không dùng được mã này ở đây.
+Cheats were turned off because the game stopped.	Đã tắt mã gian lận vì trò chơi bị dừng.
+No cheats were found for this game. Send a code file from Updates & mods in Game options.	Không tìm thấy mã gian lận cho trò chơi này. Gửi tệp mã từ Bản cập nhật và mod trong Tùy chọn trò chơi.
+Automatic picks the sharpest picture the game can keep up with.	Tự động chọn hình ảnh sắc nét nhất mà trò chơi vẫn chạy kịp.
+Not tried yet	Chưa thử
+Fast-forward is off while you play together.	Tua nhanh bị tắt khi các bạn chơi cùng nhau.
+Memory is low. Saving your game…	Sắp hết bộ nhớ. Đang lưu trò chơi…
+Memory ran low, so your game was saved.	Bộ nhớ sắp hết nên trò chơi đã được lưu.
+Memory is low. Save in the game now.	Sắp hết bộ nhớ. Hãy lưu trong trò chơi ngay.
+Fill screen	Lấp đầy màn hình
+In 3D scenes	Trong cảnh 3D
+Top image	Hình phía trên
+Border	Đường viền
+Use Bezel	Dùng viền máy
+Solid color	Một màu
+Choose PNG	Chọn PNG
+Top	Trên
+Bottom	Dưới
+Center	Giữa
+Camera and tilt speed	Tốc độ camera và nghiêng
+Stick dead zone	Vùng chết của cần analog
+Invert camera and tilt	Đảo camera và nghiêng
+Horizontal	Ngang
+Vertical	Dọc
+Directions	Hướng
+C-Stick	C-Stick
+D-pad	Nút điều hướng
+Tilt with left stick	Nghiêng bằng cần trái
+C-Stick with ABXY	C-Stick bằng ABXY
+Disabled	Đã tắt
+Reset display	Đặt lại hiển thị
+Reset controls	Đặt lại điều khiển
+3DS controls	Điều khiển 3DS
+Position and borders	Vị trí và đường viền
+Restore defaults?	Khôi phục mặc định?
+Border image	Hình đường viền
+Could not save 3DS settings	Không thể lưu cài đặt 3DS
+Could not load border image	Không thể tải hình đường viền
+Add PNGs to frames/3ds	Thêm tệp PNG vào frames/3ds
+Fills the screen from the next start of the game	Lấp đầy màn hình từ lần mở trò chơi tiếp theo
+3DS engine	Bộ giả lập 3DS
+Not enough space on the card.	Thẻ không đủ dung lượng.
+Hosting	Chủ phòng
+No emulator for 3DS games is installed on this handheld.	Máy này chưa có trình giả lập trò chơi 3DS.
+This file is for another game: {0}	Tệp này dành cho trò chơi khác: {0}
+This file is for another game.	Tệp này dành cho trò chơi khác.
+The game stopped last time with updates or mods on. Without them it starts from the title screen. Your in-game saves are kept.	Lần trước trò chơi đã dừng khi đang bật bản cập nhật hoặc mod. Nếu không có chúng, trò chơi bắt đầu từ màn hình tiêu đề. Bản lưu trong trò chơi vẫn được giữ.
+The update or mods you left off with are gone. Your in-game saves are kept.	Bản cập nhật hoặc mod bạn dùng lần trước không còn nữa. Bản lưu trong trò chơi vẫn được giữ.
+{0} has another version of the game. Both need the same update.	{0} có phiên bản khác của trò chơi. Cả hai cần cùng một bản cập nhật.

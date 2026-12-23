@@ -10,6 +10,8 @@ DSCore starts those as DS games.
 import contextlib, os, zipfile
 from pathlib import Path
 
+import ctr_content
+
 SUFFIXES = ('.nds', '.dsi', '.srl', '.cia')
 DSIWARE_HIGH = 0x00030004
 CIA_HEADER = 0x2020
@@ -25,6 +27,16 @@ BIOS_FILES = {
 }
 NEEDS_BIOS = 'DSiWare needs the DS and DSi BIOS files in the BIOS folder'
 ENCRYPTED = 'This .cia is encrypted: copy the decrypted DSiWare file instead'
+
+
+def cia_shelf(path):
+    """Where a .cia belongs under roms, by its title: DSiWare with the DS games, a 3DS game with those, and what a 3DS
+    game adds to itself (updates, extra content) in their updates folder."""
+    cia = ctr_content.read_cia(path)
+    high = cia.title >> 32 if cia else 0
+    # DSi titles: 00030004 from a DSi, with this bit on a 3DS. A title nobody can read stays where a .cia always went.
+    if not high or high == DSIWARE_HIGH or high & 0x8000: return 'nds'
+    return '3ds' if cia.kind == ctr_content.GAME else '3ds/updates'
 
 
 class Unreadable(ValueError):

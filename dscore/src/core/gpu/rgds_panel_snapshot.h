@@ -99,6 +99,16 @@ public:
     cv_.wait(lk, [&] { return done_[0] == posted_[0] && done_[1] == posted_[1]; });
   }
 
+  // Panels of another size; only after wait_all(), with no writer at the gate.
+  void resize(u32 rows, u32 pitch) {
+    std::lock_guard<std::mutex> lk(m_);
+    rows_ = rows;
+    pitch_ = pitch;
+    for (auto& r : read_) {
+      r.store(rows, std::memory_order_relaxed);
+    }
+  }
+
   // Before writing rows below y1 of screen s: until the copy has read them.
   void gate(int s, u32 y1) {
     while (read_[s].load(std::memory_order_acquire) < y1) {
@@ -156,7 +166,7 @@ private:
     }
   }
 
-  const u32 rows_, pitch_;
+  u32 rows_, pitch_;                // changed by resize(), while the copier is idle
   std::atomic<u32> read_[kScreens]; // rows of the source the screen's current copy has read (rows_ when none runs)
   std::mutex m_;
   std::condition_variable cv_;

@@ -53,6 +53,7 @@
 #include "frontend/achievement_toast.hpp"
 #include "frontend/evdev_pad.hpp"
 #include "frontend/stick_buttons.hpp"
+#include "frontend/time_stretch.hpp"
 #include "frontend/touch_marks.hpp"
 #include "ui/colour.hpp"
 #include "ui/frame.hpp"
@@ -87,6 +88,7 @@
 #include <map>
 #include <mutex>
 #include <sstream>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -1215,9 +1217,25 @@ int main(int argc, char** argv) {
     const int pacing = paced_env ? std::atoi(paced_env) : self_paced ? 1 : o.system == "dc" ? 2 : 0;
     const bool core_paced = pacing == 1;
     const char* limit_env = std::getenv("RGDS_PLAY_FRAME_LIMIT");
-    const bool frame_limit = !limit_env || std::atoi(limit_env) != 0;
+    const int limit_mode = limit_env ? std::atoi(limit_env) : 1;
+    const bool frame_limit = limit_mode != 0;
+    // 2: frames may make up for a slow one, up to this many behind. A PS2 game that draws every third frame does nearly
+    // all its work in that one; holding the two light ones to a whole refresh each lost what the heavy one overran.
+    const int limit_debt = limit_mode == 2 ? 6 : 2;
     double limit_at = 0; // when the next self-paced frame may start, in seconds of the performance counter
     double pass_at = 0;  // when the last self-paced frame started, same clock
+    // RGDS_PLAY_STRETCH=1: a self-paced game that runs slow plays its sound slower at the same pitch instead of leaving
+    // gaps in it (time_stretch.hpp).
+    const char* stretch_env = std::getenv("RGDS_PLAY_STRETCH");
+    std::optional<TimeStretch> stretch;
+    if (stream && core_paced && stretch_env && std::atoi(stretch_env) != 0) {
+        stretch.emplace(stream_rate);
+    }
+    SoundPace sound_pace(0.1);
+    std::vector<int16_t> stretched;
+    double sound_at = 0;                      // when the last sound was made, in seconds of the performance counter
+    int gaps = 0;                             // debug: passes that found nothing left to play
+    double game_time = 0, game_time_from = 0; // debug: the game's time by its sound, and when that count began
 
     // On its own on the RG DS the pad is read and grabbed directly. Under RG
     // DS Core it stays shared: the runtime watches it for Home.
@@ -1757,6 +1775,7 @@ int main(int argc, char** argv) {
                                       SDL_GameControllerGetAxis(pad, SDL_CONTROLLER_AXIS_RIGHTX),
                                       SDL_GameControllerGetAxis(pad, SDL_CONTROLLER_AXIS_RIGHTY));
         }
+        session.core().set_fast_forward(fast);
         // PPSSPP keeps the game's time itself and a frame from it waits until the next is ready: holding it back here to
         // steer the sound queue only repeats a picture, one frame in twenty in OutRun 2006's 60 fps menus.
         if (core_paced && !held && !fast) {
@@ -1769,8 +1788,8 @@ int main(int argc, char** argv) {
                 const double clock = double(SDL_GetPerformanceCounter()) / frequency;
                 // A pass that already took about a whole frame was timed by the refresh: follow the panel, not the
                 // clock, or a panel a little faster than the game drifts ahead until a sleep misses a refresh.
-                const bool refresh_paced = pass_at > 0 && clock - pass_at >= frame_seconds - 0.002;
-                if (limit_at <= 0 || refresh_paced || clock - limit_at > frame_seconds * 2) {
+                const bool refresh_paced = limit_mode != 2 && pass_at > 0 && clock - pass_at >= frame_seconds - 0.002;
+                if (limit_at <= 0 || refresh_paced || clock - limit_at > frame_seconds * limit_debt) {
                     limit_at = clock; // the first frame, the refresh's pace, or the game fell behind: from now
                 }
                 // up to 2 ms early, so a pass the refresh already timed never sleeps past the next refresh
@@ -1796,6 +1815,7 @@ int main(int argc, char** argv) {
                 session.companion()->set_shown(!stereo && (second == SecondCompanion || second == SecondSwap));
             }
             session.frame(pressed);
+            size_t heard = 0; // sound the frame made, in samples
             rumble(std::max(session.core().rumble(), session.companion() ? session.companion()->machine_click() : 0.f));
             owed -= frame_seconds;
             // A game can change its sound resolution (and so its rate) while it runs.
@@ -1803,23 +1823,47 @@ int main(int argc, char** argv) {
                 stream_rate = session.audio_rate();
                 SDL_FreeAudioStream(stream);
                 stream = SDL_NewAudioStream(AUDIO_S16SYS, 2, int(stream_rate), have.format, have.channels, have.freq);
+                if (stretch) {
+                    stretch.emplace(stream_rate);
+                }
             }
             if (stream) {
                 size_t n = session.audio(samples.data(), samples.size() / 2);
+                heard = n;
                 if (debug) {
                     for (size_t i = 0; i < n * 2; ++i) {
                         peak = std::max(peak, std::abs(int(samples[i])));
                     }
                 }
                 if (debug && session.frames() % 60 == 0) {
-                    std::fprintf(stderr, "rgds-play: sound queue %u bytes, game %u Hz, peak %d, device %d\n",
-                                 SDL_GetQueuedAudioSize(audio), stream_rate, peak,
-                                 int(SDL_GetAudioDeviceStatus(audio)));
+                    std::fprintf(stderr, "rgds-play: sound queue %u bytes, game %u Hz, peak %d, device %d, gaps %d\n",
+                                 SDL_GetQueuedAudioSize(audio), stream_rate, peak, int(SDL_GetAudioDeviceStatus(audio)),
+                                 gaps);
                     peak = 0;
                 }
                 // Nothing steers a self-paced game's queue, so what a stall leaves in it is dropped: sound on time.
-                const bool too_late = pacing != 0 && audio && SDL_GetQueuedAudioSize(audio) > target_queue * 3;
-                if (n && !fast && !too_late) {
+                const Uint32 queued = audio ? SDL_GetQueuedAudioSize(audio) : 0;
+                const bool too_late = pacing != 0 && queued > target_queue * (stretch ? 6 : 3);
+                if (debug && queued == 0) {
+                    ++gaps;
+                    std::fprintf(stderr, "rgds-play: silence at frame %llu\n", (unsigned long long)session.frames());
+                }
+                if (stretch) {
+                    const double at = double(SDL_GetPerformanceCounter()) / double(SDL_GetPerformanceFrequency());
+                    if (fast || too_late) {
+                        stretch->clear();
+                    } else {
+                        const double left =
+                            double(queued) / (have.freq * have.channels * SDL_AUDIO_BITSIZE(have.format) / 8);
+                        stretch->put(samples.data(), n);
+                        stretched.clear();
+                        stretch->take(sound_pace.speed(double(n) / stream_rate, at - sound_at, left), stretched);
+                        if (!stretched.empty()) {
+                            SDL_AudioStreamPut(stream, stretched.data(), int(stretched.size() * 2));
+                        }
+                    }
+                    sound_at = at;
+                } else if (n && !fast && !too_late) {
                     SDL_AudioStreamPut(stream, samples.data(), int(n * 4));
                 }
                 int ready;
@@ -1834,7 +1878,21 @@ int main(int argc, char** argv) {
             } else {
                 // No sound device or converter: the core's sound still has to go somewhere, or a libretro core's
                 // buffer grows by ~11 MB a minute until the game runs out of memory.
-                while (session.audio(samples.data(), samples.size() / 2) > 0) {}
+                while (const size_t n = session.audio(samples.data(), samples.size() / 2)) {
+                    heard += n;
+                }
+            }
+            if (debug) {
+                // The game's own speed: a self-paced core's sound is as long as the time it ran.
+                const double at = double(SDL_GetPerformanceCounter()) / double(SDL_GetPerformanceFrequency());
+                game_time += double(heard) / session.audio_rate();
+                if (game_time_from <= 0 || at - game_time_from >= 5) {
+                    if (game_time_from > 0) {
+                        std::fprintf(stderr, "rgds-play: speed %.3f by the sound, %llu frames\n",
+                                     game_time / (at - game_time_from), (unsigned long long)session.frames());
+                    }
+                    game_time = 0, game_time_from = at;
+                }
             }
         }
 
@@ -1926,6 +1984,21 @@ int main(int argc, char** argv) {
         const bool one_window = lower.renderer == upper.renderer;
         const bool shooting = !shots.empty() && session.frames() >= next_shot;
         Canvas shot_top, shot_bottom;
+        // PS2: a game that draws every third refresh leaves most passes with nothing new on either screen. Drawing and
+        // presenting those anyway costs the GPU and waits for the panel. Never more than three in a row, so what the
+        // runtime draws into the frames (its volume bar, a message) still shows at once.
+        static uint64_t presented = 0;
+        static int passed_over = 0;
+        static bool marked = false;
+        const uint64_t pictures = session.core().pictures();
+        if (limit_mode == 2 && core_paced && pictures && pictures == presented && passed_over < 3 && !held && !fast &&
+            !stereo && !shooting && !companion_new && !marked && touch_marks.empty() && !toast.busy()) {
+            ++passed_over;
+            continue;
+        }
+        presented = pictures;
+        passed_over = 0;
+        marked = !touch_marks.empty();
         // Each window in turn with its own context bound: cleared, drawn, read for a shot, presented.
         for (Panel* window : {&upper, &lower}) {
             if (window == &lower && one_window) {

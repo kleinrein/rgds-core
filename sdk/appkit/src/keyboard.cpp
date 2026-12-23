@@ -176,6 +176,61 @@ int Keyboard::apply(int row, int col) {
     }
 }
 
+bool Keyboard::repeats(int row, int col) const {
+    const Rows rows = rows_for(layer_, caps_, accents_, search, top);
+    if (row < 0 || row >= int(rows.size()) || col < 0 || col >= int(rows[size_t(row)].size())) {
+        return false;
+    }
+    using A = rgds::KeyAction;
+    const A a = rows[size_t(row)][size_t(col)].action;
+    return a == A::Backspace || a == A::Delete || a == A::Left || a == A::Right;
+}
+
+// One finger sample on the keys: 0 down, 1 moved, 2 lifted.
+int Keyboard::touch_key(int phase, int64_t finger, int x, int y, uint32_t ms) {
+    int result = None;
+    auto type = [&] {
+        const int r = down_row_, c = down_col_;
+        const Rows rows = rows_for(layer_, caps_, accents_, search, top);
+        down_row_ = down_col_ = -1;
+        touch_down_ = false;
+        result = std::max(result, int(Moved));
+        if (r < int(rows.size()) && c < int(rows[size_t(r)].size()) &&
+            inside(rows[size_t(r)][size_t(c)].bounds, touch_x_, touch_y_)) {
+            row_ = r, col_ = c;
+            if (!repeated_) {
+                result = std::max(result, apply(r, c));
+            }
+        }
+    };
+    if (phase == 0) {
+        int r = 0, c = 0;
+        if (!find_key(rows_for(layer_, caps_, accents_, search, top), x, y, r, c)) {
+            return None; // not on a key: the app's, and the key held stays held
+        }
+        if (down_row_ >= 0) {
+            type(); // can change the layer (a one-shot Shift), so the new key is looked up again
+            if (!find_key(rows_for(layer_, caps_, accents_, search, top), x, y, r, c)) {
+                return result;
+            }
+        }
+        down_row_ = r, down_col_ = c, down_finger_ = finger;
+        touch_x_ = x, touch_y_ = y;
+        touch_down_ = true, repeated_ = false, show_focus_ = false;
+        repeat_at_ = ms + 420;
+        return std::max(result, int(Moved));
+    }
+    if (down_row_ < 0 || finger != down_finger_) {
+        return None;
+    }
+    touch_x_ = x, touch_y_ = y;
+    if (phase == 2) {
+        type();
+        return result;
+    }
+    return Moved; // the sink follows the finger
+}
+
 int Keyboard::update(const Input& in) {
     int result = None;
     auto note = [&](int r) {
@@ -206,35 +261,35 @@ int Keyboard::update(const Input& in) {
         }
     }
 
-    // Touch: a key sinks while the finger is on it and types when it lifts there.
-    const Rows rows = rows_for(layer_, caps_, accents_, search, top);
-    const auto& t = in.touch;
-    if (t.began) {
-        down_row_ = down_col_ = -1;
-        int r = 0, c = 0;
-        if (find_key(rows, t.start_x, t.start_y, r, c)) {
-            down_row_ = r, down_col_ = c;
-            show_focus_ = false;
-            note(Moved);
+    // Touch: a key sinks while the finger is on it and types when it lifts there, or when the next finger lands (two
+    // thumbs overlap; only the first finger used to count, and the second one's letter was lost). A Mac's mouse has
+    // no samples: `touch` stands in.
+    if (!in.touches.empty()) {
+        for (const auto& p : in.touches) {
+            note(touch_key(p.phase, p.finger, int(p.x), int(p.y), in.ms));
         }
-    }
-    if (down_row_ >= 0) {
-        touch_down_ = t.down;
-        touch_x_ = t.x, touch_y_ = t.y;
-        if (t.down) {
-            note(Moved); // the sink follows the finger
+    } else {
+        const auto& t = in.touch;
+        if (t.began) {
+            note(touch_key(0, -1, t.start_x, t.start_y, in.ms));
+        }
+        if (t.down && down_finger_ == -1) {
+            note(touch_key(1, -1, t.x, t.y, in.ms));
         }
         if (t.ended) {
-            const int r = down_row_, c = down_col_;
-            down_row_ = down_col_ = -1;
-            touch_down_ = false;
-            if (inside(rows[size_t(r)][size_t(c)].bounds, t.x, t.y)) {
-                row_ = r, col_ = c;
-                note(Moved);
-                note(apply(r, c));
-            }
+            note(touch_key(2, -1, t.x, t.y, in.ms));
         }
     }
+    // Backspace, Delete and the arrows repeat under a finger that stays.
+    if (down_row_ >= 0 && repeats(down_row_, down_col_) && int32_t(in.ms - repeat_at_) >= 0) {
+        const Rows held = rows_for(layer_, caps_, accents_, search, top);
+        repeat_at_ = in.ms + 70;
+        if (inside(held[size_t(down_row_)][size_t(down_col_)].bounds, touch_x_, touch_y_)) {
+            repeated_ = true;
+            note(apply(down_row_, down_col_));
+        }
+    }
+    const Rows rows = rows_for(layer_, caps_, accents_, search, top);
 
     // The pad.
     if (in.pressed(Button::Up) || in.pressed(Button::Down)) {
@@ -259,6 +314,10 @@ int Keyboard::update(const Input& in) {
     }
     if (in.pressed(Button::X)) {
         backspace(), note(Typed);
+        erase_at_ = in.ms + 420;
+    } else if (in.held(Button::X) && int32_t(in.ms - erase_at_) >= 0) {
+        backspace(), note(Typed);
+        erase_at_ = in.ms + 70;
     }
     if (in.pressed(Button::Y)) {
         layer_ = layer_ == 0 ? 1 : 0, note(Moved);

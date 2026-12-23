@@ -157,6 +157,50 @@ class SnakeAppTests(unittest.TestCase):
         report = self.run_app('--frames', '5', '--press', 'A', '--wait', '20', '--press', 'B')
         self.assertEqual(report['state'], 'paused')
 
+    def test_a_direction_still_held_does_not_end_the_pause(self):
+        report = self.run_app(
+            '--frames', '5', '--press', 'A', '--down', 'UP', '--wait', '40', '--press', 'B', '--wait', '20'
+        )
+        self.assertEqual((report['state'], report['dir']), ('paused', 'up'))
+
+    def test_a_game_in_play_is_kept_and_counts(self):
+        report = self.run_app('--frames', '1200', '--autopilot', '--press', 'A')
+        self.assertEqual(report['state'], 'playing')
+        score = int(report['score'])
+        self.assertGreater(score, 0)
+        self.assertGreaterEqual(int(self.state()['best']), score)
+        # The next start has it, paused, and A carries on.
+        again = self.run_app('--frames', '5')
+        self.assertEqual(
+            (again['state'], again['score'], again['length'], again['steps']),
+            ('paused', report['score'], report['length'], report['steps'])
+        )
+        on = self.run_app('--frames', '30', '--autopilot', '--press', 'A', '--wait', '30')
+        self.assertEqual(on['state'], 'playing')
+        self.assertGreater(int(on['steps']), int(report['steps']))
+        # A save that makes no sense starts afresh.
+        path = self.data / 'state.ini'
+        path.write_text(re.sub(r'(?m)^game=.*$', 'game=1 5 0 9 9', path.read_text()))
+        self.assertEqual(self.run_app('--frames', '5', '--still')['state'], 'ready')
+
+    def test_changing_the_speed_of_a_paused_game_asks_first(self):
+        paused = ('--frames', '5', '--press', 'A', '--wait', '30', '--press', 'B')
+        report = self.run_app(*paused, '--press', 'R', '--wait', '10', '--press', 'B', '--wait', '10')
+        self.assertEqual((report['state'], report['level']), ('paused', '5'))
+        self.assertGreater(int(report['steps']), 0)
+        report = self.run_app('--frames', '5', '--still', '--press', 'R', '--wait', '10', '--press', 'A')
+        self.assertEqual((report['state'], report['level'], report['steps']), ('ready', '6', '0'))
+        self.assertNotIn('game', self.state())
+
+    def test_the_ready_screen_comes_to_rest(self):
+        # The kit goes on while anything moves: the attract snake stops by itself after half a minute.
+        early = self.run_app('--frames', '1000')
+        later = self.run_app('--frames', '2600')
+        last = self.run_app('--frames', '3200')
+        self.assertEqual(early['state'], 'ready')
+        self.assertGreater(int(later['steps']), 0)
+        self.assertEqual(later['steps'], last['steps'])
+
     def test_a_swipe_on_either_screen_steers(self):
         # Heading right at the start: a swipe up on the top screen turns it up, then one left on the lower screen.
         report = self.run_app(

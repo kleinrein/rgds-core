@@ -565,6 +565,136 @@ class PuzzlesApp(unittest.TestCase):
         # Each game keeps its own place: Sudoku's board is still there too.
         self.assertEqual(self.dump()['sudoku']['value'], first['sudoku']['value'])
 
+    def state(self):
+        lines = (self.data / 'state.ini').read_text(encoding='utf-8').splitlines()
+        return dict(l.split('=', 1) for l in lines if '=' in l and not l.startswith('#'))
+
+    def test_a_nearly_won_solitaire_is_kept(self):
+        # No card left in the columns, stock or waste but a few kings: still the same game after a restart.
+        self.run_app('--frames', '3', '--seed', '7', '--script', 'open solitaire; solitaire new 1; solitaire finish')
+        self.run_app('--frames', '30', '--script', 'solitaire move 6 1 2')
+        game = self.dump()['solitaire']['game']
+        self.run_app('--frames', '3', '--seed', '8')
+        self.assertEqual(self.dump()['solitaire']['game'], game)
+
+    def test_solitaire_after_a_win(self):
+        won = (
+            '--frames', '5', '--seed', '7', '--script',
+            'open solitaire; solitaire new 1; solitaire finish; solitaire auto'
+        )
+        # Quit on the result card: the won game and its card come back, never the card over a new deal.
+        self.run_app(*won, '--wait', '200', '--press', 'A', '--wait', '60')
+        self.assertEqual(self.state()['sol.result'], '1')
+        game = self.dump()['solitaire']['game']
+        self.run_app('--frames', '5')
+        self.assertEqual((self.dump()['solitaire']['game'], self.state()['sol.result']), (game, '1'))
+        # New game from the card: nothing plays itself in the new deal.
+        self.run_app(*won, '--wait', '200', '--press', 'A', '--wait', '60', '--press', 'A', '--wait', '100')
+        self.assertEqual(self.dump()['solitaire']['won'], '0')
+        self.assertEqual(sum(len(p[1]) for p in self.piles(self.dump()['solitaire']['game'])[2:6]), 0)
+        self.assertEqual((self.dump()['solitaire']['undo'], self.state()['sol.result']), ('0', '0'))
+
+    def test_leaving_a_result_card_starts_a_new_game(self):
+        self.run_app('--frames', '20', '--script', 'open sudoku; sudoku new 1; sudoku fill 1', '--press', 'SELECT')
+        self.assertEqual(self.dump()['sudoku']['won'], '1')
+        self.run_app('--frames', '20', '--press', 'B', '--wait', '60')
+        self.assertEqual(self.dump()['mode'], '-1')
+        self.run_app('--frames', '20', '--script', 'open sudoku', '--wait', '60')
+        self.assertEqual((self.dump()['sudoku']['won'], self.state()['sud.result']), ('0', '0'))
+
+    def test_the_clock_is_real_time(self):
+        process = subprocess.Popen(
+            [str(HOST), '--seed', '7', '--script', 'open mines; mines new 0; mines open 0 0'],
+            env=self.env,
+            cwd=self.temp.name,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL
+        )
+        started = time.monotonic()
+        time.sleep(6)
+        ran = time.monotonic() - started
+        process.send_signal(signal.SIGTERM)
+        self.assertEqual(process.wait(timeout=30), 0)
+        seconds = int(self.dump()['mines']['time'])
+        self.assertGreaterEqual(seconds, 3)  # the start-up takes some of it
+        self.assertLessEqual(seconds, ran + 1)
+
+    def test_a_held_direction_repeats(self):
+        self.run_app('--frames', '3', '--seed', '7', '--script', 'open mines; mines new 2')
+        before = int(self.dump()['mines']['cursor'])
+        self.run_app('--frames', '10', '--hold', 'RIGHT,80')
+        self.assertGreater(int(self.dump()['mines']['cursor']) - before, 5)
+
+    def test_a_uses_the_tool_that_is_lit(self):
+        self.run_app('--frames', '3', '--seed', '7', '--script', 'open mines; mines new 0')
+        cursor = int(self.dump()['mines']['cursor'])
+        self.run_app('--frames', '10', '--press', 'Y A')
+        m = self.dump()['mines']
+        self.assertEqual((m['flagmode'], (ord(m['field'].split(';')[1][cursor]) - 97) % 4), ('1', 2))
+        self.run_app('--frames', '3', '--script', 'open nonogram; nonogram open 0')
+        self.run_app('--frames', '10', '--press', 'X A')
+        n = self.dump()['nonogram']
+        self.assertEqual((n['cross'], n['board'][0]), ('1', '2'))
+
+    def test_undo_after_start_over_is_kept(self):
+        self.run_app('--frames', '10', '--script', 'open nonogram; nonogram open 10', '--press', 'A RIGHT RIGHT A')
+        board = self.dump()['nonogram']['board']
+        self.assertIn('1', board)
+        self.run_app('--frames', '10', '--press', 'START DOWN DOWN A', '--wait', '10')
+        self.assertNotIn('1', self.dump()['nonogram']['board'])
+        self.run_app('--frames', '10', '--press', 'Y SELECT')
+        self.assertEqual(self.state()['nono.p10'].split(';')[0], board)
+
+    def test_a_stroke_stays_in_sight(self):
+        self.run_app('--frames', '3', '--script', 'open nonogram; nonogram open 30')
+        gx, gy, cell, cols, rows, wx, wy = (int(v) for v in self.dump()['nonogram']['layout'].split(','))
+        x, y = gx + 3 * cell + cell // 2, gy + 2 * cell + cell // 2
+        self.run_app('--frames', '20', '--drag', '%d,%d,%d,478' % (x, y, x))
+        board = self.dump()['nonogram']['board']
+        filled = [i // 15 for i, c in enumerate(board) if c == '1']
+        self.assertTrue(filled)
+        self.assertLess(max(filled), wy + rows)
+
+    def test_the_first_press_finds_a_cursor_out_of_sight(self):
+        self.run_app('--frames', '3', '--seed', '7', '--script', 'open mines; mines new 2')
+        m = self.dump()['mines']
+        gx, gy, cell, cols, rows = (int(v) for v in m['geo'].split(','))
+        cursor = int(m['cursor'])
+        away = gx + 5 if cursor % 30 >= 15 else gx + (cols - 1) * cell
+        back = gx + (cols - 1) * cell if cursor % 30 >= 15 else gx + 5
+        for _ in range(3):  # drag the window as far from the cursor as it goes
+            self.run_app('--frames', '20', '--drag', '%d,%d,%d,%d,10' % (away, gy + 40, back, gy + 40))
+        m = self.dump()['mines']
+        view = int(m['view'].split(',')[0])
+        self.assertFalse(view <= cursor % 30 < view + cols)
+        self.run_app('--frames', '10', '--press', 'A')
+        after = self.dump()['mines']
+        view = int(after['view'].split(',')[0])
+        self.assertTrue(view <= cursor % 30 < view + cols)
+        self.assertEqual((after['field'], after['cursor']), (m['field'], m['cursor']))
+
+    def test_the_chosen_digit_is_carried(self):
+        self.run_app('--frames', '3', '--seed', '7', '--script', 'open sudoku; sudoku new 1')
+        self.run_app('--frames', '20', '--press', 'R R R')
+        chosen = self.state()['sud.chosen']
+        self.run_app('--frames', '20', '--press', 'LEFT LEFT LEFT LEFT UP UP UP')
+        self.assertEqual(self.state()['sud.chosen'], chosen)
+
+    def test_new_game_asks_first(self):
+        for game, setup in (
+            ('solitaire', 'solitaire new 1; solitaire draw'),
+            ('sudoku', 'sudoku new 1; sudoku select 0; sudoku fill 40'), ('mines', 'mines new 0; mines open 4 4')
+        ):
+            with self.subTest(game=game):
+                key = {'solitaire': 'game', 'sudoku': 'given', 'mines': 'field'}[game]
+                self.run_app('--frames', '20', '--seed', '7', '--script', 'open %s; %s' % (game, setup))
+                before = self.dump()[game][key]
+                # A on the question keeps playing; the row under it starts the new game.
+                self.run_app('--frames', '10', '--seed', '8', '--press', 'START DOWN A A')
+                self.assertEqual(self.dump()[game][key], before)
+                self.run_app('--frames', '10', '--seed', '8', '--press', 'START DOWN A DOWN A', '--wait', '60')
+                self.assertNotEqual(self.dump()[game][key], before)
+
     def test_translations(self):
         locales = sorted(p.name for p in (ROOT / 'apps/puzzles/locales').glob('*.tsv'))
         wanted = sorted(p.name for p in (ROOT / 'assets/locales').glob('*-*.tsv'))

@@ -173,7 +173,33 @@ static void bands_equal_whole() {
   }
 }
 
+// The texture the GPU reads: colours keep all but the lowest bit of R and B, which carry the wedge and the owner.
+static void packed_for_the_gpu() {
+  std::vector<uint32_t> image(256 * 192), out(Hd2DRules::words);
+  uint32_t s = 11;
+  for (auto& p : image) {
+    s = s * 1664525u + 1013904223u;
+    p = 0xFF000000u | (s >> 8);
+  }
+  std::vector<uint8_t> owner(256 * 192);
+  for (size_t i = 0; i < owner.size(); ++i) {
+    owner[i] = i % 7 < 4;
+  }
+  const auto rules = rules_of(image, owner.data(), false);
+  Hd2DRules::pack(image.data(), rules.data(), out.data());
+  bool same = true;
+  for (size_t i = 0; i < image.size(); ++i) {
+    const uint32_t p = image[i], t = out[i];
+    same &=
+        (t & 0xfe) == ((p >> 16) & 0xfe) && ((t >> 8) & 255) == ((p >> 8) & 255) && ((t >> 16) & 0xfe) == (p & 0xfe);
+    same &= (t & 1) == (rules[i] & 1) && ((t >> 16) & 1) == owner[i] && (t >> 24) == (rules[i] >> 24);
+    same &= out[Hd2DRules::plane + i] == rules[Hd2DRules::plane + i];
+  }
+  CHECK(same);
+}
+
 int main() {
+  packed_for_the_gpu();
   drawn_shapes_stay();
   slopes_become_lines();
   diagonal_lines_join();

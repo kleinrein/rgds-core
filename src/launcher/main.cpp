@@ -1,5 +1,6 @@
 #include "launcher/model.hpp"
 #include "platform/tanuki_scale.hpp"
+#include "platform/vice_city.hpp"
 #include "launcher/games_card.hpp"
 #include "../../play/src/ui/frame_styles.hpp" // the frames per system (shared with the player)
 #include "../../play/src/ui/gb_palettes.hpp"  // the Game Boy palettes and corrections (shared with the player)
@@ -49,6 +50,7 @@
 #include "launcher/library_cache.hpp"
 #include "launcher/profile_pictures.hpp"
 #include "launcher/profile_store.hpp"
+#include "launcher/addon_reader.hpp"
 #include "launcher/game_info.hpp"
 #include "launcher/dual_screen.hpp"
 #include "launcher/manual_mark.hpp"
@@ -319,8 +321,8 @@ class App {
 
     std::vector<SystemStats> system_stats;
     const SystemStats& system_stats_for(size_t index);
-    int play_fit = 0, play_second = 0; // RG DS Play's view of the running game (play.ini)
-    std::string play_scale = "1";
+    int play_fit = 0, play_second = 0;              // RG DS Play's view of the running game (play.ini)
+    std::string play_scale = tanuki::default_scale; // a 3DS game's 3D resolution, or "auto"
     std::string play_frame = "off";
 
     // What a system's games share until a game says otherwise (userdata/system-defaults/<system>.ini): the same
@@ -516,7 +518,9 @@ class App {
     int motion_row(int index) const { return 100 + index * motion_pitch(); }
 
     static int motion_stride(int row) { return row == 2 ? 76 : 112; }
+
     static int motion_segment_x(int row, int index) { return (row == 2 ? 148 : 270) + index * motion_stride(row); }
+
     static int motion_width(int row) { return motion_stride(row) - (row == 2 ? 4 : 8); }
 
     bool view_transitions_enabled() const {
@@ -645,7 +649,8 @@ class App {
     HoldRepeat hold;
     Theme theme;
     std::vector<World> worlds{World{}};
-    static constexpr std::array<const char*, world_appearance.size()> appearance_symbols = {"globe", "motion", "type", "palette"};
+    static constexpr std::array<const char*, world_appearance.size()> appearance_symbols = {"globe", "motion", "type",
+                                                                                            "palette"};
 
     int theme_rows() const {
         return world_index ? int(world_appearance.size()) - int(worlds[world_index].variations.empty()) : 10;
@@ -681,7 +686,7 @@ class App {
 
     pictochat::Box world_chat_room(int i) const;
     void world_controls(SDL_Renderer* r, SDL_Rect b, Color base, double press);
-    using QuickLabels = std::pair<std::array<std::string, 15>, std::array<SettingsIcon, 15>>;
+    using QuickLabels = std::pair<std::array<std::string, 16>, std::array<SettingsIcon, 16>>;
     QuickLabels quick_labels();
     std::vector<int> world_quick_items();
     SDL_Rect world_quick_box(int slot, int count) const;
@@ -709,6 +714,7 @@ class App {
         const auto& w = world();
         return w.variation_id.empty() ? w.id : w.id + "." + w.variation_id;
     }
+
     std::string motion_choice() const {
         const auto saved = preferences.motions.find(motion_scope());
         if (saved != preferences.motions.end()) {
@@ -717,6 +723,7 @@ class App {
         const auto legacy = preferences.signatures.find(world().id);
         return legacy == preferences.signatures.end() ? "default" : legacy->second;
     }
+
     int signature_index() const {
         const auto choice = motion_choice();
         if (choice != "default") {
@@ -728,11 +735,15 @@ class App {
         }
         return 0;
     }
+
     const ThemeMotion& signature_at(int index) const {
         return index ? theme_motions.at(size_t(index - 1)) : theme_motion(world().id);
     }
+
     const ThemeMotion& active_signature() const { return signature_at(signature_index()); }
+
     bool signature_picker() const { return picker_open && picker_title == "Theme motion"; }
+
     SDL_Texture* preview_night = nullptr;
     ViewMotion signature_preview;
     int preview_choice = -1;
@@ -775,6 +786,7 @@ class App {
         }
         return pack;
     }
+
     const World& world() const { return resolved_world(world_index); }
 
     bool world_visible() const { return world_index && !probe; }
@@ -910,6 +922,7 @@ class App {
     std::vector<std::string> picker_options;
     // Set after show_picker when the options are games: each row then shows its game's icon (Nearby's Play with).
     std::vector<Game> picker_games;
+    std::vector<std::string> picker_notes; // a value or a remark at each row's right end, set after show_picker
     int picker_focus = 0, picker_selected = 0;
     int picker_scroll = 0, picker_grab = 0, picker_scroll_start = 0;
     bool picker_rail = false, picker_swipe = false;
@@ -1127,11 +1140,14 @@ class App {
         case Page::Timezone:
             return int(timezones.size());
         case Page::PlayGraphics:
-            return (play_colour_kind() ? 6 : 5) + (play_system() == "3ds" ? (checkpoints_shown() ? 3 : 1) : 0);
+            return (play_colour_kind() ? 6 : 5) + (play_system() == "3ds" ? (checkpoints_shown() ? 3 : 1) : 0) +
+                   vice_city_shown();
         case Page::SystemDefaults:
             return defaults_colour_kind() ? 6 : 5;
         case Page::StartingGames:
             return 2 + int(start_systems().size());
+        case Page::GameAddons:
+            return int(addon_rows.size());
         case Page::Store:
             return store_rows();
         default:
@@ -1547,6 +1563,10 @@ class App {
     const char* play_second_name(int second, const std::string& system = {}) const;
     void play_graphics_action();
     void ctr_options(bool display, int focus = 0);
+    // Vice City (PS2): how far away it draws detailed models, for the next start of the game.
+    bool vice_city_shown() const;
+    std::string vice_city_distance();
+    void choose_vice_city_distance();
     int play_colour_kind() const; // the colour row of the Graphics page: 0 none, 1 palette (GB), 2 correction (GBC)
     void apply_play_colour(int palette, int correction);
     void return_home();
@@ -1824,7 +1844,9 @@ class App {
     // After the base rows: Play together (DS games), then Remove game and Visible to... when they apply.
     int game_play_row() const { return other_system_selected() ? -1 : game_options_base(); }
 
-    int game_remove_row() const { return game_options_base() + (game_play_row() >= 0 ? 1 : 0); }
+    int game_remove_row() const {
+        return game_options_base() + (game_play_row() >= 0 || addons_row >= game_options_base() ? 1 : 0);
+    }
 
     fs::path homebrew_folder(const std::string& system) const;
     void homebrew_top(SDL_Renderer* r, int y);
@@ -2227,6 +2249,7 @@ class App {
     CheatView cheat_view = CheatView::Groups;
     int cheat_group = -1, cheat_groups_focus = 0;
     std::string cheat_query;
+    bool cheats_held = false; // the engine left them off: the last run stopped with them on
     // Game menu layout: Resume and the switcher on top, a 3x3 grid, the Cheats bar under it.
     static constexpr int quick_top = 96, quick_wide_height = 52, quick_grid_top = 156, quick_grid_pitch = 68,
                          quick_tile_height = 60, quick_bottom_top = 360;
@@ -2435,6 +2458,10 @@ class App {
         } else if (settings.focus == 14) {
             if (manual_tile_shown()) {
                 menu_request(manual_reading_open() ? "manual:0" : "manual:1");
+            }
+        } else if (settings.focus == 15) {
+            if (companion_tile_shown()) {
+                menu_request(companion_open() ? "companion:0" : "companion:1");
             }
         } else if (settings.focus == 13) {
             if (rewind_available()) {
@@ -2693,10 +2720,50 @@ class App {
     void open_game_options();
     bool apply_game_preferences(const GameOptions& next, const char* message);
     void change_game_option(int delta, bool toggle = false);
+
     // Game options > 3DS engine (a 3DS game, in the DS controls row): Tanuki3DS or the game's Pocket Native build.
-    bool engine_3ds_row() const;
+    bool engine_3ds_row() const { return engine_row >= 0; }
+
     std::string engine_3ds_name();
     void show_engine_3ds_picker();
+
+    // Game options > Updates & mods (addons_screen.hpp). The two 3DS rows of Game options (-1: not there) are set as
+    // the page opens: addons_row is in the DS controls row, or after 3DS engine where that one is shown.
+    struct AddonRow {
+        enum Kind {
+            Update,
+            Extra,
+            Mod,
+            Add
+        } kind;
+
+        std::string name;
+        ctr_content::Fault fault = ctr_content::Fault::None;
+    };
+
+    int addons_row = -1, engine_row = -1;
+    mutable std::map<std::string, bool> engine_3ds_features;
+    AddonReader addon_reader;
+    Game addons_game;
+    ctr_content::Addons addons_found;
+    ctr_content::Choices addons_choices;
+    std::vector<AddonRow> addon_rows; // empty while the card is read
+    void ctr_options_opened();
+    bool engine_3ds_has(const std::string& feature) const;
+    void read_addons(const Game& game);
+    void poll_addons();
+    static bool addon_named(const AddonRow& row);
+    bool addon_on(const AddonRow& row) const;
+    std::string addons_value();
+    void addons_option_row(SDL_Renderer* r, int y, int i);
+    void open_addons();
+    void addons_row_draw(SDL_Renderer* r, int y, int i);
+    SettingsIcon addons_row_icon(int i) const;
+    std::string addons_heading();
+    std::string addons_tip() const;
+    static std::string addon_fault_text(const std::string& fault);
+    void addons_action(int code);
+    void addon_arrived(std::map<std::string, std::string>& status);
     std::string shader_name(int value);
 
     std::string inherited_label(const std::string& resolved) { return locale.text("Default") + " (" + resolved + ")"; }
@@ -2823,8 +2890,12 @@ class App {
     void open_battery_health();
     void battery_refresh();
     // Library > Starting games (start_screen.hpp)
-    int start_choice = 0;  // the launch under way: 0 as the settings say, 1 continue its checkpoint, 2 start over
-    int pending_start = 0; // the answer the start question gave, for the launch it asked about
+    int start_choice = 0;        // the launch under way: 0 as the settings say, 1 continue its checkpoint, 2 start over
+    int pending_start = 0;       // the answer the start question gave, for the launch it asked about
+    bool start_plain = false;    // this launch uses no updates and mods (a 3DS game that stopped at once with them)
+    bool start_together = false; // a launch by invitation: no question
+    std::string picker_note;     // a picker's sentence on the upper screen, set after show_picker
+    void start_note_top(SDL_Renderer* r, int y);
 
     int global_start() const { return !preferences.auto_load ? 2 : preferences.ask_start ? 1 : 0; }
 
@@ -3137,13 +3208,13 @@ class App {
     }
 
     // The game menu's Rewind tile: gone for a game that keeps no moments (Flash, ScummVM, Game & Watch:
-    // play_options.NO_CHECKPOINTS), Resume and Screenshot then sharing the top row.
+    // play_options.NO_CHECKPOINTS; the 3DS engine), Resume and Screenshot then sharing the top row.
     bool rewind_tile_shown() const {
         if (!o.game_menu || model.games.empty()) {
             return true;
         }
         // Settings > Library > Rewind is off: the engine keeps no moments (Save and Load stay: checkpoints_shown)
-        return preferences.rewind && checkpoints_shown();
+        return preferences.rewind && checkpoints_shown() && play_system() != "3ds";
     }
 
     // Games that keep mid-game checkpoints at all: Save, Load and (with Settings > Library > Rewind on) Rewind.
@@ -3184,6 +3255,32 @@ class App {
     bool manual_tile_shown() {
         return o.game_menu && !model.games.empty() && active_engine() == dscore_core &&
                (manual_reading_open() || game_manual(0));
+    }
+
+    // The Companion tile (docs/COMPANION.md#ds-games): the bridge leaves a marker beside the control file while a DS
+    // game that has one runs, and writes "open" in it while it is on the lower panel.
+    bool companion_open() const {
+        std::ifstream in(o.data / "session/emulator.control.companion");
+        std::string state;
+        return in >> state && state == "open";
+    }
+
+    bool companion_tile_shown() {
+        std::error_code error;
+        return o.game_menu && !model.games.empty() && active_engine() == dscore_core &&
+               fs::exists(o.data / "session/emulator.control.companion", error);
+    }
+
+    // The game menu's bottom row, left to right: Game switcher, Cheats and, where the game has them, Companion, Manual.
+    std::vector<int> quick_bottom_row() {
+        std::vector<int> row{10, 11};
+        if (companion_tile_shown()) {
+            row.push_back(15);
+        }
+        if (manual_tile_shown()) {
+            row.push_back(14);
+        }
+        return row;
     }
 
     void open_rewind();
@@ -3271,6 +3368,9 @@ class App {
         }
         if (worker > 0 || launching) {
             wait = std::min(wait, 50);
+        }
+        if (addon_reader.pending()) {
+            wait = std::min(wait, 16);
         }
         if (artwork_busy() && preferences.animations) {
             wait = std::min(wait, 55);
@@ -3709,7 +3809,7 @@ class App {
     WorldArea world_area() const;
 
     size_t world_screen_index() const {
-        constexpr size_t first = size_t(Page::Passport) + 1;
+        constexpr size_t first = size_t(Page::GameAddons) + 1;
         static_assert(first + 11 == std::size(screen_names));
         if (playing_world()) {
             return first + 8;
@@ -3827,7 +3927,8 @@ class App {
                   const std::string& note = "", double bar = -1);
     // The root's second line for a section: what is set inside it, read at a glance (docs/UI.md#settings).
     std::string section_summary(int section);
-    void draw_toggle(SDL_Renderer* r, int x, int y, const std::string& name, bool value, bool enabled = true);
+    void draw_toggle(SDL_Renderer* r, int x, int y, const std::string& name, bool value, bool enabled = true,
+                     int word = 36);
     void list_scrollbar(SDL_Renderer* r, int y);
     void volume_row(SDL_Renderer* r, int y);
     // The vertical rail after the horizontal one: a recessed groove with a
@@ -4318,6 +4419,7 @@ class App {
     void feedback_arc(SDL_Renderer* r, int x, int y, int radius, double start, double amount, Color ink,
                       int alpha = 255, int weight = 2);
     bool options_hold() const;
+
     struct TouchBloom {
         size_t pack = 0;
         int x = 0, y = 0;
@@ -4326,6 +4428,7 @@ class App {
         bool home = false, activity = false;
         static constexpr Uint32 lifetime = 380;
     };
+
     std::array<TouchBloom, 3> blooms{};
     size_t next_bloom = 0;
     int finger_x = 0, finger_y = 0, finger_start_x = 0, finger_start_y = 0;
@@ -4553,11 +4656,13 @@ class App {
         int dx = 0, dy = 0, grow = 0;
         double energy = 0;
         int x = 320, y = 240;
+
         void move(SDL_Rect& b) const {
             b.x += dx;
             b.y += dy;
         }
     };
+
     WorldResponse world_response(const HomeTile* target = nullptr, bool neighbours = false) const;
     WorldResponse world_button(SDL_Rect& b) const;
     std::vector<HomeTile> world_tiles() const;
@@ -5178,21 +5283,37 @@ class App {
     // docs/NETWORK.md#nearby). One helper per profile, on unless the profile says Off.
     nearby::Ui nearby;
     pictochat::Helper nearby_helper;
+
     struct Direct {
-        enum Phase { Off, Starting, Scan, Incoming, Waiting, Linking, Connected, Closing } phase = Off;
+        enum Phase {
+            Off,
+            Starting,
+            Scan,
+            Incoming,
+            Waiting,
+            Linking,
+            Connected,
+            Closing
+        } phase = Off;
+
         bool chat = false;
         int focus = 0;
         std::string mine, peer, code, error;
         std::vector<std::pair<std::string, std::string>> peers;
         std::string local_ip, remote_ip;
         bool guest = false;
+
         std::vector<std::string> network(bool preview, int port) const {
             const int offset = preview && guest ? 1 : 0;
-            return {"--bind", local_ip, "--port", std::to_string(port + offset), "--targets",
-                    remote_ip + ":" + std::to_string(port + (preview ? 1 - offset : 0)), "--direct"};
+            return {"--bind",    local_ip,
+                    "--port",    std::to_string(port + offset),
+                    "--targets", remote_ip + ":" + std::to_string(port + (preview ? 1 - offset : 0)),
+                    "--direct"};
         }
+
         bool panel() const { return phase != Off && phase != Connected; }
     } direct;
+
     pictochat::Helper direct_helper;
     void direct_start(bool for_chat);
     void direct_stop();
@@ -5901,6 +6022,7 @@ public:
 #include "launcher/battery_screen.hpp"
 #include "launcher/stick_screen.hpp"
 #include "launcher/start_screen.hpp"
+#include "launcher/addons_screen.hpp"
 #include "launcher/filter_sheet.hpp"
 #include "launcher/library_zoom_screen.hpp"
 #include "launcher/systems_grid.hpp"

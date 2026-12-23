@@ -913,7 +913,7 @@ bool Display::draw_renderer_async(Display* const ds[], int n, const u32* const f
       std::memcpy(st[s].data(), fb[s], static_cast<size_t>(sizes[s]) * sizeof(u32));
       if (hd_rules_next_[s]) {
         sr[s].resize(rgds::Hd2DRules::words);
-        std::memcpy(sr[s].data(), hd_rules_next_[s], rgds::Hd2DRules::words * sizeof(u32));
+        rgds::Hd2DRules::pack(hd_native_next_[s], hd_rules_next_[s], sr[s].data());
         rules[s] = sr[s].data();
       }
     }
@@ -940,16 +940,21 @@ void Display::draw(const u32* const fb[SCREENS], u32 width, u32 height, const bo
   sync();
   tag_in_flight_ = present_tag_;
   for (int s = 0; s < SCREENS; ++s) {
-    hd_rules_in_flight_[s] = hd_rules_next_[s];
+    hd_rules_in_flight_[s] = nullptr;
+    if (hd_rules_next_[s]) {
+      hd_packed_[s].resize(rgds::Hd2DRules::words);
+      rgds::Hd2DRules::pack(hd_native_next_[s], hd_rules_next_[s], hd_packed_[s].data());
+      hd_rules_in_flight_[s] = hd_packed_[s].data();
+    }
   }
   draw_renderer(fb, width, height, enhanced);
 }
 
 // HD: the frame's rules for `screen` into its rules texture, paired with the screen's texture in the RG DS bridge
-// (rgds_hd_rules); without rules the pair is dropped and the bridge computes them on the GPU.
+// (rgds_hd_picture); without rules the pair is dropped and the bridge computes them on the GPU.
 void Display::hd_rules_upload(int screen) {
   using Pair = void (*)(SDL_Texture*, SDL_Texture*);
-  static const Pair pair = reinterpret_cast<Pair>(::dlsym(RTLD_DEFAULT, "rgds_hd_rules"));
+  static const Pair pair = reinterpret_cast<Pair>(::dlsym(RTLD_DEFAULT, "rgds_hd_picture"));
   if (!pair || !tex_[screen]) {
     return;
   }
@@ -1562,12 +1567,19 @@ void Display::draw_renderer(const u32* const fb[SCREENS], u32 width, u32 height,
   if (!ren_) {
     return; // renderer tier only; scanline tiers use begin_frame/end_frame
   }
-  // DS_PRESENT_PROFILE=1: texture upload, draw, (DS_PRESENT_FINISH=1: a glFinish, to tell the GPU's share of the swap from the driver's)
-  // and SDL_RenderPresent (the swap; the flip wait too, unless KmsFlips took it) per window, reported at close.
+  // DS_PRESENT_PROFILE=1: texture upload, draw, the glFinish below and SDL_RenderPresent
+  // (the swap; the flip wait too, unless KmsFlips took it) per window, reported at close.
   static const bool profile = std::getenv("DS_PRESENT_PROFILE") != nullptr;
-  static const bool finish = std::getenv("DS_PRESENT_FINISH") != nullptr;
+  // HD 2D: the swap waits until the GPU has drawn the picture. Its shader and the 3D of the next frames share the GPU,
+  // and without the wait more frames are dropped, on one panel more than on the other (Mario Kart on the RG DS Plus,
+  // skipped top/bottom: 5x 22/33% -> 14/14%, 4x 5/13% -> 3/3%). DS_PRESENT_FINISH=0/1 overrides.
+  static const int finish = [] {
+    const char* e = std::getenv("DS_PRESENT_FINISH");
+    return e ? int(std::atoi(e) != 0) : -1;
+  }();
   using GlFinish = void (*)();
-  static const GlFinish gl_finish = finish ? reinterpret_cast<GlFinish>(SDL_GL_GetProcAddress("glFinish")) : nullptr;
+  static const GlFinish gl_finish = reinterpret_cast<GlFinish>(SDL_GL_GetProcAddress("glFinish"));
+  bool hd = false;
   const auto now = [&] {
     return profile ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
   };
@@ -1590,6 +1602,7 @@ void Display::draw_renderer(const u32* const fb[SCREENS], u32 width, u32 height,
     if (test != 1 && test != 3) {
       SDL_UpdateTexture(tex_[v.screen], nullptr, fb[v.screen], static_cast<int>(texture_width_[v.screen]) * 4);
       hd_rules_upload(v.screen);
+      hd |= hd_rules_in_flight_[v.screen] != nullptr;
     }
     if (profile) {
       upload_ns += static_cast<u64>((std::chrono::steady_clock::now() - tu).count());
@@ -1613,7 +1626,7 @@ void Display::draw_renderer(const u32* const fb[SCREENS], u32 width, u32 height,
   // KMSDRM: this window's previous page flip is done before SDL's swap,
   // which would otherwise wait for it on the fd every window shares.
   const auto t1 = now();
-  if (gl_finish) {
+  if (gl_finish && (finish < 0 ? hd : finish != 0)) {
     SDL_RenderFlush(ren_);
     gl_finish();
   }
