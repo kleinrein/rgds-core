@@ -1,0 +1,192 @@
+panfrost: record GPU writes to buffers with the right range.
+
+util_range_add() takes a start and an exclusive end. The shader storage paths passed the binding size as the end
+and the transform feedback path passed the bytes left in the target, so a write at a non-zero offset was recorded
+short or not at all. A later CPU write to those bytes was then mapped without waiting for the GPU, and the GPU
+write landed after it. Pass offset + size. For transform feedback the range runs from the current write position
+to the end of the target, and nothing is recorded once the target is full.
+
+Only bindings the state tracker marks writable are recorded. The context now keeps the writable mask it is given
+with set_shader_buffers(). A read-only binding leaves the range alone, so contexts that share a buffer and only
+read it do not update it.
+
+Contexts on different threads can share a buffer, and each of them reads and grows its valid range.
+util_range_add() compares against the range before it takes the range's lock. The driver now goes through
+panfrost_buffer_range_add(), panfrost_buffer_range_intersects() and panfrost_buffer_range_is_empty() for every
+access. The range only grows, so a request found covered stays covered: the endpoints are read atomically and
+written under the lock. Buffers marked for single-thread use keep util_range_add().
+
+--- a/src/gallium/drivers/panfrost/pan_cmdstream.c
++++ b/src/gallium/drivers/panfrost/pan_cmdstream.c
+@@ -1100,8 +1100,10 @@
+ 
+    panfrost_batch_write_rsrc(batch, rsrc, st);
+ 
+-   util_range_add(&rsrc->base, &rsrc->valid_buffer_range, sb.buffer_offset,
+-                  sb.buffer_size);
++   if (ctx->ssbo_writable_mask[st] & BITFIELD_BIT(ssbo_id)) {
++      panfrost_buffer_range_add(rsrc, sb.buffer_offset,
++                                sb.buffer_offset + sb.buffer_size);
++   }
+ 
+    /* Upload address and size as sysval */
+    uniform->du[0] = bo->ptr.gpu + sb.buffer_offset;
+@@ -1258,8 +1260,10 @@
+          struct panfrost_resource *rsrc = pan_resource(target->buffer);
+          unsigned offset = panfrost_xfb_offset(stride, target);
+ 
+-         util_range_add(&rsrc->base, &rsrc->valid_buffer_range, offset,
+-                        target->buffer_size - offset);
++         /* valid_buffer_range takes an exclusive end, not a byte count. */
++         unsigned end = target->buffer_offset + target->buffer_size;
++         if (offset < end)
++            panfrost_buffer_range_add(rsrc, offset, end);
+ 
+          panfrost_batch_write_rsrc(batch, rsrc, PIPE_SHADER_VERTEX);
+ 
+@@ -1370,8 +1374,11 @@
+ 
+       panfrost_batch_write_rsrc(batch, rsrc, st);
+ 
+-      util_range_add(&rsrc->base, &rsrc->valid_buffer_range, sb.buffer_offset,
+-                     sb.buffer_size);
++      if (ctx->ssbo_writable_mask[st] & BITFIELD_BIT(ssbo_id)) {
++         panfrost_buffer_range_add(rsrc, sb.buffer_offset,
++                                   sb.buffer_offset + sb.buffer_size);
++      }
++
+       pan_pack(&bufs[ssbo_id], BUFFER, cfg) {
+          cfg.size = sb.buffer_size;
+          cfg.address = bo->ptr.gpu + sb.buffer_offset;
+--- a/src/gallium/drivers/panfrost/pan_context.c
++++ b/src/gallium/drivers/panfrost/pan_context.c
+@@ -451,6 +451,11 @@
+    util_set_shader_buffers_mask(ctx->ssbo[shader], &ctx->ssbo_mask[shader],
+                                 buffers, start, count);
+ 
++   uint32_t slots = BITFIELD_RANGE(start, count);
++   ctx->ssbo_writable_mask[shader] &= ~slots;
++   if (buffers)
++      ctx->ssbo_writable_mask[shader] |= (writable_bitmask << start) & slots;
++
+    ctx->dirty_shader[shader] |= PAN_DIRTY_STAGE_SSBO;
+ }
+ 
+--- a/src/gallium/drivers/panfrost/pan_context.h
++++ b/src/gallium/drivers/panfrost/pan_context.h
+@@ -195,6 +195,7 @@
+ 
+    struct pipe_shader_buffer ssbo[PIPE_SHADER_TYPES][PIPE_MAX_SHADER_BUFFERS];
+    uint32_t ssbo_mask[PIPE_SHADER_TYPES];
++   uint32_t ssbo_writable_mask[PIPE_SHADER_TYPES];
+ 
+    struct pipe_image_view images[PIPE_SHADER_TYPES][PIPE_MAX_SHADER_IMAGES];
+    uint32_t image_mask[PIPE_SHADER_TYPES];
+--- a/src/gallium/drivers/panfrost/pan_helpers.c
++++ b/src/gallium/drivers/panfrost/pan_helpers.c
+@@ -250,8 +250,7 @@
+       BITSET_SET(rsrc->valid.data, level);
+ 
+       if (is_buffer) {
+-         util_range_add(&rsrc->base, &rsrc->valid_buffer_range, 0,
+-                        rsrc->base.width0);
++         panfrost_buffer_range_add(rsrc, 0, rsrc->base.width0);
+       }
+    } else {
+       panfrost_batch_read_rsrc(batch, rsrc, stage);
+--- a/src/gallium/drivers/panfrost/pan_resource.c
++++ b/src/gallium/drivers/panfrost/pan_resource.c
+@@ -1294,8 +1294,7 @@
+ 
+    /* Upgrade writes to uninitialized ranges to UNSYNCHRONIZED */
+    if ((usage & PIPE_MAP_WRITE) && resource->target == PIPE_BUFFER &&
+-       !util_ranges_intersect(&rsrc->valid_buffer_range, box->x,
+-                              box->x + box->width)) {
++       !panfrost_buffer_range_intersects(rsrc, box->x, box->x + box->width)) {
+ 
+       usage |= PIPE_MAP_UNSYNCHRONIZED;
+    }
+@@ -1898,8 +1897,8 @@
+       }
+    }
+ 
+-   util_range_add(&prsrc->base, &prsrc->valid_buffer_range, transfer->box.x,
+-                  transfer->box.x + transfer->box.width);
++   panfrost_buffer_range_add(prsrc, transfer->box.x,
++                             transfer->box.x + transfer->box.width);
+ 
+    if (transfer->usage & PIPE_MAP_WRITE) {
+       panfrost_minmax_cache_invalidate(prsrc->index_cache,
+@@ -1923,9 +1922,8 @@
+    struct panfrost_resource *rsc = pan_resource(transfer->resource);
+ 
+    if (transfer->resource->target == PIPE_BUFFER) {
+-      util_range_add(&rsc->base, &rsc->valid_buffer_range,
+-                     transfer->box.x + box->x,
+-                     transfer->box.x + box->x + box->width);
++      panfrost_buffer_range_add(rsc, transfer->box.x + box->x,
++                                transfer->box.x + box->x + box->width);
+    } else {
+       BITSET_SET(rsc->valid.data, transfer->level);
+    }
+--- a/src/gallium/drivers/panfrost/pan_resource.h
++++ b/src/gallium/drivers/panfrost/pan_resource.h
+@@ -26,6 +26,7 @@
+ #define PAN_RESOURCE_H
+ 
+ #include "drm-uapi/drm.h"
++#include "util/u_atomic.h"
+ #include "util/u_range.h"
+ #include "pan_minmax_cache.h"
+ #include "pan_screen.h"
+@@ -104,6 +105,50 @@
+    } staging;
+ };
+ 
++/* Contexts on different threads can read and grow the valid range of one
++ * buffer. The range only grows, so a range found covered stays covered:
++ * the endpoints are read atomically and written under the range's lock.
++ * A buffer confined to one thread keeps util_range_add()'s unlocked path.
++ */
++static inline void
++panfrost_buffer_range_add(struct panfrost_resource *rsrc, unsigned start,
++                          unsigned end)
++{
++   struct util_range *range = &rsrc->valid_buffer_range;
++
++   if (rsrc->base.flags & PIPE_RESOURCE_FLAG_SINGLE_THREAD_USE) {
++      util_range_add(&rsrc->base, range, start, end);
++      return;
++   }
++
++   if (start >= p_atomic_read(&range->start) &&
++       end <= p_atomic_read(&range->end))
++      return;
++
++   simple_mtx_lock(&range->write_mutex);
++   p_atomic_set(&range->start, MIN2(start, range->start));
++   p_atomic_set(&range->end, MAX2(end, range->end));
++   simple_mtx_unlock(&range->write_mutex);
++}
++
++static inline bool
++panfrost_buffer_range_is_empty(struct panfrost_resource *rsrc)
++{
++   struct util_range *range = &rsrc->valid_buffer_range;
++
++   return p_atomic_read(&range->start) >= p_atomic_read(&range->end);
++}
++
++static inline bool
++panfrost_buffer_range_intersects(struct panfrost_resource *rsrc, unsigned start,
++                                 unsigned end)
++{
++   struct util_range *range = &rsrc->valid_buffer_range;
++
++   return MAX2(start, p_atomic_read(&range->start)) <
++          MIN2(end, p_atomic_read(&range->end));
++}
++
+ static inline struct panfrost_transfer *
+ pan_transfer(struct pipe_transfer *p)
+ {
