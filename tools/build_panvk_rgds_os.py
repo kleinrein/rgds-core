@@ -10,6 +10,7 @@ tools/own_os_build.py puts it in the image as /usr/lib/rgds-panvk, and runtime/e
 PATCHES are applied to the extracted release: tools/engine_patches/panvk-direct-indexed.patch gives JM
 vkCmdDrawIndexed a direct path behind PANVK_DIRECT_INDEXED=1 (off by default, so DSCore and PPSSPP are unchanged).
 panvk-empty-index-range.patch makes an indexed draw whose indices are all restart markers a null draw.
+panvk-short-indices.patch searches the indices of draws of up to 16,384 indices across up to 64 GPU lanes.
 
   build_panvk_rgds_os.py [--jobs N]
 """
@@ -36,6 +37,7 @@ OUT = ROOT / 'build/panvk-rgds-os'
 PATCHES = [
     ROOT / 'tools/engine_patches/panvk-direct-indexed.patch',
     ROOT / 'tools/engine_patches/panvk-empty-index-range.patch',
+    ROOT / 'tools/engine_patches/panvk-short-indices.patch',
 ]
 
 

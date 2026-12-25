@@ -1,0 +1,50 @@
+PanVK (Mesa 26.2.x), JM/Bifrost: spread the index search of a short draw over up to 64 lanes.
+
+A workgroup of the index search has 64 lanes and covers 65,536 indices, 1024 consecutive ones per
+lane, so a draw of a thousand indices was searched by one lane. For a draw of up to 16,384 indices,
+lane k now takes indices k, k + 64, k + 128, ... of its workgroup's share. Longer draws keep the
+consecutive split. Which workgroup covers which indices does not change, and indexCount is still
+read when the job runs.
+
+--- a/src/panfrost/libpan/draw_helper.cl
++++ b/src/panfrost/libpan/draw_helper.cl
+@@ -601,17 +601,22 @@
+    const uint32_t start = cmd->firstIndex;
+    const uint32_t index_count = cmd->indexCount;
+ 
+-   uint32_t base_idx = cl_global_id.x * max_count_per_thread;
+-
+-   /* If the thread is out of range, bail out */
++   /* The split into groups of 64 * 1024 indices stays fixed. Use
++    * adjacent lanes for short draws where at most a quarter of the
++    * lanes would otherwise be active. Keep the original partition for
++    * larger ranges. In either case indexCount is read at execution. */
++   const bool stripe = index_count <= 16 * max_count_per_thread;
++   const uint32_t span = stripe ? 64 * max_count_per_thread : max_count_per_thread;
++   const uint32_t base_idx = stripe ? cl_group_id.x * span :
++                                      cl_global_id.x * span;
+    if (base_idx >= index_count)
+       return;
+ 
+-   /* Compute expected max iteration to do in this thread */
+-   uint32_t count = MIN2(max_count_per_thread, index_count - base_idx);
+-
+-   /* Sanity check so nothing weird will happen */
+-   assert(base_idx + count <= index_count);
++   const uint32_t count = MIN2(span, index_count - base_idx);
++   const uint32_t first = stripe ? cl_local_id.x : 0;
++   const uint32_t step = stripe ? 64 : 1;
++   if (first >= count)
++      return;
+ 
+    uint32_t local_min = ((uint64_t)1 << index_bit_size) - 1;
+    uint32_t local_max = 0;
+@@ -620,7 +625,7 @@
+ #define MINMAX_SEARCH_CASE(sz)                                                 \
+    case sz: {                                                                  \
+       global uint##sz##_t *indices = (global uint##sz##_t *)index_buffer_ptr;  \
+-      for (uint32_t i = 0; i < count; i++) {                                   \
++      for (uint32_t i = first; i < count; i += step) {                         \
+          uint32_t val = (uint32_t)indices[start + base_idx + i];               \
+          if (primitive_restart__2 && val == UINT##sz##_MAX)                    \
+             continue;                                                          \
