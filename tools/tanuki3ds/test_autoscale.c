@@ -100,9 +100,19 @@ static void gpu_bound(void) {
 static void three_windows_are_not_enough(void) {
     start(8, 8);
     for (int i = 0; i < 300; i++) {
-        t.gpu = i % 6 < 3 ? 0.4f : 0.1f;
+        t.gpu = i % 6 < 3 ? 0.28f : 0.1f; // one in ten lost
         assert(!window());
     }
+    // one in three lost: a single window is a hitch, two in a row are not
+    start(8, 8);
+    for (int i = 0; i < 300; i++) {
+        t.gpu = i % 2 ? 0.4f : 0.1f;
+        assert(!window());
+    }
+    t.gpu = 0.1f;
+    assert(!window());
+    t.gpu = 0.4f;
+    assert(!window() && window() == 6);
     // three in a hundred lost is a bad moment, not a reason
     start(8, 8);
     t.pictures = 100;

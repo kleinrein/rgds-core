@@ -6,7 +6,7 @@
 void App::watch_menu(Uint32 now) {
     // Pending actions should acknowledge promptly; idle menus keep their
     // slower poll. The first frame starts with the supervisor's real state.
-    if (!o.game_menu || o.preview ||
+    if (!o.game_menu || o.preview || game_keyboard() ||
         (rendered_frames &&
          now - menu_poll < (menu_pending_token.empty() && menu_status["state"] != "busy" ? 100u : 20u))) {
         return;

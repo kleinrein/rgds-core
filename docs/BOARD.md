@@ -18,7 +18,7 @@ The kernel, device trees, U-Boot and input pad under [CORE OS](OS.md), for the R
 | Other | ICM-42607P IMU (2-0068), SW2001 crypto chip (5-003c), no ambient light sensor |
 | Wi-Fi/Bluetooth | RTL8821CS: SDIO host `fe000000.mmc`, UART1 |
 | Storage | SD card `fe2b0000.mmc` (`sdmmc0`); factory eMMC, never written |
-| LEDs | PWM: green power, amber charging, red status |
+| LEDs | PWM: green power, red status. GPIO: amber charging (GPIO0_C5, keeps its level in deep sleep) |
 | Console | `ttyS2`, 1500000 baud |
 
 ### RG DS Plus differences

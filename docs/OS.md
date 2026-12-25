@@ -155,6 +155,8 @@ Settings > Power has **Menu idle sleep** (default 10 min), **Dim when idle** (25
 
 The amber LED blinks while charging and is solid when full (`charge-led`). The dim red LED means asleep.
 
+Asleep, a blink cannot run, so `power suspend` holds the amber LED steady: lit on a charger, dark on battery. For that it is a GPIO LED on both boards; the kernel turns PWM LEDs off at suspend. It is set again when the charger goes in or out with the lid closed, which already wakes the handheld for a moment. Nothing wakes it when the charge completes, so asleep the steady amber means "on the charger", not "full". Sleep depth and wake sources are unchanged.
+
 ## Audio
 
 `/etc/asound.conf` plays through files in `/run/rgds` that ALSA re-reads at every open, so the output can change while programs run. `/usr/libexec/rgds/audio setup|route|cards` writes them.

@@ -346,7 +346,7 @@ void App::action(int code) {
         dirty = true;
         return;
     }
-    if (o.game_menu) {
+    if (o.game_menu && !game_keyboard()) {
         if (settings.page == Page::Display && code == 2) {
             settings.page = Page::QuickMenu;
             settings.focus = 6;

@@ -6,6 +6,11 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
+# What the companion's two readers in rgds_frontend_ui.hpp call in the engine; nothing here reads a game.
+ENGINE = r'''
+ds::u32 ds::mem::Bus::main_ram_size() const { return 0; }
+ds::u32 ds::cart::RomSource::read_unpatched(ds::u32, ds::u8*, ds::u32) const { return 0; }
+'''
 
 
 @unittest.skipUnless(shutil.which('clang++'), 'C++ compiler required')
@@ -14,6 +19,7 @@ class RgdsFrontendTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             folder = Path(folder)
             cpp = folder / 'test.cpp'
+            if 'rgds_frontend_ui.hpp' in source: source += ENGINE
             cpp.write_text(source)
             binary = folder / 'test'
             subprocess.run(

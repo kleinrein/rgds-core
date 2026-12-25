@@ -12,6 +12,9 @@ int App::run() {
         s.GetTicks = []() -> Uint32 { return replay_ticks.load(); };
     }
     open();
+    if (game_keyboard()) {
+        begin_game_keyboard();
+    }
     configure_sounds();
     view_motion.seed = ViewMotion::hash(uint32_t(getpid()) ^ uint32_t(std::time(nullptr)));
     for (auto& panel : surfaces) {
@@ -160,12 +163,14 @@ int App::run() {
         inputs.insert(inputs.end(), taps.begin(), taps.end());
         std::stable_sort(inputs.begin(), inputs.end(), [](const Input& a, const Input& b) { return a.time < b.time; });
     }
-    while (!quit && !stopping) {
+    while (!quit && !stopping && (!o.keyboard_parent || getppid() == o.keyboard_parent)) {
         if (frame_log.file) {
             frame_log.loop_top = FrameLog::clock();
         }
         update_health();
-        if (o.game_menu && !o.preview && !sleep_audio_parked && fs::exists(o.data / "session/game-menu.audio-sleep")) {
+        keep_keyboard_draft();
+        const bool menu_sleeps = o.game_menu && !o.preview && !game_keyboard(); // those files are the menu's own
+        if (menu_sleeps && !sleep_audio_parked && fs::exists(o.data / "session/game-menu.audio-sleep")) {
             sounds.close();
             sleep_audio_parked = true;
             std::ofstream(o.data / "session/game-menu.audio-sleep.ready").put('1');
@@ -174,7 +179,7 @@ int App::run() {
             sleep_audio_parked = false;
             restore_sleep_audio();
         }
-        if (o.game_menu && !o.preview && fs::exists(o.data / "session/game-menu.wake")) {
+        if (menu_sleeps && fs::exists(o.data / "session/game-menu.wake")) {
             fs::remove(o.data / "session/game-menu.wake");
             reset_after_sleep();
             sleep_audio_parked = false;

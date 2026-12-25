@@ -483,6 +483,7 @@ inline Env base_environment() {
                                   "RGDS_MENU_LIVE",
                                   "RGDS_MENU_EXTERNAL",
                                   "RGDS_OVERLAY_FILE",
+                                  "RGDS_GAME_KEYBOARD",
                                   "RGDS_MANUAL_ROM",
                                   "RGDS_MANUAL_ART",
                                   "RGDS_MANUAL_FONTS",
@@ -888,6 +889,7 @@ inline Plan tanuki_plan(const fs::path& app, const fs::path& data, const fs::pat
         shader_for(identity, own_ok && own_value ? *own_value : -1, 0, defaults_filter(system_defaults(player, "3ds")));
     if (!app.empty()) {
         env["RGDS_SHADER_DIR"] = S(app / "emulators/shaders");
+        env["RGDS_GAME_KEYBOARD"] = S(app);
     }
     env["RGDS_VOLUME_DATA"] = S(data);
     env["RGDS_UI_FILE"] = S(player / "ui.ini");
@@ -1429,9 +1431,11 @@ inline Plan launch_plan(const std::string& core, const fs::path& app, const fs::
         }
         auto system = system_of(identity);
         if (system == "ps2" || system == "zxnext") {
-            // Play! serializes 40 MiB per checkpoint and nexplay has no state API.
+            // A PS2 state takes seconds (ARMSX2) or 40 MiB (Play!): never several a minute. nexplay has no state API.
             env["RGDS_PLAY_REWIND"] = "0";
-            env["RGDS_NO_CHECKPOINTS"] = "1";
+            if (system == "zxnext" || !ps2_engine(rom)) {
+                env["RGDS_NO_CHECKPOINTS"] = "1";
+            }
         }
         if (system == "ps2") {
             env["XDG_CONFIG_HOME"] = env["HOME"];

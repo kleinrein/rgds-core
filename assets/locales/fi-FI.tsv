@@ -2592,3 +2592,6 @@ This file is for another game.	Tämä tiedosto on toiselle pelille.
 The game stopped last time with updates or mods on. Without them it starts from the title screen. Your in-game saves are kept.	Peli pysähtyi viimeksi, kun päivityksiä tai modeja oli päällä. Ilman niitä peli alkaa aloitusruudusta. Pelin sisäiset tallennukset säilyvät.
 The update or mods you left off with are gone. Your in-game saves are kept.	Päivitys tai modit, joilla lopetit, ovat poissa. Pelin sisäiset tallennukset säilyvät.
 {0} has another version of the game. Both need the same update.	{0}: pelistä on eri versio. Molemmat tarvitsevat saman päivityksen.
+Enter text	Kirjoita teksti
+Enter a valid value to continue.	Anna kelvollinen arvo jatkaaksesi.
+The game is waiting for text. Choose Done to continue.	Peli odottaa tekstiä. Jatka valitsemalla Valmis.

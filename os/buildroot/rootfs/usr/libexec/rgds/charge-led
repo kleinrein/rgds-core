@@ -3,13 +3,18 @@
 # battery-charging-blink-full-solid trigger only re-evaluates on a power-supply change event, and the PMIC does
 # not send one when the charger is unplugged: the LED kept blinking on battery. Re-attaching the trigger
 # re-reads the status, so it is re-attached whenever the status changes. Started by rcS.
+# While the handheld sleeps (power suspend holds /run/rgds/asleep) the LED is power's: a blink cannot run with the
+# CPUs stopped, so it holds the LED steady and hands the trigger back on the wake.
 L=${RGDS_CHARGE_LED:-/sys/class/leds/amber:charging}
 B=${RGDS_BATTERY_DIR:-/sys/class/power_supply/battery}
 T=battery-charging-blink-full-solid
+A=${RGDS_RUN:-/run/rgds}/asleep
 last=
 while :; do
     s=$(cat $B/status 2>/dev/null)
-    if [ "$s" != "$last" ]; then
+    if [ -e "$A" ]; then
+        :
+    elif [ "$s" != "$last" ]; then
         echo none > $L/trigger 2>/dev/null
         echo 0 > $L/brightness 2>/dev/null
         echo $T > $L/trigger 2>/dev/null

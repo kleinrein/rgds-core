@@ -42,16 +42,28 @@ cmake -S SDL -B SDL/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PR
 grep -q "SDL_KMSDRM .*: ON" sdl-configure.log || { grep -i kmsdrm sdl-configure.log; echo "no KMSDRM"; exit 1; }
 nice ninja -C SDL/build -j$J install > sdl-build.log 2>&1 || { tail -30 sdl-build.log; exit 1; }
 
+# zstd with threads: the distribution's libzstd.a has none, and packing a save point is what leaving a game waits for.
+if [ ! -f zstd-mt/lib/libzstd.a ]; then
+  log build zstd
+  curl -fsSL -o zstd.tar.gz https://github.com/facebook/zstd/releases/download/v1.5.7/zstd-1.5.7.tar.gz
+  echo "eb33e51f49a15e023950cd7825ca74a4a2b43db8354825ac24fc1b7ee09e6fa3  zstd.tar.gz" | sha256sum -c --quiet -
+  rm -rf zstd-1.5.7
+  tar xzf zstd.tar.gz
+  { make -C zstd-1.5.7/lib -j$J CC=clang-19 CFLAGS="-O3 -mcpu=cortex-a55 -fno-pie" libzstd.a-mt &&
+    make -C zstd-1.5.7/lib PREFIX="$W/zstd-mt" install-static install-includes; } > zstd-build.log 2>&1 || { tail -30 zstd-build.log; exit 1; }
+  rm -rf zstd-1.5.7 zstd.tar.gz
+fi
+
 log build tanuki
 cd tanuki
 # The original RG DS needs the bounded presentation wait at 2x too.
 # Keep historical refs and developer checkouts reproducible. Remove our
 # patches after make so the next build can check out a clean tree.
 if [ -z "$TANUKI_KEEP" ] && [ "$(git rev-parse HEAD)" = 3f350a8e61b11edd59160608f5eebf4ad1c54fcc ]; then
-  log "applying 2x pacing, ARM64 ETC1A4 decoding, mono rendering, controls, wireless, geometry shaders, shader constants, Smash surface width, cube maps, the taller 3D view, wait loops, faster generated code, one eye on both panel sizes, shrinking while copying, internet answers, code modules, updates and mods, cheats, wireless for every game, the menu's answers and automatic resolution"
-  git apply "$PATCH_DIR/rgds-2x.patch" "$PATCH_DIR/rgds-etc1a4.patch" "$PATCH_DIR/rgds-mono.patch" "$PATCH_DIR/rgds-controls.patch" "$PATCH_DIR/rgds-wireless.patch" "$PATCH_DIR/rgds-gsh.patch" "$PATCH_DIR/rgds-fsconst.patch" "$PATCH_DIR/rgds-smash.patch" "$PATCH_DIR/rgds-cube.patch" "$PATCH_DIR/rgds-tall.patch" "$PATCH_DIR/rgds-spin.patch" "$PATCH_DIR/rgds-jit.patch" "$PATCH_DIR/rgds-panels.patch" "$PATCH_DIR/rgds-shrink.patch" "$PATCH_DIR/rgds-offline.patch" "$PATCH_DIR/rgds-cro.patch" "$PATCH_DIR/rgds-content.patch" "$PATCH_DIR/rgds-cheats.patch" "$PATCH_DIR/rgds-friends.patch" "$PATCH_DIR/rgds-bridge.patch" "$PATCH_DIR/rgds-autoscale.patch" "$PATCH_DIR/rgds-restart.patch" "$PATCH_DIR/rgds-fill.patch"
+  log "applying 2x pacing, ARM64 ETC1A4 decoding, mono rendering, controls, wireless, geometry shaders, shader constants, Smash surface width, cube maps, the taller 3D view, wait loops, faster generated code, one eye on both panel sizes, shrinking while copying, internet answers, code modules, updates and mods, cheats, wireless for every game, the menu's answers, automatic resolution, quick leaving and the software keyboard"
+  git apply "$PATCH_DIR/rgds-2x.patch" "$PATCH_DIR/rgds-etc1a4.patch" "$PATCH_DIR/rgds-mono.patch" "$PATCH_DIR/rgds-controls.patch" "$PATCH_DIR/rgds-wireless.patch" "$PATCH_DIR/rgds-gsh.patch" "$PATCH_DIR/rgds-fsconst.patch" "$PATCH_DIR/rgds-smash.patch" "$PATCH_DIR/rgds-cube.patch" "$PATCH_DIR/rgds-tall.patch" "$PATCH_DIR/rgds-spin.patch" "$PATCH_DIR/rgds-jit.patch" "$PATCH_DIR/rgds-panels.patch" "$PATCH_DIR/rgds-shrink.patch" "$PATCH_DIR/rgds-offline.patch" "$PATCH_DIR/rgds-cro.patch" "$PATCH_DIR/rgds-content.patch" "$PATCH_DIR/rgds-cheats.patch" "$PATCH_DIR/rgds-friends.patch" "$PATCH_DIR/rgds-bridge.patch" "$PATCH_DIR/rgds-autoscale.patch" "$PATCH_DIR/rgds-restart.patch" "$PATCH_DIR/rgds-fill.patch" "$PATCH_DIR/rgds-keep.patch" "$PATCH_DIR/rgds-keyboard.patch"
   # last to first: later patches change lines of earlier ones
-  trap 'git apply -R "$PATCH_DIR/rgds-fill.patch" "$PATCH_DIR/rgds-restart.patch" "$PATCH_DIR/rgds-autoscale.patch" "$PATCH_DIR/rgds-bridge.patch" "$PATCH_DIR/rgds-friends.patch" "$PATCH_DIR/rgds-cheats.patch" "$PATCH_DIR/rgds-content.patch" "$PATCH_DIR/rgds-cro.patch" "$PATCH_DIR/rgds-offline.patch" "$PATCH_DIR/rgds-shrink.patch" "$PATCH_DIR/rgds-panels.patch" "$PATCH_DIR/rgds-jit.patch" "$PATCH_DIR/rgds-spin.patch" "$PATCH_DIR/rgds-tall.patch" "$PATCH_DIR/rgds-cube.patch" "$PATCH_DIR/rgds-smash.patch" "$PATCH_DIR/rgds-fsconst.patch" "$PATCH_DIR/rgds-gsh.patch" "$PATCH_DIR/rgds-wireless.patch" "$PATCH_DIR/rgds-controls.patch" "$PATCH_DIR/rgds-mono.patch" "$PATCH_DIR/rgds-etc1a4.patch" "$PATCH_DIR/rgds-2x.patch"' EXIT
+  trap 'git apply -R "$PATCH_DIR/rgds-keyboard.patch" "$PATCH_DIR/rgds-keep.patch" "$PATCH_DIR/rgds-fill.patch" "$PATCH_DIR/rgds-restart.patch" "$PATCH_DIR/rgds-autoscale.patch" "$PATCH_DIR/rgds-bridge.patch" "$PATCH_DIR/rgds-friends.patch" "$PATCH_DIR/rgds-cheats.patch" "$PATCH_DIR/rgds-content.patch" "$PATCH_DIR/rgds-cro.patch" "$PATCH_DIR/rgds-offline.patch" "$PATCH_DIR/rgds-shrink.patch" "$PATCH_DIR/rgds-panels.patch" "$PATCH_DIR/rgds-jit.patch" "$PATCH_DIR/rgds-spin.patch" "$PATCH_DIR/rgds-tall.patch" "$PATCH_DIR/rgds-cube.patch" "$PATCH_DIR/rgds-smash.patch" "$PATCH_DIR/rgds-fsconst.patch" "$PATCH_DIR/rgds-gsh.patch" "$PATCH_DIR/rgds-wireless.patch" "$PATCH_DIR/rgds-controls.patch" "$PATCH_DIR/rgds-mono.patch" "$PATCH_DIR/rgds-etc1a4.patch" "$PATCH_DIR/rgds-2x.patch"' EXIT
 fi
 # a state stores services and scheduler events by name: one savestate.c does not know would make saving fail
 for port in $(grep -rhoE '^DECL_PORT(_ARG)?\([a-z0-9_]+' src | sed 's/.*(//' | sort -u); do
@@ -66,7 +78,7 @@ CXX := clang++-19
 EOF
 nice make -j$J USER=1 \
   CFLAGS_RELEASE="-O3 -g -mcpu=cortex-a55 -fno-pie -no-pie" \
-  LIBDIRS="$W/sdl3/lib /usr/lib/aarch64-linux-gnu" \
-  CPPFLAGS="-MP -MMD -D_GNU_SOURCE -isystem $W/sdl3/include -Isrc --embed-dir=sys_files -DNOCAPSTONE -DEMUVERSION=\\\"spike\\\" -DFASTMEM -DJIT_FASTMEM" \
+  LIBDIRS="$W/zstd-mt/lib $W/sdl3/lib /usr/lib/aarch64-linux-gnu" \
+  CPPFLAGS="-MP -MMD -D_GNU_SOURCE -isystem $W/zstd-mt/include -isystem $W/sdl3/include -Isrc --embed-dir=sys_files -DNOCAPSTONE -DEMUVERSION=\\\"spike\\\" -DFASTMEM -DJIT_FASTMEM" \
   > ../tanuki-build.log 2>&1 || { tail -40 ../tanuki-build.log; exit 1; }
 log "tanuki done: $(ls -la build/ctremu)"

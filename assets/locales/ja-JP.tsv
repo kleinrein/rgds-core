@@ -2592,3 +2592,6 @@ This file is for another game.	これは別のゲームのファイルです。
 The game stopped last time with updates or mods on. Without them it starts from the title screen. Your in-game saves are kept.	前回、更新データかMODがオンの状態でゲームが止まりました。使わない場合はタイトル画面から始まります。ゲーム内のセーブは残ります。
 The update or mods you left off with are gone. Your in-game saves are kept.	前回使っていた更新データかMODがなくなりました。ゲーム内のセーブは残ります。
 {0} has another version of the game. Both need the same update.	{0}のゲームは別のバージョンです。どちらにも同じ更新データが必要です。
+Enter text	文字を入力
+Enter a valid value to continue.	続けるには正しい値を入力してください。
+The game is waiting for text. Choose Done to continue.	ゲームが文字の入力を待っています。完了を選んでください。

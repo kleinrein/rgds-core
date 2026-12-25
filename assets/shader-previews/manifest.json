@@ -738,7 +738,7 @@
     "renderer": "Google SwiftShader",
     "version": "OpenGL ES 3.0 SwiftShader 4.6.6.6"
   },
-  "pipeline_sha256": "2c4e3aa01086ea4585a785e1640984f6771e088b09f7024f22272e3132c71604",
+  "pipeline_sha256": "77cc0b5e7eb97b1bf4efb7090c1d39c3e8351e852980abdbbd0b77d9c27b9408",
   "packed_bytes": 7954612,
   "uncompressed_rgba_bytes": 136396800
 }

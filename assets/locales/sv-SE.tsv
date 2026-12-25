@@ -2592,3 +2592,6 @@ This file is for another game.	Filen är till ett annat spel.
 The game stopped last time with updates or mods on. Without them it starts from the title screen. Your in-game saves are kept.	Spelet stannade förra gången med uppdateringar eller moddar på. Utan dem startar det från titelskärmen. Sparfilerna i spelet behålls.
 The update or mods you left off with are gone. Your in-game saves are kept.	Uppdateringen eller moddarna du slutade med är borta. Sparfilerna i spelet behålls.
 {0} has another version of the game. Both need the same update.	{0} har en annan version av spelet. Båda behöver samma uppdatering.
+Enter text	Skriv text
+Enter a valid value to continue.	Ange ett giltigt värde för att fortsätta.
+The game is waiting for text. Choose Done to continue.	Spelet väntar på text. Välj Klar för att fortsätta.

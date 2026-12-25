@@ -232,10 +232,10 @@ index e655a99..4256894 100644
          // spike: tearing down under the renderer thread crashes, and nothing after this matters
 diff --git a/src/rgds_autoscale.c b/src/rgds_autoscale.c
 new file mode 100644
-index 0000000..e1d6b00
+index 0000000..80cceed
 --- /dev/null
 +++ b/src/rgds_autoscale.c
-@@ -0,0 +1,145 @@
+@@ -0,0 +1,151 @@
 +#include "rgds_autoscale.h"
 +
 +#include <stdlib.h>
@@ -312,7 +312,13 @@ index 0000000..e1d6b00
 +        if (ladder[i] > a->quarters && ladder[i] <= a->top && !up) up = ladder[i];
 +    }
 +    for (int i = 0; i < AUTO_WINDOWS && i < a->windows; i++) slow += a->loss[i] >= 0.04f && a->load[i] >= 0.85f;
-+    if (down && slow >= 4) {
++    // One picture in seven gone for a whole second is seen at once: no waiting for the rest of the windows.
++    bool bad = a->windows >= 2;
++    for (int i = 1; bad && i <= 2; i++) {
++        int n = (a->windows - i) % AUTO_WINDOWS;
++        bad = a->loss[n] >= 0.14f && a->load[n] >= 0.85f;
++    }
++    if (down && (slow >= 4 || bad)) {
 +        // it was a step up too far, for the third time: not up there again in this run
 +        if (a->climbed && ++a->falls >= 3) a->top = down;
 +        a->climbed = a->eager = false;

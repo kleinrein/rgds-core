@@ -284,6 +284,10 @@ class RgdsRunPlanTests(unittest.TestCase):
             self.assertEqual(result["env"]["MESA_EXTENSION_OVERRIDE"], "-GL_EXT_copy_image")
             self.assertEqual(result["env"]["RGDS_PLAY_FRAME_LIMIT"], "2")
             self.assertEqual(result["env"]["RGDS_PLAY_STRETCH"], "1")
+            # Save, Load and autosave as other systems have them; no rewind, whose moments would each take seconds
+            self.assertNotIn("RGDS_NO_CHECKPOINTS", result["env"])
+            self.assertEqual(result["env"]["RGDS_AUTOSAVE"], "1")
+            self.assertEqual(result["env"]["RGDS_PLAY_REWIND"], "0")
             self.assertEqual(result["env"]["LD_LIBRARY_PATH"].split(":")[0], str(engine))
             cards = self.data / "emulators/rgds-play/armsx2/memcards"
             self.assertEqual((run / "pcsx2/memcards").resolve(), cards.resolve())
@@ -632,12 +636,13 @@ class RgdsRunPlanTests(unittest.TestCase):
         self.point.write_bytes(b"the machine")
         env = self.plan(core="rgds-play", rom=rom)["env"]
         self.assertEqual(env["RGDS_NATIVE_AUTOLOAD"], "1")
-        self.assertEqual(env["RGDS_3DS_SCALE"], "1")
+        self.assertEqual((env["RGDS_3DS_SCALE"], env["RGDS_3DS_AUTO"]), ("2", "1"))
         self.assertEqual(env["RGDS_CHEAT_DIR"], str(self.data / "emulators/rgds-play/cheats/3ds"))
-        for name in ("RGDS_CTR_CONTENT", "RGDS_CHEATS", "RGDS_CHEAT_DB", "RGDS_CHEAT_SHARED", "RGDS_3DS_AUTO"):
+        for name in ("RGDS_CTR_CONTENT", "RGDS_CHEATS", "RGDS_CHEAT_DB", "RGDS_CHEAT_SHARED"):
             self.assertNotIn(name, env)
         # an engine from before this: the plan it always had
-        cheats = {name: env.pop(name) for name in ("RGDS_CHEAT_DIR",)}
+        cheats = {name: env.pop(name) for name in ("RGDS_CHEAT_DIR", "RGDS_3DS_AUTO", "RGDS_3DS_AUTO_FILE")}
+        env["RGDS_3DS_SCALE"] = "1"
         (self.template / "engine/features").unlink()
         self.assertEqual(self.plan(core="rgds-play", rom=rom)["env"], env, cheats)
         mod(self.template / "roms/3ds", {"updates/u.cia": cia(update_of(MK7), 1040), "Game.cia": cia(MK7)})
@@ -733,10 +738,11 @@ class RgdsRunPlanTests(unittest.TestCase):
             env = self.plan(core="rgds-play", rom=rom)["env"]
             return env["RGDS_3DS_SCALE"], env.get("RGDS_3DS_AUTO"), env.get("RGDS_3DS_AUTO_FILE")
 
+        file = str(self.work / library / "scale.auto")
+        self.assertEqual(scale(), ("2", "1", file))  # nobody chose
         self.fields(library + "play.ini", scale="2.5")
         self.assertEqual(scale(), ("2.5", None, None))
         self.fields(library + "play.ini", scale="auto")
-        file = str(self.work / library / "scale.auto")
         self.assertEqual(scale(), ("2", "1", file))
         for quarters, expect in ((6, "1.5"), (4, "1"), (10, "2.5"), (3, "2"), (13, "2"), ("x", "2")):
             self.fields(library + "scale.auto", schema=1, quarters=quarters)

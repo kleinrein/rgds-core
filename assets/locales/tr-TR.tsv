@@ -2592,3 +2592,6 @@ This file is for another game.	Bu dosya başka bir oyun için.
 The game stopped last time with updates or mods on. Without them it starts from the title screen. Your in-game saves are kept.	Oyun geçen sefer güncellemeler veya modlar açıkken durdu. Bunlar olmadan başlık ekranından başlar. Oyun içi kayıtlarınız korunur.
 The update or mods you left off with are gone. Your in-game saves are kept.	Bıraktığınız güncelleme veya modlar artık yok. Oyun içi kayıtlarınız korunur.
 {0} has another version of the game. Both need the same update.	{0} oyunun başka bir sürümüne sahip. İkinize de aynı güncelleme gerekir.
+Enter text	Metin gir
+Enter a valid value to continue.	Devam etmek için geçerli bir değer girin.
+The game is waiting for text. Choose Done to continue.	Oyun metin bekliyor. Devam etmek için Bitti seçin.

@@ -724,7 +724,8 @@ The last row ran at 66-68 degrees and was heat limited for part of the time.
 store into IOP RAM without stopping the IOP thread, where no translated IOP code
 lies and while the IOP is not translating. Full stops fell from about 430 a field
 to 7. `RGDS_PS2_RAM_WRITES=0` turns it off. The adapter also sets
-`RGDS_PS2_TIGHT=196608` for an uncompressed Vice City US v4.00 image only.
+`RGDS_PS2_TIGHT` for an uncompressed Vice City US v4.00 image only: 65536 since
+2026-12-23, 196608 before (see "The empty city").
 
 Drive, fixed 30 fps target, detail 80, Balanced clocks, one line per setting:
 
@@ -867,6 +868,59 @@ Sound: a core that paces itself got its sound played as it came, so any second b
 `RGDS_PLAY_STRETCH=1` (set for PS2 games) plays it as slowly as the game runs, at the right pitch
 ([time_stretch.hpp](../play/src/frontend/time_stretch.hpp)). At full speed the samples are unchanged. The same drive
 at about 95% speed had 139 passes with nothing left to play before, and 3 after. `RGDS_PLAY_DEBUG=1` logs each one.
+
+### The empty city (2026-12-23)
+
+With `RGDS_PS2_TIGHT=196608` Vice City never made a car or a person: the models
+were never loaded from the disc. **Every speed above this section measured with
+that value is from an empty city.** People made 10 seconds after the same
+checkpoint, on the pavement outside the Ocean View hotel, 09:25:
+
+| Setting | People |
+| --- | ---: |
+| Core without our later patches | 9-12 |
+| Tuned core, 196608 | 0 |
+| Tuned core, 8192 / 16384 / 32768 | 15 / 15 / 13 |
+| Tuned core, 49152 / 65536 / 98304 / 131072 | 9 / 9 / 13 / 13 |
+
+One run each. The adapter now sets 65536. Turning off the VU0, IOP RAM, handoff
+and preload changes made no difference. The bench reaches free play with
+checkpoints; the count is the EE word at 0x4BA1F0.
+
+### Sound gaps and density in traffic (2026-12-23)
+
+The player kept about 100 ms of PS2 sound ready. In traffic a slow frame takes 60 to 75 ms, so two in a row emptied the
+queue. It now keeps 160 ms (`SoundPace`, `play/src/frontend/main.cpp`). That adds about 60 ms of sound delay. 16 drives
+through traffic on Ocean Drive had no gap except the one the bench causes by saving a state. Before, about half the drives
+had one or more.
+
+Same drive, Performance clocks, share of the time at the 30 fps target. People are counted, since an emptier street is
+faster:
+
+| Setting | Drives | At 30 | People nearby |
+| --- | --- | --- | --- |
+| Full density | 4 | 75-91% | 10-17 |
+| Cars and people fixed at 60% | 4 | 94-98% | 6-13 |
+| `RGDS_PS2_CROWD=60`, all taken away after 1 s at 20 fps | 4 | 90-98% | 5-13 |
+| `RGDS_PS2_CROWD=60`, after 3 s (as in `ps2_pace.c`) | 4 | 78-96% | 7-15 |
+
+`RGDS_PS2_CROWD` is off by default. More lag for the EE (98304), staying at 20 fps longer after a dip, and mixing silent
+SPU2 voices in batches gave no gain.
+
+Other places, installed core, about 13 s each: walking and standing on the beach side stays at 30 (up to 25 people), a
+second drive 87-100%, and the hotel lobby in daytime 46-60% once people are there. None of these eight runs had a sound gap.
+In the lobby the MTVU, GS and IOP threads are all busier than on the road.
+
+Lobby, more lag for the EE (1200000 cycles) except in the case named. Each figure is one run:
+
+| More lag except | At 30 | People |
+| --- | --- | --- |
+| Installed (never more) | 51%, 48% | 2-6 |
+| never held back | 96%, 93% | 0 |
+| while the EE is idle | 46%, 46% | 2-7 |
+| while the EE is idle and the disc was read in the last 4.9M cycles | 71%, 89% | 0-3 |
+
+The faster rows are faster because the people are missing, so none is used. The last row also had one sound gap.
 
 ### Programs made ready while the game starts (2026-12-23)
 

@@ -2592,3 +2592,6 @@ This file is for another game.	다른 게임의 파일입니다.
 The game stopped last time with updates or mods on. Without them it starts from the title screen. Your in-game saves are kept.	지난번에 업데이트나 모드가 켜진 상태로 게임이 멈췄습니다. 사용하지 않으면 타이틀 화면부터 시작합니다. 게임 내 저장은 유지됩니다.
 The update or mods you left off with are gone. Your in-game saves are kept.	지난번에 쓰던 업데이트나 모드가 없어졌습니다. 게임 내 저장은 유지됩니다.
 {0} has another version of the game. Both need the same update.	{0}의 게임은 버전이 다릅니다. 둘 다 같은 업데이트가 필요합니다.
+Enter text	텍스트 입력
+Enter a valid value to continue.	계속하려면 올바른 값을 입력하세요.
+The game is waiting for text. Choose Done to continue.	게임이 텍스트를 기다리고 있습니다. 완료를 선택하세요.

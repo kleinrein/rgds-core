@@ -509,7 +509,8 @@ class PlayRuntimeTests(unittest.TestCase):
             settings.write_text("Volume = 90")  # the owner's own settings survive the next launch
             plan = emulators.tanuki_plan(data, Path(tmp) / "a.cci", engine=engine)
             self.assertEqual(settings.read_text(), "Volume = 90")
-            # the internal resolution is per game, 1x unless the game's play.ini says otherwise
+            # the internal resolution is per game, Automatic unless the game's play.ini says otherwise; 1x on an
+            # engine that cannot do that
             self.assertEqual(plan["env"]["RGDS_3DS_SCALE"], "1")
             for scale in (1.25, 1.5, 1.75, 2, 2.25, 2.5, 2.75, 3):
                 play_options.save_scale(data, rom, scale)
@@ -639,7 +640,7 @@ class PlayRuntimeTests(unittest.TestCase):
             self.assertEqual(play_options.system_of(rom), "ps2")
         self.assertEqual(play_options.system_of(self.root / "Test.iso"), "psp")
         self.assertEqual(play_options.system_of(self.root / "Test.chd"), "psx")
-        self.assertIn("ps2", play_options.NO_CHECKPOINTS)
+        self.assertNotIn("ps2", play_options.NO_CHECKPOINTS)  # ARMSX2 has them (rgds-run); Play!, below, does not
         rom.parent.mkdir(parents=True, exist_ok=True)
         rom.touch()
         core = self.root / "play_libretro.so"
@@ -650,6 +651,7 @@ class PlayRuntimeTests(unittest.TestCase):
         env = plan["env"]
         self.assertNotIn("RGDS_PLAY_CPU", env)
         self.assertEqual(env["RGDS_PLAY_REWIND"], "0")
+        self.assertEqual(env["RGDS_NO_CHECKPOINTS"], "1")
         self.assertEqual(env["RGDS_AUTOSAVE"], "0")
         self.assertEqual(env["RGDS_AUTOLOAD"], "0")
         self.assertEqual(env["XDG_CONFIG_HOME"], env["HOME"])
@@ -814,7 +816,7 @@ class PlayMenuTests(unittest.TestCase):
                 "frame": "indigo",
                 "palette": "dmg",
                 "colour": "gbc",
-                "scale": 1
+                "scale": "auto"
             }
         )
 

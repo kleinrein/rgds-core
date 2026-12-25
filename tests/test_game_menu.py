@@ -699,7 +699,7 @@ class GameMenuTests(unittest.TestCase):
     def test_internal_resolution_waits_for_engine_and_keeps_previous_on_error(self):
         from play_options import view
         self.menu.core = 'rgds-play'
-        previous = 1
+        previous = 'auto'
         for scale in (1.25, 1.5, 1.75, 2, 2.25, 2.5, 2.75, 3, 1):
             action = f'play-scale:{scale}'
             self.request(action, token=f'scale-{scale}')

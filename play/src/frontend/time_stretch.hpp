@@ -116,7 +116,7 @@ public:
         heard_ = heard_ * fade + heard;
         passed_ = passed_ * fade + passed;
         const double own = passed_ > 0.1 ? heard_ / passed_ : 1;
-        if (steady_ ? own > 0.97 && queued > target_ * 0.4 && queued < target_ * 2
+        if (steady_ ? own > 0.97 && queued > std::max(target_ * 0.4, target_ - 0.06) && queued < std::min(target_ * 2, target_ + 0.1)
                     : own > 0.985 && queued > target_ * 0.8 && queued < target_ * 1.5) {
             steady_ = true;
             return 1;

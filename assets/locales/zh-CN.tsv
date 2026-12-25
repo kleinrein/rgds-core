@@ -2592,3 +2592,6 @@ This file is for another game.	此文件属于其他游戏。
 The game stopped last time with updates or mods on. Without them it starts from the title screen. Your in-game saves are kept.	上次在开启更新或模组时，游戏停止了运行。不使用它们时，游戏会从标题画面开始。游戏内存档会保留。
 The update or mods you left off with are gone. Your in-game saves are kept.	上次使用的更新或模组已不存在。游戏内存档会保留。
 {0} has another version of the game. Both need the same update.	{0} 的游戏是另一个版本。双方需要相同的更新。
+Enter text	输入文字
+Enter a valid value to continue.	请输入有效内容以继续。
+The game is waiting for text. Choose Done to continue.	游戏正在等待输入文字。请选择“完成”以继续。

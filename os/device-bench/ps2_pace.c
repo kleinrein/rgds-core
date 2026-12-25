@@ -1,8 +1,10 @@
-// Vice City (US v4.00) at 30 pictures a second: far models are left out while a scene is too heavy, and only when that is
-// not enough it draws 20. Part of core.so and armstate.so. ps2_vice_pace.sh auto makes the game's main loop wait for as many vblanks as the word at PACE_WORD
-// says; this file sets the word once a field. The game scales its simulation by the time that passed, so its speed
-// does not follow the number. The same patch makes the game read its detail distance from DETAIL_WORD; the distance the
-// owner chose is in the patch as well, and is the most this file ever sets. Without the patch nothing is written.
+// Vice City (US v4.00) at a steady 20 pictures a second, with as much of the distance drawn as the time allows. Part of
+// core.so and armstate.so. ps2_vice_pace.sh auto makes the game's main loop wait for as many vblanks as the word at
+// PACE_WORD says; this file sets the word once a field. The game scales its simulation by the time that passed, so its
+// speed does not follow the number. The same patch makes the game read its detail distance from DETAIL_WORD; the distance
+// the owner chose is in the patch as well, and is the most this file ever sets. Without the patch nothing is written.
+// 30 pictures (RGDS_PS2_PACE=2, or auto for 30 with dips to 20) leaves time for a tenth of the distance in traffic: bare
+// grass, blurred buildings and models that appear in front of the car. The owner chose 20 with a proper view.
 #define _GNU_SOURCE
 #include <dirent.h>
 #include <dlfcn.h>
@@ -25,7 +27,8 @@
 
 static int memory = -1;     // this process's memory: a write there cannot fault on a page the recompiler protects
 static uint64_t ram;        // where the EE's RAM starts
-static int fixed;           // RGDS_PS2_PACE=2|3: always this many vblanks
+static int fixed = 3;       // always this many vblanks; RGDS_PS2_PACE=2|3, or auto: 2, and 3 when that is too slow
+static double nearest = 0.30; // never less than this, unless less was chosen; RGDS_PS2_DETAIL_LEAST in percent
 static double most;         // the chosen detail distance, 0 without that part of the patch
 static double started;      // when the field began
 
@@ -102,8 +105,48 @@ static double detail(double now, double waited, bool thirty) {
         ee_at = ee;
         wall_at = now;
     }
-    value = value > most ? most : value < DETAIL_LEAST ? DETAIL_LEAST : value;
+    const double low = nearest < most ? nearest : most;
+    value = value > most ? most : value < low ? low : value;
     return value;
+}
+
+// The game's own traffic and crowd density, its script's numbers (1 is normal). RGDS_PS2_CROWD=60 lets them fall to 60%
+// while the game is slow; they come back when it keeps up. They only decide what is put on the street next, so nobody
+// vanishes. The low 12 bits of a number made here say so and by how much, so one that comes back in a saved state is not
+// taken for the game's own.
+#define CARS 0x4B4610
+#define PEOPLE 0x4B4578
+#define CROWD_STEPS 16
+#define CROWD_MARK 0xA40u
+
+static double crowd_least; // 0: the density stays the game's
+
+static bool crowd_word(uint32_t word, int step) {
+    uint32_t bits;
+    float value;
+    if (pread(memory, &bits, sizeof bits, (off_t)(ram + word)) != sizeof bits) return false;
+    const uint32_t was = bits;
+    memcpy(&value, &bits, sizeof value);
+    if ((bits & 0xFFF) > CROWD_MARK && (bits & 0xFFF) <= CROWD_MARK + CROWD_STEPS) {
+        value = (float)(value / (1 - (1 - crowd_least) * (bits & 0x1F) / CROWD_STEPS));
+        value = (float)((int)(value * 200 + 0.5f)) / 200;
+    }
+    if (!(value > 0 && value <= 20)) return true; // none wanted, or not a density
+    value = (float)(value * (1 - (1 - crowd_least) * step / CROWD_STEPS));
+    memcpy(&bits, &value, sizeof bits);
+    if (step) bits = (bits & ~0xFFFu) | (CROWD_MARK + (uint32_t)step);
+    return bits == was || pwrite(memory, &bits, sizeof bits, (off_t)(ram + word)) == sizeof bits;
+}
+
+// How much is taken away: all of it after about three seconds at 20 pictures, back over 15 seconds at 30.
+static double crowd(bool thirty) {
+    static double less;
+    less += thirty ? -1.0 / 900 : 1.0 / 200;
+    less = less < 0 ? 0 : less > 1 ? 1 : less;
+    const int step = (int)(less * CROWD_STEPS + 0.5);
+    crowd_word(CARS, step);
+    crowd_word(PEOPLE, step);
+    return 1 - (1 - crowd_least) * step / CROWD_STEPS;
 }
 
 // Before every field.
@@ -117,11 +160,20 @@ void rgds_pace(void) {
     static double shown, least = 1;
     static const char *stats;
     static bool on;
+    // Switching between 30 and 20 many times a second looks like skipped pictures, so the log counts the turns. Staying at
+    // 20 for 45 fields after each dip gave steadier but far slower drives (34-72% at 30, against 68-93%).
+    static unsigned long turns;
+    static uint32_t before = 2;
     if (memory == -1) {
         memory = open("/proc/self/mem", O_RDWR | O_CLOEXEC);
         const char *want = getenv("RGDS_PS2_PACE");
-        fixed = want ? atoi(want) : 0;
+        if (want) fixed = atoi(want);
         stats = getenv("RGDS_ARM_THREAD_STATS");
+        const char *view = getenv("RGDS_PS2_DETAIL_LEAST");
+        if (view && atoi(view) / 100.0 >= DETAIL_LEAST) nearest = atoi(view) / 100.0;
+        const char *least_crowd = getenv("RGDS_PS2_CROWD");
+        crowd_least = least_crowd ? atoi(least_crowd) / 100.0 : 0;
+        if (crowd_least < 0.3 || crowd_least >= 1) crowd_least = 0;
         if (memory < 0) memory = -2;
     }
     if (memory < 0) return;
@@ -145,8 +197,10 @@ void rgds_pace(void) {
     behind = behind < -0.5 ? -0.5 : behind > 4 ? 4 : behind;
     static float far = 0;
     // While there is detail left to take away, a short dip is better than a second of 20 pictures.
-    const double late = most > 0 && far > DETAIL_LEAST * 1.01 ? 3 : 1;
+    const double late = most > 0 && far > nearest * 1.01 ? 3 : 1;
     const uint32_t vblanks = fixed == 2 || fixed == 3 ? (uint32_t)fixed : behind >= late ? 3 : 2;
+    turns += vblanks != before;
+    before = vblanks;
     if (most > 0) {
         far = (float)detail(now, passed > 0.25 ? 0 : now - started, behind < 1);
         if (pwrite(memory, &far, sizeof far, (off_t)(ram + DETAIL_WORD)) != sizeof far) on = false;
@@ -155,12 +209,15 @@ void rgds_pace(void) {
     }
     if (pwrite(memory, &vblanks, sizeof vblanks, (off_t)(ram + PACE_WORD)) != sizeof vblanks) on = false;
     fast += vblanks == 2;
+    static double people = 1;
+    if (crowd_least > 0) people = crowd(vblanks == 2 || passed > 0.1); // a load is not the traffic
     if (fields - pictures_at >= 60) {
         if (stats)
-            fprintf(stderr, "armpace %lu %.0f%% at 30, detail %.2f, least %.2f\n", fields,
-                    100.0 * (double)fast / (double)(fields - pictures_at), shown / (double)(fields - pictures_at), least);
+            fprintf(stderr, "armpace %lu %.0f%% at 30, detail %.2f, least %.2f, turns %lu, crowd %.2f\n", fields,
+                    100.0 * (double)fast / (double)(fields - pictures_at), shown / (double)(fields - pictures_at), least, turns, people);
         pictures_at = fields;
         fast = 0;
+        turns = 0;
         shown = 0;
         least = 1;
     }
@@ -179,8 +236,10 @@ static bool vice_city(const char *path) {
 
 // Vice City gains 4 to 7 points of speed when the EE may run further ahead of the IOP. Other games keep the core's
 // default, which its lag rules were tested with. RGDS_PS2_TIGHT in the environment wins.
+// Not further than this: at 196608 the game never loads the models of cars and people, and the city stays empty
+// (131072 still worked, 2026-12-23).
 bool retro_load_game(const struct retro_game_info *game) {
-    if (game && vice_city(game->path)) setenv("RGDS_PS2_TIGHT", "196608", 0);
+    if (game && vice_city(game->path)) setenv("RGDS_PS2_TIGHT", "65536", 0);
     bool (*load)(const struct retro_game_info *) = (bool (*)(const struct retro_game_info *))dlsym(RTLD_NEXT, "retro_load_game");
     return load(game);
 }

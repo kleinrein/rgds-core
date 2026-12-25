@@ -239,6 +239,10 @@ struct Options {
     std::vector<fs::path> music_dirs;                           // --music-dir PATH: where the music player looks
     fs::path games_card; // --games-card FILE: the second card's state, /run/rgds/games-card.ini (games_card.hpp)
     fs::path game_rom;
+    fs::path keyboard_frame, keyboard_response;
+    int keyboard_max_units = 256, keyboard_validation = 0, keyboard_parent = 0;
+    bool keyboard_masked = false, keyboard_must_answer = false; // no Cancel button in the game's own keyboard
+    std::string keyboard_hint;
     std::string game_system; // from the runtime, which also looks inside a .zip and at the folder
     std::string game_core = "dsperate";
     fs::path executable;
@@ -1558,6 +1562,7 @@ class App {
     std::string play_frame_label(const std::string& frame) const;
     void apply_play_view(int fit, int second, const std::string& frame);
     void apply_play_scale(const std::string& scale);
+    std::string play_scale_used() const;
     std::string play_scale_label() const;
     const char* play_fit_name(int fit) const;
     const char* play_second_name(int second, const std::string& system = {}) const;
@@ -1753,8 +1758,23 @@ class App {
     std::string achievements_user, achievements_name;
     std::map<std::string, std::string> achievements_status;
 
+    // `--game-keyboard`: this process is only the keyboard a 3DS game asked for (tools/tanuki3ds/rgds-keyboard.patch).
+    // It shares --game-menu's drawing, and nothing of the menu's: not its pages, its status or its sleep files.
+    bool game_keyboard() const { return !o.keyboard_response.empty(); }
+
+    // What is typed so far, beside the answer: the game menu closes this process, and the next one goes on from here.
+    // The engine puts the game's own starting text there first.
+    std::string keyboard_draft;
+
+    fs::path keyboard_draft_path() const { return o.keyboard_response.string() + ".draft"; }
+
+    void begin_game_keyboard();
+    void keep_keyboard_draft();
+
     // The keyboard fields that hide what is typed: ScreenScraper's (1), Wi-Fi's (2) and RetroAchievements' (13).
-    bool secret_field() const { return edit_field == 1 || edit_field == 2 || edit_field == 13 || edit_field == 18; }
+    bool secret_field() const {
+        return o.keyboard_masked || edit_field == 1 || edit_field == 2 || edit_field == 13 || edit_field == 18;
+    }
 
     bool pointer_down = false;
     enum class EdgeGesture {
@@ -3208,13 +3228,13 @@ class App {
     }
 
     // The game menu's Rewind tile: gone for a game that keeps no moments (Flash, ScummVM, Game & Watch:
-    // play_options.NO_CHECKPOINTS; the 3DS engine), Resume and Screenshot then sharing the top row.
+    // play_options.NO_CHECKPOINTS; the 3DS and PS2 engines), Resume and Screenshot then sharing the top row.
     bool rewind_tile_shown() const {
         if (!o.game_menu || model.games.empty()) {
             return true;
         }
         // Settings > Library > Rewind is off: the engine keeps no moments (Save and Load stay: checkpoints_shown)
-        return preferences.rewind && checkpoints_shown() && play_system() != "3ds";
+        return preferences.rewind && checkpoints_shown() && play_system() != "3ds" && play_system() != "ps2";
     }
 
     // Games that keep mid-game checkpoints at all: Save, Load and (with Settings > Library > Rewind on) Rewind.
@@ -3227,7 +3247,7 @@ class App {
             return false;
         }
         const std::string& system = model.games[0].system;
-        return system != "ps2" && system != "flash" && system != "scummvm" && system != "gw" && system != "easyrpg" &&
+        return system != "flash" && system != "scummvm" && system != "gw" && system != "easyrpg" &&
                system != "mkxpz";
     }
 
@@ -4836,7 +4856,9 @@ class App {
         s.SetMainReady();
         s.SetHint("SDL_TOUCH_MOUSE_EVENTS", "0");
         s.SetHint("SDL_MOUSE_TOUCH_EVENTS", "0");
-        embedded_menu = o.game_menu && !o.preview && std::getenv("RGDS_OVERLAY_FILE");
+        const auto keyboard_frame = o.keyboard_frame.string();
+        const char* overlay_path = keyboard_frame.empty() ? std::getenv("RGDS_OVERLAY_FILE") : keyboard_frame.c_str();
+        embedded_menu = o.game_menu && !o.preview && overlay_path;
         s.SetHint("SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS", "1");
         launch_profile.mark("sdl-init-start");
         if (s.Init((embedded_menu ? 0 : SDL_INIT_VIDEO) | SDL_INIT_JOYSTICK | SDL_INIT_EVENTS) != 0) {
@@ -4878,7 +4900,7 @@ class App {
                       << std::endl;
         }
         if (embedded_menu) {
-            if (!overlay.open(std::getenv("RGDS_OVERLAY_FILE"), true)) {
+            if (!overlay.open(overlay_path, true)) {
                 throw std::runtime_error("Could not open shared menu frame");
             }
             for (int i = 0; i < 2; i++) {
@@ -6246,6 +6268,23 @@ int main(int argc, char** argv) {
                 o.probe = true;
             } else if (arg == "--game-menu") {
                 o.game_menu = true;
+            } else if (arg == "--game-keyboard") {
+                o.game_menu = true;
+                o.keyboard_frame = value();
+                o.keyboard_response = value();
+                o.keyboard_max_units = std::stoi(value());
+                o.keyboard_validation = std::stoi(value());
+                o.keyboard_masked = value() == "1";
+                o.keyboard_parent = std::stoi(value());
+                if (o.keyboard_frame.empty() || o.keyboard_response.empty() || o.keyboard_max_units < 1 ||
+                    o.keyboard_max_units > 256 || o.keyboard_validation < 0 || o.keyboard_validation > 4 ||
+                    o.keyboard_parent < 2) {
+                    throw std::runtime_error("Invalid game keyboard request");
+                }
+            } else if (arg == "--keyboard-hint") {
+                o.keyboard_hint = value();
+            } else if (arg == "--keyboard-must-answer") {
+                o.keyboard_must_answer = true;
             } else if (arg == "--port-menu") {
                 o.game_menu = o.port_menu = true; // beside a PortMaster port
             } else if (arg == "--game-switcher") {
@@ -6399,6 +6438,12 @@ int main(int argc, char** argv) {
         }
         if (o.seconds < 0 || o.frames < 0) {
             throw std::runtime_error("Frames and seconds must be nonnegative");
+        }
+        if (!o.keyboard_response.empty()) { // the engine reads the menu and volume keys itself
+            setenv("RGDS_SYSTEM_MANAGED", "1", 1);
+            setenv("RGDS_VOLUME_EXTERNAL", "1", 1);
+            setenv("RGDS_MENU_EXTERNAL", "1", 1);
+            unsetenv("RGDS_TOUCH_GRAB");
         }
         std::signal(SIGTERM, on_signal);
         std::signal(SIGINT, on_signal);

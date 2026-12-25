@@ -294,6 +294,63 @@ esac
         self.assertEqual(self.dir.joinpath('sleep.log').read_text().count('woken with the lid closed'), 2)
         self.assertEqual((self.dir / 'backlight/a/brightness').read_text().strip(), '180')
 
+    def amber(self):
+        """A fake amber LED, and a suspend that notes what it showed going down and then flips the charger."""
+        d = self.dir
+        (d / 'amber').mkdir()
+        (d / 'amber/trigger').write_text('battery-charging-blink-full-solid\n')
+        (d / 'amber/brightness').write_text('255\n')
+        tool(
+            d / 'bin', 'suspend-led', f"""echo "$(cat {d}/amber/trigger) $(cat {d}/amber/brightness) \
+$([ -e {d}/run/asleep ] && echo held)" >> {d}/amber.log
+{d}/bin/suspend || exit 1
+[ -f {d}/plug ] && {{ head -n 1 {d}/plug > {d}/charger/online; sed -i.bak 1d {d}/plug; }}
+exit 0
+"""
+        )
+        self.env.update(RGDS_CHARGE_LED=str(d / 'amber'), RGDS_SUSPEND_CMD=str(d / 'bin/suspend-led'))
+        return d / 'amber.log'
+
+    def test_the_amber_led_is_steady_asleep_and_follows_the_charger(self):
+        # issue 12: the blink timer stops with the CPUs, so power holds the LED steady instead
+        log = self.amber()
+        (self.dir / 'charger/online').write_text('1\n')
+        (self.dir / 'plug').write_text('0\n1\n')
+        code, state = self.sleep('charger 30', 'charger 60', 'open 5')
+        self.assertEqual((code, state['wake']), (0, 'user'))
+        self.assertEqual(log.read_text().splitlines(), ['none 255 held', 'none 0 held', 'none 255 held'])
+        # awake again: the blink trigger is back and charge-led may touch the LED
+        self.assertEqual((self.dir / 'amber/trigger').read_text().strip(), 'battery-charging-blink-full-solid')
+        self.assertFalse((self.dir / 'run/asleep').exists())
+
+    def test_the_amber_led_is_dark_asleep_on_battery_and_adds_no_alarm(self):
+        log = self.amber()
+        self.env['RGDS_SLEEP_CHECK'] = '0'
+        code, state = self.sleep('user 30')
+        self.assertEqual(log.read_text().splitlines(), ['none 0 held'])
+        self.assertEqual((self.dir / 'rtc/wakealarm').read_text().strip(), '0')
+
+    def test_charge_led_leaves_the_led_alone_while_asleep(self):
+        d = self.dir
+        (d / 'amber').mkdir()
+        (d / 'amber/trigger').write_text('none\n')
+        (d / 'amber/brightness').write_text('64\n')
+        (d / 'run/asleep').write_text('')
+        env = dict(self.env, RGDS_CHARGE_LED=str(d / 'amber'), RGDS_CHARGE_LED_INTERVAL='0.05')
+        proc = subprocess.Popen(['sh', str(LIBEXEC / 'charge-led')], env=env)
+        try:
+            time.sleep(.4)
+            self.assertEqual((d / 'amber/trigger').read_text().strip(), 'none')
+            self.assertEqual((d / 'amber/brightness').read_text().strip(), '64')
+            (d / 'run/asleep').unlink()
+            deadline = time.monotonic() + 5
+            while time.monotonic() < deadline and (d / 'amber/trigger').read_text().strip() == 'none':
+                time.sleep(.02)
+            self.assertEqual((d / 'amber/trigger').read_text().strip(), 'battery-charging-blink-full-solid')
+        finally:
+            proc.kill()
+            proc.wait()
+
     def test_the_power_key_wakes_a_closed_handheld(self):
         code, state = self.sleep('charger 30', 'user 5', 'open 5')
         self.assertEqual(state['wake'], 'user')

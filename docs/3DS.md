@@ -153,7 +153,7 @@ an update or mod on, the next start offers **Start without updates and mods**.
 
 ### Automatic resolution
 
-**New, not tried on a handheld yet.** 1× stays the default until it is.
+This is the default for every game without a choice of its own.
 
 **Automatic** starts at 2× and lowers the 3D resolution one step when the game loses pictures because the graphics
 processor is full. It goes up again when there is room. The steps are 1×, 1.5×, 2×, 2.5× and 3× on both handhelds.
@@ -248,7 +248,13 @@ Pocket Native uses its own options.
   below instead of black bars. It is on by default (**In 3D scenes**). Choose **Off** to
   get the 5:3 picture back for that game, from its next launch. Flat
   games and menus keep their normal shape. Text and icons over a scene are
-  25% taller, and a menu with a small 3D backdrop can show an empty strip at the edge.
+  25% taller. A scene the game built for its own picture only, such as Donkey Kong's
+  island map, leaves empty patches there. The first time that is seen for a second the
+  scene goes back to its normal shape, and the game remembers it (`fill.off` beside its
+  save point). Choosing **In 3D scenes** yourself keeps the full screen everywhere.
+- Leaving a game takes about a second: the save point goes on being written to the
+  card for a few seconds while you are back in the menu. The last one is kept until
+  that is done, so if the power goes in between, the game continues from there.
 - **Position and borders** places the top image at the top, center or
   bottom of its panel. Choose a solid color using the red, green and
   blue channels or select a PNG from `rgds/userdata/frames/3ds/` on the games

@@ -34,7 +34,75 @@ void App::begin_edit(int field) {
     dirty = true;
 }
 
+static size_t keyboard_utf16_units(const std::string& value) {
+    size_t units = 0;
+    for (auto codepoint : RoundedFont::codepoints(value)) {
+        units += codepoint > 0xFFFF ? 2 : 1;
+    }
+    return units;
+}
+
+void App::begin_game_keyboard() {
+    begin_edit(20); // the game's temporary input field
+    status.clear();
+    std::ifstream file(keyboard_draft_path(), std::ios::binary);
+    std::string text{std::istreambuf_iterator<char>(file), {}};
+    text.erase(std::remove_if(text.begin(), text.end(), [](char c) { return c == '\r' || c == '\n' || c == '\t'; }),
+               text.end());
+    edit_buffer = keyboard_draft = text;
+    edit_cursor = text.size();
+    while (keyboard_utf16_units(edit_buffer) > size_t(o.keyboard_max_units)) {
+        erase_character();
+    }
+}
+
+void App::keep_keyboard_draft() {
+    if (!game_keyboard() || quit || edit_buffer == keyboard_draft) {
+        return;
+    }
+    // Replaced whole: the engine can stop this process at any moment.
+    const auto pending = keyboard_draft_path().string() + ".pending";
+    std::ofstream file(pending, std::ios::binary);
+    file << edit_buffer;
+    file.close();
+    std::error_code error;
+    if (file) {
+        fs::rename(pending, keyboard_draft_path(), error);
+    }
+    keyboard_draft = edit_buffer;
+}
+
 void App::finish_edit(bool commit) {
+    if (game_keyboard()) {
+        if (!commit && o.keyboard_must_answer) {
+            status = "The game is waiting for text. Choose Done to continue.";
+            dirty = true;
+            return;
+        }
+        if (commit) {
+            const bool empty = edit_buffer.empty();
+            const bool blank = !empty && edit_buffer.find_first_not_of(' ') == std::string::npos;
+            const auto units = keyboard_utf16_units(edit_buffer);
+            const auto validation = o.keyboard_validation;
+            if ((validation == 1 && empty) || (validation == 2 && (empty || blank)) || (validation == 3 && blank) ||
+                (validation == 4 && units != size_t(o.keyboard_max_units))) {
+                status = "Enter a valid value to continue.";
+                dirty = true;
+                return;
+            }
+            std::ofstream reply(o.keyboard_response, std::ios::binary);
+            reply.write(edit_buffer.data(), std::streamsize(edit_buffer.size()));
+            reply.close();
+            if (!reply) {
+                throw std::runtime_error("Could not return game keyboard text");
+            }
+        }
+        std::fill(edit_buffer.begin(), edit_buffer.end(), '\0');
+        std::fill(keyboard_draft.begin(), keyboard_draft.end(), '\0');
+        s.StopTextInput();
+        quit = true;
+        return;
+    }
     if (edit_field >= 14 && edit_field <= 19) { // Files: Rename, New folder and adding a network place
         files_edited(commit);
         return;
@@ -275,19 +343,17 @@ void App::insert_text(const std::string& value) {
         RoundedFont::codepoints(edit_buffer + value).size() > 16) {
         return;
     }
-    if (edit_field == 5 || edit_field == 7 || edit_field == 10) {
+    if (edit_field == 5 || edit_field == 7 || edit_field == 10 || game_keyboard()) {
         auto text = edit_buffer;
         text.insert(edit_cursor, value);
-        auto points = RoundedFont::codepoints(text);
-        size_t units = 0;
-        for (auto c : points) {
-            units += c > 0xFFFF ? 2 : 1;
-        }
-        if (units > 10) {
+        const auto limit = game_keyboard() ? o.keyboard_max_units : 10;
+        if (keyboard_utf16_units(text) > size_t(limit)) {
             return;
         }
     }
-    if (edit_buffer.size() + value.size() <= 256 && value.find_first_of("\r\n\t") == std::string::npos) {
+    // A game counts its limit in UTF-16 units, above, and 256 of those can take three bytes each.
+    if (edit_buffer.size() + value.size() <= (game_keyboard() ? 768u : 256u) &&
+        value.find_first_of("\r\n\t") == std::string::npos) {
         edit_buffer.insert(edit_cursor, value);
         edit_cursor += value.size();
         search_changed();

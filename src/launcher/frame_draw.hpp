@@ -517,7 +517,8 @@ void App::draw(bool screenshot) {
         }
         const auto background = theme.at("background");
         // A game menu is drawn over the game; the port helper on RG DS OS has a panel of its own and is opaque.
-        s.SetRenderDrawColor(renderer, background.r, background.g, background.b, o.game_menu && !port_lease ? 0 : 255);
+        const bool transparent = o.game_menu && !port_lease && !game_keyboard();
+        s.SetRenderDrawColor(renderer, background.r, background.g, background.b, transparent ? 0 : 255);
         if (s.RenderClear(renderer) != 0) {
             throw std::runtime_error(std::string("Panel clear: ") + s.GetError());
         }

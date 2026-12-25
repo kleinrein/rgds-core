@@ -145,7 +145,7 @@ class TanukiGateTest(unittest.TestCase):
         self.assertEqual(
             applied[applied.index('rgds-cro') + 1:], [
                 'rgds-content', 'rgds-cheats', 'rgds-friends', 'rgds-bridge', 'rgds-autoscale', 'rgds-restart',
-                'rgds-fill'
+                'rgds-fill', 'rgds-keep', 'rgds-keyboard'
             ]
         )
         there = {patch.stem for patch in (ROOT / 'tools/tanuki3ds').glob('rgds-*.patch')}

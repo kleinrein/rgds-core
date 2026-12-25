@@ -18,6 +18,14 @@ CHARGER=${RGDS_CHARGER_DIR:-/sys/class/power_supply/charger}
 BACKLIGHTS=${RGDS_BACKLIGHTS:-/sys/class/backlight}
 LED=${RGDS_SLEEP_LED:-/sys/class/leds/red:status/brightness}
 INTERRUPTS=${RGDS_INTERRUPTS:-/proc/interrupts}
+# The amber charging LED through a sleep (2026-12-25, issue 12). Awake it blinks from a kernel timer, which stops
+# with the CPUs. For the sleep it is held steady instead (a GPIO that keeps its level, see the board files), lit on a
+# charger and dark on battery, set again after each wake that goes back to sleep (the charger going in or out
+# already wakes the handheld). No wake source or timer is added for it, so a charge that completes asleep leaves
+# it lit: steady means "on the charger", not "full". $RUN/asleep keeps charge-led's hands off meanwhile.
+CHARGE_LED=${RGDS_CHARGE_LED:-/sys/class/leds/amber:charging}
+CHARGE_TRIGGER=battery-charging-blink-full-solid
+ASLEEP=$RUN/asleep
 # Off until verified on hardware: the first RTC-armed test sleep on 2026-10-28 ended in a frozen handheld (cause not
 # known yet). /data/rgds/sleep-check holding a number of seconds (21600 = 6 h) turns the dark wakes on.
 CHECK=${RGDS_SLEEP_CHECK:-$(cat /data/rgds/sleep-check 2>/dev/null)}
@@ -93,6 +101,18 @@ charging() {
     [ "$(cat $CHARGER/online 2>/dev/null)" = 1 ] || [ "$(cat $BATTERY/status 2>/dev/null)" = Charging ]
 }
 
+amber_asleep() {
+    [ -d "$CHARGE_LED" ] || return 0
+    level=0
+    charging && level=255
+    { echo none > $CHARGE_LED/trigger; echo $level > $CHARGE_LED/brightness; } 2>/dev/null
+}
+amber_awake() {
+    rm -f "$ASLEEP"
+    [ -d "$CHARGE_LED" ] || return 0
+    { echo 0 > $CHARGE_LED/brightness; echo $CHARGE_TRIGGER > $CHARGE_LED/trigger; } 2>/dev/null
+}
+
 # the panels resume lit; on a dark wake they go to 0, and the levels they had before the first sleep come back once
 # a person wakes the handheld
 saved_levels=
@@ -147,8 +167,10 @@ suspend)
     token=$(cat $RUN/suspend-request 2>/dev/null)
     sync
     printf 'token=%s\nphase=pre\n' "$token" > $state.new && mv $state.new $state
-    # the red status LED, dim, says "asleep" (its node keeps its state through suspend, dts-patches/0004)
+    # the red status LED says "asleep": a GPIO that stays lit on the Plus; the RG DS's is a PWM, which the kernel
+    # turns off as it suspends
     echo 24 > $LED 2>/dev/null
+    : > "$ASLEEP"
     started=$(cat $RTC/since_epoch 2>/dev/null)
     panels_save
     radios_down
@@ -168,6 +190,7 @@ suspend)
             echo +$CHECK > $RTC/wakealarm 2>/dev/null && due=$(($(cat $RTC/since_epoch) + CHECK))
         fi
         presses=$(power_presses)
+        amber_asleep
         suspend_now
         rc=$?
         if [ $rc != 0 ]; then
@@ -205,6 +228,7 @@ suspend)
     $USB wake > /dev/null 2>&1
     panels_back
     echo 0 > $LED 2>/dev/null
+    amber_awake
     if [ $wake = poweroff ]; then
         echo "$(date '+%F %T') powering off after the sleep" >> "$LOG" 2>/dev/null
         : > $RUN/poweroff-requested

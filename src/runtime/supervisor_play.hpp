@@ -390,7 +390,7 @@ inline std::string system_of(const fs::path& rom) {
 }
 
 inline const std::vector<std::string>& NO_CHECKPOINTS() {
-    static const std::vector<std::string> v = {"ps2", "zxnext", "gw", "scummvm", "flash", "easyrpg", "mkxpz"};
+    static const std::vector<std::string> v = {"zxnext", "gw", "scummvm", "flash", "easyrpg", "mkxpz"};
     return v;
 }
 

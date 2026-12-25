@@ -607,8 +607,14 @@ void App::choose_vice_city_distance() {
     });
 }
 
+// The scale the game runs at: an engine that cannot do Automatic uses 1x for it (src/runtime/plan_impl.hpp).
+std::string App::play_scale_used() const {
+    return play_scale == "auto" && !engine_3ds_has("auto-scale") ? "1" : play_scale;
+}
+
 std::string App::play_scale_label() const {
-    return play_scale == "auto" ? "Automatic" : play_scale + "x";
+    const auto scale = play_scale_used();
+    return scale == "auto" ? "Automatic" : scale + "x";
 }
 
 void App::apply_play_scale(const std::string& scale) {
@@ -732,7 +738,8 @@ void App::play_graphics_action() {
         for (const auto& scale : scales) {
             names.push_back(scale == "auto" ? "Automatic" : scale + "x");
         }
-        show_picker("3D resolution", names, int(std::find(scales.begin(), scales.end(), play_scale) - scales.begin()),
+        show_picker("3D resolution", names,
+                    int(std::find(scales.begin(), scales.end(), play_scale_used()) - scales.begin()),
                     [this, scales](int n) { apply_play_scale(scales.at(size_t(n))); });
         break;
     }

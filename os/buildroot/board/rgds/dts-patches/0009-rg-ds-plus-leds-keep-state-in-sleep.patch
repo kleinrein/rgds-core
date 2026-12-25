@@ -1,18 +1,41 @@
-RG DS OS: the RG DS Plus's status and charging LEDs keep their state through sleep (as 0004 for the RG DS)
+RG DS OS: the RG DS Plus's status and charging LEDs keep their state through sleep (as rk3568-anbernic-rg-ds.dts)
 
-The Plus's red status LED is a GPIO, not a PWM: the sleep indicator is on, not dim.
+The amber charging LED becomes a GPIO: leds-pwm turns its LEDs off at suspend and the PWM block loses power in deep
+sleep, while GPIO0_C5 is in the always-powered PMU domain. The Plus's red status LED is a GPIO already: the sleep
+indicator is on, not dim.
 
 --- a/rk3568-anbernic-rg-ds-plus.dts
 +++ b/rk3568-anbernic-rg-ds-plus.dts
-@@ -271,6 +271,7 @@
- 			function = LED_FUNCTION_CHARGING;
+@@ -280,26 +280,28 @@
+ 			function = LED_FUNCTION_POWER;
  			max-brightness = <255>;
- 			pwms = <&pwm6 0 25000 0>;
-+			retain-state-suspended;
+ 			pwms = <&pwm5 0 25000 0>;
+-		};
+-
+-		amber_led: led-1 {
+-			color = <LED_COLOR_ID_AMBER>;
+-			function = LED_FUNCTION_CHARGING;
+-			max-brightness = <255>;
+-			pwms = <&pwm6 0 25000 0>;
  		};
  	};
  
-@@ -284,6 +285,7 @@
+ 	gpio-leds {
+ 		compatible = "gpio-leds";
+-		pinctrl-0 = <&red_led_h>;
++		pinctrl-0 = <&red_led_h>, <&amber_led_h>;
+ 		pinctrl-names = "default";
+ 
++		amber_led: led-1 {
++			color = <LED_COLOR_ID_AMBER>;
++			default-state = "off";
++			function = LED_FUNCTION_CHARGING;
++			gpios = <&gpio0 RK_PC5 GPIO_ACTIVE_HIGH>;
++			retain-state-suspended;
++		};
++
+ 		red_led: led-2 {
+ 			color = <LED_COLOR_ID_RED>;
  			default-state = "off";
  			function = LED_FUNCTION_STATUS;
  			gpios = <&gpio3 RK_PB6 GPIO_ACTIVE_HIGH>;
@@ -20,3 +43,24 @@ The Plus's red status LED is a GPIO, not a PWM: the sleep indicator is on, not d
  		};
  	};
  
+@@ -1103,6 +1105,11 @@
+ 	};
+ 
+ 	gpio-leds {
++		amber_led_h: amber-led-h {
++			rockchip,pins =
++				<0 RK_PC5 RK_FUNC_GPIO &pcfg_pull_none>;
++		};
++
+ 		red_led_h: red-led-h {
+ 			rockchip,pins =
+ 				<3 RK_PB6 RK_FUNC_GPIO &pcfg_pull_none>;
+@@ -1231,7 +1238,7 @@
+ &pwm6 {
+ 	pinctrl-0 = <&pwm6_pins>;
+ 	pinctrl-names = "default";
+-	status = "okay";
++	status = "disabled";
+ };
+ 
+ &pwm14 {

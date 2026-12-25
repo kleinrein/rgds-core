@@ -363,7 +363,7 @@ MGBA_SYSTEMS = ("gba", "gbc", "gb")
 # Systems whose core cannot save its state (gw-libretro runs Lua): no checkpoints, their scores are their own saves.
 # Ruffle (Flash) has no save states: Flash games keep their own saves (SharedObjects). EasyRPG has none either until its
 # states are written as the game's own save (docs/PLAY_CORES.md#easyrpg).
-NO_CHECKPOINTS = ("ps2", "zxnext", "gw", "scummvm", "flash", "easyrpg", "mkxpz")
+NO_CHECKPOINTS = ("zxnext", "gw", "scummvm", "flash", "easyrpg", "mkxpz")
 
 
 def libretro_core(system, game=None):
@@ -661,7 +661,7 @@ def frame_known(data, rom, frame):
 BUILT_IN = {"fit": "sharp", "second": "companion", "frame": "off", "palette": PALETTES[0], "colour": CORRECTIONS[0]}
 # Match the canonical values in src/platform/tanuki_scale.hpp.
 SCALES = (1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 2.75, 3)
-DEFAULT_SCALE = 1
+DEFAULT_SCALE = "auto"
 SCALE_VALUES = {"auto": "auto", **{str(value): value for value in SCALES}}  # what play.ini may hold
 
 

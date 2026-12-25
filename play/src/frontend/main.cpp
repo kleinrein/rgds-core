@@ -1231,7 +1231,10 @@ int main(int argc, char** argv) {
     if (stream && core_paced && stretch_env && std::atoi(stretch_env) != 0) {
         stretch.emplace(stream_rate);
     }
-    SoundPace sound_pace(0.1);
+    // Enough stays queued for two slow frames in a row (60-75 ms each in Vice City's traffic). Above 1 the setting is how
+    // many milliseconds that is.
+    const int stretch_ms = stretch_env ? std::atoi(stretch_env) : 0;
+    SoundPace sound_pace(stretch_ms > 1 ? std::clamp(stretch_ms, 60, 250) / 1000.0 : 0.16);
     std::vector<int16_t> stretched;
     double sound_at = 0;                      // when the last sound was made, in seconds of the performance counter
     int gaps = 0;                             // debug: passes that found nothing left to play

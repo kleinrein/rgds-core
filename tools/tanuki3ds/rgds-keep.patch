@@ -1,0 +1,363 @@
+diff --git a/src/main.c b/src/main.c
+index 4256894..4aaeadc 100644
+--- a/src/main.c
++++ b/src/main.c
+@@ -22,6 +22,7 @@
+ #include "gui.h"
+ #include "rgds_autoscale.h"
+ #include "rgds_ext.h"
++#include "rgds_keep.h"
+ #include "video/renderer_gl.h"
+ #include "video/gpu_hash.h"
+ 
+@@ -1554,6 +1555,11 @@ void audio_callback(s16 (*samples)[2], u32 count) {
+ }
+ 
+ int main(int argc, char** argv) {
++    if (keep_asked(argc, argv)) {
++        usleep(1500000); // the menu coming back has small files of its own to write, and the card does one thing at a time
++        return !keep_wait(argv[2], 0);
++    }
++
+     SDL_SetAppMetadataProperty(SDL_PROP_APP_METADATA_NAME_STRING, "Tanuki3DS");
+ 
+     signal(SIGSEGV, spike_crash);
+diff --git a/src/rgds_bridge.c b/src/rgds_bridge.c
+index 00c4ca6..608817a 100644
+--- a/src/rgds_bridge.c
++++ b/src/rgds_bridge.c
+@@ -7,6 +7,7 @@
+ #include <execinfo.h>
+ #include <fcntl.h>
+ #include <pthread.h>
++#include <sched.h>
+ #include <time.h>
+ #include <stdatomic.h>
+ #include <stdio.h>
+@@ -19,6 +20,7 @@
+ 
+ #include "emulator.h"
+ #include "rgds_ext.h"
++#include "rgds_keep.h"
+ #include "savestate.h"
+ #include "video/gpu.h"
+ #include "video/renderer_gl.h"
+@@ -180,6 +182,8 @@ void rgds_bridge_start() {
+     snprintf(g.speed_request, sizeof g.speed_request, "%s.speed-request", control);
+     const char* v = getenv("RGDS_AUTOSTATE_FILE");
+     if (v) snprintf(g.autostate, sizeof g.autostate, "%s", v);
++    if (keep_check(g.autostate))
++        fprintf(stderr, "rgds bridge: the last save point was not whole, the one before it is back\n");
+     v = getenv("RGDS_AUTOSAVE");
+     g.autosave = !v || strcmp(v, "0");
+     g.overlay_path = getenv("RGDS_OVERLAY_FILE");
+@@ -577,17 +581,6 @@ void rgds_bridge_net(void) {
+     rename(pending, path);
+ }
+ 
+-// Puts a rename in the state's folder on the card, so that a power cut keeps it.
+-static void sync_folder(void) {
+-    char dir[512];
+-    snprintf(dir, sizeof dir, "%s", g.autostate);
+-    *strrchr(dir, '/') = 0;
+-    int fd = open(*dir ? dir : "/", O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+-    if (fd < 0) return;
+-    fsync(fd);
+-    close(fd);
+-}
+-
+ // The first save of a run whose state was refused at the start keeps that state beside its own.
+ static bool keep_refused(void) {
+     if (!g.refused) return true;
+@@ -599,13 +592,26 @@ static bool keep_refused(void) {
+     return true;
+ }
+ 
++static void* job_thread(void* arg);
++
++// The game waits meanwhile, so packing may have every processor, not the one the game's thread keeps to.
++static void* job_thread_free(void* arg) {
++    cpu_set_t all;
++    CPU_ZERO(&all);
++    for (int i = 0; i < CPU_SETSIZE; i++) CPU_SET(i, &all);
++    sched_setaffinity(0, sizeof all, &all);
++    return job_thread(arg);
++}
++
+ static void* job_thread(void* arg) {
+     (void) arg;
+     if (g.job == 1) {
+-        g.job_ok = savestate_write(g.job_pending, g.job_blob, g.job_blob_size) && keep_refused() &&
+-                   !rename(g.job_pending, g.autostate);
+-        if (g.job_ok) sync_folder();
+-        else unlink(g.job_pending);
++        int fd = -1;
++        g.job_ok = savestate_write(g.job_pending, g.job_blob, g.job_blob_size, &fd) && keep_refused() &&
++                   keep_swap(g.job_pending, g.autostate);
++        if (!g.job_ok) unlink(g.job_pending);
++        else if (!keep_finish(g.autostate, fd)) g.job_ok = keep_wait(g.autostate, fd);
++        if (fd >= 0) close(fd);
+         free(g.job_blob);
+     } else {
+         g.job_loaded = savestate_read(g.autostate, &g.job_wrecked);
+@@ -662,7 +668,7 @@ static void job_start(int job, const char* token, bool quit) {
+     snprintf(g.job_token, sizeof g.job_token, "%s", token);
+     atomic_store(&g.job_done, false);
+     pthread_t thread;
+-    if (pthread_create(&thread, nullptr, job_thread, nullptr)) job_thread(nullptr); // low memory: the menu waits for it
++    if (pthread_create(&thread, nullptr, job_thread_free, nullptr)) job_thread(nullptr); // low memory: the menu waits for it
+     else pthread_detach(thread);
+ }
+ 
+@@ -755,7 +761,7 @@ void rgds_bridge_autoload() {
+     if (loaded && again) {
+         u64 size = 0;
+         void* blob = savestate_capture(&size);
+-        bool same = blob && savestate_write(again, blob, size);
++        bool same = blob && savestate_write(again, blob, size, nullptr);
+         free(blob);
+         fprintf(stderr, "rgds bridge: state written again: %d\n", same);
+     }
+diff --git a/src/rgds_keep.h b/src/rgds_keep.h
+new file mode 100644
+index 0000000..0c23375
+--- /dev/null
++++ b/src/rgds_keep.h
+@@ -0,0 +1,188 @@
++// A save point takes its place before the card has it all, so that leaving a game does not wait for a slow card.
++// Until then the last one the card really has stays beside it as "<path>.before" (empty: there was none):
++//   keep_swap    the new file in place, both names on the card
++//   keep_finish  a process of its own, which outlives the game: the rest on the card, then .before goes
++//   keep_check   at the next start: .before still there means power went in between. The new file is read through,
++//                and unless it is whole the last one takes its place again.
++#ifndef RGDS_KEEP_H
++#define RGDS_KEEP_H
++
++#include <errno.h>
++#include <fcntl.h>
++#include <spawn.h>
++#include <stdbool.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include <sys/file.h>
++#include <sys/stat.h>
++#include <unistd.h>
++#include <zstd.h>
++
++#define KEEP_HEADER 20 // what savestate.c writes before its zstd frame
++#define KEEP_WORD "--rgds-keep"
++
++static bool keep_name(char* out, size_t n, const char* path) {
++    return (size_t) snprintf(out, n, "%s.before", path) < n;
++}
++
++// The folder, locked: the names change under one hand at a time. -1 when there is no such folder.
++static int keep_lock(const char* path) {
++    char dir[600];
++    const char* slash = strrchr(path, '/');
++    if (!slash || (size_t) (slash - path) >= sizeof dir) return -1;
++    snprintf(dir, sizeof dir, "%.*s", slash == path ? 1 : (int) (slash - path), path);
++    int fd = open(dir, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
++    while (fd >= 0 && flock(fd, LOCK_EX) && errno == EINTR) {}
++    return fd;
++}
++
++static void keep_unlock(int dir) {
++    if (dir < 0) return;
++    fsync(dir);
++    close(dir);
++}
++
++static bool keep_same(int fd, const char* path) {
++    struct stat a, b;
++    return !fstat(fd, &a) && !stat(path, &b) && a.st_dev == b.st_dev && a.st_ino == b.st_ino;
++}
++
++// Whether the file is a whole state: its one zstd frame ends, and its checksum is right.
++static bool keep_whole(const char* path) {
++    FILE* f = fopen(path, "rb");
++    if (!f) return false;
++    char head[KEEP_HEADER];
++    bool whole = false;
++    size_t cap = 1 << 18;
++    char *in = malloc(cap), *out = malloc(cap);
++    ZSTD_DCtx* d = ZSTD_createDCtx();
++    if (in && out && d && fread(head, sizeof head, 1, f) == 1 && !memcmp(head, "T3DSSTAT", 8)) {
++        size_t left = 1, n;
++        while (left && !ZSTD_isError(left) && (n = fread(in, 1, cap, f))) {
++            ZSTD_inBuffer from = {in, n, 0};
++            while (left && !ZSTD_isError(left)) {
++                ZSTD_outBuffer to = {out, cap, 0};
++                left = ZSTD_decompressStream(d, &to, &from);
++                if (from.pos == from.size && to.pos < to.size) break;
++            }
++        }
++        whole = !left;
++    }
++    ZSTD_freeDCtx(d);
++    free(in);
++    free(out);
++    fclose(f);
++    return whole;
++}
++
++// The new file in place of the last. The one before that stays the one to go back to while the last is not on the card.
++static bool keep_swap(const char* pending, const char* path) {
++    char before[640];
++    if (!keep_name(before, sizeof before, path)) return false;
++    int dir = keep_lock(path);
++    if (dir < 0) return false;
++    bool ok = true;
++    if (access(before, F_OK)) {
++        if (rename(path, before)) {
++            int none = errno == ENOENT ? open(before, O_WRONLY | O_CREAT | O_CLOEXEC, 0666) : -1;
++            ok = none >= 0;
++            if (ok) close(none);
++        }
++        if (ok && rename(pending, path)) {
++            struct stat st;
++            if (stat(before, &st) || st.st_size) rename(before, path);
++            else unlink(before);
++            ok = false;
++        }
++    } else {
++        ok = !rename(pending, path);
++    }
++    keep_unlock(dir);
++    return ok;
++}
++
++// The file (open as fd) on the card, then .before goes. A little at a time: the menu reads the same card meanwhile.
++static bool keep_wait(const char* path, int fd) {
++    char before[640];
++    struct stat st;
++    if (!keep_name(before, sizeof before, path) || fstat(fd, &st)) return false;
++#ifdef __linux__
++    for (off_t at = 0; at < st.st_size; at += 1 << 20)
++        sync_file_range(fd, at, 1 << 20,
++                        SYNC_FILE_RANGE_WAIT_BEFORE | SYNC_FILE_RANGE_WRITE | SYNC_FILE_RANGE_WAIT_AFTER);
++#endif
++    bool ok = !fsync(fd);
++    int dir = keep_lock(path);
++    if (dir < 0) return false;
++    if (keep_same(fd, path)) {
++        if (ok) unlink(before);
++        else if (!stat(before, &st) && st.st_size) rename(before, path);
++        else if (!unlink(path)) unlink(before);
++    } else if (access(path, F_OK)) {
++        unlink(before); // the player deleted the save point meanwhile
++    } // else a newer one is there, with a process of its own
++    keep_unlock(dir);
++    return ok;
++}
++
++// What main() asks first: is this the process that waits for the card?
++static bool keep_asked(int argc, char** argv) { return argc == 3 && !strcmp(argv[1], KEEP_WORD); }
++
++// Hands fd to a process of its own. False: it could not start, and the caller waits itself.
++static bool keep_finish(const char* path, int fd) {
++#ifdef __linux__
++    extern char** environ;
++    char* const args[] = {"ctremu", KEEP_WORD, (char*) path, nullptr};
++    posix_spawn_file_actions_t files;
++    posix_spawnattr_t how;
++    if (posix_spawn_file_actions_init(&files)) return false;
++    if (posix_spawnattr_init(&how)) {
++        posix_spawn_file_actions_destroy(&files);
++        return false;
++    }
++    // Nothing of the game's stays open in it: not the screens, not the log the runner reads to its end.
++    pid_t pid;
++    bool ok = !posix_spawn_file_actions_adddup2(&files, fd, 0) &&
++              !posix_spawn_file_actions_addopen(&files, 1, "/dev/null", O_WRONLY, 0) &&
++              !posix_spawn_file_actions_adddup2(&files, 1, 2) &&
++              !posix_spawn_file_actions_addclosefrom_np(&files, 3) &&
++              !posix_spawnattr_setflags(&how, POSIX_SPAWN_SETSID) &&
++              !posix_spawn(&pid, "/proc/self/exe", &files, &how, args, environ);
++    posix_spawnattr_destroy(&how);
++    posix_spawn_file_actions_destroy(&files);
++    return ok;
++#else
++    (void) path, (void) fd;
++    return false;
++#endif
++}
++
++// At the start, before anything reads the save point. True when the last one had to come back.
++static bool keep_check(const char* path) {
++    char before[640];
++    struct stat st;
++    if (!keep_name(before, sizeof before, path) || stat(before, &st)) return false;
++    if (keep_whole(path)) {
++        int fd = open(path, O_RDONLY | O_CLOEXEC);
++        if (fd >= 0 && !keep_finish(path, fd)) keep_wait(path, fd);
++        if (fd >= 0) close(fd);
++        return false;
++    }
++    int dir = keep_lock(path);
++    if (dir < 0) return false;
++    bool back = false;
++    if (!stat(before, &st)) { // still there
++        back = true;
++        if (st.st_size) {
++            rename(before, path);
++        } else {
++            unlink(path);
++            unlink(before);
++        }
++    }
++    keep_unlock(dir);
++    return back;
++}
++
++#endif
+diff --git a/src/savestate.c b/src/savestate.c
+index 310a7c7..eb5cdb5 100644
+--- a/src/savestate.c
++++ b/src/savestate.c
+@@ -909,7 +909,7 @@ static bool memory_is_low() {
+     return known && kib < 256 * 1024;
+ }
+ 
+-bool savestate_write(const char* path, const void* blob, u64 blob_size) {
++bool savestate_write(const char* path, const void* blob, u64 blob_size, int* kept) {
+     extern void fs_files_put(E3DS*, void*);
+     E3DS* s = &ctremu.system;
+ 
+@@ -957,7 +957,7 @@ bool savestate_write(const char* path, const void* blob, u64 blob_size) {
+         ss->c = ZSTD_createCCtx();
+         ZSTD_CCtx_setParameter(ss->c, ZSTD_c_compressionLevel, 1);
+         ZSTD_CCtx_setParameter(ss->c, ZSTD_c_checksumFlag, 1);
+-        ZSTD_CCtx_setParameter(ss->c, ZSTD_c_nbWorkers, memory_is_low() ? 0 : 2);
++        ZSTD_CCtx_setParameter(ss->c, ZSTD_c_nbWorkers, memory_is_low() ? 0 : 4);
+ 
+         if (text) version = SS_CONTENT;
+         u64 rom = ss_rom();
+@@ -985,7 +985,9 @@ bool savestate_write(const char* path, const void* blob, u64 blob_size) {
+         if (text && ok)
+             ok = fwrite(text, text_len, 1, f) == 1 && fwrite(&text_len, 4, 1, f) == 1 &&
+                  fwrite("T3DSCONT", 8, 1, f) == 1;
+-        ok = ok && !ss->err && !fflush(f) && !fsync(fileno(f));
++        ok = ok && !ss->err && !fflush(f) && (kept || !fsync(fileno(f)));
++        if (kept) *kept = ok ? fcntl(fileno(f), F_DUPFD_CLOEXEC, 3) : -1;
++        if (kept && *kept < 0) ok = false;
+         if (fclose(f)) ok = false;
+         ZSTD_freeCCtx(ss->c);
+         free(ss->buf);
+diff --git a/src/savestate.h b/src/savestate.h
+index 2b94e87..d6f9db8 100644
+--- a/src/savestate.h
++++ b/src/savestate.h
+@@ -10,8 +10,9 @@ typedef struct SSLoaded SSLoaded;
+ // A state goes in steps, so that the renderer can keep showing the menu meanwhile.
+ // With the GL context, renderer stopped: the framebuffers' pictures.
+ void* savestate_capture(u64* size);
+-// On any thread, the machine not running.
+-bool savestate_write(const char* path, const void* blob, u64 blob_size);
++// On any thread, the machine not running. With kept, the file is not on the card yet: *kept is open on it, for
++// rgds_keep.h.
++bool savestate_write(const char* path, const void* blob, u64 blob_size, int* kept);
+ // On any thread, the machine not running. Null when the file is not for this game and build and
+ // nothing was touched, or when it broke later on: then *wrecked says the machine cannot go on.
+ SSLoaded* savestate_read(const char* path, bool* wrecked);

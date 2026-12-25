@@ -6,7 +6,8 @@
 void App::keyboard_screen(SDL_Renderer* r, int y) {
     const bool romm = files_setup.kind == "romm";
     settings_header(r, y,
-                    edit_field == 8 || edit_field == 9                     ? "Profile name"
+                    game_keyboard()                                        ? "Enter text"
+                    : edit_field == 8 || edit_field == 9                   ? "Profile name"
                     : edit_field == 10                                     ? "DS name"
                     : edit_field == 7                                      ? "Your name"
                     : edit_field == 5                                      ? "DS nickname"
@@ -42,10 +43,12 @@ void App::keyboard_screen(SDL_Renderer* r, int y) {
         search_icon(r, 43, y + 121, 22, "accent");
     }
     raw_label(r,
-              value.empty() ? locale.text(edit_field == 4 || edit_field == 11 ? "Type a game title…"
-                                          : edit_field == 6                   ? "Type a cheat name…"
-                                                                              : "Enter here")
-                            : value,
+              value.empty() && !o.keyboard_hint.empty()
+                  ? o.keyboard_hint // the game's own words, already in its language
+              : value.empty() ? locale.text(edit_field == 4 || edit_field == 11 ? "Type a game title…"
+                                            : edit_field == 6                   ? "Type a cheat name…"
+                                                                                : "Enter here")
+                              : value,
               x, y + 109, 24, value.empty() ? "muted" : "ink", secret ? 430 : 490);
     if (!edit_buffer.empty()) {
         rect(r, x + label_width(value.substr(0, cursor), 24, false) + 2, y + 109, 2, 28, "accent");
@@ -61,9 +64,11 @@ void App::keyboard_screen(SDL_Renderer* r, int y) {
         label(r, word, 560 - w + (w - label_width(word, 16)) / 2, y + 112, 16, secret_shown ? "on_accent" : "ink", w);
     }
     label(r,
-          edit_field == 4 ? (search_preview_loading ? "Finding games…"
-                                                    : locale.text(std::to_string(search_matches.size()) +
-                                                                  (search_matches.size() == 1 ? " match" : " matches")))
+          game_keyboard() && !status.empty() ? status
+          : edit_field == 4
+              ? (search_preview_loading ? "Finding games…"
+                                        : locale.text(std::to_string(search_matches.size()) +
+                                                      (search_matches.size() == 1 ? " match" : " matches")))
           : edit_field == 6  ? locale.text(std::to_string(cheat_match_count(edit_buffer)) +
                                            (cheat_match_count(edit_buffer) == 1 ? " match" : " matches"))
           : edit_field == 11 ? locale.text(std::to_string(games_match_count(edit_buffer)) +

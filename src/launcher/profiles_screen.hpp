@@ -2022,8 +2022,8 @@ void App::enforce_lock(Uint32 now) {
         }
         return;
     }
-    if (profiles.profiles().empty() || active_profile().owner()) {
-        return;
+    if (profiles.profiles().empty() || active_profile().owner() || game_keyboard()) {
+        return; // the game's keyboard has one page, and it is open to every player
     }
     const auto& who = active_profile();
     if (who.restricted && !o.game_menu && !o.preview && device_status["sharing"] == "1" && worker <= 0 &&

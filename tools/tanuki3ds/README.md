@@ -115,7 +115,7 @@ Keep [rgds-2x.patch](rgds-2x.patch), [rgds-etc1a4.patch](rgds-etc1a4.patch),
 [rgds-offline.patch](rgds-offline.patch), [rgds-cro.patch](rgds-cro.patch) and the seven of
 [updates, cheats, friends, the bridge and automatic resolution](#updates-cheats-friends-the-bridge-and-automatic-resolution)
 beside the build script. On fork revision
-`3f350a8e61b11edd59160608f5eebf4ad1c54fcc` the script applies all twenty-three for the
+`3f350a8e61b11edd59160608f5eebf4ad1c54fcc` the script applies all twenty-five for the
 build and takes them off again, last to first, on exit. `TANUKI_KEEP=1` uses the checkout as-is.
 When advancing the fork, check for equivalent changes before porting
 these patches. The first patch extends the existing 150 ms maximum
@@ -833,9 +833,11 @@ extra content file has been tried.** For the player's side see [Nintendo 3DS](..
 | `rgds-autoscale.patch` | Automatic resolution, and smoother resizing |
 | `rgds-restart.patch` | [Clears a surface](#shrinking-while-copying-and-smashs-top-surface) before a draw that covers it, in every game |
 | `rgds-fill.patch` | [Fill screen](#taller-3d-view) on unless a game's `ctr.ini` turns it off |
+| `rgds-keep.patch` | Leaving a game without waiting for the card: the new save point takes its place at once, `ctremu --rgds-keep` puts it on the card after the game is gone, and the last one stays as `.before` until then. The next start checks a save point that still has one and goes back if it is broken. Packing uses all four processors, which needs `build-tanuki.sh`'s own zstd |
+| `rgds-keyboard.patch` | The software keyboard, from [mh-mazen's pull request](https://github.com/kleinrein/Tanuki3DS-rgds/pull/1): `rgds-launcher --game-keyboard` over the lower panel while the game waits. It starts with the game's own text, makes way for the game menu and comes back with what was typed. A save point made meanwhile still waits for the answer |
 
 `src/rgds_ext.h` holds the functions these parts call in each other. `test_content.sh`, `test_cheats.sh [cheats.db]`,
-`test_wireless.sh`, `test_bridge.sh` and `test_autoscale.sh` take the code out of the patches and run it on the Mac,
+`test_wireless.sh`, `test_bridge.sh`, `test_autoscale.sh`, `test_keep.sh` and `test_keyboard.sh` take the code out of the patches and run it on the Mac,
 without a game.
 
 #### Content
@@ -893,5 +895,5 @@ takes the game as played together.
 starts and `RGDS_3DS_AUTO_FILE` keeps where it ended. `rgds_autoscale.c` decides from half-second samples without a
 clock or files of its own, so it is tested on the Mac. Panfrost's cycle counters give the load. Without them it never
 changes anything. The ladder is 1×, 1.5×, 2×, 2.5× and 3×, up to 1.5× when Battery saver caps the GPU clock. While
-`RGDS_3DS_AUTO_FILE` does not exist yet it also climbs during play, after 10 calm seconds per step. The default stays 1× until it has been played on both models
-(`tanuki::default_scale` in `src/platform/tanuki_scale.hpp`).
+`RGDS_3DS_AUTO_FILE` does not exist yet it also climbs during play, after 10 calm seconds per step. It is the default
+(`tanuki::default_scale` in `src/platform/tanuki_scale.hpp`), measured on the RG DS only.

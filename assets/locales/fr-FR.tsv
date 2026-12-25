@@ -2592,3 +2592,6 @@ This file is for another game.	Ce fichier est pour un autre jeu.
 The game stopped last time with updates or mods on. Without them it starts from the title screen. Your in-game saves are kept.	Le jeu s’est arrêté la dernière fois avec des mises à jour ou des mods activés. Sans eux, il démarre à l’écran titre. Vos sauvegardes du jeu sont conservées.
 The update or mods you left off with are gone. Your in-game saves are kept.	La mise à jour ou les mods de la dernière fois ont disparu. Vos sauvegardes du jeu sont conservées.
 {0} has another version of the game. Both need the same update.	{0} a une autre version du jeu. Il faut la même mise à jour des deux côtés.
+Enter text	Saisir du texte
+Enter a valid value to continue.	Saisissez une valeur valide pour continuer.
+The game is waiting for text. Choose Done to continue.	Le jeu attend du texte. Choisissez Terminé pour continuer.

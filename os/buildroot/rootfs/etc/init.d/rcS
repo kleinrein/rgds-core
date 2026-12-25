@@ -109,8 +109,8 @@ case "$(/usr/libexec/rgds/trial status)" in trial*) ( sleep 240; case "$(/usr/li
     cp /boot/rgds-setup/authorized_keys /data/rgds/ssh/authorized_keys
 
 # the amber LED follows the charger: blinking while charging, solid when full, off on battery (the power-supply
-# core's LED trigger, re-attached on every status change by charge-led; the LED keeps its state through sleep,
-# dts-patches/0004)
+# core's LED trigger, re-attached on every status change by charge-led; asleep, power suspend holds it steady
+# on a charger and dark on battery, and the LED keeps that through sleep, retain-state-suspended in the board files)
 /usr/libexec/rgds/charge-led &
 # the menu at full speed: the GPU's devfreq starts at its lowest clock (200 MHz), where a frame took 68 ms
 echo performance > /sys/class/devfreq/fde60000.gpu/governor 2>/dev/null

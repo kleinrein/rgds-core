@@ -24,6 +24,15 @@ class TanukiBridgeTest(unittest.TestCase):
     def test_holes_in_the_taller_view_are_found(self):
         self.check('test_fill.sh', 'fill ok')
 
+    @unittest.skipUnless(
+        any(Path(base, 'include/zstd.h').is_file() for base in ('/usr', '/opt/homebrew', '/usr/local')), 'needs zstd'
+    )
+    def test_a_save_point_survives_a_power_cut_while_the_card_is_busy(self):
+        self.check('test_keep.sh', 'keep: ok')
+
+    def test_the_software_keyboard_answers_cancels_and_outlives_the_menu(self):
+        self.check('test_keyboard.sh', 'keyboard ok')
+
 
 if __name__ == '__main__':
     unittest.main()

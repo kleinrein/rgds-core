@@ -60,13 +60,14 @@ class PlayGraphicsUiTests(unittest.TestCase):
 
     def test_3d_resolution_choices(self):
         # Enter Graphics and open the 3DS resolution picker. Each new menu
-        # starts on the previous saved choice. Return to 1x with eight upward steps.
-        for value in ('1.25', '1.5', '1.75', '2', '2.25', '2.5', '2.75', '3', None):
+        # starts on the previous saved choice. The last goes back to the default, Automatic, which this engine
+        # cannot do and shows as 1x: eight upward steps, and 1 is then the player's own choice.
+        for value in ('1.25', '1.5', '1.75', '2', '2.25', '2.5', '2.75', '3', '1'):
             with self.subTest(scale=value):
                 self.run_menu(
                     '200 key Down\n400 key Right\n600 key Right\n800 key A\n'
                     '1100 key Down\n1300 key Down\n1500 key Down\n1700 key Down\n1900 key A\n' + (
-                        '2200 key Down\n2400 key A\n' if value else
+                        '2200 key Down\n2400 key A\n' if value != '1' else
                         '2050 key Up\n2200 key Up\n2350 key Up\n2500 key Up\n2650 key Up\n2800 key Up\n2950 key Up\n3100 key Up\n3250 key A\n'
                     )
                 )
@@ -76,16 +77,19 @@ class PlayGraphicsUiTests(unittest.TestCase):
         engine = self.root / 'engine'
         engine.mkdir()
         (engine / 'run.sh').touch()
-        # One Up from 1x, the choice at the start: Automatic where there is one
+        # One step from where the picker opens: Automatic, or 1x on an engine that cannot do it
         keys = (
             '200 key Down\n400 key Right\n600 key Right\n800 key A\n1100 key Down\n1300 key Down\n1500 key Down\n'
-            '1700 key Down\n1900 key A\n2200 key Up\n2400 key A\n'
+            '1700 key Down\n1900 key A\n2200 key %s\n2400 key A\n'
         )
+        able, unable = 'content 1\nauto-scale 1\n', 'content 1\n'
         with patch.dict(os.environ, RGDS_3DS_ENGINE=str(engine)):
-            for features, expected in (('content 1\n', None), ('content 1\nauto-scale 1\n', 'auto')):
-                with self.subTest(features=features):
+            for features, key, expected in (
+                (able, 'Down', '1'), (able, 'Up', None), (unable, 'Down', '1.25'), (unable, 'Up', '1')
+            ):
+                with self.subTest(features=features, key=key):
                     (engine / 'features').write_text(features)
-                    self.run_menu(keys)
+                    self.run_menu(keys % key)
                     self.assertEqual(self.play_ini().get('scale'), expected)
 
     def test_vice_city_detail_distance(self):

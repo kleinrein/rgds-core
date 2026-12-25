@@ -22,6 +22,7 @@
 #include <filesystem>
 #include <fstream>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <type_traits>
 #include <unistd.h>
@@ -966,7 +967,10 @@ public:
             // The auto-load: mupen64plus takes a state only once its emulation has started, inside the first
             // retro_run, so after it (a few tries, then given up).
             if (!pending_state_.empty()) {
-                if (retro_unserialize_(pending_state_.data(), pending_state_.size())) {
+                // ARMSX2 has no machine to load into for its first frames, and then a refused state is refused for good.
+                const bool waits = system_ == "ps2" && !retro_serialize_size_() && frames_ < 1800;
+                if (waits) {
+                } else if (retro_unserialize_(pending_state_.data(), pending_state_.size())) {
                     std::fprintf(stderr, "play: state loaded at frame %llu\n", (unsigned long long)frames_ + 1);
                     pending_state_.clear();
                 } else if (frames_ >= 10) {
@@ -1115,12 +1119,35 @@ public:
 
     float rumble() const override { return rumble_; }
 
+    // ARMSX2 asks for 68 MiB, writes a 64-bit length and a compressed archive of 10 to 20, and takes them back without
+    // the rest. The buffer's other pages are never touched, so they take no memory, and the card gets the archive only.
+    bool save_ps2_state(size_t size, std::vector<uint8_t>& out) {
+        if (!pending_state_.empty()) {
+            return false; // the resume point is not back yet: a save now would replace it with the disc's start
+        }
+        const std::unique_ptr<uint8_t, decltype(&std::free)> buffer(static_cast<uint8_t*>(std::calloc(1, size)),
+                                                                    &std::free);
+        if (!buffer || !retro_serialize_(buffer.get(), size)) {
+            return false;
+        }
+        uint64_t length = 0;
+        std::memcpy(&length, buffer.get(), sizeof length);
+        if (!length || length > size - sizeof length) {
+            return false;
+        }
+        out.assign(buffer.get(), buffer.get() + sizeof length + length);
+        return true;
+    }
+
     // A GPU-drawing core emulates on until the state is taken (mupen64plus does), so its context is current then too.
     bool save_state(std::vector<uint8_t>& out) override {
         return on_gpu([&] {
             const size_t size = retro_serialize_size_();
             if (!size) {
                 return false;
+            }
+            if (system_ == "ps2") {
+                return save_ps2_state(size, out);
             }
             out.resize(size);
             if (!retro_serialize_(out.data(), size)) {

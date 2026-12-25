@@ -1,0 +1,658 @@
+diff --git a/src/emulator.c b/src/emulator.c
+index dc7b148..4940bc5 100644
+--- a/src/emulator.c
++++ b/src/emulator.c
+@@ -168,6 +168,7 @@ void emulator_set_rom(const char* filename) {
+ }
+ 
+ bool emulator_reset() {
++    ctremu.needs_swkbd = false;
+     if (ctremu.initialized) {
+         e3ds_destroy(&ctremu.system);
+         ctremu.initialized = false;
+diff --git a/src/main.c b/src/main.c
+index 4aaeadc..7af2558 100644
+--- a/src/main.c
++++ b/src/main.c
+@@ -1896,6 +1896,7 @@ int main(int argc, char** argv) {
+                                   : "the game terminated";
+                 rgds_crash_note(why, nullptr, (void*) (uintptr_t) ctremu.system.cpu.pc, nullptr);
+                 fprintf(stderr, "rgds bridge: %s, returning home\n", why);
++                rgds_bridge_shutdown();
+                 if (exc == EXC_EXIT) {
+                     cheats_close();
+                     auto_end();
+@@ -2339,6 +2340,7 @@ int main(int argc, char** argv) {
+         prev_frame_time = SDL_GetTicksNS();
+     }
+ 
++    rgds_bridge_shutdown();
+     if (getenv("SPIKE_PROF_FROM")) {
+         fprintf(stderr, "spike slow frames %d\n", spike_slow_frames);
+         spike_prof_dump();
+diff --git a/src/rgds_bridge.c b/src/rgds_bridge.c
+index 608817a..27bc277 100644
+--- a/src/rgds_bridge.c
++++ b/src/rgds_bridge.c
+@@ -4,10 +4,13 @@
+ #include "rgds_bridge.h"
+ 
+ #include <SDL3/SDL.h>
++#include <errno.h>
+ #include <execinfo.h>
+ #include <fcntl.h>
+ #include <pthread.h>
+ #include <sched.h>
++#include <signal.h>
++#include <spawn.h>
+ #include <time.h>
+ #include <stdatomic.h>
+ #include <stdio.h>
+@@ -16,12 +19,15 @@
+ #include <sys/mman.h>
+ #include <sys/stat.h>
+ #include <sys/statvfs.h>
++#include <sys/wait.h>
+ #include <unistd.h>
+ 
+ #include "emulator.h"
+ #include "rgds_ext.h"
+ #include "rgds_keep.h"
+ #include "savestate.h"
++#include "services/applets.h"
++#include "rgds_keyboard.h"
+ #include "video/gpu.h"
+ #include "video/renderer_gl.h"
+ 
+@@ -37,8 +43,17 @@ extern const char* rgds_shader_file(int id);
+ extern bool rgds_bezel_known(const char* slug);
+ extern void rgds_bezel_draw(unsigned char* pixels, const char* slug, int sx, int sy, int sw, int sh);
+ 
++typedef struct {
++    const char* path;
++    u8* mapping;
++    u8* staging;
++    u32 seen;
++    GLuint tex[2];
++    bool have_picture;
++} Overlay;
++
+ static struct {
+-    bool on, held, autosave;
++    bool on, held, quiet, autosave;
+     char control[512], block[512], result[512], capture[512], speed_state[512], speed_request[512];
+     char autostate[512];
+     char last_token[128], speed_token[128], quick_token[128];
+@@ -87,13 +102,9 @@ static struct {
+     double hud_fps, fps_shown;
+     int fps_frames;
+     Uint64 fps_at;
+-    const char* overlay_path;
+-    u8* overlay;
+-    u32 seen;
+-    u8* staging;
+-    GLuint tex[2], prog;
++    Overlay menu, keyboard;
++    GLuint prog;
+     GLint use_tex, tint;
+-    bool have_picture;
+ } g;
+ 
+ #define PANEL_BYTES (640 * 480 * 4)
+@@ -186,7 +197,8 @@ void rgds_bridge_start() {
+         fprintf(stderr, "rgds bridge: the last save point was not whole, the one before it is back\n");
+     v = getenv("RGDS_AUTOSAVE");
+     g.autosave = !v || strcmp(v, "0");
+-    g.overlay_path = getenv("RGDS_OVERLAY_FILE");
++    g.menu.path = getenv("RGDS_OVERLAY_FILE");
++    kb.app = getenv("RGDS_GAME_KEYBOARD");
+     v = getenv("RGDS_VOLUME_DATA");
+     if (v) {
+         snprintf(g.volume_ini, sizeof g.volume_ini, "%s/volume.ini", v);
+@@ -239,7 +251,7 @@ bool rgds_bridge_plane_ok(void) {
+     return g.on && atomic_load(&g.fit) == 2 && !atomic_load(&g.second) &&
+            !atomic_load(&g.shader) && !atomic_load(&g.bar) && !g.lid[0] &&
+            !atomic_load(&border) && !atomic_load(&position) && !tall_built &&
+-           !atomic_load(&g.show) && !atomic_load(&g.fps_on) &&
++           !atomic_load(&g.show) && !atomic_load(&kb.visible) && !atomic_load(&g.fps_on) &&
+            !ctremu.fastforward && SDL_GetTicksNS() >= atomic_load(&g.volume_until) &&
+            SDL_GetTicksNS() >= atomic_load(&g.note_until) &&
+            (!atomic_load(&g.capture_wanted) || getenv("TRACE_TOP"));
+@@ -644,10 +656,11 @@ void rgds_crash_note(const char* what, void* addr, void* pc, void* lr) {
+     close(fd);
+ }
+ 
+-// The menu and the HUD change on their own, whatever the game does.
++// The menu, system keyboard and HUD can change even with a still guest image.
+ bool rgds_bridge_wants_present() {
+     if (!g.on) return true;
+-    if (atomic_load(&g.show) || atomic_load(&g.capture_wanted)) return true;
++    if (atomic_load(&g.show) || atomic_load(&g.capture_wanted) || atomic_load(&kb.visible) ||
++        atomic_load(&kb.redraw)) return true;
+     // the bar until it has gone; the counter and the badge go along with the game's own pictures,
+     // or they would take the time those need
+     Uint64 now = SDL_GetTicksNS();
+@@ -727,6 +740,7 @@ static void job_finish() {
+         if (g.job_ok) {
+             gpu_worker_stop();
+             savestate_read_finish(g.job_loaded);
++            keyboard_reset();
+             rgds_worker_restart();
+             cheats_state_loaded(&ctremu.system);
+         }
+@@ -912,6 +926,10 @@ static void poll_files() {
+     if (!access(g.capture, F_OK)) atomic_store(&g.capture_wanted, true);
+ }
+ 
++void rgds_bridge_shutdown() {
++    keyboard_close();
++}
++
+ bool rgds_bridge_tick() {
+     if (!g.on || !ctremu.initialized || !gpu_worker_on()) return false;
+     if (g.job) {
+@@ -924,9 +942,15 @@ bool rgds_bridge_tick() {
+         if (!blocked) read_controls();
+         g.held = blocked;
+         atomic_store(&g.show, blocked);
+-        rgds_audio_hold(blocked);
+         g.net_at = 0;
+     }
++    bool typing = keyboard_tick(blocked);
++    if (*kb.frame) g.keyboard.path = kb.frame;
++    // no sound comes while the game holds still, and a queue left to run dry would grow the delay after it
++    if (g.quiet != (blocked || typing)) {
++        g.quiet = !g.quiet;
++        rgds_audio_hold(g.quiet);
++    }
+     Uint64 now = SDL_GetTicksNS();
+     // as the menu opens, then every second of a session for as long as it is up
+     if (g.held && (!g.net_at || (wireless_session() && now - g.net_at >= SDL_NS_PER_SECOND))) {
+@@ -937,7 +961,7 @@ bool rgds_bridge_tick() {
+         g.poll_at = now;
+         poll_files();
+     }
+-    return g.held || g.job;
++    return g.held || g.job || typing;
+ }
+ 
+ static void write_capture(int panel) {
+@@ -983,10 +1007,10 @@ static GLuint compile_part(GLenum type, const char* src) {
+     return sh;
+ }
+ 
+-static bool overlay_ready() {
+-    if (g.overlay) return true;
+-    if (!g.overlay_path) return false;
+-    int fd = open(g.overlay_path, O_RDWR | O_CLOEXEC);
++static bool overlay_ready(Overlay* layer) {
++    if (layer->mapping) return true;
++    if (!layer->path) return false;
++    int fd = open(layer->path, O_RDWR | O_CLOEXEC);
+     if (fd < 0) return false;
+     struct stat st;
+     if (fstat(fd, &st) || st.st_size != OVERLAY_BYTES) {
+@@ -996,30 +1020,44 @@ static bool overlay_ready() {
+     void* m = mmap(nullptr, OVERLAY_BYTES, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+     close(fd);
+     if (m == MAP_FAILED) return false;
+-    g.overlay = m;
+-    g.staging = malloc(PANEL_BYTES * 2);
++    layer->staging = malloc(PANEL_BYTES * 2);
++    if (!layer->staging) {
++        munmap(m, OVERLAY_BYTES);
++        return false;
++    }
++    layer->mapping = m;
++    glGenTextures(2, layer->tex);
++    for (int i = 0; i < 2; i++) {
++        glBindTexture(GL_TEXTURE_2D, layer->tex[i]);
++        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 640, 480, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
++        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
++        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
++        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 0);
++        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
++        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
++    }
+     return true;
+ }
+ 
+-static bool overlay_refresh() {
+-    if (!overlay_ready()) return false;
+-    u32* h = (u32*) g.overlay;
++static bool overlay_refresh(Overlay* layer) {
++    if (!overlay_ready(layer)) return false;
++    u32* h = (u32*) layer->mapping;
+     if (h[0] != 0x52474453 || h[1] != 640 || h[2] != 480) return false;
+     u32 seq = __atomic_load_n(&h[3], __ATOMIC_ACQUIRE);
+-    if (!__atomic_load_n(&h[4], __ATOMIC_ACQUIRE)) return false;
+-    if (!seq || (seq & 1)) return g.have_picture;
+-    if (seq != g.seen || !g.have_picture) {
++    if (!__atomic_load_n(&h[4], __ATOMIC_ACQUIRE)) return layer->have_picture = false;
++    if (!seq || (seq & 1)) return layer->have_picture;
++    if (seq != layer->seen || !layer->have_picture) {
+         u32 slot = __atomic_load_n(&h[5], __ATOMIC_ACQUIRE);
+         if (slot > 1) return false;
+-        memcpy(g.staging, g.overlay + OVERLAY_HEAD + slot * PANEL_BYTES * 2, PANEL_BYTES * 2);
+-        if (__atomic_load_n(&h[3], __ATOMIC_ACQUIRE) != seq) return g.have_picture;
++        memcpy(layer->staging, layer->mapping + OVERLAY_HEAD + slot * PANEL_BYTES * 2, PANEL_BYTES * 2);
++        if (__atomic_load_n(&h[3], __ATOMIC_ACQUIRE) != seq) return layer->have_picture;
+         for (int i = 0; i < 2; i++) {
+-            glBindTexture(GL_TEXTURE_2D, g.tex[i]);
++            glBindTexture(GL_TEXTURE_2D, layer->tex[i]);
+             glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 640, 480, GL_RGBA, GL_UNSIGNED_BYTE,
+-                            g.staging + i * PANEL_BYTES);
++                            layer->staging + i * PANEL_BYTES);
+         }
+-        g.seen = seq;
+-        g.have_picture = true;
++        layer->seen = seq;
++        layer->have_picture = true;
+     }
+     return true;
+ }
+@@ -1052,16 +1090,6 @@ static void overlay_program() {
+         g.tint = glGetUniformLocation(g.prog, "tint");
+         glUseProgram(g.prog);
+         glUniform1i(glGetUniformLocation(g.prog, "menu"), 0);
+-        glGenTextures(2, g.tex);
+-        for (int i = 0; i < 2; i++) {
+-            glBindTexture(GL_TEXTURE_2D, g.tex[i]);
+-            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 640, 480, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 0);
+-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+-        }
+     }
+ }
+ 
+@@ -1169,7 +1197,10 @@ void rgds_bridge_panel(int panel) {
+         }
+     }
+     bool show = atomic_load(&g.show);
+-    if (!show) g.have_picture = false;
++    bool keyboard = !show && atomic_load(&kb.visible);
++    if (!show) g.menu.have_picture = false;
++    if (!keyboard) g.keyboard.have_picture = false;
++    if (!keyboard && panel == 1) atomic_store(&kb.redraw, false);
+ 
+     // frames shown per second, for the counter
+     Uint64 now = SDL_GetTicksNS();
+@@ -1186,11 +1217,13 @@ void rgds_bridge_panel(int panel) {
+     double hud_fps = atomic_load(&g.fps_on) && !show ? g.fps_shown : -1;
+     bool hud = panel == 0 && (hud_volume >= 0 || hud_fast || hud_fps >= 0);
+     const char* note = panel == 1 && !show && now < atomic_load(&g.note_until) ? atomic_load(&g.note) : nullptr;
+-    if (!show && !hud && !note) return;
++    if (!show && !hud && !note && !(keyboard && panel == 1)) return;
+ 
+     overlay_program();
+     glActiveTexture(GL_TEXTURE0);
+-    bool picture = show && (panel == 0 ? overlay_refresh() : g.have_picture);
++    Overlay* layer = show ? &g.menu : &g.keyboard;
++    bool picture = show ? (panel == 0 ? overlay_refresh(layer) : layer->have_picture)
++                        : keyboard && panel == 1 && overlay_refresh(layer);
+     glUseProgram(g.prog);
+     glViewport(0, 0, panel_w, panel_h);
+     glEnable(GL_BLEND);
+@@ -1203,10 +1236,10 @@ void rgds_bridge_panel(int panel) {
+         glDrawArrays(GL_TRIANGLES, 0, 3);
+     }
+     if (picture) {
+-        glBindTexture(GL_TEXTURE_2D, g.tex[panel]);
++        glBindTexture(GL_TEXTURE_2D, layer->tex[panel]);
+         glUniform1i(g.use_tex, 1);
+         glDrawArrays(GL_TRIANGLES, 0, 3);
+-        if (panel == 1) __atomic_store_n(&((u32*) g.overlay)[6], g.seen, __ATOMIC_RELEASE);
++        if (panel == 1) __atomic_store_n(&((u32*) layer->mapping)[6], layer->seen, __ATOMIC_RELEASE);
+     }
+     if (hud) {
+         if (!g.hud_tex) {
+diff --git a/src/rgds_bridge.h b/src/rgds_bridge.h
+index 3393289..a235fb9 100644
+--- a/src/rgds_bridge.h
++++ b/src/rgds_bridge.h
+@@ -10,6 +10,7 @@ const CtrProfile* rgds_profile(void);
+ bool rgds_touch_upper(void);
+ void rgds_swap_now(void);
+ void rgds_bridge_start();
++void rgds_bridge_shutdown();
+ bool rgds_bridge_on();
+ // Between frames, on the emulation thread: commands, saves and loads. True while
+ // the shared menu is up: the game holds still and the frames go on.
+diff --git a/src/rgds_keyboard.h b/src/rgds_keyboard.h
+new file mode 100644
+index 0000000..23e0954
+--- /dev/null
++++ b/src/rgds_keyboard.h
+@@ -0,0 +1,193 @@
++// The 3DS software keyboard on RG DS Core: `rgds-launcher --game-keyboard` draws it over the lower panel while the game
++// waits. One file for rgds_bridge.c, apart so tools/tanuki3ds/test_keyboard.sh can run it without a game.
++#ifndef RGDS_KEYBOARD_H
++#define RGDS_KEYBOARD_H
++
++#include <dirent.h>
++
++#ifndef KEYBOARD_TMP
++#define KEYBOARD_TMP "/dev/shm"
++#endif
++
++extern char** environ;
++
++static struct {
++    const char* app; // RG DS Core's folder, nullptr without a keyboard
++    char dir[64], frame[96], reply[96], draft[96];
++    pid_t pid;
++    bool resume; // the game menu closed it: the draft is what the player typed so far
++    atomic_bool visible, redraw;
++} kb;
++
++static void keyboard_hide() {
++    if (atomic_exchange(&kb.visible, false)) atomic_store(&kb.redraw, true);
++}
++
++static void keyboard_stop() {
++    keyboard_hide();
++    if (kb.pid > 0) {
++        kill(kb.pid, SIGKILL);
++        while (waitpid(kb.pid, nullptr, 0) < 0 && errno == EINTR) {}
++        kb.pid = 0;
++    }
++}
++
++// Another state is in place: whatever was being typed belonged to the game as it was.
++static void keyboard_reset() {
++    keyboard_stop();
++    kb.resume = false;
++}
++
++static void keyboard_close() {
++    keyboard_stop();
++    if (!*kb.dir) return;
++    char pending[112];
++    snprintf(pending, sizeof pending, "%s.pending", kb.draft);
++    unlink(kb.frame);
++    unlink(kb.reply);
++    unlink(kb.draft);
++    unlink(pending);
++    rmdir(kb.dir);
++    *kb.dir = 0;
++}
++
++static bool keyboard_write(const char* path, const char* text) {
++    int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
++    if (fd < 0) return false;
++    size_t size = strlen(text);
++    bool ok = write(fd, text, size) == (ssize_t) size;
++    return !close(fd) && ok;
++}
++
++// The launcher gets none of the engine's open files, and every processor instead of the one this thread keeps to.
++static int keyboard_spawn(const char* launcher, char** arguments, char** child_env) {
++    posix_spawn_file_actions_t actions;
++    int result = posix_spawn_file_actions_init(&actions);
++    if (result) return result;
++#ifdef __linux__
++    DIR* files = opendir("/proc/self/fd");
++    for (struct dirent* e; files && (e = readdir(files));) {
++        int fd = atoi(e->d_name);
++        if (fd > 2 && fd != dirfd(files)) posix_spawn_file_actions_addclose(&actions, fd);
++    }
++    if (files) closedir(files); // its own is close-on-exec
++    cpu_set_t own, all;
++    memset(&all, 0xff, sizeof all);
++    bool pinned = !sched_getaffinity(0, sizeof own, &own) && !sched_setaffinity(0, sizeof all, &all);
++#endif
++    result = posix_spawn(&kb.pid, launcher, &actions, nullptr, arguments, child_env);
++#ifdef __linux__
++    if (pinned) sched_setaffinity(0, sizeof own, &own);
++#endif
++    posix_spawn_file_actions_destroy(&actions);
++    return result;
++}
++
++static bool keyboard_start() {
++    const char* data = getenv("RGDS_VOLUME_DATA");
++    if (!data || !*data) return false;
++    char launcher[512];
++    int length = snprintf(launcher, sizeof launcher, "%s/bin/rgds-launcher", kb.app);
++    if (length < 0 || (size_t) length >= sizeof launcher) return false;
++
++    if (!*kb.dir) {
++        snprintf(kb.dir, sizeof kb.dir, KEYBOARD_TMP "/rgds-swkbd-XXXXXX");
++        if (!mkdtemp(kb.dir)) {
++            *kb.dir = 0;
++            return false;
++        }
++        snprintf(kb.reply, sizeof kb.reply, "%s/reply", kb.dir);
++        snprintf(kb.draft, sizeof kb.draft, "%s/reply.draft", kb.dir);
++        snprintf(kb.frame, sizeof kb.frame, "%s/frame", kb.dir);
++    }
++    // the last keyboard was killed with its picture up: not shown again before the new one has drawn
++    int frame = open(kb.frame, O_WRONLY | O_CLOEXEC);
++    if (frame >= 0) {
++        const u32 hidden = 0;
++        bool reset = pwrite(frame, &hidden, sizeof hidden, 4 * sizeof(u32)) == sizeof hidden;
++        close(frame);
++        if (!reset) return false;
++    }
++    unlink(kb.reply);
++
++    const SwkbdState* request = swkbd_state(&ctremu.system);
++    unsigned limit = request->max_text_len && request->max_text_len < 256 ? request->max_text_len : 256;
++    int validation = request->valid_input >= 0 && request->valid_input <= 4 ? request->valid_input : 0;
++    char max_text[12], rule[12], parent[24], text[256 * 3 + 1], hint[SWKBD_MAX_HINT_TEXT_LEN * 3 + 1];
++    if (!kb.resume) {
++        swkbd_initial_text(&ctremu.system, text, sizeof text, limit);
++        if (!keyboard_write(kb.draft, text)) return false;
++    }
++    swkbd_hint(&ctremu.system, hint, sizeof hint);
++    snprintf(max_text, sizeof max_text, "%u", limit);
++    snprintf(rule, sizeof rule, "%d", validation);
++    snprintf(parent, sizeof parent, "%ld", (long) getpid());
++    // the last one falls off when the game's keyboard has a button that cancels
++    char* arguments[] = {launcher, "--game-keyboard", kb.frame, kb.reply, max_text, rule,
++                         request->password_mode ? "1" : "0", parent, "--game-core", "rgds-play", "--game-system", "3ds",
++                         "--app", (char*) kb.app, "--data", (char*) data, "--keyboard-hint", hint,
++                         request->num_buttons_m1 == 0 ? "--keyboard-must-answer" : nullptr, nullptr};
++
++    // The launcher uses the system's SDL2 and graphics libraries.
++    size_t count = 0, next = 0;
++    while (environ[count]) count++;
++    char** child_env = malloc((count + 1) * sizeof *child_env);
++    if (!child_env) return false;
++    for (size_t i = 0; i < count; i++) {
++        if (strncmp(environ[i], "LD_LIBRARY_PATH=", strlen("LD_LIBRARY_PATH="))) child_env[next++] = environ[i];
++    }
++    child_env[next] = nullptr;
++    int result = keyboard_spawn(launcher, arguments, child_env);
++    free(child_env);
++    if (result) {
++        kb.pid = 0;
++        fprintf(stderr, "rgds keyboard: could not start: %s\n", strerror(result));
++        return false;
++    }
++    fprintf(stderr, "rgds keyboard: %s\n", kb.resume ? "open again" : "open");
++    kb.resume = false;
++    atomic_store(&kb.visible, true);
++    return true;
++}
++
++static bool keyboard_reply(char* text, size_t size) {
++    FILE* f = fopen(kb.reply, "rb");
++    if (!f) return false;
++    size_t bytes = fread(text, 1, size - 1, f);
++    bool whole = fgetc(f) == EOF && !ferror(f);
++    fclose(f);
++    unlink(kb.reply);
++    text[bytes] = 0;
++    return whole;
++}
++
++// Between frames. True while the game holds still for it.
++static bool keyboard_tick(bool menu_open) {
++    if (!kb.app || !*kb.app) return false;
++    if (menu_open && kb.pid) { // back with the same text once the menu has gone
++        keyboard_stop();
++        kb.resume = true;
++    }
++    if (menu_open || !ctremu.needs_swkbd) return false;
++    if (!kb.pid && !keyboard_start()) {
++        swkbd_cancel(&ctremu.system);
++        return false;
++    }
++    int status = 0;
++    pid_t child = waitpid(kb.pid, &status, WNOHANG);
++    if (!child || (child < 0 && errno == EINTR)) return true;
++    kb.pid = 0;
++    keyboard_hide();
++    unlink(kb.draft);
++    char text[256 * 3 + 1];
++    if (child > 0 && WIFEXITED(status) && !WEXITSTATUS(status) && keyboard_reply(text, sizeof text)) {
++        swkbd_resp(&ctremu.system, text);
++        fprintf(stderr, "rgds keyboard: answered\n");
++    } else {
++        swkbd_cancel(&ctremu.system);
++        fprintf(stderr, "rgds keyboard: cancelled\n");
++    }
++    return true;
++}
++
++#endif
+diff --git a/src/savestate.c b/src/savestate.c
+index eb5cdb5..9eb0011 100644
+--- a/src/savestate.c
++++ b/src/savestate.c
+@@ -14,6 +14,7 @@
+ //
+ // The game's own save data is not in here and does not depend on this.
+ #include "savestate.h"
++#include "services/applets.h"
+ 
+ #include <fcntl.h>
+ #include <stdio.h>
+@@ -1315,6 +1316,7 @@ end:
+ void savestate_read_finish(SSLoaded* loaded) {
+     extern void gpu_gl_state_loaded(GPU*, GPU*, const u8*);
+     gpu_gl_state_loaded(&ctremu.system.gpu, loaded->gpu, loaded->blob);
++    swkbd_state_loaded(&ctremu.system);
+     free(loaded->gpu);
+     free(loaded->blob);
+     free(loaded);
+diff --git a/src/services/applets.c b/src/services/applets.c
+index 7c12c56..3f156e7 100644
+--- a/src/services/applets.c
++++ b/src/services/applets.c
+@@ -12,39 +12,62 @@ void swkbd_run(E3DS* s, u32 paramsvaddr, u32 shmemvaddr) {
+     ctremu.needs_swkbd = true;
+ }
+ 
+-void swkbd_resp(E3DS* s, char* text) {
+-    linfo("got response text: %s", text);
+-    ctremu.needs_swkbd = false;
++const SwkbdState* swkbd_state(E3DS* s) {
++    return PTR(s->services.apt.swkbd.paramsvaddr);
++}
+ 
+-    SwkbdState* in = PTR(s->services.apt.swkbd.paramsvaddr);
+-    SwkbdState* out = (SwkbdState*) &s->services.apt.nextparam.param;
++static void utf8_of(char* out, size_t size, u16* text, u32 limit) {
++    u32 n = 0;
++    while (n < limit && text[n] && (text[n] & 0xf800) != 0xd800) n++;
++    convert_utf16(out, size - 1, text, n);
++}
+ 
+-    memset(out, 0, sizeof *out);
++void swkbd_initial_text(E3DS* s, char* out, size_t size, u32 limit) {
++    const SwkbdState* in = swkbd_state(s);
++    *out = 0;
++    int at = in->initial_text_offset;
++    if (in->password_mode || at < 0 || at & 1 || (u32) at >= in->shared_memory_size) return;
++    u32 room = (in->shared_memory_size - at) / 2;
++    utf8_of(out, size, PTR(s->services.apt.swkbd.shmemvaddr + at), limit < room ? limit : room);
++}
+ 
+-    // set result to the confirm button
+-    int result = 0;
+-    switch (in->num_buttons_m1 + 1) {
+-        case 1:
+-            result = SWKBD_D0_CLICK;
+-            break;
+-        case 2:
+-            result = SWKBD_D1_CLICK1;
+-            break;
+-        case 3:
+-            result = SWKBD_D2_CLICK2;
+-            break;
++void swkbd_hint(E3DS* s, char* out, size_t size) {
++    utf8_of(out, size, (u16*) swkbd_state(s)->hint_text, SWKBD_MAX_HINT_TEXT_LEN);
++    for (char* c = out; *c; c++) {
++        if ((u8) *c < ' ') *c = ' ';
+     }
++}
+ 
+-    out->result = result;
+-
+-    u16* outtxt = PTR(s->services.apt.swkbd.shmemvaddr);
+-
+-    out->text_offset = 0;
+-    out->text_length = convert_to_utf16(outtxt, 1024, text);
++// A state has the request's address, and swkbd_finish takes it away: still there means the game waits for an answer.
++void swkbd_state_loaded(E3DS* s) {
++    ctremu.needs_swkbd = s->services.apt.swkbd.paramsvaddr != 0;
++}
+ 
++static void swkbd_finish(E3DS* s, int result, char* text) {
++    ctremu.needs_swkbd = false;
++    SwkbdState* out = (SwkbdState*) &s->services.apt.nextparam.param;
++    memset(out, 0, sizeof *out);
++    out->result = result;
++    if (text) {
++        u16* outtxt = PTR(s->services.apt.swkbd.shmemvaddr);
++        out->text_length = convert_to_utf16(outtxt, 1024, text);
++    }
++    s->services.apt.swkbd.paramsvaddr = 0;
+     s->services.apt.nextparam.appid = APPID_SWKBD;
+     s->services.apt.nextparam.cmd = APTCMD_WAKEUP;
+     s->services.apt.nextparam.kobj = nullptr;
+     s->services.apt.nextparam.paramsize = sizeof(SwkbdState);
+     event_signal(s, &s->services.apt.resume_event);
+ }
++
++void swkbd_resp(E3DS* s, char* text) {
++    int buttons = swkbd_state(s)->num_buttons_m1;
++    int result = buttons == 2 ? SWKBD_D2_CLICK2 : buttons == 1 ? SWKBD_D1_CLICK1 : SWKBD_D0_CLICK;
++    swkbd_finish(s, result, text);
++}
++
++void swkbd_cancel(E3DS* s) {
++    int buttons = swkbd_state(s)->num_buttons_m1;
++    int result = buttons == 2 ? SWKBD_D2_CLICK0 : buttons == 1 ? SWKBD_D1_CLICK0 : SWKBD_NONE;
++    swkbd_finish(s, result, nullptr);
++}
+diff --git a/src/services/applets.h b/src/services/applets.h
+index 9a93b1b..2947b99 100644
+--- a/src/services/applets.h
++++ b/src/services/applets.h
+@@ -13,6 +13,7 @@ typedef struct _3DS E3DS;
+ #define SWKBD_MAX_CALLBACK_MSG_LEN 256
+ 
+ enum {
++    SWKBD_NONE = -1,
+     SWKBD_D0_CLICK,
+     SWKBD_D1_CLICK0,
+     SWKBD_D1_CLICK1,
+@@ -64,6 +65,12 @@ typedef struct {
+ } SwkbdState;
+ 
+ void swkbd_run(E3DS* s, u32 paramsvaddr, u32 shmemvaddr);
++const SwkbdState* swkbd_state(E3DS* s);
++// the text the field starts with and the grey words of an empty one, in UTF-8
++void swkbd_initial_text(E3DS* s, char* out, size_t size, u32 limit);
++void swkbd_hint(E3DS* s, char* out, size_t size);
++void swkbd_state_loaded(E3DS* s);
+ void swkbd_resp(E3DS* s, char* text);
++void swkbd_cancel(E3DS* s);
+ 
+ #endif

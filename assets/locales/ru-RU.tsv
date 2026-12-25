@@ -2592,3 +2592,6 @@ This file is for another game.	Этот файл для другой игры.
 The game stopped last time with updates or mods on. Without them it starts from the title screen. Your in-game saves are kept.	В прошлый раз игра остановилась с включёнными обновлениями или модами. Без них игра начнётся с титульного экрана. Игровые сохранения останутся.
 The update or mods you left off with are gone. Your in-game saves are kept.	Обновления или модов, с которыми вы играли, больше нет. Игровые сохранения останутся.
 {0} has another version of the game. Both need the same update.	{0}: другая версия игры. Обоим нужно одинаковое обновление.
+Enter text	Введите текст
+Enter a valid value to continue.	Введите допустимое значение, чтобы продолжить.
+The game is waiting for text. Choose Done to continue.	Игра ждёт текст. Выберите «Готово», чтобы продолжить.
