@@ -1,0 +1,183 @@
+util/mesa_cache_db: answer lookups in an empty index without the file lock.
+
+Every lookup took the exclusive file lock on the cache database, also while the index held nothing but its header,
+which is the state of a new cache until the first shader is stored. A lookup now returns a miss without the lock
+when the last locked update saw an empty index and the index file still has the length of its header. The length
+is read on every such lookup, so entries stored by another process are found. Writes, removals and lookups in a
+populated index take the lock as before. A damaged header of exactly that length is repaired by the next locked
+call, not by the lookup.
+
+--- a/src/util/mesa_cache_db.c
++++ b/src/util/mesa_cache_db.c
+@@ -16,6 +16,7 @@
+ #include <stdlib.h>
+ #include <string.h>
+ #include <sys/file.h>
++#include <sys/stat.h>
+ #include <unistd.h>
+ 
+ #include "crc32.h"
+@@ -109,10 +110,25 @@
+ }
+ 
+ static bool
+-mesa_db_lock(struct mesa_cache_db *db)
++mesa_db_begin(struct mesa_cache_db *db, bool lookup)
+ {
+    simple_mtx_lock(&db->flock_mtx);
+ 
++   /* A lookup in an index that holds only its header is a miss. Skip the
++    * file lock in that case: when the last locked update saw no entries,
++    * ask for the current length of the index, so entries written by other
++    * processes since then are seen. A damaged header of that length is
++    * left for the next locked call to repair.
++    */
++   if (lookup && db->index.offset == sizeof(struct mesa_db_file_header)) {
++      struct stat st;
++      if (stat(db->index.path, &st) == 0 &&
++          st.st_size == sizeof(struct mesa_db_file_header)) {
++         simple_mtx_unlock(&db->flock_mtx);
++         return false;
++      }
++   }
++
+    if (!mesa_db_reopen_file(&db->index) ||
+        !mesa_db_reopen_file(&db->cache))
+       goto close_files;
+@@ -136,6 +152,12 @@
+    return false;
+ }
+ 
++static bool
++mesa_db_lock(struct mesa_cache_db *db)
++{
++   return mesa_db_begin(db, false);
++}
++
+ static void
+ mesa_db_unlock(struct mesa_cache_db *db)
+ {
+@@ -771,7 +793,7 @@
+    struct mesa_index_db_hash_entry *hash_entry;
+    void *data = NULL;
+ 
+-   if (!mesa_db_lock(db))
++   if (!mesa_db_begin(db, true))
+       return NULL;
+ 
+    if (!db->alive)
+--- a/src/util/tests/cache_test.cpp
++++ b/src/util/tests/cache_test.cpp
+@@ -35,6 +35,8 @@
+ #include <inttypes.h>
+ #include <limits.h>
+ #include <time.h>
++#include <sys/stat.h>
++#include <sys/wait.h>
+ #include <unistd.h>
+ #include <utime.h>
+ 
+@@ -42,6 +44,7 @@
+ #include "util/mesa-sha1.h"
+ #include "util/disk_cache.h"
+ #include "util/disk_cache_os.h"
++#include "util/mesa_cache_db.h"
+ #include "util/ralloc.h"
+ 
+ #ifdef FOZ_DB_UTIL_DYNAMIC_LIST
+@@ -1335,6 +1338,95 @@
+ 
+    int err = rmrf_local(CACHE_TEST_TMP);
+    EXPECT_EQ(err, 0) << "Removing " CACHE_TEST_TMP " again";
++#endif
++}
++
++#ifdef ENABLE_SHADER_CACHE
++static const uint8_t other_key[CACHE_KEY_SIZE] = {17};
++static const uint8_t other_blob[] = {17, 3, 5, 99};
++
++/* Write or remove the entry from another process, with its own handle. */
++static void
++change_entry_in_other_process(const char *path, bool remove)
++{
++   pid_t pid = fork();
++   ASSERT_GE(pid, 0);
++
++   if (pid == 0) {
++      /* The database draws identifiers from rand(); do not repeat the
++       * parent's sequence.
++       */
++      srand(getpid());
++
++      struct mesa_cache_db db = {};
++      bool ok = mesa_cache_db_open(&db, path);
++
++      if (ok) {
++         mesa_cache_db_set_size_limit(&db, 1 << 20);
++         ok = remove ? mesa_cache_db_entry_remove(&db, other_key)
++                     : mesa_cache_db_entry_write(&db, other_key, other_blob,
++                                                 sizeof(other_blob));
++         mesa_cache_db_close(&db);
++      }
++      _exit(ok ? 0 : 1);
++   }
++
++   int status;
++   ASSERT_EQ(waitpid(pid, &status, 0), pid);
++   ASSERT_TRUE(WIFEXITED(status) && WEXITSTATUS(status) == 0);
++}
++
++static void
++expect_entry(struct mesa_cache_db *db, bool present)
++{
++   size_t size = 0;
++   void *blob = mesa_cache_db_read_entry(db, other_key, &size);
++
++   EXPECT_EQ(blob != NULL, present);
++   if (blob) {
++      EXPECT_EQ(size, sizeof(other_blob));
++      if (size == sizeof(other_blob))
++         EXPECT_EQ(memcmp(blob, other_blob, size), 0);
++      free(blob);
++   }
++}
++#endif
++
++/* A handle opened on an empty database must see what other processes do to
++ * it afterwards: every lookup that follows a completed change returns that
++ * change's result.
++ */
++TEST_F(Cache, DatabaseChangedByOtherProcess)
++{
++#ifndef ENABLE_SHADER_CACHE
++   GTEST_SKIP() << "ENABLE_SHADER_CACHE not defined.";
++#else
++   struct mesa_cache_db db = {};
++
++   ASSERT_EQ(mkdir(CACHE_TEST_TMP, 0755), 0);
++   ASSERT_TRUE(mesa_cache_db_open(&db, CACHE_TEST_TMP));
++   mesa_cache_db_set_size_limit(&db, 1 << 20);
++
++   expect_entry(&db, false);
++   expect_entry(&db, false);
++
++   for (unsigned round = 0; round < 3; round++) {
++      change_entry_in_other_process(CACHE_TEST_TMP, false);
++      expect_entry(&db, true);
++
++      change_entry_in_other_process(CACHE_TEST_TMP, true);
++      expect_entry(&db, false);
++   }
++
++   /* A write through the same handle. */
++   ASSERT_TRUE(mesa_cache_db_entry_write(&db, other_key, other_blob,
++                                         sizeof(other_blob)));
++   expect_entry(&db, true);
++
++   mesa_cache_db_close(&db);
++
++   int err = rmrf_local(CACHE_TEST_TMP);
++   EXPECT_EQ(err, 0) << "Removing " CACHE_TEST_TMP " again";
+ #endif
+ }
+ 
