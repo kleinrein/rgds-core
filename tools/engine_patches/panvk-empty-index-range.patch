@@ -1,0 +1,21 @@
+PanVK (Mesa 26.2.x), JM/Bifrost: an indexed draw with nothing but restart indices is a null draw.
+
+The index search starts from the largest index value as the minimum and zero as the maximum. When
+every index of a draw is the primitive-restart marker they stay that way, and max - min + 1 wrapped
+to a vertex count that is not zero. An inverted range now gives a count of zero, which the helper
+already turns into a null job.
+
+--- a/src/panfrost/libpan/draw_helper.cl
++++ b/src/panfrost/libpan/draw_helper.cl
+@@ -546,7 +546,10 @@
+    const int32_t vertex_offset = cmd->vertexOffset;
+    const uint32_t min_vertex = index_min_max_res->min;
+    const uint32_t max_vertex = index_min_max_res->max;
+-   const uint32_t vertex_range = max_vertex - min_vertex + 1;
++   /* No non-restart indices contributed. Use the existing null draw path
++    * instead of wrapping an empty range to a large vertex count. */
++   const uint32_t vertex_range =
++      min_vertex > max_vertex ? 0 : max_vertex - min_vertex + 1;
+ 
+    struct panlib_draw_info draw = {
+       .idvs_job = idvs_job,
