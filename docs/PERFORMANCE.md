@@ -394,6 +394,71 @@ Measure GPU engine time from panfrost's fdinfo, not its timestamp queries.
 The image builds `mesa3d-panfrost` with LTO and a profile from OutRun races: 4.6% more frames than plain `-O2` (LTO
 alone 1.0%). Retraining steps and traps: `os/buildroot/package/mesa3d-panfrost/pgo/README.md`.
 
+### Mesa driver patches
+
+Package patches 0003 to 0008 on Mesa 25.0.7, and two PanVK patches. Measured on the Mali-G52 in Performance mode,
+uncapped. "Stock" is the library the image had before these patches. Percentages are frames per second.
+
+| Patch | What it changes |
+| --- | --- |
+| 0003 tiler | Two hierarchy levels use far-apart bin sizes (mask `0x82`, was `0x03`) |
+| 0004 buffer ranges | GPU writes to storage and transform feedback buffers are recorded with the right byte range. A CPU write after such a GPU write could be overtaken before |
+| 0005 cache lock | A lookup in an empty shader cache skips the file lock |
+| 0006, 0007 compiler | Loop rotation, compare-and-branch fusion, product factoring, branch threading |
+| 0008 uniform buffers | Constant-offset reads from small uniform buffers become pushed constants |
+| PanVK empty range | An indexed draw of only restart indices draws nothing |
+| PanVK short indices | The index search of a draw of up to 16,384 indices is spread over up to 64 lanes |
+
+The GLES library with all six patches and the retrained profile, against stock:
+
+- A Quake II lighting view: frame time 8.47 → 6.89 and 8.35 → 6.93 ms in two runs (+22.8%, +20.6%); 8.26 and
+  8.24 ms with the two switches below off.
+- A native Super Mario 64 port: frame time 5.77 → 4.57 ms in four runs.
+- Wipeout Pure, against the same library with `PAN_TILER_HIERARCHY_MASK=0x03`: 1.9% slower at 480×272 (between
+  3.3% and 0.5%, six pairs) and 5.8% faster at 960×544.
+- Two scenes that were not opened until the patches were final: Ridgeline (Dreamcast homebrew in Flycast with its
+  render thread off) frame time 30.3 → 21.4 ms with the same pictures; SuperTuxKart's Sand Track 17.6 → 18.7 fps
+  on GLES and, with the two PanVK patches, 24.3 → 38.6 fps on Vulkan, each with the same pictures.
+
+An earlier build of the series, without the locking in 0004 and without `PAN_TILER_HIERARCHY_MASK`; not repeated on
+the final library:
+
+- F-Zero X and Star Fox 64 -0.1%, inside the run-to-run spread; OutRun 2006 in PPSSPP at 480×272 14.1% faster on a
+  warm shader cache.
+
+One patch at a time:
+
+- 0005, against 0003 alone: entry into the Mario port on a cold shader cache 463 → 324 ms.
+- PanVK short indices, against PanVK with the empty-range patch: OutRun 2006 in PPSSPP on Vulkan at 1×, 12.9 → 19.1
+  panel flips a second, one launch each.
+- 0003, against stock, eight pairs at each of three sizes: two GLMark scenes that draw only full-screen quads lost
+  at 1280×960, `effect2d` 1.0% and `texture` 4.0%, and nothing at 640×480 or 320×240.
+
+What the tiler patch costs. Before it the G52 used the two coarsest bin sizes that cover the framebuffer (512 and
+1024 px at 1280×960, 128 and 256 px at 480×272); with it the sizes are 32 and 2048 px.
+
+- Every bin of the 32 px level costs about 40 to 55 ns in a render pass that draws anything, used or not: 1,200
+  bins at 1280×960. One covering triangle per pass took 1.694 → 1.788 ms there, 0.618 → 0.635 ms at 640×480 and
+  0.427 → 0.430 ms at 480×272. A program that draws a few large triangles in many passes pays this and gains
+  nothing: the GLMark scenes, and part of Wipeout Pure at 480×272, which issues ten passes a frame.
+- 1500 triangles of one size per pass at 960×544 took 77% less time at 16 px, 40% less at 64 px, 2% less at
+  128 px and 5% more at 256 px.
+
+Switches and limits:
+
+- `BIFROST_MESA_DEBUG=nolateopt` switches the compiler changes off, `PAN_MESA_DEBUG=noubopush` the pushing.
+- `PAN_TILER_HIERARCHY_MASK` replaces the bin sizes the tiler patch selects, for one program: bit n enables bins of
+  `16 << n` pixels, bits `0x01` to `0x80`, at most two bits on the G52. It is a base mask that moves up on a
+  framebuffer its top size does not cover, so `0x03` gives the two coarsest sizes that cover the framebuffer, the
+  selection before the patch. The whole value has to be such a number; anything else is ignored with a warning.
+- With patches 0006 to 0008 present the Mario port spends 0.8 to 1.5% longer in its rendering calls, also with
+  both switched off. The library executes the same instructions per frame in about 1% more cycles, with 4 to 5%
+  more first-level data-cache misses. Function alignment and the position of the new structure fields are not the
+  cause.
+- Product factoring reassociates floating point, so results can differ; `precise` and `invariant` values are exempt.
+- Tests: `os/buildroot/package/mesa3d-panfrost/tests/README.md` (on the handheld) and
+  `tests/test_panvk_index_helper.py`.
+
 ### PSP on Vulkan
 
 With the image's GL Mesa against PPSSPP's Vulkan backend on PanVK 26.2.5:

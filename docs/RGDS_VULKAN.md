@@ -96,6 +96,9 @@ Upstream PanVK (Mesa 26.2.5) on the panfrost kernel driver, installed as `/usr/l
   frame starts a new GPU batch.
 - `tools/engine_patches/panvk-direct-indexed.patch` is applied, off unless `PANVK_DIRECT_INDEXED=1`
   ([why](3DS.md#vulkan)). DSCore does not set it.
+- `panvk-empty-index-range.patch` and `panvk-short-indices.patch` are applied and always on: an indexed draw of
+  only restart indices draws nothing, and the index search of a draw of up to 16,384 indices is spread over up
+  to 64 GPU lanes.
 
 ### Stock kernel (kbase)
 
