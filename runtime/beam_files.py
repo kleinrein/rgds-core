@@ -164,7 +164,7 @@ def choices(parts, game=None):
         if ext[1:] in formats.split(): return [kind]
     options = []
     for system, formats in GAMES.items():
-        if system == 'switch' and not switch_game.engine().is_dir(): continue  # no image has it
+        if system == 'switch' and not switch_game.engine().is_dir(): continue  # an image without it
         if ext in formats + FOLDER_EXTENSIONS.get(system, ()) or ext in ('.zip', '.7z'):
             shelf = 'sms' if system in ('gg', 'sg') else system
             if shelf not in options: options.append(shelf)

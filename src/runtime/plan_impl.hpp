@@ -927,11 +927,19 @@ namespace ports { // plan_ports.hpp
 inline std::pair<long long, long long> panel_size(const fs::path& drm);
 }
 
-// The installed Switch engine: only ever a copy on the data partition, no image carries one. RGDS_SWITCH_ENGINE names
-// one in tests.
+// The Switch engine (tools/eden): a development copy on the data partition first, else the image's. RGDS_SWITCH_ENGINE
+// names one in tests.
 inline std::optional<fs::path> switch_engine() {
-    const fs::path folder = getenv_opt("RGDS_SWITCH_ENGINE").value_or("/data/rgds/engines/eden");
-    return is_file(folder / "run.sh") ? std::optional<fs::path>(folder) : std::nullopt;
+    std::vector<fs::path> folders = {"/data/rgds/engines/eden", "/usr/share/rgds/engines/eden"};
+    if (const auto named = getenv_opt("RGDS_SWITCH_ENGINE")) {
+        folders = {*named};
+    }
+    for (const auto& folder : folders) {
+        if (is_file(folder / "run.sh")) {
+            return folder;
+        }
+    }
+    return std::nullopt;
 }
 
 // Switch games on Eden: like Tanuki3DS a program of its own that speaks the shared menu's files itself. It keeps no

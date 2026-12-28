@@ -223,11 +223,13 @@ main { overflow: clip; }
 .section-head .lead { max-width: 46rem; }
 .stories { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; }
 .stories article {
-  padding: clamp(1.25rem, 3vw, 2.5rem);
+  padding: clamp(1.25rem, 2.2vw, 2rem);
   background: radial-gradient(ellipse at 50% 20%, #62372d, transparent 65%), var(--panel);
   border-radius: 1.5rem;
 }
-.stories article + article { background: radial-gradient(ellipse at 50% 20%, #185052, transparent 65%), var(--panel); }
+.stories article:nth-child(2) { background: radial-gradient(ellipse at 50% 20%, #5e2630, transparent 65%), var(--panel); }
+.stories article:nth-child(3) { background: radial-gradient(ellipse at 50% 20%, #2f5426, transparent 65%), var(--panel); }
+.stories article:nth-child(4) { background: radial-gradient(ellipse at 50% 20%, #185052, transparent 65%), var(--panel); }
 .stories h3, .updates h3, .romm h3 { font-size: clamp(1.3rem, 2vw, 1.65rem); font-weight: 800; letter-spacing: -.025em; }
 .stories p, .romm p, .updates li { color: var(--muted); }
 .stories p { margin-top: .5rem; }

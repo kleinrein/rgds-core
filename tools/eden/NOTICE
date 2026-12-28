@@ -1,0 +1,9 @@
+Eden (GPL-3.0-or-later, LICENSE.txt), changed for the RG DS and RG DS Plus. Not an official Eden build: do not report its
+faults to the Eden project (https://git.eden-emu.dev/eden-emu/eden).
+
+Beside the program, from Debian: the Khronos Vulkan loader (libvulkan.so.1, Apache-2.0, Apache-2.0.txt) and zstd
+(libzstd.so.1, BSD-3-Clause, Copyright (c) Meta Platforms, Inc. and affiliates, BSD-3-Clause.txt).
+
+Time zone data in the program comes from the IANA time zone database (public domain).
+
+The libraries linked into the program follow, each with its own licence.

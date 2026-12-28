@@ -76,16 +76,16 @@
 
 | | |
 | --- | --- |
-| **Nintendo** | DS, DSiWare, 3DS, N64, SNES, NES and Famicom Disk System, GBA, Game Boy and Color, Virtual Boy, Game & Watch |
+| **Nintendo** | DS, DSiWare, 3DS, [Switch homebrew](docs/SYSTEMS.md#nintendo-switch) (experimental), N64, SNES, NES and Famicom Disk System, GBA, Game Boy and Color, Virtual Boy, Game & Watch |
 | **Sega** | Dreamcast, Mega Drive, 32X, Mega-CD, Pico, Master System, Game Gear, SG-1000 |
-| **Sony** | PlayStation, PSP |
+| **Sony** | PlayStation, PlayStation 2, PSP |
 | **Atari** | 2600, 5200, 7800, Lynx |
 | **Computers** | DOS, Amiga, Commodore 64, ZX Spectrum, Amstrad CPC, MSX |
-| **More** | PC Engine and CD, WonderSwan and Color, Neo Geo Pocket and Color, ColecoVision, Intellivision, arcade, PICO-8, ScummVM, EasyRPG (RPG Maker 2000/2003), Flash (with Flashpoint packs) |
+| **More** | PC Engine and CD, WonderSwan and Color, Neo Geo Pocket and Color, ColecoVision, Intellivision, arcade, PICO-8, ScummVM, EasyRPG (RPG Maker 2000/2003), Flash (with Flashpoint packs), [Android](docs/SYSTEMS.md#android) (experimental) |
 
 For [Pocket Native games](docs/3DS.md#where-builds-go), copy the kit’s whole `Pocket Native` folder into `roms/3ds/` and launch from the 3DS shelf.
 
-Heavy 3DS, PSP and Dreamcast games may not run well.
+Heavy 3DS, Switch, PS2, PSP, Dreamcast and Android games may not run well.
 
 ## BIOS files
 

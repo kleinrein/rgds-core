@@ -7,8 +7,11 @@ PICTURE_LIMIT = 4 << 20
 
 
 def engine():
-    """Where the owner's own Switch engine is, if there is one: no image or update carries it."""
-    return Path(os.environ.get('RGDS_SWITCH_ENGINE') or '/data/rgds/engines/eden')
+    """The Switch engine's folder: a development copy on the data partition first, else the image's."""
+    named = os.environ.get('RGDS_SWITCH_ENGINE')
+    if named: return Path(named)
+    own = Path('/data/rgds/engines/eden')
+    return own if (own / 'run.sh').is_file() else Path('/usr/share/rgds/engines/eden')
 
 
 def assets(path):

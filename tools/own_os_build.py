@@ -8,7 +8,7 @@ does not build on a case-insensitive macOS mount), and copies the image to .cach
 The first build takes hours (toolchain, kernel, Mesa); later ones only redo what changed.
 
   own_os_build.py [--release dist/RGDS-<version>.zip] [--stage-only] [--slot-only] [--reconfigure] [--jobs N]
-                  [--no-3ds] [--plain-3ds] [--no-ps2] [-- make target...]
+                  [--no-3ds] [--plain-3ds] [--no-ps2] [--no-switch] [-- make target...]
 
 The 3DS engine (Tanuki3DS) comes from build/engines/tanuki3ds, which tools/tanuki3ds/stage_engine.py fills; the
 image goes to /usr/share/rgds/engines/tanuki3ds. Without it the build stops: 0.9.0 went out with no 3DS engine
@@ -18,6 +18,8 @@ stops the build as well: the menus would hide what is missing. --plain-3ds takes
 
 The PS2 engine (ARMSX2) comes from build/engines/armsx2, which tools/armsx2/stage_engine.py fills, and goes to
 /usr/share/rgds/engines/armsx2. Without it the build stops too; --no-ps2 leaves it out, and PS2 games use Play!.
+The Switch engine (Eden) comes from build/engines/eden, which tools/eden/stage_engine.py fills, and goes to
+/usr/share/rgds/engines/eden. --no-switch leaves it out, and the menu shows no Switch games.
 
 --slot-only builds what tools/own_os_push.py writes (root filesystem, kernel, device trees) without the two SD card
 images, and removes the cached ones so own_os_release.py cannot pick up a card from an older build.
@@ -155,6 +157,37 @@ def stage_ps2(stage_dir, skip):
     print(f'PS2 engine from build/engines/armsx2 ({len(files) - 1} files, {size >> 20} MB)', flush=True)
 
 
+EDEN = ROOT / 'build/engines/eden'
+
+
+def stage_switch(stage_dir, skip):
+    """The Switch engine for /usr/share/rgds/engines/eden, exactly the files its engine.json lists. Its source archive
+    is staged with it and leaves in move_sources."""
+    record = EDEN / 'engine.json'
+    if skip:
+        print('warning: --no-switch, this image plays no Switch games', flush=True)
+        return
+    if not record.is_file():
+        raise SystemExit('No Switch engine staged: run tools/eden/stage_engine.py first (or --no-switch on purpose).')
+    files = json.loads(record.read_text())['files']
+    for name, digest in files.items():
+        source = EDEN / name
+        if not source.is_file() or hashlib.sha256(source.read_bytes()).hexdigest() != digest:
+            raise SystemExit(f'build/engines/eden/{name} does not match engine.json: stage it again.')
+    if 'source.tar.gz' not in files:
+        raise SystemExit('The Switch engine has no source archive: stage it again.')
+    if any(name.endswith(('.keys', '.nca', '.nsp', '.xci', '.nro')) for name in files):
+        raise SystemExit('Keys, firmware or a game are staged with the Switch engine: stage it again.')
+    target = stage_dir / 'engines/eden'
+    for name in (*files, 'engine.json'):
+        (target / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(EDEN / name, target / name)
+    for name in ('run.sh', 'eden-panels'):
+        (target / name).chmod(0o755)
+    size = sum((EDEN / name).stat().st_size for name in files if name != 'source.tar.gz')
+    print(f'Switch engine from build/engines/eden ({len(files) - 1} files, {size >> 20} MB)', flush=True)
+
+
 SOURCES = ROOT / 'build/os-stage/sources'
 
 
@@ -184,7 +217,7 @@ def move_sources(app, engines=None):
     (app / 'SOURCES.md').write_text(
         '# Corresponding source\n\n'
         'The complete source of the GPL, LGPL and MPL programs in this release (DSCore, RG DS Play with mGBA and its\n'
-        'libretro front end, the PanVK Vulkan driver from Mesa, Samba, ARMSX2), with the build recipes and patches, is\n'
+        'libretro front end, the PanVK Vulkan driver from Mesa, Samba, ARMSX2, Eden), with the build recipes and patches, is\n'
         f'published with it as `RG-DS-OS-{version}-sources.tar` on https://github.com/{repo}/releases/tag/v{version}\n'
         '(the same place as the image and the update). It holds these archives, at these paths:\n\n' +
         ''.join(f'- `{name}` sha256 `{digest}`\n' for name, digest in moved.items()) +
@@ -195,7 +228,7 @@ def move_sources(app, engines=None):
     return moved
 
 
-def stage(release, no_3ds=False, no_ps2=False, plain_3ds=False):
+def stage(release, no_3ds=False, no_ps2=False, plain_3ds=False, no_switch=False):
     launcher = ROOT / 'build/device/rgds-launcher'
     if not launcher.is_file():
         raise SystemExit('No device build: run tools/build.py device first.')
@@ -295,6 +328,7 @@ def stage(release, no_3ds=False, no_ps2=False, plain_3ds=False):
     shutil.copy2(driver, STAGE / 'panvk' / driver.name)
     shutil.copy2(app / 'emulators/rgds-experimental/lib/libzstd.so.1', STAGE / 'panvk/libzstd.so.1')
     stage_ps2(STAGE, no_ps2)
+    stage_switch(STAGE, no_switch)
     sources = move_sources(app, STAGE / 'engines')
     # A release of its own: emulator launches verify every file against manifest.json, and the folder is named after
     # the build (runtime/activate.py), so the image installs it as /usr/share/rgds/releases/<build>.
@@ -387,6 +421,12 @@ def native(args):
     if not args.no_ps2:
         if not (engine / 'core.so').is_file(): raise SystemExit('The image has no PS2 engine.')
         shutil.copy2(engine / 'engine.json', target / 'armsx2.json')
+    # and the Switch engine's
+    engine = out / 'target/usr/share/rgds/engines/eden'
+    (target / 'eden.json').unlink(missing_ok=True)
+    if not args.no_switch:
+        if not (engine / 'run.sh').is_file(): raise SystemExit('The image has no Switch engine.')
+        shutil.copy2(engine / 'engine.json', target / 'eden.json')
     # the card for both handhelds, and the one fixed to the RG DS Plus (board/rgds/post-image.sh)
     images = [out / 'images/rgds-os.img.gz', out / 'images/rgds-os-plus.img.gz']
     for image in images:
@@ -513,6 +553,7 @@ def main():
     parser.add_argument('--no-3ds', action='store_true', help='build without the 3DS engine on purpose')
     parser.add_argument('--plain-3ds', action='store_true', help='take a 3DS engine without the newer features')
     parser.add_argument('--no-ps2', action='store_true', help='build without the PS2 engine (ARMSX2) on purpose')
+    parser.add_argument('--no-switch', action='store_true', help='build without the Switch engine (Eden) on purpose')
     parser.add_argument('targets', nargs='*', help='Buildroot make targets instead of the whole image')
     args = parser.parse_args()
     if args.native:
@@ -521,7 +562,7 @@ def main():
         release = args.release or ROOT / 'dist' / (ROOT / 'dist/latest.txt').read_text().strip()
         if release.suffix != '.zip':
             release = release.with_name(release.name + '.zip')
-        stage(release, args.no_3ds, args.no_ps2, args.plain_3ds)
+        stage(release, args.no_3ds, args.no_ps2, args.plain_3ds, args.no_switch)
         if args.stage_only:
             return
         # The Flash core (play/ruffle) is cross-built here, not in Buildroot (its Rust is too old for Ruffle):
@@ -539,6 +580,7 @@ def main():
             *(['--no-3ds'] if args.no_3ds else []),
             *(['--plain-3ds'] if args.plain_3ds else []),
             *(['--no-ps2'] if args.no_ps2 else []),
+            *(['--no-switch'] if args.no_switch else []),
             *args.targets,
             env=env
         )

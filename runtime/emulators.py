@@ -721,7 +721,7 @@ def switch_card(game):
 
 
 def switch_plan(app, data, rom, identity=None, prepare=True):
-    """Switch games on Eden, only ever a copy on the data partition (src/runtime/plan_impl.hpp switch_plan)."""
+    """Switch games on Eden (src/runtime/plan_impl.hpp switch_plan)."""
     engine = switch_game.engine()
     if not (engine / 'run.sh').is_file():
         raise ValueError('No emulator for Switch games is installed on this handheld.')

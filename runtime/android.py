@@ -39,6 +39,7 @@ RUN = Path('/run/android')
 GROUP = RUN / 'cg/android'
 ROOT = Path(os.environ.get('RGDS_ANDROID_ROOT') or '/data/android')
 MEMORY_MB = 700  # of the RG DS Plus's 1 GB; the RG DS has three
+SPARE_MB = 90  # Android's idle memory goes to swap when less than this is left below its limit
 LEAST_FREE_MB = 160  # below this, a kept Android makes way
 KEEP_SECONDS = 300  # a closed game leaves Android frozen this long, so the next one starts at once
 KEEP_SECONDS_ROOMY = 1800  # on the RG DS
@@ -48,7 +49,7 @@ LAYER_SIZE = 729131906
 SYSTEM_MB, DATA_MB = 1900, 2048
 NEEDS_MB = SYSTEM_MB + DATA_MB + 200
 
-SETTLED = '5\n'  # raise it when the settings change
+SETTLED = '6\n'  # raise it when the settings change
 
 
 class Stopped(Exception):
@@ -475,6 +476,8 @@ def settle():
         'settings put secure immersive_mode_confirmations confirmed; locksettings set-disabled true;'
         'settings put global window_animation_scale 0; settings put global transition_animation_scale 0;'
         'settings put global animator_duration_scale 0; settings put global stay_on_while_plugged_in 7;'
+        # a game made for an upright phone stands upright in the middle, instead of lying on its side
+        'cmd window set-ignore-orientation-request true;'
         # full: how loud it is, the handheld's own volume says
         'cmd media_session volume --stream 3 --set 15',
         120
@@ -600,12 +603,29 @@ def start_keeper():
     return told
 
 
+def make_room():
+    """Near its limit, move Android's idle memory to compressed swap. The system never swaps by itself (vm.swappiness 0),
+    and without this Android closed bigger games on the RG DS Plus (Cut the Rope: Time Travel, 2026-12-28)."""
+    try:
+        limit = int((GROUP / 'memory.max').read_text())
+        if int((GROUP / 'memory.current').read_text()) > limit - (SPARE_MB << 20):
+            (GROUP / 'memory.reclaim').write_text('32M swappiness=200')
+    except (OSError, ValueError):
+        pass  # swap is full, there was less to move, or Android is not up yet
+
+
+def keep_room(closed):
+    while not closed.wait(.3):
+        make_room()
+
+
 def keep():
     """Keep Android on the handheld's network during the game. After it: end the app, freeze Android, and stop it later
     unless a game wants it first.
 
     Closed before an app was open (nothing came through the pipe), Android is half started: stop it at once."""
-    said, on = b'', None
+    said, on, closed = b'', None, threading.Event()
+    threading.Thread(target=keep_room, args=(closed,), daemon=True).start()
     while True:
         if select.select([sys.stdin], [], [], 3)[0]:
             some = os.read(sys.stdin.fileno(), 4096)
@@ -617,6 +637,7 @@ def keep():
                 on = network.follow(on)
             except OSError as error:
                 print('Android network:', error, file=sys.stderr, flush=True)
+    closed.set()
     said = said.decode()
     if not said:
         return stop()

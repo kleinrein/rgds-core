@@ -14,9 +14,11 @@
   "ngp": "webp",
   "arcade": "webp",
   "psx": "webp",
+  "ps2": "webp",
   "psp": "webp",
   "dc": "webp",
   "n64": "webp",
+  "switch": "webp",
   "vb": "webp",
   "atari": "webp",
   "atari5200": "webp",
@@ -35,5 +37,6 @@
   "gw": "webp",
   "scummvm": "webp",
   "easyrpg": "webp",
+  "android": "webp",
   "ports": "webp"
 }

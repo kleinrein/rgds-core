@@ -154,6 +154,7 @@ def main():
     parser.add_argument('--no-3ds', action='store_true', help='release an image built without the 3DS engine')
     parser.add_argument('--plain-3ds', action='store_true', help='release an image with an older 3DS engine')
     parser.add_argument('--no-ps2', action='store_true', help='release an image built without the PS2 engine (ARMSX2)')
+    parser.add_argument('--no-switch', action='store_true', help='release an image without the Switch engine (Eden)')
     args = parser.parse_args()
     if not re.fullmatch(r'\d+\.\d+\.\d+([-.][0-9A-Za-z.]+)?', args.version) or 'dev' in args.version:
         raise SystemExit(f'Use a release version such as 0.1.0, not {args.version}.')
@@ -176,6 +177,11 @@ def main():
         raise SystemExit(
             'The last image has no PS2 engine: stage it (tools/armsx2/stage_engine.py) and build again, '
             'or pass --no-ps2 on purpose.'
+        )
+    if not args.no_switch and not (BUILD / 'eden.json').is_file():
+        raise SystemExit(
+            'The last image has no Switch engine: stage it (tools/eden/stage_engine.py) and build again, '
+            'or pass --no-switch on purpose.'
         )
     build = (BUILD / 'build-id').read_text().strip()
     if not build.startswith(args.version + '-'):

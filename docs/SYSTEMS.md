@@ -2,7 +2,7 @@
 
 Which folder each system's games go in, which files work, and what is different about playing them. DS and 3DS aside, games run in RG DS Play with the same in-game menu and library as DS games.
 
-[Folders](#folders-and-file-types) · [Screen options](#screen-options) · [Game Boy](#game-boy-and-game-boy-color) · [Computers](#computers) · [Atari](#atari) · [Arcade](#arcade) · [Dreamcast](#dreamcast) · [ScummVM](#scummvm) · [DOS](#dos) · [Flash](#flash) · [EasyRPG](#easyrpg) · [More](#other-systems)
+[Folders](#folders-and-file-types) · [Screen options](#screen-options) · [Game Boy](#game-boy-and-game-boy-color) · [Computers](#computers) · [Atari](#atari) · [Arcade](#arcade) · [Dreamcast](#dreamcast) · [ScummVM](#scummvm) · [DOS](#dos) · [Flash](#flash) · [EasyRPG](#easyrpg) · [Nintendo Switch](#nintendo-switch) · [Android](#android) · [More](#other-systems)
 
 Turn on **Settings → Library → Systems → All systems** to see systems other than the DS. BIOS files are listed in [the README](../README.md#bios-files). [Dual-screen games](GAMES.md) have their own list.
 
@@ -51,8 +51,10 @@ For [custom box art](SCREENSCRAPER.md#custom-covers) in 0.9.4 and later, put an 
 | ScummVM | `scummvm` | a folder per game |
 | EasyRPG (RPG Maker 2000/2003) | `easyrpg` | a folder per game, `.zip`, `.easyrpg` |
 | Flash | `flash` | `.swf`, game packs (`.zip`) |
+| Nintendo Switch homebrew (experimental) | `switch` | `.nro` |
+| Android (experimental) | `android` | `.apk` `.apks` `.xapk` `.apkm` |
 
-Cards laid out for stock firmware (`FC`, `SFC`, `PS`, `MDCD`, ...) are recognised too. Heavy 3DS, PSP and Dreamcast games may not run well.
+Cards laid out for stock firmware (`FC`, `SFC`, `PS`, `MDCD`, ...) are recognised too. Heavy 3DS, Switch, PS2, PSP, Dreamcast and Android games may not run well.
 
 For [Pocket Native](3DS.md#where-builds-go), drop the kit’s `Pocket Native` folder into `roms/3ds/`. If the ROM is already there, copy just its numbered build folder beside it.
 
@@ -249,6 +251,28 @@ RPG Maker 2000 and 2003 games. A game is a folder holding `RPG_RT.ldb`, or a `.z
 - Save from the game's own menu. There are no checkpoints, rewind or RetroAchievements, and leaving the game loses unsaved progress.
 
 Not yet checked on a handheld.
+
+## Nintendo Switch
+
+Switch homebrew is experimental. It runs on our own build of [Eden](https://git.eden-emu.dev/eden-emu/eden), which is not an official Eden release, so please report faults here and not to that project.
+
+- Put `.nro` programs in `roms/switch`. No keys or firmware are needed.
+- If a download has a `switch` folder in it, keep it, inside a folder of its own: `roms/switch/SuperTuxKart/switch/...`. The folder above `switch` is what the program sees as its SD card.
+- Set the picture size for each game under **Game options**. Smaller is faster.
+- The RG DS Plus has 1 GB of memory. A program that needs more closes by itself there.
+- Save in the program itself. There are no checkpoints, rewind or cheats.
+- Games from a Switch are not supported. No keys, firmware or games are included.
+
+## Android
+
+Android games are experimental, and work on both the RG DS and the RG DS Plus.
+
+- Put `.apk` files in `roms/android` and open **Android** in the library.
+- The first time, the handheld offers to download Android itself: 730 MB over Wi-Fi, with 4.2 GB free on the card.
+- It is Android 12. An app that needs a newer version, or that is not signed, cannot be installed.
+- Google Play is not included, so games that need its services will not work. Heavy games may not run well.
+- Games made for an upright phone are shown upright in the middle of the upper screen.
+- Save in the game itself. There are no checkpoints, rewind or cheats.
 
 ## Other systems
 

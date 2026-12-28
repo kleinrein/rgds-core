@@ -114,6 +114,18 @@ class AndroidTest(unittest.TestCase):
                 android.keep()
             self.assertEqual(done, calls)
 
+    def test_near_its_limit_idle_memory_goes_to_swap(self):
+        with mock.patch.object(android, 'GROUP', self.root):
+            android.make_room()  # no Android: nothing happens
+            (self.root / 'memory.max').write_text(f'{700 << 20}\n')
+            for used, asked in ((500, False), (640, True)):
+                (self.root / 'memory.reclaim').write_text('')
+                (self.root / 'memory.current').write_text(f'{used << 20}\n')
+                android.make_room()
+                self.assertEqual((self.root / 'memory.reclaim').read_text() == '32M swappiness=200', asked)
+            (self.root / 'memory.max').write_text('max\n')
+            android.make_room()
+
     def test_open_command(self):
         """Run by a real shell, with Android's two programs replaced."""
         def said(answer, package='com.example.game'):

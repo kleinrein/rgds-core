@@ -93,8 +93,11 @@ MKXPZ=
 for core in /data/rgds/engines/mkxp-z/mkxp-z_libretro.so /usr/lib/libretro/mkxp-z_libretro.so; do
     [ ! -f "$core" ] || MKXPZ=--system-dir\ mkxpz=/data/roms/mkxpz
 done
-# Switch games only where the engine was put on the data partition (plan_impl.hpp switch_plan); no image has it
-NSW=; [ -f /data/rgds/engines/eden/run.sh ] && { mkdir -p /data/roms/switch; NSW="--system-dir switch=/data/roms/switch"; }
+# Switch games only where the engine is (plan_impl.hpp switch_engine): in the image since 0.9.4.3
+NSW=
+for e in /data/rgds/engines/eden /usr/share/rgds/engines/eden; do
+    [ ! -f $e/run.sh ] || { mkdir -p /data/roms/switch; NSW="--system-dir switch=/data/roms/switch"; }
+done
 # Android (runtime/android.py) needs a kernel with binder; without it there is no Android shelf
 ANDROID=
 if [ -f $APP/runtime/android.py ] && { grep -q binder /proc/filesystems || [ -d /sys/module/binder_linux ]; }; then
