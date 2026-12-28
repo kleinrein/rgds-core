@@ -221,15 +221,14 @@ main { overflow: clip; }
 
 /* Release highlights */
 .section-head .lead { max-width: 46rem; }
-.stories { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; }
+.stories { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem; }
 .stories article {
   padding: clamp(1.25rem, 2.2vw, 2rem);
   background: radial-gradient(ellipse at 50% 20%, #62372d, transparent 65%), var(--panel);
   border-radius: 1.5rem;
 }
-.stories article:nth-child(2) { background: radial-gradient(ellipse at 50% 20%, #5e2630, transparent 65%), var(--panel); }
-.stories article:nth-child(3) { background: radial-gradient(ellipse at 50% 20%, #2f5426, transparent 65%), var(--panel); }
-.stories article:nth-child(4) { background: radial-gradient(ellipse at 50% 20%, #185052, transparent 65%), var(--panel); }
+.stories article:nth-child(2) { background: radial-gradient(ellipse at 50% 20%, #2f5426, transparent 65%), var(--panel); }
+.stories article:nth-child(3) { background: radial-gradient(ellipse at 50% 20%, #185052, transparent 65%), var(--panel); }
 .stories h3, .updates h3, .romm h3 { font-size: clamp(1.3rem, 2vw, 1.65rem); font-weight: 800; letter-spacing: -.025em; }
 .stories p, .romm p, .updates li { color: var(--muted); }
 .stories p { margin-top: .5rem; }
@@ -299,7 +298,7 @@ main { overflow: clip; }
 .site-footer p { max-width: 36rem; color: var(--muted); font-size: 0.875rem; }
 
 @media (max-width: 60rem) {
-  .split { grid-template-columns: minmax(0, 1fr); }
+  .split, .stories { grid-template-columns: minmax(0, 1fr); }
 
   .split > :first-child { order: 1; max-width: min(100%, 34rem); margin-inline: auto; }
   .facts, .extras { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -307,7 +306,7 @@ main { overflow: clip; }
 }
 
 @media (max-width: 48rem) {
-  .hero, .stories, .romm { grid-template-columns: minmax(0, 1fr); }
+  .hero, .romm { grid-template-columns: minmax(0, 1fr); }
   .hero-text { text-align: center; justify-items: center; gap: 1rem; }
   .hero .actions { justify-content: center; }
   .devices { width: min(100%, 24rem); }

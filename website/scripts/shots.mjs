@@ -20,7 +20,7 @@ const strips = {
 };
 // The systems index.astro lists, in its order.
 const systems = ['nds', '3ds', 'gba', 'gb', 'gbc', 'nes', 'snes', 'md', 'sms', 'pico', 'pce', 'wonderswan', 'ngp', 'arcade',
-  'psx', 'ps2', 'psp', 'dc', 'n64', 'switch', 'vb', 'atari', 'atari5200', 'atari7800', 'lynx', 'coleco', 'intellivision', 'zx', 'c64', 'cpc',
+  'psx', 'ps2', 'psp', 'dc', 'n64', 'vb', 'atari', 'atari5200', 'atari7800', 'lynx', 'coleco', 'intellivision', 'zx', 'c64', 'cpc',
   'msx', 'amiga', 'dos', 'pico8', 'flash', 'gw', 'scummvm', 'easyrpg', 'android', 'ports'];
 const shot = (name) => join(pub, 'shots', `${name}.webp`);
 

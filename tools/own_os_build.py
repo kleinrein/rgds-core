@@ -217,7 +217,8 @@ def move_sources(app, engines=None):
     (app / 'SOURCES.md').write_text(
         '# Corresponding source\n\n'
         'The complete source of the GPL, LGPL and MPL programs in this release (DSCore, RG DS Play with mGBA and its\n'
-        'libretro front end, the PanVK Vulkan driver from Mesa, Samba, ARMSX2, Eden), with the build recipes and patches, is\n'
+        'libretro front end, the PanVK Vulkan driver from Mesa, Samba, ARMSX2' + (', Eden' if any('eden' in n for n in moved) else '') +
+        '), with the build recipes and patches, is\n'
         f'published with it as `RG-DS-OS-{version}-sources.tar` on https://github.com/{repo}/releases/tag/v{version}\n'
         '(the same place as the image and the update). It holds these archives, at these paths:\n\n' +
         ''.join(f'- `{name}` sha256 `{digest}`\n' for name, digest in moved.items()) +

@@ -1,9 +1,8 @@
-CORE OS 0.9.4.3 brings PlayStation 2, Switch homebrew, Android games, updates and cheats for 3DS games, and a Pokémon companion for DS.
+CORE OS 0.9.4.3 brings PlayStation 2, Android games, updates and cheats for 3DS games, and a Pokémon companion for DS.
 
 ## New
 
 - **PlayStation 2 (experimental):** Put discs in `roms/ps2` and turn on **Settings → Library → Systems → All systems**. No BIOS is needed. Heavy games run below full speed.
-- **Switch homebrew (experimental):** Put `.nro` programs in `roms/switch`. No keys or firmware are needed. SuperTuxKart races at 35 to 48 fps on the RG DS; the RG DS Plus has less memory, so larger programs may close there.
 - **Android games (experimental):** Put `.apk` files in `roms/android`, then open **Android** in the library. The handheld downloads Android itself the first time: 730 MB, and it needs 4.2 GB free on the card. Google Play is not included, and heavy games may not run well.
 - **3DS updates, extra content and mods:** Copy decrypted files to the card or send them from your phone, then switch them on under **Game options → Updates & mods**.
 - **3DS cheats:** Choose from a built-in list for about 640 games, or add your own codes.
