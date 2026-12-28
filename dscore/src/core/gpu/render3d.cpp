@@ -4071,6 +4071,7 @@ void Renderer3D::render(const Gpu3D& gx) {
   // Native raster remains the guest-visible reference (capture, states and
   // readback). The enhanced image is display-only, running alongside it.
   gpu_frame_ = gpu_on_ && !hires_hold_ && gpu_submit(gx, polys, npoly);
+  gpu_polys_ = npoly > 0;
   {
     // DS_PREP_LOG=1: frames whose texture prep and GPU submit took over 1.5 ms on the emulation thread.
     if (log_prep) {

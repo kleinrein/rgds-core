@@ -12,6 +12,7 @@ code buffer get a name too.
 import argparse
 import bisect
 import collections
+import itertools
 import struct
 import subprocess
 from decimal import Decimal
@@ -148,7 +149,7 @@ PHASES = ('outside event test', 'entry and IOP coordination', 'CPU interrupt che
 def event_counts(prefix, threads, start, stop):
     counts = collections.Counter()
     with open(prefix + '.phases') as phases, open(prefix + '.samples') as samples:
-        for mark, sample in zip(phases, samples, strict=True):
+        for mark, sample in itertools.zip_longest(phases, samples, fillvalue=''):
             ms, tid, phase = mark.split()
             if sample.split()[:2] != [ms, tid]:
                 raise ValueError('phase and sample files disagree')

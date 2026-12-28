@@ -1301,6 +1301,9 @@ void App::apply_visibility() {
     if (active_rules.restricted && !active_rules.allow_ports) {
         port_entry.reset();
     }
+    if (active_rules.restricted && !active_rules.allow_apps) {
+        android_entry.reset();
+    }
     if (active_rules.open()) {
         return;
     }
@@ -1389,6 +1392,9 @@ bool App::game_allowed(const Game& game) {
     if (is_toy_entry(game.path)) {
         return true; // the Home tile's own rule (sound_toy_available) already applied
     }
+    if (is_android_entry(game.path)) {
+        return !active_rules.restricted || active_rules.allow_apps;
+    }
     if (is_tool_entry(game.path)) {
         return !active_rules.restricted || active_rules.allow_ports;
     }
@@ -1467,8 +1473,9 @@ bool App::games_entry_visible(const CatalogReader::Entry& entry) const {
 
 // Not to be ticked at all: a port on a Kid profile with Ports off.
 bool App::games_entry_locked(const CatalogReader::Entry& entry) const {
-    return games_rules.restricted && ((entry.game.system == "ports" && !games_rules.allow_ports) ||
-                                      (entry.game.system == "apps" && !games_rules.allow_apps));
+    return games_rules.restricted &&
+           ((entry.game.system == "ports" && !games_rules.allow_ports) ||
+            ((entry.game.system == "apps" || entry.game.system == "android") && !games_rules.allow_apps));
 }
 
 // What a whole shelf may let through at once: never a game rated above the age. One at a time it can be.

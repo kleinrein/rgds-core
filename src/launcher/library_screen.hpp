@@ -208,6 +208,10 @@ std::string App::cover_notice() {
         is_port_entry(model.games[model.selected].path)) {
         return "Get, update and remove ports";
     }
+    if (!home_menu && settings.page == Page::Library && !model.games.empty() && model.selected < model.games.size() &&
+        is_android_entry(model.games[model.selected].path)) {
+        return "Open Android";
+    }
     if (return_writes_slow()) {
         return "Restoring settings…";
     }

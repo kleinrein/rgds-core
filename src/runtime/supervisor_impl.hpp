@@ -483,7 +483,7 @@ public:
         memory = MemoryGuard(began);
         make_dirs(folder);
         for (auto& path : {request, status, trigger, home_trigger, game_menu_trigger, block, side(".cheats"),
-                           side(".net"), side(".manual"), side(".companion"), folder / "game-menu.wake",
+                           side(".net"), side(".manual"), side(".companion"), side(".scale"), folder / "game-menu.wake",
                            folder / "game-menu.audio-sleep", folder / "game-menu.audio-sleep.ready"}) {
             unlink_missing_ok(path);
         }
@@ -631,7 +631,17 @@ public:
 
     bool has_checkpoint() const { return is_file(checkpoint()) && size_of(checkpoint()) > 0; }
 
+    // DSCore says which resolution it is on: Automatic changes it without being asked.
+    void read_active_scale() {
+        if (const auto text = read_text(side(".scale"))) {
+            if (const auto scale = parse_int(strip(*text)); scale && *scale > 0 && sup::rgds_scale(*scale)) {
+                active_scale = std::to_string(*scale);
+            }
+        }
+    }
+
     void publish(const std::string& state, const std::string& message = "", const OrderedFields& extra = {}) {
+        read_active_scale();
         OrderedFields f = {{"state", state},
                            {"message", message},
                            {"core", core},
@@ -675,8 +685,9 @@ public:
                 }
             }
             auto name_only = sup::py_name(path.string());
-            if ((name_only == "PortMaster.sh" && sup::folder_name(path.parent_path()) == "entry") || !is_file(path) ||
-                duplicate) {
+            if (((name_only == "PortMaster.sh" || name_only == "Android.apk") &&
+                 sup::folder_name(path.parent_path()) == "entry") ||
+                !is_file(path) || duplicate) {
                 continue;
             }
             switch_games.emplace_back(path,
@@ -2152,7 +2163,7 @@ public:
             !(sup::rgds_scale(*scale) && 0 <= *smooth && *smooth <= 1 && 0 <= *skip && *skip <= 3)) {
             return false;
         }
-        if ((*scale > 1) == launch_hires) {
+        if ((*scale != 1) == launch_hires) {
             return false;
         }
         try {

@@ -26,7 +26,8 @@ PLAY_CARDS = tuple('emulators/rgds-play/home/Play Data Files/vfs/' + slot for sl
 SHARED = {
     'ps2': PLAY_CARDS,
     '3ds': (TANUKI + '/savedata', TANUKI + '/extdata'),
-    'psp': ('emulators/rgds-play/PSP/SAVEDATA',)
+    'psp': ('emulators/rgds-play/PSP/SAVEDATA',),
+    'switch': ('emulators/rgds-play/switch/share/eden/nand/user/save',)
 }
 # (folder under userdata, extension), newest wins; a RetroArch .srm can be padded, so it is the last resort
 OLD_DS_SAVES = (

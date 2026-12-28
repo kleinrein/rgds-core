@@ -2587,6 +2587,8 @@ Fills the screen from the next start of the game	Remplit l’écran dès le proc
 Not enough space on the card.	Pas assez de place sur la carte.
 Hosting	Hôte
 No emulator for 3DS games is installed on this handheld.	Aucun émulateur pour les jeux 3DS n’est installé sur cette console.
+No emulator for Switch games is installed on this handheld.	Aucun émulateur pour les jeux Switch n’est installé sur cette console.
+This game needs the keys from your own Switch. Homebrew (.nro) plays without them.	Ce jeu a besoin des clés de votre propre Switch. Les homebrews (.nro) fonctionnent sans elles.
 This file is for another game: {0}	Ce fichier est pour un autre jeu : {0}
 This file is for another game.	Ce fichier est pour un autre jeu.
 The game stopped last time with updates or mods on. Without them it starts from the title screen. Your in-game saves are kept.	Le jeu s’est arrêté la dernière fois avec des mises à jour ou des mods activés. Sans eux, il démarre à l’écran titre. Vos sauvegardes du jeu sont conservées.
@@ -2595,3 +2597,34 @@ The update or mods you left off with are gone. Your in-game saves are kept.	La m
 Enter text	Saisir du texte
 Enter a valid value to continue.	Saisissez une valeur valide pour continuer.
 The game is waiting for text. Choose Done to continue.	Le jeu attend du texte. Choisissez Terminé pour continuer.
+This app has nothing to open.	Cette application n'a rien à ouvrir.
+Android could not open this app.	Android n'a pas pu ouvrir cette application.
+Installing	Installation
+Android needs {0} GB free on the card.	Android a besoin de {0} Go libres sur la carte.
+Getting Android	Téléchargement d'Android
+Connecting	Connexion
+Finishing	Finalisation
+Starting Android	Démarrage d'Android
+This takes about half a minute.	Cela prend environ une demi-minute.
+Android is not part of this version of RG DS OS.	Android ne fait pas partie de cette version de RG DS OS.
+Android could not be unpacked. Try again.	Impossible de décompresser Android. Réessayez.
+The download was damaged. Try again.	Le téléchargement était endommagé. Réessayez.
+Android could not be unpacked. Is the card full?	Impossible de décompresser Android. La carte est-elle pleine ?
+Android could not be written to the card.	Impossible d'écrire Android sur la carte.
+Android did not start.	Android n'a pas démarré.
+This app is made for another kind of processor.	Cette application est faite pour un autre type de processeur.
+This file is not a complete Android app.	Ce fichier n'est pas une application Android complète.
+There is no room left inside Android.	Il n'y a plus de place dans Android.
+Get Android?	Télécharger Android ?
+{0} MB to download, {1} GB on the card. Then your APK files play from here.	{0} Mo à télécharger, {1} Go sur la carte. Vos fichiers APK se lanceront ensuite d'ici.
+The download stopped. Check the Wi-Fi, then try again.	Le téléchargement s'est arrêté. Vérifiez le Wi-Fi, puis réessayez.
+Android could not install this app.	Android n'a pas pu installer cette application.
+This app needs a newer Android than 12.	Cette application demande un Android plus récent que 12.
+This is only a part of an app. Use a complete APK.	Ce n'est qu'une partie d'une application. Utilisez un APK complet.
+This APK is not signed, so Android refuses it.	Cet APK n'est pas signé, Android le refuse donc.
+Another version of this app is installed already.	Une autre version de cette application est déjà installée.
+A newer version of this app is installed already.	Une version plus récente de cette application est déjà installée.
+Press a button to give it a place.	Appuyez sur un bouton pour lui donner une place.
+Touch where this button should press.	Touchez l'endroit où ce bouton doit appuyer.
+{0} of {1} MB	{0} sur {1} Mo
+Android could not be started.	Impossible de démarrer Android.

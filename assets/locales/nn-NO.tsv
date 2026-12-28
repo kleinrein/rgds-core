@@ -2587,6 +2587,8 @@ Fills the screen from the next start of the game	Fyller skjermen frå neste gong
 Not enough space on the card.	Ikkje nok plass på kortet.
 Hosting	Er vert
 No emulator for 3DS games is installed on this handheld.	Ingen emulator for 3DS-spel er installert på denne handhaldne.
+No emulator for Switch games is installed on this handheld.	Ingen emulator for Switch-spel er installert på denne handhaldne.
+This game needs the keys from your own Switch. Homebrew (.nro) plays without them.	Dette spelet treng nøklane frå din eigen Switch. Homebrew (.nro) fungerer utan dei.
 This file is for another game: {0}	Denne fila er til eit anna spel: {0}
 This file is for another game.	Denne fila er til eit anna spel.
 The game stopped last time with updates or mods on. Without them it starts from the title screen. Your in-game saves are kept.	Spelet stoppa sist med oppdateringar eller moddar på. Utan dei startar det frå tittelskjermen. Lagringane i spelet blir tekne vare på.
@@ -2595,3 +2597,34 @@ The update or mods you left off with are gone. Your in-game saves are kept.	Oppd
 Enter text	Skriv inn tekst
 Enter a valid value to continue.	Skriv inn ein gyldig verdi for å halde fram.
 The game is waiting for text. Choose Done to continue.	Spelet ventar på tekst. Vel Ferdig for å halde fram.
+This app has nothing to open.	Denne appen har ingenting å opne.
+Android could not open this app.	Android kunne ikkje opne denne appen.
+Installing	Installerer
+Android needs {0} GB free on the card.	Android treng {0} GB ledig på kortet.
+Getting Android	Hentar Android
+Connecting	Koplar til
+Finishing	Gjer ferdig
+Starting Android	Startar Android
+This takes about half a minute.	Dette tek om lag eit halvt minutt.
+Android is not part of this version of RG DS OS.	Android er ikkje med i denne versjonen av RG DS OS.
+Android could not be unpacked. Try again.	Android kunne ikkje pakkast ut. Prøv igjen.
+The download was damaged. Try again.	Nedlastinga vart skada. Prøv igjen.
+Android could not be unpacked. Is the card full?	Android kunne ikkje pakkast ut. Er kortet fullt?
+Android could not be written to the card.	Android kunne ikkje skrivast til kortet.
+Android did not start.	Android starta ikkje.
+This app is made for another kind of processor.	Denne appen er laga for ein annan type prosessor.
+This file is not a complete Android app.	Denne fila er ikkje ein komplett Android-app.
+There is no room left inside Android.	Det er ikkje meir plass i Android.
+Get Android?	Hente Android?
+{0} MB to download, {1} GB on the card. Then your APK files play from here.	{0} MB å laste ned, {1} GB på kortet. Så blir APK-filene dine spela herfrå.
+The download stopped. Check the Wi-Fi, then try again.	Nedlastinga stoppa. Sjekk Wi-Fi og prøv igjen.
+Android could not install this app.	Android kunne ikkje installere denne appen.
+This app needs a newer Android than 12.	Denne appen treng ein nyare Android enn 12.
+This is only a part of an app. Use a complete APK.	Dette er berre ein del av ein app. Bruk ein komplett APK.
+This APK is not signed, so Android refuses it.	Denne APK-en er ikkje signert, så Android avviser han.
+Another version of this app is installed already.	Ein annan versjon av denne appen er alt installert.
+A newer version of this app is installed already.	Ein nyare versjon av denne appen er alt installert.
+Press a button to give it a place.	Trykk på ein knapp for å gje han ein plass.
+Touch where this button should press.	Trykk på skjermen der knappen skal trykkje.
+{0} of {1} MB	{0} av {1} MB
+Android could not be started.	Android kunne ikkje startast.

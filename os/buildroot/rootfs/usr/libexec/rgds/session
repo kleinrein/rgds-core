@@ -93,6 +93,14 @@ MKXPZ=
 for core in /data/rgds/engines/mkxp-z/mkxp-z_libretro.so /usr/lib/libretro/mkxp-z_libretro.so; do
     [ ! -f "$core" ] || MKXPZ=--system-dir\ mkxpz=/data/roms/mkxpz
 done
+# Switch games only where the engine was put on the data partition (plan_impl.hpp switch_plan); no image has it
+NSW=; [ -f /data/rgds/engines/eden/run.sh ] && { mkdir -p /data/roms/switch; NSW="--system-dir switch=/data/roms/switch"; }
+# Android (runtime/android.py) needs a kernel with binder; without it there is no Android shelf
+ANDROID=
+if [ -f $APP/runtime/android.py ] && { grep -q binder /proc/filesystems || [ -d /sys/module/binder_linux ]; }; then
+    mkdir -p /data/roms/android
+    ANDROID="--system-dir android=$APP/runtime/android_files/entry --system-dir android=/data/roms/android"
+fi
 # the second card's state (usr/libexec/rgds/games-card): its games join the library while it is in. Passed in the
 # environment, which a launcher from before 2026-11-24 ignores, rather than as an option it would refuse.
 export RGDS_GAMES_CARD_STATE=/run/rgds/games-card.ini
@@ -111,9 +119,9 @@ $PIN $APP/bin/rgds-launcher --app $APP --data /data/rgds/userdata --top-display 
     --system-dir pce=/data/roms/pcecd --system-dir atari=/data/roms/atari --system-dir amiga=/data/roms/amiga \
     --system-dir atari7800=/data/roms/atari7800 --system-dir atari5200=/data/roms/atari5200 --system-dir lynx=/data/roms/lynx \
     --system-dir wonderswan=/data/roms/wonderswan --system-dir ngp=/data/roms/ngp \
-    --system-dir dos=/data/roms/dos --system-dir flash=/data/roms/flash --system-dir easyrpg=/data/roms/easyrpg $MKXPZ \
+    --system-dir dos=/data/roms/dos --system-dir flash=/data/roms/flash --system-dir easyrpg=/data/roms/easyrpg $MKXPZ $ANDROID \
     --system-dir pico8=/data/roms/pico8 --system-dir vb=/data/roms/vb \
-    --system-dir sms=/data/roms/sms --system-dir psx=/data/roms/psx --system-dir n64=/data/roms/n64 --system-dir zx=/data/roms/zx --system-dir zxnext=/data/roms/zxnext --system-dir c64=/data/roms/c64 $CTR --system-dir ps2=/data/roms/ps2 --system-dir psp=/data/roms/psp --system-dir dc=/data/roms/dc --system-dir gw=/data/roms/gw --system-dir arcade=/data/roms/arcade --system-dir scummvm=/data/roms/scummvm --system-dir ports=$APP/runtime/portmaster_files/entry --music-dir /data/music \
+    --system-dir sms=/data/roms/sms --system-dir psx=/data/roms/psx --system-dir n64=/data/roms/n64 --system-dir zx=/data/roms/zx --system-dir zxnext=/data/roms/zxnext --system-dir c64=/data/roms/c64 $CTR $NSW --system-dir ps2=/data/roms/ps2 --system-dir psp=/data/roms/psp --system-dir dc=/data/roms/dc --system-dir gw=/data/roms/gw --system-dir arcade=/data/roms/arcade --system-dir scummvm=/data/roms/scummvm --system-dir ports=$APP/runtime/portmaster_files/entry --music-dir /data/music \
     --system-dir ports=/data/portmaster/ports --system-dir apps=/data/apps >> $LOG 2>&1
 status=$?
 # 128 + the signal when it was killed. The kernel's side goes with it: an out-of-memory kill (137) records nothing

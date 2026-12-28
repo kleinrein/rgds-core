@@ -108,6 +108,8 @@ int main(int argc,char** argv){
    assert(graphics_switches==2 && state().find("state=graphics-failed")!=std::string::npos);
    command("graphics-panel","graphics:25:1:0");test_time=150;SDL_PollEvent(&event);
    assert(graphics_switches==3 && enhanced_game_texture && state().find("state=graphics-applied")!=std::string::npos);
+   command("graphics-minus","graphics:-1:1:0");test_time=178;SDL_PollEvent(&event);
+   assert(state().find("token=graphics-minus\n")!=std::string::npos && state().find("graphics-failed")!=std::string::npos);
    command("graphics-other","graphics:6:1:0");test_time=180;SDL_PollEvent(&event);
    assert(graphics_switches==3 && state().find("state=graphics-failed")!=std::string::npos);
    command("graphics-native","graphics:1:1:0");test_time=210;SDL_PollEvent(&event);

@@ -79,7 +79,7 @@ SERIALS = serials_url("nds")
 HOSTS = {"thumbnails.libretro.com", "art.gametdb.com", "www.gametdb.com", "raw.githubusercontent.com"}
 # Only release tags are discarded. Parenthetical words can be part of a title.
 TAGS = re.compile(
-    r"\((?:USA|Europe|Japan|World|Australia|Canada|France|Germany|Italy|Spain|Korea|China|Taiwan|Norway|Denmark|Sweden|Netherlands|United Kingdom|Scandinavia|Russia|Rev \d+|Beta[^)]*|Demo[^)]*|Proto[^)]*|NDSi Enhanced|[A-Z][a-z](?:,[A-Z][a-z])*)\)",
+    r"\((?:USA|Europe|Japan|World|Australia|Canada|France|Germany|Italy|Spain|Korea|China|Taiwan|Norway|Denmark|Sweden|Netherlands|United Kingdom|Scandinavia|Russia|Rev \d+|v\d+(?:\.\d+)*[a-z]?|Beta[^)]*|Demo[^)]*|Proto[^)]*|NDSi Enhanced|[A-Z][a-z](?:,[A-Z][a-z])*)\)",
     re.I
 )
 
@@ -168,6 +168,9 @@ def rom_identity(path):
     if system == "dos" and path.suffix.lower() == ".zip": return system, path.stem, ""
     # A Flash game is a movie or a Flashpoint pack of web files: its name is the file's.
     if system == "flash": return system, path.stem, ""
+    if system == "switch":
+        from switch_game import title
+        return system, title(path) or path.stem, ""
     if path.suffix.lower() == ".zip":
         with zipfile.ZipFile(path) as archive:
             entries = [
@@ -438,6 +441,12 @@ class PublicClient:
             raw = cover(rom)
             if not raw: raise NotFound("This simulator holds no picture of its machine.")
             return raw, {"provider": "Simulator", "artwork_title": name}
+        if system == "switch":
+            # No public catalogue; homebrew carries its own picture (a game from the shop: ScreenScraper).
+            from switch_game import picture
+            raw = picture(rom)
+            if not raw: raise NotFound("There is no public cover catalog for this system.")
+            return raw, {"provider": "Homebrew", "artwork_title": name}
         if system == "flash":
             # Flashpoint's own logo (or a screenshot), copied beside the shelf by the import (flashpoint.py).
             from flashpoint import image

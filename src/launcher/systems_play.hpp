@@ -85,6 +85,7 @@ void App::refresh_other_systems() {
     listed_systems = {"nds"};
     port_entry.reset();
     toy_entry.reset();
+    android_entry.reset();
     if (preferences.show_systems && !o.game_menu) {
         for (const auto& info : systems()) {
             if (std::string(info.id) == "nds") {
@@ -102,6 +103,11 @@ void App::refresh_other_systems() {
             if (entry != games.end()) {
                 port_entry = *entry;
                 port_entry->title = "PortMaster";
+                games.erase(entry);
+            }
+            entry = std::find_if(games.begin(), games.end(), [](const Game& g) { return is_android_entry(g.path); });
+            if (entry != games.end()) {
+                android_entry = *entry;
                 games.erase(entry);
             }
             if (std::string(info.id) == "apps" && sound_toy_available()) {
@@ -249,6 +255,10 @@ void App::choose_system(size_t index) {
     }
     shown_system = listed_systems[index];
     systems_menu = false;
+    // A search or filter runs over every system (view_source): left on, it would list its old results here too.
+    search_query.clear();
+    discovery_filter = 0;
+    discovery_facets = {};
     library_view(0);
     remember_appearance(false); // the system shown, remembered quietly
     dirty = true;
@@ -562,6 +572,9 @@ static std::string marked_default(Locale& locale, const std::string& name, bool 
 
 int App::play_graphics_row(int shown) const {
     // Game screen, Second screen, Bezel, Shader, [Screen colours | 3D resolution (3DS)], Save as system default
+    if (play_system() == "switch") {
+        return 10; // Resolution
+    }
     if (play_system() == "3ds") {
         return shown < 4 ? shown : shown == 4 ? 6 : shown == 5 ? 5 : shown + 1;
     }
@@ -601,6 +614,25 @@ void App::choose_vice_city_distance() {
     }
     show_picker("Detail distance", names, int(vice_city::distance_index(config["distance"])), [this, path](int n) {
         const auto text = "distance=" + std::to_string(vice_city::distances.at(size_t(n)).percent) + "\n";
+        toast(ctr::write(path, text.data(), text.size()) ? "Takes effect the next time the game starts."
+                                                         : "Could not save the setting");
+        dirty = true;
+    });
+}
+
+std::string App::switch_size() {
+    auto config = fields(player_item_folder(0) / switch_game::settings_file);
+    return switch_game::sizes[switch_game::size_index(config["size"])].name;
+}
+
+void App::choose_switch_size() {
+    const auto path = player_item_folder(0) / switch_game::settings_file;
+    std::vector<std::string> names;
+    for (size_t i = 0; i < switch_game::sizes.size(); i++) {
+        names.push_back(marked_default(locale, switch_game::sizes[i].name, i == switch_game::size_default));
+    }
+    show_picker("Internal resolution", names, int(switch_game::size_index(switch_size())), [this, path](int n) {
+        const auto text = "size=" + std::string(switch_game::sizes.at(size_t(n)).name) + "\n";
         toast(ctr::write(path, text.data(), text.size()) ? "Takes effect the next time the game starts."
                                                          : "Could not save the setting");
         dirty = true;
@@ -730,6 +762,9 @@ void App::play_graphics_action() {
     case 9:
         choose_vice_city_distance();
         break;
+    case 10:
+        choose_switch_size();
+        break;
     case 6: {
         std::vector<std::string> scales(tanuki::scales.begin(), tanuki::scales.end()), names;
         if (engine_3ds_has("auto-scale")) {
@@ -756,7 +791,8 @@ std::vector<std::string> App::default_systems() const {
     std::vector<std::string> ids;
     for (const auto& info : systems()) {
         if (std::string(info.id) != "nds" && std::string(info.id) != "ports" && std::string(info.id) != "apps" &&
-            std::string(info.id) != "homebrew") {
+            std::string(info.id) != "android" && std::string(info.id) != "homebrew" &&
+            std::string(info.id) != "switch") { // Eden has none of these settings
             ids.push_back(info.id);
         }
     }

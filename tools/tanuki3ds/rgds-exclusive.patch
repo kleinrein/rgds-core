@@ -1,0 +1,203 @@
+diff --git a/src/arm/arm_core.h b/src/arm/arm_core.h
+index 68a3dfa..e0fa8ae 100644
+--- a/src/arm/arm_core.h
++++ b/src/arm/arm_core.h
+@@ -115,6 +115,10 @@ typedef struct _ArmCore {
+ 
+     bool irq;
+ 
++    // rgds: the exclusive monitor. ldrex sets it, another thread's turn (e3ds_restore_context) clears it,
++    // and a strex that finds it clear stores nothing. In the padding too.
++    bool exclusive;
++
+     // rgds: bits a pass through a wait loop changed in memory (optimize_spin). Fits the padding, so
+     // the size in saved states stays the same.
+     u32 spin_changed;
+diff --git a/src/arm/jit/backend/backend_arm.c b/src/arm/jit/backend/backend_arm.c
+index 8041537..6895984 100644
+--- a/src/arm/jit/backend/backend_arm.c
++++ b/src/arm/jit/backend/backend_arm.c
+@@ -413,6 +413,32 @@ ArmCodeBackend* backend_arm_generate_code(IRBlock* ir, RegAllocation* regalloc,
+                 compileVFPWrite64(backend, (ArmInstr) {inst.op1}, src, true);
+                 break;
+             }
++            case IR_LDREX:
++                MOV(R0, 1);
++                STRB(R0, CPU(exclusive));
++                break;
++            case IR_STREX8:
++            case IR_STREX16:
++            case IR_STREX32:
++            case IR_STREX32D: {
++                auto dst = DSTREG();
++#ifdef JIT_FASTMEM
++                auto addr = LOADOP1();
++                auto src = LOADOP2();
++                LABEL(lost);
++                LDRB(R0, CPU(exclusive));
++                CBZ(R0, lost);
++                if (inst.opcode == IR_STREX8) STRB(src, (R28, addr, UXTW()));
++                else if (inst.opcode == IR_STREX16) STRH(src, (R28, addr, UXTW()));
++                else STR(src, (R28, addr, UXTW()));
++                if (inst.opcode != IR_STREX32D) STRB(ZR, CPU(exclusive));
++                L(lost);
++                EOR(dst, R0, 1);
++#else
++#error "strex needs JIT_FASTMEM"
++#endif
++                break;
++            }
+             case IR_CP15_READ: {
+                 auto dst = DSTREG();
+                 MOVX(R0, R29);
+diff --git a/src/arm/jit/ir.c b/src/arm/jit/ir.c
+index 5d8c481..811e836 100644
+--- a/src/arm/jit/ir.c
++++ b/src/arm/jit/ir.c
+@@ -22,6 +22,10 @@ bool iropc_hasresult(IROpcode opc) {
+         case IR_VFP_READ:
+         case IR_VFP_READ64L:
+         case IR_VFP_READ64H:
++        case IR_STREX8:
++        case IR_STREX16:
++        case IR_STREX32:
++        case IR_STREX32D:
+         case IR_CP15_READ:
+             return true;
+         default:
+@@ -210,6 +214,22 @@ void ir_interpret(IRBlock* block, ArmCore* cpu) {
+                 v[i] = cpu->cp15_read(cpu, cpinst);
+                 break;
+             }
++            case IR_LDREX:
++                cpu->exclusive = true;
++                break;
++            case IR_STREX8:
++            case IR_STREX16:
++            case IR_STREX32:
++            case IR_STREX32D: {
++                u32 at = OP(1), data = OP(2);
++                bool ok = cpu->exclusive;
++                if (ok && block->code.d[i].opcode == IR_STREX8) cpu->write8(cpu, at, data);
++                else if (ok && block->code.d[i].opcode == IR_STREX16) cpu->write16(cpu, at, data);
++                else if (ok) cpu->write32(cpu, at, data);
++                if (block->code.d[i].opcode != IR_STREX32D) cpu->exclusive = false;
++                v[i] = !ok;
++                break;
++            }
+             case IR_CP15_WRITE: {
+                 ArmInstr cpinst = {OP(1)};
+                 cpu->cp15_write(cpu, cpinst, OP(2));
+diff --git a/src/arm/jit/ir.h b/src/arm/jit/ir.h
+index f5a229e..902e3f8 100644
+--- a/src/arm/jit/ir.h
++++ b/src/arm/jit/ir.h
+@@ -59,6 +59,13 @@ typedef enum {
+     IR_CP15_READ,  // ri-
+     IR_CP15_WRITE, // -iv
+ 
++    // rgds: exclusive access (ldrex is a load with this before it)
++    IR_LDREX,    // ---
++    IR_STREX8,   // rvv
++    IR_STREX16,  // rvv
++    IR_STREX32,  // rvv
++    IR_STREX32D, // rvv, the first half of a strexd
++
+     IR_SETC, // --v, sets the host carry flag
+ 
+     // jump instructions
+diff --git a/src/arm/jit/optimizer.c b/src/arm/jit/optimizer.c
+index a138698..e2523bb 100644
+--- a/src/arm/jit/optimizer.c
++++ b/src/arm/jit/optimizer.c
+@@ -587,6 +587,7 @@ void optimize_deadcode(IRBlock* block) {
+         IRInstr* inst = &block->code.d[i];
+         if (!vused[i] && iropc_hasresult(inst->opcode) &&
+             !iropc_iscallback(inst->opcode) &&
++            !(inst->opcode >= IR_STREX8 && inst->opcode <= IR_STREX32D) &&
+             // these also set the GE flags
+             inst->opcode != IR_MEDIA_UADD8 && inst->opcode != IR_MEDIA_USUB8 &&
+             inst->opcode != IR_MEDIA_SSUB8) {
+@@ -674,6 +675,10 @@ void optimize_waitloop(IRBlock* block) {
+             case IR_VFP_WRITE:
+             case IR_CP15_READ:
+             case IR_CP15_WRITE:
++            case IR_STREX8:
++            case IR_STREX16:
++            case IR_STREX32:
++            case IR_STREX32D:
+                 return;
+             default:
+                 break;
+diff --git a/src/arm/jit/translator.c b/src/arm/jit/translator.c
+index 0ebb016..da85a2f 100644
+--- a/src/arm/jit/translator.c
++++ b/src/arm/jit/translator.c
+@@ -877,6 +877,7 @@ DECL_ARM_COMPILE(half_trans) {
+         }
+     } else {
+         u32 op = instr.half_trans.i << 1 | instr.half_trans.w;
++        if (instr.half_trans.l) EMIT00(LDREX);
+         switch (op) {
+             case 0:
+                 if (instr.half_trans.l) {
+@@ -884,8 +885,8 @@ DECL_ARM_COMPILE(half_trans) {
+                     EMITV_STORE_REG(instr.half_trans.rd, LASTV);
+                 } else {
+                     EMIT_LOAD_REG(instr.half_trans.offlo);
+-                    EMITVV(STORE_MEM32, vaddr, LASTV);
+-                    EMITI_STORE_REG(instr.half_trans.rd, 0);
++                    EMITVV(STREX32, vaddr, LASTV);
++                    EMITV_STORE_REG(instr.half_trans.rd, LASTV);
+                 }
+                 return true;
+             case 1:
+@@ -897,11 +898,11 @@ DECL_ARM_COMPILE(half_trans) {
+                     EMITV_STORE_REG(instr.half_trans.rd + 1, LASTV);
+                 } else {
+                     EMIT_LOAD_REG(instr.half_trans.offlo);
+-                    EMITVV(STORE_MEM32, vaddr, LASTV);
++                    EMITVV(STREX32D, vaddr, LASTV);
+                     vaddr = EMITVI(ADD, vaddr, 4);
+                     EMIT_LOAD_REG(instr.half_trans.offlo + 1);
+-                    EMITVV(STORE_MEM32, vaddr, LASTV);
+-                    EMITI_STORE_REG(instr.half_trans.rd, 0);
++                    EMITVV(STREX32, vaddr, LASTV);
++                    EMITV_STORE_REG(instr.half_trans.rd, LASTV);
+                 }
+                 return true;
+             case 2:
+@@ -910,8 +911,8 @@ DECL_ARM_COMPILE(half_trans) {
+                     EMITV_STORE_REG(instr.half_trans.rd, LASTV);
+                 } else {
+                     EMIT_LOAD_REG(instr.half_trans.offlo);
+-                    EMITVV(STORE_MEM8, vaddr, LASTV);
+-                    EMITI_STORE_REG(instr.half_trans.rd, 0);
++                    EMITVV(STREX8, vaddr, LASTV);
++                    EMITV_STORE_REG(instr.half_trans.rd, LASTV);
+                 }
+                 return true;
+             case 3:
+@@ -920,8 +921,8 @@ DECL_ARM_COMPILE(half_trans) {
+                     EMITV_STORE_REG(instr.half_trans.rd, LASTV);
+                 } else {
+                     EMIT_LOAD_REG(instr.half_trans.offlo);
+-                    EMITVV(STORE_MEM16, vaddr, LASTV);
+-                    EMITI_STORE_REG(instr.half_trans.rd, 0);
++                    EMITVV(STREX16, vaddr, LASTV);
++                    EMITV_STORE_REG(instr.half_trans.rd, LASTV);
+                 }
+                 return true;
+             default:
+diff --git a/src/kernel/thread.c b/src/kernel/thread.c
+index 27168f5..8ed9a3b 100644
+--- a/src/kernel/thread.c
++++ b/src/kernel/thread.c
+@@ -8,6 +8,7 @@
+ #define free ka_free
+ 
+ void e3ds_restore_context(E3DS* s) {
++    s->cpu.exclusive = false;
+     if (!CUR_THREAD) return;
+     memcpy(s->cpu.r, CUR_THREAD->ctx.r, sizeof s->cpu.r);
+     memcpy(s->cpu.d, CUR_THREAD->ctx.d, sizeof s->cpu.d);

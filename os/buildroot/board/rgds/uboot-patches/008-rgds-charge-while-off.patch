@@ -1,0 +1,86 @@
+RG DS OS: a charger plugged in while the handheld is off shows the amber LED, makes sure charging is on, stays off.
+
+CONFIG_ROCKCHIP_RK8XX_DISABLE_BOOT_ON_POWERON (001) turns the handheld off again when the charger was what started it,
+and the battery charges with the power off. Nothing showed that (the LEDs are Linux's), so it was reported as "does
+not charge when off", as on BananaLinux (its issues 34, 99, 116). Now the amber LED is lit for 3 s first. The charger
+is also set as Linux's rk817_charger sets it, not left as a flat battery or another system had it; and the power key
+wins when the RK817 recorded both. Without the option the handheld starts on every charger and cannot stay off on one
+(tried on the RG DS Plus, 2026-12-25).
+
+--- a/drivers/power/pmic/rk8xx.c
++++ b/drivers/power/pmic/rk8xx.c
+@@ -4,6 +4,8 @@
+  * Written by Simon Glass <sjg@chromium.org>
+  */
+ 
++#include <linux/delay.h>
++#include <asm/io.h>
+ #include <dm.h>
+ #include <dm/lists.h>
+ #include <bitfield.h>
+@@ -57,6 +59,28 @@
+ 	.ops		= &rk8xx_sysreset_ops,
+ };
+ 
++/* RK817 charger, as named in Linux's include/linux/mfd/rk808.h */
++#define RK817_PMIC_CHRG_IN	0xe5
++#define RK817_PMIC_CHRG_TERM	0xe6
++#define RK817_SYS_CAN_SD	BIT(7)
++#define RK817_CHRG_EN		BIT(6)
++
++/*
++ * Both handhelds' amber charging LED, GPIO0_C5, active high. Upper half-word:
++ * write enable.
++ */
++#define RGDS_GPIO0_DR_H		0xfdd60004
++#define RGDS_GPIO0_DDR_H	0xfdd6000c
++#define RGDS_GPIO0C_IOMUX_H	0xfdc20014
++
++static void rgds_show_charging(void)
++{
++	writel(0x7 << (4 + 16), RGDS_GPIO0C_IOMUX_H);
++	writel(BIT(5 + 16) | BIT(5), RGDS_GPIO0_DR_H);
++	writel(BIT(5 + 16) | BIT(5), RGDS_GPIO0_DDR_H);
++	mdelay(3000);
++}
++
+ /* In the event of a plug-in and the appropriate option has been
+  * selected, we simply shutdown instead of continue the normal boot
+  * process. Please note the rk808 is not supported as it doesn't
+@@ -76,13 +100,31 @@
+ 		}
+ 		break;
+ 	case RK809_ID:
+-	case RK817_ID:
+-		if (pmic_reg_read(dev, RK817_ON_SOURCE) & RK8XX_ON_PLUG_IN) {
+-			printf("Power Off due to plug-in event\n");
+-			pmic_clrsetbits(dev, RK817_REG_SYS_CFG3, 0,
+-					BIT(0));
++	case RK817_ID: {
++		int source = pmic_reg_read(dev, RK817_ON_SOURCE);
++
++		/* The power key wins: someone wants the handheld on. */
++		if (source < 0 || !(source & RK8XX_ON_PLUG_IN) ||
++		    (source & RK8XX_ON_PWRON))
++			break;
++		/*
++		 * The battery charges with the power off, so leave the charger
++		 * in a known state first, whatever a flat battery or another
++		 * system left there. The same values as Linux's rk817_charger:
++		 * input limited to 1.5 A and to no less than 4.5 V, charging
++		 * on, SYS_CAN_SD clear. Charge voltage and current stay as
++		 * they are.
++		 */
++		if (priv->variant == RK817_ID) {
++			pmic_reg_write(dev, RK817_PMIC_CHRG_IN, 0xdb);
++			pmic_clrsetbits(dev, RK817_PMIC_CHRG_TERM,
++					RK817_SYS_CAN_SD, RK817_CHRG_EN);
++			rgds_show_charging();
+ 		}
++		printf("Power Off due to plug-in event, charging\n");
++		pmic_clrsetbits(dev, RK817_REG_SYS_CFG3, 0, BIT(0));
+ 		break;
++	}
+ 	default:
+ 		printf("PMIC RK%x: Cannot read boot reason.\n",
+ 		       priv->variant);

@@ -74,6 +74,8 @@ SYSTEMS = {
     "c64": (".d64", ".g64", ".d71", ".d81", ".t64", ".crt", ".prg", ".p00", ".x64"),
     # Nintendo 3DS: not a libretro core, Tanuki3DS from the OS image (emulators.tanuki_engine)
     "3ds": (".3ds", ".cci", ".cxi", ".3dsx"),
+    # Nintendo Switch: Eden from the data partition (rgds-run switch_plan), no libretro core
+    "switch": (".nro", ".nsp", ".xci"),
     # PlayStation Portable discs (PPSSPP); .pbp and .chd are the PlayStation's unless in a PSP folder: FOLDER_SYSTEMS
     "psp": (".iso", ".cso"),
     "ps2": (),  # Shared disc extensions belong to PS2 only in its folder.
@@ -105,6 +107,8 @@ FOLDER_SYSTEMS = {
     "commodore": "c64",
     "commodore 64": "c64",
     "3ds": "3ds",
+    "switch": "switch",
+    "nintendo switch": "switch",
     "psp": "psp",
     "ps2": "ps2",
     "dc": "dc",
@@ -363,7 +367,7 @@ MGBA_SYSTEMS = ("gba", "gbc", "gb")
 # Systems whose core cannot save its state (gw-libretro runs Lua): no checkpoints, their scores are their own saves.
 # Ruffle (Flash) has no save states: Flash games keep their own saves (SharedObjects). EasyRPG has none either until its
 # states are written as the game's own save (docs/PLAY_CORES.md#easyrpg).
-NO_CHECKPOINTS = ("zxnext", "gw", "scummvm", "flash", "easyrpg", "mkxpz")
+NO_CHECKPOINTS = ("zxnext", "gw", "scummvm", "flash", "easyrpg", "mkxpz", "switch")
 
 
 def libretro_core(system, game=None):
@@ -398,7 +402,8 @@ SYSTEM_SHADERS = {
     "gw": 0,
     "scummvm": 0,
     "easyrpg": 0,
-    "mkxpz": 0
+    "mkxpz": 0,
+    "switch": 0
 }
 # Shader groups made for one system's screen (the "... screens" families in
 # src/platform/shader_catalog.hpp): offered, and used, only for that system's games.
@@ -505,6 +510,7 @@ def _system_of_name(name):
     if Path(name).name.lower() == "app.ini": return "apps"  # an app's manifest (docs/APPS.md)
     suffix = Path(name).suffix.lower()
     if suffix == ".sh": return "ports"  # a PortMaster port's script
+    if suffix in (".apk", ".apks", ".xapk", ".apkm"): return "android"  # runtime/android_apk.py
     return next((system for system, suffixes in SYSTEMS.items() if suffix in suffixes), None)
 
 
@@ -631,7 +637,7 @@ def engine_for(rom, chosen=None):
 
     chosen (a stored engine choice) no longer matters: DSCore is the only DS engine."""
     system = system_of(rom)
-    return PORT_CORE if system in ("ports", "apps") else PLAY_CORE if system != "nds" else DS_CORE
+    return PORT_CORE if system in ("ports", "apps", "android") else PLAY_CORE if system != "nds" else DS_CORE
 
 
 def _path(data, rom):

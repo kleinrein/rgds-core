@@ -104,6 +104,7 @@ inline const std::vector<std::pair<std::string, Strings>>& SYSTEMS() {
         {"zxnext", {".nex"}},
         {"c64", {".d64", ".g64", ".d71", ".d81", ".t64", ".crt", ".prg", ".p00", ".x64"}},
         {"3ds", {".3ds", ".cci", ".cxi", ".3dsx"}},
+        {"switch", {".nro", ".nsp", ".xci"}},
         {"psp", {".iso", ".cso"}},
         {"ps2", {}},
         {"dc", {".gdi", ".cdi"}},
@@ -135,6 +136,8 @@ inline const std::map<std::string, std::string>& FOLDER_SYSTEMS() {
                                                                {"commodore", "c64"},
                                                                {"commodore 64", "c64"},
                                                                {"3ds", "3ds"},
+                                                               {"switch", "switch"},
+                                                               {"nintendo switch", "switch"},
                                                                {"psp", "psp"},
                                                                {"ps2", "ps2"},
                                                                {"dc", "dc"},
@@ -345,8 +348,8 @@ inline const Strings SECONDS = {"companion", "off", "swap", "info", "keyboard"};
 inline const Strings PALETTES = {"dmg", "pocket", "light", "color", "greys"};
 inline const Strings CORRECTIONS = {"gbc", "gbc-dim", "vivid"};
 inline const std::map<std::string, long long> SYSTEM_SHADERS = {
-    {"gba", 30}, {"gb", 31}, {"gbc", 32},    {"3ds", 0},     {"psp", 0},
-    {"zxnext", 0}, {"ps2", 0},  {"gw", 0},  {"scummvm", 0}, {"easyrpg", 0}, {"mkxpz", 0}};
+    {"gba", 30}, {"gb", 31}, {"gbc", 32},    {"3ds", 0},     {"psp", 0},   {"zxnext", 0},
+    {"ps2", 0},  {"gw", 0},  {"scummvm", 0}, {"easyrpg", 0}, {"mkxpz", 0}, {"switch", 0}};
 
 inline const std::map<std::string, std::set<long long>>& SCREENS() {
     static const std::map<std::string, std::set<long long>> s = {
@@ -439,6 +442,11 @@ inline const std::map<std::string, std::string>& FRAMES() {
     return f;
 }
 
+// An app's file, or an archive of its parts (runtime/android_apk.py).
+inline bool is_android_suffix(const std::string& suffix) {
+    return suffix == ".apk" || suffix == ".apks" || suffix == ".xapk" || suffix == ".apkm";
+}
+
 inline std::optional<std::string> system_of_name(const std::string& name) {
     if (lower(py_name(name)) == "app.ini") {
         return std::string("apps");
@@ -446,6 +454,9 @@ inline std::optional<std::string> system_of_name(const std::string& name) {
     auto suffix = py_suffix_lower(name);
     if (suffix == ".sh") {
         return std::string("ports");
+    }
+    if (is_android_suffix(suffix)) {
+        return std::string("android");
     }
     for (auto& [system, suffixes] : SYSTEMS()) {
         if (contains(suffixes, suffix)) {
@@ -553,7 +564,9 @@ inline std::string system_of(const fs::path& rom) {
 // play_options.engine_for
 inline std::string engine_for_rom(const fs::path& rom) {
     auto system = system_of(rom);
-    return system == "ports" || system == "apps" ? PORT_CORE : system != "nds" ? PLAY_CORE : DS_CORE;
+    return system == "ports" || system == "apps" || system == "android" ? PORT_CORE
+           : system != "nds"                                            ? PLAY_CORE
+                                                                        : DS_CORE;
 }
 
 // play_options.disk_order
@@ -811,7 +824,8 @@ inline long long index_of(const Strings& v, const std::string& s) {
 
 // ---- emulator_profiles.py ----------------------------------------------------------------------------------------
 
-inline const std::vector<long long> RGDS_SCALES = {1, 2, 25, 3, 4, 5};
+// 25: 2.5x; 0: Automatic, the engine picks 2x to 4x while it runs.
+inline const std::vector<long long> RGDS_SCALES = {0, 1, 2, 25, 3, 4, 5};
 
 struct GameOptions {
     long long core, rgds_direct, filter, rgds_scale, rgds_smooth, rgds_2d, rgds_adaptive, integer_scale, frameskip;
@@ -851,7 +865,7 @@ inline GameOptions game_options(const fs::path& app, const fs::path& data, const
     o.core = bounded(local, "core", -1, -1, (long long)CORES().size() - 1);
     o.rgds_direct = direct;
     o.filter = bounded(local, "filter", bounded(defaults, "filter", 0, 0, shaders - 1), -1, shaders - 1);
-    auto scale = bounded(local, "rgds_scale", 1, 1, 25);
+    auto scale = bounded(local, "rgds_scale", 1, 0, 25);
     o.rgds_scale = std::find(RGDS_SCALES.begin(), RGDS_SCALES.end(), scale) != RGDS_SCALES.end() ? scale : 1;
     o.rgds_smooth = bounded(local, "rgds_smooth", 1, 0, 1);
     // Sharp (1) and Smooth (2) left the menu: a saved choice becomes Crisp (3).

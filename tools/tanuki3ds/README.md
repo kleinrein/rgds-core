@@ -835,9 +835,12 @@ extra content file has been tried.** For the player's side see [Nintendo 3DS](..
 | `rgds-fill.patch` | [Fill screen](#taller-3d-view) on unless a game's `ctr.ini` turns it off |
 | `rgds-keep.patch` | Leaving a game without waiting for the card: the new save point takes its place at once, `ctremu --rgds-keep` puts it on the card after the game is gone, and the last one stays as `.before` until then. The next start checks a save point that still has one and goes back if it is broken. Packing uses all four processors, which needs `build-tanuki.sh`'s own zstd |
 | `rgds-keyboard.patch` | The software keyboard, from [mh-mazen's pull request](https://github.com/kleinrein/Tanuki3DS-rgds/pull/1): `rgds-launcher --game-keyboard` over the lower panel while the game waits. It starts with the game's own text, makes way for the game menu and comes back with what was typed. A save point made meanwhile still waits for the answer |
+| `rgds-rows.patch` | Copies that start above their framebuffer. Since the resolution became a fraction, their negative first row turned into 2147483647: Tales of the Abyss had sound but no picture, and Metroid: Samus Returns a striped upper screen |
+| `rgds-vectors.patch` | The ARM11's short vectors: with a length set in FPSCR, one VFP instruction works on several registers. Only the first was computed, which left out Tales of the Abyss's characters. A game that never sets a length gets the code it always got; the first time one is set, all code is made again and knows it from then on |
+| `rgds-exclusive.patch` | `strex` fails after another thread had its turn, as on the console. It always succeeded, so a thread switch between `ldrex` and `strex` could lose a lock or a wake-up and leave a game waiting for ever. Making all code again during the opening film of Tales of the Abyss hit it every time: the film stopped |
 
 `src/rgds_ext.h` holds the functions these parts call in each other. `test_content.sh`, `test_cheats.sh [cheats.db]`,
-`test_wireless.sh`, `test_bridge.sh`, `test_autoscale.sh`, `test_keep.sh` and `test_keyboard.sh` take the code out of the patches and run it on the Mac,
+`test_wireless.sh`, `test_bridge.sh`, `test_autoscale.sh`, `test_keep.sh`, `test_keyboard.sh` and `test_vectors.sh` take the code out of the patches and run it on the Mac,
 without a game.
 
 #### Content

@@ -2587,6 +2587,8 @@ Fills the screen from the next start of the game	Oyunun bir sonraki başlangıc�
 Not enough space on the card.	Kartta yeterli yer yok.
 Hosting	Oturum sahibi
 No emulator for 3DS games is installed on this handheld.	Bu cihazda 3DS oyunları için emülatör yüklü değil.
+No emulator for Switch games is installed on this handheld.	Bu cihazda Switch oyunları için emülatör yüklü değil.
+This game needs the keys from your own Switch. Homebrew (.nro) plays without them.	Bu oyun için kendi Switch’inin anahtarları gerekir. Homebrew (.nro) onlarsız çalışır.
 This file is for another game: {0}	Bu dosya başka bir oyun için: {0}
 This file is for another game.	Bu dosya başka bir oyun için.
 The game stopped last time with updates or mods on. Without them it starts from the title screen. Your in-game saves are kept.	Oyun geçen sefer güncellemeler veya modlar açıkken durdu. Bunlar olmadan başlık ekranından başlar. Oyun içi kayıtlarınız korunur.
@@ -2595,3 +2597,34 @@ The update or mods you left off with are gone. Your in-game saves are kept.	Bır
 Enter text	Metin gir
 Enter a valid value to continue.	Devam etmek için geçerli bir değer girin.
 The game is waiting for text. Choose Done to continue.	Oyun metin bekliyor. Devam etmek için Bitti seçin.
+This app has nothing to open.	Bu uygulamada açılacak bir şey yok.
+Android could not open this app.	Android bu uygulamayı açamadı.
+Installing	Yükleniyor
+Android needs {0} GB free on the card.	Android için kartta {0} GB boş alan gerekli.
+Getting Android	Android indiriliyor
+Connecting	Bağlanıyor
+Finishing	Tamamlanıyor
+Starting Android	Android başlatılıyor
+This takes about half a minute.	Bu yaklaşık yarım dakika sürer.
+Android is not part of this version of RG DS OS.	Android, RG DS OS'in bu sürümünde yok.
+Android could not be unpacked. Try again.	Android açılamadı. Tekrar dene.
+The download was damaged. Try again.	İndirilen dosya bozuktu. Tekrar dene.
+Android could not be unpacked. Is the card full?	Android paketi açılamadı. Kart dolu mu?
+Android could not be written to the card.	Android karta yazılamadı.
+Android did not start.	Android başlamadı.
+This app is made for another kind of processor.	Bu uygulama başka bir işlemci türü için yapılmış.
+This file is not a complete Android app.	Bu dosya eksiksiz bir Android uygulaması değil.
+There is no room left inside Android.	Android içinde yer kalmadı.
+Get Android?	Android indirilsin mi?
+{0} MB to download, {1} GB on the card. Then your APK files play from here.	{0} MB indirilecek, kartta {1} GB yer kaplar. Sonra APK dosyaların buradan açılır.
+The download stopped. Check the Wi-Fi, then try again.	İndirme durdu. Wi-Fi'yi kontrol edip tekrar dene.
+Android could not install this app.	Android bu uygulamayı yükleyemedi.
+This app needs a newer Android than 12.	Bu uygulama Android 12'den yeni bir sürüm istiyor.
+This is only a part of an app. Use a complete APK.	Bu, uygulamanın yalnızca bir parçası. Eksiksiz bir APK kullan.
+This APK is not signed, so Android refuses it.	Bu APK imzalı değil, bu yüzden Android kabul etmiyor.
+Another version of this app is installed already.	Bu uygulamanın başka bir sürümü zaten yüklü.
+A newer version of this app is installed already.	Bu uygulamanın daha yeni bir sürümü zaten yüklü.
+Press a button to give it a place.	Yer vermek için bir tuşa bas.
+Touch where this button should press.	Bu tuşun basacağı yere dokun.
+{0} of {1} MB	{0} / {1} MB
+Android could not be started.	Android başlatılamadı.

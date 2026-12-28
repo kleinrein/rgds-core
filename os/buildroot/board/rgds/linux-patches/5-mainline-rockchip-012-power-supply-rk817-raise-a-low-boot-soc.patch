@@ -1,0 +1,57 @@
+Subject: [PATCH] power: supply: rk817: raise a boot soc the voltage disproves
+
+A pack charged while the system is off can come back with the counter and
+the saved soc both at the old low value. Nothing corrected that at boot:
+an RG DS Plus switched off at 3% came back 10.7 hours later at 3% with
+the pack at 3.83 V, and read 48% only once a rested voltage pair was
+latched some 20 minutes later.
+
+Use the ocv table as a floor for the soc that was chosen. The margins
+come from that handheld's battery log. Over 13 charges that ended full,
+200 mV per amp kept the estimate at most 15 points above the charge
+counted back from full. Only correct a gap of more than 20 points.
+
+--- a/drivers/power/supply/rk817_charger.c	2026-12-25 21:07:34
++++ b/drivers/power/supply/rk817_charger.c	2026-12-25 21:07:34
+@@ -855,7 +855,7 @@
+ {
+ 	struct rk808 *rk808 = charger->rk808;
+ 	u32 boot_charge_mah;
+-	int ret, reg, tmp, off_cnt, bat_uv, boot_soc, table_soc, sag_uv;
++	int ret, reg, tmp, off_cnt, bat_uv, boot_soc, table_soc, sag_uv, drop_uv;
+ 	bool first_boot, keep_saved, valid_voltage;
+ 	u8 bulk_reg[4];
+ 
+@@ -983,6 +983,32 @@
+ 					 charger->soc, bat_uv,
+ 					 sag_uv ? "under load" : "charging",
+ 					 table_soc);
++				charger->soc = table_soc;
++			}
++
++			/*
++			 * And a floor. The counter can miss a charge taken
++			 * while the system was off, and the saved soc knows
++			 * nothing of it. Take 50 mV off a pack that carries the
++			 * load and 200 mV per amp off one that takes charge,
++			 * which also covers the polarisation of a flat pack.
++			 * What is left is below the open circuit voltage, so a
++			 * soc far under it is wrong. Better slightly low than
++			 * high: a high one runs flat without the low battery
++			 * power off. Without a current sample on a charger the
++			 * voltage proves nothing.
++			 */
++			drop_uv = 50000;
++			if (charger->plugged_in)
++				drop_uv = max(drop_uv,
++					      ADC_TO_CURRENT(tmp, charger->res_div) / 5);
++			table_soc = power_supply_batinfo_ocv2cap(bat_info,
++						bat_uv - drop_uv, 20) * 1000;
++			if ((!charger->plugged_in || tmp) &&
++			    charger->soc < table_soc - 20000) {
++				dev_info(charger->dev,
++					 "soc %d below what %d uV less %d uV proves, using %d\n",
++					 charger->soc, bat_uv, drop_uv, table_soc);
+ 				charger->soc = table_soc;
+ 			}
+ 		}

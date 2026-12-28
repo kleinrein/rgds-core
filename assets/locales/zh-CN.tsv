@@ -2587,6 +2587,8 @@ Fills the screen from the next start of the game	下次启动游戏时开始填�
 Not enough space on the card.	存储卡空间不足。
 Hosting	主机
 No emulator for 3DS games is installed on this handheld.	此掌机没有安装 3DS 游戏模拟器。
+No emulator for Switch games is installed on this handheld.	此掌机没有安装 Switch 游戏模拟器。
+This game needs the keys from your own Switch. Homebrew (.nro) plays without them.	此游戏需要你自己 Switch 的密钥。自制软件（.nro）无需密钥即可运行。
 This file is for another game: {0}	此文件属于其他游戏：{0}
 This file is for another game.	此文件属于其他游戏。
 The game stopped last time with updates or mods on. Without them it starts from the title screen. Your in-game saves are kept.	上次在开启更新或模组时，游戏停止了运行。不使用它们时，游戏会从标题画面开始。游戏内存档会保留。
@@ -2595,3 +2597,34 @@ The update or mods you left off with are gone. Your in-game saves are kept.	上�
 Enter text	输入文字
 Enter a valid value to continue.	请输入有效内容以继续。
 The game is waiting for text. Choose Done to continue.	游戏正在等待输入文字。请选择“完成”以继续。
+This app has nothing to open.	此应用没有可打开的内容。
+Android could not open this app.	Android 无法打开此应用。
+Installing	正在安装
+Android needs {0} GB free on the card.	Android 需要存储卡上有 {0} GB 可用空间。
+Getting Android	正在下载 Android
+Connecting	正在连接
+Finishing	正在完成
+Starting Android	正在启动 Android
+This takes about half a minute.	大约需要半分钟。
+Android is not part of this version of RG DS OS.	此版本的 RG DS OS 不包含 Android。
+Android could not be unpacked. Try again.	无法解压 Android。请重试。
+The download was damaged. Try again.	下载的文件已损坏。请重试。
+Android could not be unpacked. Is the card full?	无法解压 Android。存储卡满了吗？
+Android could not be written to the card.	无法将 Android 写入存储卡。
+Android did not start.	Android 未能启动。
+This app is made for another kind of processor.	此应用是为其他类型的处理器制作的。
+This file is not a complete Android app.	此文件不是完整的 Android 应用。
+There is no room left inside Android.	Android 内部没有剩余空间。
+Get Android?	下载 Android？
+{0} MB to download, {1} GB on the card. Then your APK files play from here.	需下载 {0} MB，占用存储卡 {1} GB。之后即可在这里运行 APK 文件。
+The download stopped. Check the Wi-Fi, then try again.	下载已停止。请检查 Wi-Fi 后重试。
+Android could not install this app.	Android 无法安装此应用。
+This app needs a newer Android than 12.	此应用需要比 12 更新的 Android。
+This is only a part of an app. Use a complete APK.	这只是应用的一部分。请使用完整的 APK。
+This APK is not signed, so Android refuses it.	此 APK 未签名，因此 Android 拒绝安装。
+Another version of this app is installed already.	已安装此应用的其他版本。
+A newer version of this app is installed already.	已安装此应用的更新版本。
+Press a button to give it a place.	按下一个按键，为它指定位置。
+Touch where this button should press.	触摸此按键应按下的位置。
+{0} of {1} MB	{0} / {1} MB
+Android could not be started.	无法启动 Android。

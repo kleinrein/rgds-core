@@ -4,7 +4,7 @@ import '../styles/site.css';
 import { worlds } from '../worlds.mjs';
 import icons from '../generated/system-icons.json'; // written by scripts/shots.mjs
 
-const version = '0.9.4.2';
+const version = '0.9.4.3';
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const repo = 'https://github.com/kleinrein/rgds-core';
 const flasher = `${repo}/releases/latest/download/RG-DS-Flasher`;
@@ -144,26 +144,29 @@ const systems = [
         <div class="wrap">
           <div class="section-head">
             <p class="eyebrow">What’s new in {version}</p>
-            <h2 id="new-title">Fewer copies per 3DS frame.</h2>
-            <p class="lead">Tanuki3DS now passes finished textures straight to the display thread, saving two copies per frame. On both handhelds, the new renderer also skips redundant graphics work.</p>
+            <h2 id="new-title">PlayStation 2, and more for 3DS.</h2>
+            <p class="lead">Try PS2 games with no BIOS to find. Add updates, mods and cheats to 3DS games, and keep your Pokémon team in view while you play on DS.</p>
           </div>
           <div class="stories">
             <article>
-              <h3>Ultra Sun at 2× on the Plus</h3>
-              <p>On the same outdoor walk, Tanuki3DS presented 29.72 screen pairs per second with the optimizations on and 27.11 with them off. We measured about 25 seconds per run. The count includes repeated frames.</p>
+              <h3>PlayStation 2</h3>
+              <p>Put your discs in <code>roms/ps2</code> and turn on All systems in Settings → Library → Systems. Heavy games run below full speed.</p>
+              <p><a href={`${repo}/blob/main/docs/SYSTEMS.md`}>See supported formats</a></p>
             </article>
             <article>
-              <h3>Pick the right resolution</h3>
-              <p>Start at 2× for 3DS games. If a busy scene slows down, try 1.75× or 1.5×. You can switch while playing. On the Plus, compatible layouts can use the display hardware to resize the picture.</p>
+              <h3>3DS · Updates, mods and cheats</h3>
+              <p>Copy files to the card or send them from your phone, then switch them on for each game. Automatic resolution lowers the 3D picture when a scene gets heavy and raises it again afterwards.</p>
+              <p><a href={`${repo}/blob/main/docs/3DS.md`}>Read the 3DS guide</a></p>
             </article>
           </div>
           <div class="updates">
-            <h3>Also in the 0.9.4 series</h3>
+            <h3>More in {version}</h3>
             <ul>
-              <li>DSCore takes a faster path through solid areas of the picture at 3× to 5× with Smooth 3D. Crisp smooths pixel edges on both screens, even at 1×.</li>
-              <li>Choose Wiimmfi or WiiLink WFC in Game options for <a href={`${repo}/blob/main/docs/NETWORK.md#online-play`}>online play</a> in supported DS games.</li>
-              <li>Press X in Playtime to see your CORE Passport stamps and Nearby friends.</li>
-              <li>Keep CORE Classic or choose one of {worlds.length - 1} <a href={`${repo}/blob/main/docs/WORLDS.md`}>CORE Worlds</a> in Settings → Theme.</li>
+              <li>See your team, type matchups and Pokédex beside DS Pokémon games. Only the US HeartGold has been checked so far.</li>
+              <li>Send files to the handheld from any browser with <a href={`${repo}/blob/main/docs/BEAM.md`}>Beam</a>, with or without a router.</li>
+              <li>3DS games that ask for a name now open the on-screen keyboard.</li>
+              <li>PSP games made for 30 fps run at the right speed.</li>
+              <li>Pick from 19 page transitions, or let each of the {worlds.length - 1} <a href={`${repo}/blob/main/docs/WORLDS.md`}>CORE Worlds</a> use its own.</li>
             </ul>
           </div>
         </div>

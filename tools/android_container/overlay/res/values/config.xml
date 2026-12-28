@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The start waits for a wallpaper before it goes on, and gives up only after 30 seconds: there is none here -->
+    <bool name="config_checkWallpaperAtBoot">false</bool>
+    <!-- Android's own bars would lie over the game: Back and Close are on the lower panel -->
+    <bool name="config_showNavigationBar">false</bool>
+    <dimen name="navigation_bar_height">0dp</dimen>
+    <dimen name="navigation_bar_height_landscape">0dp</dimen>
+    <dimen name="navigation_bar_width">0dp</dimen>
+    <dimen name="navigation_bar_frame_height">0dp</dimen>
+    <dimen name="navigation_bar_frame_height_landscape">0dp</dimen>
+    <dimen name="status_bar_height">0dp</dimen>
+    <dimen name="status_bar_height_portrait">0dp</dimen>
+    <dimen name="status_bar_height_landscape">0dp</dimen>
+</resources>

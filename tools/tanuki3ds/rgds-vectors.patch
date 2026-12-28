@@ -1,0 +1,204 @@
+diff --git a/src/arm/jit/backend/backend_arm.c b/src/arm/jit/backend/backend_arm.c
+index b674b74..8041537 100644
+--- a/src/arm/jit/backend/backend_arm.c
++++ b/src/arm/jit/backend/backend_arm.c
+@@ -9,6 +9,7 @@
+ #endif
+ 
+ #include "arm/media.h"
++#include "arm/vfp.h"
+ 
+ #define RAS_DEFAULT_SUFFIX W
+ #define RAS_CTX_VAR backend->code
+@@ -387,6 +388,7 @@ ArmCodeBackend* backend_arm_generate_code(IRBlock* ir, RegAllocation* regalloc,
+                 break;
+             }
+             case IR_VFP_WRITE: {
++                lastflags = 0;
+                 auto src = LOADOP2();
+                 compileVFPWrite(backend, (ArmInstr) {inst.op1}, src);
+                 break;
+@@ -1163,7 +1165,33 @@ ArmCodeBackend* backend_arm_generate_code(IRBlock* ir, RegAllocation* regalloc,
+     return backend;
+ }
+ 
++static void compileVFPScalar(ArmCodeBackend* backend, ArmInstr instr);
++
+ static void compileVFPDataProc(ArmCodeBackend* backend, ArmInstr instr) {
++    if (g_vfp_modes == 1 || !vfp_vector_able(instr)) {
++        compileVFPScalar(backend, instr);
++        return;
++    }
++    // rgds: the operations of every length the game has set so far, one or two in practice
++    LABEL(done);
++    LDR(R0, CPU(fpscr));
++    UBFX(R0, R0, 16, 6);
++    for (u32 mode = 1; mode < 64; mode++) {
++        if (!(g_vfp_modes >> mode & 1)) continue;
++        u32 fpscr = mode << 16;
++        LABEL(next);
++        CMP(R0, mode);
++        BNE(next);
++        int n = vfp_vector_len(instr, fpscr);
++        for (int i = 0; i < n; i++) compileVFPScalar(backend, vfp_vector_elem(instr, fpscr, i));
++        B(done);
++        L(next);
++    }
++    compileVFPScalar(backend, instr);
++    L(done);
++}
++
++static void compileVFPScalar(ArmCodeBackend* backend, ArmInstr instr) {
+     bool dp = instr.cp_data_proc.cpnum & 1;
+     u32 vd = instr.cp_data_proc.crd;
+     u32 vn = instr.cp_data_proc.crn;
+@@ -1420,6 +1448,17 @@ static void compileVFPWrite(ArmCodeBackend* backend, ArmInstr instr,
+     if (instr.cp_reg_trans.cpopc == 7) {
+         if (instr.cp_reg_trans.crn == 1) {
+             STR(src, CPU(fpscr));
++            // rgds: a vector length not seen before: no cycles left makes the end of this block return to
++            // arm_exec_jit, which has all code made again
++            LABEL(known);
++            TST(src, VFP_LEN_MASK);
++            BEQ(known);
++            UBFX(R0, src, 16, 6);
++            MOVX(R1, g_vfp_modes);
++            LSRX(R1, R1, R0);
++            TBNZ(R1, 0, known);
++            MOVX(R25, 0);
++            L(known);
+         } else {
+             lwarn("unknown vfp special reg %d", instr.cp_reg_trans.crn);
+         }
+diff --git a/src/arm/jit/jit.c b/src/arm/jit/jit.c
+index 824a4d7..2984937 100644
+--- a/src/arm/jit/jit.c
++++ b/src/arm/jit/jit.c
+@@ -2,6 +2,7 @@
+ 
+ #include <time.h>
+ 
++#include "arm/vfp.h"
+ #include "backend/backend.h"
+ #include "optimizer.h"
+ #include "register_allocator.h"
+@@ -476,6 +477,14 @@ __attribute__((naked)) static s64 jit_enter(JITFunc code, ArmCore* cpu, void* fa
+ }
+ 
+ void arm_exec_jit(ArmCore* cpu) {
++    u32 mode = vfp_mode(cpu->fpscr.w);
++    if (!(g_vfp_modes >> mode & 1)) {
++        // The game's first vectors of this length, by itself, in another thread or in a loaded state: the
++        // code so far does not know them.
++        fprintf(stderr, "spike vfp vectors from %08x, fpscr %08x\n", cpu->pc, cpu->fpscr.w);
++        g_vfp_modes |= 1ull << mode;
++        jit_state_loaded(cpu);
++    }
+     JITBlock* block = get_jitblock(cpu, cpu->cpsr.jitattrs, cpu->pc);
+     JitIcEnt* e = &g_jit_ic[JIT_IC_INDEX(cpu->pc)];
+     // a dispatch with the entry already right came from an end that must return to C
+diff --git a/src/arm/jit/translator.c b/src/arm/jit/translator.c
+index c097dae..0ebb016 100644
+--- a/src/arm/jit/translator.c
++++ b/src/arm/jit/translator.c
+@@ -1241,6 +1241,8 @@ DECL_ARM_COMPILE(cp_reg_trans) {
+         } else {
+             EMIT_LOAD_REG(instr.cp_reg_trans.rd);
+             EMITIV(VFP_WRITE, instr.w, LASTV);
++            // rgds: a new vector length is for the next block, which can be made for it
++            if (instr.cp_reg_trans.cpopc == 7 && instr.cp_reg_trans.crn == 1) return false;
+         }
+     } else if (instr.cp_reg_trans.cpnum == 15 &&
+                instr.cp_reg_trans.cpopc == 0) {
+diff --git a/src/arm/vfp.c b/src/arm/vfp.c
+index 0d890f2..399f69f 100644
+--- a/src/arm/vfp.c
++++ b/src/arm/vfp.c
+@@ -2,7 +2,61 @@
+ 
+ #include <math.h>
+ 
++u64 g_vfp_modes = 1;
++
++bool vfp_vector_able(ArmInstr instr) {
++    if ((instr.cp_data_proc.cpopc & 0b1011) == 11 && instr.cp_data_proc.crn > 1) return false;
++    // a destination in the first bank (s0-s7, d0-d3) makes it scalar whatever LEN says
++    return instr.cp_data_proc.crd >> 2;
++}
++
++int vfp_vector_len(ArmInstr instr, u32 fpscr) {
++    return vfp_vector_able(instr) ? (fpscr >> 16 & 7) + 1 : 1;
++}
++
++// registers go round within their bank of eight singles or four doubles
++static u32 bank_step(u32 r, u32 by, u32 bank) {
++    return (r & ~(bank - 1)) | ((r + by) & (bank - 1));
++}
++
++ArmInstr vfp_vector_elem(ArmInstr instr, u32 fpscr, int i) {
++    if (!i) return instr;
++    u32 by = i * ((fpscr >> 20 & 3) == 3 ? 2 : 1);
++    bool unary = (instr.cp_data_proc.cpopc & 0b1011) == 11; // crn is part of the opcode
++    if (instr.cp_data_proc.cpnum & 1) {
++        instr.cp_data_proc.crd = bank_step(instr.cp_data_proc.crd, by, 4);
++        if (!unary) instr.cp_data_proc.crn = bank_step(instr.cp_data_proc.crn, by, 4);
++        // a second operand in the first bank is one scalar for all of them
++        if (instr.cp_data_proc.crm >> 2) {
++            instr.cp_data_proc.crm = bank_step(instr.cp_data_proc.crm, by, 4);
++        }
++        return instr;
++    }
++    u32 vd = bank_step(instr.cp_data_proc.crd << 1 | (instr.cp_data_proc.cpopc >> 2 & 1), by, 8);
++    u32 vn = bank_step(instr.cp_data_proc.crn << 1 | instr.cp_data_proc.cp >> 2, by, 8);
++    u32 vm = instr.cp_data_proc.crm << 1 | (instr.cp_data_proc.cp & 1);
++    if (vm >> 3) vm = bank_step(vm, by, 8);
++    instr.cp_data_proc.crd = vd >> 1;
++    instr.cp_data_proc.cpopc = (instr.cp_data_proc.cpopc & 0b1011) | (vd & 1) << 2;
++    u32 cp = instr.cp_data_proc.cp;
++    if (!unary) {
++        instr.cp_data_proc.crn = vn >> 1;
++        cp = (cp & 0b011) | (vn & 1) << 2;
++    }
++    instr.cp_data_proc.cp = (cp & 0b110) | (vm & 1);
++    instr.cp_data_proc.crm = vm >> 1;
++    return instr;
++}
++
++static void exec_vfp_scalar(ArmCore* cpu, ArmInstr instr);
++
+ void exec_vfp_data_proc(ArmCore* cpu, ArmInstr instr) {
++    u32 fpscr = cpu->fpscr.w;
++    int n = vfp_vector_len(instr, fpscr);
++    for (int i = 0; i < n; i++) exec_vfp_scalar(cpu, vfp_vector_elem(instr, fpscr, i));
++}
++
++static void exec_vfp_scalar(ArmCore* cpu, ArmInstr instr) {
+     bool dp = instr.cp_data_proc.cpnum & 1;
+     u32 vd = instr.cp_data_proc.crd;
+     u32 vn = instr.cp_data_proc.crn;
+diff --git a/src/arm/vfp.h b/src/arm/vfp.h
+index fa661f7..dce2177 100644
+--- a/src/arm/vfp.h
++++ b/src/arm/vfp.h
+@@ -4,6 +4,21 @@
+ #include "arm.h"
+ #include "arm_core.h"
+ 
++// rgds: short vectors. With FPSCR.LEN set, one data processing instruction works on LEN + 1 registers.
++// Few games use it, so translated code only knows the lengths the running game has set (jit.c).
++#define VFP_LEN_MASK 0x70000
++// The vector mode of an FPSCR, its length and stride: 0 for single operations
++static inline u32 vfp_mode(u32 fpscr) {
++    return fpscr & VFP_LEN_MASK ? fpscr >> 16 & 0x3f : 0;
++}
++extern u64 g_vfp_modes; // the modes seen, a bit for each
++// How many operations the instruction does with these FPSCR bits
++int vfp_vector_len(ArmInstr instr, u32 fpscr);
++// The instruction for operation i of them
++ArmInstr vfp_vector_elem(ArmInstr instr, u32 fpscr, int i);
++// Whether the instruction can be a vector at all: not a compare or conversion, and not into bank 0
++bool vfp_vector_able(ArmInstr instr);
++
+ void exec_vfp_data_proc(ArmCore* cpu, ArmInstr instr);
+ void exec_vfp_load_mem(ArmCore* cpu, ArmInstr instr, u32 addr);
+ void exec_vfp_store_mem(ArmCore* cpu, ArmInstr instr, u32 addr);

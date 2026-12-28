@@ -2587,6 +2587,8 @@ Fills the screen from the next start of the game	Lấp đầy màn hình từ l�
 Not enough space on the card.	Thẻ không đủ dung lượng.
 Hosting	Chủ phòng
 No emulator for 3DS games is installed on this handheld.	Máy này chưa có trình giả lập trò chơi 3DS.
+No emulator for Switch games is installed on this handheld.	Máy này chưa có trình giả lập trò chơi Switch.
+This game needs the keys from your own Switch. Homebrew (.nro) plays without them.	Trò chơi này cần khóa từ máy Switch của chính bạn. Homebrew (.nro) chạy không cần khóa.
 This file is for another game: {0}	Tệp này dành cho trò chơi khác: {0}
 This file is for another game.	Tệp này dành cho trò chơi khác.
 The game stopped last time with updates or mods on. Without them it starts from the title screen. Your in-game saves are kept.	Lần trước trò chơi đã dừng khi đang bật bản cập nhật hoặc mod. Nếu không có chúng, trò chơi bắt đầu từ màn hình tiêu đề. Bản lưu trong trò chơi vẫn được giữ.
@@ -2595,3 +2597,34 @@ The update or mods you left off with are gone. Your in-game saves are kept.	Bả
 Enter text	Nhập văn bản
 Enter a valid value to continue.	Nhập giá trị hợp lệ để tiếp tục.
 The game is waiting for text. Choose Done to continue.	Trò chơi đang chờ văn bản. Chọn Xong để tiếp tục.
+This app has nothing to open.	Ứng dụng này không có gì để mở.
+Android could not open this app.	Android không thể mở ứng dụng này.
+Installing	Đang cài đặt
+Android needs {0} GB free on the card.	Android cần {0} GB trống trên thẻ.
+Getting Android	Đang tải Android
+Connecting	Đang kết nối
+Finishing	Đang hoàn tất
+Starting Android	Đang khởi động Android
+This takes about half a minute.	Việc này mất khoảng nửa phút.
+Android is not part of this version of RG DS OS.	Android không có trong phiên bản RG DS OS này.
+Android could not be unpacked. Try again.	Không thể giải nén Android. Hãy thử lại.
+The download was damaged. Try again.	Tệp tải về bị hỏng. Hãy thử lại.
+Android could not be unpacked. Is the card full?	Không thể giải nén Android. Thẻ đã đầy chưa?
+Android could not be written to the card.	Không thể ghi Android vào thẻ.
+Android did not start.	Android không khởi động.
+This app is made for another kind of processor.	Ứng dụng này dành cho loại bộ xử lý khác.
+This file is not a complete Android app.	Tệp này không phải ứng dụng Android hoàn chỉnh.
+There is no room left inside Android.	Android không còn chỗ trống.
+Get Android?	Tải Android?
+{0} MB to download, {1} GB on the card. Then your APK files play from here.	Tải về {0} MB, chiếm {1} GB trên thẻ. Sau đó các tệp APK chạy từ đây.
+The download stopped. Check the Wi-Fi, then try again.	Quá trình tải đã dừng. Kiểm tra Wi-Fi rồi thử lại.
+Android could not install this app.	Android không thể cài đặt ứng dụng này.
+This app needs a newer Android than 12.	Ứng dụng này cần Android mới hơn 12.
+This is only a part of an app. Use a complete APK.	Đây chỉ là một phần của ứng dụng. Hãy dùng APK hoàn chỉnh.
+This APK is not signed, so Android refuses it.	APK này chưa được ký nên Android từ chối.
+Another version of this app is installed already.	Một phiên bản khác của ứng dụng này đã được cài đặt.
+A newer version of this app is installed already.	Một phiên bản mới hơn của ứng dụng này đã được cài đặt.
+Press a button to give it a place.	Nhấn một nút để đặt vị trí cho nút đó.
+Touch where this button should press.	Chạm vào nơi nút này sẽ nhấn.
+{0} of {1} MB	{0} / {1} MB
+Android could not be started.	Không thể khởi động Android.

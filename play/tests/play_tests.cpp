@@ -10,6 +10,7 @@
 #include "companion/party_gb.hpp"
 #include "companion/profile.hpp"
 #include "core/libretro/libretro.h"
+#include "core/n64_rom.hpp"
 #include "core/zx_machine.hpp"
 #include "frontend/stick_buttons.hpp"
 #include "companion/expr.hpp"
@@ -1576,7 +1577,7 @@ void test_libretro_views() {
     std::string saved;
     CHECK(mosaic->save(saved) && !mosaic->dirty());
     // 128 world columns at scale 2: 64 map columns, two 32-pixel tiles across, one down.
-    CHECK(saved.size() == 6 + 2 * (12 + 32 * 32 * 4));
+    CHECK(saved.size() == 6 + 2 * (12 + 32 * 32 * 2)); // 16-bit pixels since format 3
     auto again = make_view(m.view, e);
     again->load(saved);
     std::string resaved;
@@ -1931,6 +1932,30 @@ void test_keyboard() {
     keyboard->touch({Touch::Up, 460, 50});
     frames(1);
     CHECK(game.disk == 1);
+}
+
+// Homebrew by the cartridge header, in each dump order: it needs framebuffer emulation to be seen.
+void test_n64_homebrew() {
+    auto header = [](const char* code, size_t flip) {
+        std::vector<uint8_t> plain(0x40, 0), out(0x40);
+        plain[0] = 0x80, plain[1] = 0x37, plain[2] = 0x12, plain[3] = 0x40;
+        std::copy(code, code + 4, plain.begin() + 0x3B);
+        for (size_t i = 0; i < out.size(); ++i) {
+            out[i ^ flip] = plain[i];
+        }
+        return out;
+    };
+    for (size_t flip : {0, 1, 3}) { // .z64, .v64, .n64
+        const auto none = header("\0\0\0\0", flip), gunner = header("\0ED\0", flip), modern = header("NED\0", flip),
+                   kart = header("NKTE", flip);
+        CHECK(n64_homebrew(none.data(), none.size()));     // FissionFailure64, sblobber64
+        CHECK(n64_homebrew(gunner.data(), gunner.size())); // zzgunner
+        CHECK(n64_homebrew(modern.data(), modern.size()));
+        CHECK(!n64_homebrew(kart.data(), kart.size())); // Mario Kart 64
+    }
+    const std::vector<uint8_t> blank(0x40, 0);
+    CHECK(!n64_homebrew(blank.data(), blank.size())); // no cartridge header at all
+    CHECK(!n64_homebrew(blank.data(), 0));
 }
 
 // Which Spectrum a tape gets: a 128K only for a tape that cannot do with a 48K.
@@ -2540,6 +2565,7 @@ int main() {
     test_touch_controllers();
     test_vmu_screen();
     test_zx_machine();
+    test_n64_homebrew();
     test_second_screen();
     test_colour();
     test_parsing();

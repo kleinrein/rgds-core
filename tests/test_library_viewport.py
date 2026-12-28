@@ -40,6 +40,9 @@ int main(){
  list.select(20,62,500,true);list.seek(-10,16,62);assert(!list.moving && list.scroll==0);
  assert(rgds::library_title("0123 - Puzzle 2 (Europe) (En,Fr) (Rev 1)")=="Puzzle 2");
  assert(rgds::library_title("Puzzle (Advance)")=="Puzzle (Advance)");
+ assert(rgds::library_title("Grand Theft Auto - Vice City (USA) (v4.00)")=="Grand Theft Auto - Vice City");
+ assert(rgds::library_title("Puzzle (V2) (v1.1a)")=="Puzzle");
+ assert(rgds::library_title("Puzzle (V) (v1.) (Vs 2)")=="Puzzle (V) (v1.) (Vs 2)");
  assert(rgds::library_title("Sims 2, The (Europe)")=="The Sims 2");
 }'''
             )

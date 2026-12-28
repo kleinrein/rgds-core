@@ -1048,6 +1048,24 @@ inline Plan launch_plan(const fs::path& app, const fs::path& data, const fs::pat
     if (apps::is_app(rom)) {
         return apps::launch_plan(app, data, rom, env, prepare);
     }
+    if (is_android_suffix(py_suffix_lower(rom))) { // Android, in its container (runtime/android.py)
+        if (!rgds_os()) {
+            throw LaunchError("Android runs on RG DS OS only.");
+        }
+        Plan plan;
+        plan.command = {python_executable(),
+                        "-B",
+                        S(app / "runtime/android.py"),
+                        "play",
+                        "--app",
+                        S(app),
+                        "--data",
+                        S(data),
+                        S(rom)};
+        plan.cwd = S(app);
+        plan.env = env;
+        return plan;
+    }
     auto status_path = data / "session/port-status.ini";
     std::optional<fs::path> folder;
     bool entry = is_entry(app, rom);

@@ -343,6 +343,7 @@ def native(args):
             'rgds-music-dirclean',
             'rgds-media-dirclean',
             'rgds-pad-dirclean',
+            'rgds-android-dirclean',
             'libretro-ruffle-dirclean',
             env=env
         )
@@ -456,16 +457,17 @@ def kernel_config_drift(out, kernel_config=None):
         if line.startswith('CONFIG_') and '=' in line:
             name, value = line.split('=', 1)
             have[name] = value
-    drift = []
+    want = {}  # a later fragment may take back what an earlier one set, as when Buildroot merges them
     for fragment in kernel_fragments(defconfig):
         for line in fragment.read_text().splitlines():
             if not line.startswith('CONFIG_') or '=' not in line:
                 continue
             name, value = line.split('=', 1)
-            # "=n" and "is not set" are the same thing, as is a symbol this kernel does not have
-            if have.get(name, 'n') != value:
-                drift.append(f'{name}={value} (built: {have.get(name, "n")})')
-    return drift
+            want[name] = value
+    # "=n" and "is not set" are the same thing, as is a symbol this kernel does not have
+    return [
+        f'{name}={value} (built: {have.get(name, "n")})' for name, value in want.items() if have.get(name, 'n') != value
+    ]
 
 
 def scummvm_needs_rebuild(out):

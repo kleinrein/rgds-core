@@ -36,7 +36,7 @@ inline GameOptions load_game_options(const fs::path& path) {
     result.threaded = integer("threaded_3d", -1, -1, 1);
     result.hires = integer("hires_3d", -1, -1, 1);
     result.frameskip = integer("frameskip", -1, -1, 3);
-    result.rgds_scale = integer("rgds_scale", 1, 1, 25); // 1 to 5, or 25: 2.5x
+    result.rgds_scale = integer("rgds_scale", 1, 0, 25); // 1 to 5, 25: 2.5x, 0: Automatic
     if (result.rgds_scale > 5 && result.rgds_scale != 25) {
         result.rgds_scale = 1;
     }
@@ -58,7 +58,7 @@ inline void save_game_options(const fs::path& path, GameOptions value) {
     file << "schema=1\ncore=" << value.core << "\nfilter=" << value.filter << "\nfavourite=" << value.favourite << '\n';
     file << "threaded_3d=" << value.threaded << "\nhires_3d=" << value.hires << "\nframeskip=" << value.frameskip
          << '\n';
-    if (value.rgds_scale > 1) {
+    if (value.rgds_scale != 1) {
         file << "rgds_scale=" << value.rgds_scale << '\n';
     }
     if (!value.rgds_smooth) {

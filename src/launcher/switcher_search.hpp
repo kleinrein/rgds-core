@@ -94,6 +94,10 @@ void App::play_game(Game game) {
         std::find(listed_systems.begin(), listed_systems.end(), game.system) != listed_systems.end()) {
         shown_system = game.system;
     }
+    // A search or filter is applied in the background and may not list this game: either way it would not start.
+    search_query.clear();
+    discovery_filter = 0;
+    discovery_facets = {};
     library_view(0);
     remember_appearance(false); // only remembered: no "Settings saved" each time a game starts
     // The game starts over Home itself. Games opens instead only while a

@@ -23,6 +23,10 @@ add_executable(test_adaptive_res adaptive_res_test.cpp)
 target_include_directories(test_adaptive_res PRIVATE ${CMAKE_SOURCE_DIR}/src)
 add_test(NAME adaptive_res COMMAND test_adaptive_res)
 
+add_executable(test_auto_scale auto_scale_test.cpp)
+target_include_directories(test_auto_scale PRIVATE ${CMAKE_SOURCE_DIR}/src)
+add_test(NAME auto_scale COMMAND test_auto_scale)
+
 add_executable(test_bench_recorder bench_recorder_test.cpp)
 target_include_directories(test_bench_recorder PRIVATE ${CMAKE_SOURCE_DIR}/src)
 add_test(NAME bench_recorder COMMAND test_bench_recorder)

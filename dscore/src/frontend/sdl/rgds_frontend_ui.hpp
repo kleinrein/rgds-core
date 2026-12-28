@@ -104,6 +104,7 @@ inline void rumble_frame(uint32_t moves) {
   hook(on ? 100 : 0);
 }
 
+// Scale 0: Automatic (auto_scale.h).
 inline std::function<bool(int, bool, int)> graphics_handler;
 inline std::function<bool(int)> filter2d_handler;
 // Heavy 3D scenes: 1 adaptive (native during heavy stretches), 0 always sharp. Live.
@@ -216,7 +217,8 @@ inline bool request_menu() {
 
 // Called by RGDS on the SDL/emulation thread, between emulated frames.
 extern "C" __attribute__((used, visibility("default"))) inline int rgds_set_graphics(int scale, int smooth, int skip) {
-  if (!rgds::valid_scale(scale) || smooth < 0 || smooth > 1 || skip < 0 || skip > 3 || !rgds::graphics_handler) {
+  if ((scale && !rgds::valid_scale(scale)) || smooth < 0 || smooth > 1 || skip < 0 || skip > 3 ||
+      !rgds::graphics_handler) {
     return 0;
   }
   try {

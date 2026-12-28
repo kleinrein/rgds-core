@@ -2587,6 +2587,8 @@ Fills the screen from the next start of the game	다음에 게임을 시작할 �
 Not enough space on the card.	카드에 공간이 부족합니다.
 Hosting	호스트
 No emulator for 3DS games is installed on this handheld.	이 기기에는 3DS 게임용 에뮬레이터가 없습니다.
+No emulator for Switch games is installed on this handheld.	이 기기에는 Switch 게임용 에뮬레이터가 없습니다.
+This game needs the keys from your own Switch. Homebrew (.nro) plays without them.	이 게임에는 본인 Switch의 키가 필요합니다. 홈브루(.nro)는 키 없이 실행됩니다.
 This file is for another game: {0}	다른 게임의 파일입니다: {0}
 This file is for another game.	다른 게임의 파일입니다.
 The game stopped last time with updates or mods on. Without them it starts from the title screen. Your in-game saves are kept.	지난번에 업데이트나 모드가 켜진 상태로 게임이 멈췄습니다. 사용하지 않으면 타이틀 화면부터 시작합니다. 게임 내 저장은 유지됩니다.
@@ -2595,3 +2597,34 @@ The update or mods you left off with are gone. Your in-game saves are kept.	지�
 Enter text	텍스트 입력
 Enter a valid value to continue.	계속하려면 올바른 값을 입력하세요.
 The game is waiting for text. Choose Done to continue.	게임이 텍스트를 기다리고 있습니다. 완료를 선택하세요.
+This app has nothing to open.	이 앱에는 열 수 있는 것이 없습니다.
+Android could not open this app.	Android가 이 앱을 열지 못했습니다.
+Installing	설치 중
+Android needs {0} GB free on the card.	Android에는 카드에 {0} GB의 여유 공간이 필요합니다.
+Getting Android	Android 다운로드 중
+Connecting	연결 중
+Finishing	마무리 중
+Starting Android	Android 시작 중
+This takes about half a minute.	30초 정도 걸립니다.
+Android is not part of this version of RG DS OS.	이 버전의 RG DS OS에는 Android가 포함되어 있지 않습니다.
+Android could not be unpacked. Try again.	Android의 압축을 풀지 못했습니다. 다시 시도하세요.
+The download was damaged. Try again.	다운로드한 파일이 손상되었습니다. 다시 시도하세요.
+Android could not be unpacked. Is the card full?	Android의 압축을 풀지 못했습니다. 카드가 가득 찼나요?
+Android could not be written to the card.	Android를 카드에 쓰지 못했습니다.
+Android did not start.	Android가 시작되지 않았습니다.
+This app is made for another kind of processor.	이 앱은 다른 종류의 프로세서용입니다.
+This file is not a complete Android app.	이 파일은 완전한 Android 앱이 아닙니다.
+There is no room left inside Android.	Android 안에 남은 공간이 없습니다.
+Get Android?	Android를 다운로드할까요?
+{0} MB to download, {1} GB on the card. Then your APK files play from here.	다운로드 {0} MB, 카드에 {1} GB가 필요합니다. 그다음 여기서 APK 파일을 실행합니다.
+The download stopped. Check the Wi-Fi, then try again.	다운로드가 멈췄습니다. Wi-Fi를 확인하고 다시 시도하세요.
+Android could not install this app.	Android가 이 앱을 설치하지 못했습니다.
+This app needs a newer Android than 12.	이 앱에는 12보다 새로운 Android가 필요합니다.
+This is only a part of an app. Use a complete APK.	앱의 일부일 뿐입니다. 완전한 APK를 사용하세요.
+This APK is not signed, so Android refuses it.	이 APK는 서명되지 않아 Android가 거부합니다.
+Another version of this app is installed already.	이 앱의 다른 버전이 이미 설치되어 있습니다.
+A newer version of this app is installed already.	이 앱의 더 새로운 버전이 이미 설치되어 있습니다.
+Press a button to give it a place.	위치를 정할 버튼을 누르세요.
+Touch where this button should press.	이 버튼이 누를 곳을 터치하세요.
+{0} of {1} MB	{0} / {1} MB
+Android could not be started.	Android를 시작하지 못했습니다.

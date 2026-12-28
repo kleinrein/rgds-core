@@ -660,6 +660,8 @@ def main():
             print('Apps: %d installed, %d covers made' % (len(installed), apps.artwork(args.data)))
         except OSError as error:
             print('Apps: ' + str(error), file=sys.stderr)
+        import android_apk
+        print('Android: %d covers made' % android_apk.artwork(args.data, Path('/data/roms/android')))
         return 0
     if args.action == 'status':
         print(json.dumps({'root': str(folders.root), 'installed': installed(folders), 'version': version(folders)}))

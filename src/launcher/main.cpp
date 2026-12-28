@@ -1,5 +1,6 @@
 #include "launcher/model.hpp"
 #include "platform/tanuki_scale.hpp"
+#include "platform/switch_game.hpp"
 #include "platform/vice_city.hpp"
 #include "launcher/games_card.hpp"
 #include "../../play/src/ui/frame_styles.hpp" // the frames per system (shared with the player)
@@ -1144,6 +1145,9 @@ class App {
         case Page::Timezone:
             return int(timezones.size());
         case Page::PlayGraphics:
+            if (play_system() == "switch") {
+                return 1; // Eden draws its own picture: only the size is a choice
+            }
             return (play_colour_kind() ? 6 : 5) + (play_system() == "3ds" ? (checkpoints_shown() ? 3 : 1) : 0) +
                    vice_city_shown();
         case Page::SystemDefaults:
@@ -1572,6 +1576,8 @@ class App {
     bool vice_city_shown() const;
     std::string vice_city_distance();
     void choose_vice_city_distance();
+    std::string switch_size();
+    void choose_switch_size();
     int play_colour_kind() const; // the colour row of the Graphics page: 0 none, 1 palette (GB), 2 correction (GBC)
     void apply_play_colour(int palette, int correction);
     void return_home();
@@ -1657,10 +1663,17 @@ class App {
         return path.filename() == "sound-toy" && path.parent_path().filename() == "builtin";
     }
 
-    // The one pinned entry of a shelf, if it has one: PortMaster in Ports, the Sound toy in Apps.
+    // Android itself (runtime/android_files/entry/Android.apk): gets it, then opens its home screen. Pinned first.
+    std::optional<Game> android_entry;
+
+    static bool is_android_entry(const fs::path& path) {
+        return path.filename() == "Android.apk" && path.parent_path().filename() == "entry";
+    }
+
+    // The one pinned entry of a shelf, if it has one: PortMaster in Ports, the Sound toy in Apps, Android in Android.
     const std::optional<Game>& pinned_entry(const std::string& shelf) const {
         static const std::optional<Game> none;
-        return shelf == "ports" ? port_entry : shelf == "apps" ? toy_entry : none;
+        return shelf == "ports" ? port_entry : shelf == "apps" ? toy_entry : shelf == "android" ? android_entry : none;
     }
 
     bool port_manager() const { return port_game() && is_port_entry(o.game_rom); }
@@ -1971,7 +1984,9 @@ class App {
     void store_flight_draw(SDL_Renderer* r, int y, int panel);
 
     // Tools listed among games (PortMaster in Ports): no counts, options or switcher place.
-    static bool is_tool_entry(const fs::path& path) { return is_port_entry(path) || is_toy_entry(path); }
+    static bool is_tool_entry(const fs::path& path) {
+        return is_port_entry(path) || is_toy_entry(path) || is_android_entry(path);
+    }
 
     bool game_is_app() const {
         return !model.games.empty() && model.selected < model.games.size() &&
@@ -2535,7 +2550,7 @@ class App {
         if (!o.game_menu || o.preview) {
             apply_game_preferences(next, o.game_menu ? "Graphics applied (preview)." : "Graphics saved.");
             if (o.game_menu) {
-                menu_status["active_scale"] = std::to_string(next.rgds_scale);
+                menu_status["active_scale"] = std::to_string(next.rgds_scale ? next.rgds_scale : 2);
                 menu_status["active_smooth"] = std::to_string(next.rgds_smooth);
                 menu_status["active_filter2d"] = std::to_string(next.rgds_2d);
             }
@@ -3247,8 +3262,8 @@ class App {
             return false;
         }
         const std::string& system = model.games[0].system;
-        return system != "flash" && system != "scummvm" && system != "gw" && system != "easyrpg" &&
-               system != "mkxpz";
+        return system != "flash" && system != "scummvm" && system != "gw" && system != "easyrpg" && system != "mkxpz" &&
+               system != "switch";
     }
 
     // The game menu's Save and Load checkpoint tiles: gone for the same games (they would only say the game has
@@ -3259,7 +3274,8 @@ class App {
     std::string save_slots_note() const {
         const std::string system = model.games.empty() ? "" : model.games[0].system;
         return system == "flash" ? "Return home pauses it for later"
-               : system == "ps2" || system == "scummvm" || system == "3ds" || system == "easyrpg" || system == "mkxpz"
+               : system == "ps2" || system == "scummvm" || system == "3ds" || system == "easyrpg" ||
+                       system == "mkxpz" || system == "switch"
                    ? "Save from the game's own menu"
                    : "Each game starts fresh";
     }
@@ -6109,7 +6125,7 @@ static int self_test() {
              system_for_path(r / "easyrpg/Game/RPG_RT.ldb") == "easyrpg" &&
              system_for_path(r / "RPG Maker/Game.zip") == "easyrpg" &&
              system_for_path(r / "Game.easyrpg") == "easyrpg" && system_for_path(r / "Knight-Blade.mkxpz") == "mkxpz" &&
-             system_for_path(r / "mkxpz/Crysalis.zip") == "mkxpz" &&
+             system_for_path(r / "mkxpz/Crysalis.zip") == "mkxpz" && system_for_path(r / "Game.apk") == "android" &&
              system_for_path(r / "intellivision/Game.rom") == "intellivision" &&
              system_for_path(r / "pce/Game.zip") == "pce" && system_for_path(r / "zx/Game.dsk") == "zx" &&
              system_for_path(r / "nds/Game.zip") == "nds" && system_for_path(r / "pico8/Cart.p8.png") == "pico8" &&

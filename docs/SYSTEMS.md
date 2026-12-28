@@ -31,7 +31,7 @@ For [custom box art](SCREENSCRAPER.md#custom-covers) in 0.9.4 and later, put an 
 | Master System, Game Gear, SG-1000 | `sms` | `.sms` `.gg` `.sg` `.sc` |
 | Dreamcast | `dc` | `.gdi` `.cdi` `.chd` `.cue` `.m3u` |
 | PlayStation | `psx` | `.cue` `.chd` `.pbp` `.m3u` |
-| PlayStation 2 (experimental) | `ps2` | `.iso` `.chd` `.cso` `.isz` `.cue` `.elf` |
+| PlayStation 2 | `ps2` | `.iso` `.chd` `.cso` `.isz` `.cue` `.elf` |
 | PSP | `psp` | `.iso` `.cso` `.pbp` `.chd` |
 | PC Engine, PC Engine CD | `pce`, `pcecd` | `.pce`; `.cue` `.chd` `.m3u` `.ccd` `.toc` |
 | Atari 2600 | `atari` | `.a26` `.bin` |
@@ -254,6 +254,6 @@ Not yet checked on a handheld.
 
 NES, SNES, N64, Mega Drive, Master System, PlayStation, PSP, PC Engine and PICO-8 play with the standard pad and the [screen options](#screen-options). Light gun games (Zapper) and Mario Paint move to the touch screen.
 
-PlayStation 2 uses [ARMSX2](PLAY_CORES.md#armsx2-in-the-menu) at native resolution for `.iso`, `.cso`, `.chd` and `.elf`, and [Play!](PLAY_CORES.md#playstation-2-experimental) for the other formats. The two keep separate memory cards. Enable it in Settings → Library → Systems → All systems. Keep discs unpacked in `roms/ps2` and any tracks beside their cue sheet. No BIOS is needed. Save using the game's own memory card menu. Compatibility and speed vary. The US v4.00 disc of Grand Theft Auto: Vice City as an `.iso` has Graphics → Detail distance: how far away detailed models are drawn at most, 40% by default. The game draws them less far while a scene is too heavy for 30 pictures a second.
+PlayStation 2 uses [ARMSX2](PLAY_CORES.md#armsx2-in-the-menu) at native resolution for `.iso`, `.cso`, `.chd` and `.elf`, and [Play!](PLAY_CORES.md#playstation-2) for the other formats. The two keep separate memory cards. Enable it in Settings → Library → Systems → All systems. Keep discs unpacked in `roms/ps2` and any tracks beside their cue sheet. No BIOS is needed. Save using the game's own memory card menu. Compatibility and speed vary. The US v4.00 disc of Grand Theft Auto: Vice City as an `.iso` has Graphics → Detail distance: how far away detailed models are drawn at most, 40% by default. The game draws them less far while a scene is too heavy for 30 pictures a second.
 
 PS2, PSP and Dreamcast have no rewind. PortMaster ports and apps are covered in [PORTS.md](PORTS.md) and [APPS.md](APPS.md).

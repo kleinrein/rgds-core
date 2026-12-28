@@ -32,7 +32,8 @@ inline bool manual_game(const std::filesystem::path& rom, const std::string& sys
     if (refresh) {
         known.clear();
     }
-    if (system == "3ds" || system == "gw" || system == "ports" || system == "apps" || system == "portmaster") {
+    if (system == "3ds" || system == "gw" || system == "switch" || system == "ports" || system == "apps" ||
+        system == "android" || system == "portmaster") {
         return false;
     }
     auto found = known.find(rom);

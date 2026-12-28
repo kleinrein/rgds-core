@@ -22,7 +22,7 @@ std::string App::start_name(int mode) const {
 std::vector<std::string> App::start_systems() const {
     std::vector<std::string> ids;
     for (const auto& id : listed_systems) {
-        if (id != "ports" && id != "apps" && id != "homebrew") {
+        if (id != "ports" && id != "apps" && id != "android" && id != "homebrew" && id != "switch") {
             ids.push_back(id);
         }
     }
@@ -143,8 +143,9 @@ bool App::ask_how_to_start(bool from_home) {
                          (engine < 0 ? !pocket_native_build(game.path) : engine == 0);
     if (content && fs::exists(folder / "addons.trying", ec)) {
         if (!quiet) {
-            return ask({"Try again", "Start without updates and mods"}, 3,
-                       "The game stopped last time with updates or mods on. Without them it starts from the title screen. Your in-game saves are kept.");
+            return ask(
+                {"Try again", "Start without updates and mods"}, 3,
+                "The game stopped last time with updates or mods on. Without them it starts from the title screen. Your in-game saves are kept.");
         }
         start_plain = true; // it would stop at every start, and a Little kid has no menu to turn them off
     }

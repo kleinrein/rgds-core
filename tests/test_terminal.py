@@ -19,7 +19,8 @@ APP = ROOT / 'apps/terminal'
 HOST = ROOT / 'build/apps/host/terminal/terminal'
 # Steps to let a stand-in program start or answer, and to let one that sleeps for a second end.
 # (The kit ends a script 600 steps after --frames, so that says how long a test may take.)
-LONG, LONGER = '250', '600'
+# Steps are not paced: an idle Mac runs over 1000 a second, so LONGER has room for that second there too.
+LONG, LONGER = '250', '3000'
 
 
 def build():
@@ -211,9 +212,9 @@ class TerminalApp(unittest.TestCase):
 
     def test_a_finger_down_as_the_shell_ends_does_not_start_another(self):
         self.shell('sleep 1\n')
-        self.run_app('--frames', '900', '--press', 'A', '--touch-hold', '163,315,600', '--wait', LONG)
+        self.run_app('--frames', '4000', '--press', 'A', '--touch-hold', '163,315,' + LONGER, '--wait', LONG)
         self.assertEqual(self.starts(), 1)
-        self.run_app('--frames', '900', '--press', 'A', '--wait', LONGER, '--tap', '163,315', '--wait', LONG)
+        self.run_app('--frames', '4000', '--press', 'A', '--wait', LONGER, '--tap', '163,315', '--wait', LONG)
         self.assertEqual(self.starts(), 3)  # a new tap does
 
     def test_close_on_a_held_finger_does_not_reach_the_hosts_page(self):
@@ -246,10 +247,10 @@ class TerminalApp(unittest.TestCase):
             )
             shot = str(self.root / 'shot')
             self.run_app(
-                '--frames', '1500', '--press', 'A', '--wait', LONG, '--press', 'L', '--wait', '1300', '--shot', shot
+                '--frames', '9000', '--press', 'A', '--wait', LONG, '--press', 'L', '--wait', '8000', '--shot', shot
             )
             scrolled = (self.root / 'shot-top.png').read_bytes()
-            self.run_app('--frames', '1500', '--press', 'A', '--wait', '1550', '--shot', shot)
+            self.run_app('--frames', '9000', '--press', 'A', '--wait', '8250', '--shot', shot)
             self.assertEqual(scrolled, (self.root / 'shot-top.png').read_bytes(), clear)
 
     def test_held_key_repeats_what_it_sent(self):
@@ -283,7 +284,7 @@ class TerminalApp(unittest.TestCase):
     def test_shell_that_leaves_a_program_behind_still_ends(self):
         self.shell("(trap '' HUP; sleep 20) &\nsleep 1\nexit 0\n")
         self.run_app(
-            '--frames', '900', '--press', 'A', '--wait', LONGER, '--press', 'B', '--press', 'A', '--wait', LONG
+            '--frames', '4000', '--press', 'A', '--wait', LONGER, '--press', 'B', '--press', 'A', '--wait', LONG
         )
         self.assertEqual(self.starts(), 2)
 

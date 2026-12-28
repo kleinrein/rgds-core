@@ -1,0 +1,16 @@
+Only HALT stops the RSP. libdragon starts a task by clearing HALT and leaves the BROKE of the task before it, so
+nothing after a game's first task ran.
+
+diff --git a/mupen64plus-rsp-cxd4/module.c b/mupen64plus-rsp-cxd4/module.c
+index 6b1c56b..06c75d2 100644
+--- a/mupen64plus-rsp-cxd4/module.c
++++ b/mupen64plus-rsp-cxd4/module.c
+@@ -81,7 +81,7 @@ EXPORT u32 CALL API_PREFIX(DoRspCycles)(u32 cycles)
+     OSTask_type task_type;
+     register unsigned int i;
+ 
+-    if (GET_RCP_REG(SP_STATUS_REG) & 0x00000003)
++    if (GET_RCP_REG(SP_STATUS_REG) & SP_STATUS_HALT) /* BROKE alone does not stop the RSP */
+     {
+         message("SP_STATUS_HALT");
+         return 0x00000000;

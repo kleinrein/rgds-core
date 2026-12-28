@@ -118,6 +118,8 @@ public:
   // 2D scaling on the enhanced (2x-5x) panel image: 0 native grid, 1 sharp, 2 smooth, 3 crisp; 4 HD (5 HD smooth)
   // keeps the native grid and marks 2D-owned pixels for the bridge's GPU reconstruction. Display only.
   void set_filter2d(int mode);
+  // The RG DS Plus, with 1024x768 panels.
+  static bool plus_panels();
   // The composed picture's size for this 3D scale and the 2D filter (rgds::panel_half_for). Only when quiesced.
   void fit_panel(int scale);
 

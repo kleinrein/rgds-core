@@ -228,6 +228,18 @@ inline fs::path CGROUPS() {
     return test_cgroups().value_or("/run/rgds-cgroup");
 }
 
+// Android stays, frozen, for a while after its game (runtime/android.py). Any other game gets that memory back first.
+inline void stop_android(const fs::path& app) {
+    if (!rgds_os() || !is_dir("/run/android/cg/android")) {
+        return;
+    }
+    try {
+        Child::spawn({"python3", "-B", (app / "runtime/android.py").string(), "stop"}).wait(15);
+    } catch (const std::exception& error) {
+        std::cerr << "RGDS android: " << error.what() << std::endl;
+    }
+}
+
 inline fs::path LEAF() {
     return CGROUPS() / "rgds-port";
 }
@@ -360,7 +372,14 @@ inline std::string lease_shims(const fs::path& app) {
 
 // An app whose app.ini asks for both screens, or a Pocket Native kit's game launcher (its engine draws the 3DS's two
 // screens on the two panels), on RG DS OS (the only place both can be leased to it).
+inline bool is_android(const fs::path& rom) {
+    return sup::is_android_suffix(sup::py_suffix(rom.string()));
+}
+
 inline bool two_screen_app(const fs::path& rom) {
+    if (is_android(rom)) {
+        return rgds_os();
+    }
     if (!ports::apps::is_app(rom)) {
         return rgds_os() && !ports::pocket_kit_title(rom).empty();
     }
@@ -1094,6 +1113,9 @@ public:
     bool start_companion(double timeout = 6.0) {
         unlink_missing_ok(ready);
         write_state("idle");
+        if (port_runner::is_android(rom)) {
+            return false; // src/android/view.c opens the card itself: it needs planes no lease holds
+        }
         if (two_screens) {
             if (!rgds_os()) {
                 return false; // elsewhere the app gets the top screen only (apps.launch_plan)
@@ -1163,6 +1185,9 @@ public:
 
     // ---- freeze and thaw ----
     void freeze(bool frozen) {
+        if (port_runner::is_android(rom) && !port_runner::test_cgroups()) { // a cgroup of its own (container.py)
+            port_runner::write_control("/run/android/cg/android/cgroup.freeze", frozen ? "1" : "0");
+        }
         auto leaf = port_runner::LEAF();
         if (port_runner::test_cgroups() || !port_runner::write_control(leaf / "cgroup.freeze", frozen ? "1" : "0")) {
             if (!port_runner::test_cgroups()) {

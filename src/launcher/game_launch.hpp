@@ -71,8 +71,8 @@ void App::launch(bool from_home) {
     }
     const std::string& system = model.games[model.selected].system;
     launching_app = system == "apps";
-    if (system == "ports" || system == "apps") {
-        launching_core = unsigned(portmaster_core); // a PortMaster port
+    if (system == "ports" || system == "apps" || system == "android") {
+        launching_core = unsigned(portmaster_core); // a PortMaster port, an app or Android
     } else if (system != "nds") {
         launching_core = unsigned(play_core); // RG DS Play
     }

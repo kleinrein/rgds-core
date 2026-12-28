@@ -2587,6 +2587,8 @@ Fills the screen from the next start of the game	Заполнит экран с�
 Not enough space on the card.	На карте недостаточно места.
 Hosting	Хост
 No emulator for 3DS games is installed on this handheld.	На этой консоли нет эмулятора для игр 3DS.
+No emulator for Switch games is installed on this handheld.	На этой консоли нет эмулятора для игр Switch.
+This game needs the keys from your own Switch. Homebrew (.nro) plays without them.	Этой игре нужны ключи с вашей собственной Switch. Homebrew (.nro) работает без них.
 This file is for another game: {0}	Этот файл для другой игры: {0}
 This file is for another game.	Этот файл для другой игры.
 The game stopped last time with updates or mods on. Without them it starts from the title screen. Your in-game saves are kept.	В прошлый раз игра остановилась с включёнными обновлениями или модами. Без них игра начнётся с титульного экрана. Игровые сохранения останутся.
@@ -2595,3 +2597,34 @@ The update or mods you left off with are gone. Your in-game saves are kept.	Об
 Enter text	Введите текст
 Enter a valid value to continue.	Введите допустимое значение, чтобы продолжить.
 The game is waiting for text. Choose Done to continue.	Игра ждёт текст. Выберите «Готово», чтобы продолжить.
+This app has nothing to open.	В этом приложении нечего открывать.
+Android could not open this app.	Android не смог открыть это приложение.
+Installing	Установка
+Android needs {0} GB free on the card.	Android нужно {0} ГБ свободного места на карте.
+Getting Android	Загрузка Android
+Connecting	Подключение
+Finishing	Завершение
+Starting Android	Запуск Android
+This takes about half a minute.	Это займёт около полуминуты.
+Android is not part of this version of RG DS OS.	Android не входит в эту версию RG DS OS.
+Android could not be unpacked. Try again.	Не удалось распаковать Android. Попробуйте ещё раз.
+The download was damaged. Try again.	Загруженный файл повреждён. Попробуйте ещё раз.
+Android could not be unpacked. Is the card full?	Не удалось распаковать Android. Карта заполнена?
+Android could not be written to the card.	Не удалось записать Android на карту.
+Android did not start.	Android не запустился.
+This app is made for another kind of processor.	Это приложение создано для другого типа процессора.
+This file is not a complete Android app.	Этот файл не является полным приложением Android.
+There is no room left inside Android.	Внутри Android не осталось места.
+Get Android?	Загрузить Android?
+{0} MB to download, {1} GB on the card. Then your APK files play from here.	Загрузка {0} МБ, на карте {1} ГБ. После этого файлы APK запускаются отсюда.
+The download stopped. Check the Wi-Fi, then try again.	Загрузка прервалась. Проверьте Wi-Fi и попробуйте ещё раз.
+Android could not install this app.	Android не смог установить это приложение.
+This app needs a newer Android than 12.	Этому приложению нужен Android новее 12.
+This is only a part of an app. Use a complete APK.	Это лишь часть приложения. Используйте полный APK.
+This APK is not signed, so Android refuses it.	Этот APK не подписан, поэтому Android его отклоняет.
+Another version of this app is installed already.	Уже установлена другая версия этого приложения.
+A newer version of this app is installed already.	Уже установлена более новая версия этого приложения.
+Press a button to give it a place.	Нажмите кнопку, чтобы задать ей место.
+Touch where this button should press.	Коснитесь места, которое должна нажимать эта кнопка.
+{0} of {1} MB	{0} из {1} МБ
+Android could not be started.	Не удалось запустить Android.

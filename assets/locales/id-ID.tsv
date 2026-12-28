@@ -2587,6 +2587,8 @@ Fills the screen from the next start of the game	Memenuhi layar mulai saat game 
 Not enough space on the card.	Ruang di kartu tidak cukup.
 Hosting	Tuan rumah
 No emulator for 3DS games is installed on this handheld.	Tidak ada emulator game 3DS di perangkat ini.
+No emulator for Switch games is installed on this handheld.	Tidak ada emulator game Switch di perangkat ini.
+This game needs the keys from your own Switch. Homebrew (.nro) plays without them.	Game ini memerlukan kunci dari Switch milikmu sendiri. Homebrew (.nro) berjalan tanpanya.
 This file is for another game: {0}	File ini untuk game lain: {0}
 This file is for another game.	File ini untuk game lain.
 The game stopped last time with updates or mods on. Without them it starts from the title screen. Your in-game saves are kept.	Terakhir kali game berhenti saat pembaruan atau mod aktif. Tanpa itu, game mulai dari layar judul. Simpanan dalam game tetap ada.
@@ -2595,3 +2597,34 @@ The update or mods you left off with are gone. Your in-game saves are kept.	Pemb
 Enter text	Masukkan teks
 Enter a valid value to continue.	Masukkan nilai yang valid untuk melanjutkan.
 The game is waiting for text. Choose Done to continue.	Game menunggu teks. Pilih Selesai untuk melanjutkan.
+This app has nothing to open.	Aplikasi ini tidak punya apa pun untuk dibuka.
+Android could not open this app.	Android tidak dapat membuka aplikasi ini.
+Installing	Memasang
+Android needs {0} GB free on the card.	Android perlu {0} GB ruang kosong di kartu.
+Getting Android	Mengunduh Android
+Connecting	Menghubungkan
+Finishing	Menyelesaikan
+Starting Android	Memulai Android
+This takes about half a minute.	Ini perlu sekitar setengah menit.
+Android is not part of this version of RG DS OS.	Android tidak termasuk dalam versi RG DS OS ini.
+Android could not be unpacked. Try again.	Android tidak dapat dibongkar. Coba lagi.
+The download was damaged. Try again.	Unduhan rusak. Coba lagi.
+Android could not be unpacked. Is the card full?	Android tidak dapat dibongkar. Apakah kartu penuh?
+Android could not be written to the card.	Android tidak dapat ditulis ke kartu.
+Android did not start.	Android tidak mulai.
+This app is made for another kind of processor.	Aplikasi ini dibuat untuk jenis prosesor lain.
+This file is not a complete Android app.	File ini bukan aplikasi Android yang lengkap.
+There is no room left inside Android.	Tidak ada ruang tersisa di Android.
+Get Android?	Unduh Android?
+{0} MB to download, {1} GB on the card. Then your APK files play from here.	{0} MB untuk diunduh, {1} GB di kartu. Setelah itu file APK dibuka dari sini.
+The download stopped. Check the Wi-Fi, then try again.	Unduhan berhenti. Periksa Wi-Fi, lalu coba lagi.
+Android could not install this app.	Android tidak dapat memasang aplikasi ini.
+This app needs a newer Android than 12.	Aplikasi ini perlu Android yang lebih baru dari 12.
+This is only a part of an app. Use a complete APK.	Ini hanya sebagian dari aplikasi. Gunakan APK lengkap.
+This APK is not signed, so Android refuses it.	APK ini tidak ditandatangani, jadi Android menolaknya.
+Another version of this app is installed already.	Versi lain dari aplikasi ini sudah terpasang.
+A newer version of this app is installed already.	Versi lebih baru dari aplikasi ini sudah terpasang.
+Press a button to give it a place.	Tekan tombol untuk memberinya tempat.
+Touch where this button should press.	Sentuh tempat yang harus ditekan tombol ini.
+{0} of {1} MB	{0} dari {1} MB
+Android could not be started.	Android tidak dapat dimulai.

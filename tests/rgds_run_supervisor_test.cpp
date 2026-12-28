@@ -824,6 +824,22 @@ TEST(fps_setting_persists_only_after_acknowledgement) {
     CHECK(!f.menu->pending);
 }
 
+TEST(automatic_resolution_is_saved_as_a_choice_and_shown_as_the_scale_it_is_on) {
+    Fixture f(true, "rgds-experimental", {{"RGDS_ACTIVE_SCALE", "2"}, {"RGDS_3D_SMOOTH", "1"}});
+    f.request("graphics:0:1:0");
+    CHECK_EQ(f.menu->pending->action, std::string("graphics:0:1:0"));
+    CHECK(!f.menu->restart); // the high-resolution engine runs already
+    const auto scale = fs::path(f.menu->control.string() + ".scale");
+    std::ofstream(scale) << "25\n";
+    f.result("graphics-applied");
+    CHECK_EQ(get(fields(f.menu->player / "library" / game_key(f.menu->rom) / "game.ini"), "rgds_scale"),
+             std::string("0"));
+    CHECK_EQ(f.status("active_scale"), std::string("25"));
+    std::ofstream(scale) << "0\n"; // no resolution
+    f.menu->publish("ready");
+    CHECK_EQ(f.status("active_scale"), std::string("25"));
+}
+
 TEST(live_graphics_persists_only_after_success) {
     Fixture f(true, "rgds-experimental", {{"RGDS_ACTIVE_SCALE", "2"}, {"RGDS_3D_SMOOTH", "1"}});
     f.request("graphics:3:0:1");

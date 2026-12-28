@@ -581,6 +581,7 @@ ROMM_SYSTEMS = {
     'g-and-w': 'gw',
     'nintendo-dsi': 'nds',
     'new-nintendo-3ds': '3ds',
+    'nintendo-switch': 'switch',
     'pico': 'pico8',
     'psp-minis': 'psp',
     'sega32': 'md',

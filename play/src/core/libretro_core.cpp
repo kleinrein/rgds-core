@@ -5,6 +5,7 @@
 // is therefore not available for these systems.
 #include "core.hpp"
 #include "libretro/libretro.h"
+#include "n64_rom.hpp"
 #include "zx_machine.hpp"
 
 #include "rc_libretro.h" // rcheevos: the system's memory as RetroAchievements reads it
@@ -492,11 +493,23 @@ public:
             // over budget from ~120 to ~15 in 300), for a frame of input lag. No framebuffer emulation: GLideN64 then draws straight into the player's
             // framebuffer, faster on the Mali-G52, and its copy of an emulated framebuffer to the screen made Mesa
             // 25.0's Panfrost crash in pan_preload_emit_pre_frame_dcd a minute into Mario Kart 64 (every run, the same
-            // race moment).
-            variables_ = {{"mupen64plus-rdp-plugin", "gliden64"},   {"mupen64plus-EnableFBEmulation", "False"},
-                          {"mupen64plus-rsp-plugin", "hle"},        {"mupen64plus-cpucore", "dynamic_recompiler"},
-                          {"mupen64plus-ThreadedRenderer", "True"}, {"mupen64plus-aspect", "4:3"},
+            // race moment). Homebrew alone gets it: what a game draws with the CPU is not seen without (sblobber64's
+            // menu was a plain grey screen). One way only: GLideN64's own picture copied back to RDRAM went over what
+            // the CPU had drawn there (its text on black), and cost 1.4 ms a frame.
+            uint8_t header[0x40] = {};
+            std::ifstream rom(rom_path, std::ios::binary);
+            rom.read(reinterpret_cast<char*>(header), sizeof header);
+            const bool homebrew = n64_homebrew(header, size_t(rom.gcount()));
+            variables_ = {{"mupen64plus-rdp-plugin", "gliden64"},
+                          {"mupen64plus-EnableFBEmulation", homebrew ? "True" : "False"},
+                          {"mupen64plus-rsp-plugin", "hle"},
+                          {"mupen64plus-cpucore", "dynamic_recompiler"},
+                          {"mupen64plus-ThreadedRenderer", "True"},
+                          {"mupen64plus-aspect", "4:3"},
                           {"mupen64plus-43screensize", "320x240"}};
+            if (homebrew) {
+                variables_["mupen64plus-EnableCopyColorToRDRAM"] = "Off";
+            }
         }
         if (system == "scummvm") {
             // Software drawing (the player's picture path) and a mouse, as Flash and DOS have: the second screen's

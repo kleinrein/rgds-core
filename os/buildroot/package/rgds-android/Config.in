@@ -1,0 +1,9 @@
+config BR2_PACKAGE_RGDS_ANDROID
+	bool "rgds-android"
+	depends on BR2_INSTALL_LIBSTDCPP
+	select BR2_PACKAGE_ALSA_LIB
+	select BR2_PACKAGE_LIBDRM
+	help
+	  Both panels while an Android app runs (src/android, docs/ANDROID_PLAN.md): /usr/bin/rgds-android-view for the
+	  RG DS Plus and /usr/bin/rgds-android-view-480 for the RG DS, started by runtime/android.py. Android itself is a
+	  download, and needs the kernel options in board/rgds/linux-android.fragment.

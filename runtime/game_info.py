@@ -217,7 +217,7 @@ class GameInfo:
 
     def supports(self, system):
         """Whether this source has anything for a system's games."""
-        return system in ("nds", "flash") or system in art.CATALOGS
+        return system in ("nds", "flash", "switch") or system in art.CATALOGS
 
     # --- skipping -----------------------------------------------------------------------------------------------
     def needs(self, item, kind, force, rom=None):

@@ -44,6 +44,7 @@ inline const std::vector<std::pair<std::string, std::vector<std::string>>>& SYST
         {"zxnext", {".nex"}},
         {"c64", {".d64", ".g64", ".d71", ".d81", ".t64", ".crt", ".prg", ".p00", ".x64"}},
         {"3ds", {".3ds", ".cci", ".cxi", ".3dsx"}},
+        {"switch", {".nro", ".nsp", ".xci"}},
         {"psp", {".iso", ".cso"}},
         {"ps2", {}},
         {"dc", {".gdi", ".cdi"}},
@@ -75,6 +76,8 @@ inline const std::map<std::string, std::string>& FOLDER_SYSTEMS() {
                                                              {"commodore", "c64"},
                                                              {"commodore 64", "c64"},
                                                              {"3ds", "3ds"},
+                                                             {"switch", "switch"},
+                                                             {"nintendo switch", "switch"},
                                                              {"psp", "psp"},
                                                              {"ps2", "ps2"},
                                                              {"dc", "dc"},
@@ -284,6 +287,11 @@ inline std::string folder_name(const fs::path& folder) {
     return t == "/" || t == "." ? "" : py_name(t);
 }
 
+// An app's file, or an archive of its parts (runtime/android_apk.py).
+inline bool is_android_suffix(const std::string& suffix) {
+    return suffix == ".apk" || suffix == ".apks" || suffix == ".xapk" || suffix == ".apkm";
+}
+
 inline std::optional<std::string> system_of_name(const std::string& name) {
     if (lower(py_name(name)) == "app.ini") {
         return std::string("apps");
@@ -291,6 +299,9 @@ inline std::optional<std::string> system_of_name(const std::string& name) {
     auto suffix = py_suffix(name);
     if (suffix == ".sh") {
         return std::string("ports");
+    }
+    if (is_android_suffix(suffix)) {
+        return std::string("android");
     }
     for (auto& [system, suffixes] : SYSTEMS()) {
         if (contains(suffixes, suffix)) {
@@ -390,14 +401,16 @@ inline std::string system_of(const fs::path& rom) {
 }
 
 inline const std::vector<std::string>& NO_CHECKPOINTS() {
-    static const std::vector<std::string> v = {"zxnext", "gw", "scummvm", "flash", "easyrpg", "mkxpz"};
+    static const std::vector<std::string> v = {"zxnext", "gw", "scummvm", "flash", "easyrpg", "mkxpz", "switch"};
     return v;
 }
 
 // play_options.engine_for
 inline std::string engine_for(const fs::path& rom) {
     auto system = system_of(rom);
-    return system == "ports" || system == "apps" ? "portmaster" : system != "nds" ? "rgds-play" : "rgds-experimental";
+    return system == "ports" || system == "apps" || system == "android" ? "portmaster"
+           : system != "nds"                                            ? "rgds-play"
+                                                                        : "rgds-experimental";
 }
 
 inline const std::vector<std::string>& FITS() {
@@ -615,7 +628,7 @@ inline void save_colour(const fs::path& data, const fs::path& rom, int palette, 
 // ---- emulator_profiles / shaders ----------------------------------------------------------------------------------
 
 inline const std::vector<int>& RGDS_SCALES() {
-    static const std::vector<int> v = {1, 2, 25, 3, 4, 5};
+    static const std::vector<int> v = {0, 1, 2, 25, 3, 4, 5}; // 0: Automatic
     return v;
 }
 

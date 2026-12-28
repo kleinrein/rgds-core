@@ -70,7 +70,8 @@ The kernel built for RG DS OS (7.2.7, its generated `.config`) has:
 
 ### The Android shelf
 
-The owner wants Android as a system in the library, with "Restart to Android" only as an extra. Proposed, nothing built:
+The owner wants Android as a system in the library, with "Restart to Android" only as an extra. The first version is built, see
+[In the menu](#in-the-menu-the-same-evening); this was the proposal:
 
 - APKs go in `roms/android` and show with their own name and icon.
 - Picking one installs it the first time, starts Android in the container and opens that app full screen. Android's own home screen stays hidden.
@@ -90,7 +91,31 @@ How it would fit together (a design; only the kernel options were checked, in ou
 | Sound | An audio HAL that writes to our ALSA device |
 | Launcher | A small helper installs the APK (`pm install`), opens it (`am start`), notices when it closes, and pauses or stops the container |
 
-First test: start such an image in the VM with 1 GB of memory and measure what is left for a game.
+### Memory test, 2026-12-25
+
+redroid Android 12 (`12.0.0-latest`, arm64) in the build VM, 1024x768, `ro.config.low_ram=true`, no swap, picture drawn in software. Run, not estimated:
+
+| State | Total | Not reclaimable (anon + kernel) |
+| --- | --- | --- |
+| Started, nothing trimmed | 684 MB, peak 795 | 516 MB |
+| Phone, Bluetooth, clock, calendar and others off | 595 MB | 409 MB |
+| Endless Tunnel running (its own share 57 MB) | 629 MB | 439 MB |
+
+- `sys.boot_completed` after 6 s the first time and 5 s from a cold cache under an 800 MB limit. The Plus will be slower.
+- Endless Tunnel held 30 fps, the display limit we set, with the limit lowered to 800, 700 (27.6 in one sample) and 600 MB. Nothing was killed. gles3jni drew correctly at 7 fps in software.
+- So a game on the Plus would have very roughly 300-400 MB before zram. That is a calculation from an assumed 750-800 MB for Android; what the Plus really has left was not measured.
+- Lower than the real thing: the VM's CPU has no 32-bit mode, so the 32-bit zygote and media services were removed. The Plus can run them, or we ship 64-bit only and lose old 32-bit APKs.
+- Not tested: GPU, sound output, touch, networking, any handheld, any commercial game, Waydroid's own Android 13.
+
+Repeat with `tools/android_container/`: `fetch.py` (729 MB; expects to sit beside a `layers/` folder), then in the VM as root `setup.sh DIR`, `only64.sh`, `boot.sh LIMIT NAME`, `watch.sh`, `game.sh`, `play.sh`, `stop.sh`. APKs must be signed. **`boot.sh` does not keep Android from changing the host's sysctls** (it cleared `kernel.modprobe` and set `vm.overcommit_memory`): save `sysctl -a` first and restore it afterwards. On the handheld this needs a real fix.
+
+### Trial kernel, 2026-12-25
+
+`os/buildroot/board/rgds/linux-android.fragment` holds the kernel options; no normal build reads it. Built in a copy of the 0.9.5 tree with `tools/android_container/` (`kprep.sh`, `kbuild.sh`, `kpack.sh`, `push.py`), it is on the owner's RG DS Plus in slot a. Slot b keeps 0.9.5.
+
+- Size: 4.5 MB more on the card, 3 MB more in an update, with both kernels' modules in the trial image.
+- On the Plus it starts, commits its trial and offers binder and BPF. Panels, touch, pad, sound cards and Wi-Fi are detected as before. Sleep, games and the original RG DS were not tried.
+- About 767 MB is available on the Plus with the launcher running, so the VM's 800 MB limit was close to the truth.
 
 ## The proof
 
@@ -173,3 +198,188 @@ What that means here:
 ## Sources
 
 Kernel and image facts: `os/buildroot`, the generated kernel `.config`, [OS.md](OS.md), [BOARD.md](BOARD.md), [PORTS.md](PORTS.md). ATL: its [README](https://gitlab.com/android_translation_layer/android_translation_layer), [build notes](https://gitlab.com/android_translation_layer/android_translation_layer/-/blob/master/doc/Build.md) and [Alpine packages](https://pkgs.alpinelinux.org/packages?name=*translation*&branch=edge&arch=aarch64). Waydroid: [system](https://sourceforge.net/projects/waydroid/files/images/system/lineage/waydroid_arm64/) and [vendor](https://sourceforge.net/projects/waydroid/files/images/vendor/waydroid_arm64/) images. redroid: [documentation](https://github.com/remote-android/redroid-doc) and [image tags](https://hub.docker.com/r/redroid/redroid/tags).
+
+## Android on the RG DS Plus, 2026-12-25
+
+redroid Android 12 runs on the Plus on the trial kernel, first hidden (the screens came later the same
+day, see below), and draws
+with the real GPU: `Mesa, Mali-G52 r1 (Panfrost), OpenGL ES 3.1 Mesa 24.0.8`. The launcher kept running beside it.
+
+| | Result |
+|---|---|
+| Download on the Plus over Wi-Fi | 729 MB in 117 s, SHA-256 checked |
+| Making the disks and unpacking | 104 s + 92 s (a ready-packed image would skip both) |
+| Start until `sys.boot_completed` | about 60 s, also the second time |
+| Endless Tunnel, in its 3D tunnel, 1024x768 | 58.9 fps over 5.5 s (cap 60), longest frame 33 ms |
+| gles3jni | draws correctly; 186 composed frames in a little over 3 s (Mac VM, software: 6.9 fps) |
+| CPU with a game running | about a third of one core |
+| Memory with a game running | 557-659 MB in all, plus 40-185 MB compressed in zram; 167-219 MB still available |
+| Temperature | 55-58 C; 79 C while the lmkd fault below was looping |
+| Host sysctls before and after | no difference |
+
+Both are small Google samples. No commercial game, 32-bit app, sound, touch, buttons or network was tried; the 32-bit
+zygote runs.
+
+This first trial's scripts and its folder on the card are gone; it runs [from the menu](#in-the-menu-the-same-evening) now.
+
+What it needed:
+
+- **Fences.** Android mounts its own `/proc`, so a read-only bind does not protect the host. `runtime/android_files/container.py` attaches cgroup BPF
+  programs instead: sysctl writes are refused except `kptr_restrict` and `mmap_rnd_*bits` (init reboots without those),
+  and only harmless devices, binder and `renderD128` open. It tests both before starting Android.
+- **Modules** loaded by the host, plus `dummy0`, and `nfnetlink_log`, which the trial kernel lacks: netd ends without it
+  and takes zygote with it. `kmods.sh` builds it without a kernel build; it is in the fragment for the next kernel.
+- **zram only for Android:** the host keeps swappiness 0; writing `120M swappiness=200` to the container's
+  `memory.reclaim` compresses its idle memory.
+
+Open faults:
+
+- `lmkd` can fall into an endless `epoll_wait` error 22 loop when memory is tight (seen once, at a 650 MB limit); a
+  restart of it helps. Cause not found.
+- SystemUI crashed in a loop on the first start (null pointer inside ART). It is disabled in the trial, and there was no
+  crash on the second start. Cause not found; if ART mishandles null pointers here, other apps could be hit too.
+- 60 s to start is long. Not looked into yet.
+
+### On the screens, the same evening
+
+Android's picture runs on the Plus's panels without a copy: a steady 60.0 fps in the tunnel, longest frame 17-20 ms, with
+the menu put aside by `session_hold.sh` and brought back afterwards.
+
+- Android starts with `androidboot.use_redroid_stream=1`; `src/android/view.c` is the receiver.
+- redroid's hwcomposer listens on `/ipc/hwcomposer.sock`. For each picture it sends 64 bytes of the gralloc handle, then
+  the dma-buf, and waits for 3 bytes. The buffers are linear RGBA, 1024x768, and go straight on a plane.
+- It needs three buffers (`ro.surface_flinger.max_frame_buffer_acquired_buffers=3`), so that the one still shown is
+  never drawn into.
+- In streaming mode redroid also starts its own `uinputd`, which ends without uinput and restarts zygote; `container.py`
+  blanks its rc file.
+- DSI-2 is the upper panel on RG DS OS, as in the rest of the system.
+
+Touch: the view grabs the real touch screen and gives Android a virtual one (`RG DS touch`). The first version was
+Flash's touch pad with a pointer. The owner found that wrong for Android games, which expect a finger where the picture
+is. The second showed the same game on both screens, which was disturbing. Now the game is on the upper screen only, and
+the lower one is a calm surface: a finger lands at the same place above, up to five fingers, with a mark above for the
+first two. A faint picture of the game to aim by fades while playing and returns a second and a half after the last
+touch. The pointer pad is behind the middle button; the others are Back and Close. `src/android/pad.h` has both.
+
+What lies still is `src/android/screens.cpp`, drawn with RG DS Play's kit (`play/src/ui`), so theme, accent, background,
+typeface and language follow Theme & display. While Android starts, the game's tile and name are above, as in the
+library, and a card with the bar and the buttons below. The touch surface is dark in either mode and has the DS touch
+screen's square tiles pressed into it (the owner liked the calm surface but wanted some texture). `preview.cpp` draws
+them all to files on the Mac: `clang++ -std=c++20 -Isrc/android -Iplay/src -Isrc src/android/{screens,preview}.cpp
+play/src/ui/{canvas,kit,look,words}.cpp -o preview && ./preview . DATA OUT_PREFIX`.
+
+### In the menu, the same evening
+
+`.apk` files in `/data/roms/android` are a system in the library, with Android's own home screen first on the shelf.
+The shelf shows only on a kernel with binder. rgds-run starts them like a two-screen port, with `runtime/android.py`:
+
+1. **Get:** the first start offers the download (729 MB; 4 GB on the card). It is unpacked while it downloads, resumes
+   after a break and is checked by its SHA-256: under 3 minutes on the Plus over Wi-Fi. Nothing but two 32 KB disk heads,
+   the view and the scripts is in the image.
+2. **Start:** about 60 s; from the button to the game 78 s cold. `sys.boot_completed` comes before the user's storage is
+   unlocked, and nothing opens until then, so it waits for `RUNNING_UNLOCKED`.
+3. **Install and open:** the package name comes from the APK's manifest; `pm install`, then `am start` with the resolved
+   activity. `monkey` never opened anything here.
+4. **Close:** Menu or the cross. A process of its own waits for the game to end, however rgds-run ends it, closes the app
+   and freezes Android. The next game then opens in seconds. After 5 minutes, or before any other game, Android stops:
+   available memory went from 216 to 753 MB when a DS game started.
+
+About 25 parts of Android that a console does not need are disabled (`NOT_NEEDED`), SystemUI among them.
+The picture connection can drop while Android is busy just after a start; the view connects again, for up to 15 s.
+
+Tried on the Plus with buttons in the real menu and a test profile: shelf, start, a tap below that pressed Play above,
+Menu, back on the same game. 60.0 fps while running, with a hitch of about 0.2 s when a picture is saved or the game opens.
+
+### Sound, 2026-12-26
+
+Android still cannot open the sound card. redroid's own driver drops all sound; `src/android/hal.c` stands before it and
+sends the sound to `/ipc/sound.sock`, where the view (`src/android/sound.c`) plays it on ALSA's default, the mix every
+game uses. So the volume keys work, and headphones and Bluetooth follow the menu's choice; Android's own volume is set
+to full. The driver is a 5 KB 32-bit file, as Android's sound service is 32-bit, and is kept built in
+`runtime/android_files/` (`tools/android_container/hal.sh`, with zig).
+
+The player takes 10 ms at a time and answers with how much is still ahead of it, which paces Android and tells it when a
+sound is really heard. Tried on the Plus with a tone (`tools/android_container/tone.c`) beside a drawing game: 14 s
+without a gap, the level that went in came out, 60 fps, volume keys, a change of output while it played, closing
+while it played. An app that keeps 80 ms ready itself is heard 130-170 ms after it writes; apps that ask for short
+buffers should be faster (not measured). The speaker is let go when Android has been silent for some seconds.
+
+Not tried: real headphones and Bluetooth, a game's own music, sleep while it plays. The microphone gives silence.
+
+### A faster start, buttons, parts, 2026-12-26
+
+A cold start of Android took 78 s and took 27 s on the Plus before SystemUI came back (below); from the menu to Endless
+Tunnel ready, 47 s with it. What held it:
+
+- 30 s of waiting for a wallpaper that is never drawn (`config_checkWallpaperAtBoot`; WindowManager gives up after 30 s).
+  `runtime/android_files/overlay.apk` (`tools/android_container/overlay.sh`) turns the check off. `cmd overlay fabricate`
+  is too late: the system server has read its resources by then.
+- The disk files were cached twice, as files on the card and again as Android's disks. With direct I/O on the loop devices
+  a start reads about 650 MB instead of 1200-1350.
+- Some 25 phone apps have no use here: `container.py` hides them (`HIDDEN`), in the layer in memory only. SystemUI has to
+  stay: without it nothing draws between the home screen and a game, the input side keeps an old list in which the
+  game's window is hidden, and a game that waits for focus before it draws (Endless Tunnel) never starts.
+
+Tried without gain: a higher memory limit during the start, and reading the largest files early.
+
+Buttons: Android gets an Xbox 360 pad of our own (`src/android/buttons.h`), as its key table has no entry for the
+handheld's D-pad and few games read its right stick. A is where the handheld says A. For games that only take touches, the
+pad key on the lower panel gives each button, the D-pad and the sticks a place in the picture; kept for each game in
+`userdata/android-buttons/`. Seen with getevent on the Plus: D-pad, A, R2, Start, and A given a place.
+
+Apps in parts (`runtime/android_apk.py`): .apks, .xapk and .apkm are installed without the parts for other processors, and
+.obb data goes where the game looks for it, from the archive or from beside the .apk. Each app's own icon becomes its
+cover (at the next start of the handheld). Seen on the Plus with an .xapk made from Endless Tunnel: both parts installed,
+the .obb in its place, the game running. No commercial split app has been tried.
+
+Start, later on 2026-12-26, tested on the Mac only and not yet measured on a handheld: one shell inside Android waits for
+the start instead of several programs every half second; finding and opening an app is one command; `svc`, a whole Java
+program, became a setting made once; modules already loaded are skipped. An unsuitable or broken APK is refused before
+Android starts. With more than 1 GB of memory a closed game keeps Android for 30 minutes instead of 5.
+
+RG DS: `rgds-android-view-480`, touch on the upper screen too, more memory for Android. Built and tested on the Mac's VM,
+not on an RG DS (its kernel needs `linux-android.fragment`).
+
+Sleep: Android has a cgroup of its own, so the runner's pause did not reach it. `PortSession::freeze` now freezes both.
+Tested on the Plus with a stand-in for the suspend itself (6 s): frozen, then on at 56 fps. Not yet with the real lid.
+
+The Plus stopped answering once (pings only, some 15 minutes): out of memory. A test had started a 3DS game outside the
+menu while Android was still kept, frozen, after its game. The menu stops Android first; the keeper now also lets go of it
+when less than 160 MB is available.
+
+To try it on the trial kernel: `tools/android_container/menu_trial.sh on` on the handheld puts the new menu over the
+installed one until a restart; `menu_test.sh` and `launch_trial.sh` run it with a test profile. Wait until the menu is
+back before borrowing the panels again: a second `session_hold.sh on` too soon saves its own waiting script as the
+session, and the menu does not return.
+
+### Into a release
+
+The owner decided on 2026-12-27 that Android goes into 0.9.4.3. `rgds_os_defconfig` now names `linux-android.fragment`
+(last, as it takes back what `linux-board.fragment` leaves out) and `BR2_PACKAGE_RGDS_ANDROID`, which builds both views
+(`os/buildroot/package/rgds-android`; compiled with the package's own commands, not yet in an image). The next build needs
+`--reconfigure`. It adds about 3 MB to an update. That kernel has `nfnetlink_log` itself; the spare modules in
+`/data/android/kmods` are only for the trial kernel.
+
+On the RG DS (2026-12-27, 640x480 panels, touch on both): the download and unpacking take about 5 minutes, the first
+start 57 s. Upper touch arrives unscaled, lower touch scaled to the game, buttons and sound work, reopening a kept Android
+takes about 4 s. The power button in a game froze Android and woke it again, with a stand-in for the real suspend.
+
+**`CONFIG_CROSS_MEMORY_ATTACH` must be on.** Without it `process_vm_readv` is ENOSYS, ART cannot turn a null pointer into
+a Java exception, and any app that relies on that dies natively. SystemUI did so in a loop, also behind a game: about half
+a core and hitches of 0.4-0.5 s. With it on the RG DS wrote no new tombstone in two cold starts and two reopenings
+(judge by date: Android keeps 50 and overwrites them), and Endless Tunnel went from
+52-54 fps with hitches to a steady 60 fps, longest frame 17-21 ms after the first five seconds. The Plus still runs the
+kernel without it. The menu-to-game time from cold went from 54 s to 39 s, together with
+`debug.sf.nobootanimation=1` and hidden system bars.
+
+`kmods/` holds modules for the first trial kernel only. `container.py` asks `modprobe` first, because a kernel of its own
+refuses them ("exports duplicate symbol").
+
+Network (2026-12-27, the Plus): works, and Android's own check calls it validated. `android_files/network.py` runs a veth
+cable to a wired `eth0`, whose settings redroid's `ipconfigstore` reads at start, and writes the NAT and filter tables itself
+(the image has no iptables). Android's name server is the handheld's end of the cable, which hands questions to whatever
+server the handheld uses at the moment. Nothing in Android reaches the handheld itself. The keeper follows the handheld to
+another network, and turns forwarding on again when a sleep reloaded the Wi-Fi driver. Android may write `net/` sysctls,
+which in its own namespace are its own; without them its IpClient gives up. IPv4 only.
+
+Not tried: the real lid, a commercial game or split app, Android's sticks in a real game.

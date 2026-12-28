@@ -2587,6 +2587,8 @@ Fills the screen from the next start of the game	次にゲームを始めたと�
 Not enough space on the card.	カードの空き容量が足りません。
 Hosting	ホスト
 No emulator for 3DS games is installed on this handheld.	この本体には3DSのゲーム用エミュレーターが入っていません。
+No emulator for Switch games is installed on this handheld.	この本体にはSwitchのゲーム用エミュレーターが入っていません。
+This game needs the keys from your own Switch. Homebrew (.nro) plays without them.	このゲームには自分のSwitchのキーが必要です。自作ソフト（.nro）はキーなしで遊べます。
 This file is for another game: {0}	これは別のゲームのファイルです: {0}
 This file is for another game.	これは別のゲームのファイルです。
 The game stopped last time with updates or mods on. Without them it starts from the title screen. Your in-game saves are kept.	前回、更新データかMODがオンの状態でゲームが止まりました。使わない場合はタイトル画面から始まります。ゲーム内のセーブは残ります。
@@ -2595,3 +2597,34 @@ The update or mods you left off with are gone. Your in-game saves are kept.	前�
 Enter text	文字を入力
 Enter a valid value to continue.	続けるには正しい値を入力してください。
 The game is waiting for text. Choose Done to continue.	ゲームが文字の入力を待っています。完了を選んでください。
+This app has nothing to open.	このアプリには開くものがありません。
+Android could not open this app.	Androidはこのアプリを開けませんでした。
+Installing	インストール中
+Android needs {0} GB free on the card.	Androidにはカードに{0} GBの空きが必要です。
+Getting Android	Androidをダウンロード中
+Connecting	接続中
+Finishing	仕上げ中
+Starting Android	Androidを起動中
+This takes about half a minute.	30秒ほどかかります。
+Android is not part of this version of RG DS OS.	このバージョンのRG DS OSにAndroidは含まれていません。
+Android could not be unpacked. Try again.	Androidを展開できませんでした。もう一度お試しください。
+The download was damaged. Try again.	ダウンロードが破損していました。もう一度お試しください。
+Android could not be unpacked. Is the card full?	Androidを展開できませんでした。カードがいっぱいではありませんか？
+Android could not be written to the card.	Androidをカードに書き込めませんでした。
+Android did not start.	Androidが起動しませんでした。
+This app is made for another kind of processor.	このアプリは別の種類のプロセッサ用です。
+This file is not a complete Android app.	このファイルは完全なAndroidアプリではありません。
+There is no room left inside Android.	Androidの中に空きがありません。
+Get Android?	Androidをダウンロードしますか？
+{0} MB to download, {1} GB on the card. Then your APK files play from here.	ダウンロード{0} MB、カードに{1} GB必要です。その後APKファイルをここから遊べます。
+The download stopped. Check the Wi-Fi, then try again.	ダウンロードが止まりました。Wi-Fiを確認してもう一度お試しください。
+Android could not install this app.	Androidはこのアプリをインストールできませんでした。
+This app needs a newer Android than 12.	このアプリには12より新しいAndroidが必要です。
+This is only a part of an app. Use a complete APK.	これはアプリの一部だけです。完全なAPKを使ってください。
+This APK is not signed, so Android refuses it.	このAPKは署名されていないため、Androidに拒否されました。
+Another version of this app is installed already.	このアプリの別のバージョンがすでにインストールされています。
+A newer version of this app is installed already.	このアプリの新しいバージョンがすでにインストールされています。
+Press a button to give it a place.	場所を決めたいボタンを押してください。
+Touch where this button should press.	このボタンが押す場所をタッチしてください。
+{0} of {1} MB	{0} / {1} MB
+Android could not be started.	Androidを起動できませんでした。

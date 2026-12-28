@@ -317,6 +317,20 @@ class PlayRuntimeTests(unittest.TestCase):
         self.assertIn("atari7800", play_options.FRAMES["tv-grey"].split(","))
         self.assertIn("atari5200", play_options.FRAMES["tv-wood"].split(","))
 
+    def test_the_n64_core_runs_microcode_its_hle_does_not_know(self):
+        # Homebrew's own RSP code: dropped, zzgunner waited forever for a frame. The patch does nothing without cxd4.
+        package = ROOT / "os/buildroot/package/libretro-mupen64plus-next"
+        self.assertRegex((package / "libretro-mupen64plus-next.mk").read_text(), r"\bLLE=1\b")
+        added = [
+            line for patch in sorted(package.glob("*.patch")) for line in patch.read_text().splitlines()
+            if line.startswith("+")
+        ]
+        for wanted in (
+            "cxd4DoRspCycles(0xffffffff);", "cxd4InitiateRSP(Rsp_Info, CycleCount);",
+            "#define AI_DRAM_ADDR_MASK UINT32_C(0xfffff8)"
+        ):
+            self.assertTrue(any(wanted in line for line in added), wanted)
+
     def test_arcade_two_monitors(self):
         roms = self.root / "roms"
         for folder in ("arcade", "MAME", "mame2003-plus"):
@@ -450,6 +464,12 @@ class PlayRuntimeTests(unittest.TestCase):
         # No states yet (docs/PLAY_CORES.md#easyrpg): the games' own saves only.
         self.assertIn("easyrpg", play_options.NO_CHECKPOINTS)
         self.assertIn("easyrpg", play_options.FRAMES["monitor"].split(","))
+
+    def test_switch_games(self):
+        for name in ("Game.nro", "roms/switch/Kart/switch/stk.nro", "Game.nsp", "Game.xci"):
+            self.assertEqual(play_options.system_of(self.root / name), "switch")
+        self.assertEqual(play_options.engine_for(self.root / "Game.nro"), play_options.PLAY_CORE)
+        self.assertIn("switch", play_options.NO_CHECKPOINTS)
 
     def test_mkxpz_game_archives(self):
         self.assertEqual(play_options.system_of(self.root / "Knight-Blade.mkxpz"), "mkxpz")
@@ -725,6 +745,26 @@ class PlayArtworkTests(unittest.TestCase):
         self.assertIn("/Nintendo%20-%20Game%20Boy%20Advance/Named_Boxarts/", url)
         self.assertIn("Mario%20Kart%20-%20Super%20Circuit%20%28Europe%29.png", url)
         self.assertEqual(meta["provider"], "Libretro")
+
+    def test_switch_homebrew_brings_its_own_name_and_cover(self):
+        import struct
+        import public_artwork as art
+        import scraper
+        jpeg = b"\xff\xd8\xff\xe0picture"
+        rom = self.root / "stk.nro"
+        table = b"ASET" + struct.pack("<IQQQQQQ", 0, 56, len(jpeg), 56 + len(jpeg), 0x4000, 0, 0)
+        card = b"SuperTuxKart".ljust(0x4000, b"\0")
+        rom.write_bytes(
+            (bytes(0x10) + b"NRO0" + struct.pack("<II", 0, 0x100)).ljust(0x100, b"\0") + table + jpeg + card
+        )
+        self.assertEqual(art.rom_identity(rom), ("switch", "SuperTuxKart", ""))
+        client = art.PublicClient("auto")
+        raw, meta = client.artwork(rom)
+        self.assertEqual((raw, meta["provider"], meta["artwork_title"]), (jpeg, "Homebrew", "SuperTuxKart"))
+        for content in (b"", b"x" * 40, rom.read_bytes()[:0x110]):  # none inside, or a copy cut short
+            rom.write_bytes(content)
+            self.assertEqual(art.rom_identity(rom)[1], "stk")
+            self.assertRaises(scraper.NotFound, client.artwork, rom)
 
     def test_a_renamed_gba_dump_is_found_by_its_game_code(self):
         import public_artwork as art

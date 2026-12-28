@@ -383,6 +383,26 @@ class RgdsRunPlanTests(unittest.TestCase):
         self.fields(f"rgds/userdata/library/{key(self.rom)}/game.ini", rgds_scale=4)
         self.plan(error="high-resolution renderer is missing")
 
+    def test_ds_automatic_resolution(self):
+        library = f"rgds/userdata/library/{key(self.rom)}/"
+        file = str(self.work / library / "scale.auto")
+
+        def scale():
+            env = self.plan()["env"]
+            self.assertEqual(env["RGDS_ACTIVE_SCALE"], env.get("RGDS_VK_SCALE", "1"))
+            return env["RGDS_ACTIVE_SCALE"], env.get("RGDS_DS_AUTO"), env.get("RGDS_DS_AUTO_FILE")
+
+        self.fields(library + "game.ini", rgds_scale=0)
+        self.assertEqual(scale(), ("2", "1", file))
+        for halves, expect in ((5, "25"), (6, "3"), (8, "4"), (4, "2"), (10, "2"), ("x", "2")):
+            self.fields(library + "scale.auto", schema=1, halves=halves)
+            self.assertEqual(scale(), (expect, "1", file))
+        self.fields(library + "game.ini", rgds_scale=3)
+        self.assertEqual(scale(), ("3", None, file))  # its own choice, and it may change to Automatic while it runs
+        self.fields(library + "game.ini", rgds_scale=0)
+        (self.template / "rgds/releases/test-build/emulators/rgds-experimental/rgds-experimental-vulkan").unlink()
+        self.assertEqual(scale(), ("1", None, None))
+
     def test_ds_profile_language_nickname_birthday_accent_and_limits(self):
         self.fields("rgds/userdata/profiles/index.ini", p1="Kid")
         (self.template / "rgds/userdata/profiles/active").write_text("p1\n")
@@ -579,6 +599,28 @@ class RgdsRunPlanTests(unittest.TestCase):
             "roms/rpgmaker/Ib.zip"
         ):
             self.plan(core="rgds-play", rom=self.play_rom(relative), prepare=False)
+
+    def test_switch(self):
+        rom = self.play_rom("roms/switch/Kart/switch/stk.nro")
+        self.plan(core="rgds-play", rom=rom, error="No emulator for Switch games")
+        self.t("eden/run.sh").write_text("#!/bin/bash\n")
+        engine = {"RGDS_SWITCH_ENGINE": str(self.work / "eden")}
+        env = self.plan(core="rgds-play", rom=rom, env=engine)["env"]
+        self.assertEqual(env["RGDS_SWITCH_CARD"], str(self.work / "roms/switch/Kart"))
+        self.assertEqual((env["RGDS_SWITCH_SIZE"], env["RGDS_NO_CHECKPOINTS"], env["RGDS_MENU_LIVE"]), ("1", "1", "1"))
+        self.assertTrue(env["HOME"].startswith(str(self.data)))
+        for name, card in (("roms/switch/loose.nro", "roms/switch"), ("roms/switch/switch/a.nro", "roms/switch")):
+            env = self.plan(core="rgds-play", rom=self.play_rom(name), env=engine)["env"]
+            self.assertEqual(env["RGDS_SWITCH_CARD"], str(self.work / card))
+        self.fields(f"rgds/userdata/library/{key(rom)}/switch.ini", size="1280x720")
+        self.fields("rgds/userdata/performance.ini", fps=1)
+        env = self.plan(core="rgds-play", rom=rom, env=engine)["env"]
+        self.assertEqual((env["RGDS_SWITCH_SIZE"], env["RGDS_FPS"]), ("3", "1"))
+        own = self.play_rom("roms/switch/Own.xci")
+        self.plan(core="rgds-play", rom=own, env=engine, error="keys from your own Switch")
+        self.t("rgds/userdata/emulators/rgds-play/switch/share/eden/keys/prod.keys").write_text("x")
+        env = self.plan(core="rgds-play", rom=own, env=engine)["env"]
+        self.assertEqual(env["RGDS_SWITCH_CARD"], env["HOME"] + "/sdmc")
 
     def test_three_ds(self):
         rom = self.play_rom(

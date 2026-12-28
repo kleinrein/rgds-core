@@ -246,6 +246,11 @@ class PublicArtworkTests(unittest.TestCase):
         self.assertNotEqual(art.title_key('Puzzle (Advance)'), art.title_key('Puzzle'))
         self.assertNotEqual(art.title_key('Puzzle 2'), art.title_key('Puzzle'))
         self.assertEqual(art.display_title('0123 - Sims 2, The (Europe) (Rev 1)'), 'The Sims 2')
+        self.assertEqual(
+            art.display_title('Grand Theft Auto - Vice City (USA) (v4.00)'), 'Grand Theft Auto - Vice City'
+        )
+        self.assertEqual(art.display_title('Puzzle (V2) (v1.1a)'), 'Puzzle')
+        self.assertEqual(art.display_title('Puzzle (V) (v1.) (Vs 2)'), 'Puzzle (V) (v1.) (Vs 2)')
 
     def test_bad_game_and_service_failure_do_not_abort_remaining_games(self):
         with tempfile.TemporaryDirectory() as folder:

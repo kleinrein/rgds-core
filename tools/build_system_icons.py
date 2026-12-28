@@ -70,7 +70,7 @@ CATALOG = [
 
 IDS = [entry[0] for entry in CATALOG]
 # Glyphs for systems that are not the stock card's (no folders to scan): PortMaster's Ports and the homebrew.
-GLYPH_ONLY = ['ports', 'homebrew']
+GLYPH_ONLY = ['ports', 'homebrew', 'android', 'switch']
 
 # A 3 x 5 label font, for the review sheet only.
 FONT = {

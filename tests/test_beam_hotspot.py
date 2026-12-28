@@ -22,6 +22,10 @@ import qr
 
 
 class HotspotTests(unittest.TestCase):
+    def enter(self, context):  # enterContext, which Python only has from 3.11
+        context.__enter__()
+        self.addCleanup(context.__exit__, None, None, None)
+
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -31,9 +35,9 @@ class HotspotTests(unittest.TestCase):
         self.status = self.session / 'port-files.ini'
         for sig in (signal.SIGTERM, signal.SIGUSR1):
             self.addCleanup(signal.signal, sig, signal.getsignal(sig))
-        self.enterContext(patch.object(WifiLink, 'RUN', self.root))
-        self.enterContext(patch.object(WifiLink, 'OWNER', self.root / 'wlan0.owner'))
-        self.enterContext(patch('beam_hotspot.shutil.which', return_value='present'))
+        self.enter(patch.object(WifiLink, 'RUN', self.root))
+        self.enter(patch.object(WifiLink, 'OWNER', self.root / 'wlan0.owner'))
+        self.enter(patch('beam_hotspot.shutil.which', return_value='present'))
 
     def test_busy_radio_is_left_alone(self):
         with patch.object(WifiLink, '_run') as run, patch.object(WifiLink, '_alive', return_value=0):

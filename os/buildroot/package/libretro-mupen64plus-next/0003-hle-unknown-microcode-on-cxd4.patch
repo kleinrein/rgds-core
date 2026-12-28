@@ -1,0 +1,58 @@
+Run microcode the HLE RSP does not know on cxd4 instead of dropping it, as the plugin's own comments intend (needs
+LLE=1). Homebrew brings its own audio mixer and graphics microcode; dropped, the RDP never finishes a frame and the
+game waits for it forever (zzgunner). Games whose microcode is known stay on the HLE. Also bounds the HLE's cache of
+known microcode.
+
+diff --git a/mupen64plus-rsp-hle/src/hle.c b/mupen64plus-rsp-hle/src/hle.c
+index 4e65113..eb38c7a 100644
+--- a/mupen64plus-rsp-hle/src/hle.c
++++ b/mupen64plus-rsp-hle/src/hle.c
+@@ -129,6 +129,10 @@ void hle_execute(struct hle_t* hle)
+ 
+     if (!match)
+     {
++        /* Homebrew without task headers keeps changing data there: start over instead of writing past the end. */
++        if (cached_ucodes->count >= CACHED_UCODES_MAX_SIZE)
++            cached_ucodes->count = 0;
++
+         info = &cached_ucodes->infos[cached_ucodes->count];
+         info->uc_start = uc_start;
+         info->uc_dstart = uc_dstart;
+diff --git a/mupen64plus-rsp-hle/src/plugin.c b/mupen64plus-rsp-hle/src/plugin.c
+index f1c7928..9b74681 100644
+--- a/mupen64plus-rsp-hle/src/plugin.c
++++ b/mupen64plus-rsp-hle/src/plugin.c
+@@ -142,9 +142,20 @@ void HleShowCFB(void* UNUSED(user_defined))
+     (*l_ShowCFB)();
+ }
+ 
++#ifdef HAVE_LLE
++/* The fallback: microcode the HLE does not know runs on cxd4, the RSP interpreter. */
++extern unsigned int CALL cxd4DoRspCycles(unsigned int Cycles);
++extern void CALL cxd4InitiateRSP(RSP_INFO Rsp_Info, unsigned int* CycleCount);
++#endif
++
+ int HleForwardTask(void* user_defined)
+ {
++#ifdef HAVE_LLE
++    cxd4DoRspCycles(0xffffffff);
++    return 0;
++#else
+     return -1;
++#endif
+ }
+ 
+ /* DLL-exported functions */
+@@ -223,9 +234,9 @@ EXPORT void CALL hleInitiateRSP(RSP_INFO Rsp_Info, unsigned int* CycleCount)
+     g_hle.hle_aud = 0;
+     
+     /* notify fallback plugin */
+-    /*if (l_InitiateRSP) {
+-        l_InitiateRSP(Rsp_Info, CycleCount);
+-    }*/
++#ifdef HAVE_LLE
++    cxd4InitiateRSP(Rsp_Info, CycleCount);
++#endif
+ }
+ 
+ EXPORT void CALL hleRomClosed(void)

@@ -2587,6 +2587,8 @@ Fills the screen from the next start of the game	Udfylder skærmen, næste gang 
 Not enough space on the card.	Ikke nok plads på kortet.
 Hosting	Er vært
 No emulator for 3DS games is installed on this handheld.	Der er ingen emulator til 3DS-spil på denne håndholdte.
+No emulator for Switch games is installed on this handheld.	Der er ingen emulator til Switch-spil på denne håndholdte.
+This game needs the keys from your own Switch. Homebrew (.nro) plays without them.	Dette spil kræver nøglerne fra din egen Switch. Homebrew (.nro) kører uden dem.
 This file is for another game: {0}	Denne fil er til et andet spil: {0}
 This file is for another game.	Denne fil er til et andet spil.
 The game stopped last time with updates or mods on. Without them it starts from the title screen. Your in-game saves are kept.	Spillet stoppede sidst med opdateringer eller mods slået til. Uden dem starter det fra titelskærmen. Dine gemte spil i spillet bevares.
@@ -2595,3 +2597,34 @@ The update or mods you left off with are gone. Your in-game saves are kept.	Opda
 Enter text	Indtast tekst
 Enter a valid value to continue.	Indtast en gyldig værdi for at fortsætte.
 The game is waiting for text. Choose Done to continue.	Spillet venter på tekst. Vælg Færdig for at fortsætte.
+This app has nothing to open.	Denne app har intet at åbne.
+Android could not open this app.	Android kunne ikke åbne denne app.
+Installing	Installerer
+Android needs {0} GB free on the card.	Android skal bruge {0} GB ledig plads på kortet.
+Getting Android	Henter Android
+Connecting	Opretter forbindelse
+Finishing	Gør færdig
+Starting Android	Starter Android
+This takes about half a minute.	Det tager omkring et halvt minut.
+Android is not part of this version of RG DS OS.	Android er ikke med i denne version af RG DS OS.
+Android could not be unpacked. Try again.	Android kunne ikke pakkes ud. Prøv igen.
+The download was damaged. Try again.	Downloaden blev beskadiget. Prøv igen.
+Android could not be unpacked. Is the card full?	Android kunne ikke pakkes ud. Er kortet fuldt?
+Android could not be written to the card.	Android kunne ikke skrives til kortet.
+Android did not start.	Android startede ikke.
+This app is made for another kind of processor.	Denne app er lavet til en anden type processor.
+This file is not a complete Android app.	Denne fil er ikke en komplet Android-app.
+There is no room left inside Android.	Der er ikke mere plads i Android.
+Get Android?	Hent Android?
+{0} MB to download, {1} GB on the card. Then your APK files play from here.	{0} MB at downloade, {1} GB på kortet. Derefter spilles dine APK-filer herfra.
+The download stopped. Check the Wi-Fi, then try again.	Downloaden stoppede. Tjek Wi-Fi, og prøv igen.
+Android could not install this app.	Android kunne ikke installere denne app.
+This app needs a newer Android than 12.	Denne app kræver en nyere Android end 12.
+This is only a part of an app. Use a complete APK.	Dette er kun en del af en app. Brug en komplet APK.
+This APK is not signed, so Android refuses it.	Denne APK er ikke signeret, så Android afviser den.
+Another version of this app is installed already.	En anden version af denne app er allerede installeret.
+A newer version of this app is installed already.	En nyere version af denne app er allerede installeret.
+Press a button to give it a place.	Tryk på en knap for at give den en plads.
+Touch where this button should press.	Tryk på skærmen, hvor knappen skal trykke.
+{0} of {1} MB	{0} af {1} MB
+Android could not be started.	Android kunne ikke startes.

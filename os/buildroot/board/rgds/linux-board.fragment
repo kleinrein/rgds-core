@@ -87,7 +87,8 @@ CONFIG_USB_STORAGE_ENE_UB6250=n
 CONFIG_BLK_DEV_SR=n
 CONFIG_BLK_DEV_RAM=n
 
-# networking: Wi-Fi, USB NCM and Bluetooth only; nothing in the OS uses a firewall, NAT or BPF
+# networking: Wi-Fi, USB NCM and Bluetooth only; only Android needs a firewall, NAT or BPF
+# (linux-android.fragment, which comes later, switches them on again)
 CONFIG_NETFILTER=n
 CONFIG_BPF_SYSCALL=n
 

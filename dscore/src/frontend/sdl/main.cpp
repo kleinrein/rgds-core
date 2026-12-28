@@ -32,6 +32,7 @@
 #include "core/cpu/jit/jit.h"
 #endif
 #include "adaptive_res.h"
+#include "auto_scale_host.h"
 
 // RG DS: -1 not yet read (DS_ADAPTIVE / video.adaptive at the first frame), else the live choice.
 static std::atomic<int> g_rgds_adaptive{-1};
@@ -2273,6 +2274,7 @@ sdl_ready:
   {
     const char* g = std::getenv("DS_GPU3D");
     const bool want = g ? std::atoi(g) != 0 : cfg.flag("video.gpu3d", false);
+    ds::sdl::AutoScaleHost::prepare();
     nds.gpu3d.renderer().set_aa(
         aa_on(cfg.str("video.aa", "false"))); // before the raster starts: its MSAA is fixed at creation
     if (want) {
@@ -2842,7 +2844,7 @@ sdl_ready:
   // thread's larger upload puts start-to-swap at 19 ms and the lead at 31)
   // every frame would start further ahead of its tick than free pacing costs,
   // and the ticks it still misses idle the game to 45 fps (27 October 2026).
-  // So: free while the lead is over 1.5 periods, locked again under 1.3; and
+  // So: free while the lead is over the limit (lead_max below); and
   // whatever the lead, a run of misses (6 in 120 frames) drops to free
   // pacing for 600 frames, since a repeated frame every third tick is worse
   // than one frame of latency.
@@ -3167,22 +3169,135 @@ sdl_ready:
   // for the ones started lazily.
   ds::place_current_thread(ds::ThreadRole::Emu);
   ds::place_foreign_threads();
-  rgds::graphics_handler = [&](int scale, bool smooth, int skip) {
+
+  // Automatic 3D resolution (auto_scale.h). Windows of half a second, judged between two frames (auto_tick).
+  struct {
+    bool on = false, log = false;
+    ds::sdl::AutoScale rules;
+    ds::sdl::AutoScaleHost host;
+    double at = 0;                      // s, the window's start
+    int frames = 0, lost = 0, flat = 0; // with 3D; of those late or not shown; frames in a row without 3D
+    bool busy = false;
+    u64 dropped[2] = {0, 0};
+  } auto_res;
+
+  const auto live_scale = [] {
+    const char* e = std::getenv("RGDS_VK_SCALE");
+    return e ? rgds::scale_or_nearest(std::atoi(e)) : 1;
+  };
+  // The resolution in force, for the menu: <control file>.scale.
+  const auto note_scale = [](int scale) {
+    const char* control = std::getenv("RGDS_CONTROL_FILE");
+    if (!control || !*control) {
+      return;
+    }
+    const std::string path = std::string(control) + ".scale", pending = path + ".pending";
+    std::ofstream out(pending, std::ios::trunc);
+    out << scale << '\n';
+    out.close();
+    if (!out || std::rename(pending.c_str(), path.c_str()) != 0) {
+      std::remove(pending.c_str());
+    }
+  };
+  const auto apply_scale = [&, note_scale](int scale, bool smooth) {
     std::string why;
     if (!nds.gpu.set_presentation(scale, smooth, &why)) {
       std::fprintf(stderr, "RG DS graphics: keeping current renderer: %s\n", why.c_str());
       return false;
+    }
+    setenv("RGDS_VK_SCALE", std::to_string(scale).c_str(), 1);
+    setenv("RGDS_3D_SMOOTH", smooth ? "1" : "0", 1);
+    note_scale(scale);
+    pacer.reset();
+    return true;
+  };
+  const auto auto_begin = [&, live_scale](bool log) {
+    const int halves = static_cast<int>(rgds::half_units(static_cast<unsigned>(live_scale())));
+    auto_res = {};
+    auto_res.on = true;
+    auto_res.log = log;
+    auto_res.at = SDL_GetTicks64() / 1000.0;
+    auto_res.rules = ds::sdl::AutoScale(halves, ds::sdl::AutoScaleHost::ceiling(), SDL_GetTicks64(),
+                                        !ds::sdl::AutoScaleHost::stored(), ds::gpu::Gpu::plus_panels());
+  };
+  const auto auto_end = [&] {
+    if (auto_res.on && !auto_res.log) {
+      ds::sdl::AutoScaleHost::store(auto_res.rules);
+    }
+    auto_res.on = false;
+  };
+  if (nds.gpu3d.renderer().hires_active()) {
+    note_scale(live_scale());
+    if (ds::sdl::AutoScaleHost::wanted()) {
+      auto_begin(!std::strcmp(std::getenv("RGDS_DS_AUTO"), "log"));
+    }
+  }
+  // Between two frames, or while the menu holds the game.
+  const auto auto_tick = [&](bool held) {
+    const Uint64 now = SDL_GetTicks64();
+    if (!auto_res.on || now / 1000.0 - auto_res.at < 0.5) {
+      return;
+    }
+    ds::sdl::AutoScale::Sample s;
+    s.halves = static_cast<int>(rgds::half_units(static_cast<unsigned>(live_scale())));
+    s.frames = held ? 0 : auto_res.frames;
+    s.lost = auto_res.lost;
+    const auto load = auto_res.host.load(now / 1000.0, s.lost && s.lost * 25 >= s.frames);
+    s.gpu_load = load.all;
+    s.gpu_top = load.top;
+    s.quiet = held || auto_res.flat >= 20;
+    s.room = ds::sdl::AutoScaleHost::room();
+    s.busy = auto_res.busy || rgds::net_live;
+    s.now_ms = now;
+    auto_res.at = now / 1000.0;
+    auto_res.frames = auto_res.lost = 0;
+    auto_res.busy = false;
+    if (auto_res.log && s.frames) {
+      std::fprintf(stderr, "auto window: %gx, lost %d of %d, gpu %.2f, top %.2f\n", s.halves / 2.0, s.lost, s.frames,
+                   s.gpu_load, s.gpu_top);
+    }
+    const int next = auto_res.rules.step(s);
+    if (!next) {
+      return;
+    }
+    bool applied = false;
+    const Uint64 from = SDL_GetPerformanceCounter();
+    if (!auto_res.log) {
+      const char* smooth = std::getenv("RGDS_3D_SMOOTH");
+      applied = apply_scale(ds::sdl::AutoScaleHost::scale_of(next), !smooth || std::atoi(smooth) != 0);
+    }
+    std::fprintf(stderr, "auto scale %gx -> %gx%s in %.0f ms: lost %d of %d, gpu %.2f, quiet %d\n", s.halves / 2.0,
+                 next / 2.0,
+                 auto_res.log ? " (log only)"
+                 : applied    ? ""
+                              : " (refused)",
+                 static_cast<double>(SDL_GetPerformanceCounter() - from) * 1e3 /
+                     static_cast<double>(SDL_GetPerformanceFrequency()),
+                 s.lost, s.frames, s.gpu_load, s.quiet ? 1 : 0);
+  };
+  rgds::graphics_handler = [&, live_scale](int scale, bool smooth, int skip) {
+    const bool automatic = scale == 0;
+    if (automatic) { // the step it is on, or the one the game settled on last time
+      const int stored = ds::sdl::AutoScaleHost::stored(), top = ds::sdl::AutoScaleHost::ceiling();
+      scale = auto_res.on
+                  ? live_scale()
+                  : ds::sdl::AutoScaleHost::scale_of(std::min(stored ? stored : ds::sdl::AutoScale::kFloor, top));
+    }
+    if (!apply_scale(scale, smooth)) {
+      return false;
+    }
+    if (!automatic) {
+      auto_end();
+    } else if (!auto_res.on) {
+      auto_begin(false);
     }
     fs_limit = skip;
     fs_left = fs_blocks = fs_drawn_run = 0;
     fs_in_skip = false;
     fs_debt_ms = 0;
     nds.gpu.set_frame_skip(false);
-    const auto value = std::to_string(scale);
-    setenv("RGDS_VK_SCALE", value.c_str(), 1);
-    setenv("RGDS_3D_SMOOTH", smooth ? "1" : "0", 1);
-    pacer.reset();
-    std::fprintf(stderr, "RG DS graphics applied: %dx, smoothing %d, frameskip %d\n", scale, smooth, skip);
+    std::fprintf(stderr, "RG DS graphics applied: %dx%s, smoothing %d, frameskip %d\n", scale,
+                 automatic ? " (automatic)" : "", smooth, skip);
     return true;
   };
   rgds::filter2d_handler = [&](int mode) {
@@ -3849,6 +3964,7 @@ sdl_ready:
       }
     }
     const bool menu_held = rgds::menu_hold();
+    auto_tick(menu_held);
     if (menu_held || (reading == 2 && reading_step <= 0)) {
       const Uint32 now = SDL_GetTicks();
       if (!holding) {
@@ -4554,10 +4670,28 @@ sdl_ready:
         }
         ++hires_wait_frames;
       }
-      if (adaptive_on && r3d.hires_active() && !(fast && ff_speed <= 0) && now_ms >= adaptive_from_ms) {
-        // What the frame cost, not its wait for a present thread held for the flip before it: that wait is free
-        // pacing's, and lower resolution would not shorten it.
-        const double cost_ms = static_cast<double>(t2 - t0) * ticks_to_ms - static_cast<double>(lane_wait_ns) / 1e6;
+      // What the frame cost, not its wait for a present thread held for the flip before it: that wait is free
+      // pacing's, and lower resolution would not shorten it.
+      const double cost_ms = static_cast<double>(t2 - t0) * ticks_to_ms - static_cast<double>(lane_wait_ns) / 1e6;
+      if (auto_res.on) {
+        const u64 dropped[2] = {display.dropped(), dual_window ? display2.dropped() : 0};
+        const bool missed = dropped[0] > auto_res.dropped[0] || dropped[1] > auto_res.dropped[1];
+        auto_res.dropped[0] = dropped[0];
+        auto_res.dropped[1] = dropped[1];
+        if (fast || limiter_off || speed_pct != 100) {
+          auto_res.busy = true;
+        }
+        if (r3d.hires_frame()) {
+          ++auto_res.frames;
+          auto_res.lost += missed || (cost_ms > frame_budget_ms && gpu_wait >= 2.0);
+          auto_res.flat = 0;
+        } else {
+          ++auto_res.flat;
+        }
+      }
+      // With Automatic the resolution goes down first; the native raster is for what 2x cannot keep up with.
+      const bool lowest = !auto_res.on || auto_res.log || live_scale() == 2;
+      if (adaptive_on && lowest && r3d.hires_active() && !(fast && ff_speed <= 0) && now_ms >= adaptive_from_ms) {
         switch (adaptive.frame(now_ms, cost_ms, frame_budget_ms, gpu_wait)) {
         case Event::Hold:
           r3d.set_hires_hold(true);
@@ -4661,7 +4795,14 @@ sdl_ready:
       // (Mario Kart at 2x with a filter: start to flip 18-23 ms locked, 28-34 free, and that hold queues the next frame
       // too). Past that the frames are too long for the lock to be worth its repeated ones.
       const double lead = lock.work_ns() + lock.band_ns();
-      if (lead > lock.period_ns() * (pace_fits ? 2.0 : 1.8)) {
+      // HD 2D's GPU pass puts a 4x game right on that limit (RG DS Plus), and the lock kept coming and going.
+      // DS_PACE_LEAD=<refreshes>: the limit, to measure it.
+      static const double lead_set = [] {
+        const char* e = std::getenv("DS_PACE_LEAD");
+        return e ? std::atof(e) : 0.0;
+      }();
+      const double lead_max = lead_set > 0.0 ? lead_set : nds.gpu.hd_rules(0) || nds.gpu.hd_rules(1) ? 2.5 : 2.0;
+      if (lead > lock.period_ns() * (pace_fits ? lead_max : lead_max - 0.2)) {
         if (pace_fits) {
           VLOG("pace: lead %.1f ms over the panel's %.1f ms; free until it shrinks\n", lead / 1e6,
                lock.period_ns() / 1e6);
@@ -4848,6 +4989,7 @@ sdl_ready:
 
   autosave_now(); // still carries the achievement progress
   flush_save();
+  auto_end();
 #if DSPERATE_CHEEVOS
   g_cheevos_state = nullptr;
   cheevos.end(); // the helper gets EOF and leaves; an unlock in flight has a moment to finish

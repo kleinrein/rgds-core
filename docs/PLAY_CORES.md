@@ -2,7 +2,7 @@
 
 Developer notes for the libretro cores in [RG DS Play](PLAY.md): what we force, patch and hook, and what not to retry. Core packages are `os/buildroot/package/libretro-*`; player-side settings are in `play/src/core/libretro_core.cpp`.
 
-[Hooks](#hooks-and-saves) · [ZX and C64](#zx-spectrum-and-commodore-64) · [Input pages](#keyboards-and-keypads) · [Mega Drive](#mega-drive) · [Arcade](#arcade) · [Atari, VB, handhelds](#other-cores) · [ScummVM](#scummvm) · [DOS and pointer](#dos-and-the-touch-pad) · [Flash](#flash) · [EasyRPG](#easyrpg) · [PS2](#playstation-2-experimental) · [Dreamcast](#dreamcast)
+[Hooks](#hooks-and-saves) · [ZX and C64](#zx-spectrum-and-commodore-64) · [Input pages](#keyboards-and-keypads) · [Mega Drive](#mega-drive) · [Arcade](#arcade) · [Atari, VB, handhelds](#other-cores) · [ScummVM](#scummvm) · [DOS and pointer](#dos-and-the-touch-pad) · [Flash](#flash) · [EasyRPG](#easyrpg) · [PS2](#playstation-2) · [Dreamcast](#dreamcast)
 
 `RGDS_PLAY_CORE_OPTIONS="key=value;key=value"` overrides core options without a rebuild; each override is logged.
 
@@ -206,7 +206,7 @@ On RG DS OS with the updated launcher and runtime, copy the resulting `mkxp-z_li
 
 RG DS Play requests up to OpenGL ES 3.1 for this core and renders directly to the panel texture when possible. KNight-Blade (XP) and Crysalis (VX Ace) passed on-device boot checks with the RG DS OS build at `cef67ec`. Longer runs with the maintainer's ARM64 CI binary at `21950fe` reached KNight-Blade's outdoor scene and confirmed movement on Crysalis's opening map. [Upstream CI build](https://github.com/white-axe/mkxp-z/actions/runs/49155249636)
 
-## PlayStation 2 (experimental)
+## PlayStation 2
 
 [Play!](https://github.com/jpd002/Play-/tree/fcca0c4ad8dc6cbc4f182194a067247a9c564f7c) uses its AArch64 JIT, high-level emulation of the BIOS and GLES 3. Buildroot installs `play_libretro.so`. Reconfigure an existing image build to pick up `BR2_PACKAGE_LIBRETRO_PLAY`.
 

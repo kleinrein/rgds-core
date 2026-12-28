@@ -25,6 +25,7 @@ from shaders import supported, SHADERS
 from integration import select_hooks, engine_libraries
 import ctr_content
 import dsiware
+import switch_game
 from profiles import device_root, is_owner, player_root
 from controls import paths as control_paths, load_profile as control_profile
 
@@ -471,8 +472,8 @@ def base_environment():
             "RGDS_MENU_EXTERNAL", "RGDS_OVERLAY_FILE", "RGDS_GAME_KEYBOARD", "RGDS_MANUAL_ROM", "RGDS_MANUAL_ART",
             "RGDS_MANUAL_FONTS", "RGDS_MANUAL_PREFERENCES", "RGDS_MANUAL_SETTINGS", "RGDS_NO_CHECKPOINTS",
             "RGDS_ENGINE_3DS", "RGDS_CTR_CONTENT", "RGDS_CTR_PLAIN", "RGDS_CHEAT_DB", "RGDS_CHEAT_DIR",
-            "RGDS_CHEAT_SHARED", "RGDS_CHEATS", "RGDS_3DS_SCALE", "RGDS_3DS_AUTO", "RGDS_3DS_AUTO_FILE",
-            "RGDS_PLAYER_NAME"
+            "RGDS_CHEAT_SHARED", "RGDS_CHEATS", "RGDS_3DS_SCALE", "RGDS_3DS_AUTO", "RGDS_3DS_AUTO_FILE", "RGDS_DS_AUTO",
+            "RGDS_DS_AUTO_FILE", "RGDS_PLAYER_NAME"
         ):
             env.pop(key, None)
     env["PATH"] = "/usr/sbin:/usr/bin:/sbin:/bin"
@@ -610,6 +611,11 @@ def settled_scale(path):
     return SCALES[quarters - 4] if 4 <= quarters < 4 + len(SCALES) else 2
 
 
+def settled_ds_scale(path):
+    """The same for a DS game (dscore's auto_scale_host.h writes it)."""
+    return {'5': 25, '6': 3, '8': 4}.get(read_fields(path).get('halves'), 2)
+
+
 def tanuki_plan(data, rom, prepare=True, engine=None, identity=None, fresh_start=False, app=None):
     """Nintendo 3DS games. Tanuki3DS is SDL3, so not on the bridge; it speaks the shared menu's files itself.
 
@@ -703,6 +709,59 @@ def tanuki_plan(data, rom, prepare=True, engine=None, identity=None, fresh_start
     return {'command': ['nice', '-n', '-5', 'sh', str(engine / 'run.sh'), str(rom)], 'cwd': str(home), 'env': env}
 
 
+# The sizes a Switch game is drawn at and Eden's setting for each (src/platform/switch_game.hpp).
+SWITCH_SIZES = {'320x180': 0, '640x360': 1, '960x540': 2, '1280x720': 3}
+
+
+def switch_card(game):
+    """The folder a homebrew game sees as its SD card: above the inner "switch", else the shelf (switch_game.hpp)."""
+    named = [folder for folder in Path(game).parents if folder.name.lower() == 'switch']
+    if not named: return Path(game).parent
+    return named[0] if len(named) == 1 else named[0].parent
+
+
+def switch_plan(app, data, rom, identity=None, prepare=True):
+    """Switch games on Eden, only ever a copy on the data partition (src/runtime/plan_impl.hpp switch_plan)."""
+    engine = switch_game.engine()
+    if not (engine / 'run.sh').is_file():
+        raise ValueError('No emulator for Switch games is installed on this handheld.')
+    from portmaster import panel_size
+    player = player_root(data)
+    home = player / 'emulators/rgds-play/switch'
+    homebrew = Path(rom).suffix.lower() == '.nro'
+    if not homebrew and not (home / 'share/eden/keys/prod.keys').is_file():
+        raise ValueError('This game needs the keys from your own Switch. Homebrew (.nro) plays without them.')
+    card = switch_card(rom) if homebrew else home / 'sdmc'
+    if prepare:
+        card.mkdir(parents=True, exist_ok=True)
+        home.mkdir(parents=True, exist_ok=True)
+    env = base_environment()
+    for name in (
+        'XDG_DATA_HOME', 'XDG_CONFIG_HOME', 'XDG_CACHE_HOME', 'SDL_VIDEODRIVER', 'SDL_RENDER_DRIVER', 'SDL_KMSDRM_FIRST'
+    ):
+        env.pop(name, None)
+    width, height = panel_size()
+    size = read_fields(player / 'library' / game_key(identity or rom) / 'switch.ini').get('size', '')
+    env.update(
+        HOME=str(home),
+        SDL_AUDIODRIVER='alsa',
+        RGDS_CORE='rgds-play',
+        RGDS_CONTROL_FILE=str(Path(data) / 'session/emulator.control'),
+        RGDS_AUTOSAVE='0',
+        RGDS_SHARED_MENU='1',
+        RGDS_MENU_LIVE='1',
+        RGDS_NO_CHECKPOINTS='1',
+        RGDS_FPS='1' if read_fields(Path(data) / 'performance.ini').get('fps') == '1' else '0',
+        RGDS_PANEL_WIDTH=str(width),
+        RGDS_PANEL_HEIGHT=str(height),
+        RGDS_SWITCH_CARD=str(card),
+        RGDS_SWITCH_SIZE=str(SWITCH_SIZES.get(size, 1)),
+        RGDS_APP=str(app),
+        RGDS_DATA=str(data)
+    )
+    return {'command': ['nice', '-n', '-5', 'bash', str(engine / 'run.sh'), str(rom)], 'cwd': str(home), 'env': env}
+
+
 # Screen filters DSCore works out itself on its direct present (no GL pass): keep in step with
 # ScreenFilter::supported() and dscore_cpu_filter() in src/runtime/plan_options.hpp.
 DSCORE_CPU_FILTERS = (21, 22)
@@ -713,6 +772,7 @@ def launch_plan(core, app, data, rom, prepare=True, identity=None, fresh_start=F
         raise ValueError("Unknown emulator: " + core)
     if core == 'rgds-play':
         from play_options import system_of
+        if system_of(identity or rom) == 'switch': return switch_plan(app, data, rom, identity, prepare)
         if system_of(identity or rom) == '3ds':
             if play_together_ticket(data, rom, take=False) and play_together_friend(data) and ctr_wireless_id(rom):
                 return tanuki_plan(data, rom, prepare=prepare, identity=identity, fresh_start=fresh_start, app=app)
@@ -768,6 +828,9 @@ def launch_plan(core, app, data, rom, prepare=True, identity=None, fresh_start=F
         except ValueError:
             scale = 1
         if scale not in RGDS_SCALES: scale = max(1, min(5, scale))
+        automatic = scale == 0
+        settled = player / 'library' / game_key(identity or rom) / 'scale.auto'
+        if automatic: scale = settled_ds_scale(settled)
         # A two-console session runs native: the hidden copy of this console draws in software, and the Vulkan
         # renderer's 3D differs from it in what a game reads back (display capture), so the two would part.
         if play_together_ticket(data, rom, take=False):
@@ -784,6 +847,9 @@ def launch_plan(core, app, data, rom, prepare=True, identity=None, fresh_start=F
             driver = RGDS_OS_PANVK
             env['PAN_I_WANT_A_BROKEN_VULKAN_DRIVER'] = '1'
         live_graphics = scale > 1 and candidate.is_file() and driver.is_file()
+        if automatic and scale > 1 and not live_graphics:
+            scale = 1  # nobody asked for high resolution by name
+            env['RGDS_ACTIVE_SCALE'] = '1'
         if scale > 1 and not live_graphics:
             raise ValueError(
                 'DSCore high-resolution renderer is missing. Install the verified Vulkan payload or select Native.'
@@ -821,6 +887,9 @@ def launch_plan(core, app, data, rom, prepare=True, identity=None, fresh_start=F
                 PANVK_KBASE_DVFS='none',
                 PANVK_KBASE_WARMUP_MS='0'
             )
+            # The file is there for a game switched to Automatic while it runs, too.
+            env['RGDS_DS_AUTO_FILE'] = str(settled)
+            if automatic: env['RGDS_DS_AUTO'] = '1'
             # Adaptive 2x drops heavy 3D stretches to native to hold 60 fps;
             # "Always sharp" turns it off. DSCore reads it once per launch. An
             # explicit DS_ADAPTIVE (benchmark A/B runs) wins, like RGDS_VK_SCALE.

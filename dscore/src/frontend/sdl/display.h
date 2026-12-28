@@ -129,6 +129,9 @@ public:
 
   static void set_frame_copier(FrameCopier* c) { copier_ = c; }
 
+  // Frames this window did not show, its present thread still busy with the one before.
+  u64 dropped() const { return dropped_; }
+
   // How long the draw_*_async calls since the last take waited for a present thread still busy with an earlier
   // frame, ns.
   static u64 take_lane_wait_ns() {

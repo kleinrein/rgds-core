@@ -14,6 +14,7 @@ from library import game_key, read_fields
 
 PAGE_LIBRARY, PAGE_LIBRARY_OPTIONS, PAGE_QUICK_MENU, PAGE_GAME_OPTIONS = 0, 6, 12, 19
 PAGE_PLAY_GRAPHICS, PAGE_SHADER_PICKER = 39, 20
+PAGE_GAME_SWITCHER = 36
 PLAY_CORE = 5
 
 # Twelve more systems for the grid tests, to make 25 with Homebrew.
@@ -95,6 +96,31 @@ class SystemsUITests(unittest.TestCase):
         report = self.run_ui('100 key A\n200 key Right\n300 key A\n400 key B\n', show_systems=True, home=1)
         self.assertTrue(report['systems_menu'])
         self.assertEqual(report['systems_selected'], 1)  # back on the Game Boy Advance tile
+
+    def test_choosing_a_system_leaves_the_search_behind(self):
+        search = '100 key A\n300 key A\n500 click 270 46\n650 text alpha\n800 key Return\n'
+        report = self.run_ui(search, show_systems=True, home=1, seconds=2)
+        self.assertEqual(report['search_query'], 'alpha')
+        self.assertEqual(report['filtered_games'], 1)
+        report = self.run_ui(
+            search + '1100 key B\n1300 key Right\n1500 key A\n', show_systems=True, home=1, seconds=3
+        )
+        self.assertFalse(report['systems_menu'])
+        self.assertEqual(report['shown_system'], 'gba')
+        self.assertFalse(report['discovery_active'])
+        self.assertEqual(report['filtered_games'], 2)  # the Game Boy Advance games, not the DS search's result
+
+    def test_a_game_from_the_switcher_starts_while_a_search_is_on(self):
+        folder = self.data / 'library' / game_key(self.nds / 'Beta.nds')
+        folder.mkdir(parents=True)
+        (folder / 'stats.ini').write_text('schema=1\nsessions=1\nseconds=60\nlast_played=2026-12-24T12:00:00\n')
+        search = '100 key A\n300 key A\n500 click 270 46\n650 text alpha\n800 key Return\n'
+        report = self.run_ui(search + '1100 joy-down 8\n1130 joy-up 8\n', show_systems=True, home=1, seconds=2)
+        self.assertEqual(report['search_query'], 'alpha')
+        self.assertEqual(report['page'], PAGE_GAME_SWITCHER)
+        report = self.run_ui(search + '1100 joy-down 8\n1130 joy-up 8\n1400 key A\n', show_systems=True, home=1, seconds=3)
+        self.assertIn('PREVIEW', report['status'])  # Beta, not a stop at the list still showing the search
+        self.assertFalse(report['discovery_active'])
 
     def test_systems_to_games_and_back_travel_with_view_animations(self):
         ui = 'schema=1\nhome_layout=carousel\nbackground=plain\nshow_systems=1\nanimations=1\nview_animations=1\n'

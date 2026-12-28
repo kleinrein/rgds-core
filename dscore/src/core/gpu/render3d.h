@@ -473,6 +473,9 @@ public:
 
   bool hires_active() const { return gpu_on_ && gpu_scale_ > 1; }
 
+  // The last frame drew polygons in high resolution.
+  bool hires_frame() const { return gpu_frame_ && gpu_scale_ > 1 && gpu_polys_; }
+
   void sync_line(const FrameRef& f, s32 y); // any thread; each call waits for one band at most (native raster only)
   // RG DS: the enhanced record of frame `f`, waiting for exactly its GPU job
   // and fence (never a later frame's). Any thread; null on a CPU frame.
@@ -563,6 +566,7 @@ private:
   u32 gpu_scale_ = 1;
   bool gpu_on_ = false;
   bool gpu_frame_ = false; // the last drawn frame went to the GPU: lean_ holds the picture, not out_[]
+  bool gpu_polys_ = false; // ... and had any
   u64 gpu_frame_seq_ = 0;  // its GPU job (FrameRef::gpu_seq)
 
   struct GpuResident {

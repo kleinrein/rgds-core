@@ -1140,15 +1140,16 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
             } else if (settings.page == Page::PlayGraphics) {
                 const bool palette = play_colour_kind() == 1;
                 const int id = play_graphics_row(i);
-                const std::array<std::string, 10> names = {"Game screen",    "Second screen",  "Bezel",
-                                                           "Shader",         "Screen colours", "Save as system default",
-                                                           "3D resolution",  "3DS controls",   "Position and borders",
-                                                           "Detail distance"};
+                const std::array<std::string, 11> names = {
+                    "Game screen",     "Second screen",      "Bezel",
+                    "Shader",          "Screen colours",     "Save as system default",
+                    "3D resolution",   "3DS controls",       "Position and borders",
+                    "Detail distance", "Internal resolution"};
                 // A choice equal to the system's default follows it: say so, and name what that is.
                 const auto shown = [&](bool follows, const std::string& name) {
                     return follows ? inherited_label(locale.text(name)) : name;
                 };
-                const std::array<std::string, 10> values = {
+                const std::array<std::string, 11> values = {
                     shown(play_fit == play_default.fit, play_fit_name(play_fit)),
                     shown(play_second == play_default.second, play_second_name(play_second, play_system())),
                     shown(play_frame == play_default.frame, play_frame_label(play_frame)),
@@ -1161,7 +1162,8 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
                     play_scale_label(),
                     "",
                     "",
-                    id == 9 ? vice_city_distance() : ""};
+                    id == 9 ? vice_city_distance() : "",
+                    id == 10 ? switch_size() : ""};
                 // A palette's row wears its second-lightest colour, so the choice shows at a glance.
                 const uint32_t tone = play::gb_palettes[play_palette].shade[1];
                 const Color dot{uint8_t(tone >> 16), uint8_t(tone >> 8), uint8_t(tone)};
@@ -1811,6 +1813,9 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
 std::string App::settings_tip(Page page) {
     if (page == Page::GameAddons) {
         return addons_tip();
+    }
+    if (page == Page::Graphics) {
+        return settings.focus == 0 ? "Automatic picks the sharpest picture the game can keep up with." : "";
     }
     if (page == Page::PlayGraphics) {
         return play_graphics_row(settings.focus) == 6 && engine_3ds_has("auto-scale")

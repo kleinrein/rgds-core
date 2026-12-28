@@ -581,6 +581,9 @@ inline std::pair<std::string, std::vector<fs::path>> game_saves(const fs::path& 
         if (system == "3ds") {
             return {system, {data / (TANUKI + "/savedata"), data / (TANUKI + "/extdata")}};
         }
+        if (system == "switch") {
+            return {system, {data / "emulators/rgds-play/switch/share/eden/nand/user/save"}};
+        }
         if (system == "ps2") {
             auto cards = data / "emulators/rgds-play/home/Play Data Files/vfs";
             return {system, {cards / "mc0", cards / "mc1", ps2_cards(data)}};

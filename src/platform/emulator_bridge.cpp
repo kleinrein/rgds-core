@@ -1806,7 +1806,7 @@ void tick(bool graphics_safe = false) {
                             : nullptr;
                     bool valid =
                         std::sscanf(command.c_str(), "graphics:%d:%d:%d%c", &scale, &smooth, &skip, &extra) == 3 &&
-                        ((scale >= 1 && scale <= 5) || scale == 25) && smooth >= 0 && smooth <= 1 && skip >= 0 &&
+                        ((scale >= 0 && scale <= 5) || scale == 25) && smooth >= 0 && smooth <= 1 && skip >= 0 &&
                         skip <= 3;
                     if (valid && apply) {
                         pending_graphics_token = id;
@@ -2042,7 +2042,7 @@ void tick(bool graphics_safe = false) {
         pending_graphics_token.clear();
         bool ok = apply && apply(pending_graphics_scale, pending_graphics_smooth, pending_graphics_skip);
         if (ok) {
-            scaled_3d = pending_graphics_scale > 1;
+            scaled_3d = pending_graphics_scale != 1; // 0: Automatic, 2x to 4x
             graphics_texture_changed(scaled_3d || scaled_2d);
         }
         answer(ok ? "graphics-applied" : "graphics-failed");

@@ -1,0 +1,73 @@
+diff --git a/src/services/gsp.c b/src/services/gsp.c
+index 7809e9f..5022732 100644
+--- a/src/services/gsp.c
++++ b/src/services/gsp.c
+@@ -269,6 +269,12 @@ void gsp_handle_command(E3DS* s) {
+                 for (int i = 0; i < 4; i++) {
+                     u32 yoff =
+                         s->services.gsp.lcdfbs[screen].d[i].vaddr - addrout;
++                    // Flipped, the hardware starts at the last line, found with the input's width. A
++                    // game that crops as well (Tales of the Abyss, 256 to 240) moves its output
++                    // address back by the difference, so this is the whole screen and not an offset.
++                    if (vflip && (flags & BIT(2)) && win > wout && !scalemode && hout &&
++                        yoff == (u32) (hout - 1) * (win - wout) * fmtBpp[fmtout])
++                        yoff = 0;
+                     yoff /= wout * fmtBpp[fmtout];
+                     if (yoff < hout) {
+                         gpu_display_transfer(&s->gpu, vaddr_to_paddr(addrin),
+diff --git a/src/video/renderer_gl.c b/src/video/renderer_gl.c
+index 3905408..c153af3 100644
+--- a/src/video/renderer_gl.c
++++ b/src/video/renderer_gl.c
+@@ -2219,10 +2219,12 @@ void gpu_gl_display_transfer(GPU* gpu, u32 paddr, int yoffdst, bool scalex,
+     int yoff = yoffsrc + yoffdst;
+ 
+     int srcX0 = 0;
+-    int srcY0 = (fb->height - (SCREEN_WIDTH(screenid) << scaley) - yoff) *
++    // Signed: a transfer can start above the framebuffer (Tales of the Abyss). The heights are u32
++    // and the scale is a float, so without the casts a small negative row became four billion.
++    int srcY0 = ((int) fb->height - (SCREEN_WIDTH(screenid) << scaley) - yoff) *
+                 render_scale();
+     int srcX1 = (SCREEN_HEIGHT << scalex) * fb_xscale(fb);
+-    int srcY1 = (fb->height - yoff) * render_scale();
++    int srcY1 = ((int) fb->height - yoff) * render_scale();
+     if (screenid == SCREEN_TOP && srcY0 >= 0) tall_look(srcX1, srcY0, srcY1 - srcY0);
+     int dstX0 = 0;
+     int dstY0 = vflip ? SCREEN_WIDTH(screenid) * render_scale() : 0;
+@@ -2657,7 +2659,8 @@ void gpu_gl_texture_copy(GPU* gpu, u32 srcpaddr, u32 dstpaddr, u32 size,
+             dsttex->etcnative = false;
+             tex_shadow_drop(dsttex);
+             glCopyTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 0,
+-                             (srcfb->height - dsttex->height - yoff) *
++                             // signed: Metroid: Samus Returns copies 400 rows into a texture of 512
++                             ((int) srcfb->height - (int) dsttex->height - yoff) *
+                                  render_scale(),
+                              dsttex->width * fb_xscale(srcfb),
+                              dsttex->height * render_scale(), 0);
+@@ -3717,7 +3720,7 @@ static void load_texture(GPU* gpu, FragConfig* fcfg, int id, TexUnitRegs* regs,
+             // previously we copied the depth into the red color in the fs
+             // but that drops precision from 24 to 8 bit
+             glCopyTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, 0,
+-                             (fb->height - tex->height) * render_scale(),
++                             ((int) fb->height - (int) tex->height) * render_scale(),
+                              tex->width * fb_xscale(fb),
+                              tex->height * render_scale(), 0);
+             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_MODE,
+@@ -3731,7 +3734,7 @@ static void load_texture(GPU* gpu, FragConfig* fcfg, int id, TexUnitRegs* regs,
+             // so this can be emulated by just providing the original depth
+             // buffer
+             glCopyTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, 0,
+-                             (fb->height - tex->height) * render_scale(),
++                             ((int) fb->height - (int) tex->height) * render_scale(),
+                              tex->width * fb_xscale(fb),
+                              tex->height * render_scale(), 0);
+             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_MODE, GL_NONE);
+@@ -3776,7 +3779,7 @@ static void load_texture(GPU* gpu, FragConfig* fcfg, int id, TexUnitRegs* regs,
+             }
+         } else {
+             glCopyTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 0,
+-                             (fb->height - tex->height) * render_scale(),
++                             ((int) fb->height - (int) tex->height) * render_scale(),
+                              tex->width * fb_xscale(fb),
+                              tex->height * render_scale(), 0);
+         }

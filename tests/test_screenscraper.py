@@ -339,6 +339,17 @@ class ScreenScraperTests(unittest.TestCase):
         cue = self.rom("Crash (USA).cue", b'FILE "Crash.bin" BINARY')
         self.assertEqual(screenscraper.game_entry(cue, "psx"), (cue.name, cue.stat().st_size, ""))
 
+    def test_a_ps2_disc_is_asked_for_in_the_ps2_list_and_takes_its_title(self):
+        folder = self.root / "games/ps2"
+        folder.mkdir()
+        rom = folder / "Grand Theft Auto - Vice City (USA) (v4.00).iso"
+        rom.write_bytes(bytes(0x200))
+        title = "Grand Theft Auto: Vice City"
+        fake = FakeClient({rom.name: dict(JEU, noms=[{"region": "us", "text": title}])})
+        _, meta = screenscraper.ScreenScraperClient(fake, FakePublic()).artwork(rom)
+        self.assertEqual((fake.calls[0][1]["systemeid"], fake.calls[0][1]["romnom"]), (58, rom.name))
+        self.assertEqual((meta["provider"], meta["artwork_title"]), ("ScreenScraper", title))
+
     def test_odd_entries_in_a_reply_do_not_break_the_details(self):
         jeu = dict(JEU, genres=["x", None], classifications=["x", {"type": "PEGI", "text": "3"}], synopsis=[7])
         fields, synopses = screenscraper.information(jeu, ("eu",))

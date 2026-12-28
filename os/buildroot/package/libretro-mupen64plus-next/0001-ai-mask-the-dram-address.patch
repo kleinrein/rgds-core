@@ -1,0 +1,73 @@
+The audio interface's DRAM address register is 24 bits: mask it, as the PI, SI and SP already do. Homebrew writes the
+uncached pointer itself (0xA0096C38), which indexed 2.6 GB past RDRAM and crashed at the first sound (FissionFailure64,
+zzgunner). Samples past the installed RDRAM are left out.
+
+diff --git a/mupen64plus-core/src/device/rcp/ai/ai_controller.c b/mupen64plus-core/src/device/rcp/ai/ai_controller.c
+index c494f5c..7dd6a5d 100644
+--- a/mupen64plus-core/src/device/rcp/ai/ai_controller.c
++++ b/mupen64plus-core/src/device/rcp/ai/ai_controller.c
+@@ -36,6 +36,24 @@
+ #define AI_STATUS_FULL UINT32_C(0x80000000)
+ 
+ 
++/* The AI's DRAM address register is 24 bits wide and its length register 18, both in doublewords: a game may write a
++ * KSEG0/KSEG1 pointer as it is, and the hardware drops the segment. */
++#define AI_DRAM_ADDR_MASK UINT32_C(0xfffff8)
++#define AI_LEN_MASK UINT32_C(0x3fff8)
++
++/* Hands samples of the current DMA to the audio backend; what lies past the installed RDRAM is left out. */
++static void push_dma_samples(struct ai_controller* ai, uint32_t offset, uint32_t size)
++{
++    size_t start = (size_t)(ai->fifo[0].address & AI_DRAM_ADDR_MASK) + offset;
++
++    if (start >= ai->ri->rdram->dram_size)
++        return;
++    if (size > ai->ri->rdram->dram_size - start)
++        size = (uint32_t)(ai->ri->rdram->dram_size - start);
++
++    ai->iaout->push_samples(ai->aout, (unsigned char*)ai->ri->rdram->dram + start, size);
++}
++
+ static uint32_t get_remaining_dma_length(struct ai_controller* ai)
+ {
+     unsigned int* next_ai_event;
+@@ -104,15 +122,15 @@ static void fifo_push(struct ai_controller* ai)
+ 
+     if (ai->regs[AI_STATUS_REG] & AI_STATUS_BUSY)
+     {
+-        ai->fifo[1].address = ai->regs[AI_DRAM_ADDR_REG];
+-        ai->fifo[1].length = ai->regs[AI_LEN_REG] & ~UINT32_C(7);
++        ai->fifo[1].address = ai->regs[AI_DRAM_ADDR_REG] & AI_DRAM_ADDR_MASK;
++        ai->fifo[1].length = ai->regs[AI_LEN_REG] & AI_LEN_MASK;
+         ai->fifo[1].duration = duration;
+         ai->regs[AI_STATUS_REG] |= AI_STATUS_FULL;
+     }
+     else
+     {
+-        ai->fifo[0].address = ai->regs[AI_DRAM_ADDR_REG];
+-        ai->fifo[0].length = ai->regs[AI_LEN_REG] & ~UINT32_C(7);
++        ai->fifo[0].address = ai->regs[AI_DRAM_ADDR_REG] & AI_DRAM_ADDR_MASK;
++        ai->fifo[0].length = ai->regs[AI_LEN_REG] & AI_LEN_MASK;
+         ai->fifo[0].duration = duration;
+         ai->regs[AI_STATUS_REG] |= AI_STATUS_BUSY;
+ 
+@@ -175,8 +193,7 @@ void read_ai_regs(void* opaque, uint32_t address, uint32_t* value)
+         if (*value < ai->last_read)
+         {
+             unsigned int diff = ai->fifo[0].length - ai->last_read;
+-            unsigned char *p = (unsigned char*)&ai->ri->rdram->dram[ai->fifo[0].address/4];
+-            ai->iaout->push_samples(ai->aout, p + diff, ai->last_read - *value);
++            push_dma_samples(ai, diff, ai->last_read - *value);
+             ai->last_read = *value;
+         }
+     }
+@@ -229,8 +246,7 @@ void ai_end_of_dma_event(void* opaque)
+     if (ai->last_read != 0)
+     {
+         unsigned int diff = ai->fifo[0].length - ai->last_read;
+-        unsigned char *p = (unsigned char*)&ai->ri->rdram->dram[ai->fifo[0].address/4];
+-        ai->iaout->push_samples(ai->aout, p + diff, ai->last_read);
++        push_dma_samples(ai, diff, ai->last_read);
+         ai->last_read = 0;
+     }
+ 

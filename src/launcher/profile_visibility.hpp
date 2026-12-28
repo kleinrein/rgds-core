@@ -30,7 +30,7 @@ inline bool game_visible(const VisibilityRules& rules, const std::string& key, c
         return false;
     }
     // Apps go by permission first, then by the rating their app.ini gives (runtime/apps.py writes it to info.ini).
-    if (rules.restricted && system == "apps" && !rules.allow_apps) {
+    if (rules.restricted && (system == "apps" || system == "android") && !rules.allow_apps) {
         return false;
     }
     const auto forced = rules.overrides.find(key);

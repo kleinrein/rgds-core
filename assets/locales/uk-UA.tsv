@@ -2587,6 +2587,8 @@ Fills the screen from the next start of the game	Заповнить екран �
 Not enough space on the card.	На картці недостатньо місця.
 Hosting	Хост
 No emulator for 3DS games is installed on this handheld.	На цій консолі немає емулятора для ігор 3DS.
+No emulator for Switch games is installed on this handheld.	На цій консолі немає емулятора для ігор Switch.
+This game needs the keys from your own Switch. Homebrew (.nro) plays without them.	Цій грі потрібні ключі з вашої власної Switch. Homebrew (.nro) працює без них.
 This file is for another game: {0}	Цей файл для іншої гри: {0}
 This file is for another game.	Цей файл для іншої гри.
 The game stopped last time with updates or mods on. Without them it starts from the title screen. Your in-game saves are kept.	Минулого разу гра зупинилася з увімкненими оновленнями або модами. Без них гра почнеться з титульного екрана. Ігрові збереження залишаться.
@@ -2595,3 +2597,34 @@ The update or mods you left off with are gone. Your in-game saves are kept.	Он
 Enter text	Введіть текст
 Enter a valid value to continue.	Введіть правильне значення, щоб продовжити.
 The game is waiting for text. Choose Done to continue.	Гра чекає на текст. Виберіть «Готово», щоб продовжити.
+This app has nothing to open.	У цьому застосунку нічого відкривати.
+Android could not open this app.	Android не зміг відкрити цей застосунок.
+Installing	Встановлення
+Android needs {0} GB free on the card.	Android потребує {0} ГБ вільного місця на картці.
+Getting Android	Завантаження Android
+Connecting	Підключення
+Finishing	Завершення
+Starting Android	Запуск Android
+This takes about half a minute.	Це займе близько пів хвилини.
+Android is not part of this version of RG DS OS.	Android не входить до цієї версії RG DS OS.
+Android could not be unpacked. Try again.	Не вдалося розпакувати Android. Спробуйте ще раз.
+The download was damaged. Try again.	Завантажений файл пошкоджено. Спробуйте ще раз.
+Android could not be unpacked. Is the card full?	Не вдалося розпакувати Android. Картка заповнена?
+Android could not be written to the card.	Не вдалося записати Android на картку.
+Android did not start.	Android не запустився.
+This app is made for another kind of processor.	Цей застосунок створено для іншого типу процесора.
+This file is not a complete Android app.	Цей файл не є повним застосунком Android.
+There is no room left inside Android.	В Android не залишилося місця.
+Get Android?	Завантажити Android?
+{0} MB to download, {1} GB on the card. Then your APK files play from here.	Завантаження {0} МБ, на картці {1} ГБ. Після цього файли APK запускаються звідси.
+The download stopped. Check the Wi-Fi, then try again.	Завантаження зупинилося. Перевірте Wi-Fi і спробуйте ще раз.
+Android could not install this app.	Android не зміг встановити цей застосунок.
+This app needs a newer Android than 12.	Цьому застосунку потрібен Android, новіший за 12.
+This is only a part of an app. Use a complete APK.	Це лише частина застосунку. Використайте повний APK.
+This APK is not signed, so Android refuses it.	Цей APK не підписано, тому Android його відхиляє.
+Another version of this app is installed already.	Уже встановлено іншу версію цього застосунку.
+A newer version of this app is installed already.	Уже встановлено новішу версію цього застосунку.
+Press a button to give it a place.	Натисніть кнопку, щоб задати їй місце.
+Touch where this button should press.	Торкніться місця, яке має натискати ця кнопка.
+{0} of {1} MB	{0} з {1} МБ
+Android could not be started.	Не вдалося запустити Android.

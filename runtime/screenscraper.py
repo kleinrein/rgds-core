@@ -37,6 +37,7 @@ SYSTEMS = {
     "n64": 14,
     "nds": 15,
     "3ds": 17,
+    "switch": 225,
     "gg": 21,
     "segacd": 20,
     "sg": 109,
@@ -63,6 +64,7 @@ SYSTEMS = {
     "gw": 52,
     "arcade": 75,
     "psx": 57,
+    "ps2": 58,
     "psp": 61,
     "dc": 23,
     "c64": 66,
@@ -106,7 +108,7 @@ MANUAL_LIMIT = 64 * 1024**2
 MANUAL_FREE_RESERVE = 1024**3
 # No manual is fetched for these, whose games cannot show one, and nothing is remembered, so a build that reads them
 # fetches theirs. DS is fetched ahead of its reading mode (the owner's choice, docs/MANUALS.md#how-it-works).
-NO_MANUALS = ("3ds", "gw")
+NO_MANUALS = ("3ds", "gw", "switch")
 
 
 def game_entry(path, system):

@@ -1685,15 +1685,19 @@ u64 Gpu::snapshot_start(u32* const dst[2], const u32* const src[2], const u32 wo
   return snap_.start(dst, async);
 }
 
-void Gpu::fit_panel(int scale) {
+bool Gpu::plus_panels() {
   static const bool plus = [] {
     std::ifstream f("/proc/device-tree/compatible", std::ios::binary);
     const std::string s((std::istreambuf_iterator<char>(f)), {});
     return s.find("rg-ds-plus") != std::string::npos;
   }();
+  return plus;
+}
+
+void Gpu::fit_panel(int scale) {
   const char* e = std::getenv("RGDS_PANEL_WIDTH");
   const unsigned half =
-      rgds::panel_half_for(plus, e ? std::atoi(e) : 0, scale, filter2d() > int(rgds::Filter2D::Sharp));
+      rgds::panel_half_for(plus_panels(), e ? std::atoi(e) : 0, scale, filter2d() > int(rgds::Filter2D::Sharp));
   if (half == rgds::panel_half()) {
     return;
   }

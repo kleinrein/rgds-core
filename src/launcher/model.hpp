@@ -59,8 +59,8 @@ struct SystemInfo {
     std::initializer_list<const char*> folder_extensions = {};
 };
 
-inline const std::array<SystemInfo, 42>& systems() {
-    static const std::array<SystemInfo, 42> list = {{
+inline const std::array<SystemInfo, 44>& systems() {
+    static const std::array<SystemInfo, 44> list = {{
         {"nds", "Nintendo DS", "DS", {".nds", ".dsi", ".srl", ".cia"}}, // .srl and .cia: DSiWare (runtime/dsiware.py)
         {"gba", "Game Boy Advance", "GBA", {".gba"}},
         {"gbc", "Game Boy Color", "GBC", {".gbc"}},
@@ -86,7 +86,9 @@ inline const std::array<SystemInfo, 42>& systems() {
          {".tap", ".m3u"}},
         // Tanuki3DS (emulators.tanuki_plan); a .cia elsewhere is DSiWare
         {"3ds", "Nintendo 3DS", "3DS", {".3ds", ".cci", ".cxi", ".3dsx"}, {".cia"}},
-        {"ps2", "PlayStation 2 (experimental)", "PS2", {}, {".iso", ".cso", ".isz", ".chd", ".cue", ".elf"}},
+        // Eden from the data partition (plan_impl.hpp switch_plan): .nro is homebrew, .nsp and .xci need the owner's keys
+        {"switch", "Nintendo Switch", "NSW", {".nro", ".nsp", ".xci"}},
+        {"ps2", "PlayStation 2", "PS2", {}, {".iso", ".cso", ".isz", ".chd", ".cue", ".elf"}},
         {"psp", "PlayStation Portable", "PSP", {".iso", ".cso"}, {".pbp", ".chd"}},
         {"dc", "Dreamcast", "DC", {".gdi", ".cdi"}, {".chd", ".cue", ".m3u"}},     // Flycast
         {"coleco", "ColecoVision", "COLECO", {".col", ".cv"}, {".rom", ".bin"}},   // Gearcoleco
@@ -122,6 +124,8 @@ inline const std::array<SystemInfo, 42>& systems() {
         // EasyRPG: RPG Maker 2000/2003 games, each a folder holding RPG_RT.ldb (scan_system), or a zipped one
         {"easyrpg", "EasyRPG", "RPG", {".ldb", ".easyrpg"}, {".zip"}},
         {"mkxpz", "RPG Maker XP / VX / VX Ace", "RPG", {".mkxpz"}},
+        // Android apps in the container (runtime/android.py), with Android itself pinned first
+        {"android", "Android", "APK", {".apk", ".apks", ".xapk", ".apkm"}},
         {"ports", "Ports", "PORT", {".sh"}}, // PortMaster ports: the scripts in its ports folder
         // Apps (docs/APPS.md): a folder with an app.ini each, started like a port; the Sound toy is pinned first
         {"apps", "Apps", "APP", {}},
@@ -210,6 +214,8 @@ inline const GamesFolder* games_folder(const std::string& name) {
         {"commodore", "c64", ""},
         {"commodore 64", "c64", ""},
         {"3ds", "3ds", ""},
+        {"switch", "switch", ""},
+        {"nintendo switch", "switch", ""},
         {"psp", "psp", ""},
         {"ps2", "ps2", ""},
         {"dc", "dc", ""},
@@ -304,6 +310,7 @@ inline const GamesFolder* games_folder(const std::string& name) {
         {"wswanc", "wonderswan", ""},
         {"gameandwatch", "gw", ""},
         {"scummvm", "scummvm", ""},
+        {"android", "android", ""},
         {"easyrpg", "easyrpg", ""},
         {"mkxpz", "mkxpz", ""},
         {"rpgmaker", "easyrpg", ""},
@@ -416,6 +423,21 @@ inline bool has_touch_controller(const std::string& system) {
            system == "atari7800" || system == "atari5200";
 }
 
+// A dump's version tag, lower case: v2, v4.00, v1.1a.
+inline bool version_tag(const std::string& tag) {
+    const auto digit = [&](size_t at) {
+        return at < tag.size() && tag[at] >= '0' && tag[at] <= '9';
+    };
+    if (tag.empty() || tag[0] != 'v' || !digit(1)) {
+        return false;
+    }
+    size_t at = 1;
+    while (digit(at) || (at < tag.size() && tag[at] == '.' && digit(at + 1))) {
+        at++;
+    }
+    return at == tag.size() || (at + 1 == tag.size() && tag[at] >= 'a' && tag[at] <= 'z');
+}
+
 inline std::string library_title(std::string name) {
     // Remove recognized dump tags, retaining meaningful parenthetical titles.
     for (size_t at = 0; (at = name.find('(', at)) != std::string::npos;) {
@@ -435,7 +457,8 @@ inline std::string library_title(std::string name) {
             "usa",     "europe", "japan",       "world",          "australia",   "canada", "france",
             "germany", "italy",  "spain",       "korea",          "china",       "taiwan", "norway",
             "denmark", "sweden", "netherlands", "united kingdom", "scandinavia", "russia", "ndsi enhanced"};
-        if (language || tag.rfind("rev ", 0) == 0 || std::find(regions.begin(), regions.end(), tag) != regions.end()) {
+        if (language || tag.rfind("rev ", 0) == 0 || version_tag(tag) ||
+            std::find(regions.begin(), regions.end(), tag) != regions.end()) {
             name.erase(at, end - at + 1);
         } else {
             at = end + 1;
@@ -817,8 +840,8 @@ inline std::vector<Game> scan_system(const std::vector<fs::path>& roots, const s
                 bool wanted = ext == ".3dsx";
                 if (!homebrew_only) {
                     const bool archive = is_archive(entry.path());
-                    wanted = (archive && !ports && system != "ps2") || listed(info.extensions, ext) ||
-                             listed(info.folder_extensions, ext);
+                    wanted = (archive && !ports && system != "ps2" && system != "android") ||
+                             listed(info.extensions, ext) || listed(info.folder_extensions, ext);
                     // An extension the system shares counts here when no other system's folder claims the file.
                     wanted = wanted && (archive || system_for_path(entry.path()) == info.id);
                 }

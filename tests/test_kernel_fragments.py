@@ -4,6 +4,7 @@ the old settings, and Kconfig itself can override a line (DW HDMI, selected by R
 docs/BOARD.md#kernel-config."""
 import sys, tempfile, unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
@@ -32,6 +33,7 @@ def kernel_config(wanted):
 class KernelFragmentsTest(unittest.TestCase):
     def output(self, tmp, fragments_line=None, kernel=None, base_line=None):
         out = Path(tmp)
+        out.mkdir(exist_ok=True)
         line = fragments_line or next(
             l for l in DEFCONFIG.splitlines() if l.startswith('BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES=')
         )
@@ -42,8 +44,8 @@ class KernelFragmentsTest(unittest.TestCase):
             (out / 'build/linux-custom/.config').write_text(kernel)
         return out
 
-    def test_the_defconfig_names_both_fragments_and_they_exist(self):
-        self.assertEqual([f.name for f in FRAGMENTS], ['linux-rgds.fragment', 'linux-board.fragment'])
+    def test_the_defconfig_names_the_fragments_and_they_exist(self):
+        self.assertEqual([f.name for f in FRAGMENTS], ['linux-rgds.fragment', 'linux-board.fragment', 'linux-android.fragment'])
         for fragment in FRAGMENTS:
             self.assertTrue(fragment.is_file(), fragment)
 
@@ -58,12 +60,31 @@ class KernelFragmentsTest(unittest.TestCase):
 
     def test_a_kernel_built_before_the_board_trim_is_caught(self):
         wanted = settings()
-        old = dict(wanted, CONFIG_XFS_FS='y', CONFIG_NETFILTER='y')
+        old = dict(wanted, CONFIG_XFS_FS='y', CONFIG_KALLSYMS_ALL='y')
         with tempfile.TemporaryDirectory() as tmp:
             drift = own_os_build.kernel_config_drift(self.output(tmp, kernel=kernel_config(old)))
         self.assertIn('CONFIG_XFS_FS=n (built: y)', drift)
-        self.assertIn('CONFIG_NETFILTER=n (built: y)', drift)
+        self.assertIn('CONFIG_KALLSYMS_ALL=n (built: y)', drift)
         self.assertEqual(len(drift), 2)
+
+    def test_the_android_fragment_takes_back_what_the_board_trim_left_out(self):
+        line = next(l for l in DEFCONFIG.splitlines() if l.startswith('BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES='))
+        name = 'linux-android.fragment'
+        with_android = line if name in line else line[:-1] + f' $(BR2_EXTERNAL_RGDS_PATH)/board/rgds/{name}"'
+        defconfig = DEFCONFIG.replace(line, with_android)
+        wanted = {}
+        for fragment in own_os_build.kernel_fragments(defconfig):
+            wanted.update(l.split('=', 1) for l in fragment.read_text().splitlines() if l.startswith('CONFIG_'))
+        self.assertEqual(wanted['CONFIG_NETFILTER'], 'y')
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(own_os_build, 'ROOT', Path(tmp)):
+            board = Path(tmp, 'os/buildroot/board/rgds')
+            board.mkdir(parents=True)
+            Path(tmp, 'os/buildroot/configs').mkdir()
+            Path(tmp, 'os/buildroot/configs/rgds_os_defconfig').write_text(defconfig)
+            for fragment in (ROOT / 'os/buildroot/board/rgds').glob('linux-*.fragment'):
+                (board / fragment.name).write_text(fragment.read_text())
+            out = self.output(Path(tmp, 'out'), fragments_line=with_android, kernel=kernel_config(wanted))
+            self.assertEqual(own_os_build.kernel_config_drift(out), [])
 
     def test_a_symbol_the_kernel_lacks_counts_as_off(self):
         wanted = settings()

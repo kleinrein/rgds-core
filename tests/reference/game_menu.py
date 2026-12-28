@@ -356,9 +356,8 @@ class GameMenu:
         for path in (
             self.request, self.status, self.trigger, self.home_trigger, self.game_menu_trigger, self.block,
             Path(str(self.control) + '.cheats'), Path(str(self.control) + '.net'), Path(str(self.control) + '.manual'),
-            Path(str(self.control) + '.companion'),
-            self.folder / 'game-menu.wake', self.folder / 'game-menu.audio-sleep',
-            self.folder / 'game-menu.audio-sleep.ready'
+            Path(str(self.control) + '.companion'), Path(str(self.control) + '.scale'), self.folder / 'game-menu.wake',
+            self.folder / 'game-menu.audio-sleep', self.folder / 'game-menu.audio-sleep.ready'
         ):
             path.unlink(missing_ok=True)
         # Load the pause path's modules while the engine boots, not on the
@@ -1538,7 +1537,7 @@ class GameMenu:
             return False
         if self.core != 'rgds-experimental' or not (scale in RGDS_SCALES and 0 <= smooth <= 1 and 0 <= skip <= 3):
             return False
-        if (scale > 1) == self.launch_hires:
+        if (scale != 1) == self.launch_hires:
             return False
         try:
             path = self.player / 'library' / game_key(self.rom) / 'game.ini'

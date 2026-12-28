@@ -17,6 +17,7 @@ import ctr_content
 import dsiware
 from fields import write_fields
 from library import game_key
+import switch_game
 from play_options import SYSTEMS, FOLDER_EXTENSIONS
 from port_files import serve, Handler, Refused, clean_parts, free_bytes, mount_type, FAT_LIMIT, SPARE_BYTES
 from profiles import player_root
@@ -49,6 +50,7 @@ LABELS = dict(
     pcecd='PC Engine CD',
     sms='Master System',
     arcade='Arcade',
+    switch='Nintendo Switch',
     **{'3ds': 'Nintendo 3DS'}
 )
 
@@ -162,6 +164,7 @@ def choices(parts, game=None):
         if ext[1:] in formats.split(): return [kind]
     options = []
     for system, formats in GAMES.items():
+        if system == 'switch' and not switch_game.engine().is_dir(): continue  # no image has it
         if ext in formats + FOLDER_EXTENSIONS.get(system, ()) or ext in ('.zip', '.7z'):
             shelf = 'sms' if system in ('gg', 'sg') else system
             if shelf not in options: options.append(shelf)

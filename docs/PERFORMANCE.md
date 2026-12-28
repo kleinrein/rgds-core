@@ -46,6 +46,7 @@ score see [IMPECCABLE.md](IMPECCABLE.md); 3DS numbers are in [3DS.md](3DS.md).
 | `DS_JIT_CHURN` | Recompiler invalidations and retranslations |
 | `DS_RENDERER_SYNC` | Presents on the emulator thread |
 | `DS_RGDS_SINK` | Forces the video sink (`renderer` or `auto`) |
+| `DS_PACE_LEAD=<refreshes>` | How long a frame may take, start to swap, before the display lock lets go: 2.5 with HD 2D, else 2 |
 | `DS_PACE=free` / `display` | Free-running pacer or display phase lock; `DS_PACE_BAND=<ms>` sets the starting margin |
 | `DS_FRAME_EDGE=vblank` | Frames end at line 192 (the launcher's default) |
 | `DS_ADAPTIVE=0` | No native fallback in heavy 3D |

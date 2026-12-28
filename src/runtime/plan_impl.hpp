@@ -5,6 +5,7 @@
 #include "plan_options.hpp"
 #include "ps2_engine.hpp"
 #include "../platform/ctr_wireless.hpp"
+#include "../platform/switch_game.hpp"
 #include "../launcher/pocket_native.hpp"
 
 #include <poll.h>
@@ -500,6 +501,8 @@ inline Env base_environment() {
                                   "RGDS_3DS_SCALE",
                                   "RGDS_3DS_AUTO",
                                   "RGDS_3DS_AUTO_FILE",
+                                  "RGDS_DS_AUTO",
+                                  "RGDS_DS_AUTO_FILE",
                                   "RGDS_PLAYER_NAME"};
     for (auto it = env.begin(); it != env.end();) {
         auto& key = it->first;
@@ -798,6 +801,12 @@ inline std::string settled_scale(const fs::path& file) {
                : "2";
 }
 
+// emulators.settled_ds_scale: the same for a DS game (dscore's auto_scale_host.h writes it).
+inline long long settled_ds_scale(const fs::path& file) {
+    const auto halves = parse_int(get(read_fields(file), "halves", "4"));
+    return halves == 5 ? 25 : halves == 6 ? 3 : halves == 8 ? 4 : 2;
+}
+
 // emulators.tanuki_plan: 3DS games on Tanuki3DS (SDL3, not on the bridge; it speaks the shared menu's files itself).
 inline Plan tanuki_plan(const fs::path& app, const fs::path& data, const fs::path& rom, bool prepare,
                         const fs::path& identity_in, bool fresh_start) {
@@ -909,6 +918,67 @@ inline Plan tanuki_plan(const fs::path& app, const fs::path& data, const fs::pat
     }
     Plan plan;
     plan.command = {"nice", "-n", "-5", "sh", S(*engine / "run.sh"), S(rom)};
+    plan.cwd = S(home);
+    plan.env = env;
+    return plan;
+}
+
+namespace ports { // plan_ports.hpp
+inline std::pair<long long, long long> panel_size(const fs::path& drm);
+}
+
+// The installed Switch engine: only ever a copy on the data partition, no image carries one. RGDS_SWITCH_ENGINE names
+// one in tests.
+inline std::optional<fs::path> switch_engine() {
+    const fs::path folder = getenv_opt("RGDS_SWITCH_ENGINE").value_or("/data/rgds/engines/eden");
+    return is_file(folder / "run.sh") ? std::optional<fs::path>(folder) : std::nullopt;
+}
+
+// Switch games on Eden: like Tanuki3DS a program of its own that speaks the shared menu's files itself. It keeps no
+// checkpoints (play_options.NO_CHECKPOINTS). Its settings, console storage and SD card belong to the profile.
+inline Plan switch_plan(const fs::path& app, const fs::path& data, const fs::path& rom, const fs::path& identity,
+                        bool prepare) {
+    const auto engine = switch_engine();
+    if (!engine) {
+        throw LaunchError("No emulator for Switch games is installed on this handheld.");
+    }
+    const auto player = player_root(data);
+    const auto home = player / "emulators/rgds-play/switch";
+    if (py_suffix_lower(rom) != ".nro" && !is_file(home / "share/eden/keys/prod.keys")) {
+        throw LaunchError("This game needs the keys from your own Switch. Homebrew (.nro) plays without them.");
+    }
+    // Homebrew keeps its files on the SD card it came as; a game from the shop gets a card of the profile's own
+    const auto card = py_suffix_lower(rom) == ".nro" ? switch_game::card_folder(rom) : home / "sdmc";
+    if (prepare) {
+        make_dirs(card);
+        make_dirs(home); // the plan's working folder
+    }
+    auto env = base_environment();
+    for (auto key : {"XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "SDL_VIDEODRIVER", "SDL_RENDER_DRIVER",
+                     "SDL_KMSDRM_FIRST"}) {
+        env.erase(key);
+    }
+    env["HOME"] = S(home);
+    env["SDL_AUDIODRIVER"] = "alsa";
+    env["RGDS_CORE"] = "rgds-play";
+    env["RGDS_CONTROL_FILE"] = S(data / "session/emulator.control");
+    env["RGDS_AUTOSAVE"] = "0";
+    env["RGDS_SHARED_MENU"] = "1";
+    env["RGDS_MENU_LIVE"] = "1";
+    env["RGDS_NO_CHECKPOINTS"] = "1";
+    env["RGDS_FPS"] = get(read_fields(data / "performance.ini"), "fps") == "1" ? "1" : "0";
+    const auto [width, height] = ports::panel_size("/sys/class/drm");
+    env["RGDS_PANEL_WIDTH"] = std::to_string(width);
+    env["RGDS_PANEL_HEIGHT"] = std::to_string(height);
+    env["RGDS_SWITCH_CARD"] = S(card);
+    const auto chosen = read_fields(player / "library" / game_key(identity) / switch_game::settings_file);
+    env["RGDS_SWITCH_SIZE"] =
+        std::to_string(switch_game::sizes[switch_game::size_index(get(chosen, "size", ""))].setting);
+    // the shared keyboard (rgds-launcher --game-keyboard) for a game's text entry
+    env["RGDS_APP"] = S(app);
+    env["RGDS_DATA"] = S(data);
+    Plan plan;
+    plan.command = {"nice", "-n", "-5", "bash", S(*engine / "run.sh"), S(rom)};
     plan.cwd = S(home);
     plan.env = env;
     return plan;
@@ -1070,6 +1140,9 @@ inline Plan launch_plan(const std::string& core, const fs::path& app, const fs::
         }
         return tanuki_plan(app, data, rom, prepare, identity_in, fresh_start);
     }
+    if (core == PLAY_CORE && system_of(identity) == "switch") {
+        return switch_plan(app, data, rom, identity, prepare);
+    }
     if (retired_core(core)) {
         throw LaunchError(core + " is retired; DSCore plays DS games.");
     }
@@ -1118,6 +1191,11 @@ inline Plan launch_plan(const std::string& core, const fs::path& app, const fs::
         if (std::find(RGDS_SCALES.begin(), RGDS_SCALES.end(), scale) == RGDS_SCALES.end()) {
             scale = std::max(1LL, std::min(5LL, scale));
         }
+        const bool automatic = scale == 0;
+        const auto settled = player / "library" / key / "scale.auto";
+        if (automatic) {
+            scale = settled_ds_scale(settled);
+        }
         // a two-console session runs native: the hidden copy draws in software and must not part from this one
         if (play_together_ticket(data, rom, false)) {
             scale = 1;
@@ -1133,6 +1211,10 @@ inline Plan launch_plan(const std::string& core, const fs::path& app, const fs::
             env["PAN_I_WANT_A_BROKEN_VULKAN_DRIVER"] = "1";
         }
         bool live_graphics = scale > 1 && is_file(candidate) && is_file(driver);
+        if (automatic && scale > 1 && !live_graphics) {
+            scale = 1; // nobody asked for high resolution by name
+            env["RGDS_ACTIVE_SCALE"] = "1";
+        }
         if (scale > 1 && !live_graphics) {
             throw LaunchError(
                 "DSCore high-resolution renderer is missing. Install the verified Vulkan payload or select "
@@ -1159,6 +1241,11 @@ inline Plan launch_plan(const std::string& core, const fs::path& app, const fs::
             env["PANVK_ATOM_STRIDE"] = "56";
             env["PANVK_KBASE_DVFS"] = "none";
             env["PANVK_KBASE_WARMUP_MS"] = "0";
+            // the file is there for a game switched to Automatic while it runs, too
+            env["RGDS_DS_AUTO_FILE"] = S(settled);
+            if (automatic) {
+                env["RGDS_DS_AUTO"] = "1";
+            }
             // adaptive 2x drops heavy 3D stretches to native to hold 60 fps; an explicit DS_ADAPTIVE wins
             if (!env_has(env, "DS_ADAPTIVE")) {
                 env["DS_ADAPTIVE"] = std::to_string(tuning.rgds_adaptive);

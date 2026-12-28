@@ -286,8 +286,9 @@ inline Outcome run_once(std::string core, const fs::path& app, const fs::path& d
     std::unique_ptr<GameMenu> menu;
     std::unique_ptr<MenuInput> inputs;
     EngineLog engine_log(data, core, {}, app.string());
-    // PortMaster itself is a tool, not a game: no playtime, so it never shows in Recents or Last played.
-    bool counted = core != "portmaster" || !(sup::py_name(original_rom.string()) == "PortMaster.sh" &&
+    // PortMaster itself, or Android, is a tool, not a game: no playtime, so it never shows in Recents or Last played.
+    const auto tool = sup::py_name(original_rom.string());
+    bool counted = core != "portmaster" || !((tool == "PortMaster.sh" || tool == "Android.apk") &&
                                              sup::folder_name(original_rom.parent_path()) == "entry");
     auto totals = playtime(player, original_rom);
     long long accumulated = totals.first, sessions = totals.second;
@@ -404,7 +405,8 @@ inline Outcome run_once(std::string core, const fs::path& app, const fs::path& d
             atomic_write(trying, content + "\n"); // still there at the next start: the game stopped at once
         }
         boost = std::make_unique<PowerBoost>(app, data, PowerBoost::wanted(plan));
-        gpu_load = std::make_unique<GpuProfiling>(env_get(plan.env, "RGDS_3DS_AUTO") == "1");
+        gpu_load = std::make_unique<GpuProfiling>(env_get(plan.env, "RGDS_3DS_AUTO") == "1" ||
+                                                  env_has(plan.env, "RGDS_DS_AUTO_FILE"));
         engine_log.command = plan.command;
         engine_log.cwd = plan.cwd;
         auto overlay =
@@ -449,6 +451,9 @@ inline Outcome run_once(std::string core, const fs::path& app, const fs::path& d
         }
         check_interrupt();
         release_launcher_display(handoff);
+        if (!port_runner::is_android(original_rom)) {
+            port_runner::stop_android(app);
+        }
         {
             auto wanted = plan.display.empty() ? std::string("wayland") : plan.display;
             // Twice a GPU reset under a starting KMS engine: this game goes back to Weston.

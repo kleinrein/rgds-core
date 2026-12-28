@@ -141,6 +141,12 @@ class EmulatorSettingsUiTests(unittest.TestCase):
         self.run_ui(self.row(4, 'A', 'Down', 'A'), 'rgds-experimental')  # from 2.5x, one row down is 3x
         self.assertEqual(read_fields(self.game)['rgds_scale'], '3')
 
+    def test_resolution_picker_offers_automatic(self):
+        self.run_ui(self.row(4, 'A', 'Up', 'A'), 'rgds-experimental')  # above Native
+        self.assertEqual(read_fields(self.game)['rgds_scale'], '0')
+        self.run_ui(self.row(4, 'A', 'Down', 'A'), 'rgds-experimental')
+        self.assertNotIn('rgds_scale', read_fields(self.game))
+
     def test_graphics_tile_controls_resolution_smoothing_and_returns_to_game_menu(self):
         # Resume -> Save slots -> across to the new Graphics tile.
         graphics = ['Down', 'Right', 'Right', 'A']

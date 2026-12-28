@@ -11,7 +11,7 @@ In the game menu under **Graphics**, or in Game options before launch.
 
 | Row | Saved as | Values |
 | --- | --- | --- |
-| 3D resolution | `rgds_scale` | 1 (Native, default), 2, 25 (2.5x, the 640x480 panel itself), 3, 4, 5 |
+| 3D resolution | `rgds_scale` | 0 (Automatic), 1 (Native, default), 2, 25 (2.5x, the 640x480 panel itself), 3, 4, 5 |
 | 3D edges | `rgds_smooth` | 1 Smooth (default), 0 Sharp |
 | 2D scaling | `rgds_2d` | 0 Off (default), 3 Crisp, 4 HD, 5 HD soft |
 | Heavy 3D scenes | `rgds_adaptive` | 1 Adaptive (default), 0 Always sharp |
@@ -23,6 +23,28 @@ In the game menu under **Graphics**, or in Game options before launch.
   filtered by it.
 - **Adaptive** drops heavy GPU stretches to native 3D for a few seconds to hold 60 fps. `DS_ADAPTIVE` in the
   environment overrides the per-game choice.
+
+### Automatic resolution
+
+**Automatic** lowers the 3D resolution one step when the game loses pictures because the graphics processor is full,
+and goes up again when there is room. It is a choice, not the default.
+
+- The steps are 2x, 2.5x, 3x and 4x. The RG DS Plus skips 3x: its 1024x768 panels take 4x whole, and 3x costs its
+  graphics processor no less. 5x is never picked. Battery saver stops at 2.5x.
+- **The first time you play a game** it starts at 2x and also goes up while you play, one step after every 10 seconds
+  without a lost picture. This ends with the first step down.
+- **After that** it only goes up while the menu is open or no 3D is shown, and waits longer each time.
+- **Heavy 3D scenes: Adaptive** still drops to native 3D, but only when 2x is too much as well.
+- The next start begins where the last one ended, once 3D has been shown for a minute (`scale.auto` in the game's
+  library folder). Choosing a number turns Automatic off. **Running now** shows the resolution in use.
+- It does nothing during fast forward and local wireless, or without the driver's load counters. The launcher turns
+  those on (`profiling`) for games above Native.
+
+A change holds the picture for about 0.1 s (66-149 ms on the RG DS Plus). The rules are in `auto_scale.h`, their test
+in `dscore/tests/auto_scale_test.cpp`. `RGDS_DS_AUTO=log` keeps the resolution and logs each half second instead.
+
+Tested on the RG DS Plus on 25 December 2026 with Mario Kart DS and HD: 2x to 4x in 25 s, down to 2x and then native
+with the graphics processor held at 200 MHz. Not yet tested on the RG DS.
 
 ### 2D scaling
 
@@ -103,6 +125,16 @@ Without the wait more frames are dropped and they reach the panels later. Mario 
 | 4x | 3/3% | 3/8% | 35/36 ms | 47/48 ms |
 
 `DS_PRESENT_FINISH=0` or `1` overrides it.
+
+The display lock may keep a frame up to 2.5 refreshes with HD on (2 without). At 2 a 4x game sat right on the limit
+and the lock was on for 30% of the frames. Same race, 4x, 11 s runs, two each, on 25 December 2026:
+
+| Limit | Frames locked | Skipped | Frame start to flip, top/bottom |
+| --- | ---: | ---: | ---: |
+| 2 | 27-31% | 3-5% | 37-39 / 36-40 ms |
+| 2.5 | 85-92% | 3-3.4% | 30-34 / 33-35 ms |
+
+`DS_PACE_LEAD` overrides it.
 
 Without CPU rules (another producer, a paused frame) the bridge's extra GPU pass only smooths; it draws no outlines. HD needs the SDL renderer sink; on the direct present it shows plain pixels. SDL's desktop OpenGL renderer
 crashes in the HD draw (the RG DS uses GLES2).

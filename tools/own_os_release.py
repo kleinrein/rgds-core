@@ -45,16 +45,18 @@ FLASHER_ASSETS = ('RG-DS-Flasher-Windows.exe', 'RG-DS-Flasher-macOS.zip', 'RG-DS
 
 
 def package(build, out):
-    """RG-DS-OS-<build>.zip from the last own_os_build; the squashfs is stored (it is compressed already)."""
+    """RG-DS-OS-<build>.zip from the last own_os_build.
+
+    The squashfs is deflated too: its LZ4 still gives up 13%, and 0.9.5 stored was over MAX_PACKAGE, which the
+    handhelds already out there enforce. Every release reads it through zipfile, so they all take it.
+    """
     archive = out / f'RG-DS-OS-{build}.zip'
     files = {}
     with zipfile.ZipFile(archive, 'w') as z:
         for name in PAYLOAD:
             source = BUILD / name
             files[name] = hashlib.sha256(source.read_bytes()).hexdigest()
-            z.write(
-                source, f'{build}/{name}', zipfile.ZIP_STORED if name == 'rootfs.squashfs' else zipfile.ZIP_DEFLATED
-            )
+            z.write(source, f'{build}/{name}', zipfile.ZIP_DEFLATED)
         manifest = dict(schema=1, build=build, target=TARGET, dtbs=list(DTBS), files=files)
         z.writestr(f'{build}/manifest.json', json.dumps(manifest, indent=2, sort_keys=True) + '\n')
     with zipfile.ZipFile(archive) as z:

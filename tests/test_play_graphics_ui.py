@@ -58,6 +58,16 @@ class PlayGraphicsUiTests(unittest.TestCase):
     def play_ini(self):
         return read_fields(self.data / 'library' / game_key(self.rom) / 'play.ini')
 
+    def test_switch_game_has_only_its_resolution(self):
+        # No checkpoints and no rewind: Resume and Screenshot on top, Graphics below Screenshot.
+        rom = self.root / 'Kart.nro'
+        rom.write_bytes(b'')
+        opened = '200 key Right\n400 key Down\n600 key A\n900 key A\n'
+        self.run_menu(opened + '1200 key Down\n1400 key Down\n1600 key A\n', rom=rom, system='switch')
+        chosen = read_fields(self.data / 'library' / game_key(rom) / 'switch.ini')
+        self.assertEqual(chosen, {'size': '1280x720'})
+        self.assertFalse((self.data / 'library' / game_key(rom) / 'play.ini').exists())
+
     def test_3d_resolution_choices(self):
         # Enter Graphics and open the 3DS resolution picker. Each new menu
         # starts on the previous saved choice. The last goes back to the default, Automatic, which this engine

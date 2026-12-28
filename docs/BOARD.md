@@ -88,7 +88,7 @@ In `board/rgds/linux-patches`; the numeric prefix sets the order. They are appli
 | `7-rgds-0001` | DSI can probe asynchronously | Both |
 | `7-rgds-0002` | VOP2 starts both video ports in step | Both |
 
-The RK817 boot check uses the board’s own capacity table. Patch 010 skips the voltage comparison after a failed read or outside the 3.00–4.35 V design range. It uses the saved estimate if the counter read also fails. The cap has a ten-percentage-point tolerance and allows 100 mV of sag while the battery carries the load. Patch 011 applies it with a charger connected too, without the sag allowance while the battery takes charge: a battery too flat to start the handheld only boots on a charger. This is a heuristic. Cold and aged packs can sag more. After changing kernel patches, apply them to the cached kernel tree and run `linux-rebuild`, or start with a clean kernel tree. An incremental image build alone can reuse an old kernel.
+The RK817 boot check uses the board’s own capacity table. Patch 010 skips the voltage comparison after a failed read or outside the 3.00–4.35 V design range. It uses the saved estimate if the counter read also fails. The cap has a ten-percentage-point tolerance and allows 100 mV of sag while the battery carries the load. Patch 011 applies it with a charger connected too, without the sag allowance while the battery takes charge: a battery too flat to start the handheld only boots on a charger. Patch 012 is the opposite check, for a charge the gauge missed while the handheld was off: it raises a percentage more than 20 points below what the voltage proves, after taking off 50 mV under load or 200 mV per amp while charging. A smaller gap waits for the next rested reading. This is a heuristic. Cold and aged packs can sag more. After changing kernel patches, apply them to the cached kernel tree and run `linux-rebuild`, or start with a clean kernel tree. An incremental image build alone can reuse an old kernel.
 
 ## Device trees
 
@@ -148,8 +148,11 @@ U-Boot uses the `quartz64-a-rk3566` defconfig, `uboot-rgds.fragment` and these p
 | `005` | I/O domains set per board in `preboot`, not from Quartz64's tree |
 | `006` | SD card at the real 50 MHz (the controller halves its input clock) |
 | `007` | LZ4 built with `-O2` and alignment, so unpack time does not depend on code layout |
+| `008` | A charger plugged in while off: amber LED for 3 s, charging set as Linux sets it, then off again; the power key wins |
 
 The fragment drops EFI, network, USB, PCI, NVMe, SCSI and SPI flash, scans only for extlinux, keeps no environment, and adds the FAT [boot counter](OTA.md#what-an-update-does) (limit 3).
+
+**Charging while off** works with no LED, because the LEDs are Linux's. `001` turns the handheld off again when a charger started it. Without that option it starts on every charger and cannot stay off on one (tried on the Plus, 2026-12-25). `008` was tried on the Plus on 2026-12-25: amber for 3 s, stays off, and the power key starts it with the charger in. It is not yet tried on the RG DS. Only the charging port does this, not OTG.
 
 **Updates never write U-Boot.** It reaches a handheld through a flashed card or `own_os_push.py --uboot`, and serves both slots, so a broken one means rewriting the card. To restore a saved copy with the card in a computer:
 
