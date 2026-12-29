@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run every driver test in this folder with the optimisations on, with each switched off, and with both
-switched off. The two debug variables are taken out of the inherited environment first, so each setting
-is exactly what its label says. Qualifies a driver only on a Mali Bifrost GPU with Panfrost: elsewhere the
+switched off. The two debug variables and PAN_TILER_HIERARCHY_MASK are taken out of the inherited environment
+first, so each setting is exactly what its label says and the driver selects its own tiler levels. Qualifies a driver only on a Mali Bifrost GPU with Panfrost: elsewhere the
 driver-log checks are skipped and the run is a smoke test of the programs themselves. See README.md.
 
 usage: python3 run_all.py [thread rounds, default 20]"""
@@ -11,9 +11,11 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TESTS = (
-    'ubo_push_uploads.py', 'ubo_push_late_start.py', 'bifrost_late_opts.py', 'buffer_ranges.py', 'ubo_push_threads.py'
+    'ubo_push_uploads.py', 'ubo_push_late_start.py', 'bifrost_late_opts.py', 'buffer_ranges.py',
+    'tiler_sparse_passes.py', 'ubo_push_threads.py'
 )
 SWITCHES = ('PAN_MESA_DEBUG', 'BIFROST_MESA_DEBUG')
+CLEARED = SWITCHES + ('PAN_TILER_HIERARCHY_MASK', )
 SETTINGS = (
     {}, {
         'PAN_MESA_DEBUG': 'noubopush'
@@ -27,7 +29,7 @@ SETTINGS = (
 
 
 def environment(setting):
-    base = {name: value for name, value in os.environ.items() if name not in SWITCHES}
+    base = {name: value for name, value in os.environ.items() if name not in CLEARED}
     return dict(base, **setting)
 
 
