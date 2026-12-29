@@ -396,7 +396,7 @@ alone 1.0%). Retraining steps and traps: `os/buildroot/package/mesa3d-panfrost/p
 
 ### Mesa driver patches
 
-Package patches 0003 to 0008 on Mesa 25.0.7, and two PanVK patches. Measured on the Mali-G52 in Performance mode,
+Package patches 0003 to 0009 on Mesa 25.0.7, and two PanVK patches. Measured on the Mali-G52 in Performance mode,
 uncapped. "Stock" is the library the image had before these patches. Percentages are frames per second.
 
 | Patch | What it changes |
@@ -406,19 +406,25 @@ uncapped. "Stock" is the library the image had before these patches. Percentages
 | 0005 cache lock | A lookup in an empty shader cache skips the file lock |
 | 0006, 0007 compiler | Loop rotation, compare-and-branch fusion, product factoring, branch threading |
 | 0008 uniform buffers | Constant-offset reads from small uniform buffers become pushed constants |
+| 0009 sparse passes | A render pass of fewer than seven vertices keeps the coarse bin sizes: on the G52 the two coarsest that cover the framebuffer |
 | PanVK empty range | An indexed draw of only restart indices draws nothing |
 | PanVK short indices | The index search of a draw of up to 16,384 indices is spread over up to 64 lanes |
 
-The GLES library with all six patches and the retrained profile, against stock:
+The GLES library with patches 0003 to 0009 and the retrained profile, against stock:
 
-- A Quake II lighting view: frame time 8.47 → 6.89 and 8.35 → 6.93 ms in two runs (+22.8%, +20.6%); 8.26 and
-  8.24 ms with the two switches below off.
-- A native Super Mario 64 port: frame time 5.77 → 4.57 ms in four runs.
-- Wipeout Pure, against the same library with `PAN_TILER_HIERARCHY_MASK=0x03`: 1.9% slower at 480×272 (between
-  3.3% and 0.5%, six pairs) and 5.8% faster at 960×544.
-- Two scenes that were not opened until the patches were final: Ridgeline (Dreamcast homebrew in Flycast with its
-  render thread off) frame time 30.3 → 21.4 ms with the same pictures; SuperTuxKart's Sand Track 17.6 → 18.7 fps
-  on GLES and, with the two PanVK patches, 24.3 → 38.6 fps on Vulkan, each with the same pictures.
+- A Quake II lighting view: frame time 8.30 → 6.91 and 8.31 → 6.92 ms in two runs (+20.1%, +20.0%). With the two switches below off, 8.25
+  and 8.24 ms on the earlier build of 0009 described below, where the same view took 6.93 ms with them on.
+- A native Super Mario 64 port: frame time 5.78 → 4.59 ms in four runs.
+- Wipeout Pure, against the same library with `PAN_TILER_HIERARCHY_MASK=0x03`: 2.4% slower at 480×272 (between
+  3.1% and 1.7%, six pairs) and 5.9% faster at 960×544 (six pairs; 6.0% in the five whose pictures match).
+- Two scenes that were not opened until patches 0003 to 0008 were final: Ridgeline (Dreamcast homebrew in Flycast
+  with its render thread off) frame time 30.4 → 21.3 ms with the same pictures. SuperTuxKart's Sand Track on GLES:
+  the four frames with the race on screen 36.8 → 15.8 ms each, and 17.5 → 18.8 fps over the timed frames of the
+  36-frame run, most of which are loading. With the two PanVK patches, 24.3 → 38.6 fps on Vulkan over 175 frames, same pictures.
+
+Wipeout Pure, Ridgeline and Sand Track on GLES were measured on an earlier build of 0009, before it gained its
+checks for a forced mask and for GPUs it does not apply to. Quake II and the Mario port were measured on both builds and differ
+by 0.2% or less.
 
 An earlier build of the series, without the locking in 0004 and without `PAN_TILER_HIERARCHY_MASK`; not repeated on
 the final library:
@@ -438,11 +444,25 @@ What the tiler patch costs. Before it the G52 used the two coarsest bin sizes th
 1024 px at 1280×960, 128 and 256 px at 480×272); with it the sizes are 32 and 2048 px.
 
 - Every bin of the 32 px level costs about 40 to 55 ns in a render pass that draws anything, used or not: 1,200
-  bins at 1280×960. One covering triangle per pass took 1.694 → 1.788 ms there, 0.618 → 0.635 ms at 640×480 and
-  0.427 → 0.430 ms at 480×272. A program that draws a few large triangles in many passes pays this and gains
-  nothing: the GLMark scenes, and part of Wipeout Pure at 480×272, which issues ten passes a frame.
+  bins at 1280×960. Before 0009 one covering triangle per pass took 1.694 → 1.788 ms there, 0.618 → 0.635 ms at
+  640×480 and 0.427 → 0.430 ms at 480×272. A program that draws a few large triangles in many passes pays this and
+  gains nothing: the GLMark scenes before 0009, and part of Wipeout Pure at 480×272, which issues ten passes a
+  frame.
 - 1500 triangles of one size per pass at 960×544 took 77% less time at 16 px, 40% less at 64 px, 2% less at
   128 px and 5% more at 256 px.
+
+Patch 0009 takes that cost away from a pass whose draws add up to fewer than seven vertices, instances included:
+a triangle or a quad. Such a pass gets the bin sizes used before the tiler patch.
+
+- One covering triangle per pass is given the mask that `PAN_TILER_HIERARCHY_MASK=0x03` gives; the device test
+  reads it back. Each run times five groups of 300 passes. By the fastest group, median of eight runs, the pass
+  costs the same as with `0x03` forced at 1280×960, 0.1% more at 960×544 and 640×480 and 1.0% more at 480×272;
+  with `0x82` forced it costs 1.8%, 2.1%, 1.7% and 9.5% more. The middle group is less steady: -0.6%, +1.7%,
+  +11.7% and -0.7% by default, +1.3%, +2.5%, +2.5% and +3.1% with `0x82`. 1500 triangles of 16 px per pass keep
+  their gain (77% less time). The GLMark scenes were not run again.
+- It does not recover Wipeout Pure at 480×272, whose passes draw more than that.
+- Against the library with 0003 to 0008, on the earlier build of 0009, the games stay inside their spread: the Quake II view 0.3% and 0.2%
+  slower, the Mario port's frame 0.4% slower (between 1.0% faster and 1.8% slower).
 
 Switches and limits:
 
