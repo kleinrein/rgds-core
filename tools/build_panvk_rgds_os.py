@@ -9,6 +9,8 @@ readback needs (Mesa 25.0, the image's GL driver, has none), in the Lima builder
 tools/own_os_build.py puts it in the image as /usr/lib/rgds-panvk, and runtime/emulators.py uses it on RG DS OS. Bifrost is not a conformant PanVK target, so it needs PAN_I_WANT_A_BROKEN_VULKAN_DRIVER=1.
 PATCHES are applied to the extracted release: tools/engine_patches/panvk-direct-indexed.patch gives JM
 vkCmdDrawIndexed a direct path behind PANVK_DIRECT_INDEXED=1 (off by default, so DSCore and PPSSPP are unchanged).
+panvk-empty-index-range.patch makes an indexed draw whose indices are all restart markers a null draw.
+panvk-short-indices.patch searches the indices of draws of up to 16,384 indices across up to 64 GPU lanes.
 
   build_panvk_rgds_os.py [--jobs N]
 """
@@ -32,7 +34,11 @@ OPTIONS = [
     '-Dvalgrind=disabled', '-Dzstd=disabled', '-Dxmlconfig=disabled', '-Dlibunwind=disabled'
 ]
 OUT = ROOT / 'build/panvk-rgds-os'
-PATCHES = [ROOT / 'tools/engine_patches/panvk-direct-indexed.patch']
+PATCHES = [
+    ROOT / 'tools/engine_patches/panvk-direct-indexed.patch',
+    ROOT / 'tools/engine_patches/panvk-empty-index-range.patch',
+    ROOT / 'tools/engine_patches/panvk-short-indices.patch',
+]
 
 
 def run(args, **kwargs):

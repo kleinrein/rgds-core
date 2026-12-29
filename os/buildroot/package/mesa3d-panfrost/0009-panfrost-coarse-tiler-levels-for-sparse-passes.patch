@@ -1,0 +1,143 @@
+panfrost: keep the coarse tiler levels for a pass of fewer than seven vertices.
+
+Every bin of a hierarchy level costs tiler time in a pass that draws anything, whether a primitive lands in it or
+not. The levels a GPU limited to two to seven is given include a fine one, which pays for itself when a pass holds
+many small primitives. A pass of a triangle or a quad, such as a blit or a post-processing pass, cannot win that
+time back.
+
+The JM path from v6 adds up the vertices of a batch's draws, each draw's count times its instance count. At
+submission a batch with fewer than seven has its tiler context written again with the lowest levels, moved up to
+cover the framebuffer: what pan_select_tiler_hierarchy_mask() returns for a base mask of the lowest max_levels
+bits, which on a GPU with two levels are the two coarsest that cover the framebuffer. Six vertices are two
+triangles as a list and up to four as a strip or a fan; the limit is on vertices, not primitives. Nothing reads the
+context before submission. A mask from PAN_TILER_HIERARCHY_MASK applies to every batch. GPUs with one level or
+with eight or more, Midgard, the CSF path and PanVK are unchanged.
+--- a/src/gallium/drivers/panfrost/pan_jm.c
++++ b/src/gallium/drivers/panfrost/pan_jm.c
+@@ -200,6 +200,52 @@
+  * outsync corresponding to the later of the two (since there will be an
+  * implicit dep between them) */
+ 
++#if PAN_ARCH >= 6
++/* A batch whose draws add up to fewer vertices than this, instances
++ * included, keeps the coarse levels: every bin of a fine level costs time
++ * in a pass, and so few primitives cannot win that back.
++ */
++#define JM_SPARSE_BATCH_VERTICES 7
++
++/* Whether a sparse batch gets other levels than a dense one: only where the
++ * levels are spread and the user has not chosen them.
++ */
++static bool
++jm_sparse_levels(const struct panfrost_device *dev)
++{
++   unsigned max_levels = dev->tiler_features.max_levels;
++
++   return !dev->tiler_hierarchy_mask && max_levels >= 2 && max_levels < 8;
++}
++
++static void
++jm_pack_tiler_ctx(struct panfrost_batch *batch, bool sparse)
++{
++   struct panfrost_device *dev = pan_device(batch->ctx->base.screen);
++   unsigned max_levels = dev->tiler_features.max_levels;
++   uint32_t user_mask = dev->tiler_hierarchy_mask;
++
++   /* The lowest levels, moved up to cover the framebuffer */
++   if (sparse)
++      user_mask = BITFIELD_MASK(max_levels);
++
++   pan_cast_and_pack(batch->jm.tiler_ctx, TILER_CONTEXT, tiler) {
++      tiler.hierarchy_mask = pan_select_tiler_hierarchy_mask(
++         batch->key.width, batch->key.height, max_levels, user_mask);
++
++      tiler.fb_width = batch->key.width;
++      tiler.fb_height = batch->key.height;
++      tiler.heap = batch->jm.tiler_heap;
++      tiler.sample_pattern =
++         pan_sample_pattern(util_framebuffer_get_num_samples(&batch->key));
++#if PAN_ARCH >= 9
++      tiler.first_provoking_vertex =
++         batch->first_provoking_vertex == U_TRISTATE_YES;
++#endif
++   }
++}
++#endif
++
+ int
+ GENX(jm_submit_batch)(struct panfrost_batch *batch)
+ {
+@@ -218,6 +264,14 @@
+     * are inserted between our tiler and fragment jobs, failing to do that
+     * might result in tiler heap corruption.
+     */
++#if PAN_ARCH >= 6
++   /* Nothing has read the tiler context yet */
++   if (batch->jm.tiler_ctx &&
++       batch->jm.tiler_vertices < JM_SPARSE_BATCH_VERTICES &&
++       jm_sparse_levels(dev))
++      jm_pack_tiler_ctx(batch, true);
++#endif
++
+    if (has_tiler)
+       pthread_mutex_lock(&dev->submit_lock);
+ 
+@@ -419,26 +473,12 @@
+       heap.top = dev->tiler_heap->ptr.gpu + panfrost_bo_size(dev->tiler_heap);
+    }
+ 
+-   uint64_t heap = t.gpu;
+-   unsigned max_levels = dev->tiler_features.max_levels;
+-   assert(max_levels >= 2);
++   batch->jm.tiler_heap = t.gpu;
++   assert(dev->tiler_features.max_levels >= 2);
+ 
+    t = pan_pool_alloc_desc(&batch->pool.base, TILER_CONTEXT);
+-   pan_cast_and_pack(t.cpu, TILER_CONTEXT, tiler) {
+-      tiler.hierarchy_mask = pan_select_tiler_hierarchy_mask(
+-         batch->key.width, batch->key.height, dev->tiler_features.max_levels,
+-         dev->tiler_hierarchy_mask);
+-
+-      tiler.fb_width = batch->key.width;
+-      tiler.fb_height = batch->key.height;
+-      tiler.heap = heap;
+-      tiler.sample_pattern =
+-         pan_sample_pattern(util_framebuffer_get_num_samples(&batch->key));
+-#if PAN_ARCH >= 9
+-      tiler.first_provoking_vertex =
+-         batch->first_provoking_vertex == U_TRISTATE_YES;
+-#endif
+-   }
++   batch->jm.tiler_ctx = t.cpu;
++   jm_pack_tiler_ctx(batch, false);
+ 
+    if (PAN_ARCH >= 9)
+       batch->tiler_ctx.valhall.desc = t.gpu;
+@@ -932,6 +972,10 @@
+    bool secondary_shader = vs->info.vs.secondary_enable;
+    bool idvs = vs->info.vs.idvs;
+ 
++#if PAN_ARCH >= 6
++   batch->jm.tiler_vertices += (uint64_t)draw->count * info->instance_count;
++#endif
++
+ #if PAN_ARCH <= 7
+    struct mali_invocation_packed invocation;
+    if (info->instance_count > 1) {
+--- a/src/gallium/drivers/panfrost/pan_jm.h
++++ b/src/gallium/drivers/panfrost/pan_jm.h
+@@ -36,6 +36,14 @@
+       /* Fragment job, only one per batch. */
+       uint64_t frag;
+    } jobs;
++
++   /* From v6: the tiler context, written again at submission when the batch
++    * turned out to hold few vertices, and the vertices drawn so far, summed
++    * over the draws and their instances.
++    */
++   void *tiler_ctx;
++   uint64_t tiler_heap;
++   uint64_t tiler_vertices;
+ };
+ 
+ #if defined(PAN_ARCH) && PAN_ARCH < 10

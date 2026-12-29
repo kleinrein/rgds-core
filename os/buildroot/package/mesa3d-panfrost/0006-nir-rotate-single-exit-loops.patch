@@ -1,0 +1,143 @@
+nir: add a pass that rotates single-exit loops.
+
+nir_opt_loop_rotate() moves the exit test of a loop from the top to the bottom and guards the loop with one test
+before it, so each iteration takes one branch instead of two. It rotates a loop only if the loop is not inside
+another loop, contains no loop, has no continue construct, and its only jump is the exit test at the top. It reuses
+the peeling code of nir_opt_loop and is meant to be called once, not to a fixed point.
+
+--- a/src/compiler/nir/nir.h
++++ b/src/compiler/nir/nir.h
+@@ -6926,6 +6926,7 @@
+ 
+ bool nir_opt_licm(nir_shader *shader);
+ bool nir_opt_loop(nir_shader *shader);
++bool nir_opt_loop_rotate(nir_shader *shader);
+ 
+ bool nir_opt_loop_unroll(nir_shader *shader);
+ 
+--- a/src/compiler/nir/nir_opt_loop.c
++++ b/src/compiler/nir/nir_opt_loop.c
+@@ -360,7 +360,7 @@
+  *
+  */
+ static bool
+-opt_loop_peel_initial_break(nir_loop *loop)
++opt_loop_peel_initial_break(nir_loop *loop, bool rotate)
+ {
+    nir_block *header_block = nir_loop_first_block(loop);
+    nir_block *prev_block = nir_cf_node_cf_tree_prev(&loop->cf_node);
+@@ -397,8 +397,15 @@
+     * Note: If this restriction is lifted, it might recurse infinitely.
+     *       Prevent by e.g. restricting to single-exit loops.
+     */
+-   if (!can_constant_fold(nir_get_scalar(nif->condition.ssa, 0), header_block))
++   if (rotate) {
++      /* Rotate any single-exit loop. The caller applies this once per loop,
++       * so it cannot recurse. */
++      if (exit_block->predecessors->entries != 1)
++         return false;
++   } else if (!can_constant_fold(nir_get_scalar(nif->condition.ssa, 0),
++                                 header_block)) {
+       return false;
++   }
+ 
+    /* Even though this if statement has a jump on one side, we may still have
+     * phis afterwards.  Single-source phis can be produced by loop unrolling
+@@ -694,7 +701,7 @@
+          assert(!nir_loop_has_continue_construct(loop));
+          progress |= opt_loop_cf_list(b, &loop->body, loop);
+          progress |= opt_loop_last_block(nir_loop_last_block(loop), true, false);
+-         progress |= opt_loop_peel_initial_break(loop);
++         progress |= opt_loop_peel_initial_break(loop, false);
+          break;
+       }
+ 
+@@ -726,6 +733,88 @@
+          nir_lower_reg_intrinsics_to_ssa_impl(impl);
+          progress = true;
+       } else {
++         nir_metadata_preserve(impl, nir_metadata_all);
++      }
++   }
++
++   return progress;
++}
++
++/* Only plain loops are rotated: no loop inside, and the exit test at the top
++ * is the only jump. Loops inside another loop are not visited at all. */
++static bool
++rotate_list_is_plain(struct exec_list *cf_list, unsigned *jumps)
++{
++   foreach_list_typed(nir_cf_node, cf_node, node, cf_list) {
++      switch (cf_node->type) {
++      case nir_cf_node_block: {
++         nir_block *block = nir_cf_node_as_block(cf_node);
++         if (nir_block_ends_in_jump(block))
++            (*jumps)++;
++         break;
++      }
++      case nir_cf_node_if: {
++         nir_if *nif = nir_cf_node_as_if(cf_node);
++         if (!rotate_list_is_plain(&nif->then_list, jumps) ||
++             !rotate_list_is_plain(&nif->else_list, jumps))
++            return false;
++         break;
++      }
++      default:
++         return false;
++      }
++   }
++
++   return true;
++}
++
++static bool
++rotate_cf_list(struct exec_list *cf_list)
++{
++   bool progress = false;
++
++   foreach_list_typed_safe(nir_cf_node, cf_node, node, cf_list) {
++      switch (cf_node->type) {
++      case nir_cf_node_if: {
++         nir_if *nif = nir_cf_node_as_if(cf_node);
++         progress |= rotate_cf_list(&nif->then_list);
++         progress |= rotate_cf_list(&nif->else_list);
++         break;
++      }
++      case nir_cf_node_loop: {
++         nir_loop *loop = nir_cf_node_as_loop(cf_node);
++         unsigned jumps = 0;
++
++         if (nir_loop_has_continue_construct(loop) ||
++             !rotate_list_is_plain(&loop->body, &jumps) || jumps != 1)
++            break;
++
++         progress |= opt_loop_peel_initial_break(loop, true);
++         break;
++      }
++      default:
++         break;
++      }
++   }
++
++   return progress;
++}
++
++/**
++ * Move the exit test of single-exit loops from the top to the bottom, guarded
++ * by one test before the loop. Call once, not to a fixed point.
++ */
++bool
++nir_opt_loop_rotate(nir_shader *shader)
++{
++   bool progress = false;
++
++   nir_foreach_function_impl(impl, shader) {
++      if (rotate_cf_list(&impl->body)) {
++         nir_metadata_preserve(impl, nir_metadata_none);
++         nir_lower_reg_intrinsics_to_ssa_impl(impl);
++         progress = true;
++      } else {
+          nir_metadata_preserve(impl, nir_metadata_all);
+       }
+    }

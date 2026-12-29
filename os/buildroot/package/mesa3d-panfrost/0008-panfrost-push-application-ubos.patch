@@ -1,0 +1,862 @@
+panfrost: push constant-offset reads from application uniform buffers.
+
+A shader that reads an application UBO at constant offsets can take those words as pushed constants instead of loading
+them from GPU memory. The driver keeps a CPU copy ("shadow") of each small uniform buffer, updated on every CPU
+upload; it starts at an upload that rewrites the whole buffer or at the first upload to a new buffer. Before each draw
+it picks the shader variant that pushes when every UBO the shader pushes from is bound to a buffer with a trusted
+shadow that covers the reads, and the ordinary variant otherwise. Each shadow counts its updates, and a draw uploads
+the pushed constants again when a count has changed, so an update between two draws is seen without any other state
+change. A buffer the GPU may write, one with a persistent mapping, one that is imported and one a handle was handed
+out for are barred for good, whether or not they had a shadow at that moment. The bar can be set by one context
+while another draws, so it is an atomic flag. An upload whose mapping fails changes neither the buffer nor its
+shadow.
+
+Which reads may be pushed is recorded when the shader is created. The compiler decides after optimising, so each
+pushing variant's list is checked against that record. A shader whose variant pushes anything else never pushes:
+variant selection hands out the ordinary variant instead, including for the draw that built the rejected one.
+
+Draw and buffer upload entry points stay unchanged until a context creates the first shader that can use this.
+Until then only flush goes through a thin wrapper. From then on each context replaces its own
+draw and buffer upload entry points with wrappers that do the bookkeeping: new contexts at creation, older ones
+the next time they create a shader or flush. A context only ever changes its own entry points. No shadow is created
+while an older context has not yet done so, because its uploads would not be seen; a program with such a context
+that stays idle forever does not push.
+
+Shader variants are now allocated one by one. Contexts keep pointers to the variants they use, and the variant
+array could move them when another context added a variant to a shared shader.
+
+PAN_MESA_DEBUG=noubopush disables pushing and every wrapper; the variant allocation change stays. With
+PAN_MESA_DEBUG=perf the driver logs each pushing variant it builds and each switch between the two kinds.
+
+Needs 0004-panfrost-buffer-ranges.patch, which defines panfrost_buffer_range_is_empty().
+
+--- a/src/gallium/drivers/panfrost/pan_cmdstream.c
++++ b/src/gallium/drivers/panfrost/pan_cmdstream.c
+@@ -1487,29 +1487,22 @@
+             batch->num_wg_sysval[sysval_comp] = ptr;
+       }
+ 
+-      /* Grab the mapped memory. We only do this path for sysvals & user
+-       * buffers, which are already CPU mapped. We do not use this path for
+-       * "real" UBOs for a few reasons. First, real UBOs are generally mapped
+-       * write-combine, so reading them here is very expensive. Second, real
+-       * UBOs may be written from the GPU, which would require a full stall to
+-       * get the results fro m the GPU. Third, it may happen that *this* batch
+-       * is writing the UBO which would require us to split the batch *and*
+-       * stall, which we lack the batch tracking primitives to do correctly.
+-       *
+-       * The "proper" way to push true UBOs is on-device. Either we would
+-       * dispatch a small compute kernel to run this logic at the start of the
+-       * draw, or we would wire up nir_opt_preamble to compute kernels to the
+-       * same effect. We will likely do this for Vulkan.
+-       *
+-       * For now, use the straightforward correct implementation.
++      /* Grab the mapped memory. Only memory that is already readable on the
++       * CPU is pushed: sysvals, user buffers, and UBOs with a CPU shadow
++       * chosen by panfrost_update_ubo_push(). Other UBOs are not read here.
++       * Their mapping is generally write-combined, so reading it is very
++       * expensive, and the GPU may be writing them, possibly in this very
++       * batch, which would need a stall. A shadow has neither problem: it is
++       * ordinary memory and is not used once the GPU may write the buffer.
+        */
+       const void *mapped_ubo;
+       if (src.ubo == sysval_ubo) {
+          mapped_ubo = sysvals;
+       } else {
+          struct pipe_constant_buffer *cb = &buf->cb[src.ubo];
+-         assert(!cb->buffer && cb->user_buffer &&
+-                "only user buffers use this path");
++         assert(cb->user_buffer &&
++                (!cb->buffer || pan_resource(cb->buffer)->ubo_shadow) &&
++                "only user buffers and shadowed UBOs use this path");
+ 
+          mapped_ubo = cb->user_buffer + cb->buffer_offset;
+       }
+@@ -4074,10 +4067,25 @@
+    ralloc_free(view);
+ }
+ 
++/* Draw entry point of a context that pushes application uniform buffers:
++ * choose the shader variants for this draw, then draw as usual. */
++static void
++panfrost_draw_vbo_push(struct pipe_context *pipe,
++                       const struct pipe_draw_info *info,
++                       unsigned drawid_offset,
++                       const struct pipe_draw_indirect_info *indirect,
++                       const struct pipe_draw_start_count_bias *draws,
++                       unsigned num_draws)
++{
++   panfrost_update_ubo_push(pan_context(pipe));
++   panfrost_draw_vbo(pipe, info, drawid_offset, indirect, draws, num_draws);
++}
++
+ static void
+ context_populate_vtbl(struct pipe_context *pipe)
+ {
+    pipe->draw_vbo = panfrost_draw_vbo;
++   pan_context(pipe)->draw_vbo_push = panfrost_draw_vbo_push;
+    pipe->launch_grid = panfrost_launch_grid;
+ 
+    pipe->create_vertex_elements_state = panfrost_create_vertex_elements_state;
+--- a/src/gallium/drivers/panfrost/pan_context.c
++++ b/src/gallium/drivers/panfrost/pan_context.c
+@@ -568,6 +568,7 @@
+    struct panfrost_context *panfrost = pan_context(pipe);
+    struct panfrost_device *dev = pan_device(pipe->screen);
+ 
++   panfrost_push_context_fini(pipe);
+    pan_screen(pipe->screen)->vtbl.context_cleanup(panfrost);
+ 
+    if (panfrost->writers)
+@@ -1093,6 +1094,7 @@
+    pan_screen(screen)->vtbl.context_populate_vtbl(gallium);
+ 
+    panfrost_resource_context_init(gallium);
++   panfrost_push_context_init(gallium);
+    panfrost_shader_context_init(gallium);
+    panfrost_afbc_context_init(ctx);
+ 
+--- a/src/gallium/drivers/panfrost/pan_context.h
++++ b/src/gallium/drivers/panfrost/pan_context.h
+@@ -124,6 +124,15 @@
+    /* Gallium context */
+    struct pipe_context base;
+ 
++   /* Per stage, whether the current draw uses the shader variant that pushes
++    * application uniform buffers, and the generation of each pushed buffer
++    * when its constants were last uploaded. Maintained before each draw once
++    * the context has installed draw_vbo_push; zero until then. */
++   uint32_t app_ubo_push[PIPE_SHADER_TYPES];
++   uint32_t app_ubo_generation[PIPE_SHADER_TYPES][PIPE_MAX_CONSTANT_BUFFERS];
++   pipe_draw_func draw_vbo_push;
++   bool push_installed;
++
+    /* Context flags */
+    unsigned flags;
+ 
+@@ -373,6 +382,11 @@
+       struct panfrost_vs_key vs;
+       struct panfrost_fs_key fs;
+    };
++
++   /* The application UBOs whose constant-offset reads are pushed. Only
++    * non-zero while each of them is bound to a buffer with a trusted CPU
++    * shadow. */
++   uint32_t push_app_ubos;
+ };
+ 
+ struct panfrost_compiled_shader {
+@@ -415,9 +429,18 @@
+    /** Lock for the variants array */
+    simple_mtx_t lock;
+ 
+-   /* Array of panfrost_compiled_shader */
++   /* Array of pointers to panfrost_compiled_shader. Contexts keep pointers
++    * to the variants they use, so a variant never moves. */
+    struct util_dynarray variants;
+ 
++   /* The application UBOs read at constant offsets, and for each the end of
++    * the furthest such read: what the compiler may push. app_ubo_refused is
++    * set, atomically, if a compiled variant pushes anything else; the shader
++    * then never uses a pushing variant. */
++   uint32_t app_ubo_mask;
++   uint32_t app_ubo_end[PIPE_MAX_CONSTANT_BUFFERS];
++   uint32_t app_ubo_refused;
++
+    /* Compiled transform feedback program, if one is required */
+    struct panfrost_compiled_shader *xfb;
+ 
+@@ -567,4 +590,10 @@
+ 
+ void panfrost_context_reinit(struct panfrost_context *ctx);
+ 
++/* Pushing of application uniform buffers */
++void panfrost_update_ubo_push(struct panfrost_context *ctx);
++void panfrost_push_start(struct pipe_context *pctx, bool make_live);
++void panfrost_push_context_init(struct pipe_context *pctx);
++void panfrost_push_context_fini(struct pipe_context *pctx);
++
+ #endif
+--- a/src/gallium/drivers/panfrost/pan_job.c
++++ b/src/gallium/drivers/panfrost/pan_job.c
+@@ -30,6 +30,7 @@
+ #include "util/hash_table.h"
+ #include "util/ralloc.h"
+ #include "util/rounding.h"
++#include "util/u_atomic.h"
+ #include "util/u_framebuffer.h"
+ #include "util/u_pack_color.h"
+ #include "pan_bo.h"
+@@ -394,6 +395,9 @@
+ {
+    uint32_t access = PAN_BO_ACCESS_WRITE | panfrost_access_for_stage(stage);
+ 
++   /* The GPU may now change this buffer behind its CPU shadow. */
++   p_atomic_set(&rsrc->ubo_shadow_barred, 1);
++
+    panfrost_batch_add_bo_old(batch, rsrc->bo, access);
+ 
+    if (rsrc->separate_stencil)
+--- a/src/gallium/drivers/panfrost/pan_resource.c
++++ b/src/gallium/drivers/panfrost/pan_resource.c
+@@ -37,6 +37,8 @@
+ 
+ #include "frontend/winsys_handle.h"
+ #include "util/format/u_format.h"
++#include "util/simple_mtx.h"
++#include "util/u_atomic.h"
+ #include "util/u_debug_image.h"
+ #include "util/u_drm.h"
+ #include "util/u_gen_mipmap.h"
+@@ -203,6 +205,9 @@
+       return false;
+    }
+ 
++   /* The holder of the handle can write without the driver seeing it */
++   p_atomic_set(&rsrc->ubo_shadow_barred, 1);
++
+    handle->stride = panfrost_get_legacy_stride(&rsrc->image.layout, 0);
+    handle->offset = rsrc->image.layout.slices[0].offset;
+    return true;
+@@ -922,6 +927,7 @@
+       panfrost_bo_unreference(rsrc->bo);
+ 
+    free(rsrc->index_cache);
++   free(rsrc->ubo_shadow);
+    free(rsrc->damage.tile_map.data);
+ 
+    util_range_destroy(&rsrc->valid_buffer_range);
+@@ -1914,6 +1920,219 @@
+    ralloc_free(transfer);
+ }
+ 
++/* Start the CPU shadow of a small uniform buffer. Buffers that the GPU, a
++ * persistent mapping or another process can write never get one,
++ * and no buffer gets one while a context of the screen still uses the ordinary
++ * upload functions, which would bypass it. */
++static void
++panfrost_shadow_create(struct panfrost_resource *rsrc)
++{
++   const struct pipe_resource *res = &rsrc->base;
++
++   if (rsrc->ubo_shadow || p_atomic_read_relaxed(&rsrc->ubo_shadow_barred) ||
++       res->target != PIPE_BUFFER || !(res->bind & PIPE_BIND_CONSTANT_BUFFER) ||
++       res->width0 > PAN_UBO_SHADOW_MAX ||
++       (res->flags & (PIPE_RESOURCE_FLAG_MAP_PERSISTENT |
++                      PIPE_RESOURCE_FLAG_MAP_COHERENT)) ||
++       (rsrc->bo->flags & PAN_BO_SHARED) ||
++       p_atomic_read_relaxed(&pan_screen(res->screen)->push_waiting))
++      return;
++
++   rsrc->ubo_shadow = calloc(1, MAX2(res->width0, 1));
++}
++
++/* Copy an upload into the shadow. The generation tells every context that
++ * pushes from this buffer to upload its constants again. */
++static void
++panfrost_shadow_write(struct panfrost_resource *rsrc, unsigned offset,
++                      unsigned size, const void *data)
++{
++   if (!rsrc->ubo_shadow || p_atomic_read_relaxed(&rsrc->ubo_shadow_barred) ||
++       offset >= rsrc->base.width0)
++      return;
++
++   memcpy(rsrc->ubo_shadow + offset, data,
++          MIN2(size, rsrc->base.width0 - offset));
++   rsrc->ubo_generation++;
++}
++
++/* A shadow can start at an upload that rewrites the whole buffer, or at any
++ * upload to a buffer no CPU upload has reached yet: either way the shadow
++ * then holds everything the buffer does. Whether the GPU has written the
++ * buffer is not read from the range: such a buffer is barred. */
++static bool
++panfrost_shadow_can_start(struct panfrost_resource *rsrc, unsigned offset,
++                          unsigned size)
++{
++   return (offset == 0 && size >= rsrc->base.width0) ||
++          panfrost_buffer_range_is_empty(rsrc);
++}
++
++/* glBufferData and glBufferSubData: u_default_buffer_subdata(), with the
++ * caller's bytes also copied into the shadow once the mapping has succeeded,
++ * so a failed upload changes neither. The mapping is not read back. */
++static void
++panfrost_buffer_subdata_push(struct pipe_context *pctx,
++                             struct pipe_resource *resource, unsigned usage,
++                             unsigned offset, unsigned size, const void *data)
++{
++   struct panfrost_resource *rsrc = pan_resource(resource);
++   bool start = panfrost_shadow_can_start(rsrc, offset, size);
++   struct pipe_transfer *transfer = NULL;
++   struct pipe_box box;
++
++   if (!data || !(rsrc->ubo_shadow || start)) {
++      u_default_buffer_subdata(pctx, resource, usage, offset, size, data);
++      return;
++   }
++
++   usage |= PIPE_MAP_WRITE;
++
++   if (!(usage & PIPE_MAP_DIRECTLY)) {
++      usage |= (offset == 0 && size == resource->width0)
++                  ? PIPE_MAP_DISCARD_WHOLE_RESOURCE
++                  : PIPE_MAP_DISCARD_RANGE;
++   }
++
++   u_box_1d(offset, size, &box);
++
++   /* The shadow is written here, not by the unmap */
++   rsrc->ubo_shadow_done = true;
++   void *map = pctx->buffer_map(pctx, resource, 0, usage, &box, &transfer);
++   rsrc->ubo_shadow_done = false;
++
++   if (!map)
++      return;
++
++   memcpy(map, data, size);
++
++   if (start)
++      panfrost_shadow_create(rsrc);
++
++   panfrost_shadow_write(rsrc, offset, size, data);
++   pipe_buffer_unmap(pctx, transfer);
++}
++
++/* A write mapping records where the application writes; unmap copies that
++ * range into the shadow. */
++static void *
++panfrost_buffer_map_push(struct pipe_context *pctx,
++                         struct pipe_resource *resource, unsigned level,
++                         unsigned usage, const struct pipe_box *box,
++                         struct pipe_transfer **out_transfer)
++{
++   void *map = u_transfer_helper_transfer_map(pctx, resource, level, usage, box,
++                                              out_transfer);
++   struct panfrost_resource *rsrc = pan_resource(resource);
++
++   if (!map || !(usage & PIPE_MAP_WRITE))
++      return map;
++
++   /* A persistent mapping can be written at any time */
++   if (usage & PIPE_MAP_PERSISTENT)
++      p_atomic_set(&rsrc->ubo_shadow_barred, 1);
++   else if (((usage &
++              (PIPE_MAP_DISCARD_WHOLE_RESOURCE | PIPE_MAP_DISCARD_RANGE)) &&
++             box->x == 0 && box->width >= (int)resource->width0) ||
++            panfrost_buffer_range_is_empty(rsrc))
++      panfrost_shadow_create(rsrc);
++
++   if (rsrc->ubo_shadow && !rsrc->ubo_shadow_done)
++      pan_transfer(*out_transfer)->shadow_src = map;
++
++   return map;
++}
++
++static void
++panfrost_buffer_unmap_push(struct pipe_context *pctx,
++                           struct pipe_transfer *transfer)
++{
++   struct panfrost_transfer *trans = pan_transfer(transfer);
++
++   if (trans->shadow_src)
++      panfrost_shadow_write(pan_resource(transfer->resource), transfer->box.x,
++                            transfer->box.width, trans->shadow_src);
++
++   u_transfer_helper_transfer_unmap(pctx, transfer);
++}
++
++/* Uniform-buffer pushing starts when the screen gets its first shader that
++ * can use it (push_live). From then on each context replaces its own draw
++ * and buffer upload entry points with the ones above: at creation for new
++ * contexts, and for older ones the next time they create a shader or flush.
++ * A context changes only its own entry points, from its own thread.
++ *
++ * push_waiting counts the older contexts that have not done so yet. Their
++ * uploads are not tracked, so no shadow is created until the count is zero;
++ * a shadow therefore sees every upload made after it was created. */
++static simple_mtx_t panfrost_push_lock = SIMPLE_MTX_INITIALIZER;
++
++static void
++panfrost_push_install(struct pipe_context *pctx)
++{
++   pctx->draw_vbo = pan_context(pctx)->draw_vbo_push;
++   pctx->buffer_map = panfrost_buffer_map_push;
++   pctx->buffer_unmap = panfrost_buffer_unmap_push;
++   pctx->buffer_subdata = panfrost_buffer_subdata_push;
++   pctx->flush = panfrost_flush;
++   pan_context(pctx)->push_installed = true;
++}
++
++/* Called by a context for itself. make_live is set by the creation of a
++ * shader that can push; otherwise the context only joins in. */
++void
++panfrost_push_start(struct pipe_context *pctx, bool make_live)
++{
++   struct panfrost_screen *screen = pan_screen(pctx->screen);
++
++   if (pan_context(pctx)->push_installed ||
++       !(make_live || p_atomic_read_relaxed(&screen->push_live)))
++      return;
++
++   simple_mtx_lock(&panfrost_push_lock);
++   p_atomic_set(&screen->push_live, true);
++   panfrost_push_install(pctx);
++   p_atomic_dec(&screen->push_waiting);
++   simple_mtx_unlock(&panfrost_push_lock);
++}
++
++static void
++panfrost_flush_push(struct pipe_context *pctx, struct pipe_fence_handle **fence,
++                    unsigned flags)
++{
++   panfrost_push_start(pctx, false);
++   panfrost_flush(pctx, fence, flags);
++}
++
++void
++panfrost_push_context_init(struct pipe_context *pctx)
++{
++   struct panfrost_screen *screen = pan_screen(pctx->screen);
++
++   if (pan_device(pctx->screen)->debug & PAN_DBG_NO_UBO_PUSH)
++      return;
++
++   simple_mtx_lock(&panfrost_push_lock);
++   if (screen->push_live) {
++      panfrost_push_install(pctx);
++   } else {
++      pctx->flush = panfrost_flush_push;
++      p_atomic_inc(&screen->push_waiting);
++   }
++   simple_mtx_unlock(&panfrost_push_lock);
++}
++
++void
++panfrost_push_context_fini(struct pipe_context *pctx)
++{
++   if (pctx->flush != panfrost_flush_push)
++      return;
++
++   simple_mtx_lock(&panfrost_push_lock);
++   p_atomic_dec(&pan_screen(pctx->screen)->push_waiting);
++   simple_mtx_unlock(&panfrost_push_lock);
++}
++
+ static void
+ panfrost_ptr_flush_region(struct pipe_context *pctx,
+                           struct pipe_transfer *transfer,
+--- a/src/gallium/drivers/panfrost/pan_resource.h
++++ b/src/gallium/drivers/panfrost/pan_resource.h
+@@ -38,6 +38,9 @@
+ #define PAN_BIND_SHARED_MASK                                                   \
+    (PIPE_BIND_DISPLAY_TARGET | PIPE_BIND_SCANOUT | PIPE_BIND_SHARED)
+ 
++/* Largest uniform buffer that gets a CPU shadow */
++#define PAN_UBO_SHADOW_MAX 16384
++
+ struct panfrost_resource {
+    struct pipe_resource base;
+    struct {
+@@ -60,6 +63,20 @@
+ 
+    struct util_range valid_buffer_range;
+ 
++   /* CPU copy of a small uniform buffer, kept in step with every CPU upload,
++    * so shaders can be given its contents as pushed constants.
++    * ubo_shadow_barred is set, for good, once the GPU may write the buffer,
++    * the application holds a persistent mapping, or a handle to the buffer
++    * is handed out. It can be set before a shadow exists, and by a context
++    * other than the one drawing, so it is only accessed atomically.
++    * ubo_generation counts the uploads copied into the shadow.
++    * ubo_shadow_done marks an upload in progress that copies into the shadow
++    * itself. */
++   uint8_t *ubo_shadow;
++   uint32_t ubo_generation;
++   uint32_t ubo_shadow_barred;
++   bool ubo_shadow_done;
++
+    /* Description of the resource layout */
+    struct pan_image image;
+ 
+@@ -99,6 +116,8 @@
+ struct panfrost_transfer {
+    struct pipe_transfer base;
+    void *map;
++   /* Where the application writes, for the shadow copy at unmap */
++   const uint8_t *shadow_src;
+    struct {
+       struct pipe_resource *rsrc;
+       struct pipe_box box;
+--- a/src/gallium/drivers/panfrost/pan_screen.c
++++ b/src/gallium/drivers/panfrost/pan_screen.c
+@@ -79,6 +79,7 @@
+    {"yuv",        PAN_DBG_YUV,      "Tint YUV textures with blue for 1-plane and green for 2-plane"},
+    {"forcepack",  PAN_DBG_FORCE_PACK,  "Force packing of AFBC textures on upload"},
+    {"cs",         PAN_DBG_CS,       "Enable extra checks in command stream"},
++   {"noubopush",  PAN_DBG_NO_UBO_PUSH, "Do not push constants from application uniform buffers"},
+    DEBUG_NAMED_VALUE_END
+ };
+ /* clang-format on */
+--- a/src/gallium/drivers/panfrost/pan_screen.h
++++ b/src/gallium/drivers/panfrost/pan_screen.h
+@@ -126,6 +126,13 @@
+    char renderer_string[100];
+    struct panfrost_vtable vtbl;
+    struct disk_cache *disk_cache;
++
++   /* Uniform-buffer pushing, see panfrost_push_start(). push_live is set once
++    * a shader that can take pushed constants from an application UBO exists.
++    * push_waiting counts the contexts that still use the ordinary upload
++    * functions. Both are written under a lock and read atomically. */
++   uint32_t push_live;
++   uint32_t push_waiting;
+    unsigned max_afbc_packing_ratio;
+    bool force_afbc_packing;
+    int force_afrc_rate;
+--- a/src/gallium/drivers/panfrost/pan_shader.c
++++ b/src/gallium/drivers/panfrost/pan_shader.c
+@@ -30,6 +30,7 @@
+ 
+ #include "pan_shader.h"
+ #include "nir/tgsi_to_nir.h"
++#include "util/u_atomic.h"
+ #include "util/u_memory.h"
+ #include "util/u_prim.h"
+ #include "nir_builder.h"
+@@ -65,7 +66,20 @@
+ static struct panfrost_compiled_shader *
+ panfrost_alloc_variant(struct panfrost_uncompiled_shader *so)
+ {
+-   return util_dynarray_grow(&so->variants, struct panfrost_compiled_shader, 1);
++   /* Contexts keep pointers to variants, so each gets its own allocation */
++   struct panfrost_compiled_shader *variant =
++      ralloc(so, struct panfrost_compiled_shader);
++
++   util_dynarray_append(&so->variants, struct panfrost_compiled_shader *,
++                        variant);
++   return variant;
++}
++
++static struct panfrost_compiled_shader *
++panfrost_first_variant(struct panfrost_uncompiled_shader *so)
++{
++   return *util_dynarray_element(&so->variants,
++                                 struct panfrost_compiled_shader *, 0);
+ }
+ 
+ static bool
+@@ -196,13 +210,16 @@
+ 
+    NIR_PASS(_, s, panfrost_nir_lower_sysvals, dev->arch, &out->sysvals);
+ 
+-   /* For now, we only allow pushing the default UBO 0, and the sysval UBO (if
+-    * present). Both of these are mapped on the CPU, but other UBOs are not.
+-    * When we switch to pushing UBOs with a compute kernel (or CSF instructions)
+-    * we can relax this. */
++   /* Only UBOs that are readable on the CPU can be pushed: the default UBO
++    * 0, the sysval UBO (if present) and, for a variant that asks for it,
++    * the application UBOs, which the draw path then reads from their CPU
++    * shadows. Pushing other UBOs would need a compute kernel (or CSF
++    * instructions). */
+    assert(s->info.first_ubo_is_default_ubo);
+    inputs.pushable_ubos = BITFIELD_BIT(0);
+ 
++   inputs.pushable_ubos |= key->push_app_ubos;
++
+    if (out->sysvals.sysval_count != 0) {
+       unsigned sysval_ubo = s->info.num_ubos - 1;
+       inputs.pushable_ubos |= BITFIELD_BIT(sysval_ubo);
+@@ -334,6 +351,164 @@
+    }
+ }
+ 
++/* Record the application UBOs read at constant offsets and, for each, the
++ * end of the furthest such read: these are the reads the compiler can turn
++ * into pushed constants. */
++static void
++panfrost_scan_app_ubos(struct panfrost_uncompiled_shader *uncompiled)
++{
++   nir_foreach_function_impl(impl, (nir_shader *)uncompiled->nir) {
++      nir_foreach_block(block, impl) {
++         nir_foreach_instr(instr, block) {
++            if (instr->type != nir_instr_type_intrinsic)
++               continue;
++
++            nir_intrinsic_instr *intr = nir_instr_as_intrinsic(instr);
++
++            if (intr->intrinsic != nir_intrinsic_load_ubo ||
++                !nir_src_is_const(intr->src[0]) ||
++                !nir_src_is_const(intr->src[1]))
++               continue;
++
++            uint64_t index = nir_src_as_uint(intr->src[0]);
++            uint64_t end = nir_src_as_uint(intr->src[1]) +
++                           (intr->def.num_components * intr->def.bit_size) / 8;
++
++            if (index == 0 || index >= PIPE_MAX_CONSTANT_BUFFERS)
++               continue;
++
++            uncompiled->app_ubo_mask |= BITFIELD_BIT(index);
++            uncompiled->app_ubo_end[index] =
++               MAX2(uncompiled->app_ubo_end[index], MIN2(end, UINT32_MAX));
++         }
++      }
++   }
++}
++
++/* A pushing variant must push nothing outside what the scan recorded, since
++ * that is all the draw path checks. The compiler pushes after optimising, so
++ * verify its list. A shader that fails is refused: no context asks for its
++ * pushing variants again, and panfrost_new_variant_locked() replaces the one
++ * just built. */
++static void
++panfrost_check_pushed_ubos(struct panfrost_context *ctx,
++                           struct panfrost_uncompiled_shader *uncompiled,
++                           const struct panfrost_compiled_shader *prog)
++{
++   unsigned words = 0;
++
++   for (unsigned i = 0; i < prog->info.push.count; ++i) {
++      struct panfrost_ubo_word word = prog->info.push.words[i];
++
++      /* The default UBO, and the sysval UBO after the application's */
++      if (word.ubo == 0 || word.ubo >= uncompiled->nir->info.num_ubos)
++         continue;
++
++      if (!(uncompiled->app_ubo_mask & BITFIELD_BIT(word.ubo)) ||
++          word.offset + 4 > uncompiled->app_ubo_end[word.ubo]) {
++         p_atomic_set(&uncompiled->app_ubo_refused, true);
++         return;
++      }
++
++      words++;
++   }
++
++   perf_debug(ctx, "Pushing %u words from application UBOs", words);
++}
++
++static bool
++panfrost_shader_may_push(struct panfrost_uncompiled_shader *uncompiled)
++{
++   return uncompiled->app_ubo_mask &&
++          !p_atomic_read_relaxed(&uncompiled->app_ubo_refused);
++}
++
++/* A stage may use the variant that pushes application UBOs while every UBO
++ * it pushes from is bound to a buffer with a trusted CPU shadow, over a
++ * range that covers every pushed read. */
++static bool
++panfrost_stage_can_push(struct panfrost_context *ctx,
++                        struct panfrost_uncompiled_shader *uncompiled)
++{
++   struct panfrost_constant_buffer *buf =
++      &ctx->constant_buffer[uncompiled->nir->info.stage];
++
++   if (!panfrost_shader_may_push(uncompiled) ||
++       (uncompiled->app_ubo_mask & ~buf->enabled_mask))
++      return false;
++
++   u_foreach_bit(i, uncompiled->app_ubo_mask) {
++      struct pipe_constant_buffer *cb = &buf->cb[i];
++      struct panfrost_resource *rsrc = pan_resource(cb->buffer);
++
++      if (!rsrc || !rsrc->ubo_shadow ||
++          p_atomic_read_relaxed(&rsrc->ubo_shadow_barred) ||
++          (uint64_t)cb->buffer_offset + cb->buffer_size > rsrc->base.width0 ||
++          cb->buffer_size < uncompiled->app_ubo_end[i])
++         return false;
++   }
++
++   return true;
++}
++
++/* Before a draw: choose, per stage, between the variant that pushes
++ * application UBOs and the ordinary one. For the pushing variant, point its
++ * buffers at their shadows and upload the constants again if a shadow has
++ * been written since they were last uploaded. The pushing variant reads
++ * through the user-buffer path; cb->buffer stays set, so everything else
++ * still sees a resource. */
++void
++panfrost_update_ubo_push(struct panfrost_context *ctx)
++{
++   static const enum pipe_shader_type stages[] = {
++      PIPE_SHADER_VERTEX,
++      PIPE_SHADER_FRAGMENT,
++   };
++
++   for (unsigned s = 0; s < ARRAY_SIZE(stages); ++s) {
++      enum pipe_shader_type type = stages[s];
++      struct panfrost_uncompiled_shader *uncompiled = ctx->uncompiled[type];
++      struct panfrost_constant_buffer *buf = &ctx->constant_buffer[type];
++
++      ctx->app_ubo_push[type] = false;
++
++      if (!uncompiled || !ctx->prog[type] || !uncompiled->app_ubo_mask)
++         continue;
++
++      bool push = panfrost_stage_can_push(ctx, uncompiled);
++
++      if ((ctx->prog[type]->key.push_app_ubos != 0) != push) {
++         ctx->app_ubo_push[type] = push;
++         panfrost_update_shader_variant(ctx, type);
++
++         /* Not the pushing variant after all if it was refused */
++         push = ctx->prog[type]->key.push_app_ubos != 0;
++
++         ctx->dirty |= PAN_DIRTY_TLS_SIZE;
++         ctx->dirty_shader[type] |=
++            PAN_DIRTY_STAGE_SHADER | PAN_DIRTY_STAGE_CONST;
++         perf_debug(ctx, "Application UBO push %s", push ? "on" : "off");
++      }
++
++      ctx->app_ubo_push[type] = push;
++
++      u_foreach_bit(i, uncompiled->app_ubo_mask & buf->enabled_mask) {
++         struct pipe_constant_buffer *cb = &buf->cb[i];
++         struct panfrost_resource *rsrc = pan_resource(cb->buffer);
++
++         if (!rsrc)
++            continue;
++
++         cb->user_buffer = push ? rsrc->ubo_shadow : NULL;
++
++         if (push && ctx->app_ubo_generation[type][i] != rsrc->ubo_generation) {
++            ctx->app_ubo_generation[type][i] = rsrc->ubo_generation;
++            ctx->dirty_shader[type] |= PAN_DIRTY_STAGE_CONST;
++         }
++      }
++   }
++}
++
+ static void
+ panfrost_build_key(struct panfrost_context *ctx,
+                    struct panfrost_shader_key *key,
+@@ -341,6 +516,10 @@
+ {
+    const nir_shader *nir = uncompiled->nir;
+ 
++   if (ctx->app_ubo_push[nir->info.stage] &&
++       panfrost_shader_may_push(uncompiled))
++      key->push_app_ubos = uncompiled->app_ubo_mask;
++
+    switch (nir->info.stage) {
+    case MESA_SHADER_VERTEX:
+       panfrost_build_vs_key(ctx, &key->vs, uncompiled);
+@@ -370,7 +549,32 @@
+ 
+    prog->earlyzs = pan_earlyzs_analyze(&prog->info);
+ 
+-   return prog;
++   if (!key->push_app_ubos)
++      return prog;
++
++   panfrost_check_pushed_ubos(ctx, uncompiled, prog);
++
++   if (panfrost_shader_may_push(uncompiled))
++      return prog;
++
++   /* Refused: the pushing variant is never used, not even for the draw that
++    * built it. Hand out the ordinary variant of the same key. */
++   struct panfrost_compiled_shader **variants =
++      util_dynarray_begin(&uncompiled->variants);
++   unsigned count = util_dynarray_num_elements(
++      &uncompiled->variants, struct panfrost_compiled_shader *);
++
++   key->push_app_ubos = 0;
++   ctx->dirty |= PAN_DIRTY_TLS_SIZE;
++   ctx->dirty_shader[uncompiled->nir->info.stage] |=
++      PAN_DIRTY_STAGE_SHADER | PAN_DIRTY_STAGE_CONST;
++
++   for (unsigned i = 0; i < count; ++i) {
++      if (memcmp(key, &variants[i]->key, sizeof(*key)) == 0)
++         return variants[i];
++   }
++
++   return panfrost_new_variant_locked(ctx, uncompiled, key);
+ }
+ 
+ static void
+@@ -414,10 +618,14 @@
+    struct panfrost_shader_key key = {0};
+    panfrost_build_key(ctx, &key, uncompiled);
+ 
+-   util_dynarray_foreach(&uncompiled->variants, struct panfrost_compiled_shader,
+-                         so) {
+-      if (memcmp(&key, &so->key, sizeof(key)) == 0) {
+-         compiled = so;
++   struct panfrost_compiled_shader **variants =
++      util_dynarray_begin(&uncompiled->variants);
++   unsigned count = util_dynarray_num_elements(
++      &uncompiled->variants, struct panfrost_compiled_shader *);
++
++   for (unsigned i = 0; i < count; ++i) {
++      if (memcmp(&key, &variants[i]->key, sizeof(key)) == 0) {
++         compiled = variants[i];
+          break;
+       }
+    }
+@@ -488,6 +696,14 @@
+    struct panfrost_device *dev = pan_device(pctx->screen);
+    pan_shader_preprocess(nir, panfrost_device_gpu_id(dev));
+ 
++   /* The first shader that can take pushed constants from an application
++    * UBO starts pushing for the screen; see panfrost_push_start(). */
++   if (!(dev->debug & PAN_DBG_NO_UBO_PUSH) &&
++       nir->info.stage <= MESA_SHADER_FRAGMENT) {
++      panfrost_scan_app_ubos(so);
++      panfrost_push_start(pctx, so->app_ubo_mask != 0);
++   }
++
+    if (nir->info.stage == MESA_SHADER_FRAGMENT)
+       so->noperspective_varyings =
+          pan_nir_collect_noperspective_varyings_fs(nir);
+@@ -551,10 +767,15 @@
+    struct panfrost_uncompiled_shader *cso =
+       (struct panfrost_uncompiled_shader *)so;
+ 
+-   util_dynarray_foreach(&cso->variants, struct panfrost_compiled_shader, so) {
+-      panfrost_bo_unreference(so->bin.bo);
+-      panfrost_bo_unreference(so->state.bo);
+-      panfrost_bo_unreference(so->linkage.bo);
++   struct panfrost_compiled_shader **variants =
++      util_dynarray_begin(&cso->variants);
++   unsigned count = util_dynarray_num_elements(
++      &cso->variants, struct panfrost_compiled_shader *);
++
++   for (unsigned i = 0; i < count; ++i) {
++      panfrost_bo_unreference(variants[i]->bin.bo);
++      panfrost_bo_unreference(variants[i]->state.bo);
++      panfrost_bo_unreference(variants[i]->linkage.bo);
+    }
+ 
+    if (cso->xfb) {
+@@ -605,7 +826,7 @@
+    ctx->uncompiled[PIPE_SHADER_COMPUTE] = uncompiled;
+ 
+    ctx->prog[PIPE_SHADER_COMPUTE] =
+-      uncompiled ? util_dynarray_begin(&uncompiled->variants) : NULL;
++      uncompiled ? panfrost_first_variant(uncompiled) : NULL;
+ }
+ 
+ static void
+@@ -614,8 +835,7 @@
+ {
+    struct panfrost_device *dev = pan_device(pipe->screen);
+    struct panfrost_uncompiled_shader *uncompiled = cso;
+-   struct panfrost_compiled_shader *cs =
+-      util_dynarray_begin(&uncompiled->variants);
++   struct panfrost_compiled_shader *cs = panfrost_first_variant(uncompiled);
+ 
+    info->max_threads = panfrost_compute_max_thread_count(
+       &dev->kmod.props, cs->info.work_reg_count);
+--- a/src/panfrost/lib/pan_util.h
++++ b/src/panfrost/lib/pan_util.h
+@@ -57,6 +57,7 @@
+ #define PAN_DBG_YUV        0x20000
+ #define PAN_DBG_FORCE_PACK 0x40000
+ #define PAN_DBG_CS         0x80000
++#define PAN_DBG_NO_UBO_PUSH 0x100000
+ 
+ struct pan_blendable_format;
+ 

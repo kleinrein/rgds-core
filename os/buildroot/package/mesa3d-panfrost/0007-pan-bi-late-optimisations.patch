@@ -1,0 +1,907 @@
+pan/bi: rotate loops, fuse compare-and-branch, factor products, thread branches after RA.
+
+Needs nir_opt_loop_rotate() from the previous patch. Four optimisations in the Bifrost compiler, all on by default
+and all disabled together by BIFROST_MESA_DEBUG=nolateopt:
+
+- loops are rotated with nir_opt_loop_rotate();
+- on Bifrost, an integer comparison against zero that only feeds a branch becomes the branch condition itself;
+- a multiplier shared by the terms of a sum of products is taken out of the sum, and a constant scale is folded
+  into the shared factor. These reassociate floating-point arithmetic, so results can differ, by any amount when
+  the terms cancel or an intermediate overflows. They apply only to arithmetic that may be reassociated, never to
+  values declared precise or invariant;
+- on Bifrost, after register allocation (new file bi_opt_cfg_post_ra.c), a branch to a block that only jumps goes
+  to the final target, and a block that only copies registers before a jump gives its copies to its single
+  predecessor. The copies then run before the branch, so they must be dead on the other path and must not
+  overwrite the branch condition. If they would, the condition is produced in another register instead, but only
+  when it is defined right before the branch, no copy reads it, the shader is not a blend shader, and a register
+  that the allocator could have used (R0-R15, or R0-R47 with the full register file) is free.
+
+Two changes to bi_reconverge_branches() keep the reconvergence flag correct for the new block layouts: a block that
+leaves or restarts a loop with a jump always reconverges, and the successor test looks through empty blocks.
+
+The shader cache key includes the flag, so shaders built with and without it are not mixed.
+
+test-post-ra-cfg.cpp adds unit tests for the register-copy pass and the reconvergence test to bifrost_tests.
+
+--- a/src/gallium/drivers/panfrost/pan_disk_cache.c
++++ b/src/gallium/drivers/panfrost/pan_disk_cache.c
+@@ -33,6 +33,7 @@
+ #include "util/mesa-sha1.h"
+ 
+ #include "pan_context.h"
++#include "pan_shader.h"
+ 
+ #ifdef ENABLE_SHADER_CACHE
+ static bool debug = false;
+@@ -50,10 +51,11 @@
+    const struct panfrost_uncompiled_shader *uncompiled,
+    const struct panfrost_shader_key *shader_key, cache_key cache_key)
+ {
+-   uint8_t data[sizeof(uncompiled->nir_sha1) + sizeof(*shader_key)];
++   uint8_t data[sizeof(uncompiled->nir_sha1) + sizeof(*shader_key) + 1];
+ 
+    memcpy(data, uncompiled->nir_sha1, sizeof(uncompiled->nir_sha1));
+    memcpy(data + sizeof(uncompiled->nir_sha1), shader_key, sizeof(*shader_key));
++   data[sizeof(data) - 1] = bifrost_codegen_debug_flags() != 0;
+ 
+    disk_cache_compute_key(cache, data, sizeof(data), cache_key);
+ }
+--- /dev/null
++++ b/src/panfrost/compiler/bi_opt_cfg_post_ra.c
+@@ -0,0 +1,274 @@
++/*
++ * SPDX-License-Identifier: MIT
++ */
++
++#include "compiler.h"
++
++/* Control-flow clean-up after register allocation.
++ *
++ * 1. A block that only copies registers and jumps, entered from a single
++ *    conditional branch, can give its copies to that predecessor when the
++ *    copied registers are dead on the predecessor's other path.
++ * 2. A branch to a block that only jumps can go to the final target.
++ *
++ * Emptied blocks are left in place; they are simply never entered. */
++static bool
++bi_block_is_jump_only(bi_block *block)
++{
++   if (!list_is_singular(&block->instructions))
++      return false;
++
++   bi_instr *I = list_first_entry(&block->instructions, bi_instr, link);
++   return I->op == BI_OPCODE_JUMP && I->branch_target;
++}
++
++static void
++bi_retarget(bi_block *pred, bi_block *from, bi_block *to)
++{
++   for (unsigned i = 0; i < 2; ++i) {
++      if (pred->successors[i] == from)
++         pred->successors[i] = to;
++   }
++
++   /* Never list the same successor twice */
++   if (pred->successors[0] == pred->successors[1])
++      pred->successors[1] = NULL;
++
++   bool present = false;
++   bi_foreach_predecessor(to, p)
++      present |= (*p == pred);
++   if (!present)
++      util_dynarray_append(&to->predecessors, bi_block *, pred);
++
++   bi_block **dst = util_dynarray_begin(&from->predecessors);
++   bi_foreach_predecessor(from, p) {
++      if (*p != pred)
++         *(dst++) = *p;
++   }
++   from->predecessors.size =
++      (uint8_t *)dst - (uint8_t *)util_dynarray_begin(&from->predecessors);
++}
++
++/* Where control really ends up when it enters a block: through empty
++ * blocks (which fall through) and blocks holding a single jump. */
++static bi_block *
++bi_resolve_target(bi_block *block)
++{
++   for (unsigned depth = 0; depth < BI_MAX_FORWARDING_BLOCKS; ++depth) {
++      if (list_is_empty(&block->instructions) && block->successors[0] &&
++          !block->successors[1] && block->successors[0] != block) {
++         block = block->successors[0];
++      } else if (bi_block_is_jump_only(block)) {
++         bi_instr *jump =
++            list_first_entry(&block->instructions, bi_instr, link);
++
++         if (jump->branch_target == block)
++            break;
++
++         block = jump->branch_target;
++      } else {
++         break;
++      }
++   }
++
++   return block;
++}
++
++static void
++bi_thread_branches(bi_context *ctx)
++{
++   bi_foreach_block(ctx, pred) {
++      if (list_is_empty(&pred->instructions))
++         continue;
++
++      bi_instr *term = list_last_entry(&pred->instructions, bi_instr, link);
++      bi_block *old = term->branch_target;
++
++      if (!old)
++         continue;
++
++      bi_block *target = bi_resolve_target(old);
++
++      /* Keep a conditional branch whose two sides share a successor entry */
++      if (target == old || target == pred ||
++          (pred->successors[0] == old && pred->successors[1] == old))
++         continue;
++
++      /* The fall-through edge must stay distinct from the taken edge */
++      if (term->op != BI_OPCODE_JUMP) {
++         bi_block *fall = pred->successors[0] == old ? pred->successors[1]
++                                                     : pred->successors[0];
++         if (fall == target)
++            continue;
++      }
++
++      term->branch_target = target;
++      bi_retarget(pred, old, target);
++   }
++}
++
++/* Registers the allocator could have given a value: blend shaders use
++ * R0-R15, shaders with a 32-register work file R0-R15 and R48-R63, and the
++ * rest the whole file. R48 and up are left alone here, since they can hold
++ * preloaded values. */
++static uint64_t
++bi_work_registers(bi_context *ctx)
++{
++   if (ctx->inputs->is_blend || ctx->info.work_reg_count <= 32)
++      return BITFIELD64_MASK(16);
++
++   return BITFIELD64_MASK(48);
++}
++
++/* The branch condition often sits in a register that the copies of the taken
++ * block overwrite, because that register was free there. When the condition
++ * is produced right before the branch and nothing else needs it, produce it
++ * in another free register instead. conflict holds the registers the branch
++ * reads and the copies overwrite. */
++static bool
++bi_rename_condition(bi_context *ctx, bi_block *pred, bi_block *latch,
++                    bi_instr *term, uint64_t conflict)
++{
++   if (ctx->inputs->is_blend || !util_is_power_of_two_nonzero64(conflict) ||
++       term->link.prev == &pred->instructions)
++      return false;
++
++   unsigned old = ffsll(conflict) - 1;
++   bi_instr *def = list_entry(term->link.prev, bi_instr, link);
++
++   if (def->nr_dests != 1 || bi_opcode_props[def->op].message ||
++       def->dest[0].type != BI_INDEX_REGISTER || def->dest[0].value != old)
++      return false;
++
++   /* The copies must not read the condition: they would see the register
++    * without the value. They overwrite it, so nothing after them reads it. */
++   uint64_t busy = pred->reg_live_out;
++
++   bi_foreach_instr_in_block(latch, I) {
++      bi_foreach_src(I, s) {
++         if (I->src[s].type == BI_INDEX_REGISTER && I->src[s].value == old)
++            return false;
++      }
++
++      bi_foreach_dest(I, d) {
++         if (I->dest[d].type == BI_INDEX_REGISTER)
++            busy |= BITFIELD64_BIT(I->dest[d].value);
++      }
++   }
++
++   bi_foreach_src(term, s) {
++      if (term->src[s].type == BI_INDEX_REGISTER)
++         busy |= BITFIELD64_BIT(term->src[s].value);
++   }
++
++   uint64_t avail = bi_work_registers(ctx) & ~busy;
++
++   if (!avail)
++      return false;
++
++   unsigned reg = ffsll(avail) - 1;
++
++   def->dest[0].value = reg;
++
++   bi_foreach_src(term, s) {
++      if (term->src[s].type == BI_INDEX_REGISTER && term->src[s].value == old)
++         term->src[s].value = reg;
++   }
++
++   return true;
++}
++
++static bool
++bi_block_reachable(bi_context *ctx, bi_block *block)
++{
++   return block == list_first_entry(&ctx->blocks, bi_block, link) ||
++          util_dynarray_num_elements(&block->predecessors, bi_block *) > 0;
++}
++
++void
++bi_opt_cfg_post_ra(bi_context *ctx)
++{
++   bi_postra_liveness(ctx);
++   bi_thread_branches(ctx);
++
++   bi_foreach_block(ctx, latch) {
++      if (list_is_empty(&latch->instructions) ||
++          list_is_singular(&latch->instructions))
++         continue;
++
++      bi_instr *jump = list_last_entry(&latch->instructions, bi_instr, link);
++      if (jump->op != BI_OPCODE_JUMP || !jump->branch_target ||
++          jump->branch_target == latch)
++         continue;
++
++      /* Exactly one reachable way in: the taken side of a conditional branch */
++      bi_block *pred = NULL;
++      unsigned live_preds = 0;
++
++      bi_foreach_predecessor(latch, p) {
++         if (bi_block_reachable(ctx, *p)) {
++            pred = *p;
++            live_preds++;
++         }
++      }
++
++      if (live_preds != 1 || pred == latch ||
++          list_is_empty(&pred->instructions))
++         continue;
++
++      bi_instr *term = list_last_entry(&pred->instructions, bi_instr, link);
++      if (term->branch_target != latch || term->op == BI_OPCODE_JUMP)
++         continue;
++
++      bi_block *other = NULL;
++      bi_foreach_successor(pred, succ) {
++         if (succ != latch)
++            other = succ;
++      }
++      if (!other)
++         continue;
++
++      bool ok = true;
++      uint64_t written = 0;
++
++      bi_foreach_instr_in_block(latch, I) {
++         if (I == jump)
++            break;
++
++         if (I->op != BI_OPCODE_MOV_I32 ||
++             I->dest[0].type != BI_INDEX_REGISTER ||
++             (I->src[0].type != BI_INDEX_REGISTER &&
++              I->src[0].type != BI_INDEX_CONSTANT)) {
++            ok = false;
++            break;
++         }
++
++         written |= BITFIELD64_BIT(I->dest[0].value);
++      }
++
++      if (!ok || (written & other->reg_live_in))
++         continue;
++
++      /* Once moved, the copies run before the branch, so they must not
++       * overwrite a register the branch reads. */
++      uint64_t conflict = 0;
++
++      bi_foreach_src(term, s) {
++         if (term->src[s].type == BI_INDEX_REGISTER)
++            conflict |= written & BITFIELD64_BIT(term->src[s].value);
++      }
++
++      if (conflict && !bi_rename_condition(ctx, pred, latch, term, conflict))
++         continue;
++
++      bi_foreach_instr_in_block_safe(latch, I) {
++         if (I == jump)
++            break;
++
++         list_del(&I->link);
++         list_addtail(&I->link, &term->link);
++      }
++   }
++
++   bi_thread_branches(ctx);
++}
+--- a/src/panfrost/compiler/bifrost.h
++++ b/src/panfrost/compiler/bifrost.h
+@@ -49,6 +49,7 @@
+ #define BIFROST_DBG_NOPRELOAD  0x0800
+ #define BIFROST_DBG_SPILL      0x1000
+ #define BIFROST_DBG_NOPSCHED   0x2000
++#define BIFROST_DBG_NOLATEOPT  0x4000
+ 
+ extern int bifrost_debug;
+ 
+--- a/src/panfrost/compiler/bifrost_compile.c
++++ b/src/panfrost/compiler/bifrost_compile.c
+@@ -56,6 +56,7 @@
+    {"nosb",       BIFROST_DBG_NOSB,       "Disable scoreboarding"},
+    {"nopreload",  BIFROST_DBG_NOPRELOAD,  "Disable message preloading"},
+    {"spill",      BIFROST_DBG_SPILL,      "Test register spilling"},
++   {"nolateopt",  BIFROST_DBG_NOLATEOPT,  "Disable loop rotation, branch fusion, product factoring and post-RA branch threading"},
+    DEBUG_NAMED_VALUE_END
+ };
+ /* clang-format on */
+@@ -69,6 +70,13 @@
+ 
+ int bifrost_debug = 0;
+ 
++/* The debug flags that change generated code, for shader cache keys */
++unsigned
++bifrost_codegen_debug_flags(void)
++{
++   return debug_get_option_bifrost_debug() & BIFROST_DBG_NOLATEOPT;
++}
++
+ #define DBG(fmt, ...)                                                          \
+    do {                                                                        \
+       if (bifrost_debug & BIFROST_DBG_MSGS)                                    \
+@@ -4389,6 +4397,35 @@
+    return ctx->current_block;
+ }
+ 
++/* Branch directly on an integer comparison against zero that feeds only this
++ * branch, instead of materialising a mask and testing it. The branch goes to
++ * the else side, so the condition is inverted. Other constants are left
++ * alone: the tuple's constant slot holds the branch offset. Bifrost only:
++ * Valhall packs 16-bit branches only. */
++static bi_instr *
++bi_emit_fused_branch(bi_builder *b, nir_if *nif)
++{
++   nir_def *cond = nif->condition.ssa;
++
++   if ((bifrost_debug & BIFROST_DBG_NOLATEOPT) || b->shader->arch > 8 ||
++       cond->parent_instr->type != nir_instr_type_alu ||
++       !list_is_singular(&cond->uses))
++      return NULL;
++
++   nir_alu_instr *alu = nir_instr_as_alu(cond->parent_instr);
++
++   if ((alu->op != nir_op_ieq32 && alu->op != nir_op_ine32) ||
++       alu->def.num_components != 1 ||
++       nir_src_bit_size(alu->src[0].src) != 32 ||
++       nir_src_is_const(alu->src[0].src) ||
++       !nir_src_is_const(alu->src[1].src) ||
++       nir_src_comp_as_uint(alu->src[1].src, alu->src[1].swizzle[0]) != 0)
++      return NULL;
++
++   return bi_branchz_i32(b, bi_alu_src_index(b, alu->src[0], 1), bi_zero(),
++                         alu->op == nir_op_ieq32 ? BI_CMPF_NE : BI_CMPF_EQ);
++}
++
+ static void
+ emit_if(bi_context *ctx, nir_if *nif)
+ {
+@@ -4396,9 +4433,12 @@
+ 
+    /* Speculatively emit the branch, but we can't fill it in until later */
+    bi_builder _b = bi_init_builder(ctx, bi_after_block(ctx->current_block));
+-   bi_instr *then_branch =
+-      bi_branchz_i16(&_b, bi_half(bi_src_index(&nif->condition), false),
+-                     bi_zero(), BI_CMPF_EQ);
++   bi_instr *then_branch = bi_emit_fused_branch(&_b, nif);
++
++   if (!then_branch)
++      then_branch =
++         bi_branchz_i16(&_b, bi_half(bi_src_index(&nif->condition), false),
++                        bi_zero(), BI_CMPF_EQ);
+ 
+    /* Emit the two subblocks. */
+    bi_block *then_block = emit_cf_list(ctx, &nif->then_list);
+@@ -4975,6 +5015,24 @@
+       NIR_PASS(progress, nir, nir_opt_loop_unroll);
+    } while (progress);
+ 
++   if (!(bifrost_debug & BIFROST_DBG_NOLATEOPT) && nir_opt_loop_rotate(nir)) {
++      bool again;
++
++      /* Rotation creates new phis; the backend wants them scalar */
++      NIR_PASS(_, nir, nir_lower_phis_to_scalar, true);
++
++      do {
++         again = false;
++         NIR_PASS(again, nir, nir_copy_prop);
++         NIR_PASS(again, nir, nir_opt_remove_phis);
++         NIR_PASS(again, nir, nir_opt_dce);
++         NIR_PASS(again, nir, nir_opt_dead_cf);
++         NIR_PASS(again, nir, nir_opt_cse);
++         NIR_PASS(again, nir, nir_opt_algebraic);
++         NIR_PASS(again, nir, nir_opt_constant_folding);
++      } while (again);
++   }
++
+    NIR_PASS(
+       progress, nir, nir_opt_load_store_vectorize,
+       &(const nir_load_store_vectorize_options){
+@@ -5025,6 +5083,18 @@
+       NIR_PASS(progress, nir, nir_opt_cse);
+    }
+ 
++   if (!(bifrost_debug & BIFROST_DBG_NOLATEOPT)) {
++      bool factored = false;
++      NIR_PASS(factored, nir, bifrost_nir_opt_factor);
++
++      if (factored) {
++         NIR_PASS(_, nir, nir_opt_constant_folding);
++         NIR_PASS(_, nir, nir_copy_prop);
++         NIR_PASS(_, nir, nir_opt_dce);
++         NIR_PASS(_, nir, nir_opt_cse);
++      }
++   }
++
+    NIR_PASS(progress, nir, nir_lower_load_const_to_scalar);
+    NIR_PASS(progress, nir, nir_opt_dce);
+ 
+@@ -5675,6 +5745,10 @@
+    if (likely(optimize))
+       bi_opt_post_ra(ctx);
+ 
++   if (likely(optimize) && ctx->arch <= 8 &&
++       !(bifrost_debug & BIFROST_DBG_NOLATEOPT))
++      bi_opt_cfg_post_ra(ctx);
++
+    if (bifrost_debug & BIFROST_DBG_SHADERS && !skip_internal)
+       bi_print_shader(ctx, stdout);
+ 
+--- a/src/panfrost/compiler/bifrost_compile.h
++++ b/src/panfrost/compiler/bifrost_compile.h
+@@ -29,6 +29,7 @@
+ #include "util/u_dynarray.h"
+ 
+ void bifrost_preprocess_nir(nir_shader *nir, unsigned gpu_id);
++unsigned bifrost_codegen_debug_flags(void);
+ 
+ void bifrost_compile_shader_nir(nir_shader *nir,
+                                 const struct panfrost_compile_inputs *inputs,
+--- a/src/panfrost/compiler/bifrost_nir.h
++++ b/src/panfrost/compiler/bifrost_nir.h
+@@ -28,4 +28,5 @@
+ bool bifrost_nir_lower_algebraic_late(nir_shader *shader);
+ bool bifrost_nir_lower_xfb(nir_shader *shader);
+ bool bifrost_nir_opt_boolean_bitwise(nir_shader *shader);
++bool bifrost_nir_opt_factor(nir_shader *shader);
+ bool bifrost_nir_lower_load_output(nir_shader *nir);
+--- a/src/panfrost/compiler/bifrost_nir_algebraic.py
++++ b/src/panfrost/compiler/bifrost_nir_algebraic.py
+@@ -96,6 +96,22 @@
+         ]
+ 
+ 
++# Take a shared multiplier out of a sum of products, and fold a constant scale
++# into the shared factor. Both are inexact reassociations.
++#   dot(n, w * s)        ->  dot(n, w) * s
++#   (c * K) * f + acc    ->  c * (f * K) + acc     (f * K is shared by CSE)
++e = 'e'
++s = 's'
++opt_factor = [
++    (('~ffma', a, ('fmul(is_used_once)', b, s),
++               ('fmul(is_used_once)', c, ('fmul(is_used_once)', d, s))),
++     ('fmul', ('ffma', a, b, ('fmul', c, d)), s)),
++    (('~ffma', a, ('fmul(is_used_once)', b, s), ('fmul(is_used_once)', c, s)),
++     ('fmul', ('ffma', a, b, c), s)),
++    (('~ffma', ('fmul(is_used_once)', a, '#e'), 'b(is_not_const)', c),
++     ('ffma', a, ('fmul', b, e), c)),
++]
++
+ def main():
+     parser = argparse.ArgumentParser()
+     parser.add_argument('-p', '--import-path', required=True)
+@@ -113,6 +129,8 @@
+                                       opt_bool_bitwise).render())
+     print(nir_algebraic.AlgebraicPass("bifrost_nir_lower_algebraic_late",
+                                       algebraic_late).render())
++    print(nir_algebraic.AlgebraicPass("bifrost_nir_opt_factor",
++                                      opt_factor).render())
+ 
+ 
+ if __name__ == '__main__':
+--- a/src/panfrost/compiler/bir.c
++++ b/src/panfrost/compiler/bir.c
+@@ -231,10 +231,38 @@
+ bool
+ bi_reconverge_branches(bi_block *block)
+ {
+-   if (bi_num_successors(block) == 1)
+-      return bi_num_predecessors(block->successors[0]) > 1;
+-   else
++   bool late_opts = !(bifrost_debug & BIFROST_DBG_NOLATEOPT);
++
++   /* A block that leaves or restarts a loop with a jump is reached by
++    * different threads on different iterations, so the set of running
++    * threads can change after it even though its target has one predecessor.
++    * Loop rotation produces such blocks. */
++   if (late_opts && block->unconditional_jumps)
++      return true;
++
++   if (bi_num_successors(block) != 1)
+       return true;
++
++   bi_block *succ = block->successors[0];
++
++   /* Post-RA branch threading retargets jumps past empty blocks, so an empty
++    * fall-through successor can have a single predecessor while the block
++    * control really reaches has several. Look through empty blocks. */
++   for (unsigned depth = 0; late_opts && depth < BI_MAX_FORWARDING_BLOCKS;
++        ++depth) {
++      if (bi_num_predecessors(succ) > 1)
++         return true;
++
++      if (!list_is_empty(&succ->instructions))
++         return false;
++
++      if (bi_num_successors(succ) != 1)
++         return true;
++
++      succ = succ->successors[0];
++   }
++
++   return late_opts || bi_num_predecessors(succ) > 1;
+ }
+ 
+ /*
+--- a/src/panfrost/compiler/compiler.h
++++ b/src/panfrost/compiler/compiler.h
+@@ -1120,6 +1120,12 @@
+ bool bi_side_effects(const bi_instr *I);
+ bool bi_reconverge_branches(bi_block *block);
+ 
++/* Longest chain of empty or jump-only blocks followed to find the block that
++ * control really reaches. A longer chain is simply not followed to its end,
++ * which is always safe; the bound also ends the walk on a cycle of such
++ * blocks. */
++#define BI_MAX_FORWARDING_BLOCKS 16
++
+ bool bi_can_replace_with_csel(bi_instr *I);
+ 
+ void bi_print_instr(const bi_instr *I, FILE *fp);
+@@ -1144,6 +1150,7 @@
+ void bi_opt_mod_prop_backward(bi_context *ctx);
+ void bi_opt_fuse_dual_texture(bi_context *ctx);
+ void bi_opt_dce_post_ra(bi_context *ctx);
++void bi_opt_cfg_post_ra(bi_context *ctx);
+ void bi_opt_message_preload(bi_context *ctx);
+ void bi_opt_push_ubo(bi_context *ctx);
+ void bi_opt_reorder_push(bi_context *ctx);
+--- a/src/panfrost/compiler/meson.build
++++ b/src/panfrost/compiler/meson.build
+@@ -14,6 +14,7 @@
+   'bi_lower_swizzle.c',
+   'bi_print.c',
+   'bi_opt_constant_fold.c',
++  'bi_opt_cfg_post_ra.c',
+   'bi_opt_copy_prop.c',
+   'bi_opt_dce.c',
+   'bi_opt_cse.c',
+@@ -150,6 +151,7 @@
+         'test/test-message-preload.cpp',
+ 	'test/test-optimizer.cpp',
+ 	'test/test-pack-formats.cpp',
++        'test/test-post-ra-cfg.cpp',
+ 	'test/test-packing.cpp',
+ 	'test/test-scheduler-predicates.cpp',
+         'valhall/test/test-add-imm.cpp',
+--- /dev/null
++++ b/src/panfrost/compiler/test/test-post-ra-cfg.cpp
+@@ -0,0 +1,291 @@
++/*
++ * SPDX-License-Identifier: MIT
++ */
++
++#include "bi_builder.h"
++#include "bi_test.h"
++#include "compiler.h"
++
++#include <gtest/gtest.h>
++
++/* A diamond after register allocation:
++ *
++ *    entry:  r<cond> = r2 + r3; branch to taken if non-zero
++ *    fall:   overwrites r0 and r1, jumps to merge
++ *    taken:  register copies, jumps to merge
++ *    merge:  reads r0 and r1
++ */
++class PostRaCfg : public testing::Test {
++ protected:
++   PostRaCfg()
++   {
++      mem_ctx = ralloc_context(NULL);
++      b = bit_builder(mem_ctx);
++      ctx = b->shader;
++      ctx->arch = 7;
++      ctx->info.work_reg_count = 32;
++
++      entry = list_first_entry(&ctx->blocks, bi_block, link);
++      fall = bit_block(ctx);
++      taken = bit_block(ctx);
++      merge = bit_block(ctx);
++
++      bi_block_add_successor(entry, fall);
++      bi_block_add_successor(entry, taken);
++      bi_block_add_successor(fall, merge);
++      bi_block_add_successor(taken, merge);
++   }
++
++   ~PostRaCfg()
++   {
++      ralloc_free(mem_ctx);
++   }
++
++   void build_entry(unsigned cond)
++   {
++      b->cursor = bi_after_block(entry);
++      def = bi_iadd_u32_to(b, bi_register(cond), bi_register(2), bi_register(3),
++                           false);
++      branch = bi_branchz_i32(b, bi_register(cond), bi_zero(), BI_CMPF_NE);
++      branch->branch_target = taken;
++   }
++
++   /* The fall-through side overwrites r0 and r1. It reads r2..busy_to, and
++    * r1 as well if asked, which keeps those live out of entry. */
++   void build_fall(unsigned busy_to, bool reads_r1 = true)
++   {
++      b->cursor = bi_after_block(fall);
++      bi_iadd_u32_to(b, bi_register(0), bi_register(reads_r1 ? 1 : 2),
++                     bi_register(2), false);
++      for (unsigned r = 3; r <= busy_to; ++r) {
++         bi_iadd_u32_to(b, bi_register(0), bi_register(0), bi_register(r),
++                        false);
++      }
++      bi_mov_i32_to(b, bi_register(1), bi_register(0));
++      bi_jump(b, bi_zero())->branch_target = merge;
++   }
++
++   void build_merge()
++   {
++      b->cursor = bi_after_block(merge);
++      bi_iadd_u32_to(b, bi_register(7), bi_register(0), bi_register(1), false);
++   }
++
++   bi_instr *copy(unsigned dest, unsigned src)
++   {
++      b->cursor = bi_after_block(taken);
++      return bi_mov_i32_to(b, bi_register(dest), bi_register(src));
++   }
++
++   void end_taken()
++   {
++      b->cursor = bi_after_block(taken);
++      bi_jump(b, bi_zero())->branch_target = merge;
++   }
++
++   bool moved()
++   {
++      return branch->branch_target == merge;
++   }
++
++   void expect_untouched(unsigned cond)
++   {
++      EXPECT_FALSE(moved());
++      EXPECT_EQ(branch->branch_target, taken);
++      EXPECT_EQ(def->dest[0].value, cond);
++      EXPECT_EQ(branch->src[0].value, cond);
++      EXPECT_EQ(list_length(&entry->instructions), 2);
++   }
++
++   void *mem_ctx;
++   bi_builder *b;
++   bi_context *ctx;
++   bi_block *entry, *fall, *taken, *merge;
++   bi_instr *def, *branch;
++};
++
++TEST_F(PostRaCfg, MovesCopiesIntoPredecessor)
++{
++   build_entry(8);
++   build_fall(6, false);
++   bi_instr *c0 = copy(0, 6);
++   bi_instr *c1 = copy(1, 5);
++   end_taken();
++   build_merge();
++
++   bi_opt_cfg_post_ra(ctx);
++
++   /* def, both copies in their order, branch straight to the merge block */
++   EXPECT_TRUE(moved());
++   EXPECT_EQ(def->dest[0].value, 8u);
++   EXPECT_EQ(list_length(&entry->instructions), 4);
++   EXPECT_EQ(def->link.next, &c0->link);
++   EXPECT_EQ(c0->link.next, &c1->link);
++   EXPECT_EQ(c1->link.next, &branch->link);
++}
++
++TEST_F(PostRaCfg, KeepsCopiesLiveOnOtherPath)
++{
++   build_entry(8);
++
++   /* The other side reads r1 before writing it */
++   build_fall(6);
++   copy(1, 5);
++   end_taken();
++   build_merge();
++
++   bi_opt_cfg_post_ra(ctx);
++
++   expect_untouched(8);
++}
++
++TEST_F(PostRaCfg, RenamesOverwrittenCondition)
++{
++   build_entry(0);
++   build_fall(6);
++   bi_instr *c0 = copy(0, 6);
++   end_taken();
++   build_merge();
++
++   bi_opt_cfg_post_ra(ctx);
++
++   EXPECT_TRUE(moved());
++   EXPECT_NE(def->dest[0].value, 0u);
++   EXPECT_EQ(branch->src[0].value, def->dest[0].value);
++   EXPECT_LT(def->dest[0].value, 16u);
++   EXPECT_FALSE(entry->reg_live_out & BITFIELD64_BIT(def->dest[0].value));
++   EXPECT_EQ(c0->link.next, &branch->link);
++}
++
++TEST_F(PostRaCfg, KeepsConditionReadByEarlierCopy)
++{
++   build_entry(0);
++   build_fall(6, false);
++
++   /* r1 takes the condition before r0 is replaced */
++   bi_instr *c0 = copy(1, 0);
++   copy(0, 6);
++   end_taken();
++   build_merge();
++
++   bi_opt_cfg_post_ra(ctx);
++
++   expect_untouched(0);
++   EXPECT_EQ(c0->src[0].value, 0u);
++   EXPECT_EQ(list_length(&taken->instructions), 3);
++}
++
++TEST_F(PostRaCfg, KeepsConditionWithoutFreeRegister)
++{
++   /* r1-r15 are live out of entry and the work file is r0-r15 */
++   build_entry(0);
++   build_fall(15);
++   copy(0, 6);
++   end_taken();
++   build_merge();
++
++   bi_opt_cfg_post_ra(ctx);
++
++   expect_untouched(0);
++}
++
++TEST_F(PostRaCfg, UsesWholeFileWhenAllocated)
++{
++   ctx->info.work_reg_count = 64;
++
++   build_entry(0);
++   build_fall(15);
++   copy(0, 6);
++   end_taken();
++   build_merge();
++
++   bi_opt_cfg_post_ra(ctx);
++
++   EXPECT_TRUE(moved());
++   EXPECT_EQ(def->dest[0].value, 16u);
++   EXPECT_EQ(branch->src[0].value, 16u);
++}
++
++TEST_F(PostRaCfg, KeepsConditionInBlendShader)
++{
++   ((struct panfrost_compile_inputs *)ctx->inputs)->is_blend = true;
++
++   build_entry(0);
++   build_fall(6);
++   copy(0, 6);
++   end_taken();
++   build_merge();
++
++   bi_opt_cfg_post_ra(ctx);
++
++   expect_untouched(0);
++}
++
++TEST_F(PostRaCfg, KeepsNonCopyBlock)
++{
++   build_entry(8);
++   build_fall(6);
++   b->cursor = bi_after_block(taken);
++   bi_iadd_u32_to(b, bi_register(0), bi_register(5), bi_register(6), false);
++   end_taken();
++   build_merge();
++
++   bi_opt_cfg_post_ra(ctx);
++
++   expect_untouched(8);
++}
++
++TEST_F(PostRaCfg, ThreadsBranchThroughJumpOnlyBlock)
++{
++   build_entry(8);
++   build_fall(6);
++   end_taken();
++   build_merge();
++
++   bi_opt_cfg_post_ra(ctx);
++
++   EXPECT_EQ(branch->branch_target, merge);
++   EXPECT_EQ(entry->successors[0], fall);
++   EXPECT_EQ(entry->successors[1], merge);
++   EXPECT_EQ(bi_num_predecessors(taken), 0u);
++
++   bool from_entry = false;
++   bi_foreach_predecessor(merge, p)
++      from_entry |= (*p == entry);
++   EXPECT_TRUE(from_entry);
++}
++
++/* bi_reconverge_branches: the block after an empty block is what counts */
++TEST_F(PostRaCfg, ReconvergesThroughEmptyBlock)
++{
++   bi_block *empty = bit_block(ctx);
++   bi_block *join = bit_block(ctx);
++
++   build_entry(8);
++   build_fall(6);
++   end_taken();
++   build_merge();
++
++   bi_block_add_successor(merge, empty);
++   bi_block_add_successor(empty, join);
++   b->cursor = bi_after_block(join);
++   bi_nop(b);
++   EXPECT_FALSE(bi_reconverge_branches(merge));
++
++   bi_block *side = bit_block(ctx);
++   bi_block_add_successor(side, join);
++   EXPECT_TRUE(bi_reconverge_branches(merge));
++}
++
++TEST_F(PostRaCfg, ReconvergesAfterLoopJump)
++{
++   bi_block *next = bit_block(ctx);
++
++   bi_block_add_successor(merge, next);
++   b->cursor = bi_after_block(next);
++   bi_nop(b);
++   EXPECT_FALSE(bi_reconverge_branches(merge));
++
++   merge->unconditional_jumps = true;
++   EXPECT_TRUE(bi_reconverge_branches(merge));
++}
+--- a/src/panfrost/lib/pan_shader.h
++++ b/src/panfrost/lib/pan_shader.h
+@@ -35,6 +35,7 @@
+ #include "genxml/gen_macros.h"
+ 
+ void bifrost_preprocess_nir(nir_shader *nir, unsigned gpu_id);
++unsigned bifrost_codegen_debug_flags(void);
+ void midgard_preprocess_nir(nir_shader *nir, unsigned gpu_id);
+ 
+ static inline void

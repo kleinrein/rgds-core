@@ -1,0 +1,307 @@
+panfrost: spread the tiler hierarchy levels when two to seven are used.
+
+pan_select_tiler_hierarchy_mask() enabled the lowest bits of the mask, so a GPU limited to a few hierarchy levels
+binned with neighbouring bin sizes only. For a limit of two to seven levels the mask now comes from a table that
+spreads the levels over eight bin sizes (0x82 instead of 0x03 for two levels), the table Mesa 26 uses in the same
+function. The shift that makes the top level cover a large framebuffer is unchanged, and so are the masks for one
+level and for eight or more. Mesa 26 also drops levels by tile size and bin memory; that part is not taken.
+
+PAN_TILER_HIERARCHY_MASK replaces the selected levels on the JM path from v6: bit n enables bins of 16 << n
+pixels, bits 0x01 to 0x80, no more bits than the GPU has levels. It is a base mask: like the selected one it
+moves up when its top level does not cover the framebuffer, so 0x03 gives the two coarsest covering levels, the
+selection before this patch on a two-level GPU. The whole value has to be a number in that range; anything else
+is ignored with a warning, and 0 or an unset variable leaves the selection to the driver.
+
+The function serves the JM path from v6, the CSF path and PanVK. The CSF path and PanVK do not take the variable:
+both drop the finest level for large tiles, which could leave a mask from the user empty. Midgard selects its
+mask elsewhere.
+--- a/src/gallium/drivers/panfrost/pan_csf.c
++++ b/src/gallium/drivers/panfrost/pan_csf.c
+@@ -675,9 +675,8 @@
+ 
+    pan_pack(batch->csf.pending_tiler_desc, TILER_CONTEXT, tiler) {
+       tiler.hierarchy_mask =
+-         pan_select_tiler_hierarchy_mask(batch->key.width,
+-                                         batch->key.height,
+-                                         dev->tiler_features.max_levels);
++         pan_select_tiler_hierarchy_mask(batch->key.width, batch->key.height,
++                                         dev->tiler_features.max_levels, 0);
+ 
+       /* For effective tile size larger than 16x16, disable first level */
+       if (fb->tile_size > 16 * 16)
+--- a/src/gallium/drivers/panfrost/pan_device.h
++++ b/src/gallium/drivers/panfrost/pan_device.h
+@@ -114,6 +114,11 @@
+ 
+    unsigned thread_tls_alloc;
+    struct panfrost_tiler_features tiler_features;
++
++   /* PAN_TILER_HIERARCHY_MASK, or zero to let the driver select the levels.
++    * Used by the JM path from v6.
++    */
++   uint32_t tiler_hierarchy_mask;
+    const struct panfrost_model *model;
+    bool has_afbc;
+    bool has_afrc;
+--- a/src/gallium/drivers/panfrost/pan_jm.c
++++ b/src/gallium/drivers/panfrost/pan_jm.c
+@@ -425,10 +425,9 @@
+ 
+    t = pan_pool_alloc_desc(&batch->pool.base, TILER_CONTEXT);
+    pan_cast_and_pack(t.cpu, TILER_CONTEXT, tiler) {
+-      tiler.hierarchy_mask =
+-         pan_select_tiler_hierarchy_mask(batch->key.width,
+-                                         batch->key.height,
+-                                         dev->tiler_features.max_levels);
++      tiler.hierarchy_mask = pan_select_tiler_hierarchy_mask(
++         batch->key.width, batch->key.height, dev->tiler_features.max_levels,
++         dev->tiler_hierarchy_mask);
+ 
+       tiler.fb_width = batch->key.width;
+       tiler.fb_height = batch->key.height;
+--- a/src/gallium/drivers/panfrost/pan_screen.c
++++ b/src/gallium/drivers/panfrost/pan_screen.c
+@@ -31,6 +31,7 @@
+ #include "pipe/p_screen.h"
+ #include "util/format/u_format.h"
+ #include "util/format/u_format_s3tc.h"
++#include "util/log.h"
+ #include "util/os_time.h"
+ #include "util/u_debug.h"
+ #include "util/u_memory.h"
+@@ -901,6 +902,21 @@
+    if (dev->debug & PAN_DBG_NO_AFBC)
+       dev->has_afbc = false;
+ 
++   /* The CSF path drops the finest level for large tiles, which could leave
++    * a mask from the user empty, and Midgard selects its levels elsewhere.
++    */
++   const char *tiler_mask = os_get_option("PAN_TILER_HIERARCHY_MASK");
++   if (tiler_mask && (dev->arch < 6 || dev->arch >= 10)) {
++      mesa_logw("panfrost: ignoring PAN_TILER_HIERARCHY_MASK: "
++                "not supported on this GPU");
++   } else if (!pan_parse_tiler_hierarchy_mask(tiler_mask,
++                                              dev->tiler_features.max_levels,
++                                              &dev->tiler_hierarchy_mask)) {
++      mesa_logw("panfrost: ignoring PAN_TILER_HIERARCHY_MASK=%s: "
++                "want 0 or 1 to %u of the bits 0x01 to 0x80",
++                tiler_mask, dev->tiler_features.max_levels);
++   }
++
+    /* Bail early on unsupported hardware */
+    if (dev->model == NULL) {
+       debug_printf("panfrost: Unsupported model %X",
+--- a/src/panfrost/lib/meson.build
++++ b/src/panfrost/lib/meson.build
+@@ -118,6 +118,7 @@
+       files(
+         'tests/test-earlyzs.cpp',
+         'tests/test-layout.cpp',
++        'tests/test-tiler-hierarchy.cpp',
+       ),
+       c_args : [c_msvc_compat_args, no_override_init_args],
+       gnu_symbol_visibility : 'hidden',
+--- a/src/panfrost/lib/pan_util.h
++++ b/src/panfrost/lib/pan_util.h
+@@ -28,8 +28,10 @@
+ #ifndef PAN_UTIL_H
+ #define PAN_UTIL_H
+ 
++#include <errno.h>
+ #include <stdbool.h>
+ #include <stdint.h>
++#include <stdlib.h>
+ #include "util/format/u_format.h"
+ 
+ #define PAN_DBG_PERF  0x0001
+@@ -79,14 +81,56 @@
+    return 0;
+ }
+ 
++/* Read a mask given by the user to replace the one selected below. The
++ * whole string has to be a number. Zero, like no string, leaves the selection
++ * to the driver. Any other value names some of the eight bin sizes, no more
++ * of them than the GPU can use at once. Returns false, with a mask of zero,
++ * for a string that is neither.
++ */
++static inline bool
++pan_parse_tiler_hierarchy_mask(const char *str, unsigned max_levels,
++                               uint32_t *mask)
++{
++   *mask = 0;
++   if (!str)
++      return true;
++
++   char *end;
++   errno = 0;
++   long long value = strtoll(str, &end, 0);
++
++   if (end == str || *end || errno || value < 0 || value > 0xff ||
++       util_bitcount64(value) > max_levels)
++      return false;
++
++   *mask = value;
++   return true;
++}
++
++/* Bit n of the mask enables bins of 16 << n pixels. A non-zero user_mask
++ * replaces the levels selected from max_levels; like those, it moves up when
++ * its top level does not cover the framebuffer.
++ */
+ static inline uint32_t
+ pan_select_tiler_hierarchy_mask(unsigned width, unsigned height,
+-                                unsigned max_levels)
++                                unsigned max_levels, uint32_t user_mask)
+ {
+    uint32_t max_fb_wh = MAX2(width, height);
+    uint32_t last_hierarchy_bit = util_last_bit(DIV_ROUND_UP(max_fb_wh, 16));
+    uint32_t hierarchy_mask = BITFIELD_MASK(max_levels);
+ 
++   if (user_mask) {
++      hierarchy_mask = user_mask;
++      max_levels = util_last_bit(user_mask);
++   } else if (max_levels >= 2 && max_levels < 8) {
++      /* Spread the levels over the eight bin sizes. */
++      static const uint32_t spread_mask[] = {
++         0, 0, 0x82, 0xa2, 0xaa, 0xea, 0xee, 0xfe,
++      };
++      hierarchy_mask = spread_mask[max_levels];
++      max_levels = 8; /* the top bit of the mask is always set */
++   }
++
+    /* Always enable the level covering the whole FB, and disable the finest
+     * levels if we don't have enough to cover everything.
+     * This is suboptimal for small primitives, since it might force
+--- /dev/null
++++ b/src/panfrost/lib/tests/test-tiler-hierarchy.cpp
+@@ -0,0 +1,114 @@
++/*
++ * SPDX-License-Identifier: MIT
++ */
++
++#include "util/bitscan.h"
++#include "util/macros.h"
++#include "pan_util.h"
++
++#include <gtest/gtest.h>
++
++/* Widest framebuffer side that still fits a mask of eight levels. */
++#define FITS 4080
++
++TEST(TilerHierarchy, OneLevelAndEightLevelsUseTheFinestBins)
++{
++   EXPECT_EQ(pan_select_tiler_hierarchy_mask(640, 480, 1, 0), 0x20u);
++   EXPECT_EQ(pan_select_tiler_hierarchy_mask(640, 480, 8, 0), 0xffu);
++   EXPECT_EQ(pan_select_tiler_hierarchy_mask(FITS + 1, 16, 1, 0), 0x100u);
++   EXPECT_EQ(pan_select_tiler_hierarchy_mask(FITS + 1, 16, 8, 0), 0x1feu);
++}
++
++TEST(TilerHierarchy, TwoToSevenLevelsAreSpread)
++{
++   const uint32_t spread[] = {0x82, 0xa2, 0xaa, 0xea, 0xee, 0xfe};
++
++   for (unsigned levels = 2; levels < 8; levels++) {
++      uint32_t mask = spread[levels - 2];
++
++      EXPECT_EQ(pan_select_tiler_hierarchy_mask(16, 16, levels, 0), mask);
++      EXPECT_EQ(pan_select_tiler_hierarchy_mask(FITS, 16, levels, 0), mask);
++      EXPECT_EQ(pan_select_tiler_hierarchy_mask(16, FITS, levels, 0), mask);
++
++      /* A wider framebuffer moves the mask up so its top level covers it. */
++      EXPECT_EQ(pan_select_tiler_hierarchy_mask(FITS + 1, 16, levels, 0),
++                mask << 1);
++      EXPECT_EQ(pan_select_tiler_hierarchy_mask(16, 4 * FITS, levels, 0),
++                mask << 2);
++   }
++}
++
++TEST(TilerHierarchy, NeverMoreLevelsThanAllowed)
++{
++   for (unsigned side = 1; side <= 16384; side += 15) {
++      for (unsigned levels = 1; levels <= 13; levels++) {
++         uint32_t mask = pan_select_tiler_hierarchy_mask(side, 1, levels, 0);
++
++         EXPECT_EQ(util_bitcount(mask), levels);
++         EXPECT_LT(mask, 1u << 13);
++         EXPECT_EQ(mask, pan_select_tiler_hierarchy_mask(1, side, levels, 0));
++      }
++   }
++}
++
++TEST(TilerHierarchy, UserMaskReplacesTheSelectedLevels)
++{
++   for (unsigned side = 1; side <= 16384; side += 15) {
++      /* The lowest two bits give the two coarsest levels that cover the
++       * framebuffer, which is what two levels meant before the table.
++       */
++      unsigned top = MAX2(util_last_bit(DIV_ROUND_UP(side, 16)), 2);
++
++      EXPECT_EQ(pan_select_tiler_hierarchy_mask(side, 1, 2, 0x03),
++                0x3u << (top - 2));
++      EXPECT_EQ(pan_select_tiler_hierarchy_mask(1, side, 2, 0x82),
++                pan_select_tiler_hierarchy_mask(1, side, 2, 0));
++   }
++
++   /* A mask stays where it is until its top level is too small. */
++   EXPECT_EQ(pan_select_tiler_hierarchy_mask(480, 272, 2, 0x18), 0x18u);
++   EXPECT_EQ(pan_select_tiler_hierarchy_mask(960, 544, 2, 0x18), 0x30u);
++   EXPECT_EQ(pan_select_tiler_hierarchy_mask(640, 480, 2, 0x80), 0x80u);
++}
++
++TEST(TilerHierarchy, UserMaskParsing)
++{
++   static const struct {
++      const char *str;
++      unsigned max_levels;
++      bool ok;
++      uint32_t mask;
++   } cases[] = {
++      {NULL, 2, true, 0},
++      {"0", 2, true, 0},
++      {"0x0", 2, true, 0},
++      {"0x03", 2, true, 0x03},
++      {"3", 2, true, 0x03},
++      {"0x80", 2, true, 0x80},
++      {"0x18", 2, true, 0x18},
++      {"0xff", 8, true, 0xff},
++      {"0x07", 3, true, 0x07},
++      {"0x07", 2, false, 0},
++      {"0x100", 13, false, 0},
++      {"-1", 13, false, 0},
++      {"-18446744073709551613", 2, false, 0},
++      {"-0xffffffffffffffff", 2, false, 0},
++      {"0x03oops", 2, false, 0},
++      {"0x03 ", 2, false, 0},
++      {"mask", 2, false, 0},
++      {"08", 2, false, 0},
++      {"", 2, false, 0},
++      {"0x", 2, false, 0},
++      {"99999999999999999999999", 13, false, 0},
++   };
++
++   for (unsigned i = 0; i < ARRAY_SIZE(cases); i++) {
++      uint32_t mask = ~0u;
++
++      EXPECT_EQ(pan_parse_tiler_hierarchy_mask(cases[i].str,
++                                               cases[i].max_levels, &mask),
++                cases[i].ok)
++         << i;
++      EXPECT_EQ(mask, cases[i].mask) << i;
++   }
++}
+--- a/src/panfrost/vulkan/panvk_cmd_draw.h
++++ b/src/panfrost/vulkan/panvk_cmd_draw.h
+@@ -204,10 +204,9 @@
+    struct panfrost_tiler_features tiler_features =
+       panfrost_query_tiler_features(&phys_dev->kmod.props);
+ 
+-   uint32_t hierarchy_mask =
+-      pan_select_tiler_hierarchy_mask(state->render.fb.info.width,
+-                                      state->render.fb.info.height,
+-                                      tiler_features.max_levels);
++   uint32_t hierarchy_mask = pan_select_tiler_hierarchy_mask(
++      state->render.fb.info.width, state->render.fb.info.height,
++      tiler_features.max_levels, 0);
+ 
+    /* For effective tile size larger than 16x16, disable first level */
+    if (state->render.fb.info.tile_size > 16 * 16)
