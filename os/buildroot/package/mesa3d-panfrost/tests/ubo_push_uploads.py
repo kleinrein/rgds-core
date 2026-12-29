@@ -100,6 +100,15 @@ def draw(prog=quad, x=0, width=gles.SIZE):
     gles.draw(prog, x, width)
 
 
+def culled(prog=quad):
+    """A draw whose triangles are all culled. The driver chooses its shader variants as for any draw, and no
+    fragment is shaded: a block with no buffer behind it is never read by the GPU, which faults on that read."""
+    gl.glEnable(0x0B44)
+    gl.glCullFace(0x0408)
+    draw(prog)
+    gl.glDisable(0x0B44)
+
+
 def one_batch(name, update, before, after, prog=quad):
     """Draw left, update, draw right; read back only at the end. before is None if the first draw may see the update."""
     draw(prog, 0, HALF)
@@ -204,7 +213,7 @@ switch(
     may_reject=True
 )
 switch('whole buffer after a short range', lambda: (bind(fresh), draw()), 'on')
-switch('no buffer bound', lambda: (gl.glBindBufferBase(UNIFORM_BUFFER, 0, 0), draw()), 'off', may_reject=True)
+switch('no buffer bound', lambda: (gl.glBindBufferBase(UNIFORM_BUFFER, 0, 0), culled()), 'off', may_reject=True)
 switch('buffer bound again', lambda: (bind(fresh), draw()), 'on')
 check('after draws with a short range and with no buffer', gles.pixel(), rgba(GREEN))
 switch(
@@ -257,7 +266,7 @@ one_batch(
     (255, 255, 0, 255), (255, 0, 255, 255), two
 )
 gl.glBindBufferBase(UNIFORM_BUFFER, 2, 0)
-draw(two)
+culled(two)
 gl.glFinish()
 gl.glGetError()
 bind(second, 2)

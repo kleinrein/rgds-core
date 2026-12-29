@@ -34,7 +34,9 @@ What the driver's `perf` log is used for, on Panfrost:
   has written, persistently mapped buffer) each follow a draw that pushes. The log must show the driver
   leaving the pushing variant at that draw and returning to it at the next good one. GL may refuse the
   draws with a short range or no buffer; a refused draw never reaches the driver and is reported as
-  skipped. A GL error on any other of these draws fails the check.
+  skipped. A GL error on any other of these draws fails the check. The draws with no buffer are culled:
+  the driver chooses their variants all the same, and the GPU never reads the missing buffer, which
+  would fault.
 
 These programs do not exercise three driver paths: a shader variant whose compiled push list is
 rejected, a uniform buffer for which a handle is handed out or which is imported, and an upload whose
